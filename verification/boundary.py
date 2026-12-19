@@ -75,6 +75,14 @@ def files():
                      "tests/start-public-tls/check.sh", "tests/start-public-tls/negative.sh",
                      "tests/upstream/source-lock-runtime-edge.json",
                      "tests/upstream/source-lock-runtime-edge-diagnostic.json"})
+    selected.update({"tests/upstream/source-lock-isolated-abi.json", "tests/start-dag/graph.py",
+                     "tests/start-dag/negative.sh", "tests/start-dag/scope.c",
+                     "tests/runtime-forest/graph.py", "tests/runtime-forest/negative.sh"})
+    selected.update(p.relative_to(ROOT).as_posix()
+                    for d in ("pthread-sched-query", "pthread-affinity-query",
+                              "stdio-fgetws-step", "s93r-numeric-pie")
+                    for p in (ROOT / "tests" / d).iterdir() if p.is_file())
+    selected.add("tests/loader/copy-extent-negative.sh")
     selected.add("tests/allocator-map-reuse/policy-negative.sh")
     selected.add("tests/math-catan/negative.sh")
     selected.update(p.relative_to(ROOT).as_posix() for p in (ROOT/"tests/sched-affinity-set").iterdir() if p.is_file())

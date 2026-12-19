@@ -109,6 +109,37 @@ fn tail_count(n:usize, cap:usize)->(r:Option<usize>)
             r.is_some() ==> r.unwrap()+n == cap
 { cap.checked_sub(n) }
 
+// On kernel success, zero exactly [raw, cap). An impossible success size
+// beyond the submitted window is EIO; either error route has no fill plan.
+#[inline(always)]
+fn affinity_tail(raw:usize,cap:usize)->(r:Result<(usize,usize),i32>)
+    ensures if raw>=usize::MAX-4094 {
+        r.is_err() && 1<=r.unwrap_err()<=4095
+            && raw as int+r.unwrap_err() as int==usize::MAX as int+1
+      } else if raw>cap {r==Err(5i32)}
+      else {
+        r.is_ok() && r.unwrap().0==raw
+            && r.unwrap().0 as int+r.unwrap().1 as int==cap as int
+            && (r.unwrap().1==0 <==> raw==cap)
+      }
+{
+    let e=error(raw);
+    if e!=0 {return Err(e);}
+    match tail_count(raw,cap) {
+        Some(fill)=>Ok((raw,fill)),
+        None=>Err(5),
+    }
+}
+
+// The pthread entry returns a positive error directly. The sched entry
+// passes this negative word to the existing Linux errno publication path.
+#[inline(always)]
+fn affinity_errno_word(e:i32)->(r:usize)
+    ensures r as int==if e<=0 {-(e as int)}else{usize::MAX as int+1-e as int}
+{
+    if e<=0 {(-(e as i64)) as usize} else {usize::MAX-((e as usize)-1)}
+}
+
 fn detach_state(phase:i32)->(r:i32)
     ensures r==if phase >= 3 {1i32} else {0i32}
 { if phase>=3 {1} else {0} }
@@ -144,6 +175,16 @@ fn schedule_request(policy:Option<i32>,tid:usize,p:usize)->(r:(usize,[usize;6]))
     }
 {
     match policy {Some(v)=>(144,[tid,sched_word(v),p,0,0,0]),None=>(142,[tid,p,0,0,0,0])}
+}
+
+// The kernel writes sched_param only for SYS_sched_getparam.  The policy
+// syscall consumes the same selected thread ID without a userspace output.
+#[inline(always)]
+fn schedule_query(tid:usize,param:Option<usize>)->(q:(usize,[usize;6]))
+    ensures q.1[0]==tid, forall|i:int| 2<=i<6 ==> q.1[i]==0,
+      match param {Some(addr)=>q.0==143 && q.1[1]==addr,None=>q.0==145 && q.1[1]==0},
+{
+    match param {Some(addr)=>(143,[tid,addr,0,0,0,0]),None=>(145,[tid,0,0,0,0,0])}
 }
 
 fn sched_word(v:i32)->(n:usize)
@@ -429,26 +470,25 @@ pub unsafe extern "C" fn pthread_getschedparam(
 ) -> i32 {
     unsafe {
         with_tid(target, 3, |tid| {
-            let e = error(raw(143, [tid, param.addr(), 0, 0, 0, 0]));
+            let (nr, words) = schedule_query(tid, Some(param.addr()));
+            let e = error(raw(nr, words));
             if e != 0 {
                 return e;
             }
-            policy.write(raw(145, [tid, 0, 0, 0, 0, 0]) as i32);
+            let (nr, words) = schedule_query(tid, None);
+            policy.write(raw(nr, words) as i32);
             0
         })
     }
 }
 fn affinity(tid: usize, n: usize, buf: *mut u8) -> i32 {
     let r = raw(204, [tid, n, buf.addr(), 0, 0, 0]);
-    let e = error(r);
-    if e != 0 {
-        return e;
-    }
-    let Some(fill) = tail_count(r, n) else {
-        return 5;
+    let (offset, fill) = match affinity_tail(r, n) {
+        Ok(range) => range,
+        Err(e) => return e,
     };
     if fill != 0 {
-        unsafe { ptr::write_bytes(buf.add(r), 0, fill) };
+        unsafe { ptr::write_bytes(buf.add(offset), 0, fill) };
     }
     0
 }
@@ -462,7 +502,12 @@ pub unsafe extern "C" fn pthread_getaffinity_np(
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn sched_getaffinity(pid: i32, n: usize, buf: *mut u8) -> i32 {
-    if name_syscall((-(affinity((pid as isize) as usize, n, buf) as isize)) as usize) == 0 {
+    if name_syscall(affinity_errno_word(affinity(
+        (pid as isize) as usize,
+        n,
+        buf,
+    ))) == 0
+    {
         0
     } else {
         -1

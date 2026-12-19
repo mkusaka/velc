@@ -4418,23 +4418,61 @@
   },
   {
     "symbols": [
-      "pthread_getaffinity_np",
       "pthread_getattr_np",
       "pthread_getname_np",
-      "pthread_getschedparam",
-      "pthread_setname_np",
-      "sched_getaffinity"
+      "pthread_setname_np"
     ],
     "classification": "checked-logic",
     "anchors": [
       "thread_meta::aligned_top",
       "thread_meta::trace_end",
+      "thread_meta::error"
+    ],
+    "property": "Executable stack-window, name termination and status decisions.",
+    "trust": "Live handles, procfs, mincore and native scheduler observations; layout may differ from reference implementation internals.",
+    "remaining": "Prove read/write refinements and concurrent descriptor lifetime."
+  },
+  {
+    "symbols": [
+      "pthread_getschedparam"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "thread_meta::schedule_query",
+      "thread_meta::error"
+    ],
+    "property": "Scheduler query syscall selector and words, with the supplied live TID and unchanged output word.",
+    "trust": "Live handles, kernel reads and writes, user output storage, and atomic lifetime/order.",
+    "remaining": "Only owned read-only live fixture comparison; no scheduling or affinity writes, or concurrent lifetime proof."
+  },
+  {
+    "symbols": [
+      "pthread_getaffinity_np"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "thread_meta::affinity_tail",
       "thread_meta::tail_count",
       "thread_meta::error"
     ],
-    "property": "Executable stack-window, name termination and affinity/status decisions.",
-    "trust": "Live handles, procfs, mincore and native scheduler observations; layout may differ from reference implementation internals.",
-    "remaining": "Prove read/write refinements and concurrent descriptor lifetime."
+    "property": "Read-only affinity successful tail-fill range and returned error selection.",
+    "trust": "Live handles, kernel reads and writes, user output storage, and atomic lifetime/order.",
+    "remaining": "Only owned read-only live fixture comparison; no scheduling or affinity writes, or concurrent lifetime proof."
+  },
+  {
+    "symbols": [
+      "sched_getaffinity"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "thread_meta::affinity_tail",
+      "thread_meta::tail_count",
+      "thread_meta::error",
+      "thread_meta::affinity_errno_word"
+    ],
+    "property": "Read-only affinity successful tail-fill range, returned error selection and reconstructed negative errno word.",
+    "trust": "Live handles, kernel reads and writes, user output storage, and atomic lifetime/order.",
+    "remaining": "Only owned read-only live fixture comparison; no scheduling or affinity writes, or concurrent lifetime proof."
   },
   {
     "symbols": [
@@ -7792,9 +7830,7 @@
       "__fgetwc_unlocked",
       "fgetwc_unlocked",
       "getwc_unlocked",
-      "getwchar_unlocked",
-      "fgetws",
-      "fgetws_unlocked"
+      "getwchar_unlocked"
     ],
     "classification": "checked-logic",
     "anchors": [
@@ -7812,6 +7848,32 @@
       "mb::multibyte::unit"
     ],
     "property": "Active wide routing, malformed-continuation pushback and partial EOF flags, verified shared decoder, and checked four-byte staging and exact cache cursor update after accepted width.",
+    "trust": "Live owned FILE and C buffers, current-thread lock discipline for unlocked aliases, actual syscalls and descriptor effects.",
+    "remaining": "Prove physical FILE/FFI refinement and asynchronous behavior. Eight bytes pushback, C/C.UTF-8; undefined mixed byte/wide use is not parity."
+  },
+  {
+    "symbols": [
+      "fgetws",
+      "fgetws_unlocked"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "stdio::streams::wide_streams::choose_orientation",
+      "stdio::streams::wide_streams::read_failure",
+      "stdio::streams::wide_streams::decoder_width",
+      "stdio::streams::wide_streams::consumed_cache",
+      "stdio::streams::wide_streams::cache_window",
+      "stdio::streams::wide_streams::cache_commit",
+      "stdio::streams::wide_streams::push_room",
+      "mb::multibyte::feed",
+      "mb::multibyte::continuation",
+      "mb::multibyte::pack",
+      "mb::multibyte::unpack",
+      "mb::multibyte::unit",
+      "stdio::streams::wide_streams::wide_line_last",
+      "stdio::streams::wide_streams::wide_line_step"
+    ],
+    "property": "Active wide routing, malformed-continuation pushback and partial EOF flags, verified shared decoder, and checked four-byte staging and exact cache cursor update after accepted width. fgetws also projects positive capacity to the reserved terminating slot and validates the exact next written index.",
     "trust": "Live owned FILE and C buffers, current-thread lock discipline for unlocked aliases, actual syscalls and descriptor effects.",
     "remaining": "Prove physical FILE/FFI refinement and asynchronous behavior. Eight bytes pushback, C/C.UTF-8; undefined mixed byte/wide use is not parity."
   },

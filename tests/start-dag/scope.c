@@ -30,6 +30,8 @@ int main(int argc,char**argv){
   }
   int expected=atoi(argv[3+2*N+i]);int (*ranked)(void)=(int(*)(void))dlsym(h,"ranked_provider");
   if((expected<0)!=(ranked==NULL)||(ranked && ranked()!=expected))return 51;
+  if(ranked && (!dladdr((void*)ranked,&info)||stat(info.dli_fname,&a)||
+      stat(argv[3+3*N+expected],&b)||a.st_dev!=b.st_dev||a.st_ino!=b.st_ino))return 52;
   if(dlclose(h))return 49;
  }
  if(write(1,init,used)!=(ssize_t)used||write(1,":",1)!=1||write(1,scope,seen)!=(ssize_t)seen||write(1,"|",1)!=1)return 50;

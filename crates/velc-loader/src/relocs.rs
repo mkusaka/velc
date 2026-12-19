@@ -359,7 +359,17 @@ unsafe fn copy_plan(app:&Module,provider:&Module,r:&Rela)->(x:Option<Transfer>)
     requires app.tables_valid(), provider.tables_valid()
     ensures x.is_some() ==> x.unwrap().valid(app.image,provider.image) &&
             x.unwrap().dst.lo as int==app.image.base as int+r.offset &&
-            (r.info as u64) as int%4294967296==5 && r.addend==0
+            (r.info as u64) as int%4294967296==5 && r.addend==0,
+            x.is_some() ==> {
+                let id=((r.info as u64) as int/4294967296) as usize;
+                let t=x.unwrap();
+                exists|source_slot:usize,d:super::binding::Object,s:super::binding::Object| {
+                    &&& #[trigger] super::binding::object_slot(*app,id,d)
+                    &&& #[trigger] super::binding::object_slot(*provider,source_slot,s)
+                    &&& super::binding::same_bytes(d.name.text,s.name.text)
+                    &&& t.dst==d.memory && t.src==s.memory
+                }
+            }
 {
     if r.addend!=0 || (r.info as u64)%4294967296u64!=5 {return None;}
     let id=((r.info as u64)/4294967296u64) as usize;
@@ -370,6 +380,10 @@ unsafe fn copy_plan(app:&Module,provider:&Module,r:&Rela)->(x:Option<Transfer>)
     if a.lo<app.image.base || a.lo-app.image.base!=r.offset ||
        a.hi-a.lo!=b.hi-b.lo || a.hi-a.lo>isize::MAX as usize ||
        (a.hi>b.lo && b.hi>a.lo) {return None;}
+    proof {
+        let source_slot=choose|i:usize| #[trigger] super::binding::object_slot(*provider,i,s);
+        assert(super::binding::object_slot(*app,id,d) && super::binding::object_slot(*provider,source_slot,s));
+    }
     Some(Transfer{dst:a,src:b})
 }
 

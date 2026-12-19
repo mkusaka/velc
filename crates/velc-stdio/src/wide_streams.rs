@@ -80,6 +80,16 @@ fn cache_commit(code:usize,window:usize,pushed:usize,at:usize,_end:usize)
     let (left,raw)=consumed_cache(pushed,width);
     Some((left,at+raw))
 }
+#[inline(always)]
+fn wide_line_last(n:i32)->(last:usize)
+    requires n>0
+    ensures last as int+1==n
+{(n-1) as usize}
+#[inline(always)]
+fn wide_line_step(i:usize,last:usize)->(next:Option<usize>)
+    ensures next.is_some()==(i<last),
+        next.is_some() ==> i<last && next.unwrap()==i+1 && next.unwrap()<=last
+{if i<last{Some(i+1)}else{None}}
 fn chunk_room(used:usize,n:usize,cap:usize)->(r:bool)
     ensures r==(used as int+n<=cap)
 {used<=cap&&n<=cap-used}
@@ -355,12 +365,13 @@ pub unsafe extern "C" fn fgetws(dst: *mut i32, n: i32, p: *const c_void) -> *mut
     let Some(f) = (unsafe { file(p) }) else {
         return fail(EBADF, ptr::null_mut());
     };
+    let last = wide_line_last(n);
     let mut i = 0;
     if n > 1 {
         let Some(utf) = coding(f) else {
             return ptr::null_mut();
         };
-        while i < (n - 1) as usize {
+        while let Some(next) = wide_line_step(i, last) {
             let wc = get(f, utf);
             if wc == WEOF {
                 break;
@@ -368,12 +379,13 @@ pub unsafe extern "C" fn fgetws(dst: *mut i32, n: i32, p: *const c_void) -> *mut
             unsafe {
                 dst.add(i).write(wc as i32);
             }
-            i += 1;
+            i = next;
             if wc == 10 {
                 break;
             }
         }
     }
+    // i starts at zero and only advances to a checked index <= last.
     unsafe {
         dst.add(i).write(0);
     }

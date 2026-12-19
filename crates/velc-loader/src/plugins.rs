@@ -83,9 +83,37 @@ fn limit_index(count:usize)->(r:Option<usize>)
 {
     if count<32 {Some(count+1)} else {None}
 }
+// Linux x86_64 musl ABI: the two flags vary independently. The NOLOAD
+// result serves both the actual new-image gate and the reported failure.
+#[inline(always)]
+pub(super) fn no_load(mode:i32)->(r:bool)
+    ensures r==((mode&4i32)!=0)
+{mode&4!=0}
+
+#[inline(always)]
+fn mode_global(mode:i32)->(r:bool)
+    ensures r==((mode&256i32)!=0)
+{mode&256!=0}
+
+#[inline(always)]
 fn visible(was_global:bool,mode:i32)->(r:bool)
-    ensures r==(was_global || (mode&256i32)!=0)
-{was_global || mode&256!=0}
+    ensures r==(was_global || (mode&256i32)!=0),
+        was_global ==> r,
+        (mode&256i32)==0 ==> r==was_global
+{was_global || mode_global(mode)}
+
+#[inline(always)]
+fn same_file(saved_dev:u64,saved_ino:u64,device:u64,inode:u64)->(r:bool)
+    ensures r==(saved_dev==device && saved_ino==inode)
+{saved_dev==device && saved_ino==inode}
+
+// Only the new/private arm consults this gate. An already published
+// device/inode match takes the existing-handle arm before reaching it.
+#[inline(always)]
+fn admit_private(mode:i32,count:usize,kind:u32,length:i64)->(r:bool)
+    ensures r==((mode&4i32)==0 && count<32 &&
+        (kind&0xf000u32)==0x8000u32 && 64<=length<=mapping::LIMIT)
+{!no_load(mode) && limit_index(count).is_some() && acceptable(kind,length)}
 }
 
 unsafe fn ptr_at(index: usize) -> *mut Loaded {
@@ -144,12 +172,7 @@ pub(super) unsafe fn scope(index: usize) -> Option<([u8; 8], usize)> {
     let mut cur = 0usize;
     while cur < end {
         let owner = unsafe { get(usize::from(*order.get(cur)?)) }?;
-        for &k in &owner.children {
-            if k == u8::MAX {
-                break;
-            }
-            (order, end) = scope_append(order, end, k as usize)?;
-        }
+        (order, end) = scope_expand(order, end, &owner.children)?;
         cur += 1;
     }
     Some((order, end))
@@ -157,21 +180,86 @@ pub(super) unsafe fn scope(index: usize) -> Option<([u8; 8], usize)> {
 verus! {
 spec fn in_prefix(a:[u8;8],n:int,x:int)->bool {exists|j:int|0<=j<n && #[trigger] a[j]==x}
 spec fn prefix_preserved(a:[u8;8],b:[u8;8],n:int)->bool {forall|j:int|0<=j<n ==> #[trigger] b[j]==a[j]}
+// Interpret the live prefix as a FIFO, not a set: a previously seen
+// row retains its position; a new row can enter only at the tail.
+spec fn enqueue(q:Seq<u8>,x:usize)->Option<Seq<u8>> {
+    if q.len()>8 || x>=32 { None }
+    else if q.contains(x as u8) { Some(q) }
+    else if q.len()==8 { None }
+    else { Some(q.push(x as u8)) }
+}
+
 fn scope_append(a:[u8;8],n:usize,x:usize)->(out:Option<([u8;8],usize)>)
     ensures
       out.is_some() ==> n<=out.unwrap().1<=8 && out.unwrap().1<=n+1 && x<32,
       out.is_some() ==> in_prefix(out.unwrap().0,out.unwrap().1 as int,x as int),
       out.is_some() ==> prefix_preserved(a,out.unwrap().0,n as int),
-      out.is_some() ==> ((out.unwrap().1==n) == in_prefix(a,n as int,x as int))
+      out.is_some() ==> ((out.unwrap().1==n) == in_prefix(a,n as int,x as int)),
+      n<=8 ==> enqueue(a@.take(n as int),x) ==
+        (if out.is_some() { Some(out.unwrap().0@.take(out.unwrap().1 as int)) } else { None })
 {
     if n>8 || x>=32{return None;}
     let mut i=0usize;while i<n
         invariant i<=n<=8,x<32,forall|j:int|0<=j<i ==> #[trigger] a[j]!=x
         decreases n-i
-    {if a[i]==x as u8{assert(a[i as int]==x);assert(in_prefix(a,n as int,x as int));return Some((a,n));}i+=1;}
+    {
+        if a[i]==x as u8 {
+            assert(a[i as int]==x);
+            assert(in_prefix(a,n as int,x as int));
+            assert(a@.take(n as int)[i as int]==x as u8);
+            return Some((a,n));
+        }
+        i+=1;
+    }
+    assert(!a@.take(n as int).contains(x as u8)) by {
+        if a@.take(n as int).contains(x as u8) {
+            let j=choose|j:int| 0<=j<n && a@.take(n as int)[j]==x as u8;
+            assert(a[j]!=x);
+        }
+    }
     if n==8{return None;}
     let mut b=a;b[n]=x as u8;assert(b[n as int]==x);assert(in_prefix(b,n as int+1,x as int));
-    assert(prefix_preserved(a,b,n as int));assert(!in_prefix(a,n as int,x as int));Some((b,n+1))
+    assert(prefix_preserved(a,b,n as int));assert(!in_prefix(a,n as int,x as int));
+    assert(b@.take(n as int+1)=~=a@.take(n as int).push(x as u8));
+    Some((b,n+1))
+}
+
+// Expands one actual recorded dependency row in DT_NEEDED order.
+// The sentinel ends the row, and a full queue accepts only shared children.
+spec fn children_fifo(q:Seq<u8>,children:Seq<u8>,i:int)->Option<Seq<u8>>
+    decreases children.len() as int-i
+{
+    if i<0 || i>=children.len() || children[i]==u8::MAX { Some(q) }
+    else if let Some(next)=enqueue(q,children[i] as usize) {
+        children_fifo(next,children,i+1)
+    } else { None }
+}
+
+#[inline(always)]
+fn scope_expand(a:[u8;8],n:usize,children:&[u8;8])->(out:Option<([u8;8],usize)>)
+    requires n<=8
+    ensures children_fifo(a@.take(n as int),children@,0) ==
+        (if out.is_some() { Some(out.unwrap().0@.take(out.unwrap().1 as int)) } else { None }),
+        out.is_some() ==> n<=out.unwrap().1<=8 && prefix_preserved(a,out.unwrap().0,n as int)
+{
+    let mut order=a;
+    let mut end=n;
+    let mut i=0usize;
+    while i<8
+        invariant i<=8, n<=end<=8, prefix_preserved(a,order,n as int),
+            children_fifo(a@.take(n as int),children@,0) ==
+            children_fifo(order@.take(end as int),children@,i as int)
+        decreases 8-i
+    {
+        let k=children[i];
+        if k==u8::MAX {return Some((order,end));}
+        let (next,len)=scope_append(order,end,k as usize)?;
+        assert(prefix_preserved(a,next,n as int));
+        order=next;
+        end=len;
+        i+=1;
+    }
+    Some((order,end))
 }
 }
 unsafe fn promote(index: usize, mode: i32) -> usize {
@@ -244,6 +332,7 @@ unsafe fn acquire(
     })
 }
 
+#[inline(never)]
 unsafe fn prepare(fd: i32, original: &NativeStat, path: &[u8], mode: i32) -> Option<Loaded> {
     let length = original.size as usize;
     let ptr = unsafe { mmap(0, length, 1, 2, fd, 0) };
@@ -403,13 +492,13 @@ unsafe fn acquire_path(file: &CStr, mode: i32, sibling: bool) -> Option<Opened> 
     let stat = unsafe { stat.assume_init() };
     let mut i = 0;
     while let Some(v) = unsafe { get(i) } {
-        if v.device == stat.dev && v.inode == stat.ino {
+        if same_file(v.device, v.inode, stat.dev, stat.ino) {
             unsafe { close(fd) };
             return Some(Opened::Existing(i));
         }
         i += 1;
     }
-    let value = if mode & 4 == 0 && limit_index(i).is_some() && acceptable(stat.mode, stat.size) {
+    let value = if admit_private(mode, i, stat.mode, stat.size) {
         unsafe { prepare(fd, &stat, file.to_bytes_with_nul(), mode) }
     } else {
         None
@@ -1126,7 +1215,7 @@ unsafe fn runtime_forest(root: Loaded, mode: i32) -> Option<usize> {
         };
         unsafe { insert(v) };
     }
-    if mode & 256 != 0 {
+    if mode_global(mode) {
         unsafe { promote(base, mode) };
     }
     // A constructor may reenter dlopen; all records are now fully relocated.

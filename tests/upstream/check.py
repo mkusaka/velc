@@ -36,6 +36,10 @@ REGRESSIONS.update(VALUE_REGRESSIONS)
 EDGE_MATH = ('fenv', 'fpclassify', 'isless')
 EDGE_REGRESSIONS = ('statvfs', 'syscall-sign-extend')
 REGRESSIONS.update(EDGE_REGRESSIONS)
+ISOLATED_REGRESSIONS = ('inet_ntop-v4mapped', 'malloc-0', 'execle-env', 'rlimit-open-files', 'sigaltstack')
+REGRESSIONS.update(ISOLATED_REGRESSIONS)
+ISOLATED_NAMES = ISOLATED_REGRESSIONS + ('vfork',)
+ISOLATED_PLAN = native_plan(ISOLATED_NAMES)
 EDGE_NATIVE = ('tgmath',) + EDGE_REGRESSIONS
 EDGE_PLAN = {**native_plan(EDGE_NATIVE), **{f"{n}:dynamic":(n,None) for n in EDGE_MATH}}
 EDGE_DIAGNOSTIC_PLAN = native_plan(("strptime",))
@@ -111,7 +115,7 @@ def run_case(k,n,plugin,base,candidate,src,out,neg):
  chosen=d/"chosen"; main=f/n
  rows={v:{p:{"ok":False,"error":"prerequisite did not pass"} for p in PHASES} for v in ("musl","velc")}
  opts=["-O2","-fPIC","-I",src/"src/common"]
- if n in EDGE_NAMES: opts += ["-std=c99", "-D_POSIX_C_SOURCE=200809L", "-fno-builtin", "-frounding-math"]
+ if n in EDGE_NAMES or n in ISOLATED_NAMES: opts += ["-std=c99", "-D_POSIX_C_SOURCE=200809L", "-fno-builtin", "-frounding-math"]
  if n=="strptime": opts.append(f"-fmacro-prefix-map={src}/=")
  if n=="tls_local_exec":opts.append("-ftls-model=local-exec")
  names=[source(n),"src/common/print.c"]
@@ -185,12 +189,12 @@ def main():
  resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
  p=argparse.ArgumentParser()
  p.add_argument("--self-test",action="store_true")
- p.add_argument("--suite",choices=("core","expanded","functions","screen","regression-values","runtime-edge","runtime-edge-diagnostic"),default="core")
+ p.add_argument("--suite",choices=("core","expanded","functions","screen","regression-values","runtime-edge","runtime-edge-diagnostic","isolated-abi"),default="core")
  p.add_argument("--verify-report",type=pathlib.Path)
  p.add_argument("--negative-run", action="store_true")
  for k in ("src","musl","candidate","out"):p.add_argument("--"+k,type=pathlib.Path)
  a=p.parse_args()
- PLAN={"core":CORE_PLAN,"expanded":EXPANDED_PLAN,"functions":native_plan(FUNCTIONS),"screen":native_plan(SCREEN),"regression-values":native_plan(VALUE_REGRESSIONS),"runtime-edge":EDGE_PLAN,"runtime-edge-diagnostic":EDGE_DIAGNOSTIC_PLAN}[a.suite]
+ PLAN={"core":CORE_PLAN,"expanded":EXPANDED_PLAN,"functions":native_plan(FUNCTIONS),"screen":native_plan(SCREEN),"regression-values":native_plan(VALUE_REGRESSIONS),"runtime-edge":EDGE_PLAN,"runtime-edge-diagnostic":EDGE_DIAGNOSTIC_PLAN,"isolated-abi":ISOLATED_PLAN}[a.suite]
  check_known_diagnostics = a.suite=="runtime-edge-diagnostic"
  report_predicate = diagnostic_verdict if check_known_diagnostics else verdict
  if a.self_test:

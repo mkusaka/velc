@@ -42,6 +42,7 @@ standalone: build fallback
 	bash tests/s92r-timex/check.sh target/velc
 	bash tests/adjtime-next/check.sh target/velc
 	bash tests/stdio-wide-cache/check.sh target/velc
+	bash tests/stdio-fgetws-step/check.sh target/velc
 	source tools/env.sh; bash tests/s92r-cookie/check.sh target/velc "$$MUSL_PREFIX"
 	bash tests/s92r-unmap/check.sh target/velc
 	bash tests/crypt-legacy/check.sh target/velc
@@ -62,6 +63,7 @@ negatives:
 	bash tests/adjtime-next/negative.sh
 	bash tests/s92r-cookie/pending-negative.sh
 	bash tests/stdio-wide-cache/negative.sh
+	bash tests/stdio-fgetws-step/negative.sh
 	bash tests/crypt-legacy/sha256-negative.sh
 	bash tests/crypt-legacy/md5-sha512-negative.sh
 	bash tests/strtod/lexical-origin-ordinal-negative.sh
@@ -126,6 +128,7 @@ interpreter: build fallback
 	bash tests/loader/name-probe-negative.sh
 	bash tests/loader/name-hash-negative.sh
 	bash tests/loader/symbol-image-negative.sh
+	bash tests/loader/copy-extent-negative.sh
 	bash tests/loader/startup-filter-negative.sh
 	bash tests/loader/startup-filter.sh target/velc
 	./tests/loader/check.sh target/sse2
@@ -186,6 +189,10 @@ static-tests: build fallback libc-test-source
 	bash tests/sched-affinity-set/negative.sh
 	bash tests/pthread-sched-set/check.sh target/velc
 	bash tests/pthread-sched-set/negative.sh
+	bash tests/pthread-sched-query/check.sh target/velc
+	bash tests/pthread-sched-query/negative.sh target/velc
+	bash tests/pthread-affinity-query/check.sh target/velc
+	bash tests/pthread-affinity-query/negative.sh target/velc
 	bash tests/killpg/check.sh target/velc
 	bash tests/killpg/sdk.sh
 	bash tests/killpg/negative.sh
@@ -549,6 +556,7 @@ resolver-names-parity: build
 	source tools/env.sh; bash tests/s93r-reverse-hostent/check.sh target/velc "$$MUSL_PREFIX/lib"
 	bash tests/s93r-reverse-hostent/negative.sh
 	bash tests/s93r-forward-hostent/check.sh target/velc
+	bash tests/s93r-numeric-pie/check.sh target/velc
 	bash tests/s93r-forward-hostent/sdk.sh
 	bash tests/s93r-forward-hostent/negative.sh
 	bash tests/netdb-reference-empty/check.sh target/velc
@@ -667,7 +675,7 @@ thread-tests: build
 	./tests/thread/check.sh target/avx2
 upstream: build libc-test-source
 	python3 tests/upstream/check.py --self-test
-	source tools/env.sh; for mode in velc sse2 avx2; do 	  out="target/tests/upstream-$$mode"; mkdir -p "$$out"; 	  for suite in core expanded functions regression-values runtime-edge; do 	    dir=$$(mktemp -d "$$out/$$suite.XXXXXXXX"); rmdir "$$dir"; 	    python3 tests/upstream/check.py --suite "$$suite" --src "$$VELC_REFS/libc-test" --musl "$$MUSL_PREFIX" --candidate "target/$$mode" --out "$$dir"; 	    printf '%s\n' "$$dir/report.json" > "$$out/$$suite.latest"; 	    echo "PASS upstream strict $$suite $$mode"; 	  done; 	done
+	source tools/env.sh; for mode in velc sse2 avx2; do 	  out="target/tests/upstream-$$mode"; mkdir -p "$$out"; 	  for suite in core expanded functions regression-values runtime-edge isolated-abi; do 	    dir=$$(mktemp -d "$$out/$$suite.XXXXXXXX"); rmdir "$$dir"; 	    python3 tests/upstream/check.py --suite "$$suite" --src "$$VELC_REFS/libc-test" --musl "$$MUSL_PREFIX" --candidate "target/$$mode" --out "$$dir"; 	    printf '%s\n' "$$dir/report.json" > "$$out/$$suite.latest"; 	    echo "PASS upstream strict $$suite $$mode"; 	  done; 	done
 
 .PHONY: busybox-wide-report busybox-wide-strict
 # Diagnostic is intentionally not a claim that 115 applets can run.

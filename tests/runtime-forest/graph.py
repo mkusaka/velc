@@ -1,6 +1,6 @@
 """Normal compiler-produced, privately named shared objects. No ambient search."""
 from pathlib import Path as P
-import hashlib,os,subprocess as sp,sys,tempfile
+import hashlib,os,shutil,subprocess as sp,sys,tempfile
 cc,ref,own=map(lambda a:P(a).resolve(),sys.argv[1:])
 def run(args):sp.run(args,capture_output=True,check=True)
 def fold(edges,r,done,seq):
@@ -98,6 +98,86 @@ def case(tmp,name,edges,pre=-1,overflow=False):
         assert (p.returncode,p.stdout,p.stderr)==(0,result,b''),(name,who,p.returncode,p.stdout,p.stderr,result)
     assert hashlib.sha256((d/'app').read_bytes()).digest()==sha
     print(name,order)
+
+reopen_app=r"""
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <link.h>
+#include <stdio.h>
+#include <sys/stat.h>
+#include <string.h>
+typedef int (*entry)(void);
+static unsigned visits;
+void reopen_ctor(void) { ++visits; }
+static int missing_handle(const char *name) {
+    dlerror();
+    int same=dlopen(name,RTLD_NOW|RTLD_GLOBAL|RTLD_NOLOAD)==NULL;
+    const char *err=dlerror();
+    return same && err && strstr(err,"not already loaded") && !dlerror();
+}
+static int missing_symbol(const char *name) {
+    dlerror();
+    int absent=dlsym(RTLD_DEFAULT,name)==NULL;
+    return absent && dlerror() && !dlerror();
+}
+static int same_owner(entry fn,const char *name) {
+    Dl_info info;
+    struct stat actual, expected;
+    return fn && dladdr((void*)fn,&info) && stat(info.dli_fname,&actual)==0 &&
+           stat(name,&expected)==0 && actual.st_dev==expected.st_dev && actual.st_ino==expected.st_ino;
+}
+int main(int argc,char **argv) {
+    if(argc!=7)return 61;
+    if(!missing_handle(argv[1]) || visits || !missing_symbol("reopen_entry"))return 62;
+    void *other=dlopen(argv[5],RTLD_NOW|RTLD_LOCAL);
+    if(!other || !dlsym(other,"reopen_unrelated") || !missing_symbol("reopen_unrelated"))return 63;
+    void *h=dlopen(argv[1],RTLD_NOW|RTLD_LOCAL);
+    if(!h || visits!=1 || !missing_symbol("reopen_entry") || !missing_symbol("reopen_leaf"))return 64;
+    entry f=(entry)dlsym(h,"reopen_entry"), leaf=(entry)dlsym(h,"reopen_leaf");
+    if(!same_owner(f,argv[1]) || !same_owner(leaf,argv[4]) || f()!=73 || leaf()!=31)return 65;
+    if(!missing_handle(argv[3]) || visits!=1 || !missing_symbol("reopen_entry") ||
+       !missing_symbol("reopen_leaf"))return 66;
+    if(dlopen(argv[2],RTLD_NOW|RTLD_LOCAL|RTLD_NOLOAD)!=h || visits!=1 ||
+       !missing_symbol("reopen_entry") || !missing_symbol("reopen_leaf"))return 67;
+    int flags=RTLD_NOW|RTLD_GLOBAL|(strcmp(argv[6],"noload")==0?RTLD_NOLOAD:0);
+    if(dlopen(argv[2],flags)!=h || visits!=1 || dlsym(RTLD_DEFAULT,"reopen_entry")!=(void*)f ||
+       dlsym(RTLD_DEFAULT,"reopen_leaf")!=(void*)leaf || !missing_symbol("reopen_unrelated"))return 68;
+    if(dlopen(argv[1],RTLD_NOW|RTLD_LOCAL)!=h || visits!=1 ||
+       dlsym(RTLD_DEFAULT,"reopen_entry")!=(void*)f || dlsym(RTLD_DEFAULT,"reopen_leaf")!=(void*)leaf ||
+       !missing_symbol("reopen_unrelated"))return 69;
+    if(dlclose(other))return 70;
+    for(int i=0;i<4;i++)if(dlclose(h))return 71;
+    puts("reopen: existing identity, scoped promotion, no constructor replay");
+    return 0;
+}
+"""
+def reopen_case(d):
+    d.mkdir();away=d/'work';away.mkdir()
+    src={'root':'extern void reopen_ctor(void); extern int reopen_leaf(void); int reopen_entry(void){return reopen_leaf()+42;} __attribute__((constructor)) static void run(void){reopen_ctor();}',
+         'leaf':'int reopen_leaf(void){return 31;}','other':'int reopen_unrelated(void){return 22;}'}
+    libs={name:d/f'libreopen_{name}.so' for name in src}
+    for name in ('leaf','other','root'):
+        c=d/f'{name}.c';c.write_text(src[name])
+        args=[] if name!='root' else [f'-L{d}','-Wl,--no-as-needed,-l:libreopen_leaf.so']
+        run([cc,'-std=c11','-O2','-fPIC','-shared','-Wl,-z,now,-z,relro,-rpath,$ORIGIN',
+             f'-Wl,-soname,{libs[name].name}',c,*args,'-o',libs[name]])
+    h=d/'alias.so';copy=d/'distinct.so';h.hardlink_to(libs['root']);shutil.copyfile(libs['root'],copy)
+    assert h.samefile(libs['root']) and not copy.samefile(libs['root'])
+    assert copy.read_bytes()==libs['root'].read_bytes() # same bytes and SONAME, different identity
+    appsrc=d/'reopen.c';appsrc.write_text(reopen_app);ap=d/'app'
+    run([cc,'-std=c11','-Wall','-Wextra','-Werror','-O2','-fPIE','-pie','-Wl,--export-dynamic,-z,now',
+         f'-Wl,--dynamic-linker,{d}/owner',appsrc,'-o',ap])
+    checked=[ap,h,copy,*libs.values()]
+    signature=lambda:[hashlib.sha256(x.read_bytes()).digest() for x in checked]
+    before=signature()
+    for mode in ('noload','regular'):
+        for who,so in [('musl',ref),('velc',own)]:
+            l=d/'owner';l.unlink(missing_ok=True);l.symlink_to(so)
+            p=sp.run([ap,libs['root'],h,copy,libs['leaf'],libs['other'],mode],cwd=away,env={'LC_ALL':'C'},timeout=8,capture_output=True)
+            assert (p.returncode,p.stdout,p.stderr)==(0,b'reopen: existing identity, scoped promotion, no constructor replay\n',b''), (mode,who,p)
+            assert signature()==before
+        print('PASS normal alias promotion',mode)
+    print('PASS owned NOLOAD/promotion: inode reuse, distinct equal SONAME, closure-only monotone visibility')
 with tempfile.TemporaryDirectory() as tmp:
     d=P(tmp); g=[[1,2],[3],[3],[]]
     case(d,'diamond',g);case(d,'local-preloaded',g,3);case(d,'global-preloaded',g,-5)
@@ -105,4 +185,5 @@ with tempfile.TemporaryDirectory() as tmp:
     case(d,'reordered',[[2,1],[3],[3],[]])
     case(d,'multiple-shared',[[1,2,3],[4],[5,4],[5],[6,7],[6,7],[],[]])
     case(d,'nine-refused',[[1,2,3],[4],[5],[6],[7],[8],[],[],[]],overflow=True)
+    reopen_case(d/'owned-reopen')
 print('PASS runtime shared-object graph: genuine compiler-produced local and promoted graphs, exact handle closure and owner inodes, 4/5/8 shared libraries, constructor/destructor order and bounded refusal')

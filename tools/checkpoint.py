@@ -720,7 +720,7 @@ def record():
     upstream_summary={}
     for name in ("velc","sse2","avx2"):
         upstream_summary[name]={}
-        for suite,count in (("core",4),("expanded",29),("functions",96),("regression-values",14),("runtime-edge",9)):
+        for suite,count in (("core",4),("expanded",29),("functions",96),("regression-values",14),("runtime-edge",9),("isolated-abi",12)):
             root=targets/"tests"/("upstream-"+name)
             filename=Path((root/(suite+".latest")).read_text().strip())
             subprocess.run([sys.executable, "tests/upstream/check.py", "--suite", suite,
@@ -733,7 +733,7 @@ def record():
             upstream_summary[name][suite]={"passed":count,"upstream_commit":report["upstream_commit"],
                  "reference_sha256":report["baseline_sha256"],"case_ids":sorted(report["cases"])}
     for name in ("velc", "sse2", "avx2"):
-        for suite in ("regression-values", "runtime-edge"):
+        for suite in ("regression-values", "runtime-edge", "isolated-abi"):
             require(log.count(f"PASS upstream strict {suite} {name}") == 1,
                     name + " actual strict pinned comparison: " + suite)
     require(log.count("PASS fixed musl vs static and static PIE entry only; 100 full and 28 request-free dynamic cases") == 1
@@ -742,6 +742,19 @@ def record():
     require(log.count("PASS native wide cache: 2496 guarded prior records, 74 retained pinned errno differences") == 1
             and log.count("PASS wide cache commit: retained-cursor mutant rejected at exact advance postcondition, no object") == 1,
             "native wide FILE bounded cursor and live verifier mutation")
+    for marker in (
+            "PASS fgetws: 1092 guarded return, cursor, terminator and errno records",
+            "PASS fgetws: unchanged-index mutant rejected at exact step postcondition, no object",
+            "PASS numeric public forward hostent: 96 no-I/O owned PIE cases, exact capacity and redzones",
+            "PASS four owner/live scheduling queries: writes, policy, signal mask, and errno",
+            "PASS pthread schedule query mutation: zeroing the selected thread word fails proof and emits no object",
+            "PASS read-only affinity: 32 cases per arm, two wrappers per case",
+            "PASS affinity-query offset mutation (exact rejection and no object)",
+            "PASS affinity-query errno mutation (exact rejection and no object)",
+            "PASS COPY app-slot rejected by copy_plan (exit 1, no object)",
+            "PASS COPY provider-size rejected by related (exit 1, no object)",
+    ):
+        require(log.count(marker) == 1, "one exact scoped recipe outcome: " + marker)
     save(out/"upstream.json",upstream_summary)
     gaps = json.loads((Path((targets / "velc/latest-audit").read_text().strip()) / "gaps.json").read_text())
     public = {}

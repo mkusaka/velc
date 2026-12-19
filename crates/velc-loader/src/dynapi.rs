@@ -174,7 +174,7 @@ unsafe extern "C" fn dlopen(file: *const c_char, mode: i32) -> usize {
     if let Some(h) = unsafe { plugins::open_local(file, mode) } {
         return h;
     }
-    if mode & 4 != 0 {
+    if plugins::no_load(mode) {
         unsafe {
             __velc_dl_error(c"Library %s is not already loaded".as_ptr(), file);
         }

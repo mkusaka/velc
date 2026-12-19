@@ -983,9 +983,13 @@ impl Object {
     }
 }
 
+pub open spec fn copy_object_row(s:Sym)->bool {
+    (s.info==17 || s.info==33) && s.other==0 && 0<s.ndx<0xff00 && s.size!=0
+}
+
 #[inline(always)]
 fn object_symbol(s:&Sym)->(r:bool)
-    ensures r == ((s.info==17 || s.info==33) && s.other==0 && 0<s.ndx<0xff00 && s.size!=0)
+    ensures r==copy_object_row(*s)
 {
     (s.info==17 || s.info==33) && s.other==0 && s.ndx!=0 && s.ndx<0xff00 && s.size!=0
 }
@@ -1007,10 +1011,23 @@ unsafe fn object_value(m:&Module,s:&Sym,n:Name)->(r:Option<Object>)
     Some(Object {name:n,memory:w})
 }
 
+// Keep the owner row all the way through the checked COPY path. A
+// permitted range alone cannot show it is the named C object's extent.
+pub open spec fn object_slot(m:Module,id:usize,x:Object)->bool {
+    let row=elf_symbol((m.symbols.lo as int+24*id) as usize);
+    &&& 0<id<m.count
+    &&& copy_object_row(row)
+    &&& x.valid(m)
+    &&& x.name.text.lo as int==m.names.lo as int+row.name
+    &&& x.name.hash==elf_name_hash(x.name.text.lo,x.name.text.hi)
+    &&& x.memory.lo as int==m.image.base as int+row.value
+    &&& x.memory.hi as int==m.image.base as int+row.value+row.size
+}
+
 #[allow(clippy::question_mark)]
 pub unsafe fn object(m:&Module,id:usize)->(r:Option<Object>)
     requires m.tables_valid()
-    ensures r.is_some() ==> 0<id<m.count && r.unwrap().valid(*m)
+    ensures r.is_some() ==> object_slot(*m,id,r.unwrap())
 {
     let Some(s)=(unsafe {fetch(m,id)}) else {return None;};
     if !object_symbol(&s) {return None;}
@@ -1027,6 +1044,7 @@ pub unsafe fn related(m:&Module,n:Name)->(r:Option<Option<Object>>)
     ensures r.is_some() && r.unwrap().is_some() ==> {
         let x=r.unwrap().unwrap();
         x.valid(*m) && same_bytes(n.text,x.name.text)
+        && exists|id:usize| #[trigger] object_slot(*m,id,x)
     }
 {
     let mut i=1usize;
@@ -1039,6 +1057,7 @@ pub unsafe fn related(m:&Module,n:Name)->(r:Option<Option<Object>>)
             let Some(name)=(unsafe {name_at(m.names,s.name)}) else {return None;};
             if n.hash==name.hash && unsafe {equal(n.text,name.text)} {
                 let Some(x)=(unsafe {object_value(m,&s,name)}) else {return None;};
+                proof { assert(object_slot(*m,i,x)); }
                 return Some(Some(x));
             }
         }

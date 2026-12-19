@@ -20,17 +20,23 @@ def postorder(roots,edges):
             out.append(i)
     for i in roots:visit(i)
     return out
-def case(d,edges,roots):
+def case(d,edges,roots,ranked_weak=None):
     d.mkdir();(d/'away').mkdir();n=len(edges);libs=[f'libforest{i}.so' for i in range(n)]
     name=lambda i:chr(ord('a')+i)
     def symbols(i):
         ex='\n'.join(f'extern int value{j}(void);' for j in edges[i])
-        return '#include <unistd.h>\nextern void record(int);\n'+ex+f'\nint value{i}(void){{return 1'+''.join(f'+value{j}()' for j in edges[i])+ ';}\n'+('' if i==0 else f'int ranked_provider(void){{return {i};}}\n')+f'void graph_owner{i}(void){{}}\n'+f'int first_provider(void){{return {i};}}\nstatic int (*volatile indirect)(void)=first_provider;int which{i}(void){{return indirect();}}\n'+f'__attribute__((constructor)) static void begin(void){{record({i});}}\n__attribute__((destructor)) static void end(void){{char a={65+i};if(write(1,&a,1)!=1)_exit(77);}}\n'
+        rank='' if i==0 else f'int ranked_provider(void){{return {i};}}\n'
+        if i==ranked_weak: rank='__attribute__((weak)) '+rank
+        return '#include <unistd.h>\nextern void record(int);\n'+ex+f'\nint value{i}(void){{return 1'+''.join(f'+value{j}()' for j in edges[i])+ ';}\n'+rank+f'void graph_owner{i}(void){{}}\n'+f'int first_provider(void){{return {i};}}\nstatic int (*volatile indirect)(void)=first_provider;int which{i}(void){{return indirect();}}\n'+f'__attribute__((constructor)) static void begin(void){{record({i});}}\n__attribute__((destructor)) static void end(void){{char a={65+i};if(write(1,&a,1)!=1)_exit(77);}}\n'
     def mkargs(children):
         return ([] if not children else ['-Wl,-rpath,$ORIGIN',f'-L{d}',*[f'-Wl,--no-as-needed,-l:{libs[j]}' for j in children]])
     for i in postorder(roots,edges):
         p=d/f'n{i}.c';p.write_text(symbols(i));run([cc,'-O2','-fPIC','-shared',p,f'-Wl,-soname,{libs[i]},-z,now,-z,relro',*mkargs(edges[i]),'-o',d/libs[i]])
         assert needed(d/libs[i])==[libs[j] for j in edges[i]]+['libc.so']
+        if ranked_weak is not None and i!=0:
+            rows=[row.split() for row in sp.check_output(['readelf','--dyn-syms','-W',d/libs[i]],text=True).splitlines() if row.endswith(' ranked_provider')]
+            assert len(rows)==1 and rows[0][3:6]==['FUNC','WEAK' if i==ranked_weak else 'GLOBAL','DEFAULT']
+            assert rows[0][6].isdigit() and int(rows[0][6])>0
     bfs=closure(roots,edges);ctor=postorder(roots,edges);assert len(bfs)==n
     app=d/'app';run([cc,'-std=c11','-O2','-fPIE','-pie','-Wall','-Wextra','-Werror',source/'scope.c',f'-DN={n}','-Wl,--export-dynamic,-z,now,-z,relro',f'-Wl,--dynamic-linker,{d}/owner',f'-Wl,-rpath-link,{d}',*mkargs(roots),'-o',app])
     assert needed(app)==[libs[j] for j in roots]+['libc.so']
@@ -50,4 +56,6 @@ with tempfile.TemporaryDirectory() as td:
     case(d/'siblings-reordered',[[2,1],[3],[3],[],[]],[0,4])
     case(d/'forked-grandchildren',[[1,2],[3,4],[4,5],[],[6],[],[],[]],[0,7])
     case(d/'eight',[[7,6,5,4,3,2,1],[],[],[],[],[],[],[]],[0])
+    case(d/'weak-first-handle',[[1,2],[3],[3],[],[]],[0,4],ranked_weak=1)
+    case(d/'strong-first-handle',[[2,1],[3],[3],[],[]],[0,4],ranked_weak=1)
 print('PASS native plugin DAG: actual per-DSO multi-NEEDED, shared diamonds, first provider, qualified handle visibility, owned inodes and exactly-once initialization/finalization')
