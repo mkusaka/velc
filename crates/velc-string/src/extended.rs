@@ -1,0 +1,221 @@
+//! Additional allocation-free C string entry points.
+use core::ffi::{c_char, c_int, c_void};
+use core::ptr::null_mut;
+use vstd::prelude::Ghost;
+
+#[inline(always)]
+unsafe fn cmp_ascii(a: *const c_char, b: *const c_char, n: usize) -> c_int {
+    // SAFETY: Caller supplies both actual readable C windows.
+    unsafe {
+        super::verified_scan::compare(
+            a.cast(),
+            b.cast(),
+            n,
+            true,
+            Ghost::assume_new(),
+            Ghost::assume_new(),
+        )
+    }
+}
+
+/// # Safety
+/// Both strings must be readable and nul-terminated.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn strcasecmp(a: *const c_char, b: *const c_char) -> c_int {
+    unsafe { cmp_ascii(a, b, usize::MAX) }
+}
+
+/// # Safety
+/// Each argument is readable for n bytes or up to its first nul.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn strncasecmp(a: *const c_char, b: *const c_char, n: usize) -> c_int {
+    unsafe { cmp_ascii(a, b, n) }
+}
+
+/// # Safety
+/// String arguments as for strcasecmp; locale must be a valid C locale handle.
+#[cfg_attr(not(test), unsafe(export_name = "__strcasecmp_l"))]
+pub unsafe extern "C" fn strcasecmp_l(a: *const c_char, b: *const c_char, _: *mut c_void) -> c_int {
+    unsafe { strcasecmp(a, b) }
+}
+
+/// # Safety
+/// String arguments as for strncasecmp; locale must be a valid C locale handle.
+#[cfg_attr(not(test), unsafe(export_name = "__strncasecmp_l"))]
+pub unsafe extern "C" fn strncasecmp_l(
+    a: *const c_char,
+    b: *const c_char,
+    n: usize,
+    _: *mut c_void,
+) -> c_int {
+    unsafe { strncasecmp(a, b, n) }
+}
+
+/// # Safety
+/// Source is readable and nul-terminated. Destination is writable for n bytes
+/// and the source and destination regions do not overlap.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn strlcpy(d: *mut c_char, s: *const c_char, n: usize) -> usize {
+    // SAFETY: The C caller supplies disjoint readable and writable windows.
+    unsafe {
+        super::verified_copy::copy_fit(
+            d.cast(),
+            s.cast(),
+            n,
+            false,
+            Ghost::assume_new(),
+            Ghost::assume_new(),
+        )
+        .len
+    }
+}
+
+/// # Safety
+/// Source is readable and nul-terminated. Destination is readable through its
+/// first nul or for n bytes, writable for n bytes, and disjoint from source.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn strlcat(d: *mut c_char, s: *const c_char, n: usize) -> usize {
+    // SAFETY: The C caller supplies disjoint readable and writable windows.
+    unsafe {
+        super::verified_copy::cat_fit(
+            d.cast(),
+            s.cast(),
+            n,
+            Ghost::assume_new(),
+            Ghost::assume_new(),
+            Ghost::assume_new(),
+        )
+        .len
+    }
+}
+
+/// # Safety
+/// next points to a writable pointer slot. Its non-null value points to a
+/// writable nul-terminated string disjoint from the readable delimiter string.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn strsep(next: *mut *mut c_char, delimiters: *const c_char) -> *mut c_char {
+    // SAFETY: Caller associates the initialized slot with an actual live string.
+    unsafe {
+        super::verified_copy::token_slot(
+            null_mut(),
+            next.cast(),
+            delimiters.cast(),
+            false,
+            Ghost::assume_new(),
+            Ghost::assume_new(),
+            Ghost::assume_new(),
+            Ghost::assume_new(),
+        )
+        .token
+        .cast()
+    }
+}
+
+/// # Safety
+/// If s is null, the slot has a previously recorded continuation from this
+/// writable buffer. Otherwise s begins a writable nul-terminated string.
+/// The pointer slot, delimiter and accessed mutable buffer do not overlap.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn strtok_r(
+    s: *mut c_char,
+    delimiters: *const c_char,
+    next: *mut *mut c_char,
+) -> *mut c_char {
+    // SAFETY: Caller supplies the actual writable slot and chosen C buffer.
+    unsafe {
+        super::verified_copy::token_slot(
+            s.cast(),
+            next.cast(),
+            delimiters.cast(),
+            true,
+            Ghost::assume_new(),
+            Ghost::assume_new(),
+            Ghost::assume_new(),
+            Ghost::assume_new(),
+        )
+        .token
+        .cast()
+    }
+}
+
+/// # Safety
+/// hay and needle are readable object representations of the specified sizes.
+/// The binary mode of the Two-Way scan treats embedded zero as ordinary data.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn memmem(
+    hay: *const c_void,
+    n: usize,
+    needle: *const c_void,
+    m: usize,
+) -> *mut c_void {
+    // SAFETY: the C precondition supplies bounded bytes or exact views
+    // extending up to and including the first nul of each string.
+    unsafe {
+        super::verified_find::find(
+            hay.cast(),
+            needle.cast(),
+            n,
+            m,
+            false,
+            true,
+            Ghost::assume_new(),
+            Ghost::assume_new(),
+        )
+        .ptr
+        .cast()
+    }
+}
+
+/// # Safety
+/// Both arguments point to readable nul-terminated strings.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn strstr(hay: *const c_char, needle: *const c_char) -> *mut c_char {
+    // SAFETY: the C precondition supplies bounded bytes or exact views
+    // extending up to and including the first nul of each string.
+    unsafe {
+        super::verified_find::find(
+            hay.cast(),
+            needle.cast(),
+            0,
+            0,
+            false,
+            false,
+            Ghost::assume_new(),
+            Ghost::assume_new(),
+        )
+        .ptr
+        .cast()
+    }
+}
+
+/// # Safety
+/// Both arguments point to readable nul-terminated strings.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn strcasestr(hay: *const c_char, needle: *const c_char) -> *mut c_char {
+    // SAFETY: the C precondition supplies bounded bytes or exact views
+    // extending up to and including the first nul of each string.
+    unsafe {
+        super::verified_find::find(
+            hay.cast(),
+            needle.cast(),
+            0,
+            0,
+            true,
+            false,
+            Ghost::assume_new(),
+            Ghost::assume_new(),
+        )
+        .ptr
+        .cast()
+    }
+}
+
+// Like musl 1.2.6, byte-oriented case folding is ASCII and ignores locale
+// contents. These aliases are not an implementation of a locale subsystem.
+#[cfg(not(test))]
+core::arch::global_asm!(
+    ".weak strcasecmp_l",
+    ".set strcasecmp_l, __strcasecmp_l",
+    ".weak strncasecmp_l",
+    ".set strncasecmp_l, __strncasecmp_l",
+);

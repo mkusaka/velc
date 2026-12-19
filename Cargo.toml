@@ -1,0 +1,27 @@
+[package]
+name = "velc"
+version = "0.1.0-dev"
+edition = "2021"
+rust-version = "1.100"
+publish = false
+description = "A freestanding Rust libc for Linux x86_64, designed for formal verification"
+autotests = false
+
+[lib]
+path = "crates/velc-ffi/src/lib.rs"
+doctest = false
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+panic = "abort"
+debug = false
+lto = false
+
+[profile.dev]
+panic = "abort"
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(verus_keep_ghost)", "cfg(verus_keep_ghost_body)", "cfg(verus_verify_core)", "cfg(verus_no_vstd)", "cfg(velc_sse2)", "cfg(velc_avx2_max)"] }
+

@@ -1,0 +1,36 @@
+#!/bin/bash
+set -euo pipefail
+source "$(dirname "$0")/../../tools/env.sh"; cd "$ROOT"
+c=$(realpath "$1"); m="$MUSL_PREFIX/lib"; d=$(mktemp -d); trap 'rm -rf -- "$d"' EXIT
+"$MUSL_PREFIX/bin/musl-gcc" -std=c11 -O2 -Wall -Wextra -Werror -fPIE -c tests/legacy-civil/fixture.c -o "$d/a.o"
+ld -static -z noexecstack "$m/crt1.o" "$d/a.o" "$m/libc.a" -o "$d/musl"
+ld -static -z noexecstack "$c/crt1.o" "$d/a.o" "$c/libvelc.a" -o "$d/velc"
+for f in "$d/musl" "$d/velc" "$m/libc.so" "$c/libc.so"; do
+    if [[ $f == *.so ]]; then
+        readelf --dyn-syms -W "$f" >"$d/dynsym"
+        ! grep -Eq '(__month_to_secs|__year_to_secs)$' "$d/dynsym"
+        scope=LOCAL; vis=DEFAULT
+    else
+        scope=GLOBAL; vis="DEFAULT|HIDDEN"
+        [[ -z $(nm -u "$f") ]]
+    fi
+    readelf -Ws "$f" | awk -v scope="$scope" -v vis="$vis" '
+        $8=="__month_to_secs" && $3>0 && $4=="FUNC" && $5==scope && $6~vis && $7!="UND"{++m}
+        $8=="__year_to_secs" && $3>0 && $4=="FUNC" && $5==scope && $6~vis && $7!="UND"{++y}
+        END{exit !(m==1&&y==1)}'
+done
+for name in __month_to_secs __year_to_secs; do
+    ar p "$m/libc.a" "$name.lo" >"$d/pin.o"
+    readelf -Ws "$d/pin.o" | awk -v n="$name" '
+        $8==n&&$3>0&&$4=="FUNC"&&$5=="GLOBAL"&&$6=="DEFAULT"&&$7!="UND"{++hits}
+        END{exit hits!=1}'
+done
+ar p "$c/libvelc.a" civil.o >"$d/member.o"
+readelf -Ws "$d/member.o" | awk '
+    $8=="__month_to_secs" && $3>0&&$4=="FUNC"&&$5=="GLOBAL"&&$6=="DEFAULT"{++m}
+    $8=="__year_to_secs" && $3>0&&$4=="FUNC"&&$5=="GLOBAL"&&$6=="DEFAULT"{++y}
+    END{exit !(m==1&&y==1)}'
+timeout 15 "$d/musl" >"$d/m"
+timeout 15 "$d/velc" >"$d/v"
+cmp "$d/m" "$d/v"
+echo "PASS legacy civil static same-C, owned DSO-local; $(cat "$d/v")"

@@ -1,0 +1,29 @@
+{
+  "classifier_negative_controls_on_original_log": {
+    "additional_diagnostic_outside_exception_span": "rejected",
+    "additional_real_compilation_error": "rejected",
+    "real_compilation_error_in_original_window": "rejected",
+    "same_diagnostic_in_another_recipe": "rejected",
+    "second_identical_approved_window": "rejected"
+  },
+  "compiler_proof_diagnostic": "postcondition not satisfied",
+  "fixed_qualification_exit": 0,
+  "fixed_reporter_sha256": "7365cb34d969c93a0bd2bf2a9a5890641741045db0f4a94345d1fc68add3f6a3",
+  "frozen_source_tree": "3099dfa2b2f50b44de0f875bd6410ebe10db2e60",
+  "mutated_compiler_log_sha256": "730efd98b0535d5ccad87de1dc26a39db2fbb2c5d186cdcf994c446b4cff8be4",
+  "mutated_emitted_object": false,
+  "mutated_input_sha256": "2e52069bb5b59da0d2988b53b6ccae5044615d58d55b43d2acfe056101747cf7",
+  "mutated_operation": "LockAll syscall 151 -> 152; original postcondition unchanged",
+  "negative_gate_replayed_unchanged_exit": 0,
+  "negative_gate_source_sha256": "2554449d487f12ca6147b869db274004b6c337acfe43cf9afe159a1a738fcc55",
+  "negative_recipe": "bash tests/vmlock-all/negative.sh",
+  "negative_recipe_index": 423,
+  "next_actual_recipe": "bash tests/remap-file-pages/check.sh target/velc",
+  "ordered_original_recipes": 540,
+  "original_gate_linkage": "The same frozen script checks failed compiler and no object before printing the one line; the next genuine make recipe and actual original exit0 attest gate exit0.",
+  "original_make_exit": 0,
+  "original_make_log_sha256": "57d52888f51710e434035892cdb0fb0d384caa86397538daaaeb5d9f727a31dc",
+  "original_qualification_exit": 1,
+  "original_qualification_log_sha256": "da5f54e94297ccadcc0e71cfee1a66e03ad978b118c01a219f0175a3209e7aeb",
+  "real_mutated_compiler_exit": 1
+}

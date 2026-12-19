@@ -1,0 +1,262 @@
+#![no_std]
+#![deny(unsafe_op_in_unsafe_fn)]
+use core::{
+    arch::asm,
+    mem::{MaybeUninit, align_of, offset_of, size_of},
+    ptr,
+    sync::atomic::{AtomicU32, Ordering::SeqCst},
+};
+use vstd::prelude::*;
+
+#[repr(C)]
+pub struct Sem {
+    value: AtomicU32,
+    waiters: AtomicU32,
+    flag: u32,
+    rest: [MaybeUninit<u32>; 5],
+}
+#[repr(C)]
+pub struct Timespec {
+    sec: i64,
+    ns: i64,
+}
+const _: () = assert!(
+    size_of::<Sem>() == 32
+        && align_of::<Sem>() == 4
+        && offset_of!(Sem, waiters) == 4
+        && offset_of!(Sem, flag) == 8
+        && size_of::<Timespec>() == 16
+);
+
+unsafe extern "C" {
+    fn __errno_location() -> *mut i32;
+}
+
+verus! {
+#[inline(always)]
+fn initial(value:u32,shared:i32)->(r:Option<(u32,u32)>)
+ ensures
+ r.is_none()==(value>0x7fffffff),
+ r.is_some() ==> (r.unwrap().0==value && r.unwrap().1==if shared==0 {128u32}else{0u32})
+{if value>0x7fffffff {None}else{Some((value,if shared==0 {128}else{0}))}}
+
+#[inline(always)]
+fn count(v:u32)->(r:u32)
+ ensures r<=0x7fffffff, r==v%0x80000000, r==v&0x7fffffff
+{
+ let r=v&0x7fffffff;
+ assert(v&0x7fffffff==v%0x80000000) by(bit_vector);
+ r
+}
+
+#[inline(always)]
+fn take(v:u32)->(r:Option<u32>)
+ ensures r.is_none()==(v&0x7fffffff==0),
+ r.is_some() ==> (r.unwrap() as int+1==v as int
+ && r.unwrap()&0x80000000==v&0x80000000
+ && (r.unwrap()&0x7fffffff) as int+1==(v&0x7fffffff) as int)
+{
+ if count(v)==0 {None}else {
+     let next=v-1;
+     assert(next&0x80000000==v&0x80000000) by(bit_vector) requires next as int+1==v as int, v&0x7fffffff!=0;
+     assert(next&0x7fffffff==(v&0x7fffffff)-1) by(bit_vector) requires next as int+1==v as int, v&0x7fffffff!=0;
+     Some(next)
+ }
+}
+
+#[inline(always)]
+fn publish(v:u32,waiters:u32)->(r:Option<(u32,u32)>)
+ ensures r.is_none()==(v&0x7fffffff==0x7fffffff),
+   r.is_some() ==> ((r.unwrap().0&0x7fffffff) as int==(v&0x7fffffff) as int+1
+    && r.unwrap().0&0x80000000==if waiters<=1 {0u32}else{v&0x80000000}
+    && r.unwrap().1==if waiters>1 {1u32}else if waiters!=0 || v>=0x80000000 {0x7fffffffu32}else{0u32})
+{
+ if count(v)==0x7fffffff {return None;}
+ assert(v<0xffffffff) by(bit_vector) requires v&0x7fffffff!=0x7fffffff;
+ let incremented=v+1;
+ assert((incremented&0x7fffffff)==(v&0x7fffffff)+1) by(bit_vector)
+   requires incremented==v+1, v&0x7fffffff!=0x7fffffff;
+ assert(incremented&0x80000000==v&0x80000000) by(bit_vector)
+   requires incremented==v+1, v&0x7fffffff!=0x7fffffff;
+ let new=if waiters<=1 {count(incremented)}else{incremented};
+ assert(new&0x7fffffff==incremented&0x7fffffff) by(bit_vector) requires new==incremented || new==incremented&0x7fffffff;
+ if waiters<=1 {assert(new&0x80000000==0) by(bit_vector) requires new==incremented&0x7fffffff;}
+ let wake=if waiters>1 {1}else if waiters!=0 || v>=0x80000000 {0x7fffffff}else{0};
+ Some((new,wake))
+}
+
+#[inline(always)]
+fn park_marker()->(r:u32)
+ ensures r==0x80000000u32
+{0x80000000}
+
+#[inline(always)]
+#[allow(clippy::manual_range_contains)]
+fn deadline_error(sec:i64,ns:i64)->(r:i32)
+ ensures r==if ns<0 || ns>=1000000000 {22i32}else if sec<0{110i32}else{0i32}
+{if ns<0 || ns>=1000000000 {22}else if sec<0 {110}else{0}}
+
+#[inline(always)]
+fn wait_op(timed:bool,flag:u32)->(r:usize)
+ requires flag==0 || flag==128
+ ensures r as int==flag as int+ if timed {265int}else{0int}
+{flag as usize + if timed {265}else{0}}
+
+#[inline(always)]
+fn error(raw:usize)->(r:i32)
+ ensures if raw>=usize::MAX-4094 {1<=r<=4095 && raw as int+r as int==usize::MAX as int+1}else{r==0}
+{if raw>=usize::MAX-4094 {(usize::MAX-raw+1) as i32}else{0}}
+
+#[inline(always)]
+fn retry(e:i32)->(r:bool)
+ ensures r==(e==0 || e==11)
+{e==0 || e==11}
+}
+
+fn fail(e: i32) -> i32 {
+    unsafe { __errno_location().write(e) };
+    -1
+}
+fn futex(p: *mut u32, op: usize, value: u32, time: *const Timespec) -> i32 {
+    let out;
+    unsafe {
+        asm!("syscall",inlateout("rax")202usize=>out,in("rdi")p,in("rsi")op,
+        in("rdx")value as usize,in("r10")time,in("r8")0usize,in("r9")u32::MAX as usize,
+        lateout("rcx")_,lateout("r11")_,options(nostack));
+    }
+    error(out)
+}
+fn futex_native(p: *mut u32, op: usize, value: u32, time: *const Timespec) -> i32 {
+    let e = futex(p, op, value, time);
+    if e == 38 && op & 128 != 0 {
+        futex(p, op & !128, value, time)
+    } else {
+        e
+    }
+}
+fn try_take(s: &Sem) -> bool {
+    loop {
+        let v = s.value.load(SeqCst);
+        let Some(next) = take(v) else {
+            return false;
+        };
+        if s.value
+            .compare_exchange_weak(v, next, SeqCst, SeqCst)
+            .is_ok()
+        {
+            return true;
+        }
+    }
+}
+#[unsafe(no_mangle)]
+/// # Safety
+/// Pointer names native writable storage, unused by concurrent callers.
+pub unsafe extern "C" fn sem_init(p: *mut Sem, shared: i32, value: u32) -> i32 {
+    let Some((v, flag)) = initial(value, shared) else {
+        return fail(22);
+    };
+    unsafe {
+        (&raw mut (*p).value).write(AtomicU32::new(v));
+        (&raw mut (*p).waiters).write(AtomicU32::new(0));
+        (&raw mut (*p).flag).write(flag);
+    }
+    0
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn sem_destroy(_p: *mut Sem) -> i32 {
+    0
+}
+
+#[unsafe(no_mangle)]
+/// # Safety
+/// Pointer names a live initialized semaphore.
+pub unsafe extern "C" fn sem_post(p: *mut Sem) -> i32 {
+    let s = unsafe { &*p };
+    // Capture mode and raw address before publishing the token. Waking uses
+    // a kernel address only, and does not dereference the object afterwards.
+    let op = s.flag as usize | 1;
+    let wake_addr = s.value.as_ptr();
+    loop {
+        let v = s.value.load(SeqCst);
+        let w = s.waiters.load(SeqCst);
+        let Some((next, nwake)) = publish(v, w) else {
+            return fail(75);
+        };
+        if s.value
+            .compare_exchange_weak(v, next, SeqCst, SeqCst)
+            .is_ok()
+        {
+            if nwake != 0 {
+                let _ = futex_native(wake_addr, op, nwake, ptr::null());
+            }
+            return 0;
+        }
+    }
+}
+#[unsafe(no_mangle)]
+/// # Safety
+/// Pointer names a live initialized semaphore.
+pub unsafe extern "C" fn sem_trywait(p: *mut Sem) -> i32 {
+    if try_take(unsafe { &*p }) {
+        0
+    } else {
+        fail(11)
+    }
+}
+#[unsafe(no_mangle)]
+/// # Safety
+/// Pointer names a live initialized semaphore. Output points to a writable native int.
+pub unsafe extern "C" fn sem_getvalue(p: *mut Sem, out: *mut i32) -> i32 {
+    let s = unsafe { &*p };
+    unsafe { out.write(count(s.value.load(SeqCst)) as i32) };
+    0
+}
+#[unsafe(no_mangle)]
+/// # Safety
+/// Pointer names a live initialized semaphore and an optional immutable absolute realtime deadline.
+pub unsafe extern "C" fn sem_timedwait(p: *mut Sem, time: *const Timespec) -> i32 {
+    let s = unsafe { &*p };
+    if try_take(s) {
+        return 0;
+    }
+    let _ = fail(11);
+    for _ in 0..100 {
+        if count(s.value.load(SeqCst)) != 0 || s.waiters.load(SeqCst) != 0 {
+            break;
+        }
+        core::hint::spin_loop();
+    }
+    loop {
+        if try_take(s) {
+            return 0;
+        }
+        s.waiters.fetch_add(1, SeqCst);
+        let _ = s.value.compare_exchange(0, park_marker(), SeqCst, SeqCst);
+        let e = if time.is_null() {
+            0
+        } else {
+            let t = unsafe { &*time };
+            deadline_error(t.sec, t.ns)
+        };
+        let e = if e == 0 {
+            futex_native(
+                s.value.as_ptr(),
+                wait_op(!time.is_null(), s.flag),
+                park_marker(),
+                time,
+            )
+        } else {
+            e
+        };
+        s.waiters.fetch_sub(1, SeqCst);
+        if !retry(e) {
+            return fail(e);
+        }
+    }
+}
+#[unsafe(no_mangle)]
+/// # Safety
+/// Pointer names a live initialized semaphore.
+pub unsafe extern "C" fn sem_wait(p: *mut Sem) -> i32 {
+    unsafe { sem_timedwait(p, ptr::null()) }
+}

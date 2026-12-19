@@ -1,0 +1,577 @@
+#![no_std]
+#![deny(unsafe_op_in_unsafe_fn)]
+#![allow(clippy::missing_safety_doc, clippy::manual_range_contains)]
+use core::{
+    arch::asm,
+    ffi::c_void,
+    mem::{offset_of, size_of},
+    ptr,
+    sync::atomic::{AtomicI32, Ordering},
+};
+use vstd::prelude::*;
+mod nice;
+mod reference_disposition;
+mod sched_reference;
+
+#[repr(C)]
+pub struct Thread {
+    prefix: [usize; 6],
+    tid: AtomicI32,
+    errno: i32,
+    phase: AtomicI32,
+    cancel: i32,
+    options: [u8; 8],
+    stack_map: usize,
+    stack_length: usize,
+    stack_top: usize,
+    stack_size: usize,
+    guard: usize,
+    result: usize,
+    cancel_buf: usize,
+    tsd: usize,
+    robust: [usize; 3],
+    h_errno: i32,
+    timer: i32,
+    locale: usize,
+    signal_lock: AtomicI32,
+    align: i32,
+    dlerror: usize,
+    stdio: usize,
+    extension: [usize; 15],
+}
+#[repr(C)]
+pub struct ThreadAttr {
+    size: usize,
+    guard: usize,
+    top: usize,
+    detach: i32,
+    inherit: i32,
+    policy: i32,
+    priority: i32,
+    reserved: [i32; 4],
+}
+const _: () = assert!(
+    size_of::<Thread>() == 320
+        && offset_of!(Thread, tid) == 48
+        && offset_of!(Thread, phase) == 56
+        && offset_of!(Thread, stack_top) == 88
+        && offset_of!(Thread, stack_size) == 96
+        && offset_of!(Thread, guard) == 104
+        && offset_of!(Thread, signal_lock) == 176
+        && size_of::<ThreadAttr>() == 56
+        && offset_of!(ThreadAttr, detach) == 24
+        && offset_of!(ThreadAttr, reserved) == 40
+);
+
+unsafe extern "C" {
+    fn __velc_self() -> *mut Thread;
+    fn __velc_initial_auxv() -> *const usize;
+    fn __errno_location() -> *mut i32;
+    fn _Exit(status: i32) -> !;
+}
+
+verus! {
+fn error(r:usize)->(e:i32)
+ ensures if r>=usize::MAX-4094 {1<=e<=4095 && r as int + e as int == usize::MAX as int+1} else {e==0}
+{ if r>=usize::MAX-4094 { (usize::MAX-r+1) as i32 } else {0} }
+
+fn aligned_top(p:usize)->(r:Option<usize>)
+ ensures r.is_none() <==> p > usize::MAX-4095,
+         r.is_some() ==> r.unwrap()%4096==0 && p<=r.unwrap() <= p+4095
+{
+    let n=p.checked_add(4095);
+    if let Some(n)=n {
+        let q=n/4096;
+        proof { vstd::arithmetic::div_mod::lemma_fundamental_div_mod(n as int,4096); }
+        assert((q*4096)%4096 == 0) by(nonlinear_arith);
+        Some(q*4096)
+    } else { None }
+}
+
+fn stack_step(top:usize, extent:usize)->(a:Option<usize>)
+    ensures a.is_some() <==> extent as int + 4096 <= top,
+            a.is_some() ==> a.unwrap() as int + extent as int + 4096 == top,
+{
+    if extent<=top && top-extent>=4096 {Some(top-extent-4096)} else {None}
+}
+
+fn name_admission(limit:usize)->(ok:bool)
+    ensures ok <==> limit >= 16
+{ limit>=16 }
+
+fn trace_end(count:usize, buffer:usize)->(i:Option<usize>)
+    ensures i.is_some() <==> 1 <= count <= buffer,
+            i.is_some() ==> i.unwrap()<buffer && i.unwrap()+1 == count
+{ if count!=0 && count<=buffer {Some(count-1)} else {None} }
+
+fn tail_count(n:usize, cap:usize)->(r:Option<usize>)
+    ensures r.is_some() <==> n<=cap,
+            r.is_some() ==> r.unwrap()+n == cap
+{ cap.checked_sub(n) }
+
+fn detach_state(phase:i32)->(r:i32)
+    ensures r==if phase >= 3 {1i32} else {0i32}
+{ if phase>=3 {1} else {0} }
+
+fn name_unchecked_len(a:usize)->(r:bool)
+    ensures r <==> a <= 15
+{a<=15}
+
+fn digit(v:u32)->(b:u8)
+ ensures b >= 48 && b <= 57, b as int == 48 + (v%10) as int
+{ 48 + (v%10) as u8 }
+
+fn decimal_window(digits:usize)->(r:Option<usize>)
+ ensures r.is_some() <==> 1<=digits<=10,
+         r.is_some() ==> r.unwrap()==16+digits && r.unwrap()+6 <= 34
+{if 1<=digits && digits<=10 {Some(16+digits)} else {None}}
+#[derive(Clone,Copy)]
+enum SchedCall { Yield, Min, Max, Interval, Cpu }
+fn sched_number(op:SchedCall)->(n:usize)
+ ensures n==match op {SchedCall::Yield=>24usize,SchedCall::Min=>147usize,
+    SchedCall::Max=>146usize,SchedCall::Interval=>148usize,SchedCall::Cpu=>309usize}
+{match op{SchedCall::Yield=>24,SchedCall::Min=>147,SchedCall::Max=>146,SchedCall::Interval=>148,SchedCall::Cpu=>309}}
+
+fn set_affinity_plan(n:usize)->(call:(usize,usize))
+ ensures call==(203usize,n)
+{(203,n)}
+
+fn schedule_request(policy:Option<i32>,tid:usize,p:usize)->(r:(usize,[usize;6]))
+    ensures match policy {
+        Some(v)=>r.0==144 && r.1[0]==tid && r.1[2]==p
+              && r.1[1] as int==if v>=0{v as int}else{usize::MAX as int+v as int+1},
+        None=>r.0==142 && r.1[0]==tid && r.1[1]==p && r.1[2]==0,
+    }
+{
+    match policy {Some(v)=>(144,[tid,sched_word(v),p,0,0,0]),None=>(142,[tid,p,0,0,0,0])}
+}
+
+fn sched_word(v:i32)->(n:usize)
+ ensures n as int==if v>=0{v as int}else{usize::MAX as int+v as int+1}
+{if v>=0 {v as usize}else{usize::MAX-((-1i64-v as i64) as usize)}}
+
+#[allow(clippy::identity_op)]
+fn count_byte(v:u8)->(r:u8)
+ ensures r<=8, r==((v>>0)&1)+((v>>1)&1)+((v>>2)&1)+((v>>3)&1)+
+                  ((v>>4)&1)+((v>>5)&1)+((v>>6)&1)+((v>>7)&1)
+{
+    assert(((v>>0)&1)<=1 && ((v>>1)&1)<=1 && ((v>>2)&1)<=1 && ((v>>3)&1)<=1 && ((v>>4)&1)<=1 && ((v>>5)&1)<=1 && ((v>>6)&1)<=1 && ((v>>7)&1)<=1) by(bit_vector);
+    ((v>>0)&1)+((v>>1)&1)+((v>>2)&1)+((v>>3)&1)+
+          ((v>>4)&1)+((v>>5)&1)+((v>>6)&1)+((v>>7)&1)
+}
+fn count_step(prior:u32,byte:u8)->(r:u32)
+ ensures r as int == (prior as int + count_byte_spec(byte)) % 0x100000000int
+{
+    let n=count_byte(byte) as u32;
+    assert(n as int==count_byte_spec(byte));
+    let r=prior.wrapping_add(n);
+    assert(r as int == (prior as int+n as int)%0x100000000int)
+        by(nonlinear_arith) requires r as int == if prior as int+n as int<=u32::MAX as int {
+                prior as int+n as int
+            }else{prior as int+n as int-0x100000000int},
+            0<=prior as int<=u32::MAX as int,0<=n as int<=8;
+    r
+}
+#[allow(clippy::identity_op)]
+spec fn count_byte_spec(v:u8)->int
+{ (((v>>0)&1)+((v>>1)&1)+((v>>2)&1)+((v>>3)&1)+((v>>4)&1)+((v>>5)&1)+((v>>6)&1)+((v>>7)&1)) as int }
+
+spec fn cpu_prefix(input:Seq<u8>,n:nat)->int
+    recommends n<=input.len()
+    decreases n
+{
+    if n==0 {0} else {(cpu_prefix(input,(n-1) as nat)+count_byte_spec(input[n as int-1]))%0x100000000int}
+}
+fn cpu_count(input:&[u8])->(r:u32)
+    ensures r as int==cpu_prefix(input@,input@.len())
+{
+    let mut i=0usize;
+    let mut total=0u32;
+    while i<input.len()
+        invariant i<=input.len(),total as int==cpu_prefix(input@,i as nat)
+        decreases input.len()-i
+    {
+        let n=i+1;
+        reveal_with_fuel(cpu_prefix,1);
+        assert(cpu_prefix(input@,n as nat)==(cpu_prefix(input@,i as nat)+count_byte_spec(input@[i as int]))%0x100000000int);
+        total=count_step(total,input[i]);
+        i=n;
+    }
+    total
+}
+
+fn thread_cpu_clock(tid:i32)->(id:i32)
+    ensures (id as int+(if id<0{4294967296int}else{0int}))==((-tid as int-1)*8+6)%4294967296
+{
+    let x=(-1i64-tid as i64)*8+6;
+    let shifted=x+17179869184i64;
+    let word=shifted%4294967296i64;
+    proof {
+        vstd::arithmetic::div_mod::lemma_fundamental_div_mod(shifted as int,4294967296);
+        vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(
+            x as int,4294967296,shifted as int/4294967296-4,word as int);
+    }
+    if word>i32::MAX as i64{(word-4294967296i64) as i32}else{word as i32}
+}
+
+}
+
+fn raw(n: usize, a: [usize; 6]) -> usize {
+    let r;
+    unsafe {
+        asm!("syscall", inlateout("rax") n=>r, in("rdi") a[0], in("rsi") a[1],in("rdx") a[2],
+        in("r10") a[3], in("r8") a[4],in("r9") a[5],out("rcx") _,out("r11") _,options(nostack));
+    }
+    r
+}
+
+unsafe fn with_tid(target: *mut Thread, missing: i32, f: impl FnOnce(usize) -> i32) -> i32 {
+    if target == unsafe { __velc_self() } {
+        return f(raw(186, [0; 6]));
+    }
+    unsafe { with_locked_tid(target, missing, u64::MAX, f) }
+}
+
+// The native exit path clears tid while holding the same signal_lock.
+// The caller must keep the pthread handle valid throughout this operation.
+unsafe fn with_locked_tid(
+    target: *mut Thread,
+    missing: i32,
+    mask: u64,
+    f: impl FnOnce(usize) -> i32,
+) -> i32 {
+    let old = &mut 0u64;
+    let e = error(raw(
+        14,
+        [
+            0,
+            (&raw const mask).addr(),
+            old as *mut u64 as usize,
+            8,
+            0,
+            0,
+        ],
+    ));
+    if e != 0 {
+        return e;
+    }
+    let lock = unsafe { &(*target).signal_lock };
+    while lock
+        .compare_exchange_weak(0, 1, Ordering::Acquire, Ordering::Relaxed)
+        .is_err()
+    {
+        core::hint::spin_loop();
+    }
+    let tid = unsafe { (*target).tid.load(Ordering::Acquire) };
+    let result = if tid > 0 { f(tid as usize) } else { missing };
+    lock.store(0, Ordering::Release);
+    if raw(14, [2, (&raw const *old).addr(), 0, 8, 0, 0]) != 0 {
+        unsafe { _Exit(127) }
+    }
+    result
+}
+
+fn main_stack() -> (usize, usize) {
+    let p = unsafe { __velc_initial_auxv() }.addr();
+    let Some(top) = aligned_top(p).filter(|x| *x >= 4096) else {
+        return (0, 0);
+    };
+    let mut extent = 4096;
+    while let Some(address) = stack_step(top, extent) {
+        let mut page = 0u8;
+        if raw(27, [address, 4096, (&raw mut page).addr(), 0, 0, 0]) != 0 {
+            break;
+        }
+        extent += 4096;
+    }
+    (top, extent)
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pthread_getattr_np(target: *mut Thread, out: *mut ThreadAttr) -> i32 {
+    let (mut top, mut size, guard, detach) = unsafe {
+        (
+            (*target).stack_top,
+            (*target).stack_size,
+            (*target).guard,
+            detach_state((*target).phase.load(Ordering::Acquire)),
+        )
+    };
+    if top == 0 {
+        (top, size) = main_stack();
+    }
+    unsafe {
+        out.write(ThreadAttr {
+            top,
+            size,
+            guard,
+            detach,
+            inherit: 0,
+            policy: 0,
+            priority: 0,
+            reserved: [0; 4],
+        })
+    };
+    0
+}
+
+fn comm_path(tid: usize) -> [u8; 34] {
+    let mut a = [0u8; 34];
+    let prefix = b"/proc/self/task/";
+    for (i, b) in prefix.iter().enumerate() {
+        a[i] = *b;
+    }
+    let mut backwards = [0; 10];
+    let mut tid = tid as u32;
+    let mut n = 0;
+    for b in &mut backwards {
+        *b = digit(tid);
+        n += 1;
+        tid /= 10;
+        if tid == 0 {
+            break;
+        }
+    }
+    for (dst, src) in a
+        .iter_mut()
+        .skip(16)
+        .take(10)
+        .zip(backwards.iter().take(n).rev())
+    {
+        *dst = *src;
+    }
+    if let Some(start) = decimal_window(n) {
+        for (dst, src) in a.iter_mut().skip(start).zip(b"/comm\0".iter()) {
+            *dst = *src;
+        }
+    }
+    a
+}
+
+fn name_syscall(r: usize) -> i32 {
+    let e = error(r);
+    if e != 0 {
+        unsafe { __errno_location().write(e) }
+    }
+    e
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pthread_getname_np(target: *mut Thread, name: *mut u8, len: usize) -> i32 {
+    if !name_admission(len) {
+        return 34;
+    }
+    if target == unsafe { __velc_self() } {
+        return name_syscall(raw(157, [16, name.addr(), 0, 0, 0, 0]));
+    }
+    unsafe {
+        with_tid(target, 2, |tid| {
+            let path = comm_path(tid);
+            let fd = raw(
+                257,
+                [(-100isize) as usize, path.as_ptr().addr(), 0x80000, 0, 0, 0],
+            );
+            let e = name_syscall(fd);
+            if e != 0 {
+                return e;
+            }
+            let got = raw(0, [fd, name.addr(), len, 0, 0, 0]);
+            let e = name_syscall(got);
+            let _ = raw(3, [fd, 0, 0, 0, 0, 0]);
+            if e != 0 {
+                return e;
+            }
+            if let Some(i) = trace_end(got, len) {
+                name.add(i).write(0);
+                0
+            } else {
+                name_syscall((-5isize) as usize)
+            }
+        })
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pthread_setname_np(target: *mut Thread, name: *const u8) -> i32 {
+    let mut len = 0;
+    while len < 16 && unsafe { name.add(len).read() } != 0 {
+        len += 1;
+    }
+    if !name_unchecked_len(len) {
+        return 34;
+    }
+    if target == unsafe { __velc_self() } {
+        return name_syscall(raw(157, [15, name.addr(), 0, 0, 0, 0]));
+    }
+    unsafe {
+        with_tid(target, 2, |tid| {
+            let path = comm_path(tid);
+            let fd = raw(
+                257,
+                [(-100isize) as usize, path.as_ptr().addr(), 0x80001, 0, 0, 0],
+            );
+            let e = name_syscall(fd);
+            if e != 0 {
+                return e;
+            }
+            let e = name_syscall(raw(1, [fd, name.addr(), len, 0, 0, 0]));
+            let _ = raw(3, [fd, 0, 0, 0, 0, 0]);
+            e
+        })
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pthread_getschedparam(
+    target: *mut Thread,
+    policy: *mut i32,
+    param: *mut c_void,
+) -> i32 {
+    unsafe {
+        with_tid(target, 3, |tid| {
+            let e = error(raw(143, [tid, param.addr(), 0, 0, 0, 0]));
+            if e != 0 {
+                return e;
+            }
+            policy.write(raw(145, [tid, 0, 0, 0, 0, 0]) as i32);
+            0
+        })
+    }
+}
+fn affinity(tid: usize, n: usize, buf: *mut u8) -> i32 {
+    let r = raw(204, [tid, n, buf.addr(), 0, 0, 0]);
+    let e = error(r);
+    if e != 0 {
+        return e;
+    }
+    let Some(fill) = tail_count(r, n) else {
+        return 5;
+    };
+    if fill != 0 {
+        unsafe { ptr::write_bytes(buf.add(r), 0, fill) };
+    }
+    0
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pthread_getaffinity_np(
+    target: *mut Thread,
+    n: usize,
+    buf: *mut u8,
+) -> i32 {
+    unsafe { with_tid(target, 3, |tid| affinity(tid, n, buf)) }
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn sched_getaffinity(pid: i32, n: usize, buf: *mut u8) -> i32 {
+    if name_syscall((-(affinity((pid as isize) as usize, n, buf) as isize)) as usize) == 0 {
+        0
+    } else {
+        -1
+    }
+}
+core::arch::global_asm!(".hidden __velc_self", ".hidden __velc_initial_auxv");
+
+#[repr(C)]
+pub struct SchedTimespec {
+    sec: i64,
+    nsec: i64,
+}
+const _: () = assert!(size_of::<SchedTimespec>() == 16 && offset_of!(SchedTimespec, nsec) == 8);
+fn sched_status(r: usize) -> i32 {
+    if name_syscall(r) == 0 { r as i32 } else { -1 }
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn sched_yield() -> i32 {
+    sched_status(raw(sched_number(SchedCall::Yield), [0; 6]))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn sched_get_priority_min(policy: i32) -> i32 {
+    sched_status(raw(
+        sched_number(SchedCall::Min),
+        [sched_word(policy), 0, 0, 0, 0, 0],
+    ))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn sched_get_priority_max(policy: i32) -> i32 {
+    sched_status(raw(
+        sched_number(SchedCall::Max),
+        [sched_word(policy), 0, 0, 0, 0, 0],
+    ))
+}
+/// # Safety
+/// out must be writable for a native timespec. Only inspect authorized targets.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sched_rr_get_interval(pid: i32, out: *mut SchedTimespec) -> i32 {
+    sched_status(raw(
+        sched_number(SchedCall::Interval),
+        [sched_word(pid), out.addr(), 0, 0, 0, 0],
+    ))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn sched_getcpu() -> i32 {
+    let mut cpu = 0u32;
+    let status = sched_status(raw(
+        sched_number(SchedCall::Cpu),
+        [(&raw mut cpu).addr(), 0, 0, 0, 0, 0],
+    ));
+    if status == 0 { cpu as i32 } else { status }
+}
+/// # Safety
+/// A nonzero size requires a valid readable byte range of exactly that size.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn __sched_cpucount(size: usize, set: *const u8) -> i32 {
+    if size == 0 {
+        return 0;
+    }
+    // A valid allocated C byte range on this ABI is at most isize::MAX.
+    let bytes = unsafe { core::slice::from_raw_parts(set, size) };
+    cpu_count(bytes) as i32
+}
+
+/// # Safety
+/// The thread handle must still identify an owned live or unjoined native
+/// TCB and output must be writable. The ID is not a reference to the task:
+/// the kernel may subsequently reject it after the thread exits.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pthread_getcpuclockid(target: *mut Thread, out: *mut i32) -> i32 {
+    let tid = unsafe { (*target).tid.load(Ordering::Relaxed) };
+    unsafe {
+        out.write(thread_cpu_clock(tid));
+    }
+    0
+}
+
+/// # Safety
+/// The caller supplies the native CPU-set window readable for this syscall.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sched_setaffinity(pid: i32, n: usize, buf: *const u8) -> i32 {
+    let (nr, size) = set_affinity_plan(n);
+    sched_status(raw(nr, [sched_word(pid), size, buf.addr(), 0, 0, 0]))
+}
+
+/// # Safety
+/// A live, caller-owned pthread handle and readable sched_param are required.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pthread_setschedparam(
+    target: *mut Thread,
+    policy: i32,
+    param: *const i32,
+) -> i32 {
+    unsafe {
+        with_locked_tid(target, 3, 0xffff_fffc_7fff_ffff, |tid| {
+            let (nr, words) = schedule_request(Some(policy), tid, param.addr());
+            error(raw(nr, words))
+        })
+    }
+}
+
+/// # Safety
+/// A live, caller-owned pthread handle is required.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pthread_setschedprio(target: *mut Thread, prio: i32) -> i32 {
+    unsafe {
+        with_locked_tid(target, 3, 0xffff_fffc_7fff_ffff, |tid| {
+            let (nr, words) = schedule_request(None, tid, (&raw const prio).addr());
+            error(raw(nr, words))
+        })
+    }
+}

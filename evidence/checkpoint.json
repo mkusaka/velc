@@ -1,0 +1,3030 @@
+{
+  "abi_subset_by_elf_symbol_name": {
+    "dynamic": {
+      "implemented_names": 1557,
+      "missing_names": 93,
+      "reference_names": 1650
+    },
+    "static": {
+      "implemented_names": 1561,
+      "missing_names": 105,
+      "reference_names": 1666
+    }
+  },
+  "application_checks": [
+    "busybox-echo.json",
+    "busybox-basic.json",
+    "busybox-utilities.json",
+    "busybox-field.json",
+    "busybox-dynamic-basic.json",
+    "busybox-dynamic-field.json",
+    "rust-std.json",
+    "zlib.json",
+    "lua.json",
+    "lua-cli.json",
+    "lua-stock.json"
+  ],
+  "binary_memory_assertions": 2203400,
+  "blockers": [
+    "Public symbol gaps and incomplete headers, semantics, calling conventions, symbol versions and types.",
+    "Missing general dependency-graph loading, full TLS models, cancellation, full synchronization modes, complete signal handling, secure startup, libc subsystems and realistic workload coverage.",
+    "Unchecked code and assumptions at the C, Rust, assembly, OS and compiler boundaries.",
+    "Performance losses across multiple sizes and workloads, and insufficient hardware coverage."
+  ],
+  "common_dynsym_coaddress_report": "coaddress.json",
+  "dynamic_surface": "native standalone interpreter libc.so, not hosted libvelc.so",
+  "full_compatibility": false,
+  "full_symbol_surface_pass": false,
+  "generated_at": "2026-12-18T20:15:12+00:00",
+  "hosted_ci_validated": false,
+  "hosted_primitive_symbols": 226,
+  "interpretation": [
+    "Verus units are not counts of proven C functions. Whole-crate Verus scans only participating code.",
+    "See README and verification scope for unverified FFI, machine, allocation, I/O and loader boundaries.",
+    "ISA caps constrain allowable implementations; actual features are detected at runtime.",
+    "Matching symbol metadata and passing finite behavioral tests do not imply full ABI or semantics.",
+    "The historical benchmark directory identifies the exact artifacts measured, independently of this checkpoint."
+  ],
+  "ledger": "proof-ledger.json",
+  "local_subset_check_pass": true,
+  "nextest_passed": 6,
+  "platform": "Linux x86-64 LP64; static ET_EXEC, static PIE and bounded native dynamic PIE with local DSO TLS and threads",
+  "production_ready": false,
+  "reference": "musl v1.2.6 checkout 9fa28ece75d8a2191de7c5bb53bed224c5947417",
+  "reproduction": [
+    "make bootstrap",
+    "make refs",
+    "make check applications",
+    "make full-abi  # fails while names are missing"
+  ],
+  "schema": 2,
+  "sdk": {
+    "declarations": 1439,
+    "headers": 121,
+    "records": 5145,
+    "report": "sdk.json"
+  },
+  "snapshot_note": "S91 ordinary canonical Make and full separately recorded independent segmented replay; standard qualifiers green; see s91-segmented-replay.json. Production and full compatibility remain false.",
+  "source_commit_before_recording": "cb75496fdb7f33937c3b8f0aec06371f663e9c40",
+  "source_manifest_sha256": "1cedd805093b296c74da34ac23b4a6f9bd99e697921725d2c8531f8e7633716a",
+  "stage": "limited-native-thread-and-loader",
+  "string_test_assertions_by_suite": [
+    2289588,
+    13306124,
+    1041707
+  ],
+  "targets": {
+    "avx2": {
+      "artifact_sha256": {
+        "Scrt1.o": "d194b2de4bd8c8941e835ace4adb6f7a83b42300a5d172806ff63e51a7f837ef",
+        "accounts-rustc.o": "184317f5762cc8726377372bc5de8295b518f0cbd8b85909aeb746ec1b3f90a1",
+        "accounts.o": "184317f5762cc8726377372bc5de8295b518f0cbd8b85909aeb746ec1b3f90a1",
+        "allocator-rustc.o": "a12635e1a705b5f3a91f3736a4d6eb0faeb95179438c19436bf9ec8e5ddeeb64",
+        "allocator.o": "a12635e1a705b5f3a91f3736a4d6eb0faeb95179438c19436bf9ec8e5ddeeb64",
+        "atan-rustc.o": "8e4b4feb3eb40649ad2cb37059f1defff3145e0b9cd8889c8b638315bed1aef1",
+        "atan.o": "8e4b4feb3eb40649ad2cb37059f1defff3145e0b9cd8889c8b638315bed1aef1",
+        "avl-rustc.o": "78b07e682b2f1b2d4a6e8c8c974c07adff3b2820decb15d0c369baddda11c9ff",
+        "avl.o": "78b07e682b2f1b2d4a6e8c8c974c07adff3b2820decb15d0c369baddda11c9ff",
+        "bessel0-rustc.o": "66b94b79aa3289dfa22b23df7ad1e6c42170727f250729bdd3113b37d195fd67",
+        "bessel0.o": "66b94b79aa3289dfa22b23df7ad1e6c42170727f250729bdd3113b37d195fd67",
+        "besseln-rustc.o": "934e939b9aa9dcfb72258b09cf1b9ff8717ee6cc50543b790132b674d670372f",
+        "besseln.o": "934e939b9aa9dcfb72258b09cf1b9ff8717ee6cc50543b790132b674d670372f",
+        "cat-rustc.o": "f3d834f8cff54a559f77a6038ddced49595aacd94728c6e6f35a4ffd3e4b24de",
+        "cat.o": "f3d834f8cff54a559f77a6038ddced49595aacd94728c6e6f35a4ffd3e4b24de",
+        "cbrt80-rustc.o": "56877e76570cce7cc94b3808db803b3cc17ec0de5beeaa286dd1e19099d2faf3",
+        "cbrt80.o": "56877e76570cce7cc94b3808db803b3cc17ec0de5beeaa286dd1e19099d2faf3",
+        "cexp-rustc.o": "9fbb8a733e8d9845b429f70cb1c98ea3d1900664bc4251d50aed5e84c77c54aa",
+        "cexp.o": "9fbb8a733e8d9845b429f70cb1c98ea3d1900664bc4251d50aed5e84c77c54aa",
+        "civil-rustc.o": "4ad6cf6387b8b9a3e67e640eecfcc390069acfc131865e97417bb292d5134d79",
+        "civil.o": "4ad6cf6387b8b9a3e67e640eecfcc390069acfc131865e97417bb292d5134d79",
+        "complex-rustc.o": "c50ead45da4154609356295b2afa93170154d2d103f779ecd8910fd2c584fb26",
+        "complex.o": "c50ead45da4154609356295b2afa93170154d2d103f779ecd8910fd2c584fb26",
+        "confquery-rustc.o": "fdae1216bd06eaeda81b5514742615750ef20d4924473f28babf66aeeed6fbaa",
+        "confquery.o": "fdae1216bd06eaeda81b5514742615750ef20d4924473f28babf66aeeed6fbaa",
+        "cpow-rustc.o": "bc5a631a33e4754e56ed8859d55bf629a9583d72a4e4a6b00876dc367ef2d978",
+        "cpow.o": "bc5a631a33e4754e56ed8859d55bf629a9583d72a4e4a6b00876dc367ef2d978",
+        "cpuclock-rustc.o": "e2ac0caa3cb9e4e12c967d457618969aa01479d53115bc8f699d236fb7d19cf0",
+        "cpuclock.o": "e2ac0caa3cb9e4e12c967d457618969aa01479d53115bc8f699d236fb7d19cf0",
+        "crt1.o": "d411fed643f45f533559cdab9ceda228c29236ed2db78de81ee42d4573aa6b43",
+        "csqrt-rustc.o": "62c574822b6f36c25ff8bf5261d60b09fe5feea59c0b7dda8a169cdd2fbebe04",
+        "csqrt.o": "62c574822b6f36c25ff8bf5261d60b09fe5feea59c0b7dda8a169cdd2fbebe04",
+        "decomp80-rustc.o": "4ada863b153e2a68e96e9d413f693abad18156f8684e78df283a4479035cf269",
+        "decomp80.o": "4ada863b153e2a68e96e9d413f693abad18156f8684e78df283a4479035cf269",
+        "dirfd-rustc.o": "75f229a3e0e55c7aa4ff8824f378711e2ce1e52c55d7829dc08f37d1a4f877b9",
+        "dirfd.o": "75f229a3e0e55c7aa4ff8824f378711e2ce1e52c55d7829dc08f37d1a4f877b9",
+        "dl-rustc.o": "af2490c55d047a117db2b4c579c5999041aa2b153d5e06649b8ea4c57905e94a",
+        "dl.o": "af2490c55d047a117db2b4c579c5999041aa2b153d5e06649b8ea4c57905e94a",
+        "dup-rustc.o": "b12776f28cc0d13bd613a7dbd11df5b611aae3cea8a03d09dc4365843b740d13",
+        "dup.o": "b12776f28cc0d13bd613a7dbd11df5b611aae3cea8a03d09dc4365843b740d13",
+        "entry.o": "c5fbf664e37944507c50d81bae10e0d7796b7f3feca502d83b847edd498ca0bb",
+        "env-rustc.o": "33263b072208faf11d1ea1359794b78773404204c0b5938e94f800f147262a1b",
+        "env.o": "33263b072208faf11d1ea1359794b78773404204c0b5938e94f800f147262a1b",
+        "erf-rustc.o": "b6d336943b8cde95af77c3355a4c0af2f16c420f0e37adf37afdf0ca5d870961",
+        "erf.o": "b6d336943b8cde95af77c3355a4c0af2f16c420f0e37adf37afdf0ca5d870961",
+        "event-rustc.o": "d776a663225d19cbfabbda682e996969b26c9e63b817cb604ed9107041957778",
+        "event.o": "d776a663225d19cbfabbda682e996969b26c9e63b817cb604ed9107041957778",
+        "execpath-rustc.o": "234b5aba79c5e29b1c81a1f04639a4e4e42d0c657f685f73167dac9643ab199c",
+        "execpath.o": "234b5aba79c5e29b1c81a1f04639a4e4e42d0c657f685f73167dac9643ab199c",
+        "exp-rustc.o": "e98e878d7cf521a7d1e1126320d76ef8acd075f2550512bcaabf5ad683e3ed26",
+        "exp.o": "e98e878d7cf521a7d1e1126320d76ef8acd075f2550512bcaabf5ad683e3ed26",
+        "exp10-rustc.o": "9823aee5d36412008fcf352eae646ac7d7506b938b7f70307c24d44a00daa1a7",
+        "exp10.o": "9823aee5d36412008fcf352eae646ac7d7506b938b7f70307c24d44a00daa1a7",
+        "exp80-rustc.o": "2a1a67fbcdc78d2b9096960ad613280cfcaec57d64f12bec69b61a58086d4a74",
+        "exp80.o": "2a1a67fbcdc78d2b9096960ad613280cfcaec57d64f12bec69b61a58086d4a74",
+        "filexfer-rustc.o": "afe711d88c44dd07b66d590eaccf49dad5be02bf759939d7626acceb835d0ded",
+        "filexfer.o": "afe711d88c44dd07b66d590eaccf49dad5be02bf759939d7626acceb835d0ded",
+        "float32-rustc.o": "55293ec516257897af881481b7f3ae29934f36639ca5423efae418b2dbd93d2a",
+        "float32.o": "55293ec516257897af881481b7f3ae29934f36639ca5423efae418b2dbd93d2a",
+        "fma64-rustc.o": "cfa53878065ff52cae664f1d5d9711d4dab661a560f0d68b3c49d5b799b058f1",
+        "fma64.o": "cfa53878065ff52cae664f1d5d9711d4dab661a560f0d68b3c49d5b799b058f1",
+        "fma80-rustc.o": "68fea0bd3faf5abb7a08729f9d44c1adcaa8342678de48ab999a7aebf7971071",
+        "fma80.o": "68fea0bd3faf5abb7a08729f9d44c1adcaa8342678de48ab999a7aebf7971071",
+        "fmaf-rustc.o": "062cfe9c2f2b23e21d848ef224b2dbe41c2e6eb9c880acc5ad5ffbbde0aeba31",
+        "fmaf.o": "062cfe9c2f2b23e21d848ef224b2dbe41c2e6eb9c880acc5ad5ffbbde0aeba31",
+        "fmod-rustc.o": "149057e820e436d6b714965112da2b7b2afe4b321625d13b82cdd2d9eb08dfb2",
+        "fmod.o": "149057e820e436d6b714965112da2b7b2afe4b321625d13b82cdd2d9eb08dfb2",
+        "fsmeta-rustc.o": "054e0cbf84da9f7aaf985034ac251a27ae37919ac1f2db45919eefa2f703dfb5",
+        "fsmeta.o": "054e0cbf84da9f7aaf985034ac251a27ae37919ac1f2db45919eefa2f703dfb5",
+        "fsstat-rustc.o": "02929049b7a6717d7682c877a8be67562c76b813d23e3f23d00e7f7a21fe7041",
+        "fsstat.o": "02929049b7a6717d7682c877a8be67562c76b813d23e3f23d00e7f7a21fe7041",
+        "ftw-rustc.o": "8b49fc528768ec304703dd404248f0c57119062bb943459665d9cb9c60a93b82",
+        "ftw.o": "8b49fc528768ec304703dd404248f0c57119062bb943459665d9cb9c60a93b82",
+        "gamma-rustc.o": "37f4d47f096238eae55b255be405365567fcb6112234acb32a05d6fe0caeb37a",
+        "gamma.o": "37f4d47f096238eae55b255be405365567fcb6112234acb32a05d6fe0caeb37a",
+        "gamma80-rustc.o": "77a3b754630d19202c257ee264546ae4d478ec2ffbefacc8d0f3aa2d3314e31d",
+        "gamma80.o": "77a3b754630d19202c257ee264546ae4d478ec2ffbefacc8d0f3aa2d3314e31d",
+        "getopt-rustc.o": "9372e9244ef2a42cee7d971b327e6e14204dda02c48cb55c51e85fd5742749ea",
+        "getopt.o": "9372e9244ef2a42cee7d971b327e6e14204dda02c48cb55c51e85fd5742749ea",
+        "glob-rustc.o": "41e0f69149b02eccbb2bf6208f163cf93caa45aab29e898cf97232c1d1afb041",
+        "glob.o": "41e0f69149b02eccbb2bf6208f163cf93caa45aab29e898cf97232c1d1afb041",
+        "hyper-rustc.o": "1797b95ef0490a512a40714803c8eb06504d19fccfd98a80985369218f029504",
+        "hyper.o": "1797b95ef0490a512a40714803c8eb06504d19fccfd98a80985369218f029504",
+        "hyper80-rustc.o": "84ab0c8129b2d35c61021272b58a0a67ebfd8120403603b403ac5b8e5845f150",
+        "hyper80.o": "84ab0c8129b2d35c61021272b58a0a67ebfd8120403603b403ac5b8e5845f150",
+        "hypot80-rustc.o": "8f528c8854efcf34b8dc6c8796f532f2dc1439fde6272b6de72de202090e3ec3",
+        "hypot80.o": "8f528c8854efcf34b8dc6c8796f532f2dc1439fde6272b6de72de202090e3ec3",
+        "iconv-rustc.o": "71a7c4a8c9e64432c23972b01690066bd7d2bb56bfab8374bcbc8d20f2226f0e",
+        "iconv.o": "71a7c4a8c9e64432c23972b01690066bd7d2bb56bfab8374bcbc8d20f2226f0e",
+        "identity-rustc.o": "60706fc2c851f9e76b37b88d06a1926c3545e806d3f1f393fb6428566256bb9a",
+        "identity.o": "60706fc2c851f9e76b37b88d06a1926c3545e806d3f1f393fb6428566256bb9a",
+        "inotify-rustc.o": "eb97dfd541588317e05baf8ab21d90057374ed025a193a2db85f6e53901a787c",
+        "inotify.o": "eb97dfd541588317e05baf8ab21d90057374ed025a193a2db85f6e53901a787c",
+        "intparse-rustc.o": "80224a398d2bbfa75dac306181ca19c7e301e33cf836c4f58b2d5da8e0504a67",
+        "intparse.o": "80224a398d2bbfa75dac306181ca19c7e301e33cf836c4f58b2d5da8e0504a67",
+        "invhyper-rustc.o": "93cb3b9bc3028476e049edd5b52a04997d0493f4077f66611817df8d3a6fb7c2",
+        "invhyper.o": "93cb3b9bc3028476e049edd5b52a04997d0493f4077f66611817df8d3a6fb7c2",
+        "invhyper80-rustc.o": "f263ce67cad85e96d022abe52a34054bfad45f8030f3409de5cda17a413bf213",
+        "invhyper80.o": "f263ce67cad85e96d022abe52a34054bfad45f8030f3409de5cda17a413bf213",
+        "ipc-rustc.o": "41559dc1cb904eba2b1586e19837c567162886dc7e41b20e2a68d45f7ad09c41",
+        "ipc.o": "41559dc1cb904eba2b1586e19837c567162886dc7e41b20e2a68d45f7ad09c41",
+        "jump-rustc.o": "58caa1361bf96fe95185cdd6b8a5c20b56d97f69ed596b3e57d35562a7b468d1",
+        "jump.o": "58caa1361bf96fe95185cdd6b8a5c20b56d97f69ed596b3e57d35562a7b468d1",
+        "lgammal-rustc.o": "d26eeaafcb8e2d1c05bcd39f640026f5caf45d1e8ce70548d6707478f754afb1",
+        "lgammal.o": "d26eeaafcb8e2d1c05bcd39f640026f5caf45d1e8ce70548d6707478f754afb1",
+        "lgammar-rustc.o": "b6ea3c3f53667767382bd8351864191eace694bf9e2e2eae6d9187c3d0212587",
+        "lgammar.o": "b6ea3c3f53667767382bd8351864191eace694bf9e2e2eae6d9187c3d0212587",
+        "libc.so": "a1d0fc9cd0a73657c652fd90a743ee2cea5920a3304b9836a0bb7f2b5de78869",
+        "libvelc.a": "977fe20885a60f18fcb91b55e7239b31d96a363fd9381568859d9dd8c20dd5c8",
+        "libvelc.so": "c55ed08bcefeed2988922e4c1c611e1090526e5610ffecab975fe6396083c3d2",
+        "linux-rustc.o": "94fb76d163fce09355a2d98615b35d964dfc94579f03297b6796dcb4eca47387",
+        "linux.o": "94fb76d163fce09355a2d98615b35d964dfc94579f03297b6796dcb4eca47387",
+        "loader-rustc.o": "7f2bb02168b9f24d88fc19f20b249504d05601d4e80cca320dabc0fc15d957a6",
+        "loader.o": "7f2bb02168b9f24d88fc19f20b249504d05601d4e80cca320dabc0fc15d957a6",
+        "log-rustc.o": "44cd6662b2b68fb9049d2f0d39c603dccd30d579183b109246eae8be39c0bef0",
+        "log.o": "44cd6662b2b68fb9049d2f0d39c603dccd30d579183b109246eae8be39c0bef0",
+        "log80-rustc.o": "ff8d498e0c2a1b5bf4524480bec455651318cb914accc82d3b6a227e5b408ef9",
+        "log80.o": "ff8d498e0c2a1b5bf4524480bec455651318cb914accc82d3b6a227e5b408ef9",
+        "logb80-rustc.o": "d4136e99cf5dacad877e871e762d5f2c4d849b52aeb2c4deb8994fa67573045b",
+        "logb80.o": "d4136e99cf5dacad877e871e762d5f2c4d849b52aeb2c4deb8994fa67573045b",
+        "makeshim-rustc.o": "cd3c8f0be1421922a5f7dde67a25b428edd7472e99159d9e747d31f82901b728",
+        "makeshim.o": "cd3c8f0be1421922a5f7dde67a25b428edd7472e99159d9e747d31f82901b728",
+        "mb-rustc.o": "8bc902109822ad4cdd9b700c0c6e3893252ffd55f2747a1033e425b6bcba97b1",
+        "mb.o": "8bc902109822ad4cdd9b700c0c6e3893252ffd55f2747a1033e425b6bcba97b1",
+        "memadvice-rustc.o": "ca817bfa5f5465229e2eaed6f355bb3c5bb38f0a36cada165027cd3c6a0c5232",
+        "memadvice.o": "ca817bfa5f5465229e2eaed6f355bb3c5bb38f0a36cada165027cd3c6a0c5232",
+        "mntent-rustc.o": "179930b3f3630526da52a317ba5a5f1da2e60f623de7058abfe4c8b89c3a27f1",
+        "mntent.o": "179930b3f3630526da52a317ba5a5f1da2e60f623de7058abfe4c8b89c3a27f1",
+        "mo-rustc.o": "d199613a6b435bfa0e90e58ed3bef39b07883757714990d054a7b31900a7ec52",
+        "mo.o": "d199613a6b435bfa0e90e58ed3bef39b07883757714990d054a7b31900a7ec52",
+        "msg-rustc.o": "5fb09c135dc4ffac521156c46bed9f94a8060b95fcdb87ad468a4a51c15fe0c5",
+        "msg.o": "5fb09c135dc4ffac521156c46bed9f94a8060b95fcdb87ad468a4a51c15fe0c5",
+        "namedsem-rustc.o": "bdd5b4cc899f6ebb2df8c15cb7e68224482ae502d5bc0a31cff04d0242226959",
+        "namedsem.o": "bdd5b4cc899f6ebb2df8c15cb7e68224482ae502d5bc0a31cff04d0242226959",
+        "net-rustc.o": "2bfb47e44bf0e88e5344597fe729d2391c1bf71fc914cd0af5f4bfc9cd53422f",
+        "net.o": "2bfb47e44bf0e88e5344597fe729d2391c1bf71fc914cd0af5f4bfc9cd53422f",
+        "netdb-rustc.o": "672df7dc3860f35ec89bab6d9cc5cebf780afd47a2d1787fdf9c83e5c2d89764",
+        "netdb.o": "672df7dc3860f35ec89bab6d9cc5cebf780afd47a2d1787fdf9c83e5c2d89764",
+        "normal.o": "935939ea1c891a852fb55d2bb1684ace49029904b22a2cf074d73e9fc71e2842",
+        "pattr-rustc.o": "efbcf33abb57b408900e18b93831df483f7a0c2ef9102310723a3827bd76089a",
+        "pattr.o": "efbcf33abb57b408900e18b93831df483f7a0c2ef9102310723a3827bd76089a",
+        "pie-rustc.o": "90c5c8d4d505e971909ca0e3a675eff697e78bb5e9310a07437866ebb796b5ea",
+        "pie.o": "90c5c8d4d505e971909ca0e3a675eff697e78bb5e9310a07437866ebb796b5ea",
+        "posix-rustc.o": "460bc9aa5613c8cba7e55e3489d1f201631da7fffedf17e3e5e85597617e0c8d",
+        "posix.o": "460bc9aa5613c8cba7e55e3489d1f201631da7fffedf17e3e5e85597617e0c8d",
+        "posixmq-rustc.o": "a66eeb8a3269daa2df1d84773ec2810844eaf29a8e77bde7596889e2a5e22196",
+        "posixmq.o": "a66eeb8a3269daa2df1d84773ec2810844eaf29a8e77bde7596889e2a5e22196",
+        "postimer-rustc.o": "69285cd931e5b4428a18a19a370bdd7ba8ed7cb47fca7e2a80c11457d770eecc",
+        "postimer.o": "69285cd931e5b4428a18a19a370bdd7ba8ed7cb47fca7e2a80c11457d770eecc",
+        "pow-rustc.o": "1c75888f0037b4c14b369b0e33c34d076e3ef170c49180c018557d0a40a01472",
+        "pow.o": "1c75888f0037b4c14b369b0e33c34d076e3ef170c49180c018557d0a40a01472",
+        "pow80-rustc.o": "b213e00ed8a100206c0a66134ca4ef72a84463f9bc9d2ca84c7557b30c0b04fb",
+        "pow80.o": "b213e00ed8a100206c0a66134ca4ef72a84463f9bc9d2ca84c7557b30c0b04fb",
+        "process-rustc.o": "b5d42cc0cc7155f519fcd3325ba984223a2be7c4cc3f640b3f8df8ebcc630176",
+        "process.o": "b5d42cc0cc7155f519fcd3325ba984223a2be7c4cc3f640b3f8df8ebcc630176",
+        "procfd-rustc.o": "3782e53e6e9e14cd772adc9d40c8a1b8ff540376fc423fb1cb89e0f6c3c635ed",
+        "procfd.o": "3782e53e6e9e14cd772adc9d40c8a1b8ff540376fc423fb1cb89e0f6c3c635ed",
+        "protocol-rustc.o": "d259ff6bfcaae4a6e4aae40c2254d718ee2934b1a4553a2b5dcfbd6d8ce498d8",
+        "protocol.o": "d259ff6bfcaae4a6e4aae40c2254d718ee2934b1a4553a2b5dcfbd6d8ce498d8",
+        "random-rustc.o": "3d8b301d59109b55215a904dc780f7250b1c5dcb41b004e69916ac35c6c47438",
+        "random.o": "3d8b301d59109b55215a904dc780f7250b1c5dcb41b004e69916ac35c6c47438",
+        "rcrt1.o": "491dda720423db0ee4530c52a1f526ec1f387574067918016cb3a5684b63d790",
+        "regex-rustc.o": "ca5eff2d09602464623a8439f33f5e4f176b742aba003deef6080c993b505e2d",
+        "regex.o": "ca5eff2d09602464623a8439f33f5e4f176b742aba003deef6080c993b505e2d",
+        "rem80-rustc.o": "d8a94f1c328ed2d18cc06eae9404efd9dedade0babbc101be87333f7d338a8ee",
+        "rem80.o": "d8a94f1c328ed2d18cc06eae9404efd9dedade0babbc101be87333f7d338a8ee",
+        "remquo-rustc.o": "938aa6682f36a017c721d1c77616ad1f3b1827c21d74170f07b4c8acad9a4708",
+        "remquo.o": "938aa6682f36a017c721d1c77616ad1f3b1827c21d74170f07b4c8acad9a4708",
+        "rng-rustc.o": "3bea356069b5707d3494744d0064822e04f900df7d72002c1726d8011ba3d2d6",
+        "rng.o": "3bea356069b5707d3494744d0064822e04f900df7d72002c1726d8011ba3d2d6",
+        "round80-rustc.o": "9164ba5afbbdeebde35b02e211a0772b242d6eabaf16104625e892f8606ffc6b",
+        "round80.o": "9164ba5afbbdeebde35b02e211a0772b242d6eabaf16104625e892f8606ffc6b",
+        "runtime-rustc.o": "dd4c2ccf4a6288c7a194b4892f4c26da09c8adda3d93529ffec98e9a27cf5ff6",
+        "runtime.o": "dd4c2ccf4a6288c7a194b4892f4c26da09c8adda3d93529ffec98e9a27cf5ff6",
+        "scalb-rustc.o": "208510d406a519d3afced454c0d340dd721f8515f5876581239d7a6a355f7b1d",
+        "scalb.o": "208510d406a519d3afced454c0d340dd721f8515f5876581239d7a6a355f7b1d",
+        "scale-rustc.o": "88e146186b05c58558ba5f722ab90cb6adfb8f4fcd8fff608f81bd42d41b16c7",
+        "scale.o": "88e146186b05c58558ba5f722ab90cb6adfb8f4fcd8fff608f81bd42d41b16c7",
+        "scan-rustc.o": "25f17788fca8f7fe3600e5f34aed4a7372903eebf5e8acfbceef89c522346338",
+        "scan.o": "25f17788fca8f7fe3600e5f34aed4a7372903eebf5e8acfbceef89c522346338",
+        "search-rustc.o": "f70b38372cc493fc7e02924b3cf2a6fe051093dc47f18d350882d87aaabf3ed7",
+        "search.o": "f70b38372cc493fc7e02924b3cf2a6fe051093dc47f18d350882d87aaabf3ed7",
+        "select80-rustc.o": "eea93731e54f2264d662e6afd087db9e599ff935e6afb46eb5af691a4cfcddb2",
+        "select80.o": "eea93731e54f2264d662e6afd087db9e599ff935e6afb46eb5af691a4cfcddb2",
+        "sem-rustc.o": "3b45e11060253847538abdde4c5fe8c253f190f5e82ec8c3923decb7f266aabb",
+        "sem.o": "3b45e11060253847538abdde4c5fe8c253f190f5e82ec8c3923decb7f266aabb",
+        "sigmask-rustc.o": "8eb2296b08845d2c82406142dbef96c99dc476445bca1a061f14c181e850ef8f",
+        "sigmask.o": "8eb2296b08845d2c82406142dbef96c99dc476445bca1a061f14c181e850ef8f",
+        "signal-rustc.o": "9c97e2cc42b6c1ee2fc439a53666ee15b908ca40c21d249a8303b0c0fe8dd433",
+        "signal.o": "9c97e2cc42b6c1ee2fc439a53666ee15b908ca40c21d249a8303b0c0fe8dd433",
+        "significand-rustc.o": "bebe80e37f3834030f1b676de654c261df3ad0ef13f960041bc673d55e7e8579",
+        "significand.o": "bebe80e37f3834030f1b676de654c261df3ad0ef13f960041bc673d55e7e8579",
+        "sigwait-rustc.o": "82f03a1ebbef0d462e1f7e657e02df5cd97e0aaa79ff0cc66872608469514fca",
+        "sigwait.o": "82f03a1ebbef0d462e1f7e657e02df5cd97e0aaa79ff0cc66872608469514fca",
+        "spawn-rustc.o": "554b35effc9a65f88b071b6c0606ac28ecea76a1956f90fd7136509a30f08b49",
+        "spawn.o": "554b35effc9a65f88b071b6c0606ac28ecea76a1956f90fd7136509a30f08b49",
+        "sqrt-rustc.o": "d8958a94ab4cbd1a203422e2ee6e44c75dace3ec818a83e551fdd4f6d02d029b",
+        "sqrt.o": "d8958a94ab4cbd1a203422e2ee6e44c75dace3ec818a83e551fdd4f6d02d029b",
+        "stdio-rustc.o": "95c96aac63e1fcdda90ac9b7e4c4d8b4a210f1fd239850cf3afba7037ee8d840",
+        "stdio.o": "95c96aac63e1fcdda90ac9b7e4c4d8b4a210f1fd239850cf3afba7037ee8d840",
+        "strftime-rustc.o": "7af21622778cc19694c7cdc1494b0e33641f492deba95589f6776752b4431e1c",
+        "strftime.o": "7af21622778cc19694c7cdc1494b0e33641f492deba95589f6776752b4431e1c",
+        "strptime-rustc.o": "ade85c2332da05e4b22b4e9f593b192d7245a63c2cebf586f8186f7f8b916e33",
+        "strptime.o": "ade85c2332da05e4b22b4e9f593b192d7245a63c2cebf586f8186f7f8b916e33",
+        "strtod-rustc.o": "11ea487a3f21d2ea68953dbd9da9bd070b56411495bd8c213fdebcb40a33ad60",
+        "strtod.o": "11ea487a3f21d2ea68953dbd9da9bd070b56411495bd8c213fdebcb40a33ad60",
+        "subopt-rustc.o": "6502e2fd5a3acc09dd4d3dce6f53226a95bd264e31cf10e6a464cfdb98028430",
+        "subopt.o": "6502e2fd5a3acc09dd4d3dce6f53226a95bd264e31cf10e6a464cfdb98028430",
+        "sync-rustc.o": "cd42cdac288b79bb1d69329db9c964c5a16c4f922a1d840e8d574c874561dafe",
+        "sync.o": "cd42cdac288b79bb1d69329db9c964c5a16c4f922a1d840e8d574c874561dafe",
+        "temp-rustc.o": "2f5dfec98470191873d7a7869db311c7ff8964ee3869135016e824144bd2665d",
+        "temp.o": "2f5dfec98470191873d7a7869db311c7ff8964ee3869135016e824144bd2665d",
+        "termios-rustc.o": "5b41d562384ee5da779a69f8c896c505886f349a642b33513d402ffeb1ff5daf",
+        "termios.o": "5b41d562384ee5da779a69f8c896c505886f349a642b33513d402ffeb1ff5daf",
+        "textdomain-rustc.o": "897aa8695eed6f413c12e48e71957db9409baecb376f367e0a7ecb8a8fdcc269",
+        "textdomain.o": "897aa8695eed6f413c12e48e71957db9409baecb376f367e0a7ecb8a8fdcc269",
+        "thread-rustc.o": "32882ec984ddebb19364c2cdf4a20689f5e62e6cf087814601643eefc38eca91",
+        "thread.o": "32882ec984ddebb19364c2cdf4a20689f5e62e6cf087814601643eefc38eca91",
+        "thread_meta-rustc.o": "67d0703f334217a72fd7e3710d0e8144196783563b190bdd58293076aaced546",
+        "thread_meta.o": "67d0703f334217a72fd7e3710d0e8144196783563b190bdd58293076aaced546",
+        "thread_sync_extra-rustc.o": "077c02c42e0afe94284f6c0b80c5a95f52c1d1cdf5bfe343c36bdcee40433a7a",
+        "thread_sync_extra.o": "077c02c42e0afe94284f6c0b80c5a95f52c1d1cdf5bfe343c36bdcee40433a7a",
+        "timezone-rustc.o": "9e1c045f6eddf0485d77b528a5f8404b24a3a1aa559b7d679619a8830ce9d170",
+        "timezone.o": "9e1c045f6eddf0485d77b528a5f8404b24a3a1aa559b7d679619a8830ce9d170",
+        "tmpfile-rustc.o": "44e2becc2fdfb2d375275a6e6262e02aee39125235fe58692e7b7860c2d53ef6",
+        "tmpfile.o": "44e2becc2fdfb2d375275a6e6262e02aee39125235fe58692e7b7860c2d53ef6",
+        "trig-rustc.o": "d054ca3dbfcb122880aacb5fcc0bc1c21dbcbd6aa648018360258ae4e1392411",
+        "trig.o": "d054ca3dbfcb122880aacb5fcc0bc1c21dbcbd6aa648018360258ae4e1392411",
+        "trig32-rustc.o": "d745a2df9fa287168b8a33a70b755dfa53a5905a26db17db6848ad03b5fe4468",
+        "trig32.o": "d745a2df9fa287168b8a33a70b755dfa53a5905a26db17db6848ad03b5fe4468",
+        "trig80-rustc.o": "14a2d8df75fbf549d9d60e9fbc6d589fa03cdf9af9ba0a7ef6970786e15aee8f",
+        "trig80.o": "14a2d8df75fbf549d9d60e9fbc6d589fa03cdf9af9ba0a7ef6970786e15aee8f",
+        "tsd-rustc.o": "f37fc11646c2138996b8a6fd47d7c43d1749adb3189f1dfdffc8a380fb624ade",
+        "tsd.o": "f37fc11646c2138996b8a6fd47d7c43d1749adb3189f1dfdffc8a380fb624ade",
+        "vector-rustc.o": "354dfe0682b0c43266fb2754eebcce82b3622b150459beb66a17c31232d8b716",
+        "vector.o": "354dfe0682b0c43266fb2754eebcce82b3622b150459beb66a17c31232d8b716",
+        "velc.o": "935939ea1c891a852fb55d2bb1684ace49029904b22a2cf074d73e9fc71e2842",
+        "verified.o": "935939ea1c891a852fb55d2bb1684ace49029904b22a2cf074d73e9fc71e2842",
+        "wait-rustc.o": "7cdd0933e2bb8105ab539f49f6765d8c044c51912e5dbc675393ebe7c79a0ece",
+        "wait.o": "7cdd0933e2bb8105ab539f49f6765d8c044c51912e5dbc675393ebe7c79a0ece",
+        "wctype-rustc.o": "0fe7396adb7e402e0b8da71d56ac233d8b41def35443fe8e32fa74de44b52781",
+        "wctype.o": "0fe7396adb7e402e0b8da71d56ac233d8b41def35443fe8e32fa74de44b52781",
+        "wintparse-rustc.o": "482ecef22b2b3d526309833646328831cb4e4f3d79f85202e295b40f9d05e8b8",
+        "wintparse.o": "482ecef22b2b3d526309833646328831cb4e4f3d79f85202e295b40f9d05e8b8",
+        "wmem-rustc.o": "f0c3be5e654a543937df47d3d676dc2cf929f946744add7de96698f63758a00f",
+        "wmem.o": "f0c3be5e654a543937df47d3d676dc2cf929f946744add7de96698f63758a00f",
+        "x87round-rustc.o": "cc33b7ae2001551cfbd560921d9342f513b5816741677be009652d7eb0a0bced",
+        "x87round.o": "cc33b7ae2001551cfbd560921d9342f513b5816741677be009652d7eb0a0bced",
+        "xattr-rustc.o": "5b1ecf3b8d1b31e6139ba96a98a568ed3f268ed887ab1b5c15073b5611f21faf",
+        "xattr.o": "5b1ecf3b8d1b31e6139ba96a98a568ed3f268ed887ab1b5c15073b5611f21faf"
+      },
+      "exact_memcmp_mismatch_values_on_each_host": 67602,
+      "memory_cases_by_host": {
+        "glibc": {
+          "memcmp": 79094,
+          "memcpy": 11492,
+          "memmove": 7760,
+          "memset": 6948,
+          "pages": 4096
+        },
+        "musl": {
+          "memcmp": 79094,
+          "memcpy": 11492,
+          "memmove": 7760,
+          "memset": 6948,
+          "pages": 4096
+        }
+      },
+      "owned_interpreter": {
+        "application_profiles": {
+          "copy": {
+            "bytes": "39c7d443623df8051fc475f75ec3ef6596b23f8ef4c796a9c66e5b6fbbefe7d7",
+            "exit": 43,
+            "object_copies": [
+              "__daylight",
+              "__environ",
+              "__timezone",
+              "__tzname",
+              "optarg",
+              "opterr",
+              "optind",
+              "stderr",
+              "stdin",
+              "stdout"
+            ],
+            "relocations": [
+              "R_X86_64_COPY",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "4d00967e353d87ca937a76b4b1dafe6a72fd872e4f8370534972ec111cb86c0e"
+          },
+          "info": {
+            "bytes": "73b2173aad3ac03a192b4260da6747ff7fdc0db6f359741f6087e00a22fd299d",
+            "exit": 42,
+            "object_copies": [],
+            "relocations": [
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "4d896c5fe3ccf5510c18a53ae23da967722c66d0a843d0359a7e3ee440952bc6"
+          },
+          "noplt": {
+            "bytes": "ad402d5b5536dfea39cdb65c7986ca02769813414fb6ade46fc0deca5b1326eb",
+            "exit": 41,
+            "object_copies": [],
+            "relocations": [
+              "R_X86_64_64",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
+          },
+          "pic": {
+            "bytes": "08d762efdfb6c0abbe11dfae8698e2be4089cdf7cc42d0f6ed35d8b011eb317c",
+            "exit": 41,
+            "object_copies": [],
+            "relocations": [
+              "R_X86_64_64",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
+          },
+          "plain": {
+            "bytes": "a202ee8df36f8a32d93b3b8cf4d06b762e9b2893c19f84665c3f846ec8a73630",
+            "exit": 41,
+            "object_copies": [
+              "__environ",
+              "stdout"
+            ],
+            "relocations": [
+              "R_X86_64_64",
+              "R_X86_64_COPY",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
+          },
+          "smoke": {
+            "bytes": "e407a1dfa8c56adff423dbef55debed8cd319778726fe5a8082d9d2d111617cd",
+            "exit": 41,
+            "object_copies": [],
+            "relocations": [
+              "R_X86_64_64",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
+          }
+        },
+        "inspected": [
+          "application_and_provider_inodes",
+          "no_foreign_file_mapping",
+          "RELRO",
+          "W^X"
+        ],
+        "native_links": {
+          "native": {
+            "bytes": "2ca70a5830321e0a9c981e473c5a0c302cb569b5286a00368dac461ce9d28455",
+            "exit": 41,
+            "object_copies": [],
+            "relocations": [
+              "R_X86_64_64",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
+          },
+          "native-copy": {
+            "bytes": "49a9407ac9a60801c9bcbdd1dd1a011816a33367342d485acbe43d9df3f031ff",
+            "exit": 43,
+            "object_copies": [
+              "__daylight",
+              "__environ",
+              "__timezone",
+              "__tzname",
+              "optarg",
+              "opterr",
+              "optind",
+              "stderr",
+              "stdin",
+              "stdout"
+            ],
+            "relocations": [
+              "R_X86_64_COPY",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "4d00967e353d87ca937a76b4b1dafe6a72fd872e4f8370534972ec111cb86c0e"
+          },
+          "sdk": {
+            "bytes": "e7a72464875dd87552a6e02762f111378885d9e1e36382a9d3fbea85e4279094",
+            "exit": 41,
+            "object_copies": [],
+            "relocations": [
+              "R_X86_64_64",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
+          },
+          "split": {
+            "bytes": "e7a72464875dd87552a6e02762f111378885d9e1e36382a9d3fbea85e4279094",
+            "exit": 41,
+            "object_copies": [],
+            "relocations": [
+              "R_X86_64_64",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
+          }
+        },
+        "plugin_loading": {
+          "checks": [
+            "three_image_inodes",
+            "RELRO",
+            "W^X",
+            "no_foreign_file_mapping",
+            "rejected_undefined_import",
+            "constructor_order",
+            "destructor_order",
+            "main_exports",
+            "BSS",
+            "inode_identity",
+            "NOLOAD",
+            "LOCAL_to_GLOBAL",
+            "dladdr",
+            "PHDR"
+          ],
+          "dynamic_sha256": "4715b5e3e8900383e8e3ab62bc5a4d4eef9d6bf562ee0b59514ff63f40693003",
+          "native_sha256": "7c3dab9526bd5ef8290a4ab22f00e72653ec42f55b47312af56764efea6bbfc1",
+          "profiles": {
+            "both": {
+              "app_sha256": "677850614f1fac5615c4b0ac44faf26797aefebaee8ef609c1d7c7460bb95834",
+              "dso_sha256": "921ed8682149aff8002adbe098fc047f362a1edd31ad6ed65fd46ebb80cd97be"
+            },
+            "gnu": {
+              "app_sha256": "677850614f1fac5615c4b0ac44faf26797aefebaee8ef609c1d7c7460bb95834",
+              "dso_sha256": "a78f119af25fcc36729573bf413edcacfa4cc9c2dc37a32118a3b0017d257982"
+            }
+          },
+          "static_sha256": "dd3d0b074c3cbd445d309f9e5b01e5cade20aad12c1773deeb56cb80d197ad95",
+          "unresolved_rollbacks_per_run": 36
+        },
+        "provider_sha256": "a1d0fc9cd0a73657c652fd90a743ee2cea5920a3304b9836a0bb7f2b5de78869",
+        "reference_sha256": "9a8e3c019e7aeec51987a04ff487707bbe05cda63b3bfbe7d3733c43d8a30ceb",
+        "rejected": [
+          "bad-import",
+          "duplicate-strtab",
+          "entry-geometry",
+          "lazy-flag",
+          "metadata-target",
+          "missing-hash",
+          "readonly-target",
+          "relative-count",
+          "relative-kind",
+          "symbol-width",
+          "unknown-metadata",
+          "unsupported-dependency",
+          "unsupported-plt",
+          "copy-addend",
+          "copy-function",
+          "copy-size",
+          "copy-slot-mismatch",
+          "gnu-bloom-width",
+          "gnu-bucket-count",
+          "gnu-index",
+          "gnu-symbol-geometry",
+          "gnu-table-missing"
+        ],
+        "startup_sha256": "d194b2de4bd8c8941e835ace4adb6f7a83b42300a5d172806ff63e51a7f837ef"
+      },
+      "verus": {
+        "accounts": {
+          "errors": 0,
+          "verified_units": 24
+        },
+        "alloc": {
+          "errors": 0,
+          "verified_units": 48
+        },
+        "atan": {
+          "errors": 0,
+          "verified_units": 12
+        },
+        "avl": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "bessel0": {
+          "errors": 0,
+          "verified_units": 5
+        },
+        "besseln": {
+          "errors": 0,
+          "verified_units": 5
+        },
+        "cat": {
+          "errors": 0,
+          "verified_units": 17
+        },
+        "cbrt80": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "cexp": {
+          "errors": 0,
+          "verified_units": 20
+        },
+        "civil": {
+          "errors": 0,
+          "verified_units": 26
+        },
+        "complex": {
+          "errors": 0,
+          "verified_units": 12
+        },
+        "confquery": {
+          "errors": 0,
+          "verified_units": 5
+        },
+        "core": {
+          "errors": 0,
+          "verified_units": 646
+        },
+        "cpow": {
+          "errors": 0,
+          "verified_units": 3
+        },
+        "cpuclock": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "csqrt": {
+          "errors": 0,
+          "verified_units": 9
+        },
+        "decomp80": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "dirfd": {
+          "errors": 0,
+          "verified_units": 55
+        },
+        "dl": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "dup": {
+          "errors": 0,
+          "verified_units": 13
+        },
+        "env": {
+          "errors": 0,
+          "verified_units": 22
+        },
+        "erf": {
+          "errors": 0,
+          "verified_units": 8
+        },
+        "event": {
+          "errors": 0,
+          "verified_units": 8
+        },
+        "execpath": {
+          "errors": 0,
+          "verified_units": 12
+        },
+        "exp": {
+          "errors": 0,
+          "verified_units": 13
+        },
+        "exp10": {
+          "errors": 0,
+          "verified_units": 5
+        },
+        "exp80": {
+          "errors": 0,
+          "verified_units": 2
+        },
+        "filexfer": {
+          "errors": 0,
+          "verified_units": 15
+        },
+        "float32": {
+          "errors": 0,
+          "verified_units": 22
+        },
+        "fma64": {
+          "errors": 0,
+          "verified_units": 17
+        },
+        "fma80": {
+          "errors": 0,
+          "verified_units": 1
+        },
+        "fmaf": {
+          "errors": 0,
+          "verified_units": 12
+        },
+        "fmod": {
+          "errors": 0,
+          "verified_units": 81
+        },
+        "fsmeta": {
+          "errors": 0,
+          "verified_units": 25
+        },
+        "fsstat": {
+          "errors": 0,
+          "verified_units": 5
+        },
+        "ftw": {
+          "errors": 0,
+          "verified_units": 12
+        },
+        "gamma": {
+          "errors": 0,
+          "verified_units": 5
+        },
+        "gamma80": {
+          "errors": 0,
+          "verified_units": 1
+        },
+        "getopt": {
+          "errors": 0,
+          "verified_units": 17
+        },
+        "glob": {
+          "errors": 0,
+          "verified_units": 16
+        },
+        "hyper": {
+          "errors": 0,
+          "verified_units": 11
+        },
+        "hyper80": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "hypot80": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "iconv": {
+          "errors": 0,
+          "verified_units": 31
+        },
+        "identity": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "inotify": {
+          "errors": 0,
+          "verified_units": 7
+        },
+        "intparse": {
+          "errors": 0,
+          "verified_units": 38
+        },
+        "invhyper": {
+          "errors": 0,
+          "verified_units": 7
+        },
+        "invhyper80": {
+          "errors": 0,
+          "verified_units": 3
+        },
+        "ipc": {
+          "errors": 0,
+          "verified_units": 12
+        },
+        "jump": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "lgammal": {
+          "errors": 0,
+          "verified_units": 2
+        },
+        "lgammar": {
+          "errors": 0,
+          "verified_units": 1
+        },
+        "linux": {
+          "errors": 0,
+          "verified_units": 46
+        },
+        "loader": {
+          "errors": 0,
+          "verified_units": 200
+        },
+        "log": {
+          "errors": 0,
+          "verified_units": 7
+        },
+        "log80": {
+          "errors": 0,
+          "verified_units": 2
+        },
+        "logb80": {
+          "errors": 0,
+          "verified_units": 5
+        },
+        "makeshim": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "mb": {
+          "errors": 0,
+          "verified_units": 39
+        },
+        "memadvice": {
+          "errors": 0,
+          "verified_units": 8
+        },
+        "mntent": {
+          "errors": 0,
+          "verified_units": 15
+        },
+        "mo": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "msg": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "namedsem": {
+          "errors": 0,
+          "verified_units": 14
+        },
+        "net": {
+          "errors": 0,
+          "verified_units": 128
+        },
+        "netdb": {
+          "errors": 0,
+          "verified_units": 38
+        },
+        "pattr": {
+          "errors": 0,
+          "verified_units": 60
+        },
+        "pie": {
+          "errors": 0,
+          "verified_units": 18
+        },
+        "posix": {
+          "errors": 0,
+          "verified_units": 37
+        },
+        "posixmq": {
+          "errors": 0,
+          "verified_units": 8
+        },
+        "postimer": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "pow": {
+          "errors": 0,
+          "verified_units": 15
+        },
+        "pow80": {
+          "errors": 0,
+          "verified_units": 1
+        },
+        "process": {
+          "errors": 0,
+          "verified_units": 8
+        },
+        "procfd": {
+          "errors": 0,
+          "verified_units": 14
+        },
+        "protocol": {
+          "errors": 0,
+          "verified_units": 8
+        },
+        "random": {
+          "errors": 0,
+          "verified_units": 19
+        },
+        "regex": {
+          "errors": 0,
+          "verified_units": 23
+        },
+        "rem80": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "remquo": {
+          "errors": 0,
+          "verified_units": 32
+        },
+        "rng": {
+          "errors": 0,
+          "verified_units": 16
+        },
+        "round80": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "runtime": {
+          "errors": 0,
+          "verified_units": 95
+        },
+        "scalb": {
+          "errors": 0,
+          "verified_units": 2
+        },
+        "scale": {
+          "errors": 0,
+          "verified_units": 22
+        },
+        "scan": {
+          "errors": 0,
+          "verified_units": 42
+        },
+        "search": {
+          "errors": 0,
+          "verified_units": 14
+        },
+        "select80": {
+          "errors": 0,
+          "verified_units": 2
+        },
+        "sem": {
+          "errors": 0,
+          "verified_units": 17
+        },
+        "sigmask": {
+          "errors": 0,
+          "verified_units": 24
+        },
+        "signal": {
+          "errors": 0,
+          "verified_units": 27
+        },
+        "significand": {
+          "errors": 0,
+          "verified_units": 1
+        },
+        "sigwait": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "spawn": {
+          "errors": 0,
+          "verified_units": 17
+        },
+        "sqrt": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "stdio": {
+          "errors": 0,
+          "verified_units": 307
+        },
+        "strftime": {
+          "errors": 0,
+          "verified_units": 12
+        },
+        "strptime": {
+          "errors": 0,
+          "verified_units": 25
+        },
+        "strtod": {
+          "errors": 0,
+          "verified_units": 229
+        },
+        "subopt": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "sync": {
+          "errors": 0,
+          "verified_units": 21
+        },
+        "temp": {
+          "errors": 0,
+          "verified_units": 34
+        },
+        "termios": {
+          "errors": 0,
+          "verified_units": 15
+        },
+        "textdomain": {
+          "errors": 0,
+          "verified_units": 2
+        },
+        "thread": {
+          "errors": 0,
+          "verified_units": 44
+        },
+        "thread_meta": {
+          "errors": 0,
+          "verified_units": 30
+        },
+        "thread_sync_extra": {
+          "errors": 0,
+          "verified_units": 14
+        },
+        "timezone": {
+          "errors": 0,
+          "verified_units": 54
+        },
+        "tmpfile": {
+          "errors": 0,
+          "verified_units": 5
+        },
+        "trig": {
+          "errors": 0,
+          "verified_units": 20
+        },
+        "trig32": {
+          "errors": 0,
+          "verified_units": 14
+        },
+        "trig80": {
+          "errors": 0,
+          "verified_units": 11
+        },
+        "tsd": {
+          "errors": 0,
+          "verified_units": 10
+        },
+        "vector": {
+          "errors": 0,
+          "verified_units": 26
+        },
+        "wait": {
+          "errors": 0,
+          "verified_units": 46
+        },
+        "wctype": {
+          "errors": 0,
+          "verified_units": 28
+        },
+        "wintparse": {
+          "errors": 0,
+          "verified_units": 28
+        },
+        "wmem": {
+          "errors": 0,
+          "verified_units": 7
+        },
+        "x87round": {
+          "errors": 0,
+          "verified_units": 3
+        },
+        "xattr": {
+          "errors": 0,
+          "verified_units": 5
+        }
+      }
+    },
+    "sse2": {
+      "artifact_sha256": {
+        "Scrt1.o": "d194b2de4bd8c8941e835ace4adb6f7a83b42300a5d172806ff63e51a7f837ef",
+        "accounts-rustc.o": "184317f5762cc8726377372bc5de8295b518f0cbd8b85909aeb746ec1b3f90a1",
+        "accounts.o": "184317f5762cc8726377372bc5de8295b518f0cbd8b85909aeb746ec1b3f90a1",
+        "allocator-rustc.o": "5f798c4157eadcfc246b0f291e3d80d7181d9b61897adb1c14dad3f80a73ea3c",
+        "allocator.o": "5f798c4157eadcfc246b0f291e3d80d7181d9b61897adb1c14dad3f80a73ea3c",
+        "atan-rustc.o": "8e4b4feb3eb40649ad2cb37059f1defff3145e0b9cd8889c8b638315bed1aef1",
+        "atan.o": "8e4b4feb3eb40649ad2cb37059f1defff3145e0b9cd8889c8b638315bed1aef1",
+        "avl-rustc.o": "78b07e682b2f1b2d4a6e8c8c974c07adff3b2820decb15d0c369baddda11c9ff",
+        "avl.o": "78b07e682b2f1b2d4a6e8c8c974c07adff3b2820decb15d0c369baddda11c9ff",
+        "bessel0-rustc.o": "66b94b79aa3289dfa22b23df7ad1e6c42170727f250729bdd3113b37d195fd67",
+        "bessel0.o": "66b94b79aa3289dfa22b23df7ad1e6c42170727f250729bdd3113b37d195fd67",
+        "besseln-rustc.o": "934e939b9aa9dcfb72258b09cf1b9ff8717ee6cc50543b790132b674d670372f",
+        "besseln.o": "934e939b9aa9dcfb72258b09cf1b9ff8717ee6cc50543b790132b674d670372f",
+        "cat-rustc.o": "f3d834f8cff54a559f77a6038ddced49595aacd94728c6e6f35a4ffd3e4b24de",
+        "cat.o": "f3d834f8cff54a559f77a6038ddced49595aacd94728c6e6f35a4ffd3e4b24de",
+        "cbrt80-rustc.o": "56877e76570cce7cc94b3808db803b3cc17ec0de5beeaa286dd1e19099d2faf3",
+        "cbrt80.o": "56877e76570cce7cc94b3808db803b3cc17ec0de5beeaa286dd1e19099d2faf3",
+        "cexp-rustc.o": "9fbb8a733e8d9845b429f70cb1c98ea3d1900664bc4251d50aed5e84c77c54aa",
+        "cexp.o": "9fbb8a733e8d9845b429f70cb1c98ea3d1900664bc4251d50aed5e84c77c54aa",
+        "civil-rustc.o": "4ad6cf6387b8b9a3e67e640eecfcc390069acfc131865e97417bb292d5134d79",
+        "civil.o": "4ad6cf6387b8b9a3e67e640eecfcc390069acfc131865e97417bb292d5134d79",
+        "complex-rustc.o": "c50ead45da4154609356295b2afa93170154d2d103f779ecd8910fd2c584fb26",
+        "complex.o": "c50ead45da4154609356295b2afa93170154d2d103f779ecd8910fd2c584fb26",
+        "confquery-rustc.o": "fdae1216bd06eaeda81b5514742615750ef20d4924473f28babf66aeeed6fbaa",
+        "confquery.o": "fdae1216bd06eaeda81b5514742615750ef20d4924473f28babf66aeeed6fbaa",
+        "cpow-rustc.o": "bc5a631a33e4754e56ed8859d55bf629a9583d72a4e4a6b00876dc367ef2d978",
+        "cpow.o": "bc5a631a33e4754e56ed8859d55bf629a9583d72a4e4a6b00876dc367ef2d978",
+        "cpuclock-rustc.o": "e2ac0caa3cb9e4e12c967d457618969aa01479d53115bc8f699d236fb7d19cf0",
+        "cpuclock.o": "e2ac0caa3cb9e4e12c967d457618969aa01479d53115bc8f699d236fb7d19cf0",
+        "crt1.o": "d411fed643f45f533559cdab9ceda228c29236ed2db78de81ee42d4573aa6b43",
+        "csqrt-rustc.o": "62c574822b6f36c25ff8bf5261d60b09fe5feea59c0b7dda8a169cdd2fbebe04",
+        "csqrt.o": "62c574822b6f36c25ff8bf5261d60b09fe5feea59c0b7dda8a169cdd2fbebe04",
+        "decomp80-rustc.o": "4ada863b153e2a68e96e9d413f693abad18156f8684e78df283a4479035cf269",
+        "decomp80.o": "4ada863b153e2a68e96e9d413f693abad18156f8684e78df283a4479035cf269",
+        "dirfd-rustc.o": "75f229a3e0e55c7aa4ff8824f378711e2ce1e52c55d7829dc08f37d1a4f877b9",
+        "dirfd.o": "75f229a3e0e55c7aa4ff8824f378711e2ce1e52c55d7829dc08f37d1a4f877b9",
+        "dl-rustc.o": "af2490c55d047a117db2b4c579c5999041aa2b153d5e06649b8ea4c57905e94a",
+        "dl.o": "af2490c55d047a117db2b4c579c5999041aa2b153d5e06649b8ea4c57905e94a",
+        "dup-rustc.o": "b12776f28cc0d13bd613a7dbd11df5b611aae3cea8a03d09dc4365843b740d13",
+        "dup.o": "b12776f28cc0d13bd613a7dbd11df5b611aae3cea8a03d09dc4365843b740d13",
+        "entry.o": "c5fbf664e37944507c50d81bae10e0d7796b7f3feca502d83b847edd498ca0bb",
+        "env-rustc.o": "33263b072208faf11d1ea1359794b78773404204c0b5938e94f800f147262a1b",
+        "env.o": "33263b072208faf11d1ea1359794b78773404204c0b5938e94f800f147262a1b",
+        "erf-rustc.o": "b6d336943b8cde95af77c3355a4c0af2f16c420f0e37adf37afdf0ca5d870961",
+        "erf.o": "b6d336943b8cde95af77c3355a4c0af2f16c420f0e37adf37afdf0ca5d870961",
+        "event-rustc.o": "d776a663225d19cbfabbda682e996969b26c9e63b817cb604ed9107041957778",
+        "event.o": "d776a663225d19cbfabbda682e996969b26c9e63b817cb604ed9107041957778",
+        "execpath-rustc.o": "234b5aba79c5e29b1c81a1f04639a4e4e42d0c657f685f73167dac9643ab199c",
+        "execpath.o": "234b5aba79c5e29b1c81a1f04639a4e4e42d0c657f685f73167dac9643ab199c",
+        "exp-rustc.o": "e98e878d7cf521a7d1e1126320d76ef8acd075f2550512bcaabf5ad683e3ed26",
+        "exp.o": "e98e878d7cf521a7d1e1126320d76ef8acd075f2550512bcaabf5ad683e3ed26",
+        "exp10-rustc.o": "9823aee5d36412008fcf352eae646ac7d7506b938b7f70307c24d44a00daa1a7",
+        "exp10.o": "9823aee5d36412008fcf352eae646ac7d7506b938b7f70307c24d44a00daa1a7",
+        "exp80-rustc.o": "2a1a67fbcdc78d2b9096960ad613280cfcaec57d64f12bec69b61a58086d4a74",
+        "exp80.o": "2a1a67fbcdc78d2b9096960ad613280cfcaec57d64f12bec69b61a58086d4a74",
+        "filexfer-rustc.o": "afe711d88c44dd07b66d590eaccf49dad5be02bf759939d7626acceb835d0ded",
+        "filexfer.o": "afe711d88c44dd07b66d590eaccf49dad5be02bf759939d7626acceb835d0ded",
+        "float32-rustc.o": "55293ec516257897af881481b7f3ae29934f36639ca5423efae418b2dbd93d2a",
+        "float32.o": "55293ec516257897af881481b7f3ae29934f36639ca5423efae418b2dbd93d2a",
+        "fma64-rustc.o": "cfa53878065ff52cae664f1d5d9711d4dab661a560f0d68b3c49d5b799b058f1",
+        "fma64.o": "cfa53878065ff52cae664f1d5d9711d4dab661a560f0d68b3c49d5b799b058f1",
+        "fma80-rustc.o": "68fea0bd3faf5abb7a08729f9d44c1adcaa8342678de48ab999a7aebf7971071",
+        "fma80.o": "68fea0bd3faf5abb7a08729f9d44c1adcaa8342678de48ab999a7aebf7971071",
+        "fmaf-rustc.o": "062cfe9c2f2b23e21d848ef224b2dbe41c2e6eb9c880acc5ad5ffbbde0aeba31",
+        "fmaf.o": "062cfe9c2f2b23e21d848ef224b2dbe41c2e6eb9c880acc5ad5ffbbde0aeba31",
+        "fmod-rustc.o": "149057e820e436d6b714965112da2b7b2afe4b321625d13b82cdd2d9eb08dfb2",
+        "fmod.o": "149057e820e436d6b714965112da2b7b2afe4b321625d13b82cdd2d9eb08dfb2",
+        "fsmeta-rustc.o": "054e0cbf84da9f7aaf985034ac251a27ae37919ac1f2db45919eefa2f703dfb5",
+        "fsmeta.o": "054e0cbf84da9f7aaf985034ac251a27ae37919ac1f2db45919eefa2f703dfb5",
+        "fsstat-rustc.o": "02929049b7a6717d7682c877a8be67562c76b813d23e3f23d00e7f7a21fe7041",
+        "fsstat.o": "02929049b7a6717d7682c877a8be67562c76b813d23e3f23d00e7f7a21fe7041",
+        "ftw-rustc.o": "8b49fc528768ec304703dd404248f0c57119062bb943459665d9cb9c60a93b82",
+        "ftw.o": "8b49fc528768ec304703dd404248f0c57119062bb943459665d9cb9c60a93b82",
+        "gamma-rustc.o": "37f4d47f096238eae55b255be405365567fcb6112234acb32a05d6fe0caeb37a",
+        "gamma.o": "37f4d47f096238eae55b255be405365567fcb6112234acb32a05d6fe0caeb37a",
+        "gamma80-rustc.o": "77a3b754630d19202c257ee264546ae4d478ec2ffbefacc8d0f3aa2d3314e31d",
+        "gamma80.o": "77a3b754630d19202c257ee264546ae4d478ec2ffbefacc8d0f3aa2d3314e31d",
+        "getopt-rustc.o": "9372e9244ef2a42cee7d971b327e6e14204dda02c48cb55c51e85fd5742749ea",
+        "getopt.o": "9372e9244ef2a42cee7d971b327e6e14204dda02c48cb55c51e85fd5742749ea",
+        "glob-rustc.o": "41e0f69149b02eccbb2bf6208f163cf93caa45aab29e898cf97232c1d1afb041",
+        "glob.o": "41e0f69149b02eccbb2bf6208f163cf93caa45aab29e898cf97232c1d1afb041",
+        "hyper-rustc.o": "1797b95ef0490a512a40714803c8eb06504d19fccfd98a80985369218f029504",
+        "hyper.o": "1797b95ef0490a512a40714803c8eb06504d19fccfd98a80985369218f029504",
+        "hyper80-rustc.o": "84ab0c8129b2d35c61021272b58a0a67ebfd8120403603b403ac5b8e5845f150",
+        "hyper80.o": "84ab0c8129b2d35c61021272b58a0a67ebfd8120403603b403ac5b8e5845f150",
+        "hypot80-rustc.o": "8f528c8854efcf34b8dc6c8796f532f2dc1439fde6272b6de72de202090e3ec3",
+        "hypot80.o": "8f528c8854efcf34b8dc6c8796f532f2dc1439fde6272b6de72de202090e3ec3",
+        "iconv-rustc.o": "71a7c4a8c9e64432c23972b01690066bd7d2bb56bfab8374bcbc8d20f2226f0e",
+        "iconv.o": "71a7c4a8c9e64432c23972b01690066bd7d2bb56bfab8374bcbc8d20f2226f0e",
+        "identity-rustc.o": "60706fc2c851f9e76b37b88d06a1926c3545e806d3f1f393fb6428566256bb9a",
+        "identity.o": "60706fc2c851f9e76b37b88d06a1926c3545e806d3f1f393fb6428566256bb9a",
+        "inotify-rustc.o": "eb97dfd541588317e05baf8ab21d90057374ed025a193a2db85f6e53901a787c",
+        "inotify.o": "eb97dfd541588317e05baf8ab21d90057374ed025a193a2db85f6e53901a787c",
+        "intparse-rustc.o": "80224a398d2bbfa75dac306181ca19c7e301e33cf836c4f58b2d5da8e0504a67",
+        "intparse.o": "80224a398d2bbfa75dac306181ca19c7e301e33cf836c4f58b2d5da8e0504a67",
+        "invhyper-rustc.o": "93cb3b9bc3028476e049edd5b52a04997d0493f4077f66611817df8d3a6fb7c2",
+        "invhyper.o": "93cb3b9bc3028476e049edd5b52a04997d0493f4077f66611817df8d3a6fb7c2",
+        "invhyper80-rustc.o": "f263ce67cad85e96d022abe52a34054bfad45f8030f3409de5cda17a413bf213",
+        "invhyper80.o": "f263ce67cad85e96d022abe52a34054bfad45f8030f3409de5cda17a413bf213",
+        "ipc-rustc.o": "41559dc1cb904eba2b1586e19837c567162886dc7e41b20e2a68d45f7ad09c41",
+        "ipc.o": "41559dc1cb904eba2b1586e19837c567162886dc7e41b20e2a68d45f7ad09c41",
+        "jump-rustc.o": "58caa1361bf96fe95185cdd6b8a5c20b56d97f69ed596b3e57d35562a7b468d1",
+        "jump.o": "58caa1361bf96fe95185cdd6b8a5c20b56d97f69ed596b3e57d35562a7b468d1",
+        "lgammal-rustc.o": "d26eeaafcb8e2d1c05bcd39f640026f5caf45d1e8ce70548d6707478f754afb1",
+        "lgammal.o": "d26eeaafcb8e2d1c05bcd39f640026f5caf45d1e8ce70548d6707478f754afb1",
+        "lgammar-rustc.o": "b6ea3c3f53667767382bd8351864191eace694bf9e2e2eae6d9187c3d0212587",
+        "lgammar.o": "b6ea3c3f53667767382bd8351864191eace694bf9e2e2eae6d9187c3d0212587",
+        "libc.so": "96ff0a8dc21d87de5d8941a1f1edf85d16e46e016e3e0903df9334aa53c65b76",
+        "libvelc.a": "ec9d85811ad8bd09a82a1d2052eb2be4d09c063a498f25210c4f7d4dac4a5429",
+        "libvelc.so": "857ba2d733244dd08ca71df0db31986fd8b3a526fee5bd7d167bf47a630fe327",
+        "linux-rustc.o": "94fb76d163fce09355a2d98615b35d964dfc94579f03297b6796dcb4eca47387",
+        "linux.o": "94fb76d163fce09355a2d98615b35d964dfc94579f03297b6796dcb4eca47387",
+        "loader-rustc.o": "7f2bb02168b9f24d88fc19f20b249504d05601d4e80cca320dabc0fc15d957a6",
+        "loader.o": "7f2bb02168b9f24d88fc19f20b249504d05601d4e80cca320dabc0fc15d957a6",
+        "log-rustc.o": "44cd6662b2b68fb9049d2f0d39c603dccd30d579183b109246eae8be39c0bef0",
+        "log.o": "44cd6662b2b68fb9049d2f0d39c603dccd30d579183b109246eae8be39c0bef0",
+        "log80-rustc.o": "ff8d498e0c2a1b5bf4524480bec455651318cb914accc82d3b6a227e5b408ef9",
+        "log80.o": "ff8d498e0c2a1b5bf4524480bec455651318cb914accc82d3b6a227e5b408ef9",
+        "logb80-rustc.o": "d4136e99cf5dacad877e871e762d5f2c4d849b52aeb2c4deb8994fa67573045b",
+        "logb80.o": "d4136e99cf5dacad877e871e762d5f2c4d849b52aeb2c4deb8994fa67573045b",
+        "makeshim-rustc.o": "cd3c8f0be1421922a5f7dde67a25b428edd7472e99159d9e747d31f82901b728",
+        "makeshim.o": "cd3c8f0be1421922a5f7dde67a25b428edd7472e99159d9e747d31f82901b728",
+        "mb-rustc.o": "8bc902109822ad4cdd9b700c0c6e3893252ffd55f2747a1033e425b6bcba97b1",
+        "mb.o": "8bc902109822ad4cdd9b700c0c6e3893252ffd55f2747a1033e425b6bcba97b1",
+        "memadvice-rustc.o": "ca817bfa5f5465229e2eaed6f355bb3c5bb38f0a36cada165027cd3c6a0c5232",
+        "memadvice.o": "ca817bfa5f5465229e2eaed6f355bb3c5bb38f0a36cada165027cd3c6a0c5232",
+        "mntent-rustc.o": "179930b3f3630526da52a317ba5a5f1da2e60f623de7058abfe4c8b89c3a27f1",
+        "mntent.o": "179930b3f3630526da52a317ba5a5f1da2e60f623de7058abfe4c8b89c3a27f1",
+        "mo-rustc.o": "d199613a6b435bfa0e90e58ed3bef39b07883757714990d054a7b31900a7ec52",
+        "mo.o": "d199613a6b435bfa0e90e58ed3bef39b07883757714990d054a7b31900a7ec52",
+        "msg-rustc.o": "5fb09c135dc4ffac521156c46bed9f94a8060b95fcdb87ad468a4a51c15fe0c5",
+        "msg.o": "5fb09c135dc4ffac521156c46bed9f94a8060b95fcdb87ad468a4a51c15fe0c5",
+        "namedsem-rustc.o": "bdd5b4cc899f6ebb2df8c15cb7e68224482ae502d5bc0a31cff04d0242226959",
+        "namedsem.o": "bdd5b4cc899f6ebb2df8c15cb7e68224482ae502d5bc0a31cff04d0242226959",
+        "net-rustc.o": "2bfb47e44bf0e88e5344597fe729d2391c1bf71fc914cd0af5f4bfc9cd53422f",
+        "net.o": "2bfb47e44bf0e88e5344597fe729d2391c1bf71fc914cd0af5f4bfc9cd53422f",
+        "netdb-rustc.o": "672df7dc3860f35ec89bab6d9cc5cebf780afd47a2d1787fdf9c83e5c2d89764",
+        "netdb.o": "672df7dc3860f35ec89bab6d9cc5cebf780afd47a2d1787fdf9c83e5c2d89764",
+        "normal.o": "768a800b325199d094e783e6f788a20aa831a7ab1f5590b7254175205bdefd1f",
+        "pattr-rustc.o": "efbcf33abb57b408900e18b93831df483f7a0c2ef9102310723a3827bd76089a",
+        "pattr.o": "efbcf33abb57b408900e18b93831df483f7a0c2ef9102310723a3827bd76089a",
+        "pie-rustc.o": "90c5c8d4d505e971909ca0e3a675eff697e78bb5e9310a07437866ebb796b5ea",
+        "pie.o": "90c5c8d4d505e971909ca0e3a675eff697e78bb5e9310a07437866ebb796b5ea",
+        "posix-rustc.o": "460bc9aa5613c8cba7e55e3489d1f201631da7fffedf17e3e5e85597617e0c8d",
+        "posix.o": "460bc9aa5613c8cba7e55e3489d1f201631da7fffedf17e3e5e85597617e0c8d",
+        "posixmq-rustc.o": "a66eeb8a3269daa2df1d84773ec2810844eaf29a8e77bde7596889e2a5e22196",
+        "posixmq.o": "a66eeb8a3269daa2df1d84773ec2810844eaf29a8e77bde7596889e2a5e22196",
+        "postimer-rustc.o": "69285cd931e5b4428a18a19a370bdd7ba8ed7cb47fca7e2a80c11457d770eecc",
+        "postimer.o": "69285cd931e5b4428a18a19a370bdd7ba8ed7cb47fca7e2a80c11457d770eecc",
+        "pow-rustc.o": "1c75888f0037b4c14b369b0e33c34d076e3ef170c49180c018557d0a40a01472",
+        "pow.o": "1c75888f0037b4c14b369b0e33c34d076e3ef170c49180c018557d0a40a01472",
+        "pow80-rustc.o": "b213e00ed8a100206c0a66134ca4ef72a84463f9bc9d2ca84c7557b30c0b04fb",
+        "pow80.o": "b213e00ed8a100206c0a66134ca4ef72a84463f9bc9d2ca84c7557b30c0b04fb",
+        "process-rustc.o": "b5d42cc0cc7155f519fcd3325ba984223a2be7c4cc3f640b3f8df8ebcc630176",
+        "process.o": "b5d42cc0cc7155f519fcd3325ba984223a2be7c4cc3f640b3f8df8ebcc630176",
+        "procfd-rustc.o": "3782e53e6e9e14cd772adc9d40c8a1b8ff540376fc423fb1cb89e0f6c3c635ed",
+        "procfd.o": "3782e53e6e9e14cd772adc9d40c8a1b8ff540376fc423fb1cb89e0f6c3c635ed",
+        "protocol-rustc.o": "d259ff6bfcaae4a6e4aae40c2254d718ee2934b1a4553a2b5dcfbd6d8ce498d8",
+        "protocol.o": "d259ff6bfcaae4a6e4aae40c2254d718ee2934b1a4553a2b5dcfbd6d8ce498d8",
+        "random-rustc.o": "3d8b301d59109b55215a904dc780f7250b1c5dcb41b004e69916ac35c6c47438",
+        "random.o": "3d8b301d59109b55215a904dc780f7250b1c5dcb41b004e69916ac35c6c47438",
+        "rcrt1.o": "491dda720423db0ee4530c52a1f526ec1f387574067918016cb3a5684b63d790",
+        "regex-rustc.o": "ca5eff2d09602464623a8439f33f5e4f176b742aba003deef6080c993b505e2d",
+        "regex.o": "ca5eff2d09602464623a8439f33f5e4f176b742aba003deef6080c993b505e2d",
+        "rem80-rustc.o": "d8a94f1c328ed2d18cc06eae9404efd9dedade0babbc101be87333f7d338a8ee",
+        "rem80.o": "d8a94f1c328ed2d18cc06eae9404efd9dedade0babbc101be87333f7d338a8ee",
+        "remquo-rustc.o": "938aa6682f36a017c721d1c77616ad1f3b1827c21d74170f07b4c8acad9a4708",
+        "remquo.o": "938aa6682f36a017c721d1c77616ad1f3b1827c21d74170f07b4c8acad9a4708",
+        "rng-rustc.o": "3bea356069b5707d3494744d0064822e04f900df7d72002c1726d8011ba3d2d6",
+        "rng.o": "3bea356069b5707d3494744d0064822e04f900df7d72002c1726d8011ba3d2d6",
+        "round80-rustc.o": "9164ba5afbbdeebde35b02e211a0772b242d6eabaf16104625e892f8606ffc6b",
+        "round80.o": "9164ba5afbbdeebde35b02e211a0772b242d6eabaf16104625e892f8606ffc6b",
+        "runtime-rustc.o": "dd4c2ccf4a6288c7a194b4892f4c26da09c8adda3d93529ffec98e9a27cf5ff6",
+        "runtime.o": "dd4c2ccf4a6288c7a194b4892f4c26da09c8adda3d93529ffec98e9a27cf5ff6",
+        "scalb-rustc.o": "208510d406a519d3afced454c0d340dd721f8515f5876581239d7a6a355f7b1d",
+        "scalb.o": "208510d406a519d3afced454c0d340dd721f8515f5876581239d7a6a355f7b1d",
+        "scale-rustc.o": "88e146186b05c58558ba5f722ab90cb6adfb8f4fcd8fff608f81bd42d41b16c7",
+        "scale.o": "88e146186b05c58558ba5f722ab90cb6adfb8f4fcd8fff608f81bd42d41b16c7",
+        "scan-rustc.o": "25f17788fca8f7fe3600e5f34aed4a7372903eebf5e8acfbceef89c522346338",
+        "scan.o": "25f17788fca8f7fe3600e5f34aed4a7372903eebf5e8acfbceef89c522346338",
+        "search-rustc.o": "f70b38372cc493fc7e02924b3cf2a6fe051093dc47f18d350882d87aaabf3ed7",
+        "search.o": "f70b38372cc493fc7e02924b3cf2a6fe051093dc47f18d350882d87aaabf3ed7",
+        "select80-rustc.o": "eea93731e54f2264d662e6afd087db9e599ff935e6afb46eb5af691a4cfcddb2",
+        "select80.o": "eea93731e54f2264d662e6afd087db9e599ff935e6afb46eb5af691a4cfcddb2",
+        "sem-rustc.o": "3b45e11060253847538abdde4c5fe8c253f190f5e82ec8c3923decb7f266aabb",
+        "sem.o": "3b45e11060253847538abdde4c5fe8c253f190f5e82ec8c3923decb7f266aabb",
+        "sigmask-rustc.o": "8eb2296b08845d2c82406142dbef96c99dc476445bca1a061f14c181e850ef8f",
+        "sigmask.o": "8eb2296b08845d2c82406142dbef96c99dc476445bca1a061f14c181e850ef8f",
+        "signal-rustc.o": "9c97e2cc42b6c1ee2fc439a53666ee15b908ca40c21d249a8303b0c0fe8dd433",
+        "signal.o": "9c97e2cc42b6c1ee2fc439a53666ee15b908ca40c21d249a8303b0c0fe8dd433",
+        "significand-rustc.o": "bebe80e37f3834030f1b676de654c261df3ad0ef13f960041bc673d55e7e8579",
+        "significand.o": "bebe80e37f3834030f1b676de654c261df3ad0ef13f960041bc673d55e7e8579",
+        "sigwait-rustc.o": "82f03a1ebbef0d462e1f7e657e02df5cd97e0aaa79ff0cc66872608469514fca",
+        "sigwait.o": "82f03a1ebbef0d462e1f7e657e02df5cd97e0aaa79ff0cc66872608469514fca",
+        "spawn-rustc.o": "554b35effc9a65f88b071b6c0606ac28ecea76a1956f90fd7136509a30f08b49",
+        "spawn.o": "554b35effc9a65f88b071b6c0606ac28ecea76a1956f90fd7136509a30f08b49",
+        "sqrt-rustc.o": "d8958a94ab4cbd1a203422e2ee6e44c75dace3ec818a83e551fdd4f6d02d029b",
+        "sqrt.o": "d8958a94ab4cbd1a203422e2ee6e44c75dace3ec818a83e551fdd4f6d02d029b",
+        "stdio-rustc.o": "95c96aac63e1fcdda90ac9b7e4c4d8b4a210f1fd239850cf3afba7037ee8d840",
+        "stdio.o": "95c96aac63e1fcdda90ac9b7e4c4d8b4a210f1fd239850cf3afba7037ee8d840",
+        "strftime-rustc.o": "7af21622778cc19694c7cdc1494b0e33641f492deba95589f6776752b4431e1c",
+        "strftime.o": "7af21622778cc19694c7cdc1494b0e33641f492deba95589f6776752b4431e1c",
+        "strptime-rustc.o": "ade85c2332da05e4b22b4e9f593b192d7245a63c2cebf586f8186f7f8b916e33",
+        "strptime.o": "ade85c2332da05e4b22b4e9f593b192d7245a63c2cebf586f8186f7f8b916e33",
+        "strtod-rustc.o": "11ea487a3f21d2ea68953dbd9da9bd070b56411495bd8c213fdebcb40a33ad60",
+        "strtod.o": "11ea487a3f21d2ea68953dbd9da9bd070b56411495bd8c213fdebcb40a33ad60",
+        "subopt-rustc.o": "6502e2fd5a3acc09dd4d3dce6f53226a95bd264e31cf10e6a464cfdb98028430",
+        "subopt.o": "6502e2fd5a3acc09dd4d3dce6f53226a95bd264e31cf10e6a464cfdb98028430",
+        "sync-rustc.o": "cd42cdac288b79bb1d69329db9c964c5a16c4f922a1d840e8d574c874561dafe",
+        "sync.o": "cd42cdac288b79bb1d69329db9c964c5a16c4f922a1d840e8d574c874561dafe",
+        "temp-rustc.o": "2f5dfec98470191873d7a7869db311c7ff8964ee3869135016e824144bd2665d",
+        "temp.o": "2f5dfec98470191873d7a7869db311c7ff8964ee3869135016e824144bd2665d",
+        "termios-rustc.o": "5b41d562384ee5da779a69f8c896c505886f349a642b33513d402ffeb1ff5daf",
+        "termios.o": "5b41d562384ee5da779a69f8c896c505886f349a642b33513d402ffeb1ff5daf",
+        "textdomain-rustc.o": "897aa8695eed6f413c12e48e71957db9409baecb376f367e0a7ecb8a8fdcc269",
+        "textdomain.o": "897aa8695eed6f413c12e48e71957db9409baecb376f367e0a7ecb8a8fdcc269",
+        "thread-rustc.o": "32882ec984ddebb19364c2cdf4a20689f5e62e6cf087814601643eefc38eca91",
+        "thread.o": "32882ec984ddebb19364c2cdf4a20689f5e62e6cf087814601643eefc38eca91",
+        "thread_meta-rustc.o": "67d0703f334217a72fd7e3710d0e8144196783563b190bdd58293076aaced546",
+        "thread_meta.o": "67d0703f334217a72fd7e3710d0e8144196783563b190bdd58293076aaced546",
+        "thread_sync_extra-rustc.o": "077c02c42e0afe94284f6c0b80c5a95f52c1d1cdf5bfe343c36bdcee40433a7a",
+        "thread_sync_extra.o": "077c02c42e0afe94284f6c0b80c5a95f52c1d1cdf5bfe343c36bdcee40433a7a",
+        "timezone-rustc.o": "9e1c045f6eddf0485d77b528a5f8404b24a3a1aa559b7d679619a8830ce9d170",
+        "timezone.o": "9e1c045f6eddf0485d77b528a5f8404b24a3a1aa559b7d679619a8830ce9d170",
+        "tmpfile-rustc.o": "44e2becc2fdfb2d375275a6e6262e02aee39125235fe58692e7b7860c2d53ef6",
+        "tmpfile.o": "44e2becc2fdfb2d375275a6e6262e02aee39125235fe58692e7b7860c2d53ef6",
+        "trig-rustc.o": "d054ca3dbfcb122880aacb5fcc0bc1c21dbcbd6aa648018360258ae4e1392411",
+        "trig.o": "d054ca3dbfcb122880aacb5fcc0bc1c21dbcbd6aa648018360258ae4e1392411",
+        "trig32-rustc.o": "d745a2df9fa287168b8a33a70b755dfa53a5905a26db17db6848ad03b5fe4468",
+        "trig32.o": "d745a2df9fa287168b8a33a70b755dfa53a5905a26db17db6848ad03b5fe4468",
+        "trig80-rustc.o": "14a2d8df75fbf549d9d60e9fbc6d589fa03cdf9af9ba0a7ef6970786e15aee8f",
+        "trig80.o": "14a2d8df75fbf549d9d60e9fbc6d589fa03cdf9af9ba0a7ef6970786e15aee8f",
+        "tsd-rustc.o": "f37fc11646c2138996b8a6fd47d7c43d1749adb3189f1dfdffc8a380fb624ade",
+        "tsd.o": "f37fc11646c2138996b8a6fd47d7c43d1749adb3189f1dfdffc8a380fb624ade",
+        "vector-rustc.o": "354dfe0682b0c43266fb2754eebcce82b3622b150459beb66a17c31232d8b716",
+        "vector.o": "354dfe0682b0c43266fb2754eebcce82b3622b150459beb66a17c31232d8b716",
+        "velc.o": "768a800b325199d094e783e6f788a20aa831a7ab1f5590b7254175205bdefd1f",
+        "verified.o": "768a800b325199d094e783e6f788a20aa831a7ab1f5590b7254175205bdefd1f",
+        "wait-rustc.o": "7cdd0933e2bb8105ab539f49f6765d8c044c51912e5dbc675393ebe7c79a0ece",
+        "wait.o": "7cdd0933e2bb8105ab539f49f6765d8c044c51912e5dbc675393ebe7c79a0ece",
+        "wctype-rustc.o": "0fe7396adb7e402e0b8da71d56ac233d8b41def35443fe8e32fa74de44b52781",
+        "wctype.o": "0fe7396adb7e402e0b8da71d56ac233d8b41def35443fe8e32fa74de44b52781",
+        "wintparse-rustc.o": "482ecef22b2b3d526309833646328831cb4e4f3d79f85202e295b40f9d05e8b8",
+        "wintparse.o": "482ecef22b2b3d526309833646328831cb4e4f3d79f85202e295b40f9d05e8b8",
+        "wmem-rustc.o": "f0c3be5e654a543937df47d3d676dc2cf929f946744add7de96698f63758a00f",
+        "wmem.o": "f0c3be5e654a543937df47d3d676dc2cf929f946744add7de96698f63758a00f",
+        "x87round-rustc.o": "cc33b7ae2001551cfbd560921d9342f513b5816741677be009652d7eb0a0bced",
+        "x87round.o": "cc33b7ae2001551cfbd560921d9342f513b5816741677be009652d7eb0a0bced",
+        "xattr-rustc.o": "5b1ecf3b8d1b31e6139ba96a98a568ed3f268ed887ab1b5c15073b5611f21faf",
+        "xattr.o": "5b1ecf3b8d1b31e6139ba96a98a568ed3f268ed887ab1b5c15073b5611f21faf"
+      },
+      "exact_memcmp_mismatch_values_on_each_host": 67602,
+      "memory_cases_by_host": {
+        "glibc": {
+          "memcmp": 79094,
+          "memcpy": 11492,
+          "memmove": 7760,
+          "memset": 6948,
+          "pages": 4096
+        },
+        "musl": {
+          "memcmp": 79094,
+          "memcpy": 11492,
+          "memmove": 7760,
+          "memset": 6948,
+          "pages": 4096
+        }
+      },
+      "owned_interpreter": {
+        "application_profiles": {
+          "copy": {
+            "bytes": "15e0aaa3e8720ffef01be52cc99e502ce429e7963a3e3563922ff5aa6f846a2c",
+            "exit": 43,
+            "object_copies": [
+              "__daylight",
+              "__environ",
+              "__timezone",
+              "__tzname",
+              "optarg",
+              "opterr",
+              "optind",
+              "stderr",
+              "stdin",
+              "stdout"
+            ],
+            "relocations": [
+              "R_X86_64_COPY",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "4d00967e353d87ca937a76b4b1dafe6a72fd872e4f8370534972ec111cb86c0e"
+          },
+          "info": {
+            "bytes": "77bd622be0450e353ff4aa64c30b6d4efa060b1763cf5140fefc1fcdd65dd09d",
+            "exit": 42,
+            "object_copies": [],
+            "relocations": [
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "4d896c5fe3ccf5510c18a53ae23da967722c66d0a843d0359a7e3ee440952bc6"
+          },
+          "noplt": {
+            "bytes": "5054d0c0929593edcafb3f403df89e6f134a6741ffa8f5c78be94b8254dde82b",
+            "exit": 41,
+            "object_copies": [],
+            "relocations": [
+              "R_X86_64_64",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
+          },
+          "pic": {
+            "bytes": "33cb7624f1ab8c3e185f149e48c16fba3b3f6d3b7e8750319d7691a601e08837",
+            "exit": 41,
+            "object_copies": [],
+            "relocations": [
+              "R_X86_64_64",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
+          },
+          "plain": {
+            "bytes": "3c307b45c2d9c47ae0a8afba8a8dbef7fb08d67a3b1181fa760ea06b21fb1ff1",
+            "exit": 41,
+            "object_copies": [
+              "__environ",
+              "stdout"
+            ],
+            "relocations": [
+              "R_X86_64_64",
+              "R_X86_64_COPY",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
+          },
+          "smoke": {
+            "bytes": "62a8a5e489756e5706312fafdff4a67f0b9ba6d3b10a38798a3c631a780875e9",
+            "exit": 41,
+            "object_copies": [],
+            "relocations": [
+              "R_X86_64_64",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
+          }
+        },
+        "inspected": [
+          "application_and_provider_inodes",
+          "no_foreign_file_mapping",
+          "RELRO",
+          "W^X"
+        ],
+        "native_links": {
+          "native": {
+            "bytes": "2d5946b44f126cda392fd01f0b67008d279c6fb07ea9b19ac8f6f44dc250eab1",
+            "exit": 41,
+            "object_copies": [],
+            "relocations": [
+              "R_X86_64_64",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
+          },
+          "native-copy": {
+            "bytes": "abb2583e634474419c87c3dccc5d896626a7ce0087801479f59414c6c26dcf74",
+            "exit": 43,
+            "object_copies": [
+              "__daylight",
+              "__environ",
+              "__timezone",
+              "__tzname",
+              "optarg",
+              "opterr",
+              "optind",
+              "stderr",
+              "stdin",
+              "stdout"
+            ],
+            "relocations": [
+              "R_X86_64_COPY",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "4d00967e353d87ca937a76b4b1dafe6a72fd872e4f8370534972ec111cb86c0e"
+          },
+          "sdk": {
+            "bytes": "46e5f409e153f29bf91ff40e58bb5919ef42d7e74d8304e03858e968a68ada86",
+            "exit": 41,
+            "object_copies": [],
+            "relocations": [
+              "R_X86_64_64",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
+          },
+          "split": {
+            "bytes": "46e5f409e153f29bf91ff40e58bb5919ef42d7e74d8304e03858e968a68ada86",
+            "exit": 41,
+            "object_copies": [],
+            "relocations": [
+              "R_X86_64_64",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
+          }
+        },
+        "plugin_loading": {
+          "checks": [
+            "three_image_inodes",
+            "RELRO",
+            "W^X",
+            "no_foreign_file_mapping",
+            "rejected_undefined_import",
+            "constructor_order",
+            "destructor_order",
+            "main_exports",
+            "BSS",
+            "inode_identity",
+            "NOLOAD",
+            "LOCAL_to_GLOBAL",
+            "dladdr",
+            "PHDR"
+          ],
+          "dynamic_sha256": "4715b5e3e8900383e8e3ab62bc5a4d4eef9d6bf562ee0b59514ff63f40693003",
+          "native_sha256": "7c3dab9526bd5ef8290a4ab22f00e72653ec42f55b47312af56764efea6bbfc1",
+          "profiles": {
+            "both": {
+              "app_sha256": "e976699579f69e0db81ab0c6124e9dcd81f1fd970312c57687dbfbb7499bacff",
+              "dso_sha256": "921ed8682149aff8002adbe098fc047f362a1edd31ad6ed65fd46ebb80cd97be"
+            },
+            "gnu": {
+              "app_sha256": "e976699579f69e0db81ab0c6124e9dcd81f1fd970312c57687dbfbb7499bacff",
+              "dso_sha256": "a78f119af25fcc36729573bf413edcacfa4cc9c2dc37a32118a3b0017d257982"
+            }
+          },
+          "static_sha256": "dd3d0b074c3cbd445d309f9e5b01e5cade20aad12c1773deeb56cb80d197ad95",
+          "unresolved_rollbacks_per_run": 36
+        },
+        "provider_sha256": "96ff0a8dc21d87de5d8941a1f1edf85d16e46e016e3e0903df9334aa53c65b76",
+        "reference_sha256": "9a8e3c019e7aeec51987a04ff487707bbe05cda63b3bfbe7d3733c43d8a30ceb",
+        "rejected": [
+          "bad-import",
+          "duplicate-strtab",
+          "entry-geometry",
+          "lazy-flag",
+          "metadata-target",
+          "missing-hash",
+          "readonly-target",
+          "relative-count",
+          "relative-kind",
+          "symbol-width",
+          "unknown-metadata",
+          "unsupported-dependency",
+          "unsupported-plt",
+          "copy-addend",
+          "copy-function",
+          "copy-size",
+          "copy-slot-mismatch",
+          "gnu-bloom-width",
+          "gnu-bucket-count",
+          "gnu-index",
+          "gnu-symbol-geometry",
+          "gnu-table-missing"
+        ],
+        "startup_sha256": "d194b2de4bd8c8941e835ace4adb6f7a83b42300a5d172806ff63e51a7f837ef"
+      },
+      "verus": {
+        "accounts": {
+          "errors": 0,
+          "verified_units": 24
+        },
+        "alloc": {
+          "errors": 0,
+          "verified_units": 48
+        },
+        "atan": {
+          "errors": 0,
+          "verified_units": 12
+        },
+        "avl": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "bessel0": {
+          "errors": 0,
+          "verified_units": 5
+        },
+        "besseln": {
+          "errors": 0,
+          "verified_units": 5
+        },
+        "cat": {
+          "errors": 0,
+          "verified_units": 17
+        },
+        "cbrt80": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "cexp": {
+          "errors": 0,
+          "verified_units": 20
+        },
+        "civil": {
+          "errors": 0,
+          "verified_units": 26
+        },
+        "complex": {
+          "errors": 0,
+          "verified_units": 12
+        },
+        "confquery": {
+          "errors": 0,
+          "verified_units": 5
+        },
+        "core": {
+          "errors": 0,
+          "verified_units": 646
+        },
+        "cpow": {
+          "errors": 0,
+          "verified_units": 3
+        },
+        "cpuclock": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "csqrt": {
+          "errors": 0,
+          "verified_units": 9
+        },
+        "decomp80": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "dirfd": {
+          "errors": 0,
+          "verified_units": 55
+        },
+        "dl": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "dup": {
+          "errors": 0,
+          "verified_units": 13
+        },
+        "env": {
+          "errors": 0,
+          "verified_units": 22
+        },
+        "erf": {
+          "errors": 0,
+          "verified_units": 8
+        },
+        "event": {
+          "errors": 0,
+          "verified_units": 8
+        },
+        "execpath": {
+          "errors": 0,
+          "verified_units": 12
+        },
+        "exp": {
+          "errors": 0,
+          "verified_units": 13
+        },
+        "exp10": {
+          "errors": 0,
+          "verified_units": 5
+        },
+        "exp80": {
+          "errors": 0,
+          "verified_units": 2
+        },
+        "filexfer": {
+          "errors": 0,
+          "verified_units": 15
+        },
+        "float32": {
+          "errors": 0,
+          "verified_units": 22
+        },
+        "fma64": {
+          "errors": 0,
+          "verified_units": 17
+        },
+        "fma80": {
+          "errors": 0,
+          "verified_units": 1
+        },
+        "fmaf": {
+          "errors": 0,
+          "verified_units": 12
+        },
+        "fmod": {
+          "errors": 0,
+          "verified_units": 81
+        },
+        "fsmeta": {
+          "errors": 0,
+          "verified_units": 25
+        },
+        "fsstat": {
+          "errors": 0,
+          "verified_units": 5
+        },
+        "ftw": {
+          "errors": 0,
+          "verified_units": 12
+        },
+        "gamma": {
+          "errors": 0,
+          "verified_units": 5
+        },
+        "gamma80": {
+          "errors": 0,
+          "verified_units": 1
+        },
+        "getopt": {
+          "errors": 0,
+          "verified_units": 17
+        },
+        "glob": {
+          "errors": 0,
+          "verified_units": 16
+        },
+        "hyper": {
+          "errors": 0,
+          "verified_units": 11
+        },
+        "hyper80": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "hypot80": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "iconv": {
+          "errors": 0,
+          "verified_units": 31
+        },
+        "identity": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "inotify": {
+          "errors": 0,
+          "verified_units": 7
+        },
+        "intparse": {
+          "errors": 0,
+          "verified_units": 38
+        },
+        "invhyper": {
+          "errors": 0,
+          "verified_units": 7
+        },
+        "invhyper80": {
+          "errors": 0,
+          "verified_units": 3
+        },
+        "ipc": {
+          "errors": 0,
+          "verified_units": 12
+        },
+        "jump": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "lgammal": {
+          "errors": 0,
+          "verified_units": 2
+        },
+        "lgammar": {
+          "errors": 0,
+          "verified_units": 1
+        },
+        "linux": {
+          "errors": 0,
+          "verified_units": 46
+        },
+        "loader": {
+          "errors": 0,
+          "verified_units": 200
+        },
+        "log": {
+          "errors": 0,
+          "verified_units": 7
+        },
+        "log80": {
+          "errors": 0,
+          "verified_units": 2
+        },
+        "logb80": {
+          "errors": 0,
+          "verified_units": 5
+        },
+        "makeshim": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "mb": {
+          "errors": 0,
+          "verified_units": 39
+        },
+        "memadvice": {
+          "errors": 0,
+          "verified_units": 8
+        },
+        "mntent": {
+          "errors": 0,
+          "verified_units": 15
+        },
+        "mo": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "msg": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "namedsem": {
+          "errors": 0,
+          "verified_units": 14
+        },
+        "net": {
+          "errors": 0,
+          "verified_units": 128
+        },
+        "netdb": {
+          "errors": 0,
+          "verified_units": 38
+        },
+        "pattr": {
+          "errors": 0,
+          "verified_units": 60
+        },
+        "pie": {
+          "errors": 0,
+          "verified_units": 18
+        },
+        "posix": {
+          "errors": 0,
+          "verified_units": 37
+        },
+        "posixmq": {
+          "errors": 0,
+          "verified_units": 8
+        },
+        "postimer": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "pow": {
+          "errors": 0,
+          "verified_units": 15
+        },
+        "pow80": {
+          "errors": 0,
+          "verified_units": 1
+        },
+        "process": {
+          "errors": 0,
+          "verified_units": 8
+        },
+        "procfd": {
+          "errors": 0,
+          "verified_units": 14
+        },
+        "protocol": {
+          "errors": 0,
+          "verified_units": 8
+        },
+        "random": {
+          "errors": 0,
+          "verified_units": 19
+        },
+        "regex": {
+          "errors": 0,
+          "verified_units": 23
+        },
+        "rem80": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "remquo": {
+          "errors": 0,
+          "verified_units": 32
+        },
+        "rng": {
+          "errors": 0,
+          "verified_units": 16
+        },
+        "round80": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "runtime": {
+          "errors": 0,
+          "verified_units": 95
+        },
+        "scalb": {
+          "errors": 0,
+          "verified_units": 2
+        },
+        "scale": {
+          "errors": 0,
+          "verified_units": 22
+        },
+        "scan": {
+          "errors": 0,
+          "verified_units": 42
+        },
+        "search": {
+          "errors": 0,
+          "verified_units": 14
+        },
+        "select80": {
+          "errors": 0,
+          "verified_units": 2
+        },
+        "sem": {
+          "errors": 0,
+          "verified_units": 17
+        },
+        "sigmask": {
+          "errors": 0,
+          "verified_units": 24
+        },
+        "signal": {
+          "errors": 0,
+          "verified_units": 27
+        },
+        "significand": {
+          "errors": 0,
+          "verified_units": 1
+        },
+        "sigwait": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "spawn": {
+          "errors": 0,
+          "verified_units": 17
+        },
+        "sqrt": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "stdio": {
+          "errors": 0,
+          "verified_units": 307
+        },
+        "strftime": {
+          "errors": 0,
+          "verified_units": 12
+        },
+        "strptime": {
+          "errors": 0,
+          "verified_units": 25
+        },
+        "strtod": {
+          "errors": 0,
+          "verified_units": 229
+        },
+        "subopt": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "sync": {
+          "errors": 0,
+          "verified_units": 21
+        },
+        "temp": {
+          "errors": 0,
+          "verified_units": 34
+        },
+        "termios": {
+          "errors": 0,
+          "verified_units": 15
+        },
+        "textdomain": {
+          "errors": 0,
+          "verified_units": 2
+        },
+        "thread": {
+          "errors": 0,
+          "verified_units": 44
+        },
+        "thread_meta": {
+          "errors": 0,
+          "verified_units": 30
+        },
+        "thread_sync_extra": {
+          "errors": 0,
+          "verified_units": 14
+        },
+        "timezone": {
+          "errors": 0,
+          "verified_units": 54
+        },
+        "tmpfile": {
+          "errors": 0,
+          "verified_units": 5
+        },
+        "trig": {
+          "errors": 0,
+          "verified_units": 20
+        },
+        "trig32": {
+          "errors": 0,
+          "verified_units": 14
+        },
+        "trig80": {
+          "errors": 0,
+          "verified_units": 11
+        },
+        "tsd": {
+          "errors": 0,
+          "verified_units": 10
+        },
+        "vector": {
+          "errors": 0,
+          "verified_units": 26
+        },
+        "wait": {
+          "errors": 0,
+          "verified_units": 46
+        },
+        "wctype": {
+          "errors": 0,
+          "verified_units": 28
+        },
+        "wintparse": {
+          "errors": 0,
+          "verified_units": 28
+        },
+        "wmem": {
+          "errors": 0,
+          "verified_units": 7
+        },
+        "x87round": {
+          "errors": 0,
+          "verified_units": 3
+        },
+        "xattr": {
+          "errors": 0,
+          "verified_units": 5
+        }
+      }
+    },
+    "velc": {
+      "artifact_sha256": {
+        "Scrt1.o": "d194b2de4bd8c8941e835ace4adb6f7a83b42300a5d172806ff63e51a7f837ef",
+        "accounts-rustc.o": "184317f5762cc8726377372bc5de8295b518f0cbd8b85909aeb746ec1b3f90a1",
+        "accounts.o": "184317f5762cc8726377372bc5de8295b518f0cbd8b85909aeb746ec1b3f90a1",
+        "allocator-rustc.o": "a12635e1a705b5f3a91f3736a4d6eb0faeb95179438c19436bf9ec8e5ddeeb64",
+        "allocator.o": "a12635e1a705b5f3a91f3736a4d6eb0faeb95179438c19436bf9ec8e5ddeeb64",
+        "atan-rustc.o": "8e4b4feb3eb40649ad2cb37059f1defff3145e0b9cd8889c8b638315bed1aef1",
+        "atan.o": "8e4b4feb3eb40649ad2cb37059f1defff3145e0b9cd8889c8b638315bed1aef1",
+        "avl-rustc.o": "78b07e682b2f1b2d4a6e8c8c974c07adff3b2820decb15d0c369baddda11c9ff",
+        "avl.o": "78b07e682b2f1b2d4a6e8c8c974c07adff3b2820decb15d0c369baddda11c9ff",
+        "bessel0-rustc.o": "66b94b79aa3289dfa22b23df7ad1e6c42170727f250729bdd3113b37d195fd67",
+        "bessel0.o": "66b94b79aa3289dfa22b23df7ad1e6c42170727f250729bdd3113b37d195fd67",
+        "besseln-rustc.o": "934e939b9aa9dcfb72258b09cf1b9ff8717ee6cc50543b790132b674d670372f",
+        "besseln.o": "934e939b9aa9dcfb72258b09cf1b9ff8717ee6cc50543b790132b674d670372f",
+        "cat-rustc.o": "f3d834f8cff54a559f77a6038ddced49595aacd94728c6e6f35a4ffd3e4b24de",
+        "cat.o": "f3d834f8cff54a559f77a6038ddced49595aacd94728c6e6f35a4ffd3e4b24de",
+        "cbrt80-rustc.o": "56877e76570cce7cc94b3808db803b3cc17ec0de5beeaa286dd1e19099d2faf3",
+        "cbrt80.o": "56877e76570cce7cc94b3808db803b3cc17ec0de5beeaa286dd1e19099d2faf3",
+        "cexp-rustc.o": "9fbb8a733e8d9845b429f70cb1c98ea3d1900664bc4251d50aed5e84c77c54aa",
+        "cexp.o": "9fbb8a733e8d9845b429f70cb1c98ea3d1900664bc4251d50aed5e84c77c54aa",
+        "civil-rustc.o": "4ad6cf6387b8b9a3e67e640eecfcc390069acfc131865e97417bb292d5134d79",
+        "civil.o": "4ad6cf6387b8b9a3e67e640eecfcc390069acfc131865e97417bb292d5134d79",
+        "complex-rustc.o": "c50ead45da4154609356295b2afa93170154d2d103f779ecd8910fd2c584fb26",
+        "complex.o": "c50ead45da4154609356295b2afa93170154d2d103f779ecd8910fd2c584fb26",
+        "confquery-rustc.o": "fdae1216bd06eaeda81b5514742615750ef20d4924473f28babf66aeeed6fbaa",
+        "confquery.o": "fdae1216bd06eaeda81b5514742615750ef20d4924473f28babf66aeeed6fbaa",
+        "cpow-rustc.o": "bc5a631a33e4754e56ed8859d55bf629a9583d72a4e4a6b00876dc367ef2d978",
+        "cpow.o": "bc5a631a33e4754e56ed8859d55bf629a9583d72a4e4a6b00876dc367ef2d978",
+        "cpuclock-rustc.o": "e2ac0caa3cb9e4e12c967d457618969aa01479d53115bc8f699d236fb7d19cf0",
+        "cpuclock.o": "e2ac0caa3cb9e4e12c967d457618969aa01479d53115bc8f699d236fb7d19cf0",
+        "crt1.o": "d411fed643f45f533559cdab9ceda228c29236ed2db78de81ee42d4573aa6b43",
+        "csqrt-rustc.o": "62c574822b6f36c25ff8bf5261d60b09fe5feea59c0b7dda8a169cdd2fbebe04",
+        "csqrt.o": "62c574822b6f36c25ff8bf5261d60b09fe5feea59c0b7dda8a169cdd2fbebe04",
+        "decomp80-rustc.o": "4ada863b153e2a68e96e9d413f693abad18156f8684e78df283a4479035cf269",
+        "decomp80.o": "4ada863b153e2a68e96e9d413f693abad18156f8684e78df283a4479035cf269",
+        "dirfd-rustc.o": "75f229a3e0e55c7aa4ff8824f378711e2ce1e52c55d7829dc08f37d1a4f877b9",
+        "dirfd.o": "75f229a3e0e55c7aa4ff8824f378711e2ce1e52c55d7829dc08f37d1a4f877b9",
+        "dl-rustc.o": "af2490c55d047a117db2b4c579c5999041aa2b153d5e06649b8ea4c57905e94a",
+        "dl.o": "af2490c55d047a117db2b4c579c5999041aa2b153d5e06649b8ea4c57905e94a",
+        "dup-rustc.o": "b12776f28cc0d13bd613a7dbd11df5b611aae3cea8a03d09dc4365843b740d13",
+        "dup.o": "b12776f28cc0d13bd613a7dbd11df5b611aae3cea8a03d09dc4365843b740d13",
+        "entry.o": "c5fbf664e37944507c50d81bae10e0d7796b7f3feca502d83b847edd498ca0bb",
+        "env-rustc.o": "33263b072208faf11d1ea1359794b78773404204c0b5938e94f800f147262a1b",
+        "env.o": "33263b072208faf11d1ea1359794b78773404204c0b5938e94f800f147262a1b",
+        "erf-rustc.o": "b6d336943b8cde95af77c3355a4c0af2f16c420f0e37adf37afdf0ca5d870961",
+        "erf.o": "b6d336943b8cde95af77c3355a4c0af2f16c420f0e37adf37afdf0ca5d870961",
+        "event-rustc.o": "d776a663225d19cbfabbda682e996969b26c9e63b817cb604ed9107041957778",
+        "event.o": "d776a663225d19cbfabbda682e996969b26c9e63b817cb604ed9107041957778",
+        "execpath-rustc.o": "234b5aba79c5e29b1c81a1f04639a4e4e42d0c657f685f73167dac9643ab199c",
+        "execpath.o": "234b5aba79c5e29b1c81a1f04639a4e4e42d0c657f685f73167dac9643ab199c",
+        "exp-rustc.o": "e98e878d7cf521a7d1e1126320d76ef8acd075f2550512bcaabf5ad683e3ed26",
+        "exp.o": "e98e878d7cf521a7d1e1126320d76ef8acd075f2550512bcaabf5ad683e3ed26",
+        "exp10-rustc.o": "9823aee5d36412008fcf352eae646ac7d7506b938b7f70307c24d44a00daa1a7",
+        "exp10.o": "9823aee5d36412008fcf352eae646ac7d7506b938b7f70307c24d44a00daa1a7",
+        "exp80-rustc.o": "2a1a67fbcdc78d2b9096960ad613280cfcaec57d64f12bec69b61a58086d4a74",
+        "exp80.o": "2a1a67fbcdc78d2b9096960ad613280cfcaec57d64f12bec69b61a58086d4a74",
+        "filexfer-rustc.o": "afe711d88c44dd07b66d590eaccf49dad5be02bf759939d7626acceb835d0ded",
+        "filexfer.o": "afe711d88c44dd07b66d590eaccf49dad5be02bf759939d7626acceb835d0ded",
+        "float32-rustc.o": "55293ec516257897af881481b7f3ae29934f36639ca5423efae418b2dbd93d2a",
+        "float32.o": "55293ec516257897af881481b7f3ae29934f36639ca5423efae418b2dbd93d2a",
+        "fma64-rustc.o": "cfa53878065ff52cae664f1d5d9711d4dab661a560f0d68b3c49d5b799b058f1",
+        "fma64.o": "cfa53878065ff52cae664f1d5d9711d4dab661a560f0d68b3c49d5b799b058f1",
+        "fma80-rustc.o": "68fea0bd3faf5abb7a08729f9d44c1adcaa8342678de48ab999a7aebf7971071",
+        "fma80.o": "68fea0bd3faf5abb7a08729f9d44c1adcaa8342678de48ab999a7aebf7971071",
+        "fmaf-rustc.o": "062cfe9c2f2b23e21d848ef224b2dbe41c2e6eb9c880acc5ad5ffbbde0aeba31",
+        "fmaf.o": "062cfe9c2f2b23e21d848ef224b2dbe41c2e6eb9c880acc5ad5ffbbde0aeba31",
+        "fmod-rustc.o": "149057e820e436d6b714965112da2b7b2afe4b321625d13b82cdd2d9eb08dfb2",
+        "fmod.o": "149057e820e436d6b714965112da2b7b2afe4b321625d13b82cdd2d9eb08dfb2",
+        "fsmeta-rustc.o": "054e0cbf84da9f7aaf985034ac251a27ae37919ac1f2db45919eefa2f703dfb5",
+        "fsmeta.o": "054e0cbf84da9f7aaf985034ac251a27ae37919ac1f2db45919eefa2f703dfb5",
+        "fsstat-rustc.o": "02929049b7a6717d7682c877a8be67562c76b813d23e3f23d00e7f7a21fe7041",
+        "fsstat.o": "02929049b7a6717d7682c877a8be67562c76b813d23e3f23d00e7f7a21fe7041",
+        "ftw-rustc.o": "8b49fc528768ec304703dd404248f0c57119062bb943459665d9cb9c60a93b82",
+        "ftw.o": "8b49fc528768ec304703dd404248f0c57119062bb943459665d9cb9c60a93b82",
+        "gamma-rustc.o": "37f4d47f096238eae55b255be405365567fcb6112234acb32a05d6fe0caeb37a",
+        "gamma.o": "37f4d47f096238eae55b255be405365567fcb6112234acb32a05d6fe0caeb37a",
+        "gamma80-rustc.o": "77a3b754630d19202c257ee264546ae4d478ec2ffbefacc8d0f3aa2d3314e31d",
+        "gamma80.o": "77a3b754630d19202c257ee264546ae4d478ec2ffbefacc8d0f3aa2d3314e31d",
+        "getopt-rustc.o": "9372e9244ef2a42cee7d971b327e6e14204dda02c48cb55c51e85fd5742749ea",
+        "getopt.o": "9372e9244ef2a42cee7d971b327e6e14204dda02c48cb55c51e85fd5742749ea",
+        "glob-rustc.o": "41e0f69149b02eccbb2bf6208f163cf93caa45aab29e898cf97232c1d1afb041",
+        "glob.o": "41e0f69149b02eccbb2bf6208f163cf93caa45aab29e898cf97232c1d1afb041",
+        "hyper-rustc.o": "1797b95ef0490a512a40714803c8eb06504d19fccfd98a80985369218f029504",
+        "hyper.o": "1797b95ef0490a512a40714803c8eb06504d19fccfd98a80985369218f029504",
+        "hyper80-rustc.o": "84ab0c8129b2d35c61021272b58a0a67ebfd8120403603b403ac5b8e5845f150",
+        "hyper80.o": "84ab0c8129b2d35c61021272b58a0a67ebfd8120403603b403ac5b8e5845f150",
+        "hypot80-rustc.o": "8f528c8854efcf34b8dc6c8796f532f2dc1439fde6272b6de72de202090e3ec3",
+        "hypot80.o": "8f528c8854efcf34b8dc6c8796f532f2dc1439fde6272b6de72de202090e3ec3",
+        "iconv-rustc.o": "71a7c4a8c9e64432c23972b01690066bd7d2bb56bfab8374bcbc8d20f2226f0e",
+        "iconv.o": "71a7c4a8c9e64432c23972b01690066bd7d2bb56bfab8374bcbc8d20f2226f0e",
+        "identity-rustc.o": "60706fc2c851f9e76b37b88d06a1926c3545e806d3f1f393fb6428566256bb9a",
+        "identity.o": "60706fc2c851f9e76b37b88d06a1926c3545e806d3f1f393fb6428566256bb9a",
+        "inotify-rustc.o": "eb97dfd541588317e05baf8ab21d90057374ed025a193a2db85f6e53901a787c",
+        "inotify.o": "eb97dfd541588317e05baf8ab21d90057374ed025a193a2db85f6e53901a787c",
+        "intparse-rustc.o": "80224a398d2bbfa75dac306181ca19c7e301e33cf836c4f58b2d5da8e0504a67",
+        "intparse.o": "80224a398d2bbfa75dac306181ca19c7e301e33cf836c4f58b2d5da8e0504a67",
+        "invhyper-rustc.o": "93cb3b9bc3028476e049edd5b52a04997d0493f4077f66611817df8d3a6fb7c2",
+        "invhyper.o": "93cb3b9bc3028476e049edd5b52a04997d0493f4077f66611817df8d3a6fb7c2",
+        "invhyper80-rustc.o": "f263ce67cad85e96d022abe52a34054bfad45f8030f3409de5cda17a413bf213",
+        "invhyper80.o": "f263ce67cad85e96d022abe52a34054bfad45f8030f3409de5cda17a413bf213",
+        "ipc-rustc.o": "41559dc1cb904eba2b1586e19837c567162886dc7e41b20e2a68d45f7ad09c41",
+        "ipc.o": "41559dc1cb904eba2b1586e19837c567162886dc7e41b20e2a68d45f7ad09c41",
+        "jump-rustc.o": "58caa1361bf96fe95185cdd6b8a5c20b56d97f69ed596b3e57d35562a7b468d1",
+        "jump.o": "58caa1361bf96fe95185cdd6b8a5c20b56d97f69ed596b3e57d35562a7b468d1",
+        "lgammal-rustc.o": "d26eeaafcb8e2d1c05bcd39f640026f5caf45d1e8ce70548d6707478f754afb1",
+        "lgammal.o": "d26eeaafcb8e2d1c05bcd39f640026f5caf45d1e8ce70548d6707478f754afb1",
+        "lgammar-rustc.o": "b6ea3c3f53667767382bd8351864191eace694bf9e2e2eae6d9187c3d0212587",
+        "lgammar.o": "b6ea3c3f53667767382bd8351864191eace694bf9e2e2eae6d9187c3d0212587",
+        "libc.so": "697de853abdc77ac1823725b3243437f5f16b789da37dc727d5cad8f03bbab84",
+        "libvelc.a": "a57dbce34d1e5b8db66f8eb6bec6e3fd56768d43465c80df714e4c44580bb87f",
+        "libvelc.so": "1ec495e5cb3c5672991528fedb8ff66bc89384faed1cb3ba97d28d2ceba80c43",
+        "linux-rustc.o": "94fb76d163fce09355a2d98615b35d964dfc94579f03297b6796dcb4eca47387",
+        "linux.o": "94fb76d163fce09355a2d98615b35d964dfc94579f03297b6796dcb4eca47387",
+        "loader-rustc.o": "7f2bb02168b9f24d88fc19f20b249504d05601d4e80cca320dabc0fc15d957a6",
+        "loader.o": "7f2bb02168b9f24d88fc19f20b249504d05601d4e80cca320dabc0fc15d957a6",
+        "log-rustc.o": "44cd6662b2b68fb9049d2f0d39c603dccd30d579183b109246eae8be39c0bef0",
+        "log.o": "44cd6662b2b68fb9049d2f0d39c603dccd30d579183b109246eae8be39c0bef0",
+        "log80-rustc.o": "ff8d498e0c2a1b5bf4524480bec455651318cb914accc82d3b6a227e5b408ef9",
+        "log80.o": "ff8d498e0c2a1b5bf4524480bec455651318cb914accc82d3b6a227e5b408ef9",
+        "logb80-rustc.o": "d4136e99cf5dacad877e871e762d5f2c4d849b52aeb2c4deb8994fa67573045b",
+        "logb80.o": "d4136e99cf5dacad877e871e762d5f2c4d849b52aeb2c4deb8994fa67573045b",
+        "makeshim-rustc.o": "cd3c8f0be1421922a5f7dde67a25b428edd7472e99159d9e747d31f82901b728",
+        "makeshim.o": "cd3c8f0be1421922a5f7dde67a25b428edd7472e99159d9e747d31f82901b728",
+        "mb-rustc.o": "8bc902109822ad4cdd9b700c0c6e3893252ffd55f2747a1033e425b6bcba97b1",
+        "mb.o": "8bc902109822ad4cdd9b700c0c6e3893252ffd55f2747a1033e425b6bcba97b1",
+        "memadvice-rustc.o": "ca817bfa5f5465229e2eaed6f355bb3c5bb38f0a36cada165027cd3c6a0c5232",
+        "memadvice.o": "ca817bfa5f5465229e2eaed6f355bb3c5bb38f0a36cada165027cd3c6a0c5232",
+        "mntent-rustc.o": "179930b3f3630526da52a317ba5a5f1da2e60f623de7058abfe4c8b89c3a27f1",
+        "mntent.o": "179930b3f3630526da52a317ba5a5f1da2e60f623de7058abfe4c8b89c3a27f1",
+        "mo-rustc.o": "d199613a6b435bfa0e90e58ed3bef39b07883757714990d054a7b31900a7ec52",
+        "mo.o": "d199613a6b435bfa0e90e58ed3bef39b07883757714990d054a7b31900a7ec52",
+        "msg-rustc.o": "5fb09c135dc4ffac521156c46bed9f94a8060b95fcdb87ad468a4a51c15fe0c5",
+        "msg.o": "5fb09c135dc4ffac521156c46bed9f94a8060b95fcdb87ad468a4a51c15fe0c5",
+        "namedsem-rustc.o": "bdd5b4cc899f6ebb2df8c15cb7e68224482ae502d5bc0a31cff04d0242226959",
+        "namedsem.o": "bdd5b4cc899f6ebb2df8c15cb7e68224482ae502d5bc0a31cff04d0242226959",
+        "net-rustc.o": "2bfb47e44bf0e88e5344597fe729d2391c1bf71fc914cd0af5f4bfc9cd53422f",
+        "net.o": "2bfb47e44bf0e88e5344597fe729d2391c1bf71fc914cd0af5f4bfc9cd53422f",
+        "netdb-rustc.o": "672df7dc3860f35ec89bab6d9cc5cebf780afd47a2d1787fdf9c83e5c2d89764",
+        "netdb.o": "672df7dc3860f35ec89bab6d9cc5cebf780afd47a2d1787fdf9c83e5c2d89764",
+        "normal.o": "f5228266c55c68f499ecd285e93a9ae9d725a6ba59d7e64664dd30ebe54f6107",
+        "pattr-rustc.o": "efbcf33abb57b408900e18b93831df483f7a0c2ef9102310723a3827bd76089a",
+        "pattr.o": "efbcf33abb57b408900e18b93831df483f7a0c2ef9102310723a3827bd76089a",
+        "pie-rustc.o": "90c5c8d4d505e971909ca0e3a675eff697e78bb5e9310a07437866ebb796b5ea",
+        "pie.o": "90c5c8d4d505e971909ca0e3a675eff697e78bb5e9310a07437866ebb796b5ea",
+        "posix-rustc.o": "460bc9aa5613c8cba7e55e3489d1f201631da7fffedf17e3e5e85597617e0c8d",
+        "posix.o": "460bc9aa5613c8cba7e55e3489d1f201631da7fffedf17e3e5e85597617e0c8d",
+        "posixmq-rustc.o": "a66eeb8a3269daa2df1d84773ec2810844eaf29a8e77bde7596889e2a5e22196",
+        "posixmq.o": "a66eeb8a3269daa2df1d84773ec2810844eaf29a8e77bde7596889e2a5e22196",
+        "postimer-rustc.o": "69285cd931e5b4428a18a19a370bdd7ba8ed7cb47fca7e2a80c11457d770eecc",
+        "postimer.o": "69285cd931e5b4428a18a19a370bdd7ba8ed7cb47fca7e2a80c11457d770eecc",
+        "pow-rustc.o": "1c75888f0037b4c14b369b0e33c34d076e3ef170c49180c018557d0a40a01472",
+        "pow.o": "1c75888f0037b4c14b369b0e33c34d076e3ef170c49180c018557d0a40a01472",
+        "pow80-rustc.o": "b213e00ed8a100206c0a66134ca4ef72a84463f9bc9d2ca84c7557b30c0b04fb",
+        "pow80.o": "b213e00ed8a100206c0a66134ca4ef72a84463f9bc9d2ca84c7557b30c0b04fb",
+        "process-rustc.o": "b5d42cc0cc7155f519fcd3325ba984223a2be7c4cc3f640b3f8df8ebcc630176",
+        "process.o": "b5d42cc0cc7155f519fcd3325ba984223a2be7c4cc3f640b3f8df8ebcc630176",
+        "procfd-rustc.o": "3782e53e6e9e14cd772adc9d40c8a1b8ff540376fc423fb1cb89e0f6c3c635ed",
+        "procfd.o": "3782e53e6e9e14cd772adc9d40c8a1b8ff540376fc423fb1cb89e0f6c3c635ed",
+        "protocol-rustc.o": "d259ff6bfcaae4a6e4aae40c2254d718ee2934b1a4553a2b5dcfbd6d8ce498d8",
+        "protocol.o": "d259ff6bfcaae4a6e4aae40c2254d718ee2934b1a4553a2b5dcfbd6d8ce498d8",
+        "random-rustc.o": "3d8b301d59109b55215a904dc780f7250b1c5dcb41b004e69916ac35c6c47438",
+        "random.o": "3d8b301d59109b55215a904dc780f7250b1c5dcb41b004e69916ac35c6c47438",
+        "rcrt1.o": "491dda720423db0ee4530c52a1f526ec1f387574067918016cb3a5684b63d790",
+        "regex-rustc.o": "ca5eff2d09602464623a8439f33f5e4f176b742aba003deef6080c993b505e2d",
+        "regex.o": "ca5eff2d09602464623a8439f33f5e4f176b742aba003deef6080c993b505e2d",
+        "rem80-rustc.o": "d8a94f1c328ed2d18cc06eae9404efd9dedade0babbc101be87333f7d338a8ee",
+        "rem80.o": "d8a94f1c328ed2d18cc06eae9404efd9dedade0babbc101be87333f7d338a8ee",
+        "remquo-rustc.o": "938aa6682f36a017c721d1c77616ad1f3b1827c21d74170f07b4c8acad9a4708",
+        "remquo.o": "938aa6682f36a017c721d1c77616ad1f3b1827c21d74170f07b4c8acad9a4708",
+        "rng-rustc.o": "3bea356069b5707d3494744d0064822e04f900df7d72002c1726d8011ba3d2d6",
+        "rng.o": "3bea356069b5707d3494744d0064822e04f900df7d72002c1726d8011ba3d2d6",
+        "round80-rustc.o": "9164ba5afbbdeebde35b02e211a0772b242d6eabaf16104625e892f8606ffc6b",
+        "round80.o": "9164ba5afbbdeebde35b02e211a0772b242d6eabaf16104625e892f8606ffc6b",
+        "runtime-rustc.o": "dd4c2ccf4a6288c7a194b4892f4c26da09c8adda3d93529ffec98e9a27cf5ff6",
+        "runtime.o": "dd4c2ccf4a6288c7a194b4892f4c26da09c8adda3d93529ffec98e9a27cf5ff6",
+        "scalb-rustc.o": "208510d406a519d3afced454c0d340dd721f8515f5876581239d7a6a355f7b1d",
+        "scalb.o": "208510d406a519d3afced454c0d340dd721f8515f5876581239d7a6a355f7b1d",
+        "scale-rustc.o": "88e146186b05c58558ba5f722ab90cb6adfb8f4fcd8fff608f81bd42d41b16c7",
+        "scale.o": "88e146186b05c58558ba5f722ab90cb6adfb8f4fcd8fff608f81bd42d41b16c7",
+        "scan-rustc.o": "25f17788fca8f7fe3600e5f34aed4a7372903eebf5e8acfbceef89c522346338",
+        "scan.o": "25f17788fca8f7fe3600e5f34aed4a7372903eebf5e8acfbceef89c522346338",
+        "search-rustc.o": "f70b38372cc493fc7e02924b3cf2a6fe051093dc47f18d350882d87aaabf3ed7",
+        "search.o": "f70b38372cc493fc7e02924b3cf2a6fe051093dc47f18d350882d87aaabf3ed7",
+        "select80-rustc.o": "eea93731e54f2264d662e6afd087db9e599ff935e6afb46eb5af691a4cfcddb2",
+        "select80.o": "eea93731e54f2264d662e6afd087db9e599ff935e6afb46eb5af691a4cfcddb2",
+        "sem-rustc.o": "3b45e11060253847538abdde4c5fe8c253f190f5e82ec8c3923decb7f266aabb",
+        "sem.o": "3b45e11060253847538abdde4c5fe8c253f190f5e82ec8c3923decb7f266aabb",
+        "sigmask-rustc.o": "8eb2296b08845d2c82406142dbef96c99dc476445bca1a061f14c181e850ef8f",
+        "sigmask.o": "8eb2296b08845d2c82406142dbef96c99dc476445bca1a061f14c181e850ef8f",
+        "signal-rustc.o": "9c97e2cc42b6c1ee2fc439a53666ee15b908ca40c21d249a8303b0c0fe8dd433",
+        "signal.o": "9c97e2cc42b6c1ee2fc439a53666ee15b908ca40c21d249a8303b0c0fe8dd433",
+        "significand-rustc.o": "bebe80e37f3834030f1b676de654c261df3ad0ef13f960041bc673d55e7e8579",
+        "significand.o": "bebe80e37f3834030f1b676de654c261df3ad0ef13f960041bc673d55e7e8579",
+        "sigwait-rustc.o": "82f03a1ebbef0d462e1f7e657e02df5cd97e0aaa79ff0cc66872608469514fca",
+        "sigwait.o": "82f03a1ebbef0d462e1f7e657e02df5cd97e0aaa79ff0cc66872608469514fca",
+        "spawn-rustc.o": "554b35effc9a65f88b071b6c0606ac28ecea76a1956f90fd7136509a30f08b49",
+        "spawn.o": "554b35effc9a65f88b071b6c0606ac28ecea76a1956f90fd7136509a30f08b49",
+        "sqrt-rustc.o": "d8958a94ab4cbd1a203422e2ee6e44c75dace3ec818a83e551fdd4f6d02d029b",
+        "sqrt.o": "d8958a94ab4cbd1a203422e2ee6e44c75dace3ec818a83e551fdd4f6d02d029b",
+        "stdio-rustc.o": "95c96aac63e1fcdda90ac9b7e4c4d8b4a210f1fd239850cf3afba7037ee8d840",
+        "stdio.o": "95c96aac63e1fcdda90ac9b7e4c4d8b4a210f1fd239850cf3afba7037ee8d840",
+        "strftime-rustc.o": "7af21622778cc19694c7cdc1494b0e33641f492deba95589f6776752b4431e1c",
+        "strftime.o": "7af21622778cc19694c7cdc1494b0e33641f492deba95589f6776752b4431e1c",
+        "strptime-rustc.o": "ade85c2332da05e4b22b4e9f593b192d7245a63c2cebf586f8186f7f8b916e33",
+        "strptime.o": "ade85c2332da05e4b22b4e9f593b192d7245a63c2cebf586f8186f7f8b916e33",
+        "strtod-rustc.o": "11ea487a3f21d2ea68953dbd9da9bd070b56411495bd8c213fdebcb40a33ad60",
+        "strtod.o": "11ea487a3f21d2ea68953dbd9da9bd070b56411495bd8c213fdebcb40a33ad60",
+        "subopt-rustc.o": "6502e2fd5a3acc09dd4d3dce6f53226a95bd264e31cf10e6a464cfdb98028430",
+        "subopt.o": "6502e2fd5a3acc09dd4d3dce6f53226a95bd264e31cf10e6a464cfdb98028430",
+        "sync-rustc.o": "cd42cdac288b79bb1d69329db9c964c5a16c4f922a1d840e8d574c874561dafe",
+        "sync.o": "cd42cdac288b79bb1d69329db9c964c5a16c4f922a1d840e8d574c874561dafe",
+        "temp-rustc.o": "2f5dfec98470191873d7a7869db311c7ff8964ee3869135016e824144bd2665d",
+        "temp.o": "2f5dfec98470191873d7a7869db311c7ff8964ee3869135016e824144bd2665d",
+        "termios-rustc.o": "5b41d562384ee5da779a69f8c896c505886f349a642b33513d402ffeb1ff5daf",
+        "termios.o": "5b41d562384ee5da779a69f8c896c505886f349a642b33513d402ffeb1ff5daf",
+        "textdomain-rustc.o": "897aa8695eed6f413c12e48e71957db9409baecb376f367e0a7ecb8a8fdcc269",
+        "textdomain.o": "897aa8695eed6f413c12e48e71957db9409baecb376f367e0a7ecb8a8fdcc269",
+        "thread-rustc.o": "32882ec984ddebb19364c2cdf4a20689f5e62e6cf087814601643eefc38eca91",
+        "thread.o": "32882ec984ddebb19364c2cdf4a20689f5e62e6cf087814601643eefc38eca91",
+        "thread_meta-rustc.o": "67d0703f334217a72fd7e3710d0e8144196783563b190bdd58293076aaced546",
+        "thread_meta.o": "67d0703f334217a72fd7e3710d0e8144196783563b190bdd58293076aaced546",
+        "thread_sync_extra-rustc.o": "077c02c42e0afe94284f6c0b80c5a95f52c1d1cdf5bfe343c36bdcee40433a7a",
+        "thread_sync_extra.o": "077c02c42e0afe94284f6c0b80c5a95f52c1d1cdf5bfe343c36bdcee40433a7a",
+        "timezone-rustc.o": "9e1c045f6eddf0485d77b528a5f8404b24a3a1aa559b7d679619a8830ce9d170",
+        "timezone.o": "9e1c045f6eddf0485d77b528a5f8404b24a3a1aa559b7d679619a8830ce9d170",
+        "tmpfile-rustc.o": "44e2becc2fdfb2d375275a6e6262e02aee39125235fe58692e7b7860c2d53ef6",
+        "tmpfile.o": "44e2becc2fdfb2d375275a6e6262e02aee39125235fe58692e7b7860c2d53ef6",
+        "trig-rustc.o": "d054ca3dbfcb122880aacb5fcc0bc1c21dbcbd6aa648018360258ae4e1392411",
+        "trig.o": "d054ca3dbfcb122880aacb5fcc0bc1c21dbcbd6aa648018360258ae4e1392411",
+        "trig32-rustc.o": "d745a2df9fa287168b8a33a70b755dfa53a5905a26db17db6848ad03b5fe4468",
+        "trig32.o": "d745a2df9fa287168b8a33a70b755dfa53a5905a26db17db6848ad03b5fe4468",
+        "trig80-rustc.o": "14a2d8df75fbf549d9d60e9fbc6d589fa03cdf9af9ba0a7ef6970786e15aee8f",
+        "trig80.o": "14a2d8df75fbf549d9d60e9fbc6d589fa03cdf9af9ba0a7ef6970786e15aee8f",
+        "tsd-rustc.o": "f37fc11646c2138996b8a6fd47d7c43d1749adb3189f1dfdffc8a380fb624ade",
+        "tsd.o": "f37fc11646c2138996b8a6fd47d7c43d1749adb3189f1dfdffc8a380fb624ade",
+        "vector-rustc.o": "354dfe0682b0c43266fb2754eebcce82b3622b150459beb66a17c31232d8b716",
+        "vector.o": "354dfe0682b0c43266fb2754eebcce82b3622b150459beb66a17c31232d8b716",
+        "velc.o": "f5228266c55c68f499ecd285e93a9ae9d725a6ba59d7e64664dd30ebe54f6107",
+        "verified.o": "f5228266c55c68f499ecd285e93a9ae9d725a6ba59d7e64664dd30ebe54f6107",
+        "wait-rustc.o": "7cdd0933e2bb8105ab539f49f6765d8c044c51912e5dbc675393ebe7c79a0ece",
+        "wait.o": "7cdd0933e2bb8105ab539f49f6765d8c044c51912e5dbc675393ebe7c79a0ece",
+        "wctype-rustc.o": "0fe7396adb7e402e0b8da71d56ac233d8b41def35443fe8e32fa74de44b52781",
+        "wctype.o": "0fe7396adb7e402e0b8da71d56ac233d8b41def35443fe8e32fa74de44b52781",
+        "wintparse-rustc.o": "482ecef22b2b3d526309833646328831cb4e4f3d79f85202e295b40f9d05e8b8",
+        "wintparse.o": "482ecef22b2b3d526309833646328831cb4e4f3d79f85202e295b40f9d05e8b8",
+        "wmem-rustc.o": "f0c3be5e654a543937df47d3d676dc2cf929f946744add7de96698f63758a00f",
+        "wmem.o": "f0c3be5e654a543937df47d3d676dc2cf929f946744add7de96698f63758a00f",
+        "x87round-rustc.o": "cc33b7ae2001551cfbd560921d9342f513b5816741677be009652d7eb0a0bced",
+        "x87round.o": "cc33b7ae2001551cfbd560921d9342f513b5816741677be009652d7eb0a0bced",
+        "xattr-rustc.o": "5b1ecf3b8d1b31e6139ba96a98a568ed3f268ed887ab1b5c15073b5611f21faf",
+        "xattr.o": "5b1ecf3b8d1b31e6139ba96a98a568ed3f268ed887ab1b5c15073b5611f21faf"
+      },
+      "exact_memcmp_mismatch_values_on_each_host": 67602,
+      "memory_cases_by_host": {
+        "glibc": {
+          "memcmp": 79094,
+          "memcpy": 11492,
+          "memmove": 7760,
+          "memset": 6948,
+          "pages": 4096
+        },
+        "musl": {
+          "memcmp": 79094,
+          "memcpy": 11492,
+          "memmove": 7760,
+          "memset": 6948,
+          "pages": 4096
+        }
+      },
+      "owned_interpreter": {
+        "application_profiles": {
+          "copy": {
+            "bytes": "f0cf7168066b3ca16e80728dc5c56d1d7127fce5887a86ef8c0fc753301652bb",
+            "exit": 43,
+            "object_copies": [
+              "__daylight",
+              "__environ",
+              "__timezone",
+              "__tzname",
+              "optarg",
+              "opterr",
+              "optind",
+              "stderr",
+              "stdin",
+              "stdout"
+            ],
+            "relocations": [
+              "R_X86_64_COPY",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "4d00967e353d87ca937a76b4b1dafe6a72fd872e4f8370534972ec111cb86c0e"
+          },
+          "info": {
+            "bytes": "65e1efeaa4a5f9a89d3d4ac9b38a17eb582a5b10f0401346d3e4a57a23e420d9",
+            "exit": 42,
+            "object_copies": [],
+            "relocations": [
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "4d896c5fe3ccf5510c18a53ae23da967722c66d0a843d0359a7e3ee440952bc6"
+          },
+          "noplt": {
+            "bytes": "0f8d5346dec99c95810853d731a633b057b06733954b690c2ee754a71c1c286c",
+            "exit": 41,
+            "object_copies": [],
+            "relocations": [
+              "R_X86_64_64",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
+          },
+          "pic": {
+            "bytes": "966b33b8203289e42595f2ea1bd86c09a3556ed5bf2fa34eecc594213b0f0dfc",
+            "exit": 41,
+            "object_copies": [],
+            "relocations": [
+              "R_X86_64_64",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
+          },
+          "plain": {
+            "bytes": "0a1a538e57ab7e773e4b1d8e5ebe4a64d49ecbe46b247f11b611f9fd3adb7cf2",
+            "exit": 41,
+            "object_copies": [
+              "__environ",
+              "stdout"
+            ],
+            "relocations": [
+              "R_X86_64_64",
+              "R_X86_64_COPY",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
+          },
+          "smoke": {
+            "bytes": "91ba9f91648b0a26fb761660025d017df465365db4c818b45d4a1ccf84f0c7f6",
+            "exit": 41,
+            "object_copies": [],
+            "relocations": [
+              "R_X86_64_64",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
+          }
+        },
+        "inspected": [
+          "application_and_provider_inodes",
+          "no_foreign_file_mapping",
+          "RELRO",
+          "W^X"
+        ],
+        "native_links": {
+          "native": {
+            "bytes": "f404eb776c42f6031be31901213d0b039459aea3be63d8622f805fe0ef80be59",
+            "exit": 41,
+            "object_copies": [],
+            "relocations": [
+              "R_X86_64_64",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
+          },
+          "native-copy": {
+            "bytes": "e1bac68670071d17c7a4e6a000bff4cdd8ff9d53dfc5b1c64814ee20cef3b08e",
+            "exit": 43,
+            "object_copies": [
+              "__daylight",
+              "__environ",
+              "__timezone",
+              "__tzname",
+              "optarg",
+              "opterr",
+              "optind",
+              "stderr",
+              "stdin",
+              "stdout"
+            ],
+            "relocations": [
+              "R_X86_64_COPY",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "4d00967e353d87ca937a76b4b1dafe6a72fd872e4f8370534972ec111cb86c0e"
+          },
+          "sdk": {
+            "bytes": "8bcd0b3220c1a549501fe533850d061fd56158b027de636730c50e3b8bc72418",
+            "exit": 41,
+            "object_copies": [],
+            "relocations": [
+              "R_X86_64_64",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
+          },
+          "split": {
+            "bytes": "8bcd0b3220c1a549501fe533850d061fd56158b027de636730c50e3b8bc72418",
+            "exit": 41,
+            "object_copies": [],
+            "relocations": [
+              "R_X86_64_64",
+              "R_X86_64_GLOB_DAT",
+              "R_X86_64_JUMP_SLOT",
+              "R_X86_64_RELATIVE"
+            ],
+            "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
+          }
+        },
+        "plugin_loading": {
+          "checks": [
+            "three_image_inodes",
+            "RELRO",
+            "W^X",
+            "no_foreign_file_mapping",
+            "rejected_undefined_import",
+            "constructor_order",
+            "destructor_order",
+            "main_exports",
+            "BSS",
+            "inode_identity",
+            "NOLOAD",
+            "LOCAL_to_GLOBAL",
+            "dladdr",
+            "PHDR"
+          ],
+          "dynamic_sha256": "4715b5e3e8900383e8e3ab62bc5a4d4eef9d6bf562ee0b59514ff63f40693003",
+          "native_sha256": "7c3dab9526bd5ef8290a4ab22f00e72653ec42f55b47312af56764efea6bbfc1",
+          "profiles": {
+            "both": {
+              "app_sha256": "08871c9b6b246e3649b881098a83b0212a506f8357a58866f63a2687cce95f06",
+              "dso_sha256": "921ed8682149aff8002adbe098fc047f362a1edd31ad6ed65fd46ebb80cd97be"
+            },
+            "gnu": {
+              "app_sha256": "08871c9b6b246e3649b881098a83b0212a506f8357a58866f63a2687cce95f06",
+              "dso_sha256": "a78f119af25fcc36729573bf413edcacfa4cc9c2dc37a32118a3b0017d257982"
+            }
+          },
+          "static_sha256": "dd3d0b074c3cbd445d309f9e5b01e5cade20aad12c1773deeb56cb80d197ad95",
+          "unresolved_rollbacks_per_run": 36
+        },
+        "provider_sha256": "697de853abdc77ac1823725b3243437f5f16b789da37dc727d5cad8f03bbab84",
+        "reference_sha256": "9a8e3c019e7aeec51987a04ff487707bbe05cda63b3bfbe7d3733c43d8a30ceb",
+        "rejected": [
+          "bad-import",
+          "duplicate-strtab",
+          "entry-geometry",
+          "lazy-flag",
+          "metadata-target",
+          "missing-hash",
+          "readonly-target",
+          "relative-count",
+          "relative-kind",
+          "symbol-width",
+          "unknown-metadata",
+          "unsupported-dependency",
+          "unsupported-plt",
+          "copy-addend",
+          "copy-function",
+          "copy-size",
+          "copy-slot-mismatch",
+          "gnu-bloom-width",
+          "gnu-bucket-count",
+          "gnu-index",
+          "gnu-symbol-geometry",
+          "gnu-table-missing"
+        ],
+        "startup_sha256": "d194b2de4bd8c8941e835ace4adb6f7a83b42300a5d172806ff63e51a7f837ef"
+      },
+      "verus": {
+        "accounts": {
+          "errors": 0,
+          "verified_units": 24
+        },
+        "alloc": {
+          "errors": 0,
+          "verified_units": 48
+        },
+        "atan": {
+          "errors": 0,
+          "verified_units": 12
+        },
+        "avl": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "bessel0": {
+          "errors": 0,
+          "verified_units": 5
+        },
+        "besseln": {
+          "errors": 0,
+          "verified_units": 5
+        },
+        "cat": {
+          "errors": 0,
+          "verified_units": 17
+        },
+        "cbrt80": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "cexp": {
+          "errors": 0,
+          "verified_units": 20
+        },
+        "civil": {
+          "errors": 0,
+          "verified_units": 26
+        },
+        "complex": {
+          "errors": 0,
+          "verified_units": 12
+        },
+        "confquery": {
+          "errors": 0,
+          "verified_units": 5
+        },
+        "core": {
+          "errors": 0,
+          "verified_units": 646
+        },
+        "cpow": {
+          "errors": 0,
+          "verified_units": 3
+        },
+        "cpuclock": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "csqrt": {
+          "errors": 0,
+          "verified_units": 9
+        },
+        "decomp80": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "dirfd": {
+          "errors": 0,
+          "verified_units": 55
+        },
+        "dl": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "dup": {
+          "errors": 0,
+          "verified_units": 13
+        },
+        "env": {
+          "errors": 0,
+          "verified_units": 22
+        },
+        "erf": {
+          "errors": 0,
+          "verified_units": 8
+        },
+        "event": {
+          "errors": 0,
+          "verified_units": 8
+        },
+        "execpath": {
+          "errors": 0,
+          "verified_units": 12
+        },
+        "exp": {
+          "errors": 0,
+          "verified_units": 13
+        },
+        "exp10": {
+          "errors": 0,
+          "verified_units": 5
+        },
+        "exp80": {
+          "errors": 0,
+          "verified_units": 2
+        },
+        "filexfer": {
+          "errors": 0,
+          "verified_units": 15
+        },
+        "float32": {
+          "errors": 0,
+          "verified_units": 22
+        },
+        "fma64": {
+          "errors": 0,
+          "verified_units": 17
+        },
+        "fma80": {
+          "errors": 0,
+          "verified_units": 1
+        },
+        "fmaf": {
+          "errors": 0,
+          "verified_units": 12
+        },
+        "fmod": {
+          "errors": 0,
+          "verified_units": 81
+        },
+        "fsmeta": {
+          "errors": 0,
+          "verified_units": 25
+        },
+        "fsstat": {
+          "errors": 0,
+          "verified_units": 5
+        },
+        "ftw": {
+          "errors": 0,
+          "verified_units": 12
+        },
+        "gamma": {
+          "errors": 0,
+          "verified_units": 5
+        },
+        "gamma80": {
+          "errors": 0,
+          "verified_units": 1
+        },
+        "getopt": {
+          "errors": 0,
+          "verified_units": 17
+        },
+        "glob": {
+          "errors": 0,
+          "verified_units": 16
+        },
+        "hyper": {
+          "errors": 0,
+          "verified_units": 11
+        },
+        "hyper80": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "hypot80": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "iconv": {
+          "errors": 0,
+          "verified_units": 31
+        },
+        "identity": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "inotify": {
+          "errors": 0,
+          "verified_units": 7
+        },
+        "intparse": {
+          "errors": 0,
+          "verified_units": 38
+        },
+        "invhyper": {
+          "errors": 0,
+          "verified_units": 7
+        },
+        "invhyper80": {
+          "errors": 0,
+          "verified_units": 3
+        },
+        "ipc": {
+          "errors": 0,
+          "verified_units": 12
+        },
+        "jump": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "lgammal": {
+          "errors": 0,
+          "verified_units": 2
+        },
+        "lgammar": {
+          "errors": 0,
+          "verified_units": 1
+        },
+        "linux": {
+          "errors": 0,
+          "verified_units": 46
+        },
+        "loader": {
+          "errors": 0,
+          "verified_units": 200
+        },
+        "log": {
+          "errors": 0,
+          "verified_units": 7
+        },
+        "log80": {
+          "errors": 0,
+          "verified_units": 2
+        },
+        "logb80": {
+          "errors": 0,
+          "verified_units": 5
+        },
+        "makeshim": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "mb": {
+          "errors": 0,
+          "verified_units": 39
+        },
+        "memadvice": {
+          "errors": 0,
+          "verified_units": 8
+        },
+        "mntent": {
+          "errors": 0,
+          "verified_units": 15
+        },
+        "mo": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "msg": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "namedsem": {
+          "errors": 0,
+          "verified_units": 14
+        },
+        "net": {
+          "errors": 0,
+          "verified_units": 128
+        },
+        "netdb": {
+          "errors": 0,
+          "verified_units": 38
+        },
+        "pattr": {
+          "errors": 0,
+          "verified_units": 60
+        },
+        "pie": {
+          "errors": 0,
+          "verified_units": 18
+        },
+        "posix": {
+          "errors": 0,
+          "verified_units": 37
+        },
+        "posixmq": {
+          "errors": 0,
+          "verified_units": 8
+        },
+        "postimer": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "pow": {
+          "errors": 0,
+          "verified_units": 15
+        },
+        "pow80": {
+          "errors": 0,
+          "verified_units": 1
+        },
+        "process": {
+          "errors": 0,
+          "verified_units": 8
+        },
+        "procfd": {
+          "errors": 0,
+          "verified_units": 14
+        },
+        "protocol": {
+          "errors": 0,
+          "verified_units": 8
+        },
+        "random": {
+          "errors": 0,
+          "verified_units": 19
+        },
+        "regex": {
+          "errors": 0,
+          "verified_units": 23
+        },
+        "rem80": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "remquo": {
+          "errors": 0,
+          "verified_units": 32
+        },
+        "rng": {
+          "errors": 0,
+          "verified_units": 16
+        },
+        "round80": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "runtime": {
+          "errors": 0,
+          "verified_units": 95
+        },
+        "scalb": {
+          "errors": 0,
+          "verified_units": 2
+        },
+        "scale": {
+          "errors": 0,
+          "verified_units": 22
+        },
+        "scan": {
+          "errors": 0,
+          "verified_units": 42
+        },
+        "search": {
+          "errors": 0,
+          "verified_units": 14
+        },
+        "select80": {
+          "errors": 0,
+          "verified_units": 2
+        },
+        "sem": {
+          "errors": 0,
+          "verified_units": 17
+        },
+        "sigmask": {
+          "errors": 0,
+          "verified_units": 24
+        },
+        "signal": {
+          "errors": 0,
+          "verified_units": 27
+        },
+        "significand": {
+          "errors": 0,
+          "verified_units": 1
+        },
+        "sigwait": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "spawn": {
+          "errors": 0,
+          "verified_units": 17
+        },
+        "sqrt": {
+          "errors": 0,
+          "verified_units": 4
+        },
+        "stdio": {
+          "errors": 0,
+          "verified_units": 307
+        },
+        "strftime": {
+          "errors": 0,
+          "verified_units": 12
+        },
+        "strptime": {
+          "errors": 0,
+          "verified_units": 25
+        },
+        "strtod": {
+          "errors": 0,
+          "verified_units": 229
+        },
+        "subopt": {
+          "errors": 0,
+          "verified_units": 6
+        },
+        "sync": {
+          "errors": 0,
+          "verified_units": 21
+        },
+        "temp": {
+          "errors": 0,
+          "verified_units": 34
+        },
+        "termios": {
+          "errors": 0,
+          "verified_units": 15
+        },
+        "textdomain": {
+          "errors": 0,
+          "verified_units": 2
+        },
+        "thread": {
+          "errors": 0,
+          "verified_units": 44
+        },
+        "thread_meta": {
+          "errors": 0,
+          "verified_units": 30
+        },
+        "thread_sync_extra": {
+          "errors": 0,
+          "verified_units": 14
+        },
+        "timezone": {
+          "errors": 0,
+          "verified_units": 54
+        },
+        "tmpfile": {
+          "errors": 0,
+          "verified_units": 5
+        },
+        "trig": {
+          "errors": 0,
+          "verified_units": 20
+        },
+        "trig32": {
+          "errors": 0,
+          "verified_units": 14
+        },
+        "trig80": {
+          "errors": 0,
+          "verified_units": 11
+        },
+        "tsd": {
+          "errors": 0,
+          "verified_units": 10
+        },
+        "vector": {
+          "errors": 0,
+          "verified_units": 26
+        },
+        "wait": {
+          "errors": 0,
+          "verified_units": 46
+        },
+        "wctype": {
+          "errors": 0,
+          "verified_units": 28
+        },
+        "wintparse": {
+          "errors": 0,
+          "verified_units": 28
+        },
+        "wmem": {
+          "errors": 0,
+          "verified_units": 7
+        },
+        "x87round": {
+          "errors": 0,
+          "verified_units": 3
+        },
+        "xattr": {
+          "errors": 0,
+          "verified_units": 5
+        }
+      }
+    }
+  },
+  "tested_source_manifest_sha256": "1cedd805093b296c74da34ac23b4a6f9bd99e697921725d2c8531f8e7633716a",
+  "tools": {
+    "clang_or_gcc": "cc (Debian 14.2.0-19) 14.2.0",
+    "nextest": "cargo-nextest 0.9.154 (9849ad241 2026-12-14)",
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "verus": "0.2026.12.13.c2ee748",
+    "verus_commit": "c2ee7483d80a0141c54b29955b53c1b4f8774bf6"
+  },
+  "upstream": "upstream.json"
+}

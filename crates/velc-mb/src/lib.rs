@@ -1,0 +1,689 @@
+//! Native C/C.UTF-8 byte and wide-character conversion.
+#![cfg_attr(test, allow(dead_code))]
+#![allow(clippy::manual_range_contains)]
+use core::ptr::null;
+use vstd::prelude::*;
+const ERR: usize = usize::MAX;
+const MORE: usize = usize::MAX - 1;
+unsafe extern "C" {
+    fn __errno_location() -> *mut i32;
+    fn getenv(s: *const core::ffi::c_char) -> *mut core::ffi::c_char;
+}
+#[repr(C)]
+pub struct State {
+    word: u32,
+    reserved: u32,
+}
+const _: () = assert!(core::mem::size_of::<State>() == 8);
+#[inline(always)]
+fn implicit(offset: usize) -> *mut State {
+    let tp: *mut u8;
+    unsafe {
+        core::arch::asm!("mov {}, fs:[0]",out(reg)tp,options(nostack,readonly,preserves_flags));
+        tp.add(offset).cast()
+    }
+}
+verus! {
+#[derive(Clone,Copy)]
+struct Pending{v:u32,left:u8,class:u8}
+#[inline(always)]
+fn start(c:u8)->(r:Pending)
+    ensures r.left<=3,r.v<=31,r.class<=4,
+        (r.left!=0)==(194<=c<=244),
+        r.left==if 194<=c<=223 {1u8} else if 224<=c<=239 {2u8} else if 240<=c<=244 {3u8}else{0u8},
+        r.v==if 194<=c<=223 {(c-192) as u32}else if 224<=c<=239 {(c-224) as u32}
+             else if 240<=c<=244 {(c-240) as u32}else{0u32},
+        r.class==if c==224 {1u8}else if c==237 {2u8}else if c==240 {3u8}else if c==244 {4u8}else{0u8}
+{
+    let (v,left)=if c>=194&&c<=223{((c-192) as u32,1)}
+        else if c>=224&&c<=239{((c-224) as u32,2)}
+        else if c>=240&&c<=244{((c-240) as u32,3)}
+        else{(0,0)};
+    let class=match c{224=>1,237=>2,240=>3,244=>4,_=>0};
+    Pending{v,left,class}
+}
+#[inline(always)]
+fn continuation(c:u8,class:u8)->(r:bool)
+    ensures r==(128<=c<=191 && (class!=1 || c>=160) && (class!=2 || c<=159)
+              && (class!=3 || c>=144) && (class!=4 || c<=143))
+{c>=128&&c<=191 && (class!=1||c>=160)&&(class!=2||c<=159)&&(class!=3||c>=144)&&(class!=4||c<=143)}
+#[inline(always)]
+fn push(v:u32,c:u8)->(r:u32)
+    requires v<=0x1f_ffff,128<=c<=191
+    ensures r==64*v as int+c-128,r<=0x7ff_ffff
+{v*64+(c-128) as u32}
+#[inline(always)]
+fn scalar(c:u32)->(r:bool)
+    ensures r==(c<=0x10ffff && !(0xd800<=c<=0xdfff))
+{c<=0x10ffff && (c<0xd800||c>0xdfff)}
+#[inline(always)]
+fn utf_width(c:u32)->(r:usize)
+    ensures r==if c<=0x7f{1usize}else if c<=0x7ff{2usize}
+               else if c<=0xffff&&!(0xd800<=c<=0xdfff){3usize}
+               else if 0x10000<=c<=0x10ffff{4usize}else{0usize}
+{
+    if c<128{1}else if c<2048{2}else if !scalar(c){0}else if c<=0xffff{3}else{4}
+}
+#[inline(always)]
+fn unit(c:u8)->(r:u32)
+    ensures r==if c<128 {c as int}else {0xdf00int+c as int}
+{if c<128{c as u32}else{0xdf00+c as u32}}
+#[inline(always)]
+fn ascii_back(c:u32)->(r:Option<u8>)
+    ensures if c<128 {r==Some(c as u8)}else if 0xdf80<=c<=0xdfff {r==Some((c-0xdf00) as u8)}else{r==None}
+{if c<128{Some(c as u8)}else if c>=0xdf80&&c<=0xdfff{Some((c-0xdf00) as u8)}else{None}}
+#[inline(always)]
+fn feed(p:Pending,c:u8)->(r:Option<Pending>)
+    requires p.v<=0x1f_ffff,0<p.left<=3
+    ensures match r {
+        None => !(128<=c<=191 && (p.class!=1 || c>=160) && (p.class!=2 || c<=159)
+              && (p.class!=3 || c>=144) && (p.class!=4 || c<=143)),
+        Some(q) => 128<=c<=191 && (p.class!=1 || c>=160) && (p.class!=2 || c<=159)
+              && (p.class!=3 || c>=144) && (p.class!=4 || c<=143)
+              && q.v==64*p.v as int+c-128 && q.class==0 && q.left+1==p.left
+    }
+{
+    if !continuation(c,p.class){None}
+    else{Some(Pending{v:push(p.v,c),left:p.left-1,class:0})}
+}
+#[inline(always)]
+fn utf_bytes(c:u32)->(r:([u8;4],usize))
+    ensures r.1<=4, (r.1==0)==(c>0x10ffff || 0xd800<=c<=0xdfff),
+    r.1==1 ==> r.0@[0]==c && c<128,
+    r.1==2 ==> r.0@[0]==192+c/64 && r.0@[1]==128+c%64,
+    r.1==3 ==> r.0@[0]==224+c/4096 && r.0@[1]==128+(c/64)%64 && r.0@[2]==128+c%64,
+    r.1==4 ==> r.0@[0]==240+c/262144 && r.0@[1]==128+(c/4096)%64 &&
+        r.0@[2]==128+(c/64)%64 && r.0@[3]==128+c%64,
+    forall |j:int| 1<=j<r.1 ==> 128<=#[trigger] r.0@[j]<=191
+{
+    let n=utf_width(c);
+    let a=(128+c%64) as u8;
+    let b=(128+(c/64)%64) as u8;
+    let d=(128+(c/4096)%64) as u8;
+    let out=match n{
+        1=>[c as u8,0,0,0],
+        2=>[(192+c/64) as u8,a,0,0],
+        3=>[(224+c/4096) as u8,b,a,0],
+        4=>[(240+c/262144) as u8,d,b,a],
+        _=>[0;4],
+    };
+    (out,n)
+}
+
+#[inline(always)]
+fn tag(c:u8)->(b:u32)
+    ensures b==match c {1=>0xb0000000u32,2=>0xd0000000u32,3=>0xb8000000u32,4=>0xd8000000u32,_=>0xc0000000u32},
+{match c {1=>0xb0000000,2=>0xd0000000,3=>0xb8000000,4=>0xd8000000,_=>0xc0000000}}
+#[inline(always)]
+fn length_tag(left:u8)->(b:u32)
+    ensures b==if left==3 {0x030c0000u32} else if left==2 {0x03000000u32} else {0u32},
+{if left==3 {0x030c0000} else if left==2 {0x03000000} else {0}}
+#[inline(always)]
+fn unpack(w:u32)->(r:Pending)
+    ensures r.v==w&0x7fffu32, r.v<=32767, r.left<=3,r.class<=4,
+       r.left==if w<0x80000000 {0u8} else if w&0x000c0000u32!=0 {3u8}
+             else if w&0x03000000u32!=0 {2u8} else {1u8},
+       r.class==match w&0xf8000000u32 {
+             0xb0000000=>1u8,0xd0000000=>2u8,0xb8000000=>3u8,0xd8000000=>4u8,_=>0u8},
+{
+    assert(w&0x7fffu32<=32767) by(bit_vector);
+    Pending{v:w&0x7fff,left:if w<0x80000000{0}else if w&0xc0000!=0{3}
+       else if w&0x3000000!=0{2}else{1},class:match w&0xf8000000{
+       0xb0000000=>1,0xd0000000=>2,0xb8000000=>3,0xd8000000=>4,_=>0}}
+}
+#[inline(always)]
+fn pack(p:Pending)->(r:u32)
+    requires p.v<=32767,1<=p.left<=3,p.class<=4,
+    ensures r>=0x80000000,r&0x7fffu32==p.v, r&0xf8000000u32==
+        match p.class {1=>0xb0000000u32,2=>0xd0000000u32,3=>0xb8000000u32,4=>0xd8000000u32,_=>0xc0000000u32},
+        r&0x030c0000u32==if p.left==3 {0x030c0000u32} else if p.left==2 {0x03000000u32} else {0u32},
+{
+ let c=tag(p.class);let n=length_tag(p.left);let v=p.v;
+ let w=c|n|v;
+ assert(w>=0x80000000 && w&0x7fffu32==v && w&0xf8000000u32==c && w&0x030c0000u32==n) by(bit_vector)
+ requires v<=32767u32, w==c|n|v, c==0xb0000000u32||c==0xd0000000u32||c==0xb8000000u32||c==0xd8000000u32||c==0xc0000000u32,
+       n==0x030c0000u32||n==0x03000000u32||n==0u32;
+ w
+}
+
+}
+#[inline(always)]
+fn mode() -> bool {
+    __ctype_get_mb_cur_max() > 1
+}
+#[inline(always)]
+fn err() -> usize {
+    unsafe {
+        __errno_location().write(84);
+    }
+    ERR
+}
+unsafe fn decode(dst: *mut i32, src: *const u8, n: usize, word: &mut u32, utf: bool) -> usize {
+    if src.is_null() {
+        if *word != 0 {
+            *word = 0;
+            return err();
+        }
+        return 0;
+    }
+    if n == 0 {
+        return MORE;
+    }
+    let mut i = 0;
+    let mut p = unpack(*word);
+    if p.left == 0 {
+        let c = unsafe { src.read() };
+        if c < 128 || !utf {
+            if !dst.is_null() {
+                unsafe {
+                    dst.write(unit(c) as i32);
+                }
+            }
+            return usize::from(c != 0);
+        }
+        p = start(c);
+        if p.left == 0 {
+            *word = 0;
+            return err();
+        }
+        i = 1;
+    }
+    while i < n && p.left != 0 {
+        let c = unsafe { src.add(i).read() };
+        match feed(p, c) {
+            Some(q) => p = q,
+            None => {
+                *word = 0;
+                return err();
+            }
+        }
+        i += 1;
+    }
+    if p.left != 0 {
+        if p.v > 32767 || p.left > 3 || p.class > 4 {
+            *word = 0;
+            return err();
+        }
+        *word = pack(p);
+        return MORE;
+    }
+    *word = 0;
+    if !dst.is_null() {
+        unsafe {
+            dst.write(p.v as i32);
+        }
+    }
+    i
+}
+fn encode(c: u32, utf: bool) -> ([u8; 4], usize) {
+    if !utf {
+        return match ascii_back(c) {
+            Some(b) => ([b, 0, 0, 0], 1),
+            None => ([0; 4], 0),
+        };
+    }
+    utf_bytes(c)
+}
+unsafe fn emit(dst: *mut u8, out: [u8; 4], n: usize) {
+    if n > 0 {
+        unsafe {
+            dst.write(out[0]);
+        }
+    }
+    if n > 1 {
+        unsafe {
+            dst.add(1).write(out[1]);
+        }
+    }
+    if n > 2 {
+        unsafe {
+            dst.add(2).write(out[2]);
+        }
+    }
+    if n > 3 {
+        unsafe {
+            dst.add(3).write(out[3]);
+        }
+    }
+}
+/// # Safety
+/// C mbrtowc pointers, initialized conversion state, and serialization of implicit state.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn mbrtowc(d: *mut i32, s: *const u8, n: usize, st: *mut State) -> usize {
+    let state = if st.is_null() { implicit(200) } else { st };
+    unsafe { decode(d, s, n, &mut (*state).word, mode()) }
+}
+/// # Safety
+/// See mbrtowc.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn mbrlen(s: *const u8, n: usize, st: *mut State) -> usize {
+    let state = if st.is_null() { implicit(208) } else { st };
+    unsafe { mbrtowc(core::ptr::null_mut(), s, n, state) }
+}
+/// # Safety
+/// A non-null pointer refers to initialized mbstate_t storage.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn mbsinit(st: *const State) -> i32 {
+    let w = if st.is_null() {
+        None
+    } else {
+        Some(unsafe { (*st).word })
+    };
+    initial(w)
+}
+/// # Safety
+/// Valid C mbtowc arguments.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn mbtowc(d: *mut i32, s: *const u8, n: usize) -> i32 {
+    if s.is_null() {
+        return 0;
+    }
+    let r = unsafe { decode(d, s, n, &mut 0, mode()) };
+    if r == MORE {
+        return err() as i32;
+    }
+    r as i32
+}
+/// # Safety
+/// Valid C mblen arguments.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn mblen(s: *const u8, n: usize) -> i32 {
+    unsafe { mbtowc(core::ptr::null_mut(), s, n) }
+}
+/// # Safety
+/// Non-null destination has capacity for the selected locale's maximum character length.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn wcrtomb(d: *mut u8, c: i32, _st: *mut State) -> usize {
+    if d.is_null() {
+        return 1;
+    }
+    let (out, n) = encode(c as u32, mode());
+    if n == 0 {
+        return err();
+    }
+    unsafe {
+        emit(d, out, n);
+    }
+    n
+}
+/// # Safety
+/// See wcrtomb.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn wctomb(d: *mut u8, c: i32) -> i32 {
+    if d.is_null() {
+        return 0;
+    }
+    unsafe { wcrtomb(d, c, core::ptr::null_mut()) as i32 }
+}
+/// # Safety
+/// Input is valid C wide string, source pointer and output have C restrict extents.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn wcsrtombs(
+    d: *mut u8,
+    src: *mut *const i32,
+    n: usize,
+    _st: *mut State,
+) -> usize {
+    let mut p = unsafe { src.read() };
+    let counting = d.is_null();
+    let utf = mode();
+    let mut i = 0;
+    while counting || i < n {
+        let c = unsafe { p.read() };
+        if c == 0 {
+            if !counting {
+                unsafe {
+                    d.add(i).write(0);
+                    src.write(null());
+                }
+            }
+            return i;
+        }
+        let (out, k) = encode(c as u32, utf);
+        if k == 0 {
+            return err();
+        }
+        if !counting {
+            if k > n - i {
+                return i;
+            }
+            unsafe {
+                emit(d.add(i), out, k);
+            }
+        }
+        i += k;
+        p = unsafe { p.add(1) };
+        if !counting {
+            unsafe {
+                src.write(p);
+            }
+        }
+    }
+    i
+}
+/// # Safety
+/// Input is valid C wide string, output storage has C restrict extent.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn wcstombs(d: *mut u8, src: *const i32, n: usize) -> usize {
+    let mut p = src;
+    unsafe { wcsrtombs(d, &mut p, n, core::ptr::null_mut()) }
+}
+/// # Safety
+/// Input is valid C byte string, pointers and state follow C caller requirements.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn mbsrtowcs(
+    d: *mut i32,
+    src: *mut *const u8,
+    n: usize,
+    st: *mut State,
+) -> usize {
+    let mut p = unsafe { src.read() };
+    let counting = d.is_null();
+    let utf = mode();
+    let mut state = if st.is_null() {
+        0
+    } else {
+        unsafe { (*st).word }
+    };
+    let mut i = 0;
+    while counting || i < n {
+        let mut c = 0;
+        // decode stops on the first invalid (including embedded terminator
+        // during a pending sequence); no read can cross the terminating NUL.
+        let k = unsafe { decode(&mut c, p, 4, &mut state, utf) };
+        if k == ERR || k == MORE {
+            if !counting {
+                unsafe {
+                    src.write(p);
+                    if !st.is_null() {
+                        (*st).word = 0;
+                    }
+                }
+            }
+            return if k == MORE { err() } else { k };
+        }
+        if !counting && !st.is_null() {
+            unsafe {
+                (*st).word = state;
+            }
+        }
+        if k == 0 {
+            if !counting {
+                unsafe {
+                    d.add(i).write(0);
+                    src.write(null());
+                }
+            }
+            return i;
+        }
+        if !counting {
+            unsafe {
+                d.add(i).write(c);
+            }
+        }
+        i += 1;
+        p = unsafe { p.add(k) };
+    }
+    if !counting {
+        unsafe {
+            src.write(p);
+        }
+    }
+    i
+}
+/// # Safety
+/// Valid C input and destination for mbstowcs.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn mbstowcs(d: *mut i32, src: *const u8, n: usize) -> usize {
+    let mut p = src;
+    unsafe { mbsrtowcs(d, &mut p, n, core::ptr::null_mut()) }
+}
+
+use core::ffi::{CStr, c_char};
+use core::sync::atomic::{AtomicBool, Ordering};
+static UTF: AtomicBool = AtomicBool::new(false);
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub extern "C" fn __ctype_get_mb_cur_max() -> usize {
+    mode_width(locale_ext::effective_utf())
+}
+fn builtin(n: &[u8]) -> Option<bool> {
+    if n == b"C" || n == b"POSIX" {
+        Some(false)
+    } else if n == b"C.UTF-8" {
+        Some(true)
+    } else {
+        None
+    }
+}
+fn env_kind(cat: usize) -> Option<bool> {
+    let attrs = [
+        c"LC_CTYPE",
+        c"LC_NUMERIC",
+        c"LC_TIME",
+        c"LC_COLLATE",
+        c"LC_MONETARY",
+        c"LC_MESSAGES",
+    ];
+    let attr = attrs.get(cat).copied().unwrap_or(c"LC_CTYPE");
+    for key in [c"LC_ALL", attr, c"LANG"] {
+        let p = unsafe { getenv(key.as_ptr()) };
+        if !p.is_null() {
+            let s = unsafe { CStr::from_ptr(p) }.to_bytes();
+            if !s.is_empty() {
+                return builtin(s);
+            }
+        }
+    }
+    Some(true)
+}
+/// # Safety
+/// Name is null or a readable C string, with the usual C environment ownership.
+/// Only C/POSIX and C.UTF-8 built-in category states are supported.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn setlocale(category: i32, name: *const c_char) -> *mut c_char {
+    if !category_valid(category) {
+        return core::ptr::null_mut();
+    }
+    if !name.is_null() {
+        let s = unsafe { CStr::from_ptr(name) }.to_bytes();
+        let found = if s.is_empty() {
+            if category == 6 {
+                if (1..6).any(|i| env_kind(i).is_none()) {
+                    return core::ptr::null_mut();
+                }
+                env_kind(0)
+            } else {
+                env_kind(category as usize)
+            }
+        } else if category == 6 && s == b"C.UTF-8;C;C;C;C;C" {
+            Some(true)
+        } else {
+            builtin(s)
+        };
+        let Some(utf) = found else {
+            return core::ptr::null_mut();
+        };
+        if changes_mode(category) {
+            UTF.store(utf, Ordering::Relaxed);
+        }
+    }
+    let ret = match render_kind(category, UTF.load(Ordering::Relaxed)) {
+        1 => c"C.UTF-8",
+        2 => c"C.UTF-8;C;C;C;C;C",
+        _ => c"C",
+    };
+    ret.as_ptr().cast_mut()
+}
+
+/// # Safety
+/// Source pointer, conversion state, destination and extents follow C
+/// mbsnrtowcs; implicit states use per-thread storage.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn mbsnrtowcs(
+    d: *mut i32,
+    src: *mut *const u8,
+    mut bytes: usize,
+    wide: usize,
+    st: *mut State,
+) -> usize {
+    let mut p = unsafe { src.read() };
+    let state = if st.is_null() { implicit(296) } else { st };
+    let utf = mode();
+    let counting = d.is_null();
+    let mut i = 0;
+    while !p.is_null() && bytes != 0 && (counting || i < wide) {
+        let mut c = 0;
+        let r = unsafe { decode(&mut c, p, bytes, &mut (*state).word, utf) };
+        match r {
+            ERR => {
+                if !counting {
+                    unsafe {
+                        src.write(p);
+                    }
+                }
+                return ERR;
+            }
+            MORE => {
+                p = unsafe { p.add(bytes) };
+                break;
+            }
+            0 => {
+                if !counting {
+                    unsafe {
+                        d.add(i).write(0);
+                    }
+                }
+                p = null();
+                break;
+            }
+            n => {
+                if !counting {
+                    unsafe {
+                        d.add(i).write(c);
+                    }
+                }
+                i += 1;
+                p = unsafe { p.add(n) };
+                bytes -= n;
+            }
+        }
+    }
+    if !counting {
+        unsafe {
+            src.write(p);
+        }
+    }
+    i
+}
+/// # Safety
+/// Source pointer, conversion state, destination and extents follow C wcsnrtombs.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn wcsnrtombs(
+    d: *mut u8,
+    src: *mut *const i32,
+    mut wide: usize,
+    bytes: usize,
+    _st: *mut State,
+) -> usize {
+    let mut p = unsafe { src.read() };
+    let utf = mode();
+    let counting = d.is_null();
+    let mut i = 0;
+    while !p.is_null() && wide != 0 {
+        let c = unsafe { p.read() };
+        let (out, n) = encode(c as u32, utf);
+        if n == 0 {
+            if !counting {
+                unsafe {
+                    src.write(p);
+                }
+            }
+            return err();
+        }
+        if !counting {
+            if n > bytes - i {
+                break;
+            }
+            unsafe {
+                emit(d.add(i), out, n);
+            }
+        }
+        if c == 0 {
+            p = null();
+            break;
+        }
+        i += n;
+        p = unsafe { p.add(1) };
+        wide -= 1;
+    }
+    if !counting {
+        unsafe {
+            src.write(p);
+        }
+    }
+    i
+}
+
+verus! {
+#[inline(always)]
+fn initial(word:Option<u32>)->(r:i32)
+    ensures (r==1) == (word.is_none() || word==Some(0)), r==0 || r==1
+{ match word {None | Some(0)=>1,_=>0} }
+
+#[inline(always)]
+fn mode_width(utf:bool)->(r:usize)
+    ensures r==if utf{4usize}else{1usize}
+{ if utf {4} else {1} }
+
+#[inline(always)]
+fn category_valid(category:i32)->(r:bool)
+    ensures r == (0<=category<=6)
+{ category>=0 && category<=6 }
+
+#[inline(always)]
+fn changes_mode(category:i32)->(r:bool)
+    ensures r==(category==0 || category==6)
+{ category==0 || category==6 }
+
+#[inline(always)]
+fn render_kind(category:i32,utf:bool)->(r:u8)
+    ensures (r==1) == (category==0 && utf), (r==2) == (category==6 && utf),
+            r<=2, (!utf || 1<=category<=5) ==> r==0
+{ if utf && category==0 {1} else if utf && category==6 {2} else {0} }
+}
+
+#[path = "locale_ext.rs"]
+mod locale_ext;
+
+// Private FILE adapter: stream-bound encoding is captured once, not derived
+// from the current thread locale on every subsequent call.
+#[cfg(not(test))]
+core::arch::global_asm!(".hidden __velc_stream_mb_decode, __velc_stream_mb_encode");
+/// # Safety
+/// Valid C pointers for n readable bytes, one wchar_t, initialized packed state.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn __velc_stream_mb_decode(
+    dst: *mut i32,
+    src: *const u8,
+    n: usize,
+    state: *mut u32,
+    utf: bool,
+) -> usize {
+    unsafe { decode(dst, src, n, &mut *state, utf) }
+}
+/// # Safety
+/// dst has at least four initialized writable byte slots.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn __velc_stream_mb_encode(dst: *mut u8, wc: i32, utf: bool) -> usize {
+    let (bytes, n) = encode(wc as u32, utf);
+    if n == 0 {
+        return err();
+    }
+    unsafe {
+        emit(dst, bytes, n);
+    }
+    n
+}
+
+#[path = "uchar.rs"]
+mod uchar;

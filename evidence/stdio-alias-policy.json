@@ -1,0 +1,20 @@
+{
+  "named_profile": "stdio-musl126",
+  "limits": "High-byte delimiter plus nine unlocked aliases only; not exhaustive libc compatibility or a new ISA.",
+  "compiled_inputs": {
+    "getdelim_policy": "musl-1.2.6",
+    "profile": "stdio-musl126",
+    "proof_ledger_sha256": "00aa0251244e820d89af3fec91320e0df2c172abadde07f1eba479dabc057098",
+    "reviewed_build_inputs_sha256": "f3238b0683dc827f7e595f7bb2aa08933924cfaa205a63e93e5608d6ad933b1d",
+    "runtime": {
+      "Scrt1.o": "d194b2de4bd8c8941e835ace4adb6f7a83b42300a5d172806ff63e51a7f837ef",
+      "crt1.o": "d411fed643f45f533559cdab9ceda228c29236ed2db78de81ee42d4573aa6b43",
+      "libc.so": "969985641fc2fa3dfb0fdbb64cf9fcd49b0c7981f6648a2674ddb430f484ae1c",
+      "libvelc.a": "c4c192d5c763bf7ccefa2fa9f2cc2b7c6b22813916961934f656ae2a3784c9b2",
+      "rcrt1.o": "491dda720423db0ee4530c52a1f526ec1f387574067918016cb3a5684b63d790"
+    },
+    "schema": 4,
+    "stdio_member_sha256": "cdb3e5ca5e241164160eb3bee5537f9ca2ec87c04f69177b4c48129306e0fbe5",
+    "stdio_unlocked_aliases": "musl-1.2.6"
+  }
+}

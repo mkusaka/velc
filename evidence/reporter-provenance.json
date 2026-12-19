@@ -1,0 +1,73 @@
+{
+  "distribution": {
+    "actual_build_receipt": "s83-distribution-actual-build.json",
+    "exact_executed_distribution_scope": [
+      "fresh five-profile build matrix",
+      "three native SDK packaging gates",
+      "standard native ELF audit",
+      "official artifact compare",
+      "standard qualifier (fresh distribution products with original independent generated tests and authentic raw log)"
+    ],
+    "frozen_evidence_commit_before_distribution": "3d4210dcd879b301b959e69a206802ee66c4f56d",
+    "normalized_make_plan_sha256": "b7402776ca1efe26b7a1f3a4468e24a42c517129ab5081b645cf97bb79fd6fe8",
+    "not_executed_on_distribution_archive": [
+      "fresh entire make check applications",
+      "fresh two-arm tools/reproduce_release.py run"
+    ],
+    "only_changes_outside_evidence": [
+      "tools/checkpoint.py",
+      "verification/reviewed.json"
+    ],
+    "replay_instructions": "S83-distribution-replay.md",
+    "standard_native_elf_audit_exit": 0,
+    "standard_native_elf_audit_log_sha256": "c502810f2940b9e6d73954e00f0a00bd73c9f1d3fc8382d18159deb2f571e657",
+    "standard_qualification_exit": 0,
+    "standard_qualification_input_log_sha256": "b966fc097090ae2961ff46381b6fd5380b24a061bd50c2b371ed5bc116be7b06",
+    "standard_qualification_log_sha256": "7bb2fbee862ad7123226485400d7946eae942abb67690c24ff84e8377119b827",
+    "standard_qualifier_source_commit": "566184863b60bb109b07a37ca53df5eff7f85309"
+  },
+  "observer_correction": {
+    "corrected_observer_sha256": "7365cb34d969c93a0bd2bf2a9a5890641741045db0f4a94345d1fc68add3f6a3",
+    "original_observer_sha256": "95c5865c73f7fae136e5af4f082698628a6c3a4e085c345bddee4cade0dd5954",
+    "patch": "s83-reporter-diagnostic-scope.patch",
+    "patch_sha256": "fca9ff6ed3b70c80a62fe955de59ad19fafc9435f2172c50c329ad9de544f41f",
+    "qualification_action": "Ignore one known deliberate verifier failure only between exact original recipe markers. Unrelated and repeated errors continue to fail.",
+    "real_verus_negative_receipt": "s83-vmlock-proof-receipt.json",
+    "scope": "Separate evidence observer only. Neither original make nor the qualified product tree was patched. Kept both originals and their exit codes."
+  },
+  "plan": {
+    "candidate_commit": "0c9faa2d8c6cf82b0201dd1b20f5311691e721d5",
+    "plan_sha256": "b7402776ca1efe26b7a1f3a4468e24a42c517129ab5081b645cf97bb79fd6fe8",
+    "previous_verified_primary": "03d56017f68b8c83256b563c3afedf371c281ac3",
+    "recipe_count": 540,
+    "second_checkout": "fresh extraction of the same frozen git archive, independent index, no build reuse",
+    "tested_commit": "42f93153792c83d12ce577438f840e5a774236f4",
+    "tree": "3099dfa2b2f50b44de0f875bd6410ebe10db2e60"
+  },
+  "post_replay_operative_changes": [],
+  "runs": {
+    "canonical": {
+      "actual_full_exit": 0,
+      "corrected_observer_qualification_exit": 0,
+      "corrected_observer_qualification_log_sha256": "7bb2fbee862ad7123226485400d7946eae942abb67690c24ff84e8377119b827",
+      "kind": "one original full make",
+      "ordered_recipes": 540,
+      "original_observer_qualification_exit": 1,
+      "original_observer_qualification_log_sha256": "da5f54e94297ccadcc0e71cfee1a66e03ad978b118c01a219f0175a3209e7aeb",
+      "raw_log_sha256": "57d52888f51710e434035892cdb0fb0d384caa86397538daaaeb5d9f727a31dc"
+    },
+    "independent": {
+      "actual_full_exit": 0,
+      "corrected_observer_qualification_exit": 0,
+      "corrected_observer_qualification_log_sha256": "7bb2fbee862ad7123226485400d7946eae942abb67690c24ff84e8377119b827",
+      "kind": "one original full make",
+      "ordered_recipes": 540,
+      "original_observer_qualification_exit": 1,
+      "original_observer_qualification_log_sha256": "da5f54e94297ccadcc0e71cfee1a66e03ad978b118c01a219f0175a3209e7aeb",
+      "raw_log_sha256": "b966fc097090ae2961ff46381b6fd5380b24a061bd50c2b371ed5bc116be7b06"
+    }
+  },
+  "scope": "Independent materialization, exact ordered recipes and artifacts; not a full ABI, implementation proof, or performance claim.",
+  "source_commit": "42f93153792c83d12ce577438f840e5a774236f4",
+  "source_tree": "3099dfa2b2f50b44de0f875bd6410ebe10db2e60"
+}

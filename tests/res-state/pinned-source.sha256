@@ -1,0 +1,3 @@
+adcdb3600df635f2b6fee42987e33f3ca7a8a1e142d2f2b5d83be6fb585e8453  include/resolv.h
+c02d0851abea624ba8468bd793f8352563638624ba5d3a9a68525b0b7a908b43  src/network/res_state.c
+72d6af142b48fff9ce4efe5fec730ccf5cdf308c4b41dde66696ae21fece12fc  src/network/res_init.c

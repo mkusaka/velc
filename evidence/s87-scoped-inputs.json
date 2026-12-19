@@ -1,0 +1,18 @@
+{
+  "compatible_product_parent": "57354524ab61295c477944d3299efb0ff5dd5bc2",
+  "scoped_inputs": {
+    "hexadecimal-x87-early-underflow": "9260f2ee31011d02159abea017668c747c8d5653",
+    "reverse-services": "3e219e115923d7a31f4732efc2970d2c5643c8cd",
+    "startup-equivalence-proof-sha256": "a31e08991f45cdf38740fb5b5620216ac1bc1c1a15013b46c5db3b5b067a62b9",
+    "startup-name-patch-sha256": "ad724f747185833df97dd627d737179c9d69e58ad87a3802e48fa524e3b947aa",
+    "tryjoin-pending": "1a0af366c1c68f9db9ec294ccebe5f170ea9c66b"
+  },
+  "startup_candidate_only": {
+    "benchmark_evidence_sha256": "db482ea9e4b6bb6547e0c53494eb8764d1fc34e638d9a0fc53d2ac6d22222b4a",
+    "benchmark_scope": "warm same-ELF small/SQLite-zlib/eight-DSO, paired A/A and missing dependencies, 7,920 samples; not an all-app claim",
+    "errors": 0,
+    "timed_loader_verus_and_ordinary_object_sha256": "906a3a739b615ef1392ce49981822ffc83db2e2011ab7d5daa24f066fbce08d2",
+    "verified_loader_units": 175
+  },
+  "status": "integrated isolated candidate; inherited S83 evidence refers to the earlier qualified product, not this freeze"
+}

@@ -1,0 +1,122 @@
+{
+  "source": "Lua v5.4.7 unchanged stock selected suites",
+  "normalized_only": "math random statistics; sort timing/comparison count",
+  "suite_results": {
+    "math": {
+      "musl": {
+        "exit": 0,
+        "stdout_sha256": "f7f831099914e9a3bbabf04154f7a6f416b03874d4a10951b46b334afc390058"
+      },
+      "velc": {
+        "exit": 0,
+        "stdout_sha256": "337e5ca9ebf3c845e38fbf2fdccffb096751ee306c2322f6408e2445b73502d5"
+      },
+      "musl-pie": {
+        "exit": 0,
+        "stdout_sha256": "926e89180554ed04d2cfe5fb75e5243ed77ae326aef0e71d70cfee3b688b31ab"
+      },
+      "velc-pie": {
+        "exit": 0,
+        "stdout_sha256": "56a0e2003dbbcbeac1b6b41759b867e5680630e264ba8f9cdc5e061ba81d6f6c"
+      }
+    },
+    "pm": {
+      "musl": {
+        "exit": 0,
+        "stdout_sha256": "f2c6d428e15f59e3ccaa03184ef875604b1a9e1e02bd8f0493ff2ba3f01a3922"
+      },
+      "velc": {
+        "exit": 0,
+        "stdout_sha256": "f2c6d428e15f59e3ccaa03184ef875604b1a9e1e02bd8f0493ff2ba3f01a3922"
+      },
+      "musl-pie": {
+        "exit": 0,
+        "stdout_sha256": "f2c6d428e15f59e3ccaa03184ef875604b1a9e1e02bd8f0493ff2ba3f01a3922"
+      },
+      "velc-pie": {
+        "exit": 0,
+        "stdout_sha256": "f2c6d428e15f59e3ccaa03184ef875604b1a9e1e02bd8f0493ff2ba3f01a3922"
+      }
+    },
+    "tpack": {
+      "musl": {
+        "exit": 0,
+        "stdout_sha256": "dd3323a8379fc02e65e7b307db099b6285669d7fadb212be85e9c46055cdd743"
+      },
+      "velc": {
+        "exit": 0,
+        "stdout_sha256": "dd3323a8379fc02e65e7b307db099b6285669d7fadb212be85e9c46055cdd743"
+      },
+      "musl-pie": {
+        "exit": 0,
+        "stdout_sha256": "dd3323a8379fc02e65e7b307db099b6285669d7fadb212be85e9c46055cdd743"
+      },
+      "velc-pie": {
+        "exit": 0,
+        "stdout_sha256": "dd3323a8379fc02e65e7b307db099b6285669d7fadb212be85e9c46055cdd743"
+      }
+    },
+    "sort": {
+      "musl": {
+        "exit": 0,
+        "stdout_sha256": "dae61cc0ebc0ee778873d770b16e75f69b0ce976071d7029df36a09dc678a1b8"
+      },
+      "velc": {
+        "exit": 0,
+        "stdout_sha256": "281b1b8f1fb902b46f49626eb15e4e4973c311fe6a643e95a9ead9358aa1b40b"
+      },
+      "musl-pie": {
+        "exit": 0,
+        "stdout_sha256": "288fcfcda1f4e8ce1364f1d0b88f3c640fdbc51488d9423681d4a18130b75815"
+      },
+      "velc-pie": {
+        "exit": 0,
+        "stdout_sha256": "a9274fbd5a7d29f8840863e26062b5ee1c3a431ffbe527147bcfec8a152f5f5a"
+      }
+    },
+    "strings": {
+      "musl": {
+        "exit": 1,
+        "stdout_sha256": "b0bc08aeb1b85d0178a007d244fad238694ae1273332b28553faf5451fba50f4",
+        "pinned_limitation": "named-locale behavioral assertion"
+      },
+      "velc": {
+        "exit": 0,
+        "stdout_sha256": "7661e7814272fe743ff9217697db5748b6d134bd01deb48b266bc346f1c8d7af",
+        "candidate_limitation": "suite exits 0; its unavailable non-C locale branches are skipped, not implemented"
+      },
+      "musl-pie": {
+        "exit": 1,
+        "stdout_sha256": "b0bc08aeb1b85d0178a007d244fad238694ae1273332b28553faf5451fba50f4",
+        "pinned_limitation": "named-locale behavioral assertion"
+      },
+      "velc-pie": {
+        "exit": 0,
+        "stdout_sha256": "7661e7814272fe743ff9217697db5748b6d134bd01deb48b266bc346f1c8d7af",
+        "candidate_limitation": "suite exits 0; its unavailable non-C locale branches are skipped, not implemented"
+      }
+    },
+    "literals": {
+      "musl": {
+        "exit": 1,
+        "stdout_sha256": "9c504e8a14b24835dd1b594613a883ee565529d65fe43b52e270b460323ecd1a",
+        "pinned_limitation": "named-locale behavioral assertion"
+      },
+      "velc": {
+        "exit": 0,
+        "stdout_sha256": "a236ab9efaf8a6fc0fe134150435d03cbfe35e81df27eadd5aa45417dd9a88cd",
+        "candidate_limitation": "suite exits 0; its unavailable non-C locale branches are skipped, not implemented"
+      },
+      "musl-pie": {
+        "exit": 1,
+        "stdout_sha256": "9c504e8a14b24835dd1b594613a883ee565529d65fe43b52e270b460323ecd1a",
+        "pinned_limitation": "named-locale behavioral assertion"
+      },
+      "velc-pie": {
+        "exit": 0,
+        "stdout_sha256": "a236ab9efaf8a6fc0fe134150435d03cbfe35e81df27eadd5aa45417dd9a88cd",
+        "candidate_limitation": "suite exits 0; its unavailable non-C locale branches are skipped, not implemented"
+      }
+    }
+  }
+}

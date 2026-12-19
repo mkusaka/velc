@@ -1,0 +1,1233 @@
+PASS review: 2267 pinned source and profile files; 101 external bodies
+Verus alloc: verified=48 errors=0
+Verus stdio: verified=307 errors=0
+Verus posix: verified=37 errors=0
+Verus makeshim: verified=4 errors=0
+Verus postimer: verified=4 errors=0
+Verus cpuclock: verified=6 errors=0
+Verus intparse: verified=38 errors=0
+Verus wintparse: verified=28 errors=0
+Verus strtod: verified=229 errors=0
+Verus signal: verified=27 errors=0
+Verus linux: verified=46 errors=0
+Verus inotify: verified=7 errors=0
+Verus memadvice: verified=8 errors=0
+Verus confquery: verified=5 errors=0
+Verus sync: verified=21 errors=0
+Verus getopt: verified=17 errors=0
+Verus subopt: verified=6 errors=0
+Verus dirfd: verified=55 errors=0
+Verus glob: verified=16 errors=0
+Verus net: verified=128 errors=0
+Verus netdb: verified=38 errors=0
+Verus protocol: verified=8 errors=0
+Verus sigmask: verified=24 errors=0
+Verus env: verified=22 errors=0
+Verus dup: verified=13 errors=0
+Verus pie: verified=18 errors=0
+Verus jump: verified=6 errors=0
+Verus fsmeta: verified=25 errors=0
+Verus civil: verified=26 errors=0
+Verus vector: verified=26 errors=0
+Verus timezone: verified=54 errors=0
+Verus temp: verified=34 errors=0
+Verus scan: verified=42 errors=0
+Verus process: verified=8 errors=0
+Verus msg: verified=4 errors=0
+Verus mb: verified=39 errors=0
+Verus sigwait: verified=4 errors=0
+Verus execpath: verified=12 errors=0
+Verus dl: verified=6 errors=0
+Verus pattr: verified=60 errors=0
+Verus thread: verified=44 errors=0
+Verus tsd: verified=10 errors=0
+Verus wait: verified=46 errors=0
+Verus thread_sync_extra: verified=14 errors=0
+Verus sem: verified=17 errors=0
+Verus namedsem: verified=14 errors=0
+Verus identity: verified=6 errors=0
+Verus thread_meta: verified=30 errors=0
+Verus event: verified=8 errors=0
+Verus accounts: verified=24 errors=0
+Verus cat: verified=17 errors=0
+Verus textdomain: verified=2 errors=0
+Verus mo: verified=6 errors=0
+Verus iconv: verified=31 errors=0
+Verus ipc: verified=12 errors=0
+Verus posixmq: verified=8 errors=0
+Verus search: verified=14 errors=0
+Verus avl: verified=6 errors=0
+Verus fsstat: verified=5 errors=0
+Verus mntent: verified=15 errors=0
+Verus filexfer: verified=15 errors=0
+Verus ftw: verified=12 errors=0
+Verus xattr: verified=5 errors=0
+Verus termios: verified=15 errors=0
+Verus wctype: verified=28 errors=0
+Verus tmpfile: verified=5 errors=0
+Verus wmem: verified=7 errors=0
+Verus sqrt: verified=4 errors=0
+Verus trig32: verified=14 errors=0
+Verus float32: verified=22 errors=0
+Verus pow: verified=15 errors=0
+Verus gamma80: verified=1 errors=0
+Verus pow80: verified=1 errors=0
+Verus log: verified=7 errors=0
+Verus trig: verified=20 errors=0
+Verus trig80: verified=11 errors=0
+Verus atan: verified=12 errors=0
+Verus scale: verified=22 errors=0
+Verus exp: verified=13 errors=0
+Verus fma64: verified=17 errors=0
+Verus fma80: verified=1 errors=0
+Verus fmaf: verified=12 errors=0
+Verus decomp80: verified=6 errors=0
+Verus complex: verified=12 errors=0
+Verus csqrt: verified=9 errors=0
+Verus erf: verified=8 errors=0
+Verus log80: verified=2 errors=0
+Verus logb80: verified=5 errors=0
+Verus exp80: verified=2 errors=0
+Verus hypot80: verified=4 errors=0
+Verus round80: verified=6 errors=0
+Verus x87round: verified=3 errors=0
+Verus hyper: verified=11 errors=0
+Verus remquo: verified=32 errors=0
+Verus cpow: verified=3 errors=0
+Verus hyper80: verified=4 errors=0
+Verus invhyper80: verified=3 errors=0
+Verus significand: verified=1 errors=0
+Verus scalb: verified=2 errors=0
+Verus exp10: verified=5 errors=0
+Verus gamma: verified=5 errors=0
+Verus lgammar: verified=1 errors=0
+Verus lgammal: verified=2 errors=0
+Verus bessel0: verified=5 errors=0
+Verus besseln: verified=5 errors=0
+Verus cexp: verified=20 errors=0
+Verus select80: verified=2 errors=0
+Verus cbrt80: verified=4 errors=0
+Verus rem80: verified=4 errors=0
+Verus invhyper: verified=7 errors=0
+Verus regex: verified=23 errors=0
+Verus fmod: verified=81 errors=0
+Verus rng: verified=16 errors=0
+Verus random: verified=19 errors=0
+Verus procfd: verified=14 errors=0
+Verus strftime: verified=12 errors=0
+Verus strptime: verified=25 errors=0
+Verus spawn: verified=17 errors=0
+Verus loader: verified=200 errors=0
+Verus 0.2026.12.13.c2ee748 verified=646 errors=0; checked core present, 35 explicit trusted operations
+PASS proof ledger: 1562 names, 120 matched archive objects plus interpreter; missing-anchor control rejected
+Verus alloc: verified=48 errors=0
+Verus 0.2026.12.13.c2ee748 verified=646 errors=0; checked core present, 35 explicit trusted operations
+PASS proof ledger: 1562 names, 120 matched archive objects plus interpreter; missing-anchor control rejected
+Verus 0.2026.12.13.c2ee748 verified=646 errors=0; checked core present, 35 explicit trusted operations
+PASS proof ledger: 1562 names, 120 matched archive objects plus interpreter; missing-anchor control rejected
+Verus stdio: verified=312 errors=0
+Verus 0.2026.12.13.c2ee748 verified=646 errors=0; checked core present, 35 explicit trusted operations
+PASS proof ledger: 1562 names, 120 matched archive objects plus interpreter; missing-anchor control rejected
+Verus stdio: verified=312 errors=0
+Verus 0.2026.12.13.c2ee748 verified=646 errors=0; checked core present, 35 explicit trusted operations
+PASS proof ledger: 1562 names, 120 matched archive objects plus interpreter; missing-anchor control rejected
+PASS review: 2267 pinned source and profile files; 101 external bodies
+PASS complex80 inverse cosine compatibility: 480000 two-component raw rows in each of four native runs
+PASS native cacoshl signed-zero lip branch mutation rejected
+PASS complex80 inverse sine compatibility: 480000 two-component raw rows in each of four native runs
+PASS native casinhl complex return rotation mutation rejected
+PASS complex80 inverse tangent compatibility: 480000 two-component raw rows in each of four native runs
+PASS real catanl binary32-lane widening mutation rejected by the native precision witness
+PASS besselnf native: 480000 raw rows in each of four native runs
+PASS besselnf wrong tiny bound and parity mutations rejected before object
+PASS besseln native: 480000 raw rows in each of four native runs
+PASS besseln wrong extreme-order and phase mutations rejected before object
+PASS bessel1f native: 480000 raw rows in each of four native runs
+PASS bessel1f wrong phase sign route rejected before object
+PASS bessel0f native: 480000 raw rows in each of four native runs
+PASS bessel0f wrong coefficient boundary rejected before object
+PASS bessel1 native: 480000 raw rows in each of four native runs
+PASS bessel1 wrong sign bit rejected before object
+PASS bessel0 native: 480000 raw rows in each of four native runs
+PASS bessel0 wrong coefficient boundary rejected before object
+PASS lgammal native: 480024 raw rows in each of four native runs
+PASS lgammal ABI: strong exported __lgammal_r and co-addressed public weak lgammal_r
+PASS lgammal wrong binary80 input tag rejected before object
+PASS plain lgamma storage: co-addressed zeroed aliases, static, SDK GLOB_DAT and ordinary COPY, plain writes and reentrant isolation
+PASS lgammar native: 720000 raw rows in each of four native runs
+PASS lgammar ABI: archive hidden strong and interpreter-local bodies; co-address public weak aliases
+PASS lgammar wrong reflected quadrant rejected before object
+PASS gamma80 native: 480000 raw rows in each of four native runs
+PASS gamma80 wrong polynomial degree rejected before object
+PASS native gamma: 480000 raw observations each on static and same-PIE runtimes
+PASS independent moderate finite gamma oracle (sampled, not an accuracy bound)
+PASS gamma native threshold and factorial-bound mutations rejected before object
+PASS complex80 tangent compatibility: 480000 two-component raw rows in each of four native runs
+PASS complex80 tangent sign-rotation mutation loses the required negative zero
+PASS casin native: 720000 raw comparisons each on static and same-PIE native runtimes
+PASS casin large finite overflow and cacosh upper/lower signed-zero branch cuts
+PASS casin signed-zero cut mutation rejected before object
+PASS cpowl native: 240000 raw rows in each of four native runs
+PASS cpowl full-width base survives to logarithm, final exponential narrows
+PASS cpowl ordered comparison native negative: 23509 extra invalid statuses
+PASS exp10l native: 480000 raw rows in each of four native runs
+PASS exp10l pow10l weak co-address in static and dynamic ELF
+PASS exp10l wrong final table slot rejected before object
+PASS pow80 native: 480000 raw rows in each of four native runs
+PASS pow80 wrong antilog index rejected before object
+PASS catanh native: 720000 raw comparisons each on static and same-PIE native runtimes
+PASS catan pinned pole, large-input NaN and tiny cancellation limits
+PASS actual catanh component and packed lane mutations rejected before object
+PASS ctanh native: 720000 raw comparisons each on static and same-PIE native runtimes
+PASS ctanh infinity routed to NaN mutation rejected before object
+PASS fma80 native: 480000 raw rows in each of four native runs
+PASS fma80 wrong exponent spread rejected before object
+PASS complex80 compatibility: 960000 two-component raw rows in each of four native runs
+PASS erf80 native: 480000 raw rows in each of four native runs
+PASS ccosh native: 720000 raw comparisons each on static and same-PIE native runtimes
+PASS tan80 native: 540000 raw rows in each of four native runs
+PASS tan80 wrong compensated-cotangent selector rejected before object
+PASS trig80 native: 792000 raw rows in each of four native runs
+PASS trig80 shifted table-index mutation rejected before object
+PASS trig80 corrupted source table rejected by independent Machin certificate
+PASS trig80 immediate x87 C1 status before scalar result stores: 792000 rows each
+PASS trig80 cleanup-after-rounding native negative: 7683 C1-only differences
+PASS invtrig80 native: 480000 raw rows in each of four native runs
+PASS invtrig80 native mutation: deleting endpoint FABS produces the wrong signed zero
+PASS csinh native: 720000 raw comparisons each on static and same-PIE native runtimes
+PASS csinh/csinf overflow-window leaves the attenuated component finite
+PASS csinh wrong rotation sign mutation rejected, no emitted object
+PASS cpow native: 720000 raw comparisons each on static and same-PIE native runtimes
+PASS cpow infinity/NaN recovery produces complex positive zero in both widths
+PASS cpow wrong infinity recovery mutation rejected, no emitted object
+PASS clogl native: 240000 two-component raw rows in each of four native runs
+PASS hyper80 native: 720000 raw comparisons each on static and same-PIE native runtimes
+PASS hyper80 wrong significand cutoff mutation rejected, no emitted object
+PASS invhyper80 native: 720000 raw comparisons each on static and same-PIE native runtimes
+PASS invhyper80 wrong binary80 exponent route mutation rejected, no emitted object
+PASS complex80 compatibility: 480000 two-component raw rows in each of four native runs
+PASS significand native: 720000 raw comparisons each on static and same-PIE native runtimes
+PASS significand finite exact normalization: [7394, 7380]; DAZ signed zeros: [386, 387]
+PASS significand wrong sentinel exponent mutation rejected, no emitted object
+PASS floor/ceil direct DAZ/FTZ: 720000 raw comparisons each on static and same-PIE native runtimes
+PASS floor/ceil finite exact (non-DAZ special): [7008, 6996]; pinned DAZ raw passthrough: [386, 387]
+PASS floor/ceil subnormal predicate rejects signed-zero admission without object
+PASS floor/ceil native raw DAZ passthrough (96 controls)
+PASS floor/ceil native raw DAZ passthrough (96 controls)
+PASS floor/ceil native signed-zero mutation rejected
+PASS nearbyint direct DAZ: 720000 raw comparisons each on static and same-PIE native runtimes
+PASS nearbyint independent exact dyadic finite and DAZ: [7394, 7380]
+PASS rint direct DAZ: 720000 raw comparisons each on static and same-PIE native runtimes
+PASS rint independent exact dyadic finite and DAZ: [7394, 7380]
+PASS rint DAZ control-bit mutation rejected, no emitted object
+PASS scalb native: 720000 raw comparisons each on static and same-PIE native runtimes
+PASS scalb exact dyadic finite integer exponents: [6268, 3373]
+PASS scalb wrong NaN route mutation rejected, no emitted object
+PASS exp10 native: 720000 raw comparisons each on static and same-PIE native runtimes
+PASS exp10 weak aliases resolve to their exact native owner addresses
+PASS exp10 wrong table index mutation rejected, no emitted object
+PASS atan80 native: 720000 raw comparisons each on static and same-PIE native runtimes
+PASS cexp native: 720000 raw comparisons each on static and same-PIE native runtimes
+PASS cexp wrong exponent split mutation rejected, no emitted object
+PASS select80 native: 720000 raw comparisons each on static and same-PIE native runtimes
+PASS select80 independent exact dyadic 5268 finite records
+PASS select80 wrong finite sign selection mutation rejected, no emitted object
+PASS cbrtl native: 240000 raw comparisons each on static and same-PIE native runtimes
+PASS cbrtl independent exact integer cubes: 11262 canonical nonzero finite outputs; exact 7148; max encoding distances [1, 2, 2, 1]
+PASS cbrtl wrong cube exponent mutation rejected, no emitted object
+PASS rem80 native: 720000 raw comparisons each on static and same-PIE native runtimes
+PASS rem80 independent exact dyadic 15648 canonical finite records, exponent gap up to 32765
+PASS rem80 wrong x87 quotient-bit mutation rejected, no emitted object
+PASS fma native: 920000 raw comparisons each on static and same-PIE native runtimes
+PASS fma independent exact dyadic 39292 finite records; 0 mismatches
+PASS fma dropped sticky mutation rejected, no emitted object
+PASS fma incorrect one-sided alignment bound rejected, no emitted object
+PASS logb80 native: 384000 raw comparisons each on static and same-PIE native runtimes
+PASS logb80 independent integer exponent 4872 finite records
+PASS logb80 intentional proof failure, no emitted object
+PASS clog native: 720000 raw comparisons each on static and same-PIE native runtimes
+PASS clog independent diagnostic 28828 finite-input components
+PASS clog original complex SDK signatures
+PASS fmaf native: 920000 raw comparisons each on static and same-PIE native runtimes
+PASS fmaf independent exact dyadic 38022 finite records; 0 mismatches
+PASS fmaf intentional proof failure, no emitted object
+PASS fmaf product operand mutation rejected, no emitted object
+PASS scale32 native: 960000 raw comparisons each on static and same-PIE native runtimes
+PASS scale32 independent exact dyadic 17607 finite records
+PASS csqrt native: 720000 raw comparisons each on static and same-PIE native runtimes
+PASS csqrt independent diagnostic 28828 finite-input components
+PASS csqrt exact real overflow margin
+PASS csqrt original complex SDK signatures
+PASS exp2 native: 1520000 raw comparisons each on static and same-PIE native runtimes
+PASS exp2 independent diagnostic 40092 finite inputs
+PASS exp2 exact rational real-polynomial intervals
+PASS exp2 C99 SDK signatures
+PASS sincos native: 1600000 raw comparisons each on static and same-PIE native runtimes
+PASS sincos independent diagnostic 50420 finite outputs
+PASS sincos paired SDK signatures
+PASS hypot80 native: 384000 raw comparisons each on static and same-PIE native runtimes
+PASS hypot80 independent diagnostic 5774 finite domain cases
+PASS hypot80 original cabsl SDK signature
+PASS exp80 native: 360000 raw comparisons each on static and same-PIE native runtimes
+PASS exp80 independent diagnostic 5220 finite domain cases
+PASS same-C internal gettext catalog and real weak/strong archive pulls, DSO-local, C locale/no files
+PASS real mo route mutant rejected before object
+PASS real textdomain route mutant rejected before object
+PASS log80 native: 480000 raw comparisons each on static and same-PIE native runtimes
+PASS log80 independent diagnostic 4159 finite domain cases
+PASS erf native: 2560000 raw comparisons each on static and same-PIE native runtimes
+PASS erf independent diagnostic 49928 finite domain cases
+PASS round80 native: 480000 raw comparisons each on static and same-PIE native runtimes
+PASS round80 rational oracle 1880 full-precision cases
+PASS complex native: 2048000 raw comparisons each on static and same-PIE native runtimes
+PASS complex independent bit oracle 27609 cases [11968, 11968, 3673]
+PASS complex original SDK signatures: 16
+PASS decomp80 native: 240000 raw comparisons each on static and same-PIE native runtimes
+PASS decomp80 rational oracle 933 full-precision cases
+PASS x87round native: 960000 raw comparisons each on static and same-PIE native runtimes
+PASS x87round rational oracle 10365 canonical finite cases [1391, 698, 1380, 1372, 1395, 1382, 1361, 1386]
+PASS 12 distinct ordinary math, byte-search and allocation addresses; 5632 independent signed cell values match on static and same PIE
+PASS nearest-cell proof denies comparing other candidate distances to the wrong input
+PASS ordinary admitted C/POSIX/C.UTF-8 collation and address identity on two static owners and same PIE
+PASS reversed public wcscoll rejected by its earliest-difference return contract
+PASS hidden hostent reserve proof rejected before object emission
+PASS hidden hostent alias proof rejected before object emission
+PASS hidden hostent errno proof rejected before object emission
+PASS eleven reference-empty legacy database names: no runtime lookup or enumeration claimed
+PASS reference-empty ELF bodies: exact return-only / zero-result sequence; no database, syscall or memory access
+PASS ulimit block_unit proof rejected before object emission
+PASS ulimit command proof rejected before object emission
+PASS sockatmark wrong_status proof rejected before object
+PASS sockatmark wrong_value proof rejected before object
+PASS res_mkquery: 1386 private buffer cases, four live forms and two fixed-clock static forms; no resolver or transport
+PASS query image rejects exact-fit refusal, wrong clock fold and wrong header field
+PASS nice spill proof rejected before object emission
+PASS nice wrong_query proof rejected before object emission
+PASS nice wrong_eacces proof rejected before object emission
+PASS rejects wrong address and member without changing actual ELF
+PASS atan32 native: 3532928 raw comparisons each on static and same-PIE native runtimes
+PASS atan32 independent diagnostic 17868 finite nonzero domain cases
+PASS inverse32 native: 3532928 raw comparisons each on static and same-PIE native runtimes
+PASS inverse32 independent diagnostic 10120 finite nonzero domain cases
+PASS tanf native: 1766464 raw comparisons each on static and same-PIE native runtimes
+PASS tanf independent diagnostic 9116 finite nonzero cases
+PASS powf mathematical polynomial certificate, excluding IEEE evaluation
+PASS tanf mathematical polynomial certificate, excluding IEEE evaluation
+PASS powf native: 1707584 raw comparisons each on static and same-PIE native runtimes
+PASS powf independent diagnostic 6308 finite domain cases
+PASS remquo native: 1152000 raw comparisons each on static and same-PIE native runtimes
+PASS remquo exact rational oracle 10320 signed quotient/remainder cases
+PASS native mremap: nine mapped-content/error cases, weak ABI, static and owned interpreter
+Verus strtod: verified=229 errors=0
+Verus strptime: verified=25 errors=0
+Verus strtod: verified=229 errors=0
+Verus strtod: verified=229 errors=0
+Verus scan: verified=42 errors=0
+Verus strtod: verified=229 errors=0
+PASS optimized pow: 520000 native states exact on static and same-PIE interpreter pairs
+Verus wintparse: verified=28 errors=0
+Verus intparse: verified=38 errors=0
+PASS integer and exponent math: 507648 raw comparisons each on static and same-PIE native runtimes
+PASS mixed precision adjacency: 433920 raw comparisons each on static and same-PIE native runtimes
+PASS mixed precision independent exact Fraction oracle 12000 cases passed
+PASS binary80 adjacency: 211200 raw comparisons each on static and same-PIE native runtimes
+PASS binary80 mathematical oracle: 16745 adjacent-value cases, 11 explicit pinned negative-minimum-normal cases (each checked on both exports)
+PASS hypot native: 632448 raw comparisons each on static and same-PIE native runtimes
+PASS scaled exact integer hypot oracle 96800 pairs; native result/flags/errno exact vs pinned musl
+PASS cbrt native: 1280000 raw comparisons each on static and same-PIE native runtimes
+PASS cbrt independent exact-cube oracle 24900 finite nonzero cases
+PASS near-one native: 2560000 raw comparisons each on static and same-PIE native runtimes
+PASS near-one numerical diagnostic 45900 finite domain cases
+PASS hyperbolic native: 3840000 raw comparisons each on static and same-PIE native runtimes
+PASS hyperbolic numerical diagnostic 74892 finite domain cases
+PASS inverse hyperbolic native: 3840000 raw comparisons each on static and same-PIE native runtimes
+PASS inverse hyperbolic numerical diagnostic 45876 finite domain cases
+PASS selection native: 1152000 raw comparisons each on static and same-PIE native runtimes
+PASS selection exact-dyadic oracle 32016 raw results
+PASS logbase native: 1264896 raw comparisons each on static and same-PIE native runtimes
+PASS independent decimal logbase oracle 50640 native numeric + pinned flags/errno observations
+PASS independent schema: 196 pinned named drivers
+PASS raw upstream math: 176 silent drivers, 20 identical reference-diagnostic drivers; each static and same-PIE native
+PASS independent schema/report: 196 named drivers; 176 silent, 20 matched reference diagnostics
+PASS Lua trig tan: 1224896 raw comparisons each on static and same-PIE native runtimes
+PASS Lua trig inverse: 2454016 raw comparisons each on static and same-PIE native runtimes
+PASS three distinct stdio policies: compiled archive and DSO alias identity, checked delimiter logic and all other archive members equal
+PASS stdio alias policy (standard): GNU ELF bindings/addresses, unchanged raw character calls, four ownership modes
+PASS stdio alias policy (standard): GNU ELF bindings/addresses, unchanged raw character calls, four ownership modes
+PASS stdio alias policy (aliases): GNU ELF bindings/addresses, unchanged raw character calls, four ownership modes
+PASS getdelim musl-1.2.6 profile: 1024 exact pinned rows in both native modes
+PASS opt-in getdelim 1.2.6 profile: 16366 held-out rows, ELF weak alias, both allocator failure/retry controls
+PASS local SDK bundle: identical archives, private relocated driver, one C object static/static-PIE/owned interpreter, fresh relink after move, stale receipt, changed archive and overwrite refused
+PASS getdelim policy pair: identical source, CRTs, public ELF attributes and all archive members except verified stdio.o
+PASS getdelim musl-1.2.6 profile: 1024 exact pinned rows in both native modes
+PASS opt-in getdelim 1.2.6 profile: 16366 held-out rows, ELF weak alias, both allocator failure/retry controls
+PASS local SDK bundle: identical archives, private relocated driver, one C object static/static-PIE/owned interpreter, fresh relink after move, stale receipt, changed archive and overwrite refused
+PASS local SDK bundle: identical archives, private relocated driver, one C object static/static-PIE/owned interpreter, fresh relink after move, stale receipt, changed archive and overwrite refused
+PASS live ELF symbol origin: final addresses and actual member definitions, wrong-owner and shifted-address map controls rejected
+PASS open and openat mode/flag plan: twelve actual syscall entry observations, no paths opened
+PASS c: static no-libc ELF, exact symbol binding + missing-archive control
+PASS cxx: static no-libc ELF, exact symbol binding + missing-archive control
+PASS c: static no-libc ELF, exact symbol binding + missing-archive control
+PASS cxx: static no-libc ELF, exact symbol binding + missing-archive control
+PASS c: static no-libc ELF, exact symbol binding + missing-archive control
+PASS cxx: static no-libc ELF, exact symbol binding + missing-archive control
+PASS Two-Way searches: 14400 valid guarded results and digest 121940ffaeb2b705
+PASS Two-Way searches: 14400 valid guarded results and digest 121940ffaeb2b705
+PASS Two-Way searches: 14400 valid guarded results and digest 121940ffaeb2b705
+PASS memccpy: 11250 guarded calls, source/frame/return oracle and digest 90c1f0a5e5f678e3
+PASS memccpy: 11250 guarded calls, source/frame/return oracle and digest 90c1f0a5e5f678e3
+PASS memccpy: 11250 guarded calls, source/frame/return oracle and digest 90c1f0a5e5f678e3
+PASS six checked address adapters: 54966 native byte/wide rows; caller-owned path and environment
+PASS six checked address adapters: 54966 native byte/wide rows; caller-owned path and environment
+PASS six checked address adapters: 54966 native byte/wide rows; caller-owned path and environment
+PASS memcmp/bcmp earliest mismatch lane: 85360 89c3280be19d4968 same-object static and PIE
+PASS memcmp/bcmp earliest mismatch lane: 85360 89c3280be19d4968 same-object static and PIE
+PASS memcmp/bcmp earliest mismatch lane: 85360 89c3280be19d4968 same-object static and PIE
+PASS memcpy=11492 memmove=7760 memset=6948 memcmp=79094 pages=4096
+PASS memcpy=11492 memmove=7760 memset=6948 memcmp=79094 pages=4096
+PASS memcpy=11492 memmove=7760 memset=6948 memcmp=79094 pages=4096
+PASS memcpy=11492 memmove=7760 memset=6948 memcmp=79094 pages=4096
+Exact memcmp comparison cases per candidate host: 67602
+PASS memcpy=11492 memmove=7760 memset=6948 memcmp=79094 pages=4096
+PASS memcpy=11492 memmove=7760 memset=6948 memcmp=79094 pages=4096
+PASS memcpy=11492 memmove=7760 memset=6948 memcmp=79094 pages=4096
+PASS memcpy=11492 memmove=7760 memset=6948 memcmp=79094 pages=4096
+Exact memcmp comparison cases per candidate host: 67602
+PASS memcpy=11492 memmove=7760 memset=6948 memcmp=79094 pages=4096
+PASS memcpy=11492 memmove=7760 memset=6948 memcmp=79094 pages=4096
+PASS memcpy=11492 memmove=7760 memset=6948 memcmp=79094 pages=4096
+PASS memcpy=11492 memmove=7760 memset=6948 memcmp=79094 pages=4096
+Exact memcmp comparison cases per candidate host: 67602
+PASS live openat mode-dispatch mutation rejected before object emission
+PASS live syncfs-only syscall selector mutation rejected before object emission
+PASS Two-Way comparison budget rejects a double charged critical iteration before object emission
+PASS sbrk zero-only syscall argument mutation rejected before object
+PASS memccpy one-byte-short prefix mutation violates the real transfer postcondition before object emission
+PASS pointer-return origin mutation rejected by actual adapter before object emission
+PASS pointer-return width mutation rejected by actual adapter before object emission
+PASS pointer-return env mutation rejected by actual adapter before object emission
+PASS libgen/duplicate image frame mutation rejected by actual adapter before object emission
+PASS libgen/duplicate image literal mutation rejected by actual adapter before object emission
+PASS libgen/duplicate image duplicate mutation rejected by actual adapter before object emission
+PASS native pwritev F_GETFL error sentinel mutation denied before object
+PASS isastream: incorrect zero-status classifier rejected before object emission
+PASS pthread-reference-disposition: incorrect positive EAGAIN selection rejected before object emission
+PASS reverse mismatch-lane priority rejected by checked scan before object emission
+PASS integer leading-bit substitution rejected
+PASS integer wrong signed remainder rejected
+PASS wrong wide search last rejected before object emission
+PASS wrong wide search offset rejected before object emission
+PASS wrong wide search skip_anchor rejected before object emission
+PASS Verus rejects a shell line leaving no room for its getline terminator
+PASS actual misplaced byte rejected before object emission
+PASS wrong errno conversion rejected before object emission
+PASS out-of-frame syslog cursor rejected before object emission
+PASS changed ctermid NUL refused before object emission
+PASS changed credential syscall selector refused before object emission
+PASS incorrect conventional CRT envp stride rejected before object emission
+PASS main GNU RELRO page-tail completeness: denying a normal main object rejected before object emission
+PASS corrupted byte-index arithmetic refused before object emission
+PASS optional Verus getdelim route rejects admission without spare terminator byte
+PASS XSI restart edit: unrelated disposition flags cannot be discarded
+PASS stale_ticket: wrong executable postcondition rejected without object
+PASS child_gate: wrong executable postcondition rejected without object
+PASS wrap_counter: wrong executable postcondition rejected without object
+PASS Verus rejects missing getline terminator room (actual line_window production budget)
+PASS fgets proof rejects cached advance through the terminator slot
+PASS executable IE TLS displacement mutation rejected before object emission
+PASS mutation receipt controls: wrong owner, unchanged source, stale object and non-proof failures rejected
+PASS review controls: changed external contract, verifier skip, CPU profile, changed raw instruction
+PASS review: 2267 pinned source and profile files; 101 external bodies
+PASS search intentional verification failure, no emitted object
+PASS transfer intentional verification failure, no emitted object
+PASS sort intentional verification failure, no emitted object
+PASS alloc intentional proof failure, no emitted object
+PASS rt intentional proof failure, no emitted object
+PASS stdio intentional proof failure, no emitted object
+PASS signal intentional proof failure, no emitted object
+PASS sync intentional proof failure, no emitted object
+PASS pie intentional proof failure, no emitted object
+PASS jump intentional proof failure, no emitted object
+PASS loader intentional proof failure, no emitted object
+PASS dl intentional proof failure, no emitted object
+PASS rng intentional proof failure, no emitted object
+PASS mremap intentional proof failure, no emitted object
+PASS procfd intentional proof failure, no emitted object
+PASS strftime intentional proof failure, no emitted object
+PASS accounts intentional proof failure, no emitted object
+PASS sqrt intentional proof failure, no emitted object
+PASS trig32 intentional proof failure, no emitted object
+PASS float32 intentional proof failure, no emitted object
+PASS trig intentional proof failure, no emitted object
+PASS exp intentional proof failure, no emitted object
+PASS fmod intentional proof failure, no emitted object
+PASS event intentional proof failure, no emitted object
+PASS stdio_perror intentional proof failure, no emitted object
+PASS loader_relro intentional proof failure, no emitted object
+PASS stdio_popen intentional proof failure, no emitted object
+PASS stdio_memstream intentional proof failure, no emitted object
+PASS stdio_wprintf intentional proof failure, no emitted object
+PASS stdio_wprintf_ptr intentional proof failure, no emitted object
+PASS stdio_fwide intentional proof failure, no emitted object
+PASS stdio_wide_decimal intentional proof failure, no emitted object
+PASS stdio_wide80 intentional proof failure, no emitted object
+PASS stdio_wide_positional intentional proof failure, no emitted object
+PASS stdio_wide_scan intentional proof failure, no emitted object
+PASS stdio_wide_source intentional proof failure, no emitted object
+PASS stdio_default_extent intentional proof failure, no emitted object
+PASS stdio_default_readv intentional proof failure, no emitted object
+PASS stdio_fast_waiter intentional proof failure, no emitted object
+PASS stdio_fast_cursor intentional proof failure, no emitted object
+PASS stdio_ungetwc intentional proof failure, no emitted object
+PASS scan intentional proof failure, no emitted object
+PASS scan_float_file intentional proof failure, no emitted object
+PASS accounts_align intentional proof failure, no emitted object
+PASS accounts_colon intentional proof failure, no emitted object
+PASS regex intentional proof failure, no emitted object
+PASS tmpfile intentional proof failure, no emitted object
+PASS wmem intentional proof failure, no emitted object
+PASS wctype intentional proof failure, no emitted object
+PASS atan intentional proof failure, no emitted object
+PASS pow intentional proof failure, no emitted object
+PASS log intentional proof failure, no emitted object
+PASS scale intentional proof failure, no emitted object
+PASS netdb intentional proof failure, no emitted object
+PASS termios intentional proof failure, no emitted object
+PASS fsstat intentional proof failure, no emitted object
+PASS search_probe intentional proof failure, no emitted object
+PASS avl intentional proof failure, no emitted object
+PASS pow_mask intentional proof failure, no emitted object
+PASS legacyip intentional proof failure, no emitted object
+PASS ipc intentional proof failure, no emitted object
+PASS random intentional proof failure, no emitted object
+PASS scandir intentional proof failure, no emitted object
+PASS namedsem intentional proof failure, no emitted object
+PASS glob intentional proof failure, no emitted object
+PASS atfork intentional proof failure, no emitted object
+PASS wide table partition: gap rejected during constant evaluation; no emitted object
+PASS trig binary32 workspace certificate: exact distance and radix budget
+PASS trig binary64 workspace certificate: exact distance and radix budget
+PASS corrupt binary64 table rejected
+PASS ilogb intentional proof failure, no emitted object
+PASS toward intentional proof failure, no emitted object
+PASS adjacent80 intentional proof failure, no emitted object
+PASS hypot intentional proof failure, no emitted object
+PASS logbase intentional proof failure, no emitted object
+PASS lua_tan intentional proof failure, no emitted object
+PASS lua_inverse intentional proof failure, no emitted object
+PASS cbrt intentional proof failure, no emitted object
+PASS near intentional proof failure, no emitted object
+PASS hyper intentional proof failure, no emitted object
+PASS invhyper intentional proof failure, no emitted object
+PASS remquo intentional proof failure, no emitted object
+PASS selection intentional proof failure, no emitted object
+PASS powf intentional proof failure, no emitted object
+PASS atan32 intentional proof failure, no emitted object
+PASS inverse32 intentional proof failure, no emitted object
+PASS tanf intentional proof failure, no emitted object
+PASS x87round intentional proof failure, no emitted object
+PASS complex intentional proof failure, no emitted object
+PASS erf intentional proof failure, no emitted object
+PASS log80 intentional proof failure, no emitted object
+PASS exp80 intentional proof failure, no emitted object
+PASS scale_total intentional proof failure, no emitted object
+PASS hypot80 intentional proof failure, no emitted object
+PASS sincos intentional proof failure, no emitted object
+PASS exp2 intentional proof failure, no emitted object
+PASS csqrt intentional proof failure, no emitted object
+PASS decomp_values intentional proof failure, no emitted object
+PASS global mutation owner receipts: 96 exact compiler entry/input pairs, real nonzero proof verdicts, no emitted objects
+PASS dependency basename intentional proof failure, no emitted object
+PASS linear publication index intentional proof failure, no emitted object
+PASS guard positive/one-byte-overread negative and dependency fallback negative
+PASS correct controls and musl-exact magnitude regression (sign still correct)
+static defined-symbol subset: 1561/1666; still missing 105
+dynamic defined-symbol subset: 1557/1650; still missing 93
+FULL_SYMBOL_SURFACE_PASS = False
+PASS actual-address equivalence controls: rebased addresses, section/kind, missing name, split and unexpected join
+PASS ref-static
+PASS pinned-velc-static
+PASS owned-static
+PASS owned-static-pie
+PASS ref-pie
+PASS pinned-velc-pie
+PASS owned-pie
+PASS ordinary CRT weak hooks: static and owned/pinned PIE, default identity/errno and real crti/crtn fragment order
+PASS four environment data symbols: one native strong + three weak ELF aliases; GOT/COPY paired observations
+c/velc exit=23
+c/musl exit=23
+cxx/velc exit=24
+cxx/musl exit=24
+static C + C++ differential and ELF binding: PASS
+PASS static image: environ first match and miss, PHDR callback and TLS address with and without PT_TLS
+PASS: 2289588 checks; 16 candidate bindings owned by exact ELF; comparison exact numerically
+PASS: 13306124 checks; 10 extended symbols bound to actual candidate ELF
+PASS: 1041707 assertions; eight extra compatibility aliases/APIs bound to candidate ELF
+PASS binary memory: 2203400 assertions, 9 distinct public names; exact loader and independent oracle
+PASS error strings: 208970 guarded C-locale capacities and exact status
+PASS scalar ABI: 131300 inputs, distinct entries, signed division reconstruction and first-bit oracle
+PASS wcsstr/wcswcs: 4160 shorter/overlapping/absent guarded windows with equal native earliest-offset oracle
+PASS byte-order actual storage: 65536 16-bit; 132098 32-bit; distinct call addresses
+PASS masked syslog and invalid priority; no transport permitted
+PASS hex tiny precision: 4080 exact byte, wide and wide-memory stream outputs with errno and fenv, two static and same PIE
+PASS pinned legacy stat/mknod/lchmod: both providers, static and same owned PIE
+PASS stat normalization rejects cleared semantic inode before object emission
+PASS wide scanf rejects byte-as-character count and 64-bit write to plain %n
+PASS renameat2: owned directory/inode swaps and both genuine syscall routes, matched static and identical PIE
+PASS renameat2 actual route and destination-address mutations rejected
+Verus rejected fmtmsg token before emitting object
+Verus rejected fmtmsg route before emitting object
+Verus rejected fmtmsg merge-status before emitting object
+PASS release reporter controls: distinct verifier inventories, byte and manifest mismatch, invalid verdict and archive inputs
+PASS synthetic runner sequencing: two fresh invocations; build failure leaves no success receipt
+Verus rejected cooperative checkpoint mutation masked-dispatch before emitting object
+Verus rejected cooperative checkpoint mutation wrong-sentinel before emitting object
+Verus rejected cooperative checkpoint mutation wrong-request-word before emitting object
+Verus rejected cooperative checkpoint mutation duplicate-post before emitting object
+PASS two public cooperative cancellation aliases; no public request, type or hidden capability
+PASS fopencookie executable access-projection mutation rejected
+PASS terminal cookie dispatch: complete/empty/short/payload-error/tail-error, offset and order; normal flush/close unchanged
+PASS terminal cookie executable dispatch mutation rejected
+PASS internal procfd static ABI, 8,224 exact decimal+NUL/canaries, same public PIE; owned memfd inode + O_PATH fchmod; own newly allocated PTY path/inode
+PASS procfdname width mutation rejected before object
+PASS procfdname byte mutation rejected before object
+PASS wordfree 119 vectors and NULL controls
+PASS wordfree executable one-past release mutation rejected
+PASS wordfree executable bounded but misordered adapter-call mutation rejected
+PASS capget self-only negotiation, errno and canaries
+PASS capget executable syscall-selector mutation rejected
+PASS join neutral plus live and completed tryjoin
+PASS join entry pending; no claim/output before caller cleanup
+PASS exact libgen and duplicate images: 132861 rows
+PASS own-process sched_setaffinity: same C object, live identical mask and full-width injected length/error
+PASS full-width sched_setaffinity proof mutation rejected before object
+PASS native pthread scheduler setters: live held-worker unchanged ordinary policy/priority, exact return and errno
+PASS pthread scheduler selector mutation rejected before object
+PASS native killpg: private owned process group signal-zero probes and negative range
+PASS killpg wrong group sign rejected before object
+Verus rejected private cancel mode mutation masked-valid before emitting object
+Verus rejected private cancel mode mutation old-value before emitting object
+Verus rejected private cancel mode mutation masked-delivery before emitting object
+PASS Floyd extraction callback budget rejects a repeated sibling callback before object emission
+PASS heap builder linear callback budget rejects a repeated parent callback before object emission
+PASS repeated terminal insertion callback exceeds the live comparison budget
+PASS real sort overlap address mutation rejected before object emission
+PASS real sort callback address mutation rejected before object emission
+PASS real sort returned address mutation rejected before object emission
+PASS Floyd same-object native record, guard and key regression
+PASS bounded total qsort callbacks over 640 guarded native applications per linkage
+PASS legacy civil static same-C, owned DSO-local; cf9562f22d8b0425
+PASS real legacy civil month mutation rejected before object
+PASS real legacy civil cutoff mutation rejected before object
+PASS printable long: 101696 exact rows, independent numerical and string images, static and same owned PIE
+PASS printable long: strict numeral kernel and real misaligned sixth digit rejection
+Verus rejected private cancellation TCB inherited-mode before emitting object
+Verus rejected private cancellation TCB exit-enabled before emitting object
+Verus rejected mutated lockf test-mode before emitting object
+Verus rejected mutated lockf signed-length before emitting object
+PASS scanf allocation: under-sized wchar extent rejected
+PASS get_current_dir_name: ten exact private-directory rows, logical spelling only for matching device+inode, owned duplicate and ENOMEM; GNU-only C/C++
+PASS get_current_dir_name: flawed same-device-only approval rejected
+PASS shared integer scanner: inclusive cutoff and overflow-only modular-result mutants rejected
+PASS bsearch halving intentional proof failure, no emitted object
+PASS scanf allocation: one-past-end write index rejected
+PASS scanf allocation: under-sized wchar extent rejected
+Verus rejected mutated scandir reservation before emitting object
+Verus rejected mutated scandir callback before emitting object
+PASS decomp80 intentional proof failure, no emitted object
+PASS round80 intentional proof failure, no emitted object
+PASS native sysinfo native prefix/tail and capacity selectors passed; same-object static and owned PIE
+PASS self-signal payload/mask and live owned pthread CPU clock IDs passed; static and owned PIE
+PASS pthread attribute full image, actual lens preservation, and legacy fixture passed; static and owned PIE
+PASS sysconf capacity, verified live page bounds, native 128 keys and four destructor rounds passed; static and owned PIE
+PASS static synthetic service 15019 948ef9301da227a; sealed no-open PIE service 5616 560dea88da71f0c5
+PASS signalfd paired static and owned PIE in both real kernel syscall routes
+PASS native protocol: whole table, cursor, static result, numeric and miss cases passed; same-object static and owned PIE
+PASS six local reverse hosts rows, network denied, guarded output, same static C object
+PASS guarded static reverse services: 6 ordinary pinned exact incl 2 fixed VT rows; 3 outside-grammar prior locks
+PASS real reverse service service_spans proof mutation rejected before object
+PASS real reverse service port proof mutation rejected before object
+PASS real reverse service digit proof mutation rejected before object
+Verus posix: verified=37 errors=0
+PASS native statx native layout, owned type/size/time/device fields and errors passed; same-object static and owned PIE
+PASS native scheduler read-only child and CPU mask count passed; same-object static and owned PIE
+PASS real exec lists and fd-based replacement: 42 variadic spill/sentinel/explicit-environment launches and native/legacy fd execution, both linkages, proper errno and mmap refusal
+PASS exec-list proof mutations: lost stack argument, wrong vararg lane and incorrect ENOSYS fallback all refused without object
+PASS pthread_atfork: live parent/child/failure callback snapshots, _Fork bypass, concurrent registrations, OOM, identical owned interpreters
+PASS perror: 220 paired outputs and statuses, stderr FILE orientation/errno and failed writes, native static and owned PIE
+PASS uchar: 1112064 UTF-8 scalars/all splits, UTF-16/32 state/errno and 65536 byte pairs; static and same PIE matched musl
+PASS uchar deliberate codec mutations: arithmetic and storage tags rejected without object
+PASS native allocator burst: 120000 guarded lifetimes/76800 thread-to-thread frees/real child ENOMEM and recovery; static and same PIE exact
+PASS allocator ring/reclamation mutations rejected by verifier before object
+PASS adaptive sort: 288 exact full-identity workloads on four native linkages; 1152 invocations, two callback ABIs and bounded comparator checks
+PASS process-shared mutex/condition: 8 mixed-owner executions from one SDK object; distinct mapped addresses, two clocks and broadcast/timeout/reacquire
+PASS robust mutexes: eight mixed-owner process-death runs, real Linux recovery, joined/detached exits and candidate child list reset
+PASS robust proof controls: ownership, node and detached cleanup mutations rejected before emitting objects
+PASS non-robust PI mutexes: eight mixed static/owned-PIE processes, real kernel handoff, deadlines, recursive and errorcheck owners
+PASS PI proof controls: incorrect futex-key and self-deadlock choices both rejected
+PASS adaptive sort live mutation: unfinished insertion cannot be declared ordered
+PASS ordinary fork allocator: 16 mixed snapshots, all 11000 inherited slots, callbacks, real blocked lock interleaving, reverse-order mutation; static and same PIE
+PASS small allocation surge: 320020 simultaneous objects, 128 MiB cap, full payload and ordinary fork, static and same PIE
+PASS small allocation surge proof controls: wrong hot-class budget and fork bank offset rejected pre-object
+PASS medium map size-class mutation denied before object
+PASS medium map executable publication offset and exact 96 KiB bound mutations
+PASS memcmp AVX2 equality-half swap rejected pre-object
+PASS Ethernet: 1352210 bytes; four same-object static and owned PIE observations plus strong function/data ABI
+PASS __fmodeflags 10201 guarded cases
+PASS __fmodeflags executable exclusive-bit mutation rejected before object emission
+PASS reference utmp(x): 16 ABI-only dispositions, 64 calls/owner, pinned layout and ELF aliases
+PASS pinned C11/C++17 exact declaration signatures and feature visibility
+PASS live shadow sentinel mutation rejected before object emission
+PASS live shadow nondigit-prefix mutation rejected before object emission
+PASS ether reference-empty ABI: 48 unchanged-input/output/errno calls per run; same C object, two static owners and same PIE under both interpreters
+Verus rejected mutated Ethernet threshold before emitting object
+Verus rejected mutated Ethernet offset before emitting object
+PASS scale32 intentional proof failure, no emitted object
+PASS allocator contention mutations: wrong task lane, dropped sticky bit and excess retained slab rejected by verifier
+PASS allocator native alignment: 15551 db3c67739ec6a6be; same application object, static/owned PIE, GNU C/C++ and size-limit mutation
+PASS page-backed realloc: common native prefix/allocation tests and forced move, denied remap fallback, double failure preserving allocation
+PASS page growth rounding mutation: rejected before object emission
+PASS owned filesystem: native xattr and ftw/nftw same-object static and owned PIE, 65-deep private limit and static readdir fault
+PASS startup sibling: exact main and leaf ownership/constructor order, current-directory independence and missing-DSO rejection
+PASS initial dependency proof mutations rejected before object
+PASS startup lifecycle boundary: actual duplicate abs and hook/DT_INIT mismatch refused before constructors
+PASS ordinary GNU plugin; pinned ambiguous lifecycle relocation admitted, owned refuses
+PASS startup sibling TLS policy: unique strong accepted by both, weak accepted only by reference and cleanly refused before initialization
+PASS startup TLS: same PIE initialized executable TLS with relocated file pointers, local-dynamic sibling modules in both numbering layouts, six independent thread records
+PASS startup TLS proof mutations: live image extent and external-visibility routing, no emitted object
+PASS native startup chain: 2/3/8 owned $ORIGIN objects, exact indirect provider inodes, ancestor values and constructor/finalizer order; bound and missing-leaf refusal
+PASS startup chain proof controls: wrong first provider and reversed constructor sequence rejected before object
+PASS startup private TLS: three genuine DSOs, forward IDs with/without main TLS, pointer relocations, 64/256 alignment, zero-fill, seven simultaneously live private copies
+PASS public strong startup GD TLS: unique two-name provider, importers with/without PT_TLS, four paired genuine ELF profiles; ambiguous TLS rejected
+PASS public startup TLS proof mutations: module ID and symbol offset/addend
+PASS startup TLS proof controls: reused successor and duplicate actual module IDs rejected before object
+PASS native plugin DAG: actual per-DSO multi-NEEDED, shared diamonds, first provider, qualified handle visibility, owned inodes and exactly-once initialization/finalization
+PASS startup DAG proof controls: dropped BFS insertion and unchecked child order rejected before any object
+PASS startup forest: same genuine PIE, 2/3/8 direct providers, real shared descendants initialized once, breadth-first symbol/inode selection, reference DFS constructor/reverse destructor order
+PASS runtime shared-object graph: genuine compiler-produced local and promoted graphs, exact handle closure and owner inodes, 4/5/8 shared libraries, constructor/destructor order and bounded refusal
+PASS runtime graph proof controls: lost provider and unterminated sibling pathname refused before object emission
+PASS protected function definitions: same startup/loaded DSOs, strong/weak owners, default interposition and hidden isolation across three ELF hash profiles
+PASS opt-in protected owner: distinct linker policy verified and ordinary object byte-identical
+PASS protected binding proof controls: wrong visibility, executable extent or owner refused before object emission
+PASS startup forest proof controls: out-of-range input cursor and duplicate initialization schedule rejected before object
+PASS native runtime dlopen chain on exactly 16 KiB surrounded by inaccessible guard pages
+PASS pthread paired native: stack-request 196608 and process-shared barrier with distinct mapped addresses, same-object static and owned PIE
+PASS native POSIX timers and times: static and owned PIE, owned child, deterministic errno, thread callback explicitly refused
+PASS native configuration queries: static and owned PIE, native confstr/pathconf buffer/errno and child fd limit eb57be751a72325a
+PASS native catalog: same-object static and owned PIE, isolated NLSPATH C/C.UTF-8, secure fail-closed and owned snapshot negatives
+PASS native file transfer: same-object static and owned PIE with bounded private regular files, range allocation and both errno policies
+PASS native pipexfer offsets, duplicated buffers, borrowed vectors and errno passed; same-object static and owned PIE
+PASS native mntent: same-object static and owned PIE, mount text fixtures: 584 octal inputs, optional numbers, ERANGE/EOF, option boundaries, literal append
+PASS native memory advice: same-object static and owned PIE; mapping effects and errno; mlock=0/0 mlock2(flags0)=0/0 mlock2(onfault)=0/0
+PASS remap_file_pages: owned anonymous memfd, real remap and alias write-back; invalid prot and errno; same-C static and same PIE
+PASS remap_file_pages syscall-route mutation rejected before object
+Verus inotify: verified=7 errors=0
+PASS native inotify: same-object static and owned PIE on private fixtures, actual legacy syscall after local ENOSYS and proof mutation rejection
+PASS native POSIX mq owned queue fd, modes, deadlines, priority and fork passed; same-object static and owned PIE
+PASS native POSIX shm owned exclusive inode, flags and mode, shared fork, unlink/recreate lifetimes; same-object static and owned PIE
+PASS concurrent exit registries: 96 native process runs; 560 interleaved C++ registrations, quick-only LIFO, 32 slots, worker registration during drain and inherited fork copies
+PASS exit registry proof mutation: accepting callback 33 rejected before object
+PASS native clock/difftime: owned static and PIE, native self CPU ticks and ID; 17284 directed binary64/status cases 79c9d14850a349e5
+PASS synthetic account and 29 allocator rollback/release points
+PASS glob: 1718 generated/directed native outcomes exact, directory sorting, symlinks, callbacks, account fixtures, cleanup and guarded 16 KiB stack
+PASS scandir exact 270 allocation failures, 261 successful transfers on both static providers
+PASS scandir native fixture: generated names, alphasort/versionsort, owned entries, failure cleanup and POSIX records
+PASS static PIE: native TLS, pointers, constructors/destructors, PHDR, errno, allocator, same app object
+PASS static PIE controls: read-only runtime RELRO, W^X, seven unsupported image checks
+PASS static PIE driver: one-step, split, no host runtime, missing bootstrap rejected
+PASS static PIE: native TLS, pointers, constructors/destructors, PHDR, errno, allocator, same app object
+PASS static PIE: native TLS, pointers, constructors/destructors, PHDR, errno, allocator, same app object
+PASS native exact map cache (pool): mapping policy, zeroing, alignment, realloc, ENOMEM, fork and concurrent live addresses
+PASS static alloc: exact output vs musl (30 bytes stdout) and archive binding
+PASS native default stdio fread readv: caller bytes and prefetch cursor both match
+PASS native default stdio: pipe/PTY/read ahead/capacity plus ordinary exit callback and immediate no-flush, static and owned
+PASS native default stdout: quick_exit discards buffered bytes
+PASS native stdio_ext: 19 FILE state, 28 direction, 21 borrowed window records and fpurge weak identity, static and owned
+PASS scanf %n guarded field widths and UTF-8 source units
+PASS synthetic psignal and psiginfo labels, errno/orientation, failed output and POSIX SDK
+PASS native synthetic account formatting, NULL/UTF-8 lists and buffered/unbuffered ENOSPC
+PASS native h_errno object/copy, worker/default and custom-stack isolation, diagnostics and feature gating
+PASS allocated %mc short EOF: unchanged destination and sentinel, true EOF and one-byte FILE position
+PASS narrow scanf allocation: native shared FILE/string paths, width and suppression, ownership and ENOMEM rollback
+PASS allocating wide destinations in narrow scanf: native shared FILE/string paths, width and suppression, ownership and ENOMEM rollback
+PASS native wide-format allocation for char and wchar destinations: native shared FILE/string paths, width and suppression, ownership and ENOMEM rollback
+PASS ten legacy native stdio symbols, byte/word effects and exact ELF attributes
+PASS distinct native seek/tell families: weak LP64 off_t names, one locked implementation, sparse offset and buffered/pipe behavior
+PASS native fopencookie: exact synthetic callbacks static and owned, allocation rollback, retry, bounds
+PASS fopencookie guarded access grammar: 2176 cases
+PASS native open_wmemstream: exact wchar cursor, publication, orientation and allocation failures, 11 explicit buffer plan and publish rows
+PASS 256 contiguous records emitted from four native threads per candidate linkage
+PASS 12 exact diagnostic, stderr, program names and ordinary-exit cases in four link profiles
+PASS an initial dependency constructor observes argv and its alias mutation survives main startup
+PASS native fgetln: contiguous/cached and spill lines, 11 exact fd/pipe/EOF/error records, rollback and close ownership
+PASS getline/getdelim: cached boundary matrix and identical fail-before-next-byte realloc ordering
+PASS getdelim unsigned delimiters: 1024 owned/static rows each; 640 exact pinned rows, 384 explicitly pinned signed-char differences
+PASS native freopen(NULL): flags/cursor, pipe, stream lock, callback ownership and flush failure
+PASS native stdio bulk writev: ordered large pipe writes, nonblocking rollback, EINTR, short progress and invalid syscall count
+PASS native stdio fast lock: 12096 contended/recursive records, 32 TCB lifetimes, single/multi fork+exec and last pthread exit, both native linkages
+PASS native memstream: static diff, allocation rollback, flush failure/retry
+PASS native memstream: owned interpreter diff and matching actual FILE API owner
+PASS native swprintf: 111 paired static records
+PASS native swprintf: owned interpreter and public symbol providers
+PASS upstream functional swprintf: unmodified pinned static
+PASS upstream functional swprintf: unmodified pinned pie
+PASS native wide FILE: 45 matched static records
+PASS native wide FILE: owned interpreter and public symbol providers
+PASS upstream fgetwc-buffering: unmodified pinned static
+PASS upstream fgetwc-buffering: unmodified pinned pie
+PASS native fwprintf: 440 matched static records
+PASS native fwprintf: owned interpreter and public symbol providers
+PASS native wide binary80 printf: 2895 matched static records
+PASS native wide binary80 printf: owned interpreter and actual six providers
+PASS native wide positional printf: 126 static reordered-oracle records
+PASS native wide positional printf: owned interpreter and actual six providers
+PASS native wide scanf: 411 exact records, twelve native owned symbols, static and owned interpreter
+PASS native wide scanf fenv: 312 exact binary32/64/80 rows under four rounding modes
+PASS lazy wide scanf: 4 MiB valid input, mixed UTF-8 widths, invalid tail, allocator denial and 16 KiB guarded threads
+PASS upstream fwscanf: unmodified pinned static
+PASS upstream fwscanf: unmodified pinned pie
+PASS upstream fgets-eof: unmodified pinned static
+PASS upstream fgets-eof: unmodified pinned pie
+PASS static stdio: exact output vs musl (1360543 bytes stdout) and archive binding
+PASS integer conversions: 423945 aligned return/end-pointer/errno records
+PASS static intparse: exact output vs musl (10174704 bytes stdout) and archive binding
+PASS static streams: exact output vs musl (3 bytes stdout) and archive binding
+PASS static posix: exact output vs musl (40 bytes stdout) and archive binding
+PASS static linux: exact output vs musl (70 bytes stdout) and archive binding
+PASS static sync: exact output vs musl (49 bytes stdout) and archive binding
+PASS getopt: 13000 seeded argv, permutation, long option and stderr cases
+PASS static getopt: exact output vs musl (22506136 bytes stdout) and archive binding
+PASS static dirfd: exact output vs musl (66 bytes stdout) and archive binding
+PASS static ctype: exact output vs musl (16448 bytes stdout) and archive binding
+PASS static sort: exact output vs musl (64 bytes stdout) and archive binding
+PASS integer ABI: 724909 division, magnitude, bit-scan and swab results
+PASS static integer: exact output vs musl (27169080 bytes stdout) and archive binding
+PASS network: socketpair and TCP/UDP loopback, checked IP formatting and guard digest
+PASS static net: exact output vs musl (90 bytes stdout) and archive binding
+PASS static timing: exact output vs musl (78 bytes stdout) and archive binding
+PASS static paths: exact output vs musl (21786368 bytes stdout) and archive binding
+PASS static sigmask: exact output vs musl (39 bytes stdout) and archive binding
+PASS static env: exact output vs musl (37 bytes stdout) and archive binding
+PASS static dirlife: exact output vs musl (63 bytes stdout) and archive binding
+PASS static unlocked: exact output vs musl (3 bytes stdout) and archive binding
+PASS static buffer: exact output vs musl (13 bytes stdout) and archive binding
+PASS static seek: exact output vs musl (0 bytes stdout) and archive binding
+PASS static lines: exact output vs musl (0 bytes stdout) and archive binding
+PASS static fsmeta: exact output vs musl (67 bytes stdout) and archive binding
+PASS static vector: exact output vs musl (129 bytes stdout) and archive binding
+PASS UTC conversion: 332216 complete records, normalized calendar and time fields
+PASS static civil: exact output vs musl (149587849 bytes stdout) and archive binding
+PASS static jump: exact output vs musl (39 bytes stdout) and archive binding
+PASS static math: exact output vs musl (46 bytes stdout) and archive binding
+PASS static round: exact output vs musl (47 bytes stdout) and archive binding
+PASS POSIX TZ: 26 explicit rules, 541866 calls and unsupported zone handling
+PASS static timezone: exact output vs musl (75715680 bytes stdout) and archive binding
+PASS fnmatch: 2002656 C-byte matches across all 32 flag combinations
+PASS static fnmatch: exact output vs musl (3722425 bytes stdout) and archive binding
+PASS temporary creation: exclusive open, suffix frame, collision bound, entropy denial, anonymous-flag rejection
+PASS static temp: exact output vs musl (72 bytes stdout) and archive binding
+PASS static decomp: exact output vs musl (49 bytes stdout) and archive binding
+PASS static msg: exact output vs musl (0 bytes stdout) and archive binding
+PASS static readbuf: exact output vs musl (0 bytes stdout) and archive binding
+PASS sscanf: 12663 exact byte and numeric cases
+PASS native file scan: fixed memory, real pipe cursor, stdin varargs, failed-read and native mixed binary80 controls
+PASS native file scan: 7986 exact integer cursor records
+PASS native file scan: owned interpreter and real FILE symbol providers
+PASS upstream functional memstream: unmodified pinned static
+PASS upstream functional memstream: unmodified pinned pie
+PASS native floating FILE scan: 1249 paired static observations
+PASS native floating FILE scan: owned interpreter and real FILE symbol providers
+PASS upstream functional fscanf: unmodified pinned static
+PASS upstream functional fscanf: unmodified pinned pie
+PASS upstream functional ungetc: unmodified pinned static
+PASS upstream functional ungetc: unmodified pinned pie
+PASS static scan: exact output vs musl (5333200 bytes stdout) and archive binding
+PASS mb streaming comparator: bit/short/exit/stderr/timeout/paired-failure/ENOSPC/tail controls
+PASS multibyte: 9892625 C and C.UTF-8 observations
+PASS static mb: exact output vs musl (334425240 bytes stdout) and archive binding
+PASS static sigwait: exact output vs musl (15 bytes stdout) and archive binding
+PASS binary64 formatted output: 14960 paired conversions, mixed spill and precision bounds
+PASS static float: exact output vs musl (27737162 bytes stdout) and archive binding
+PASS static process: exact output vs musl (0 bytes stdout) and archive binding
+PASS static fpos: exact output vs musl (0 bytes stdout) and archive binding
+PASS static fenv: exact output vs musl (47 bytes stdout) and archive binding
+PASS wide: 268854 checked observations
+PASS static wide: exact output vs musl (17905208 bytes stdout) and archive binding
+PASS built-in locales: 2793 paired records plus unsupported names rejected
+PASS static locale: exact output vs musl (100872 bytes stdout) and archive binding
+PASS static execpath: exact output vs musl (0 bytes stdout) and archive binding
+PASS same-object thread attribute images, canaries and 13 distinct pinned static/owned ELF identities
+PASS pthread attributes: empty, custom and capped GNU_STACK requests
+PASS static pattr: exact output vs musl (0 bytes stdout) and archive binding
+PASS static thread_meta: exact output vs musl (66 bytes stdout) and archive binding
+PASS getresuid/getresgid: native read-only snapshots, GNU-only SDK and same-C-object pinned/ELF compatibility
+PASS identity wrappers: invalid-only paired kernel effects and rejection after native thread creation
+PASS static identity: exact output vs musl (51 bytes stdout) and archive binding
+PASS spawn: same-object actions, error publication, scope rejection and no fallback
+PASS static spawn: exact output vs musl (0 bytes stdout) and archive binding
+PASS RNG: paired deterministic streams and native threaded recurrence
+PASS static rng: exact output vs musl (59 bytes stdout) and archive binding
+PASS process/fd: isolated flock, read-only or rejected priority, private pty and vfork self-exec
+PASS static procfd: exact output vs musl (0 bytes stdout) and archive binding
+PASS strftime: 303849000 exact C-locale record bytes and guard boundaries
+PASS static strftime: exact output vs musl (303849000 bytes stdout) and archive binding
+PASS synthetic usershell (reference and native ET_EXEC/static PIE only), GNU/BSD SDK and dynamic ELF metadata
+PASS accounts: synthetic passwd/group rows, native layout, bounded output and no host database
+PASS static accounts: exact output vs musl (0 bytes stdout) and archive binding
+PASS sqrt: 161600 exact per-call observations of native bits, MXCSR/x87 flags and owner identity
+PASS static sqrt: exact output vs musl (46 bytes stdout) and archive binding
+PASS trig32: 2432896 exact per-call observations of native bits, MXCSR/x87 flags and owner identity
+PASS static trig32: exact output vs musl (48 bytes stdout) and archive binding
+PASS float32: 2432896 exact per-call observations of native bits, MXCSR/x87 flags and owner identity
+PASS static float32: exact output vs musl (48 bytes stdout) and archive binding
+PASS trig: 2445568 exact per-call observations of native bits, MXCSR/x87 flags and owner identity
+PASS static trig: exact output vs musl (49 bytes stdout) and archive binding
+PASS exp: 257504 exact per-call observations of native bits, MXCSR/x87 flags and owner identity
+PASS static exp: exact output vs musl (45 bytes stdout) and archive binding
+PASS fmod: 240000 exact per-call observations of native bits, MXCSR/x87 flags and owner identity
+PASS static fmod: exact output vs musl (46 bytes stdout) and archive binding
+PASS event descriptors: private epoll/eventfd and timer delivery, short read, close and errno
+PASS static event: exact output vs musl (0 bytes stdout) and archive binding
+PASS static popen: exact output vs musl (76 bytes stdout) and archive binding
+PASS static regex: exact output vs musl (1534 bytes stdout) and archive binding
+PASS static regex_cross: exact output vs musl (63085 bytes stdout) and archive binding
+PASS static tmpfile: exact output vs musl (0 bytes stdout) and archive binding
+PASS wmem: 262852 same-object native signed wide-memory observations
+PASS static wmem: exact output vs musl (36 bytes stdout) and archive binding
+PASS binary64 hex sticky: 960 masked status/control comparisons
+PASS static float_sticky: exact output vs musl (38944 bytes stdout) and archive binding
+PASS static wctype: exact output vs musl (17 bytes stdout) and archive binding
+PASS atan: 84528 exact bits, errno and sticky flags; native interpreter inode ownership
+PASS static atan: exact output vs musl (5494320 bytes stdout) and archive binding
+PASS static pow: exact output vs musl (5200000 bytes stdout) and archive binding
+PASS log: 267744 exact per-call observations of native bits, MXCSR/x87 flags and owner identity
+PASS static log: exact output vs musl (45 bytes stdout) and archive binding
+PASS scaling: 51872 exact bits, errno and sticky flags; native interpreter inode ownership
+PASS native atan oracle: both unmodified pinned libc-test drivers, static and owned interpreter
+PASS static scale: exact output vs musl (1645584 bytes stdout) and archive binding
+PASS termios: native PTY, modes and exhaustive native 16-bit speed input cases
+PASS static termios: exact output vs musl (17 bytes stdout) and archive binding
+PASS local netdb: 20 same-object cases, fixture-only file opens and syscall-denied networking
+PASS numeric netdb: owned interpreter, resolver ABI and strictly offline seccomp profile
+PASS static netdb: exact output vs musl (1945 bytes stdout) and archive binding
+PASS static fsstat: exact output vs musl (27 bytes stdout) and archive binding
+PASS static search: exact output vs musl (0 bytes stdout) and archive binding
+PASS static avl: exact output vs musl (78 bytes stdout) and archive binding
+PASS static random: exact output vs musl (17 bytes stdout) and archive binding
+PASS static legacyip: exact output vs musl (37 bytes stdout) and archive binding
+PASS static iconv: exact output vs musl (17 bytes stdout) and archive binding
+PASS stdio fault injection: malloc, EINTR, short read/write, EOF, ownership and zero progress (read + default readv and buffered flush)
+PASS allocated formatting: 165648 exact output bytes, heap/pipe/stack, embedded nul
+PASS signal delivery: flag roundtrips, alternate stack, four isolated termination controls
+PASS XSI signal legacy wrappers: pinned same object, real pending/restore, C/C++ profile visibility and strong ELF definitions
+PASS tmpfile rollback: private named fallback, preserved errno, descriptors closed
+PASS native exact map cache (direct): mapping policy, zeroing, alignment, realloc, ENOMEM, fork and concurrent live addresses
+PASS static alloc: exact output vs musl (30 bytes stdout) and archive binding
+PASS native default stdio fread readv: caller bytes and prefetch cursor both match
+PASS native default stdio: pipe/PTY/read ahead/capacity plus ordinary exit callback and immediate no-flush, static and owned
+PASS native default stdout: quick_exit discards buffered bytes
+PASS native stdio_ext: 19 FILE state, 28 direction, 21 borrowed window records and fpurge weak identity, static and owned
+PASS scanf %n guarded field widths and UTF-8 source units
+PASS synthetic psignal and psiginfo labels, errno/orientation, failed output and POSIX SDK
+PASS native synthetic account formatting, NULL/UTF-8 lists and buffered/unbuffered ENOSPC
+PASS native h_errno object/copy, worker/default and custom-stack isolation, diagnostics and feature gating
+PASS allocated %mc short EOF: unchanged destination and sentinel, true EOF and one-byte FILE position
+PASS narrow scanf allocation: native shared FILE/string paths, width and suppression, ownership and ENOMEM rollback
+PASS allocating wide destinations in narrow scanf: native shared FILE/string paths, width and suppression, ownership and ENOMEM rollback
+PASS native wide-format allocation for char and wchar destinations: native shared FILE/string paths, width and suppression, ownership and ENOMEM rollback
+PASS ten legacy native stdio symbols, byte/word effects and exact ELF attributes
+PASS distinct native seek/tell families: weak LP64 off_t names, one locked implementation, sparse offset and buffered/pipe behavior
+PASS native fopencookie: exact synthetic callbacks static and owned, allocation rollback, retry, bounds
+PASS fopencookie guarded access grammar: 2176 cases
+PASS native open_wmemstream: exact wchar cursor, publication, orientation and allocation failures, 11 explicit buffer plan and publish rows
+PASS 256 contiguous records emitted from four native threads per candidate linkage
+PASS 12 exact diagnostic, stderr, program names and ordinary-exit cases in four link profiles
+PASS an initial dependency constructor observes argv and its alias mutation survives main startup
+PASS native fgetln: contiguous/cached and spill lines, 11 exact fd/pipe/EOF/error records, rollback and close ownership
+PASS getline/getdelim: cached boundary matrix and identical fail-before-next-byte realloc ordering
+PASS getdelim unsigned delimiters: 1024 owned/static rows each; 640 exact pinned rows, 384 explicitly pinned signed-char differences
+PASS native freopen(NULL): flags/cursor, pipe, stream lock, callback ownership and flush failure
+PASS native stdio bulk writev: ordered large pipe writes, nonblocking rollback, EINTR, short progress and invalid syscall count
+PASS native stdio fast lock: 12096 contended/recursive records, 32 TCB lifetimes, single/multi fork+exec and last pthread exit, both native linkages
+PASS native memstream: static diff, allocation rollback, flush failure/retry
+PASS native memstream: owned interpreter diff and matching actual FILE API owner
+PASS native swprintf: 111 paired static records
+PASS native swprintf: owned interpreter and public symbol providers
+PASS upstream functional swprintf: unmodified pinned static
+PASS upstream functional swprintf: unmodified pinned pie
+PASS native wide FILE: 45 matched static records
+PASS native wide FILE: owned interpreter and public symbol providers
+PASS upstream fgetwc-buffering: unmodified pinned static
+PASS upstream fgetwc-buffering: unmodified pinned pie
+PASS native fwprintf: 440 matched static records
+PASS native fwprintf: owned interpreter and public symbol providers
+PASS native wide binary80 printf: 2895 matched static records
+PASS native wide binary80 printf: owned interpreter and actual six providers
+PASS native wide positional printf: 126 static reordered-oracle records
+PASS native wide positional printf: owned interpreter and actual six providers
+PASS native wide scanf: 411 exact records, twelve native owned symbols, static and owned interpreter
+PASS native wide scanf fenv: 312 exact binary32/64/80 rows under four rounding modes
+PASS lazy wide scanf: 4 MiB valid input, mixed UTF-8 widths, invalid tail, allocator denial and 16 KiB guarded threads
+PASS upstream fwscanf: unmodified pinned static
+PASS upstream fwscanf: unmodified pinned pie
+PASS upstream fgets-eof: unmodified pinned static
+PASS upstream fgets-eof: unmodified pinned pie
+PASS static stdio: exact output vs musl (1360543 bytes stdout) and archive binding
+PASS integer conversions: 423945 aligned return/end-pointer/errno records
+PASS static intparse: exact output vs musl (10174704 bytes stdout) and archive binding
+PASS static streams: exact output vs musl (3 bytes stdout) and archive binding
+PASS static posix: exact output vs musl (40 bytes stdout) and archive binding
+PASS static linux: exact output vs musl (70 bytes stdout) and archive binding
+PASS static sync: exact output vs musl (49 bytes stdout) and archive binding
+PASS getopt: 13000 seeded argv, permutation, long option and stderr cases
+PASS static getopt: exact output vs musl (22506136 bytes stdout) and archive binding
+PASS static dirfd: exact output vs musl (66 bytes stdout) and archive binding
+PASS static ctype: exact output vs musl (16448 bytes stdout) and archive binding
+PASS static sort: exact output vs musl (64 bytes stdout) and archive binding
+PASS integer ABI: 724909 division, magnitude, bit-scan and swab results
+PASS static integer: exact output vs musl (27169080 bytes stdout) and archive binding
+PASS network: socketpair and TCP/UDP loopback, checked IP formatting and guard digest
+PASS static net: exact output vs musl (90 bytes stdout) and archive binding
+PASS static timing: exact output vs musl (78 bytes stdout) and archive binding
+PASS static paths: exact output vs musl (21786368 bytes stdout) and archive binding
+PASS static sigmask: exact output vs musl (39 bytes stdout) and archive binding
+PASS static env: exact output vs musl (37 bytes stdout) and archive binding
+PASS static dirlife: exact output vs musl (63 bytes stdout) and archive binding
+PASS static unlocked: exact output vs musl (3 bytes stdout) and archive binding
+PASS static buffer: exact output vs musl (13 bytes stdout) and archive binding
+PASS static seek: exact output vs musl (0 bytes stdout) and archive binding
+PASS static lines: exact output vs musl (0 bytes stdout) and archive binding
+PASS static fsmeta: exact output vs musl (67 bytes stdout) and archive binding
+PASS static vector: exact output vs musl (129 bytes stdout) and archive binding
+PASS UTC conversion: 332216 complete records, normalized calendar and time fields
+PASS static civil: exact output vs musl (149587849 bytes stdout) and archive binding
+PASS static jump: exact output vs musl (39 bytes stdout) and archive binding
+PASS static math: exact output vs musl (46 bytes stdout) and archive binding
+PASS static round: exact output vs musl (47 bytes stdout) and archive binding
+PASS POSIX TZ: 26 explicit rules, 541866 calls and unsupported zone handling
+PASS static timezone: exact output vs musl (75715680 bytes stdout) and archive binding
+PASS fnmatch: 2002656 C-byte matches across all 32 flag combinations
+PASS static fnmatch: exact output vs musl (3722425 bytes stdout) and archive binding
+PASS temporary creation: exclusive open, suffix frame, collision bound, entropy denial, anonymous-flag rejection
+PASS static temp: exact output vs musl (72 bytes stdout) and archive binding
+PASS static decomp: exact output vs musl (49 bytes stdout) and archive binding
+PASS static msg: exact output vs musl (0 bytes stdout) and archive binding
+PASS static readbuf: exact output vs musl (0 bytes stdout) and archive binding
+PASS sscanf: 12663 exact byte and numeric cases
+PASS native file scan: fixed memory, real pipe cursor, stdin varargs, failed-read and native mixed binary80 controls
+PASS native file scan: 7986 exact integer cursor records
+PASS native file scan: owned interpreter and real FILE symbol providers
+PASS upstream functional memstream: unmodified pinned static
+PASS upstream functional memstream: unmodified pinned pie
+PASS native floating FILE scan: 1249 paired static observations
+PASS native floating FILE scan: owned interpreter and real FILE symbol providers
+PASS upstream functional fscanf: unmodified pinned static
+PASS upstream functional fscanf: unmodified pinned pie
+PASS upstream functional ungetc: unmodified pinned static
+PASS upstream functional ungetc: unmodified pinned pie
+PASS static scan: exact output vs musl (5333200 bytes stdout) and archive binding
+PASS mb streaming comparator: bit/short/exit/stderr/timeout/paired-failure/ENOSPC/tail controls
+PASS multibyte: 9892625 C and C.UTF-8 observations
+PASS static mb: exact output vs musl (334425240 bytes stdout) and archive binding
+PASS static sigwait: exact output vs musl (15 bytes stdout) and archive binding
+PASS binary64 formatted output: 14960 paired conversions, mixed spill and precision bounds
+PASS static float: exact output vs musl (27737162 bytes stdout) and archive binding
+PASS static process: exact output vs musl (0 bytes stdout) and archive binding
+PASS static fpos: exact output vs musl (0 bytes stdout) and archive binding
+PASS static fenv: exact output vs musl (47 bytes stdout) and archive binding
+PASS wide: 268854 checked observations
+PASS static wide: exact output vs musl (17905208 bytes stdout) and archive binding
+PASS built-in locales: 2793 paired records plus unsupported names rejected
+PASS static locale: exact output vs musl (100872 bytes stdout) and archive binding
+PASS static execpath: exact output vs musl (0 bytes stdout) and archive binding
+PASS same-object thread attribute images, canaries and 13 distinct pinned static/owned ELF identities
+PASS pthread attributes: empty, custom and capped GNU_STACK requests
+PASS static pattr: exact output vs musl (0 bytes stdout) and archive binding
+PASS static thread_meta: exact output vs musl (66 bytes stdout) and archive binding
+PASS getresuid/getresgid: native read-only snapshots, GNU-only SDK and same-C-object pinned/ELF compatibility
+PASS identity wrappers: invalid-only paired kernel effects and rejection after native thread creation
+PASS static identity: exact output vs musl (51 bytes stdout) and archive binding
+PASS spawn: same-object actions, error publication, scope rejection and no fallback
+PASS static spawn: exact output vs musl (0 bytes stdout) and archive binding
+PASS RNG: paired deterministic streams and native threaded recurrence
+PASS static rng: exact output vs musl (59 bytes stdout) and archive binding
+PASS process/fd: isolated flock, read-only or rejected priority, private pty and vfork self-exec
+PASS static procfd: exact output vs musl (0 bytes stdout) and archive binding
+PASS strftime: 303849000 exact C-locale record bytes and guard boundaries
+PASS static strftime: exact output vs musl (303849000 bytes stdout) and archive binding
+PASS synthetic usershell (reference and native ET_EXEC/static PIE only), GNU/BSD SDK and dynamic ELF metadata
+PASS accounts: synthetic passwd/group rows, native layout, bounded output and no host database
+PASS static accounts: exact output vs musl (0 bytes stdout) and archive binding
+PASS sqrt: 161600 exact per-call observations of native bits, MXCSR/x87 flags and owner identity
+PASS static sqrt: exact output vs musl (46 bytes stdout) and archive binding
+PASS trig32: 2432896 exact per-call observations of native bits, MXCSR/x87 flags and owner identity
+PASS static trig32: exact output vs musl (48 bytes stdout) and archive binding
+PASS float32: 2432896 exact per-call observations of native bits, MXCSR/x87 flags and owner identity
+PASS static float32: exact output vs musl (48 bytes stdout) and archive binding
+PASS trig: 2445568 exact per-call observations of native bits, MXCSR/x87 flags and owner identity
+PASS static trig: exact output vs musl (49 bytes stdout) and archive binding
+PASS exp: 257504 exact per-call observations of native bits, MXCSR/x87 flags and owner identity
+PASS static exp: exact output vs musl (45 bytes stdout) and archive binding
+PASS fmod: 240000 exact per-call observations of native bits, MXCSR/x87 flags and owner identity
+PASS static fmod: exact output vs musl (46 bytes stdout) and archive binding
+PASS event descriptors: private epoll/eventfd and timer delivery, short read, close and errno
+PASS static event: exact output vs musl (0 bytes stdout) and archive binding
+PASS static popen: exact output vs musl (76 bytes stdout) and archive binding
+PASS static regex: exact output vs musl (1534 bytes stdout) and archive binding
+PASS static regex_cross: exact output vs musl (63085 bytes stdout) and archive binding
+PASS static tmpfile: exact output vs musl (0 bytes stdout) and archive binding
+PASS wmem: 262852 same-object native signed wide-memory observations
+PASS static wmem: exact output vs musl (36 bytes stdout) and archive binding
+PASS binary64 hex sticky: 960 masked status/control comparisons
+PASS static float_sticky: exact output vs musl (38944 bytes stdout) and archive binding
+PASS static wctype: exact output vs musl (17 bytes stdout) and archive binding
+PASS atan: 84528 exact bits, errno and sticky flags; native interpreter inode ownership
+PASS static atan: exact output vs musl (5494320 bytes stdout) and archive binding
+PASS static pow: exact output vs musl (5200000 bytes stdout) and archive binding
+PASS log: 267744 exact per-call observations of native bits, MXCSR/x87 flags and owner identity
+PASS static log: exact output vs musl (45 bytes stdout) and archive binding
+PASS scaling: 51872 exact bits, errno and sticky flags; native interpreter inode ownership
+PASS native atan oracle: both unmodified pinned libc-test drivers, static and owned interpreter
+PASS static scale: exact output vs musl (1645584 bytes stdout) and archive binding
+PASS termios: native PTY, modes and exhaustive native 16-bit speed input cases
+PASS static termios: exact output vs musl (17 bytes stdout) and archive binding
+PASS local netdb: 20 same-object cases, fixture-only file opens and syscall-denied networking
+PASS numeric netdb: owned interpreter, resolver ABI and strictly offline seccomp profile
+PASS static netdb: exact output vs musl (1945 bytes stdout) and archive binding
+PASS static fsstat: exact output vs musl (27 bytes stdout) and archive binding
+PASS static search: exact output vs musl (0 bytes stdout) and archive binding
+PASS static avl: exact output vs musl (78 bytes stdout) and archive binding
+PASS static random: exact output vs musl (17 bytes stdout) and archive binding
+PASS static legacyip: exact output vs musl (37 bytes stdout) and archive binding
+PASS static iconv: exact output vs musl (17 bytes stdout) and archive binding
+PASS stdio fault injection: malloc, EINTR, short read/write, EOF, ownership and zero progress (read + default readv and buffered flush)
+PASS allocated formatting: 165648 exact output bytes, heap/pipe/stack, embedded nul
+PASS signal delivery: flag roundtrips, alternate stack, four isolated termination controls
+PASS XSI signal legacy wrappers: pinned same object, real pending/restore, C/C++ profile visibility and strong ELF definitions
+PASS tmpfile rollback: private named fallback, preserved errno, descriptors closed
+PASS native exact map cache (pool): mapping policy, zeroing, alignment, realloc, ENOMEM, fork and concurrent live addresses
+PASS both allocator configuration inversions rejected against actual linked members
+PASS TZif: seven pinned zone files, both v1 encodings, default local zone, mktime and malformed fixtures
+PASS TZif: seven pinned zone files, both v1 encodings, default local zone, mktime and malformed fixtures
+PASS IEEE decomposition: 1200000 owned-DSO calls for nextafter, modf and frexp against pinned musl
+PASS IEEE rounding: 969600 owned-DSO calls over four modes, signed zeros, NaNs and saved sticky flags
+PASS IEEE bits: 1024200 exact owned-DSO calls including saved x87 and SSE status
+PASS ctype: C locale EOF and unsigned char, exact result and alias identity
+PASS qsort: independent order, permutation, guard and bsearch checks on two loaders
+PASS independently pinned SDK constants: 4 exact values and int types (musl and velc, C/C++)
+PASS SDK ABI: 121 self-contained C/C++ headers, 1439 native declarations, 5145 records vs musl
+PASS SDK negative: all four independent constant omissions rejected
+PASS input SDK: twelve non-header weak __isoc99 aliases identify each real public scanning implementation
+PASS wide locale SDK: 20 public typed names and 20 strong native aliases with matching addresses in each ELF
+PASS SDK driver: no host headers, CRT, libgcc or libc; single and split builds match musl
+PASS C11/C17 compiler atomics: bounded header, 60,000 multithread operations, no runtime fallback; baseline 16-byte links rejected
+PASS private ptsname implementation: hidden archive entry and weak public alias, each same address
+PASS SDK live layout: 218 records on ET_EXEC, static PIE and owned-interpreter PIE
+PASS owned executable GNU RELRO page-tail compatibility (same C and startup objects, pinned musl comparison)
+PASS owned executable GNU RELRO page-tail compatibility (same C and startup objects, pinned musl comparison)
+PASS owned executable GNU RELRO page-tail compatibility (same C and startup objects, pinned musl comparison)
+PASS executable IE TLS: unchanged upstream static/owned dynamic, native over-alignment, plugin IE refused
+PASS executable IE TLS: unchanged upstream static/owned dynamic, native over-alignment, plugin IE refused
+PASS executable IE TLS: unchanged upstream static/owned dynamic, native over-alignment, plugin IE refused
+PASS dl API: same static object and PIE, 2 plugin profiles, 36 rollbacks/run, native SDK, live maps and RELRO
+PASS own interpreter: 6 byte-identical PIE inputs vs musl, 4 native links, PHDR/dladdr, TLS and RELRO, W^X, 22 rejection cases
+PASS invalid-name miss and missing terminator mutations rejected by name_probe proof
+PASS actual name-at hash seed mutant rejected in the prefix invariant, no emitted object
+PASS real ELF64 symbol wrong field and in-bounds wrong slot rejected before object
+PASS omit-bit: actual proof obligation rejected the mutated owner before object emission
+PASS bypass-module: actual proof obligation rejected the mutated owner before object emission
+PASS ignore-invalid: actual proof obligation rejected the mutated owner before object emission
+PASS budget-overrun: actual proof obligation rejected the mutated owner before object emission
+PASS owned startup filter: small/gnu count=14 dynstr=250, strong hit/following DSO/weak owner/app precedence exact
+PASS owned startup filter: small/both count=14 dynstr=250, strong hit/following DSO/weak owner/app precedence exact
+PASS owned startup filter: indexed/gnu count=160 dynstr=2732, strong hit/following DSO/weak owner/app precedence exact
+PASS owned startup filter: indexed/both count=160 dynstr=2732, strong hit/following DSO/weak owner/app precedence exact
+PASS owned startup filter: budget-fallback/gnu count=160 dynstr=87292, strong hit/following DSO/weak owner/app precedence exact
+PASS owned startup filter: budget-fallback/both count=160 dynstr=87292, strong hit/following DSO/weak owner/app precedence exact
+PASS dl API: same static object and PIE, 2 plugin profiles, 36 rollbacks/run, native SDK, live maps and RELRO
+PASS own interpreter: 6 byte-identical PIE inputs vs musl, 4 native links, PHDR/dladdr, TLS and RELRO, W^X, 22 rejection cases
+PASS dl API: same static object and PIE, 2 plugin profiles, 36 rollbacks/run, native SDK, live maps and RELRO
+PASS own interpreter: 6 byte-identical PIE inputs vs musl, 4 native links, PHDR/dladdr, TLS and RELRO, W^X, 22 rejection cases
+PASS native sibling dependency: same ELF/providers, rollbacks, scoping and exact-origin profile
+PASS native sibling dependency: same ELF/providers, rollbacks, scoping and exact-origin profile
+PASS native sibling dependency: same ELF/providers, rollbacks, scoping and exact-origin profile
+PASS local linear dependencies: 36 paired same-ELF cases, depths 1..8, 2 explicit nine-image refusals
+PASS local linear dependencies: 36 paired same-ELF cases, depths 1..8, 2 explicit nine-image refusals
+PASS local linear dependencies: 36 paired same-ELF cases, depths 1..8, 2 explicit nine-image refusals
+PASS native thread smoke all 5 link/provider modes
+PASS native thread c11 all 5 link/provider modes
+PASS native thread tsd all 5 link/provider modes
+PASS native thread wait all 5 link/provider modes
+PASS native thread once all 5 link/provider modes
+PASS native thread sem all 5 link/provider modes
+PASS native thread file all 5 link/provider modes
+PASS native concurrent mapped TLS and unsupported model rollback
+PASS native thread smoke all 5 link/provider modes
+PASS native thread c11 all 5 link/provider modes
+PASS native thread tsd all 5 link/provider modes
+PASS native thread wait all 5 link/provider modes
+PASS native thread once all 5 link/provider modes
+PASS native thread sem all 5 link/provider modes
+PASS native thread file all 5 link/provider modes
+PASS native concurrent mapped TLS and unsupported model rollback
+PASS native thread smoke all 5 link/provider modes
+PASS native thread c11 all 5 link/provider modes
+PASS native thread tsd all 5 link/provider modes
+PASS native thread wait all 5 link/provider modes
+PASS native thread once all 5 link/provider modes
+PASS native thread sem all 5 link/provider modes
+PASS native thread file all 5 link/provider modes
+PASS native concurrent mapped TLS and unsupported model rollback
+PASS upstream strict core velc
+PASS upstream strict expanded velc
+PASS upstream strict functions velc
+PASS upstream strict core sse2
+PASS upstream strict expanded sse2
+PASS upstream strict functions sse2
+PASS upstream strict core avx2
+PASS upstream strict expanded avx2
+PASS upstream strict functions avx2
+PASS early binary80 underflow: 1280 pinned exact; 8704 excluded from the pinned parity claim
+PASS early binary80 underflow scope and min-normal operand mutations rejected before object
+PASS early decimal full-PC requires all exception masks
+PASS scoped early binary80 decimal: 6336 pinned exact (2112 full-PC, 4224 reduced-PC), 38240 excluded
+PASS scoped early binary80 hex: 4992 pinned exact (1664 full-PC, 3328 reduced-PC), 39552 excluded
+PASS early hex80 lexical cutoff and radix step mutants rejected before object
+PASS early hex80 hardware scope rejects reserved precision
+PASS misplaced lexical fraction increment rejected before object
+PASS omitted retained and doubled discarded digit increments rejected before object
+PASS deeper exponent and wrong divisor mutations rejected before object
+PASS wide divisor binary80: 1536 pinned exact; 3168 excluded from the pinned parity claim
+PASS wide binary80 scope and true divisor mutations rejected before object
+PASS zero/one-bit binary80: 1152 pinned exact (768 original, 384 newly admitted); 3840 excluded from the pinned parity claim
+PASS zero/one-bit binary80 scope and exact extended divisor mutations rejected before object
+PASS actual floating staged-rounding mutation rejected; no emitted object
+Verus scan: verified=42 errors=0
+Verus strtod: verified=229 errors=0
+PASS native SQLite 3.50.4 default amalgamation: same SDK objects on pinned musl, static and owned interpreter
+PASS stock SQLite index workload: 160000 rows, 16 commits, 5000 probes, 97 groups; exact independent result static and same PIE
+PASS original SQLite CLI 3.50.4: six exact private invocations and byte-identical dumps/databases across four native linkages
+PASS BusyBox 1.37.0 echo: 9 cases, identical objects, status/stdout/stderr, direct static ld and missing-runtime control
+PASS BusyBox 1.37.0 cat,echo,false,true: 18 cases, identical objects, status/stdout/stderr, direct static ld and missing-runtime control
+PASS BusyBox 1.37.0 basename,cat,cut,dirname,echo,false,fold,head,pwd,readlink,realpath,sleep,sort,tail,tee,tr,true,uniq,wc: 56 cases, identical objects, status/stdout/stderr, direct static ld and missing-runtime control
+PASS BusyBox 1.37.0 ascii,base32,base64,basename,bunzip2,bzcat,bzip2,cat,chmod,cksum,clear,cmp,comm,cp,cut,dd,dirname,dos2unix,du,echo,expand,factor,false,fold,gunzip,gzip,head,hexdump,link,ln,lzma,md5sum,mkdir,mkfifo,mv,nl,od,paste,printenv,pwd,readlink,realpath,rev,rm,rmdir,sha1sum,sha256sum,sha512sum,sleep,sort,split,strings,sum,tac,tail,tee,touch,tr,true,truncate,tsort,uname,unexpand,uniq,unix2dos,unlink,unlzma,unxz,usleep,wc,which,xxd,xz,zcat: 156 cases, identical objects, status/stdout/stderr, direct static ld and missing-runtime control
+PASS dynamic BusyBox 1.37.0: 4 applets, 18 cases, identical ELF
+PASS dynamic BusyBox 1.37.0: 74 applets, 156 cases, identical ELF
+PASS dynamic BusyBox 1.37.0: 74 applets, 156 cases, identical ELF
+PASS dynamic wide 115 build, four selected rows and exact mapped runtime ownership
+PASS Rust std hello: one fat-LTO object, exact static runtime owners and result
+PASS Rust std workload: one fat-LTO object, exact static runtime owners and result
+PASS Rust std process: one fat-LTO object, exact static runtime owners and result
+PASS original BusyBox awk: 28 structured stdin comparisons on the same 115-applet static pair
+PASS C++20 bounded ABI: 180 native fixture rows, three linkages, constructor and destructor verified
+PASS zlib startup relay: 15 unchanged core objects, two actual sibling DSOs and exact device/inode ownership of both levels
+PASS zlib 1.3.1: 17 unchanged SDK objects, eight example lines and 12 streaming rows across six native runs including actual startup libz.so.1; 10 matched levels in the actual runtime-loaded DSO
+PASS original bzip2 1.0.8: eight stock SDK objects, four native linkages, exact streams/files, integrity and metadata
+PASS Lua 5.4.7: 30 unmodified production objects; original goto.lua/pm.lua, table/I/O/OS, embedded VM, GC, coroutine, bytecode and UTF-8 exact across static and same PIE
+PASS original Lua CLI: 33 untouched interpreter/core/library objects, six upstream programs, stdin/version/math and owned dlopen; 38 exact observations
+PASS stock SQLite and zlib as two real startup DSOs: both DT_NEEDED orders, same PIE, inode-checked implementations, 48 compressed database blobs and exact 393216 decoded bytes
+PASS original SQLite/zlib as indirect sibling dependencies: real two-edge relay DSO in both link orders, same ELF inode identities and complete data roundtrip
+PASS RTLD_LOCAL runtime SQLite/zlib: same unmodified stock SDK objects loaded behind a two-edge plugin, both dependency orders, 48 compressed database blobs with exact CRC and library owners
+PASS GNU Make recursive -j2: real shared pipe descriptors, overlapping child goals, fresh subgoal and failed-target deletion; same SDK objects on two static providers and identical PIE
+PASS GNU Make 4.4.1: exact cached source, 34 native SDK objects, shell-free dry-run and allowlisted real child in both linkages
+PASS original BusyBox diff/cmp: 11 cases × musl/velc static and owned PIE

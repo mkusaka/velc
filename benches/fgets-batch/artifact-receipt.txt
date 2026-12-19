@@ -1,0 +1,7 @@
+3dd40f014dc7dbdf4310afccdadb46abbd501df6fc340042fdcc5a3a0a07475d  matrix.o
+1b255775ebbe11191a4327420312407a2fbff96772c16058f54975d8bd3b4d54  baseline-libvelc.a
+320054a89136129271aac16f486a26c796066dc125c9df306517ef41c7f0fb82  candidate-libvelc.a
+c9fec8b16716f16a11c2e757edbc0cfd1ee5bbd132141f68d2f960781662627d  pinned-musl-libc.a
+x86_64-linux-gnu-gcc-14 (Debian 14.2.0-19) 14.2.0
+glibc 2.41
+AMD EPYC 9V74 80-Core Processor

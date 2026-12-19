@@ -1,0 +1,15 @@
+/* Independent test entry, not the runtime CRT. No system startup files or libc. */
+.text
+.globl _start
+.type _start, @function
+_start:
+    xor %ebp, %ebp
+    and $-16, %rsp
+    call check
+    mov %eax, %edi
+    mov $231, %eax
+    syscall
+    ud2
+.size _start, .-_start
+.section .note.GNU-stack,"",@progbits
+

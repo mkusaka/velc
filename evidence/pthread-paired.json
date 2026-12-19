@@ -1,0 +1,33 @@
+{
+  "suites": {
+    "pdefault": {
+      "source": "4ef39780b4a3a99f3dc2cb4003fae239807dc3fbf751921631a4fe8ef93bf592",
+      "c_object": "01231c08f4d6c4f0b6eb4dbf9bcf4feffdd0a0ec72945d2ef6453dcd0a6174fd",
+      "pie": "a159ff2957bcdc76a49a1a525bd6d41864a0f1c4ae06d196c84f6cd524583f9d",
+      "results": {
+        "musl-static": 70,
+        "musl-owned": 70,
+        "velc-static": 70,
+        "velc-owned": 70
+      },
+      "gnu_stack_bytes": 196608,
+      "shared_fixture": null
+    },
+    "pshared-barrier": {
+      "source": "bae0da4e361f7d37fb5a0a607304a7ad99acf5381e3cda98e4af69073b735c4f",
+      "c_object": "61a698f296ca9d1f3979ab5aa51ae8e300da50c42f558ffb53a1dc5f7ee5e71a",
+      "pie": "31ea8a7e457d81ee47305eb6e7c91dc8fae7081f5734a10d0e15176238513372",
+      "results": {
+        "musl-static": 71,
+        "musl-owned": 71,
+        "velc-static": 71,
+        "velc-owned": 71
+      },
+      "gnu_stack_bytes": null,
+      "shared_fixture": "single private memfd, distinct virtual mappings, local fork"
+    }
+  },
+  "archive": "a57dbce34d1e5b8db66f8eb6bec6e3fd56768d43465c80df714e4c44580bb87f",
+  "interpreter": "697de853abdc77ac1823725b3243437f5f16b789da37dc727d5cad8f03bbab84",
+  "musl_interpreter": "9a8e3c019e7aeec51987a04ff487707bbe05cda63b3bfbe7d3733c43d8a30ceb"
+}

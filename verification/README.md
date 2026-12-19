@@ -1,0 +1,224 @@
+# Assurance and evidence
+
+[The machine-readable ledger](../evidence/proof-ledger.json) lists each
+exported name, symbol surfaces, the properties checked in the executing
+code, participating Verus declarations, the boundary and the next specific
+proof to write. A **checked-logic** label is not an end-to-end C function
+proof. Some names only participate in a small checked decision, and a
+labelled symbol may be a weak alias. **Unverified** means no machine-checked
+logic is claimed for that entry, even when a neighboring routine is verified.
+
+## What is actually built
+
+The [reviewed no_std modules](components.py) are separately compiled by Verus and rustc, with
+the same optimization flags, language edition and proc-macro erasure. Each
+must match byte for byte. Only Verus-emitted objects are packaged in the
+archive. The build extracts each member again and compares the resulting
+bytes. The hosted comparison DSO uses only the PIC core. The dynamic
+interpreter links the same archive, its own independently verified loader
+object and an assembly entry. The link map must identify each member.
+`crt1.o`, `rcrt1.o` and `Scrt1.o` are separately assembled program entries.
+No host libc is linked into these candidate outputs.
+
+The checks require the pinned verifier, complete verification runs,
+nonzero verified units and required declarations. Verus counts verification
+units, **not** verified API names. Whole-crate mode does not prove ordinary
+Rust outside participating blocks. The proof ledger cites the participating
+code explicitly. Build modes exercise the default dispatch, an AVX2 ceiling,
+and SSE2-only with the direct allocator. A ceiling cannot force unsupported
+instructions to run on a host. Within a single matrix run, a private stage
+shares the non-ISA-specific verifier artifacts. The PIC core is reverified
+for each target, and the direct allocator is verified separately. The
+checkpoint compares shared object bytes across all target directories and
+checks the per-target archive members. No previous build is used as a
+substitute for current proofs.
+
+## What is proved, and conditional on what
+
+* Transfer algorithms model byte values, initialization and pointer
+  metadata. On a valid C-to-image association, the window, direction,
+  snapshot and frame lemmas cover overlapping moves, disjoint copies, fills
+  and exact unsigned comparison. Verified ABI adapters check control and
+  result selection. The proof of an abstract write in the adapter is not a
+  theorem that an arbitrary real C object was updated. The raw bridge,
+  instruction semantics, all C validity and aliasing obligations, and the
+  platform capability check remain trusted.
+* String proofs cover length, scans, bitmap membership, ordered comparison,
+  version numbers, bounded copying, padding, concatenation, pointer selection,
+  token delimiters and continuation slots. For the iterative constant-space
+  [Two-Way matcher](../crates/velc-string/src/verified_find.rs), candidate
+  suffix elimination is checked in both alphabet orders, the selected
+  period and the safety of each forward jump are proved, and the result is
+  the earliest occurrence or no occurrence. Binary windows treat NUL as
+  data. String views end at the first NUL. No asymptotic wall-clock or
+  machine-level instruction count theorem is claimed.
+* The [static parser](../crates/velc-intparse/README.md) proves key prefix,
+  digit-span, range and result properties. The caller supplies valid strings
+  and optional end slots. Raw loads, TLS stores and foreign layout are
+  trusted. The alias ABI is checked separately.
+* The [allocator](../crates/velc-alloc/README.md) checks class routing, slot
+  issuance and release, disjoint alignment, envelope arithmetic and
+  transactional resize under a tracked abstract live-block model. It
+  assumes valid metadata, lock exclusivity and exact live pointers; no
+  proof of complete raw heap ownership is claimed.
+* [Runtime checks](../crates/velc-rt/src/README.md) include auxiliary-vector
+  state, startup and TLS placement checks and error decoding. They do not
+  prove kernel behavior, FS register setup, assembly or asynchronous effects.
+  [Stream checks](../crates/velc-stdio/README.md) include output arithmetic,
+  digits, mode and line bounds, flag and length scanning, GP cursors,
+  retry progress, EOF/error and allocation/publication plans. This is
+  not a complete format grammar, FILE lifetime or variadic ABI theorem.
+* The Linux-specific checks cover selected memory, path, descriptor,
+  signal flag and kernel result decisions. Static C differential tests
+  additionally exercise actual mappings, signal handlers and termination.
+  Directory state checks include initialization, entry advancement, close,
+  failed seek and rewind. Signal mask predicates account for reserved IDs;
+  timing checks cover fractional alarm/time conversions, not their delivery.
+  They do not prove syscall behavior or concurrent process properties.
+* The initial-thread environment logic verifies the first matching index,
+  stable compaction over duplicates, slot replacement and terminated append.
+  The model relies on readable C storage, live borrowed entries and the
+  kernel/allocation boundary. Injected allocation failures and guard-adjacent
+  entries are separate native tests. No concurrent mutation is supported.
+* Path leaf checks cover basename/dirname scans and bounded duplication
+  decisions, subject to the C storage and allocation contracts. A guard-page
+  test separately checks bounded strndup on input without a terminator.
+
+## Review discipline
+
+The review gate pins **whole input files**, including all trusted
+implementations and their contracts, raw assembly, target/configuration
+scripts, memory and syscall profiles, toolchain pins, proof scripts and ABI
+inventory. It also checks the approved linker-only attributes and opaque
+type marker. A changed unreviewed body under an unchanged function name
+must fail. The fingerprints are a review tripwire, not a signature or a
+defense against an authorized committer who changes both the code and the
+pins. Inspect both diffs before accepting a new snapshot.
+
+After intentionally editing a pinned file, generate a candidate manifest
+with `python3 verification/boundary.py --preview > review-candidate.json`,
+compare with `verification/reviewed.json`, and inspect the actual source and
+profile changes. Replace the reviewed file only after that review. The
+normal build never updates it automatically. Run `make check` and, in a
+Git checkout, `make evidence` before sharing a new milestone.
+
+`verification/negative.sh` checks isolated changes to a trusted postcondition,
+a verifier-skip marker, CPU profile and raw move instruction. The ledger
+also tests a missing anchor against an otherwise complete report. The
+actual verifier mutations target substring matching, copy return, early
+reallocation retirement, privilege handling, GP advancement, reserved
+signals, static PIE relocation, dynamic relocation and jump return normalization. Each must fail before object emission.
+These tests do not imply that every possible misuse of a verifier is caught.
+
+The trusted computing base includes the verifier and its libraries, Rust/LLVM,
+assembler and linker, CPU, machine ABI and kernel; foreign memory must remain
+valid, stable and appropriately non-overlapping. No concurrent conflicting
+access, MMIO, invalid pointers or misuse of the allocation family is in scope.
+Guard pages, exact results, library ownership, ELF link maps and benchmark
+controls remain empirical checks independent from deductive verification.
+
+### Byte classification, ordering and directory records
+
+`make leaves` checks C-locale ctype for EOF and all unsigned byte values;
+the numeric predicates themselves participate in verification. The public
+weak locale variants share their checked implementation address with a strong
+entry point. Heap and insertion sort, reverse/monotone input paths, the
+bijection of input records, sorted rank sequence and binary-search
+completeness under consistent comparator signs are checked; the harness
+checks permutations and ordering independently (no assumed order for ties).
+Callbacks, callers' comparator consistency and the physical word exchange are
+external. The directory parser separately checks record sizes, terminated
+names and cursor bounds before exposing a directory entry. The adapter
+forming a slice over kernel writes and directory object ownership remain
+outside this proof. A test-only parser adapter checks both sides of a guarded
+buffer and malformed lengths without exporting it in a production object.
+
+### Additional linked boundaries
+
+- Static PIE: the plan checks ELF segment geometry, dynamic table restrictions,
+  RELA target windows, modular bias calculation and RELRO protection bounds.
+  The kernel mapping, bootstrap assembly, foreign reads and writes and actual
+  page permissions are not axioms of a whole-image proof. Independent probes
+  inspect the live mappings of a controlled process and reject altered
+  metadata. See the [profile](../crates/velc-pie/README.md).
+- Nonlocal jump: checked normalization and signal-mask selection do not prove
+  preservation of saved registers by assembly. Both guarded buffer edges,
+  actual handlers and saved signal masks are exercised with a C fixture.
+- IEEE binary32/64: bit decisions and rounding-control plans are checked
+  separately from transport through floating registers and CPU status flags.
+  Next-value lattice steps, significand normalization and decomposition
+  plans participate in the checked code. Pointer writes remain trusted.
+  Test evidence is for masked traps and ordinary denormal handling. It does
+  not extend to general long double, DAZ/FTZ or all floating environments.
+- Time: Gregorian normalization and signed calendar arithmetic are checked;
+  bounded [TZif and POSIX rules](../crates/velc-timezone/README.md) add
+  file layout, strict transition order, lookup progress and mktime offset
+  selection. Seven pinned regions and the read-only local setting exercise
+  the actual I/O path. File contents, the kernel and publication are trusted;
+  leap tables are not supported.
+- [Narrow string scanning](../crates/velc-scan/README.md) proves digit
+  span and overflow arithmetic, not complete grammar, ABI or write effects.
+  The allocator checks nominal-size header offsets, conditional on valid
+  caller ownership and an honest raw metadata read.
+- Socket message checks cover ancillary advancement, batch bounds and error
+  classification. Ancillary storage, descriptor ownership and syscall
+  behavior are tested with local socket pairs, not machine-verified.
+- Temporary-file creation uses the kernel entropy source, exclusive named
+  creation and a bounded collision loop. The one explicit
+  `exec_allows_no_decreases_clause` marker is restricted to
+  `velc-temp/src/entropy.rs::gather`: the kernel may interrupt indefinitely.
+  Verified byte-window and success-count contracts remain mandatory. Raw
+  writes, entropy quality, kernel guarantees, provenance and eventual
+  progress are not machine-verified. No predictable seed is used on denial.
+
+### Dynamic application assurance
+
+The [owned interpreter](../crates/velc-loader/README.md) is not the
+shared library used by the benchmark harness. Its machine-checked logic
+includes table geometry, equality of bounded names over immutable byte
+observations, eager relocation arithmetic, GNU-only input boundaries, COPY object
+windows and data-slot decisions, writable target windows and
+hook dispatch bounds. `_dlstart` is assembly: its ledger entries refer to
+the checked code it calls, not to assembly semantics. The kernel, linker
+output, in-memory metadata, global plan publication and FFI retain explicit
+trust boundaries. The tests switch an isolated interpreter path between
+the oracle and candidate; they do not change the system interpreter.
+
+
+### Additional bounded domains
+
+- C and C.UTF-8 conversions verify encoding equations, character-state
+  transitions, width and category decisions. The 9,892,625-case oracle
+  comparison also exercises unsupported and split sequences. C pointers,
+  raw output, static state and process locale publication remain trusted.
+  Wide search proofs cover modeled first/last and substring selection;
+  physical pointer results and the write frame are separate obligations.
+- The binary64 formatting path has a verified argument cursor and selected
+  rounding/limb arithmetic. Snapshot, restore and effect of x87/MXCSR
+  hardware are not proved. The floating environment test covers 393,216
+  observations on masked exceptions, not exotic trap modes.
+- Signal waits and fork, exec and wait use real syscalls. The proof scope
+  is error, numeric argument and result decisions. The process fixture
+  forks and executes itself only. It does not verify multithreaded fork,
+  cancellation, general callback behavior or a kernel process model.
+
+
+### Scoped component and thread-attribute assurance
+
+The runtime-built shared object and the hosted leaf DSO have different
+roles. The former's dynamic API has separate checked routes for one-shot
+errors, request status, address windows, bounded symbol names, explicit
+plugin paths, descriptor capacity and sticky promotion. Verified file
+geometry and the replacement loop prove no page replacement request is
+outside the designated reservation. `mapping::replace` and `zero_tail`
+are explicit physical effects. No proof of the actual VM, descriptor
+identity, lifetime of mappings, C callback behavior, concurrency or complete
+linker semantics follows. A second dlerror() mutant is required to fail.
+
+The PATH-search test self-execs only its own binary. Header and runtime tests
+cover LP64 thread, mutex, condition and barrier attribute storage (not the
+creation of threads), including custom and capped main GNU_STACK sizes.
+Built-in locale tests cover selection independently of the global setting.
+See the per-symbol ledger before relying on any property.
+
+Native entry ownership is measured separately from the proof witness. Each proof-ledger row includes all ELF archive members defining that public name, the interpreter input actually selected by the linker, and the crates of the checked logic cited by the row. An independent read of the final interpreter dynamic symbols must agree with the link-map entry's address, its containing input section and the original type, size, binding and visibility. Entry assembly can have no checked-object owner. This distinction is intentional: a verified object may contain raw instructions or unverified code, and neither co-residence nor an equal address proves any transitive call or complete C contract. Hosted fnmatch's trampoline is not evidence for the native locale matcher.

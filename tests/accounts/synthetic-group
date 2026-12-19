@@ -1,0 +1,4 @@
+bad:x:N:
+velc-users:x:4321:velc-alpha,,velc-beta
+velc-other:x:4322:velc-alpha
+velc-empty:x:4323:

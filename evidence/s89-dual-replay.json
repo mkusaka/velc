@@ -1,0 +1,30 @@
+{
+  "plan_sha256": "0d1a8fcab3fb6ef4de4772be8121c0996470e3cc1b14c9a4e6cb52bcfa57520e",
+  "post_replay_operative_changes": [],
+  "runs": {
+    "canonical": {
+      "execution": "one uninterrupted original make check applications; standard observer from same frozen sources",
+      "full_exit": 0,
+      "materialization": "fresh Git checkout",
+      "ordered_recipes": 547,
+      "qualification_log_sha256": "22a928ec1aea1caa18c9b27b9d94f7ca05e66e2d63c8c1442276f9a8e00902e3",
+      "qualifier_exit": 0,
+      "raw_log_sha256": "174ced3e0f07d14f39d1b6adefb4aad887c7d440ee3f36b2b76a3b54ebe633f0",
+      "start_utc": "2026-12-18T11:16:10Z"
+    },
+    "independent": {
+      "execution": "one uninterrupted original make check applications; standard observer from same frozen sources",
+      "full_exit": 0,
+      "materialization": "separate Git archive extraction with own index; no compiled outputs",
+      "ordered_recipes": 547,
+      "qualification_log_sha256": "22a928ec1aea1caa18c9b27b9d94f7ca05e66e2d63c8c1442276f9a8e00902e3",
+      "qualifier_exit": 0,
+      "raw_log_sha256": "7967fcde0e28c8abdbcffc853716720fb8fbb11097a59c9893ce76f71fbc7c64",
+      "start_utc": "2026-12-18T12:21:59Z"
+    }
+  },
+  "scope": "Two fresh original native runs plus artifact/proof-verdict equality. Not complete libc ABI, proof of all behavior, nor a global performance claim.",
+  "source_commit": "7dd09ab0e3e4d3e52a1d39d04e3716157e276452",
+  "source_tree": "ccd7bcc7cfb45fb35458ff4c7147463e5680530a",
+  "standard_observer_sha256": "7365cb34d969c93a0bd2bf2a9a5890641741045db0f4a94345d1fc68add3f6a3"
+}

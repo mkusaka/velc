@@ -1,0 +1,6 @@
+# Native process exit registrations
+The normal and 32-slot quick callback registries are distinct, serialized under a futex-backed gate. Ordinary fork acquires it in a common order and releases it in both parent and child. Every callback is popped under the gate and is invoked after unlocking, so callbacks can register new callbacks. `quick_exit` never calls the ELF destructors or stdio cleanup. Normal `exit` calls the optional real stdio termination hook only after all ordinary callbacks and ELF destructors return. A weak hidden no-op default permits programs that do not link any stdio.
+
+The same C object runs in both static links and an identical PIE with each owned interpreter. The six controlled processes exercise interleaved ordinary registration, a worker registering while an ordinary callback runs, quick-list capacity, inherited registrations, reentrant push/restart and termination statuses. The quick test uses explicitly buffered stdout, so immediate writes cannot mask an unwanted flush.
+
+Verus checks the actual slot bound, pop step and wake-state decision and an abstract LIFO law, in addition to the ordinary expandable-registry transitions. Raw storage, callback ABI/effects, compiler/OS memory order and futex progress are trusted boundaries. Concurrent competing termination and async-signal-safe access to these APIs are not guaranteed.

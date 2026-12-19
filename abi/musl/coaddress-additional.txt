@@ -1,0 +1,2 @@
+# No extra same-address pairs are permitted among admitted pinned dynamic symbols.
+# Absence of an alias mismatch is not full ABI or semantic coverage.

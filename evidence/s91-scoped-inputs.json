@@ -1,0 +1,74 @@
+{
+  "full_compatibility": false,
+  "full_qualification": false,
+  "prior_unqualified_S90": {
+    "end": "fixed musl multibyte stdout write failure (fixture exit 19); the exact errno was not recorded",
+    "frozen_commit": "5a01b7746fbcf6c6bbc98ae482d132852beebc65",
+    "full_exit": 2,
+    "independent_run": false,
+    "qualification": false,
+    "raw_log_sha256": "3efaedd7b28679b00a6c6946f022a39b8ecb18de415b09b044f177c60c7f9124",
+    "started_recipes": 443
+  },
+  "production_ready": false,
+  "scope": "Scoped validation of the candidate before either full replay. No product readiness, complete ABI or full-function proof claimed.",
+  "scoped_replays": {
+    "checked_logic_names": 1361,
+    "dynamic_defined": 1557,
+    "dynamic_reference_defined": 1650,
+    "proof_note": "Every recorded owner verdict is from actual scoped builds. Checked-logic is not whole-function proof. Only the next full build qualifies all owners and profiles.",
+    "static_defined": 1561,
+    "static_four_large_streams": {
+      "civil": {
+        "expected_exit": 31,
+        "module": "civil",
+        "musl": 31,
+        "stderr_bytes": 0,
+        "stdout_bytes": 149587849,
+        "stdout_sha256": "0e4a2e23df1a7ba35526742c8e68907a2f46026eb76dd4778a728983a627deca",
+        "stdout_tail_hex": "633438373138300a",
+        "velc": 31
+      },
+      "mb": {
+        "expected_exit": 0,
+        "module": "mb",
+        "musl": 0,
+        "stderr_bytes": 0,
+        "stdout_bytes": 334425240,
+        "stdout_sha256": "a3bbcd19a614a0367a324200fa983437e1bc4356e6b8aa55fc4bfc15d0fa7bdf",
+        "stdout_tail_hex": "11f3960000000000",
+        "velc": 0
+      },
+      "strftime": {
+        "expected_exit": 40,
+        "module": "strftime",
+        "musl": 40,
+        "stderr_bytes": 0,
+        "stdout_bytes": 303849000,
+        "stdout_sha256": "a2a4d109bfb764d988c8321e65a380996149403f6be64f44392017c93735555c",
+        "stdout_tail_hex": "303030303030009b",
+        "velc": 40
+      },
+      "timezone": {
+        "expected_exit": 32,
+        "module": "timezone",
+        "musl": 32,
+        "stderr_bytes": 0,
+        "stdout_bytes": 75715680,
+        "stdout_sha256": "7fa5ba385637711228f774bb4e4dde9361f9a0aa097b220f78bbf94cfef68706",
+        "stdout_tail_hex": "0000000000000000",
+        "velc": 32
+      }
+    },
+    "static_reference_defined": 1666,
+    "unverified_names": 201
+  },
+  "startup_counter_scope": {
+    "dsos_seen": 691,
+    "negative_early_skips": 137,
+    "old_path_hits": 454,
+    "old_path_visits": 554,
+    "phase": "actual DSO scopes; not app scope, SysV or previous shadow estimates"
+  },
+  "startup_performance_scope": "two seeds on a precursor with the same loader object and code. 8,100 timed processes; large SQLite+zlib only improves. Small and eight-DSO cases not ranked. Not the full combined S91 executable or a universal speed claim."
+}

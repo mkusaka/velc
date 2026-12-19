@@ -1,0 +1,4972 @@
+{
+  "archive_member_instances": 1349,
+  "candidate_archive_sha256": "bb6ed2d1e09ad99d737a25bfe58e41dd4590b0517741b979697fdb0576bee978",
+  "families": {
+    "aio": {
+      "dynamic": 8,
+      "static": 8
+    },
+    "complex": {
+      "dynamic": 47,
+      "static": 47
+    },
+    "crypt": {
+      "dynamic": 4,
+      "static": 9
+    },
+    "env": {
+      "dynamic": 2,
+      "static": 3
+    },
+    "exit": {
+      "dynamic": 1,
+      "static": 1
+    },
+    "internal": {
+      "dynamic": 0,
+      "static": 1
+    },
+    "legacy": {
+      "dynamic": 24,
+      "static": 24
+    },
+    "linux": {
+      "dynamic": 43,
+      "static": 43
+    },
+    "locale": {
+      "dynamic": 0,
+      "static": 2
+    },
+    "math": {
+      "dynamic": 65,
+      "static": 65
+    },
+    "misc": {
+      "dynamic": 18,
+      "static": 18
+    },
+    "mman": {
+      "dynamic": 2,
+      "static": 2
+    },
+    "mq": {
+      "dynamic": 1,
+      "static": 1
+    },
+    "multiple verified families": {
+      "dynamic": 0,
+      "static": 3
+    },
+    "network": {
+      "dynamic": 43,
+      "static": 44
+    },
+    "not in verified reference static members": {
+      "dynamic": 4,
+      "static": 0
+    },
+    "passwd": {
+      "dynamic": 11,
+      "static": 11
+    },
+    "sched": {
+      "dynamic": 6,
+      "static": 6
+    },
+    "signal": {
+      "dynamic": 9,
+      "static": 9
+    },
+    "stat": {
+      "dynamic": 7,
+      "static": 7
+    },
+    "stdio": {
+      "dynamic": 3,
+      "static": 4
+    },
+    "stdlib": {
+      "dynamic": 3,
+      "static": 3
+    },
+    "temp": {
+      "dynamic": 1,
+      "static": 1
+    },
+    "thread": {
+      "dynamic": 10,
+      "static": 16
+    },
+    "time": {
+      "dynamic": 3,
+      "static": 5
+    },
+    "unistd": {
+      "dynamic": 11,
+      "static": 11
+    }
+  },
+  "matched_archive_member_instances": 1349,
+  "names": {
+    "___environ": {
+      "family": "env",
+      "objects": [
+        {
+          "family": "env",
+          "member": "__environ.lo",
+          "sha256": "f17d5b726dc42268ee04685389d163a59a0c53f8c7da6127acda79e103017689"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "__acquire_ptc": {
+      "family": "thread",
+      "objects": [
+        {
+          "family": "thread",
+          "member": "lock_ptc.lo",
+          "sha256": "c0cb59711eb4497dccdca0190e56821bc0e3f351dc0b942dc0afe974a83e5628"
+        },
+        {
+          "family": "thread",
+          "member": "pthread_create.lo",
+          "sha256": "384b23dda40a4a8bb86480e11a1888d8b82a09d838a5e84fb1d6d0d0ff4e9225"
+        }
+      ],
+      "surfaces": [
+        "static"
+      ]
+    },
+    "__aio_atfork": {
+      "family": "multiple verified families",
+      "objects": [
+        {
+          "family": "aio",
+          "member": "aio.lo",
+          "sha256": "ede9bfdf7f0c075cabb347839502fe27ef8dae8956fc1289ac7378816c28fc87"
+        },
+        {
+          "family": "process",
+          "member": "_Fork.lo",
+          "sha256": "5df6fffaf572fbebbbf5d666fcf5241335cd334acaeac3eb3ec86e1c72bcea25"
+        },
+        {
+          "family": "process",
+          "member": "fork.lo",
+          "sha256": "cd7b94b8905587dab36f93a7d885595fbf825afafe7bca7a121dde09c90da25c"
+        }
+      ],
+      "surfaces": [
+        "static"
+      ]
+    },
+    "__crypt_blowfish": {
+      "family": "crypt",
+      "objects": [
+        {
+          "family": "crypt",
+          "member": "crypt_blowfish.lo",
+          "sha256": "06a42a154bc875b9f5ff6c9b0656e958e32a85d28a3326b1d70c5b9afb40dd6f"
+        }
+      ],
+      "surfaces": [
+        "static"
+      ]
+    },
+    "__crypt_des": {
+      "family": "crypt",
+      "objects": [
+        {
+          "family": "crypt",
+          "member": "crypt_des.lo",
+          "sha256": "3c90e71abef4ac92a55826398c475b83719e067db916c131a53ed28248687175"
+        }
+      ],
+      "surfaces": [
+        "static"
+      ]
+    },
+    "__crypt_md5": {
+      "family": "crypt",
+      "objects": [
+        {
+          "family": "crypt",
+          "member": "crypt_md5.lo",
+          "sha256": "3f3fdb3f6245ea7ae140995c212cf4efa87e34707c5851064115aa1500a56555"
+        }
+      ],
+      "surfaces": [
+        "static"
+      ]
+    },
+    "__crypt_sha256": {
+      "family": "crypt",
+      "objects": [
+        {
+          "family": "crypt",
+          "member": "crypt_sha256.lo",
+          "sha256": "349862e7424bd0731a12476e78cd71347d58fe232bb277de272355a65ecf5f95"
+        }
+      ],
+      "surfaces": [
+        "static"
+      ]
+    },
+    "__crypt_sha512": {
+      "family": "crypt",
+      "objects": [
+        {
+          "family": "crypt",
+          "member": "crypt_sha512.lo",
+          "sha256": "731463a6e89f7718955bd2a9f7783efd3fca3a82b52d9aac7be27b482da0674a"
+        }
+      ],
+      "surfaces": [
+        "static"
+      ]
+    },
+    "__dls2b": {
+      "family": "not in verified reference static members",
+      "objects": [],
+      "surfaces": [
+        "dynamic"
+      ]
+    },
+    "__dls3": {
+      "family": "not in verified reference static members",
+      "objects": [],
+      "surfaces": [
+        "dynamic"
+      ]
+    },
+    "__fmodeflags": {
+      "family": "stdio",
+      "objects": [
+        {
+          "family": "stdio",
+          "member": "__fmodeflags.lo",
+          "sha256": "2b8bf89751d80d78f8e782d14a9b3c4a5650d19802c5ef663dec8562d1f4f7b4"
+        }
+      ],
+      "surfaces": [
+        "static"
+      ]
+    },
+    "__fxstat": {
+      "family": "stat",
+      "objects": [
+        {
+          "family": "stat",
+          "member": "__xstat.lo",
+          "sha256": "4deee8ac2f5b5032e3abeb54f8575303c03280217eac320237d3634fc2769bd4"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "__fxstatat": {
+      "family": "stat",
+      "objects": [
+        {
+          "family": "stat",
+          "member": "__xstat.lo",
+          "sha256": "4deee8ac2f5b5032e3abeb54f8575303c03280217eac320237d3634fc2769bd4"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "__gettextdomain": {
+      "family": "locale",
+      "objects": [
+        {
+          "family": "locale",
+          "member": "dcngettext.lo",
+          "sha256": "e0080da8718897bd473fa64ec6fbb3d6a2834be78c51940d77c1e32538442e13"
+        },
+        {
+          "family": "locale",
+          "member": "textdomain.lo",
+          "sha256": "ba4437e0d4503095656abd82889bbb67d78e6eb38fd3bd5ee62fec118e50f49c"
+        }
+      ],
+      "surfaces": [
+        "static"
+      ]
+    },
+    "__h_errno_location": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "h_errno.lo",
+          "sha256": "a020e86b83e1f0ec9b574600c7cd23a767d960fdf3b1cd5be0ba9d704038a53b"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "__inhibit_ptc": {
+      "family": "thread",
+      "objects": [
+        {
+          "family": "thread",
+          "member": "lock_ptc.lo",
+          "sha256": "c0cb59711eb4497dccdca0190e56821bc0e3f351dc0b942dc0afe974a83e5628"
+        }
+      ],
+      "surfaces": [
+        "static"
+      ]
+    },
+    "__intscan": {
+      "family": "internal",
+      "objects": [
+        {
+          "family": "internal",
+          "member": "intscan.lo",
+          "sha256": "25ffee891276a7748546dc881f28c1a07d2548f1f6c2850d3bf48a12efe8ee69"
+        }
+      ],
+      "surfaces": [
+        "static"
+      ]
+    },
+    "__lgammal_r": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "lgammal.lo",
+          "sha256": "c4a1ed067f9998f09d52ea3fc1aa5dbc295dac6c87497971543a606fe7b540c7"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "__libc_start_main": {
+      "family": "env",
+      "objects": [
+        {
+          "family": "env",
+          "member": "__libc_start_main.lo",
+          "sha256": "1680bb85b05d2edd6c08690bf6ff22946447c19f57200bdd2737a900a5117986"
+        }
+      ],
+      "surfaces": [
+        "static"
+      ]
+    },
+    "__lock": {
+      "family": "thread",
+      "objects": [
+        {
+          "family": "thread",
+          "member": "__lock.lo",
+          "sha256": "3c9f4ed6a1e4261a0262414d80ea7fb0c2ee6923b3d0b0bd139de6c69767efb9"
+        }
+      ],
+      "surfaces": [
+        "static"
+      ]
+    },
+    "__lxstat": {
+      "family": "stat",
+      "objects": [
+        {
+          "family": "stat",
+          "member": "__xstat.lo",
+          "sha256": "4deee8ac2f5b5032e3abeb54f8575303c03280217eac320237d3634fc2769bd4"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "__malloc_atfork": {
+      "family": "multiple verified families",
+      "objects": [
+        {
+          "family": "malloc",
+          "member": "malloc.lo",
+          "sha256": "f530d5fdee35059ec28347ddf87d445e17f39ba67e2e56f889066a397d0e4c6e"
+        },
+        {
+          "family": "process",
+          "member": "fork.lo",
+          "sha256": "cd7b94b8905587dab36f93a7d885595fbf825afafe7bca7a121dde09c90da25c"
+        }
+      ],
+      "surfaces": [
+        "static"
+      ]
+    },
+    "__mo_lookup": {
+      "family": "locale",
+      "objects": [
+        {
+          "family": "locale",
+          "member": "__mo_lookup.lo",
+          "sha256": "3517b083eab804842ed4aa8e89956b17ef6a3932de0caa94e64362be20caba00"
+        }
+      ],
+      "surfaces": [
+        "static"
+      ]
+    },
+    "__month_to_secs": {
+      "family": "time",
+      "objects": [
+        {
+          "family": "time",
+          "member": "__month_to_secs.lo",
+          "sha256": "03babfa08d4d05acf9a7fcad44b0e94998ccc99081deaea6fd8d9b09bdf896df"
+        }
+      ],
+      "surfaces": [
+        "static"
+      ]
+    },
+    "__release_ptc": {
+      "family": "thread",
+      "objects": [
+        {
+          "family": "thread",
+          "member": "lock_ptc.lo",
+          "sha256": "c0cb59711eb4497dccdca0190e56821bc0e3f351dc0b942dc0afe974a83e5628"
+        },
+        {
+          "family": "thread",
+          "member": "pthread_create.lo",
+          "sha256": "384b23dda40a4a8bb86480e11a1888d8b82a09d838a5e84fb1d6d0d0ff4e9225"
+        }
+      ],
+      "surfaces": [
+        "static"
+      ]
+    },
+    "__res_msend": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "res_msend.lo",
+          "sha256": "d5ee850075408c3fc4cfd3f5bc8b4430d57a5e1847dc9ed0563bf1923fb043a0"
+        }
+      ],
+      "surfaces": [
+        "static"
+      ]
+    },
+    "__res_state": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "res_state.lo",
+          "sha256": "153bc77c8174a8d7985d4c5f9d6704852aa2e1f07bf405f5f2034bdb8af66aa5"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "__signgam": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "signgam.lo",
+          "sha256": "845cb21d171da0a1fb8eab484c446b034dd0e95b5e6bc139f287abe0198c604d"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "__stdio_exit": {
+      "family": "multiple verified families",
+      "objects": [
+        {
+          "family": "exit",
+          "member": "exit.lo",
+          "sha256": "01f6ef6db99bf70e4f930f111f4c8d370c769c4d860ccdf15d1009ba5c5f2e8b"
+        },
+        {
+          "family": "stdio",
+          "member": "__stdio_exit.lo",
+          "sha256": "03199a9b5d0835641a894f488f93e8fe254deea25260bdd7918fc0a6323268cc"
+        }
+      ],
+      "surfaces": [
+        "static"
+      ]
+    },
+    "__unlock": {
+      "family": "thread",
+      "objects": [
+        {
+          "family": "thread",
+          "member": "__lock.lo",
+          "sha256": "3c9f4ed6a1e4261a0262414d80ea7fb0c2ee6923b3d0b0bd139de6c69767efb9"
+        }
+      ],
+      "surfaces": [
+        "static"
+      ]
+    },
+    "__unmapself": {
+      "family": "thread",
+      "objects": [
+        {
+          "family": "thread",
+          "member": "__unmapself.lo",
+          "sha256": "169889568a4c8040c10e6b3c8585f6d38341a8ff9d4468ed7662e14375ebda77"
+        }
+      ],
+      "surfaces": [
+        "static"
+      ]
+    },
+    "__xmknod": {
+      "family": "stat",
+      "objects": [
+        {
+          "family": "stat",
+          "member": "__xstat.lo",
+          "sha256": "4deee8ac2f5b5032e3abeb54f8575303c03280217eac320237d3634fc2769bd4"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "__xmknodat": {
+      "family": "stat",
+      "objects": [
+        {
+          "family": "stat",
+          "member": "__xstat.lo",
+          "sha256": "4deee8ac2f5b5032e3abeb54f8575303c03280217eac320237d3634fc2769bd4"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "__xstat": {
+      "family": "stat",
+      "objects": [
+        {
+          "family": "stat",
+          "member": "__xstat.lo",
+          "sha256": "4deee8ac2f5b5032e3abeb54f8575303c03280217eac320237d3634fc2769bd4"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "__year_to_secs": {
+      "family": "time",
+      "objects": [
+        {
+          "family": "time",
+          "member": "__year_to_secs.lo",
+          "sha256": "945bf91d4f6fea0cb6c847e64bc14e0e79af1de232ac4c00793c5bd48fed4494"
+        }
+      ],
+      "surfaces": [
+        "static"
+      ]
+    },
+    "_dl_debug_addr": {
+      "family": "not in verified reference static members",
+      "objects": [],
+      "surfaces": [
+        "dynamic"
+      ]
+    },
+    "_dl_debug_state": {
+      "family": "not in verified reference static members",
+      "objects": [],
+      "surfaces": [
+        "dynamic"
+      ]
+    },
+    "_fini": {
+      "family": "exit",
+      "objects": [
+        {
+          "family": "exit",
+          "member": "exit.lo",
+          "sha256": "01f6ef6db99bf70e4f930f111f4c8d370c769c4d860ccdf15d1009ba5c5f2e8b"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "_init": {
+      "family": "env",
+      "objects": [
+        {
+          "family": "env",
+          "member": "__libc_start_main.lo",
+          "sha256": "1680bb85b05d2edd6c08690bf6ff22946447c19f57200bdd2737a900a5117986"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "_ns_flagdata": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "ns_parse.lo",
+          "sha256": "f2f95d4631b2a1ec96b3304899798c878670934326c153c0b1dbe86b18c8d06e"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "a64l": {
+      "family": "misc",
+      "objects": [
+        {
+          "family": "misc",
+          "member": "a64l.lo",
+          "sha256": "26580a6e8bfa1822d2f3f3f78dfca4a061c78ff609abcd7f40a7161c47b36c61"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "acct": {
+      "family": "unistd",
+      "objects": [
+        {
+          "family": "unistd",
+          "member": "acct.lo",
+          "sha256": "40b6d968ecc789e53d38bd247e7eca56d4411bfc59e0fee6e8a55b2b3585e079"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "acoshl": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "acoshl.lo",
+          "sha256": "d7be21b58b10ec28331b5f434fa61bf9118081ea9f4df927dd8be013b177679a"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "acosl": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "acosl.lo",
+          "sha256": "b32735722fcfb600f1f7c8881ecd656fe9db34fc4135c5a1f1c998d839bcc35b"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "adjtime": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "adjtime.lo",
+          "sha256": "b809fdd5c5beb6a75f3ce9be74331bee284529751c99673fd8c44c8ff5634df5"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "adjtimex": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "adjtimex.lo",
+          "sha256": "71996f8b45cc7ee3bacb716f5ba785bb6751df5bbe467fd88efbbfd456cf8e94"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "aio_cancel": {
+      "family": "aio",
+      "objects": [
+        {
+          "family": "aio",
+          "member": "aio.lo",
+          "sha256": "ede9bfdf7f0c075cabb347839502fe27ef8dae8956fc1289ac7378816c28fc87"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "aio_error": {
+      "family": "aio",
+      "objects": [
+        {
+          "family": "aio",
+          "member": "aio.lo",
+          "sha256": "ede9bfdf7f0c075cabb347839502fe27ef8dae8956fc1289ac7378816c28fc87"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "aio_fsync": {
+      "family": "aio",
+      "objects": [
+        {
+          "family": "aio",
+          "member": "aio.lo",
+          "sha256": "ede9bfdf7f0c075cabb347839502fe27ef8dae8956fc1289ac7378816c28fc87"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "aio_read": {
+      "family": "aio",
+      "objects": [
+        {
+          "family": "aio",
+          "member": "aio.lo",
+          "sha256": "ede9bfdf7f0c075cabb347839502fe27ef8dae8956fc1289ac7378816c28fc87"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "aio_return": {
+      "family": "aio",
+      "objects": [
+        {
+          "family": "aio",
+          "member": "aio.lo",
+          "sha256": "ede9bfdf7f0c075cabb347839502fe27ef8dae8956fc1289ac7378816c28fc87"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "aio_suspend": {
+      "family": "aio",
+      "objects": [
+        {
+          "family": "aio",
+          "member": "aio_suspend.lo",
+          "sha256": "d98ebb5de2cb74637b3b6ca878392ad7ec106d9da9f10ec3b3bf709d63ebb90e"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "aio_write": {
+      "family": "aio",
+      "objects": [
+        {
+          "family": "aio",
+          "member": "aio.lo",
+          "sha256": "ede9bfdf7f0c075cabb347839502fe27ef8dae8956fc1289ac7378816c28fc87"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "arch_prctl": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "arch_prctl.lo",
+          "sha256": "dda63cdc0b76a3d1d271cde2c59eb3eeefb929862f2d5cdcc8d068175c6e47df"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "asinhl": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "asinhl.lo",
+          "sha256": "65dc3187995d2a3cf759ab84877bfb227d6af1d74880a69b9a999e0fb401876b"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "asinl": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "asinl.lo",
+          "sha256": "c43af83d24a7a7599b091d09a1dd3515a2648ee2fd06b695a457dfb7879f07f7"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "atan2l": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "atan2l.lo",
+          "sha256": "e3528ce87e6387158f06384614ffa7af395e0fca325adc4871d099c6ca93e522"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "atanhl": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "atanhl.lo",
+          "sha256": "86865adc4097e953af5a16055b5a0feb9afc9eab850617c4b37e5252ff258280"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "atanl": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "atanl.lo",
+          "sha256": "f0cbdaf71c410f4973d1d87004f525efee9bf7637ac0ef9fcc2d93696e6738a4"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "brk": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "brk.lo",
+          "sha256": "7b541724ff6b1947611af84d7e3f212510ce27fb4cf5852b0186d858912f7e1b"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "cacos": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "cacos.lo",
+          "sha256": "2682e3661d1ec77cd750e5b3cee598aa3d990f2051d5763bee6b9c3d4f4e5877"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "cacosf": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "cacosf.lo",
+          "sha256": "c13202671da8eae7278e1586cc32f48cbf2aeffe8425d96520a1f73a53f027b2"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "cacosh": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "cacosh.lo",
+          "sha256": "24d25613294abcd237747cb3af07c69bef3229343d8aca263794300c42126ce2"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "cacoshf": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "cacoshf.lo",
+          "sha256": "cffbc5c4181ec027dbe09d4aede813623126057b7db1f349719504a22b03e54d"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "cacoshl": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "cacoshl.lo",
+          "sha256": "f4b3f6b48a8fd840c367c7968ebf8d968b00836d0d70e458e9f2db56623abb72"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "cacosl": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "cacosl.lo",
+          "sha256": "2ad5a2ba2552548347118e5c4619fb008ef75e3a78d36a4e69b7d1168a5da2f4"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "capget": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "cap.lo",
+          "sha256": "510bcc06b0f5180ac1e753b482e7b4c25e16686b01c81d7c3f1858e7635e97fd"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "capset": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "cap.lo",
+          "sha256": "510bcc06b0f5180ac1e753b482e7b4c25e16686b01c81d7c3f1858e7635e97fd"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "cargl": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "cargl.lo",
+          "sha256": "10da253c283e6f5a75329cb5d380525a718713a12cc955f16efc8d0d7886fc2e"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "casin": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "casin.lo",
+          "sha256": "405e456345b8a680c0b30d82791ca5e7a21b3e0549977ef6374fbb823fdbf15b"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "casinf": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "casinf.lo",
+          "sha256": "109902e355737f31b15bf263b7824cec8bdc91f6149e1cd3e56059f3009d4e68"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "casinh": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "casinh.lo",
+          "sha256": "6ad017278ddbfd68030eb9d1901f548b45f53ab86e4d7d8a8b281221f5a66228"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "casinhf": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "casinhf.lo",
+          "sha256": "b71c029de393849c00dd1828c85e48e334bd9ac74889e53863ee9c780e65a244"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "casinhl": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "casinhl.lo",
+          "sha256": "5888676985f15db4a84efe0057af81d3780b798b4a49ad66ee208d743fbd3ff9"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "casinl": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "casinl.lo",
+          "sha256": "9bed1a4e372f9dfad5aeec88fa5d2898c3c9d1484e5d4de1787a04fe3093e8a9"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "catan": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "catan.lo",
+          "sha256": "9d659d07d6cdf64452a47ff2cee319cb99db5934cb031501d63b265eb7bf2530"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "catanf": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "catanf.lo",
+          "sha256": "b73e3ce1a44c7ab6c1437b26914dcf2452632f93f22182872613d4edb844cc29"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "catanh": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "catanh.lo",
+          "sha256": "f5fda2e3581dcadeca1f0bab28852c7de82c124ee418ae3c65c8c2ae6b5f19b1"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "catanhf": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "catanhf.lo",
+          "sha256": "aca61f4ee4065b78b84044b8bd372e357d9c26c3755826d7f10c07d32f72693e"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "catanhl": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "catanhl.lo",
+          "sha256": "e80531d55846c0cc043881a26b219664fd8d6400f4a2c3e282decebf4b618053"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "catanl": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "catanl.lo",
+          "sha256": "1e6eb6e2d7cecedd5753c513c73b47ff5add90e84c989100c537b6ee8a5ec1bd"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "cbrtl": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "cbrtl.lo",
+          "sha256": "f475485b2f34b08f9706fcfbb75fdddd22b376a77387a026dbca2663f3b7f4f4"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ccos": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "ccos.lo",
+          "sha256": "bd8528e547e4db11e81d0d0515ca6e8085a1f17e16db19f974e27d9b331eacf9"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ccosf": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "ccosf.lo",
+          "sha256": "4c21b3a55aac049a69f53b296404fe18a94dc984941489e1fa03be7a72c4dfca"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ccosh": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "ccosh.lo",
+          "sha256": "2ba37aff0d0ba9b9af289caa54a25c4b52a3d5c0d2e0ca14d74169d357d8ab86"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ccoshf": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "ccoshf.lo",
+          "sha256": "90ac5bfeb0ee3b2f062edf3386f511ca844b6558f8158508d4708741f66996bb"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ccoshl": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "ccoshl.lo",
+          "sha256": "8ab3c6a9df3e020bb81f9d9d970e15b29f19d70fba819b18ed59e31140ef169f"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ccosl": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "ccosl.lo",
+          "sha256": "7047eb0d294b6d825b575a9353900306a31a15e2837dff1e00cd1f000415128c"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "cexp": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "cexp.lo",
+          "sha256": "38f24eb2a5a1ba00acfd8484a26da200d039cad710e26b5beca933897c9a4864"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "cexpf": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "cexpf.lo",
+          "sha256": "826e39140a0ed03b0beef61714404ac5b2bee68a4dc14430bac58dd72f1ea5d9"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "cexpl": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "cexpl.lo",
+          "sha256": "3a399ad9e88764578e25184a5b16d88a244ccefb3f0cec813db50457d2f460db"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "clock_adjtime": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "clock_adjtime.lo",
+          "sha256": "f85f679ff5ce3f331f839ac4c490c176abde7c49f551587903b4d04d9e68958c"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "clog": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "clog.lo",
+          "sha256": "1b8418eac12360eed4ee1f1cdb73c0c4fb9c08bb8a7a423d23bb6268ed2650b8"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "clogf": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "clogf.lo",
+          "sha256": "637cb82ae45bf5887551b848466b2366d600a258426c3cebf892970589364795"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "clogl": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "clogl.lo",
+          "sha256": "83612bc19790d4b3da699931fe7df60e1c553d5055647cea3a22229371357ba5"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "clone": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "clone.lo",
+          "sha256": "f88576b8cf706d008250974a127a1113f9274050d0c8b58b9e6f48431a16bed5"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "closelog": {
+      "family": "misc",
+      "objects": [
+        {
+          "family": "misc",
+          "member": "syslog.lo",
+          "sha256": "b5a3db4cff79d524f49bc975e65429ea242ab7e8aa3dd4341c7be7b1045f58da"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "coshl": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "coshl.lo",
+          "sha256": "3116be5ec6f848e154dd4720378f30eaf725e0d51baa522a25569165e793bdbd"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "cosl": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "cosl.lo",
+          "sha256": "d1d051a19749af5368d83b8e874d6de580b289358951fa8a3f7720b082a99a72"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "cpow": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "cpow.lo",
+          "sha256": "462cd092e3855c9f16417c1c8b6f14410f6dd9c1fe7183de4f23aabfdeb126a6"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "cpowf": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "cpowf.lo",
+          "sha256": "c78979ff0b3ffedb459470a972a2c368fc611101c20e0d935971e28f230540fb"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "cpowl": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "cpowl.lo",
+          "sha256": "84d6c71f2069f25de7ff48fd9fed65ee069bd9a9bbc83501cc033d4bafdd5d8c"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "crypt": {
+      "family": "crypt",
+      "objects": [
+        {
+          "family": "crypt",
+          "member": "crypt.lo",
+          "sha256": "22c8645da4c284afd1d106c302e14a98d993510e58f592466375fc96cac60255"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "crypt_r": {
+      "family": "crypt",
+      "objects": [
+        {
+          "family": "crypt",
+          "member": "crypt_r.lo",
+          "sha256": "540a2aa46cb506ba60d940f0b5d59f364c8a1192ec971719a4728ca615f52360"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "csin": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "csin.lo",
+          "sha256": "5aba794dfc8e2d760a521f5ad8a6e9571a5e786f8bf3b4f910f7a1841d0edddb"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "csinf": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "csinf.lo",
+          "sha256": "4d45a972c07db8ab2b37c65dcf2b87610d0d24acfd46346fdad0b8c24047803b"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "csinh": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "csinh.lo",
+          "sha256": "dfa2e801b43077d9150a351f25cc17145efebd3e9078f06061c9289e28b3e71c"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "csinhf": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "csinhf.lo",
+          "sha256": "47d779e23263b2db0ccfdf46bda23e955ab6ee71f21a68cea179e00e81112ca4"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "csinhl": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "csinhl.lo",
+          "sha256": "4248753476059688a849a4497591cead26932993291fc3c442e7e06ce735d745"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "csinl": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "csinl.lo",
+          "sha256": "0eb42234f40f53ddf3a1a330c7236c92c0ddfdf3fa105a4890cb955cfd24896e"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "csqrtl": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "csqrtl.lo",
+          "sha256": "564561fdfa3632567f8b6699ab8849d1914bdcbd9135cdfbeba1c418537a6bc2"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ctan": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "ctan.lo",
+          "sha256": "8f753494319b4a518672bc7cbe83023efdd43a2eed7a93c29ed44f464c3dcdef"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ctanf": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "ctanf.lo",
+          "sha256": "2ca31e62be481f27b1696e77c1f99874d07f210d1d246b8e0fe36513b22de7ea"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ctanh": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "ctanh.lo",
+          "sha256": "44906cb891a5816da438af304be28e9477d8fdc31beae9c673f0dd8ce546a443"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ctanhf": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "ctanhf.lo",
+          "sha256": "e382be4707c9c40bbf2b5a9693fd80994bbd936907155a6cc20c92d57457dadd"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ctanhl": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "ctanhl.lo",
+          "sha256": "ed5d3b979260c3ce51c5e64bff1b77312ce265fd1145465e00eb8d86313a1f25"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ctanl": {
+      "family": "complex",
+      "objects": [
+        {
+          "family": "complex",
+          "member": "ctanl.lo",
+          "sha256": "ed8d46f949a0e8df44f30bb560937ebf85e3a0d763c9cf471f4bc84b8b8d5f96"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ctermid": {
+      "family": "unistd",
+      "objects": [
+        {
+          "family": "unistd",
+          "member": "ctermid.lo",
+          "sha256": "60838e865dbb2a7b1d638823bb8a4458abbefca299d63300ea00720e25a07062"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "cuserid": {
+      "family": "legacy",
+      "objects": [
+        {
+          "family": "legacy",
+          "member": "cuserid.lo",
+          "sha256": "4ae9a813571b3b92248ac7fb050e177e52390ce1691051b54da52e2f1e9e53c8"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "daemon": {
+      "family": "legacy",
+      "objects": [
+        {
+          "family": "legacy",
+          "member": "daemon.lo",
+          "sha256": "a47828ca0836c473e6c9107cf84a2c30f8785c7a05adb567c5347e44e8965996"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "delete_module": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "module.lo",
+          "sha256": "ad0fe296bdfeec4573262325720fdb473cb78ccef99455f3e2a4ce140cd814f1"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "dn_comp": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "dn_comp.lo",
+          "sha256": "8d0aed00bcf230f8e02d03543854b609dca1431e7cfba81e883bc006c02cfdf8"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ecvt": {
+      "family": "stdlib",
+      "objects": [
+        {
+          "family": "stdlib",
+          "member": "ecvt.lo",
+          "sha256": "023df0234b989b98a0c5b50a7b1e6b6cf37fae492e383c230bcfa2bde96a2704"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "encrypt": {
+      "family": "crypt",
+      "objects": [
+        {
+          "family": "crypt",
+          "member": "encrypt.lo",
+          "sha256": "5cba93ecc0bba1f9b89e4e764b876fb55ab2999df969e46e488a85fc211852bf"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "endhostent": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "ent.lo",
+          "sha256": "710b6c334c668aa4d2f89c781df5cc563ac7524b9e7b924b9127679c943f0c87"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "endnetent": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "ent.lo",
+          "sha256": "710b6c334c668aa4d2f89c781df5cc563ac7524b9e7b924b9127679c943f0c87"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "endservent": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "serv.lo",
+          "sha256": "a188c592654083f210d9f1d7894c1ba74ba6fe6a74fcb88da7b4250fe77d5a91"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "endspent": {
+      "family": "passwd",
+      "objects": [
+        {
+          "family": "passwd",
+          "member": "getspent.lo",
+          "sha256": "5298d00ba102784b5016ddd7b038bd913c25c2c60494616df40924521f8dc9a4"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "endusershell": {
+      "family": "legacy",
+      "objects": [
+        {
+          "family": "legacy",
+          "member": "getusershell.lo",
+          "sha256": "6a806ec6f5037b30be26d5552d025f10df16f44fe87b531527f88ad2a45bd678"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "endutent": {
+      "family": "legacy",
+      "objects": [
+        {
+          "family": "legacy",
+          "member": "utmpx.lo",
+          "sha256": "9983174c99ed339ac535c62f6ba873039c4f051ef7c8b1189fa6b0723f913922"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "endutxent": {
+      "family": "legacy",
+      "objects": [
+        {
+          "family": "legacy",
+          "member": "utmpx.lo",
+          "sha256": "9983174c99ed339ac535c62f6ba873039c4f051ef7c8b1189fa6b0723f913922"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "erfcl": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "erfl.lo",
+          "sha256": "a4a061d5cba117f16b5c7aa59124d84c2bc36363eea14624730bd0eaf515df77"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "erfl": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "erfl.lo",
+          "sha256": "a4a061d5cba117f16b5c7aa59124d84c2bc36363eea14624730bd0eaf515df77"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ether_hostton": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "ether.lo",
+          "sha256": "03ce8d59154f03280b65a0b8faba439fe2aa7592fc5a1bb3c3f540d79912161b"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ether_line": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "ether.lo",
+          "sha256": "03ce8d59154f03280b65a0b8faba439fe2aa7592fc5a1bb3c3f540d79912161b"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ether_ntohost": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "ether.lo",
+          "sha256": "03ce8d59154f03280b65a0b8faba439fe2aa7592fc5a1bb3c3f540d79912161b"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "exp10": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "exp10.lo",
+          "sha256": "3f1ef5857f93b0525be218f3c63b83c41cbbc3499c3d31c4bfd6fcbb3deb70f0"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "exp10f": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "exp10f.lo",
+          "sha256": "ad2775a0e05376bc7b171b236166c1b1783d50b8872f7ab4061e1fedc0ed287b"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "exp10l": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "exp10l.lo",
+          "sha256": "67820d8d96ce0ad49eab198a0dda936c39df9db402053a5eee5a9fad0ea394f7"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "fanotify_init": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "fanotify.lo",
+          "sha256": "0d7f371d1e72b8ec0194f0640bd78b821f468c356f3505b81c74fe9375ab6787"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "fanotify_mark": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "fanotify.lo",
+          "sha256": "0d7f371d1e72b8ec0194f0640bd78b821f468c356f3505b81c74fe9375ab6787"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "fcvt": {
+      "family": "stdlib",
+      "objects": [
+        {
+          "family": "stdlib",
+          "member": "fcvt.lo",
+          "sha256": "653ac207e459ed40749eb5afdf5e01be817e460993ac8c11f123267d84541a5d"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "fdiml": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "fdiml.lo",
+          "sha256": "57544d90f9093f4b6221de80a7716ba717ad23011e9947ee6caf4af0e77f65e8"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "fgetspent": {
+      "family": "passwd",
+      "objects": [
+        {
+          "family": "passwd",
+          "member": "fgetspent.lo",
+          "sha256": "d55c33e96f4e20f5c3bc6ac70f5877255b34626d214ce905231d78f142525eb3"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "fma": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "fma.lo",
+          "sha256": "597738654871b208b897ed35a270e2a4c38dcc072e28999392279f973a82c5a1"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "fmal": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "fmal.lo",
+          "sha256": "4bb586a594c026ac2a08c5f98b551d14c1c70d636ad821986855cec7154832c9"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "fmaxl": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "fmaxl.lo",
+          "sha256": "41390e213b8248bedc0a3864221244dfe267db8c702bdfd7dcb060824158a882"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "fminl": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "fminl.lo",
+          "sha256": "79762daa53f040a099053b5f2b5c08c748e6506a7cfb99475a7fb7c44009993c"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "fmodl": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "fmodl.lo",
+          "sha256": "71b7ff12422c16c0977d4f220a7006f4316220b90962bde3ddfd67a6ca3afc3d"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "fmtmsg": {
+      "family": "misc",
+      "objects": [
+        {
+          "family": "misc",
+          "member": "fmtmsg.lo",
+          "sha256": "d72902ba1b471f68d53da89d8f98457f5fe316f9310b82634607919d5cffb900"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "freeifaddrs": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "getifaddrs.lo",
+          "sha256": "50c66a2bcc91eb72eb3cf6135af3e3b90ec67b81224a868be8ee692e7d4df312"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ftime": {
+      "family": "time",
+      "objects": [
+        {
+          "family": "time",
+          "member": "ftime.lo",
+          "sha256": "35fe313650827fc782636cd02539110d68d90c7eeebc54dc487e812e249ee110"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "gcvt": {
+      "family": "stdlib",
+      "objects": [
+        {
+          "family": "stdlib",
+          "member": "gcvt.lo",
+          "sha256": "4649997b1a6fe40b5d8e071393df6ff71c3f86d957c77975bc79a5459c7eb17f"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "get_current_dir_name": {
+      "family": "misc",
+      "objects": [
+        {
+          "family": "misc",
+          "member": "get_current_dir_name.lo",
+          "sha256": "1a4eed3c08083fd7289c780551610b859196426536567294faa4ae9e458262e3"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "getdate": {
+      "family": "time",
+      "objects": [
+        {
+          "family": "time",
+          "member": "getdate.lo",
+          "sha256": "c64a56668543bb99fd58ba91cbf5e2f5b7865d66fbffa66866b7b9e9cabcbd5d"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "getdate_err": {
+      "family": "time",
+      "objects": [
+        {
+          "family": "time",
+          "member": "getdate.lo",
+          "sha256": "c64a56668543bb99fd58ba91cbf5e2f5b7865d66fbffa66866b7b9e9cabcbd5d"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "gethostbyaddr": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "gethostbyaddr.lo",
+          "sha256": "15294c4ad25fe946b538c0987720e1dcc67f468d0cc6cb40603d6d0b6baf3013"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "gethostbyaddr_r": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "gethostbyaddr_r.lo",
+          "sha256": "f5bf3932a7b68a6e032f825a3fb3f398f82b7b5c26a5f01cd81b4baf30e84f5e"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "gethostbyname": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "gethostbyname.lo",
+          "sha256": "0216d9b50871bb1925d33ed96a1ec2054055ed584865f1ad9fab1b874372e673"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "gethostbyname2": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "gethostbyname2.lo",
+          "sha256": "b88d69de01fd53c4696df4248d3616236663901ba5fc60d9262a2f491a5c543c"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "gethostbyname2_r": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "gethostbyname2_r.lo",
+          "sha256": "2e54edfcfa884dee3a2940eb5ce95f110bed9c785654f1d5f86f08dec0d1c377"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "gethostbyname_r": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "gethostbyname_r.lo",
+          "sha256": "f4f7d8204655c14439670993c9f7fed7fa0aa766e34118d778cfbbc2756400e2"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "gethostent": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "ent.lo",
+          "sha256": "710b6c334c668aa4d2f89c781df5cc563ac7524b9e7b924b9127679c943f0c87"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "gethostid": {
+      "family": "misc",
+      "objects": [
+        {
+          "family": "misc",
+          "member": "gethostid.lo",
+          "sha256": "1fbef4ee3ed69852e7c0f30eb38edc316ce37780107fdc72f5cd1e0b6c0b71fd"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "getifaddrs": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "getifaddrs.lo",
+          "sha256": "50c66a2bcc91eb72eb3cf6135af3e3b90ec67b81224a868be8ee692e7d4df312"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "getnetbyaddr": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "netname.lo",
+          "sha256": "e7bb2bcc6e753dc0d4e6915dee883da332ee4b94f99c04c78134b4bdab9e3e8b"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "getnetbyname": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "netname.lo",
+          "sha256": "e7bb2bcc6e753dc0d4e6915dee883da332ee4b94f99c04c78134b4bdab9e3e8b"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "getnetent": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "ent.lo",
+          "sha256": "710b6c334c668aa4d2f89c781df5cc563ac7524b9e7b924b9127679c943f0c87"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "getpass": {
+      "family": "legacy",
+      "objects": [
+        {
+          "family": "legacy",
+          "member": "getpass.lo",
+          "sha256": "4f68571b252a547996d6d20b600d371185154c57359c0c174754d54ca22bba12"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "getresgid": {
+      "family": "misc",
+      "objects": [
+        {
+          "family": "misc",
+          "member": "getresgid.lo",
+          "sha256": "9cf967c966e43989c8389b4d2d6db69ba6591b6b2cd4ee4b7b9d0a34b194aad8"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "getresuid": {
+      "family": "misc",
+      "objects": [
+        {
+          "family": "misc",
+          "member": "getresuid.lo",
+          "sha256": "0db6a5d4f6504681eff69ae08d31f91e0370775ec979eaf44ad3bd921382a79a"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "gets": {
+      "family": "stdio",
+      "objects": [
+        {
+          "family": "stdio",
+          "member": "gets.lo",
+          "sha256": "96362a2f52aa42e660e5008a2f5dedfa4b9c2ba60ec5d34f5a11bfc2dfa08431"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "getservent": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "serv.lo",
+          "sha256": "a188c592654083f210d9f1d7894c1ba74ba6fe6a74fcb88da7b4250fe77d5a91"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "getspent": {
+      "family": "passwd",
+      "objects": [
+        {
+          "family": "passwd",
+          "member": "getspent.lo",
+          "sha256": "5298d00ba102784b5016ddd7b038bd913c25c2c60494616df40924521f8dc9a4"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "getspnam": {
+      "family": "passwd",
+      "objects": [
+        {
+          "family": "passwd",
+          "member": "getspnam.lo",
+          "sha256": "8210071de3da004fa3bb9fc992dbba8e33ed12264c5ab4706fe844ff87a57c45"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "getspnam_r": {
+      "family": "passwd",
+      "objects": [
+        {
+          "family": "passwd",
+          "member": "getspnam_r.lo",
+          "sha256": "f483546d201243cbdeb79f33d76f6f1dcbe7382292caa072fbf0ccf34478b768"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "getusershell": {
+      "family": "legacy",
+      "objects": [
+        {
+          "family": "legacy",
+          "member": "getusershell.lo",
+          "sha256": "6a806ec6f5037b30be26d5552d025f10df16f44fe87b531527f88ad2a45bd678"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "getutent": {
+      "family": "legacy",
+      "objects": [
+        {
+          "family": "legacy",
+          "member": "utmpx.lo",
+          "sha256": "9983174c99ed339ac535c62f6ba873039c4f051ef7c8b1189fa6b0723f913922"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "getutid": {
+      "family": "legacy",
+      "objects": [
+        {
+          "family": "legacy",
+          "member": "utmpx.lo",
+          "sha256": "9983174c99ed339ac535c62f6ba873039c4f051ef7c8b1189fa6b0723f913922"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "getutline": {
+      "family": "legacy",
+      "objects": [
+        {
+          "family": "legacy",
+          "member": "utmpx.lo",
+          "sha256": "9983174c99ed339ac535c62f6ba873039c4f051ef7c8b1189fa6b0723f913922"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "getutxent": {
+      "family": "legacy",
+      "objects": [
+        {
+          "family": "legacy",
+          "member": "utmpx.lo",
+          "sha256": "9983174c99ed339ac535c62f6ba873039c4f051ef7c8b1189fa6b0723f913922"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "getutxid": {
+      "family": "legacy",
+      "objects": [
+        {
+          "family": "legacy",
+          "member": "utmpx.lo",
+          "sha256": "9983174c99ed339ac535c62f6ba873039c4f051ef7c8b1189fa6b0723f913922"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "getutxline": {
+      "family": "legacy",
+      "objects": [
+        {
+          "family": "legacy",
+          "member": "utmpx.lo",
+          "sha256": "9983174c99ed339ac535c62f6ba873039c4f051ef7c8b1189fa6b0723f913922"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "h_errno": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "h_errno.lo",
+          "sha256": "a020e86b83e1f0ec9b574600c7cd23a767d960fdf3b1cd5be0ba9d704038a53b"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "herror": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "herror.lo",
+          "sha256": "4ac11dc983ca3c030d0bcc4f21eee0164947c532a73fea87f88c0331f4e73ecb"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "hstrerror": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "hstrerror.lo",
+          "sha256": "614333cae4fc5dff9efc9fd19719478d553359d36a53ac6c864cdfdab9a51af5"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "if_freenameindex": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "if_freenameindex.lo",
+          "sha256": "97cfc4004530e1b36195cbedfba0e839750bd2de7775f88dd144ca028a7db71d"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "if_indextoname": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "if_indextoname.lo",
+          "sha256": "df20acda511c451b10eb166e848bfef9c42deb0df33dd6ced8b6b77600271c70"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "if_nameindex": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "if_nameindex.lo",
+          "sha256": "b3c0d8e531d03760ec1dc3e996355093f8cebe24652050024ed1bb7f40cc8f1d"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "if_nametoindex": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "if_nametoindex.lo",
+          "sha256": "534ac2c0b6661d2b0ddc6aacbb8677e69b43c49ee1b784af205fbf609327e3cb"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ilogbl": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "ilogbl.lo",
+          "sha256": "ca90517e8261395284e1d27d63e569cfd2004208217828eb2e01b105b5e9c2c7"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "init_module": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "module.lo",
+          "sha256": "ad0fe296bdfeec4573262325720fdb473cb78ccef99455f3e2a4ce140cd814f1"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "initgroups": {
+      "family": "misc",
+      "objects": [
+        {
+          "family": "misc",
+          "member": "initgroups.lo",
+          "sha256": "bbc1d7d446f64c5c896e6593136e381bce3209877150e819dca149f21a6ac1f3"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ioperm": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "ioperm.lo",
+          "sha256": "6063706b06b9a28361671722f11aa95a8c2c789cd65e452b8f755eb31fef0baf"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "iopl": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "iopl.lo",
+          "sha256": "4fc2eceae648f2cbfd43c5c95be2c2ec5468f44fabce4e5229c7c7d71fa4b2ab"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "isastream": {
+      "family": "legacy",
+      "objects": [
+        {
+          "family": "legacy",
+          "member": "isastream.lo",
+          "sha256": "343288b8518bcec4753ec7dd4188d08472dd3b3c1ba7a980c89db9554156a6eb"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "issetugid": {
+      "family": "misc",
+      "objects": [
+        {
+          "family": "misc",
+          "member": "issetugid.lo",
+          "sha256": "141923dd55dc4b0f3a377f867b24df4595e12ec62c6b6094f058259c117e36b3"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "j0": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "j0.lo",
+          "sha256": "93fe5a84eec55276f12fdecd93ad27e5ccbdd860863662840dd9f0f89a18d84a"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "j0f": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "j0f.lo",
+          "sha256": "a7bebb165bddf04505dbfacc475624722e0c978ebfdc302df07616b6ec99fc50"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "j1": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "j1.lo",
+          "sha256": "eea8e9776837f73deb49988d98fd1472185a4a0e74fa7a5d911ac968dfcdb8f7"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "j1f": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "j1f.lo",
+          "sha256": "d32d440dec1097be20869f6e874602f1dae4dde56da9629a885567edecf9aeb9"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "jn": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "jn.lo",
+          "sha256": "12d859e7664d49c73dea38a499b89e5e4ba904b022d6264fc78f559b75ec2bbf"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "jnf": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "jnf.lo",
+          "sha256": "f0a5b7b9835ecde0dde3ab18e0ef09e40c1fc78eb7479b255bb2ff1d8fb5190e"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "killpg": {
+      "family": "signal",
+      "objects": [
+        {
+          "family": "signal",
+          "member": "killpg.lo",
+          "sha256": "de8cfc2728029cac54939e5e56ce9e5539e242a725fbf1f9f69b132698ae2926"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "klogctl": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "klogctl.lo",
+          "sha256": "3e5663ea7de45e36091b7ce3caab9eb57e95efe016228b7f42cd23611c6d8901"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "l64a": {
+      "family": "misc",
+      "objects": [
+        {
+          "family": "misc",
+          "member": "a64l.lo",
+          "sha256": "26580a6e8bfa1822d2f3f3f78dfca4a061c78ff609abcd7f40a7161c47b36c61"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "lchmod": {
+      "family": "stat",
+      "objects": [
+        {
+          "family": "stat",
+          "member": "lchmod.lo",
+          "sha256": "5ea1283a247663f0663d5fd92cedeaaa262ab79bdd98e2074afebd8be5051314"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "lckpwdf": {
+      "family": "passwd",
+      "objects": [
+        {
+          "family": "passwd",
+          "member": "lckpwdf.lo",
+          "sha256": "e87e6b81c56ffeac440d6b1baf998944a52a84f4133b3a094c18c7667136dcb3"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "lgamma": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "lgamma.lo",
+          "sha256": "752afd582e7f301374b7f33af9cadd220389aa0295c020a954b354c23eef21c9"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "lgamma_r": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "lgamma_r.lo",
+          "sha256": "136f1ef6eb7b8e6a4c0b218659dff7f0b42719fb0654c707edfebd3d2f5a80dd"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "lgammaf": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "lgammaf.lo",
+          "sha256": "9c62c59cebac6c79a17f11c825db3fe305a7cf401ddefed201cfb3b4d8cbd820"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "lgammaf_r": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "lgammaf_r.lo",
+          "sha256": "1c789fb3f0a75095706f6e8fa6daf20bb7536370e394fd7d588f929282cebb43"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "lgammal": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "lgammal.lo",
+          "sha256": "c4a1ed067f9998f09d52ea3fc1aa5dbc295dac6c87497971543a606fe7b540c7"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "lgammal_r": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "lgammal.lo",
+          "sha256": "c4a1ed067f9998f09d52ea3fc1aa5dbc295dac6c87497971543a606fe7b540c7"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "lio_listio": {
+      "family": "aio",
+      "objects": [
+        {
+          "family": "aio",
+          "member": "lio_listio.lo",
+          "sha256": "10fb95be4656606c67722e25e99acd1f760057ec8a615810b59f3b9ad38f5bb5"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "lockf": {
+      "family": "misc",
+      "objects": [
+        {
+          "family": "misc",
+          "member": "lockf.lo",
+          "sha256": "bac813b0ed72e396324caf714e38819006d356ca2a9b87c822f545bd43875bef"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "logbl": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "logbl.lo",
+          "sha256": "b50efe8318da534e7adb94473cebfb61951b5e4b85741470198d6b7c327b2be3"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "membarrier": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "membarrier.lo",
+          "sha256": "a3805000b3bb941d675b8082e0bef6c2213c2688c9fca6e1d274c114bda7fbac"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "mktemp": {
+      "family": "temp",
+      "objects": [
+        {
+          "family": "temp",
+          "member": "mktemp.lo",
+          "sha256": "d17f0ac74a01b85c588ae127001ce75d4e0f69c520b5876ca2aa9a39ec31bf01"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "mlockall": {
+      "family": "mman",
+      "objects": [
+        {
+          "family": "mman",
+          "member": "mlockall.lo",
+          "sha256": "6f85d18ca4ce272187fe2e7fa6b046b55fdb8f509a315758f9f39c837cc20f16"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "mount": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "mount.lo",
+          "sha256": "d16cc362e8a9e9123aa3f57dd1ee7eaa480c5ab5fd328b98ab1ec15f795a5ab0"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "mq_notify": {
+      "family": "mq",
+      "objects": [
+        {
+          "family": "mq",
+          "member": "mq_notify.lo",
+          "sha256": "e9f368f778aea2e04ff38f6d51b36aee3fb87883c75fa5fb0563f17270e7e9d7"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "munlockall": {
+      "family": "mman",
+      "objects": [
+        {
+          "family": "mman",
+          "member": "munlockall.lo",
+          "sha256": "e29d18383efa52446cefcd81f11877aa882dc98e46caaf1ed8492166b699d8f7"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "name_to_handle_at": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "name_to_handle_at.lo",
+          "sha256": "9f7072bef546b44690e7da8de8839daeda72b8dfdedbb81120628f3687fb3d87"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "nan": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "nan.lo",
+          "sha256": "e96359feeab2b584b0e8e6e3bac16f83444d182fe8987f97e3fa4d9c4d07ee33"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "nanf": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "nanf.lo",
+          "sha256": "75d26005a99e5c996c596f14b17b4a413e72bb0dfef8f540fceb2f9ef4432dde"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "nanl": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "nanl.lo",
+          "sha256": "35ed0822c8acebf2ff0d6913fde754e1e873214599f839723229df7dd5cad955"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "nice": {
+      "family": "unistd",
+      "objects": [
+        {
+          "family": "unistd",
+          "member": "nice.lo",
+          "sha256": "9b27b4038d04138cbb570c956c7d79fb1d0eabbc9e358aee39e618a8ce3ef533"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ns_initparse": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "ns_parse.lo",
+          "sha256": "f2f95d4631b2a1ec96b3304899798c878670934326c153c0b1dbe86b18c8d06e"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ns_parserr": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "ns_parse.lo",
+          "sha256": "f2f95d4631b2a1ec96b3304899798c878670934326c153c0b1dbe86b18c8d06e"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ns_skiprr": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "ns_parse.lo",
+          "sha256": "f2f95d4631b2a1ec96b3304899798c878670934326c153c0b1dbe86b18c8d06e"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "open_by_handle_at": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "open_by_handle_at.lo",
+          "sha256": "e9c6a22a14bc371cbb9e0408c1c487790227c7275884b1d911fc6b8797062724"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "openlog": {
+      "family": "misc",
+      "objects": [
+        {
+          "family": "misc",
+          "member": "syslog.lo",
+          "sha256": "b5a3db4cff79d524f49bc975e65429ea242ab7e8aa3dd4341c7be7b1045f58da"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "personality": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "personality.lo",
+          "sha256": "6c67c14ef1b9ec24a9d3258ede7fd16f2d1d2b4f133def2973d3e2e24931bbcd"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "pivot_root": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "pivot_root.lo",
+          "sha256": "ea63e5f6ed5763cd62f21fd0384610a17dda16318522d448ec93df3f1ac9dba0"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "posix_close": {
+      "family": "unistd",
+      "objects": [
+        {
+          "family": "unistd",
+          "member": "posix_close.lo",
+          "sha256": "16a465e741b3ed63e0aaa04d25707caa9218e1458e084bee4d0057ced825b0ed"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "pow10": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "exp10.lo",
+          "sha256": "3f1ef5857f93b0525be218f3c63b83c41cbbc3499c3d31c4bfd6fcbb3deb70f0"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "pow10f": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "exp10f.lo",
+          "sha256": "ad2775a0e05376bc7b171b236166c1b1783d50b8872f7ab4061e1fedc0ed287b"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "pow10l": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "exp10l.lo",
+          "sha256": "67820d8d96ce0ad49eab198a0dda936c39df9db402053a5eee5a9fad0ea394f7"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "powl": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "powl.lo",
+          "sha256": "11b92a7ffb022acaa2699f3aa60b1e034813c47f9930537ef5e5f0a8baef18b5"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "prctl": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "prctl.lo",
+          "sha256": "e05dea3d8973d4346c6c1bdcebbb65c087d0361f3778263843735b1fa41d6d30"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "process_vm_readv": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "process_vm.lo",
+          "sha256": "b9a92bb69400de3b8b72c53205ef47e5f00c30179c700ff78c0065634611de7c"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "process_vm_writev": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "process_vm.lo",
+          "sha256": "b9a92bb69400de3b8b72c53205ef47e5f00c30179c700ff78c0065634611de7c"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "psiginfo": {
+      "family": "signal",
+      "objects": [
+        {
+          "family": "signal",
+          "member": "psiginfo.lo",
+          "sha256": "4962657fbdd8802d41ab96bbdb07f91df20010f2aab99d7a445b96e28bd60232"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "psignal": {
+      "family": "signal",
+      "objects": [
+        {
+          "family": "signal",
+          "member": "psignal.lo",
+          "sha256": "b25508011572fd3774d0a002fde65c44bb594a9c20cf4f9b37f621ae8f44825d"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "pthread_cancel": {
+      "family": "thread",
+      "objects": [
+        {
+          "family": "thread",
+          "member": "pthread_cancel.lo",
+          "sha256": "839632f77fac8d174649166de56b7b70bd1e2dbe14f90ca14c6a8554b0aedd5c"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "pthread_getconcurrency": {
+      "family": "thread",
+      "objects": [
+        {
+          "family": "thread",
+          "member": "pthread_getconcurrency.lo",
+          "sha256": "fb7a3ede803d290e25ce587104b56e21938bdf6c7d0d70a14d873cae49021856"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "pthread_mutex_getprioceiling": {
+      "family": "thread",
+      "objects": [
+        {
+          "family": "thread",
+          "member": "pthread_mutex_getprioceiling.lo",
+          "sha256": "712581799b6d4977c5f1398de53b0ca71ec8b364f7c1322ff5d97204f32b88c3"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "pthread_mutex_setprioceiling": {
+      "family": "thread",
+      "objects": [
+        {
+          "family": "thread",
+          "member": "pthread_mutex_setprioceiling.lo",
+          "sha256": "5496fb0da13be9a279206e5a11890346b14c95a7ef6666b43b6a2605f266e9bb"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "pthread_setaffinity_np": {
+      "family": "sched",
+      "objects": [
+        {
+          "family": "sched",
+          "member": "affinity.lo",
+          "sha256": "3cf5bc9133fd2847213b1394bfe5e152b3742d6ad8ec27b64b62802cbb50c662"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "pthread_setcancelstate": {
+      "family": "thread",
+      "objects": [
+        {
+          "family": "thread",
+          "member": "pthread_setcancelstate.lo",
+          "sha256": "27c380879a82d943c3f49dad52df378863a632e7a34b0d46df4ee681c562501e"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "pthread_setcanceltype": {
+      "family": "thread",
+      "objects": [
+        {
+          "family": "thread",
+          "member": "pthread_setcanceltype.lo",
+          "sha256": "0989df1476b990f3837f6598120d0b1b9769c454440f646dab3d3709810d4f4e"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "pthread_setconcurrency": {
+      "family": "thread",
+      "objects": [
+        {
+          "family": "thread",
+          "member": "pthread_setconcurrency.lo",
+          "sha256": "bd8632b8362ac9e7ab5839bc22625de9e9ea23e22e845cbb2f0a842d2cfd540d"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "pthread_setschedparam": {
+      "family": "thread",
+      "objects": [
+        {
+          "family": "thread",
+          "member": "pthread_setschedparam.lo",
+          "sha256": "95c771ceae38924aa05c24cb413e268150b3f6f69b2961677bc0b450bf430740"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "pthread_setschedprio": {
+      "family": "thread",
+      "objects": [
+        {
+          "family": "thread",
+          "member": "pthread_setschedprio.lo",
+          "sha256": "7094df329983721b2c86acf3974f30fca93ed2f73bca8d6bb71b194686e130b4"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "pthread_testcancel": {
+      "family": "thread",
+      "objects": [
+        {
+          "family": "thread",
+          "member": "pthread_testcancel.lo",
+          "sha256": "2a86f75b6c221a568b929f16c0a3c3fa54967214811d0520da193bf559999dad"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ptrace": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "ptrace.lo",
+          "sha256": "c720a2c973a7a5a15f12b40dbb3273f96b876af65fb4eb60c7ee09358a59f4f0"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "putgrent": {
+      "family": "passwd",
+      "objects": [
+        {
+          "family": "passwd",
+          "member": "putgrent.lo",
+          "sha256": "a9187f399aab0e622d88e57415589f6e30168d5d820bd649dbf9ae225d533182"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "putpwent": {
+      "family": "passwd",
+      "objects": [
+        {
+          "family": "passwd",
+          "member": "putpwent.lo",
+          "sha256": "f1823f4e1c885805e064a907c069e7384d5a7fad538297353758a1e07a46d5de"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "putspent": {
+      "family": "passwd",
+      "objects": [
+        {
+          "family": "passwd",
+          "member": "putspent.lo",
+          "sha256": "61105d54839c882af22a9ab0da739c351ff6c301284c83b665046c1f63547a86"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "pututline": {
+      "family": "legacy",
+      "objects": [
+        {
+          "family": "legacy",
+          "member": "utmpx.lo",
+          "sha256": "9983174c99ed339ac535c62f6ba873039c4f051ef7c8b1189fa6b0723f913922"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "pututxline": {
+      "family": "legacy",
+      "objects": [
+        {
+          "family": "legacy",
+          "member": "utmpx.lo",
+          "sha256": "9983174c99ed339ac535c62f6ba873039c4f051ef7c8b1189fa6b0723f913922"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "quotactl": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "quotactl.lo",
+          "sha256": "b94d3ca8857896c0341c894afc1469205c585c7d94ccb632a728436dbbf0b17c"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "reboot": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "reboot.lo",
+          "sha256": "a82ea69ff25c6b968f9fa15c692ca447e2130071234c01e82ee9b00c528815d5"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "remainderl": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "remainderl.lo",
+          "sha256": "f05daeac97e4822646484f65c20807c5586c1b2bbf966010902c657524bba658"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "remap_file_pages": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "remap_file_pages.lo",
+          "sha256": "7300ac50bfa2bc0a3f0254c81c6ccb9dfdb1f84373384996da5b5607d5789e1d"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "remquol": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "remquol.lo",
+          "sha256": "5f87b37783e86745e038dc384a0ca60c6c2b06082754b4dbaaee9e511f980dc6"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "renameat2": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "renameat2.lo",
+          "sha256": "707621021686ff5a7cdb6a5774208ea79d708afdbed8f3d6e2ccce2c2c81157a"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "res_init": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "res_init.lo",
+          "sha256": "c703c6d6046e77baee9bc8a05b49cd5013a606600d7eb73916eee5b5d20a50f4"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "res_mkquery": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "res_mkquery.lo",
+          "sha256": "a7a480fe81551fdcadf901f443325d814eefe0d0dcea8f46171c74c47ed2d394"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "res_query": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "res_query.lo",
+          "sha256": "eff1ecce2443ccc7f4c9e5c93800a0e0e8c43a3580b20ebb05fcf0166cff78ee"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "res_querydomain": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "res_querydomain.lo",
+          "sha256": "c13a28dedf8e2f810307bef7e89b6e740650212e7099deaa2de2be4d3c2771a1"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "res_search": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "res_query.lo",
+          "sha256": "eff1ecce2443ccc7f4c9e5c93800a0e0e8c43a3580b20ebb05fcf0166cff78ee"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "res_send": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "res_send.lo",
+          "sha256": "8ce5f88e4357abb176e719856528c7bf481edb53181fffc02cdaeb17c44a2c30"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "sbrk": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "sbrk.lo",
+          "sha256": "7c4db98d9fc1d0d841818bcdc6e85ec90ed3469b63a76b1bc424f29845c577b3"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "scalb": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "scalb.lo",
+          "sha256": "a853c84197994433443fe0cdce8aba6717a44ae8e1adc499b1b8f2dd7417595b"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "scalbf": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "scalbf.lo",
+          "sha256": "385129e1bcacaa6fd4e1b475eeb405194275d44134bfe13d468d15d4c1d1fad4"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "sched_getparam": {
+      "family": "sched",
+      "objects": [
+        {
+          "family": "sched",
+          "member": "sched_getparam.lo",
+          "sha256": "b2575481a662b2262332d130949c71307022db7cfde726b0c328189ec3c3ffd9"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "sched_getscheduler": {
+      "family": "sched",
+      "objects": [
+        {
+          "family": "sched",
+          "member": "sched_getscheduler.lo",
+          "sha256": "448127cd746b4f181079acc5d5dc3b3fef5c94ee9cd09d7fa430f6a63b8c4fd6"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "sched_setaffinity": {
+      "family": "sched",
+      "objects": [
+        {
+          "family": "sched",
+          "member": "affinity.lo",
+          "sha256": "3cf5bc9133fd2847213b1394bfe5e152b3742d6ad8ec27b64b62802cbb50c662"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "sched_setparam": {
+      "family": "sched",
+      "objects": [
+        {
+          "family": "sched",
+          "member": "sched_setparam.lo",
+          "sha256": "ed63ba2a6b5c68ab6d1de7e459cbffa34f8c586053a7e70215fe745f19dab2c7"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "sched_setscheduler": {
+      "family": "sched",
+      "objects": [
+        {
+          "family": "sched",
+          "member": "sched_setscheduler.lo",
+          "sha256": "c71e9eabaa582f7f3d85fde74f024022e0622a968c3ad2c2ea66d82912cfa246"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "setdomainname": {
+      "family": "misc",
+      "objects": [
+        {
+          "family": "misc",
+          "member": "setdomainname.lo",
+          "sha256": "5a457da1eb2dce65bc51646cfec026570fd80a09dd2a007538ee2c518e08514e"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "setegid": {
+      "family": "unistd",
+      "objects": [
+        {
+          "family": "unistd",
+          "member": "setegid.lo",
+          "sha256": "1d383cd920a8739769e5ff7e662fcbb8bf3014d2586c3fe096a46a31d5cf69ba"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "seteuid": {
+      "family": "unistd",
+      "objects": [
+        {
+          "family": "unistd",
+          "member": "seteuid.lo",
+          "sha256": "c851b6313c4fcbc6ac807fc94d34d1353c2662dd9c81257168e684a784511e56"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "setfsgid": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "setfsgid.lo",
+          "sha256": "1299c5178481bbb253ff0ccb324d3f22a4714e51abd1641208cd70bcccad4643"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "setfsuid": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "setfsuid.lo",
+          "sha256": "9db0bb4f77a5c27f5d00e9081327d6f8e944b0afc73b108e93c0c5b9cc78ecac"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "sethostent": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "ent.lo",
+          "sha256": "710b6c334c668aa4d2f89c781df5cc563ac7524b9e7b924b9127679c943f0c87"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "sethostname": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "sethostname.lo",
+          "sha256": "c853c703c0f53251afce8b02c7ce68120ebebaca9d70646af6791d6e38464d2a"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "setkey": {
+      "family": "crypt",
+      "objects": [
+        {
+          "family": "crypt",
+          "member": "encrypt.lo",
+          "sha256": "5cba93ecc0bba1f9b89e4e764b876fb55ab2999df969e46e488a85fc211852bf"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "setlogmask": {
+      "family": "misc",
+      "objects": [
+        {
+          "family": "misc",
+          "member": "syslog.lo",
+          "sha256": "b5a3db4cff79d524f49bc975e65429ea242ab7e8aa3dd4341c7be7b1045f58da"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "setnetent": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "ent.lo",
+          "sha256": "710b6c334c668aa4d2f89c781df5cc563ac7524b9e7b924b9127679c943f0c87"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "setns": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "setns.lo",
+          "sha256": "066a5cd28e7be7b40385b6f13f169f30421a2f506da09f66afcda3d22fedf901"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "setpgrp": {
+      "family": "unistd",
+      "objects": [
+        {
+          "family": "unistd",
+          "member": "setpgrp.lo",
+          "sha256": "fd818f349488c538f4d9e1c487cd102b6a28a5c0db155b54a3c7067bce14eb4f"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "setregid": {
+      "family": "unistd",
+      "objects": [
+        {
+          "family": "unistd",
+          "member": "setregid.lo",
+          "sha256": "0ec70c9c2e826fe867a75cad0aba92ec03fdf7494f3deb5930921cb831cefe70"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "setresgid": {
+      "family": "unistd",
+      "objects": [
+        {
+          "family": "unistd",
+          "member": "setresgid.lo",
+          "sha256": "d81ab07e658d1f08b0bd91c52bc59480568dfbf7e48e660706fef7f4352299bb"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "setresuid": {
+      "family": "unistd",
+      "objects": [
+        {
+          "family": "unistd",
+          "member": "setresuid.lo",
+          "sha256": "3e9886db9584a14a7584f276be5a0f0c7c60fb8bb25c0524b57e8bbcace87239"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "setreuid": {
+      "family": "unistd",
+      "objects": [
+        {
+          "family": "unistd",
+          "member": "setreuid.lo",
+          "sha256": "6fd7997d67b65b5b3fd609015a4e81596c516ea5bddf07a0cbf8fd8b992120ee"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "setservent": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "serv.lo",
+          "sha256": "a188c592654083f210d9f1d7894c1ba74ba6fe6a74fcb88da7b4250fe77d5a91"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "setspent": {
+      "family": "passwd",
+      "objects": [
+        {
+          "family": "passwd",
+          "member": "getspent.lo",
+          "sha256": "5298d00ba102784b5016ddd7b038bd913c25c2c60494616df40924521f8dc9a4"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "settimeofday": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "settimeofday.lo",
+          "sha256": "5cb8381fa47d4d9635e6ed3df7f9d704fd8ffaba67659269fcc2c4eb63719eaf"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "setusershell": {
+      "family": "legacy",
+      "objects": [
+        {
+          "family": "legacy",
+          "member": "getusershell.lo",
+          "sha256": "6a806ec6f5037b30be26d5552d025f10df16f44fe87b531527f88ad2a45bd678"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "setutent": {
+      "family": "legacy",
+      "objects": [
+        {
+          "family": "legacy",
+          "member": "utmpx.lo",
+          "sha256": "9983174c99ed339ac535c62f6ba873039c4f051ef7c8b1189fa6b0723f913922"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "setutxent": {
+      "family": "legacy",
+      "objects": [
+        {
+          "family": "legacy",
+          "member": "utmpx.lo",
+          "sha256": "9983174c99ed339ac535c62f6ba873039c4f051ef7c8b1189fa6b0723f913922"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "sighold": {
+      "family": "signal",
+      "objects": [
+        {
+          "family": "signal",
+          "member": "sighold.lo",
+          "sha256": "dbab48a74189f38134cb4360fafbf150fffcec8aca59a00421b01c365f993809"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "sigignore": {
+      "family": "signal",
+      "objects": [
+        {
+          "family": "signal",
+          "member": "sigignore.lo",
+          "sha256": "8d08aeed909db79835df27b67bab310d0a0889b0f59a8a340ac872529a8df889"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "siginterrupt": {
+      "family": "signal",
+      "objects": [
+        {
+          "family": "signal",
+          "member": "siginterrupt.lo",
+          "sha256": "cbfc6fde80749cb172581b754bf5c4fd8e521100f3f73b33c09b91f3343a0284"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "signgam": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "signgam.lo",
+          "sha256": "845cb21d171da0a1fb8eab484c446b034dd0e95b5e6bc139f287abe0198c604d"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "significand": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "significand.lo",
+          "sha256": "a64591879e33ca7a7788990316d715440829d3f38e9d7e1766e71b3029681d54"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "significandf": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "significandf.lo",
+          "sha256": "7c0430a2e554fd9f559c83cc416b04c2f0dd9adcc3b282ee91a283656fa0e808"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "sigpause": {
+      "family": "signal",
+      "objects": [
+        {
+          "family": "signal",
+          "member": "sigpause.lo",
+          "sha256": "333088e0b15dec371d705bd11c8afe0ed73888aab34886dc2159051bc4e05b35"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "sigrelse": {
+      "family": "signal",
+      "objects": [
+        {
+          "family": "signal",
+          "member": "sigrelse.lo",
+          "sha256": "a0da8337900fac0d55984178ed1cf3f8b18cf205b553cee914c28738f190bb1f"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "sigset": {
+      "family": "signal",
+      "objects": [
+        {
+          "family": "signal",
+          "member": "sigset.lo",
+          "sha256": "7909e1d4eeeeeeeb76b7f73ae907452b2d0db6a62b379dd08b507b5f8681c95f"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "sincosl": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "sincosl.lo",
+          "sha256": "77a636dd97df9ec3f61dd8d8abbe5f6e7aa74b9e7e25ed010206aedd07c7c4a6"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "sinhl": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "sinhl.lo",
+          "sha256": "065bccc075e70dd937eb0d4e0c1a5f04f9ae20dd1cf8e48f7bc755367fc38dd9"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "sinl": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "sinl.lo",
+          "sha256": "249afaf085ec7a494148719c647aa332dcc8765ebe7df6630bea32f475ee6d8a"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "sockatmark": {
+      "family": "network",
+      "objects": [
+        {
+          "family": "network",
+          "member": "sockatmark.lo",
+          "sha256": "bb400863e262d90ab27a7fd8a898fe80c9069e789b73817c1d8536270990a3d9"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "stime": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "stime.lo",
+          "sha256": "8aa4ff7b12553d7650084356dcd0fb3c9da8f749aa3313a8925c40205eb5129b"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "swapoff": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "swap.lo",
+          "sha256": "96debd297f7bbc3f2a478224a08ae7438efc796d50bd172036a682e714f79354"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "swapon": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "swap.lo",
+          "sha256": "96debd297f7bbc3f2a478224a08ae7438efc796d50bd172036a682e714f79354"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "syncfs": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "syncfs.lo",
+          "sha256": "f4f742139b84198ee9a7d4b5f9561f0cff69a597f47c0278379af834c4fc1789"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "syslog": {
+      "family": "misc",
+      "objects": [
+        {
+          "family": "misc",
+          "member": "syslog.lo",
+          "sha256": "b5a3db4cff79d524f49bc975e65429ea242ab7e8aa3dd4341c7be7b1045f58da"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "tanhl": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "tanhl.lo",
+          "sha256": "a6a5adfd56e4e57a0cb1299729ba06f2bf03ac2e6f2d0a2dbc0ddee889bfbe24"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "tanl": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "tanl.lo",
+          "sha256": "642c416b908d00d718e8f8c858bee4d10ec510a9da3b9943c3a095ad42a9dac8"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "tempnam": {
+      "family": "stdio",
+      "objects": [
+        {
+          "family": "stdio",
+          "member": "tempnam.lo",
+          "sha256": "e83fc64064666338c154b3b436e61df26213e8e25af93e1b47899b1862e5d09b"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "tgamma": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "tgamma.lo",
+          "sha256": "8c659a162f8868aa015dd11e1337666f6c888497c9d371a45d73e0d4fdc61db4"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "tgammaf": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "tgammaf.lo",
+          "sha256": "575d61ad7283fd5503c69ce34c9d5380e044c8d898bd1e496a2ba3bbd4875b52"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "tgammal": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "tgammal.lo",
+          "sha256": "a6abe99cef896cf5ee40aaab67ff5411a4e1d1d55cc444af09e8a3337ef76d3b"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "tmpnam": {
+      "family": "stdio",
+      "objects": [
+        {
+          "family": "stdio",
+          "member": "tmpnam.lo",
+          "sha256": "19ca3137bce5f41d233e23710764c79af6c65e3c46b02a0a796c1b1b1f38351d"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ulckpwdf": {
+      "family": "passwd",
+      "objects": [
+        {
+          "family": "passwd",
+          "member": "lckpwdf.lo",
+          "sha256": "e87e6b81c56ffeac440d6b1baf998944a52a84f4133b3a094c18c7667136dcb3"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ulimit": {
+      "family": "legacy",
+      "objects": [
+        {
+          "family": "legacy",
+          "member": "ulimit.lo",
+          "sha256": "a1a84ec291416b53ef98366d7fe8c12ac3239ecd314489d9cff910f94ec1dbc2"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "umount": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "mount.lo",
+          "sha256": "d16cc362e8a9e9123aa3f57dd1ee7eaa480c5ab5fd328b98ab1ec15f795a5ab0"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "umount2": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "mount.lo",
+          "sha256": "d16cc362e8a9e9123aa3f57dd1ee7eaa480c5ab5fd328b98ab1ec15f795a5ab0"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "unshare": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "unshare.lo",
+          "sha256": "ddfcc2a020dc57c530be73e317d29b1ada6b9ec67bc0906b914a0b914b4693da"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "updwtmp": {
+      "family": "legacy",
+      "objects": [
+        {
+          "family": "legacy",
+          "member": "utmpx.lo",
+          "sha256": "9983174c99ed339ac535c62f6ba873039c4f051ef7c8b1189fa6b0723f913922"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "updwtmpx": {
+      "family": "legacy",
+      "objects": [
+        {
+          "family": "legacy",
+          "member": "utmpx.lo",
+          "sha256": "9983174c99ed339ac535c62f6ba873039c4f051ef7c8b1189fa6b0723f913922"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "utmpname": {
+      "family": "legacy",
+      "objects": [
+        {
+          "family": "legacy",
+          "member": "utmpx.lo",
+          "sha256": "9983174c99ed339ac535c62f6ba873039c4f051ef7c8b1189fa6b0723f913922"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "utmpxname": {
+      "family": "legacy",
+      "objects": [
+        {
+          "family": "legacy",
+          "member": "utmpx.lo",
+          "sha256": "9983174c99ed339ac535c62f6ba873039c4f051ef7c8b1189fa6b0723f913922"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "vhangup": {
+      "family": "linux",
+      "objects": [
+        {
+          "family": "linux",
+          "member": "vhangup.lo",
+          "sha256": "05c32ae29e1b061befddfd288c236a68ab52a37d25785cd0412be3b48f521d40"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "vsyslog": {
+      "family": "misc",
+      "objects": [
+        {
+          "family": "misc",
+          "member": "syslog.lo",
+          "sha256": "b5a3db4cff79d524f49bc975e65429ea242ab7e8aa3dd4341c7be7b1045f58da"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "wordexp": {
+      "family": "misc",
+      "objects": [
+        {
+          "family": "misc",
+          "member": "wordexp.lo",
+          "sha256": "058f4101da971d297650da7b2b184e1f094066d5b42a45e79aa24f9b1a06a364"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "wordfree": {
+      "family": "misc",
+      "objects": [
+        {
+          "family": "misc",
+          "member": "wordexp.lo",
+          "sha256": "058f4101da971d297650da7b2b184e1f094066d5b42a45e79aa24f9b1a06a364"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "y0": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "j0.lo",
+          "sha256": "93fe5a84eec55276f12fdecd93ad27e5ccbdd860863662840dd9f0f89a18d84a"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "y0f": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "j0f.lo",
+          "sha256": "a7bebb165bddf04505dbfacc475624722e0c978ebfdc302df07616b6ec99fc50"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "y1": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "j1.lo",
+          "sha256": "eea8e9776837f73deb49988d98fd1472185a4a0e74fa7a5d911ac968dfcdb8f7"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "y1f": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "j1f.lo",
+          "sha256": "d32d440dec1097be20869f6e874602f1dae4dde56da9629a885567edecf9aeb9"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "yn": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "jn.lo",
+          "sha256": "12d859e7664d49c73dea38a499b89e5e4ba904b022d6264fc78f559b75ec2bbf"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    },
+    "ynf": {
+      "family": "math",
+      "objects": [
+        {
+          "family": "math",
+          "member": "jnf.lo",
+          "sha256": "f0a5b7b9835ecde0dde3ab18e0ef09e40c1fc78eb7479b255bb2ff1d8fb5190e"
+        }
+      ],
+      "surfaces": [
+        "static",
+        "dynamic"
+      ]
+    }
+  },
+  "reference_archive_sha256": "c9fec8b16716f16a11c2e757edbc0cfd1ee5bbd132141f68d2f960781662627d",
+  "scope": "Missing symbol names only on this exact x86-64 reference and audited build. Categories are reference source directories, not new conformance, effort or security claims. Unresolved/ambiguous provenance is explicit."
+}

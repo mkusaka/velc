@@ -1,0 +1,130 @@
+{"archives": {"glibc": "5450b7b306c09f265deefdda05976d697bff2a6e1d699cf7fcabb8910be282f4", "musl": "c9fec8b16716f16a11c2e757edbc0cfd1ee5bbd132141f68d2f960781662627d", "velc": "2e54af708d2284189437deb1fca8c282ac3b6e9e1bc10c4c99df5169a491dfff"}, "compiler": "14.2.0", "cpus": [5, 6, 7, 8], "elf": {"glibc": "49cdc5812699f26244860c9a84b7bf8b7b5ca0fad161235d5d5e25bef0791212", "musl": "0700dd91d7f480a0a346d614781c4806b39cdb858daba2578cf5c67d16c863ee", "velc-a": "e6533469e516a8de5a3d3669c3dfd200a0ae9b9ec6d4de23aab48f454d161e2a", "velc-b": "e6533469e516a8de5a3d3669c3dfd200a0ae9b9ec6d4de23aab48f454d161e2a"}, "expected": "eecdd7a4e2984c45", "fixture": "72b2e6175895e23298cb30466b236b8aac40870993ba0eaf97a31837b313de97", "glibc": "glibc 2.41", "glibc_objects": "separate glibc headers; identical source and options", "indexed_queries_per_worker": 1000, "kernel": "6.18.64", "objects": {"common-bench.o": "bfa25683e93eea1d9c085c6ae67655f4be70b60eb77e8468d47a94382439b681", "common-sqlite.o": "3ec77bdb6683bece6ca650c469ea05e80610d1ee52414edbad24b5e9489eabc4", "glibc-bench.o": "bfa25683e93eea1d9c085c6ae67655f4be70b60eb77e8468d47a94382439b681", "glibc-sqlite.o": "c2b4720ac45998233a698bebd43dc41892cd2141e93a1cf8681eb98206bc1305"}, "oracle": "ca6e3151b889f1dae1343f2d5c0d7ddfb1e7abcd90719d01972421e1aad62962", "rounds": 11, "rows_per_worker": 24000, "seed": 492930, "upstream": {"sqlite3.c": "e3f5d6901e7492af4a1fc8c4d745cae84c264942524c3fbfc02b82a5ca8818c8", "sqlite3.h": "abd1514e0351f79393d1be882830afdb40a8099e8257f311f0bfdf8486f11bea"}}
+{"cpu_ns": 28431000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 785208.4011802467, "provider": "musl", "round": 0, "wall_ns": 30565134, "workers": 1}
+{"cpu_ns": 230917000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 692632.1621709897, "provider": "velc-a", "round": 0, "wall_ns": 138601707, "workers": 4}
+{"cpu_ns": 26530000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 892657.7228561848, "provider": "velc-b", "round": 0, "wall_ns": 26886005, "workers": 1}
+{"cpu_ns": 135820000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 1135386.9858324637, "provider": "glibc", "round": 0, "wall_ns": 84552669, "workers": 4}
+{"cpu_ns": 174994000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 841767.7438283298, "provider": "velc-b", "round": 0, "wall_ns": 114045710, "workers": 4}
+{"cpu_ns": 276348000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 606269.0531496438, "provider": "musl", "round": 0, "wall_ns": 158345539, "workers": 4}
+{"cpu_ns": 20565000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 1144799.7044127162, "provider": "glibc", "round": 0, "wall_ns": 20964366, "workers": 1}
+{"cpu_ns": 22034000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 1066874.1618369867, "provider": "velc-a", "round": 0, "wall_ns": 22495624, "workers": 1}
+{"cpu_ns": 334447000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 513147.6471867677, "provider": "musl", "round": 1, "wall_ns": 187080659, "workers": 4}
+{"cpu_ns": 37200000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 638102.7927765169, "provider": "musl", "round": 1, "wall_ns": 37611495, "workers": 1}
+{"cpu_ns": 32571000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 726387.9427349644, "provider": "velc-a", "round": 1, "wall_ns": 33040196, "workers": 1}
+{"cpu_ns": 147527000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 961774.8689609292, "provider": "velc-a", "round": 1, "wall_ns": 99815459, "workers": 4}
+{"cpu_ns": 191782000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 866929.41430908, "provider": "velc-b", "round": 1, "wall_ns": 110735659, "workers": 4}
+{"cpu_ns": 25071000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 940659.2186837497, "provider": "velc-b", "round": 1, "wall_ns": 25514022, "workers": 1}
+{"cpu_ns": 149701000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 1402945.850162899, "provider": "glibc", "round": 1, "wall_ns": 68427445, "workers": 4}
+{"cpu_ns": 31806000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 741171.3063681624, "provider": "glibc", "round": 1, "wall_ns": 32381178, "workers": 1}
+{"cpu_ns": 23743000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 992148.8368770478, "provider": "velc-b", "round": 2, "wall_ns": 24189919, "workers": 1}
+{"cpu_ns": 123162000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 1427651.9314992973, "provider": "glibc", "round": 2, "wall_ns": 67243281, "workers": 4}
+{"cpu_ns": 32893000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 720494.7277047784, "provider": "musl", "round": 2, "wall_ns": 33310445, "workers": 1}
+{"cpu_ns": 21160000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 1055816.672216303, "provider": "glibc", "round": 2, "wall_ns": 22731219, "workers": 1}
+{"cpu_ns": 25934000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 908449.4199209785, "provider": "velc-a", "round": 2, "wall_ns": 26418642, "workers": 1}
+{"cpu_ns": 298281000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 563206.0546903703, "provider": "velc-b", "round": 2, "wall_ns": 170452713, "workers": 4}
+{"cpu_ns": 312588000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 481700.1897216339, "provider": "velc-a", "round": 2, "wall_ns": 199294088, "workers": 4}
+{"cpu_ns": 535126000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 409249.40138535865, "provider": "musl", "round": 2, "wall_ns": 234575786, "workers": 4}
+{"cpu_ns": 532830000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 333795.9490203739, "provider": "velc-a", "round": 3, "wall_ns": 287600854, "workers": 4}
+{"cpu_ns": 93577000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 241326.87306656953, "provider": "velc-a", "round": 3, "wall_ns": 99450176, "workers": 1}
+{"cpu_ns": 39887000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 574374.9370730375, "provider": "musl", "round": 3, "wall_ns": 41784553, "workers": 1}
+{"cpu_ns": 232990000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 784492.389786419, "provider": "velc-b", "round": 3, "wall_ns": 122372124, "workers": 4}
+{"cpu_ns": 211387000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 988824.8780428716, "provider": "musl", "round": 3, "wall_ns": 97084936, "workers": 4}
+{"cpu_ns": 144625000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 1243002.8810605633, "provider": "glibc", "round": 3, "wall_ns": 77232323, "workers": 4}
+{"cpu_ns": 21645000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 1087302.0651535862, "provider": "glibc", "round": 3, "wall_ns": 22072983, "workers": 1}
+{"cpu_ns": 24015000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 982105.9076002843, "provider": "velc-b", "round": 3, "wall_ns": 24437283, "workers": 1}
+{"cpu_ns": 138534000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 1145039.8068317845, "provider": "glibc", "round": 4, "wall_ns": 83839880, "workers": 4}
+{"cpu_ns": 197575000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 921359.8096056022, "provider": "velc-a", "round": 4, "wall_ns": 104193822, "workers": 4}
+{"cpu_ns": 32421000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 649472.1090697481, "provider": "musl", "round": 4, "wall_ns": 36953088, "workers": 1}
+{"cpu_ns": 29109000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 812256.737568106, "provider": "velc-a", "round": 4, "wall_ns": 29547308, "workers": 1}
+{"cpu_ns": 210878000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 966705.4751922329, "provider": "musl", "round": 4, "wall_ns": 99306358, "workers": 4}
+{"cpu_ns": 22419000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 1051192.5516700558, "provider": "velc-b", "round": 4, "wall_ns": 22831212, "workers": 1}
+{"cpu_ns": 182535000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 977234.328719111, "provider": "velc-b", "round": 4, "wall_ns": 98236418, "workers": 4}
+{"cpu_ns": 23693000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 722951.9283959492, "provider": "glibc", "round": 4, "wall_ns": 33197228, "workers": 1}
+{"cpu_ns": 197527000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 1129511.9723503941, "provider": "glibc", "round": 5, "wall_ns": 84992459, "workers": 4}
+{"cpu_ns": 170874000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 877804.1969409676, "provider": "velc-b", "round": 5, "wall_ns": 109363797, "workers": 4}
+{"cpu_ns": 27165000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 860502.3505159519, "provider": "glibc", "round": 5, "wall_ns": 27890685, "workers": 1}
+{"cpu_ns": 348893000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 568751.2763578448, "provider": "musl", "round": 5, "wall_ns": 168790830, "workers": 4}
+{"cpu_ns": 25918000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 907979.7688487804, "provider": "velc-a", "round": 5, "wall_ns": 26432307, "workers": 1}
+{"cpu_ns": 246888000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 727782.5444586247, "provider": "velc-a", "round": 5, "wall_ns": 131907533, "workers": 4}
+{"cpu_ns": 26221000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 900211.4821824518, "provider": "velc-b", "round": 5, "wall_ns": 26660402, "workers": 1}
+{"cpu_ns": 42909000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 552938.772813217, "provider": "musl", "round": 5, "wall_ns": 43404444, "workers": 1}
+{"cpu_ns": 42818000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 553158.7519752089, "provider": "musl", "round": 6, "wall_ns": 43387183, "workers": 1}
+{"cpu_ns": 186385000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 1139195.6730310484, "provider": "glibc", "round": 6, "wall_ns": 84269983, "workers": 4}
+{"cpu_ns": 247486000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 797704.8966516802, "provider": "velc-a", "round": 6, "wall_ns": 120345256, "workers": 4}
+{"cpu_ns": 217386000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 1067889.6019734065, "provider": "musl", "round": 6, "wall_ns": 89896933, "workers": 4}
+{"cpu_ns": 21562000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 1088081.7599142157, "provider": "velc-b", "round": 6, "wall_ns": 22057166, "workers": 1}
+{"cpu_ns": 20461000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 1144693.230799345, "provider": "glibc", "round": 6, "wall_ns": 20966316, "workers": 1}
+{"cpu_ns": 239609000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 692568.9822693756, "provider": "velc-b", "round": 6, "wall_ns": 138614351, "workers": 4}
+{"cpu_ns": 49043000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 472873.41927282314, "provider": "velc-a", "round": 6, "wall_ns": 50753540, "workers": 1}
+{"cpu_ns": 375361000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 576193.3266897443, "provider": "velc-a", "round": 7, "wall_ns": 166610746, "workers": 4}
+{"cpu_ns": 404987000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 533806.211496968, "provider": "velc-b", "round": 7, "wall_ns": 179840545, "workers": 4}
+{"cpu_ns": 35847000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 634010.511154596, "provider": "velc-a", "round": 7, "wall_ns": 37854262, "workers": 1}
+{"cpu_ns": 69529000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 322136.1189660499, "provider": "musl", "round": 7, "wall_ns": 74502667, "workers": 1}
+{"cpu_ns": 222548000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 695450.1506837637, "provider": "glibc", "round": 7, "wall_ns": 138040088, "workers": 4}
+{"cpu_ns": 36044000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 615048.2785990338, "provider": "glibc", "round": 7, "wall_ns": 39021327, "workers": 1}
+{"cpu_ns": 375251000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 516687.1043327217, "provider": "musl", "round": 7, "wall_ns": 185799102, "workers": 4}
+{"cpu_ns": 42388000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 546475.5107473972, "provider": "velc-b", "round": 7, "wall_ns": 43917796, "workers": 1}
+{"cpu_ns": 38635000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 606040.2516784158, "provider": "velc-a", "round": 8, "wall_ns": 39601330, "workers": 1}
+{"cpu_ns": 34521000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 676045.292781132, "provider": "velc-b", "round": 8, "wall_ns": 35500580, "workers": 1}
+{"cpu_ns": 349521000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 456364.570830598, "provider": "velc-b", "round": 8, "wall_ns": 210358135, "workers": 4}
+{"cpu_ns": 147145000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 1006187.6452545848, "provider": "velc-a", "round": 8, "wall_ns": 95409639, "workers": 4}
+{"cpu_ns": 233391000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 905041.4058800068, "provider": "musl", "round": 8, "wall_ns": 106072495, "workers": 4}
+{"cpu_ns": 25323000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 933217.5521423642, "provider": "musl", "round": 8, "wall_ns": 25717476, "workers": 1}
+{"cpu_ns": 21921000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 1067094.7850944465, "provider": "glibc", "round": 8, "wall_ns": 22490973, "workers": 1}
+{"cpu_ns": 113132000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 1387790.6028101228, "provider": "glibc", "round": 8, "wall_ns": 69174701, "workers": 4}
+{"cpu_ns": 142217000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 1192407.0796288704, "provider": "glibc", "round": 9, "wall_ns": 80509418, "workers": 4}
+{"cpu_ns": 213211000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 852893.8238786514, "provider": "velc-a", "round": 9, "wall_ns": 112557973, "workers": 4}
+{"cpu_ns": 33304000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 710857.9824819713, "provider": "velc-a", "round": 9, "wall_ns": 33762018, "workers": 1}
+{"cpu_ns": 31963000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 739135.7667366362, "provider": "glibc", "round": 9, "wall_ns": 32470354, "workers": 1}
+{"cpu_ns": 182391000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 933389.9939950939, "provider": "velc-b", "round": 9, "wall_ns": 102850899, "workers": 4}
+{"cpu_ns": 24061000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 975335.9880082441, "provider": "velc-b", "round": 9, "wall_ns": 24606905, "workers": 1}
+{"cpu_ns": 26168000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 901820.2904379882, "provider": "musl", "round": 9, "wall_ns": 26612841, "workers": 1}
+{"cpu_ns": 151617000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 1220614.0194564094, "provider": "musl", "round": 9, "wall_ns": 78648941, "workers": 4}
+{"cpu_ns": 142546000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 957814.506749225, "provider": "velc-b", "round": 10, "wall_ns": 100228175, "workers": 4}
+{"cpu_ns": 23550000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 600510.929711772, "provider": "velc-a", "round": 10, "wall_ns": 39965967, "workers": 1}
+{"cpu_ns": 26986000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 664446.3453762203, "provider": "glibc", "round": 10, "wall_ns": 36120298, "workers": 1}
+{"cpu_ns": 37380000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 348237.7291870389, "provider": "musl", "round": 10, "wall_ns": 68918437, "workers": 1}
+{"cpu_ns": 147103000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 777938.1662979618, "provider": "velc-a", "round": 10, "wall_ns": 123403124, "workers": 4}
+{"cpu_ns": 25276000, "digests": ["eecdd7a4e2984c45"], "insert_rows_per_s": 611339.5072679989, "provider": "velc-b", "round": 10, "wall_ns": 39258055, "workers": 1}
+{"cpu_ns": 136012000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 961610.8712993833, "provider": "glibc", "round": 10, "wall_ns": 99832482, "workers": 4}
+{"cpu_ns": 196979000, "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "insert_rows_per_s": 837689.5809321747, "provider": "musl", "round": 10, "wall_ns": 114600924, "workers": 4}
+{"mad": 6203949, "median": 33762018, "metric": "wall_ns", "provider": "velc-a", "q1": 26432307.0, "q3": 39965967.0, "workers": 1}
+{"mad": 6637000, "median": 32571000, "metric": "cpu_ns", "provider": "velc-a", "q1": 25918000.0, "q3": 38635000.0, "workers": 1}
+{"mad": 19209302, "median": 123403124, "metric": "wall_ns", "provider": "velc-a", "q1": 104193822.0, "q3": 166610746.0, "workers": 4}
+{"mad": 81671000, "median": 230917000, "metric": "cpu_ns", "provider": "velc-a", "q1": 147527000.0, "q3": 312588000.0, "workers": 4}
+{"mad": 1371983, "median": 25514022, "metric": "wall_ns", "provider": "velc-b", "q1": 24189919.0, "q3": 35500580.0, "workers": 1}
+{"mad": 1328000, "median": 25071000, "metric": "cpu_ns", "provider": "velc-b", "q1": 23743000.0, "q3": 26530000.0, "workers": 1}
+{"mad": 13817535, "median": 114045710, "metric": "wall_ns", "provider": "velc-b", "q1": 102850899.0, "q3": 170452713.0, "workers": 4}
+{"mad": 41208000, "median": 191782000, "metric": "cpu_ns", "provider": "velc-b", "q1": 174994000.0, "q3": 298281000.0, "workers": 4}
+{"mad": 5792949, "median": 37611495, "metric": "wall_ns", "provider": "musl", "q1": 30565134.0, "q3": 43404444.0, "workers": 1}
+{"mad": 5618000, "median": 37200000, "metric": "cpu_ns", "provider": "musl", "q1": 28431000.0, "q3": 42818000.0, "workers": 1}
+{"mad": 35951983, "median": 114600924, "metric": "wall_ns", "provider": "musl", "q1": 97084936.0, "q3": 185799102.0, "workers": 4}
+{"mad": 42957000, "median": 233391000, "metric": "cpu_ns", "provider": "musl", "q1": 210878000.0, "q3": 348893000.0, "workers": 4}
+{"mad": 5399712, "median": 27890685, "metric": "wall_ns", "provider": "glibc", "q1": 22072983.0, "q3": 33197228.0, "workers": 1}
+{"mad": 3232000, "median": 23693000, "metric": "cpu_ns", "provider": "glibc", "q1": 21160000.0, "q3": 31806000.0, "workers": 1}
+{"mad": 6607557, "median": 83839880, "metric": "wall_ns", "provider": "glibc", "q1": 69174701.0, "q3": 84992459.0, "workers": 4}
+{"mad": 7484000, "median": 142217000, "metric": "cpu_ns", "provider": "glibc", "q1": 135820000.0, "q3": 186385000.0, "workers": 4}
+{"diagnostic": "rss_identity", "elf": "4d882c834adcfe5a294004d3630a4bec8825d3c454b85b3c1daf09a7129b3e8e", "source": "2962d710ea68b38c68aae1c4c835c60e0a59c5c3193392c6166ebb1ee2a4ed07"}
+{"diagnostic": "separate_wait4_peak_rss", "digests": ["eecdd7a4e2984c45"], "maxrss_kib": 2956, "provider": "musl", "round": 0, "workers": 1}
+{"diagnostic": "separate_wait4_peak_rss", "digests": ["eecdd7a4e2984c45"], "maxrss_kib": 5152, "provider": "velc-b", "round": 0, "workers": 1}
+{"diagnostic": "separate_wait4_peak_rss", "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "maxrss_kib": 13132, "provider": "velc-a", "round": 0, "workers": 4}
+{"diagnostic": "separate_wait4_peak_rss", "digests": ["eecdd7a4e2984c45"], "maxrss_kib": 5160, "provider": "velc-a", "round": 0, "workers": 1}
+{"diagnostic": "separate_wait4_peak_rss", "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "maxrss_kib": 5964, "provider": "musl", "round": 0, "workers": 4}
+{"diagnostic": "separate_wait4_peak_rss", "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "maxrss_kib": 13760, "provider": "velc-b", "round": 0, "workers": 4}
+{"diagnostic": "separate_wait4_peak_rss", "digests": ["eecdd7a4e2984c45"], "maxrss_kib": 3592, "provider": "glibc", "round": 0, "workers": 1}
+{"diagnostic": "separate_wait4_peak_rss", "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "maxrss_kib": 8728, "provider": "glibc", "round": 0, "workers": 4}
+{"diagnostic": "separate_wait4_peak_rss", "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "maxrss_kib": 14844, "provider": "velc-b", "round": 1, "workers": 4}
+{"diagnostic": "separate_wait4_peak_rss", "digests": ["eecdd7a4e2984c45"], "maxrss_kib": 3592, "provider": "glibc", "round": 1, "workers": 1}
+{"diagnostic": "separate_wait4_peak_rss", "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "maxrss_kib": 7476, "provider": "musl", "round": 1, "workers": 4}
+{"diagnostic": "separate_wait4_peak_rss", "digests": ["eecdd7a4e2984c45"], "maxrss_kib": 5156, "provider": "velc-a", "round": 1, "workers": 1}
+{"diagnostic": "separate_wait4_peak_rss", "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "maxrss_kib": 9224, "provider": "glibc", "round": 1, "workers": 4}
+{"diagnostic": "separate_wait4_peak_rss", "digests": ["eecdd7a4e2984c45"], "maxrss_kib": 2956, "provider": "musl", "round": 1, "workers": 1}
+{"diagnostic": "separate_wait4_peak_rss", "digests": ["eecdd7a4e2984c45"], "maxrss_kib": 5156, "provider": "velc-b", "round": 1, "workers": 1}
+{"diagnostic": "separate_wait4_peak_rss", "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "maxrss_kib": 14348, "provider": "velc-a", "round": 1, "workers": 4}
+{"diagnostic": "separate_wait4_peak_rss", "digests": ["eecdd7a4e2984c45"], "maxrss_kib": 3592, "provider": "glibc", "round": 2, "workers": 1}
+{"diagnostic": "separate_wait4_peak_rss", "digests": ["eecdd7a4e2984c45"], "maxrss_kib": 5160, "provider": "velc-a", "round": 2, "workers": 1}
+{"diagnostic": "separate_wait4_peak_rss", "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "maxrss_kib": 13496, "provider": "velc-b", "round": 2, "workers": 4}
+{"diagnostic": "separate_wait4_peak_rss", "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "maxrss_kib": 7308, "provider": "musl", "round": 2, "workers": 4}
+{"diagnostic": "separate_wait4_peak_rss", "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "maxrss_kib": 12708, "provider": "velc-a", "round": 2, "workers": 4}
+{"diagnostic": "separate_wait4_peak_rss", "digests": ["eecdd7a4e2984c45"], "maxrss_kib": 5156, "provider": "velc-b", "round": 2, "workers": 1}
+{"diagnostic": "separate_wait4_peak_rss", "digests": ["eecdd7a4e2984c45"], "maxrss_kib": 2956, "provider": "musl", "round": 2, "workers": 1}
+{"diagnostic": "separate_wait4_peak_rss", "digests": ["eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45", "eecdd7a4e2984c45"], "maxrss_kib": 9160, "provider": "glibc", "round": 2, "workers": 4}

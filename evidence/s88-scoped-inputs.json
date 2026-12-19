@@ -1,0 +1,7 @@
+{
+  "capget_patch_sha256": "703b6cc581001e680bc1ee0b44fe587264d2c140e773bbff5de954f2acdb0f78",
+  "prior_integrated_stage": "fdba160cf792deff804c4ffad1302b9d3fbb2bdb",
+  "scope": "Strong ELF-only read-only ABI. No capset and no new SDK declaration. Additional SDK census checks both native header sets have no capget declaration. Native fixture queries only self in disposable processes and emits no capability masks or identity.",
+  "source_gate_delta": "Additive capget positive, real selector-negative, and exactly named SDK absence category.",
+  "status": "isolated next product candidate, not the qualified S83 release"
+}

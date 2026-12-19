@@ -1,0 +1,12 @@
+/target/
+/.toolchain/
+/.refs/
+/.build/
+/.env
+**/__pycache__/
+*.pyc
+*.bak
+*.log
+core
+core.[0-9]*
+

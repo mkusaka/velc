@@ -1,0 +1,69 @@
+#include <math.h>
+#include <errno.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+typedef union { long double value; struct { uint64_t m; uint16_t se,p0,p1,p2; } raw; } LD;
+typedef struct {uint64_t m; uint32_t mx; int32_t pad; uint16_t se,cw,sw,err;} Row;
+_Static_assert(sizeof(LD)==16 && sizeof(Row)==24,"SysV x86-64 objects");
+static uint64_t next(uint64_t*s){uint64_t x=*s;x^=x<<13;x^=x>>7;x^=x<<17;return *s=x;}
+static LD value(uint64_t m,uint16_t se){return (LD){.raw={m,se,0,0,0}};}
+static LD sample(uint64_t a,uint64_t b,unsigned category) {
+ const uint64_t I=1ull<<63;
+ const uint16_t sign=(a>>48)&0x8000u;
+ int e=(int)(a&0x7fff);
+ switch(category%12) {
+ case 0:return value(b&~I,sign);                 /* subnormal */
+ case 1:return value(I|(b&255),sign);            /* pseudo */
+ case 2:return value(I|(b&0x3ff),sign|0x7fff);   /* infinity/sNaN */
+ case 3:return value(I|(I>>1)|(b&0xffff),sign|0x7fff); /* qNaN */
+ case 4:return value(b&~I,sign|(e?e:3));         /* unnormal */
+ case 5:return value(b&~I,sign|0x7fff);          /* unsupported all-ones exponent, J=0 */
+ case 6:return value(0,sign);
+ case 7:return value(I|(b&0xffff),sign|1);        /* min normal neighborhood */
+ case 8:return value(UINT64_MAX-(b&0xffff),sign|0x7ffe);
+ default:return value(I|b,sign|(e&&e<0x7fff?e:0x4000));
+ }
+}
+int main(void) {
+ uint64_t seed=0xc84053f82df01116;
+#ifndef ORACLE
+ Row rows[1024]; unsigned at=0;
+#endif
+ for(unsigned r=0;r<4;r++)for(unsigned p=0;p<3;p++)for(unsigned i=0;i<20000;i++){
+    uint64_t a=next(&seed),b=next(&seed);
+    LD x=sample(a,b,i%3==0?(unsigned)(a>>55):10);
+    if(i%13==0) {
+      /* ±1, ±8, ±27, ±64, and nearest extended neighbors. */
+      const uint64_t m[]={1ull<<63,1ull<<63,0xd800000000000000ull,1ull<<63};
+      const uint16_t e[]={0x3fff,0x4002,0x4003,0x4005};
+      unsigned j=(a>>47)&3;
+      int off=(int)(b%9)-4;
+      uint16_t sign=x.raw.se&0x8000;
+      if(m[j]==(1ull<<63)&&off<0)x=value((UINT64_MAX+1ull)+(uint64_t)off,(uint16_t)((e[j]-1)|sign));
+      else x=value(m[j]+(uint64_t)off,e[j]|sign);
+    }
+    if(i%17==0)x=value((b%127)+1,x.raw.se&0x8000);
+    if(i%19==0)x=value(UINT64_MAX-(a%31),(x.raw.se&0x8000)|0x7ffe);
+    if(i%23==0)x=value(1ull<<63,(x.raw.se&0x8000)|0x7fff);
+      const unsigned precision[]={0,2,3};
+      unsigned cw=0x007fu|(precision[p]<<8)|(r<<10),mx=0x1f80u|((r^(i%7==0?3:0))<<13)|(i%29==0?0x8040u:0);
+      _Alignas(16) unsigned init[7]={cw, (i%29==0?0x3fu:0)|(i%17==0?0x4500u:0),0xffff,0,0,0,0};
+      unsigned short sw,after; unsigned aftermx; LD out={0};
+      __asm__ volatile("fldenv %0;ldmxcsr %1"::"m"(init),"m"(mx):"memory");
+      errno=141;
+      out.value=cbrtl(x.value);
+      __asm__ volatile("fnstsw %0;fnstcw %1;stmxcsr %2":"=m"(sw),"=m"(after),"=m"(aftermx)::"memory");
+#ifdef ORACLE
+      if(p==2&&i%7!=0&&i%5==0)printf("%u %04x %016llx %04x %016llx\n",r,x.raw.se,(unsigned long long)x.raw.m,out.raw.se,(unsigned long long)out.raw.m);
+#else
+      rows[at++]=(Row){out.raw.m,aftermx,0,out.raw.se,after,sw,errno};
+      if(at==1024){if(fwrite(rows,sizeof(Row),at,stdout)!=at)return 1;at=0;}
+#endif
+ }
+#ifndef ORACLE
+ return at && fwrite(rows,sizeof(Row),at,stdout)!=at;
+#else
+ return 0;
+#endif
+}

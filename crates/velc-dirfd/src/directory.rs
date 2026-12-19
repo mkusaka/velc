@@ -1,0 +1,242 @@
+use crate::checks::{self, Cursor, Fetch};
+use crate::io::{__errno_location, AT_FDCWD, errno, raw, ret, stat_mode};
+use crate::lifecycle::{self as state, DirMeta, Position};
+use core::ffi::{c_char, c_int, c_void};
+use core::ptr;
+
+unsafe extern "C" {
+    fn calloc(items: usize, count: usize) -> *mut c_void;
+    fn free(p: *mut c_void);
+    fn close(fd: c_int) -> c_int;
+    fn fstat(fd: c_int, output: *mut c_void) -> c_int;
+    fn lseek(fd: c_int, offset: i64, whence: c_int) -> i64;
+}
+
+#[repr(C)]
+pub struct Dirent {
+    ino: u64,
+    off: i64,
+    pub(super) reclen: u16,
+    kind: u8,
+    pub(super) name: [c_char; checks::MAX_NAME],
+}
+
+#[repr(C)]
+pub struct Dir {
+    meta: DirMeta,
+    bytes: [u8; checks::DIR_CAP],
+}
+
+const _: () = assert!(size_of::<Dirent>() == checks::RECORD_MAX);
+const _: () =
+    assert!(align_of::<Dirent>() == 8 && core::mem::offset_of!(Dirent, name) == checks::HEADER);
+const _: () =
+    assert!(core::mem::offset_of!(Dirent, reclen) == 16 && core::mem::offset_of!(Dirent, off) == 8);
+const _: () = assert!(size_of::<DirMeta>() == 24 && align_of::<DirMeta>() == 8);
+const _: () =
+    assert!(core::mem::offset_of!(DirMeta, tell) == 0 && core::mem::offset_of!(DirMeta, fd) == 8);
+const _: () =
+    assert!(core::mem::offset_of!(DirMeta, pos) == 12 && core::mem::offset_of!(DirMeta, end) == 16);
+const _: () = assert!(size_of::<Dir>() == 2072 && core::mem::offset_of!(Dir, bytes) == 24);
+
+#[inline]
+fn new_dir(fd: c_int) -> *mut Dir {
+    if fd < 0 {
+        errno(checks::EBADF);
+        return ptr::null_mut();
+    }
+    let p = unsafe { calloc(1, size_of::<Dir>()) }.cast::<Dir>();
+    if !p.is_null() {
+        unsafe { (&raw mut (*p).meta).write(state::initial(fd)) };
+    }
+    p
+}
+
+/// # Safety
+/// path is a valid readable NUL-terminated string. The returned handle
+/// belongs to the caller and must be closed exactly once.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn opendir(path: *const c_char) -> *mut Dir {
+    let fd = raw(257, AT_FDCWD, path as usize, 0x98000, 0);
+    if checks::raw_errno(fd) != 0 {
+        let _ = ret(fd);
+        return ptr::null_mut();
+    }
+    let p = new_dir(fd as c_int);
+    if p.is_null() {
+        let _ = raw(3, fd, 0, 0, 0);
+    }
+    p
+}
+
+/// # Safety
+/// fd is an owned descriptor. A successful call transfers ownership.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn fdopendir(fd: c_int) -> *mut Dir {
+    let mut st = [0u64; 18];
+    if unsafe { fstat(fd, st.as_mut_ptr().cast()) } != 0 {
+        return ptr::null_mut();
+    }
+    let d = fd as usize;
+    let flags = raw(72, d, 3, 0, 0);
+    if flags & 0x200000 != 0 {
+        errno(checks::EBADF);
+        return ptr::null_mut();
+    }
+    if !checks::mode_is_dir(stat_mode(&st)) {
+        errno(checks::ENOTDIR);
+        return ptr::null_mut();
+    }
+    let p = new_dir(fd);
+    if !p.is_null() {
+        let _ = raw(72, d, 2, 1, 0);
+    }
+    p
+}
+
+#[inline]
+pub(super) unsafe fn next(d: *mut Dir) -> Option<(*mut Dirent, usize)> {
+    let base = unsafe { (&raw mut (*d).bytes).cast::<u8>() };
+    // The caller's live DIR token guarantees this exclusive metadata region
+    // and kernel buffer are disjoint and outlive the call.
+    let meta = unsafe { &mut (*d).meta };
+    let (pos, filled) = match state::state(meta) {
+        Cursor::Use(b) => (b.cursor, b.filled),
+        Cursor::Corrupt => {
+            state::discard(meta);
+            errno(checks::EIO);
+            return None;
+        }
+        Cursor::Refill => {
+            let fetched = raw(
+                217,
+                state::descriptor(meta) as usize,
+                base as usize,
+                checks::DIR_CAP,
+                0,
+            );
+            match checks::fetch(fetched) {
+                Fetch::Eof => return None,
+                Fetch::Error(e) => {
+                    errno(e);
+                    return None;
+                }
+                Fetch::Filled(n) => {
+                    state::refill(meta, n);
+                    (0, n)
+                }
+            }
+        }
+    };
+    let buf = unsafe { core::slice::from_raw_parts(base, checks::DIR_CAP) };
+    let Some(rec) = checks::record(buf, pos, filled) else {
+        // Kernel records should always satisfy the checked shape. Fail closed
+        // rather than dereference an invalid header, length or name.
+        state::discard(meta);
+        errno(checks::EIO);
+        return None;
+    };
+    debug_assert!(rec.name_at < rec.next && rec.name_end < rec.next);
+    let tell = unsafe { base.add(rec.off_at).cast::<i64>().read_unaligned() };
+    state::advance(meta, rec.next, tell);
+    unsafe { Some((base.add(pos).cast::<Dirent>(), rec.len)) }
+}
+
+/// # Safety
+/// d is a live owned directory and not being used by another thread or signal.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn readdir(d: *mut Dir) -> *mut Dirent {
+    unsafe { next(d) }.map_or(ptr::null_mut(), |(p, _)| p)
+}
+
+/// # Safety
+/// d is a live directory; buf and result are valid writable nonoverlapping
+/// objects. buf must contain a complete native struct dirent.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn readdir_r(
+    d: *mut Dir,
+    buf: *mut Dirent,
+    result: *mut *mut Dirent,
+) -> c_int {
+    let ep = unsafe { __errno_location() };
+    let saved = unsafe { ep.read() };
+    unsafe { ep.write(0) };
+    let rec = unsafe { next(d) };
+    let error = unsafe { ep.read() };
+    if error != 0 {
+        return error;
+    }
+    unsafe { ep.write(saved) };
+    let output = if let Some((p, n)) = rec {
+        unsafe { ptr::copy_nonoverlapping(p.cast::<u8>(), buf.cast::<u8>(), n) };
+        buf
+    } else {
+        ptr::null_mut()
+    };
+    unsafe { result.write(output) };
+    0
+}
+
+/// # Safety
+/// d is live and owned. It is consumed even if close reports an error.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn closedir(d: *mut Dir) -> c_int {
+    let ticket = state::take_close(unsafe { &mut (*d).meta });
+    let r = match ticket {
+        Some(fd) => unsafe { close(fd.fd) },
+        None => errno(checks::EBADF) as c_int,
+    };
+    // Even a close error consumes the object. Neither the ticket nor a
+    // pointer derived from metadata is used after releasing the storage.
+    unsafe { free(d.cast()) };
+    r
+}
+
+/// # Safety
+/// d is a live directory. The returned descriptor remains owned by d.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn dirfd(d: *mut Dir) -> c_int {
+    state::descriptor(unsafe { &(*d).meta })
+}
+
+#[inline(always)]
+unsafe fn reposition(d: *mut Dir, op: Position) {
+    let meta = unsafe { &mut (*d).meta };
+    let plan = state::seek_call(op);
+    let t = unsafe { lseek(state::descriptor(meta), plan.offset, plan.whence) };
+    state::seek_complete(meta, op, t);
+}
+
+/// # Safety
+/// d is a live directory; no concurrent reader or signal handler may use it.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn rewinddir(d: *mut Dir) {
+    unsafe { reposition(d, Position::Rewind) };
+}
+
+/// # Safety
+/// d is a live directory; off is a previously returned telldir position.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn seekdir(d: *mut Dir, off: i64) {
+    unsafe { reposition(d, Position::Seek(off)) };
+}
+
+/// # Safety
+/// d is a live directory.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn telldir(d: *mut Dir) -> i64 {
+    state::position(unsafe { &(*d).meta })
+}
+
+/// # Safety
+/// buf is writable for min(n, INT_MAX) bytes as native directory record storage.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn getdents(fd: c_int, buf: *mut Dirent, n: usize) -> c_int {
+    ret(raw(
+        217,
+        fd as usize,
+        buf as usize,
+        checks::clamp_dent_size(n),
+        0,
+    )) as c_int
+}

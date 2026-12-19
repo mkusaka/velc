@@ -1,0 +1,48 @@
+[
+  {
+    "provider": "musl",
+    "case": "fast",
+    "code": 7,
+    "stdout": "fast",
+    "runtime_archive": "c9fec8b16716f16a11c2e757edbc0cfd1ee5bbd132141f68d2f960781662627d",
+    "elf": "571d5fe8abe7975aee720e9855a52b6cbc3cc3ceb6cbd0e55381dc6e0af02477"
+  },
+  {
+    "provider": "musl",
+    "case": "slow",
+    "code": 79,
+    "stdout": "slow-ready",
+    "runtime_archive": "c9fec8b16716f16a11c2e757edbc0cfd1ee5bbd132141f68d2f960781662627d",
+    "elf": "571d5fe8abe7975aee720e9855a52b6cbc3cc3ceb6cbd0e55381dc6e0af02477"
+  },
+  {
+    "provider": "velc",
+    "case": "fast",
+    "code": 7,
+    "stdout": "fast",
+    "runtime_archive": "a57dbce34d1e5b8db66f8eb6bec6e3fd56768d43465c80df714e4c44580bb87f",
+    "elf": "579118583fe3349f4d82b73f253c9c3386daad2587c9fd5cea3b82ef9d8b9954"
+  },
+  {
+    "provider": "velc",
+    "case": "slow",
+    "code": 79,
+    "stdout": "slow-ready",
+    "runtime_archive": "a57dbce34d1e5b8db66f8eb6bec6e3fd56768d43465c80df714e4c44580bb87f",
+    "elf": "579118583fe3349f4d82b73f253c9c3386daad2587c9fd5cea3b82ef9d8b9954"
+  },
+  {
+    "applets": [
+      "timeout"
+    ],
+    "rows": 2,
+    "busybox_commit": "be7d1b7b1701d225379bc1665487ed0871b592a5",
+    "source": "985e5125c2f906028177ccc7b67c834de9f5b7b92d9717a33dfa24e4fb487514",
+    "object": "53b8df9503142856dc179120bc17e4b75e4cac3378a09e39475b959d3b4810f2",
+    "profile": "2243a6fae38ec21a8662478cb9d903dfbd30a6d06d61cb7a4d9ed2e6b5296f8a",
+    "transport": "206c8a1481e3bc359f9dc3b7bf4ce606e7393fcab8e32bf19217279ee3d1dbd7",
+    "supervisor": "bc6cb38cf24049b9a8eef8467ba19fe9bea65a1fecf369af917e6aab3cec8382",
+    "worker": "dfcfbce622d9927d5321b105c201b28f8d528442eacabb60a6fc29a3dfff98e2",
+    "scope": "original static applet, fixture-only pidfd signal adapter"
+  }
+]

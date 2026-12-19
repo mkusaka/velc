@@ -1,0 +1,1794 @@
+{
+  "scope": "C++20 bounded standard algorithms, charconv and RAII C allocation, real GCC constructor/finalizer objects; no general vector/exception/RTTI runtime claim",
+  "compiler": "c++ (Debian 14.2.0-19) 14.2.0",
+  "app_etexec": "655b82def1a417b8f2c10750eb58a1ceebf6e909ee6d306aecac4786914e25ec",
+  "app_pic": "50e30c06c748e42d7f7758dc5a00d4e2d729554176408c9713b0663425ea062e",
+  "compiler_crt": {
+    "crtbeginT.o": "d4c928492dd7f652f72fa706bd59b0e77eb3d842863d2287a9059e37b4bf5ba2",
+    "crtend.o": "8981687575c10a2e2146947bce387769cbd118f5b8c5dda489f514dc7d2ed4c7",
+    "crtbeginS.o": "37af2040527c75078f900a29ea4a71b22576aa5c26f1f29af7b5935cebbe571e",
+    "crtendS.o": "8981687575c10a2e2146947bce387769cbd118f5b8c5dda489f514dc7d2ed4c7"
+  },
+  "candidate_archive_sha256": "a57dbce34d1e5b8db66f8eb6bec6e3fd56768d43465c80df714e4c44580bb87f",
+  "candidate_interpreter_sha256": "697de853abdc77ac1823725b3243437f5f16b789da37dc727d5cad8f03bbab84",
+  "same_dynamic_elf_sha256": "dc3560560abf401b22fd4a506fafbd78c53ad5999efdba58c9f7160a7aa7a8a4",
+  "no_runtime_not_linkable": true,
+  "cases": [
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [],
+      "status": 20,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "1"
+      ],
+      "status": 20,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "default",
+        "2"
+      ],
+      "status": 21,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "0",
+        "-1"
+      ],
+      "status": 22,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "4294967296",
+        "5"
+      ],
+      "status": 21,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "0",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "76b6fbc749b64fd9b4476ed96df7680e046005a49a8c95b0fa401849baa91da7"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "0",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "83ea090dcb3d11687f0bad67dc03fd74aa6ac4c0005c309357e5b348b3318e74"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "0",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "57ad661962799e6eb28c126fa1b3a9041ad230426f059256aa13072a6662fe99"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "0",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "f6a06cc5623aa14db10a585b307a52025f54c89c957322a1324df0125caa331b"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "0",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "f6a06cc5623aa14db10a585b307a52025f54c89c957322a1324df0125caa331b"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "1",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "90d80371f160ddaae0608bccdbfa35c6e323714fa14fdec817f692cfcbf565c1"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "1",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "3d7e2096bf2c73f3858ebbd63d5e5f2cb3f5f776b968a5dfdd409c5af5b73da9"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "1",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "451c6fbf1c45cf3f6361ea0e9876af7b56a204b004f2dd770458cb9bcaa3eb36"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "1",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "09d80f1c69be493f09829575e193497e928b88729b0b5e0a53350d297baf3834"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "1",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "09d80f1c69be493f09829575e193497e928b88729b0b5e0a53350d297baf3834"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "42",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "582ad1dc092d66d378c60b0dcd2ebcddfec0d5b013c4d1e3f0569dae318a2304"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "42",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "1342e726e193ed532e926d0aa7614ae59a7bf16de41b02ec76fcea796315a6a9"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "42",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "c5990fdbe876695946e5a44db7de257ba313982e86e189c98d72f93bc860aa96"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "42",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "c5990fdbe876695946e5a44db7de257ba313982e86e189c98d72f93bc860aa96"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "42",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "c5990fdbe876695946e5a44db7de257ba313982e86e189c98d72f93bc860aa96"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "123456789",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "884da3f015631bb329eb3c2775aedd9276ddf8f7ff304fbdc80c352937c4b2ab"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "123456789",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "c8374570a39f25ea563aac90e5d0ff7cd44e0353c54b0bd39e322eff57bfd72d"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "123456789",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "e13ca4b52b8ca7eaeed11f02642ee07da9f582495c920fd227393d18231c1d7d"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "123456789",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "939a204566a4a17c151a6f4a15fa19ac24a27d797420d6e63b3a58dd9964ee5e"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "123456789",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "939a204566a4a17c151a6f4a15fa19ac24a27d797420d6e63b3a58dd9964ee5e"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "4294967295",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "57fcc268c49c2d4ac377e67f17efb2db00c47ae6bd49df3f0dd8b052046766ac"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "4294967295",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "13c932a0ef5a9fdac9c1d3df65531995db3b99afeb917c88c8c4429c89b594a8"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "4294967295",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "ce09e6ca56bad16c781f677304b799a65d118504e1c35cf6893b3a777a91649e"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "4294967295",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "ce09e6ca56bad16c781f677304b799a65d118504e1c35cf6893b3a777a91649e"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "exec",
+      "argv": [
+        "4294967295",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "ce09e6ca56bad16c781f677304b799a65d118504e1c35cf6893b3a777a91649e"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [],
+      "status": 20,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "1"
+      ],
+      "status": 20,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "default",
+        "2"
+      ],
+      "status": 21,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "0",
+        "-1"
+      ],
+      "status": 22,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "4294967296",
+        "5"
+      ],
+      "status": 21,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "0",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "76b6fbc749b64fd9b4476ed96df7680e046005a49a8c95b0fa401849baa91da7"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "0",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "83ea090dcb3d11687f0bad67dc03fd74aa6ac4c0005c309357e5b348b3318e74"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "0",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "57ad661962799e6eb28c126fa1b3a9041ad230426f059256aa13072a6662fe99"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "0",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "f6a06cc5623aa14db10a585b307a52025f54c89c957322a1324df0125caa331b"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "0",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "f6a06cc5623aa14db10a585b307a52025f54c89c957322a1324df0125caa331b"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "1",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "90d80371f160ddaae0608bccdbfa35c6e323714fa14fdec817f692cfcbf565c1"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "1",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "3d7e2096bf2c73f3858ebbd63d5e5f2cb3f5f776b968a5dfdd409c5af5b73da9"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "1",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "451c6fbf1c45cf3f6361ea0e9876af7b56a204b004f2dd770458cb9bcaa3eb36"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "1",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "09d80f1c69be493f09829575e193497e928b88729b0b5e0a53350d297baf3834"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "1",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "09d80f1c69be493f09829575e193497e928b88729b0b5e0a53350d297baf3834"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "42",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "582ad1dc092d66d378c60b0dcd2ebcddfec0d5b013c4d1e3f0569dae318a2304"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "42",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "1342e726e193ed532e926d0aa7614ae59a7bf16de41b02ec76fcea796315a6a9"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "42",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "c5990fdbe876695946e5a44db7de257ba313982e86e189c98d72f93bc860aa96"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "42",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "c5990fdbe876695946e5a44db7de257ba313982e86e189c98d72f93bc860aa96"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "42",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "c5990fdbe876695946e5a44db7de257ba313982e86e189c98d72f93bc860aa96"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "123456789",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "884da3f015631bb329eb3c2775aedd9276ddf8f7ff304fbdc80c352937c4b2ab"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "123456789",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "c8374570a39f25ea563aac90e5d0ff7cd44e0353c54b0bd39e322eff57bfd72d"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "123456789",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "e13ca4b52b8ca7eaeed11f02642ee07da9f582495c920fd227393d18231c1d7d"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "123456789",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "939a204566a4a17c151a6f4a15fa19ac24a27d797420d6e63b3a58dd9964ee5e"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "123456789",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "939a204566a4a17c151a6f4a15fa19ac24a27d797420d6e63b3a58dd9964ee5e"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "4294967295",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "57fcc268c49c2d4ac377e67f17efb2db00c47ae6bd49df3f0dd8b052046766ac"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "4294967295",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "13c932a0ef5a9fdac9c1d3df65531995db3b99afeb917c88c8c4429c89b594a8"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "4294967295",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "ce09e6ca56bad16c781f677304b799a65d118504e1c35cf6893b3a777a91649e"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "4294967295",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "ce09e6ca56bad16c781f677304b799a65d118504e1c35cf6893b3a777a91649e"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "static-pie",
+      "argv": [
+        "4294967295",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "ce09e6ca56bad16c781f677304b799a65d118504e1c35cf6893b3a777a91649e"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [],
+      "status": 20,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "1"
+      ],
+      "status": 20,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "default",
+        "2"
+      ],
+      "status": 21,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "0",
+        "-1"
+      ],
+      "status": 22,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "4294967296",
+        "5"
+      ],
+      "status": 21,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "0",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "76b6fbc749b64fd9b4476ed96df7680e046005a49a8c95b0fa401849baa91da7"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "0",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "83ea090dcb3d11687f0bad67dc03fd74aa6ac4c0005c309357e5b348b3318e74"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "0",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "57ad661962799e6eb28c126fa1b3a9041ad230426f059256aa13072a6662fe99"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "0",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "f6a06cc5623aa14db10a585b307a52025f54c89c957322a1324df0125caa331b"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "0",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "f6a06cc5623aa14db10a585b307a52025f54c89c957322a1324df0125caa331b"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "1",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "90d80371f160ddaae0608bccdbfa35c6e323714fa14fdec817f692cfcbf565c1"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "1",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "3d7e2096bf2c73f3858ebbd63d5e5f2cb3f5f776b968a5dfdd409c5af5b73da9"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "1",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "451c6fbf1c45cf3f6361ea0e9876af7b56a204b004f2dd770458cb9bcaa3eb36"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "1",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "09d80f1c69be493f09829575e193497e928b88729b0b5e0a53350d297baf3834"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "1",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "09d80f1c69be493f09829575e193497e928b88729b0b5e0a53350d297baf3834"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "42",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "582ad1dc092d66d378c60b0dcd2ebcddfec0d5b013c4d1e3f0569dae318a2304"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "42",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "1342e726e193ed532e926d0aa7614ae59a7bf16de41b02ec76fcea796315a6a9"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "42",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "c5990fdbe876695946e5a44db7de257ba313982e86e189c98d72f93bc860aa96"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "42",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "c5990fdbe876695946e5a44db7de257ba313982e86e189c98d72f93bc860aa96"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "42",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "c5990fdbe876695946e5a44db7de257ba313982e86e189c98d72f93bc860aa96"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "123456789",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "884da3f015631bb329eb3c2775aedd9276ddf8f7ff304fbdc80c352937c4b2ab"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "123456789",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "c8374570a39f25ea563aac90e5d0ff7cd44e0353c54b0bd39e322eff57bfd72d"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "123456789",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "e13ca4b52b8ca7eaeed11f02642ee07da9f582495c920fd227393d18231c1d7d"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "123456789",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "939a204566a4a17c151a6f4a15fa19ac24a27d797420d6e63b3a58dd9964ee5e"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "123456789",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "939a204566a4a17c151a6f4a15fa19ac24a27d797420d6e63b3a58dd9964ee5e"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "4294967295",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "57fcc268c49c2d4ac377e67f17efb2db00c47ae6bd49df3f0dd8b052046766ac"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "4294967295",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "13c932a0ef5a9fdac9c1d3df65531995db3b99afeb917c88c8c4429c89b594a8"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "4294967295",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "ce09e6ca56bad16c781f677304b799a65d118504e1c35cf6893b3a777a91649e"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "4294967295",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "ce09e6ca56bad16c781f677304b799a65d118504e1c35cf6893b3a777a91649e"
+    },
+    {
+      "runtime": "musl",
+      "linkage": "native-dynamic",
+      "argv": [
+        "4294967295",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "ce09e6ca56bad16c781f677304b799a65d118504e1c35cf6893b3a777a91649e"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [],
+      "status": 20,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "1"
+      ],
+      "status": 20,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "default",
+        "2"
+      ],
+      "status": 21,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "0",
+        "-1"
+      ],
+      "status": 22,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "4294967296",
+        "5"
+      ],
+      "status": 21,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "0",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "76b6fbc749b64fd9b4476ed96df7680e046005a49a8c95b0fa401849baa91da7"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "0",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "83ea090dcb3d11687f0bad67dc03fd74aa6ac4c0005c309357e5b348b3318e74"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "0",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "57ad661962799e6eb28c126fa1b3a9041ad230426f059256aa13072a6662fe99"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "0",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "f6a06cc5623aa14db10a585b307a52025f54c89c957322a1324df0125caa331b"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "0",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "f6a06cc5623aa14db10a585b307a52025f54c89c957322a1324df0125caa331b"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "1",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "90d80371f160ddaae0608bccdbfa35c6e323714fa14fdec817f692cfcbf565c1"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "1",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "3d7e2096bf2c73f3858ebbd63d5e5f2cb3f5f776b968a5dfdd409c5af5b73da9"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "1",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "451c6fbf1c45cf3f6361ea0e9876af7b56a204b004f2dd770458cb9bcaa3eb36"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "1",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "09d80f1c69be493f09829575e193497e928b88729b0b5e0a53350d297baf3834"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "1",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "09d80f1c69be493f09829575e193497e928b88729b0b5e0a53350d297baf3834"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "42",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "582ad1dc092d66d378c60b0dcd2ebcddfec0d5b013c4d1e3f0569dae318a2304"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "42",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "1342e726e193ed532e926d0aa7614ae59a7bf16de41b02ec76fcea796315a6a9"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "42",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "c5990fdbe876695946e5a44db7de257ba313982e86e189c98d72f93bc860aa96"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "42",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "c5990fdbe876695946e5a44db7de257ba313982e86e189c98d72f93bc860aa96"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "42",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "c5990fdbe876695946e5a44db7de257ba313982e86e189c98d72f93bc860aa96"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "123456789",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "884da3f015631bb329eb3c2775aedd9276ddf8f7ff304fbdc80c352937c4b2ab"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "123456789",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "c8374570a39f25ea563aac90e5d0ff7cd44e0353c54b0bd39e322eff57bfd72d"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "123456789",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "e13ca4b52b8ca7eaeed11f02642ee07da9f582495c920fd227393d18231c1d7d"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "123456789",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "939a204566a4a17c151a6f4a15fa19ac24a27d797420d6e63b3a58dd9964ee5e"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "123456789",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "939a204566a4a17c151a6f4a15fa19ac24a27d797420d6e63b3a58dd9964ee5e"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "4294967295",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "57fcc268c49c2d4ac377e67f17efb2db00c47ae6bd49df3f0dd8b052046766ac"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "4294967295",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "13c932a0ef5a9fdac9c1d3df65531995db3b99afeb917c88c8c4429c89b594a8"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "4294967295",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "ce09e6ca56bad16c781f677304b799a65d118504e1c35cf6893b3a777a91649e"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "4294967295",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "ce09e6ca56bad16c781f677304b799a65d118504e1c35cf6893b3a777a91649e"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "exec",
+      "argv": [
+        "4294967295",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "ce09e6ca56bad16c781f677304b799a65d118504e1c35cf6893b3a777a91649e"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [],
+      "status": 20,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "1"
+      ],
+      "status": 20,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "default",
+        "2"
+      ],
+      "status": 21,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "0",
+        "-1"
+      ],
+      "status": 22,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "4294967296",
+        "5"
+      ],
+      "status": 21,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "0",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "76b6fbc749b64fd9b4476ed96df7680e046005a49a8c95b0fa401849baa91da7"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "0",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "83ea090dcb3d11687f0bad67dc03fd74aa6ac4c0005c309357e5b348b3318e74"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "0",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "57ad661962799e6eb28c126fa1b3a9041ad230426f059256aa13072a6662fe99"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "0",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "f6a06cc5623aa14db10a585b307a52025f54c89c957322a1324df0125caa331b"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "0",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "f6a06cc5623aa14db10a585b307a52025f54c89c957322a1324df0125caa331b"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "1",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "90d80371f160ddaae0608bccdbfa35c6e323714fa14fdec817f692cfcbf565c1"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "1",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "3d7e2096bf2c73f3858ebbd63d5e5f2cb3f5f776b968a5dfdd409c5af5b73da9"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "1",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "451c6fbf1c45cf3f6361ea0e9876af7b56a204b004f2dd770458cb9bcaa3eb36"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "1",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "09d80f1c69be493f09829575e193497e928b88729b0b5e0a53350d297baf3834"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "1",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "09d80f1c69be493f09829575e193497e928b88729b0b5e0a53350d297baf3834"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "42",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "582ad1dc092d66d378c60b0dcd2ebcddfec0d5b013c4d1e3f0569dae318a2304"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "42",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "1342e726e193ed532e926d0aa7614ae59a7bf16de41b02ec76fcea796315a6a9"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "42",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "c5990fdbe876695946e5a44db7de257ba313982e86e189c98d72f93bc860aa96"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "42",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "c5990fdbe876695946e5a44db7de257ba313982e86e189c98d72f93bc860aa96"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "42",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "c5990fdbe876695946e5a44db7de257ba313982e86e189c98d72f93bc860aa96"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "123456789",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "884da3f015631bb329eb3c2775aedd9276ddf8f7ff304fbdc80c352937c4b2ab"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "123456789",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "c8374570a39f25ea563aac90e5d0ff7cd44e0353c54b0bd39e322eff57bfd72d"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "123456789",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "e13ca4b52b8ca7eaeed11f02642ee07da9f582495c920fd227393d18231c1d7d"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "123456789",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "939a204566a4a17c151a6f4a15fa19ac24a27d797420d6e63b3a58dd9964ee5e"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "123456789",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "939a204566a4a17c151a6f4a15fa19ac24a27d797420d6e63b3a58dd9964ee5e"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "4294967295",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "57fcc268c49c2d4ac377e67f17efb2db00c47ae6bd49df3f0dd8b052046766ac"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "4294967295",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "13c932a0ef5a9fdac9c1d3df65531995db3b99afeb917c88c8c4429c89b594a8"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "4294967295",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "ce09e6ca56bad16c781f677304b799a65d118504e1c35cf6893b3a777a91649e"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "4294967295",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "ce09e6ca56bad16c781f677304b799a65d118504e1c35cf6893b3a777a91649e"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "static-pie",
+      "argv": [
+        "4294967295",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "ce09e6ca56bad16c781f677304b799a65d118504e1c35cf6893b3a777a91649e"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [],
+      "status": 20,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "1"
+      ],
+      "status": 20,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "default",
+        "2"
+      ],
+      "status": 21,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "0",
+        "-1"
+      ],
+      "status": 22,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "4294967296",
+        "5"
+      ],
+      "status": 21,
+      "output_sha256": "18bd4ed8b0769a8ccc8c4b12244b1cff910daa6c270b8fbcb3df422caf85f8b9"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "0",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "76b6fbc749b64fd9b4476ed96df7680e046005a49a8c95b0fa401849baa91da7"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "0",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "83ea090dcb3d11687f0bad67dc03fd74aa6ac4c0005c309357e5b348b3318e74"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "0",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "57ad661962799e6eb28c126fa1b3a9041ad230426f059256aa13072a6662fe99"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "0",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "f6a06cc5623aa14db10a585b307a52025f54c89c957322a1324df0125caa331b"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "0",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "f6a06cc5623aa14db10a585b307a52025f54c89c957322a1324df0125caa331b"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "1",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "90d80371f160ddaae0608bccdbfa35c6e323714fa14fdec817f692cfcbf565c1"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "1",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "3d7e2096bf2c73f3858ebbd63d5e5f2cb3f5f776b968a5dfdd409c5af5b73da9"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "1",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "451c6fbf1c45cf3f6361ea0e9876af7b56a204b004f2dd770458cb9bcaa3eb36"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "1",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "09d80f1c69be493f09829575e193497e928b88729b0b5e0a53350d297baf3834"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "1",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "09d80f1c69be493f09829575e193497e928b88729b0b5e0a53350d297baf3834"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "42",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "582ad1dc092d66d378c60b0dcd2ebcddfec0d5b013c4d1e3f0569dae318a2304"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "42",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "1342e726e193ed532e926d0aa7614ae59a7bf16de41b02ec76fcea796315a6a9"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "42",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "c5990fdbe876695946e5a44db7de257ba313982e86e189c98d72f93bc860aa96"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "42",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "c5990fdbe876695946e5a44db7de257ba313982e86e189c98d72f93bc860aa96"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "42",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "c5990fdbe876695946e5a44db7de257ba313982e86e189c98d72f93bc860aa96"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "123456789",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "884da3f015631bb329eb3c2775aedd9276ddf8f7ff304fbdc80c352937c4b2ab"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "123456789",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "c8374570a39f25ea563aac90e5d0ff7cd44e0353c54b0bd39e322eff57bfd72d"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "123456789",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "e13ca4b52b8ca7eaeed11f02642ee07da9f582495c920fd227393d18231c1d7d"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "123456789",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "939a204566a4a17c151a6f4a15fa19ac24a27d797420d6e63b3a58dd9964ee5e"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "123456789",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "939a204566a4a17c151a6f4a15fa19ac24a27d797420d6e63b3a58dd9964ee5e"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "4294967295",
+        "0"
+      ],
+      "status": 0,
+      "output_sha256": "57fcc268c49c2d4ac377e67f17efb2db00c47ae6bd49df3f0dd8b052046766ac"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "4294967295",
+        "17"
+      ],
+      "status": 0,
+      "output_sha256": "13c932a0ef5a9fdac9c1d3df65531995db3b99afeb917c88c8c4429c89b594a8"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "4294967295",
+        "250"
+      ],
+      "status": 0,
+      "output_sha256": "ce09e6ca56bad16c781f677304b799a65d118504e1c35cf6893b3a777a91649e"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "4294967295",
+        "251"
+      ],
+      "status": 0,
+      "output_sha256": "ce09e6ca56bad16c781f677304b799a65d118504e1c35cf6893b3a777a91649e"
+    },
+    {
+      "runtime": "velc",
+      "linkage": "native-dynamic",
+      "argv": [
+        "4294967295",
+        "4294967295"
+      ],
+      "status": 0,
+      "output_sha256": "ce09e6ca56bad16c781f677304b799a65d118504e1c35cf6893b3a777a91649e"
+    }
+  ]
+}

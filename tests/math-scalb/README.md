@@ -1,0 +1,4 @@
+# Native binary32/binary64 scalb
+Pinned SunSoft/musl interfaces; owned rint/rintf and scalbn/scalbnf plus baseline scalar SSE2 exceptional operations. The real executable checks select raw nonfinite routes, finite saturation; native rint/rintf own the sign-preserving DAZ input decision. Floating comparison and arithmetic, sticky flags, hardware ABI and unmasked trap behavior are not formally proved. No duplicate MXCSR read or DAZ remapping is needed in scalbf.
+
+The same C test compares 720,000 cases per static and same PIE owner, including exponent integral/nonintegral and clamp boundaries, qNaN/sNaN/infinity/signed zero, DAZ/FTZ, four rounding modes and sticky status. The independent exact integer oracle checks finite integral scaling; nonintegral/exception semantics are guarded by pinned behavior.

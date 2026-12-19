@@ -1,0 +1,170 @@
+{
+  "actual_independent_supervisor_exit": 0,
+  "actual_terminal_observer_exit": 0,
+  "all_frozen_inputs_manifest_sha256": "1cedd805093b296c74da34ac23b4a6f9bd99e697921725d2c8531f8e7633716a",
+  "canonical": {
+    "log_sha256": "8becc78347225ea12a0493c3860ced4821405a2eabd8013e39f64ddf689b12c2",
+    "mode": "ordinary make check applications",
+    "native_exit": 0,
+    "qualification_exit": 0,
+    "qualification_sha256": "4f40c89a8e149d4b62e9d03f1c9eaaa51b517e29efe831a6052cb88c28931aa4",
+    "recipes": 565
+  },
+  "canonical_to_independent_matrix_receipt_sha256": "bba3cb2f4d7942a854329e5fdc73c6dedcc728e613619e7bbeb4c7e799f224d3",
+  "direct_terminal_canonical_comparison": {
+    "canonical_archive_sha256": "3dbe6c50e3cc3b3d0229e1dc3e4544b1318e8a1dc51fdeceb2645238352a52b2",
+    "five_profile_content_digest": "37194cf585184f91421b36e63ae148d31e6e8a5256f28378445ef0daa06cca83",
+    "profiles": {
+      "avx2": {
+        "compiled": 371,
+        "proof_reports": 121
+      },
+      "getdelim-musl126": {
+        "compiled": 371,
+        "proof_reports": 121
+      },
+      "sse2": {
+        "compiled": 371,
+        "proof_reports": 121
+      },
+      "stdio-musl126": {
+        "compiled": 371,
+        "proof_reports": 121
+      },
+      "velc": {
+        "compiled": 371,
+        "proof_reports": 121
+      }
+    },
+    "scope": "canonical live default plus checked canonical archive versus live independent; compiled artifacts and proof verdict/function inventories only"
+  },
+  "earlier_unqualified_s91_attempts": [
+    {
+      "native_exit": 2,
+      "qualified": false,
+      "raw_log_sha256": "1de2af58fe76880ac9b6932e5e976ecbcc13b995bb7081ac80d3ed59105a0829",
+      "scope": "initial S91 stdio evidence check; isolated writer followed an alias and replaced only the private default ledger"
+    },
+    {
+      "native_exit": 2,
+      "qualified": false,
+      "raw_log_sha256": "4309549f4c61e4e190111d505b6e3cbf66b74b53e92e047a51a2a65281227b73",
+      "scope": "clean S91 static consumer tried to read a removed materialized stdout after strftime byte streaming"
+    }
+  ],
+  "independent": {
+    "audited_retirements": {
+      "early-fixtures": {
+        "archive_sha256": "60b9f2a410fbd0b98b76fa937e14ee57f0727b6d51b821d5ceaf9e669a9e670f",
+        "producer": 183,
+        "receipt_sha256": "8cb682c83d7db667dc814a9bedb720006f5687c196ea8b177a3cfa2401fa9da0",
+        "root_count": 6
+      },
+      "math-upstream": {
+        "archive_sha256": "57f1d74127c5b847d59f01dd0788ab3ef19f4e45329c82bd2da90297b59177f2",
+        "producer": 201,
+        "receipt_sha256": "ab5ba7f801d6049c53197f249fe04dc351a3f4b762cb88d5d1002626af822b44",
+        "root_count": 1
+      },
+      "static-sse2": {
+        "archive_sha256": "9fa74b79b535e6ab2b3e4c592b422c57fdba402f20938a4e5ded6ed96271a5d2",
+        "producer": 453,
+        "receipt_sha256": "af40b19b73fd59a3c7b295e1aa8bca2c8571e466ed99350ed8fa394863b408cc",
+        "root_count": 7
+      },
+      "static-velc": {
+        "archive_sha256": "306015e3cf41d833a1dee4dbe184f4162f42e4da23e5c3ad60755fe230582a74",
+        "producer": 452,
+        "receipt_sha256": "02a6f340be7c196ca083877748d75225b1348e1e385410ba5e936ba8eebaafd8",
+        "root_count": 7
+      },
+      "strtod": {
+        "archive_sha256": "9ec19224a97e39de44159cb22eef0e58ef2510892ef6f701e7caabb220320675",
+        "producer": 524,
+        "receipt_sha256": "98aa4966f400da4dadef77b2004ae965fa88b231a5b811b6e30b2de1d1c7e4e0",
+        "root_count": 1
+      },
+      "strtod-holdout": {
+        "archive_sha256": "7844acffbd02f98b07413cfa311ce2c5881cdeceeaf4ad7ec414961ed5c59c8d",
+        "producer": 525,
+        "receipt_sha256": "059d5b1fa0124bddd754473a36d68ae5c35d6db288c093746659c7186d4d4cab",
+        "root_count": 1
+      },
+      "wcstof": {
+        "archive_sha256": "7db8d91296b9898f753366f518234d7e747b9b71740dc34d81cda49094b3b558",
+        "producer": 161,
+        "receipt_sha256": "192753ca64430791f1944400ebec8a1d899bef50c350b02024b1363982c649ad",
+        "root_count": 1
+      },
+      "wintparse": {
+        "archive_sha256": "109f8d99efef0e3788bfb69fb84683edda8cded80b79d14916c5b4ce9a79a51c",
+        "producer": 187,
+        "receipt_sha256": "74e2e635f383b359aa4ba3090c298ecf9ec01f7d9e5c4e2fdf0043e8568614c1",
+        "root_count": 1
+      }
+    },
+    "matrix_native_receipt_sha256": "fd9698b7db86a620c9dad23fea6d15a0e5291bd3994b782b1003b3809e87d8fc",
+    "merged_sha256": "576c7b211dd318038599b066af0dc220d68d86ca42560f5892dfbfc2ef52b328",
+    "mode": "standard matrix then separately recorded recipe segments",
+    "qualification_sha256": "4f40c89a8e149d4b62e9d03f1c9eaaa51b517e29efe831a6052cb88c28931aa4",
+    "recipes_with_actual_zero": 565,
+    "rollback_generations": 61,
+    "standard_qualification_exit": 0,
+    "terminal_head": {
+      "receipt": "checkpoint-b35d410c652049e69807521e982dc90f.json",
+      "sha256": "f95be9c1586f846d96407820170e9b0c3e327ecc98b14cc017ad868c5fb0c046"
+    }
+  },
+  "matched_profiles": {
+    "avx2": {
+      "compiled": 371,
+      "proof_reports": 121
+    },
+    "getdelim-musl126": {
+      "compiled": 371,
+      "proof_reports": 121
+    },
+    "sse2": {
+      "compiled": 371,
+      "proof_reports": 121
+    },
+    "stdio-musl126": {
+      "compiled": 371,
+      "proof_reports": 121
+    },
+    "velc": {
+      "compiled": 371,
+      "proof_reports": 121
+    }
+  },
+  "operative_changes_after_execution": [],
+  "plan_sha256": "c25b47e5b5b136f1a8041c4e689c6bc98074b4a3aa507e7acadd65352c5562b0",
+  "recoveries": [
+    {
+      "actual_failed_exit": 1,
+      "actual_restore_exit": 0,
+      "actual_retry_exit": 0,
+      "diagnostic": "empty native comparison output; scratch was observed full; the original recipe did not state errno",
+      "failed_recipe": 453,
+      "old_failed_target_archive_sha256": "da7b2f9836413c2e600236321eacffe93b7830ed1fe62f985ca646bfa38e5118",
+      "old_raw_sha256": "64b2cfba3f5805781302ac1f22b45ca469d89db096e499511a3d1c8eef560470",
+      "restored_accepted_boundary": 452
+    }
+  ],
+  "scope": "one uninterrupted canonical Make plus independently materialized segmented coverage and normal qualifier; no independent uninterrupted Make claim, no seal/promotion",
+  "source_commit": "cb75496fdb7f33937c3b8f0aec06371f663e9c40",
+  "source_tree": "0ce483cfc86da32f9de4db784fb53119fec1549c",
+  "terminal_observer_receipt_sha256": "78cf47e2a5767983faa1336d35ecb051a1a5f2123d8e61e351ff5a85c0a1a494",
+  "uninterrupted_independent_attempts": [
+    {
+      "counted": false,
+      "raw_log_sha256": "092fe3f0e7ee9ac6399c89ab066ea2c2943541bbb9dce9f95f79d876cabe8ed5",
+      "stage": "interrupted after 182 recipe starts; native terminal status absent"
+    },
+    {
+      "counted": false,
+      "raw_log_sha256": "3db8503573d83ef08540ab6cb37426fa96688a5362e6d4afee2e88d7c43289b6",
+      "stage": "interrupted during matrix; native terminal status absent"
+    }
+  ]
+}

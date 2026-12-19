@@ -1,0 +1,110 @@
+[
+  {
+    "band": "small",
+    "op": "erfl",
+    "sample": 128,
+    "max_sample_ulp": {
+      "A": 0.7219668455511136,
+      "A2": 0.7219668455511136,
+      "musl": 0.7219668455511136,
+      "glibc": 0.7219668455511136
+    },
+    "inputs_sha256": "39b9235f545d802f21f44dbc7f96b77a4a2f0b6044d48f1fec01e12544b6c151",
+    "output_sha256": {
+      "A": "e280d91dc2d92b9d2fe8e4afe873fbf2b4b3bb846770f1c8de81b55fc5011848",
+      "A2": "e280d91dc2d92b9d2fe8e4afe873fbf2b4b3bb846770f1c8de81b55fc5011848",
+      "musl": "e280d91dc2d92b9d2fe8e4afe873fbf2b4b3bb846770f1c8de81b55fc5011848",
+      "glibc": "e280d91dc2d92b9d2fe8e4afe873fbf2b4b3bb846770f1c8de81b55fc5011848"
+    }
+  },
+  {
+    "band": "small",
+    "op": "erfcl",
+    "sample": 128,
+    "max_sample_ulp": {
+      "A": 0.8646863219525676,
+      "A2": 0.8646863219525676,
+      "musl": 0.8646863219525676,
+      "glibc": 0.8646863219525676
+    },
+    "inputs_sha256": "39b9235f545d802f21f44dbc7f96b77a4a2f0b6044d48f1fec01e12544b6c151",
+    "output_sha256": {
+      "A": "2dd0a1be127826e71fe16f270837fcd173fd35f4b56d93f1910fdfae22ff2b89",
+      "A2": "2dd0a1be127826e71fe16f270837fcd173fd35f4b56d93f1910fdfae22ff2b89",
+      "musl": "2dd0a1be127826e71fe16f270837fcd173fd35f4b56d93f1910fdfae22ff2b89",
+      "glibc": "2dd0a1be127826e71fe16f270837fcd173fd35f4b56d93f1910fdfae22ff2b89"
+    }
+  },
+  {
+    "band": "transition",
+    "op": "erfl",
+    "sample": 128,
+    "max_sample_ulp": {
+      "A": 0.6366009558837072,
+      "A2": 0.6366009558837072,
+      "musl": 0.6366009558837072,
+      "glibc": 0.5329135399646634
+    },
+    "inputs_sha256": "056f0ccaddb063afeeeb8db57041e689ed54f222d9db4227dca976f4b593de69",
+    "output_sha256": {
+      "A": "9064c9ead413e005356ce82799698d1e3873b960221257c925945802b93e7a9a",
+      "A2": "9064c9ead413e005356ce82799698d1e3873b960221257c925945802b93e7a9a",
+      "musl": "9064c9ead413e005356ce82799698d1e3873b960221257c925945802b93e7a9a",
+      "glibc": "8840352aab853d5802d2520fabe9ac87a97fe751e8a34e9de856bbbc9f7e2360"
+    }
+  },
+  {
+    "band": "transition",
+    "op": "erfcl",
+    "sample": 128,
+    "max_sample_ulp": {
+      "A": 1.7822581898625836,
+      "A2": 1.7822581898625836,
+      "musl": 1.7822581898625836,
+      "glibc": 1.2284939518061002
+    },
+    "inputs_sha256": "056f0ccaddb063afeeeb8db57041e689ed54f222d9db4227dca976f4b593de69",
+    "output_sha256": {
+      "A": "84293b21452c6bb5795de57e0d6b979c94b1b3d8990acac8837b4386f16e1fc4",
+      "A2": "84293b21452c6bb5795de57e0d6b979c94b1b3d8990acac8837b4386f16e1fc4",
+      "musl": "84293b21452c6bb5795de57e0d6b979c94b1b3d8990acac8837b4386f16e1fc4",
+      "glibc": "9b93a3cb0707cfddb5db25a8a3880f043057c3d5b333ca34bd04b37263d2bfa1"
+    }
+  },
+  {
+    "band": "tail",
+    "op": "erfl",
+    "sample": 128,
+    "max_sample_ulp": {
+      "A": 9.968923909268663e-11,
+      "A2": 9.968923909268663e-11,
+      "musl": 9.968923909268663e-11,
+      "glibc": 9.968923909268663e-11
+    },
+    "inputs_sha256": "8e5de9e267d50d094a6d786738619e63850986048cb460927b5a8cb9e971cc08",
+    "output_sha256": {
+      "A": "b976c1749c2da6d235edbbce643ab7c4626ba34a80cc931aec783d23a75ba3f9",
+      "A2": "b976c1749c2da6d235edbbce643ab7c4626ba34a80cc931aec783d23a75ba3f9",
+      "musl": "b976c1749c2da6d235edbbce643ab7c4626ba34a80cc931aec783d23a75ba3f9",
+      "glibc": "b976c1749c2da6d235edbbce643ab7c4626ba34a80cc931aec783d23a75ba3f9"
+    }
+  },
+  {
+    "band": "tail",
+    "op": "erfcl",
+    "sample": 128,
+    "max_sample_ulp": {
+      "A": 1.5310246079250498,
+      "A2": 1.5310246079250498,
+      "musl": 1.5310246079250498,
+      "glibc": 1.6302858384478494
+    },
+    "inputs_sha256": "8e5de9e267d50d094a6d786738619e63850986048cb460927b5a8cb9e971cc08",
+    "output_sha256": {
+      "A": "e4dfa8c8844e00ddbfa9f7db4d20a0d17dcb82d72beee8256f63a2bc209607f1",
+      "A2": "e4dfa8c8844e00ddbfa9f7db4d20a0d17dcb82d72beee8256f63a2bc209607f1",
+      "musl": "e4dfa8c8844e00ddbfa9f7db4d20a0d17dcb82d72beee8256f63a2bc209607f1",
+      "glibc": "e2bf166d96d4abefc44f58a2d10bac4829498281b430f4ce044bd9c4d1673f88"
+    }
+  }
+]

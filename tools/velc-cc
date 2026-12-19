@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Native Linux x86-64 C: static ET_EXEC, static PIE, or owned interpreter.
+# No CRT, interpreted program or libc from the compiler's default search path.
+set -euo pipefail
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+stage=${VELC_OUT:-"$root/target/velc"}
+stage=$(realpath -m -- "$stage")
+inc=${VELC_INCLUDE:-"$root/abi/musl/include"}
+cc=${VELC_CC:-cc}
+flags=(-nostdinc -isystem "$inc" -ffreestanding -fno-builtin -fstack-protector-strong)
+link=yes
+args=()
+crt=crt1.o
+lib=libvelc.a
+mode=(-fno-pie)
+ldmode=(-no-pie -static)
+for arg in "$@"; do
+    case "$arg" in
+        -c|-E|-S|-fsyntax-only|-M|-MM|--version|-dumpmachine|-dumpversion) link=no ;;
+        --velc-dynamic)
+            if [[ $crt != crt1.o ]]; then echo 'select one link profile' >&2; exit 2; fi
+            mode=(-fPIC -ftls-model=initial-exec)
+            ldmode=(-pie -Xlinker --dynamic-linker -Xlinker "$stage/libc.so"
+                    -Wl,--hash-style=both,-z,nocopyreloc,-z,now,-z,relro,-z,text)
+            crt=Scrt1.o
+            lib=libc.so
+            continue ;;
+        -shared|--velc-shared)
+            if [[ $crt != crt1.o ]]; then echo 'select one link profile' >&2; exit 2; fi
+            mode=(-fPIC)
+            ldmode=(-shared -Wl,--hash-style=gnu,-z,now,-z,relro,-z,text)
+            crt=none
+            lib=libc.so
+            continue ;;
+        -static-pie)
+            if [[ $crt != crt1.o ]]; then echo 'select one link profile' >&2; exit 2; fi
+            mode=(-fPIE)
+            ldmode=(-static-pie -Wl,--no-dynamic-linker,-z,now,-z,relro,-z,text)
+            crt=rcrt1.o
+            continue ;;
+        -r|-pie|-m32|-mx32|-fPIE|-fpie|-pthread|-lc|-latomic|-Wl,-latomic|-nostdlib|-nostartfiles|-nodefaultlibs)
+            echo "velc-cc: unsupported for the native profiles: $arg" >&2
+            exit 2 ;;
+    esac
+    args+=("$arg")
+done
+# Do not implicitly reintroduce host headers from the shell environment.
+unset LIBRARY_PATH CPATH C_INCLUDE_PATH CPLUS_INCLUDE_PATH OBJC_INCLUDE_PATH
+# C atomics use compiler intrinsics. Pass only their filename, not the
+# compiler include directory, to the otherwise SDK-only search path.
+if intrinsic_dir=$("$cc" -print-file-name=include 2>/dev/null) &&
+   [[ $intrinsic_dir == /* && -r $intrinsic_dir/stdatomic.h ]]; then
+    intrinsic=$(realpath -- "$intrinsic_dir/stdatomic.h")
+    case "$intrinsic" in
+      *\"*|*\\*|*$'\n'*|*$'\r'*) ;;
+      *) flags+=("-D__VELC_COMPILER_STDATOMIC_H=\"$intrinsic\"") ;;
+    esac
+fi
+if [[ $link == no ]]; then
+    exec "$cc" "${flags[@]}" "${mode[@]}" "${args[@]}"
+fi
+if [[ ($crt != none && ! -r $stage/$crt) || ! -r $stage/$lib ]]; then
+    echo "velc-cc: run make build first or point VELC_OUT to a verified build directory" >&2
+    exit 2
+fi
+# Use the filename libc.so as DT_NEEDED, never embed an application-side
+# search path or link a fallback from the compiler's default directories.
+startup=()
+if [[ $crt != none ]]; then startup+=("$stage/$crt"); fi
+inputs=("$stage/libvelc.a")
+if [[ $lib == libc.so ]]; then inputs=("-L$stage" -l:libc.so); fi
+exec "$cc" "${flags[@]}" "${mode[@]}" -nostdlib "${ldmode[@]}" -Wl,-z,noexecstack \
+    "${startup[@]}" "${args[@]}" -x none "${inputs[@]}"

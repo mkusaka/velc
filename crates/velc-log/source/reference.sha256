@@ -1,0 +1,5 @@
+a0694d8587a0d145d0f8ae87cbffba014d7988bc2ebcbfad94cea73b394c9ecc  src/math/log.c
+e96bcd99d88fc57e0f3686299014f4b949a6212603ce237f39e16cedc155617a  src/math/log_data.c
+a8dced6f0821f30cad040ba326b03e419fbe0a750ed8f3b0d7145992bee4bccc  src/math/log_data.h
+b56440ed59fa1e1aaaf6bf8b672c8bb71eaf844457906f7773da1d67d7ef013b  src/math/__math_invalid.c
+84aa910bdc5e7ccfed42098c37c44e278aa942d46e5a51d5ee8273336c79e719  src/math/__math_divzero.c

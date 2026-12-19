@@ -1,0 +1,23 @@
+{
+  "cpu": 2,
+  "affinity": [
+    2
+  ],
+  "clock": "CLOCK_MONOTONIC_RAW",
+  "cache": "rotate",
+  "samples": 5,
+  "scale": 1,
+  "suite": "core",
+  "only": "memmove",
+  "rotate_mib": 8,
+  "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+  "candidate_sha256": "4dd74f90c196cb5d136bed996f58ff5a35b979550aeb4e8c9397fc9e40b86db4",
+  "source_metadata_sha256": "392169621647c57a29064cf7c3056e0d7ddb13d90d3d0d30933dcd90664cdc8a",
+  "datasets": {
+    "rotate-glibc.csv.gz": "78146718cd8e7eb5c0c315f536b33d10a85bf2b4ddb9b2dafd94319da1bb22f5",
+    "rotate-musl.csv.gz": "206d415dd7034742b2f0153e347de7fe3bb1c8e27d9f97f1c23d91795f616703",
+    "rotate-velc-prior.csv.gz": "ad616c8e1abce19ea45dc31f866a7b4f93599dc1dc6b2b8e1059d23352a5629d",
+    "rotate-velc.csv.gz": "302d19b8e97619893651ee3b5b433e3a73c54b384d4bef119fc48df1a6822b23",
+    "rotate-summary.csv.gz": "5967c2d449187f35bc24faf7738ec281d3035a1a24ec09291c879050dc589a90"
+  }
+}

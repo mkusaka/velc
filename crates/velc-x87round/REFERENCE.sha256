@@ -1,0 +1,6 @@
+7becffe9735d5a9f0098f4ad6350717dfce1397cc0dfa00c5df538a6bd2c1850  src/math/x86_64/floorl.s
+346dd2ad32d7a3f6635ffd1831cd535d9e4c671e4ba19c73f91e6610b45953e7  src/math/x86_64/sqrtl.c
+17a0b056f800f22dd9b66c841f3af4a2002d72bfb77bb5fd3d723eef4b813713  src/math/x86_64/rintl.c
+5deb5d2bc7e7029852612b63eedca46325ba754d625c5c66ef696a4daeff5781  src/math/x86_64/lrintl.c
+ab5e428a84aa3a5076faaf8737222113e6eff2abea41ff965bdeb83d8d7cbdd2  src/math/x86_64/llrintl.c
+5837d6f134333ec433c14f46b09e0ebafbd86b7d2febce244bf6507ffa4c8c18  src/math/fabsl.c

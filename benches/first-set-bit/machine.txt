@@ -1,0 +1,10 @@
+bd3de820be549eec7216fc69a2e2f1702661455203478464ffecc9f7b9bbf5e8  pair.o
+7eb496286df50b95afb9e88bfe0d3bc550a2d6ff90de015f08c1d9519f1d4854  base-velc.o
+31f31bc1ea8e5114d0d9eadbc922b5d5cb9b3c7455c34126a93cd284f1823e58  velc.o
+91cda21939b059fe276dcb6a0f3ee24bba09287874095f917dc58cad2ae37a12  old-static.a
+a99561a7f0e9dbc0ab99c22aca22dbdd1b4b7df1a85f503fb4c9b3baf455c22f  new.a
+c9fec8b16716f16a11c2e757edbc0cfd1ee5bbd132141f68d2f960781662627d  pinned-musl-libc.a
+x86_64-linux-gnu-gcc-14 (Debian 14.2.0-19) 14.2.0
+GNU ld (GNU Binutils for Debian) 2.44
+glibc 2.41
+AMD EPYC 9V74 80-Core Processor

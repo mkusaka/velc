@@ -1,0 +1,690 @@
+#![no_std]
+#![deny(unsafe_op_in_unsafe_fn)]
+//! Linux/x86_64 initial native-thread profile. Only valid live pthread_t
+//! handles may enter the public functions. A join or detach requires
+//! exclusive disposal rights; passing an already reaped object is not safe.
+//! Cancellation, priority-inheritance cleanup, C++ unwind and
+//! arbitrary concurrent use of other libc components are not implied.
+use core::arch::{asm, global_asm};
+use core::ffi::c_void;
+use core::mem::{MaybeUninit, offset_of, size_of};
+use core::ptr;
+use core::sync::atomic::{AtomicI32, AtomicU32, Ordering};
+mod cancel_lease;
+mod cancel_modes;
+mod cancel_state;
+mod state;
+use state::*;
+
+global_asm!(include_str!("clone.S"));
+
+#[repr(C)]
+struct Attr {
+    size: usize,
+    guard: usize,
+    top: usize,
+    detach: i32,
+    inherit: i32,
+    policy: i32,
+    priority: i32,
+    reserved: [i32; 4],
+}
+#[repr(C)]
+struct Timespec {
+    sec: i64,
+    nsec: i64,
+}
+type Task = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
+type C11 = unsafe extern "C" fn(*mut c_void) -> i32;
+
+// x86_64 musl v1.2.6: first 200 bytes use the measured TCB prefix.
+// The DTV and velc-private fields live after it. Numeric offsets are
+// cross-checked here and in the startup allocation module, separately.
+#[repr(C)]
+struct Thread {
+    prefix: [usize; 6],
+    tid: AtomicI32,
+    errno: i32,
+    phase: AtomicI32,
+    cancel: cancel_state::CancelState,
+    stack_map: usize,
+    stack_length: usize,
+    stack_top: usize,
+    stack_size: usize,
+    guard: usize,
+    result: usize,
+    cancel_buf: usize,
+    tsd: usize,
+    robust: [usize; 3],
+    h_errno: i32,
+    timer: i32,
+    locale: usize,
+    signal_lock: AtomicI32,
+    align: i32,
+    dlerror: usize,
+    stdio: usize,
+    reserved_dtv: [usize; 2],
+    tls_map: usize,
+    tls_length: usize,
+    alive: AtomicI32,
+    gate: AtomicI32,
+    entry: usize,
+    arg: usize,
+    mask: u64,
+    claimed: AtomicI32,
+    c11: i32,
+    diagnostic: [usize; 2],
+    policy: i32,
+    priority: i32,
+    reserved: usize,
+    tls_size: usize,
+    pad: usize,
+}
+const _: () = {
+    assert!(
+        size_of::<Attr>() == 56
+            && offset_of!(Attr, detach) == 24
+            && offset_of!(Attr, priority) == 36
+    );
+    assert!(size_of::<Thread>() == 320);
+    assert!(offset_of!(Thread, cancel) == cancel_state::TCB_OFFSET);
+    assert!(offset_of!(Thread, signal_lock) == cancel_state::SIGNAL_LOCK_OFFSET);
+    assert!(offset_of!(Thread, tid) == 48 && offset_of!(Thread, errno) == 52);
+    assert!(offset_of!(Thread, phase) == 56 && offset_of!(Thread, stack_map) == 72);
+    assert!(offset_of!(Thread, stack_top) == 88 && offset_of!(Thread, result) == 112);
+    assert!(
+        offset_of!(Thread, tsd) == 128
+            && offset_of!(Thread, robust) == 136
+            && offset_of!(Thread, h_errno) == 160
+            && offset_of!(Thread, locale) == 168
+    );
+    assert!(offset_of!(Thread, reserved_dtv) == 200 && offset_of!(Thread, tls_map) == 216);
+    assert!(offset_of!(Thread, tls_length) == 224 && offset_of!(Thread, alive) == 232);
+    assert!(offset_of!(Thread, reserved) == 296);
+    assert!(offset_of!(Thread, diagnostic) == 272 && offset_of!(Thread, tls_size) == 304);
+};
+
+unsafe extern "C" {
+    fn __velc_thread_allocate() -> usize;
+    fn __velc_thread_launch(
+        flags: usize,
+        stack: usize,
+        parent_tid: *mut AtomicI32,
+        child_tid: *mut AtomicI32,
+        tls: *mut Thread,
+    ) -> usize;
+    fn __velc_unmap_exit(tls: usize, length: usize, stack: usize, stack_length: usize) -> !;
+    fn __velc_tsd_destructors();
+    fn __velc_tls_drop();
+    fn __velc_robust_cleanup() -> i32;
+    fn free(p: *mut c_void);
+    fn pthread_attr_init(attr: *mut Attr) -> i32;
+    static __velc_live_threads: AtomicU32;
+    static __velc_xid_mode: AtomicU32;
+    fn exit(status: i32) -> !;
+    fn _Exit(status: i32) -> !;
+}
+
+#[inline(always)]
+fn raw(sys: usize, args: [usize; 6]) -> usize {
+    let result;
+    unsafe {
+        asm!("syscall", inlateout("rax")sys=>result, in("rdi")args[0],in("rsi")args[1],
+        in("rdx")args[2],in("r10")args[3],in("r8")args[4],in("r9")args[5],
+        lateout("rcx") _,lateout("r11") _,options(nostack));
+    }
+    result
+}
+#[inline(always)]
+fn current() -> *mut Thread {
+    let p;
+    unsafe {
+        asm!("mov {}, fs:[0]",out(reg)p,options(nostack,readonly,preserves_flags));
+    }
+    p
+}
+#[inline(always)]
+fn block(old: *mut u64) -> i32 {
+    let all = u64::MAX;
+    error(raw(14, [0, (&raw const all).addr(), old.addr(), 8, 0, 0]))
+}
+#[inline(always)]
+fn restore(old: u64) {
+    if raw(14, [2, (&raw const old).addr(), 0, 8, 0, 0]) != 0 {
+        unsafe { _Exit(127) }
+    }
+}
+
+fn wait_kernel(live: &AtomicI32, deadline: *const Timespec) -> i32 {
+    while live.load(Ordering::Acquire) != 0 {
+        let command = if deadline.is_null() {
+            0
+        } else {
+            let status = unsafe { state::deadline((*deadline).sec, (*deadline).nsec) };
+            if status != 0 {
+                return status;
+            }
+            9 | 256 // WAIT_BITSET with a CLOCK_REALTIME absolute deadline
+        };
+        // Linux clear_child_tid wakes the shared futex key, not PRIVATE.
+        let e = error(raw(
+            202,
+            [
+                live.as_ptr().addr(),
+                command,
+                1,
+                deadline.addr(),
+                0,
+                0xffff_ffff,
+            ],
+        ));
+        if !retry_wait(e) {
+            return if live.load(Ordering::Acquire) == 0 {
+                0
+            } else {
+                e
+            };
+        }
+    }
+    0
+}
+
+struct Stack {
+    base: usize,
+    length: usize,
+    top: usize,
+    size: usize,
+    guard: usize,
+}
+fn allocate_stack(attr: &Attr) -> Option<Stack> {
+    let p = plan(attr.size, attr.guard, attr.top)?;
+    if p.size == 0 {
+        return Some(Stack {
+            base: 0,
+            length: 0,
+            top: p.top,
+            size: p.accessible,
+            guard: 0,
+        });
+    }
+    // Private anonymous MAP_STACK, inaccessible until enabled. The
+    // requested guard is left inaccessible for the stack's entire life.
+    let base = raw(9, [0, p.size, 0, 0x20022, usize::MAX, 0]);
+    if error(base) != 0 {
+        return None;
+    }
+    if let Some((start, top)) = placement(p, base)
+        && raw(10, [start, p.accessible, 3, 0, 0, 0]) == 0
+    {
+        return Some(Stack {
+            base,
+            length: p.size,
+            top,
+            size: p.accessible,
+            guard: p.guard,
+        });
+    }
+    unmap(base, p.size);
+    None
+}
+fn unmap(base: usize, n: usize) {
+    if n != 0 {
+        raw(11, [base, n, 0, 0, 0, 0]);
+    }
+}
+// Requires the thread not to exist yet, or a completed kernel clear-TID
+// handshake with no pending users. User stacks have mapping length zero.
+unsafe fn release(p: *mut Thread) {
+    unsafe {
+        unmap((*p).stack_map, (*p).stack_length);
+        unmap((*p).tls_map, (*p).tls_length);
+    }
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn __velc_self() -> *mut Thread {
+    current()
+}
+#[unsafe(no_mangle)]
+extern "C" fn __velc_equal(a: *mut Thread, b: *mut Thread) -> i32 {
+    i32::from(a == b)
+}
+
+unsafe fn create(
+    out: *mut *mut Thread,
+    attributes: *const Attr,
+    start: usize,
+    arg: *mut c_void,
+    c11: bool,
+) -> i32 {
+    let mut defaults = MaybeUninit::<Attr>::uninit();
+    let attr = if attributes.is_null() {
+        if unsafe { pthread_attr_init(defaults.as_mut_ptr()) } != 0 {
+            return 11;
+        }
+        unsafe { defaults.assume_init_ref() }
+    } else {
+        unsafe { &*attributes }
+    };
+    if attr.detach != 0 && attr.detach != 1 {
+        return EINVAL;
+    }
+    let Some(stack) = allocate_stack(attr) else {
+        return 11;
+    };
+    let p = ptr::with_exposed_provenance_mut::<Thread>(unsafe { __velc_thread_allocate() });
+    if p.is_null() {
+        unmap(stack.base, stack.length);
+        return 11;
+    }
+    let mut mask = 0u64;
+    let e = block(&raw mut mask);
+    if e != 0 {
+        unmap(stack.base, stack.length);
+        unsafe {
+            release(p);
+        }
+        return e;
+    }
+    unsafe {
+        (*p).phase.store(
+            if attr.detach == 0 { JOINABLE } else { DETACHED },
+            Ordering::Relaxed,
+        );
+        (*p).stack_map = stack.base;
+        (*p).stack_length = stack.length;
+        (*p).stack_top = stack.top;
+        (*p).stack_size = stack.size;
+        (*p).guard = stack.guard;
+        (*p).entry = start;
+        (*p).arg = arg.expose_provenance();
+        (*p).c11 = i32::from(c11);
+        (*p).mask = mask;
+        (*p).policy = attr.policy;
+        (*p).priority = attr.priority;
+        // Set a sticky process marker before clone. Competing identity
+        // operations either finish first or observe mode 2 and fail closed.
+        loop {
+            match __velc_xid_mode.compare_exchange(0, 2, Ordering::AcqRel, Ordering::Acquire) {
+                Ok(_) | Err(2) => break,
+                Err(_) => core::hint::spin_loop(),
+            }
+        }
+        if __velc_live_threads
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_add(1))
+            .is_err()
+        {
+            release(p);
+            restore(mask);
+            return 11;
+        }
+        let id = __velc_thread_launch(
+            clone_flags(),
+            stack.top,
+            &raw mut (*p).tid,
+            &raw mut (*p).alive,
+            p,
+        );
+        if error(id) != 0 {
+            __velc_live_threads.fetch_sub(1, Ordering::AcqRel);
+            release(p);
+            restore(mask);
+            return 11;
+        }
+        if attr.inherit != 0 {
+            let status = error(raw(
+                144,
+                [
+                    id,
+                    attr.policy as usize,
+                    (&raw const attr.priority).addr(),
+                    0,
+                    0,
+                    0,
+                ],
+            ));
+            if status != 0 {
+                open_gate(p, false);
+                if wait_kernel(&(*p).alive, ptr::null()) != 0 {
+                    _Exit(127);
+                }
+                __velc_live_threads.fetch_sub(1, Ordering::AcqRel);
+                release(p);
+                restore(mask);
+                return status;
+            }
+        }
+        out.write(p);
+        // This release is the parent's last access. A detached child can
+        // finish and free itself before the parent returns from here.
+        open_gate(p, true);
+    }
+    restore(mask);
+    0
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __pthread_create(
+    out: *mut *mut Thread,
+    attr: *const Attr,
+    start: Task,
+    arg: *mut c_void,
+) -> i32 {
+    unsafe { create(out, attr, start as usize, arg, false) }
+}
+
+#[inline(never)]
+fn exit_task() -> ! {
+    unsafe {
+        asm!("syscall","ud2",in("rax")60usize,in("rdi")0usize,options(nostack,noreturn));
+    }
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_child_start(p: *mut Thread) -> ! {
+    unsafe {
+        loop {
+            match instruction((*p).gate.load(Ordering::Acquire)) {
+                0 => {
+                    // The transient 3 records an intent to sleep. Release
+                    // may race the wait; FUTEX_WAIT performs its own check.
+                    if (*p)
+                        .gate
+                        .compare_exchange(0, 3, Ordering::AcqRel, Ordering::Acquire)
+                        .is_ok()
+                        || (*p).gate.load(Ordering::Acquire) == 3
+                    {
+                        raw(202, [(*p).gate.as_ptr().addr(), 128, 3, 0, 0, 0]);
+                    }
+                }
+                1 => break,
+                _ => exit_task(),
+            }
+        }
+        restore((*p).mask);
+        let argument = ptr::with_exposed_provenance_mut((*p).arg);
+        let result = if (*p).c11 != 0 {
+            let f: C11 = core::mem::transmute((*p).entry);
+            ptr::with_exposed_provenance_mut(encode(f(argument)))
+        } else {
+            let f: Task = core::mem::transmute((*p).entry);
+            f(argument)
+        };
+        __pthread_exit(result)
+    }
+}
+fn lock(a: &AtomicI32) {
+    while a
+        .compare_exchange_weak(0, 1, Ordering::Acquire, Ordering::Relaxed)
+        .is_err()
+    {
+        core::hint::spin_loop();
+    }
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __pthread_exit(result: *mut c_void) -> ! {
+    let p = current();
+    cancel_lease::retire_self();
+    unsafe {
+        (*p).cancel.begin_exit();
+        loop {
+            if (*p).cancel_buf == 0 {
+                break;
+            }
+            _pthread_cleanup_pop(ptr::with_exposed_provenance_mut((*p).cancel_buf), 1);
+        }
+        __velc_tsd_destructors();
+        let mut old = 0u64;
+        if block(&raw mut old) != 0 {
+            _Exit(127);
+        }
+        lock(&(*p).signal_lock);
+        (*p).tid.store(0, Ordering::Release);
+        (*p).signal_lock.store(0, Ordering::Release);
+        if __velc_live_threads.fetch_sub(1, Ordering::AcqRel) == 1 {
+            restore(old);
+            exit(0);
+        }
+        let robust_cleanup = __velc_robust_cleanup();
+        let previous = (*p).diagnostic[0];
+        if previous != 0 {
+            free(ptr::with_exposed_provenance_mut(previous));
+        }
+        __velc_tls_drop();
+        (*p).result = result.expose_provenance();
+        let previous = (*p)
+            .phase
+            .compare_exchange(JOINABLE, EXITING, Ordering::AcqRel, Ordering::Acquire)
+            .unwrap_or_else(|s| s);
+        match cleanup_route(previous, robust_cleanup) {
+            1 => {
+                (*p).phase.store(EXITED, Ordering::Release);
+                exit_task()
+            }
+            // Fail closed if an external syscall policy refuses unregistration:
+            // keep the head mapping live for the kernel until task death.
+            3 => exit_task(),
+            2 => __velc_unmap_exit(
+                (*p).tls_map,
+                (*p).tls_length,
+                (*p).stack_map,
+                (*p).stack_length,
+            ),
+            _ => _Exit(127),
+        }
+    }
+}
+
+unsafe fn finish(p: *mut Thread, out: *mut *mut c_void, limit: *const Timespec) -> i32 {
+    unsafe {
+        let e = wait_kernel(&(*p).alive, limit);
+        if e != 0 {
+            (*p).claimed.store(0, Ordering::Release);
+            return e;
+        }
+        if (*p).phase.load(Ordering::Acquire) != EXITED {
+            return 3;
+        }
+        if !out.is_null() {
+            out.write(ptr::with_exposed_provenance_mut((*p).result));
+        }
+        release(p);
+    }
+    0
+}
+
+unsafe fn join(
+    p: *mut Thread,
+    out: *mut *mut c_void,
+    limit: *const Timespec,
+    nonblocking: bool,
+) -> i32 {
+    unsafe {
+        let e = join_status(
+            current() == p,
+            (*p).phase.load(Ordering::Acquire),
+            nonblocking,
+        );
+        if e != 0 {
+            return e;
+        }
+        // Preserve live-target EBUSY and all other preflight errors. A ready
+        // tryjoin has the same current-thread checkpoint as blocking join.
+        if nonblocking {
+            cancel_modes::__velc_cancel_checkpoint();
+        }
+        if (*p)
+            .claimed
+            .compare_exchange(0, 1, Ordering::AcqRel, Ordering::Acquire)
+            .is_err()
+        {
+            return EINVAL;
+        }
+        finish(p, out, limit)
+    }
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __pthread_join(p: *mut Thread, out: *mut *mut c_void) -> i32 {
+    cancel_modes::__velc_cancel_checkpoint();
+    unsafe { join(p, out, ptr::null(), false) }
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_tryjoin(p: *mut Thread, out: *mut *mut c_void) -> i32 {
+    unsafe { join(p, out, ptr::null(), true) }
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_timejoin(
+    p: *mut Thread,
+    out: *mut *mut c_void,
+    limit: *const Timespec,
+) -> i32 {
+    cancel_modes::__velc_cancel_checkpoint();
+    unsafe { join(p, out, limit, false) }
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_detach(p: *mut Thread) -> i32 {
+    unsafe {
+        if (*p)
+            .claimed
+            .compare_exchange(0, 1, Ordering::AcqRel, Ordering::Acquire)
+            .is_err()
+        {
+            return EINVAL;
+        }
+        let observed = (*p)
+            .phase
+            .compare_exchange(JOINABLE, DETACHED, Ordering::AcqRel, Ordering::Acquire)
+            .unwrap_or_else(|s| s);
+        // On successful handoff the target can already have freed its
+        // descriptor: no dereference of p is allowed in that branch.
+        match detach_route(observed) {
+            1 => 0,
+            2 => finish(p, ptr::null_mut(), ptr::null()),
+            _ => EINVAL,
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pthread_kill(target: *mut Thread, signal: i32) -> i32 {
+    if !signal_valid(signal) {
+        return EINVAL;
+    }
+    if target == current() {
+        let me = raw(186, [0; 6]);
+        return error(raw(200, [me, signal as usize, 0, 0, 0, 0]));
+    }
+    let mut prior = 0;
+    let e = block(&raw mut prior);
+    if e != 0 {
+        return e;
+    }
+    let status = unsafe {
+        lock(&(*target).signal_lock);
+        let tid = (*target).tid.load(Ordering::Acquire);
+        let code = if tid <= 0 {
+            0
+        } else {
+            error(raw(200, [tid as usize, signal as usize, 0, 0, 0, 0]))
+        };
+        (*target).signal_lock.store(0, Ordering::Release);
+        code
+    };
+    restore(prior);
+    status
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn thrd_create(out: *mut *mut Thread, start: C11, arg: *mut c_void) -> i32 {
+    match unsafe { create(out, ptr::null(), start as usize, arg, true) } {
+        0 => 0,
+        11 => 3,
+        _ => 2,
+    }
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn thrd_exit(result: i32) -> ! {
+    unsafe { __pthread_exit(ptr::with_exposed_provenance_mut(encode(result))) }
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn thrd_join(t: *mut Thread, value: *mut i32) -> i32 {
+    let mut answer = ptr::null_mut();
+    if unsafe { __pthread_join(t, &raw mut answer) } != 0 {
+        return 2;
+    }
+    if !value.is_null() {
+        unsafe {
+            value.write(answer.addr() as i32);
+        }
+    }
+    0
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn thrd_sleep(request: *const Timespec, left: *mut Timespec) -> i32 {
+    match error(raw(35, [request.addr(), left.addr(), 0, 0, 0, 0])) {
+        0 => 0,
+        4 => -1,
+        _ => -2,
+    }
+}
+#[unsafe(no_mangle)]
+extern "C" fn thrd_yield() {
+    raw(24, [0; 6]);
+}
+
+// A successful launch is the last parent access to the thread object.
+// FUTEX_WAKE uses only the captured numerical key; a detached target
+// is allowed to finish before the syscall. Spurious wakes are harmless.
+unsafe fn open_gate(p: *mut Thread, success: bool) {
+    unsafe {
+        let key = (&raw mut (*p).gate).addr();
+        let before = (*p).gate.swap(gate_value(success), Ordering::AcqRel);
+        if needs_wake(before) {
+            raw(202, [key, 129, 1, 0, 0, 0]);
+        }
+    }
+}
+
+// These records reside on the caller's live stack. A callback can
+// install another pair or exit; unlink before invoking it.
+#[repr(C)]
+struct Cleanup {
+    run: unsafe extern "C" fn(*mut c_void),
+    arg: *mut c_void,
+    next: usize,
+}
+const _: () = {
+    assert!(offset_of!(Thread, cancel_buf) == 120);
+    assert!(size_of::<Cleanup>() == 24 && offset_of!(Cleanup, next) == 16);
+};
+#[unsafe(no_mangle)]
+unsafe extern "C" fn _pthread_cleanup_push(
+    node: *mut Cleanup,
+    run: unsafe extern "C" fn(*mut c_void),
+    arg: *mut c_void,
+) {
+    unsafe {
+        let p = current();
+        node.write(Cleanup {
+            run,
+            arg,
+            next: (*p).cancel_buf,
+        });
+        (*p).cancel_buf = node.expose_provenance();
+    }
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn _pthread_cleanup_pop(node: *mut Cleanup, run: i32) {
+    unsafe {
+        let p = current();
+        let Some((tail, invoke)) = pop_plan((*p).cancel_buf, node.addr(), (*node).next, run) else {
+            _Exit(127)
+        };
+        (*p).cancel_buf = tail;
+        if invoke {
+            ((*node).run)((*node).arg);
+        }
+    }
+}

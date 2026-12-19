@@ -1,0 +1,20 @@
+# Exact-size native allocation reuse
+
+Only direct mappings with original base plus 32-byte user offset and one of
+the exact 8, 20 or 68 KiB extents are eligible. Each private atomic slot holds
+at most one detached mapping and costs at most 96 KiB of idle virtual address
+space in aggregate. There is no promise of immediate RSS reclamation or an
+unchanged resource-limit policy when that fixed charge matters. A full slot
+unmaps the incoming mapping. The native small pool and mmap-only profile
+remain unchanged. calloc skips reuse of these direct mappings and still
+takes the existing zeroed/scrubbed small allocation routes. The same real
+allocation header is republished on reuse and stays eligible for native
+mremap under unchanged conditions.
+
+Only the exchange winner owns the handed-off mapping. The short executable
+Verus check covers the exact extent-to-slot partition, not the Linux memory
+model, mmap/mremap effects or fork atomicity. In-flight operations when other
+threads fork are not claimed to be reclaimed in the child; ordinary inherited
+available slots are valid private mappings, independently consumed by child
+and parent. The fixture covers these normal ownership paths, live address
+uniqueness, byte retention and ENOMEM rollback.

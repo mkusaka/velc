@@ -1,0 +1,83 @@
+{
+  "abi_current": {
+    "dynamic": {
+      "defined": 1557,
+      "missing": 93,
+      "reference": 1650
+    },
+    "static": {
+      "defined": 1561,
+      "missing": 105,
+      "reference": 1666
+    }
+  },
+  "abi_previous": {
+    "dynamic": {
+      "defined": 1556,
+      "missing": 94,
+      "reference": 1650
+    },
+    "static": {
+      "defined": 1556,
+      "missing": 110,
+      "reference": 1666
+    }
+  },
+  "benchmark": {
+    "compiler_scope": "No glibc or full-S91 benchmark claimed.",
+    "large": "SQLite 3.50.4 + zlib 1.3.1; paired time indexed/previous 0.847 [0.756,0.891] and 0.843 [0.817,0.888]. Duplicate lane ratios 0.853 [0.799,1.058] and 0.830 [0.683,0.891]. Pinned musl about 4.2\u20134.4 times faster on this workload.",
+    "packet_sha256": "06b8d7df137584c91e4ba97654d2a3666e79bb8bb8a47ac5f40d455e865245d1",
+    "scope": "Warm exec to entry marker in main; exactly the same application/dependency ELF, two seeds, 25 randomized interleaved rounds per seed by 9 processes per lane by 6 lanes by 3 shapes; 8,100 process timings overall. Identical-binary A/A for baseline, candidate, and pinned musl. Candidate is a precursor using the exact same loader object, not the entire combined release.",
+    "separate_counters": "137 early skips of 691 global DSO-scope visits on that large workload; excludes app-side and SysV searches, not a speed ratio.",
+    "small_and_eight_dsos": "not ranked; A/A overlap"
+  },
+  "limits": "ELF symbol subset only. Checked logic is not whole public-function proof, nor proof of kernel, hardware, or all C effects. Full compatibility, general performance leadership and production readiness remain false.",
+  "new_matching_names_by_surface": {
+    "dynamic": [
+      "wordfree"
+    ],
+    "static": [
+      "__gettextdomain",
+      "__mo_lookup",
+      "__month_to_secs",
+      "__year_to_secs",
+      "wordfree"
+    ]
+  },
+  "previous": "S89 ca07cfb6c35a42241f3797fb3d183ea698d96ae1",
+  "proof_ledger_current": {
+    "checked-logic": 1361,
+    "unverified": 201
+  },
+  "proof_ledger_previous": {
+    "checked-logic": 1356,
+    "unverified": 201
+  },
+  "sdk_current": {
+    "declarations": 1439,
+    "headers": 121,
+    "records": 5145
+  },
+  "sdk_previous": {
+    "declarations": 1438,
+    "headers": 120,
+    "records": 5121
+  },
+  "source": "cb75496fdb7f33937c3b8f0aec06371f663e9c40",
+  "unique_missing_current": 109,
+  "verified_units_by_current_profile": {
+    "avx2": 3415,
+    "getdelim-musl126": 3420,
+    "sse2": 3415,
+    "stdio-musl126": 3420,
+    "velc": 3415
+  },
+  "verified_units_default_previous": 3367,
+  "verifier_errors_current": {
+    "avx2": 0,
+    "getdelim-musl126": 0,
+    "sse2": 0,
+    "stdio-musl126": 0,
+    "velc": 0
+  }
+}

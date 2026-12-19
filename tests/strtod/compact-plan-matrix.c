@@ -1,0 +1,53 @@
+#include <errno.h>
+#include <fenv.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <wchar.h>
+
+static const char *marked[] = {
+    "  +00012.0340e+002|X", " -00012.0340E-002|x", "+.75e-00|z",
+    "2|e+", "2|e-", "2|E", "2|e++3", "2e+3|z",
+    "-0.000e-99999999999999999999|!", "1e+429496729599|!", "-1E-429496729599|!",
+    "1e-240|!", "1e-241|!", "1e240|!", "1e241|!", "0X1.4p2|!"
+};
+static const int modes[] = {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO};
+
+int main(void) {
+    unsigned rows = 0;
+    for (unsigned m = 0; m < sizeof modes / sizeof *modes; ++m) {
+        if (fesetround(modes[m])) return 1;
+        for (unsigned i = 0; i < sizeof marked / sizeof *marked; ++i) {
+            char input[100];
+            wchar_t wide[100];
+            size_t n = 0, expected = sizeof input;
+            for (const char *p = marked[i]; *p; ++p) {
+                if (*p == '|') expected = n;
+                else {
+                    if (n + 1 >= sizeof input) return 2;
+                    input[n] = *p;
+                    wide[n++] = (unsigned char)*p;
+                }
+            }
+            input[n] = 0;
+            wide[n] = 0;
+            if (expected > n) return 3;
+            for (unsigned w = 0; w < 2; ++w) {
+                char *end;
+                wchar_t *wend;
+                errno = 91;
+                if (feclearexcept(FE_ALL_EXCEPT)) return 4;
+                long double val = w ? wcstold(wide, &wend) : strtold(input, &end);
+                int err = errno, flags = fetestexcept(FE_ALL_EXCEPT);
+                if (w ? wend != wide + expected : end != input + expected) return 5;
+                unsigned char raw[10];
+                memcpy(raw, &val, sizeof raw);
+                for (unsigned j = 0; j < sizeof raw; ++j) printf("%02x", raw[j]);
+                printf(":%u:%u:%u:%zu:%d:%d\n", m, i, w, expected, err, flags);
+                ++rows;
+            }
+        }
+    }
+    printf("rows=%u\n", rows);
+    return 0;
+}

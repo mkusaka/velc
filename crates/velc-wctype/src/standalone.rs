@@ -1,0 +1,285 @@
+#![no_std]
+#![deny(unsafe_op_in_unsafe_fn)]
+use core::{
+    arch::global_asm,
+    ffi::{CStr, c_char, c_void},
+    ptr,
+};
+mod descriptor;
+mod fnlocale;
+mod table;
+use vstd::prelude::*;
+unsafe extern "C" {
+    fn __ctype_get_mb_cur_max() -> usize;
+}
+type Row = (u32, u32, u32, i32, i32);
+// Exhaustively discharge the static table precondition in the compiler.
+// This is a certificate for the actual intervals, independent of the
+// pinned behavior digest. It checks adjacency, which implies pairwise
+// ordering by transitivity. There is no run-time copy, branch or fallback.
+const _: () = {
+    let rows = table::TABLE;
+    assert!(!rows.is_empty() && rows[0].0 == 0);
+    let mut i = 0usize;
+    let mut next = 0u32;
+    while i < rows.len() {
+        let (lo, hi, mask, lower, upper) = rows[i];
+        assert!(lo == next && lo <= hi && hi <= 0x10ffff);
+        assert!(mask <= 0x0fff);
+        assert!(lo as i64 + lower as i64 >= 0 && hi as i64 + lower as i64 <= 0x10ffff);
+        assert!(lo as i64 + upper as i64 >= 0 && hi as i64 + upper as i64 <= 0x10ffff);
+        next = hi + 1;
+        i += 1;
+    }
+    assert!(next == 0x110000);
+};
+
+verus! {
+fn route(c:u32,a:u32,b:u32)->(r:u8)
+ requires a<=b
+ ensures r==if c<a {0u8}else if c>b {2u8}else{1u8}
+{if c<a {0}else if c>b {2}else{1}}
+#[inline(always)]
+fn advance(i:usize, _high:usize)->(r:usize)
+ requires i<_high
+ ensures i<r<=_high, r as int==i as int+1
+{i+1}
+fn mid(low:usize,high:usize)->(r:usize)
+ requires low<high
+ ensures low<=r<high, r as int==low as int+(high as int-low as int)/2
+{low+(high-low)/2}
+fn btow(byte:u8,eof:bool,single:bool)->(r:u32)
+ ensures r as int==if byte<128 {byte as int}else if single && !eof {0xdf00+byte as int}else{0xffffffffint}
+{if byte<128{byte as u32}else if single && !eof {0xdf00+byte as u32}else{u32::MAX}}
+#[allow(clippy::manual_range_contains)]
+fn wtob(c:u32,single:bool)->(r:i32)
+ ensures r as int==if c<128 {c as int}else if single && 0xdf80<=c<=0xdfff {c as int-0xdf00}else{-1}
+{if c<128 {c as i32}else if single && c>=0xdf80 && c<=0xdfff {(c-0xdf00) as i32}else{-1}}
+#[allow(clippy::manual_range_contains)]
+fn bit(tag:usize)->(v:u32)
+ ensures v==if 1<=tag<=12 {1u32<< (tag-1) as u32}else{0u32}
+{if tag>=1 && tag<=12 {1u32<<(tag-1)}else{0}}
+fn shifted(c:u32,delta:i32)->(r:u32)
+ ensures r as int==if 0<=c as int+delta as int<=u32::MAX as int {c as int+delta as int}else{c as int}
+{
+ let wide=c as i64+delta as i64;
+ if wide>=0 && wide<=u32::MAX as i64 {wide as u32}else{c}
+}
+fn direction(tag:usize)->(r:u8)
+ ensures r==if tag==1 {1u8}else if tag==2 {2u8}else{0u8}
+{if tag==1 {1}else if tag==2 {2}else{0}}
+}
+verus! {
+// Same finite conditions as the compile-time concrete TABLE certificate.
+spec fn row_valid(row:Row)->bool {
+    &&& row.0<=row.1<=0x10ffff
+    &&& row.2<=0x0fff
+    &&& 0<=row.0 as int+row.3 as int
+    &&& row.1 as int+row.3 as int<=0x10ffff
+    &&& 0<=row.0 as int+row.4 as int
+    &&& row.1 as int+row.4 as int<=0x10ffff
+}
+spec fn certificate(t:Seq<Row>)->bool {
+    &&& t.len()>0
+    &&& t[0].0==0
+    &&& t[t.len() as int-1].1==0x10ffff
+    &&& forall|i:int| 0<=i<t.len() ==> row_valid(#[trigger] t[i])
+    &&& forall|i:int| 0<i<t.len() ==> (#[trigger] t[i]).0 as int==t[i-1].1 as int+1
+}
+proof fn row_before(t:Seq<Row>,i:int,j:int)
+    requires certificate(t),0<=i<j<t.len()
+    ensures t[i].1<t[j].0
+    decreases j-i
+{
+    assert(t[j].0 as int==t[j-1].1 as int+1);
+    if i<j-1 {
+        row_before(t,i,j-1);
+        assert(row_valid(t[j-1]));
+    }
+}
+proof fn certificate_order(t:Seq<Row>)
+    requires certificate(t)
+    ensures ordered(t)
+{
+    assert forall|i:int| 0<=i<t.len() implies (#[trigger] t[i]).0<=t[i].1 by {
+        assert(row_valid(t[i]));
+    }
+    assert forall|i:int,j:int| 0<=i<j<t.len() implies (#[trigger] t[i]).1<(#[trigger] t[j]).0 by {
+        row_before(t,i,j);
+    }
+}
+proof fn no_scalar_gap(t:Seq<Row>,k:int,c:u32)
+    requires certificate(t),0<=k<=t.len(),c<=0x10ffff,
+        forall|j:int| 0<=j<k ==> (#[trigger] t[j]).1<c,
+        forall|j:int| k<=j<t.len() ==> c<(#[trigger] t[j]).0,
+    ensures false
+{
+    if k==0 {
+        assert(c<t[0].0);
+    } else if k==t.len() {
+        assert(t[k-1].1<c);
+    } else {
+        assert(t[k-1].1<c && c<t[k].0);
+        assert(t[k].0 as int==t[k-1].1 as int+1);
+    }
+}
+spec fn ordered(t:Seq<Row>)->bool {
+    &&& forall|i:int| 0<=i<t.len() ==> (#[trigger] t[i]).0 <= t[i].1
+    &&& forall|i:int,j:int| 0<=i<j<t.len() ==> (#[trigger] t[i]).1 < (#[trigger] t[j]).0
+}
+#[allow(clippy::question_mark)]
+fn find(t:&[Row],c:u32)->(r:Option<usize>)
+ requires certificate(t@)
+ ensures (c<=0x10ffff ==> r.is_some()), match r {
+    Some(i)=>i<t.len() && t@[i as int].0<=c<=t@[i as int].1
+        && 0<=c as int+t@[i as int].3 as int<=0x10ffff
+        && 0<=c as int+t@[i as int].4 as int<=0x10ffff,
+    None=>forall|j:int| 0<=j<t.len() ==> !( (#[trigger] t@[j]).0<=c<=t@[j].1),
+ }
+{
+ proof { certificate_order(t@); }
+ let mut low=0;
+ let mut high=t.len();
+ while low<high
+ invariant low<=high<=t.len(), certificate(t@), ordered(t@),
+    forall|j:int| 0<=j<low ==> (#[trigger] t@[j]).1 < c,
+    forall|j:int| high<=j<t.len() ==> c < (#[trigger] t@[j]).0,
+ decreases high-low
+ {
+    let i=mid(low,high);
+    let Some(row)=t.get(i) else {return None;};
+    let kind=route(c,row.0,row.1);
+    if kind==0 {
+       assert forall|j:int| i<=j<t.len() implies c < (#[trigger] t@[j]).0 by {
+           if i<j {assert(t@[i as int].1<t@[j].0);}
+       }
+       high=i;
+    } else if kind==2 {
+       assert forall|j:int| 0<=j<=i implies (#[trigger] t@[j]).1<c by {
+           if j<i {assert(t@[j].1<t@[i as int].0);}
+       }
+       low=advance(i,high);
+    } else {
+       assert(row_valid(t@[i as int]));
+       return Some(i);
+    }
+ }
+ proof {
+     if c<=0x10ffff {no_scalar_gap(t@,low as int,c);}
+ }
+ None
+}
+}
+fn lookup(c: u32) -> Option<&'static Row> {
+    table::TABLE.get(find(table::TABLE, c)?)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn btowc(c: i32) -> u32 {
+    btow(c as u8, c == -1, unsafe { __ctype_get_mb_cur_max() } == 1)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn wctob(c: u32) -> i32 {
+    wtob(c, unsafe { __ctype_get_mb_cur_max() } == 1)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn iswctype(c: u32, tag: usize) -> i32 {
+    let b = bit(tag);
+    i32::from(b != 0 && lookup(c).is_some_and(|r| r.2 & b != 0))
+}
+macro_rules! classified {
+ ($($fun:ident,$local:ident,$weak:ident,$tag:literal);* $(;)?) => {$(
+  #[unsafe(no_mangle)]
+  pub extern "C" fn $fun(c:u32)->i32 {iswctype(c,$tag)}
+  #[unsafe(no_mangle)]
+  pub extern "C" fn $local(c:u32,_locale:*mut c_void)->i32 {$fun(c)}
+  global_asm!(concat!(".weak ",stringify!($weak)),concat!(".set ",stringify!($weak),",",stringify!($local)));
+ )*};
+}
+classified!(
+ iswalnum,__iswalnum_l,iswalnum_l,1;
+ iswalpha,__iswalpha_l,iswalpha_l,2;
+ iswblank,__iswblank_l,iswblank_l,3;
+ iswcntrl,__iswcntrl_l,iswcntrl_l,4;
+ iswdigit,__iswdigit_l,iswdigit_l,5;
+ iswgraph,__iswgraph_l,iswgraph_l,6;
+ iswlower,__iswlower_l,iswlower_l,7;
+ iswprint,__iswprint_l,iswprint_l,8;
+ iswpunct,__iswpunct_l,iswpunct_l,9;
+ iswspace,__iswspace_l,iswspace_l,10;
+ iswupper,__iswupper_l,iswupper_l,11;
+ iswxdigit,__iswxdigit_l,iswxdigit_l,12;
+);
+#[unsafe(no_mangle)]
+/// # Safety
+/// Name points to a live NUL-terminated byte string.
+pub unsafe extern "C" fn wctype(name: *const c_char) -> usize {
+    let s = unsafe { CStr::from_ptr(name) }.to_bytes();
+    descriptor::value(&descriptor::CLASS, s)
+}
+#[unsafe(no_mangle)]
+/// # Safety
+/// Name points to a live NUL-terminated byte string.
+pub unsafe extern "C" fn wctrans(name: *const c_char) -> *const i32 {
+    let s = unsafe { CStr::from_ptr(name) }.to_bytes();
+    ptr::without_provenance(descriptor::value(&descriptor::TRANS, s))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn towlower(c: u32) -> u32 {
+    lookup(c).map_or(c, |r| shifted(c, r.3))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn towupper(c: u32) -> u32 {
+    lookup(c).map_or(c, |r| shifted(c, r.4))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn towctrans(c: u32, t: *const i32) -> u32 {
+    match direction(t.addr()) {
+        1 => towupper(c),
+        2 => towlower(c),
+        _ => c,
+    }
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn __iswctype_l(c: u32, t: usize, _locale: *mut c_void) -> i32 {
+    iswctype(c, t)
+}
+#[unsafe(no_mangle)]
+/// # Safety
+/// Name points to a live NUL-terminated byte string.
+pub unsafe extern "C" fn __wctype_l(s: *const c_char, _locale: *mut c_void) -> usize {
+    unsafe { wctype(s) }
+}
+#[unsafe(no_mangle)]
+/// # Safety
+/// Name points to a live NUL-terminated byte string.
+pub unsafe extern "C" fn __wctrans_l(s: *const c_char, _locale: *mut c_void) -> *const i32 {
+    unsafe { wctrans(s) }
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn __towctrans_l(c: u32, t: *const i32, _locale: *mut c_void) -> u32 {
+    towctrans(c, t)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn __towlower_l(c: u32, _locale: *mut c_void) -> u32 {
+    towlower(c)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn __towupper_l(c: u32, _locale: *mut c_void) -> u32 {
+    towupper(c)
+}
+global_asm!(
+    ".weak iswctype_l",
+    ".set iswctype_l,__iswctype_l",
+    ".weak wctype_l",
+    ".set wctype_l,__wctype_l",
+    ".weak wctrans_l",
+    ".set wctrans_l,__wctrans_l",
+    ".weak towctrans_l",
+    ".set towctrans_l,__towctrans_l",
+    ".weak towlower_l",
+    ".set towlower_l,__towlower_l",
+    ".weak towupper_l",
+    ".set towupper_l,__towupper_l",
+);
+
+mod case_strings;
