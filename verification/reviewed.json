@@ -3853,7 +3853,7 @@
     "sha256": "d59dbec3fd1ab8ac546dcf4f486d22df960813ee1fc855972435ac0e1f6af0c6"
   },
   "tests/loader/copy-extent-negative.sh": {
-    "sha256": "f9b1e53af09504c0e33584c538ed04e15e7c81492a127ee25747c60cdc641632"
+    "sha256": "89982c1deb748c4c9454f12113746c8d592b76ffa8f926b514dd3218b867e6f5"
   },
   "tests/loader/copy.c": {
     "sha256": "87f484c3895932bd930d017639efbe1ca7b1d525f9ee5285502d2f373b000980"
