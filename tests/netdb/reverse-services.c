@@ -44,14 +44,19 @@ FILE *__wrap___fopen_rb_ca(const char *p,FILE *f,void *b,size_t n){
 static void assert_(int c,int n){if(!c){fprintf(stderr,"fixture assertion %d\n",n);exit(n);}}
 int main(int argc,char **argv){
  assert_(argc==2,41);services=argv[1];assert_(!sandbox(),42);
- for(unsigned i=1;i<=9;i++){
+ static const struct { unsigned short port; unsigned char udp; } cases[]={
+  {401,0},{402,1},{403,0},{404,0},{405,0},{406,0},{407,0},{408,0},
+  {65535,0},{0,0},{415,1},{412,0},{413,0},{414,0},{416,0},{417,0},
+  {0,1},{418,0},{65535,1}
+ };
+ for(unsigned i=1;i<=sizeof cases/sizeof cases[0];i++){
   struct sockaddr_in a={.sin_family=AF_INET};
-  a.sin_port=htons(i==9?65535:400+i);
+  a.sin_port=htons(cases[i-1].port);
   unsigned char *region=mmap(0,12288,PROT_NONE,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
   assert_(region!=MAP_FAILED&&!mprotect(region+4096,4096,PROT_READ|PROT_WRITE),45);
   char *out=(char *)(region+8192-256);
   memset(out-8,0xa5,264);
-  int rc=getnameinfo((struct sockaddr*)&a,sizeof a,0,0,out,256,NI_NUMERICHOST|(i==2?NI_DGRAM:0));
+  int rc=getnameinfo((struct sockaddr*)&a,sizeof a,0,0,out,256,NI_NUMERICHOST|(cases[i-1].udp?NI_DGRAM:0));
   assert_(!rc,43);assert_(!bad_open&&opens==(int)i,44);
   for(unsigned j=0;j<8;j++)assert_(((unsigned char *)out)[(int)j-8]==0xa5,45);
   printf("%u:%zu:",i,strlen(out));

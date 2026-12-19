@@ -34,7 +34,7 @@ units = {
     "avl": (6, {"": "side depth balanced node_height local_rotation rotate_plan"}),
     "search": (14, {"": "index threshold checked_span slots hash_step probe_step queue_plan action_insert"}),
     "fsstat": (5, {"": "convert error legacy_flags modern_path legacy_kernel"}),
-    "netdb": (24, {"": "decimal count allocation_size next_slot copyable release_count family_size host_error_code", "local": "chunk_end line_slot transport reverse_space reverse_run reverse_spans reverse_service_spans reverse_port", "service": "buffer fits swap port_next open_name_errno space at_token has_name", "hostent": "layout placements translate"}),
+    "netdb": (24, {"": "decimal count allocation_size next_slot copyable release_count family_size host_error_code", "local": "chunk_end line_slot transport reverse_space reverse_run reverse_spans reverse_service_spans reverse_port reverse_port_start", "service": "buffer fits swap port_next open_name_errno space at_token has_name", "hostent": "layout placements translate"}),
     "termios": (15, {"": "errno_from speed_get patch speed_set raw_flags attr_req pty_open_error digit name_copy child_message"}),
     "scale": (22, {"": "narrow plan classify80 packed sign80 copy_sign80 encode_scale80 prefix_bounds plan32 scale32_word quiet32 quiet64 quiet80"}),
     "log": (6, {"": "domain near reduce"}),

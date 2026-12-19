@@ -102,6 +102,14 @@ spec fn port_decimal(s:Seq<u8>, i:nat)->int
     else {10*port_decimal(s,(i-1) as nat)+s[i as int-1] as int-48}
 }
 
+// Only the reverse service parser accepts the reference's ASCII plus prefix.
+fn reverse_port_start(s: &[u8]) -> (start: usize)
+    ensures start <= s.len(),
+            start == if s.len() > 0 && s@[0] == 43 { 1usize } else { 0usize },
+{
+    if !s.is_empty() && s[0] == 43 { 1 } else { 0 }
+}
+
 fn reverse_port(s:&[u8])->(r:Option<u32>)
     ensures r.is_some() ==> {
         0<s.len() && r.unwrap()<=65535 && r.unwrap() as int==port_decimal(s@,s.len() as nat) &&
@@ -381,12 +389,15 @@ pub(super) fn reverse_service(
         let (Some(primary), Some(raw)) = (content.get(a..b), content.get(c..d)) else {
             return false;
         };
-        // Preserve the strict unsigned field and whole /tcp or /udp;
-        // do not import the pin's signed/prefix acceptance here.
+        // Match the whole protocol token. A single ASCII plus may precede
+        // the decimal digits, but a minus or protocol prefix stays excluded.
         let Some(port) = raw.strip_suffix(if udp { b"/udp" } else { b"/tcp" }) else {
             return false;
         };
-        if reverse_port(port) != Some(u32::from(n)) {
+        let Some(digits) = port.get(reverse_port_start(port)..) else {
+            return false;
+        };
+        if reverse_port(digits) != Some(u32::from(n)) {
             return false;
         }
         let Some(dst) = out.get_mut(..primary.len()) else {
