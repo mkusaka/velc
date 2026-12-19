@@ -132,6 +132,7 @@ __towlower_l
 __towupper_l
 __tzname
 __uflow
+__unmapself
 __uselocale
 __wcscoll_l
 __wcsftime_l
@@ -167,9 +168,11 @@ acoshf
 acoshl
 acosl
 addmntent
+adjtimex
 alarm
 aligned_alloc
 alphasort
+arch_prctl
 asctime
 asctime_r
 asin
@@ -269,6 +272,7 @@ clearenv
 clearerr
 clearerr_unlocked
 clock
+clock_adjtime
 clock_getcpuclockid
 clock_getres
 clock_gettime
@@ -932,6 +936,7 @@ pathconf
 pause
 pclose
 perror
+personality
 pipe
 pipe2
 poll
@@ -973,6 +978,7 @@ pow10l
 powf
 powl
 ppoll
+prctl
 pread
 preadv
 preadv2

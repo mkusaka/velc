@@ -52,6 +52,8 @@ ELF_ONLY_FUNCTIONS |= {"__month_to_secs", "__year_to_secs"}  # Archive ABI only;
 ELF_ONLY_FUNCTIONS |= {"__mo_lookup", "__gettextdomain"}  # Separate reference archive implementation members.
 # Native Linux capability query, without a prototype in either pinned SDK.
 ELF_ONLY_FUNCTIONS.add("capget")
+# Exact pinned ELF names, deliberately not SDK declarations.
+ELF_ONLY_FUNCTIONS |= {"arch_prctl", "__unmapself"}
 INTERNAL |= ELF_ONLY_FUNCTIONS
 
 WIDE_ALIASES = {n+"_l" for n in """iswalnum iswalpha iswblank iswcntrl iswctype iswdigit iswgraph iswlower iswprint iswpunct iswspace iswupper iswxdigit towctrans towlower towupper wctrans wctype wcscoll wcsxfrm""".split()}

@@ -2274,6 +2274,15 @@ fn lexer_fraction_digit(fraction:i64,after_radix:bool)->(r:i64)
     if after_radix { fraction.wrapping_add(1) } else { fraction }
 }
 
+// Both mantissa paths select the current cursor at the first retained
+// nonzero digit. This is a transition contract, not a proof about raw
+// input reads or the generic mantissa loop as a whole.
+#[inline(always)]
+fn lexer_first_nonzero(cursor:usize,_kept:usize,_digit:u32)->(first:usize)
+    requires _kept==0,_digit!=0
+    ensures first==cursor
+{ cursor }
+
 // The caller takes this branch only while the retained window has room.
 // Starting at zero, successive keeps cannot exceed the window.
 #[inline(always)]
@@ -2281,6 +2290,21 @@ fn lexer_keep_digit(kept:usize,_limit:usize)->(next:usize)
     requires kept<_limit
     ensures next as int==kept as int+1,next<=_limit
 { kept+1 }
+
+spec fn lexer_significant_ordinal(kept:usize,removed:i64)->int {
+    kept as int + removed as int
+}
+
+// Compact keeps use the existing increment and prefix invariant directly.
+// The generic keep branch additionally has an unchanged discarded count.
+#[inline(always)]
+fn lexer_generic_keep(kept:usize,limit:usize,_removed:i64)->(next:usize)
+    requires kept<limit
+    ensures kept<next<=limit,
+        lexer_significant_ordinal(next,_removed)==lexer_significant_ordinal(kept,_removed)+1
+{
+    lexer_keep_digit(kept,limit)
+}
 
 // On a discarded significant digit, advance the removed count and retain
 // any information that the discarded tail contains a nonzero. Valid C
@@ -2293,7 +2317,9 @@ fn lexer_drop_digit(removed:i64,sticky:bool,digit:u32,_kept:usize,_limit:usize,_
         removed<i64::MAX ==> next.0 as int==removed as int+1,
         removed==i64::MAX ==> next.0==i64::MIN,
         0<=removed as int<=_cursor<i64::MAX as int ==> 0<next.0 as int<=_cursor as int+1,
+        removed<i64::MAX ==> lexer_significant_ordinal(_kept,next.0)==lexer_significant_ordinal(_kept,removed)+1,
         next.1==(sticky || digit!=0),
+        digit==0 ==> next.1==sticky,
 {
     (removed.wrapping_add(1),sticky | (digit!=0))
 }
@@ -2402,7 +2428,13 @@ fn compact_prefix<const N:usize,const TRACK:bool>(s:CompactSource<'_>,start:usiz
         assert(v==(c as int)-48);
         assert(dec_prefix_value(sw,start as int,r.p as int+1)==10*old_val+v as int);
         if r.kept!=0 || v!=0 {
-            if r.kept==0 {r.first=r.p;}
+            let ghost prior_first=r.first;
+            if r.kept==0 {
+                r.first=lexer_first_nonzero(r.p,r.kept,v);
+                assert(r.first==r.p);
+            } else {
+                assert(r.first==prior_first);
+            }
             r.last=r.p+1;
             if TRACK {
                 let ghost prev=compact_significant(sw,start as int,r.p as int);
@@ -3164,11 +3196,11 @@ fn parse<const N: usize, const DEC_LIMIT: usize>(
             if kept != 0 || d != 0 {
                 if kept < max {
                     if kept == 0 {
-                        first = p;
+                        first = lexer_first_nonzero(p, kept, d);
                     }
                     last = p + 1;
                     n.append(base, d as u64);
-                    kept = lexer_keep_digit(kept, max);
+                    kept = lexer_generic_keep(kept, max, removed);
                 } else {
                     (removed, sticky) = lexer_drop_digit(removed, sticky, d, kept, max, p);
                 }

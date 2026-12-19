@@ -44,6 +44,11 @@ __velc_unmap_exit:
 .Lthreadarea:
     mov rdi,r8
     mov rsi,r9
+# The private static ABI enters after the detached-thread setup. Its caller
+# already owns the retirement prerequisites; the shared leaf does not return.
+.global __unmapself
+.type __unmapself,@function
+__unmapself:
     mov eax,11
     syscall
 .Lexit:

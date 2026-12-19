@@ -20,13 +20,10 @@ for mode in s e p f z o c; do
         p|f) expected='AWR 1' ;;
         e) expected='AR 1' ;;
         o|c)
-            # Existing ordinary flush/close policy deliberately unchanged.
-            printf 'WZAR 1\n' | cmp - ref.out
-            printf 'WAR 1\n' | cmp - own.out
-            continue ;;
+            expected='WZAR 1' ;;
     esac
     printf '%s\n' "$expected" | cmp - ref.out
     cmp ref.out own.out
 done
 sha256sum pair.o
-echo 'PASS terminal cookie dispatch: complete/empty/short/payload-error/tail-error, offset and order; normal flush/close unchanged'
+echo 'PASS terminal cookie dispatch: complete/empty/short/payload-error/tail-error, offset and order; explicit boundaries agree'

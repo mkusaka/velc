@@ -1,4 +1,4 @@
-Compatibility declarations/headers from musl v1.2.6 (resolv.h, stropts.h, paths.h, sys/param.h and the statx C header declarations) carry the following upstream notice.
+Compatibility declarations/headers from musl v1.2.6 (resolv.h, stropts.h, paths.h, sys/param.h, sys/prctl.h, sys/personality.h, sys/timex.h and the statx C header declarations) carry the following upstream notice.
 
 musl as a whole is licensed under the following standard MIT license:
 

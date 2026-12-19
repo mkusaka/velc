@@ -38,6 +38,10 @@ standalone: build fallback
 	bash tests/open-arguments/check.sh target/velc
 	bash tests/syncfs/check.sh target/velc
 	bash tests/syncfs/sdk.sh
+	bash tests/s92r-linux/check.sh target/velc
+	bash tests/s92r-timex/check.sh target/velc
+	source tools/env.sh; bash tests/s92r-cookie/check.sh target/velc "$$MUSL_PREFIX"
+	bash tests/s92r-unmap/check.sh target/velc
 	./tests/freestanding.sh
 	./tests/freestanding.sh target/sse2
 	./tests/freestanding.sh target/avx2
@@ -50,6 +54,10 @@ differential: build fallback
 	source tools/env.sh; tests/diff/run.sh "$$MUSL_SO" target/sse2/libvelc.so target/tests/diff-sse2
 	source tools/env.sh; tests/diff/run.sh "$$MUSL_SO" target/avx2/libvelc.so target/tests/diff-avx2
 negatives:
+	bash tests/s92r-linux/negative.sh
+	bash tests/s92r-timex/negative.sh
+	bash tests/s92r-cookie/pending-negative.sh
+	bash tests/strtod/lexical-origin-ordinal-negative.sh
 	bash tests/open-arguments/negative.sh
 	bash tests/syncfs/negative.sh
 	bash tests/two-way-budget/negative.sh

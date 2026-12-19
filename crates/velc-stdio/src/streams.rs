@@ -1,6 +1,6 @@
 use super::buffer_math::{
-    append_amount, buffer_append, default_extent, default_read_split, drained, external_capacity,
-    failed_tail, next_cached, wide_buffer_plan, write_batch, write_batch_progress,
+    append_amount, buffer_append, default_extent, default_read_split, external_capacity,
+    failed_tail, next_cached, retain_pending, wide_buffer_plan, write_batch, write_batch_progress,
 };
 use super::io_verified::{
     EVENT_WRITE_ZERO, accepts_fd, cleanup_plan, close_plan, close_route, transfer, update_status,
@@ -143,14 +143,7 @@ extern "C" fn __velc_stdio_exit() {
     let _registry = REGISTRY.hold();
     let finish = |f: &File| {
         let _guard = f.lock.hold();
-        let pending = unsafe { (*f.buffer.get()).used };
-        let drained = drain_output(f);
-        if cookie::exit_write_tail(pending, drained)
-            && let Some(callbacks) = file_cookie(f)
-            && !callbacks.terminal_write_tail()
-        {
-            f.error.store(true, Ordering::Relaxed);
-        }
+        let _ = drain_output_boundary(f);
         let _ = rewind_input(f);
     };
     let mut q = HEAD.load(Ordering::Relaxed);
@@ -193,19 +186,35 @@ fn drain(f: &File, b: &mut Buffer) -> bool {
     }
     resolve_stdout(f, b);
     let sent = execute(f, b.data, b.used, true);
-    let left = if f.fixed_memory() {
-        0
-    } else {
-        drained(b.used, sent)
-    };
-    if left != 0 && sent != 0 {
-        unsafe { ptr::copy(b.data.add(sent), b.data, left) }
+    compact_pending(b, sent, f.fixed_memory());
+    b.used == 0
+}
+fn compact_pending(b: &mut Buffer, sent: usize, discard: bool) {
+    let (left, from) = retain_pending(b.used, sent, discard);
+    if let Some(from) = from {
+        // Existing Buffer/transport invariants: b.used lies in the live
+        // initialized allocation, and the transport cannot credit more than
+        // b.used. The verified plan selects exactly the unshipped suffix.
+        unsafe { ptr::copy(b.data.add(from), b.data, left) };
     }
     b.used = left;
-    left == 0
 }
 fn drain_output(f: &File) -> bool {
     unsafe { drain(f, &mut *f.buffer.get()) }
+}
+// Explicit flush/close and normal exit are cookie write boundaries. Raw
+// drains (seeks and buffering) must not call the terminal callback.
+fn drain_output_boundary(f: &File) -> bool {
+    let pending = unsafe { (*f.buffer.get()).used };
+    let drained = drain_output(f);
+    if cookie::exit_write_tail(pending, drained)
+        && let Some(callbacks) = file_cookie(f)
+        && !callbacks.terminal_write_tail()
+    {
+        f.error.store(true, Ordering::Relaxed);
+        return false;
+    }
+    drained
 }
 fn file_cookie(f: &File) -> Option<cookie::Cookie> {
     unsafe { f.memory.load(Ordering::Relaxed).as_ref() }.and_then(|m| m.cookie)
@@ -236,7 +245,7 @@ fn rewind_input(f: &File) -> bool {
     true
 }
 fn flush(f: &File) -> bool {
-    if !drain_output(f) {
+    if !drain_output_boundary(f) {
         return false;
     }
     if rewind_input(f) {
@@ -510,11 +519,8 @@ fn output_batch(f: &File, b: &mut Buffer, p: *const u8, n: usize) -> usize {
     }
     // Retain the unshipped portion of bytes previously accepted into FILE;
     // any unsent part of this call's caller-owned body is reported as short.
-    b.used = drained(old, sent);
+    compact_pending(b, sent, false);
     if b.used != 0 {
-        if sent != 0 {
-            unsafe { ptr::copy(b.data.add(sent), b.data, b.used) };
-        }
         return shipped;
     }
     if shipped < n {
@@ -1418,7 +1424,7 @@ pub unsafe extern "C" fn fopen(path: *const u8, mode: *const u8) -> *mut c_void 
 // permanent streams, holds its lock. This helper performs no FILE free.
 unsafe fn close_resources(f: &File) -> c_int {
     let cookie = file_cookie(f);
-    let flushed = drain_output(f);
+    let flushed = drain_output_boundary(f);
     let _ = rewind_input(f);
     let close_code = cookie.map_or(if flushed { 0 } else { -1 }, |c| c.close(flushed));
     // fgetln spill storage belongs to FILE, not to the borrowed caller.

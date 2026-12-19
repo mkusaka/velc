@@ -1,5 +1,46 @@
 [
   {
+    "symbols": [
+      "prctl",
+      "arch_prctl",
+      "personality"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "linux::checks::prctl_words",
+      "linux::checks::arch_prctl_words",
+      "linux::checks::personality_words",
+      "linux::checks::error"
+    ],
+    "property": "The live native routes select x86-64 calls 157, 158, and 135, forward full input words, and use the existing Linux errno projection.",
+    "trust": "SysV variadic entry, register ABI, kernel behavior and errno storage are native boundaries.",
+    "remaining": "Native fixtures cover only a disposable child name, current FS/GS reads, and a current-process personality query; no state-changing FS/GS or personality tests, and no general option or memory contract."
+  },
+  {
+    "symbols": [
+      "adjtimex",
+      "clock_adjtime"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "posix::checks::timex_route",
+      "posix::checks::raw_errno"
+    ],
+    "property": "The executable realtime route selects 159 with the exact pointer word; the nonzero clock route uses 305 with the signed clock-id word followed by the same pointer.",
+    "trust": "Native register ABI, caller record lifetime, errno store and kernel behavior.",
+    "remaining": "Native tests use modes=0 realtime queries and monotonic denial only; no clock-setting tests or complete time/kernel refinement."
+  },
+  {
+    "symbols": [
+      "__unmapself"
+    ],
+    "classification": "unverified",
+    "anchors": [],
+    "property": "Private strong static symbol enters the shared raw retirement leaf after register setup. The executable sections match the prior thread owner and DSO symbol is local.",
+    "trust": "Live stack and mapping ownership, process/thread lifecycle, native kernel unmap and task exit; label/ELF/section bytes only tested.",
+    "remaining": "This candidate does not execute the leaf directly or assert an unmap effect. Prove native retirement and caller ownership before treating it as more than a verified ELF placement."
+  },
+  {
     "symbols": ["wordfree"],
     "classification": "checked-logic",
     "anchors": ["glob::wordfree_end", "glob::wordfree_step", "glob::wordfree_reset", "glob::wordfree_range"],
@@ -628,9 +669,10 @@
       "stdio::buffer_math::failed_tail",
       "stdio::buffer_math::buffer_append",
       "stdio::buffer_math::write_batch",
-      "stdio::buffer_math::write_batch_progress"
+      "stdio::buffer_math::write_batch_progress",
+      "stdio::buffer_math::retain_pending"
     ],
-    "property": "Request product and overflow, access selection, bounded progress, EOF/error and zero-write decisions. Checked buffering extent including exact-capacity retention and line split before transfer, and checked progress ledgers for ordered buffered-prefix and caller-body vectors.",
+    "property": "Request product and overflow, access selection, bounded progress, EOF/error and zero-write decisions. Checked buffering extent including exact-capacity retention and line split before transfer, and checked progress ledgers for ordered buffered-prefix and caller-body vectors. The real pending-write compaction plan identifies the exact unsent source offset and length.",
     "trust": "Live C byte regions, descriptor ownership, syscall byte effects, EINTR termination and atomic flag loads/stores. FILE lifetime, external user buffer capacity, raw transfers, linked list and callback registration, OS I/O.",
     "remaining": "Prove byte contents and fractional final element reporting; formalize stream locking. Native syscall grouping and all nonblocking schedules are not claimed to match musl."
   },
@@ -701,9 +743,10 @@
     "classification": "checked-logic",
     "anchors": [
       "stdio::io_verified::close_plan",
-      "stdio::io_verified::close_route"
+      "stdio::io_verified::close_route",
+      "stdio::streams::cookie::exit_write_tail"
     ],
-    "property": "Negative descriptor rejection and selection of owned FILE storage for release.",
+    "property": "Negative descriptor rejection and selection of owned FILE storage for release. The close route also applies the scoped nonempty fully drained cookie-terminal decision.",
     "trust": "Live FILE, publication/invalidation, calling close and releasing storage.",
     "remaining": "Compose the descriptor and object ownership state with actual close/free effects."
   },
@@ -2905,9 +2948,10 @@
     "classification": "checked-logic",
     "anchors": [
       "stdio::lines_math::flush_status",
-      "stdio::readbuf_math::unread_total"
+      "stdio::readbuf_math::unread_total",
+      "stdio::streams::cookie::exit_write_tail"
     ],
-    "property": "Checked final flush-success status conversion. Checked total unread-byte accounting for buffered input.",
+    "property": "Checked final flush-success status conversion. Checked total unread-byte accounting for buffered input. A cookie terminal write is selected after a nonempty, fully drained output.",
     "trust": "Physical buffer, active stream registry, writeback and errors.",
     "remaining": "Prove concrete flush-state transitions and iteration over all live streams."
   },
@@ -6575,9 +6619,10 @@
       "netdb::local::reverse_run",
       "netdb::local::reverse_spans",
       "netdb::local::reverse_service_spans",
-      "netdb::local::reverse_port"
+      "netdb::local::reverse_port",
+      "netdb::local::reverse_port_start"
     ],
-    "property": "Numeric buffer room for the final terminator and supported sockaddr sizes. Local-read analogues and reverse TCP/UDP transport filtering; reverse hosts uses checked C-whitespace spans at column zero and a nonempty 255-byte raw name bound. Reverse service has checked C-space spans and unsigned decimal port width.",
+    "property": "Numeric buffer room for the final terminator and supported sockaddr sizes. Local-read analogues and reverse TCP/UDP transport filtering; reverse hosts uses checked C-whitespace spans at column zero and a nonempty 255-byte raw name bound. Reverse service has checked C-space spans and unsigned decimal port width. The bounded reverse-only selector uses one ASCII plus before the strict nonempty decimal port digits; no changes to forward lookup policy.",
     "trust": "C payloads, native inet_pton/ntop, object allocator, disjoint lifetime-correct free segments and atomics.",
     "remaining": "Prove physical copy and native FD effects; no DNS/NSS/interface name lookup."
   },
@@ -7366,9 +7411,10 @@
       "strtod::float_parse::binary80::deeper_dec80_divisor",
       "strtod::float_parse::binary80::deeper_dec80_image",
       "strtod::float_parse::binary80::floor_dec80_admitted",
-      "strtod::float_parse::binary80::floor_dec80_image"
+      "strtod::float_parse::binary80::floor_dec80_image",
+      "strtod::float_parse::lexer_first_nonzero"
     ],
-    "property": "Checked explicit binary80 significand/exponent/sign, rounding carry and staged input selection, radix-cell multiplication and bounded search arithmetic. Compact decimal compatibility ratio normalization derives the u64 quotient bound and exact staged quotient and residual cell for positive canonical operands with a spare denominator limb. Checked bounded reduced-precision admission isolates a normal, unclipped exponent/digit window and uses the same exact radix-cell reconstruction model. Bounded hex admission proves the original signed radix position and strict pre-normalization cutoff from the live digit and fraction counters, preserving the old path outside masked PC24/53/64.",
+    "property": "Checked explicit binary80 significand/exponent/sign, rounding carry and staged input selection, radix-cell multiplication and bounded search arithmetic. Compact decimal compatibility ratio normalization derives the u64 quotient bound and exact staged quotient and residual cell for positive canonical operands with a spare denominator limb. Checked bounded reduced-precision admission isolates a normal, unclipped exponent/digit window and uses the same exact radix-cell reconstruction model. Bounded hex admission proves the original signed radix position and strict pre-normalization cutoff from the live digit and fraction counters, preserving the old path outside masked PC24/53/64. The selected first retained nonzero lexical transition is checked locally; the raw generic loop remains outside this contract.",
     "trust": "Raw C input and endptr provenance, exact threshold stream refinement, capped-cell uncertainty policy, x87 ABI/assembly, and hardware fenv state are not proved.",
     "remaining": "The live compact signed-scale denominator construction establishes exact positive canonical 5^max(-scale,0) and at least a spare limb. Compact ASCII mantissa projection and bounded digit accumulation now prove exact value, zero or positive canonical limbs and capacity. The positive-scale admission checks that lexical width and proves exact bounded powers-of-five scaling, preserving the prior path when not admitted. The actual default finite compact plan composes projected lexical sign, mantissa, capped signed exponent and scale with both canonical operands and exact x87 staging quotient/cell. Compact operand assembly has exact checked signed binary80 images, quarter-cell encoding and bounded scale; native ABI offsets are compile-time asserted. For the admitted compact default path, reduced-PC lexical metadata prove first-nine-digit/last-nonzero cells, ordinary integer shortcut selection and exact base-1e9 quotient seed limbs. Native 24/53/64 rounding and flags are tested; hardware sequencing and compatibility outside compact remain unproved. Remaining: verify complete rounding, hardware x87 transport and flags, general large decimal workspace and across-policy behavior."
   },

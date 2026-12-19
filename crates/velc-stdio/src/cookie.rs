@@ -48,7 +48,7 @@ impl Cookie {
             fail(EIO, -1)
         }
     }
-    // musl's exit-only cookie write dispatch performs a zero-length NULL
+    // musl's buffered flush and exit cookie write dispatch performs a zero-length NULL
     // write after the complete pending payload. No tail on short/error.
     pub(super) fn terminal_write_tail(self) -> bool {
         self.transfer(ptr::null_mut(), 0, true) >= 0

@@ -425,6 +425,28 @@ pub unsafe extern "C" fn statx(
 }
 
 #[inline(always)]
+fn raw_clock_adjtime(clock: c_int, tx: *mut c_void) -> usize {
+    let (nr, first, second) = checks::timex_route(clock, tx as usize);
+    sys4(nr, first, second, 0, 0)
+}
+
+/// # Safety
+/// tx must point to a live, readable and writable native Linux struct timex.
+/// The caller chooses the clock and modes; the kernel enforces permissions.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn clock_adjtime(clock: c_int, tx: *mut c_void) -> c_int {
+    ret(raw_clock_adjtime(clock, tx)) as c_int
+}
+
+/// # Safety
+/// tx must point to a live, readable and writable native Linux struct timex.
+/// The caller chooses the modes; the kernel enforces permissions.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn adjtimex(tx: *mut c_void) -> c_int {
+    ret(raw_clock_adjtime(checks::CLOCK_REALTIME, tx)) as c_int
+}
+
+#[inline(always)]
 fn raw_cgt(clock: c_int, out: *mut Timespec) -> usize {
     let r = sys4(228, clock as usize, out as usize, 0, 0);
     if checks::raw_errno(r) != checks::ENOSYS {

@@ -51,7 +51,7 @@ units = {
     "wmem": (7, {"": "span first cmp uniform progressed"}),
     "tmpfile": (5, {"": "error try_named remove_dir proc_retry close_owned"}),
     "regex": (22, {"": "advances spend better valid_range accum take_result_len capture_len", "capture": "begin finish match_span extent window at_boundary checked slot publish"}),
-    "strtod": (56, {"float_parse": "space digit limb append_split append_words divide_word_five divide_words_five tight_words divide_and_trim_five up exponent_digits zero_negative exception_policy split_round half_carry_policy guard_shape nearest_split cut_words observed lower prefix strict_exp strict_infinity scan_flags fifth_digit plain_end fast_start small_decimal scale_exact norm_int small_bits hex_early_underflow lexer_fraction_digit lexer_keep_digit lexer_drop_digit", "float_parse::binary80": "sign_exp round_carry infinity80 hex_shape dec_shape pow5_word decimal_capacity compact_ok exponent80 fast_fields floor_dec80_admitted floor_dec80_image early_dec80_underflow masked_hex80_pc_word masked_dec80_underflow_pc_word", "float_parse::binary80::workspace": "cell_product origin midpoint", "float_parse::wide_source": "project unit wide_prefix wide_exp project_end"}),
+    "strtod": (56, {"float_parse": "space digit limb append_split append_words divide_word_five divide_words_five tight_words divide_and_trim_five up exponent_digits zero_negative exception_policy split_round half_carry_policy guard_shape nearest_split cut_words observed lower prefix strict_exp strict_infinity scan_flags fifth_digit plain_end fast_start small_decimal scale_exact norm_int small_bits hex_early_underflow lexer_fraction_digit lexer_keep_digit lexer_drop_digit lexer_first_nonzero lexer_generic_keep", "float_parse::binary80": "sign_exp round_carry infinity80 hex_shape dec_shape pow5_word decimal_capacity compact_ok exponent80 fast_fields floor_dec80_admitted floor_dec80_image early_dec80_underflow masked_hex80_pc_word masked_dec80_underflow_pc_word", "float_parse::binary80::workspace": "cell_product origin midpoint", "float_parse::wide_source": "project unit wide_prefix wide_exp project_end"}),
     "event": (8, {"":"decode legacy valid_size word_status ctl_id signed_word fd_signal_args fd_signal_options"}),
     "accounts": (14, {"":"digit accum membership_count login_fits err group_room copy_room colon_at comma_at record_match next_colon after_colon iter_offset output_status member_separator shell_transition shell_line_extent shell_line_route"}),
     "sqrt": (4, {"":"unchanged32 unchanged64"}),
@@ -173,7 +173,7 @@ units = {
         "locks": "plan unlocked owner",
         "checks": ("error mmap_validate mremap_plan mmap_errno protect_pages fcntl_arg long_limit cwd_size "
                    "cwd_result extent symlink_step skip_slashes component_end parent_len leading_root "
-                   "splice fcntl_plan ones8 affinity_count extra_conf memory_pages signal_stack legacy_conf sysinfo_plan"),
+                   "splice fcntl_plan ones8 affinity_count extra_conf memory_pages signal_stack legacy_conf sysinfo_plan prctl_words arch_prctl_words personality_words"),
     }),
     "signal": (17, {
         "": "supported_sig errno kernel_flags min_alt_stack userspace_flags stack_error mask_for_abort legacy_bit restart_edit mask_operation pause_word previous_hold",
@@ -197,7 +197,7 @@ units = {
         "readbuf_math": "pull unread_total read_bypass",
         "lines_math": "project clear_projection flush_status pushed popped line_room line_window delimiter_span counter_position",
         "seek_math": "save_position restore_position seek_origin tell_origin logical_position move_descriptor reopen_status ignore_reopen_input_error",
-        "buffer_math": "append_amount drained external_capacity failed_tail buffer_append default_extent default_read_split next_cached write_batch write_batch_progress wide_buffer_plan",
+        "buffer_math": "append_amount drained external_capacity failed_tail buffer_append default_extent default_read_split next_cached write_batch write_batch_progress wide_buffer_plan retain_pending",
         "print_owned": "reserve_count finish",
         "format_grammar": "scan_flags scan_literal scan_length conversion",
         "io_verified": "word_input word_output transfer accepts_fd close_plan close_route update_status cleanup_plan",
@@ -209,7 +209,7 @@ units = {
     }),
     "posix": (36, {"posix": "normalize_stat",
         "checks": ("rename_plan same_directory raw_errno error_raw stat_route statx_legacy statx_device statx_mask sleep_route readlink_len readlink_result "
-                   "micros nanos_from_micros normal_ns current_times valid_or_special subsecond remainder previous_alarm utc_result bounded_field materialize"),
+                   "micros nanos_from_micros normal_ns current_times valid_or_special subsecond remainder previous_alarm utc_result bounded_field materialize timex_route"),
     }),
     "wintparse": (28, {"scanner": "space decode prefix sign_bits scan", "":"space to_byte skip finish convert wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax"}),
     "intparse": (38, {

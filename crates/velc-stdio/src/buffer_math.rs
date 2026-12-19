@@ -45,6 +45,22 @@ pub fn drained(used:usize,sent:usize)->(r:usize)
  requires sent<=used
  ensures sent+r==used
 { used-sent }
+// First component: new used length. Second: exact nonzero source offset
+// for an overlapping copy, or None if the buffer need not be touched.
+#[inline(always)]
+pub(super) fn retain_pending(used:usize,sent:usize,discard:bool)->(r:(usize,Option<usize>))
+ requires sent<=used
+ ensures
+    r.0 <= used,
+    r.0 == (if discard {0int} else {used as int-sent as int}),
+    r.1.is_some() == (!discard && 0<sent<used),
+    r.1.is_some() ==> r.1.unwrap()==sent && r.0>0,
+    r.1.is_some() ==> sent as int+r.0 as int==used as int
+{
+    if discard { return (0,None); }
+    let left=drained(used,sent);
+    if left!=0 && sent!=0 {(left,Some(sent))}else{(left,None)}
+}
 #[allow(clippy::implicit_saturating_sub)]
 pub fn external_capacity(size:usize)->(r:usize)
  ensures r<=size, (size<=8 ==> r==0), (size>8 ==> r+8==size)

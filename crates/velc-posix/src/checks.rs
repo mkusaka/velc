@@ -286,3 +286,28 @@ pub fn rename_plan(oldfd:i32,old:usize,newfd:i32,new:usize,flags:u32)
  (if flags==0{264}else{316},oldfd as usize,old,newfd as usize,new,flags as usize)
 }
 }
+
+verus! {
+// Native Linux x86-64 syscall words (syscalls 159 and 305).
+#[inline(always)]
+pub fn timex_route(clock: i32, tx: usize) -> (p: (usize, usize, usize))
+    ensures
+        clock == CLOCK_REALTIME ==> p == (159usize, tx, 0usize),
+        clock != CLOCK_REALTIME ==> p.0 == 305 && p.2 == tx,
+        clock > 0 ==> p.1 as int == clock as int,
+        clock < 0 ==> p.1 as int - usize::MAX as int - 1 == clock as int,
+{
+    if clock == CLOCK_REALTIME {
+        (159, tx, 0)
+    } else {
+        // Mathematical sign extension into the native word. The complement
+        // is nonnegative and representable even for the minimum signed ID.
+        let word = if clock < 0 {
+            usize::MAX - (-(clock + 1)) as usize
+        } else {
+            clock as usize
+        };
+        (305, word, tx)
+    }
+}
+}

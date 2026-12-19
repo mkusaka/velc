@@ -83,6 +83,7 @@ def files():
     selected.update(p.relative_to(ROOT).as_posix() for d in ("ctermid", "getresid") for p in (ROOT/"tests"/d).iterdir() if p.is_file())
     selected.update(["tests/cookie/exit.c", "tests/cookie/exit-check.sh", "tests/cookie/exit-negative.sh"])
     selected.update(["tests/wordfree/fixture.c", "tests/wordfree/trace.c", "tests/wordfree/check.sh", "tests/wordfree/negative.sh"])
+    selected.update("tests/s92r-linux/README.md tests/s92r-linux/check.sh tests/s92r-linux/negative.sh tests/s92r-linux/query.c tests/s92r-timex/README.md tests/s92r-timex/check.sh tests/s92r-timex/fixture.c tests/s92r-timex/negative.sh tests/s92r-timex/sdk.cc tests/s92r-cookie/README.md tests/s92r-cookie/boundary.c tests/s92r-cookie/check.sh tests/s92r-cookie/pending-negative.sh tests/s92r-unmap/README.md tests/s92r-unmap/check.sh tests/strtod/lexical-origin-ordinal-negative.sh".split())
     selected.update(["tests/netdb/REVERSE_SERVICES.md", "tests/netdb/reverse-services-negative.sh", "tests/netdb/reverse-services.c", "tests/netdb/reverse-services.sh"])
     selected.update(["tests/strtod/early-hex80.sh", "tests/strtod/early-hex80.c", "tests/strtod/early-hex80-negative.sh"])
     selected.update(["tests/remap-file-pages/check.sh", "tests/remap-file-pages/fixture.c", "tests/remap-file-pages/negative.sh", "tests/remap-file-pages/sdk.c", "tests/netdb/REVERSE_LOCAL.md", "tests/netdb/reverse-local-negative.sh", "tests/netdb/reverse-local.c", "tests/netdb/reverse-local.sh"])

@@ -48,3 +48,6 @@ __fini_array_end:
 .hidden __month_to_secs,__year_to_secs
 .hidden __mo_lookup
 .hidden __gettextdomain
+
+/* Static-global retirement leaf, private to the owned interpreter. */
+.hidden __unmapself

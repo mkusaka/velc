@@ -133,6 +133,27 @@ pub extern "C" fn gettid() -> c_int {
     ret(call(186, 0, 0, 0)) as c_int
 }
 
+// The SysV entry forwards the option and four unsigned-long varargs.
+// As with the upstream C entry, callers supply four suitably typed words
+// (including zeroes for arguments unused by their selected option).
+#[cfg_attr(not(test), unsafe(no_mangle))]
+extern "C" fn __velc_prctl(option: c_int, a: usize, b: usize, c: usize, d: usize) -> c_int {
+    let [n, option, a, b, c, d] = checks::prctl_words(option, a, b, c, d);
+    ret(raw(n, option, a, b, c, d, 0)) as c_int
+}
+
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub extern "C" fn arch_prctl(option: c_int, arg: usize) -> c_int {
+    let [n, option, arg] = checks::arch_prctl_words(option, arg);
+    ret(call(n, option, arg, 0)) as c_int
+}
+
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub extern "C" fn personality(persona: usize) -> c_int {
+    let [n, persona] = checks::personality_words(persona);
+    ret(call(n, persona, 0, 0)) as c_int
+}
+
 const F_GETOWN: i32 = 9;
 const F_GETOWN_EX: i32 = 16;
 const F_DUPFD: usize = 0;
@@ -331,6 +352,12 @@ core::arch::global_asm!(
     ".hidden __munmap",
     ".weak munmap",
     ".set munmap,__munmap",
+    ".hidden __velc_prctl",
+    ".globl prctl",
+    ".type prctl,@function",
+    "prctl:",
+    "jmp __velc_prctl",
+    ".size prctl,.-prctl",
     ".hidden __velc_fcntl",
     ".globl fcntl",
     ".type fcntl,@function",

@@ -19,6 +19,29 @@ pub fn legacy_conf(k:LegacyConf)->(r:i32)
     ensures r==match k{LegacyConf::Online=>84i32,LegacyConf::Configured=>83i32,
         LegacyConf::Total=>85i32,LegacyConf::Available=>86i32}
 {match k{LegacyConf::Online=>84,LegacyConf::Configured=>83,LegacyConf::Total=>85,LegacyConf::Available=>86}}
+// Linux x86-64 syscall ABI. Register transport and the kernel stay outside
+// these contracts; the native entry points consume these plans verbatim.
+#[inline(always)]
+pub fn prctl_words(option: i32, a: usize, b: usize, c: usize, d: usize) -> (r: [usize; 6])
+    ensures r == [157usize, option as usize, a, b, c, d]
+{
+    [157, option as usize, a, b, c, d]
+}
+
+#[inline(always)]
+pub fn arch_prctl_words(option: i32, arg: usize) -> (r: [usize; 3])
+    ensures r == [158usize, option as usize, arg]
+{
+    [158, option as usize, arg]
+}
+
+#[inline(always)]
+pub fn personality_words(persona: usize) -> (r: [usize; 2])
+    ensures r == [135usize, persona]
+{
+    [135, persona]
+}
+
 pub fn sysinfo_plan(out:usize)->(r:[usize;4])
     ensures r==[99usize,out,0usize,0usize]
 {[99,out,0,0]}
