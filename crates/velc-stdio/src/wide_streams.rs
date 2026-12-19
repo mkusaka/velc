@@ -90,9 +90,15 @@ fn wide_line_step(i:usize,last:usize)->(next:Option<usize>)
     ensures next.is_some()==(i<last),
         next.is_some() ==> i<last && next.unwrap()==i+1 && next.unwrap()<=last
 {if i<last{Some(i+1)}else{None}}
-fn chunk_room(used:usize,n:usize,cap:usize)->(r:bool)
-    ensures r==(used as int+n<=cap)
-{used<=cap&&n<=cap-used}
+#[inline(always)]
+fn chunk_room(used:usize,n:usize,cap:usize)->(r:Option<usize>)
+    ensures
+        r.is_some()==(used as int+n<=cap),
+        r.is_some() ==> used<=r.unwrap()<=cap && r.unwrap()==used as int+n,
+        r.is_some() && n>0 ==> r.unwrap()>used,
+{
+    if used>cap||n>cap-used {None} else {Some(used+n)}
+}
 }
 impl File {
     pub(super) fn orient(&self, mode: i32) -> i8 {
@@ -419,17 +425,17 @@ pub unsafe extern "C" fn fputws(mut s: *const i32, p: *const c_void) -> i32 {
             let Some((char_bytes, n)) = encoded(wc, utf) else {
                 return -1;
             };
-            if !chunk_room(used, n, bytes.len()) {
+            let Some(next) = chunk_room(used, n, bytes.len()) else {
                 break;
-            }
-            let Some(d) = bytes.get_mut(used..used + n) else {
+            };
+            let Some(d) = bytes.get_mut(used..next) else {
                 return fail(EIO, -1);
             };
             let Some(a) = char_bytes.get(..n) else {
                 return fail(EIO, -1);
             };
             d.copy_from_slice(a);
-            used += n;
+            used = next;
             s = unsafe { s.add(1) };
         }
         if used != 0 && (!wide_access(f, WR) || output(f, bytes.as_ptr(), used) != used) {

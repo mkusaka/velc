@@ -1,6 +1,6 @@
 //! Hidden hostent packing for explicitly bounded numeric/local lookup.
 //! Reverse legacy packing also shares the local resolver; no DNS backend.
-use super::{Addr, FAIL, INET, INET6, NODATA, NONAME, address, bytes, local};
+use super::{Addr, FAIL, INET, INET6, NODATA, NONAME, address, bytes, inet_ntop, local};
 use core::{
     arch::global_asm,
     ffi::{CStr, c_char},
@@ -414,6 +414,55 @@ fn reverse_layout(addr: usize, cap: usize, width: usize)
     if cap <= name { None } else { Some((addr_list, aliases, data, name)) }
 }
 
+// Only the actual successful local no-name outcome selects numeric output.
+// A named local result and a hard error cannot take that branch.
+enum ReverseDecision {
+    Name(usize),
+    Numeric,
+    System,
+}
+
+#[inline(always)]
+fn reverse_result(local: Result<Option<usize>, i32>) -> (r: ReverseDecision)
+    ensures r == match local {
+        Ok(Some(n)) => ReverseDecision::Name(n),
+        Ok(None) => ReverseDecision::Numeric,
+        Err(_) => ReverseDecision::System,
+    },
+{
+    match local {
+        Ok(Some(n)) => ReverseDecision::Name(n),
+        Ok(None) => ReverseDecision::Numeric,
+        Err(_) => ReverseDecision::System,
+    }
+}
+
+#[inline(always)]
+fn numeric_name_end(bytes: &[u8]) -> (r: Option<usize>)
+    ensures
+        r.is_some() ==> 0 < r.unwrap() < bytes.len()
+            && bytes[r.unwrap() as int] == 0
+            && (forall|i:int| 0 <= i < r.unwrap() ==> #[trigger] bytes[i] != 0),
+        r.is_none() ==> bytes.len() == 0 || bytes[0] == 0
+            || (forall|i:int| 0 <= i < bytes.len() ==> #[trigger] bytes[i] != 0),
+{
+    if bytes.is_empty() || bytes[0] == 0 {
+        return None;
+    }
+    let mut at = 1;
+    while at < bytes.len()
+        invariant 1 <= at <= bytes.len(),
+            forall|i:int| 0 <= i < at ==> #[trigger] bytes[i] != 0,
+        decreases bytes.len() - at,
+    {
+        if bytes[at] == 0 {
+            return Some(at);
+        }
+        at += 1;
+    }
+    None
+}
+
 #[inline(always)]
 fn reverse_name_fits(name: usize, cap: usize, bytes: usize) -> (r: bool)
     requires name < cap,
@@ -477,15 +526,29 @@ unsafe extern "C" fn gethostbyaddr_r(
         aliases.add(1).write(ptr::null_mut());
     }
     let mut canonical = [0u8; 255];
-    let bytes = match local::reverse_host(target, &mut canonical) {
-        Ok(Some(bytes)) => bytes,
-        Ok(None) => {
-            // Deliberately keep the existing local-only miss policy until
-            // the resolver's private numeric fallback has a separate test.
-            unsafe { err.write(NO_RECOVERY) };
-            return EBADMSG;
+    let bytes = match reverse_result(local::reverse_host(target, &mut canonical)) {
+        ReverseDecision::Name(bytes) => bytes,
+        ReverseDecision::Numeric => {
+            // No DNS call. A local miss uses the existing numeric formatter.
+            let result = unsafe {
+                inet_ntop(
+                    family,
+                    target.s.as_ptr().cast(),
+                    canonical.as_mut_ptr().cast(),
+                    64,
+                )
+            };
+            if result.is_null() {
+                unsafe { err.write(NO_RECOVERY) };
+                return EBADMSG;
+            }
+            let Some(n) = numeric_name_end(&canonical[..64]) else {
+                unsafe { err.write(NO_RECOVERY) };
+                return EBADMSG;
+            };
+            n
         }
-        Err(_) => {
+        ReverseDecision::System => {
             let e = unsafe { __errno_location().read() };
             unsafe { err.write(NO_RECOVERY) };
             return e;

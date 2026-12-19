@@ -55,6 +55,7 @@ STATIC = {
     "accounts": "accounts",
     "cat": "cat",
     "textdomain": "textdomain",
+    "pleval": "pleval",
     "mo": "mo",
     "iconv": "iconv",
     "ipc": "ipc",

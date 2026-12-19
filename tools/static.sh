@@ -14,6 +14,7 @@ stdio_alias_policy=standard
 case "${2:-all}" in
     all) modules+=(loader) ;;
     allocator-only) modules=(alloc) ;;
+    pleval-only) modules=(pleval) ;;
     stdio-musl126-only) modules=(stdio); line_policy=musl126; stdio_alias_policy=musl126 ;;
     stdio-getdelim-musl126-only) modules=(stdio); line_policy=musl126 ;;
     *) echo "unknown static selection" >&2; exit 2 ;;
@@ -42,7 +43,9 @@ build_one() {
     opts=(--crate-name "velc_$module" "${flags[@]}" "${cfg[@]}" "$path")
     rustfmt --edition 2024 --check "$path"
     clippy-driver "${opts[@]}" "${deps[@]}" -o "$stage/lint-$unit.o"
-    verus --output-json --compile "${opts[@]}" -o "$stage/$unit.o" >"$stage/$unit-verification.json"
+    local -a verify_mode=()
+    if [[ $module == pleval ]]; then verify_mode+=(--no-cheating); fi
+    verus "${verify_mode[@]}" --output-json --compile "${opts[@]}" -o "$stage/$unit.o" >"$stage/$unit-verification.json"
     python3 verification/static.py "$module" "$stage/$unit-verification.json"
     rustc "${opts[@]}" "${deps[@]}" -o "$stage/$unit-rustc.o"
     cmp "$stage/$unit.o" "$stage/$unit-rustc.o"

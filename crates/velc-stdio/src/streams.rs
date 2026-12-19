@@ -1638,13 +1638,14 @@ unsafe fn reopen_locked(f: &File, path: *const u8, mode: *const u8) -> bool {
         return fail(EINVAL, false);
     };
     // Preserve the existing fail-closed policy for an unsuccessful output
-    // flush. For a NULL-name pipe, musl discards an unsynchronizable input
-    // cache; a nonseekable input rewind does not prevent mode reset.
+    // flush. An input buffer that cannot be rewound on a pipe is discarded
+    // for NULL-name reset and for named replacement on an ordinary FD.
     if !drain_output(f) {
         return false;
     }
     if !rewind_input(f) {
-        if !ignore_reopen_input_error(named, unsafe { *__errno_location() }) {
+        let fd_backed = named && !f.has_memory() && f.descriptor() >= 0;
+        if !ignore_reopen_input_error(named, fd_backed, unsafe { *__errno_location() }) {
             return false;
         }
         let b = unsafe { &mut *f.buffer.get() };

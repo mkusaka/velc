@@ -732,6 +732,26 @@ def record():
                         name+" upstream used different "+artifact)
             upstream_summary[name][suite]={"passed":count,"upstream_commit":report["upstream_commit"],
                  "reference_sha256":report["baseline_sha256"],"case_ids":sorted(report["cases"])}
+        pleval_root = (targets/"tests"/("upstream-"+name)).resolve()
+        pleval_receipt = Path((pleval_root/"pleval-static.latest").read_text().strip()).resolve()
+        require(pleval_receipt.is_relative_to(pleval_root) and pleval_receipt.name == "report.json",
+                name + " hidden pleval receipt ownership")
+        subprocess.run([sys.executable, "tests/pleval-static/canonical.py", "--profile", name,
+                        "--candidate", str(targets/name), "--verify-report", str(pleval_receipt)], check=True)
+        pleval = json.loads(pleval_receipt.read_text())
+        released = arch[name]["artifact_sha256"]
+        bound_pleval = pleval["stage"]["artifact_sha256"]
+        for filename in ("crt1.o", "libvelc.a", "libc.so", "libvelc.so", "pleval.o",
+                         "pleval-rustc.o", "pleval-verification.json"):
+            require(bound_pleval[filename] == released[filename], name + " hidden pleval used a different " + filename)
+        require(log.count(f"PASS fixed hidden pleval static {name}: 1 upstream role and 44 owned checks") == 1,
+                name + " actual hidden pleval comparison")
+        upstream_summary[name]["pleval-static"] = {
+            "passed": 1, "upstream_commit": pleval["upstream_commit"],
+            "reference_sha256": pleval["baseline_sha256"], "case_ids": [pleval["role"]],
+            "owned_checks": 44, "abi": pleval["stage"]["abi"],
+            "receipt_sha256": digest(pleval_receipt),
+        }
     for name in ("velc", "sse2", "avx2"):
         for suite in ("regression-values", "runtime-edge", "isolated-abi"):
             require(log.count(f"PASS upstream strict {suite} {name}") == 1,
@@ -753,6 +773,16 @@ def record():
             "PASS affinity-query errno mutation (exact rejection and no object)",
             "PASS COPY app-slot rejected by copy_plan (exit 1, no object)",
             "PASS COPY provider-size rejected by related (exit 1, no object)",
+            "PASS adjtime NULL-only read queries on same immutable owned PIE; both wrong-owner controls rejected",
+            "PASS fputws: 480 guarded fixed-reference records; payload, return, position, stream status and errno",
+            "PASS fputws: bounded short-end mutant rejected at exact interval postcondition, no object",
+            "PASS local reverse hostent synthetic no-answer: 96 exact records; hard errors and public controls retained",
+            "PASS reverse hostent hard-error mutation: exact proof rejection, no object",
+            "PASS reverse hostent terminator mutation: exact proof rejection, no object",
+            "PASS addrinfo slot rejects a different in-row service index (exit 1, no object)",
+            "PASS named reopen: 2 expected input ESPIPE cases, same static C object and same PIE bytes",
+            "PASS named reopen: seekable and EIO, cookie, memory controls remain unchanged",
+            "PASS named reopen: non-ESPIPE and non-FD admission mutants rejected, no objects",
     ):
         require(log.count(marker) == 1, "one exact scoped recipe outcome: " + marker)
     save(out/"upstream.json",upstream_summary)

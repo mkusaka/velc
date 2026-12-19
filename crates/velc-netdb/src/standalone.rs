@@ -83,6 +83,21 @@ fn allocation_size(base:usize, node:usize, count:usize)->(r:usize)
  requires base <= 1024, node <= 1024, count <= 96
  ensures r as int==base as int+node as int*count
 { assert(node as int*count<=98304) by(nonlinear_arith) requires node<=1024,count<=96; base+node*count }
+// Address-major, service-minor index of the node written by getaddrinfo.
+#[inline(always)]
+fn addrinfo_slot(i:usize,p:usize,j:usize,_a:usize,_n:usize)->(r:usize)
+ requires i<_a<=48, j<p<=2, _n as int==_a as int*p as int
+ ensures r as int==i as int*p as int+j as int, r<_n<=96
+{
+ proof {
+    if p==1 {
+        assert(j==0 && _n==_a);
+    } else {
+        assert(p==2 && _n==_a*2);
+    }
+ }
+ i*p+j
+}
 fn next_slot(i:usize,n:usize)->(r:Option<usize>)
  requires i<n<=96
  ensures r.is_some()==(i+1<n),r.is_some() ==> r.unwrap()==i+1
@@ -443,7 +458,7 @@ pub unsafe extern "C" fn getaddrinfo(
         };
         for (i, address) in addrs.iter().take(acount).enumerate() {
             for (j, port) in ports.iter().take(pcount).enumerate() {
-                let k = i * pcount + j;
+                let k = addrinfo_slot(i, pcount, j, acount, n);
                 let node = nodes.add(k);
                 let next = next_slot(k, n).map_or(ptr::null_mut(), |q| nodes.add(q).cast());
                 node.write(Node {

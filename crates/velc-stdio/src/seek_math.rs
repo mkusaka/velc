@@ -38,7 +38,7 @@ pub(super) fn reopen_status(flags:i32)->(r:i32)
    requires status==flags & !(0o100i32 | 0o200i32 | 0o2000000i32);
  status
 }
-pub(super) fn ignore_reopen_input_error(named:bool,err:i32)->(r:bool)
- ensures r==(!named && err==29)
-{!named && err==29}
+pub(super) fn ignore_reopen_input_error(named:bool,fd_backed:bool,err:i32)->(r:bool)
+ ensures r==(err==29 && (!named || fd_backed))
+{err==29 && (!named || fd_backed)}
 }

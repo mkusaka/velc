@@ -111,11 +111,13 @@
     "anchors": [
       "netdb::hostent::reverse_width",
       "netdb::hostent::reverse_layout",
-      "netdb::hostent::reverse_name_fits"
+      "netdb::hostent::reverse_name_fits",
+      "netdb::hostent::reverse_result",
+      "netdb::hostent::numeric_name_end"
     ],
-    "property": "Executable address width, buffer layout, and name-plus-NUL checks for local reverse results.",
+    "property": "Executable address width, buffer layout, resolved-name capacity, local miss versus hard error routing, and first nonempty terminator of numeric fallback.",
     "trust": "Raw caller memory, actual writes and local file effects.",
-    "remaining": "Static synthetic hosts hits only; no DNS, positive PIE, or useful miss fallback."
+    "remaining": "Owned static synthetic hosts hits and no-answer numeric fallback; no DNS, ambient resolver, or positive PIE."
   },
   {
     "symbols": [
@@ -2936,7 +2938,7 @@
       "stdio::seek_math::reopen_status",
       "stdio::seek_math::ignore_reopen_input_error"
     ],
-    "property": "Checks replacement descriptor identity, Linux open-only flag removal (preserving append), and the NULL-path nonseekable input branch.",
+    "property": "Checks replacement descriptor identity, Linux open-only flag removal (preserving append), and exact ESPIPE admission after input rewind failure: NULL path, or named replacement on a descriptor-backed FILE only.",
     "trust": "FILE ownership, open, dup and close effects, kernel behavior.",
     "remaining": "Full Linux syscall effects, FILE transaction and callback/descriptor disposal remain native-tested rather than machine-proved."
   },
@@ -6707,6 +6709,7 @@
     "anchors": [
       "netdb::decimal",
       "netdb::count",
+      "netdb::addrinfo_slot",
       "netdb::next_slot",
       "netdb::family_size",
       "netdb::allocation_size",
@@ -6714,7 +6717,7 @@
       "netdb::local::line_slot",
       "netdb::local::transport"
     ],
-    "property": "Numeric port/scope bounds, sockaddr sizes, node count and successor bounds. Exact bounded allocation, file-cursor/record caps, and service transport projection.",
+    "property": "Numeric port/scope bounds, sockaddr sizes, address-major/service-minor write index, node count and successor bounds. Exact bounded allocation, file-cursor/record caps, and service transport projection.",
     "trust": "C payloads, native inet_pton/ntop, object allocator, disjoint lifetime-correct free segments and atomics.",
     "remaining": "Prove physical copy/parser/FD lease refinement. Local files only; DNS/NSS/route-aware ordering absent."
   },
@@ -7897,7 +7900,7 @@
       "mb::multibyte::utf_bytes",
       "mb::multibyte::ascii_back"
     ],
-    "property": "Active locale orientation, byte sequence and checked output batch bounds.",
+    "property": "Active locale orientation, byte sequence and checked output batch bounds. fputws copies and commits the same exact in-capacity end index.",
     "trust": "Live owned FILE and C buffers, current-thread lock discipline for unlocked aliases, actual syscalls and descriptor effects.",
     "remaining": "Prove physical FILE/FFI refinement and asynchronous behavior. Eight bytes pushback, C/C.UTF-8; undefined mixed byte/wide use is not parity."
   },

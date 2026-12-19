@@ -75,14 +75,23 @@ def files():
                      "tests/start-public-tls/check.sh", "tests/start-public-tls/negative.sh",
                      "tests/upstream/source-lock-runtime-edge.json",
                      "tests/upstream/source-lock-runtime-edge-diagnostic.json"})
+    selected.update({"tests/pleval-static/canonical.py", "tests/pleval-static/check.sh",
+                     "tests/pleval-static/fixture.c", "tests/pleval-static/source-lock.json",
+                     "tests/pleval-value/probe.rs", "tests/pleval-value/check.sh", "tests/pleval-value/fixture.c",
+                     "tests/pleval-grammar/check.sh", "tests/pleval-grammar/cases.py",
+                     "tests/pleval-grammar/fixture.c", "tests/pleval-grammar/probe.rs",
+                     "tests/pleval-grammar/verify.rs"})
     selected.update({"tests/upstream/source-lock-isolated-abi.json", "tests/start-dag/graph.py",
                      "tests/start-dag/negative.sh", "tests/start-dag/scope.c",
                      "tests/runtime-forest/graph.py", "tests/runtime-forest/negative.sh"})
     selected.update(p.relative_to(ROOT).as_posix()
                     for d in ("pthread-sched-query", "pthread-affinity-query",
-                              "stdio-fgetws-step", "s93r-numeric-pie")
+                              "stdio-fgetws-step", "s93r-numeric-pie",
+                              "stdio-fputws-chunk", "s93r-reverse-miss", "stdio-named-reopen")
                     for p in (ROOT / "tests" / d).iterdir() if p.is_file())
     selected.add("tests/loader/copy-extent-negative.sh")
+    selected.update({"tests/netdb/addrinfo-slot-negative.sh", "tests/adjtime-next/query-pie.c",
+                     "tests/adjtime-next/query-pie.sh"})
     selected.add("tests/allocator-map-reuse/policy-negative.sh")
     selected.add("tests/math-catan/negative.sh")
     selected.update(p.relative_to(ROOT).as_posix() for p in (ROOT/"tests/sched-affinity-set").iterdir() if p.is_file())
