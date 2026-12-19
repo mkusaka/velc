@@ -3313,16 +3313,19 @@
     "sha256": "1ff66ed8a917872b51c741e1846f4a02a62faadd1181e2f7a934265c86d0322a"
   },
   "tests/err/README.md": {
-    "sha256": "53315811b09af441a0889d6b105d26d1600936a1b702ce408b24b27cf542a694"
+    "sha256": "2c2fb358b5d30950e5dc79b90494b87d3ac26d9365bd3cf25d5ffa03f664c1cb"
   },
   "tests/err/check.sh": {
-    "sha256": "1fa2fbc4e818222e20e03f858f8707605aff780018a9d90908b7a56e3991b114"
+    "sha256": "7dc5f3817fc5fb5d40e9dbbeaa7472f54a7ffc21c74beceb8946d8dee4d2f6d1"
   },
   "tests/err/dependency.c": {
     "sha256": "41c478dc05856bc035a07e8af94fb8239a7fd4bd85c2aa1ff3566ddb4c8dd501"
   },
   "tests/err/dependency_main.c": {
     "sha256": "5b760454606c3912a52e4efd3337574ddbb618d23a61d2ba11c104b2da865bdc"
+  },
+  "tests/err/exec-with-argv0.c": {
+    "sha256": "18ca28692ef204c4546e4106e8905cc8eabc910b04211c97a63330d60c365425"
   },
   "tests/err/fixture.c": {
     "sha256": "d52c28a36e6ef4e3da553b8f60deacf6a107692a93aef7757f2b7999ea50e7c3"
@@ -7210,7 +7213,7 @@
     "sha256": "276d82c9b395ecc88941b12f3550506b11965e154a18ee64dd0225c25feb1ebf"
   },
   "verification/boundary.py": {
-    "sha256": "cf0d0a53cb0ecb9b58ca3a44fdf800fa0424e131c5911dcf47a94b3966163d50"
+    "sha256": "eaf3efe326ebf1a36a91cd15032d18c651335896ada9775c6d2861a133f112ab"
   },
   "verification/check.py": {
     "sha256": "137ba22e46bbd2a3b2612b004056cf1f2df99335ee70cdc871231993cc7b2d59"

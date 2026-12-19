@@ -18,6 +18,10 @@ grep -F 'libvelc.a(runtime.o)' velc.map >/dev/null
 test -z "$(nm -u velc)"
 test -z "$(nm -u pie)"
 readelf -lW owned | grep -F "Requesting program interpreter: $core/libc.so]" >/dev/null
+# Python 3.13's posix_spawn rejects an empty argv[0] before reaching
+# execve. This host-only launcher supplies the original argv to the kernel
+# for that case; the four linked fixtures above are unchanged.
+cc -std=c11 -O2 -Wall -Wextra -Werror "$here/exec-with-argv0.c" -o exec-with-argv0
 python3 - "$out" <<'PY'
 from pathlib import Path
 import subprocess,sys
@@ -27,10 +31,22 @@ profiles=("musl","velc","pie","owned")
 cases=[("fixture/tree/leaf",k,40+i) for i,k in enumerate(("err","errx","verr","verrx"))]
 cases +=[(name,"warn",0) for name in ("fixture/tree/leaf","plain","//","", "tail/")]
 cases +=[("fixture/stderr",k,0) for k in ("wide","failformat","closed")]
+def run_empty_path(p, argv0, mode):
+    return subprocess.run([root/"exec-with-argv0",root/p,argv0,mode],
+                          timeout=10,capture_output=True,env=env)
+
+def require_empty_names(r, p):
+    if not r.stdout.startswith(b"[] []\n"):
+        raise ValueError(f"{p}: non-empty observed program names for empty argv[0]")
+
 for argv0, mode, code in cases:
     expected=None
     for p in profiles:
-        r=subprocess.run([argv0,mode],executable=root/p,timeout=10,capture_output=True,env=env)
+        if argv0 == "":
+            r=run_empty_path(p,argv0,mode)
+            require_empty_names(r,p)
+        else:
+            r=subprocess.run([argv0,mode],executable=root/p,timeout=10,capture_output=True,env=env)
         assert r.returncode==code,(p,argv0,mode,r.returncode,r.stderr[:200])
         assert r.stdout.endswith(b"exit-stdout\n"),(p,mode,r.stdout)
         observed=r.stdout,r.stderr
@@ -38,6 +54,18 @@ for argv0, mode, code in cases:
             expected=observed
         else:
             assert observed==expected,(p,argv0,mode,expected,observed)
+# The very same exec launcher with a nonempty substituted name must
+# reach the reference fixture and be rejected by the absolute witness,
+# not merely by a comparison between the four otherwise equal profiles.
+substituted=run_empty_path("musl","not-empty","warn")
+assert substituted.returncode==0 and substituted.stdout.startswith(b"[not-empty] [not-empty]\n")
+try:
+    require_empty_names(substituted,"musl")
+except ValueError as e:
+    assert str(e)=="musl: non-empty observed program names for empty argv[0]"
+else:
+    raise AssertionError("empty argv[0] witness accepted nonempty substitution")
+print("PASS empty argv[0] observed as [] [] in all four profiles; nonempty substitution rejected")
 for p in profiles[1:]:
     r=subprocess.run(["thread-test","threads"],executable=root/p,timeout=10,capture_output=True,env=env)
     expected=[f"thread-test: thread {i}/{j}".encode() for i in range(4) for j in range(64)]

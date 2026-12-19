@@ -18,3 +18,9 @@ them without those mutations being erased on re-entry to CRT setup.
 Verus checks the actual last-separator scan and segment state transition.
 Initial mapped strings, FFI and physical output, SysV varargs, loader alias
 bindings and exit hooks remain trusted or have native differential gates.
+
+The empty-name case uses a host-only POSIX execve launcher because some
+Python spawn implementations reject a deliberately empty argv[0] before
+the fixture runs. All four fixtures must observe exactly two empty names;
+an otherwise successful reference launch with a nonempty substitution
+must fail that witness.

@@ -71,6 +71,7 @@ def files():
     selected.update(p.relative_to(ROOT).as_posix() for p in (ROOT/"tests/sched-affinity-set").iterdir() if p.is_file())
     selected.update(p.relative_to(ROOT).as_posix() for folder in ("tests/pthread-sched-set","tests/killpg") for p in (ROOT/folder).iterdir() if p.is_file())
     selected.update({"tests/start-needed/lifecycle-boundary.sh","tests/start-needed/lifecycle-boundary.c","tests/start-needed/runtime-ambiguous.sh","tests/start-needed/check.sh","tests/start-needed/README.md","tests/err/check.sh"})
+    selected.add("tests/err/exec-with-argv0.c")
     selected.update(p.relative_to(ROOT).as_posix() for p in (ROOT/"tests/threadclock-sigqueue").iterdir() if p.is_file())
     selected.update(p.relative_to(ROOT).as_posix() for p in (ROOT/"tests/sort-adaptive").iterdir() if p.is_file())
     selected.update("crates/velc-netdb/SERVICE-NOTICE tests/ctypeloc/README.md tests/regutf/README.md tests/service/README.md tests/service/check.sh tests/service/sdk.c tests/service/table.txt tests/signalfd/README.md tests/signalfd/check.sh tests/signalfd/sdk.c".split())
