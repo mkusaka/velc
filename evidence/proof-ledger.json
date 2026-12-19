@@ -27,15 +27,15 @@
     "velc_stdio": {
       "member": "stdio.o",
       "interpreter_object": "stdio.o",
-      "sha256": "95c96aac63e1fcdda90ac9b7e4c4d8b4a210f1fd239850cf3afba7037ee8d840",
-      "verus_units": 307,
+      "sha256": "6115a736a1ed0a2d9ad8f2084d13be6e4d5086b2c9ea6b8c4f62e0e87f5a7783",
+      "verus_units": 308,
       "errors": 0
     },
     "velc_posix": {
       "member": "posix.o",
       "interpreter_object": "posix.o",
-      "sha256": "460bc9aa5613c8cba7e55e3489d1f201631da7fffedf17e3e5e85597617e0c8d",
-      "verus_units": 37,
+      "sha256": "a7b1b4b1e77cd87476177a2dcfe92198baeba07aa586ae518dd18e8f1c108def",
+      "verus_units": 38,
       "errors": 0
     },
     "velc_makeshim": {
@@ -77,7 +77,7 @@
       "member": "strtod.o",
       "interpreter_object": "strtod.o",
       "sha256": "11ea487a3f21d2ea68953dbd9da9bd070b56411495bd8c213fdebcb40a33ad60",
-      "verus_units": 229,
+      "verus_units": 231,
       "errors": 0
     },
     "velc_signal": {
@@ -90,8 +90,8 @@
     "velc_linux": {
       "member": "linux.o",
       "interpreter_object": "linux.o",
-      "sha256": "94fb76d163fce09355a2d98615b35d964dfc94579f03297b6796dcb4eca47387",
-      "verus_units": 46,
+      "sha256": "da18103a51d51d8a48b3d991d06cbc429bc04ec2dae4172c2e9dd8a4fa461791",
+      "verus_units": 49,
       "errors": 0
     },
     "velc_inotify": {
@@ -160,8 +160,8 @@
     "velc_netdb": {
       "member": "netdb.o",
       "interpreter_object": "netdb.o",
-      "sha256": "672df7dc3860f35ec89bab6d9cc5cebf780afd47a2d1787fdf9c83e5c2d89764",
-      "verus_units": 38,
+      "sha256": "5c116ea0e168a66486461c5cc1d8896009d7350669ecdcb60859c5fcbff60646",
+      "verus_units": 39,
       "errors": 0
     },
     "velc_protocol": {
@@ -300,7 +300,7 @@
     "velc_thread": {
       "member": "thread.o",
       "interpreter_object": "thread.o",
-      "sha256": "32882ec984ddebb19364c2cdf4a20689f5e62e6cf087814601643eefc38eca91",
+      "sha256": "472a12069cf6a5f9ff7eb0bd5fca5c2ffc515592fff0448a14f2f3b87ba95bb4",
       "verus_units": 44,
       "errors": 0
     },
@@ -843,6 +843,27 @@
       "verus_units": 17,
       "errors": 0
     },
+    "velc_cryptmd5": {
+      "member": "cryptmd5.o",
+      "interpreter_object": "cryptmd5.o",
+      "sha256": "a56cf0342a5c5bc6b54bcdc0a954b5ba21276b725bf894ee89f8d62dfcd3acc2",
+      "verus_units": 2,
+      "errors": 0
+    },
+    "velc_cryptsha256": {
+      "member": "cryptsha256.o",
+      "interpreter_object": "cryptsha256.o",
+      "sha256": "fef15599abcfea02a7202aabc233d1b147c7612e60e735b36a9707a6b4542dd0",
+      "verus_units": 6,
+      "errors": 0
+    },
+    "velc_cryptsha512": {
+      "member": "cryptsha512.o",
+      "interpreter_object": "cryptsha512.o",
+      "sha256": "2fbfe16b061a0122b7b7f20f3297cc9606aad332269ed9e89bf4683712b087c0",
+      "verus_units": 3,
+      "errors": 0
+    },
     "velc_loader": {
       "member": null,
       "interpreter_object": "loader.o",
@@ -852,10 +873,10 @@
     }
   },
   "counts": {
-    "unverified": 201,
-    "checked-logic": 1361
+    "unverified": 202,
+    "checked-logic": 1369
   },
-  "entry_assembly_sha256": "c5fbf664e37944507c50d81bae10e0d7796b7f3feca502d83b847edd498ca0bb",
+  "entry_assembly_sha256": "d0c4fe3415191ecd4dd3425856877bf9bd1b69a8b1f2413bbe0bbb46899ad596",
   "hosted_primitive_dso_objects": [
     "velc.o",
     "hosted-fnmatch.o"
@@ -1129,6 +1150,89 @@
           "velc_signal"
         ],
         "anchor_crates": []
+      }
+    },
+    "__crypt_md5": {
+      "surfaces": [
+        "static"
+      ],
+      "classification": "checked-logic",
+      "named_adapter_in_verus": [],
+      "anchors": [
+        "velc_cryptmd5::legacy::padding_position",
+        "velc_cryptmd5::legacy::encoded_positions"
+      ],
+      "property": "The live digest chooses exact padding position and bounded fixed-width output fields and terminator.",
+      "not_proved": "Owned static C interop uses valid live pointers, bounded native adapters and caller output capacity. Cookie-free raw memory and complete arithmetic/digest computation are tested only on synthetic data.",
+      "next_proof": "No whole-function theorem, cryptographic-security claim, new password scheme, or public SDK/DSO name. Verify concrete storage and full state sequencing if required.",
+      "entry_origin": {
+        "archive_members": [
+          "cryptmd5.o"
+        ],
+        "interpreter_input": null,
+        "verified_object_owners": [
+          "velc_cryptmd5"
+        ],
+        "anchor_crates": [
+          "velc_cryptmd5"
+        ]
+      }
+    },
+    "__crypt_sha256": {
+      "surfaces": [
+        "static"
+      ],
+      "classification": "checked-logic",
+      "named_adapter_in_verus": [],
+      "anchors": [
+        "velc_cryptsha256::pad_plan",
+        "velc_cryptsha256::schedule_indices",
+        "velc_cryptsha256::rounds_plan",
+        "velc_cryptsha256::key_count",
+        "velc_cryptsha256::salt_slot",
+        "velc_cryptsha256::output_step"
+      ],
+      "property": "Live padding spill, bounded schedule indices, round selector, bounded key/salt counters, and output-step upper bound.",
+      "not_proved": "Owned static C interop uses valid live pointers, bounded native adapters and caller output capacity. Cookie-free raw memory and complete arithmetic/digest computation are tested only on synthetic data.",
+      "next_proof": "No whole-function theorem, cryptographic-security claim, new password scheme, or public SDK/DSO name. Verify concrete storage and full state sequencing if required.",
+      "entry_origin": {
+        "archive_members": [
+          "cryptsha256.o"
+        ],
+        "interpreter_input": null,
+        "verified_object_owners": [
+          "velc_cryptsha256"
+        ],
+        "anchor_crates": [
+          "velc_cryptsha256"
+        ]
+      }
+    },
+    "__crypt_sha512": {
+      "surfaces": [
+        "static"
+      ],
+      "classification": "checked-logic",
+      "named_adapter_in_verus": [],
+      "anchors": [
+        "velc_cryptsha512::padding_plan",
+        "velc_cryptsha512::schedule_slots",
+        "velc_cryptsha512::legacy::explicit_rounds"
+      ],
+      "property": "Live padding position and spill, exact earlier schedule slots, and explicit rounds clamp/admission.",
+      "not_proved": "Owned static C interop uses valid live pointers, bounded native adapters and caller output capacity. Cookie-free raw memory and complete arithmetic/digest computation are tested only on synthetic data.",
+      "next_proof": "No whole-function theorem, cryptographic-security claim, new password scheme, or public SDK/DSO name. Verify concrete storage and full state sequencing if required.",
+      "entry_origin": {
+        "archive_members": [
+          "cryptsha512.o"
+        ],
+        "interpreter_input": null,
+        "verified_object_owners": [
+          "velc_cryptsha512"
+        ],
+        "anchor_crates": [
+          "velc_cryptsha512"
+        ]
       }
     },
     "__ctype_b_loc": {
@@ -4409,9 +4513,10 @@
         "velc_strtod::float_parse::binary80::deeper_dec80_divisor",
         "velc_strtod::float_parse::binary80::deeper_dec80_image",
         "velc_strtod::float_parse::binary80::floor_dec80_admitted",
-        "velc_strtod::float_parse::binary80::floor_dec80_image"
+        "velc_strtod::float_parse::binary80::floor_dec80_image",
+        "velc_strtod::float_parse::lexer_first_nonzero"
       ],
-      "property": "Checked explicit binary80 significand/exponent/sign, rounding carry and staged input selection, radix-cell multiplication and bounded search arithmetic. Compact decimal compatibility ratio normalization derives the u64 quotient bound and exact staged quotient and residual cell for positive canonical operands with a spare denominator limb. Checked bounded reduced-precision admission isolates a normal, unclipped exponent/digit window and uses the same exact radix-cell reconstruction model. Bounded hex admission proves the original signed radix position and strict pre-normalization cutoff from the live digit and fraction counters, preserving the old path outside masked PC24/53/64.",
+      "property": "Checked explicit binary80 significand/exponent/sign, rounding carry and staged input selection, radix-cell multiplication and bounded search arithmetic. Compact decimal compatibility ratio normalization derives the u64 quotient bound and exact staged quotient and residual cell for positive canonical operands with a spare denominator limb. Checked bounded reduced-precision admission isolates a normal, unclipped exponent/digit window and uses the same exact radix-cell reconstruction model. Bounded hex admission proves the original signed radix position and strict pre-normalization cutoff from the live digit and fraction counters, preserving the old path outside masked PC24/53/64. The selected first retained nonzero lexical transition is checked locally; the raw generic loop remains outside this contract.",
       "not_proved": "Raw C input and endptr provenance, exact threshold stream refinement, capped-cell uncertainty policy, x87 ABI/assembly, and hardware fenv state are not proved.",
       "next_proof": "The live compact signed-scale denominator construction establishes exact positive canonical 5^max(-scale,0) and at least a spare limb. Compact ASCII mantissa projection and bounded digit accumulation now prove exact value, zero or positive canonical limbs and capacity. The positive-scale admission checks that lexical width and proves exact bounded powers-of-five scaling, preserving the prior path when not admitted. The actual default finite compact plan composes projected lexical sign, mantissa, capped signed exponent and scale with both canonical operands and exact x87 staging quotient/cell. Compact operand assembly has exact checked signed binary80 images, quarter-cell encoding and bounded scale; native ABI offsets are compile-time asserted. For the admitted compact default path, reduced-PC lexical metadata prove first-nine-digit/last-nonzero cells, ordinary integer shortcut selection and exact base-1e9 quotient seed limbs. Native 24/53/64 rounding and flags are tested; hardware sequencing and compatibility outside compact remain unproved. Remaining: verify complete rounding, hardware x87 transport and flags, general large decimal workspace and across-policy behavior.",
       "entry_origin": {
@@ -4844,6 +4949,27 @@
         "anchor_crates": [
           "velc_stdio"
         ]
+      }
+    },
+    "__unmapself": {
+      "surfaces": [
+        "static"
+      ],
+      "classification": "unverified",
+      "named_adapter_in_verus": [],
+      "anchors": [],
+      "property": "Private strong static symbol enters the shared raw retirement leaf after register setup. The executable sections match the prior thread owner and DSO symbol is local.",
+      "not_proved": "Live stack and mapping ownership, process/thread lifecycle, native kernel unmap and task exit; label/ELF/section bytes only tested.",
+      "next_proof": "This candidate does not execute the leaf directly or assert an unmap effect. Prove native retirement and caller ownership before treating it as more than a verified ELF placement.",
+      "entry_origin": {
+        "archive_members": [
+          "thread.o"
+        ],
+        "interpreter_input": null,
+        "verified_object_owners": [
+          "velc_thread"
+        ],
+        "anchor_crates": []
       }
     },
     "__uselocale": {
@@ -5808,6 +5934,33 @@
         "anchor_crates": []
       }
     },
+    "adjtimex": {
+      "surfaces": [
+        "static",
+        "dynamic"
+      ],
+      "classification": "checked-logic",
+      "named_adapter_in_verus": [],
+      "anchors": [
+        "velc_posix::checks::timex_route",
+        "velc_posix::checks::raw_errno"
+      ],
+      "property": "The executable realtime route selects 159 with the exact pointer word; the nonzero clock route uses 305 with the signed clock-id word followed by the same pointer.",
+      "not_proved": "Native register ABI, caller record lifetime, errno store and kernel behavior.",
+      "next_proof": "Native tests use modes=0 realtime queries and monotonic denial only; no clock-setting tests or complete time/kernel refinement.",
+      "entry_origin": {
+        "archive_members": [
+          "posix.o"
+        ],
+        "interpreter_input": "posix.o",
+        "verified_object_owners": [
+          "velc_posix"
+        ],
+        "anchor_crates": [
+          "velc_posix"
+        ]
+      }
+    },
     "alarm": {
       "surfaces": [
         "static",
@@ -5898,6 +6051,35 @@
         ],
         "anchor_crates": [
           "velc"
+        ]
+      }
+    },
+    "arch_prctl": {
+      "surfaces": [
+        "static",
+        "dynamic"
+      ],
+      "classification": "checked-logic",
+      "named_adapter_in_verus": [],
+      "anchors": [
+        "velc_linux::checks::prctl_words",
+        "velc_linux::checks::arch_prctl_words",
+        "velc_linux::checks::personality_words",
+        "velc_linux::checks::error"
+      ],
+      "property": "The live native routes select x86-64 calls 157, 158, and 135, forward full input words, and use the existing Linux errno projection.",
+      "not_proved": "SysV variadic entry, register ABI, kernel behavior and errno storage are native boundaries.",
+      "next_proof": "Native fixtures cover only a disposable child name, current FS/GS reads, and a current-process personality query; no state-changing FS/GS or personality tests, and no general option or memory contract.",
+      "entry_origin": {
+        "archive_members": [
+          "linux.o"
+        ],
+        "interpreter_input": "linux.o",
+        "verified_object_owners": [
+          "velc_linux"
+        ],
+        "anchor_crates": [
+          "velc_linux"
         ]
       }
     },
@@ -8542,6 +8724,33 @@
         ],
         "anchor_crates": [
           "velc_cpuclock"
+        ]
+      }
+    },
+    "clock_adjtime": {
+      "surfaces": [
+        "static",
+        "dynamic"
+      ],
+      "classification": "checked-logic",
+      "named_adapter_in_verus": [],
+      "anchors": [
+        "velc_posix::checks::timex_route",
+        "velc_posix::checks::raw_errno"
+      ],
+      "property": "The executable realtime route selects 159 with the exact pointer word; the nonzero clock route uses 305 with the signed clock-id word followed by the same pointer.",
+      "not_proved": "Native register ABI, caller record lifetime, errno store and kernel behavior.",
+      "next_proof": "Native tests use modes=0 realtime queries and monotonic denial only; no clock-setting tests or complete time/kernel refinement.",
+      "entry_origin": {
+        "archive_members": [
+          "posix.o"
+        ],
+        "interpreter_input": "posix.o",
+        "verified_object_owners": [
+          "velc_posix"
+        ],
+        "anchor_crates": [
+          "velc_posix"
         ]
       }
     },
@@ -13018,9 +13227,10 @@
       "named_adapter_in_verus": [],
       "anchors": [
         "velc_stdio::io_verified::close_plan",
-        "velc_stdio::io_verified::close_route"
+        "velc_stdio::io_verified::close_route",
+        "velc_stdio::streams::cookie::exit_write_tail"
       ],
-      "property": "Negative descriptor rejection and selection of owned FILE storage for release.",
+      "property": "Negative descriptor rejection and selection of owned FILE storage for release. The close route also applies the scoped nonempty fully drained cookie-terminal decision.",
       "not_proved": "Live FILE, publication/invalidation, calling close and releasing storage.",
       "next_proof": "Compose the descriptor and object ownership state with actual close/free effects.",
       "entry_origin": {
@@ -13695,9 +13905,10 @@
       "named_adapter_in_verus": [],
       "anchors": [
         "velc_stdio::lines_math::flush_status",
-        "velc_stdio::readbuf_math::unread_total"
+        "velc_stdio::readbuf_math::unread_total",
+        "velc_stdio::streams::cookie::exit_write_tail"
       ],
-      "property": "Checked final flush-success status conversion. Checked total unread-byte accounting for buffered input.",
+      "property": "Checked final flush-success status conversion. Checked total unread-byte accounting for buffered input. A cookie terminal write is selected after a nonempty, fully drained output.",
       "not_proved": "Physical buffer, active stream registry, writeback and errors.",
       "next_proof": "Prove concrete flush-state transitions and iteration over all live streams.",
       "entry_origin": {
@@ -13722,9 +13933,10 @@
       "named_adapter_in_verus": [],
       "anchors": [
         "velc_stdio::lines_math::flush_status",
-        "velc_stdio::readbuf_math::unread_total"
+        "velc_stdio::readbuf_math::unread_total",
+        "velc_stdio::streams::cookie::exit_write_tail"
       ],
-      "property": "Checked final flush-success status conversion. Checked total unread-byte accounting for buffered input.",
+      "property": "Checked final flush-success status conversion. Checked total unread-byte accounting for buffered input. A cookie terminal write is selected after a nonempty, fully drained output.",
       "not_proved": "Physical buffer, active stream registry, writeback and errors.",
       "next_proof": "Prove concrete flush-state transitions and iteration over all live streams.",
       "entry_origin": {
@@ -16420,9 +16632,10 @@
         "velc_stdio::buffer_math::failed_tail",
         "velc_stdio::buffer_math::buffer_append",
         "velc_stdio::buffer_math::write_batch",
-        "velc_stdio::buffer_math::write_batch_progress"
+        "velc_stdio::buffer_math::write_batch_progress",
+        "velc_stdio::buffer_math::retain_pending"
       ],
-      "property": "Request product and overflow, access selection, bounded progress, EOF/error and zero-write decisions. Checked buffering extent including exact-capacity retention and line split before transfer, and checked progress ledgers for ordered buffered-prefix and caller-body vectors.",
+      "property": "Request product and overflow, access selection, bounded progress, EOF/error and zero-write decisions. Checked buffering extent including exact-capacity retention and line split before transfer, and checked progress ledgers for ordered buffered-prefix and caller-body vectors. The real pending-write compaction plan identifies the exact unsent source offset and length.",
       "not_proved": "Live C byte regions, descriptor ownership, syscall byte effects, EINTR termination and atomic flag loads/stores. FILE lifetime, external user buffer capacity, raw transfers, linked list and callback registration, OS I/O.",
       "next_proof": "Prove byte contents and fractional final element reporting; formalize stream locking. Native syscall grouping and all nonblocking schedules are not claimed to match musl.",
       "entry_origin": {
@@ -16455,9 +16668,10 @@
         "velc_stdio::buffer_math::failed_tail",
         "velc_stdio::buffer_math::buffer_append",
         "velc_stdio::buffer_math::write_batch",
-        "velc_stdio::buffer_math::write_batch_progress"
+        "velc_stdio::buffer_math::write_batch_progress",
+        "velc_stdio::buffer_math::retain_pending"
       ],
-      "property": "Request product and overflow, access selection, bounded progress, EOF/error and zero-write decisions. Checked buffering extent including exact-capacity retention and line split before transfer, and checked progress ledgers for ordered buffered-prefix and caller-body vectors.",
+      "property": "Request product and overflow, access selection, bounded progress, EOF/error and zero-write decisions. Checked buffering extent including exact-capacity retention and line split before transfer, and checked progress ledgers for ordered buffered-prefix and caller-body vectors. The real pending-write compaction plan identifies the exact unsent source offset and length.",
       "not_proved": "Live C byte regions, descriptor ownership, syscall byte effects, EINTR termination and atomic flag loads/stores. FILE lifetime, external user buffer capacity, raw transfers, linked list and callback registration, OS I/O.",
       "next_proof": "Prove byte contents and fractional final element reporting; formalize stream locking. Native syscall grouping and all nonblocking schedules are not claimed to match musl.",
       "entry_origin": {
@@ -17713,9 +17927,10 @@
         "velc_netdb::local::reverse_run",
         "velc_netdb::local::reverse_spans",
         "velc_netdb::local::reverse_service_spans",
-        "velc_netdb::local::reverse_port"
+        "velc_netdb::local::reverse_port",
+        "velc_netdb::local::reverse_port_start"
       ],
-      "property": "Numeric buffer room for the final terminator and supported sockaddr sizes. Local-read analogues and reverse TCP/UDP transport filtering; reverse hosts uses checked C-whitespace spans at column zero and a nonempty 255-byte raw name bound. Reverse service has checked C-space spans and unsigned decimal port width.",
+      "property": "Numeric buffer room for the final terminator and supported sockaddr sizes. Local-read analogues and reverse TCP/UDP transport filtering; reverse hosts uses checked C-whitespace spans at column zero and a nonempty 255-byte raw name bound. Reverse service has checked C-space spans and unsigned decimal port width. The bounded reverse-only selector uses one ASCII plus before the strict nonempty decimal port digits; no changes to forward lookup policy.",
       "not_proved": "C payloads, native inet_pton/ntop, object allocator, disjoint lifetime-correct free segments and atomics.",
       "next_proof": "Prove physical copy and native FD effects; no DNS/NSS/interface name lookup.",
       "entry_origin": {
@@ -27539,6 +27754,35 @@
         ]
       }
     },
+    "personality": {
+      "surfaces": [
+        "static",
+        "dynamic"
+      ],
+      "classification": "checked-logic",
+      "named_adapter_in_verus": [],
+      "anchors": [
+        "velc_linux::checks::prctl_words",
+        "velc_linux::checks::arch_prctl_words",
+        "velc_linux::checks::personality_words",
+        "velc_linux::checks::error"
+      ],
+      "property": "The live native routes select x86-64 calls 157, 158, and 135, forward full input words, and use the existing Linux errno projection.",
+      "not_proved": "SysV variadic entry, register ABI, kernel behavior and errno storage are native boundaries.",
+      "next_proof": "Native fixtures cover only a disposable child name, current FS/GS reads, and a current-process personality query; no state-changing FS/GS or personality tests, and no general option or memory contract.",
+      "entry_origin": {
+        "archive_members": [
+          "linux.o"
+        ],
+        "interpreter_input": "linux.o",
+        "verified_object_owners": [
+          "velc_linux"
+        ],
+        "anchor_crates": [
+          "velc_linux"
+        ]
+      }
+    },
     "pipe": {
       "surfaces": [
         "static",
@@ -28624,6 +28868,35 @@
         ],
         "anchor_crates": [
           "velc_vector"
+        ]
+      }
+    },
+    "prctl": {
+      "surfaces": [
+        "static",
+        "dynamic"
+      ],
+      "classification": "checked-logic",
+      "named_adapter_in_verus": [],
+      "anchors": [
+        "velc_linux::checks::prctl_words",
+        "velc_linux::checks::arch_prctl_words",
+        "velc_linux::checks::personality_words",
+        "velc_linux::checks::error"
+      ],
+      "property": "The live native routes select x86-64 calls 157, 158, and 135, forward full input words, and use the existing Linux errno projection.",
+      "not_proved": "SysV variadic entry, register ABI, kernel behavior and errno storage are native boundaries.",
+      "next_proof": "Native fixtures cover only a disposable child name, current FS/GS reads, and a current-process personality query; no state-changing FS/GS or personality tests, and no general option or memory contract.",
+      "entry_origin": {
+        "archive_members": [
+          "linux.o"
+        ],
+        "interpreter_input": "linux.o",
+        "verified_object_owners": [
+          "velc_linux"
+        ],
+        "anchor_crates": [
+          "velc_linux"
         ]
       }
     },
@@ -39731,9 +40004,10 @@
         "velc_strtod::float_parse::binary80::deeper_dec80_divisor",
         "velc_strtod::float_parse::binary80::deeper_dec80_image",
         "velc_strtod::float_parse::binary80::floor_dec80_admitted",
-        "velc_strtod::float_parse::binary80::floor_dec80_image"
+        "velc_strtod::float_parse::binary80::floor_dec80_image",
+        "velc_strtod::float_parse::lexer_first_nonzero"
       ],
-      "property": "Checked explicit binary80 significand/exponent/sign, rounding carry and staged input selection, radix-cell multiplication and bounded search arithmetic. Compact decimal compatibility ratio normalization derives the u64 quotient bound and exact staged quotient and residual cell for positive canonical operands with a spare denominator limb. Checked bounded reduced-precision admission isolates a normal, unclipped exponent/digit window and uses the same exact radix-cell reconstruction model. Bounded hex admission proves the original signed radix position and strict pre-normalization cutoff from the live digit and fraction counters, preserving the old path outside masked PC24/53/64.",
+      "property": "Checked explicit binary80 significand/exponent/sign, rounding carry and staged input selection, radix-cell multiplication and bounded search arithmetic. Compact decimal compatibility ratio normalization derives the u64 quotient bound and exact staged quotient and residual cell for positive canonical operands with a spare denominator limb. Checked bounded reduced-precision admission isolates a normal, unclipped exponent/digit window and uses the same exact radix-cell reconstruction model. Bounded hex admission proves the original signed radix position and strict pre-normalization cutoff from the live digit and fraction counters, preserving the old path outside masked PC24/53/64. The selected first retained nonzero lexical transition is checked locally; the raw generic loop remains outside this contract.",
       "not_proved": "Raw C input and endptr provenance, exact threshold stream refinement, capped-cell uncertainty policy, x87 ABI/assembly, and hardware fenv state are not proved.",
       "next_proof": "The live compact signed-scale denominator construction establishes exact positive canonical 5^max(-scale,0) and at least a spare limb. Compact ASCII mantissa projection and bounded digit accumulation now prove exact value, zero or positive canonical limbs and capacity. The positive-scale admission checks that lexical width and proves exact bounded powers-of-five scaling, preserving the prior path when not admitted. The actual default finite compact plan composes projected lexical sign, mantissa, capped signed exponent and scale with both canonical operands and exact x87 staging quotient/cell. Compact operand assembly has exact checked signed binary80 images, quarter-cell encoding and bounded scale; native ABI offsets are compile-time asserted. For the admitted compact default path, reduced-PC lexical metadata prove first-nine-digit/last-nonzero cells, ordinary integer shortcut selection and exact base-1e9 quotient seed limbs. Native 24/53/64 rounding and flags are tested; hardware sequencing and compatibility outside compact remain unproved. Remaining: verify complete rounding, hardware x87 transport and flags, general large decimal workspace and across-policy behavior.",
       "entry_origin": {
@@ -39790,9 +40064,10 @@
         "velc_strtod::float_parse::binary80::deeper_dec80_divisor",
         "velc_strtod::float_parse::binary80::deeper_dec80_image",
         "velc_strtod::float_parse::binary80::floor_dec80_admitted",
-        "velc_strtod::float_parse::binary80::floor_dec80_image"
+        "velc_strtod::float_parse::binary80::floor_dec80_image",
+        "velc_strtod::float_parse::lexer_first_nonzero"
       ],
-      "property": "Checked explicit binary80 significand/exponent/sign, rounding carry and staged input selection, radix-cell multiplication and bounded search arithmetic. Compact decimal compatibility ratio normalization derives the u64 quotient bound and exact staged quotient and residual cell for positive canonical operands with a spare denominator limb. Checked bounded reduced-precision admission isolates a normal, unclipped exponent/digit window and uses the same exact radix-cell reconstruction model. Bounded hex admission proves the original signed radix position and strict pre-normalization cutoff from the live digit and fraction counters, preserving the old path outside masked PC24/53/64.",
+      "property": "Checked explicit binary80 significand/exponent/sign, rounding carry and staged input selection, radix-cell multiplication and bounded search arithmetic. Compact decimal compatibility ratio normalization derives the u64 quotient bound and exact staged quotient and residual cell for positive canonical operands with a spare denominator limb. Checked bounded reduced-precision admission isolates a normal, unclipped exponent/digit window and uses the same exact radix-cell reconstruction model. Bounded hex admission proves the original signed radix position and strict pre-normalization cutoff from the live digit and fraction counters, preserving the old path outside masked PC24/53/64. The selected first retained nonzero lexical transition is checked locally; the raw generic loop remains outside this contract.",
       "not_proved": "Raw C input and endptr provenance, exact threshold stream refinement, capped-cell uncertainty policy, x87 ABI/assembly, and hardware fenv state are not proved.",
       "next_proof": "The live compact signed-scale denominator construction establishes exact positive canonical 5^max(-scale,0) and at least a spare limb. Compact ASCII mantissa projection and bounded digit accumulation now prove exact value, zero or positive canonical limbs and capacity. The positive-scale admission checks that lexical width and proves exact bounded powers-of-five scaling, preserving the prior path when not admitted. The actual default finite compact plan composes projected lexical sign, mantissa, capped signed exponent and scale with both canonical operands and exact x87 staging quotient/cell. Compact operand assembly has exact checked signed binary80 images, quarter-cell encoding and bounded scale; native ABI offsets are compile-time asserted. For the admitted compact default path, reduced-PC lexical metadata prove first-nine-digit/last-nonzero cells, ordinary integer shortcut selection and exact base-1e9 quotient seed limbs. Native 24/53/64 rounding and flags are tested; hardware sequencing and compatibility outside compact remain unproved. Remaining: verify complete rounding, hardware x87 transport and flags, general large decimal workspace and across-policy behavior.",
       "entry_origin": {

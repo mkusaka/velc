@@ -568,11 +568,11 @@
       "entry_sha256": "8f58df2710aaa156b600dc10b399dc4837cc28b27e0954a8550f248879ecd500",
       "errors": 1,
       "modified": "mremap/crates/velc-linux/src/checks.rs",
-      "modified_sha256": "de3ce24e734af0c878ddf014ae0c2a7a194047148f9051f09bcec51ba7f40b79",
+      "modified_sha256": "191b1cbb03440dd540fa099c79327952790f943bb67498ff4fcded355868669b",
       "object_emitted": false,
       "original": "crates/velc-linux/src/checks.rs",
-      "original_sha256": "3be005551531e62723398a44e6bd9d120ec90694fe65284cbb9ce2fcdf821c14",
-      "verified": 45
+      "original_sha256": "bbb8697ab611b3ebf6db18e63274f4983aca20b0950144a50b76a3d5a6317969",
+      "verified": 48
     },
     "namedsem": {
       "case": "namedsem",
@@ -614,7 +614,7 @@
       "object_emitted": false,
       "original": "crates/velc-netdb/src/standalone.rs",
       "original_sha256": "2c215801398a69976e2076b0ef87ddf23bdf4b8b9f9239c79d9d52fd81ac87c6",
-      "verified": 37
+      "verified": 38
     },
     "pie": {
       "case": "pie",
@@ -950,7 +950,7 @@
       "object_emitted": false,
       "original": "crates/velc-stdio/src/vararg_verified.rs",
       "original_sha256": "0d3c6cf882b77f5dda59678a20b875c17be6884463ba2b30989c1e7b6895873c",
-      "verified": 306
+      "verified": 307
     },
     "stdio_default_extent": {
       "case": "stdio_default_extent",
@@ -960,11 +960,11 @@
       "entry_sha256": "5d224f3433f6d3db7c656930c7be0d0c9373bd53ffbc4f49bb3c092b4fdcfaad",
       "errors": 1,
       "modified": "stdio_default_extent/crates/velc-stdio/src/buffer_math.rs",
-      "modified_sha256": "0f5e906fd1b68172b649d4d9e39680847e93a48be71ad1155f9d537a4269fa0c",
+      "modified_sha256": "73cf261ac03d3f1c962390d92be5c013ba057528946e29f7b7d1d3139bf242cc",
       "object_emitted": false,
       "original": "crates/velc-stdio/src/buffer_math.rs",
-      "original_sha256": "524d3d8f49f2a5fbb182924f5de7c7a3b666e82a3b729738e32fa6c2b6849028",
-      "verified": 306
+      "original_sha256": "4afeb39ca1694932522e56a460d9e4458cf358393ea2782e39cb9cbc42c7d6c1",
+      "verified": 307
     },
     "stdio_default_readv": {
       "case": "stdio_default_readv",
@@ -974,11 +974,11 @@
       "entry_sha256": "5d224f3433f6d3db7c656930c7be0d0c9373bd53ffbc4f49bb3c092b4fdcfaad",
       "errors": 1,
       "modified": "stdio_default_readv/crates/velc-stdio/src/buffer_math.rs",
-      "modified_sha256": "89e25b8c1feaa52f1d1d1d06978c801423c8b1b5841d9849501921b3635742c8",
+      "modified_sha256": "ca8fd89ab9c3cd54706b711a34651a5be2cafae33d32e647e8f868f25c645717",
       "object_emitted": false,
       "original": "crates/velc-stdio/src/buffer_math.rs",
-      "original_sha256": "524d3d8f49f2a5fbb182924f5de7c7a3b666e82a3b729738e32fa6c2b6849028",
-      "verified": 306
+      "original_sha256": "4afeb39ca1694932522e56a460d9e4458cf358393ea2782e39cb9cbc42c7d6c1",
+      "verified": 307
     },
     "stdio_fast_cursor": {
       "case": "stdio_fast_cursor",
@@ -988,11 +988,11 @@
       "entry_sha256": "5d224f3433f6d3db7c656930c7be0d0c9373bd53ffbc4f49bb3c092b4fdcfaad",
       "errors": 1,
       "modified": "stdio_fast_cursor/crates/velc-stdio/src/buffer_math.rs",
-      "modified_sha256": "bce76266dc5611907a2f42f71dec7f2789915a0b581191a6d08114e0fa301b6b",
+      "modified_sha256": "064a0951ec89d261c5d314977df567c66a8532ccc0c70e5a4f4cf08e27c1d6e6",
       "object_emitted": false,
       "original": "crates/velc-stdio/src/buffer_math.rs",
-      "original_sha256": "524d3d8f49f2a5fbb182924f5de7c7a3b666e82a3b729738e32fa6c2b6849028",
-      "verified": 306
+      "original_sha256": "4afeb39ca1694932522e56a460d9e4458cf358393ea2782e39cb9cbc42c7d6c1",
+      "verified": 307
     },
     "stdio_fast_waiter": {
       "case": "stdio_fast_waiter",
@@ -1006,7 +1006,7 @@
       "object_emitted": false,
       "original": "crates/velc-stdio/src/stream_lock.rs",
       "original_sha256": "8d6c27717b7dd1fab4e60c46d314c798dc7952338f7db08919767193214180e9",
-      "verified": 306
+      "verified": 307
     },
     "stdio_fwide": {
       "case": "stdio_fwide",
@@ -1020,7 +1020,7 @@
       "object_emitted": false,
       "original": "crates/velc-stdio/src/wide_streams.rs",
       "original_sha256": "e34582020bd0a5bdeb36fc12d6aa2e94623a01b3ea1ab5345667c3021200fbb3",
-      "verified": 306
+      "verified": 307
     },
     "stdio_memstream": {
       "case": "stdio_memstream",
@@ -1034,7 +1034,7 @@
       "object_emitted": false,
       "original": "crates/velc-stdio/src/memstream.rs",
       "original_sha256": "2f7bb72ad327172b18d4afe65ebf248eb12cbdd0f435865a77fd226c11de4319",
-      "verified": 306
+      "verified": 307
     },
     "stdio_perror": {
       "case": "stdio_perror",
@@ -1048,7 +1048,7 @@
       "object_emitted": false,
       "original": "crates/velc-stdio/src/perror.rs",
       "original_sha256": "1d427b46a5299023a37b6f56149e6b0a3caf04aa605faa97240f51bb9e474bb2",
-      "verified": 306
+      "verified": 307
     },
     "stdio_popen": {
       "case": "stdio_popen",
@@ -1062,7 +1062,7 @@
       "object_emitted": false,
       "original": "crates/velc-stdio/src/popen.rs",
       "original_sha256": "05c51b2913a6462c1392bdb2726f7d4b6817bb37f310db4a82cd15bf118aabbe",
-      "verified": 306
+      "verified": 307
     },
     "stdio_ungetwc": {
       "case": "stdio_ungetwc",
@@ -1076,7 +1076,7 @@
       "object_emitted": false,
       "original": "crates/velc-stdio/src/wide_streams.rs",
       "original_sha256": "e34582020bd0a5bdeb36fc12d6aa2e94623a01b3ea1ab5345667c3021200fbb3",
-      "verified": 306
+      "verified": 307
     },
     "stdio_wide80": {
       "case": "stdio_wide80",
@@ -1090,7 +1090,7 @@
       "object_emitted": false,
       "original": "crates/velc-stdio/src/wide_print.rs",
       "original_sha256": "3b9b34fdd09c88f5dd2a44fbd48050038159d37ed2b31f944bee46dd4a6f4691",
-      "verified": 306
+      "verified": 307
     },
     "stdio_wide_decimal": {
       "case": "stdio_wide_decimal",
@@ -1104,7 +1104,7 @@
       "object_emitted": false,
       "original": "crates/velc-stdio/src/float_fmt.rs",
       "original_sha256": "9307b177f3f886dcd86a7a7cccb58756ac3c4449511fbb2bf1970c0b94d855de",
-      "verified": 306
+      "verified": 307
     },
     "stdio_wide_positional": {
       "case": "stdio_wide_positional",
@@ -1118,7 +1118,7 @@
       "object_emitted": false,
       "original": "crates/velc-stdio/src/wide_positional.rs",
       "original_sha256": "6d44e8ec85603e097716ea42ec0b219af7c8b0f2862f7ae42a76e79657341ccd",
-      "verified": 306
+      "verified": 307
     },
     "stdio_wide_scan": {
       "case": "stdio_wide_scan",
@@ -1132,7 +1132,7 @@
       "object_emitted": false,
       "original": "crates/velc-stdio/src/wide_scan.rs",
       "original_sha256": "7938cca8a069a13cb4ced7e3ee6e1b49cd5082690628067f961838b13d708474",
-      "verified": 306
+      "verified": 307
     },
     "stdio_wide_source": {
       "case": "stdio_wide_source",
@@ -1146,7 +1146,7 @@
       "object_emitted": false,
       "original": "crates/velc-stdio/src/memstream.rs",
       "original_sha256": "2f7bb72ad327172b18d4afe65ebf248eb12cbdd0f435865a77fd226c11de4319",
-      "verified": 306
+      "verified": 307
     },
     "stdio_wprintf": {
       "case": "stdio_wprintf",
@@ -1160,7 +1160,7 @@
       "object_emitted": false,
       "original": "crates/velc-stdio/src/wide_print.rs",
       "original_sha256": "3b9b34fdd09c88f5dd2a44fbd48050038159d37ed2b31f944bee46dd4a6f4691",
-      "verified": 306
+      "verified": 307
     },
     "stdio_wprintf_ptr": {
       "case": "stdio_wprintf_ptr",
@@ -1174,7 +1174,7 @@
       "object_emitted": false,
       "original": "crates/velc-stdio/src/wide_print.rs",
       "original_sha256": "3b9b34fdd09c88f5dd2a44fbd48050038159d37ed2b31f944bee46dd4a6f4691",
-      "verified": 306
+      "verified": 307
     },
     "strftime": {
       "case": "strftime",

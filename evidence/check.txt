@@ -1,15 +1,15 @@
-PASS review: 2267 pinned source and profile files; 101 external bodies
+PASS review: 2309 pinned source and profile files; 101 external bodies
 Verus alloc: verified=48 errors=0
-Verus stdio: verified=307 errors=0
-Verus posix: verified=37 errors=0
+Verus stdio: verified=308 errors=0
+Verus posix: verified=38 errors=0
 Verus makeshim: verified=4 errors=0
 Verus postimer: verified=4 errors=0
 Verus cpuclock: verified=6 errors=0
 Verus intparse: verified=38 errors=0
 Verus wintparse: verified=28 errors=0
-Verus strtod: verified=229 errors=0
+Verus strtod: verified=231 errors=0
 Verus signal: verified=27 errors=0
-Verus linux: verified=46 errors=0
+Verus linux: verified=49 errors=0
 Verus inotify: verified=7 errors=0
 Verus memadvice: verified=8 errors=0
 Verus confquery: verified=5 errors=0
@@ -19,7 +19,7 @@ Verus subopt: verified=6 errors=0
 Verus dirfd: verified=55 errors=0
 Verus glob: verified=16 errors=0
 Verus net: verified=128 errors=0
-Verus netdb: verified=38 errors=0
+Verus netdb: verified=39 errors=0
 Verus protocol: verified=8 errors=0
 Verus sigmask: verified=24 errors=0
 Verus env: verified=22 errors=0
@@ -117,21 +117,24 @@ Verus procfd: verified=14 errors=0
 Verus strftime: verified=12 errors=0
 Verus strptime: verified=25 errors=0
 Verus spawn: verified=17 errors=0
+Verus cryptmd5: verified=2 errors=0
+Verus cryptsha256: verified=6 errors=0
+Verus cryptsha512: verified=3 errors=0
 Verus loader: verified=200 errors=0
 Verus 0.2026.12.13.c2ee748 verified=646 errors=0; checked core present, 35 explicit trusted operations
-PASS proof ledger: 1562 names, 120 matched archive objects plus interpreter; missing-anchor control rejected
+PASS proof ledger: 1571 names, 123 matched archive objects plus interpreter; missing-anchor control rejected
 Verus alloc: verified=48 errors=0
 Verus 0.2026.12.13.c2ee748 verified=646 errors=0; checked core present, 35 explicit trusted operations
-PASS proof ledger: 1562 names, 120 matched archive objects plus interpreter; missing-anchor control rejected
+PASS proof ledger: 1571 names, 123 matched archive objects plus interpreter; missing-anchor control rejected
 Verus 0.2026.12.13.c2ee748 verified=646 errors=0; checked core present, 35 explicit trusted operations
-PASS proof ledger: 1562 names, 120 matched archive objects plus interpreter; missing-anchor control rejected
-Verus stdio: verified=312 errors=0
+PASS proof ledger: 1571 names, 123 matched archive objects plus interpreter; missing-anchor control rejected
+Verus stdio: verified=313 errors=0
 Verus 0.2026.12.13.c2ee748 verified=646 errors=0; checked core present, 35 explicit trusted operations
-PASS proof ledger: 1562 names, 120 matched archive objects plus interpreter; missing-anchor control rejected
-Verus stdio: verified=312 errors=0
+PASS proof ledger: 1571 names, 123 matched archive objects plus interpreter; missing-anchor control rejected
+Verus stdio: verified=313 errors=0
 Verus 0.2026.12.13.c2ee748 verified=646 errors=0; checked core present, 35 explicit trusted operations
-PASS proof ledger: 1562 names, 120 matched archive objects plus interpreter; missing-anchor control rejected
-PASS review: 2267 pinned source and profile files; 101 external bodies
+PASS proof ledger: 1571 names, 123 matched archive objects plus interpreter; missing-anchor control rejected
+PASS review: 2309 pinned source and profile files; 101 external bodies
 PASS complex80 inverse cosine compatibility: 480000 two-component raw rows in each of four native runs
 PASS native cacoshl signed-zero lip branch mutation rejected
 PASS complex80 inverse sine compatibility: 480000 two-component raw rows in each of four native runs
@@ -318,12 +321,12 @@ PASS powf independent diagnostic 6308 finite domain cases
 PASS remquo native: 1152000 raw comparisons each on static and same-PIE native runtimes
 PASS remquo exact rational oracle 10320 signed quotient/remainder cases
 PASS native mremap: nine mapped-content/error cases, weak ABI, static and owned interpreter
-Verus strtod: verified=229 errors=0
+Verus strtod: verified=231 errors=0
 Verus strptime: verified=25 errors=0
-Verus strtod: verified=229 errors=0
-Verus strtod: verified=229 errors=0
+Verus strtod: verified=231 errors=0
+Verus strtod: verified=231 errors=0
 Verus scan: verified=42 errors=0
-Verus strtod: verified=229 errors=0
+Verus strtod: verified=231 errors=0
 PASS optimized pow: 520000 native states exact on static and same-PIE interpreter pairs
 Verus wintparse: verified=28 errors=0
 Verus intparse: verified=38 errors=0
@@ -365,6 +368,13 @@ PASS local SDK bundle: identical archives, private relocated driver, one C objec
 PASS local SDK bundle: identical archives, private relocated driver, one C object static/static-PIE/owned interpreter, fresh relink after move, stale receipt, changed archive and overwrite refused
 PASS live ELF symbol origin: final addresses and actual member definitions, wrong-owner and shifted-address map controls rejected
 PASS open and openat mode/flag plan: twelve actual syscall entry observations, no paths opened
+PASS prctl private child name, arch_prctl GET-only and personality query
+PASS explicit cookie terminal callbacks, tail failure, and no duplicate retry
+PASS __unmapself static ownership, DSO locality and unchanged retirement section
+PASS __crypt_md5: 1563 native static same-C observations; matched output SHA b4cf8a9b419a37a5cd1f7e8c50ed77560d2ab9a8f95e14d98ea36144e9fea16b
+PASS __crypt_sha256: 78 native static same-C observations; matched output SHA 04ce614e971366f4429d7fcd80df3cd5fb5870f03caa81320958b0c735878c56
+PASS __crypt_sha512: 84 native static same-C observations; matched output SHA e070b9e027f37f1e4ab6a3c2dbb6c6f1fd22ddb9a4f61154985b4535356824f2
+PASS S92 SDK scope: four archive-only definitions, one dynamic ELF-only definition, four required public definitions
 PASS c: static no-libc ELF, exact symbol binding + missing-archive control
 PASS cxx: static no-libc ELF, exact symbol binding + missing-archive control
 PASS c: static no-libc ELF, exact symbol binding + missing-archive control
@@ -398,6 +408,9 @@ PASS memcpy=11492 memmove=7760 memset=6948 memcmp=79094 pages=4096
 PASS memcpy=11492 memmove=7760 memset=6948 memcmp=79094 pages=4096
 PASS memcpy=11492 memmove=7760 memset=6948 memcmp=79094 pages=4096
 Exact memcmp comparison cases per candidate host: 67602
+PASS Linux prctl syscall selector and both LP64 width mutations rejected without object
+PASS pending suffix source mutation: Verus rc=1 at buffer_math.rs:57:5; object absent
+PASS incorrect first cursor and omitted/doubled significant ordinal steps rejected before object
 PASS live openat mode-dispatch mutation rejected before object emission
 PASS live syncfs-only syscall selector mutation rejected before object emission
 PASS Two-Way comparison budget rejects a double charged critical iteration before object emission
@@ -437,7 +450,7 @@ PASS fgets proof rejects cached advance through the terminator slot
 PASS executable IE TLS displacement mutation rejected before object emission
 PASS mutation receipt controls: wrong owner, unchanged source, stale object and non-proof failures rejected
 PASS review controls: changed external contract, verifier skip, CPU profile, changed raw instruction
-PASS review: 2267 pinned source and profile files; 101 external bodies
+PASS review: 2309 pinned source and profile files; 101 external bodies
 PASS search intentional verification failure, no emitted object
 PASS transfer intentional verification failure, no emitted object
 PASS sort intentional verification failure, no emitted object
@@ -541,8 +554,8 @@ PASS dependency basename intentional proof failure, no emitted object
 PASS linear publication index intentional proof failure, no emitted object
 PASS guard positive/one-byte-overread negative and dependency fallback negative
 PASS correct controls and musl-exact magnitude regression (sign still correct)
-static defined-symbol subset: 1561/1666; still missing 105
-dynamic defined-symbol subset: 1557/1650; still missing 93
+static defined-symbol subset: 1570/1666; still missing 96
+dynamic defined-symbol subset: 1562/1650; still missing 88
 FULL_SYMBOL_SURFACE_PASS = False
 PASS actual-address equivalence controls: rebased addresses, section/kind, missing name, split and unexpected join
 PASS ref-static
@@ -586,7 +599,7 @@ Verus rejected cooperative checkpoint mutation wrong-request-word before emittin
 Verus rejected cooperative checkpoint mutation duplicate-post before emitting object
 PASS two public cooperative cancellation aliases; no public request, type or hidden capability
 PASS fopencookie executable access-projection mutation rejected
-PASS terminal cookie dispatch: complete/empty/short/payload-error/tail-error, offset and order; normal flush/close unchanged
+PASS terminal cookie dispatch: complete/empty/short/payload-error/tail-error, offset and order; explicit boundaries agree
 PASS terminal cookie executable dispatch mutation rejected
 PASS internal procfd static ABI, 8,224 exact decimal+NUL/canaries, same public PIE; owned memfd inode + O_PATH fchmod; own newly allocated PTY path/inode
 PASS procfdname width mutation rejected before object
@@ -644,11 +657,12 @@ PASS static synthetic service 15019 948ef9301da227a; sealed no-open PIE service 
 PASS signalfd paired static and owned PIE in both real kernel syscall routes
 PASS native protocol: whole table, cursor, static result, numeric and miss cases passed; same-object static and owned PIE
 PASS six local reverse hosts rows, network denied, guarded output, same static C object
-PASS guarded static reverse services: 6 ordinary pinned exact incl 2 fixed VT rows; 3 outside-grammar prior locks
+PASS guarded static reverse services: 15 exact (4 repaired plus rows), 4 documented grammar differences
 PASS real reverse service service_spans proof mutation rejected before object
 PASS real reverse service port proof mutation rejected before object
 PASS real reverse service digit proof mutation rejected before object
-Verus posix: verified=37 errors=0
+PASS real reverse service port_start proof mutation rejected before object
+Verus posix: verified=38 errors=0
 PASS native statx native layout, owned type/size/time/device fields and errors passed; same-object static and owned PIE
 PASS native scheduler read-only child and CPU mask count passed; same-object static and owned PIE
 PASS real exec lists and fd-based replacement: 42 variadic spill/sentinel/explicit-environment launches and native/legacy fd execution, both linkages, proper errno and mmap refusal
@@ -756,6 +770,7 @@ PASS distinct native seek/tell families: weak LP64 off_t names, one locked imple
 PASS native fopencookie: exact synthetic callbacks static and owned, allocation rollback, retry, bounds
 PASS fopencookie guarded access grammar: 2176 cases
 PASS native open_wmemstream: exact wchar cursor, publication, orientation and allocation failures, 11 explicit buffer plan and publish rows
+PASS empty argv[0] observed as [] [] in all four profiles; nonempty substitution rejected
 PASS 256 contiguous records emitted from four native threads per candidate linkage
 PASS 12 exact diagnostic, stderr, program names and ordinary-exit cases in four link profiles
 PASS an initial dependency constructor observes argv and its alias mutation survives main startup
@@ -910,7 +925,7 @@ PASS static termios: exact output vs musl (17 bytes stdout) and archive binding
 PASS local netdb: 20 same-object cases, fixture-only file opens and syscall-denied networking
 PASS numeric netdb: owned interpreter, resolver ABI and strictly offline seccomp profile
 PASS static netdb: exact output vs musl (1945 bytes stdout) and archive binding
-PASS static fsstat: exact output vs musl (27 bytes stdout) and archive binding
+PASS static fsstat: exact output vs musl (24 bytes stdout) and archive binding
 PASS static search: exact output vs musl (0 bytes stdout) and archive binding
 PASS static avl: exact output vs musl (78 bytes stdout) and archive binding
 PASS static random: exact output vs musl (17 bytes stdout) and archive binding
@@ -940,6 +955,7 @@ PASS distinct native seek/tell families: weak LP64 off_t names, one locked imple
 PASS native fopencookie: exact synthetic callbacks static and owned, allocation rollback, retry, bounds
 PASS fopencookie guarded access grammar: 2176 cases
 PASS native open_wmemstream: exact wchar cursor, publication, orientation and allocation failures, 11 explicit buffer plan and publish rows
+PASS empty argv[0] observed as [] [] in all four profiles; nonempty substitution rejected
 PASS 256 contiguous records emitted from four native threads per candidate linkage
 PASS 12 exact diagnostic, stderr, program names and ordinary-exit cases in four link profiles
 PASS an initial dependency constructor observes argv and its alias mutation survives main startup
@@ -1094,7 +1110,7 @@ PASS static termios: exact output vs musl (17 bytes stdout) and archive binding
 PASS local netdb: 20 same-object cases, fixture-only file opens and syscall-denied networking
 PASS numeric netdb: owned interpreter, resolver ABI and strictly offline seccomp profile
 PASS static netdb: exact output vs musl (1945 bytes stdout) and archive binding
-PASS static fsstat: exact output vs musl (27 bytes stdout) and archive binding
+PASS static fsstat: exact output vs musl (24 bytes stdout) and archive binding
 PASS static search: exact output vs musl (0 bytes stdout) and archive binding
 PASS static avl: exact output vs musl (78 bytes stdout) and archive binding
 PASS static random: exact output vs musl (17 bytes stdout) and archive binding
@@ -1115,8 +1131,10 @@ PASS IEEE bits: 1024200 exact owned-DSO calls including saved x87 and SSE status
 PASS ctype: C locale EOF and unsigned char, exact result and alias identity
 PASS qsort: independent order, permutation, guard and bsearch checks on two loaders
 PASS independently pinned SDK constants: 4 exact values and int types (musl and velc, C/C++)
-PASS SDK ABI: 121 self-contained C/C++ headers, 1439 native declarations, 5145 records vs musl
+PASS SDK ABI: 124 self-contained C/C++ headers, 1443 native declarations, 5579 records vs musl
 PASS SDK negative: all four independent constant omissions rejected
+PASS synthetic S92 classification: syscall macros allowed; five declaration leaks and both missing-prctl controls rejected
+PASS S92 SDK scope: four archive-only definitions, one dynamic ELF-only definition, four required public definitions
 PASS input SDK: twelve non-header weak __isoc99 aliases identify each real public scanning implementation
 PASS wide locale SDK: 20 public typed names and 20 strong native aliases with matching addresses in each ELF
 PASS SDK driver: no host headers, CRT, libgcc or libc; single and split builds match musl
@@ -1203,7 +1221,7 @@ PASS zero/one-bit binary80: 1152 pinned exact (768 original, 384 newly admitted)
 PASS zero/one-bit binary80 scope and exact extended divisor mutations rejected before object
 PASS actual floating staged-rounding mutation rejected; no emitted object
 Verus scan: verified=42 errors=0
-Verus strtod: verified=229 errors=0
+Verus strtod: verified=231 errors=0
 PASS native SQLite 3.50.4 default amalgamation: same SDK objects on pinned musl, static and owned interpreter
 PASS stock SQLite index workload: 160000 rows, 16 commits, 5000 probes, 97 groups; exact independent result static and same PIE
 PASS original SQLite CLI 3.50.4: six exact private invocations and byte-identical dumps/databases across four native linkages
