@@ -288,6 +288,51 @@ pub fn rename_plan(oldfd:i32,old:usize,newfd:i32,new:usize,flags:u32)
 }
 
 verus! {
+// Query uses a distinct plan and never accepts a caller's update fields.
+#[inline(always)]
+pub fn adjtime_plan(query: bool, sec: i64, usec: i64) -> (r: Option<(u32, i64)>)
+    ensures
+        query ==> r == Some((0u32, 0i64)),
+        !query ==> (r.is_some() <==> sec <= 1000 && usec <= 1_000_000_000
+            && i64::MIN as int <= sec as int * 1_000_000 <= i64::MAX as int
+            && i64::MIN as int <= sec as int * 1_000_000 + usec as int <= i64::MAX as int),
+        !query && r.is_some() ==> r.unwrap().0 == 0x8001
+            && r.unwrap().1 as int == sec as int * 1_000_000 + usec as int,
+{
+    if query {
+        return Some((0, 0));
+    }
+    if sec > 1000 || usec > 1_000_000_000 {
+        return None;
+    }
+    let scaled = (sec as i128) * 1_000_000;
+    if scaled < i64::MIN as i128 || scaled > i64::MAX as i128 {
+        return None;
+    }
+    let total = scaled + (usec as i128);
+    if total < i64::MIN as i128 || total > i64::MAX as i128 {
+        None
+    } else {
+        Some((0x8001, total as i64))
+    }
+}
+
+#[inline(always)]
+pub fn adjtime_split(offset: i64) -> (r: (i64, i64))
+    ensures 0 <= r.1 < 1_000_000,
+        r.0 as int * 1_000_000 + r.1 as int == offset as int,
+{
+    if offset >= 0 {
+        proof { vstd::arithmetic::div_mod::lemma_fundamental_div_mod(offset as int, 1_000_000); }
+        (offset / 1_000_000, offset % 1_000_000)
+    } else {
+        // This magnitude is representable even when offset is i64::MIN.
+        let magnitude = -(offset + 1);
+        proof { vstd::arithmetic::div_mod::lemma_fundamental_div_mod(magnitude as int, 1_000_000); }
+        (-(magnitude / 1_000_000) - 1, 999_999 - magnitude % 1_000_000)
+    }
+}
+
 // Native Linux x86-64 syscall words (syscalls 159 and 305).
 #[inline(always)]
 pub fn timex_route(clock: i32, tx: usize) -> (p: (usize, usize, usize))

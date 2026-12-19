@@ -171,6 +171,7 @@ acoshf
 acoshl
 acosl
 addmntent
+adjtime
 adjtimex
 alarm
 aligned_alloc
@@ -585,6 +586,9 @@ getgrnam
 getgrnam_r
 getgrouplist
 getgroups
+gethostbyaddr_r
+gethostbyname2_r
+gethostbyname_r
 gethostent
 gethostid
 gethostname

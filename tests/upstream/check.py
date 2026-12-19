@@ -31,6 +31,8 @@ SCREEN = list(FUNCTIONS)
 def native_plan(names):
  return {f"{name}:{mode}":(name,None) for name in names for mode in ("static","dynamic")}
 REGRESSIONS={"iconv-roundtrips"}|set(('regex-bracket-icase', 'regex-negated-range', 'regexec-nosub', 'regex-backref-0', 'regex-ere-backref', 'regex-escaped-high-byte'))|{"pthread_condattr_setclock","pthread_once-deadlock","pthread_rwlock-ebusy"}
+VALUE_REGRESSIONS = ('strverscmp', 'iswspace-null', 'wcsstr-false-negative', 'lrand48-signextend', 'mkdtemp-failure', 'mkstemp-failure', 'uselocale-0',)
+REGRESSIONS.update(VALUE_REGRESSIONS)
 def source(n):
  return f"src/{'regression' if n in REGRESSIONS else 'functional'}/{n}.c"
 def files_for(plan):
@@ -130,12 +132,12 @@ def main():
  resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
  p=argparse.ArgumentParser()
  p.add_argument("--self-test",action="store_true")
- p.add_argument("--suite",choices=("core","expanded","functions","screen"),default="core")
+ p.add_argument("--suite",choices=("core","expanded","functions","screen","regression-values"),default="core")
  p.add_argument("--verify-report",type=pathlib.Path)
  p.add_argument("--negative-run", action="store_true")
  for k in ("src","musl","candidate","out"):p.add_argument("--"+k,type=pathlib.Path)
  a=p.parse_args()
- PLAN={"core":CORE_PLAN,"expanded":EXPANDED_PLAN,"functions":native_plan(FUNCTIONS),"screen":native_plan(SCREEN)}[a.suite]
+ PLAN={"core":CORE_PLAN,"expanded":EXPANDED_PLAN,"functions":native_plan(FUNCTIONS),"screen":native_plan(SCREEN),"regression-values":native_plan(VALUE_REGRESSIONS)}[a.suite]
  if a.self_test:gate_self_test();return 0
  if a.verify_report:return 0 if verdict(json.loads(a.verify_report.read_text())) else 1
  if not all(getattr(a,k) for k in ("src","musl","candidate","out")):p.error("need --src --musl --candidate --out")

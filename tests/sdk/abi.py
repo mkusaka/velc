@@ -136,6 +136,10 @@ RECORDS = {
     "struct itimerval": "it_interval it_value",
     "struct utsname": "sysname nodename release version machine domainname",
     "struct timeval": "tv_sec tv_usec",
+    "struct ntptimeval": "time time.tv_sec time.tv_usec maxerror esterror",
+    "struct timex": ("modes offset freq maxerror esterror status constant precision tolerance "
+                     "time time.tv_sec time.tv_usec tick ppsfreq jitter shift stabil jitcnt "
+                     "calcnt errcnt stbcnt tai __padding"),
     "struct stat": ("st_dev st_ino st_nlink st_mode st_uid st_gid st_rdev st_size "
                     "st_blksize st_blocks st_atim st_mtim st_ctim"),
     "struct dirent": "d_ino d_off d_reclen d_type d_name",

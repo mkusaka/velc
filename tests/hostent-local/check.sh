@@ -34,8 +34,17 @@ done
 timeout --kill-after=1s 8s env -i LC_ALL=C "$t/own" "$t/fixture.hosts" numeric-only >"$t/numeric.out"
 cmp "$t/ref.out" "$t/own.out"
 readelf -Ws "$t/own"|awk '$4=="FUNC"&&$6=="HIDDEN"&&$8=="__velc_hostent_local"{n++}END{exit n!=1}'
-if readelf --dyn-syms -W "$core/libc.so"|awk '$8~/^(gethostby(name|addr)|__velc_hostent)/{n++}END{exit !n}';then
- echo 'unexpected public hostent endpoint' >&2;exit 1
-fi
+# The three native reentrant endpoints may be public; the legacy
+# non-reentrant family and the hidden helper must not escape.
+readelf --dyn-syms -W "$core/libc.so" | awk '
+BEGIN { wanted["gethostbyaddr_r"]; wanted["gethostbyname_r"]; wanted["gethostbyname2_r"] }
+$8 ~ /^(gethostby(name|addr)|__velc_hostent)/ {
+  if (!($8 in wanted) || $4 != "FUNC" || $5 != "GLOBAL" || $6 != "DEFAULT" ||
+      $7 !~ /^[0-9]+$/ || $2 !~ /[1-9a-f]/ || ++seen[$8] != 1) bad=1
+}
+END {
+  for (name in wanted) if (seen[name] != 1) bad=1
+  exit bad
+}'
 cat "$t/own.out" "$t/numeric.out"
 sha256sum "$t/same.o"

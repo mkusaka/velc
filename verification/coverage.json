@@ -76,6 +76,49 @@
   },
   {
     "symbols": [
+      "adjtime"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "posix::checks::adjtime_plan",
+      "posix::checks::adjtime_split"
+    ],
+    "property": "Live planner selects query or bounded input representation; split normalizes signed microsecond offsets.",
+    "trust": "Caller pointers, kernel clock behavior, native syscall and errno effects.",
+    "remaining": "Only NULL-input static query fixture; no native adjustment, positive PIE, or full clock compatibility."
+  },
+  {
+    "symbols": [
+      "gethostbyname_r",
+      "gethostbyname2_r"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "netdb::hostent::forward_route",
+      "netdb::hostent::layout",
+      "netdb::hostent::placements",
+      "netdb::hostent::translate"
+    ],
+    "property": "Executable entry family and width, conservative aligned reserve, address placement, and local lookup error projection.",
+    "trust": "Raw caller memory and writes, actual string and address parsing, file effects.",
+    "remaining": "Static numeric and synthetic local hosts only; separately asserted named errno difference; no DNS, multiple IPv6 ordering, or positive PIE comparison."
+  },
+  {
+    "symbols": [
+      "gethostbyaddr_r"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "netdb::hostent::reverse_width",
+      "netdb::hostent::reverse_layout",
+      "netdb::hostent::reverse_name_fits"
+    ],
+    "property": "Executable address width, buffer layout, and name-plus-NUL checks for local reverse results.",
+    "trust": "Raw caller memory, actual writes and local file effects.",
+    "remaining": "Static synthetic hosts hits only; no DNS, positive PIE, or useful miss fallback."
+  },
+  {
+    "symbols": [
       "__unmapself"
     ],
     "classification": "unverified",
@@ -7758,6 +7801,8 @@
       "stdio::streams::wide_streams::read_failure",
       "stdio::streams::wide_streams::decoder_width",
       "stdio::streams::wide_streams::consumed_cache",
+      "stdio::streams::wide_streams::cache_window",
+      "stdio::streams::wide_streams::cache_commit",
       "stdio::streams::wide_streams::push_room",
       "mb::multibyte::feed",
       "mb::multibyte::continuation",
@@ -7765,7 +7810,7 @@
       "mb::multibyte::unpack",
       "mb::multibyte::unit"
     ],
-    "property": "Active wide routing, malformed-continuation pushback and partial EOF flags, verified shared decoder.",
+    "property": "Active wide routing, malformed-continuation pushback and partial EOF flags, verified shared decoder, and checked four-byte staging and exact cache cursor update after accepted width.",
     "trust": "Live owned FILE and C buffers, current-thread lock discipline for unlocked aliases, actual syscalls and descriptor effects.",
     "remaining": "Prove physical FILE/FFI refinement and asynchronous behavior. Eight bytes pushback, C/C.UTF-8; undefined mixed byte/wide use is not parity."
   },

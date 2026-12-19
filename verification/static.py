@@ -37,7 +37,7 @@ units = {
     "avl": (6, {"": "side depth balanced node_height local_rotation rotate_plan"}),
     "search": (14, {"": "index threshold checked_span slots hash_step probe_step queue_plan action_insert"}),
     "fsstat": (5, {"": "convert error legacy_flags modern_path legacy_kernel"}),
-    "netdb": (24, {"": "decimal count allocation_size next_slot copyable release_count family_size host_error_code", "local": "chunk_end line_slot transport reverse_space reverse_run reverse_spans reverse_service_spans reverse_port reverse_port_start", "service": "buffer fits swap port_next open_name_errno space at_token has_name", "hostent": "layout placements translate"}),
+    "netdb": (24, {"": "decimal count allocation_size next_slot copyable release_count family_size host_error_code", "local": "chunk_end line_slot transport reverse_space reverse_run reverse_spans reverse_service_spans reverse_port reverse_port_start", "service": "buffer fits swap port_next open_name_errno space at_token has_name", "hostent": "forward_route layout placements translate reverse_width reverse_layout reverse_name_fits"}),
     "termios": (15, {"": "errno_from speed_get patch speed_set raw_flags attr_req pty_open_error digit name_copy child_message"}),
     "scale": (22, {"": "narrow plan classify80 packed sign80 copy_sign80 encode_scale80 prefix_bounds plan32 scale32_word quiet32 quiet64 quiet80"}),
     "log": (6, {"": "domain near reduce"}),
@@ -187,7 +187,7 @@ units = {
         "stdio::wide_print::wide_positional": "position_slot position_mode position_type_admits",
         "streams::perror": "first next sep",
         "streams::err": "next_action signal_prefix signal_errno",
-        "streams::wide_streams": "choose_orientation public_orientation push_room encode_count read_failure decoder_width consumed_cache chunk_room",
+        "streams::wide_streams": "choose_orientation public_orientation push_room encode_count read_failure decoder_width consumed_cache cache_window cache_commit chunk_room",
         "stdio::wide_print": "wide_byte wide_flag buffer_result rejected_pointer adjusted_count encoded_length takes_wchar extended_form",
         "streams::cookie": "exit_write_tail count_valid close_result",
         "streams::stdio_ext": "external_default remaining read_allowed write_allowed is_active borrowed_window consume_window newline_span line_result",
@@ -212,7 +212,7 @@ units = {
     }),
     "posix": (36, {"posix": "normalize_stat",
         "checks": ("rename_plan same_directory raw_errno error_raw stat_route statx_legacy statx_device statx_mask sleep_route readlink_len readlink_result "
-                   "micros nanos_from_micros normal_ns current_times valid_or_special subsecond remainder previous_alarm utc_result bounded_field materialize timex_route"),
+                   "micros nanos_from_micros normal_ns current_times valid_or_special subsecond remainder previous_alarm utc_result bounded_field materialize timex_route adjtime_plan adjtime_split"),
     }),
     "wintparse": (28, {"scanner": "space decode prefix sign_bits scan", "":"space to_byte skip finish convert wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax"}),
     "intparse": (38, {

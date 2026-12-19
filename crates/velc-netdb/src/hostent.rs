@@ -1,5 +1,5 @@
 //! Hidden hostent packing for explicitly bounded numeric/local lookup.
-//! This is not a public legacy resolver and has no DNS backend.
+//! Reverse legacy packing also shares the local resolver; no DNS backend.
 use super::{Addr, FAIL, INET, INET6, NODATA, NONAME, address, bytes, local};
 use core::{
     arch::global_asm,
@@ -22,7 +22,9 @@ struct Hostent {
     addresses: *mut *mut c_char,
 }
 const _: () = assert!(
-    size_of::<Hostent>() == 32
+    INET == 2
+        && INET6 == 10
+        && size_of::<Hostent>() == 32
         && align_of::<Hostent>() == 8
         && core::mem::offset_of!(Hostent, family) == 16
         && core::mem::offset_of!(Hostent, width) == 20
@@ -38,6 +40,22 @@ struct Layout {
     alias: Option<usize>,
     used: usize,
     admitted: usize,
+}
+
+// Entry-selected family is also the family sent to the lookup, not just
+// the width used to write the answer.
+#[inline(always)]
+fn forward_route(v4_entry: bool, requested: i32) -> (r: Option<(i32, usize)>)
+    ensures
+        v4_entry ==> r == Some((2i32, 4usize)),
+        !v4_entry && requested == 2i32 ==> r == Some((2i32, 4usize)),
+        !v4_entry && requested == 10i32 ==> r == Some((10i32, 16usize)),
+        !v4_entry && requested != 2i32 && requested != 10i32 ==> r.is_none(),
+{
+    let selected = if v4_entry { 2i32 } else { requested };
+    if selected == 2i32 { Some((selected, 4)) }
+    else if selected == 10i32 { Some((selected, 16)) }
+    else { None }
 }
 
 spec fn rounded_padding(addr: usize)->int { (8-(addr as int%8))%8 }
@@ -118,10 +136,16 @@ fn translate(e:i32,errno:i32)->(out:(i32,i32))
 }
 }
 
+#[derive(Clone, Copy)]
+enum Source {
+    Explicit(*const c_char),
+    Local,
+}
+
 unsafe fn lookup(
     text: &[u8],
     family: i32,
-    source: *const c_char,
+    source: Source,
     addrs: &mut [Addr; 48],
     canon: &mut [u8; 255],
 ) -> Result<(usize, usize), i32> {
@@ -136,14 +160,18 @@ unsafe fn lookup(
                 .copy_from_slice(text);
             Ok((1, text.len()))
         }
-        Err(FAIL) if !source.is_null() => local::hosts_from(
-            unsafe { CStr::from_ptr(source) },
-            text,
-            family,
-            0,
-            addrs,
-            canon,
-        ),
+        Err(FAIL) => match source {
+            Source::Local => local::hosts(text, family, 0, addrs, canon),
+            Source::Explicit(path) if !path.is_null() => local::hosts_from(
+                unsafe { CStr::from_ptr(path) },
+                text,
+                family,
+                0,
+                addrs,
+                canon,
+            ),
+            Source::Explicit(_) => Err(FAIL),
+        },
         Err(e) => Err(e),
     }
 }
@@ -171,14 +199,109 @@ unsafe extern "C" fn __velc_hostent_local(
     error: *mut i32,
     source: *const c_char,
 ) -> i32 {
+    unsafe {
+        forward(
+            false,
+            name,
+            family,
+            ForwardOutput {
+                h,
+                buf,
+                cap,
+                result,
+                error,
+            },
+            Source::Explicit(source),
+        )
+    }
+}
+
+/// C caller must supply a live NUL-terminated name and valid disjoint outputs.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn gethostbyname_r(
+    name: *const c_char,
+    h: *mut Hostent,
+    buf: *mut u8,
+    cap: usize,
+    result: *mut *mut Hostent,
+    error: *mut i32,
+) -> i32 {
+    unsafe {
+        forward(
+            true,
+            name,
+            INET,
+            ForwardOutput {
+                h,
+                buf,
+                cap,
+                result,
+                error,
+            },
+            Source::Local,
+        )
+    }
+}
+
+/// As above. Only AF_INET and AF_INET6 are admitted.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn gethostbyname2_r(
+    name: *const c_char,
+    family: i32,
+    h: *mut Hostent,
+    buf: *mut u8,
+    cap: usize,
+    result: *mut *mut Hostent,
+    error: *mut i32,
+) -> i32 {
+    unsafe {
+        forward(
+            false,
+            name,
+            family,
+            ForwardOutput {
+                h,
+                buf,
+                cap,
+                result,
+                error,
+            },
+            Source::Local,
+        )
+    }
+}
+
+struct ForwardOutput {
+    h: *mut Hostent,
+    buf: *mut u8,
+    cap: usize,
+    result: *mut *mut Hostent,
+    error: *mut i32,
+}
+
+unsafe fn forward(
+    v4_entry: bool,
+    name: *const c_char,
+    requested: i32,
+    output: ForwardOutput,
+    source: Source,
+) -> i32 {
+    let ForwardOutput {
+        h,
+        buf,
+        cap,
+        result,
+        error,
+    } = output;
     unsafe { result.write(ptr::null_mut()) };
+    let Some((family, width)) = forward_route(v4_entry, requested) else {
+        let (ret, host_errno) = translate(FAIL, 0);
+        unsafe { error.write(host_errno) };
+        return ret;
+    };
     let mut addrs = [Addr::empty(family); 48];
     let mut canon = [0u8; 255];
-    let width = if family == INET6 { 16 } else { 4 };
     let run = || -> Result<_, i32> {
-        if !matches!(family, INET | INET6) {
-            return Err(FAIL);
-        }
         if name.is_null() {
             return Err(NONAME);
         }
@@ -254,6 +377,130 @@ unsafe extern "C" fn __velc_hostent_local(
             addresses: list,
         });
         result.write(h);
+    }
+    0
+}
+
+verus! {
+#[inline(always)]
+fn reverse_width(family: i32, len: u32) -> (w: usize)
+    ensures w == if family == 2 && len == 4 {4usize}
+        else if family == 10 && len == 16 {16usize} else {0usize},
+{
+    // Linux AF_INET / AF_INET6; keep the ABI values in this verified helper.
+    if family == 2 && len == 4 { 4 }
+    else if family == 10 && len == 16 { 16 }
+    else { 0 }
+}
+
+#[inline(always)]
+fn reverse_layout(addr: usize, cap: usize, width: usize)
+    -> (r: Option<(usize, usize, usize, usize)>)
+    requires width == 4 || width == 16,
+    ensures
+        r.is_some() == (cap as int > rounded_padding(addr) + 32 + width as int),
+        r.is_some() ==> r.unwrap().0 as int == rounded_padding(addr)
+            && r.unwrap().0 < 8 && (addr as int + r.unwrap().0 as int) % 8 == 0
+            && r.unwrap().1 as int == r.unwrap().0 as int + 16
+            && r.unwrap().2 as int == r.unwrap().1 as int + 16
+            && r.unwrap().3 as int == r.unwrap().2 as int + width as int
+            && r.unwrap().3 < cap,
+{
+    let rem = addr % 8;
+    let addr_list = if rem == 0 { 0 } else { 8 - rem };
+    let aliases = addr_list + 16;
+    let data = aliases + 16;
+    let name = data + width;
+    if cap <= name { None } else { Some((addr_list, aliases, data, name)) }
+}
+
+#[inline(always)]
+fn reverse_name_fits(name: usize, cap: usize, bytes: usize) -> (r: bool)
+    requires name < cap,
+    ensures r == ((name as int) + (bytes as int) < (cap as int)),
+{
+    bytes < cap - name
+}
+}
+
+// # Safety
+// Valid non-overlapping caller objects for the two output integers/pointers,
+// Hostent record and supplied byte extent. The address is readable for the
+// admitted AF_INET/AF_INET6 width. Raw C pointer validity and pointer writes
+// are not proved by the value-layout helpers.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn gethostbyaddr_r(
+    ip: *const u8,
+    len: u32,
+    family: i32,
+    h: *mut Hostent,
+    buf: *mut u8,
+    cap: usize,
+    res: *mut *mut Hostent,
+    err: *mut i32,
+) -> i32 {
+    const NO_RECOVERY: i32 = 3;
+    const EINVAL: i32 = 22;
+    const ERANGE: i32 = 34;
+    const EBADMSG: i32 = 74;
+
+    unsafe { res.write(ptr::null_mut()) };
+    let width = reverse_width(family, len);
+    if width == 0 {
+        unsafe { err.write(NO_RECOVERY) };
+        return EINVAL;
+    }
+    // The pin snapshots valid-width IP bytes before the strict buffer gate.
+    // Reuse that snapshot for the later address payload (input is immutable
+    // for the call); neither the caller buffer nor hostent is written yet.
+    let mut target = Addr::empty(family);
+    unsafe { ptr::copy_nonoverlapping(ip, target.s.as_mut_ptr(), width) };
+    let Some((addr_list, aliases, data, name_offset)) = reverse_layout(buf.addr(), cap, width)
+    else {
+        return ERANGE;
+    };
+    let (address, name, addr_list, aliases) = unsafe {
+        (
+            buf.add(data),
+            buf.add(name_offset),
+            buf.add(addr_list).cast::<*mut c_char>(),
+            buf.add(aliases).cast::<*mut c_char>(),
+        )
+    };
+    unsafe {
+        ptr::addr_of_mut!((*h).addresses).write(addr_list);
+        ptr::addr_of_mut!((*h).aliases).write(aliases);
+        addr_list.write(address.cast());
+        ptr::copy_nonoverlapping(target.s.as_ptr(), address, width);
+        addr_list.add(1).write(ptr::null_mut());
+        aliases.write(name.cast());
+        aliases.add(1).write(ptr::null_mut());
+    }
+    let mut canonical = [0u8; 255];
+    let bytes = match local::reverse_host(target, &mut canonical) {
+        Ok(Some(bytes)) => bytes,
+        Ok(None) => {
+            // Deliberately keep the existing local-only miss policy until
+            // the resolver's private numeric fallback has a separate test.
+            unsafe { err.write(NO_RECOVERY) };
+            return EBADMSG;
+        }
+        Err(_) => {
+            let e = unsafe { __errno_location().read() };
+            unsafe { err.write(NO_RECOVERY) };
+            return e;
+        }
+    };
+    if !reverse_name_fits(name_offset, cap, bytes) {
+        return ERANGE;
+    }
+    unsafe {
+        ptr::copy_nonoverlapping(canonical.as_ptr(), name, bytes);
+        name.add(bytes).write(0);
+        ptr::addr_of_mut!((*h).family).write(family);
+        ptr::addr_of_mut!((*h).width).write(width as i32);
+        ptr::addr_of_mut!((*h).name).write(name.cast());
+        res.write(h);
     }
     0
 }

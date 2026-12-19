@@ -1,0 +1,15 @@
+{
+  "commit": "18e28496adee3d84fefdda6efcb9c5b8996a2398",
+  "files": {
+    "src/common/path.c": "abef95abe2bccd267bb3008d538f0cdc943a120c1ea215eb846cde50ab8bafcb",
+    "src/common/print.c": "efb1ccda4d9de7c83528838eb60357b6e4cf82da14dfaf79c3b68ea866da55d7",
+    "src/common/test.h": "ed618763ddd503dc076f103c4d03c6f03229900f78b7282cf03feb104b58f85d",
+    "src/regression/iswspace-null.c": "395499f85e544ab96cda42150570e29b9613742d10e7ecb8ef371180410df27c",
+    "src/regression/lrand48-signextend.c": "a1993bc320e305adacd15254877523ea5e4a6f5ca246d58882d21da4fde69672",
+    "src/regression/mkdtemp-failure.c": "20e562982d0d4caf954210386fe96256518c25795e09e84190fd6e82e8f813cc",
+    "src/regression/mkstemp-failure.c": "eb09ebd997d4c4d073a28974f4b5ad09fefc00b2852328452b8c272ea80daf31",
+    "src/regression/strverscmp.c": "0f53fe7d16647f7a5c7469f766ac5405f1200b52a3f496c71c88d77b651ad435",
+    "src/regression/uselocale-0.c": "c3e85759a9966376f1963692f99dbfbb236e4dc4841d4113c14cdc98f7fe65d0",
+    "src/regression/wcsstr-false-negative.c": "83eb48996028964b8d5022e41facc27878f16dee747c77b61e4a3ff0d3184090"
+  }
+}

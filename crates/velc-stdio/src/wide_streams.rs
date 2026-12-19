@@ -47,6 +47,39 @@ fn consumed_cache(pushed:usize,n:usize)->(r:(usize,usize))
     ensures r.0<=pushed,r.1<=n,r.0+n==pushed+r.1,
        r.1==if n>pushed{n-pushed}else{0}
 {if n<=pushed{(pushed-n,0)}else{(0,n-pushed)}}
+// The caller owns the FILE lock and supplies the live buffer cursors.
+// This only checks the value projection, not the validity of raw storage.
+#[inline(always)]
+fn cache_window(pushed:usize,at:usize,end:usize)->(r:(usize,usize,usize))
+    requires at<=end
+    ensures
+        r.0==if pushed<=4 {pushed}else{4usize},
+        r.1==if end-at<=4-r.0 {end-at}else{4-r.0},
+        r.2==r.0+r.1,
+        r.0<=pushed && r.1<=end-at && r.2<=4,
+{
+    let prefix=pushed.min(4);
+    let raw=(end-at).min(4-prefix);
+    (prefix,raw,prefix+raw)
+}
+#[inline(always)]
+fn cache_commit(code:usize,window:usize,pushed:usize,at:usize,_end:usize)
+    ->(r:Option<(usize,usize)>)
+    requires at<=_end, window<=4, window as int<=pushed as int+(_end-at)
+    ensures
+        r.is_some()==(window>0 && code<=4 && code<=window),
+        r.is_some() ==> {
+            let width=if code==0 {1usize}else{code};
+            let consumed=if width<=pushed {pushed-width}else{0};
+            let raw=if width<=pushed {0}else{width-pushed};
+            let (left,next)=r.unwrap();
+            left==consumed && next as int==at as int+raw && at<=next<=_end
+        },
+{
+    let width=decoder_width(code,window)?;
+    let (left,raw)=consumed_cache(pushed,width);
+    Some((left,at+raw))
+}
 fn chunk_room(used:usize,n:usize,cap:usize)->(r:bool)
     ensures r==(used as int+n<=cap)
 {used<=cap&&n<=cap-used}
@@ -111,7 +144,7 @@ fn read_cache(f: &File, utf: bool) -> Option<i32> {
         return None;
     }
     let mut buf = [0u8; 4];
-    let prefix = (*used).min(buf.len());
+    let (prefix, raw_count, n) = cache_window(*used, b.read_at, b.read_end);
     for (dst, src) in buf
         .iter_mut()
         .zip(back.get(UNGET - *used..)?.iter())
@@ -119,11 +152,15 @@ fn read_cache(f: &File, utf: bool) -> Option<i32> {
     {
         *dst = *src;
     }
-    let n = (b.read_end - b.read_at).min(buf.len() - prefix);
-    if n != 0 {
-        unsafe { ptr::copy_nonoverlapping(b.data.add(b.read_at), buf.as_mut_ptr().add(prefix), n) };
+    if raw_count != 0 {
+        unsafe {
+            ptr::copy_nonoverlapping(
+                b.data.add(b.read_at),
+                buf.as_mut_ptr().add(prefix),
+                raw_count,
+            )
+        };
     }
-    let n = prefix + n;
     if n == 0 {
         return None;
     }
@@ -134,10 +171,9 @@ fn read_cache(f: &File, utf: bool) -> Option<i32> {
         // window; a successful bytewise continuation does not clear errno.
         errno(EILSEQ);
     }
-    let width = decoder_width(status, n)?;
-    let (left, raw) = consumed_cache(*used, width);
+    let (left, next) = cache_commit(status, n, *used, b.read_at, b.read_end)?;
     *used = left;
-    b.read_at += raw;
+    b.read_at = next;
     Some(wc)
 }
 fn get(f: &File, utf: bool) -> u32 {

@@ -720,7 +720,7 @@ def record():
     upstream_summary={}
     for name in ("velc","sse2","avx2"):
         upstream_summary[name]={}
-        for suite,count in (("core",4),("expanded",29),("functions",96)):
+        for suite,count in (("core",4),("expanded",29),("functions",96),("regression-values",14)):
             root=targets/"tests"/("upstream-"+name)
             filename=Path((root/(suite+".latest")).read_text().strip())
             subprocess.run([sys.executable, "tests/upstream/check.py", "--suite", suite,
@@ -732,6 +732,12 @@ def record():
                         name+" upstream used different "+artifact)
             upstream_summary[name][suite]={"passed":count,"upstream_commit":report["upstream_commit"],
                  "reference_sha256":report["baseline_sha256"],"case_ids":sorted(report["cases"])}
+    for name in ("velc", "sse2", "avx2"):
+        require(log.count(f"PASS upstream strict regression-values {name}") == 1,
+                name + " actual fixed-value regression recipe")
+    require(log.count("PASS native wide cache: 2496 guarded prior records, 74 retained pinned errno differences") == 1
+            and log.count("PASS wide cache commit: retained-cursor mutant rejected at exact advance postcondition, no object") == 1,
+            "native wide FILE bounded cursor and live verifier mutation")
     save(out/"upstream.json",upstream_summary)
     gaps = json.loads((Path((targets / "velc/latest-audit").read_text().strip()) / "gaps.json").read_text())
     public = {}

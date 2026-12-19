@@ -62,6 +62,11 @@ struct netent { char *n_name; char **n_aliases; int n_addrtype; uint32_t n_net; 
 void sethostent(int);
 void endhostent(void);
 struct hostent *gethostent(void);
+#if defined(_GNU_SOURCE) || defined(_BSD_SOURCE)
+int gethostbyname_r(const char *, struct hostent *, char *, size_t, struct hostent **, int *);
+int gethostbyname2_r(const char *, int, struct hostent *, char *, size_t, struct hostent **, int *);
+int gethostbyaddr_r(const void *, socklen_t, int, struct hostent *, char *, size_t, struct hostent **, int *);
+#endif
 void setnetent(int);
 void endnetent(void);
 struct netent *getnetent(void);

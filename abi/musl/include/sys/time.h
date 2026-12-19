@@ -13,6 +13,7 @@ int setitimer(int, const struct itimerval *__restrict, struct itimerval *__restr
 int gettimeofday(struct timeval *__restrict, void *__restrict);
 int utimes(const char *, const struct timeval [2]);
 #ifdef __VELC_EXT
+int adjtime(const struct timeval *, struct timeval *);
 int futimes(int, const struct timeval [2]);
 int lutimes(const char *, const struct timeval [2]);
 #endif

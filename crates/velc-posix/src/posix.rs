@@ -446,6 +446,55 @@ pub unsafe extern "C" fn adjtimex(tx: *mut c_void) -> c_int {
     ret(raw_clock_adjtime(checks::CLOCK_REALTIME, tx)) as c_int
 }
 
+// LP64 Linux timex wire image. Only modes and offset are interpreted here;
+// the remaining signed-long sequence is zero on entry and not read back.
+#[repr(C)]
+struct AdjtimeWire {
+    modes: u32,
+    reserved_align: u32,
+    offset: i64,
+    rest: [u64; 24],
+}
+const _: () = assert!(size_of::<AdjtimeWire>() == 208);
+const _: () = assert!(align_of::<AdjtimeWire>() == 8);
+const _: () = assert!(offset_of!(AdjtimeWire, modes) == 0);
+const _: () = assert!(offset_of!(AdjtimeWire, offset) == 8);
+
+/// # Safety
+/// Non-null arguments designate readable/writable LP64 timeval records
+/// respectively. The caller must be authorized to request a non-null update;
+/// the kernel controls clock effects, permissions, and returned offsets.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn adjtime(input: *const Timeval, output: *mut Timeval) -> c_int {
+    let query = input.is_null();
+    let (sec, usec) = if query {
+        (0, 0)
+    } else {
+        unsafe { ((*input).sec, (*input).usec) }
+    };
+    let Some((modes, offset)) = checks::adjtime_plan(query, sec, usec) else {
+        return errno(checks::EINVAL) as c_int;
+    };
+    let mut tx = AdjtimeWire {
+        modes,
+        reserved_align: 0,
+        offset,
+        rest: [0; 24],
+    };
+    let result = ret(raw_clock_adjtime(
+        checks::CLOCK_REALTIME,
+        (&raw mut tx).cast(),
+    ));
+    if result < 0 {
+        return -1;
+    }
+    if !output.is_null() {
+        let (sec, usec) = checks::adjtime_split(tx.offset);
+        unsafe { output.write(Timeval { sec, usec }) };
+    }
+    0
+}
+
 #[inline(always)]
 fn raw_cgt(clock: c_int, out: *mut Timespec) -> usize {
     let r = sys4(228, clock as usize, out as usize, 0, 0);

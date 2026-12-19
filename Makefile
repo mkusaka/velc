@@ -40,6 +40,8 @@ standalone: build fallback
 	bash tests/syncfs/sdk.sh
 	bash tests/s92r-linux/check.sh target/velc
 	bash tests/s92r-timex/check.sh target/velc
+	bash tests/adjtime-next/check.sh target/velc
+	bash tests/stdio-wide-cache/check.sh target/velc
 	source tools/env.sh; bash tests/s92r-cookie/check.sh target/velc "$$MUSL_PREFIX"
 	bash tests/s92r-unmap/check.sh target/velc
 	bash tests/crypt-legacy/check.sh target/velc
@@ -57,7 +59,9 @@ differential: build fallback
 negatives:
 	bash tests/s92r-linux/negative.sh
 	bash tests/s92r-timex/negative.sh
+	bash tests/adjtime-next/negative.sh
 	bash tests/s92r-cookie/pending-negative.sh
+	bash tests/stdio-wide-cache/negative.sh
 	bash tests/crypt-legacy/sha256-negative.sh
 	bash tests/crypt-legacy/md5-sha512-negative.sh
 	bash tests/strtod/lexical-origin-ordinal-negative.sh
@@ -540,6 +544,11 @@ resolver-names-parity: build
 	bash tests/collation-entry/negative.sh
 	bash tests/hostent-local/check.sh target/velc
 	bash tests/hostent-local/negative.sh
+	source tools/env.sh; bash tests/s93r-reverse-hostent/check.sh target/velc "$$MUSL_PREFIX/lib"
+	bash tests/s93r-reverse-hostent/negative.sh
+	bash tests/s93r-forward-hostent/check.sh target/velc
+	bash tests/s93r-forward-hostent/sdk.sh
+	bash tests/s93r-forward-hostent/negative.sh
 	bash tests/netdb-reference-empty/check.sh target/velc
 	bash tests/ulimit-own/check.sh target/velc
 	bash tests/ulimit-own/negative.sh
@@ -656,7 +665,7 @@ thread-tests: build
 	./tests/thread/check.sh target/avx2
 upstream: build libc-test-source
 	python3 tests/upstream/check.py --self-test
-	source tools/env.sh; for mode in velc sse2 avx2; do 	  out="target/tests/upstream-$$mode"; mkdir -p "$$out"; 	  for suite in core expanded functions; do 	    dir=$$(mktemp -d "$$out/$$suite.XXXXXXXX"); rmdir "$$dir"; 	    python3 tests/upstream/check.py --suite "$$suite" --src "$$VELC_REFS/libc-test" --musl "$$MUSL_PREFIX" --candidate "target/$$mode" --out "$$dir"; 	    printf '%s\n' "$$dir/report.json" > "$$out/$$suite.latest"; 	    echo "PASS upstream strict $$suite $$mode"; 	  done; 	done
+	source tools/env.sh; for mode in velc sse2 avx2; do 	  out="target/tests/upstream-$$mode"; mkdir -p "$$out"; 	  for suite in core expanded functions regression-values; do 	    dir=$$(mktemp -d "$$out/$$suite.XXXXXXXX"); rmdir "$$dir"; 	    python3 tests/upstream/check.py --suite "$$suite" --src "$$VELC_REFS/libc-test" --musl "$$MUSL_PREFIX" --candidate "target/$$mode" --out "$$dir"; 	    printf '%s\n' "$$dir/report.json" > "$$out/$$suite.latest"; 	    echo "PASS upstream strict $$suite $$mode"; 	  done; 	done
 
 .PHONY: busybox-wide-report busybox-wide-strict
 # Diagnostic is intentionally not a claim that 115 applets can run.
