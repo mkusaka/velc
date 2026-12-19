@@ -81,12 +81,16 @@ int main(void){
  }
  K(munmap(b,4096)==0);
  K(pthread_create(&t,0,worker,0)==0 && party(a,0)==0 && pthread_join(t,&ret)==0 && ret==0);
- K(a->serial_first==ROUNDS && a->serial_second==ROUNDS && pthread_barrier_destroy(&a->b)==0);
  for(int i=0;i<CROSSES;i++){
   int r=pthread_barrier_wait(a->cross+i);
   K((r==0 || r==PTHREAD_BARRIER_SERIAL_THREAD) && pthread_barrier_destroy(a->cross+i)==0);
  }
  int status;
- K(waitpid(child,&status,0)==child && status==0 && munmap(a,4096)==0);
+ K(waitpid(child,&status,0)==child && status==0);
+ // The last pthread_barrier_wait can release its peers before the child
+ // records its serial return. Reap that participant before the totals.
+ K(a->serial_first==ROUNDS && a->serial_second==ROUNDS);
+ K(pthread_barrier_destroy(&a->b)==0);
+ K(munmap(a,4096)==0);
  puts("private contention, shared different VAs, visibility/reuse, serial participant and destroy"); return 71;
 }

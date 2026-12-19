@@ -5326,7 +5326,7 @@
     "sha256": "758d1784b9741260aa504e6521a2db91b23fad28490ed683d8ff6e1f01e257e3"
   },
   "tests/pshared-barrier/smoke.c": {
-    "sha256": "bae0da4e361f7d37fb5a0a607304a7ad99acf5381e3cda98e4af69073b735c4f"
+    "sha256": "bce72c56fcccdf06226834c11eb06d8b35ab7dd16e72d07e5cc0dafde08a9770"
   },
   "tests/psignal/check.sh": {
     "sha256": "0226eb03977e1d358668eb0720091d82a4ec57f6e0cd109ee4e0fab50f385e96"
@@ -5350,7 +5350,7 @@
     "sha256": "c1914bbc96900848c14056da93ad27c0035b0a474c9c62dd543b678f23c7d14c"
   },
   "tests/pthread-paired/sources.sha256": {
-    "sha256": "8b9022510c2f0b6b930a44debbdc78f4967d5af40d8c29a74472b82dd6737ba1"
+    "sha256": "ab243ee8859783dc2e066a551c3265e72d500fc662e91cd43e77e1a072cdc80c"
   },
   "tests/pthread-reference-disposition/README.md": {
     "sha256": "cf59f23b6e7181a1010eeeb5d564ed2d1e78c12bf2057495ec3665b3cc8e91cc"
