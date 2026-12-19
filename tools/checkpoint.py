@@ -58,6 +58,65 @@ def checked_static_streams(directory):
         outcomes[module] = actual
     return outcomes
 
+LINUX_PREV = 'source tools/env.sh; tests/diff/run.sh "$MUSL_SO" target/avx2/libvelc.so target/tests/diff-avx2'
+LINUX_GATE = "bash tests/s92r-linux/negative.sh"
+LINUX_NEXT = "bash tests/s92r-timex/negative.sh"
+LINUX_PASS = "PASS Linux prctl syscall selector and both LP64 width mutations rejected without object"
+LINUX_CASES = (
+    ("prctl", 26, "[157usize, option as usize, a, b, c, d]", "[156, option as usize, a, b, c, d]"),
+    ("arch_prctl", 33, "[158usize, option as usize, arg]", "[158, option as usize, (arg as u32) as usize]"),
+    ("personality", 40, "[135usize, persona]", "[135, (persona as u32) as usize]"),
+)
+LINUX_SUMMARY = "verification results:: 48 verified, 1 errors"
+LINUX_POST = "error: postcondition not satisfied"
+LINUX_ABORT = "error: aborting due to 1 previous error"
+
+
+def linux_negative_log_view(log):
+    """Return None on ambiguous/incorrect Linux gate transcript; never edit log."""
+    if LINUX_GATE not in log.splitlines():
+        return log
+    rows = log.splitlines(keepends=True)
+    def one(line):
+        ids = [i for i, row in enumerate(rows) if row == line + "\n"]
+        if len(ids) != 1:
+            raise ValueError("missing or duplicate Linux gate boundary")
+        return ids[0]
+
+    try:
+        prev, gate, next_, passed = map(one, (LINUX_PREV, LINUX_GATE, LINUX_NEXT, LINUX_PASS))
+        starts = [one(f"mutation={tag} exit=1 object=absent") for tag, _, _, _ in LINUX_CASES]
+        if not (prev < gate and gate+1 == starts[0] < starts[1] < starts[2] < passed == next_-1):
+            return None
+        if [x.strip() for x in rows[gate+1:next_] if x.startswith("mutation=")] != [
+                f"mutation={tag} exit=1 object=absent" for tag, _, _, _ in LINUX_CASES]:
+            return None
+        remove = set()
+        directories = set()
+        for (tag, line, spec, mutant), low, high in zip(LINUX_CASES, starts, starts[1:] + [passed]):
+            region = rows[low+1:high]
+            errors = [(i, x) for i,x in enumerate(region) if re.match(r"(?i)^error(?:\[[^]]+\])?:", x)]
+            if len(errors)!=2 or [x for _,x in errors] != [LINUX_POST+"\n",LINUX_ABORT+"\n"]:
+                return None
+            (p,_),(f,_) = errors
+            where = re.fullmatch(r" +--> (/[^\n]+/tmp\.[A-Za-z0-9]+)/" + tag +
+                                 rf"/checks\.rs:{line}:13\n", region[p+1])
+            if (not where or f<=p+6 or
+                    region[p+3] != f"{line} |     ensures r == {spec}\n" or
+                    not region[p+4].endswith(" failed this postcondition\n") or
+                    region[p+6] != f"{line+2} |     {mutant}\n" or
+                    region.count(LINUX_SUMMARY+"\n")!=1 or region[f-1]!=LINUX_SUMMARY+"\n" or
+                    any(x.strip() for x in region[f+1:])):
+                return None
+            directories.add(where[1])
+            remove.update((low+1+p,low+1+f))
+        if len(directories)!=1 or len(remove)!=6:
+            return None
+    except (ValueError, IndexError):
+        return None
+    return "".join(row for i,row in enumerate(rows) if i not in remove)
+
+
 def record():
     out = Path("evidence")
     out.mkdir(exist_ok=True)
@@ -86,7 +145,10 @@ def record():
         r"^error: postcondition not satisfied\n"
         r"(?=^bash tests/remap-file-pages/check\.sh target/velc$)")
     def diagnostic_failure(candidate):
-        sanitized, ignored = expected.subn("", candidate)
+        view = linux_negative_log_view(candidate)
+        if view is None:
+            return True
+        sanitized, ignored = expected.subn("", view)
         return ignored > 1 or diagnostic.search(sanitized) is not None
     expected_example = ("bash tests/vmlock-all/negative.sh\n"
                         "error: postcondition not satisfied\n"
@@ -100,6 +162,39 @@ def record():
                 expected_example + expected_example,
                 "error: postcondition not satisfied\n" + expected_example)),
             "tight intentional VM-lock diagnostic scope")
+    # Compiler-free synthetic check of the precise Linux transcript grammar.
+    synthetic = [LINUX_PREV, LINUX_GATE]
+    for tag, line, spec, mutant in LINUX_CASES:
+        synthetic += [f"mutation={tag} exit=1 object=absent", LINUX_POST,
+                      f"  --> /synthetic/tmp.fixtureOnly/{tag}/checks.rs:{line}:13",
+                      "   |", f"{line} |     ensures r == {spec}",
+                      "   |  ^ failed this postcondition", f"{line+1} | {{",
+                      f"{line+2} |     {mutant}", LINUX_SUMMARY, LINUX_ABORT, ""]
+    synthetic += [LINUX_PASS, LINUX_NEXT]
+    example = "\n".join(synthetic) + "\n"
+    expected_view = "".join(x for x in example.splitlines(keepends=True)
+                            if x not in {LINUX_POST+"\n", LINUX_ABORT+"\n"})
+    require(example.count(LINUX_POST+"\n") == example.count(LINUX_ABORT+"\n") == 3
+            and linux_negative_log_view(example) == expected_view
+            and not diagnostic_failure(example)
+            and not diagnostic_failure(example + expected_example)
+            and all(diagnostic_failure(x) for x in (
+                example+example,
+                example.replace(LINUX_PREV+"\n", "", 1),
+                example.replace(LINUX_NEXT, "wrong-next-recipe", 1),
+                example.replace("mutation=prctl exit=1 object=absent\n", "", 1),
+                example.replace("exit=1", "exit=0", 1),
+                example.replace("object=absent", "object=present", 1),
+                example.replace("checks.rs:26:13", "checks.rs:27:13", 1),
+                example.replace("checks.rs:26:13", "elsewhere.rs:26:13", 1),
+                example.replace(LINUX_SUMMARY, LINUX_SUMMARY+"\n"+LINUX_SUMMARY, 1),
+                example.replace(LINUX_POST+"\n", "", 1)+LINUX_POST+"\n",
+                example.replace(LINUX_POST, LINUX_POST+"\n"+LINUX_POST, 1),
+                "synthetic.c:4: error: synthetic GCC diagnostic\n"+example,
+                example+"error[E0308]: synthetic Rust diagnostic\n",
+                example.replace(LINUX_SUMMARY, "synthetic.c:4: error: synthetic GCC diagnostic\n"+LINUX_SUMMARY, 1),
+                example.replace(LINUX_SUMMARY, "error[E0308]: synthetic Rust diagnostic\n"+LINUX_SUMMARY, 1),
+            )), "tight intentional Linux diagnostic scope")
     require(not diagnostic_failure(log), "compiler error")
     summary = re.search(r"(\d+) tests run: (\d+) passed, 0 skipped", log)
     require(summary and summary.group(1) == summary.group(2), "nextest summary")
