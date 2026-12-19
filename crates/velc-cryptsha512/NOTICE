@@ -1,0 +1,6 @@
+Legacy private SHA-512 crypt implementation, based on musl v1.2.6
+src/crypt/crypt_sha512.c (commit 9fa28ece75d8a2191de7c5bb53bed224c5947417;
+file SHA256 7148156d195d9bef7eb57a1b2108439679a02372d0fac418004722513bd7b95c).
+The pinned file identifies its code as public domain and acknowledges the
+original SHA-crypt design. This is for old-format interoperability only,
+not a newly installed SDK declaration, dispatcher or security default.

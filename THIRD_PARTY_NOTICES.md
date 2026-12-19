@@ -99,3 +99,5 @@ The pathname expansion behavior in `crates/velc-glob` follows musl v1.2.6
 `src/regex/glob.c` (SHA-256 ceb34d24986c6eb39b8ee4f85c5f942559bdb6e0dcd1bcf3e6cff0bc57815fe9)
 and the public glob.h ABI, under the musl MIT notice above. The independent
 Rust traversal uses an explicit heap-backed stack rather than C recursion.
+
+- Legacy crypt compatibility (private static ABI only): notices in `crates/velc-cryptmd5/NOTICE.md`, `crates/velc-cryptsha256/NOTICE`, and `crates/velc-cryptsha512/NOTICE`.

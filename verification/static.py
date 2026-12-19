@@ -10,6 +10,9 @@ s = report["verification-results"]
 if report["verus"]["commit"] != "c2ee7483d80a0141c54b29955b53c1b4f8774bf6":
     raise SystemExit("unknown verifier version")
 units = {
+    "cryptmd5": (2, {"legacy": "padding_position encoded_positions"}),
+    "cryptsha256": (6, {"": "pad_plan schedule_indices rounds_plan key_count output_step salt_slot"}),
+    "cryptsha512": (3, {"": "padding_plan schedule_slots", "legacy": "explicit_rounds"}),
     "protocol": (8, {"": "take same find_id find_name plan"}),
     "posixmq": (8, {"": "number name_skip word open_args io_args error result"}),
     "makeshim": (2, {"":"index cap"}),

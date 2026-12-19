@@ -1,0 +1,6 @@
+Legacy private SHA-256 crypt implementation, based on musl v1.2.6
+src/crypt/crypt_sha256.c (commit 9fa28ece75d8a2191de7c5bb53bed224c5947417;
+file SHA256 26f3ae83a89a52640f3979df81eb50a431e75c83d5c18f1487325a39ee84fb73).
+The pinned file identifies its code as public domain and acknowledges the
+original SHA-crypt design. No new default or preference for this legacy
+interface is implied. It is not an installed SDK entry point.

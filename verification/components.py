@@ -121,6 +121,9 @@ STATIC = {
     "strftime": "strftime",
     "strptime": "strptime",
     "spawn": "spawn",
+    "cryptmd5": "cryptmd5",
+    "cryptsha256": "cryptsha256",
+    "cryptsha512": "cryptsha512",
 }
 RELEASE = {
     "velc": ("verification.json", "verified.o", "normal.o", "velc.o"),

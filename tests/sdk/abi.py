@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Independent LP64 header probe. Never link a host, musl or candidate libc."""
 import argparse
+import os
 import json
 from pathlib import Path
 import re
@@ -52,8 +53,16 @@ ELF_ONLY_FUNCTIONS |= {"__month_to_secs", "__year_to_secs"}  # Archive ABI only;
 ELF_ONLY_FUNCTIONS |= {"__mo_lookup", "__gettextdomain"}  # Separate reference archive implementation members.
 # Native Linux capability query, without a prototype in either pinned SDK.
 ELF_ONLY_FUNCTIONS.add("capget")
-# Exact pinned ELF names, deliberately not SDK declarations.
-ELF_ONLY_FUNCTIONS |= {"arch_prctl", "__unmapself"}
+# Private static ABI entry points have no public declaration and are not
+# dynamic exports. arch_prctl is different: it is a real dynamic ABI name,
+# but the pinned installed SDK exposes only its syscall-number macros.
+S92_STATIC_ELF_ONLY = frozenset({
+    "__crypt_md5", "__crypt_sha256", "__crypt_sha512", "__unmapself",
+})
+S92_DYNAMIC_ELF_ONLY = frozenset({"arch_prctl"})
+S92_DECLARED = frozenset({"prctl", "personality", "adjtimex", "clock_adjtime"})
+S92_ELF_ONLY = S92_STATIC_ELF_ONLY | S92_DYNAMIC_ELF_ONLY
+ELF_ONLY_FUNCTIONS |= S92_ELF_ONLY
 INTERNAL |= ELF_ONLY_FUNCTIONS
 
 WIDE_ALIASES = {n+"_l" for n in """iswalnum iswalpha iswblank iswcntrl iswctype iswdigit iswgraph iswlower iswprint iswpunct iswspace iswupper iswxdigit towctrans towlower towupper wctrans wctype wcscoll wcsxfrm""".split()}
@@ -168,6 +177,47 @@ def compile_source(include, code, *extra, cxx=False, expect_failure=False):
     elif result.returncode:
         raise ValueError("failed header compile: " + " ".join(cmd) + "\n" + result.stderr)
     return result.stdout
+
+
+def s92_sdk_scope(symbols, internal):
+    missing = (S92_ELF_ONLY | S92_DECLARED) - symbols
+    if missing:
+        raise ValueError("missing required S92 archive inventory: " + ", ".join(sorted(missing)))
+    exempted = S92_DECLARED & internal
+    if exempted:
+        raise ValueError("required S92 declaration misclassified as ELF-only: " + ", ".join(sorted(exempted)))
+
+
+def s92_no_declarations(include, imports, side):
+    # A callable name or exact-name macro is forbidden. A reference to a
+    # SYS_/__NR_ macro is not a public declaration and is left alone.
+    macros = "".join(f"#ifdef {name}\n#error unexpected public macro {name}\n#endif\n"
+                     for name in sorted(S92_ELF_ONLY))
+    original_imports = imports
+    cpp_headers = ("crypt.h", "pthread.h", "sys/prctl.h", "sys/syscall.h", "sys/personality.h", "sys/timex.h")
+    cpp_imports = "".join(f"#if __has_include(<{name}>)\n#include <{name}>\n#endif\n"
+                          for name in cpp_headers)
+    for cpp in (False, True):
+        imports = cpp_imports if cpp else original_imports
+        compile_source(include, imports + macros, "-fsyntax-only", cxx=cpp)
+        for name in sorted(S92_ELF_ONLY):
+            cmd = (["c++", "-std=c++17", "-nostdinc++", "-x", "c++"] if cpp else
+                   ["cc", "-std=c11", "-x", "c"]) + [
+                "-D_GNU_SOURCE", "-nostdinc", "-isystem", str(include), "-ffreestanding",
+                "-fno-builtin", "-Wall", "-Wextra", "-Werror", "-fsyntax-only",
+                "-fdiagnostics-color=never", "-"
+            ]
+            probe_line = (imports + macros).count("\n") + 1
+            probe = f"typedef __typeof__(&{name}) sdk_forbidden_t;\n"
+            run = subprocess.run(cmd, text=True, input=imports + macros + probe,
+                                 capture_output=True, env={**os.environ, "LC_ALL": "C"})
+            errors = [line for line in run.stderr.splitlines() if ": error:" in line]
+            if run.returncode != 1 or len(errors) != 1 or not re.match(
+                rf"<stdin>:{probe_line}:\d+: error: .*\b{re.escape(name)}\b.*(?:undeclared|not declared)",
+                errors[0],
+            ):
+                raise ValueError(f"{side}: unexpected result for forbidden SDK declaration {name}: "
+                                 + run.stderr)
 
 
 def declarations(include, reference, imports, names):
@@ -355,6 +405,9 @@ def main():
         for side, pp in (("musl", ref_pp), ("velc", native_pp)):
             if prototype.search(pp):
                 raise ValueError(side+" unexpectedly declares ELF-only function: "+name)
+    s92_sdk_scope(symbols, INTERNAL)
+    for side, include in (("musl", a.reference), ("velc", a.include)):
+        s92_no_declarations(include, imports, side)
     if not INTERNAL <= symbols:
         raise ValueError("review removed internal symbols")
     checked = declarations(a.include, a.reference, imports, symbols - INTERNAL)

@@ -7,6 +7,9 @@ mkdir -p "$out"
 unset VELC_OUT VELC_INCLUDE VELC_CC CPATH C_INCLUDE_PATH CPLUS_INCLUDE_PATH OBJC_INCLUDE_PATH
 python3 tests/sdk/abi.py abi/musl/include "$MUSL_PREFIX/include" abi/musl/static.txt "$out"
 python3 tests/sdk/required-constants-negative.py abi/musl/include "$MUSL_PREFIX/include"
+LC_ALL=C python3 tests/sdk/s92-scope-negative.py
+python3 tests/sdk/s92-elf-only.py "$MUSL_PREFIX/lib/libc.a" "$MUSL_SO" \
+    "$ROOT/target/velc/libvelc.a" "$ROOT/target/velc/libc.so"
 
 python3 - "$MUSL_SO" "$ROOT/target/velc/libc.so" <<'EOP'
 from pathlib import Path

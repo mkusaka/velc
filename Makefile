@@ -42,6 +42,7 @@ standalone: build fallback
 	bash tests/s92r-timex/check.sh target/velc
 	source tools/env.sh; bash tests/s92r-cookie/check.sh target/velc "$$MUSL_PREFIX"
 	bash tests/s92r-unmap/check.sh target/velc
+	bash tests/crypt-legacy/check.sh target/velc
 	./tests/freestanding.sh
 	./tests/freestanding.sh target/sse2
 	./tests/freestanding.sh target/avx2
@@ -57,6 +58,8 @@ negatives:
 	bash tests/s92r-linux/negative.sh
 	bash tests/s92r-timex/negative.sh
 	bash tests/s92r-cookie/pending-negative.sh
+	bash tests/crypt-legacy/sha256-negative.sh
+	bash tests/crypt-legacy/md5-sha512-negative.sh
 	bash tests/strtod/lexical-origin-ordinal-negative.sh
 	bash tests/open-arguments/negative.sh
 	bash tests/syncfs/negative.sh

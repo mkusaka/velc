@@ -51,3 +51,4 @@ __fini_array_end:
 
 /* Static-global retirement leaf, private to the owned interpreter. */
 .hidden __unmapself
+.hidden __crypt_md5,__crypt_sha256,__crypt_sha512

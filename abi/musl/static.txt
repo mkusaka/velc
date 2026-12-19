@@ -8,6 +8,9 @@ _IO_putc
 _IO_putc_unlocked
 ___environ
 __assert_fail
+__crypt_md5
+__crypt_sha256
+__crypt_sha512
 __ctype_b_loc
 __ctype_get_mb_cur_max
 __ctype_tolower_loc

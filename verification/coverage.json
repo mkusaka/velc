@@ -1,6 +1,50 @@
 [
   {
     "symbols": [
+      "__crypt_md5"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "cryptmd5::legacy::padding_position",
+      "cryptmd5::legacy::encoded_positions"
+    ],
+    "property": "The live digest chooses exact padding position and bounded fixed-width output fields and terminator.",
+    "trust": "Owned static C interop uses valid live pointers, bounded native adapters and caller output capacity. Cookie-free raw memory and complete arithmetic/digest computation are tested only on synthetic data.",
+    "remaining": "No whole-function theorem, cryptographic-security claim, new password scheme, or public SDK/DSO name. Verify concrete storage and full state sequencing if required."
+  },
+  {
+    "symbols": [
+      "__crypt_sha256"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "cryptsha256::pad_plan",
+      "cryptsha256::schedule_indices",
+      "cryptsha256::rounds_plan",
+      "cryptsha256::key_count",
+      "cryptsha256::salt_slot",
+      "cryptsha256::output_step"
+    ],
+    "property": "Live padding spill, bounded schedule indices, round selector, bounded key/salt counters, and output-step upper bound.",
+    "trust": "Owned static C interop uses valid live pointers, bounded native adapters and caller output capacity. Cookie-free raw memory and complete arithmetic/digest computation are tested only on synthetic data.",
+    "remaining": "No whole-function theorem, cryptographic-security claim, new password scheme, or public SDK/DSO name. Verify concrete storage and full state sequencing if required."
+  },
+  {
+    "symbols": [
+      "__crypt_sha512"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "cryptsha512::padding_plan",
+      "cryptsha512::schedule_slots",
+      "cryptsha512::legacy::explicit_rounds"
+    ],
+    "property": "Live padding position and spill, exact earlier schedule slots, and explicit rounds clamp/admission.",
+    "trust": "Owned static C interop uses valid live pointers, bounded native adapters and caller output capacity. Cookie-free raw memory and complete arithmetic/digest computation are tested only on synthetic data.",
+    "remaining": "No whole-function theorem, cryptographic-security claim, new password scheme, or public SDK/DSO name. Verify concrete storage and full state sequencing if required."
+  },
+  {
+    "symbols": [
       "prctl",
       "arch_prctl",
       "personality"
