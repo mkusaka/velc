@@ -125,7 +125,7 @@
     ],
     "config_values_sha256": "d5dcdd0ef007df50a7b866123051280ba44a684ff5c810f55695a1a94c4e5a26",
     "applet_table_sha256": "a6e123c5ccea0de106de496db2bdba59564be8e5ce0cbef540b7ab04cbbf4176",
-    "app_object_manifest_sha256": "0b8046a46b47e78c78c65f36ab86c636bd31cb2819415dd155f43137eacf9bd0",
+    "app_object_manifest_sha256": "d3f109c4df5fe5642482ad52e58aad9d2cc47234308fb9e7d4c0071a42927b62",
     "reference": {
       "status": 0,
       "unresolved": [],
@@ -137,8 +137,8 @@
       "status": 0,
       "unresolved": [],
       "crt_sha256": "d411fed643f45f533559cdab9ceda228c29236ed2db78de81ee42d4573aa6b43",
-      "archive_sha256": "a57dbce34d1e5b8db66f8eb6bec6e3fd56768d43465c80df714e4c44580bb87f",
-      "elf_sha256": "ab84cd60944a3836d919dd5441a6f2177c5ef2ded9397d21c02a0ea3b10b2812"
+      "archive_sha256": "e43d4092daa414bdde2d136c954e33300bf1a05e5781ddf4c12a5eaf9d5f26de",
+      "elf_sha256": "37effad3a40c0cb97ad819d4253def5e54268bbe583889f533037c91f7ebf6f7"
     },
     "negative_missing_runtime": true,
     "source_provenance": "built from pinned git archive"

@@ -27,15 +27,15 @@
     "velc_stdio": {
       "member": "stdio.o",
       "interpreter_object": "stdio.o",
-      "sha256": "6115a736a1ed0a2d9ad8f2084d13be6e4d5086b2c9ea6b8c4f62e0e87f5a7783",
-      "verus_units": 308,
+      "sha256": "bd633d826851e251b758c5be6aed8014570644a2aa98bc657086f6cebfecf9c1",
+      "verus_units": 312,
       "errors": 0
     },
     "velc_posix": {
       "member": "posix.o",
       "interpreter_object": "posix.o",
-      "sha256": "a7b1b4b1e77cd87476177a2dcfe92198baeba07aa586ae518dd18e8f1c108def",
-      "verus_units": 38,
+      "sha256": "7dba881eaa8dde0a08b3c63c89b90436722710f474114dad38e8536093d97174",
+      "verus_units": 40,
       "errors": 0
     },
     "velc_makeshim": {
@@ -160,8 +160,8 @@
     "velc_netdb": {
       "member": "netdb.o",
       "interpreter_object": "netdb.o",
-      "sha256": "5c116ea0e168a66486461c5cc1d8896009d7350669ecdcb60859c5fcbff60646",
-      "verus_units": 39,
+      "sha256": "f680c305671c3beec8562c7ac7792b016116d9f0cf5b1bda2c15691e55f3ce31",
+      "verus_units": 43,
       "errors": 0
     },
     "velc_protocol": {
@@ -314,8 +314,8 @@
     "velc_wait": {
       "member": "wait.o",
       "interpreter_object": "wait.o",
-      "sha256": "7cdd0933e2bb8105ab539f49f6765d8c044c51912e5dbc675393ebe7c79a0ece",
-      "verus_units": 46,
+      "sha256": "67486f5d7dcab7d41f7d079e32dae33bfb639470e871926057e8eeee1efc5d85",
+      "verus_units": 47,
       "errors": 0
     },
     "velc_thread_sync_extra": {
@@ -328,7 +328,7 @@
     "velc_sem": {
       "member": "sem.o",
       "interpreter_object": "sem.o",
-      "sha256": "3b45e11060253847538abdde4c5fe8c253f190f5e82ec8c3923decb7f266aabb",
+      "sha256": "cf70f7da2f17b45aad90e9e6bdf2d876f1bff4170e12f4663d930ab16e5b2e4a",
       "verus_units": 17,
       "errors": 0
     },
@@ -349,8 +349,8 @@
     "velc_thread_meta": {
       "member": "thread_meta.o",
       "interpreter_object": "thread_meta.o",
-      "sha256": "67d0703f334217a72fd7e3710d0e8144196783563b190bdd58293076aaced546",
-      "verus_units": 30,
+      "sha256": "f236267f3555b413dcc06c3dcb06c41f2def88081b5ab80e1876f8d73784b4e5",
+      "verus_units": 33,
       "errors": 0
     },
     "velc_event": {
@@ -868,13 +868,13 @@
       "member": null,
       "interpreter_object": "loader.o",
       "sha256": "7f2bb02168b9f24d88fc19f20b249504d05601d4e80cca320dabc0fc15d957a6",
-      "verus_units": 200,
+      "verus_units": 207,
       "errors": 0
     }
   },
   "counts": {
     "unverified": 202,
-    "checked-logic": 1369
+    "checked-logic": 1373
   },
   "entry_assembly_sha256": "d0c4fe3415191ecd4dd3425856877bf9bd1b69a8b1f2413bbe0bbb46899ad596",
   "hosted_primitive_dso_objects": [
@@ -1536,6 +1536,8 @@
         "velc_stdio::streams::wide_streams::read_failure",
         "velc_stdio::streams::wide_streams::decoder_width",
         "velc_stdio::streams::wide_streams::consumed_cache",
+        "velc_stdio::streams::wide_streams::cache_window",
+        "velc_stdio::streams::wide_streams::cache_commit",
         "velc_stdio::streams::wide_streams::push_room",
         "velc_mb::multibyte::feed",
         "velc_mb::multibyte::continuation",
@@ -1543,7 +1545,7 @@
         "velc_mb::multibyte::unpack",
         "velc_mb::multibyte::unit"
       ],
-      "property": "Active wide routing, malformed-continuation pushback and partial EOF flags, verified shared decoder.",
+      "property": "Active wide routing, malformed-continuation pushback and partial EOF flags, verified shared decoder, and checked four-byte staging and exact cache cursor update after accepted width.",
       "not_proved": "Live owned FILE and C buffers, current-thread lock discipline for unlocked aliases, actual syscalls and descriptor effects.",
       "next_proof": "Prove physical FILE/FFI refinement and asynchronous behavior. Eight bytes pushback, C/C.UTF-8; undefined mixed byte/wide use is not parity.",
       "entry_origin": {
@@ -5934,6 +5936,33 @@
         "anchor_crates": []
       }
     },
+    "adjtime": {
+      "surfaces": [
+        "static",
+        "dynamic"
+      ],
+      "classification": "checked-logic",
+      "named_adapter_in_verus": [],
+      "anchors": [
+        "velc_posix::checks::adjtime_plan",
+        "velc_posix::checks::adjtime_split"
+      ],
+      "property": "Live planner selects query or bounded input representation; split normalizes signed microsecond offsets.",
+      "not_proved": "Caller pointers, kernel clock behavior, native syscall and errno effects.",
+      "next_proof": "Only NULL-input static query fixture; no native adjustment, positive PIE, or full clock compatibility.",
+      "entry_origin": {
+        "archive_members": [
+          "posix.o"
+        ],
+        "interpreter_input": "posix.o",
+        "verified_object_owners": [
+          "velc_posix"
+        ],
+        "anchor_crates": [
+          "velc_posix"
+        ]
+      }
+    },
     "adjtimex": {
       "surfaces": [
         "static",
@@ -9060,6 +9089,7 @@
         "velc_wait::mutex_kind",
         "velc_wait::claim_word",
         "velc_wait::condition_result",
+        "velc_wait::cond_entry_preflight",
         "velc_wait::mutex_type",
         "velc_wait::cond_fields",
         "velc_wait::waiter_admission",
@@ -9077,7 +9107,7 @@
         "velc_wait::pi::self_action",
         "velc_wait::pi::abandoned"
       ],
-      "property": "Validated mutex type/owner/recursion, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+      "property": "Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
       "not_proved": "Opaque object lifetime, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
       "next_proof": "No concurrent refinement/fairness or owner-death/PI/cancellation proof; shared sequence is 32-bit.",
       "entry_origin": {
@@ -9126,6 +9156,7 @@
         "velc_wait::mutex_kind",
         "velc_wait::claim_word",
         "velc_wait::condition_result",
+        "velc_wait::cond_entry_preflight",
         "velc_wait::mutex_type",
         "velc_wait::cond_fields",
         "velc_wait::waiter_admission",
@@ -9143,7 +9174,7 @@
         "velc_wait::pi::self_action",
         "velc_wait::pi::abandoned"
       ],
-      "property": "Validated mutex type/owner/recursion, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+      "property": "Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
       "not_proved": "Opaque object lifetime, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
       "next_proof": "No concurrent refinement/fairness or owner-death/PI/cancellation proof; shared sequence is 32-bit.",
       "entry_origin": {
@@ -9170,6 +9201,7 @@
         "velc_wait::mutex_kind",
         "velc_wait::claim_word",
         "velc_wait::condition_result",
+        "velc_wait::cond_entry_preflight",
         "velc_wait::mutex_type",
         "velc_wait::cond_fields",
         "velc_wait::waiter_admission",
@@ -9187,7 +9219,7 @@
         "velc_wait::pi::self_action",
         "velc_wait::pi::abandoned"
       ],
-      "property": "Validated mutex type/owner/recursion, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+      "property": "Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
       "not_proved": "Opaque object lifetime, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
       "next_proof": "No concurrent refinement/fairness or owner-death/PI/cancellation proof; shared sequence is 32-bit.",
       "entry_origin": {
@@ -9214,6 +9246,7 @@
         "velc_wait::mutex_kind",
         "velc_wait::claim_word",
         "velc_wait::condition_result",
+        "velc_wait::cond_entry_preflight",
         "velc_wait::mutex_type",
         "velc_wait::cond_fields",
         "velc_wait::waiter_admission",
@@ -9231,7 +9264,7 @@
         "velc_wait::pi::self_action",
         "velc_wait::pi::abandoned"
       ],
-      "property": "Validated mutex type/owner/recursion, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+      "property": "Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
       "not_proved": "Opaque object lifetime, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
       "next_proof": "No concurrent refinement/fairness or owner-death/PI/cancellation proof; shared sequence is 32-bit.",
       "entry_origin": {
@@ -9258,6 +9291,7 @@
         "velc_wait::mutex_kind",
         "velc_wait::claim_word",
         "velc_wait::condition_result",
+        "velc_wait::cond_entry_preflight",
         "velc_wait::mutex_type",
         "velc_wait::cond_fields",
         "velc_wait::waiter_admission",
@@ -9275,7 +9309,7 @@
         "velc_wait::pi::self_action",
         "velc_wait::pi::abandoned"
       ],
-      "property": "Validated mutex type/owner/recursion, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+      "property": "Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
       "not_proved": "Opaque object lifetime, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
       "next_proof": "No concurrent refinement/fairness or owner-death/PI/cancellation proof; shared sequence is 32-bit.",
       "entry_origin": {
@@ -14310,6 +14344,8 @@
         "velc_stdio::streams::wide_streams::read_failure",
         "velc_stdio::streams::wide_streams::decoder_width",
         "velc_stdio::streams::wide_streams::consumed_cache",
+        "velc_stdio::streams::wide_streams::cache_window",
+        "velc_stdio::streams::wide_streams::cache_commit",
         "velc_stdio::streams::wide_streams::push_room",
         "velc_mb::multibyte::feed",
         "velc_mb::multibyte::continuation",
@@ -14317,7 +14353,7 @@
         "velc_mb::multibyte::unpack",
         "velc_mb::multibyte::unit"
       ],
-      "property": "Active wide routing, malformed-continuation pushback and partial EOF flags, verified shared decoder.",
+      "property": "Active wide routing, malformed-continuation pushback and partial EOF flags, verified shared decoder, and checked four-byte staging and exact cache cursor update after accepted width.",
       "not_proved": "Live owned FILE and C buffers, current-thread lock discipline for unlocked aliases, actual syscalls and descriptor effects.",
       "next_proof": "Prove physical FILE/FFI refinement and asynchronous behavior. Eight bytes pushback, C/C.UTF-8; undefined mixed byte/wide use is not parity.",
       "entry_origin": {
@@ -14346,6 +14382,8 @@
         "velc_stdio::streams::wide_streams::read_failure",
         "velc_stdio::streams::wide_streams::decoder_width",
         "velc_stdio::streams::wide_streams::consumed_cache",
+        "velc_stdio::streams::wide_streams::cache_window",
+        "velc_stdio::streams::wide_streams::cache_commit",
         "velc_stdio::streams::wide_streams::push_room",
         "velc_mb::multibyte::feed",
         "velc_mb::multibyte::continuation",
@@ -14353,7 +14391,7 @@
         "velc_mb::multibyte::unpack",
         "velc_mb::multibyte::unit"
       ],
-      "property": "Active wide routing, malformed-continuation pushback and partial EOF flags, verified shared decoder.",
+      "property": "Active wide routing, malformed-continuation pushback and partial EOF flags, verified shared decoder, and checked four-byte staging and exact cache cursor update after accepted width.",
       "not_proved": "Live owned FILE and C buffers, current-thread lock discipline for unlocked aliases, actual syscalls and descriptor effects.",
       "next_proof": "Prove physical FILE/FFI refinement and asynchronous behavior. Eight bytes pushback, C/C.UTF-8; undefined mixed byte/wide use is not parity.",
       "entry_origin": {
@@ -14382,14 +14420,18 @@
         "velc_stdio::streams::wide_streams::read_failure",
         "velc_stdio::streams::wide_streams::decoder_width",
         "velc_stdio::streams::wide_streams::consumed_cache",
+        "velc_stdio::streams::wide_streams::cache_window",
+        "velc_stdio::streams::wide_streams::cache_commit",
         "velc_stdio::streams::wide_streams::push_room",
         "velc_mb::multibyte::feed",
         "velc_mb::multibyte::continuation",
         "velc_mb::multibyte::pack",
         "velc_mb::multibyte::unpack",
-        "velc_mb::multibyte::unit"
+        "velc_mb::multibyte::unit",
+        "velc_stdio::streams::wide_streams::wide_line_last",
+        "velc_stdio::streams::wide_streams::wide_line_step"
       ],
-      "property": "Active wide routing, malformed-continuation pushback and partial EOF flags, verified shared decoder.",
+      "property": "Active wide routing, malformed-continuation pushback and partial EOF flags, verified shared decoder, and checked four-byte staging and exact cache cursor update after accepted width. fgetws also projects positive capacity to the reserved terminating slot and validates the exact next written index.",
       "not_proved": "Live owned FILE and C buffers, current-thread lock discipline for unlocked aliases, actual syscalls and descriptor effects.",
       "next_proof": "Prove physical FILE/FFI refinement and asynchronous behavior. Eight bytes pushback, C/C.UTF-8; undefined mixed byte/wide use is not parity.",
       "entry_origin": {
@@ -14418,14 +14460,18 @@
         "velc_stdio::streams::wide_streams::read_failure",
         "velc_stdio::streams::wide_streams::decoder_width",
         "velc_stdio::streams::wide_streams::consumed_cache",
+        "velc_stdio::streams::wide_streams::cache_window",
+        "velc_stdio::streams::wide_streams::cache_commit",
         "velc_stdio::streams::wide_streams::push_room",
         "velc_mb::multibyte::feed",
         "velc_mb::multibyte::continuation",
         "velc_mb::multibyte::pack",
         "velc_mb::multibyte::unpack",
-        "velc_mb::multibyte::unit"
+        "velc_mb::multibyte::unit",
+        "velc_stdio::streams::wide_streams::wide_line_last",
+        "velc_stdio::streams::wide_streams::wide_line_step"
       ],
-      "property": "Active wide routing, malformed-continuation pushback and partial EOF flags, verified shared decoder.",
+      "property": "Active wide routing, malformed-continuation pushback and partial EOF flags, verified shared decoder, and checked four-byte staging and exact cache cursor update after accepted width. fgetws also projects positive capacity to the reserved terminating slot and validates the exact next written index.",
       "not_proved": "Live owned FILE and C buffers, current-thread lock discipline for unlocked aliases, actual syscalls and descriptor effects.",
       "next_proof": "Prove physical FILE/FFI refinement and asynchronous behavior. Eight bytes pushback, C/C.UTF-8; undefined mixed byte/wide use is not parity.",
       "entry_origin": {
@@ -17644,6 +17690,92 @@
         ]
       }
     },
+    "gethostbyaddr_r": {
+      "surfaces": [
+        "static",
+        "dynamic"
+      ],
+      "classification": "checked-logic",
+      "named_adapter_in_verus": [],
+      "anchors": [
+        "velc_netdb::hostent::reverse_width",
+        "velc_netdb::hostent::reverse_layout",
+        "velc_netdb::hostent::reverse_name_fits"
+      ],
+      "property": "Executable address width, buffer layout, and name-plus-NUL checks for local reverse results.",
+      "not_proved": "Raw caller memory, actual writes and local file effects.",
+      "next_proof": "Static synthetic hosts hits only; no DNS, positive PIE, or useful miss fallback.",
+      "entry_origin": {
+        "archive_members": [
+          "netdb.o"
+        ],
+        "interpreter_input": "netdb.o",
+        "verified_object_owners": [
+          "velc_netdb"
+        ],
+        "anchor_crates": [
+          "velc_netdb"
+        ]
+      }
+    },
+    "gethostbyname2_r": {
+      "surfaces": [
+        "static",
+        "dynamic"
+      ],
+      "classification": "checked-logic",
+      "named_adapter_in_verus": [],
+      "anchors": [
+        "velc_netdb::hostent::forward_route",
+        "velc_netdb::hostent::layout",
+        "velc_netdb::hostent::placements",
+        "velc_netdb::hostent::translate"
+      ],
+      "property": "Executable entry family and width, conservative aligned reserve, address placement, and local lookup error projection.",
+      "not_proved": "Raw caller memory and writes, actual string and address parsing, file effects.",
+      "next_proof": "Static numeric and synthetic local hosts only; separately asserted named errno difference; no DNS, multiple IPv6 ordering, or positive PIE comparison.",
+      "entry_origin": {
+        "archive_members": [
+          "netdb.o"
+        ],
+        "interpreter_input": "netdb.o",
+        "verified_object_owners": [
+          "velc_netdb"
+        ],
+        "anchor_crates": [
+          "velc_netdb"
+        ]
+      }
+    },
+    "gethostbyname_r": {
+      "surfaces": [
+        "static",
+        "dynamic"
+      ],
+      "classification": "checked-logic",
+      "named_adapter_in_verus": [],
+      "anchors": [
+        "velc_netdb::hostent::forward_route",
+        "velc_netdb::hostent::layout",
+        "velc_netdb::hostent::placements",
+        "velc_netdb::hostent::translate"
+      ],
+      "property": "Executable entry family and width, conservative aligned reserve, address placement, and local lookup error projection.",
+      "not_proved": "Raw caller memory and writes, actual string and address parsing, file effects.",
+      "next_proof": "Static numeric and synthetic local hosts only; separately asserted named errno difference; no DNS, multiple IPv6 ordering, or positive PIE comparison.",
+      "entry_origin": {
+        "archive_members": [
+          "netdb.o"
+        ],
+        "interpreter_input": "netdb.o",
+        "verified_object_owners": [
+          "velc_netdb"
+        ],
+        "anchor_crates": [
+          "velc_netdb"
+        ]
+      }
+    },
     "gethostent": {
       "surfaces": [
         "static",
@@ -19250,6 +19382,8 @@
         "velc_stdio::streams::wide_streams::read_failure",
         "velc_stdio::streams::wide_streams::decoder_width",
         "velc_stdio::streams::wide_streams::consumed_cache",
+        "velc_stdio::streams::wide_streams::cache_window",
+        "velc_stdio::streams::wide_streams::cache_commit",
         "velc_stdio::streams::wide_streams::push_room",
         "velc_mb::multibyte::feed",
         "velc_mb::multibyte::continuation",
@@ -19257,7 +19391,7 @@
         "velc_mb::multibyte::unpack",
         "velc_mb::multibyte::unit"
       ],
-      "property": "Active wide routing, malformed-continuation pushback and partial EOF flags, verified shared decoder.",
+      "property": "Active wide routing, malformed-continuation pushback and partial EOF flags, verified shared decoder, and checked four-byte staging and exact cache cursor update after accepted width.",
       "not_proved": "Live owned FILE and C buffers, current-thread lock discipline for unlocked aliases, actual syscalls and descriptor effects.",
       "next_proof": "Prove physical FILE/FFI refinement and asynchronous behavior. Eight bytes pushback, C/C.UTF-8; undefined mixed byte/wide use is not parity.",
       "entry_origin": {
@@ -19286,6 +19420,8 @@
         "velc_stdio::streams::wide_streams::read_failure",
         "velc_stdio::streams::wide_streams::decoder_width",
         "velc_stdio::streams::wide_streams::consumed_cache",
+        "velc_stdio::streams::wide_streams::cache_window",
+        "velc_stdio::streams::wide_streams::cache_commit",
         "velc_stdio::streams::wide_streams::push_room",
         "velc_mb::multibyte::feed",
         "velc_mb::multibyte::continuation",
@@ -19293,7 +19429,7 @@
         "velc_mb::multibyte::unpack",
         "velc_mb::multibyte::unit"
       ],
-      "property": "Active wide routing, malformed-continuation pushback and partial EOF flags, verified shared decoder.",
+      "property": "Active wide routing, malformed-continuation pushback and partial EOF flags, verified shared decoder, and checked four-byte staging and exact cache cursor update after accepted width.",
       "not_proved": "Live owned FILE and C buffers, current-thread lock discipline for unlocked aliases, actual syscalls and descriptor effects.",
       "next_proof": "Prove physical FILE/FFI refinement and asynchronous behavior. Eight bytes pushback, C/C.UTF-8; undefined mixed byte/wide use is not parity.",
       "entry_origin": {
@@ -19322,6 +19458,8 @@
         "velc_stdio::streams::wide_streams::read_failure",
         "velc_stdio::streams::wide_streams::decoder_width",
         "velc_stdio::streams::wide_streams::consumed_cache",
+        "velc_stdio::streams::wide_streams::cache_window",
+        "velc_stdio::streams::wide_streams::cache_commit",
         "velc_stdio::streams::wide_streams::push_room",
         "velc_mb::multibyte::feed",
         "velc_mb::multibyte::continuation",
@@ -19329,7 +19467,7 @@
         "velc_mb::multibyte::unpack",
         "velc_mb::multibyte::unit"
       ],
-      "property": "Active wide routing, malformed-continuation pushback and partial EOF flags, verified shared decoder.",
+      "property": "Active wide routing, malformed-continuation pushback and partial EOF flags, verified shared decoder, and checked four-byte staging and exact cache cursor update after accepted width.",
       "not_proved": "Live owned FILE and C buffers, current-thread lock discipline for unlocked aliases, actual syscalls and descriptor effects.",
       "next_proof": "Prove physical FILE/FFI refinement and asynchronous behavior. Eight bytes pushback, C/C.UTF-8; undefined mixed byte/wide use is not parity.",
       "entry_origin": {
@@ -19358,6 +19496,8 @@
         "velc_stdio::streams::wide_streams::read_failure",
         "velc_stdio::streams::wide_streams::decoder_width",
         "velc_stdio::streams::wide_streams::consumed_cache",
+        "velc_stdio::streams::wide_streams::cache_window",
+        "velc_stdio::streams::wide_streams::cache_commit",
         "velc_stdio::streams::wide_streams::push_room",
         "velc_mb::multibyte::feed",
         "velc_mb::multibyte::continuation",
@@ -19365,7 +19505,7 @@
         "velc_mb::multibyte::unpack",
         "velc_mb::multibyte::unit"
       ],
-      "property": "Active wide routing, malformed-continuation pushback and partial EOF flags, verified shared decoder.",
+      "property": "Active wide routing, malformed-continuation pushback and partial EOF flags, verified shared decoder, and checked four-byte staging and exact cache cursor update after accepted width.",
       "not_proved": "Live owned FILE and C buffers, current-thread lock discipline for unlocked aliases, actual syscalls and descriptor effects.",
       "next_proof": "Prove physical FILE/FFI refinement and asynchronous behavior. Eight bytes pushback, C/C.UTF-8; undefined mixed byte/wide use is not parity.",
       "entry_origin": {
@@ -26180,6 +26320,7 @@
         "velc_wait::mutex_kind",
         "velc_wait::claim_word",
         "velc_wait::condition_result",
+        "velc_wait::cond_entry_preflight",
         "velc_wait::mutex_type",
         "velc_wait::cond_fields",
         "velc_wait::waiter_admission",
@@ -26197,7 +26338,7 @@
         "velc_wait::pi::self_action",
         "velc_wait::pi::abandoned"
       ],
-      "property": "Validated mutex type/owner/recursion, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+      "property": "Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
       "not_proved": "Opaque object lifetime, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
       "next_proof": "No concurrent refinement/fairness or owner-death/PI/cancellation proof; shared sequence is 32-bit.",
       "entry_origin": {
@@ -26224,6 +26365,7 @@
         "velc_wait::mutex_kind",
         "velc_wait::claim_word",
         "velc_wait::condition_result",
+        "velc_wait::cond_entry_preflight",
         "velc_wait::mutex_type",
         "velc_wait::cond_fields",
         "velc_wait::waiter_admission",
@@ -26241,7 +26383,7 @@
         "velc_wait::pi::self_action",
         "velc_wait::pi::abandoned"
       ],
-      "property": "Validated mutex type/owner/recursion, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+      "property": "Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
       "not_proved": "Opaque object lifetime, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
       "next_proof": "No concurrent refinement/fairness or owner-death/PI/cancellation proof; shared sequence is 32-bit.",
       "entry_origin": {
@@ -26268,6 +26410,7 @@
         "velc_wait::mutex_kind",
         "velc_wait::claim_word",
         "velc_wait::condition_result",
+        "velc_wait::cond_entry_preflight",
         "velc_wait::mutex_type",
         "velc_wait::cond_fields",
         "velc_wait::waiter_admission",
@@ -26285,7 +26428,7 @@
         "velc_wait::pi::self_action",
         "velc_wait::pi::abandoned"
       ],
-      "property": "Validated mutex type/owner/recursion, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+      "property": "Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
       "not_proved": "Opaque object lifetime, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
       "next_proof": "No concurrent refinement/fairness or owner-death/PI/cancellation proof; shared sequence is 32-bit.",
       "entry_origin": {
@@ -26312,6 +26455,7 @@
         "velc_wait::mutex_kind",
         "velc_wait::claim_word",
         "velc_wait::condition_result",
+        "velc_wait::cond_entry_preflight",
         "velc_wait::mutex_type",
         "velc_wait::cond_fields",
         "velc_wait::waiter_admission",
@@ -26329,7 +26473,7 @@
         "velc_wait::pi::self_action",
         "velc_wait::pi::abandoned"
       ],
-      "property": "Validated mutex type/owner/recursion, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+      "property": "Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
       "not_proved": "Opaque object lifetime, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
       "next_proof": "No concurrent refinement/fairness or owner-death/PI/cancellation proof; shared sequence is 32-bit.",
       "entry_origin": {
@@ -26356,6 +26500,7 @@
         "velc_wait::mutex_kind",
         "velc_wait::claim_word",
         "velc_wait::condition_result",
+        "velc_wait::cond_entry_preflight",
         "velc_wait::mutex_type",
         "velc_wait::cond_fields",
         "velc_wait::waiter_admission",
@@ -26373,7 +26518,7 @@
         "velc_wait::pi::self_action",
         "velc_wait::pi::abandoned"
       ],
-      "property": "Validated mutex type/owner/recursion, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+      "property": "Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
       "not_proved": "Opaque object lifetime, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
       "next_proof": "No concurrent refinement/fairness or owner-death/PI/cancellation proof; shared sequence is 32-bit.",
       "entry_origin": {
@@ -30017,6 +30162,7 @@
         "velc_wait::mutex_kind",
         "velc_wait::claim_word",
         "velc_wait::condition_result",
+        "velc_wait::cond_entry_preflight",
         "velc_wait::mutex_type",
         "velc_wait::cond_fields",
         "velc_wait::waiter_admission",
@@ -30034,7 +30180,7 @@
         "velc_wait::pi::self_action",
         "velc_wait::pi::abandoned"
       ],
-      "property": "Validated mutex type/owner/recursion, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+      "property": "Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
       "not_proved": "Opaque object lifetime, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
       "next_proof": "No concurrent refinement/fairness or owner-death/PI/cancellation proof; shared sequence is 32-bit.",
       "entry_origin": {
@@ -30061,6 +30207,7 @@
         "velc_wait::mutex_kind",
         "velc_wait::claim_word",
         "velc_wait::condition_result",
+        "velc_wait::cond_entry_preflight",
         "velc_wait::mutex_type",
         "velc_wait::cond_fields",
         "velc_wait::waiter_admission",
@@ -30078,7 +30225,7 @@
         "velc_wait::pi::self_action",
         "velc_wait::pi::abandoned"
       ],
-      "property": "Validated mutex type/owner/recursion, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+      "property": "Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
       "not_proved": "Opaque object lifetime, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
       "next_proof": "No concurrent refinement/fairness or owner-death/PI/cancellation proof; shared sequence is 32-bit.",
       "entry_origin": {
@@ -30105,6 +30252,7 @@
         "velc_wait::mutex_kind",
         "velc_wait::claim_word",
         "velc_wait::condition_result",
+        "velc_wait::cond_entry_preflight",
         "velc_wait::mutex_type",
         "velc_wait::cond_fields",
         "velc_wait::waiter_admission",
@@ -30122,7 +30270,7 @@
         "velc_wait::pi::self_action",
         "velc_wait::pi::abandoned"
       ],
-      "property": "Validated mutex type/owner/recursion, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+      "property": "Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
       "not_proved": "Opaque object lifetime, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
       "next_proof": "No concurrent refinement/fairness or owner-death/PI/cancellation proof; shared sequence is 32-bit.",
       "entry_origin": {
@@ -30149,6 +30297,7 @@
         "velc_wait::mutex_kind",
         "velc_wait::claim_word",
         "velc_wait::condition_result",
+        "velc_wait::cond_entry_preflight",
         "velc_wait::mutex_type",
         "velc_wait::cond_fields",
         "velc_wait::waiter_admission",
@@ -30166,7 +30315,7 @@
         "velc_wait::pi::self_action",
         "velc_wait::pi::abandoned"
       ],
-      "property": "Validated mutex type/owner/recursion, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+      "property": "Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
       "not_proved": "Opaque object lifetime, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
       "next_proof": "No concurrent refinement/fairness or owner-death/PI/cancellation proof; shared sequence is 32-bit.",
       "entry_origin": {
@@ -30193,6 +30342,7 @@
         "velc_wait::mutex_kind",
         "velc_wait::claim_word",
         "velc_wait::condition_result",
+        "velc_wait::cond_entry_preflight",
         "velc_wait::mutex_type",
         "velc_wait::cond_fields",
         "velc_wait::waiter_admission",
@@ -30210,7 +30360,7 @@
         "velc_wait::pi::self_action",
         "velc_wait::pi::abandoned"
       ],
-      "property": "Validated mutex type/owner/recursion, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+      "property": "Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
       "not_proved": "Opaque object lifetime, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
       "next_proof": "No concurrent refinement/fairness or owner-death/PI/cancellation proof; shared sequence is 32-bit.",
       "entry_origin": {
@@ -30237,6 +30387,7 @@
         "velc_wait::mutex_kind",
         "velc_wait::claim_word",
         "velc_wait::condition_result",
+        "velc_wait::cond_entry_preflight",
         "velc_wait::mutex_type",
         "velc_wait::cond_fields",
         "velc_wait::waiter_admission",
@@ -30254,7 +30405,7 @@
         "velc_wait::pi::self_action",
         "velc_wait::pi::abandoned"
       ],
-      "property": "Validated mutex type/owner/recursion, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+      "property": "Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
       "not_proved": "Opaque object lifetime, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
       "next_proof": "No concurrent refinement/fairness or owner-death/PI/cancellation proof; shared sequence is 32-bit.",
       "entry_origin": {
@@ -30572,14 +30723,13 @@
       "classification": "checked-logic",
       "named_adapter_in_verus": [],
       "anchors": [
-        "velc_thread_meta::aligned_top",
-        "velc_thread_meta::trace_end",
+        "velc_thread_meta::affinity_tail",
         "velc_thread_meta::tail_count",
         "velc_thread_meta::error"
       ],
-      "property": "Executable stack-window, name termination and affinity/status decisions.",
-      "not_proved": "Live handles, procfs, mincore and native scheduler observations; layout may differ from reference implementation internals.",
-      "next_proof": "Prove read/write refinements and concurrent descriptor lifetime.",
+      "property": "Read-only affinity successful tail-fill range and returned error selection.",
+      "not_proved": "Live handles, kernel reads and writes, user output storage, and atomic lifetime/order.",
+      "next_proof": "Only owned read-only live fixture comparison; no scheduling or affinity writes, or concurrent lifetime proof.",
       "entry_origin": {
         "archive_members": [
           "thread_meta.o"
@@ -30634,10 +30784,9 @@
       "anchors": [
         "velc_thread_meta::aligned_top",
         "velc_thread_meta::trace_end",
-        "velc_thread_meta::tail_count",
         "velc_thread_meta::error"
       ],
-      "property": "Executable stack-window, name termination and affinity/status decisions.",
+      "property": "Executable stack-window, name termination and status decisions.",
       "not_proved": "Live handles, procfs, mincore and native scheduler observations; layout may differ from reference implementation internals.",
       "next_proof": "Prove read/write refinements and concurrent descriptor lifetime.",
       "entry_origin": {
@@ -30711,10 +30860,9 @@
       "anchors": [
         "velc_thread_meta::aligned_top",
         "velc_thread_meta::trace_end",
-        "velc_thread_meta::tail_count",
         "velc_thread_meta::error"
       ],
-      "property": "Executable stack-window, name termination and affinity/status decisions.",
+      "property": "Executable stack-window, name termination and status decisions.",
       "not_proved": "Live handles, procfs, mincore and native scheduler observations; layout may differ from reference implementation internals.",
       "next_proof": "Prove read/write refinements and concurrent descriptor lifetime.",
       "entry_origin": {
@@ -30738,14 +30886,12 @@
       "classification": "checked-logic",
       "named_adapter_in_verus": [],
       "anchors": [
-        "velc_thread_meta::aligned_top",
-        "velc_thread_meta::trace_end",
-        "velc_thread_meta::tail_count",
+        "velc_thread_meta::schedule_query",
         "velc_thread_meta::error"
       ],
-      "property": "Executable stack-window, name termination and affinity/status decisions.",
-      "not_proved": "Live handles, procfs, mincore and native scheduler observations; layout may differ from reference implementation internals.",
-      "next_proof": "Prove read/write refinements and concurrent descriptor lifetime.",
+      "property": "Scheduler query syscall selector and words, with the supplied live TID and unchanged output word.",
+      "not_proved": "Live handles, kernel reads and writes, user output storage, and atomic lifetime/order.",
+      "next_proof": "Only owned read-only live fixture comparison; no scheduling or affinity writes, or concurrent lifetime proof.",
       "entry_origin": {
         "archive_members": [
           "thread_meta.o"
@@ -30936,6 +31082,7 @@
         "velc_wait::mutex_kind",
         "velc_wait::claim_word",
         "velc_wait::condition_result",
+        "velc_wait::cond_entry_preflight",
         "velc_wait::mutex_type",
         "velc_wait::cond_fields",
         "velc_wait::waiter_admission",
@@ -30953,7 +31100,7 @@
         "velc_wait::pi::self_action",
         "velc_wait::pi::abandoned"
       ],
-      "property": "Validated mutex type/owner/recursion, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+      "property": "Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
       "not_proved": "Opaque object lifetime, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
       "next_proof": "No concurrent refinement/fairness or owner-death/PI/cancellation proof; shared sequence is 32-bit.",
       "entry_origin": {
@@ -31002,6 +31149,7 @@
         "velc_wait::mutex_kind",
         "velc_wait::claim_word",
         "velc_wait::condition_result",
+        "velc_wait::cond_entry_preflight",
         "velc_wait::mutex_type",
         "velc_wait::cond_fields",
         "velc_wait::waiter_admission",
@@ -31019,7 +31167,7 @@
         "velc_wait::pi::self_action",
         "velc_wait::pi::abandoned"
       ],
-      "property": "Validated mutex type/owner/recursion, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+      "property": "Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
       "not_proved": "Opaque object lifetime, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
       "next_proof": "No concurrent refinement/fairness or owner-death/PI/cancellation proof; shared sequence is 32-bit.",
       "entry_origin": {
@@ -31046,6 +31194,7 @@
         "velc_wait::mutex_kind",
         "velc_wait::claim_word",
         "velc_wait::condition_result",
+        "velc_wait::cond_entry_preflight",
         "velc_wait::mutex_type",
         "velc_wait::cond_fields",
         "velc_wait::waiter_admission",
@@ -31063,7 +31212,7 @@
         "velc_wait::pi::self_action",
         "velc_wait::pi::abandoned"
       ],
-      "property": "Validated mutex type/owner/recursion, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+      "property": "Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
       "not_proved": "Opaque object lifetime, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
       "next_proof": "No concurrent refinement/fairness or owner-death/PI/cancellation proof; shared sequence is 32-bit.",
       "entry_origin": {
@@ -31112,6 +31261,7 @@
         "velc_wait::mutex_kind",
         "velc_wait::claim_word",
         "velc_wait::condition_result",
+        "velc_wait::cond_entry_preflight",
         "velc_wait::mutex_type",
         "velc_wait::cond_fields",
         "velc_wait::waiter_admission",
@@ -31129,7 +31279,7 @@
         "velc_wait::pi::self_action",
         "velc_wait::pi::abandoned"
       ],
-      "property": "Validated mutex type/owner/recursion, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+      "property": "Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
       "not_proved": "Opaque object lifetime, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
       "next_proof": "No concurrent refinement/fairness or owner-death/PI/cancellation proof; shared sequence is 32-bit.",
       "entry_origin": {
@@ -31156,6 +31306,7 @@
         "velc_wait::mutex_kind",
         "velc_wait::claim_word",
         "velc_wait::condition_result",
+        "velc_wait::cond_entry_preflight",
         "velc_wait::mutex_type",
         "velc_wait::cond_fields",
         "velc_wait::waiter_admission",
@@ -31173,7 +31324,7 @@
         "velc_wait::pi::self_action",
         "velc_wait::pi::abandoned"
       ],
-      "property": "Validated mutex type/owner/recursion, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+      "property": "Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
       "not_proved": "Opaque object lifetime, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
       "next_proof": "No concurrent refinement/fairness or owner-death/PI/cancellation proof; shared sequence is 32-bit.",
       "entry_origin": {
@@ -31200,6 +31351,7 @@
         "velc_wait::mutex_kind",
         "velc_wait::claim_word",
         "velc_wait::condition_result",
+        "velc_wait::cond_entry_preflight",
         "velc_wait::mutex_type",
         "velc_wait::cond_fields",
         "velc_wait::waiter_admission",
@@ -31217,7 +31369,7 @@
         "velc_wait::pi::self_action",
         "velc_wait::pi::abandoned"
       ],
-      "property": "Validated mutex type/owner/recursion, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+      "property": "Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
       "not_proved": "Opaque object lifetime, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
       "next_proof": "No concurrent refinement/fairness or owner-death/PI/cancellation proof; shared sequence is 32-bit.",
       "entry_origin": {
@@ -32061,10 +32213,9 @@
       "anchors": [
         "velc_thread_meta::aligned_top",
         "velc_thread_meta::trace_end",
-        "velc_thread_meta::tail_count",
         "velc_thread_meta::error"
       ],
-      "property": "Executable stack-window, name termination and affinity/status decisions.",
+      "property": "Executable stack-window, name termination and status decisions.",
       "not_proved": "Live handles, procfs, mincore and native scheduler observations; layout may differ from reference implementation internals.",
       "next_proof": "Prove read/write refinements and concurrent descriptor lifetime.",
       "entry_origin": {
@@ -34892,14 +35043,14 @@
       "classification": "checked-logic",
       "named_adapter_in_verus": [],
       "anchors": [
-        "velc_thread_meta::aligned_top",
-        "velc_thread_meta::trace_end",
+        "velc_thread_meta::affinity_tail",
         "velc_thread_meta::tail_count",
-        "velc_thread_meta::error"
+        "velc_thread_meta::error",
+        "velc_thread_meta::affinity_errno_word"
       ],
-      "property": "Executable stack-window, name termination and affinity/status decisions.",
-      "not_proved": "Live handles, procfs, mincore and native scheduler observations; layout may differ from reference implementation internals.",
-      "next_proof": "Prove read/write refinements and concurrent descriptor lifetime.",
+      "property": "Read-only affinity successful tail-fill range, returned error selection and reconstructed negative errno word.",
+      "not_proved": "Live handles, kernel reads and writes, user output storage, and atomic lifetime/order.",
+      "next_proof": "Only owned read-only live fixture comparison; no scheduling or affinity writes, or concurrent lifetime proof.",
       "entry_origin": {
         "archive_members": [
           "thread_meta.o"

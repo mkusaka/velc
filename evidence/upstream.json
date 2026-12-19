@@ -164,6 +164,77 @@
         "wcstol:dynamic",
         "wcstol:static"
       ]
+    },
+    "regression-values": {
+      "passed": 14,
+      "upstream_commit": "18e28496adee3d84fefdda6efcb9c5b8996a2398",
+      "reference_sha256": {
+        "libc.so": "9a8e3c019e7aeec51987a04ff487707bbe05cda63b3bfbe7d3733c43d8a30ceb",
+        "libc.a": "c9fec8b16716f16a11c2e757edbc0cfd1ee5bbd132141f68d2f960781662627d",
+        "Scrt1.o": "2c14f612d59e4058994ea322457c1205f61f02c23ccffa1376198742c615ddc7",
+        "crt1.o": "0bf7d10e84d9503a9790717c993f6b0a3da8e664c4b95afe1ac8b1c80288f9a1"
+      },
+      "case_ids": [
+        "iswspace-null:dynamic",
+        "iswspace-null:static",
+        "lrand48-signextend:dynamic",
+        "lrand48-signextend:static",
+        "mkdtemp-failure:dynamic",
+        "mkdtemp-failure:static",
+        "mkstemp-failure:dynamic",
+        "mkstemp-failure:static",
+        "strverscmp:dynamic",
+        "strverscmp:static",
+        "uselocale-0:dynamic",
+        "uselocale-0:static",
+        "wcsstr-false-negative:dynamic",
+        "wcsstr-false-negative:static"
+      ]
+    },
+    "runtime-edge": {
+      "passed": 9,
+      "upstream_commit": "18e28496adee3d84fefdda6efcb9c5b8996a2398",
+      "reference_sha256": {
+        "libc.so": "9a8e3c019e7aeec51987a04ff487707bbe05cda63b3bfbe7d3733c43d8a30ceb",
+        "libc.a": "c9fec8b16716f16a11c2e757edbc0cfd1ee5bbd132141f68d2f960781662627d",
+        "Scrt1.o": "2c14f612d59e4058994ea322457c1205f61f02c23ccffa1376198742c615ddc7",
+        "crt1.o": "0bf7d10e84d9503a9790717c993f6b0a3da8e664c4b95afe1ac8b1c80288f9a1"
+      },
+      "case_ids": [
+        "fenv:dynamic",
+        "fpclassify:dynamic",
+        "isless:dynamic",
+        "statvfs:dynamic",
+        "statvfs:static",
+        "syscall-sign-extend:dynamic",
+        "syscall-sign-extend:static",
+        "tgmath:dynamic",
+        "tgmath:static"
+      ]
+    },
+    "isolated-abi": {
+      "passed": 12,
+      "upstream_commit": "18e28496adee3d84fefdda6efcb9c5b8996a2398",
+      "reference_sha256": {
+        "libc.so": "9a8e3c019e7aeec51987a04ff487707bbe05cda63b3bfbe7d3733c43d8a30ceb",
+        "libc.a": "c9fec8b16716f16a11c2e757edbc0cfd1ee5bbd132141f68d2f960781662627d",
+        "Scrt1.o": "2c14f612d59e4058994ea322457c1205f61f02c23ccffa1376198742c615ddc7",
+        "crt1.o": "0bf7d10e84d9503a9790717c993f6b0a3da8e664c4b95afe1ac8b1c80288f9a1"
+      },
+      "case_ids": [
+        "execle-env:dynamic",
+        "execle-env:static",
+        "inet_ntop-v4mapped:dynamic",
+        "inet_ntop-v4mapped:static",
+        "malloc-0:dynamic",
+        "malloc-0:static",
+        "rlimit-open-files:dynamic",
+        "rlimit-open-files:static",
+        "sigaltstack:dynamic",
+        "sigaltstack:static",
+        "vfork:dynamic",
+        "vfork:static"
+      ]
     }
   },
   "sse2": {
@@ -331,6 +402,77 @@
         "wcstol:dynamic",
         "wcstol:static"
       ]
+    },
+    "regression-values": {
+      "passed": 14,
+      "upstream_commit": "18e28496adee3d84fefdda6efcb9c5b8996a2398",
+      "reference_sha256": {
+        "libc.so": "9a8e3c019e7aeec51987a04ff487707bbe05cda63b3bfbe7d3733c43d8a30ceb",
+        "libc.a": "c9fec8b16716f16a11c2e757edbc0cfd1ee5bbd132141f68d2f960781662627d",
+        "Scrt1.o": "2c14f612d59e4058994ea322457c1205f61f02c23ccffa1376198742c615ddc7",
+        "crt1.o": "0bf7d10e84d9503a9790717c993f6b0a3da8e664c4b95afe1ac8b1c80288f9a1"
+      },
+      "case_ids": [
+        "iswspace-null:dynamic",
+        "iswspace-null:static",
+        "lrand48-signextend:dynamic",
+        "lrand48-signextend:static",
+        "mkdtemp-failure:dynamic",
+        "mkdtemp-failure:static",
+        "mkstemp-failure:dynamic",
+        "mkstemp-failure:static",
+        "strverscmp:dynamic",
+        "strverscmp:static",
+        "uselocale-0:dynamic",
+        "uselocale-0:static",
+        "wcsstr-false-negative:dynamic",
+        "wcsstr-false-negative:static"
+      ]
+    },
+    "runtime-edge": {
+      "passed": 9,
+      "upstream_commit": "18e28496adee3d84fefdda6efcb9c5b8996a2398",
+      "reference_sha256": {
+        "libc.so": "9a8e3c019e7aeec51987a04ff487707bbe05cda63b3bfbe7d3733c43d8a30ceb",
+        "libc.a": "c9fec8b16716f16a11c2e757edbc0cfd1ee5bbd132141f68d2f960781662627d",
+        "Scrt1.o": "2c14f612d59e4058994ea322457c1205f61f02c23ccffa1376198742c615ddc7",
+        "crt1.o": "0bf7d10e84d9503a9790717c993f6b0a3da8e664c4b95afe1ac8b1c80288f9a1"
+      },
+      "case_ids": [
+        "fenv:dynamic",
+        "fpclassify:dynamic",
+        "isless:dynamic",
+        "statvfs:dynamic",
+        "statvfs:static",
+        "syscall-sign-extend:dynamic",
+        "syscall-sign-extend:static",
+        "tgmath:dynamic",
+        "tgmath:static"
+      ]
+    },
+    "isolated-abi": {
+      "passed": 12,
+      "upstream_commit": "18e28496adee3d84fefdda6efcb9c5b8996a2398",
+      "reference_sha256": {
+        "libc.so": "9a8e3c019e7aeec51987a04ff487707bbe05cda63b3bfbe7d3733c43d8a30ceb",
+        "libc.a": "c9fec8b16716f16a11c2e757edbc0cfd1ee5bbd132141f68d2f960781662627d",
+        "Scrt1.o": "2c14f612d59e4058994ea322457c1205f61f02c23ccffa1376198742c615ddc7",
+        "crt1.o": "0bf7d10e84d9503a9790717c993f6b0a3da8e664c4b95afe1ac8b1c80288f9a1"
+      },
+      "case_ids": [
+        "execle-env:dynamic",
+        "execle-env:static",
+        "inet_ntop-v4mapped:dynamic",
+        "inet_ntop-v4mapped:static",
+        "malloc-0:dynamic",
+        "malloc-0:static",
+        "rlimit-open-files:dynamic",
+        "rlimit-open-files:static",
+        "sigaltstack:dynamic",
+        "sigaltstack:static",
+        "vfork:dynamic",
+        "vfork:static"
+      ]
     }
   },
   "avx2": {
@@ -497,6 +639,77 @@
         "wcsstr:static",
         "wcstol:dynamic",
         "wcstol:static"
+      ]
+    },
+    "regression-values": {
+      "passed": 14,
+      "upstream_commit": "18e28496adee3d84fefdda6efcb9c5b8996a2398",
+      "reference_sha256": {
+        "libc.so": "9a8e3c019e7aeec51987a04ff487707bbe05cda63b3bfbe7d3733c43d8a30ceb",
+        "libc.a": "c9fec8b16716f16a11c2e757edbc0cfd1ee5bbd132141f68d2f960781662627d",
+        "Scrt1.o": "2c14f612d59e4058994ea322457c1205f61f02c23ccffa1376198742c615ddc7",
+        "crt1.o": "0bf7d10e84d9503a9790717c993f6b0a3da8e664c4b95afe1ac8b1c80288f9a1"
+      },
+      "case_ids": [
+        "iswspace-null:dynamic",
+        "iswspace-null:static",
+        "lrand48-signextend:dynamic",
+        "lrand48-signextend:static",
+        "mkdtemp-failure:dynamic",
+        "mkdtemp-failure:static",
+        "mkstemp-failure:dynamic",
+        "mkstemp-failure:static",
+        "strverscmp:dynamic",
+        "strverscmp:static",
+        "uselocale-0:dynamic",
+        "uselocale-0:static",
+        "wcsstr-false-negative:dynamic",
+        "wcsstr-false-negative:static"
+      ]
+    },
+    "runtime-edge": {
+      "passed": 9,
+      "upstream_commit": "18e28496adee3d84fefdda6efcb9c5b8996a2398",
+      "reference_sha256": {
+        "libc.so": "9a8e3c019e7aeec51987a04ff487707bbe05cda63b3bfbe7d3733c43d8a30ceb",
+        "libc.a": "c9fec8b16716f16a11c2e757edbc0cfd1ee5bbd132141f68d2f960781662627d",
+        "Scrt1.o": "2c14f612d59e4058994ea322457c1205f61f02c23ccffa1376198742c615ddc7",
+        "crt1.o": "0bf7d10e84d9503a9790717c993f6b0a3da8e664c4b95afe1ac8b1c80288f9a1"
+      },
+      "case_ids": [
+        "fenv:dynamic",
+        "fpclassify:dynamic",
+        "isless:dynamic",
+        "statvfs:dynamic",
+        "statvfs:static",
+        "syscall-sign-extend:dynamic",
+        "syscall-sign-extend:static",
+        "tgmath:dynamic",
+        "tgmath:static"
+      ]
+    },
+    "isolated-abi": {
+      "passed": 12,
+      "upstream_commit": "18e28496adee3d84fefdda6efcb9c5b8996a2398",
+      "reference_sha256": {
+        "libc.so": "9a8e3c019e7aeec51987a04ff487707bbe05cda63b3bfbe7d3733c43d8a30ceb",
+        "libc.a": "c9fec8b16716f16a11c2e757edbc0cfd1ee5bbd132141f68d2f960781662627d",
+        "Scrt1.o": "2c14f612d59e4058994ea322457c1205f61f02c23ccffa1376198742c615ddc7",
+        "crt1.o": "0bf7d10e84d9503a9790717c993f6b0a3da8e664c4b95afe1ac8b1c80288f9a1"
+      },
+      "case_ids": [
+        "execle-env:dynamic",
+        "execle-env:static",
+        "inet_ntop-v4mapped:dynamic",
+        "inet_ntop-v4mapped:static",
+        "malloc-0:dynamic",
+        "malloc-0:static",
+        "rlimit-open-files:dynamic",
+        "rlimit-open-files:static",
+        "sigaltstack:dynamic",
+        "sigaltstack:static",
+        "vfork:dynamic",
+        "vfork:static"
       ]
     }
   }

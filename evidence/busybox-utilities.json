@@ -26,11 +26,11 @@
   "identical_inputs": true,
   "no_host_libc": true,
   "missing_archive_control": true,
-  "archive_sha256": "a57dbce34d1e5b8db66f8eb6bec6e3fd56768d43465c80df714e4c44580bb87f",
+  "archive_sha256": "e43d4092daa414bdde2d136c954e33300bf1a05e5781ddf4c12a5eaf9d5f26de",
   "crt_sha256": "d411fed643f45f533559cdab9ceda228c29236ed2db78de81ee42d4573aa6b43",
-  "applet_inputs_sha256": "d2d2db4d3ac3af3a77656e95c78d0cf5ab6786e2dd50bb0681d71d78d978f2cb",
+  "applet_inputs_sha256": "76d767be7dccdd639fa61e68aadb86050137d3a8f26f4d5f1a88c6b954731a32",
   "elf_sha256": {
-    "velc": "9e573d4166e881b4ac7485c75bfdd7727dc07278b322a41404164f724e78b888",
+    "velc": "cbe0d332f253cc41ac4054b102e227859740115aa3e7c97ba1fab71cc98235f0",
     "musl": "9dd7e41a0f42de8f63efbd4c4c679029efaa4307d0a81b4f7375718879ac180c"
   },
   "known_scope": "Only the listed static applets and cases; not full BusyBox.",
@@ -360,8 +360,8 @@
       "applet": "pwd",
       "case": 0,
       "exit_status": 0,
-      "stdout_size": 85,
-      "stdout_sha256": "957eca592be8e0b25fcad3b86c01c9f746bc2a15255302a6754d28474c73a721",
+      "stdout_size": 73,
+      "stdout_sha256": "0a5feef17f783cfc8c06e38278f328e5a40e359e66c7f3243e3e60f1ec878807",
       "stderr_size": 0,
       "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
@@ -380,8 +380,8 @@
       "applet": "realpath",
       "case": 0,
       "exit_status": 0,
-      "stdout_size": 94,
-      "stdout_sha256": "1423b29a78ca56dfb00e28fb559a3269142398fb83cb5fe4695743086802fbd9",
+      "stdout_size": 82,
+      "stdout_sha256": "f01199039a0bec77527981079b3ca5dd12472e8d7ab62c727537436bd02c4f19",
       "stderr_size": 0,
       "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
@@ -390,8 +390,8 @@
       "applet": "realpath",
       "case": 1,
       "exit_status": 0,
-      "stdout_size": 94,
-      "stdout_sha256": "1423b29a78ca56dfb00e28fb559a3269142398fb83cb5fe4695743086802fbd9",
+      "stdout_size": 82,
+      "stdout_sha256": "f01199039a0bec77527981079b3ca5dd12472e8d7ab62c727537436bd02c4f19",
       "stderr_size": 0,
       "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },

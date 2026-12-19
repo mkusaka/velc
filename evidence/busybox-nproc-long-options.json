@@ -29,7 +29,7 @@
     "klibc-utils/built-in.o": "f0a17a43c74d2fe5474fa2fd29c8f14799e777d7d75a2cc4d11c20a6e7b161c5",
     "klibc-utils/lib.a": "f0a17a43c74d2fe5474fa2fd29c8f14799e777d7d75a2cc4d11c20a6e7b161c5",
     "libbb/built-in.o": "f0a17a43c74d2fe5474fa2fd29c8f14799e777d7d75a2cc4d11c20a6e7b161c5",
-    "libbb/lib.a": "0578656f283ad000714b75f8d32d05d1acb7a93fcfb45985f5eaf6986a9a8041",
+    "libbb/lib.a": "84af5ccdf239f4c7a2cc4a5d9380bfcbe6a6d04bf6553f064eb6ed73767a31ca",
     "libpwdgrp/built-in.o": "f0a17a43c74d2fe5474fa2fd29c8f14799e777d7d75a2cc4d11c20a6e7b161c5",
     "libpwdgrp/lib.a": "ed5363f2fc744099c674aeb4c80395f2b5efb212bfbf3718d2384a61045df1b2",
     "loginutils/built-in.o": "f0a17a43c74d2fe5474fa2fd29c8f14799e777d7d75a2cc4d11c20a6e7b161c5",

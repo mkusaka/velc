@@ -18,7 +18,7 @@
     {
       "provider": "musl",
       "form": "owned",
-      "original_make_sha256": "82a9599dd86c0c243cbb14331b51bef726b27eb00a356426a74ec9d69445bc81",
+      "original_make_sha256": "31176fcd3aaa7b53984ec0dbcf57fe3057d100ff9cfb7e0061117117e9f8710e",
       "partial_exit": 2,
       "unpaired_worker_exit": 54,
       "files": {
@@ -32,7 +32,7 @@
     {
       "provider": "velc",
       "form": "static",
-      "original_make_sha256": "6228bea7a1138019801717f0a7e30c9a12cbba8b37cca332ebf806e89a14cc94",
+      "original_make_sha256": "9d6925155a7c0f94d92ef0fbff0e14ff2c05450018da7cb536e7239d33b5992e",
       "partial_exit": 2,
       "unpaired_worker_exit": 54,
       "files": {
@@ -46,7 +46,7 @@
     {
       "provider": "velc",
       "form": "owned",
-      "original_make_sha256": "82a9599dd86c0c243cbb14331b51bef726b27eb00a356426a74ec9d69445bc81",
+      "original_make_sha256": "31176fcd3aaa7b53984ec0dbcf57fe3057d100ff9cfb7e0061117117e9f8710e",
       "partial_exit": 2,
       "unpaired_worker_exit": 54,
       "files": {

@@ -81,10 +81,10 @@
   ],
   "identical_elf": true,
   "missing_provider_link_control": true,
-  "velc_loader_sha256": "697de853abdc77ac1823725b3243437f5f16b789da37dc727d5cad8f03bbab84",
+  "velc_loader_sha256": "aadfb37fb857344c0cd752f5140c861153a0874e074b5aa96be4cd058e450513",
   "musl_loader_sha256": "9a8e3c019e7aeec51987a04ff487707bbe05cda63b3bfbe7d3733c43d8a30ceb",
-  "applet_inputs_sha256": "e9200cfcbda169e91f0b5aa6a992e6e2e8255a351f0a422d73e0b0fa19cf3fdf",
-  "elf_sha256": "42868f2a12e2b3a290c75823d38f0d82218e973491636c7c407f0f3005ff1951",
+  "applet_inputs_sha256": "654b9db0f31b8d0c40076d9d743aa86a780958ade394c5185c05a415837231ba",
+  "elf_sha256": "1028a9325fe2421d1679e4edeb31d899f6b8892f67f5e038806d086188b85ba9",
   "known_scope": "Only listed dynamic applets and cases; not full BusyBox.",
   "observations": [
     {
@@ -1283,8 +1283,8 @@
       "applet": "pwd",
       "case": 0,
       "exit_status": 0,
-      "stdout_size": 89,
-      "stdout_sha256": "33e8e83a076f80029b897d9b35a4e86fdb691bd70445d1ca4e10f644e148cb28",
+      "stdout_size": 77,
+      "stdout_sha256": "001c36dc046eefc5c482fc043b120654d15292306cd16fd1273704640c752d6b",
       "stderr_size": 0,
       "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
@@ -1303,8 +1303,8 @@
       "applet": "realpath",
       "case": 0,
       "exit_status": 0,
-      "stdout_size": 98,
-      "stdout_sha256": "e2bbbf99d0696070949403b69384243bd4dbb8a1aca2ba94128d80021e8b3009",
+      "stdout_size": 86,
+      "stdout_sha256": "722e881eba3ca61da554afef9ff6a1a895912e9663fe9bef305d704fa4d10621",
       "stderr_size": 0,
       "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
@@ -1313,8 +1313,8 @@
       "applet": "realpath",
       "case": 1,
       "exit_status": 0,
-      "stdout_size": 98,
-      "stdout_sha256": "e2bbbf99d0696070949403b69384243bd4dbb8a1aca2ba94128d80021e8b3009",
+      "stdout_size": 86,
+      "stdout_sha256": "722e881eba3ca61da554afef9ff6a1a895912e9663fe9bef305d704fa4d10621",
       "stderr_size": 0,
       "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },

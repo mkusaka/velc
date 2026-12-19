@@ -1,0 +1,3345 @@
+{
+  "counts": {
+    "same-diagnostic": 20,
+    "silent-match": 338,
+    "unclassified": 118
+  },
+  "dynamic_math_roles": 196,
+  "independently_equal": true,
+  "reference_denominator_sha256": "c094fdc407777f0739d738ac98f2dde26901c17ed630deadceda4368548c8bad",
+  "roles": [
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "argv",
+      "target": "src/functional/argv-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "argv",
+      "target": "src/functional/argv.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "basename",
+      "target": "src/functional/basename-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "basename",
+      "target": "src/functional/basename.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "clocale_mbfuncs",
+      "target": "src/functional/clocale_mbfuncs-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "clocale_mbfuncs",
+      "target": "src/functional/clocale_mbfuncs.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "clock_gettime",
+      "target": "src/functional/clock_gettime-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "clock_gettime",
+      "target": "src/functional/clock_gettime.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "crypt",
+      "target": "src/functional/crypt-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "crypt",
+      "target": "src/functional/crypt.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "dirname",
+      "target": "src/functional/dirname-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "dirname",
+      "target": "src/functional/dirname.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "dlopen",
+      "target": "src/functional/dlopen.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "env",
+      "target": "src/functional/env-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "env",
+      "target": "src/functional/env.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "fcntl",
+      "target": "src/functional/fcntl-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "fcntl",
+      "target": "src/functional/fcntl.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "fdopen",
+      "target": "src/functional/fdopen-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "fdopen",
+      "target": "src/functional/fdopen.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "fnmatch",
+      "target": "src/functional/fnmatch-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "fnmatch",
+      "target": "src/functional/fnmatch.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "fscanf",
+      "target": "src/functional/fscanf-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "fscanf",
+      "target": "src/functional/fscanf.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "fwscanf",
+      "target": "src/functional/fwscanf-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "fwscanf",
+      "target": "src/functional/fwscanf.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "iconv_open",
+      "target": "src/functional/iconv_open-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "iconv_open",
+      "target": "src/functional/iconv_open.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "inet_pton",
+      "target": "src/functional/inet_pton-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "inet_pton",
+      "target": "src/functional/inet_pton.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "ipc_msg",
+      "target": "src/functional/ipc_msg-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "ipc_msg",
+      "target": "src/functional/ipc_msg.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "ipc_sem",
+      "target": "src/functional/ipc_sem-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "ipc_sem",
+      "target": "src/functional/ipc_sem.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "ipc_shm",
+      "target": "src/functional/ipc_shm-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "ipc_shm",
+      "target": "src/functional/ipc_shm.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "mbc",
+      "target": "src/functional/mbc-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "mbc",
+      "target": "src/functional/mbc.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "memstream",
+      "target": "src/functional/memstream-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "memstream",
+      "target": "src/functional/memstream.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "popen",
+      "target": "src/functional/popen-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "popen",
+      "target": "src/functional/popen.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "pthread_cancel-points",
+      "target": "src/functional/pthread_cancel-points-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "pthread_cancel-points",
+      "target": "src/functional/pthread_cancel-points.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "pthread_cancel",
+      "target": "src/functional/pthread_cancel-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "pthread_cancel",
+      "target": "src/functional/pthread_cancel.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "pthread_cond",
+      "target": "src/functional/pthread_cond-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "pthread_cond",
+      "target": "src/functional/pthread_cond.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "pthread_mutex",
+      "target": "src/functional/pthread_mutex-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "pthread_mutex",
+      "target": "src/functional/pthread_mutex.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "pthread_mutex_pi",
+      "target": "src/functional/pthread_mutex_pi-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "pthread_mutex_pi",
+      "target": "src/functional/pthread_mutex_pi.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "pthread_robust",
+      "target": "src/functional/pthread_robust-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "pthread_robust",
+      "target": "src/functional/pthread_robust.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "pthread_tsd",
+      "target": "src/functional/pthread_tsd-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "pthread_tsd",
+      "target": "src/functional/pthread_tsd.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "qsort",
+      "target": "src/functional/qsort-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "qsort",
+      "target": "src/functional/qsort.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "random",
+      "target": "src/functional/random-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "random",
+      "target": "src/functional/random.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "search_hsearch",
+      "target": "src/functional/search_hsearch-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "search_hsearch",
+      "target": "src/functional/search_hsearch.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "search_insque",
+      "target": "src/functional/search_insque-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "search_insque",
+      "target": "src/functional/search_insque.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "search_lsearch",
+      "target": "src/functional/search_lsearch-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "search_lsearch",
+      "target": "src/functional/search_lsearch.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "search_tsearch",
+      "target": "src/functional/search_tsearch-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "search_tsearch",
+      "target": "src/functional/search_tsearch.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "sem_init",
+      "target": "src/functional/sem_init-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "sem_init",
+      "target": "src/functional/sem_init.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "sem_open",
+      "target": "src/functional/sem_open-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "sem_open",
+      "target": "src/functional/sem_open.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "setjmp",
+      "target": "src/functional/setjmp-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "setjmp",
+      "target": "src/functional/setjmp.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "snprintf",
+      "target": "src/functional/snprintf-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "snprintf",
+      "target": "src/functional/snprintf.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "socket",
+      "target": "src/functional/socket-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "socket",
+      "target": "src/functional/socket.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "spawn",
+      "target": "src/functional/spawn-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "spawn",
+      "target": "src/functional/spawn.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "sscanf",
+      "target": "src/functional/sscanf-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "sscanf",
+      "target": "src/functional/sscanf.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "sscanf_long",
+      "target": "src/functional/sscanf_long-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "sscanf_long",
+      "target": "src/functional/sscanf_long.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "stat",
+      "target": "src/functional/stat-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "stat",
+      "target": "src/functional/stat.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "strftime",
+      "target": "src/functional/strftime-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "strftime",
+      "target": "src/functional/strftime.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "string",
+      "target": "src/functional/string-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "string",
+      "target": "src/functional/string.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "string_memcpy",
+      "target": "src/functional/string_memcpy-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "string_memcpy",
+      "target": "src/functional/string_memcpy.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "string_memmem",
+      "target": "src/functional/string_memmem-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "string_memmem",
+      "target": "src/functional/string_memmem.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "string_memset",
+      "target": "src/functional/string_memset-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "string_memset",
+      "target": "src/functional/string_memset.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "string_strchr",
+      "target": "src/functional/string_strchr-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "string_strchr",
+      "target": "src/functional/string_strchr.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "string_strcspn",
+      "target": "src/functional/string_strcspn-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "string_strcspn",
+      "target": "src/functional/string_strcspn.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "string_strstr",
+      "target": "src/functional/string_strstr-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "string_strstr",
+      "target": "src/functional/string_strstr.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "strptime",
+      "target": "src/functional/strptime-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "strptime",
+      "target": "src/functional/strptime.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "strtod",
+      "target": "src/functional/strtod-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "strtod",
+      "target": "src/functional/strtod.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "strtod_long",
+      "target": "src/functional/strtod_long-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "strtod_long",
+      "target": "src/functional/strtod_long.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "strtod_simple",
+      "target": "src/functional/strtod_simple-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "strtod_simple",
+      "target": "src/functional/strtod_simple.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "strtof",
+      "target": "src/functional/strtof-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "strtof",
+      "target": "src/functional/strtof.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "strtol",
+      "target": "src/functional/strtol-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "strtol",
+      "target": "src/functional/strtol.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "strtold",
+      "target": "src/functional/strtold-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "strtold",
+      "target": "src/functional/strtold.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "swprintf",
+      "target": "src/functional/swprintf-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "swprintf",
+      "target": "src/functional/swprintf.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "tgmath",
+      "target": "src/functional/tgmath-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "tgmath",
+      "target": "src/functional/tgmath.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "time",
+      "target": "src/functional/time-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "time",
+      "target": "src/functional/time.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "tls_align",
+      "target": "src/functional/tls_align-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "tls_align",
+      "target": "src/functional/tls_align.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "tls_align_dlopen",
+      "target": "src/functional/tls_align_dlopen.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "tls_init",
+      "target": "src/functional/tls_init-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "tls_init",
+      "target": "src/functional/tls_init.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "tls_init_dlopen",
+      "target": "src/functional/tls_init_dlopen.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "tls_local_exec",
+      "target": "src/functional/tls_local_exec-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "tls_local_exec",
+      "target": "src/functional/tls_local_exec.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "udiv",
+      "target": "src/functional/udiv-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "udiv",
+      "target": "src/functional/udiv.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "ungetc",
+      "target": "src/functional/ungetc-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "ungetc",
+      "target": "src/functional/ungetc.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "utime",
+      "target": "src/functional/utime-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "utime",
+      "target": "src/functional/utime.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "vfork",
+      "target": "src/functional/vfork-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "vfork",
+      "target": "src/functional/vfork.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "wcsstr",
+      "target": "src/functional/wcsstr-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "wcsstr",
+      "target": "src/functional/wcsstr.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "wcstol",
+      "target": "src/functional/wcstol-static.exe"
+    },
+    {
+      "category": "functional",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "wcstol",
+      "target": "src/functional/wcstol.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "acos",
+      "target": "src/math/acos.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "acosf",
+      "target": "src/math/acosf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "same-diagnostic",
+      "mode": "dynamic",
+      "name": "acosh",
+      "target": "src/math/acosh.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "acoshf",
+      "target": "src/math/acoshf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "acoshl",
+      "target": "src/math/acoshl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "acosl",
+      "target": "src/math/acosl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "asin",
+      "target": "src/math/asin.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "asinf",
+      "target": "src/math/asinf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "same-diagnostic",
+      "mode": "dynamic",
+      "name": "asinh",
+      "target": "src/math/asinh.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "asinhf",
+      "target": "src/math/asinhf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "asinhl",
+      "target": "src/math/asinhl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "asinl",
+      "target": "src/math/asinl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "atan",
+      "target": "src/math/atan.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "atan2",
+      "target": "src/math/atan2.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "atan2f",
+      "target": "src/math/atan2f.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "atan2l",
+      "target": "src/math/atan2l.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "atanf",
+      "target": "src/math/atanf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "atanh",
+      "target": "src/math/atanh.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "atanhf",
+      "target": "src/math/atanhf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "atanhl",
+      "target": "src/math/atanhl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "atanl",
+      "target": "src/math/atanl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "cbrt",
+      "target": "src/math/cbrt.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "cbrtf",
+      "target": "src/math/cbrtf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "cbrtl",
+      "target": "src/math/cbrtl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "ceil",
+      "target": "src/math/ceil.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "ceilf",
+      "target": "src/math/ceilf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "ceill",
+      "target": "src/math/ceill.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "copysign",
+      "target": "src/math/copysign.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "copysignf",
+      "target": "src/math/copysignf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "copysignl",
+      "target": "src/math/copysignl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "cos",
+      "target": "src/math/cos.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "cosf",
+      "target": "src/math/cosf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "cosh",
+      "target": "src/math/cosh.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "coshf",
+      "target": "src/math/coshf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "coshl",
+      "target": "src/math/coshl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "cosl",
+      "target": "src/math/cosl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "drem",
+      "target": "src/math/drem.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "dremf",
+      "target": "src/math/dremf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "erf",
+      "target": "src/math/erf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "same-diagnostic",
+      "mode": "dynamic",
+      "name": "erfc",
+      "target": "src/math/erfc.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "erfcf",
+      "target": "src/math/erfcf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "erfcl",
+      "target": "src/math/erfcl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "erff",
+      "target": "src/math/erff.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "erfl",
+      "target": "src/math/erfl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "exp",
+      "target": "src/math/exp.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "exp10",
+      "target": "src/math/exp10.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "exp10f",
+      "target": "src/math/exp10f.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "exp10l",
+      "target": "src/math/exp10l.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "same-diagnostic",
+      "mode": "dynamic",
+      "name": "exp2",
+      "target": "src/math/exp2.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "exp2f",
+      "target": "src/math/exp2f.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "exp2l",
+      "target": "src/math/exp2l.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "expf",
+      "target": "src/math/expf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "expl",
+      "target": "src/math/expl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "expm1",
+      "target": "src/math/expm1.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "expm1f",
+      "target": "src/math/expm1f.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "same-diagnostic",
+      "mode": "dynamic",
+      "name": "expm1l",
+      "target": "src/math/expm1l.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "fabs",
+      "target": "src/math/fabs.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "fabsf",
+      "target": "src/math/fabsf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "fabsl",
+      "target": "src/math/fabsl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "fdim",
+      "target": "src/math/fdim.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "fdimf",
+      "target": "src/math/fdimf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "fdiml",
+      "target": "src/math/fdiml.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "fenv",
+      "target": "src/math/fenv.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "floor",
+      "target": "src/math/floor.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "floorf",
+      "target": "src/math/floorf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "floorl",
+      "target": "src/math/floorl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "fma",
+      "target": "src/math/fma.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "fmaf",
+      "target": "src/math/fmaf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "same-diagnostic",
+      "mode": "dynamic",
+      "name": "fmal",
+      "target": "src/math/fmal.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "fmax",
+      "target": "src/math/fmax.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "fmaxf",
+      "target": "src/math/fmaxf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "fmaxl",
+      "target": "src/math/fmaxl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "fmin",
+      "target": "src/math/fmin.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "fminf",
+      "target": "src/math/fminf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "fminl",
+      "target": "src/math/fminl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "fmod",
+      "target": "src/math/fmod.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "fmodf",
+      "target": "src/math/fmodf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "fmodl",
+      "target": "src/math/fmodl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "fpclassify",
+      "target": "src/math/fpclassify.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "frexp",
+      "target": "src/math/frexp.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "frexpf",
+      "target": "src/math/frexpf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "frexpl",
+      "target": "src/math/frexpl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "hypot",
+      "target": "src/math/hypot.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "hypotf",
+      "target": "src/math/hypotf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "hypotl",
+      "target": "src/math/hypotl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "ilogb",
+      "target": "src/math/ilogb.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "ilogbf",
+      "target": "src/math/ilogbf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "ilogbl",
+      "target": "src/math/ilogbl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "isless",
+      "target": "src/math/isless.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "same-diagnostic",
+      "mode": "dynamic",
+      "name": "j0",
+      "target": "src/math/j0.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "j0f",
+      "target": "src/math/j0f.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "j1",
+      "target": "src/math/j1.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "j1f",
+      "target": "src/math/j1f.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "same-diagnostic",
+      "mode": "dynamic",
+      "name": "jn",
+      "target": "src/math/jn.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "same-diagnostic",
+      "mode": "dynamic",
+      "name": "jnf",
+      "target": "src/math/jnf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "ldexp",
+      "target": "src/math/ldexp.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "ldexpf",
+      "target": "src/math/ldexpf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "ldexpl",
+      "target": "src/math/ldexpl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "same-diagnostic",
+      "mode": "dynamic",
+      "name": "lgamma",
+      "target": "src/math/lgamma.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "lgamma_r",
+      "target": "src/math/lgamma_r.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "same-diagnostic",
+      "mode": "dynamic",
+      "name": "lgammaf",
+      "target": "src/math/lgammaf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "same-diagnostic",
+      "mode": "dynamic",
+      "name": "lgammaf_r",
+      "target": "src/math/lgammaf_r.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "lgammal",
+      "target": "src/math/lgammal.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "lgammal_r",
+      "target": "src/math/lgammal_r.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "llrint",
+      "target": "src/math/llrint.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "llrintf",
+      "target": "src/math/llrintf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "llrintl",
+      "target": "src/math/llrintl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "llround",
+      "target": "src/math/llround.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "llroundf",
+      "target": "src/math/llroundf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "llroundl",
+      "target": "src/math/llroundl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "log",
+      "target": "src/math/log.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "log10",
+      "target": "src/math/log10.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "log10f",
+      "target": "src/math/log10f.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "log10l",
+      "target": "src/math/log10l.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "log1p",
+      "target": "src/math/log1p.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "log1pf",
+      "target": "src/math/log1pf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "log1pl",
+      "target": "src/math/log1pl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "log2",
+      "target": "src/math/log2.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "log2f",
+      "target": "src/math/log2f.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "log2l",
+      "target": "src/math/log2l.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "logb",
+      "target": "src/math/logb.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "logbf",
+      "target": "src/math/logbf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "logbl",
+      "target": "src/math/logbl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "logf",
+      "target": "src/math/logf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "logl",
+      "target": "src/math/logl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "lrint",
+      "target": "src/math/lrint.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "lrintf",
+      "target": "src/math/lrintf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "lrintl",
+      "target": "src/math/lrintl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "lround",
+      "target": "src/math/lround.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "lroundf",
+      "target": "src/math/lroundf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "lroundl",
+      "target": "src/math/lroundl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "modf",
+      "target": "src/math/modf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "modff",
+      "target": "src/math/modff.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "modfl",
+      "target": "src/math/modfl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "nearbyint",
+      "target": "src/math/nearbyint.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "nearbyintf",
+      "target": "src/math/nearbyintf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "nearbyintl",
+      "target": "src/math/nearbyintl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "nextafter",
+      "target": "src/math/nextafter.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "nextafterf",
+      "target": "src/math/nextafterf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "nextafterl",
+      "target": "src/math/nextafterl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "nexttoward",
+      "target": "src/math/nexttoward.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "nexttowardf",
+      "target": "src/math/nexttowardf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "nexttowardl",
+      "target": "src/math/nexttowardl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "same-diagnostic",
+      "mode": "dynamic",
+      "name": "pow",
+      "target": "src/math/pow.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "pow10",
+      "target": "src/math/pow10.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "pow10f",
+      "target": "src/math/pow10f.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "pow10l",
+      "target": "src/math/pow10l.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "same-diagnostic",
+      "mode": "dynamic",
+      "name": "powf",
+      "target": "src/math/powf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "powl",
+      "target": "src/math/powl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "remainder",
+      "target": "src/math/remainder.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "remainderf",
+      "target": "src/math/remainderf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "remainderl",
+      "target": "src/math/remainderl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "remquo",
+      "target": "src/math/remquo.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "remquof",
+      "target": "src/math/remquof.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "remquol",
+      "target": "src/math/remquol.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "rint",
+      "target": "src/math/rint.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "rintf",
+      "target": "src/math/rintf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "rintl",
+      "target": "src/math/rintl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "round",
+      "target": "src/math/round.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "roundf",
+      "target": "src/math/roundf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "roundl",
+      "target": "src/math/roundl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "scalb",
+      "target": "src/math/scalb.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "scalbf",
+      "target": "src/math/scalbf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "scalbln",
+      "target": "src/math/scalbln.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "scalblnf",
+      "target": "src/math/scalblnf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "scalblnl",
+      "target": "src/math/scalblnl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "scalbn",
+      "target": "src/math/scalbn.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "scalbnf",
+      "target": "src/math/scalbnf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "scalbnl",
+      "target": "src/math/scalbnl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "sin",
+      "target": "src/math/sin.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "sincos",
+      "target": "src/math/sincos.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "sincosf",
+      "target": "src/math/sincosf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "sincosl",
+      "target": "src/math/sincosl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "sinf",
+      "target": "src/math/sinf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "same-diagnostic",
+      "mode": "dynamic",
+      "name": "sinh",
+      "target": "src/math/sinh.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "sinhf",
+      "target": "src/math/sinhf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "same-diagnostic",
+      "mode": "dynamic",
+      "name": "sinhl",
+      "target": "src/math/sinhl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "sinl",
+      "target": "src/math/sinl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "sqrt",
+      "target": "src/math/sqrt.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "sqrtf",
+      "target": "src/math/sqrtf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "sqrtl",
+      "target": "src/math/sqrtl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "tan",
+      "target": "src/math/tan.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "tanf",
+      "target": "src/math/tanf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "tanh",
+      "target": "src/math/tanh.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "tanhf",
+      "target": "src/math/tanhf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "tanhl",
+      "target": "src/math/tanhl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "tanl",
+      "target": "src/math/tanl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "same-diagnostic",
+      "mode": "dynamic",
+      "name": "tgamma",
+      "target": "src/math/tgamma.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "tgammaf",
+      "target": "src/math/tgammaf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "tgammal",
+      "target": "src/math/tgammal.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "trunc",
+      "target": "src/math/trunc.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "truncf",
+      "target": "src/math/truncf.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "truncl",
+      "target": "src/math/truncl.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "same-diagnostic",
+      "mode": "dynamic",
+      "name": "y0",
+      "target": "src/math/y0.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "same-diagnostic",
+      "mode": "dynamic",
+      "name": "y0f",
+      "target": "src/math/y0f.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "y1",
+      "target": "src/math/y1.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "y1f",
+      "target": "src/math/y1f.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "yn",
+      "target": "src/math/yn.exe"
+    },
+    {
+      "category": "math",
+      "disposition": "same-diagnostic",
+      "mode": "dynamic",
+      "name": "ynf",
+      "target": "src/math/ynf.exe"
+    },
+    {
+      "category": "musl",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "pleval",
+      "target": "src/musl/pleval-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "daemon-failure",
+      "target": "src/regression/daemon-failure-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "daemon-failure",
+      "target": "src/regression/daemon-failure.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "dn_expand-empty",
+      "target": "src/regression/dn_expand-empty-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "dn_expand-empty",
+      "target": "src/regression/dn_expand-empty.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "dn_expand-ptr-0",
+      "target": "src/regression/dn_expand-ptr-0-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "dn_expand-ptr-0",
+      "target": "src/regression/dn_expand-ptr-0.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "execle-env",
+      "target": "src/regression/execle-env-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "execle-env",
+      "target": "src/regression/execle-env.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "fflush-exit",
+      "target": "src/regression/fflush-exit-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "fflush-exit",
+      "target": "src/regression/fflush-exit.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "fgets-eof",
+      "target": "src/regression/fgets-eof-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "fgets-eof",
+      "target": "src/regression/fgets-eof.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "fgetwc-buffering",
+      "target": "src/regression/fgetwc-buffering-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "fgetwc-buffering",
+      "target": "src/regression/fgetwc-buffering.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "flockfile-list",
+      "target": "src/regression/flockfile-list-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "flockfile-list",
+      "target": "src/regression/flockfile-list.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "fpclassify-invalid-ld80",
+      "target": "src/regression/fpclassify-invalid-ld80-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "fpclassify-invalid-ld80",
+      "target": "src/regression/fpclassify-invalid-ld80.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "ftello-unflushed-append",
+      "target": "src/regression/ftello-unflushed-append-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "ftello-unflushed-append",
+      "target": "src/regression/ftello-unflushed-append.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "getpwnam_r-crash",
+      "target": "src/regression/getpwnam_r-crash-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "getpwnam_r-crash",
+      "target": "src/regression/getpwnam_r-crash.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "getpwnam_r-errno",
+      "target": "src/regression/getpwnam_r-errno-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "getpwnam_r-errno",
+      "target": "src/regression/getpwnam_r-errno.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "iconv-roundtrips",
+      "target": "src/regression/iconv-roundtrips-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "iconv-roundtrips",
+      "target": "src/regression/iconv-roundtrips.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "inet_ntop-v4mapped",
+      "target": "src/regression/inet_ntop-v4mapped-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "inet_ntop-v4mapped",
+      "target": "src/regression/inet_ntop-v4mapped.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "inet_pton-empty-last-field",
+      "target": "src/regression/inet_pton-empty-last-field-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "inet_pton-empty-last-field",
+      "target": "src/regression/inet_pton-empty-last-field.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "iswspace-null",
+      "target": "src/regression/iswspace-null-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "iswspace-null",
+      "target": "src/regression/iswspace-null.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "lrand48-signextend",
+      "target": "src/regression/lrand48-signextend-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "lrand48-signextend",
+      "target": "src/regression/lrand48-signextend.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "lseek-large",
+      "target": "src/regression/lseek-large-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "lseek-large",
+      "target": "src/regression/lseek-large.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "malloc-0",
+      "target": "src/regression/malloc-0-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "malloc-0",
+      "target": "src/regression/malloc-0.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "malloc-brk-fail",
+      "target": "src/regression/malloc-brk-fail-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "malloc-brk-fail",
+      "target": "src/regression/malloc-brk-fail.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "malloc-oom",
+      "target": "src/regression/malloc-oom-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "malloc-oom",
+      "target": "src/regression/malloc-oom.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "mbsrtowcs-overflow",
+      "target": "src/regression/mbsrtowcs-overflow-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "mbsrtowcs-overflow",
+      "target": "src/regression/mbsrtowcs-overflow.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "memmem-oob-read",
+      "target": "src/regression/memmem-oob-read-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "memmem-oob-read",
+      "target": "src/regression/memmem-oob-read.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "memmem-oob",
+      "target": "src/regression/memmem-oob-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "memmem-oob",
+      "target": "src/regression/memmem-oob.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "mkdtemp-failure",
+      "target": "src/regression/mkdtemp-failure-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "mkdtemp-failure",
+      "target": "src/regression/mkdtemp-failure.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "mkstemp-failure",
+      "target": "src/regression/mkstemp-failure-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "mkstemp-failure",
+      "target": "src/regression/mkstemp-failure.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "printf-1e9-oob",
+      "target": "src/regression/printf-1e9-oob-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "printf-1e9-oob",
+      "target": "src/regression/printf-1e9-oob.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "printf-fmt-g-round",
+      "target": "src/regression/printf-fmt-g-round-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "printf-fmt-g-round",
+      "target": "src/regression/printf-fmt-g-round.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "printf-fmt-g-zeros",
+      "target": "src/regression/printf-fmt-g-zeros-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "printf-fmt-g-zeros",
+      "target": "src/regression/printf-fmt-g-zeros.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "printf-fmt-n",
+      "target": "src/regression/printf-fmt-n-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "printf-fmt-n",
+      "target": "src/regression/printf-fmt-n.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "pthread-robust-detach",
+      "target": "src/regression/pthread-robust-detach-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "pthread-robust-detach",
+      "target": "src/regression/pthread-robust-detach.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "pthread_atfork-errno-clobber",
+      "target": "src/regression/pthread_atfork-errno-clobber-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "pthread_atfork-errno-clobber",
+      "target": "src/regression/pthread_atfork-errno-clobber.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "pthread_cancel-sem_wait",
+      "target": "src/regression/pthread_cancel-sem_wait-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "pthread_cancel-sem_wait",
+      "target": "src/regression/pthread_cancel-sem_wait.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "pthread_cond-smasher",
+      "target": "src/regression/pthread_cond-smasher-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "pthread_cond-smasher",
+      "target": "src/regression/pthread_cond-smasher.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "pthread_cond_wait-cancel_ignored",
+      "target": "src/regression/pthread_cond_wait-cancel_ignored-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "pthread_cond_wait-cancel_ignored",
+      "target": "src/regression/pthread_cond_wait-cancel_ignored.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "pthread_condattr_setclock",
+      "target": "src/regression/pthread_condattr_setclock-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "pthread_condattr_setclock",
+      "target": "src/regression/pthread_condattr_setclock.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "pthread_create-oom",
+      "target": "src/regression/pthread_create-oom-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "pthread_create-oom",
+      "target": "src/regression/pthread_create-oom.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "pthread_exit-cancel",
+      "target": "src/regression/pthread_exit-cancel-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "pthread_exit-cancel",
+      "target": "src/regression/pthread_exit-cancel.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "pthread_exit-dtor",
+      "target": "src/regression/pthread_exit-dtor-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "pthread_exit-dtor",
+      "target": "src/regression/pthread_exit-dtor.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "pthread_once-deadlock",
+      "target": "src/regression/pthread_once-deadlock-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "pthread_once-deadlock",
+      "target": "src/regression/pthread_once-deadlock.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "pthread_rwlock-ebusy",
+      "target": "src/regression/pthread_rwlock-ebusy-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "pthread_rwlock-ebusy",
+      "target": "src/regression/pthread_rwlock-ebusy.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "putenv-doublefree",
+      "target": "src/regression/putenv-doublefree-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "putenv-doublefree",
+      "target": "src/regression/putenv-doublefree.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "raise-race",
+      "target": "src/regression/raise-race-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "raise-race",
+      "target": "src/regression/raise-race.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "regex-backref-0",
+      "target": "src/regression/regex-backref-0-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "regex-backref-0",
+      "target": "src/regression/regex-backref-0.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "regex-bracket-icase",
+      "target": "src/regression/regex-bracket-icase-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "regex-bracket-icase",
+      "target": "src/regression/regex-bracket-icase.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "regex-ere-backref",
+      "target": "src/regression/regex-ere-backref-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "regex-ere-backref",
+      "target": "src/regression/regex-ere-backref.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "regex-escaped-high-byte",
+      "target": "src/regression/regex-escaped-high-byte-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "regex-escaped-high-byte",
+      "target": "src/regression/regex-escaped-high-byte.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "regex-negated-range",
+      "target": "src/regression/regex-negated-range-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "regex-negated-range",
+      "target": "src/regression/regex-negated-range.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "regexec-nosub",
+      "target": "src/regression/regexec-nosub-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "regexec-nosub",
+      "target": "src/regression/regexec-nosub.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "rewind-clear-error",
+      "target": "src/regression/rewind-clear-error-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "rewind-clear-error",
+      "target": "src/regression/rewind-clear-error.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "rlimit-open-files",
+      "target": "src/regression/rlimit-open-files-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "rlimit-open-files",
+      "target": "src/regression/rlimit-open-files.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "scanf-bytes-consumed",
+      "target": "src/regression/scanf-bytes-consumed-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "scanf-bytes-consumed",
+      "target": "src/regression/scanf-bytes-consumed.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "scanf-match-literal-eof",
+      "target": "src/regression/scanf-match-literal-eof-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "scanf-match-literal-eof",
+      "target": "src/regression/scanf-match-literal-eof.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "scanf-nullbyte-char",
+      "target": "src/regression/scanf-nullbyte-char-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "scanf-nullbyte-char",
+      "target": "src/regression/scanf-nullbyte-char.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "sem_close-unmap",
+      "target": "src/regression/sem_close-unmap-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "sem_close-unmap",
+      "target": "src/regression/sem_close-unmap.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "setenv-oom",
+      "target": "src/regression/setenv-oom-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "setenv-oom",
+      "target": "src/regression/setenv-oom.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "setvbuf-unget",
+      "target": "src/regression/setvbuf-unget-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "setvbuf-unget",
+      "target": "src/regression/setvbuf-unget.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "sigaltstack",
+      "target": "src/regression/sigaltstack-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "sigaltstack",
+      "target": "src/regression/sigaltstack.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "sigprocmask-internal",
+      "target": "src/regression/sigprocmask-internal-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "sigprocmask-internal",
+      "target": "src/regression/sigprocmask-internal.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "sigreturn",
+      "target": "src/regression/sigreturn-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "sigreturn",
+      "target": "src/regression/sigreturn.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "sscanf-eof",
+      "target": "src/regression/sscanf-eof-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "sscanf-eof",
+      "target": "src/regression/sscanf-eof.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "statvfs",
+      "target": "src/regression/statvfs-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "statvfs",
+      "target": "src/regression/statvfs.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "strverscmp",
+      "target": "src/regression/strverscmp-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "strverscmp",
+      "target": "src/regression/strverscmp.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "syscall-sign-extend",
+      "target": "src/regression/syscall-sign-extend-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "syscall-sign-extend",
+      "target": "src/regression/syscall-sign-extend.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "tls_get_new-dtv",
+      "target": "src/regression/tls_get_new-dtv.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "uselocale-0",
+      "target": "src/regression/uselocale-0-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "uselocale-0",
+      "target": "src/regression/uselocale-0.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "static",
+      "name": "wcsncpy-read-overflow",
+      "target": "src/regression/wcsncpy-read-overflow-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "unclassified",
+      "mode": "dynamic",
+      "name": "wcsncpy-read-overflow",
+      "target": "src/regression/wcsncpy-read-overflow.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "static",
+      "name": "wcsstr-false-negative",
+      "target": "src/regression/wcsstr-false-negative-static.exe"
+    },
+    {
+      "category": "regression",
+      "disposition": "silent-match",
+      "mode": "dynamic",
+      "name": "wcsstr-false-negative",
+      "target": "src/regression/wcsstr-false-negative.exe"
+    }
+  ],
+  "strict_roles": 162
+}

@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "generated_at": "2026-12-19T05:30:13+00:00",
+  "generated_at": "2026-12-19T09:05:25+00:00",
   "stage": "limited-native-thread-and-loader",
   "platform": "Linux x86-64 LP64; static ET_EXEC, static PIE and bounded native dynamic PIE with local DSO TLS and threads",
-  "source_manifest_sha256": "3d386c1d213c12c5ce8d250832446523d98931d7f7eb966fdcb687adeedd0e5d",
-  "source_commit_before_recording": "18ed24cb5b6909c397f024038662ab5848196f4d",
+  "source_manifest_sha256": "8da630e7ddb6400a9e6657d361ddfa4d84c76f9270bda57284af6637b31376c1",
+  "source_commit_before_recording": "67a1cb6b86748835e3d593fd70130c0774f16fbe",
   "reference": "musl v1.2.6 checkout 9fa28ece75d8a2191de7c5bb53bed224c5947417",
   "tools": {
     "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
@@ -20,14 +20,14 @@
   "full_symbol_surface_pass": false,
   "abi_subset_by_elf_symbol_name": {
     "static": {
-      "implemented_names": 1570,
+      "implemented_names": 1574,
       "reference_names": 1666,
-      "missing_names": 96
+      "missing_names": 92
     },
     "dynamic": {
-      "implemented_names": 1562,
+      "implemented_names": 1566,
       "reference_names": 1650,
-      "missing_names": 88
+      "missing_names": 84
     }
   },
   "common_dynsym_coaddress_report": "coaddress.json",
@@ -45,7 +45,7 @@
       "owned_interpreter": {
         "application_profiles": {
           "copy": {
-            "bytes": "c86c843bcf99a9a46a4e5ac1168c16cb2618a3790b319e5f82453e74309729cd",
+            "bytes": "0db9b37dcaa9bdad370a1682e8bdda46dc7cf144d6dac9ddb74473eac5809995",
             "exit": 43,
             "object_copies": [
               "__daylight",
@@ -69,7 +69,7 @@
             "stdout": "4d00967e353d87ca937a76b4b1dafe6a72fd872e4f8370534972ec111cb86c0e"
           },
           "info": {
-            "bytes": "7ea82d35dbc746ae90fbdfafddd826cde8e9b8cf3b8e0e77b1428746072cfd1d",
+            "bytes": "312efa5a3beb008771554d498573155736d1f974795591fd87e6e5675f4e2156",
             "exit": 42,
             "object_copies": [],
             "relocations": [
@@ -80,7 +80,7 @@
             "stdout": "4d896c5fe3ccf5510c18a53ae23da967722c66d0a843d0359a7e3ee440952bc6"
           },
           "noplt": {
-            "bytes": "846f8a0c59e72065283a431882f960b3979fc26a781a1018d2867b6580a181aa",
+            "bytes": "88d384547690a43705376b1cdc6c30dc1bebeb2791ff7ac15e4323da72a6975b",
             "exit": 41,
             "object_copies": [],
             "relocations": [
@@ -92,7 +92,7 @@
             "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
           },
           "pic": {
-            "bytes": "523a45923bc35d9820ddef15f054ed791da329b7b28ec8e39b00463940013844",
+            "bytes": "19e636c126b1e601565f9d96127c2f236c5834cb9cb729137393f35a8d339fa3",
             "exit": 41,
             "object_copies": [],
             "relocations": [
@@ -105,7 +105,7 @@
             "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
           },
           "plain": {
-            "bytes": "d02691a0fa98b94079b242d5d3a3be644bb8f03d3b6151fde7cf444fd8b4d075",
+            "bytes": "c8f658971c56d6c3282fcc264e4a5af6ef3fad897ad2d5e22cd901f117008948",
             "exit": 41,
             "object_copies": [
               "__environ",
@@ -122,7 +122,7 @@
             "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
           },
           "smoke": {
-            "bytes": "264204ef728328d652412f6ef0e5bab100cc7c7aea329f00ffca9397fc05ca96",
+            "bytes": "a86556b23aa44ea7a380a88bac5c842c3a1a6bf2ab1b950f372b5143aed2e41e",
             "exit": 41,
             "object_copies": [],
             "relocations": [
@@ -143,7 +143,7 @@
         ],
         "native_links": {
           "native": {
-            "bytes": "112e02758067f5b2d096a9b47420d08205389a7bc9f917a4a826e7feba9e283e",
+            "bytes": "4c70de8dc26c75e7bc360e6506058236128b5ab6a4d04fd195baca93f137c059",
             "exit": 41,
             "object_copies": [],
             "relocations": [
@@ -156,7 +156,7 @@
             "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
           },
           "native-copy": {
-            "bytes": "33175cfea8a6f45095c3bc4e383ba754e57374bee103dfafc38b0e765870122b",
+            "bytes": "3e0bf48c27ba488773f44a53e822fed0d7828a298180c19e3422085b1a621832",
             "exit": 43,
             "object_copies": [
               "__daylight",
@@ -180,7 +180,7 @@
             "stdout": "4d00967e353d87ca937a76b4b1dafe6a72fd872e4f8370534972ec111cb86c0e"
           },
           "sdk": {
-            "bytes": "69425dd06227cbb258953e6b76eff65c6e894837414f62aa202518c013aaac27",
+            "bytes": "07b7783b9011a2045355d79c9b3ddc2270de1a19ad06d19a1fe337245aa826c7",
             "exit": 41,
             "object_copies": [],
             "relocations": [
@@ -193,7 +193,7 @@
             "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
           },
           "split": {
-            "bytes": "69425dd06227cbb258953e6b76eff65c6e894837414f62aa202518c013aaac27",
+            "bytes": "07b7783b9011a2045355d79c9b3ddc2270de1a19ad06d19a1fe337245aa826c7",
             "exit": 41,
             "object_copies": [],
             "relocations": [
@@ -227,18 +227,18 @@
           "native_sha256": "7c3dab9526bd5ef8290a4ab22f00e72653ec42f55b47312af56764efea6bbfc1",
           "profiles": {
             "both": {
-              "app_sha256": "8306f2604697309c8cf80780f55ef6d370480d35752e066e886059db0b3642cd",
+              "app_sha256": "dd4b971f521e3987dba86d43cd2d36319ab9593197dd71fb914184cc44b13d5d",
               "dso_sha256": "921ed8682149aff8002adbe098fc047f362a1edd31ad6ed65fd46ebb80cd97be"
             },
             "gnu": {
-              "app_sha256": "8306f2604697309c8cf80780f55ef6d370480d35752e066e886059db0b3642cd",
+              "app_sha256": "dd4b971f521e3987dba86d43cd2d36319ab9593197dd71fb914184cc44b13d5d",
               "dso_sha256": "a78f119af25fcc36729573bf413edcacfa4cc9c2dc37a32118a3b0017d257982"
             }
           },
           "static_sha256": "dd3d0b074c3cbd445d309f9e5b01e5cade20aad12c1773deeb56cb80d197ad95",
           "unresolved_rollbacks_per_run": 36
         },
-        "provider_sha256": "90560fcbb2aa8b62bfac74365c3259b05d7352cc60a18c6e64fe185bae448e40",
+        "provider_sha256": "aadfb37fb857344c0cd752f5140c861153a0874e074b5aa96be4cd058e450513",
         "reference_sha256": "9a8e3c019e7aeec51987a04ff487707bbe05cda63b3bfbe7d3733c43d8a30ceb",
         "rejected": [
           "bad-import",
@@ -280,11 +280,11 @@
           "errors": 0
         },
         "stdio": {
-          "verified_units": 308,
+          "verified_units": 312,
           "errors": 0
         },
         "posix": {
-          "verified_units": 38,
+          "verified_units": 40,
           "errors": 0
         },
         "makeshim": {
@@ -356,7 +356,7 @@
           "errors": 0
         },
         "netdb": {
-          "verified_units": 39,
+          "verified_units": 43,
           "errors": 0
         },
         "protocol": {
@@ -444,7 +444,7 @@
           "errors": 0
         },
         "wait": {
-          "verified_units": 46,
+          "verified_units": 47,
           "errors": 0
         },
         "thread_sync_extra": {
@@ -464,7 +464,7 @@
           "errors": 0
         },
         "thread_meta": {
-          "verified_units": 30,
+          "verified_units": 33,
           "errors": 0
         },
         "event": {
@@ -760,7 +760,7 @@
           "errors": 0
         },
         "loader": {
-          "verified_units": 200,
+          "verified_units": 207,
           "errors": 0
         }
       },
@@ -878,8 +878,8 @@
         "lgammal.o": "d26eeaafcb8e2d1c05bcd39f640026f5caf45d1e8ce70548d6707478f754afb1",
         "lgammar-rustc.o": "b6ea3c3f53667767382bd8351864191eace694bf9e2e2eae6d9187c3d0212587",
         "lgammar.o": "b6ea3c3f53667767382bd8351864191eace694bf9e2e2eae6d9187c3d0212587",
-        "libc.so": "90560fcbb2aa8b62bfac74365c3259b05d7352cc60a18c6e64fe185bae448e40",
-        "libvelc.a": "5dce15183e800e0528a0ec31b4225ea0545d953975a7a42eefbcbf7f2251fc24",
+        "libc.so": "aadfb37fb857344c0cd752f5140c861153a0874e074b5aa96be4cd058e450513",
+        "libvelc.a": "e43d4092daa414bdde2d136c954e33300bf1a05e5781ddf4c12a5eaf9d5f26de",
         "libvelc.so": "1ec495e5cb3c5672991528fedb8ff66bc89384faed1cb3ba97d28d2ceba80c43",
         "linux-rustc.o": "da18103a51d51d8a48b3d991d06cbc429bc04ec2dae4172c2e9dd8a4fa461791",
         "linux.o": "da18103a51d51d8a48b3d991d06cbc429bc04ec2dae4172c2e9dd8a4fa461791",
@@ -907,15 +907,15 @@
         "namedsem.o": "bdd5b4cc899f6ebb2df8c15cb7e68224482ae502d5bc0a31cff04d0242226959",
         "net-rustc.o": "2bfb47e44bf0e88e5344597fe729d2391c1bf71fc914cd0af5f4bfc9cd53422f",
         "net.o": "2bfb47e44bf0e88e5344597fe729d2391c1bf71fc914cd0af5f4bfc9cd53422f",
-        "netdb-rustc.o": "5c116ea0e168a66486461c5cc1d8896009d7350669ecdcb60859c5fcbff60646",
-        "netdb.o": "5c116ea0e168a66486461c5cc1d8896009d7350669ecdcb60859c5fcbff60646",
+        "netdb-rustc.o": "f680c305671c3beec8562c7ac7792b016116d9f0cf5b1bda2c15691e55f3ce31",
+        "netdb.o": "f680c305671c3beec8562c7ac7792b016116d9f0cf5b1bda2c15691e55f3ce31",
         "normal.o": "f5228266c55c68f499ecd285e93a9ae9d725a6ba59d7e64664dd30ebe54f6107",
         "pattr-rustc.o": "efbcf33abb57b408900e18b93831df483f7a0c2ef9102310723a3827bd76089a",
         "pattr.o": "efbcf33abb57b408900e18b93831df483f7a0c2ef9102310723a3827bd76089a",
         "pie-rustc.o": "90c5c8d4d505e971909ca0e3a675eff697e78bb5e9310a07437866ebb796b5ea",
         "pie.o": "90c5c8d4d505e971909ca0e3a675eff697e78bb5e9310a07437866ebb796b5ea",
-        "posix-rustc.o": "a7b1b4b1e77cd87476177a2dcfe92198baeba07aa586ae518dd18e8f1c108def",
-        "posix.o": "a7b1b4b1e77cd87476177a2dcfe92198baeba07aa586ae518dd18e8f1c108def",
+        "posix-rustc.o": "7dba881eaa8dde0a08b3c63c89b90436722710f474114dad38e8536093d97174",
+        "posix.o": "7dba881eaa8dde0a08b3c63c89b90436722710f474114dad38e8536093d97174",
         "posixmq-rustc.o": "a66eeb8a3269daa2df1d84773ec2810844eaf29a8e77bde7596889e2a5e22196",
         "posixmq.o": "a66eeb8a3269daa2df1d84773ec2810844eaf29a8e77bde7596889e2a5e22196",
         "postimer-rustc.o": "69285cd931e5b4428a18a19a370bdd7ba8ed7cb47fca7e2a80c11457d770eecc",
@@ -955,8 +955,8 @@
         "search.o": "f70b38372cc493fc7e02924b3cf2a6fe051093dc47f18d350882d87aaabf3ed7",
         "select80-rustc.o": "eea93731e54f2264d662e6afd087db9e599ff935e6afb46eb5af691a4cfcddb2",
         "select80.o": "eea93731e54f2264d662e6afd087db9e599ff935e6afb46eb5af691a4cfcddb2",
-        "sem-rustc.o": "3b45e11060253847538abdde4c5fe8c253f190f5e82ec8c3923decb7f266aabb",
-        "sem.o": "3b45e11060253847538abdde4c5fe8c253f190f5e82ec8c3923decb7f266aabb",
+        "sem-rustc.o": "cf70f7da2f17b45aad90e9e6bdf2d876f1bff4170e12f4663d930ab16e5b2e4a",
+        "sem.o": "cf70f7da2f17b45aad90e9e6bdf2d876f1bff4170e12f4663d930ab16e5b2e4a",
         "sigmask-rustc.o": "8eb2296b08845d2c82406142dbef96c99dc476445bca1a061f14c181e850ef8f",
         "sigmask.o": "8eb2296b08845d2c82406142dbef96c99dc476445bca1a061f14c181e850ef8f",
         "signal-rustc.o": "9c97e2cc42b6c1ee2fc439a53666ee15b908ca40c21d249a8303b0c0fe8dd433",
@@ -969,8 +969,8 @@
         "spawn.o": "554b35effc9a65f88b071b6c0606ac28ecea76a1956f90fd7136509a30f08b49",
         "sqrt-rustc.o": "d8958a94ab4cbd1a203422e2ee6e44c75dace3ec818a83e551fdd4f6d02d029b",
         "sqrt.o": "d8958a94ab4cbd1a203422e2ee6e44c75dace3ec818a83e551fdd4f6d02d029b",
-        "stdio-rustc.o": "6115a736a1ed0a2d9ad8f2084d13be6e4d5086b2c9ea6b8c4f62e0e87f5a7783",
-        "stdio.o": "6115a736a1ed0a2d9ad8f2084d13be6e4d5086b2c9ea6b8c4f62e0e87f5a7783",
+        "stdio-rustc.o": "bd633d826851e251b758c5be6aed8014570644a2aa98bc657086f6cebfecf9c1",
+        "stdio.o": "bd633d826851e251b758c5be6aed8014570644a2aa98bc657086f6cebfecf9c1",
         "strftime-rustc.o": "7af21622778cc19694c7cdc1494b0e33641f492deba95589f6776752b4431e1c",
         "strftime.o": "7af21622778cc19694c7cdc1494b0e33641f492deba95589f6776752b4431e1c",
         "strptime-rustc.o": "ade85c2332da05e4b22b4e9f593b192d7245a63c2cebf586f8186f7f8b916e33",
@@ -989,8 +989,8 @@
         "textdomain.o": "897aa8695eed6f413c12e48e71957db9409baecb376f367e0a7ecb8a8fdcc269",
         "thread-rustc.o": "472a12069cf6a5f9ff7eb0bd5fca5c2ffc515592fff0448a14f2f3b87ba95bb4",
         "thread.o": "472a12069cf6a5f9ff7eb0bd5fca5c2ffc515592fff0448a14f2f3b87ba95bb4",
-        "thread_meta-rustc.o": "67d0703f334217a72fd7e3710d0e8144196783563b190bdd58293076aaced546",
-        "thread_meta.o": "67d0703f334217a72fd7e3710d0e8144196783563b190bdd58293076aaced546",
+        "thread_meta-rustc.o": "f236267f3555b413dcc06c3dcb06c41f2def88081b5ab80e1876f8d73784b4e5",
+        "thread_meta.o": "f236267f3555b413dcc06c3dcb06c41f2def88081b5ab80e1876f8d73784b4e5",
         "thread_sync_extra-rustc.o": "077c02c42e0afe94284f6c0b80c5a95f52c1d1cdf5bfe343c36bdcee40433a7a",
         "thread_sync_extra.o": "077c02c42e0afe94284f6c0b80c5a95f52c1d1cdf5bfe343c36bdcee40433a7a",
         "timezone-rustc.o": "9e1c045f6eddf0485d77b528a5f8404b24a3a1aa559b7d679619a8830ce9d170",
@@ -1009,8 +1009,8 @@
         "vector.o": "354dfe0682b0c43266fb2754eebcce82b3622b150459beb66a17c31232d8b716",
         "velc.o": "f5228266c55c68f499ecd285e93a9ae9d725a6ba59d7e64664dd30ebe54f6107",
         "verified.o": "f5228266c55c68f499ecd285e93a9ae9d725a6ba59d7e64664dd30ebe54f6107",
-        "wait-rustc.o": "7cdd0933e2bb8105ab539f49f6765d8c044c51912e5dbc675393ebe7c79a0ece",
-        "wait.o": "7cdd0933e2bb8105ab539f49f6765d8c044c51912e5dbc675393ebe7c79a0ece",
+        "wait-rustc.o": "67486f5d7dcab7d41f7d079e32dae33bfb639470e871926057e8eeee1efc5d85",
+        "wait.o": "67486f5d7dcab7d41f7d079e32dae33bfb639470e871926057e8eeee1efc5d85",
         "wctype-rustc.o": "0fe7396adb7e402e0b8da71d56ac233d8b41def35443fe8e32fa74de44b52781",
         "wctype.o": "0fe7396adb7e402e0b8da71d56ac233d8b41def35443fe8e32fa74de44b52781",
         "wintparse-rustc.o": "482ecef22b2b3d526309833646328831cb4e4f3d79f85202e295b40f9d05e8b8",
@@ -1044,7 +1044,7 @@
       "owned_interpreter": {
         "application_profiles": {
           "copy": {
-            "bytes": "a9775df792193f5b76b3d0b1bc579ae6f28ae8a099b94577985003d80ca498af",
+            "bytes": "61900e626dd686d06ecd0b1bf0dd3b8569b8f9340dd81e020eba2d7dcdb4ed96",
             "exit": 43,
             "object_copies": [
               "__daylight",
@@ -1068,7 +1068,7 @@
             "stdout": "4d00967e353d87ca937a76b4b1dafe6a72fd872e4f8370534972ec111cb86c0e"
           },
           "info": {
-            "bytes": "7aa384292fc3f05114e4030949a915a2ee9e01c21e56e8f32fe1cd985187f870",
+            "bytes": "896bbe2c69ef143d6359a490a3db7dfa459e04ad3314874b9de06646e37e8f23",
             "exit": 42,
             "object_copies": [],
             "relocations": [
@@ -1079,7 +1079,7 @@
             "stdout": "4d896c5fe3ccf5510c18a53ae23da967722c66d0a843d0359a7e3ee440952bc6"
           },
           "noplt": {
-            "bytes": "b4d8e83bd9595a00a002237563a673db49b450e7222d68a0d10a36824c6f7db1",
+            "bytes": "857917c252216b2f6bac2edf1a7e44edccef5819ae11a1f9d64237f67263df4d",
             "exit": 41,
             "object_copies": [],
             "relocations": [
@@ -1091,7 +1091,7 @@
             "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
           },
           "pic": {
-            "bytes": "2d896f5124cb1a847ce499e6cc3bd73a2e0ceb9a89f0b5149fcb43f9baf7c1f2",
+            "bytes": "1437cc1255a031f866c06ba374a63218325232b209c31d740b935449536db902",
             "exit": 41,
             "object_copies": [],
             "relocations": [
@@ -1104,7 +1104,7 @@
             "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
           },
           "plain": {
-            "bytes": "98b41ace24729e5af65619625003ee27bcd74da657db06cb5381e913976b5415",
+            "bytes": "8d7f1e8b50e58c86c4b8471bf1df7c43d717970205ecfb08549a1f3177de26b5",
             "exit": 41,
             "object_copies": [
               "__environ",
@@ -1121,7 +1121,7 @@
             "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
           },
           "smoke": {
-            "bytes": "30ac9700ef4a5a0548e26d310d3cd373b0ca9d3937739398f40050394e61c234",
+            "bytes": "2b0a3f59169bcc802af3cd47bf5c844e2978a0c83d5f855fa0566d5073bd105e",
             "exit": 41,
             "object_copies": [],
             "relocations": [
@@ -1142,7 +1142,7 @@
         ],
         "native_links": {
           "native": {
-            "bytes": "7f57d8def45b8ca733d8569399ecd02bc1ed8b13040cdf985fe47c1ea322c4f6",
+            "bytes": "0add0301830902e94025a5b5801648d3936969560ba0dbc25ffaf0a3b3762f8e",
             "exit": 41,
             "object_copies": [],
             "relocations": [
@@ -1155,7 +1155,7 @@
             "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
           },
           "native-copy": {
-            "bytes": "a335915d3b4a86be7bc438a041359878cd1d3468723fdf4b336391cf98917027",
+            "bytes": "626fbf090363afd8484250fe84306681eea0a58016866d20f7452a7c4960b5d5",
             "exit": 43,
             "object_copies": [
               "__daylight",
@@ -1179,7 +1179,7 @@
             "stdout": "4d00967e353d87ca937a76b4b1dafe6a72fd872e4f8370534972ec111cb86c0e"
           },
           "sdk": {
-            "bytes": "bdbb17b5f71ea16b29d1231d825b6af4d0011859d6bbe45b05ee5f8361e0587b",
+            "bytes": "4a4aab1c0fed2ed8c8a938ed5ae20c410ba0b5e18940812d6d510011b692cf50",
             "exit": 41,
             "object_copies": [],
             "relocations": [
@@ -1192,7 +1192,7 @@
             "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
           },
           "split": {
-            "bytes": "bdbb17b5f71ea16b29d1231d825b6af4d0011859d6bbe45b05ee5f8361e0587b",
+            "bytes": "4a4aab1c0fed2ed8c8a938ed5ae20c410ba0b5e18940812d6d510011b692cf50",
             "exit": 41,
             "object_copies": [],
             "relocations": [
@@ -1226,18 +1226,18 @@
           "native_sha256": "7c3dab9526bd5ef8290a4ab22f00e72653ec42f55b47312af56764efea6bbfc1",
           "profiles": {
             "both": {
-              "app_sha256": "a7b99034cf67ba605b86e15f15f01cd853a49052cb6aeeeea8c7a646ace83e2d",
+              "app_sha256": "71d5d5712b076101a7b8ba175c0942fbc0fb129d8197e45b9fe10168c1636771",
               "dso_sha256": "921ed8682149aff8002adbe098fc047f362a1edd31ad6ed65fd46ebb80cd97be"
             },
             "gnu": {
-              "app_sha256": "a7b99034cf67ba605b86e15f15f01cd853a49052cb6aeeeea8c7a646ace83e2d",
+              "app_sha256": "71d5d5712b076101a7b8ba175c0942fbc0fb129d8197e45b9fe10168c1636771",
               "dso_sha256": "a78f119af25fcc36729573bf413edcacfa4cc9c2dc37a32118a3b0017d257982"
             }
           },
           "static_sha256": "dd3d0b074c3cbd445d309f9e5b01e5cade20aad12c1773deeb56cb80d197ad95",
           "unresolved_rollbacks_per_run": 36
         },
-        "provider_sha256": "4905c24ce2458041c96d5721b393f694e5a39f7d83cdc5b3d93505ace21e2f89",
+        "provider_sha256": "3bc3bcf96a60978025a23784184299711937506750fc6348e952330dd1eff38a",
         "reference_sha256": "9a8e3c019e7aeec51987a04ff487707bbe05cda63b3bfbe7d3733c43d8a30ceb",
         "rejected": [
           "bad-import",
@@ -1279,11 +1279,11 @@
           "errors": 0
         },
         "stdio": {
-          "verified_units": 308,
+          "verified_units": 312,
           "errors": 0
         },
         "posix": {
-          "verified_units": 38,
+          "verified_units": 40,
           "errors": 0
         },
         "makeshim": {
@@ -1355,7 +1355,7 @@
           "errors": 0
         },
         "netdb": {
-          "verified_units": 39,
+          "verified_units": 43,
           "errors": 0
         },
         "protocol": {
@@ -1443,7 +1443,7 @@
           "errors": 0
         },
         "wait": {
-          "verified_units": 46,
+          "verified_units": 47,
           "errors": 0
         },
         "thread_sync_extra": {
@@ -1463,7 +1463,7 @@
           "errors": 0
         },
         "thread_meta": {
-          "verified_units": 30,
+          "verified_units": 33,
           "errors": 0
         },
         "event": {
@@ -1759,7 +1759,7 @@
           "errors": 0
         },
         "loader": {
-          "verified_units": 200,
+          "verified_units": 207,
           "errors": 0
         }
       },
@@ -1877,8 +1877,8 @@
         "lgammal.o": "d26eeaafcb8e2d1c05bcd39f640026f5caf45d1e8ce70548d6707478f754afb1",
         "lgammar-rustc.o": "b6ea3c3f53667767382bd8351864191eace694bf9e2e2eae6d9187c3d0212587",
         "lgammar.o": "b6ea3c3f53667767382bd8351864191eace694bf9e2e2eae6d9187c3d0212587",
-        "libc.so": "4905c24ce2458041c96d5721b393f694e5a39f7d83cdc5b3d93505ace21e2f89",
-        "libvelc.a": "6203c9d9243c8a64011136080fea1b346388e76d89351386576540a82fc35401",
+        "libc.so": "3bc3bcf96a60978025a23784184299711937506750fc6348e952330dd1eff38a",
+        "libvelc.a": "b39cb71fa817a30e6247278800b5f72bb0d227226aa13b1af45c633cc01c16d4",
         "libvelc.so": "857ba2d733244dd08ca71df0db31986fd8b3a526fee5bd7d167bf47a630fe327",
         "linux-rustc.o": "da18103a51d51d8a48b3d991d06cbc429bc04ec2dae4172c2e9dd8a4fa461791",
         "linux.o": "da18103a51d51d8a48b3d991d06cbc429bc04ec2dae4172c2e9dd8a4fa461791",
@@ -1906,15 +1906,15 @@
         "namedsem.o": "bdd5b4cc899f6ebb2df8c15cb7e68224482ae502d5bc0a31cff04d0242226959",
         "net-rustc.o": "2bfb47e44bf0e88e5344597fe729d2391c1bf71fc914cd0af5f4bfc9cd53422f",
         "net.o": "2bfb47e44bf0e88e5344597fe729d2391c1bf71fc914cd0af5f4bfc9cd53422f",
-        "netdb-rustc.o": "5c116ea0e168a66486461c5cc1d8896009d7350669ecdcb60859c5fcbff60646",
-        "netdb.o": "5c116ea0e168a66486461c5cc1d8896009d7350669ecdcb60859c5fcbff60646",
+        "netdb-rustc.o": "f680c305671c3beec8562c7ac7792b016116d9f0cf5b1bda2c15691e55f3ce31",
+        "netdb.o": "f680c305671c3beec8562c7ac7792b016116d9f0cf5b1bda2c15691e55f3ce31",
         "normal.o": "768a800b325199d094e783e6f788a20aa831a7ab1f5590b7254175205bdefd1f",
         "pattr-rustc.o": "efbcf33abb57b408900e18b93831df483f7a0c2ef9102310723a3827bd76089a",
         "pattr.o": "efbcf33abb57b408900e18b93831df483f7a0c2ef9102310723a3827bd76089a",
         "pie-rustc.o": "90c5c8d4d505e971909ca0e3a675eff697e78bb5e9310a07437866ebb796b5ea",
         "pie.o": "90c5c8d4d505e971909ca0e3a675eff697e78bb5e9310a07437866ebb796b5ea",
-        "posix-rustc.o": "a7b1b4b1e77cd87476177a2dcfe92198baeba07aa586ae518dd18e8f1c108def",
-        "posix.o": "a7b1b4b1e77cd87476177a2dcfe92198baeba07aa586ae518dd18e8f1c108def",
+        "posix-rustc.o": "7dba881eaa8dde0a08b3c63c89b90436722710f474114dad38e8536093d97174",
+        "posix.o": "7dba881eaa8dde0a08b3c63c89b90436722710f474114dad38e8536093d97174",
         "posixmq-rustc.o": "a66eeb8a3269daa2df1d84773ec2810844eaf29a8e77bde7596889e2a5e22196",
         "posixmq.o": "a66eeb8a3269daa2df1d84773ec2810844eaf29a8e77bde7596889e2a5e22196",
         "postimer-rustc.o": "69285cd931e5b4428a18a19a370bdd7ba8ed7cb47fca7e2a80c11457d770eecc",
@@ -1954,8 +1954,8 @@
         "search.o": "f70b38372cc493fc7e02924b3cf2a6fe051093dc47f18d350882d87aaabf3ed7",
         "select80-rustc.o": "eea93731e54f2264d662e6afd087db9e599ff935e6afb46eb5af691a4cfcddb2",
         "select80.o": "eea93731e54f2264d662e6afd087db9e599ff935e6afb46eb5af691a4cfcddb2",
-        "sem-rustc.o": "3b45e11060253847538abdde4c5fe8c253f190f5e82ec8c3923decb7f266aabb",
-        "sem.o": "3b45e11060253847538abdde4c5fe8c253f190f5e82ec8c3923decb7f266aabb",
+        "sem-rustc.o": "cf70f7da2f17b45aad90e9e6bdf2d876f1bff4170e12f4663d930ab16e5b2e4a",
+        "sem.o": "cf70f7da2f17b45aad90e9e6bdf2d876f1bff4170e12f4663d930ab16e5b2e4a",
         "sigmask-rustc.o": "8eb2296b08845d2c82406142dbef96c99dc476445bca1a061f14c181e850ef8f",
         "sigmask.o": "8eb2296b08845d2c82406142dbef96c99dc476445bca1a061f14c181e850ef8f",
         "signal-rustc.o": "9c97e2cc42b6c1ee2fc439a53666ee15b908ca40c21d249a8303b0c0fe8dd433",
@@ -1968,8 +1968,8 @@
         "spawn.o": "554b35effc9a65f88b071b6c0606ac28ecea76a1956f90fd7136509a30f08b49",
         "sqrt-rustc.o": "d8958a94ab4cbd1a203422e2ee6e44c75dace3ec818a83e551fdd4f6d02d029b",
         "sqrt.o": "d8958a94ab4cbd1a203422e2ee6e44c75dace3ec818a83e551fdd4f6d02d029b",
-        "stdio-rustc.o": "6115a736a1ed0a2d9ad8f2084d13be6e4d5086b2c9ea6b8c4f62e0e87f5a7783",
-        "stdio.o": "6115a736a1ed0a2d9ad8f2084d13be6e4d5086b2c9ea6b8c4f62e0e87f5a7783",
+        "stdio-rustc.o": "bd633d826851e251b758c5be6aed8014570644a2aa98bc657086f6cebfecf9c1",
+        "stdio.o": "bd633d826851e251b758c5be6aed8014570644a2aa98bc657086f6cebfecf9c1",
         "strftime-rustc.o": "7af21622778cc19694c7cdc1494b0e33641f492deba95589f6776752b4431e1c",
         "strftime.o": "7af21622778cc19694c7cdc1494b0e33641f492deba95589f6776752b4431e1c",
         "strptime-rustc.o": "ade85c2332da05e4b22b4e9f593b192d7245a63c2cebf586f8186f7f8b916e33",
@@ -1988,8 +1988,8 @@
         "textdomain.o": "897aa8695eed6f413c12e48e71957db9409baecb376f367e0a7ecb8a8fdcc269",
         "thread-rustc.o": "472a12069cf6a5f9ff7eb0bd5fca5c2ffc515592fff0448a14f2f3b87ba95bb4",
         "thread.o": "472a12069cf6a5f9ff7eb0bd5fca5c2ffc515592fff0448a14f2f3b87ba95bb4",
-        "thread_meta-rustc.o": "67d0703f334217a72fd7e3710d0e8144196783563b190bdd58293076aaced546",
-        "thread_meta.o": "67d0703f334217a72fd7e3710d0e8144196783563b190bdd58293076aaced546",
+        "thread_meta-rustc.o": "f236267f3555b413dcc06c3dcb06c41f2def88081b5ab80e1876f8d73784b4e5",
+        "thread_meta.o": "f236267f3555b413dcc06c3dcb06c41f2def88081b5ab80e1876f8d73784b4e5",
         "thread_sync_extra-rustc.o": "077c02c42e0afe94284f6c0b80c5a95f52c1d1cdf5bfe343c36bdcee40433a7a",
         "thread_sync_extra.o": "077c02c42e0afe94284f6c0b80c5a95f52c1d1cdf5bfe343c36bdcee40433a7a",
         "timezone-rustc.o": "9e1c045f6eddf0485d77b528a5f8404b24a3a1aa559b7d679619a8830ce9d170",
@@ -2008,8 +2008,8 @@
         "vector.o": "354dfe0682b0c43266fb2754eebcce82b3622b150459beb66a17c31232d8b716",
         "velc.o": "768a800b325199d094e783e6f788a20aa831a7ab1f5590b7254175205bdefd1f",
         "verified.o": "768a800b325199d094e783e6f788a20aa831a7ab1f5590b7254175205bdefd1f",
-        "wait-rustc.o": "7cdd0933e2bb8105ab539f49f6765d8c044c51912e5dbc675393ebe7c79a0ece",
-        "wait.o": "7cdd0933e2bb8105ab539f49f6765d8c044c51912e5dbc675393ebe7c79a0ece",
+        "wait-rustc.o": "67486f5d7dcab7d41f7d079e32dae33bfb639470e871926057e8eeee1efc5d85",
+        "wait.o": "67486f5d7dcab7d41f7d079e32dae33bfb639470e871926057e8eeee1efc5d85",
         "wctype-rustc.o": "0fe7396adb7e402e0b8da71d56ac233d8b41def35443fe8e32fa74de44b52781",
         "wctype.o": "0fe7396adb7e402e0b8da71d56ac233d8b41def35443fe8e32fa74de44b52781",
         "wintparse-rustc.o": "482ecef22b2b3d526309833646328831cb4e4f3d79f85202e295b40f9d05e8b8",
@@ -2043,7 +2043,7 @@
       "owned_interpreter": {
         "application_profiles": {
           "copy": {
-            "bytes": "23164afb4f23bd99cbd558c676152bef9b654295268cc197c5a73bb9501c2bde",
+            "bytes": "e5e3709cabc9fce6328e66873cf5dcb841753dd85396d8fe03775e66b5d52659",
             "exit": 43,
             "object_copies": [
               "__daylight",
@@ -2067,7 +2067,7 @@
             "stdout": "4d00967e353d87ca937a76b4b1dafe6a72fd872e4f8370534972ec111cb86c0e"
           },
           "info": {
-            "bytes": "d307ed1db9ca82d7633fcf517d0fb0f6c3a24ab3fd62c0045ca4bd5deabf047d",
+            "bytes": "f7553f81265ea3bf11fc7c465c79f5f3a1fc706be599c8b5fa568a3537383b3c",
             "exit": 42,
             "object_copies": [],
             "relocations": [
@@ -2078,7 +2078,7 @@
             "stdout": "4d896c5fe3ccf5510c18a53ae23da967722c66d0a843d0359a7e3ee440952bc6"
           },
           "noplt": {
-            "bytes": "f7055eaea9944824cd98ecc0d08e32ffabeeb12999f60728bbbbc45476e90b4f",
+            "bytes": "0b596fa4bf4fad12fb5c2ce7516eb9f3972cee56e484526d22864ffa98ef508f",
             "exit": 41,
             "object_copies": [],
             "relocations": [
@@ -2090,7 +2090,7 @@
             "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
           },
           "pic": {
-            "bytes": "8c6102d7e86c1184d228b772e55c83f659eae68429baa22c0d67da911eb58910",
+            "bytes": "4f25b0dd4ddd0429ae7b38b866bf252972891834dffb9f9e9232ebd88f186300",
             "exit": 41,
             "object_copies": [],
             "relocations": [
@@ -2103,7 +2103,7 @@
             "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
           },
           "plain": {
-            "bytes": "a28546be8f5524be4e7074d5e5788945b23bacf11c63073a597007cd371034be",
+            "bytes": "ef1ebc80fb90a9759ffe8a599f0aee7e1e5eb5be8e7296c5b6bfc6a0e3982315",
             "exit": 41,
             "object_copies": [
               "__environ",
@@ -2120,7 +2120,7 @@
             "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
           },
           "smoke": {
-            "bytes": "7c67162bfaceecdfcb25135c0f81a0456fcd4f28aa88fd5cd5a12e76312f65d1",
+            "bytes": "dea531f3dfc24dd7594c587fc539267529b299c303c69f0777594b1504c1f5f1",
             "exit": 41,
             "object_copies": [],
             "relocations": [
@@ -2141,7 +2141,7 @@
         ],
         "native_links": {
           "native": {
-            "bytes": "ad1a9caa327325b8931540c24cb47ee17494c08be6697241a1ecb14f4de40e58",
+            "bytes": "d069f5d443ee80eadaf459405c751f444f54457ce9e71552e2f016202c7475be",
             "exit": 41,
             "object_copies": [],
             "relocations": [
@@ -2154,7 +2154,7 @@
             "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
           },
           "native-copy": {
-            "bytes": "f40494d57efcea3df4a0446174e5fad5b4e21c54e073123e3778bd3e589a925b",
+            "bytes": "9ae9047882270d775670ae839b1505301844f4de936c2b8f3140124703155a62",
             "exit": 43,
             "object_copies": [
               "__daylight",
@@ -2178,7 +2178,7 @@
             "stdout": "4d00967e353d87ca937a76b4b1dafe6a72fd872e4f8370534972ec111cb86c0e"
           },
           "sdk": {
-            "bytes": "3c9d4c0b2c646ac6cfd731c7fa373d5476fe6e2eb4a42cb0444242a32b675410",
+            "bytes": "47486eb6f06c7006e70a0022a4b03438d9f6c0020d8c3c5883e116e1d28d4e16",
             "exit": 41,
             "object_copies": [],
             "relocations": [
@@ -2191,7 +2191,7 @@
             "stdout": "0799515e29b99b194003dc8d88e9a83d9f0fbdf800bb433a5c8b6b4db9640a27"
           },
           "split": {
-            "bytes": "3c9d4c0b2c646ac6cfd731c7fa373d5476fe6e2eb4a42cb0444242a32b675410",
+            "bytes": "47486eb6f06c7006e70a0022a4b03438d9f6c0020d8c3c5883e116e1d28d4e16",
             "exit": 41,
             "object_copies": [],
             "relocations": [
@@ -2225,18 +2225,18 @@
           "native_sha256": "7c3dab9526bd5ef8290a4ab22f00e72653ec42f55b47312af56764efea6bbfc1",
           "profiles": {
             "both": {
-              "app_sha256": "de291f3c10cfe600fbf62a394a0886a502acdc1ee08f31744c9eb6f81af850b1",
+              "app_sha256": "79b73b89e9b8a26b0c2d7170d3430afa6beb2f1bae747b19c9e19d624f6818de",
               "dso_sha256": "921ed8682149aff8002adbe098fc047f362a1edd31ad6ed65fd46ebb80cd97be"
             },
             "gnu": {
-              "app_sha256": "de291f3c10cfe600fbf62a394a0886a502acdc1ee08f31744c9eb6f81af850b1",
+              "app_sha256": "79b73b89e9b8a26b0c2d7170d3430afa6beb2f1bae747b19c9e19d624f6818de",
               "dso_sha256": "a78f119af25fcc36729573bf413edcacfa4cc9c2dc37a32118a3b0017d257982"
             }
           },
           "static_sha256": "dd3d0b074c3cbd445d309f9e5b01e5cade20aad12c1773deeb56cb80d197ad95",
           "unresolved_rollbacks_per_run": 36
         },
-        "provider_sha256": "b891c6c3f2717a164abb1ecee286a27551722f38659de3f14254d6468b7b0e31",
+        "provider_sha256": "1d5b9ab7006efa9f5e67b0afe5ca2e299fe160171f673c878e3c66e85028a990",
         "reference_sha256": "9a8e3c019e7aeec51987a04ff487707bbe05cda63b3bfbe7d3733c43d8a30ceb",
         "rejected": [
           "bad-import",
@@ -2278,11 +2278,11 @@
           "errors": 0
         },
         "stdio": {
-          "verified_units": 308,
+          "verified_units": 312,
           "errors": 0
         },
         "posix": {
-          "verified_units": 38,
+          "verified_units": 40,
           "errors": 0
         },
         "makeshim": {
@@ -2354,7 +2354,7 @@
           "errors": 0
         },
         "netdb": {
-          "verified_units": 39,
+          "verified_units": 43,
           "errors": 0
         },
         "protocol": {
@@ -2442,7 +2442,7 @@
           "errors": 0
         },
         "wait": {
-          "verified_units": 46,
+          "verified_units": 47,
           "errors": 0
         },
         "thread_sync_extra": {
@@ -2462,7 +2462,7 @@
           "errors": 0
         },
         "thread_meta": {
-          "verified_units": 30,
+          "verified_units": 33,
           "errors": 0
         },
         "event": {
@@ -2758,7 +2758,7 @@
           "errors": 0
         },
         "loader": {
-          "verified_units": 200,
+          "verified_units": 207,
           "errors": 0
         }
       },
@@ -2876,8 +2876,8 @@
         "lgammal.o": "d26eeaafcb8e2d1c05bcd39f640026f5caf45d1e8ce70548d6707478f754afb1",
         "lgammar-rustc.o": "b6ea3c3f53667767382bd8351864191eace694bf9e2e2eae6d9187c3d0212587",
         "lgammar.o": "b6ea3c3f53667767382bd8351864191eace694bf9e2e2eae6d9187c3d0212587",
-        "libc.so": "b891c6c3f2717a164abb1ecee286a27551722f38659de3f14254d6468b7b0e31",
-        "libvelc.a": "d7f3ea942a4734cea1632469bf72f392b6bd0eaa88c6b0811054b5993089d5f3",
+        "libc.so": "1d5b9ab7006efa9f5e67b0afe5ca2e299fe160171f673c878e3c66e85028a990",
+        "libvelc.a": "4f2a1e8dec00bdcf6d7deb615555ea9f92886fa6268b80313be44b85a49cdea0",
         "libvelc.so": "c55ed08bcefeed2988922e4c1c611e1090526e5610ffecab975fe6396083c3d2",
         "linux-rustc.o": "da18103a51d51d8a48b3d991d06cbc429bc04ec2dae4172c2e9dd8a4fa461791",
         "linux.o": "da18103a51d51d8a48b3d991d06cbc429bc04ec2dae4172c2e9dd8a4fa461791",
@@ -2905,15 +2905,15 @@
         "namedsem.o": "bdd5b4cc899f6ebb2df8c15cb7e68224482ae502d5bc0a31cff04d0242226959",
         "net-rustc.o": "2bfb47e44bf0e88e5344597fe729d2391c1bf71fc914cd0af5f4bfc9cd53422f",
         "net.o": "2bfb47e44bf0e88e5344597fe729d2391c1bf71fc914cd0af5f4bfc9cd53422f",
-        "netdb-rustc.o": "5c116ea0e168a66486461c5cc1d8896009d7350669ecdcb60859c5fcbff60646",
-        "netdb.o": "5c116ea0e168a66486461c5cc1d8896009d7350669ecdcb60859c5fcbff60646",
+        "netdb-rustc.o": "f680c305671c3beec8562c7ac7792b016116d9f0cf5b1bda2c15691e55f3ce31",
+        "netdb.o": "f680c305671c3beec8562c7ac7792b016116d9f0cf5b1bda2c15691e55f3ce31",
         "normal.o": "935939ea1c891a852fb55d2bb1684ace49029904b22a2cf074d73e9fc71e2842",
         "pattr-rustc.o": "efbcf33abb57b408900e18b93831df483f7a0c2ef9102310723a3827bd76089a",
         "pattr.o": "efbcf33abb57b408900e18b93831df483f7a0c2ef9102310723a3827bd76089a",
         "pie-rustc.o": "90c5c8d4d505e971909ca0e3a675eff697e78bb5e9310a07437866ebb796b5ea",
         "pie.o": "90c5c8d4d505e971909ca0e3a675eff697e78bb5e9310a07437866ebb796b5ea",
-        "posix-rustc.o": "a7b1b4b1e77cd87476177a2dcfe92198baeba07aa586ae518dd18e8f1c108def",
-        "posix.o": "a7b1b4b1e77cd87476177a2dcfe92198baeba07aa586ae518dd18e8f1c108def",
+        "posix-rustc.o": "7dba881eaa8dde0a08b3c63c89b90436722710f474114dad38e8536093d97174",
+        "posix.o": "7dba881eaa8dde0a08b3c63c89b90436722710f474114dad38e8536093d97174",
         "posixmq-rustc.o": "a66eeb8a3269daa2df1d84773ec2810844eaf29a8e77bde7596889e2a5e22196",
         "posixmq.o": "a66eeb8a3269daa2df1d84773ec2810844eaf29a8e77bde7596889e2a5e22196",
         "postimer-rustc.o": "69285cd931e5b4428a18a19a370bdd7ba8ed7cb47fca7e2a80c11457d770eecc",
@@ -2953,8 +2953,8 @@
         "search.o": "f70b38372cc493fc7e02924b3cf2a6fe051093dc47f18d350882d87aaabf3ed7",
         "select80-rustc.o": "eea93731e54f2264d662e6afd087db9e599ff935e6afb46eb5af691a4cfcddb2",
         "select80.o": "eea93731e54f2264d662e6afd087db9e599ff935e6afb46eb5af691a4cfcddb2",
-        "sem-rustc.o": "3b45e11060253847538abdde4c5fe8c253f190f5e82ec8c3923decb7f266aabb",
-        "sem.o": "3b45e11060253847538abdde4c5fe8c253f190f5e82ec8c3923decb7f266aabb",
+        "sem-rustc.o": "cf70f7da2f17b45aad90e9e6bdf2d876f1bff4170e12f4663d930ab16e5b2e4a",
+        "sem.o": "cf70f7da2f17b45aad90e9e6bdf2d876f1bff4170e12f4663d930ab16e5b2e4a",
         "sigmask-rustc.o": "8eb2296b08845d2c82406142dbef96c99dc476445bca1a061f14c181e850ef8f",
         "sigmask.o": "8eb2296b08845d2c82406142dbef96c99dc476445bca1a061f14c181e850ef8f",
         "signal-rustc.o": "9c97e2cc42b6c1ee2fc439a53666ee15b908ca40c21d249a8303b0c0fe8dd433",
@@ -2967,8 +2967,8 @@
         "spawn.o": "554b35effc9a65f88b071b6c0606ac28ecea76a1956f90fd7136509a30f08b49",
         "sqrt-rustc.o": "d8958a94ab4cbd1a203422e2ee6e44c75dace3ec818a83e551fdd4f6d02d029b",
         "sqrt.o": "d8958a94ab4cbd1a203422e2ee6e44c75dace3ec818a83e551fdd4f6d02d029b",
-        "stdio-rustc.o": "6115a736a1ed0a2d9ad8f2084d13be6e4d5086b2c9ea6b8c4f62e0e87f5a7783",
-        "stdio.o": "6115a736a1ed0a2d9ad8f2084d13be6e4d5086b2c9ea6b8c4f62e0e87f5a7783",
+        "stdio-rustc.o": "bd633d826851e251b758c5be6aed8014570644a2aa98bc657086f6cebfecf9c1",
+        "stdio.o": "bd633d826851e251b758c5be6aed8014570644a2aa98bc657086f6cebfecf9c1",
         "strftime-rustc.o": "7af21622778cc19694c7cdc1494b0e33641f492deba95589f6776752b4431e1c",
         "strftime.o": "7af21622778cc19694c7cdc1494b0e33641f492deba95589f6776752b4431e1c",
         "strptime-rustc.o": "ade85c2332da05e4b22b4e9f593b192d7245a63c2cebf586f8186f7f8b916e33",
@@ -2987,8 +2987,8 @@
         "textdomain.o": "897aa8695eed6f413c12e48e71957db9409baecb376f367e0a7ecb8a8fdcc269",
         "thread-rustc.o": "472a12069cf6a5f9ff7eb0bd5fca5c2ffc515592fff0448a14f2f3b87ba95bb4",
         "thread.o": "472a12069cf6a5f9ff7eb0bd5fca5c2ffc515592fff0448a14f2f3b87ba95bb4",
-        "thread_meta-rustc.o": "67d0703f334217a72fd7e3710d0e8144196783563b190bdd58293076aaced546",
-        "thread_meta.o": "67d0703f334217a72fd7e3710d0e8144196783563b190bdd58293076aaced546",
+        "thread_meta-rustc.o": "f236267f3555b413dcc06c3dcb06c41f2def88081b5ab80e1876f8d73784b4e5",
+        "thread_meta.o": "f236267f3555b413dcc06c3dcb06c41f2def88081b5ab80e1876f8d73784b4e5",
         "thread_sync_extra-rustc.o": "077c02c42e0afe94284f6c0b80c5a95f52c1d1cdf5bfe343c36bdcee40433a7a",
         "thread_sync_extra.o": "077c02c42e0afe94284f6c0b80c5a95f52c1d1cdf5bfe343c36bdcee40433a7a",
         "timezone-rustc.o": "9e1c045f6eddf0485d77b528a5f8404b24a3a1aa559b7d679619a8830ce9d170",
@@ -3007,8 +3007,8 @@
         "vector.o": "354dfe0682b0c43266fb2754eebcce82b3622b150459beb66a17c31232d8b716",
         "velc.o": "935939ea1c891a852fb55d2bb1684ace49029904b22a2cf074d73e9fc71e2842",
         "verified.o": "935939ea1c891a852fb55d2bb1684ace49029904b22a2cf074d73e9fc71e2842",
-        "wait-rustc.o": "7cdd0933e2bb8105ab539f49f6765d8c044c51912e5dbc675393ebe7c79a0ece",
-        "wait.o": "7cdd0933e2bb8105ab539f49f6765d8c044c51912e5dbc675393ebe7c79a0ece",
+        "wait-rustc.o": "67486f5d7dcab7d41f7d079e32dae33bfb639470e871926057e8eeee1efc5d85",
+        "wait.o": "67486f5d7dcab7d41f7d079e32dae33bfb639470e871926057e8eeee1efc5d85",
         "wctype-rustc.o": "0fe7396adb7e402e0b8da71d56ac233d8b41def35443fe8e32fa74de44b52781",
         "wctype.o": "0fe7396adb7e402e0b8da71d56ac233d8b41def35443fe8e32fa74de44b52781",
         "wintparse-rustc.o": "482ecef22b2b3d526309833646328831cb4e4f3d79f85202e295b40f9d05e8b8",
@@ -3044,8 +3044,8 @@
   "sdk": {
     "report": "sdk.json",
     "headers": 124,
-    "declarations": 1443,
-    "records": 5579
+    "declarations": 1447,
+    "records": 5669
   },
   "application_checks": [
     "busybox-echo.json",

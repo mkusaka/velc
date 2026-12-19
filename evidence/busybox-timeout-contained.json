@@ -20,16 +20,16 @@
     "case": "fast",
     "code": 7,
     "stdout": "fast",
-    "runtime_archive": "a57dbce34d1e5b8db66f8eb6bec6e3fd56768d43465c80df714e4c44580bb87f",
-    "elf": "579118583fe3349f4d82b73f253c9c3386daad2587c9fd5cea3b82ef9d8b9954"
+    "runtime_archive": "e43d4092daa414bdde2d136c954e33300bf1a05e5781ddf4c12a5eaf9d5f26de",
+    "elf": "0c08639e1bcc19bc94e7a79ee80351280894c5dd4ef4b6513cd9031cbf1c9828"
   },
   {
     "provider": "velc",
     "case": "slow",
     "code": 79,
     "stdout": "slow-ready",
-    "runtime_archive": "a57dbce34d1e5b8db66f8eb6bec6e3fd56768d43465c80df714e4c44580bb87f",
-    "elf": "579118583fe3349f4d82b73f253c9c3386daad2587c9fd5cea3b82ef9d8b9954"
+    "runtime_archive": "e43d4092daa414bdde2d136c954e33300bf1a05e5781ddf4c12a5eaf9d5f26de",
+    "elf": "0c08639e1bcc19bc94e7a79ee80351280894c5dd4ef4b6513cd9031cbf1c9828"
   },
   {
     "applets": [

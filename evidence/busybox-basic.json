@@ -11,11 +11,11 @@
   "identical_inputs": true,
   "no_host_libc": true,
   "missing_archive_control": true,
-  "archive_sha256": "a57dbce34d1e5b8db66f8eb6bec6e3fd56768d43465c80df714e4c44580bb87f",
+  "archive_sha256": "e43d4092daa414bdde2d136c954e33300bf1a05e5781ddf4c12a5eaf9d5f26de",
   "crt_sha256": "d411fed643f45f533559cdab9ceda228c29236ed2db78de81ee42d4573aa6b43",
-  "applet_inputs_sha256": "8b990ec06a27354cf6e1abc7132c28ab84539ee885f6e52a9b9f9006ad4ec545",
+  "applet_inputs_sha256": "2969eecc624c77764317c6a921ee4707a3bd5302013616c6b6e04a3b8f480348",
   "elf_sha256": {
-    "velc": "41e8522c84752fb081ba56600fecbc4fa32b5ca515f7d3d14888b56bff7a13c0",
+    "velc": "b3028d39bb4dda85e450801a6e3b18f24945a84b80b46b1c510102fe0db50ed2",
     "musl": "6db30199675740937dce27cbb75884ba9a6d2c8e7f55e7daadc966b6eb3a8876"
   },
   "known_scope": "Only the listed static applets and cases; not full BusyBox.",

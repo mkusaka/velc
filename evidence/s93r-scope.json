@@ -1,0 +1,29 @@
+{
+  "deltas_vs_s92r": {
+    "default_verus_units": 21,
+    "dynamic_names": 4,
+    "fixed_role_silent_matches": 35,
+    "sdk_declarations": 4,
+    "sdk_records": 90,
+    "static_names": 4
+  },
+  "failed_fixture_only_parent": "638085235f7571caaea79af98f5589a46ad929c4",
+  "full_musl_compatibility": false,
+  "native_platform": "Linux x86-64",
+  "planned_recipes": 595,
+  "prior_uncredited": {
+    "R3a": {
+      "complete_before_failure": 456,
+      "failure": "original fixture counted before owned process completed",
+      "make_exit": 2,
+      "outer_exit": 2,
+      "qualifier": "not invoked"
+    }
+  },
+  "production_ready": false,
+  "standard": {
+    "first": "uninterrupted ordinary Make and separate qualifier both actual exit 0",
+    "second": "same guest and independent output path, uninterrupted ordinary Make and separate qualifier both actual exit 0"
+  },
+  "tested_commit": "67a1cb6b86748835e3d593fd70130c0774f16fbe"
+}

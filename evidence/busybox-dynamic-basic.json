@@ -11,10 +11,10 @@
   ],
   "identical_elf": true,
   "missing_provider_link_control": true,
-  "velc_loader_sha256": "697de853abdc77ac1823725b3243437f5f16b789da37dc727d5cad8f03bbab84",
+  "velc_loader_sha256": "aadfb37fb857344c0cd752f5140c861153a0874e074b5aa96be4cd058e450513",
   "musl_loader_sha256": "9a8e3c019e7aeec51987a04ff487707bbe05cda63b3bfbe7d3733c43d8a30ceb",
-  "applet_inputs_sha256": "f23989baed5a7b1681b8e126ad247dc3bf6fca776450d3b9ccd93be761be69ee",
-  "elf_sha256": "f3abc5c00dc61fc5e7267e2958ee417f13063867b44b660e5c4e80c1095dad54",
+  "applet_inputs_sha256": "33c6db6cfc230821918f6c56d1c0e0b0f8b6083aa2f13aeca23dd5aa954bf0ec",
+  "elf_sha256": "0fc4f1380bcd466fbbb1bd4f24f011487524a0784738a4408885b0d045b0167e",
   "known_scope": "Only listed dynamic applets and cases; not full BusyBox.",
   "observations": [
     {
