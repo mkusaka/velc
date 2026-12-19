@@ -711,18 +711,30 @@ pub unsafe fn disjoint_definitions(leaf:&Module,lib:&Module)->(r:bool)
 }
 // Startup admits unique default strong TLS names, and keeps the private
 // local/hidden cases. Protected or weak TLS does not enter this profile.
+pub open spec fn startup_tls_admitted(info:u8,other:u8,ndx:u16)->bool {
+    (info%16)!=6 || (info==22 && other==0)
+        || (ndx!=0 && (info==6 || (info==22 && (other==1 || other==2))))
+}
 fn startup_tls_symbol(info:u8,other:u8,ndx:u16)->(r:bool)
-    ensures r==((info%16)!=6 || (info==22 && other==0)
-        || (ndx!=0 && (info==6 || (info==22 && (other==1 || other==2)))))
+    ensures r==startup_tls_admitted(info,other,ndx)
 { info%16!=6 || (info==22 && other==0)
         || (ndx!=0 && (info==6 || (info==22 && (other==1 || other==2)))) }
 
 #[allow(clippy::question_mark)]
-pub unsafe fn startup_tls_profile(m:&Module)->bool
+pub unsafe fn startup_tls_profile(m:&Module)->(ok:bool)
     requires m.tables_valid()
+    ensures ok <==> forall|j:usize| 0<j<m.count ==> {
+        let row=#[trigger] elf_symbol((m.symbols.lo as int+24*j) as usize);
+        startup_tls_admitted(row.info,row.other,row.ndx)
+    }
 {
     let mut i=1usize;
-    while i<m.count invariant m.tables_valid(),i>=1 decreases m.count-i {
+    while i<m.count invariant m.tables_valid(),i>=1,
+        forall|j:usize| 0<j<i ==> {
+            let row=#[trigger] elf_symbol((m.symbols.lo as int+24*j) as usize);
+            startup_tls_admitted(row.info,row.other,row.ndx)
+        }
+        decreases m.count-i {
         let Some(s)=(unsafe {fetch(m,i)}) else {return false;};
         if !startup_tls_symbol(s.info,s.other,s.ndx) {return false;}
         i+=1;
@@ -738,6 +750,20 @@ fn conflicting_definition(s:&Sym)->(r:bool)
             && (s.other%4==0 || s.other%4==3)
 }
 
+// A successful TLS binding has an actual ELF row, not just an arbitrary
+// in-bounds offset. Both the offset and extent refer to the owning TLS block.
+pub open spec fn startup_tls_row(m:Module,text:Span,slot:usize,offset:usize)->bool {
+    let row=elf_symbol((m.symbols.lo as int+24*slot) as usize);
+    &&& 0<slot<m.count
+    &&& row.info==22 && row.other==0 && 0<row.ndx<0xff00
+    &&& first_matches(m.names,row.name,text)
+    &&& offset==row.value && offset<m.image.tls.memory
+    &&& offset as int+row.size<=m.image.tls.memory
+}
+pub open spec fn startup_tls_supply(m:Module,text:Span,offset:usize)->bool {
+    exists|slot:usize| #[trigger] startup_tls_row(m,text,slot,offset)
+}
+
 // Scan the actual bounded symbol table: a matching ordinary definition,
 // weak/protected TLS, or duplicate (including within one DSO) is a blocker,
 // not a silently skipped supply. Root and libc are blockers-only.
@@ -748,6 +774,7 @@ unsafe fn tls_candidate(m:&Module,q:Name,allow:bool)->(r:Option<Option<(Ghost<Na
         let (n,off)=r.unwrap().unwrap();
         &&& allow && n@.valid(m.names) && off<m.image.tls.memory
         &&& same_bytes(q.text,n@.text)
+        &&& startup_tls_supply(*m,q.text,off)
     }
 {
     let mut id=1usize;
@@ -757,6 +784,7 @@ unsafe fn tls_candidate(m:&Module,q:Name,allow:bool)->(r:Option<Option<(Ghost<Na
             found.is_some() ==> {
                 let (n,off):(Ghost<Name>,usize)=found.unwrap();
                 allow && n@.valid(m.names) && off<m.image.tls.memory && same_bytes(q.text,n@.text)
+                && startup_tls_supply(*m,q.text,off)
             }
         decreases m.count-id
     {
@@ -766,6 +794,12 @@ unsafe fn tls_candidate(m:&Module,q:Name,allow:bool)->(r:Option<Option<(Ghost<Na
             if n.hash==q.hash && unsafe {equal(n.text,q.text)} {
                 if !allow || found.is_some() || s.info!=22 || s.other!=0
                     || !tls_definition(&s,m.image.tls.memory) {return None;}
+                proof {
+                    assert(first_name(m.names,n.text.lo as int,n.text.hi as int));
+                    assert(first_matches(m.names,s.name,q.text));
+                    assert(startup_tls_row(*m,q.text,id,s.value));
+                    assert(startup_tls_supply(*m,q.text,s.value));
+                }
                 found=Some((Ghost(n),s.value));
             }
         }
@@ -782,8 +816,10 @@ pub unsafe fn startup_tls_find(m:&Module,s:&Sym,root:&Module,lib:&Module,deps:&[
     ensures r.is_some() ==> {
         let (id,offset,size)=r.unwrap();
         &&& s.info==22 && s.other==0 && 0<id<=33 && offset<size
-        &&& exists|j:int| 0<=j<deps.len() && j<8 && #[trigger] ids[j]==id
-            && deps[j].image.tls.memory==size
+        &&& exists|j:int,q:Name| 0<=j<deps.len() && j<8 && #[trigger] ids[j]==id
+            && deps[j].image.tls.memory==size && #[trigger] q.valid(m.names)
+            && q.text.lo as int==m.names.lo as int+s.name
+            && startup_tls_supply(deps[j],q.text,offset)
     }
 {
     if s.info!=22 || s.other!=0 || deps.len()>8 {return None;}
@@ -793,13 +829,13 @@ pub unsafe fn startup_tls_find(m:&Module,s:&Sym,root:&Module,lib:&Module,deps:&[
     let mut i=0usize;
     let mut result=None;
     while i<deps.len() && i<8
-        invariant i<=deps.len()<=8, q.text.valid(),
+        invariant i<=deps.len()<=8, q.valid(m.names), q.text.lo as int==m.names.lo as int+s.name,
             forall|j:int|0<=j<deps.len() ==> #[trigger] deps[j].tables_valid(),
             result.is_some() ==> {
                 let (id,offset,size):(usize,usize,usize)=result.unwrap();
                 &&& 0<id<=33 && offset<size
                 &&& exists|j:int| 0<=j<i && j<8 && #[trigger] ids[j]==id
-                    && deps[j].image.tls.memory==size
+                    && deps[j].image.tls.memory==size && startup_tls_supply(deps[j],q.text,offset)
             }
         decreases deps.len()-i
     {
@@ -809,10 +845,20 @@ pub unsafe fn startup_tls_find(m:&Module,s:&Sym,root:&Module,lib:&Module,deps:&[
             if id==0 || id>33 || result.is_some() {return None;}
             let size=deps[i].image.tls.memory;
             assert(exists|j:int| 0<=j<i as int+1 && j<8 && #[trigger] ids[j]==id
-                    && deps[j].image.tls.memory==size) by {let j=i as int;};
+                    && deps[j].image.tls.memory==size && startup_tls_supply(deps[j],q.text,offset)) by {let j=i as int;};
             result=Some((id,offset,size));
         }
         i+=1;
+    }
+    proof {
+        if let Some((id,offset,size))=result {
+            let j=choose|j:int| 0<=j<i && j<8 && #[trigger] ids[j]==id &&
+                deps[j].image.tls.memory==size && startup_tls_supply(deps[j],q.text,offset);
+            assert(exists|j:int,name:Name| 0<=j<deps.len() && j<8 && #[trigger] ids[j]==id
+                && deps[j].image.tls.memory==size && #[trigger] name.valid(m.names)
+                && name.text.lo as int==m.names.lo as int+s.name
+                && startup_tls_supply(deps[j],name.text,offset)) by { let name=q; };
+        }
     }
     result
 }

@@ -69,6 +69,12 @@ def files():
     selected.update({"tests/stdio-wide-cache/README.md", "tests/stdio-wide-cache/check.sh",
                      "tests/stdio-wide-cache/fixture.c", "tests/stdio-wide-cache/negative.sh",
                      "tests/upstream/check.py", "tests/upstream/source-lock-regression-values.json"})
+    selected.update({"tests/cancel-wait-entry/README.md", "tests/cancel-wait-entry/binding.c",
+                     "tests/cancel-wait-entry/check.sh", "tests/cancel-wait-entry/fixture.c",
+                     "tests/cancel-wait-entry/negative.sh", "tests/start-public-tls/SCOPE.md",
+                     "tests/start-public-tls/check.sh", "tests/start-public-tls/negative.sh",
+                     "tests/upstream/source-lock-runtime-edge.json",
+                     "tests/upstream/source-lock-runtime-edge-diagnostic.json"})
     selected.add("tests/allocator-map-reuse/policy-negative.sh")
     selected.add("tests/math-catan/negative.sh")
     selected.update(p.relative_to(ROOT).as_posix() for p in (ROOT/"tests/sched-affinity-set").iterdir() if p.is_file())

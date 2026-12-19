@@ -164,6 +164,8 @@ static-tests: build fallback libc-test-source
 	bash tests/cancel-tcb/checkpoint-negative.sh
 	bash tests/cancel-tcb/modes-check.sh target/velc
 	bash tests/cancel-public/check.sh target/velc
+	bash tests/cancel-wait-entry/check.sh target/velc
+	bash tests/cancel-wait-entry/negative.sh target/velc
 	bash tests/cookie/mode-negative.sh
 	bash tests/cookie/exit-check.sh target/velc
 	bash tests/cookie/exit-negative.sh
@@ -665,7 +667,7 @@ thread-tests: build
 	./tests/thread/check.sh target/avx2
 upstream: build libc-test-source
 	python3 tests/upstream/check.py --self-test
-	source tools/env.sh; for mode in velc sse2 avx2; do 	  out="target/tests/upstream-$$mode"; mkdir -p "$$out"; 	  for suite in core expanded functions regression-values; do 	    dir=$$(mktemp -d "$$out/$$suite.XXXXXXXX"); rmdir "$$dir"; 	    python3 tests/upstream/check.py --suite "$$suite" --src "$$VELC_REFS/libc-test" --musl "$$MUSL_PREFIX" --candidate "target/$$mode" --out "$$dir"; 	    printf '%s\n' "$$dir/report.json" > "$$out/$$suite.latest"; 	    echo "PASS upstream strict $$suite $$mode"; 	  done; 	done
+	source tools/env.sh; for mode in velc sse2 avx2; do 	  out="target/tests/upstream-$$mode"; mkdir -p "$$out"; 	  for suite in core expanded functions regression-values runtime-edge; do 	    dir=$$(mktemp -d "$$out/$$suite.XXXXXXXX"); rmdir "$$dir"; 	    python3 tests/upstream/check.py --suite "$$suite" --src "$$VELC_REFS/libc-test" --musl "$$MUSL_PREFIX" --candidate "target/$$mode" --out "$$dir"; 	    printf '%s\n' "$$dir/report.json" > "$$out/$$suite.latest"; 	    echo "PASS upstream strict $$suite $$mode"; 	  done; 	done
 
 .PHONY: busybox-wide-report busybox-wide-strict
 # Diagnostic is intentionally not a claim that 115 applets can run.

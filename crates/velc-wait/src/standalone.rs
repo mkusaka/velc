@@ -59,7 +59,12 @@ const _: () = assert!(
         && size_of::<Timespec>() == 16
 );
 
+unsafe extern "C" {
+    fn __pthread_testcancel();
+}
+
 global_asm!(
+    ".hidden __pthread_testcancel",
     ".hidden __pthread_mutex_lock",
     ".weak pthread_mutex_lock",
     ".set pthread_mutex_lock,__pthread_mutex_lock",
@@ -165,6 +170,14 @@ fn claim_word(kind:u32,tid:u32)->(r:u32)
 fn timespec_error(sec:i64,ns:i64)->(e:i32)
  ensures e==if ns<0 || ns>=1000000000 {22i32}else if sec<0 {110i32}else{0i32}
 {if ns<0 || ns>=1000000000 {22}else if sec<0 {110}else{0}}
+
+// Existing checked mutex ownership has precedence over an invalid deadline.
+// An absent or expired but well-formed absolute time is eligible for the
+// entry checkpoint. The deadline is not read on the bad-owner branch.
+#[inline(always)]
+fn cond_entry_preflight(owner_ok:bool,nanos:Option<i64>)->(code:i32)
+ ensures code==if !owner_ok {1i32} else if nanos.is_some() && (nanos.unwrap()<0 || nanos.unwrap()>=1000000000) {22i32} else {0i32}
+{if !owner_ok {1} else if let Some(ns)=nanos {timespec_error(0,ns)} else {0}}
 
 #[inline(always)]
 fn futex_error(r:usize)->(e:i32)
@@ -589,15 +602,20 @@ pub unsafe extern "C" fn __pthread_cond_timedwait(
     if condition_kind(c.clock) != 0 || mutex_kind(m.kind) != 0 {
         return 95;
     }
-    if (mutex_type(m.kind).0 != 0 || m.kind & 12 != 0) && !owned(m.held.load(Relaxed), tid()) {
-        return 1;
+    let owner_ok =
+        (mutex_type(m.kind).0 == 0 && m.kind & 12 == 0) || owned(m.held.load(Relaxed), tid());
+    let nanos = if owner_ok && !ts.is_null() {
+        Some(unsafe { (*ts).ns })
+    } else {
+        None
+    };
+    let error = cond_entry_preflight(owner_ok, nanos);
+    if error != 0 {
+        return error;
     }
-    if !ts.is_null() {
-        let t = unsafe { &*ts };
-        if timespec_error(t.sec, t.ns) == 22 {
-            return 22;
-        }
-    }
+    // On cancellation the caller still owns its mutex. No stack waiter has
+    // been published, so cleanup callbacks can unlock without unlinking.
+    unsafe { __pthread_testcancel() };
     if c.shared != 0 {
         return shared_cond_wait(c, m, ts);
     }

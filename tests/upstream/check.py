@@ -33,10 +33,18 @@ def native_plan(names):
 REGRESSIONS={"iconv-roundtrips"}|set(('regex-bracket-icase', 'regex-negated-range', 'regexec-nosub', 'regex-backref-0', 'regex-ere-backref', 'regex-escaped-high-byte'))|{"pthread_condattr_setclock","pthread_once-deadlock","pthread_rwlock-ebusy"}
 VALUE_REGRESSIONS = ('strverscmp', 'iswspace-null', 'wcsstr-false-negative', 'lrand48-signextend', 'mkdtemp-failure', 'mkstemp-failure', 'uselocale-0',)
 REGRESSIONS.update(VALUE_REGRESSIONS)
+EDGE_MATH = ('fenv', 'fpclassify', 'isless')
+EDGE_REGRESSIONS = ('statvfs', 'syscall-sign-extend')
+REGRESSIONS.update(EDGE_REGRESSIONS)
+EDGE_NATIVE = ('tgmath',) + EDGE_REGRESSIONS
+EDGE_PLAN = {**native_plan(EDGE_NATIVE), **{f"{n}:dynamic":(n,None) for n in EDGE_MATH}}
+EDGE_DIAGNOSTIC_PLAN = native_plan(("strptime",))
+EDGE_NAMES = set(EDGE_MATH + EDGE_NATIVE + ("strptime",))
 def source(n):
+ if n in EDGE_MATH: return f'src/math/{n}.c'
  return f"src/{'regression' if n in REGRESSIONS else 'functional'}/{n}.c"
 def files_for(plan):
- return tuple(source(n) for n in sorted({n for pair in plan.values() for n in pair if n}))+("src/common/print.c","src/common/path.c","src/common/test.h") + (("src/common/rand.c",) if ("qsort",None) in plan.values() else ()) + (("src/common/setrlim.c",) if ("sscanf_long",None) in plan.values() else ())
+ return tuple(source(n) for n in sorted({n for pair in plan.values() for n in pair if n}))+("src/common/print.c","src/common/path.c","src/common/test.h") + (("src/common/rand.c",) if ("qsort",None) in plan.values() else ()) + (("src/common/setrlim.c",) if ("sscanf_long",None) in plan.values() else ()) + (("src/common/mtest.h","src/common/mtest.c") if any(n in EDGE_MATH for n,_ in plan.values()) else ())
 def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 def verdict(report):
  rows=report.get("cases",{})
@@ -48,6 +56,48 @@ def verdict(report):
        and rows[n][v]["run"].get("stdout")==rows[n][v]["run"].get("stderr")==""
        for v in ("musl","velc"))
      for n in PLAN)
+# Known non-passes: both pinned runtimes fail the same two strptime assertions.
+# Keep this oracle separate from the strict suite so a matched diagnostic is
+# never counted as a passing runtime case.
+STRPTIME_DIAGNOSTIC = (
+ 'src/functional/strptime.c:36: "%s": for "683078400" expected 1991-08-25T00:00:00 but got 1900-01-00T00:00:00\n'
+ 'src/functional/strptime.c:47: "%z": failed to parse "-06"\n'
+)
+def diagnostic_verdict(report):
+ rows=report.get("cases",{})
+ return (report.get("suite")=="runtime-edge-diagnostic"
+     and set(rows)==set(EDGE_DIAGNOSTIC_PLAN)
+     and all(set(row)=={"musl","velc"}
+       and all(set(row[side])==set(PHASES)
+         and all(row[side][p].get("ok") is True for p in ("compile","link","ownership"))
+         and row[side]["run"].get("ok") is False
+         and row[side]["run"].get("returncode")==1
+         and row[side]["run"].get("stdout")==STRPTIME_DIAGNOSTIC
+         and row[side]["run"].get("stderr")==""
+         for side in ("musl","velc"))
+       for row in rows.values()))
+
+def diagnostic_self_test():
+ import copy
+ good={"suite":"runtime-edge-diagnostic","cases":{
+     n:{side:{p:({"ok":False,"returncode":1,"stdout":STRPTIME_DIAGNOSTIC,"stderr":""}
+        if p=="run" else {"ok":True}) for p in PHASES} for side in ("musl","velc")}
+     for n in EDGE_DIAGNOSTIC_PLAN}}
+ assert diagnostic_verdict(good)
+ assert not verdict(good)
+ for mode in ("omitted-role","rc-zero","changed-line","extra-output","wrong-stderr","wrong-elf"):
+  a=copy.deepcopy(good)
+  key=next(iter(EDGE_DIAGNOSTIC_PLAN))
+  row=a["cases"][key]["velc"]
+  if mode=="omitted-role": del a["cases"][key]
+  elif mode=="rc-zero": row["run"]["returncode"]=0
+  elif mode=="changed-line": row["run"]["stdout"]=STRPTIME_DIAGNOSTIC.replace(":36:",":37:")
+  elif mode=="extra-output": row["run"]["stdout"]+="extra line\n"
+  elif mode=="wrong-stderr": row["run"]["stderr"]="unexpected"
+  elif mode=="wrong-elf": row["ownership"]["ok"]=False
+  assert not diagnostic_verdict(a),mode
+ print("strptime exact diagnostic oracle negative controls: 6/6 rejected")
+
 def cmd(argv,cwd):
  try:
   p=subprocess.run(list(map(str,argv)),cwd=cwd,env={"PATH":"/usr/bin:/bin","LC_ALL":"C","TZ":"UTC"},capture_output=True,text=True,errors="replace",timeout=12)
@@ -61,8 +111,11 @@ def run_case(k,n,plugin,base,candidate,src,out,neg):
  chosen=d/"chosen"; main=f/n
  rows={v:{p:{"ok":False,"error":"prerequisite did not pass"} for p in PHASES} for v in ("musl","velc")}
  opts=["-O2","-fPIC","-I",src/"src/common"]
+ if n in EDGE_NAMES: opts += ["-std=c99", "-D_POSIX_C_SOURCE=200809L", "-fno-builtin", "-frounding-math"]
+ if n=="strptime": opts.append(f"-fmacro-prefix-map={src}/=")
  if n=="tls_local_exec":opts.append("-ftls-model=local-exec")
  names=[source(n),"src/common/print.c"]
+ if n in EDGE_MATH: names.append("src/common/mtest.c")
  if n=="qsort": names.append("src/common/rand.c")
  if n=="sscanf_long": names.append("src/common/setrlim.c")
  if n=="dlopen": names.append("src/common/path.c")
@@ -132,14 +185,17 @@ def main():
  resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
  p=argparse.ArgumentParser()
  p.add_argument("--self-test",action="store_true")
- p.add_argument("--suite",choices=("core","expanded","functions","screen","regression-values"),default="core")
+ p.add_argument("--suite",choices=("core","expanded","functions","screen","regression-values","runtime-edge","runtime-edge-diagnostic"),default="core")
  p.add_argument("--verify-report",type=pathlib.Path)
  p.add_argument("--negative-run", action="store_true")
  for k in ("src","musl","candidate","out"):p.add_argument("--"+k,type=pathlib.Path)
  a=p.parse_args()
- PLAN={"core":CORE_PLAN,"expanded":EXPANDED_PLAN,"functions":native_plan(FUNCTIONS),"screen":native_plan(SCREEN),"regression-values":native_plan(VALUE_REGRESSIONS)}[a.suite]
- if a.self_test:gate_self_test();return 0
- if a.verify_report:return 0 if verdict(json.loads(a.verify_report.read_text())) else 1
+ PLAN={"core":CORE_PLAN,"expanded":EXPANDED_PLAN,"functions":native_plan(FUNCTIONS),"screen":native_plan(SCREEN),"regression-values":native_plan(VALUE_REGRESSIONS),"runtime-edge":EDGE_PLAN,"runtime-edge-diagnostic":EDGE_DIAGNOSTIC_PLAN}[a.suite]
+ check_known_diagnostics = a.suite=="runtime-edge-diagnostic"
+ report_predicate = diagnostic_verdict if check_known_diagnostics else verdict
+ if a.self_test:
+  (diagnostic_self_test if check_known_diagnostics else gate_self_test)();return 0
+ if a.verify_report:return 0 if report_predicate(json.loads(a.verify_report.read_text())) else 1
  if not all(getattr(a,k) for k in ("src","musl","candidate","out")):p.error("need --src --musl --candidate --out")
  s,b,c,d=[getattr(a,k).resolve() for k in ("src","musl","candidate","out")]
  d.mkdir(parents=True,exist_ok=False)
@@ -156,7 +212,11 @@ def main():
  report={"suite":a.suite,"baseline_musl_version":"1.2.6","baseline_sha256":ref,"upstream_commit":PIN,"tests_hashes":hashes["files"],"cases":{}}
  for k,(n,plugin) in PLAN.items(): report["cases"][k]=run_case(k,n,plugin,b,snap,s,d,a.negative_run)
  if ref!={name:sha(b/"lib"/name) for name in ref}:raise SystemExit("reference artifacts changed during replay")
- report["ok"]=verdict(report);(d/"report.json").write_text(json.dumps(report,indent=2))
+ report["ok"]=verdict(report)
+ if check_known_diagnostics: report["exact_expected_diagnostics"]=diagnostic_verdict(report)
+ (d/"report.json").write_text(json.dumps(report,indent=2))
  for k,r in report["cases"].items():print(k,*(side+":"+"/".join(p for p,info in row.items() if not info["ok"]) for side,row in r.items()))
- return 0 if report["ok"] else 1
+ if check_known_diagnostics and report["exact_expected_diagnostics"]:
+  print("strptime: two known diagnostic roles matched; both runtime sides returned 1")
+ return 0 if report_predicate(report) else 1
 if __name__=="__main__":raise SystemExit(main())

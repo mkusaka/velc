@@ -125,11 +125,33 @@ fn startup_gd_value(op:u64,addend:usize,id:usize,value:usize,size:usize)->(r:Opt
     else {None}
 }
 
+// Connect the relocation word returned by the startup path to a named
+// strong/default TLS definition in its actual supplying dependency.
+pub open spec fn gd_from_row(m:Module,request:super::layout::Sym,
+    dep:Module,name:super::binding::Name,offset:usize,id:usize,r:Rela,out:usize)->bool {
+    let op=(r.info as u64) as int%4294967296;
+    &&& name.valid(m.names)
+    &&& name.text.lo as int==m.names.lo as int+request.name
+    &&& super::binding::startup_tls_supply(dep,name.text,offset)
+    &&& 0<id<=33 && offset<dep.image.tls.memory
+    &&& (op==16 && r.addend==0 && out==id)
+        || (op==17 && out<dep.image.tls.memory && out as int==offset as int+
+            (if r.addend<=isize::MAX as usize {r.addend as int}
+             else {r.addend as int-usize::MAX as int-1}))
+}
+
 #[allow(clippy::question_mark,clippy::too_many_arguments)]
 unsafe fn startup_tls_value(m:&Module,root:&Module,lib:&Module,deps:&[Module],
-     ids:&[usize;8],module:usize,r:&Rela)->Option<usize>
+     ids:&[usize;8],module:usize,r:&Rela)->(result:Option<usize>)
     requires m.tables_valid(),root.tables_valid(),lib.tables_valid(),
         forall|j:int|0<=j<deps.len() ==> #[trigger] deps[j].tables_valid()
+    ensures result.is_some() ==> {
+        let slot=(r.info as u64) as int/4294967296;
+        let row=super::layout::elf_symbol((m.symbols.lo as int+24*slot) as usize);
+        &&& slot!=0 ==> 0<slot<m.count
+        &&& slot!=0 && row.info==22 && row.other==0 ==> exists|j:int,q:super::binding::Name,off:usize|
+            0<=j<deps.len() && j<8 && #[trigger] gd_from_row(*m,row,deps[j],q,off,ids[j],*r,result.unwrap())
+    }
 {
     let op=(r.info as u64)%4294967296u64;
     let index=((r.info as u64)/4294967296u64) as usize;
@@ -138,7 +160,17 @@ unsafe fn startup_tls_value(m:&Module,root:&Module,lib:&Module,deps:&[Module],
     if s.info==22 && s.other==0 {
         let Some((id,value,size))=(unsafe {super::binding::startup_tls_find(m,&s,root,lib,deps,ids)})
             else {return None;};
-        startup_gd_value(op,r.addend,id,value,size)
+        let out=startup_gd_value(op,r.addend,id,value,size);
+        proof {
+            if out.is_some() {
+                let (j,q)=choose|j:int,q:super::binding::Name| 0<=j<deps.len() && j<8 && #[trigger] ids[j]==id
+                    && deps[j].image.tls.memory==size && #[trigger] q.valid(m.names)
+                    && q.text.lo as int==m.names.lo as int+s.name
+                    && super::binding::startup_tls_supply(deps[j],q.text,value);
+                assert(gd_from_row(*m,s,deps[j],q,value,ids[j],*r,out.unwrap()));
+            }
+        }
+        out
     }else{unsafe {tls_value(m,module,r)}}
 }
 

@@ -29,6 +29,7 @@ const _: () = assert!(
 );
 
 unsafe extern "C" {
+    fn pthread_testcancel();
     fn __errno_location() -> *mut i32;
 }
 
@@ -215,6 +216,9 @@ pub unsafe extern "C" fn sem_getvalue(p: *mut Sem, out: *mut i32) -> i32 {
 /// # Safety
 /// Pointer names a live initialized semaphore and an optional immutable absolute realtime deadline.
 pub unsafe extern "C" fn sem_timedwait(p: *mut Sem, time: *const Timespec) -> i32 {
+    // Even immediately available tokens or malformed deadlines cannot bypass
+    // already-enabled, pending cancellation. No token or waiter is owned yet.
+    unsafe { pthread_testcancel() };
     let s = unsafe { &*p };
     if try_take(s) {
         return 0;
