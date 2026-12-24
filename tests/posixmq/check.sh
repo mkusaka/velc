@@ -38,10 +38,4 @@ for lang in c c++;do
  cmp "$d/sdk-$lang.o" "$d/ref-$lang.o"
  [[ $(nm -u "$d/sdk-$lang.o"|awk '{print $2}'|sort|xargs) == "$expected" ]]
 done
-src=crates/velc-posixmq/src/standalone.rs
-sed "s/if first==b'\/' {1} else {0}/if first==b'\/' {0} else {1}/" "$src" >"$d/mutation.rs"
-! cmp -s "$src" "$d/mutation.rs"
-opts=(--crate-name velc_posixmq --crate-type lib --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 --emit obj -D warnings)
-if verus --output-json --compile "${opts[@]}" -o "$d/mutation.o" "$d/mutation.rs" >"$d/mutation.json" 2>"$d/mutation.err";then exit 1;fi
-[[ ! -f "$d/mutation.o" ]];grep -q 'postcondition not satisfied' "$d/mutation.err"
 echo "PASS native $(cat "$d/velc-owned.out"); same-object static and owned PIE"

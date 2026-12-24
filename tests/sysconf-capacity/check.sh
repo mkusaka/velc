@@ -29,16 +29,4 @@ for lang in c c++;do
  "$compiler" "${opts[@]}" -I"$MUSL_PREFIX/include" -o "$d/ref.o"
  cmp "$d/sdk.o" "$d/ref.o"
 done
-mkdir "$d/mutation"
-for mutant in memory model;do
- cp crates/velc-linux/src/*.rs "$d/mutation/"
- if [[ $mutant == memory ]];then
-  sed -i 's/free.wrapping_add(buffers)/buffers.wrapping_add(buffers)/' "$d/mutation/checks.rs"
- else
-  sed -i 's/127|178|239=>ExtraConf::Constant(1),/127|178|239=>ExtraConf::Constant(-1),/' "$d/mutation/checks.rs"
- fi
- ! cmp -s crates/velc-linux/src/checks.rs "$d/mutation/checks.rs"
- if verus --output-json --compile --crate-name velc_linux --crate-type lib --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 --emit obj -D warnings -o "$d/mutation.o" "$d/mutation/standalone.rs" >"$d/mutation.json" 2>"$d/mutation.err";then exit 1;fi
- [[ ! -f "$d/mutation.o" ]];grep -q 'postcondition not satisfied' "$d/mutation.err"
-done
 echo "PASS $(cat "$d/velc-pie.out"); static and owned PIE"

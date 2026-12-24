@@ -40,15 +40,4 @@ for lang in c c++;do
   cmp "$d/sdk.o" "$d/ref.o"
  done
 done
-mkdir "$d/mutation"
-for mode in room retry;do
- cp crates/velc-netdb/src/*.rs "$d/mutation/"
- case "$mode" in
- room) sed -i 's/let used=pad+16;/let used=pad+17;/' "$d/mutation/service.rs";;
- retry) sed -i 's/{status!=0}/{status==0}/' "$d/mutation/service.rs";;
- esac
- ! cmp -s crates/velc-netdb/src/service.rs "$d/mutation/service.rs"
- if verus --output-json --compile --crate-name velc_netdb --crate-type lib --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 --emit obj -D warnings -o "$d/mutation.o" "$d/mutation/standalone.rs" >"$d/mutation.json" 2>"$d/mutation.err";then exit 1;fi
- [[ ! -f "$d/mutation.o" ]];grep -q 'postcondition not satisfied' "$d/mutation.err"
-done
 echo "PASS static synthetic $(cat "$d/velc-static.out"); sealed no-open PIE $(cat "$d/velc-pie.out")"

@@ -15,7 +15,7 @@ Verus checks actual fresh/teardown field values, not atomics, ordering, raw C
 ownership or kernel behavior. Static layout and native object equality are
 separate gates. The fixture injects entirely synthetic state into its own
 thread, verifies actual native startup/clone/fork/exit/TSD behavior, and
-checks that the public request and type APIs remain absent. It runs on static,
+checks that the public request and type APIs exist. It runs on static,
 static PIE and owned PIE. It never sends cancellation signals or touches any
 unrelated thread or process.
 

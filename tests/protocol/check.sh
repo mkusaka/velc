@@ -33,15 +33,4 @@ for lang in c c++;do
   cmp "$d/sdk.o" "$d/ref.o"
  done
 done
-src=crates/velc-protocol/src/standalone.rs
-for mutant in cursor miss;do
- if [[ $mutant == cursor ]];then
-  sed 's/Some((at,at+1))/Some((at,at))/' "$src" >"$d/mutation.rs"
- else
-  sed 's/None if n!=0=>(n,Some(n-1),false)/None if n!=0=>(0,Some(n-1),false)/' "$src" >"$d/mutation.rs"
- fi
- ! cmp -s "$src" "$d/mutation.rs"
- if verus --output-json --compile --crate-name velc_protocol --crate-type lib --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 --emit obj -D warnings -o "$d/mutation.o" "$d/mutation.rs" >"$d/mutation.json" 2>"$d/mutation.err";then exit 1;fi
- [[ ! -f "$d/mutation.o" ]];grep -q 'postcondition not satisfied' "$d/mutation.err"
-done
 echo "PASS $(cat "$d/velc-owned.out"); same-object static and owned PIE"

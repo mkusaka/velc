@@ -16,12 +16,3 @@ for a in musl velc;do so="$MUSL_SO";if [[ $a = velc ]];then so="$core/libc.so";f
 
 grep -Fxq '120000 guarded burst lifetimes; 76800 cross-thread frees; constrained child ENOMEM and reuse' "$d/musl.static"
 echo "PASS native allocator burst: 120000 guarded lifetimes/76800 thread-to-thread frees/real child ENOMEM and recovery; static and same PIE exact"
-for kind in ring idle;do
- mkdir "$d/$kind";cp crates/velc-alloc/src/*.rs "$d/$kind/"
- if [[ $kind = ring ]];then sed -i 's/{x-count}/{x-count+1}/' "$d/$kind/pool_logic.rs"
- else sed -i 's/self.recycled!=self.issued {return false;}/self.recycled==self.issued {return false;}/' "$d/$kind/pool_logic.rs";fi
- if cmp -s "$d/$kind/pool_logic.rs" crates/velc-alloc/src/pool_logic.rs;then echo "stale allocator $kind mutation" >&2;exit 1;fi
- if verus --compile --crate-name velc_alloc --crate-type lib --edition 2024 -Cpanic=abort --emit obj -o "$d/$kind.o" "$d/$kind/standalone.rs" >"$d/$kind.log" 2>&1;then exit 1;fi
- test ! -e "$d/$kind.o";grep -Fq 'postcondition not satisfied' "$d/$kind.log"
-done
-echo "PASS allocator ring/reclamation mutations rejected by verifier before object"

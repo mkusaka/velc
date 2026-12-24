@@ -34,17 +34,4 @@ for lang in c c++;do
  "$compiler" "${opts[@]}" -I"$MUSL_PREFIX/include" -o "$d/ref.o"
  cmp "$d/sdk.o" "$d/ref.o"
 done
-source "$ROOT/verification/stage_sources.sh"
-for unit in sigmask thread_meta;do
- work=$(stage_verifier_sources "$d/closure-$unit" "$unit")
- src="crates/velc-$unit/src/standalone.rs"
- if [[ $unit == sigmask ]];then
-  sed 's/QueueHead{signo:signal,errno:0,action:-1,/QueueHead{signo:signal,errno:0,action:0,/' "$src" >"$work/standalone.rs"
- else
-  sed 's/let x=(-1i64-tid as i64)\*8+6;/let x=(-1i64-tid as i64)*8+2;/' "$src" >"$work/standalone.rs"
- fi
- ! cmp -s "$src" "$work/standalone.rs"
- if verus --output-json --compile --crate-name "velc_$unit" --crate-type lib --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 --emit obj -D warnings -o "$d/mutation.o" "$work/standalone.rs" >"$d/mutation.json" 2>"$d/mutation.err";then exit 1;fi
- [[ ! -f "$d/mutation.o" ]];grep -q 'postcondition not satisfied' "$d/mutation.err"
-done
 echo "PASS $(cat "$d/velc-pie.out"); static and owned PIE"

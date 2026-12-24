@@ -27,14 +27,13 @@ for file in glob.o ref.o "$core/libc.so" "$MUSL_SO"; do
     flags=-Ws; if [[ $file == *.so ]]; then flags=--dyn-syms; fi
     readelf -W "$flags" "$file" | awk '$8=="wordfree"&&$4=="FUNC"&&$5=="GLOBAL"&&$6=="DEFAULT"&&$7!="UND"{n++} END{exit n!=1}'
 done
-! nm -D --defined-only "$core/libc.so" | grep -E ' [A-Z] wordexp$'
+nm -D --defined-only "$core/libc.so" | grep -E ' [A-Z] wordexp$' >/dev/null
 for lang in c c++; do
     cc=cc; std=c11
     if [[ $lang == c++ ]]; then cc=c++; std=c++17; fi
     VELC_CC=$cc bash "$sdk" -x "$lang" -std="$std" -Werror -fsyntax-only "$here/fixture.c"
-    printf '#include <wordexp.h>\nint check(void) { return &wordexp != 0; }\n' > absent.c
-    if VELC_CC=$cc bash "$sdk" -x "$lang" -std="$std" -Werror -fsyntax-only absent.c >absent.log 2>&1; then exit 1; fi
-    grep -F wordexp absent.log >/dev/null
+    printf '#include <wordexp.h>\nint (*f)(const char *, wordexp_t *, int) = wordexp;\n' > visible.c
+    VELC_CC=$cc bash "$sdk" -x "$lang" -std="$std" -Werror -fsyntax-only visible.c
 done
 cat trace-ref.out
 sha256sum pair.o

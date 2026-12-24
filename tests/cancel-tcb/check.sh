@@ -17,9 +17,7 @@ test "$(readelf -dW "$t/owned-pie"|grep -c '(NEEDED).*\[libc.so\]')" = 1
 readelf -lW "$t/owned-pie"|grep -F "[Requesting program interpreter: $core/libc.so]" >/dev/null
 for name in pthread_cancel pthread_setcanceltype; do
     for f in "$core/libvelc.a" "$core/libc.so"; do
-        if nm -g --defined-only "$f"|awk -v n="$name" '$NF==n{k++}END{exit !k}'; then
-            echo "unexpected public cancellation implementation: $name" >&2; exit 1
-        fi
+        nm -g --defined-only "$f"|awk -v n="$name" '$NF==n{k++}END{exit !k}'
     done
 done
 env -i LC_ALL=C "$t/static" >"$t/static.out"

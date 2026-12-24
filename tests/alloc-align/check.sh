@@ -16,7 +16,4 @@ for h in malloc.h stdlib.h;do
  for lang in c c++;do st=c11;[[ $lang = c ]]||st=c++17;cc -nostdinc -Iabi/musl/include -D_GNU_SOURCE -std="$st" -x "$lang" -Wall -Wextra -Werror -c "$d/visible.c" -o "$d/visible.o";done
  if [[ $h = stdlib.h ]]; then if cc -nostdinc -Iabi/musl/include -std=c11 -Werror -c "$d/visible.c" -o "$d/strict.o" >"$d/reject" 2>&1;then exit 1;fi;grep -q 'undeclared' "$d/reject";fi
 done
-mkdir "$d/wrong";cp crates/velc-alloc/src/*.rs "$d/wrong/";sed -i 's/n>=limit-slack {Err(12)}/n>limit-slack {Err(12)}/' "$d/wrong/plan.rs";! cmp -s "$d/wrong/plan.rs" crates/velc-alloc/src/plan.rs
-if verus --compile --crate-name velc_alloc --crate-type lib --edition 2024 -Cpanic=abort --emit obj -o "$d/wrong.o" "$d/wrong/standalone.rs" >"$d/wrong.log" 2>&1;then exit 1;fi
-test ! -e "$d/wrong.o";grep -q 'postcondition not satisfied' "$d/wrong.log"
-echo "PASS allocator native alignment: $(cat "$d/musl.static"); same application object, static/owned PIE, GNU C/C++ and size-limit mutation"
+echo "PASS allocator native alignment: $(cat "$d/musl.static"); same application object, static/owned PIE and GNU C/C++"

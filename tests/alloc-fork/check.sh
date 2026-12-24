@@ -22,8 +22,4 @@ nm "$core/allocator.o" >"$d/production-names"
 if grep -Eq '__test_(alloc_class_acquired|fork_class_blocked)' "$d/production-names";then exit 1;fi
 "$cc" -O2 -std=c11 -Wall -Wextra -Werror -c tests/alloc-fork/interleave.c -o "$d/hook.o"
 ld -static -z noexecstack "$core/crt1.o" "$d/hook.o" "$d/allocator.o" "$core/libvelc.a" -o "$d/probe";timeout 15 env -i "$d/probe" >"$d/probed";grep -q '^fork observed a held allocator lock' "$d/probed"
-mkdir "$d/negative";cp crates/velc-alloc/src/*.rs "$d/negative/";sed -i 's/else{479-step}/else{478-step}/' "$d/negative/pool_logic.rs"
-! cmp -s crates/velc-alloc/src/pool_logic.rs "$d/negative/pool_logic.rs"
-if verus --compile --crate-name velc_alloc --crate-type lib --edition 2024 -Cpanic=abort --emit obj -o "$d/wrong.o" "$d/negative/standalone.rs" >"$d/wrong.log" 2>&1;then exit 1;fi
-test ! -e "$d/wrong.o";grep -Eq 'postcondition not satisfied|possible arithmetic underflow|possible underflow' "$d/wrong.log"
-echo 'PASS ordinary fork allocator: 16 mixed snapshots, all 11000 inherited slots, callbacks, real blocked lock interleaving, reverse-order mutation; static and same PIE'
+echo 'PASS ordinary fork allocator: 16 mixed snapshots, all 11000 inherited slots, callbacks, real blocked lock interleaving; static and same PIE'

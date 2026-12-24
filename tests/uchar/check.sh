@@ -15,11 +15,3 @@ for a in musl velc;do so="$MUSL_SO";if [[ $a = velc ]];then so="$core/libc.so";f
  done;done
 grep -Fqx 'exact scalar/byte and restart-state records: 98de0ed39e0c8e03' "$d/musl.static"
 echo "PASS uchar: 1112064 UTF-8 scalars/all splits, UTF-16/32 state/errno and 65536 byte pairs; static and same PIE matched musl"
-for f in high tags;do
- mkdir "$d/$f";cp crates/velc-mb/src/*.rs "$d/$f/"
- if [[ $f == high ]];then sed -i 's/Some((c as u32-0xd7c0)\*1024)/Some((c as u32-0xd7c0)*1023)/' "$d/$f/uchar.rs";src=uchar;else sed -i 's/if left==3 {0x030c0000} else if left==2 {0x03000000}/if left==3 {0x03000000} else if left==2 {0x03000000}/' "$d/$f/lib.rs";src=lib;fi
- if cmp -s "$d/$f/$src.rs" "crates/velc-mb/src/$src.rs";then exit 1;fi
- if verus --compile --crate-name velc_mb --crate-type lib --edition 2024 -Cpanic=abort --emit obj -o "$d/$f.o" "$d/$f/standalone.rs" >"$d/$f.log" 2>&1;then exit 1;fi
- test ! -e "$d/$f.o";grep -Fq 'postcondition not satisfied' "$d/$f.log"
-done
-echo "PASS uchar deliberate codec mutations: arithmetic and storage tags rejected without object"

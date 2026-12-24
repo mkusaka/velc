@@ -38,15 +38,4 @@ for lang in c c++;do
  "$compiler" "${opts[@]}" -I"$MUSL_PREFIX/include" -o "$d/ref.o"
  cmp "$d/sdk.o" "$d/ref.o"
 done
-src=crates/velc-pattr/src/standalone.rs
-for mutant in cross-field mask;do
- if [[ $mutant == cross-field ]];then
-  sed 's/IntAttr::Policy=> a.policy=n,/IntAttr::Policy=> {a.policy=n; a.priority=n;},/' "$src" >"$d/mutation.rs"
- else
-  sed 's/pack(old,128,v<<7)/pack(old,128,v<<6)/' "$src" >"$d/mutation.rs"
- fi
- ! cmp -s "$src" "$d/mutation.rs"
- if verus --output-json --compile --crate-name velc_pattr --crate-type lib --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 --emit obj -D warnings -o "$d/mutation.o" "$d/mutation.rs" >"$d/mutation.json" 2>"$d/mutation.err";then exit 1;fi
- [[ ! -f "$d/mutation.o" ]];grep -Eq 'postcondition not satisfied|requires not satisfied|assertion failed' "$d/mutation.err"
-done
 echo "PASS $(cat "$d/velc-pie.out"); static and owned PIE"

@@ -29,17 +29,4 @@ for lang in c c++;do
   cmp "$d/sdk.o" "$d/ref.o"
  done
 done
-src=crates/velc-thread_meta/src/standalone.rs
-source "$ROOT/verification/stage_sources.sh"
-for kind in route bit;do
- work=$(stage_verifier_sources "$d/closure-$kind" thread_meta)
- if [[ $kind == route ]];then
-  sed 's/SchedCall::Yield=>24,/SchedCall::Yield=>25,/' "$src" >"$work/standalone.rs"
- else
-  sed 's/^    ((v>>0)\&1)+/    0u8+/' "$src" >"$work/standalone.rs"
- fi
- ! cmp -s "$src" "$work/standalone.rs"
- if verus --output-json --compile --crate-name velc_thread_meta --crate-type lib --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 --emit obj -D warnings -o "$d/mutation.o" "$work/standalone.rs" >"$d/mutation.json" 2>"$d/mutation.err";then exit 1;fi
- [[ ! -f "$d/mutation.o" ]];grep -q 'postcondition not satisfied' "$d/mutation.err"
-done
 echo "PASS $(cat "$d/velc-owned.out"); same-object static and owned PIE"

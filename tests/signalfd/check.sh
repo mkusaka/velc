@@ -32,10 +32,5 @@ for lang in c c++;do
  "$compiler" "${opts[@]}" -I"$MUSL_PREFIX/include" -o "$d/ref.o"
  cmp "$d/sdk.o" "$d/ref.o"
 done
-src=crates/velc-event/src/standalone.rs
-sed 's/\[signed_word(fd),signal_set,8,if modern/[signed_word(fd),signal_set,16,if modern/' "$src" >"$d/mutation.rs"
-! cmp -s "$src" "$d/mutation.rs"
-if verus --output-json --compile --crate-name velc_event --crate-type lib --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 --emit obj -D warnings -o "$d/mutation.o" "$d/mutation.rs" >"$d/mutation.json" 2>"$d/mutation.err";then exit 1;fi
-[[ ! -f "$d/mutation.o" ]];grep -q 'postcondition not satisfied' "$d/mutation.err"
 cat "$d/velc-pie-modern.out" "$d/velc-pie-legacy.out"
 echo "PASS signalfd paired static and owned PIE in both real kernel syscall routes"

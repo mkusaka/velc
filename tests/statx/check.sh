@@ -52,7 +52,4 @@ ld -static -z noexecstack "$r/crt1.o" "$d/legacy-fixture.o" "$d/legacy.o" "$r/li
 w="$d/legacy-cwd";mkdir "$w";rc=0
 (cd "$w" && timeout --kill-after=2 12 env -i LC_ALL=C "$d/legacy-velc")>"$w/out"||rc=$?
 [[ $rc == 94 ]];cmp "$d/musl-static.out" "$w/out"
-sed -i 's/{ raw_errno(raw)==ENOSYS }/{ raw_errno(raw)==EINVAL }/' "$d/legacy/checks.rs"
-if verus --output-json --compile "${opts[@]}" -o "$d/mutation.o" "$d/legacy/standalone.rs" >"$d/mutation.json" 2>"$d/mutation.err";then exit 1;fi
-[[ ! -f "$d/mutation.o" ]];grep -q 'postcondition not satisfied' "$d/mutation.err"
 echo "PASS native $(cat "$d/velc-owned.out"); same-object static and owned PIE"

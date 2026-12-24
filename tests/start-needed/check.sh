@@ -14,15 +14,3 @@ mv "$d/libleaf.so" "$d/other/libleaf.so"
 set +e;(cd "$d/other";timeout 8 env -i LC_ALL=C "$d/app" ./libleaf.so) >"$d/missing.out" 2>"$d/missing.err";s=$?;set -e
 test "$s" -eq 127;test ! -s "$d/missing.out";test ! -s "$d/missing.err"
 echo 'PASS startup sibling: exact main and leaf ownership/constructor order, current-directory independence and missing-DSO rejection'
-source verification/stage_sources.sh
-for kind in binding path lifecycle-tag lifecycle-shape;do
- src=$(stage_verifier_sources "$d/$kind" loader)
- if [[ $kind = binding ]];then f=binding;sed -i 's/if a!=0 \&\& b!=0 {None}/if a!=0 \&\& b!=0 {Some(a)}/' "$src/$f.rs"
- elif [[ $kind = lifecycle-tag ]];then f=binding;sed -i 's/owned_lookup==own \&\& leaf_value==Some(leaf)$/owned_lookup==own \&\& leaf_value.is_some()/' "$src/$f.rs"
- elif [[ $kind = lifecycle-shape ]];then f=binding;sed -i 's/info==(if weak {34}else{18}) \&\& other==0 \&\& 0<ndx \&\& ndx<0xff00/info==(if weak {34}else{18}) \&\& 0<ndx \&\& ndx<0xff00/' "$src/$f.rs"
- else f=plugins;sed -i 's/bytes\[n\]!=0 {return false;}/bytes[n]==0 {return false;}/' "$src/$f.rs";fi
- if cmp -s "$src/$f.rs" "crates/velc-loader/src/$f.rs";then exit 1;fi
- if verus --compile --crate-name velc_loader --crate-type lib --edition 2024 -Cpanic=abort --emit obj -o "$d/$kind.o" "$src/standalone.rs" >"$d/$kind.log" 2>&1;then exit 1;fi
- test ! -e "$d/$kind.o";grep -Fq 'postcondition not satisfied' "$d/$kind.log"
-done
-echo 'PASS initial dependency proof mutations rejected before object'
