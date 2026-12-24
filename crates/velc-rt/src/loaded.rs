@@ -9,7 +9,7 @@
 use super::dynamic::{self, Definition};
 use super::{
     AUXV, IMAGE_BASE, Main, TLS_TEMPLATE, Template, _Exit, __environ, __stack_chk_guard, checks,
-    copy_template, current_tp, failed, populate, program_name, release_image,
+    copy_template, current_tp, enter_secure, failed, populate, program_name, release_image,
     reset_thread_after_fork_or_start, syscall3, syscall6,
 };
 use core::ffi::{c_char, c_int, c_void};
@@ -22,6 +22,7 @@ core::arch::global_asm!(
     ".hidden __velc_ld_static",
     ".hidden __velc_ld_module",
     ".hidden __velc_ld_publish",
+    ".hidden __velc_ld_secure",
     ".hidden __velc_ld_main",
     ".hidden __velc_tls_address",
 );
@@ -351,6 +352,12 @@ unsafe extern "C" fn __velc_ld_module(
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_ld_publish(last: usize) {
     DYNAMIC.store(last.saturating_sub(STARTUP.load(Relaxed)), Release);
+}
+
+/// The loader found that the program is privileged. No program code has run.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_ld_secure() {
+    unsafe { enter_secure() };
 }
 
 /// Run the program after the interpreter has prepared it.

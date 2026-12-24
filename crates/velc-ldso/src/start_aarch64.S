@@ -34,6 +34,9 @@ _dlstart:
     br x16
 .size _dlstart, .-_dlstart
 
+/* Internal names of the static archive. Like musl's, they are not exported. */
+.hidden __fmodeflags, __mo_lookup, __month_to_secs, __year_to_secs, __unmapself
+
 /* Callbacks come from PT_DYNAMIC of each object, never from these bounds. */
 .section .rodata,"a",%progbits
 .p2align 3

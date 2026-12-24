@@ -32,6 +32,7 @@ pub fn prctl_words(option: i32, a: usize, b: usize, c: usize, d: usize) -> (r: [
     [157, option as usize, a, b, c, d]
 }
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 pub fn arch_prctl_words(option: i32, arg: usize) -> (r: [usize; 3])
     ensures r == [158usize, option as usize, arg]

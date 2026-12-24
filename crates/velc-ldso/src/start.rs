@@ -24,6 +24,7 @@ struct Module {
 unsafe extern "C" {
     fn __velc_ld_begin(argv: *mut *mut c_char, envp: *mut *mut c_char, auxv: *const usize);
     fn __velc_ld_static(table: *const Module, count: usize, span: usize, align: usize) -> bool;
+    fn __velc_ld_secure();
     fn __velc_ld_main(main: Main, argc: c_int, argv: *mut *mut c_char, base: usize) -> !;
     fn __velc_open_plain(path: *const c_char, flags: c_int, mode: u32) -> c_int;
     fn __velc_close_plain(fd: c_int) -> c_int;
@@ -189,6 +190,9 @@ unsafe extern "C" fn __velc_ld_run(stack: *mut usize) -> Jump {
         publish_debug();
         if !argv0.is_null() {
             start.add(1).cast::<*mut c_char>().write(argv0);
+        }
+        if STATE.secure {
+            __velc_ld_secure();
         }
         set_errno(0);
         Jump { entry, stack: start }

@@ -171,6 +171,8 @@ extern "C" fn __velc_prctl(option: c_int, a: usize, b: usize, c: usize, d: usize
     ret(raw(n, option, a, b, c, d, 0)) as c_int
 }
 
+// The kernel has this operation on x86 only.
+#[cfg(target_arch = "x86_64")]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn arch_prctl(option: c_int, arg: usize) -> c_int {
     let [n, option, arg] = checks::arch_prctl_words(option, arg);

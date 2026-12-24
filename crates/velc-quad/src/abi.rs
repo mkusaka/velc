@@ -258,6 +258,8 @@ core::arch::global_asm!(
     ".hidden __velc_lgammal_r",
     ".weak pow10l",
     ".set pow10l, exp10l",
+    ".globl __lgammal_r",
+    ".set __lgammal_r, __velc_lgammal_r",
     ".weak lgammal_r",
     ".set lgammal_r, __velc_lgammal_r",
 );

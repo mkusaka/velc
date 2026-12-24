@@ -77,7 +77,13 @@ pub(crate) static mut DEBUG: Debug = Debug {
     state: 0,
     base: 0,
 };
-#[unsafe(no_mangle)]
+core::arch::global_asm!(
+    ".hidden __velc_dl_debug_state",
+    ".weak _dl_debug_state",
+    ".type _dl_debug_state,%function",
+    ".set _dl_debug_state, __velc_dl_debug_state",
+);
+#[unsafe(export_name = "__velc_dl_debug_state")]
 pub(crate) extern "C" fn _dl_debug_state() {
     // Debuggers stop here; the call must not be removed.
     unsafe { core::arch::asm!("", options(nostack, preserves_flags)) };

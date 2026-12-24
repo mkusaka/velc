@@ -169,8 +169,31 @@ pub unsafe extern "C" fn pwrite(fd: c_int, buf: *const c_void, len: usize, offse
 /// Must run after velc initialized the static process runtime.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn close(fd: c_int) -> c_int {
+    // Pending asynchronous operations on the descriptor are canceled first.
+    #[cfg(not(test))]
+    // SAFETY: async-signal-safe; it returns the descriptor unchanged.
+    let fd = unsafe { __velc_aio_close(fd) };
     closed(point(3, fd as usize, 0, 0, 0, 0, 0))
 }
+#[cfg(not(test))]
+unsafe extern "C" {
+    fn __velc_aio_close(fd: c_int) -> c_int;
+}
+// The aio member overrides this when a program uses it. The argument register
+// already is the result register on AArch64.
+#[cfg(not(test))]
+core::arch::global_asm!(
+    ".pushsection .text.__velc_aio_close_default,\"ax\",@progbits",
+    ".weak __velc_aio_close",
+    ".hidden __velc_aio_close",
+    ".type __velc_aio_close,@function",
+    "__velc_aio_close:",
+    #[cfg(target_arch = "x86_64")]
+    "mov eax, edi",
+    "ret",
+    ".size __velc_aio_close,.-__velc_aio_close",
+    ".popsection",
+);
 fn closed(r: usize) -> c_int {
     // Linux has already released the descriptor on EINTR; musl treats this as
     // success. Retrying would risk closing an unrelated descriptor.
@@ -321,6 +344,9 @@ pub extern "C" fn __stack_chk_fail() -> ! {
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn __getauxval(key: usize) -> usize {
     // AUXV is the kernel's terminated vector retained at initial startup.
+    if key == 23 {
+        return usize::from(unsafe { SECURE });
+    }
     let (value, error) = unsafe { initial::lookup(AUXV, key, Ghost::assume_new()) };
     if error != 0 {
         unsafe { errno_pointer().write(error) };
@@ -332,6 +358,19 @@ pub extern "C" fn __getauxval(key: usize) -> usize {
 /// Requires velc startup and the process-owned initialized callback state.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn exit(status: c_int) -> ! {
+    // As in musl, the first caller finishes the process. Its own nested call
+    // is fatal and every other thread waits for the end.
+    static OWNER: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
+    let own = syscall3(186, 0, 0, 0) as u32;
+    let order = core::sync::atomic::Ordering::SeqCst;
+    if let Err(owner) = OWNER.compare_exchange(0, own, order, order) {
+        if owner == own {
+            __stack_chk_fail();
+        }
+        loop {
+            let _ = syscall3(34, 0, 0, 0);
+        }
+    }
     unsafe { run_exit_hooks() };
     // SAFETY: the linker sorts and bounds the arrays, and publishes the
     // corresponding region endpoints even if there are no entries.
@@ -983,6 +1022,34 @@ unsafe fn setup_context(
     unsafe { setup_context_from_args(argv, envp, bias, loaded, reuse, initialize) };
     (argc as c_int, argv, envp)
 }
+// Set before any program code runs and constant afterwards.
+static mut SECURE: bool = false;
+/// Privileged programs start with descriptors 0 to 2 open, as in musl.
+unsafe fn enter_secure() {
+    #[repr(C)]
+    struct Poll {
+        fd: c_int,
+        events: i16,
+        revents: i16,
+    }
+    const INVALID: i16 = 0x20;
+    let mut set = [0, 1, 2].map(|fd| Poll {
+        fd,
+        events: 0,
+        revents: 0,
+    });
+    if failed(syscall3(7, (&raw mut set) as usize, set.len(), 0)) {
+        __stack_chk_fail();
+    }
+    // SAFETY: the kernel filled the live local array.
+    for entry in unsafe { (&raw const set).read_volatile() } {
+        let path = c"/dev/null".as_ptr() as usize;
+        if entry.revents & INVALID != 0 && failed(syscall3(2, path, 2, 0)) {
+            __stack_chk_fail();
+        }
+    }
+    unsafe { SECURE = true };
+}
 unsafe fn setup_context_from_args(
     argv: *mut *mut c_char,
     envp: *mut *mut c_char,
@@ -997,13 +1064,14 @@ unsafe fn setup_context_from_args(
     let auxv = unsafe { envp.add(count) }.cast::<usize>();
     let fields = unsafe { initial::startup(auxv, Ghost::assume_new()) };
     unsafe {
-        // Refuse secure-execution and malformed startup metadata; this slice
-        // does not implement privileged programs' AT_SECURE policies.
+        // Refuse malformed startup metadata. x86-64 also refuses secure
+        // execution, whose policies have been checked on AArch64 only.
+        let secure = checks::privileged_image(&fields);
         if !checks::phdr_shape(
             fields.phdr,
             fields.phnum,
             fields.phent,
-            checks::privileged_image(&fields),
+            secure && cfg!(target_arch = "x86_64"),
         ) {
             _Exit(127);
         }
@@ -1021,6 +1089,9 @@ unsafe fn setup_context_from_args(
         __environ = envp;
         if !reuse {
             program_name::initialize(argv.read(), auxv);
+        }
+        if secure {
+            enter_secure();
         }
     }
 }
@@ -1566,10 +1637,13 @@ pub unsafe extern "C" fn getenv(name: *const c_char) -> *mut c_char {
 }
 
 /// # Safety
-/// Same C contract as getenv. This runtime rejects AT_SECURE or changed
-/// credentials at startup, before the first constructor or user action.
+/// Same C contract as getenv. Startup decides whether the process runs with
+/// AT_SECURE or changed credentials.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 #[unsafe(link_section = ".text.velc.secure_getenv")]
 pub unsafe extern "C" fn secure_getenv(name: *const c_char) -> *mut c_char {
+    if unsafe { SECURE } {
+        return ptr::null_mut();
+    }
     unsafe { getenv(name) }
 }

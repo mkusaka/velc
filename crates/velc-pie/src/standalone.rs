@@ -4,7 +4,9 @@
 //! forming the early image view we trust the GNU linker, the kernel's mapping
 //! and the unchanged PHDR table. No environment, GOT, allocator, TLS or
 //! process-local callbacks are available yet. The loader accepts one writable
-//! PT_LOAD and symbol-free RELATIVE relocations only for a static executable.
+//! PT_LOAD and symbol-free relative relocations only for a static executable.
+//! On AArch64 it accepts what a linker makes without special options, as musl
+//! does: headers in the text segment, no RELRO, lazy flags, RELR.
 //! When bootstrapping the owned interpreter, process only that RELATIVE
 //! prefix. Checked loader code handles the remaining data GOT and seal.
 #![no_std]
@@ -22,6 +24,12 @@ const RELATIVE: usize = 1027;
 const MACHINE: u16 = 62;
 #[cfg(target_arch = "aarch64")]
 const MACHINE: u16 = 183;
+
+/// Accept every ordinary static PIE instead of one linker profile.
+#[cfg(target_arch = "x86_64")]
+const ANY_PROFILE: bool = false;
+#[cfg(target_arch = "aarch64")]
+const ANY_PROFILE: bool = true;
 
 #[derive(Copy, Clone)]
 struct Window {
@@ -126,6 +134,25 @@ unsafe fn relocation(at:usize) -> Rela
 
 #[verifier::external_body]
 #[inline(always)]
+unsafe fn packed(at:usize) -> usize
+    requires at > 0, at as int + 8 <= usize::MAX
+{ unsafe { core::ptr::with_exposed_provenance::<usize>(at).read_unaligned() } }
+
+/// Add the load bias to one slot named by a RELR table.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn adjust(base:usize, elf:&Image, at:usize)
+    requires
+        elf.valid(base), elf.rw.lo <= at, at as int + 8 <= elf.rw.hi,
+        at as int + 8 <= elf.tags.lo || at >= elf.tags.hi,
+{
+    let _=elf;
+    let slot=core::ptr::with_exposed_provenance_mut::<usize>(at);
+    unsafe { slot.write_unaligned(slot.read_unaligned().wrapping_add(base)) }
+}
+
+#[verifier::external_body]
+#[inline(always)]
 unsafe fn publish(base:usize, elf:&Image, data:&Rela, at:usize, value:usize)
     requires
         at > 0, at as int + 8 <= usize::MAX,
@@ -196,7 +223,7 @@ struct Image {
     ro: Window,
     rw: Window,
     tags: Window,
-    locked: Window,
+    locked: Option<Window>,
 }
 
 impl Image {
@@ -205,9 +232,13 @@ impl Image {
         &&& self.ro.valid()
         &&& self.ro.hi <= self.rw.lo
         &&& self.rw.contains(self.tags)
-        &&& self.rw.contains(self.locked)
-        &&& self.locked.contains(self.tags)
-        &&& self.locked.hi % PAGE == 0
+        &&& self.locked.is_some() || ANY_PROFILE
+        &&& self.locked.is_some() ==> {
+            let locked=self.locked.unwrap();
+            &&& self.rw.contains(locked)
+            &&& locked.contains(self.tags)
+            &&& locked.hi % PAGE == 0
+        }
         &&& (self.tags.hi - self.tags.lo) % 16 == 0
     }
 }
@@ -239,7 +270,8 @@ unsafe fn image(base:usize, t:Window) -> (r:Option<Image>)
                 rw=map_at(base,p.vaddr,p.memsz);
                 if rw.is_none() {return None;}
             } else if p.vaddr==0 {
-                if p.offset!=0 || ro.is_some() || p.flags!=4 {return None;}
+                if p.offset!=0 || ro.is_some()
+                    || !(p.flags==4 || ANY_PROFILE && p.flags==5) {return None;}
                 ro=map_at(base,p.vaddr,p.filesz);
                 if ro.is_none() {return None;}
             }
@@ -251,7 +283,7 @@ unsafe fn image(base:usize, t:Window) -> (r:Option<Image>)
             if locked.is_some() {return None;}
             locked=map_at(base,p.vaddr,p.memsz);
             if locked.is_none() {return None;}
-        } else if p.kind==3 || (p.kind==0x6474e551 && p.flags&1!=0) {
+        } else if p.kind==3 || (!ANY_PROFILE && p.kind==0x6474e551 && p.flags&1!=0) {
             return None;
         }
         at+=56;
@@ -259,27 +291,36 @@ unsafe fn image(base:usize, t:Window) -> (r:Option<Image>)
     let Some(ro)=ro else {return None;};
     let Some(rw)=rw else {return None;};
     let Some(tags)=tags else {return None;};
-    let Some(locked)=locked else {return None;};
     if ro.lo!=base || !ro.covers(t) || ro.hi>rw.lo
-        || !rw.covers(tags) || !rw.covers(locked) || !locked.covers(tags)
-        || locked.hi%PAGE!=0 || (tags.hi-tags.lo)%16!=0 {
+        || !rw.covers(tags) || (tags.hi-tags.lo)%16!=0 {
         return None;
     }
+    let locked=match locked {
+        Some(l) if rw.covers(l) && l.covers(tags) && l.hi%PAGE==0 => Some(l),
+        // Nothing to seal, or nothing that whole pages can seal.
+        _ if ANY_PROFILE => None,
+        _ => return None,
+    };
     Some(Image{ro,rw,tags,locked})
 }
 
-// Only a self-contained, now-bound, non-IFUNC image is supported. No
-// DT_NEEDED, JMPREL, REL, RELR, TEXTREL, or vector of external resolvers.
+// Only a self-contained, non-IFUNC image is supported. No DT_NEEDED, JMPREL,
+// REL, TEXTREL, or vector of external resolvers. One profile is also bound now
+// and has no RELR.
 #[inline(always)]
 #[allow(clippy::manual_range_contains)]
 fn ordinary(tag:usize,value:usize,interpreter:bool) -> (r:bool)
     ensures
         r ==> tag!=1 && tag!=2 && tag!=17 && tag!=18 && tag!=19 && tag!=20
             && tag!=22 && tag!=23 && tag!=35 && tag!=36 && tag!=37,
-        r && tag==30 ==> value==8,
-        r ==> tag!=16,
-        r && tag==0x6ffffffb ==> value==if interpreter {1usize} else {0x08000001usize},
+        r && tag==30 ==> ANY_PROFILE || value==8,
+        r ==> ANY_PROFILE || tag!=16,
+        r && tag==0x6ffffffb ==> ANY_PROFILE || value==if interpreter {1usize} else {0x08000001usize},
 {
+    // Flags 4 is TEXTREL. The processor tags only describe BTI, PAC and
+    // variant calls in a PLT.
+    ANY_PROFILE && (tag==16 || tag==0x6ffffffb || (tag==30 && value&4==0)
+        || tag==0x70000001 || tag==0x70000003 || tag==0x70000005) ||
     tag==4 || tag==5 || tag==6 || (10<=tag && tag<=13)
         || tag==21 || tag==24 || (25<=tag && tag<=28) || tag==32 || tag==33
         || tag==0x6ffffef5
@@ -287,25 +328,55 @@ fn ordinary(tag:usize,value:usize,interpreter:bool) -> (r:bool)
         || (tag==0x6ffffffb && value==if interpreter {1usize} else {0x08000001usize})
 }
 
+struct Tables {
+    rela: Option<Window>,
+    relr: Option<Window>,
+}
+
+impl Tables {
+    spec fn valid(self, elf:Image) -> bool {
+        &&& self.rela.is_some() ==> elf.ro.contains(self.rela.unwrap())
+            && (self.rela.unwrap().hi-self.rela.unwrap().lo)%24==0
+        &&& self.relr.is_some() ==> elf.ro.contains(self.relr.unwrap())
+            && (self.relr.unwrap().hi-self.relr.unwrap().lo)%8==0
+        &&& self.rela.is_some() && self.relr.is_none() || ANY_PROFILE
+    }
+}
+
 #[inline(always)]
 #[allow(clippy::question_mark)]
-unsafe fn table(base:usize, elf:&Image, interpreter:bool) -> (r:Option<Window>)
+unsafe fn table(base:usize, elf:&Image, interpreter:bool) -> (r:Option<Tables>)
     requires base>=PAGE, elf.valid(base)
-    ensures r.is_some() ==> elf.ro.contains(r.unwrap())
-            && (r.unwrap().hi-r.unwrap().lo)%24==0
+    ensures r.is_some() ==> r.unwrap().valid(*elf)
 {
+    let mut words=None;
+    let mut extent=None;
     let mut at=elf.tags.lo;
     let mut rel=None;
     let mut size=None;
     let mut stride=false;
     let mut count=None;
     while at < elf.tags.hi
-        invariant elf.valid(base), base>=PAGE, elf.tags.lo<=at<=elf.tags.hi
+        invariant elf.valid(base), base>=PAGE, elf.tags.lo<=at<=elf.tags.hi,
+            !ANY_PROFILE ==> words.is_none() && extent.is_none()
         decreases elf.tags.hi-at
     {
         if elf.tags.hi-at<16 {return None;}
         let d=unsafe {dynamic(at)};
         if d.tag==0 {
+            let relr=match (words,extent) {
+                (None,None) => None,
+                (Some(from),Some(bytes)) => {
+                    let Some(w)=map_at(base,from,bytes) else {return None;};
+                    if !elf.ro.covers(w) || bytes%8!=0 {return None;}
+                    Some(w)
+                },
+                _ => return None,
+            };
+            if ANY_PROFILE && !interpreter {
+                let none=match size {None => rel.is_none(), Some(n) => n==0};
+                if none {return Some(Tables{rela:None,relr});}
+            }
             let Some(rel)=rel else {return None;};
             let Some(size)=size else {return None;};
             let Some(entries)=map_at(base,rel,size) else {return None;};
@@ -318,10 +389,16 @@ unsafe fn table(base:usize, elf:&Image, interpreter:bool) -> (r:Option<Window>)
                 if n==0 || n>size/24 {return None;}
                 let Some(prefix)=map_at(base,rel,n*24) else {return None;};
                 if !elf.ro.covers(prefix) {return None;}
-                return Some(prefix);
+                if relr.is_some() {return None;}
+                return Some(Tables{rela:Some(prefix),relr:None});
             }
             match count {Some(n) if n!=size/24 => return None, _ => {}}
-            return Some(entries);
+            return Some(Tables{rela:Some(entries),relr});
+        } else if ANY_PROFILE && d.tag==36 && words.is_none() {
+            words=Some(d.value);
+        } else if ANY_PROFILE && d.tag==35 && extent.is_none() {
+            extent=Some(d.value);
+        } else if ANY_PROFILE && d.tag==37 && d.value==8 {
         } else if d.tag==7 && rel.is_none() {
             rel=Some(d.value);
         } else if d.tag==8 && size.is_none() {
@@ -390,6 +467,55 @@ unsafe fn apply(base:usize, elf:&Image, t:Window) -> (r:bool)
     true
 }
 
+/// One relative word that is writable data outside the dynamic table.
+#[inline(always)]
+unsafe fn shift(base:usize, elf:&Image, at:usize) -> (r:bool)
+    requires elf.valid(base)
+{
+    let Some(d)=Window::from(at,8) else {return false;};
+    if !elf.rw.covers(d) || d.hi>elf.tags.lo && d.lo<elf.tags.hi {return false;}
+    unsafe {adjust(base,elf,at)};
+    true
+}
+
+/// RELR: an even word is the offset of a slot, an odd word is a bitmap of
+/// the 63 slots after the ones already covered.
+#[inline(always)]
+#[allow(clippy::manual_is_multiple_of)]
+unsafe fn apply_packed(base:usize, elf:&Image, t:Window) -> (r:bool)
+    requires base>=PAGE, elf.valid(base), elf.ro.contains(t), (t.hi-t.lo)%8==0
+{
+    let mut at=t.lo;
+    let mut next=0usize;
+    while at < t.hi
+        invariant elf.valid(base), base>=PAGE, elf.ro.contains(t),
+            t.lo<=at<=t.hi, (t.hi-t.lo)%8==0, (at-t.lo)%8==0,
+        decreases t.hi-at
+    {
+        let word=unsafe {packed(at)};
+        if word%2==0 {
+            let Some(d)=map_at(base,word,8) else {return false;};
+            if !unsafe {shift(base,elf,d.lo)} {return false;}
+            next=d.hi;
+        } else {
+            if next==0 || next>usize::MAX-504 {return false;}
+            let mut bits=word/2;
+            let mut i=0usize;
+            while bits!=0 && i<63
+                invariant elf.valid(base), i<=63, next as int+504<=usize::MAX
+                decreases 63-i
+            {
+                if bits%2!=0 && !unsafe {shift(base,elf,next+i*8)} {return false;}
+                bits/=2;
+                i+=1;
+            }
+            next+=504;
+        }
+        at+=8;
+    }
+    true
+}
+
 #[inline(always)]
 fn relro(locked:Window) -> (w:Window)
     requires locked.valid(), locked.lo >= PAGE, locked.hi % PAGE==0
@@ -407,11 +533,19 @@ unsafe fn bootstrap(base:usize,interpreter:bool) -> bool {
     let h=unsafe {header(base)};
     let Some(t)=headers(base,&h) else {return false;};
     let Some(elf)=(unsafe {image(base,t)}) else {return false;};
-    let Some(entries)=(unsafe {table(base,&elf,interpreter)}) else {return false;};
-    if !unsafe {apply(base,&elf,entries)} {return false;}
+    let Some(tables)=(unsafe {table(base,&elf,interpreter)}) else {return false;};
+    if let Some(entries)=tables.rela {
+        if !unsafe {apply(base,&elf,entries)} {return false;}
+    }
+    if let Some(entries)=tables.relr {
+        if !unsafe {apply_packed(base,&elf,entries)} {return false;}
+    }
     if interpreter {return true;}
-    let w=relro(elf.locked);
-    unsafe {seal(elf.locked,w.lo,w.hi-w.lo)}
+    let Some(locked)=elf.locked else {return true;};
+    let w=relro(locked);
+    // A kernel with larger pages can refuse this protection.
+    let sealed=unsafe {seal(locked,w.lo,w.hi-w.lo)};
+    sealed || ANY_PROFILE
 }
 }
 
