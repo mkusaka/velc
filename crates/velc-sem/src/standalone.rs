@@ -294,6 +294,9 @@ pub unsafe extern "C" fn sem_timedwait(p: *mut Sem, time: *const Timespec) -> i3
         if count(s.value.load(SeqCst)) != 0 || s.waiters.load(SeqCst) != 0 {
             break;
         }
+        #[cfg(target_arch = "aarch64")]
+        arch::pause();
+        #[cfg(not(target_arch = "aarch64"))]
         core::hint::spin_loop();
     }
     loop {

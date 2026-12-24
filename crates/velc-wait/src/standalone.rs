@@ -36,6 +36,7 @@ pub struct Cond {
 }
 struct Waiter {
     ready: AtomicU32,
+    signaled: AtomicU32,
     prev: *mut Waiter,
     next: *mut Waiter,
 }
@@ -330,9 +331,6 @@ fn wait_with(
 fn wake_at(address: usize, count: u32, shared: bool) {
     let _ = raw(202, address, futex_op(129, shared), count as usize, 0, 0, 0);
 }
-fn wake(a: &AtomicU32) {
-    wake_at(a.as_ptr().addr(), 1, false);
-}
 fn release(a: &AtomicU32) {
     let address = a.as_ptr().addr();
     if unlock_wakes(a.swap(0, Release)) {
@@ -341,10 +339,19 @@ fn release(a: &AtomicU32) {
 }
 fn mark_and_wait(a: &AtomicU32, v: u32, ts: *const Timespec, clock: u32, shared: bool) -> i32 {
     let expected = mark(v);
-    if a.compare_exchange(v, expected, Relaxed, Relaxed).is_err() {
+    if a.compare_exchange(v, expected, Release, Relaxed).is_err() {
         return 11;
     }
     wait_word(a, expected, ts, clock, shared)
+}
+/// Tries before a thread sleeps on a mutex on which no other one sleeps.
+const SPINS: u32 = 100;
+#[inline(always)]
+fn pause() {
+    #[cfg(target_arch = "aarch64")]
+    arch::pause();
+    #[cfg(not(target_arch = "aarch64"))]
+    core::hint::spin_loop();
 }
 fn queue_lock(a: &AtomicU32) {
     let mut resumed = false;
@@ -407,12 +414,12 @@ fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec) -> i32 {
         who = tid();
     }
     let want = claim_word(kind, who);
-    let mut resumed = false;
+    let mut spins = SPINS;
     loop {
-        match m
-            .held
-            .compare_exchange(0, lock_handoff(want, resumed), Acquire, Relaxed)
-        {
+        // A thread that slept takes the lock without a mark: the others that
+        // sleep are counted, and the unlocking thread sees either their mark
+        // or, by the release of the marked word, their count.
+        match m.held.compare_exchange(0, want, Acquire, Relaxed) {
             Ok(_) => return 0,
             Err(v) => {
                 if kind != 0 && owned(v, who) {
@@ -430,14 +437,14 @@ fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec) -> i32 {
                 if try_only {
                     return 16;
                 }
-                resumed = true;
-                if shared {
-                    m.waiters.fetch_add(1, SeqCst);
+                if spins != 0 && m.waiters.load(Relaxed) == 0 {
+                    spins -= 1;
+                    pause();
+                    continue;
                 }
+                m.waiters.fetch_add(1, SeqCst);
                 let e = mark_and_wait(&m.held, v, ts, 0, shared);
-                if shared {
-                    m.waiters.fetch_sub(1, SeqCst);
-                }
+                m.waiters.fetch_sub(1, SeqCst);
                 if !wait_retry(e) {
                     return e;
                 }
@@ -473,7 +480,7 @@ fn mutex_unlock(m: &Mutex) -> i32 {
         }
     }
     let address = m.held.as_ptr().addr();
-    let waiting = if shared { m.waiters.load(SeqCst) } else { 0 };
+    let waiting = m.waiters.load(SeqCst);
     let old = m.held.swap(0, Release);
     if exit_wakes(unlock_wakes(old), waiting) {
         wake_at(address, 1, shared);
@@ -550,10 +557,12 @@ pub unsafe extern "C" fn pthread_cond_destroy(p: *mut Cond) -> i32 {
     0
 }
 
-// Lock invariant: tied live stack nodes form a doubly linked FIFO; their private
-// ready words are 0. Only a detached node may have ready==1; no later signal
-// touches it. A waiter takes gate once after observing a wake before it can
-// return, so a signal finishes the futex wake before the stack can disappear.
+// Invariant of the gate: the nodes in the list live on the stacks of waiters
+// and are not signaled. A signal removes a node and marks it `signaled` while
+// it holds the gate, and makes it `ready` afterwards. That store is the last
+// access to the node and to the condition, so a waiter that sees it may return
+// at once. A waiter that gives up looks under the gate: it either removes its
+// own node or, if it was signaled, waits for that store.
 unsafe fn enqueue(c: &Cond, node: *mut Waiter) {
     unsafe {
         let tail = c.tail.get().read();
@@ -599,20 +608,33 @@ fn signal(c: &Cond, all: bool) -> i32 {
         return 95;
     }
     queue_lock(&c.gate);
-    loop {
-        let first = unsafe { c.head.get().read() };
-        if first.is_null() {
-            break;
+    // SAFETY: the gate is held, and the nodes that leave the list live until
+    // they are ready.
+    unsafe {
+        let mut node = c.head.get().read();
+        if all {
+            c.head.get().write(ptr::null_mut());
+            c.tail.get().write(ptr::null_mut());
+            let mut each = node;
+            while !each.is_null() {
+                (*each).signaled.store(1, Relaxed);
+                each = (*each).next;
+            }
+        } else if !node.is_null() {
+            unlink(c, node);
+            (*node).signaled.store(1, Relaxed);
+            (*node).next = ptr::null_mut();
         }
-        unsafe { unlink(c, first) };
-        let ready = unsafe { &(*first).ready };
-        ready.store(1, Release);
-        wake(ready);
-        if !all {
-            break;
+        release(&c.gate);
+        while !node.is_null() {
+            let next = (*node).next;
+            let ready = (*node).ready.as_ptr().addr();
+            (*node).ready.store(1, Release);
+            // Only the address: the node may be gone.
+            wake_at(ready, 1, false);
+            node = next;
         }
     }
-    release(&c.gate);
     0
 }
 #[unsafe(no_mangle)]
@@ -715,6 +737,7 @@ pub unsafe extern "C" fn __pthread_cond_timedwait(
 fn private_cond_wait(c: &Cond, m: &Mutex, ts: *const Timespec) -> i32 {
     let mut w = Waiter {
         ready: AtomicU32::new(0),
+        signaled: AtomicU32::new(0),
         prev: ptr::null_mut(),
         next: ptr::null_mut(),
     };
@@ -732,12 +755,18 @@ fn private_cond_wait(c: &Cond, m: &Mutex, ts: *const Timespec) -> i32 {
             }
         }
     }
-    queue_lock(&c.gate);
-    let remove = remove_unsignaled(w.ready.load(Acquire));
-    if remove {
-        unsafe { unlink(c, node) };
+    let mut remove = false;
+    if w.ready.load(Acquire) == 0 {
+        queue_lock(&c.gate);
+        remove = remove_unsignaled(w.signaled.load(Relaxed));
+        if remove {
+            unsafe { unlink(c, node) };
+        }
+        release(&c.gate);
+        while !remove && w.ready.load(Acquire) == 0 {
+            let _ = wait_word(&w.ready, 0, ptr::null(), 0, false);
+        }
     }
-    release(&c.gate);
     if e != 0 {
         return e;
     }

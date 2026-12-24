@@ -25,6 +25,14 @@ pub(crate) use valist::VaList;
 /// pointer, so the record occupies `[TP - RECORD_BYTES, TP)`.
 pub(crate) const RECORD_BYTES: usize = 2640;
 
+/// A short pause between two looks at a word. `isb`, which the core library
+/// uses, takes longer than waking a thread is worth.
+#[inline(always)]
+pub(crate) fn pause() {
+    // SAFETY: a barrier has no other effect.
+    unsafe { core::arch::asm!("dmb ish", options(nostack, preserves_flags)) }
+}
+
 /// Base of the current thread record. The equivalent of `fs:[0]` on x86_64.
 ///
 /// # Safety
