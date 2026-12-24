@@ -1,6 +1,6 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
-//! Native x86-64 wchar_t integer conversions (both pinned built-in locales).
+//! Native wchar_t integer conversions (both pinned built-in locales).
 use core::ffi::{c_int, c_long, c_longlong, c_ulong, c_ulonglong};
 use vstd::prelude::*;
 #[path = "../../velc-intparse/src/scanner.rs"]
@@ -27,7 +27,18 @@ fn space(c:CodeUnit)->(r:bool) ensures r==wspace(c)
 {c==32||c>=9&&c<=13||c==0x85||c>=0x2000&&c<=0x2006||
  c>=0x2008&&c<=0x200a||c==0x2028||c==0x2029||c==0x205f||c==0x3000}
 
+// wchar_t is signed on x86_64, where a negative unit keeps its low byte, and
+// unsigned on AArch64, where the same unit is an ordinary non-ASCII one.
+#[cfg(not(target_arch="aarch64"))]
 spec fn byte_value(c:CodeUnit)->int {if c<128 {(c as int)%256}else{64}}
+#[cfg(target_arch="aarch64")]
+spec fn byte_value(c:CodeUnit)->int {if 0<=c<128 {c as int}else{64}}
+#[cfg(target_arch="aarch64")]
+#[inline(always)]
+#[allow(clippy::manual_range_contains)]
+fn to_byte(c:CodeUnit)->(r:u8) ensures r==byte_value(c)
+{if c>=0&&c<128 {c as u8}else{b'@'}}
+#[cfg(not(target_arch="aarch64"))]
 #[inline(always)]
 fn to_byte(c:CodeUnit)->(r:u8) ensures r==byte_value(c)
 {

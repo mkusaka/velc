@@ -1,4 +1,5 @@
-//! x86_64 Linux wchar_t (signed i32) word-string functions.
+//! Linux wchar_t word-string functions. The unit is i32 everywhere, but the C
+//! type is signed on x86_64 and unsigned on AArch64, which decides the order.
 #![cfg_attr(test, allow(dead_code))]
 use vstd::prelude::*;
 verus! {
@@ -63,10 +64,24 @@ unsafe fn length(p:*const i32,n:usize)->(r:usize)
     unsafe{width(p,n,Ghost(a))}
 }
 
+#[cfg(not(target_arch="aarch64"))]
+spec fn below(a:i32,b:i32)->bool {a<b}
+#[cfg(target_arch="aarch64")]
+spec fn below(a:i32,b:i32)->bool {(a as u32)<(b as u32)}
+#[cfg(not(target_arch="aarch64"))]
+#[inline(always)]
+fn less(a:i32,b:i32)->(r:bool)
+    ensures r==below(a,b)
+{a<b}
+#[cfg(target_arch="aarch64")]
+#[inline(always)]
+fn less(a:i32,b:i32)->(r:bool)
+    ensures r==below(a,b)
+{(a as u32)<(b as u32)}
 #[inline(always)]
 fn order(a:i32,b:i32)->(r:i32)
-    ensures r==if a<b {-1i32}else if a>b {1i32}else{0i32}
-{if a<b{-1}else if a>b{1}else{0}}
+    ensures r==if below(a,b) {-1i32}else if below(b,a) {1i32}else{0i32}
+{if less(a,b){-1}else if less(b,a){1}else{0}}
 spec fn equal_prefix(a:Seq<i32>,b:Seq<i32>,n:int)->bool {
     forall|j:int|0<=j<n ==> #[trigger] a[j]==b[j]&&a[j]!=0
 }
@@ -77,7 +92,7 @@ spec fn stop(a:Seq<i32>,b:Seq<i32>,n:usize,i:int)->bool {
   && (i==n || (i<a.len() && i<b.len() && (a[i]!=b[i] || a[i]==0)))
 }
 spec fn at_stop(a:Seq<i32>,b:Seq<i32>,n:usize,i:int)->i32 {
-  if i==n {0i32} else if a[i]<b[i] {-1i32} else if a[i]>b[i] {1i32} else {0i32}
+  if i==n {0i32} else if below(a[i],b[i]) {-1i32} else if below(b[i],a[i]) {1i32} else {0i32}
 }
 spec fn lex_answer(a:Seq<i32>,b:Seq<i32>,n:usize,r:i32)->bool {
    &&& exists|i:int| #[trigger] stop(a,b,n,i) && at_stop(a,b,n,i)==r
@@ -95,7 +110,7 @@ unsafe fn cmp(p:*const i32,q:*const i32,n:usize,Ghost(a):Ghost<Seq<i32>>,Ghost(b
     requires a==input(p),b==input(q),z(a,n),z(b,n)
     ensures exists |i:int| 0<=i<=n && i<=a.len() && i<=b.len() && #[trigger] equal_prefix(a,b,i)
         && (i==n && r==0 || i<n && i<a.len() && i<b.len() &&
-              (a[i]!=b[i] || a[i]==0) && r==if a[i]<b[i] {-1i32}else if a[i]>b[i]{1i32}else{0i32})
+              (a[i]!=b[i] || a[i]==0) && r==if below(a[i],b[i]) {-1i32}else if below(b[i],a[i]){1i32}else{0i32})
 {
     let mut i=0;
     while i<n
@@ -125,7 +140,7 @@ unsafe fn compare(p:*const i32,q:*const i32,n:usize)->(r:i32)
     proof {
       let i=choose |i:int| 0<=i<=n && i<=a.len() && i<=b.len() && #[trigger] equal_prefix(a,b,i)
         && (i==n && r==0 || i<n && i<a.len() && i<b.len() &&
-              (a[i]!=b[i] || a[i]==0) && r==if a[i]<b[i] {-1i32}else if a[i]>b[i]{1i32}else{0i32});
+              (a[i]!=b[i] || a[i]==0) && r==if below(a[i],b[i]) {-1i32}else if below(b[i],a[i]){1i32}else{0i32});
       assert(stop(a,b,n,i) && at_stop(a,b,n,i)==r);
       assert forall|i:int,j:int| #[trigger] stop(a,b,n,i) && #[trigger] stop(a,b,n,j) implies i==j by {
          if i<j {no_earlier_stop(a,b,n,i,j);} else if j<i {no_earlier_stop(a,b,n,j,i);}

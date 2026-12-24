@@ -29,13 +29,28 @@ fn first(input:&[i32],key:i32)->(r:Option<usize>)
     }
     None
 }
+// wchar_t is signed on x86_64 and unsigned on AArch64.
+#[cfg(not(target_arch="aarch64"))]
+spec fn below(a:i32,b:i32)->bool {a<b}
+#[cfg(target_arch="aarch64")]
+spec fn below(a:i32,b:i32)->bool {(a as u32)<(b as u32)}
+#[cfg(not(target_arch="aarch64"))]
+#[inline(always)]
+fn less(a:i32,b:i32)->(r:bool)
+    ensures r==below(a,b)
+{a<b}
+#[cfg(target_arch="aarch64")]
+#[inline(always)]
+fn less(a:i32,b:i32)->(r:bool)
+    ensures r==below(a,b)
+{(a as u32)<(b as u32)}
 #[inline(always)]
 fn cmp(a:&[i32],b:&[i32])->(out:i32)
     requires a@.len()==b@.len()
     ensures (out==0 <==> a@==b@),
      out!=0 ==> exists|i:int| 0<=i<a@.len() &&
          (forall|j:int|0<=j<i ==> #[trigger] a@[j]==b@[j]) &&
-         out==(if #[trigger] a@[i]<b@[i] {-1i32}else{1i32}) && a@[i]!=b@[i],
+         out==(if below(#[trigger] a@[i],b@[i]) {-1i32}else{1i32}) && a@[i]!=b@[i],
 {
     let mut i=0;
     while i<a.len() && i<b.len()
@@ -45,10 +60,10 @@ fn cmp(a:&[i32],b:&[i32])->(out:i32)
       let x=a[i]; let y=b[i];
       if x!=y {
         assert(exists|k:int| 0<=k<a@.len() && (forall|j:int|0<=j<k ==> #[trigger] a@[j]==b@[j])
-          && (if x<y {-1i32}else{1i32})==(if #[trigger] a@[k]<b@[k] {-1i32}else{1i32}) && a@[k]!=b@[k]) by {
+          && (if below(x,y) {-1i32}else{1i32})==(if below(#[trigger] a@[k],b@[k]) {-1i32}else{1i32}) && a@[k]!=b@[k]) by {
             assert(a@[i as int]==x && b@[i as int]==y);
         }
-        return if x<y {-1}else{1};
+        return if less(x,y) {-1}else{1};
       }
       i+=1;
     }
