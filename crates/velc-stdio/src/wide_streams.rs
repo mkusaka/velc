@@ -182,6 +182,9 @@ pub unsafe extern "C" fn __fputwc_unlocked(wc: i32, p: *const c_void) -> u32 {
 }
 /// # Safety
 /// A live FILE.
+// Not inlined, or LLVM would give it and the function that only calls it one
+// address.
+#[inline(never)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fgetwc(p: *const c_void) -> u32 {
     let (f, _guard) = unsafe { locked(p) };
@@ -189,6 +192,9 @@ pub unsafe extern "C" fn fgetwc(p: *const c_void) -> u32 {
 }
 /// # Safety
 /// A live FILE.
+// Not inlined, or LLVM would give it and the function that only calls it one
+// address.
+#[inline(never)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fputwc(wc: i32, p: *const c_void) -> u32 {
     let (f, _guard) = unsafe { locked(p) };

@@ -2,11 +2,12 @@
 """Compare the dynamic symbol tables of musl's and velc's libc.so.
 
 Every defined name counts, with its binding, type, visibility, version and, for
-data, its size. EXPECTED lists the accepted differences and their reasons. The
+data, its size. Names that share an address must do so in both. EXPECTED lists the accepted differences and their reasons. The
 check fails for any other difference and for an expectation that is not met.
 """
 import argparse
 import collections
+import itertools
 import pathlib
 import subprocess
 import sys
@@ -20,6 +21,10 @@ EXPECTED = {
         "aligned_alloc", "calloc", "free", "malloc_usable_size", "memalign",
         "posix_memalign", "realloc", "reallocarray", "valloc")},
 }
+# In musl these are the locking functions. See docs/aarch64.md.
+UNLOCKED = "clearerr feof ferror fflush fgets fileno fputs fread fwrite".split()
+SPLIT = {*((n, f"{n}_unlocked") for n in UNLOCKED),
+         *((f"_IO_{n}_unlocked", f"{n}_unlocked") for n in ("feof", "ferror"))}
 Row = collections.namedtuple("Row", "type binding visibility size")
 
 
@@ -34,6 +39,17 @@ def table(path):
     if not rows:
         raise SystemExit(f"{path}: no dynamic symbols")
     return rows
+
+
+def shared(path, names):
+    """The pairs of these names with one address."""
+    text = subprocess.run(["readelf", "--dyn-syms", "-W", path], check=True, text=True, capture_output=True).stdout
+    places = collections.defaultdict(set)
+    for line in text.splitlines():
+        part = line.split()
+        if len(part) == 8 and part[7] in names and part[6].isdigit() and part[3] in ("FUNC", "OBJECT"):
+            places[part[1], part[6]].add(part[7])
+    return {pair for group in places.values() for pair in itertools.combinations(sorted(group), 2)}
 
 
 def main():
@@ -55,11 +71,18 @@ def main():
     stale = sorted(EXPECTED.keys() - found.keys())
     print(f"{len(musl)} musl names: {len(musl) - sum(k != 'extra' for k in found.values())} match, "
           f"{len(found) - len(wrong)} expected differences, {len(wrong)} others, {len(stale)} stale expectations")
+    names = musl.keys() & velc.keys()
+    want, have = shared(args.musl, names), shared(args.velc, names)
+    split, joined = sorted((want - have) ^ SPLIT), sorted(have - want)
+    print(f"{len(want)} pairs with one address: {len(want & have)} match, {len(SPLIT)} expected differences, "
+          f"{len(split)} others, {len(joined)} only in velc")
+    for pair in split + joined:
+        print("   ", *pair)
     for name, kind in wrong.items():
         print("   ", name, kind, musl.get(name), velc.get(name))
     for name in stale:
         print("   ", name, "was expected to differ")
-    return bool(wrong or stale)
+    return bool(wrong or stale or split or joined)
 
 
 if __name__ == "__main__":

@@ -122,16 +122,13 @@ binary! {
     fminl = basic::fmin;
     fdiml = basic::fdim;
     nextafterl = basic::nextafter;
-    nexttowardl = basic::nextafter;
     hypotl = basic::hypot;
     powl = exponential::pow;
     atan2l = inverse::atan2;
 }
 integral! {
     lrintl: c_long = basic::lrint;
-    llrintl: c_longlong = basic::lrint;
     lroundl: c_long = |x| basic::round(x).to_i64();
-    llroundl: c_longlong = |x| basic::round(x).to_i64();
     ilogbl: c_int = basic::ilogb;
     __fpclassifyl: c_int = basic::classify;
     __signbitl: c_int = |x: Q| c_int::from(x.sign());
@@ -177,10 +174,23 @@ pub extern "C" fn fmal(x: V, y: V, a: V) -> V {
 pub extern "C" fn scalbnl(x: V, n: c_int) -> V {
     v(q(x).scalbn(n))
 }
-#[unsafe(no_mangle)]
-#[allow(improper_ctypes_definitions)]
-pub extern "C" fn ldexpl(x: V, n: c_int) -> V {
-    v(q(x).scalbn(n))
+/// The same function under a second name. Two copies would get one address, but
+/// C requires the addresses of different functions to differ.
+macro_rules! forward {
+    ($($name:ident($($arg:ty),*) -> $r:ty = $target:ident;)*) => {$(
+        #[unsafe(no_mangle)]
+        #[unsafe(naked)]
+        #[allow(improper_ctypes_definitions)]
+        pub extern "C" fn $name($(_: $arg),*) -> $r {
+            core::arch::naked_asm!("b {target}", target = sym $target)
+        }
+    )*};
+}
+forward! {
+    ldexpl(V, c_int) -> V = scalbnl;
+    nexttowardl(V, V) -> V = nextafterl;
+    llrintl(V) -> c_longlong = lrintl;
+    llroundl(V) -> c_longlong = lroundl;
 }
 #[unsafe(no_mangle)]
 #[allow(improper_ctypes_definitions)]
