@@ -11,7 +11,7 @@ of the whole matcher or locale/POSIX parity.
 `check.sh [target/velc]` tests all 128 high bytes against literal, bracket,
 range, negation, class, and dot patterns with exact byte spans, as well as
 valid/invalid UTF-8 behavior. Uses one C object for pinned musl/static
-velc/owned dynamic PIE. `negative.sh` mutates real byte index arithmetic
+velc/owned dynamic PIE. `negative.sh` mutates the real range, gap and byte advance arithmetic
 and rejects before object emission. Opt-in `busybox.sh BUILT_BUSYBOX
 [target/velc]` relinks offline already-built original 1.37.0 115-profile
 C objects against both providers, checks the ELF link manifests and generated

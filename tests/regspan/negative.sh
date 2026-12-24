@@ -4,10 +4,13 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 if [[ -n ${VELC_ENV:-} ]];then source "$VELC_ENV";else source "$root/tools/env.sh";fi
 d=$(mktemp -d)
 trap 'rm -rf -- "$d"' EXIT
-cp -a "$root/crates/velc-regex/src" "$d/"
+# The unit also uses the character translation of velc-mb.
+mkdir -p "$d/velc-regex" "$d/velc-mb"
+cp -a "$root/crates/velc-regex/src" "$d/velc-regex/"
+cp -a "$root/crates/velc-mb/src" "$d/velc-mb/"
 for target in finish window at_boundary slot; do
-    cp "$root/crates/velc-regex/src/capture.rs" "$d/src/capture.rs"
-    python3 - "$target" "$d/src/capture.rs" <<'PY'
+    cp "$root/crates/velc-regex/src/capture.rs" "$d/velc-regex/src/capture.rs"
+    python3 - "$target" "$d/velc-regex/src/capture.rs" <<'PY'
 import sys
 from pathlib import Path
 p=Path(sys.argv[2])
@@ -18,7 +21,7 @@ a,b={"finish":("Some(Span{so:start.so,eo:o as isize})","Some(Span{so:start.so,eo
 s=p.read_text();assert s.count(a)==1
 p.write_text(s.replace(a,b))
 PY
-    if verus --verify-only-module capture --verify-function "$target" --crate-name velc_regex --crate-type lib --edition 2024 "$d/src/standalone.rs" >"$d/$target.log" 2>&1;then
+    if verus --verify-only-module capture --verify-function "$target" --crate-name velc_regex --crate-type lib --edition 2024 "$d/velc-regex/src/standalone.rs" >"$d/$target.log" 2>&1;then
         echo "incorrect span proof accepted: $target" >&2;exit 1
     fi
     grep -Fq 'postcondition not satisfied' "$d/$target.log" || { cat "$d/$target.log" >&2; exit 1; }
