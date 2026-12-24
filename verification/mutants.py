@@ -149,7 +149,7 @@ AARCH64_ROWS = [
     ("quad", "exact.rs", "round", "let tiny = e < 1;", "let tiny = e < 0;"),
     ("quad", "exact.rs", "round", "else if tiny { UNDERFLOW | INEXACT }", "else if tiny { INEXACT }"),
     ("quad", "exact.rs", "divide", "quotient = 1;", "quotient = 0;"),
-    ("quad", "exact.rs", "divide", "digit = digit + 1;", "digit = digit + 2;"),
+    ("quad", "exact.rs", "divide", "digit += 1;", "digit += 2;"),
     ("mb", "lib.rs", "two", "(a-192) as u32*64", "(a-192) as u32*32"),
     ("mb", "lib.rs", "three", "v<0xd800||v>0xdfff", "v<0xd800||v>0xdffe"),
     ("mb", "lib.rs", "three", "v>=0x800&&", ""),

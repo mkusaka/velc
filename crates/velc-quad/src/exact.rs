@@ -308,7 +308,7 @@ pub fn divide(x: u128, y: u128) -> (r: (u128, u128))
     let mut rest = x;
     let mut quotient = 0u128;
     if rest >= y {
-        rest = rest - y;
+        rest -= y;
         quotient = 1;
     }
     proof { halves(y); lemma2_to64(); }
@@ -336,7 +336,7 @@ pub fn divide(x: u128, y: u128) -> (r: (u128, u128))
             assert(rest << 15 == rest * 0x8000) by (bit_vector)
                 requires rest < 0x2_0000_0000_0000_0000_0000_0000_0000;
         }
-        rest = rest << 15;
+        rest <<= 15;
         let ghost shifted = rest as int;
         proof { halves(rest); }
         let mut digit = (rest >> 64) as u64 / top;
@@ -348,7 +348,7 @@ pub fn divide(x: u128, y: u128) -> (r: (u128, u128))
                 requires h == top * digit + h % (top as int), h % (top as int) >= 0, digit >= 0,
                     0 <= y < top * 0x1_0000_0000_0000_0000, h * 0x1_0000_0000_0000_0000 <= shifted;
         }
-        rest = rest - digit as u128 * y;
+        rest -= digit as u128 * y;
         while rest >= y
             invariant digit as int * y + rest == shifted, shifted < y * 0x8000, y > 0,
             decreases rest,
@@ -358,8 +358,8 @@ pub fn divide(x: u128, y: u128) -> (r: (u128, u128))
                     requires digit as int * y + rest == shifted, shifted < y * 0x8000, rest >= y, y > 0;
                 assert((digit + 1) * y == digit * y + y) by (nonlinear_arith);
             }
-            rest = rest - y;
-            digit = digit + 1;
+            rest -= y;
+            digit += 1;
         }
         proof {
             assert(digit < 0x8000) by (nonlinear_arith)
@@ -371,7 +371,7 @@ pub fn divide(x: u128, y: u128) -> (r: (u128, u128))
                 requires digit as int * y + rest == before * 0x8000, q * y + before == x * scale;
         }
         quotient = quotient << 15 | digit as u128;
-        i = i + 1;
+        i += 1;
     }
     (quotient, rest)
 }
