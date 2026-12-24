@@ -169,14 +169,16 @@ pub(crate) struct Op {
     holders: usize,
     tid: AtomicI32,
     cancel: AtomicBool,
+    /// Changes when the operation may no longer have to wait for a write.
+    turn: AtomicI32,
+    /// The transfer is over. Set before the program can see the result.
+    done: AtomicBool,
     /// 1 until the result is stored.
     running: AtomicI32,
     error: AtomicI32,
 }
 struct Bucket {
     lock: AtomicI32,
-    /// Changes whenever an operation leaves a queue of this bucket.
-    turn: AtomicI32,
     serial: AtomicU64,
     queues: AtomicPtr<Queue>,
 }
@@ -185,7 +187,6 @@ const BUCKETS: usize = 64;
 static TABLE: [Bucket; BUCKETS] = [const {
     Bucket {
         lock: AtomicI32::new(0),
-        turn: AtomicI32::new(0),
         serial: AtomicU64::new(0),
         queues: AtomicPtr::new(ptr::null_mut()),
     }
@@ -331,13 +332,27 @@ pub(crate) fn queue_signal(event: &SigEvent) {
     }
 }
 
+/// Whether there is a write among `p` and the operations before it.
+///
+/// # Safety
+/// The bucket lock is held.
+unsafe fn write_from(mut p: *const Op) -> bool {
+    // SAFETY: linked operations are live under the lock.
+    unsafe {
+        while !p.is_null() && (*p).kind != WRITE {
+            p = (*p).older;
+        }
+    }
+    !p.is_null()
+}
+
 /// Run the transfer. Err carries the errno value.
 ///
 /// # Safety
 /// The control block and its buffer stay valid until completion.
 unsafe fn perform(op: &Op) -> Result<isize, i32> {
     // SAFETY: the queue is live while the operation is linked, and its mode
-    // fields never change.
+    // fields do not change before the operation is done.
     let (fd, seekable, append) = unsafe {
         let q = op.queue;
         ((*q).fd, (*q).seekable, (*q).append)
@@ -347,14 +362,8 @@ unsafe fn perform(op: &Op) -> Result<isize, i32> {
         loop {
             b.lock();
             // SAFETY: list links are stable under the lock.
-            let blocked = unsafe {
-                let mut p = op.older;
-                while !p.is_null() && (*p).kind != WRITE {
-                    p = (*p).older;
-                }
-                !p.is_null()
-            };
-            let turn = b.turn.load(Relaxed);
+            let blocked = unsafe { write_from(op.older) };
+            let turn = op.turn.load(Relaxed);
             b.unlock();
             if op.cancel.load(Acquire) {
                 return Err(ECANCELED);
@@ -362,7 +371,7 @@ unsafe fn perform(op: &Op) -> Result<isize, i32> {
             if !blocked {
                 break;
             }
-            futex_wait(&b.turn, turn, ptr::null());
+            futex_wait(&op.turn, turn, ptr::null());
         }
     }
     // SAFETY: the submitter's contract.
@@ -394,6 +403,18 @@ unsafe fn unlink(b: &Bucket, op: *mut Op) {
     // SAFETY: all neighbours are live under the lock.
     unsafe {
         let q = (*op).queue;
+        if (*op).kind == WRITE && !write_from((*op).older) {
+            // The operations up to the next write no longer have to wait.
+            let mut p = (*op).newer;
+            while !p.is_null() {
+                (*p).turn.fetch_add(1, Relaxed);
+                futex_wake(&(*p).turn);
+                if (*p).kind == WRITE {
+                    break;
+                }
+                p = (*p).newer;
+            }
+        }
         if !(*op).older.is_null() {
             (*(*op).older).newer = (*op).newer;
         }
@@ -418,8 +439,6 @@ unsafe fn unlink(b: &Bucket, op: *mut Op) {
             free(q.cast());
         }
     }
-    b.turn.fetch_add(1, Relaxed);
-    futex_wake(&b.turn);
 }
 
 /// Drop one holder under the bucket lock.
@@ -451,6 +470,7 @@ unsafe extern "C" fn worker(arg: *mut c_void) -> *mut c_void {
         };
         (*cb).result = value;
         (*op).error.store(e, Relaxed);
+        (*op).done.store(true, Relaxed);
         (*cb).error.store(e, Release);
         COMPLETIONS.fetch_add(1, SeqCst);
         futex_wake(&COMPLETIONS);
@@ -509,14 +529,30 @@ unsafe fn queue_for(b: &Bucket, fd: i32) -> Result<*mut Queue, i32> {
     // SAFETY: the lock protects the list; the syscalls take integers.
     unsafe {
         let q = b.find(fd);
-        if !q.is_null() {
+        let mut p = if q.is_null() {
+            ptr::null_mut()
+        } else {
+            (*q).newest
+        };
+        while !p.is_null() && (*p).done.load(Relaxed) {
+            p = (*p).older;
+        }
+        if !p.is_null() {
             return Ok(q);
         }
+        // The program may have seen the end of all operations and closed the
+        // file, so the descriptor can mean another one now.
         let flags = raw(72, [word(fd), 3, 0, 0, 0, 0]);
         if error(flags) != 0 {
             return Err(EBADF);
         }
         let seekable = error(raw(8, [word(fd), 0, 1, 0, 0, 0])) == 0;
+        let append = !seekable || flags & 0x400 != 0;
+        if !q.is_null() {
+            (*q).seekable = seekable;
+            (*q).append = append;
+            return Ok(q);
+        }
         let q = malloc(size_of::<Queue>()).cast::<Queue>();
         if q.is_null() {
             return Err(EAGAIN);
@@ -524,7 +560,7 @@ unsafe fn queue_for(b: &Bucket, fd: i32) -> Result<*mut Queue, i32> {
         q.write(Queue {
             fd,
             seekable,
-            append: !seekable || flags & 0x400 != 0,
+            append,
             users: 0,
             newest: ptr::null_mut(),
             next: b.queues.load(Relaxed),
@@ -587,6 +623,8 @@ unsafe fn submit(cb: *mut Aiocb, kind: i32) -> i32 {
             holders: 1,
             tid: AtomicI32::new(0),
             cancel: AtomicBool::new(false),
+            turn: AtomicI32::new(0),
+            done: AtomicBool::new(false),
             running: AtomicI32::new(1),
             error: AtomicI32::new(0),
         });
@@ -616,7 +654,7 @@ unsafe fn submit(cb: *mut Aiocb, kind: i32) -> i32 {
 }
 
 /// Cancel one held operation and wait for its result.
-fn stop(b: &Bucket, op: &Op) -> bool {
+fn stop(op: &Op) -> bool {
     op.cancel.store(true, Release);
     let mut pause = 50_000;
     while op.running.load(Acquire) != 0 {
@@ -628,8 +666,8 @@ fn stop(b: &Bucket, op: &Op) -> bool {
             }
         }
         // A worker that waits for its turn checks the flag when woken.
-        b.turn.fetch_add(1, Relaxed);
-        futex_wake(&b.turn);
+        op.turn.fetch_add(1, Relaxed);
+        futex_wake(&op.turn);
         let mut until = Timespec { sec: 0, nsec: 0 };
         // SAFETY: valid output.
         unsafe { clock_gettime(1, &mut until) };
@@ -693,7 +731,7 @@ pub unsafe extern "C" fn aio_cancel(fd: i32, cb: *mut Aiocb) -> i32 {
         }
         // SAFETY: this function holds the operation until `release`.
         unsafe {
-            if stop(b, &*op) {
+            if stop(&*op) {
                 result = CANCELED;
             }
             b.lock();
