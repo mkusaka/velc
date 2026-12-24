@@ -97,6 +97,10 @@ Chosen differences:
 
 - The functions of the malloc family except `malloc` are weak, so that a static
   program can replace some of them.
+- `clearerr_unlocked`, `feof_unlocked`, `ferror_unlocked`, `fflush_unlocked`,
+  `fgets_unlocked`, `fileno_unlocked`, `fputs_unlocked`, `fread_unlocked` and
+  `fwrite_unlocked` do not lock. In musl they are the locking functions. The
+  configuration `velc_stdio_aliases_musl126` gives musl's behaviour.
 - `mkstemp` and its relatives take their names from the kernel's random source.
 - `fmal` is correctly rounded where musl's binary128 version is not.
 - `stdatomic.h` is part of the prefix, and headers that only redirect do not
@@ -107,4 +111,6 @@ Chosen differences:
 - Some mathematical functions may differ from the exact value as musl does. The
   suites compare with musl, not with exact values, except for `fmal`.
 - `sys/kd.h`, `sys/vt.h` and `sys/soundcard.h` need kernel headers, as in musl.
+- `pthread_setspecific` and `pthread_getspecific` check that the key was not
+  deleted, which musl does not, and take a little longer.
 - Speed has not been brought to musl's level everywhere; see the benchmarks.

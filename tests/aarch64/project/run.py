@@ -36,10 +36,20 @@ ARGUMENTS = {
     "seek": ["a", "b"], "streams": ["f"], "temp": ["d/", "positive"], "timezone": ["records"],
     "unlocked": ["f"], "vector": ["d/"],
 }
+# The runs of other programs, as in their scripts.
+RUNS = {
+    "tests/bulk-write/fault.c": [["1"], ["2"], ["3"], ["4"]],
+    "tests/default-stdio/fixture.c": [["normal"], ["fixture", "f"], ["reopen", "f"]],
+    "tests/perror/smoke.c": [["0"], ["1"], ["2"], ["3"]],
+    "tests/pie/smoke.c": [["normal"]],
+    "tests/pwiter/smoke.c": [["--default"], ["--explicit"]],
+    "tests/wide-positional/fixture.c": [["sequential"]],
+}
 # Programs whose comparison says nothing on AArch64.
 EXCLUDED = {
     "tests/printf80/decimal-test.c": "builds binary80 patterns, which leave 48 bits of a binary128 value unset",
     "tests/printf80/test.c": "builds binary80 patterns, which leave 48 bits of a binary128 value unset",
+    "tests/stdio-alias-policy/fixture.c": "checks which unlocked functions are aliases, a difference that docs/aarch64.md states",
     "tests/host-error/fixture.c": "two threads race for the order of their messages",
 }
 VARIANTS = (["-std=c11"], ["-std=c11", "-D_GNU_SOURCE"], ["-std=gnu11"], ["-std=c11", "-frounding-math", "-D_GNU_SOURCE"])
@@ -53,6 +63,8 @@ def success_codes(source):
     folder, codes = source.parent, {0}
     for script in folder.glob("*.sh"):
         text = script.read_text()
+        codes |= {int(n) for n in re.findall(rf"\b{re.escape(source.stem)}:(\d+)", text)}
+        codes |= {int(n) for n in re.findall(r"^\s*(?:run|check) (\d+) ", text, re.M)}
         codes |= {int(n) for n in re.findall(r"""\$\{?rc\}?"?\s*(?:==?|-eq)\s*"?(\d+)""", text)}
     if source.name == "smoke.c":
         text = (ROOT / "tests/static.sh").read_text()
@@ -110,7 +122,7 @@ def run(program, limit, arguments=()):
                 os.mkdir(f"{cwd}/{name}")
         process = subprocess.Popen(
             ["./test", *(a.rstrip("/") for a in arguments)], cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            env={"PATH": "/usr/bin:/bin", "TMPDIR": "/tmp", "BOOT_TEST": "fixture"}, start_new_session=True)
+            env={"PATH": "/usr/bin:/bin", "TMPDIR": "/tmp", "BOOT_TEST": "fixture", "PIE_PROBE": "1"}, start_new_session=True)
         try:
             out, err = process.communicate(timeout=limit)
             return process.returncode, out, err
@@ -134,7 +146,11 @@ def one(source, args, scratch):
         if isinstance(built, tuple):
             return {"state": built[0], "detail": built[1]}
         given = ARGUMENTS.get(source.parent.name, ()) if source.name == "smoke.c" else ()
-        want, have = run(work / "musl", args.timeout, given), run(work / "velc", args.timeout, given)
+        # The last of several runs is judged below, unless one before it fails.
+        for given in RUNS.get(str(source.relative_to(ROOT)), [given]):
+            want, have = run(work / "musl", args.timeout, given), run(work / "velc", args.timeout, given)
+            if want != have or want[0] not in success_codes(source):
+                break
         if want == have:
             return {"state": "match" if want[0] in success_codes(source) else "same-failure", "status": want[0], "bytes": len(want[1])}
         again = [run(work / "musl", args.timeout, given) for _ in range(3)]
