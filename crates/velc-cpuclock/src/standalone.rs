@@ -58,8 +58,21 @@ fn cpu_error(e:i32)->(r:i32)
 fn syscall(n: usize, id: i32, t: &mut Time) -> usize {
     let mut out = n;
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")out,in("rdi")id as isize as usize,
- in("rsi")t as *mut Time,lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { out = crate::arch::syscall(crate::arch::Word::word(out), crate::arch::Word::word(id as isize as usize), crate::arch::Word::word(t as *mut Time), 0, 0, 0, 0) as _; }
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall",inlateout("rax")out,in("rdi")id as isize as usize,
+ in("rsi")t as *mut Time,lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            out = crate::arch::syscall(
+                crate::arch::Word::word(out),
+                crate::arch::Word::word(id as isize as usize),
+                crate::arch::Word::word(t as *mut Time),
+                0,
+                0,
+                0,
+                0,
+            ) as _;
+        }
     }
     out
 }

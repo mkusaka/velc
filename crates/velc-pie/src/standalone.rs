@@ -534,9 +534,11 @@ unsafe fn bootstrap(base:usize,interpreter:bool) -> bool {
     let Some(t)=headers(base,&h) else {return false;};
     let Some(elf)=(unsafe {image(base,t)}) else {return false;};
     let Some(tables)=(unsafe {table(base,&elf,interpreter)}) else {return false;};
+    #[allow(clippy::collapsible_if)] // Verus has no let chains.
     if let Some(entries)=tables.rela {
         if !unsafe {apply(base,&elf,entries)} {return false;}
     }
+    #[allow(clippy::collapsible_if)] // Verus has no let chains.
     if let Some(entries)=tables.relr {
         if !unsafe {apply_packed(base,&elf,entries)} {return false;}
     }

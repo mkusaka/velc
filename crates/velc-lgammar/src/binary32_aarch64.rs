@@ -129,10 +129,10 @@ fn sin_pi(x: S) -> S {
     })
 }
 
-enum Piece {
-    NearTwo,
-    NearMinimum,
-    NearOne,
+enum Near {
+    Two,
+    Minimum,
+    One,
 }
 
 fn kernel(x: S, sign_out: &mut i32) -> S {
@@ -156,6 +156,8 @@ fn kernel(x: S, sign_out: &mut i32) -> S {
         x = -x;
         let mut t = sin_pi(x);
         if t.0 == 0.0 {
+            // A pole: raises divide-by-zero.
+            #[allow(clippy::eq_op)]
             return ONE / (x - x);
         }
         if t.0 > 0.0 {
@@ -204,31 +206,31 @@ fn below_two(x: S, ix: u32) -> S {
         // lgamma(x) = lgamma(x+1) - log(x)
         let r = -ln(x);
         if ix >= 0x3f3b4a20 {
-            (r, ONE - x, Piece::NearTwo)
+            (r, ONE - x, Near::Two)
         } else if ix >= 0x3e6d3308 {
-            (r, x - (TC - ONE), Piece::NearMinimum)
+            (r, x - (TC - ONE), Near::Minimum)
         } else {
-            (r, x, Piece::NearOne)
+            (r, x, Near::One)
         }
     } else {
         let r = S(0.0);
         if ix >= 0x3fdda618 {
-            (r, S(2.0) - x, Piece::NearTwo)
+            (r, S(2.0) - x, Near::Two)
         } else if ix >= 0x3f9da620 {
-            (r, x - TC, Piece::NearMinimum)
+            (r, x - TC, Near::Minimum)
         } else {
-            (r, x - ONE, Piece::NearOne)
+            (r, x - ONE, Near::One)
         }
     };
     match piece {
-        Piece::NearTwo => {
+        Near::Two => {
             let z = y * y;
             let p1 = poly(z, [A[0], A[2], A[4], A[6], A[8], A[10]]);
             let p2 = z * poly(z, [A[1], A[3], A[5], A[7], A[9], A[11]]);
             let p = y * p1 + p2;
             r + (p - HALF * y)
         }
-        Piece::NearMinimum => {
+        Near::Minimum => {
             let z = y * y;
             let w = z * y;
             let p1 = poly(w, [T[0], T[3], T[6], T[9], T[12]]);
@@ -237,7 +239,7 @@ fn below_two(x: S, ix: u32) -> S {
             let p = z * p1 - (TT - w * (p2 + y * p3));
             r + (TF + p)
         }
-        Piece::NearOne => {
+        Near::One => {
             let p1 = y * poly(y, U);
             let p2 = ONE + y * poly(y, V);
             r + (S(-0.5) * y + p1 / p2)

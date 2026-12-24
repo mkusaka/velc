@@ -221,7 +221,7 @@ unsafe extern "C" fn bind_textdomain_codeset(_k: *const c_char, c: *const c_char
     c"UTF-8".as_ptr().cast_mut()
 }
 verus! {
-fn delivery_category(cat:i32)->(r:bool) ensures r==(0<=cat<=5) {0<=cat&&cat<=5}
+fn delivery_category(cat:i32)->(r:bool) ensures r==(0<=cat<=5) {(0..=5).contains(&cat)}
 /// The next, less specific locale name to try: first without the modifier,
 /// then without the territory, then without both.
 fn fallback_name(language:usize,name:usize,modifier:bool,has_modifier:bool)->(r:Option<(usize,bool)>)

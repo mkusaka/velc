@@ -83,7 +83,20 @@ fn last_errno(errno:i32,seen:bool)->(e:i32)
 fn raw(n: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
     let out;
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax") n=>out,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { out = crate::arch::syscall(crate::arch::Word::word(n), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), 0, 0) as _; }
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall",inlateout("rax") n=>out,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            out = crate::arch::syscall(
+                crate::arch::Word::word(n),
+                crate::arch::Word::word(a),
+                crate::arch::Word::word(b),
+                crate::arch::Word::word(c),
+                crate::arch::Word::word(d),
+                0,
+                0,
+            ) as _;
+        }
     }
     out
 }

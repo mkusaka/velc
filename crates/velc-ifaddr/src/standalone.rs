@@ -32,6 +32,7 @@ type Any = [u32; 9];
 
 verus! {
 /// Four-byte netlink alignment.
+#[allow(clippy::manual_div_ceil)]
 fn aligned(n: usize) -> (r: usize)
     requires n <= 0x1_0000,
     ensures r % 4 == 0, n <= r < n + 4,
@@ -188,7 +189,7 @@ struct Storage {
     index: u32,
     name: [u8; IFNAMSIZ + 1],
 }
-const _: () = assert!(size_of::<IfAddrs>() == 56 && size_of::<Storage>() % 8 == 0);
+const _: () = assert!(size_of::<IfAddrs>() == 56 && size_of::<Storage>().is_multiple_of(8));
 
 /// Write an address and return whether the family and length were usable.
 fn put_address(to: &mut Any, family: u8, data: &[u8], index: u32) -> bool {

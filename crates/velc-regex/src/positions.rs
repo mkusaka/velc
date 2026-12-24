@@ -43,7 +43,7 @@ impl EmptyPath {
             match ast.get(node)?.kind {
                 Kind::Literal(leaf) if leaf.min == TAG => {
                     let tag = leaf.max as u32;
-                    if !self.tags.iter().any(|&seen| seen == tag) {
+                    if !self.tags.contains(&tag) {
                         self.tags.push(tag)?;
                     }
                 }

@@ -69,7 +69,7 @@ fn micro_to_nano(usec: i64) -> (r: Option<i64>)
         r.is_some() == (0 <= usec < 1_000_000),
         r.is_some() ==> r.unwrap() as int == usec as int * 1000,
 {
-    if usec < 0 || usec >= 1_000_000 { None } else { Some(usec * 1000) }
+    if !(0..1_000_000).contains(&usec) { None } else { Some(usec * 1000) }
 }
 
 /// PTRACE_PEEK{TEXT,DATA,USER} (1..=3) return the word through memory.
@@ -77,7 +77,7 @@ fn micro_to_nano(usec: i64) -> (r: Option<i64>)
 fn peeks(request: i32) -> (r: bool)
     ensures r == (1 <= request <= 3),
 {
-    1 <= request && request <= 3
+    (1..=3).contains(&request)
 }
 }
 

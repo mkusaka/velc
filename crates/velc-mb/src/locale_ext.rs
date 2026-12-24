@@ -1,7 +1,7 @@
 //! Locale objects with an independent selector per native thread.
 #![cfg_attr(test, allow(dead_code))]
-use core::ffi::{CStr, c_char, c_void};
 use super::locale_map::{self, C_UTF8, CATEGORIES, Guard, Map};
+use core::ffi::{CStr, c_char, c_void};
 use core::ptr::{null, null_mut};
 use core::sync::atomic::{AtomicPtr, Ordering};
 use vstd::prelude::*;
@@ -57,7 +57,12 @@ fn current() -> *const Locale {
 fn selection(next: Option<*mut Locale>) -> *mut Locale {
     let tp: *mut u8;
     unsafe {
-        #[cfg(target_arch = "x86_64")] core::arch::asm!("mov {}, fs:[0]",out(reg)tp,options(nostack,readonly,preserves_flags)); #[cfg(target_arch = "aarch64")] { tp = crate::arch::thread_record(); }
+        #[cfg(target_arch = "x86_64")]
+        core::arch::asm!("mov {}, fs:[0]",out(reg)tp,options(nostack,readonly,preserves_flags));
+        #[cfg(target_arch = "aarch64")]
+        {
+            tp = crate::arch::thread_record();
+        }
         let slot = &*tp.add(168).cast::<AtomicPtr<Locale>>();
         match next {
             None => slot.load(Ordering::Relaxed),

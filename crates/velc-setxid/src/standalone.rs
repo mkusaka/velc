@@ -128,7 +128,7 @@ fn digit(value: i32, byte: u8) -> (r: Option<i32>)
             && value as int * 10 + byte as int - 48 <= i32::MAX as int),
         r.is_some() ==> r.unwrap() as int == value as int * 10 + byte as int - 48,
 {
-    if byte < 48 || byte > 57 || value < 0 { return None; }
+    if !(48..=57).contains(&byte) || value < 0 { return None; }
     let next = value as i64 * 10 + (byte as i64 - 48);
     if next > 0x7fff_ffff { None } else { Some(next as i32) }
 }

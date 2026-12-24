@@ -476,6 +476,8 @@ pub unsafe extern "C" fn statx(
             mask: checks::statx_mask(),
             blksize: st.blksize as u32,
             attributes: 0,
+            // The kernel type is wider on x86-64.
+            #[allow(clippy::unnecessary_cast)]
             nlink: st.nlink as u32,
             uid: st.uid,
             gid: st.gid,

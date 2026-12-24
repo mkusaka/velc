@@ -288,8 +288,9 @@ unsafe fn walk(b: *mut u8, at: usize, pat: *const u8, f: i32, cb: ErrFn, m: &mut
                         && (kind == 0 || kind == 10)
                         && stat(b, st.as_mut_ptr().cast()) == 0
                     {
-                        let mode =
-                            ptr::read_unaligned(st.as_ptr().cast::<u8>().add(STAT_MODE).cast::<u32>());
+                        let mode = ptr::read_unaligned(
+                            st.as_ptr().cast::<u8>().add(STAT_MODE).cast::<u32>(),
+                        );
                         kind = if mode & 0xf000 == 0x4000 { 4 } else { 8 }
                     }
                     if kind == 0 && lstat(b, st.as_mut_ptr().cast()) != 0 {

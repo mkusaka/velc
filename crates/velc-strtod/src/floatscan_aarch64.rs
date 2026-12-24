@@ -349,7 +349,7 @@ fn decfloat<S: Source>(
             break;
         }
         let sh = if rp > 9 + POINT { 9 } else { 1 };
-        e2 += sh as i32;
+        e2 += sh;
         let mut k = a;
         while k != z {
             let digit = x[k & MASK];
@@ -440,13 +440,7 @@ fn decfloat<S: Source>(
     y.scalbn(e2)
 }
 
-fn hexfloat<S: Source>(
-    f: &mut Reader<S>,
-    mut bits: i32,
-    emin: i32,
-    sign: i32,
-    pok: bool,
-) -> Q {
+fn hexfloat<S: Source>(f: &mut Reader<S>, mut bits: i32, emin: i32, sign: i32, pok: bool) -> Q {
     let mut x = 0u32;
     let mut y = Q::ZERO;
     let mut scale = Q::ONE;

@@ -95,10 +95,7 @@ fn wide_mul(a: u128, b: u128) -> (u128, u128) {
     let low = a0 * b0;
     let mid = a1 * b0 + (low >> 64);
     let mid2 = a0 * b1 + (mid & LOW);
-    (
-        a1 * b1 + (mid >> 64) + (mid2 >> 64),
-        mid2 << 64 | low & LOW,
-    )
+    (a1 * b1 + (mid >> 64) + (mid2 >> 64), mid2 << 64 | low & LOW)
 }
 
 /// Rounds `m * 2^(e - 127 - bias)`, whose top bit is bit 127 and whose bit 0
@@ -345,7 +342,11 @@ impl Q {
                     raise(INEXACT);
                 }
                 let whole = whole as i64;
-                return if negative { whole.wrapping_neg() } else { whole };
+                return if negative {
+                    whole.wrapping_neg()
+                } else {
+                    whole
+                };
             }
         }
         raise(INVALID);
@@ -537,6 +538,8 @@ impl Q {
         let mut ey = y.exp();
         let sign = x.se() & 0x8000;
         if y.is_zero() || y.is_nan() || ex == 0x7fff {
+            // Raises invalid unless an operand is a quiet NaN.
+            #[allow(clippy::eq_op)]
             return (x * y) / (x * y);
         }
         let (mut ux, mut uy) = (x.abs(), y.abs());
@@ -626,7 +629,11 @@ impl Mul for Q {
         let (hi, lo) = wide_mul(mx, my);
         let m = hi | u128::from(lo != 0);
         let shift = m.leading_zeros();
-        finish(negative, ex + ey - BIAS + 1 - shift as i32, m << (shift & 127))
+        finish(
+            negative,
+            ex + ey - BIAS + 1 - shift as i32,
+            m << (shift & 127),
+        )
     }
 }
 impl Div for Q {

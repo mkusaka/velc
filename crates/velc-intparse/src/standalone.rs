@@ -1,4 +1,6 @@
 #![no_std]
+// `c_char` is signed on one of the two architectures only.
+#![allow(clippy::unnecessary_cast)]
 #![deny(unsafe_op_in_unsafe_fn)]
 //! C integer conversion on Linux x86_64 LP64.
 use core::ffi::{c_char, c_int, c_long, c_longlong, c_ulong, c_ulonglong};

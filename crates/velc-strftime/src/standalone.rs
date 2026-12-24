@@ -1,4 +1,6 @@
 #![no_std]
+// `c_char` is signed on one of the two architectures only.
+#![allow(clippy::unnecessary_cast)]
 #![deny(unsafe_op_in_unsafe_fn)]
 use core::ffi::{CStr, c_char, c_long, c_void};
 use core::ptr::null;

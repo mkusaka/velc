@@ -638,6 +638,8 @@ fn find_file(name: &[u8]) -> Option<&'static [u8]> {
             }
             map_file(&[name])
         }
+        // `contains` would need the memchr of core, which is not linked.
+        #[allow(clippy::manual_contains)]
         _ if name.len() > 255 || name.iter().any(|&b| b == b'.') => None,
         _ => [
             b"/usr/share/zoneinfo/".as_slice(),

@@ -178,6 +178,8 @@ pub unsafe extern "C" fn getspnam_r(
         found.write(ptr::null_mut());
         CStr::from_ptr(name).to_bytes()
     };
+    // `contains` would need the memchr of core, which is not linked.
+    #[allow(clippy::manual_contains)]
     if matches!(name.first(), None | Some(b'.')) || name.iter().any(|b| *b == b'/') {
         return fail(EINVAL);
     }

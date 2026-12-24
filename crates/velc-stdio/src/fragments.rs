@@ -173,6 +173,8 @@ pub(super) fn hexadecimal(out: &mut Out<'_>, all: &[u8]) -> Result<(), i32> {
         .position(|b| matches!(b, b'p' | b'P'))
         .unwrap_or(all.len());
     let (number, tail) = all.split_at_checked(end).unwrap_or((all, b""));
+    // `contains` would need the memchr of core, which is not linked.
+    #[allow(clippy::manual_contains)]
     let used = if number.iter().any(|b| *b == b'.') {
         number.iter().rposition(|b| *b != b'0').map_or(0, |i| i + 1)
     } else {

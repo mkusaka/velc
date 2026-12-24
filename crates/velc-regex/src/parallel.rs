@@ -140,9 +140,8 @@ pub fn run(
                 rows.copy(from.row, spare);
                 stamp(rows.get_mut(spare), t.tags, &tnfa.tags, at.pos);
                 let mark = marks.get_mut(t.target as usize).ok_or(SPACE)?;
-                let accepted;
                 let path;
-                if mark.pos < at.pos {
+                let accepted = if mark.pos < at.pos {
                     *mark = Mark {
                         pos: at.pos,
                         path: reached,
@@ -151,16 +150,16 @@ pub fn run(
                     path.state = t.target;
                     reached += 1;
                     // A longer match counts if it does not begin later.
-                    accepted = end == -1
+                    end == -1
                         || matches!((rows.get(spare).first(), best.first()),
-                            (Some(new), Some(old)) if new <= old);
+                            (Some(new), Some(old)) if new <= old)
                 } else {
                     path = next.get_mut(mark.path as usize).ok_or(SPACE)?;
                     if !wins(rows.get(spare), rows.get(path.row), &tnfa.layout.maximize) {
                         continue;
                     }
-                    accepted = true;
-                }
+                    true
+                };
                 swap(&mut path.row, &mut spare);
                 if accepted && t.target == tnfa.accepting {
                     end = at.pos;

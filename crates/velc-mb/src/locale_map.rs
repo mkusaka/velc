@@ -85,7 +85,7 @@ spec fn acceptable(s:Seq<u8>)->bool {
 fn name_ok(s:&[u8])->(r:bool)
     ensures r==acceptable(s@)
 {
-    if s.len()>23 || (s.len()>0 && s[0]==46) {return false;}
+    if s.len()>23 || (!s.is_empty() && s[0]==46) {return false;}
     let mut i=0usize;
     while i<s.len()
         invariant i<=s.len(), forall|k:int| 0<=k<i ==> #[trigger] s@[k]!=47
@@ -97,6 +97,7 @@ fn name_ok(s:&[u8])->(r:bool)
     true
 }
 /// 1 = C or POSIX, 2 = C.UTF-8, 0 = any other name.
+#[allow(clippy::if_same_then_else)]
 fn builtin(s:&[u8])->(r:u8)
     ensures
         r==1 <==> (s@=~=seq![67u8] || s@=~=seq![80u8,79,83,73,88]),

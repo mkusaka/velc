@@ -27,7 +27,13 @@ def main():
     rows = sorted((x86[n], arm[n], n) for n in x86 if n in arm)
     out = [HEADER]
     out += [f"        {a} => {b}, // {n}\n" for a, b, n in rows if a != b]
-    same = [str(a) for a, b, _ in rows if a == b]
+    same = []
+    for a in sorted(a for a, b, _ in rows if a == b):
+        if same and same[-1][1] == a - 1:
+            same[-1][1] = a
+        else:
+            same.append([a, a])
+    same = [str(a) if a == b else f"{a}..={b}" for a, b in same]
     out += ["        " + "\n        | ".join(same) + " => op,\n"]
     out += ["        _ => usize::MAX,\n    }\n}\n"]
     sys.stdout.write("".join(out))

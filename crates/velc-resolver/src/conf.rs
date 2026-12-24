@@ -193,10 +193,7 @@ pub(crate) fn load() -> Result<Conf, i32> {
     };
     let mut buf = [0u8; 256];
     if let Some(mut lines) = Lines::open(c"/etc/resolv.conf").map_err(|()| EAI_SYSTEM)? {
-        loop {
-            let Some(line) = lines.next(&mut buf) else {
-                break;
-            };
+        while let Some(line) = lines.next(&mut buf) {
             if !line.contains_newline() && !lines.ended() {
                 // Ignore a truncated line rather than misread it.
                 lines.skip_line();

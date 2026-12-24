@@ -132,8 +132,21 @@ fn futex(a: &AtomicU32, op: usize, val: u32) {
 }
 fn futex_addr(a: *const u32, op: usize, val: u32) {
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")202usize=>_,in("rdi")a,
-        in("rsi")op,in("rdx")val as usize,in("r10")0usize,lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { let _ = crate::arch::syscall(crate::arch::Word::word(202usize), crate::arch::Word::word(a), crate::arch::Word::word(op), crate::arch::Word::word(val as usize), crate::arch::Word::word(0usize), 0, 0); }
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall",inlateout("rax")202usize=>_,in("rdi")a,
+        in("rsi")op,in("rdx")val as usize,in("r10")0usize,lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            let _ = crate::arch::syscall(
+                crate::arch::Word::word(202usize),
+                crate::arch::Word::word(a),
+                crate::arch::Word::word(op),
+                crate::arch::Word::word(val as usize),
+                crate::arch::Word::word(0usize),
+                0,
+                0,
+            );
+        }
     }
 }
 fn wait(a: &AtomicU32, v: u32) {

@@ -62,7 +62,12 @@ const _: () = {
 fn diagnostic() -> *mut ErrorState {
     let tp: *mut u8;
     unsafe {
-        #[cfg(target_arch = "x86_64")] core::arch::asm!("mov {}, fs:[0]",out(reg)tp,options(nostack,readonly,preserves_flags)); #[cfg(target_arch = "aarch64")] { tp = crate::arch::thread_record(); }
+        #[cfg(target_arch = "x86_64")]
+        core::arch::asm!("mov {}, fs:[0]",out(reg)tp,options(nostack,readonly,preserves_flags));
+        #[cfg(target_arch = "aarch64")]
+        {
+            tp = crate::arch::thread_record();
+        }
         tp.add(272).cast()
     }
 }

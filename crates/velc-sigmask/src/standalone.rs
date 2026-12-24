@@ -152,8 +152,21 @@ unsafe fn sys(num: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
     // SAFETY: Each wrapper supplies the syscall's calling contract and valid
     // buffer lengths. Syscalls may read or write memory; do not declare nomem.
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall", inlateout("rax") num => ret, in("rdi") a, in("rsi") b,
-             in("rdx") c, in("r10") d, lateout("rcx") _, lateout("r11") _, options(nostack)); #[cfg(target_arch = "aarch64")] { ret = crate::arch::syscall(crate::arch::Word::word(num), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), 0, 0) as _; }
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall", inlateout("rax") num => ret, in("rdi") a, in("rsi") b,
+             in("rdx") c, in("r10") d, lateout("rcx") _, lateout("r11") _, options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            ret = crate::arch::syscall(
+                crate::arch::Word::word(num),
+                crate::arch::Word::word(a),
+                crate::arch::Word::word(b),
+                crate::arch::Word::word(c),
+                crate::arch::Word::word(d),
+                0,
+                0,
+            ) as _;
+        }
     }
     ret
 }

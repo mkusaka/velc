@@ -36,9 +36,9 @@ fn value(ch: u8) -> (r: Option<u8>)
 {
     if ch == 46 { Some(0) }
     else if ch == 47 { Some(1) }
-    else if 65 <= ch && ch <= 90 { Some(ch - 63) }
-    else if 97 <= ch && ch <= 122 { Some(ch - 69) }
-    else if 48 <= ch && ch <= 57 { Some(ch + 6) }
+    else if (65..=90).contains(&ch) { Some(ch - 63) }
+    else if (97..=122).contains(&ch) { Some(ch - 69) }
+    else if (48..=57).contains(&ch) { Some(ch + 6) }
     else { None }
 }
 
@@ -49,7 +49,7 @@ fn cost(tens: u8, ones: u8) -> (r: Option<u32>)
         r.is_some() ==> r.unwrap() as int == (tens as int - 48) * 10 + ones as int - 48
             && r.unwrap() <= 19,
 {
-    if tens < 48 || tens > 49 || ones < 48 || ones > 57 { None }
+    if !(48..=49).contains(&tens) || !(48..=57).contains(&ones) { None }
     else { Some((tens - 48) as u32 * 10 + (ones - 48) as u32) }
 }
 }

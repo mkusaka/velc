@@ -3,11 +3,7 @@
 use super::{__environ, __errno_location, Strings, execve, execvp, linux_errno, raw};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
-use core::{
-    arch::global_asm,
-    ffi::c_char,
-    ptr,
-};
+use core::{arch::global_asm, ffi::c_char, ptr};
 use vstd::prelude::*;
 
 #[cfg(target_arch = "x86_64")]
@@ -157,7 +153,20 @@ unsafe fn arg(reg: Strings, spill: Strings, n: usize) -> *const c_char {
 fn region(bytes: usize) -> usize {
     let r;
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax") 9usize=>r,in("rdi") 0usize,in("rsi") bytes,in("rdx") 3usize,in("r10") 0x22usize,in("r8") usize::MAX,in("r9") 0usize,lateout("rcx") _,lateout("r11") _, options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(9usize), crate::arch::Word::word(0usize), crate::arch::Word::word(bytes), crate::arch::Word::word(3usize), crate::arch::Word::word(0x22usize), crate::arch::Word::word(usize::MAX), crate::arch::Word::word(0usize)) as _; }
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall",inlateout("rax") 9usize=>r,in("rdi") 0usize,in("rsi") bytes,in("rdx") 3usize,in("r10") 0x22usize,in("r8") usize::MAX,in("r9") 0usize,lateout("rcx") _,lateout("r11") _, options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            r = crate::arch::syscall(
+                crate::arch::Word::word(9usize),
+                crate::arch::Word::word(0usize),
+                crate::arch::Word::word(bytes),
+                crate::arch::Word::word(3usize),
+                crate::arch::Word::word(0x22usize),
+                crate::arch::Word::word(usize::MAX),
+                crate::arch::Word::word(0usize),
+            ) as _;
+        }
     }
     r
 }

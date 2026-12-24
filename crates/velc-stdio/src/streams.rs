@@ -658,15 +658,29 @@ pub unsafe extern "C" fn ungetc(c: i32, stream: *const c_void) -> i32 {
     let _locked = unsafe { locked(stream) };
     unsafe { __velc_raw_ungetc(c, stream) }
 }
-// The numeric items of the wide scanner read bytes below the orientation.
-core::arch::global_asm!(".hidden __velc_wscan_get, __velc_wscan_unget");
+// The scanners read bytes below the orientation.
+core::arch::global_asm!(".hidden __velc_wscan_start, __velc_wscan_get, __velc_wscan_unget");
+/// Prepare to read. Zero if the stream cannot, but not at its end.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_wscan_start(p: *const c_void) -> i32 {
+    let f = unsafe { file(p) };
+    if f.rpos.get().is_null() {
+        to_read(f);
+    }
+    i32::from(!f.rpos.get().is_null())
+}
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_wscan_get(p: *const c_void) -> i32 {
     get_byte(unsafe { file(p) })
 }
+/// Return the byte that was read last. Unlike ungetc this keeps the status.
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_wscan_unget(c: i32, p: *const c_void) -> i32 {
-    unsafe { __velc_raw_ungetc(c, p) }
+unsafe extern "C" fn __velc_wscan_unget(c: i32, p: *const c_void) {
+    let f = unsafe { file(p) };
+    let at = f.rpos.get().wrapping_sub(1);
+    // SAFETY: the byte came from here or, unbuffered, belongs to the reserve.
+    unsafe { at.write(c as u8) };
+    f.rpos.set(at);
 }
 
 unsafe extern "C" fn __velc_raw_getdelim(

@@ -175,7 +175,7 @@ unsafe fn growing(
 ) -> *mut Hostent {
     let mut size = 63;
     loop {
-        size += size + 1;
+        size = 2 * size + 1;
         // SAFETY: C callers serialize these non-reentrant functions.
         unsafe {
             free((*slot).cast());

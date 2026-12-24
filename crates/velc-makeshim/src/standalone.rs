@@ -79,7 +79,20 @@ pub unsafe extern "C" fn getloadavg(out: *mut f64, n: i32) -> i32 {
     let mut info = [0u64; 14];
     let mut rc = 99i64;
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")rc,in("rdi")info.as_mut_ptr(),lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { rc = crate::arch::syscall(crate::arch::Word::word(rc), crate::arch::Word::word(info.as_mut_ptr()), 0, 0, 0, 0, 0) as _; }
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall",inlateout("rax")rc,in("rdi")info.as_mut_ptr(),lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            rc = crate::arch::syscall(
+                crate::arch::Word::word(rc),
+                crate::arch::Word::word(info.as_mut_ptr()),
+                0,
+                0,
+                0,
+                0,
+                0,
+            ) as _;
+        }
     }
     if rc != 0 {
         unsafe { __errno_location().write(-rc as i32) };

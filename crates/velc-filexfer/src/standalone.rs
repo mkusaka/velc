@@ -81,8 +81,21 @@ fn call(op: Op, a: [u64; 6], posix: bool) -> i64 {
     let [p0, p1, p2, p3, p4, p5] = a;
     let mut r = number(op);
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")r,in("rdi")p0,in("rsi")p1,in("rdx")p2,in("r10")p3,
- in("r8")p4,in("r9")p5,lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(r), crate::arch::Word::word(p0), crate::arch::Word::word(p1), crate::arch::Word::word(p2), crate::arch::Word::word(p3), crate::arch::Word::word(p4), crate::arch::Word::word(p5)) as _; }
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall",inlateout("rax")r,in("rdi")p0,in("rsi")p1,in("rdx")p2,in("r10")p3,
+ in("r8")p4,in("r9")p5,lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            r = crate::arch::syscall(
+                crate::arch::Word::word(r),
+                crate::arch::Word::word(p0),
+                crate::arch::Word::word(p1),
+                crate::arch::Word::word(p2),
+                crate::arch::Word::word(p3),
+                crate::arch::Word::word(p4),
+                crate::arch::Word::word(p5),
+            ) as _;
+        }
     }
     let (v, e) = policy(r, posix);
     if e != 0 {

@@ -280,7 +280,9 @@ fn div_word(n: u128, divisor: core::num::NonZeroU64) -> u128 {
                 break;
             }
         }
-        let next = (top << 32).wrapping_add(digit).wrapping_sub(q.wrapping_mul(d));
+        let next = (top << 32)
+            .wrapping_add(digit)
+            .wrapping_sub(q.wrapping_mul(d));
         (q, next)
     };
     let low = whole as u64;

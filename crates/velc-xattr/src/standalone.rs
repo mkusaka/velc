@@ -2,9 +2,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
-use core::{
-    ffi::{c_char, c_void},
-};
+use core::ffi::{c_char, c_void};
 use vstd::prelude::*;
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
@@ -41,7 +39,20 @@ fn errno_word(r:usize)->(e:i32)
 fn invoke(op: Operation, at: Address, a: usize, b: usize, c: usize, d: usize, e: usize) -> isize {
     let mut r = number(op, at);
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")r,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,in("r8")e,lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(r), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), crate::arch::Word::word(e), 0) as _; }
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall",inlateout("rax")r,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,in("r8")e,lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            r = crate::arch::syscall(
+                crate::arch::Word::word(r),
+                crate::arch::Word::word(a),
+                crate::arch::Word::word(b),
+                crate::arch::Word::word(c),
+                crate::arch::Word::word(d),
+                crate::arch::Word::word(e),
+                0,
+            ) as _;
+        }
     }
     let err = errno_word(r);
     if err != 0 {

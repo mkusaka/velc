@@ -176,6 +176,8 @@ fn kernel_yn(n: i32, x: D) -> D {
         return x;
     }
     if bits >> 63 != 0 && magnitude != 0 {
+        // Raises invalid.
+        #[allow(clippy::eq_op)]
         return ZERO / ZERO;
     }
     if magnitude == f64::INFINITY.to_bits() {
