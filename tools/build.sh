@@ -82,7 +82,9 @@ for mode in "${modes[@]}"; do
     fi
     # Keep the freestanding interpreter out of the hosted primitive DSO.
     # Its local function bindings and checked data interposition, eager RELRO and 0 DT_NEEDED are mandatory.
-    ld -shared -e _dlstart -Bsymbolic-functions -z defs -z now -z relro -z text -z noexecstack \
+    # Names that Rust exports between its own objects are not part of the interface.
+    echo '{ local: _R*; _ZN*; };' >"$stage/private.map"
+    ld -shared -e _dlstart -Bsymbolic-functions -z defs --version-script="$stage/private.map" -z now -z relro -z text -z noexecstack \
        --hash-style=both --build-id=sha1 -Map="$stage/interpreter.map" \
        -o "$stage/libc.so" "$stage/entry.o" "$stage/loader.o" \
        --whole-archive "$stage/libvelc.a" --no-whole-archive
