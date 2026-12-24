@@ -67,6 +67,9 @@ functions) and `strtod` (conversion of decimal and hexadecimal text).
 `verification/mutants.py` holds wrong versions of proven functions that the
 verifier must reject.
 
+`tools/aarch64/proof_map.py` lists for every public function whether it is
+itself verified code, uses verified functions of its unit, or has no proof.
+
 [Every musl source file](porting/musl-map.tsv) is mapped to the units that
 define its public names; the file is made by `tools/aarch64/upstream_map.py`.
 
@@ -95,5 +98,8 @@ Chosen differences:
 
 - Some mathematical functions may differ from the exact value as musl does. The
   suites compare with musl, not with exact values, except for `fmal`.
+- A thread allocates the thread-local storage of a library opened by `dlopen`
+  when it first uses it. Without memory the process ends there; in musl the
+  `dlopen` or the creation of the thread fails instead.
 - `sys/kd.h`, `sys/vt.h` and `sys/soundcard.h` need kernel headers, as in musl.
 - Speed has not been brought to musl's level everywhere; see the benchmarks.
