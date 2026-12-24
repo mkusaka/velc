@@ -962,6 +962,7 @@ nearby-daz-parity: build
 
 .PHONY: floorceil-denormal-parity
 floorceil-denormal-parity: build
+	bash tests/flush-zero/check.sh target/velc
 	bash tests/floorceil-denormal/parity.sh target/velc
 	bash tests/floorceil-denormal/predicate-negative.sh .
 	bash tests/floorceil-denormal/raw-negative.sh . target/velc

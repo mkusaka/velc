@@ -4,8 +4,8 @@
 //! Native Rust binary32 scalar exponential and logarithm.
 #[cfg(target_arch = "aarch64")]
 use crate::arch::fp::{
-    add32 as addf, add64 as add, bits32 as float_bits, div32 as divf, mul32 as mulf, mul64 as mul,
-    narrow, sub32 as subf, sub64 as sub, together, widen,
+    add32 as addf, add64 as add, bits32 as float_bits, div32 as divf, hold, mul32 as mulf,
+    mul64 as mul, narrow, sub32 as subf, sub64 as sub, together, widen,
 };
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
@@ -242,6 +242,8 @@ pub extern "C" fn logf(x: f32) -> f32 {
     let normal = if log_usual(bits) {
         bits
     } else {
+        #[cfg(target_arch = "aarch64")]
+        let bits = hold(u64::from(bits)) as u32;
         match log_route(bits) {
             1 => return 0.0,
             2 => return divf(-1.0, 0.0),

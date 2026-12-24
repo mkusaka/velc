@@ -7,7 +7,6 @@
 mod table;
 #[cfg(target_arch = "aarch64")]
 use crate::arch::fp::{div64, fma64, mul64, sub64, together};
-#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
 verus! {
@@ -158,6 +157,10 @@ pub extern "C" fn log(x: f64) -> f64 {
         return (y + lo) + hi;
     }
     if !normal(ix) {
+        // Otherwise LLVM compares the number itself with zero, which is also
+        // true for subnormal numbers if the caller had them flushed.
+        // SAFETY: no instructions.
+        unsafe { asm!("/* {0} */", inout(reg) ix, options(pure, nomem, nostack, preserves_flags)) };
         match domain(ix) {
             1 => return pole(),
             2 => return x,

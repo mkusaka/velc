@@ -186,6 +186,17 @@ pub(crate) fn bits32(x: f32) -> u32 {
     x.to_bits()
 }
 
+/// Hides an integer made from a number. LLVM may otherwise compare the number
+/// itself with zero, which is also true for a subnormal one if FPCR.FZ is set.
+#[inline(always)]
+pub(crate) fn hold(mut bits: u64) -> u64 {
+    // SAFETY: An empty body that only passes a register through.
+    unsafe {
+        asm!("/* {x} */", x = inout(reg) bits, options(pure, nomem, nostack, preserves_flags));
+    }
+    bits
+}
+
 /// Keeps the computation of `x`, and therefore its FPSR flags, alive.
 #[inline(always)]
 pub(crate) fn force64(x: f64) {

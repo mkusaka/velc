@@ -6,7 +6,7 @@
 //! granted, provided that this notice is preserved.
 //! The source operation order is kept and nothing is contracted.
 use super::bessel0_band as band;
-use crate::arch::fp::{D, opaque64};
+use crate::arch::fp::{D, hold, opaque64};
 
 mod c {
     unsafe extern "C" {
@@ -483,7 +483,7 @@ fn kernel_j1(x: D) -> D {
 // Shared domain handling of y0 and y1.
 #[inline(always)]
 fn y_special(x: D) -> Option<D> {
-    let w = x.0.to_bits();
+    let w = hold(x.0.to_bits());
     if w << 1 == 0 {
         Some(D(-1.0) / D(0.0))
     } else if w >> 63 != 0 {

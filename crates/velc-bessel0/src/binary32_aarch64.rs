@@ -6,7 +6,7 @@
 //! granted, provided that this notice is preserved.
 //! The source operation order is kept and nothing is contracted.
 use super::bessel0_band32 as band;
-use crate::arch::fp::{D, S, narrow, opaque32, widen};
+use crate::arch::fp::{D, S, hold, narrow, opaque32, widen};
 
 unsafe extern "C" {
     fn sinf(x: f32) -> f32;
@@ -488,7 +488,7 @@ fn kernel_j1(x: S) -> S {
 // Shared domain handling of y0 and y1.
 #[inline(always)]
 fn y_special(x: S) -> Option<S> {
-    let w = x.0.to_bits();
+    let w = hold(u64::from(x.0.to_bits())) as u32;
     if w << 1 == 0 {
         Some(S(-1.0) / S(0.0))
     } else if w >> 31 != 0 {
