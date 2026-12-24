@@ -7,10 +7,12 @@ Results of the x86-64 build are never counted for this target.
 ## Build and check
 
 The host is AArch64 Linux with GCC, G++, binutils, Python 3.11 or later and
-Rust 1.100.1. Verus is release 0.2026.12.13.c2ee748 with Z3 4.16.0, built for
-AArch64; the build only needs its `libvstd.rlib`.
+Rust 1.100.1. Verus is release 0.2026.12.13.c2ee748 with Z3 4.16.0. It has no
+release for AArch64 Linux, so `verus.sh` builds the pinned source; a build of
+velc without proofs only needs its `libvstd.rlib`.
 
 ```sh
+VERUS=$(tools/aarch64/verus.sh DIR | tail -n 1)
 tools/aarch64/refs.sh REFS                  # pinned musl, libc-test and applications
 tools/aarch64/check.sh WORK REFS VERUS      # build, prove and compare everything
 tools/aarch64/check.sh WORK REFS VERUS build        # only WORK/objs and WORK/sdk

@@ -43,4 +43,29 @@ jobs:
       - name: Require full symbol parity on explicit release checks
         if: github.event_name == 'workflow_dispatch'
         run: make full-abi
-
+  linux-aarch64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    env:
+      WORK: ${{ github.workspace }}/../velc-aarch64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build the pinned Verus from source
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt
+          tools/aarch64/verus.sh "$WORK/verus" | tee verus.out
+          echo "VERUS=$(tail -n 1 verus.out)" >>"$GITHUB_ENV"
+          rm verus.out
+      - name: Fetch and build the pinned references
+        run: tools/aarch64/refs.sh "$WORK/refs"
+      - name: Build, prove and compare every suite with musl
+        run: tools/aarch64/check.sh "$WORK/run" "$WORK/refs" "$VERUS"
+      - name: Preserve logs and reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: velc-linux-aarch64
+          if-no-files-found: error
+          path: ${{ env.WORK }}/run/log/
