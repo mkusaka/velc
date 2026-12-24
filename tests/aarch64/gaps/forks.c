@@ -51,7 +51,7 @@ int main(void)
 		else for (; count < (int)N; count++) pthread_create(t + count, 0, hammer, (void *)(size_t)count);
 		struct timespec a, b; clock_gettime(CLOCK_MONOTONIC, &a); int rounds = 0;
 		for (; rounds < (k < N ? 300 : 600); rounds++) {
-			clock_gettime(CLOCK_MONOTONIC, &b); if (b.tv_sec - a.tv_sec > (k < N ? 2 : 8)) break;
+			clock_gettime(CLOCK_MONOTONIC, &b); if (b.tv_sec - a.tv_sec > (k < N ? 2 : 8) && rounds > 5) break;
 			pid_t pid = fork();
 			if (!pid) {
 				signal(SIGALRM, SIG_DFL); alarm(3);
