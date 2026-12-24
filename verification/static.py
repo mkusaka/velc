@@ -16,7 +16,7 @@ units = {
     "cryptsha512": (3, {"": "padding_plan schedule_slots", "legacy": "explicit_rounds"}),
     "protocol": (8, {"": "take same find_id find_name plan"}),
     "posixmq": (8, {"": "number name_skip word open_args io_args error result"}),
-    "makeshim": (2, {"":"index cap"}),
+    "makeshim": (4, {"":"index cap"}),
     "subopt": (6, {"":"first cursor prefix match_key"}),
     "inotify": (7, {"": "number word mask_bits err retry result"}),
     "memadvice": (8, {"": "number signed_word advise_kernel lock_route native_error policy remap_words"}),
@@ -34,8 +34,8 @@ units = {
     "ftw": (12, {"": "options route classify_error identity inspect_child child_budget in_mount layout next_level terminal_error visit_after"}),
     "xattr": (5, {"": "number int_word errno_word"}),
     "glob": (16, {"": "layout fits storage fm keep advance suffix descend pushed mark_name slot wordfree_end wordfree_step wordfree_reset wordfree_range"}),
-    "namedsem": (14, {"": "error flags mode_for initial span retry_publish retry_existing paired released shm_flags shm_result"}),
-    "iconv": (18, {"": "scalar utf8_start continuation second decode_utf8 encode_u8 first_byte word16 pair split_pair budget substituted ucs_scalar page_slot bom16 bom32"}),
+    "namedsem": (15, {"": "error flags mode_for initial span retry_publish retry_existing paired released shm_flags shm_result"}),
+    "iconv": (31, {"": "scalar utf8_start continuation second decode_utf8 encode_u8 first_byte word16 pair split_pair budget substituted ucs_scalar page_slot bom16 bom32"}),
     "random": (19, {"": "degree pack unpack seed_origin advance64 upper_word first_odd seed_image saved_header lcg31 ring_update payload_at"}),
     "ipc": (12, {"": "error sem_uses_arg sem_count shm_size message_type key_bits"}),
     "avl": (6, {"": "side depth balanced node_height local_rotation rotate_plan"}),
@@ -57,23 +57,23 @@ units = {
     "netdb": (35, {"": "probed narrowed count allocation_size addrinfo_slot next_slot copyable release_count family_size host_error_code", "service": "buffer fits swap port_next open_name_errno space at_token has_name", "hostent": "forward_width layout placements translate reverse_width reverse_layout reverse_name_fits numeric_name_end"}),
     "termios": (15, {"": "errno_from speed_get patch speed_set raw_flags attr_req pty_open_error digit name_copy child_message"}),
     "scale": (22, {"": "narrow plan classify80 packed sign80 copy_sign80 encode_scale80 prefix_bounds plan32 scale32_word quiet32 quiet64 quiet80"}),
-    "log": (6, {"": "domain near reduce"}),
+    "log": (7, {"": "domain near reduce"}),
     "pow80": (1, {"":"pow80_split"}),
     "besseln": (5, {"":"besseln_nm1 besseln_phase besselnf_tiny besselnf_sign"}),
     "bessel0": (5, {"":"bessel0_band bessel1_signed bessel0_band32 bessel1f_phase"}),
     "lgammal": (2, {"":"lgammal_tag"}),
     "lgammar": (1, {"":"lgammar_quadrant"}),
-    "gamma": (3, {"": "dispatch factorial_slot reduction_slot"}),
+    "gamma": (5, {"": "dispatch factorial_slot reduction_slot"}),
     "gamma80": (1, {"":"gamma80_degree"}),
     "pow": (15, {"": "split_mask log_slot exp_slot extreme sign parity log_window y_exception neg_odd exp_range"}),
     "atan": (12, {"": "classify_atan quadrant ratio_regime atan2_route", "atan32":"split32 angle_route quadrant flip"}),
-    "wctype": (16, {"": "route advance mid btow wtob bit shifted direction find", "case_strings": "fold_delta match_step more_same"}),
-    "wmem": (7, {"": "span first cmp uniform progressed"}),
+    "wctype": (28, {"": "route advance mid btow wtob bit shifted direction find", "case_strings": "fold_delta match_step more_same"}),
+    "wmem": (8, {"": "span first cmp uniform progressed"}),
     "tmpfile": (4, {"": "error remove_dir proc_retry close_owned"}),
     "regex": (21, {"bounds": "grown char_advance regex_range accum take_result_len gap child wins", "capture": "begin finish extent window at_boundary checked slot publish"}),
-    "strtod": (56, {"float_parse": "space digit limb append_split append_words divide_word_five divide_words_five tight_words divide_and_trim_five up exponent_digits zero_negative exception_policy split_round half_carry_policy guard_shape nearest_split cut_words observed lower prefix strict_exp strict_infinity scan_flags fifth_digit plain_end fast_start small_decimal scale_exact norm_int small_bits hex_early_underflow lexer_fraction_digit lexer_keep_digit lexer_drop_digit lexer_first_nonzero lexer_generic_keep", "float_parse::binary80": "sign_exp round_carry infinity80 hex_shape dec_shape pow5_word decimal_capacity compact_ok exponent80 fast_fields floor_dec80_admitted floor_dec80_image early_dec80_underflow masked_hex80_pc_word masked_dec80_underflow_pc_word", "float_parse::binary80::workspace": "cell_product origin midpoint", "float_parse::wide_source": "project unit wide_prefix wide_exp project_end"}),
+    "strtod": (231, {"float_parse": "space digit limb append_split append_words divide_word_five divide_words_five tight_words divide_and_trim_five up exponent_digits zero_negative exception_policy split_round half_carry_policy guard_shape nearest_split cut_words observed lower prefix strict_exp strict_infinity scan_flags fifth_digit plain_end fast_start small_decimal scale_exact norm_int small_bits hex_early_underflow lexer_fraction_digit lexer_keep_digit lexer_drop_digit lexer_first_nonzero lexer_generic_keep", "float_parse::binary80": "sign_exp round_carry infinity80 hex_shape dec_shape pow5_word decimal_capacity compact_ok exponent80 fast_fields floor_dec80_admitted floor_dec80_image early_dec80_underflow masked_hex80_pc_word masked_dec80_underflow_pc_word", "float_parse::binary80::workspace": "cell_product origin midpoint", "float_parse::wide_source": "project unit wide_prefix wide_exp project_end"}),
     "event": (8, {"":"decode legacy valid_size word_status ctl_id signed_word fd_signal_args fd_signal_options"}),
-    "accounts": (14, {"":"digit accum membership_count login_fits err group_room copy_room colon_at comma_at record_match next_colon after_colon iter_offset output_status member_separator shell_transition shell_line_extent shell_line_route","nscd":"length passwd_layout ordered"}),
+    "accounts": (29, {"":"digit accum membership_count login_fits err group_room copy_room colon_at comma_at record_match next_colon after_colon iter_offset output_status member_separator shell_transition shell_line_extent shell_line_route","nscd":"length passwd_layout ordered"}),
     "sqrt": (4, {"":"unchanged32 unchanged64"}),
     "trig32": (14, {"":"route split_large grow sincosf_div sincosf_quadrant sincosf_phase", "tanf":"odd_quadrant shortcut"}),
     "float32": (22, {"":"exp_scale exp_usual exp_route log_usual log_route log_split exp2f_class", "powf":"log_split_pow parity special pow_exponent scale_key"}),
@@ -92,7 +92,7 @@ units = {
     "scalb": (2, {"":"route limit"}),
     "significand": (1, {"":"residence_exp"}),
     "invhyper80": (3, {"":"asinh_route acosh_route atanh_route"}),
-    "hyper80": (3, {"":"sinh_route cosh_route tanh_route"}),
+    "hyper80": (4, {"":"sinh_route cosh_route tanh_route"}),
     "cpow": (3, {"":"kind box_inf drop_nan"}),
     "logb80": (5, {"":"top80 exponent80"}),
     "log80": (2, {"":"small_log1p"}),
@@ -109,7 +109,7 @@ units = {
     "fmod": (81, {"":"residue normalize64 normalize32 compute64 compute32 semantic64 semantic32 scaled_mod order_value"}),
     "strptime": (25, {"": "white decimal alpha fold whitespace lane range_width range_value read_range field_slot match_bytes signed_bits date_year marked_year zone_digits meridiem date_window project_end date_error complete_match"}),
     "strftime": (12, {"": "slot terminator next_used format_result classify width_digit width_step year_pad digit_step iso_week"}),
-    "procfd": (7, {"": "error priority path_result same width ascii_at proc_path"}),
+    "procfd": (14, {"": "error priority path_result same width ascii_at proc_path"}),
     "rng": (16, {"": "initial advance advance_r output output_r pack48 unpack48 advance48 positive48 signed48 seed_words48 ieee48"}),
     "identity": (5, {"": "number outcome read_number capability_number"}),
     "thread_meta": (33, {"nice": "need_base plan_priority denied", "": "error aligned_top stack_step name_admission trace_end tail_count affinity_tail affinity_errno_word detach_state decimal_window sched_number sched_word set_affinity_plan schedule_request schedule_query count_byte count_step cpu_count thread_cpu_clock"}),
@@ -122,10 +122,10 @@ units = {
     "process": (8, {"": "error pid_arg fork_result","atfork": "register_count expected step selector inverse_positions"}),
     "msg": (4, {"": "step cap_batch raw_error"}),
     "scan": (40, {"scanner": "gp_step space decode accum Sum::new Sum::push Sum::signed listed modifier radix fail observed width_digit admits decode_outcome alloc_initial alloc_extend alloc_extent", "scanner::text": "Set::contains Set::full Set::put Set::drop_blanks Set::name Set::all Set::parse", "scanner::real": "keep_digit exponent_step scale scale_text"}),
-    "mb": (44, {"multibyte::uchar": "pending_low split16 save_high join_low", "multibyte::locale_ext": "handle_kind may_release source masked route key kind info_slot", "multibyte::locale_map": "name_ok builtin part_length path_fits joined_next", "multibyte": "start continuation push scalar utf_width unit ascii_back feed utf_bytes tag length_tag pack unpack initial mode_width category_valid"}),
+    "mb": (42, {"multibyte::uchar": "pending_low split16 save_high join_low", "multibyte::locale_ext": "handle_kind may_release source masked route key kind info_slot", "multibyte::locale_map": "name_ok builtin part_length path_fits joined_next", "multibyte": "start continuation push scalar utf_width unit ascii_back feed utf_bytes tag length_tag pack unpack initial mode_width category_valid"}),
     "sigwait": (4, {"": "errno_code retry wait_result copy_signo"}),
     "execpath": (12, {"variadic":"lane plan assemble", "": "linux_errno legacy file_name_length prefix_budget candidate step last_errno"}),
-    "pattr": (59, {"": "stack_ok guard_ok field_ok clock_ok scope_result pack table_bytes table_offset default_stack modular_add modular_sub kernel_error normal_default default_parts default_word merge_defaults init_thread init_word initialized_image read_int_attr set_int_attr set_guard set_stack encode_word word_admit update_word decode_mutex_type decode_mutex_robust decode_mutex_protocol decode_mutex_shared decode_cond_clock decode_cond_shared decode_barrier_shared"}),
+    "pattr": (60, {"": "stack_ok guard_ok field_ok clock_ok scope_result pack table_bytes table_offset default_stack modular_add modular_sub kernel_error normal_default default_parts default_word merge_defaults init_thread init_word initialized_image read_int_attr set_int_attr set_guard set_stack encode_word word_admit update_word decode_mutex_type decode_mutex_robust decode_mutex_protocol decode_mutex_shared decode_cond_clock decode_cond_shared decode_barrier_shared"}),
     "dl": (6, {"": "publish consume close_status info_route symbol_route"}),
     "loader": (207, {
         "mapping": "ceil_page segment header_ok inspect install",
@@ -139,11 +139,11 @@ units = {
     }),
     "temp": (34, {"entropy": "gather", "checks": ("raw_errno allow_entropy window entropy_step template_span placeholders "
                               "letter name_letters replace open_flags retry")}),
-    "timezone": (54, {"tzif": ("capacity read_be r_guard byte block layout time_at event_kind kind "
+    "timezone": (58, {"tzif": ("capacity read_be r_guard byte block layout time_at event_kind kind "
                                   "validate_events upper_bound historical_wall_band"), "": ("wall_to_utc peek digit low32 next_digit number skip off alpha designation parse_rule parse rule_text "
                           "floor_pair month_start leap month_length compat_weekday target_month_day "
                           "rule_local selected year_of transition_year same_tz add_offset")}),
-    "jump": (6, {"": "mask_route direction __sigsetjmp_tail reentry_value longjmp"}),
+    "jump": (7, {"": "mask_route direction __sigsetjmp_tail reentry_value longjmp"}),
     "civil": (26, {"": ("floor_pair split_day clock_fields weekday month_parts weekday_index month_index "
                         "two_digits in_tm_year normalized_secs write_year epoch_day month_of_ordinal "
                         "date_at decompose encode_fields fits_int32 legacy_year legacy_month")}),
@@ -151,7 +151,7 @@ units = {
                                "proc_fd fd_exec_retry fd_exec_errno nano timeval_pair utime_pair time_plan flush_number")}),
     "vector": (26, {"checks": ("raw_errno i64_word count_word floor32 offset_words positional_write retry_old "
                                 "legacy_write_error dispatch2 normalize_select copy_timespec kernel_mask")}),
-    "pie": (20, {"": ("Window::from Window::covers headers map_at image ordinary table destination shift apply_packed "
+    "pie": (24, {"": ("Window::from Window::covers headers map_at image ordinary table destination shift apply_packed "
                       "relocate_value apply relro bootstrap")}),
     "env": (22, {"decisions": "name length matches inside keep retain allocation append_size vector_len first compact live replace_entry prepare_append"}),
     "sigmask": (24, {"": "__libc_current_sigrtmin __libc_current_sigrtmax empty_word app_signals status_signal mutable_signal signal_index insert remove contains public_word valid_how unite intersect is_empty status_code errno_code queue_head queue_word queue_args group_target"}),
@@ -168,7 +168,7 @@ units = {
         "wire_comp": "ascii_label text_marks pointer wire_marks label_equal matching extent wire_ref wire_image append_hint",
         "wire_records": "flags choose_index advance header_len record_start next_record following_index skip",
     }),
-    "dirfd": (47, {
+    "dirfd": (55, {
         "io": "break_query",
         "scan": "grow commit pop get_plan empty allocation reserve pending_slot push undo success_count selected finish_error",
         "lifecycle": ("initial descriptor position state discard refill advance take_close "
@@ -189,13 +189,13 @@ units = {
         "": ("required error_code next_index rotated_index mode selected reset_state short_position "
              "consume_cluster add_match option_class token_width prefix_kind long_match token_size"),
     }),
-    "linux": (41, {
+    "linux": (50, {
         "locks": "plan unlocked owner",
         "checks": ("error mmap_validate mremap_plan mmap_errno protect_pages fcntl_arg long_limit cwd_size "
                    "cwd_result extent symlink_step skip_slashes component_end parent_len leading_root "
                    "splice fcntl_plan ones8 affinity_count extra_conf memory_pages signal_stack legacy_conf sysinfo_plan prctl_words arch_prctl_words personality_words"),
     }),
-    "signal": (17, {
+    "signal": (27, {
         "": "supported_sig errno kernel_flags min_alt_stack userspace_flags stack_error mask_for_abort legacy_bit restart_edit mask_operation pause_word previous_hold",
     }),
     "stdio": (298, {
@@ -225,7 +225,7 @@ units = {
         "output_bounds": ("append nul_at decimal_step star_width width_padding int_padding "
                           "signed_magnitude effective_precision render_digits decimal_scan cstr_len io_count mode_scan raw_mode_flags read_line"),
     }),
-    "posix": (36, {"posix": "normalize_stat", "vdso": "get same gnu_count version find",
+    "posix": (40, {"posix": "normalize_stat", "vdso": "get same gnu_count version find",
         "checks": ("rename_plan same_directory raw_errno error_raw stat_route statx_legacy statx_device statx_mask sleep_route readlink_len readlink_result "
                    "micros nanos_from_micros normal_ns current_times valid_or_special subsecond remainder previous_alarm utc_result bounded_field materialize timex_route adjtime_plan adjtime_split"),
     }),
