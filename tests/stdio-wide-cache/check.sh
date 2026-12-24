@@ -26,21 +26,5 @@ if [[ -n "$prior" ]]; then
     grep -F "$prior/libvelc.a(stdio.o)" "$out/prior.map" >/dev/null
     cmp "$out/prior.out" "$out/candidate.out"
 fi
-python3 - "$out/candidate.out" "$out/pinned.out" <<'PY'
-import hashlib
-from pathlib import Path
-import sys
-
-v, m = (Path(f).read_bytes() for f in sys.argv[1:])
-assert hashlib.sha256(v).hexdigest() == "438583c701501f60db78ea33b56a68964fe49e82db1244562e45ad5d5d1781a3"
-assert hashlib.sha256(m).hexdigest() == "b341cf3e53b95dc470054d93e021dcd9f831f85b4ad41b058b4c77b09931c961"
-a, b = v.splitlines(), m.splitlines()
-assert len(a) == len(b) == 2496
-diffs = 0
-for x, y in zip(a,b):
-    x, y = x.split(), y.split()
-    assert len(x) == len(y) == 9 and x[:5] == y[:5] and x[6:] == y[6:]
-    diffs += x[5] != y[5]
-assert diffs == 74
-print("PASS native wide cache: 2496 guarded prior records, 74 retained pinned errno differences")
-PY
+cmp "$out/pinned.out" "$out/candidate.out"
+echo 'PASS native wide cache: 2496 guarded records equal to musl'

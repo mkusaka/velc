@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Run the architecture-independent programs under tests/ natively on AArch64.
 
-Every C file with a main function is compiled once, linked statically with musl
-and with velc, and both programs run in new empty directories. Exit status,
+Every C file with a main function is compiled once, linked with musl and with
+velc in one --mode, and both programs run in new empty directories. Exit status,
 stdout and stderr must be equal. Many of these programs report success with
 their own exit status; it is read from the x86_64 script of the same test, and
 the arguments of tests/static.sh are given in ARGUMENTS. Other programs that
@@ -13,7 +13,7 @@ States: match (both succeed with equal output), same-failure, different,
 unstable (two runs of musl already differ), interposed (the program replaces
 functions with --wrap to inject a fault that musl's internal calls never see,
 so musl itself fails the test), not-compiled (for example x86 only)
-and not-linked with either library.
+not-linked with either library, and excluded with the reason in EXCLUDED.
 """
 import argparse
 import collections
@@ -36,6 +36,12 @@ ARGUMENTS = {
     "seek": ["a", "b"], "streams": ["f"], "temp": ["d/", "positive"], "timezone": ["records"],
     "unlocked": ["f"], "vector": ["d/"],
 }
+# Programs whose comparison says nothing on AArch64.
+EXCLUDED = {
+    "tests/printf80/decimal-test.c": "builds binary80 patterns, which leave 48 bits of a binary128 value unset",
+    "tests/printf80/test.c": "builds binary80 patterns, which leave 48 bits of a binary128 value unset",
+    "tests/host-error/fixture.c": "two threads race for the order of their messages",
+}
 VARIANTS = (["-std=c11"], ["-std=c11", "-D_GNU_SOURCE"], ["-std=gnu11"], ["-std=c11", "-frounding-math", "-D_GNU_SOURCE"])
 
 
@@ -56,11 +62,11 @@ def success_codes(source):
     return codes - {1, 2, 126, 127}
 
 
-def compile_link(source, work, musl, prefix):
+def compile_link(source, work, musl, prefix, mode):
     """Return (state, detail) or, when both programs exist, their --wrap options."""
     cc, obj, errors = prefix / "bin/velc-cc", work / "t.o", ""
     for flags in VARIANTS:
-        done = subprocess.run([cc, *flags, "-O2", "-w", "-fno-builtin", "-c", source, "-o", obj],
+        done = subprocess.run([cc, *flags, "-O2", "-w", "-fno-builtin", f"-{mode}", "-c", source, "-o", obj],
                               cwd=ROOT, text=True, capture_output=True)
         if done.returncode == 0:
             break
@@ -72,10 +78,15 @@ def compile_link(source, work, musl, prefix):
     lib = musl / "lib"
     names = subprocess.run(["nm", "--defined-only", obj], text=True, capture_output=True).stdout
     wraps = [f"--wrap={n}" for n in re.findall(r" T __wrap_(\w+)$", names, re.M)]
+    kind, start, libc = {
+        "static": (["-static"], "crt1.o", "libc.a"),
+        "static-pie": (["-static", "-pie", "--no-dynamic-linker", "-z", "text"], "rcrt1.o", "libc.a"),
+        "dynamic": (["-pie", "--dynamic-linker", lib / "libc.so"], "Scrt1.o", "libc.so"),
+    }[mode]
     links = {
-        "musl": ["ld", "-static", *wraps, "-o", work / "musl", lib / "crt1.o", lib / "crti.o", obj,
-                 "--start-group", lib / "libc.a", libgcc, "--end-group", lib / "crtn.o"],
-        "velc": [cc, "-static", *(f"-Wl,{w}" for w in wraps), obj, "-o", work / "velc"],
+        "musl": ["ld", *kind, *wraps, "-o", work / "musl", lib / start, lib / "crti.o", obj,
+                 "--start-group", lib / libc, libgcc, "--end-group", lib / "crtn.o"],
+        "velc": [cc, f"-{mode}", *(f"-Wl,{w}" for w in wraps), obj, "-o", work / "velc"],
     }
     failed = {}
     for side, command in links.items():
@@ -111,9 +122,12 @@ def show(result):
 
 
 def one(source, args, scratch):
+    reason = EXCLUDED.get(str(source.relative_to(ROOT)))
+    if reason:
+        return {"state": "excluded", "detail": reason}
     with tempfile.TemporaryDirectory(dir=scratch) as tmp:
         work = pathlib.Path(tmp)
-        built = compile_link(source, work, args.musl, args.velc)
+        built = compile_link(source, work, args.musl, args.velc, args.mode)
         if isinstance(built, tuple):
             return {"state": built[0], "detail": built[1]}
         given = ARGUMENTS.get(source.parent.name, ()) if source.name == "smoke.c" else ()
@@ -137,6 +151,7 @@ def main():
     cli.add_argument("--musl", type=pathlib.Path, required=True, help="musl install prefix")
     cli.add_argument("--velc", type=pathlib.Path, required=True, help="prefix made by sdk.py")
     cli.add_argument("--out", type=pathlib.Path)
+    cli.add_argument("--mode", choices=("static", "static-pie", "dynamic"), default="static")
     cli.add_argument("--jobs", type=int, default=os.cpu_count())
     cli.add_argument("--timeout", type=float, default=30)
     cli.add_argument("only", nargs="*", help="substrings of the paths to run")

@@ -15,9 +15,7 @@ each provider, with no dynamic host C runtime. Anonymous guarded caller
 buffers, 9–15 bytes, use synthetic C and C.UTF-8 data with positions and
 errno captured for two-, three- and four-byte sequences, refill,
 pushback, invalid/truncated tails, and fgetws. All 2,496 candidate
-records match the qualified velc prior. The fixed musl reference
-has 74 existing errno-only differences on this expanded fixture;
-these are retained, not counted as matches. The optional prior target
+records must equal those of the fixed musl reference. The optional prior target
 runs the prior provider and compares its raw output byte for byte.
 
 Run `bash tests/stdio-wide-cache/negative.sh` to verify that replacing
