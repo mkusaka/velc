@@ -30,14 +30,7 @@ pub fn finish(start:Span,o:usize,n:usize)->(r:Option<Span>)
     if start.so<0||start.so as usize>o||o>n||o>isize::MAX as usize{return None;}
     Some(Span{so:start.so,eo:o as isize})
 }
-pub fn match_span(a:usize,b:usize,n:usize)->(r:Option<Span>)
-    ensures r.is_some()==(a<=b<=n&&b<=isize::MAX),
-        r.is_some() ==> valid(r.unwrap(),n)&&r.unwrap().so==a&&r.unwrap().eo==b,
-{
-    if a>b||b>n||b>isize::MAX as usize{return None;}
-    Some(Span{so:a as isize,eo:b as isize})
-}
-pub fn extent(s:Span,n:usize)->(r:Option<(usize,usize)>)
+fn extent(s:Span,n:usize)->(r:Option<(usize,usize)>)
     ensures r.is_some()==(0<=s.so<=s.eo<=n),
         r.is_some() ==> r.unwrap().0==s.so&&r.unwrap().1==s.eo&&r.unwrap().0<=r.unwrap().1<=n,
 {
