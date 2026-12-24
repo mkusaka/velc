@@ -56,11 +56,25 @@ def compile_one(item, out, verus):
     return unit, run.returncode, run.stderr
 
 
+def lint_one(item, out, verus):
+    """Clippy and rustfmt. No object is written."""
+    unit, source, crate, edition = item
+    command = ["clippy-driver", "--crate-name", crate, "--edition", edition, *FLAGS,
+               "--extern", f"vstd={verus}/libvstd.rlib", "-L", f"dependency={verus}",
+               "--emit=metadata", "-o", str(out / f"{unit}.rmeta"), source]
+    run = subprocess.run(command, cwd=ROOT, text=True, capture_output=True)
+    form = subprocess.run(["rustfmt", "--edition", edition, "--check", source], cwd=ROOT, text=True, capture_output=True)
+    log = run.stderr + ("error: not formatted\n" + form.stdout if form.returncode else "")
+    (out / f"{unit}.lint").write_text(log)
+    return unit, run.returncode or form.returncode, log
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=pathlib.Path, required=True)
     parser.add_argument("--verus", required=True, help="directory with libvstd.rlib")
     parser.add_argument("--jobs", type=int, default=6)
+    parser.add_argument("--lint", action="store_true", help="run Clippy and rustfmt instead")
     parser.add_argument("only", nargs="*")
     args = parser.parse_args()
     if platform.machine() != "aarch64" or platform.system() != "Linux":
@@ -70,12 +84,16 @@ def main():
     failed = {}
     with futures.ThreadPoolExecutor(args.jobs) as pool:
         for unit, code, log in pool.map(
-                lambda u: compile_one(u, args.out, args.verus), selected):
+                lambda u: (lint_one if args.lint else compile_one)(u, args.out, args.verus), selected):
             if code:
-                (args.out / f"{unit}.o").unlink(missing_ok=True)
+                if not args.lint:
+                    (args.out / f"{unit}.o").unlink(missing_ok=True)
                 errors = [l for l in log.splitlines() if "error" in l]
                 failed[unit] = len(errors)
                 print(f"FAIL {unit}: {len(errors)}: {errors[0] if errors else log[:200]}")
+    if args.lint:
+        print(f"clean {len(selected) - len(failed)}/{len(selected)}")
+        return bool(failed)
     built = [u[0] for u in selected if u[0] not in failed]
     (args.out / "build.json").write_text(json.dumps(
         {"built": built, "failed": failed,

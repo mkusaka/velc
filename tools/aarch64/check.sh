@@ -46,6 +46,7 @@ for group; do
     case $group in
     build)
         suite build python3 tools/aarch64/build.py --out "$work/objs" --verus "$verus" --jobs "$jobs"
+        suite lint python3 tools/aarch64/build.py --lint --out "$work/lint" --verus "$verus" --jobs "$jobs"
         suite sdk python3 tools/aarch64/sdk.py --objects "$work/objs" --prefix "$work/sdk"
         [[ ! -e $log/build.failed && ! -e $log/sdk.failed ]] || exit 1
         sha256sum "$lib/libc.a" "$lib/libc.so" ;;

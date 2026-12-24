@@ -183,6 +183,8 @@ unsafe extern "C" fn __velc_fini_optional() {
         unlock();
         let mut p = STATE.fini_head;
         while !p.is_null() {
+            // Another thread changes it during the wait.
+            #[allow(clippy::while_immutable_condition)]
             while (*p).visitor != 0 && (*p).visitor != me {
                 pthread_cond_wait(&raw mut DONE, &raw mut CALLS);
             }

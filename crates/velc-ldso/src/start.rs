@@ -352,7 +352,8 @@ unsafe fn command(
 /// The vDSO is listed and can be searched by handle, but never globally.
 unsafe fn kernel_object(base: usize, no_deps: *mut *mut Dso) {
     unsafe {
-        let d = &mut *&raw mut VDSO;
+        let d = &raw mut VDSO;
+        let d = &mut *d;
         let e = &*ptr::with_exposed_provenance::<Ehdr>(base);
         d.phdr = ptr::with_exposed_provenance(base.wrapping_add(e.phoff));
         d.phnum = e.phnum as usize;

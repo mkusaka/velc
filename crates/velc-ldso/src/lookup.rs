@@ -82,7 +82,9 @@ unsafe fn by_gnu(d: &Dso, h: u32, name: *const c_char) -> *const Sym {
         let (n, first, words, shift) =
             (g.read(), g.add(1).read(), g.add(2).read(), g.add(3).read());
         let bloom = g.add(4).cast::<u64>();
-        let word = bloom.add((h / 64 & words.wrapping_sub(1)) as usize).read();
+        let word = bloom
+            .add(((h / 64) & words.wrapping_sub(1)) as usize)
+            .read();
         if word >> (h & 63) & word >> (h.wrapping_shr(shift) & 63) & 1 == 0 {
             return ptr::null();
         }
@@ -203,13 +205,13 @@ pub(crate) unsafe fn legacy64(name: *const c_char, libc: *mut Dso) -> Definition
             return Definition::NONE;
         }
         let stem = n - 2;
-        if name.add(stem).read() as u8 != b'6' || name.add(stem + 1).read() as u8 != b'4' {
+        if name.add(stem).read() != b'6' || name.add(stem + 1).read() != b'4' {
             return Definition::NONE;
         }
         let mut entry = NAMES.as_ptr();
         while entry.read() != 0 {
             let mut i = 0;
-            while i < stem && entry.add(i).read() == name.add(i).read() as u8 {
+            while i < stem && entry.add(i).read() == name.add(i).read() {
                 i += 1;
             }
             // A mismatch leaves the terminator check to the plain skip below.

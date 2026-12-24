@@ -512,6 +512,8 @@ pub(crate) unsafe fn library(name: *const c_char, needed_by: *mut Dso) -> *mut D
             }
             return libc();
         }
+        // The library's search for a byte would need its panic handler.
+        #[allow(clippy::manual_contains)]
         let explicit = bytes.iter().any(|&c| c == b'/');
         let mut buf = [0u8; 2 * NAME_MAX + 2];
         let (fd, path) = if explicit {
