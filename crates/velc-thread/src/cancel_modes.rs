@@ -313,22 +313,22 @@ unsafe extern "C" fn pthread_setcanceltype(request: i32, old: *mut i32) -> i32 {
 }
 
 /// Runs `wait` with cancellation reported as ECANCELED instead of acted on,
-/// so that `undo` can restore shared state before the thread goes away.
+/// so that `undo` can restore shared state before the thread goes away. A
+/// caller that is not enabled, even one that is masked, waits undisturbed.
 pub(super) fn masked(wait: impl FnOnce() -> i32, undo: impl FnOnce()) -> i32 {
     let state = unsafe { &*self_state() };
-    let enabled = state.disable.load(Ordering::Relaxed) == 0;
-    if enabled {
-        state.disable.store(2, Ordering::Relaxed);
-    }
+    let before = state.disable.load(Ordering::Relaxed);
+    let enabled = before == 0;
+    state
+        .disable
+        .store(if enabled { 2 } else { 1 }, Ordering::Relaxed);
     let result = wait();
     if result != 0 {
         undo();
     }
-    if enabled {
-        state.disable.store(0, Ordering::Relaxed);
-        if result == 125 {
-            __velc_cancel_checkpoint();
-        }
+    state.disable.store(before, Ordering::Relaxed);
+    if enabled && result == 125 {
+        __velc_cancel_checkpoint();
     }
     result
 }

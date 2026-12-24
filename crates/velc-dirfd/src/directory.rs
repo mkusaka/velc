@@ -1,19 +1,19 @@
 use crate::checks::{self, Cursor, Fetch};
-use crate::io::{__errno_location, AT_FDCWD, errno, raw, ret, stat_mode};
+use crate::io::{__errno_location, errno, raw, ret, stat_mode};
 use crate::lifecycle::{self as state, DirMeta, Position};
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 
 // O_CLOEXEC | O_DIRECTORY | O_LARGEFILE
 #[cfg(target_arch = "x86_64")]
-const OPEN_FLAGS: usize = 0x98000;
+const OPEN_FLAGS: c_int = 0x98000;
 #[cfg(target_arch = "aarch64")]
-const OPEN_FLAGS: usize = 0xa4000;
+const OPEN_FLAGS: c_int = 0xa4000;
 
 unsafe extern "C" {
     fn calloc(items: usize, count: usize) -> *mut c_void;
     fn free(p: *mut c_void);
-    #[cfg_attr(not(test), link_name = "__velc_close_plain")]
+    fn open(path: *const c_char, flags: c_int, ...) -> c_int;
     fn close(fd: c_int) -> c_int;
     fn fstat(fd: c_int, output: *mut c_void) -> c_int;
     fn lseek(fd: c_int, offset: i64, whence: c_int) -> i64;
@@ -64,14 +64,14 @@ fn new_dir(fd: c_int) -> *mut Dir {
 /// belongs to the caller and must be closed exactly once.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn opendir(path: *const c_char) -> *mut Dir {
-    let fd = raw(257, AT_FDCWD, path as usize, OPEN_FLAGS, 0);
-    if checks::raw_errno(fd) != 0 {
-        let _ = ret(fd);
+    // A cancellation point, like the close in closedir.
+    let fd = unsafe { open(path, OPEN_FLAGS) };
+    if fd < 0 {
         return ptr::null_mut();
     }
-    let p = new_dir(fd as c_int);
+    let p = new_dir(fd);
     if p.is_null() {
-        let _ = raw(3, fd, 0, 0, 0);
+        let _ = raw(3, fd as usize, 0, 0, 0);
     }
     p
 }

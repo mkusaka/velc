@@ -8,17 +8,12 @@ use core::{
 };
 use vstd::prelude::*;
 type File = *mut c_void;
-// O_TMPFILE | O_RDWR
-#[cfg(target_arch = "x86_64")]
-const TMPFILE_FLAGS: i32 = 0x410002;
-#[cfg(target_arch = "aarch64")]
-const TMPFILE_FLAGS: i32 = 0x404002;
+const RDWR_CREAT_EXCL: usize = 0xc2;
+const ATTEMPTS: usize = 100;
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
     fn open(p: *const c_char, flags: i32, ...) -> i32;
-    fn mkstemp(p: *mut c_char) -> i32;
-    fn unlink(p: *const c_char) -> i32;
-    fn close(fd: i32) -> i32;
+    fn __velc_temp_letters(name: *mut u8);
     fn __procfdname(buf: *mut c_char, fd: u32);
     fn fdopen(fd: i32, mode: *const c_char) -> File;
 }
@@ -26,9 +21,6 @@ verus! {
 fn error(raw:usize)->(e:i32)
  ensures if raw>=usize::MAX-4094 {1<=e<=4095 && raw as int+e as int==usize::MAX as int+1}else{e==0}
 {if raw>=usize::MAX-4094 {(usize::MAX-raw+1) as i32}else{0}}
-fn try_named(e:i32)->(b:bool)
- ensures b==(e==2 || e==13 || e==21 || e==22 || e==38 || e==95)
-{matches!(e,2|13|21|22|38|95)}
 fn remove_dir(e:i32)->(r:bool)
  ensures r==(e==21)
 {e==21}
@@ -59,9 +51,6 @@ fn raw(n: usize, a: usize, b: usize, c: usize) -> usize {
     }
     r
 }
-fn errno() -> i32 {
-    unsafe { __errno_location().read() }
-}
 fn set_error(e: i32) {
     unsafe { __errno_location().write(e) }
 }
@@ -74,35 +63,27 @@ fn ret(r: usize) -> i32 {
         -1
     }
 }
-fn abandon(fd: i32) {
-    let saved = errno();
-    unsafe { close(fd) };
-    set_error(saved);
-}
+/// Not a cancellation point: the direct calls keep the new file from being
+/// left behind. Every failure is retried, like in musl.
 #[unsafe(no_mangle)]
 pub extern "C" fn tmpfile() -> File {
-    let saved = errno();
-    let mut fd = unsafe { open(c"/tmp".as_ptr(), TMPFILE_FLAGS, 0o600u32) };
-    if fd < 0 {
-        if !try_named(errno()) {
-            return ptr::null_mut();
-        }
-        let mut template = *b"/tmp/tmpfile_XXXXXX\0";
-        fd = unsafe { mkstemp(template.as_mut_ptr().cast()) };
+    let mut name = *b"/tmp/tmpfile_XXXXXX\0";
+    for _ in 0..ATTEMPTS {
+        // SAFETY: the six bytes before the terminator.
+        unsafe { __velc_temp_letters(name.as_mut_ptr().add(13)) };
+        let fd = ret(raw(2, name.as_ptr() as usize, RDWR_CREAT_EXCL, 0o600));
         if fd < 0 {
-            return ptr::null_mut();
+            continue;
         }
-        if unsafe { unlink(template.as_ptr().cast()) } < 0 {
-            abandon(fd);
-            return ptr::null_mut();
+        let _ = raw(87, name.as_ptr() as usize, 0, 0);
+        // SAFETY: an owned descriptor and a constant mode.
+        let stream = unsafe { fdopen(fd, c"w+".as_ptr()) };
+        if close_owned(!stream.is_null()) {
+            let _ = raw(3, fd as usize, 0, 0);
         }
+        return stream;
     }
-    set_error(saved);
-    let stream = unsafe { fdopen(fd, c"w+".as_ptr()) };
-    if close_owned(!stream.is_null()) {
-        abandon(fd);
-    }
-    stream
+    ptr::null_mut()
 }
 #[unsafe(no_mangle)]
 /// # Safety

@@ -35,6 +35,8 @@ const _: () = assert!(
         && size_of::<Winsize>() == 8
 );
 unsafe extern "C" {
+    #[link_name = "open"]
+    fn open_point(path: *const c_char, flags: i32, ...) -> i32;
     fn __errno_location() -> *mut i32;
     fn __velc_syscall_cp(
         op: usize,
@@ -256,12 +258,13 @@ pub extern "C" fn tcsetpgrp(fd: i32, p: i32) -> i32 {
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn posix_openpt(flags: i32) -> i32 {
-    let r = open(c"/dev/ptmx".as_ptr(), flags);
-    let e = errno_from(r);
-    if e == 0 {
-        r as i32
+    // A cancellation point, like the first open in openpty.
+    // SAFETY: a constant path and no O_CREAT mode to read.
+    let r = unsafe { open_point(c"/dev/ptmx".as_ptr(), flags) };
+    if r < 0 {
+        fail(pty_open_error(errno()))
     } else {
-        fail(pty_open_error(e))
+        r
     }
 }
 #[unsafe(no_mangle)]
@@ -337,7 +340,8 @@ pub unsafe extern "C" fn openpty(
     t: *const Termios,
     w: *const Winsize,
 ) -> i32 {
-    let m = ret(open(c"/dev/ptmx".as_ptr(), 0x102));
+    // SAFETY: a constant path.
+    let m = unsafe { open_point(c"/dev/ptmx".as_ptr(), 0x102) };
     if m < 0 {
         return -1;
     }
@@ -383,11 +387,9 @@ pub extern "C" fn login_tty(fd: i32) -> i32 {
     if ret(ioc(fd, 0x540e, 0)) < 0 {
         return -1;
     }
+    // Like musl, ignore a failure but leave its errno.
     for d in 0..3 {
-        let r = ret(raw(33, fd as usize, d, 0, 0));
-        if r < 0 {
-            return r;
-        }
+        let _ = ret(raw(33, fd as usize, d, 0, 0));
     }
     if fd > 2 {
         close(fd);

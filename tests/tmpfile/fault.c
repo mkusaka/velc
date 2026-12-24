@@ -1,50 +1,62 @@
+/* Failures and the visible properties of tmpfile. The same object must print
+ * the same lines with every library. */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
-#include <stdarg.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <unistd.h>
-static int case_id;
-static int seen_fd=-1;
-static char file[18];
-int __real_open(const char *,int,...);
-int __real_mkstemp(char *);
-int __real_unlink(const char *);
-FILE *__real_fdopen(int,const char *);
-int __wrap_open(const char *p,int f,...) {
- (void)p;
- if ((f&O_TMPFILE)!=O_TMPFILE) {
-  if(f&O_CREAT){va_list ap;va_start(ap,f);unsigned mode=va_arg(ap,unsigned);va_end(ap);return __real_open(p,f,mode);}
-  return __real_open(p,f);
- }
- errno=case_id==4?EMFILE:EOPNOTSUPP;
- return -1;
+
+static void describe(FILE *f)
+{
+	char link[64], path[128] = "";
+	struct stat st;
+	int fd = fileno(f);
+	snprintf(link, sizeof link, "/proc/self/fd/%d", fd);
+	ssize_t n = readlink(link, path, sizeof path - 1);
+	fstat(fd, &st);
+	/* The six variable letters are not part of the comparison. */
+	printf("name %.13s length %zd end %s\n", path, n, n > 10 ? path + n - 10 : "");
+	printf("mode %o links %lu size %ld flags %x cloexec %d\n", st.st_mode,
+	       (unsigned long)st.st_nlink, (long)st.st_size, fcntl(fd, F_GETFL),
+	       fcntl(fd, F_GETFD));
 }
-int __wrap_mkstemp(char *p) {
- strcpy(p,"owned-file_XXXXXX");
- seen_fd=__real_mkstemp(p);
- strcpy(file,p);
- return seen_fd;
-}
-int __wrap_unlink(const char *p) {
- if(case_id==3){errno=EACCES;return -1;}
- return __real_unlink(p);
-}
-FILE *__wrap_fdopen(int d,const char *m) {
- if(case_id==2){errno=ENOMEM;return 0;}
- return __real_fdopen(d,m);
-}
-int main(void) {
- case_id=1;FILE *p=tmpfile();
- if(!p || seen_fd<0 || access(file,F_OK)!=-1 || errno!=ENOENT || fclose(p)) return 101;
- case_id=2;
- if(tmpfile() || errno!=ENOMEM || fcntl(seen_fd,F_GETFD)!=-1 || errno!=EBADF || access(file,F_OK)!=-1) return 102;
- case_id=3;
- if(tmpfile() || errno!=EACCES || fcntl(seen_fd,F_GETFD)!=-1 || errno!=EBADF || __real_unlink(file)!=0) return 103;
- case_id=4;seen_fd=-1;
- if(tmpfile() || errno!=EMFILE || seen_fd!=-1) return 104;
- return 52;
+
+int main(void)
+{
+	struct rlimit old, low;
+	umask(022);
+	errno = 71;
+	FILE *f = tmpfile();
+	printf("made %d errno %d\n", !!f, errno);
+	if (!f)
+		return 1;
+	describe(f);
+	printf("write %d\n", fputs("text", f));
+	rewind(f);
+	printf("read %c close %d\n", fgetc(f), fclose(f));
+
+	umask(0777);
+	f = tmpfile();
+	if (f) {
+		describe(f);
+		fclose(f);
+	}
+	umask(022);
+
+	getrlimit(RLIMIT_NOFILE, &old);
+	low = old;
+	low.rlim_cur = 3;
+	for (int i = 3; i < 64; i++)
+		close(i);
+	setrlimit(RLIMIT_NOFILE, &low);
+	errno = 71;
+	f = tmpfile();
+	printf("no descriptor: made %d errno %d\n", !!f, errno);
+	setrlimit(RLIMIT_NOFILE, &old);
+	f = tmpfile();
+	printf("again: made %d\n", !!f);
+	return f ? fclose(f) : 1;
 }

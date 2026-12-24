@@ -61,6 +61,16 @@ fn fill(name: &mut [u8]) {
     }
 }
 
+/// Fills the six variable characters of another unit's temporary name.
+/// # Safety
+/// `name` is writable for six bytes.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_temp_letters(name: *mut u8) {
+    // SAFETY: the caller's contract.
+    fill(unsafe { core::slice::from_raw_parts_mut(name, 6) });
+}
+core::arch::global_asm!(".hidden __velc_temp_letters");
+
 /// `path` is terminated. Only a definite ENOENT makes the name usable.
 fn absent(path: &[u8]) -> bool {
     let mut one = 0u8;

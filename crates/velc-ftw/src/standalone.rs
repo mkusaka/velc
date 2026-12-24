@@ -70,6 +70,7 @@ enum Callback {
 }
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
+    fn pthread_setcancelstate(state: i32, old: *mut i32) -> i32;
     fn stat(p: *const u8, s: *mut Stat) -> i32;
     fn lstat(p: *const u8, s: *mut Stat) -> i32;
     fn dirfd(d: *mut c_void) -> i32;
@@ -484,7 +485,15 @@ fn walk(raw: *const c_char, cb: Callback, n: i32, flags: i32) -> Result<i32, i32
     seterr(e);
     result
 }
-fn finish(r: Result<i32, i32>) -> i32 {
+fn finish(run: impl FnOnce() -> Result<i32, i32>) -> i32 {
+    // The walk holds descriptors, so it is no cancellation point. The callback
+    // runs with cancellation disabled too.
+    let mut state = 0;
+    // SAFETY: a live local word.
+    unsafe { pthread_setcancelstate(1, &raw mut state) };
+    let r = run();
+    // SAFETY: the state that the call above returned.
+    unsafe { pthread_setcancelstate(state, ptr::null_mut()) };
     match r {
         Ok(v) => v,
         Err(e) => {
@@ -498,7 +507,7 @@ fn finish(r: Result<i32, i32>) -> i32 {
 /// does not unwind. It must not retain or mutate the supplied pointers.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ftw(p: *const c_char, f: Plain, n: i32) -> i32 {
-    finish(walk(p, Callback::Plain(f), n, 0))
+    finish(|| walk(p, Callback::Plain(f), n, 0))
 }
 /// # Safety
 /// The path is a readable C string, callback obeys C ABI and does not unwind
@@ -506,5 +515,5 @@ pub unsafe extern "C" fn ftw(p: *const c_char, f: Plain, n: i32) -> i32 {
 /// of FTW_CHDIR against all other cwd-dependent threads/calls.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn nftw(p: *const c_char, f: Extended, n: i32, flags: i32) -> i32 {
-    finish(walk(p, Callback::Extended(f), n, flags))
+    finish(|| walk(p, Callback::Extended(f), n, flags))
 }

@@ -62,6 +62,7 @@ const _: () = assert!(
 );
 
 unsafe extern "C" {
+    fn clock_gettime(clock: i32, now: *mut Timespec) -> i32;
     fn __pthread_testcancel();
     fn __pthread_setcancelstate(state: i32, old: *mut i32) -> i32;
     fn __velc_syscall_cp(
@@ -183,6 +184,11 @@ fn timespec_error(sec:i64,ns:i64)->(e:i32)
  ensures e==if ns<0 || ns>=1000000000 {22i32}else if sec<0 {110i32}else{0i32}
 {if ns<0 || ns>=1000000000 {22}else if sec<0 {110}else{0}}
 
+#[inline(always)]
+fn passed(sec:i64,ns:i64,now:i64,now_ns:i64)->(r:bool)
+ ensures r==(sec<now || sec==now && ns<now_ns)
+{sec<now || sec==now && ns<now_ns}
+
 // Existing checked mutex ownership has precedence over an invalid deadline.
 // An absent or expired but well-formed absolute time is eligible for the
 // entry checkpoint. The deadline is not read on the bad-owner branch.
@@ -282,6 +288,15 @@ fn wait_word(a: &AtomicU32, val: u32, ts: *const Timespec, clock: u32, shared: b
 }
 /// The same wait as a cancellation point.
 fn wait_point(a: &AtomicU32, val: u32, ts: *const Timespec, clock: u32, shared: bool) -> i32 {
+    // A deadline that has passed comes before a pending request.
+    if !ts.is_null() {
+        let mut now = Timespec { sec: 0, ns: 0 };
+        // SAFETY: a live deadline and a live output.
+        let (end, failed) = unsafe { (&*ts, clock_gettime(clock as i32, &raw mut now)) };
+        if failed == 0 && passed(end.sec, end.ns, now.sec, now.ns) {
+            return 110;
+        }
+    }
     // SAFETY: a futex wait on a live word with an optional live deadline.
     let point = |n, a, b, c, d, e, f| unsafe { __velc_syscall_cp(n, a, b, c, d, e, f) };
     wait_with(point, a, val, ts, clock, shared)

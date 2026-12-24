@@ -46,6 +46,7 @@ TESTS = {
     "ifaddr": [*NS, *NET],
     "resolver": None,
     "cancel": [*NS, *ETC],
+    "points": [*NS, *ETC],
     "forks": [],
     "addrinfo": None,
     "accounts": [*NS, *RUN],

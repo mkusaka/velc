@@ -245,12 +245,16 @@ for module in alloc stdio intparse streams posix linux sync getopt dirfd ctype s
             bash tests/getresid/check.sh "$core" "$MUSL_PREFIX"
             echo 'PASS identity wrappers: invalid-only paired kernel effects and rejection after native thread creation' ;;
         spawn)
-            "$musl" -std=c11 -O2 -Wall -Wextra -Werror -fno-builtin -fno-pie                 -c tests/spawn/unsupported.c -o "$out/unsupported.o"
-            ld -static -z noexecstack -o "$out/unsupported" "$core/crt1.o" "$out/unsupported.o" "$core/libvelc.a"
-            rc=0
-            timeout 5 env -i LC_ALL=C "$out/unsupported" || rc=$?
-            test "$rc" = 48
-            echo 'PASS spawn: same-object actions, error publication, scope rejection and no fallback' ;;
+            "$musl" -std=c11 -O2 -Wall -Wextra -Werror -fno-builtin -fno-pie -c tests/spawn/flags.c -o "$out/flags.o"
+            ld -static -z noexecstack -o "$out/flags-velc" "$core/crt1.o" "$out/flags.o" "$core/libvelc.a"
+            "$musl" -static -no-pie "$out/flags.o" -o "$out/flags-musl"
+            for library in musl velc; do
+                # The same argv[0] for both.
+                ln -sf "flags-$library" "$out/flags-program"
+                timeout 20 env -i LC_ALL=C PATH=/usr/bin:/bin "$out/flags-program" >"$out/flags-$library.out"
+            done
+            cmp "$out/flags-musl.out" "$out/flags-velc.out"
+            echo 'PASS spawn: same-object actions, attribute flags, errno and error publication' ;;
         locale)
             test "$(tail -c8 "$out/velc.stdout" | od -An -tu8 | tr -d '[:space:]')" = 2793
             timeout 5 env -i LC_ALL=C "$out/velc" negative
@@ -483,13 +487,15 @@ print("PASS signal delivery: flag roundtrips, alternate stack, four isolated ter
 PY
 bash tests/signal/xsi-check.sh "$core" "$MUSL_PREFIX"
 
-# Induce anonymous-open, unlink and stream adoption failures with workspace-only fallback names.
+# The file that tmpfile makes, and its failure without a free descriptor.
 out="target/tests/${core##*/}-tmpfile"
 "$musl" -O2 -Wall -Wextra -Werror -fno-pie -c tests/tmpfile/fault.c -o "$out/fault.o"
-ld -static -z noexecstack --wrap=open --wrap=mkstemp --wrap=unlink --wrap=fdopen -Map="$out/fault.map" "$core/crt1.o" "$out/fault.o" "$core/libvelc.a" -o "$out/fault"
+"$musl" -static -no-pie "$out/fault.o" -o "$out/fault-musl"
+ld -static -z noexecstack -Map="$out/fault.map" "$core/crt1.o" "$out/fault.o" "$core/libvelc.a" -o "$out/fault-velc"
 grep -Fq "$core/libvelc.a(tmpfile.o)" "$out/fault.map"
-test -z "$(nm -u "$out/fault")"
-prog=$(realpath "$out/fault"); rc=0
-(cd "$scratch"; timeout 10 "$prog") >"$out/fault.stdout" 2>"$out/fault.stderr" || rc=$?
-[[ $rc == 52 && ! -s "$out/fault.stdout" && ! -s "$out/fault.stderr" ]]
-echo 'PASS tmpfile rollback: private named fallback, preserved errno, descriptors closed'
+test -z "$(nm -u "$out/fault-velc")"
+for library in musl velc; do
+    timeout 10 "$out/fault-$library" >"$out/fault-$library.out"
+done
+cmp "$out/fault-musl.out" "$out/fault-velc.out"
+echo 'PASS tmpfile: name, mode, flags, errno and failure equal to the reference'
