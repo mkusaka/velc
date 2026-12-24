@@ -39,7 +39,7 @@ int main(int argc,char **argv){
 #ifdef OWNER
  ck(argc==2&&owned((void*)fscanf,argv[1])&&owned((void*)fmemopen,argv[1]),30);
 #else
- (void)argv;
+ (void)argc;(void)argv;
 #endif
  const char *cases[]={
   "", "x", ".", ".e+", "-x", "   .12!", "0x1p 12", "0x1p- x", "0x.1p4    012", "0x", "0x.x",
