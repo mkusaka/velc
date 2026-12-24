@@ -72,8 +72,10 @@ impl Lock {
     }
 }
 
+// Plain `inline` keeps the name local: `release` is inlined into destructors,
+// which rustc treats as reachable from other crates.
 #[cold]
-#[inline(never)]
+#[inline]
 fn wake(word: *const AtomicI32) {
     futex(word, 129, 1); // FUTEX_WAKE_PRIVATE
 }

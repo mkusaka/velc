@@ -96,8 +96,12 @@ const PLAIN: Backend = Backend {
     seek: |f, off, whence| unsafe { lseek(f.fd.get(), off, whence) },
     close: |f| unsafe { close(f.fd.get()) },
 };
+// The public streams start with these, and rustc exports what the first value of
+// an exported static refers to. They get names that can be hidden.
+#[unsafe(export_name = "__velc_stream_descriptor")]
 static DESCRIPTOR: Backend = PLAIN;
 /// Standard output until its first write, which looks for a terminal.
+#[unsafe(export_name = "__velc_stream_first_write")]
 static FIRST_WRITE: Backend = Backend {
     write: probing_write,
     ..PLAIN
@@ -154,6 +158,7 @@ impl<const N: usize> Bytes<N> {
 static STDIN_BYTES: Bytes<{ BUFSIZ + UNGET }> = Bytes(UnsafeCell::new([0; BUFSIZ + UNGET]));
 #[unsafe(export_name = "__velc_stdout_buffer")]
 static STDOUT_BYTES: Bytes<{ BUFSIZ + UNGET }> = Bytes(UnsafeCell::new([0; BUFSIZ + UNGET]));
+#[unsafe(export_name = "__velc_stderr_buffer")]
 static STDERR_BYTES: Bytes<UNGET> = Bytes(UnsafeCell::new([0; UNGET]));
 
 #[unsafe(export_name = "__velc_stdin_data")]
@@ -478,6 +483,7 @@ fn flush(f: &File) -> c_int {
     0
 }
 
+#[unsafe(export_name = "__velc_stream_read")]
 fn fd_read(f: &File, dst: *mut u8, n: usize) -> usize {
     let (buf, cap) = (f.buf.get(), f.buf_size.get());
     let front = read_front(n, cap);
@@ -510,6 +516,7 @@ fn fd_read(f: &File, dst: *mut u8, n: usize) -> usize {
     }
     direct
 }
+#[unsafe(export_name = "__velc_stream_write")]
 fn fd_write(f: &File, p: *const u8, n: usize) -> usize {
     let buffered = f.pending();
     let buffer_end = f.wpos.get();
@@ -539,6 +546,7 @@ fn fd_write(f: &File, p: *const u8, n: usize) -> usize {
         (both, first, second) = left;
     }
 }
+#[unsafe(export_name = "__velc_stream_probe")]
 fn probing_write(f: &File, p: *const u8, n: usize) -> usize {
     f.backend.set(&DESCRIPTOR);
     if !f.has(F_SVB) && !terminal(f.fd.get()) {
@@ -612,7 +620,11 @@ fn unlink(f: &File) {
 
 // Called directly by the normal exit path, after user/fini callbacks. Every
 // lock stays taken, so no other thread adds output that would be lost.
-core::arch::global_asm!(".hidden __velc_stdio_exit, __velc_stdin_buffer, __velc_stdout_buffer");
+core::arch::global_asm!(
+    ".hidden __velc_stdio_exit, __velc_stdin_buffer, __velc_stdout_buffer, __velc_stderr_buffer",
+    ".hidden __velc_stream_descriptor, __velc_stream_first_write",
+    ".hidden __velc_stream_read, __velc_stream_write, __velc_stream_probe",
+);
 #[unsafe(no_mangle)]
 extern "C" fn __velc_stdio_exit() {
     REGISTRY.manual();

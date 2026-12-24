@@ -293,6 +293,7 @@ impl Owned {
     }
 }
 impl Drop for Owned {
+    #[inline]
     fn drop(&mut self) {
         // SAFETY: owned, or null.
         unsafe { free(self.0) };

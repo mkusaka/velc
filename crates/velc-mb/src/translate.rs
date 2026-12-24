@@ -4,7 +4,8 @@
 //! it cannot select a locale with a message catalogue, so each user carries a
 //! weak fallback that returns the message unchanged. Weak references do not
 //! pull the locale component into a static program.
-use core::ffi::{CStr, c_char, c_void};
+use core::ffi::CStr;
+use core::ffi::{c_char, c_void};
 
 /// Category numbers of the C ABI that carry translated text.
 #[allow(dead_code)]

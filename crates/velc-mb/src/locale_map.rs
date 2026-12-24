@@ -47,23 +47,23 @@ unsafe extern "C" {
 
 static LOCK: Lock = Lock::new();
 /// Serialises changes of the global locale and of the list of maps.
-pub(super) struct Guard;
+pub(super) struct Guard(&'static Lock);
 impl Guard {
     pub(super) fn take() -> Self {
         LOCK.acquire();
-        Self
+        Self(&LOCK)
     }
 }
 impl Drop for Guard {
     #[inline(always)]
     fn drop(&mut self) {
-        LOCK.release();
+        self.0.release();
     }
 }
 /// Close the lock for fork (-1), then open it in the parent (0) or child (1).
 #[cfg_attr(not(test), unsafe(no_mangle))]
 extern "C" fn __velc_locale_fork_gate(phase: i32) {
-    let guard = if phase < 0 { Guard::take() } else { Guard };
+    let guard = if phase < 0 { Guard::take() } else { Guard(&LOCK) };
     if phase < 0 {
         core::mem::forget(guard);
     }
