@@ -211,8 +211,27 @@ pub unsafe extern "C" fn __execvpe(file: *const c_char, argv: Strings, env: Stri
         return -1;
     }
     let limit = prefix_budget(unsafe { delimiter(path, false, 4095) });
+    // Most search paths are short. They need little stack, like in musl.
+    if limit <= SHORT - 256 {
+        unsafe { search::<SHORT>(path, bytes, name, limit, argv, env) }
+    } else {
+        unsafe { search::<4352>(path, bytes, name, limit, argv, env) }
+    }
+}
+const SHORT: usize = 640;
+/// Try the entries of `path`. `N` is at least `limit + 256`.
+#[inline(never)]
+unsafe fn search<const N: usize>(
+    mut path: *const u8,
+    bytes: *const u8,
+    name: usize,
+    limit: usize,
+    argv: Strings,
+    env: Strings,
+) -> i32 {
+    let errno = unsafe { __errno_location() };
     let mut seen = false;
-    let mut buffer = MaybeUninit::<[u8; 4352]>::uninit();
+    let mut buffer = MaybeUninit::<[u8; N]>::uninit();
     let dest = buffer.as_mut_ptr().cast::<u8>();
     loop {
         let part = unsafe { delimiter(path, true, isize::MAX as usize) };

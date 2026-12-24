@@ -602,7 +602,7 @@ extern "C" fn start(arg: *mut c_void) -> i32 {
 }
 /// Room for a complete path in __execvpe and for the frames above it.
 #[repr(C, align(16))]
-struct Stack([MaybeUninit<u8>; 8192]);
+struct Stack([MaybeUninit<u8>; 5632]);
 const VM_VFORK_SIGCHLD: i32 = 0x100 | 0x4000 | 17;
 
 fn spawn(out: *mut i32, s: Spawn<'_>) -> i32 {
