@@ -30,7 +30,7 @@ for lang in c c++;do
  cmp "$d/sdk.o" "$d/ref.o"
 done
 mkdir "$d/legacy"
-cp crates/velc-posix/src/{standalone,checks,posix}.rs "$d/legacy/"
+cp crates/velc-posix/src/*.rs "$d/legacy/"
 # Force ENOSYS only at the real statx syscall boundary in a private object,
 # preserving the entire original conversion and fstatat implementation.
 python3 - "$d/legacy/posix.rs" <<'PYFIX'
