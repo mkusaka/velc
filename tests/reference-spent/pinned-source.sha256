@@ -1,0 +1,3 @@
+7636d6e06abccbbbbe715de8a643370b379a8a19559f7e37d824b64e94b539a2  src/misc/gethostid.c
+ff51e025d46e18d362ff37ba68c5025cd18437d4f08e499db2b8e48af3e01f99  src/passwd/getspent.c
+744d2f5a8b33aabec44f36b31f58ab3b5d845c10b88ede2fa86fce397b06a7a6  src/passwd/lckpwdf.c

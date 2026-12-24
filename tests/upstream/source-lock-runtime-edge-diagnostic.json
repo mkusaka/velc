@@ -1,0 +1,9 @@
+{
+  "commit": "18e28496adee3d84fefdda6efcb9c5b8996a2398",
+  "files": {
+    "src/common/path.c": "abef95abe2bccd267bb3008d538f0cdc943a120c1ea215eb846cde50ab8bafcb",
+    "src/common/print.c": "efb1ccda4d9de7c83528838eb60357b6e4cf82da14dfaf79c3b68ea866da55d7",
+    "src/common/test.h": "ed618763ddd503dc076f103c4d03c6f03229900f78b7282cf03feb104b58f85d",
+    "src/functional/strptime.c": "af24cbeb224b18937c7396ce38710df72f7e35ba896dc5603de2119d16cffe8c"
+  }
+}

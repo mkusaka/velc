@@ -1,0 +1,69 @@
+{"archives": {"glibc": "5450b7b306c09f265deefdda05976d697bff2a6e1d699cf7fcabb8910be282f4", "musl": "c9fec8b16716f16a11c2e757edbc0cfd1ee5bbd132141f68d2f960781662627d", "velc": "aba3c8040ccf991e5b643ce8d0e59c3067250479d94a7638326bfec382522836"}, "compiler": "14.2.0", "cpu": 0, "elf": {"glibc": "059ef1aad0b0951adf808147199ade5e9fc6441568e2eec98d0df060f5ef5110", "musl": "1f3335a073264e456eb6e4a6350e581354e0859dcfb15252e97aacb72583a0f1", "velc-a": "5c9c13ec177b14b4388f289e9a9ffb323deb2dd5354321595260e1d27b0492f5", "velc-b": "5c9c13ec177b14b4388f289e9a9ffb323deb2dd5354321595260e1d27b0492f5"}, "fixture": "7a5454826f3cc764adc36486cefdb36b5741f7108fd8849c6dab412bc67cec48", "glibc": "glibc 2.41", "glibc_objects": "same source and options, own glibc C11 headers", "kernel": "6.18.64", "objects": {"common-bench.o": "d3d77dbc86d38daefeec1c978fc52aea7210c295ea7ef6be6739755763615737", "common-sqlite.o": "3ec77bdb6683bece6ca650c469ea05e80610d1ee52414edbad24b5e9489eabc4", "glibc-bench.o": "9ca8a514a16078f4d074d9cd56f4503f698e9b0bb3e15fc303c5e0b9b09fd3b8", "glibc-sqlite.o": "c2b4720ac45998233a698bebd43dc41892cd2141e93a1cf8681eb98206bc1305"}, "upstream": {"sqlite3.c": "e3f5d6901e7492af4a1fc8c4d745cae84c264942524c3fbfc02b82a5ca8818c8", "sqlite3.h": "abd1514e0351f79393d1be882830afdb40a8099e8257f311f0bfdf8486f11bea"}}
+{"cpu_ns": 2931418000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 0, "wall_ns": 3052481570}
+{"cpu_ns": 2928295000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 0, "wall_ns": 2995739029}
+{"cpu_ns": 412901000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 0, "wall_ns": 418246953}
+{"cpu_ns": 333790000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 0, "wall_ns": 334128585}
+{"cpu_ns": 2731001000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 1, "wall_ns": 2790285415}
+{"cpu_ns": 380864000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 1, "wall_ns": 435632811}
+{"cpu_ns": 2638834000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 1, "wall_ns": 2686927381}
+{"cpu_ns": 563402000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 1, "wall_ns": 575041497}
+{"cpu_ns": 3215440000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 2, "wall_ns": 3423291590}
+{"cpu_ns": 2492402000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 2, "wall_ns": 2541085009}
+{"cpu_ns": 425257000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 2, "wall_ns": 444352812}
+{"cpu_ns": 366230000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 2, "wall_ns": 366870267}
+{"cpu_ns": 442982000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 3, "wall_ns": 456239097}
+{"cpu_ns": 2330629000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 3, "wall_ns": 2490432130}
+{"cpu_ns": 563025000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 3, "wall_ns": 583371966}
+{"cpu_ns": 2591278000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 3, "wall_ns": 2686660322}
+{"cpu_ns": 516826000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 4, "wall_ns": 555503767}
+{"cpu_ns": 374693000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 4, "wall_ns": 444661825}
+{"cpu_ns": 2459977000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 4, "wall_ns": 2543218088}
+{"cpu_ns": 3220759000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 4, "wall_ns": 3300587766}
+{"cpu_ns": 371476000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 5, "wall_ns": 377317172}
+{"cpu_ns": 407286000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 5, "wall_ns": 418920693}
+{"cpu_ns": 2991835000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 5, "wall_ns": 3183764898}
+{"cpu_ns": 2715307000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 5, "wall_ns": 2765176853}
+{"cpu_ns": 2199952000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 6, "wall_ns": 2367801768}
+{"cpu_ns": 2434772000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 6, "wall_ns": 2476653467}
+{"cpu_ns": 316147000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 6, "wall_ns": 318632263}
+{"cpu_ns": 386473000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 6, "wall_ns": 511628718}
+{"cpu_ns": 412096000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 7, "wall_ns": 451013066}
+{"cpu_ns": 3866108000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 7, "wall_ns": 4299357883}
+{"cpu_ns": 411269000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 7, "wall_ns": 446288989}
+{"cpu_ns": 2868949000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 7, "wall_ns": 3139129067}
+{"cpu_ns": 358943000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 8, "wall_ns": 363785978}
+{"cpu_ns": 3005854000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 8, "wall_ns": 3670649219}
+{"cpu_ns": 427810000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 8, "wall_ns": 473743160}
+{"cpu_ns": 2744559000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 8, "wall_ns": 2936885668}
+{"cpu_ns": 440473000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 9, "wall_ns": 442050271}
+{"cpu_ns": 2908059000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 9, "wall_ns": 3103675421}
+{"cpu_ns": 3346294000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 9, "wall_ns": 3667752315}
+{"cpu_ns": 297825000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 9, "wall_ns": 303321593}
+{"cpu_ns": 2781756000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 10, "wall_ns": 2827740604}
+{"cpu_ns": 448037000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 10, "wall_ns": 499554405}
+{"cpu_ns": 2684434000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 10, "wall_ns": 2980046289}
+{"cpu_ns": 994615000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 10, "wall_ns": 998825753}
+{"cpu_ns": 2252341000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 11, "wall_ns": 2359322820}
+{"cpu_ns": 414375000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 11, "wall_ns": 427957304}
+{"cpu_ns": 2264041000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 11, "wall_ns": 2377871872}
+{"cpu_ns": 484148000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 11, "wall_ns": 485290537}
+{"cpu_ns": 322142000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 12, "wall_ns": 324691890}
+{"cpu_ns": 304057000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 12, "wall_ns": 304421859}
+{"cpu_ns": 2958175000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 12, "wall_ns": 3547779591}
+{"cpu_ns": 2736803000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 12, "wall_ns": 2952460823}
+{"cpu_ns": 3639974000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 13, "wall_ns": 3808698553}
+{"cpu_ns": 468667000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 13, "wall_ns": 493365621}
+{"cpu_ns": 2624672000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 13, "wall_ns": 2811633593}
+{"cpu_ns": 343126000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 13, "wall_ns": 345212575}
+{"cpu_ns": 2903398000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 14, "wall_ns": 3038087337}
+{"cpu_ns": 2674666000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 14, "wall_ns": 2743555152}
+{"cpu_ns": 308064000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 14, "wall_ns": 309708730}
+{"cpu_ns": 1139831000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 14, "wall_ns": 1141404105}
+{"mad": 494869249, "median": 3038087337, "metric": "wall_ns", "provider": "velc-a", "q1": 2541085009.0, "q3": 3183764898.0}
+{"mad": 184515000, "median": 2868949000, "metric": "cpu_ns", "provider": "velc-a", "q1": 2459977000.0, "q3": 2958175000.0}
+{"mad": 141080282, "median": 2827740604, "metric": "wall_ns", "provider": "velc-b", "q1": 2743555152.0, "q3": 3300587766.0}
+{"mad": 145525000, "median": 2736803000, "metric": "cpu_ns", "provider": "velc-b", "q1": 2624672000.0, "q3": 3215440000.0}
+{"mad": 37318404, "median": 456239097, "metric": "wall_ns", "provider": "musl", "q1": 418920693.0, "q3": 499554405.0}
+{"mad": 28377000, "median": 440473000, "metric": "cpu_ns", "provider": "musl", "q1": 412096000.0, "q3": 484148000.0}
+{"mad": 67344653, "median": 377317172, "metric": "wall_ns", "provider": "glibc", "q1": 334128585.0, "q3": 446288989.0}
+{"mad": 37686000, "median": 371476000, "metric": "cpu_ns", "provider": "glibc", "q1": 333790000.0, "q3": 411269000.0}

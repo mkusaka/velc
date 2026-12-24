@@ -1,0 +1,143 @@
+{
+  "schema": 1,
+  "samples": 9,
+  "cpu": 7,
+  "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+  "glibc": "glibc 2.41",
+  "candidate_objects": {
+    "atan.o": "db2b72ab790bb62c78267e2cd9f6cb03416319cca09a2f449e69c9dd4b42b0e0",
+    "trig.o": "4f9273d901745baea763f57a57d800583b168325aa30cbd04ee0c2c6244194b4",
+    "exp.o": "a4624c52a71d8ccc3b449264c991cc4dd315a5b22b26c0f01410dfebfda12b30",
+    "log.o": "44cd6662b2b68fb9049d2f0d39c603dccd30d579183b109246eae8be39c0bef0",
+    "pow.o": "eca6e5af04362151281252870ec40904376d16f4b3dddccfd3f9e88c44b4084d"
+  },
+  "harness": "561aab98849d05895e927f4b23924bd96f11ea7ebfe781115a7ced157e519b2c",
+  "candidate_leaf": "cf838b9d33ef5af1b96f1118e29be1e4f2155bc939b473f1adf7aa7944c89c22",
+  "musl": "9a8e3c019e7aeec51987a04ff487707bbe05cda63b3bfbe7d3733c43d8a30ceb",
+  "glibc_libm": "6d567d53e895273ca14a1f9dc164fc6c8d39aed2f60aa46a733c2784228915f3",
+  "wrong_owner_rejected": true,
+  "candidate_and_musl_value_digests_match": true,
+  "summary": {
+    "atan2/0": {
+      "ns_per_call_median": {
+        "velc": 12.105,
+        "musl": 10.437,
+        "velc_aa": 11.395,
+        "glibc": 13.936
+      },
+      "aa_relative": -0.0587,
+      "glibc_same_output_digest": false
+    },
+    "atan2/1": {
+      "ns_per_call_median": {
+        "velc": 5.995,
+        "musl": 5.581,
+        "velc_aa": 6.092,
+        "glibc": 9.831
+      },
+      "aa_relative": 0.0162,
+      "glibc_same_output_digest": false
+    },
+    "cos/0": {
+      "ns_per_call_median": {
+        "velc": 5.939,
+        "musl": 6.511,
+        "velc_aa": 6.247,
+        "glibc": 9.419
+      },
+      "aa_relative": 0.0519,
+      "glibc_same_output_digest": false
+    },
+    "cos/1": {
+      "ns_per_call_median": {
+        "velc": 137.085,
+        "musl": 139.855,
+        "velc_aa": 126.233,
+        "glibc": 57.833
+      },
+      "aa_relative": -0.0792,
+      "glibc_same_output_digest": false
+    },
+    "exp/0": {
+      "ns_per_call_median": {
+        "velc": 4.233,
+        "musl": 3.319,
+        "velc_aa": 4.159,
+        "glibc": 4.524
+      },
+      "aa_relative": -0.0175,
+      "glibc_same_output_digest": false
+    },
+    "exp/1": {
+      "ns_per_call_median": {
+        "velc": 4.277,
+        "musl": 4.13,
+        "velc_aa": 4.58,
+        "glibc": 5.652
+      },
+      "aa_relative": 0.0708,
+      "glibc_same_output_digest": false
+    },
+    "log/0": {
+      "ns_per_call_median": {
+        "velc": 5.125,
+        "musl": 4.09,
+        "velc_aa": 5.355,
+        "glibc": 4.369
+      },
+      "aa_relative": 0.0449,
+      "glibc_same_output_digest": true
+    },
+    "log/1": {
+      "ns_per_call_median": {
+        "velc": 5.058,
+        "musl": 4.105,
+        "velc_aa": 4.729,
+        "glibc": 4.418
+      },
+      "aa_relative": -0.065,
+      "glibc_same_output_digest": true
+    },
+    "pow/0": {
+      "ns_per_call_median": {
+        "velc": 17.85,
+        "musl": 15.858,
+        "velc_aa": 18.249,
+        "glibc": 10.005
+      },
+      "aa_relative": 0.0224,
+      "glibc_same_output_digest": true
+    },
+    "pow/1": {
+      "ns_per_call_median": {
+        "velc": 18.416,
+        "musl": 15.036,
+        "velc_aa": 17.631,
+        "glibc": 10.115
+      },
+      "aa_relative": -0.0426,
+      "glibc_same_output_digest": true
+    },
+    "sin/0": {
+      "ns_per_call_median": {
+        "velc": 5.858,
+        "musl": 7.337,
+        "velc_aa": 6.28,
+        "glibc": 9.853
+      },
+      "aa_relative": 0.072,
+      "glibc_same_output_digest": false
+    },
+    "sin/1": {
+      "ns_per_call_median": {
+        "velc": 132.035,
+        "musl": 134.221,
+        "velc_aa": 127.381,
+        "glibc": 58.528
+      },
+      "aa_relative": -0.0352,
+      "glibc_same_output_digest": false
+    }
+  },
+  "note": "Outside library execution time, sample medians not universal speed claims; large trig inputs deliberately use actual range reduction; glibc bits can differ legitimately. A/A separate paths use identical candidate bytes."
+}

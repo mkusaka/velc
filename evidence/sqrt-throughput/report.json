@@ -1,0 +1,95 @@
+{
+  "scope": "Same ELF application object; measured core object in isolated PIC DSO (not the full runtime or general performance); masked exceptions; positive normals or 1/16 special -0/+inf. Difference includes an indirect call and loop overhead.",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "affinity_cpu": 8,
+  "isa": "x86_64",
+  "kernel": "6.18.64",
+  "glibc_version": "glibc 2.41",
+  "samples_per_cell": 11,
+  "calls_per_sample": 4194304,
+  "artifact_sha256": {
+    "application_object": "0888aa52193972a5dd9b6183af90dabefa93973bdef7800a1f70e2fc1dba139c",
+    "candidate_object": "d8958a94ab4cbd1a203422e2ee6e44c75dace3ec818a83e551fdd4f6d02d029b",
+    "candidate_leaf": "7801a258837e94ae4d11d8f1e2cdb118b4e79f9ce9832b5a1f4a6d06712cfad0",
+    "musl_libc": "9a8e3c019e7aeec51987a04ff487707bbe05cda63b3bfbe7d3733c43d8a30ceb",
+    "glibc_libm": "6d567d53e895273ca14a1f9dc164fc6c8d39aed2f60aa46a733c2784228915f3",
+    "prior_object": "97ef161f3477a8f3fefe954ae91b245ff3d1bee3b53f7c6d3c643cdc1c88deb9",
+    "prior_leaf": "4969f716453094dd51516a3fa9fe84b8d1b7ed053cc9600b34725357bab5523b"
+  },
+  "same_output_all_peers": true,
+  "wrong_owner_rejected": true,
+  "summary": {
+    "sqrt/positive-normal": {
+      "glibc": {
+        "median_ns_call": 2.8498,
+        "median_absolute_deviation": 0.1538
+      },
+      "musl": {
+        "median_ns_call": 2.5316,
+        "median_absolute_deviation": 0.0184
+      },
+      "velc": {
+        "median_ns_call": 2.5662,
+        "median_absolute_deviation": 0.0473
+      },
+      "prior_velc": {
+        "median_ns_call": 5.7529,
+        "median_absolute_deviation": 0.0672
+      }
+    },
+    "sqrtf/positive-normal": {
+      "glibc": {
+        "median_ns_call": 3.0306,
+        "median_absolute_deviation": 0.1381
+      },
+      "musl": {
+        "median_ns_call": 1.9544,
+        "median_absolute_deviation": 0.2061
+      },
+      "velc": {
+        "median_ns_call": 2.3874,
+        "median_absolute_deviation": 0.3759
+      },
+      "prior_velc": {
+        "median_ns_call": 4.1872,
+        "median_absolute_deviation": 0.1459
+      }
+    },
+    "sqrt/one-in-16-special": {
+      "glibc": {
+        "median_ns_call": 2.715,
+        "median_absolute_deviation": 0.2269
+      },
+      "musl": {
+        "median_ns_call": 2.5288,
+        "median_absolute_deviation": 0.0131
+      },
+      "velc": {
+        "median_ns_call": 2.3901,
+        "median_absolute_deviation": 0.032
+      },
+      "prior_velc": {
+        "median_ns_call": 5.4523,
+        "median_absolute_deviation": 0.0689
+      }
+    },
+    "sqrtf/one-in-16-special": {
+      "glibc": {
+        "median_ns_call": 3.0609,
+        "median_absolute_deviation": 0.2855
+      },
+      "musl": {
+        "median_ns_call": 1.9862,
+        "median_absolute_deviation": 0.1771
+      },
+      "velc": {
+        "median_ns_call": 2.4639,
+        "median_absolute_deviation": 0.3645
+      },
+      "prior_velc": {
+        "median_ns_call": 3.8147,
+        "median_absolute_deviation": 0.0897
+      }
+    }
+  }
+}

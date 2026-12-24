@@ -1,0 +1,119 @@
+Old archive SHA be5e68ddbe5b35a6ae56ecea955c2f675d5071570f4ce4426cc263850f0649b7
+Certified and ordinary v2 member SHA f5228266c55c68f499ecd285e93a9ae9d725a6ba59d7e64664dd30ebe54f6107
+aa2c22a0e024802aefb3f186864d96e6bf5c63884cd15e26a88435c7c2224c7f  build/bench.o
+ee4149646ba2fba92cb3cf25657f2bb984c193eb160a294e950864fcb7162a33  build/old
+ee4149646ba2fba92cb3cf25657f2bb984c193eb160a294e950864fcb7162a33  build/aa
+f9cfa87d5259ac8a78396f8224d8933900892421d7e87cf32770d60ccab9b3f8  build/v2
+model name	: AMD EPYC 9V74 80-Core Processor
+gcc (Debian 14.2.0-19) 14.2.0
+GNU ld (GNU Binutils for Debian) 2.44
+   text	   data	    bss	    dec	    hex	filename
+ 532331	  65752	 424032	1022115	  f98a3	build/old
+ 532331	  65752	 424032	1022115	  f98a3	build/aa
+ 534395	  65752	 424032	1024179	  fa0b3	build/v2
+old
+
+There is no dynamic section in this file.
+   838: 0000000000407f30   107 FUNC    GLOBAL DEFAULT    1 memccpy
+  40163e:	e8 ed 68 00 00       	call   407f30 <memccpy>
+  40167e:	e8 ad 68 00 00       	call   407f30 <memccpy>
+aa
+
+There is no dynamic section in this file.
+   838: 0000000000407f30   107 FUNC    GLOBAL DEFAULT    1 memccpy
+  40163e:	e8 ed 68 00 00       	call   407f30 <memccpy>
+  40167e:	e8 ad 68 00 00       	call   407f30 <memccpy>
+v2
+
+There is no dynamic section in this file.
+   839: 0000000000408740   105 FUNC    GLOBAL DEFAULT    1 memccpy
+  40163e:	e8 fd 70 00 00       	call   408740 <memccpy>
+  40167e:	e8 bd 70 00 00       	call   408740 <memccpy>
+110 members; only velc.o differs
+old memccpy machine code:
+
+build/old:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000407f30 <memccpy>:
+  407f30:	41 56                	push   %r14
+  407f32:	53                   	push   %rbx
+  407f33:	50                   	push   %rax
+  407f34:	48 85 c9             	test   %rcx,%rcx
+  407f37:	74 32                	je     407f6b <memccpy+0x3b>
+  407f39:	49 c7 c6 ff ff ff ff 	mov    $0xffffffffffffffff,%r14
+  407f40:	48 89 f0             	mov    %rsi,%rax
+  407f43:	66 66 66 66 2e 0f 1f 	data16 data16 data16 cs nopw 0x0(%rax,%rax,1)
+  407f4a:	84 00 00 00 00 00
+  407f50:	44 8a 00             	mov    (%rax),%r8b
+  407f53:	41 38 d0             	cmp    %dl,%r8b
+  407f56:	74 26                	je     407f7e <memccpy+0x4e>
+  407f58:	4e 8d 04 31          	lea    (%rcx,%r14,1),%r8
+  407f5c:	49 ff c8             	dec    %r8
+  407f5f:	49 ff ce             	dec    %r14
+  407f62:	48 ff c0             	inc    %rax
+  407f65:	49 83 f8 ff          	cmp    $0xffffffffffffffff,%r8
+  407f69:	75 e5                	jne    407f50 <memccpy+0x20>
+  407f6b:	48 89 ca             	mov    %rcx,%rdx
+  407f6e:	ff 15 dc db 07 00    	call   *0x7dbdc(%rip)        # 485b50 <_RNvNtNtCsizXS7e6Yj07_7velc_mb9multibyte10locale_ext5CCONV+0x7c8>
+  407f74:	31 c0                	xor    %eax,%eax
+  407f76:	48 83 c4 08          	add    $0x8,%rsp
+  407f7a:	5b                   	pop    %rbx
+  407f7b:	41 5e                	pop    %r14
+  407f7d:	c3                   	ret
+  407f7e:	4c 89 f2             	mov    %r14,%rdx
+  407f81:	48 f7 da             	neg    %rdx
+  407f84:	48 89 fb             	mov    %rdi,%rbx
+  407f87:	ff 15 c3 db 07 00    	call   *0x7dbc3(%rip)        # 485b50 <_RNvNtNtCsizXS7e6Yj07_7velc_mb9multibyte10locale_ext5CCONV+0x7c8>
+  407f8d:	48 89 d8             	mov    %rbx,%rax
+  407f90:	4c 29 f0             	sub    %r14,%rax
+  407f93:	48 83 c4 08          	add    $0x8,%rsp
+  407f97:	5b                   	pop    %rbx
+  407f98:	41 5e                	pop    %r14
+  407f9a:	c3                   	ret
+
+v2 memccpy machine code:
+
+build/v2:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000408740 <memccpy>:
+  408740:	41 56                	push   %r14
+  408742:	53                   	push   %rbx
+  408743:	50                   	push   %rax
+  408744:	48 85 c9             	test   %rcx,%rcx
+  408747:	74 32                	je     40877b <memccpy+0x3b>
+  408749:	49 c7 c6 ff ff ff ff 	mov    $0xffffffffffffffff,%r14
+  408750:	48 89 f0             	mov    %rsi,%rax
+  408753:	66 66 66 66 2e 0f 1f 	data16 data16 data16 cs nopw 0x0(%rax,%rax,1)
+  40875a:	84 00 00 00 00 00
+  408760:	44 8a 00             	mov    (%rax),%r8b
+  408763:	41 38 d0             	cmp    %dl,%r8b
+  408766:	74 25                	je     40878d <memccpy+0x4d>
+  408768:	4e 8d 04 31          	lea    (%rcx,%r14,1),%r8
+  40876c:	49 ff c8             	dec    %r8
+  40876f:	49 ff ce             	dec    %r14
+  408772:	48 ff c0             	inc    %rax
+  408775:	49 83 f8 ff          	cmp    $0xffffffffffffffff,%r8
+  408779:	75 e5                	jne    408760 <memccpy+0x20>
+  40877b:	48 89 ca             	mov    %rcx,%rdx
+  40877e:	e8 1d 9d ff ff       	call   4024a0 <_RNvNtNtCs9eQgq9YKJlf_4velc6memory5extra15transfer_prefix>
+  408783:	31 c0                	xor    %eax,%eax
+  408785:	48 83 c4 08          	add    $0x8,%rsp
+  408789:	5b                   	pop    %rbx
+  40878a:	41 5e                	pop    %r14
+  40878c:	c3                   	ret
+  40878d:	4c 89 f2             	mov    %r14,%rdx
+  408790:	48 f7 da             	neg    %rdx
+  408793:	48 89 fb             	mov    %rdi,%rbx
+  408796:	e8 05 9d ff ff       	call   4024a0 <_RNvNtNtCs9eQgq9YKJlf_4velc6memory5extra15transfer_prefix>
+  40879b:	48 89 d8             	mov    %rbx,%rax
+  40879e:	4c 29 f0             	sub    %r14,%rax
+  4087a1:	48 83 c4 08          	add    $0x8,%rsp
+  4087a5:	5b                   	pop    %rbx
+  4087a6:	41 5e                	pop    %r14
+  4087a8:	c3                   	ret

@@ -1,0 +1,10 @@
+{
+  "profile": "115 applets; no runtime claim for all applets",
+  "selected_rows": [
+    "arithmetic",
+    "sed",
+    "grep",
+    "seq"
+  ],
+  "elf_sha256": "e5840c8d0726330ae7368afd2b41e47b65efafef1a99d8264d0864080523d49c"
+}

@@ -1,0 +1,6 @@
+# Native binary80 hyperbolic functions
+sinhl, coshl, tanhl use the musl 1.2.6 Linux x86-64 x87 operation order and genuine owned expl/expm1l. No double narrowing and no host fallback. Verus checks the actual sign/exponent and high-significand regime boundaries including small, asymptotic and saturation paths. Native x87 arithmetic, cancellation/rounding errors, status and SysV ABI are tested, not fully proved; unmasked traps are outside measured scope.
+
+Raw differential checks 720,000 observations each in four native static and same-PIE modes, including signed zero, unusual raw encodings, overflow/saturation/significand boundaries, all rounding modes and three x87 control-word precisions. The stock coshl/tanhl drivers are silent; stock sinhl logs three identical pinned diagnostics with exit zero across all four runs. Do not report sinhl's upstream driver as silent.
+
+An independent 180-digit diagnostic on finite canonical inputs at full x87 precision measures sinhl 8,504 cases / 790 exact / worst 21,952 adjacent encodings; tanhl 8,296 / 4,394 / worst4; coshl 8,504 / 3,351 / worst3. The largest sampled sinhl discrepancy is shared with pinned, at x≈−11356.5234031677246031578 under downward rounding just below the overflow crossover. This is measured compatibility with the reference, not an accuracy claim or universal worst-case bound.

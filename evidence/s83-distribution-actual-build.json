@@ -1,0 +1,38 @@
+{
+  "corrected_review_hash": "839d34c12631de7783eda703598ed3e251dae0f15606763132ad8f4816c007b1",
+  "distribution_matrix_exit": 0,
+  "distribution_sdk_package_exit": 0,
+  "executed_unchanged_make_build_recipe": "./tools/build.sh matrix",
+  "official_native_artifact_compare_log_sha256": "947a3becf5522c2388b33dd333659751192900a85aa4edd8e39d2d316c29b666",
+  "original_review_hash": "1a66780403a5c4908dc4c90783e85ae6a0742f233f24ee2febc7ced18b09ec45",
+  "ready": true,
+  "scope": "Actual fresh corrected observer source matrix and three SDK packaging gates; not a whole distribution replay.",
+  "sdk_metadata": {
+    "avx2": {
+      "distribution_record_sha256": "b22e5d917e28f32a69c43a4bbd6bc27c7d9fcdf034668ead464cfc322e38a34c",
+      "only_changed_field": "reviewed_build_inputs_sha256",
+      "previous_record_sha256": "34a17db823052a26e1556794e1c79da9dc9442d0f1337f4c492b5c1656fb159f"
+    },
+    "getdelim-musl126": {
+      "distribution_record_sha256": "c461cd5b247b1fd3d3391da84edbb5fa89287ea5f9c6d0b98f4a26d4ecea30e4",
+      "only_changed_field": "reviewed_build_inputs_sha256",
+      "previous_record_sha256": "7cc50b522c6bb8dfc2d98a81af6ec1ff0c75c4424fea74a8004a50d5ab5f1c36"
+    },
+    "sse2": {
+      "distribution_record_sha256": "520082eaab023f5b2247842edb25820d445098643f3d893c5cc10e591f2253a8",
+      "only_changed_field": "reviewed_build_inputs_sha256",
+      "previous_record_sha256": "4d20689951d9d429bebfeba661c5092a41ac6ce996c7c7a53765c0cf686aa93c"
+    },
+    "stdio-musl126": {
+      "distribution_record_sha256": "644adfb401fd2a9d836019653e4266cf2fb9ea392f0cc7a4f672cbdc58f46358",
+      "only_changed_field": "reviewed_build_inputs_sha256",
+      "previous_record_sha256": "1072572e98f4640fe47a6b0e3a21dfcacedc66067e0e800144b0cf0386b735a6"
+    },
+    "velc": {
+      "distribution_record_sha256": "669495d99428165069fc3a5f8b916d44fb8155906bfe9ba923a462d51c445f5b",
+      "only_changed_field": "reviewed_build_inputs_sha256",
+      "previous_record_sha256": "daf595449111b7cb868b5129b5e889d7d3bd5d8920d5a8cb925c0a58204165dc"
+    }
+  },
+  "unchanged_native_and_proof_detailed_comparison": "Artifact comparison only; no full invocation attestation: {'velc': (365, 119), 'sse2': (365, 119), 'avx2': (365, 119), 'getdelim-musl126': (365, 119), 'stdio-musl126': (365, 119)}"
+}

@@ -1,0 +1,4 @@
+# Native cexp and cexpf
+Linux x86-64 complex ABI, licensed FreeBSD/musl classification and scaled real exponential. Owned scalar trigonometric kernels deliberately preserve evaluation and exception order. Actual zero/special/range routes and split integer exponent relations are checked by Verus; scale proof is conditional on the owned exp output exponent falling into the declared bounds. The complete transcendental approximation, hardware fenv and ABI are not proved.
+
+720,000 raw output/status/errno rows each on owned static and same reference/owned PIE, including overflow-window inputs. The MP oracle is diagnostic, not a mathematical conformance gate: binary64 had maximum finite distance 3 adjacent encodings on 8,682 components; binary32 had 10 nonfinite-admission differences on 9,246 and very large finite discrepancies in the directed overflow/saturation regime. These are shared by the pinned implementation; no mathematically correctly rounded claim is made.

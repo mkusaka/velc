@@ -1,0 +1,62 @@
+{
+  "clock": "CLOCK_MONOTONIC_RAW",
+  "cache": "hot",
+  "samples": 5,
+  "scale": 1,
+  "suite": "core",
+  "only": "all",
+  "rotate_mib": 8,
+  "cpu": 1,
+  "affinity": [
+    1
+  ],
+  "runner_source_sha256": "cd94080879d677c6cb3b9472752c69767044c3b727dae94c18fd7f37c1244314",
+  "runner_script_sha256": "fecf15d0bfa93f88e5f6aa124794b716d94de7bee02315bbd230a45db75f353f",
+  "execution_order": [
+    [
+      "glibc",
+      "musl",
+      "velc",
+      "velc-prior"
+    ],
+    [
+      "musl",
+      "velc",
+      "velc-prior",
+      "glibc"
+    ],
+    [
+      "velc",
+      "velc-prior",
+      "glibc",
+      "musl"
+    ],
+    [
+      "velc-prior",
+      "glibc",
+      "musl",
+      "velc"
+    ],
+    [
+      "velc-prior",
+      "velc",
+      "musl",
+      "glibc"
+    ]
+  ],
+  "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+  "compiler": "gcc (Debian 14.2.0-19) 14.2.0",
+  "platform": "x86_64",
+  "kernel": "6.18.64",
+  "providers": {
+    "glibc": "c66a84daaeb6dc9e981282f22685037ba36914860f749c45dff6ab4273f4ffde",
+    "musl": "9a8e3c019e7aeec51987a04ff487707bbe05cda63b3bfbe7d3733c43d8a30ceb",
+    "velc": "dc0b36b7b2ca90161c22a8ffea074d8d58eb1c6b6d5d8fbd80be50170a201c20",
+    "velc-prior": "0255576ab09456942357b9a79c1d08a285d5b8404b6360df932a81d1f8eb2c41"
+  },
+  "glibc": "glibc 2.41",
+  "musl_commit": "9fa28ece75d8a2191de7c5bb53bed224c5947417",
+  "baseline_revision": "b5e7ebb6e938d06dc12a7aa18bfc428b8540aa4c",
+  "candidate_revision": "ab989eec9977bd58510c0f3dcd975beb73bcba4b",
+  "raw_sha256": "8d07e70e469c36c007e701d65e8efcc7d1560b79f4d0af65955038f765070da4"
+}

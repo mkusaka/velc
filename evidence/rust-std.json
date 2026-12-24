@@ -1,0 +1,107 @@
+{
+  "target": "x86_64-unknown-linux-musl",
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "profile": "fat LTO; panic abort; size optimization; static non-PIE",
+  "scope": "Only these programs, not general Rust standard-library or pthread support.",
+  "cases": {
+    "hello": {
+      "application_object_sha256": "b817dab382351d84afe5a1e3a9641137d9e39ac569e40292f12d03630d716838",
+      "compiler_support": {
+        "builtins_sha256": "a50eddb833c0ca95fe103b99498ee85db97dd40354609ffb743ecacb471cbc7a",
+        "llvm_unwind_sha256": "18ad5e6b1b383da0f07b64e94f68f20021412490d38835e99268569a03c7f449"
+      },
+      "candidate_archive_sha256": "e43d4092daa414bdde2d136c954e33300bf1a05e5781ddf4c12a5eaf9d5f26de",
+      "candidate_crt_sha256": "d411fed643f45f533559cdab9ceda228c29236ed2db78de81ee42d4573aa6b43",
+      "elf_sha256": {
+        "musl": "777c5a3c864efbf560a527f32d6b65ef775cc3071c42e405dbca6e80b5cb88f1",
+        "velc": "71a94ea73a28fc252effac24a6621259a38e0bb5c98abaf23a8ace3ff24e2859"
+      },
+      "missing_runtime_control": true,
+      "unresolved_symbols": [],
+      "allowed_link_inputs": [
+        "crt1.o",
+        "Rust fat-LTO CGU",
+        "one explicit libc archive",
+        "Rust compiler_builtins",
+        "LLVM libunwind"
+      ],
+      "candidate_bindings": {
+        "_start": "crt1.o",
+        "memcpy": "velc.o",
+        "malloc": "allocator.o",
+        "__errno_location": "runtime.o",
+        "write": "runtime.o"
+      },
+      "exit_status": 0,
+      "stdout": "velc: std hello\n",
+      "stderr": "",
+      "working_directory_empty": true
+    },
+    "workload": {
+      "application_object_sha256": "7527c511665263a7e227b0c9787b1745fe615fe509e9acc05d060fb92a3fe1e0",
+      "compiler_support": {
+        "builtins_sha256": "a50eddb833c0ca95fe103b99498ee85db97dd40354609ffb743ecacb471cbc7a",
+        "llvm_unwind_sha256": "18ad5e6b1b383da0f07b64e94f68f20021412490d38835e99268569a03c7f449"
+      },
+      "candidate_archive_sha256": "e43d4092daa414bdde2d136c954e33300bf1a05e5781ddf4c12a5eaf9d5f26de",
+      "candidate_crt_sha256": "d411fed643f45f533559cdab9ceda228c29236ed2db78de81ee42d4573aa6b43",
+      "elf_sha256": {
+        "musl": "e0090bbcee0246cc53529bae878437a15d09c69bbc6a7b995eaa433a12c600ea",
+        "velc": "d5e689b92884e3b31ceec37c6cd31be2e2380a04c2002bfa500b6ca4f7fc76c6"
+      },
+      "missing_runtime_control": true,
+      "unresolved_symbols": [],
+      "allowed_link_inputs": [
+        "crt1.o",
+        "Rust fat-LTO CGU",
+        "one explicit libc archive",
+        "Rust compiler_builtins",
+        "LLVM libunwind"
+      ],
+      "candidate_bindings": {
+        "_start": "crt1.o",
+        "memcpy": "velc.o",
+        "malloc": "allocator.o",
+        "__errno_location": "runtime.o",
+        "write": "runtime.o"
+      },
+      "exit_status": 0,
+      "stdout": "ok:42:αβ:131328\n",
+      "stderr": "",
+      "working_directory_empty": true
+    },
+    "process": {
+      "application_object_sha256": "2b20680bab0619bf9d57f5616a1ffe3f5bf142659459e535afa3b9d29d244337",
+      "compiler_support": {
+        "builtins_sha256": "a50eddb833c0ca95fe103b99498ee85db97dd40354609ffb743ecacb471cbc7a",
+        "llvm_unwind_sha256": "18ad5e6b1b383da0f07b64e94f68f20021412490d38835e99268569a03c7f449"
+      },
+      "candidate_archive_sha256": "e43d4092daa414bdde2d136c954e33300bf1a05e5781ddf4c12a5eaf9d5f26de",
+      "candidate_crt_sha256": "d411fed643f45f533559cdab9ceda228c29236ed2db78de81ee42d4573aa6b43",
+      "elf_sha256": {
+        "musl": "706e49236110cd6b1c5b5567a27a11df787b4fbb04222aa027eaa60135a6af25",
+        "velc": "44a6a74c6a869c2a59aad7e8756bfa1c2092731bb1a20546af220e1d2197ff2f"
+      },
+      "missing_runtime_control": true,
+      "unresolved_symbols": [],
+      "allowed_link_inputs": [
+        "crt1.o",
+        "Rust fat-LTO CGU",
+        "one explicit libc archive",
+        "Rust compiler_builtins",
+        "LLVM libunwind"
+      ],
+      "candidate_bindings": {
+        "_start": "crt1.o",
+        "memcpy": "velc.o",
+        "malloc": "allocator.o",
+        "__errno_location": "runtime.o",
+        "write": "runtime.o"
+      },
+      "exit_status": 0,
+      "stdout": "local child stdin/stdout/stderr/status matched\n",
+      "stderr": "",
+      "working_directory_empty": true
+    }
+  }
+}

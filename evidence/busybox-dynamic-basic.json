@@ -1,0 +1,215 @@
+{
+  "application": "BusyBox 1.37.0",
+  "upstream_commit": "be7d1b7b1701d225379bc1665487ed0871b592a5",
+  "configuration": "no shell, private PT_INTERP, named applets only",
+  "app_code_model": "-fPIC",
+  "applets": [
+    "cat",
+    "echo",
+    "false",
+    "true"
+  ],
+  "identical_elf": true,
+  "missing_provider_link_control": true,
+  "velc_loader_sha256": "aadfb37fb857344c0cd752f5140c861153a0874e074b5aa96be4cd058e450513",
+  "musl_loader_sha256": "9a8e3c019e7aeec51987a04ff487707bbe05cda63b3bfbe7d3733c43d8a30ceb",
+  "applet_inputs_sha256": "33c6db6cfc230821918f6c56d1c0e0b0f8b6083aa2f13aeca23dd5aa954bf0ec",
+  "elf_sha256": "0fc4f1380bcd466fbbb1bd4f24f011487524a0784738a4408885b0d045b0167e",
+  "known_scope": "Only listed dynamic applets and cases; not full BusyBox.",
+  "observations": [
+    {
+      "fixture_state": [],
+      "applet": "cat",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 258304,
+      "stdout_sha256": "c3b104032a518a6ef188d569b8098306101b8ffdbf38029a1b38c171380632f4",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "cat",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 5,
+      "stdout_sha256": "08bb5e5d6eaac1049ede0893d30ed022b1a4d9b5b48db414871f51c9cb35283d",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "cat",
+      "case": 2,
+      "exit_status": 0,
+      "stdout_size": 258304,
+      "stdout_sha256": "c3b104032a518a6ef188d569b8098306101b8ffdbf38029a1b38c171380632f4",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "cat",
+      "case": 3,
+      "exit_status": 0,
+      "stdout_size": 258324,
+      "stdout_sha256": "ddc054cc4c42f15a65c952cf44806931889fd9885ef0b429412201a828666f71",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "cat",
+      "case": 4,
+      "exit_status": 1,
+      "stdout_size": 14,
+      "stdout_sha256": "1fbffcee0e4ebdfa1657de82a8aa42b0ca097abb9ab9fccd4b5845f4738dfd9e",
+      "stderr_size": 60,
+      "stderr_sha256": "bc78c38833ddbcc629c6e5a1caacfd5d161043671dea73ca92a33a5f2d36e184"
+    },
+    {
+      "fixture_state": [],
+      "applet": "echo",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 1,
+      "stdout_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "echo",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 17,
+      "stdout_sha256": "9640bdeff19c09a5724fa851db98c2b723a41ca19976a6e2a04d72d7d1abd314",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "echo",
+      "case": 2,
+      "exit_status": 0,
+      "stdout_size": 8,
+      "stdout_sha256": "4aaafe445bb070a430b65bedda86a55ad5e5bdc015e5bd5311981497a58656b1",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "echo",
+      "case": 3,
+      "exit_status": 0,
+      "stdout_size": 4,
+      "stdout_sha256": "9dd98d2330dcb90c52edf9ba898ee6d084283e4a0a19dd79e3c3b9c155161ab6",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "echo",
+      "case": 4,
+      "exit_status": 0,
+      "stdout_size": 13,
+      "stdout_sha256": "b71c4ba34f52d498a1d7f24f5378205773a1f01ea0d0106dc879e70d5c45bd91",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "echo",
+      "case": 5,
+      "exit_status": 0,
+      "stdout_size": 11,
+      "stdout_sha256": "e6852ab8c4ec35f09e67f882d3cbc6b593591088f03844b9580cf24d3abc3814",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "echo",
+      "case": 6,
+      "exit_status": 0,
+      "stdout_size": 6,
+      "stdout_sha256": "35e25854bc09abb6a87aad5243d39a3505fdafa8c6c367e0f083dbde36ad5d93",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "echo",
+      "case": 7,
+      "exit_status": 0,
+      "stdout_size": 19,
+      "stdout_sha256": "d1602f04100f461d1342392fc3ea5cb3f2c7dbe4688e766e0de98bdf9d670e77",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "echo",
+      "case": 8,
+      "exit_status": 0,
+      "stdout_size": 16387,
+      "stdout_sha256": "e9d666d472f0f592471642b1d5570af6aaf7aae82c71e8b7fc206c5a40badbb3",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "false",
+      "case": 0,
+      "exit_status": 1,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "false",
+      "case": 1,
+      "exit_status": 1,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "true",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "true",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "copy_globals": [],
+  "missing_interpreter": {
+    "execve_errno": 2
+  },
+  "mapped_owners": {
+    "musl": [
+      "elf",
+      "libc.so"
+    ],
+    "velc": [
+      "elf",
+      "libc.so"
+    ]
+  }
+}

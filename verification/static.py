@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+"""Approve only the recorded static slices, toolchain and proof boundaries."""
+import json
+from pathlib import Path
+import re
+import sys
+prefix, file = sys.argv[1:]
+report = json.loads(Path(file).read_text())
+s = report["verification-results"]
+if report["verus"]["commit"] != "c2ee7483d80a0141c54b29955b53c1b4f8774bf6":
+    raise SystemExit("unknown verifier version")
+units = {
+    "cryptmd5": (2, {"legacy": "padding_position encoded_positions"}),
+    "cryptsha256": (6, {"": "pad_plan schedule_indices rounds_plan key_count output_step salt_slot"}),
+    "cryptsha512": (3, {"": "padding_plan schedule_slots", "legacy": "explicit_rounds"}),
+    "protocol": (8, {"": "take same find_id find_name plan"}),
+    "posixmq": (8, {"": "number name_skip word open_args io_args error result"}),
+    "makeshim": (2, {"":"index cap"}),
+    "subopt": (6, {"":"first cursor prefix match_key"}),
+    "inotify": (7, {"": "number word mask_bits err retry result"}),
+    "memadvice": (8, {"": "number signed_word advise_kernel lock_route native_error policy remap_words"}),
+    "mntent": (15, {"": "space stop token fields octal oct_step escaped advance option_delim prefix locate"}),
+    "filexfer": (15, {"": "number off_word fd_word copy_args send_args adv_args alloc_args read_args sync_args splice_args tee_args vmsplice_args native_error policy"}),
+    "mo": (6, {"":"extent table_room index_offset search_mid step_search pin_room"}),
+    "textdomain": (2, {"":"choose_domain domain_count"}),
+    "pleval": (19, {"": "span_at",
+        "value": "binary decimal_step finish_literal",
+        "grammar": "skip take decimal precedence operator primary bin select expr evaluate"}),
+    "cat": (12, {"": "secure_policy room path_room header_size word records bound find nul entry"}),
+    "confquery": (5, {"": "path_value conf_kind conf_budget page_size table_limit"}),
+    "postimer": (4, {"": "notification native_handle native_error status_policy"}),
+    "cpuclock": (6, {"": "cpu_ticks seconds_difference cpu_id raw_error cpu_error millis"}),
+    "ftw": (12, {"": "options route classify_error identity inspect_child child_budget in_mount layout next_level terminal_error visit_after"}),
+    "xattr": (5, {"": "number int_word errno_word"}),
+    "glob": (16, {"": "layout fits storage fm keep advance suffix descend pushed mark_name slot wordfree_end wordfree_step wordfree_reset wordfree_range"}),
+    "namedsem": (14, {"": "error flags mode_for initial span retry_publish retry_existing paired released shm_flags shm_result"}),
+    "iconv": (18, {"": "scalar utf8_start continuation second decode_utf8 encode_u8 first_byte word16 pair split_pair budget substituted ucs_scalar page_slot bom16 bom32"}),
+    "random": (19, {"": "degree pack unpack seed_origin advance64 upper_word first_odd seed_image saved_header lcg31 ring_update payload_at"}),
+    "ipc": (12, {"": "error sem_uses_arg sem_count shm_size message_type key_bits"}),
+    "avl": (6, {"": "side depth balanced node_height local_rotation rotate_plan"}),
+    "search": (14, {"": "index threshold checked_span slots hash_step probe_step queue_plan action_insert"}),
+    "fsstat": (5, {"": "convert error legacy_flags modern_path legacy_kernel"}),
+    "netdb": (47, {"": "decimal count allocation_size addrinfo_slot next_slot copyable release_count family_size host_error_code", "local": "chunk_end line_slot transport reverse_space reverse_run reverse_spans reverse_service_spans reverse_port reverse_port_start", "service": "buffer fits swap port_next open_name_errno space at_token has_name", "hostent": "forward_route layout placements translate reverse_width reverse_layout reverse_name_fits reverse_result numeric_name_end"}),
+    "termios": (15, {"": "errno_from speed_get patch speed_set raw_flags attr_req pty_open_error digit name_copy child_message"}),
+    "scale": (22, {"": "narrow plan classify80 packed sign80 copy_sign80 encode_scale80 prefix_bounds plan32 scale32_word quiet32 quiet64 quiet80"}),
+    "log": (6, {"": "domain near reduce"}),
+    "pow80": (1, {"":"pow80_split"}),
+    "besseln": (5, {"":"besseln_nm1 besseln_phase besselnf_tiny besselnf_sign"}),
+    "bessel0": (5, {"":"bessel0_band bessel1_signed bessel0_band32 bessel1f_phase"}),
+    "lgammal": (2, {"":"lgammal_tag"}),
+    "lgammar": (1, {"":"lgammar_quadrant"}),
+    "gamma": (3, {"": "dispatch factorial_slot reduction_slot"}),
+    "gamma80": (1, {"":"gamma80_degree"}),
+    "pow": (15, {"": "split_mask log_slot exp_slot extreme sign parity log_window y_exception neg_odd exp_range"}),
+    "atan": (12, {"": "classify_atan quadrant ratio_regime atan2_route", "atan32":"split32 angle_route quadrant flip"}),
+    "wctype": (16, {"": "route advance mid btow wtob bit shifted direction find", "case_strings": "fold_delta match_step more_same"}),
+    "wmem": (7, {"": "span first cmp uniform progressed"}),
+    "tmpfile": (5, {"": "error try_named remove_dir proc_retry close_owned"}),
+    "regex": (22, {"": "advances spend better valid_range accum take_result_len capture_len", "capture": "begin finish match_span extent window at_boundary checked slot publish"}),
+    "strtod": (56, {"float_parse": "space digit limb append_split append_words divide_word_five divide_words_five tight_words divide_and_trim_five up exponent_digits zero_negative exception_policy split_round half_carry_policy guard_shape nearest_split cut_words observed lower prefix strict_exp strict_infinity scan_flags fifth_digit plain_end fast_start small_decimal scale_exact norm_int small_bits hex_early_underflow lexer_fraction_digit lexer_keep_digit lexer_drop_digit lexer_first_nonzero lexer_generic_keep", "float_parse::binary80": "sign_exp round_carry infinity80 hex_shape dec_shape pow5_word decimal_capacity compact_ok exponent80 fast_fields floor_dec80_admitted floor_dec80_image early_dec80_underflow masked_hex80_pc_word masked_dec80_underflow_pc_word", "float_parse::binary80::workspace": "cell_product origin midpoint", "float_parse::wide_source": "project unit wide_prefix wide_exp project_end"}),
+    "event": (8, {"":"decode legacy valid_size word_status ctl_id signed_word fd_signal_args fd_signal_options"}),
+    "accounts": (14, {"":"digit accum membership_count login_fits err group_room copy_room colon_at comma_at record_match next_colon after_colon iter_offset output_status member_separator shell_transition shell_line_extent shell_line_route"}),
+    "sqrt": (4, {"":"unchanged32 unchanged64"}),
+    "trig32": (14, {"":"route split_large grow sincosf_div sincosf_quadrant sincosf_phase", "tanf":"odd_quadrant shortcut"}),
+    "float32": (22, {"":"exp_scale exp_route log_route log_split exp2f_class", "powf":"log_split_pow parity special pow_exponent scale_key"}),
+    "trig80": (11, {"":"split_exponent source_index product_end grow accepted_chunks refine80 quadrant80 tan_odd80"}),
+    "trig": (20, {"":"product_end compression_count upper quadrant split_large workspace_end source_index mantissa_scale tan_route tan_odd tan_high tan_complement sincos_route"}),
+    "invhyper": (7, {"":"split64 split32 asinh_route acosh_route atanh_route"}),
+    "rem80": (4, {"":"quotient_magnitude signed_quotient"}),
+    "remquo": (32, {"":"add_low quotient normalize qsign pack"}),
+    "decomp80": (6, {"":"frexp_plan modf_plan stored_nan"}),
+    "hypot80": (4, {"":"rank80 primary_square_range"}),
+    "exp80": (2, {"":"exp_route exp2_route"}),
+    "cbrt80": (4, {"":"cube_plan cube_seed"}),
+    "select80": (2, {"":"nan route"}),
+    "cexp": (20, {"":"route route64 scale","csinh":"rotate_sign hyper_route","ctanh":"tanh_route flipped","catan":"atanh_rotate64 atanh_enter32 atanh_leave32","casin":"lower_lip"}),
+    "exp10": (5, {"":"index64 index32 exp10l_slot"}),
+    "scalb": (2, {"":"route limit"}),
+    "significand": (1, {"":"residence_exp"}),
+    "invhyper80": (3, {"":"asinh_route acosh_route atanh_route"}),
+    "hyper80": (3, {"":"sinh_route cosh_route tanh_route"}),
+    "cpow": (3, {"":"kind box_inf drop_nan"}),
+    "logb80": (5, {"":"top80 exponent80"}),
+    "log80": (2, {"":"small_log1p"}),
+    "erf": (8, {"":"regions tail_region split32 split64 erf80_key"}),
+    "csqrt": (9, {"":"complex_kind sign64 sign32 unpack32 pack32"}),
+    "complex": (12, {"":"project80 project32 project64 flip32 flip64 clog_pack clog_fields"}),
+    "round80": (6, {"":"round_plan cast_cw preserve_inexact"}),
+    "x87round": (3, {"":"__velc_x87word"}),
+    "hyper": (11, {"":"split64 split32 sinh_route cosh_route tanh_route power64 power32"}),
+    "fma80": (1, {"":"fma80_spread"}),
+    "fma64": (17, {"":"mantissa product jam jam_tail min_subnormal_marker"}),
+    "fmaf": (12, {"":"midpoint tweak product_inputs finite_product locate_binade"}),
+    "exp": (13, {"":"input_class table_split shift_range exp2_class exp2_adjust"}),
+    "fmod": (81, {"":"residue normalize64 normalize32 compute64 compute32 semantic64 semantic32 scaled_mod order_value"}),
+    "strptime": (25, {"": "white decimal alpha fold whitespace lane range_width range_value read_range field_slot match_bytes signed_bits date_year marked_year zone_digits meridiem date_window project_end date_error complete_match"}),
+    "strftime": (12, {"": "slot terminator next_used format_result classify width_digit width_step year_pad digit_step iso_week"}),
+    "procfd": (7, {"": "error priority path_result same width ascii_at proc_path"}),
+    "rng": (16, {"": "initial advance advance_r output output_r pack48 unpack48 advance48 positive48 signed48 seed_words48 ieee48"}),
+    "identity": (4, {"": "number outcome acquire read_number capability_number"}),
+    "thread_meta": (33, {"nice": "need_base plan_priority denied", "": "error aligned_top stack_step name_admission trace_end tail_count affinity_tail affinity_errno_word detach_state decimal_window sched_number sched_word set_affinity_plan schedule_request schedule_query count_byte count_step cpu_count thread_cpu_clock"}),
+    "spawn": (17, {"": "flags_valid executable_flags valid_fd allocation err preserve_pipe dup_kind inherit_flags set_has mask_value read_result"}),
+    "thread": (44, {"cancel_lease":"issue eligible find retire_slot can_lock", "cancel_state": "start_fields exit_fields", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route pop_plan cleanup_route"}),
+    "tsd": (10, {"": "find_free bump usable current key_index slot_offset keep_round"}),
+    "wait": (47, {"": "cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind condition_kind lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action", "robust": "decision claim release_word consistency consistent_word object_from_node boundary_offset", "c11": "flavor"}),
+    "thread_sync_extra": (14, {"": "once_state once_restore registered next_phase last_leaver barrier_limit barrier_route barrier_wake"}),
+    "sem": (17, {"": "initial count take publish wait_op deadline_error retry"}),
+    "process": (8, {"": "error pid_arg fork_result","atfork": "register_count expected step selector inverse_positions"}),
+    "msg": (4, {"": "step cap_batch raw_error"}),
+    "scan": (34, {"scanner": "gp_step space decode advance cap accum fail digits observed floating_letter after_float float_size_allowed width_digit scan_budget next_consumed float_reserve float_advance float_mantissa float_fold float_exponent float_payload float_full_result alloc_initial alloc_index alloc_extend alloc_done", "scanner::wide_bytes": "text_field wide_alias default_width step decode_outcome consume_rejected finish publish_end wide_heap_extent"}),
+    "mb": (37, {"multibyte::uchar": "pending_low split16 save_high join_low","multibyte::locale_ext": "masked choose_utf route key kind", "multibyte": "start continuation push scalar utf_width unit ascii_back feed utf_bytes tag length_tag pack unpack initial mode_width category_valid changes_mode render_kind"}),
+    "sigwait": (4, {"": "errno_code retry wait_result copy_signo"}),
+    "execpath": (12, {"variadic":"lane plan assemble", "": "linux_errno legacy file_name_length prefix_budget candidate step last_errno"}),
+    "pattr": (59, {"": "stack_ok guard_ok field_ok clock_ok scope_result pack table_bytes table_offset default_stack modular_add modular_sub kernel_error normal_default default_parts default_word merge_defaults init_thread init_word initialized_image read_int_attr set_int_attr set_guard set_stack encode_word word_admit update_word decode_mutex_type decode_mutex_robust decode_mutex_protocol decode_mutex_shared decode_cond_clock decode_cond_shared decode_barrier_shared"}),
+    "dl": (6, {"": "publish consume close_status info_route symbol_route"}),
+    "loader": (207, {
+        "mapping": "ceil_page segment header_ok inspect install",
+        "dynapi": "scope",
+        "dynapi::plugins": "acceptable limit_index visible explicit_path path_limit startup_slot startup_ids join_path lookup_append staged_index runtime_id seen_before scope_append prior_row acceptable_order chain_capacity edge_index kernel_link next_initializer scope_expand no_load mode_global same_file admit_private",
+        "layout": "relro_bytes describe vdso vdso_dynamic Span::at Span::has Span::contains Image::owns symbol_word16 symbol_word32 symbol_word64 symbol",
+        "tables": "slot scan profile optional routine gnu_size metadata file_byte dependency_name exact_string",
+        "binding": "protected_code exported_definition operand bind_self step name_at hash_of_same_bytes name_probe first_zero first_name_unique name_probe_legacy equal fetch table_pos public resolved lookup bind unique_supply bind_startup global_startup prior_value bind_startup_component startup_tls_symbol startup_tls_profile conflicting_definition tls_candidate startup_tls_find lifecycle_kind lifecycle_shape lifecycle_tags lifecycle_name startup_lifecycle_duplicate disjoint_definitions component_value exported exported_from location object_symbol object_value object related filter_positions_exec filter_bit_exec filter_budget mark_filter_bit insert_filter_hash build_startup_filter startup_filter_negative filter_can_skip exported_startup_with",
+        "bootstrap": "accept initial matches_aux prepare entry hooks",
+        "relocs": "slot kind add value apply callbacks relocate relocate_plugin rebind copy_plan data_target startup_gd_value startup_tls_value main_ie_route main_tls_distance main_tls_offset main_tpoff main_tls_value",
+    }),
+    "temp": (34, {"entropy": "gather", "checks": ("raw_errno allow_entropy window entropy_step template_span placeholders "
+                              "letter name_letters replace open_flags retry")}),
+    "timezone": (54, {"tzif": ("capacity read_be r_guard byte block layout time_at event_kind kind abbreviation "
+                                  "validate_events upper_bound historical_wall_band"), "": ("wall_to_utc peek digit number off alpha name_byte designation parse_rule parse "
+                          "floor_pair month_start leap month_length compat_weekday target_month_day "
+                          "rule_local selected transition_year same_tz add_offset")}),
+    "jump": (6, {"": "mask_route direction __sigsetjmp_tail reentry_value longjmp"}),
+    "civil": (26, {"": ("floor_pair split_day clock_fields weekday month_parts weekday_index month_index "
+                        "two_digits in_tm_year normalized_secs write_year epoch_day month_of_ordinal "
+                        "date_at decompose encode_fields fits_int32 legacy_year legacy_month")}),
+    "fsmeta": (25, {"checks": ("raw_errno chown_number owner_arg needs_probe probe_success digit same_decimal "
+                               "proc_fd fd_exec_retry fd_exec_errno nano timeval_pair utime_pair time_plan flush_number")}),
+    "vector": (26, {"checks": ("raw_errno i64_word count_word floor32 offset_words positional_write retry_old "
+                                "legacy_write_error dispatch2 normalize_select copy_timespec kernel_mask")}),
+    "pie": (18, {"": ("Window::from Window::covers headers map_at image ordinary table destination "
+                      "relocate_value apply relro bootstrap")}),
+    "env": (22, {"decisions": "name length matches inside keep retain allocation append_size vector_len first compact live replace_entry prepare_append"}),
+    "sigmask": (24, {"": "__libc_current_sigrtmin __libc_current_sigrtmax empty_word app_signals status_signal mutable_signal signal_index insert remove contains public_word valid_how unite intersect is_empty status_code errno_code queue_head queue_word queue_args group_target"}),
+    "dup": (13, {"": "write_duplicate duplicate strdup strndup wide_request", "scans": "width"}),
+    "net": (128, {
+        "sockmark":"mark_result",
+        "query": "query_fields time_id finish_packet",
+        "ether_checked": "octet upper hex_pair field_offset valid_delim end_ok",
+        "legacy": "unpack_addr octet put_prefix lex_accept class_pair class_join",
+        "checks": ("raw_errno socket_fallback accept_fallback only_flags swap16 swap32 digit10 digit16 "
+                   "decimal ipv4 hex_number group_slot expand_plan expand_slot expand_groups overlay_ipv4 "
+                   "ipv6 zero_len compression append_at hex_ascii octet_dec text_put dotted_text "
+                   "serialize4 serialize6 output_plan"),
+        "wire_comp": "ascii_label text_marks pointer wire_marks label_equal matching extent wire_ref wire_image append_hint",
+        "wire_records": "flags choose_index advance header_len record_start next_record following_index skip",
+    }),
+    "dirfd": (47, {
+        "io": "break_query",
+        "scan": "grow commit pop get_plan empty allocation reserve pending_slot push undo success_count selected finish_error",
+        "lifecycle": ("initial descriptor position state discard refill advance take_close "
+                      "seek_call seek_complete identity_call unsigned_id signed_id"),
+        "checks": ("raw_errno clamp_dent_size dup_route dup_legacy_flags mode_is_dir mode_is_link "
+                   "fifo_mode fetch little_u16 record cursor_plan"),
+    }),
+    "alloc": (46, {
+        "usable": "lookup read_live",
+        "resize_tx": "null test_null grown_extent execute reallocate_live",
+        "plan": "mapping_len padding place requested_alignment",
+        "pool_logic": "route range slot_of product resize_size bank_count bank_index trim_bank fork_coordinate stripe_lane hint_bank hint_word stripe_trim recycle_slot recycle_publish recycle_idle_extent SlotStack::reset_idle SlotStack::take SlotStack::put SlotStack::take_offset SlotStack::put_address",
+    }),
+    "sync": (21, {
+        "state": "count attempt leave announce announcement_preserves_conflict choose sharing command deadline waited fresh_attribute configure shared_value pthread_rwlockattr_destroy pthread_rwlock_destroy",
+    }),
+    "getopt": (17, {
+        "": ("required error_code next_index rotated_index mode selected reset_state short_position "
+             "consume_cluster add_match option_class token_width prefix_kind long_match token_size"),
+    }),
+    "linux": (41, {
+        "locks": "plan unlocked owner",
+        "checks": ("error mmap_validate mremap_plan mmap_errno protect_pages fcntl_arg long_limit cwd_size "
+                   "cwd_result extent symlink_step skip_slashes component_end parent_len leading_root "
+                   "splice fcntl_plan ones8 affinity_count extra_conf memory_pages signal_stack legacy_conf sysinfo_plan prctl_words arch_prctl_words personality_words"),
+    }),
+    "signal": (17, {
+        "": "supported_sig errno kernel_flags min_alt_stack userspace_flags stack_error mask_for_abort legacy_bit restart_edit mask_operation pause_word previous_hold",
+    }),
+    "stdio": (183, {
+        "fmtmsg": "boundary word token merge parse route select severity_index failed status",
+        "stdio::wide_scan": "width_digit count_delta set_contains disposition count_lane text_progress text_extent text_growth",
+        "stdio::wide_print::wide_positional": "position_slot position_mode position_type_admits",
+        "streams::perror": "first next sep",
+        "streams::err": "next_action signal_prefix signal_errno",
+        "streams::wide_streams": "choose_orientation public_orientation push_room encode_count read_failure decoder_width consumed_cache cache_window cache_commit wide_line_last wide_line_step chunk_room",
+        "stdio::wide_print": "wide_byte wide_flag buffer_result rejected_pointer adjusted_count encoded_length takes_wchar extended_form",
+        "streams::cookie": "exit_write_tail count_valid close_result",
+        "streams::stdio_ext": "external_default remaining read_allowed write_allowed is_active borrowed_window consume_window newline_span line_result",
+        "streams::memstream": "position available write_end storage release_buffer next_wide_byte wide_width wide_storage wide_cursor",
+        "streams::popen": "endpoints mode_flags previous_close retry_wait reset_mask",
+        "stream_lock": "take_depth remaining_depth owner_id mark_waiter wake_needed",
+        "float_fmt": "limb_step round_up fp_slot retained notation round_hex hex_shift masked_flags decimal_seed_fraction signaling64 stack_alignment80 hex_discard80 rounded80 exponent80",
+        "compat_cvt": "significant fixed_precision general_precision zero_start is_digit finite digit_pos parse leading",
+        "float80_decimal": "shifted_limb decimal_carry decimal_shift decimal_cut has_seed_tail decimal_notation",
+        "readbuf_math": "pull unread_total read_bypass",
+        "lines_math": "project clear_projection flush_status pushed popped line_room line_window delimiter_span counter_position",
+        "seek_math": "save_position restore_position seek_origin tell_origin logical_position move_descriptor reopen_status ignore_reopen_input_error",
+        "buffer_math": "append_amount drained external_capacity failed_tail buffer_append default_extent default_read_split next_cached write_batch write_batch_progress wide_buffer_plan retain_pending",
+        "print_owned": "reserve_count finish",
+        "format_grammar": "scan_flags scan_literal scan_length conversion",
+        "io_verified": "word_input word_output transfer accepts_fd close_plan close_route update_status cleanup_plan",
+        "vararg_verified": "gp_slot narrow",
+        "stdio::narrow_wide": "route project ascii_byte fits length can_read",
+        "stdio::pos_printf": "digit_pos mask_slot complete kind_match exact_prefix register lane width_fits stores_count format_kind",
+        "output_bounds": ("append nul_at decimal_step star_width width_padding int_padding "
+                          "signed_magnitude effective_precision render_digits decimal_scan cstr_len io_count mode_scan raw_mode_flags cookie_mode_scan read_line"),
+    }),
+    "posix": (36, {"posix": "normalize_stat",
+        "checks": ("rename_plan same_directory raw_errno error_raw stat_route statx_legacy statx_device statx_mask sleep_route readlink_len readlink_result "
+                   "micros nanos_from_micros normal_ns current_times valid_or_special subsecond remainder previous_alarm utc_result bounded_field materialize timex_route adjtime_plan adjtime_split"),
+    }),
+    "wintparse": (28, {"scanner": "space decode prefix sign_bits scan", "":"space to_byte skip finish convert wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax"}),
+    "intparse": (38, {
+        "scanner": "space decode prefix sign_bits scan",
+        "": "a64_digit a64_glyph a64_split a64_join a64_used a64_encode convert simple strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
+    }),
+}
+trust = {
+    ("alloc", "usable"): {"assume_owned", "read_nominal"},
+    ("loader","mapping"): {"replace","zero_tail"},
+    ("loader","layout"): {"ehdr","phdr","dynamic","rela","number","octet","address"},
+    ("loader","relocs"): {"write","protect","copy_data"},
+    ("loader","bootstrap"): {"invoke"},
+    ("temp", "entropy"): {"kernel_fill"},
+    ("jump", "standalone"): {"mask_address", "kernel_mask", "resume"},
+    ("pie","standalone"): {"header", "program", "dynamic", "relocation", "publish", "seal"},
+    ("dup","standalone"): {"allocate"},
+    ("env","decisions"): {"byte", "record", "attach", "read_cell", "write_cell", "associate_capacity", "copy_slots", "write_reserved"},
+    ("getopt", "standalone"): {"view", "read_at"},
+    ("alloc", "resize_tx"): {"open", "reserve", "copy_prefix", "retire", "keep_in_place", "expand_mapping", "reject_with_enomem"},
+    ("regex", "capture"): {"write"},  # one indexed physical output store; extent/lifetime is the documented C caller boundary
+    ("net", "wire_records"): {"observe_name", "observe_length"},
+    ("net", "wire_names"): {"write"},  # single bounded raw caller-output store
+    ("glob", "standalone"): {"wordfree_release_slot"},  # one C slot load + native free; allocation/lifetime is caller-owned
+    ("stdio", "io_verified"): {"transfer_tail"},
+    ("stdio", "output_bounds"): {"observe", "read_char", "store_byte", "cached_line"},
+    ("intparse", "scanner"): {"observe"},
+    ("wintparse", "standalone"): {"associate", "read", "associate_projected", "store_end", "store_errno"},
+    ("intparse", "standalone"): {"associate", "store_end", "store_errno"},
+}
+threshold, modules = units[prefix]
+required = {"::".join(filter(None, ("velc_" + prefix, module, f)))
+            for module, names in modules.items() for f in names.split()}
+missing = required - set(report["func-details"])
+if (not s["is-verifying-entire-crate"] or not s["success"] or
+    s["encountered-error"] or s["encountered-vir-error"] or s["errors"] or
+    s["verified"] < threshold or missing):
+    raise SystemExit(f"{prefix} verification incomplete: {s}, missing: {sorted(missing)}")
+src = Path(__file__).resolve().parents[1] / "crates" / f"velc-{prefix}" / "src"
+for path in sorted(src.glob("*.rs")):
+    source = re.sub(r"//[^\n]*", "", path.read_text())
+    if re.search(r"\b(?:assume|admit|assume_specification|axiom)\s*[(<\[]", source):
+        raise SystemExit(f"unexpected proof assumption: {path}")
+    names = re.findall(r"#\[verifier::external_body\]\s*(?:#\[[^\]]+\]\s*)*(?:pub(?:\(super\))?\s+)?(?:unsafe\s+)?fn\s+(\w+)", source)
+    if (len(names) != source.count("verifier::external_body") or
+            set(names) != trust.get((prefix, path.stem), set())):
+        raise SystemExit(f"review trust boundary {path}: {names}")
+    marker = "verifier::assume_unsupported_attributes"
+    if marker in source:
+        # Exact syntax/profile constraints are also checked by boundary.py.
+        funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[[^\]]+\]\s*pub (?:unsafe )?extern "C" fn (\w+)', source)
+        if prefix in ("intparse", "wintparse", "pattr", "sync", "wait"):
+            pairs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*pub (?:unsafe )?extern "C" fn (\w+)', source)
+            if any(label != name for label, name in pairs):
+                raise SystemExit(f"entry section/name mismatch: {path}")
+            funcs = [name for _, name in pairs]
+        exports = {
+            "wintparse": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
+            "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
+            "dup": "strdup strndup",
+            "sigmask": "__libc_current_sigrtmin __libc_current_sigrtmax",
+            "jump": "__sigsetjmp_tail longjmp",
+            "sync": "pthread_rwlockattr_destroy pthread_rwlock_destroy",
+            "pattr": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy",
+            "wait": "mtx_destroy cnd_destroy",
+        }.get(prefix, "").split()
+        if not exports or sorted(funcs) != sorted(exports) or len(funcs) != source.count(marker):
+            raise SystemExit(f"review linker-only attributes in {path}")
+print(f"Verus {prefix}: verified={s['verified']} errors=0")

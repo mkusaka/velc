@@ -1,0 +1,30 @@
+{
+  "feature": "getdelim (including weak __getdelim) x86_64 high-byte delimiters",
+  "default": "POSIX unsigned-byte",
+  "default_fixture": {
+    "reference_exact": 640,
+    "known_reference_differences": 384
+  },
+  "named_profile": "getdelim-musl126",
+  "named_fixture": {
+    "reference_exact": 1024,
+    "held_out_reference_exact": 16366
+  },
+  "getdelim_musl126_inputs": {
+    "getdelim_policy": "musl-1.2.6",
+    "profile": "getdelim-musl126",
+    "proof_ledger_sha256": "81834fc60a4ab455f7d125ab150fbf81bf95c738f91de5119e8784f562edde51",
+    "reviewed_build_inputs_sha256": "3fe168be529dfc57851115fbd9020bc36ee5e5e72e8936d6b476b673248595b4",
+    "runtime": {
+      "Scrt1.o": "d194b2de4bd8c8941e835ace4adb6f7a83b42300a5d172806ff63e51a7f837ef",
+      "crt1.o": "d411fed643f45f533559cdab9ceda228c29236ed2db78de81ee42d4573aa6b43",
+      "libc.so": "418a436912cd7c5b99d5bfb86ffe917b6f52c5d6fcdc2a9abeda37335973641c",
+      "libvelc.a": "13b3f348da2a5f4d8da1c0e197823b311317fa5e8a303a30d13936d48faf9d84",
+      "rcrt1.o": "491dda720423db0ee4530c52a1f526ec1f387574067918016cb3a5684b63d790"
+    },
+    "schema": 4,
+    "stdio_member_sha256": "50099695c9df133f097ed46e92f99ba5344b3a321eed822808264f258f2ae964",
+    "stdio_unlocked_aliases": "native-unlocked"
+  },
+  "scope": "Two tested delimiter policies, not full libc compatibility or four ISAs."
+}

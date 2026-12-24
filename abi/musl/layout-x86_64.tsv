@@ -1,0 +1,218 @@
+sizeof void *	8
+alignof void *	8
+sizeof long	8
+alignof long	8
+sizeof long double	16
+alignof long double	16
+sizeof size_t	8
+alignof size_t	8
+sizeof ssize_t	8
+alignof ssize_t	8
+sizeof time_t	8
+alignof time_t	8
+sizeof off_t	8
+alignof off_t	8
+sizeof ino_t	8
+alignof ino_t	8
+sizeof dev_t	8
+alignof dev_t	8
+sizeof mode_t	4
+alignof mode_t	4
+sizeof jmp_buf	200
+alignof jmp_buf	8
+sizeof sigjmp_buf	200
+alignof sigjmp_buf	8
+sizeof siginfo_t	128
+alignof siginfo_t	8
+sizeof sigset_t	128
+alignof sigset_t	8
+sizeof stack_t	24
+alignof stack_t	8
+sizeof pthread_t	8
+alignof pthread_t	8
+sizeof pthread_attr_t	56
+alignof pthread_attr_t	8
+sizeof pthread_mutex_t	40
+alignof pthread_mutex_t	8
+sizeof pthread_mutexattr_t	4
+alignof pthread_mutexattr_t	4
+sizeof pthread_cond_t	48
+alignof pthread_cond_t	8
+sizeof pthread_rwlock_t	56
+alignof pthread_rwlock_t	8
+sizeof pthread_barrier_t	32
+alignof pthread_barrier_t	8
+sizeof struct timespec	16
+alignof struct timespec	8
+offset struct timespec.tv_sec	0
+offset struct timespec.tv_nsec	8
+sizeof struct stat	144
+alignof struct stat	8
+offset struct stat.st_dev	0
+offset struct stat.st_ino	8
+offset struct stat.st_nlink	16
+offset struct stat.st_mode	24
+offset struct stat.st_uid	28
+offset struct stat.st_gid	32
+offset struct stat.st_rdev	40
+offset struct stat.st_size	48
+offset struct stat.st_blocks	64
+offset struct stat.st_blksize	56
+offset struct stat.st_atim	72
+offset struct stat.st_mtim	88
+offset struct stat.st_ctim	104
+sizeof struct sigaction	152
+alignof struct sigaction	8
+offset struct sigaction.sa_handler	0
+offset struct sigaction.sa_flags	136
+offset struct sigaction.sa_mask	8
+sizeof socklen_t	4
+alignof socklen_t	4
+sizeof struct sockaddr	16
+alignof struct sockaddr	2
+sizeof struct sockaddr_storage	128
+alignof struct sockaddr_storage	8
+sizeof struct sockaddr_in	16
+alignof struct sockaddr_in	4
+offset struct sockaddr_in.sin_addr	4
+sizeof struct sockaddr_in6	28
+alignof struct sockaddr_in6	4
+offset struct sockaddr_in6.sin6_scope_id	24
+sizeof struct iovec	16
+alignof struct iovec	8
+offset struct iovec.iov_len	8
+sizeof struct msghdr	56
+alignof struct msghdr	8
+offset struct msghdr.msg_iovlen	24
+offset struct msghdr.msg_controllen	40
+offset struct msghdr.msg_flags	48
+constant O_CREAT	64
+constant O_CLOEXEC	524288
+constant O_NONBLOCK	2048
+constant AT_FDCWD	-100
+constant SA_SIGINFO	4
+constant SIGUSR1	10
+constant SIGRTMIN	35
+constant SIGRTMAX	64
+constant MAP_ANONYMOUS	32
+constant MAP_PRIVATE	2
+constant PROT_NONE	0
+constant PROT_EXEC	4
+constant AF_INET6	10
+constant SOCK_CLOEXEC	524288
+constant SOL_SOCKET	1
+constant SCM_RIGHTS	1
+constant EAGAIN	11
+constant ENOSYS	38
+constant EOPNOTSUPP	95
+sizeof cc_t	1
+alignof cc_t	1
+sizeof tcflag_t	4
+alignof tcflag_t	4
+sizeof speed_t	4
+alignof speed_t	4
+sizeof struct termios	60
+alignof struct termios	4
+offset struct termios.c_iflag	0
+offset struct termios.c_oflag	4
+offset struct termios.c_cflag	8
+offset struct termios.c_lflag	12
+offset struct termios.c_line	16
+offset struct termios.c_cc	17
+offset struct termios.__c_ispeed	52
+offset struct termios.__c_ospeed	56
+sizeof struct winsize	8
+alignof struct winsize	2
+offset struct winsize.ws_row	0
+offset struct winsize.ws_col	2
+offset struct winsize.ws_xpixel	4
+offset struct winsize.ws_ypixel	6
+sizeof struct addrinfo	48
+alignof struct addrinfo	8
+offset struct addrinfo.ai_flags	0
+offset struct addrinfo.ai_family	4
+offset struct addrinfo.ai_socktype	8
+offset struct addrinfo.ai_protocol	12
+offset struct addrinfo.ai_addrlen	16
+offset struct addrinfo.ai_addr	24
+offset struct addrinfo.ai_canonname	32
+offset struct addrinfo.ai_next	40
+constant AI_PASSIVE	1
+constant AI_CANONNAME	2
+constant AI_NUMERICHOST	4
+constant AI_NUMERICSERV	1024
+constant AI_V4MAPPED	8
+constant NI_NUMERICHOST	1
+constant NI_NAMEREQD	8
+constant EAI_NONAME	-2
+constant EAI_OVERFLOW	-12
+constant B9600	13
+constant B115200	4098
+constant CSIZE	48
+constant TCSANOW	0
+constant TIOCSPTLCK	1074025521
+sizeof fsid_t	8
+alignof fsid_t	4
+sizeof fsblkcnt_t	8
+alignof fsblkcnt_t	8
+sizeof fsfilcnt_t	8
+alignof fsfilcnt_t	8
+sizeof struct statfs	120
+alignof struct statfs	8
+offset struct statfs.f_type	0
+offset struct statfs.f_bsize	8
+offset struct statfs.f_blocks	16
+offset struct statfs.f_bfree	24
+offset struct statfs.f_bavail	32
+offset struct statfs.f_files	40
+offset struct statfs.f_ffree	48
+offset struct statfs.f_fsid	56
+offset struct statfs.f_namelen	64
+offset struct statfs.f_frsize	72
+offset struct statfs.f_flags	80
+offset struct statfs.f_spare	88
+sizeof struct statvfs	112
+alignof struct statvfs	8
+offset struct statvfs.f_bsize	0
+offset struct statvfs.f_frsize	8
+offset struct statvfs.f_blocks	16
+offset struct statvfs.f_bfree	24
+offset struct statvfs.f_bavail	32
+offset struct statvfs.f_files	40
+offset struct statvfs.f_ffree	48
+offset struct statvfs.f_favail	56
+offset struct statvfs.f_fsid	64
+offset struct statvfs.f_flag	72
+offset struct statvfs.f_namemax	80
+offset struct statvfs.f_type	88
+offset struct statvfs.__reserved	92
+constant ST_RDONLY	1
+constant ST_NOSUID	2
+constant ST_NOEXEC	8
+constant ST_RELATIME	4096
+sizeof ENTRY	16
+alignof ENTRY	8
+offset ENTRY.key	0
+offset ENTRY.data	8
+sizeof ACTION	4
+alignof ACTION	4
+sizeof VISIT	4
+alignof VISIT	4
+constant FIND	0
+constant ENTER	1
+constant preorder	0
+constant postorder	1
+constant endorder	2
+constant leaf	3
+sizeof struct hsearch_data	16
+alignof struct hsearch_data	8
+offset struct hsearch_data.__tab	0
+offset struct hsearch_data.__unused1	8
+offset struct hsearch_data.__unused2	12
+sizeof struct qelem	24
+alignof struct qelem	8
+offset struct qelem.q_forw	0
+offset struct qelem.q_back	8
+offset struct qelem.q_data	16
+constant CLOCK_REALTIME	0
+constant CLOCK_MONOTONIC	1

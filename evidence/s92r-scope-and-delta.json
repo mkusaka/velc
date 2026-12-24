@@ -1,0 +1,46 @@
+{
+  "baseline": {
+    "name": "Qualified S91 source distribution",
+    "source_revision": "a9925116e82d",
+    "source_archive_sha256": "b1d630e98c9c3272b6abd91b8e9500c63b5102f8fd431390db7e567769182566",
+    "abi": {"static": 1561, "dynamic": 1557},
+    "default_verus_verified": 3415,
+    "public_names_with_checked_logic": 1361,
+    "public_names_explicitly_unverified": 201,
+    "sdk": {"headers": 121, "declarations": 1439, "records": 5145}
+  },
+  "current": {
+    "tested_source_revision": "18ed24cb5b6909c397f024038662ab5848196f4d",
+    "abi": {
+      "static": {"reference": 1666, "implemented": 1570, "missing": 96, "delta": 9},
+      "dynamic": {"reference": 1650, "implemented": 1562, "missing": 88, "delta": 5},
+      "distinct_missing_union": 100,
+      "added_static_only": ["__crypt_md5", "__crypt_sha256", "__crypt_sha512", "__unmapself"],
+      "added_both": ["adjtimex", "arch_prctl", "clock_adjtime", "personality", "prctl"]
+    },
+    "default_sse2_avx2_verus": {"verified": 3434, "errors": 0, "default_delta": 19},
+    "other_profile_verus": {"stdio-musl126": 3439, "getdelim-musl126": 3439, "errors_per_profile": 0},
+    "public_names_with_checked_logic": {"count": 1369, "delta": 8},
+    "public_names_explicitly_unverified": {"count": 202, "delta": 1},
+    "sdk": {"headers": 124, "headers_delta": 3, "declarations": 1443, "declarations_delta": 4, "records": 5579, "records_delta": 434, "linked_layout_cases": 218},
+    "upstream_fixed_inventory": {
+      "scope": "First qualified run only; attributable roles on a fixed inventory, not a full compatibility rate",
+      "roles": 476,
+      "role_manifest_sha256": "c094fdc407777f0739d738ac98f2dde26901c17ed630deadceda4368548c8bad",
+      "same_silent_success": 303,
+      "same_diagnostic": 20,
+      "actual_disagreement_in_compared_roles": 0,
+      "unclassified": 153,
+      "delta_from_S91_on_same_roles": 0
+    },
+    "new_performance_measurement": false,
+    "full_compatibility": false,
+    "production_ready": false
+  },
+  "interpretation": [
+    "ELF counts are owned symbol names, not proof of all behaviour.",
+    "Verifier counts are discharged checks; names with checked logic do not denote full-function proofs.",
+    "Matching diagnostics, including matching nonzero exits, are not silent test passes.",
+    "Unclassified roles are neither counted as passes nor inferred to have failed or not run."
+  ]
+}

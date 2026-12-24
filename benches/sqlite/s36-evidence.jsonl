@@ -1,0 +1,103 @@
+{"archives": {"glibc": "5450b7b306c09f265deefdda05976d697bff2a6e1d699cf7fcabb8910be282f4", "musl": "c9fec8b16716f16a11c2e757edbc0cfd1ee5bbd132141f68d2f960781662627d", "velc_new": "a9bf66c56ea4cd9439eb725b7ff84691bef3173422effd947cfac9eb4d0b41d2", "velc_old": "18b8073430ce54fa7c6557e5388f6a16c102dafe07960818422f32cbb39c422f"}, "compiler": "14.2.0", "cpu": 7, "elf": {"glibc": "059ef1aad0b0951adf808147199ade5e9fc6441568e2eec98d0df060f5ef5110", "musl": "1f3335a073264e456eb6e4a6350e581354e0859dcfb15252e97aacb72583a0f1", "velc-a": "fd455d9972e990d295ff1997fff7a4f81c359c2d9c44ebf50c6eced4201a0aaf", "velc-b": "fd455d9972e990d295ff1997fff7a4f81c359c2d9c44ebf50c6eced4201a0aaf", "velc-new": "7a543db31aa0e4ee32e96bdb2dd9521052e1d38477a42bdde36b4d70f9c7dcbf"}, "fixture": "7a5454826f3cc764adc36486cefdb36b5741f7108fd8849c6dab412bc67cec48", "glibc": "glibc 2.41", "glibc_objects": "same source and options, own glibc C11 headers", "kernel": "6.18.64", "load_initial": [5.48193359375, 6.12255859375, 5.89892578125], "objects": {"common-bench.o": "d3d77dbc86d38daefeec1c978fc52aea7210c295ea7ef6be6739755763615737", "common-sqlite.o": "3ec77bdb6683bece6ca650c469ea05e80610d1ee52414edbad24b5e9489eabc4", "glibc-bench.o": "9ca8a514a16078f4d074d9cd56f4503f698e9b0bb3e15fc303c5e0b9b09fd3b8", "glibc-sqlite.o": "c2b4720ac45998233a698bebd43dc41892cd2141e93a1cf8681eb98206bc1305"}, "rounds": 15, "seed": 314721, "upstream": {"sqlite3.c": "e3f5d6901e7492af4a1fc8c4d745cae84c264942524c3fbfc02b82a5ca8818c8", "sqlite3.h": "abd1514e0351f79393d1be882830afdb40a8099e8257f311f0bfdf8486f11bea"}}
+{"cpu_ns": 302899000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 0, "wall_ns": 326272302}
+{"cpu_ns": 290840000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 0, "wall_ns": 291312499}
+{"cpu_ns": 314232000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 0, "wall_ns": 315284838}
+{"cpu_ns": 355041000, "digest": "f572b9d5fb1764a1", "provider": "velc-new", "round": 0, "wall_ns": 355625018}
+{"cpu_ns": 314704000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 0, "wall_ns": 319329618}
+{"cpu_ns": 862143000, "digest": "f572b9d5fb1764a1", "provider": "velc-new", "round": 1, "wall_ns": 942653836}
+{"cpu_ns": 258062000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 1, "wall_ns": 269915596}
+{"cpu_ns": 361004000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 1, "wall_ns": 361859519}
+{"cpu_ns": 290239000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 1, "wall_ns": 293307928}
+{"cpu_ns": 205381000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 1, "wall_ns": 205789282}
+{"cpu_ns": 224733000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 2, "wall_ns": 225191287}
+{"cpu_ns": 290509000, "digest": "f572b9d5fb1764a1", "provider": "velc-new", "round": 2, "wall_ns": 291005811}
+{"cpu_ns": 642787000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 2, "wall_ns": 645961583}
+{"cpu_ns": 254167000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 2, "wall_ns": 255269305}
+{"cpu_ns": 261885000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 2, "wall_ns": 262264831}
+{"cpu_ns": 235694000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 3, "wall_ns": 236304471}
+{"cpu_ns": 289259000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 3, "wall_ns": 293388506}
+{"cpu_ns": 247636000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 3, "wall_ns": 249238145}
+{"cpu_ns": 272041000, "digest": "f572b9d5fb1764a1", "provider": "velc-new", "round": 3, "wall_ns": 272485985}
+{"cpu_ns": 287540000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 3, "wall_ns": 287982241}
+{"cpu_ns": 934733000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 4, "wall_ns": 939510045}
+{"cpu_ns": 348655000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 4, "wall_ns": 351222545}
+{"cpu_ns": 334626000, "digest": "f572b9d5fb1764a1", "provider": "velc-new", "round": 4, "wall_ns": 335132620}
+{"cpu_ns": 255395000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 4, "wall_ns": 255862763}
+{"cpu_ns": 320232000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 4, "wall_ns": 320727334}
+{"cpu_ns": 376832000, "digest": "f572b9d5fb1764a1", "provider": "velc-new", "round": 5, "wall_ns": 378426248}
+{"cpu_ns": 320184000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 5, "wall_ns": 320833305}
+{"cpu_ns": 766283000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 5, "wall_ns": 768035936}
+{"cpu_ns": 231796000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 5, "wall_ns": 232515097}
+{"cpu_ns": 403389000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 5, "wall_ns": 404217296}
+{"cpu_ns": 398806000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 6, "wall_ns": 400036691}
+{"cpu_ns": 350134000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 6, "wall_ns": 351914330}
+{"cpu_ns": 317712000, "digest": "f572b9d5fb1764a1", "provider": "velc-new", "round": 6, "wall_ns": 339790219}
+{"cpu_ns": 653488000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 6, "wall_ns": 701897348}
+{"cpu_ns": 291286000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 6, "wall_ns": 340810599}
+{"cpu_ns": 310439000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 7, "wall_ns": 330250983}
+{"cpu_ns": 391908000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 7, "wall_ns": 405911425}
+{"cpu_ns": 350415000, "digest": "f572b9d5fb1764a1", "provider": "velc-new", "round": 7, "wall_ns": 350825667}
+{"cpu_ns": 385392000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 7, "wall_ns": 385886049}
+{"cpu_ns": 471128000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 7, "wall_ns": 473998855}
+{"cpu_ns": 376594000, "digest": "f572b9d5fb1764a1", "provider": "velc-new", "round": 8, "wall_ns": 377795013}
+{"cpu_ns": 397086000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 8, "wall_ns": 398073135}
+{"cpu_ns": 392411000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 8, "wall_ns": 392903463}
+{"cpu_ns": 295240000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 8, "wall_ns": 295748241}
+{"cpu_ns": 468968000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 8, "wall_ns": 470607709}
+{"cpu_ns": 300007000, "digest": "f572b9d5fb1764a1", "provider": "velc-new", "round": 9, "wall_ns": 300755687}
+{"cpu_ns": 344687000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 9, "wall_ns": 345466530}
+{"cpu_ns": 325486000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 9, "wall_ns": 326106546}
+{"cpu_ns": 322701000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 9, "wall_ns": 323475538}
+{"cpu_ns": 357900000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 9, "wall_ns": 358476427}
+{"cpu_ns": 582898000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 10, "wall_ns": 585544525}
+{"cpu_ns": 358158000, "digest": "f572b9d5fb1764a1", "provider": "velc-new", "round": 10, "wall_ns": 374346301}
+{"cpu_ns": 321812000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 10, "wall_ns": 322404081}
+{"cpu_ns": 314777000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 10, "wall_ns": 315330662}
+{"cpu_ns": 235422000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 10, "wall_ns": 235826512}
+{"cpu_ns": 292823000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 11, "wall_ns": 293230932}
+{"cpu_ns": 267403000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 11, "wall_ns": 267838047}
+{"cpu_ns": 506028000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 11, "wall_ns": 508298975}
+{"cpu_ns": 240980000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 11, "wall_ns": 242094076}
+{"cpu_ns": 334041000, "digest": "f572b9d5fb1764a1", "provider": "velc-new", "round": 11, "wall_ns": 334564974}
+{"cpu_ns": 307528000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 12, "wall_ns": 308054523}
+{"cpu_ns": 218157000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 12, "wall_ns": 219297519}
+{"cpu_ns": 367804000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 12, "wall_ns": 368417707}
+{"cpu_ns": 352430000, "digest": "f572b9d5fb1764a1", "provider": "velc-new", "round": 12, "wall_ns": 352882698}
+{"cpu_ns": 642677000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 12, "wall_ns": 644111331}
+{"cpu_ns": 315413000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 13, "wall_ns": 316093410}
+{"cpu_ns": 308496000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 13, "wall_ns": 309127826}
+{"cpu_ns": 438540000, "digest": "f572b9d5fb1764a1", "provider": "velc-new", "round": 13, "wall_ns": 439193338}
+{"cpu_ns": 250720000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 13, "wall_ns": 251863164}
+{"cpu_ns": 262145000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 13, "wall_ns": 262492922}
+{"cpu_ns": 269098000, "digest": "f572b9d5fb1764a1", "provider": "musl", "round": 14, "wall_ns": 269528428}
+{"cpu_ns": 859255000, "digest": "f572b9d5fb1764a1", "provider": "velc-new", "round": 14, "wall_ns": 861413803}
+{"cpu_ns": 247554000, "digest": "f572b9d5fb1764a1", "provider": "glibc", "round": 14, "wall_ns": 248308062}
+{"cpu_ns": 309058000, "digest": "f572b9d5fb1764a1", "provider": "velc-a", "round": 14, "wall_ns": 310084589}
+{"cpu_ns": 312659000, "digest": "f572b9d5fb1764a1", "provider": "velc-b", "round": 14, "wall_ns": 313328903}
+{"mad": 49348601, "median": 358476427, "metric": "wall_ns", "provider": "velc-a", "q1": 293307928.0, "q3": 404217296.0}
+{"mad": 49404000, "median": 357900000, "metric": "cpu_ns", "provider": "velc-a", "q1": 292823000.0, "q3": 403389000.0}
+{"mad": 41132185, "median": 320727334, "metric": "wall_ns", "provider": "velc-b", "q1": 267838047.0, "q3": 361859519.0}
+{"mad": 40772000, "median": 320232000, "metric": "cpu_ns", "provider": "velc-b", "q1": 267403000.0, "q3": 361004000.0}
+{"mad": 24912315, "median": 352882698, "metric": "wall_ns", "provider": "velc-new", "q1": 334564974.0, "q3": 378426248.0}
+{"mad": 24402000, "median": 352430000, "metric": "cpu_ns", "provider": "velc-new", "q1": 317712000.0, "q3": 376832000.0}
+{"mad": 49801190, "median": 319329618, "metric": "wall_ns", "provider": "musl", "q1": 269915596.0, "q3": 400036691.0}
+{"mad": 57351000, "median": 315413000, "metric": "cpu_ns", "provider": "musl", "q1": 269098000.0, "q3": 398806000.0}
+{"mad": 29940626, "median": 249238145, "metric": "wall_ns", "provider": "glibc", "q1": 232515097.0, "q3": 326272302.0}
+{"mad": 29479000, "median": 247636000, "metric": "cpu_ns", "provider": "glibc", "q1": 231796000.0, "q3": 302899000.0}
+{"diagnostic": "separate_child_peak_rss_identity", "elf": "62c8b7da72de8b2802aa84b1a0fc309968bed045f8157471a250bc2b4d82ecbb", "source": "a17f487bad26705fc5e13284e4607c766948c9e9250f6d59bfb5757377fa2454"}
+{"diagnostic": "separate_child_peak_rss", "digest": "f572b9d5fb1764a1", "maxrss_kib": 26000, "provider": "velc-b", "round": 0}
+{"diagnostic": "separate_child_peak_rss", "digest": "f572b9d5fb1764a1", "maxrss_kib": 26000, "provider": "velc-a", "round": 0}
+{"diagnostic": "separate_child_peak_rss", "digest": "f572b9d5fb1764a1", "maxrss_kib": 13920, "provider": "musl", "round": 0}
+{"diagnostic": "separate_child_peak_rss", "digest": "f572b9d5fb1764a1", "maxrss_kib": 13684, "provider": "glibc", "round": 0}
+{"diagnostic": "separate_child_peak_rss", "digest": "f572b9d5fb1764a1", "maxrss_kib": 26020, "provider": "velc-new", "round": 0}
+{"diagnostic": "separate_child_peak_rss", "digest": "f572b9d5fb1764a1", "maxrss_kib": 25996, "provider": "velc-a", "round": 1}
+{"diagnostic": "separate_child_peak_rss", "digest": "f572b9d5fb1764a1", "maxrss_kib": 13684, "provider": "glibc", "round": 1}
+{"diagnostic": "separate_child_peak_rss", "digest": "f572b9d5fb1764a1", "maxrss_kib": 26000, "provider": "velc-b", "round": 1}
+{"diagnostic": "separate_child_peak_rss", "digest": "f572b9d5fb1764a1", "maxrss_kib": 13920, "provider": "musl", "round": 1}
+{"diagnostic": "separate_child_peak_rss", "digest": "f572b9d5fb1764a1", "maxrss_kib": 26020, "provider": "velc-new", "round": 1}
+{"diagnostic": "separate_child_peak_rss", "digest": "f572b9d5fb1764a1", "maxrss_kib": 13916, "provider": "musl", "round": 2}
+{"diagnostic": "separate_child_peak_rss", "digest": "f572b9d5fb1764a1", "maxrss_kib": 13684, "provider": "glibc", "round": 2}
+{"diagnostic": "separate_child_peak_rss", "digest": "f572b9d5fb1764a1", "maxrss_kib": 26020, "provider": "velc-new", "round": 2}
+{"diagnostic": "separate_child_peak_rss", "digest": "f572b9d5fb1764a1", "maxrss_kib": 26000, "provider": "velc-b", "round": 2}
+{"diagnostic": "separate_child_peak_rss", "digest": "f572b9d5fb1764a1", "maxrss_kib": 26000, "provider": "velc-a", "round": 2}
+{"load_final": [6.01318359375, 6.1865234375, 5.92822265625]}

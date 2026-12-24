@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Check the proof ledger against this build; never promote it to full ABI status."""
+from collections import Counter
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+from components import RELEASE, PROFILE
+from symbol_origins import audit as audit_origins
+
+
+def check(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def load(path):
+    return json.loads(path.read_text())
+
+
+def reports(stage):
+    linked = stage / "libvelc.a"
+    members = subprocess.check_output(["ar", "t", linked], text=True).splitlines()
+    check(members == [item[3] for item in RELEASE.values()], f"unexpected archive order or members: {members}")
+    names, records = set(), {}
+    link_map = (stage/"interpreter.map").read_text()
+    for crate, (file, emitted, normal, member) in PROFILE.items():
+        report = load(stage / file)
+        summary = report["verification-results"]
+        check(summary.get("success") and summary["is-verifying-entire-crate"] and not summary["errors"]
+              and summary["verified"] > 0, f"incomplete verification: {crate}")
+        names.update(f for f in report["func-details"] if f.startswith(crate + "::"))
+        code = (stage / emitted).read_bytes()
+        check(code and code == (stage / normal).read_bytes(),
+              f"proof/compiler object differs for {crate}")
+        if crate in RELEASE:
+            check(code == subprocess.check_output(["ar", "p", linked, member]),
+                  f"linked archive object differs for {crate}")
+            check(f"libvelc.a({member})" in link_map, f"interpreter lacks {member}")
+        else:
+            check("LOAD " + str(stage / emitted) in link_map, f"unlinked interpreter input: {emitted}")
+        records[crate] = {"member": member if crate in RELEASE else None,
+                          "interpreter_object": emitted, "sha256": sha256(code).hexdigest(),
+                          "verus_units": summary["verified"], "errors": summary["errors"]}
+    return names, records
+
+
+def file_for(name):
+    crate, *path = name.split("::")
+    if crate == "velc":
+        project = {"memory": "mem", "strings": "string", "ctype": "ctype", "sort": "sort", "integer": "integer", "path": "path", "math": "math", "fnmatch": "fnmatch"}[path.pop(0)]
+    else:
+        project = {"velc_runtime": "rt"}.get(crate, crate.removeprefix("velc_"))
+    if crate=="velc_mb" and len(path)>2 and path[0]=="multibyte" and path[1] in {"locale_ext","uchar"}: path.pop(0)
+    if crate=="velc_mb" and path[0]=="multibyte": path[0]="lib"
+    if crate=="velc_loader" and path[:2]==["dynapi","plugins"]: path.pop(0)
+    if crate=="velc_wintparse" and path[0]=="scanner":
+        return "crates/velc-intparse/src/scanner.rs"
+    if crate=="velc_scan" and path[:2]==["scanner","wide_bytes"]: path.pop(0)
+    if crate=="velc_scan" and path[0]=="scanner": path[0]="lib"
+    if crate=="velc_strtod" and path[:3]==["float_parse","binary80","workspace"]:
+        return "crates/velc-strtod/src/decimal_workspace.rs"
+    if crate=="velc_strtod" and path[:2]==["float_parse","binary80"]:
+        return "crates/velc-strtod/src/binary80.rs"
+    if crate=="velc_strtod" and path[:2]==["float_parse","wide_source"]: path.pop(0)
+    if crate=="velc_strtod" and path[0]=="float_parse": path[0]="lib"
+    if crate=="velc_stdio" and path[:3]==["stdio","wide_print","wide_positional"]: del path[:2]
+    if crate=="velc_stdio" and len(path)>2 and path[0]=="stdio" and path[1] in {"pos_printf","narrow_wide","monetary"}: path.pop(0)
+    if crate=="velc_stdio" and path[:2]==["stdio","wide_scan"]: path.pop(0)
+    if crate=="velc_stdio" and path[:2]==["stdio","wide_print"]: path.pop(0)
+    if crate=="velc_runtime" and path[:2]==["runtime","program_name"]: path.pop(0)
+    if crate=="velc_stdio" and path[:1]==["streams"] and len(path)>2 and path[1] in {"popen","memstream","wide_streams","perror","stdio_ext","cookie","err"}: path.pop(0)
+    if crate=="velc" and project=="string" and path[:2]==["wide","wide_ops"]: path.pop(0)
+    if crate=="velc" and project=="string" and path[:2]==["wide","column_width"]: path[:2]=["width"]
+    module = path[0] if len(path) > 1 else ("lib" if crate == "velc" else "standalone")
+    return f"crates/velc-{project}/src/{module}.rs"
+
+
+def full_name(raw):
+    return ("velc::" if raw.startswith(("memory::", "strings::", "ctype::", "sort::", "integer::", "path::", "math::", "fnmatch::")) else "velc_") + raw
+
+
+def validate(known):
+    groups = load(ROOT / "verification/coverage.json")
+    trust = load(ROOT / "verification/reviewed.json")
+    expected = {k: set((ROOT / "abi/musl" / (k + ".txt")).read_text().split())
+                for k in ("static", "dynamic")}
+    symbols = {}
+    for group in groups:
+        check(all(group[p].strip() for p in ["property", "trust", "remaining"]), "empty ledger text")
+        check(group["classification"] == ("checked-logic" if group["anchors"] else "unverified"),
+              f"classification contradicts witnesses: {group['symbols']}")
+        anchors = [full_name(a) for a in group["anchors"]]
+        for name in anchors:
+            check(name in known, f"missing proof anchor {name}")
+            path = file_for(name)
+            method = name.split("::")[-1]
+            check(method not in trust[path].get("external_bodies", []),
+                  f"external body used as verified logic: {name}")
+            source = (ROOT / path).read_text()
+            check(re.search(r"(?m)^\s*(?:pub(?:\([^)]+\))?\s+)?(?:(?:unsafe|const|proof)\s+)?"
+                            r'(?:extern\s+"C"\s+)?fn\s+' + re.escape(method) + r'\b', source),
+                  f"not a reviewed non-specification definition: {name}")
+        for symbol in group["symbols"]:
+            check(symbol not in symbols, f"duplicate ledger row for {symbol}")
+            surfaces = [s for s, names in expected.items() if symbol in names]
+            # Named entry points are not assigned to weak aliases solely by
+            # resolving addresses. Alias metadata is a separate ELF property.
+            direct = [k for k in sorted(known) if k.split("::")[-1] == symbol
+                      and k.removeprefix("velc::").split("::")[:-1] in
+                      (["velc_sigmask"], ["memory"], ["memory", "extra"], ["ctype"], ["integer"], ["path"], ["velc_jump"], ["velc_dup"], ["velc_sync", "state"], ["velc_intparse"], ["velc_wintparse"])]
+            symbols[symbol] = {
+                "surfaces": surfaces, "classification": group["classification"],
+                "named_adapter_in_verus": direct, "anchors": anchors,
+                "property": group["property"], "not_proved": group["trust"],
+                "next_proof": group["remaining"],
+            }
+    check(set(symbols) == expected["static"] | expected["dynamic"],
+          "coverage mismatch: " + str(sorted(set(symbols) ^ (expected["static"] | expected["dynamic"]))))
+    return dict(sorted(symbols.items()))
+
+
+def main():
+    stage = Path(sys.argv[1])
+    known, records = reports(stage)
+    symbols = validate(known)
+    audit_origins(stage, symbols, records)
+    # Loss of one anchor must not be hidden by constant summary counts.
+    probe = "velc::strings::verified_find::right_skip"
+    try:
+        validate(known - {probe})
+    except ValueError as exc:
+        check(str(exc) == f"missing proof anchor {probe}", f"unexpected negative result: {exc}")
+    else:
+        raise ValueError("proof ledger accepted missing witness")
+    counts = dict(Counter(item["classification"] for item in symbols.values()))
+    report = {
+        "schema": 2,
+        "entry_origin_scope": ("Live archive definitions and independently matched link-map section, linked ELF address and metadata. "
+                               "Sharing an object with a proof witness is not a call-graph or end-to-end proof."),
+        "meaning": ("Tags identify participating logic, not verified C functions. "
+                    "The proof ledger has no category for a completely verified exported function. "
+                    "Unverified means no machine-checked logic claimed at this symbol."),
+        "objects": records, "counts": counts,
+        "entry_assembly_sha256": sha256((stage/"entry.o").read_bytes()).hexdigest(),
+        "hosted_primitive_dso_objects": ["velc.o","hosted-fnmatch.o"],
+        "owned_interpreter_inputs": ["entry.o", "loader.o", "libvelc.a"], "symbols": symbols,
+    }
+    (stage / "proof-ledger.json").write_text(json.dumps(report, indent=2) + "\n")
+    print(f"PASS proof ledger: {len(symbols)} names, {len(RELEASE)} matched archive objects plus interpreter; "
+          "missing-anchor control rejected")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except ValueError as exc:
+        raise SystemExit(str(exc))

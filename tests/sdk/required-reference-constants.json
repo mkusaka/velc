@@ -1,0 +1,19 @@
+{
+  "musl_commit": "9fa28ece75d8a2191de7c5bb53bed224c5947417",
+  "independent_corpus": {
+    "name": "Sortix os-test",
+    "commit": "22dc6e3a9479bb3f2ebd04bf18513f5b1b85ba5d",
+    "headers": ["include/pthread.api", "include/stdio.api"],
+    "scope": "Select macro names only. Values and types are pinned from musl v1.2.6's installed Linux x86-64 headers, not taken from Sortix."
+  },
+  "headers": {
+    "pthread.h": {
+      "PTHREAD_CANCEL_ASYNCHRONOUS": 1,
+      "PTHREAD_CANCEL_DEFERRED": 0
+    },
+    "stdio.h": {
+      "L_tmpnam": 20,
+      "TMP_MAX": 10000
+    }
+  }
+}

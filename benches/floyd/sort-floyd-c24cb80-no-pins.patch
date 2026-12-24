@@ -1,0 +1,155 @@
+--- a/crates/velc-sort/src/lib.rs
++++ b/crates/velc-sort/src/lib.rs
+@@ -636,6 +636,143 @@
+         implies #[trigger]after[a]<=#[trigger]after[b] by {assert(before[a]<=before[b]);}
+ }
+ 
++// A descending hole may break either incident tree direction, but not
++// edges elsewhere. The bridge bounds grandchildren for the upward repair.
++spec fn around(v:Seq<int>, end:int, h:int)->bool {
++    forall |i:int| 1<=i<end && i!=h && parent(i)!=h ==> v[parent(i)]>=#[trigger]v[i]
++}
++spec fn outgoing(v:Seq<int>,end:int,h:int)->bool {
++    forall |i:int| 1<=i<end && parent(i)==h ==> v[h]>=#[trigger]v[i]
++}
++proof fn move_frame(prev:Seq<int>,next:Seq<int>,orig:Seq<int>,end:int,a:int,b:int)
++ requires 0<=a<end<=orig.len(),0<=b<end, frame(prev,orig,0,end),
++    next==exchanged(prev,a,b),
++    forall |i:int| 0<=i<end ==> present(orig,#[trigger]prev[i],0,end),
++ ensures frame(next,orig,0,end),
++    forall |i:int| 0<=i<end ==> present(orig,#[trigger]next[i],0,end),
++{
++    assert forall |i:int| 0<=i<end implies present(orig,#[trigger]next[i],0,end) by {
++        let j=other(i,a,b);
++        assert(0<=j<end);
++        assert(next[i]==prev[j]);
++    }
++    assert forall |i:int| end<=i<next.len() implies #[trigger]next[i]==#[trigger]orig[i] by {
++        assert(next[i]==prev[i]);
++    }
++}
++#[verifier::rlimit(50)]
++#[inline]
++unsafe fn bottom_up(s:&Sort,end:usize,input:Ghost<Model>,_initial:Ghost<Seq<int>>)->(r:Ghost<Model>)
++    requires 0<end<=s.n,s.n*s.size<=isize::MAX,
++      _initial@.len()==s.n,perm(input@,_initial@),good(input@.v,0,end as int,0),
++    ensures perm(r@,_initial@),good(r@.v,0,end as int,-1),frame(r@.v,input@.v,0,end as int),
++      forall |i:int| 0<=i<end ==> present(input@.v,#[trigger]r@.v[i],0,end as int),
++{
++    let mut node:usize=0;
++    let mut m=input;
++    let ghost orig=input@.v;
++    assert forall |i:int| 0<=i<end implies present(orig,#[trigger]m@.v[i],0,end as int) by {
++        assert(present(orig,orig[i],0,end as int));
++    }
++    loop
++        invariant 0<=node<end<=s.n,s.n*s.size<=isize::MAX,_initial@.len()==s.n,orig==input@.v,
++          perm(m@,_initial@),frame(m@.v,orig,0,end as int),around(m@.v,end as int,node as int),
++          bridge(m@.v,0,end as int,node as int),
++          forall |i:int| 0<=i<end ==> present(orig,#[trigger]m@.v[i],0,end as int),
++        ensures outgoing(m@.v,end as int,node as int),
++        decreases end-node,
++    {
++        let l=match left(node,end) {
++            Some(l)=>l,
++            None=>{
++                assert forall |i:int| 1<=i<end && parent(i)==node
++                    implies m@.v[node as int]>=#[trigger]m@.v[i] by {}
++                assert(outgoing(m@.v,end as int,node as int));
++                break;
++            }
++        };
++        let mut child=l;
++        if l+1<end && unsafe {compare(s,l,l+1,m)}<0 {child=l+1;}
++        assert(parent(child as int)==node);
++        assert forall |i:int| 1<=i<end && parent(i)==node
++            implies m@.v[child as int]>=#[trigger]m@.v[i] by { assert(i==l||i==l+1); }
++        let ghost prev=m@;
++        m=unsafe {exchange(s,node,child,m)};
++        proof {
++            perm_exchange(prev,_initial@,node as int,child as int);
++            move_frame(prev.v,m@.v,orig,end as int,node as int,child as int);
++            assert forall |i:int| 1<=i<end && i!=child && parent(i)!=child
++                implies m@.v[parent(i)]>=#[trigger]m@.v[i] by {
++                let p=parent(i);
++                if i==node {
++                    assert(prev.v[p]>=prev.v[child as int]);
++                } else if p==node {
++                    assert(prev.v[child as int]>=prev.v[i]);
++                } else {
++                    assert(prev.v[p]>=prev.v[i]);
++                }
++            }
++            assert forall |i:int| 1<=i<end && parent(i)==child
++                implies m@.v[node as int]>=#[trigger]m@.v[i] by {
++                assert(prev.v[child as int]>=prev.v[i]);
++            }
++        }
++        node=child;
++    }
++    // The old root is now at a leaf. Move it upward only where its
++    // comparison breaks the incoming edge, preserving valid outgoing edges.
++    while node>0
++        invariant 0<=node<end<=s.n,s.n*s.size<=isize::MAX,_initial@.len()==s.n,orig==input@.v,
++          perm(m@,_initial@),frame(m@.v,orig,0,end as int),around(m@.v,end as int,node as int),
++          outgoing(m@.v,end as int,node as int),bridge(m@.v,0,end as int,node as int),
++          forall |i:int| 0<=i<end ==> present(orig,#[trigger]m@.v[i],0,end as int),
++        decreases node,
++    {
++        let p=(node-1)/2;
++        assert(parent(node as int)==p);
++        if unsafe {compare(s,node,p,m)}<=0 {
++            assert forall |i:int| 1<=i<end implies m@.v[parent(i)]>=#[trigger]m@.v[i] by {
++                if i==node { } else if parent(i)==node { } else { }
++            }
++            return m;
++        }
++        let ghost prev=m@;
++        m=unsafe {exchange(s,p,node,m)};
++        proof {
++            perm_exchange(prev,_initial@,p as int,node as int);
++            move_frame(prev.v,m@.v,orig,end as int,p as int,node as int);
++            assert forall |i:int| 1<=i<end && i!=p && parent(i)!=p
++                implies m@.v[parent(i)]>=#[trigger]m@.v[i] by {
++                let par=parent(i);
++                if par==node {
++                    assert(prev.v[p as int]>=prev.v[i]);
++                } else {
++                    assert(i!=node);
++                    assert(prev.v[par]>=prev.v[i]);
++                }
++            }
++            assert forall |i:int| 1<=i<end && parent(i)==p
++                implies m@.v[p as int]>=#[trigger]m@.v[i] by {
++                if i==node {
++                    assert(m@.v[i]==prev.v[p as int]);
++                } else {
++                    assert(prev.v[p as int]>=prev.v[i]);
++                }
++            }
++            assert forall |i:int| 1<=i<end && parent(i)==p && p>0
++                implies m@.v[parent(p as int)]>=#[trigger]m@.v[i] by {
++                assert(prev.v[parent(p as int)]>=prev.v[p as int]);
++                if i!=node {assert(prev.v[p as int]>=prev.v[i]);}
++            }
++        }
++        node=p;
++    }
++    assert forall |i:int| 1<=i<end implies m@.v[parent(i)]>=#[trigger]m@.v[i] by {
++        if parent(i)==0 {} else {}
++    }
++    m
++}
++
+ #[inline]
+ unsafe fn extract(s:&Sort,end:usize,input:Ghost<Model>,initial:Ghost<Seq<int>>)->(r:Ghost<Model>)
+     requires 1<=end<s.n,s.n*s.size<=isize::MAX,initial@.len()==s.n,perm(input@,initial@),
+@@ -650,7 +787,7 @@
+         swapped_partition(input@.v,swapped@.v,end as int);
+         swapped_order(input@.v,swapped@.v,end as int);
+     }
+-    let r=unsafe {sift(s,0,end,swapped,initial)};
++    let r=unsafe {bottom_up(s,end,swapped,initial)};
+     proof {
+         restore_partition(swapped@.v,r@.v,end as int);
+         restore_order(swapped@.v,r@.v,end as int);

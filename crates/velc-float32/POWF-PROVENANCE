@@ -1,0 +1,1 @@
+Arm Limited 2017–2018 MIT. Native Rust port of musl v1.2.6 scalar powf for the pinned x86_64 profile. The table/reduction helpers are checked; the SSE polynomial rounding is independently checked by native parity and is not universally proved.

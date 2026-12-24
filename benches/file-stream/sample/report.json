@@ -1,0 +1,56 @@
+{
+  "scope": "one 512KiB regular file, CPU process time, fresh native process per arm, close included, not general libc speed",
+  "cpu": 0,
+  "architecture": "x86_64",
+  "bytes": 524288,
+  "content_sha256": "b1eb043c301d5aefcc130d9ae128653c6d31bbb93e700d7d30498c6d5e79bba2",
+  "object_sha256": "0905a8f6da00160a8c2ed5c0e7d5a535027023f0864a8b260ae2b84fb45f5883",
+  "elf_sha256": {
+    "before": "2bd4b0f1af8bfec5b713bcbdb95d324914a4faea439f0fafa272565cfb6f8284",
+    "after": "41693016516d1d17411bff88a645539c66dd3ad208aa98e47411b9adce1edb46",
+    "after-control": "41693016516d1d17411bff88a645539c66dd3ad208aa98e47411b9adce1edb46",
+    "reference-musl": "463faa1996ea8ab6b2603b3fe29952d2643fbfd0b44aedeeeec535453e648e77",
+    "reference-glibc": "1558fe1a9f59aa29c03f244415f534b4f1e86e47fe4d60794c0f5b28388a11ef"
+  },
+  "median_ms": {
+    "fgetc": {
+      "before": 151.247361,
+      "after": 5.627149,
+      "after-control": 5.672187,
+      "reference-musl": 1.613565,
+      "reference-glibc": 1.761454
+    },
+    "fputc": {
+      "before": 142.905295,
+      "after": 6.699632,
+      "after-control": 6.809219,
+      "reference-musl": 2.604855,
+      "reference-glibc": 2.646166
+    },
+    "fread4096": {
+      "before": 0.69445,
+      "after": 0.649324,
+      "after-control": 0.624577,
+      "reference-musl": 0.543056,
+      "reference-glibc": 0.529877
+    },
+    "fwrite4096": {
+      "before": 1.025812,
+      "after": 0.962218,
+      "after-control": 0.975658,
+      "reference-musl": 0.85598,
+      "reference-glibc": 0.854248
+    }
+  },
+  "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+  "releases": {
+    "before": {
+      "source": "b2eff85ad5d60258decb75d694f7b7db54c5d800",
+      "archive_sha256": "7ffd05d6a3feba0423ba4d41b462dcb5181c7c40cc1c2b703b321ae50f974962"
+    },
+    "after": {
+      "source": "d5dfba7747a16a7f3e67029b4e1a69224934151a",
+      "archive_sha256": "422448f556334763cb57a39e2266086b1310d7a1f82de574e33d12863a102ac7"
+    }
+  }
+}

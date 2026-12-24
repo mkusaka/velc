@@ -1,0 +1,99 @@
+{
+  "commit": "51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf",
+  "sdk_objects": 17,
+  "object_manifest": [
+    [
+      "adler32.o",
+      "cfd2536a8625f254d363198d0e4602544f75f9b9615d3f15e88210860279b469"
+    ],
+    [
+      "compress.o",
+      "5a53f38ba868c6ade95dc3ba552beacab74bd741e5975a5b7c351e8ce4c0daee"
+    ],
+    [
+      "crc32.o",
+      "fc84794686d41931830862d818770d52296b1a462c10917875dc30f610b6acb2"
+    ],
+    [
+      "deflate.o",
+      "315e00840abb6c729680a430a3f79e12bf5fddca2537cc574e50e9ec38527879"
+    ],
+    [
+      "example.o",
+      "681fbafaac856e56d4955ed343adc6bef1a4fd9961b83d9ce7d80614305b7655"
+    ],
+    [
+      "gzclose.o",
+      "0f8a8fdcd10051f0cb0df346e677dbcd2e640117d6ea79d9241635bfd7e724d8"
+    ],
+    [
+      "gzlib.o",
+      "8ed868603137a5f4fb6ca5b0e2e96859f5337b17d5f73a6ea3f76d9836234554"
+    ],
+    [
+      "gzread.o",
+      "b2d017569eb0556fa6d9a63abebc5a39060a3772a5e75c72818b85d4664df4f8"
+    ],
+    [
+      "gzwrite.o",
+      "a736f3460185c2f8d33f4c75711ca83b7fa77f4387de8566fde5349a84d38b2f"
+    ],
+    [
+      "infback.o",
+      "0df41833ede2f4a140c769f56dd7342d89649031d9bc357089b2eeafffacdd06"
+    ],
+    [
+      "inffast.o",
+      "e484ce89e6d0296492efbfe1dae5d14367ac50b5ad861460d6fe092a01368d3a"
+    ],
+    [
+      "inflate.o",
+      "10e1191e77a4838cd28c0c87f1c0f4415595b3df228e8b50793007bfb7e687ff"
+    ],
+    [
+      "inftrees.o",
+      "ba60dc9ef2d66aad6bd1892b5753c75066de3f22dc14669eb0d5911b21395c23"
+    ],
+    [
+      "minigzip.o",
+      "1ffd964065ab0dfa4e6732affa647735ea49ae2d057b07ae564eaac018c82707"
+    ],
+    [
+      "trees.o",
+      "f7711112f2f42d69c6c9f6a6b8b88827b477702b6a65fd050366754e0cc3dd49"
+    ],
+    [
+      "uncompr.o",
+      "8f068b384d2b3cc25085333ece3219575e5cd3039f597cbd5cf79966a963ef25"
+    ],
+    [
+      "zutil.o",
+      "25bab66c1a2af1ee584ec21d79af6979abb6ca86268836776ae5a5b14e57e518"
+    ]
+  ],
+  "stream_rows_per_owner_linkage": 12,
+  "example_lines": 8,
+  "plugin_levels": 10,
+  "owned_plugin_inode": true,
+  "same_pie": true,
+  "startup_external_needed_tested": true,
+  "startup_shared_siblings": 1,
+  "observations": {
+    "example": "f310cbe7fd9b19e6a39db1d8085481e067f8fed6966519e4c192ae9a868da8c6",
+    "example_gzip": "8105512c252dfe6d5b610f38adc851da5f1ac8d48d5824c81634ebba74e2e63f",
+    "stream": [
+      "d1111b245f685176180e6f1631e6dc49badf6672368e9ce260c71355165effdf",
+      "59869db34853933b239f1e2219cf7d431da006aa919635478511fabbfc8849d2",
+      "f61f27bd17de546264aa58f40f3aafaac7021e0ef69c17f6b1b4cd7664a037ec",
+      "1dd18551186dd23d33a08281369dafa215d14906ede64fb4e38f36ece1f5d544",
+      "7a025e397c045ef45203a44c8a04db5e6a7aaa510d921d4379a180aab8970ae4",
+      "6827ff776e1973fb0a79f86cb6fb71ed671c2f3c2c488ad656d78f84318a264c",
+      "33a1a462bc4aaa6d7685e82e99c4d97dadaa65382f633ed7d577eb7e56db093e",
+      "3904a733a4d16136812c511ac95dff61b07a9a1b6fcd4232af8975b673d078dc",
+      "38c5f0adf945ab1084c389bbe0c7f8c491fef8e71e1750858adcae4d1f331b55",
+      "b573ac3d8722e440aa774642197580f6612bb146a15806c4293883217d0fbd60",
+      "4bf8d7abf2f9358c54c8f075fe5d4ca19bcb11127a03b540bc593879ca8478cd",
+      "11a8d19afa76ef00d3f547387a12d4ad0adf3da8da1401a948988df8755caa6e"
+    ]
+  }
+}

@@ -1,0 +1,107 @@
+#define _GNU_SOURCE 1
+#include <stdlib.h>
+#include <stdint.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/resource.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#include <errno.h>
+#include <pthread.h>
+#include <sched.h>
+static int mapped(uintptr_t addr){
+ unsigned char state;
+ if(mincore((void *)(addr&~(uintptr_t)4095),4096,&state)==0)return 1;
+ return errno==ENOMEM ? 0:-1;
+}
+static uintptr_t live[4];
+static pthread_barrier_t barrier;
+static int meet(void){
+ int r=pthread_barrier_wait(&barrier);
+ return r!=0 && r!=PTHREAD_BARRIER_SERIAL_THREAD;
+}
+static void *rotate(void *arg){
+ const unsigned char tag=*(unsigned char *)arg;
+ for(unsigned i=0;i<1200;i++){
+   size_t n=i%3==0?4376:i%3==1?16384:65536;
+   unsigned char *p=malloc(n+(i&31));
+   if(!p)return (void *)1;
+   if(i<3){
+      unsigned self=tag-81u;
+      live[self]=(uintptr_t)p;
+      if(meet())abort();
+      for(unsigned j=0;j<4;j++)if(j!=self&&live[j]==live[self])abort();
+      if(meet())abort();
+   }
+   p[0]=tag;p[n-1]=(unsigned char)i;
+   if((i&7)==0)sched_yield();
+   if(p[0]!=tag||p[n-1]!=(unsigned char)i)return (void *)2;
+   free(p);
+ }
+ return NULL;
+}
+static int pressure(void){
+ unsigned char *p=malloc(65536);
+ if(!p)return 30;
+ p[0]=45;p[65535]=87;
+ struct rlimit r;
+ if(getrlimit(RLIMIT_AS,&r))return 31;
+ r.rlim_cur=1;
+ if(setrlimit(RLIMIT_AS,&r))return 32;
+ errno=0;
+ if(realloc(p,1024u*1024u*1024u)||errno!=ENOMEM||p[0]!=45||p[65535]!=87)return 33;
+ free(p);return 0;
+}
+int main(int argc,char **argv){
+ if(argc!=2||(strcmp(argv[1],"pool")&&strcmp(argv[1],"direct")))return 19;
+ int reuse=!strcmp(argv[1],"pool");
+ const size_t sizes[]={4376,16384,65536};
+ for(unsigned i=0;i<3;i++){
+  size_t n=sizes[i];unsigned char *a=malloc(n),*b=malloc(n);
+  if(!a||!b||a==b||((uintptr_t)a&15))return 1;
+  memset(a,0xba,n);memset(b,0xcb,n);
+  uintptr_t old=(uintptr_t)a,other=(uintptr_t)b;
+  free(a);free(b);
+  if(mapped(old)!=reuse||mapped(other)!=0)return 2;
+  a=calloc(1,n);
+  if(!a||(reuse&&(uintptr_t)a==old))return 3;
+  for(size_t j=0;j<n;j++)if(a[j])return 4;
+  free(a);
+  a=malloc(n+1);
+  if(!a||(reuse&&(uintptr_t)a!=old))return 5;
+  a[0]=11;a[n-1]=12;
+  unsigned char *c=realloc(a,n*2+1);
+  if(!c||c[0]!=11||c[n-1]!=12)return 6;
+  free(c);
+  void *aligned=NULL;
+  if(posix_memalign(&aligned,4096,n)||!aligned||((uintptr_t)aligned&4095))return 7;
+  free(aligned);
+ }
+ unsigned char *p=malloc(4376);
+ if(!p)return 8;
+ uintptr_t known=(uintptr_t)p;
+ free(p);
+ if(mapped(known)!=reuse)return 20;
+ pid_t child=fork();
+ if(child<0)return 9;
+ if(child==0){
+    unsigned char *q=malloc(4376);
+    if(!q||(reuse&&(uintptr_t)q!=known))_exit(10);
+    q[0]=34;free(q);_exit(0);
+ }
+ int status;
+ if(waitpid(child,&status,0)!=child||!WIFEXITED(status)||WEXITSTATUS(status))return 11;
+ p=malloc(4376);
+ if(!p||(reuse&&(uintptr_t)p!=known))return 12;
+ free(p);
+ if(pthread_barrier_init(&barrier,NULL,4))return 17;
+ pthread_t ids[4]; unsigned char tags[]={81,82,83,84};
+ for(unsigned i=0;i<4;i++)if(pthread_create(ids+i,NULL,rotate,tags+i))return 13;
+ for(unsigned i=0;i<4;i++){void *r;if(pthread_join(ids[i],&r)||r)return 14;}
+ if(pthread_barrier_destroy(&barrier))return 18;
+ child=fork();
+ if(child<0)return 15;
+ if(child==0)_exit(pressure());
+ if(waitpid(child,&status,0)!=child||!WIFEXITED(status)||WEXITSTATUS(status))return 16;
+ return 0;
+}

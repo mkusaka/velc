@@ -1,0 +1,10 @@
+# Fixture only; deliberately no system records.
+chosen 432/udp other-alias
+chosen 431/tcp alias-t
+a-service-name-longer-than-15 433/tcp forty
+weak-prefix +434/tcp-alias
+436text 436/udp
+other 437/udp # comment-only
+third 438/tcp vl-alias
+another 440/tcp partial-prefix alpha+bravo
+end-port 65535/tcp

@@ -1,0 +1,3336 @@
+{
+  "application": "BusyBox 1.37.0",
+  "upstream_commit": "be7d1b7b1701d225379bc1665487ed0871b592a5",
+  "configuration": "no shell, private PT_INTERP, named applets only",
+  "app_code_model": "-fPIE",
+  "applets": [
+    "ascii",
+    "base32",
+    "base64",
+    "basename",
+    "bunzip2",
+    "bzcat",
+    "bzip2",
+    "cat",
+    "chmod",
+    "cksum",
+    "clear",
+    "cmp",
+    "comm",
+    "cp",
+    "cut",
+    "dd",
+    "dirname",
+    "dos2unix",
+    "du",
+    "echo",
+    "expand",
+    "factor",
+    "false",
+    "fold",
+    "gunzip",
+    "gzip",
+    "head",
+    "hexdump",
+    "link",
+    "ln",
+    "lzma",
+    "md5sum",
+    "mkdir",
+    "mkfifo",
+    "mv",
+    "nl",
+    "od",
+    "paste",
+    "printenv",
+    "pwd",
+    "readlink",
+    "realpath",
+    "rev",
+    "rm",
+    "rmdir",
+    "sha1sum",
+    "sha256sum",
+    "sha512sum",
+    "sleep",
+    "sort",
+    "split",
+    "strings",
+    "sum",
+    "tac",
+    "tail",
+    "tee",
+    "touch",
+    "tr",
+    "true",
+    "truncate",
+    "tsort",
+    "uname",
+    "unexpand",
+    "uniq",
+    "unix2dos",
+    "unlink",
+    "unlzma",
+    "unxz",
+    "usleep",
+    "wc",
+    "which",
+    "xxd",
+    "xz",
+    "zcat"
+  ],
+  "identical_elf": true,
+  "missing_provider_link_control": true,
+  "velc_loader_sha256": "aadfb37fb857344c0cd752f5140c861153a0874e074b5aa96be4cd058e450513",
+  "musl_loader_sha256": "9a8e3c019e7aeec51987a04ff487707bbe05cda63b3bfbe7d3733c43d8a30ceb",
+  "applet_inputs_sha256": "742f69e3fa1a5f90cf22e65a5cd2269d2a138760b6f4cdfed5c37d58c541fdd5",
+  "elf_sha256": "af03f305ab12f340d97387fa81bd3119dafc696bd8e38a7bda5a84fa065698de",
+  "known_scope": "Only listed dynamic applets and cases; not full BusyBox.",
+  "observations": [
+    {
+      "fixture_state": [],
+      "applet": "ascii",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 1327,
+      "stdout_sha256": "59606ed2a100f72de512e98b5be44d07ae70b98275210c50455f68e5832f45f3",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "base32",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "base32",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 9,
+      "stdout_sha256": "909682bdf39db89dffc7b9725fc5a6890eb8571b601fdc4cb891e465661cc84e",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "base32",
+      "case": 2,
+      "exit_status": 0,
+      "stdout_size": 12815,
+      "stdout_sha256": "c6a052554a6ec451a18758e65a98ffae2b1c71817c4194377a4447428ec8b202",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "base32",
+      "case": 3,
+      "exit_status": 0,
+      "stdout_size": 418726,
+      "stdout_sha256": "dc480f25f8bd76467ebb47d92b631478512095be47e77c968f684049b0a3ab4e",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "base64",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "base64",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 5,
+      "stdout_sha256": "1b0a698c398da5c5865ed1ec4ba12c6c01a08f33a519fe8ef0fdbda20e19019e",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "base64",
+      "case": 2,
+      "exit_status": 0,
+      "stdout_size": 10679,
+      "stdout_sha256": "f08463cca5e59e14a3480c33a0efedec16f8441c1657421fd23112778f15e7e9",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "base64",
+      "case": 3,
+      "exit_status": 0,
+      "stdout_size": 348940,
+      "stdout_sha256": "d84c36ad88369b60f8e26cbb450acfe641273dc866e591669d41415066b4f2a0",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "basename",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 4,
+      "stdout_sha256": "8a8f60ecb09b7e64c6d5214a8043865e608507db8c3f61f995eae6d078875901",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "basename",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 7,
+      "stdout_sha256": "2b9d34170d53c39a00e3228c817ef26a774dcc71aca2217ea1cf349d2153a4d3",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "basename",
+      "case": 2,
+      "exit_status": 0,
+      "stdout_size": 2,
+      "stdout_sha256": "a3a5e715f0cc574a73c3f9bebb6bc24f32ffd5b67b387244c2c909da779a1478",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "basename",
+      "case": 3,
+      "exit_status": 0,
+      "stdout_size": 2,
+      "stdout_sha256": "f465c3739385890c221dff1a05e578c6cae0d0430e46996d319db7439f884336",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "bunzip2",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 15876,
+      "stdout_sha256": "229ce5f3d292da08f6c5343c0d4b8158c8f35f68e9987382e63312a612166c03",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "bzcat",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 15876,
+      "stdout_sha256": "229ce5f3d292da08f6c5343c0d4b8158c8f35f68e9987382e63312a612166c03",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "bzip2",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 781,
+      "stdout_sha256": "8d97f21e908b218bcb68846e2bd380cb1ccc80784117102c9a2a40dc6b14ccad",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "cat",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 258304,
+      "stdout_sha256": "c3b104032a518a6ef188d569b8098306101b8ffdbf38029a1b38c171380632f4",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "cat",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 5,
+      "stdout_sha256": "08bb5e5d6eaac1049ede0893d30ed022b1a4d9b5b48db414871f51c9cb35283d",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "cat",
+      "case": 2,
+      "exit_status": 0,
+      "stdout_size": 258304,
+      "stdout_sha256": "c3b104032a518a6ef188d569b8098306101b8ffdbf38029a1b38c171380632f4",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "cat",
+      "case": 3,
+      "exit_status": 0,
+      "stdout_size": 258324,
+      "stdout_sha256": "ddc054cc4c42f15a65c952cf44806931889fd9885ef0b429412201a828666f71",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "cat",
+      "case": 4,
+      "exit_status": 1,
+      "stdout_size": 14,
+      "stdout_sha256": "1fbffcee0e4ebdfa1657de82a8aa42b0ca097abb9ab9fccd4b5845f4738dfd9e",
+      "stderr_size": 60,
+      "stderr_sha256": "bc78c38833ddbcc629c6e5a1caacfd5d161043671dea73ca92a33a5f2d36e184"
+    },
+    {
+      "fixture_state": [
+        [
+          "folder",
+          16877,
+          2,
+          null
+        ],
+        [
+          "other",
+          33188,
+          1,
+          [
+            1,
+            "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+          ]
+        ],
+        [
+          "source",
+          33184,
+          1,
+          [
+            1207,
+            "057b146dbbe3046a4013eb90adcadf77c520d4efc09b019d0c2408d2e168a061"
+          ]
+        ]
+      ],
+      "applet": "chmod",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [
+        [
+          "folder",
+          16832,
+          2,
+          null
+        ],
+        [
+          "other",
+          33188,
+          1,
+          [
+            1,
+            "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+          ]
+        ],
+        [
+          "source",
+          33188,
+          1,
+          [
+            1207,
+            "057b146dbbe3046a4013eb90adcadf77c520d4efc09b019d0c2408d2e168a061"
+          ]
+        ]
+      ],
+      "applet": "chmod",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "cksum",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 13,
+      "stdout_sha256": "6f68e74985f3da366943c8b0452c390c070cb272a1274ad9db98d07236cebe88",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "cksum",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 13,
+      "stdout_sha256": "d8ac619bd2a2b04c9ae350b88465a88745c14acee28774ceff76621af2375d50",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "cksum",
+      "case": 2,
+      "exit_status": 0,
+      "stdout_size": 16,
+      "stdout_sha256": "edacb0b94ec76cda41886e0e7673e77e31e612fa61855ed80e97b8cdee603a80",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "cksum",
+      "case": 3,
+      "exit_status": 0,
+      "stdout_size": 27,
+      "stdout_sha256": "3dce1638cb0eeb19b97da425aa9027561e7051055379fbc8b24ccc01d637886b",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "clear",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 6,
+      "stdout_sha256": "d4be3503fa0233d333b53624c55d7e2352fbe3d24d976e936c63fcb96735336c",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "cmp",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "cmp",
+      "case": 1,
+      "exit_status": 1,
+      "stdout_size": 42,
+      "stdout_sha256": "d513fa3ea07b028b0853596bd1bdd9e3a893801041070ea9e869d1605a4d6faa",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "comm",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 18,
+      "stdout_sha256": "204f3b9475db98bb92771eb15c7ea795e3d23dab26fffd09bd7986ff9b25f150",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [
+        [
+          "copy",
+          33188,
+          1,
+          [
+            1207,
+            "057b146dbbe3046a4013eb90adcadf77c520d4efc09b019d0c2408d2e168a061"
+          ]
+        ],
+        [
+          "folder",
+          16877,
+          2,
+          null
+        ],
+        [
+          "other",
+          33188,
+          1,
+          [
+            1,
+            "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+          ]
+        ],
+        [
+          "source",
+          33188,
+          1,
+          [
+            1207,
+            "057b146dbbe3046a4013eb90adcadf77c520d4efc09b019d0c2408d2e168a061"
+          ]
+        ]
+      ],
+      "applet": "cp",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [
+        [
+          "folder",
+          16877,
+          2,
+          null
+        ],
+        [
+          "other",
+          33188,
+          1,
+          [
+            1207,
+            "057b146dbbe3046a4013eb90adcadf77c520d4efc09b019d0c2408d2e168a061"
+          ]
+        ],
+        [
+          "source",
+          33188,
+          1,
+          [
+            1207,
+            "057b146dbbe3046a4013eb90adcadf77c520d4efc09b019d0c2408d2e168a061"
+          ]
+        ]
+      ],
+      "applet": "cp",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "cut",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 4,
+      "stdout_sha256": "f4cc711092050b85d025c482ce24181ddda5e449c2aa60773ca1aea9dca5eb3e",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "cut",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 4,
+      "stdout_sha256": "17fd9b113e176bf5553086aacd510a6ad704c19af6fcc3ad866fd79725e68cd8",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "cut",
+      "case": 2,
+      "exit_status": 0,
+      "stdout_size": 6,
+      "stdout_sha256": "d5771ee7f736b532794309ac4e19b275bfdf65eb49c6fd0672a46bbc33b607aa",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "dd",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 10,
+      "stdout_sha256": "84d89877f0d4041efb6bf91a16f0248f2fd573e6af05c19f96bedb9f882f7882",
+      "stderr_size": 31,
+      "stderr_sha256": "768afbace5b7ad151f052b18bab55d3b171be9aedf7c5e1384270f8fa6bda4d1"
+    },
+    {
+      "fixture_state": [],
+      "applet": "dd",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 21,
+      "stdout_sha256": "52417bf50e82bb41488501398215635557b9618741edde1e118f1a845169c2ac",
+      "stderr_size": 31,
+      "stderr_sha256": "9f0fea9cccd8a0eed35d20644dc632c8a798329229c2ba73ed7de9e07823c59a"
+    },
+    {
+      "fixture_state": [],
+      "applet": "dirname",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 15,
+      "stdout_sha256": "3240ecc151c9cc718410b99b8029469609963bcd801e8fd55b475b9b859d5407",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "dirname",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 2,
+      "stdout_sha256": "eb4bd64f7014f7d42e9d358035802242741b974e8dfcd37c59f9c21ce29d781e",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "dirname",
+      "case": 2,
+      "exit_status": 0,
+      "stdout_size": 5,
+      "stdout_sha256": "c2f8e5577834ddc74ffbee478840f64a7868dc0a72c481e7937c23cea8a1ca8e",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "dirname",
+      "case": 3,
+      "exit_status": 0,
+      "stdout_size": 2,
+      "stdout_sha256": "f465c3739385890c221dff1a05e578c6cae0d0430e46996d319db7439f884336",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "dos2unix",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 13,
+      "stdout_sha256": "058053d87c818d699cde0f00d670bca0e1c6ad857caa9758ea6a556d7c64fcee",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "du",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 11,
+      "stdout_sha256": "b59baaf3e78255f44199d252a14ca58cb2b5a94db247c9d63371e5a1e5bf2d0c",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "echo",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 1,
+      "stdout_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "echo",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 17,
+      "stdout_sha256": "9640bdeff19c09a5724fa851db98c2b723a41ca19976a6e2a04d72d7d1abd314",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "echo",
+      "case": 2,
+      "exit_status": 0,
+      "stdout_size": 8,
+      "stdout_sha256": "4aaafe445bb070a430b65bedda86a55ad5e5bdc015e5bd5311981497a58656b1",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "echo",
+      "case": 3,
+      "exit_status": 0,
+      "stdout_size": 4,
+      "stdout_sha256": "9dd98d2330dcb90c52edf9ba898ee6d084283e4a0a19dd79e3c3b9c155161ab6",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "echo",
+      "case": 4,
+      "exit_status": 0,
+      "stdout_size": 13,
+      "stdout_sha256": "b71c4ba34f52d498a1d7f24f5378205773a1f01ea0d0106dc879e70d5c45bd91",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "echo",
+      "case": 5,
+      "exit_status": 0,
+      "stdout_size": 11,
+      "stdout_sha256": "e6852ab8c4ec35f09e67f882d3cbc6b593591088f03844b9580cf24d3abc3814",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "echo",
+      "case": 6,
+      "exit_status": 0,
+      "stdout_size": 6,
+      "stdout_sha256": "35e25854bc09abb6a87aad5243d39a3505fdafa8c6c367e0f083dbde36ad5d93",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "echo",
+      "case": 7,
+      "exit_status": 0,
+      "stdout_size": 19,
+      "stdout_sha256": "d1602f04100f461d1342392fc3ea5cb3f2c7dbe4688e766e0de98bdf9d670e77",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "echo",
+      "case": 8,
+      "exit_status": 0,
+      "stdout_size": 16387,
+      "stdout_sha256": "e9d666d472f0f592471642b1d5570af6aaf7aae82c71e8b7fc206c5a40badbb3",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "expand",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 18,
+      "stdout_sha256": "9056a7e77547ab53986219d36c0aa4f423a47c29443ae4040a37fab43488b57c",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "expand",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 8,
+      "stdout_sha256": "0163625794f04349e300ebbb4252e4727a4204c7d45398aa82dc45a54638e84f",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "factor",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 45,
+      "stdout_sha256": "5ad606363b2d1afa9812d3811ef798984904d9eae501fd90c3fb4198833a7d31",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "false",
+      "case": 0,
+      "exit_status": 1,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "false",
+      "case": 1,
+      "exit_status": 1,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "fold",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 5,
+      "stdout_sha256": "b9e68e1bea3e5b19ca6b2f98b73a54b73daafaa250484902e09982e07a12e733",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "fold",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 180,
+      "stdout_sha256": "884a1213a85940dc23ceafbbbdcfff8857bea75573a3a2ba7219144dd8beaaf8",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "gunzip",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 15876,
+      "stdout_sha256": "229ce5f3d292da08f6c5343c0d4b8158c8f35f68e9987382e63312a612166c03",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "gzip",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 422,
+      "stdout_sha256": "6fcaba9548c918c823d6e9372a71e607d0f814cd3fb3ed9f26a2ea2ee5bcdbc5",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "head",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 80,
+      "stdout_sha256": "91d675db9c84e8cfe8c1a667b34e94a902b1da8d297d74ee5a69b7092f548289",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "head",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 14,
+      "stdout_sha256": "1fbffcee0e4ebdfa1657de82a8aa42b0ca097abb9ab9fccd4b5845f4738dfd9e",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "head",
+      "case": 2,
+      "exit_status": 0,
+      "stdout_size": 13,
+      "stdout_sha256": "60655a84d47a3ddbe935582d4455bac0f15bb633c89f14f3b34b30c219c9e6fc",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "hexdump",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "hexdump",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 56,
+      "stdout_sha256": "bb95b1fc416c17d7ab42958d9020f50de8cb70a7062e1ba198f49e7324d952ee",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "hexdump",
+      "case": 2,
+      "exit_status": 0,
+      "stdout_size": 1592,
+      "stdout_sha256": "1096014883a44a07f72ec48135d14061b8f413e7ee52db7ec82e836489bb77b0",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [
+        [
+          "folder",
+          16877,
+          2,
+          null
+        ],
+        [
+          "other",
+          33188,
+          1,
+          [
+            1,
+            "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+          ]
+        ],
+        [
+          "other-link",
+          33188,
+          2,
+          [
+            1207,
+            "057b146dbbe3046a4013eb90adcadf77c520d4efc09b019d0c2408d2e168a061"
+          ]
+        ],
+        [
+          "source",
+          33188,
+          2,
+          [
+            1207,
+            "057b146dbbe3046a4013eb90adcadf77c520d4efc09b019d0c2408d2e168a061"
+          ]
+        ]
+      ],
+      "applet": "link",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [
+        [
+          "folder",
+          16877,
+          2,
+          null
+        ],
+        [
+          "other",
+          33188,
+          1,
+          [
+            1,
+            "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+          ]
+        ],
+        [
+          "other-link",
+          33188,
+          2,
+          [
+            1207,
+            "057b146dbbe3046a4013eb90adcadf77c520d4efc09b019d0c2408d2e168a061"
+          ]
+        ],
+        [
+          "source",
+          33188,
+          2,
+          [
+            1207,
+            "057b146dbbe3046a4013eb90adcadf77c520d4efc09b019d0c2408d2e168a061"
+          ]
+        ]
+      ],
+      "applet": "ln",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [
+        [
+          "folder",
+          16877,
+          2,
+          null
+        ],
+        [
+          "other",
+          33188,
+          1,
+          [
+            1,
+            "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+          ]
+        ],
+        [
+          "soft",
+          41471,
+          1,
+          "source"
+        ],
+        [
+          "source",
+          33188,
+          1,
+          [
+            1207,
+            "057b146dbbe3046a4013eb90adcadf77c520d4efc09b019d0c2408d2e168a061"
+          ]
+        ]
+      ],
+      "applet": "ln",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "lzma",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 15876,
+      "stdout_sha256": "229ce5f3d292da08f6c5343c0d4b8158c8f35f68e9987382e63312a612166c03",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "md5sum",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 36,
+      "stdout_sha256": "1553369d5db1e37c49c013494234c15697404472b82d8d5ee2ba109fb74e8c29",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "md5sum",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 36,
+      "stdout_sha256": "f00bfe50709bd888bf48f8fdf536369ccac8e6842a33f8f6e2d8215b7ee19a5d",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "md5sum",
+      "case": 2,
+      "exit_status": 0,
+      "stdout_size": 36,
+      "stdout_sha256": "5aa2d6202f0c6876ea64184f578cf426e7b9c0625c8523eeb9167a15e45f639f",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "md5sum",
+      "case": 3,
+      "exit_status": 0,
+      "stdout_size": 44,
+      "stdout_sha256": "5fe962ec03ae6c654ebc32b282e1b4e96d4dd1be80da281d293f57cc52995363",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [
+        [
+          "folder",
+          16877,
+          2,
+          null
+        ],
+        [
+          "fresh",
+          16877,
+          2,
+          null
+        ],
+        [
+          "other",
+          33188,
+          1,
+          [
+            1,
+            "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+          ]
+        ],
+        [
+          "source",
+          33188,
+          1,
+          [
+            1207,
+            "057b146dbbe3046a4013eb90adcadf77c520d4efc09b019d0c2408d2e168a061"
+          ]
+        ]
+      ],
+      "applet": "mkdir",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [
+        [
+          "folder",
+          16877,
+          2,
+          null
+        ],
+        [
+          "other",
+          33188,
+          1,
+          [
+            1,
+            "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+          ]
+        ],
+        [
+          "source",
+          33188,
+          1,
+          [
+            1207,
+            "057b146dbbe3046a4013eb90adcadf77c520d4efc09b019d0c2408d2e168a061"
+          ]
+        ],
+        [
+          "test.fifo",
+          4516,
+          1,
+          null
+        ]
+      ],
+      "applet": "mkfifo",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [
+        [
+          "folder",
+          16877,
+          2,
+          null
+        ],
+        [
+          "moved",
+          33188,
+          1,
+          [
+            1207,
+            "057b146dbbe3046a4013eb90adcadf77c520d4efc09b019d0c2408d2e168a061"
+          ]
+        ],
+        [
+          "other",
+          33188,
+          1,
+          [
+            1,
+            "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+          ]
+        ]
+      ],
+      "applet": "mv",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [
+        [
+          "folder",
+          16877,
+          2,
+          null
+        ],
+        [
+          "other",
+          33188,
+          1,
+          [
+            1207,
+            "057b146dbbe3046a4013eb90adcadf77c520d4efc09b019d0c2408d2e168a061"
+          ]
+        ]
+      ],
+      "applet": "mv",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "nl",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 26,
+      "stdout_sha256": "a58f3cc9053a976917554431c52b4bbbaed2e539ba4335a5f5d9b24c615f3f9c",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "nl",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 28,
+      "stdout_sha256": "ae26583d49c1d10789be68d97ec418dec8900ec5c2dc570a8c4aacff3efce9fd",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "od",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 30,
+      "stdout_sha256": "353d1288f28ce105802d1a68b790bb5b6759185897a67d39d9bd510faebd0cf7",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "od",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 16407,
+      "stdout_sha256": "a0dcdf49935b4a89e6adf8449b81bb3f7a21e08eafdfc63793136415e26d6b75",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "od",
+      "case": 2,
+      "exit_status": 0,
+      "stdout_size": 65,
+      "stdout_sha256": "cfbcba4ac76211086d1044d8e65a4d55e845233258da7b44e0b23dc0b27cc3a9",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "paste",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 28,
+      "stdout_sha256": "2b1decbd368ec7969a91701fb24d53e0c0b93e9500951b6a78f06e9500b9f36b",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "printenv",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 2,
+      "stdout_sha256": "12f37a8a84034d3e623d726fe10e5031f4df997ac13f4d5571b5a90c41fb84fe",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "printenv",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 9,
+      "stdout_sha256": "72b95e5818f8164b7db8590d893c1cd4ed28bb7c353673b3876b877528d1e032",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "pwd",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 81,
+      "stdout_sha256": "0c9d55a16691003188fda6513497b1dc7d95a9d07f6ad0a628c3fe8e16e7ee2a",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "readlink",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 9,
+      "stdout_sha256": "8399e411a496b4ac6da24db2c6d7dd4723016bab75732e1e3fabc3282b237a72",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "realpath",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 90,
+      "stdout_sha256": "38751f092eff64e07a720fdd0d4441a735654f7a0f01fa5d32b444ff9ad031c2",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "realpath",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 90,
+      "stdout_sha256": "38751f092eff64e07a720fdd0d4441a735654f7a0f01fa5d32b444ff9ad031c2",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "rev",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 8,
+      "stdout_sha256": "d7545e704e3dc477b7dca25525100fefe51065472670ac3514ab3c9c8d4f9646",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "rev",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 14,
+      "stdout_sha256": "8df4c9e595bcad81b67dcf48ffbf7685cd8a8f6650bddf6efc5671f9913a9583",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [
+        [
+          "folder",
+          16877,
+          2,
+          null
+        ],
+        [
+          "other",
+          33188,
+          1,
+          [
+            1,
+            "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+          ]
+        ]
+      ],
+      "applet": "rm",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [
+        [
+          "other",
+          33188,
+          1,
+          [
+            1,
+            "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+          ]
+        ],
+        [
+          "source",
+          33188,
+          1,
+          [
+            1207,
+            "057b146dbbe3046a4013eb90adcadf77c520d4efc09b019d0c2408d2e168a061"
+          ]
+        ]
+      ],
+      "applet": "rmdir",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "sha1sum",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 44,
+      "stdout_sha256": "44218a353cf33e655b4dc9df451f9472291740337d5d721c2a8c67ad10335561",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "sha1sum",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 44,
+      "stdout_sha256": "7be4c9d16917dd19b0de9460ed12f28aecad1f5e0e365a13befbecff91b83fe3",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "sha1sum",
+      "case": 2,
+      "exit_status": 0,
+      "stdout_size": 44,
+      "stdout_sha256": "808fe39f3de01ac149d7022d9c0f17c2e77fe2bfb5c1b1d66e3957dacaa2fe91",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "sha1sum",
+      "case": 3,
+      "exit_status": 0,
+      "stdout_size": 52,
+      "stdout_sha256": "5b896b9cbe63153b6bbbc8a55a042e4652a8ae81781b8809c7a7f965f0d6e639",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "sha256sum",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 68,
+      "stdout_sha256": "abcfa6a9d4df344d1781bc2560b5e4cdcae08b39ed303063535e7e1e926a304a",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "sha256sum",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 68,
+      "stdout_sha256": "3037103b5833a3a6a132fee525b05d963dd32445ffa08e9e2e7fd5342a04f332",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "sha256sum",
+      "case": 2,
+      "exit_status": 0,
+      "stdout_size": 68,
+      "stdout_sha256": "112b97d9811468a1593476530046efe6a402ea776e78a06fe7f563aa577cc291",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "sha256sum",
+      "case": 3,
+      "exit_status": 0,
+      "stdout_size": 76,
+      "stdout_sha256": "9ab77c4125bf3d189c32389d6dee50b815068175291c5c151346de9d4cde4215",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "sha512sum",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 132,
+      "stdout_sha256": "812160ce574405a60c604edad1ede913a13ba956dde9181ebc96a81f3d431dac",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "sha512sum",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 132,
+      "stdout_sha256": "f5f6b03112dd982857d2fdef1f2075cba32d4721a9a9fd14b5054d9c6632a2ed",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "sha512sum",
+      "case": 2,
+      "exit_status": 0,
+      "stdout_size": 132,
+      "stdout_sha256": "7790b7aafd2547b17a87aa2657a18fec37224a869cf53894d2d9c85b1d8c1274",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "sha512sum",
+      "case": 3,
+      "exit_status": 0,
+      "stdout_size": 140,
+      "stdout_sha256": "4ef6c276b396df393a0fe34136fc5e1f5d869c2e8cec77448034427706fd559e",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "sleep",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "sort",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 16,
+      "stdout_sha256": "9b868af68ea5076f73676cc36f17d3aceabb9c69a784c2fa3d471a30cfdc6119",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "sort",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 9,
+      "stdout_sha256": "bc6eee5c87636e8db604ddf1d10948538c1525a5fbb0852551df3fc7300e9345",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "sort",
+      "case": 2,
+      "exit_status": 0,
+      "stdout_size": 14,
+      "stdout_sha256": "1fbffcee0e4ebdfa1657de82a8aa42b0ca097abb9ab9fccd4b5845f4738dfd9e",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [
+        [
+          "folder",
+          16877,
+          2,
+          null
+        ],
+        [
+          "other",
+          33188,
+          1,
+          [
+            1,
+            "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+          ]
+        ],
+        [
+          "source",
+          33188,
+          1,
+          [
+            1207,
+            "057b146dbbe3046a4013eb90adcadf77c520d4efc09b019d0c2408d2e168a061"
+          ]
+        ],
+        [
+          "xaa",
+          33188,
+          1,
+          [
+            4,
+            "911169ddaaf146aff539f58c26c489af3b892dff0fe283c1c264c65ae5aa59a2"
+          ]
+        ]
+      ],
+      "applet": "split",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [
+        [
+          "folder",
+          16877,
+          2,
+          null
+        ],
+        [
+          "other",
+          33188,
+          1,
+          [
+            1,
+            "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+          ]
+        ],
+        [
+          "source",
+          33188,
+          1,
+          [
+            1207,
+            "057b146dbbe3046a4013eb90adcadf77c520d4efc09b019d0c2408d2e168a061"
+          ]
+        ],
+        [
+          "xaa",
+          33188,
+          1,
+          [
+            16,
+            "85206af8253fafc24efe5762a3be61cde4eedee1526cd424373258facfc9614a"
+          ]
+        ],
+        [
+          "xab",
+          33188,
+          1,
+          [
+            16,
+            "6adc1e0ce26c6c8e4fc93a38dde9c20de13a4035751f3f45773f073a731771eb"
+          ]
+        ],
+        [
+          "xac",
+          33188,
+          1,
+          [
+            16,
+            "accb583f9ef37100fc6b8f8564542b1321113afc314713e268262655c9f85e65"
+          ]
+        ],
+        [
+          "xad",
+          33188,
+          1,
+          [
+            16,
+            "713b4f787122ca9b3ce160a9a24c0c2481cd30683417c0b6eeb52b493c92afab"
+          ]
+        ],
+        [
+          "xae",
+          33188,
+          1,
+          [
+            16,
+            "4f4978cd9f4439e6bb928cd3456d40730fa32543e16a01f476a51a2a2c6ecd37"
+          ]
+        ],
+        [
+          "xaf",
+          33188,
+          1,
+          [
+            16,
+            "d8f9ebc5ee65bc1c0bbef1ea3170bab492c652bfb763e71257b6933cdd411269"
+          ]
+        ],
+        [
+          "xag",
+          33188,
+          1,
+          [
+            16,
+            "5d0cbd65caab964aaa64b0aa9b8ae8cb145a320b0d2e50005cfa8e5d6403c9c0"
+          ]
+        ],
+        [
+          "xah",
+          33188,
+          1,
+          [
+            16,
+            "d092c55237ceaa9652b4137f642cfb79f4b6e8946e7c3d09c76c109964744e85"
+          ]
+        ],
+        [
+          "xai",
+          33188,
+          1,
+          [
+            16,
+            "77969032d955732315921e5afc0065fc9dd1715a4d13a48061fa3a36f16c33aa"
+          ]
+        ],
+        [
+          "xaj",
+          33188,
+          1,
+          [
+            16,
+            "f2ab7e529eb903a06aea6abf560fb30b557802bbc1ff807d161b95f0ebc9ed6e"
+          ]
+        ],
+        [
+          "xak",
+          33188,
+          1,
+          [
+            16,
+            "e2828dd68faccdf8375c3c2b87d7e6f2df7e8cd1fde08413e5673383ab01c735"
+          ]
+        ],
+        [
+          "xal",
+          33188,
+          1,
+          [
+            16,
+            "e957de444e96df21511a2c689db8e53058ce0048c803301826ade393a3ec72c4"
+          ]
+        ],
+        [
+          "xam",
+          33188,
+          1,
+          [
+            16,
+            "01f5aa499789da35a0e6286c9a79b09b4624e5b8a88deab41f9b969ba4b5915b"
+          ]
+        ],
+        [
+          "xan",
+          33188,
+          1,
+          [
+            16,
+            "af7252944a86a1f9552f0c42bf0bba1a333f379924c02189dde32c17a5292f50"
+          ]
+        ],
+        [
+          "xao",
+          33188,
+          1,
+          [
+            16,
+            "06f715d6a3ae2ab2fd6ed283351a8fff893b76e0d3051b07c21a99790e6372ee"
+          ]
+        ],
+        [
+          "xap",
+          33188,
+          1,
+          [
+            16,
+            "b1c3d3f44675b972a96a185c901226318563c7c481aacb72a9aa95ec76e35c66"
+          ]
+        ],
+        [
+          "xaq",
+          33188,
+          1,
+          [
+            16,
+            "1bde9fa1515be596fd9f565d4f8da1dbe4a9ddbaa3067bf807895ae184b8ad14"
+          ]
+        ],
+        [
+          "xar",
+          33188,
+          1,
+          [
+            16,
+            "661c3873a94a37453b373fa89f3ff6af2e6ee461d2af18d205164349557eb8ad"
+          ]
+        ],
+        [
+          "xas",
+          33188,
+          1,
+          [
+            16,
+            "66cb418268d972ad415186e4314468747b08237d0d54830d32ee40b2eae9aa0e"
+          ]
+        ],
+        [
+          "xat",
+          33188,
+          1,
+          [
+            16,
+            "16d5b0c6ffaba4ed3950d86f2aedf36c65ee700b0c10e50adb7d306ac28e5575"
+          ]
+        ],
+        [
+          "xau",
+          33188,
+          1,
+          [
+            16,
+            "35b24f938850edb785f3302f16c958d5489ab2cb99c55fad736f1a7de9e417ce"
+          ]
+        ],
+        [
+          "xav",
+          33188,
+          1,
+          [
+            16,
+            "b456735b2d3c8b6773d16d1d5185d8f1d51cd6365ca12e028daa1607da1c01f2"
+          ]
+        ],
+        [
+          "xaw",
+          33188,
+          1,
+          [
+            16,
+            "e541bb7b8ab894844c0faa549c806be2636dc0d09554330b6ddaad124b90cbf4"
+          ]
+        ],
+        [
+          "xax",
+          33188,
+          1,
+          [
+            16,
+            "c2c400750d6d9c9c83d0cd2624a85ff87887df8ee60fcbae1e8d7b3c3b9008af"
+          ]
+        ],
+        [
+          "xay",
+          33188,
+          1,
+          [
+            16,
+            "84543186dc31787216ee65d7050dc4954f8a43a8c66932e338a0662bac71a762"
+          ]
+        ],
+        [
+          "xaz",
+          33188,
+          1,
+          [
+            16,
+            "25102395ec27034f3ccf6e6e6ce8f683e49059e355e1203a397211bbbb7d6cde"
+          ]
+        ],
+        [
+          "xba",
+          33188,
+          1,
+          [
+            16,
+            "6b361a0ec65ceaa65946257ead12ac3b0cdc20e325ff9135b3b9aa6ae1391f55"
+          ]
+        ],
+        [
+          "xbb",
+          33188,
+          1,
+          [
+            16,
+            "3d0fc492b3f68c30498c5b4475b30e0763a330100a21df8b6244cb3f8259b4b4"
+          ]
+        ],
+        [
+          "xbc",
+          33188,
+          1,
+          [
+            16,
+            "45a085649ca8bfd772273a4c42888dcc99a0c6440423f97fe8f7bf22060026b9"
+          ]
+        ],
+        [
+          "xbd",
+          33188,
+          1,
+          [
+            16,
+            "8ad476aefd8daa18d4ff34dfe8e31cff0c4872e5d93f0860d2203eae8e7e8292"
+          ]
+        ],
+        [
+          "xbe",
+          33188,
+          1,
+          [
+            16,
+            "93b23a4b0c063d85641be0a129150c7efbcb4b7a84f97e89a2c60a34b9413d59"
+          ]
+        ],
+        [
+          "xbf",
+          33188,
+          1,
+          [
+            16,
+            "38ee4c0108cd9c77d06a5ad2396ab6efed12003be5ad421c234e3e5d737aaada"
+          ]
+        ],
+        [
+          "xbg",
+          33188,
+          1,
+          [
+            16,
+            "3c3a6185d607cea9b92222eb59928edd19ba2ef3f0221680072763ff1b252763"
+          ]
+        ],
+        [
+          "xbh",
+          33188,
+          1,
+          [
+            16,
+            "c3275c3d822df31af8a8e559eb0fb824f4daeafdb7e951f9ca6fb547f45dfb67"
+          ]
+        ],
+        [
+          "xbi",
+          33188,
+          1,
+          [
+            16,
+            "add918466ddc59700faeb6fc720c7645a4554c6dd38dd06c6cc672141f1bc2f6"
+          ]
+        ],
+        [
+          "xbj",
+          33188,
+          1,
+          [
+            16,
+            "7317f1b7ac863d94c617391b8b8f0f9cdfa1acdad66838326988a8a1dbed68bc"
+          ]
+        ],
+        [
+          "xbk",
+          33188,
+          1,
+          [
+            16,
+            "22d27c7c59c326bf5a26f555695cbceabf03b07765b137c190b2e2d60c660cf7"
+          ]
+        ],
+        [
+          "xbl",
+          33188,
+          1,
+          [
+            16,
+            "43ab02b61b971305b21451539e582e4ebdda9aa3fb83bea6d7643d32f2c07839"
+          ]
+        ],
+        [
+          "xbm",
+          33188,
+          1,
+          [
+            16,
+            "6cd80f6842b2a3a1d69e77a7a058d96f1cb266e6e3f1804fe5b8af19002bec60"
+          ]
+        ],
+        [
+          "xbn",
+          33188,
+          1,
+          [
+            16,
+            "fc1b4010015a306a07c17ba3ae643cf4f76b1a4b2401f95883f1acaf282efad5"
+          ]
+        ],
+        [
+          "xbo",
+          33188,
+          1,
+          [
+            16,
+            "9b77a36976b098d675baf7a8e472fff4e352aa306ccb891677b13bf8c9d6593e"
+          ]
+        ],
+        [
+          "xbp",
+          33188,
+          1,
+          [
+            16,
+            "3c0d75c2410fe33e4c9d478aa6df9f5b5f122ec579619c709548450e4441691e"
+          ]
+        ],
+        [
+          "xbq",
+          33188,
+          1,
+          [
+            16,
+            "064909cfe5ae08e83350197d9e28d6db93f812308de4a3eb009ec0179f6e3fd3"
+          ]
+        ],
+        [
+          "xbr",
+          33188,
+          1,
+          [
+            16,
+            "ee345552d614a735f1a1a78795176b03858b1fd718350e73116a21be44b14691"
+          ]
+        ],
+        [
+          "xbs",
+          33188,
+          1,
+          [
+            16,
+            "c33f3cd0caaa0f655d701e72eb96b6791521a3163adcc92d0a7e8e68e854a4dd"
+          ]
+        ],
+        [
+          "xbt",
+          33188,
+          1,
+          [
+            16,
+            "c646ec34a10c7cd8b3fdc1e52dc81887e9c8e114dd9e81e9e30e31972735881d"
+          ]
+        ],
+        [
+          "xbu",
+          33188,
+          1,
+          [
+            16,
+            "08658a016b100ce87f0bd99c29792b9d72943e53b0372f8e3dfbb475fdbd8539"
+          ]
+        ],
+        [
+          "xbv",
+          33188,
+          1,
+          [
+            16,
+            "1960b9970e1c57364414f0da8f8c2be7e8aed6cbe464c97943c48f8556b1970b"
+          ]
+        ],
+        [
+          "xbw",
+          33188,
+          1,
+          [
+            16,
+            "41112d791fcbede2081fd8debfb0c479867b7f7aaf93ea2a70d7b378af7e5337"
+          ]
+        ],
+        [
+          "xbx",
+          33188,
+          1,
+          [
+            16,
+            "2cf8d2bfd6d6ff1ffca0abeecbbdb8dc7819ea908ec9bbf3682373c86de5e24a"
+          ]
+        ],
+        [
+          "xby",
+          33188,
+          1,
+          [
+            16,
+            "1b4b180cc56bea0eeb4a8faf539f757621f215e208960fba12cf4b1432c3d5f0"
+          ]
+        ],
+        [
+          "xbz",
+          33188,
+          1,
+          [
+            16,
+            "51da87d86094ff29499594d0dafc1f7fc232baa6968358dcb55e49f78c0d710e"
+          ]
+        ],
+        [
+          "xca",
+          33188,
+          1,
+          [
+            16,
+            "6cf85355e1d132549ae775509e4dedd644974c5c2a6a831aa594177bc7ad3a69"
+          ]
+        ],
+        [
+          "xcb",
+          33188,
+          1,
+          [
+            16,
+            "48c32bd9f92c36d06a9d52589e7b1609c2405512eb2a3db7caee0f80aa508a31"
+          ]
+        ],
+        [
+          "xcc",
+          33188,
+          1,
+          [
+            16,
+            "48455b336d8af54ac9c2653ab70e0766148737ed487c6e96e96c3e5a24d477f1"
+          ]
+        ],
+        [
+          "xcd",
+          33188,
+          1,
+          [
+            16,
+            "35a1d8e9d91508bf44406a77a6621e54aafc6320fa5da5e4852704901b3948fd"
+          ]
+        ],
+        [
+          "xce",
+          33188,
+          1,
+          [
+            16,
+            "e3c6ecaee951fc4db64acff826b164793881706e2db8fcde08741a875a00c9ea"
+          ]
+        ],
+        [
+          "xcf",
+          33188,
+          1,
+          [
+            16,
+            "86c1563166e78c31205c3fbf0a482259bdf49cca10afbec9b4600236964e7e68"
+          ]
+        ],
+        [
+          "xcg",
+          33188,
+          1,
+          [
+            16,
+            "a332587d9dbfd8695a46d3b15732c9de877b83913ebe7fbc538e2794e61c38e4"
+          ]
+        ],
+        [
+          "xch",
+          33188,
+          1,
+          [
+            16,
+            "50269a7cc592f97cc1614ec4236552498e288d3c170b85d452c45d461d9edf4d"
+          ]
+        ],
+        [
+          "xci",
+          33188,
+          1,
+          [
+            16,
+            "4f7c8877fa6ba611910a86d449faf47a7ff2fd43c93ada555693b2b5bc92ee16"
+          ]
+        ],
+        [
+          "xcj",
+          33188,
+          1,
+          [
+            16,
+            "3260a8d846177c392bac3f9a50a0a509e004671ddf81b66e50da9639ebebcfee"
+          ]
+        ],
+        [
+          "xck",
+          33188,
+          1,
+          [
+            16,
+            "d1d0a43ae7dfcb70680207a85706579e8fd3a9b5d00d6d999386fd337c75efae"
+          ]
+        ],
+        [
+          "xcl",
+          33188,
+          1,
+          [
+            16,
+            "6f24499faa4748fa99ff59a77f6ee4038b9ef31e499219c80d0adbf7320cbee2"
+          ]
+        ],
+        [
+          "xcm",
+          33188,
+          1,
+          [
+            16,
+            "e0312bea68478ba3928161002457c54a7fe5a22c969ce536bbf97c4f6b5dec68"
+          ]
+        ],
+        [
+          "xcn",
+          33188,
+          1,
+          [
+            16,
+            "62c623f2443e6a8c651ca4d899750f613cfb1657b5320f52cbbbfaa16298e134"
+          ]
+        ],
+        [
+          "xco",
+          33188,
+          1,
+          [
+            16,
+            "6055b4a7269e9e158b3f5453325f993f59e3a3353d07198c18d28463378fe2b5"
+          ]
+        ],
+        [
+          "xcp",
+          33188,
+          1,
+          [
+            16,
+            "f5134289bea00ee4b1260446945f0b83d15ce610b668c9c9e838224bc2ef4d55"
+          ]
+        ],
+        [
+          "xcq",
+          33188,
+          1,
+          [
+            16,
+            "df780ddd3b30f8ff714633329d942de82dda1bfd16564719f12c6a51fd545f31"
+          ]
+        ],
+        [
+          "xcr",
+          33188,
+          1,
+          [
+            16,
+            "d5533cb61ad60708cae2aa63582d83c756bbe4db10ff2a1a49df6c20495cd8e3"
+          ]
+        ],
+        [
+          "xcs",
+          33188,
+          1,
+          [
+            16,
+            "b59487a623c70f8c0fb091c54d12b9b48ace7877611e3ab93ec2b21a76ec0d61"
+          ]
+        ],
+        [
+          "xct",
+          33188,
+          1,
+          [
+            16,
+            "b2c23aad1befcce01d5f512075865189ba3e2a80c9ab1927fa6739b818fadbac"
+          ]
+        ],
+        [
+          "xcu",
+          33188,
+          1,
+          [
+            16,
+            "6815a91f24ab20852f8707b62908bebd2b650b778498198adb07c9972a458aba"
+          ]
+        ],
+        [
+          "xcv",
+          33188,
+          1,
+          [
+            16,
+            "be4970f5a54f512c2e832a89ef79ff53965864b60ca78e0de5ec48893643d9b5"
+          ]
+        ],
+        [
+          "xcw",
+          33188,
+          1,
+          [
+            16,
+            "16bed44e099bd0f2dd1002d6a12ccda793a2ab5b530e540e38cc6b46ca5d75e4"
+          ]
+        ],
+        [
+          "xcx",
+          33188,
+          1,
+          [
+            16,
+            "2437518f78d030bc60fa39c0b5419303a40fa09d2a59095502d80c587cc0a90c"
+          ]
+        ],
+        [
+          "xcy",
+          33188,
+          1,
+          [
+            16,
+            "55f8063425c78b71528eb14d9d051ff9c4c9e2916b19e5616b340a8cfc3856de"
+          ]
+        ],
+        [
+          "xcz",
+          33188,
+          1,
+          [
+            16,
+            "e7b26ae50eb52f5d66febbd2c3444b67c0566a38b4d711227c53174e6659ab81"
+          ]
+        ],
+        [
+          "xda",
+          33188,
+          1,
+          [
+            16,
+            "ac83c00bdee90fece37c3ad001f4e5e0a44db1ddd18a16ddcd7c5cb487903126"
+          ]
+        ],
+        [
+          "xdb",
+          33188,
+          1,
+          [
+            16,
+            "d97fcda9c23921299dfda4f2f52bf5cde8bb5cd4d0a022c3a37ed693ba7fcec2"
+          ]
+        ],
+        [
+          "xdc",
+          33188,
+          1,
+          [
+            16,
+            "416d590d9c87065c6b3392f248e32a6df412e89f5d48ece205b5b6b2bb599d87"
+          ]
+        ],
+        [
+          "xdd",
+          33188,
+          1,
+          [
+            16,
+            "3bf5ab014750d2bda26ca3e47cdc70afd8c814c7f274754488229fe18d569753"
+          ]
+        ],
+        [
+          "xde",
+          33188,
+          1,
+          [
+            16,
+            "2c87db3375b2140e318f8285ff022631dcb54fba9c0f5fb713f4cfb97e465fa0"
+          ]
+        ],
+        [
+          "xdf",
+          33188,
+          1,
+          [
+            16,
+            "663c835b5eb11c1cea465d9b1861fb18f09c30e1ba8e2ad74938ecc1fc912f7a"
+          ]
+        ],
+        [
+          "xdg",
+          33188,
+          1,
+          [
+            16,
+            "e1adbbd79be18f0aa2a7405928f33327ce9037d0529337451667314c00d2d864"
+          ]
+        ],
+        [
+          "xdh",
+          33188,
+          1,
+          [
+            16,
+            "a72afaf359efe15b8f9d623d693ec5cd39816cccc9c3b0eba83659bdf9801af6"
+          ]
+        ],
+        [
+          "xdi",
+          33188,
+          1,
+          [
+            16,
+            "d04cfce5725f10cd2f65e0747315721d1e76cfb295918da2a1cf6ee2e6975c89"
+          ]
+        ],
+        [
+          "xdj",
+          33188,
+          1,
+          [
+            16,
+            "640d7cc5868b9b429432509da34911f0f02d0f5ef0d03cb7562b2adc95ee8823"
+          ]
+        ],
+        [
+          "xdk",
+          33188,
+          1,
+          [
+            16,
+            "1efaf2dab6256dc592ef91940589adb4f700cf6f402b058d599f1cc3c6e7373e"
+          ]
+        ],
+        [
+          "xdl",
+          33188,
+          1,
+          [
+            16,
+            "4341125453d2e4d61ccd0d367bf6f7d64a67063f88b59692774466f9b043c00d"
+          ]
+        ],
+        [
+          "xdm",
+          33188,
+          1,
+          [
+            16,
+            "a85782d7f06961e4a18dc8bdd66d4b9429121b03577f55d1492ef334a0237f6a"
+          ]
+        ],
+        [
+          "xdn",
+          33188,
+          1,
+          [
+            16,
+            "4db1d6a06dd44f343a10d46289a6d1f60c26c317498bbc735e4ce8abbd2d4ed0"
+          ]
+        ],
+        [
+          "xdo",
+          33188,
+          1,
+          [
+            16,
+            "45fd9ad23e641cf0d5a393af509bf490aae4f301e5ed978329620b97ffe9e0a1"
+          ]
+        ],
+        [
+          "xdp",
+          33188,
+          1,
+          [
+            16,
+            "2db1dcb953717f93b47d6b89ba7659e57100236c217c1a30fad6279e50ed0177"
+          ]
+        ],
+        [
+          "xdq",
+          33188,
+          1,
+          [
+            16,
+            "915f180ef9291183f088bd3d9271bf57b129014a91e8703d1a99cfb841a26c47"
+          ]
+        ],
+        [
+          "xdr",
+          33188,
+          1,
+          [
+            16,
+            "cc948f856aa84394d666ea5cbb33a2f6e1e4f55b033d2f6d09b1f5031c1aaebd"
+          ]
+        ],
+        [
+          "xds",
+          33188,
+          1,
+          [
+            16,
+            "a94512e5fd235fcc4f2c9c4c711d81585c8b3839b53130d43b559aa182e609bd"
+          ]
+        ],
+        [
+          "xdt",
+          33188,
+          1,
+          [
+            16,
+            "450e7be8b04dafe9b0cc88b4248341f1609d9f17a96a17eafe9adfe4f2653d4f"
+          ]
+        ],
+        [
+          "xdu",
+          33188,
+          1,
+          [
+            16,
+            "a1eabc821481466e50311d437568874dcc60ea2ad61e4e53288c2a2e4324b19f"
+          ]
+        ],
+        [
+          "xdv",
+          33188,
+          1,
+          [
+            16,
+            "53761bb3369008ad45facee5ea24ac51ad5cefc46b60c3e7fe097d86db4153db"
+          ]
+        ],
+        [
+          "xdw",
+          33188,
+          1,
+          [
+            16,
+            "12bd7fa4011d8e80d5c8235f40a7512236ed4135486eb71741dc197419cb4327"
+          ]
+        ],
+        [
+          "xdx",
+          33188,
+          1,
+          [
+            16,
+            "fa8c84fb67727343e4a4e262c4fd0e6e166846d31b57185cf36ec8287b18c302"
+          ]
+        ],
+        [
+          "xdy",
+          33188,
+          1,
+          [
+            16,
+            "c2d43eede93970fc6e5704a5ab43b37d77b23d7fe6b81844e1ca29e6ac2eea1f"
+          ]
+        ],
+        [
+          "xdz",
+          33188,
+          1,
+          [
+            16,
+            "243c5d8255c315343a072832ab594a187e0255e0a8c2b205327be6738b57c43b"
+          ]
+        ],
+        [
+          "xea",
+          33188,
+          1,
+          [
+            16,
+            "e73a0a5e97707c075ec51cf8dcfae1ad3ba9f4f555178ba5bbb8012ff1792434"
+          ]
+        ],
+        [
+          "xeb",
+          33188,
+          1,
+          [
+            16,
+            "a895039848953c121786ce86fe7239709f0c96e039a9883e2bb528914fb4e283"
+          ]
+        ],
+        [
+          "xec",
+          33188,
+          1,
+          [
+            16,
+            "e2065b5a4d08a3cf98089e33f612cece8cf1165b04fe6fec2de2760dce3c2fd2"
+          ]
+        ],
+        [
+          "xed",
+          33188,
+          1,
+          [
+            16,
+            "7e176d2c928f48c6e2210971b94bb27f19bb437e13e0ebf6210f890a9c23faf8"
+          ]
+        ],
+        [
+          "xee",
+          33188,
+          1,
+          [
+            16,
+            "0a1042cbfaa5c4054e9f0586eb23015665cb0ce317b694f08111e0e3c9ecd3c1"
+          ]
+        ],
+        [
+          "xef",
+          33188,
+          1,
+          [
+            16,
+            "5ceda1c6f281b65f0b52db97ec14a0ee5a5e18add0be5f165d7731d93601dbc4"
+          ]
+        ],
+        [
+          "xeg",
+          33188,
+          1,
+          [
+            16,
+            "1ea1ebc5e7addb37e300272e06fd2da57a0d0c17ebac317869cbc51d2904b401"
+          ]
+        ],
+        [
+          "xeh",
+          33188,
+          1,
+          [
+            16,
+            "9dd2293d016f5d95856481ab333c5a29b487e33f55e12a92246bb2e655b3ec24"
+          ]
+        ],
+        [
+          "xei",
+          33188,
+          1,
+          [
+            16,
+            "f4c8d28415874d50c252edb522cbff3479eca1e219c0a3380948db9b37b0c864"
+          ]
+        ],
+        [
+          "xej",
+          33188,
+          1,
+          [
+            16,
+            "b9bb77df718d02c5dbb0fdebbf60287d65433ff1890bc7d6acce1b793f02007c"
+          ]
+        ],
+        [
+          "xek",
+          33188,
+          1,
+          [
+            16,
+            "a77c68b498293843408e1c60122b805ac99c3d6fe3bf563413350c4a2b6559af"
+          ]
+        ],
+        [
+          "xel",
+          33188,
+          1,
+          [
+            16,
+            "ccdc4b8ea012408fd19ecb4cc6a262f32456a831860f1e4c2db7c9409c4ea854"
+          ]
+        ],
+        [
+          "xem",
+          33188,
+          1,
+          [
+            16,
+            "d26a81be5b46059ffe5d7ad6d7d5eb42cf07822af0eb1e7d826f4d139e6fb96f"
+          ]
+        ],
+        [
+          "xen",
+          33188,
+          1,
+          [
+            16,
+            "6387149aedbd43cf8c21cf81a28f1dd9891cd50a66de268d3f8519e1e52b93e9"
+          ]
+        ],
+        [
+          "xeo",
+          33188,
+          1,
+          [
+            16,
+            "20afbda8d461cb84861629e079d145df1d4aafa0b6ac0bb8a9a0c88222fc8e64"
+          ]
+        ],
+        [
+          "xep",
+          33188,
+          1,
+          [
+            16,
+            "4e2c4505d82c5a5a6bbc17c0d821a06ee2c2ef0c682a7a0d50c8011fb10d3f1f"
+          ]
+        ],
+        [
+          "xeq",
+          33188,
+          1,
+          [
+            16,
+            "2d6826e2c26362d6e42e1ee0a717f66eda2c6f30e1239f1ef21e83aafa1c6c15"
+          ]
+        ],
+        [
+          "xer",
+          33188,
+          1,
+          [
+            16,
+            "3b121826ea478a411a47cd7fd1760d89df7e2746dd9a7d631ba2f4af3e2e6ef7"
+          ]
+        ],
+        [
+          "xes",
+          33188,
+          1,
+          [
+            16,
+            "761c0d3a158af1118437657c8d65ab97b314afdb6830af07df66cec715f9c82b"
+          ]
+        ],
+        [
+          "xet",
+          33188,
+          1,
+          [
+            16,
+            "18ff640e40e3db8882c1d310134d5aac281eddd71b81a0cad440ac6577329e93"
+          ]
+        ],
+        [
+          "xeu",
+          33188,
+          1,
+          [
+            16,
+            "a662ec37ca7763fc54eea8b0b8634173a804c5c26d4f4507f67d30f604d8beee"
+          ]
+        ],
+        [
+          "xev",
+          33188,
+          1,
+          [
+            8,
+            "9c7f507fc048d30a0e8796dc369beab4d11baa936fdf8124e40091c1689a635e"
+          ]
+        ]
+      ],
+      "applet": "split",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "strings",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 18,
+      "stdout_sha256": "809bcbb61f0a9643748ef21fec1b3bce7fedfd405e28b5e9b34fa999e5609858",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "strings",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 14,
+      "stdout_sha256": "1fbffcee0e4ebdfa1657de82a8aa42b0ca097abb9ab9fccd4b5845f4738dfd9e",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "sum",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 13,
+      "stdout_sha256": "8c7d83eb2a68658212e4c067bbd8d5ccf88d072314d3d78644aba4df5fa463c9",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "sum",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 13,
+      "stdout_sha256": "39c88f9ea99f2788615b311544d590881937624f8c4928dc8eb1aa0e67ccff44",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "sum",
+      "case": 2,
+      "exit_status": 0,
+      "stdout_size": 13,
+      "stdout_sha256": "18cd56cf06c682fbe00a6c2cb07e700fc2b1486529a4cce4c476ddcd27178ffa",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "sum",
+      "case": 3,
+      "exit_status": 0,
+      "stdout_size": 13,
+      "stdout_sha256": "ebd7c178d41d6da233e7e7720fa29d05dd4b4739a2c85b3f72460de7d79fbf69",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "tac",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 14,
+      "stdout_sha256": "da5482e6a0eff104b620d4a2b5fc64813f1e648b951a80fa6daf3090a8485a6c",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "tac",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 14,
+      "stdout_sha256": "74188f94a1d25802fc4d32e9e0a38888d7eac2800a9e9e0eff2502669f31a5a7",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "tail",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 80,
+      "stdout_sha256": "a457386b4355df26f5f9c90bf42bf1d55109a7276ea2706ff79ec6b33da1f940",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "tail",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 14,
+      "stdout_sha256": "1fbffcee0e4ebdfa1657de82a8aa42b0ca097abb9ab9fccd4b5845f4738dfd9e",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "tail",
+      "case": 2,
+      "exit_status": 0,
+      "stdout_size": 13,
+      "stdout_sha256": "60655a84d47a3ddbe935582d4455bac0f15bb633c89f14f3b34b30c219c9e6fc",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "tee",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 6,
+      "stdout_sha256": "c962fa1be311981f0f965857e89b000707f9cea07a069d073461308f3019200f",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "tee",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 258304,
+      "stdout_sha256": "c3b104032a518a6ef188d569b8098306101b8ffdbf38029a1b38c171380632f4",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [
+        [
+          "folder",
+          16877,
+          2,
+          null
+        ],
+        [
+          "fresh",
+          33188,
+          1,
+          [
+            0,
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          ]
+        ],
+        [
+          "other",
+          33188,
+          1,
+          [
+            1,
+            "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+          ]
+        ],
+        [
+          "source",
+          33188,
+          1,
+          [
+            1207,
+            "057b146dbbe3046a4013eb90adcadf77c520d4efc09b019d0c2408d2e168a061"
+          ]
+        ]
+      ],
+      "applet": "touch",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [
+        [
+          "folder",
+          16877,
+          2,
+          null
+        ],
+        [
+          "other",
+          33188,
+          1,
+          [
+            1,
+            "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+          ]
+        ],
+        [
+          "source",
+          33188,
+          1,
+          [
+            1207,
+            "057b146dbbe3046a4013eb90adcadf77c520d4efc09b019d0c2408d2e168a061"
+          ]
+        ]
+      ],
+      "applet": "touch",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "tr",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 12,
+      "stdout_sha256": "cd25c91b7f82db4af5563e54ec04f5a35094d2106dd6bfd26bee4e5b60787889",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "tr",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 5,
+      "stdout_sha256": "4a50f2f1c10283af6e285db6c757ee0f84311a455c4ed427ea8a9747358351fa",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "tr",
+      "case": 2,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "true",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "true",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [
+        [
+          "folder",
+          16877,
+          2,
+          null
+        ],
+        [
+          "other",
+          33188,
+          1,
+          [
+            1,
+            "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+          ]
+        ],
+        [
+          "source",
+          33188,
+          1,
+          [
+            4,
+            "054edec1d0211f624fed0cbca9d4f9400b0e491c43742af2c5b0abebf0c990d8"
+          ]
+        ]
+      ],
+      "applet": "truncate",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [
+        [
+          "folder",
+          16877,
+          2,
+          null
+        ],
+        [
+          "other",
+          33188,
+          1,
+          [
+            1,
+            "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+          ]
+        ],
+        [
+          "source",
+          33188,
+          1,
+          [
+            2048,
+            "b82e44782732c9292525f025a90f9afd114f8e354f59dbe2bc5fc811d516570f"
+          ]
+        ]
+      ],
+      "applet": "truncate",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "tsort",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 6,
+      "stdout_sha256": "880553fca8fcea94e325ee2cfb48e5a985cc797f39a14cc6d3cedecfeb2ae4d2",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "uname",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 6,
+      "stdout_sha256": "533e1007b450ba293f5e2cb35b768cf963d0a74c6943558059086eda254939c2",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "unexpand",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 3,
+      "stdout_sha256": "2e8cca7013cf03a41967758b7c39fcf439d1ed66acc35090f0d7020eb32eb40e",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "unexpand",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 10,
+      "stdout_sha256": "db51f34e31397c66e5c7507b870b115a23e80d1a921ca2b3f5d6f6d09e4977d3",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "uniq",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 6,
+      "stdout_sha256": "342c01a0c96ec4adf6aaa2bf19f176867aaedeb56cdc03f24ac5b2fcc7e573b7",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "uniq",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 3,
+      "stdout_sha256": "d23f9b4076f55f1e650c593f80f451f2094dc59cce470c063eb22aea63e4cb39",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "uniq",
+      "case": 2,
+      "exit_status": 0,
+      "stdout_size": 7,
+      "stdout_sha256": "f9ea4b8413f7b84383d16b6fdf36872439f9d7223623480c0eebfba0e5291ded",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "unix2dos",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 15,
+      "stdout_sha256": "5536758151607bb81ce8d6f49189b2e84763da9ea84965ab7327e704dae415eb",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [
+        [
+          "folder",
+          16877,
+          2,
+          null
+        ],
+        [
+          "other",
+          33188,
+          1,
+          [
+            1,
+            "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+          ]
+        ]
+      ],
+      "applet": "unlink",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "unlzma",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 15876,
+      "stdout_sha256": "229ce5f3d292da08f6c5343c0d4b8158c8f35f68e9987382e63312a612166c03",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "unxz",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 15876,
+      "stdout_sha256": "229ce5f3d292da08f6c5343c0d4b8158c8f35f68e9987382e63312a612166c03",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "usleep",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "wc",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 30,
+      "stdout_sha256": "aa937c0288d02335f5bed5f1b8b6489ee86ad6517c13dc34ca6384f1c10c428b",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "wc",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 30,
+      "stdout_sha256": "495592be9af344a445cb64d60699dfafbf8ad8034489cc82154d6fde26b9d5d8",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "wc",
+      "case": 2,
+      "exit_status": 0,
+      "stdout_size": 39,
+      "stdout_sha256": "e8dca9687600dbe9e9d9b81fad4146ef81948a811844acfe4f2978c1208fa1a9",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "which",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 7,
+      "stdout_sha256": "a06d663db881164d0ca7e7f4cbea781353f7deeadb1de6fe721701801463d610",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "xxd",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 55,
+      "stdout_sha256": "2dcdd56940a0545b06dab9b7a5212df8e151819b1b0c8c1a96dffd75ca3faa08",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "xxd",
+      "case": 1,
+      "exit_status": 0,
+      "stdout_size": 2233,
+      "stdout_sha256": "852c494d053b0d41fbe84c5975e01e0341f6499221c7b8d55ff995dc967cab73",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "xz",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 15876,
+      "stdout_sha256": "229ce5f3d292da08f6c5343c0d4b8158c8f35f68e9987382e63312a612166c03",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "fixture_state": [],
+      "applet": "zcat",
+      "case": 0,
+      "exit_status": 0,
+      "stdout_size": 15876,
+      "stdout_sha256": "229ce5f3d292da08f6c5343c0d4b8158c8f35f68e9987382e63312a612166c03",
+      "stderr_size": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "copy_globals": [
+    "__environ",
+    "optarg",
+    "optind",
+    "stderr",
+    "stdin",
+    "stdout"
+  ],
+  "missing_interpreter": {
+    "execve_errno": 2
+  },
+  "mapped_owners": {
+    "musl": [
+      "elf",
+      "libc.so"
+    ],
+    "velc": [
+      "elf",
+      "libc.so"
+    ]
+  }
+}

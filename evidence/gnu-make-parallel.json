@@ -1,0 +1,61 @@
+{
+  "scope": "original 4.4.1 recursive -j2 pipe jobserver; private allowlisted recipe dispatcher; no shell/ambient command execution",
+  "rows": [
+    {
+      "provider": "musl",
+      "form": "static",
+      "original_make_sha256": "fa8eeb43afdb17eee1d19d9cd13e66c92180d94103529747b0b2ed56d5b7b105",
+      "partial_exit": 2,
+      "unpaired_worker_exit": 54,
+      "files": {
+        "left.out": "8bdbed09d577c1c0c7d6f97a6ca815ba168ce2386ad56d94ee735dd92fb6776f",
+        "right.out": "9a89d362227842026e9e55037c08aeb0e60f380488449b4ee809db2d9634f16d",
+        "started.left": "ed1a545bb85e55816bbf9566b028b2a0bc456b88f49f6f266c0401048824194b",
+        "started.right": "ed1a545bb85e55816bbf9566b028b2a0bc456b88f49f6f266c0401048824194b",
+        "combined": "02842a81c6e57d0c71bd4f7c69018b07c1cb22efef30377ff716c86f8efbac46"
+      }
+    },
+    {
+      "provider": "musl",
+      "form": "owned",
+      "original_make_sha256": "31176fcd3aaa7b53984ec0dbcf57fe3057d100ff9cfb7e0061117117e9f8710e",
+      "partial_exit": 2,
+      "unpaired_worker_exit": 54,
+      "files": {
+        "left.out": "8bdbed09d577c1c0c7d6f97a6ca815ba168ce2386ad56d94ee735dd92fb6776f",
+        "right.out": "9a89d362227842026e9e55037c08aeb0e60f380488449b4ee809db2d9634f16d",
+        "started.left": "ed1a545bb85e55816bbf9566b028b2a0bc456b88f49f6f266c0401048824194b",
+        "started.right": "ed1a545bb85e55816bbf9566b028b2a0bc456b88f49f6f266c0401048824194b",
+        "combined": "02842a81c6e57d0c71bd4f7c69018b07c1cb22efef30377ff716c86f8efbac46"
+      }
+    },
+    {
+      "provider": "velc",
+      "form": "static",
+      "original_make_sha256": "9d6925155a7c0f94d92ef0fbff0e14ff2c05450018da7cb536e7239d33b5992e",
+      "partial_exit": 2,
+      "unpaired_worker_exit": 54,
+      "files": {
+        "left.out": "8bdbed09d577c1c0c7d6f97a6ca815ba168ce2386ad56d94ee735dd92fb6776f",
+        "right.out": "9a89d362227842026e9e55037c08aeb0e60f380488449b4ee809db2d9634f16d",
+        "started.left": "ed1a545bb85e55816bbf9566b028b2a0bc456b88f49f6f266c0401048824194b",
+        "started.right": "ed1a545bb85e55816bbf9566b028b2a0bc456b88f49f6f266c0401048824194b",
+        "combined": "02842a81c6e57d0c71bd4f7c69018b07c1cb22efef30377ff716c86f8efbac46"
+      }
+    },
+    {
+      "provider": "velc",
+      "form": "owned",
+      "original_make_sha256": "31176fcd3aaa7b53984ec0dbcf57fe3057d100ff9cfb7e0061117117e9f8710e",
+      "partial_exit": 2,
+      "unpaired_worker_exit": 54,
+      "files": {
+        "left.out": "8bdbed09d577c1c0c7d6f97a6ca815ba168ce2386ad56d94ee735dd92fb6776f",
+        "right.out": "9a89d362227842026e9e55037c08aeb0e60f380488449b4ee809db2d9634f16d",
+        "started.left": "ed1a545bb85e55816bbf9566b028b2a0bc456b88f49f6f266c0401048824194b",
+        "started.right": "ed1a545bb85e55816bbf9566b028b2a0bc456b88f49f6f266c0401048824194b",
+        "combined": "02842a81c6e57d0c71bd4f7c69018b07c1cb22efef30377ff716c86f8efbac46"
+      }
+    }
+  ]
+}

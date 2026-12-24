@@ -1,0 +1,46 @@
+name: velc
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux-x86_64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned local tooling
+        run: make bootstrap
+      - name: Build pinned musl against the official release
+        run: make refs
+      - name: Verify and compare release objects, BusyBox and Rust std workloads
+        run: make check applications
+      - name: Preserve executable evidence and negative controls
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: velc-linux-x86_64
+          if-no-files-found: error
+          path: |
+            target/velc/
+            target/sse2/
+            target/avx2/
+            target/tests/
+            !target/tests/busybox-*/**
+            !target/tests/rust-std/**
+      - name: Preserve path-free upstream-application results only
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: velc-application-checks
+          if-no-files-found: error
+          path: |
+            target/tests/busybox-*/report.json
+            target/tests/rust-std/report.json
+      - name: Require full symbol parity on explicit release checks
+        if: github.event_name == 'workflow_dispatch'
+        run: make full-abi
+

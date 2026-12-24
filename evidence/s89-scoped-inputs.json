@@ -1,0 +1,23 @@
+{
+  "cursor_parent": "c4f4b94b72692bfd8180785885a8f0c466feb004",
+  "heldout": {
+    "csv_sha256": "2c46a607f13a9eb1434b8f03d7ce8795df7e26d4b02e7b44357c600bdfc60ca8",
+    "large_candidate_to_prior": 0.784,
+    "rows": 2898
+  },
+  "native_gate_exit": 0,
+  "primary": {
+    "csv_sha256": "58887757208e4531e994eafbb0304277840c29e1e233ddb5c475fa612c4f0b52",
+    "large_candidate_to_prior": 0.77,
+    "rows": 3402
+  },
+  "proof": {
+    "errors": 0,
+    "verified": 175
+  },
+  "startup_scope": "Same app/object for six warm arms each of three private DSO shapes. No whole-library or other performance claim.",
+  "status": "isolated integrated freeze, no change to published S83",
+  "tail_first_patch_sha256": "50cd0456791d8f2403e57fbc240adf291a3e6226586f85b16c6723ded1a8219d",
+  "timed_s83_component_only": true,
+  "verified_and_ordinary_loader_sha256": "f0cf6793a67bbc85be5d88db313afeef641787697212154e04ff3ec88e202e8a"
+}

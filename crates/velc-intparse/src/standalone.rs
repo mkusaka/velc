@@ -1,0 +1,288 @@
+#![no_std]
+#![deny(unsafe_op_in_unsafe_fn)]
+//! C integer conversion on Linux x86_64 LP64.
+use core::ffi::{c_char, c_int, c_long, c_longlong, c_ulong, c_ulonglong};
+use vstd::prelude::*;
+mod scanner;
+type CodeUnit = u8;
+#[inline(always)]
+fn to_byte(c: CodeUnit) -> u8 {
+    c
+}
+
+unsafe extern "C" {
+    fn __errno_location() -> *mut c_int;
+}
+
+verus! {
+// Distinct link sections prevent LLVM from merging C entry addresses.
+// The actual scanner stays shared through the signed/unsigned helper.
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.velc.strtol")]
+/// Parse a valid NUL-terminated C string with an optional writable nonaliasing end pointer.
+///
+/// # Safety
+/// See the C `strtol` contract.
+pub unsafe extern "C" fn strtol(s: *const c_char,end: *mut *mut c_char,base: c_int)->c_long {
+    // SAFETY: C caller supplies the valid input string and optional output.
+    unsafe { convert::<true>(s,end,base) as c_long }
+}
+
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.velc.strtoll")]
+/// # Safety
+/// See the C `strtoll` contract.
+pub unsafe extern "C" fn strtoll(s: *const c_char,end: *mut *mut c_char,base: c_int)->c_longlong {
+    unsafe { convert::<true>(s,end,base) as c_longlong }
+}
+
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.velc.strtoimax")]
+/// # Safety
+/// See the C `strtoimax` contract.
+pub unsafe extern "C" fn strtoimax(s: *const c_char,end: *mut *mut c_char,base: c_int)->i64 {
+    unsafe { convert::<true>(s,end,base) as i64 }
+}
+
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.velc.strtoul")]
+/// # Safety
+/// See the C `strtoul` contract.
+pub unsafe extern "C" fn strtoul(s: *const c_char,end: *mut *mut c_char,base: c_int)->c_ulong {
+    unsafe { convert::<false>(s,end,base) }
+}
+
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.velc.strtoull")]
+/// # Safety
+/// See the C `strtoull` contract.
+pub unsafe extern "C" fn strtoull(s: *const c_char,end: *mut *mut c_char,base: c_int)->c_ulonglong {
+    unsafe { convert::<false>(s,end,base) }
+}
+
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.velc.strtoumax")]
+/// # Safety
+/// See the C `strtoumax` contract.
+pub unsafe extern "C" fn strtoumax(s: *const c_char,end: *mut *mut c_char,base: c_int)->u64 {
+    unsafe { convert::<false>(s,end,base) }
+}
+
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.velc.atoi")]
+/// # Safety
+/// `s` must be a readable, NUL-terminated C string.
+pub unsafe extern "C" fn atoi(s: *const c_char)->c_int {
+    unsafe { simple(s) as c_int }
+}
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.velc.atol")]
+/// # Safety
+/// `s` must be a readable, NUL-terminated C string.
+pub unsafe extern "C" fn atol(s: *const c_char)->c_long {
+    unsafe { simple(s) as c_long }
+}
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.velc.atoll")]
+/// # Safety
+/// `s` must be a readable, NUL-terminated C string.
+pub unsafe extern "C" fn atoll(s: *const c_char)->c_longlong {
+    unsafe { simple(s) as c_longlong }
+}
+
+// This zero-sized ghost adapter binds the FFI input to its C string view.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn associate(_s:*const u8) -> (r: Ghost<Seq<u8>>)
+    ensures r@ == scanner::c_string(_s), scanner::z(r@)
+{
+    Ghost(scanner::c_string(_s))
+}
+
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn store_end(s:*const c_char, end:*mut *mut c_char, offset:usize, Ghost(view):Ghost<Seq<u8>>)
+    requires view == scanner::c_string(s as *const u8), offset < view.len()
+{
+    // SAFETY: C caller supplies valid optional writable end pointer; the
+    // verified offset is in the input object.
+    unsafe { end.write(s.add(offset).cast_mut()) };
+}
+
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn store_errno(err:i32) {
+    // SAFETY: velc's CRT owns and initialized this thread-local cell.
+    unsafe { __errno_location().write(err) };
+}
+
+#[inline(never)]
+#[allow(clippy::cmp_null)] // Verus supports raw equality, not is_null here.
+unsafe fn convert<const SIGNED:bool>(s: *const c_char,end: *mut *mut c_char,base: c_int)->u64 {
+    let Ghost(view) = unsafe { associate(s as *const u8) };
+    let r = unsafe { scanner::scan(s as *const u8,base,SIGNED,false,Ghost(view)) };
+    if end != core::ptr::null_mut() {
+        unsafe { store_end(s,end,r.end,Ghost(view)) };
+    }
+    if r.err != 0 {
+        unsafe { store_errno(r.err) };
+    }
+    r.value
+}
+
+#[inline(never)]
+unsafe fn simple(s: *const c_char)->u64 {
+    let Ghost(view) = unsafe { associate(s as *const u8) };
+    unsafe { scanner::scan(s as *const u8,10,false,true,Ghost(view)) }.value
+}
+}
+
+core::arch::global_asm!(
+    ".weak __strtol_internal",
+    ".set __strtol_internal,strtol",
+    ".weak __strtoll_internal",
+    ".set __strtoll_internal,strtoll",
+    ".weak __strtoimax_internal",
+    ".set __strtoimax_internal,strtoimax",
+    ".weak __strtoul_internal",
+    ".set __strtoul_internal,strtoul",
+    ".weak __strtoull_internal",
+    ".set __strtoull_internal,strtoull",
+    ".weak __strtoumax_internal",
+    ".set __strtoumax_internal,strtoumax",
+);
+
+// POSIX legacy printable integer conversion; NOT an encoding for secrets.
+// Each character carries six low bits first. The sixth contributes only two
+// bits because the pinned API uses a 32-bit word, then sign-extends to long.
+verus! {
+spec fn glyph_of(d:u8)->u8 {
+    if d<12 {(46+d as int) as u8} else if d<38 {(53+d as int) as u8} else {(59+d as int) as u8}
+}
+spec fn in_alphabet(c:u8)->bool {
+    (46<=c<=57)||(65<=c<=90)||(97<=c<=122)
+}
+#[inline(always)]
+fn a64_glyph(d:u8)->(c:u8)
+    requires d<64,
+    ensures c==glyph_of(d),in_alphabet(c),
+            (c<=57 ==> d as int==c as int-46),
+            (65<=c<=90 ==> d as int==c as int-53),
+            (97<=c<=122 ==> d as int==c as int-59),
+{
+    if d<12 {46+d} else if d<38 {53+d} else {59+d}
+}
+#[inline(always)]
+fn a64_digit(c:u8)->(v:Option<u8>)
+    ensures v.is_some()==in_alphabet(c),v.is_some() ==> v.unwrap()<64 && glyph_of(v.unwrap())==c,
+            forall|d:u8| d<64 && #[trigger] glyph_of(d)==c ==> v==Some(d),
+{
+    if c<46 {None} else if c<=57 {Some(c-46)} else if c<65 {None}
+    else if c<=90 {Some(c-53)} else if c<97 {None} else if c<=122 {Some(c-59)} else {None}
+}
+spec fn limb_value(w:u32,i:int)->u8 {
+    if i==0 {(w&63) as u8} else if i==1 {((w>>6)&63) as u8}
+    else if i==2 {((w>>12)&63) as u8} else if i==3 {((w>>18)&63) as u8}
+    else if i==4 {((w>>24)&63) as u8} else {(w>>30) as u8}
+}
+spec fn image_word(a:u8,b:u8,c:u8,d:u8,e:u8,f:u8)->u32 {
+    (a as u32)|((b as u32)<<6)|((c as u32)<<12)|((d as u32)<<18)|((e as u32)<<24)|((f as u32)<<30)
+}
+#[inline(always)]
+fn a64_split(w:u32)->(q:[u8;6])
+    ensures forall|i:int| 0<=i<6 ==> #[trigger] q[i]==limb_value(w,i) && q[i]<64,
+            image_word(q[0],q[1],q[2],q[3],q[4],q[5])==w,
+{
+    let q=[(w&63) as u8,((w>>6)&63) as u8,((w>>12)&63) as u8,((w>>18)&63) as u8,((w>>24)&63) as u8,(w>>30) as u8];
+    assert(((w&63) as u8)<64 && (((w>>6)&63) as u8)<64 && (((w>>12)&63) as u8)<64 && (((w>>18)&63) as u8)<64 && (((w>>24)&63) as u8)<64 && ((w>>30) as u8)<64) by(bit_vector);
+    assert(((((w&63) as u8 as u32)|((((w>>6)&63) as u8 as u32)<<6)|((((w>>12)&63) as u8 as u32)<<12)|((((w>>18)&63) as u8 as u32)<<18)|((((w>>24)&63) as u8 as u32)<<24)|(((w>>30) as u8 as u32)<<30)))==w) by(bit_vector);
+    q
+}
+#[inline(always)]
+fn a64_join(a:u8,b:u8,c:u8,d:u8,e:u8,f:u8)->(w:u32)
+    requires a<64,b<64,c<64,d<64,e<64,f<64,
+    ensures w==image_word(a,b,c,d,e,f),
+            limb_value(w,0)==a,limb_value(w,1)==b,limb_value(w,2)==c,
+            limb_value(w,3)==d,limb_value(w,4)==e,limb_value(w,5)==(f&3),
+{
+    let w=(a as u32)|((b as u32)<<6)|((c as u32)<<12)|((d as u32)<<18)|((e as u32)<<24)|((f as u32)<<30);
+    assert((w&63) as u8==a && ((w>>6)&63) as u8==b && ((w>>12)&63) as u8==c &&
+        ((w>>18)&63) as u8==d && ((w>>24)&63) as u8==e && (w>>30) as u8==(f&3)) by(bit_vector)
+        requires a<64,b<64,c<64,d<64,e<64,f<64,
+          w==(a as u32)|((b as u32)<<6)|((c as u32)<<12)|((d as u32)<<18)|((e as u32)<<24)|((f as u32)<<30);
+    w
+}
+#[inline(always)]
+fn a64_used(a:&[u8;6])->(n:usize)
+    ensures n<=6, n>0 ==> a[n as int-1]!=0,
+            forall|i:int| n<=i<6 ==> #[trigger] a[i]==0,
+{
+    let mut n=6usize;
+    while n>0 && a[n-1]==0
+        invariant n<=6,forall|i:int| n<=i<6 ==> #[trigger] a[i]==0,
+        decreases n
+    {n-=1;}
+    n
+}
+#[inline(always)]
+fn a64_encode(w:u32)->(out:([u8;7],usize))
+    ensures out.1<=6, out.0[out.1 as int]==0,
+            forall|j:int| 0<=j<out.1 ==> #[trigger] out.0[j]==glyph_of(limb_value(w,j)),
+            forall|j:int| out.1<=j<6 ==> #[trigger] limb_value(w,j)==0,
+            out.1>0 ==> limb_value(w,out.1 as int-1)!=0,
+{
+    let q=a64_split(w);
+    let n=a64_used(&q);
+    let mut out=[0u8;7];
+    let mut i=0usize;
+    while i<n
+        invariant i<=n,n<=6,
+          forall|j:int| 0<=j<6 ==> #[trigger] q[j]==limb_value(w,j) && q[j]<64,
+          forall|j:int| 0<=j<i ==> #[trigger] out[j]==glyph_of(limb_value(w,j)),
+          forall|j:int| i<=j<7 ==> #[trigger] out[j]==0,
+          forall|j:int| n<=j<6 ==> #[trigger] limb_value(w,j)==0,
+          n>0 ==> limb_value(w,n as int-1)!=0,
+        decreases n-i
+    {
+        out[i]=a64_glyph(q[i]);i+=1;
+    }
+    (out,n)
+}
+
+}
+
+#[unsafe(no_mangle)]
+/// # Safety
+/// A readable NUL-terminated C string; the first six valid digits suffice.
+/// Invalid nonalphabet bytes end parsing without changing errno.
+pub unsafe extern "C" fn a64l(s: *const c_char) -> c_long {
+    let mut q = [0u8; 6];
+    for (i, slot) in q.iter_mut().enumerate() {
+        let c = unsafe { s.cast::<u8>().add(i).read() };
+        let Some(d) = a64_digit(c) else { break };
+        *slot = d;
+    }
+    i64::from(a64_join(q[0], q[1], q[2], q[3], q[4], q[5]) as i32)
+}
+
+use core::sync::atomic::{AtomicU8, Ordering};
+static L64_RESULT: [AtomicU8; 7] = [const { AtomicU8::new(0) }; 7];
+#[unsafe(no_mangle)]
+/// The seven-byte buffer is reused. Callers must copy before another call or
+/// externally synchronize any concurrent use of the returned C buffer.
+pub extern "C" fn l64a(x: c_long) -> *mut c_char {
+    let (encoded, n) = a64_encode(x as u32);
+    for (slot, &c) in L64_RESULT.iter().zip(encoded.iter()).take(n + 1) {
+        slot.store(c, Ordering::Relaxed);
+    }
+    L64_RESULT[0].as_ptr().cast()
+}

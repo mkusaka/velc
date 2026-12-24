@@ -1,0 +1,319 @@
+#![no_std]
+#![deny(unsafe_op_in_unsafe_fn)]
+use core::{
+    arch::{asm, global_asm},
+    ffi::c_void,
+    mem::{MaybeUninit, align_of, offset_of, size_of},
+    sync::atomic::{AtomicU32, Ordering::*},
+};
+use vstd::prelude::*;
+
+#[repr(C, align(8))]
+pub struct Barrier {
+    gate: AtomicU32,
+    phase: AtomicU32,
+    limit_minus_one: u32,
+    arrived: AtomicU32,
+    leaving: AtomicU32,
+    reserved: [u32; 3],
+}
+type CleanupFn = unsafe extern "C" fn(*mut c_void);
+#[repr(C)]
+struct Cleanup {
+    func: CleanupFn,
+    argument: *mut c_void,
+    next: *mut Cleanup,
+}
+unsafe extern "C" {
+    fn _pthread_cleanup_push(frame: *mut Cleanup, func: CleanupFn, arg: *mut c_void);
+    fn _pthread_cleanup_pop(frame: *mut Cleanup, execute: i32);
+}
+global_asm!(
+    ".hidden __pthread_once",
+    ".weak pthread_once",
+    ".set pthread_once,__pthread_once"
+);
+const _: () = assert!(
+    size_of::<Barrier>() == 32
+        && align_of::<Barrier>() == 8
+        && offset_of!(Barrier, limit_minus_one) == 8
+        && size_of::<AtomicU32>() == 4
+        && size_of::<Cleanup>() == 24
+        && align_of::<Cleanup>() == 8
+);
+
+verus! {
+#[inline(always)]
+fn once_state(s:u32)->(r:(bool,bool))
+ ensures r.0==(s==2), r.1==(s==1 || s==3)
+{(s==2,s==1 || s==3)}
+
+#[inline(always)]
+fn once_mark(s:u32)->(r:u32)
+ requires s==1
+ ensures r==3
+{s+2}
+
+#[inline(always)]
+fn once_restore(completed:bool)->(r:u32)
+ ensures r==if completed {2u32}else{0u32}
+{if completed {2}else{0}}
+
+#[inline(always)]
+fn once_notify(old:u32)->(r:bool)
+ ensures r==(old==3)
+{old==3}
+
+#[inline(always)]
+fn spin_value(acquired:bool)->(r:i32)
+ ensures r==if acquired {0i32}else{16i32}
+{if acquired {0}else{16}}
+
+#[inline(always)]
+fn init_limit(count:u32)->(r:Option<u32>)
+ ensures r.is_none()==(count==0 || count>0x7fffffff),
+ r.is_some() ==> r.unwrap() as int+1==count as int
+{if count==0 || count>0x7fffffff {None}else{Some(count-1)}}
+
+#[inline(always)]
+#[allow(clippy::manual_map)]
+fn barrier_limit(count:u32,attr:u32)->(r:Option<u32>)
+ ensures r.is_some() <==> 1<=count<=0x7fffffff && (attr==0 || attr==0x80000000),
+         r.is_some() ==> r.unwrap()%0x80000000==count-1 && r.unwrap()/0x80000000==attr/0x80000000
+{
+ if attr!=0 && attr!=0x80000000 {return None;}
+ if let Some(n)=init_limit(count) {Some(n+attr)}else{None}
+}
+#[inline(always)]
+fn barrier_route(word:u32)->(r:(u32,usize))
+ ensures r.0==word%0x80000000, r.1==if word>=0x80000000 {0usize}else{128usize}
+{(word%0x80000000,if word>=0x80000000 {0}else{128})}
+#[inline(always)]
+fn barrier_wake(op:usize)->(r:usize)
+ requires op==0 || op==128
+ ensures r==if op==0{1usize}else{129usize}
+{op+1}
+
+#[inline(always)]
+fn gate_handoff(resumed:bool)->(r:u32)
+ ensures r==if resumed {2u32}else{1u32}
+{if resumed {2}else{1}}
+
+#[inline(always)]
+fn gate_waiting(old:u32)->(r:bool)
+ ensures r==(old==2)
+{old==2}
+
+#[inline(always)]
+fn registered(arrived:u32,limit:u32)->(r:(bool,u32,u32))
+ requires arrived<=limit, limit<=0x7ffffffe
+ ensures r.0==(arrived==limit),
+ if arrived==limit {r.1==0 && r.2 as int==limit as int+1}
+ else { r.1 as int==arrived as int+1 && r.1<=limit && r.2==0 }
+{if arrived==limit {(true,0,limit+1)}else{(false,arrived+1,0)}}
+
+#[inline(always)]
+fn next_phase(s:u32)->(r:u32)
+ requires s<=1
+ ensures r<=1, r!=s, r+s==1
+{1-s}
+
+#[inline(always)]
+fn last_leaver(old:u32)->(r:bool)
+ requires old>0
+ ensures r==(old as int-1==0)
+{old==1}
+}
+
+fn futex(a: &AtomicU32, op: usize, val: u32) {
+    futex_addr(a.as_ptr(), op, val);
+}
+fn futex_addr(a: *const u32, op: usize, val: u32) {
+    unsafe {
+        asm!("syscall",inlateout("rax")202usize=>_,in("rdi")a,
+        in("rsi")op,in("rdx")val as usize,in("r10")0usize,lateout("rcx")_,lateout("r11")_,options(nostack));
+    }
+}
+fn wait(a: &AtomicU32, v: u32) {
+    futex(a, 128, v);
+}
+fn wake(a: &AtomicU32, n: u32) {
+    futex(a, 129, n);
+}
+
+unsafe extern "C" fn undo_once(p: *mut c_void) {
+    let once = unsafe { &*p.cast::<AtomicU32>() };
+    if once_notify(once.swap(once_restore(false), Release)) {
+        wake(once, i32::MAX as u32);
+    }
+}
+
+#[unsafe(no_mangle)]
+/// # Safety
+/// Pointer names a native live once control. Init is callable from the current velc thread.
+pub unsafe extern "C" fn __pthread_once(p: *mut AtomicU32, init: unsafe extern "C" fn()) -> i32 {
+    let once = unsafe { &*p };
+    loop {
+        let s = once.load(Acquire);
+        let (finished, waiting) = once_state(s);
+        if finished {
+            return 0;
+        }
+        if waiting {
+            if s == 1 {
+                let _ = once.compare_exchange(s, once_mark(s), Relaxed, Relaxed);
+            }
+            wait(once, 3);
+        } else if s == 0 && once.compare_exchange(0, 1, Acquire, Relaxed).is_ok() {
+            let mut frame = MaybeUninit::<Cleanup>::uninit();
+            unsafe {
+                _pthread_cleanup_push(frame.as_mut_ptr(), undo_once, p.cast());
+                init();
+                _pthread_cleanup_pop(frame.as_mut_ptr(), 0);
+            }
+            if once_notify(once.swap(once_restore(true), Release)) {
+                wake(once, i32::MAX as u32);
+            }
+            return 0;
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+/// # Safety
+/// Pointer names writable native spinlock storage, free of concurrent users.
+pub unsafe extern "C" fn pthread_spin_init(p: *mut AtomicU32, _shared: i32) -> i32 {
+    // A lock-free native word in a common mapping needs no process identity.
+    unsafe { p.write(AtomicU32::new(0)) };
+    0
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_spin_destroy(_p: *mut AtomicU32) -> i32 {
+    0
+}
+#[unsafe(no_mangle)]
+/// # Safety
+/// Pointer names a live native spinlock.
+pub unsafe extern "C" fn pthread_spin_trylock(p: *mut AtomicU32) -> i32 {
+    let s = unsafe { &*p };
+    spin_value(s.compare_exchange(0, 16, Acquire, Relaxed).is_ok())
+}
+#[unsafe(no_mangle)]
+/// # Safety
+/// Pointer names a live native spinlock.
+pub unsafe extern "C" fn pthread_spin_lock(p: *mut AtomicU32) -> i32 {
+    let s = unsafe { &*p };
+    while s.load(Relaxed) != 0 || s.compare_exchange_weak(0, 16, Acquire, Relaxed).is_err() {
+        core::hint::spin_loop();
+    }
+    0
+}
+#[unsafe(no_mangle)]
+/// # Safety
+/// Pointer names a live native spinlock held by the caller.
+pub unsafe extern "C" fn pthread_spin_unlock(p: *mut AtomicU32) -> i32 {
+    unsafe { &*p }.store(0, Release);
+    0
+}
+
+fn gate_lock(a: &AtomicU32, op: usize) {
+    let mut resumed = false;
+    loop {
+        if a.compare_exchange(0, gate_handoff(resumed), Acquire, Relaxed)
+            .is_ok()
+        {
+            return;
+        }
+        resumed = true;
+        let _ = a.compare_exchange(1, 2, Relaxed, Relaxed);
+        futex(a, op, 2);
+    }
+}
+fn gate_unlock(a: &AtomicU32, op: usize) {
+    if gate_waiting(a.swap(0, Release)) {
+        futex(a, barrier_wake(op), 1);
+    }
+}
+
+#[unsafe(no_mangle)]
+/// # Safety
+/// Barrier storage is writable and unused; optional attr is a readable initialized native word.
+pub unsafe extern "C" fn pthread_barrier_init(p: *mut Barrier, a: *const u32, count: u32) -> i32 {
+    let attr = if a.is_null() { 0 } else { unsafe { a.read() } };
+    let Some(limit) = barrier_limit(count, attr) else {
+        return 22;
+    };
+    unsafe {
+        p.write(Barrier {
+            gate: AtomicU32::new(0),
+            phase: AtomicU32::new(0),
+            limit_minus_one: limit,
+            arrived: AtomicU32::new(0),
+            leaving: AtomicU32::new(0),
+            reserved: [0; 3],
+        })
+    };
+    0
+}
+#[unsafe(no_mangle)]
+/// # Safety
+/// A live barrier with no new entrants during destruction; callers may
+/// only destroy after the final generation has arrived and is draining.
+pub unsafe extern "C" fn pthread_barrier_destroy(p: *mut Barrier) -> i32 {
+    let b = unsafe { &*p };
+    let (_, op) = barrier_route(b.limit_minus_one);
+    if op == 0 {
+        loop {
+            let left = b.leaving.load(Acquire);
+            if left == 0 {
+                break;
+            }
+            futex(&b.leaving, op, left);
+        }
+    }
+    0
+}
+
+#[unsafe(no_mangle)]
+/// # Safety
+/// Pointer names a live native barrier. Process-shared users must share the
+/// backing storage; no new arrivals may start during destruction.
+pub unsafe extern "C" fn pthread_barrier_wait(p: *mut Barrier) -> i32 {
+    let b = unsafe { &*p };
+    let (limit, op) = barrier_route(b.limit_minus_one);
+    if limit == 0 {
+        return -1;
+    }
+    loop {
+        gate_lock(&b.gate, op);
+        let n = b.leaving.load(Acquire);
+        if n == 0 {
+            break;
+        }
+        gate_unlock(&b.gate, op);
+        futex(&b.leaving, op, n);
+    }
+    // Admission is serialized. A following generation cannot pass the gate
+    // while any participant still needs to observe the current phase toggle.
+    let phase = b.phase.load(Relaxed);
+    let (serial, next, leaving) = registered(b.arrived.load(Relaxed), limit);
+    b.arrived.store(next, Relaxed);
+    if serial {
+        b.leaving.store(leaving, Relaxed);
+        b.phase.store(next_phase(phase), Release);
+        futex(&b.phase, barrier_wake(op), i32::MAX as u32);
+    }
+    gate_unlock(&b.gate, op);
+    if !serial {
+        while b.phase.load(Acquire) == phase {
+            futex(&b.phase, op, phase);
+        }
+    }
+    let leave = b.leaving.as_ptr();
+    if last_leaver(b.leaving.fetch_sub(1, AcqRel)) {
+        // Destroy may observe zero concurrently. Only the captured address
+        // crosses the raw FUTEX_WAKE boundary; don't reborrow/dereference.
+        futex_addr(leave, barrier_wake(op), i32::MAX as u32);
+    }
+    if serial { -1 } else { 0 }
+}

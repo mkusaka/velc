@@ -1,0 +1,29 @@
+{
+  "tested_inputs": 5183,
+  "decimal_digits": 150,
+  "mode_order": [
+    "nearest",
+    "toward_zero",
+    "down",
+    "up"
+  ],
+  "distance_in_adjacent_floats": [
+    {
+      "0": 5182,
+      "1": 1
+    },
+    {
+      "0": 5165,
+      "1": 18
+    },
+    {
+      "0": 5161,
+      "1": 22
+    },
+    {
+      "0": 5163,
+      "1": 20
+    }
+  ],
+  "note": "Finite independent diagnostic; no general error or correct-rounding proof."
+}

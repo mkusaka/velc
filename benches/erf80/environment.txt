@@ -1,0 +1,4 @@
+Linux 6.18.64 x86_64
+cc (Debian 14.2.0-19) 14.2.0
+ldd (Debian GLIBC 2.41-12+deb13u6) 2.41
+model name	: AMD EPYC 9V74 80-Core Processor

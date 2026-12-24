@@ -1,0 +1,1149 @@
+//! SysV x86-64 binary80 scanner, independent of binary64 narrowing.
+use super::{
+    __errno_location, Big, Compact80Plan, MUSL_COMPAT, Num, Parsed, Units, compact_binary80_plan,
+    compact_pow5, compact_scale_numerator, exception_policy, fast_start, feraiseexcept, norm_int,
+    parse, reference80_cells, rounding, small_decimal, up,
+};
+use core::ffi::{CStr, c_char};
+use vstd::prelude::*;
+#[path = "decimal_workspace.rs"]
+mod workspace;
+const DEC80: usize = 11616;
+const COMPAT_DEC: usize = 18405;
+const EMIN: i32 = -16382;
+const EMAX: i32 = 16383;
+const QMIN: i32 = -16445;
+
+verus! {
+#[repr(C)]
+pub(crate) struct Result80 {
+    mant: u64,
+    se: u64,
+}
+#[repr(C)]
+struct Dec80Stage {
+    bulk: Result80,
+    frac: Result80,
+    bias: Result80,
+    tail: Result80,
+    scale: i32,
+    chop: u32,
+}
+const J:u64=0x8000_0000_0000_0000;
+#[inline(always)]
+fn sign_exp(sign:bool,exp:u16)->(r:u16)
+    requires exp<=0x7fff
+    ensures r==if sign{exp as int+0x8000}else{exp as int}
+{if sign {exp+0x8000}else{exp}}
+
+#[inline(always)]
+fn round_carry(q:u64,inc:bool)->(r:(u64,bool))
+    ensures r.1==(q==u64::MAX&&inc),
+        r.0==if q==u64::MAX&&inc {0x8000000000000000int}
+             else {q as int+if inc{1int}else{0int}}
+{
+    if !inc {(q,false)}
+    else if q==u64::MAX {(J,true)}
+    else {(q+1,false)}
+}
+
+#[inline(always)]
+fn infinity80(mode:u32,negative:bool)->(out:bool)
+    requires mode<=3
+    ensures out==(mode==0||mode==1&&negative||mode==2&&!negative)
+{mode==0||mode==1&&negative||mode==2&&!negative}
+
+#[inline(always)]
+#[allow(clippy::manual_is_multiple_of)]
+fn hex_shape(e:i32,negative:bool,first:u64,tail:u64)->(r:(u64,u64,u16))
+    requires 0x80000000<=first<=0xffffffff,tail<0x2000000000
+    ensures 0x80000000<=r.0<=0xffffffff,r.1<0x2000000000,
+        (e+16446<32 && tail>0 && first%2==0)
+            ==> r.0==first+1 && r.1==0,
+        !(e+16446<32 && tail>0 && first%2==0)
+            ==> r.0==first && r.1==tail,
+        e+16446>=64 ==> r.2==0
+{
+    let quantum=e as i64+16446;
+    let p=if quantum<0{0}else{quantum};
+    let bias=if p>=64{0}else{sign_exp(negative,(16383+95-p) as u16)};
+    if p<32 && tail!=0 && first%2==0 {
+        assert(first!=0xffffffff);
+        (first+1,0,bias)
+    }else{(first,tail,bias)}
+}
+
+#[inline(always)]
+fn dec_shape(e:i32,q:u64)->(r:(u64,u64,u32))
+    ensures r.2<=64, r.0 as int+r.1==q, r.1==0 ==> r.0==q,
+        r.2==if e as int+16446<0{64int}else if e as int+16446>=64{0int}else{64-e as int-16446}
+{
+    let p=(e as i64+16446).clamp(0,64);
+    let cut=(64-p) as u32;
+    let mask=if cut==0{0}else{u64::MAX>>(64-cut)};
+    let remainder=q&mask;
+    assert(remainder<=q) by(bit_vector) requires remainder==q&mask;
+    (q-remainder,remainder,cut)
+}
+
+// 5^27 fits in a word; every limb product plus carry fits in 128 bits.
+pub(super) const FIVE27:u64=7450580596923828125;
+#[inline(always)]
+fn pow5_word(a:u64,carry:u64)->(r:u128)
+    requires carry<FIVE27
+    ensures r==(a as int)*(FIVE27 as int)+carry
+{
+    assert((a as int)*(FIVE27 as int)<=(u64::MAX as int)*(FIVE27 as int)) by(nonlinear_arith)
+        requires a<=u64::MAX;
+    (a as u128)*(FIVE27 as u128)+(carry as u128)
+}
+pub(super) proof fn decimal_capacity()
+    ensures 7*5834+65 < 640*64, 10*3872+65 < 640*64,
+        7*11660+65<1300*64,10*6135+65<1300*64,
+        FIVE27 == vstd::arithmetic::power::pow(5,27)
+{
+    reveal_with_fuel(vstd::arithmetic::power::pow,29);
+}
+
+#[inline(always)]
+fn compact_ok(hex:bool,scale:i64)->(r:bool)
+    ensures r==(hex|| -240<=scale<=240),
+        r&&!hex ==> 10*34+7*80+65<16*64
+{hex||(-240<=scale&&scale<=240)}
+
+#[inline(always)]
+fn exponent80(q:u64,e:i32)->(r:u16)
+    requires -16382<=e<=16383,q<0x8000000000000000u64 ==> e == -16382
+    ensures r==if q<0x8000000000000000u64 {0int}else{e as int+16383}
+{
+    if q<J {0}else{(e+16383) as u16}
+}
+
+#[inline(always)]
+fn fast_fields(value:u32,neg:bool)->(r:(u64,u16))
+    requires value<=0x1000000
+    ensures value==0 ==> r.0==0 && r.1==(if neg{0x8000u16}else{0u16}),
+      value>0 ==> r.0>=J && (if neg{0xbfffu16}else{0x3fffu16})<=r.1<= (if neg{0xc017u16}else{0x4017u16})
+{
+    if value==0 {return(0,sign_exp(neg,0));}
+    let (n,k)=norm_int(value);
+    ((n as u64)*0x8000000000,sign_exp(neg,(16407-k) as u16))
+}
+}
+
+impl Result80 {
+    #[inline(always)]
+    fn from_parts(mant: u64, exp: u16, neg: bool) -> Self {
+        Self {
+            mant,
+            se: sign_exp(neg, exp) as u64,
+        }
+    }
+}
+
+fn far(negative: bool, overflow: bool, mode: u32, early: bool, hex: bool) -> (Result80, i32, i32) {
+    if overflow {
+        let inf = infinity80(mode, negative);
+        return (
+            if inf {
+                Result80::from_parts(J, 0x7fff, negative)
+            } else {
+                Result80::from_parts(u64::MAX, 0x7ffe, negative)
+            },
+            34,
+            0x28,
+        );
+    }
+    let away = mode == 1 && negative || mode == 2 && !negative;
+    let zero_sign = if MUSL_COMPAT && !early && !away {
+        mode == 1
+    } else {
+        negative
+    };
+    let bits = Result80::from_parts(u64::from(away), 0, zero_sign);
+    let err = if MUSL_COMPAT && hex && !early && away {
+        0
+    } else {
+        34
+    };
+    let flags = if MUSL_COMPAT && !early { 0x20 } else { 0x30 };
+    (bits, err, flags)
+}
+
+unsafe extern "C" {
+    fn __velc_hex80_stage(first: u64, tail: u64, bias: u16, scale: i32, negative: bool)
+    -> Result80;
+}
+
+fn reference_hex<const W: usize>(
+    a: &Num<W>,
+    mode: u32,
+    early_under: bool,
+    early_over: bool,
+) -> (Result80, i32, i32) {
+    if early_under || early_over {
+        return far(a.negative, early_over, mode, true, true);
+    }
+    let bits = a.n.bits() as usize;
+    let width = 1 + (bits - 1) % 4;
+    // Preserve the first seventeen hex digits and a half last-place
+    // tail marker. The first digit can contribute one to four bits.
+    let digits = 64 + width;
+    let cut = bits.saturating_sub(digits);
+    let mut front = 0u128;
+    for i in (cut..bits).rev() {
+        front = front * 2 + ((a.n.word(i / 64) >> (i % 64)) & 1) as u128;
+    }
+    front <<= digits.saturating_sub(bits);
+    let sticky = a.sticky || a.n.cut_bits(cut).1;
+    let norm = (front * 2 + u128::from(sticky)) << (4 - width);
+    let first = (norm >> 37) as u64;
+    let tail = (norm as u64) & ((1u64 << 37) - 1);
+    let e = (a.scale + bits as i64 - 1) as i32;
+    let (x, t, b) = hex_shape(e, a.negative, first, tail);
+    let mut r = unsafe { __velc_hex80_stage(x, t, b, e - 31, a.negative) };
+    let err = if r.se >> 16 != 0 { 34 } else { 0 };
+    r.se &= 0xffff;
+    (r, err, 0)
+}
+// A finite unsigned word has an exact representation at x87 precision.
+#[inline(always)]
+fn integer80(v: u64, neg: bool) -> Result80 {
+    if v == 0 {
+        return Result80::from_parts(0, 0, neg);
+    }
+    let z = v.leading_zeros();
+    Result80::from_parts(v << z, (16446 - z) as u16, neg)
+}
+
+unsafe extern "C" {
+    fn __velc_dec80_stage(plan: *const Dec80Stage) -> Result80;
+}
+
+fn reference_dec<const W: usize>(
+    a: &Num<W>,
+    denom: &Big<W>,
+    mode: u32,
+    early_over: bool,
+) -> (Result80, i32, i32) {
+    let (_, e, cells) = reference80_cells(
+        &a.n.d,
+        a.n.n,
+        &denom.d,
+        denom.n,
+        a.scale as i32,
+        EMAX,
+        a.sticky,
+    );
+    if let Some((q, tail)) = cells {
+        native_dec_parts(q, tail, e, e - 63, a.negative)
+    } else {
+        far(a.negative, true, mode, early_over, a.hex)
+    }
+}
+
+// Assembly reads the first 10 bytes of each 16-byte binary80 container.
+const _: () = {
+    assert!(core::mem::size_of::<Result80>() == 16);
+    assert!(core::mem::align_of::<Result80>() == 8);
+    assert!(core::mem::offset_of!(Result80, mant) == 0);
+    assert!(core::mem::offset_of!(Result80, se) == 8);
+    assert!(core::mem::size_of::<Dec80Stage>() == 72);
+    assert!(core::mem::align_of::<Dec80Stage>() == 8);
+    assert!(core::mem::offset_of!(Dec80Stage, bulk) == 0);
+    assert!(core::mem::offset_of!(Dec80Stage, frac) == 16);
+    assert!(core::mem::offset_of!(Dec80Stage, bias) == 32);
+    assert!(core::mem::offset_of!(Dec80Stage, tail) == 48);
+    assert!(core::mem::offset_of!(Dec80Stage, scale) == 64);
+    assert!(core::mem::offset_of!(Dec80Stage, chop) == 68);
+};
+
+verus! {
+spec fn compact_sign(negative:bool)->int {if negative {0x8000int}else{0}}
+
+#[inline(always)]
+fn compact_dec_image(q:u64,tail:u64,e:i32,negative:bool)->(p:Dec80Stage)
+    requires q>=J,tail<=3, -16000<=e<=16000 || 16385<=e<=16390
+    ensures
+        p.bulk.mant==q,
+        p.bulk.se as int==16446+compact_sign(negative),
+        p.frac.mant==0, p.frac.se as int==compact_sign(negative),
+        p.bias.mant==0, p.bias.se==0,
+        p.tail.mant==(if tail==0 {0u64}else if tail==3 {0xc000000000000000u64}else{J}),
+        p.tail.se as int==compact_sign(negative)+
+            (if tail==0 {0int}else if tail==1 {16381int}else{16382int}),
+        p.chop==0,p.scale as int==e as int-63,-16063<=p.scale<=16327,
+        e>=16385 ==> p.scale>=16322
+{
+    let z=sign_exp(negative,0) as u64;
+    let be=sign_exp(negative,16446) as u64;
+    let t=match tail {
+        0=>Result80{mant:0,se:z},
+        1=>Result80{mant:J,se:sign_exp(negative,16381) as u64},
+        2=>Result80{mant:J,se:sign_exp(negative,16382) as u64},
+        _=>Result80{mant:0xc000000000000000,se:sign_exp(negative,16382) as u64},
+    };
+    Dec80Stage{
+        bulk:Result80{mant:q,se:be},
+        frac:Result80{mant:0,se:z},
+        bias:Result80{mant:0,se:0},
+        tail:t,
+        scale:e-63,
+        chop:0
+    }
+}
+// A deliberately conservative boundary on the existing workspace result:
+// no sticky-capped input, plenty of exponent headroom, and no exact value
+// in the pinned small/mid integer shortcut's adjusted radix-position range.
+#[inline(always)]
+fn bounded_reduced_admitted(q:u64,tail:u64,e:i32,dpos:i64,digits:usize,sticky:bool)->(yes:bool)
+    ensures
+        yes <==> !sticky && 0<digits<=320 && -16000<=e<=16000 && q>=J && tail<=3
+            && (dpos<=0 || dpos>=18 || tail!=0),
+{
+    !sticky && digits>0 && digits<=320 && e>=-16000 && e<=16000 && q>=J && tail<=3
+        && (dpos<=0 || dpos>=18 || tail!=0)
+}
+
+// Pinned early decimal overflow (the actual x87 decimal exponent
+// threshold is floor((64 - LDBL_MIN_EXP) / 2)). Limit this new route
+// to bounded, non-clipped, nonzero tokens rather than claiming general
+// normalized overflow, long significands, or gradual underflow.
+#[inline(always)]
+fn early_dec80_overflow(dpos:i64,digits:usize,end:usize,sticky:bool,negative:bool)
+    ->(plan:Option<(i32,Result80)>)
+    ensures
+        plan.is_some() <==> dpos>8222 && 0<digits<=320 && end<=4096 && !sticky,
+        plan.is_some() ==> {
+            let (sign,x)=plan.unwrap();
+            sign==(if negative {-1i32}else{1i32}) && x.mant==u64::MAX && x.se==0x7ffe
+        },
+{
+    if dpos>8222 && digits>0 && digits<=320 && end<=4096 && !sticky {
+        Some((if negative {-1} else {1}, Result80{mant:u64::MAX,se:0x7ffe}))
+    } else {
+        None
+    }
+}
+
+// Enter the pre-existing radix-to-scale stage only for a coefficient
+// with ample positive binary-exponent headroom above the overflow edge.
+// The scale cannot miss the existing ERANGE classification, even if the
+// hardware rounds the significand up a place and the stage adds one.
+#[inline(always)]
+fn normal_overflow_stage(dpos:i64,digits:usize,end:usize,sticky:bool,e:i32)->(yes:bool)
+    ensures
+        yes <==> 4933<=dpos<=4934 && 0<digits<=320 && end<=4096 && !sticky
+            && 16385<=e<=16390,
+        yes ==> 16322<=e as int-63<=16327,
+{
+    dpos>=4933 && dpos<=4934 && digits>0 && digits<=320 && end<=4096 && !sticky
+        && e>=16385 && e<=16390
+}
+
+#[inline(always)]
+fn masked_reduced_pc_word(cw:u16)->(yes:bool)
+    ensures yes <==> cw & 0x003fu16 == 0x003fu16
+        && (cw & 0x0300u16 == 0 || cw & 0x0300u16 == 0x0200),
+{
+    let low=cw & 0x033f;
+    assert((cw & 0x033fu16 == 0x003f || cw & 0x033fu16 == 0x023f)
+        == (cw & 0x003fu16 == 0x003f
+            && (cw & 0x0300u16 == 0 || cw & 0x0300u16 == 0x0200))) by(bit_vector);
+    matches!(low,0x003f|0x023f)
+}
+
+// This is specific to the bounded early decimal underflow operation.
+// Other decimal paths still use their preexisting reduced-PC admission.
+#[inline(always)]
+fn masked_dec80_underflow_pc_word(cw:u16)->(yes:bool)
+    ensures yes <==> cw & 0x003fu16==0x003fu16
+        && (cw & 0x0300u16==0 || cw & 0x0300u16==0x0200 || cw & 0x0300u16==0x0300)
+{
+    let full=(cw & 0x033f)==0x033f;
+    assert((cw & 0x033fu16==0x033fu16)
+        == (cw & 0x003fu16==0x003fu16 && cw & 0x0300u16==0x0300u16)) by(bit_vector);
+    masked_reduced_pc_word(cw) || full
+}
+
+// The bounded early hexadecimal operation is also valid in native
+// full precision. Exclude the reserved PC encoding and all trap modes.
+#[cfg(not(velc_fp_exact_ieee))]
+#[inline(always)]
+fn masked_hex80_pc_word(cw:u16)->(yes:bool)
+    ensures yes <==> cw & 0x003fu16==0x003fu16
+        && (cw & 0x0300u16==0 || cw & 0x0300u16==0x0200 || cw & 0x0300u16==0x0300)
+{
+    let low=cw & 0x033f;
+    assert((cw & 0x033fu16==0x003f || cw & 0x033fu16==0x023f || cw & 0x033fu16==0x033f)
+        == (cw & 0x003fu16==0x003fu16
+            && (cw & 0x0300u16==0 || cw & 0x0300u16==0x0200 || cw & 0x0300u16==0x0300))) by(bit_vector);
+    matches!(low,0x003f|0x023f|0x033f)
+}
+
+// The two sides of LDBL_MIN normalize to e=-16383 or -16382.
+// Their pinned effective precision is respectively 63 or 64 bits.
+#[inline(always)]
+fn near_min_dec80_admitted(q:u64,tail:u64,e:i32,dpos:i64,digits:usize,end:usize,sticky:bool)
+    ->(yes:bool)
+    ensures
+        yes <==> q>=J && 0<tail<=3 && -16383<=e<=-16382 && dpos == -4931
+            && 0<digits<=320 && end<=4096 && !sticky,
+        yes ==> 63 <= 64 + (e as int - 63) + 16445 <= 64,
+{
+    q>=J && tail>0 && tail<=3 && e>=-16383 && e<=-16382 && dpos == -4931
+        && digits>0 && digits<=320 && end<=4096 && !sticky
+}
+
+#[inline(always)]
+fn near_min_dec80_image(q:u64,tail:u64,e:i32,negative:bool)->(p:Dec80Stage)
+    requires q>=J,0<tail<=3,-16383<=e<=-16382,
+    ensures
+        p.bulk.mant==q, p.bulk.se as int==16446+compact_sign(negative),
+        p.frac.mant==0, p.frac.se as int==compact_sign(negative),
+        p.bias.mant==(if e==-16383{J}else{0}),
+        p.bias.se as int==(if e==-16383{16447+compact_sign(negative)}else{0int}),
+        p.tail.mant==(if tail==3 {0xc000000000000000u64}else{J}),
+        p.tail.se as int==compact_sign(negative)+(if tail==1{16381int}else{16382int}),
+        p.scale as int == e as int - 63,
+        p.chop as int == 64 - (64 + (e as int - 63) + 16445),
+{
+    let z=sign_exp(negative,0) as u64;
+    let chop=if e==-16383{1}else{0};
+    let bias=if chop==1 {
+        Result80{mant:J,se:sign_exp(negative,16447) as u64}
+    }else{
+        Result80{mant:0,se:0}
+    };
+    let t=Result80{
+        mant:if tail==3{0xc000000000000000}else{J},
+        se:sign_exp(negative,if tail==1{16381}else{16382}) as u64,
+    };
+    Dec80Stage{
+        bulk:Result80{mant:q,se:sign_exp(negative,16446) as u64},
+        frac:Result80{mant:0,se:z},
+        bias,
+        tail:t,
+        scale:e-63,
+        chop,
+    }
+}
+
+// Explicitly separate these two-through-sixty-two-bit denormal chops from
+// the one-bit boundary and the deeper scale/clamp paths.
+#[inline(always)]
+fn deeper_dec80_admitted(q:u64,tail:u64,e:i32,dpos:i64,digits:usize,end:usize,sticky:bool)
+    ->(yes:bool)
+    ensures
+        yes <==> q>=J && 0<tail<=3 && -16444<=e<=-16384 && -4950<=dpos<=-4931
+            && 0<digits<=320 && end<=4096 && !sticky,
+        yes ==> 2 <= 64 + (e as int - 63) + 16445 <= 62,
+{
+    q>=J && tail>0 && tail<=3 && e>=-16444 && e<=-16384 && dpos>=-4950 && dpos<=-4931
+        && digits>0 && digits<=320 && end<=4096 && !sticky
+}
+
+#[inline(always)]
+fn deeper_dec80_divisor(chop:u32)->(d:i64)
+    requires 2<=chop<=62,
+    ensures d as int == vstd::arithmetic::power::pow(2,chop as nat),4<=d<=4611686018427387904,
+{
+    reveal_with_fuel(vstd::arithmetic::power::pow,63);
+    match chop {2=>4,3=>8,4=>16,5=>32,6=>64,7=>128,8=>256,9=>512,10=>1024,11=>2048,12=>4096,13=>8192,14=>16384,15=>32768,16=>65536,17=>131072,18=>262144,19=>524288,20=>1048576,21=>2097152,22=>4194304,23=>8388608,24=>16777216,25=>33554432,26=>67108864,27=>134217728,28=>268435456,29=>536870912,30=>1073741824,31=>2147483648,32=>4294967296,33=>8589934592,34=>17179869184,35=>34359738368,36=>68719476736,37=>137438953472,38=>274877906944,39=>549755813888,40=>1099511627776,41=>2199023255552,42=>4398046511104,43=>8796093022208,44=>17592186044416,45=>35184372088832,46=>70368744177664,47=>140737488355328,48=>281474976710656,49=>562949953421312,50=>1125899906842624,51=>2251799813685248,52=>4503599627370496,53=>9007199254740992,54=>18014398509481984,55=>36028797018963968,56=>72057594037927936,57=>144115188075855872,58=>288230376151711744,59=>576460752303423488,60=>1152921504606846976,61=>2305843009213693952,_=>4611686018427387904}
+}
+
+#[inline(always)]
+fn deeper_dec80_image(q:u64,tail:u64,e:i32,negative:bool)->(r:(Dec80Stage,i64))
+    requires q>=J,0<tail<=3,-16444<=e<=-16384,
+    ensures
+        r.0.bulk.mant==q, r.0.bulk.se as int==16446+compact_sign(negative),
+        r.0.frac.mant==0, r.0.frac.se as int==compact_sign(negative),
+        r.0.bias.mant==J, r.0.bias.se as int==16446+r.0.chop as int+compact_sign(negative),
+        r.0.tail.mant==(if tail==3 {0xc000000000000000u64}else{J}),
+        r.0.tail.se as int==compact_sign(negative)+(if tail==1{16381int}else{16382int}),
+        r.0.scale as int == e as int - 63, -16507<=r.0.scale<=-16447,
+        r.0.chop as int == 64 - (64 + (e as int - 63) + 16445),
+        2<=r.0.chop<=62,4<=r.1<=4611686018427387904,
+        r.1 as int==vstd::arithmetic::power::pow(2,r.0.chop as nat),
+{
+    let chop=(-16382-e) as u32;
+    let z=sign_exp(negative,0) as u64;
+    let t=Result80{
+        mant:if tail==3{0xc000000000000000}else{J},
+        se:sign_exp(negative,if tail==1{16381}else{16382}) as u64,
+    };
+    let plan=Dec80Stage{
+        bulk:Result80{mant:q,se:sign_exp(negative,16446) as u64},
+        frac:Result80{mant:0,se:z},
+        bias:Result80{mant:J,se:sign_exp(negative,16446+chop as u16) as u64},
+        tail:t,
+        scale:e-63,
+        chop,
+    };
+    (plan,deeper_dec80_divisor(chop))
+}
+
+#[inline(always)]
+fn floor_dec80_admitted(q:u64,tail:u64,e:i32,dpos:i64,digits:usize,end:usize,sticky:bool)->(r:bool)
+    ensures r <==> q>=J && 0<tail<=3 && -16447<=e<=-16445 && dpos == -4950
+        && 0<digits<=320 && end<=4096 && !sticky
+{
+    q>=J && tail>0 && tail<=3 && e>=-16447 && e<=-16445 && dpos == -4950
+        && digits>0 && digits<=320 && end<=4096 && !sticky
+}
+#[inline(always)]
+fn floor_dec80_image(q:u64,tail:u64,e:i32,neg:bool)->(r:(Dec80Stage,Result80))
+    requires q>=J,0<tail<=3,-16447<=e<=-16445,
+    ensures
+        r.0.bulk.mant==q, r.0.bulk.se as int==16446+compact_sign(neg),
+        r.0.frac.mant==0, r.0.frac.se as int==compact_sign(neg),
+        r.0.chop as int == (if e == -16447 {64int}else{-16382-e as int}),
+        63<=r.0.chop<=64,
+        r.0.scale as int==e as int-63, -16510<=r.0.scale<=-16508,
+        r.0.bias.mant==J, r.0.bias.se as int==16446+r.0.chop as int+compact_sign(neg),
+        r.0.tail.mant==(if tail==3 {0xc000000000000000u64}else{J}),
+        r.0.tail.se as int==compact_sign(neg)+(if tail==1{16381int}else{16382int}),
+        r.1.mant==J, r.1.se as int==16383+r.0.chop as int,
+{
+    let chop=if e == -16447 {64}else{(-16382-e) as u32};
+    let z=sign_exp(neg,0) as u64;
+    let t=Result80{mant:if tail==3{0xc000000000000000}else{J},
+        se:sign_exp(neg,if tail==1{16381}else{16382}) as u64};
+    let plan=Dec80Stage{
+        bulk:Result80{mant:q,se:sign_exp(neg,16446) as u64},
+        frac:Result80{mant:0,se:z},
+        bias:Result80{mant:J,se:sign_exp(neg,16446+chop as u16) as u64},
+        tail:t, scale:e-63, chop
+    };
+    (plan,Result80{mant:J,se:(16383+chop) as u64})
+}
+
+// Match the pinned early decimal underflow cutoff: the least
+// quantum exponent minus twice the native long double precision.
+#[inline(always)]
+fn early_dec80_underflow(dpos:i64,digits:usize,end:usize,sticky:bool,negative:bool)
+    ->(plan:Option<(i32,Result80)>)
+    ensures
+        plan.is_some() <==> dpos < -16573 && 0<digits<=320 && end<=4096 && !sticky,
+        plan.is_some() ==> {
+            let (sign,x)=plan.unwrap();
+            sign==(if negative {-1i32}else{1i32}) && x.mant==J && x.se==1
+        },
+{
+    if dpos < -16573 && digits>0 && digits<=320 && end<=4096 && !sticky {
+        Some((if negative {-1} else {1}, Result80{mant:J,se:1}))
+    } else {
+        None
+    }
+}
+
+#[inline(always)]
+fn radix_seed_cells(q:u64)->(r:(u32,u32,u32))
+    ensures r.0<=18,r.1<1000000000,r.2<1000000000,
+       q as int==((r.0 as int)*1000000000+r.1 as int)*1000000000+r.2 as int
+{
+    let h=q/1000000000000000000;
+    let rem=q%1000000000000000000;
+    let m=rem/1000000000;
+    let l=rem%1000000000;
+    proof {
+        vstd::arithmetic::div_mod::lemma_fundamental_div_mod(q as int,1000000000000000000int);
+        vstd::arithmetic::div_mod::lemma_fundamental_div_mod(rem as int,1000000000int);
+    }
+    (h as u32,m as u32,l as u32)
+}
+
+}
+
+#[inline(always)]
+fn call_dec80_stage(plan: &Dec80Stage) -> (Result80, i32, i32) {
+    let mut r = unsafe { __velc_dec80_stage(plan) };
+    let err = if r.se >> 16 != 0 { 34 } else { 0 };
+    r.se &= 0xffff;
+    (r, err, 0)
+}
+
+unsafe extern "C" {
+    fn __velc_dec80_radix_seed(high: u32, middle: u32, low: u32, negative: bool) -> Result80;
+    fn __velc_dec80_short(word: u32, factor: u32, sign: i32, operation: u32) -> Result80;
+    fn __velc_dec80_early_overflow(sign: i32, positive_operand: *const Result80) -> Result80;
+    fn __velc_dec80_near_min_split(plan: *mut Dec80Stage);
+    fn __velc_dec80_deeper_split(plan: *mut Dec80Stage, divisor: i64);
+    fn __velc_dec80_floor_split(plan: *mut Dec80Stage, divisor: *const Result80);
+}
+
+#[inline(always)]
+fn reduced_x87_precision() -> bool {
+    let mut cw = 0u16;
+    // Read the ambient control word. Do not install a different mode.
+    unsafe {
+        core::arch::asm!("fnstcw word ptr [{p}]",p=in(reg)&mut cw,options(nostack,preserves_flags));
+    }
+    matches!(cw & 0x300, 0 | 0x200)
+}
+
+#[inline(always)]
+fn masked_reduced_x87_precision() -> bool {
+    let mut cw = 0u16;
+    // This route promises ordinary masked arithmetic, not trap/errno order.
+    unsafe {
+        core::arch::asm!("fnstcw word ptr [{p}]",p=in(reg)&mut cw,options(nostack,preserves_flags));
+    }
+    masked_reduced_pc_word(cw)
+}
+
+#[inline(always)]
+fn masked_dec80_underflow_x87_precision() -> bool {
+    let mut cw = 0u16;
+    unsafe {
+        core::arch::asm!("fnstcw word ptr [{p}]",p=in(reg)&mut cw,options(nostack,preserves_flags));
+    }
+    masked_dec80_underflow_pc_word(cw)
+}
+
+#[cfg(not(velc_fp_exact_ieee))]
+#[inline(always)]
+fn masked_hex80_x87_precision() -> bool {
+    let mut cw = 0u16;
+    unsafe {
+        core::arch::asm!("fnstcw word ptr [{p}]",p=in(reg)&mut cw,options(nostack,preserves_flags));
+    }
+    masked_hex80_pc_word(cw)
+}
+
+fn native_dec_parts(q: u64, tail: u64, e: i32, scale: i32, negative: bool) -> (Result80, i32, i32) {
+    let (bulk, fraction, chop) = dec_shape(e, q);
+    let bias = if chop != 0 {
+        Result80::from_parts(J, (16446 + chop) as u16, negative)
+    } else {
+        Result80::from_parts(0, 0, false)
+    };
+    let mut t = integer80(tail, negative);
+    if tail != 0 {
+        t.se -= 2;
+    }
+    let plan = Dec80Stage {
+        bulk: integer80(bulk, negative),
+        frac: integer80(fraction, negative),
+        bias,
+        tail: t,
+        scale,
+        chop,
+    };
+    call_dec80_stage(&plan)
+}
+
+fn scale_five<const W: usize>(a: &mut Big<W>, mut power: i64) {
+    // 5^3 < 2^7 bounds the rational denominator; the remaining
+    // shift is at most the opposite operand's bit width plus 65.
+    while power >= 27 {
+        let mut carry = 0u64;
+        for i in 0..a.n {
+            let t = pow5_word(a.word(i), carry);
+            a.set(i, t as u64);
+            carry = (t >> 64) as u64;
+        }
+        if carry != 0 && a.n < W {
+            a.set(a.n, carry);
+            a.n += 1;
+        }
+        power -= 27;
+    }
+    for _ in 0..power {
+        a.append(5, 0);
+    }
+}
+
+fn numeric80<const W: usize>(mut a: Num<W>, mode: u32) -> (Result80, i32, i32) {
+    let negative = a.negative;
+    if a.n.n == 0 {
+        return (Result80::from_parts(0, 0, negative), 0, 0);
+    }
+    let dpos = a.scale.saturating_add(a.digits as i64);
+    let hscale = a
+        .scale
+        .saturating_add(4 * a.digits as i64)
+        .saturating_sub(32);
+    let early_under = if a.hex {
+        hscale < i64::from(QMIN) - 128
+    } else {
+        dpos < i64::from(QMIN) - 128
+    };
+    let early_over = if a.hex {
+        hscale > i64::from(-QMIN)
+    } else {
+        dpos > i64::from(-QMIN / 2)
+    };
+    if MUSL_COMPAT && a.hex {
+        #[cfg(not(velc_fp_exact_ieee))]
+        if a.hex_early && early_under && masked_hex80_x87_precision() {
+            // The nonzero guard above precedes the lexical cutoff, as in
+            // floatscan. Set ERANGE before the actual signed min-normal
+            // product, and let x87, not the soft SSE path, publish flags.
+            let sign = if negative { -1 } else { 1 };
+            let min_normal = Result80::from_parts(J, 1, false);
+            let out = unsafe {
+                __errno_location().write(34);
+                __velc_dec80_early_overflow(sign, &min_normal)
+            };
+            return (out, 0, 0);
+        }
+        return reference_hex(&a, mode, early_under, early_over);
+    }
+    if !a.hex
+        && (dpos > 4934
+            || if MUSL_COMPAT {
+                early_under
+            } else {
+                dpos < -4952
+            })
+    {
+        return far(
+            negative,
+            dpos > 4934,
+            mode,
+            if dpos > 4934 { early_over } else { early_under },
+            false,
+        );
+    }
+    if a.hex {
+        let e = a.scale.saturating_add(i64::from(a.n.bits()) - 1);
+        if e > i64::from(EMAX) || e < i64::from(QMIN - 2) {
+            return far(
+                negative,
+                e > i64::from(EMAX),
+                mode,
+                if e > i64::from(EMAX) {
+                    early_over
+                } else {
+                    early_under
+                },
+                true,
+            );
+        }
+    }
+    let mut d = Big::zero();
+    if !a.hex && a.scale > 0 {
+        let checked = if W >= 16 && W <= (i32::MAX as usize / 64) {
+            compact_scale_numerator(&mut a.n.d, a.n.n, a.digits, a.scale)
+        } else {
+            None
+        };
+        if let Some(used) = checked {
+            a.n.n = used;
+        } else {
+            scale_five(&mut a.n, a.scale);
+        }
+    }
+    if !a.hex && W >= 16 && (-240..=240).contains(&a.scale) {
+        d.n = compact_pow5(&mut d.d, a.scale);
+    } else {
+        d.append(1, 1);
+        if !a.hex && a.scale < 0 {
+            scale_five(&mut d, -a.scale);
+        }
+    }
+
+    if MUSL_COMPAT {
+        return reference_dec(&a, &d, mode, early_over);
+    }
+    let floor = a.n.ratio_floor(&d);
+    let e = floor + a.scale as i32;
+    if e > EMAX {
+        return far(negative, true, mode, early_over, a.hex);
+    }
+    let mut enc = e.max(EMIN);
+    let quant = enc - 63;
+    let shift = a.scale as i32 - quant;
+    let mut rem = if shift >= 0 {
+        a.n.shift(shift)
+    } else {
+        a.n.clone()
+    };
+    if shift < 0 {
+        d = d.shift(-shift);
+    }
+    let q = rem.div_small_quot(&d);
+    let inexact = rem.n != 0 || a.sticky;
+    let cmp = rem.shift(1).cmp(&d);
+    let inc = up(mode, negative, inexact, cmp, a.sticky, q & 1 != 0);
+    let (q, carry) = round_carry(q, inc);
+    if carry {
+        enc += 1;
+    }
+    if enc > EMAX {
+        return far(negative, true, mode, early_over, a.hex);
+    }
+    let exp = exponent80(q, enc);
+    let err = if exp == 0 && inexact && (!MUSL_COMPAT || !a.hex || q == 0) {
+        34
+    } else {
+        0
+    };
+    let flag = exception_policy(inexact, exp == 0 && (!MUSL_COMPAT || early_under), false);
+    let sign = if MUSL_COMPAT && q == 0 && inexact && !early_under {
+        mode == 1
+    } else {
+        negative
+    };
+    (Result80::from_parts(q, exp, sign), err, flag)
+}
+
+fn convert80(bytes: &[u8], strict: bool) -> (Result80, i32, usize, i32) {
+    let (i, neg) = fast_start(bytes);
+    if let Some((v, k)) = small_decimal(bytes, i) {
+        let (mant, se) = fast_fields(v, neg);
+        return (
+            Result80 {
+                mant,
+                se: se as u64,
+            },
+            0,
+            k,
+            0,
+        );
+    }
+    convert_source80(bytes, strict)
+}
+
+pub(super) fn convert_source80(
+    bytes: &(impl Units + ?Sized),
+    strict: bool,
+) -> (Result80, i32, usize, i32) {
+    if bytes.len_units() <= 100
+        && let Some(result) = convert80_compact(bytes, strict)
+    {
+        return result;
+    }
+    convert80_bounded(bytes, strict)
+}
+
+#[inline(never)]
+fn convert80_compact(
+    bytes: &(impl Units + ?Sized),
+    strict: bool,
+) -> Option<(Result80, i32, usize, i32)> {
+    if MUSL_COMPAT {
+        let reduced = reduced_x87_precision();
+        let plan = if reduced {
+            compact_binary80_plan::<true>(bytes.compact_source(), strict)
+        } else {
+            compact_binary80_plan::<false>(bytes.compact_source(), strict)
+        };
+        match plan {
+            Compact80Plan::Other => {}
+            Compact80Plan::Fallback => return None,
+            Compact80Plan::Invalid(err) => {
+                return Some((Result80::from_parts(0, 0, false), err, 0, 0));
+            }
+            Compact80Plan::Zero { negative, end, .. } => {
+                return Some((Result80::from_parts(0, 0, negative), 0, end, 0));
+            }
+            Compact80Plan::Short {
+                negative,
+                end,
+                cell,
+                ..
+            } => {
+                let sign = if negative { -1 } else { 1 };
+                // The checked shortcut restricts word and factor to
+                // positive signed 32-bit values and the operation selector.
+                let out =
+                    unsafe { __velc_dec80_short(cell.word, cell.factor, sign, cell.operation) };
+                return Some((out, 0, end, 0));
+            }
+            Compact80Plan::Ready {
+                negative,
+                end,
+                e,
+                q,
+                tail,
+                ..
+            } => {
+                let mut image = compact_dec_image(q, tail, e, negative);
+                if reduced {
+                    let (high, middle, low) = radix_seed_cells(q);
+                    // These are the exact bounded cells of the proved q.
+                    // Keep the existing RC and PC during x87 arithmetic.
+                    image.bulk = unsafe { __velc_dec80_radix_seed(high, middle, low, negative) };
+                }
+                let (ret, err, flags) = call_dec80_stage(&image);
+                return Some((ret, err, end, flags));
+            }
+        }
+    }
+    let parsed = parse::<16, 100>(bytes, strict);
+    if let Parsed::Num(ref n) = parsed
+        && !compact_ok(n.hex, n.scale)
+    {
+        return None;
+    }
+    Some(interpret(parsed))
+}
+
+#[inline(never)]
+fn convert80_bounded(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80, i32, usize, i32) {
+    let limit = if MUSL_COMPAT { COMPAT_DEC } else { DEC80 };
+    let meta = if limit == COMPAT_DEC {
+        parse::<0, COMPAT_DEC>(bytes, strict)
+    } else {
+        parse::<0, DEC80>(bytes, strict)
+    };
+    let a = match meta {
+        Parsed::Num(n) if n.hex => return convert80_hex(bytes, strict),
+        Parsed::Num(n) => n,
+        x => return interpret(x),
+    };
+    let k = a.end;
+    if a.digits == 0 {
+        return (Result80::from_parts(0, 0, a.negative), 0, k, 0);
+    }
+    let (r, e, f) = decimal_bounded(bytes, a, rounding());
+    (r, e, k, f)
+}
+
+#[inline(never)]
+fn convert80_hex(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80, i32, usize, i32) {
+    interpret(parse::<24, 100>(bytes, strict))
+}
+
+#[inline(never)]
+fn decimal_bounded(bytes: &(impl Units + ?Sized), a: Num<0>, mode: u32) -> (Result80, i32, i32) {
+    let dpos = a.scale.saturating_add(a.digits as i64);
+    let neg = a.negative;
+    let low = if MUSL_COMPAT { -16573 } else { -4952 };
+    if !(low..=4934).contains(&dpos) {
+        if MUSL_COMPAT
+            && let Some((sign, max_finite)) =
+                early_dec80_overflow(dpos, a.digits, a.end, a.sticky, neg)
+            && reduced_x87_precision()
+        {
+            // Publish the reference pre-arithmetic errno. x87 supplies
+            // the saturation and sticky flags; the frontend must not
+            // manufacture or replace flags after the hardware effect.
+            let out = unsafe {
+                __errno_location().write(34);
+                __velc_dec80_early_overflow(sign, &max_finite)
+            };
+            return (out, 34, 0);
+        }
+        if MUSL_COMPAT
+            && let Some((sign, min_normal)) =
+                early_dec80_underflow(dpos, a.digits, a.end, a.sticky, neg)
+            && masked_dec80_underflow_x87_precision()
+        {
+            // The existing early-overflow helper performs two general
+            // x87 multiplies with the explicit positive operand. Here
+            // that operand is LDBL_MIN, not LDBL_MAX. Set errno first
+            // and let hardware deliver its actual bits and flags.
+            let out = unsafe {
+                __errno_location().write(34);
+                __velc_dec80_early_overflow(sign, &min_normal)
+            };
+            return (out, 34, 0);
+        }
+        let overflow = dpos > 4934;
+        return far(
+            neg,
+            overflow,
+            mode,
+            if overflow { dpos > 8222 } else { dpos < -16573 },
+            false,
+        );
+    }
+    let scale = workspace::origin(dpos);
+    let src = workspace::Source {
+        raw: bytes.section(a.first, a.last),
+        scale: a.scale as i32,
+        count: a.digits,
+    };
+    let mut p = workspace::Power::new();
+    p.generate(scale);
+
+    let mut q = p.quotient(&src, 0);
+    let mut plus = 0;
+    if MUSL_COMPAT && a.sticky {
+        // One decimal cell is the uncertainty when we reach the pinned
+        // buffer limit. Choose the next cell at a very deep normalization
+        // boundary; otherwise use the retained cell's odd marker.
+        let upper = q.checked_next_power_of_two().unwrap_or(u128::MAX);
+        let next = if upper == q {
+            upper.saturating_mul(2)
+        } else {
+            upper
+        };
+        if dpos < -4952 && p.cmp(&src, next, 1) >= 0 {
+            plus = 1;
+        } else {
+            let low = src
+                .raw
+                .len_units()
+                .checked_sub(1)
+                .map_or(b'0', |i| src.raw.get_byte(i));
+            plus = u32::from(low & 1 == 0);
+        }
+        if plus != 0 {
+            q = p.quotient(&src, plus);
+        }
+    }
+    // origin deliberately starts at least one binary place below a
+    // full 64-bit significand; q always has at least 65 bits.
+    let e = scale + (127 - q.leading_zeros() as i32);
+    let staged_overflow = if e > EMAX {
+        if MUSL_COMPAT
+            && normal_overflow_stage(dpos, a.digits, a.end, a.sticky, e)
+            && masked_reduced_x87_precision()
+        {
+            true
+        } else {
+            return far(neg, true, mode, dpos > 8222, false);
+        }
+    } else {
+        false
+    };
+    let shift = (if MUSL_COMPAT { e } else { e.max(EMIN) }) - 63 - scale;
+    let mant = q.checked_shr(shift as u32).unwrap_or(0) as u64;
+    let threshold = (mant as u128).checked_shl(shift as u32).unwrap_or(0);
+    let order = p.cmp(&src, threshold + (1u128 << (shift - 1)), plus);
+    let sticky = !MUSL_COMPAT && a.sticky;
+    let inexact = p.cmp(&src, threshold, plus) != 0 || sticky;
+    if MUSL_COMPAT {
+        let tail = if !inexact {
+            0
+        } else if order < 0 {
+            1
+        } else if order == 0 {
+            2
+        } else {
+            3
+        };
+        if staged_overflow && mant < J {
+            return far(neg, true, mode, false, false);
+        }
+        if near_min_dec80_admitted(mant, tail, e, dpos, a.digits, a.end, a.sticky)
+            && masked_reduced_x87_precision()
+        {
+            let mut image = near_min_dec80_image(mant, tail, e, neg);
+            let (high, middle, low) = radix_seed_cells(mant);
+            unsafe {
+                image.bulk = __velc_dec80_radix_seed(high, middle, low, neg);
+                // The remainder must be taken after ambient-PC radix
+                // reconstruction, not from the pre-rounded integer.
+                if image.chop == 1 {
+                    __velc_dec80_near_min_split(&raw mut image);
+                }
+            }
+            return call_dec80_stage(&image);
+        }
+        if floor_dec80_admitted(mant, tail, e, dpos, a.digits, a.end, a.sticky)
+            && masked_reduced_x87_precision()
+        {
+            let (mut image, divisor) = floor_dec80_image(mant, tail, e, neg);
+            let (high, middle, low) = radix_seed_cells(mant);
+            unsafe {
+                image.bulk = __velc_dec80_radix_seed(high, middle, low, neg);
+                __velc_dec80_floor_split(&raw mut image, &divisor);
+            }
+            return call_dec80_stage(&image);
+        }
+        if deeper_dec80_admitted(mant, tail, e, dpos, a.digits, a.end, a.sticky)
+            && masked_reduced_x87_precision()
+        {
+            let (mut image, divisor) = deeper_dec80_image(mant, tail, e, neg);
+            let (high, middle, low) = radix_seed_cells(mant);
+            unsafe {
+                image.bulk = __velc_dec80_radix_seed(high, middle, low, neg);
+                __velc_dec80_deeper_split(&raw mut image, divisor);
+            }
+            return call_dec80_stage(&image);
+        }
+        if staged_overflow
+            || (bounded_reduced_admitted(mant, tail, e, dpos, a.digits, a.sticky)
+                && reduced_x87_precision())
+        {
+            let mut image = compact_dec_image(mant, tail, e, neg);
+            let (high, middle, low) = radix_seed_cells(mant);
+            image.bulk = unsafe { __velc_dec80_radix_seed(high, middle, low, neg) };
+            return call_dec80_stage(&image);
+        }
+        return native_dec_parts(mant, tail, e, e - 63, neg);
+    }
+    let inc = up(mode, neg, inexact, order, sticky, mant & 1 != 0);
+    let (q, carry) = round_carry(mant, inc);
+    let enc = e.max(EMIN) + i32::from(carry);
+    if enc > EMAX {
+        return far(neg, true, mode, false, false);
+    }
+    let exp = exponent80(q, enc);
+    let err = if exp == 0 && inexact { 34 } else { 0 };
+    let flags = exception_policy(inexact, exp == 0, false);
+    (Result80::from_parts(q, exp, neg), err, flags)
+}
+
+fn interpret<const W: usize>(parsed: Parsed<W>) -> (Result80, i32, usize, i32) {
+    match parsed {
+        Parsed::Invalid(e) => (Result80::from_parts(0, 0, false), e, 0, 0),
+        Parsed::Inf(n, k) => (Result80::from_parts(J, 0x7fff, n), 0, k, 0),
+        Parsed::Nan(k) => (Result80::from_parts(J | (J >> 1), 0x7fff, false), 0, k, 0),
+        Parsed::Num(a) => {
+            let k = a.end;
+            let (ret, e, flags) = numeric80(a, rounding());
+            (ret, e, k, flags)
+        }
+    }
+}
+
+/// # Safety
+/// Valid terminated C string and optional properly aligned writable end pointer.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn __velc_strtold80(s: *const c_char, end: *mut *mut c_char) -> Result80 {
+    let a = unsafe { CStr::from_ptr(s) }.to_bytes();
+    let (r, e, k, flags) = convert80(a, false);
+    if flags != 0 {
+        unsafe {
+            feraiseexcept(flags);
+        }
+    }
+    if e != 0 {
+        unsafe {
+            __errno_location().write(e);
+        }
+    }
+    if !end.is_null() {
+        unsafe {
+            end.write(s.add(k).cast_mut());
+        }
+    }
+    r
+}
+
+/// # Safety
+/// Callers hold a valid bounded input byte view and an aligned writable
+/// sixteen-byte result record. No C long double argument crosses this boundary.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn __velc_scan_float80(
+    s: *const u8,
+    len: usize,
+    out: *mut Result80,
+) -> usize {
+    let bytes = unsafe { core::slice::from_raw_parts(s, len) };
+    let (r, e, k, flags) = convert80(bytes, true);
+    if flags != 0 {
+        unsafe {
+            feraiseexcept(flags);
+        }
+    }
+    if e != 0 {
+        unsafe {
+            __errno_location().write(e);
+        }
+    }
+    unsafe {
+        out.write(r);
+    }
+    k
+}
+#[cfg(not(test))]
+core::arch::global_asm!(".hidden __velc_scan_float80");
+#[cfg(not(test))]
+core::arch::global_asm!(include_str!("binary80.S"), compat_early_overflow = const MUSL_COMPAT as u8);

@@ -1,0 +1,55 @@
+{
+  "common": 1566,
+  "reference_pairs": 148,
+  "matching_reference_pairs": 137,
+  "split_reference_pairs": [
+    [
+      "_IO_feof_unlocked",
+      "feof_unlocked"
+    ],
+    [
+      "_IO_ferror_unlocked",
+      "ferror_unlocked"
+    ],
+    [
+      "clearerr",
+      "clearerr_unlocked"
+    ],
+    [
+      "feof",
+      "feof_unlocked"
+    ],
+    [
+      "ferror",
+      "ferror_unlocked"
+    ],
+    [
+      "fflush",
+      "fflush_unlocked"
+    ],
+    [
+      "fgets",
+      "fgets_unlocked"
+    ],
+    [
+      "fileno",
+      "fileno_unlocked"
+    ],
+    [
+      "fputs",
+      "fputs_unlocked"
+    ],
+    [
+      "fread",
+      "fread_unlocked"
+    ],
+    [
+      "fwrite",
+      "fwrite_unlocked"
+    ]
+  ],
+  "additional_candidate_pairs": [],
+  "schema": 1,
+  "reference_sha256": "9a8e3c019e7aeec51987a04ff487707bbe05cda63b3bfbe7d3733c43d8a30ceb",
+  "candidate_sha256": "aadfb37fb857344c0cd752f5140c861153a0874e074b5aa96be4cd058e450513"
+}

@@ -1,0 +1,31 @@
+[
+  {
+    "provider": "musl",
+    "frames": 2,
+    "elapsed_seconds": 1.0024951039995358,
+    "unexpected_command_denied": true,
+    "runtime_archive": "c9fec8b16716f16a11c2e757edbc0cfd1ee5bbd132141f68d2f960781662627d",
+    "elf": "d6d26f1acfa47195eb24ae29c1ad76e04bc9759764d8e793ce18ee9a800fb145"
+  },
+  {
+    "provider": "velc",
+    "frames": 2,
+    "elapsed_seconds": 1.0027787219987658,
+    "unexpected_command_denied": true,
+    "runtime_archive": "e43d4092daa414bdde2d136c954e33300bf1a05e5781ddf4c12a5eaf9d5f26de",
+    "elf": "15691d9d37f2f5967951ea11fcdade7413cc54ca266a3345e798e0ef3e2bcdcb"
+  },
+  {
+    "applets": [
+      "watch"
+    ],
+    "rows": 2,
+    "busybox_commit": "be7d1b7b1701d225379bc1665487ed0871b592a5",
+    "source": "9684d236fcfd04c89de35034369ffe2175fbe4e656c5d1dcfe8d923e6133a954",
+    "object": "f4c217c53974bca44ca458b85e03d67bcb7e730616a6341f9e1159bd52d1fdcb",
+    "profile": "2243a6fae38ec21a8662478cb9d903dfbd30a6d06d61cb7a4d9ed2e6b5296f8a",
+    "transport": "244e2b1194fe408ae3c6e67893d40079eefbf3c8af5194ec1f0b0aab6742c9ff",
+    "worker": "f1404c2641e92a842ba1ff7c43190e017918138c711da0a0450e0b1237e91754",
+    "scope": "original static applet, fixed shell-free system adapter and preopened worker"
+  }
+]
