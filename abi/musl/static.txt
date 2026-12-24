@@ -164,6 +164,7 @@ abs
 accept
 accept4
 access
+acct
 acos
 acosf
 acosh
@@ -173,6 +174,13 @@ acosl
 addmntent
 adjtime
 adjtimex
+aio_cancel
+aio_error
+aio_fsync
+aio_read
+aio_return
+aio_suspend
+aio_write
 alarm
 aligned_alloc
 alphasort
@@ -226,6 +234,7 @@ cacosl
 call_once
 calloc
 capget
+capset
 carg
 cargf
 cargl
@@ -285,6 +294,7 @@ clock_settime
 clog
 clogf
 clogl
+clone
 close
 closedir
 closelog
@@ -319,6 +329,8 @@ creal
 crealf
 creall
 creat
+crypt
+crypt_r
 csin
 csinf
 csinh
@@ -337,9 +349,12 @@ ctanl
 ctermid
 ctime
 ctime_r
+cuserid
+daemon
 daylight
 dcgettext
 dcngettext
+delete_module
 dgettext
 difftime
 dirfd
@@ -366,6 +381,7 @@ dup3
 duplocale
 eaccess
 ecvt
+encrypt
 endgrent
 endhostent
 endmntent
@@ -429,6 +445,8 @@ fabsf
 fabsl
 faccessat
 fallocate
+fanotify_init
+fanotify_mark
 fchdir
 fchmod
 fchmodat
@@ -522,6 +540,7 @@ fread
 fread_unlocked
 free
 freeaddrinfo
+freeifaddrs
 freelocale
 fremovexattr
 freopen
@@ -586,12 +605,16 @@ getgrnam
 getgrnam_r
 getgrouplist
 getgroups
+gethostbyaddr
 gethostbyaddr_r
+gethostbyname
+gethostbyname2
 gethostbyname2_r
 gethostbyname_r
 gethostent
 gethostid
 gethostname
+getifaddrs
 getitimer
 getline
 getloadavg
@@ -607,6 +630,7 @@ getopt
 getopt_long
 getopt_long_only
 getpagesize
+getpass
 getpeername
 getpgid
 getpgrp
@@ -626,6 +650,7 @@ getresgid
 getresuid
 getrlimit
 getrusage
+gets
 getservbyname
 getservbyname_r
 getservbyport
@@ -635,6 +660,8 @@ getsid
 getsockname
 getsockopt
 getspent
+getspnam
+getspnam_r
 getsubopt
 gettext
 gettid
@@ -676,6 +703,10 @@ hypotl
 iconv
 iconv_close
 iconv_open
+if_freenameindex
+if_indextoname
+if_nameindex
+if_nametoindex
 ilogb
 ilogbf
 ilogbl
@@ -693,6 +724,8 @@ inet_network
 inet_ntoa
 inet_ntop
 inet_pton
+init_module
+initgroups
 initstate
 inotify_add_watch
 inotify_init
@@ -700,6 +733,8 @@ inotify_init1
 inotify_rm_watch
 insque
 ioctl
+ioperm
+iopl
 isalnum
 isalnum_l
 isalpha
@@ -721,6 +756,7 @@ isprint
 isprint_l
 ispunct
 ispunct_l
+issetugid
 isspace
 isspace_l
 isupper
@@ -762,6 +798,7 @@ jnf
 jrand48
 kill
 killpg
+klogctl
 l64a
 labs
 lchmod
@@ -782,6 +819,7 @@ lgammal_r
 lgetxattr
 link
 linkat
+lio_listio
 listen
 listxattr
 llabs
@@ -841,6 +879,7 @@ mbsrtowcs
 mbstowcs
 mbtowc
 memalign
+membarrier
 memccpy
 memchr
 memcmp
@@ -863,6 +902,7 @@ mkostemp
 mkostemps
 mkstemp
 mkstemps
+mktemp
 mktime
 mlock
 mlock2
@@ -871,9 +911,11 @@ mmap
 modf
 modff
 modfl
+mount
 mprotect
 mq_close
 mq_getattr
+mq_notify
 mq_open
 mq_receive
 mq_send
@@ -897,6 +939,7 @@ mtx_unlock
 munlock
 munlockall
 munmap
+name_to_handle_at
 nan
 nanf
 nanl
@@ -928,6 +971,7 @@ ns_skiprr
 ntohl
 ntohs
 open
+open_by_handle_at
 open_memstream
 open_wmemstream
 openat
@@ -946,6 +990,7 @@ perror
 personality
 pipe
 pipe2
+pivot_root
 poll
 popen
 posix_close
@@ -991,6 +1036,8 @@ preadv
 preadv2
 printf
 prlimit
+process_vm_readv
+process_vm_writev
 program_invocation_name
 program_invocation_short_name
 pselect
@@ -1022,6 +1069,7 @@ pthread_barrierattr_destroy
 pthread_barrierattr_getpshared
 pthread_barrierattr_init
 pthread_barrierattr_setpshared
+pthread_cancel
 pthread_cond_broadcast
 pthread_cond_destroy
 pthread_cond_init
@@ -1084,8 +1132,10 @@ pthread_rwlockattr_getpshared
 pthread_rwlockattr_init
 pthread_rwlockattr_setpshared
 pthread_self
+pthread_setaffinity_np
 pthread_setattr_default_np
 pthread_setcancelstate
+pthread_setcanceltype
 pthread_setconcurrency
 pthread_setname_np
 pthread_setschedparam
@@ -1100,6 +1150,7 @@ pthread_spin_unlock
 pthread_testcancel
 pthread_timedjoin_np
 pthread_tryjoin_np
+ptrace
 ptsname
 ptsname_r
 putc
@@ -1124,6 +1175,7 @@ pwritev2
 qsort
 qsort_r
 quick_exit
+quotactl
 raise
 rand
 rand_r
@@ -1138,6 +1190,7 @@ readv
 realloc
 reallocarray
 realpath
+reboot
 recv
 recvfrom
 recvmmsg
@@ -1161,6 +1214,10 @@ renameat
 renameat2
 res_init
 res_mkquery
+res_query
+res_querydomain
+res_search
+res_send
 rewind
 rewinddir
 rindex
@@ -1218,29 +1275,42 @@ sendmsg
 sendto
 setbuf
 setbuffer
+setdomainname
+setegid
 setenv
+seteuid
+setfsgid
+setfsuid
 setgid
 setgrent
 setgroups
 sethostent
+sethostname
 setitimer
 setjmp
+setkey
 setlinebuf
 setlocale
 setlogmask
 setmntent
 setnetent
+setns
 setpgid
 setpgrp
 setpriority
 setprotoent
 setpwent
+setregid
+setresgid
+setresuid
+setreuid
 setrlimit
 setservent
 setsid
 setsockopt
 setspent
 setstate
+settimeofday
 setuid
 setusershell
 setutent
@@ -1314,6 +1384,7 @@ statx
 stderr
 stdin
 stdout
+stime
 stpcpy
 stpncpy
 strcasecmp
@@ -1370,6 +1441,8 @@ strverscmp
 strxfrm
 strxfrm_l
 swab
+swapoff
+swapon
 swprintf
 swscanf
 symlink
@@ -1403,6 +1476,7 @@ tdelete
 tdestroy
 tee
 telldir
+tempnam
 textdomain
 tfind
 tgamma
@@ -1430,6 +1504,7 @@ times
 timespec_get
 timezone
 tmpfile
+tmpnam
 toascii
 tolower
 tolower_l
@@ -1459,6 +1534,8 @@ ualarm
 ulckpwdf
 ulimit
 umask
+umount
+umount2
 uname
 ungetc
 ungetwc
@@ -1466,6 +1543,7 @@ unlink
 unlinkat
 unlockpt
 unsetenv
+unshare
 updwtmp
 updwtmpx
 uselocale
@@ -1486,6 +1564,7 @@ vfprintf
 vfscanf
 vfwprintf
 vfwscanf
+vhangup
 vmsplice
 vprintf
 vscanf
@@ -1561,6 +1640,7 @@ wmemcmp
 wmemcpy
 wmemmove
 wmemset
+wordexp
 wordfree
 wprintf
 write
