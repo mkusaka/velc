@@ -7,6 +7,9 @@ would define all of them. This module moves every section that defines a public
 symbol into its own member. Everything else stays together in the member that
 keeps the unit's name, which preserves the shared state and the private hooks.
 
+Functions that Rust exports from one crate to another keep a mangled name with
+default visibility. They are private to velc, so every member hides them.
+
 Section contents are copied unchanged. A relocation against a local symbol of
 another member goes through a hidden symbol at the start of that section. The
 split is a trusted build step: `split` checks that each section is placed and
@@ -21,6 +24,7 @@ UNDEF, ABS, COMMON = 0, 0xFFF1, 0xFFF2
 LOCAL, GLOBAL, WEAK = 0, 1, 2
 T_NOTYPE, T_SECTION, T_FILE = 0, 3, 4
 HIDDEN = 2
+MANGLED = ("_R", "_ZN")
 # Branches too short to cross members: AArch64 TSTBR14 and CONDBR19, x86 PC8.
 SHORT = {183: {279, 280}, 62: {15}}
 
@@ -47,7 +51,10 @@ class Object:
         self.symbols = []
         for at in range(table[4], table[4] + table[5], 24):
             name, info, other, shndx, value, size = struct.unpack_from("<IBBHQQ", blob, at)
-            self.symbols.append(Symbol(text(raw[table[6]], name), info >> 4, info & 15, other, shndx, value, size))
+            name = text(raw[table[6]], name)
+            if name.startswith(MANGLED):
+                other = HIDDEN
+            self.symbols.append(Symbol(name, info >> 4, info & 15, other, shndx, value, size))
         self.relas = collections.defaultdict(list)
         for s in self.sections:
             if s.type in (REL, GROUP) or s.flags & LINK_ORDER:

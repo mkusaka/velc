@@ -28,6 +28,8 @@ START = ROOT / "crates/velc-rt/src/crt1_aarch64.S"
 DYNAMIC_START = ROOT / "crates/velc-ldso/src/Scrt1_aarch64.S"
 PREEMPTIBLE = ROOT / "crates/velc-ldso/src/dynamic.list"
 LINKER = "ldso"
+# Names that Rust exports between crates are not part of the interface.
+PRIVATE = "{ local: _R*; _ZN*; };\n"
 EMPTY = ("m", "pthread", "rt", "dl", "util", "resolv", "crypt", "xnet")
 RECORD = "velc-sdk.json"
 # An empty link_libgcc removes the compiler's implicit library directories.
@@ -57,10 +59,14 @@ def headers(dest):
 
 def shared(args, out, present):
     """Link the C library, which is also the program interpreter."""
-    run("ld", "-shared", "-e", "_dlstart", f"--dynamic-list={PREEMPTIBLE}", "-soname", "libc.so",
+    script = out.with_suffix(".map")
+    script.write_text(PRIVATE)
+    run("ld", "-shared", "-e", "_dlstart", f"--dynamic-list={PREEMPTIBLE}", f"--version-script={script}",
+        "-soname", "libc.so",
         "-z", "defs", "-z", "now", "-z", "relro", "-z", "text", "-z", "noexecstack",
         "--hash-style=both", "--build-id=sha1", "-o", out,
         *(args.objects / f"{u}.o" for u in present))
+    script.unlink()
     listing = subprocess.run(["readelf", "-dW", out], check=True, text=True, capture_output=True).stdout
     if "(NEEDED)" in listing or "(TEXTREL)" in listing or "(RELR)" in listing:
         raise SystemExit("libc.so must be self-contained and position independent")
