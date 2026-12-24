@@ -12,7 +12,8 @@ Categories (exactly one per role):
   same-diagnostic    both fail with the same status and output; NOT a pass
   different          the observable results differ
   unimplemented      velc lacks a symbol the case needs
-  not-applicable     the case does not build or link against musl either
+  not-applicable     the case does not build or link against musl either, or
+                     static musl cannot run it (RACES)
   vacuous            the case compiles to no call of the function it names, as
                      libc-test's long double tables do for binary128
   undetermined       a run timed out on either side, or musl does not repeat
@@ -41,6 +42,8 @@ ALWAYS = {"fenv", "fpclassify", "isless"}
 # From the upstream .mk files: shared objects a case loads or links.
 LOADS = {"functional/dlopen": "dlopen_dso", "functional/tls_align_dlopen": "tls_align_dso",
          "functional/tls_init_dlopen": "tls_init_dso", "regression/tls_get_new-dtv": "tls_get_new-dtv_dso"}
+# Without its library this case calls a null pointer in several threads at once.
+RACES = {"static": "regression/tls_get_new-dtv"}
 LINKS = {"functional/tls_align": "tls_align_dso"}
 
 
@@ -156,6 +159,8 @@ def one(job):
             used = subprocess.check_output(["nm", "-u", obj], text=True).split()
             if path.stem not in ALWAYS and path.stem not in used:
                 return name, {**row, "category": "vacuous"}
+        if name == RACES.get(mode):
+            return name, {**row, "category": "not-applicable", "detail": "static musl cannot load the library, and the crash varies"}
         dso = LOADS.get(name) or LINKS.get(name)
         extra = work / f"{dso}.o"
         if dso:

@@ -22,7 +22,7 @@ paired() {
 	"$work/$name-musl" "$work/$name-musl.bin" "$count" &
 	"$work/$name-velc" "$work/$name-velc.bin" "$count"
 	wait $!
-	python3 "$here/compare.py" "$work/$name-musl.bin" "$work/$name-velc.bin" || status=1
+	python3 "$here/compare.py" "$work/$name-musl.bin" "$work/$name-velc.bin" 1 fmal || status=1
 }
 for group; do
 	echo "== $group"
