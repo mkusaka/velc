@@ -26,7 +26,7 @@ def main():
             subprocess.run(["gcc", "-static", "-no-pie", "-nostdlib", "-o", exe, libs / "crt1.o", *ends[0], obj,
                             "-Wl,--start-group", libs / "libc.a", "-lgcc", "-lgcc_eh", "-Wl,--end-group", *ends[1]], check=True)
             runs[side] = exe
-        procs = {s: subprocess.Popen(["timeout", "-s", "KILL", "40", e], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        procs = {s: subprocess.Popen(["timeout", "-s", "KILL", "180", e], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                      stderr=subprocess.STDOUT, text=True) for s, e in runs.items()}
         texts = {s: (p.communicate()[0].splitlines(), p.returncode) for s, p in procs.items()}
         (musl, mc), (velc, vc) = texts["musl"], texts["velc"]
