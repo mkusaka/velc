@@ -1,19 +1,7 @@
 use vstd::prelude::*;
 pub(super) const MAX_PREC: usize = 4096;
 pub const CAP: usize = 4440;
-const RADIX: u64 = 1_000_000_000;
 verus! {
-fn limb_step(limb:u32,mul:u32,carry:u32)->(r:(u32,u32))
- requires limb<1_000_000_000, 2<=mul<=5,carry<mul,
- ensures r.0<1_000_000_000, r.1<mul,
-    r.0 as int+1_000_000_000int*r.1 == limb as int*mul+carry,
-{
- assert((limb as int)*mul + carry < 5_000_000_000int) by(nonlinear_arith) requires limb<1_000_000_000, 2<=mul<=5,carry<mul;
- let x=(limb as u64)*(mul as u64)+(carry as u64);
- assert(x<1_000_000_000int*mul) by(nonlinear_arith)
-    requires limb<1_000_000_000, 2<=mul<=5,carry<mul, x as int==limb as int*mul+carry;
- ((x%1_000_000_000u64) as u32,(x/1_000_000_000u64) as u32)
-}
 pub(super) fn round_up(mode:u16,negative:bool,first:u8,tail:bool,odd:bool)->(r:bool)
  ensures r==(if mode==1{negative&&(first!=0||tail)}
     else if mode==2{!negative&&(first!=0||tail)}
@@ -40,23 +28,6 @@ pub fn fp_slot(offset:u32)->(r:Option<(usize,u32,bool)>)
  else if offset==176{Some((0,176,true))}
  else{Some((offset as usize,offset+16,false))}
 }
-#[inline(always)]
-fn retained(form:u8,exponent:i32,p:u32)->(r:i32)
-    requires -1074<=exponent<=800,p<=4096,
-    ensures r as int==if form==b'f'{exponent as int+1+p}
-                     else if form==b'e'{1+p as int}else{p as int},
-{
-    if form==b'f'{exponent+1+p as i32}else if form==b'e'{1+p as i32}else{p as i32}
-}
-
-#[inline(always)]
-fn notation(form:u8,exp:i32,p:u32)->(r:bool)
-    requires p<=4096,
-    ensures r==(form==b'e'||form==b'g'&&(exp < -4 || exp>=p))
-{
-    form==b'e'||form==b'g'&&(exp < -4 || exp>=p as i32)
-}
-
 #[inline(always)]
 fn round_hex(value:u64,shift:u32,mode:u16,negative:bool)->(r:u64)
  requires shift>0,shift<=52,value < 9_007_199_254_740_992u64,
@@ -95,114 +66,11 @@ fn masked_flags(control:u16,denormal:bool,fraction:bool)->(r:(bool,bool))
  ensures r.0==(denormal&&control&2!=0),r.1==(fraction&&control&0x20!=0),
 {(denormal&&control&2!=0,fraction&&control&0x20!=0)}
 
-fn decimal_seed_fraction(leading:u32,trailing:u32)->(r:bool)
-    requires leading+trailing<=64
-    ensures r==(64-leading-trailing>29)
-{64-leading-trailing>29}
 fn signaling64(frac:u64)->(r:bool)
     requires frac < 4_503_599_627_370_496u64
     ensures r==(0<frac<2_251_799_813_685_248u64)
 {frac>0 && frac<2_251_799_813_685_248u64}
 
-}
-struct Decimal {
-    digits: [u8; 800],
-    len: usize,
-    exponent: i32,
-}
-impl Decimal {
-    fn digit(&self, i: usize) -> u8 {
-        if i >= self.len {
-            0
-        } else {
-            self.digits.get(i).copied().unwrap_or(0)
-        }
-    }
-    fn from_bits(frac: u64, shift: i32) -> Option<Self> {
-        let mut result = Self {
-            digits: [0; 800],
-            len: 1,
-            exponent: 0,
-        };
-        if frac == 0 {
-            return Some(result);
-        }
-        let mut limbs = [0u32; 90];
-        *limbs.get_mut(0)? = (frac % RADIX) as u32;
-        *limbs.get_mut(1)? = (frac / RADIX) as u32;
-        let mut used = if frac >= RADIX { 2 } else { 1 };
-        let mul = if shift < 0 { 5 } else { 2 };
-        for _ in 0..shift.unsigned_abs() {
-            let mut carry = 0;
-            for limb in limbs.get_mut(..used)? {
-                let (digit, upper) = limb_step(*limb, mul, carry);
-                *limb = digit;
-                carry = upper;
-            }
-            if carry != 0 {
-                *limbs.get_mut(used)? = carry;
-                used += 1;
-            }
-        }
-        let mut count = 0;
-        for j in (0..used).rev() {
-            let a = *limbs.get(j)?;
-            let mut scale = 100_000_000u32;
-            while scale != 0 {
-                let digit = (a / scale % 10) as u8;
-                if digit != 0 || count != 0 {
-                    *result.digits.get_mut(count)? = digit;
-                    count += 1;
-                }
-                scale /= 10;
-            }
-        }
-        result.exponent = count as i32 - 1 + shift.min(0);
-        result.len = count;
-        Some(result)
-    }
-    fn round(&mut self, cut: i32, mode: u16, negative: bool) -> Option<()> {
-        let count = cut.max(0) as usize;
-        if count >= self.len {
-            return Some(());
-        }
-        let lead = if cut < 0 { 0 } else { self.digit(count) };
-        let from = if cut < 0 { 0 } else { count + 1 };
-        let tail = self.digits.get(from..self.len)?.iter().any(|b| *b != 0);
-        let odd = count != 0 && self.digit(count - 1) & 1 != 0;
-        let increment = round_up(mode, negative, lead, tail, odd);
-        if count == 0 {
-            self.exponent = if increment {
-                self.exponent + 1 - cut
-            } else {
-                0
-            };
-            self.len = 1;
-            *self.digits.get_mut(0)? = u8::from(increment);
-        } else {
-            self.len = count;
-            if increment {
-                for d in self.digits.get_mut(..count)?.iter_mut().rev() {
-                    if *d < 9 {
-                        *d += 1;
-                        return Some(());
-                    }
-                    *d = 0;
-                }
-                *self.digits.get_mut(0)? = 1;
-                self.exponent += 1;
-                self.len = 1;
-            }
-        }
-        Some(())
-    }
-    fn minimal_len(&self) -> usize {
-        let mut n = self.len;
-        while n > 1 && self.digit(n - 1) == 0 {
-            n -= 1
-        }
-        n
-    }
 }
 pub struct Repr {
     storage: [u8; CAP],
@@ -229,16 +97,6 @@ impl Repr {
     }
     pub fn bytes(&self) -> &[u8] {
         self.storage.get(..self.n).unwrap_or_default()
-    }
-    fn exponent(&mut self, upper: bool, e: i32) -> Option<()> {
-        self.emit(if upper { b'E' } else { b'e' })?;
-        self.emit(if e < 0 { b'-' } else { b'+' })?;
-        let e = e.unsigned_abs();
-        if e >= 100 {
-            self.emit(b'0' + (e / 100) as u8)?;
-        }
-        self.emit(b'0' + ((e / 10) % 10) as u8)?;
-        self.emit(b'0' + (e % 10) as u8)
     }
 }
 pub(super) fn hex_digit(n: u8, upper: bool) -> u8 {
@@ -398,6 +256,7 @@ fn wide_signaling_load(bits: u64) {
 fn wide_signaling_load(_bits: u64) {
     raise80_invalid();
 }
+// Hexadecimal and special values of a double, and nothing else.
 // Write directly to the caller's sole representation slot. Returning
 // Option<Repr> by value can reserve several large copies across call frames.
 #[inline(never)]
@@ -407,7 +266,6 @@ pub(super) fn render_into(
     conv: u8,
     precision: Option<usize>,
     alt: bool,
-    x87_flags: bool,
 ) -> Option<()> {
     let raw = ((bits >> 52) & 2047) as i32;
     let frac = bits & ((1u64 << 52) - 1);
@@ -416,7 +274,7 @@ pub(super) fn render_into(
     out.negative = bits >> 63 != 0;
     out.ordinary = raw != 2047;
     if raw == 2047 {
-        if x87_flags && signaling64(frac) {
+        if signaling64(frac) {
             wide_signaling_load(bits);
         }
         let rep = match (frac == 0, upper) {
@@ -430,74 +288,7 @@ pub(super) fn render_into(
         }
         return Some(());
     }
-    if matches!(conv, b'a' | b'A') {
-        render_hex(out, raw, frac, precision, alt, upper)?;
-        return Some(());
-    }
-    let p = precision.unwrap_or(6);
-    if p > MAX_PREC {
-        return None;
-    }
-    let conv = conv.to_ascii_lowercase();
-    let mut d = Decimal::from_bits(
-        if raw == 0 { frac } else { frac | (1u64 << 52) },
-        if raw == 0 { -1074 } else { raw - 1075 },
-    )?;
-    let p = if conv == b'g' { p.max(1) } else { p };
-    if !(-1074..=800).contains(&d.exponent) {
-        return None;
-    }
-    let cut = retained(conv, d.exponent, p as u32);
-    if x87_flags {
-        let sig = if raw == 0 { frac } else { frac | (1u64 << 52) };
-        // Reference wide formatter promotes to x87 and splits its normalized
-        // significand after scaling by 2^28. The first integer conversion is
-        // inexact precisely when more than 29 significant bits are present.
-        let split_inexact =
-            sig != 0 && decimal_seed_fraction(sig.leading_zeros(), sig.trailing_zeros());
-        let discarded = cut.max(0) as usize;
-        let round_inexact = d
-            .digits
-            .get(discarded..d.len)
-            .is_some_and(|tail| tail.iter().any(|&byte| byte != 0));
-        raise_hex_flags_masked(raw == 0 && frac != 0, split_inexact || round_inexact);
-    }
-    out.top = d.exponent;
-    d.round(cut, rounding(), out.negative)?;
-    let sci = notation(conv, d.exponent, p as u32);
-    let decimals = if conv != b'g' {
-        p
-    } else {
-        let wanted = if alt { p } else { p.min(d.minimal_len()) };
-        if sci {
-            wanted.saturating_sub(1)
-        } else {
-            (wanted as i32 - d.exponent - 1).max(0) as usize
-        }
-    };
-    if sci {
-        out.emit(b'0' + d.digit(0))?;
-        if decimals != 0 || alt {
-            out.emit(b'.')?;
-        }
-        for i in 1..=decimals {
-            out.emit(b'0' + d.digit(i))?;
-        }
-        out.exponent(upper, d.exponent)?;
-    } else {
-        let whole = (d.exponent + 1).max(1) as usize;
-        for i in 0..whole {
-            out.emit(b'0' + if d.exponent < 0 { 0 } else { d.digit(i) })?;
-        }
-        if decimals != 0 || alt {
-            out.emit(b'.')?;
-        }
-        for k in 1..=decimals {
-            let at = d.exponent + k as i32;
-            out.emit(b'0' + if at < 0 { 0 } else { d.digit(at as usize) })?;
-        }
-    }
-    Some(())
+    render_hex(out, raw, frac, precision, alt, upper)
 }
 
 verus! {

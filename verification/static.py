@@ -198,7 +198,7 @@ units = {
     "signal": (17, {
         "": "supported_sig errno kernel_flags min_alt_stack userspace_flags stack_error mask_for_abort legacy_bit restart_edit mask_operation pause_word previous_hold",
     }),
-    "stdio": (265, {
+    "stdio": (298, {
         "fragments": "leading_group next_group zero_groups aligned_rest",
         "fmtmsg": "boundary word token merge parse route select severity_index failed status",
         "stdio::wide_scan": "width_digit set_contains disposition count_lane text_extent text_growth text_room text_low",
@@ -211,9 +211,9 @@ units = {
         "streams::memstream": "position available storage",
         "streams::popen": "endpoints previous_close retry_wait reset_mask",
         "stream_lock": "take_depth remaining_depth owner_id mark_waiter wake_needed",
-        "float_fmt": "limb_step round_up fp_slot retained notation round_hex hex_shift masked_flags decimal_seed_fraction signaling64 stack_alignment80 hex_discard80 rounded80 exponent80",
+        "float_fmt": "round_up fp_slot round_hex hex_shift masked_flags signaling64 stack_alignment80 hex_discard80 rounded80 exponent80",
         "compat_cvt": "significant fixed_precision general_precision zero_start is_digit finite digit_pos parse leading",
-        "float80_decimal": "shifted_limb decimal_carry decimal_shift decimal_cut has_seed_tail decimal_notation",
+        "float80_decimal": "seed_split seed_limb shifted_limb binary_split halved_limb kept_limbs round_place residue decimal_carry limb_text decimal_shift64 decimal_shift decimal_cut has_seed_tail decimal_notation",
         "lines_math": "line_window delimiter_span whole_lines line_growth line_admits fresh_equal",
         "seek_math": "seek_origin relative tell_origin logical_position reopen_status",
         "buffer_math": "pull push_down read_front read_split write_step buffer_plan byte_orientation choose_orientation",

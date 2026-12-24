@@ -296,20 +296,20 @@ impl Spec {
         }
         Ok(())
     }
-    // Keep the large byte representation out of every generic caller's
-    // frame; an unrelated binary80 conversion owns its decimal workspace.
+    // The reference raises status flags for every caller, so the last argument
+    // of the positional and wide callers makes no difference.
+    fn floating(&self, out: &mut Out<'_>, bits: u64, _flags: bool) -> Res {
+        if !matches!(self.conv, b'a' | b'A') && (bits >> 52) & 0x7ff != 0x7ff {
+            return super::float80_decimal::decimal64(self, out, bits);
+        }
+        self.floating_buffered(out, bits)
+    }
+    // Keep the large byte representation out of every generic caller's frame.
     #[inline(never)]
-    fn floating(&self, out: &mut Out<'_>, bits: u64, x87_flags: bool) -> Res {
+    fn floating_buffered(&self, out: &mut Out<'_>, bits: u64) -> Res {
         let mut rep = super::float_fmt::Repr::empty();
-        super::float_fmt::render_into(
-            &mut rep,
-            bits,
-            self.conv,
-            self.prec,
-            self.flags & ALT != 0,
-            x87_flags,
-        )
-        .ok_or(EOVERFLOW)?;
+        super::float_fmt::render_into(&mut rep, bits, self.conv, self.prec, self.flags & ALT != 0)
+            .ok_or(EOVERFLOW)?;
         self.float_parts(out, &rep)
     }
     fn floating80(&self, out: &mut Out<'_>, sig: Significand, se: u16) -> Res {
@@ -434,6 +434,24 @@ impl Spec {
         Ok(())
     }
 }
+/// One conversion of a double without flags or width, terminated. The length,
+/// or nothing if it does not fit.
+pub(super) fn plain(dst: &mut [u8], conv: u8, prec: usize, bits: u64) -> Option<usize> {
+    let sp = Spec {
+        flags: 0,
+        width: 0,
+        prec: Some(prec),
+        len: 0,
+        conv,
+    };
+    let mut out = Out {
+        target: Target::Buffer(dst.as_mut_ptr(), dst.len()),
+        len: 0,
+    };
+    sp.floating(&mut out, bits, true).ok()?;
+    out.terminate();
+    (out.len < dst.len()).then_some(out.len)
+}
 /// Copy `n` literal bytes and the escaped percent signs right after them as
 /// one piece. False if there is nothing to copy.
 fn literal(out: &mut Out<'_>, input: &mut Input, n: usize) -> Result<bool, i32> {
@@ -470,7 +488,7 @@ fn format(out: &mut Out<'_>, fmt: *const u8, args: &mut VaList) -> Res {
             b'f' | b'F' | b'e' | b'E' | b'g' | b'G' | b'a' | b'A'
         ) && matches!(sp.len, PLAIN | super::format_grammar::L)
         {
-            sp.floating(out, args.double_bits()?, false)?;
+            sp.floating(out, args.double_bits()?, true)?;
             continue;
         }
         if sp.len == super::format_grammar::BIG_L {

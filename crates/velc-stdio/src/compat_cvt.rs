@@ -197,22 +197,8 @@ fn invalid() -> *mut c_char {
     unsafe { __errno_location().write(22) };
     null_mut()
 }
-#[inline(never)]
 fn render_bytes(x: f64, n: i32, kind: u8, out: &mut [u8]) -> Option<usize> {
-    let mut rep = super::float_fmt::Repr::empty();
-    super::float_fmt::render_into(&mut rep, x.to_bits(), kind, Some(n as usize), false, true)?;
-    let at = usize::from(rep.negative);
-    let end = at + rep.bytes().len();
-    if end >= out.len() {
-        return None;
-    }
-    if rep.negative {
-        *out.first_mut()? = b'-';
-    }
-    let dst = out.get_mut(at..end)?;
-    unsafe { core::ptr::copy_nonoverlapping(rep.bytes().as_ptr(), dst.as_mut_ptr(), dst.len()) };
-    *out.get_mut(end)? = 0;
-    Some(end)
+    super::stdio::plain(out, kind, n as usize, x.to_bits())
 }
 
 unsafe fn scientific(x: f64, n: i32, dp: *mut i32, sign: *mut i32) -> *mut c_char {

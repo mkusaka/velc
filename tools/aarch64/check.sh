@@ -62,7 +62,10 @@ for group; do
     threads)
         suite threads python3 $t/threads/run.py --musl "$musl" --velc "$lib" --out "$work/threads"
         suite dynamic python3 $t/dynamic/run.py --musl "$musl" --velc "$lib" --out "$work/dynamic" ;;
-    stdio) paired stdio; paired scan ;;
+    stdio)
+        paired stdio
+        paired scan
+        suite fmtfp python3 $t/fmtfp/run.py --musl "$musl" --velc "$work/sdk" --out "$log/fmtfp.json" ;;
     upstream) upstream static; upstream dynamic ;;
     math)
         suite quad sh $t/quad/run.sh "$musl" "$work/objs" "$work/quad" &

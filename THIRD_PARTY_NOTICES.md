@@ -17,6 +17,10 @@ is test-only and no provider runtime is linked.
 The non-cryptographic POSIX random state format and compatibility behavior
 follow musl v1.2.6 and are covered by the musl notice below.
 
+Decimal floating-point output in `crates/velc-stdio` follows the limb
+algorithm of `fmt_fp` in musl v1.2.6 (`src/stdio/vfprintf.c`) and is covered by
+the musl notice below.
+
 The native SysV IPC public data layouts and flags follow musl v1.2.6
 and are covered by the musl notice below.
 

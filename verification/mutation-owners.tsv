@@ -70,7 +70,6 @@ stdio_perror	velc_stdio	stdio_perror/crates/velc-stdio/src/standalone.rs	stdio_p
 stdio_popen	velc_stdio	stdio_popen/crates/velc-stdio/src/standalone.rs	stdio_popen/crates/velc-stdio/src/popen.rs	crates/velc-stdio/src/popen.rs
 stdio_ungetwc	velc_stdio	stdio_ungetwc/crates/velc-stdio/src/standalone.rs	stdio_ungetwc/crates/velc-stdio/src/wide_streams.rs	crates/velc-stdio/src/wide_streams.rs
 stdio_wide80	velc_stdio	stdio_wide80/crates/velc-stdio/src/standalone.rs	stdio_wide80/crates/velc-stdio/src/wide_print.rs	crates/velc-stdio/src/wide_print.rs
-stdio_wide_decimal	velc_stdio	stdio_wide_decimal/crates/velc-stdio/src/standalone.rs	stdio_wide_decimal/crates/velc-stdio/src/float_fmt.rs	crates/velc-stdio/src/float_fmt.rs
 stdio_wide_positional	velc_stdio	stdio_wide_positional/crates/velc-stdio/src/standalone.rs	stdio_wide_positional/crates/velc-stdio/src/wide_positional.rs	crates/velc-stdio/src/wide_positional.rs
 stdio_wprintf	velc_stdio	stdio_wprintf/crates/velc-stdio/src/standalone.rs	stdio_wprintf/crates/velc-stdio/src/wide_print.rs	crates/velc-stdio/src/wide_print.rs
 stdio_wprintf_ptr	velc_stdio	stdio_wprintf_ptr/crates/velc-stdio/src/standalone.rs	stdio_wprintf_ptr/crates/velc-stdio/src/wide_print.rs	crates/velc-stdio/src/wide_print.rs

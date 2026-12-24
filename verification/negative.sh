@@ -63,14 +63,13 @@ PY
     printf 'PASS %s intentional verification failure, no emitted object\n' "$fixture"
 done
 # Additional real proof failures: alter executable logic, not trusted adapters.
-for unit in alloc rt stdio signal sync pie jump loader dl rng mremap procfd strftime accounts sqrt trig32 float32 trig exp fmod event stdio_perror loader_relro stdio_popen stdio_wprintf stdio_wprintf_ptr stdio_wide_decimal stdio_wide80 stdio_wide_positional stdio_default_readv stdio_fast_waiter stdio_ungetwc accounts_align accounts_colon tmpfile wmem wctype atan pow log scale netdb termios fsstat search_probe avl pow_mask legacyip ipc random scandir namedsem glob atfork; do
+for unit in alloc rt stdio signal sync pie jump loader dl rng mremap procfd strftime accounts sqrt trig32 float32 trig exp fmod event stdio_perror loader_relro stdio_popen stdio_wprintf stdio_wprintf_ptr stdio_wide80 stdio_wide_positional stdio_default_readv stdio_fast_waiter stdio_ungetwc accounts_align accounts_colon tmpfile wmem wctype atan pow log scale netdb termios fsstat search_probe avl pow_mask legacyip ipc random scandir namedsem glob atfork; do
     src_unit="$unit"
     if [[ $unit == mremap ]]; then src_unit=linux; fi
     if [[ $unit == stdio_wide_positional || $unit == stdio_default_readv || $unit == stdio_fast_waiter ]]; then src_unit=stdio; fi
     if [[ $unit == stdio_wide80 ]]; then src_unit=stdio; fi
     if [[ $unit == loader_relro ]]; then src_unit=loader; fi
     if [[ $unit == stdio_perror ]]; then src_unit=stdio; fi
-    if [[ $unit == stdio_wide_decimal ]]; then src_unit=stdio; fi
     if [[ $unit == stdio_ungetwc ]]; then src_unit=stdio; fi
     if [[ $unit == stdio_wprintf || $unit == stdio_wprintf_ptr ]]; then src_unit=stdio; fi
     if [[ $unit == stdio_popen ]]; then src_unit=stdio; fi
@@ -280,11 +279,6 @@ for unit in alloc rt stdio signal sync pie jump loader dl rng mremap procfd strf
             crate=stdio
             source_file=wide_positional.rs
             sed -i 's/{old==0||old==new}/{old==0||old!=new}/' "$work/$source_file"
-            ;;
-        stdio_wide_decimal)
-            crate=stdio
-            source_file=float_fmt.rs
-            sed -i 's/{64-leading-trailing>29}/{64-leading-trailing>=29}/' "$work/$source_file"
             ;;
         stdio_ungetwc)
             crate=stdio

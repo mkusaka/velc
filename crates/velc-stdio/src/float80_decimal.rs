@@ -1,21 +1,60 @@
+//! Decimal output of double and long double.
+//!
+//! The value is kept in limbs of nine decimal digits aligned to the radix
+//! point. The binary exponent is applied by whole passes over the limbs, and
+//! limbs beyond the requested precision are dropped on the way, after the
+//! algorithm of musl's `fmt_fp`.
 use super::float_fmt::{raise_hex_flags_masked, round_up, rounding};
 use super::format_grammar::{ALT, LEFT, PLUS, SPACE, ZERO};
 use super::stdio::{Out, Significand, Spec};
+use core::cell::Cell;
 use vstd::prelude::*;
 
-const BASE: u32 = 1_000_000_000;
+// The shortest nonzero long double has 11514 decimal digits before its last
+// nonzero one in binary80 and 11563 in binary128, a double at most 767.
 #[cfg(target_arch = "x86_64")]
 const SLOTS: usize = 1284;
-// 5^16494 times a 113-bit significand has at most 11564 decimal digits.
 #[cfg(target_arch = "aarch64")]
 const SLOTS: usize = 1286;
+const SLOTS64: usize = 90;
+/// Limbs from the radix point on that a seed can take, and one to spare.
+const SEEDS: usize = 12;
+/// Bits in front of the radix point of a seed, less one.
+const LEAD: i32 = 28;
 const EOVERFLOW: i32 = 75;
-const MUL_5_12: u32 = 244140625;
-const POWERS: [u32; 9] = [
-    1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000,
-];
 
 verus! {
+const BASE: u32 = 1_000_000_000;
+#[cfg(target_arch = "x86_64")]
+const MANTISSA: usize = 64;
+#[cfg(target_arch = "aarch64")]
+const MANTISSA: usize = 113;
+/// 2^84, the unit of a seed with 29 bits in front of the radix point.
+const SEED_UNIT: u128 = 19_342_813_113_834_066_795_298_816;
+
+spec fn ten(n: int) -> int
+    decreases n,
+{ if n <= 0 { 1 } else { 10 * ten(n - 1) } }
+
+spec fn two(n: int) -> int
+    decreases n,
+{ if n <= 0 { 1 } else { 2 * two(n - 1) } }
+
+/// Integer and fraction of a 113-bit significand scaled below 2^29.
+fn seed_split(sig: u128) -> (r: (u32, u128))
+    requires sig < 536_870_912 * SEED_UNIT,
+    ensures r.0 < 536_870_912, r.1 < SEED_UNIT, r.0 * SEED_UNIT + r.1 == sig,
+{ ((sig / SEED_UNIT) as u32, sig % SEED_UNIT) }
+
+/// The next nine decimal digits of a fraction and what is left of it.
+fn seed_limb(fraction: u128) -> (r: (u32, u128))
+    requires fraction < SEED_UNIT,
+    ensures r.0 < BASE, r.1 < SEED_UNIT, r.0 * SEED_UNIT + r.1 == fraction * BASE,
+{
+    let scaled = fraction * 1_000_000_000;
+    ((scaled / SEED_UNIT) as u32, scaled % SEED_UNIT)
+}
+
 fn shifted_limb(a:u32,m:u32,c:u32)->(r:(u32,u32))
     requires a<1_000_000_000, 0<m<=536_870_912, c<m,
     ensures r.0<1_000_000_000, r.1<m,
@@ -31,16 +70,223 @@ fn shifted_limb(a:u32,m:u32,c:u32)->(r:(u32,u32))
     ((prod%1_000_000_000) as u32,(prod/1_000_000_000) as u32)
 }
 
-fn decimal_carry(value:u32,step:u32)->(r:u32)
-    requires value<1_000_000_000,1<=step<=100_000_000,
-    ensures r as int==value as int-(value as int%(step as int))+step,
-        value<r, r as int<=value as int+step, r<1_100_000_000,
+proof fn binary_split(limb: u32, sh: u32)
+    requires 1 <= sh <= 9,
+    ensures
+        limb as int == (limb >> sh) * two(sh as int) + (limb & (((1u32 << sh) - 1) as u32)),
+        (limb & (((1u32 << sh) - 1) as u32)) < two(sh as int),
+        (1_000_000_000u32 >> sh) * two(sh as int) == 1_000_000_000,
+        1u32 << sh == two(sh as int),
 {
-    let discarded=value%step;
-    assert(discarded<=value) by(bit_vector) requires discarded==value%step,step>0;
-    value-discarded+step
+    reveal_with_fuel(two, 10);
+    assert(1u32 << 1 == 2 && 1u32 << 2 == 4 && 1u32 << 3 == 8 && 1u32 << 4 == 16
+        && 1u32 << 5 == 32 && 1u32 << 6 == 64 && 1u32 << 7 == 128 && 1u32 << 8 == 256
+        && 1u32 << 9 == 512) by(bit_vector);
+    assert(1_000_000_000u32 >> 1 == 500_000_000 && 1_000_000_000u32 >> 2 == 250_000_000
+        && 1_000_000_000u32 >> 3 == 125_000_000 && 1_000_000_000u32 >> 4 == 62_500_000
+        && 1_000_000_000u32 >> 5 == 31_250_000 && 1_000_000_000u32 >> 6 == 15_625_000
+        && 1_000_000_000u32 >> 7 == 7_812_500 && 1_000_000_000u32 >> 8 == 3_906_250
+        && 1_000_000_000u32 >> 9 == 1_953_125) by(bit_vector);
+    let (high, step) = ((limb >> sh) as int, two(sh as int));
+    if sh == 1 {
+        assert(limb >> 1 == limb / 2 && limb & (((1u32 << 1) - 1) as u32) == limb % 2) by(bit_vector);
+        assert(high * step == high * 2) by(nonlinear_arith) requires step == 2;
+    } else if sh == 2 {
+        assert(limb >> 2 == limb / 4 && limb & (((1u32 << 2) - 1) as u32) == limb % 4) by(bit_vector);
+        assert(high * step == high * 4) by(nonlinear_arith) requires step == 4;
+    } else if sh == 3 {
+        assert(limb >> 3 == limb / 8 && limb & (((1u32 << 3) - 1) as u32) == limb % 8) by(bit_vector);
+        assert(high * step == high * 8) by(nonlinear_arith) requires step == 8;
+    } else if sh == 4 {
+        assert(limb >> 4 == limb / 16 && limb & (((1u32 << 4) - 1) as u32) == limb % 16) by(bit_vector);
+        assert(high * step == high * 16) by(nonlinear_arith) requires step == 16;
+    } else if sh == 5 {
+        assert(limb >> 5 == limb / 32 && limb & (((1u32 << 5) - 1) as u32) == limb % 32) by(bit_vector);
+        assert(high * step == high * 32) by(nonlinear_arith) requires step == 32;
+    } else if sh == 6 {
+        assert(limb >> 6 == limb / 64 && limb & (((1u32 << 6) - 1) as u32) == limb % 64) by(bit_vector);
+        assert(high * step == high * 64) by(nonlinear_arith) requires step == 64;
+    } else if sh == 7 {
+        assert(limb >> 7 == limb / 128 && limb & (((1u32 << 7) - 1) as u32) == limb % 128) by(bit_vector);
+        assert(high * step == high * 128) by(nonlinear_arith) requires step == 128;
+    } else if sh == 8 {
+        assert(limb >> 8 == limb / 256 && limb & (((1u32 << 8) - 1) as u32) == limb % 256) by(bit_vector);
+        assert(high * step == high * 256) by(nonlinear_arith) requires step == 256;
+    } else {
+        assert(limb >> 9 == limb / 512 && limb & (((1u32 << 9) - 1) as u32) == limb % 512) by(bit_vector);
+        assert(high * step == high * 512) by(nonlinear_arith) requires step == 512;
+    }
 }
 
+/// Divide a limb by 2^sh. The remainder becomes a carry in units of the next
+/// limb, exactly, because 2^9 divides 10^9.
+#[inline(always)]
+fn halved_limb(limb: u32, sh: u32, carry: u32) -> (r: (u32, u32))
+    requires limb < BASE, 1 <= sh <= 9, carry <= BASE - (BASE >> sh),
+    ensures r.0 < BASE, r.1 <= BASE - (BASE >> sh),
+        (BASE >> sh) * two(sh as int) == BASE,
+        r.0 * BASE + r.1 == limb * (BASE >> sh) + carry * BASE,
+{
+    proof {
+        binary_split(limb, sh);
+        let (q, rest, scale, step) = (limb >> sh, limb & (((1u32 << sh) - 1) as u32),
+            BASE >> sh, two(sh as int));
+        assert(1 <= step <= 512) by { reveal_with_fuel(two, 10); }
+        assert(q < scale) by(nonlinear_arith)
+            requires limb == q * step + rest, limb < BASE, scale * step == BASE,
+                rest >= 0, step >= 1;
+        assert(scale * rest <= BASE - scale) by(nonlinear_arith)
+            requires rest <= step - 1, scale * step == BASE, scale >= 0;
+        assert(q * BASE + scale * rest == limb * scale) by(nonlinear_arith)
+            requires limb == q * step + rest, scale * step == BASE;
+    }
+    ((limb >> sh) + carry, (BASE >> sh) * (limb & ((1u32 << sh) - 1)))
+}
+
+/// Limbs that decide `p` digits: a quotient of a significand by a power of
+/// two is told from a tie by about a third as many digits as it has bits.
+#[allow(clippy::manual_div_ceil)]
+fn kept_limbs(p: usize) -> (r: usize)
+    requires p <= 0x7fff_ffff,
+    ensures r == 1 + (p + MANTISSA / 3 + 8) / 9, 9 * (r - 1) >= p + MANTISSA / 3,
+{ 1 + (p + MANTISSA / 3 + 8) / 9 }
+
+/// The limb after the radix point (from zero, negative before it) that holds
+/// the first digit dropped after `places` decimals, and the unit kept in it.
+fn round_place(places: i32) -> (r: (i32, u32))
+    requires -5000 <= places <= 0x10_0000,
+    ensures r.0 == places as int / 9, r.1 == ten(9 - places as int % 9),
+        10 <= r.1 <= BASE, BASE as int % r.1 as int == 0, r.1 % 2 == 0,
+{
+    let q = (places + 9000) as u32;
+    let unit = match q % 9 {
+        0 => 1_000_000_000,
+        1 => 100_000_000,
+        2 => 10_000_000,
+        3 => 1_000_000,
+        4 => 100_000,
+        5 => 10_000,
+        6 => 1000,
+        7 => 100,
+        _ => 10,
+    };
+    proof { reveal_with_fuel(ten, 10); }
+    ((q / 9) as i32 - 1000, unit)
+}
+
+/// The dropped part as one digit for `round_up`: 0 for nothing, 5 for a tie.
+fn residue(rest: u32, unit: u32, more: bool) -> (r: u8)
+    requires rest < unit, unit <= BASE, unit % 2 == 0,
+    ensures r <= 6, (r == 0) == (rest == 0 && !more), (r == 5) == (2 * rest == unit && !more),
+        (r > 5) == (2 * rest > unit || 2 * rest == unit && more),
+{
+    let half = unit / 2;
+    if rest > half || rest == half && more { 6 }
+    else if rest == half { 5 }
+    else if rest != 0 || more { 1 }
+    else { 0 }
+}
+
+/// Clear the digits below `step`, add one step if asked, and carry.
+fn decimal_carry(value:u32,step:u32,up:bool)->(r:(u32,bool))
+    requires value<1_000_000_000,1<=step<=1_000_000_000,1_000_000_000int%(step as int)==0,
+    ensures r.0<1_000_000_000, r.0 as int%(step as int)==0,
+        r.0 as int+if r.1 {1_000_000_000int} else {0int}
+            ==value as int-(value as int%(step as int))+if up {step as int} else {0int},
+{
+    assert(value%step<=value) by { vstd::arithmetic::div_mod::lemma_mod_decreases(value as nat,step as nat); }
+    let kept=value-value%step;
+    proof {
+        let (s,q,n)=(step as int,value as int/(step as int),1_000_000_000int/(step as int));
+        assert(kept==q*s && n*s==1_000_000_000 && q>=0) by(nonlinear_arith)
+            requires kept==value as int-value as int%s,q==value as int/s,s>=1,
+                n==1_000_000_000int/s,1_000_000_000int%s==0,value>=0;
+        assert(q+1<=n) by(nonlinear_arith) requires q*s<n*s,s>=1;
+        assert((q+1)*s==q*s+s && (q+1)*s<=n*s) by(nonlinear_arith) requires q+1<=n,s>=1;
+        assert((q*s)%s==0 && ((q+1)*s)%s==0) by {
+            vstd::arithmetic::div_mod::lemma_mod_multiples_basic(q,s);
+            vstd::arithmetic::div_mod::lemma_mod_multiples_basic(q+1,s);
+        }
+        assert(0int%s==0) by { vstd::arithmetic::div_mod::lemma_small_mod(0nat,step as nat); }
+    }
+    let next=if up {kept+step} else {kept};
+    if next==1_000_000_000 {(0,true)} else {(next,false)}
+}
+
+proof fn quotient(n: int, unit: int, q: int, rest: int)
+    requires n == q * unit + rest, 0 <= rest < unit,
+    ensures n / unit == q, n % unit == rest,
+{
+    vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(n, unit, q, rest);
+}
+
+/// The nine digits of a limb.
+fn limb_text(limb: u32) -> (r: [u8; 9])
+    requires limb < BASE,
+    ensures forall|i: int| 0 <= i < 9 ==> #[trigger] r[i] == 48 + limb as int / ten(8 - i) % 10,
+{
+    // Halves, then pairs: short chains of divisions by constants.
+    let (high, low) = (limb / 10_000, limb % 10_000);
+    let (top, middle) = (high / 10_000, high % 10_000);
+    let (a, b, c, d) = (middle / 100, middle % 100, low / 100, low % 100);
+    let text = [
+        (48 + top) as u8,
+        (48 + a / 10) as u8,
+        (48 + a % 10) as u8,
+        (48 + b / 10) as u8,
+        (48 + b % 10) as u8,
+        (48 + c / 10) as u8,
+        (48 + c % 10) as u8,
+        (48 + d / 10) as u8,
+        (48 + d % 10) as u8,
+    ];
+    proof {
+        assert(ten(0) == 1 && ten(1) == 10 && ten(2) == 100 && ten(3) == 1000 && ten(4) == 10_000
+            && ten(5) == 100_000 && ten(6) == 1_000_000 && ten(7) == 10_000_000
+            && ten(8) == 100_000_000) by { reveal_with_fuel(ten, 10); }
+        let n = limb as int;
+        let (a1, b1, c1, d1) = (a as int / 10, b as int / 10, c as int / 10, d as int / 10);
+        let (a0, b0, c0, d0) = (a as int % 10, b as int % 10, c as int % 10, d as int % 10);
+        let n8 = top as int;
+        let n7 = 10 * n8 + a1;
+        let n6 = 10 * n7 + a0;
+        let n5 = 10 * n6 + b1;
+        let n4 = 10 * n5 + b0;
+        let n3 = 10 * n4 + c1;
+        let n2 = 10 * n3 + c0;
+        let n1 = 10 * n2 + d1;
+        assert(n == 10 * n1 + d0);
+        quotient(n, 10, n1, d0);
+        quotient(n1, 10, n2, d1);
+        quotient(n2, 10, n3, c0);
+        quotient(n3, 10, n4, c1);
+        quotient(n4, 10, n5, b0);
+        quotient(n5, 10, n6, b1);
+        quotient(n6, 10, n7, a0);
+        quotient(n7, 10, n8, a1);
+        quotient(n, 100, n2, 10 * d1 + d0);
+        quotient(n, 1000, n3, n - 1000 * n3);
+        quotient(n, 10_000, n4, n - 10_000 * n4);
+        quotient(n, 100_000, n5, n - 100_000 * n5);
+        quotient(n, 1_000_000, n6, n - 1_000_000 * n6);
+        quotient(n, 10_000_000, n7, n - 10_000_000 * n7);
+        quotient(n, 100_000_000, n8, n - 100_000_000 * n8);
+        assert forall|i: int| 0 <= i < 9 implies
+            #[trigger] text[i] == 48 + limb as int / ten(8 - i) % 10 by {
+            if i == 0 {} else if i == 1 {} else if i == 2 {} else if i == 3 {} else if i == 4 {}
+            else if i == 5 {} else if i == 6 {} else if i == 7 {} else { assert(i == 8); }
+        }
+    }
+    text
+}
+
+/// Binary exponent of the last bit of a double's significand.
+fn decimal_shift64(raw:u16)->(p:i32)
+    requires raw<0x7ff,
+    ensures -1074<=p<=971,p as int==if raw==0 {-1074} else {raw as int-1075},
+{
+    if raw==0 {-1074} else {raw as i32-1075}
+}
 #[cfg(target_arch = "x86_64")]
 fn decimal_shift(raw:u16)->(p:i32)
     requires raw<0x7fff,
@@ -81,154 +327,207 @@ fn decimal_notation(form:u8,exp:i32,p:i32)->(sci:bool)
 { form==b'e'||form==b'g'&&(exp< -4||p<=exp) }
 }
 
-struct Decimal {
-    limbs: [u32; SLOTS],
-    used: usize,
-    digits: usize,
-    exp: i32,
-    retained: usize,
+/// `limbs[a..z]` with the most significant first. The units are in the limb
+/// at `r`, which may lie outside; every limb outside `a..z` is zero.
+struct Decimal<'a> {
+    limbs: &'a mut [u32],
+    a: usize,
+    z: usize,
+    r: i32,
 }
-impl Decimal {
-    fn init(work: &mut Self, mut frac: Significand, shift: i32) -> Option<()> {
-        if frac == 0 {
-            return Some(());
-        }
-        while frac != 0 {
-            *work.limbs.get_mut(work.used)? = (frac % Significand::from(BASE)) as u32;
-            frac /= Significand::from(BASE);
-            work.used += 1;
-        }
-        let k = if shift < 0 {
-            let mut n = -shift;
-            while n >= 12 {
-                work.mul(MUL_5_12)?;
-                n -= 12;
-            }
-            work.mul(5u32.pow(n as u32))?;
-            shift
-        } else {
-            let mut n = shift;
-            while n >= 29 {
-                work.mul(1u32 << 29)?;
-                n -= 29;
-            }
-            work.mul(1u32 << (n as u32))?;
+impl<'a> Decimal<'a> {
+    /// `sig` has its leading bit on top, of binary exponent `exp`.
+    fn new(limbs: &'a mut [u32], sig: Significand, exp: i32, need: Need) -> Option<Self> {
+        let shift = if sig == 0 { 0 } else { exp - LEAD };
+        let r = if shift < 0 {
             0
+        } else {
+            limbs.len().checked_sub(SEEDS)?
         };
-        let top = work.limbs.get(work.used - 1)?.checked_ilog10()? as usize + 1;
-        work.digits = (work.used - 1) * 9 + top;
-        work.retained = work.digits;
-        work.exp = work.digits as i32 - 1 + k;
+        #[allow(clippy::unnecessary_cast)] // Binary80 is narrower.
+        let (first, mut fraction) = seed_split((sig as u128) << (128 - Significand::BITS) >> 15);
+        *limbs.get_mut(r)? = first;
+        let mut z = r + 1;
+        while fraction != 0 {
+            let limb;
+            (limb, fraction) = seed_limb(fraction);
+            *limbs.get_mut(z)? = limb;
+            z += 1;
+        }
+        let mut d = Self {
+            limbs,
+            a: r,
+            z,
+            r: r as i32,
+        };
+        if shift < 0 {
+            d.halve(shift.unsigned_abs(), need)?;
+        } else {
+            d.double(shift.unsigned_abs())?;
+        }
+        Some(d)
+    }
+    fn double(&mut self, mut shift: u32) -> Option<()> {
+        while shift != 0 {
+            let step = shift.min(29);
+            let mut carry = 0;
+            for limb in self.limbs.get_mut(self.a..self.z)?.iter_mut().rev() {
+                (*limb, carry) = shifted_limb(*limb, 1 << step, carry);
+            }
+            if carry != 0 {
+                self.a = self.a.checked_sub(1)?;
+                *self.limbs.get_mut(self.a)? = carry;
+            }
+            self.trim();
+            shift -= step;
+        }
         Some(())
     }
-    fn mul(&mut self, m: u32) -> Option<()> {
-        let mut carry = 0;
-        for slot in self.limbs.get_mut(..self.used)? {
-            let (r, c) = shifted_limb(*slot, m, carry);
-            *slot = r;
-            carry = c;
-        }
-        if carry != 0 {
-            *self.limbs.get_mut(self.used)? = carry;
-            self.used += 1;
+    fn halve(&mut self, mut shift: u32, need: Need) -> Option<()> {
+        // An empty range stays empty: everything is beyond the precision.
+        while shift != 0 && self.a < self.z {
+            let step = shift.min(9);
+            let mut carry = 0;
+            // Pairs keep the compiler from using vectors, whose loads wait for
+            // the stores of the pass before and take four times as long.
+            let (pairs, last) = self.limbs.get_mut(self.a..self.z)?.as_chunks_mut();
+            for [high, low] in pairs {
+                (*high, carry) = halved_limb(*high, step, carry);
+                (*low, carry) = halved_limb(*low, step, carry);
+            }
+            for limb in last {
+                (*limb, carry) = halved_limb(*limb, step, carry);
+            }
+            if *self.limbs.get(self.a)? == 0 {
+                self.a += 1;
+            }
+            if carry != 0 {
+                if self.z == self.limbs.len() {
+                    for to in 0..self.z - self.a {
+                        *self.limbs.get_mut(to)? = *self.limbs.get(self.a + to)?;
+                    }
+                    self.r -= self.a as i32;
+                    self.z -= self.a;
+                    self.a = 0;
+                }
+                *self.limbs.get_mut(self.z)? = carry;
+                self.z += 1;
+            }
+            let from = if need.fixed { self.r } else { self.a as i32 };
+            self.z = self.z.min((from + need.limbs as i32) as usize);
+            shift -= step;
         }
         Some(())
     }
-    fn digit(&self, at: usize) -> u8 {
-        if at >= self.retained {
+    fn trim(&mut self) {
+        while self.z > self.a && self.limbs.get(self.z - 1) == Some(&0) {
+            self.z -= 1;
+        }
+    }
+    fn limb(&self, at: i32) -> u32 {
+        if at < self.a as i32 || at >= self.z as i32 {
             return 0;
         }
-        let q = self.digits - 1 - at;
-        (self.limbs.get(q / 9).copied().unwrap_or(0) / POWERS[q % 9] % 10) as u8
+        self.limbs.get(at as usize).copied().unwrap_or(0)
     }
-    fn round(&mut self, cut: i32, negative: bool) -> Option<bool> {
-        let n = cut.max(0) as usize;
-        if n >= self.retained || self.used == 0 {
+    /// Decimal exponent of the leading digit.
+    fn exponent(&self) -> i32 {
+        let lead = self.limb(self.a as i32).checked_ilog10().unwrap_or(0);
+        9 * (self.r - self.a as i32) + lead as i32
+    }
+    /// Round to `places` decimals, which may be negative. True if inexact.
+    fn round(&mut self, places: i32, negative: bool) -> Option<bool> {
+        if places >= 9 * (self.z as i32 - self.r - 1) {
             return Some(false);
         }
-        let lead = if cut < 0 { 0 } else { self.digit(n) };
-        let from = if cut < 0 { 0 } else { n + 1 };
-        let sticky = (from..self.retained).any(|j| self.digit(j) != 0);
-        if lead == 0 && !sticky {
-            self.retained = n;
+        let (offset, unit) = round_place(places);
+        let mut at = self.r + 1 + offset;
+        let limb = self.limb(at);
+        let first = residue(limb % unit, unit, at + 1 != self.z as i32);
+        if first == 0 {
             return Some(false);
         }
-        let odd = n > 0 && self.digit(n - 1) & 1 != 0;
-        let incr = round_up(rounding(), negative, lead, sticky, odd);
-        if n == 0 {
-            if incr {
-                self.exp = self.exp + 1 - cut;
-                *self.limbs.get_mut(0)? = 1;
-                self.digits = 1;
-                self.retained = 1;
-            } else {
-                self.exp = 0;
-                self.retained = 0;
-            }
-            return Some(true);
-        }
-        self.retained = n;
-        if incr {
-            let q = self.digits - n;
-            let l = q / 9;
-            let p = POWERS[q % 9];
-            let a = self.limbs.get_mut(l)?;
-            *a = decimal_carry(*a, p);
-            if *a > BASE {
-                return None;
-            }
-            let mut at = l;
-            while self.limbs.get(at).copied()? == BASE {
-                *self.limbs.get_mut(at)? = 0;
-                at += 1;
-                *self.limbs.get_mut(at)? += 1;
-            }
-            if at >= self.used
-                || self.limbs.get(self.used - 1)?.checked_ilog10()? as usize + 1
-                    > (self.digits - 1) % 9 + 1
-            {
-                self.exp += 1;
-                self.digits += 1;
-                self.retained = 1;
-            }
+        let odd = (limb / unit) & 1 != 0 || unit == BASE && self.limb(at - 1) & 1 != 0;
+        let up = round_up(rounding(), negative, first, false, odd);
+        let (kept, mut carry) = decimal_carry(limb, unit, up);
+        let index = usize::try_from(at).ok()?;
+        self.a = self.a.min(index);
+        self.z = index + 1;
+        *self.limbs.get_mut(index)? = kept;
+        while carry {
+            at -= 1;
+            let next;
+            (next, carry) = decimal_carry(self.limb(at), 1, true);
+            let index = usize::try_from(at).ok()?;
+            self.a = self.a.min(index);
+            *self.limbs.get_mut(index)? = next;
         }
         Some(true)
     }
-    fn trim(&self, mut n: usize) -> usize {
-        n = n.min(self.retained);
-        while n > 1 && self.digit(n - 1) == 0 {
-            n -= 1;
+    /// Decimals up to the last nonzero digit, negative if it is before the
+    /// units, zero for a zero.
+    fn decimals(&self) -> i32 {
+        let mut last = self.limb(self.z as i32 - 1);
+        if last == 0 {
+            return 0;
         }
-        n.max(1)
+        let mut places = 9 * (self.z as i32 - self.r - 1);
+        while last.is_multiple_of(10) {
+            last /= 10;
+            places -= 1;
+        }
+        places
     }
-    fn emit(&self, out: &mut Out<'_>, mut at: i32, mut n: usize) -> Result<(), i32> {
-        if at < 0 {
-            let z = n.min((-at) as usize);
-            out.repeat(b'0', z)?;
-            at += z as i32;
-            n -= z;
+    /// The digit `at` places after the first decimal, or before it. `last`
+    /// is the limb of the previous call after the position of its first digit.
+    fn digit(&self, last: &(Cell<i32>, Cell<[u8; 9]>), at: i32) -> u8 {
+        let (first, text) = last;
+        let digits = text.as_array_of_cells();
+        if let Some(digit) = digits.get(at.wrapping_sub(first.get()) as u32 as usize) {
+            return digit.get();
         }
-        if n == 0 {
-            return Ok(());
-        }
-        let mut j = at as usize;
-        let live = n.min(self.retained.saturating_sub(j));
-        let mut left = live;
-        let mut buf = [0u8; 96];
-        while left != 0 {
-            let take = left.min(buf.len());
-            for b in buf.get_mut(..take).ok_or(EOVERFLOW)? {
-                *b = b'0' + self.digit(j);
-                j += 1;
+        let place = at.rem_euclid(9);
+        first.set(at - place);
+        text.set(limb_text(self.limb(self.r + 1 + at.div_euclid(9))));
+        digits.get(place as usize).map_or(b'0', Cell::get)
+    }
+    /// Write `n` digits from position `at` on, as counted by `digit`.
+    fn emit(&self, out: &mut Out<'_>, at: i32, mut n: usize) -> Result<(), i32> {
+        let mut limb = self.r + 1 + at.div_euclid(9);
+        let mut skip = at.rem_euclid(9) as usize;
+        while n != 0 && limb < self.z as i32 {
+            let mut text = [0; 72];
+            let (groups, _) = text.as_chunks_mut::<9>();
+            let count = (skip + n).div_ceil(9).min((self.z as i32 - limb) as usize);
+            for group in groups.iter_mut().take(count) {
+                *group = limb_text(self.limb(limb));
+                limb += 1;
             }
-            out.bytes(buf.get(..take).ok_or(EOVERFLOW)?)?;
-            left -= take;
+            let part = text.get(skip..count.min(8) * 9).ok_or(EOVERFLOW)?;
+            let part = part.get(..n).unwrap_or(part);
+            out.bytes(part)?;
+            n -= part.len();
+            skip = 0;
         }
-        out.repeat(b'0', n - live)
+        out.repeat(b'0', n)
     }
 }
 
-// This large exact-coefficient workspace belongs to its own stack frame.
+/// Limbs to keep, counted from the units or from the leading limb.
+struct Need {
+    limbs: usize,
+    fixed: bool,
+}
+
+// Each workspace belongs to its own stack frame.
+#[inline(never)]
+pub(super) fn decimal64(sp: &Spec, out: &mut Out<'_>, bits: u64) -> Result<(), i32> {
+    let raw = (bits >> 52) as u16 & 0x7ff;
+    let fraction = bits & ((1 << 52) - 1);
+    let sig = fraction | u64::from(raw != 0) << 52;
+    let value = (sig as Significand, decimal_shift64(raw), raw == 0);
+    decimal(sp, out, bits >> 63 != 0, value, &mut [0; SLOTS64])
+}
 #[inline(never)]
 pub(super) fn decimal80(
     sp: &Spec,
@@ -237,42 +536,55 @@ pub(super) fn decimal80(
     se: u16,
 ) -> Result<(), i32> {
     let raw = se & 0x7fff;
-    let negative = se >> 15 != 0;
+    let value = (sig, decimal_shift(raw), raw == 0);
+    decimal(sp, out, se >> 15 != 0, value, &mut [0; SLOTS])
+}
+
+/// Print a finite value: a significand, the exponent of its last bit, and
+/// whether its format has no smaller exponent.
+#[inline(never)]
+fn decimal(
+    sp: &Spec,
+    out: &mut Out<'_>,
+    negative: bool,
+    (sig, shift, lowest): (Significand, i32, bool),
+    limbs: &mut [u32],
+) -> Result<(), i32> {
     let form = sp.conv.to_ascii_lowercase();
     let alt = sp.flags & ALT != 0;
-    let mut p = sp.prec.unwrap_or(6);
+    let mut p = sp.prec.unwrap_or(6).min(i32::MAX as usize);
     if form == b'g' {
         p = p.max(1);
     }
-    if p > 2_147_478_646 {
-        return Err(EOVERFLOW);
-    }
-    let mut d = Decimal {
-        limbs: [0; SLOTS],
-        used: 0,
-        digits: 1,
-        exp: 0,
-        retained: 0,
+    let sig_nonzero = sig != 0;
+    let exp = shift + Significand::BITS as i32 - 1 - sig.leading_zeros() as i32;
+    let sig = sig.checked_shl(sig.leading_zeros()).unwrap_or(0);
+    let need = Need {
+        limbs: kept_limbs(p),
+        fixed: form == b'f',
     };
-    Decimal::init(&mut d, sig, decimal_shift(raw)).ok_or(EOVERFLOW)?;
-    let top = d.exp;
-    let inexact = d
-        .round(decimal_cut(form, d.exp, p as i32), negative)
-        .ok_or(EOVERFLOW)?;
-    let floating_seed_fraction = sig != 0 && has_seed_tail(sig << sig.leading_zeros());
-    raise_hex_flags_masked(raw == 0 && sig != 0, inexact || floating_seed_fraction);
-    let sci = decimal_notation(form, d.exp, p as i32);
-    let decimals = if form != b'g' {
-        p
-    } else {
-        let keep = if alt { p } else { d.trim(p) };
-        if sci {
-            keep - 1
-        } else {
-            (keep as i32 - d.exp - 1).max(0) as usize
+    let mut d = Decimal::new(limbs, sig, exp, need).ok_or(EOVERFLOW)?;
+    let top = d.exponent();
+    // No value has this many digits, so more precision rounds the same way.
+    // Only a fixed notation, where it cancels out, can see a lower exponent.
+    let lead = top.max(-5000);
+    let cut = decimal_cut(form, lead, p.min(1 << 19) as i32);
+    let inexact = d.round(cut - lead - 1, negative).ok_or(EOVERFLOW)?;
+    d.trim();
+    raise_hex_flags_masked(lowest && sig_nonzero, inexact || has_seed_tail(sig));
+    let exp = d.exponent();
+    let sci = decimal_notation(form, exp, p as i32);
+    let mut decimals = p;
+    if form == b'g' {
+        // Position of the first decimal among the significant digits.
+        let whole = if sci { 1 } else { exp + 1 };
+        decimals = (p as i64 - i64::from(whole)) as usize;
+        if !alt {
+            let live = d.decimals() + if sci { exp } else { 0 };
+            decimals = decimals.min(live.max(0) as usize);
         }
-    };
-    let whole = if sci { 1 } else { (d.exp + 1).max(1) as usize };
+    }
+    let whole = if sci { 1 } else { (exp + 1).max(1) as usize };
     let point = alt || decimals != 0;
     let sign: &[u8] = if negative {
         b"-".as_slice()
@@ -286,14 +598,14 @@ pub(super) fn decimal80(
     let mut tail = [0u8; 6];
     let mut tail_at = tail.len();
     if sci {
-        let mut e = d.exp.unsigned_abs();
+        let mut e = exp.unsigned_abs();
         while e > 0 || tail_at > 4 {
             tail_at -= 1;
             *tail.get_mut(tail_at).ok_or(EOVERFLOW)? = b'0' + (e % 10) as u8;
             e /= 10;
         }
         tail_at -= 1;
-        *tail.get_mut(tail_at).ok_or(EOVERFLOW)? = if d.exp < 0 { b'-' } else { b'+' };
+        *tail.get_mut(tail_at).ok_or(EOVERFLOW)? = if exp < 0 { b'-' } else { b'+' };
         tail_at -= 1;
         *tail.get_mut(tail_at).ok_or(EOVERFLOW)? = if sp.conv.is_ascii_uppercase() {
             b'E'
@@ -314,33 +626,27 @@ pub(super) fn decimal80(
     if zero {
         out.repeat(b'0', pad)?;
     }
-    // Position of the first printed digit among the significant ones.
-    let first = if sci { 0 } else { d.exp + 1 - whole as i32 };
+    // Position of the first decimal printed, as counted by `digit`.
+    let first = if sci { -exp } else { 0 };
     if out.is_stream() {
-        let start = first + whole as i32;
-        let mut end = d.retained;
-        while end != 0 && d.digit(end - 1) == 0 {
-            end -= 1;
-        }
         let shape = super::fragments::Shape {
             whole,
             point,
             decimals,
-            live: (end as i32 - start).max(0) as usize,
+            live: (d.decimals() - first).max(0) as usize,
             top,
-            exponent: sci.then_some(d.exp),
+            exponent: sci.then_some(exp),
         };
+        let last = (Cell::new(i32::MIN), Cell::new([0; 9]));
         super::fragments::decimal(out, &shape, &|i| {
-            usize::try_from(first + i as i32).map_or(b'0', |i| b'0' + d.digit(i))
+            d.digit(&last, first - whole as i32 + i as i32)
         })?;
     } else {
-        d.emit(out, first, whole)?;
+        d.emit(out, first - whole as i32, whole)?;
         if point {
             out.bytes(b".")?;
         }
-        if decimals > 0 {
-            d.emit(out, first + whole as i32, decimals)?;
-        }
+        d.emit(out, first, decimals)?;
     }
     out.bytes(tail.get(tail_at..).ok_or(EOVERFLOW)?)?;
     if sp.flags & LEFT != 0 {
