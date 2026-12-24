@@ -4,6 +4,8 @@
 //!
 //! Copyright (c) 2005-2020 Rich Felker, et al. MIT license; see
 //! crates/velc-quad/LICENSE-MUSL.
+use vstd::prelude::*;
+
 pub(super) const LIMBS: usize = 2048;
 pub(super) const MASK: usize = LIMBS - 1;
 const BILLION: u32 = 1_000_000_000;
@@ -17,6 +19,60 @@ const P10S: [u32; 8] = [
     10_000_000,
     100_000_000,
 ];
+
+verus! {
+/// One step of a division by 10^k from the highest limb down. `carry` is what
+/// the limb above left over. `unit` limbs of the quotient make up 10^9.
+#[inline(always)]
+fn divide_step(limb:u32,power:u32,unit:u32,carry:u32)->(r:(u32,u32))
+    requires power>0,unit>0,power*unit==1000000000,limb<=1000000000,carry<=1000000000-unit
+    ensures limb*unit+carry*1000000000==r.0*1000000000+r.1,
+        r.0<=1000000000,limb<1000000000 ==> r.0<1000000000,r.1<=1000000000-unit
+{
+    let ghost (l,p,u,q,m)=(limb as int,power as int,unit as int,limb as int/power as int,limb as int%power as int);
+    proof{
+        assert(l==p*q+m&&0<=m<p&&0<=q) by(nonlinear_arith)
+            requires p>0,l>=0,q==l/p,m==l%p;
+        assert(q<=u&&(l<1000000000 ==> q<u)) by(nonlinear_arith)
+            requires l==p*q+m,0<=m,p>0,u>0,p*u==1000000000,l<=1000000000;
+        assert(0<=u*m<=1000000000-u) by(nonlinear_arith) requires 0<=m<p,u>0,p*u==1000000000;
+        assert(l*u==q*1000000000+u*m) by(nonlinear_arith) requires l==p*q+m,p*u==1000000000;
+    }
+    (limb/power+carry,unit*(limb%power))
+}
+/// One step of a multiplication by 2^29 from the lowest limb up. As in musl a
+/// limb may become 10^9 itself.
+#[inline(always)]
+fn double_step(limb:u32,carry:u32)->(r:(u32,u32))
+    requires limb<=1000000000,carry<=536870912
+    ensures limb*536870912+carry==r.1*1000000000+r.0,r.0<=1000000000,r.1<=536870912
+{
+    assert((limb as u64)<<29==limb as u64*536870912) by(bit_vector) requires limb<=1000000000;
+    let v=((limb as u64)<<29)+carry as u64;
+    if v>1000000000{((v%1000000000) as u32,(v/1000000000) as u32)}else{(v as u32,0)}
+}
+/// One step of a division by two or by 2^9 from the highest limb down.
+#[inline(always)]
+fn halve_step(limb:u32,shift:i32,carry:u32)->(r:(u32,u32))
+    requires shift==1||shift==9,limb<=1000000000,
+        carry<=1000000000-(if shift==1{500000000int}else{1953125})
+    ensures ({let unit=if shift==1{500000000int}else{1953125};
+        limb*unit+carry*1000000000==r.0*1000000000+r.1&&r.1<=1000000000-unit}),
+        r.0<=1000000000,limb<1000000000 ==> r.0<1000000000
+{
+    assert(shift==1 ==> limb>>1u32==limb/2&&limb&1u32==limb%2) by(bit_vector);
+    assert(limb>>9u32==limb/512&&limb&511u32==limb%512) by(bit_vector);
+    assert(1u32<<1u32==2&&1u32<<9u32==512&&1000000000u32>>1u32==500000000&&1000000000u32>>9u32==1953125) by(bit_vector);
+    let s=shift as u32;
+    let rest=limb&((1u32<<s)-1);
+    let unit=1000000000u32>>s;
+    proof{
+        if shift==1{assert(rest==limb%2&&unit==500000000&&unit*rest<=500000000);}
+        else{assert(rest==limb%512&&unit==1953125&&unit*rest<=1953125*511);}
+    }
+    ((limb>>s)+carry,unit*rest)
+}
+}
 
 /// Digits in the ring, from the first one that is not zero.
 pub(super) struct Ring<'a> {
@@ -84,10 +140,7 @@ impl<'a> Ring<'a> {
             let mut carry = 0;
             let mut k = a;
             while k != z {
-                let digit = x[k & MASK];
-                let rest = digit % p10;
-                x[k & MASK] = digit / p10 + carry;
-                carry = scale * rest;
+                (x[k & MASK], carry) = divide_step(x[k & MASK], p10.get(), scale, carry);
                 if k == a && x[k & MASK] == 0 {
                     a = (a + 1) & MASK;
                     rp -= 9;
@@ -108,14 +161,7 @@ impl<'a> Ring<'a> {
             e2 -= 29;
             let mut k = z.wrapping_sub(1) & MASK;
             loop {
-                let tmp = (u64::from(x[k & MASK]) << 29) + u64::from(carry);
-                if tmp > u64::from(BILLION) {
-                    carry = (tmp / u64::from(BILLION)) as u32;
-                    x[k & MASK] = (tmp % u64::from(BILLION)) as u32;
-                } else {
-                    carry = 0;
-                    x[k & MASK] = tmp as u32;
-                }
+                (x[k & MASK], carry) = double_step(x[k & MASK], carry);
                 if k == z.wrapping_sub(1) & MASK && k != a && x[k & MASK] == 0 {
                     z = k;
                 }
@@ -157,10 +203,7 @@ impl<'a> Ring<'a> {
             e2 += sh;
             let mut k = a;
             while k != z {
-                let digit = x[k & MASK];
-                let rest = digit & ((1 << sh) - 1);
-                x[k & MASK] = (digit >> sh) + carry;
-                carry = (BILLION >> sh) * rest;
+                (x[k & MASK], carry) = halve_step(x[k & MASK], sh, carry);
                 if k == a && x[k & MASK] == 0 {
                     a = (a + 1) & MASK;
                     rp -= 9;
