@@ -578,6 +578,10 @@ pub unsafe extern "C" fn adjtime(input: *const Timeval, output: *mut Timeval) ->
 
 #[inline(always)]
 fn raw_cgt(clock: c_int, out: *mut Timespec) -> usize {
+    // Some vDSOs answer an error for a clock that the system call supports.
+    if let Some(r @ (0 | -22)) = crate::vdso::clock_gettime(clock, out) {
+        return r as usize;
+    }
     let r = sys4(228, clock as usize, out as usize, 0, 0);
     if checks::raw_errno(r) != checks::ENOSYS {
         return r;

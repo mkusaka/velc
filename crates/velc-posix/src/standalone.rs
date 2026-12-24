@@ -2,6 +2,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 mod checks;
 mod posix;
+mod vdso;
 
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]

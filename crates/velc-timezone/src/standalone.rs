@@ -442,6 +442,33 @@ fn selected(t:i64,y:i64,z:Tz,local:bool)->(o:(bool,i64))
     (d,if d {-z.dst_west} else {-z.west})
 }
 
+/// The year that contains a second, found as in the reference from the mean
+/// length of a year.
+fn year_of(t:i64)->(y:i64)
+    requires -70_000_000_000_000_000<=t<=70_000_000_000_000_000,
+    ensures -2_500_000_000<=y<=2_500_000_000,
+        y>-2_500_000_000 ==> month_first(y as int,1)*86400<=t,
+        y<2_500_000_000 ==> t<month_first(y as int+1,1)*86400,
+{
+    let (q,_)=floor_pair(t,31556952);
+    let mut y=1970+q;
+    while y>-2_500_000_000 && month_start(y,1)*86400>t
+        invariant -2_500_000_000<=y<=2_500_000_000,
+        ensures -2_500_000_000<=y<=2_500_000_000,
+            y>-2_500_000_000 ==> month_first(y as int,1)*86400<=t,
+        decreases y+2_500_000_000,
+    { y-=1; }
+    while y<2_500_000_000 && month_start(y+1,1)*86400<=t
+        invariant -2_500_000_000<=y<=2_500_000_000,
+            y>-2_500_000_000 ==> month_first(y as int,1)*86400<=t,
+        ensures -2_500_000_000<=y<=2_500_000_000,
+            y>-2_500_000_000 ==> month_first(y as int,1)*86400<=t,
+            y<2_500_000_000 ==> t<month_first(y as int+1,1)*86400,
+        decreases 2_500_000_000-y,
+    { y+=1; }
+    y
+}
+
 spec fn initial_year(t:int)->int {
     if t<0 {1900+70-((-t)/31556952)} else {1900+70+t/31556952}
 }
@@ -707,9 +734,39 @@ fn read_file(bytes: &'static [u8]) -> Option<(ZoneFile, Tz, [*const c_char; 2])>
     Some((file, rule, [first, name(summer).unwrap_or(first)]))
 }
 
+/// Whether the TZ value is still the one that the zone was made from.
+#[inline(always)]
+unsafe fn unchanged(zone: &Zone, raw: *const c_char) -> bool {
+    if !zone.known || raw.is_null() {
+        return false;
+    }
+    for (i, &old) in zone.key.iter().enumerate() {
+        // SAFETY: every byte before this one was equal and not the last.
+        let new = unsafe { raw.cast::<u8>().add(i).read() };
+        if new != old {
+            return false;
+        }
+        if new == 0 {
+            // An empty value means UTC and is never a key.
+            return i > 0;
+        }
+    }
+    false
+}
+
 /// Follow a change of TZ.
-fn current(_locked: &Lock) -> &Zone {
+fn current(locked: &Lock) -> &Zone {
     let raw = unsafe { getenv(c"TZ".as_ptr()) };
+    // SAFETY: the lock serializes every use of the state.
+    let zone = unsafe { &*addr_of!(ZONE) };
+    if unsafe { unchanged(zone, raw) } {
+        return zone;
+    }
+    follow(locked, raw)
+}
+
+#[inline(never)]
+fn follow(_locked: &Lock, raw: *const c_char) -> &Zone {
     let mut text = if raw.is_null() {
         b"/etc/localtime"
     } else {
@@ -769,15 +826,6 @@ fn current(_locked: &Lock) -> &Zone {
     }
 }
 
-fn year_for(t: i64) -> Result<i64, c_int> {
-    let mut utc = MaybeUninit::<Tm>::uninit();
-    if unsafe { __gmtime_r(&t, utc.as_mut_ptr()) }.is_null() {
-        return Err(75);
-    }
-    let year = unsafe { (*utc.as_ptr()).year as i64 } + 1900;
-    Ok(transition_year(t, year))
-}
-
 /// The reference takes the offsets and names from the public variables here,
 /// so a program that stores to them changes the result.
 fn from_rule(rule: Tz, t: i64, local: bool) -> Result<ZoneChoice, c_int> {
@@ -794,7 +842,7 @@ fn from_rule(rule: Tz, t: i64, local: bool) -> Result<ZoneChoice, c_int> {
         ..rule
     };
     let (dst, east) = if rule.daylight {
-        selected(t, year_for(t)?, rule, local)
+        selected(t, transition_year(t, year_of(t)), rule, local)
     } else {
         (false, -rule.west)
     };
