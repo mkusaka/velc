@@ -125,7 +125,8 @@ The latter is neither an ELF interpreter nor a general loader. See [startup and 
 The comparison DSO does not own FS, standard streams, an allocator or
 process startup. Locale-sensitive byte operations currently follow only the
 tested bytewise behavior. The [wide-character path](crates/velc-mb/README.md)
-supports built-in C/POSIX and C.UTF-8, not general locale files. The [native SDK](abi/musl/README.md)
+follows musl: C/POSIX is bytewise, every other name selects UTF-8 and keeps
+its name, and files found through `MUSL_LOCPATH` translate library messages. The [native SDK](abi/musl/README.md)
 is a checked subset; independent compatibility tests still compile the same
 C object against pinned musl declarations and link it to each runtime.
 

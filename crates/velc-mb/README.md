@@ -13,12 +13,14 @@ UTF-8 scalar and possible split is checked against pinned musl, including
 raw pending words and UTF-16 surrogates. Malformed or forged mbstate_t data
 is not a supported interface.
 
-The built-in process-global locale supports C/POSIX and C.UTF-8. The
-LC_ALL return value reflects musl's C.UTF-8 CTYPE plus five C categories.
-The empty-name selection honours supported LC_ALL/category/LANG
-environment names; unsupported names fail without state change.
-This does not provide locale files, per-thread locale APIs or general
-locale-dependent classification elsewhere in libc. NULL-state conversion
+Locales follow musl 1.2.6. A category is the C locale or a named map; C and
+POSIX are bytewise, and every other acceptable name selects UTF-8 and keeps
+its name. An empty name reads LC_ALL, the category variable and LANG. A GNU MO
+file with the locale's name in a MUSL_LOCPATH directory translates library
+messages, day and month names and date formats; there is no other regional
+data. Other components reach the catalogue through the weak hook in
+src/translate.rs, so programs without locales do not link this module.
+tests/aarch64/locale compares names, files and catalogues with musl. NULL-state conversion
 uses distinct static states and requires caller serialization.
 
 Run `make check` to exercise 9,892,625 multibyte observations and

@@ -7,7 +7,6 @@ const ERR: usize = usize::MAX;
 const MORE: usize = usize::MAX - 1;
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
-    fn getenv(s: *const core::ffi::c_char) -> *mut core::ffi::c_char;
 }
 #[repr(C)]
 pub struct State {
@@ -440,81 +439,70 @@ pub unsafe extern "C" fn mbstowcs(d: *mut i32, src: *const u8, n: usize) -> usiz
 }
 
 use core::ffi::{CStr, c_char};
-use core::sync::atomic::{AtomicBool, Ordering};
-static UTF: AtomicBool = AtomicBool::new(false);
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn __ctype_get_mb_cur_max() -> usize {
     mode_width(locale_ext::effective_utf())
 }
-fn builtin(n: &[u8]) -> Option<bool> {
-    if n == b"C" || n == b"POSIX" {
-        Some(false)
-    } else if n == b"C.UTF-8" {
-        Some(true)
-    } else {
-        None
-    }
-}
-fn env_kind(cat: usize) -> Option<bool> {
-    let attrs = [
-        c"LC_CTYPE",
-        c"LC_NUMERIC",
-        c"LC_TIME",
-        c"LC_COLLATE",
-        c"LC_MONETARY",
-        c"LC_MESSAGES",
-    ];
-    let attr = attrs.get(cat).copied().unwrap_or(c"LC_CTYPE");
-    for key in [c"LC_ALL", attr, c"LANG"] {
-        let p = unsafe { getenv(key.as_ptr()) };
-        if !p.is_null() {
-            let s = unsafe { CStr::from_ptr(p) }.to_bytes();
-            if !s.is_empty() {
-                return builtin(s);
-            }
-        }
-    }
-    Some(true)
-}
+/// Every category name and a separator each; the last one becomes the NUL.
+static mut JOINED: [u8; locale_map::JOINED] = [0; locale_map::JOINED];
+
 /// # Safety
-/// Name is null or a readable C string, with the usual C environment ownership.
-/// Only C/POSIX and C.UTF-8 built-in category states are supported.
+/// Name is null or a readable C string, with the usual C environment
+/// ownership. The result stays valid until the next call for all categories.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn setlocale(category: i32, name: *const c_char) -> *mut c_char {
     if !category_valid(category) {
         return core::ptr::null_mut();
     }
-    if !name.is_null() {
-        let s = unsafe { CStr::from_ptr(name) }.to_bytes();
-        let found = if s.is_empty() {
-            if category == 6 {
-                if (1..6).any(|i| env_kind(i).is_none()) {
-                    return core::ptr::null_mut();
+    let lock = locale_map::Guard::take();
+    let name = (!name.is_null()).then(|| unsafe { CStr::from_ptr(name) }.to_bytes());
+    if category != 6 {
+        let category = category as usize;
+        if let Some(name) = name {
+            locale_ext::set_global(category, locale_map::find(category, name, &lock));
+        }
+        return locale_map::label(locale_ext::global_map(category)).cast_mut();
+    }
+    if let Some(mut rest) = name {
+        // Parts name the categories in order and the last one repeats. An
+        // overlong part is skipped in favour of the preceding name.
+        let mut part = locale_map::field(b"C.UTF-8");
+        let mut chosen = [null(); locale_map::CATEGORIES];
+        for (category, map) in chosen.iter_mut().enumerate() {
+            let end = locale_map::part_length(rest, b';');
+            if let Some(text) = rest.get(..end)
+                && end <= 23
+            {
+                part = locale_map::field(text);
+                if let Some(tail) = rest.get(end + 1..) {
+                    rest = tail;
                 }
-                env_kind(0)
-            } else {
-                env_kind(category as usize)
             }
-        } else if category == 6 && s == b"C.UTF-8;C;C;C;C;C" {
-            Some(true)
-        } else {
-            builtin(s)
-        };
-        let Some(utf) = found else {
-            return core::ptr::null_mut();
-        };
-        if changes_mode(category) {
-            UTF.store(utf, Ordering::Relaxed);
+            let end = locale_map::part_length(&part, 0);
+            *map = locale_map::find(category, part.get(..end).unwrap_or_default(), &lock);
+        }
+        for (category, map) in chosen.into_iter().enumerate() {
+            locale_ext::set_global(category, map);
         }
     }
-    let ret = match render_kind(category, UTF.load(Ordering::Relaxed)) {
-        1 => c"C.UTF-8",
-        2 => c"C.UTF-8;C;C;C;C;C",
-        _ => c"C",
-    };
-    ret.as_ptr().cast_mut()
+    let first = locale_ext::global_map(0);
+    if (1..locale_map::CATEGORIES).all(|i| core::ptr::eq(locale_ext::global_map(i), first)) {
+        return locale_map::label(first).cast_mut();
+    }
+    let out = (&raw mut JOINED).cast::<u8>();
+    let mut at = 0;
+    for i in 0..locale_map::CATEGORIES {
+        // SAFETY: names have at most 23 bytes, so joined_next bounds every
+        // write; the lock excludes other writers.
+        unsafe {
+            let text = CStr::from_ptr(locale_map::label(locale_ext::global_map(i))).to_bytes();
+            core::ptr::copy_nonoverlapping(text.as_ptr(), out.add(at), text.len());
+            at = locale_map::joined_next(i, at, text.len());
+            out.add(at - 1).write(if i == 5 { 0 } else { b';' });
+        }
+    }
+    out.cast()
 }
-
 /// # Safety
 /// Source pointer, conversion state, destination and extents follow C
 /// mbsnrtowcs; implicit states use per-thread storage.
@@ -640,20 +628,12 @@ fn category_valid(category:i32)->(r:bool)
     ensures r == (0<=category<=6)
 { category>=0 && category<=6 }
 
-#[inline(always)]
-fn changes_mode(category:i32)->(r:bool)
-    ensures r==(category==0 || category==6)
-{ category==0 || category==6 }
-
-#[inline(always)]
-fn render_kind(category:i32,utf:bool)->(r:u8)
-    ensures (r==1) == (category==0 && utf), (r==2) == (category==6 && utf),
-            r<=2, (!utf || 1<=category<=5) ==> r==0
-{ if utf && category==0 {1} else if utf && category==6 {2} else {0} }
 }
 
 #[path = "locale_ext.rs"]
 mod locale_ext;
+#[path = "locale_map.rs"]
+mod locale_map;
 
 // Private FILE adapter: stream-bound encoding is captured once, not derived
 // from the current thread locale on every subsequent call.

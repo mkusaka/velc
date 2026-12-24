@@ -1,5 +1,5 @@
-//! Linux x86-64, C-locale error messages. A locale-specific translation
-//! service is outside this static interface. The English text is fixture data,
+//! Linux error messages, translated by the locale's message catalogue if it
+//! has one. The English text is fixture data,
 //! not a call into the reference at run time; see THIRD_PARTY_NOTICES.md.
 use super::verified_copy::copy_fit;
 #[cfg(verus_keep_ghost)]
@@ -7,11 +7,19 @@ use super::{
     verified_copy::{clipped, is_length, placed},
     verified_scan::terminated,
 };
+#[cfg(not(test))]
+use core::ffi::CStr;
 use core::ffi::{c_char, c_int, c_void};
+use core::ptr::null;
 use vstd::prelude::*;
 
 #[path = "error_text.rs"]
 mod catalog;
+#[cfg(not(test))]
+#[path = "../../velc-mb/src/translate.rs"]
+mod translate;
+#[cfg(not(test))]
+use translate::LC_MESSAGES;
 
 verus! {
 
@@ -51,27 +59,33 @@ unsafe fn render(d:*mut u8,s:*const u8,cap:usize,
 
 const _: () = assert!(catalog::C_TEXT.len() == UNTRANSLATED_COUNT);
 #[inline(always)]
-fn error_pointer(e: c_int) -> *mut c_char {
+fn error_pointer(e: c_int, locale: *const c_void) -> *mut c_char {
     // The checked index selects permanent, nul-terminated storage. As in the
     // C API, callers must treat the returned char* as immutable.
-    catalog::C_TEXT[text_index(e)].as_ptr().cast_mut().cast()
+    let text = catalog::C_TEXT[text_index(e)].as_ptr().cast::<c_char>();
+    // SAFETY: the caller passes null or a live locale object.
+    #[cfg(not(test))]
+    let text = unsafe { translate::translated(CStr::from_ptr(text), LC_MESSAGES, locale) };
+    #[cfg(test)]
+    let _ = locale;
+    text.cast_mut()
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn strerror(e: c_int) -> *mut c_char {
-    error_pointer(e)
+    error_pointer(e, null())
 }
 
 #[cfg_attr(not(test), unsafe(export_name = "__strerror_l"))]
-pub extern "C" fn strerror_l(e: c_int, _locale: *mut c_void) -> *mut c_char {
-    error_pointer(e)
+pub extern "C" fn strerror_l(e: c_int, locale: *mut c_void) -> *mut c_char {
+    error_pointer(e, locale)
 }
 
 /// # Safety
 /// The caller supplies cap writable bytes disjoint from the C error catalog.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn strerror_r(e: c_int, dst: *mut c_char, cap: usize) -> c_int {
-    let text = error_pointer(e);
+    let text = error_pointer(e, null());
     unsafe {
         render(
             dst.cast(),

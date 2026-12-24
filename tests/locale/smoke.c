@@ -8,6 +8,7 @@
 #include <unistd.h>
 #include <stdint.h>
 #include <errno.h>
+#include <string.h>
 _Static_assert(sizeof(struct lconv)==96,"LP64 lconv");
 _Static_assert(offsetof(struct lconv,int_frac_digits)==80,"lconv flags offset");
 extern void *__real_malloc(size_t);
@@ -39,11 +40,20 @@ int main(int argc,char **argv){
    if(!setlocale(LC_ALL,"C"))return 31;
    locale_t utf=newlocale(LC_ALL_MASK,"C.UTF-8",NULL);
    if(!utf||uselocale(utf)!=LC_GLOBAL_LOCALE)return 32;
-   if(setlocale(LC_CTYPE,"fr_FR.UTF-8")||MB_CUR_MAX!=4||uselocale(NULL)!=utf)return 33;
-   if(newlocale(LC_CTYPE_MASK,"ja_JP.UTF-8",NULL))return 34;
+   /* As in musl, any well-formed name is a UTF-8 locale that keeps its name. */
+   const char *name=setlocale(LC_CTYPE,"fr_FR.UTF-8");
+   if(!name||strcmp(name,"fr_FR.UTF-8")||MB_CUR_MAX!=4||uselocale(NULL)!=utf)return 33;
+   if(uselocale(LC_GLOBAL_LOCALE)!=utf||MB_CUR_MAX!=4||uselocale(utf)!=LC_GLOBAL_LOCALE)return 42;
+   if(strcmp(setlocale(LC_ALL,NULL),"fr_FR.UTF-8;C;C;C;C;C")||!setlocale(LC_ALL,"C"))return 43;
+   locale_t ja=newlocale(LC_CTYPE_MASK,"ja_JP.UTF-8",NULL);
+   if(!ja||strcmp(nl_langinfo_l(NL_LOCALE_NAME(LC_CTYPE),ja),"ja_JP.UTF-8")||uselocale(NULL)!=utf)return 34;
+   freelocale(ja);
+   /* Without memory for a new name the character type falls back to C.UTF-8. */
+   inject=1;
+   if(newlocale(LC_CTYPE_MASK,"xx_UNSEEN",utf)!=utf||inject)return 44;
    locale_t dup=duplocale(utf);
    if(!dup||dup==utf)return 36;
-   if(newlocale(LC_CTYPE_MASK,"fr_FR.UTF-8",dup))return 37;
+   if(newlocale(LC_CTYPE_MASK,"fr_FR.UTF-8",dup)!=dup||strcmp(nl_langinfo_l(NL_LOCALE_NAME(LC_CTYPE),dup),"fr_FR.UTF-8"))return 37;
    if(nl_langinfo_l(CODESET,dup)[0]!='U'||uselocale(NULL)!=utf)return 38;
    inject=1;
    errno=0;if(duplocale(LC_GLOBAL_LOCALE)||errno!=ENOMEM||inject||uselocale(NULL)!=utf)return 39;

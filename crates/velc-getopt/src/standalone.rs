@@ -1,10 +1,13 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
 use core::{
-    ffi::{c_char, c_int},
-    ptr::null_mut,
+    ffi::{CStr, c_char, c_int, c_void},
+    ptr::{null, null_mut},
 };
 use vstd::prelude::*;
+#[path = "../../velc-mb/src/translate.rs"]
+mod translate;
+use translate::{LC_MESSAGES, translated};
 type S = *mut c_char;
 type Av = *const S;
 #[repr(C)]
@@ -33,7 +36,13 @@ core::arch::global_asm!(
     ".set __posix_getopt,getopt"
 );
 unsafe extern "C" {
-    fn write(fd: c_int, s: *const core::ffi::c_void, n: usize) -> isize;
+    static stderr: *mut c_void;
+    fn flockfile(f: *mut c_void);
+    fn funlockfile(f: *mut c_void);
+    fn fputs(s: *const c_char, f: *mut c_void) -> c_int;
+    fn fwrite(s: *const c_void, size: usize, n: usize, f: *mut c_void) -> usize;
+    fn putc(c: c_int, f: *mut c_void) -> c_int;
+    fn mbtowc(d: *mut i32, s: *const c_char, n: usize) -> c_int;
 }
 verus! {
 #[inline(always)]
@@ -214,48 +223,32 @@ unsafe fn size(p: S) -> usize {
         i
     }
 }
-unsafe fn diagnostics(av: Av, what: &[u8], p: S, n: usize) {
+unsafe fn diagnostics(av: Av, what: &'static CStr, p: S, n: usize) {
+    // SAFETY: the caller passes n readable bytes; argv entries and the
+    // translated message are C strings.
     unsafe {
+        let what = translated(what, LC_MESSAGES, null());
         let a = slot(av, 0);
-        if !a.is_null() {
-            let _ = write(2, a.cast(), size(a));
-        }
-        let _ = write(2, what.as_ptr().cast(), what.len());
-        let _ = write(2, p.cast(), n);
-        let _ = write(2, b"\n".as_ptr().cast(), 1);
+        flockfile(stderr);
+        let _ = (a.is_null() || fputs(a, stderr) >= 0)
+            && fputs(what, stderr) >= 0
+            && fwrite(p.cast(), 1, n, stderr) == n
+            && putc(10, stderr) >= 0;
+        funlockfile(stderr);
     }
 }
-const UNKNOWN: &[u8] = b": unrecognized option: ";
-const MISSING: &[u8] = b": option requires an argument: ";
-const EXTRA: &[u8] = b": option does not take an argument: ";
-const AMBIG: &[u8] = b": option is ambiguous: ";
-// UTF-8 scalar, stopping at the first NUL. The static CRT currently has
-// no locale facility; C single-byte non-ASCII mode is outside this slice.
+const UNKNOWN: &CStr = c": unrecognized option: ";
+const MISSING: &CStr = c": option requires an argument: ";
+const EXTRA: &CStr = c": option does not take an argument: ";
+const AMBIG: &CStr = c": option is ambiguous: ";
+/// One character in the calling thread's encoding. An invalid sequence is a
+/// single replacement character, and the terminator has length zero.
 unsafe fn character(p: S) -> (i32, usize) {
-    unsafe {
-        let b = byte(p, 0);
-        if b < 128 {
-            return (b.into(), usize::from(b != 0));
-        }
-        let (n, mut v, lo, hi) = match b {
-            0xc2..=0xdf => (2, (b & 31) as i32, 128, 191),
-            0xe0 => (3, 0, 160, 191),
-            0xed => (3, 13, 128, 159),
-            0xe1..=0xef => (3, (b & 15) as i32, 128, 191),
-            0xf0 => (4, 0, 144, 191),
-            0xf4 => (4, 4, 128, 143),
-            0xf1..=0xf3 => (4, (b & 7) as i32, 128, 191),
-            _ => return (0xfffd, 1),
-        };
-        for i in 1..n {
-            let q = byte(p, i);
-            let (a, z) = if i == 1 { (lo, hi) } else { (128, 191) };
-            if q < a || q > z {
-                return (0xfffd, 1);
-            }
-            v = (v << 6) | i32::from(q & 63);
-        }
-        (v, n)
+    let mut c = 0;
+    // SAFETY: the caller passes a C string; mbtowc stops at its terminator.
+    match unsafe { mbtowc(&mut c, p, 4) } {
+        n if n < 0 => (0xfffd, 1),
+        n => (c, n as usize),
     }
 }
 unsafe fn short(argc: i32, av: Av, s: S) -> i32 {

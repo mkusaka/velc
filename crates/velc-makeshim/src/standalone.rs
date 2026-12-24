@@ -5,6 +5,8 @@ use core::arch::asm;
 use core::{ffi::c_char, ptr};
 use vstd::prelude::*;
 include!("signals.rs");
+#[path = "../../velc-mb/src/translate.rs"]
+mod translate;
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
     fn getenv(n: *const c_char) -> *mut c_char;
@@ -60,7 +62,10 @@ pub extern "C" fn getlogin() -> *mut c_char {
 #[unsafe(no_mangle)]
 pub extern "C" fn strsignal(n: i32) -> *mut c_char {
     // index proves the slot belongs to this concrete 65-element table.
-    unsafe { SIGNALS.get_unchecked(index(n)).as_ptr().cast_mut() }
+    unsafe {
+        let text = SIGNALS.get_unchecked(index(n));
+        translate::translated(text, translate::LC_MESSAGES, ptr::null()).cast_mut()
+    }
 }
 /// # Safety
 /// For a positive request, out points to min(request,3) writable doubles.

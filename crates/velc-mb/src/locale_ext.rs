@@ -1,16 +1,57 @@
-//! Built-in locale objects with an independent selector per native thread.
+//! Locale objects with an independent selector per native thread.
 #![cfg_attr(test, allow(dead_code))]
 use core::ffi::{CStr, c_char, c_void};
-use core::ptr::null_mut;
+use super::locale_map::{self, C_UTF8, CATEGORIES, Guard, Map};
+use core::ptr::{null, null_mut};
 use core::sync::atomic::{AtomicPtr, Ordering};
 use vstd::prelude::*;
 
+/// One map per category; null is the C locale.
 #[repr(C)]
 pub struct Locale {
-    utf: bool,
+    maps: [*const Map; CATEGORIES],
 }
-static POSIX: Locale = Locale { utf: false };
-static UTF8: Locale = Locale { utf: true };
+// Built-in objects are immutable; the others change only under the lock.
+unsafe impl Sync for Locale {}
+const C_ONLY: Locale = Locale {
+    maps: [null(); CATEGORIES],
+};
+static POSIX: Locale = C_ONLY;
+static UTF8: Locale = Locale {
+    maps: [&raw const C_UTF8, null(), null(), null(), null(), null()],
+};
+static mut GLOBAL: Locale = C_ONLY;
+/// The environment's locale at the first use, and the C locale with its
+/// character type. They let newlocale succeed without an allocation.
+static mut DEFAULT: Locale = C_ONLY;
+static mut DEFAULT_CTYPE: Locale = C_ONLY;
+static mut DEFAULTS_READY: bool = false;
+
+/// Read one category. Relaxed atomics keep a concurrent setlocale defined.
+///
+/// # Safety
+/// The locale object is live and the category is below six.
+#[inline(always)]
+unsafe fn map_of(p: *const Locale, category: usize) -> *const Map {
+    unsafe {
+        let slot = (&raw const (*p).maps).cast::<*mut Map>().add(category);
+        AtomicPtr::from_ptr(slot.cast_mut()).load(Ordering::Relaxed)
+    }
+}
+pub(super) fn global_map(category: usize) -> *const Map {
+    unsafe { map_of(&raw const GLOBAL, category.min(CATEGORIES - 1)) }
+}
+pub(super) fn set_global(category: usize, map: *const Map) {
+    let category = category.min(CATEGORIES - 1);
+    unsafe {
+        let slot = (&raw mut GLOBAL.maps).cast::<*mut Map>().add(category);
+        AtomicPtr::from_ptr(slot).store(map.cast_mut(), Ordering::Relaxed);
+    }
+}
+fn current() -> *const Locale {
+    let p = selection(None);
+    if p.is_null() { &raw const GLOBAL } else { p }
+}
 // The caller guarantees lifetime of a non-global selected locale.
 // Each newly created thread starts with the process default (null).
 fn selection(next: Option<*mut Locale>) -> *mut Locale {
@@ -31,18 +72,13 @@ unsafe extern "C" {
 fn global() -> *mut Locale {
     core::ptr::without_provenance_mut(usize::MAX)
 }
-fn base(utf: bool) -> *mut Locale {
-    if utf {
-        (&raw const UTF8).cast_mut()
-    } else {
-        (&raw const POSIX).cast_mut()
-    }
-}
 fn classify(p: *mut Locale) -> u8 {
     handle_kind(
         p.is_null(),
         p == global(),
-        p == base(false) || p == base(true),
+        [&raw const POSIX, &raw const UTF8].contains(&p.cast_const())
+            || p == &raw mut DEFAULT
+            || p == &raw mut DEFAULT_CTYPE,
     )
 }
 fn bad() -> *mut Locale {
@@ -53,12 +89,7 @@ fn bad() -> *mut Locale {
 }
 #[inline(always)]
 pub(super) fn effective_utf() -> bool {
-    let p = selection(None);
-    if p.is_null() {
-        super::UTF.load(Ordering::Relaxed)
-    } else {
-        unsafe { (*p).utf }
-    }
+    !unsafe { map_of(current(), 0) }.is_null()
 }
 
 verus! {
@@ -72,20 +103,13 @@ fn handle_kind(missing:bool,global:bool,builtin:bool)->(r:u8)
 #[inline(always)]
 fn may_release(kind:u8)->(r:bool) ensures r==(kind==3) {kind==3}
 
-struct Publication{utf:bool,reuse:bool}
+/// Where newlocale takes a category from: 0 = the given name, 1 = the old
+/// object, 2 = the environment.
 #[inline(always)]
-fn publication(valid:bool,kind:u8,mask:i32,old:bool,selection:bool,env:bool)->(r:Option<Publication>)
-    ensures r.is_none()==(!valid||kind==1),
-        match r { None=>true, Some(p)=>p.reuse==(kind==3) &&
-                p.utf==if (mask as u32>>0u32)&1u32!=0 {selection}else if kind!=0{old}else{env} }
-{
-    if !valid||kind==1{return None;}
-    Some(Publication{utf:choose_utf(masked(mask,0),kind!=0,old,selection,env),reuse:kind==3})
-}
-#[inline(always)]
-fn duplicate_mode(kind:u8,global_mode:bool,explicit:bool)->(r:Option<bool>)
-    ensures r==if kind==0{None}else if kind==1{Some(global_mode)}else{Some(explicit)}
-{if kind==0{None}else if kind==1{Some(global_mode)}else{Some(explicit)}}
+fn source(mask:i32,category:u32,has_old:bool)->(r:u8)
+    requires category<6
+    ensures r==if (mask as u32>>category)&1u32!=0 {0u8}else if has_old{1u8}else{2u8}
+{if masked(mask,category){0}else if has_old{1}else{2}}
 
 #[cfg(target_arch = "x86_64")]
 const C_POSIX_FLAGS:[i8;14]=[127,127,127,127,127,127,127,127,127,127,127,127,127,127];
@@ -105,10 +129,6 @@ fn masked(mask:i32,cat:u32)->(r:bool)
     requires cat<6
     ensures r==((mask as u32>>cat)&1u32!=0)
 {(mask as u32>>cat)&1!=0}
-#[inline(always)]
-fn choose_utf(masked:bool,has_base:bool,base:bool,selected:bool,env:bool)->(r:bool)
-    ensures r==if masked {selected}else if has_base{base}else{env}
-{if masked {selected}else if has_base{base}else{env}}
 #[inline(always)]
 fn route(null:bool,global:bool)->(r:u8)
     ensures r==if null {0u8}else if global{1u8}else{2u8}
@@ -162,11 +182,20 @@ fn info_slot(item:i32,utf:bool)->(r:InfoSlot)
 }
 
 }
-unsafe fn fresh(utf: bool) -> *mut Locale {
+type Maps = [*const Map; CATEGORIES];
+/// # Safety
+/// The locale object is live.
+unsafe fn snapshot(p: *const Locale) -> Maps {
+    core::array::from_fn(|i| unsafe { map_of(p, i) })
+}
+fn same(a: &Maps, b: &Maps) -> bool {
+    a.iter().zip(b).all(|(x, y)| core::ptr::eq(*x, *y))
+}
+fn allocated(maps: Maps) -> *mut Locale {
     let q = unsafe { malloc(core::mem::size_of::<Locale>()) }.cast::<Locale>();
     if !q.is_null() {
         unsafe {
-            q.write(Locale { utf });
+            q.write(Locale { maps });
         }
     }
     q
@@ -181,66 +210,58 @@ pub unsafe extern "C" fn __newlocale(
     old: *mut Locale,
 ) -> *mut Locale {
     let kind = classify(old);
-    let mut valid = mask >= 0 && !name.is_null() && kind != 1;
-    let mut selection = false;
-    let mut env = false;
-    let label = if valid {
-        unsafe { CStr::from_ptr(name) }.to_bytes()
-    } else {
-        &[]
-    };
-    for cat in 0..6u32 {
-        if !valid {
-            break;
-        }
-        if masked(mask, cat) {
-            let v = if label.is_empty() {
-                super::env_kind(cat as usize)
-            } else {
-                super::builtin(label)
-            };
-            let Some(v) = v else {
-                valid = false;
-                break;
-            };
-            if cat == 0 {
-                selection = v;
-            }
-        } else if old.is_null() {
-            let Some(v) = super::env_kind(cat as usize) else {
-                valid = false;
-                break;
-            };
-            if cat == 0 {
-                env = v;
-            }
-        }
-    }
-    // Planning and validation do not mutate the old object, selection
-    // slot or process-global mode. Only a valid owned plan is written.
-    let old_value = valid && kind >= 2 && unsafe { (*old).utf };
-    let Some(plan) = publication(valid, kind, mask, old_value, selection, env) else {
+    if kind == 1 || (name.is_null() && mask & 63 != 0) {
         return bad();
-    };
-    if plan.reuse {
-        unsafe {
-            old.write(Locale { utf: plan.utf });
-        }
-        old
-    } else {
-        base(plan.utf)
     }
+    let name = if name.is_null() {
+        &[]
+    } else {
+        unsafe { CStr::from_ptr(name) }.to_bytes()
+    };
+    let lock = Guard::take();
+    let maps: Maps = core::array::from_fn(|i| match source(mask, i as u32, kind != 0) {
+        0 => locale_map::find(i, name, &lock),
+        1 => unsafe { map_of(old, i) },
+        _ => locale_map::find(i, b"", &lock),
+    });
+    if may_release(kind) {
+        unsafe {
+            old.write(Locale { maps });
+        }
+        return old;
+    }
+    for fixed in [&POSIX, &UTF8] {
+        if same(&maps, &fixed.maps) {
+            return (&raw const *fixed).cast_mut();
+        }
+    }
+    // SAFETY: the lock is held, and both objects are immutable once ready.
+    unsafe {
+        if !DEFAULTS_READY {
+            let all: Maps = core::array::from_fn(|i| locale_map::find(i, b"", &lock));
+            DEFAULT.maps = all;
+            let [first, ..] = all;
+            DEFAULT_CTYPE.maps = [first, null(), null(), null(), null(), null()];
+            DEFAULTS_READY = true;
+        }
+        for fixed in [&raw mut DEFAULT, &raw mut DEFAULT_CTYPE] {
+            if same(&maps, &snapshot(fixed)) {
+                return fixed;
+            }
+        }
+    }
+    allocated(maps)
 }
 /// # Safety
 /// Input is a live owned locale object or LC_GLOBAL_LOCALE.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn __duplocale(p: *mut Locale) -> *mut Locale {
-    let kind = classify(p);
-    let local = kind >= 2 && unsafe { (*p).utf };
-    let Some(utf) = duplicate_mode(kind, super::UTF.load(Ordering::Relaxed), local) else {
-        return bad();
+    let from = match route(p.is_null(), p == global()) {
+        0 => return bad(),
+        1 => &raw const GLOBAL,
+        _ => p,
     };
-    unsafe { fresh(utf) }
+    allocated(unsafe { snapshot(from) })
 }
 /// # Safety
 /// Non-null input is a live locale object not currently selected.
@@ -351,19 +372,30 @@ const TIME: [&CStr; 50] = [
 ];
 const ANSWER: [&CStr; 4] = [c"^[yY]", c"^[nN]", c"yes", c"no"];
 const COMMON: [&CStr; 6] = [c"ASCII", c"UTF-8", c"C", c"C.UTF-8", c".", EMPTY];
-fn lookup(item: i32, utf: bool) -> *mut c_char {
-    let slot = info_slot(item, utf);
+/// # Safety
+/// The locale object is live.
+unsafe fn lookup(item: i32, loc: *const Locale) -> *mut c_char {
+    let slot = info_slot(item, !unsafe { map_of(loc, 0) }.is_null());
+    let category = (item >> 16) as usize;
     let s = match slot.table {
+        // The verified plan bounds the category of a locale name request.
+        1 if slot.at == 2 || slot.at == 3 => {
+            return locale_map::label(unsafe { map_of(loc, category) }).cast_mut();
+        }
         1 => COMMON.get(slot.at).copied(),
         2 => TIME.get(slot.at).copied(),
         3 => ANSWER.get(slot.at).copied(),
         _ => None,
     };
-    s.unwrap_or(EMPTY).as_ptr().cast_mut()
+    let s = s.unwrap_or(EMPTY).as_ptr();
+    if slot.table < 2 || unsafe { s.read() } == 0 {
+        return s.cast_mut();
+    }
+    unsafe { locale_map::translate(s, map_of(loc, category)) }.cast_mut()
 }
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn __nl_langinfo(item: i32) -> *mut c_char {
-    lookup(item, effective_utf())
+    unsafe { lookup(item, current()) }
 }
 /// # Safety
 /// Locale is a live explicit locale object; null/global sentinels are not valid POSIX inputs.
@@ -372,8 +404,43 @@ pub unsafe extern "C" fn __nl_langinfo_l(item: i32, loc: *mut Locale) -> *mut c_
     if loc.is_null() || loc == global() {
         return EMPTY.as_ptr().cast_mut();
     }
-    lookup(item, unsafe { (*loc).utf })
+    unsafe { lookup(item, loc) }
 }
+
+/// Translate library text for one category; null is the calling thread's
+/// locale. See translate.rs for the weak definition other components carry.
+///
+/// # Safety
+/// The message is a C string and the locale is null or a live object.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+unsafe extern "C" fn __velc_lctrans(
+    message: *const c_char,
+    category: i32,
+    loc: *const Locale,
+) -> *const c_char {
+    let loc = if loc.is_null() || core::ptr::eq(loc, global()) {
+        current()
+    } else {
+        loc
+    };
+    match usize::try_from(category) {
+        Ok(i) if i < CATEGORIES => unsafe { locale_map::translate(message, map_of(loc, i)) },
+        _ => message,
+    }
+}
+/// The name of one category of the calling thread's locale, or null when it
+/// is the C locale. The pointer identifies the locale for the whole process.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+extern "C" fn __velc_locale_name(category: i32) -> *const c_char {
+    match usize::try_from(category) {
+        Ok(i) if i < CATEGORIES => {
+            unsafe { map_of(current(), i).as_ref() }.map_or(null(), Map::name)
+        }
+        _ => null(),
+    }
+}
+#[cfg(not(test))]
+core::arch::global_asm!(".hidden __velc_lctrans, __velc_locale_name");
 #[cfg(not(test))]
 core::arch::global_asm!(
     ".weak newlocale",

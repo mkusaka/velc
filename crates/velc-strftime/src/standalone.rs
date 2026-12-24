@@ -1,8 +1,11 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
-use core::ffi::{c_char, c_long, c_void};
+use core::ffi::{CStr, c_char, c_long, c_void};
 use core::ptr::null;
 use vstd::prelude::*;
+#[path = "../../velc-mb/src/translate.rs"]
+mod translate;
+use translate::{LC_TIME, translated};
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -99,28 +102,29 @@ fn iso_week(w:i64,d:i64,cur:bool,prev:bool)->(r:i64)
 }
 }
 
-const DAYS: [&[u8]; 7] = [
-    b"Sunday",
-    b"Monday",
-    b"Tuesday",
-    b"Wednesday",
-    b"Thursday",
-    b"Friday",
-    b"Saturday",
+/// Abbreviated and full names, the keys of the locale's translations.
+const DAYS: [[&CStr; 2]; 7] = [
+    [c"Sun", c"Sunday"],
+    [c"Mon", c"Monday"],
+    [c"Tue", c"Tuesday"],
+    [c"Wed", c"Wednesday"],
+    [c"Thu", c"Thursday"],
+    [c"Fri", c"Friday"],
+    [c"Sat", c"Saturday"],
 ];
-const MONTHS: [&[u8]; 12] = [
-    b"January",
-    b"February",
-    b"March",
-    b"April",
-    b"May",
-    b"June",
-    b"July",
-    b"August",
-    b"September",
-    b"October",
-    b"November",
-    b"December",
+const MONTHS: [[&CStr; 2]; 12] = [
+    [c"Jan", c"January"],
+    [c"Feb", c"February"],
+    [c"Mar", c"March"],
+    [c"Apr", c"April"],
+    [c"May", c"May"],
+    [c"Jun", c"June"],
+    [c"Jul", c"July"],
+    [c"Aug", c"August"],
+    [c"Sep", c"September"],
+    [c"Oct", c"October"],
+    [c"Nov", c"November"],
+    [c"Dec", c"December"],
 ];
 
 struct Out {
@@ -214,7 +218,48 @@ fn leap(y: i64) -> bool {
 fn num(o: &mut Out, v: i64, w: usize, pad: u8) -> bool {
     o.number(v, w, pad, false)
 }
-fn expansion(o: &mut Out, t: *const Tm, c: u8, pad: u8) -> bool {
+/// The permanent text of a day, month or half-day conversion, or None for
+/// another conversion or an out-of-range field.
+fn name_text(t: *const Tm, c: u8, loc: *const c_void) -> Option<*const c_char> {
+    // SAFETY: the calendar fields are initialized and the locale is live.
+    unsafe {
+        let names = match c {
+            b'a' | b'A' => DAYS.get((*t).wday as usize)?,
+            b'b' | b'B' | b'h' => MONTHS.get((*t).mon as usize)?,
+            b'p' if (*t).hour >= 12 => &[c"PM"; 2],
+            b'p' => &[c"AM"; 2],
+            _ => return None,
+        };
+        let [short, full] = names;
+        let name = if matches!(c, b'A' | b'B') {
+            full
+        } else {
+            short
+        };
+        Some(translated(name, LC_TIME, loc))
+    }
+}
+/// Expand a locale's own format. An untranslated one is expanded in place by
+/// the caller; a translation goes through the 100-byte buffer musl uses, so
+/// an empty or overlong expansion fails.
+fn format_translation(
+    o: &mut Out,
+    t: *const Tm,
+    s: &'static CStr,
+    loc: *const c_void,
+) -> Option<bool> {
+    // SAFETY: the locale object is live, and the buffer is writable for its whole length.
+    unsafe {
+        let format = translated(s, LC_TIME, loc);
+        if core::ptr::eq(format, s.as_ptr()) {
+            return None;
+        }
+        let mut buffer = [0u8; 100];
+        let n = __strftime_l(buffer.as_mut_ptr().cast(), 100, format, t, loc.cast_mut());
+        Some(n != 0 && buffer.get(..n).is_some_and(|b| o.bytes(b)))
+    }
+}
+fn expansion(o: &mut Out, t: *const Tm, c: u8, pad: u8, loc: *const c_void) -> bool {
     macro_rules! field {
         ($x:ident) => {
             unsafe { (*t).$x as i64 }
@@ -226,7 +271,7 @@ fn expansion(o: &mut Out, t: *const Tm, c: u8, pad: u8) -> bool {
             for pair in $s.chunks_exact(2) {
                 if let [k, b] = pair {
                     if !if *k == b'%' {
-                        expansion(o, t, *b, 0)
+                        expansion(o, t, *b, 0, loc)
                     } else {
                         o.byte(*b)
                     } {
@@ -238,36 +283,32 @@ fn expansion(o: &mut Out, t: *const Tm, c: u8, pad: u8) -> bool {
             good
         }};
     }
-    match c {
-        b'a' | b'A' | b'b' | b'B' | b'h' => {
-            let n = if c == b'a' || c == b'A' {
-                DAYS.get(field!(wday) as usize)
-            } else {
-                MONTHS.get(field!(mon) as usize)
-            };
-            match n {
-                Some(s) => {
-                    if c == b'A' || c == b'B' {
-                        o.bytes(s)
-                    } else if let Some(a) = s.get(..3) {
-                        o.bytes(a)
-                    } else {
-                        false
-                    }
-                }
-                None => o.byte(b'-'),
+    // The locale's format is the C string; its pieces are the fast path.
+    macro_rules! localized {
+        ($format:literal, $pieces:literal) => {
+            match format_translation(o, t, $format, loc) {
+                Some(done) => done,
+                None => composite!($pieces),
             }
-        }
-        b'c' => composite!(b"%a  %b  %e  %T  %Y"),
-        b'x' | b'D' => composite!(b"%m /%d /%y"),
+        };
+    }
+    match c {
+        b'a' | b'A' | b'b' | b'B' | b'h' | b'p' => match name_text(t, c, loc) {
+            // SAFETY: locale texts are permanent C strings.
+            Some(p) => o.bytes(unsafe { CStr::from_ptr(p) }.to_bytes()),
+            None => o.byte(b'-'),
+        },
+        b'c' => localized!(c"%a %b %e %T %Y", b"%a  %b  %e  %T  %Y"),
+        b'x' => localized!(c"%m/%d/%y", b"%m /%d /%y"),
+        b'D' => composite!(b"%m /%d /%y"),
         b'F' => composite!(b"%Y -%m -%d"),
         b'R' => composite!(b"%H :%M"),
-        b'T' | b'X' => composite!(b"%H :%M :%S"),
-        b'r' => composite!(b"%I :%M :%S  %p"),
+        b'T' => composite!(b"%H :%M :%S"),
+        b'X' => localized!(c"%H:%M:%S", b"%H :%M :%S"),
+        b'r' => localized!(c"%I:%M:%S %p", b"%I :%M :%S  %p"),
         b'n' => o.byte(10),
         b't' => o.byte(9),
         b'%' => o.byte(b'%'),
-        b'p' => o.bytes(if field!(hour) >= 12 { b"PM" } else { b"AM" }),
         b'Y' => {
             let y = field!(yr) + 1900;
             o.number(y, 4, pad, y >= 10000)
@@ -399,13 +440,15 @@ fn expansion(o: &mut Out, t: *const Tm, c: u8, pad: u8) -> bool {
 }
 
 fn year_width(o: &mut Out, t: *const Tm, c: u8, pad: u8, width: usize, plus: bool) -> bool {
+    // The year conversions have no locale text.
+    let loc = null();
     let mut tmp = [0u8; 100];
     let mut part = Out {
         p: tmp.as_mut_ptr().cast(),
         n: tmp.len(),
         u: 0,
     };
-    if !expansion(&mut part, t, c, pad) {
+    if !expansion(&mut part, t, c, pad, loc) {
         return false;
     }
     let Some(mut content) = tmp.get(..part.u) else {
@@ -440,8 +483,8 @@ fn year_width(o: &mut Out, t: *const Tm, c: u8, pad: u8, width: usize, plus: boo
 
 /// # Safety
 /// Valid non-overlapping buffers, a NUL-terminated format, initialized relevant tm fields,
-/// and a valid locale object from the built-in C/POSIX/C.UTF-8 domain.
-/// These locale objects share the same LC_TIME text and era behavior.
+/// and a null pointer for the calling thread's locale or a live locale object.
+/// Its LC_TIME catalogue may replace names and formats; there are no eras.
 /// A tm_zone pointer is inspected for identity, never dereferenced directly.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __strftime_l(
@@ -449,7 +492,7 @@ unsafe extern "C" fn __strftime_l(
     n: usize,
     mut format: *const c_char,
     t: *const Tm,
-    _locale: *mut c_void,
+    loc: *mut c_void,
 ) -> usize {
     let mut o = Out { p: dst, n, u: 0 };
     while o.u < n {
@@ -507,7 +550,7 @@ unsafe extern "C" fn __strftime_l(
         }
         if c == 0
             || !if width == 0 {
-                expansion(&mut o, t, c, pad)
+                expansion(&mut o, t, c, pad, loc)
             } else {
                 year_width(&mut o, t, c, pad, width, plus)
             }
@@ -527,8 +570,7 @@ core::arch::global_asm!(
 );
 
 /// # Safety
-/// Same buffer and calendar preconditions as the locale-taking form. All
-/// currently supported process/thread locale selections share LC_TIME data.
+/// Same buffer and calendar preconditions as the locale-taking form.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn strftime(
     dst: *mut c_char,

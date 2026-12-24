@@ -1,5 +1,5 @@
-//! Wide calendar formatting uses the same built-in LC_TIME data as strftime.
-use super::{Out, Tm, expansion, slot, terminator};
+//! Wide calendar formatting uses the same LC_TIME data as strftime.
+use super::{Out, Tm, expansion, name_text, slot, terminator};
 use core::ffi::{c_char, c_void};
 use core::ptr::null_mut;
 use vstd::prelude::*;
@@ -54,14 +54,14 @@ impl WideOut {
 /// # Safety
 /// Live writable wchar_t[*n*], disjoint NUL-terminated wchar_t format and
 /// initialized calendar fields. A zone name used by %Z is validated against runtime-owned names.
-/// The supported locale objects share built-in English LC_TIME data.
+/// The locale is null for the calling thread's one, or a live object.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __wcsftime_l(
     dst: *mut i32,
     n: usize,
     mut f: *const i32,
     tm: *const Tm,
-    _locale: *mut c_void,
+    loc: *mut c_void,
 ) -> usize {
     let mut out = WideOut {
         dst,
@@ -105,13 +105,15 @@ unsafe extern "C" fn __wcsftime_l(
         let mut bytes = [0u8; 100];
         let source = if key == b'Z' && unsafe { (*tm).dst >= 0 } {
             unsafe { __velc_current_zone_name((*tm).zone) }
+        } else if let Some(name) = name_text(tm, key, loc) {
+            name
         } else {
             let mut part = Out {
                 p: bytes.as_mut_ptr().cast(),
                 n: 99,
                 u: 0,
             };
-            if !expansion(&mut part, tm, key, pad) {
+            if !expansion(&mut part, tm, key, pad, loc) {
                 break;
             }
             bytes.as_ptr().cast()

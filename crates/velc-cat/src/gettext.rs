@@ -1,4 +1,4 @@
-//! Bound-directory GNU MO messages. Built-in C.UTF-8 has an LC_CTYPE map only.
+//! Bound-directory GNU MO messages, selected by the name of a locale category.
 use super::{__errno_location, Stat, close, fstat, open, read};
 use core::{
     ffi::{CStr, c_char, c_void},
@@ -9,10 +9,18 @@ use vstd::prelude::*;
 unsafe extern "C" {
     fn malloc(n: usize) -> *mut c_void;
     fn free(p: *mut c_void);
-    fn __ctype_get_mb_cur_max() -> usize;
+    /// Null in the C locale. Equal names share one permanent pointer.
+    fn __velc_locale_name(category: i32) -> *const c_char;
 }
 const LIMIT: usize = 16 * 1024 * 1024;
-const SUFFIX: &[u8] = b"/C/LC_CTYPE/";
+const CATEGORIES: [&[u8]; 6] = [
+    b"LC_CTYPE",
+    b"LC_NUMERIC",
+    b"LC_TIME",
+    b"LC_COLLATE",
+    b"LC_MONETARY",
+    b"LC_MESSAGES",
+];
 #[unsafe(export_name = "__velc_gettext_lock")]
 static LOCK: AtomicBool = AtomicBool::new(false);
 core::arch::global_asm!(".hidden __velc_gettext_lock");
@@ -34,12 +42,28 @@ impl Drop for Gate {
         LOCK.store(false, Ordering::Release);
     }
 }
+/// Close the lock for fork (-1), then open it in the parent (0) or child (1).
+#[unsafe(no_mangle)]
+extern "C" fn __velc_gettext_fork_gate(phase: i32) {
+    let gate = if phase < 0 { Gate::lock() } else { Gate };
+    if phase < 0 {
+        core::mem::forget(gate);
+    }
+}
+core::arch::global_asm!(".hidden __velc_gettext_fork_gate");
 struct Binding {
     prev: *mut Binding,
     name: &'static CStr,
     dir: &'static CStr,
-    mo: Option<&'static [u8]>,
+    catalogs: *mut Catalog,
     active: bool,
+}
+/// One loaded message file. Locale names are compared by their pointer.
+struct Catalog {
+    next: *mut Catalog,
+    locale: *const c_char,
+    category: usize,
+    mo: &'static [u8],
 }
 static mut HEAD: *mut Binding = null_mut();
 fn err(e: i32) {
@@ -180,7 +204,7 @@ fn publish(name: &'static CStr, dir: &'static CStr) -> *mut c_char {
             prev: HEAD,
             name,
             dir,
-            mo: None,
+            catalogs: null_mut(),
             active: true,
         });
         HEAD = p;
@@ -197,7 +221,17 @@ unsafe extern "C" fn bind_textdomain_codeset(_k: *const c_char, c: *const c_char
     c"UTF-8".as_ptr().cast_mut()
 }
 verus! {
-fn delivery_category(cat:i32)->(r:bool) ensures r==(cat==0) {cat==0}
+fn delivery_category(cat:i32)->(r:bool) ensures r==(0<=cat<=5) {0<=cat&&cat<=5}
+/// The next, less specific locale name to try: first without the modifier,
+/// then without the territory, then without both.
+fn fallback_name(language:usize,name:usize,modifier:bool,has_modifier:bool)->(r:Option<(usize,bool)>)
+    requires language<=name
+    ensures r==if modifier&&has_modifier {Some((name,false))}
+        else if language<name {Some((language,true))} else {None}
+{
+    if modifier&&has_modifier {Some((name,false))}
+    else if language<name {Some((language,true))} else {None}
+}
 fn singular(n:u64)->(r:bool) ensures r==(n==1) {n==1}
 fn index_ok(which:u64,total:u64)->(r:bool)
     ensures r==(which<total),
@@ -251,14 +285,13 @@ fn translation<'a>(data: &'a [u8], key: &[u8]) -> Option<&'a [u8]> {
         Some(unsafe { core::slice::from_raw_parts(ptr, size) })
     }
 }
-#[allow(clippy::manual_contains)]
-fn load(dir: &CStr, k: &CStr) -> Option<&'static [u8]> {
-    if k.to_bytes().iter().any(|&x| x == b'/') || k.to_bytes() == b"." || k.to_bytes() == b".." {
-        return None;
-    }
+fn position(s: &[u8], byte: u8) -> usize {
+    s.iter().position(|&x| x == byte).unwrap_or(s.len())
+}
+fn open_catalog(parts: &[&[u8]]) -> Option<&'static [u8]> {
     let mut path = [0u8; 4400];
     let mut at = 0;
-    for x in [dir.to_bytes(), SUFFIX, k.to_bytes(), b".mo"] {
+    for x in parts {
         let end = at + x.len();
         path.get_mut(at..end)?.copy_from_slice(x);
         at = end;
@@ -272,6 +305,66 @@ fn load(dir: &CStr, k: &CStr) -> Option<&'static [u8]> {
         close(fd);
     }
     r
+}
+/// DIR/LANGUAGE[_TERRITORY][@MODIFIER]/CATEGORY/DOMAIN.mo without a charset.
+#[allow(clippy::manual_contains)]
+fn load(dir: &CStr, k: &CStr, locale: &[u8], category: usize) -> Option<&'static [u8]> {
+    if k.to_bytes().iter().any(|&x| x == b'/') || k.to_bytes() == b"." || k.to_bytes() == b".." {
+        return None;
+    }
+    let category = CATEGORIES.get(category)?;
+    let (name, modifier) = locale.split_at_checked(position(locale, b'@'))?;
+    let mut name = name.get(..position(name, b'.'))?;
+    let mut with = true;
+    loop {
+        let tail = if with { modifier } else { &[] };
+        let file = open_catalog(&[
+            dir.to_bytes(),
+            b"/",
+            name,
+            tail,
+            b"/",
+            category,
+            b"/",
+            k.to_bytes(),
+            b".mo",
+        ]);
+        if file.is_some() {
+            return file;
+        }
+        let language = position(name, b'_');
+        let (length, next) = fallback_name(language, name.len(), with, !modifier.is_empty())?;
+        name = name.get(..length)?;
+        with = next;
+    }
+}
+/// The catalogue of a binding for one locale name, loaded at first use. A
+/// missing file is looked for again by the next call.
+fn catalog(o: &mut Binding, locale: *const c_char, category: usize) -> Option<&'static [u8]> {
+    let mut p = o.catalogs;
+    while !p.is_null() {
+        let c = unsafe { &*p };
+        if core::ptr::eq(c.locale, locale) && c.category == category {
+            return Some(c.mo);
+        }
+        p = c.next;
+    }
+    let mo = load(o.dir, o.name, unsafe { get(locale) }.to_bytes(), category)?;
+    let p = unsafe { malloc(size_of::<Catalog>()) }.cast::<Catalog>();
+    if p.is_null() {
+        unsafe { free(mo.as_ptr().cast_mut().cast()) };
+        return None;
+    }
+    unsafe {
+        p.write(Catalog {
+            next: o.catalogs,
+            locale,
+            category,
+            mo,
+        });
+    }
+    o.catalogs = p;
+    Some(mo)
 }
 fn read_file(fd: i32) -> Option<&'static [u8]> {
     let mut s = core::mem::MaybeUninit::<Stat>::uninit();
@@ -458,7 +551,11 @@ fn translate(
     cat: i32,
 ) -> *mut c_char {
     let fallback = if singular(n) { a } else { b }.cast_mut();
-    if a.is_null() || !delivery_category(cat) || unsafe { __ctype_get_mb_cur_max() } <= 1 {
+    if a.is_null() || !delivery_category(cat) {
+        return fallback;
+    }
+    let locale = unsafe { __velc_locale_name(cat) };
+    if locale.is_null() {
         return fallback;
     }
     let prior = unsafe { __errno_location().read() };
@@ -469,10 +566,7 @@ fn translate(
         None
     } else {
         let o = unsafe { &mut *p };
-        if o.mo.is_none() {
-            o.mo = load(o.dir, o.name);
-        }
-        o.mo.and_then(|m| lookup(m, unsafe { get(a) }, !b.is_null(), n))
+        catalog(o, locale, cat as usize).and_then(|m| lookup(m, unsafe { get(a) }, !b.is_null(), n))
     };
     err(prior);
     got.unwrap_or(fallback)

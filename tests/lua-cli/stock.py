@@ -29,28 +29,27 @@ with tempfile.TemporaryDirectory(dir=build) as work:
         stdout=proc.stdout.decode("utf-8",errors="surrogateescape")
         stderr=proc.stderr.decode("utf-8",errors="surrogateescape")
         rows[side]={"exit":proc.returncode,"stdout_sha256":hashlib.sha256(proc.stdout).hexdigest()}
-        if name in limits and side.startswith("musl"):
+        if name in limits:
+            # setlocale accepts any name, but there is no regional data, so
+            # both libraries must stop at the same assertion after equal output.
             marker=f":{limits[name]}: assertion failed!"
             if proc.returncode!=1 or marker not in stderr:raise RuntimeError((name,side,proc))
             rows[side]["pinned_limitation"]="named-locale behavioral assertion"
+            normalized.append(stdout.splitlines())
             continue
         if proc.returncode or stderr or stdout.splitlines()[-1:]!=["OK"]:
             raise RuntimeError((name,side,proc))
-        if name in limits:
-            markers=(("'collate' locale not found","'ctype' locale not found") if name=="strings" else ("pt_BR locale not available: skipping decimal point tests",))
-            if not all(x in stdout for x in markers): raise RuntimeError((name,side,"expected skipped unsupported locale branch"))
-            rows[side]["candidate_limitation"]="suite exits 0; its unavailable non-C locale branches are skipped, not implemented"
         lines=stdout.splitlines()
         if name in skip:
             kept=[s for s in lines if not re.fullmatch(skip[name],s)]
             if len(lines)-len(kept)!=(3 if name=="math" else 4):raise RuntimeError((name,side,stdout))
             lines=kept
         normalized.append(lines)
-    if name not in limits and not all(s==normalized[0] for s in normalized):
+    if not all(s==normalized[0] for s in normalized):
         raise RuntimeError((name,normalized))
     results[name]=rows
 out.parent.mkdir(parents=True,exist_ok=True)
 out.write_text(json.dumps({"source":"Lua v5.4.7 unchanged stock selected suites",
   "normalized_only":"math random statistics; sort timing/comparison count",
   "suite_results":results},indent=2)+"\n")
-print("Stock Lua: four-way math/pm/tpack/sort pass; velc strings/literals exit 0 with unavailable named-locale branches skipped; pinned musl fails referenced assertions")
+print("Stock Lua: four-way math/pm/tpack/sort pass; velc strings/literals stop at the same named-locale assertions as pinned musl")
