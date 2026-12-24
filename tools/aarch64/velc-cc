@@ -1,49 +1,62 @@
 #!/usr/bin/env bash
-# Native Linux AArch64 C: static ET_EXEC or static PIE against one installed
-# prefix (tools/aarch64/sdk.py). Host libc headers, start files and library
-# directories are never searched. The only host inputs are the compiler, its
-# stdatomic.h, and libgcc.a, which supplies binary128 arithmetic.
+# C compiler driver for one installed prefix (tools/aarch64/sdk.py) on native
+# Linux AArch64. Headers, start files and the C library come from the prefix
+# only. The host supplies the compiler, its stdatomic.h and libgcc.a.
+#
+#   velc-cc [-static]        static program (default)
+#   velc-cc -static-pie      static position independent program
+#   velc-cc -dynamic | -pie  dynamic program; the interpreter is PREFIX/lib/libc.so,
+#                            or $VELC_INTERPRETER
+#   velc-cc -shared          shared library
+#
+# VELC_CC names the compiler. With VELC_CC=g++ the driver compiles C++ without
+# a C++ library.
 set -euo pipefail
 prefix=$(cd -- "$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")/.." && pwd)
 prefix=${VELC_PREFIX:-"$prefix"}
 inc=$prefix/include
 lib=$prefix/lib
 cc=${VELC_CC:-cc}
-# Outlined atomics would call libgcc helpers and a host getauxval.
-flags=(-nostdinc -isystem "$inc" -ffreestanding -fno-builtin
-       -fstack-protector-strong -mno-outline-atomics)
 link=yes
+profile=
 args=()
-crt=crt1.o
-mode=(-fno-pie)
-ldmode=(-no-pie -static)
+select_profile() {
+    if [[ -n $profile && $profile != "$1" ]]; then
+        echo "velc-cc: choose one of -static, -static-pie, -dynamic and -shared" >&2
+        exit 2
+    fi
+    profile=$1
+}
 for arg in "$@"; do
     case "$arg" in
         -c|-E|-S|-fsyntax-only|-M|-MM|--version|-dumpmachine|-dumpversion) link=no ;;
-        -static) continue ;;
-        -static-pie)
-            # Self-relocation requires a read-only first segment. GNU ld makes
-            # one by default on x86-64 but not on AArch64.
-            mode=(-fPIE)
-            ldmode=(-static-pie -Wl,--no-dynamic-linker,-z,separate-code,-z,now,-z,relro,-z,text)
-            crt=rcrt1.o
-            continue ;;
-        # Implicit or empty in this SDK; the archive is always linked last.
+        -static|-static-pie|-shared) select_profile "${arg#-}"; continue ;;
+        -dynamic|-pie|--velc-dynamic) select_profile dynamic; continue ;;
+        -no-pie) select_profile static; continue ;;
+        # Part of libc in this prefix, which is always linked last.
         -lc|-lm|-lpthread|-lrt|-ldl|-lutil|-lresolv|-lcrypt|-lxnet) continue ;;
-        --velc-dynamic|--velc-shared|-shared|-r|-pie|-m32|-mabi=ilp32|-mbig-endian|-fPIE|-fpie|-pthread|-latomic|-Wl,-latomic|-nostdlib|-nostartfiles|-nodefaultlibs|-specs=*|--specs=*|-specs|--specs)
-            echo "velc-cc: unsupported for the native AArch64 profiles: $arg" >&2
+        -r|-m32|-mabi=ilp32|-mbig-endian|-latomic|-Wl,-latomic|-nostdlib|-nostartfiles|-nodefaultlibs|-specs=*|--specs=*|-specs|--specs)
+            echo "velc-cc: unsupported: $arg" >&2
             exit 2 ;;
     esac
     args+=("$arg")
 done
+case "${profile:-static}" in
+    static)     mode=(-fno-pie) start=crt1.o ldmode=(-static -no-pie) ;;
+    static-pie) mode=(-fPIE) start=rcrt1.o ldmode=(-static-pie -Wl,--no-dynamic-linker,-z,text) ;;
+    dynamic)    mode=(-fPIE) start=Scrt1.o
+                ldmode=(-pie -Xlinker --dynamic-linker -Xlinker "${VELC_INTERPRETER:-"$lib/libc.so"}") ;;
+    shared)     mode=(-fPIC) start= ldmode=(-shared) ;;
+esac
 # Do not implicitly reintroduce host paths from the shell environment.
 unset LIBRARY_PATH CPATH C_INCLUDE_PATH CPLUS_INCLUDE_PATH OBJC_INCLUDE_PATH GCC_EXEC_PREFIX COMPILER_PATH
 case $("$cc" -dumpmachine) in
     aarch64*-linux-*) ;;
     *) echo "velc-cc: $cc does not target AArch64 Linux" >&2; exit 2 ;;
 esac
-# C atomics use compiler intrinsics. Pass only their filename, not the
-# compiler include directory, to the otherwise SDK-only search path.
+flags=(-nostdinc -isystem "$inc")
+# C atomics use compiler intrinsics. Pass only the name of the file, not the
+# include directory of the compiler, to the search path above.
 if intrinsic_dir=$("$cc" -print-file-name=include 2>/dev/null) &&
    [[ $intrinsic_dir == /* && -r $intrinsic_dir/stdatomic.h ]]; then
     intrinsic=$(realpath -- "$intrinsic_dir/stdatomic.h")
@@ -55,7 +68,8 @@ fi
 if [[ $link == no ]]; then
     exec "$cc" "${flags[@]}" "${mode[@]}" "${args[@]}"
 fi
-for input in "$lib/$crt" "$lib/libc.a" "$lib/velc-gcc.specs"; do
+if [[ ${profile:-static} == static* ]]; then libc=$lib/libc.a; else libc=$lib/libc.so; fi
+for input in ${start:+"$lib/$start"} "$libc" "$lib/velc-gcc.specs"; do
     if [[ ! -r $input ]]; then echo "velc-cc: missing $input" >&2; exit 2; fi
 done
 libgcc=$("$cc" -print-libgcc-file-name)
@@ -64,5 +78,5 @@ if [[ $libgcc != /* || ! -r $libgcc ]]; then echo "velc-cc: $cc has no libgcc.a"
 # removes its built-in ones, so an unknown -lNAME fails instead of using
 # a host library.
 exec "$cc" "-specs=$lib/velc-gcc.specs" "${flags[@]}" "${mode[@]}" -nostdlib "${ldmode[@]}" \
-    -Wl,-nostdlib,-z,noexecstack "$lib/$crt" "${args[@]}" -x none \
-    -Wl,--start-group "$lib/libc.a" "$libgcc" -Wl,--end-group
+    -Wl,-nostdlib,-z,noexecstack ${start:+"$lib/$start"} "${args[@]}" -x none \
+    -Wl,--start-group "$libc" "$libgcc" -Wl,--end-group
