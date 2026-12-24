@@ -92,7 +92,8 @@ int main(int argc,char **argv){
     if(argc>=3 && !strcmp(argv[1],"bad")){
         time_t t=0;struct tm x;
         for(int i=2;i<argc;i++){if(setenv("TZ",argv[i],1))return 80;errno=0;
-            if(localtime_r(&t,&x)||errno==0)return 81;}
+            // A file that cannot be read gives UTC.
+            if(!localtime_r(&t,&x)||x.tm_hour||x.tm_gmtoff||strcmp(x.tm_zone,"UTC")||timezone||daylight)return 81;}
         return 45;
     }
     if(argc>=2&&!strcmp(argv[1],"default")){

@@ -26,7 +26,8 @@ def block(times,ids,types,abbr,leaps=0):
 (p/'bad-order').write_bytes(block([5,-5],[0,0],[(0,0,0)],b'UTC\0'))
 (p/'bad-abbreviation').write_bytes(block([],[],[(0,0,0)],b'ABCD'))
 (p/'bad-leaps').write_bytes(block([],[],[(0,0,0)],b'UTC\0',1))
-(p/'bad-offset').write_bytes(block([0],[0],[(2147483647,0,0)],b'UTC\0'))
+far=block([0],[0],[(2147483647,0,0)],b'FAR\0')
+(p/'far-offset').write_bytes(far[:4]+b'1'+far[5:])
 v1=block([],[],[(3600,0,0)],b'FIX\0')
 (p/'valid-v1').write_bytes(v1)
 (p/'historical-v1').write_bytes(v1[:4]+b'1'+v1[5:])
@@ -49,9 +50,11 @@ for impl in musl velc; do
     check 44 "$tmp/$impl" "${zones[@]}" "$tmp/files/historical-v1" >"$tmp/$impl.out"
     check 44 "$tmp/$impl" default >"$tmp/$impl.default"
 done
+for impl in musl velc; do check 44 "$tmp/$impl" "$tmp/files/far-offset" >"$tmp/$impl.far"; done
+cmp "$tmp/musl.far" "$tmp/velc.far"
 cmp "$tmp/musl.out" "$tmp/velc.out"
 cmp "$tmp/musl.default" "$tmp/velc.default"
 test "$(wc -c < "$tmp/velc.out")" = 31640112
-check 45 "$tmp/velc" bad "$tmp/files/"{empty,truncated,bad-type,bad-order,bad-abbreviation,bad-leaps,bad-offset}
+check 45 "$tmp/velc" bad "$tmp/files/"{empty,truncated,bad-type,bad-order,bad-abbreviation,bad-leaps}
 check 46 "$tmp/velc" rfc-v1 "$tmp/files/valid-v1"
 echo "PASS TZif: seven pinned zone files, both v1 encodings, default local zone, mktime and malformed fixtures"

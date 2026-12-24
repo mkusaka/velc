@@ -1,8 +1,8 @@
-// Bounded native TZif 1/2/3/4 (RFC 9636), with leap corrections explicitly unsupported.
+// Bounded native TZif (RFC 9636). Leap corrections are skipped, as in the reference.
 use vstd::prelude::*;
 
 verus! {
-pub const MAX_BYTES:usize=131072;
+pub const MAX_BYTES:usize=16777216;
 #[derive(Clone,Copy)]
 pub struct Layout {
     pub events:usize,
@@ -95,21 +95,23 @@ fn block(b:&[u8],p:usize,w:usize)->(o:Option<Layout>)
     if p>b.len() || b.len()-p<44 {return None;}
     if byte(b,p)!=84||byte(b,p+1)!=90||byte(b,p+2)!=105||byte(b,p+3)!=102 {return None;}
     let version=byte(b,p+4);
-    if !(version==0||version==49||version==50||version==51||version==52) {return None;}
     let ut=read_be(b,p+20,4) as usize;
     let std=read_be(b,p+24,4) as usize;
     let leaps=read_be(b,p+28,4) as usize;
     let cnt=read_be(b,p+32,4) as usize;
     let kinds=read_be(b,p+36,4) as usize;
     let chars=read_be(b,p+40,4) as usize;
-    if leaps!=0 || !(1..=256).contains(&kinds) || !(1..=MAX_BYTES).contains(&chars)
-        || cnt>MAX_BYTES || (ut!=0 && ut!=kinds) || (std!=0 && std!=kinds) {return None;}
+    if leaps>MAX_BYTES || !(1..=256).contains(&kinds) || !(1..=MAX_BYTES).contains(&chars)
+        || cnt>MAX_BYTES || ut>MAX_BYTES || std>MAX_BYTES {return None;}
     let time0=p+44;
     let ids0=time0+cnt*w;
     let type0=ids0+cnt;
     let char0=type0+kinds*6;
-    let end=char0+chars+std+ut;
+    let corrections=if w==4 {leaps*8} else {leaps*12};
+    let end=char0+chars+corrections+std+ut;
     if end>b.len() {return None;}
+    // Every abbreviation ends inside the table.
+    if byte(b,char0+(chars-1))!=0 {return None;}
     Some(Layout{events:cnt,kinds,chars,time0,ids0,type0,char0,end,width:w,version})
 }
 pub fn layout(b:&[u8])->(o:Option<Layout>)
@@ -117,10 +119,12 @@ pub fn layout(b:&[u8])->(o:Option<Layout>)
     ensures match o {Some(l)=>layout_at(b,l),None=>true},
 {
     let Some(h)=block(b,0,4) else {return None;};
-    if h.version==0||h.version==49 {return Some(h);}
-    let Some(l)=block(b,h.end,8) else {return None;};
-    if l.version!=h.version {return None;}
-    Some(l)
+    if h.version==49 {return Some(h);}
+    // The reference always expects the second part here. A file of the first
+    // version, whose version byte is zero, does not have one.
+    let second=block(b,h.end,8);
+    if second.is_none() && h.version==0 {return Some(h);}
+    second
 }
 
 pub open spec fn as_signed(val:int,w:int)->int {
@@ -157,37 +161,16 @@ pub fn event_kind(b:&[u8],l:Layout,k:usize)->(v:usize)
 }
 pub fn kind(b:&[u8],l:Layout,k:usize)->(r:Option<TypeInfo>)
     requires layout_at(b,l), k<l.kinds,
-    ensures match r {Some(v)=>-93599<=v.east<=93599 && v.abbr<l.chars,None=>true},
+    ensures match r {Some(v)=>-2147483648<=v.east<=2147483647 && v.abbr<l.chars,None=>true},
 {
     let p=l.type0+k*6;
     let off=read_be(b,p,4) as u32 as i32 as i64;
     if p+5>=b.len() {return None;}
     let dst=byte(b,p+4);
     let a=byte(b,p+5) as usize;
-    if !(-93599..=93599).contains(&off) || dst>1 || a>=l.chars {return None;}
+    if dst>1 || a>=l.chars {return None;}
     Some(TypeInfo{east:off,dst:dst==1,abbr:a})
 }
-pub fn abbreviation(b:&[u8],l:Layout,at:usize)->(out:Option<[u8;7]>)
-    requires layout_at(b,l),at<l.chars,
-    ensures match out {Some(n)=>n@[6]==0,None=>true},
-{
-    let mut n=[0u8;7];
-    let mut i=0usize;
-    while i<7
-        invariant i<=7,at<l.chars,layout_at(b,l),n@[6]==0,
-        decreases 7-i,
-    {
-        let p=l.char0+at+i;
-        if p>=l.char0+l.chars || p>=b.len() {return None;}
-        let byte=b[p];
-        if byte==0 {return Some(n);}
-        if i==6 || !(32..127).contains(&byte) {return None;}
-        if i<6 { n[i]=byte; }
-        i+=1;
-    }
-    None
-}
-
 pub open spec fn valid_events(b:&[u8],l:Layout)->bool {
     &&& forall|i:int| 0<=i<l.events ==> #[trigger] b@[l.ids0 as int+i] < l.kinds
     &&& forall|i:int,j:int| 0<=i<j<l.events ==> #[trigger] event_at(b,l,i) < #[trigger] event_at(b,l,j)
@@ -252,7 +235,7 @@ pub fn upper_bound(b:&[u8],l:Layout,t:i64)->(o:usize)
 pub fn historical_wall_band(b:&[u8],l:Layout,t:i64,first_east:i64)->(o:Option<usize>)
     requires layout_at(b,l),valid_events(b,l),l.events>0,
       -71_000_000_000_000_000<=t<=71_000_000_000_000_000,
-      -93599<=first_east<=93599,
+      -2147483648<=first_east<=2147483647,
     ensures match o {
         Some(i)=>i<=l.events && (i==0 ==> (t as int-first_east as int)<event_at(b,l,0)),
         None=>true

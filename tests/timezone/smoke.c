@@ -69,19 +69,22 @@ static void page_stop(void){
     if(unsetenv("TZ")||munmap(p,16384))_Exit(94);
 }
 
-static void rejected(void){
+// Text that is not a valid rule is read as far as possible, never refused.
+static void unusual(void){
     const char *bad[]={"A1","<+001>5:60",
-        "STD0DST,M0.1.0,M1.1.0","STD0DST,J0,J365","STD0DST,366,0","STD0DST,0/168,1"};
+        "STD0DST,M5.6.0,M1.1.0","STD0DST,J0,J365","STD0DST,366,0","STD0DST,0/168,1"};
     time_t z=0;struct tm v;
     for(unsigned i=0;i<sizeof bad/sizeof bad[0];i++){
         if(setenv("TZ",bad[i],1))_Exit(87);
-        errno=0;if(localtime_r(&z,&v)!=NULL||errno==0)_Exit(88);
+        errno=0;if(localtime_r(&z,&v)!=&v)_Exit(88);
+        put(errno);put(daylight);put(timezone);name(tzname[0]);name(tzname[1]);
+        put(v.tm_hour);put(v.tm_mday);put(v.tm_isdst);put(v.tm_gmtoff);name(v.tm_zone);
     }
-
+    flush();
 }
 
 int main(int argc,char **argv){
-    if(argc>1 && !strcmp(argv[1],"bad")){rejected();return 33;}
+    if(argc>1 && !strcmp(argv[1],"bad")){unusual();return 33;}
     const time_t special[]={LLONG_MIN,LLONG_MAX,-2208988800LL,-1,0,1,946684800,951782400,
         1704067200,1710053999,1710054000,1710054001,1730613599,1730613600,1730613601,
         2135912400,2147483647,2147483648LL};

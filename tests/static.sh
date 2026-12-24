@@ -288,9 +288,13 @@ for module in alloc stdio intparse streams posix linux sync getopt dirfd ctype s
             test "$status" = 35
             echo 'PASS temporary creation: exclusive open, suffix frame, collision bound, entropy denial, anonymous-flag rejection' ;;
         timezone)
-            bad=0; timeout 5 env -i "$out/velc" bad || bad=$?
-            test "$bad" = 33
-            echo 'PASS POSIX TZ: 26 explicit rules, 541866 calls and unsupported zone handling' ;;
+            for side in musl velc; do
+                bad=0; timeout 5 env -i "$out/$side" bad >"$out/$side-bad.out" || bad=$?
+                test "$bad" = 33
+            done
+            test -s "$out/velc-bad.out"
+            cmp "$out/musl-bad.out" "$out/velc-bad.out"
+            echo 'PASS POSIX TZ: 26 explicit rules, 541866 calls and text that is not a rule' ;;
         fnmatch)
             python3 - "$out/velc.stdout" <<'PYMATCH'
 import sys

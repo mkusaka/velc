@@ -26,6 +26,7 @@ struct Tm {
 
 unsafe extern "C" {
     fn getenv(name: *const c_char) -> *mut c_char;
+    fn __getauxval(key: usize) -> usize;
     fn __errno_location() -> *mut c_int;
     fn __gmtime_r(time: *const c_long, out: *mut Tm) -> *mut Tm;
     fn __asctime_r(tm: *const Tm, buf: *mut c_char) -> *mut c_char;
@@ -33,14 +34,21 @@ unsafe extern "C" {
     fn timegm(tm: *mut Tm) -> c_long;
     #[cfg_attr(not(test), link_name = "__velc_open_plain")]
     fn open(name: *const c_char, flags: c_int, ...) -> c_int;
-    #[cfg_attr(not(test), link_name = "__velc_read_plain")]
-    fn read(fd: c_int, buf: *mut c_void, n: usize) -> isize;
+    #[link_name = "__mmap"]
+    fn mmap(
+        at: *mut c_void,
+        n: usize,
+        prot: c_int,
+        flags: c_int,
+        fd: c_int,
+        off: c_long,
+    ) -> *mut c_void;
+    #[link_name = "__munmap"]
+    fn munmap(at: *mut c_void, n: usize) -> c_int;
     fn fstat(fd: c_int, out: *mut u64) -> c_int;
     #[cfg_attr(not(test), link_name = "__velc_close_plain")]
     fn close(fd: c_int) -> c_int;
 }
-
-const CAP: usize = 256;
 
 verus! {
 #[derive(Clone,Copy)]
@@ -50,7 +58,8 @@ struct Tz {
     std:[u8;7], dst:[u8;7], west:i64, dst_west:i64,
     daylight:bool, start:Rule, end:Rule,
 }
-const ZERO_RULE:Rule=Rule{kind:0,first:0,nth:0,weekday:0,seconds:7200};
+const ABSENT_RULE:Rule=Rule{kind:0,first:0,nth:0,weekday:0,seconds:0};
+const WEST_LIMIT:i64=4294967296;
 
 fn peek(s:&[u8],i:usize)->(b:u8)
     ensures i>=s.len() ==> b==0, i<s.len() ==> b==s@[i as int],
@@ -63,181 +72,219 @@ fn digit(b:u8)->(v:bool)
     ensures v==digit_spec(b),
 { (48..=57).contains(&b) }
 
+/// Longest TZ value or zone file rule text that is read (PATH_MAX+1).
+const TEXT: usize = 4097;
+/// Values of C type int, and of the legacy globals, which can hold one read
+/// as an unsigned word.
+spec fn int_ok(n:int)->bool { -2147483648<=n<=2147483647 }
+spec fn west_ok(n:int)->bool { -4294967296<=n<=4294967296 }
+
+/// The int that C arithmetic modulo 2^32 gives.
+fn low32(n:i64)->(o:i64)
+    requires -0x4000_0000_0000_0000<=n<=0x4000_0000_0000_0000,
+    ensures int_ok(o as int), (n as int-o as int)%4294967296==0,
+        int_ok(n as int) ==> o==n,
+{
+    let (_,r)=floor_pair(n,4294967296);
+    if r>2147483647 {r-4294967296} else {r}
+}
+
+proof fn next_digit(f:int,n:int,d:int)
+    requires n==f%4294967296,
+    ensures (10*n+d)%4294967296==(10*f+d)%4294967296,
+{
+    let q=f/4294967296;
+    vstd::arithmetic::div_mod::lemma_fundamental_div_mod(f,4294967296);
+    assert(10*f+d==(10*n+d)+(10*q)*4294967296) by(nonlinear_arith)
+        requires f==4294967296*q+n;
+    vstd::arithmetic::div_mod::lemma_mod_multiples_vanish(10*q,10*n+d,4294967296);
+}
+
 spec fn fold_digits(s:Seq<u8>,i:int,j:int)->int
     decreases j-i
 {
     if j<=i {0} else {10*fold_digits(s,i,j-1)+s[j-1] as int-48}
 }
-fn number(s:&[u8],i:usize,max:i64)->(out:Option<(usize,i64)>)
-    requires i<=s.len(), s.len()<=256, 0<=max<=1000,
-    ensures match out {
-        Some((j,n)) => i < j <= s.len() && 0<=n<=max && n==fold_digits(s@,i as int,j as int)
-            && (j<s.len() ==> !digit_spec(s@[j as int]))
-            && forall|k:int| i<=k<j ==> digit_spec(#[trigger] s@[k]),
-        None => true,
-    },
+/// All digits at i, modulo 2^32. No digits give zero.
+fn number(s:&[u8],i:usize)->(out:(usize,i64))
+    requires i<=s.len(), s.len()<=TEXT,
+    ensures i<=out.0<=s.len(), 0<=out.1<4294967296,
+        out.1==fold_digits(s@,i as int,out.0 as int)%4294967296,
+        out.0<s.len() ==> !digit_spec(s@[out.0 as int]),
+        forall|k:int| i<=k<out.0 ==> digit_spec(#[trigger] s@[k]),
 {
-    if !digit(peek(s,i)) {return None;}
     let mut j=i;
-    let mut n=0i64;
-    while j<s.len() && digit(peek(s,j))
-        invariant i<=j<=s.len(), s.len()<=256, 0<=n<=max<=1000, n==fold_digits(s@,i as int,j as int),
+    let mut n=0u64;
+    while j<s.len() && digit(s[j])
+        invariant i<=j<=s.len(), s.len()<=TEXT, 0<=n<4294967296,
+            n==fold_digits(s@,i as int,j as int)%4294967296,
             forall|k:int| i<=k<j ==> digit_spec(#[trigger] s@[k]),
         decreases s.len()-j,
     {
-        let b=s[j];
-        let next=n*10+(b-48) as i64;
-        if next>max {return None;}
-        proof { reveal(fold_digits); }
-        n=next;
+        let d=(s[j]-48) as u64;
+        proof {
+            reveal(fold_digits);
+            next_digit(fold_digits(s@,i as int,j as int),n as int,d as int);
+        }
+        n=(n*10+d)%4294967296;
         j+=1;
     }
-    if j<=i {return None;}
-    assert(j<=s.len() && 0<=n<=max);
-    assert(n==fold_digits(s@,i as int,j as int));
-    assert(j<s.len() ==> !digit_spec(s@[j as int]));
-    assert(forall|k:int| i<=k<j ==> digit_spec(#[trigger] s@[k]));
-    Some((j,n))
+    (j,n as i64)
 }
 
-fn off(s:&[u8],i:usize,hlimit:i64)->(o:Option<(usize,i64)>)
-    requires i<=s.len(),s.len()<=256,0<=hlimit<=167,
-    ensures match o { Some((j,n))=>i<j<=s.len() && -(hlimit as int*3600+3599)<=n<=(hlimit as int*3600+3599),
-      None=>true },
+/// The position after one byte that is not checked, or the end.
+fn skip(s:&[u8],i:usize)->(j:usize)
+    requires i<=s.len(),
+    ensures i<=j<=s.len(), i<s.len() ==> j==i+1,
 {
-    let mut start=i;
-    let mut negative=false;
-    if i<s.len() && (s[i]==45 || s[i]==43) {
-        negative=s[i]==45;
-        start+=1;
-    }
-    let Some((mut end,hour))=number(s,start,hlimit) else {return None;};
-    let mut m=0i64;
-    let mut sec=0i64;
-    if end<s.len() && s[end]==58 {
-        let Some((j,n))=number(s,end+1,59) else {return None;};
-        end=j;m=n;
-        if end<s.len() && s[end]==58 {
-            let Some((j,n))=number(s,end+1,59) else {return None;};
-            end=j;sec=n;
+    if i<s.len() {i+1} else {i}
+}
+
+/// [+-]h[:m[:s]] in seconds. Every part can be missing.
+fn off(s:&[u8],i:usize)->(o:(usize,i64))
+    requires i<=s.len(),s.len()<=TEXT,
+    ensures i<=o.0<=s.len(), int_ok(o.1 as int),
+{
+    let sign=peek(s,i);
+    let start=if sign==45 || sign==43 {skip(s,i)} else {i};
+    let (mut end,hour)=number(s,start);
+    let mut total=hour*3600;
+    if peek(s,end)==58 {
+        let (j,m)=number(s,skip(s,end));
+        end=j;
+        total+=m*60;
+        if peek(s,end)==58 {
+            let (j,n)=number(s,skip(s,end));
+            end=j;
+            total+=n;
         }
     }
-    let absolute=hour*3600+m*60+sec;
-    Some((end,if negative {-absolute} else {absolute}))
+    (end,low32(if sign==45 {-total} else {total}))
 }
 
 spec fn alpha_spec(b:u8)->bool {65<=b<=90 || 97<=b<=122}
 fn alpha(b:u8)->(r:bool) ensures r==alpha_spec(b) {
     (65..=90).contains(&b)||(97..=122).contains(&b)
 }
-fn name_byte(b:u8,bracketed:bool)->(r:bool)
-    ensures r==(alpha_spec(b) || bracketed&&(digit_spec(b)||b==43||b==45)),
-{
-    alpha(b)||bracketed&&(digit(b)||b==43||b==45)
-}
+spec fn name_spec(b:u8,bracketed:bool)->bool { if bracketed {b!=62} else {alpha_spec(b)} }
 
-fn designation(s:&[u8],i:usize)->(o:Option<(usize,[u8;7])>)
-    requires i<=s.len(), s.len()<=256,
-    ensures match o {Some((j,name))=> ({
+/// A name is a run of letters or anything between < and >. It can be empty
+/// or unclosed. Six bytes are kept.
+fn designation(s:&[u8],i:usize)->(o:(usize,[u8;7]))
+    requires i<=s.len(), s.len()<=TEXT,
+    ensures ({
+        let (j,name)=o;
         let bracket=i<s.len() && s@[i as int]==60;
         let begin=if bracket {i as int+1} else {i as int};
-        let end=if bracket {j as int-1} else {j as int};
-        &&& i+3<=j<=s.len() && begin+3<=end
-        &&& name@[6]==0 && name@[0]!=0
-        &&& bracket ==> s@[end]==62
+        let end=if bracket && j>begin && s@[j as int-1]==62 {j as int-1} else {j as int};
+        &&& i<=j<=s.len() && begin<=end
+        &&& name@[6]==0
+        &&& forall|k:int| begin<=k<end ==> name_spec(#[trigger] s@[k],bracket)
+        &&& end<s.len() ==> !name_spec(s@[end],bracket)
         &&& forall|k:int| 0<=k<6 ==> #[trigger] name@[k] == if begin+k<end {s@[begin+k]} else {0}
-      }), None=>true},
+      }),
 {
     let bracketed=peek(s,i)==60;
     let start=if i<s.len() && bracketed {i+1} else {i};
     let mut end=start;
     let mut arr=[0;7];
     while end<s.len()
-        invariant i<=start<=end<=s.len(), s.len()<=256,
+        invariant_except_break i<=start<=end<=s.len(),
+        invariant i<=start<=end<=s.len(), s.len()<=TEXT,
             bracketed==(i<s.len() && s@[i as int]==60),
             start==if bracketed {i as int+1} else {i as int},
-            arr@[6]==0, end>start ==> arr@[0]!=0,
+            arr@[6]==0,
+            forall|k:int| start<=k<end ==> name_spec(#[trigger] s@[k],bracketed),
             forall|k:int| 0<=k<6 ==> #[trigger] arr@[k]==if start+k<end {s@[start+k]} else {0},
+        ensures end<s.len() ==> !name_spec(s@[end as int],bracketed),
         decreases s.len()-end,
     {
         let b=s[end];
-        if !name_byte(b,bracketed) {break;}
+        if !(if bracketed {b!=62} else {alpha(b)}) {break;}
         let idx=end-start;
         if idx<6 {arr[idx]=b;}
         end+=1;
     }
-    if end-start<3 {return None;}
-    if bracketed {
-        if end>=s.len() || s[end]!=62 {return None;}
-        end+=1;
-    }
-    Some((end,arr))
+    (if bracketed {skip(s,end)} else {end},arr)
 }
 
 spec fn rule_ok(r:Rule)->bool {
-    -604799<=r.seconds<=604799 && (
-        (r.kind==0 && 0<=r.first<=365)
-        || (r.kind==1 && 1<=r.first<=365)
-        || (r.kind==2 && 1<=r.first<=12 && 1<=r.nth<=5 && 0<=r.weekday<=6))
+    int_ok(r.first as int) && int_ok(r.nth as int) && int_ok(r.weekday as int) && int_ok(r.seconds as int)
 }
-fn parse_rule(s:&[u8],i:usize)->(r:Option<(usize,Rule)>)
-    requires i<=s.len(), s.len()<=256,
-    ensures match r { Some((j,d))=>i<j<=s.len() && rule_ok(d), None=>true },
+/// Mm.n.d, Jn or n, then an optional /time. Separators are not checked.
+fn parse_rule(s:&[u8],i:usize)->(r:(usize,Rule))
+    requires i<=s.len(), s.len()<=TEXT,
+    ensures i<=r.0<=s.len(), rule_ok(r.1),
 {
-    let mut r=ZERO_RULE;
-    let mut start=i;
+    let mut r=ABSENT_RULE;
+    r.seconds=7200;
     let marker=peek(s,i);
-    if marker==77 && i<s.len() {r.kind=2;start+=1;}
-    else if marker==74 && i<s.len() {r.kind=1;start+=1;}
-    let Some((mut j,n))=number(s,start,if r.kind==2 {12} else {365}) else {return None;};
-    r.first=n;
-    if r.kind==1 && n==0 {return None;}
-    if r.kind==2 {
-        if n==0 || j>=s.len() || s[j]!=46 {return None;}
-        let Some((k,w))=number(s,j+1,5) else {return None;};
-        if w==0 || k>=s.len() || s[k]!=46 {return None;}
-        let Some((k2,d))=number(s,k+1,6) else {return None;};
-        j=k2;r.nth=w;r.weekday=d;
+    let mut j;
+    if marker==77 {
+        r.kind=2;
+        let (a,first)=number(s,skip(s,i));
+        let (b,nth)=number(s,skip(s,a));
+        let (c,weekday)=number(s,skip(s,b));
+        r.first=low32(first);r.nth=low32(nth);r.weekday=low32(weekday);
+        j=c;
+    } else {
+        if marker==74 {r.kind=1;}
+        let (a,first)=number(s,if marker==74 {skip(s,i)} else {i});
+        r.first=low32(first);
+        j=a;
     }
-    if j<s.len() && s[j]==47 {
-        let Some((k,t))=off(s,j+1,167) else {return None;};
+    if peek(s,j)==47 {
+        let (k,t)=off(s,skip(s,j));
         j=k;r.seconds=t;
     }
-    Some((j,r))
+    (j,r)
 }
 
 spec fn tz_ok(z:Tz)->bool {
-    -89999<=z.west<=89999 && -93599<=z.dst_west<=93599 &&
-    z.std@[6]==0 && z.dst@[6]==0 && z.std@[0]!=0 &&
-    rule_ok(z.start) && rule_ok(z.end) && (z.daylight ==> z.dst@[0]!=0)
+    west_ok(z.west as int) && west_ok(z.dst_west as int) &&
+    z.std@[6]==0 && z.dst@[6]==0 && rule_ok(z.start) && rule_ok(z.end)
 }
 
-fn parse(s:&[u8])->(r:Option<Tz>)
-    requires s.len()<=256,
-    ensures match r {Some(z)=>tz_ok(z),None=>true},
+/// Read a POSIX rule string as the reference does: nothing is an error, and
+/// text that does not fit ends the part it is found in.
+fn parse(s:&[u8])->(z:Tz)
+    requires s.len()<=TEXT,
+    ensures tz_ok(z), z.daylight==(z.dst@[0]!=0),
 {
-    if s.is_empty() {
-        return Some(Tz{std:[85,84,67,0,0,0,0],dst:[0;7],west:0,dst_west:0,daylight:false,start:ZERO_RULE,end:ZERO_RULE});
+    let (cursor,std)=designation(s,0);
+    let (cursor,west)=off(s,cursor);
+    let (mut j,dst)=designation(s,cursor);
+    let mut z=Tz{std,dst,west,dst_west:west,daylight:dst[0]!=0,start:ABSENT_RULE,end:ABSENT_RULE};
+    if z.daylight {
+        let b=peek(s,j);
+        if digit(b)||b==43||b==45 {
+            let (k,w)=off(s,j);
+            j=k;z.dst_west=w;
+        } else {
+            z.dst_west=low32(west-3600);
+        }
     }
-    let Some((cursor,std))=designation(s,0) else {return None;};
-    let mut z=Tz{std,dst:[0;7],west:0,dst_west:0,daylight:false,start:ZERO_RULE,end:ZERO_RULE};
-    if cursor==s.len() && (s==b"UTC" || s==b"GMT") {return Some(z);}
-    let Some((cursor,w))=off(s,cursor,24) else {return None;};
-    z.west=w;z.dst_west=w;
-    if cursor==s.len() {return Some(z);}
-    let Some((mut j,dst))=designation(s,cursor) else {return None;};
-    z.daylight=true;z.dst=dst;z.dst_west=w-3600;
-    if j<s.len() && (digit(s[j])||s[j]==43||s[j]==45) {
-        let Some((k,dst_w))=off(s,j,24) else {return None;};
-        j=k;z.dst_west=dst_w;
+    if peek(s,j)==44 {
+        let (k,first)=parse_rule(s,skip(s,j));
+        j=k;z.start=first;
     }
-    if j>=s.len() || s[j]!=44 {return None;}
-    let Some((k,first))=parse_rule(s,j+1) else {return None;};
-    if k>=s.len() || s[k]!=44 {return None;}
-    let Some((l,last))=parse_rule(s,k+1) else {return None;};
-    if l!=s.len() {return None;}
-    z.start=first;z.end=last;
-    Some(z)
+    if peek(s,j)==44 {
+        let (_,last)=parse_rule(s,skip(s,j));
+        z.end=last;
+    }
+    z
+}
+
+/// Whether TZ is a rule string and not the name of a file.
+fn rule_text(s:&[u8])->(r:bool)
+    requires s.len()<=TEXT,
+{
+    if peek(s,0)==58 {return false;}
+    let (j,name)=designation(s,0);
+    let b=peek(s,j);
+    let utc=name[0]==85 && name[1]==84 && name[2]==67 && name[3]==0;
+    let gmt=name[0]==71 && name[1]==77 && name[2]==84 && name[3]==0;
+    j>0 && (b==43 || b==45 || digit(b) || utc || gmt)
 }
 
 fn floor_pair(n:i64,d:i64)->(o:(i64,i64))
@@ -325,29 +372,33 @@ spec fn month_day(first:int,w:int,n:int,len:int)->int {
     if n==5 && cand>=len {cand-7} else {cand}
 }
 fn target_month_day(first:i64, w:i64, n:i64, len:i64)->(o:i64)
-    requires -6<=first<=6,0<=w<7,1<=n<=5,28<=len<=31,
-    ensures 0<=o<=34,o==month_day(first as int,w as int,n as int,len as int),
-      (first as int+o as int)%7==w,
-      0<=first && n<5 ==> 7*(n as int-1)<=o<7*n as int,
-      0<=first && n==5 ==> o<len && o as int+7>=len,
+    requires -6<=first<=6,int_ok(w as int),int_ok(n as int),28<=len<=31,
+    ensures -20_000_000_000<=o<=20_000_000_000,
+      0<=w<7 && 1<=n<=5 ==> 0<=o<=34,o==month_day(first as int,w as int,n as int,len as int),
+      0<=w<7 ==> (first as int+o as int)%7==w,
+      0<=first && 0<=w<7 && 1<=n<5 ==> 7*(n as int-1)<=o<7*n as int,
+      0<=first && 0<=w<7 && n==5 ==> o<len && o as int+7>=len,
 {
     let ahead=w-first;
     let lead=if ahead<0 {ahead+7} else {ahead};
     let candidate=lead+7*(n-1);
     let o=if n==5 && candidate>=len {candidate-7} else {candidate};
-    proof{ vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(first as int+o as int,7,
-        ((first as int+o as int-w as int)/7),w as int); }
+    proof{ if 0<=w<7 { vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(first as int+o as int,7,
+        ((first as int+o as int-w as int)/7),w as int); } }
     o
 }
 
 spec fn days_in(m:int,l:bool)->int {
     if m==2 {if l {29int} else {28int}} else if m==4||m==6||m==9||m==11 {30int} else {31int}
 }
+// The reference reads outside a table for other months; no result is right.
+spec fn rule_month(m:int)->int { if 1<=m<=12 {m} else {1} }
 spec fn local_transition(y:int,r:Rule)->int {
     let l=gregorian_leap(y);
     let d=if r.kind==2 {
-        let first=month_first(y,r.first as int);
-        first+month_day(weekday_for_rule(first),r.weekday as int,r.nth as int,days_in(r.first as int,l))
+        let m=rule_month(r.first as int);
+        let first=month_first(y,m);
+        first+month_day(weekday_for_rule(first),r.weekday as int,r.nth as int,days_in(m,l))
     } else {
         let ordinal=if r.kind==1 && (!l || r.first<60) {r.first as int-1} else {r.first as int};
         month_first(y,1)+ordinal
@@ -357,13 +408,14 @@ spec fn local_transition(y:int,r:Rule)->int {
 fn rule_local(y:i64,r:Rule)->(o:i64)
     requires -3_000_000_000<=y<=3_000_000_000,rule_ok(r),
     ensures o==local_transition(y as int,r),
-        -130_000_000_000_000_000<=o<=130_000_000_000_000_000,
+        -140_000_000_000_000_000<=o<=140_000_000_000_000_000,
 {
     let l=leap(y);
     let day=if r.kind==2 {
-        let first=month_start(y,r.first);
+        let m=if (1..=12).contains(&r.first) {r.first} else {1};
+        let first=month_start(y,m);
         let w=compat_weekday(first);
-        first+target_month_day(w,r.weekday,r.nth,month_length(r.first,l))
+        first+target_month_day(w,r.weekday,r.nth,month_length(m,l))
     }else{
         let n=if r.kind==1 && (!l || r.first<60) {r.first-1} else {r.first};
         month_start(y,1)+n
@@ -380,7 +432,7 @@ fn selected(t:i64,y:i64,z:Tz,local:bool)->(o:(bool,i64))
         local_transition(y as int,z.end)+(if local {0int}else{z.dst_west as int}))),
         o.0 ==> z.daylight && o.1==-z.dst_west,
         !o.0 ==> o.1==-z.west,
-        -93599<=o.1<=93599,
+        west_ok(o.1 as int),
 {
     if !z.daylight {return (false,-z.west);}
     let start=rule_local(y,z.start)+if local {0}else{z.west};
@@ -407,15 +459,15 @@ fn transition_year(t:i64,y:i64)->(o:i64)
 }
 
 fn legacy_timezone(east:i64)->(west:i64)
-    requires -93599<=east<=93599,
-    ensures west as int==(-east as int)%4294967296,
+    requires int_ok(east as int),
+    ensures 0<=west<4294967296,west as int==(-east as int)%4294967296,
 {
     if east>0 {4294967296-east}else{-east}
 }
 
 fn wall_to_utc(t:i64,isdst:i32,active:bool,east:i64,opposite:i64)->(o:i64)
     requires -71_000_000_000_000_000<=t<=71_000_000_000_000_000,
-        -93599<=east<=93599,-93599<=opposite<=93599,
+        west_ok(east as int),west_ok(opposite as int),
     ensures o as int == t as int - (if isdst>=0 && isdst as int != (if active {1int}else{0int})
         {opposite as int} else {east as int}),
 {
@@ -440,23 +492,22 @@ fn same_tz(a:&[u8],b:&[u8])->(r:bool)
 }
 
 fn add_offset(t:i64,east:i64)->(o:i64)
-    requires -70_000_000_000_000_000<=t<=70_000_000_000_000_000,-93599<=east<=93599,
+    requires -70_000_000_000_000_000<=t<=70_000_000_000_000_000,west_ok(east as int),
     ensures o as int==t as int+east,
 { t+east }
 }
 
-// Abbreviation bytes are immutable after interning, so previous tm_zone strings stay valid.
+// tzname and the zone of a tm point at these names or into the mapped file,
+// as in the reference, so an old tm follows a later change of TZ.
 #[unsafe(no_mangle)]
 static mut __tzname: [*const c_char; 2] = [null(); 2];
 #[unsafe(no_mangle)]
 static mut __timezone: c_long = 0;
 #[unsafe(no_mangle)]
 static mut __daylight: c_int = 0;
-const NAME_POOL: usize = 1024;
+static mut NAMES: [[u8; 7]; 2] = [[0; 7]; 2];
 #[unsafe(export_name = "__velc_timezone_lock")]
 static LOCK: AtomicBool = AtomicBool::new(false);
-static mut NAMES: [[u8; 7]; NAME_POOL] = [[0; 7]; NAME_POOL];
-static mut USED: usize = 0;
 static mut SAVED: MaybeUninit<Tm> = MaybeUninit::uninit();
 
 struct Lock;
@@ -477,26 +528,15 @@ impl Drop for Lock {
         LOCK.store(false, Ordering::Release);
     }
 }
-fn intern_name(name: [u8; 7], _locked: &Lock) -> Option<*const c_char> {
-    let base = addr_of_mut!(NAMES).cast::<[u8; 7]>();
-    // USED and initialized entries are protected by the guard. Published bytes are immutable.
-    let used = unsafe { addr_of!(USED).read() };
-    for i in 0..used {
-        let at = unsafe { base.add(i) };
-        if unsafe { at.read() } == name {
-            return Some(at.cast());
-        }
+/// Close the lock for fork (-1), then open it in the parent (0) or child (1).
+#[unsafe(no_mangle)]
+extern "C" fn __velc_timezone_fork_gate(phase: i32) {
+    let lock = if phase < 0 { Lock::take() } else { Lock };
+    if phase < 0 {
+        core::mem::forget(lock);
     }
-    if used >= NAME_POOL {
-        return None;
-    }
-    let at = unsafe { base.add(used) };
-    unsafe {
-        at.write(name);
-        addr_of_mut!(USED).write(used + 1);
-    }
-    Some(at.cast())
 }
+core::arch::global_asm!(".hidden __velc_timezone_fork_gate");
 
 fn set_errno(e: c_int) {
     unsafe {
@@ -504,102 +544,36 @@ fn set_errno(e: c_int) {
     }
 }
 
+/// One mapped zone file. The bytes stay valid until TZ changes.
 #[derive(Clone, Copy)]
-struct Active {
-    z: Tz,
-    std: *const c_char,
-    dst: *const c_char,
+struct ZoneFile {
+    bytes: &'static [u8],
+    layout: tzif::Layout,
+    /// First type without daylight saving time, or the first type.
+    standard: usize,
 }
-struct Cached {
-    input: [u8; CAP],
-    len: usize,
-    active: Active,
+/// What the current TZ value means. The rule applies after the last
+/// transition of a file, or always.
+struct Zone {
+    key: [u8; TEXT + 1],
+    known: bool,
+    file: Option<ZoneFile>,
+    rule: Tz,
 }
-static mut CACHE: MaybeUninit<Cached> = MaybeUninit::uninit();
-static mut CACHE_PRESENT: bool = false;
-
-fn native_zone() -> Result<Active, c_int> {
-    let raw = unsafe { getenv(c"TZ".as_ptr()) };
-    // No TZif loader: refuse an absent default or explicit pathname, not fake UTC.
-    if raw.is_null() {
-        return Err(38);
-    }
-    let mut buf = [0u8; CAP];
-    let mut n = 0;
-    let mut slash = false;
-    for (i, dst) in buf.iter_mut().enumerate() {
-        // getenv's live NUL-terminated storage is a runtime/caller contract.
-        let b = unsafe { raw.cast::<u8>().add(i).read() };
-        if b == 0 {
-            break;
-        }
-        if i == 0 && (b == b'/' || b == b':' || b == b'.') {
-            return Err(38);
-        }
-        *dst = b;
-        slash |= b == b'/';
-        n += 1;
-    }
-    if n == CAP && unsafe { raw.add(n).read() } != 0 {
-        return Err(75);
-    }
-    let Some(bytes) = buf.get(..n) else {
-        return Err(75);
-    };
-    let lock = Lock::take();
-    // CACHE_PRESENT is read/written under lock and published only after
-    // CACHE is wholly initialized. No reference escapes this guard.
-    if unsafe { addr_of!(CACHE_PRESENT).read() } {
-        let cache = unsafe { (&*addr_of!(CACHE)).assume_init_ref() };
-        if let Some(old) = cache.input.get(..cache.len)
-            && same_tz(bytes, old)
-        {
-            let active = cache.active;
-            set_globals(
-                Choice {
-                    dst: false,
-                    east: -active.z.west,
-                    name: active.std,
-                },
-                Choice {
-                    dst: true,
-                    east: -active.z.dst_west,
-                    name: active.dst,
-                },
-                active.z.daylight,
-            );
-            return Ok(active);
-        }
-    }
-    let Some(z) = parse(bytes) else {
-        return Err(if slash { 38 } else { 22 });
-    };
-    let Some(std) = intern_name(z.std, &lock) else {
-        return Err(75);
-    };
-    let Some(dst) = intern_name(z.dst, &lock) else {
-        return Err(75);
-    };
-    let active = Active { z, std, dst };
-    unsafe {
-        addr_of_mut!(__timezone).write(z.west);
-        addr_of_mut!(__daylight).write(c_int::from(z.daylight));
-        addr_of_mut!(__tzname).write([std, dst]);
-        addr_of_mut!(CACHE).write(MaybeUninit::new(Cached {
-            input: buf,
-            len: n,
-            active,
-        }));
-        addr_of_mut!(CACHE_PRESENT).write(true);
-    }
-    Ok(active)
-}
-// The file cache and both staging banks are protected by LOCK. Only the
-// inactive bank is written during a reload; errors preserve the active cache.
-const PATH_CAP: usize = 512;
-static mut BANKS: [[u8; tzif::MAX_BYTES]; 2] = [[0; tzif::MAX_BYTES]; 2];
-static mut FILE: MaybeUninit<FileZone> = MaybeUninit::uninit();
-static mut FILE_PRESENT: bool = false;
+static mut ZONE: Zone = Zone {
+    key: [0; TEXT + 1],
+    known: false,
+    file: None,
+    rule: Tz {
+        std: [0; 7],
+        dst: [0; 7],
+        west: 0,
+        dst_west: 0,
+        daylight: false,
+        start: ABSENT_RULE,
+        end: ABSENT_RULE,
+    },
+};
 
 #[derive(Clone, Copy)]
 struct Choice {
@@ -607,317 +581,189 @@ struct Choice {
     east: i64,
     name: *const c_char,
 }
-const EMPTY_CHOICE: Choice = Choice {
-    dst: false,
-    east: 0,
-    name: null(),
-};
 #[derive(Clone, Copy)]
 struct ZoneChoice {
     now: Choice,
     opposite: i64,
 }
-struct FileZone {
-    key: [u8; PATH_CAP],
-    bank: usize,
-    len: usize,
-    layout: tzif::Layout,
-    choices: [Choice; 256],
-    standard: usize,
-    summer: usize,
-    footer: Option<Active>,
+
+fn text_of<'a>(p: *const c_char) -> &'a [u8] {
+    // SAFETY: getenv gives null or live terminated storage.
+    unsafe { core::ffi::CStr::from_ptr(p) }.to_bytes()
 }
 
-fn set_globals(std: Choice, dst: Choice, daylight: bool) {
-    unsafe {
-        addr_of_mut!(__timezone).write(-std.east);
-        addr_of_mut!(__daylight).write(c_int::from(daylight));
-        addr_of_mut!(__tzname).write([std.name, dst.name]);
-    }
-}
-
-fn fallback_paths(raw: *const c_char) -> Result<([u8; PATH_CAP], usize, bool), c_int> {
-    let mut key = [0u8; PATH_CAP];
-    if raw.is_null() {
-        let p = b"/etc/localtime";
-        key[..p.len()].copy_from_slice(p);
-        return Ok((key, p.len(), true));
-    }
-    let raw = if unsafe { raw.read() } == b':' as c_char {
-        unsafe { raw.add(1) }
-    } else {
-        raw
-    };
-    let mut n = 0usize;
-    for (i, at) in key.iter_mut().take(PATH_CAP - 1).enumerate() {
-        let c = unsafe { raw.cast::<u8>().add(i).read() };
-        if c == 0 {
-            break;
-        }
-        *at = c;
-        n += 1;
-    }
-    if n == 0 || n >= PATH_CAP - 1 {
-        return Err(22);
-    }
-    let absolute = key[0] == b'/';
-    if !absolute {
-        let mut previous_separator = true;
-        let Some(path) = key.get(..n) else {
-            return Err(22);
-        };
-        for &c in path {
-            let sep = c == b'/';
-            if sep && previous_separator {
-                return Err(22);
-            }
-            if !sep && !(c.is_ascii_alphanumeric() || c == b'_' || c == b'+' || c == b'-') {
-                return Err(22);
-            }
-            previous_separator = sep;
-        }
-        if previous_separator {
-            return Err(22);
-        }
-    }
-    Ok((key, n, absolute))
-}
-
-fn open_zone(key: &[u8; PATH_CAP], n: usize, absolute: bool) -> Result<c_int, c_int> {
+/// Map a whole file. Failures leave their errno, as in the reference.
+fn map_file(path: &[&[u8]]) -> Option<&'static [u8]> {
     const FLAGS: c_int = 0x80000 | 0x800; // O_CLOEXEC | O_NONBLOCK | O_RDONLY
-    if absolute {
-        let fd = unsafe { open(key.as_ptr().cast(), FLAGS) };
-        if fd >= 0 {
-            return Ok(fd);
-        } else {
-            return Err(unsafe { __errno_location().read() });
-        }
+    let mut name = [0u8; TEXT + 32];
+    let mut used = 0;
+    for part in path {
+        let end = used + part.len();
+        name.get_mut(used..end)?.copy_from_slice(part);
+        used = end;
     }
-    let Some(key) = key.get(..n) else {
-        return Err(22);
-    };
-    for prefix in [
-        b"/usr/share/zoneinfo/".as_slice(),
-        b"/share/zoneinfo/",
-        b"/etc/zoneinfo/",
-    ] {
-        let mut path = [0u8; PATH_CAP];
-        let split = prefix.len();
-        let end = split + n;
-        if end >= PATH_CAP {
-            continue;
-        }
-        let Some(window) = path.get_mut(..split) else {
-            continue;
-        };
-        window.copy_from_slice(prefix);
-        let Some(window) = path.get_mut(split..end) else {
-            continue;
-        };
-        window.copy_from_slice(key);
-        let fd = unsafe { open(path.as_ptr().cast(), FLAGS) };
-        if fd >= 0 {
-            return Ok(fd);
-        }
+    if used >= name.len() {
+        return None;
     }
-    Err(2)
-}
-
-#[cfg(target_arch = "x86_64")]
-const STAT_MODE: usize = 24;
-#[cfg(target_arch = "aarch64")]
-const STAT_MODE: usize = 16;
-fn read_zone_file(
-    key: &[u8; PATH_CAP],
-    n: usize,
-    absolute: bool,
-    base: *mut u8,
-) -> Result<usize, c_int> {
-    let fd = open_zone(key, n, absolute)?;
-    let r = (|| {
-        // musl struct stat: at most 144 bytes, mode at +24 on x86_64 and +16
-        // on AArch64.
-        let mut st = [0u64; 18];
-        if unsafe { fstat(fd, st.as_mut_ptr()) } != 0 {
-            return Err(unsafe { __errno_location().read() });
-        }
-        if st[STAT_MODE / 8] as u32 & 0xf000 != 0x8000 {
-            return Err(22);
-        }
-        let mut used = 0;
-        while used < tzif::MAX_BYTES {
-            let left = tzif::MAX_BYTES - used;
-            let got = unsafe { read(fd, base.add(used).cast(), left) };
-            if got == 0 {
-                return Ok(used);
-            }
-            if got < 0 {
-                let e = unsafe { __errno_location().read() };
-                if e == 4 {
-                    continue;
-                }
-                return Err(e);
-            }
-            if got as usize > left {
-                return Err(5);
-            }
-            used += got as usize;
-        }
-        let mut extra = 0u8;
-        loop {
-            let n = unsafe { read(fd, core::ptr::from_mut(&mut extra).cast(), 1) };
-            if n == 0 {
-                return Ok(used);
-            }
-            if n < 0 && unsafe { __errno_location().read() } == 4 {
-                continue;
-            }
-            return Err(if n > 0 {
-                75
-            } else {
-                unsafe { __errno_location().read() }
-            });
-        }
-    })();
+    // SAFETY: the terminated name and the local stat buffer are live.
     unsafe {
-        close(fd);
-    }
-    r
-}
-
-fn footer(b: &[u8], l: tzif::Layout, locked: &Lock) -> Result<Option<Active>, c_int> {
-    if l.width == 4 {
-        return Ok(None);
-    }
-    let Some(footer) = b.get(l.end..) else {
-        return Err(22);
-    };
-    if footer.len() < 2 || footer.first() != Some(&10) || footer.last() != Some(&10) {
-        return Err(22);
-    }
-    let Some(text) = footer.get(1..footer.len() - 1) else {
-        return Err(22);
-    };
-    if text.is_empty() {
-        return Ok(None);
-    }
-    if text.len() > CAP {
-        return Err(75);
-    }
-    let Some(z) = parse(text) else {
-        return Err(38);
-    };
-    let Some(std) = intern_name(z.std, locked) else {
-        return Err(75);
-    };
-    let Some(dst) = intern_name(z.dst, locked) else {
-        return Err(75);
-    };
-    Ok(Some(Active { z, std, dst }))
-}
-
-fn bank_ptr(bank: usize) -> *mut u8 {
-    let base = addr_of_mut!(BANKS).cast::<u8>();
-    // bank is always 0 or 1, selected from a successfully published entry.
-    unsafe { base.add(bank * tzif::MAX_BYTES) }
-}
-
-fn file(locked: &Lock) -> Result<&FileZone, c_int> {
-    let raw = unsafe { getenv(c"TZ".as_ptr()) };
-    let (key, n, absolute) = fallback_paths(raw)?;
-    let mut bank = 0;
-    if unsafe { addr_of!(FILE_PRESENT).read() } {
-        let old = unsafe { (&*addr_of!(FILE)).assume_init_ref() };
-        if old.key == key {
-            return Ok(old);
+        let fd = open(name.as_ptr().cast(), FLAGS);
+        if fd < 0 {
+            return None;
         }
-        bank = 1 - old.bank;
+        // struct stat is 144 bytes on x86_64 and 128 on AArch64; st_size is
+        // the seventh word on both.
+        let mut stat = [0u64; 18];
+        let mut found = None;
+        if fstat(fd, stat.as_mut_ptr()) == 0 {
+            let [_, _, _, _, _, _, size, ..] = stat;
+            let size = size as usize;
+            let at = mmap(null_mut(), size, 1, 1, fd, 0);
+            if at.addr() != usize::MAX {
+                found = Some(core::slice::from_raw_parts(at.cast_const().cast(), size));
+            }
+        }
+        close(fd);
+        found
     }
-    let base = bank_ptr(bank);
-    let len = read_zone_file(&key, n, absolute, base)?;
-    let b = unsafe { core::slice::from_raw_parts(base, len) };
-    let Some(l) = tzif::layout(b) else {
-        return Err(22);
-    };
-    if !tzif::validate_events(b, l) {
-        return Err(22);
+}
+
+/// The file that a TZ value names. Only the standard places are searched for
+/// a relative name, and only they are read by a privileged process.
+fn find_file(name: &[u8]) -> Option<&'static [u8]> {
+    match name.first() {
+        Some(b'/' | b'.') => {
+            if unsafe { __getauxval(23) } != 0 && name != b"/etc/localtime" {
+                return None;
+            }
+            map_file(&[name])
+        }
+        _ if name.len() > 255 || name.iter().any(|&b| b == b'.') => None,
+        _ => [
+            b"/usr/share/zoneinfo/".as_slice(),
+            b"/share/zoneinfo/",
+            b"/etc/zoneinfo/",
+        ]
+        .into_iter()
+        .find_map(|directory| map_file(&[directory, name])),
     }
-    let mut choices = [EMPTY_CHOICE; 256];
+}
+
+fn abbreviation(bytes: &'static [u8], l: tzif::Layout, at: usize) -> *const c_char {
+    bytes.as_ptr().wrapping_add(l.char0 + at).cast()
+}
+
+/// The rule and the two names that a file gives, and its reader state.
+fn read_file(bytes: &'static [u8]) -> Option<(ZoneFile, Tz, [*const c_char; 2])> {
+    let l = tzif::layout(bytes)?;
+    if !tzif::validate_events(bytes, l) {
+        return None;
+    }
     let mut standard = None;
     let mut summer = None;
-    for (i, choice) in choices.iter_mut().enumerate().take(l.kinds) {
-        let Some(kind) = tzif::kind(b, l, i) else {
-            return Err(22);
-        };
-        let Some(name) = tzif::abbreviation(b, l, kind.abbr) else {
-            return Err(38);
-        };
-        let Some(name) = intern_name(name, locked) else {
-            return Err(75);
-        };
-        *choice = Choice {
-            dst: kind.dst,
-            east: kind.east,
-            name,
-        };
-        if kind.dst && summer.is_none() {
-            summer = Some(i);
-        }
-        if !kind.dst && standard.is_none() {
-            standard = Some(i);
+    for i in 0..l.kinds {
+        let kind = tzif::kind(bytes, l, i)?;
+        let place = if kind.dst { &mut summer } else { &mut standard };
+        if place.is_none() {
+            *place = Some((i, kind));
         }
     }
-    let standard = standard.unwrap_or(summer.unwrap_or(0));
-    let summer = summer.unwrap_or(standard);
-    let footer = footer(b, l, locked)?;
-    let state = FileZone {
-        key,
-        bank,
-        len,
+    let file = ZoneFile {
+        bytes,
         layout: l,
-        choices,
-        standard,
-        summer,
-        footer,
+        standard: standard.map_or(0, |(i, _)| i),
     };
-    unsafe {
-        addr_of_mut!(FILE).write(MaybeUninit::new(state));
-        addr_of_mut!(FILE_PRESENT).write(true);
-        Ok((&*addr_of!(FILE)).assume_init_ref())
+    if l.width == 8 && bytes.last() == Some(&b'\n') {
+        let tail = bytes.get(l.end..bytes.len() - 1)?;
+        let start = tail.iter().rposition(|&b| b == b'\n')? + 1;
+        let text = tail.get(start..)?;
+        let text = text.split(|&b| b == 0).next()?;
+        return Some((file, parse(text.get(..text.len().min(TEXT))?), [null(); 2]));
     }
+    // Without a rule the reference takes the first type of each kind. It
+    // reads the standard offset as an unsigned word; that is kept for files
+    // it can read, which excludes version 1 as it is defined now.
+    let name = |i: Option<(usize, tzif::TypeInfo)>| i.map(|(_, k)| abbreviation(bytes, l, k.abbr));
+    let east = standard.map_or(0, |(_, k)| k.east);
+    let west = if l.version == 0 {
+        -east
+    } else {
+        legacy_timezone(east)
+    };
+    let first = name(standard)
+        .or(name(summer))
+        .unwrap_or(unsafe { __velc_civil_utc_name() });
+    let rule = Tz {
+        std: [0; 7],
+        dst: [0; 7],
+        west,
+        dst_west: low32(summer.map_or(west, |(_, k)| -k.east)),
+        daylight: summer.is_some(),
+        start: ABSENT_RULE,
+        end: ABSENT_RULE,
+    };
+    Some((file, rule, [first, name(summer).unwrap_or(first)]))
 }
 
-fn publish_file(f: &FileZone) {
-    if let Some(a) = f.footer {
-        set_globals(
-            Choice {
-                dst: false,
-                east: -a.z.west,
-                name: a.std,
-            },
-            Choice {
-                dst: true,
-                east: -a.z.dst_west,
-                name: a.dst,
-            },
-            a.z.daylight,
-        );
+/// Follow a change of TZ.
+fn current(_locked: &Lock) -> &Zone {
+    let raw = unsafe { getenv(c"TZ".as_ptr()) };
+    let mut text = if raw.is_null() {
+        b"/etc/localtime"
     } else {
-        let Some(&std) = f.choices.get(f.standard) else {
-            return;
-        };
-        let Some(&dst) = f.choices.get(f.summer) else {
-            return;
-        };
-        set_globals(std, dst, dst.dst);
-        // The historical reference computes this legacy global from an
-        // unsigned u32 before widening. Preserve it for its accepted version
-        // byte and for footerless extended files, not for RFC's NUL v1 case.
-        if f.layout.version != 0 {
-            unsafe {
-                addr_of_mut!(__timezone).write(legacy_timezone(std.east));
+        text_of(raw)
+    };
+    if text.is_empty() {
+        text = b"UTC";
+    }
+    // SAFETY: the lock serializes every use of the state and the names.
+    unsafe {
+        let zone = &mut *addr_of_mut!(ZONE);
+        if zone.known
+            && zone
+                .key
+                .get(..text.len())
+                .is_some_and(|key| same_tz(key, text))
+            && zone.key.get(text.len()) == Some(&0)
+        {
+            return zone;
+        }
+        if text.len() > TEXT {
+            text = b"UTC";
+        }
+        if let Some(old) = zone.file.take() {
+            munmap(old.bytes.as_ptr().cast_mut().cast(), old.bytes.len());
+        }
+        zone.key.fill(0);
+        if let Some(key) = zone.key.get_mut(..text.len()) {
+            key.copy_from_slice(text);
+        }
+        zone.known = true;
+        let mut names = [null(); 2];
+        if rule_text(text) {
+            zone.rule = parse(text);
+        } else {
+            let name = text.strip_prefix(b":").unwrap_or(text);
+            zone.rule = parse(b"UTC");
+            if let Some(bytes) = find_file(name) {
+                if let Some((file, rule, labels)) = read_file(bytes) {
+                    zone.file = Some(file);
+                    zone.rule = rule;
+                    names = labels;
+                } else {
+                    munmap(bytes.as_ptr().cast_mut().cast(), bytes.len());
+                }
             }
         }
+        if names[0].is_null() {
+            addr_of_mut!(NAMES).write([zone.rule.std, zone.rule.dst]);
+            let first = addr_of!(NAMES).cast::<[u8; 7]>();
+            names = [first.cast(), first.add(1).cast()];
+        }
+        addr_of_mut!(__tzname).write(names);
+        addr_of_mut!(__timezone).write(zone.rule.west);
+        addr_of_mut!(__daylight).write(c_int::from(zone.rule.daylight));
+        zone
     }
 }
 
@@ -930,36 +776,55 @@ fn year_for(t: i64) -> Result<i64, c_int> {
     Ok(transition_year(t, year))
 }
 
-fn from_posix(a: Active, t: i64, local: bool) -> Result<ZoneChoice, c_int> {
-    let (dst, east) = if a.z.daylight {
-        selected(t, year_for(t)?, a.z, local)
+/// The reference takes the offsets and names from the public variables here,
+/// so a program that stores to them changes the result.
+fn from_rule(rule: Tz, t: i64, local: bool) -> Result<ZoneChoice, c_int> {
+    let (west, daylight, names) = unsafe {
+        (
+            addr_of!(__timezone).read(),
+            addr_of!(__daylight).read(),
+            addr_of!(__tzname).read(),
+        )
+    };
+    let rule = Tz {
+        west: west.clamp(-WEST_LIMIT, WEST_LIMIT),
+        daylight: daylight != 0,
+        ..rule
+    };
+    let (dst, east) = if rule.daylight {
+        selected(t, year_for(t)?, rule, local)
     } else {
-        (false, -a.z.west)
+        (false, -rule.west)
     };
     Ok(ZoneChoice {
         now: Choice {
             dst,
             east,
-            name: if dst { a.dst } else { a.std },
+            name: names[usize::from(dst)],
         },
-        opposite: if dst { -a.z.west } else { -a.z.dst_west },
+        opposite: if dst { -rule.west } else { -rule.dst_west },
     })
 }
 
-fn file_kind(f: &FileZone, b: &[u8], i: usize) -> Result<Choice, c_int> {
-    if i >= f.layout.events {
-        return Err(22);
-    }
-    f.choices
-        .get(tzif::event_kind(b, f.layout, i))
-        .copied()
-        .ok_or(22)
-}
-
-fn from_file(f: &FileZone, t: i64, local: bool) -> Result<ZoneChoice, c_int> {
-    let b = unsafe { core::slice::from_raw_parts(bank_ptr(f.bank), f.len) };
-    let l = f.layout;
-    let choose = |idx: usize| f.choices.get(idx).copied().ok_or(22);
+fn from_file(f: &ZoneFile, rule: Tz, t: i64, local: bool) -> Result<ZoneChoice, c_int> {
+    let (b, l) = (f.bytes, f.layout);
+    let choose = |i: usize| {
+        if i >= l.kinds {
+            return Err(22);
+        }
+        let kind = tzif::kind(b, l, i).ok_or(22)?;
+        Ok(Choice {
+            dst: kind.dst,
+            east: kind.east,
+            name: abbreviation(b, l, kind.abbr),
+        })
+    };
+    let event = |i: usize| {
+        if i >= l.events {
+            return Err(22);
+        }
+        choose(tzif::event_kind(b, l, i))
+    };
     if l.events == 0 {
         let now = choose(0)?;
         return Ok(ZoneChoice {
@@ -972,73 +837,44 @@ fn from_file(f: &FileZone, t: i64, local: bool) -> Result<ZoneChoice, c_int> {
     } else {
         tzif::historical_wall_band(b, l, t, choose(f.standard)?.east).ok_or(22)?
     };
+    let index = after.saturating_sub(1);
+    // The rule also applies before the only transition of a file.
+    if index + 1 == l.events {
+        return from_rule(rule, t, local);
+    }
     if after == 0 {
         return Ok(ZoneChoice {
             now: choose(f.standard)?,
-            opposite: file_kind(f, b, 0)?.east,
+            opposite: event(0)?.east,
         });
     }
-    if after == l.events
-        && let Some(p) = f.footer
-    {
-        return from_posix(p, t, local);
+    let now = event(index)?;
+    let mut opposite = now.east;
+    let right = event(index + 1)?;
+    if right.dst != now.dst {
+        opposite = right.east;
     }
-    let idx = after - 1;
-    let now = file_kind(f, b, idx)?;
-    if idx > 0 {
-        let left = file_kind(f, b, idx - 1)?;
+    if index > 0 {
+        let left = event(index - 1)?;
         if left.dst != now.dst {
-            return Ok(ZoneChoice {
-                now,
-                opposite: left.east,
-            });
+            opposite = left.east;
         }
     }
-    if idx + 1 < l.events {
-        let right = file_kind(f, b, idx + 1)?;
-        if right.dst != now.dst {
-            return Ok(ZoneChoice {
-                now,
-                opposite: right.east,
-            });
-        }
-    }
-    Ok(ZoneChoice {
-        now,
-        opposite: now.east,
-    })
+    Ok(ZoneChoice { now, opposite })
 }
 
 fn resolve(t: i64, local: bool) -> Result<ZoneChoice, c_int> {
-    let errno = unsafe { __errno_location().read() };
-    let out = if let Ok(a) = native_zone() {
-        from_posix(a, t, local)
-    } else {
-        let lock = Lock::take();
-        file(&lock).and_then(|f| {
-            publish_file(f);
-            from_file(f, t, local)
-        })
-    };
-    if out.is_ok() {
-        set_errno(errno);
+    let lock = Lock::take();
+    let zone = current(&lock);
+    match &zone.file {
+        Some(file) => from_file(file, zone.rule, t, local),
+        None => from_rule(zone.rule, t, local),
     }
-    out
 }
 
 #[inline(never)]
 extern "C" fn tzset_core() {
-    let errno = unsafe { __errno_location().read() };
-    if native_zone().is_err() {
-        let lock = Lock::take();
-        if let Ok(f) = file(&lock) {
-            publish_file(f);
-        } else {
-            set_errno(errno);
-            return;
-        }
-    }
-    set_errno(errno);
+    current(&Lock::take());
 }
 
 fn convert(t: i64, out: *mut Tm) -> Result<(), c_int> {
@@ -1165,31 +1001,19 @@ unsafe extern "C" {
     fn __velc_civil_utc_name() -> *const c_char;
 }
 core::arch::global_asm!(".hidden __velc_current_zone_name");
-/// Accept only runtime-owned abbreviations of the active timezone or UTC.
-/// The returned interned text has static lifetime; an external pointer is never read.
+/// Accept only the abbreviations of the active zone or UTC. Another pointer
+/// is never read.
 #[unsafe(no_mangle)]
 extern "C" fn __velc_current_zone_name(p: *const c_char) -> *const c_char {
-    if p.is_null() {
-        return c"".as_ptr();
-    }
-    if p == unsafe { __velc_civil_utc_name() } {
-        return p;
-    }
-    let saved = unsafe { __errno_location().read() };
-    let is_native = native_zone().is_ok();
     let lock = Lock::take();
-    let mut file_name = false;
-    if !is_native {
-        let Ok(f) = file(&lock) else {
-            set_errno(saved);
-            return c"".as_ptr();
-        };
-        publish_file(f);
-        file_name = f.choices.iter().any(|choice| choice.name == p);
-    }
+    let zone = current(&lock);
     let names = unsafe { addr_of!(__tzname).read() };
-    set_errno(saved);
-    if file_name || names.contains(&p) {
+    let own = zone.file.is_some_and(|f| {
+        p.addr()
+            .wrapping_sub(abbreviation(f.bytes, f.layout, 0).addr())
+            < f.layout.chars
+    });
+    if own || names.contains(&p) || p == unsafe { __velc_civil_utc_name() } {
         p
     } else {
         c"".as_ptr()
