@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Independent LP64 header probe. Never link a host, musl or candidate libc."""
 import argparse
+import bisect
 import os
 import json
 from pathlib import Path
@@ -292,7 +293,60 @@ def verify_pinned_constants(include, reference, required):
     print(f"PASS independently pinned SDK constants: {sum(map(len, required.values()))} exact values and int types (musl and velc, C/C++)")
 
 
-def values(headers, required):
+# With the C library alone, these headers of musl do not compile either: they
+# include Linux kernel headers. tests/aarch64/abi/headers.py compares them.
+KERNEL_HEADERS = {"sys/kd.h", "sys/soundcard.h", "sys/vt.h"}
+
+
+def numeric(include, imports, names):
+    """Names whose expansion is an integer or pointer constant."""
+    flags = ["cc", "-std=c11", "-D_GNU_SOURCE", "-nostdinc", "-isystem", str(include), "-ffreestanding", "-fno-builtin"]
+
+    def rejected(tried):
+        code = imports + "".join(f"enum {{ sdk_probe_{i} = (int)((unsigned long long)({n}) >> 63) }};\n"
+                                 for i, n in enumerate(tried))
+        text = subprocess.run([*flags, "-w", "-E", "-x", "c", "-"], text=True, input=code, capture_output=True, check=True)
+        # Without line markers, an error is reported at the probe itself and
+        # not at the definition of the macro.
+        lines = [line for line in text.stdout.splitlines() if not line.startswith("#")]
+        # A probe may take several lines. Each starts one.
+        starts = [n for n, line in enumerate(lines, 1) if re.match(r"enum \{ sdk_probe_\d+ =", line)]
+        run = subprocess.run([*flags, "-w", "-fmax-errors=0", "-fsyntax-only", "-fpreprocessed", "-x", "c", "-"],
+                             text=True, input="\n".join(lines) + "\n", capture_output=True)
+        bad = {bisect.bisect(starts, int(n)) - 1 for n in re.findall(r"^<stdin>:(\d+):\d+: error:", run.stderr, re.M)}
+        if len(starts) != len(tried) or bool(run.returncode) != bool(bad) or -1 in bad:
+            raise ValueError("unrelated failure of the constant probe: " + run.stderr[:2000])
+        return {tried[i] for i in bad}
+
+    left, found = sorted(names), set()
+    while left:
+        # An undeclared name is reported once only, so repeat until no error
+        # is left. A bad expansion can also hide the next good one, so the
+        # rejected names get another try together.
+        good, bad = left, set()
+        while good and (more := rejected(good)):
+            bad |= more
+            good = [n for n in good if n not in more]
+        found |= set(good)
+        left = sorted(bad) if good else []
+    return found
+
+
+STRING = re.compile(r'(?:"(?:\\.|[^"\\])*"\s*)+')
+
+
+def expansions(include, imports, names):
+    """Fully expanded text, for the macros that are not numbers."""
+    code = imports + "".join(f'"@sdk {n}@" {n}\n' for n in sorted(names)) + '"@sdk @"\n'
+    text = compile_source(include, code, "-E", "-P")
+    parts = re.split(r'"@sdk (\w*)@"', text)[1:]
+    result = {"text " + n: " ".join(body.split()) for n, body in zip(parts[::2], parts[1::2]) if n}
+    if len(result) != len(names):
+        raise ValueError("malformed macro text probe")
+    return result
+
+
+def values(headers, required, reference, imports):
     constants = {name for definitions in required.values() for name in definitions}
     strings = set()
     for file in headers:
@@ -302,7 +356,12 @@ def values(headers, required):
                 continue
             if re.fullmatch(r"(?:FLT|DBL|LDBL)_(?:MIN|MAX|EPSILON|TRUE_MIN)", m[1]):
                 continue  # compare the actual floating data, not an integer conversion
-            (strings if m[1] in UTMP_STRINGS or m[2].startswith('"') else constants).add(m[1])
+            (strings if m[1] in UTMP_STRINGS or STRING.fullmatch(m[2]) else constants).add(m[1])
+    pinned = {name for definitions in required.values() for name in definitions}
+    numbers = numeric(reference, imports, constants)
+    if not pinned <= numbers:
+        raise ValueError("pinned constants are not numbers: " + ", ".join(sorted(pinned - numbers)))
+    texts, constants = constants - numbers, numbers
     terms = {}
     for t in sorted(set(RECORDS) | set(SCALARS)):
         terms["sizeof " + t] = f"sizeof({t})"
@@ -317,7 +376,7 @@ def values(headers, required):
     for n in sorted(constants):
         terms["value " + n] = n
         terms["type " + n] = f"KIND({n})"
-    return terms, sorted(strings)
+    return terms, sorted(strings), texts
 
 
 KIND = """#define KIND(x) _Generic((x), char: 1, signed char: 2, unsigned char: 3, short: 4, unsigned short: 5, int: 6, unsigned int: 7, long: 8, unsigned long: 9, long long: 10, unsigned long long: 11, void *: 12, default: 0)
@@ -377,14 +436,20 @@ def main():
     # include tree. Its sole compiler dependency, declarations and runtime
     # behavior are checked separately via tools/velc-cc in atomics.sh.
     compiler_headers = [p for p in headers if p.relative_to(a.include).as_posix() == "stdatomic.h"]
-    headers = [p for p in headers if p not in compiler_headers]
+    kernel_headers = [p for p in headers if p.relative_to(a.include).as_posix() in KERNEL_HEADERS]
+    if len(kernel_headers) != len(KERNEL_HEADERS):
+        raise ValueError("missing header that needs the kernel headers")
+    headers = [p for p in headers if p not in compiler_headers + kernel_headers]
     paths = [p.relative_to(a.include).as_posix() for p in headers]
     lines = [f"#include <{name}>\n" for name in paths]
     for line in lines:
         for cxx in (False, True):
             compile_source(a.include, line * 2, "-fsyntax-only", cxx=cxx)
-    # The pinned sys/poll.h redirects to poll.h with a deliberate warning.
-    imports = "".join(line for line in lines if line != "#include <sys/poll.h>\n")
+    # Pinned headers such as sys/poll.h redirect with a deliberate warning.
+    redirects = {name for name in paths if "#warning redirecting" in (a.reference / name).read_text()}
+    if "sys/poll.h" not in redirects:
+        raise ValueError("redirect headers not recognized")
+    imports = "".join(f"#include <{name}>\n" for name in paths if name not in redirects)
     compile_source(a.include, imports, "-fsyntax-only", cxx=True)
     compile_source(a.include, imports, "-fsyntax-only")
     symbols = set(a.names.read_text().split())
@@ -417,9 +482,12 @@ def main():
     checked = declarations(a.include, a.reference, imports, symbols - INTERNAL)
     required = pinned_constants()
     verify_pinned_constants(a.include, a.reference, required)
-    terms, formats = values(headers, required)
-    expected = packed(a.reference, "#define _LARGEFILE64_SOURCE 1\n"+imports, terms, formats, a.out / "reference.o")
-    candidate = packed(a.include, "#define _LARGEFILE64_SOURCE 1\n"+imports, terms, formats, a.out / "candidate.o")
+    large = "#define _LARGEFILE64_SOURCE 1\n" + imports
+    terms, formats, texts = values(headers, required, a.reference, large)
+    expected = packed(a.reference, large, terms, formats, a.out / "reference.o")
+    candidate = packed(a.include, large, terms, formats, a.out / "candidate.o")
+    expected.update(expansions(a.reference, large, texts))
+    candidate.update(expansions(a.include, large, texts))
     differences = changed(expected, candidate)
     if differences:
         raise ValueError(f"ABI records differ (musl, candidate): {differences}")
@@ -428,6 +496,7 @@ def main():
     wrong_utmp = packed(a.include, "#define _LARGEFILE64_SOURCE 1\n" + imports +
                         "#undef UTMP_FILE\n#define UTMP_FILE _PATH_WTMP\n",
                         terms, formats, a.out / "wrong-utmp-alias.o")
+    wrong_utmp.update(expansions(a.include, large, texts))
     if set(changed(candidate, wrong_utmp)) != {"UTMP_FILE"}:
         raise ValueError("utmp path literal alias control missed")
     altered = dict(candidate)
@@ -438,6 +507,8 @@ def main():
         "headers": paths, "checked_declarations": checked, "not_public_declarations": sorted(INTERNAL),
         "records": candidate,
         "compiler_headers_checked_separately": [p.name for p in compiler_headers],
+        "headers_that_need_kernel_headers": sorted(KERNEL_HEADERS),
+        "redirect_headers_checked_alone": sorted(redirects),
         "notes": [
             "x86-64 Linux LP64, GNU features, C11 and C++17 direct header self-containment.",
             "C redeclarations, selected scalar types, sizes, alignment, offsets and constants.",

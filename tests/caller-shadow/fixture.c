@@ -1,5 +1,6 @@
 #define _GNU_SOURCE 1
 #include <shadow.h>
+#include <stdio.h>
 #include <string.h>
 #include <sys/syscall.h>
 #include <unistd.h>

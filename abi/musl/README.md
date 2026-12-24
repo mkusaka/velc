@@ -12,9 +12,8 @@ uses **only** these headers, the verified-build startup object, and the
 archive by default. It ignores global compiler include-path variables.
 It deliberately supplies no C++ standard library, GCC builtins library,
 libm, other compiler runtime, general-purpose shared loader, or thread creation. Unsupported
-functions produce a compile or link error. Do not install this subset in
-system include directories. Some headers contain just the types required by
-an implemented API.
+functions produce a link error. Do not install this subset in
+system include directories.
 
 `make sdk` compiles every public header individually, twice per translation
 unit, as C11 and C++17 with GNU feature declarations. No host include paths
@@ -45,3 +44,22 @@ constants cover only selected Linux interfaces. The SDK supplies a native
 LP64 fenv, wide conversion state and selected process-wait types.
 Opaque state has matching storage, not cross-libc state serialization. Network tests use local
 socket pairs and IPv4/IPv6 loopback only; no public address is contacted.
+
+## Generated headers
+
+The headers in `include/` and `aarch64/include/` declare the complete public
+interface of musl 1.2.6 in every feature mode, including functions that velc
+does not implement. Those still fail at link time. Except for `features.h`,
+`stdc-predef.h`, `stdatomic.h` and `bits/types.h`, they are written by
+`abi/tools/gen_headers.py`; change the generator, not its output. It needs
+clang and one installed musl include directory per architecture:
+
+    for a in x86_64 aarch64; do mkdir -p $WORK/$a && (cd $WORK/$a &&
+        make -f $MUSL_SRC/Makefile srcdir=$MUSL_SRC ARCH=$a prefix=$WORK/musl-$a install-headers); done
+    abi/tools/gen_headers.py --x86 $WORK/musl-x86_64/include --arm $WORK/musl-aarch64/include --check
+
+Without `--check` it updates the headers. `tests/aarch64/abi/headers.py`
+compares the result with musl independently of the generator: natively with GCC
+on AArch64, or with clang through `--target x86_64-linux-musl`. As in musl,
+`sys/kd.h`, `sys/vt.h` and `sys/soundcard.h` need Linux kernel headers, and
+`aio.h` needs a POSIX feature macro in strict ISO C modes.

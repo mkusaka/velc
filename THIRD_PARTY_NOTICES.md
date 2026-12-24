@@ -23,9 +23,10 @@ and are covered by the musl notice below.
 The native search implementation follows the behavior and quadratic probing
 strategy of musl v1.2.6, covered by the musl notice below.
 
-The Linux termios flag constants and layout declarations in
-`abi/musl/include/bits/termios.h` derive from musl v1.2.6 and use the
-musl notice below.
+The public headers in `abi/musl/include/` and `abi/musl/aarch64/include/`
+declare the interface of musl v1.2.6. Their macro definitions, including those
+of `tgmath.h`, come from the public headers of musl and use the musl notice
+below. See also `abi/musl/COMPAT-SDK-NOTICE`.
 
 The generated wide-character interval table also records x86-64 musl
 v1.2.6 behavior and is covered by the musl notice below. See the generator

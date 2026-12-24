@@ -16,7 +16,8 @@ Names that begin with two underscores (except __NR_*) and musl's include
 guards are implementation details and never enter the denominator. Public
 velc items that musl does not expose in the same mode are `extra`.
 Declarations are read from GCC's preprocessor output by clang; all values and
-layouts come from GCC.
+layouts come from GCC. With --target, clang does both parts for another
+architecture, such as x86_64-linux-musl, without running any code.
 """
 import argparse
 import collections
@@ -32,12 +33,20 @@ import sys
 import tempfile
 
 FEATURES = {
-    "none": [], "posix2008": ["-D_POSIX_C_SOURCE=200809L"], "xopen700": ["-D_XOPEN_SOURCE=700"],
-    "bsd": ["-D_BSD_SOURCE"], "gnu": ["-D_GNU_SOURCE"], "lfs64": ["-D_LARGEFILE64_SOURCE"],
+    "none": [], "posix": ["-D_POSIX_SOURCE"], "posix199506": ["-D_POSIX_C_SOURCE=199506L"],
+    "posix2008": ["-D_POSIX_C_SOURCE=200809L"], "xopen700": ["-D_XOPEN_SOURCE=700"],
+    "xopen600": ["-D_XOPEN_SOURCE=600"],
+    "bsd": ["-D_BSD_SOURCE"], "default": ["-D_DEFAULT_SOURCE"], "gnu": ["-D_GNU_SOURCE"],
+    "all": ["-D_ALL_SOURCE"], "lfs64": ["-D_LARGEFILE64_SOURCE"],
+    "xopen+lfs64": ["-D_XOPEN_SOURCE=700", "-D_LARGEFILE64_SOURCE"],
 }
 MODES = {f"{std}-{name}": ("c", [f"-std={std}", *defs])
-         for std in ("c99", "c11", "c17") for name, defs in FEATURES.items()}
-MODES["c++17"] = ("c++", ["-std=c++17"])
+         for std in ("c99", "c11", "c17", "c23") for name, defs in FEATURES.items()}
+MODES |= {std: ("c", [f"-std={std}"]) for std in ("c89", "gnu89", "gnu17", "gnu23")}
+# G++ predefines _GNU_SOURCE.
+MODES |= {f"{std}{name}": ("c++", [f"-std={std}", *defs]) for std in ("c++98", "c++17", "c++20")
+          for name, defs in (("", []), ("-none", ["-U_GNU_SOURCE"]),
+                             ("-posix2008", ["-U_GNU_SOURCE", "-D_POSIX_C_SOURCE=200809L"]))}
 SAMPLES = (0, 1, 2, 7, 8, 63, 127, 128, 255, 256, 4095, 65535, 0x7fffffff)
 TYPES = ("char", "signed char", "unsigned char", "short", "unsigned short", "int", "unsigned",
          "long", "unsigned long", "long long", "unsigned long long", "float", "double",
@@ -50,7 +59,38 @@ CXX_PRELUDE = f"template<class T>struct VTC{{enum{{v={OTHER}}};}};" + "".join(
     f"template<>struct VTC<{t}>{{enum{{v={i}}};}};" for i, t in enumerate(TYPES, 1)) + (
     "template<class T>struct VRR{typedef T t;};template<class T>struct VRR<T&>{typedef T t;};"
     "template<class T>struct VRR<const T>{typedef T t;};template<class T>struct VRR<const T&>{typedef T t;};\n"
-    "#define VT(...) (VTC<VRR<decltype((__VA_ARGS__))>::t>::v)\n#define VA alignof\n")
+    "#define VT(...) (VTC<VRR<__typeof__((__VA_ARGS__))>::t>::v)\n#define VA __alignof__\n")
+# Before C++11 an unnamed enumeration cannot be a template argument.
+CXX98_PRELUDE = f"char (&VTF(...))[{OTHER}];" + "".join(
+    f"char (&VTF({t}))[{i}];" for i, t in enumerate(TYPES, 1)) + (
+    "\n#define VT(...) sizeof(VTF((__VA_ARGS__)))\n#define VA __alignof__\n")
+TARGET = []
+
+
+def compiler(lang):
+    return ["clang", *TARGET] if TARGET else ["gcc" if lang == "c" else "g++"]
+
+
+def quiet():
+    """Report every error at its line in the probe, not inside a macro."""
+    return ["-ferror-limit=0", "-fno-caret-diagnostics", "-fmacro-backtrace-limit=1"] if TARGET else [
+        "-ftrack-macro-expansion=0", "-fmax-errors=0"]
+
+
+def section(obj):
+    """Raw bytes of the probe section of a little-endian ELF64 object."""
+    data = obj.read_bytes()
+    start, = struct.unpack_from("<Q", data, 0x28)
+    size, count, names = struct.unpack_from("<3H", data, 0x3A)
+    # sh_name, sh_type, sh_flags, sh_addr, sh_offset, sh_size
+    heads = [struct.unpack_from("<2I4Q", data, start + i * size) for i in range(count)]
+    for head in heads:
+        at = heads[names][4] + head[0]
+        if data[at:data.index(b"\0", at)] == b".velcprobe":
+            return data[head[4]:head[4] + head[5]]
+    raise RuntimeError("no probe section")
+
+
 IDENT = re.compile(r"[A-Za-z_]\w*\Z")
 TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|[A-Za-z_]\w*|\.?\d(?:[eEpP][+-]|[\w.])*|\S')
 
@@ -73,7 +113,7 @@ class View:
 
     def __init__(self, include, header, lang, flags):
         self.lang, self.header = lang, header
-        self.base = ["gcc" if lang == "c" else "g++", "-x", lang, *flags, "-nostdinc",
+        self.base = [*compiler(lang), "-x", lang, *flags, "-nostdinc",
                      *(["-nostdinc++"] if lang == "c++" else []), "-isystem", str(include), "-w"]
         self.source = f"#include <{header}>\n"
         run = call([*self.base, "-fsyntax-only", "-"], self.source)
@@ -95,7 +135,7 @@ class View:
                 text.append(line)
         self.macros = {k: v for k, v in self.macros.items() if k not in known}
         self.text = "\n".join(text) + "\n"
-        self.ast = declarations(self.text, lang)
+        self.ast = declarations(self.text, lang, "c++98" if "-std=c++98" in flags else None)
 
     def probe(self, rows):
         """Evaluate rows of `width` constant expressions; drop invalid rows."""
@@ -103,9 +143,17 @@ class View:
         if not rows:
             return {}
         width = len(next(iter(rows.values())))
-        prelude = self.source + "#include <stddef.h>\n" + (C_PRELUDE if self.lang == "c" else CXX_PRELUDE)
+        rows[None] = ("1",) * width  # Always valid, so its loss means that the probe itself is broken.
+        found = self.probe_rows(rows, width)
+        if found.pop(None, None) != (1,) * width:
+            raise RuntimeError(f"probe prelude rejected: {self.header} {self.base}")
+        return found
+
+    def probe_rows(self, rows, width):
+        prelude = self.source + "#include <stddef.h>\n" + (
+            C_PRELUDE if self.lang == "c" else CXX98_PRELUDE if "-std=c++98" in self.base else CXX_PRELUDE)
         head = prelude + ("extern const unsigned long long R[];\n" if self.lang == "c" else "")
-        head += ("const" if self.lang == "c" else "extern constexpr") + \
+        head += ("const" if self.lang == "c" else "extern const") + \
             ' unsigned long long R[] __attribute__((section(".velcprobe"),used)) = {\n'
         first = head.count("\n") + 1
         while rows:
@@ -113,13 +161,10 @@ class View:
             body = "".join(",".join(f"(unsigned long long)({e})" for e in rows[n]) + ",\n" for n in names)
             with tempfile.TemporaryDirectory() as tmp:
                 obj = pathlib.Path(tmp, "p.o")
-                run = call([*self.base, "-ftrack-macro-expansion=0", "-fmax-errors=0", "-c", "-o", str(obj), "-"],
+                run = call([*self.base, *quiet(), "-c", "-o", str(obj), "-"],
                            head + body + "0};\n")
                 if run.returncode == 0:
-                    raw = pathlib.Path(tmp, "p.bin")
-                    subprocess.run(["objcopy", "-O", "binary", "-j", ".velcprobe",
-                                    "--set-section-flags", ".velcprobe=alloc", str(obj), str(raw)], check=True)
-                    data = raw.read_bytes()
+                    data = section(obj)
                     values = struct.unpack(f"<{len(data) // 8}Q", data)
                     assert len(values) == width * len(names) + 1
                     return {n: values[i * width:(i + 1) * width] for i, n in enumerate(names)}
@@ -130,8 +175,8 @@ class View:
                 if len(names) == 1:
                     return {}
                 half = len(names) // 2
-                return {**self.probe({n: rows[n] for n in names[:half]}),
-                        **self.probe({n: rows[n] for n in names[half:]})}
+                return {**self.probe_rows({n: rows[n] for n in names[:half]}, width),
+                        **self.probe_rows({n: rows[n] for n in names[half:]}, width)}
             # GCC reports an undeclared name once, so this may take more rounds.
             rows = {n: rows[n] for n in names if n not in bad}
         return {}
@@ -226,11 +271,12 @@ def walk(nodes):
 CACHE = {}
 
 
-def declarations(text, lang):
-    key = lang, hashlib.sha256(text.encode()).digest()
+def declarations(text, lang, dialect=None):
+    dialect = dialect or ("c++17" if lang == "c++" else "gnu17")
+    key = lang, dialect, hashlib.sha256(text.encode()).digest()
     if key in CACHE:
         return CACHE[key]
-    run = call(["clang", "-x", lang, "-std=c++17" if lang == "c++" else "-std=gnu17", "-w", "-fsyntax-only",
+    run = call(["clang", *TARGET, "-x", lang, f"-std={dialect}", "-w", "-fsyntax-only",
                 "-Xclang", "-ast-dump=json", "-"], text)
     if run.returncode:
         raise RuntimeError("clang rejected GCC preprocessor output: " + run.stderr[:300])
@@ -334,11 +380,10 @@ def value_rows(view, names):
     if floats:
         ident = "const long double F[] __attribute__((section(\".velcprobe\"),used)) = {" + ",".join(floats) + "};\n"
         with tempfile.TemporaryDirectory() as tmp:
-            obj, raw = pathlib.Path(tmp, "f.o"), pathlib.Path(tmp, "f.bin")
+            obj = pathlib.Path(tmp, "f.o")
             run = call([*view.base, "-c", "-o", str(obj), "-"], view.source + ident)
             if run.returncode == 0:
-                subprocess.run(["objcopy", "-O", "binary", "-j", ".velcprobe", str(obj), str(raw)], check=True)
-                data = raw.read_bytes()
+                data = section(obj)
                 out |= {n: ("floating", kinds[n][0], data[16 * i:16 * i + 16].hex()) for i, n in enumerate(floats)}
     return out
 
@@ -347,7 +392,7 @@ def usable_in_if(view, names):
     head = view.source
     first = head.count("\n") + 1
     body = "".join(f"#if ({n})\n#endif\n" for n in names)
-    run = call([*view.base, "-ftrack-macro-expansion=0", "-E", "-P", "-"], head + body)
+    run = call([*view.base, *quiet(), "-E", "-P", "-"], head + body)
     bad = {(int(m) - first) // 2 for m in re.findall(r"^<stdin>:(\d+):\d+: error", run.stderr, re.M)}
     return {n for i, n in enumerate(names) if i not in bad}
 
@@ -546,18 +591,21 @@ def main():
     cli.add_argument("--musl", type=pathlib.Path, required=True, help="musl include directory")
     cli.add_argument("--velc", type=pathlib.Path, required=True, help="velc include directory")
     cli.add_argument("--out", type=pathlib.Path, required=True)
+    cli.add_argument("--target", help="compare for this clang target instead of with the native GCC")
     cli.add_argument("--jobs", type=int, default=3)
     cli.add_argument("--shard", default="1/1", metavar="K/N",
                      help="compare every Nth header; the last missing shard prints the merged result")
     cli.add_argument("only", nargs="*")
     args = cli.parse_args()
+    if args.target:
+        TARGET.append(f"--target={args.target}")
     listing = lambda root: sorted(p.relative_to(root).as_posix() for p in root.rglob("*.h")
                                   if p.relative_to(root).parts[0] != "bits")
     headers = listing(args.musl)
     selected = [h for h in headers if not args.only or h in args.only]
     shard, shards = map(int, args.shard.split("/"))
     part = lambda k: args.out.with_name(f"{args.out.name}.{k}of{shards}")
-    identity = tree_digest(args.musl) + tree_digest(args.velc) + tree_digest(pathlib.Path(__file__).parent)
+    identity = str(args.target) + tree_digest(args.musl) + tree_digest(args.velc) + tree_digest(pathlib.Path(__file__).parent)
     mine = selected[shard - 1::shards]
     with futures.ProcessPoolExecutor(args.jobs) as pool:
         found = list(pool.map(one_header, [(h, args.musl, args.velc) for h in mine]))
@@ -572,12 +620,14 @@ def main():
     results = sorted(found, key=lambda r: r[0])
     assert [r[0] for r in results] == selected
     status, by_kind = collections.Counter(), collections.defaultdict(collections.Counter)
+    by_mode = collections.defaultdict(collections.Counter)
     categories, merged = collections.Counter(), {}
     unique = {}
     order = ("excluded", "match", "different", "missing")
     for header, rows, _ in results:
         for mode, kind, name, state, category, detail in rows:
             by_kind[kind][state] += 1
+            by_mode[mode][state] += 1
             if state == "excluded":
                 merged.setdefault((header, kind, name, state, category, None), []).append(mode)
                 continue
@@ -593,6 +643,7 @@ def main():
     for header, _, rows in results:
         for mode, kind, name, category in rows:
             extra[category] += 1
+            by_mode[mode][f"extra-{category}"] += 1
             extra_items.setdefault((header, kind, name, category), []).append(mode)
     summary = {
         "modes": list(MODES), "headers_in_musl": len(headers), "headers_compared": len(selected),
@@ -600,6 +651,7 @@ def main():
         "headers_not_in_musl": sorted(set(listing(args.velc)) - set(headers)),
         "denominator": sum(status.values()), "counts": dict(status),
         "unique_denominator": len(unique), "unique_counts": dict(collections.Counter(unique.values())),
+        "by_mode": {m: dict(by_mode[m]) for m in MODES},
         "by_kind": {k: dict(v) for k, v in by_kind.items()}, "categories": dict(sorted(categories.items())),
         "extra": dict(extra), "extra_unique": dict(collections.Counter(k[3] for k in extra_items)),
     }

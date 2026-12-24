@@ -1,4 +1,4 @@
-The AArch64 overlay headers bits/ucontext.h, bits/hwcap.h, bits/user.h and ucontext.h (declaration text), sys/syscall.h (numbers), sys/sem.h and sys/timex.h (as in the shared set), and the AArch64 values and layouts in fcntl.h, fenv.h, setjmp.h, signal.h, sys/mman.h and sys/stat.h follow musl v1.2.6 and carry the following upstream notice.
+The AArch64 overlay contains the public headers whose interface differs from x86-64. abi/tools/gen_headers.py writes them from interface facts of the installed musl v1.2.6 headers, as described in the shared COMPAT-SDK-NOTICE; features.h is written by hand. They follow musl v1.2.6 and carry the following upstream notice.
 
 musl as a whole is licensed under the following standard MIT license:
 
