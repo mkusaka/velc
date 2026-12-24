@@ -168,6 +168,16 @@ unsafe extern "C" fn undo_once(p: *mut c_void) {
 /// Pointer names a native live once control. Init is callable from the current velc thread.
 pub unsafe extern "C" fn __pthread_once(p: *mut AtomicU32, init: unsafe extern "C" fn()) -> i32 {
     let once = unsafe { &*p };
+    if once_state(once.load(Acquire)).0 {
+        return 0;
+    }
+    unsafe { run_once(p, init) }
+}
+
+#[cold]
+#[inline(never)]
+unsafe fn run_once(p: *mut AtomicU32, init: unsafe extern "C" fn()) -> i32 {
+    let once = unsafe { &*p };
     loop {
         let s = once.load(Acquire);
         let (finished, waiting) = once_state(s);

@@ -60,6 +60,9 @@ impl Rows {
 
     #[inline(always)]
     fn copy(&mut self, from: u32, to: u32) {
+        if self.width == 0 {
+            return;
+        }
         let ranges = [self.range(from), self.range(to)];
         if let Ok([from, to]) = self.offsets.get_disjoint_mut(ranges) {
             copy(from, to);
@@ -67,6 +70,7 @@ impl Rows {
     }
 }
 
+#[inline(always)]
 fn copy(from: &[isize], to: &mut [isize]) {
     for (to, from) in to.iter_mut().zip(from) {
         *to = *from;
@@ -87,11 +91,11 @@ pub fn run(
         .filter(|n| *n < u32::MAX / 2)
         .ok_or(SPACE)?;
     let mut rows = Rows::new(2 * states + 1, best.len())?;
-    let mut paths = Buf::filled(states, Reached { state: 0, row: 0 })?;
-    let mut next = Buf::filled(states, Reached { state: 0, row: 0 })?;
-    for (row, path) in (0..).zip(paths.iter_mut().chain(next.iter_mut())) {
+    let mut both = Buf::filled(2 * states, Reached { state: 0, row: 0 })?;
+    for (row, path) in (0..).zip(both.iter_mut()) {
         path.row = row;
     }
+    let (mut paths, mut next) = both.split_at_mut_checked(states).ok_or(SPACE)?;
     let mut spare = 2 * count;
     let mut marks = Buf::filled(states, Mark { pos: -1, path: 0 })?;
 
@@ -110,7 +114,9 @@ pub fn run(
                 let path = next.get_mut(reached as usize).ok_or(SPACE)?;
                 path.state = entry.state;
                 let row = rows.get_mut(path.row);
-                row.fill(UNSET);
+                for offset in row.iter_mut() {
+                    *offset = UNSET;
+                }
                 stamp(row, entry.tags, &tnfa.tags, at.pos);
                 if entry.state == tnfa.accepting {
                     end = at.pos;
