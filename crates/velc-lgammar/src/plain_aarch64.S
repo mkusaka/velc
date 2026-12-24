@@ -10,6 +10,7 @@
 .hidden __velc_gamma_sin, __velc_gamma_cos
 .hidden __velc_lgamma_sindf, __velc_lgamma_cosdf
 
+.section .text.lgamma,"ax",%progbits
 .globl lgamma
 .type lgamma,%function
 lgamma:
@@ -18,6 +19,7 @@ lgamma:
     b __lgamma_r
 .size lgamma, .-lgamma
 
+.section .text.lgammaf,"ax",%progbits
 .globl lgammaf
 .type lgammaf,%function
 lgammaf:

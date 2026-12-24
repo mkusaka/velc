@@ -57,18 +57,22 @@ global_asm!(
 .type execl,%function
 .type execle,%function
 .type execlp,%function
+.section .text.execl,"ax",%progbits
 execl:
 mov w9,#0
 b .Lvelc_exec_args
 .size execl,.-execl
+.section .text.execle,"ax",%progbits
 execle:
 mov w9,#1
 b .Lvelc_exec_args
 .size execle,.-execle
+.section .text.execlp,"ax",%progbits
 execlp:
 mov w9,#2
 b .Lvelc_exec_args
 .size execlp,.-execlp
+.section .text.velc_exec_list,"ax",%progbits
 .Lvelc_exec_args:
 .cfi_startproc
 stp x29,x30,[sp,#-64]!

@@ -6,6 +6,7 @@
 .globl \n
 .type \n,%function
 .endm
+.section .text.setjmp,"ax",%progbits
 .p2align 4
 export setjmp
 export _setjmp
@@ -29,6 +30,7 @@ __setjmp:
     mov x0, #0
     ret
 
+.text
 .p2align 4
 export _longjmp
 .set _longjmp, longjmp
@@ -50,17 +52,21 @@ __velc_jump_resume:
     mov w0, w1
     ret
 
+.section .text.siglongjmp,"ax",%progbits
 export siglongjmp
 siglongjmp:
     b longjmp
 .size siglongjmp, .-siglongjmp
 
+.section .text.sigsetjmp,"ax",%progbits
 .p2align 4
 export sigsetjmp
 export __sigsetjmp
 sigsetjmp:
 __sigsetjmp:
-    cbz w1, .Lsetjmp
+    cbnz w1, 1f
+    b .Lsetjmp
+1:
     str x30, [x0,#176]
     str x19, [x0,#192]
     mov x19, x0

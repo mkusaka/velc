@@ -1171,6 +1171,7 @@ core::arch::global_asm!(
 #[cfg(all(not(test), target_arch = "aarch64"))]
 core::arch::global_asm!(
     ".text",
+    ".section .text.open,\"ax\",%progbits",
     ".globl open",
     ".type open,@function",
     "open:",
@@ -1182,6 +1183,7 @@ core::arch::global_asm!(
     "csel w2, w2, wzr, eq",
     "2: b __velc_open",
     ".size open, .-open",
+    ".section .text.openat,\"ax\",%progbits",
     ".globl openat",
     ".type openat,@function",
     "openat:",

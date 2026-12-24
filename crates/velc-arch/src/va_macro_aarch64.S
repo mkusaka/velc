@@ -3,6 +3,7 @@
 // registers varies. The va_list is passed by reference to our own copy.
 // Frame: x29/x30 at 0, va_list at 16, x0-x7 at 48, q0-q7 at 112, total 240.
 .macro entry name, vname, named
+    .section .text.\name,"ax",%progbits
 .p2align 4
 .globl \name
 .type \name,@function
