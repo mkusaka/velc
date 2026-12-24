@@ -7,16 +7,16 @@
 use core::arch::asm;
 use core::cmp::Ordering;
 use core::ops::{Add, Div, Mul, Neg, Sub};
+// Not every object that includes this module uses all of them.
+#[allow(unused_imports)]
+pub use exact::{DOWN, INEXACT, OVERFLOW, UNDERFLOW};
+use exact::{shift_jam, wide_mul};
+
+#[path = "exact.rs"]
+mod exact;
 
 pub const INVALID: u32 = 1;
 pub const DIVBYZERO: u32 = 2;
-pub const OVERFLOW: u32 = 4;
-pub const UNDERFLOW: u32 = 8;
-pub const INEXACT: u32 = 16;
-
-pub const NEAREST: u32 = 0;
-pub const DOWN: u32 = 1;
-pub const UP: u32 = 2;
 
 const FRAC: u32 = 112;
 const HIDDEN: u128 = 1 << FRAC;
@@ -78,64 +78,14 @@ pub fn clear_except(flags: u32) {
 #[repr(transparent)]
 pub struct Q(pub u128);
 
-#[inline(always)]
-fn shift_jam(m: u128, n: u32) -> u128 {
-    match n {
-        0 => m,
-        1..=127 => m >> n | u128::from(m << (128 - n) != 0),
-        _ => u128::from(m != 0),
-    }
-}
-
-#[inline(always)]
-fn wide_mul(a: u128, b: u128) -> (u128, u128) {
-    const LOW: u128 = u64::MAX as u128;
-    let (a1, a0) = (a >> 64, a & LOW);
-    let (b1, b0) = (b >> 64, b & LOW);
-    let low = a0 * b0;
-    let mid = a1 * b0 + (low >> 64);
-    let mid2 = a0 * b1 + (mid & LOW);
-    (a1 * b1 + (mid >> 64) + (mid2 >> 64), mid2 << 64 | low & LOW)
-}
-
 /// Rounds `m * 2^(e - 127 - bias)`, whose top bit is bit 127 and whose bit 0
 /// is sticky, to a format with `frac` fraction bits and the all-ones exponent
 /// `max`. Returns the unsigned encoding.
 #[inline]
 fn round_pack(negative: bool, e: i32, m: u128, frac: u32, max: i32) -> u128 {
-    let mode = rounding();
-    let away = (mode == UP && !negative) || (mode == DOWN && negative);
-    let infinity = (max as u128) << frac;
-    if e < max {
-        let tiny = e < 1;
-        let (e, m) = if tiny {
-            (1, shift_jam(m, (1 - e) as u32))
-        } else {
-            (e, m)
-        };
-        let drop = 127 - frac;
-        let half = 1u128 << (drop - 1);
-        let rest = m & (2 * half - 1);
-        let kept = m >> drop;
-        let up = if mode == NEAREST {
-            rest > half || rest == half && kept & 1 != 0
-        } else {
-            away && rest != 0
-        };
-        let bits = (((e - 1) as u128) << frac) + kept + u128::from(up);
-        if bits < infinity {
-            if rest != 0 {
-                raise(if tiny { UNDERFLOW | INEXACT } else { INEXACT });
-            }
-            return bits;
-        }
-    }
-    raise(OVERFLOW | INEXACT);
-    if mode == NEAREST || away {
-        infinity
-    } else {
-        infinity - 1
-    }
+    let (bits, flags) = exact::round(rounding(), negative, e, m, frac, max);
+    raise(flags);
+    bits
 }
 
 #[inline(always)]
@@ -698,25 +648,7 @@ impl Div for Q {
         }
         let (ex, mx) = x.normalized();
         let (ey, my) = y.normalized();
-        let divisor = my >> 15;
-        let mut rest = mx >> 15;
-        let mut quotient = 0u128;
-        if rest >= divisor {
-            rest -= divisor;
-            quotient = 1;
-        }
-        // Eight radix 2^15 digits. The estimate never exceeds the digit.
-        let top = core::num::NonZeroU64::MIN.saturating_add((divisor >> 64) as u64);
-        for _ in 0..8 {
-            rest <<= 15;
-            let mut digit = (rest >> 64) as u64 / top;
-            rest -= u128::from(digit) * divisor;
-            while rest >= divisor {
-                rest -= divisor;
-                digit += 1;
-            }
-            quotient = quotient << 15 | u128::from(digit);
-        }
+        let (quotient, rest) = exact::divide(mx >> 15, my >> 15);
         let shift = quotient.leading_zeros();
         let m = quotient << (shift & 127) | u128::from(rest != 0);
         finish(negative, ex - ey + BIAS + 7 - shift as i32, m)

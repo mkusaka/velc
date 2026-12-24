@@ -2,6 +2,7 @@
 # Paired AArch64 long double and floating input tests; run natively on Linux.
 # usage: run.sh MUSL_PREFIX OBJECT_DIR WORK_DIR [core|strtod|scan|math]...
 # OBJECT_DIR holds quad.o, strtod.o and scan.o from tools/aarch64/build.py.
+# VERUS is the directory of the pinned Verus; "core" needs its libvstd.rlib.
 # SEED and COUNT override the fixed defaults of the random samples.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -29,7 +30,8 @@ for group; do
 	case $group in
 	core)
 		rustc --crate-name shim --edition 2024 --crate-type=lib -Cpanic=abort -Copt-level=3 \
-			-Ccodegen-units=1 --emit=obj -o "$work/shim.o" "$here/core_shim.rs"
+			-Ccodegen-units=1 --emit=obj --extern "vstd=${VERUS:?directory of Verus}/libvstd.rlib" \
+			-L "dependency=$VERUS" -o "$work/shim.o" "$here/core_shim.rs"
 		cc "$here/core.c" "$work/shim.o" -o "$work/core"
 		"$work/core" "${COUNT:-1000000}" || status=1 ;;
 	strtod) paired strtod "${COUNT:-40000}" "$objects/strtod.o" ;;

@@ -68,7 +68,7 @@ for group; do
         suite fmtfp python3 $t/fmtfp/run.py --musl "$musl" --velc "$work/sdk" --out "$log/fmtfp.json" ;;
     upstream) upstream static; upstream dynamic ;;
     math)
-        suite quad sh $t/quad/run.sh "$musl" "$work/objs" "$work/quad" &
+        suite quad env VERUS="$verus" sh $t/quad/run.sh "$musl" "$work/objs" "$work/quad" &
         suite math python3 $t/math/compare.py --musl "$musl" --objects "$work/objs" --out "$work/math" ;;
     project)
         for mode in static static-pie dynamic; do

@@ -41,7 +41,3 @@ export! {
     velc_to_i64(x: V) -> i64 = q(x).to_i64();
     velc_to_i32(x: V) -> i32 = q(x).to_i32();
 }
-#[panic_handler]
-fn panic(_: &core::panic::PanicInfo) -> ! {
-    loop {}
-}

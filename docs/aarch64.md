@@ -62,8 +62,10 @@ requires the object of the verifier to equal that of the official compiler.
 Proofs cover the contracts written in the source, mostly arithmetic, bounds and
 state machines. Pointers, system calls, assembly and the composition of whole
 functions are trusted, as in [the x86-64 scope](../verification/README.md).
-Two units have no proof on this target: `quad` (binary128 arithmetic and
-functions) and `strtod` (conversion of decimal and hexadecimal text).
+In `quad` (binary128) and `strtod` (conversion of text) only the integer steps
+of the arithmetic are proven: products, quotients, lost bits and the rounding.
+The square root, addition, the mathematical functions and the reading of
+decimal and hexadecimal text are not.
 `verification/mutants.py` holds wrong versions of proven functions that the
 verifier must reject.
 
