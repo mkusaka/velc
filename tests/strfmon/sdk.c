@@ -1,3 +1,6 @@
+#ifdef TEST_POSIX
+#include <locale.h>
+#endif
 #include <monetary.h>
 int main(void) {
     char out[30];

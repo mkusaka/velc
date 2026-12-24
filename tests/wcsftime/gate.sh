@@ -33,7 +33,7 @@ sha256sum matrix-musl.txt
 hostinclude=$("$cc" -print-file-name=include)
 for kind in iso posix; do
     defs=()
-    if [[ $kind == posix ]];then defs=(-D_POSIX_C_SOURCE=200809L -DTEST_POSIX);fi
+    if [[ $kind == posix ]];then defs=(-D_GNU_SOURCE -DTEST_POSIX);fi
     "$cc" -std=c11 "${defs[@]}" -fPIE -fno-builtin -nostdinc -isystem "$sdk" -isystem "$hostinclude" -Wall -Wextra -Werror -c "$here/sdk.c" -o "sdk-$kind.o"
     c++ -std=c++17 "${defs[@]}" -fno-builtin -nostdinc -isystem "$sdk" -isystem "$hostinclude" -Wall -Wextra -Werror -fsyntax-only "$here/sdk.c"
     pair "sdk-$kind" "sdk-$kind.o"
