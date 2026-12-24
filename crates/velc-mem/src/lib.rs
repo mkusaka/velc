@@ -39,6 +39,15 @@ fn platform() -> (r: u8)
     raw::level()
 }
 
+/// Tell the compiler which side of a branch to move out of the way. This has no
+/// meaning for the program and therefore no contract.
+#[cfg(target_arch = "aarch64")]
+#[verifier::external_body]
+#[inline(always)]
+pub(crate) fn unlikely() {
+    core::hint::cold_path()
+}
+
 /// All logical addresses, including those outside both ranges, are modeled.
 /// Partially overlapping views refer to a *single* original snapshot.
 struct Span {
@@ -156,4 +165,10 @@ mod tests;
 #[inline(always)]
 pub(crate) unsafe fn sample(p: *const u8) -> u8 {
     unsafe { raw::byte(p) }
+}
+/// Whether none of 16 readable bytes is equal to key.
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+pub(crate) unsafe fn group_lacks(p: *const u8, key: u8) -> bool {
+    unsafe { raw::equal_mask16(p, key) == 0 }
 }

@@ -39,12 +39,80 @@ unsafe fn ptr(p:*const i32,i:usize)->(r:*mut i32)
     }}
     (p as *mut i32).with_addr(at)
 }
+// See skip_quiet in verified_scan.rs: a skip claims nothing about its result.
+#[cfg(not(target_arch="aarch64"))]
+#[inline(always)]
+unsafe fn skip_words(p:*const i32,n:usize,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
+    requires a==input(p),z(a,n)
+    ensures r<=a.len(),r<=n,prefix(a,r as int)
+{
+    let _=(p,n);
+    0
+}
+/// Observe the words from index i to the end of their 16-byte block.
+///
+/// Trusted: the mask gives the earliest zero word, so the result stays within
+/// the array: z() ends it with a zero unless n is inside. Other words of the
+/// block are loaded but do not influence the result; they are in the same page
+/// as the readable word i.
+#[cfg(target_arch="aarch64")]
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn words_in_block(p:*const i32,i:usize,n:usize,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
+    requires a==input(p),z(a,n),i<n,i<a.len(),prefix(a,i as int),p as usize%4==0
+    ensures 4*r<=16-(p as usize+4*i)%16,i+r<=n,i+r<=a.len(),prefix(a,i+r)
+{
+    let at=p.wrapping_add(i);
+    let left=(at as usize%16)/4;
+    // SAFETY: the aligned block holds the readable word i.
+    let mask=unsafe{super::block::zero_words(at.wrapping_sub(left))}>>(16*left);
+    let r=if mask==0{4-left}else{(mask.trailing_zeros()/16) as usize};
+    if r<n-i{r}else{n-i}
+}
+/// As words_in_block for a whole aligned block before the bound.
+#[cfg(target_arch="aarch64")]
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn words4(p:*const i32,i:usize,_n:usize,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
+    requires a==input(p),z(a,_n),i+4<=_n,i<a.len(),prefix(a,i as int),(p as usize+4*i)%16==0
+    ensures r<=4,i+r<=a.len(),prefix(a,i+r)
+{
+    // SAFETY: the aligned block holds the readable word i.
+    let mask=unsafe{super::block::zero_words(p.wrapping_add(i))};
+    if mask==0{4}else{(mask.trailing_zeros()/16) as usize}
+}
+#[cfg(target_arch="aarch64")]
+#[inline(always)]
+unsafe fn skip_words(p:*const i32,n:usize,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
+    requires a==input(p),z(a,n)
+    ensures r<=a.len(),r<=n,prefix(a,r as int)
+{
+    // C aligns the array; other callers get the loop over single words.
+    if n==0||!(p as usize).is_multiple_of(4){return 0;}
+    let whole=(16-p as usize%16)/4;
+    // SAFETY: word 0 is in the array.
+    let r=unsafe{words_in_block(p,0,n,Ghost(a))};
+    if r<whole{return r;}
+    let mut i=whole;
+    while n-i>=4
+        invariant a==input(p),z(a,n),i<=a.len(),i<=n,prefix(a,i as int),(p as usize+4*i)%16==0
+        decreases n-i
+    {
+        proof{if i==a.len(){assert(a[a.len()-1]!=0);assert(false);}}
+        // SAFETY: word i is in the array and starts an aligned block.
+        let r=unsafe{words4(p,i,n,Ghost(a))};
+        if r<4{return i+r;}
+        i+=4;
+    }
+    i
+}
 #[inline(always)]
 unsafe fn width(p:*const i32,n:usize,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
     requires a==input(p),z(a,n)
     ensures r<=a.len(),r<=n,prefix(a,r as int),r<n ==> r<a.len()&&a[r as int]==0
 {
-    let mut i=0;
+    // SAFETY: the same readable array.
+    let mut i=unsafe{skip_words(p,n,Ghost(a))};
     while i<n
         invariant a==input(p),z(a,n),i<=a.len(),i<=n,prefix(a,i as int)
         decreases n-i
@@ -205,6 +273,40 @@ unsafe fn find<const REVERSE:bool>(p:*const i32,key:i32)->*mut i32{
     }
 }
 
+#[cfg(not(target_arch="aarch64"))]
+#[inline(always)]
+unsafe fn skip_move(d:*mut i32,p:*const i32,len:usize,_limit:usize,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
+    requires a==input(p),len<=a.len(),len<=_limit
+    ensures r<=len
+{
+    let _=(d,p,len);
+    0
+}
+/// Trusted: four words are read inside the source and written below the bound.
+#[cfg(target_arch="aarch64")]
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn move4(d:*mut i32,p:*const i32,i:usize,_limit:usize,Ghost(a):Ghost<Seq<i32>>)
+    requires a==input(p),i+4<=a.len(),i+4<=_limit
+{unsafe{super::block::copy_words(d.add(i),p.add(i))}}
+/// Copy whole groups of the first len words; the caller copies the rest.
+#[cfg(target_arch="aarch64")]
+#[inline(always)]
+unsafe fn skip_move(d:*mut i32,p:*const i32,len:usize,_limit:usize,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
+    requires a==input(p),len<=a.len(),len<=_limit
+    ensures r<=len
+{
+    let mut i=0;
+    while len-i>=4
+        invariant i<=len<=a.len(),a==input(p),len<=_limit
+        decreases len-i
+    {
+        // SAFETY: four words remain in both arrays.
+        unsafe{move4(d,p,i,_limit,Ghost(a));}
+        i+=4;
+    }
+    i
+}
 #[inline(always)]
 unsafe fn copying<const PAD:bool>(d:*mut i32,p:*const i32,n:usize)->(r:usize)
     ensures r<=n,r<=ceiling()
@@ -212,7 +314,8 @@ unsafe fn copying<const PAD:bool>(d:*mut i32,p:*const i32,n:usize)->(r:usize)
     let Ghost(a)=unsafe{view(p,n)};
     let len=unsafe{width(p,n,Ghost(a))};
     let limit=if PAD{n}else{len+1};
-    let mut i=0;
+    // SAFETY: the array has len words before its end, and limit bounds the destination.
+    let mut i=unsafe{skip_move(d,p,len,limit,Ghost(a))};
     while i<len
         invariant i<=len<=a.len(),a==input(p),len<=limit
         decreases len-i

@@ -114,6 +114,27 @@ fn utf_bytes(c:u32)->(r:([u8;4],usize))
     (out,n)
 }
 
+/// The character of two bytes, as start() and feed() give it.
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+fn two(a:u8,b:u8)->(r:Option<u32>)
+    requires 194<=a<=223
+    ensures r==if 128<=b<=191 {Some((64*(a-192)+(b-128)) as u32)} else {None::<u32>}
+{if b>=128&&b<=191 {Some((a-192) as u32*64+(b-128) as u32)} else {None}}
+/// The character of three bytes, as start() and feed() give it: neither too
+/// long an encoding nor a surrogate.
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+fn three(a:u8,b:u8,c:u8)->(r:Option<u32>)
+    requires 224<=a<=239
+    ensures r==if 128<=b<=191 && 128<=c<=191 && (a!=224 || b>=160) && (a!=237 || b<=159)
+        {Some((4096*(a-224)+64*(b-128)+(c-128)) as u32)} else {None::<u32>}
+{
+    if b<128||b>191||c<128||c>191 {return None;}
+    let v=(a-224) as u32*4096+(b-128) as u32*64+(c-128) as u32;
+    if v>=0x800&&(v<0xd800||v>0xdfff) {Some(v)} else {None}
+}
+
 #[inline(always)]
 fn tag(c:u8)->(b:u32)
     ensures b==match c {1=>0xb0000000u32,2=>0xd0000000u32,3=>0xb8000000u32,4=>0xd8000000u32,_=>0xc0000000u32},
@@ -218,6 +239,118 @@ unsafe fn decode(dst: *mut i32, src: *const u8, n: usize, word: &mut u32, utf: b
         }
     }
     i
+}
+/// Convert complete characters from the initial state on. Return the bytes read
+/// and the characters written, or only counted if the destination is null.
+/// The run ends before a zero byte, before anything that is not a complete and
+/// valid character within the bytes, and when room is used up; the caller
+/// passes that position to decode, which alone sets errors and states.
+///
+/// # Safety
+/// As decode for the bytes up to a zero byte or the bound; dst is null or has
+/// room for the given number of characters.
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+unsafe fn run(
+    dst: *mut i32,
+    src: *const u8,
+    bytes: usize,
+    room: usize,
+    utf: bool,
+) -> (usize, usize) {
+    let (mut used, mut made) = (0, 0);
+    let put = |at: usize, c: u32| {
+        if !dst.is_null() {
+            // SAFETY: at is below room.
+            unsafe { dst.add(at).write(c as i32) }
+        }
+    };
+    while used < bytes && made < room {
+        // SAFETY: no byte before this one is zero.
+        let p = unsafe { src.add(used) };
+        // SAFETY: as above.
+        let c = unsafe { p.read() };
+        if c == 0 {
+            break;
+        }
+        if c < 128 || !utf {
+            let mut plain = 1;
+            if bytes - used >= 16 && room - made >= 16 && p as usize % 4096 <= 4080 {
+                // SAFETY: the group starts at a readable byte and stays in its
+                // page. All of it is part of the string before it is written.
+                unsafe {
+                    plain = if utf {
+                        wide16::ascii(p)
+                    } else {
+                        wide16::text(p)
+                    };
+                    if plain == 16 {
+                        if !dst.is_null() {
+                            wide16::widen(dst.add(made), p);
+                        }
+                        used += 16;
+                        made += 16;
+                        continue;
+                    }
+                }
+            }
+            if plain >= 4 {
+                if !dst.is_null() {
+                    // SAFETY: both extents hold this many characters.
+                    unsafe { wide16::widen_part(dst.add(made), p, plain) }
+                }
+                used += plain;
+                made += plain;
+                continue;
+            }
+            for i in 0..plain {
+                // SAFETY: the leading bytes of the group are not zero.
+                put(made + i, unit(unsafe { p.add(i).read_volatile() }));
+            }
+            used += plain;
+            made += plain;
+            continue;
+        }
+        if bytes - used >= 3 && c >= 194 && c < 240 {
+            // SAFETY: a byte is only read if the one before it is not zero.
+            unsafe {
+                let b = p.add(1).read();
+                if c < 224 {
+                    let Some(v) = two(c, b) else { break };
+                    put(made, v);
+                    used += 2;
+                } else {
+                    if b < 128 {
+                        break;
+                    }
+                    let Some(v) = three(c, b, p.add(2).read()) else {
+                        break;
+                    };
+                    put(made, v);
+                    used += 3;
+                }
+            }
+            made += 1;
+            continue;
+        }
+        let mut q = start(c);
+        if q.left == 0 || bytes - used <= usize::from(q.left) {
+            break;
+        }
+        let mut at = 1;
+        while q.left != 0 {
+            // SAFETY: each earlier byte was accepted, so it was not zero.
+            match feed(q, unsafe { p.add(at).read() }) {
+                Some(next) => q = next,
+                None => return (used, made),
+            }
+            at += 1;
+        }
+        put(made, q.v);
+        used += at;
+        made += 1;
+    }
+    (used, made)
 }
 fn encode(c: u32, utf: bool) -> ([u8; 4], usize) {
     if !utf {
@@ -391,6 +524,34 @@ pub unsafe extern "C" fn mbsrtowcs(
     };
     let mut i = 0;
     while counting || i < n {
+        #[cfg(target_arch = "aarch64")]
+        if state == 0 {
+            // SAFETY: the C contract gives the string and room for n characters.
+            let (used, made) = unsafe {
+                if counting {
+                    run(d, p, usize::MAX, usize::MAX, utf)
+                } else {
+                    run(d.add(i), p, usize::MAX, n - i, utf)
+                }
+            };
+            // SAFETY: the bytes used are part of the string.
+            p = unsafe { p.add(used) };
+            i += made;
+            if !counting && i == n {
+                break;
+            }
+            // SAFETY: the run stopped inside the string. The state is initial.
+            if unsafe { p.read() } == 0 {
+                if !counting {
+                    // SAFETY: i < n, so there is room for the terminator.
+                    unsafe {
+                        d.add(i).write(0);
+                        src.write(null());
+                    }
+                }
+                return i;
+            }
+        }
         let mut c = 0;
         // decode stops on the first invalid (including embedded terminator
         // during a pending sequence); no read can cross the terminating NUL.
@@ -525,6 +686,24 @@ pub unsafe extern "C" fn mbsnrtowcs(
     let counting = d.is_null();
     let mut i = 0;
     while !p.is_null() && bytes != 0 && (counting || i < wide) {
+        #[cfg(target_arch = "aarch64")]
+        if unsafe { (*state).word } == 0 {
+            // SAFETY: the C contract gives the bytes and room for wide characters.
+            let (used, made) = unsafe {
+                if counting {
+                    run(d, p, bytes, usize::MAX, utf)
+                } else {
+                    run(d.add(i), p, bytes, wide - i, utf)
+                }
+            };
+            // SAFETY: the bytes used are part of the string.
+            p = unsafe { p.add(used) };
+            bytes -= used;
+            i += made;
+            if bytes == 0 || !counting && i == wide {
+                break;
+            }
+        }
         let mut c = 0;
         let r = unsafe { decode(&mut c, p, bytes, &mut (*state).word, utf) };
         match r {
@@ -639,6 +818,9 @@ fn category_valid(category:i32)->(r:bool)
 mod locale_ext;
 #[path = "locale_map.rs"]
 mod locale_map;
+#[cfg(target_arch = "aarch64")]
+#[path = "wide16_aarch64.rs"]
+mod wide16;
 
 // Private FILE adapter: stream-bound encoding is captured once, not derived
 // from the current thread locale on every subsequent call.

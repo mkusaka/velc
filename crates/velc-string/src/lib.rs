@@ -4,6 +4,9 @@
 use core::ffi::{c_char, c_int};
 use vstd::prelude::Ghost;
 
+#[cfg(target_arch = "aarch64")]
+#[path = "block_aarch64.rs"]
+mod block;
 #[path = "compatibility.rs"]
 mod compatibility;
 #[path = "errors.rs"]

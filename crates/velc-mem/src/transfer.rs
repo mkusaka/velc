@@ -1,5 +1,7 @@
 //! Directional copy: retain one logical memory image across both windows.
 //! This proves overlap handling and the frame outside the destination.
+#[cfg(target_arch = "aarch64")]
+use super::unlikely;
 use super::{platform, raw, Span};
 #[cfg(verus_keep_ghost)]
 use super::{supported, Image};
@@ -32,6 +34,12 @@ pub(super) fn window(k: usize) -> (w: usize)
     } else if k >= 8 { 8 } else if k >= 4 { 4 } else if k >= 2 { 2 } else { 1 }
 }
 
+/// Smallest disjoint copy that goes to the bulk loop of the machine.
+#[cfg(target_arch = "x86_64")]
+const BULK: usize = 2048;
+#[cfg(target_arch = "aarch64")]
+const BULK: usize = 129;
+
 /// Only the machine instruction contract is trusted. Verus checks width,
 /// offsets, direction, preservation and composition of the pair at each use.
 #[verifier::external_body]
@@ -47,10 +55,45 @@ unsafe fn pair(c: &mut Span, off: usize, k: usize, w: usize)
     unsafe { raw::copy_pair(c.dst.add(off), c.src.add(off), k, w) };
 }
 
+/// Copy up to 128 bytes with one pair of windows. Every width is a constant in
+/// its own branch, and the common widths need the fewest taken branches.
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+unsafe fn small(c: &mut Span)
+    requires old(c).n <= 128,
+    ensures
+        final(c).same(*old(c)),
+        final(c).mem@ == moved(old(c).mem@,old(c).d(),old(c).s(),0,old(c).n as int),
+{
+    let n = c.n;
+    // SAFETY: in each branch two windows of the width cover exactly n bytes.
+    unsafe {
+        if n >= 16 {
+            if n > 32 {
+                unlikely();
+                if n <= 64 { pair(c, 0, n, 32) } else { unlikely(); pair(c, 0, n, 64) }
+            } else {
+                pair(c, 0, n, 16)
+            }
+        } else {
+            unlikely();
+            if n == 0 {
+                proof { assert(c.mem@ =~= moved(old(c).mem@, c.d(), c.s(), 0, 0)); }
+                return;
+            }
+            if n >= 8 { pair(c, 0, n, 8) }
+            else if n >= 4 { pair(c, 0, n, 4) }
+            else if n >= 2 { pair(c, 0, n, 2) }
+            else { pair(c, 0, n, 1) }
+        }
+    }
+}
+
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn disjoint_rep(c: &mut Span)
     requires
+        old(c).n > 128,
         old(c).d() + old(c).n <= old(c).s() || old(c).s() + old(c).n <= old(c).d(),
     ensures
         final(c).same(*old(c)),
@@ -148,6 +191,10 @@ pub(super) unsafe fn move_bytes(c: &mut Span)
 {
     let n = c.n;
     if n <= 128 {
+        #[cfg(target_arch = "aarch64")]
+        // SAFETY: the bound is checked.
+        unsafe { small(c); }
+        #[cfg(not(target_arch = "aarch64"))]
         if n != 0 {
             // SAFETY: both endpoint windows are contained in the initial spans.
             unsafe { pair(c, 0, n, window(n)); }
@@ -163,7 +210,7 @@ pub(super) unsafe fn move_bytes(c: &mut Span)
     } else if d > s && d - s < n {
         // SAFETY: a right shift into the input must read from the end first.
         unsafe { backward(c); }
-    } else if n >= 2048 && (d >= s || s - d >= n) {
+    } else if n >= BULK && (d >= s || s - d >= n) {
         // SAFETY: direct address differences establish disjointness.
         unsafe { disjoint_rep(c); }
     } else {

@@ -1,6 +1,10 @@
 //! AArch64 machine accessors with the same contracts as raw.rs. Advanced SIMD
 //! is part of the Linux AArch64 base ABI, so level() has a single value and no
 //! feature probe is needed. Caller memory is never converted to references.
+//!
+//! Vector loads use LDR and never LDP of two Q registers. The pair form is ten
+//! times slower on some Apple cores, and no core loses by two single loads.
+//! STP of Q registers has no such cost.
 use core::arch::asm;
 
 /// The first and last width bytes cover the interval. All loads precede
@@ -35,17 +39,22 @@ pub(super) unsafe fn copy_pair(dst: *mut u8, src: *const u8, len: usize, width: 
         },
         // SAFETY: both 32-byte endpoint windows are in bounds.
         32 => unsafe {
-            asm!("ldp q0, q1, [{s}]", "ldp q2, q3, [{e}]",
-                 "stp q0, q1, [{d}]", "stp q2, q3, [{f}]",
+            asm!("ldp {a}, {b}, [{s}]", "ldp {c}, {g}, [{s}, #16]",
+                 "ldp {h}, {i}, [{e}]", "ldp {j}, {k}, [{e}, #16]",
+                 "stp {a}, {b}, [{d}]", "stp {c}, {g}, [{d}, #16]",
+                 "stp {h}, {i}, [{f}]", "stp {j}, {k}, [{f}, #16]",
                  s = in(reg) src, d = in(reg) dst,
                  e = in(reg) src.add(delta), f = in(reg) dst.add(delta),
-                 out("v0") _, out("v1") _, out("v2") _, out("v3") _,
+                 a = out(reg) _, b = out(reg) _, c = out(reg) _, g = out(reg) _,
+                 h = out(reg) _, i = out(reg) _, j = out(reg) _, k = out(reg) _,
                  options(nostack, preserves_flags))
         },
         // SAFETY: both 64-byte endpoint windows are in bounds.
         _ => unsafe {
-            asm!("ldp q0, q1, [{s}]", "ldp q2, q3, [{s}, #32]",
-                 "ldp q4, q5, [{e}]", "ldp q6, q7, [{e}, #32]",
+            asm!("ldr q0, [{s}]", "ldr q1, [{s}, #16]",
+                 "ldr q2, [{s}, #32]", "ldr q3, [{s}, #48]",
+                 "ldr q4, [{e}]", "ldr q5, [{e}, #16]",
+                 "ldr q6, [{e}, #32]", "ldr q7, [{e}, #48]",
                  "stp q0, q1, [{d}]", "stp q2, q3, [{d}, #32]",
                  "stp q4, q5, [{f}]", "stp q6, q7, [{f}, #32]",
                  s = in(reg) src, d = in(reg) dst,
@@ -57,25 +66,29 @@ pub(super) unsafe fn copy_pair(dst: *mut u8, src: *const u8, len: usize, width: 
     }
 }
 
-/// Bulk copy of disjoint ranges. An explicit loop cannot be recognized as a
-/// memcpy idiom and lowered to a call to the symbol being implemented.
+/// Bulk copy of disjoint ranges of at least 128 bytes. Stores are aligned after
+/// the first 16 bytes, and the last 64 bytes are copied by their own window.
 #[inline(always)]
 pub(super) unsafe fn copy_rep(dst: *mut u8, src: *const u8, n: usize) {
-    // SAFETY: verified disjoint windows cover n bytes each. Both residual
-    // loops test the remaining count before every access.
+    // SAFETY: verified disjoint windows cover n bytes each. The loop runs only
+    // while more than 64 bytes remain, and the final window ends at n.
     unsafe {
         asm!(
-            "subs {n}, {n}, #64", "b.lo 3f",
+            "ldr q0, [{s}]", "and {t}, {d}, #15", "sub {t}, {t}, #16", "str q0, [{d}]",
+            "sub {s}, {s}, {t}", "sub {d}, {d}, {t}", "add {n}, {n}, {t}",
+            "subs {n}, {n}, #64", "b.ls 3f",
             "2:",
-            "ldp q0, q1, [{s}], #32", "ldp q2, q3, [{s}], #32",
-            "stp q0, q1, [{d}], #32", "stp q2, q3, [{d}], #32",
-            "subs {n}, {n}, #64", "b.hs 2b",
-            "3:", "adds {n}, {n}, #64", "b.eq 5f",
-            "4:", "ldrb {b:w}, [{s}], #1", "strb {b:w}, [{d}], #1",
-            "subs {n}, {n}, #1", "b.ne 4b",
-            "5:",
+            "ldr q0, [{s}]", "ldr q1, [{s}, #16]", "ldr q2, [{s}, #32]", "ldr q3, [{s}, #48]",
+            "add {s}, {s}, #64",
+            "stp q0, q1, [{d}]", "stp q2, q3, [{d}, #32]",
+            "add {d}, {d}, #64",
+            "subs {n}, {n}, #64", "b.hi 2b",
+            "3:",
+            "ldr q0, [{e}]", "ldr q1, [{e}, #16]", "ldr q2, [{e}, #32]", "ldr q3, [{e}, #48]",
+            "stp q0, q1, [{f}]", "stp q2, q3, [{f}, #32]",
             s = inout(reg) src => _, d = inout(reg) dst => _, n = inout(reg) n => _,
-            b = out(reg) _, out("v0") _, out("v1") _, out("v2") _, out("v3") _,
+            e = in(reg) src.add(n - 64), f = in(reg) dst.add(n - 64), t = out(reg) _,
+            out("v0") _, out("v1") _, out("v2") _, out("v3") _,
             options(nostack)
         );
     }
@@ -84,37 +97,24 @@ pub(super) unsafe fn copy_rep(dst: *mut u8, src: *const u8, n: usize) {
 /// Write a repeated unsigned byte at the endpoints of a bounded interval.
 #[inline(always)]
 pub(super) unsafe fn set_pair(dst: *mut u8, len: usize, width: usize, value: u8) {
-    let delta = len - width;
-    let word = u64::from(value) * 0x0101_0101_0101_0101;
-    macro_rules! small {
-        ($store:literal, $r:literal) => {
-            // SAFETY: both stores are within the checked extent.
-            unsafe {
-                asm!(concat!($store, " {v:", $r, "}, [{d}]"),
-                     concat!($store, " {v:", $r, "}, [{d}, {t}]"),
-                     d = in(reg) dst, t = in(reg) delta, v = in(reg) word,
-                     options(nostack, preserves_flags))
-            }
-        };
-    }
-    macro_rules! wide {
+    macro_rules! windows {
         ($($line:literal),+) => {
             // SAFETY: both endpoint windows are in bounds; no alignment is assumed.
             unsafe {
-                asm!("dup v0.2d, {v}", $($line,)+
-                     d = in(reg) dst, e = in(reg) dst.add(delta), v = in(reg) word,
+                asm!("dup v0.16b, {v:w}", $($line,)+
+                     d = in(reg) dst, e = in(reg) dst.add(len - width), v = in(reg) u32::from(value),
                      out("v0") _, options(nostack, preserves_flags))
             }
         };
     }
     match width {
-        1 => small!("strb", "w"),
-        2 => small!("strh", "w"),
-        4 => small!("str", "w"),
-        8 => small!("str", "x"),
-        16 => wide!("str q0, [{d}]", "str q0, [{e}]"),
-        32 => wide!("stp q0, q0, [{d}]", "stp q0, q0, [{e}]"),
-        _ => wide!(
+        1 => windows!("str b0, [{d}]", "str b0, [{e}]"),
+        2 => windows!("str h0, [{d}]", "str h0, [{e}]"),
+        4 => windows!("str s0, [{d}]", "str s0, [{e}]"),
+        8 => windows!("str d0, [{d}]", "str d0, [{e}]"),
+        16 => windows!("str q0, [{d}]", "str q0, [{e}]"),
+        32 => windows!("stp q0, q0, [{d}]", "stp q0, q0, [{e}]"),
+        _ => windows!(
             "stp q0, q0, [{d}]",
             "stp q0, q0, [{d}, #32]",
             "stp q0, q0, [{e}]",
@@ -123,20 +123,56 @@ pub(super) unsafe fn set_pair(dst: *mut u8, len: usize, width: usize, value: u8)
     }
 }
 
-#[inline(always)]
-pub(super) unsafe fn set_rep(dst: *mut u8, n: usize, value: u8) {
-    // SAFETY: the verified caller covers the full n-byte destination.
+/// Zeroing by cache line has a high fixed cost on some machines.
+const ZERO_LINES: usize = 1 << 16;
+
+/// Clear at least 128 bytes with DC ZVA between two endpoint windows.
+#[cold]
+unsafe fn zero_lines(dst: *mut u8, n: usize) {
+    // SAFETY: the 64 bytes from dst and the last 64 bytes have their own
+    // stores. The loop clears whole aligned lines while more than 64 bytes
+    // remain, so no line reaches the end.
     unsafe {
         asm!(
-            "dup v0.16b, {v:w}",
-            "subs {n}, {n}, #64", "b.lo 3f",
-            "2:", "stp q0, q0, [{d}], #32", "stp q0, q0, [{d}], #32",
-            "subs {n}, {n}, #64", "b.hs 2b",
-            "3:", "adds {n}, {n}, #64", "b.eq 5f",
-            "4:", "strb {v:w}, [{d}], #1", "subs {n}, {n}, #1", "b.ne 4b",
-            "5:",
-            d = inout(reg) dst => _, n = inout(reg) n => _,
-            v = in(reg) u32::from(value), out("v0") _, options(nostack)
+            "movi v0.16b, #0", "stp q0, q0, [{d}]", "stp q0, q0, [{d}, #32]",
+            "and {t}, {d}, #63", "sub {t}, {t}, #64", "sub {d}, {d}, {t}", "add {n}, {n}, {t}",
+            "subs {n}, {n}, #64", "b.ls 3f",
+            "2:", "dc zva, {d}", "add {d}, {d}, #64", "subs {n}, {n}, #64", "b.hi 2b",
+            "3:", "stp q0, q0, [{f}]", "stp q0, q0, [{f}, #32]",
+            d = inout(reg) dst => _, n = inout(reg) n => _, f = in(reg) dst.add(n - 64),
+            t = out(reg) _, out("v0") _, options(nostack)
+        );
+    }
+}
+
+/// Fill at least 128 bytes with aligned stores between two endpoint windows.
+#[inline(always)]
+pub(super) unsafe fn set_rep(dst: *mut u8, n: usize, value: u8) {
+    if n >= ZERO_LINES && value == 0 {
+        core::hint::cold_path();
+        let id: u64;
+        // SAFETY: the register is readable in user mode.
+        unsafe {
+            asm!("mrs {0}, dczid_el0", out(reg) id, options(nomem, nostack, preserves_flags))
+        };
+        // Lines of 64 bytes, and the instruction is not prohibited.
+        if id & 31 == 4 {
+            // SAFETY: the same extent.
+            return unsafe { zero_lines(dst, n) };
+        }
+    }
+    // SAFETY: the verified caller covers the full n-byte destination. The loop
+    // runs only while more than 64 bytes remain, and the final window ends at n.
+    unsafe {
+        asm!(
+            "dup v0.16b, {v:w}", "and {t}, {d}, #15", "sub {t}, {t}, #16", "str q0, [{d}]",
+            "sub {d}, {d}, {t}", "add {n}, {n}, {t}",
+            "subs {n}, {n}, #64", "b.ls 3f",
+            "2:", "stp q0, q0, [{d}]", "stp q0, q0, [{d}, #32]", "add {d}, {d}, #64",
+            "subs {n}, {n}, #64", "b.hi 2b",
+            "3:", "stp q0, q0, [{f}]", "stp q0, q0, [{f}, #32]",
+            d = inout(reg) dst => _, n = inout(reg) n => _, f = in(reg) dst.add(n - 64),
+            t = out(reg) _, v = in(reg) u32::from(value), out("v0") _, options(nostack)
         );
     }
 }
@@ -215,8 +251,8 @@ pub(super) unsafe fn mismatch64(a: *const u8, b: *const u8, _isa: u8) -> u64 {
     // of 1,2,4,..,128; three pairwise additions pack them in address order.
     unsafe {
         asm!(
-            "ldp q0, q1, [{a}]", "ldp q2, q3, [{a}, #32]",
-            "ldp q4, q5, [{b}]", "ldp q6, q7, [{b}, #32]",
+            "ldr q0, [{a}]", "ldr q1, [{a}, #16]", "ldr q2, [{a}, #32]", "ldr q3, [{a}, #48]",
+            "ldr q4, [{b}]", "ldr q5, [{b}, #16]", "ldr q6, [{b}, #32]", "ldr q7, [{b}, #48]",
             "cmeq v0.16b, v0.16b, v4.16b", "cmeq v1.16b, v1.16b, v5.16b",
             "cmeq v2.16b, v2.16b, v6.16b", "cmeq v3.16b, v3.16b, v7.16b",
             "dup v4.2d, {bits}",
@@ -242,16 +278,16 @@ pub(super) unsafe fn equal128(a: *const u8, b: *const u8, _isa: u8) -> bool {
     // SAFETY: both 128-byte windows are readable.
     unsafe {
         asm!(
-            "ldp q0, q1, [{a}]", "ldp q2, q3, [{a}, #32]",
-            "ldp q4, q5, [{b}]", "ldp q6, q7, [{b}, #32]",
+            "ldr q0, [{a}]", "ldr q1, [{a}, #16]", "ldr q2, [{a}, #32]", "ldr q3, [{a}, #48]",
+            "ldr q4, [{b}]", "ldr q5, [{b}, #16]", "ldr q6, [{b}, #32]", "ldr q7, [{b}, #48]",
             "eor v0.16b, v0.16b, v4.16b", "eor v1.16b, v1.16b, v5.16b",
             "eor v2.16b, v2.16b, v6.16b", "eor v3.16b, v3.16b, v7.16b",
             "orr v0.16b, v0.16b, v1.16b", "orr v2.16b, v2.16b, v3.16b",
             "orr v0.16b, v0.16b, v2.16b",
-            "ldp q1, q2, [{a}, #64]", "ldp q3, q4, [{b}, #64]",
+            "ldr q1, [{a}, #64]", "ldr q2, [{a}, #80]", "ldr q3, [{b}, #64]", "ldr q4, [{b}, #80]",
             "eor v1.16b, v1.16b, v3.16b", "eor v2.16b, v2.16b, v4.16b",
             "orr v0.16b, v0.16b, v1.16b", "orr v0.16b, v0.16b, v2.16b",
-            "ldp q1, q2, [{a}, #96]", "ldp q3, q4, [{b}, #96]",
+            "ldr q1, [{a}, #96]", "ldr q2, [{a}, #112]", "ldr q3, [{b}, #96]", "ldr q4, [{b}, #112]",
             "eor v1.16b, v1.16b, v3.16b", "eor v2.16b, v2.16b, v4.16b",
             "orr v0.16b, v0.16b, v1.16b", "orr v0.16b, v0.16b, v2.16b",
             "umaxp v0.4s, v0.4s, v0.4s", "fmov {r}, d0",
@@ -262,4 +298,23 @@ pub(super) unsafe fn equal128(a: *const u8, b: *const u8, _isa: u8) -> bool {
         );
     }
     different == 0
+}
+
+/// Load 16 bytes and return four mask bits per byte,
+/// set where the byte equals key, with the first byte in the lowest bits.
+///
+/// The caller owns all of them, or passes an aligned block: that lies in one
+/// page. If any byte of it is readable the load
+/// cannot fault, whatever the other bytes belong to.
+#[inline(always)]
+pub(super) unsafe fn equal_mask16(block: *const u8, key: u8) -> u64 {
+    let mask: u64;
+    // SAFETY: the caller has checked the extent, or alignment and one readable byte.
+    unsafe {
+        asm!("dup v1.16b, {k:w}", "ldr q0, [{p}]", "cmeq v0.16b, v0.16b, v1.16b",
+             "shrn v0.8b, v0.8h, #4", "fmov {m}, d0",
+             p = in(reg) block, k = in(reg) u32::from(key), m = lateout(reg) mask,
+             out("v0") _, out("v1") _, options(nostack, readonly, preserves_flags));
+    }
+    mask
 }

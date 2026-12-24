@@ -51,6 +51,202 @@ pub(super) unsafe fn observe(s: *const u8, i: usize, Ghost(view): Ghost<Seq<u8>>
     unsafe { super::byte(s.add(i)) }
 }
 
+// A skip passes over the leading bytes that a verified loop would pass over
+// one at a time. It claims nothing about the byte at its result: the loop
+// observes that byte itself and decides. Skipping nothing is always correct, and
+// is what the targets without an implementation do.
+
+#[cfg(not(target_arch = "aarch64"))]
+#[inline(always)]
+pub(super) unsafe fn skip_quiet<const KEYED: bool>(s: *const u8, from: usize, n: usize, c: u8,
+    Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
+    requires covers(view, n), KEYED || c == 0, from <= n, from <= view.len(),
+        nonnul_prefix(view, from as int), no_match(view, c, from as int)
+    ensures from <= r <= n, r <= view.len(), nonnul_prefix(view, r as int), no_match(view, c, r as int)
+{
+    let _ = (s, n, c);
+    from
+}
+
+#[cfg(not(target_arch = "aarch64"))]
+#[inline(always)]
+unsafe fn skip_equal(a: *const u8, b: *const u8, n: usize,
+    Ghost(av): Ghost<Seq<u8>>, Ghost(bv): Ghost<Seq<u8>>) -> (r: usize)
+    requires covers(av, n), covers(bv, n)
+    ensures r <= n, r <= av.len(), r <= bv.len(), same_prefix(av, bv, r as int, false),
+        nonnul_prefix(av, r as int), nonnul_prefix(bv, r as int)
+{
+    let _ = (a, b, n);
+    0
+}
+
+/// Bytes of a 16-byte aligned block from an address to the end of the block.
+#[cfg(target_arch = "aarch64")]
+pub(super) open spec fn room(address: int) -> int { 16 - address % 16 }
+
+/// The bytes from one index up to another are neither zero nor c.
+#[cfg(target_arch = "aarch64")]
+pub(super) open spec fn quiet(view: Seq<u8>, c: u8, from: int, to: int) -> bool {
+    forall |k: int| from <= k < to ==> #[trigger] view[k] != 0 && view[k] != c
+}
+
+/// Observe the rest of the aligned block that holds byte i.
+///
+/// Trusted: the mask gives the earliest zero or c, so the result stays within
+/// the view: covers() puts a zero in it unless n does. The bytes of the block
+/// outside the view are loaded but do not influence the result; they are in
+/// the same page as the readable byte i.
+#[cfg(target_arch = "aarch64")]
+#[verifier::external_body]
+#[inline(always)]
+pub(super) unsafe fn quiet_in_block<const KEYED: bool>(s: *const u8, i: usize, n: usize, c: u8,
+    Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
+    requires i < n, i < view.len(), covers(view, n), nonnul_prefix(view, i as int), KEYED || c == 0
+    ensures r <= room((s as usize).wrapping_add(i) as int), i + r <= n, i + r <= view.len(), quiet(view, c, i as int, i + r)
+{
+    let at = s.wrapping_add(i);
+    let left = at as usize % 16;
+    let block = at.wrapping_sub(left);
+    // SAFETY: the aligned block holds the readable byte i.
+    let mask = unsafe {
+        if KEYED { super::block::zero_or_key_mask(block, c) } else { super::block::zero_mask(block) }
+    } >> (4 * left);
+    let r = if mask == 0 { 16 - left } else { (mask.trailing_zeros() / 4) as usize };
+    if r < n - i { r } else { n - i }
+}
+
+/// As quiet_in_block for a whole aligned block before the bound.
+#[cfg(target_arch = "aarch64")]
+#[verifier::external_body]
+#[inline(always)]
+pub(super) unsafe fn quiet16<const KEYED: bool>(s: *const u8, i: usize, _n: usize, c: u8,
+    Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
+    requires i + 16 <= _n, i < view.len(), covers(view, _n), nonnul_prefix(view, i as int), KEYED || c == 0,
+        (s as usize).wrapping_add(i) % 16 == 0
+    ensures r <= 16, i + r <= view.len(), quiet(view, c, i as int, i + r)
+{
+    let block = s.wrapping_add(i);
+    // SAFETY: the aligned block holds the readable byte i.
+    let mask = unsafe {
+        if KEYED { super::block::zero_or_key_mask(block, c) } else { super::block::zero_mask(block) }
+    };
+    if mask == 0 { 16 } else { (mask.trailing_zeros() / 4) as usize }
+}
+
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+pub(super) unsafe fn skip_quiet<const KEYED: bool>(s: *const u8, from: usize, n: usize, c: u8,
+    Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
+    requires covers(view, n), KEYED || c == 0, from <= n, from <= view.len(),
+        nonnul_prefix(view, from as int), no_match(view, c, from as int)
+    ensures from <= r <= n, r <= view.len(), nonnul_prefix(view, r as int), no_match(view, c, r as int)
+{
+    if from == n { return n; }
+    proof { within(view, n, from); }
+    let whole = 16 - (s as usize).wrapping_add(from) % 16;
+    // SAFETY: byte from is in the view.
+    let first = unsafe { quiet_in_block::<KEYED>(s, from, n, c, Ghost(view)) };
+    if first < whole { return from + first; }
+    let mut i = from + whole;
+    while n - i >= 16
+        invariant from <= i <= n, i <= view.len(), covers(view, n), KEYED || c == 0,
+            quiet(view, c, 0, i as int), (s as usize).wrapping_add(i) % 16 == 0,
+        decreases n - i
+    {
+        proof {
+            assert(nonnul_prefix(view, i as int));
+            within(view, n, i);
+        }
+        // SAFETY: byte i is in the view and starts an aligned block.
+        let r = unsafe { quiet16::<KEYED>(s, i, n, c, Ghost(view)) };
+        proof { assert(quiet(view, c, 0, i + r)); }
+        if r < 16 { return i + r; }
+        // A constant step keeps the loaded mask out of the next address.
+        i += 16;
+    }
+    if i < n {
+        proof {
+            assert(nonnul_prefix(view, i as int));
+            within(view, n, i);
+        }
+        // SAFETY: byte i is in the view.
+        let r = unsafe { quiet_in_block::<KEYED>(s, i, n, c, Ghost(view)) };
+        proof { assert(quiet(view, c, 0, i + r)); }
+        i += r;
+    }
+    i
+}
+
+/// A load of 16 bytes at the address stays in the page of its first byte.
+#[cfg(target_arch = "aarch64")]
+pub(super) open spec fn in_page(address: usize) -> bool { address % 4096 <= 4080 }
+
+/// Observe 16 bytes of both strings, which need not be aligned.
+///
+/// Trusted as quiet_in_block; the page condition replaces the alignment.
+#[cfg(target_arch = "aarch64")]
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn equal16(a: *const u8, b: *const u8, i: usize, _n: usize,
+    Ghost(av): Ghost<Seq<u8>>, Ghost(bv): Ghost<Seq<u8>>) -> (r: usize)
+    requires i + 16 <= _n, i < av.len(), i < bv.len(), covers(av, _n), covers(bv, _n),
+        nonnul_prefix(av, i as int), nonnul_prefix(bv, i as int),
+        in_page((a as usize).wrapping_add(i)), in_page((b as usize).wrapping_add(i)),
+    ensures r <= 16, i + r <= av.len(), i + r <= bv.len(),
+        forall |k: int| i <= k < i + r ==> #[trigger] av[k] == #[trigger] bv[k] && av[k] != 0
+{
+    // SAFETY: each group starts at a readable byte and stays in its page.
+    let mask = unsafe { super::block::stop_mask(a.wrapping_add(i), b.wrapping_add(i)) };
+    if mask == 0 { 16 } else { (mask.trailing_zeros() / 4) as usize }
+}
+
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+unsafe fn skip_equal(a: *const u8, b: *const u8, n: usize,
+    Ghost(av): Ghost<Seq<u8>>, Ghost(bv): Ghost<Seq<u8>>) -> (r: usize)
+    requires covers(av, n), covers(bv, n)
+    ensures r <= n, r <= av.len(), r <= bv.len(), same_prefix(av, bv, r as int, false),
+        nonnul_prefix(av, r as int), nonnul_prefix(bv, r as int)
+{
+    let mut i = 0usize;
+    while n - i >= 16
+        invariant i <= n, i <= av.len(), i <= bv.len(), covers(av, n), covers(bv, n),
+            same_prefix(av, bv, i as int, false),
+            nonnul_prefix(av, i as int), nonnul_prefix(bv, i as int),
+        decreases n - i
+    {
+        proof {
+            within(av, n, i);
+            within(bv, n, i);
+        }
+        if (a as usize).wrapping_add(i) % 4096 <= 4080 && (b as usize).wrapping_add(i) % 4096 <= 4080 {
+            // SAFETY: byte i is in both views and both groups stay in a page.
+            let r = unsafe { equal16(a, b, i, n, Ghost(av), Ghost(bv)) };
+            proof {
+                assert forall |k: int| 0 <= k < i + r implies #[trigger] av[k] != 0 by {
+                    if k >= i { assert(av[k] == bv[k]); }
+                }
+                assert forall |k: int| 0 <= k < i + r implies #[trigger] bv[k] != 0 by {
+                    if k >= i { assert(av[k] == bv[k]); }
+                }
+                assert(same_prefix(av, bv, i + r, false));
+            }
+            if r < 16 { return i + r; }
+            i += 16;
+        } else {
+            // SAFETY: byte i is in both views.
+            let (p, q) = unsafe { (observe(a, i, Ghost(av)), observe(b, i, Ghost(bv))) };
+            if p != q || p == 0 { return i; }
+            proof {
+                assert(nonnul_prefix(av, i + 1));
+                assert(nonnul_prefix(bv, i + 1));
+                assert(same_prefix(av, bv, i + 1, false));
+            }
+            i += 1;
+        }
+    }
+    i
+}
 
 #[inline(always)]
 unsafe fn probe<const WIDTH: usize>(s: *const u8, _n: usize, base: usize,
@@ -81,8 +277,9 @@ pub(super) unsafe fn length<const WIDTH: usize, const FIRST: bool>(s: *const u8,
     ensures r <= n, r <= view.len(), nonnul_prefix(view, r as int),
             r < n ==> r < view.len() && view[r as int] == 0
 {
-    let mut i = 0usize;
-    if FIRST {
+    // SAFETY: the same readable view.
+    let mut i = unsafe { skip_quiet::<false>(s, 0, n, 0, Ghost(view)) };
+    if FIRST && i == 0 {
         if n == 0 { return 0; }
         proof { within(view, n, 0); }
         if unsafe { observe(s, 0, Ghost(view)) } == 0 { return 0; }
@@ -127,7 +324,30 @@ pub(super) unsafe fn compare(a: *const u8, b: *const u8, n: usize, ignore_case: 
     requires covers(av, n), covers(bv, n)
     ensures exact_compare(av, bv, n, r, ignore_case)
 {
-    let mut i = 0usize;
+    // An early difference is common, and cheaper to see than a group.
+    #[cfg(target_arch = "aarch64")]
+    if n != 0 {
+        proof {
+            within(av, n, 0);
+            within(bv, n, 0);
+        }
+        // SAFETY: both views have a first byte.
+        let p = folded(unsafe { observe(a, 0, Ghost(av)) }, ignore_case);
+        let q = folded(unsafe { observe(b, 0, Ghost(bv)) }, ignore_case);
+        if p != q {
+            let diff = p as i32 - q as i32;
+            proof { assert(exact_compare(av, bv, n, diff, ignore_case)); }
+            return diff;
+        }
+        if p == 0 {
+            proof { assert(exact_compare(av, bv, n, 0, ignore_case)); }
+            return 0;
+        }
+        crate::memory::unlikely();
+    }
+    // SAFETY: the same readable views.
+    let mut i = unsafe { skip_equal(a, b, n, Ghost(av), Ghost(bv)) };
+    proof { assert(same_prefix(av, bv, i as int, ignore_case)); }
     while i < n
         invariant i <= n, i <= av.len(), i <= bv.len(), covers(av, n), covers(bv, n),
                   same_prefix(av, bv, i as int, ignore_case),
@@ -182,7 +402,8 @@ pub(super) unsafe fn find_first(s: *const u8, c: u8, use_end: bool,
     requires terminated(view)
     ensures first_match(view, c, use_end, found)
 {
-    let mut i = 0usize;
+    // SAFETY: the same readable view.
+    let mut i = unsafe { skip_quiet::<true>(s, 0, usize::MAX, c, Ghost(view)) };
     loop
         invariant i <= view.len(), terminated(view),
                   nonnul_prefix(view, i as int), no_match(view, c, i as int)
@@ -217,6 +438,61 @@ pub(super) open spec fn last_match(view: Seq<u8>, c: u8, found: Option<usize>) -
         nonnul_prefix(view, end) && final_before(view, c, end + 1, found)
 }
 
+/// Trusted: 16 bytes inside the string are loaded, and the mask is zero
+/// exactly if none of them is c.
+#[cfg(target_arch = "aarch64")]
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn group_lacks(s: *const u8, i: usize, c: u8, Ghost(view): Ghost<Seq<u8>>) -> (r: bool)
+    requires i + 16 <= view.len()
+    ensures r ==> forall |k: int| i <= k < i + 16 ==> #[trigger] view[k] != c
+{
+    // SAFETY: the bytes belong to the string.
+    unsafe { crate::memory::group_lacks(s.add(i), c) }
+}
+
+/// Find the end first. The search from there stops at the wanted byte.
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+pub(super) unsafe fn find_last(s: *const u8, c: u8, Ghost(view): Ghost<Seq<u8>>)
+    -> (found: Option<usize>)
+    requires terminated(view)
+    ensures last_match(view, c, found)
+{
+    // SAFETY: the same readable view.
+    let end = unsafe { length::<4, false>(s, usize::MAX, Ghost(view)) };
+    proof {
+        assert(end <= view.len() <= isize::MAX);
+        assert(view[end as int] == 0 && nonnul_prefix(view, end as int));
+    }
+    let mut i = end + 1;
+    while i >= 16
+        invariant i <= end + 1, end < view.len(),
+            forall |k: int| i <= k < end + 1 ==> #[trigger] view[k] != c,
+        decreases i
+    {
+        // SAFETY: 16 bytes of the string remain before i.
+        if !unsafe { group_lacks(s, i - 16, c, Ghost(view)) } { break; }
+        i -= 16;
+    }
+    while i > 0
+        invariant i <= end + 1, end < view.len(), view.len() <= isize::MAX,
+            view[end as int] == 0, nonnul_prefix(view, end as int),
+            forall |k: int| i <= k < end + 1 ==> #[trigger] view[k] != c,
+        decreases i
+    {
+        i -= 1;
+        // SAFETY: i is an index up to the terminator.
+        if unsafe { observe(s, i, Ghost(view)) } == c {
+            proof { assert(final_before(view, c, end + 1, Some(i))); }
+            return Some(i);
+        }
+    }
+    proof { assert(final_before(view, c, end + 1, None)); }
+    None
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[inline(always)]
 pub(super) unsafe fn find_last(s: *const u8, c: u8, Ghost(view): Ghost<Seq<u8>>)
     -> (found: Option<usize>)
@@ -245,6 +521,78 @@ pub(super) unsafe fn find_last(s: *const u8, c: u8, Ghost(view): Ghost<Seq<u8>>)
 }
 
 
+/// A set of bytes. One indexed word needs no branch to select it.
+#[cfg(target_arch = "aarch64")]
+struct Bits {
+    words: [u64; 4],
+}
+
+#[cfg(target_arch = "aarch64")]
+impl Bits {
+    spec fn has(&self, byte: u8) -> bool {
+        self.words[(byte >> 6u8) as int] & (1u64 << ((byte & 63u8) as u32)) != 0
+    }
+
+    #[inline(always)]
+    fn new() -> (r: Self)
+        ensures forall |q: u8| !#[trigger] r.has(q)
+    {
+        let r = Bits { words: [0; 4] };
+        proof {
+            assert forall |q: u8| !#[trigger] r.has(q) by {
+                let p = (q & 63u8) as u32;
+                assert(q >> 6u8 < 4u8) by (bit_vector);
+                assert(0u64 & (1u64 << p) == 0) by (bit_vector);
+            }
+        }
+        r
+    }
+
+    #[inline(always)]
+    fn test(&self, byte: u8) -> (yes: bool)
+        ensures yes == self.has(byte)
+    {
+        proof {
+            assert(byte >> 6u8 < 4u8) by (bit_vector);
+            assert((byte & 63u8) <= 63) by (bit_vector);
+        }
+        self.words[(byte >> 6) as usize] & (1u64 << ((byte & 63) as u32)) != 0
+    }
+
+    #[inline(always)]
+    fn record(&mut self, byte: u8)
+        ensures forall |q: u8| #[trigger] final(self).has(q) == (q == byte || old(self).has(q))
+    {
+        let ghost prev = *self;
+        let shift = (byte & 63u8) as u32;
+        proof {
+            assert(byte >> 6u8 < 4u8) by (bit_vector);
+            assert((byte & 63u8) <= 63) by (bit_vector);
+        }
+        let i = (byte >> 6) as usize;
+        let word = self.words[i] | (1u64 << shift);
+        self.words[i] = word;
+        proof {
+            assert forall |q: u8| #[trigger] self.has(q) == (q == byte || prev.has(q)) by {
+                let x = prev.words[(q >> 6u8) as int];
+                let r = (q & 63u8) as u32;
+                assert(q >> 6u8 < 4u8) by (bit_vector);
+                assert((q & 63u8) <= 63) by (bit_vector);
+                assert((q >> 6u8 == byte >> 6u8 && q & 63u8 == byte & 63u8) == (q == byte)) by (bit_vector);
+                if q >> 6u8 == byte >> 6u8 {
+                    assert(self.words[(q >> 6u8) as int] == (x | (1u64 << shift)));
+                    assert((x | (1u64 << shift)) & (1u64 << r) != 0 ==
+                        (shift == r || x & (1u64 << r) != 0)) by (bit_vector)
+                        requires shift < 64, r < 64;
+                } else {
+                    assert(self.words[(q >> 6u8) as int] == x);
+                }
+            }
+        }
+    }
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 struct Bits {
     a: u64,
     b: u64,
@@ -252,7 +600,22 @@ struct Bits {
     d: u64,
 }
 
+#[cfg(not(target_arch = "aarch64"))]
 impl Bits {
+    #[inline(always)]
+    fn new() -> (r: Self)
+        ensures forall |q: u8| !#[trigger] r.has(q)
+    {
+        let r = Bits { a: 0, b: 0, c: 0, d: 0 };
+        proof {
+            assert forall |q: u8| !#[trigger] r.has(q) by {
+                let p = (q & 63u8) as u32;
+                assert(0u64 & (1u64 << p) == 0) by (bit_vector);
+            }
+        }
+        r
+    }
+
     spec fn value(&self, byte: u8) -> u64 {
         if byte < 64 { self.a } else if byte < 128 { self.b }
         else if byte < 192 { self.c } else { self.d }
@@ -328,19 +691,46 @@ pub(super) open spec fn span_result(s: Seq<u8>, set: Seq<u8>, accept: bool, r: u
       (s[r as int] == 0 || includes(set, end, s[r as int]) != accept)
 }
 
+#[cfg(not(target_arch = "aarch64"))]
+#[inline(always)]
+unsafe fn skip_set(s: *const u8, set: *const u8, count: usize, accept: bool,
+    Ghost(view): Ghost<Seq<u8>>, Ghost(values): Ghost<Seq<u8>>) -> (r: usize)
+    requires terminated(view), set_end(values, count as int)
+    ensures r <= view.len(), nonnul_prefix(view, r as int),
+        forall |k: int| 0 <= k < r ==> #[trigger] includes(values, count as int, view[k]) == accept
+{
+    let _ = (s, set, count, accept);
+    0
+}
+
+/// A search for a single byte needs no set.
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+unsafe fn skip_set(s: *const u8, set: *const u8, count: usize, accept: bool,
+    Ghost(view): Ghost<Seq<u8>>, Ghost(values): Ghost<Seq<u8>>) -> (r: usize)
+    requires terminated(view), set_end(values, count as int)
+    ensures r <= view.len(), nonnul_prefix(view, r as int),
+        forall |k: int| 0 <= k < r ==> #[trigger] includes(values, count as int, view[k]) == accept
+{
+    if accept || count != 1 { return 0; }
+    // SAFETY: both views have a first byte.
+    unsafe {
+        let c = observe(set, 0, Ghost(values));
+        let r = skip_quiet::<true>(s, 0, usize::MAX, c, Ghost(view));
+        proof { assert(view.len() <= isize::MAX); }
+        r
+    }
+}
+
 #[inline(always)]
 pub(super) unsafe fn scan_set(s: *const u8, set: *const u8, accept: bool,
     Ghost(view): Ghost<Seq<u8>>, Ghost(values): Ghost<Seq<u8>>) -> (r: usize)
     requires terminated(view), terminated(values)
     ensures span_result(view, values, accept, r)
 {
-    let mut bits = Bits { a: 0, b: 0, c: 0, d: 0 };
+    let mut bits = Bits::new();
     let mut j = 0usize;
     proof {
-        assert forall |q: u8| !#[trigger] bits.has(q) by {
-            let p = (q & 63u8) as u32;
-            assert(0u64 & (1u64 << p) == 0) by (bit_vector);
-        }
         assert forall |q: u8| !#[trigger] includes(values, 0, q) by {}
     }
     loop
@@ -375,7 +765,8 @@ pub(super) unsafe fn scan_set(s: *const u8, set: *const u8, accept: bool,
         j += 1;
     }
 
-    let mut i = 0usize;
+    // SAFETY: the same readable views.
+    let mut i = unsafe { skip_set(s, set, j, accept, Ghost(view), Ghost(values)) };
     loop
         invariant i <= view.len(), terminated(view), nonnul_prefix(view, i as int),
             set_end(values, j as int),

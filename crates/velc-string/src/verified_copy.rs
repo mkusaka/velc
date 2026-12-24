@@ -77,9 +77,15 @@ unsafe fn put_zeros(d: &mut Destination, from: usize, end: usize)
             );
             #[cfg(target_arch = "aarch64")]
             core::arch::asm!(
-                "2:", "strb wzr, [{d}], #1", "subs {n}, {n}, #1", "b.ne 2b",
+                "cmp {n}, #16", "b.lo 4f",
+                "movi v0.16b, #0", "add {e}, {d}, {n}", "sub {e}, {e}, #16",
+                "2:", "str q0, [{d}], #16", "cmp {d}, {e}", "b.lo 2b",
+                "str q0, [{e}]", "b 5f",
+                "4:", "strb wzr, [{d}], #1", "subs {n}, {n}, #1", "b.ne 4b",
+                "5:",
                 d = inout(reg) start => _,
                 n = inout(reg) end-from => _,
+                e = out(reg) _, out("v0") _,
                 options(nostack)
             );
         }
@@ -103,6 +109,104 @@ pub(super) struct CopyResult {
     pub(super) image: Ghost<Image>,
 }
 
+#[cfg(not(target_arch = "aarch64"))]
+#[inline(always)]
+unsafe fn skip_copy(dst: &mut Destination, s: *const u8, n: usize,
+    Ghost(input): Ghost<Seq<u8>>) -> (r: usize)
+    requires accessible(input, old(dst).image@, n)
+    ensures r <= n, r <= input.len(), r <= old(dst).image@.len(), prefix(input, r as int),
+        final(dst).raw == old(dst).raw, final(dst).image@.len() == old(dst).image@.len(),
+        copied(input, old(dst).image@, final(dst).image@, r as int)
+{
+    let _ = (dst, s, n);
+    0
+}
+
+/// Observe 16 bytes of the source, which need not be aligned.
+///
+/// Trusted: the mask gives the earliest zero. The bytes after it are loaded
+/// but do not influence the result; they are in the page of the readable byte i.
+#[cfg(target_arch = "aarch64")]
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn text16(s: *const u8, i: usize, _n: usize, Ghost(bytes): Ghost<Seq<u8>>) -> (r: usize)
+    requires i + 16 <= _n, i < bytes.len(), prefix(bytes, i as int),
+        _n <= bytes.len() || exists |j: int| 0 <= j < bytes.len() && #[trigger] bytes[j] == 0,
+        super::verified_scan::in_page((s as usize).wrapping_add(i)),
+    ensures r <= 16, i + r <= bytes.len(), prefix(bytes, i + r), r < 16 ==> i + r < bytes.len() && bytes[i + r] == 0
+{
+    // SAFETY: the group starts at a readable byte and stays in its page.
+    let mask = unsafe { super::block::zero_mask(s.wrapping_add(i)) };
+    if mask == 0 { 16 } else { (mask.trailing_zeros() / 4) as usize }
+}
+
+/// Copy k bytes at index i. Trusted: the machine windows cover exactly them.
+#[cfg(target_arch = "aarch64")]
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn put16(d: &mut Destination, s: *const u8, i: usize, k: usize, Ghost(bytes): Ghost<Seq<u8>>)
+    requires 1 <= k <= 16, i + k <= bytes.len(), i + k <= old(d).image@.len()
+    ensures final(d).raw == old(d).raw, final(d).image@.len() == old(d).image@.len(),
+        forall |j: int| 0 <= j < final(d).image@.len() ==> #[trigger] final(d).image@[j] ==
+            if i <= j < i + k { Some(bytes[j]) } else { old(d).image@[j] }
+{
+    // SAFETY: both extents were checked, and the C contract makes them disjoint.
+    unsafe { super::block::copy16(d.raw.add(i), s.add(i), k) }
+}
+
+/// Copy the bytes before the terminator in groups. The verified loop of the
+/// caller goes on at the result, so it writes the terminator.
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+unsafe fn skip_copy(dst: &mut Destination, s: *const u8, n: usize,
+    Ghost(input): Ghost<Seq<u8>>) -> (r: usize)
+    requires accessible(input, old(dst).image@, n)
+    ensures r <= n, r <= input.len(), r <= old(dst).image@.len(), prefix(input, r as int),
+        final(dst).raw == old(dst).raw, final(dst).image@.len() == old(dst).image@.len(),
+        copied(input, old(dst).image@, final(dst).image@, r as int)
+{
+    let ghost original = dst.image@;
+    let mut i = 0usize;
+    while n - i >= 16
+        invariant
+            i <= n, i <= input.len(), i <= original.len(), original == old(dst).image@,
+            dst.image@.len() == original.len(), dst.raw == old(dst).raw,
+            prefix(input, i as int), accessible(input, original, n),
+            copied(input, original, dst.image@, i as int),
+        decreases n - i
+    {
+        proof { can_access(input, original, n, i); }
+        if (s as usize).wrapping_add(i) % 4096 <= 4080 {
+            // SAFETY: byte i is in the source and the group stays in a page.
+            let r = unsafe { text16(s, i, n, Ghost(input)) };
+            proof {
+                if i + r > original.len() {
+                    let j = choose |j: int| 0 <= j < input.len() && j < original.len() && #[trigger] input[j] == 0;
+                    assert(input[j] != 0);
+                }
+            }
+            if r < 16 {
+                if r != 0 {
+                    // SAFETY: r bytes before the terminator fit both extents.
+                    unsafe { put16(dst, s, i, r, Ghost(input)); }
+                }
+                return i + r;
+            }
+            // SAFETY: as above.
+            unsafe { put16(dst, s, i, 16, Ghost(input)); }
+            i += 16;
+        } else {
+            // SAFETY: byte i is in both extents.
+            let b = unsafe { observe(s, i, Ghost(input)) };
+            if b == 0 { return i; }
+            // SAFETY: as above.
+            unsafe { put(dst, i, b) };
+            i += 1;
+        }
+    }
+    i
+}
+
 #[inline(always)]
 pub(super) unsafe fn copy(d: *mut u8, s: *const u8, n: usize, zero_pad: bool,
     Ghost(input): Ghost<Seq<u8>>, Ghost(original): Ghost<Image>) -> (r: CopyResult)
@@ -117,7 +221,8 @@ pub(super) unsafe fn copy(d: *mut u8, s: *const u8, n: usize, zero_pad: bool,
             if r.end < n { r.end as int + 1 } else { r.end as int })
 {
     let mut dst = Destination { raw: d, image: Ghost(original) };
-    let mut i = 0usize;
+    // SAFETY: the same extents.
+    let mut i = unsafe { skip_copy(&mut dst, s, n, Ghost(input)) };
     while i < n
         invariant
             i <= n, i <= input.len(), i <= original.len(),
@@ -150,9 +255,9 @@ pub(super) unsafe fn copy(d: *mut u8, s: *const u8, n: usize, zero_pad: bool,
 
 // Composition proofs for libc adapters. Raw pointer/window association remains
 // a C caller contract; all subsequent logical offsets and write frames are proved.
-use super::verified_scan::length;
 #[cfg(verus_keep_ghost)]
 use super::verified_scan::{covers, terminated};
+use super::verified_scan::{length, skip_quiet};
 
 verus! {
 pub(super) open spec fn is_length(s: Seq<u8>, k: usize) -> bool {
@@ -285,7 +390,8 @@ unsafe fn finish_length(s: *const u8, start: usize, Ghost(src): Ghost<Seq<u8>>) 
     requires terminated(src), start <= src.len(), prefix(src, start as int)
     ensures is_length(src, r), start <= r
 {
-    let mut i = start;
+    // SAFETY: the same readable view.
+    let mut i = unsafe { skip_quiet::<false>(s, start, usize::MAX, 0, Ghost(src)) };
     loop
         invariant start <= i <= src.len(), terminated(src), prefix(src, i as int)
         decreases src.len() - i

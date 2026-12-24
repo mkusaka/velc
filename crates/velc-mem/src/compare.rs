@@ -121,10 +121,62 @@ unsafe fn difference(c: &Span, p: usize) -> (r: i32)
     diff
 }
 
+/// Compare two overlapping blocks of w bytes that cover the whole span.
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+unsafe fn compare_ends(c: &Span, w: usize) -> (r: i32)
+    requires w == 4 || w == 8, w <= c.n <= 2 * w,
+    ensures result(c, r),
+{
+    // SAFETY: both blocks fit, and an index below w is inside the span.
+    unsafe {
+        let i = block(c, 0, w);
+        proof { assert(prefix(c, i as int)); }
+        if i < w { return difference(c, i); }
+        let p = c.n - w;
+        let i = block(c, p, w);
+        proof { assert(prefix(c, p + i)); }
+        if i < w { return difference(c, p + i); }
+    }
+    0
+}
+
+/// Fewer than 16 bytes. No loop is needed from four bytes on.
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+unsafe fn compare_short(c: &Span) -> (r: i32)
+    requires c.n < 16,
+    ensures result(c, r),
+{
+    if c.n == 0 { return 0; }
+    // SAFETY: the sizes are checked in each branch.
+    unsafe {
+        if c.n >= 8 { return compare_ends(c, 8); }
+        if c.n >= 4 { return compare_ends(c, 4); }
+    }
+    let mut p = 0usize;
+    while p < c.n
+        invariant p <= c.n, prefix(c, p as int),
+        decreases c.n - p,
+    {
+        // SAFETY: byte p is inside both windows.
+        let i = unsafe { block(c, p, 1) };
+        proof { assert(prefix(c, p + i)); }
+        if i == 0 { return unsafe { difference(c, p) }; }
+        p += 1;
+    }
+    0
+}
+
 #[inline(always)]
 pub(super) unsafe fn compare_bytes(c: &Span) -> (r: i32)
     ensures result(c, r),
 {
+    #[cfg(target_arch = "aarch64")]
+    if c.n < 16 {
+        // SAFETY: the bound is checked.
+        return unsafe { compare_short(c) };
+    }
     let mut p = 0usize;
     if c.n >= 64 {
         let isa = platform();
@@ -196,6 +248,87 @@ pub(super) open spec fn absent(c: &Span, from: int, end: int, byte: u8) -> bool 
     forall |i:int| from <= i < end ==> #[trigger] hit(c, i, byte) == false
 }
 
+/// Skip bytes that are not the wanted one, without a claim about the byte at the
+/// result. The verified loop of the caller decides there. Zero skips nothing.
+#[cfg(not(target_arch = "aarch64"))]
+#[inline(always)]
+unsafe fn skip_absent(c: &Span, byte: u8) -> (r: usize)
+    ensures r <= c.n, absent(c, 0, r as int, byte),
+{
+    let _ = (c, byte);
+    0
+}
+
+/// Bytes of a 16-byte aligned block from an address to the end of the block.
+#[cfg(target_arch = "aarch64")]
+spec fn room(address: int) -> int { 16 - address % 16 }
+
+/// Observe the rest of the aligned block that holds p. The bytes of the block
+/// outside the span are loaded but do not influence the result.
+///
+/// Trusted: the mask of the machine gives the earliest equal byte, and an
+/// aligned block with one readable byte is readable, because it is in one page.
+#[cfg(target_arch = "aarch64")]
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn absent_in_block(c: &Span, p: usize, byte: u8) -> (r: usize)
+    requires p < c.n,
+    ensures r <= room(c.s() + p), p + r <= c.n, absent(c, p as int, p + r, byte),
+{
+    let left = (c.src as usize).wrapping_add(p) % 16;
+    // SAFETY: p is readable, so the block is. A wrapping offset is used since
+    // the block may start before the object.
+    let mask = unsafe { raw::equal_mask16(c.src.wrapping_add(p).wrapping_sub(left), byte) } >> (4 * left);
+    let r = if mask == 0 { 16 - left } else { (mask.trailing_zeros() / 4) as usize };
+    if r < c.n - p { r } else { c.n - p }
+}
+
+/// As absent_in_block for a whole block inside the span.
+#[cfg(target_arch = "aarch64")]
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn absent16(c: &Span, p: usize, byte: u8) -> (r: usize)
+    requires p + 16 <= c.n, (c.s() + p) % 16 == 0,
+    ensures r <= 16, absent(c, p as int, p + r, byte),
+{
+    // SAFETY: the block is aligned. Bytes after the first equal byte may be
+    // unreadable for the C caller, but they are in the same page as byte p.
+    let mask = unsafe { raw::equal_mask16(c.src.wrapping_add(p), byte) };
+    if mask == 0 { 16 } else { (mask.trailing_zeros() / 4) as usize }
+}
+
+/// The blocks are read in order and none after the first equal byte, so that a
+/// span that is only readable up to that byte is enough, as in C.
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+unsafe fn skip_absent(c: &Span, byte: u8) -> (r: usize)
+    ensures r <= c.n, absent(c, 0, r as int, byte),
+{
+    if c.n == 0 { return 0; }
+    let whole = 16 - (c.src as usize) % 16;
+    // SAFETY: the span has a first byte.
+    let mut p = unsafe { absent_in_block(c, 0, byte) };
+    if p < whole { return p; }
+    while c.n - p >= 16
+        invariant p <= c.n, (c.s() + p) % 16 == 0, absent(c, 0, p as int, byte),
+        decreases c.n - p,
+    {
+        // SAFETY: a whole aligned block remains and no byte before p is equal.
+        let r = unsafe { absent16(c, p, byte) };
+        proof { assert(absent(c, 0, p + r, byte)); }
+        if r < 16 { return p + r; }
+        // A constant step keeps the loaded mask out of the next address.
+        p += 16;
+    }
+    if p < c.n {
+        // SAFETY: at least one byte remains.
+        let r = unsafe { absent_in_block(c, p, byte) };
+        proof { assert(absent(c, 0, p + r, byte)); }
+        p += r;
+    }
+    p
+}
+
 /// Return the length only as a sentinel, never as a load address.
 /// On a hit no observation is made beyond the first matching byte.
 #[inline(always)]
@@ -203,7 +336,8 @@ pub(super) unsafe fn first_byte(c: &Span, byte: u8) -> (r: usize)
     ensures r <= c.n, absent(c, 0, r as int, byte),
             r < c.n ==> hit(c, r as int, byte)
 {
-    let mut i = 0usize;
+    // SAFETY: the same span; nothing after the first equal byte is needed.
+    let mut i = unsafe { skip_absent(c, byte) };
     while i < c.n
         invariant i <= c.n, absent(c, 0, i as int, byte),
         decreases c.n - i,
@@ -216,13 +350,54 @@ pub(super) unsafe fn first_byte(c: &Span, byte: u8) -> (r: usize)
     c.n
 }
 
+#[cfg(not(target_arch = "aarch64"))]
+#[inline(always)]
+unsafe fn skip_absent_back(c: &Span, byte: u8) -> (r: usize)
+    ensures r <= c.n, absent(c, r as int, c.n as int, byte),
+{
+    let _ = byte;
+    c.n
+}
+
+/// Trusted: 16 bytes inside the span are loaded, and the mask is zero exactly
+/// if none of them is equal.
+#[cfg(target_arch = "aarch64")]
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn group_absent(c: &Span, p: usize, byte: u8) -> (r: bool)
+    requires p + 16 <= c.n,
+    ensures r ==> absent(c, p as int, p + 16, byte),
+{
+    // SAFETY: the whole span is readable for the functions that scan it backward.
+    unsafe { raw::equal_mask16(c.src.add(p), byte) == 0 }
+}
+
+/// As skip_absent from the end, without a claim about the byte before the result.
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+unsafe fn skip_absent_back(c: &Span, byte: u8) -> (r: usize)
+    ensures r <= c.n, absent(c, r as int, c.n as int, byte),
+{
+    let mut i = c.n;
+    while i >= 16
+        invariant i <= c.n, absent(c, i as int, c.n as int, byte),
+        decreases i,
+    {
+        // SAFETY: 16 bytes remain before i.
+        if !unsafe { group_absent(c, i - 16, byte) } { return i; }
+        i -= 16;
+    }
+    i
+}
+
 #[inline(always)]
 pub(super) unsafe fn last_byte(c: &Span, byte: u8) -> (r: usize)
     ensures r <= c.n,
         r == c.n ==> absent(c, 0, c.n as int, byte),
         r < c.n ==> hit(c, r as int, byte) && absent(c, r + 1, c.n as int, byte),
 {
-    let mut i = c.n;
+    // SAFETY: the same span.
+    let mut i = unsafe { skip_absent_back(c, byte) };
     while i > 0
         invariant i <= c.n, absent(c, i as int, c.n as int, byte),
         decreases i,

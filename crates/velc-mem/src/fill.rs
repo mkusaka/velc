@@ -1,4 +1,6 @@
 //! Fill with full frame and initialization semantics.
+#[cfg(target_arch = "aarch64")]
+use super::unlikely;
 use super::{raw, transfer::window, Span};
 #[cfg(verus_keep_ghost)]
 use super::{transfer::allowed, Cell, Image};
@@ -23,9 +25,16 @@ unsafe fn pair(c: &mut Span, off: usize, k: usize, w: usize, b: u8)
     unsafe { raw::set_pair(c.dst.add(off), k, w, b) }
 }
 
+/// Smallest fill that goes to the bulk loop of the machine.
+#[cfg(target_arch = "x86_64")]
+const BULK: usize = 2048;
+#[cfg(target_arch = "aarch64")]
+const BULK: usize = 129;
+
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn fill_rep(c: &mut Span, b: u8)
+    requires old(c).n > 128,
     ensures
         final(c).same(*old(c)),
         final(c).mem@ == painted(old(c).mem@, old(c).d(), 0, old(c).n as int, b),
@@ -34,14 +43,49 @@ unsafe fn fill_rep(c: &mut Span, b: u8)
     unsafe { raw::set_rep(c.dst, c.n, b) }
 }
 
+/// Fill up to 128 bytes with one pair of windows of a constant width.
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+unsafe fn small(c: &mut Span, b: u8)
+    requires old(c).n <= 128,
+    ensures
+        final(c).same(*old(c)),
+        final(c).mem@ == painted(old(c).mem@, old(c).d(), 0, old(c).n as int, b),
+{
+    let n = c.n;
+    if n == 0 {
+        unlikely();
+        proof { assert(c.mem@ =~= painted(old(c).mem@, c.d(), 0, 0, b)); }
+        return;
+    }
+    // SAFETY: in each branch two windows of the width cover exactly n bytes.
+    unsafe {
+        if n >= 16 {
+            unlikely();
+            if n <= 32 { unlikely(); pair(c, 0, n, 16, b) }
+            else if n <= 64 { pair(c, 0, n, 32, b) }
+            else { unlikely(); pair(c, 0, n, 64, b) }
+        } else if n >= 4 {
+            if n >= 8 { pair(c, 0, n, 8, b) } else { unlikely(); pair(c, 0, n, 4, b) }
+        } else if n >= 2 { pair(c, 0, n, 2, b) }
+        else { pair(c, 0, n, 1, b) }
+    }
+}
+
 #[inline(always)]
 pub(super) unsafe fn set_bytes(c: &mut Span, b: u8)
     ensures
         final(c).same(*old(c)),
         final(c).mem@ == painted(old(c).mem@, old(c).d(), 0, old(c).n as int, b),
 {
-    if c.n >= 2048 {
-        // SAFETY: single instruction covers the original destination.
+    #[cfg(target_arch = "aarch64")]
+    if c.n <= 128 {
+        // SAFETY: the bound is checked.
+        unsafe { small(c, b); }
+        return;
+    }
+    if c.n >= BULK {
+        // SAFETY: the bulk loop covers the original destination.
         unsafe { fill_rep(c, b); }
         return;
     }
