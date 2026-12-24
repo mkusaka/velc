@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Verify components natively for Linux AArch64 with the pinned Verus.
+
+The proofs are checked against the AArch64 configuration of each source, and
+the object Verus compiles must equal the official rustc object byte for byte.
+This does not reuse any x86_64 result. A component that is not built, not
+verified or not reproducible is reported under its own category.
+"""
+import argparse
+import concurrent.futures as futures
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import time
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import build  # noqa: E402
+
+PIN = "c2ee7483d80a0141c54b29955b53c1b4f8774bf6"
+
+
+def check(item, out, verus):
+    unit, source, crate, edition = item
+    target = out / f"{unit}.verus.o"
+    flags = [f for f in build.FLAGS if not f.startswith("--error-format")]
+    command = [f"{verus}/verus", "--output-json", "--compile", "--crate-name", crate,
+               "--edition", edition, *flags, "--emit=obj", "-o", str(target), source]
+    start = time.monotonic()
+    run = subprocess.run(command, cwd=build.ROOT, text=True, capture_output=True,
+                         env={**os.environ, "VERUS_Z3_PATH": f"{verus}/z3"})
+    seconds = round(time.monotonic() - start, 1)
+    (out / f"{unit}.verus.log").write_text(run.stdout + run.stderr)
+    row = {"seconds": seconds, "verified": 0, "errors": 0}
+    try:
+        report = json.loads(run.stdout)
+        result = report["verification-results"]
+        row.update(verified=result.get("verified", 0), errors=result.get("errors", 0))
+        if report["verus"]["commit"] != PIN:
+            return unit, {**row, "state": "wrong-verifier"}
+    except (ValueError, KeyError):
+        return unit, {**row, "state": "not-compiled"}
+    if run.returncode or row["errors"] or not result.get("success"):
+        return unit, {**row, "state": "failed"}
+    built, code, _ = build.compile_one(item, out, verus)
+    if code or (out / f"{built}.o").read_bytes() != target.read_bytes():
+        return unit, {**row, "state": "object-differs"}
+    return unit, {**row, "state": "verified"}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=pathlib.Path, required=True)
+    parser.add_argument("--verus", required=True)
+    parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("only", nargs="*")
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    selected = [u for u in build.units(None) if not args.only or u[0] in args.only]
+    rows = {}
+    with futures.ThreadPoolExecutor(args.jobs) as pool:
+        for unit, row in pool.map(lambda u: check(u, args.out, args.verus), selected):
+            rows[unit] = row
+            if row["state"] != "verified":
+                print(f"{row['state']} {unit}: {row['verified']} verified, {row['errors']} errors")
+    states = {}
+    for row in rows.values():
+        states[row["state"]] = states.get(row["state"], 0) + 1
+    total = sum(r["verified"] for r in rows.values() if r["state"] == "verified")
+    (args.out / "verify.json").write_text(json.dumps(
+        {"states": states, "verified_items": total, "units": rows}, indent=1) + "\n")
+    print(json.dumps(states), "items in verified units:", total)
+    return states.get("verified", 0) != len(rows)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

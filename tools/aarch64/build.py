@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Compile the freestanding components natively for Linux AArch64.
+
+This is the official-rustc lane. It erases ghost code and makes no proof
+claim; verification is a separate lane. Every component is attempted, and the
+result file distinguishes built, failed and not-applicable components.
+"""
+import argparse
+import concurrent.futures as futures
+import json
+import os
+import pathlib
+import platform
+import subprocess
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "verification"))
+sys.dont_write_bytecode = True
+import components  # noqa: E402
+
+# Outlined atomics would call libgcc helpers and a host getauxval.
+FLAGS = ["-Ctarget-feature=-outline-atomics", "--crate-type=lib", "-Cpanic=abort", "-Copt-level=3",
+         "-Crelocation-model=pic", "-Ccodegen-units=1", "-Dwarnings",
+         "-Cforce-unwind-tables=no", "--error-format=short"]
+
+# --- symbol gap components (new crates, not yet in verification/components.py)
+GAPS = {
+    "sysadmin": "sysadmin",
+    "setxid": "setxid",
+    "clone": "clone",
+    "tmpname": "tmpname",
+    "legacy": "legacy",
+    "shadow": "shadow",
+    "wordexp": "wordexp",
+    "crypt": "crypt",
+    "ifaddr": "ifaddr",
+    "resolver": "resolver",
+    "aio": "aio",
+    "mqnotify": "mqnotify",
+}
+# --- end symbol gap components
+
+
+# x87 binary80 implementations. On AArch64 long double is binary128, and the
+# "quad" unit provides every long double function instead.
+NOT_APPLICABLE = {
+    "gamma80", "pow80", "trig80", "fma80", "decomp80", "log80", "logb80",
+    "exp80", "hypot80", "round80", "x87round", "hyper80", "invhyper80",
+    "lgammal", "select80", "cbrt80", "rem80",
+}
+# Units without an x86_64 counterpart: unit name to crate name.
+AARCH64_ONLY = {"quad": "quad"}
+
+
+def units(names):
+    yield "core", "crates/velc-ffi/src/lib.rs", "velc", "2021"
+    yield "runtime", "crates/velc-rt/src/standalone.rs", "velc_runtime", "2024"
+    for crate, unit in {**components.STATIC, "loader": "loader", **GAPS, **AARCH64_ONLY}.items():
+        if unit in NOT_APPLICABLE:
+            continue
+        yield unit, f"crates/velc-{crate}/src/standalone.rs", f"velc_{crate}", "2024"
+
+
+def compile_one(item, out, verus):
+    unit, source, crate, edition = item
+    command = ["rustc", "--crate-name", crate, "--edition", edition, *FLAGS,
+               "--extern", f"vstd={verus}/libvstd.rlib", "-L", f"dependency={verus}",
+               "--emit=obj", "-o", str(out / f"{unit}.o"), source]
+    run = subprocess.run(command, cwd=ROOT, text=True, capture_output=True,
+                         env={**os.environ, "RUSTC_BOOTSTRAP": "0"})
+    (out / f"{unit}.log").write_text(run.stderr)
+    return unit, run.returncode, run.stderr
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=pathlib.Path, required=True)
+    parser.add_argument("--verus", required=True, help="directory with libvstd.rlib")
+    parser.add_argument("--jobs", type=int, default=6)
+    parser.add_argument("only", nargs="*")
+    args = parser.parse_args()
+    if platform.machine() != "aarch64" or platform.system() != "Linux":
+        raise SystemExit("this lane requires native Linux aarch64")
+    args.out.mkdir(parents=True, exist_ok=True)
+    selected = [u for u in units(None) if not args.only or u[0] in args.only]
+    failed = {}
+    with futures.ThreadPoolExecutor(args.jobs) as pool:
+        for unit, code, log in pool.map(
+                lambda u: compile_one(u, args.out, args.verus), selected):
+            if code:
+                (args.out / f"{unit}.o").unlink(missing_ok=True)
+                errors = [l for l in log.splitlines() if "error" in l]
+                failed[unit] = len(errors)
+                print(f"FAIL {unit}: {len(errors)}: {errors[0] if errors else log[:200]}")
+    built = [u[0] for u in selected if u[0] not in failed]
+    (args.out / "build.json").write_text(json.dumps(
+        {"built": built, "failed": failed,
+         "not_applicable": sorted(NOT_APPLICABLE)}, indent=1) + "\n")
+    print(f"built {len(built)}/{len(selected)}; "
+          f"{len(NOT_APPLICABLE)} binary80 units not applicable")
+    return bool(failed)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
