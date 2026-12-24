@@ -8,6 +8,9 @@ use core::ffi::{CStr, c_char};
 use vstd::prelude::*;
 #[path = "decimal_workspace.rs"]
 mod workspace;
+use super::super::limbs::{LIMBS, MASK, Ring, rest};
+/// The largest 64-bit integer in limbs.
+const TOP: [u32; 3] = [18, 446744073, 709551615];
 const DEC80: usize = 11616;
 const COMPAT_DEC: usize = 18405;
 const EMIN: i32 = -16382;
@@ -1080,6 +1083,60 @@ fn decimal_bounded(bytes: &(impl Units + ?Sized), a: Num<0>, mode: u32) -> (Resu
     (Result80::from_parts(q, exp, neg), err, flags)
 }
 
+/// Digits in limbs. There are more of them than the staged paths accept.
+fn convert_limbs(mut ring: Ring<'_>, point: i64, neg: bool) -> (Result80, i32, i32) {
+    let mode = rounding();
+    let low = if MUSL_COMPAT { -16573 } else { -4952 };
+    if !(low..=4934).contains(&point) {
+        let overflow = point > 4934;
+        let early = if overflow {
+            point > 8222
+        } else {
+            point < -16573
+        };
+        return far(neg, overflow, mode, early, false);
+    }
+    let scaled = ring.scale(point as i32, &TOP);
+    let tail = u64::from(rest::<3>(ring.x, &scaled));
+    let mut q = 0u64;
+    let mut more = true;
+    for i in 0..3 {
+        let k = (scaled.first + i) & MASK;
+        more &= k != scaled.end;
+        let limb = ring.x.get(k).copied().filter(|_| more).unwrap_or(0);
+        q = q.wrapping_mul(1_000_000_000).wrapping_add(u64::from(limb));
+    }
+    let e = scaled.exponent + 63;
+    if e > EMAX {
+        return far(neg, true, mode, point > 8222, false);
+    }
+    if MUSL_COMPAT {
+        return native_dec_parts(q, tail, e, e - 63, neg);
+    }
+    // Quarters of the last place that a subnormal number keeps.
+    let drop = (EMIN - e).clamp(0, 66) as u32;
+    let wide = u128::from(q) << 2 | u128::from(tail);
+    let kept = (wide >> drop >> 2) as u64;
+    let lost = wide & ((4u128 << drop) - 1);
+    let half = 2u128 << drop;
+    let order = if lost < half {
+        -1
+    } else {
+        i32::from(lost > half)
+    };
+    let inexact = lost != 0;
+    let inc = up(mode, neg, inexact, order, false, kept & 1 != 0);
+    let (q, carry) = round_carry(kept, inc);
+    let enc = e.max(EMIN) + i32::from(carry);
+    if enc > EMAX {
+        return far(neg, true, mode, false, false);
+    }
+    let exp = exponent80(q, enc);
+    let err = if exp == 0 && inexact { 34 } else { 0 };
+    let flags = exception_policy(inexact, exp == 0, false);
+    (Result80::from_parts(q, exp, neg), err, flags)
+}
+
 fn interpret<const W: usize>(parsed: Parsed<W>) -> (Result80, i32, usize, i32) {
     match parsed {
         Parsed::Invalid(e) => (Result80::from_parts(0, 0, false), e, 0, 0),
@@ -1143,7 +1200,32 @@ pub unsafe extern "C" fn __velc_scan_float80(
     }
     k
 }
+/// The digits of a long item, which the scanner collected in limbs. `point`
+/// counts the digits in front of the radix point.
+/// # Safety
+/// `x` is a ring as described in `limbs`, not zero, and `out` is writable.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn __velc_scan_limbs(
+    x: *mut [u32; LIMBS],
+    limbs: usize,
+    digits: u32,
+    point: i64,
+    negative: bool,
+    out: *mut Result80,
+) {
+    let ring = Ring::new(unsafe { &mut *x }, limbs, digits);
+    let (r, e, flags) = convert_limbs(ring, point, negative);
+    unsafe {
+        if flags != 0 {
+            feraiseexcept(flags);
+        }
+        if e != 0 {
+            __errno_location().write(e);
+        }
+        out.write(r);
+    }
+}
 #[cfg(not(test))]
-core::arch::global_asm!(".hidden __velc_scan_float80");
+core::arch::global_asm!(".hidden __velc_scan_float80, __velc_scan_limbs");
 #[cfg(not(test))]
 core::arch::global_asm!(include_str!("binary80.S"), compat_early_overflow = const MUSL_COMPAT as u8);

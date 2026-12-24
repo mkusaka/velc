@@ -15,11 +15,21 @@ unsafe extern "C" {
         narrow: bool,
         out: *mut u64,
     ) -> usize;
+    fn __velc_scan_limbs(
+        x: *mut [u32; LIMBS],
+        limbs: usize,
+        digits: u32,
+        point: i64,
+        negative: bool,
+        out: *mut FloatValue,
+    );
 }
-/// More significant digits than any number halfway between two values has: 768
-/// for binary64 and 11564 for binary128. One digit stands for all others.
+/// More significant digits than any number halfway between two values of
+/// binary64 has, which is 768. One digit stands for all others. Longer items
+/// for long double continue in limbs, like in musl.
 const DIGITS: usize = 800;
-const LONG_DIGITS: usize = 11600;
+/// Limbs of nine digits in the ring of the conversion.
+const LIMBS: usize = 2048;
 /// Sign, radix prefix, the digit for the rest, and the scale.
 const EXTRA: usize = 16;
 
@@ -125,17 +135,91 @@ fn exponent<S: Source>(c: &mut Item<S>) -> Result<i64, Fail> {
     c.unget();
     Ok(if negative { -e } else { e })
 }
+/// The rest of a significand whose first digits are in the token.
+struct Rest {
+    /// The next byte.
+    b: i32,
+    negative: bool,
+    /// The radix point was there, after `point` digits.
+    dot: bool,
+    point: i64,
+}
+/// Convert an item with more digits than a token holds. Not inlined, so that
+/// other items do not need the stack of the ring.
+#[inline(never)]
+fn long<S: Source>(c: &mut Item<S>, digits: &[u8], rest: Rest) -> Result<FloatValue, Fail> {
+    let Rest {
+        mut b,
+        negative,
+        mut dot,
+        mut point,
+    } = rest;
+    let mut x = [0u32; LIMBS];
+    let (mut limbs, mut part) = (0, 0);
+    let mut push = |d: u8| {
+        let d = u32::from(d - b'0');
+        // As in musl, one digit stands for all that do not fit.
+        if limbs < LIMBS - 3 {
+            if let Some(limb) = x.get_mut(limbs) {
+                *limb = *limb * 10 + d;
+            }
+            part += 1;
+            if part == 9 {
+                limbs += 1;
+                part = 0;
+            }
+        } else if d != 0
+            && let Some(limb) = x.get_mut(LIMBS - 4)
+        {
+            *limb |= 1;
+        }
+    };
+    for &d in digits {
+        push(d);
+    }
+    let mut seen = digits.len() as i64;
+    loop {
+        if let Some(d) = digit(b, 10) {
+            push(d);
+            seen += 1;
+        } else if b == i32::from(b'.') && !dot {
+            dot = true;
+            point = seen;
+        } else {
+            break;
+        }
+        b = c.get();
+    }
+    if !dot {
+        point = seen;
+    }
+    if b | 32 == i32::from(b'e') {
+        point += exponent(c)?;
+    } else {
+        c.unget();
+    }
+    let mut value = FloatValue { mant: 0, se: 0 };
+    // SAFETY: the first digit is not zero, so the ring is not either.
+    unsafe { __velc_scan_limbs(&mut x, limbs, part, point, negative, &mut value) };
+    Ok(value)
+}
 /// Rewrite the open item with at most `limit` digits. As for an integer, there
-/// may be blanks in front.
-fn lex<S: Source>(c: &mut Item<S>, limit: usize, out: &mut Token) -> Result<(), Fail> {
+/// may be blanks in front. A long double with more digits is converted here.
+fn lex<S: Source>(
+    c: &mut Item<S>,
+    limit: usize,
+    extended: bool,
+    out: &mut Token,
+) -> Result<Option<FloatValue>, Fail> {
     let refuse = |c: &mut Item<S>| {
         c.unget();
         errno(EINVAL);
         Err(Fail::Match)
     };
     let mut b = c.solid();
-    if b == i32::from(b'-') || b == i32::from(b'+') {
-        if b == i32::from(b'-') {
+    let negative = b == i32::from(b'-');
+    if negative || b == i32::from(b'+') {
+        if negative {
             out.push(b'-');
         }
         b = c.get();
@@ -147,7 +231,7 @@ fn lex<S: Source>(c: &mut Item<S>, limit: usize, out: &mut Token) -> Result<(), 
                 c.unget();
             }
             out.text(b"inf");
-            return Ok(());
+            return Ok(None);
         }
         _ => return refuse(c),
     }
@@ -168,7 +252,7 @@ fn lex<S: Source>(c: &mut Item<S>, limit: usize, out: &mut Token) -> Result<(), 
                 }
             }
             out.text(b"nan");
-            return Ok(());
+            return Ok(None);
         }
         _ => return refuse(c),
     }
@@ -209,6 +293,17 @@ fn lex<S: Source>(c: &mut Item<S>, limit: usize, out: &mut Token) -> Result<(), 
             if let Some(n) = keep_digit(kept, limit) {
                 kept = n;
                 out.push(d);
+            } else if extended && !hex {
+                // SAFETY: the last `kept` bytes of the token are the digits.
+                let digits =
+                    unsafe { core::slice::from_raw_parts(out.p.add(out.len - kept), kept) };
+                let rest = Rest {
+                    b,
+                    negative,
+                    dot,
+                    point,
+                };
+                return long(c, digits, rest).map(Some);
             } else {
                 more |= d != b'0';
             }
@@ -239,7 +334,7 @@ fn lex<S: Source>(c: &mut Item<S>, limit: usize, out: &mut Token) -> Result<(), 
     };
     if kept == 0 {
         out.push(b'0');
-        return Ok(());
+        return Ok(None);
     }
     if more {
         out.push(b'1');
@@ -254,21 +349,19 @@ fn lex<S: Source>(c: &mut Item<S>, limit: usize, out: &mut Token) -> Result<(), 
             out.push(b);
         }
     }
-    Ok(())
+    Ok(None)
 }
 /// Not inlined, so that other items do not need the stack of the digits.
 #[inline(never)]
-fn convert<S: Source, const N: usize>(
-    c: &mut Item<S>,
-    size: Size,
-    assigned: bool,
-) -> Result<FloatValue, Fail> {
-    let mut text = MaybeUninit::<[u8; N]>::uninit();
+fn convert<S: Source>(c: &mut Item<S>, size: Size, assigned: bool) -> Result<FloatValue, Fail> {
+    let mut text = MaybeUninit::<[u8; DIGITS + EXTRA]>::uninit();
     let mut token = Token {
         p: text.as_mut_ptr().cast(),
         len: 0,
     };
-    lex(c, N - EXTRA, &mut token)?;
+    if let Some(value) = lex(c, DIGITS, size == Size::Extended, &mut token)? {
+        return Ok(value);
+    }
     let mut value = FloatValue { mant: 0, se: 0 };
     // SAFETY: the token is initialized and valid.
     unsafe {
@@ -293,8 +386,7 @@ pub(super) fn value<S: Source>(
     assigned: bool,
 ) -> Result<FloatValue, Fail> {
     match size {
-        Size::Int | Size::Long => convert::<S, { DIGITS + EXTRA }>(c, size, assigned),
-        Size::Extended => convert::<S, { LONG_DIGITS + EXTRA }>(c, size, assigned),
+        Size::Int | Size::Long | Size::Extended => convert(c, size, assigned),
         _ => Err(Fail::Match),
     }
 }

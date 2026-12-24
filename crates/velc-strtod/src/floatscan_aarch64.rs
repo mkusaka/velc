@@ -8,6 +8,7 @@
 //!
 //! Copyright (c) 2005-2020 Rich Felker, et al. MIT license; see
 //! crates/velc-quad/LICENSE-MUSL.
+use super::limbs::{LIMBS, MASK, Ring, rest};
 use super::scaled::{Format, scaled};
 use super::soft::Q;
 use core::arch::aarch64::uint8x16_t;
@@ -21,23 +22,12 @@ unsafe extern "C" {
 const EINVAL: i32 = 22;
 const ERANGE: i32 = 34;
 const MANT_DIG: i32 = 113;
-const LIMBS: usize = 2048;
-const MASK: usize = LIMBS - 1;
 const DIGITS: usize = 4;
 const BILLION: u32 = 1_000_000_000;
-const TH: [u32; DIGITS] = [10384593, 717069655, 257060992, 658440191];
+/// The largest 113-bit integer in limbs.
+const TOP: [u32; DIGITS] = [10384593, 717069655, 257060992, 658440191];
 /// Decimal digits that always fit in a word.
 const WORD_DIGITS: u32 = 19;
-const P10S: [u32; 8] = [
-    10,
-    100,
-    1000,
-    10000,
-    100_000,
-    1_000_000,
-    10_000_000,
-    100_000_000,
-];
 const HALF: Q = Q::pow2(-1);
 
 fn set_errno(e: i32) {
@@ -231,15 +221,11 @@ fn decfloat<S: Source>(
         return f.reject();
     }
 
-    // Zero, and early overflow and underflow.
     if count == 0 {
         return zero(sign);
     }
-    if point > i64::from(-emin / 2) {
-        return overflow(sign);
-    }
-    if point < i64::from(emin - 2 * MANT_DIG) {
-        return underflow(sign);
+    if let Some(y) = extreme(point, emin, sign) {
+        return y;
     }
 
     if !more && words[1] == 0 {
@@ -288,156 +274,49 @@ fn decfloat<S: Source>(
     limbs(&f.source, &digits, bits, emin, sign)
 }
 
+/// Early overflow and underflow.
+#[inline(always)]
+fn extreme(point: i64, emin: i32, sign: i32) -> Option<Q> {
+    if point > i64::from(-emin / 2) {
+        Some(overflow(sign))
+    } else if point < i64::from(emin - 2 * MANT_DIG) {
+        Some(underflow(sign))
+    } else {
+        None
+    }
+}
+
 /// The conversion of musl on limbs of nine digits.
 #[inline(never)]
-fn limbs<S: Source>(source: &S, digits: &Digits, mut bits: i32, emin: i32, sign: i32) -> Q {
+fn limbs<S: Source>(source: &S, digits: &Digits, bits: i32, emin: i32, sign: i32) -> Q {
     let mut x = [0u32; LIMBS];
-    let emax = -emin - bits + 3;
-    let (mut j, mut k) = (0u32, 0usize);
+    let mut ring = Ring::new(&mut x, 0, 0);
     let (mut at, mut left) = (digits.first, digits.count);
     while left > 0 {
         if let Some(d) = dec(source.at(at)) {
             left -= 1;
-            if k < LIMBS - 3 {
-                x[k & MASK] = x[k & MASK] * 10 + d;
-                j += 1;
-                if j == 9 {
-                    k += 1;
-                    j = 0;
-                }
-            } else if d != 0 {
-                x[LIMBS - 4] |= 1;
-            }
+            ring.push(d);
         }
         at = at.wrapping_add(1);
     }
-
-    // Align the incomplete final base 10^9 digit.
-    if j != 0 {
-        while j < 9 {
-            x[k & MASK] = x[k & MASK].wrapping_mul(10);
-            j += 1;
-        }
-        k += 1;
-    }
-    let mut a = 0usize;
-    let mut z = k;
-    let mut e2 = 0i32;
-    let mut rp = digits.point as i32;
-
-    while x[z.wrapping_sub(1) & MASK] == 0 {
-        z -= 1;
-    }
-
-    // Align the radix point to a base 10^9 digit boundary.
-    if rp % 9 != 0 {
-        let rpm9 = if rp >= 0 { rp % 9 } else { rp % 9 + 9 };
-        let p10 = P10S.get((8 - rpm9) as usize).copied().unwrap_or(10);
-        let p10 = core::num::NonZeroU32::new(p10).unwrap_or(core::num::NonZeroU32::MIN);
-        let scale = BILLION / p10;
-        let mut carry = 0;
-        let mut k = a;
-        while k != z {
-            let digit = x[k & MASK];
-            let rest = digit % p10;
-            x[k & MASK] = digit / p10 + carry;
-            carry = scale * rest;
-            if k == a && x[k & MASK] == 0 {
-                a = (a + 1) & MASK;
-                rp -= 9;
-            }
-            k += 1;
-        }
-        if carry != 0 {
-            x[z & MASK] = carry;
-            z += 1;
-        }
-        rp += 9 - rpm9;
-    }
-
-    // Upscale until the wanted bits are left of the radix point.
-    const POINT: i32 = 9 * DIGITS as i32;
-    while rp < POINT || rp == POINT && x[a & MASK] < TH[0] {
-        let mut carry = 0u32;
-        e2 -= 29;
-        let mut k = z.wrapping_sub(1) & MASK;
-        loop {
-            let tmp = (u64::from(x[k & MASK]) << 29) + u64::from(carry);
-            if tmp > u64::from(BILLION) {
-                carry = (tmp / u64::from(BILLION)) as u32;
-                x[k & MASK] = (tmp % u64::from(BILLION)) as u32;
-            } else {
-                carry = 0;
-                x[k & MASK] = tmp as u32;
-            }
-            if k == z.wrapping_sub(1) & MASK && k != a && x[k & MASK] == 0 {
-                z = k;
-            }
-            if k == a {
-                break;
-            }
-            k = k.wrapping_sub(1) & MASK;
-        }
-        if carry != 0 {
-            rp += 9;
-            a = a.wrapping_sub(1) & MASK;
-            if a == z {
-                z = z.wrapping_sub(1) & MASK;
-                x[z.wrapping_sub(1) & MASK] |= x[z & MASK];
-            }
-            x[a & MASK] = carry;
-        }
-    }
-
-    // Downscale until exactly that many bits are left of the radix point.
-    loop {
-        let mut carry = 0u32;
-        let mut i = 0;
-        while i < DIGITS {
-            let k = (a + i) & MASK;
-            if k == z || x[k] < TH[i] {
-                i = DIGITS;
-                break;
-            }
-            if x[k] > TH[i] {
-                break;
-            }
-            i += 1;
-        }
-        if i == DIGITS && rp == POINT {
-            break;
-        }
-        let sh = if rp > 9 + POINT { 9 } else { 1 };
-        e2 += sh;
-        let mut k = a;
-        while k != z {
-            let digit = x[k & MASK];
-            let rest = digit & ((1 << sh) - 1);
-            x[k & MASK] = (digit >> sh) + carry;
-            carry = (BILLION >> sh) * rest;
-            if k == a && x[k & MASK] == 0 {
-                a = (a + 1) & MASK;
-                rp -= 9;
-            }
-            k = (k + 1) & MASK;
-        }
-        if carry != 0 {
-            if (z + 1) & MASK != a {
-                x[z & MASK] = carry;
-                z = (z + 1) & MASK;
-            } else {
-                x[z.wrapping_sub(1) & MASK] |= 1;
-            }
-        }
-    }
+    round(ring, digits.point as i32, bits, emin, sign)
+}
+/// Round the digits of a ring that is not zero.
+#[inline(never)]
+fn round(mut ring: Ring<'_>, point: i32, mut bits: i32, emin: i32, sign: i32) -> Q {
+    let emax = -emin - bits + 3;
+    let mut scaled = ring.scale(point, &TOP);
+    let x = ring.x;
+    let a = scaled.first;
+    let mut e2 = scaled.exponent;
 
     // Assemble the wanted bits.
     let mut y = Q::ZERO;
     let billion = Q::from_u64(u64::from(BILLION));
     for i in 0..DIGITS {
-        if (a + i) & MASK == z {
-            x[z & MASK] = 0;
-            z = (z + 1) & MASK;
+        if (a + i) & MASK == scaled.end {
+            x[scaled.end] = 0;
+            scaled.end = (scaled.end + 1) & MASK;
         }
         y = billion * y + Q::from_u64(u64::from(x[(a + i) & MASK]));
     }
@@ -459,23 +338,10 @@ fn limbs<S: Source>(source: &S, digits: &Digits, mut bits: i32, emin: i32, sign:
         y = y + bias;
     }
     // The decimal tail affects rounding.
-    let tail = (a + DIGITS) & MASK;
-    if tail != z {
-        let t = x[tail];
-        let last = (a + DIGITS + 1) & MASK == z;
-        let quarters = match t.cmp(&500_000_000) {
-            core::cmp::Ordering::Less => i32::from(t != 0 || !last),
-            core::cmp::Ordering::Greater => 3,
-            core::cmp::Ordering::Equal => {
-                if last {
-                    2
-                } else {
-                    3
-                }
-            }
-        };
+    if (a + DIGITS) & MASK != scaled.end {
+        let quarters = rest::<DIGITS>(x, &scaled);
         if quarters != 0 {
-            frac = frac + signed(sign, quarters as u64) * Q::pow2(-2);
+            frac = frac + signed(sign, u64::from(quarters)) * Q::pow2(-2);
         }
         if MANT_DIG - bits >= 2 && frac.fmod(Q::ONE).is_zero() {
             frac = frac + Q::ONE;
@@ -874,8 +740,30 @@ pub unsafe extern "C" fn __velc_scan_float80(
     unsafe { out.write([y.0 as u64, (y.0 >> 64) as u64]) };
     f.pos
 }
+/// Long double from the digits of a long item, which the scanner collected in
+/// limbs. `point` counts the digits in front of the radix point.
+/// # Safety
+/// `x` is a ring as `Ring::push` fills it, not zero, and `out` is writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn __velc_scan_limbs(
+    x: *mut [u32; LIMBS],
+    limbs: usize,
+    digits: u32,
+    point: i64,
+    negative: bool,
+    out: *mut [u64; 2],
+) {
+    let sign = if negative { -1 } else { 1 };
+    let emin = -16494;
+    let y = extreme(point, emin, sign).unwrap_or_else(|| {
+        let ring = Ring::new(unsafe { &mut *x }, limbs, digits);
+        round(ring, point as i32, MANT_DIG, emin, sign)
+    });
+    unsafe { out.write([y.0 as u64, (y.0 >> 64) as u64]) };
+}
 core::arch::global_asm!(
     ".hidden __velc_scan_float",
+    ".hidden __velc_scan_limbs",
     ".hidden __velc_scan_float80",
     ".weak __strtod_l",
     ".set __strtod_l, strtod_l",
