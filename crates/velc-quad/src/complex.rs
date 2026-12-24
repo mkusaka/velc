@@ -122,9 +122,7 @@ fn multiply(x: C, y: C) -> C {
     if !r.0.is_nan() || !r.1.is_nan() {
         return r;
     }
-    let unit = |v: Q| {
-        (if v.is_infinite() { Q::ONE } else { Q::ZERO }).copysign(v)
-    };
+    let unit = |v: Q| (if v.is_infinite() { Q::ONE } else { Q::ZERO }).copysign(v);
     let fill = |v: Q| if v.is_nan() { Q::ZERO.copysign(v) } else { v };
     let mut recover = false;
     if a.is_infinite() || b.is_infinite() {
@@ -144,10 +142,7 @@ fn multiply(x: C, y: C) -> C {
     if !recover {
         return r;
     }
-    C(
-        Q::INFINITY * (a * c - b * d),
-        Q::INFINITY * (a * d + b * c),
-    )
+    C(Q::INFINITY * (a * c - b * d), Q::INFINITY * (a * d + b * c))
 }
 pub fn pow(z: C, c: C) -> C {
     exp(multiply(log(z), c))

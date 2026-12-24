@@ -228,9 +228,7 @@ pub extern "C" fn exp(x: f64) -> f64 {
 // Arm Limited (2018), MIT. Native exp2 uses the shared pinned exp table,
 // but a distinct base-two reduction, polynomial, and overflow threshold.
 verus! {
-#[inline(always)]
-fn exp2_class(bits:u64)->(r:u8)
- ensures r=={
+spec fn exp2_class_spec(bits:u64)->u8 {
     let a=bits&0x7fff_ffff_ffff_ffff;
     if a<0x3c90_0000_0000_0000 {1u8}
     else if bits==0xfff0_0000_0000_0000 {2}
@@ -239,7 +237,20 @@ fn exp2_class(bits:u64)->(r:u8)
     else if bits>=0x4090_0000_0000_0000 && bits<0x8000_0000_0000_0000 {4}
     else if a>0x408d_0000_0000_0000 {5}
     else {0}
- },
+}
+/// The common case, 2^-54 <= |x| < 512, decided with one comparison.
+#[inline(always)]
+fn exp2_usual(bits:u64)->(r:bool)
+ ensures r ==> exp2_class_spec(bits)==0
+{
+ let a=bits&0x7fff_ffff_ffff_ffff;
+ assert(a<0x4080_0000_0000_0000 ==> bits<0xc080_0000_0000_0000 && (bits<0x4080_0000_0000_0000 || bits>=0x8000_0000_0000_0000))
+    by(bit_vector) requires a==bits&0x7fff_ffff_ffff_ffff;
+ a.wrapping_sub(0x3c90_0000_0000_0000)<0x03f0_0000_0000_0000
+}
+#[inline(always)]
+fn exp2_class(bits:u64)->(r:u8)
+ ensures r==exp2_class_spec(bits)
 {
  let a=bits&0x7fff_ffff_ffff_ffff;
  if a<0x3c90_0000_0000_0000 {1}
@@ -294,12 +305,9 @@ fn exp2_special(remainder: f64, bits: u64, integer: u64) -> f64 {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn exp2(x: f64) -> f64 {
-    const SHIFT: f64 = f64::from_bits(0x42c8000000000000);
-    const C1: f64 = f64::from_bits(0x3fe62e42fefa39ef);
-    const C2: f64 = f64::from_bits(0x3fcebfbdff82c424);
-    const C3: f64 = f64::from_bits(0x3fac6b08d70cf4b5);
-    const C4: f64 = f64::from_bits(0x3f83b2abd24650cc);
-    const C5: f64 = f64::from_bits(0x3f55d7e09b4e3a84);
+    if exp2_usual(x.to_bits()) {
+        return exp2_finite(x, false);
+    }
     let class = exp2_class(x.to_bits());
     match class {
         1 => return add(1.0, x),
@@ -314,6 +322,17 @@ pub extern "C" fn exp2(x: f64) -> f64 {
         }
         _ => {}
     }
+    exp2_finite(x, class == 5)
+}
+
+#[inline(always)]
+fn exp2_finite(x: f64, special: bool) -> f64 {
+    const SHIFT: f64 = f64::from_bits(0x42c8000000000000);
+    const C1: f64 = f64::from_bits(0x3fe62e42fefa39ef);
+    const C2: f64 = f64::from_bits(0x3fcebfbdff82c424);
+    const C3: f64 = f64::from_bits(0x3fac6b08d70cf4b5);
+    const C4: f64 = f64::from_bits(0x3f83b2abd24650cc);
+    const C5: f64 = f64::from_bits(0x3f55d7e09b4e3a84);
     let biased = add(x, SHIFT);
     let k = biased.to_bits();
     let r = sub(x, sub(biased, SHIFT));
@@ -323,7 +342,7 @@ pub extern "C" fn exp2(x: f64) -> f64 {
     let middle = mul(r2, add(C2, mul(r, C3)));
     let end = mul(mul(r2, r2), add(C4, mul(r, C5)));
     let correction = add(add(first, middle), end);
-    if class == 5 {
+    if special {
         return exp2_special(correction, bits, k);
     }
     let scale = f64::from_bits(bits);

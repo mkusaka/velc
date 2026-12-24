@@ -166,6 +166,52 @@ fn propagate(x: Q, y: Q) -> Q {
     Q(r.0 | QUIET)
 }
 
+/// The first 7 bits of `2^63 / sqrt(x)` for each eighth-bit step of x in [1, 4).
+const RECIPROCAL_ROOT: [u8; 96] = {
+    let mut table = [0u8; 96];
+    let mut i = 0;
+    while i < 96 {
+        // The middle of the step is (2 i + 65) / 64; find y with y * y * middle <= 2^16.
+        let mut y = 255u32;
+        while y * y * (2 * i as u32 + 65) > 1 << 22 {
+            y -= 1;
+        }
+        table[i] = y as u8;
+        i += 1;
+    }
+    table
+};
+
+/// The integer root of `radicand * 2^102` and what is left. The leading two
+/// bits of the radicand are not both zero.
+///
+/// Newton steps for the reciprocal root and one for the root give an estimate
+/// that is wrong by a few units. The remainder is exact modulo 2^128, which is
+/// far more than it can be, so the last loops make the result exact.
+fn root_of(radicand: u128) -> (u128, u128) {
+    let high = |a: u64, b: u64| ((u128::from(a) * u128::from(b)) >> 64) as u64;
+    let x = (radicand >> 64) as u64;
+    // 2^63 / sqrt(x), from 7 to 13, 26, 52 and 60 bits.
+    let mut y = u64::from(RECIPROCAL_ROOT[((x >> 57) as usize).wrapping_sub(32) % 96]) << 55;
+    for _ in 0..4 {
+        y = high(y, (3 << 60) - high(high(y, y), x)) << 3;
+    }
+    let root = high(x, y);
+    let error = radicand.wrapping_sub((u128::from(root) * u128::from(root)) << 4) as i128;
+    let step = ((error >> 12) * i128::from(y)) >> 64;
+    let mut root = (u128::from(root) << 53).wrapping_add_signed(step);
+    let mut rest = (radicand << 102).wrapping_sub(root.wrapping_mul(root)) as i128;
+    while rest < 0 {
+        root -= 1;
+        rest += (root << 1 | 1) as i128;
+    }
+    while rest > (root << 1) as i128 {
+        rest -= (root << 1 | 1) as i128;
+        root += 1;
+    }
+    (root, rest as u128)
+}
+
 impl Q {
     pub const ZERO: Q = Q(0);
     pub const ONE: Q = Q(0x3fff << FRAC);
@@ -421,19 +467,8 @@ impl Q {
         let (e, m) = self.normalized();
         let e = e - BIAS;
         // The radicand is in [1, 4); its integer bits are bits 127 and 126.
-        let mut digits = if e & 1 == 0 { m >> 1 } else { m };
-        let mut root = 0u128;
-        let mut rest = 0u128;
-        for _ in 0..115 {
-            rest = rest << 2 | digits >> 126;
-            digits <<= 2;
-            let trial = root << 2 | 1;
-            root <<= 1;
-            if rest >= trial {
-                rest -= trial;
-                root |= 1;
-            }
-        }
+        let digits = if e & 1 == 0 { m >> 1 } else { m };
+        let (root, rest) = root_of(digits);
         finish(false, (e >> 1) + BIAS, root << 13 | u128::from(rest != 0))
     }
 

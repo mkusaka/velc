@@ -26,7 +26,15 @@ fn ratio(z: Q) -> Q {
         ASIN_PS9,
     ];
     static S: [Q; 10] = [
-        Q::ONE, ASIN_QS1, ASIN_QS2, ASIN_QS3, ASIN_QS4, ASIN_QS5, ASIN_QS6, ASIN_QS7, ASIN_QS8,
+        Q::ONE,
+        ASIN_QS1,
+        ASIN_QS2,
+        ASIN_QS3,
+        ASIN_QS4,
+        ASIN_QS5,
+        ASIN_QS6,
+        ASIN_QS7,
+        ASIN_QS8,
         ASIN_QS9,
     ];
     z * horner(z, &P) / horner(z, &S)

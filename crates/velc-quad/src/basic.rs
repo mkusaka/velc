@@ -172,18 +172,17 @@ pub fn remquo(x: Q, y: Q) -> (Q, c_int) {
     };
     let negative = x.sign() != y.sign();
     let y = y.abs();
-    if ex == ey || ex + 1 == ey && {
-        let double = TWO * r;
-        double > y || double == y && q & 1 != 0
-    } {
+    if ex == ey
+        || ex + 1 == ey && {
+            let double = TWO * r;
+            double > y || double == y && q & 1 != 0
+        }
+    {
         r = r - y;
         q = q.wrapping_add(1);
     }
     let n = (q & 0x7fff_ffff) as i32;
-    (
-        if x.sign() { -r } else { r },
-        if negative { -n } else { n },
-    )
+    (if x.sign() { -r } else { r }, if negative { -n } else { n })
 }
 
 pub fn fma(x: Q, y: Q, z: Q) -> Q {

@@ -22,23 +22,45 @@ fn exp_scale(k:u64)->(r:u64)
     assert(k&31==k%32 && k&31<32) by(bit_vector);
     EXP[(k&31) as usize].wrapping_add(k<<47)
 }
+/// Whether the route is 0, decided with one comparison.
 #[inline(always)]
-fn exp_route(x:u32)->(r:u32)
-    ensures r == if x == 0xff800000 {1u32}
+fn exp_usual(x:u32)->(r:bool)
+    ensures r == (exp_route_spec(x)==0)
+{
+    assert(x==0xff800000 ==> x&0x7fffffff==0x7f800000) by(bit_vector);
+    x&0x7fffffff<0x42b00000
+}
+spec fn exp_route_spec(x:u32)->u32 {
+      if x == 0xff800000 {1u32}
       else if (x&0x7fffffff)>=0x7f800000 {2u32}
       else if (x&0x7fffffff)>=0x42b00000 {3u32}
       else {0u32}
+}
+#[inline(always)]
+fn exp_route(x:u32)->(r:u32)
+    ensures r == exp_route_spec(x)
 {
     let a=x&0x7fffffff;
     if x==0xff800000 {1} else if a>=0x7f800000 {2}
     else if a>=0x42b00000 {3}else{0}
 }
-#[inline(always)]
-fn log_route(x:u32)->(r:u32)
-    ensures r == if x==0x3f800000 {1u32} else if x&0x7fffffff==0 {2u32}
+spec fn log_route_spec(x:u32)->u32 {
+      if x==0x3f800000 {1u32} else if x&0x7fffffff==0 {2u32}
       else if x==0x7f800000 {3u32}
       else if x>=0x80000000 || x>0x7f800000 {4u32}
       else if x<0x00800000 {5u32}else{0u32}
+}
+/// The common case, decided with one comparison and the test for 1.
+#[inline(always)]
+fn log_usual(x:u32)->(r:bool)
+    ensures r == (log_route_spec(x)==0)
+{
+    assert(x&0x7fffffff==0 ==> x==0 || x==0x80000000) by(bit_vector);
+    x.wrapping_sub(0x00800000)<0x7f000000 && x!=0x3f800000
+}
+#[inline(always)]
+fn log_route(x:u32)->(r:u32)
+    ensures r == log_route_spec(x)
 {
     let a=x&0x7fffffff;
     if x==0x3f800000 {1} else if a==0 {2} else if x==0x7f800000 {3}
@@ -173,7 +195,9 @@ fn float_bits(x: f32) -> u32 {
 }
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn expf(x: f32) -> f32 {
-    let wide = widen(x);
+    if exp_usual(float_bits(x)) {
+        return exp_finite(x);
+    }
     match exp_route(float_bits(x)) {
         1 => return 0.0,
         2 => return addf(x, x),
@@ -189,7 +213,12 @@ pub extern "C" fn expf(x: f32) -> f32 {
         }
         _ => (),
     }
-    let z = mul(I, wide);
+    exp_finite(x)
+}
+
+#[inline(always)]
+fn exp_finite(x: f32) -> f32 {
+    let z = mul(I, widen(x));
     let biased = add(z, T);
     let residual = sub(z, sub(biased, T));
     let factor = f64::from_bits(exp_scale(biased.to_bits()));
@@ -201,16 +230,20 @@ pub extern "C" fn expf(x: f32) -> f32 {
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn logf(x: f32) -> f32 {
     let bits = float_bits(x);
-    let normal = match log_route(bits) {
-        1 => return 0.0,
-        2 => return divf(-1.0, 0.0),
-        3 => return x,
-        4 => {
-            let invalid = subf(x, x);
-            return divf(invalid, invalid);
+    let normal = if log_usual(bits) {
+        bits
+    } else {
+        match log_route(bits) {
+            1 => return 0.0,
+            2 => return divf(-1.0, 0.0),
+            3 => return x,
+            4 => {
+                let invalid = subf(x, x);
+                return divf(invalid, invalid);
+            }
+            5 => mulf(x, 8388608.0).to_bits().wrapping_sub(23 << 23),
+            _ => bits,
         }
-        5 => mulf(x, 8388608.0).to_bits().wrapping_sub(23 << 23),
-        _ => bits,
     };
     let (k, z, invc, logc) = log_split(normal);
     let scaled = widen(f32::from_bits(z));
