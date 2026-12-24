@@ -121,7 +121,7 @@ units = {
     "sem": (17, {"": "initial count take publish wait_op deadline_error retry"}),
     "process": (8, {"": "error pid_arg fork_result","atfork": "register_count expected step selector inverse_positions"}),
     "msg": (4, {"": "step cap_batch raw_error"}),
-    "scan": (34, {"scanner": "gp_step space decode advance cap accum fail digits observed floating_letter after_float float_size_allowed width_digit scan_budget next_consumed float_reserve float_advance float_mantissa float_fold float_exponent float_payload float_full_result alloc_initial alloc_index alloc_extend alloc_done", "scanner::wide_bytes": "text_field wide_alias default_width step decode_outcome consume_rejected finish publish_end wide_heap_extent"}),
+    "scan": (40, {"scanner": "gp_step space decode accum Sum::new Sum::push Sum::signed listed modifier radix fail observed width_digit admits decode_outcome alloc_initial alloc_extend alloc_extent", "scanner::text": "Set::contains Set::full Set::put Set::drop_blanks Set::name Set::all Set::parse", "scanner::real": "keep_digit exponent_step scale scale_text"}),
     "mb": (44, {"multibyte::uchar": "pending_low split16 save_high join_low", "multibyte::locale_ext": "handle_kind may_release source masked route key kind info_slot", "multibyte::locale_map": "name_ok builtin part_length path_fits joined_next", "multibyte": "start continuation push scalar utf_width unit ascii_back feed utf_bytes tag length_tag pack unpack initial mode_width category_valid"}),
     "sigwait": (4, {"": "errno_code retry wait_result copy_signo"}),
     "execpath": (12, {"variadic":"lane plan assemble", "": "linux_errno legacy file_name_length prefix_budget candidate step last_errno"}),
@@ -201,7 +201,7 @@ units = {
     "stdio": (265, {
         "fragments": "leading_group next_group zero_groups aligned_rest",
         "fmtmsg": "boundary word token merge parse route select severity_index failed status",
-        "stdio::wide_scan": "width_digit count_delta set_contains disposition count_lane text_progress text_extent text_growth",
+        "stdio::wide_scan": "width_digit set_contains disposition count_lane text_extent text_growth text_room text_low",
         "stdio::wide_print::wide_positional": "position_slot position_mode position_type_admits",
         "streams::perror": "first next sep",
         "streams::err": "next_action signal_prefix signal_errno",

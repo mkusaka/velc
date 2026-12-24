@@ -1,19 +1,18 @@
-//! Locked wide input and its native numeric-byte subcursor. Caller guarantees
-//! lifetime, matching argument types, and enough destination memory.
-use super::{VaList, c_void, fail, ptr};
+//! The wide scanf family, with the order of effects of musl. Numbers are read
+//! as bytes by the narrow scanner. Formats, arguments and destinations are the
+//! caller's obligation.
+use super::{VaList, c_void, ptr};
 use vstd::prelude::*;
-const EOVERFLOW: i32 = 75;
 const ENOMEM: i32 = 12;
-const EINVAL: i32 = 22;
-const ENOTSUP: i32 = 95;
 const WEOF: u32 = u32::MAX;
 unsafe extern "C" {
     fn malloc(n: usize) -> *mut c_void;
     fn realloc(p: *mut c_void, n: usize) -> *mut c_void;
     fn free(p: *mut c_void);
     fn fwide(p: *const c_void, mode: i32) -> i32;
-    fn fgetwc(p: *const c_void) -> u32;
+    fn __fgetwc_unlocked(p: *const c_void) -> u32;
     fn ungetwc(c: u32, p: *const c_void) -> u32;
+    fn __velc_wscan_unget(c: i32, p: *const c_void);
     fn iswspace(c: u32) -> i32;
     fn wctomb(out: *mut u8, c: i32) -> i32;
     static stdin: *const c_void;
@@ -27,256 +26,27 @@ unsafe extern "C" {
     ) -> i32;
 }
 verus! {
-fn width_digit(w:usize,d:u8)->(r:Option<usize>)
-    requires d<=9,
-    ensures r.is_some()==(w as int * 10 + d <= i32::MAX),
-      r.is_some() ==> r.unwrap() as int == w as int * 10+d
+/// Append a digit to a field width, which stops at the largest int.
+fn width_digit(w:usize,d:u8)->(r:usize)
+    requires w<=i32::MAX,d<=9
+    ensures r<=i32::MAX,
+      r==if w*10+d<=i32::MAX{w*10+d}else{i32::MAX as int}
 {
-    let d=d as usize;
-    if w>((i32::MAX as usize)-d)/10 {None} else {Some(w*10+d)}
+    let x=w as u64*10+d as u64;
+    if x<=i32::MAX as u64{x as usize}else{i32::MAX as usize}
 }
-fn count_delta(count:usize,delta:usize)->(r:Option<usize>)
-    ensures r.is_some()==(count as int+delta<=isize::MAX),
-      r.is_some() ==> r.unwrap() as int==count as int+delta
-{
-    if delta>isize::MAX as usize || count>(isize::MAX as usize)-delta {None}
-    else {Some(count+delta)}
-}
+/// Whether `lo-hi` names `c`: the upper end does even if the range is empty.
 fn set_contains(lo:u32,hi:u32,c:u32)->(r:bool)
-    ensures r==(lo<=c<=hi)
-{lo<=c&&c<=hi}
+    ensures r==(lo<=c<=hi || c==hi)
+{lo<=c&&c<=hi||c==hi}
 fn disposition(matches:i32,input_failure:bool)->(r:i32)
     ensures r==if matches==0&&input_failure{-1i32}else{matches}
 {if matches==0&&input_failure{-1}else{matches}}
-}
-#[derive(Clone, Copy)]
-struct Fmt(*const i32);
-impl Fmt {
-    fn at(self) -> u32 {
-        unsafe { self.0.read() as u32 }
-    }
-    fn next(&mut self) -> u32 {
-        let b = self.at();
-        if b != 0 {
-            self.0 = unsafe { self.0.add(1) };
-        }
-        b
-    }
-}
-fn space(c: u32) -> bool {
-    unsafe { iswspace(c) != 0 }
-}
-fn digit(c: u32) -> Option<u8> {
-    (48..=57).contains(&c).then(|| (c - 48) as u8)
-}
-struct Spec {
-    width: usize,
-    code: u8,
-    size: u8, // 0 plain, 1 hh, 2 h, 3 l, 4 ll/j/z/t, 5 L
-    discard: bool,
-    allocate: bool,
-    index: u8,
-    set: Option<(Fmt, bool)>,
-}
-impl Spec {
-    fn parse(f: &mut Fmt) -> Result<Self, i32> {
-        let discard = f.at() == 42;
-        if discard {
-            f.next();
-        }
-        let mut probe = *f;
-        let mut index = 0;
-        let first = probe.next();
-        if !discard && probe.at() == 36 {
-            index = digit(first).filter(|d| *d != 0).ok_or(EINVAL)?;
-            probe.next();
-            *f = probe;
-        }
-        let mut width = 0;
-        while let Some(d) = digit(f.at()) {
-            f.next();
-            width = width_digit(width, d).ok_or(EOVERFLOW)?;
-        }
-        let allocate = f.at() == 109;
-        if allocate {
-            f.next();
-        }
-        let mut size = match f.at() {
-            104 => {
-                f.next();
-                if f.at() == 104 {
-                    f.next();
-                    1
-                } else {
-                    2
-                }
-            }
-            108 => {
-                f.next();
-                if f.at() == 108 {
-                    f.next();
-                    4
-                } else {
-                    3
-                }
-            }
-            106 | 122 | 116 => {
-                f.next();
-                4
-            }
-            76 => {
-                f.next();
-                5
-            }
-            _ => 0,
-        };
-        let mut code = u8::try_from(f.next()).map_err(|_| EINVAL)?;
-        if matches!(code, b'S' | b'C') {
-            size = 3;
-            code |= 32;
-        }
-        if allocate && (!matches!(code, b'c' | b's' | b'[') || index != 0) {
-            return Err(ENOTSUP);
-        }
-        let set = if code == b'[' {
-            let invert = f.at() == 94;
-            if invert {
-                f.next();
-            }
-            let at = *f;
-            if f.at() == 93 {
-                f.next();
-            }
-            while !matches!(f.at(), 0 | 93) {
-                f.next();
-            }
-            if f.next() != 93 {
-                return Err(EINVAL);
-            }
-            Some((at, invert))
-        } else {
-            None
-        };
-        match code {
-            b'[' | b's' | b'c' if size == 0 || size == 3 => {}
-            b'p' if size == 0 => {}
-            b'd' | b'i' | b'o' | b'u' | b'x' | b'X' | b'n' if size < 5 => {}
-            b'a' | b'e' | b'f' | b'g' | b'A' | b'E' | b'F' | b'G' if matches!(size, 0 | 3 | 5) => {}
-            _ => return Err(EINVAL),
-        }
-        Ok(Self {
-            width,
-            code,
-            size,
-            discard,
-            allocate,
-            index,
-            set,
-        })
-    }
-    fn matches(&self, c: u32) -> bool {
-        if c == WEOF {
-            return false;
-        }
-        if let Some((mut f, invert)) = self.set {
-            let mut lo = f.next();
-            if lo == 93 {
-                if c == lo {
-                    return !invert;
-                }
-                lo = f.next();
-            }
-            while lo != 93 {
-                if c == lo {
-                    return !invert;
-                }
-                let mut probe = f;
-                if probe.next() == 45 && probe.at() != 93 {
-                    let hi = probe.next();
-                    if set_contains(lo, hi, c) {
-                        return !invert;
-                    }
-                    f = probe;
-                }
-                lo = f.next();
-            }
-            invert
-        } else {
-            self.code == b'c' || !space(c)
-        }
-    }
-}
-struct Cursor {
-    f: *const c_void,
-    n: usize,
-    pending: Option<u32>,
-}
-impl Cursor {
-    fn peek(&mut self) -> u32 {
-        *self
-            .pending
-            .get_or_insert_with(|| unsafe { fgetwc(self.f) })
-    }
-    fn take(&mut self, delta: usize) -> Result<(), i32> {
-        self.n = count_delta(self.n, delta).ok_or(EOVERFLOW)?;
-        self.pending = None;
-        Ok(())
-    }
-    fn skip(&mut self) -> Result<(), i32> {
-        while space(self.peek()) {
-            self.take(1)?;
-        }
-        Ok(())
-    }
-    #[inline(always)]
-    fn return_pending(&mut self) {
-        if let Some(c) = self.pending.take().filter(|&c| c != WEOF) {
-            unsafe {
-                ungetwc(c, self.f);
-            }
-        }
-    }
-}
-impl Drop for Cursor {
-    #[inline(always)]
-    fn drop(&mut self) {
-        self.return_pending();
-    }
-}
-verus! {
+/// Bytes that %n stores: none for `L`.
 #[inline(always)]
 fn count_lane(size:u8)->(r:u8)
- ensures r==if size==1{1u8}else if size==2{2u8}else if size==0{4u8}else{8u8}
-{match size {1=>1,2=>2,0=>4,_=>8}}
-#[inline(always)]
-fn text_progress(chars:usize,stored:usize,wide:bool,encoded:usize,assigned:bool)->(r:Option<(usize,usize)>)
- ensures r.is_some() ==> r.unwrap().0 as int==chars as int+1 &&
-      r.unwrap().1 as int==stored as int+(if !assigned{0int}else if wide{1int}else{encoded as int}),
-   r.is_some() ==> r.unwrap().0<=isize::MAX && r.unwrap().1<=isize::MAX,
-   r.is_some() <==> chars<isize::MAX && (wide || 1<=encoded<=4) &&
-      stored as int+(if !assigned{0int}else if wide{1int}else{encoded as int})<=isize::MAX
-{
- if !wide && !matches!(encoded,1..=4) {return None;}
- let units=if !assigned{0}else if wide{1}else{encoded};
- match (count_delta(chars,1),count_delta(stored,units)){
-    (Some(next),Some(end))=>Some((next,end)),
-    _=>None,
- }
-}
-}
-unsafe fn store_count(dst: *mut u8, size: u8, n: usize) {
-    if !dst.is_null() {
-        unsafe {
-            match count_lane(size) {
-                1 => dst.write(n as u8),
-                2 => dst.cast::<u16>().write(n as u16),
-                4 => dst.cast::<u32>().write(n as u32),
-                _ => dst.cast::<usize>().write(n),
-            }
-        }
-    }
-}
-verus! {
+ ensures r==if size==1{1u8}else if size==2{2u8}else if size==0{4u8}else if size==5{0u8}else{8u8}
+{match size {1=>1,2=>2,0=>4,5=>0,_=>8}}
 fn text_extent(n:u64, wide:bool)->(r:Option<u64>)
  ensures r.is_some() <==> n>0 && ((wide && n<=2305843009213693951)||(!wide && n<=i64::MAX)),
    r.is_some() ==> r.unwrap()<=i64::MAX &&
@@ -289,217 +59,424 @@ fn text_extent(n:u64, wide:bool)->(r:Option<u64>)
 }
 fn text_growth(cap:u64,need:u64)->(r:u64)
  requires cap<=i64::MAX, need<=i64::MAX
- ensures r>=cap, r>=need, r<=i64::MAX
+ ensures r>=cap, r>=need, r<=i64::MAX,
+   need>cap && 2*cap+1>=need && 2*cap+1<=i64::MAX ==> r==2*cap+1
 {
  if need<=cap {cap}
  else if cap<=(i64::MAX as u64-1)/2 && 2*cap+1>=need {2*cap+1}
  else {need}
 }
+/// Units of new storage: one more than a counted item, or 31.
+fn text_room(counted:bool,limit:usize)->(r:usize)
+ requires limit<=i32::MAX
+ ensures r==if counted{limit+1}else{31int}
+{if counted{limit+1}else{31}}
+/// Whether narrow storage grows after a character: once another one of four
+/// bytes would not fit. The first two sizes, below four, are exact.
+fn text_low(cap:usize,used:usize)->(r:bool)
+ ensures r==(cap>=4 && used+4>cap)
+{cap>=4 && used>cap-4}
 }
-struct ScanTextHeap {
+/// Why a scan stops: only the first one can make the result -1.
+enum Fail {
+    Input,
+    Match,
+}
+#[derive(Clone, Copy)]
+struct Fmt(*const i32);
+impl Fmt {
+    fn at(self) -> u32 {
+        unsafe { self.0.read() as u32 }
+    }
+    /// The next character, which is kept if it is the terminator.
+    fn next(&mut self) -> u32 {
+        let c = self.at();
+        if c != 0 {
+            self.0 = self.0.wrapping_add(1);
+        }
+        c
+    }
+    fn accept(&mut self, c: u8) -> bool {
+        let yes = self.at() == u32::from(c);
+        if yes {
+            self.0 = self.0.wrapping_add(1);
+        }
+        yes
+    }
+    fn digit(self) -> Option<u8> {
+        let c = self.at();
+        (48..=57).contains(&c).then(|| (c - 48) as u8)
+    }
+}
+fn space(c: u32) -> bool {
+    unsafe { iswspace(c) != 0 }
+}
+struct Spec {
+    /// An argument by number, counted from the next one, which stays next.
+    position: Option<u8>,
+    discard: bool,
+    width: usize,
+    allocate: bool,
+    size: u8, // 0 plain, 1 hh, 2 h, 3 l/z/t, 4 ll/j, 5 L
+    code: u8,
+}
+impl Spec {
+    fn parse(f: &mut Fmt) -> Option<Self> {
+        let discard = f.accept(b'*');
+        let mut position = None;
+        if !discard && let Some(d) = f.digit() {
+            let mut probe = Fmt(f.0.wrapping_add(1));
+            if probe.accept(b'$') {
+                position = Some(d);
+                *f = probe;
+            }
+        }
+        let mut width = 0;
+        while let Some(d) = f.digit() {
+            width = width_digit(width, d);
+            f.next();
+        }
+        let allocate = f.accept(b'm');
+        let mut size = if f.accept(b'h') {
+            if f.accept(b'h') { 1 } else { 2 }
+        } else if f.accept(b'l') {
+            if f.accept(b'l') { 4 } else { 3 }
+        } else if f.accept(b'j') {
+            4
+        } else if f.accept(b'z') || f.accept(b't') {
+            3
+        } else if f.accept(b'L') {
+            5
+        } else {
+            0
+        };
+        // Zero, a character without a conversion, fails later than this if a
+        // length is in front of it.
+        let mut code = u8::try_from(f.next()).unwrap_or(0);
+        if matches!(code, b'S' | b'C') {
+            code |= 32;
+            size = 3;
+        }
+        if !matches!(
+            code,
+            b'd' | b'i'
+                | b'o'
+                | b'u'
+                | b'x'
+                | b'X'
+                | b'p'
+                | b'n'
+                | b's'
+                | b'c'
+                | b'['
+                | b'a'
+                | b'A'
+                | b'e'
+                | b'E'
+                | b'f'
+                | b'F'
+                | b'g'
+                | b'G'
+        ) {
+            if size == 0 {
+                return None;
+            }
+            code = 0;
+        }
+        Some(Self {
+            position,
+            discard,
+            width,
+            allocate,
+            size,
+            code,
+        })
+    }
+}
+/// What a text item admits.
+enum Set {
+    All,
+    Solid,
+    /// The text of a set, and whether it is inverted.
+    Listed(Fmt, bool),
+}
+impl Set {
+    /// Take the text of a set, whose first character never ends it.
+    fn parse(f: &mut Fmt) -> Option<Self> {
+        let invert = f.accept(b'^');
+        let set = Self::Listed(*f, invert);
+        f.accept(b']');
+        loop {
+            match f.next() {
+                0 => return None,
+                93 => return Some(set),
+                _ => {}
+            }
+        }
+    }
+    fn contains(&self, c: u32) -> bool {
+        let (mut f, invert) = match *self {
+            Self::All => return true,
+            Self::Solid => return !space(c),
+            Self::Listed(f, invert) => (f, invert),
+        };
+        let mut before = f.next();
+        let mut found = before == c;
+        while !found && f.at() != 93 {
+            let low = before;
+            before = f.next();
+            found = if before == 45 && f.at() != 93 {
+                before = f.next();
+                set_contains(low, before, c)
+            } else {
+                before == c
+            };
+        }
+        found != invert
+    }
+}
+struct Input(*const c_void);
+impl Input {
+    fn get(&self) -> u32 {
+        unsafe { __fgetwc_unlocked(self.0) }
+    }
+    /// Return the character of the last `get`. For ASCII musl moves its cursor
+    /// back, which keeps the status of the stream.
+    fn unget(&self, c: u32) {
+        unsafe {
+            if c < 128 {
+                __velc_wscan_unget(c as i32, self.0);
+            } else if c != WEOF {
+                ungetwc(c, self.0);
+            }
+        }
+    }
+    /// Skip blanks, counting them. Returns the next character, already taken.
+    fn solid(&self, read: &mut usize) -> u32 {
+        loop {
+            let c = self.get();
+            if !space(c) {
+                return c;
+            }
+            *read += 1;
+        }
+    }
+}
+unsafe fn store_count(dst: *mut u8, size: u8, n: usize) {
+    if !dst.is_null() {
+        unsafe {
+            match count_lane(size) {
+                0 => {}
+                1 => dst.write(n as u8),
+                2 => dst.cast::<u16>().write(n as u16),
+                4 => dst.cast::<u32>().write(n as u32),
+                _ => dst.cast::<usize>().write(n),
+            }
+        }
+    }
+}
+/// Where the units go: nowhere (null), the caller's array, or storage of `cap`
+/// units that is freed unless it is published.
+struct Room {
     p: *mut u8,
     cap: usize,
+    used: usize,
     wide: bool,
 }
-impl Drop for ScanTextHeap {
+impl Drop for Room {
     #[inline(always)]
     fn drop(&mut self) {
-        if !self.p.is_null() {
+        if self.cap != 0 {
             unsafe { free(self.p.cast()) };
         }
     }
 }
-impl ScanTextHeap {
-    #[inline(always)]
-    fn reserve(&mut self, need: usize) -> Result<(), i32> {
+impl Room {
+    fn reserve(&mut self, need: usize) -> Result<(), Fail> {
         if need <= self.cap {
             return Ok(());
         }
         let cap = text_growth(self.cap as u64, need as u64);
-        let bytes = text_extent(cap, self.wide).ok_or(EOVERFLOW)? as usize;
-        let p = if self.p.is_null() {
-            unsafe { malloc(bytes) }
-        } else {
-            unsafe { realloc(self.p.cast(), bytes) }
+        let p = match text_extent(cap, self.wide) {
+            None => {
+                super::super::streams::errno(ENOMEM);
+                ptr::null_mut()
+            }
+            Some(bytes) if self.p.is_null() => unsafe { malloc(bytes as usize) },
+            Some(bytes) => unsafe { realloc(self.p.cast(), bytes as usize) },
         };
         if p.is_null() {
-            return Err(ENOMEM);
+            return Err(Fail::Input);
         }
         self.p = p.cast();
         self.cap = cap as usize;
         Ok(())
     }
+    fn write_wide(&self, c: u32) {
+        // SAFETY: the caller's array suits the item, and storage has room.
+        unsafe { self.p.cast::<u32>().add(self.used).write(c) };
+    }
+    fn push(&mut self, c: u32) -> Result<(), Fail> {
+        let owned = self.cap != 0;
+        if self.wide {
+            if !self.p.is_null() {
+                self.write_wide(c);
+                self.used += 1;
+                if self.used == self.cap {
+                    self.reserve(self.cap + 1)?;
+                }
+            }
+            return Ok(());
+        }
+        // A character without an encoding fails even if nothing is stored.
+        let mut text = [0u8; 4];
+        let n = unsafe { wctomb(text.as_mut_ptr(), c as i32) };
+        let n = usize::try_from(n).map_err(|_| Fail::Input)?.min(4);
+        if self.p.is_null() {
+            return Ok(());
+        }
+        if owned {
+            // musl writes past the end of storage below four bytes.
+            self.reserve(self.used + n)?;
+        }
+        unsafe { ptr::copy_nonoverlapping(text.as_ptr(), self.p.add(self.used), n) };
+        self.used += n;
+        if owned && text_low(self.cap, self.used) {
+            self.reserve(self.cap + 1)?;
+        }
+        Ok(())
+    }
 }
-fn text(cur: &mut Cursor, spec: &Spec, dst: *mut u8) -> Result<bool, i32> {
-    let n = if spec.width == 0 && spec.code == b'c' {
-        1
-    } else {
-        spec.width
-    };
-    let wide = spec.size == 3;
+fn text(f: &Input, spec: &Spec, set: &Set, dst: *mut u8) -> Result<usize, Fail> {
+    let single = spec.code == b'c';
+    let limit = spec.width.max(usize::from(single));
     let allocate = spec.allocate && !dst.is_null();
-    let mut heap = ScanTextHeap {
-        p: ptr::null_mut(),
+    let stored = matches!(spec.size, 0 | 3) && !allocate;
+    let mut room = Room {
+        p: if stored { dst } else { ptr::null_mut() },
         cap: 0,
-        wide,
+        used: 0,
+        wide: spec.size == 3,
     };
     if allocate {
-        heap.reserve(if spec.code == b'c' {
-            count_delta(n, 1).ok_or(EOVERFLOW)?
+        room.reserve(text_room(single, limit))?;
+    }
+    let mut count = 0;
+    while limit == 0 || count < limit {
+        let c = f.get();
+        if c == WEOF || !set.contains(c) {
+            f.unget(c);
+            if single || count == 0 {
+                return Err(Fail::Match);
+            }
+            break;
+        }
+        room.push(c)?;
+        count += 1;
+    }
+    if !single && !room.p.is_null() {
+        if room.wide {
+            room.write_wide(0);
         } else {
-            31
-        })?;
-    }
-    let mut k = 0;
-    let mut out = 0;
-    while (n == 0 || k < n) && spec.matches(cur.peek()) {
-        let c = cur.peek() as i32;
-        let mut scratch = [0u8; 4];
-        let count = if wide {
-            1
-        } else {
-            let bytes = unsafe { wctomb(scratch.as_mut_ptr(), c) };
-            if !(1..=4).contains(&bytes) {
-                return Err(84);
-            }
-            bytes as usize
-        };
-        cur.take(1)?;
-        let (next, end) = text_progress(k, out, wide, count, !dst.is_null()).ok_or(EOVERFLOW)?;
-        k = next;
-        if !dst.is_null() {
-            let mut dest = dst;
-            if allocate {
-                heap.reserve(end)?;
-                dest = heap.p;
-            }
-            unsafe {
-                if wide {
-                    dest.cast::<i32>().add(out).write(c);
-                } else {
-                    ptr::copy_nonoverlapping(scratch.as_ptr(), dest.add(out), count);
-                }
-            }
-            out = end;
-            if allocate
-                && if wide {
-                    out == heap.cap
-                } else {
-                    out > heap.cap.saturating_sub(4)
-                }
-            {
-                heap.reserve(count_delta(heap.cap, 1).ok_or(EOVERFLOW)?)?;
-            }
+            unsafe { room.p.add(room.used).write(0) };
         }
     }
-    if k == 0 || (spec.code == b'c' && k != n) {
-        return Ok(false);
+    if allocate {
+        room.cap = 0;
+        unsafe { dst.cast::<*mut u8>().write(room.p) };
     }
-    if !dst.is_null() {
-        if spec.code != b'c' {
-            let mut dest = dst;
-            if allocate {
-                heap.reserve(count_delta(out, 1).ok_or(EOVERFLOW)?)?;
-                dest = heap.p;
-            }
-            unsafe {
-                if wide {
-                    dest.cast::<i32>().add(out).write(0);
-                } else {
-                    dest.add(out).write(0);
-                }
-            }
-        }
-        if allocate {
-            unsafe {
-                dst.cast::<*mut u8>().write(heap.p);
-            }
-            heap.p = ptr::null_mut();
-        }
-    }
-    Ok(true)
+    Ok(count)
 }
 
-fn run(cur: &mut Cursor, mut f: Fmt, mut args: VaList, matches: &mut i32) -> Result<bool, i32> {
-    let original = args;
-    while f.at() != 0 {
-        // A directive after the end or an error tries to read again.
-        cur.pending = cur.pending.filter(|c| *c != WEOF);
-        let ch = f.next();
+fn run(f: &Input, mut fmt: Fmt, args: &mut VaList, matches: &mut i32) -> Result<(), Fail> {
+    let mut read = 0;
+    while fmt.at() != 0 {
+        let ch = fmt.next();
         if space(ch) {
-            cur.skip()?;
+            while space(fmt.at()) {
+                fmt.next();
+            }
+            f.unget(f.solid(&mut read));
             continue;
         }
-        if ch != 37 || f.at() == 37 {
-            if ch == 37 {
-                f.next();
-                cur.skip()?;
+        if ch != 37 || fmt.at() == 37 {
+            let c = if ch == 37 {
+                fmt.next();
+                f.solid(&mut read)
+            } else {
+                f.get()
+            };
+            if c != ch {
+                f.unget(c);
+                return Err(if c == WEOF { Fail::Input } else { Fail::Match });
             }
-            if cur.peek() != ch {
-                return Ok(cur.peek() == WEOF);
-            }
-            cur.take(1)?;
+            read += 1;
             continue;
         }
-        let spec = Spec::parse(&mut f)?;
+        let spec = Spec::parse(&mut fmt).ok_or(Fail::Input)?;
+        // The format promises these pointer arguments.
         let dst = if spec.discard {
-            ptr::null_mut()
-        } else if spec.index != 0 {
-            let mut copy = original;
-            for _ in 1..spec.index {
-                copy.pointer()?;
+            Ok(ptr::null())
+        } else if let Some(position) = spec.position {
+            let mut args = *args;
+            for _ in 1..position {
+                let _ = args.pointer();
             }
-            copy.pointer()?.cast_mut()
+            args.pointer()
         } else {
-            args.pointer()?.cast_mut()
+            args.pointer()
         };
+        let dst = dst.map_err(|_| Fail::Input)?.cast_mut();
         if spec.code == b'n' {
-            unsafe {
-                store_count(dst, spec.size, cur.n);
-            };
+            unsafe { store_count(dst, spec.size, read) };
             continue;
         }
-        if !matches!(spec.code, b'c' | b'[') {
-            cur.skip()?;
-        }
-        if cur.peek() == WEOF {
-            return Ok(true);
-        }
-        if matches!(spec.code, b'c' | b's' | b'[') {
-            if !text(cur, &spec, dst)? {
-                return Ok(false);
-            }
+        let c = if matches!(spec.code, b'c' | b'[') {
+            f.get()
         } else {
-            cur.return_pending();
-            let mut count = 0;
-            let result = unsafe {
-                __velc_scan_wide_number(cur.f, spec.width, spec.code, spec.size, dst, &mut count)
-            };
-            if result <= 0 {
-                return Ok(result < 0);
-            }
-            cur.take(count)?;
+            f.solid(&mut read)
+        };
+        if c == WEOF {
+            return Err(Fail::Input);
         }
-        if !spec.discard {
-            *matches = matches.checked_add(1).ok_or(EOVERFLOW)?;
+        f.unget(c);
+        let set = match spec.code {
+            0 => return Err(Fail::Input),
+            b'c' => Some(Set::All),
+            b's' => Some(Set::Solid),
+            b'[' => Some(Set::parse(&mut fmt).ok_or(Fail::Input)?),
+            _ => None,
+        };
+        read += if let Some(set) = set {
+            text(f, &spec, &set, dst)?
+        } else {
+            let mut count = 0;
+            match unsafe {
+                __velc_scan_wide_number(f.0, spec.width, spec.code, spec.size, dst, &mut count)
+            } {
+                1 => count,
+                0 => return Err(Fail::Match),
+                _ => return Err(Fail::Input),
+            }
+        };
+        if !dst.is_null() {
+            *matches = matches.wrapping_add(1);
         }
     }
-    Ok(false)
+    Ok(())
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn vfwscanf(f: *const c_void, fmt: *const i32, args: *const VaList) -> i32 {
     let _locked = unsafe { crate::streams::locked(f) };
     unsafe { fwide(f, 1) };
-    let mut matching = 0;
-    let mut cursor = Cursor {
-        f,
-        n: 0,
-        pending: None,
-    };
-    match run(&mut cursor, Fmt(fmt), unsafe { args.read() }, &mut matching) {
-        Ok(input) => disposition(matching, input),
-        Err(e) => fail(e, disposition(matching, true)),
-    }
+    let mut matches = 0;
+    let end = run(
+        &Input(f),
+        Fmt(fmt),
+        &mut unsafe { args.read() },
+        &mut matches,
+    );
+    disposition(matches, matches!(end, Err(Fail::Input)))
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn vwscanf(fmt: *const i32, args: *const VaList) -> i32 {

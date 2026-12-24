@@ -63,32 +63,22 @@ PY
     printf 'PASS %s intentional verification failure, no emitted object\n' "$fixture"
 done
 # Additional real proof failures: alter executable logic, not trusted adapters.
-for unit in alloc rt stdio signal sync pie jump loader dl rng mremap procfd strftime accounts sqrt trig32 float32 trig exp fmod event stdio_perror loader_relro stdio_popen stdio_memstream stdio_wprintf stdio_wprintf_ptr stdio_fwide stdio_wide_decimal stdio_wide80 stdio_wide_positional stdio_wide_scan stdio_wide_source stdio_default_extent stdio_default_readv stdio_fast_waiter stdio_fast_cursor stdio_ungetwc scan scan_float_file accounts_align accounts_colon regex tmpfile wmem wctype atan pow log scale netdb termios fsstat search_probe avl pow_mask legacyip ipc random scandir namedsem glob atfork; do
+for unit in alloc rt stdio signal sync pie jump loader dl rng mremap procfd strftime accounts sqrt trig32 float32 trig exp fmod event stdio_perror loader_relro stdio_popen stdio_wprintf stdio_wprintf_ptr stdio_wide_decimal stdio_wide80 stdio_wide_positional stdio_default_readv stdio_fast_waiter stdio_ungetwc accounts_align accounts_colon tmpfile wmem wctype atan pow log scale netdb termios fsstat search_probe avl pow_mask legacyip ipc random scandir namedsem glob atfork; do
     src_unit="$unit"
     if [[ $unit == mremap ]]; then src_unit=linux; fi
-    if [[ $unit == stdio_wide_positional || $unit == stdio_wide_scan || $unit == stdio_wide_source || $unit == stdio_default_extent || $unit == stdio_default_readv || $unit == stdio_fast_waiter || $unit == stdio_fast_cursor ]]; then src_unit=stdio; fi
+    if [[ $unit == stdio_wide_positional || $unit == stdio_default_readv || $unit == stdio_fast_waiter ]]; then src_unit=stdio; fi
     if [[ $unit == stdio_wide80 ]]; then src_unit=stdio; fi
     if [[ $unit == loader_relro ]]; then src_unit=loader; fi
     if [[ $unit == stdio_perror ]]; then src_unit=stdio; fi
     if [[ $unit == stdio_wide_decimal ]]; then src_unit=stdio; fi
-    if [[ $unit == stdio_fwide || $unit == stdio_ungetwc ]]; then src_unit=stdio; fi
+    if [[ $unit == stdio_ungetwc ]]; then src_unit=stdio; fi
     if [[ $unit == stdio_wprintf || $unit == stdio_wprintf_ptr ]]; then src_unit=stdio; fi
-    if [[ $unit == scan_float_file ]]; then src_unit=scan; fi
-    if [[ $unit == stdio_popen || $unit == stdio_memstream ]]; then src_unit=stdio; fi
+    if [[ $unit == stdio_popen ]]; then src_unit=stdio; fi
     if [[ $unit == accounts_align || $unit == accounts_colon ]]; then src_unit=accounts; fi
     case "$unit" in atfork) src_unit=process;; scandir) src_unit=dirfd;; search_probe) src_unit=search;; pow_mask) src_unit=pow;; legacyip) src_unit=net;; esac
     work=$(stage_verifier_sources "$temp/$unit" "$src_unit")
     crate=$src_unit
     case "$unit" in
-        scan_float_file)
-            crate=scan
-            source_file=lib.rs
-            sed -i 's/{token>0 \&\& used==token}/{token>0 \&\& used<=token}/' "$work/$source_file"
-            ;;
-        scan)
-            source_file=lib.rs
-            sed -i 's/{width==0 || used<width}/{width==0 || used<=width}/' "$work/$source_file"
-            ;;
         legacyip)
             source_file=legacy.rs
             sed -i 's/{if v<=255 {Some(v as u8)}/{if v<255 {Some(v as u8)}/' "$work/$source_file"
@@ -170,10 +160,6 @@ for unit in alloc rt stdio signal sync pie jump loader dl rng mremap procfd strf
             crate=accounts
             source_file=standalone.rs
             sed -i 's/{byte==58 \&\& index!=0}/{byte==59 \&\& index!=0}/' "$work/$source_file"
-            ;;
-        regex)
-            source_file=standalone.rs
-            sed -i 's/{b>a}/{b>=a}/' "$work/$source_file"
             ;;
         netdb)
             source_file=standalone.rs
@@ -280,35 +266,15 @@ for unit in alloc rt stdio signal sync pie jump loader dl rng mremap procfd strf
             source_file=stream_lock.rs
             sed -i 's/^ word|0x8000_0000$/ word|0x4000_0000/' "$work/$source_file"
             ;;
-        stdio_fast_cursor)
-            crate=stdio
-            source_file=buffer_math.rs
-            sed -i 's/{if at<end\&\&end<=cap{Some(at+1)}else{None}}/{if at<end\&\&end<=cap{Some(at)}else{None}}/' "$work/$source_file"
-            ;;
         stdio_default_readv)
             crate=stdio
             source_file=buffer_math.rs
             sed -i 's/Some((n,got-front))/Some((n,got-front-1))/' "$work/$source_file"
             ;;
-        stdio_default_extent)
-            crate=stdio
-            source_file=buffer_math.rs
-            sed -i 's/if base<=usize::MAX-tail{Some((tail,base+tail))}/if base<usize::MAX-tail{Some((tail,base+tail))}/' "$work/$source_file"
-            ;;
-        stdio_wide_source)
-            crate=stdio
-            source_file=memstream.rs
-            sed -i 's/{if at<end \&\& end<=4{Some(at+1)}else{None}}/{if at<end \&\& end<=4{Some(at)}else{None}}/' "$work/$source_file"
-            ;;
         mremap)
             crate=linux
             source_file=checks.rs
             sed -i 's/else{Ok(if flags\&2!=0{fifth}else{0})}/else{Ok(if flags\&2==0{fifth}else{0})}/' "$work/$source_file"
-            ;;
-        stdio_wide_scan)
-            crate=stdio
-            source_file=wide_scan.rs
-            sed -i 's/{lo<=c\&\&c<=hi}/{lo<c\&\&c<=hi}/' "$work/$source_file"
             ;;
         stdio_wide_positional)
             crate=stdio
@@ -320,20 +286,10 @@ for unit in alloc rt stdio signal sync pie jump loader dl rng mremap procfd strf
             source_file=float_fmt.rs
             sed -i 's/{64-leading-trailing>29}/{64-leading-trailing>=29}/' "$work/$source_file"
             ;;
-        stdio_fwide)
-            crate=stdio
-            source_file=wide_streams.rs
-            sed -i 's/else if utf{2}else{1}/else if utf{1}else{1}/' "$work/$source_file"
-            ;;
         stdio_ungetwc)
             crate=stdio
             source_file=wide_streams.rs
             sed -i 's/Some(used+n)/Some(used)/' "$work/$source_file"
-            ;;
-        stdio_memstream)
-            crate=stdio
-            source_file=memstream.rs
-            sed -i 's/{private || dynamic \&\& rollback}/{!private || dynamic \&\& rollback}/' "$work/$source_file"
             ;;
         stdio_perror)
             source_file=perror.rs

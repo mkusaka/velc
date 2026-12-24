@@ -3,8 +3,9 @@
 
 /* scan.o also refers to the wide-stream hooks of the stdio unit. sscanf never
  * reaches them, so the test does not need that unit. */
+__attribute__((weak)) int __velc_wscan_start(void *f) { abort(); }
 __attribute__((weak)) int __velc_wscan_get(void *f) { abort(); }
-__attribute__((weak)) int __velc_wscan_unget(int c, void *f) { abort(); }
+__attribute__((weak)) void __velc_wscan_unget(int c, void *f) { abort(); }
 
 static const char *const inputs[] = {
 	"1.5", "-2.5e3 7", "1e", "1e+", "1e5x", "0x1.8p3", "0x", "0x.p1", "0x1p", "0x1p+", "inf", "infinity", "infin",

@@ -7,10 +7,10 @@ out=$(mktemp -d)
 trap 'rm -rf -- "$out"' EXIT
 cc="$ref/bin/musl-gcc"
 "$cc" -std=c11 -O2 -Wall -Wextra -Werror -fno-builtin -fno-pie -c fixture.c -o "$out/c.o"
-"$cc" -static -no-pie -Wl,--wrap=malloc,--wrap=realloc,--wrap=free "$out/c.o" -lm -o "$out/ref"
-ld -static -z noexecstack --wrap=malloc --wrap=realloc --wrap=free "$core/crt1.o" "$out/c.o" "${obj[@]}" "$core/libvelc.a" -o "$out/velc"
+"$cc" -static -no-pie -Wl,--wrap=malloc,--wrap=realloc "$out/c.o" -lm -o "$out/ref"
+ld -static -z noexecstack --wrap=malloc --wrap=realloc "$core/crt1.o" "$out/c.o" "${obj[@]}" "$core/libvelc.a" -o "$out/velc"
 timeout 15 "$out/ref" >"$out/ref.stdout"
-timeout 15 "$out/velc" negative >"$out/velc.stdout"
+timeout 15 "$out/velc" >"$out/velc.stdout"
 diff -u "$out/ref.stdout" "$out/velc.stdout"
 [[ $(wc -l <"$out/velc.stdout") == 1249 ]]
 printf 'PASS native floating FILE scan: %s paired static observations\n' "$(wc -l <"$out/velc.stdout")"

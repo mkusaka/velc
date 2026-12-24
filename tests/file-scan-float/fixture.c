@@ -1,4 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
+#include <math.h>
 #include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -16,14 +17,11 @@ static int owned(const void *p,const char *file) {
 #endif
 static void ck(int b,int n){if(!b){fprintf(stderr,"assert %d errno %d\n",n,errno);exit(n);}}
 #ifndef OWNER
-static int fault,allocs,frees;
-static void *last;
+static int no_memory;
 void *__real_malloc(size_t);
 void *__real_realloc(void *,size_t);
-void __real_free(void *);
-void *__wrap_malloc(size_t n){if(fault==1){errno=ENOMEM;return NULL;}void*p=__real_malloc(n);if(fault==2&&p){last=p;++allocs;}return p;}
-void *__wrap_realloc(void *p,size_t n){if(fault==2&&p==last){errno=ENOMEM;return NULL;}return __real_realloc(p,n);}
-void __wrap_free(void *p){if(p&&p==last){++frees;last=NULL;}__real_free(p);}
+void *__wrap_malloc(size_t n){ck(!no_memory,24);return __real_malloc(n);}
+void *__wrap_realloc(void *p,size_t n){ck(!no_memory,25);return __real_realloc(p,n);}
 #endif
 static void row(const char *s,unsigned w,unsigned wide){
  FILE*f=fmemopen((void*)s,strlen(s),"r");ck(!!f,20);
@@ -68,25 +66,14 @@ int main(int argc,char **argv){
  f=fdopen(p[0],"r");ck(!!f,40);d=1;ck(fscanf(f,"%lf",&d)==0&&d==1&&fgetc(f)=='!',41);
  ck(!fclose(f),42);close(p[1]);
 #ifndef OWNER
- if(argc>1){
-  for(int k=1;k<3;k++){
-   f=fmemopen(big,sizeof big-1,"r");ck(!!f,43);fault=k;d=9.0;errno=0;
-   ck(fscanf(f,"%lf",&d)==EOF&&d==9.0&&errno==ENOMEM,44);fault=0;
-   ck(ftell(f)==(k==1?128:256)&&fgetc(f)=='0',45);fclose(f);
-  }
-  ck(allocs==1&&frees==1&&!last,46);
-  static char huge[65538];memset(huge,'7',sizeof huge);
-  f=fmemopen(huge,sizeof huge,"r");ck(!!f,47);d=12;errno=0;
-  ck(fscanf(f,"%lf",&d)==EOF&&d==12&&errno==EOVERFLOW,48);
-  ck(ftell(f)==65536&&fgetc(f)=='7',49);fclose(f);
-  f=fmemopen(big,sizeof big-1,"r");ck(!!f,50);
-  long double other=11.0L;errno=0;
-  ck(fscanf(f,"%Lf",&other)==1&&other==1.0L&&errno==0&&ftell(f)==492&&fgetc(f)=='!',51);
-  fclose(f);
-  f=fmemopen(big,sizeof big-1,"r");ck(!!f,52);fault=1;other=11.0L;errno=0;
-  ck(fscanf(f,"%Lf",&other)==EOF&&other==11.0L&&errno==ENOMEM,53);fault=0;
-  ck(ftell(f)==128&&fgetc(f)=='0',54);fclose(f);
- }
+ /* Items of any length are read without allocating. */
+ static char huge[70000];memset(huge,'7',sizeof huge);
+ f=fmemopen(huge,sizeof huge,"r");FILE*g=fmemopen(big,493,"r");ck(f&&g,43);
+ no_memory=1;d=12;errno=0;
+ ck(fscanf(f,"%lf",&d)==1&&isinf(d)&&errno==ERANGE&&feof(f),44);
+ long double other=11.0L;errno=0;
+ ck(fscanf(g,"%Lf",&other)==1&&other==1.0L&&errno==0&&ftell(g)==492&&fgetc(g)=='!',45);
+ no_memory=0;fclose(f);fclose(g);
 #endif
  return 0;
 }

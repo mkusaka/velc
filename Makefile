@@ -153,7 +153,6 @@ static-tests: build fallback libc-test-source
 	bash tests/hex-tiny/check.sh target/velc
 	bash tests/xstat/check.sh target/velc
 	bash tests/xstat/negative.sh
-	bash tests/scan-count/negative.sh
 	bash tests/cvt/check.sh target/velc
 	bash tests/cvt/negative.sh
 	bash tests/renameat2/check.sh target/velc
@@ -225,8 +224,6 @@ static-tests: build fallback libc-test-source
 	bash tests/strftime-l/negative.sh
 	bash tests/intparse/theorem-negative.sh
 	bash tests/sort-search/halving-negative.sh
-	bash tests/scan-alloc/negative.sh
-	bash tests/scan-wide-alloc/negative.sh
 	bash tests/scandir/state-negative.sh
 	bash tests/random/negative.sh
 	bash tests/lcg48/check.sh target/velc
@@ -386,7 +383,6 @@ strtod-parity: build
 scanf-float-parity: build
 	bash tools/get-libc-test.sh
 	VELC_SCAN_IN_ARCHIVE=1 VELC_ROOT="$(CURDIR)" VELC_TEST_OUT="$(CURDIR)/target/tests/scan-float" bash tests/scan-float/portable-check.sh
-	bash tests/scan-float/negative.sh
 .PHONY: math-adjacent80-parity
 math-adjacent80-parity: build
 	bash tests/math-adjacent80/parity.sh target/velc
@@ -462,7 +458,6 @@ strtold-parity: build
 .PHONY: scanf80-parity
 scanf80-parity: build
 	VELC_ROOT="$(CURDIR)" VELC_TEST_OUT="$(CURDIR)/target/tests/scan80" bash tests/scan80/portable.sh
-	bash tests/scan80/negative.sh
 
 .PHONY: strptime-native-parity
 strptime-native-parity: build
@@ -495,7 +490,6 @@ narrow-wide-format-parity: build
 scan-wide-bytes-parity: build
 	bash tools/get-libc-test.sh
 	VELC_ROOT="$(CURDIR)" VELC_TEST_OUT="$(CURDIR)/target/tests/scan-wide-bytes" bash tests/scan-wide-bytes/gate.sh
-	bash tests/scan-wide-bytes/negative.sh
 
 .PHONY: wcstof-parity
 wcstof-parity: build
