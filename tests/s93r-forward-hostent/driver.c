@@ -26,26 +26,19 @@ int __wrap___get_resolv_conf(void *unused,char *search,size_t cap)
     _Exit(97); /* No ambient DNS configuration, even on unexpected fallback. */
 }
 #else
-int __real_open(const char *,int,...);
-int __wrap_open(const char *path,int flags,...)
+extern FILE *__real_fopen(const char *,const char *);
+FILE *__wrap_fopen(const char *path,const char *mode)
 {
-    if(!fixture_hosts||strcmp(path,"/etc/hosts")||flags!=(O_CLOEXEC|O_NONBLOCK))_Exit(96);
-    if(fixture_open_failure){errno=EIO;return -1;}
-    return __real_open(fixture_hosts,flags);
+    /* No ambient DNS configuration, even on unexpected fallback. */
+    if(!fixture_hosts||strcmp(path,"/etc/hosts")||strcmp(mode,"rbe"))_Exit(96);
+    if(fixture_open_failure){errno=EIO;return NULL;}
+    return __real_fopen(fixture_hosts,mode);
 }
 #endif
 int adapter(const char *name,int family,struct hostent *h,char *buf,size_t cap,struct hostent **out,int *err)
 {
     return family==AF_INET && strcmp(name,"alias.fixture") ? gethostbyname_r(name,h,buf,cap,out,err)
                            : gethostbyname2_r(name,family,h,buf,cap,out,err);
-}
-int caller_named_errno(void)
-{
-#ifdef PINNED
-    return EINVAL;
-#else
-    return 76;
-#endif
 }
 
 struct bpf{uint16_t code;uint8_t jt,jf;uint32_t k;};

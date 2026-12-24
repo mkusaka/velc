@@ -1,6 +1,5 @@
 #define _GNU_SOURCE 1
 #include <errno.h>
-#include <fcntl.h>
 #include <netdb.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -26,23 +25,19 @@ int __wrap___get_resolv_conf(void *unused,char *search,size_t cap)
     _Exit(97); /* No ambient DNS configuration, even on unexpected fallback. */
 }
 #else
-int __real_open(const char *,int,...);
-int __wrap_open(const char *path,int flags,...)
+extern FILE *__real_fopen(const char *,const char *);
+FILE *__wrap_fopen(const char *path,const char *mode)
 {
-    if(!fixture_hosts||strcmp(path,fixture_hosts)||flags!=(O_CLOEXEC|O_NONBLOCK))_Exit(96);
-    if(fixture_open_failure){errno=EIO;return -1;}
-    return __real_open(path,flags);
+    /* No ambient DNS configuration, even on unexpected fallback. */
+    if(!fixture_hosts||strcmp(path,"/etc/hosts")||strcmp(mode,"rbe"))_Exit(96);
+    if(fixture_open_failure){errno=EIO;return NULL;}
+    return __real_fopen(fixture_hosts,mode);
 }
-extern int __velc_hostent_local(const char*,int,struct hostent*,char*,size_t,struct hostent**,int*,const char*);
 #endif
 
 int adapter(const char *name,int family,struct hostent *h,char *buf,size_t cap,struct hostent **out,int *err)
 {
-#ifdef PINNED
     return gethostbyname2_r(name,family,h,buf,cap,out,err);
-#else
-    return __velc_hostent_local(name,family,h,buf,cap,out,err,fixture_hosts);
-#endif
 }
 
 struct bpf{uint16_t code;uint8_t jt,jf;uint32_t k;};

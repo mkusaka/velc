@@ -11,7 +11,7 @@ cc=("$MUSL_PREFIX/bin/musl-gcc" -std=c11 -O2 -Wall -Wextra -Werror -fPIE -fno-bu
 "${cc[@]}" -c "$here/driver.c" -o "$t/own-driver.o"
 ld -static -z noexecstack --wrap=__fopen_rb_ca --wrap=__get_resolv_conf -Map "$t/ref.map" \
     "$m/crt1.o" "$t/same.o" "$t/ref-driver.o" "$m/libc.a" -o "$t/ref"
-ld -static -z noexecstack --wrap=open -Map "$t/own.map" \
+ld -static -z noexecstack --wrap=fopen -Map "$t/own.map" \
     "$core/crt1.o" "$t/same.o" "$t/own-driver.o" "$core/libvelc.a" -o "$t/own"
 sed -n 's/^LOAD //p' "$t/ref.map" |cmp - <(printf '%s\n' "$m/crt1.o" "$t/same.o" "$t/ref-driver.o" "$m/libc.a")
 sed -n 's/^LOAD //p' "$t/own.map" |cmp - <(printf '%s\n' "$core/crt1.o" "$t/same.o" "$t/own-driver.o" "$core/libvelc.a")

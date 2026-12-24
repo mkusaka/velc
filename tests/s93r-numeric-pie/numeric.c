@@ -58,8 +58,7 @@ int main(int argc, char **argv)
         (void)syscall(SYS_openat, AT_FDCWD, argv[1], O_RDONLY, 0);
         return 95; /* Reached only if the guard did not stop this call. */
     }
-    const int pinned = strcmp(argv[2], "ref") == 0;
-    REQUIRE(pinned || strcmp(argv[2], "candidate") == 0);
+    REQUIRE(strcmp(argv[2], "ref") == 0 || strcmp(argv[2], "candidate") == 0);
     owner((void *)gethostbyname_r, argv[1]);
     owner((void *)gethostbyname2_r, argv[1]);
     unsigned rows = 0;
@@ -83,7 +82,7 @@ int main(int argc, char **argv)
                 int code = e->plain
                     ? gethostbyname_r(e->name, &h, p, capacity, &result, &he)
                     : gethostbyname2_r(e->name, e->family, &h, p, capacity, &result, &he);
-                const int want_errno = k == 2 && pinned ? EINVAL : 54;
+                const int want_errno = k == 2 ? EINVAL : 54;
                 if (errno != want_errno) fprintf(stderr, "case=%u align=%u delta=%u errno=%d expected=%d\n", k, a, d, errno, want_errno);
                 REQUIRE(h.h_addrtype == e->family && h.h_length == (int)e->width && he == 78 && errno == want_errno);
                 if (d == 0) {

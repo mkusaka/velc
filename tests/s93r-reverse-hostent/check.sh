@@ -8,7 +8,7 @@ chmod 0444 "$W/hosts"
 before=$(sha256sum "$W/hosts")
 cc -nostdinc -isystem abi/musl/include -std=c11 -fno-builtin -fno-pie -O2 -Wall -Wextra -Werror \
     -c tests/s93r-reverse-hostent/fixture.c -o "$W/check.o"
-wrap=(--wrap=open --wrap=__fopen_rb_ca --wrap=__res_send)
+wrap=(--wrap=fopen --wrap=__fopen_rb_ca --wrap=__res_send)
 ld -static -z noexecstack "${wrap[@]}" -u __fopen_rb_ca -o "$W/ref" "$M/crt1.o" "$W/check.o" "$M/libc.a"
 ld -static -z noexecstack "${wrap[@]}" -o "$W/velc" "$C/crt1.o" "$W/check.o" "$C/libvelc.a"
 for t in ref velc; do

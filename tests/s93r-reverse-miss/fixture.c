@@ -8,42 +8,45 @@
 #include <string.h>
 #include <stdint.h>
 #include <errno.h>
-#include <fcntl.h>
-#include <sys/mman.h>
-static long call3(long n,long a,long b,long c){
- register long d __asm__("r10")=0,e __asm__("r8")=0,f __asm__("r9")=0; long r;__asm__ volatile("syscall":"=a"(r):"a"(n),"D"(a),"S"(b),"d"(c),"r"(d),"r"(e),"r"(f):"rcx","r11","memory");return r;
-}
+#include <sys/syscall.h>
 struct F {uint16_t c;uint8_t t,f;uint32_t k;};
 struct P {unsigned short count;const struct F *filter;};
+/* There are no sockets, so no name server can be asked. A process that still
+   tries to send is killed. */
 static int sandbox(void){
- const struct F f[]={{0x20,0,0,0},{0x35,0,2,41},{0x35,1,0,56},{0x06,0,0,0x80000000},{0x06,0,0,0x7fff0000}};
+#define KILL(nr) {0x15,0,1,nr},{0x06,0,0,0x80000000}
+ const struct F f[]={{0x20,0,0,0},{0x15,0,1,SYS_socket},{0x06,0,0,0x00050000|EACCES},KILL(SYS_connect),KILL(SYS_sendto),
+  KILL(SYS_sendmsg),KILL(SYS_sendmmsg),KILL(SYS_bind),{0x06,0,0,0x7fff0000}};
  const struct P p={sizeof f/sizeof *f,f};
- return call3(157,38,1,0)||call3(317,1,0,(long)&p);
+ return syscall(SYS_prctl,38,1,0,0,0)||syscall(SYS_seccomp,1,0,&p);
 }
 
 static const char *hosts;
 static unsigned opens, asks;
-static int previous, pinned, io_error;
+static int pinned, io_error;
 static void die(void) { _exit(97); }
 
-int __real_open(const char *, int, ...);
-int __wrap_open(const char *p, int flags, ...) {
-    if (strcmp(p, "/etc/hosts") || (flags & O_ACCMODE) != O_RDONLY) die();
+FILE *__real_fopen(const char *, const char *);
+FILE *__wrap_fopen(const char *p, const char *mode) {
+    if (!strcmp(p, "/etc/resolv.conf")) { errno=ENOENT; return NULL; }
+    if (strcmp(p, "/etc/hosts") || strcmp(mode, "rbe")) die();
     ++opens;
-    if (io_error) { errno=EIO; return -1; }
-    return __real_open(hosts, flags);
+    if (io_error) { errno=EIO; return NULL; }
+    return __real_fopen(hosts, mode);
 }
 FILE *__real___fopen_rb_ca(const char *, FILE *, void *, size_t) __attribute__((weak));
 FILE *__wrap___fopen_rb_ca(const char *p, FILE *f, void *b, size_t n) {
     if (strcmp(p, "/etc/hosts") || !__real___fopen_rb_ca) die();
     ++opens;
+    if (io_error) { errno=EIO; return NULL; }
     return __real___fopen_rb_ca(hosts, f, b, n);
 }
 int __wrap___res_send(const unsigned char *query, int qlen, unsigned char *response, int cap) {
     (void)query; (void)qlen; (void)response; (void)cap;
     if (!pinned) die();
     ++asks;
-    return 0; /* Owned synthetic no-answer, never send a packet. */
+    errno = EACCES; /* What the refused socket leaves behind in the candidate. */
+    return -1;
 }
 
 #define need(ok) do { if (!(ok)) { fprintf(stderr,"fixture line %d errno %d\n",__LINE__,errno); die(); } } while(0)
@@ -64,14 +67,13 @@ static void check(int family, unsigned width, const unsigned char ip[16],
     int status = 41;
     unsigned before = opens, before_asks = asks;
     errno = 93;
+    const int packed = mode != 0 && mode != 5;
     /* The invalid-width arm must reject before touching the IP. */
     int r = gethostbyaddr_r(mode == 5 ? NULL : ip, mode == 5 ? width - 1 : width,
                             family, &h, buf, cap, &res, &status);
-    const int packed = mode != 0 && mode != 5;
-    const int failed_old = previous && packed;
-    need(errno == 93 && status == (mode == 5 || failed_old ? NO_RECOVERY : 41));
-    const int ok = !previous && (mode == 3 || mode == 4);
-    need(r == (ok ? 0 : mode == 5 ? EINVAL : failed_old ? EBADMSG : ERANGE) && res == (ok ? &h : NULL));
+    need(errno == (packed ? EACCES : 93) && status == (mode == 5 ? NO_RECOVERY : 41));
+    const int ok = mode == 3 || mode == 4;
+    need(r == (ok ? 0 : mode == 5 ? EINVAL : ERANGE) && res == (ok ? &h : NULL));
     need(opens - before == (unsigned)packed);
     need(asks - before_asks == (unsigned)(pinned && packed));
     if (packed) {
@@ -90,39 +92,34 @@ static void check(int family, unsigned width, const unsigned char ip[16],
     printf("%d %u %u %d %d %d %s\n", family, align, mode, r, status, packed, ok ? h.h_name : "-");
 }
 
-static void preserved_controls(void) {
+/* Without an answer the address itself is the name, unless a name is
+   required. An unreadable hosts file is no different from an empty one. */
+static void controls(void) {
     struct sockaddr_in sa = { .sin_family = AF_INET };
     const unsigned char ip[4] = {192, 0, 2, 10};
     memcpy(&sa.sin_addr, ip, sizeof ip);
-    char dst[32];
-    memset(dst, 'x', sizeof dst);
-    need(getnameinfo((const struct sockaddr *)&sa, sizeof sa, dst, sizeof dst,
-                     NULL, 0, 0) == EAI_FAIL && dst[0] == 'x');
-    need(getnameinfo((const struct sockaddr *)&sa, sizeof sa, dst, sizeof dst,
-                     NULL, 0, NI_NAMEREQD) == EAI_NONAME && dst[0] == 'x');
-    need(getnameinfo((const struct sockaddr *)&sa, sizeof sa, dst, sizeof dst,
-                     NULL, 0, NI_NUMERICHOST) == 0 && strcmp(dst, "192.0.2.10") == 0);
-    io_error = 1;
-    memset(dst, 'x', sizeof dst);
-    need(getnameinfo((const struct sockaddr *)&sa, sizeof sa, dst, sizeof dst,
-                     NULL, 0, 0) == EAI_SYSTEM && dst[0] == 'x' && errno == EIO);
-    char buf[96], spare[1];
-    char *initial[] = { spare, NULL };
-    struct hostent h = { .h_name=spare, .h_addrtype=-3, .h_length=-5,
-                         .h_addr_list=initial, .h_aliases=initial };
-    struct hostent *res = &h;
-    int status = 41;
-    errno = 93;
-    need(gethostbyaddr_r(ip, sizeof ip, AF_INET, &h, buf, sizeof buf, &res, &status) == EIO);
-    need(res == NULL && errno == EIO && status == NO_RECOVERY &&
-         h.h_name == spare && h.h_addrtype == -3 && h.h_length == -5);
+    const struct sockaddr *peer = (const struct sockaddr *)&sa;
+    for (io_error = 0; io_error < 2; ++io_error) {
+        char dst[32];
+        need(getnameinfo(peer, sizeof sa, dst, sizeof dst, NULL, 0, 0) == 0 &&
+             strcmp(dst, "192.0.2.10") == 0);
+        memset(dst, 'x', sizeof dst);
+        need(getnameinfo(peer, sizeof sa, dst, sizeof dst, NULL, 0, NI_NAMEREQD) == EAI_NONAME &&
+             dst[0] == 'x');
+        need(getnameinfo(peer, sizeof sa, dst, sizeof dst, NULL, 0, NI_NUMERICHOST) == 0 &&
+             strcmp(dst, "192.0.2.10") == 0);
+        _Alignas(8) char buf[96];
+        struct hostent h, *res = NULL;
+        int status = 41;
+        need(gethostbyaddr_r(ip, sizeof ip, AF_INET, &h, buf, sizeof buf, &res, &status) == 0);
+        need(res == &h && status == 41 && strcmp(h.h_name, "192.0.2.10") == 0);
+    }
 }
 int main(int argc, char **argv) {
     need(argc == 3);
     hosts = argv[1];
-    previous = strcmp(argv[2], "old") == 0;
     pinned = strcmp(argv[2], "ref") == 0;
-    need(previous || pinned || strcmp(argv[2], "new") == 0);
+    need(pinned || strcmp(argv[2], "new") == 0);
     need(!sandbox());
     unsigned char ip4[16] = { 192, 0, 2, 10 };
     unsigned char ip6[16] = { 0x20, 1, 0xd, 0xb8, 0,0,0,0,0,0,0,0,0,0,0,0x21 };
@@ -131,6 +128,6 @@ int main(int argc, char **argv) {
             check(AF_INET, 4, ip4, a, m, "192.0.2.10");
             check(AF_INET6, 16, ip6, a, m, "2001:db8::21");
         }
-    if (!pinned) preserved_controls();
+    controls();
     return 0;
 }

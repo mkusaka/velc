@@ -11,21 +11,19 @@ cd "$out"
 opts=(-std=c11 -Wall -Wextra -Werror -O2)
 bash "$sdk" --velc-dynamic "${opts[@]}" -c "$here/fixture.c" -o pair.o
 bash "$sdk" --velc-dynamic "${opts[@]}" -DVELC_PRIVATE -c "$here/transport.c" -o private.o
-bash "$sdk" --velc-dynamic "${opts[@]}" -c "$here/transport.c" -o neutral.o
-"$musl/bin/musl-gcc" "${opts[@]}" -DMUSL_REFERENCE -c "$here/transport.c" -o reference.o
+bash "$sdk" --velc-dynamic "${opts[@]}" -c "$here/transport.c" -o public.o
+"$musl/bin/musl-gcc" "${opts[@]}" -c "$here/transport.c" -o reference.o
 "$musl/bin/musl-gcc" -static -no-pie pair.o reference.o -o ref
 bash "$sdk" -Wl,-Map=own.map pair.o private.o -o own
 bash "$sdk" -static-pie pair.o private.o -o pie
-bash "$sdk" --velc-dynamic pair.o neutral.o -o dyn
+bash "$sdk" pair.o public.o -o request
+bash "$sdk" --velc-dynamic pair.o public.o -o dyn
 grep -F 'libvelc.a(thread.o)' own.map >/dev/null
 test -z "$(nm -u own)" && test -z "$(nm -u pie)"
 readelf -lW dyn | grep -F "Requesting program interpreter: $core/libc.so]" >/dev/null
-for k in ref own pie; do timeout --kill-after=1s 10s env -i LC_ALL=C "./$k" >"$k.out"; done
-cmp ref.out own.out; cmp ref.out pie.out
-timeout --kill-after=1s 10s env -i LC_ALL=C ./dyn no-request >dyn.out
-timeout --kill-after=1s 10s env -i LC_ALL=C "$musl/lib/libc.so" ./dyn no-request >hosted.out
-head -n1 ref.out | cmp - dyn.out
-cmp dyn.out hosted.out
+for k in ref own pie request dyn; do timeout --kill-after=1s 10s env -i LC_ALL=C "./$k" >"$k.out"; done
+timeout --kill-after=1s 10s env -i LC_ALL=C "$musl/lib/libc.so" ./dyn >hosted.out
+for k in own pie request dyn hosted; do cmp ref.out "$k.out"; done
 test "$(wc -l <ref.out)" = 2
 
 cat >supported.h <<'C'
@@ -34,9 +32,6 @@ int (*set_mode)(int,int *)=pthread_setcancelstate;
 void (*checkpoint)(void)=pthread_testcancel;
 int masks[(PTHREAD_CANCEL_ENABLE==0&&PTHREAD_CANCEL_DISABLE==1&&PTHREAD_CANCEL_MASKED==2)?1:-1];
 void *sentinel=PTHREAD_CANCELED;
-C
-cat >unsupported.h <<'C'
-#include <pthread.h>
 int (*request)(pthread_t)=pthread_cancel;
 int (*set_type)(int,int *)=pthread_setcanceltype;
 C
@@ -44,9 +39,6 @@ for language in c c++; do
     std=c11; cc=cc
     if [[ $language == c++ ]]; then std=c++17; cc=c++; fi
     VELC_CC=$cc bash "$sdk" -x "$language" -std="$std" -D_POSIX_C_SOURCE=200809L -Werror -fsyntax-only supported.h
-    if VELC_CC=$cc bash "$sdk" -x "$language" -std="$std" -D_GNU_SOURCE -Werror -fsyntax-only unsupported.h >absent.log 2>&1; then exit 1; fi
-    grep -q pthread_cancel absent.log
-    grep -q pthread_setcanceltype absent.log
 done
 ar p "$core/libvelc.a" thread.o >thread.o
 for name in setcancelstate testcancel; do
@@ -76,9 +68,10 @@ for name in ("setcancelstate","testcancel"):
         full=table(f,"-s")
         assert full[partner][3:6]==["FUNC","LOCAL","DEFAULT"],(f,full[partner])
         assert key(full[partner])==key(dyn[public]),(f,name)
-rows=table(sys.argv[1],"--dyn-syms")
-assert not({"pthread_cancel","pthread_setcanceltype"} & rows.keys())
-assert not any(x.startswith("__velc_cancel_") for x in rows)
+own,ref=(table(f,"--dyn-syms") for f in sys.argv[1:])
+for name in ("pthread_cancel","pthread_setcanceltype"):
+    assert own[name][3:6]==ref[name][3:6],name
+assert not any(x.startswith("__velc_cancel_") for x in own)
 PY
 cat ref.out
-echo 'PASS two public cooperative cancellation aliases; no public request, type or hidden capability'
+echo 'PASS cancellation state, checkpoint and request: hidden ticket and public call, static and dynamic'

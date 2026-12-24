@@ -14,12 +14,8 @@ int transport_post(pthread_t t,uint64_t k)
     return (__velc_cancel_request_ticket(k)==1&&__velc_cancel_request_ticket(k)==0)?0:EINVAL;
 }
 int transport_retired(uint64_t k){return __velc_cancel_request_ticket(k)==-ESRCH?0:EINVAL;}
-#elif defined(MUSL_REFERENCE)
+#else
 uint64_t transport_ticket(void){return 1;}
 int transport_post(pthread_t t,uint64_t k){return k==1?pthread_cancel(t):EINVAL;}
 int transport_retired(uint64_t k){return k==1?0:EINVAL;}
-#else
-uint64_t transport_ticket(void){return 0;}
-int transport_post(pthread_t t,uint64_t k){(void)t;(void)k;return ENOSYS;}
-int transport_retired(uint64_t k){(void)k;return ENOSYS;}
 #endif

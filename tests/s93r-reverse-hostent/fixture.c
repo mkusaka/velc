@@ -8,28 +8,27 @@
 #include <string.h>
 #include <stdint.h>
 #include <errno.h>
-#include <fcntl.h>
-#include <sys/mman.h>
-static long call3(long n,long a,long b,long c){
- register long d __asm__("r10")=0,e __asm__("r8")=0,f __asm__("r9")=0; long r;__asm__ volatile("syscall":"=a"(r):"a"(n),"D"(a),"S"(b),"d"(c),"r"(d),"r"(e),"r"(f):"rcx","r11","memory");return r;
-}
+#include <sys/syscall.h>
 struct F {uint16_t c;uint8_t t,f;uint32_t k;};
 struct P {unsigned short count;const struct F *filter;};
+/* A lookup that the hosts file answers opens no socket. Nothing else that could reach a network survives. */
 static int sandbox(void){
- const struct F f[]={{0x20,0,0,0},{0x35,0,2,41},{0x35,1,0,56},{0x06,0,0,0x80000000},{0x06,0,0,0x7fff0000}};
+#define KILL(nr) {0x15,0,1,nr},{0x06,0,0,0x80000000}
+ const struct F f[]={{0x20,0,0,0},KILL(SYS_socket),KILL(SYS_connect),KILL(SYS_sendto),
+  KILL(SYS_sendmsg),KILL(SYS_sendmmsg),KILL(SYS_bind),{0x06,0,0,0x7fff0000}};
  const struct P p={sizeof f/sizeof *f,f};
- return call3(157,38,1,0)||call3(317,1,0,(long)&p);
+ return syscall(SYS_prctl,38,1,0,0,0)||syscall(SYS_seccomp,1,0,&p);
 }
 
 static const char *hosts;
 static unsigned opens;
 static void die(void) { _exit(97); }
 
-int __real_open(const char *, int, ...);
-int __wrap_open(const char *p, int flags, ...) {
-    if (strcmp(p, "/etc/hosts") || (flags & O_ACCMODE) != O_RDONLY) die();
+FILE *__real_fopen(const char *, const char *);
+FILE *__wrap_fopen(const char *p, const char *mode) {
+    if (strcmp(p, "/etc/hosts") || strcmp(mode, "rbe")) die();
     ++opens;
-    return __real_open(hosts, flags);
+    return __real_fopen(hosts, mode);
 }
 FILE *__real___fopen_rb_ca(const char *, FILE *, void *, size_t) __attribute__((weak));
 FILE *__wrap___fopen_rb_ca(const char *p, FILE *f, void *b, size_t n) {

@@ -15,8 +15,7 @@ for file in static static-pie; do
     timeout --kill-after=1s 8s env -i LC_ALL=C "$t/$file" >"$t/$file.out"
 done
 cmp "$t/static.out" "$t/static-pie.out"
-for name in __velc_cancel_lease_self __velc_cancel_request_ticket __velc_cancel_lease_fork_child \
-    pthread_cancel pthread_setcanceltype; do
+for name in __velc_cancel_lease_self __velc_cancel_request_ticket __velc_cancel_lease_fork_child; do
     if nm -D "$core/libc.so" | awk -v n="$name" '$NF==n{k++}END{exit !k}'; then exit 1; fi
 done
 cat "$t/static.out"

@@ -5,7 +5,6 @@
 #include <stdlib.h>
 #include <sched.h>
 #include <stdio.h>
-#include <string.h>
 #include <errno.h>
 
 extern uint64_t transport_ticket(void);
@@ -75,7 +74,7 @@ static void *cancel_worker(void *raw)
     pthread_cleanup_pop(0);
     return NULL;
 }
-int main(int argc,char **argv)
+int main(void)
 {
     state_smoke();
     pthread_t t;
@@ -84,8 +83,7 @@ int main(int argc,char **argv)
     CHECK(pthread_create(&t,NULL,normal_worker,&normal)==0);
     CHECK(pthread_join(t,&out)==0&&out==&normal);
     puts("cooperative cancel modes: starts enabled, invalid no change, masked, optional old");
-    if(argc==2&&!strcmp(argv[1],"no-request"))return 0;
-    CHECK(argc==1&&pthread_key_create(&key,destructor)==0);
+    CHECK(pthread_key_create(&key,destructor)==0);
     struct job j={0};
     CHECK(pthread_create(&t,NULL,cancel_worker,&j)==0);
     while(!atomic_load(&j.ready))sched_yield();

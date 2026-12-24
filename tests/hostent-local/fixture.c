@@ -75,21 +75,12 @@ static void fail(const char *s,int family,int want,int herr,int out_errno)
 }
 int main(int argc,char **argv)
 {
-    if(argc!=2&&argc!=3)return 92;
+    if(argc!=2)return 92;
     fixture_hosts=argv[1];
     if(!no_network()){puts("private no-socket guard denied; not executed");return 77;}
     static const unsigned char ip4[]={127,0,0,1};
     static const unsigned char ip6[16]={[0]=0x20,[1]=1,[2]=0x0d,[3]=0xb8,[15]=3};
     static const unsigned char hosts4[]={192,0,2,10,192,0,2,20};
-    if(argc==3){
-        // The hidden candidate's explicit NULL source never selects the
-        // normal public getaddrinfo hosts path or a DNS backend.
-        fixture_hosts=NULL;
-        success("127.0.0.1","127.0.0.1",AF_INET,ip4,1);
-        fail("alias.fixture",AF_INET,EBADMSG,NO_RECOVERY,-1);
-        puts("hidden NULL source is numeric-only; no ambient lookup");
-        return 0;
-    }
     success("127.0.0.1","127.0.0.1",AF_INET,ip4,1);
     success("0x7f.1","0x7f.1",AF_INET,ip4,1);
     success("2001:db8::3","2001:db8::3",AF_INET6,ip6,1);
@@ -106,6 +97,6 @@ int main(int argc,char **argv)
     fail("127.0.0.1",AF_INET6,0,NO_DATA,-1);
     fixture_open_failure=1;
     fail("alias.fixture",AF_INET,EIO,NO_RECOVERY,EIO);
-    printf("hidden local hostent: %u comparisons, digest=%016" PRIx64 "\n",count,hash);
+    printf("local hostent: %u comparisons, digest=%016" PRIx64 "\n",count,hash);
     return 0;
 }

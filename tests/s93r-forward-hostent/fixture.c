@@ -14,7 +14,6 @@ _Static_assert(sizeof(struct hostent)==32&&offsetof(struct hostent,h_addr_list)=
 const char *fixture_hosts;
 int fixture_open_failure;
 extern int no_network(void);
-extern int caller_named_errno(void);
 extern int adapter(const char*,int,struct hostent*,char*,size_t,struct hostent**,int*);
 static uint64_t hash=UINT64_C(0xcbf29ce484222325);
 static unsigned count;
@@ -39,7 +38,7 @@ static void success(const char *name,const char *canon,int af,const unsigned cha
         const size_t need=pad+32+(n+1)*(8+w)+name_len+canon_len;
         errno=76;
         int r=adapter(name,af,&h,p,cap,&out,&err);
-        C(errno==(strstr(name,".fixture")?caller_named_errno():76));
+        C(errno==(strstr(name,".fixture")?EINVAL:76));
         C(h.h_addrtype==af&&h.h_length==(int)w&&err==345);
         if(cap<need){
             C(r==ERANGE&&!out&&h.h_name==(char*)buf&&h.h_aliases==(char**)buf&&h.h_addr_list==(char**)buf);

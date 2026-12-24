@@ -7,13 +7,8 @@ The pinned archive and DSO each define strong default-visible FUNC. GNU/BSD
 declaration gating matches the reference. This is not a verified artifact.
 
 Positive fixture scope is static only on a caller-owned, read-only synthetic
-hosts fixture. Missing hosts and other read misses do not get numeric fallback
-in this candidate. Velc returns EBADMSG/NO_RECOVERY for local miss, while
-musl can use a PTR response and falls back to textual addresses after no
-answer. A hard velc local I/O error returns errno; upstream may ignore local
-failure and continue through resolver behavior. No system hosts lookup or
-public getnameinfo behavior is changed. The fixture treats unexpected resolver
-invocation as a failure; it does not simulate a useful DNS response.
+hosts fixture. The fixture treats a resolver query as a failure: the filter
+kills a process that opens a socket. Misses are covered by s93r-reverse-miss.
 
 Proof obligations cover executable exact family/width, layout offsets,
 strict top capacity, and the final name+NUL fit. Assumptions outside proof
