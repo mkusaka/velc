@@ -822,7 +822,7 @@ fn follow(_locked: &Lock, raw: *const c_char) -> &Zone {
 
 /// The reference takes the offsets and names from the public variables here,
 /// so a program that stores to them changes the result.
-fn from_rule(rule: Tz, t: i64, local: bool) -> Result<ZoneChoice, c_int> {
+fn from_rule(rule: &Tz, t: i64, local: bool) -> Result<ZoneChoice, c_int> {
     let (west, daylight, names) = unsafe {
         (
             addr_of!(__timezone).read(),
@@ -830,15 +830,16 @@ fn from_rule(rule: Tz, t: i64, local: bool) -> Result<ZoneChoice, c_int> {
             addr_of!(__tzname).read(),
         )
     };
-    let rule = Tz {
-        west: west.clamp(-WEST_LIMIT, WEST_LIMIT),
-        daylight: daylight != 0,
-        ..rule
-    };
-    let (dst, east) = if rule.daylight {
+    let west = west.clamp(-WEST_LIMIT, WEST_LIMIT);
+    let (dst, east) = if daylight != 0 {
+        let rule = Tz {
+            west,
+            daylight: true,
+            ..*rule
+        };
         selected(t, transition_year(t, year_of(t)), rule, local)
     } else {
-        (false, -rule.west)
+        (false, -west)
     };
     Ok(ZoneChoice {
         now: Choice {
@@ -846,11 +847,11 @@ fn from_rule(rule: Tz, t: i64, local: bool) -> Result<ZoneChoice, c_int> {
             east,
             name: names[usize::from(dst)],
         },
-        opposite: if dst { -rule.west } else { -rule.dst_west },
+        opposite: if dst { -west } else { -rule.dst_west },
     })
 }
 
-fn from_file(f: &ZoneFile, rule: Tz, t: i64, local: bool) -> Result<ZoneChoice, c_int> {
+fn from_file(f: &ZoneFile, rule: &Tz, t: i64, local: bool) -> Result<ZoneChoice, c_int> {
     let (b, l) = (f.bytes, f.layout);
     let choose = |i: usize| {
         if i >= l.kinds {
@@ -911,8 +912,8 @@ fn resolve(t: i64, local: bool) -> Result<ZoneChoice, c_int> {
     let lock = Lock::take();
     let zone = current(&lock);
     match &zone.file {
-        Some(file) => from_file(file, zone.rule, t, local),
-        None => from_rule(zone.rule, t, local),
+        Some(file) => from_file(file, &zone.rule, t, local),
+        None => from_rule(&zone.rule, t, local),
     }
 }
 
