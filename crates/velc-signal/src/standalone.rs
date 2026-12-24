@@ -316,6 +316,12 @@ fn fail(code: i32) -> i32 {
     -1
 }
 
+/// Signals that may have a handler, for posix_spawn. Bits are never cleared.
+#[unsafe(no_mangle)]
+static __velc_handled_signals: core::sync::atomic::AtomicU64 =
+    core::sync::atomic::AtomicU64::new(0);
+core::arch::global_asm!(".hidden __velc_handled_signals");
+
 /// # Safety
 /// Nonnull supplied structures must satisfy the C sigaction contract, including
 /// allocated ranges and no overlap; callback disposition is a valid C address.
@@ -336,6 +342,12 @@ pub unsafe extern "C" fn __sigaction(sig: i32, act: *const SigAction, old: *mut 
                 restorer: __velc_sigreturn as *const c_void,
                 mask: addr_of!((*act).mask).cast::<u64>().read(),
             });
+            if addr_of!((*act).handler).cast::<usize>().read() > 1 {
+                let bit = 1u64 << (sig as u32 - 1);
+                if __velc_handled_signals.load(core::sync::atomic::Ordering::Relaxed) & bit == 0 {
+                    __velc_handled_signals.fetch_or(bit, core::sync::atomic::Ordering::SeqCst);
+                }
+            }
         }
     }
     // `abort` may be ending the process: its default action must stay, and

@@ -6,6 +6,7 @@ use core::{
     ffi::{c_char, c_void},
     mem::{MaybeUninit, align_of, offset_of, size_of},
     ptr,
+    sync::atomic::{AtomicU64, Ordering},
 };
 use vstd::prelude::*;
 
@@ -57,6 +58,7 @@ const _: () = assert!(
 );
 
 unsafe extern "C" {
+    static __velc_handled_signals: AtomicU64;
     fn malloc(n: usize) -> *mut c_void;
     fn free(p: *mut c_void);
     fn __execvpe(p: *const c_char, argv: Strings, env: Strings) -> i32;
@@ -412,11 +414,17 @@ fn sig_defaults(flags: i32, defaults: u64) {
         mask: 0,
     };
     let mut current = MaybeUninit::<KernelSigaction>::uninit();
+    // The library installs handlers for its own three signals by itself.
+    // SAFETY: a static of the signal unit.
+    let handled = unsafe { &__velc_handled_signals }.load(Ordering::SeqCst) | 7 << 31;
     for sig in 1..=64u32 {
         let force = wants(flags, SETSIGDEF) && set_has(defaults, sig);
         if force {
             reset.handler = 0;
         } else {
+            if !set_has(handled, sig) {
+                continue;
+            }
             if err(raw(13, sig as usize, 0, current.as_mut_ptr() as usize, 8)) != 0 {
                 continue;
             }
