@@ -109,7 +109,7 @@ const _: () = {
 };
 
 unsafe extern "C" {
-    fn __velc_thread_allocate() -> usize;
+    fn __velc_thread_allocate(room: usize, guard: usize) -> usize;
     #[cfg(target_arch = "aarch64")]
     fn __velc_thread_abandon(record: usize);
     #[cfg(target_arch = "aarch64")]
@@ -123,7 +123,7 @@ unsafe extern "C" {
         child_tid: *mut AtomicI32,
         tls: *mut Thread,
     ) -> usize;
-    fn __velc_unmap_exit(tls: usize, length: usize, stack: usize, stack_length: usize) -> !;
+    fn __velc_unmap_exit(base: usize, length: usize, other: usize, other_length: usize) -> !;
     fn __velc_tsd_destructors();
     fn __velc_tls_drop();
     fn __velc_robust_cleanup() -> i32;
@@ -222,44 +222,6 @@ fn wait_kernel(live: &AtomicI32, deadline: *const Timespec, point: bool) -> i32 
     0
 }
 
-struct Stack {
-    base: usize,
-    length: usize,
-    top: usize,
-    size: usize,
-    guard: usize,
-}
-fn allocate_stack(attr: &Attr) -> Option<Stack> {
-    let p = plan(attr.size, attr.guard, attr.top)?;
-    if p.size == 0 {
-        return Some(Stack {
-            base: 0,
-            length: 0,
-            top: p.top,
-            size: p.accessible,
-            guard: 0,
-        });
-    }
-    // Private anonymous MAP_STACK, inaccessible until enabled. The
-    // requested guard is left inaccessible for the stack's entire life.
-    let base = raw(9, [0, p.size, 0, 0x20022, usize::MAX, 0]);
-    if error(base) != 0 {
-        return None;
-    }
-    if let Some((start, top)) = placement(p, base)
-        && raw(10, [start, p.accessible, 3, 0, 0, 0]) == 0
-    {
-        return Some(Stack {
-            base,
-            length: p.size,
-            top,
-            size: p.accessible,
-            guard: p.guard,
-        });
-    }
-    unmap(base, p.size);
-    None
-}
 fn unmap(base: usize, n: usize) {
     if n != 0 {
         raw(11, [base, n, 0, 0, 0, 0]);
@@ -268,9 +230,16 @@ fn unmap(base: usize, n: usize) {
 // Requires the thread not to exist yet, or a completed kernel clear-TID
 // handshake with no pending users. User stacks have mapping length zero.
 unsafe fn release(p: *mut Thread) {
+    let (base, length) = unsafe { mapping(p) };
+    unmap(base, length);
+}
+/// The one mapping of a thread: its own stack, if it has one, and its record.
+unsafe fn mapping(p: *mut Thread) -> (usize, usize) {
     unsafe {
-        unmap((*p).stack_map, (*p).stack_length);
-        unmap((*p).tls_map, (*p).tls_length);
+        (
+            (*p).tls_map - (*p).stack_length,
+            (*p).tls_length + (*p).stack_length,
+        )
     }
 }
 
@@ -329,18 +298,32 @@ unsafe fn create_held(
     if attr.detach != 0 && attr.detach != 1 {
         return EINVAL;
     }
-    let Some(stack) = allocate_stack(attr) else {
+    // The requested guard stays inaccessible for the stack's entire life.
+    let Some(stack) = plan(attr.size, attr.guard, attr.top) else {
         return 11;
     };
-    let p = ptr::with_exposed_provenance_mut::<Thread>(unsafe { __velc_thread_allocate() });
+    let record = unsafe { __velc_thread_allocate(stack.size, stack.guard) };
+    let p = ptr::with_exposed_provenance_mut::<Thread>(record);
     if p.is_null() {
-        unmap(stack.base, stack.length);
         return 11;
     }
+    let top = if stack.size == 0 {
+        stack.top
+    } else {
+        let base = unsafe { (*p).tls_map } - stack.size;
+        let Some((_, top)) = placement(stack, base) else {
+            unsafe { abandon(p) };
+            return 11;
+        };
+        unsafe {
+            (*p).stack_map = base;
+            (*p).stack_length = stack.size;
+        }
+        top
+    };
     let mut mask = 0u64;
     let e = block(&raw mut mask);
     if e != 0 {
-        unmap(stack.base, stack.length);
         unsafe {
             abandon(p);
         }
@@ -351,10 +334,8 @@ unsafe fn create_held(
             if attr.detach == 0 { JOINABLE } else { DETACHED },
             Ordering::Relaxed,
         );
-        (*p).stack_map = stack.base;
-        (*p).stack_length = stack.length;
-        (*p).stack_top = stack.top;
-        (*p).stack_size = stack.size;
+        (*p).stack_top = top;
+        (*p).stack_size = stack.accessible;
         (*p).guard = stack.guard;
         (*p).entry = start;
         (*p).arg = arg.expose_provenance();
@@ -381,7 +362,7 @@ unsafe fn create_held(
         }
         let id = __velc_thread_launch(
             clone_flags(),
-            stack.top,
+            top,
             &raw mut (*p).tid,
             &raw mut (*p).alive,
             p,
@@ -520,12 +501,11 @@ unsafe extern "C" fn __pthread_exit(result: *mut c_void) -> ! {
             // Fail closed if an external syscall policy refuses unregistration:
             // keep the head mapping live for the kernel until task death.
             3 => exit_task(),
-            2 => __velc_unmap_exit(
-                (*p).tls_map,
-                (*p).tls_length,
-                (*p).stack_map,
-                (*p).stack_length,
-            ),
+            2 => {
+                let (base, length) = mapping(p);
+                // The stack is part of that mapping.
+                __velc_unmap_exit(base, length, 0, 0)
+            }
             _ => _Exit(127),
         }
     }

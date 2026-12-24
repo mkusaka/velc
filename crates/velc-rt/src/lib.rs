@@ -472,12 +472,17 @@ unsafe fn copy_template(source: usize, dst: usize, n: usize) {
 // after its last byte. All records use the executable's pristine PT_TLS
 // template, never the parent's mutable TLS or BSS. No libc or panic path
 // may run before FS has been set.
-#[inline(never)]
 unsafe fn populate(template: &Template, initialize: bool) -> usize {
     let map = syscall6(9, 0, template.envelope, 3, 0x22, usize::MAX, 0);
     if failed(map) || map == 0 {
         return 0;
     }
+    unsafe { populate_at(map, template, initialize) }
+}
+
+/// Makes a record in the fresh mapping `map`, which is released on failure.
+#[inline(never)]
+unsafe fn populate_at(map: usize, template: &Template, initialize: bool) -> usize {
     #[cfg(target_arch = "aarch64")]
     let created = crate::tls_above::place(
         map,
@@ -544,24 +549,39 @@ unsafe fn populate(template: &Template, initialize: bool) -> usize {
     r.tp
 }
 
+/// The record of a new thread. The `room` bytes before its mapping, whole
+/// pages, are for the stack: one mapping for both costs one system call less
+/// when it is made and one when it is released. The first `guard` bytes of
+/// them cannot be accessed.
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_thread_allocate() -> usize {
+unsafe extern "C" fn __velc_thread_allocate(room: usize, guard: usize) -> usize {
     let Some(template) = (unsafe { TLS_TEMPLATE }) else {
         return 0;
     };
-    let record = unsafe { populate(&template, true) };
+    let Some(whole) = room.checked_add(template.envelope) else {
+        return 0;
+    };
+    // Private, anonymous and, for a stack, MAP_STACK.
+    let flags = if room == 0 { 0x22 } else { 0x20022 };
+    let map = syscall6(9, 0, whole, 3, flags, usize::MAX, 0);
+    if failed(map) || map == 0 {
+        return 0;
+    }
+    if guard != 0 && syscall3(10, map, guard, 0) != 0 {
+        let _ = syscall3(11, map, whole, 0);
+        return 0;
+    }
+    let record = unsafe { populate_at(map + room, &template, true) };
+    if record == 0 && room != 0 {
+        let _ = syscall3(11, map, room, 0);
+    }
     #[cfg(target_arch = "aarch64")]
     if record != 0 {
         let p = ptr::with_exposed_provenance_mut::<u8>(record);
         if !unsafe { loaded::dynamic_images(p) } {
             unsafe {
                 loaded::drop_images(p);
-                let _ = syscall3(
-                    11,
-                    p.add(216).cast::<usize>().read(),
-                    p.add(224).cast::<usize>().read(),
-                    0,
-                );
+                let _ = syscall3(11, map, whole, 0);
             }
             return 0;
         }

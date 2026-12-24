@@ -57,12 +57,14 @@ struct Reserve {
     taken: AtomicUsize,
 }
 impl Reserve {
-    const NONE: Self = Self {
-        base: 0,
-        stride: 0,
-        count: 0,
-        taken: AtomicUsize::new(0),
-    };
+    const fn none() -> Self {
+        Self {
+            base: 0,
+            stride: 0,
+            count: 0,
+            taken: AtomicUsize::new(0),
+        }
+    }
     fn new(bytes: usize, count: usize) -> Option<Self> {
         let stride = crate::tls_above::stride(bytes, page_size())?;
         let base = anonymous(stride.checked_mul(count)?);
@@ -88,7 +90,7 @@ impl Reserve {
         if self.base != 0 {
             let _ = syscall3(11, self.base, self.stride * self.count, 0);
         }
-        *self = Self::NONE;
+        *self = Self::none();
     }
 }
 
@@ -546,7 +548,7 @@ unsafe extern "C" fn __velc_ld_module(
         };
         slots
     } else {
-        Reserve::NONE
+        Reserve::none()
     };
     unsafe {
         entry.write(Entry {
