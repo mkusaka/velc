@@ -23,7 +23,10 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-# unit, file in crates/velc-UNIT/src, function, correct text, wrong text
+# unit, file in crates/velc-UNIT/src, function, correct text, wrong text.
+# The unit core is crates/velc-ffi, and its file names start with the crate of
+# the module.
+MEM, STRING, SORT, PATH = "velc-mem/src/", "velc-string/src/", "velc-sort/src/", "velc-path/src/"
 ROWS = [
     ("stdio", "output_bounds.rs", "build_mode", "ModePlan{access,", "ModePlan{access:access & WR,"),
     ("stdio", "output_bounds.rs", "build_mode", "0o2100i32", "0o100i32"),
@@ -114,10 +117,92 @@ ROWS = [
     ("posix", "vdso.rs", "get", "image.size - at < n", "image.size - at + 1 < n"),
     ("posix", "vdso.rs", "same", "image.size - at <= text.len()", "image.size - at < text.len()"),
     ("posix", "vdso.rs", "find", "offset != 0 || size > usize::MAX - base", "offset != 0"),
+    ("posix", "checks.rs", "rename_plan", "if flags==0{264}", "if flags!=0{264}"),
+    ("posix", "checks.rs", "rename_plan", "newfd as usize,new,flags as usize)", "newfd as usize,old,flags as usize)"),
+    ("core", MEM + "extra.rs", "byte_position", "p.with_addr(", "core::ptr::null_mut::<c_void>().with_addr("),
+    ("core", MEM + "extra.rs", "copy_through", "transfer_prefix(c.dst,c.src,count,",
+     "transfer_prefix(c.dst,c.src,count.saturating_sub(1),"),
+    ("core", MEM + "compare.rs", "decoded", "bits.trailing_zeros()", "bits.leading_zeros()"),
+    ("core", STRING + "verified_find.rs", "critical",
+     "        let a=unsafe { symbol(s,k+r,fold,rev,Ghost(raw)) };",
+     "        let _extra_a=unsafe { symbol(s,k+r,fold,rev,Ghost(raw)) };\n"
+     "        let _extra_b=unsafe { symbol(s,j+r,fold,rev,Ghost(raw)) };\n"
+     "        proof { pairs = pairs+1; }\n"
+     "        let a=unsafe { symbol(s,k+r,fold,rev,Ghost(raw)) };"),
+    ("core", STRING + "wide.rs", "ptr", "(i as u128)*4u128", "(i as u128)*2u128"),
+    ("core", STRING + "wide.rs", "substring", "search::<false>(p,key,Ghost(a))", "search::<true>(p,key,Ghost(a))"),
+    ("core", STRING + "wide.rs", "substring", "in_source(p,i,Ghost(a))", "in_source(p,i+1,Ghost(a))"),
+    ("core", STRING + "wide.rs", "first_short", "if word==head {", "if word==head && j!=1 {"),
+    ("core", SORT + "lib.rs", "limited_insert", "if left==0 { return (m,0,false,", "if left==0 { return (m,0,true,"),
+    ("core", SORT + "lib.rs", "find", "let m=lo+(hi-lo)/2;", "let m=lo;"),
+    ("core", PATH + "scans.rs", "clear_tail", "fill_byte(c,i,0);", "fill_byte(c,i,1);"),
+    ("core", PATH + "lib.rs", "dir_nonempty",
+     "assert(dir_dot(a,n as int));\n        return PathResult{p:literal(false)",
+     "assert(dir_dot(a,n as int));\n        return PathResult{p:literal(true)"),
+    ("dup", "standalone.rs", "write_duplicate", "fill_byte(&mut view,n,0);", "fill_byte(&mut view,n,1);"),
+    ("stdio", "fmtmsg.rs", "token", 'if word(src,start,end,b"label")', 'if word(src,start,end,b"Label")'),
+    ("stdio", "fmtmsg.rs", "route", "{ (mc & if console {512}", "{ (mc & if console {256}"),
+    ("stdio", "fmtmsg.rs", "status", "{ if console_bad {if print_bad {-1i32}", "{ if console_bad {if print_bad {4i32}"),
+    ("stdio", "output_bounds.rs", "raw_mode_flags", "b'x'=>MODE_EXCLUSIVE,_=>0", "b'x'=>0,_=>0"),
+    ("stdio", "buffer_math.rs", "write_step", "if sent>=first && sent-first>=second {None}", "if sent>=first {None}"),
+    ("rt", "environment.rs", "advance", "wrapping_add(n))", "wrapping_add(n ^ 1))"),
+    ("rt", "startup_checks.rs", "legacy_argv_offset", "let n=argc as usize+1;", "let n=argc as usize;"),
+    ("rt", "exit_plan.rs", "quick_push", "if n<32 {Some(n)}", "if n<=32 {Some(n)}"),
+    ("loader", "binding.rs", "startup_tls_symbol", "{ info%16!=6 || (info==22", "{ info%16!=6 || (info==38"),
+    ("loader", "binding.rs", "insert_filter_hash", "    mark_filter_bit(bits,b);", ""),
+    ("loader", "binding.rs", "filter_can_skip", "if f.applies_to(m) && !f.may(hash)", "if !f.may(hash)"),
+    ("loader", "binding.rs", "build_startup_filter", "name_at(m.names,s.name)}) else {return None;};",
+     "name_at(m.names,s.name)}) else {index+=1;continue;};"),
+    ("loader", "binding.rs", "filter_budget", "Some(remaining-bytes)", "Some(remaining)"),
+    ("loader", "binding.rs", "name_at", "let mut hash=0u32;", "let mut hash=1u32;"),
+    ("loader", "binding.rs", "fetch", "m.symbols.lo+index*24)}", "m.symbols.lo+24)}"),
+    ("loader", "layout.rs", "symbol", "ndx:symbol_word16(block,p+6)", "ndx:symbol_word16(block,p+4)"),
+    ("loader", "layout.rs", "relro_bytes", "if !(app||plugin) ||", "if !plugin ||"),
+    ("loader", "tables.rs", "file_byte", "{b==45 || b==46 || b==95 ||", "{b==45 || b==46 || b==95 || b==47 ||"),
+    ("loader", "plugins.rs", "edge_index", "Some(n+i+1)", "Some(n+i)"),
+    ("thread_meta", "standalone.rs", "schedule_request", "None=>(142,", "None=>(144,"),
+    ("thread_meta", "standalone.rs", "set_affinity_plan", "{(203,n)}", "{(203,n as u32 as usize)}"),
+    ("thread", "state.rs", "cleanup_route", "if route==2 && unregister_error!=0{3}",
+     "if route==2 && unregister_error!=0{2}"),
+    ("thread", "cancel_modes.rs", "update", "let max = if is_type { 1 } else { 2 };", "let max = 1;"),
+    ("thread", "cancel_modes.rs", "update", "Some((old as i32,", "Some((old as i32 + 1,"),
+    ("thread", "cancel_modes.rs", "explicit_pending", "{ disable == 0 &&", "{ disable != 1 &&"),
+    ("thread", "cancel_modes.rs", "checkpoint_result", "if explicit_pending(disable,pending) {", "if pending != 0 {"),
+    ("thread", "cancel_modes.rs", "checkpoint_result", "Some(usize::MAX)", "Some(usize::MAX-1)"),
+    ("thread", "cancel_modes.rs", "post_word", "{ Some(1) }", "{ Some(2) }"),
+    ("thread", "cancel_modes.rs", "post_word", "else { None }", "else { Some(1) }"),
+    ("thread", "cancel_state.rs", "start_fields", "{ (0,0,0) }", "{ (0,1,0) }"),
+    ("thread", "cancel_state.rs", "exit_fields", "{ (1,0) }", "{ (0,0) }"),
+    ("wait", "pi.rs", "command", "else if take{134}", "else if take{6}"),
+    ("wait", "pi.rs", "self_action", "else if kind==2{2}", "else if kind==2{3}"),
+    ("wait", "robust.rs", "release_word", "{0x7fffffff}", "{0}"),
+    ("wait", "robust.rs", "object_from_node", "Some(n-32)", "Some(n-31)"),
+    ("execpath", "variadic.rs", "assemble", "*slot = *value;j+=1", "*slot = null;j+=1"),
+    ("fsmeta", "checks.rs", "fd_exec_retry", "raw==usize::MAX-37", "raw==usize::MAX-36"),
+    ("accounts", "standalone.rs", "shell_line_extent", "got as usize>=capacity", "got as usize>capacity"),
+    ("sigmask", "standalone.rs", "group_target", "Some(-pgrp)", "Some(pgrp)"),
+    ("cexp", "catan.rs", "atanh_rotate64", "(a,x)", "(a,y)"),
+    # The bit-vector proof starts from the changed calculation; the result it
+    # must establish is the same.
+    ("cexp", "catan.rs", "atanh_leave32",
+     "let r=yb|(a<<32);\n    assert(r&0xffff_ffffu64==yb && (r>>32)==(x^SIGN32) as u64) by(bit_vector)\n"
+     "        requires r==yb|(a<<32),",
+     "let r=yb|(a<<31);\n    assert(r&0xffff_ffffu64==yb && (r>>32)==(x^SIGN32) as u64) by(bit_vector)\n"
+     "        requires r==yb|(a<<31),"),
+    ("cexp", "csinh.rs", "rotate_sign", "let r=w^s;", "let r=w;"),
+    ("gamma", "standalone.rs", "dispatch", "ix<0x3c90_0000 {", "ix<0x3c80_0000 {"),
+    ("gamma", "standalone.rs", "factorial_slot", "1..=23=>", "1..=22=>"),
 ]
-# Code that only exists on AArch64. The unit core is crates/velc-ffi, and its
-# file names start with the crate of the module.
-MEM, STRING = "velc-mem/src/", "velc-string/src/"
+# Code that only exists on x86-64.
+X86_64_ROWS = [
+    ("core", MEM + "raw.rs", "avx_mask", "let r=!((lo as u64)|((hi as u64)<<32));",
+     "let r=!((hi as u64)|((lo as u64)<<32));"),
+    ("execpath", "variadic.rs", "lane/1", "(false,n-4)", "(false,n-3)"),
+    ("posix", "posix.rs", "normalize_stat/2", "reserved:[0;3],..s", "reserved:[0;3],ino:0,..s"),
+    ("rt", "startup_checks.rs", "refresh_window", "tp-image!=offset", "tp-image==offset"),
+    ("stdio", "float80_decimal.rs", "has_seed_tail/1", "{ sig&0x7_ffff_ffff!=0 }", "{ sig&0x3_ffff_ffff!=0 }"),
+]
+# Code that only exists on AArch64.
 AARCH64_ROWS = [
     ("core", MEM + "compare.rs", "compare_ends", "let p = c.n - w;", "let p = c.n - w + 1;"),
     ("core", MEM + "compare.rs", "compare_ends", "return difference(c, p + i);", "return difference(c, i);"),
@@ -157,11 +242,17 @@ AARCH64_ROWS = [
     ("mb", "lib.rs", "two", "(a-192) as u32*64", "(a-192) as u32*32"),
     ("mb", "lib.rs", "three", "v<0xd800||v>0xdfff", "v<0xd800||v>0xdffe"),
     ("mb", "lib.rs", "three", "v>=0x800&&", ""),
+    ("execpath", "variadic.rs", "lane/2", "(false,n-6)", "(false,n-5)"),
+    ("posix", "posix.rs", "normalize_stat/1", "reserved:[0;2],..s", "reserved:[0;2],ino:0,..s"),
+    ("rt", "tls_above.rs", "refresh_window", "TCB_BYTES != offset", "TCB_BYTES == offset"),
+    ("stdio", "float80_decimal.rs", "has_seed_tail/2", "{ sig&0x7_ffff_", "{ sig&0x3_ffff_"),
 ]
 if platform.machine() in ("aarch64", "arm64"):
     ROWS += AARCH64_ROWS
+else:
+    ROWS += X86_64_ROWS
 REJECTED = re.compile(r"^error: (postcondition|precondition|invariant|assertion|loop invariant|possible|"
-                      r"unable to prove|decreases)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
+                      r"unable to prove|decreases|requires|`bit_vector` assertion)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 
 
 def body(text, name):

@@ -70,36 +70,25 @@ negatives:
 	bash tests/crypt-legacy/md5-sha512-negative.sh
 	bash tests/strtod/lexical-origin-ordinal-negative.sh
 	bash tests/syncfs/negative.sh
-	bash tests/two-way-budget/negative.sh
 	bash tests/selflegacy/negative.sh
-	bash tests/mem-copy-through/negative.sh
-	bash tests/pointer-return/negative.sh
-	bash tests/paths/image-negative.sh
 	bash tests/pwritev-fallback/negative.sh
 	bash tests/isastream/negative.sh
 	bash tests/pthread-reference-disposition/negative.sh
-	bash tests/mem-mask-index/negative.sh
 	bash tests/integer/scalar-negative.sh
-	bash tests/wcsstr-single/negative.sh
-	bash tests/usershell/negative.sh
 	bash tests/byteorder/negative.sh
 	bash tests/printf-errno/negative.sh
 	bash tests/syslog-private/negative.sh
 	bash tests/ctermid/negative.sh
 	bash tests/getresid/negative.sh
-	bash tests/musl-crt/negative.sh
-	bash tests/relro-main-page-tail/negative.sh
 	bash tests/regex-bytes/negative.sh
 	bash tests/signal/xsi-negative.sh
 	bash tests/cancel-lease/check.sh target/velc
 	bash tests/cancel-lease/negative.sh
-	bash tests/fgetln/negative.sh
 	bash tests/fgets-batch/negative.sh
 	bash tests/tls-main-ie/proof-negative.sh
 	python3 tests/release-replay/mutation_receipts.py
 	source tools/env.sh; python3 verification/mutants.py
 	./verification/negative.sh
-	./tests/chain/negative.sh
 	source tools/env.sh; tests/diff/negatives.sh "$$MUSL_SO" target/tests/negative
 	./abi/tools/test_fixture.sh
 	./benches/verify-harness.sh
@@ -127,10 +116,7 @@ interpreter: build fallback
 	for p in velc sse2 avx2; do bash tests/tls-main-ie/check.sh target/$$p; done
 	./tests/loader/check.sh target/velc
 	bash tests/loader/name-probe-negative.sh
-	bash tests/loader/name-hash-negative.sh
-	bash tests/loader/symbol-image-negative.sh
 	bash tests/loader/copy-extent-negative.sh
-	bash tests/loader/startup-filter-negative.sh
 	bash tests/loader/startup-filter.sh target/velc
 	./tests/loader/check.sh target/sse2
 	./tests/loader/check.sh target/avx2
@@ -152,25 +138,20 @@ static-tests: build fallback libc-test-source
 	bash tests/syslog-private/check.sh target/velc
 	bash tests/hex-tiny/check.sh target/velc
 	bash tests/xstat/check.sh target/velc
-	bash tests/xstat/negative.sh
 	bash tests/cvt/check.sh target/velc
 	bash tests/cvt/negative.sh
 	bash tests/renameat2/check.sh target/velc
-	bash tests/renameat2/negative.sh
 	source tools/env.sh; python3 tests/fmtmsg/gate.py --core target/velc --musl "$$MUSL_PREFIX" --libc-test "$$VELC_REFS/libc-test"
-	bash tests/fmtmsg/proof-negative.sh
 	bash tests/wire-records/check.sh target/velc
 	bash tests/wire-records/negative.sh
 	python3 tests/release-replay/smoke.py
 	python3 tests/release-replay/runner.py
 	bash tests/cancel-tcb/checkpoint-check.sh target/velc
-	bash tests/cancel-tcb/checkpoint-negative.sh
 	bash tests/cancel-tcb/modes-check.sh target/velc
 	bash tests/cancel-public/check.sh target/velc
 	bash tests/cancel-wait-entry/check.sh target/velc
 	bash tests/cancel-wait-entry/negative.sh target/velc
 	bash tests/cookie/exit-check.sh target/velc
-	bash tests/cookie/exit-negative.sh
 	bash tests/procfdname/check.sh target/velc
 	bash tests/procfdname/negative.sh
 	bash tests/wordfree/check.sh target/velc
@@ -185,18 +166,14 @@ static-tests: build fallback libc-test-source
 	bash tests/sched-reference/check.sh target/velc
 	bash tests/sched-affinity-set/check.sh target/velc
 	bash tests/sched-affinity-set/sdk.sh
-	bash tests/sched-affinity-set/negative.sh
 	bash tests/pthread-sched-set/check.sh target/velc
-	bash tests/pthread-sched-set/negative.sh
 	bash tests/pthread-sched-query/check.sh target/velc
 	bash tests/pthread-sched-query/negative.sh target/velc
 	bash tests/pthread-affinity-query/check.sh target/velc
 	bash tests/pthread-affinity-query/negative.sh target/velc
 	bash tests/killpg/check.sh target/velc
 	bash tests/killpg/sdk.sh
-	bash tests/killpg/negative.sh
 	bash tests/isastream/check.sh target/velc
-	bash tests/cancel-tcb/modes-negative.sh
 	bash tests/sort-search/floyd-negative.sh .
 	bash tests/sort-search/floyd-budget-negative.sh
 	bash tests/sort-search/heap-build-negative.sh
@@ -210,12 +187,10 @@ static-tests: build fallback libc-test-source
 	bash tests/printable-long/check.sh target/velc
 	bash tests/printable-long/negative.sh
 	bash tests/cancel-tcb/check.sh target/velc
-	bash tests/cancel-tcb/proof-negative.sh
 	bash tests/nan/check.sh target/velc
 	bash tests/nan/negative.sh
 	bash tests/record-lock/check.sh target/velc
 	bash tests/record-lock/proof-negative.sh
-	bash tests/wide-scan-alloc/negative.sh
 	bash tests/getdate-ftime/check.sh target/velc
 	bash tests/getdate-ftime/negative.sh
 	bash tests/current-dir-name/check.sh target/velc
@@ -223,7 +198,6 @@ static-tests: build fallback libc-test-source
 	bash tests/strftime-l/check.sh target/velc
 	bash tests/strftime-l/negative.sh
 	bash tests/intparse/theorem-negative.sh
-	bash tests/sort-search/halving-negative.sh
 	bash tests/scandir/state-negative.sh
 	bash tests/random/negative.sh
 	bash tests/lcg48/check.sh target/velc
@@ -241,7 +215,6 @@ static-tests: build fallback libc-test-source
 	bash tests/statx/check.sh target/velc
 	bash tests/sched-native/check.sh target/velc
 	bash tests/exec-list/check.sh target/velc
-	bash tests/exec-list/negative.sh
 	bash tests/atfork/check.sh target/velc
 	bash tests/perror/check.sh target/velc
 	bash tests/uchar/check.sh target/velc
@@ -250,18 +223,13 @@ static-tests: build fallback libc-test-source
 	bash tests/shared-wait/check.sh target/velc
 	bash tests/shared-wait/negative.sh
 	bash tests/robust/check.sh target/velc
-	bash tests/robust/negative.sh
 	bash tests/pi-mutex/check.sh target/velc
-	bash tests/pi-mutex/negative.sh
-	bash tests/sort-adaptive/negative.sh
 	bash tests/alloc-fork/check.sh target/velc
 	bash tests/alloc-surge/check.sh target/velc
 	bash tests/alloc-surge/negative.sh
 	bash tests/allocator-map-reuse/negative.sh
-	bash tests/mem-mask/negative.sh
 	bash tests/ether/check.sh target/velc
 	bash tests/fmodeflags/check.sh target/velc
-	bash tests/fmodeflags/negative.sh
 	bash tests/utmp/check.sh target/velc
 	bash tests/selflegacy/check.sh target/velc
 	bash tests/selflegacy/sdk.sh
@@ -282,7 +250,6 @@ static-tests: build fallback libc-test-source
 	bash tests/start-needed/lifecycle-boundary.sh target/velc
 	bash tests/start-needed/runtime-ambiguous.sh target/velc/libc.so
 	bash tests/start-needed/tls.sh target/velc
-	bash tests/start-needed/tls-negative.sh
 	bash tests/start-chain/check.sh target/velc
 	bash tests/start-chain/negative.sh
 	bash tests/start-chain-tls/check.sh target/velc
@@ -315,7 +282,6 @@ static-tests: build fallback libc-test-source
 	bash tests/posixmq/check.sh target/velc
 	bash tests/posixshm/check.sh target/velc
 	bash tests/exit-registry/check.sh target/velc
-	bash tests/exit-registry/negative.sh
 	bash tests/cpuclock/check.sh target/velc
 	bash tests/glob/check.sh target/velc
 	bash tests/scandir/check.sh target/velc
@@ -473,7 +439,6 @@ printf80-hex-parity: build
 .PHONY: printf80-decimal-parity
 printf80-decimal-parity: build
 	VELC_ROOT="$(CURDIR)" VELC_TEST_OUT="$(CURDIR)/target/tests/printf80-decimal" bash tests/printf80/decimal-gate.sh
-	bash tests/printf80/decimal-negative.sh
 
 .PHONY: positional-printf-parity
 positional-printf-parity: build
@@ -869,7 +834,6 @@ sysconf-capacity: build
 .PHONY: robust-wait
 robust-wait: build
 	bash tests/robust/check.sh target/velc
-	bash tests/robust/negative.sh
 
 .PHONY: math-csqrt-parity
 math-csqrt-parity: build
@@ -878,7 +842,6 @@ math-csqrt-parity: build
 .PHONY: pi-mutex
 pi-mutex: build
 	bash tests/pi-mutex/check.sh target/velc
-	bash tests/pi-mutex/negative.sh
 
 .PHONY: threadclock-sigqueue
 threadclock-sigqueue: build
@@ -941,11 +904,8 @@ math-logb80-parity: build
 quick-check: lint test build
 	bash tests/alloc/burst.sh target/velc
 	bash tests/start-needed/tls.sh target/velc
-	bash tests/start-needed/tls-negative.sh
 	bash tests/start-public-tls/check.sh target/velc
 	bash tests/cancel-tcb/check.sh target/velc
-	bash tests/cancel-tcb/proof-negative.sh
-	bash tests/exit-registry/negative.sh
 	@echo 'PASS quick-check: default allocator/TLS/TCB smoke only; not a full release.'
 
 .PHONY: math-fma64-parity
@@ -1037,7 +997,6 @@ math-cpow-parity: build
 .PHONY: math-csinh-parity
 math-csinh-parity: build
 	bash tests/math-csinh/parity.sh target/velc
-	bash tests/math-csinh/negative.sh
 
 .PHONY: busybox-netnumber-fallback
 applications: busybox-netnumber-fallback
@@ -1085,7 +1044,6 @@ math-ctanh-parity: build
 .PHONY: math-catan-parity
 math-catan-parity: build
 	bash tests/math-catan/parity.sh target/velc
-	bash tests/math-catan/negative.sh
 
 .PHONY: math-pow80-parity
 math-pow80-parity: build
@@ -1115,7 +1073,6 @@ complex80-tan-parity: build
 .PHONY: math-gamma-parity
 math-gamma-parity: build
 	bash tests/math-gamma/parity.sh target/velc
-	bash tests/math-gamma/negative.sh
 
 .PHONY: math-gamma80-parity
 math-gamma80-parity: build

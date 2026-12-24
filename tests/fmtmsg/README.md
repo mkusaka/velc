@@ -15,7 +15,7 @@ From the repository root with pinned references and the hidden metadata
 module already integrated:
 
     python3 tests/fmtmsg/gate.py --core target/velc --musl "$MUSL_PREFIX" --libc-test "$VELC_REFS/libc-test"
-    bash tests/fmtmsg/proof-negative.sh
+    python3 verification/mutants.py stdio
 
 The unchanged pinned upstream libc-test API file compiles against both SDKs.
 One C object per static/PIE family is shared between providers. Only the

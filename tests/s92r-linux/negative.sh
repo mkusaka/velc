@@ -2,7 +2,10 @@
 set -euo pipefail
 source "$(dirname "$0")/../../tools/env.sh"
 out=$(mktemp -d); trap 'rm -rf -- "$out"' EXIT
-for k in prctl arch_prctl personality; do
+kinds=(prctl personality)
+# Only x86-64 has arch_prctl.
+if [[ $(uname -m) == x86_64 ]]; then kinds=(prctl arch_prctl personality); fi
+for k in "${kinds[@]}"; do
     d="$out/$k"
     mkdir "$d"
     cp "$ROOT/crates/velc-linux/src/"*.rs "$d/"

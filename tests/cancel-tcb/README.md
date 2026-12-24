@@ -20,7 +20,7 @@ static PIE and owned PIE. It never sends cancellation signals or touches any
 unrelated thread or process.
 
     bash tests/cancel-tcb/check.sh target/velc
-    bash tests/cancel-tcb/proof-negative.sh
+    python3 verification/mutants.py thread
 
 Future work before reporting cancellation: pin valid target lifetime across
 request publication and private thread-directed signal delivery, reserved
@@ -52,7 +52,7 @@ The state setter is also exposed as pthread_setcancelstate. Changing state
 does not by itself deliver anything.
 
     bash tests/cancel-tcb/modes-check.sh target/velc
-    bash tests/cancel-tcb/modes-negative.sh
+    python3 verification/mutants.py thread
 
 ## Private cooperative checkpoint
 
@@ -88,4 +88,4 @@ reclamation protocol acquired before touching that allocation. No weak remote
 assumption is made here.
 
     bash tests/cancel-tcb/checkpoint-check.sh target/velc
-    bash tests/cancel-tcb/checkpoint-negative.sh
+    python3 verification/mutants.py thread
