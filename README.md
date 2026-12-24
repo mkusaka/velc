@@ -1,10 +1,15 @@
 # velc
 
 An independent, freestanding libc written in Rust, designed for formal
-verification. **Not a drop-in libc or production release.** Linux x86-64 LP64
-is the initial target. The compatibility oracle is musl v1.2.6; glibc is
-a separate performance reference. No existing C or Rust libc is linked as
-a runtime dependency. Do not replace your system libc or dynamic loader.
+verification. **Not a drop-in libc or production release.** The targets are
+Linux AArch64 LP64 and Linux x86-64 LP64, which are built, tested and proved
+separately. The compatibility oracle is musl v1.2.6; glibc is a separate
+performance reference. No existing C or Rust libc is linked as a runtime
+dependency. Do not replace your system libc or dynamic loader.
+
+[Linux AArch64](docs/aarch64.md) has its own build, driver, dynamic linker,
+test suites, results and list of known gaps. The rest of this file describes
+the x86-64 build unless it says otherwise.
 
 See [what has actually been compared](docs/compatibility-and-measurement.md) for release evidence, the allocator workload and the limits of the 115-applet count.
 
@@ -216,11 +221,11 @@ creation or a proof of kernel scheduling. The static image iterator supports
 one main image and its optional local-exec TLS image. There is no dynamically
 loaded module in the static profile. The native dynamic profile separately
 resolves symbols during relocation and supports the bounded local module
-profile above. Native lifecycle and synchronization are checked for the documented subset; cancellation, robust and priority-inheritance locks, and full POSIX conformance are not provided.
+profile above. Full POSIX conformance is not claimed.
 The LP64 resource and PATH-exec tests modify only disposable child state;
 the C and C.UTF-8 locale selectors are checked for initial and created threads.
 Linux memory, path and signal delivery support is selective; see
-[Linux scope](crates/velc-linux/README.md). The current signal implementation does not claim cancellation support.
+[Linux scope](crates/velc-linux/README.md).
 
 ## Targeted upstream libc-test and native threads
 
@@ -230,18 +235,16 @@ musl v1.2.6 and velc. This runner does not trust the upstream Makefile exit
 status or count a missing, skipped, failed or timed-out case as passed.
 `make thread-tests` compares native threads, mutex/conditions, once/barriers,
 unnamed semaphores, FILE locking, TSD and concurrent TLS for the tested
-settings. These are finite tests; atomics, the Linux kernel and assembly
+settings. Cancellation, robust and priority-inheritance mutexes follow musl.
+These are finite tests; atomics, the Linux kernel and assembly
 remain trust boundaries rather than end-to-end concurrency proofs.
 
 `posix_spawn`/`posix_spawnp` follow musl: every attribute flag is accepted, the
 scheduling flags have no effect, and the child shares the caller's memory until
-it runs the new program. Credential changes are accepted
-only by the native single-thread gate; after a thread creation attempt
-they fail with ENOTSUP unless running in a newly forked single-thread
-child. Kernel authorization is unchanged. Tests use only invalid IDs,
-invalid group count and an empty chroot path; no credential or root
-directory was changed. Calls on raw externally cloned threads are
-outside the managed-thread contract.
+it runs the new program. A credential change applies to every thread, as in
+musl. The tests use invalid IDs, an invalid group count and an empty chroot
+path only; no credential or root directory was changed. Calls on raw
+externally cloned threads are outside the managed-thread contract.
 
 ## RNG, calendar formatting and process descriptors
 
@@ -251,16 +254,13 @@ the built-in C/POSIX time data; and six process/descriptor calls, including
 `vfork` and `ttyname_r`. The paired static checks compare RNG streams and
 guarded formatting records from the **same C object**. The native threaded
 RNG check tests concurrent updates; it is not a linearizability proof.
-Formatting does not imply support for locale objects or `strftime_l`.
 See the module READMEs and proof ledger for kernel, pointer, assembly and
 whole-function boundaries.
 
 ## Native event descriptors and wider application gate
 
 The Linux x86-64 epoll, eventfd and timerfd subset is exercised with private
-descriptors, a monotonic timer and exact C layouts. The cancellation subset
-is limited to self mode and an explicit checkpoint; there is no public request,
-type change, asynchronous delivery or cancellation of blocking calls. Passwd and
+descriptors, a monotonic timer and exact C layouts. Passwd and
 group lookups read the local files and then, like musl, ask a running nscd.
 Native popen/pclose/system use the implemented FILE, process and signal paths;
 tests execute only fixed, local shell commands. These names are not claims of
@@ -309,8 +309,8 @@ correct rounding or a claim that the remaining surface is implemented.
   gates and refreshes the audit, without benchmarking or publishing.
 
 ## Finite compatibility and proof scope
-The local resolver implements numeric input and local hosts/services files;
-it does not provide DNS, NSS, network route ordering or AI_ADDRCONFIG.
+The resolver reads numeric input, the local hosts and services files and
+`/etc/resolv.conf`, and queries DNS servers as musl does.
 Private PTY and filesystem fixtures cover selected terminal/access/status
 interfaces without modifying a host terminal or identity. Numeric certificates
 bound range-reduction workspace; they do not prove complete hardware
@@ -340,11 +340,10 @@ opt-in fixture creates only its own private queue, semaphore set and memory
 segment and journals cleanup. Unchanged keyed upstream IPC tests are not run
 in a shared namespace. The POSIX random state API is noncryptographic.
 
-The validated narrow FILE scanner shares conversion policy with the string
-scanner, including binary32/64 floating fields with preserved unread input.
-The current streaming float buffer has a 64 KiB limit. Genuine binary80 string and narrow FILE fields use the bounded x87 path;
-positional arguments, allocating conversions and wide scanning are not
-supported by this frontend; their absence is not counted as parity.
+The scanf family follows musl for strings, streams and wide streams, with one
+engine that reads byte by byte. Numbers may have any length and need no
+allocation. See [its README](crates/velc-scan/README.md) for the few cases in
+which musl's behaviour is undefined and velc defines one.
 
 Directory scanning accepts native select/order callbacks and transfers the
 returned records to the caller. The private filesystem test compares 260
@@ -352,24 +351,3 @@ selected entries, both orders, and faults at 19 allocation steps against
 pinned musl, including cleanup and a deliberately unchanged result pointer.
 Local conversion supports genuinely bounded native binary80 and a tested
 UTF/UCS/ASCII and ISO-page subset, not arbitrary stateful encodings.
-
-### Wide scanning scope
-
-Native `fwscanf`, `swscanf` and `wscanf` and their va_list forms share
-wide literal/space matching, scalar widths and counts, scansets, suppressed
-conversions, single-digit positional destinations, and integer, byte/wide
-character/string and binary32/64/80 numeric conversions. Wide FILE scanning
-holds the existing lock. Only the native numeric subcursor uses the ASCII-byte
-view of that same FILE; it neither flips orientation nor converts via another
-libc. Nonseekable lookahead uses the existing pushback transport.
-`swscanf` instead drives an unbuffered, private stack FILE with at most one
-encoded scalar in flight. It does not allocate to transcode or inspect the
-entire string. An unencodable scalar requested by the scanner reports EILSEQ;
-a trailing scalar never requested does not change the result. This deliberately
-does not reproduce pinned musl's eager rejection of an invalid tail inside
-its next transcoding chunk. Scanning can still inspect the one character
-needed to decide whether a conversion ends.
-The POSIX `m` allocation modifier returns ENOTSUP without treating it as an
-ordinary output buffer. As with native narrow scanning, the floating token
-buffer is limited to 64 KiB. C-argument destination sizes and irregular locales
-remain outside checked contracts.

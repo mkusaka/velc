@@ -4,10 +4,10 @@ These rules apply to every change that adds Linux AArch64 support.
 
 1. The compatibility oracle is musl 1.2.6 at
    `9fa28ece75d8a2191de7c5bb53bed224c5947417`, built natively for AArch64.
-2. The x86_64 objects must stay byte for byte identical. Keep the existing
-   code under `#[cfg(target_arch = "x86_64")]` and add an AArch64 sibling
-   under `#[cfg(target_arch = "aarch64")]`. Shared code changes only when the
-   generated x86_64 object is unchanged.
+2. x86_64 stays a supported target with its own tests and proofs. Code that
+   depends on the machine is under `#[cfg(target_arch = "x86_64")]` with a
+   sibling under `#[cfg(target_arch = "aarch64")]`. A difference from musl in
+   shared code is fixed for both targets, and both are tested again.
 3. Never change, weaken or remove an existing proof, contract, test or
    compile flag. No new `assume`, `admit` or `external_body` without a stated
    machine or FFI boundary.

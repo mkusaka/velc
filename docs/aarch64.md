@@ -1,0 +1,97 @@
+# Linux AArch64
+
+velc on 64-bit little-endian ARM Linux, compared with musl 1.2.6
+(`9fa28ece75d8a2191de7c5bb53bed224c5947417`). Everything here runs natively.
+Results of the x86-64 build are never counted for this target.
+
+## Build and check
+
+The host is AArch64 Linux with GCC, G++, binutils, Python 3.11 or later and
+Rust 1.100.1. Verus is release 0.2026.12.13.c2ee748 with Z3 4.16.0, built for
+AArch64; the build only needs its `libvstd.rlib`.
+
+```sh
+tools/aarch64/refs.sh REFS                  # pinned musl, libc-test and applications
+tools/aarch64/check.sh WORK REFS VERUS      # build, prove and compare everything
+tools/aarch64/check.sh WORK REFS VERUS build        # only WORK/objs and WORK/sdk
+```
+
+`refs.sh` produces musl with these hashes (GCC 14.2.0, binutils 2.44):
+
+    e762ee14a81c002c2f58f17d158e585c4b656ad3d9a33e02585829d05b18bd9a  libc.a
+    d6f868e2370b902c1a27ec8fdca044f655f3bbb722ad9f813cab5844646ea305  libc.so
+
+`WORK/sdk` is a prefix with headers, start files, `libc.a`, `libc.so` and a
+compiler driver. `libc.so` is also the dynamic linker.
+
+```sh
+WORK/sdk/bin/velc-cc hello.c -o hello              # static, the default
+WORK/sdk/bin/velc-cc -static-pie hello.c -o hello
+WORK/sdk/bin/velc-cc -dynamic hello.c -o hello     # interpreter WORK/sdk/lib/libc.so
+WORK/sdk/bin/velc-cc -shared part.c -o libpart.so
+```
+
+Do not install `libc.so` as the interpreter of a system.
+
+## Suites
+
+Each suite states its unit of comparison and its categories in its own
+documentation. A case in which both libraries fail in the same way is counted
+apart from a match.
+
+| suite | what is compared |
+|---|---|
+| `abi/headers.py` | types, layouts, constants, macros and visibility in every header, C and C++ |
+| `abi/dynsym.py`, `archive` | exported names, bindings and sizes; replaceable archive members |
+| `driver` | link modes and rejected options of `velc-cc` |
+| `gaps`, `locale`, `timezone`, `process`, `regex` | functions by area |
+| `threads`, `dynamic` | pthread fixtures; the dynamic linker on the same ELF files |
+| `stdio`, `scan` | random sequences of stream operations and of scanf calls |
+| `fmtfp` | printed floating-point numbers, with flags and errors |
+| `math`, `quad` | results and exception flags in every rounding mode |
+| `upstream` | libc-test `18e28496adee3d84fefdda6efcb9c5b8996a2398`, unmodified |
+| `project` | the programs under `tests/`, in three link modes |
+| `apps` | the test suites of Lua, GNU Make, SQLite and BusyBox |
+
+## Proofs
+
+`tools/aarch64/verify.py` checks each unit with its AArch64 configuration and
+requires the object of the verifier to equal that of the official compiler.
+Proofs cover the contracts written in the source, mostly arithmetic, bounds and
+state machines. Pointers, system calls, assembly and the composition of whole
+functions are trusted, as in [the x86-64 scope](../verification/README.md).
+Two units have no proof on this target: `quad` (binary128 arithmetic and
+functions) and `strtod` (conversion of decimal and hexadecimal text).
+`verification/mutants.py` holds wrong versions of proven functions that the
+verifier must reject.
+
+[Every musl source file](porting/musl-map.tsv) is mapped to the units that
+define its public names; the file is made by `tools/aarch64/upstream_map.py`.
+
+## Differences from musl
+
+Where musl has undefined behaviour or a memory error, velc defines a result:
+
+- `fread` and `fwrite` fail with `EOVERFLOW` if the size in bytes overflows. An
+  overflowing file position fails. `fgetws` with a negative size and `pclose`
+  of another stream fail with `EINVAL`.
+- A stream callback that claims more than it was asked for is an error.
+- `fmemopen` with size zero writes nothing, and writing to `stdin` fails.
+- The scanf cases listed in [its README](../crates/velc-scan/README.md).
+- `regexec` reports the end of the subject where musl reports an offset after it.
+
+Chosen differences:
+
+- The functions of the malloc family except `malloc` are weak, so that a static
+  program can replace some of them.
+- `mkstemp` and its relatives take their names from the kernel's random source.
+- `fmal` is correctly rounded where musl's binary128 version is not.
+- `stdatomic.h` is part of the prefix, and headers that only redirect do not
+  print musl's warning.
+
+## Known gaps
+
+- Some mathematical functions may differ from the exact value as musl does. The
+  suites compare with musl, not with exact values, except for `fmal`.
+- `sys/kd.h`, `sys/vt.h` and `sys/soundcard.h` need kernel headers, as in musl.
+- Speed has not been brought to musl's level everywhere; see the benchmarks.
