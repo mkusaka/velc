@@ -43,6 +43,9 @@ EXCLUDED = {
     "tests/host-error/fixture.c": "two threads race for the order of their messages",
 }
 VARIANTS = (["-std=c11"], ["-std=c11", "-D_GNU_SOURCE"], ["-std=gnu11"], ["-std=c11", "-frounding-math", "-D_GNU_SOURCE"])
+# Some programs only refuse to compile because they state x86-64 layouts, which
+# abi/headers.py compares with musl for this target. Those run without them.
+UNSTATED = ["-D_Static_assert(...)=", "-Dstatic_assert(...)="]
 
 
 def success_codes(source):
@@ -65,7 +68,7 @@ def success_codes(source):
 def compile_link(source, work, musl, prefix, mode):
     """Return (state, detail) or, when both programs exist, their --wrap options."""
     cc, obj, errors = prefix / "bin/velc-cc", work / "t.o", ""
-    for flags in VARIANTS:
+    for flags in (*VARIANTS, *([*v, *UNSTATED] for v in VARIANTS)):
         done = subprocess.run([cc, *flags, "-O2", "-w", "-fno-builtin", f"-{mode}", "-c", source, "-o", obj],
                               cwd=ROOT, text=True, capture_output=True)
         if done.returncode == 0:
