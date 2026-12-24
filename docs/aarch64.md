@@ -88,6 +88,9 @@ Where musl has undefined behaviour or a memory error, velc defines a result:
 - `fmemopen` with size zero writes nothing, and writing to `stdin` fails.
 - The scanf cases listed in [its README](../crates/velc-scan/README.md).
 - `regexec` reports the end of the subject where musl reports an offset after it.
+- If the bytes that follow a pending partial character are invalid, `mbsrtowcs`
+  and `mbsnrtowcs` leave the source pointer at the start of the string. musl
+  leaves it one byte before the string.
 
 Chosen differences:
 
