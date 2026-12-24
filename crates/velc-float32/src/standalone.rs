@@ -5,7 +5,7 @@
 #[cfg(target_arch = "aarch64")]
 use crate::arch::fp::{
     add32 as addf, add64 as add, bits32 as float_bits, div32 as divf, mul32 as mulf, mul64 as mul,
-    narrow, sub32 as subf, sub64 as sub, widen,
+    narrow, sub32 as subf, sub64 as sub, together, widen,
 };
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
@@ -82,11 +82,19 @@ fn log_split(x:u32)->(r:(i32,u32,u64,u64))
     ((d as i32)>>23,x.wrapping_sub(d & 0xff800000),LOG[i],LOG[i+1])
 }
 }
-const I: f64 = f64::from_bits(0x40471547652b82fe);
 const T: f64 = f64::from_bits(0x4338000000000000);
-const E0: f64 = f64::from_bits(0x3ebc6af84b912394);
-const E1: f64 = f64::from_bits(0x3f2ebfce50fac4f3);
-const E2: f64 = f64::from_bits(0x3f962e42ff0c52d6);
+/// 32/ln 2 and the coefficients.
+static EXPF: [f64; 4] = [
+    f64::from_bits(0x40471547652b82fe),
+    f64::from_bits(0x3ebc6af84b912394),
+    f64::from_bits(0x3f2ebfce50fac4f3),
+    f64::from_bits(0x3f962e42ff0c52d6),
+];
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn together<T>(table: &'static T) -> &'static T {
+    table
+}
 const L2: f64 = f64::from_bits(0x3fe62e42fefa39ef);
 const L0: f64 = f64::from_bits(0xbfd00ea348b88334);
 const L1: f64 = f64::from_bits(0x3fd5575b0be00b6a);
@@ -218,12 +226,13 @@ pub extern "C" fn expf(x: f32) -> f32 {
 
 #[inline(always)]
 fn exp_finite(x: f32) -> f32 {
-    let z = mul(I, widen(x));
+    let &[inverse, e0, e1, e2] = together(&EXPF);
+    let z = mul(inverse, widen(x));
     let biased = add(z, T);
     let residual = sub(z, sub(biased, T));
     let factor = f64::from_bits(exp_scale(biased.to_bits()));
-    let first = add(mul(E0, residual), E1);
-    let tail = add(mul(E2, residual), 1.0);
+    let first = add(mul(e0, residual), e1);
+    let tail = add(mul(e2, residual), 1.0);
     narrow(mul(add(mul(first, mul(residual, residual)), tail), factor))
 }
 

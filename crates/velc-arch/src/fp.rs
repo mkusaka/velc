@@ -11,6 +11,20 @@
 #![allow(dead_code)]
 use core::arch::asm;
 
+/// The same table, at an address that the compiler does not see through. It
+/// then loads neighbours in pairs from one base, where it would otherwise
+/// compute the address of every constant separately.
+#[inline(always)]
+#[allow(clippy::pointers_in_nomem_asm_block)] // Only the address passes.
+pub(crate) fn together<T>(table: &'static T) -> &'static T {
+    let mut p = core::ptr::from_ref(table);
+    // SAFETY: the register keeps its value.
+    unsafe {
+        asm!("/* {p} */", p = inout(reg) p, options(pure, nomem, nostack, preserves_flags));
+        &*p
+    }
+}
+
 macro_rules! binary {
     ($name:ident, $t:ty, $ins:literal, $m:literal) => {
         #[inline(always)]

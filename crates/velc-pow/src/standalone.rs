@@ -2,7 +2,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 // Adapted from musl v1.2.6 src/math/pow.c, Copyright (c) 2018 Arm Limited, MIT.
 #[cfg(target_arch = "aarch64")]
-use crate::arch::fp::{add64 as add, div64 as div, fma64, mul64 as mul, sub64 as sub};
+use crate::arch::fp::{add64 as add, div64 as div, fma64, mul64 as mul, sub64 as sub, together};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
@@ -172,6 +172,8 @@ fn log_inline(ix: u64) -> (f64, f64) {
 fn flip(x: f64) -> f64 {
     f64::from_bits(x.to_bits() ^ (1 << 63))
 }
+#[cfg(target_arch = "aarch64")]
+static LOG_CONSTANTS: ([f64; 2], [f64; 7]) = (LN, LP);
 // See log_inline above: this is the form the pinned source selects when the
 // target has a fast FMA, which AArch64 always has. It needs no split of z.
 #[cfg(target_arch = "aarch64")]
@@ -186,14 +188,15 @@ fn log_inline(ix: u64) -> (f64, f64) {
             *LOG.get_unchecked(i + 2),
         )
     };
+    let (ln, lp) = together(&LOG_CONSTANTS);
     let kd = ((tmp as i64) >> 52) as f64;
     let z = f64::from_bits(ix.wrapping_sub(tmp & 0xfff0000000000000));
     let r = fma64(z, invc, -1.0);
-    let t1 = add(mul(kd, LN[0]), logc);
+    let t1 = add(mul(kd, ln[0]), logc);
     let t2 = add(t1, r);
-    let lo1 = add(mul(kd, LN[1]), logctail);
+    let lo1 = add(mul(kd, ln[1]), logctail);
     let lo2 = add(sub(t1, t2), r);
-    let ar = mul(LP[0], r);
+    let ar = mul(lp[0], r);
     let ar2 = mul(r, ar);
     let ar3 = mul(r, ar2);
     let hi = add(t2, ar2);
@@ -202,12 +205,12 @@ fn log_inline(ix: u64) -> (f64, f64) {
     let p = mul(
         ar3,
         add(
-            add(LP[1], mul(r, LP[2])),
+            add(lp[1], mul(r, lp[2])),
             mul(
                 ar2,
                 add(
-                    add(LP[3], mul(r, LP[4])),
-                    mul(ar2, add(LP[5], mul(r, LP[6]))),
+                    add(lp[3], mul(r, lp[4])),
+                    mul(ar2, add(lp[5], mul(r, lp[6]))),
                 ),
             ),
         ),
@@ -262,6 +265,12 @@ fn special(tmp: f64, sbits: u64, ki: u64) -> f64 {
     }
     mul(f64::MIN_POSITIVE, y)
 }
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn together<T>(table: &'static T) -> &'static T {
+    table
+}
+static EXP_CONSTANTS: ([f64; 3], [f64; 4]) = (EN, EP);
 fn exp_inline(x: f64, tail: f64, bias: u64) -> f64 {
     let route = exp_range(((x.to_bits() >> 52) & 2047) as u32);
     if route == 0 {
@@ -271,11 +280,12 @@ fn exp_inline(x: f64, tail: f64, bias: u64) -> f64 {
     if route == 3 {
         return flow(bias != 0, !sign(x.to_bits()));
     }
-    let z = mul(EN[0], x);
+    let (en, ep) = together(&EXP_CONSTANTS);
+    let z = mul(en[0], x);
     let kd = add(z, SHIFT);
     let ki = kd.to_bits();
     let kd = sub(kd, SHIFT);
-    let r = add(add(add(x, mul(kd, EN[1])), mul(kd, EN[2])), tail);
+    let r = add(add(add(x, mul(kd, en[1])), mul(kd, en[2])), tail);
     let idx = exp_slot(ki);
     // exp_slot ensures idx <= 254.
     let (tail, sbits) = unsafe {
@@ -289,9 +299,9 @@ fn exp_inline(x: f64, tail: f64, bias: u64) -> f64 {
     let tmp = add(
         add(
             add(f64::from_bits(tail), r),
-            mul(r2, add(EP[0], mul(r, EP[1]))),
+            mul(r2, add(ep[0], mul(r, ep[1]))),
         ),
-        mul(mul(r2, r2), add(EP[2], mul(r, EP[3]))),
+        mul(mul(r2, r2), add(ep[2], mul(r, ep[3]))),
     );
     if route == 2 {
         return special(tmp, sbits, ki);

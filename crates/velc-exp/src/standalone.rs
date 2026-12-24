@@ -4,7 +4,7 @@
 //! Native Rust translation of musl v1.2.6's x86-64 binary64 exp.
 //! The native FP operation order is explicit; CPU FP behavior is trusted.
 #[cfg(target_arch = "aarch64")]
-use crate::arch::fp::{add64 as add, mul64 as mul, sub64 as sub};
+use crate::arch::fp::{add64 as add, mul64 as mul, sub64 as sub, together};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
@@ -126,14 +126,23 @@ fn shift_range(scale:u64,k:u64)->(r:(bool,u64))
            else {scale.wrapping_add(1022u64<<52)})
 }
 }
-const INV_LN2_N: f64 = f64::from_bits(0x40671547652b82fe);
 const SHIFT: f64 = f64::from_bits(0x4338000000000000);
-const NEG_LN_HI: f64 = f64::from_bits(0xbf762e42fefa0000);
-const NEG_LN_LO: f64 = f64::from_bits(0xbd0cf79abc9e3b3a);
-const C2: f64 = f64::from_bits(0x3fdffffffffffdbd);
-const C3: f64 = f64::from_bits(0x3fc555555555543c);
-const C4: f64 = f64::from_bits(0x3fa55555cf172b91);
-const C5: f64 = f64::from_bits(0x3f81111167a4d017);
+/// 128/ln 2, the two parts of -ln 2/128, and the coefficients.
+static EXP: [f64; 7] = [
+    f64::from_bits(0x40671547652b82fe),
+    f64::from_bits(0xbf762e42fefa0000),
+    f64::from_bits(0xbd0cf79abc9e3b3a),
+    f64::from_bits(0x3fdffffffffffdbd),
+    f64::from_bits(0x3fc555555555543c),
+    f64::from_bits(0x3fa55555cf172b91),
+    f64::from_bits(0x3f81111167a4d017),
+];
+
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn together<T>(table: &'static T) -> &'static T {
+    table
+}
 
 #[cfg(target_arch = "x86_64")]
 #[inline(always)]
@@ -207,16 +216,17 @@ pub extern "C" fn exp(x: f64) -> f64 {
         }
         _ => (),
     }
-    let z = mul(INV_LN2_N, x);
+    let &[inverse, high, low, c2, c3, c4, c5] = together(&EXP);
+    let z = mul(inverse, x);
     let biased = add(z, SHIFT);
     let integer = biased.to_bits();
     let k = sub(biased, SHIFT);
-    let r = add(add(x, mul(k, NEG_LN_HI)), mul(k, NEG_LN_LO));
+    let r = add(add(x, mul(k, high)), mul(k, low));
     let (a, b) = table_split(integer);
     let tail = f64::from_bits(a);
     let r2 = mul(r, r);
-    let p0 = mul(r2, add(C2, mul(r, C3)));
-    let p1 = mul(mul(r2, r2), add(C4, mul(r, C5)));
+    let p0 = mul(r2, add(c2, mul(r, c3)));
+    let p1 = mul(mul(r2, r2), add(c4, mul(r, c5)));
     let correction = add(add(add(tail, r), p0), p1);
     if class == 2 {
         return special(correction, b, integer);
@@ -328,19 +338,22 @@ pub extern "C" fn exp2(x: f64) -> f64 {
 #[inline(always)]
 fn exp2_finite(x: f64, special: bool) -> f64 {
     const SHIFT: f64 = f64::from_bits(0x42c8000000000000);
-    const C1: f64 = f64::from_bits(0x3fe62e42fefa39ef);
-    const C2: f64 = f64::from_bits(0x3fcebfbdff82c424);
-    const C3: f64 = f64::from_bits(0x3fac6b08d70cf4b5);
-    const C4: f64 = f64::from_bits(0x3f83b2abd24650cc);
-    const C5: f64 = f64::from_bits(0x3f55d7e09b4e3a84);
+    static C: [f64; 5] = [
+        f64::from_bits(0x3fe62e42fefa39ef),
+        f64::from_bits(0x3fcebfbdff82c424),
+        f64::from_bits(0x3fac6b08d70cf4b5),
+        f64::from_bits(0x3f83b2abd24650cc),
+        f64::from_bits(0x3f55d7e09b4e3a84),
+    ];
+    let &[c1, c2, c3, c4, c5] = together(&C);
     let biased = add(x, SHIFT);
     let k = biased.to_bits();
     let r = sub(x, sub(biased, SHIFT));
     let (tail, bits) = table_split(k);
     let r2 = mul(r, r);
-    let first = add(f64::from_bits(tail), mul(r, C1));
-    let middle = mul(r2, add(C2, mul(r, C3)));
-    let end = mul(mul(r2, r2), add(C4, mul(r, C5)));
+    let first = add(f64::from_bits(tail), mul(r, c1));
+    let middle = mul(r2, add(c2, mul(r, c3)));
+    let end = mul(mul(r2, r2), add(c4, mul(r, c5)));
     let correction = add(add(first, middle), end);
     if special {
         return exp2_special(correction, bits, k);

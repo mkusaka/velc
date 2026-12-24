@@ -6,7 +6,7 @@
 #[cfg_attr(target_arch = "aarch64", allow(dead_code))]
 mod table;
 #[cfg(target_arch = "aarch64")]
-use crate::arch::fp::{div64, fma64, mul64, sub64};
+use crate::arch::fp::{div64, fma64, mul64, sub64, together};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
@@ -23,6 +23,15 @@ fn domain(i:u64)->(k:u8)
   else if i==0x7ff0000000000000u64 {2}
   else if i>0x7ff0000000000000u64 {3}
   else if i<0x0010000000000000u64 {4} else {0}}
+/// The usual case, `domain(i)==0`, decided with one comparison.
+#[inline(always)]
+fn normal(i:u64)->(b:bool)
+ ensures b==(0x0010000000000000u64<=i && i<0x7ff0000000000000u64)
+{
+ assert((i.wrapping_sub(0x0010000000000000u64)<0x7fe0000000000000u64)==
+        (i>=0x0010000000000000u64 && i<0x7ff0000000000000u64)) by(bit_vector);
+ i.wrapping_sub(0x0010000000000000u64)<0x7fe0000000000000u64
+}
 #[inline(always)]
 fn near(i:u64)->(b:bool)
  ensures b==(0x3fee000000000000u64<=i && i<0x3ff1090000000000u64)
@@ -101,6 +110,24 @@ fn pole() -> f64 {
 fn scale_subnormal(x: f64) -> f64 {
     mul64(x, 4503599627370496.0)
 }
+/// The constants of both branches, next to each other.
+struct Data {
+    ln2: [u64; 2],
+    poly: [u64; 5],
+    poly1: [u64; 11],
+    tab: [u64; 256],
+}
+static DATA: Data = Data {
+    ln2: [table::LN2HI[0], table::LN2LO[0]],
+    poly: table::POLY,
+    poly1: table::POLY1,
+    tab: table::TAB,
+};
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn together<T>(table: &'static T) -> &'static T {
+    table
+}
 #[unsafe(no_mangle)]
 pub extern "C" fn log(x: f64) -> f64 {
     let mut ix = x.to_bits();
@@ -108,7 +135,8 @@ pub extern "C" fn log(x: f64) -> f64 {
         if ix == 0x3ff0000000000000 {
             return 0.0;
         }
-        let b = |i: usize| bin(table::POLY1[i]);
+        let data = together(&DATA);
+        let b = |i: usize| bin(data.poly1[i]);
         let r = x - 1.0;
         let r2 = r * r;
         let r3 = r * r2;
@@ -129,19 +157,19 @@ pub extern "C" fn log(x: f64) -> f64 {
         lo += b(0) * rl * (rh + r);
         return (y + lo) + hi;
     }
-    match domain(ix) {
-        1 => return pole(),
-        2 => return x,
-        3 => return invalid(x),
-        4 => {
-            ix = scale_subnormal(x).to_bits().wrapping_sub(52u64 << 52);
+    if !normal(ix) {
+        match domain(ix) {
+            1 => return pole(),
+            2 => return x,
+            3 => return invalid(x),
+            _ => ix = scale_subnormal(x).to_bits().wrapping_sub(52u64 << 52),
         }
-        _ => (),
     }
     let (i, k, iz) = reduce(ix);
     let i = i * 2;
-    let inv = bin(table::TAB[i]);
-    let logc = bin(table::TAB[i + 1]);
+    let data = together(&DATA);
+    let inv = bin(data.tab[i]);
+    let logc = bin(data.tab[i + 1]);
     let z = bin(iz);
     #[cfg(target_arch = "x86_64")]
     let r = ((z - bin(table::TAB2[i])) - bin(table::TAB2[i + 1])) * inv;
@@ -149,11 +177,11 @@ pub extern "C" fn log(x: f64) -> f64 {
     #[cfg(target_arch = "aarch64")]
     let r = fma64(z, inv, -1.0);
     let kd = k as f64;
-    let w = kd * bin(table::LN2HI[0]) + logc;
+    let w = kd * bin(data.ln2[0]) + logc;
     let hi = w + r;
-    let lo = ((w - hi) + r) + kd * bin(table::LN2LO[0]);
+    let lo = ((w - hi) + r) + kd * bin(data.ln2[1]);
     let r2 = r * r;
-    let a = |i: usize| bin(table::POLY[i]);
+    let a = |i: usize| bin(data.poly[i]);
     (lo + r2 * a(0) + r * r2 * (a(1) + r * a(2) + r2 * (a(3) + r * a(4)))) + hi
 }
 

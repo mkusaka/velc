@@ -6,7 +6,7 @@
 #[cfg(target_arch = "aarch64")]
 use crate::arch::fp::{
     add32 as addf, add64 as add, bits32 as float_bits, div32 as divf, mul64 as mul, narrow,
-    sub32 as subf, sub64 as sub, to_i32_64 as to_int, to_i64_64 as wide_int, widen,
+    sub32 as subf, sub64 as sub, to_i32_64 as to_int, to_i64_64 as wide_int, together, widen,
 };
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
@@ -23,8 +23,9 @@ fn route(x:u32)->(r:(u32,bool,u32))
           else if r.0<0x7f800000 {7u32} else {8u32}
  {
    let a=x&0x7fffffff;
-   let k=if a<0x39800000 {0} else if a<=0x3f490fda {1} else if a<=0x4016cbe3 {2}
-         else if a<=0x407b53d1 {3} else if a<=0x40afeddf {4} else if a<=0x40e231d5 {5}
+   let k=if a<=0x3f490fda {if a<0x39800000 {0} else {1}}
+         else if a<=0x407b53d1 {if a<=0x4016cbe3 {2} else {3}}
+         else if a<=0x40e231d5 {if a<=0x40afeddf {4} else {5}}
          else if a<0x4dc90fdb {6} else if a<0x7f800000 {7} else {8};
    (a,x>=0x80000000,k)
  }
@@ -186,14 +187,23 @@ fn neg(x: f64) -> f64 {
 fn scale(x: f64, e: i32) -> f64 {
     mul(x, f64::from_bits(((1023 + e) as u64) << 52))
 }
-const S1: f64 = f64::from_bits(0xbfc5555554cbac77);
-const S2: f64 = f64::from_bits(0x3f811110896efbb2);
-const S3: f64 = f64::from_bits(0xbf2a00f9e2cae774);
-const S4: f64 = f64::from_bits(0x3ec6cd878c3b46a7);
-const C0: f64 = f64::from_bits(0xbfdffffffd0c5e81);
-const C1: f64 = f64::from_bits(0x3fa55553e1053a42);
-const C2: f64 = f64::from_bits(0xbf56c087e80f1e27);
-const C3: f64 = f64::from_bits(0x3ef99342e0ee5069);
+static S: [f64; 4] = [
+    f64::from_bits(0xbfc5555554cbac77),
+    f64::from_bits(0x3f811110896efbb2),
+    f64::from_bits(0xbf2a00f9e2cae774),
+    f64::from_bits(0x3ec6cd878c3b46a7),
+];
+static C: [f64; 4] = [
+    f64::from_bits(0xbfdffffffd0c5e81),
+    f64::from_bits(0x3fa55553e1053a42),
+    f64::from_bits(0xbf56c087e80f1e27),
+    f64::from_bits(0x3ef99342e0ee5069),
+];
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn together<T>(table: &'static T) -> &'static T {
+    table
+}
 
 const PI1: f64 = f64::from_bits(0x3ff921fb54442d18);
 const PI2: f64 = f64::from_bits(0x400921fb54442d18);
@@ -205,19 +215,23 @@ const BOUND: f64 = f64::from_bits(0x3fe921fb60000000);
 const TOINT: f64 = f64::from_bits(0x4338000000000000);
 const INVPIO2: f64 = f64::from_bits(0x3fe45f306dc9c883);
 
+#[inline(always)]
 fn kern_s(x: f64) -> f32 {
+    let &[s1, s2, s3, s4] = together(&S);
     let z = mul(x, x);
     let w = mul(z, z);
-    let r = add(S3, mul(z, S4));
+    let r = add(s3, mul(z, s4));
     let s = mul(z, x);
-    narrow(add(add(x, mul(s, add(S1, mul(z, S2)))), mul(mul(s, w), r)))
+    narrow(add(add(x, mul(s, add(s1, mul(z, s2)))), mul(mul(s, w), r)))
 }
+#[inline(always)]
 fn kern_c(x: f64) -> f32 {
+    let &[c0, c1, c2, c3] = together(&C);
     let z = mul(x, x);
     let w = mul(z, z);
-    let r = add(C2, mul(z, C3));
+    let r = add(c2, mul(z, c3));
     narrow(add(
-        add(add(1.0, mul(z, C0)), mul(w, C1)),
+        add(add(1.0, mul(z, c0)), mul(w, c1)),
         mul(mul(w, z), r),
     ))
 }
