@@ -3,8 +3,9 @@ use super::format_grammar::{
     ALT, CHARACTER, H, HH, INTEGER, LEFT, PLAIN, PLUS, POINTER, SPACE, STRING, ZERO, conversion,
     scan_flags, scan_length, scan_literal,
 };
+use super::fragments;
 use super::output_bounds::{cstr_len, decimal_scan, render_digits};
-use super::streams::{__errno_location, File, OUTPUT, fail, output, writable};
+use super::streams::{__errno_location, File, OUTPUT, fail, formatted, output, writable};
 #[cfg(target_arch = "x86_64")]
 use super::vararg_verified::gp_slot;
 use super::vararg_verified::narrow;
@@ -90,7 +91,7 @@ impl Out<'_> {
             self.len = next;
             return Ok(());
         }
-        let chunk = [b; 64];
+        let chunk = [b; 256];
         let mut remaining = n;
         while remaining != 0 {
             let k = remaining.min(chunk.len());
@@ -98,6 +99,10 @@ impl Out<'_> {
             remaining -= k;
         }
         Ok(())
+    }
+    /// Where a piece ends matters only to a stream.
+    pub(super) fn is_stream(&self) -> bool {
+        matches!(self.target, Target::Stream(_))
     }
     fn terminate(&mut self) {
         match self.target {
@@ -333,17 +338,31 @@ impl Spec {
         if !zeros && self.flags & LEFT == 0 {
             out.repeat(b' ', pad)?;
         }
-        out.bytes(sign)?;
-        if zeros && matches!(self.conv, b'a' | b'A') {
+        if rep.ordinary && matches!(self.conv, b'a' | b'A') {
             let (radix, rest) = rep.bytes().split_at_checked(2).ok_or(EOVERFLOW)?;
-            out.bytes(radix)?;
-            out.repeat(b'0', pad)?;
-            out.bytes(rest)?;
-        } else {
+            let mut prefix = [0; 3];
+            for (to, from) in prefix.iter_mut().zip(sign.iter().chain(radix)) {
+                *to = *from;
+            }
+            out.bytes(prefix.get(..sign.len() + 2).ok_or(EOVERFLOW)?)?;
             if zeros {
                 out.repeat(b'0', pad)?;
             }
-            out.bytes(rep.bytes())?;
+            if out.is_stream() {
+                fragments::hexadecimal(out, rest)?;
+            } else {
+                out.bytes(rest)?;
+            }
+        } else {
+            out.bytes(sign)?;
+            if zeros {
+                out.repeat(b'0', pad)?;
+            }
+            if rep.ordinary && out.is_stream() {
+                fragments::text(out, rep.bytes(), rep.top)?;
+            } else {
+                out.bytes(rep.bytes())?;
+            }
         }
         if self.flags & LEFT != 0 {
             out.repeat(b' ', pad)?;
@@ -393,7 +412,10 @@ impl Spec {
             out.repeat(b' ', pad)?
         }
         out.bytes(prefix)?;
-        out.repeat(b'0', z)?;
+        // Zeros up to the width, then those of the precision.
+        let inner = precision.saturating_sub(n).min(z);
+        out.repeat(b'0', z - inner)?;
+        out.repeat(b'0', inner)?;
         out.bytes(digits.get(start..).ok_or(EOVERFLOW)?)?;
         if self.flags & LEFT != 0 {
             out.repeat(b' ', pad)?
@@ -401,22 +423,35 @@ impl Spec {
         Ok(())
     }
 }
+/// Copy `n` literal bytes and the escaped percent signs right after them as
+/// one piece. False if there is nothing to copy.
+fn literal(out: &mut Out<'_>, input: &mut Input, n: usize) -> Result<bool, i32> {
+    let start = input.0;
+    let mut escapes = 0;
+    // SAFETY: the format is terminated, and each pair is checked in order.
+    unsafe {
+        let at = start.add(n);
+        while at.add(2 * escapes).read() == b'%' && at.add(2 * escapes + 1).read() == b'%' {
+            escapes += 1;
+        }
+        input.0 = at.add(2 * escapes);
+    }
+    // The first `escapes` bytes of the pairs are percent signs.
+    out.part(start, n + escapes)?;
+    Ok(n + escapes != 0)
+}
 fn format(out: &mut Out<'_>, fmt: *const u8, args: &mut VaList) -> Res {
     let mut input = Input(fmt);
     loop {
         let start = input.0;
         let (n, delimiter) = unsafe { scan_literal(start, Ghost::assume_new()) };
-        out.part(start, n)?;
+        if literal(out, &mut input, n)? {
+            continue;
+        }
         if delimiter == 0 {
             break;
         }
-        input.0 = unsafe { input.0.add(n) };
         input.pop();
-        if input.peek() == b'%' {
-            input.pop();
-            out.bytes(b"%")?;
-            continue;
-        }
         let sp = Spec::read(&mut input, args)?;
         if matches!(
             sp.conv,
@@ -505,6 +540,10 @@ fn render(target: Target<'_>, fmt: *const u8, mut args: VaList) -> i32 {
         Err(e) => fail(e, -1),
     }
 }
+fn print(f: &File, fmt: *const u8, args: VaList) -> i32 {
+    let (r, good) = formatted(f, || render(Target::Stream(f), fmt, args));
+    if good { r } else { -1 }
+}
 #[unsafe(no_mangle)]
 unsafe extern "C" fn vsnprintf(
     dst: *mut u8,
@@ -520,7 +559,7 @@ unsafe extern "C" fn vfprintf(stream: *const c_void, fmt: *const u8, args: *cons
     let Some(f) = (unsafe { writable(stream) }) else {
         return -1;
     };
-    render(Target::Stream(f), fmt, unsafe { args.read() })
+    print(f, fmt, unsafe { args.read() })
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn vprintf(fmt: *const u8, args: *const VaList) -> i32 {
@@ -538,7 +577,7 @@ unsafe extern "C" fn vdprintf(fd: i32, fmt: *const u8, args: *const VaList) -> i
     // Borrow the descriptor for the duration of this operation. No buffered
     // state or pending close survives this stack-local view.
     let f = File::new(fd, super::output_bounds::WR, false);
-    render(Target::Stream(&f), fmt, unsafe { args.read() })
+    print(&f, fmt, unsafe { args.read() })
 }
 
 #[unsafe(no_mangle)]

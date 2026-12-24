@@ -126,6 +126,18 @@ STATIC = {
     "cryptsha256": "cryptsha256",
     "cryptsha512": "cryptsha512",
     "cancel": "cancel",
+    "sysadmin": "sysadmin",
+    "setxid": "setxid",
+    "clone": "clone",
+    "tmpname": "tmpname",
+    "legacy": "legacy",
+    "shadow": "shadow",
+    "wordexp": "wordexp",
+    "crypt": "crypt",
+    "ifaddr": "ifaddr",
+    "resolver": "resolver",
+    "aio": "aio",
+    "mqnotify": "mqnotify",
 }
 RELEASE = {
     "velc": ("verification.json", "verified.o", "normal.o", "velc.o"),

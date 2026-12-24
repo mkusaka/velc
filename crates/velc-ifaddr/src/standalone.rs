@@ -9,7 +9,7 @@ use vstd::prelude::*;
 
 #[path = "../../velc-gate/src/lib.rs"]
 mod gate;
-use gate::{errno, publish, raw, set_errno, word};
+use gate::{errno, point, publish, raw, set_errno, word};
 
 unsafe extern "C" {
     fn calloc(n: usize, size: usize) -> *mut c_void;
@@ -118,13 +118,13 @@ fn dump(
         u32::from(family),
     ];
     // SAFETY: the request is live and has the given size.
-    if publish(unsafe { raw(44, [fd, request.as_ptr().addr(), 20, 0, 0, 0]) }) < 0 {
+    if publish(unsafe { point(44, [fd, request.as_ptr().addr(), 20, 0, 0, 0]) }) < 0 {
         return false;
     }
     loop {
         // SAFETY: the buffer is writable for its size; 0x40 is MSG_DONTWAIT.
         let got =
-            publish(unsafe { raw(45, [fd, buf.0.as_mut_ptr().addr(), buf.0.len(), 0x40, 0, 0]) });
+            publish(unsafe { point(45, [fd, buf.0.as_mut_ptr().addr(), buf.0.len(), 0x40, 0, 0]) });
         if got <= 0 {
             return false;
         }

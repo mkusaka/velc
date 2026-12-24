@@ -3,6 +3,7 @@
 #include <grp.h>
 #include <stdint.h>
 #include <string.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -12,9 +13,14 @@ int main(int argc,char **argv) {
     if(argc>1) {
         pthread_t t;
         if (pthread_create(&t,NULL,noop,NULL)||pthread_join(t,NULL)) return 6;
-        return setuid(UINT32_MAX)==-1 && errno==ENOTSUP &&
-               setgid(UINT32_MAX)==-1 && errno==ENOTSUP &&
-               setgroups(SIZE_MAX,NULL)==-1 && errno==ENOTSUP ? 50 : 1;
+        /* The process wide change reports the kernel's own refusal. */
+        errno=0; syscall(SYS_setuid,UINT32_MAX); int user=errno;
+        errno=0; syscall(SYS_setgid,UINT32_MAX); int group=errno;
+        errno=0; syscall(SYS_setgroups,SIZE_MAX,NULL); int list=errno;
+        return user && group && list &&
+               setuid(UINT32_MAX)==-1 && errno==user &&
+               setgid(UINT32_MAX)==-1 && errno==group &&
+               setgroups(SIZE_MAX,NULL)==-1 && errno==list ? 50 : 1;
     }
     errno=0; if(setuid(UINT32_MAX)!=-1 || errno==0)return 2;
     printf("setuid: %d\n",errno);

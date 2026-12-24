@@ -255,6 +255,7 @@ pub(super) fn decimal80(
         retained: 0,
     };
     Decimal::init(&mut d, sig, decimal_shift(raw)).ok_or(EOVERFLOW)?;
+    let top = d.exp;
     let inexact = d
         .round(decimal_cut(form, d.exp, p as i32), negative)
         .ok_or(EOVERFLOW)?;
@@ -313,12 +314,33 @@ pub(super) fn decimal80(
     if zero {
         out.repeat(b'0', pad)?;
     }
-    d.emit(out, if !sci && d.exp < 0 { -1 } else { 0 }, whole)?;
-    if point {
-        out.bytes(b".")?;
-    }
-    if decimals > 0 {
-        d.emit(out, if sci { 1 } else { d.exp + 1 }, decimals)?;
+    // Position of the first printed digit among the significant ones.
+    let first = if sci { 0 } else { d.exp + 1 - whole as i32 };
+    if out.is_stream() {
+        let start = first + whole as i32;
+        let mut end = d.retained;
+        while end != 0 && d.digit(end - 1) == 0 {
+            end -= 1;
+        }
+        let shape = super::fragments::Shape {
+            whole,
+            point,
+            decimals,
+            live: (end as i32 - start).max(0) as usize,
+            top,
+            exponent: sci.then_some(d.exp),
+        };
+        super::fragments::decimal(out, &shape, &|i| {
+            usize::try_from(first + i as i32).map_or(b'0', |i| b'0' + d.digit(i))
+        })?;
+    } else {
+        d.emit(out, first, whole)?;
+        if point {
+            out.bytes(b".")?;
+        }
+        if decimals > 0 {
+            d.emit(out, first + whole as i32, decimals)?;
+        }
     }
     out.bytes(tail.get(tail_at..).ok_or(EOVERFLOW)?)?;
     if sp.flags & LEFT != 0 {

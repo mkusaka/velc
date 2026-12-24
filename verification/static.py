@@ -41,7 +41,20 @@ units = {
     "avl": (6, {"": "side depth balanced node_height local_rotation rotate_plan"}),
     "search": (14, {"": "index threshold checked_span slots hash_step probe_step queue_plan action_insert"}),
     "fsstat": (5, {"": "convert error legacy_flags modern_path legacy_kernel"}),
-    "netdb": (47, {"": "decimal count allocation_size addrinfo_slot next_slot copyable release_count family_size host_error_code", "local": "chunk_end line_slot transport reverse_space reverse_run reverse_spans reverse_service_spans reverse_port reverse_port_start", "service": "buffer fits swap port_next open_name_errno space at_token has_name", "hostent": "forward_route layout placements translate reverse_width reverse_layout reverse_name_fits reverse_result numeric_name_end"}),
+    # Without the two calling-convention proofs that only AArch64 includes.
+    "sysadmin": (6, {"": "micro_to_nano number peeks"}),
+    "setxid": (9, {"": "after_issue digit final_word first_step grow"}),
+    "clone": (4, {"": "plan shares_memory"}),
+    "tmpname": (6, {"": "joined letter"}),
+    "legacy": (6, {"": "password_end secret_modes"}),
+    "shadow": (5, {"": "missing regular roomy"}),
+    "wordexp": (4, {"": "grown offset_fits"}),
+    "crypt": (8, {"": "select", "des": "salt_bits unsafe_salt", "blowfish": "cost subtype value"}),
+    "ifaddr": (5, {"": "aligned extent mask_byte"}),
+    "resolver": (14, {"transport": "interval tcp_complete verdict", "name": "response_status sort_key", "conf": "option_digit scope_digit", "query": "classify count_down"}),
+    "aio": (6, {"": "clamped deadline operation waits_for_writes"}),
+    "mqnotify": (3, {"": "message_arrived"}),
+    "netdb": (35, {"": "probed narrowed count allocation_size addrinfo_slot next_slot copyable release_count family_size host_error_code", "service": "buffer fits swap port_next open_name_errno space at_token has_name", "hostent": "forward_width layout placements translate reverse_width reverse_layout reverse_name_fits numeric_name_end"}),
     "termios": (15, {"": "errno_from speed_get patch speed_set raw_flags attr_req pty_open_error digit name_copy child_message"}),
     "scale": (22, {"": "narrow plan classify80 packed sign80 copy_sign80 encode_scale80 prefix_bounds plan32 scale32_word quiet32 quiet64 quiet80"}),
     "log": (6, {"": "domain near reduce"}),
@@ -57,7 +70,7 @@ units = {
     "wctype": (16, {"": "route advance mid btow wtob bit shifted direction find", "case_strings": "fold_delta match_step more_same"}),
     "wmem": (7, {"": "span first cmp uniform progressed"}),
     "tmpfile": (5, {"": "error try_named remove_dir proc_retry close_owned"}),
-    "regex": (22, {"": "advances spend better valid_range accum take_result_len capture_len", "capture": "begin finish match_span extent window at_boundary checked slot publish"}),
+    "regex": (21, {"bounds": "grown char_advance regex_range accum take_result_len gap child wins", "capture": "begin finish extent window at_boundary checked slot publish"}),
     "strtod": (56, {"float_parse": "space digit limb append_split append_words divide_word_five divide_words_five tight_words divide_and_trim_five up exponent_digits zero_negative exception_policy split_round half_carry_policy guard_shape nearest_split cut_words observed lower prefix strict_exp strict_infinity scan_flags fifth_digit plain_end fast_start small_decimal scale_exact norm_int small_bits hex_early_underflow lexer_fraction_digit lexer_keep_digit lexer_drop_digit lexer_first_nonzero lexer_generic_keep", "float_parse::binary80": "sign_exp round_carry infinity80 hex_shape dec_shape pow5_word decimal_capacity compact_ok exponent80 fast_fields floor_dec80_admitted floor_dec80_image early_dec80_underflow masked_hex80_pc_word masked_dec80_underflow_pc_word", "float_parse::binary80::workspace": "cell_product origin midpoint", "float_parse::wide_source": "project unit wide_prefix wide_exp project_end"}),
     "event": (8, {"":"decode legacy valid_size word_status ctl_id signed_word fd_signal_args fd_signal_options"}),
     "accounts": (14, {"":"digit accum membership_count login_fits err group_room copy_room colon_at comma_at record_match next_colon after_colon iter_offset output_status member_separator shell_transition shell_line_extent shell_line_route"}),
@@ -98,7 +111,7 @@ units = {
     "strftime": (12, {"": "slot terminator next_used format_result classify width_digit width_step year_pad digit_step iso_week"}),
     "procfd": (7, {"": "error priority path_result same width ascii_at proc_path"}),
     "rng": (16, {"": "initial advance advance_r output output_r pack48 unpack48 advance48 positive48 signed48 seed_words48 ieee48"}),
-    "identity": (4, {"": "number outcome acquire read_number capability_number"}),
+    "identity": (5, {"": "number outcome read_number capability_number"}),
     "thread_meta": (33, {"nice": "need_base plan_priority denied", "": "error aligned_top stack_step name_admission trace_end tail_count affinity_tail affinity_errno_word detach_state decimal_window sched_number sched_word set_affinity_plan schedule_request schedule_query count_byte count_step cpu_count thread_cpu_clock"}),
     "spawn": (17, {"": "flags_valid executable_flags valid_fd allocation err preserve_pipe dup_kind inherit_flags set_has mask_value read_result"}),
     "thread": (44, {"cancel_lease":"issue eligible find retire_slot can_lock", "cancel_state": "start_fields exit_fields", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route pop_plan cleanup_route"}),
@@ -126,8 +139,8 @@ units = {
     }),
     "temp": (34, {"entropy": "gather", "checks": ("raw_errno allow_entropy window entropy_step template_span placeholders "
                               "letter name_letters replace open_flags retry")}),
-    "timezone": (54, {"tzif": ("capacity read_be r_guard byte block layout time_at event_kind kind abbreviation "
-                                  "validate_events upper_bound historical_wall_band"), "": ("wall_to_utc peek digit number off alpha name_byte designation parse_rule parse "
+    "timezone": (54, {"tzif": ("capacity read_be r_guard byte block layout time_at event_kind kind "
+                                  "validate_events upper_bound historical_wall_band"), "": ("wall_to_utc peek digit low32 next_digit number skip off alpha designation parse_rule parse rule_text "
                           "floor_pair month_start leap month_length compat_weekday target_month_day "
                           "rule_local selected transition_year same_tz add_offset")}),
     "jump": (6, {"": "mask_route direction __sigsetjmp_tail reentry_value longjmp"}),
@@ -138,7 +151,7 @@ units = {
                                "proc_fd fd_exec_retry fd_exec_errno nano timeval_pair utime_pair time_plan flush_number")}),
     "vector": (26, {"checks": ("raw_errno i64_word count_word floor32 offset_words positional_write retry_old "
                                 "legacy_write_error dispatch2 normalize_select copy_timespec kernel_mask")}),
-    "pie": (18, {"": ("Window::from Window::covers headers map_at image ordinary table destination "
+    "pie": (20, {"": ("Window::from Window::covers headers map_at image ordinary table destination shift apply_packed "
                       "relocate_value apply relro bootstrap")}),
     "env": (22, {"decisions": "name length matches inside keep retain allocation append_size vector_len first compact live replace_entry prepare_append"}),
     "sigmask": (24, {"": "__libc_current_sigrtmin __libc_current_sigrtmax empty_word app_signals status_signal mutable_signal signal_index insert remove contains public_word valid_how unite intersect is_empty status_code errno_code queue_head queue_word queue_args group_target"}),
@@ -185,7 +198,8 @@ units = {
     "signal": (17, {
         "": "supported_sig errno kernel_flags min_alt_stack userspace_flags stack_error mask_for_abort legacy_bit restart_edit mask_operation pause_word previous_hold",
     }),
-    "stdio": (183, {
+    "stdio": (187, {
+        "fragments": "leading_group next_group zero_groups aligned_rest",
         "fmtmsg": "boundary word token merge parse route select severity_index failed status",
         "stdio::wide_scan": "width_digit count_delta set_contains disposition count_lane text_progress text_extent text_growth",
         "stdio::wide_print::wide_positional": "position_slot position_mode position_type_admits",
@@ -232,7 +246,7 @@ trust = {
     ("loader","bootstrap"): {"invoke"},
     ("temp", "entropy"): {"kernel_fill"},
     ("jump", "standalone"): {"mask_address", "kernel_mask", "resume"},
-    ("pie","standalone"): {"header", "program", "dynamic", "relocation", "publish", "seal"},
+    ("pie","standalone"): {"header", "program", "dynamic", "relocation", "packed", "adjust", "publish", "seal"},
     ("dup","standalone"): {"allocate"},
     ("env","decisions"): {"byte", "record", "attach", "read_cell", "write_cell", "associate_capacity", "copy_slots", "write_reserved"},
     ("getopt", "standalone"): {"view", "read_at"},

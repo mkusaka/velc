@@ -1,17 +1,10 @@
-//! Hidden hostent packing for explicitly bounded numeric/local lookup.
-//! Reverse legacy packing also shares the local resolver; no DNS backend.
-use super::{Addr, FAIL, INET, INET6, NODATA, NONAME, address, bytes, inet_ntop, local};
+//! Packing of resolver results into `struct hostent` and the caller's buffer.
+use super::{__velc_reverse_name, Addr, INET, INET6, NONAME, errno, inet_ntop, names};
 use core::{
-    arch::global_asm,
     ffi::{CStr, c_char},
     ptr,
 };
 use vstd::prelude::*;
-
-unsafe extern "C" {
-    fn __errno_location() -> *mut i32;
-}
-global_asm!(".hidden __velc_hostent_local");
 
 #[repr(C)]
 struct Hostent {
@@ -42,20 +35,12 @@ struct Layout {
     admitted: usize,
 }
 
-// Entry-selected family is also the family sent to the lookup, not just
-// the width used to write the answer.
+// Every family but AF_INET6 is looked up as given and reported four bytes wide.
 #[inline(always)]
-fn forward_route(v4_entry: bool, requested: i32) -> (r: Option<(i32, usize)>)
-    ensures
-        v4_entry ==> r == Some((2i32, 4usize)),
-        !v4_entry && requested == 2i32 ==> r == Some((2i32, 4usize)),
-        !v4_entry && requested == 10i32 ==> r == Some((10i32, 16usize)),
-        !v4_entry && requested != 2i32 && requested != 10i32 ==> r.is_none(),
+fn forward_width(family: i32) -> (r: usize)
+    ensures r == if family == 10i32 { 16usize } else { 4usize },
 {
-    let selected = if v4_entry { 2i32 } else { requested };
-    if selected == 2i32 { Some((selected, 4)) }
-    else if selected == 10i32 { Some((selected, 16)) }
-    else { None }
+    if family == 10i32 { 16 } else { 4 }
 }
 
 spec fn rounded_padding(addr: usize)->int { (8-(addr as int%8))%8 }
@@ -136,83 +121,10 @@ fn translate(e:i32,errno:i32)->(out:(i32,i32))
 }
 }
 
-#[derive(Clone, Copy)]
-enum Source {
-    Explicit(*const c_char),
-    Local,
-}
-
-unsafe fn lookup(
-    text: &[u8],
-    family: i32,
-    source: Source,
-    addrs: &mut [Addr; 48],
-    canon: &mut [u8; 255],
-) -> Result<(usize, usize), i32> {
-    match unsafe { address(text, family, 0) } {
-        Ok(a) => {
-            if let Some(first) = addrs.first_mut() {
-                *first = a;
-            }
-            canon
-                .get_mut(..text.len())
-                .ok_or(FAIL)?
-                .copy_from_slice(text);
-            Ok((1, text.len()))
-        }
-        Err(FAIL) => match source {
-            Source::Local => local::hosts(text, family, 0, addrs, canon),
-            Source::Explicit(path) if !path.is_null() => local::hosts_from(
-                unsafe { CStr::from_ptr(path) },
-                text,
-                family,
-                0,
-                addrs,
-                canon,
-            ),
-            Source::Explicit(_) => Err(FAIL),
-        },
-        Err(e) => Err(e),
-    }
-}
-
 unsafe fn copy_terminated(at: *mut u8, bytes: &[u8]) {
     unsafe {
         ptr::copy_nonoverlapping(bytes.as_ptr(), at, bytes.len());
         at.add(bytes.len()).write(0);
-    }
-}
-
-/// # Safety
-/// C inputs are valid NUL-terminated name and optional explicit file path.
-/// The raw output buffers and records are valid and mutually nonaliasing,
-/// and disjoint from both input strings. Result/error slots are writable.
-/// Null source selects numeric-only; no path defaults to /etc/hosts.
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_hostent_local(
-    name: *const c_char,
-    family: i32,
-    h: *mut Hostent,
-    buf: *mut u8,
-    cap: usize,
-    result: *mut *mut Hostent,
-    error: *mut i32,
-    source: *const c_char,
-) -> i32 {
-    unsafe {
-        forward(
-            false,
-            name,
-            family,
-            ForwardOutput {
-                h,
-                buf,
-                cap,
-                result,
-                error,
-            },
-            Source::Explicit(source),
-        )
     }
 }
 
@@ -226,24 +138,10 @@ unsafe extern "C" fn gethostbyname_r(
     result: *mut *mut Hostent,
     error: *mut i32,
 ) -> i32 {
-    unsafe {
-        forward(
-            true,
-            name,
-            INET,
-            ForwardOutput {
-                h,
-                buf,
-                cap,
-                result,
-                error,
-            },
-            Source::Local,
-        )
-    }
+    unsafe { gethostbyname2_r(name, INET, h, buf, cap, result, error) }
 }
 
-/// As above. Only AF_INET and AF_INET6 are admitted.
+/// As above.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn gethostbyname2_r(
     name: *const c_char,
@@ -254,77 +152,26 @@ unsafe extern "C" fn gethostbyname2_r(
     result: *mut *mut Hostent,
     error: *mut i32,
 ) -> i32 {
-    unsafe {
-        forward(
-            false,
-            name,
-            family,
-            ForwardOutput {
-                h,
-                buf,
-                cap,
-                result,
-                error,
-            },
-            Source::Local,
-        )
-    }
-}
-
-struct ForwardOutput {
-    h: *mut Hostent,
-    buf: *mut u8,
-    cap: usize,
-    result: *mut *mut Hostent,
-    error: *mut i32,
-}
-
-unsafe fn forward(
-    v4_entry: bool,
-    name: *const c_char,
-    requested: i32,
-    output: ForwardOutput,
-    source: Source,
-) -> i32 {
-    let ForwardOutput {
-        h,
-        buf,
-        cap,
-        result,
-        error,
-    } = output;
     unsafe { result.write(ptr::null_mut()) };
-    let Some((family, width)) = forward_route(v4_entry, requested) else {
-        let (ret, host_errno) = translate(FAIL, 0);
-        unsafe { error.write(host_errno) };
-        return ret;
+    let width = forward_width(family);
+    let mut addrs = [Addr::EMPTY; 48];
+    let mut canon = [0u8; 256];
+    let found = if name.is_null() {
+        Err(NONAME)
+    } else {
+        // AI_CANONNAME does not affect the lookup.
+        unsafe { names(name, family, 2, &mut addrs, &mut canon) }
     };
-    let mut addrs = [Addr::empty(family); 48];
-    let mut canon = [0u8; 255];
-    let run = || -> Result<_, i32> {
-        if name.is_null() {
-            return Err(NONAME);
-        }
-        unsafe { bytes(name, 255) }
-            .filter(|s| !s.is_empty())
-            .ok_or(NONAME)
-    };
-    let prepared = run().and_then(|text| {
-        let (n, l) = unsafe { lookup(text, family, source, &mut addrs, &mut canon) }?;
-        let canonical = canon.get(..l).filter(|s| !s.is_empty()).ok_or(FAIL)?;
-        if n == 0 || n > 48 {
-            return Err(NODATA);
-        }
-        Ok((n, text, canonical))
-    });
-    let (n, text, canonical) = match prepared {
+    let (n, canonical) = match found {
         Ok(v) => v,
         Err(e) => {
-            let (ret, host_errno) = translate(e, unsafe { __errno_location().read() });
+            let (ret, host_errno) = translate(e, errno());
             unsafe { error.write(host_errno) };
             return ret;
         }
     };
+    // A successful lookup bounds both spellings to 1..=254 bytes.
+    let text = unsafe { CStr::from_ptr(name) }.to_bytes();
     // Pinned ERANGE behavior: publish only the two integer fields.
     unsafe {
         (&raw mut (*h).family).write(family);
@@ -414,29 +261,6 @@ fn reverse_layout(addr: usize, cap: usize, width: usize)
     if cap <= name { None } else { Some((addr_list, aliases, data, name)) }
 }
 
-// Only the actual successful local no-name outcome selects numeric output.
-// A named local result and a hard error cannot take that branch.
-enum ReverseDecision {
-    Name(usize),
-    Numeric,
-    System,
-}
-
-#[inline(always)]
-fn reverse_result(local: Result<Option<usize>, i32>) -> (r: ReverseDecision)
-    ensures r == match local {
-        Ok(Some(n)) => ReverseDecision::Name(n),
-        Ok(None) => ReverseDecision::Numeric,
-        Err(_) => ReverseDecision::System,
-    },
-{
-    match local {
-        Ok(Some(n)) => ReverseDecision::Name(n),
-        Ok(None) => ReverseDecision::Numeric,
-        Err(_) => ReverseDecision::System,
-    }
-}
-
 #[inline(always)]
 fn numeric_name_end(bytes: &[u8]) -> (r: Option<usize>)
     ensures
@@ -502,7 +326,7 @@ unsafe extern "C" fn gethostbyaddr_r(
     // The pin snapshots valid-width IP bytes before the strict buffer gate.
     // Reuse that snapshot for the later address payload (input is immutable
     // for the call); neither the caller buffer nor hostent is written yet.
-    let mut target = Addr::empty(family);
+    let mut target = Addr::EMPTY;
     unsafe { ptr::copy_nonoverlapping(ip, target.s.as_mut_ptr(), width) };
     let Some((addr_list, aliases, data, name_offset)) = reverse_layout(buf.addr(), cap, width)
     else {
@@ -525,34 +349,22 @@ unsafe extern "C" fn gethostbyaddr_r(
         aliases.write(name.cast());
         aliases.add(1).write(ptr::null_mut());
     }
-    let mut canonical = [0u8; 255];
-    let bytes = match reverse_result(local::reverse_host(target, &mut canonical)) {
-        ReverseDecision::Name(bytes) => bytes,
-        ReverseDecision::Numeric => {
-            // No DNS call. A local miss uses the existing numeric formatter.
-            let result = unsafe {
-                inet_ntop(
-                    family,
-                    target.s.as_ptr().cast(),
-                    canonical.as_mut_ptr().cast(),
-                    64,
-                )
-            };
-            if result.is_null() {
-                unsafe { err.write(NO_RECOVERY) };
-                return EBADMSG;
-            }
-            let Some(n) = numeric_name_end(&canonical[..64]) else {
-                unsafe { err.write(NO_RECOVERY) };
-                return EBADMSG;
-            };
-            n
+    let mut canonical = [0u8; 256];
+    // SAFETY: the snapshot and the buffer are live with the sizes stated by
+    // their owners.
+    unsafe {
+        if __velc_reverse_name(target.s.as_ptr(), family, 0, &raw mut canonical) == 0 {
+            inet_ntop(
+                family,
+                target.s.as_ptr().cast(),
+                canonical.as_mut_ptr().cast(),
+                256,
+            );
         }
-        ReverseDecision::System => {
-            let e = unsafe { __errno_location().read() };
-            unsafe { err.write(NO_RECOVERY) };
-            return e;
-        }
+    }
+    let Some(bytes) = numeric_name_end(&canonical) else {
+        unsafe { err.write(NO_RECOVERY) };
+        return EBADMSG;
     };
     if !reverse_name_fits(name_offset, cap, bytes) {
         return ERANGE;

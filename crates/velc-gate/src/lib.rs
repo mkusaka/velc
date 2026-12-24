@@ -15,6 +15,15 @@ use vstd::prelude::*;
 
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
+    fn __velc_syscall_cp(
+        n: usize,
+        a: usize,
+        b: usize,
+        c: usize,
+        d: usize,
+        e: usize,
+        f: usize,
+    ) -> usize;
 }
 
 verus! {
@@ -59,6 +68,17 @@ pub(crate) unsafe fn raw(n: usize, a: [usize; 6]) -> usize {
         }
     }
     out
+}
+
+/// Issue operation `n` as a cancellation point. While cancellation is enabled
+/// it may not return; a masked request yields ECANCELED.
+///
+/// # Safety
+/// As for `raw`; the caller must also be ready to be unwound here.
+#[inline(always)]
+pub(crate) unsafe fn point(n: usize, a: [usize; 6]) -> usize {
+    // SAFETY: forwarded from the caller.
+    unsafe { __velc_syscall_cp(n, a[0], a[1], a[2], a[3], a[4], a[5]) }
 }
 
 #[inline(always)]

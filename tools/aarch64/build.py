@@ -24,23 +24,6 @@ FLAGS = ["-Ctarget-feature=-outline-atomics", "--crate-type=lib", "-Cpanic=abort
          "-Crelocation-model=pic", "-Ccodegen-units=1", "-Dwarnings",
          "-Cforce-unwind-tables=no", "--error-format=short"]
 
-# --- symbol gap components (new crates, not yet in verification/components.py)
-GAPS = {
-    "sysadmin": "sysadmin",
-    "setxid": "setxid",
-    "clone": "clone",
-    "tmpname": "tmpname",
-    "legacy": "legacy",
-    "shadow": "shadow",
-    "wordexp": "wordexp",
-    "crypt": "crypt",
-    "ifaddr": "ifaddr",
-    "resolver": "resolver",
-    "aio": "aio",
-    "mqnotify": "mqnotify",
-}
-# --- end symbol gap components
-
 
 # x87 binary80 implementations. On AArch64 long double is binary128, and the
 # "quad" unit provides every long double function instead.
@@ -56,7 +39,7 @@ AARCH64_ONLY = {"quad": "quad", "ldso": "ldso"}
 def units(names):
     yield "core", "crates/velc-ffi/src/lib.rs", "velc", "2021"
     yield "runtime", "crates/velc-rt/src/standalone.rs", "velc_runtime", "2024"
-    for crate, unit in {**components.STATIC, **GAPS, **AARCH64_ONLY}.items():
+    for crate, unit in {**components.STATIC, **AARCH64_ONLY}.items():
         if unit in NOT_APPLICABLE:
             continue
         yield unit, f"crates/velc-{crate}/src/standalone.rs", f"velc_{crate}", "2024"

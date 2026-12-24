@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run the resolver test in the current private user, network and mount
-# namespaces. usage: resolver.sh EXE DNS.PY WORK
-exe=$1 dns=$2 work=$3
+# namespaces. usage: resolver.sh TEST EXE DNS.PY WORK
+test=$1 exe=$2 dns=$3 work=$4
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 mount -t tmpfs etc /etc || exit 9
 ip link set lo up
@@ -21,6 +21,26 @@ phase() { echo "## $1"; shift; : > "$work/queries"; timeout 40 "$exe" "$@"; echo
   # Slower servers may still be reading their queues.
   local last=-1 size=0; while [ "$size" != "$last" ]; do last=$size; sleep 0.4; size=$(stat -c %s "$work/queries"); done
   sed -E 's/^[^ ]+ tcp/first tcp/' "$work/queries" | sort | uniq -c | sed 's/^/server: /'; }
+if [ "$test" = addrinfo ]; then
+  printf '%s\n' '# comment' 'web 80/tcp http www' 'web 80/udp' 'only 81/udp alone#x' 'odd 82/tcpx' 'neg -3/tcp' 'big 65536/tcp' 'plus +83/tcp' '  lead 84/tcp' 'noport' 'sctp 85/sctp' \
+    'aservicenamethatis31characters1 86/tcp' 'aservicenamethatis32characters12 87/tcp' 'dup 88/tcp' 'dup 89/tcp' 'dup 90/udp' > /etc/services
+  printf 'long 91/tcp %0130d tail\nlast 92/tcp' 0 >> /etc/services
+  printf '\nfe80::9%%lo linkhost\n10.7.9.9 bad*host good\n10.7.9.10 %0255d\n10.7.9.11 %0256d\n10.7.9.11 later\n' 0 0 >> /etc/hosts
+  sed -i 's/^10.0.0.77/&/;$a 10.7.9.12 lasthost' /etc/hosts
+  printf 'nameserver 127.0.0.1\nsearch dom.test test\noptions timeout:1 attempts:1\n' > /etc/resolv.conf
+  phase all
+  echo 1 > /proc/sys/net/ipv6/conf/lo/disable_ipv6
+  phase no-ipv6 config
+  echo 0 > /proc/sys/net/ipv6/conf/lo/disable_ipv6
+  rm /etc/services
+  phase no-services config
+  phase cancel cancel
+  ip link set lo down
+  phase down down
+  exec 7>&-
+  wait
+  exit
+fi
 printf 'nameserver 127.0.0.1\nsearch dom.test test\noptions timeout:1 attempts:2\n' > /etc/resolv.conf
 phase search
 phase slow slow

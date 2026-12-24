@@ -25,7 +25,6 @@ pub(crate) const EAI_AGAIN: i32 = -3;
 pub(crate) const EAI_FAIL: i32 = -4;
 pub(crate) const EAI_NODATA: i32 = -5;
 pub(crate) const EAI_SYSTEM: i32 = -11;
-pub(crate) const EAI_OVERFLOW: i32 = -12;
 pub(crate) const MAX_ADDRESSES: usize = 48;
 pub(crate) const MAPPED_PREFIX: [u8; 12] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff];
 

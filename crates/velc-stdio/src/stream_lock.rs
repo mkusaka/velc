@@ -144,6 +144,11 @@ impl Lock {
             futex(&self.owner, 129, 1);
         }
     }
+    /// Forget owners that exist only in the parent of a fork.
+    pub(super) fn reset(&self) {
+        self.depth.store(0, Ordering::Relaxed);
+        self.owner.store(0, Ordering::Release);
+    }
     #[unsafe(export_name = "__velc_stream_release")]
     pub(super) fn release(&self) {
         if owner_id(self.owner.load(Ordering::Relaxed)) == tid() {

@@ -264,6 +264,26 @@ impl Out<'_> {
         Ok(())
     }
 }
+/// Numbers and padding go through the narrow formatter, whose output to an
+/// unbuffered stream is collected. Characters are written one by one.
+fn number(out: &mut Out<'_>, run: impl FnOnce(&mut Out<'_>) -> Res) -> Res {
+    let Target::Stream(f) = out.target else {
+        return run(out);
+    };
+    let (r, good) = super::formatted(f, || run(out));
+    r?;
+    if good {
+        Ok(())
+    } else {
+        Err(unsafe { *__errno_location() })
+    }
+}
+fn blanks(out: &mut Out<'_>, n: usize) -> Res {
+    if n == 0 {
+        return Ok(());
+    }
+    number(out, |out| out.repeat(b' ', n))
+}
 unsafe fn narrow_char(s: *const u8) -> Result<Option<(i32, usize)>, i32> {
     let first = unsafe { s.read() };
     if first == 0 {
@@ -309,7 +329,7 @@ unsafe fn narrow_string(out: &mut Out<'_>, sp: &Spec, s: *const u8) -> Res {
     }
     let pad = width_padding(sp.width, chars);
     if sp.flags & LEFT == 0 {
-        out.repeat(b' ', pad)?;
+        blanks(out, pad)?;
     }
     p = s;
     for _ in 0..chars {
@@ -318,7 +338,7 @@ unsafe fn narrow_string(out: &mut Out<'_>, sp: &Spec, s: *const u8) -> Res {
         p = unsafe { p.add(k) };
     }
     if sp.flags & LEFT != 0 {
-        out.repeat(b' ', pad)?;
+        blanks(out, pad)?;
     }
     Ok(())
 }
@@ -333,13 +353,13 @@ unsafe fn wide_string(out: &mut Out<'_>, sp: &Spec, s: *const i32) -> Res {
     }
     let pad = width_padding(sp.width, n);
     if sp.flags & LEFT == 0 {
-        out.repeat(b' ', pad)?;
+        blanks(out, pad)?;
     }
     for j in 0..n {
         out.wchar(unsafe { s.add(j).read() })?;
     }
     if sp.flags & LEFT != 0 {
-        out.repeat(b' ', pad)?;
+        blanks(out, pad)?;
     }
     Ok(())
 }
@@ -391,7 +411,7 @@ fn wide_format(out: &mut Out<'_>, fmt: *const i32, args: &mut VaList) -> Result<
                 {
                     return Err(unsafe { *__errno_location() });
                 }
-                sp.integer(out, narrow(sp.len, raw, signed))?;
+                number(out, |out| sp.integer(out, narrow(sp.len, raw, signed)))?;
             }
             b'p' if sp.len == PLAIN => {
                 // The pinned musl wide engine consumes a genuine void*, then
@@ -407,12 +427,13 @@ fn wide_format(out: &mut Out<'_>, fmt: *const i32, args: &mut VaList) -> Result<
                 // SysV overflow storage is read as the 64-bit significand
                 // plus signed exponent, never promoted through binary64.
                 let (sig, se) = args.long_double_bits(index)?;
-                sp.floating80(out, sig, se)?;
+                number(out, |out| sp.floating80(out, sig, se))?;
             }
             b'f' | b'F' | b'e' | b'E' | b'g' | b'G' | b'a' | b'A'
                 if matches!(sp.len, PLAIN | L) =>
             {
-                sp.floating(out, args.double_bits(index)?, true)?;
+                let bits = args.double_bits(index)?;
+                number(out, |out| sp.floating(out, bits, true))?;
             }
             b'c' | b'C' if takes_wchar(sp.len, sp.conv) || (sp.len == PLAIN && sp.conv == b'c') => {
                 let raw = args.int(index)?;
@@ -423,11 +444,11 @@ fn wide_format(out: &mut Out<'_>, fmt: *const i32, args: &mut VaList) -> Result<
                 };
                 let pad = width_padding(sp.width, 1);
                 if sp.flags & LEFT == 0 {
-                    out.repeat(b' ', pad)?;
+                    blanks(out, pad)?;
                 }
                 out.wchar(wc)?;
                 if sp.flags & LEFT != 0 {
-                    out.repeat(b' ', pad)?;
+                    blanks(out, pad)?;
                 }
             }
             b's' | b'S' if takes_wchar(sp.len, sp.conv) || (sp.len == PLAIN && sp.conv == b's') => {

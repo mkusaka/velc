@@ -2,14 +2,11 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
-use core::{
-    ffi::{c_char, c_void},
-    sync::atomic::{AtomicU32, Ordering},
-};
+use core::ffi::{c_char, c_void};
 use vstd::prelude::*;
 
 unsafe extern "C" {
-    static __velc_xid_mode: AtomicU32;
+    fn __velc_setxid(op: usize, a: usize, b: usize, c: usize) -> i32;
     fn __errno_location() -> *mut i32;
 }
 
@@ -71,20 +68,27 @@ fn outcome(raw: usize) -> (r: (i32,i32))
         (0,0)
     }
 }
-
-fn acquire(mode: u32) -> (e:i32)
-    ensures e == if mode == 0 {0i32} else if mode == 1 {11i32} else {95i32}
-{
-    if mode == 0 {0} else if mode == 1 {11} else {95}
-}
 }
 
 fn raw(n: usize, a: usize, b: usize) -> usize {
     let result;
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall", inlateout("rax") n => result,
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall", inlateout("rax") n => result,
              in("rdi") a, in("rsi") b, lateout("rcx") _, lateout("r11") _,
-             options(nostack)); #[cfg(target_arch = "aarch64")] { result = crate::arch::syscall(crate::arch::Word::word(n), crate::arch::Word::word(a), crate::arch::Word::word(b), 0, 0, 0, 0) as _; }
+             options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            result = crate::arch::syscall(
+                crate::arch::Word::word(n),
+                crate::arch::Word::word(a),
+                crate::arch::Word::word(b),
+                0,
+                0,
+                0,
+                0,
+            ) as _;
+        }
     }
     result
 }
@@ -97,18 +101,11 @@ fn result(call: usize) -> i32 {
     value
 }
 
+// Linux credentials belong to one task. The process wide owner applies the
+// change to every thread, or directly while the process has only one.
 fn identity(op: u8, first: usize, second: usize) -> i32 {
-    // 0: still single-threaded; 1: OS command in progress;
-    // 2: thread creation was attempted in this process. Never silently
-    // apply a process-wide POSIX request to just the calling Linux task.
-    let mode = unsafe { &__velc_xid_mode };
-    if let Err(previous) = mode.compare_exchange(0, 1, Ordering::AcqRel, Ordering::Acquire) {
-        unsafe { __errno_location().write(acquire(previous)) }
-        return -1;
-    }
-    let ret = raw(number(op), first, second);
-    mode.store(0, Ordering::Release);
-    result(ret)
+    // SAFETY: a group list pointer is only read by the kernel.
+    unsafe { __velc_setxid(number(op), first, second, 0) }
 }
 
 #[unsafe(no_mangle)]
@@ -143,9 +140,22 @@ pub unsafe extern "C" fn chroot(path: *const c_char) -> i32 {
 fn read_res_ids(kind: ReadId, real_out: *mut u32, effective: *mut u32, saved: *mut u32) -> i32 {
     let call;
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall", inlateout("rax") read_number(kind) => call,
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall", inlateout("rax") read_number(kind) => call,
              in("rdi") real_out.addr(), in("rsi") effective.addr(), in("rdx") saved.addr(),
-             lateout("rcx") _, lateout("r11") _, options(nostack)); #[cfg(target_arch = "aarch64")] { call = crate::arch::syscall(crate::arch::Word::word(read_number(kind)), crate::arch::Word::word(real_out.addr()), crate::arch::Word::word(effective.addr()), crate::arch::Word::word(saved.addr()), 0, 0, 0) as _; }
+             lateout("rcx") _, lateout("r11") _, options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            call = crate::arch::syscall(
+                crate::arch::Word::word(read_number(kind)),
+                crate::arch::Word::word(real_out.addr()),
+                crate::arch::Word::word(effective.addr()),
+                crate::arch::Word::word(saved.addr()),
+                0,
+                0,
+                0,
+            ) as _;
+        }
     }
     result(call)
 }

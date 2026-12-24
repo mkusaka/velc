@@ -2,10 +2,7 @@
 use super::{
     AF_INET, AF_INET6, AF_UNSPEC, Address, EAI_NODATA, EAI_NONAME, EAI_SYSTEM, gate::errno,
 };
-use core::{
-    ffi::{CStr, c_char, c_void},
-    ptr,
-};
+use core::ffi::{CStr, c_char, c_void};
 use vstd::prelude::*;
 
 unsafe extern "C" {
@@ -250,17 +247,5 @@ impl Newline for [u8] {
     #[inline(always)]
     fn contains_newline(&self) -> bool {
         self.last() == Some(&b'\n')
-    }
-}
-
-/// Copy `text` and a terminator to a C buffer.
-///
-/// # Safety
-/// `to` is writable for `text.len() + 1` bytes.
-pub(crate) unsafe fn put_text(to: *mut u8, text: &[u8]) {
-    // SAFETY: caller contract.
-    unsafe {
-        ptr::copy_nonoverlapping(text.as_ptr(), to, text.len());
-        to.add(text.len()).write(0);
     }
 }

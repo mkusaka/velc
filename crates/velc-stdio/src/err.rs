@@ -1,6 +1,6 @@
 //! Native BSD diagnostic frontends over the existing formatter and stderr.
 use super::{__velc_raw_fputc, __velc_raw_fwrite, ERROR};
-use core::{ffi::CStr, ffi::c_void, ptr, sync::atomic::Ordering};
+use core::{ffi::c_void, ptr, sync::atomic::Ordering};
 use vstd::prelude::*;
 
 unsafe extern "C" {
@@ -32,20 +32,17 @@ fn emit(fmt: *const u8, args: *const c_void, reason: bool) {
     // orientation intact, like the stderr perror adapter.
     let old = f.orientation.swap(-1, Ordering::Relaxed);
     let raw = ptr::from_ref(f).cast::<c_void>();
+    let mut name = ptr::null();
     let mut action = 0;
     while action < 5 {
         unsafe {
             match action {
-                0 => {
-                    let p = __progname;
-                    let name = if p.is_null() {
-                        b"(null)"
-                    } else {
-                        CStr::from_ptr(p.cast()).to_bytes()
-                    };
-                    __velc_raw_fwrite(name.as_ptr().cast(), 1, name.len(), raw);
+                0 => name = __progname,
+                // One formatted call is one write on this unbuffered stream.
+                1 => {
+                    fprintf(raw, c"%s: ".as_ptr(), name);
                 }
-                1 | 3 => {
+                3 => {
                     __velc_raw_fwrite(c": ".as_ptr().cast(), 1, 2, raw);
                 }
                 2 => {
@@ -95,16 +92,15 @@ unsafe extern "C" fn herror(prefix: *const core::ffi::c_char) {
     let _guard = f.lock.hold();
     let old = f.orientation.swap(-1, Ordering::Relaxed);
     let raw = ptr::from_ref(f).cast::<c_void>();
-    let render = |p: *const core::ffi::c_char| unsafe {
-        let s = CStr::from_ptr(p).to_bytes();
-        __velc_raw_fwrite(s.as_ptr().cast(), 1, s.len(), raw);
+    let (prefix, separator) = if prefix.is_null() {
+        (c"".as_ptr(), c"".as_ptr())
+    } else {
+        (prefix, c": ".as_ptr())
     };
-    if !prefix.is_null() {
-        render(prefix);
-        render(c": ".as_ptr());
+    unsafe {
+        let reason = hstrerror(__h_errno_location().read());
+        fprintf(raw, c"%s%s%s\n".as_ptr(), prefix, separator, reason);
     }
-    render(unsafe { hstrerror(__h_errno_location().read()) });
-    unsafe { __velc_raw_fputc(i32::from(b'\n'), raw) };
     f.orientation
         .store(if old == 0 { -1 } else { old }, Ordering::Relaxed);
 }

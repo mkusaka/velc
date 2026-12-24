@@ -12,7 +12,7 @@ use vstd::prelude::*;
 
 #[path = "../../velc-gate/src/lib.rs"]
 mod gate;
-use gate::{errno, error, publish, raw, set_errno, word};
+use gate::{errno, error, point, publish, raw, set_errno, word};
 
 #[repr(C)]
 pub struct Spwd {
@@ -122,7 +122,7 @@ fn source(name: &[u8]) -> Result<*mut c_void, i32> {
     const FLAGS: usize = 0x80000 | 0x800 | 0o400000;
     // SAFETY: terminated paths, live buffers, and a descriptor owned here.
     unsafe {
-        let fd = publish(raw(2, [path.as_ptr().addr(), FLAGS, 0, 0, 0, 0])) as i32;
+        let fd = publish(point(2, [path.as_ptr().addr(), FLAGS, 0, 0, 0, 0])) as i32;
         if fd >= 0 {
             let mut status = [0u8; 256];
             set_errno(EINVAL);

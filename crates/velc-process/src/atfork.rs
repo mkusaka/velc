@@ -30,15 +30,6 @@ pub(super) struct Snapshot {
     last: *mut Entry,
     n: usize,
 }
-impl Snapshot {
-    pub(super) const fn empty() -> Self {
-        Self {
-            first: ptr::null_mut(),
-            last: ptr::null_mut(),
-            n: 0,
-        }
-    }
-}
 verus! {
 #[inline(always)]
 fn register_count(n:usize)->(r:Option<usize>) ensures match r{Some(k)=>k as int==n as int+1,None=>n==usize::MAX},

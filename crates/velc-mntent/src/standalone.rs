@@ -169,6 +169,15 @@ static mut ONE: Mnt = Mnt {
     pass: 0,
 };
 static ACTIVE: AtomicBool = AtomicBool::new(false);
+/// A reader may hold ACTIVE for as long as its stream blocks, so fork does not
+/// wait for it. The child has no other reader and starts with it free.
+#[unsafe(no_mangle)]
+extern "C" fn __velc_mntent_fork_gate(phase: i32) {
+    if phase > 0 {
+        ACTIVE.store(false, Ordering::Release);
+    }
+}
+core::arch::global_asm!(".hidden __velc_mntent_fork_gate");
 #[inline]
 fn err(e: i32) {
     unsafe {

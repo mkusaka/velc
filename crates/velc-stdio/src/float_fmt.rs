@@ -209,6 +209,8 @@ pub struct Repr {
     pub n: usize,
     pub negative: bool,
     pub ordinary: bool,
+    /// Decimal exponent before rounding, zero for a zero.
+    pub(super) top: i32,
 }
 impl Repr {
     pub(super) fn empty() -> Self {
@@ -217,6 +219,7 @@ impl Repr {
             n: 0,
             negative: false,
             ordinary: false,
+            top: 0,
         }
     }
     pub(super) fn emit(&mut self, b: u8) -> Option<()> {
@@ -459,6 +462,7 @@ pub(super) fn render_into(
             .is_some_and(|tail| tail.iter().any(|&byte| byte != 0));
         raise_hex_flags_masked(raw == 0 && frac != 0, split_inexact || round_inexact);
     }
+    out.top = d.exponent;
     d.round(cut, rounding(), out.negative)?;
     let sci = notation(conv, d.exponent, p as u32);
     let decimals = if conv != b'g' {

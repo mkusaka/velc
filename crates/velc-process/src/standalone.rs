@@ -26,6 +26,13 @@ unsafe extern "C" {
     fn __pthread_key_atfork(phase: i32);
     fn __velc_random_fork_gate(before: bool);
     fn __velc_namedsem_fork_gate(before: bool);
+    fn __velc_gettext_fork_gate(phase: i32);
+    fn __velc_stdio_fork_gate(phase: i32);
+    fn __velc_timezone_fork_gate(phase: i32);
+    fn __velc_mntent_fork_gate(phase: i32);
+    fn __velc_locale_fork_gate(phase: i32);
+    /// The dynamic linker's locks. Static programs have none.
+    fn __velc_ldso_atfork(phase: i32);
     static mut __environ: *const *const c_char;
 }
 /// The same operation as a cancellation point.
@@ -34,17 +41,28 @@ fn point(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -
     // SAFETY: the caller of the public entry owns every buffer named here.
     unsafe { __velc_syscall_cp(n, a, b, c, d, e, f) }
 }
-// Keep fork-only applications independent of the stdio member.
-core::arch::global_asm!(
-    ".pushsection .text.__velc_syslog_fork_default,\"ax\",@progbits",
-    ".weak __velc_syslog_fork_gate",
-    ".hidden __velc_syslog_fork_gate",
-    ".type __velc_syslog_fork_gate,@function",
-    "__velc_syslog_fork_gate:",
-    "ret",
-    ".size __velc_syslog_fork_gate,.-__velc_syslog_fork_gate",
-    ".popsection",
-);
+// Keep fork-only applications independent of the members that own a gate.
+macro_rules! default_gates {
+    ($($name:literal)*) => {$(core::arch::global_asm!(
+        concat!(".pushsection .text.", $name, ",\"ax\",@progbits"),
+        concat!(".weak ", $name),
+        concat!(".hidden ", $name),
+        concat!(".type ", $name, ",@function"),
+        concat!($name, ":"),
+        "ret",
+        concat!(".size ", $name, ",.-", $name),
+        ".popsection",
+    );)*};
+}
+default_gates! {
+    "__velc_syslog_fork_gate"
+    "__velc_gettext_fork_gate"
+    "__velc_stdio_fork_gate"
+    "__velc_timezone_fork_gate"
+    "__velc_mntent_fork_gate"
+    "__velc_locale_fork_gate"
+    "__velc_ldso_atfork"
+}
 verus! {
 fn error(r:usize)->(e:i32)
  ensures if r>=usize::MAX-4094 {1<=e<=4095 && r as int+e as int==usize::MAX as int+1} else{e==0},
@@ -87,76 +105,94 @@ fn ret(v: usize) -> i32 {
         v as i32
     }
 }
-fn spawn(with_keys: bool) -> i32 {
-    let handlers = if with_keys {
-        atfork::snapshot()
-    } else {
-        atfork::Snapshot::empty()
+/// Every signal but the ones the library sends to its own threads.
+const APP_SIGNALS: u64 = 0xffff_fffc_7fff_ffff;
+fn block(set: u64) -> Result<u64, usize> {
+    let mut old = 0u64;
+    let r = raw(14, 0, &raw const set as usize, &raw mut old as usize, 8, 0);
+    if error(r) != 0 { Err(r) } else { Ok(old) }
+}
+fn restore(old: u64) {
+    let _ = raw(14, 2, &raw const old as usize, 0, 8, 0);
+}
+/// Copy the process. The child describes itself before a signal can arrive.
+fn duplicate() -> usize {
+    let old = match block(u64::MAX) {
+        Ok(old) => old,
+        Err(failure) => return failure,
     };
-    if with_keys {
-        atfork::run(handlers, -1);
-    }
-    let set = u64::MAX;
-    let mut previous = 0u64;
-    let m = raw(
-        14,
-        0,
-        &raw const set as usize,
-        &raw mut previous as usize,
-        8,
-        0,
-    );
-    if error(m) != 0 {
-        if with_keys {
-            atfork::run(handlers, 0);
-        }
-        return ret(m);
-    }
-    if with_keys {
-        unsafe {
-            atfork::lock();
-            __pthread_key_atfork(-1);
-            __velc_namedsem_fork_gate(true);
-            __velc_random_fork_gate(true);
-            __velc_exit_fork_gate(true);
-            __velc_syslog_fork_gate(true);
-            __velc_alloc_fork_gate(true);
-        }
-    }
     let result = raw(57, 0, 0, 0, 0, 0);
     if result == 0 {
-        unsafe {
-            __velc_after_fork();
-        }
+        // SAFETY: the only thread of the new process, every signal blocked.
+        unsafe { __velc_after_fork() };
     }
-    if with_keys {
-        unsafe {
-            __velc_alloc_fork_gate(false);
-            __velc_syslog_fork_gate(false);
-            __velc_exit_fork_gate(false);
-            __velc_random_fork_gate(false);
-            __velc_namedsem_fork_gate(false);
-            __pthread_key_atfork(i32::from(result == 0));
-            atfork::unlock();
-        }
-    }
-    let _ = raw(14, 2, &raw const previous as usize, 0, 8, 0);
-    if with_keys {
-        atfork::run(handlers, i32::from(result == 0));
-    }
+    restore(old);
+    result
+}
+fn publish(result: usize) -> i32 {
     let (pid, e) = fork_result(result);
     if e != 0 {
+        // SAFETY: the calling thread's errno slot.
         unsafe { __errno_location().write(e) };
     }
     pid
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn _Fork() -> i32 {
-    spawn(false)
+    publish(duplicate())
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn fork() -> i32 {
-    spawn(true)
+    let handlers = atfork::snapshot();
+    atfork::run(handlers, -1);
+    // No application handler may run while the gates below are closed.
+    let old = match block(APP_SIGNALS) {
+        Ok(old) => old,
+        Err(failure) => {
+            atfork::run(handlers, 0);
+            return publish(failure);
+        }
+    };
+    // A gate is a lock that another thread could hold at the time of the
+    // copy. Owning all of them makes the child's state whole and unlocked.
+    // The allocator comes last because the other owners call it.
+    // SAFETY: each gate is released exactly once below, in reverse order.
+    unsafe {
+        __velc_ldso_atfork(-1);
+        atfork::lock();
+        __pthread_key_atfork(-1);
+        __velc_exit_fork_gate(true);
+        __velc_gettext_fork_gate(-1);
+        __velc_random_fork_gate(true);
+        __velc_namedsem_fork_gate(true);
+        __velc_stdio_fork_gate(-1);
+        __velc_syslog_fork_gate(true);
+        __velc_timezone_fork_gate(-1);
+        __velc_mntent_fork_gate(-1);
+        __velc_locale_fork_gate(-1);
+        __velc_alloc_fork_gate(true);
+    }
+    let result = duplicate();
+    let phase = i32::from(result == 0);
+    // SAFETY: as above.
+    unsafe {
+        __velc_alloc_fork_gate(false);
+        __velc_locale_fork_gate(phase);
+        __velc_mntent_fork_gate(phase);
+        __velc_timezone_fork_gate(phase);
+        __velc_syslog_fork_gate(false);
+        __velc_stdio_fork_gate(phase);
+        __velc_namedsem_fork_gate(false);
+        __velc_random_fork_gate(false);
+        __velc_gettext_fork_gate(phase);
+        __velc_exit_fork_gate(false);
+        __pthread_key_atfork(phase);
+        atfork::unlock();
+        __velc_ldso_atfork(phase);
+    }
+    restore(old);
+    atfork::run(handlers, phase);
+    publish(result)
 }
 /// # Safety
 /// Optional status and resource outputs must be writable native objects.

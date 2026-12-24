@@ -8,6 +8,7 @@ mod float80_decimal;
 mod float_fmt;
 mod fmtmsg;
 mod format_grammar;
+mod fragments;
 mod io_verified;
 mod lines_math;
 mod output_bounds;

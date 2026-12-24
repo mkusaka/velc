@@ -3,7 +3,7 @@
 use super::{
     AF_INET, AF_INET6,
     conf::Conf,
-    gate::{errno, error, publish, raw, set_errno, word},
+    gate::{errno, error, point, publish, raw, set_errno, word},
 };
 use core::{ffi::c_void, ptr};
 use vstd::prelude::*;
@@ -129,11 +129,12 @@ fn put(to: &mut Sock, at: usize, bytes: &[u8]) {
     }
 }
 
-/// Send to one server, ignoring failures: a retry or the timeout follows.
+/// Send to one server. A failure only leaves errno: a retry or the timeout
+/// follows.
 fn send(fd: i32, query: &[u8], to: &Sock, len: usize) {
     // SAFETY: live buffers with their sizes.
-    unsafe {
-        raw(
+    publish(unsafe {
+        point(
             44,
             [
                 word(fd),
@@ -143,8 +144,8 @@ fn send(fd: i32, query: &[u8], to: &Sock, len: usize) {
                 to.0.as_ptr().addr(),
                 len,
             ],
-        );
-    }
+        )
+    });
 }
 
 /// Transfer the parts of `prefix` followed by `body` after `done` bytes.
@@ -182,7 +183,7 @@ unsafe fn stream(
         flags: 0,
     };
     // SAFETY: caller contract; the headers are live.
-    unsafe { raw(op, [word(fd), (&raw const header).addr(), flags, 0, 0, 0]) }
+    unsafe { point(op, [word(fd), (&raw const header).addr(), flags, 0, 0, 0]) }
 }
 
 /// Connect for one truncated answer. Returns the poll entry and the number of
@@ -412,7 +413,7 @@ unsafe fn run(
             // through the exposed addresses.
             let got = unsafe {
                 _ = from.0.as_mut_ptr().expose_provenance();
-                raw(
+                point(
                     47,
                     [word(fd), (&raw mut header).expose_provenance(), 0, 0, 0, 0],
                 )

@@ -21,7 +21,7 @@ use vstd::prelude::*;
 #[path = "../../velc-gate/src/lib.rs"]
 mod gate;
 mod list;
-use gate::{errno, error, raw, set_errno, word};
+use gate::{errno, error, point, raw, set_errno, word};
 
 pub(crate) type Attr = [u64; 7];
 #[repr(C)]
@@ -809,8 +809,18 @@ pub unsafe extern "C" fn aio_suspend(
             if finished() {
                 return 0;
             }
-            let e = futex_wait(&COMPLETIONS, seen, until);
-            pthread_testcancel();
+            // As in futex_wait, but a pending request ends the wait.
+            let e = error(point(
+                202,
+                [
+                    COMPLETIONS.as_ptr().addr(),
+                    137,
+                    word(seen),
+                    until.addr(),
+                    0,
+                    0xffff_ffff,
+                ],
+            ));
             let e = match e {
                 ETIMEDOUT => EAGAIN,
                 // The kernel refuses a deadline before the clock's origin,
@@ -823,6 +833,7 @@ pub unsafe extern "C" fn aio_suspend(
                     }
                 }
                 EINTR if interruptible() => EINTR,
+                ECANCELED => ECANCELED,
                 _ => continue,
             };
             set_errno(e);

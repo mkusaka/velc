@@ -225,7 +225,7 @@ pub unsafe extern "C" fn pclose(f: *mut c_void) -> i32 {
     // Unlike system, this wait is not a cancellation point.
     with_mode(1, || wait(pid))
 }
-static SYSTEM: Lock = Lock::new();
+pub(super) static SYSTEM: Lock = Lock::new();
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn system(cmd: *const c_char) -> i32 {
     unsafe { pthread_testcancel() };

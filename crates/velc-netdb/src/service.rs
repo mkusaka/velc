@@ -1,4 +1,4 @@
-use super::local;
+use super::{Port, append_num, local};
 use core::ffi::{CStr, c_char};
 use core::ptr;
 use vstd::prelude::*;
@@ -209,6 +209,31 @@ unsafe fn publish(
     }
 }
 
+/// Collect up to two entries of the service `key`. A `want` of zero admits both
+/// protocols. The error is the errno of the failed open.
+pub(super) fn by_name(key: &[u8], want: i32, out: &mut [Port; 2]) -> Result<usize, i32> {
+    let mut found = 0;
+    local::service_fragments(|line| {
+        let len = clean(line);
+        if !has_name(line.get(..len).unwrap_or_default(), key) {
+            return false;
+        }
+        if let Some((_, port, wire)) = field(line, len)
+            && (want == 0 || want == wire)
+            && let Some(slot) = out.get_mut(found)
+        {
+            *slot = Port {
+                ty: if wire == TCP { 1 } else { 2 },
+                proto: wire,
+                n: port,
+            };
+            found += 1;
+        }
+        found == 2
+    })?;
+    Ok(found)
+}
+
 /// # Safety
 /// The C reentrant lookup contract applies: valid NUL-terminated input
 /// strings and nonoverlapping result, result-pointer and buffer storage.
@@ -233,30 +258,22 @@ pub unsafe extern "C" fn getservbyname_r(
     let Some(want) = (unsafe { proto(protocol) }) else {
         return EINVAL;
     };
-    let key = unsafe { CStr::from_ptr(name) }.to_bytes();
-    let mut first = None;
-    let mut found = 0;
-    let outcome = local::service_fragments(|line| {
-        let len = clean(line);
-        if !has_name(line.get(..len).unwrap_or_default(), key) {
-            return false;
-        }
-        if let Some((_, port, wire)) = field(line, len)
-            && (want == 0 || want == wire)
-        {
-            if first.is_none() {
-                first = Some((port, wire));
-            }
-            found += 1;
-        }
-        found == 2
-    });
-    if let Err(e) = outcome {
-        return open_name_errno(e);
-    }
-    let Some((port, wire)) = first else {
-        return ENOENT;
+    let mut ports = [Port::NONE; 2];
+    let found = match by_name(unsafe { CStr::from_ptr(name) }.to_bytes(), want, &mut ports) {
+        Ok(n) => n,
+        Err(e) => return open_name_errno(e),
     };
+    let [
+        Port {
+            n: port,
+            proto: wire,
+            ..
+        },
+        _,
+    ] = ports;
+    if found == 0 {
+        return ENOENT;
+    }
     let proto = if wire == TCP { c"tcp" } else { c"udp" };
     unsafe {
         publish(
@@ -271,8 +288,9 @@ pub unsafe extern "C" fn getservbyname_r(
     0
 }
 
-fn byport_text(host: u16, want: i32, dst: &mut [u8; 32]) -> usize {
-    let mut len = None;
+/// Length of the name of a service, or zero if there is none.
+pub(super) fn by_port(host: u16, want: i32, dst: &mut [u8; 32]) -> usize {
+    let mut len = 0;
     let _ = local::service_fragments(|line| {
         let n = clean(line);
         let Some((word, port, wire)) = field(line, n) else {
@@ -285,30 +303,10 @@ fn byport_text(host: u16, want: i32, dst: &mut [u8; 32]) -> usize {
             return false;
         };
         out.copy_from_slice(name);
-        len = Some(word);
+        len = word;
         true
     });
-    if let Some(n) = len.filter(|n| *n != 0) {
-        return n;
-    }
-    // At most five digits for host u16, deliberately allocation free.
-    let mut temp = [0u8; 5];
-    let mut at = temp.len();
-    let mut v = host;
-    loop {
-        at -= 1;
-        if let Some(slot) = temp.get_mut(at) {
-            *slot = b'0' + (v % 10) as u8;
-        }
-        v /= 10;
-        if v == 0 {
-            break;
-        }
-    }
-    if let (Some(a), Some(b)) = (temp.get(at..), dst.get_mut(..5 - at)) {
-        b.copy_from_slice(a);
-    }
-    5 - at
+    len
 }
 
 unsafe fn port_once(
@@ -334,7 +332,10 @@ unsafe fn port_once(
     let room = (room as u32) as usize;
     let host = swap(port as u16);
     let mut temp = [0u8; 32];
-    let len = byport_text(host, want, &mut temp);
+    let len = match by_port(host, want, &mut temp) {
+        0 => append_num(&mut temp, 0, u32::from(host)).unwrap_or(0),
+        n => n,
+    };
     if !fits(len, room) {
         return ERANGE;
     }

@@ -94,14 +94,14 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "netdb::hostent::forward_route",
+      "netdb::hostent::forward_width",
       "netdb::hostent::layout",
       "netdb::hostent::placements",
       "netdb::hostent::translate"
     ],
-    "property": "Executable entry family and width, conservative aligned reserve, address placement, and local lookup error projection.",
-    "trust": "Raw caller memory and writes, actual string and address parsing, file effects.",
-    "remaining": "Static numeric and synthetic local hosts only; separately asserted named errno difference; no DNS, multiple IPv6 ordering, or positive PIE comparison."
+    "property": "Entry family width, conservative aligned reserve, address placement, and lookup error projection.",
+    "trust": "Raw caller memory and writes, and the lookup in the resolver component.",
+    "remaining": "Prove physical writes and the lookup itself."
   },
   {
     "symbols": [
@@ -112,12 +112,11 @@
       "netdb::hostent::reverse_width",
       "netdb::hostent::reverse_layout",
       "netdb::hostent::reverse_name_fits",
-      "netdb::hostent::reverse_result",
       "netdb::hostent::numeric_name_end"
     ],
-    "property": "Executable address width, buffer layout, resolved-name capacity, local miss versus hard error routing, and first nonempty terminator of numeric fallback.",
-    "trust": "Raw caller memory, actual writes and local file effects.",
-    "remaining": "Owned static synthetic hosts hits and no-answer numeric fallback; no DNS, ambient resolver, or positive PIE."
+    "property": "Executable address width, buffer layout, resolved-name capacity, and first nonempty terminator of numeric fallback.",
+    "trust": "Raw caller memory, actual writes and the lookup in the resolver component.",
+    "remaining": "Prove physical writes and the lookup itself."
   },
   {
     "symbols": [
@@ -4411,12 +4410,11 @@
     "classification": "checked-logic",
     "anchors": [
       "identity::number",
-      "identity::outcome",
-      "identity::acquire"
+      "identity::outcome"
     ],
-    "property": "Linux syscall numbering, return interpretation and rejection state decisions.",
-    "trust": "Kernel effects, native thread state and atomic coordination; tests never request a valid credential modification.",
-    "remaining": "Implement coordinated Linux-wide credential transitions and prove full synchronization."
+    "property": "Linux syscall numbering and return interpretation. All threads change through the setxid component.",
+    "trust": "Kernel effects and the coordination between threads.",
+    "remaining": "Prove that every thread changes or none does."
   },
   {
     "symbols": [
@@ -6707,19 +6705,17 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "netdb::decimal",
       "netdb::count",
       "netdb::addrinfo_slot",
       "netdb::next_slot",
       "netdb::family_size",
       "netdb::allocation_size",
-      "netdb::local::chunk_end",
-      "netdb::local::line_slot",
-      "netdb::local::transport"
+      "netdb::probed",
+      "netdb::narrowed"
     ],
-    "property": "Numeric port/scope bounds, sockaddr sizes, address-major/service-minor write index, node count and successor bounds. Exact bounded allocation, file-cursor/record caps, and service transport projection.",
-    "trust": "C payloads, native inet_pton/ntop, object allocator, disjoint lifetime-correct free segments and atomics.",
-    "remaining": "Prove physical copy/parser/FD lease refinement. Local files only; DNS/NSS/route-aware ordering absent."
+    "property": "Sockaddr sizes, address-major/service-minor write index, node count and successor bounds, exact bounded allocation, and family selection from configured addresses.",
+    "trust": "C payloads, the lookup in the resolver component, object allocator, disjoint lifetime-correct free segments and atomics.",
+    "remaining": "Prove physical copy, parsing and lookup refinement."
   },
   {
     "symbols": [
@@ -6741,19 +6737,12 @@
     "anchors": [
       "netdb::copyable",
       "netdb::family_size",
-      "netdb::local::chunk_end",
-      "netdb::local::line_slot",
-      "netdb::local::transport",
-      "netdb::local::reverse_space",
-      "netdb::local::reverse_run",
-      "netdb::local::reverse_spans",
-      "netdb::local::reverse_service_spans",
-      "netdb::local::reverse_port",
-      "netdb::local::reverse_port_start"
+      "netdb::service::at_token",
+      "netdb::service::space"
     ],
-    "property": "Numeric buffer room for the final terminator and supported sockaddr sizes. Local-read analogues and reverse TCP/UDP transport filtering; reverse hosts uses checked C-whitespace spans at column zero and a nonempty 255-byte raw name bound. Reverse service has checked C-space spans and unsigned decimal port width. The bounded reverse-only selector uses one ASCII plus before the strict nonempty decimal port digits; no changes to forward lookup policy.",
-    "trust": "C payloads, native inet_pton/ntop, object allocator, disjoint lifetime-correct free segments and atomics.",
-    "remaining": "Prove physical copy and native FD effects; no DNS/NSS/interface name lookup."
+    "property": "Buffer room for the final terminator, supported sockaddr sizes and service record tokens.",
+    "trust": "C payloads, native inet_ntop, and the lookup in the resolver component.",
+    "remaining": "Prove record parsing and physical copies."
   },
   {
     "symbols": [

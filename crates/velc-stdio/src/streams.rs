@@ -51,8 +51,6 @@ unsafe extern "C" {
     fn lseek(fd: i32, offset: i64, whence: i32) -> i64;
     #[cfg_attr(not(test), link_name = "__velc_read_plain")]
     fn read(fd: i32, buf: *mut c_void, len: usize) -> isize;
-    #[cfg_attr(not(test), link_name = "__velc_write_plain")]
-    fn write(fd: i32, buf: *const c_void, len: usize) -> isize;
     pub(super) fn malloc(n: usize) -> *mut c_void;
     fn realloc(p: *mut c_void, n: usize) -> *mut c_void;
     pub(super) fn free(p: *mut c_void);
@@ -161,6 +159,23 @@ extern "C" fn __velc_stdio_exit() {
     finish(&OUTPUT);
     finish(&ERROR);
 }
+/// Close the stream registry for fork (-1), then open it in the parent (0) or
+/// child (1). A stream locked by another thread stays locked in the child, as
+/// its contents may be half written.
+#[unsafe(no_mangle)]
+extern "C" fn __velc_stdio_fork_gate(phase: i32) {
+    if phase < 0 {
+        REGISTRY.manual();
+    } else if phase == 0 {
+        REGISTRY.release();
+    } else {
+        REGISTRY.reset();
+        // system() holds its lock until the command ends, so fork cannot wait
+        // for it.
+        popen::SYSTEM.reset();
+    }
+}
+core::arch::global_asm!(".hidden __velc_stdio_fork_gate");
 fn link(p: *mut File) {
     let _guard = REGISTRY.hold();
     unsafe {
@@ -189,7 +204,10 @@ fn drain(f: &File, b: &mut Buffer) -> bool {
     if b.used == 0 {
         return true;
     }
-    resolve_stdout(f, b);
+    if !f.has_memory() {
+        output_batch(f, b, ptr::null(), 0);
+        return b.used == 0;
+    }
     let sent = execute(f, b.data, b.used, true);
     compact_pending(b, sent, f.fixed_memory());
     b.used == 0
@@ -361,19 +379,14 @@ pub(super) unsafe fn writable<'a>(p: *const c_void) -> Option<&'a File> {
     f.accepts(WR).then_some(f)
 }
 
-// Retry lives in the trusted kernel adapter because progress on EINTR
-// cannot be proved. The checked transfer loop only sees positive progress,
-// EOF/zero writes, or non-EINTR failures.
+// An interrupted call is an error of the stream, as in the reference.
 pub(super) unsafe fn sys_transfer(fd: i32, p: *mut u8, n: usize, writing: bool) -> isize {
-    loop {
-        let r = if writing {
-            unsafe { write(fd, p.cast(), n) }
-        } else {
-            unsafe { read(fd, p.cast(), n) }
-        };
-        if r >= 0 || unsafe { *__errno_location() } != 4 {
-            return r;
-        }
+    if writing {
+        // The reference writes every stream through writev.
+        let one = InputVector { data: p, len: n };
+        unsafe { writev(fd, &raw const one, 1) }
+    } else {
+        unsafe { read(fd, p.cast(), n) }
     }
 }
 fn transfer_backend(f: &File, p: *mut u8, n: usize, writing: bool) -> isize {
@@ -400,11 +413,8 @@ fn execute(f: &File, p: *mut u8, n: usize, writing: bool) -> usize {
         }
         return r.max(0) as usize;
     }
+    // Whether the descriptor is usable is the kernel's answer.
     let fd = f.descriptor();
-    if fd < 0 {
-        f.error.store(true, Ordering::Relaxed);
-        return fail(EBADF, 0);
-    }
     let eof = f.eof.load(Ordering::Relaxed);
     let r = unsafe { transfer(fd, p, n, writing, eof) };
     if r.event == EVENT_WRITE_ZERO {
@@ -434,9 +444,9 @@ pub(super) fn output(f: &File, p: *const u8, n: usize) -> usize {
     }
     let room = append_amount(b.used, b.cap, n);
     if room < n {
-        // Use the ordered two-vector transaction only on a live native
+        // Use the ordered two-vector transaction only on a native
         // descriptor, not for stream backends with their own callbacks.
-        if !f.has_memory() && f.descriptor() >= 0 && write_batch(b.used, n) {
+        if !f.has_memory() && write_batch(b.used, n) {
             return output_batch(f, b, p, n);
         }
         if !drain(f, b) {
@@ -452,6 +462,21 @@ pub(super) fn output(f: &File, p: *const u8, n: usize) -> usize {
         }
         if through != 0 {
             let old = b.used;
+            if !f.has_memory() {
+                // The buffer and the new lines leave in one transaction.
+                let sent = if old == 0 {
+                    resolve_stdout(f, b);
+                    execute(f, p.cast_mut(), through, true)
+                } else {
+                    output_batch(f, b, p, through)
+                };
+                if sent != through {
+                    return sent;
+                }
+                unsafe { ptr::copy(p.add(through), b.data, n - through) };
+                b.used = n - through;
+                return n;
+            }
             let Some(end) = buffer_append(old, b.cap, through) else {
                 return fail(EOVERFLOW, 0);
             };
@@ -493,11 +518,60 @@ unsafe extern "C" {
     #[cfg_attr(not(test), link_name = "__velc_writev_plain")]
     fn writev(fd: i32, vec: *const InputVector, n: i32) -> isize;
 }
+/// Formatted output to a stream without a buffer uses a temporary one, so one
+/// call is one write as long as the text is short. Returns the result of `run`
+/// and whether all output succeeded.
+pub(super) fn formatted<T>(f: &File, run: impl FnOnce() -> T) -> (T, bool) {
+    let b = f.buffer.get();
+    if unsafe { (*b).cap } != 0 {
+        return (run(), true);
+    }
+    let mut own = core::mem::MaybeUninit::<[u8; 80]>::uninit();
+    let earlier = f.error.swap(false, Ordering::Relaxed);
+    // SAFETY: the caller holds the stream lock. The temporary buffer outlives
+    // its use, and only initialized bytes below `used` are read.
+    unsafe {
+        let saved = (*b).data;
+        (*b).data = own.as_mut_ptr().cast();
+        (*b).cap = 80;
+        (*b).used = 0;
+        let r = run();
+        // A failed write drops the rest, but the final write still happens.
+        if f.error.load(Ordering::Relaxed) {
+            (*b).used = 0;
+        }
+        let ended = finish_format(f, &mut *b);
+        (*b).data = saved;
+        (*b).cap = 0;
+        (*b).used = 0;
+        let good = ended && !f.error.load(Ordering::Relaxed);
+        if earlier {
+            f.error.store(true, Ordering::Relaxed);
+        }
+        (r, good)
+    }
+}
+/// The write that ends formatted output is issued even for an empty text, and
+/// so detects a descriptor that cannot be written.
+fn finish_format(f: &File, b: &mut Buffer) -> bool {
+    let good = if b.used != 0 {
+        drain(f, b)
+    } else {
+        f.has_memory() || unsafe { sys_transfer(f.descriptor(), ptr::null_mut(), 0, true) } >= 0
+    };
+    let good = good && file_cookie(f).is_none_or(cookie::Cookie::terminal_write_tail);
+    if !good {
+        f.error.store(true, Ordering::Relaxed);
+    }
+    good
+}
+/// Write what the buffer holds and then `n` bytes of the caller, together.
 fn output_batch(f: &File, b: &mut Buffer, p: *const u8, n: usize) -> usize {
     resolve_stdout(f, b);
     let old = b.used;
     let (mut sent, mut shipped) = (0, 0);
-    while sent < old && shipped < n {
+    // A write that reaches the caller's bytes has finished the buffer.
+    while sent < old {
         let vec = [
             InputVector {
                 data: unsafe { b.data.add(sent) },
@@ -510,9 +584,6 @@ fn output_batch(f: &File, b: &mut Buffer, p: *const u8, n: usize) -> usize {
         ];
         let got = unsafe { writev(f.descriptor(), vec.as_ptr(), 2) };
         if got < 0 {
-            if unsafe { *__errno_location() } == 4 {
-                continue;
-            }
             f.error.store(true, Ordering::Relaxed);
             break;
         }
@@ -577,12 +648,7 @@ fn fill_default(f: &File, b: &mut Buffer, dst: *mut u8, n: usize) -> usize {
                 len: b.cap,
             },
         ];
-        loop {
-            let r = unsafe { readv(f.descriptor(), vec.as_ptr(), 2) };
-            if r >= 0 || unsafe { *__errno_location() } != 4 {
-                break r;
-            }
-        }
+        unsafe { readv(f.descriptor(), vec.as_ptr(), 2) }
     };
     if got < 0 {
         f.error.store(true, Ordering::Relaxed);

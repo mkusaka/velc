@@ -1,20 +1,23 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
-//! Numeric and flat-file local resolver: no sockets, DNS, or NSS.
+//! Address, name and service lookup of the C interface. The resolver component
+//! supplies names from literals, /etc/hosts and DNS; there is no NSS.
 mod hostent;
 mod local;
 mod reference_empty;
 mod res_state;
 mod service;
+#[path = "../../velc-mb/src/translate.rs"]
+mod translate;
 use core::{
-    ffi::{c_char, c_void},
+    ffi::{CStr, c_char, c_void},
     ptr,
     sync::atomic::{AtomicUsize, Ordering},
 };
 use vstd::prelude::*;
 const FAMILY: i32 = -6;
 const SERVICE: i32 = -8;
-const FAIL: i32 = -4;
+const SYSTEM: i32 = -11;
 const NONAME: i32 = -2;
 const NODATA: i32 = -5;
 const MEMORY: i32 = -10;
@@ -22,10 +25,6 @@ const OVERFLOW: i32 = -12;
 const BADFLAGS: i32 = -1;
 const INET: i32 = 2;
 const INET6: i32 = 10;
-const PASSIVE: i32 = 1;
-const NUMERICHOST: i32 = 4;
-const MAPPED: i32 = 8;
-const ALL: i32 = 16;
 const ADDRCONFIG: i32 = 32;
 const NUMERICSERV: i32 = 1024;
 #[repr(C)]
@@ -50,7 +49,7 @@ struct Node {
 #[repr(C)]
 struct Block {
     left: AtomicUsize,
-    canon: [u8; 255],
+    canon: [u8; 256],
     nodes: [Node; 0],
 }
 const _: () = assert!(
@@ -63,18 +62,39 @@ const _: () = assert!(
 unsafe extern "C" {
     fn malloc(n: usize) -> *mut c_void;
     fn free(p: *mut c_void);
-    fn inet_pton(af: i32, s: *const c_char, out: *mut c_void) -> i32;
     fn inet_ntop(af: i32, a: *const c_void, out: *mut c_char, n: u32) -> *const c_char;
+    fn if_indextoname(index: u32, out: *mut c_char) -> *mut c_char;
+    fn strtoul(s: *const c_char, end: *mut *mut c_char, base: i32) -> u64;
+    fn socket(family: i32, kind: i32, proto: i32) -> i32;
+    fn connect(fd: i32, to: *const c_void, len: u32) -> i32;
+    fn close(fd: i32) -> i32;
+    fn pthread_setcancelstate(state: i32, old: *mut i32) -> i32;
+    fn __errno_location() -> *mut i32;
+    /// The number of addresses, at least one, or a negative EAI code. `canon`
+    /// receives the canonical name, empty for a null name.
+    fn __velc_lookup_name(
+        list: *mut [Addr; 48],
+        canon: *mut [u8; 256],
+        name: *const c_char,
+        family: i32,
+        flags: i32,
+    ) -> i32;
+    /// One if the hosts file or DNS names the address, otherwise zero.
+    fn __velc_reverse_name(bytes: *const u8, family: i32, scope: u32, out: *mut [u8; 256]) -> i32;
 }
+core::arch::global_asm!(".hidden __velc_lookup_name, __velc_reverse_name");
 verus! {
-fn decimal(old:u32,d:u32,limit:u32)->(r:Option<u32>)
- requires d<10
- ensures r.is_some()==(old as int*10+d<=limit),
-         r.is_some()==>(r.unwrap() as int==old as int*10+d)
-{
- let n=(old as u64)*10+(d as u64);
- if n>limit as u64{None}else{Some(n as u32)}
-}
+// AI_ADDRCONFIG probes a family unless the request already excludes it.
+fn probed(family:i32,candidate:i32)->(r:bool)
+ requires candidate==2||candidate==10
+ ensures r==(family!=12-candidate)
+{family!=12-candidate}
+// A family without a configured address leaves the other one. The flag tells
+// that it was the only one requested.
+fn narrowed(family:i32,missing:i32)->(r:(i32,bool))
+ requires missing==2||missing==10
+ ensures r.0==12-missing, r.1==(family==missing)
+{(12-missing,family==missing)}
 fn count(a:usize,p:usize)->(r:usize)
  requires 1<=a<=48,1<=p<=2
  ensures 1<=r<=96,r==a*p
@@ -115,156 +135,117 @@ const fn family_size(af:i32)->(n:u32)
  ensures n==if af==2{16u32}else if af==10{28u32}else{0u32}
 {if af==2{16}else if af==10{28}else{0}}
 }
+/// Address record of the resolver component.
+#[repr(C)]
 #[derive(Clone, Copy)]
 struct Addr {
     family: i32,
-    s: [u8; 16],
     scope: u32,
+    s: [u8; 16],
+    key: i32,
 }
+const _: () = assert!(size_of::<Addr>() == 28);
 #[derive(Clone, Copy)]
 struct Port {
     ty: i32,
     proto: i32,
     n: u16,
 }
-impl Addr {
-    const fn empty(family: i32) -> Self {
-        Self {
-            family,
-            s: [0; 16],
-            scope: 0,
-        }
-    }
-    fn promote(self) -> Self {
-        let mut a = Self::empty(INET6);
-        a.s = [
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255, self.s[0], self.s[1], self.s[2], self.s[3],
-        ];
-        a
-    }
-}
-unsafe fn bytes<'a>(p: *const c_char, cap: usize) -> Option<&'a [u8]> {
-    let mut i = 0;
-    while i < cap {
-        if unsafe { p.add(i).read() } == 0 {
-            return Some(unsafe { core::slice::from_raw_parts(p.cast(), i) });
-        }
-        i += 1;
-    }
-    None
-}
-fn decimal_text(s: &[u8], limit: u32) -> Option<u32> {
-    if s.is_empty() {
-        return None;
-    }
-    let mut n = 0;
-    for &d in s {
-        if !d.is_ascii_digit() {
-            return None;
-        }
-        n = decimal(n, u32::from(d - b'0'), limit)?;
-    }
-    Some(n)
-}
-fn number4(mut s: &[u8]) -> Option<u32> {
-    if s.is_empty() {
-        return None;
-    }
-    let radix = if s.starts_with(b"0x") || s.starts_with(b"0X") {
-        s = s.get(2..)?;
-        16
-    } else if s.starts_with(b"0") {
-        8
-    } else {
-        10
+impl Port {
+    const NONE: Self = Self {
+        ty: 0,
+        proto: 0,
+        n: 0,
     };
-    if s.is_empty() {
-        return None;
-    }
-    let mut n = 0u32;
-    for &d in s {
-        let k = match d {
-            b'0'..=b'9' => d - b'0',
-            b'A'..=b'F' => d - b'A' + 10,
-            b'a'..=b'f' => d - b'a' + 10,
-            _ => return None,
-        };
-        if u32::from(k) >= radix {
-            return None;
-        }
-        n = n.checked_mul(radix)?.checked_add(u32::from(k))?;
-    }
-    Some(n)
 }
-fn ipv4(s: &[u8]) -> Option<[u8; 4]> {
-    let mut n = 0;
-    let mut out = 0u32;
-    let mut it = s.split(|b| *b == b'.').peekable();
-    while let Some(part) = it.next() {
-        let value = number4(part)?;
-        if it.peek().is_none() {
-            let bits = 8 * (4 - n);
-            if bits < 32 && value >> bits != 0 {
-                return None;
-            }
-            return Some((out | value).to_be_bytes());
-        }
-        if n >= 3 || value > 255 {
-            return None;
-        }
-        out |= value << (8 * (3 - n));
-        n += 1;
-    }
-    None
+impl Addr {
+    const EMPTY: Self = Self {
+        family: 0,
+        scope: 0,
+        s: [0; 16],
+        key: 0,
+    };
 }
-unsafe fn address(s: &[u8], requested: i32, flags: i32) -> Result<Addr, i32> {
-    if let Some(v) = ipv4(s) {
-        let mut a = Addr::empty(INET);
-        a.s[0] = v[0];
-        a.s[1] = v[1];
-        a.s[2] = v[2];
-        a.s[3] = v[3];
-        return if requested == INET6 {
-            if flags & MAPPED != 0 {
-                Ok(a.promote())
+fn errno() -> i32 {
+    // SAFETY: the runtime owns an errno slot for every thread.
+    unsafe { __errno_location().read() }
+}
+/// The text before the terminator of a fixed buffer.
+fn terminated(b: &[u8]) -> &[u8] {
+    let end = b.iter().position(|b| *b == 0).unwrap_or(0);
+    b.get(..end).unwrap_or_default()
+}
+/// Look up a name. The canonical name is its terminated prefix of `canon`.
+///
+/// # Safety
+/// `name` is null or a readable C string.
+unsafe fn names<'a>(
+    name: *const c_char,
+    family: i32,
+    flags: i32,
+    list: &mut [Addr; 48],
+    canon: &'a mut [u8; 256],
+) -> Result<(usize, &'a [u8]), i32> {
+    let n = unsafe { __velc_lookup_name(list, canon, name, family, flags) };
+    if n < 0 {
+        return Err(n);
+    }
+    Ok(((n as usize).clamp(1, 48), terminated(canon)))
+}
+/// Restrict the family to those with a usable loopback address. The flag is
+/// set if that excludes the only family requested.
+fn address_config(mut family: i32) -> Result<(i32, bool), i32> {
+    let mut none = false;
+    for candidate in [INET, INET6] {
+        if !probed(family, candidate) {
+            continue;
+        }
+        let mut loopback = Addr::EMPTY;
+        loopback.family = candidate;
+        if candidate == INET {
+            loopback.s[0] = 127;
+            loopback.s[3] = 1;
+        } else {
+            loopback.s[15] = 1;
+        }
+        let to = build_sock(
+            loopback,
+            Port {
+                n: 65535,
+                ..Port::NONE
+            },
+        );
+        // SAFETY: a live socket address with its length; the descriptor is
+        // owned here.
+        let failure = unsafe {
+            let fd = socket(candidate, 0x80002, 17);
+            if fd < 0 {
+                errno()
             } else {
-                Err(NODATA)
+                let mut state = 0;
+                pthread_setcancelstate(1, &raw mut state);
+                let r = connect(fd, to.0.as_ptr().cast(), family_size(candidate));
+                let e = errno();
+                pthread_setcancelstate(state, ptr::null_mut());
+                close(fd);
+                if r == 0 { 0 } else { e }
             }
-        } else {
-            Ok(a)
         };
+        match failure {
+            0 => continue,
+            // EAFNOSUPPORT, EADDRNOTAVAIL, ENETDOWN, ENETUNREACH, EHOSTUNREACH
+            97 | 99 | 100 | 101 | 113 => {}
+            e => {
+                // SAFETY: as in errno().
+                unsafe { __errno_location().write(e) };
+                return Err(SYSTEM);
+            }
+        }
+        let (rest, only) = narrowed(family, candidate);
+        family = rest;
+        none |= only;
     }
-    let mut parts = s.split(|c| *c == b'%');
-    let ip = parts.next().unwrap_or_default();
-    let scope = parts.next();
-    let mut stage = [0u8; 64];
-    stage
-        .get_mut(..ip.len())
-        .filter(|_| ip.len() < 64)
-        .ok_or(if flags & NUMERICHOST != 0 {
-            NONAME
-        } else {
-            FAIL
-        })?
-        .copy_from_slice(ip);
-    let mut a = Addr::empty(INET6);
-    if unsafe { inet_pton(INET6, stage.as_ptr().cast(), a.s.as_mut_ptr().cast()) } != 1 {
-        return Err(if flags & NUMERICHOST != 0 {
-            NONAME
-        } else {
-            FAIL
-        });
-    }
-    if requested == INET {
-        return Err(NODATA);
-    }
-    if let Some(s) = scope {
-        a.scope = decimal_text(s, u32::MAX).ok_or(NONAME)?;
-    }
-    if parts.next().is_some() {
-        return Err(NONAME);
-    }
-    Ok(a)
+    Ok((family, none))
 }
 unsafe fn ports(
     service: *const c_char,
@@ -290,36 +271,34 @@ unsafe fn ports(
             if !service.is_null() {
                 return Err(SERVICE);
             }
+            // The reference keeps both in a byte.
+            let (ty, proto) = (ty & 255, proto & 255);
             return Ok(([Port { ty, proto, n: 0 }; 2], 1));
         }
     }
     let n = if service.is_null() {
         0
     } else {
-        let raw = unsafe { bytes(service, 255) }.ok_or(SERVICE)?;
-        if raw.is_empty() {
+        let text = unsafe { CStr::from_ptr(service) }.to_bytes();
+        if text.is_empty() {
             return Err(SERVICE);
         }
-        let mut left = raw;
-        while left.first().is_some_and(u8::is_ascii_whitespace) {
-            left = left.get(1..).ok_or(SERVICE)?;
-        }
-        let positive = left.first() == Some(&b'+');
-        let negative = left.first() == Some(&b'-');
-        if positive || negative {
-            left = left.get(1..).ok_or(SERVICE)?;
-        }
-        if left.is_empty() || !left.iter().all(u8::is_ascii_digit) {
+        let mut end = ptr::null_mut();
+        let port = unsafe { strtoul(service, &raw mut end, 10) };
+        if unsafe { end.read() } != 0 {
             if flags & NUMERICSERV != 0 {
                 return Err(NONAME);
             }
-            return local::services(raw, proto);
+            let mut out = [Port::NONE; 2];
+            // As for a number, another protocol does not restrict the search.
+            let want = if matches!(proto, 6 | 17) { proto } else { 0 };
+            return match service::by_name(text, want, &mut out) {
+                Ok(0) | Err(2 | 13 | 20) => Err(SERVICE),
+                Ok(n) => Ok((out, n)),
+                Err(_) => Err(SYSTEM),
+            };
         }
-        let p = decimal_text(left, 65535).ok_or(SERVICE)?;
-        if negative && p != 0 {
-            return Err(SERVICE);
-        }
-        p as u16
+        u16::try_from(port).map_err(|_| SERVICE)?
     };
     let tcp = Port { ty: 1, proto: 6, n };
     let udp = Port {
@@ -327,6 +306,7 @@ unsafe fn ports(
         proto: 17,
         n,
     };
+    // Any protocol but UDP includes TCP, and any but TCP includes UDP.
     Ok(if proto == 17 {
         ([udp, udp], 1)
     } else if proto == 6 {
@@ -373,63 +353,27 @@ pub unsafe extern "C" fn getaddrinfo(
     if !matches!(af, 0 | INET | INET6) {
         return FAMILY;
     }
-    if flags & ADDRCONFIG != 0 {
-        return FAIL;
-    }
+    let (af, excluded) = if flags & ADDRCONFIG != 0 {
+        match address_config(af) {
+            Ok(r) => r,
+            Err(e) => return e,
+        }
+    } else {
+        (af, false)
+    };
     let (ports, pcount) = match unsafe { ports(service, ty, proto, flags) } {
         Ok(p) => p,
         Err(e) => return e,
     };
-    let mut addrs = [Addr::empty(af); 48];
-    let mut canon_buf = [0u8; 255];
-    let (canon, acount) = if host.is_null() {
-        let mut a4 = Addr::empty(INET);
-        let mut a6 = Addr::empty(INET6);
-        if flags & PASSIVE == 0 {
-            a4.s[0] = 127;
-            a4.s[3] = 1;
-            a6.s[15] = 1
-        }
-        let n = match af {
-            INET => {
-                addrs[0] = a4;
-                1
-            }
-            INET6 if flags & (MAPPED | ALL) == MAPPED | ALL => {
-                addrs[0] = a6;
-                addrs[1] = a4.promote();
-                2
-            }
-            INET6 => {
-                addrs[0] = a6;
-                1
-            }
-            _ => {
-                addrs[0] = a6;
-                addrs[1] = a4;
-                2
-            }
-        };
-        (&[][..], n)
-    } else {
-        let Some(s) = (unsafe { bytes(host, 255) }) else {
-            return NONAME;
-        };
-        if s.is_empty() {
-            return NONAME;
-        }
-        match unsafe { address(s, af, flags) } {
-            Ok(a) => {
-                addrs[0] = a;
-                (s, 1)
-            }
-            Err(FAIL) => match local::hosts(s, af, flags, &mut addrs, &mut canon_buf) {
-                Ok((count, len)) => (canon_buf.get(..len).unwrap_or_default(), count),
-                Err(e) => return e,
-            },
-            Err(e) => return e,
-        }
+    let mut addrs = [Addr::EMPTY; 48];
+    let mut canon = [0u8; 256];
+    let (acount, canon) = match unsafe { names(host, af, flags, &mut addrs, &mut canon) } {
+        Ok(r) => r,
+        Err(e) => return e,
     };
+    if excluded {
+        return NODATA;
+    }
     let n = count(acount, pcount);
     let block = unsafe {
         malloc(allocation_size(
@@ -545,54 +489,29 @@ pub unsafe extern "C" fn getnameinfo(
         return FAMILY;
     }
     if !node.is_null() && nodelen != 0 {
-        let mut buf = [0u8; 255];
+        let mut buf = [0u8; 256];
         let ip = unsafe { sa.add(if family == INET { 4 } else { 8 }) };
-        let mut a = Addr::empty(family);
-        a.scope = if family == INET6 {
+        let scope = if family == INET6 {
             unsafe { sa.add(24).cast::<u32>().read() }
         } else {
             0
         };
-        unsafe {
-            ptr::copy_nonoverlapping(ip, a.s.as_mut_ptr(), if family == INET { 4 } else { 16 })
-        };
-        let named = if flags & 1 != 0 {
-            None
-        } else {
-            match local::reverse_host(a, &mut buf) {
-                Ok(res) => res,
-                Err(e) => return e,
-            }
-        };
-        let at = if let Some(at) = named {
-            at
-        } else {
+        let named =
+            flags & 1 == 0 && unsafe { __velc_reverse_name(ip, family, scope, &raw mut buf) } != 0;
+        if !named {
             if flags & 8 != 0 {
                 return NONAME;
             }
-            if flags & 1 == 0 {
-                return FAIL;
-            }
-
-            if unsafe { inet_ntop(family, ip.cast(), buf.as_mut_ptr().cast(), 64) }.is_null() {
+            unsafe { inet_ntop(family, ip.cast(), buf.as_mut_ptr().cast(), 256) };
+        }
+        let mut at = terminated(&buf).len();
+        if !named && scope != 0 {
+            let first = unsafe { [ip.read(), ip.add(1).read()] };
+            let Some(end) = append_scope(&mut buf, at, first, scope, flags & 0x100 != 0) else {
                 return OVERFLOW;
-            }
-            let mut at = buf.iter().position(|b| *b == 0).unwrap_or(64);
-            if family == INET6 {
-                let scope = unsafe { sa.add(24).cast::<u32>().read() };
-                if scope != 0 {
-                    let Some(slot) = buf.get_mut(at) else {
-                        return OVERFLOW;
-                    };
-                    *slot = b'%';
-                    let Some(n) = append_num(&mut buf, at + 1, scope) else {
-                        return OVERFLOW;
-                    };
-                    at = n;
-                }
-            }
-            at
-        };
+            };
+            at = end;
+        }
         if !copyable(at, nodelen) {
             return OVERFLOW;
         }
@@ -603,22 +522,16 @@ pub unsafe extern "C" fn getnameinfo(
     }
     if !serv.is_null() && servlen != 0 {
         let p = unsafe { u16::from_be(sa.add(2).cast::<u16>().read()) };
-        let mut buf = [0u8; 255];
+        let mut buf = [0u8; 32];
         let named = if flags & 2 != 0 {
-            None
+            0
         } else {
-            match local::reverse_service(p, flags & 16 != 0, &mut buf) {
-                Ok(res) => res,
-                Err(e) => return e,
-            }
+            service::by_port(p, if flags & 16 != 0 { 17 } else { 6 }, &mut buf)
         };
-        let at = if let Some(at) = named {
-            at
+        let at = if named != 0 {
+            named
         } else {
-            let Some(at) = append_num(&mut buf, 0, u32::from(p)) else {
-                return OVERFLOW;
-            };
-            at
+            append_num(&mut buf, 0, u32::from(p)).unwrap_or(0)
         };
         if !copyable(at, servlen) {
             return OVERFLOW;
@@ -630,9 +543,30 @@ pub unsafe extern "C" fn getnameinfo(
     }
     0
 }
+/// Append `%` and the interface of a link-local address, or its number.
+fn append_scope(
+    buf: &mut [u8; 256],
+    at: usize,
+    first: [u8; 2],
+    scope: u32,
+    numeric: bool,
+) -> Option<usize> {
+    *buf.get_mut(at)? = b'%';
+    let link =
+        first[0] == 0xfe && first[1] & 0xc0 == 0x80 || first[0] == 0xff && first[1] & 15 == 2;
+    let mut name = [0u8; 16];
+    // SAFETY: the buffer has the IF_NAMESIZE bytes of the interface.
+    if !numeric && link && unsafe { !if_indextoname(scope, name.as_mut_ptr().cast()).is_null() } {
+        let text = terminated(&name);
+        let end = at + 1 + text.len();
+        buf.get_mut(at + 1..end)?.copy_from_slice(text);
+        return Some(end);
+    }
+    append_num(buf, at + 1, scope)
+}
 #[unsafe(no_mangle)]
 pub extern "C" fn gai_strerror(error: i32) -> *const c_char {
-    (match error {
+    message(match error {
         -1 => c"Invalid flags",
         -2 => c"Name does not resolve",
         -3 => c"Try again",
@@ -646,7 +580,10 @@ pub extern "C" fn gai_strerror(error: i32) -> *const c_char {
         -12 => c"Overflow",
         _ => c"Unknown error",
     })
-    .as_ptr()
+}
+fn message(text: &'static CStr) -> *const c_char {
+    // SAFETY: null selects the calling thread's locale.
+    unsafe { translate::translated(text, translate::LC_MESSAGES, ptr::null()) }
 }
 
 verus! {
@@ -656,12 +593,11 @@ fn host_error_code(code:i32)->(r:u8)
 }
 #[unsafe(no_mangle)]
 extern "C" fn hstrerror(code: i32) -> *const c_char {
-    match host_error_code(code) {
+    message(match host_error_code(code) {
         1 => c"Host not found",
         2 => c"Try again",
         3 => c"Non-recoverable error",
         4 => c"Address not available",
         _ => c"Unknown error",
-    }
-    .as_ptr()
+    })
 }

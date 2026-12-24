@@ -1,8 +1,8 @@
 //! Positional conversions for the narrow printf family. Planning performs
 //! zero va_arg reads and writes no bytes until the argument map is complete.
 use super::{
-    EINVAL, EOVERFLOW, Input, Out, Res, Spec, VaList, scan_flags, scan_length, scan_literal,
-    star_width, str_len,
+    EINVAL, EOVERFLOW, Input, Out, Res, Spec, VaList, literal, scan_flags, scan_length,
+    scan_literal, star_width, str_len,
 };
 use crate::format_grammar::{BIG_L, H, HH, J, L, LEFT, LL, PLAIN, T, Z};
 use crate::vararg_verified::narrow;
@@ -422,17 +422,13 @@ pub(super) fn render(out: &mut Out<'_>, fmt: *const u8, args: &mut VaList, plan:
     let mut input = Input(fmt);
     loop {
         let (n, delimiter) = unsafe { scan_literal(input.0, Ghost::assume_new()) };
-        out.part(input.0, n)?;
+        if literal(out, &mut input, n)? {
+            continue;
+        }
         if delimiter == 0 {
             return Ok(());
         }
-        input.0 = unsafe { input.0.add(n) };
         input.pop();
-        if input.peek() == b'%' {
-            input.pop();
-            out.bytes(b"%")?;
-            continue;
-        }
         let d = directive(&mut input, &mut true)?;
         let (width, left) = star_width(width_precision(&values, d.width)?).ok_or(EOVERFLOW)?;
         let prec = match d.prec {
