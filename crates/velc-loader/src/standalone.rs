@@ -134,7 +134,6 @@ unsafe extern "C" fn __velc_fini_optional() {
     }
 }
 
-
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]
 mod arch;

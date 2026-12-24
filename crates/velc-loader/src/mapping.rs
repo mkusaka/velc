@@ -2,7 +2,7 @@
 //! files provided by a trusted caller are supported. No path search.
 //! The mapping step reserves a private inaccessible range *first*: any
 //! MAP_FIXED replacement stays within that reservation, never another VMA.
-use super::layout::{MACHINE, Header, PAGE, Program, Span, ehdr, phdr};
+use super::layout::{Header, MACHINE, PAGE, Program, Span, ehdr, phdr};
 use vstd::prelude::*;
 
 verus! {

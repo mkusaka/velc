@@ -1388,14 +1388,25 @@ impl Drop for Guard {
 fn enter() -> Guard {
     let me: usize;
     unsafe {
-        #[cfg(target_arch = "x86_64")] core::arch::asm!("mov {},fs:[0]",out(reg)me,options(nostack,readonly,preserves_flags)); #[cfg(target_arch = "aarch64")] { me = crate::arch::thread_record() as _; }
+        #[cfg(target_arch = "x86_64")]
+        core::arch::asm!("mov {},fs:[0]",out(reg)me,options(nostack,readonly,preserves_flags));
+        #[cfg(target_arch = "aarch64")]
+        {
+            me = crate::arch::thread_record() as _;
+        }
     }
     loop {
         match WRITER.compare_exchange(0, me, Ordering::Acquire, Ordering::Relaxed) {
             Ok(_) => return Guard(true),
             Err(owner) if owner == me => return Guard(false),
             Err(_) => unsafe {
-                #[cfg(target_arch = "x86_64")] core::arch::asm!("syscall",inlateout("rax")24usize=>_,lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { let _ = crate::arch::syscall(crate::arch::Word::word(24usize), 0, 0, 0, 0, 0, 0); }
+                #[cfg(target_arch = "x86_64")]
+                core::arch::asm!("syscall",inlateout("rax")24usize=>_,lateout("rcx")_,lateout("r11")_,options(nostack));
+                #[cfg(target_arch = "aarch64")]
+                {
+                    let _ =
+                        crate::arch::syscall(crate::arch::Word::word(24usize), 0, 0, 0, 0, 0, 0);
+                }
             },
         }
     }
