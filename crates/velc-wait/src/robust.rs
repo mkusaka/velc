@@ -3,8 +3,9 @@
 //! published to Linux before changing the owner. Lifetime/atomic/futex and
 //! kernel death processing are ABI boundaries, not a proof of their effects.
 use super::{
-    Mutex, Timespec, exit_wakes, futex_error, mark_and_wait, mutex_type, owned, raw,
-    recurse_release, recurse_update, tid, unlock_wakes, wait_retry, wake_at,
+    Mutex, Timespec, exit_wakes, futex_error, mark_and_wait, mutex_type, owned,
+    pi::{kernel, wait_deadline},
+    raw, recurse_release, recurse_update, tid, timespec_error, unlock_wakes, wait_retry, wake_at,
 };
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
@@ -78,7 +79,12 @@ fn boundary_offset()->(n:isize)
 fn head() -> *mut Head {
     let tp: *mut u8;
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("mov {},fs:[0]",out(reg)tp,options(nostack,readonly,preserves_flags)); #[cfg(target_arch = "aarch64")] { tp = crate::arch::thread_record(); }
+        #[cfg(target_arch = "x86_64")]
+        asm!("mov {},fs:[0]",out(reg)tp,options(nostack,readonly,preserves_flags));
+        #[cfg(target_arch = "aarch64")]
+        {
+            tp = crate::arch::thread_record();
+        }
         tp.add(136).cast()
     }
 }
@@ -215,6 +221,109 @@ pub(super) fn unlock(m: &Mutex) -> i32 {
             shared,
         );
     }
+    0
+}
+/// Robust and priority-inheriting: Linux owns the queue and hands the word to
+/// the next owner with the died bit intact. A nonzero waiter count is the
+/// marker, set before the kernel unlock, that the state is not recoverable.
+pub(super) fn lock_inheriting(m: &Mutex, try_only: bool, ts: *const Timespec) -> i32 {
+    let (kind, shared) = mutex_type(m.kind);
+    let me = tid();
+    if me == 0 || me >= 0x3fffffff {
+        return 11;
+    }
+    let h = unsafe { &*head() };
+    let e = register(h);
+    if e != 0 {
+        return e;
+    }
+    let node = (&m.next as *const AtomicUsize).expose_provenance();
+    // The caller owns the word here; give it back if the state is lost.
+    let acquired = |old: u32| {
+        if m.waiters.load(SeqCst) != 0 {
+            let _ = kernel(m, false, shared, ptr::null());
+            h.pending.store(0, SeqCst);
+            return 131;
+        }
+        m.recurse.store(0, SeqCst);
+        link(h, m, node);
+        if old & DIED != 0 { 130 } else { 0 }
+    };
+    let old = m.held.load(SeqCst);
+    match decision(old, me, kind) {
+        0 => {
+            h.pending.store(node, SeqCst);
+            let new = claim(old, me, false);
+            if m.held.compare_exchange(old, new, SeqCst, SeqCst).is_ok() {
+                return acquired(old);
+            }
+            h.pending.store(0, SeqCst);
+            if m.waiters.load(SeqCst) != 0 {
+                return 131;
+            }
+        }
+        1 => {
+            let Some(depth) = recurse_update(m.recurse.load(SeqCst)) else {
+                return 11;
+            };
+            m.recurse.store(depth, SeqCst);
+            return 0;
+        }
+        2 => return 131,
+        _ => {}
+    }
+    if try_only {
+        return 16;
+    }
+    if !ts.is_null() {
+        let t = unsafe { &*ts };
+        let e = timespec_error(t.sec, t.ns);
+        if e != 0 {
+            return e;
+        }
+    }
+    h.pending.store(node, SeqCst);
+    let e = loop {
+        let e = kernel(m, true, shared, ts);
+        if e != 4 {
+            break e;
+        }
+    };
+    if e == 0 {
+        return acquired(m.held.load(SeqCst));
+    }
+    h.pending.store(0, SeqCst);
+    // The kernel reports a relock, or an owner that vanished without a robust
+    // list. Neither can ever be granted, so wait for the deadline as musl does.
+    if e == 3 || (e == 35 && kind != 2) {
+        return wait_deadline(ts);
+    }
+    e
+}
+pub(super) fn unlock_inheriting(m: &Mutex) -> i32 {
+    let (kind, shared) = mutex_type(m.kind);
+    let old = m.held.load(SeqCst);
+    if !owned(old, tid()) {
+        return 1;
+    }
+    if kind == 1
+        && let Some(n) = recurse_release(m.recurse.load(SeqCst))
+    {
+        m.recurse.store(n, SeqCst);
+        return 0;
+    }
+    let h = unsafe { &*head() };
+    h.pending
+        .store((&m.next as *const AtomicUsize).expose_provenance(), SeqCst);
+    unlink(h, m);
+    let new = release_word(old);
+    if unlock_wakes(old) || m.held.compare_exchange(old, new, SeqCst, SeqCst).is_err() {
+        if new != 0 {
+            m.waiters.store(u32::MAX, SeqCst);
+        }
+        let _ = kernel(m, false, shared, ptr::null());
+    }
+    h.pending.store(0, SeqCst);
     0
 }
 #[unsafe(no_mangle)]

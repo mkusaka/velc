@@ -22,6 +22,15 @@ pub struct Timespec {
 
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
+    fn __velc_syscall_cp(
+        op: usize,
+        a: usize,
+        b: usize,
+        c: usize,
+        d: usize,
+        e: usize,
+        f: usize,
+    ) -> usize;
 }
 
 // The integer-only SysV variadic register prefix and target are identical.
@@ -91,9 +100,28 @@ fn result(w: u64, unlink: bool) -> (r: (i64,i32))
 fn call(op: Op, a: [u64; 5]) -> i64 {
     let [p0, p1, p2, p3, p4] = a;
     let mut r = number(op);
-    unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")r,in("rdi")p0,in("rsi")p1,in("rdx")p2,
-             in("r10")p3,in("r8")p4,lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(r), crate::arch::Word::word(p0), crate::arch::Word::word(p1), crate::arch::Word::word(p2), crate::arch::Word::word(p3), crate::arch::Word::word(p4), 0) as _; }
+    if matches!(op, Op::Send | Op::Receive) {
+        let [a, b, c, d, e] = a.map(|w| w as usize);
+        // SAFETY: the caller owns the message, priority and deadline.
+        r = unsafe { __velc_syscall_cp(r as usize, a, b, c, d, e, 0) } as u64;
+    } else {
+        unsafe {
+            #[cfg(target_arch = "x86_64")]
+            asm!("syscall",inlateout("rax")r,in("rdi")p0,in("rsi")p1,in("rdx")p2,
+             in("r10")p3,in("r8")p4,lateout("rcx")_,lateout("r11")_,options(nostack));
+            #[cfg(target_arch = "aarch64")]
+            {
+                r = crate::arch::syscall(
+                    crate::arch::Word::word(r),
+                    crate::arch::Word::word(p0),
+                    crate::arch::Word::word(p1),
+                    crate::arch::Word::word(p2),
+                    crate::arch::Word::word(p3),
+                    crate::arch::Word::word(p4),
+                    0,
+                ) as _;
+            }
+        }
     }
     let (val, e) = result(r, matches!(op, Op::Unlink));
     if e != 0 {

@@ -172,7 +172,15 @@ fn tid() -> u32 {
     // managed startup, CLONE_PARENT_SETTID, and refreshed on fork. My slot
     // is valid for this thread's FS lifetime, never stored process-wide.
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("mov {0:e}, fs:[48]",out(reg)cached,options(nostack,readonly,preserves_flags)); #[cfg(target_arch = "aarch64")] { cached = crate::arch::thread_record().add(48).cast::<u32>().read_volatile() as _; }
+        #[cfg(target_arch = "x86_64")]
+        asm!("mov {0:e}, fs:[48]",out(reg)cached,options(nostack,readonly,preserves_flags));
+        #[cfg(target_arch = "aarch64")]
+        {
+            cached = crate::arch::thread_record()
+                .add(48)
+                .cast::<u32>()
+                .read_volatile() as _;
+        }
     }
     if cached != 0 && cached <= ID_MASK {
         cached
@@ -186,14 +194,32 @@ fn kernel_tid() -> u32 {
     // invokes stdio, while the Linux task is still alive.
     let ret: u64;
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax") 186u64=>ret,lateout("rcx") _,lateout("r11") _,options(nostack)); #[cfg(target_arch = "aarch64")] { ret = crate::arch::syscall(crate::arch::Word::word(186u64), 0, 0, 0, 0, 0, 0) as _; }
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall",inlateout("rax") 186u64=>ret,lateout("rcx") _,lateout("r11") _,options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            ret = crate::arch::syscall(crate::arch::Word::word(186u64), 0, 0, 0, 0, 0, 0) as _;
+        }
     }
     ret as u32
 }
 #[inline(always)]
 fn futex(word: &AtomicU32, op: i32, value: u32) {
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax") 202u64=>_,in("rdi") word.as_ptr(),in("rsi") i64::from(op),in("rdx") u64::from(value),in("r10") 0u64,lateout("rcx") _,lateout("r11") _,options(nostack)); #[cfg(target_arch = "aarch64")] { let _ = crate::arch::syscall(crate::arch::Word::word(202u64), crate::arch::Word::word(word.as_ptr()), crate::arch::Word::word(i64::from(op)), crate::arch::Word::word(u64::from(value)), crate::arch::Word::word(0u64), 0, 0); }
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall",inlateout("rax") 202u64=>_,in("rdi") word.as_ptr(),in("rsi") i64::from(op),in("rdx") u64::from(value),in("r10") 0u64,lateout("rcx") _,lateout("r11") _,options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            let _ = crate::arch::syscall(
+                crate::arch::Word::word(202u64),
+                crate::arch::Word::word(word.as_ptr()),
+                crate::arch::Word::word(i64::from(op)),
+                crate::arch::Word::word(u64::from(value)),
+                crate::arch::Word::word(0u64),
+                0,
+                0,
+            );
+        }
     }
 }
 core::arch::global_asm!(

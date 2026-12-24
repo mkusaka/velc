@@ -6,6 +6,15 @@ use core::ptr;
 
 unsafe extern "C" {
     fn __errno_location() -> *mut c_int;
+    fn __velc_syscall_cp(
+        op: usize,
+        a: usize,
+        b: usize,
+        c: usize,
+        d: usize,
+        e: usize,
+        f: usize,
+    ) -> usize;
     fn strlen(p: *const c_char) -> usize;
     fn open(path: *const c_char, flags: c_int, ...) -> c_int;
     fn mkdir(path: *const c_char, mode: u32) -> c_int;
@@ -15,8 +24,21 @@ unsafe extern "C" {
 pub(crate) fn raw_random(buf: *mut u8, n: usize, flags: u32) -> usize {
     let r;
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax") checks::SYS_GETRANDOM=>r,in("rdi") buf,
-            in("rsi") n,in("rdx") flags as usize,lateout("rcx") _,lateout("r11") _,options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(checks::SYS_GETRANDOM), crate::arch::Word::word(buf), crate::arch::Word::word(n), crate::arch::Word::word(flags as usize), 0, 0, 0) as _; }
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall",inlateout("rax") checks::SYS_GETRANDOM=>r,in("rdi") buf,
+            in("rsi") n,in("rdx") flags as usize,lateout("rcx") _,lateout("r11") _,options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            r = crate::arch::syscall(
+                crate::arch::Word::word(checks::SYS_GETRANDOM),
+                crate::arch::Word::word(buf),
+                crate::arch::Word::word(n),
+                crate::arch::Word::word(flags as usize),
+                0,
+                0,
+                0,
+            ) as _;
+        }
     }
     r
 }
@@ -34,7 +56,18 @@ fn last_errno() -> c_int {
 /// buf is writable for n bytes if the call requests nonzero output.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn getrandom(buf: *mut c_void, n: usize, flags: u32) -> isize {
-    let r = raw_random(buf.cast(), n, flags);
+    // SAFETY: the caller owns the output buffer.
+    let r = unsafe {
+        __velc_syscall_cp(
+            checks::SYS_GETRANDOM,
+            buf.expose_provenance(),
+            n,
+            flags as usize,
+            0,
+            0,
+            0,
+        )
+    };
     let e = checks::raw_errno(r);
     if e != 0 {
         errno(e) as isize

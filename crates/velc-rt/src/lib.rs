@@ -21,9 +21,22 @@ fn syscall6(nr: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usiz
     // Linux syscall ABI: rcx and r11 are clobbered. No nomem/pure: the kernel
     // can access the supplied buffers and change externally observable state.
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall", inlateout("rax") nr => out, in("rdi") a, in("rsi") b,
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall", inlateout("rax") nr => out, in("rdi") a, in("rsi") b,
              in("rdx") c, in("r10") d, in("r8") e, in("r9") f,
-             lateout("rcx") _, lateout("r11") _, options(nostack)); #[cfg(target_arch = "aarch64")] { out = crate::arch::syscall(crate::arch::Word::word(nr), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), crate::arch::Word::word(e), crate::arch::Word::word(f)) as _; }
+             lateout("rcx") _, lateout("r11") _, options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            out = crate::arch::syscall(
+                crate::arch::Word::word(nr),
+                crate::arch::Word::word(a),
+                crate::arch::Word::word(b),
+                crate::arch::Word::word(c),
+                crate::arch::Word::word(d),
+                crate::arch::Word::word(e),
+                crate::arch::Word::word(f),
+            ) as _;
+        }
     }
     out
 }
@@ -31,11 +44,33 @@ fn syscall6(nr: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usiz
 fn syscall3(nr: usize, a: usize, b: usize, c: usize) -> usize {
     syscall6(nr, a, b, c, 0, 0, 0)
 }
+unsafe extern "C" {
+    fn __velc_syscall_cp(
+        op: usize,
+        a: usize,
+        b: usize,
+        c: usize,
+        d: usize,
+        e: usize,
+        f: usize,
+    ) -> usize;
+}
+/// The same operation as a cancellation point.
+#[inline(always)]
+fn point(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
+    // SAFETY: the caller of the public entry owns every buffer named here.
+    unsafe { __velc_syscall_cp(n, a, b, c, d, e, f) }
+}
 #[inline(always)]
 fn errno_pointer() -> *mut c_int {
     let tc: *mut u8;
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("mov {}, fs:[0]", out(reg) tc, options(nostack, readonly, preserves_flags)); #[cfg(target_arch = "aarch64")] { tc = crate::arch::thread_record(); }
+        #[cfg(target_arch = "x86_64")]
+        asm!("mov {}, fs:[0]", out(reg) tc, options(nostack, readonly, preserves_flags));
+        #[cfg(target_arch = "aarch64")]
+        {
+            tc = crate::arch::thread_record();
+        }
     }
     tc.wrapping_add(checks::ERRNO_OFFSET).cast()
 }
@@ -57,25 +92,54 @@ pub extern "C" fn __errno_location() -> *mut c_int {
     errno_pointer()
 }
 
+// The library's own file access is never a cancellation point, so buffers,
+// locks and descriptors it holds cannot be abandoned half way.
+#[cfg(not(test))]
+core::arch::global_asm!(
+    ".hidden __velc_read_plain, __velc_write_plain",
+    ".hidden __velc_close_plain, __velc_open_plain",
+);
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_read_plain(fd: c_int, buf: *mut c_void, len: usize) -> isize {
+    wrap(syscall3(0, fd as usize, buf as usize, len))
+}
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_write_plain(fd: c_int, buf: *const c_void, len: usize) -> isize {
+    wrap(syscall3(1, fd as usize, buf as usize, len))
+}
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_close_plain(fd: c_int) -> c_int {
+    closed(syscall3(3, fd as usize, 0, 0))
+}
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_open_plain(path: *const c_char, flags: c_int, mode: u32) -> c_int {
+    let call = checks::open_args(None, path as usize, flags, mode);
+    opened(syscall3(call.nr, call.a, call.b, call.c), flags)
+}
+
 /// # Safety
 /// If the kernel reads bytes from fd, buf must be valid for exclusive writes of len bytes.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn read(fd: c_int, buf: *mut c_void, len: usize) -> isize {
-    wrap(syscall3(0, fd as usize, buf as usize, len))
+    wrap(point(0, fd as usize, buf as usize, len, 0, 0, 0))
 }
 
 /// # Safety
 /// buf must be readable by the kernel for len bytes when fd accepts the write.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn write(fd: c_int, buf: *const c_void, len: usize) -> isize {
-    wrap(syscall3(1, fd as usize, buf as usize, len))
+    wrap(point(1, fd as usize, buf as usize, len, 0, 0, 0))
 }
 
 /// # Safety
 /// If the kernel reads bytes from fd, buf must be valid for exclusive writes of len bytes.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn pread(fd: c_int, buf: *mut c_void, len: usize, offset: i64) -> isize {
-    wrap(syscall6(
+    wrap(point(
         17,
         fd as usize,
         buf as usize,
@@ -90,7 +154,7 @@ pub unsafe extern "C" fn pread(fd: c_int, buf: *mut c_void, len: usize, offset: 
 /// buf must be readable by the kernel for len bytes when fd accepts the write.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn pwrite(fd: c_int, buf: *const c_void, len: usize, offset: i64) -> isize {
-    wrap(syscall6(
+    wrap(point(
         18,
         fd as usize,
         buf as usize,
@@ -105,7 +169,9 @@ pub unsafe extern "C" fn pwrite(fd: c_int, buf: *const c_void, len: usize, offse
 /// Must run after velc initialized the static process runtime.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn close(fd: c_int) -> c_int {
-    let r = syscall3(3, fd as usize, 0, 0);
+    closed(point(3, fd as usize, 0, 0, 0, 0, 0))
+}
+fn closed(r: usize) -> c_int {
     // Linux has already released the descriptor on EINTR; musl treats this as
     // success. Retrying would risk closing an unrelated descriptor.
     if r == 0usize.wrapping_sub(EINTR as usize) {
@@ -172,7 +238,7 @@ pub unsafe extern "C" fn pipe(fd: *mut c_int) -> c_int {
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn fsync(fd: c_int) -> c_int {
-    wrap(syscall3(74, fd as usize, 0, 0)) as c_int
+    wrap(point(74, fd as usize, 0, 0, 0, 0, 0)) as c_int
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
@@ -336,7 +402,12 @@ core::arch::global_asm!(
 fn current_tp() -> *mut u8 {
     let tp: *mut u8;
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("mov {}, fs:[0]",out(reg) tp,options(nostack,readonly,preserves_flags)); #[cfg(target_arch = "aarch64")] { tp = crate::arch::thread_record(); }
+        #[cfg(target_arch = "x86_64")]
+        asm!("mov {}, fs:[0]",out(reg) tp,options(nostack,readonly,preserves_flags));
+        #[cfg(target_arch = "aarch64")]
+        {
+            tp = crate::arch::thread_record();
+        }
     }
     tp
 }
@@ -953,10 +1024,10 @@ unsafe fn start(stack: *mut usize, bias: usize, loaded: bool, main: Main) -> ! {
             if template.present && template.initialized != 0 {
                 let tp = current_tp();
                 let image = tp.add(checks::DTV_IMAGE).cast::<usize>().read();
-                #[cfg(target_arch = "x86_64")]
-                use checks::refresh_window;
                 #[cfg(target_arch = "aarch64")]
                 use crate::tls_above::refresh_window;
+                #[cfg(target_arch = "x86_64")]
+                use checks::refresh_window;
                 if !refresh_window(
                     template.source,
                     image,
@@ -1113,7 +1184,9 @@ core::arch::global_asm!(
 #[cfg_attr(not(test), unsafe(no_mangle))]
 extern "C" fn __velc_open(path: *const c_char, flags: c_int, mode: u32) -> c_int {
     let call = checks::open_args(None, path as usize, flags, mode);
-    let r = syscall3(call.nr, call.a, call.b, call.c);
+    opened(point(call.nr, call.a, call.b, call.c, 0, 0, 0), flags)
+}
+fn opened(r: usize, flags: c_int) -> c_int {
     if !failed(r) && flags & O_CLOEXEC != 0 {
         let _ = syscall3(72, r, 2, 1);
     }
@@ -1122,7 +1195,7 @@ extern "C" fn __velc_open(path: *const c_char, flags: c_int, mode: u32) -> c_int
 #[cfg_attr(not(test), unsafe(no_mangle))]
 extern "C" fn __velc_openat(dir: c_int, path: *const c_char, flags: c_int, mode: u32) -> c_int {
     let call = checks::open_args(Some(dir), path as usize, flags, mode);
-    wrap(syscall6(call.nr, call.a, call.b, call.c, call.d, 0, 0)) as c_int
+    wrap(point(call.nr, call.a, call.b, call.c, call.d, 0, 0)) as c_int
 }
 
 type CxaHook = unsafe extern "C" fn(*mut c_void);

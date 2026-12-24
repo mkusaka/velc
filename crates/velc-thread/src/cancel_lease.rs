@@ -167,6 +167,7 @@ extern "C" fn __velc_cancel_request_ticket(ticket: u64) -> i32 {
     if ticket == 0 {
         return NO_THREAD;
     }
+    super::cancel_modes::arm_exit();
     with_guard(|data| {
         let Some(slot) = find(&data.entries, ticket, true).and_then(|i| data.entries.get(i)) else {
             return NO_THREAD;

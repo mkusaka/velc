@@ -5,9 +5,9 @@
 //! position relative to the thread pointer and the image differs from x86_64.
 #[cfg(verus_keep_ghost)]
 use super::startup_checks::MIN_TP_ALIGN;
+use super::startup_checks::TCB_BYTES;
 #[cfg(verus_keep_ghost)]
 use vstd::arithmetic::div_mod::*;
-use super::startup_checks::TCB_BYTES;
 use vstd::prelude::*;
 
 verus! {

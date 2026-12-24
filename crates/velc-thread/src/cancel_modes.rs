@@ -1,10 +1,10 @@
-//! Cancellation mode and an explicit cooperative checkpoint of the calling
-//! thread. No public request API, type change, or signal-driven delivery.
+//! Cancellation mode, requests and their delivery. The cancellable syscall
+//! entry is a separate member; this side owns the signal handler and the exit.
 use crate::{cancel_state::CancelState, current};
 use core::{
     arch::global_asm,
     ptr,
-    sync::atomic::{AtomicU8, Ordering},
+    sync::atomic::{AtomicI32, AtomicU8, AtomicUsize, Ordering, fence},
 };
 use vstd::prelude::*;
 
@@ -61,6 +61,8 @@ global_asm!(
     ".hidden __velc_cancel_test_metadata",
     ".hidden __velc_cancel_checkpoint",
     ".hidden __velc_cancel_post_self",
+    ".hidden __velc_cancel, __velc_cancel_exit",
+    ".hidden __velc_cp_begin, __velc_cp_end, __velc_cp_cancel",
     ".global __pthread_setcancelstate",
     ".hidden __pthread_setcancelstate, __pthread_testcancel",
     ".set __pthread_setcancelstate, __velc_cancel_mode_metadata",
@@ -69,9 +71,8 @@ global_asm!(
     ".set pthread_testcancel, __pthread_testcancel",
 );
 
-// self() is only used by the current thread; no pthread_t is accepted.
-// No concurrent writer modifies mode/type in this precursor. A future
-// delivery backend may publish only the separate pending field externally.
+// self() is only used by the current thread; no pthread_t is accepted. Only
+// the separate pending field is ever written by another thread.
 fn self_state() -> *const CancelState {
     unsafe { &raw const (*current()).cancel }
 }
@@ -162,10 +163,172 @@ extern "C" fn __velc_cancel_post_self() -> i32 {
     let Some(next) = post_word(old) else {
         return 0;
     };
+    arm_exit();
     i32::from(
         state
             .pending
             .compare_exchange(old, next, Ordering::AcqRel, Ordering::Acquire)
             .is_ok(),
     )
+}
+
+/// Kernel signal reserved for cancellation; never visible to applications.
+const SIGNAL: usize = 33;
+/// SA_SIGINFO | SA_RESTART | SA_ONSTACK.
+const FLAGS: usize = 0x1800_0004;
+/// Offsets of the interrupted mask and program counter in the native ucontext.
+#[cfg(target_arch = "x86_64")]
+const CONTEXT: (usize, usize) = (296, 168);
+#[cfg(target_arch = "aarch64")]
+const CONTEXT: (usize, usize) = (40, 440);
+
+#[repr(C)]
+struct Action {
+    handler: usize,
+    flags: usize,
+    restorer: usize,
+    mask: u64,
+}
+
+#[cfg(target_arch = "x86_64")]
+global_asm!(
+    ".hidden __velc_cancel_return",
+    ".type __velc_cancel_return,@function",
+    "__velc_cancel_return:",
+    "mov eax, 15",
+    "syscall",
+    ".size __velc_cancel_return,.-__velc_cancel_return",
+);
+
+unsafe extern "C" {
+    static __velc_cancel_exit: AtomicUsize;
+    static __velc_cp_begin: u8;
+    static __velc_cp_end: u8;
+    static __velc_cp_cancel: u8;
+    fn __velc_cancel() -> usize;
+    #[cfg(target_arch = "x86_64")]
+    fn __velc_cancel_return();
+}
+
+extern "C" fn finish_cancelled(result: usize) -> ! {
+    // SAFETY: runs on the cancelled thread itself. The result is the opaque
+    // PTHREAD_CANCELED value and is never dereferenced.
+    unsafe { crate::__pthread_exit(ptr::with_exposed_provenance_mut(result)) }
+}
+
+/// Every path that can post a request makes the exit reachable first.
+pub(super) fn arm_exit() {
+    // SAFETY: an atomic word owned by the cancellable syscall member.
+    unsafe {
+        __velc_cancel_exit.store(finish_cancelled as *const () as usize, Ordering::Release);
+    }
+}
+
+/// # Safety
+/// Only the kernel calls this, with the native signal frame arguments.
+unsafe extern "C" fn deliver(_signal: i32, _info: *mut u8, context: *mut u8) {
+    let state = unsafe { &*self_state() };
+    fence(Ordering::SeqCst);
+    if state.pending.load(Ordering::Relaxed) == 0 || state.disable.load(Ordering::Relaxed) == 1 {
+        return;
+    }
+    // SAFETY: both words lie inside the frame the kernel restores from.
+    unsafe {
+        let mask = context.add(CONTEXT.0).cast::<u64>();
+        let counter = context.add(CONTEXT.1).cast::<usize>();
+        // Do not take this signal again while the request is being acted on.
+        mask.write(mask.read() | 1 << (SIGNAL - 1));
+        if state.asynchronous.load(Ordering::Relaxed) != 0 {
+            crate::raw(14, [2, mask.addr(), 0, 8, 0, 0]);
+            __velc_cancel();
+        }
+        let at = counter.read();
+        if at >= (&raw const __velc_cp_begin).addr() && at < (&raw const __velc_cp_end).addr() {
+            counter.write((&raw const __velc_cp_cancel).addr());
+            return;
+        }
+        // Outside a cancellation point: leave the signal pending and blocked,
+        // so a later wait that opens the mask is still interrupted.
+        let own = (*current()).tid.load(Ordering::Relaxed);
+        crate::raw(200, [own as usize, SIGNAL, 0, 0, 0, 0]);
+    }
+}
+
+fn install() {
+    static READY: AtomicI32 = AtomicI32::new(0);
+    if READY.load(Ordering::Acquire) != 0 {
+        return;
+    }
+    arm_exit();
+    let action = Action {
+        handler: deliver as *const () as usize,
+        #[cfg(target_arch = "x86_64")]
+        flags: FLAGS | 0x0400_0000,
+        #[cfg(target_arch = "aarch64")]
+        flags: FLAGS,
+        #[cfg(target_arch = "x86_64")]
+        restorer: __velc_cancel_return as *const () as usize,
+        #[cfg(target_arch = "aarch64")]
+        restorer: 0,
+        mask: u64::MAX,
+    };
+    // Concurrent first callers install the same record, which is harmless.
+    crate::raw(13, [SIGNAL, (&raw const action).addr(), 0, 8, 0, 0]);
+    READY.store(1, Ordering::Release);
+}
+
+/// # Safety
+/// The target is a live, joinable or running thread of this process.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pthread_cancel(target: *mut crate::Thread) -> i32 {
+    install();
+    let state = unsafe { &(*target).cancel };
+    state.pending.store(1, Ordering::SeqCst);
+    if target == current() {
+        if implicit_pending(
+            state.asynchronous.load(Ordering::Relaxed),
+            state.disable.load(Ordering::Relaxed),
+            1,
+        ) {
+            finish_cancelled(usize::MAX);
+        }
+        return 0;
+    }
+    unsafe { crate::send(target, SIGNAL) }
+}
+
+/// # Safety
+/// The optional old pointer is writable i32 storage owned by the caller.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pthread_setcanceltype(request: i32, old: *mut i32) -> i32 {
+    let state = unsafe { &*self_state() };
+    match unsafe { publish(&state.asynchronous, request, old, true) } {
+        Ok(0) => 0,
+        Ok(_) => {
+            __velc_cancel_checkpoint();
+            0
+        }
+        Err(e) => e,
+    }
+}
+
+/// Runs `wait` with cancellation reported as ECANCELED instead of acted on,
+/// so that `undo` can restore shared state before the thread goes away.
+pub(super) fn masked(wait: impl FnOnce() -> i32, undo: impl FnOnce()) -> i32 {
+    let state = unsafe { &*self_state() };
+    let enabled = state.disable.load(Ordering::Relaxed) == 0;
+    if enabled {
+        state.disable.store(2, Ordering::Relaxed);
+    }
+    let result = wait();
+    if result != 0 {
+        undo();
+    }
+    if enabled {
+        state.disable.store(0, Ordering::Relaxed);
+        if result == 125 {
+            __velc_cancel_checkpoint();
+        }
+    }
+    result
 }

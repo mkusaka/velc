@@ -6,6 +6,21 @@ use core::ptr;
 
 unsafe extern "C" {
     fn __errno_location() -> *mut c_int;
+    fn __velc_syscall_cp(
+        op: usize,
+        a: usize,
+        b: usize,
+        c: usize,
+        d: usize,
+        e: usize,
+        f: usize,
+    ) -> usize;
+}
+/// The same operation as a cancellation point.
+#[inline(always)]
+fn point(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
+    // SAFETY: the caller of the public entry owns every buffer named here.
+    unsafe { __velc_syscall_cp(n, a, b, c, d, e, f) }
 }
 
 #[repr(C)]
@@ -48,8 +63,21 @@ const _: () = assert!(
 fn raw(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
     let r;
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax") n=>r,in("rdi") a,in("rsi") b,in("rdx") c,
-        in("r10") d,in("r8") e,in("r9") f,lateout("rcx") _,lateout("r11") _,options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(n), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), crate::arch::Word::word(e), crate::arch::Word::word(f)) as _; }
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall",inlateout("rax") n=>r,in("rdi") a,in("rsi") b,in("rdx") c,
+        in("r10") d,in("r8") e,in("r9") f,lateout("rcx") _,lateout("r11") _,options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            r = crate::arch::syscall(
+                crate::arch::Word::word(n),
+                crate::arch::Word::word(a),
+                crate::arch::Word::word(b),
+                crate::arch::Word::word(c),
+                crate::arch::Word::word(d),
+                crate::arch::Word::word(e),
+                crate::arch::Word::word(f),
+            ) as _;
+        }
     }
     r
 }
@@ -73,7 +101,7 @@ fn positional(
     flags: c_int,
 ) -> usize {
     let words = checks::offset_words(offset);
-    raw(
+    point(
         n,
         fd as usize,
         iov as usize,
@@ -92,11 +120,41 @@ macro_rules! simple_vec {
         /// for write, as required by the corresponding Linux syscall.
         #[cfg_attr(not(test),unsafe(no_mangle))]
         pub unsafe extern "C" fn $name(fd:c_int,iov:*const Iovec,count:c_int)->isize {
-            ret(raw($nr,fd as usize,iov as usize,checks::count_word(count) as usize,0,0,0))
+            ret(point($nr,fd as usize,iov as usize,checks::count_word(count) as usize,0,0,0))
         }
     )*};
 }
 simple_vec! {readv=19;writev=20;}
+
+// The library's own stream access is never a cancellation point.
+#[cfg(not(test))]
+core::arch::global_asm!(".hidden __velc_readv_plain, __velc_writev_plain");
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_readv_plain(fd: c_int, iov: *const Iovec, count: c_int) -> isize {
+    ret(raw(
+        19,
+        fd as usize,
+        iov as usize,
+        checks::count_word(count) as usize,
+        0,
+        0,
+        0,
+    ))
+}
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_writev_plain(fd: c_int, iov: *const Iovec, count: c_int) -> isize {
+    ret(raw(
+        20,
+        fd as usize,
+        iov as usize,
+        checks::count_word(count) as usize,
+        0,
+        0,
+        0,
+    ))
+}
 
 /// # Safety
 /// iov is a valid array of native vectors referencing writable buffers.
@@ -175,7 +233,7 @@ pub unsafe extern "C" fn select(
         Some(norm)
     };
     let p = scratch.as_mut().map_or(ptr::null_mut(), ptr::from_mut);
-    ret(raw(
+    ret(point(
         23,
         checks::count_word(n) as usize,
         r as usize,
@@ -205,7 +263,7 @@ pub unsafe extern "C" fn pselect(
     };
     let p = scratch.as_mut().map_or(ptr::null_mut(), ptr::from_mut);
     let pack = checks::kernel_mask(mask as usize);
-    ret(raw(
+    ret(point(
         270,
         checks::count_word(n) as usize,
         r as usize,
@@ -233,7 +291,7 @@ pub unsafe extern "C" fn ppoll(
     };
     let p = scratch.as_mut().map_or(ptr::null_mut(), ptr::from_mut);
     let pack = checks::kernel_mask(mask as usize);
-    ret(raw(
+    ret(point(
         271,
         fds as usize,
         n,

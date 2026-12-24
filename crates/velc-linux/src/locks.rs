@@ -76,8 +76,8 @@ fn error(n: c_int) -> c_int {
 
 /// # Safety
 /// The descriptor retains the native caller's ownership requirements for fcntl
-/// locks. The process owns the kernel locks; pthread cancellation of blocking
-/// waits is not implemented. The kernel validates negative lengths and combines
+/// locks. The process owns the kernel locks; a blocking request is a
+/// cancellation point. The kernel validates negative lengths and combines
 /// relative endpoints with its current offset, without userspace narrowing.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn lockf(fd: c_int, op: c_int, len: i64) -> c_int {

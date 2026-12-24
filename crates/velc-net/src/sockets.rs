@@ -4,14 +4,42 @@ use core::arch::asm;
 use core::ffi::{c_int, c_void};
 unsafe extern "C" {
     pub(crate) fn __errno_location() -> *mut c_int;
+    fn __velc_syscall_cp(
+        op: usize,
+        a: usize,
+        b: usize,
+        c: usize,
+        d: usize,
+        e: usize,
+        f: usize,
+    ) -> usize;
+}
+/// The same operation as a cancellation point.
+#[inline(always)]
+fn point(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
+    // SAFETY: the caller of the public entry owns every buffer named here.
+    unsafe { __velc_syscall_cp(n, a, b, c, d, e, f) }
 }
 
 #[inline(always)]
 fn raw(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
     let r;
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax") n=>r,in("rdi") a,in("rsi") b,in("rdx") c,
-        in("r10") d,in("r8") e,in("r9") f,lateout("rcx") _,lateout("r11") _,options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(n), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), crate::arch::Word::word(e), crate::arch::Word::word(f)) as _; }
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall",inlateout("rax") n=>r,in("rdi") a,in("rsi") b,in("rdx") c,
+        in("r10") d,in("r8") e,in("r9") f,lateout("rcx") _,lateout("r11") _,options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            r = crate::arch::syscall(
+                crate::arch::Word::word(n),
+                crate::arch::Word::word(a),
+                crate::arch::Word::word(b),
+                crate::arch::Word::word(c),
+                crate::arch::Word::word(d),
+                crate::arch::Word::word(e),
+                crate::arch::Word::word(f),
+            ) as _;
+        }
     }
     r
 }
@@ -126,7 +154,7 @@ pub unsafe extern "C" fn accept4(
     if flags == 0 {
         return unsafe { accept(fd, addr, len) };
     }
-    let r = raw(
+    let r = point(
         288,
         fd as usize,
         addr as usize,
@@ -150,28 +178,28 @@ pub unsafe extern "C" fn accept4(
 }
 
 macro_rules! pointer_sockets {
-    ($($name:ident = $nr:expr,$out:ty,($($arg:ident:$ty:ty),*),($a:expr,$b:expr,$c:expr,$d:expr,$e:expr,$f:expr);)*) => {$(
+    ($($name:ident = $run:ident $nr:expr,$out:ty,($($arg:ident:$ty:ty),*),($a:expr,$b:expr,$c:expr,$d:expr,$e:expr,$f:expr);)*) => {$(
         /// # Safety
         /// Caller must provide native Linux socket structures and any
         /// required readable/writable buffers of the corresponding sizes.
         #[cfg_attr(not(test),unsafe(no_mangle))]
         pub unsafe extern "C" fn $name($($arg:$ty),*)->$out {
-            ret(raw($nr,$a as usize,$b as usize,$c as usize,$d as usize,$e as usize,$f as usize)) as $out
+            ret($run($nr,$a as usize,$b as usize,$c as usize,$d as usize,$e as usize,$f as usize)) as $out
         }
     )*};
 }
 pointer_sockets! {
-    connect = 42,c_int,(fd:c_int,addr:*const SockAddr,len:SockLen),(fd,addr,len,0,0,0);
-    bind = 49,c_int,(fd:c_int,addr:*const SockAddr,len:SockLen),(fd,addr,len,0,0,0);
-    accept = 43,c_int,(fd:c_int,addr:*mut SockAddr,len:*mut SockLen),(fd,addr,len,0,0,0);
-    getsockname = 51,c_int,(fd:c_int,addr:*mut SockAddr,len:*mut SockLen),(fd,addr,len,0,0,0);
-    getpeername = 52,c_int,(fd:c_int,addr:*mut SockAddr,len:*mut SockLen),(fd,addr,len,0,0,0);
-    setsockopt = 54,c_int,(fd:c_int,level:c_int,name:c_int,val:*const c_void,len:SockLen),(fd,level,name,val,len,0);
-    getsockopt = 55,c_int,(fd:c_int,level:c_int,name:c_int,val:*mut c_void,len:*mut SockLen),(fd,level,name,val,len,0);
-    sendto = 44,isize,(fd:c_int,buf:*const c_void,len:usize,flags:c_int,addr:*const SockAddr,alen:SockLen),(fd,buf,len,flags,addr,alen);
-    recvfrom = 45,isize,(fd:c_int,buf:*mut c_void,len:usize,flags:c_int,addr:*mut SockAddr,alen:*mut SockLen),(fd,buf,len,flags,addr,alen);
-    send = 44,isize,(fd:c_int,buf:*const c_void,len:usize,flags:c_int),(fd,buf,len,flags,0,0);
-    recv = 45,isize,(fd:c_int,buf:*mut c_void,len:usize,flags:c_int),(fd,buf,len,flags,0,0);
+    connect = point 42,c_int,(fd:c_int,addr:*const SockAddr,len:SockLen),(fd,addr,len,0,0,0);
+    bind = raw 49,c_int,(fd:c_int,addr:*const SockAddr,len:SockLen),(fd,addr,len,0,0,0);
+    accept = point 43,c_int,(fd:c_int,addr:*mut SockAddr,len:*mut SockLen),(fd,addr,len,0,0,0);
+    getsockname = raw 51,c_int,(fd:c_int,addr:*mut SockAddr,len:*mut SockLen),(fd,addr,len,0,0,0);
+    getpeername = raw 52,c_int,(fd:c_int,addr:*mut SockAddr,len:*mut SockLen),(fd,addr,len,0,0,0);
+    setsockopt = raw 54,c_int,(fd:c_int,level:c_int,name:c_int,val:*const c_void,len:SockLen),(fd,level,name,val,len,0);
+    getsockopt = raw 55,c_int,(fd:c_int,level:c_int,name:c_int,val:*mut c_void,len:*mut SockLen),(fd,level,name,val,len,0);
+    sendto = point 44,isize,(fd:c_int,buf:*const c_void,len:usize,flags:c_int,addr:*const SockAddr,alen:SockLen),(fd,buf,len,flags,addr,alen);
+    recvfrom = point 45,isize,(fd:c_int,buf:*mut c_void,len:usize,flags:c_int,addr:*mut SockAddr,alen:*mut SockLen),(fd,buf,len,flags,addr,alen);
+    send = point 44,isize,(fd:c_int,buf:*const c_void,len:usize,flags:c_int),(fd,buf,len,flags,0,0);
+    recv = point 45,isize,(fd:c_int,buf:*mut c_void,len:usize,flags:c_int),(fd,buf,len,flags,0,0);
 }
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn listen(fd: c_int, backlog: c_int) -> c_int {

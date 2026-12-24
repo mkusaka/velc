@@ -128,12 +128,42 @@ fn sys5(nr: usize, a: usize, b: usize, c: usize, d: usize, e: usize) -> usize {
     let r;
     // The kernel can access caller buffers. Do not mark as pure or nomem.
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall", inlateout("rax") nr => r, in("rdi") a, in("rsi") b, in("rdx") c,
-            in("r10") d, in("r8") e, lateout("rcx") _, lateout("r11") _, options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(nr), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), crate::arch::Word::word(e), 0) as _; }
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall", inlateout("rax") nr => r, in("rdi") a, in("rsi") b, in("rdx") c,
+            in("r10") d, in("r8") e, lateout("rcx") _, lateout("r11") _, options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            r = crate::arch::syscall(
+                crate::arch::Word::word(nr),
+                crate::arch::Word::word(a),
+                crate::arch::Word::word(b),
+                crate::arch::Word::word(c),
+                crate::arch::Word::word(d),
+                crate::arch::Word::word(e),
+                0,
+            ) as _;
+        }
     }
     r
 }
 
+unsafe extern "C" {
+    fn __velc_syscall_cp(
+        op: usize,
+        a: usize,
+        b: usize,
+        c: usize,
+        d: usize,
+        e: usize,
+        f: usize,
+    ) -> usize;
+}
+/// The same operation as a cancellation point.
+#[inline(always)]
+fn point(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
+    // SAFETY: the caller of the public entry owns every buffer named here.
+    unsafe { __velc_syscall_cp(n, a, b, c, d, e, f) }
+}
 #[inline(always)]
 fn sys4(nr: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
     sys5(nr, a, b, c, d, 0)
@@ -581,13 +611,15 @@ pub unsafe extern "C" fn clock_getres(clock: c_int, out: *mut Timespec) -> c_int
 fn raw_sleep(clock: c_int, flags: c_int, req: *const Timespec, rem: *mut Timespec) -> usize {
     match checks::sleep_route(clock, flags) {
         SleepRoute::Reject => raw_error(checks::EINVAL),
-        SleepRoute::Nanosleep => sys4(35, req as usize, rem as usize, 0, 0),
-        SleepRoute::ClockNanosleep => sys4(
+        SleepRoute::Nanosleep => point(35, req as usize, rem as usize, 0, 0, 0, 0),
+        SleepRoute::ClockNanosleep => point(
             230,
             clock as usize,
             flags as usize,
             req as usize,
             rem as usize,
+            0,
+            0,
         ),
     }
 }

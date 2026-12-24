@@ -75,14 +75,43 @@ pub(crate) unsafe fn syscall(
     e: usize,
     f: usize,
 ) -> usize {
-    let number = native(op);
     // SAFETY: the caller supplies arguments valid for this operation.
     unsafe {
-        if number != usize::MAX {
-            native_syscall(number, a, b, c, d, e, f)
-        } else {
-            legacy(op, a, b, c, d, e)
-        }
+        syscall_through(
+            |n, a, b, c, d, e, f| native_syscall(n, a, b, c, d, e, f),
+            op,
+            a,
+            b,
+            c,
+            d,
+            e,
+            f,
+        )
+    }
+}
+
+/// Translate `op` and hand the native number and arguments to `run`.
+///
+/// # Safety
+/// The arguments must satisfy the memory contract of the selected operation,
+/// and `run` must issue exactly the syscall it is given.
+#[allow(clippy::too_many_arguments)]
+#[inline(always)]
+pub(crate) unsafe fn syscall_through(
+    run: impl Fn(usize, usize, usize, usize, usize, usize, usize) -> usize,
+    op: usize,
+    a: usize,
+    b: usize,
+    c: usize,
+    d: usize,
+    e: usize,
+    f: usize,
+) -> usize {
+    let number = native(op);
+    if number != usize::MAX {
+        run(number, a, b, c, d, e, f)
+    } else {
+        legacy(run, op, a, b, c, d, e)
     }
 }
 
@@ -93,10 +122,17 @@ struct Timespec {
 }
 
 #[inline(always)]
-unsafe fn legacy(op: usize, a: usize, b: usize, c: usize, d: usize, e: usize) -> usize {
-    // SAFETY: the translated calls keep the caller's pointers and sizes; the
+fn legacy(
+    run: impl Fn(usize, usize, usize, usize, usize, usize, usize) -> usize,
+    op: usize,
+    a: usize,
+    b: usize,
+    c: usize,
+    d: usize,
+    e: usize,
+) -> usize {
+    // The translated calls keep the caller's pointers and sizes; the
     // temporary structures outlive the call that reads them.
-    let run = |n, a, b, c, d, e, f| unsafe { native_syscall(n, a, b, c, d, e, f) };
     match op {
         2 => run(56, AT_FDCWD, a, b, c, 0, 0), // open -> openat
         4 => run(79, AT_FDCWD, a, b, 0, 0, 0), // stat -> newfstatat
@@ -113,6 +149,23 @@ unsafe fn legacy(op: usize, a: usize, b: usize, c: usize, d: usize, e: usize) ->
         }
         21 => run(48, AT_FDCWD, a, b, 0, 0, 0), // access -> faccessat
         22 => run(59, a, 0, 0, 0, 0, 0),        // pipe -> pipe2
+        23 => {
+            // select -> pselect6, which takes nanoseconds and keeps the mask.
+            let limit;
+            let limit = if e == 0 {
+                0
+            } else {
+                // SAFETY: a nonzero operand is the caller's readable timeval.
+                let [sec, usec] =
+                    unsafe { core::ptr::with_exposed_provenance::<[i64; 2]>(e).read() };
+                limit = Timespec {
+                    sec,
+                    nsec: usec * 1000,
+                };
+                (&raw const limit).word()
+            };
+            run(72, a, b, c, d, limit, 0)
+        }
         33 => {
             // dup2 -> dup3, which rejects equal descriptors.
             if a as i32 == b as i32 {
@@ -147,9 +200,6 @@ unsafe fn legacy(op: usize, a: usize, b: usize, c: usize, d: usize, e: usize) ->
         253 => run(26, 0, 0, 0, 0, 0, 0),            // inotify_init -> init1
         282 => run(74, a, b, c, 0, 0, 0),            // signalfd -> signalfd4
         284 => run(19, a, 0, 0, 0, 0, 0),            // eventfd -> eventfd2
-        _ => {
-            let _ = e;
-            0usize.wrapping_sub(ENOSYS)
-        }
+        _ => 0usize.wrapping_sub(ENOSYS),
     }
 }

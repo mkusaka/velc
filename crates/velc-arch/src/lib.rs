@@ -14,7 +14,7 @@ mod syscall;
 mod valist;
 
 #[allow(unused_imports)] // Each component uses its own subset.
-pub(crate) use syscall::{Word, native_syscall, syscall};
+pub(crate) use syscall::{Word, native_syscall, syscall, syscall_through};
 #[allow(unused_imports)]
 pub(crate) use valist::VaList;
 

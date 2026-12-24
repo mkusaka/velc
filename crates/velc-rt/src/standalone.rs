@@ -11,7 +11,6 @@ mod startup_checks;
 #[cfg(target_arch = "aarch64")]
 mod tls_above;
 
-
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]
 mod arch;

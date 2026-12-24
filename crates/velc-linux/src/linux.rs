@@ -7,15 +7,43 @@ use core::ptr;
 unsafe extern "C" {
     fn __errno_location() -> *mut c_int;
     fn __getauxval(tag: usize) -> usize;
+    fn __velc_syscall_cp(
+        op: usize,
+        a: usize,
+        b: usize,
+        c: usize,
+        d: usize,
+        e: usize,
+        f: usize,
+    ) -> usize;
+}
+/// The same operation as a cancellation point.
+#[inline(always)]
+fn point(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
+    // SAFETY: the caller of the public entry owns every buffer named here.
+    unsafe { __velc_syscall_cp(n, a, b, c, d, e, f) }
 }
 
 #[inline(always)]
 pub(crate) fn raw(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
     let r;
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall", inlateout("rax") n => r, in("rdi") a, in("rsi") b, in("rdx") c,
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall", inlateout("rax") n => r, in("rdi") a, in("rsi") b, in("rdx") c,
              in("r10") d, in("r8") e, in("r9") f, lateout("rcx") _, lateout("r11") _,
-             options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(n), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), crate::arch::Word::word(e), crate::arch::Word::word(f)) as _; }
+             options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            r = crate::arch::syscall(
+                crate::arch::Word::word(n),
+                crate::arch::Word::word(a),
+                crate::arch::Word::word(b),
+                crate::arch::Word::word(c),
+                crate::arch::Word::word(d),
+                crate::arch::Word::word(e),
+                crate::arch::Word::word(f),
+            ) as _;
+        }
     }
     r
 }
@@ -122,12 +150,12 @@ const _: () = assert!(core::mem::offset_of!(PollFd, revents) == 6);
 /// fds points to n readable/writable pollfd records or is null if n is zero.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn poll(fds: *mut PollFd, n: usize, timeout: c_int) -> c_int {
-    ret(call(7, fds as usize, n, timeout as usize)) as c_int
+    ret(point(7, fds as usize, n, timeout as usize, 0, 0, 0)) as c_int
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn pause() -> c_int {
-    ret(call(34, 0, 0, 0)) as c_int
+    ret(point(34, 0, 0, 0, 0, 0, 0)) as c_int
 }
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn gettid() -> c_int {
@@ -155,6 +183,7 @@ pub extern "C" fn personality(persona: usize) -> c_int {
     ret(call(n, persona, 0, 0)) as c_int
 }
 
+const F_SETLKW: i32 = 7;
 const F_GETOWN: i32 = 9;
 const F_GETOWN_EX: i32 = 16;
 const F_DUPFD: usize = 0;
@@ -207,6 +236,10 @@ extern "C" fn __velc_fcntl(fd: c_int, cmd: c_int, arg: usize) -> c_int {
             let _ = call(72, r, F_SETFD, FD_CLOEXEC);
         }
         return ret(r) as c_int;
+    }
+    // Only waiting for a record lock is a cancellation point.
+    if cmd == F_SETLKW {
+        return ret(point(72, d, cmd as usize, arg, 0, 0, 0)) as c_int;
     }
     ret(call(72, d, cmd as usize, arg)) as c_int
 }

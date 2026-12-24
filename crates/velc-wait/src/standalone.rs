@@ -63,10 +63,20 @@ const _: () = assert!(
 
 unsafe extern "C" {
     fn __pthread_testcancel();
+    fn __pthread_setcancelstate(state: i32, old: *mut i32) -> i32;
+    fn __velc_syscall_cp(
+        op: usize,
+        a: usize,
+        b: usize,
+        c: usize,
+        d: usize,
+        e: usize,
+        f: usize,
+    ) -> usize;
 }
 
 global_asm!(
-    ".hidden __pthread_testcancel",
+    ".hidden __pthread_testcancel, __pthread_setcancelstate",
     ".hidden __pthread_mutex_lock",
     ".weak pthread_mutex_lock",
     ".set pthread_mutex_lock,__pthread_mutex_lock",
@@ -87,13 +97,13 @@ global_asm!(
 verus! {
 #[inline(always)]
 fn mutex_kind(a:u32)->(v:i32)
- ensures v==if (a & !140u32)<=2 && (a&12u32)!=12u32 {0i32}else if a&12!=0 {95i32}else{22i32}
-{if (a & !140u32)<=2 && (a&12u32)!=12u32 {0}else if a&12!=0 {95}else{22}}
+ ensures v==if (a & !140u32)<=2 {0i32}else if a&12!=0 {95i32}else{22i32}
+{if (a & !140u32)<=2 {0}else if a&12!=0 {95}else{22}}
 #[inline(always)]
 fn mutex_type(a:u32)->(r:(u32,bool))
- requires (a & !140u32)<=2 && (a&12u32)!=12u32
+ requires (a & !140u32)<=2
  ensures r.0==a&3u32,r.0<=2,r.1==(a&128u32!=0)
-{assert(a&3u32<=2u32) by(bit_vector) requires (a & !140u32)<=2 && (a&12u32)!=12u32;(a&3,a&128!=0)}
+{assert(a&3u32<=2u32) by(bit_vector) requires (a & !140u32)<=2;(a&3,a&128!=0)}
 #[inline(always)]
 fn condition_kind(a:u32)->(v:i32)
  ensures v==if (a&0x7fffffffu32)<=1 {0i32}else{95i32}
@@ -220,8 +230,21 @@ fn condition_result(signaled:bool,wait:i32,reacquire:i32)->(r:i32)
 fn raw(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
     let out;
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall", inlateout("rax")n=>out,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,
- in("r8")e,in("r9")f,lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { out = crate::arch::syscall(crate::arch::Word::word(n), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), crate::arch::Word::word(e), crate::arch::Word::word(f)) as _; }
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall", inlateout("rax")n=>out,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,
+ in("r8")e,in("r9")f,lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            out = crate::arch::syscall(
+                crate::arch::Word::word(n),
+                crate::arch::Word::word(a),
+                crate::arch::Word::word(b),
+                crate::arch::Word::word(c),
+                crate::arch::Word::word(d),
+                crate::arch::Word::word(e),
+                crate::arch::Word::word(f),
+            ) as _;
+        }
     }
     out
 }
@@ -238,7 +261,15 @@ fn tid() -> u32 {
     // and the fork child refreshes its own slot. Use a real syscall in the
     // late-exit/invalid-slot case, never another thread's cached identity.
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("mov {0:e}, fs:[48]",out(reg)cached,options(nostack,readonly,preserves_flags)); #[cfg(target_arch = "aarch64")] { cached = crate::arch::thread_record().add(48).cast::<u32>().read_volatile() as _; }
+        #[cfg(target_arch = "x86_64")]
+        asm!("mov {0:e}, fs:[48]",out(reg)cached,options(nostack,readonly,preserves_flags));
+        #[cfg(target_arch = "aarch64")]
+        {
+            cached = crate::arch::thread_record()
+                .add(48)
+                .cast::<u32>()
+                .read_volatile() as _;
+        }
     }
     if let Some(me) = local_owner(cached) {
         me
@@ -247,6 +278,23 @@ fn tid() -> u32 {
     }
 }
 fn wait_word(a: &AtomicU32, val: u32, ts: *const Timespec, clock: u32, shared: bool) -> i32 {
+    wait_with(raw, a, val, ts, clock, shared)
+}
+/// The same wait as a cancellation point.
+fn wait_point(a: &AtomicU32, val: u32, ts: *const Timespec, clock: u32, shared: bool) -> i32 {
+    // SAFETY: a futex wait on a live word with an optional live deadline.
+    let point = |n, a, b, c, d, e, f| unsafe { __velc_syscall_cp(n, a, b, c, d, e, f) };
+    wait_with(point, a, val, ts, clock, shared)
+}
+#[inline(always)]
+fn wait_with(
+    run: impl Fn(usize, usize, usize, usize, usize, usize, usize) -> usize,
+    a: &AtomicU32,
+    val: u32,
+    ts: *const Timespec,
+    clock: u32,
+    shared: bool,
+) -> i32 {
     if !ts.is_null() {
         let t = unsafe { &*ts };
         let e = timespec_error(t.sec, t.ns);
@@ -254,7 +302,7 @@ fn wait_word(a: &AtomicU32, val: u32, ts: *const Timespec, clock: u32, shared: b
             return e;
         }
     }
-    futex_error(raw(
+    futex_error(run(
         202,
         a.as_ptr() as usize,
         futex_op(futex_wait_op(!ts.is_null(), clock), shared),
@@ -329,6 +377,9 @@ fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec) -> i32 {
     if status != 0 {
         return status;
     }
+    if kind & 12 == 12 {
+        return robust::lock_inheriting(m, try_only, ts);
+    }
     if kind & 8 != 0 {
         return pi::lock(m, try_only, ts);
     }
@@ -384,6 +435,9 @@ fn mutex_unlock(m: &Mutex) -> i32 {
     let status = mutex_kind(kind);
     if status != 0 {
         return status;
+    }
+    if kind & 12 == 12 {
+        return robust::unlock_inheriting(m);
     }
     if kind & 8 != 0 {
         return pi::unlock(m);
@@ -573,13 +627,15 @@ fn shared_cond_wait(c: &Cond, m: &Mutex, ts: *const Timespec) -> i32 {
     let mut e = 0;
     if unlock == 0 {
         while c.seq.load(SeqCst) == seq {
-            let r = wait_word(&c.seq, seq, ts, c.clock, true);
+            let r = wait_point(&c.seq, seq, ts, c.clock, true);
             if !wait_retry(r) {
                 e = r;
                 break;
             }
         }
     }
+    // A signal that may already have been consumed suppresses cancellation.
+    let consumed = e == 125 && c.seq.load(SeqCst) != seq;
     let addr = c.waiters.as_ptr().addr();
     let old = c.waiters.fetch_sub(1, SeqCst);
     // The last leaver must not access the condition after publication.
@@ -589,7 +645,7 @@ fn shared_cond_wait(c: &Cond, m: &Mutex, ts: *const Timespec) -> i32 {
     if unlock != 0 {
         return unlock;
     }
-    condition_result(false, e, mutex_lock(m, false, ptr::null()))
+    condition_result(consumed, e, mutex_lock(m, false, ptr::null()))
 }
 #[unsafe(no_mangle)]
 /// # Safety
@@ -618,9 +674,30 @@ pub unsafe extern "C" fn __pthread_cond_timedwait(
     // On cancellation the caller still owns its mutex. No stack waiter has
     // been published, so cleanup callbacks can unlock without unlinking.
     unsafe { __pthread_testcancel() };
-    if c.shared != 0 {
-        return shared_cond_wait(c, m, ts);
+    // While masked, a request ends the wait with ECANCELED. The mutex is then
+    // reacquired and the waiter withdrawn before the thread may go away.
+    let mut mode = 0;
+    unsafe {
+        __pthread_setcancelstate(2, &raw mut mode);
+        if mode == 1 {
+            __pthread_setcancelstate(1, ptr::null_mut());
+        }
     }
+    let e = if c.shared != 0 {
+        shared_cond_wait(c, m, ts)
+    } else {
+        private_cond_wait(c, m, ts)
+    };
+    unsafe {
+        __pthread_setcancelstate(mode, ptr::null_mut());
+        if e == 125 {
+            __pthread_testcancel();
+            __pthread_setcancelstate(1, ptr::null_mut());
+        }
+    }
+    e
+}
+fn private_cond_wait(c: &Cond, m: &Mutex, ts: *const Timespec) -> i32 {
     let mut w = Waiter {
         ready: AtomicU32::new(0),
         prev: ptr::null_mut(),
@@ -634,7 +711,7 @@ pub unsafe extern "C" fn __pthread_cond_timedwait(
     let mut r = e;
     if e == 0 {
         while w.ready.load(Acquire) == 0 {
-            r = wait_word(&w.ready, 0, ts, c.clock, false);
+            r = wait_point(&w.ready, 0, ts, c.clock, false);
             if !wait_retry(r) {
                 break;
             }
@@ -661,7 +738,6 @@ mod c11;
 mod robust;
 
 mod pi;
-
 
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]

@@ -7,6 +7,15 @@ use vstd::prelude::*;
 
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
+    fn __velc_syscall_cp(
+        op: usize,
+        a: usize,
+        b: usize,
+        c: usize,
+        d: usize,
+        e: usize,
+        f: usize,
+    ) -> usize;
     fn read(fd: i32, p: *mut c_void, n: usize) -> isize;
     fn write(fd: i32, p: *const c_void, n: usize) -> isize;
 }
@@ -67,13 +76,33 @@ fn publish(r: usize) -> i32 {
     };
     v
 }
+/// The same operation as a cancellation point.
+#[inline(always)]
+fn point(n: usize, args: [usize; 6]) -> usize {
+    let [a, b, c, d, e, f] = args;
+    // SAFETY: the caller of the public entry owns every buffer named here.
+    unsafe { __velc_syscall_cp(n, a, b, c, d, e, f) }
+}
 #[inline(always)]
 fn syscall(n: usize, args: [usize; 6]) -> usize {
     let ret;
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")n=>ret,in("rdi")args[0],in("rsi")args[1],
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall",inlateout("rax")n=>ret,in("rdi")args[0],in("rsi")args[1],
         in("rdx")args[2],in("r10")args[3],in("r8")args[4],in("r9")args[5],
-        lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { ret = crate::arch::syscall(crate::arch::Word::word(n), crate::arch::Word::word(args[0]), crate::arch::Word::word(args[1]), crate::arch::Word::word(args[2]), crate::arch::Word::word(args[3]), crate::arch::Word::word(args[4]), crate::arch::Word::word(args[5])) as _; }
+        lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            ret = crate::arch::syscall(
+                crate::arch::Word::word(n),
+                crate::arch::Word::word(args[0]),
+                crate::arch::Word::word(args[1]),
+                crate::arch::Word::word(args[2]),
+                crate::arch::Word::word(args[3]),
+                crate::arch::Word::word(args[4]),
+                crate::arch::Word::word(args[5]),
+            ) as _;
+        }
     }
     ret
 }
@@ -121,11 +150,11 @@ pub unsafe extern "C" fn epoll_pwait(
         mask as usize,
         8,
     ];
-    let mut r = syscall(281, args);
+    let mut r = point(281, args);
     if legacy(r, mask.is_null()) {
         args[4] = 0;
         args[5] = 0;
-        r = syscall(232, args);
+        r = point(232, args);
     }
     publish(r)
 }

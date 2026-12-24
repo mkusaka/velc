@@ -10,6 +10,15 @@ use core::{
 use vstd::prelude::*;
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
+    fn __velc_syscall_cp(
+        op: usize,
+        a: usize,
+        b: usize,
+        c: usize,
+        d: usize,
+        e: usize,
+        f: usize,
+    ) -> usize;
     fn __velc_after_fork();
     fn __velc_syslog_fork_gate(before: bool);
     fn __velc_alloc_fork_gate(before: bool);
@@ -18,6 +27,12 @@ unsafe extern "C" {
     fn __velc_random_fork_gate(before: bool);
     fn __velc_namedsem_fork_gate(before: bool);
     static mut __environ: *const *const c_char;
+}
+/// The same operation as a cancellation point.
+#[inline(always)]
+fn point(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
+    // SAFETY: the caller of the public entry owns every buffer named here.
+    unsafe { __velc_syscall_cp(n, a, b, c, d, e, f) }
 }
 // Keep fork-only applications independent of the stdio member.
 core::arch::global_asm!(
@@ -46,7 +61,20 @@ fn fork_result(raw:usize)->(r:(i32,i32))
 fn raw(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize) -> usize {
     let out;
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")n=>out,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,in("r8")e,lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { out = crate::arch::syscall(crate::arch::Word::word(n), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), crate::arch::Word::word(e), 0) as _; }
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall",inlateout("rax")n=>out,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,in("r8")e,lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            out = crate::arch::syscall(
+                crate::arch::Word::word(n),
+                crate::arch::Word::word(a),
+                crate::arch::Word::word(b),
+                crate::arch::Word::word(c),
+                crate::arch::Word::word(d),
+                crate::arch::Word::word(e),
+                0,
+            ) as _;
+        }
     }
     out
 }
@@ -139,12 +167,13 @@ pub unsafe extern "C" fn wait4(
     options: i32,
     usage: *mut c_void,
 ) -> i32 {
-    ret(raw(
+    ret(point(
         61,
         pid_arg(pid) as usize,
         status as usize,
         options as usize,
         usage as usize,
+        0,
         0,
     ))
 }
@@ -164,12 +193,13 @@ pub unsafe extern "C" fn wait(status: *mut i32) -> i32 {
 /// info supplies native kernel siginfo_t storage.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn waitid(kind: i32, id: u32, info: *mut c_void, options: i32) -> i32 {
-    ret(raw(
+    ret(point(
         247,
         kind as usize,
         id as usize,
         info as usize,
         options as usize,
+        0,
         0,
     ))
 }

@@ -43,6 +43,20 @@ unsafe extern "C" {
     fn posix_spawnattr_setflags(a: *mut Attr, flags: i16) -> i32;
     fn sigaction(sig: i32, new: *const SigAction, old: *mut SigAction) -> i32;
     fn sigprocmask(how: i32, set: *const Sigset, old: *mut Sigset) -> i32;
+    fn pthread_testcancel();
+    fn __velc_cancel_mode_metadata(request: i32, old: *mut i32) -> i32;
+}
+/// Runs `f` with the calling thread's cancellation mode replaced by `request`.
+fn with_mode<T>(request: i32, f: impl FnOnce() -> T) -> T {
+    let mut old = 0;
+    // SAFETY: the mode belongs to this thread; a disabled one is left alone.
+    unsafe {
+        __velc_cancel_mode_metadata(1, &raw mut old);
+        __velc_cancel_mode_metadata(if old == 1 { 1 } else { request }, ptr::null_mut());
+        let value = f();
+        __velc_cancel_mode_metadata(old, ptr::null_mut());
+        value
+    }
 }
 verus! {
 fn endpoints(reading:bool)->(r:(usize,i32))
@@ -208,14 +222,25 @@ pub unsafe extern "C" fn pclose(f: *mut c_void) -> i32 {
     }
     unsafe { fclose(f) };
     drop(registry);
-    wait(pid)
+    // Unlike system, this wait is not a cancellation point.
+    with_mode(1, || wait(pid))
 }
 static SYSTEM: Lock = Lock::new();
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn system(cmd: *const c_char) -> i32 {
+    unsafe { pthread_testcancel() };
     if cmd.is_null() {
         return 1;
     }
+    // While masked, a request ends the wait with ECANCELED, so the signal
+    // dispositions and the lock are restored before the thread goes away.
+    let status = with_mode(2, || run(cmd));
+    if status == -1 && unsafe { *__errno_location() } == 125 {
+        unsafe { pthread_testcancel() };
+    }
+    status
+}
+fn run(cmd: *const c_char) -> i32 {
     let _serial = SYSTEM.hold();
     let ignore = SigAction {
         handler: 1,

@@ -230,7 +230,12 @@ impl Decimal {
 
 // This large exact-coefficient workspace belongs to its own stack frame.
 #[inline(never)]
-pub(super) fn decimal80(sp: &Spec, out: &mut Out<'_>, sig: Significand, se: u16) -> Result<(), i32> {
+pub(super) fn decimal80(
+    sp: &Spec,
+    out: &mut Out<'_>,
+    sig: Significand,
+    se: u16,
+) -> Result<(), i32> {
     let raw = se & 0x7fff;
     let negative = se >> 15 != 0;
     let form = sp.conv.to_ascii_lowercase();

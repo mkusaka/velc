@@ -6,7 +6,22 @@ use core::ptr;
 
 unsafe extern "C" {
     fn __errno_location() -> *mut c_int;
+    fn __velc_syscall_cp(
+        op: usize,
+        a: usize,
+        b: usize,
+        c: usize,
+        d: usize,
+        e: usize,
+        f: usize,
+    ) -> usize;
     fn utimensat(fd: c_int, path: *const c_char, times: *const Timespec, flags: c_int) -> c_int;
+}
+/// The same operation as a cancellation point.
+#[inline(always)]
+fn point(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
+    // SAFETY: the caller of the public entry owns every buffer named here.
+    unsafe { __velc_syscall_cp(n, a, b, c, d, e, f) }
 }
 
 const _: () = assert!(size_of::<Timespec>() == 16 && align_of::<Timespec>() == 8);
@@ -17,8 +32,21 @@ const _: () = assert!(size_of::<Utimbuf>() == 16 && core::mem::offset_of!(Utimbu
 fn raw(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize) -> usize {
     let r;
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax") n=>r,in("rdi") a,in("rsi") b,in("rdx") c,
-            in("r10") d,in("r8") e,lateout("rcx") _,lateout("r11") _,options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(n), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), crate::arch::Word::word(e), 0) as _; }
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall",inlateout("rax") n=>r,in("rdi") a,in("rsi") b,in("rdx") c,
+            in("r10") d,in("r8") e,lateout("rcx") _,lateout("r11") _,options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            r = crate::arch::syscall(
+                crate::arch::Word::word(n),
+                crate::arch::Word::word(a),
+                crate::arch::Word::word(b),
+                crate::arch::Word::word(c),
+                crate::arch::Word::word(d),
+                crate::arch::Word::word(e),
+                0,
+            ) as _;
+        }
     }
     r
 }
@@ -102,9 +130,10 @@ pub unsafe extern "C" fn fchownat(
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn fdatasync(fd: c_int) -> c_int {
-    ret(raw(
+    ret(point(
         checks::flush_number(Writeback::Descriptor),
         fd as usize,
+        0,
         0,
         0,
         0,

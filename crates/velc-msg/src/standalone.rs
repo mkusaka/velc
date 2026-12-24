@@ -1,7 +1,5 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
-#[cfg(target_arch = "x86_64")]
-use core::arch::asm;
 use core::{ffi::c_void, ptr};
 use vstd::prelude::*;
 #[repr(C)]
@@ -31,6 +29,15 @@ const _: () = assert!(
 );
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
+    fn __velc_syscall_cp(
+        op: usize,
+        a: usize,
+        b: usize,
+        c: usize,
+        d: usize,
+        e: usize,
+        f: usize,
+    ) -> usize;
 }
 verus! {
 const CAP:usize=1056;
@@ -53,11 +60,10 @@ fn raw_error(r:usize)->(e:i32)
     ensures if r>=usize::MAX-4094 {1<=e<=4095 && r as int+e as int==usize::MAX as int+1}else{e==0},
 {if r>=usize::MAX-4094{(usize::MAX-r+1) as i32}else{0}}
 }
+/// Every operation of this component is a cancellation point.
 fn raw(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize) -> isize {
-    let r;
-    unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")n=>r,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,in("r8")e,lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(n), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), crate::arch::Word::word(e), 0) as _; }
-    }
+    // SAFETY: the public entries receive native message structures.
+    let r = unsafe { __velc_syscall_cp(n, a, b, c, d, e, 0) };
     let error = raw_error(r);
     if error == 0 { r as isize } else { errno(error) }
 }
@@ -155,7 +161,3 @@ pub unsafe extern "C" fn recvmmsg(
         timeout as usize,
     ) as i32
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

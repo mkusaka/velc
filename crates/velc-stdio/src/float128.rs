@@ -77,7 +77,11 @@ pub(super) fn render128_into(
             (false, false) => b"nan",
         });
     }
-    let leading = if sig == 0 { 0 } else { sig.leading_zeros() as i32 - 15 };
+    let leading = if sig == 0 {
+        0
+    } else {
+        sig.leading_zeros() as i32 - 15
+    };
     let exp = match (sig, raw) {
         (0, _) => 0,
         (_, 0) => -16382 - leading,
@@ -104,7 +108,11 @@ pub(super) fn render128_into(
         out.emit(b'.')?;
     }
     for i in 1..=p {
-        let digit = if i <= 28 { (digits >> (4 * (28 - i))) as u8 & 15 } else { 0 };
+        let digit = if i <= 28 {
+            (digits >> (4 * (28 - i))) as u8 & 15
+        } else {
+            0
+        };
         out.emit(hex_digit(digit, upper))?;
     }
     out.emit(if upper { b'P' } else { b'p' })?;

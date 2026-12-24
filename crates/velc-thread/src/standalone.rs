@@ -3,7 +3,7 @@
 //! Linux/x86_64 initial native-thread profile. Only valid live pthread_t
 //! handles may enter the public functions. A join or detach requires
 //! exclusive disposal rights; passing an already reaped object is not safe.
-//! Cancellation, priority-inheritance cleanup, C++ unwind and
+//! Priority-inheritance cleanup, C++ unwind and
 //! arbitrary concurrent use of other libc components are not implied.
 use core::arch::{asm, global_asm};
 use core::ffi::c_void;
@@ -125,6 +125,15 @@ unsafe extern "C" {
     fn pthread_attr_init(attr: *mut Attr) -> i32;
     static __velc_live_threads: AtomicU32;
     static __velc_xid_mode: AtomicU32;
+    fn __velc_syscall_cp(
+        op: usize,
+        a: usize,
+        b: usize,
+        c: usize,
+        d: usize,
+        e: usize,
+        f: usize,
+    ) -> usize;
     fn exit(status: i32) -> !;
     fn _Exit(status: i32) -> !;
 }
@@ -133,9 +142,22 @@ unsafe extern "C" {
 fn raw(sys: usize, args: [usize; 6]) -> usize {
     let result;
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall", inlateout("rax")sys=>result, in("rdi")args[0],in("rsi")args[1],
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall", inlateout("rax")sys=>result, in("rdi")args[0],in("rsi")args[1],
         in("rdx")args[2],in("r10")args[3],in("r8")args[4],in("r9")args[5],
-        lateout("rcx") _,lateout("r11") _,options(nostack)); #[cfg(target_arch = "aarch64")] { result = crate::arch::syscall(crate::arch::Word::word(sys), crate::arch::Word::word(args[0]), crate::arch::Word::word(args[1]), crate::arch::Word::word(args[2]), crate::arch::Word::word(args[3]), crate::arch::Word::word(args[4]), crate::arch::Word::word(args[5])) as _; }
+        lateout("rcx") _,lateout("r11") _,options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            result = crate::arch::syscall(
+                crate::arch::Word::word(sys),
+                crate::arch::Word::word(args[0]),
+                crate::arch::Word::word(args[1]),
+                crate::arch::Word::word(args[2]),
+                crate::arch::Word::word(args[3]),
+                crate::arch::Word::word(args[4]),
+                crate::arch::Word::word(args[5]),
+            ) as _;
+        }
     }
     result
 }
@@ -143,7 +165,12 @@ fn raw(sys: usize, args: [usize; 6]) -> usize {
 fn current() -> *mut Thread {
     let p;
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("mov {}, fs:[0]",out(reg)p,options(nostack,readonly,preserves_flags)); #[cfg(target_arch = "aarch64")] { p = crate::arch::thread_record().cast(); }
+        #[cfg(target_arch = "x86_64")]
+        asm!("mov {}, fs:[0]",out(reg)p,options(nostack,readonly,preserves_flags));
+        #[cfg(target_arch = "aarch64")]
+        {
+            p = crate::arch::thread_record().cast();
+        }
     }
     p
 }
@@ -159,7 +186,7 @@ fn restore(old: u64) {
     }
 }
 
-fn wait_kernel(live: &AtomicI32, deadline: *const Timespec) -> i32 {
+fn wait_kernel(live: &AtomicI32, deadline: *const Timespec, point: bool) -> i32 {
     while live.load(Ordering::Acquire) != 0 {
         let command = if deadline.is_null() {
             0
@@ -171,17 +198,13 @@ fn wait_kernel(live: &AtomicI32, deadline: *const Timespec) -> i32 {
             9 | 256 // WAIT_BITSET with a CLOCK_REALTIME absolute deadline
         };
         // Linux clear_child_tid wakes the shared futex key, not PRIVATE.
-        let e = error(raw(
-            202,
-            [
-                live.as_ptr().addr(),
-                command,
-                1,
-                deadline.addr(),
-                0,
-                0xffff_ffff,
-            ],
-        ));
+        let key = live.as_ptr().addr();
+        let e = error(if point {
+            // SAFETY: a futex wait on a live word with an optional deadline.
+            unsafe { __velc_syscall_cp(202, key, command, 1, deadline.addr(), 0, 0xffff_ffff) }
+        } else {
+            raw(202, [key, command, 1, deadline.addr(), 0, 0xffff_ffff])
+        });
         if !retry_wait(e) {
             return if live.load(Ordering::Acquire) == 0 {
                 0
@@ -303,7 +326,8 @@ unsafe fn create(
         (*p).entry = start;
         (*p).arg = arg.expose_provenance();
         (*p).c11 = i32::from(c11);
-        (*p).mask = mask;
+        // A creator that was itself being cancelled must not pass that on.
+        (*p).mask = mask & !(1 << 32);
         (*p).policy = attr.policy;
         (*p).priority = attr.priority;
         // Set a sticky process marker before clone. Competing identity
@@ -349,7 +373,7 @@ unsafe fn create(
             ));
             if status != 0 {
                 open_gate(p, false);
-                if wait_kernel(&(*p).alive, ptr::null()) != 0 {
+                if wait_kernel(&(*p).alive, ptr::null(), false) != 0 {
                     _Exit(127);
                 }
                 __velc_live_threads.fetch_sub(1, Ordering::AcqRel);
@@ -483,11 +507,24 @@ unsafe extern "C" fn __pthread_exit(result: *mut c_void) -> ! {
     }
 }
 
-unsafe fn finish(p: *mut Thread, out: *mut *mut c_void, limit: *const Timespec) -> i32 {
+unsafe fn finish(
+    p: *mut Thread,
+    out: *mut *mut c_void,
+    limit: *const Timespec,
+    point: bool,
+) -> i32 {
     unsafe {
-        let e = wait_kernel(&(*p).alive, limit);
+        let release_claim = || (*p).claimed.store(0, Ordering::Release);
+        let e = if point {
+            cancel_modes::masked(|| wait_kernel(&(*p).alive, limit, true), release_claim)
+        } else {
+            let e = wait_kernel(&(*p).alive, limit, false);
+            if e != 0 {
+                release_claim();
+            }
+            e
+        };
         if e != 0 {
-            (*p).claimed.store(0, Ordering::Release);
             return e;
         }
         if (*p).phase.load(Ordering::Acquire) != EXITED {
@@ -528,7 +565,7 @@ unsafe fn join(
         {
             return EINVAL;
         }
-        finish(p, out, limit)
+        finish(p, out, limit, true)
     }
 }
 #[unsafe(no_mangle)]
@@ -568,7 +605,7 @@ unsafe extern "C" fn __velc_detach(p: *mut Thread) -> i32 {
         // descriptor: no dereference of p is allowed in that branch.
         match detach_route(observed) {
             1 => 0,
-            2 => finish(p, ptr::null_mut(), ptr::null()),
+            2 => finish(p, ptr::null_mut(), ptr::null(), false),
             _ => EINVAL,
         }
     }
@@ -579,9 +616,15 @@ unsafe extern "C" fn pthread_kill(target: *mut Thread, signal: i32) -> i32 {
     if !signal_valid(signal) {
         return EINVAL;
     }
+    unsafe { send(target, signal as usize) }
+}
+
+/// # Safety
+/// The target is a live, joinable or running thread of this process.
+unsafe fn send(target: *mut Thread, signal: usize) -> i32 {
     if target == current() {
         let me = raw(186, [0; 6]);
-        return error(raw(200, [me, signal as usize, 0, 0, 0, 0]));
+        return error(raw(200, [me, signal, 0, 0, 0, 0]));
     }
     let mut prior = 0;
     let e = block(&raw mut prior);
@@ -594,7 +637,7 @@ unsafe extern "C" fn pthread_kill(target: *mut Thread, signal: i32) -> i32 {
         let code = if tid <= 0 {
             0
         } else {
-            error(raw(200, [tid as usize, signal as usize, 0, 0, 0, 0]))
+            error(raw(200, [tid as usize, signal, 0, 0, 0, 0]))
         };
         (*target).signal_lock.store(0, Ordering::Release);
         code
@@ -630,7 +673,9 @@ unsafe extern "C" fn thrd_join(t: *mut Thread, value: *mut i32) -> i32 {
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn thrd_sleep(request: *const Timespec, left: *mut Timespec) -> i32 {
-    match error(raw(35, [request.addr(), left.addr(), 0, 0, 0, 0])) {
+    // SAFETY: the caller supplies the native request and optional remainder.
+    let slept = unsafe { __velc_syscall_cp(35, request.addr(), left.addr(), 0, 0, 0, 0) };
+    match error(slept) {
         0 => 0,
         4 => -1,
         _ => -2,
@@ -695,7 +740,6 @@ unsafe extern "C" fn _pthread_cleanup_pop(node: *mut Cleanup, run: i32) {
         }
     }
 }
-
 
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]

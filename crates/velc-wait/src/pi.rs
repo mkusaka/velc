@@ -40,7 +40,7 @@ fn self_action(kind:u32,immediate:bool)->(r:u8)
 {if kind==1{0}else if immediate{1}else if kind==2{2}else{3}}
 }
 #[inline(always)]
-fn kernel(m: &Mutex, take: bool, shared: bool, ts: *const Timespec) -> i32 {
+pub(super) fn kernel(m: &Mutex, take: bool, shared: bool, ts: *const Timespec) -> i32 {
     futex_error(raw(
         202,
         m.held.as_ptr().addr(),
@@ -55,7 +55,7 @@ fn kernel(m: &Mutex, take: bool, shared: bool, ts: *const Timespec) -> i32 {
 // to relock itself. An unrelated futex, local to this thread, cannot wake
 // another program's waiter or alter kernel ownership of the PI word.
 #[inline(always)]
-fn wait_deadline(ts: *const Timespec) -> i32 {
+pub(super) fn wait_deadline(ts: *const Timespec) -> i32 {
     let never = AtomicU32::new(0);
     loop {
         let e = wait_word(&never, 0, ts, 0, false);

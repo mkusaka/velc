@@ -31,6 +31,16 @@ const _: () = assert!(
 
 unsafe extern "C" {
     fn pthread_testcancel();
+    fn pthread_setcancelstate(state: i32, old: *mut i32) -> i32;
+    fn __velc_syscall_cp(
+        op: usize,
+        a: usize,
+        b: usize,
+        c: usize,
+        d: usize,
+        e: usize,
+        f: usize,
+    ) -> usize;
     fn __errno_location() -> *mut i32;
 }
 
@@ -122,9 +132,22 @@ fn fail(e: i32) -> i32 {
 fn futex(p: *mut u32, op: usize, value: u32, time: *const Timespec) -> i32 {
     let out;
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")202usize=>out,in("rdi")p,in("rsi")op,
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall",inlateout("rax")202usize=>out,in("rdi")p,in("rsi")op,
         in("rdx")value as usize,in("r10")time,in("r8")0usize,in("r9")u32::MAX as usize,
-        lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { out = crate::arch::syscall(crate::arch::Word::word(202usize), crate::arch::Word::word(p), crate::arch::Word::word(op), crate::arch::Word::word(value as usize), crate::arch::Word::word(time), crate::arch::Word::word(0usize), crate::arch::Word::word(u32::MAX as usize)) as _; }
+        lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            out = crate::arch::syscall(
+                crate::arch::Word::word(202usize),
+                crate::arch::Word::word(p),
+                crate::arch::Word::word(op),
+                crate::arch::Word::word(value as usize),
+                crate::arch::Word::word(time),
+                crate::arch::Word::word(0usize),
+                crate::arch::Word::word(u32::MAX as usize),
+            ) as _;
+        }
     }
     error(out)
 }
@@ -135,6 +158,48 @@ fn futex_native(p: *mut u32, op: usize, value: u32, time: *const Timespec) -> i3
     } else {
         e
     }
+}
+/// The parked wait is a cancellation point. While masked it reports ECANCELED,
+/// so the waiter count can be dropped before the thread goes away.
+fn park(s: &Sem, time: *const Timespec) -> i32 {
+    let mut mode = 0;
+    // SAFETY: the calling thread's own mode and a live stack word.
+    unsafe {
+        pthread_setcancelstate(2, &raw mut mode);
+        if mode != 0 {
+            pthread_setcancelstate(mode, ptr::null_mut());
+        }
+    }
+    let wait = |op: usize| {
+        // SAFETY: a futex wait on the live semaphore word.
+        error(unsafe {
+            __velc_syscall_cp(
+                202,
+                s.value.as_ptr().addr(),
+                op,
+                park_marker() as usize,
+                time.addr(),
+                0,
+                u32::MAX as usize,
+            )
+        })
+    };
+    let op = wait_op(!time.is_null(), s.flag);
+    let mut e = wait(op);
+    if e == 38 && op & 128 != 0 {
+        e = wait(op & !128);
+    }
+    s.waiters.fetch_sub(1, SeqCst);
+    if mode == 0 {
+        // SAFETY: restores the mode replaced above.
+        unsafe {
+            pthread_setcancelstate(0, ptr::null_mut());
+            if e == 125 {
+                pthread_testcancel();
+            }
+        }
+    }
+    e
 }
 fn try_take(s: &Sem) -> bool {
     loop {
@@ -244,16 +309,11 @@ pub unsafe extern "C" fn sem_timedwait(p: *mut Sem, time: *const Timespec) -> i3
             deadline_error(t.sec, t.ns)
         };
         let e = if e == 0 {
-            futex_native(
-                s.value.as_ptr(),
-                wait_op(!time.is_null(), s.flag),
-                park_marker(),
-                time,
-            )
+            park(s, time)
         } else {
+            s.waiters.fetch_sub(1, SeqCst);
             e
         };
-        s.waiters.fetch_sub(1, SeqCst);
         if !retry(e) {
             return fail(e);
         }

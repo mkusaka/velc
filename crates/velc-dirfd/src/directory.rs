@@ -13,6 +13,7 @@ const OPEN_FLAGS: usize = 0xa4000;
 unsafe extern "C" {
     fn calloc(items: usize, count: usize) -> *mut c_void;
     fn free(p: *mut c_void);
+    #[cfg_attr(not(test), link_name = "__velc_close_plain")]
     fn close(fd: c_int) -> c_int;
     fn fstat(fd: c_int, output: *mut c_void) -> c_int;
     fn lseek(fd: c_int, offset: i64, whence: c_int) -> i64;

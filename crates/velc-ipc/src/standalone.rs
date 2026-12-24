@@ -18,6 +18,21 @@ struct Stat {
 unsafe extern "C" {
     fn stat(p: *const c_char, out: *mut Stat) -> i32;
     fn __errno_location() -> *mut i32;
+    fn __velc_syscall_cp(
+        op: usize,
+        a: usize,
+        b: usize,
+        c: usize,
+        d: usize,
+        e: usize,
+        f: usize,
+    ) -> usize;
+}
+/// The same operation as a cancellation point.
+#[inline(always)]
+fn point(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
+    // SAFETY: the caller of the public entry owns every buffer named here.
+    unsafe { __velc_syscall_cp(n, a, b, c, d, e, f) }
 }
 #[cfg(target_arch = "x86_64")]
 global_asm!(".globl semctl",".type semctl,@function","semctl:","jmp {f}",
@@ -63,8 +78,21 @@ fn key_bits(ino:u64,dev:u64,id:u32)->(r:u32)
 fn raw(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize) -> usize {
     let r;
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")n=>r,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,in("r8")e,
-  lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(n), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), crate::arch::Word::word(e), 0) as _; }
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall",inlateout("rax")n=>r,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,in("r8")e,
+  lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            r = crate::arch::syscall(
+                crate::arch::Word::word(n),
+                crate::arch::Word::word(a),
+                crate::arch::Word::word(b),
+                crate::arch::Word::word(c),
+                crate::arch::Word::word(d),
+                crate::arch::Word::word(e),
+                0,
+            ) as _;
+        }
     }
     r
 }
@@ -90,19 +118,20 @@ pub unsafe extern "C" fn msgctl(id: i32, c: i32, p: *mut c_void) -> i32 {
 /// # Safety
 /// Pointer denotes a native readable long type followed by n readable payload bytes.
 pub unsafe extern "C" fn msgsnd(id: i32, p: *const c_void, n: usize, fl: i32) -> i32 {
-    ret(raw(69, id as usize, p as usize, n, fl as usize, 0)) as i32
+    ret(point(69, id as usize, p as usize, n, fl as usize, 0, 0)) as i32
 }
 #[unsafe(no_mangle)]
 /// # Safety
 /// Pointer denotes writable space for a native long and up to n payload bytes.
 pub unsafe extern "C" fn msgrcv(id: i32, p: *mut c_void, n: usize, t: i64, fl: i32) -> isize {
-    ret(raw(
+    ret(point(
         70,
         id as usize,
         p as usize,
         n,
         message_type(t) as usize,
         fl as usize,
+        0,
     ))
 }
 #[unsafe(no_mangle)]

@@ -2,13 +2,19 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
-use core::{
-    arch::global_asm,
-    ffi::c_void,
-};
+use core::{arch::global_asm, ffi::c_void};
 use vstd::prelude::*;
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
+    fn __velc_syscall_cp(
+        op: usize,
+        a: usize,
+        b: usize,
+        c: usize,
+        d: usize,
+        e: usize,
+        f: usize,
+    ) -> usize;
 }
 global_asm!(
     ".hidden __madvise",
@@ -53,9 +59,11 @@ fn policy(w:u64,posix:bool)->(r:(i32,i32))
 #[inline]
 fn call(op: Op, start: usize, len: usize, x: u64, posix: bool) -> i32 {
     let mut r = number(op);
-    unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")r,in("rdi")start,in("rsi")len,in("rdx")x,
- lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(r), crate::arch::Word::word(start), crate::arch::Word::word(len), crate::arch::Word::word(x), 0, 0, 0) as _; }
+    if matches!(op, Op::Sync) {
+        // SAFETY: the caller authorizes the writeback of its own mapping.
+        r = unsafe { __velc_syscall_cp(r as usize, start, len, x as usize, 0, 0, 0) } as u64;
+    } else {
+        issue(&mut r, start, len, x);
     }
     let (v, e) = policy(r, posix);
     if e != 0 {
@@ -64,6 +72,26 @@ fn call(op: Op, start: usize, len: usize, x: u64, posix: bool) -> i32 {
         }
     }
     v
+}
+#[inline(always)]
+fn issue(r: &mut u64, start: usize, len: usize, x: u64) {
+    unsafe {
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall",inlateout("rax")*r,in("rdi")start,in("rsi")len,in("rdx")x,
+ lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            *r = crate::arch::syscall(
+                crate::arch::Word::word(*r),
+                crate::arch::Word::word(start),
+                crate::arch::Word::word(len),
+                crate::arch::Word::word(x),
+                0,
+                0,
+                0,
+            ) as _;
+        }
+    }
 }
 /// # Safety
 /// The caller owns the mapping and authorizes all effects of the advice.
@@ -139,9 +167,22 @@ pub unsafe extern "C" fn remap_file_pages(
     // Keep the existing three-register call path unchanged for other APIs.
     let mut r = number(Op::RemapFile);
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall", inlateout("rax") r, in("rdi") addr as usize,
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall", inlateout("rax") r, in("rdi") addr as usize,
              in("rsi") len, in("rdx") prot, in("r10") offset, in("r8") flags,
-             lateout("rcx") _, lateout("r11") _, options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(r), crate::arch::Word::word(addr as usize), crate::arch::Word::word(len), crate::arch::Word::word(prot), crate::arch::Word::word(offset), crate::arch::Word::word(flags), 0) as _; }
+             lateout("rcx") _, lateout("r11") _, options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            r = crate::arch::syscall(
+                crate::arch::Word::word(r),
+                crate::arch::Word::word(addr as usize),
+                crate::arch::Word::word(len),
+                crate::arch::Word::word(prot),
+                crate::arch::Word::word(offset),
+                crate::arch::Word::word(flags),
+                0,
+            ) as _;
+        }
     }
     let (v, e) = policy(r, false);
     if e != 0 {

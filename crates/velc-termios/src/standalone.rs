@@ -36,7 +36,22 @@ const _: () = assert!(
 );
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
+    fn __velc_syscall_cp(
+        op: usize,
+        a: usize,
+        b: usize,
+        c: usize,
+        d: usize,
+        e: usize,
+        f: usize,
+    ) -> usize;
     fn fork() -> i32;
+}
+/// The same operation as a cancellation point.
+#[inline(always)]
+fn point(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
+    // SAFETY: the caller of the public entry owns every buffer named here.
+    unsafe { __velc_syscall_cp(n, a, b, c, d, e, f) }
 }
 global_asm!(
     ".hidden __ptsname_r",
@@ -105,8 +120,21 @@ fn child_message(n:usize,msg:i32)->(e:i32)
 fn raw(n: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
     let r;
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")n=>r,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,
- lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(n), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), 0, 0) as _; }
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall",inlateout("rax")n=>r,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,
+ lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            r = crate::arch::syscall(
+                crate::arch::Word::word(n),
+                crate::arch::Word::word(a),
+                crate::arch::Word::word(b),
+                crate::arch::Word::word(c),
+                crate::arch::Word::word(d),
+                0,
+                0,
+            ) as _;
+        }
     }
     r
 }
@@ -199,7 +227,7 @@ pub extern "C" fn tcsendbreak(fd: i32, _duration: i32) -> i32 {
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn tcdrain(fd: i32) -> i32 {
-    ret(ioc(fd, 0x5409, 1))
+    ret(point(16, fd as usize, 0x5409, 1, 0, 0, 0))
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn tcflow(fd: i32, a: i32) -> i32 {

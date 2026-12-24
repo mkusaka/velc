@@ -31,9 +31,12 @@ unsafe extern "C" {
     fn __asctime_r(tm: *const Tm, buf: *mut c_char) -> *mut c_char;
     fn asctime(tm: *const Tm) -> *mut c_char;
     fn timegm(tm: *mut Tm) -> c_long;
+    #[cfg_attr(not(test), link_name = "__velc_open_plain")]
     fn open(name: *const c_char, flags: c_int, ...) -> c_int;
+    #[cfg_attr(not(test), link_name = "__velc_read_plain")]
     fn read(fd: c_int, buf: *mut c_void, n: usize) -> isize;
     fn fstat(fd: c_int, out: *mut u64) -> c_int;
+    #[cfg_attr(not(test), link_name = "__velc_close_plain")]
     fn close(fd: c_int) -> c_int;
 }
 

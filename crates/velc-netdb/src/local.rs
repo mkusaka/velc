@@ -4,8 +4,11 @@ use super::*;
 const HOSTS: &core::ffi::CStr = c"/etc/hosts";
 const SERVICES: &core::ffi::CStr = c"/etc/services";
 unsafe extern "C" {
+    #[cfg_attr(not(test), link_name = "__velc_open_plain")]
     fn open(path: *const c_char, flags: i32, ...) -> i32;
+    #[cfg_attr(not(test), link_name = "__velc_read_plain")]
     fn read(fd: i32, buf: *mut c_void, n: usize) -> isize;
+    #[cfg_attr(not(test), link_name = "__velc_close_plain")]
     fn close(fd: i32) -> i32;
     fn __errno_location() -> *mut i32;
 }

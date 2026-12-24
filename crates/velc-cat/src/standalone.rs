@@ -42,9 +42,12 @@ const _: () = assert!(size_of::<Stat>() == 144 && core::mem::offset_of!(Stat, le
 #[cfg(target_arch = "aarch64")]
 const _: () = assert!(size_of::<Stat>() == 128 && core::mem::offset_of!(Stat, len) == 48);
 unsafe extern "C" {
+    #[cfg_attr(not(test), link_name = "__velc_open_plain")]
     fn open(p: *const c_char, flags: i32, ...) -> i32;
+    #[cfg_attr(not(test), link_name = "__velc_close_plain")]
     fn close(fd: i32) -> i32;
     fn fstat(fd: i32, st: *mut Stat) -> i32;
+    #[cfg_attr(not(test), link_name = "__velc_read_plain")]
     fn read(fd: i32, buf: *mut c_void, n: usize) -> isize;
     fn mmap(a: *mut c_void, n: usize, prot: i32, flags: i32, fd: i32, offset: i64) -> *mut c_void;
     fn mprotect(a: *mut c_void, n: usize, prot: i32) -> i32;
