@@ -60,7 +60,8 @@ unsafe fn initial(stack:usize,interpreter:usize)->(r:Option<Startup>)
         let key=unsafe {address(block,next)};
         let value=unsafe {address(block,next+8)};
         if key==0 {return accept(&a,&seen,interpreter,argc);}
-        if key<ENTRIES {
+        // Unused entries have the key AT_IGNORE, any number of times.
+        if key<ENTRIES && key!=1 {
             if seen[key] {return None;}
             seen[key]=true;
             a[key]=value;
