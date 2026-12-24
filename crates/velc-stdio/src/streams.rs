@@ -11,7 +11,7 @@ use super::lines_math::{
 };
 use super::output_bounds::{O_APPEND, RD, WR, cstr_len, io_count, mode_scan, read_line};
 use super::seek_math::{logical_position, relative, reopen_status, seek_origin, tell_origin};
-use super::stream_lock::{Guard, Lock};
+use super::stream_lock::{Guard, Lock, alone};
 #[path = "cookie.rs"]
 mod cookie;
 #[path = "err.rs"]
@@ -236,6 +236,9 @@ impl File {
     pub(super) fn failed(&self) -> bool {
         self.has(F_ERR)
     }
+    pub(super) fn writes(&self) -> bool {
+        !self.wend.get().is_null()
+    }
     fn unread(&self) -> usize {
         self.rend.get().addr() - self.rpos.get().addr()
     }
@@ -269,11 +272,12 @@ impl File {
         // SAFETY: the read window lies in the live buffer and is initialized.
         unsafe { bytes(self.rpos.get(), self.unread()) }
     }
-    /// Move `n` bytes of the read window, which has that many, to `dst`.
+    /// Move `n` bytes of the read window, which has that many, to `dst`,
+    /// which is not in the buffer.
     unsafe fn take(&self, dst: *mut u8, n: usize) {
         if n != 0 {
             let from = self.rpos.get();
-            unsafe { ptr::copy(from, dst, n) };
+            unsafe { ptr::copy_nonoverlapping(from, dst, n) };
             self.rpos.set(from.wrapping_add(n));
         }
     }
@@ -316,6 +320,22 @@ pub(super) unsafe fn locked<'a>(p: *const c_void) -> (&'a File, Guard<'a>) {
     let f = unsafe { file(p) };
     (f, f.lock.hold())
 }
+/// Call the unlocked function with the stream locked. Without threads this is
+/// only the call, and nothing is saved for the other case.
+macro_rules! with_lock {
+    ($stream:ident, $raw:ident($($arg:ident: $type:ty),* $(,)?) -> $result:ty) => {{
+        #[inline(never)]
+        unsafe extern "C" fn shared($($arg: $type),*) -> $result {
+            let _locked = unsafe { locked($stream) };
+            unsafe { $raw($($arg),*) }
+        }
+        if alone() {
+            unsafe { $raw($($arg),*) }
+        } else {
+            unsafe { shared($($arg),*) }
+        }
+    }};
+}
 
 /// Start reading. False if the stream cannot give more bytes.
 fn to_read(f: &File) -> bool {
@@ -345,6 +365,7 @@ fn to_write(f: &File) -> bool {
     true
 }
 /// Read past the end of the window, which must be empty.
+#[inline(never)]
 fn underflow(f: &File) -> i32 {
     let mut c = 0;
     if to_read(f) && (f.backend.get().read)(f, &raw mut c, 1) == 1 {
@@ -353,6 +374,7 @@ fn underflow(f: &File) -> i32 {
         -1
     }
 }
+#[inline(never)]
 fn overflow(f: &File, c: u8) -> i32 {
     if f.wend.get().is_null() && !to_write(f) {
         return -1;
@@ -399,7 +421,21 @@ fn push_back(f: &File, text: &[u8]) -> bool {
     f.clear(F_EOF);
     true
 }
-pub(super) fn output(f: &File, mut p: *const u8, mut n: usize) -> usize {
+/// Write `n` bytes. Returns how many of them were taken.
+#[inline(always)]
+pub(super) fn output(f: &File, p: *const u8, n: usize) -> usize {
+    let at = f.wpos.get();
+    // Without a buffer, as before the first write, there is no room.
+    if n <= f.room() && n != 0 && f.line_byte.get() < 0 {
+        // SAFETY: the room was checked; C forbids data in the buffer.
+        unsafe { ptr::copy_nonoverlapping(p, at, n) };
+        f.wpos.set(at.wrapping_add(n));
+        return n;
+    }
+    output_any(f, p, n)
+}
+#[inline(never)]
+fn output_any(f: &File, mut p: *const u8, mut n: usize) -> usize {
     if f.wend.get().is_null() && !to_write(f) {
         return 0;
     }
@@ -423,7 +459,8 @@ pub(super) fn output(f: &File, mut p: *const u8, mut n: usize) -> usize {
         }
     }
     if n != 0 {
-        unsafe { ptr::copy(p, f.wpos.get(), n) };
+        // SAFETY: as in `output`.
+        unsafe { ptr::copy_nonoverlapping(p, f.wpos.get(), n) };
         f.wpos.set(f.wpos.get().wrapping_add(n));
     }
     lines + n
@@ -761,8 +798,15 @@ pub unsafe extern "C" fn getdelim(
     delim: i32,
     stream: *const c_void,
 ) -> isize {
-    let _locked = unsafe { locked(stream) };
-    unsafe { __velc_raw_getdelim(line, cap, delim, stream) }
+    with_lock!(
+        stream,
+        __velc_raw_getdelim(
+            line: *mut *mut u8,
+            cap: *mut usize,
+            delim: i32,
+            stream: *const c_void,
+        ) -> isize
+    )
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn getline(
@@ -774,6 +818,21 @@ pub unsafe extern "C" fn getline(
 }
 core::arch::global_asm!(".weak __getdelim", ".set __getdelim, getdelim");
 
+/// Whole items in the first `done` of `n = size * count` bytes.
+#[inline(always)]
+fn items(done: usize, n: usize, size: usize, count: usize) -> usize {
+    // Out of line, or the compiler computes the count with the division too.
+    if done == n && n != 0 {
+        count
+    } else {
+        partial(done, size)
+    }
+}
+#[cold]
+#[inline(never)]
+fn partial(done: usize, size: usize) -> usize {
+    done.checked_div(size).unwrap_or(0)
+}
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_raw_fwrite(
     p: *const c_void,
@@ -784,8 +843,7 @@ unsafe extern "C" fn __velc_raw_fwrite(
     let Some(n) = io_count(size, count) else {
         return fail(EOVERFLOW, 0);
     };
-    let written = output(unsafe { file(stream) }, p.cast(), n);
-    written.checked_div(size).unwrap_or(0)
+    items(output(unsafe { file(stream) }, p.cast(), n), n, size, count)
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fwrite(
@@ -794,8 +852,15 @@ pub unsafe extern "C" fn fwrite(
     count: usize,
     stream: *const c_void,
 ) -> usize {
-    let _locked = unsafe { locked(stream) };
-    unsafe { __velc_raw_fwrite(p, size, count, stream) }
+    with_lock!(
+        stream,
+        __velc_raw_fwrite(
+            p: *const c_void,
+            size: usize,
+            count: usize,
+            stream: *const c_void,
+        ) -> usize
+    )
 }
 
 #[unsafe(no_mangle)]
@@ -823,7 +888,7 @@ unsafe extern "C" fn __velc_raw_fread(
         }
         used += got;
     }
-    used.checked_div(size).unwrap_or(0)
+    items(used, n, size, count)
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fread(
@@ -832,8 +897,10 @@ pub unsafe extern "C" fn fread(
     count: usize,
     stream: *const c_void,
 ) -> usize {
-    let _locked = unsafe { locked(stream) };
-    unsafe { __velc_raw_fread(p, size, count, stream) }
+    with_lock!(
+        stream,
+        __velc_raw_fread(p: *mut c_void, size: usize, count: usize, stream: *const c_void) -> usize
+    )
 }
 
 #[unsafe(no_mangle)]
@@ -941,8 +1008,10 @@ unsafe extern "C" fn __velc_raw_fputs(s: *const u8, stream: *const c_void) -> c_
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fputs(s: *const u8, stream: *const c_void) -> c_int {
-    let _locked = unsafe { locked(stream) };
-    unsafe { __velc_raw_fputs(s, stream) }
+    with_lock!(
+        stream,
+        __velc_raw_fputs(s: *const u8, stream: *const c_void) -> c_int
+    )
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn puts(s: *const u8) -> c_int {
@@ -961,8 +1030,10 @@ unsafe extern "C" fn __velc_raw_fputc(c: c_int, stream: *const c_void) -> c_int 
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fputc(c: c_int, stream: *const c_void) -> c_int {
-    let (f, _guard) = unsafe { locked(stream) };
-    put_byte(f, c as u8)
+    with_lock!(
+        stream,
+        __velc_raw_fputc(c: c_int, stream: *const c_void) -> c_int
+    )
 }
 #[unsafe(no_mangle)]
 extern "C" fn __velc_raw_putchar(c: c_int) -> c_int {
@@ -970,14 +1041,16 @@ extern "C" fn __velc_raw_putchar(c: c_int) -> c_int {
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn putchar(c: c_int) -> c_int {
-    let _guard = OUTPUT.lock.hold();
-    put_byte(&OUTPUT, c as u8)
+    unsafe { fputc(c, ptr::from_ref(&OUTPUT).cast()) }
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_raw_putc(c: c_int, stream: *const c_void) -> c_int {
     unsafe { __velc_raw_fputc(c, stream) }
 }
+// A section of its own: the compiler would merge it with fputc, and a program
+// could no longer replace one without the other.
 #[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.putc")]
 pub unsafe extern "C" fn putc(c: c_int, stream: *const c_void) -> c_int {
     unsafe { fputc(c, stream) }
 }
@@ -988,8 +1061,7 @@ unsafe extern "C" fn __velc_raw_fgetc(stream: *const c_void) -> c_int {
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fgetc(stream: *const c_void) -> c_int {
-    let (f, _guard) = unsafe { locked(stream) };
-    get_byte(f)
+    with_lock!(stream, __velc_raw_fgetc(stream: *const c_void) -> c_int)
 }
 #[unsafe(no_mangle)]
 extern "C" fn __velc_raw_getchar() -> c_int {
@@ -997,14 +1069,15 @@ extern "C" fn __velc_raw_getchar() -> c_int {
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn getchar() -> c_int {
-    let _guard = INPUT.lock.hold();
-    get_byte(&INPUT)
+    unsafe { fgetc(ptr::from_ref(&INPUT).cast()) }
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_raw_getc(stream: *const c_void) -> c_int {
     unsafe { __velc_raw_fgetc(stream) }
 }
+// Apart from fgetc for the same reason as putc.
 #[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.getc")]
 pub unsafe extern "C" fn getc(stream: *const c_void) -> c_int {
     unsafe { fgetc(stream) }
 }
@@ -1028,8 +1101,10 @@ unsafe extern "C" fn __velc_raw_fgets(dst: *mut u8, cap: c_int, stream: *const c
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fgets(dst: *mut u8, cap: c_int, stream: *const c_void) -> *mut u8 {
-    let _locked = unsafe { locked(stream) };
-    unsafe { __velc_raw_fgets(dst, cap, stream) }
+    with_lock!(
+        stream,
+        __velc_raw_fgets(dst: *mut u8, cap: c_int, stream: *const c_void) -> *mut u8
+    )
 }
 /// # Safety
 /// Caller exclusively owns a valid destination of cap bytes and the FILE

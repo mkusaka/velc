@@ -386,37 +386,75 @@ impl<'a> Decimal<'a> {
     fn halve(&mut self, mut shift: u32, need: Need) -> Option<()> {
         // An empty range stays empty: everything is beyond the precision.
         while shift != 0 && self.a < self.z {
+            // Two divisions in one pass save half of the loads and stores.
+            let twice = shift >= 18;
             let step = shift.min(9);
-            let mut carry = 0;
-            // Pairs keep the compiler from using vectors, whose loads wait for
-            // the stores of the pass before and take four times as long.
-            let (pairs, last) = self.limbs.get_mut(self.a..self.z)?.as_chunks_mut();
-            for [high, low] in pairs {
-                (*high, carry) = halved_limb(*high, step, carry);
-                (*low, carry) = halved_limb(*low, step, carry);
-            }
-            for limb in last {
-                (*limb, carry) = halved_limb(*limb, step, carry);
+            let (mut carry, mut second) = (0, 0);
+            let used = self.limbs.get_mut(self.a..self.z)?;
+            if twice {
+                let (pairs, last) = used.as_chunks_mut();
+                for [high, low] in pairs {
+                    let (first, next);
+                    (first, carry) = halved_limb(*high, 9, carry);
+                    (next, carry) = halved_limb(*low, 9, carry);
+                    (*high, second) = halved_limb(first, 9, second);
+                    (*low, second) = halved_limb(next, 9, second);
+                }
+                for limb in last {
+                    let half;
+                    (half, carry) = halved_limb(*limb, 9, carry);
+                    (*limb, second) = halved_limb(half, 9, second);
+                }
+                // What the first division left goes through the second, too.
+                let half;
+                (half, second) = halved_limb(carry, 9, second);
+                self.push(half, second)?;
+                shift -= 18;
+            } else {
+                // Pairs keep the compiler from using vectors, whose loads wait
+                // for the stores of the pass before and take four times as long.
+                let (pairs, last) = used.as_chunks_mut();
+                for [high, low] in pairs {
+                    (*high, carry) = halved_limb(*high, step, carry);
+                    (*low, carry) = halved_limb(*low, step, carry);
+                }
+                for limb in last {
+                    (*limb, carry) = halved_limb(*limb, step, carry);
+                }
+                self.push(carry, 0)?;
+                shift -= step;
             }
             if *self.limbs.get(self.a)? == 0 {
                 self.a += 1;
             }
-            if carry != 0 {
-                if self.z == self.limbs.len() {
-                    for to in 0..self.z - self.a {
-                        *self.limbs.get_mut(to)? = *self.limbs.get(self.a + to)?;
-                    }
-                    self.r -= self.a as i32;
-                    self.z -= self.a;
-                    self.a = 0;
-                }
-                *self.limbs.get_mut(self.z)? = carry;
-                self.z += 1;
-            }
             let from = if need.fixed { self.r } else { self.a as i32 };
             self.z = self.z.min((from + need.limbs as i32) as usize);
-            shift -= step;
         }
+        Some(())
+    }
+    /// Append two limbs without the zeros at the end.
+    #[inline(always)]
+    fn push(&mut self, first: u32, second: u32) -> Option<()> {
+        let count = if second != 0 {
+            2
+        } else {
+            usize::from(first != 0)
+        };
+        if count > self.limbs.len() - self.z {
+            for to in 0..self.z - self.a {
+                *self.limbs.get_mut(to)? = *self.limbs.get(self.a + to)?;
+            }
+            self.r -= self.a as i32;
+            self.z -= self.a;
+            self.a = 0;
+        }
+        if count != 0 {
+            *self.limbs.get_mut(self.z)? = first;
+        }
+        if count == 2 {
+            *self.limbs.get_mut(self.z + 1)? = second;
+        }
+        self.z += count;
         Some(())
     }
     fn trim(&mut self) {

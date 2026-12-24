@@ -58,14 +58,15 @@ for group; do
         paired archive &
         suite driver bash $t/driver/check.sh "$work/sdk" ;;
     base)
-        paired gaps & paired timezone & paired locale & paired process & paired regex ;;
+        paired gaps & paired timezone & paired locale & paired process & paired regex & paired memstr ;;
     threads)
         suite threads python3 $t/threads/run.py --musl "$musl" --velc "$lib" --out "$work/threads"
         suite dynamic python3 $t/dynamic/run.py --musl "$musl" --velc "$lib" --out "$work/dynamic" ;;
     stdio)
         paired stdio
         paired scan
-        suite fmtfp python3 $t/fmtfp/run.py --musl "$musl" --velc "$work/sdk" --out "$log/fmtfp.json" ;;
+        suite fmtfp python3 $t/fmtfp/run.py --musl "$musl" --velc "$work/sdk" --out "$log/fmtfp.json"
+        suite strtonum python3 $t/strtonum/run.py --musl "$musl" --velc "$work/sdk" --out "$log/strtonum.json" ;;
     upstream) upstream static; upstream dynamic ;;
     math)
         suite quad env VERUS="$verus" sh $t/quad/run.sh "$musl" "$work/objs" "$work/quad" &

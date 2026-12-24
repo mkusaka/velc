@@ -198,7 +198,7 @@ units = {
     "signal": (27, {
         "": "supported_sig errno kernel_flags min_alt_stack userspace_flags stack_error mask_for_abort legacy_bit restart_edit mask_operation pause_word previous_hold",
     }),
-    "stdio": (298, {
+    "stdio": (302, {
         "fragments": "leading_group next_group zero_groups aligned_rest",
         "fmtmsg": "boundary word token merge parse route select severity_index failed status",
         "stdio::wide_scan": "width_digit set_contains disposition count_lane text_extent text_growth text_room text_low",
@@ -214,7 +214,7 @@ units = {
         "float_fmt": "round_up fp_slot round_hex hex_shift masked_flags signaling64 stack_alignment80 hex_discard80 rounded80 exponent80",
         "compat_cvt": "significant fixed_precision general_precision zero_start is_digit finite digit_pos parse leading",
         "float80_decimal": "seed_split seed_limb shifted_limb binary_split halved_limb kept_limbs round_place residue decimal_carry limb_text decimal_shift64 decimal_shift decimal_cut has_seed_tail decimal_notation",
-        "lines_math": "line_window delimiter_span whole_lines line_growth line_admits fresh_equal",
+        "lines_math": "line_window spread equal_bytes first_equal delimiter_span whole_lines line_growth line_admits fresh_equal",
         "seek_math": "seek_origin relative tell_origin logical_position reopen_status",
         "buffer_math": "pull push_down read_front read_split write_step buffer_plan byte_orientation choose_orientation",
         "print_owned": "reserve_count finish",
@@ -223,16 +223,16 @@ units = {
         "stdio::narrow_wide": "route project ascii_byte fits length can_read",
         "stdio::pos_printf": "digit_pos mask_slot complete kind_match exact_prefix register lane width_fits stores_count format_kind",
         "output_bounds": ("append nul_at decimal_step star_width width_padding int_padding "
-                          "signed_magnitude effective_precision render_digits decimal_scan cstr_len io_count mode_scan raw_mode_flags read_line"),
+                          "signed_magnitude effective_precision render_digits digits_in decimal_scan cstr_len io_count mode_scan raw_mode_flags read_line"),
     }),
     "posix": (40, {"posix": "normalize_stat", "vdso": "get same gnu_count version find",
         "checks": ("rename_plan same_directory raw_errno error_raw stat_route statx_legacy statx_device statx_mask sleep_route readlink_len readlink_result "
                    "micros nanos_from_micros normal_ns current_times valid_or_special subsecond remainder previous_alarm utc_result bounded_field materialize timex_route adjtime_plan adjtime_split"),
     }),
-    "wintparse": (28, {"scanner": "space decode prefix sign_bits scan", "":"space to_byte skip finish convert wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax"}),
-    "intparse": (38, {
-        "scanner": "space decode prefix sign_bits scan",
-        "": "a64_digit a64_glyph a64_split a64_join a64_used a64_encode convert simple strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
+    "wintparse": (30, {"scanner": "space decode digit_in leading prefix sign_bits scan", "":"space to_byte skip finish convert wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax"}),
+    "intparse": (41, {
+        "scanner": "space decode digit_in leading prefix sign_bits scan",
+        "": "report a64_digit a64_glyph a64_split a64_join a64_used a64_encode convert simple strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
     }),
 }
 trust = {

@@ -47,9 +47,11 @@ apart from a match.
 | `abi/dynsym.py`, `archive` | exported names, bindings and sizes; replaceable archive members |
 | `driver` | link modes and rejected options of `velc-cc` |
 | `gaps`, `locale`, `timezone`, `process`, `regex` | functions by area |
+| `memstr` | memory, string and conversion functions at every size, alignment and page end |
 | `threads`, `dynamic` | pthread fixtures; the dynamic linker on the same ELF files |
 | `stdio`, `scan` | random sequences of stream operations and of scanf calls |
 | `fmtfp` | printed floating-point numbers, with flags and errors |
+| `strtonum` | integers and floating-point numbers read from text, with end pointers, flags and errors |
 | `math`, `quad` | results and exception flags in every rounding mode |
 | `upstream` | libc-test `18e28496adee3d84fefdda6efcb9c5b8996a2398`, unmodified |
 | `project` | the programs under `tests/`, in three link modes |

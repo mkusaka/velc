@@ -9,7 +9,7 @@ use core::cmp::Ordering;
 use core::ops::{Add, Div, Mul, Neg, Sub};
 // Not every object that includes this module uses all of them.
 #[allow(unused_imports)]
-pub use exact::{DOWN, INEXACT, OVERFLOW, UNDERFLOW};
+pub use exact::{DOWN, INEXACT, NEAREST, OVERFLOW, UNDERFLOW, UP};
 use exact::{shift_jam, wide_mul};
 
 #[path = "exact.rs"]

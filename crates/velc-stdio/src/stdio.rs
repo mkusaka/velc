@@ -40,7 +40,15 @@ pub(super) struct Out<'a> {
     len: usize,
 }
 impl Out<'_> {
+    #[inline(always)]
     fn part(&mut self, p: *const u8, n: usize) -> Res {
+        // An empty piece can only start the writing of a stream.
+        if n == 0 && !matches!(self.target, Target::Stream(f) if !f.writes()) {
+            return Ok(());
+        }
+        self.piece(p, n)
+    }
+    fn piece(&mut self, p: *const u8, n: usize) -> Res {
         let cap = match self.target {
             Target::Buffer(_, cap) | Target::Wide(_, cap) => cap,
             _ => 0,
@@ -72,7 +80,11 @@ impl Out<'_> {
     pub(super) fn bytes(&mut self, s: &[u8]) -> Res {
         self.part(s.as_ptr(), s.len())
     }
+    #[inline(always)]
     pub(super) fn repeat(&mut self, b: u8, n: usize) -> Res {
+        if n == 0 { Ok(()) } else { self.fill(b, n) }
+    }
+    fn fill(&mut self, b: u8, n: usize) -> Res {
         let cap = match self.target {
             Target::Buffer(_, cap) | Target::Wide(_, cap) => cap,
             _ => 0,
@@ -483,6 +495,15 @@ fn format(out: &mut Out<'_>, fmt: *const u8, args: &mut VaList) -> Res {
         input.pop();
         let sp = Spec::read(&mut input, args)?;
         out.check()?;
+        if conversion(sp.conv, sp.len) == INTEGER && sp.len != super::format_grammar::BIG_L {
+            let signed = matches!(sp.conv, b'd' | b'i');
+            let v = match sp.len {
+                PLAIN | H | HH => args.int()? as u32 as u64,
+                _ => args.word()?,
+            };
+            sp.integer(out, narrow(sp.len, v, signed))?;
+            continue;
+        }
         if matches!(
             sp.conv,
             b'f' | b'F' | b'e' | b'E' | b'g' | b'G' | b'a' | b'A'
@@ -527,14 +548,6 @@ fn format(out: &mut Out<'_>, fmt: *const u8, args: &mut VaList) -> Res {
             continue;
         }
         match conversion(sp.conv, sp.len) {
-            INTEGER => {
-                let signed = matches!(sp.conv, b'd' | b'i');
-                let v = match sp.len {
-                    PLAIN | H | HH => args.int()? as u32 as u64,
-                    _ => args.word()?,
-                };
-                sp.integer(out, narrow(sp.len, v, signed))?;
-            }
             POINTER => sp.integer(out, args.pointer()?.expose_provenance() as u64)?,
             CHARACTER => {
                 let ch = args.int()? as u8;

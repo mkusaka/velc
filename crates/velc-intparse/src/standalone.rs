@@ -136,12 +136,19 @@ unsafe fn convert<const SIGNED:bool>(s: *const c_char,end: *mut *mut c_char,base
         unsafe { store_end(s,end,r.end,Ghost(view)) };
     }
     if r.err != 0 {
-        unsafe { store_errno(r.err) };
+        return unsafe { report(r.err,r.value) };
     }
     r.value
 }
-
+/// Out of line, so that a conversion without an error needs no stack frame.
+#[cold]
 #[inline(never)]
+unsafe fn report(err:i32,value:u64)->(r:u64) ensures r==value {
+    unsafe { store_errno(err) };
+    value
+}
+
+#[inline(always)]
 unsafe fn simple(s: *const c_char)->u64 {
     let Ghost(view) = unsafe { associate(s as *const u8) };
     unsafe { scanner::scan(s as *const u8,10,false,true,Ghost(view)) }.value

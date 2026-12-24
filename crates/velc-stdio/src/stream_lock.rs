@@ -1,7 +1,7 @@
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::marker::PhantomData;
-use core::sync::atomic::{AtomicU32, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use vstd::prelude::*;
 
 const WAITERS: u32 = 1 << 31;
@@ -34,6 +34,33 @@ fn wake_needed(word:u32)->(r:bool)
  ensures r==(word&0x8000_0000!=0),
 {word&0x8000_0000!=0}
 }
+unsafe extern "C" {
+    /// THREADED from the first creation of a thread on, except in a child of
+    /// fork. It is set before the thread starts.
+    static __velc_xid_mode: AtomicU32;
+}
+const THREADED: u32 = 2;
+/// A lock was used while there were threads. A child of fork inherits this, so
+/// that it respects locks which threads of its parent hold.
+static SHARED: AtomicBool = AtomicBool::new(false);
+#[inline(always)]
+fn threaded() -> bool {
+    // SAFETY: the runtime defines it. The creation of a thread orders the store
+    // before everything the thread does, so no stronger load is needed.
+    unsafe { __velc_xid_mode.load(Ordering::Relaxed) == THREADED }
+}
+/// No lock is needed, as in musl: no thread was ever created. A stream that
+/// flockfile locks before that is still owned when the first thread starts.
+#[inline(always)]
+pub(super) fn alone() -> bool {
+    !threaded() && !SHARED.load(Ordering::Relaxed)
+}
+#[inline(always)]
+fn note_threads() {
+    if !SHARED.load(Ordering::Relaxed) && threaded() {
+        SHARED.store(true, Ordering::Release);
+    }
+}
 pub(super) struct Lock {
     owner: AtomicU32,
     depth: AtomicU32,
@@ -55,6 +82,7 @@ impl Lock {
     }
     #[inline(always)]
     pub(super) fn try_manual(&self) -> bool {
+        note_threads();
         let id = tid();
         let previous = self.owner.load(Ordering::Relaxed);
         if owner_id(previous) == id {
@@ -73,6 +101,7 @@ impl Lock {
     }
     #[inline(always)]
     pub(super) fn manual(&self) {
+        note_threads();
         let id = tid();
         if !self.acquire(id) {
             while !self.increment() {
@@ -125,12 +154,17 @@ impl Lock {
     }
     #[inline(always)]
     pub(super) fn hold(&self) -> Guard<'_> {
-        let id = tid();
         Guard {
             lock: self,
-            acquired: self.acquire(id),
+            acquired: !alone() && self.enter(),
             thread_bound: PhantomData,
         }
+    }
+    #[inline(never)]
+    #[unsafe(export_name = "__velc_stream_enter")]
+    fn enter(&self) -> bool {
+        note_threads();
+        self.acquire(tid())
     }
     #[inline(always)]
     fn release_current(&self) {
@@ -143,6 +177,11 @@ impl Lock {
         if left == 0 && wake_needed(self.owner.swap(0, Ordering::Release)) {
             futex(&self.owner, 129, 1);
         }
+    }
+    #[inline(never)]
+    #[unsafe(export_name = "__velc_stream_leave")]
+    fn leave(&self) {
+        self.release_current();
     }
     /// Forget owners that exist only in the parent of a fork.
     pub(super) fn reset(&self) {
@@ -166,7 +205,7 @@ impl Drop for Guard<'_> {
     #[inline(always)]
     fn drop(&mut self) {
         if self.acquired {
-            self.lock.release_current();
+            self.lock.leave();
         }
     }
 }
@@ -228,5 +267,6 @@ fn futex(word: &AtomicU32, op: i32, value: u32) {
     }
 }
 core::arch::global_asm!(
-    ".hidden __velc_stream_release, __velc_stream_contended, __velc_stream_kernel_tid"
+    ".hidden __velc_stream_release, __velc_stream_contended, __velc_stream_kernel_tid",
+    ".hidden __velc_stream_enter, __velc_stream_leave, __velc_xid_mode"
 );

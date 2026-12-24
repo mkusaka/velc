@@ -15,6 +15,7 @@ import argparse
 import concurrent.futures as futures
 import json
 import pathlib
+import platform
 import re
 import shutil
 import subprocess
@@ -38,6 +39,11 @@ ROWS = [
     ("stdio", "lines_math.rs", "line_window", "room-i-1", "room-i"),
     ("stdio", "lines_math.rs", "line_admits", "room-i>1", "room-i>0"),
     ("stdio", "lines_math.rs", "delimiter_span", "(i+1,true)", "(i,true)"),
+    ("stdio", "lines_math.rs", "delimiter_span", "(i+k+1,true)", "(i+k,true)"),
+    ("stdio", "lines_math.rs", "equal_bytes", "\n    t\n}", "\n    t>>1\n}"),
+    ("stdio", "lines_math.rs", "first_equal", "(n/8) as usize", "(n/8+1) as usize"),
+    ("stdio", "output_bounds.rs", "io_count", "Some(size*count)\n    } else if", "Some(count)\n    } else if"),
+    ("stdio", "output_bounds.rs", "digits_in", "start==24 || v!=0", "v!=0"),
     ("stdio", "buffer_math.rs", "pull", "(used,at+used)", "(used,at)"),
     ("stdio", "buffer_math.rs", "push_down", "n<=at-floor", "n<=at"),
     ("stdio", "buffer_math.rs", "read_split", "Some((n,got-front))", "Some((n,got-front-1))"),
@@ -49,14 +55,10 @@ ROWS = [
     ("stdio", "wide_scan.rs", "set_contains", "||c==hi", ""),
     ("stdio", "wide_scan.rs", "text_extent", "Some(n*4)", "Some(n*2)"),
     ("stdio", "wide_scan.rs", "text_low", "used>cap-4", "used>=cap-4"),
-    ("quad", "exact.rs", "shift_jam", "m << (128 - n) != 0;", "m << (127 - n) != 0;"),
-    ("quad", "exact.rs", "wide_mul", "a1 * b1 + (mid >> 64) + (mid2 >> 64)", "a1 * b1 + (mid2 >> 64)"),
-    ("quad", "exact.rs", "round", "rest == half && kept & 1 != 0", "rest == half"),
-    ("quad", "exact.rs", "round", "bits < infinity {", "bits <= infinity {"),
-    ("quad", "exact.rs", "round", "let tiny = e < 1;", "let tiny = e < 0;"),
-    ("quad", "exact.rs", "round", "else if tiny { UNDERFLOW | INEXACT }", "else if tiny { INEXACT }"),
-    ("quad", "exact.rs", "divide", "quotient = 1;", "quotient = 0;"),
-    ("quad", "exact.rs", "divide", "digit = digit + 1;", "digit = digit + 2;"),
+    ("intparse", "scanner.rs", "digit_in", "as u64 + 10", "as u64"),
+    ("intparse", "scanner.rs", "digit_in", "base <= 10 || d < 10", "d < 100"),
+    ("intparse", "scanner.rs", "leading", "v = v * base + d;", "v = v * base;"),
+    ("intparse", "scanner.rs", "leading", "return (i,v,true)", "return (i,v,false)"),
     ("scan", "lib.rs", "admits", "count<width}", "count<=width}"),
     ("scan", "lib.rs", "width_digit", "x as usize}", "(x+1) as usize}"),
     ("scan", "lib.rs", "modifier", "(Size::Byte,2)", "(Size::Byte,1)"),
@@ -109,18 +111,67 @@ ROWS = [
     ("posix", "vdso.rs", "same", "image.size - at <= text.len()", "image.size - at < text.len()"),
     ("posix", "vdso.rs", "find", "offset != 0 || size > usize::MAX - base", "offset != 0"),
 ]
+# Code that only exists on AArch64. The unit core is crates/velc-ffi, and its
+# file names start with the crate of the module.
+MEM, STRING = "velc-mem/src/", "velc-string/src/"
+AARCH64_ROWS = [
+    ("core", MEM + "compare.rs", "compare_ends", "let p = c.n - w;", "let p = c.n - w + 1;"),
+    ("core", MEM + "compare.rs", "compare_ends", "return difference(c, p + i);", "return difference(c, i);"),
+    ("core", MEM + "compare.rs", "compare_short", "c.n >= 8 { return compare_ends(c, 8)",
+     "c.n >= 8 { return compare_ends(c, 4)"),
+    ("core", MEM + "compare.rs", "skip_absent/2", "p += 16;", "p += 32;"),
+    ("core", MEM + "compare.rs", "skip_absent/2", "if r < 16 { return p + r; }", ""),
+    ("core", MEM + "compare.rs", "skip_absent_back/2", "return i; }", "return i - 16; }"),
+    ("core", MEM + "transfer.rs", "small", "n <= 64 { pair(c, 0, n, 32)", "n <= 65 { pair(c, 0, n, 32)"),
+    ("core", MEM + "transfer.rs", "small", "n >= 4 { pair(c, 0, n, 4)", "n >= 3 { pair(c, 0, n, 4)"),
+    ("core", MEM + "fill.rs", "small", "n >= 8 { pair(c, 0, n, 8, b)", "n >= 8 { pair(c, 0, n, 4, b)"),
+    ("core", STRING + "verified_scan.rs", "skip_quiet/2", "i += 16;", "i += 17;"),
+    ("core", STRING + "verified_scan.rs", "skip_quiet/2", "if first < whole { return from + first; }", ""),
+    ("core", STRING + "verified_scan.rs", "skip_equal/2", "if p != q || p == 0 { return i; }", "if p == 0 { return i; }"),
+    ("core", STRING + "verified_scan.rs", "skip_equal/2", "% 4096 <= 4080 && (b as", "% 4096 <= 4081 && (b as"),
+    ("core", STRING + "verified_scan.rs", "find_last/1", "let mut i = end + 1;", "let mut i = end;"),
+    ("core", STRING + "verified_scan.rs", "record/1", "let word = self.words[i] | (1u64 << shift);",
+     "let word = 1u64 << shift;"),
+    ("core", STRING + "verified_scan.rs", "skip_set/2", "accept || count != 1", "accept || count == 0"),
+    ("core", STRING + "verified_copy.rs", "skip_copy/2", "put16(dst, s, i, 16, Ghost(input))",
+     "put16(dst, s, i, 15, Ghost(input))"),
+    ("core", STRING + "verified_copy.rs", "skip_copy/2", "if b == 0 { return i; }", ""),
+    ("core", STRING + "verified_find.rs", "skip_starts/2", "m-1,first,last,Ghost(hraw)", "m-1,first,first,Ghost(hraw)"),
+    ("core", STRING + "verified_find.rs", "skip_starts/2", "end-at-m<15 { return (at,seen); }\n        }",
+     "end-at-m<13 { return (at,seen); }\n        }"),
+    ("core", STRING + "verified_find.rs", "first_start/2", "        r\n    }", "        r+1\n    }"),
+    ("core", STRING + "wide.rs", "skip_words/2", "i+=4;", "i+=5;"),
+    ("core", STRING + "wide.rs", "skip_move/2", "while len-i>=4", "while len-i>=3"),
+    ("quad", "exact.rs", "shift_jam", "m << (128 - n) != 0;", "m << (127 - n) != 0;"),
+    ("quad", "exact.rs", "wide_mul", "a1 * b1 + (mid >> 64) + (mid2 >> 64)", "a1 * b1 + (mid2 >> 64)"),
+    ("quad", "exact.rs", "round", "rest == half && kept & 1 != 0", "rest == half"),
+    ("quad", "exact.rs", "round", "bits < infinity {", "bits <= infinity {"),
+    ("quad", "exact.rs", "round", "let tiny = e < 1;", "let tiny = e < 0;"),
+    ("quad", "exact.rs", "round", "else if tiny { UNDERFLOW | INEXACT }", "else if tiny { INEXACT }"),
+    ("quad", "exact.rs", "divide", "quotient = 1;", "quotient = 0;"),
+    ("quad", "exact.rs", "divide", "digit = digit + 1;", "digit = digit + 2;"),
+    ("mb", "lib.rs", "two", "(a-192) as u32*64", "(a-192) as u32*32"),
+    ("mb", "lib.rs", "three", "v<0xd800||v>0xdfff", "v<0xd800||v>0xdffe"),
+    ("mb", "lib.rs", "three", "v>=0x800&&", ""),
+]
+if platform.machine() in ("aarch64", "arm64"):
+    ROWS += AARCH64_ROWS
 REJECTED = re.compile(r"^error: (postcondition|precondition|invariant|assertion|loop invariant|possible|"
                       r"unable to prove|decreases)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 
 
 def body(text, name):
-    """Offsets of a function, from its header to the next one at the same depth."""
+    """Offsets of a function, from its header to the next one at the same depth.
+
+    NAME/1 and NAME/2 choose between two functions with that name, one per target.
+    """
     if name is None:
         return 0, len(text)
+    name, _, place = name.partition("/")
     heads = list(re.finditer(rf"^[^\n/]*\bfn {re.escape(name)}\b", text, re.M))
-    if len(heads) != 1:
+    if len(heads) != (2 if place else 1):
         raise ValueError(f"{len(heads)} functions named {name}")
-    start = heads[0].start()
+    start = heads[int(place or 1) - 1].start()
     depth, opened = 0, False
     for m in re.finditer(r"[{}]", text[start:]):
         depth += 1 if m.group() == "{" else -1
@@ -140,7 +191,9 @@ def check(row, command):
     with tempfile.TemporaryDirectory(prefix="mutant-") as scratch:
         tree = pathlib.Path(scratch) / "crates"
         shutil.copytree(ROOT / "crates", tree)
-        path = tree / f"velc-{unit}/src/{file}"
+        core = unit == "core"
+        path = tree / (file if core else f"velc-{unit}/src/{file}")
+        root = tree / ("velc-ffi/src/lib.rs" if core else f"velc-{unit}/src/standalone.rs")
         text = path.read_text()
         try:
             start, end = body(text, name)
@@ -152,11 +205,11 @@ def check(row, command):
         path.write_text(text[:at] + wrong + text[at + len(right):])
         first, last = text.count("\n", 0, start) + 1, text.count("\n", 0, end) + 1
         target = pathlib.Path(scratch) / "mutant.o"
-        crate = "velc_runtime" if unit == "rt" else f"velc_{unit}"
+        crate = {"rt": "velc_runtime", "core": "velc"}.get(unit, f"velc_{unit}")
         run = subprocess.run(
             [*command, "--output-json", "--compile", "--crate-name", crate, "--crate-type", "lib",
-             "--edition", "2024", "-Cpanic=abort", "-Copt-level=3", "-Crelocation-model=pic",
-             "-Ccodegen-units=1", "--emit=obj", "-o", str(target), str(tree / f"velc-{unit}/src/standalone.rs")],
+             "--edition", "2021" if core else "2024", "-Cpanic=abort", "-Copt-level=3", "-Crelocation-model=pic",
+             "-Ccodegen-units=1", "--emit=obj", "-o", str(target), str(root)],
             text=True, capture_output=True, cwd=scratch)
         try:
             result = json.loads(run.stdout)["verification-results"]

@@ -2,10 +2,13 @@
 //!
 //! The conversion follows musl 1.2.6 src/internal/floatscan.c operation by
 //! operation, so results, end positions, errno and exceptions agree in every
-//! rounding mode. `long double` is the software binary128 type `Q`.
+//! rounding mode. `long double` is the software binary128 type `Q`. Decimal
+//! numbers first go through `scaled`, which is not from musl; its results are
+//! those of musl because both round the exact value once.
 //!
 //! Copyright (c) 2005-2020 Rich Felker, et al. MIT license; see
 //! crates/velc-quad/LICENSE-MUSL.
+use super::scaled::{Format, scaled};
 use super::soft::Q;
 use core::arch::aarch64::uint8x16_t;
 use core::ffi::{c_char, c_void};
@@ -23,6 +26,8 @@ const MASK: usize = LIMBS - 1;
 const DIGITS: usize = 4;
 const BILLION: u32 = 1_000_000_000;
 const TH: [u32; DIGITS] = [10384593, 717069655, 257060992, 658440191];
+/// Decimal digits that always fit in a word.
+const WORD_DIGITS: u32 = 19;
 const P10S: [u32; 8] = [
     10,
     100,
@@ -131,8 +136,9 @@ fn scanexp<S: Source>(f: &mut Reader<S>, pok: bool) -> Option<i64> {
     Some(if negative { -y } else { y })
 }
 
-fn signed(sign: i32, x: u32) -> Q {
-    Q::from_i64(i64::from(sign) * i64::from(x))
+fn signed(sign: i32, x: u64) -> Q {
+    let x = Q::from_u64(x);
+    if sign < 0 { -x } else { x }
 }
 fn overflow(sign: i32) -> Q {
     set_errno(ERANGE);
@@ -146,21 +152,25 @@ fn zero(sign: i32) -> Q {
     if sign < 0 { -Q::ZERO } else { Q::ZERO }
 }
 
+/// Where the digits of a number are, from the first one that is not zero.
+struct Digits {
+    /// Position of the first digit.
+    first: usize,
+    count: i64,
+    /// Digits in front of the radix point, with the exponent.
+    point: i64,
+}
+
 fn decfloat<S: Source>(
     f: &mut Reader<S>,
     mut c: u8,
-    mut bits: i32,
+    bits: i32,
     emin: i32,
     sign: i32,
     pok: bool,
 ) -> Q {
-    let mut x = [0u32; LIMBS];
-    let emax = -emin - bits + 3;
-    let (mut lrp, mut dc, mut lnz) = (0i64, 0i64, 0i64);
     let (mut gotdig, mut gotrad) = (false, false);
-    let (mut j, mut k) = (0u32, 0usize);
-
-    // Leading zeros do not consume buffer space.
+    let mut point = 0i64;
     while c == b'0' {
         gotdig = true;
         c = f.get();
@@ -170,38 +180,37 @@ fn decfloat<S: Source>(
         c = f.get();
         while c == b'0' {
             gotdig = true;
-            lrp -= 1;
+            point -= 1;
             c = f.get();
         }
     }
+    let first = f.pos.wrapping_sub(1);
+    // The first 38 digits, and whether another one is not zero.
+    let (mut words, mut used) = ([0u64; 2], 0u32);
+    let (mut count, mut more) = (0i64, false);
     loop {
         if let Some(d) = dec(c) {
-            dc += 1;
-            if k < LIMBS - 3 {
-                if d != 0 {
-                    lnz = dc;
-                }
-                x[k & MASK] = if j != 0 { x[k & MASK] * 10 + d } else { d };
-                j += 1;
-                if j == 9 {
-                    k += 1;
-                    j = 0;
-                }
-                gotdig = true;
-            } else if d != 0 {
-                lnz = (LIMBS as i64 - 4) * 9;
-                x[LIMBS - 4] |= 1;
+            count += 1;
+            if used < WORD_DIGITS {
+                words[0] = words[0] * 10 + u64::from(d);
+                used += 1;
+            } else if used < 2 * WORD_DIGITS {
+                words[1] = words[1] * 10 + u64::from(d);
+                used += 1;
+            } else {
+                more |= d != 0;
             }
         } else if c == b'.' && !gotrad {
             gotrad = true;
-            lrp = dc;
+            point = count;
         } else {
             break;
         }
         c = f.get();
     }
+    gotdig |= count != 0;
     if !gotrad {
-        lrp = dc;
+        point = count;
     }
 
     if gotdig && c | 32 == b'e' {
@@ -213,7 +222,7 @@ fn decfloat<S: Source>(
             }
             None => return f.reject(),
         };
-        lrp += e10;
+        point += e10;
     } else {
         f.unget();
     }
@@ -222,18 +231,85 @@ fn decfloat<S: Source>(
         return f.reject();
     }
 
-    // Zero, small integers, and early overflow and underflow.
-    if x[0] == 0 {
+    // Zero, and early overflow and underflow.
+    if count == 0 {
         return zero(sign);
     }
-    if lrp == dc && dc < 10 && (bits > 30 || x[0] >> (bits & 31) == 0) {
-        return signed(sign, x[0]);
-    }
-    if lrp > i64::from(-emin / 2) {
+    if point > i64::from(-emin / 2) {
         return overflow(sign);
     }
-    if lrp < i64::from(emin - 2 * MANT_DIG) {
+    if point < i64::from(emin - 2 * MANT_DIG) {
         return underflow(sign);
+    }
+
+    if !more && words[1] == 0 {
+        // The digits from here on are zeros.
+        let kept = i64::from(used.min(WORD_DIGITS));
+        if point == kept && words[0] >> bits.min(63) == 0 {
+            return signed(sign, words[0]);
+        }
+        // Without pushback the caller may drop the value before it becomes a
+        // float, and then musl leaves an integer like this one unrounded.
+        if bits < 30 && !pok && point <= 9 {
+            let (mut value, mut last) = (words[0], kept);
+            while value % 10 == 0 {
+                value /= 10;
+                last -= 1;
+            }
+            if last < 9 && last <= point {
+                for _ in last..point {
+                    value *= 10;
+                }
+                return signed(sign, value);
+            }
+        }
+    }
+
+    let mut value = u128::from(words[0]);
+    if used > WORD_DIGITS {
+        let mut unit = 1u64;
+        for _ in WORD_DIGITS..used {
+            unit *= 10;
+        }
+        value = value * u128::from(unit) + u128::from(words[1]);
+    }
+    let power = point - i64::from(used);
+    if let Some(r) = scaled(value, power, more, sign < 0, Format { bits, emin }) {
+        if r.tiny {
+            set_errno(ERANGE);
+        }
+        return r.value;
+    }
+    let digits = Digits {
+        first,
+        count,
+        point,
+    };
+    limbs(&f.source, &digits, bits, emin, sign)
+}
+
+/// The conversion of musl on limbs of nine digits.
+#[inline(never)]
+fn limbs<S: Source>(source: &S, digits: &Digits, mut bits: i32, emin: i32, sign: i32) -> Q {
+    let mut x = [0u32; LIMBS];
+    let emax = -emin - bits + 3;
+    let (mut j, mut k) = (0u32, 0usize);
+    let (mut at, mut left) = (digits.first, digits.count);
+    while left > 0 {
+        if let Some(d) = dec(source.at(at)) {
+            left -= 1;
+            if k < LIMBS - 3 {
+                x[k & MASK] = x[k & MASK] * 10 + d;
+                j += 1;
+                if j == 9 {
+                    k += 1;
+                    j = 0;
+                }
+            } else if d != 0 {
+                x[LIMBS - 4] |= 1;
+            }
+        }
+        at = at.wrapping_add(1);
     }
 
     // Align the incomplete final base 10^9 digit.
@@ -247,24 +323,7 @@ fn decfloat<S: Source>(
     let mut a = 0usize;
     let mut z = k;
     let mut e2 = 0i32;
-    let mut rp = lrp as i32;
-
-    // Small to mid-size integers, even in exponential notation.
-    if lnz < 9 && lnz <= i64::from(rp) && rp < 18 {
-        let value = signed(sign, x[0]);
-        if rp == 9 {
-            return value;
-        }
-        if rp < 9 {
-            let p = P10S.get((8 - rp) as usize).copied().unwrap_or(1);
-            return value / Q::from_u64(u64::from(p));
-        }
-        let limit = bits - 3 * (rp - 9);
-        if limit > 30 || x[0] >> (limit & 31) == 0 {
-            let p = P10S.get((rp - 10) as usize).copied().unwrap_or(1);
-            return value * Q::from_u64(u64::from(p));
-        }
-    }
+    let mut rp = digits.point as i32;
 
     while x[z.wrapping_sub(1) & MASK] == 0 {
         z -= 1;
@@ -416,7 +475,7 @@ fn decfloat<S: Source>(
             }
         };
         if quarters != 0 {
-            frac = frac + signed(sign, quarters as u32) * Q::pow2(-2);
+            frac = frac + signed(sign, quarters as u64) * Q::pow2(-2);
         }
         if MANT_DIG - bits >= 2 && frac.fmod(Q::ONE).is_zero() {
             frac = frac + Q::ONE;

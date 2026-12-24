@@ -247,6 +247,27 @@ pub fn render_digits(raw:u64,base:u64,upper:bool,emit_zero:bool) -> (r:([u8;24],
              (!upper && b'a' <= digits@[i] <= b'f')))
     },
 {
+    // Each copy divides by a constant.
+    if base == 10 { digits_in(raw,10,upper,emit_zero) }
+    else if base == 16 { digits_in(raw,16,upper,emit_zero) }
+    else { digits_in(raw,8,upper,emit_zero) }
+}
+
+#[inline(always)]
+fn digits_in(raw:u64,base:u64,upper:bool,emit_zero:bool) -> (r:([u8;24],usize))
+    requires base == 8 || base == 10 || base == 16,
+    ensures {
+        let (digits,start)=r;
+        2 <= start <= 24 &&
+        (start == 24) == (raw==0 && !emit_zero) &&
+        eval(digits@.subrange(start as int,24),base as int) == raw &&
+        (forall |i:int| start <= i < 24 ==>
+            0 <= decoded(#[trigger] digits@[i]) < base &&
+            (b'0' <= digits@[i] <= b'9' ||
+             (upper && b'A' <= digits@[i] <= b'F') ||
+             (!upper && b'a' <= digits@[i] <= b'f')))
+    },
+{
     let mut digits=[0u8;24];
     let mut start=24usize;
     let mut v=raw;
@@ -420,7 +441,12 @@ pub fn io_count(size:usize,count:usize)->(r:Option<usize>)
             r.is_some() ==> r.unwrap() as int == size as int * count,
 {
     let max=isize::MAX as usize;
-    if size==0 {
+    if max as u64==i64::MAX as u64 && size<0x8000_0000 && count<0x8000_0000 {
+        // The common case without a division.
+        assert(0 <= size as int * count <= 0x3fff_ffff_0000_0001) by(nonlinear_arith)
+            requires 0<=size<=0x7fff_ffff, 0<=count<=0x7fff_ffff;
+        Some(size*count)
+    } else if size==0 {
         Some(0)
     } else if count>max/size {
         assert(size as int * count > max) by(nonlinear_arith)

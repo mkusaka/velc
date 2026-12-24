@@ -7,6 +7,8 @@ mod float_parse;
 #[path = "floatscan_aarch64.rs"]
 mod floatscan;
 #[cfg(target_arch = "aarch64")]
+mod scaled;
+#[cfg(target_arch = "aarch64")]
 #[allow(dead_code)]
 #[path = "../../velc-quad/src/soft.rs"]
 mod soft;

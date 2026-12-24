@@ -30,6 +30,23 @@ fn decode(b: u8) -> (r: u64) ensures r == digit(b), r <= 36 {
     else { 36 }
 }
 
+/// The digit of a base, or anything that is not below the base. Letters do not
+/// matter up to base 10.
+#[inline(always)]
+fn digit_in(b: u8, base: u64) -> (r: u64)
+    requires 2 <= base <= 36
+    ensures r < base ==> r == digit(b), r >= base ==> digit(b) >= base
+{
+    let d = (b as u32).wrapping_sub(48);
+    if base <= 10 || d < 10 { return d as u64; }
+    // Letters differ from their other case in one bit.
+    let c = b | 32;
+    assert(97 <= c <= 122 <==> 65 <= b <= 90 || 97 <= b <= 122) by (bit_vector) requires c == b | 32;
+    assert(65 <= b <= 90 ==> c == b + 32) by (bit_vector) requires c == b | 32;
+    assert(97 <= b <= 122 ==> c == b) by (bit_vector) requires c == b | 32;
+    (c as u32).wrapping_sub(97) as u64 + 10
+}
+
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn observe(s:*const CodeUnit,i:usize,Ghost(view):Ghost<Seq<u8>>) -> (b:u8)
@@ -145,6 +162,48 @@ pub(super) open spec fn magnitude(s:Seq<u8>, start:int, stop:int, base:u64)->int
     }
 }
 
+/// Take digits as long as the number is at most `edge`, so that one more
+/// cannot overflow. Returns the position after them, the number, and whether
+/// a digit may follow.
+#[inline(always)]
+unsafe fn leading(s:*const CodeUnit,first:usize,base:u64,edge:u64,Ghost(view):Ghost<Seq<u8>>) -> (r:(usize,u64,bool))
+    requires z(view), view == c_string(s), first < view.len(), 2 <= base <= 36,
+        edge * base + base - 1 <= i64::MAX
+    ensures first <= r.0 < view.len(), good(view,first as int,r.0 as int,base),
+        r.1 == magnitude(view,first as int,r.0 as int,base), r.1 <= i64::MAX,
+        !r.2 ==> digit(view[r.0 as int]) >= base,
+        forall |k:int| first <= k <= r.0 ==> #[trigger] magnitude(view,first as int,k,base) <= i64::MAX,
+{
+    let mut i = first;
+    let mut v = 0u64;
+    let mut d = digit_in(unsafe { observe(s,i,Ghost(view)) },base);
+    while d < base
+        invariant
+            z(view), view == c_string(s), first <= i < view.len(), 2 <= base <= 36,
+            edge * base + base - 1 <= i64::MAX, d < base ==> d == digit(view[i as int]),
+            d >= base ==> digit(view[i as int]) >= base, good(view,first as int,i as int,base),
+            v == magnitude(view,first as int,i as int,base), v <= i64::MAX,
+            forall |k:int| first <= k <= i ==> #[trigger] magnitude(view,first as int,k,base) <= i64::MAX,
+        decreases view.len()-i
+    {
+        if v > edge { return (i,v,true); }
+        assert(v * base <= edge * base) by (nonlinear_arith) requires v <= edge;
+        assert(magnitude(view,first as int,i + 1,base) == ext(v as int,base,d));
+        assert(i+1 < view.len());
+        proof {
+            assert(good(view,first as int,i+1,base));
+            assert forall |k:int| first <= k <= i as int+1
+                implies #[trigger] magnitude(view,first as int,k,base) <= i64::MAX by {
+                if k == i as int+1 { assert(v * base + d <= i64::MAX); }
+            }
+        }
+        v = v * base + d;
+        i += 1;
+        d = digit_in(unsafe { observe(s,i,Ghost(view)) },base);
+    }
+    (i,v,false)
+}
+
 pub(super) open spec fn modulus() -> int { 0x10000000000000000 }
 
 pub(super) open spec fn first_over(s:Seq<u8>,start:int,cut:int,base:u64,cap:int)->bool {
@@ -205,16 +264,20 @@ pub(super) unsafe fn scan(s:*const CodeUnit, base:i32,signed:bool, wrap:bool,Gho
     }
     let p = unsafe { prefix(s,base,Ghost(view)) };
     let cap = if signed { if p.neg { MIN_MAG } else { i64::MAX as u64 } } else { u64::MAX };
-    let mut v = 0u64;
-    let mut i = p.first;
+    // Each copy multiplies by a constant.
+    let (mut i, mut v, more) = if p.base == 10 { unsafe { leading(s,p.first,10,922_337_203_685_477_579,Ghost(view)) } }
+        else if p.base == 16 { unsafe { leading(s,p.first,16,0x07ff_ffff_ffff_ffff,Ghost(view)) } }
+        else {
+            assert(0x01ff_ffff_ffff_ffff * p.base <= 0x01ff_ffff_ffff_ffff * 36) by (nonlinear_arith) requires p.base <= 36;
+            unsafe { leading(s,p.first,p.base,0x01ff_ffff_ffff_ffff,Ghost(view)) }
+        };
     let mut over = false;
     let ghost mut cutoff = None::<int>;
-    let mut b = unsafe { observe(s,i,Ghost(view)) };
-    let mut d = decode(b);
+    let mut d = if more { digit_in(unsafe { observe(s,i,Ghost(view)) },p.base) } else { p.base };
     while d < p.base && !over
         invariant
             z(view), view == c_string(s), p.first <= i < view.len(), 2 <= p.base <= 36,
-            d == digit(view[i as int]), b == view[i as int], good(view,p.first as int,i as int,p.base),
+            d < p.base ==> d == digit(view[i as int]), d >= p.base ==> digit(view[i as int]) >= p.base, good(view,p.first as int,i as int,p.base),
             cap == limit(signed,p.neg),
             0 <= magnitude(view,p.first as int,i as int,p.base),
             wrap ==> !over,
@@ -276,15 +339,14 @@ pub(super) unsafe fn scan(s:*const CodeUnit, base:i32,signed:bool, wrap:bool,Gho
             }
         }
         i += 1;
-        b = unsafe { observe(s,i,Ghost(view)) };
-        d = decode(b);
+        d = digit_in(unsafe { observe(s,i,Ghost(view)) },p.base);
     }
     // After saturation there is no need to update the magnitude. Still
     // consume all valid digits to match strto*'s required end pointer.
     while d < p.base
         invariant
             z(view), view == c_string(s), p.first <= i < view.len(), 2 <= p.base <= 36,
-            d == digit(view[i as int]), b == view[i as int], good(view,p.first as int,i as int,p.base),
+            d < p.base ==> d == digit(view[i as int]), d >= p.base ==> digit(view[i as int]) >= p.base, good(view,p.first as int,i as int,p.base),
             cap == limit(signed,p.neg),
             d < p.base ==> over,
             0 <= magnitude(view,p.first as int,i as int,p.base),
@@ -306,8 +368,7 @@ pub(super) unsafe fn scan(s:*const CodeUnit, base:i32,signed:bool, wrap:bool,Gho
         assert(i+1 < view.len());
         proof { assert(good(view,p.first as int,i+1,p.base)); }
         i += 1;
-        b = unsafe { observe(s,i,Ghost(view)) };
-        d = decode(b);
+        d = digit_in(unsafe { observe(s,i,Ghost(view)) },p.base);
     }
     let r = if i == p.first {
         Scan {value:0,end:0,err:EINVAL}
