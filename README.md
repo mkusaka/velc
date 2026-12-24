@@ -260,7 +260,8 @@ whole-function boundaries.
 The Linux x86-64 epoll, eventfd and timerfd subset is exercised with private
 descriptors, a monotonic timer and exact C layouts. The cancellation subset
 is limited to self mode and an explicit checkpoint; there is no public request,
-type change, asynchronous delivery or cancellation of blocking calls. Local passwd/group support is file-based; it does not consult nscd.
+type change, asynchronous delivery or cancellation of blocking calls. Passwd and
+group lookups read the local files and then, like musl, ask a running nscd.
 Native popen/pclose/system use the implemented FILE, process and signal paths;
 tests execute only fixed, local shell commands. These names are not claims of
 complete stdio/thread interaction, locale, or backend equivalence.

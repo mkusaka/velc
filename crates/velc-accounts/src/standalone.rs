@@ -8,6 +8,7 @@ use core::{
 };
 use vstd::prelude::*;
 
+mod nscd;
 mod utmp;
 
 type Ch = *mut c_char;
@@ -39,6 +40,25 @@ unsafe extern "C" {
     fn ferror(file: *mut c_void) -> i32;
     fn free(p: *mut c_void);
     fn malloc(n: usize) -> *mut c_void;
+    fn pthread_setcancelstate(state: i32, old: *mut i32) -> i32;
+}
+/// No cancellation is acted upon while this lives, because the functions
+/// below own streams and allocations.
+struct Uncancelled(i32);
+impl Uncancelled {
+    fn new() -> Self {
+        let mut old = 0;
+        // SAFETY: a valid state and a live output.
+        unsafe { pthread_setcancelstate(1, &raw mut old) };
+        Self(old)
+    }
+}
+impl Drop for Uncancelled {
+    #[inline(always)]
+    fn drop(&mut self) {
+        // SAFETY: the state that was read above.
+        unsafe { pthread_setcancelstate(self.0, ptr::null_mut()) };
+    }
 }
 verus! {
 #[allow(clippy::manual_range_contains)]
@@ -146,8 +166,21 @@ fn set_errno(e: i32) {
 pub unsafe extern "C" fn getgroups(n: i32, out: *mut u32) -> i32 {
     let r;
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")115usize=>r,in("rdi")n as usize,in("rsi")out,
- lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(115usize), crate::arch::Word::word(n as usize), crate::arch::Word::word(out), 0, 0, 0, 0) as _; }
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall",inlateout("rax")115usize=>r,in("rdi")n as usize,in("rsi")out,
+ lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            r = crate::arch::syscall(
+                crate::arch::Word::word(115usize),
+                crate::arch::Word::word(n as usize),
+                crate::arch::Word::word(out),
+                0,
+                0,
+                0,
+                0,
+            ) as _;
+        }
     }
     let e = err(r);
     if e != 0 {
@@ -178,6 +211,8 @@ struct File {
     line: Ch,
     capacity: usize,
     owns: bool,
+    /// Members of the last group that was read.
+    members: usize,
 }
 impl File {
     fn open(path: &CStr) -> Result<Self, i32> {
@@ -190,6 +225,7 @@ impl File {
                 line: ptr::null_mut(),
                 capacity: 0,
                 owns: true,
+                members: 0,
             })
         }
     }
@@ -199,6 +235,7 @@ impl File {
             line: ptr::null_mut(),
             capacity: 0,
             owns: false,
+            members: 0,
         }
     }
     fn line(&mut self) -> Result<Option<&mut [u8]>, i32> {
@@ -281,14 +318,15 @@ static mut GR: Gr = Gr {
 };
 
 fn lookup_pw(q: Query<'_>) -> Result<Option<(Pw, usize, usize)>, i32> {
-    let mut f = match File::open(c"/etc/passwd") {
-        Ok(f) => f,
-        Err(2 | 20) => return Ok(None),
-        Err(e) => return Err(e),
-    };
-    next_pw(&mut f, q)
+    let _guard = Uncancelled::new();
+    // The file is closed before the daemon is asked.
+    let found = next_pw(&mut File::open(c"/etc/passwd")?, &q);
+    match found {
+        Ok(None) | Err(2 | 20) => nscd::passwd(&q),
+        found => found,
+    }
 }
-fn next_pw(f: &mut File, q: Query<'_>) -> Result<Option<(Pw, usize, usize)>, i32> {
+fn next_pw(f: &mut File, q: &Query<'_>) -> Result<Option<(Pw, usize, usize)>, i32> {
     let start = iter_offset(matches!(q, Query::Any));
     while let Some(s) = f.line()? {
         let Some([a, b, c, d, e, g]) = fields_at::<6>(s, start) else {
@@ -337,22 +375,23 @@ fn split_group_at(s: &[u8], start: usize) -> Option<([usize; 3], u32)> {
     Some(([a, b, c], number(s.get(b + 1..c)?)?))
 }
 fn lookup_gr(q: Query<'_>) -> Result<Option<(Gr, usize, usize, usize)>, i32> {
-    let mut f = match File::open(c"/etc/group") {
-        Ok(f) => f,
-        Err(2 | 20) => return Ok(None),
-        Err(e) => return Err(e),
+    let _guard = Uncancelled::new();
+    let (found, members) = {
+        let mut f = File::open(c"/etc/group")?;
+        (next_gr(&mut f, &q), f.members)
     };
-    next_gr(&mut f, q)
+    match found {
+        Ok(None) | Err(2 | 20) => nscd::group(&q, members),
+        found => found,
+    }
 }
-fn next_gr(f: &mut File, q: Query<'_>) -> Result<Option<(Gr, usize, usize, usize)>, i32> {
+fn next_gr(f: &mut File, q: &Query<'_>) -> Result<Option<(Gr, usize, usize, usize)>, i32> {
     let start_at = iter_offset(matches!(q, Query::Any));
     while let Some(s) = f.line()? {
         let Some(([a, b, c], gid)) = split_group_at(s, start_at) else {
             continue;
         };
-        if !s.get(..a).is_some_and(|name| q.matches(name, gid)) {
-            continue;
-        }
+        let matches = s.get(..a).is_some_and(|name| q.matches(name, gid));
         let Some(members) = s.get_mut(c + 1..) else {
             continue;
         };
@@ -361,6 +400,10 @@ fn next_gr(f: &mut File, q: Query<'_>) -> Result<Option<(Gr, usize, usize, usize
         } else {
             members.iter().filter(|&&b| b == b',').count() + 1
         };
+        if !matches {
+            f.members = n;
+            continue;
+        }
         let Some(bytes) = n
             .checked_add(1)
             .and_then(|n| n.checked_mul(core::mem::size_of::<Ch>()))
@@ -414,18 +457,13 @@ fn next_gr(f: &mut File, q: Query<'_>) -> Result<Option<(Gr, usize, usize, usize
     Ok(None)
 }
 fn pw(q: Query<'_>) -> *mut Pw {
-    let old = errno();
     match lookup_pw(q) {
         Ok(Some((p, _, _))) => unsafe {
             free(PW.name.cast());
             (&raw mut PW).write(p);
-            set_errno(old);
             &raw mut PW
         },
-        Ok(None) => {
-            set_errno(old);
-            ptr::null_mut()
-        }
+        Ok(None) => ptr::null_mut(),
         Err(e) => {
             set_errno(e);
             ptr::null_mut()
@@ -433,19 +471,14 @@ fn pw(q: Query<'_>) -> *mut Pw {
     }
 }
 fn gr(q: Query<'_>) -> *mut Gr {
-    let old = errno();
     match lookup_gr(q) {
         Ok(Some((g, _, _, _))) => unsafe {
             free(GR.name.cast());
             free(GR.members.cast());
             (&raw mut GR).write(g);
-            set_errno(old);
             &raw mut GR
         },
-        Ok(None) => {
-            set_errno(old);
-            ptr::null_mut()
-        }
+        Ok(None) => ptr::null_mut(),
         Err(e) => {
             set_errno(e);
             ptr::null_mut()
@@ -521,21 +554,19 @@ unsafe fn live_file(slot: *mut *mut c_void, path: &CStr) -> *mut c_void {
     f
 }
 unsafe fn iterate_pw(f: *mut c_void, slot: *mut Pw) -> *mut Pw {
-    let old = errno();
-    let r = next_pw(&mut File::borrowed(f), Query::Any);
+    let r = {
+        let _guard = Uncancelled::new();
+        next_pw(&mut File::borrowed(f), &Query::Any)
+    };
     unsafe {
         let prior = (&raw mut (*slot).name).replace(ptr::null_mut());
         free(prior.cast());
         match r {
             Ok(Some((p, _, _))) => {
                 slot.write(p);
-                set_errno(old);
                 slot
             }
-            Ok(None) => {
-                set_errno(old);
-                ptr::null_mut()
-            }
+            Ok(None) => ptr::null_mut(),
             Err(e) => {
                 set_errno(e);
                 ptr::null_mut()
@@ -544,8 +575,10 @@ unsafe fn iterate_pw(f: *mut c_void, slot: *mut Pw) -> *mut Pw {
     }
 }
 unsafe fn iterate_gr(f: *mut c_void, slot: *mut Gr) -> *mut Gr {
-    let old = errno();
-    let r = next_gr(&mut File::borrowed(f), Query::Any);
+    let r = {
+        let _guard = Uncancelled::new();
+        next_gr(&mut File::borrowed(f), &Query::Any)
+    };
     unsafe {
         let prior = (&raw mut (*slot).name).replace(ptr::null_mut());
         let members = (&raw mut (*slot).members).replace(ptr::null_mut());
@@ -554,13 +587,9 @@ unsafe fn iterate_gr(f: *mut c_void, slot: *mut Gr) -> *mut Gr {
         match r {
             Ok(Some((g, _, _, _))) => {
                 slot.write(g);
-                set_errno(old);
                 slot
             }
-            Ok(None) => {
-                set_errno(old);
-                ptr::null_mut()
-            }
+            Ok(None) => ptr::null_mut(),
             Err(e) => {
                 set_errno(e);
                 ptr::null_mut()
@@ -644,45 +673,59 @@ pub unsafe extern "C" fn getgrouplist(
     groups: *mut u32,
     number: *mut i32,
 ) -> i32 {
-    let user = unsafe { CStr::from_ptr(user) }.to_bytes();
+    let name = unsafe { CStr::from_ptr(user) };
+    let user = name.to_bytes();
     let max = unsafe { number.read() };
     let mut n = 1;
     if max >= 1 {
         unsafe { groups.write(gid) };
     }
-    match File::open(c"/etc/group") {
-        Ok(mut f) => loop {
-            let s = match f.line() {
-                Ok(Some(s)) => s,
-                Ok(None) => break,
-                Err(e) => {
-                    set_errno(e);
-                    return -1;
-                }
-            };
-            let Some(([_a, _b, c], id)) = split_group(s) else {
-                continue;
-            };
-            let Some(members) = s.get(c + 1..) else {
-                continue;
-            };
-            if !members.is_empty() && contains_member(members, user) {
-                let (next, write) = membership_count(n, max);
-                let Some(next) = next else {
-                    set_errno(75);
-                    return -1;
-                };
-                if write {
-                    unsafe { groups.add(n as usize).write(id) };
-                }
-                n = next;
-            }
-        },
-        Err(2 | 20) => {}
-        Err(e) => {
-            set_errno(e);
-            return -1;
+    let mut add = |id: u32| {
+        let (next, write) = membership_count(n, max);
+        if write {
+            // SAFETY: `n` is below the capacity.
+            unsafe { groups.add(n as usize).write(id) };
         }
+        n = next.ok_or(75)?;
+        Ok::<(), i32>(())
+    };
+    let result = (|| {
+        let mut cached = nscd::Initial::query(name)?;
+        match File::open(c"/etc/group") {
+            Ok(mut f) => loop {
+                let line = {
+                    let _guard = Uncancelled::new();
+                    f.line()
+                };
+                let Some(s) = line? else { break };
+                let Some(([_, _, c], id)) = split_group(s) else {
+                    continue;
+                };
+                // The daemon may read the same file. Report a group once.
+                for other in cached.ids() {
+                    if *other == id {
+                        *other = gid;
+                    }
+                }
+                if s.get(c + 1..)
+                    .is_some_and(|m| !m.is_empty() && contains_member(m, user))
+                {
+                    add(id)?;
+                }
+            },
+            Err(2 | 20) => {}
+            Err(e) => return Err(e),
+        }
+        for id in cached.ids() {
+            if *id != gid {
+                add(*id)?;
+            }
+        }
+        Ok(())
+    })();
+    if let Err(e) = result {
+        set_errno(e);
+        return -1;
     }
     unsafe { number.write(n) };
     if n > max { -1 } else { n }
@@ -695,7 +738,6 @@ unsafe fn relocated(base: Ch, p: Ch, dst: Ch) -> Ch {
     unsafe { dst.add(p.offset_from(base) as usize) }
 }
 unsafe fn pw_r(q: Query<'_>, out: *mut Pw, buf: Ch, size: usize, res: *mut *mut Pw) -> i32 {
-    let saved = errno();
     unsafe { res.write(ptr::null_mut()) };
     let e = match lookup_pw(q) {
         Ok(Some((mut p, used, capacity))) => {
@@ -721,11 +763,12 @@ unsafe fn pw_r(q: Query<'_>, out: *mut Pw, buf: Ch, size: usize, res: *mut *mut 
         Ok(None) => 0,
         Err(e) => e,
     };
-    set_errno(if e == 0 { saved } else { e });
+    if e != 0 {
+        set_errno(e);
+    }
     e
 }
 unsafe fn gr_r(q: Query<'_>, out: *mut Gr, buf: Ch, size: usize, res: *mut *mut Gr) -> i32 {
-    let saved = errno();
     unsafe { res.write(ptr::null_mut()) };
     let e = match lookup_gr(q) {
         Ok(Some((mut g, used, capacity, count))) => {
@@ -767,7 +810,9 @@ unsafe fn gr_r(q: Query<'_>, out: *mut Gr, buf: Ch, size: usize, res: *mut *mut 
         Ok(None) => 0,
         Err(e) => e,
     };
-    set_errno(if e == 0 { saved } else { e });
+    if e != 0 {
+        set_errno(e);
+    }
     e
 }
 macro_rules! lookup_r {
