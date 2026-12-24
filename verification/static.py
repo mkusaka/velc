@@ -248,6 +248,7 @@ trust = {
     ("env","decisions"): {"byte", "record", "attach", "read_cell", "write_cell", "associate_capacity", "copy_slots", "write_reserved"},
     ("getopt", "standalone"): {"view", "read_at"},
     ("alloc", "resize_tx"): {"open", "reserve", "copy_prefix", "retire", "keep_in_place", "expand_mapping", "reject_with_enomem"},
+    ("posix", "vdso"): {"load"},  # one byte at a proven offset of the kernel's image; its contract promises nothing
     ("regex", "capture"): {"write"},  # one indexed physical output store; extent/lifetime is the documented C caller boundary
     ("net", "wire_records"): {"observe_name", "observe_length"},
     ("net", "wire_names"): {"write"},  # single bounded raw caller-output store

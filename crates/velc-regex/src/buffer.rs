@@ -76,6 +76,16 @@ impl<T: Copy> Buf<T> {
         Ok(())
     }
 
+    pub fn extend(&mut self, values: &[T]) -> Result<(), i32> {
+        self.reserve(self.len.checked_add(values.len()).ok_or(SPACE)?)?;
+        for value in values {
+            // SAFETY: there is room for all values.
+            unsafe { self.data.add(self.len).write(*value) };
+            self.len += 1;
+        }
+        Ok(())
+    }
+
     pub fn pop(&mut self) -> Option<T> {
         let value = *self.last()?;
         self.len -= 1;

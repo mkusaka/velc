@@ -40,9 +40,7 @@ impl Choices {
             next,
         })?;
         let start = self.tags.len();
-        for &tag in tags {
-            self.tags.push(tag)?;
-        }
+        self.tags.extend(tags)?;
         self.tags.get_mut(start..).ok_or(SPACE)
     }
 
@@ -126,7 +124,9 @@ pub fn run(
     let mut start = search.at;
     // Each round tries the matches that begin at one character.
     loop {
-        search.tags.fill(UNSET);
+        for tag in search.tags.iter_mut() {
+            *tag = UNSET;
+        }
         search.passed.fill(false);
         let width = search.at.width;
         search.at = Cursor { width, ..start };
