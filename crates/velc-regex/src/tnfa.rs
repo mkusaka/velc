@@ -51,6 +51,9 @@ pub struct Tnfa {
     states: Buf<Range>,
     /// Where a match can begin.
     pub entries: Buf<Entry>,
+    /// The ASCII characters that a match can begin with; all of them if it
+    /// can be empty.
+    first: [bool; 128],
     pub accepting: u32,
     pub tags: Buf<u32>,
     pub classes: Buf<usize>,
@@ -65,6 +68,30 @@ impl Tnfa {
         self.states
             .get(state as usize)
             .map_or(&[], |range| range.of(&self.transitions))
+    }
+
+    fn note_first(&mut self, state: u32) {
+        if state == self.accepting {
+            self.first = [true; 128];
+            return;
+        }
+        let Some(range) = self.states.get(state as usize) else {
+            return;
+        };
+        for t in range.of(&self.transitions) {
+            let end = t.max.min(127) as usize + 1;
+            if let Some(some) = self.first.get_mut(t.min as usize..end) {
+                for set in some {
+                    *set = true;
+                }
+            }
+        }
+    }
+
+    /// Whether a match can begin with the character `c`.
+    #[inline(always)]
+    pub fn begins(&self, c: u32) -> bool {
+        self.first.get(c as usize).is_none_or(|set| *set)
     }
 
     pub fn states(&self) -> usize {
@@ -99,6 +126,7 @@ impl Tnfa {
             transitions: Buf::new(),
             states,
             entries: Buf::new(),
+            first: [false; 128],
             accepting: position as u32,
             tags: Buf::new(),
             classes: Buf::new(),
@@ -113,6 +141,7 @@ impl Tnfa {
                 assertions: from.assertions,
                 tags: from.tags,
             })?;
+            tnfa.note_first(from.state as u32);
         }
         tnfa.tags = positions.tags;
         tnfa.classes = ast.classes;

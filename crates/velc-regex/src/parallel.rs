@@ -6,75 +6,55 @@
 use crate::{
     NOMATCH, SPACE,
     bounds::wins,
-    buffer::Buf,
+    buffer::{Buf, Range},
     chars::{Cursor, Subject},
-    matching::{Mode, UNSET, stamp},
-    tnfa::Tnfa,
+    matching::{Mode, UNSET},
+    tnfa::{Tnfa, Transition},
 };
-use core::mem::swap;
+use core::{cell::Cell, mem::swap};
 
-/// A state that a path is in, and the row of `Rows` with its tags.
+/// The tags of one path. A row has one owner at a time: a path or `spare`.
+type Row<'r> = &'r [Cell<isize>];
+
+/// The transitions out of the state that a path is in, and its tags.
 #[derive(Clone, Copy)]
-struct Reached {
-    state: u32,
-    row: u32,
+struct Path<'r> {
+    leaving: &'r [Transition],
+    row: Row<'r>,
 }
 
 /// The last offset at which a state was reached, and by which path.
 #[derive(Clone, Copy)]
 struct Mark {
     pos: isize,
-    path: u32,
+    path: usize,
 }
 
-/// Tag vectors of equal length.
-struct Rows {
-    offsets: Buf<isize>,
-    width: usize,
+#[inline(always)]
+fn copy(from: Row<'_>, to: Row<'_>) {
+    for (to, from) in to.iter().zip(from) {
+        to.set(from.get());
+    }
 }
 
-impl Rows {
-    fn new(count: usize, width: usize) -> Result<Self, i32> {
-        let len = count.checked_mul(width).ok_or(SPACE)?;
-        Ok(Self {
-            offsets: Buf::filled(len, UNSET)?,
-            width,
-        })
+#[inline(always)]
+fn stamp(row: Row<'_>, tags: Range, pool: &[u32], pos: isize) {
+    if tags.len == 0 {
+        return;
     }
-
-    fn range(&self, row: u32) -> core::ops::Range<usize> {
-        let start = row as usize * self.width;
-        start..start + self.width
-    }
-
-    #[inline(always)]
-    fn get(&self, row: u32) -> &[isize] {
-        self.offsets.get(self.range(row)).unwrap_or(&[])
-    }
-
-    #[inline(always)]
-    fn get_mut(&mut self, row: u32) -> &mut [isize] {
-        let range = self.range(row);
-        self.offsets.get_mut(range).unwrap_or(&mut [])
-    }
-
-    #[inline(always)]
-    fn copy(&mut self, from: u32, to: u32) {
-        if self.width == 0 {
-            return;
-        }
-        let ranges = [self.range(from), self.range(to)];
-        if let Ok([from, to]) = self.offsets.get_disjoint_mut(ranges) {
-            copy(from, to);
+    for &tag in tags.of(pool) {
+        if let Some(offset) = row.get(tag as usize) {
+            offset.set(pos);
         }
     }
 }
 
 #[inline(always)]
-fn copy(from: &[isize], to: &mut [isize]) {
-    for (to, from) in to.iter_mut().zip(from) {
-        *to = *from;
-    }
+fn better(new: Row<'_>, old: Row<'_>, maximize: &[bool]) -> bool {
+    // SAFETY: a cell has the layout of its content, and nothing writes to a
+    // row during the comparison.
+    let read = |row: Row<'_>| unsafe { &*(core::ptr::from_ref(row) as *const [isize]) };
+    wins(read(new), read(old), maximize)
 }
 
 /// Returns the end of the leftmost longest match. Its tags are stored in
@@ -86,41 +66,60 @@ pub fn run(
     mode: Mode,
 ) -> Result<isize, i32> {
     let states = tnfa.states();
-    let count = u32::try_from(states)
-        .ok()
-        .filter(|n| *n < u32::MAX / 2)
+    let width = best.len();
+    let best = Cell::from_mut(best).as_slice_of_cells();
+    let rows = states
+        .checked_mul(2)
+        .and_then(|n| n.checked_add(1))
+        .and_then(|n| n.checked_mul(width))
         .ok_or(SPACE)?;
-    let mut rows = Rows::new(2 * states + 1, best.len())?;
-    let mut both = Buf::filled(2 * states, Reached { state: 0, row: 0 })?;
-    for (row, path) in (0..).zip(both.iter_mut()) {
-        path.row = row;
+    let mut offsets = Buf::filled(rows, UNSET)?;
+    let mut rest: Row<'_> = Cell::from_mut(&mut *offsets).as_slice_of_cells();
+    let mut row = || {
+        let (row, after) = rest.split_at_checked(width).ok_or(SPACE)?;
+        rest = after;
+        Ok::<_, i32>(row)
+    };
+    let mut spare = row()?;
+    let idle = Path {
+        leaving: &[],
+        row: spare,
+    };
+    let mut both = Buf::filled(2 * states, idle)?;
+    for path in both.iter_mut() {
+        path.row = row()?;
     }
     let (mut paths, mut next) = both.split_at_mut_checked(states).ok_or(SPACE)?;
-    let mut spare = 2 * count;
     let mut marks = Buf::filled(states, Mark { pos: -1, path: 0 })?;
+    let maximize = &*tnfa.layout.maximize;
+    let first_is_least = maximize.first() == Some(&false);
 
     let mut end = -1;
-    let mut reached = 0u32;
+    let mut reached = 0;
     let mut at = Cursor::START;
     at.advance(subject)?;
     loop {
         if end < 0 {
-            // A match can also begin here.
-            for entry in tnfa.entries.iter() {
+            // A match can also begin here, if any can begin so.
+            let entries = if tnfa.begins(at.next) {
+                &*tnfa.entries
+            } else {
+                &[]
+            };
+            for entry in entries {
                 let mark = marks.get_mut(entry.state as usize).ok_or(SPACE)?;
                 if mark.pos >= at.pos || !mode.admits(entry.assertions, &at) {
                     continue;
                 }
-                let path = next.get_mut(reached as usize).ok_or(SPACE)?;
-                path.state = entry.state;
-                let row = rows.get_mut(path.row);
-                for offset in row.iter_mut() {
-                    *offset = UNSET;
+                let path = next.get_mut(reached).ok_or(SPACE)?;
+                path.leaving = tnfa.leaving(entry.state);
+                for offset in path.row {
+                    offset.set(UNSET);
                 }
-                stamp(row, entry.tags, &tnfa.tags, at.pos);
+                stamp(path.row, entry.tags, &tnfa.tags, at.pos);
                 if entry.state == tnfa.accepting {
                     end = at.pos;
-                    copy(row, best);
+                    copy(path.row, best);
                 }
                 *mark = Mark {
                     pos: at.pos,
@@ -128,7 +127,7 @@ pub fn run(
                 };
                 reached += 1;
             }
-        } else if best.is_empty() || reached == 0 {
+        } else if width == 0 || reached == 0 {
             break;
         }
         if at.next == 0 {
@@ -136,41 +135,56 @@ pub fn run(
         }
         at.advance(subject)?;
         swap(&mut paths, &mut next);
-        let active = reached as usize;
+        let active = reached;
         reached = 0;
         for from in paths.iter().take(active) {
-            for t in tnfa.leaving(from.state) {
+            for t in from.leaving {
                 if !mode.takes(tnfa, t, &at) {
                     continue;
                 }
-                rows.copy(from.row, spare);
-                stamp(rows.get_mut(spare), t.tags, &tnfa.tags, at.pos);
                 let mark = marks.get_mut(t.target as usize).ok_or(SPACE)?;
                 let path;
-                let accepted = if mark.pos < at.pos {
+                if mark.pos < at.pos {
+                    copy(from.row, spare);
+                    stamp(spare, t.tags, &tnfa.tags, at.pos);
                     *mark = Mark {
                         pos: at.pos,
                         path: reached,
                     };
-                    path = next.get_mut(reached as usize).ok_or(SPACE)?;
-                    path.state = t.target;
+                    path = next.get_mut(reached).ok_or(SPACE)?;
+                    path.leaving = tnfa.leaving(t.target);
                     reached += 1;
+                    swap(&mut path.row, &mut spare);
                     // A longer match counts if it does not begin later.
-                    end == -1
-                        || matches!((rows.get(spare).first(), best.first()),
-                            (Some(new), Some(old)) if new <= old)
-                } else {
-                    path = next.get_mut(mark.path as usize).ok_or(SPACE)?;
-                    if !wins(rows.get(spare), rows.get(path.row), &tnfa.layout.maximize) {
+                    if t.target != tnfa.accepting
+                        || end != -1
+                            && !matches!((path.row.first(), best.first()),
+                                (Some(new), Some(old)) if new.get() <= old.get())
+                    {
                         continue;
                     }
-                    true
-                };
-                swap(&mut path.row, &mut spare);
-                if accepted && t.target == tnfa.accepting {
-                    end = at.pos;
-                    copy(rows.get(path.row), best);
+                } else {
+                    path = next.get_mut(mark.path).ok_or(SPACE)?;
+                    // Most paths that meet another one began later. They lose
+                    // whether or not the transition sets the first tag.
+                    if first_is_least
+                        && let (Some(new), Some(old)) = (from.row.first(), path.row.first())
+                        && new.get().min(at.pos) > old.get()
+                    {
+                        continue;
+                    }
+                    copy(from.row, spare);
+                    stamp(spare, t.tags, &tnfa.tags, at.pos);
+                    if !better(spare, path.row, maximize) {
+                        continue;
+                    }
+                    swap(&mut path.row, &mut spare);
+                    if t.target != tnfa.accepting {
+                        continue;
+                    }
                 }
+                end = at.pos;
+                copy(path.row, best);
             }
         }
     }
