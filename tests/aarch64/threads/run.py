@@ -15,7 +15,7 @@ def main():
         raise SystemExit("native aarch64 required")
     args.out.mkdir(parents=True, exist_ok=True)
     bad = 0
-    for name in ("cancel", "interpose"):
+    for name in ("cancel", "interpose", "keys", "aio_reuse"):
         obj = args.out / f"{name}.o"
         subprocess.run(["gcc", "-O2", "-fno-builtin", "-nostdinc", "-isystem", args.musl / "include",
                         "-c", HERE / f"{name}.c", "-o", obj], check=True)
@@ -30,6 +30,10 @@ def main():
                                      stderr=subprocess.STDOUT, text=True) for s, e in runs.items()}
         texts = {s: (p.communicate()[0].splitlines(), p.returncode) for s, p in procs.items()}
         (musl, mc), (velc, vc) = texts["musl"], texts["velc"]
+        if name == "aio_reuse":  # musl has a race here.
+            print(f"{name}: musl {musl}, velc {velc}")
+            bad += velc != ["wrong 0"] or vc != 0
+            continue
         for i in range(max(len(musl), len(velc))):
             a, b = (x[i] if i < len(x) else "<missing>" for x in (musl, velc))
             if a != b:

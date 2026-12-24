@@ -111,7 +111,7 @@ static void pending_then_block(void *(*f)(void *), const char *name) {
 static void *disabled(void *p) {
 	(void)p; int old = -1;
 	pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &old);
-	struct timespec t = {0, 60000000};
+	struct timespec t = {5, 0}; /* The request ends it early, even on a loaded machine. */
 	int r = nanosleep(&t, 0);
 	printf("disabled old=%d sleep=%d\n", old, r);
 	pthread_setcancelstate(PTHREAD_CANCEL_ENABLE, &old);
