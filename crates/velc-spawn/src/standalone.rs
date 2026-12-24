@@ -61,7 +61,22 @@ unsafe extern "C" {
     fn free(p: *mut c_void);
     fn __execvpe(p: *const c_char, argv: Strings, env: Strings) -> i32;
     fn __errno_location() -> *mut i32;
+    fn __velc_abort_fork_gate(before: bool);
+    fn __velc_clone_raw(
+        func: extern "C" fn(*mut c_void) -> i32,
+        stack: *mut c_void,
+        flags: i32,
+        arg: *mut c_void,
+        parent: *mut i32,
+        tls: *mut c_void,
+        child: *mut i32,
+    ) -> isize;
 }
+const RESETIDS: i32 = 1;
+const SETPGROUP: i32 = 2;
+const SETSIGDEF: i32 = 4;
+const SETSIGMASK: i32 = 8;
+const SETSID: i32 = 128;
 const CLOSE: u32 = 1;
 const DUP: u32 = 2;
 const OPEN: u32 = 3;
@@ -76,10 +91,9 @@ fn flags_valid(flags:i16)->(ok:bool)
 {flags>=0 && flags<=255}
 
 #[inline(always)]
-#[allow(clippy::manual_range_contains)]
-fn executable_flags(flags:i32)->(ok:bool)
- ensures ok==(0<=flags<=255 && flags&0x31==0)
-{flags>=0 && flags<=255 && flags&0x31==0}
+fn wants(flags:i32,request:i32)->(yes:bool)
+ ensures yes==(flags&request!=0)
+{flags&request!=0}
 
 #[inline(always)]
 fn valid_fd(fd:i32)->(ok:bool)
@@ -134,10 +148,11 @@ fn mask_value(requested:bool,old:u64,new:u64)->(r:u64)
  m & !0x380000000u64
 }
 
+/// A closed pipe means that the new program runs; a word is the child's error.
 #[inline(always)]
 fn read_result(n:usize,message:i32)->(e:i32)
- ensures e==if n==0 {0i32}else if n==4 && 1<=message<=4095 {message}else{5i32}
-{if n==0 {0}else if n==4 && message>0 && message<=4095 {message}else{5}}
+ ensures e==if n==4 {message}else{0i32}
+{if n==4 {message}else{0}}
 }
 
 #[unsafe(no_mangle)]
@@ -398,7 +413,7 @@ fn sig_defaults(flags: i32, defaults: u64) {
     };
     let mut current = MaybeUninit::<KernelSigaction>::uninit();
     for sig in 1..=64u32 {
-        let force = flags & 4 != 0 && set_has(defaults, sig);
+        let force = wants(flags, SETSIGDEF) && set_has(defaults, sig);
         if force {
             reset.handler = 0;
         } else {
@@ -501,17 +516,27 @@ fn child(s: &Spawn<'_>, mask: u64, flags: i32, mut write: i32, read: i32) -> ! {
     close(read);
     let defaults = s.attr.map_or(0, |a| a.defaults[0]);
     sig_defaults(flags, defaults);
-    if flags & 128 != 0 {
+    if wants(flags, SETSID) {
         let e = err(raw(112, 0, 0, 0, 0));
         if e != 0 {
             child_fail(write, e);
         }
     }
-    if flags & 2 != 0 {
+    if wants(flags, SETPGROUP) {
         let pgroup = s.attr.map_or(0, |a| a.pgroup);
         let e = err(raw(109, 0, pgroup as usize, 0, 0));
         if e != 0 {
             child_fail(write, e);
+        }
+    }
+    if wants(flags, RESETIDS) {
+        // Direct calls: the library functions would change every thread of the
+        // parent, whose memory this process shares.
+        for (get, set) in [(104, 106), (102, 105)] {
+            let e = err(raw(set, raw(get, 0, 0, 0, 0), 0, 0, 0));
+            if e != 0 {
+                child_fail(write, e);
+            }
         }
     }
     if !s.actions.is_null() {
@@ -534,66 +559,100 @@ fn child(s: &Spawn<'_>, mask: u64, flags: i32, mut write: i32, read: i32) -> ! {
             }
         }
     }
-    let target_mask = mask_value(flags & 8 != 0, mask, s.attr.map_or(0, |a| a.mask[0]));
+    let target_mask = mask_value(
+        wants(flags, SETSIGMASK),
+        mask,
+        s.attr.map_or(0, |a| a.mask[0]),
+    );
     let e = sigmask(2, &raw const target_mask, ptr::null_mut());
     if e != 0 {
         child_fail(write, e);
     }
-    let e = if s.search {
-        unsafe {
-            __execvpe(s.file, s.argv, s.env);
-            __errno_location().read()
-        }
+    // Like the program's own exec functions, a failure also sets errno. The
+    // caller sees that, because the memory is shared.
+    let errno = unsafe { __errno_location() };
+    if s.search {
+        unsafe { __execvpe(s.file, s.argv, s.env) };
     } else {
-        err(raw(59, s.file as usize, s.argv as usize, s.env as usize, 0))
-    };
-    child_fail(write, if e == 0 { 5 } else { e });
+        let e = err(raw(59, s.file as usize, s.argv as usize, s.env as usize, 0));
+        unsafe { errno.write(e) };
+    }
+    child_fail(write, unsafe { errno.read() });
 }
 
+/// Everything that the child needs; the parent waits until the child is done.
+struct Start<'a> {
+    spawn: &'a Spawn<'a>,
+    mask: u64,
+    flags: i32,
+    pipe: [i32; 2],
+}
+extern "C" fn start(arg: *mut c_void) -> i32 {
+    // SAFETY: `spawn` passes its live, no longer changing Start object.
+    let s = unsafe { &*arg.cast::<Start<'_>>() };
+    child(s.spawn, s.mask, s.flags, s.pipe[1], s.pipe[0])
+}
+/// Room for a complete path in __execvpe and for the frames above it.
+#[repr(C, align(16))]
+struct Stack([MaybeUninit<u8>; 8192]);
+const VM_VFORK_SIGCHLD: i32 = 0x100 | 0x4000 | 17;
+
 fn spawn(out: *mut i32, s: Spawn<'_>) -> i32 {
-    let flags = s.attr.map_or(0, |a| a.flags);
-    if !executable_flags(flags) {
-        return 95;
-    }
-    let mut fds = [0i32; 2];
     let mut old = 0u64;
     let all = u64::MAX;
     let e = sigmask(0, &raw const all, &raw mut old);
     if e != 0 {
         return e;
     }
+    // The lock keeps the action of SIGABRT stable while the child copies it,
+    // and keeps the pipe from leaking into a concurrent fork without exec.
+    // SAFETY: every signal is blocked until the release below.
+    unsafe { __velc_abort_fork_gate(true) };
+    let mut fds = [0i32; 2];
     let e = err(raw(293, (&raw mut fds) as usize, 0x80000, 0, 0));
     if e != 0 {
+        unsafe {
+            __velc_abort_fork_gate(false);
+            __errno_location().write(e);
+        }
         let _ = sigmask(2, &raw const old, ptr::null_mut());
         return e;
     }
-    let result = raw(57, 0, 0, 0, 0);
-    if result == 0 {
-        child(&s, old, flags, fds[1], fds[0]);
-    }
+    let mut start_info = Start {
+        flags: s.attr.map_or(0, |a| a.flags),
+        spawn: &s,
+        mask: old,
+        pipe: fds,
+    };
+    let mut stack = MaybeUninit::<Stack>::uninit();
+    // SAFETY: CLONE_VFORK suspends this thread, and with it both objects, until
+    // the child has left this memory by exec or exit.
+    let result = unsafe {
+        __velc_clone_raw(
+            start,
+            stack.as_mut_ptr().add(1).cast(),
+            VM_VFORK_SIGCHLD,
+            (&raw mut start_info).cast(),
+            ptr::null_mut(),
+            ptr::null_mut(),
+            ptr::null_mut(),
+        )
+    } as usize;
     close(fds[1]);
+    unsafe { __velc_abort_fork_gate(false) };
     let mut e = err(result);
     if e == 0 {
         let mut msg = 0i32;
-        let n = loop {
-            let n = raw(
-                0,
-                fds[0] as usize,
-                &raw mut msg as usize,
-                size_of::<i32>(),
-                0,
-            );
-            if err(n) != 4 {
-                break n;
-            }
-        };
-        e = if err(n) != 0 {
-            err(n)
-        } else {
-            read_result(n, msg)
-        };
-        if e != 0 {
-            while err(raw(61, result, 0, 0, 0)) == 4 {}
+        let n = raw(
+            0,
+            fds[0] as usize,
+            &raw mut msg as usize,
+            size_of::<i32>(),
+            0,
+        );
+        e = read_result(n, msg);
+        if n == size_of::<i32>() {
+            let _ = raw(61, result, 0, 0, 0);
         }
     }
     close(fds[0]);

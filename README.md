@@ -233,9 +233,9 @@ unnamed semaphores, FILE locking, TSD and concurrent TLS for the tested
 settings. These are finite tests; atomics, the Linux kernel and assembly
 remain trust boundaries rather than end-to-end concurrency proofs.
 
-The process subset supports local `posix_spawn`/`posix_spawnp` file-action
-and signal setup. Unsupported scheduling and reset-ID spawn flags fail
-instead of claiming successful execution. Credential changes are accepted
+`posix_spawn`/`posix_spawnp` follow musl: every attribute flag is accepted, the
+scheduling flags have no effect, and the child shares the caller's memory until
+it runs the new program. Credential changes are accepted
 only by the native single-thread gate; after a thread creation attempt
 they fail with ENOTSUP unless running in a newly forked single-thread
 child. Kernel authorization is unchanged. Tests use only invalid IDs,
