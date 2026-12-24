@@ -76,7 +76,7 @@ units = {
     "accounts": (14, {"":"digit accum membership_count login_fits err group_room copy_room colon_at comma_at record_match next_colon after_colon iter_offset output_status member_separator shell_transition shell_line_extent shell_line_route","nscd":"length passwd_layout ordered"}),
     "sqrt": (4, {"":"unchanged32 unchanged64"}),
     "trig32": (14, {"":"route split_large grow sincosf_div sincosf_quadrant sincosf_phase", "tanf":"odd_quadrant shortcut"}),
-    "float32": (22, {"":"exp_scale exp_route log_route log_split exp2f_class", "powf":"log_split_pow parity special pow_exponent scale_key"}),
+    "float32": (22, {"":"exp_scale exp_usual exp_route log_usual log_route log_split exp2f_class", "powf":"log_split_pow parity special pow_exponent scale_key"}),
     "trig80": (11, {"":"split_exponent source_index product_end grow accepted_chunks refine80 quadrant80 tan_odd80"}),
     "trig": (20, {"":"product_end compression_count upper quadrant split_large workspace_end source_index mantissa_scale tan_route tan_odd tan_high tan_complement sincos_route"}),
     "invhyper": (7, {"":"split64 split32 asinh_route acosh_route atanh_route"}),
@@ -105,7 +105,7 @@ units = {
     "fma80": (1, {"":"fma80_spread"}),
     "fma64": (17, {"":"mantissa product jam jam_tail min_subnormal_marker"}),
     "fmaf": (12, {"":"midpoint tweak product_inputs finite_product locate_binade"}),
-    "exp": (13, {"":"input_class table_split shift_range exp2_class exp2_adjust"}),
+    "exp": (13, {"":"input_class table_split shift_range exp2_usual exp2_class exp2_adjust"}),
     "fmod": (81, {"":"residue normalize64 normalize32 compute64 compute32 semantic64 semantic32 scaled_mod order_value"}),
     "strptime": (25, {"": "white decimal alpha fold whitespace lane range_width range_value read_range field_slot match_bytes signed_bits date_year marked_year zone_digits meridiem date_window project_end date_error complete_match"}),
     "strftime": (12, {"": "slot terminator next_used format_result classify width_digit width_step year_pad digit_step iso_week"}),
@@ -142,7 +142,7 @@ units = {
     "timezone": (54, {"tzif": ("capacity read_be r_guard byte block layout time_at event_kind kind "
                                   "validate_events upper_bound historical_wall_band"), "": ("wall_to_utc peek digit low32 next_digit number skip off alpha designation parse_rule parse rule_text "
                           "floor_pair month_start leap month_length compat_weekday target_month_day "
-                          "rule_local selected transition_year same_tz add_offset")}),
+                          "rule_local selected year_of transition_year same_tz add_offset")}),
     "jump": (6, {"": "mask_route direction __sigsetjmp_tail reentry_value longjmp"}),
     "civil": (26, {"": ("floor_pair split_day clock_fields weekday month_parts weekday_index month_index "
                         "two_digits in_tm_year normalized_secs write_year epoch_day month_of_ordinal "
@@ -225,7 +225,7 @@ units = {
         "output_bounds": ("append nul_at decimal_step star_width width_padding int_padding "
                           "signed_magnitude effective_precision render_digits decimal_scan cstr_len io_count mode_scan raw_mode_flags read_line"),
     }),
-    "posix": (36, {"posix": "normalize_stat",
+    "posix": (36, {"posix": "normalize_stat", "vdso": "get same gnu_count version find",
         "checks": ("rename_plan same_directory raw_errno error_raw stat_route statx_legacy statx_device statx_mask sleep_route readlink_len readlink_result "
                    "micros nanos_from_micros normal_ns current_times valid_or_special subsecond remainder previous_alarm utc_result bounded_field materialize timex_route adjtime_plan adjtime_split"),
     }),

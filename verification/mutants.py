@@ -91,6 +91,15 @@ ROWS = [
     ("regex", "bounds.rs", "take_result_len", "{ n - 1 }", "{ n }"),
     ("regex", "bounds.rs", "child", "Some(2 * i + 1)", "Some(2 * i + 2)"),
     ("regex", "bounds.rs", "accum", "n <= 255", "n <= 256"),
+    ("timezone", "standalone.rs", "year_of", "month_start(y,1)*86400>t\n", "month_start(y,1)*86400>t+1\n"),
+    ("timezone", "standalone.rs", "year_of", "month_start(y+1,1)*86400<=t", "month_start(y+1,1)*86400<t"),
+    ("float32", "standalone.rs", "log_usual", " && x!=0x3f800000", ""),
+    ("float32", "standalone.rs", "exp_usual", "<0x42b00000", "<=0x42b00000"),
+    ("exp", "standalone.rs", "exp2_usual", "<0x03f0_0000_0000_0000", "<0x0400_0000_0000_0001"),
+    ("tsd", "standalone.rs", "current", "owner != 0 && ", ""),
+    ("posix", "vdso.rs", "get", "image.size - at < n", "image.size - at + 1 < n"),
+    ("posix", "vdso.rs", "same", "image.size - at <= text.len()", "image.size - at < text.len()"),
+    ("posix", "vdso.rs", "find", "offset != 0 || size > usize::MAX - base", "offset != 0"),
 ]
 REJECTED = re.compile(r"^error: (postcondition|precondition|invariant|assertion|loop invariant|possible|"
                       r"unable to prove|decreases)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
