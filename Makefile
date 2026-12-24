@@ -65,15 +65,10 @@ negatives:
 	bash tests/s92r-linux/negative.sh
 	bash tests/s92r-timex/negative.sh
 	bash tests/adjtime-next/negative.sh
-	bash tests/s92r-cookie/pending-negative.sh
-	bash tests/stdio-wide-cache/negative.sh
-	bash tests/stdio-fgetws-step/negative.sh
 	bash tests/stdio-fputws-chunk/negative.sh
-	bash tests/stdio-named-reopen/negative.sh
 	bash tests/crypt-legacy/sha256-negative.sh
 	bash tests/crypt-legacy/md5-sha512-negative.sh
 	bash tests/strtod/lexical-origin-ordinal-negative.sh
-	bash tests/open-arguments/negative.sh
 	bash tests/syncfs/negative.sh
 	bash tests/two-way-budget/negative.sh
 	bash tests/selflegacy/negative.sh
@@ -95,7 +90,6 @@ negatives:
 	bash tests/musl-crt/negative.sh
 	bash tests/relro-main-page-tail/negative.sh
 	bash tests/regex-bytes/negative.sh
-	bash tests/fgetln/legacy-negative.sh
 	bash tests/signal/xsi-negative.sh
 	bash tests/cancel-lease/check.sh target/velc
 	bash tests/cancel-lease/negative.sh
@@ -103,6 +97,7 @@ negatives:
 	bash tests/fgets-batch/negative.sh
 	bash tests/tls-main-ie/proof-negative.sh
 	python3 tests/release-replay/mutation_receipts.py
+	source tools/env.sh; python3 verification/mutants.py
 	./verification/negative.sh
 	./tests/chain/negative.sh
 	source tools/env.sh; tests/diff/negatives.sh "$$MUSL_SO" target/tests/negative
@@ -175,7 +170,6 @@ static-tests: build fallback libc-test-source
 	bash tests/cancel-public/check.sh target/velc
 	bash tests/cancel-wait-entry/check.sh target/velc
 	bash tests/cancel-wait-entry/negative.sh target/velc
-	bash tests/cookie/mode-negative.sh
 	bash tests/cookie/exit-check.sh target/velc
 	bash tests/cookie/exit-negative.sh
 	bash tests/procfdname/check.sh target/velc
@@ -246,9 +240,7 @@ static-tests: build fallback libc-test-source
 	bash tests/signalfd/check.sh target/velc
 	bash tests/protocol/check.sh target/velc
 	source tools/env.sh; bash tests/netdb/reverse-local.sh target/velc "$$MUSL_PREFIX/lib"
-	bash tests/netdb/reverse-local-negative.sh
 	source tools/env.sh; bash tests/netdb/reverse-services.sh target/velc "$$MUSL_PREFIX/lib"
-	bash tests/netdb/reverse-services-negative.sh
 	bash tests/statx/check.sh target/velc
 	bash tests/sched-native/check.sh target/velc
 	bash tests/exec-list/check.sh target/velc
@@ -562,12 +554,10 @@ resolver-names-parity: build
 	source tools/env.sh; bash tests/s93r-reverse-hostent/check.sh target/velc "$$MUSL_PREFIX/lib"
 	bash tests/s93r-reverse-hostent/negative.sh
 	bash tests/s93r-reverse-miss/check.sh target/velc
-	bash tests/s93r-reverse-miss/negative.sh
 	bash tests/netdb/addrinfo-slot-negative.sh
 	bash tests/s93r-forward-hostent/check.sh target/velc
 	bash tests/s93r-numeric-pie/check.sh target/velc
 	bash tests/s93r-forward-hostent/sdk.sh
-	bash tests/s93r-forward-hostent/negative.sh
 	bash tests/netdb-reference-empty/check.sh target/velc
 	bash tests/ulimit-own/check.sh target/velc
 	bash tests/ulimit-own/negative.sh
@@ -610,7 +600,6 @@ localedata-parity: build
 regutf-parity: build
 	bash tools/get-libc-test.sh
 	VELC_ROOT="$(CURDIR)" VELC_TEST_OUT="$(CURDIR)/target/tests/regutf" bash tests/regutf/gate.sh
-	bash tests/regutf/negative.sh
 busybox-regutf: build busybox-source
 	source tools/env.sh; d=$$(mktemp -d "$(CURDIR)/target/busybox-regutf.XXXXXX"); python3 tests/regutf/grep.py --repo "$(CURDIR)" --checkout "$$VELC_REFS/busybox-1.37.0" --out "$$d/run" --core "$(CURDIR)/target/velc" --musl "$$MUSL_PREFIX"
 
