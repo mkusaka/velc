@@ -3,7 +3,6 @@
 use core::{
     ffi::{CStr, c_char, c_void},
     ptr,
-    sync::atomic::{AtomicBool, Ordering},
 };
 use vstd::prelude::*;
 #[repr(C)]
@@ -168,13 +167,13 @@ static mut ONE: Mnt = Mnt {
     freq: 0,
     pass: 0,
 };
-static ACTIVE: AtomicBool = AtomicBool::new(false);
+static ACTIVE: Lock = Lock::new();
 /// A reader may hold ACTIVE for as long as its stream blocks, so fork does not
 /// wait for it. The child has no other reader and starts with it free.
 #[unsafe(no_mangle)]
 extern "C" fn __velc_mntent_fork_gate(phase: i32) {
     if phase > 0 {
-        ACTIVE.store(false, Ordering::Release);
+        ACTIVE.reset();
     }
 }
 core::arch::global_asm!(".hidden __velc_mntent_fork_gate");
@@ -296,14 +295,9 @@ pub unsafe extern "C" fn getmntent_r(
 /// be used across calls; callers serialize ownership of returned records.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn getmntent(f: *mut c_void) -> *mut Mnt {
-    while ACTIVE
-        .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
-        .is_err()
-    {
-        core::hint::spin_loop();
-    }
+    ACTIVE.acquire();
     let m = parse(f, &raw mut ONE, ptr::null_mut(), 0, true);
-    ACTIVE.store(false, Ordering::Release);
+    ACTIVE.release();
     m
 }
 /// # Safety
@@ -341,3 +335,7 @@ pub unsafe extern "C" fn hasmntopt(m: *const Mnt, key: *const c_char) -> *mut c_
         None => ptr::null_mut(),
     }
 }
+
+#[path = "../../velc-lock/src/lib.rs"]
+mod sleeping;
+use sleeping::Lock;

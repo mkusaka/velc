@@ -2,14 +2,10 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 // Deterministic legacy random state format, matching pinned musl v1.2.6.
 // This is not a cryptographic random source.
-use core::{
-    ffi::c_char,
-    ptr,
-    sync::atomic::{AtomicBool, Ordering},
-};
+use core::{ffi::c_char, ptr};
 use vstd::prelude::*;
 const A: u64 = 6364136223846793005;
-static LOCK: AtomicBool = AtomicBool::new(false);
+static LOCK: Lock = Lock::new();
 const fn default_words() -> [u32; 32] {
     let mut storage = [0u32; 32];
     let (mut s, mut i) = (1u64, 1);
@@ -163,15 +159,10 @@ fn payload_at(i:u32)->(r:usize)
 {(4*(i+1)) as usize}
 }
 fn lock() {
-    while LOCK
-        .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
-        .is_err()
-    {
-        core::hint::spin_loop();
-    }
+    LOCK.acquire();
 }
 fn unlock() {
-    LOCK.store(false, Ordering::Release);
+    LOCK.release();
 }
 fn publish(s: State) {
     unsafe { (&raw mut LIVE).write(s) }
@@ -306,3 +297,7 @@ pub extern "C" fn __velc_random_fork_gate(before: bool) {
     if before { lock() } else { unlock() }
 }
 core::arch::global_asm!(".hidden __velc_random_fork_gate");
+
+#[path = "../../velc-lock/src/lib.rs"]
+mod sleeping;
+use sleeping::Lock;

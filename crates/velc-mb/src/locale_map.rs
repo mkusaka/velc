@@ -8,7 +8,6 @@
 use super::__errno_location;
 use core::ffi::{CStr, c_char, c_void};
 use core::ptr::null;
-use core::sync::atomic::{AtomicBool, Ordering};
 use vstd::prelude::*;
 
 pub(super) const CATEGORIES: usize = 6;
@@ -46,24 +45,19 @@ unsafe extern "C" {
     fn __mo_lookup(data: *const c_void, size: usize, key: *const c_char) -> *const c_char;
 }
 
-static LOCK: AtomicBool = AtomicBool::new(false);
+static LOCK: Lock = Lock::new();
 /// Serialises changes of the global locale and of the list of maps.
 pub(super) struct Guard;
 impl Guard {
     pub(super) fn take() -> Self {
-        while LOCK
-            .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
-            .is_err()
-        {
-            core::hint::spin_loop();
-        }
+        LOCK.acquire();
         Self
     }
 }
 impl Drop for Guard {
     #[inline(always)]
     fn drop(&mut self) {
-        LOCK.store(false, Ordering::Release);
+        LOCK.release();
     }
 }
 /// Close the lock for fork (-1), then open it in the parent (0) or child (1).
@@ -333,3 +327,7 @@ pub(super) fn label(map: *const Map) -> *const c_char {
     // SAFETY: maps are never released.
     unsafe { map.as_ref() }.map_or(c"C".as_ptr(), Map::name)
 }
+
+#[path = "../../velc-lock/src/lib.rs"]
+mod sleeping;
+use sleeping::Lock;

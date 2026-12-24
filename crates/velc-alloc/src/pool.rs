@@ -1,8 +1,7 @@
 //! Bounded, lazily mapped pools for the most common small allocations.
 use core::cell::UnsafeCell;
-use core::hint::spin_loop;
 use core::ptr;
-use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicUsize, Ordering};
+use core::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
 
 use super::allocator::{Header, map, unmap};
 use super::pool_logic::{self, SlotStack};
@@ -18,7 +17,7 @@ struct State {
 }
 
 pub(super) struct Class {
-    locked: AtomicBool,
+    locked: Lock,
     state: UnsafeCell<State>,
     pub(super) capacity: usize,
     slots: usize,
@@ -29,29 +28,17 @@ pub(super) struct Class {
 // SAFETY: the atomic lock is the only entrance to &mut State.
 unsafe impl Sync for Class {}
 
-static PUBLISH: AtomicBool = AtomicBool::new(false);
-
-#[inline(always)]
-fn lock(word: &AtomicBool) {
-    while word.swap(true, Ordering::Acquire) {
-        while word.load(Ordering::Relaxed) {
-            spin_loop();
-        }
-    }
-}
+static PUBLISH: Lock = Lock::new();
 
 #[cold]
 #[inline(never)]
-fn contended(word: &AtomicBool, spread: Option<&AtomicUsize>) {
+fn contended(lock: &Lock, spread: Option<&AtomicUsize>) {
     if let Some(s) = spread
         && s.load(Ordering::Relaxed) < BANKS
     {
         s.fetch_or(BANKS, Ordering::Relaxed);
     }
-    while word.load(Ordering::Relaxed) {
-        spin_loop();
-    }
-    lock(word);
+    lock.acquire();
 }
 #[cfg(velc_allocator_fork_probe)]
 unsafe extern "C" {
@@ -67,7 +54,7 @@ impl Class {
         assert!(slab / (capacity + SLOT_OFFSET) <= 2730);
         assert!(capacity.is_multiple_of(16) && slab.is_multiple_of(4096));
         Self {
-            locked: AtomicBool::new(false),
+            locked: Lock::new(),
             state: UnsafeCell::new(State {
                 base: ptr::null_mut(),
                 ids: SlotStack::empty(),
@@ -81,7 +68,7 @@ impl Class {
 
     #[inline(always)]
     fn with_state<R>(&self, spread: Option<&AtomicUsize>, f: impl FnOnce(&mut State) -> R) -> R {
-        if self.locked.swap(true, Ordering::Acquire) {
+        if !self.locked.try_acquire() {
             contended(&self.locked, spread);
         }
         #[cfg(velc_allocator_fork_probe)]
@@ -89,7 +76,7 @@ impl Class {
             __test_alloc_class_acquired();
         }
         let res = f(unsafe { &mut *self.state.get() });
-        self.locked.store(false, Ordering::Release);
+        self.locked.release();
         res
     }
 
@@ -172,14 +159,14 @@ fn fresh(t: &Tier, bank: usize, primary: &Class) -> Option<&'static Class> {
     // Only publication of a previously absent descriptor uses this gate. A fork
     // cannot see an in-progress descriptor mapping or a newly published owner
     // omitted from its lock inventory. Existing allocation/free never takes it.
-    lock(&PUBLISH);
+    PUBLISH.acquire();
     let result = publish(
         cell,
         primary,
         bank,
         t.hot[0].load(Ordering::Relaxed) >= BANKS,
     );
-    PUBLISH.store(false, Ordering::Release);
+    PUBLISH.release();
     result
 }
 fn publish(
@@ -198,7 +185,7 @@ fn publish(
     let p = unsafe { map(len) }.ok()?.cast::<Class>();
     unsafe {
         p.write(Class {
-            locked: AtomicBool::new(false),
+            locked: Lock::new(),
             state: UnsafeCell::new(State {
                 base: ptr::null_mut(),
                 ids: SlotStack::empty(),
@@ -327,14 +314,14 @@ fn visit(class: usize, bank: usize, acquire: bool) {
     if let Some(c) = c {
         if acquire {
             #[cfg(velc_allocator_fork_probe)]
-            if c.locked.load(Ordering::Acquire) {
+            if c.locked.held() {
                 unsafe {
                     __test_fork_class_blocked();
                 }
             }
-            lock(&c.locked);
+            c.locked.acquire();
         } else {
-            c.locked.store(false, Ordering::Release);
+            c.locked.release();
         }
     }
 }
@@ -344,7 +331,7 @@ pub extern "C" fn __velc_alloc_fork_gate(acquire: bool) {
         return;
     }
     if acquire {
-        lock(&PUBLISH);
+        PUBLISH.acquire();
     }
     let mut step = 0;
     while let Some((class, bank)) = pool_logic::fork_coordinate(step, acquire) {
@@ -352,7 +339,11 @@ pub extern "C" fn __velc_alloc_fork_gate(acquire: bool) {
         step += 1;
     }
     if !acquire {
-        PUBLISH.store(false, Ordering::Release);
+        PUBLISH.release();
     }
 }
 core::arch::global_asm!(".hidden __velc_alloc_fork_gate");
+
+#[path = "../../velc-lock/src/lib.rs"]
+mod sleeping;
+use sleeping::Lock;

@@ -4,7 +4,7 @@
 use core::{
     ffi::c_void,
     ptr,
-    sync::atomic::{AtomicBool, AtomicPtr, AtomicUsize, Ordering},
+    sync::atomic::{AtomicPtr, AtomicUsize, Ordering},
 };
 use vstd::prelude::*;
 type Handler = Option<unsafe extern "C" fn()>;
@@ -16,7 +16,7 @@ struct Entry {
     parent: Handler,
     child: Handler,
 }
-static GATE: AtomicBool = AtomicBool::new(false);
+static GATE: Lock = Lock::new();
 static FIRST: AtomicPtr<Entry> = AtomicPtr::new(ptr::null_mut());
 static LAST: AtomicPtr<Entry> = AtomicPtr::new(ptr::null_mut());
 static COUNT: AtomicUsize = AtomicUsize::new(0);
@@ -54,15 +54,10 @@ proof fn inverse_positions(n:usize,i:usize)
 {}
 }
 pub(super) fn lock() {
-    while GATE
-        .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
-        .is_err()
-    {
-        core::hint::spin_loop()
-    }
+    GATE.acquire();
 }
 pub(super) fn unlock() {
-    GATE.store(false, Ordering::Release)
+    GATE.release()
 }
 pub(super) fn snapshot() -> Snapshot {
     lock();
@@ -142,3 +137,7 @@ pub unsafe extern "C" fn pthread_atfork(pre: Handler, par: Handler, child: Handl
         0
     }
 }
+
+#[path = "../../velc-lock/src/lib.rs"]
+mod sleeping;
+use sleeping::Lock;

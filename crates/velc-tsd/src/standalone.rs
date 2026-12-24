@@ -5,7 +5,7 @@ use core::{
     cell::UnsafeCell,
     ffi::c_void,
     mem, ptr,
-    sync::atomic::{AtomicBool, AtomicUsize, Ordering},
+    sync::atomic::{AtomicUsize, Ordering},
 };
 use vstd::prelude::*;
 
@@ -91,13 +91,13 @@ struct Table {
     dtors: [Dtor; KEYS],
 }
 struct State {
-    lock: AtomicBool,
+    lock: Lock,
     table: UnsafeCell<Table>,
 }
 // Every runtime reference to the table is scoped by with_table and the single atomic lock.
 unsafe impl Sync for State {}
 static STATE: State = State {
-    lock: AtomicBool::new(false),
+    lock: Lock::new(),
     table: UnsafeCell::new(Table {
         next: 0,
         generations: [0; KEYS],
@@ -111,21 +111,10 @@ static STATE: State = State {
 static OWNERS: [AtomicUsize; KEYS] = [const { AtomicUsize::new(0) }; KEYS];
 
 fn lock() {
-    loop {
-        if STATE
-            .lock
-            .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
-            .is_ok()
-        {
-            break;
-        }
-        while STATE.lock.load(Ordering::Relaxed) {
-            core::hint::spin_loop();
-        }
-    }
+    STATE.lock.acquire();
 }
 fn unlock() {
-    STATE.lock.store(false, Ordering::Release);
+    STATE.lock.release();
 }
 
 fn with_table<T>(f: impl FnOnce(&mut Table) -> T) -> T {
@@ -327,3 +316,7 @@ core::arch::global_asm!(
     .set tss_get, __velc_tsd_get
 "#
 );
+
+#[path = "../../velc-lock/src/lib.rs"]
+mod sleeping;
+use sleeping::Lock;

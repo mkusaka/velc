@@ -253,17 +253,16 @@ pub unsafe extern "C" fn pthread_setaffinity_np(
             return apply(0);
         }
         let old = gate::block(u64::MAX);
-        let lock = &*target.add(SIGNAL_LOCK).cast::<AtomicI32>();
-        while lock
-            .compare_exchange_weak(0, 1, Ordering::Acquire, Ordering::Relaxed)
-            .is_err()
-        {
-            core::hint::spin_loop();
-        }
+        let lock = Lock::from_word(&*target.add(SIGNAL_LOCK).cast::<AtomicI32>());
+        lock.acquire();
         let tid = (*target.add(TID).cast::<AtomicI32>()).load(Ordering::Acquire);
         let status = if tid > 0 { apply(tid) } else { 3 };
-        lock.store(0, Ordering::Release);
+        lock.release();
         gate::restore(old);
         status
     }
 }
+
+#[path = "../../velc-lock/src/lib.rs"]
+mod sleeping;
+use sleeping::Lock;

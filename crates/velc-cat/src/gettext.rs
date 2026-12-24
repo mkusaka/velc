@@ -3,7 +3,6 @@ use super::{__errno_location, Stat, close, fstat, open, read};
 use core::{
     ffi::{CStr, c_char, c_void},
     ptr::{null, null_mut},
-    sync::atomic::{AtomicBool, Ordering},
 };
 use vstd::prelude::*;
 unsafe extern "C" {
@@ -22,24 +21,19 @@ const CATEGORIES: [&[u8]; 6] = [
     b"LC_MESSAGES",
 ];
 #[unsafe(export_name = "__velc_gettext_lock")]
-static LOCK: AtomicBool = AtomicBool::new(false);
+static LOCK: Lock = Lock::new();
 core::arch::global_asm!(".hidden __velc_gettext_lock");
 struct Gate;
 impl Gate {
     fn lock() -> Self {
-        while LOCK
-            .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
-            .is_err()
-        {
-            core::hint::spin_loop();
-        }
+        LOCK.acquire();
         Self
     }
 }
 impl Drop for Gate {
     #[inline(always)]
     fn drop(&mut self) {
-        LOCK.store(false, Ordering::Release);
+        LOCK.release();
     }
 }
 /// Close the lock for fork (-1), then open it in the parent (0) or child (1).
@@ -598,3 +592,7 @@ extern "C" fn dcgettext(k: *const c_char, a: *const c_char, cat: i32) -> *mut c_
 extern "C" fn dgettext(k: *const c_char, a: *const c_char) -> *mut c_char {
     translate(k, a, null(), 1, 5)
 }
+
+#[path = "../../velc-lock/src/lib.rs"]
+mod sleeping;
+use sleeping::Lock;

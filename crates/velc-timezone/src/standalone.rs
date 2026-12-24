@@ -5,7 +5,6 @@
 use core::ffi::{c_char, c_int, c_long, c_void};
 use core::mem::MaybeUninit;
 use core::ptr::{addr_of, addr_of_mut, null, null_mut};
-use core::sync::atomic::{AtomicBool, Ordering};
 use vstd::prelude::*;
 mod tzif;
 
@@ -534,25 +533,20 @@ static mut __timezone: c_long = 0;
 static mut __daylight: c_int = 0;
 static mut NAMES: [[u8; 7]; 2] = [[0; 7]; 2];
 #[unsafe(export_name = "__velc_timezone_lock")]
-static LOCK: AtomicBool = AtomicBool::new(false);
+static LOCK: sleeping::Lock = sleeping::Lock::new();
 static mut SAVED: MaybeUninit<Tm> = MaybeUninit::uninit();
 
 struct Lock;
 impl Lock {
     fn take() -> Self {
-        while LOCK
-            .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
-            .is_err()
-        {
-            core::hint::spin_loop();
-        }
+        LOCK.acquire();
         Self
     }
 }
 impl Drop for Lock {
     #[inline(always)]
     fn drop(&mut self) {
-        LOCK.store(false, Ordering::Release);
+        LOCK.release();
     }
 }
 /// Close the lock for fork (-1), then open it in the parent (0) or child (1).
@@ -1069,3 +1063,6 @@ extern "C" fn __velc_current_zone_name(p: *const c_char) -> *const c_char {
         c"".as_ptr()
     }
 }
+
+#[path = "../../velc-lock/src/lib.rs"]
+mod sleeping;

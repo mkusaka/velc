@@ -3,11 +3,11 @@
 use core::{
     ffi::{CStr, c_char, c_void},
     ptr::null_mut,
-    sync::atomic::{AtomicBool, AtomicPtr, Ordering},
+    sync::atomic::{AtomicPtr, Ordering},
 };
 use vstd::prelude::*;
 unsafe extern "C" {
-    static __velc_gettext_lock: AtomicBool;
+    static __velc_gettext_lock: Lock;
     fn malloc(n: usize) -> *mut c_void;
     fn __errno_location() -> *mut i32;
     fn dgettext(domain: *const c_char, key: *const c_char) -> *mut c_char;
@@ -22,19 +22,14 @@ static DOMAIN: AtomicPtr<c_char> = AtomicPtr::new(null_mut());
 struct Gate;
 impl Gate {
     fn enter() -> Self {
-        while unsafe { &__velc_gettext_lock }
-            .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
-            .is_err()
-        {
-            core::hint::spin_loop();
-        }
+        unsafe { &__velc_gettext_lock }.acquire();
         Self
     }
 }
 impl Drop for Gate {
     #[inline(always)]
     fn drop(&mut self) {
-        unsafe { &__velc_gettext_lock }.store(false, Ordering::Release);
+        unsafe { &__velc_gettext_lock }.release();
     }
 }
 verus! {
@@ -104,3 +99,7 @@ pub unsafe extern "C" fn ngettext(
 ) -> *mut c_char {
     unsafe { dngettext(core::ptr::null(), key, plural, n) }
 }
+
+#[path = "../../velc-lock/src/lib.rs"]
+mod sleeping;
+use sleeping::Lock;

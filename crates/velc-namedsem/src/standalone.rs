@@ -6,7 +6,7 @@ use core::{
     arch::global_asm,
     ffi::{CStr, c_char, c_void},
     ptr,
-    sync::atomic::{AtomicBool, AtomicU64, Ordering},
+    sync::atomic::{AtomicU64, Ordering},
 };
 use vstd::prelude::*;
 #[cfg(target_arch = "x86_64")]
@@ -149,20 +149,15 @@ const FREE: Entry = Entry {
     n: 0,
 };
 static mut TABLE: [Entry; N] = [FREE; N];
-static LOCK: AtomicBool = AtomicBool::new(false);
+static LOCK: Lock = Lock::new();
 static SERIAL: AtomicU64 = AtomicU64::new(0);
 #[inline(always)]
 fn lock() {
-    while LOCK
-        .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
-        .is_err()
-    {
-        core::hint::spin_loop();
-    }
+    LOCK.acquire();
 }
 #[inline(always)]
 fn unlock() {
-    LOCK.store(false, Ordering::Release);
+    LOCK.release();
 }
 fn table() -> *mut Entry {
     (&raw mut TABLE).cast::<Entry>()
@@ -421,3 +416,7 @@ pub unsafe extern "C" fn shm_unlink(name: *const c_char) -> i32 {
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]
 mod arch;
+
+#[path = "../../velc-lock/src/lib.rs"]
+mod sleeping;
+use sleeping::Lock;

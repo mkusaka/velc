@@ -310,16 +310,11 @@ unsafe fn with_locked_tid(
     if e != 0 {
         return e;
     }
-    let lock = unsafe { &(*target).signal_lock };
-    while lock
-        .compare_exchange_weak(0, 1, Ordering::Acquire, Ordering::Relaxed)
-        .is_err()
-    {
-        core::hint::spin_loop();
-    }
+    let lock = Lock::from_word(unsafe { &(*target).signal_lock });
+    lock.acquire();
     let tid = unsafe { (*target).tid.load(Ordering::Acquire) };
     let result = if tid > 0 { f(tid as usize) } else { missing };
-    lock.store(0, Ordering::Release);
+    lock.release();
     if raw(14, [2, (&raw const *old).addr(), 0, 8, 0, 0]) != 0 {
         unsafe { _Exit(127) }
     }
@@ -638,3 +633,7 @@ pub unsafe extern "C" fn pthread_setschedprio(target: *mut Thread, prio: i32) ->
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]
 mod arch;
+
+#[path = "../../velc-lock/src/lib.rs"]
+mod sleeping;
+use sleeping::Lock;

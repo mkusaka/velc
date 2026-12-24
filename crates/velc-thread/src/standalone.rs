@@ -477,15 +477,6 @@ unsafe extern "C" fn __velc_child_start(p: *mut Thread) -> ! {
         __pthread_exit(result)
     }
 }
-fn lock(a: &AtomicI32) {
-    while a
-        .compare_exchange_weak(0, 1, Ordering::Acquire, Ordering::Relaxed)
-        .is_err()
-    {
-        core::hint::spin_loop();
-    }
-}
-
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __pthread_exit(result: *mut c_void) -> ! {
     let p = current();
@@ -503,9 +494,9 @@ unsafe extern "C" fn __pthread_exit(result: *mut c_void) -> ! {
         if block(&raw mut old) != 0 {
             _Exit(127);
         }
-        lock(&(*p).signal_lock);
+        Lock::from_word(&(*p).signal_lock).acquire();
         (*p).tid.store(0, Ordering::Release);
-        (*p).signal_lock.store(0, Ordering::Release);
+        Lock::from_word(&(*p).signal_lock).release();
         if __velc_live_threads.fetch_sub(1, Ordering::AcqRel) == 1 {
             restore(old);
             exit(0);
@@ -665,14 +656,14 @@ unsafe fn send(target: *mut Thread, signal: usize) -> i32 {
         return e;
     }
     let status = unsafe {
-        lock(&(*target).signal_lock);
+        Lock::from_word(&(*target).signal_lock).acquire();
         let tid = (*target).tid.load(Ordering::Acquire);
         let code = if tid <= 0 {
             0
         } else {
             error(raw(200, [tid as usize, signal, 0, 0, 0, 0]))
         };
-        (*target).signal_lock.store(0, Ordering::Release);
+        Lock::from_word(&(*target).signal_lock).release();
         code
     };
     restore(prior);
@@ -777,3 +768,7 @@ unsafe extern "C" fn _pthread_cleanup_pop(node: *mut Cleanup, run: i32) {
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]
 mod arch;
+
+#[path = "../../velc-lock/src/lib.rs"]
+mod sleeping;
+use sleeping::Lock;

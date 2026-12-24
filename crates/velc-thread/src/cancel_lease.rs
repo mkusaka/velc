@@ -1,11 +1,11 @@
 //! Bounded opt-in lifetime registry. It owns no thread, storage, or mapping.
 //! Only the current running worker may publish its own distinct ticket.
-use super::{JOINABLE, Thread, block, current, lock, restore};
+use super::{JOINABLE, Thread, block, current, restore, sleeping::Lock};
 use core::{
     arch::global_asm,
     cell::UnsafeCell,
     ptr,
-    sync::atomic::{AtomicI32, AtomicU32, Ordering::*},
+    sync::atomic::{AtomicU32, Ordering::*},
 };
 use vstd::prelude::*;
 
@@ -36,7 +36,7 @@ static DATA: Shared = Shared(UnsafeCell::new(Registry {
     next: 1,
     entries: [EMPTY; CAPACITY],
 }));
-static LOCK: AtomicI32 = AtomicI32::new(0);
+static LOCK: Lock = Lock::new();
 
 verus! {
 const CAPACITY: usize = 16;
@@ -124,9 +124,9 @@ fn with_guard<T>(f: impl FnOnce(&mut Registry) -> T) -> Result<T, CannotLock> {
     if status != 0 {
         return Err(CannotLock::SignalMask(status));
     }
-    lock(&LOCK);
+    LOCK.acquire();
     let value = f(unsafe { &mut *DATA.0.get() });
-    LOCK.store(0, Release);
+    LOCK.release();
     restore(old);
     Ok(value)
 }
