@@ -44,7 +44,7 @@ LOADS = {"functional/dlopen": "dlopen_dso", "functional/tls_align_dlopen": "tls_
 LINKS = {"functional/tls_align": "tls_align_dso"}
 
 
-REPEAT = 8
+REPEAT = 20  # tls_get_new-dtv: threads race to report before the crash
 
 
 def call(argv, cwd, limit=20):

@@ -5,6 +5,7 @@ use core::arch::{asm, global_asm};
 use core::ffi::{c_char, c_void};
 use core::mem::{MaybeUninit, align_of, offset_of, size_of};
 use core::ptr::{addr_of, addr_of_mut};
+use core::sync::atomic::{AtomicU32, Ordering::*};
 use vstd::prelude::*;
 
 const KILL: usize = 9;
@@ -214,6 +215,7 @@ unsafe extern "C" {
 global_asm!(
     ".p2align 4",
     ".hidden __velc_sigreturn",
+    ".hidden __velc_abort_fork_gate",
     ".type __velc_sigreturn,@function",
     "__velc_sigreturn:",
     #[cfg(target_arch = "x86_64")]
@@ -243,10 +245,67 @@ unsafe fn sys(num: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
     let ret;
     // SAFETY: each caller supplies the syscall-specific argument contract.
     unsafe {
-        #[cfg(target_arch = "x86_64")] asm!("syscall", inlateout("rax") num => ret, in("rdi") a, in("rsi") b,
-             in("rdx") c, in("r10") d, lateout("rcx") _, lateout("r11") _, options(nostack)); #[cfg(target_arch = "aarch64")] { ret = crate::arch::syscall(crate::arch::Word::word(num), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), 0, 0) as _; }
+        #[cfg(target_arch = "x86_64")]
+        asm!("syscall", inlateout("rax") num => ret, in("rdi") a, in("rsi") b,
+             in("rdx") c, in("r10") d, lateout("rcx") _, lateout("r11") _, options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            ret = crate::arch::syscall(
+                crate::arch::Word::word(num),
+                crate::arch::Word::word(a),
+                crate::arch::Word::word(b),
+                crate::arch::Word::word(c),
+                crate::arch::Word::word(d),
+                0,
+                0,
+            ) as _;
+        }
     }
     ret
+}
+
+/// Serializes `abort` with changes to the action of SIGABRT and with fork.
+/// `abort` never releases it. 0 is free, 1 is held, 2 is held with waiters.
+static ABORT_LOCK: AtomicU32 = AtomicU32::new(0);
+
+/// Every signal of the calling thread must stay blocked until the release.
+fn abort_lock() {
+    if ABORT_LOCK.compare_exchange(0, 1, Acquire, Relaxed).is_ok() {
+        return;
+    }
+    while ABORT_LOCK.swap(2, Acquire) != 0 {
+        // SAFETY: a private futex wait on the lock word.
+        unsafe { sys(202, ABORT_LOCK.as_ptr() as usize, 128, 2, 0) };
+    }
+}
+
+fn abort_unlock() {
+    if ABORT_LOCK.swap(0, Release) == 2 {
+        // SAFETY: a private futex wake on the lock word.
+        unsafe { sys(202, ABORT_LOCK.as_ptr() as usize, 129, 1, 0) };
+    }
+}
+
+/// Called around the copy of the process with every signal blocked.
+#[unsafe(no_mangle)]
+extern "C" fn __velc_abort_fork_gate(before: bool) {
+    if before { abort_lock() } else { abort_unlock() }
+}
+
+/// Blocks every signal, the library's own ones included.
+fn block_all() -> u64 {
+    let (all, mut old) = (u64::MAX, 0u64);
+    // SAFETY: both masks are live kernel signal sets.
+    unsafe {
+        sys(
+            14,
+            0,
+            &raw const all as usize,
+            &raw mut old as usize,
+            SIGMASK_SIZE,
+        )
+    };
+    old
 }
 
 fn fail(code: i32) -> i32 {
@@ -279,6 +338,13 @@ pub unsafe extern "C" fn __sigaction(sig: i32, act: *const SigAction, old: *mut 
             });
         }
     }
+    // `abort` may be ending the process: its default action must stay, and
+    // nobody may observe it.
+    let saved = (sig as usize == ABRT).then(|| {
+        let saved = block_all();
+        abort_lock();
+        saved
+    });
     let ret = unsafe {
         sys(
             13,
@@ -296,6 +362,11 @@ pub unsafe extern "C" fn __sigaction(sig: i32, act: *const SigAction, old: *mut 
             SIGMASK_SIZE,
         )
     };
+    if let Some(saved) = saved {
+        abort_unlock();
+        // SAFETY: the mask is a live kernel signal set.
+        unsafe { sys(14, SETMASK, &raw const saved as usize, 0, SIGMASK_SIZE) };
+    }
     let code = errno(ret);
     if code != 0 {
         return fail(code);
@@ -451,8 +522,8 @@ pub unsafe extern "C" fn sigaltstack(input: *const AltStack, output: *mut AltSta
 
 #[unsafe(no_mangle)]
 pub extern "C" fn abort() -> ! {
-    // The supported CRT starts one thread. A handler may return, ignore, or
-    // have SIGABRT masked; always install and deliver the default afterwards.
+    // A handler may return, or SIGABRT may be ignored or masked. Then keep
+    // `sigaction` out, install the default action and deliver it.
     unsafe {
         let tid = sys(186, 0, 0, 0, 0);
         let mut old = 0_u64;
@@ -466,8 +537,8 @@ pub extern "C" fn abort() -> ! {
         );
         let _ = sys(200, tid, ABRT, 0, 0);
         let _ = sys(14, SETMASK, (&old as *const u64) as usize, 0, SIGMASK_SIZE);
-        let all = u64::MAX;
-        let _ = sys(14, 0, (&all as *const u64) as usize, 0, SIGMASK_SIZE);
+        let _ = block_all();
+        abort_lock();
         let default = KernelAction {
             handler: core::ptr::null(),
             flags: 0,
@@ -484,6 +555,12 @@ pub extern "C" fn abort() -> ! {
         let _ = sys(200, tid, ABRT, 0, 0);
         let bit = mask_for_abort();
         let _ = sys(14, UNBLOCK, (&bit as *const u64) as usize, 0, SIGMASK_SIZE);
+        // Only the first process of a namespace gets here: the kernel does not
+        // apply default actions to it, but it does not survive a fault.
+        #[cfg(target_arch = "x86_64")]
+        asm!("hlt", options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        asm!("strb wzr, [{0}]", in(reg) 0usize, options(nostack));
         let _ = sys(200, tid, KILL, 0, 0);
         let _ = sys(231, 127, 0, 0, 0);
         #[cfg(target_arch = "x86_64")]

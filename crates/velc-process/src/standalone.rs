@@ -20,6 +20,7 @@ unsafe extern "C" {
         f: usize,
     ) -> usize;
     fn __velc_after_fork();
+    fn __velc_abort_fork_gate(before: bool);
     fn __velc_syslog_fork_gate(before: bool);
     fn __velc_alloc_fork_gate(before: bool);
     fn __velc_exit_fork_gate(before: bool);
@@ -55,6 +56,7 @@ macro_rules! default_gates {
     );)*};
 }
 default_gates! {
+    "__velc_abort_fork_gate"
     "__velc_syslog_fork_gate"
     "__velc_gettext_fork_gate"
     "__velc_stdio_fork_gate"
@@ -121,11 +123,15 @@ fn duplicate() -> usize {
         Ok(old) => old,
         Err(failure) => return failure,
     };
+    // SAFETY: every signal is blocked until the lock is released below.
+    unsafe { __velc_abort_fork_gate(true) };
     let result = raw(57, 0, 0, 0, 0, 0);
     if result == 0 {
         // SAFETY: the only thread of the new process, every signal blocked.
         unsafe { __velc_after_fork() };
     }
+    // SAFETY: as above.
+    unsafe { __velc_abort_fork_gate(false) };
     restore(old);
     result
 }

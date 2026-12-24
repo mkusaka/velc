@@ -6,6 +6,8 @@ and static PIEs are linked with each library; the dynamic program is one file
 that runs under both interpreters. Output, status and what stays unread on a
 shared standard input must be equal.
 
+abort.c lets abort race with sigaction and _Fork in other threads.
+
 secure.c runs setgid to one of the caller's other groups, with each subset of
 the standard descriptors closed. Without such a group those runs are reported
 as not run. The remaining link options only have to give a program that starts.
@@ -76,6 +78,18 @@ def layouts(work, musl, velc):
     return rows
 
 
+def aborts(work, musl, velc):
+    cc("gcc", "-O1", "-w", "-fno-builtin", "-nostdinc", "-isystem", musl / "include", "-fPIC", "-c",
+       HERE / "abort.c", "-o", work / "abort.o")
+    row = {}
+    for side, lib in (("musl", musl / "lib"), ("velc", velc)):
+        exe = work / f"abort-{side}"
+        cc("gcc", "-static", "-no-pie", "-nostdlib", "-o", exe, lib / "crt1.o", work / "abort.o",
+           "-Wl,--start-group", lib / "libc.a", "-lgcc", "-lgcc_eh", "-Wl,--end-group")
+        row[side] = run([exe], "", work, 90)
+    return {"abort races": row}
+
+
 def other_group():
     own = os.getegid()
     return next((g for g in os.getgroups() if g != own), None)
@@ -117,10 +131,10 @@ def secure(work, musl, velc):
     return rows
 
 
-def run(command, ending, work):
+def run(command, ending, work, limit=5):
     with open(work / "input") as source:
         try:
-            done = subprocess.run([*map(str, command), ending], stdin=source, capture_output=True, timeout=5, env={"X": "y"})
+            done = subprocess.run([*map(str, command), ending], stdin=source, capture_output=True, timeout=limit, env={"X": "y"})
             code, text = done.returncode, done.stdout + done.stderr
         except subprocess.TimeoutExpired as error:
             code, text = "timeout", (error.stdout or b"")
@@ -146,6 +160,7 @@ def main():
                 left, right = (run(programs[kind, side], ending, work) for side in ("musl", "velc"))
                 rows[f"{kind} {ending}"] = {"musl": left, "velc": right}
         rows.update(layouts(work, a.musl, a.velc))
+        rows.update(aborts(work, a.musl, a.velc))
         rows.update(secure(work, a.musl, a.velc))
     if not any(name.startswith("secure") for name in rows):
         print("not run: secure programs (no supplementary group)")
