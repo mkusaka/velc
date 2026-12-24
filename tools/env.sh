@@ -27,3 +27,16 @@ export MUSL_PREFIX=$VELC_REFS/musl-prefix
 export MUSL_SO=$MUSL_PREFIX/lib/libc.so
 export MUSL_SRC=$VELC_REFS/musl
 
+# A check that verifies a changed copy of one component copies only that
+# component. Files it shares with others by a relative path are found through
+# these links, which serve copies in $TMPDIR/X and in $TMPDIR/X/Y.
+if [[ $0 == *negative* ]]; then
+  export TMPDIR=$ROOT/target/copies/one
+  mkdir -p "$TMPDIR"
+  for shared in "$ROOT"/crates/velc-*; do
+    for level in "$ROOT/target/copies" "$TMPDIR"; do
+      [[ -e $level/${shared##*/} ]] || ln -s "$shared" "$level/" 2>/dev/null || [[ -e $level/${shared##*/} ]]
+    done
+  done
+  unset shared level
+fi
