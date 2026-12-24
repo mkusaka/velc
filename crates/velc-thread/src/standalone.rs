@@ -110,6 +110,12 @@ const _: () = {
 
 unsafe extern "C" {
     fn __velc_thread_allocate() -> usize;
+    #[cfg(target_arch = "aarch64")]
+    fn __velc_thread_abandon(record: usize);
+    #[cfg(target_arch = "aarch64")]
+    fn __velc_threads_enter();
+    #[cfg(target_arch = "aarch64")]
+    fn __velc_threads_leave();
     fn __velc_thread_launch(
         flags: usize,
         stack: usize,
@@ -277,7 +283,34 @@ extern "C" fn __velc_equal(a: *mut Thread, b: *mut Thread) -> i32 {
     i32::from(a == b)
 }
 
+/// Release a thread that never ran, with the images its creator made.
+unsafe fn abandon(p: *mut Thread) {
+    unsafe {
+        #[cfg(target_arch = "aarch64")]
+        __velc_thread_abandon(p.expose_provenance());
+        release(p);
+    }
+}
+
+/// Create a thread while the loader cannot add thread-local storage.
 unsafe fn create(
+    out: *mut *mut Thread,
+    attributes: *const Attr,
+    start: usize,
+    arg: *mut c_void,
+    c11: bool,
+) -> i32 {
+    unsafe {
+        #[cfg(target_arch = "aarch64")]
+        __velc_threads_enter();
+        let status = create_held(out, attributes, start, arg, c11);
+        #[cfg(target_arch = "aarch64")]
+        __velc_threads_leave();
+        status
+    }
+}
+
+unsafe fn create_held(
     out: *mut *mut Thread,
     attributes: *const Attr,
     start: usize,
@@ -309,7 +342,7 @@ unsafe fn create(
     if e != 0 {
         unmap(stack.base, stack.length);
         unsafe {
-            release(p);
+            abandon(p);
         }
         return e;
     }
@@ -342,7 +375,7 @@ unsafe fn create(
             .try_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_add(1))
             .is_err()
         {
-            release(p);
+            abandon(p);
             restore(mask);
             return 11;
         }
@@ -355,7 +388,7 @@ unsafe fn create(
         );
         if error(id) != 0 {
             __velc_live_threads.fetch_sub(1, Ordering::AcqRel);
-            release(p);
+            abandon(p);
             restore(mask);
             return 11;
         }
@@ -377,7 +410,7 @@ unsafe fn create(
                     _Exit(127);
                 }
                 __velc_live_threads.fetch_sub(1, Ordering::AcqRel);
-                release(p);
+                abandon(p);
                 restore(mask);
                 return status;
             }

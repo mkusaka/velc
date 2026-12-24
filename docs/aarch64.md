@@ -98,8 +98,5 @@ Chosen differences:
 
 - Some mathematical functions may differ from the exact value as musl does. The
   suites compare with musl, not with exact values, except for `fmal`.
-- A thread allocates the thread-local storage of a library opened by `dlopen`
-  when it first uses it. Without memory the process ends there; in musl the
-  `dlopen` or the creation of the thread fails instead.
 - `sys/kd.h`, `sys/vt.h` and `sys/soundcard.h` need kernel headers, as in musl.
 - Speed has not been brought to musl's level everywhere; see the benchmarks.

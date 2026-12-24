@@ -10,7 +10,10 @@ pub(crate) struct Definition {
     pub dso: *mut Dso,
 }
 impl Definition {
-    pub(crate) const NONE: Definition = Definition { sym: ptr::null(), dso: ptr::null_mut() };
+    pub(crate) const NONE: Definition = Definition {
+        sym: ptr::null(),
+        dso: ptr::null_mut(),
+    };
     pub(crate) fn found(&self) -> bool {
         !self.sym.is_null()
     }
@@ -59,7 +62,10 @@ unsafe fn by_sysv(d: &Dso, h: u32, name: *const c_char) -> *const Sym {
             return ptr::null();
         }
         let n = d.hash.read();
-        let mut i = d.hash.add(2 + h.checked_rem(n).unwrap_or(0) as usize).read();
+        let mut i = d
+            .hash
+            .add(2 + h.checked_rem(n).unwrap_or(0) as usize)
+            .read();
         while i != 0 {
             if eligible(d, i, name) {
                 return d.syms.add(i as usize);
@@ -73,7 +79,8 @@ unsafe fn by_sysv(d: &Dso, h: u32, name: *const c_char) -> *const Sym {
 unsafe fn by_gnu(d: &Dso, h: u32, name: *const c_char) -> *const Sym {
     unsafe {
         let g = d.ghash;
-        let (n, first, words, shift) = (g.read(), g.add(1).read(), g.add(2).read(), g.add(3).read());
+        let (n, first, words, shift) =
+            (g.read(), g.add(1).read(), g.add(2).read(), g.add(3).read());
         let bloom = g.add(4).cast::<u64>();
         let word = bloom.add((h / 64 & words.wrapping_sub(1)) as usize).read();
         if word >> (h & 63) & word >> (h.wrapping_shr(shift) & 63) & 1 == 0 {
@@ -150,7 +157,11 @@ impl Query {
     pub(crate) unsafe fn tree(&self, dso: *mut Dso) -> Definition {
         unsafe {
             let first = self.one(dso);
-            let mut deps = if (*dso).all.is_null() { (*dso).deps } else { (*dso).all };
+            let mut deps = if (*dso).all.is_null() {
+                (*dso).deps
+            } else {
+                (*dso).all
+            };
             if first.found() || deps.is_null() {
                 return first;
             }

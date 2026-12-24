@@ -195,7 +195,10 @@ unsafe extern "C" fn __velc_ld_run(stack: *mut usize) -> Jump {
             __velc_ld_secure();
         }
         set_errno(0);
-        Jump { entry, stack: start }
+        Jump {
+            entry,
+            stack: start,
+        }
     }
 }
 
@@ -226,8 +229,7 @@ unsafe fn program(app: &mut Dso, aux: &Tags<34>, argv: *mut *mut c_char) {
             LIBC.name = app.at(interpreter);
         }
         let run = ptr::with_exposed_provenance::<c_char>(aux.get(at::EXECFN));
-        app.name = if aux.has(at::EXECFN)
-            && !CStr::from_ptr(run).to_bytes().starts_with(b"/proc/")
+        app.name = if aux.has(at::EXECFN) && !CStr::from_ptr(run).to_bytes().starts_with(b"/proc/")
         {
             run
         } else {
@@ -324,7 +326,12 @@ unsafe fn command(
             _exit(1);
         }
         let Some(entry) = load::map(fd, app) else {
-            dprintf(2, c"%s: %s: Not a valid dynamic program\n".as_ptr(), own, path);
+            dprintf(
+                2,
+                c"%s: %s: Not a valid dynamic program\n".as_ptr(),
+                own,
+                path,
+            );
             _exit(1);
         };
         __velc_close_plain(fd);
@@ -382,8 +389,12 @@ unsafe fn static_tls(program: *const c_char) {
         if !table.is_null() {
             for p in Chain(STATE.head).filter(|p| (**p).tls_id != 0) {
                 let t = (*p).tls;
-                let module =
-                    Module { source: t.image, files: t.files, memory: t.size, offset: t.offset };
+                let module = Module {
+                    source: t.image,
+                    files: t.files,
+                    memory: t.size,
+                    offset: t.offset,
+                };
                 table.add((*p).tls_id - 1).write(module);
             }
             if __velc_ld_static(table, count, STATE.tls_used, STATE.tls_align) {

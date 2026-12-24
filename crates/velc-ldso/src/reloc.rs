@@ -56,7 +56,10 @@ unsafe fn apply(dso: *mut Dso, entry: Entry) -> Result<(), Stop> {
             None => place.read_unaligned(),
         };
         let (mut def, mut name, mut sym) = (
-            Definition { sym: ptr::null(), dso },
+            Definition {
+                sym: ptr::null(),
+                dso,
+            },
             c"(local)".as_ptr(),
             ptr::null::<Sym>(),
         );
@@ -66,14 +69,20 @@ unsafe fn apply(dso: *mut Dso, entry: Entry) -> Result<(), Stop> {
             if (*sym).bind() == STB_LOCAL {
                 def.sym = sym;
             } else {
-                let scope = if kind == COPY { (*STATE.head).syms_next } else { STATE.head };
+                let scope = if kind == COPY {
+                    (*STATE.head).syms_next
+                } else {
+                    STATE.head
+                };
                 def = Query::new(name, kind == JUMP_SLOT).global(scope);
                 if !def.found() {
                     def = legacy64(name, libc());
                 }
                 if !def.found() && ((*sym).shndx != 0 || (*sym).bind() != STB_WEAK) {
                     if !d.lazy.is_null() && matches!(kind, JUMP_SLOT | GLOB_DAT) {
-                        d.lazy.add(d.lazy_count).write([entry.offset, entry.info, addend]);
+                        d.lazy
+                            .add(d.lazy_count)
+                            .write([entry.offset, entry.info, addend]);
                         d.lazy_count += 1;
                         return Ok(());
                     }
@@ -82,7 +91,11 @@ unsafe fn apply(dso: *mut Dso, entry: Entry) -> Result<(), Stop> {
                 }
             }
         }
-        let (value, tls) = if def.found() { (def.address(), (*def.sym).value) } else { (0, 0) };
+        let (value, tls) = if def.found() {
+            (def.address(), (*def.sym).value)
+        } else {
+            (0, 0)
+        };
         let (id, tls_offset) = if def.dso.is_null() {
             (0, 0)
         } else {
@@ -120,14 +133,25 @@ unsafe fn apply(dso: *mut Dso, entry: Entry) -> Result<(), Stop> {
                         return Ok(());
                     }
                     let nth = id - STATE.tls_startup - 1;
-                    let slot = if nth < INLINE { FIRST_SLOT.wrapping_add(8 * nth) } else { 0 };
-                    t.write(Descriptor { slot, id, offset: addend, next: d.descriptors });
+                    let slot = if nth < INLINE {
+                        FIRST_SLOT.wrapping_add(8 * nth)
+                    } else {
+                        0
+                    };
+                    t.write(Descriptor {
+                        slot,
+                        id,
+                        offset: addend,
+                        next: d.descriptors,
+                    });
                     d.descriptors = t;
                     place.write_unaligned(address(__velc_tlsdesc_dynamic));
                     place.add(1).write_unaligned(t.expose_provenance());
                 } else {
                     place.write_unaligned(address(__velc_tlsdesc_static));
-                    place.add(1).write_unaligned(tls_offset.wrapping_add(addend));
+                    place
+                        .add(1)
+                        .write_unaligned(tls_offset.wrapping_add(addend));
                 }
             }
             _ => stop!(
@@ -148,7 +172,11 @@ unsafe fn table(dso: *mut Dso, vaddr: usize, bytes: usize, words: usize) -> Resu
             let entry = Entry {
                 offset: at.read(),
                 info: at.add(1).read(),
-                addend: if words == 3 { Some(at.add(2).read()) } else { None },
+                addend: if words == 3 {
+                    Some(at.add(2).read())
+                } else {
+                    None
+                },
             };
             apply(dso, entry)?;
             at = at.add(words);
@@ -208,7 +236,10 @@ pub(crate) unsafe fn all(first: *mut Dso) -> Result<(), Stop> {
                 && mprotect((*p).base.wrapping_add(lo), hi.wrapping_sub(lo), 1) != 0
                 && errno() != 38
             {
-                stop!(c"Error relocating %s: RELRO protection failed: %m", (*p).name);
+                stop!(
+                    c"Error relocating %s: RELRO protection failed: %m",
+                    (*p).name
+                );
             }
             (*p).relocated = true;
         }
@@ -248,7 +279,14 @@ pub(crate) unsafe fn retry_lazy() -> Result<(), Stop> {
             for i in 0..count {
                 // Still unresolved entries are stored again, never past `i`.
                 let [offset, info, addend] = (*p).lazy.add(i).read();
-                apply(p, Entry { offset, info, addend: Some(addend) })?;
+                apply(
+                    p,
+                    Entry {
+                        offset,
+                        info,
+                        addend: Some(addend),
+                    },
+                )?;
             }
             if (*p).lazy_count != 0 {
                 (*p).lazy_next = STATE.lazy_head;

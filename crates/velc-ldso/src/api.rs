@@ -15,13 +15,19 @@ const GLOBAL: c_int = 256;
 unsafe extern "C" {
     fn pthread_setcancelstate(state: c_int, old: *mut c_int) -> c_int;
     fn __velc_ld_publish(last: usize);
+    fn __velc_ld_abandon(last: usize);
+    fn __velc_ld_hold();
+    fn __velc_ld_resume();
     fn __velc_tls_address(id: usize, offset: usize) -> usize;
     fn __velc_dl_register(
         check: unsafe extern "C" fn(usize) -> bool,
         find: unsafe extern "C" fn(usize, *const c_char, usize) -> usize,
     );
 }
-core::arch::global_asm!(".hidden __velc_ld_publish, __velc_tls_address, __velc_dl_register");
+core::arch::global_asm!(
+    ".hidden __velc_ld_publish, __velc_tls_address, __velc_dl_register",
+    ".hidden __velc_ld_abandon, __velc_ld_hold, __velc_ld_resume",
+);
 
 pub(crate) unsafe fn add_symbols(p: *mut Dso) {
     unsafe {
@@ -139,6 +145,7 @@ unsafe extern "C" fn dlopen(file: *const c_char, mode: c_int) -> *mut Dso {
         let mut cancel = 0;
         pthread_setcancelstate(1, &raw mut cancel);
         run::exclusive();
+        __velc_ld_hold();
         announce(1);
         let mut queue = ptr::null_mut();
         let mut opened = ptr::null_mut();
@@ -155,6 +162,7 @@ unsafe extern "C" fn dlopen(file: *const c_char, mode: c_int) -> *mut Dso {
                     discard(tail);
                     release(queue);
                     queue = ptr::null_mut();
+                    __velc_ld_abandon(STATE.tls_count);
                     STATE.tls_count = tls;
                     STATE.lazy_head = lazy;
                 }
@@ -164,6 +172,7 @@ unsafe extern "C" fn dlopen(file: *const c_char, mode: c_int) -> *mut Dso {
         if !opened.is_null() {
             STATE.loads += 1;
         }
+        __velc_ld_resume();
         run::unlock();
         if !queue.is_null() {
             run::constructors(queue);
@@ -210,7 +219,11 @@ unsafe extern "C" fn find(handle: usize, name: *const c_char, caller: usize) -> 
             query.global(head)
         } else if handle == usize::MAX {
             let from = owner(caller);
-            query.global(if from.is_null() { (*head).next } else { (*from).next })
+            query.global(if from.is_null() {
+                (*head).next
+            } else {
+                (*from).next
+            })
         } else {
             query.tree(ptr::with_exposed_provenance_mut(handle))
         };
@@ -268,7 +281,11 @@ unsafe extern "C" fn dladdr(at: usize, out: *mut Address) -> c_int {
         out.write(Address {
             file: d.name,
             base: d.map,
-            name: if found { d.string((*best).name as usize) } else { ptr::null() },
+            name: if found {
+                d.string((*best).name as usize)
+            } else {
+                ptr::null()
+            },
             start: if found { start } else { 0 },
         });
         1

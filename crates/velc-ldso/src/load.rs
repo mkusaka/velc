@@ -167,7 +167,11 @@ unsafe fn map_with(fd: c_int, d: &mut Dso, separate: &mut *mut u8) -> Option<usi
         } else {
             bytes.add(phoff).cast_const()
         };
-        let headers = || Headers { at: table, left: phnum, step };
+        let headers = || Headers {
+            at: table,
+            left: phnum,
+            step,
+        };
         let (mut low, mut high, mut first) = (usize::MAX, 0, None);
         let (mut dynamic, mut tls) = (0, 0);
         for p in headers() {
@@ -196,7 +200,9 @@ unsafe fn map_with(fd: c_int, d: &mut Dso, separate: &mut *mut u8) -> Option<usi
             return refuse();
         }
         let low = plan::floor(low, page);
-        let Some(high) = plan::ceil(high, page) else { return refuse() };
+        let Some(high) = plan::ceil(high, page) else {
+            return refuse();
+        };
         // Reserve the whole range with the first segment's file mapping. The
         // part past the end of the file is replaced or never touched.
         let offset = plan::floor(first.offset, page);
@@ -279,21 +285,38 @@ enum Search {
     Inhibit,
 }
 
-unsafe fn along(name: *const c_char, list: *const c_char, buf: &mut [u8; 2 * NAME_MAX + 2]) -> Search {
+unsafe fn along(
+    name: *const c_char,
+    list: *const c_char,
+    buf: &mut [u8; 2 * NAME_MAX + 2],
+) -> Search {
     let mut rest = unsafe { text(list) };
     loop {
-        let skip = rest.iter().take_while(|c| matches!(c, b':' | b'\n')).count();
+        let skip = rest
+            .iter()
+            .take_while(|c| matches!(c, b':' | b'\n'))
+            .count();
         rest = rest.get(skip..).unwrap_or(&[]);
         if rest.is_empty() {
             return Search::Absent;
         }
-        let len = rest.iter().take_while(|c| !matches!(c, b':' | b'\n')).count();
+        let len = rest
+            .iter()
+            .take_while(|c| !matches!(c, b':' | b'\n'))
+            .count();
         if len > c_int::MAX as usize {
             return Search::Absent;
         }
         unsafe {
             let out = buf.as_mut_ptr().cast::<c_char>();
-            let n = snprintf(out, buf.len(), c"%.*s/%s".as_ptr(), len as c_int, rest.as_ptr(), name);
+            let n = snprintf(
+                out,
+                buf.len(),
+                c"%.*s/%s".as_ptr(),
+                len as c_int,
+                rest.as_ptr(),
+                name,
+            );
             if n >= 0 && (n as usize) < buf.len() {
                 let fd = __velc_open_plain(out, CLOEXEC, 0);
                 if fd >= 0 {
@@ -346,7 +369,11 @@ unsafe fn fix_rpath(d: &mut Dso, buf: &mut [u8; 2 * NAME_MAX + 2]) -> bool {
             if STATE.secure {
                 return true;
             }
-            let n = readlink(c"/proc/self/exe".as_ptr(), buf.as_mut_ptr().cast(), buf.len());
+            let n = readlink(
+                c"/proc/self/exe".as_ptr(),
+                buf.as_mut_ptr().cast(),
+                buf.len(),
+            );
             if n < 0 {
                 return matches!(errno(), ENOENT | ENOTDIR | EACCES);
             }
@@ -416,7 +443,11 @@ unsafe fn system_path() -> *const c_char {
         let fd = __velc_open_plain(file.as_ptr().cast(), CLOEXEC, 0);
         if fd >= 0 {
             let mut st: Stat = core::mem::zeroed();
-            let size = if fstat(fd, &raw mut st) == 0 { st.size as usize } else { 0 };
+            let size = if fstat(fd, &raw mut st) == 0 {
+                st.size as usize
+            } else {
+                0
+            };
             let store = zeroed::<c_char>(size.saturating_add(1));
             STATE.sys_path = store;
             if store.is_null() || !fill(fd, store.cast(), size) {
@@ -447,7 +478,15 @@ unsafe fn fill(fd: c_int, out: *mut u8, len: usize) -> bool {
 }
 
 /// Names that always mean this library, whatever the search path holds.
-const RESERVED: [&[u8]; 7] = [b"c.", b"pthread.", b"rt.", b"m.", b"dl.", b"util.", b"xnet."];
+const RESERVED: [&[u8]; 7] = [
+    b"c.",
+    b"pthread.",
+    b"rt.",
+    b"m.",
+    b"dl.",
+    b"util.",
+    b"xnet.",
+];
 
 pub(crate) unsafe fn library(name: *const c_char, needed_by: *mut Dso) -> *mut Dso {
     const NONE: *mut Dso = ptr::null_mut();
@@ -503,7 +542,10 @@ pub(crate) unsafe fn library(name: *const c_char, needed_by: *mut Dso) -> *mut D
             if matches!(found, Search::Absent) {
                 found = along(name, system_path(), &mut buf);
             }
-            (if let Search::Open(fd) = found { fd } else { -1 }, buf.as_ptr().cast())
+            (
+                if let Search::Open(fd) = found { fd } else { -1 },
+                buf.as_ptr().cast(),
+            )
         };
         if fd < 0 {
             return NONE;
@@ -541,13 +583,11 @@ pub(crate) unsafe fn library(name: *const c_char, needed_by: *mut Dso) -> *mut D
         }
         let len = strlen(path) + 1;
         let store = zeroed::<u8>(size_of::<Dso>() + len);
-        let placed = if fresh.tls.image == 0 { Some(()) } else { place_tls(&mut fresh) };
-        if store.is_null() || placed.is_none() {
+        // The module id must not be taken for an object that is then dropped.
+        if store.is_null() || (fresh.tls.image != 0 && place_tls(&mut fresh).is_none()) {
             release(store);
             unmap(&fresh);
-            if placed.is_none() {
-                set_errno(12);
-            }
+            set_errno(12);
             return NONE;
         }
         let p = store.cast::<Dso>();
@@ -569,7 +609,13 @@ pub(crate) unsafe fn library(name: *const c_char, needed_by: *mut Dso) -> *mut D
 }
 
 unsafe extern "C" {
-    fn __velc_ld_module(id: usize, source: usize, files: usize, memory: usize, align: usize) -> bool;
+    fn __velc_ld_module(
+        id: usize,
+        source: usize,
+        files: usize,
+        memory: usize,
+        align: usize,
+    ) -> bool;
 }
 
 /// Give a new object its TLS module id. Startup modules also receive a
@@ -630,7 +676,11 @@ unsafe fn direct(p: *mut Dso) -> Result<(), Stop> {
             })
         };
         count += needed().count();
-        let deps: *mut *mut Dso = if first && count < 2 { (&raw mut BUILTIN).cast() } else { zeroed(count + 1) };
+        let deps: *mut *mut Dso = if first && count < 2 {
+            (&raw mut BUILTIN).cast()
+        } else {
+            zeroed(count + 1)
+        };
         if deps.is_null() {
             stop!(c"Error loading dependencies for %s", (*p).name);
             return Ok(());

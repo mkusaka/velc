@@ -549,8 +549,35 @@ unsafe extern "C" fn __velc_thread_allocate() -> usize {
     let Some(template) = (unsafe { TLS_TEMPLATE }) else {
         return 0;
     };
-    unsafe { populate(&template, true) }
+    let record = unsafe { populate(&template, true) };
+    #[cfg(target_arch = "aarch64")]
+    if record != 0 {
+        let p = ptr::with_exposed_provenance_mut::<u8>(record);
+        if !unsafe { loaded::dynamic_images(p) } {
+            unsafe {
+                loaded::drop_images(p);
+                let _ = syscall3(
+                    11,
+                    p.add(216).cast::<usize>().read(),
+                    p.add(224).cast::<usize>().read(),
+                    0,
+                );
+            }
+            return 0;
+        }
+    }
+    record
 }
+
+/// Undo `__velc_thread_allocate`, apart from the record, for a thread that
+/// never ran.
+#[cfg(target_arch = "aarch64")]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_thread_abandon(record: usize) {
+    unsafe { loaded::drop_images(ptr::with_exposed_provenance_mut(record)) }
+}
+#[cfg(target_arch = "aarch64")]
+core::arch::global_asm!(".hidden __velc_thread_abandon");
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_tsd_slots() -> *mut c_void {
@@ -564,6 +591,8 @@ static __velc_cancel_lease_fork_child: core::sync::atomic::AtomicU32 =
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_after_fork() {
     __velc_cancel_lease_fork_child.store(1, core::sync::atomic::Ordering::Release);
+    #[cfg(target_arch = "aarch64")]
+    loaded::after_fork();
     unsafe { reset_thread_after_fork_or_start() };
 }
 
@@ -710,7 +739,7 @@ unsafe fn tls_image(tp: *mut u8, id: usize, d: dynamic::Definition) -> usize {
 unsafe extern "C" fn __velc_tls_drop() {
     #[cfg(target_arch = "aarch64")]
     unsafe {
-        loaded::drop_images();
+        loaded::drop_images(current_tp());
     }
     let tp = current_tp();
     let n = ACTIVE_ID.load(Access::Acquire);

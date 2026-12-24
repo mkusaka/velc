@@ -39,6 +39,30 @@ pub(super) fn span(offset: usize, bytes: usize) -> (r: Option<usize>)
     if offset > usize::MAX - bytes { None } else { Some(offset + bytes) }
 }
 
+/// The least multiple of `page` that holds `bytes`.
+pub(super) fn stride(bytes: usize, page: usize) -> (r: Option<usize>)
+    ensures r.is_some() ==> {
+        let n = r.unwrap() as int;
+        &&& bytes > 0 && page > 0
+        &&& bytes as int <= n < bytes as int + page as int
+        &&& n % (page as int) == 0
+    },
+{
+    if bytes == 0 || page == 0 { return None; }
+    let last = (bytes - 1) % page;
+    let more = page - 1 - last;
+    if bytes > usize::MAX - more { return None; }
+    proof {
+        let (b, p) = (bytes as int, page as int);
+        let q = (b - 1) / p;
+        lemma_fundamental_div_mod(b - 1, p);
+        assert(b + more == p * q + p);
+        assert(p * q + p == (q + 1) * p) by (nonlinear_arith);
+        lemma_mod_multiples_basic(q + 1, p);
+    }
+    Some(bytes + more)
+}
+
 pub(super) struct Above {
     pub record: usize,
     pub image: usize,

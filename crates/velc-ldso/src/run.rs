@@ -221,6 +221,4 @@ unsafe extern "C" fn __velc_ldso_atfork(who: c_int) {
         unlock();
     }
 }
-core::arch::global_asm!(
-    ".hidden __velc_init_optional, __velc_fini_optional, __velc_ldso_atfork",
-);
+core::arch::global_asm!(".hidden __velc_init_optional, __velc_fini_optional, __velc_ldso_atfork",);

@@ -1,20 +1,22 @@
 //! Runtime half of the dynamic program: thread records and TLS modules.
 //!
 //! Module ids are dense. Ids up to the number of startup modules live in the
-//! static block above the thread pointer of every thread; later ids are
-//! created for each thread on first use. Definitions are append-only, and the
-//! loader publishes them while it holds its own lock.
+//! static block above the thread pointer of every thread. For later ids the
+//! loader reserves memory for every live thread before the load can succeed,
+//! and a thread takes its part on first use; the creator of a later thread
+//! gives it complete images. Definitions are append-only, and the loader
+//! publishes them while it holds its own lock and keeps threads from starting.
 //!
 //! Trusted here: mapping contents, the loader's table, and the kernel.
 use super::dynamic::{self, Definition};
 use super::{
-    AUXV, IMAGE_BASE, Main, TLS_TEMPLATE, Template, _Exit, __environ, __stack_chk_guard, checks,
+    __environ, __stack_chk_guard, _Exit, AUXV, IMAGE_BASE, Main, TLS_TEMPLATE, Template, checks,
     copy_template, current_tp, enter_secure, failed, populate, program_name, release_image,
     reset_thread_after_fork_or_start, syscall3, syscall6,
 };
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
-use core::sync::atomic::{AtomicPtr, AtomicUsize, Ordering::*};
+use core::sync::atomic::{AtomicI32, AtomicPtr, AtomicUsize, Ordering::*};
 use vstd::prelude::Ghost;
 
 core::arch::global_asm!(
@@ -43,13 +45,76 @@ static DYNAMIC: AtomicUsize = AtomicUsize::new(0);
 
 /// Slots kept in the thread record itself; the rest are in mapped blocks.
 const INLINE: usize = 32;
-const DEFINITIONS: usize = 102;
+const DEFINITIONS: usize = 38;
 const SLOTS: usize = 511;
+
+/// Equal parts of one mapping, one for each thread alive when it was made.
+#[repr(C)]
+struct Reserve {
+    base: usize,
+    stride: usize,
+    count: usize,
+    taken: AtomicUsize,
+}
+impl Reserve {
+    const NONE: Self = Self {
+        base: 0,
+        stride: 0,
+        count: 0,
+        taken: AtomicUsize::new(0),
+    };
+    fn new(bytes: usize, count: usize) -> Option<Self> {
+        let stride = crate::tls_above::stride(bytes, page_size())?;
+        let base = anonymous(stride.checked_mul(count)?);
+        (base != 0).then_some(Self {
+            base,
+            stride,
+            count,
+            taken: AtomicUsize::new(0),
+        })
+    }
+    /// A part of zero-filled memory that nobody else has; zero without one.
+    fn take(&self) -> usize {
+        let i = self.taken.fetch_add(1, Relaxed);
+        if i < self.count {
+            self.base + i * self.stride
+        } else {
+            self.taken.store(self.count, Relaxed);
+            0
+        }
+    }
+    /// Return the whole mapping. No thread has seen the module yet.
+    fn cancel(&mut self) {
+        if self.base != 0 {
+            let _ = syscall3(11, self.base, self.stride * self.count, 0);
+        }
+        *self = Self::NONE;
+    }
+}
+
+/// A dynamic module. The first module of each block of slots also holds the
+/// memory in which the threads place that block.
+#[repr(C)]
+struct Entry {
+    definition: Definition,
+    images: Reserve,
+    slots: Reserve,
+}
+fn opens_block(index: usize) -> bool {
+    index >= INLINE && (index - INLINE).checked_rem(SLOTS) == Some(0)
+}
+
+fn page_size() -> usize {
+    match unsafe { super::initial::lookup(AUXV, 6, Ghost::assume_new()) }.0 {
+        0 => 4096,
+        n => n,
+    }
+}
 
 #[repr(C)]
 struct Defined {
     next: AtomicPtr<Defined>,
-    entries: [core::mem::MaybeUninit<Definition>; DEFINITIONS],
+    entries: [core::mem::MaybeUninit<Entry>; DEFINITIONS],
 }
 #[repr(C)]
 struct Slots {
@@ -78,59 +143,59 @@ fn anonymous(bytes: usize) -> usize {
     if failed(map) { 0 } else { map }
 }
 
-/// Follow a chain of zero-filled blocks, extending it when asked to. The
-/// loser of a race, possible only against a signal handler, unmaps its block.
+/// Follow a chain of zero-filled blocks. `extend` gives the memory of the
+/// block with a given position, or zero; nobody else extends the chain.
 unsafe fn block<T>(
     head: *const AtomicPtr<T>,
     next: unsafe fn(*mut T) -> *const AtomicPtr<T>,
-    mut steps: usize,
-    extend: bool,
+    steps: usize,
+    extend: impl Fn(usize) -> usize,
 ) -> *mut T {
     let mut link = head;
+    let mut position = 0;
     loop {
         let mut at = unsafe { (*link).load(Acquire) };
         if at.is_null() {
-            if !extend {
-                return at;
-            }
-            let map = anonymous(4096);
+            let map = extend(position);
             if map == 0 {
                 return ptr::null_mut();
             }
-            let fresh = ptr::with_exposed_provenance_mut::<T>(map);
-            match unsafe { (*link).compare_exchange(ptr::null_mut(), fresh, AcqRel, Acquire) } {
-                Ok(_) => at = fresh,
-                Err(previous) => {
-                    let _ = syscall3(11, map, 4096, 0);
-                    at = previous;
-                }
-            }
+            at = ptr::with_exposed_provenance_mut::<T>(map);
+            unsafe { (*link).store(at, Release) };
         }
-        if steps == 0 {
+        if steps == position {
             return at;
         }
-        steps -= 1;
+        position += 1;
         link = unsafe { next(at) };
     }
 }
 
-unsafe fn definition(index: usize, extend: bool) -> *mut Definition {
+unsafe fn entry(index: usize, extend: bool) -> *mut Entry {
     let at = unsafe {
         block(
             &raw const BLOCKS,
             Defined::next,
             index / DEFINITIONS,
-            extend,
+            |_| if extend { anonymous(4096) } else { 0 },
         )
     };
     if at.is_null() {
         return ptr::null_mut();
     }
-    unsafe { (&raw mut (*at).entries).cast::<Definition>().add(index % DEFINITIONS) }
+    unsafe {
+        (&raw mut (*at).entries)
+            .cast::<Entry>()
+            .add(index % DEFINITIONS)
+    }
 }
 
-/// The slot of dynamic module `index` (from zero) in the calling thread.
-unsafe fn slot(record: *mut u8, index: usize, extend: bool) -> *const AtomicUsize {
+/// The slot of dynamic module `index` (from zero) in one thread.
+unsafe fn slot(
+    record: *mut u8,
+    index: usize,
+    extend: impl Fn(usize) -> usize,
+) -> *const AtomicUsize {
     let inline = unsafe { record.add(checks::DTV_OFFSET).cast::<AtomicUsize>() };
     if index < INLINE {
         return unsafe { inline.add(index + 1) };
@@ -147,21 +212,16 @@ unsafe fn slot(record: *mut u8, index: usize, extend: bool) -> *const AtomicUsiz
     if at.is_null() {
         return ptr::null();
     }
-    unsafe { (&raw const (*at).images).cast::<AtomicUsize>().add(rest % SLOTS) }
+    unsafe {
+        (&raw const (*at).images)
+            .cast::<AtomicUsize>()
+            .add(rest % SLOTS)
+    }
 }
 
-unsafe fn image(index: usize) -> usize {
-    let slot = unsafe { slot(current_tp(), index, true) };
-    if slot.is_null() {
-        _Exit(127);
-    }
-    let current = unsafe { (*slot).load(Acquire) };
-    if current != 0 {
-        return current;
-    }
-    let d = unsafe { definition(index, false).read() };
-    let map = anonymous(d.mapping);
-    let image = if map == 0 { 0 } else { dynamic::place(map, d) };
+/// Fill zero-filled memory of the size that `d` asks for.
+unsafe fn initialize(map: usize, d: Definition) -> usize {
+    let image = dynamic::place(map, d);
     if image == 0 {
         _Exit(127);
     }
@@ -171,14 +231,142 @@ unsafe fn image(index: usize) -> usize {
         p.sub(8).cast::<usize>().write_unaligned(d.mapping);
         ptr::copy_nonoverlapping(ptr::with_exposed_provenance::<u8>(d.source), p, d.files);
     }
-    match unsafe { (*slot).compare_exchange(0, image, AcqRel, Acquire) } {
-        Ok(_) => image,
-        Err(previous) => {
-            unsafe { release_image(image, d) };
-            previous
+    image
+}
+
+/// The image of a published module in the calling thread.
+#[inline(always)]
+unsafe fn image(index: usize) -> usize {
+    let slot = unsafe { slot(current_tp(), index, |_| 0) };
+    if !slot.is_null() {
+        let current = unsafe { (*slot).load(Acquire) };
+        if current != 0 {
+            return current;
+        }
+    }
+    unsafe { first_use(index) }
+}
+
+/// Take this thread's part of the reserve. With signals blocked no handler
+/// can take a second one, so there is one for every thread that needs it.
+/// Only a thread that this library did not create can find it empty.
+#[cold]
+#[inline(never)]
+unsafe fn first_use(index: usize) -> usize {
+    let part = |r: &Reserve, bytes| match r.take() {
+        0 => anonymous(bytes),
+        map => map,
+    };
+    let all = u64::MAX;
+    let mut old = 0u64;
+    let _ = syscall6(
+        14,
+        0,
+        (&raw const all).addr(),
+        (&raw mut old).addr(),
+        8,
+        0,
+        0,
+    );
+    let slot = unsafe {
+        slot(current_tp(), index, |k| {
+            part(&(*entry(INLINE + k * SLOTS, false)).slots, 4096)
+        })
+    };
+    if slot.is_null() {
+        _Exit(127);
+    }
+    let mut image = unsafe { (*slot).load(Acquire) };
+    if image == 0 {
+        let e = unsafe { &*entry(index, false) };
+        let map = part(&e.images, e.definition.mapping);
+        if map == 0 {
+            _Exit(127);
+        }
+        image = unsafe { initialize(map, e.definition) };
+        unsafe { (*slot).store(image, Release) };
+    }
+    let _ = syscall6(14, 2, (&raw const old).addr(), 0, 8, 0, 0);
+    image
+}
+
+/// Give a thread that does not run yet every published image. The caller
+/// keeps the loader out; after a failure it calls `drop_images`.
+pub(super) unsafe fn dynamic_images(record: *mut u8) -> bool {
+    for i in 0..DYNAMIC.load(Acquire) {
+        let slot = unsafe { slot(record, i, |_| anonymous(4096)) };
+        if slot.is_null() {
+            return false;
+        }
+        let d = unsafe { (*entry(i, false)).definition };
+        let map = anonymous(d.mapping);
+        if map == 0 {
+            return false;
+        }
+        unsafe { (*slot).store(initialize(map, d), Release) };
+    }
+    true
+}
+
+/// Threads being created, or -1 while the loader keeps them from starting.
+static STARTING: AtomicI32 = AtomicI32::new(0);
+
+fn enter_gate(next: impl Fn(i32) -> Option<i32>) {
+    loop {
+        let now = STARTING.load(Relaxed);
+        match next(now) {
+            Some(n) => {
+                if STARTING
+                    .compare_exchange_weak(now, n, Acquire, Relaxed)
+                    .is_ok()
+                {
+                    return;
+                }
+            }
+            None => {
+                let _ = syscall6(202, STARTING.as_ptr().addr(), 128, now as usize, 0, 0, 0);
+            }
         }
     }
 }
+fn leave_gate(open: bool) {
+    if open {
+        let _ = syscall3(202, STARTING.as_ptr().addr(), 129, i32::MAX as usize);
+    }
+}
+#[unsafe(no_mangle)]
+extern "C" fn __velc_threads_enter() {
+    if ACTIVE.load(Relaxed) != 0 {
+        enter_gate(|n| if n >= 0 { n.checked_add(1) } else { None });
+    }
+}
+#[unsafe(no_mangle)]
+extern "C" fn __velc_threads_leave() {
+    if ACTIVE.load(Relaxed) != 0 {
+        leave_gate(STARTING.fetch_sub(1, Release) == 1);
+    }
+}
+/// The loader keeps threads from starting between these two calls.
+#[unsafe(no_mangle)]
+extern "C" fn __velc_ld_hold() {
+    enter_gate(|n| if n == 0 { Some(-1) } else { None });
+}
+#[unsafe(no_mangle)]
+extern "C" fn __velc_ld_resume() {
+    STARTING.store(0, Release);
+    leave_gate(true);
+}
+/// No other thread of the parent exists in a new process.
+pub(super) fn after_fork() {
+    STARTING.store(0, Relaxed);
+}
+core::arch::global_asm!(
+    ".hidden __velc_threads_enter",
+    ".hidden __velc_threads_leave",
+    ".hidden __velc_ld_hold",
+    ".hidden __velc_ld_resume",
+    ".hidden __velc_ld_abandon",
+);
 
 /// The address of `offset` in module `id`, if this is a dynamic program.
 #[inline(always)]
@@ -211,18 +399,18 @@ pub(super) unsafe fn startup_images(record: usize) {
     }
 }
 
-/// Release the images a thread created. The caller blocks all signals.
-pub(super) unsafe fn drop_images() {
-    let record = current_tp();
+/// Release the images of a thread that ends, with all signals blocked, or of
+/// one that never ran.
+pub(super) unsafe fn drop_images(record: *mut u8) {
     let count = DYNAMIC.load(Acquire);
     for i in 0..count {
-        let slot = unsafe { slot(record, i, false) };
+        let slot = unsafe { slot(record, i, |_| 0) };
         if slot.is_null() {
             break;
         }
         let image = unsafe { (*slot).swap(0, AcqRel) };
         if image != 0 {
-            unsafe { release_image(image, definition(i, false).read()) };
+            unsafe { release_image(image, (*entry(i, false)).definition) };
         }
     }
     let first = unsafe { record.add(checks::DTV_OFFSET).cast::<AtomicPtr<Slots>>() };
@@ -263,7 +451,9 @@ unsafe extern "C" fn __velc_ld_begin(
         __environ = envp;
         let (random, _) = super::initial::lookup(auxv, 25, Ghost::assume_new());
         let entropy = if random == 0 {
-            (&raw const __stack_chk_guard).addr().wrapping_mul(1_103_515_245)
+            (&raw const __stack_chk_guard)
+                .addr()
+                .wrapping_mul(1_103_515_245)
         } else {
             ptr::with_exposed_provenance::<usize>(random).read_unaligned()
         };
@@ -340,12 +530,45 @@ unsafe extern "C" fn __velc_ld_module(
     let Some(d) = dynamic::define(source, files, memory, align) else {
         return false;
     };
-    let entry = unsafe { definition(id - startup - 1, true) };
+    let index = id - startup - 1;
+    let entry = unsafe { entry(index, true) };
     if entry.is_null() {
         return false;
     }
-    unsafe { entry.write(d) };
+    let threads = super::__velc_live_threads.load(Acquire) as usize;
+    let Some(mut images) = Reserve::new(d.mapping, threads) else {
+        return false;
+    };
+    let slots = if opens_block(index) {
+        let Some(slots) = Reserve::new(4096, threads) else {
+            images.cancel();
+            return false;
+        };
+        slots
+    } else {
+        Reserve::NONE
+    };
+    unsafe {
+        entry.write(Entry {
+            definition: d,
+            images,
+            slots,
+        });
+    }
     true
+}
+
+/// Return the memory of recorded modules up to `last` that a failed load
+/// leaves unpublished.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_ld_abandon(last: usize) {
+    for i in DYNAMIC.load(Relaxed)..last.saturating_sub(STARTUP.load(Relaxed)) {
+        unsafe {
+            let e = entry(i, false);
+            (*e).images.cancel();
+            (*e).slots.cancel();
+        }
+    }
 }
 
 /// Make every recorded module up to `last` visible to all threads.

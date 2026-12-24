@@ -107,7 +107,10 @@ pub(crate) struct Tags<const N: usize> {
 }
 impl<const N: usize> Tags<N> {
     pub(crate) unsafe fn read(mut at: *const usize) -> Self {
-        let mut out = Tags { present: 0, values: [0; N] };
+        let mut out = Tags {
+            present: 0,
+            values: [0; N],
+        };
         loop {
             let key = unsafe { at.read() };
             if key == 0 {
@@ -242,7 +245,13 @@ impl Dso {
         visitor: 0,
         rpath_orig: ptr::null(),
         rpath: ptr::null(),
-        tls: Tls { image: 0, files: 0, size: 0, align: 0, offset: 0 },
+        tls: Tls {
+            image: 0,
+            files: 0,
+            size: 0,
+            align: 0,
+            offset: 0,
+        },
         tls_id: 0,
         relro: (0, 0),
         descriptors: ptr::null_mut(),
@@ -283,10 +292,17 @@ impl Dso {
     }
     /// The program headers as visited by every walk over an object.
     pub(crate) unsafe fn headers(&self) -> Headers {
-        Headers { at: self.phdr.cast(), left: self.phnum, step: self.phentsize }
+        Headers {
+            at: self.phdr.cast(),
+            left: self.phnum,
+            step: self.phentsize,
+        }
     }
     pub(crate) unsafe fn note_relro(&mut self, p: &Phdr, page: usize) {
-        self.relro = (plan::floor(p.vaddr, page), plan::floor(p.vaddr.wrapping_add(p.memsz), page));
+        self.relro = (
+            plan::floor(p.vaddr, page),
+            plan::floor(p.vaddr.wrapping_add(p.memsz), page),
+        );
     }
     /// Number of dynamic symbols, from whichever hash table exists.
     pub(crate) unsafe fn symbol_count(&self) -> usize {

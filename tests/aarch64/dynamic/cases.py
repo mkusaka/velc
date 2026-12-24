@@ -193,6 +193,49 @@ def case_many_tls(b):
     return [(["./linked"], {}), (["./main"], {})]
 
 
+# Leaves `more` bytes of address space beyond what the program uses now.
+LIMIT = """
+static void limit(size_t more) { struct rlimit r; getrlimit(RLIMIT_AS, &r); unsigned long pages = 0;
+  FILE *f = fopen("/proc/self/statm", "r"); if (fscanf(f, "%lu", &pages) != 1) _exit(9); fclose(f);
+  r.rlim_cur = more == (size_t)-1 ? r.rlim_max : pages * sysconf(_SC_PAGESIZE) + more; setrlimit(RLIMIT_AS, &r); }
+static sem_t go, done; static int *(*at[40])(void); static int count;
+static void *use(void *p) { sem_post(&done); sem_wait(&go); long s = 0;
+  for (int k = 0; k < 2; k++) for (int i = count; i-- > 0;) s += ++*at[i](); return (void *)s; }
+static int wait_for(pthread_t *t, int n) { void *r; for (int i = 0; i < n; i++) sem_post(&go);
+  for (int i = 0; i < n; i++) { pthread_join(t[i], &r); say("used %ld", (long)r); } return 0; }
+"""
+
+
+def case_reserved_tls(b):
+    # Without memory the load or the new thread fails, never the first use.
+    b.so("libt.so", "__thread int v = 3; __thread char big[24 << 20]; int *get(void) { return &v; }")
+    b.exe(LIMIT + """int main(void) { pthread_t t[8], x; sem_init(&go, 0, 0); sem_init(&done, 0, 0);
+      for (int i = 0; i < 8; i++) { pthread_create(t + i, 0, use, 0); sem_wait(&done); }
+      limit(64 << 20); void *h = dlopen("./libt.so", RTLD_NOW); say("%d %s", h != 0, h ? "" : why());
+      limit(-1); h = dlopen("./libt.so", RTLD_NOW); if (!h) { say("%s", why()); return 1; }
+      at[0] = dlsym(h, "get"); count = 1; limit(12 << 20);
+      say("create %d", pthread_create(&x, 0, use, 0)); wait_for(t, 8); say("main %d", ++*at[0]());
+      limit(-1); say("create %d", pthread_create(&x, 0, use, 0)); return wait_for(&x, 1); }""")
+    for i in range(40):
+        b.so(f"m/lib{i}.so", f"__thread int v{i} = {i}; __thread char pad{i}[70000]; int *get{i}(void) {{ return &v{i}; }}")
+    b.so("m/broken.so", "__thread int gone = 4; extern int absent; int *f(void) { return &gone + absent; }")
+    b.exe(LIMIT + """int main(void) { char n[32]; pthread_t t[4]; sem_init(&go, 0, 0); sem_init(&done, 0, 0);
+      for (int i = 0; i < 4; i++) { pthread_create(t + i, 0, use, 0); sem_wait(&done); }
+      for (int i = 0; i < 40; i++) { if (i % 8 == 1) say("%d %s", !!dlopen("m/broken.so", RTLD_NOW), why());
+        sprintf(n, "m/lib%d.so", i); void *h = dlopen(n, RTLD_NOW); if (!h) say("%s", why());
+        sprintf(n, "get%d", i); at[i] = dlsym(h, n); }
+      count = 40; limit(65536); wait_for(t, 4); return 0; }""", name="many")
+    b.exe(LIMIT + """static void *spin(void *p) { for (int i = 0; i < 300; i++) { pthread_t x;
+        if (pthread_create(&x, 0, use, 0)) _exit(3); sem_post(&go); pthread_join(x, 0); } return 0; }
+      int main(void) { char n[32]; pthread_t t[4]; sem_init(&go, 0, 0); sem_init(&done, 0, 0);
+      for (int i = 0; i < 4; i++) pthread_create(t + i, 0, spin, 0);
+      for (int i = 0; i < 40; i++) { sprintf(n, "m/lib%d.so", i); void *h = dlopen(n, RTLD_NOW); if (!h) say("%s", why());
+        sprintf(n, "get%d", i); at[i] = dlsym(h, n); __atomic_store_n(&count, i + 1, __ATOMIC_SEQ_CST); usleep(500); }
+      for (int i = 0; i < 4; i++) pthread_join(t[i], 0); long s = 0; for (int i = 0; i < 40; i++) s += *at[i]();
+      say("%ld", s); return 0; }""", name="race")
+    return [(["./main"], {}), (["./many"], {}), (["./race"], {})]
+
+
 def case_tlsdesc_registers(b):
     # A descriptor call may change x0 only, even when it creates the image.
     b.so("libt.so", """__thread long v = 5; __thread long w[4096];
