@@ -237,8 +237,8 @@ impl Out<'_> {
     fn wchar(&mut self, c: i32) -> Res {
         if let Target::Stream(f) = self.target {
             let (next, _) = append(self.len, 1, 0).ok_or(EOVERFLOW)?;
-            if !ws::formatted_scalar(f, c) {
-                return Err(unsafe { *__errno_location() });
+            if !f.failed() {
+                ws::put(f, c);
             }
             self.len = next;
             return Ok(());
@@ -270,16 +270,15 @@ fn number(out: &mut Out<'_>, run: impl FnOnce(&mut Out<'_>) -> Res) -> Res {
     let Target::Stream(f) = out.target else {
         return run(out);
     };
-    let (r, good) = super::formatted(f, || run(out));
-    r?;
-    if good {
-        Ok(())
-    } else {
-        Err(unsafe { *__errno_location() })
-    }
+    let mut r = Ok(());
+    super::formatted(f, || {
+        r = run(out);
+        0
+    });
+    r
 }
 fn blanks(out: &mut Out<'_>, n: usize) -> Res {
-    if n == 0 {
+    if n == 0 || out.failed() {
         return Ok(());
     }
     number(out, |out| out.repeat(b' ', n))
@@ -397,6 +396,7 @@ fn wide_format(out: &mut Out<'_>, fmt: *const i32, args: &mut VaList) -> Result<
             return Err(EINVAL);
         }
         let (sp, index) = parsed.resolve(&mut args)?;
+        out.check()?;
         match sp.conv {
             b'd' | b'i' | b'o' | b'u' | b'x' | b'X' => {
                 let signed = matches!(sp.conv, b'd' | b'i');
@@ -404,13 +404,6 @@ fn wide_format(out: &mut Out<'_>, fmt: *const i32, args: &mut VaList) -> Result<
                     PLAIN | HH | H => args.int(index)? as u32 as u64,
                     _ => args.word(index)?,
                 };
-                // The pinned numeric delegate enters byte-write mode even
-                // if precision suppresses the entire integer field.
-                if let Target::Stream(f) = out.target
-                    && !ws::formatted_writable(f)
-                {
-                    return Err(unsafe { *__errno_location() });
-                }
                 number(out, |out| sp.integer(out, narrow(sp.len, raw, signed)))?;
             }
             b'p' if sp.len == PLAIN => {

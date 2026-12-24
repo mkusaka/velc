@@ -1,6 +1,6 @@
 //! Native BSD diagnostic frontends over the existing formatter and stderr.
 use super::{__velc_raw_fputc, __velc_raw_fwrite, ERROR};
-use core::{ffi::c_void, ptr, sync::atomic::Ordering};
+use core::{ffi::c_void, ptr};
 use vstd::prelude::*;
 
 unsafe extern "C" {
@@ -28,9 +28,6 @@ fn next_action(step:u8,format:bool,reason:bool)->(r:u8)
 fn emit(fmt: *const u8, args: *const c_void, reason: bool) {
     let f = &ERROR;
     let _guard = f.lock.hold();
-    // These diagnostics emit narrow bytes while keeping a preexisting
-    // orientation intact, like the stderr perror adapter.
-    let old = f.orientation.swap(-1, Ordering::Relaxed);
     let raw = ptr::from_ref(f).cast::<c_void>();
     let mut name = ptr::null();
     let mut action = 0;
@@ -59,8 +56,6 @@ fn emit(fmt: *const u8, args: *const c_void, reason: bool) {
         }
         action = next_action(action, !fmt.is_null(), reason);
     }
-    f.orientation
-        .store(if old == 0 { -1 } else { old }, Ordering::Relaxed);
 }
 
 #[unsafe(no_mangle)]
@@ -89,8 +84,6 @@ unsafe extern "C" {
 #[unsafe(no_mangle)]
 unsafe extern "C" fn herror(prefix: *const core::ffi::c_char) {
     let f = &ERROR;
-    let _guard = f.lock.hold();
-    let old = f.orientation.swap(-1, Ordering::Relaxed);
     let raw = ptr::from_ref(f).cast::<c_void>();
     let (prefix, separator) = if prefix.is_null() {
         (c"".as_ptr(), c"".as_ptr())
@@ -101,8 +94,6 @@ unsafe extern "C" fn herror(prefix: *const core::ffi::c_char) {
         let reason = hstrerror(__h_errno_location().read());
         fprintf(raw, c"%s%s%s\n".as_ptr(), prefix, separator, reason);
     }
-    f.orientation
-        .store(if old == 0 { -1 } else { old }, Ordering::Relaxed);
 }
 
 unsafe extern "C" {
@@ -125,7 +116,7 @@ unsafe extern "C" fn psignal(number: i32, prefix: *const core::ffi::c_char) {
     let _guard = f.lock.hold();
     let e = unsafe { super::__errno_location() };
     let saved = unsafe { e.read() };
-    let old = f.orientation.swap(-1, Ordering::Relaxed);
+    let (mode, encoding) = (f.mode.get(), f.encoding.get());
     let (prefix, separator) = if signal_prefix(!prefix.is_null()) != 0 {
         (prefix, c": ".as_ptr())
     } else {
@@ -141,7 +132,8 @@ unsafe extern "C" fn psignal(number: i32, prefix: *const core::ffi::c_char) {
         )
     };
     unsafe { e.write(signal_errno(r, saved, e.read())) };
-    f.orientation.store(old, Ordering::Relaxed);
+    f.mode.set(mode);
+    f.encoding.set(encoding);
 }
 
 // On Linux x86-64 siginfo_t starts with a signed 32-bit si_signo.

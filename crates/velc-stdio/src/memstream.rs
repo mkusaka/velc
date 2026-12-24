@@ -1,49 +1,13 @@
-//! In-memory stream effect adapter. FILE locking and registration live in streams.
+//! Streams over memory: a fixed area, a growing string of bytes or of wide
+//! characters, and the wide string that swscanf reads.
 use super::*;
 use vstd::prelude::*;
-const ENOMEM: i32 = 12;
-const WIDE_LIMIT: usize = isize::MAX as usize / 4;
 const LIMIT: usize = isize::MAX as usize;
-const _: () =
-    assert!(core::mem::size_of::<usize>() == 8 && core::mem::offset_of!(Managed, state) == 0);
-const INLINE: usize = 1024;
-const EILSEQ: i32 = 84;
-struct WideSource {
-    src: *const i32,
-    bytes: [u8; 4],
-    at: usize,
-    end: usize,
-    utf: bool,
-}
-unsafe extern "C" {
-    fn __velc_stream_mb_encode(dst: *mut u8, c: i32, utf: bool) -> usize;
-    fn __velc_stream_mb_decode(
-        dst: *mut i32,
-        src: *const u8,
-        n: usize,
-        state: *mut u32,
-        utf: bool,
-    ) -> usize;
-    fn __ctype_get_mb_cur_max() -> usize;
-}
-pub(super) struct Memory {
-    data: *mut u8,
-    cap: usize,
-    pos: usize,
-    len: usize,
-    mode: u8,
-    private: bool,
-    publication: Option<(*mut *mut u8, *mut usize)>,
-    wide: Option<WideSource>,
-    wide_sink: Option<(u32, bool)>,
-    pub(super) cookie: Option<super::cookie::Cookie>,
-}
-#[repr(C)]
-struct Managed {
-    state: Memory,
-    io: [u8; INLINE + UNGET],
-}
+const O_CREAT: i32 = 0o100;
+const WIDE_LIMIT: usize = LIMIT / 4;
+
 verus! {
+/// Position after a seek, which may not leave `0..=cap`.
 fn position(pos:usize,len:usize,cap:usize,offset:i64,origin:i32)->(r:Option<usize>)
  requires pos<=i64::MAX,len<=i64::MAX,cap<=i64::MAX
  ensures r.is_some()==(0<=origin<=2 &&
@@ -58,443 +22,318 @@ fn available(pos:usize,end:usize,want:usize)->(r:usize)
  ensures r<=want,r==if pos>=end{0}else if end-pos<want{end-pos}else{want as int},
     r>0 ==> pos as int+r<=end
 { if pos>=end{0}else if end-pos<want{end-pos}else{want} }
-fn write_end(pos:u64,n:u64)->(r:Option<u64>)
- ensures r.is_some()==(pos as int+n<i64::MAX),
-         r.is_some() ==> r.unwrap() as int==pos as int+n
-{ if n>=i64::MAX as u64||pos>=i64::MAX as u64-n{None}else{Some(pos+n)} }
-fn wide_storage(old:u64,pos:u64,n:u64)->(r:Option<(u64,u64)>)
- requires old<=2305843009213693951
- ensures r.is_some() == (pos as int+n<2305843009213693951),
-     r.is_some() ==> pos as int+n<r.unwrap().0 && old<=r.unwrap().0 &&
-       r.unwrap().1==4*r.unwrap().0 && r.unwrap().1<=i64::MAX
+/// Size of the storage of a growing stream once `n` more elements and a
+/// terminator are in it. None if that exceeds `limit`.
+fn storage(old:u64,pos:u64,n:u64,limit:u64)->(r:Option<u64>)
+ requires old<=limit<=i64::MAX
+ ensures r.is_some() ==> pos as int+n<r.unwrap()<=limit && old<=r.unwrap(),
+   pos as int+n<old ==> r==Some(old),
+   pos as int+n>=limit ==> r.is_none()
 {
- let limit:u64=2305843009213693951;
- if n>=limit || pos>=limit-n { return None; }
- let needed=pos+n+1;
- let cap=if needed<=old {old}
-    else if old<=(limit-1)/2 && old*2+1>needed {old*2+1}
-    else {needed};
- Some((cap,cap*4))
+ if n>=limit || pos>=limit-n {return None;}
+ let end=pos+n;
+ if end<old {return Some(old);}
+ let (a,b)=(2*old+1,end+1);
+ let r=a|b;
+ assert(r>=a && r>=b) by(bit_vector) requires r==a|b;
+ if r<=limit {Some(r)} else {None}
 }
-fn wide_cursor(pos:u64,cap:u64)->(r:Option<u64>)
-  ensures r.is_some() == (cap>0 && pos<cap-1),
-          r.is_some() ==> r.unwrap()==pos+1 && r.unwrap()<cap
-{ if cap>0 && pos<cap-1 {Some(pos+1)} else {None} }
-fn storage(old:u64,end:u64)->(r:u64)
- requires old<=i64::MAX,end<i64::MAX
- ensures end<r<=i64::MAX,old<=r
-{
- if end<old{old}
- else if old<=(i64::MAX as u64-1)/2 && 2*old+1>end {2*old+1}
- else {end+1}
 }
-fn next_wide_byte(at:usize,end:usize)->(r:Option<usize>)
-    ensures r.is_some()==(at<end<=4),
-      r.is_some() ==> r.unwrap()==at+1 && r.unwrap()<=end
-{if at<end && end<=4{Some(at+1)}else{None}}
-#[allow(clippy::manual_range_contains)]
-fn wide_width(n:usize)->(r:Option<usize>)
-    ensures r.is_some()==(1<=n<=4),r.is_some() ==> r.unwrap()==n
-{if 1<=n&&n<=4{Some(n)}else{None}}
-fn release_buffer(private:bool,dynamic:bool,rollback:bool)->(r:bool)
- ensures r==(private || dynamic && rollback)
-{private || dynamic && rollback}
+
+static FIXED: Backend = Backend {
+    read: fixed_read,
+    write: fixed_write,
+    seek: |f, off, whence| seek(f, off, whence, state(f).cap),
+    close: |_| 0,
+};
+static GROWING: Backend = Backend {
+    read: |_, _, _| 0,
+    write: growing_write,
+    seek: |f, off, whence| seek(f, off, whence, LIMIT),
+    close: |_| 0,
+};
+static WIDE: Backend = Backend {
+    read: |_, _, _| 0,
+    write: wide_write,
+    seek: |f, off, whence| {
+        let to = seek(f, off, whence, WIDE_LIMIT);
+        if to >= 0 {
+            state(f).partial = 0;
+        }
+        to
+    },
+    close: |_| 0,
+};
+static SOURCE: Backend = Backend {
+    read: source_read,
+    write: |_, _, _| 0,
+    seek: |_, _, _| -1,
+    close: |_| 0,
+};
+
+/// An area of `cap` elements with `len` in use. A growing one tells the
+/// program about its storage and its position.
+struct Memory {
+    data: *mut u8,
+    cap: usize,
+    pos: usize,
+    len: usize,
+    append: bool,
+    slots: (*mut *mut u8, *mut usize),
+    /// Conversion state of a multibyte character that is not complete.
+    partial: u32,
 }
-impl WideSource {
-    fn transfer(&mut self, p: *mut u8, n: usize, writing: bool) -> isize {
-        // The private, nonbuffered scanner port exclusively requests a
-        // single byte. This preserves the FILE reader's one-scalar lookahead
-        // without touching subsequent wide input or landing in the read-ahead path.
-        if n == 0 {
-            return 0;
-        }
-        if n != 1 || writing {
-            return fail(EINVAL, -1);
-        }
-        if self.at == self.end {
-            let c = unsafe { self.src.read() };
-            if c == 0 {
-                return 0;
-            }
-            let n = unsafe { __velc_stream_mb_encode(self.bytes.as_mut_ptr(), c, self.utf) };
-            let Some(end) = wide_width(n) else {
-                return fail(EILSEQ, -1);
-            };
-            self.src = unsafe { self.src.add(1) };
-            self.at = 0;
-            self.end = end;
-        }
-        let Some(next) = next_wide_byte(self.at, self.end) else {
-            return fail(EIO, -1);
-        };
-        let Some(&value) = self.bytes.get(self.at) else {
-            return fail(EIO, -1);
-        };
-        unsafe {
-            p.write(value);
-        }
-        self.at = next;
-        1
-    }
+// The lock of the stream serializes access, and no call below reenters it.
+#[allow(clippy::mut_from_ref)]
+fn state(f: &File) -> &mut Memory {
+    unsafe { &mut *f.cookie.get().cast() }
 }
-// No FILE registry, descriptor, heap or exit flushing is used. Stack
-// lifetimes contain both the transient FILE and the borrowed wchar_t source.
-// Only scanner operations run in the closure; the pointer cannot be retained.
-#[inline(always)]
-pub(crate) unsafe fn with_scan_source<T>(
-    src: *const i32,
-    run: impl FnOnce(*const c_void) -> T,
-) -> T {
-    let utf = unsafe { __ctype_get_mb_cur_max() } > 1;
-    let mut memory = Memory {
-        wide_sink: None,
-        cookie: None,
-        data: ptr::null_mut(),
-        cap: 0,
-        pos: 0,
-        len: 0,
-        mode: b'r',
-        private: false,
-        publication: None,
-        wide: Some(WideSource {
-            src,
-            bytes: [0; 4],
-            at: 0,
-            end: 0,
-            utf,
-        }),
+fn seek(f: &File, off: i64, whence: i32, cap: usize) -> i64 {
+    let m = state(f);
+    let Some(to) = position(m.pos, m.len, cap, off, whence) else {
+        return fail(EINVAL, -1);
     };
-    let file = File::new(-1, RD, false);
-    file.memory
-        .store(ptr::from_mut(&mut memory), Ordering::Relaxed);
-    file.orientation
-        .store(if utf { 2 } else { 1 }, Ordering::Relaxed);
-    run(ptr::from_ref(&file).cast())
+    m.pos = to;
+    to as i64
 }
 impl Memory {
-    pub(super) fn seek(&mut self, off: i64, whence: i32) -> i64 {
-        let cap = if self.wide_sink.is_some() {
-            WIDE_LIMIT
-        } else if self.publication.is_some() {
-            LIMIT
-        } else {
-            self.cap
-        };
-        let Some(to) = position(self.pos, self.len, cap, off, whence) else {
-            return fail(EINVAL, -1);
-        };
-        self.pos = to;
-        if let Some((state, _)) = &mut self.wide_sink {
-            *state = 0;
-        }
-        to as i64
-    }
-    pub(super) fn is_wide_output(&self) -> bool {
-        self.wide_sink.is_some()
-    }
-    pub(super) fn fixed(&self) -> bool {
-        self.publication.is_none() && self.cookie.is_none()
-    }
-    pub(super) fn tell(&self) -> i64 {
-        self.pos as i64
-    }
-    pub(super) fn transfer(&mut self, p: *mut u8, n: usize, writing: bool, access: u8) -> isize {
-        if let Some(wide) = &mut self.wide {
-            return wide.transfer(p, n, writing);
-        }
-        if !writing {
-            let k = available(self.pos, self.len, n);
-            if k > 0 {
-                unsafe { ptr::copy(self.data.add(self.pos), p, k) };
-                self.pos += k;
-            }
-            return k as isize;
-        }
-        if self.wide_sink.is_some() {
-            return self.write_wide(p, n);
-        }
-        if self.mode == b'a' {
-            self.pos = self.len;
-        }
-        let Some((buf, size)) = self.publication else {
-            let k = available(self.pos, self.cap, n);
-            if k != 0 {
-                unsafe { ptr::copy(p, self.data.add(self.pos), k) };
-                self.pos += k;
-            }
-            if self.pos > self.len {
-                self.len = self.pos;
-                if self.len < self.cap {
-                    unsafe { self.data.add(self.len).write(0) };
-                } else if access & RD == 0 && self.cap != 0 {
-                    unsafe { self.data.add(self.cap - 1).write(0) };
-                }
-            }
-            return k as isize;
-        };
-        let Some(end) = write_end(self.pos as u64, n as u64) else {
-            return fail(EOVERFLOW, -1);
-        };
-        let cap = storage(self.cap as u64, end) as usize;
-        let end = end as usize;
-        if cap != self.cap {
-            let next = unsafe { realloc(self.data.cast(), cap) }.cast::<u8>();
-            if next.is_null() {
-                return -1;
-            }
-            unsafe {
-                next.add(self.cap).write_bytes(0, cap - self.cap);
-                buf.write(next);
-            }
-            self.data = next;
-            self.cap = cap;
-        }
+    /// Copy up to `n` bytes from the current position.
+    unsafe fn read(&mut self, dst: *mut u8, n: usize) -> usize {
+        let n = available(self.pos, self.len, n);
         if n != 0 {
-            unsafe { ptr::copy(p, self.data.add(self.pos), n) };
+            unsafe { ptr::copy(self.data.add(self.pos), dst, n) };
+            self.pos += n;
         }
-        self.pos = end;
-        self.len = self.len.max(end);
-        unsafe {
-            self.data.add(self.len).write(0);
-            size.write(end);
-        }
-        n as isize
+        n
     }
-    fn write_wide(&mut self, p: *const u8, n: usize) -> isize {
-        let (Some((slot, size)), Some((mut state, utf))) = (self.publication, self.wide_sink)
-        else {
-            return fail(EIO, -1);
+    /// Make room for `n` more elements of `width` bytes. New storage is zero.
+    fn reserve(&mut self, n: usize, width: usize) -> bool {
+        let limit = LIMIT / width;
+        let Some(cap) = storage(self.cap as u64, self.pos as u64, n as u64, limit as u64) else {
+            if width == 1 {
+                errno(ENOMEM);
+            }
+            return false;
         };
-        let Some((cap, bytes)) = wide_storage(self.cap as u64, self.pos as u64, n as u64) else {
-            return fail(EOVERFLOW, -1);
-        };
-        let (cap, bytes) = (cap as usize, bytes as usize);
+        let cap = cap as usize;
         if cap != self.cap {
-            let next = unsafe { realloc(self.data.cast(), bytes) }.cast::<u8>();
+            let next = unsafe { realloc(self.data.cast(), cap * width) }.cast::<u8>();
             if next.is_null() {
-                return -1;
+                return false;
             }
             unsafe {
-                next.add(self.cap * 4).write_bytes(0, bytes - self.cap * 4);
-                slot.write(next);
+                next.add(self.cap * width)
+                    .write_bytes(0, (cap - self.cap) * width);
+                self.slots.0.write(next);
             }
             self.data = next;
             self.cap = cap;
         }
-        let mut count = self.pos;
-        for i in 0..n {
-            let mut wc = 0;
-            match unsafe { __velc_stream_mb_decode(&mut wc, p.add(i), 1, &mut state, utf) } {
-                usize::MAX => {
-                    self.wide_sink = Some((state, utf));
-                    return -1;
-                }
-                x if x == usize::MAX - 1 => {}
-                0 => {
-                    unsafe { self.data.cast::<i32>().add(count).write(0) };
+        true
+    }
+    fn advance(&mut self, n: usize) {
+        self.pos += n;
+        self.len = self.len.max(self.pos);
+        unsafe { self.slots.1.write(self.pos) };
+    }
+}
+fn fixed_read(f: &File, dst: *mut u8, n: usize) -> usize {
+    let m = state(f);
+    let got = unsafe { m.read(dst, n) };
+    if got < n {
+        f.raise(F_EOF);
+    }
+    f.fill(unsafe { m.read(f.buf.get(), f.buf_size.get()) });
+    got
+}
+fn fixed_write(f: &File, p: *const u8, n: usize) -> usize {
+    if !f.send_pending() {
+        return 0;
+    }
+    let m = state(f);
+    if m.append {
+        m.pos = m.len;
+    }
+    let n = available(m.pos, m.cap, n);
+    if n != 0 {
+        unsafe { ptr::copy(p, m.data.add(m.pos), n) };
+        m.pos += n;
+    }
+    if m.pos > m.len {
+        m.len = m.pos;
+        if m.len < m.cap {
+            unsafe { m.data.add(m.len).write(0) };
+        } else if f.has(F_NORD) {
+            unsafe { m.data.add(m.cap - 1).write(0) };
+        }
+    }
+    n
+}
+fn growing_write(f: &File, p: *const u8, n: usize) -> usize {
+    if !f.send_pending() {
+        return 0;
+    }
+    let m = state(f);
+    if !m.reserve(n, 1) {
+        return 0;
+    }
+    if n != 0 {
+        unsafe { ptr::copy(p, m.data.add(m.pos), n) };
+    }
+    m.advance(n);
+    n
+}
+fn wide_write(f: &File, p: *const u8, n: usize) -> usize {
+    if !f.send_pending() {
+        return 0;
+    }
+    let m = state(f);
+    if !m.reserve(n, 4) {
+        return 0;
+    }
+    // At most one character per byte, so `reserve` made room for all.
+    let out = unsafe { m.data.cast::<i32>().add(m.pos) };
+    let mut count = 0;
+    for &b in unsafe { bytes(p, n) } {
+        match wide_streams::decode_byte(f, b, &mut m.partial) {
+            wide_streams::Decoded::Bad => return 0,
+            wide_streams::Decoded::More => {}
+            wide_streams::Decoded::Char(c) => {
+                unsafe { out.add(count).write(c) };
+                if c == 0 {
                     break;
                 }
-                _ => {
-                    let Some(next) = wide_cursor(count as u64, cap as u64) else {
-                        return fail(EIO, -1);
-                    };
-                    unsafe { self.data.cast::<i32>().add(count).write(wc) };
-                    count = next as usize;
-                }
+                count += 1;
             }
         }
-        self.wide_sink = Some((state, utf));
-        self.pos = count;
-        self.len = self.len.max(count);
-        unsafe {
-            self.data.cast::<i32>().add(self.len).write(0);
-            size.write(count);
-        }
-        n as isize
     }
-    pub(super) unsafe fn destroy(p: *mut Self, rollback: bool) {
-        let m = unsafe { &*p };
-        if release_buffer(m.private, m.publication.is_some(), rollback) {
-            unsafe { free(m.data.cast()) };
-        }
-        unsafe { free(p.cast()) };
-    }
+    m.advance(count);
+    n
 }
-unsafe fn register(memory: Memory, access: u8) -> *mut c_void {
-    let m = unsafe { malloc(core::mem::size_of::<Managed>()) }.cast::<Managed>();
-    if m.is_null() {
-        let e = unsafe { *__errno_location() };
-        if release_buffer(memory.private, memory.publication.is_some(), true) {
-            unsafe { free(memory.data.cast()) };
-        }
-        return fail(e, ptr::null_mut());
+/// Reads the wide string in pieces that fill the buffer. The end and a
+/// character without an encoding stop the scan without a stream status.
+fn source_read(f: &File, dst: *mut u8, n: usize) -> usize {
+    let at = f.cookie.get().cast::<*const i32>();
+    let mut src = unsafe { at.read() };
+    if src.is_null() {
+        return 0;
     }
-    unsafe {
-        m.write(Managed {
-            state: memory,
-            io: [0; INLINE + UNGET],
-        })
+    let room = unsafe { core::slice::from_raw_parts_mut(f.buf.get(), f.buf_size.get()) };
+    let Some(got) = wide_streams::encode_piece(&mut src, room, f.encoding.get()) else {
+        f.stop_reading();
+        return 0;
     };
-    let state = m.cast::<Memory>();
-    let is_cookie = unsafe { (*state).cookie.is_some() };
-    let f = allocate(-1, access).cast::<File>();
-    if f.is_null() {
-        let e = unsafe { *__errno_location() };
-        unsafe {
-            Memory::destroy(state, true);
-            free(f.cast());
-        }
-        return fail(e, ptr::null_mut());
+    unsafe { at.write(src) };
+    f.fill(got);
+    if n == 0 || got == 0 {
+        return 0;
     }
-    unsafe {
-        (*f).memory.store(state, Ordering::Relaxed);
-        (*f).buffer.get().write(Buffer {
-            data: ptr::addr_of_mut!((*m).io).cast::<u8>().add(UNGET),
-            cap: if (*state).wide_sink.is_some() {
-                0
-            } else {
-                INLINE
-            },
-            default_read: is_cookie,
-            ..Buffer::empty()
-        });
-        if let Some((buf, size)) = (*state).publication {
-            let orientation = match (*state).wide_sink {
-                Some((_, true)) => 2,
-                Some((_, false)) => 1,
-                None => -1,
-            };
-            (*f).orientation.store(orientation, Ordering::Relaxed);
-            buf.write((*state).data);
-            size.write(0);
-        }
-    }
-    link(f);
-    f.cast()
+    unsafe { f.take(dst, 1) };
+    1
 }
-pub(super) unsafe fn register_cookie(cookie: super::cookie::Cookie, access: u8) -> *mut c_void {
-    unsafe {
-        register(
-            Memory {
-                wide_sink: None,
-                data: ptr::null_mut(),
-                cap: 0,
-                pos: 0,
-                len: 0,
-                mode: b'r',
-                private: false,
-                publication: None,
-                wide: None,
-                cookie: Some(cookie),
-            },
-            access,
-        )
-    }
+/// Run a scan over a terminated wide string with a stream that exists only
+/// for this call.
+pub(crate) unsafe fn with_scan_source<T>(
+    mut src: *const i32,
+    run: impl FnOnce(*const c_void) -> T,
+) -> T {
+    let mut buf = [0u8; 256 + UNGET];
+    let start = buf.as_mut_ptr().wrapping_add(UNGET);
+    let f = File::new(-1, F_NOWR, &SOURCE, start, 256);
+    f.cookie.set((&raw mut src).cast());
+    run(ptr::from_ref(&f).cast())
 }
+
 /// # Safety
-/// Caller owns a live, non-aliased size-byte range unless buf is null; write modes require mutable storage.
+/// `buf` is null or has `size` bytes that live until the stream is closed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fmemopen(buf: *mut u8, size: usize, mode: *const u8) -> *mut c_void {
     let Some(m) = (unsafe { mode_scan(mode, Ghost::assume_new()) }) else {
         return fail(EINVAL, ptr::null_mut());
     };
-    if size > LIMIT {
+    let private = buf.is_null();
+    if private && size > LIMIT {
         return fail(ENOMEM, ptr::null_mut());
     }
-    let kind = unsafe { *mode };
-    let private = buf.is_null();
-    let data = if private {
-        unsafe { malloc(size.max(1)).cast::<u8>() }
-    } else {
-        buf
+    let size = size.min(LIMIT);
+    let memory = Memory {
+        data: buf,
+        cap: size,
+        pos: 0,
+        len: 0,
+        append: m.append,
+        slots: (ptr::null_mut(), ptr::null_mut()),
+        partial: 0,
     };
+    let extra = if private { size } else { 0 };
+    let p = create(-1, permissions(m.access), &FIXED, memory, extra);
+    if p.is_null() {
+        return ptr::null_mut();
+    }
+    let state = unsafe { &mut (*p).state };
+    if private {
+        state.data = unsafe { p.add(1) }.cast();
+        unsafe { state.data.write_bytes(0, size) };
+    }
+    if m.flags & O_CREAT == 0 {
+        state.len = size;
+    } else if m.append {
+        state.len = unsafe { cstr_len(state.data, size, Ghost::assume_new()) };
+        state.pos = state.len;
+    } else if m.access & RD != 0 && size != 0 {
+        unsafe { state.data.write(0) };
+    }
+    link(p.cast())
+}
+fn growing<T>(slot: *mut *mut T, size: *mut usize, backend: &'static Backend) -> *mut File {
+    let data = unsafe { malloc(size_of::<T>()) }.cast::<T>();
     if data.is_null() {
         return ptr::null_mut();
     }
-    if private && size != 0 {
-        unsafe { data.write_bytes(0, size) };
-    }
-    let len = match kind {
-        b'r' => size,
-        b'a' => unsafe { cstr_len(data, size, Ghost::assume_new()) },
-        _ => 0,
+    let memory = Memory {
+        data: data.cast(),
+        cap: 0,
+        pos: 0,
+        len: 0,
+        append: false,
+        slots: (slot.cast(), size),
+        partial: 0,
     };
-    let f = unsafe {
-        register(
-            Memory {
-                wide_sink: None,
-                cookie: None,
-                data,
-                cap: size,
-                pos: if m.append { len } else { 0 },
-                len,
-                mode: kind,
-                private,
-                publication: None,
-                wide: None,
-            },
-            m.access,
-        )
-    };
-    if !f.is_null() && kind == b'w' && m.access & RD != 0 && size != 0 {
-        unsafe { data.write(0) };
+    let p = create(-1, F_NORD, backend, memory, 0);
+    unsafe {
+        if p.is_null() {
+            free(data.cast());
+        } else {
+            data.write_bytes(0, 1);
+            slot.write(data);
+            size.write(0);
+        }
     }
-    f
+    p.cast()
 }
 /// # Safety
-/// Slots remain live and writable for the entire stream lifetime; after close, the final allocation belongs to the caller.
+/// Both slots are writable until the stream is closed. The program then owns
+/// the storage.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn open_memstream(buf: *mut *mut u8, len: *mut usize) -> *mut c_void {
-    let data = unsafe { malloc(1).cast::<u8>() };
-    if data.is_null() {
-        return ptr::null_mut();
+pub unsafe extern "C" fn open_memstream(slot: *mut *mut u8, size: *mut usize) -> *mut c_void {
+    let p = growing(slot, size, &GROWING);
+    if p.is_null() {
+        return p.cast();
     }
-    unsafe {
-        data.write(0);
-        register(
-            Memory {
-                wide_sink: None,
-                cookie: None,
-                data,
-                cap: 1,
-                pos: 0,
-                len: 0,
-                mode: b'w',
-                private: false,
-                publication: Some((buf, len)),
-                wide: None,
-            },
-            WR,
-        )
-    }
+    unsafe { (*p).mode.set(-1) };
+    link(p)
 }
-
 /// # Safety
-/// Output slots are writable for the lifetime of the FILE. Caller frees the
-/// resulting wchar_t allocation on close, never while the FILE owns it.
+/// As for open_memstream.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn open_wmemstream(buf: *mut *mut i32, len: *mut usize) -> *mut c_void {
-    let data = unsafe { malloc(4).cast::<u8>() };
-    if data.is_null() {
-        return ptr::null_mut();
+pub unsafe extern "C" fn open_wmemstream(slot: *mut *mut i32, size: *mut usize) -> *mut c_void {
+    let p = growing(slot, size, &WIDE);
+    if p.is_null() {
+        return p.cast();
     }
-    let utf = unsafe { __ctype_get_mb_cur_max() } > 1;
     unsafe {
-        data.cast::<i32>().write(0);
-        register(
-            Memory {
-                wide_sink: Some((0, utf)),
-                cookie: None,
-                data,
-                cap: 1,
-                pos: 0,
-                len: 0,
-                mode: b'w',
-                private: false,
-                publication: Some((buf.cast(), len)),
-                wide: None,
-            },
-            WR,
-        )
+        (*p).buf_size.set(0);
+        (*p).orient(1);
     }
+    link(p)
 }

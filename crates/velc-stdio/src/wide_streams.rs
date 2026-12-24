@@ -1,14 +1,9 @@
-//! Oriented FILE I/O, sharing the same locked byte transport and verified
-//! explicit-locale encoding core. As for existing unlocked operations, the
-//! caller must serialize external unlocked access and lifetime changes.
+//! Wide characters on streams, in the encoding that the first fwide fixed.
 #![allow(clippy::manual_range_contains)]
 use super::*;
 use vstd::prelude::*;
 const WEOF: u32 = u32::MAX;
 const EILSEQ: i32 = 84;
-const DEC_BAD: usize = usize::MAX;
-const DEC_MORE: usize = usize::MAX - 1;
-const BUFSIZ: usize = 1024;
 unsafe extern "C" {
     fn __ctype_get_mb_cur_max() -> usize;
     fn __velc_stream_mb_decode(
@@ -21,307 +16,192 @@ unsafe extern "C" {
     fn __velc_stream_mb_encode(dst: *mut u8, wc: i32, utf: bool) -> usize;
 }
 verus! {
-fn choose_orientation(old:i8,requested:i32,utf:bool)->(r:i8)
-    requires -1<=old<=2
-    ensures -1<=r<=2,old!=0 || requested==0 ==> r==old,
-        old==0 && requested!=0 ==> r==if requested<0{-1i8}else if utf{2i8}else{1i8}
-{if old!=0||requested==0{old}else if requested<0{-1}else if utf{2}else{1}}
-fn public_orientation(raw:i8)->(r:i32)
-    ensures r==if raw<0{-1i32}else if raw>0{1i32}else{0i32}
-{if raw<0{-1}else if raw>0{1}else{0}}
-fn push_room(used:usize,n:usize)->(r:Option<usize>)
-    ensures r.is_some()==(used as int+n<=8),
-            r.is_some() ==> r.unwrap()==used+n && r.unwrap()<=8
-{if used>8||n>8-used{None}else{Some(used+n)}}
-fn encode_count(n:usize)->(r:bool)
-    ensures r==(1<=n<=4)
-{1<=n&&n<=4}
-fn read_failure(partial:bool,read_byte:bool)->(r:(bool,bool))
-    ensures r.0==partial,r.1==(partial&&read_byte)
-{(partial,partial&&read_byte)}
+/// Bytes of the character that a decoder found in a window. Zero stands for
+/// the null character, and other codes for none.
 fn decoder_width(code:usize,window:usize)->(r:Option<usize>)
     ensures r.is_some()==(window>0 && code<=4 && code<=window),
         r.is_some() ==> 1<=r.unwrap()<=window && r.unwrap()==if code==0{1usize}else{code}
 {if window==0||code>4||code>window{None}else if code==0{Some(1)}else{Some(code)}}
-fn consumed_cache(pushed:usize,n:usize)->(r:(usize,usize))
-    ensures r.0<=pushed,r.1<=n,r.0+n==pushed+r.1,
-       r.1==if n>pushed{n-pushed}else{0}
-{if n<=pushed{(pushed-n,0)}else{(0,n-pushed)}}
-// The caller owns the FILE lock and supplies the live buffer cursors.
-// This only checks the value projection, not the validity of raw storage.
-#[inline(always)]
-fn cache_window(pushed:usize,at:usize,end:usize)->(r:(usize,usize,usize))
-    requires at<=end
-    ensures
-        r.0==if pushed<=4 {pushed}else{4usize},
-        r.1==if end-at<=4-r.0 {end-at}else{4-r.0},
-        r.2==r.0+r.1,
-        r.0<=pushed && r.1<=end-at && r.2<=4,
-{
-    let prefix=pushed.min(4);
-    let raw=(end-at).min(4-prefix);
-    (prefix,raw,prefix+raw)
-}
-#[inline(always)]
-fn cache_commit(code:usize,window:usize,pushed:usize,at:usize,_end:usize)
-    ->(r:Option<(usize,usize)>)
-    requires at<=_end, window<=4, window as int<=pushed as int+(_end-at)
-    ensures
-        r.is_some()==(window>0 && code<=4 && code<=window),
-        r.is_some() ==> {
-            let width=if code==0 {1usize}else{code};
-            let consumed=if width<=pushed {pushed-width}else{0};
-            let raw=if width<=pushed {0}else{width-pushed};
-            let (left,next)=r.unwrap();
-            left==consumed && next as int==at as int+raw && at<=next<=_end
-        },
-{
-    let width=decoder_width(code,window)?;
-    let (left,raw)=consumed_cache(pushed,width);
-    Some((left,at+raw))
-}
-#[inline(always)]
-fn wide_line_last(n:i32)->(last:usize)
-    requires n>0
-    ensures last as int+1==n
-{(n-1) as usize}
-#[inline(always)]
-fn wide_line_step(i:usize,last:usize)->(next:Option<usize>)
-    ensures next.is_some()==(i<last),
-        next.is_some() ==> i<last && next.unwrap()==i+1 && next.unwrap()<=last
-{if i<last{Some(i+1)}else{None}}
-#[inline(always)]
+fn encode_count(n:usize)->(r:bool)
+    ensures r==(1<=n<=4)
+{1<=n&&n<=4}
 fn chunk_room(used:usize,n:usize,cap:usize)->(r:Option<usize>)
     ensures
         r.is_some()==(used as int+n<=cap),
         r.is_some() ==> used<=r.unwrap()<=cap && r.unwrap()==used as int+n,
-        r.is_some() && n>0 ==> r.unwrap()>used,
 {
     if used>cap||n>cap-used {None} else {Some(used+n)}
 }
+fn wide_line_last(n:i32)->(last:usize)
+    requires n>0
+    ensures last as int+1==n
+{(n-1) as usize}
 }
 impl File {
-    pub(super) fn orient(&self, mode: i32) -> i8 {
-        let old = self.orientation.load(Ordering::Relaxed);
-        let utf = old == 0 && mode > 0 && unsafe { __ctype_get_mb_cur_max() } > 1;
-        let new = choose_orientation(old, mode, utf);
-        if old != new {
-            self.orientation.store(new, Ordering::Relaxed);
+    pub(super) fn orient(&self, mode: i32) -> i32 {
+        if mode != 0 && self.encoding.get() == Encoding::Undecided {
+            let utf = unsafe { __ctype_get_mb_cur_max() } > 1;
+            self.encoding
+                .set(if utf { Encoding::Utf8 } else { Encoding::Bytes });
         }
-        new
+        self.mode.set(choose_orientation(self.mode.get(), mode));
+        self.mode.get()
     }
-}
-fn coding(f: &File) -> Option<bool> {
-    let mode = f.orient(1);
-    if mode <= 0 {
-        fail(EINVAL, None)
-    } else {
-        Some(mode == 2)
-    }
-}
-pub(super) fn wide_access(f: &File, needed: u8) -> bool {
-    // Pinned __toread/__towrite reject a FILE's declared access before a
-    // syscall and set ferror without replacing errno.
-    if f.access.load(Ordering::Relaxed) & needed == 0 {
-        f.error.store(true, Ordering::Relaxed);
-        false
-    } else {
-        f.accepts_access(needed)
+    fn utf(&self) -> bool {
+        self.encoding.get() == Encoding::Utf8
     }
 }
 fn encoded(wc: i32, utf: bool) -> Option<([u8; 4], usize)> {
-    let mut bytes = [0; 4];
-    let n = unsafe { __velc_stream_mb_encode(bytes.as_mut_ptr(), wc, utf) };
-    encode_count(n).then_some((bytes, n))
+    let mut text = [0; 4];
+    let n = unsafe { __velc_stream_mb_encode(text.as_mut_ptr(), wc, utf) };
+    encode_count(n).then_some((text, n))
 }
-fn push_bytes(f: &File, bytes: &[u8]) -> bool {
-    if !begin_pushback(f) {
-        return false;
-    }
-    let (b, used) = unsafe { &mut *f.pushback.get() };
-    let Some(new) = push_room(*used, bytes.len()) else {
-        return false;
-    };
-    let Some(dst) = b.get_mut(UNGET - new..UNGET - *used) else {
-        return false;
-    };
-    for (out, &c) in dst.iter_mut().zip(bytes.iter()) {
-        *out = c;
-    }
-    *used = new;
-    f.started.store(true, Ordering::Relaxed);
-    f.eof.store(false, Ordering::Relaxed);
-    true
+pub(super) enum Decoded {
+    Bad,
+    More,
+    Char(i32),
 }
-fn read_cache(f: &File, utf: bool) -> Option<i32> {
-    let (back, used) = unsafe { &mut *f.pushback.get() };
-    let b = unsafe { &mut *f.buffer.get() };
-    if b.used != 0 {
-        return None;
+pub(super) fn decode_byte(f: &File, b: u8, state: &mut u32) -> Decoded {
+    let mut wc = 0;
+    match unsafe { __velc_stream_mb_decode(&raw mut wc, &raw const b, 1, state, f.utf()) } {
+        0 | 1 => Decoded::Char(wc),
+        n if n == usize::MAX - 1 => Decoded::More,
+        _ => Decoded::Bad,
     }
-    let mut buf = [0u8; 4];
-    let (prefix, raw_count, n) = cache_window(*used, b.read_at, b.read_end);
-    for (dst, src) in buf
-        .iter_mut()
-        .zip(back.get(UNGET - *used..)?.iter())
-        .take(prefix)
-    {
-        *dst = *src;
-    }
-    if raw_count != 0 {
-        unsafe {
-            ptr::copy_nonoverlapping(
-                b.data.add(b.read_at),
-                buf.as_mut_ptr().add(prefix),
-                raw_count,
-            )
+}
+fn get(f: &File) -> u32 {
+    f.orient(1);
+    let window = f.window();
+    let n = window.len().min(4);
+    if n != 0 {
+        let (mut wc, mut state) = (0, 0);
+        let code = unsafe {
+            __velc_stream_mb_decode(&raw mut wc, window.as_ptr(), n, &raw mut state, f.utf())
         };
-    }
-    if n == 0 {
-        return None;
-    }
-    let (mut wc, mut state) = (0, 0);
-    let status = unsafe { __velc_stream_mb_decode(&mut wc, buf.as_ptr(), n, &mut state, utf) };
-    if status == DEC_MORE {
-        // The pinned buffered mbtowc trial sets EILSEQ for an incomplete
-        // window; a successful bytewise continuation does not clear errno.
+        if let Some(width) = decoder_width(code, n) {
+            f.rpos.set(f.rpos.get().wrapping_add(width));
+            return wc as u32;
+        }
+        // An incomplete character counts as invalid here, although its rest
+        // may follow.
         errno(EILSEQ);
     }
-    let (left, next) = cache_commit(status, n, *used, b.read_at, b.read_end)?;
-    *used = left;
-    b.read_at = next;
-    Some(wc)
-}
-fn get(f: &File, utf: bool) -> u32 {
-    if !wide_access(f, RD) {
-        return WEOF;
-    }
-    if let Some(wc) = read_cache(f, utf) {
-        return wc as u32;
-    }
-    let (mut state, mut wc) = (0, 0);
+    let (mut state, mut first) = (0, true);
     loop {
-        let byte = one_input(f);
-        if byte < 0 {
-            if read_failure(state != 0, false).0 {
-                f.error.store(true, Ordering::Relaxed);
+        let c = get_byte(f);
+        if c < 0 {
+            if !first {
+                f.raise(F_ERR);
                 errno(EILSEQ);
             }
             return WEOF;
         }
-        let b = byte as u8;
-        let partial = state != 0;
-        match unsafe { __velc_stream_mb_decode(&mut wc, &b, 1, &mut state, utf) } {
-            DEC_MORE => {}
-            DEC_BAD => {
-                let (mark, put_back) = read_failure(partial, true);
-                if mark {
-                    f.error.store(true, Ordering::Relaxed);
-                }
-                if put_back {
-                    push_bytes(f, &[b]);
+        match decode_byte(f, c as u8, &mut state) {
+            Decoded::Char(wc) => return wc as u32,
+            Decoded::More => first = false,
+            Decoded::Bad => {
+                if !first {
+                    f.raise(F_ERR);
+                    push_back(f, &[c as u8]);
                 }
                 return WEOF;
             }
-            _ => return wc as u32,
         }
     }
 }
-fn put(f: &File, wc: i32, utf: bool) -> u32 {
-    let Some((bytes, n)) = encoded(wc, utf) else {
-        f.error.store(true, Ordering::Relaxed);
-        return WEOF;
-    };
-    if wide_access(f, WR) && output(f, bytes.as_ptr(), n) == n {
-        wc as u32
+pub(crate) fn put(f: &File, wc: i32) -> u32 {
+    f.orient(1);
+    let good = if (0..128).contains(&wc) {
+        put_byte(f, wc as u8) >= 0
     } else {
-        f.error.store(true, Ordering::Relaxed);
-        WEOF
+        encoded(wc, f.utf()).is_some_and(|(text, n)| output(f, text.as_ptr(), n) >= n)
+    };
+    if good {
+        return wc as u32;
     }
+    f.raise(F_ERR);
+    WEOF
 }
-// The formatted wide sink holds the FILE lock for this entire session.
-// Permission is checked at actual output, not when formatting an empty string.
-pub(crate) struct FormattedSession<'a> {
-    pub(crate) file: &'a File,
-    previous_error: bool,
-}
-impl FormattedSession<'_> {
-    pub(crate) fn failed(&self) -> bool {
-        self.file.error.load(Ordering::Relaxed)
-    }
-}
-impl Drop for FormattedSession<'_> {
-    #[inline(always)]
-    fn drop(&mut self) {
-        if self.previous_error {
-            self.file.error.store(true, Ordering::Relaxed);
+/// Encode as much of a wide string as fits, like wcsrtombs: the source becomes
+/// null when its end is read, not when the text before it fills the room. None
+/// if a character has no encoding.
+pub(super) fn encode_piece(
+    src: &mut *const i32,
+    room: &mut [u8],
+    encoding: Encoding,
+) -> Option<usize> {
+    let mut used = 0;
+    loop {
+        if used == room.len() {
+            return Some(used);
         }
+        let wc = unsafe { src.read() };
+        if wc == 0 {
+            *src = ptr::null();
+            return Some(used);
+        }
+        let (text, n) = encoded(wc, encoding == Encoding::Utf8)?;
+        let Some(next) = chunk_room(used, n, room.len()) else {
+            return Some(used);
+        };
+        for (to, from) in room.iter_mut().skip(used).zip(text.iter().take(n)) {
+            *to = *from;
+        }
+        used = next;
+        *src = src.wrapping_add(1);
     }
 }
-pub(crate) unsafe fn formatted_session<'a>(p: *const c_void) -> Option<FormattedSession<'a>> {
-    let f = unsafe { file(p) }.or_else(|| fail(EBADF, None))?;
-    coding(f)?;
-    Some(FormattedSession {
-        file: f,
-        previous_error: f.error.swap(false, Ordering::Relaxed),
-    })
-}
-pub(crate) fn formatted_writable(f: &File) -> bool {
-    wide_access(f, WR)
-}
-pub(crate) fn formatted_utf(f: &File) -> bool {
-    f.orientation.load(Ordering::Relaxed) == 2
-}
-pub(crate) fn formatted_scalar(f: &File, c: i32) -> bool {
-    put(f, c, formatted_utf(f)) != WEOF
+/// Formatted wide output, which reports only its own errors.
+pub(crate) fn formatted_wide(f: &File, run: impl FnOnce() -> i32) -> i32 {
+    f.orient(1);
+    let earlier = f.flags.get() & F_ERR;
+    f.clear(F_ERR);
+    let r = run();
+    let r = if f.failed() { -1 } else { r };
+    f.raise(earlier);
+    r
 }
 /// # Safety
-/// A live FILE. Ordinary orientation holds its reentrant lock.
+/// A live FILE.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fwide(p: *const c_void, mode: i32) -> i32 {
-    let _g = unsafe { stream_guard(p) };
-    unsafe { file(p) }.map_or(0, |f| public_orientation(f.orient(mode)))
+    let (f, _guard) = unsafe { locked(p) };
+    f.orient(mode)
 }
 /// # Safety
-/// Live FILE, caller serializes this unlocked operation.
+/// A live FILE that no other thread uses.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn __fgetwc_unlocked(p: *const c_void) -> u32 {
-    let Some(f) = (unsafe { file(p) }) else {
-        return fail(EBADF, WEOF);
-    };
-    coding(f).map_or(WEOF, |utf| get(f, utf))
+    get(unsafe { file(p) })
 }
 /// # Safety
-/// Live FILE, caller serializes this unlocked operation.
+/// A live FILE that no other thread uses.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn __fputwc_unlocked(wc: i32, p: *const c_void) -> u32 {
-    let Some(f) = (unsafe { file(p) }) else {
-        return fail(EBADF, WEOF);
-    };
-    coding(f).map_or(WEOF, |utf| put(f, wc, utf))
+    put(unsafe { file(p) }, wc)
 }
 /// # Safety
-/// Live FILE.
+/// A live FILE.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fgetwc(p: *const c_void) -> u32 {
-    let _g = unsafe { stream_guard(p) };
-    unsafe { __fgetwc_unlocked(p) }
+    let (f, _guard) = unsafe { locked(p) };
+    get(f)
 }
 /// # Safety
-/// Live FILE.
+/// A live FILE.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fputwc(wc: i32, p: *const c_void) -> u32 {
-    let _g = unsafe { stream_guard(p) };
-    unsafe { __fputwc_unlocked(wc, p) }
+    let (f, _guard) = unsafe { locked(p) };
+    put(f, wc)
 }
 /// # Safety
-/// Live FILE.
+/// A live FILE.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn getwc(p: *const c_void) -> u32 {
     unsafe { fgetwc(p) }
 }
 /// # Safety
-/// Live FILE.
+/// A live FILE.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn putwc(wc: i32, p: *const c_void) -> u32 {
     unsafe { fputwc(wc, p) }
@@ -335,30 +215,26 @@ pub extern "C" fn putwchar(wc: i32) -> u32 {
     unsafe { fputwc(wc, ptr::from_ref(&OUTPUT).cast()) }
 }
 /// # Safety
-/// Live, readable FILE. Pushback either commits a complete character or none.
+/// A live FILE.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ungetwc(wc: u32, p: *const c_void) -> u32 {
-    let _g = unsafe { stream_guard(p) };
-    let Some(f) = (unsafe { file(p) }) else {
-        return fail(EBADF, WEOF);
-    };
-    let Some(utf) = coding(f) else {
-        return WEOF;
-    };
-    if wc == WEOF || !wide_access(f, RD) || !drain_output(f) {
+    let (f, _guard) = unsafe { locked(p) };
+    f.orient(1);
+    if f.rpos.get().is_null() {
+        to_read(f);
+    }
+    if f.rpos.get().is_null() || wc == WEOF {
         return WEOF;
     }
-    let Some((bytes, n)) = encoded(wc as i32, utf) else {
-        return WEOF;
-    };
-    if bytes.get(..n).is_some_and(|b| push_bytes(f, b)) {
-        wc
-    } else {
-        WEOF
-    }
+    let text = encoded(wc as i32, f.utf());
+    let pushed = text
+        .as_ref()
+        .and_then(|(text, n)| text.get(..*n))
+        .is_some_and(|text| push_back(f, text));
+    if pushed { wc } else { WEOF }
 }
 /// # Safety
-/// Live FILE and writable destination of n wide units, if n is positive.
+/// A live FILE and a writable destination of n wide characters.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fgetws(dst: *mut i32, n: i32, p: *const c_void) -> *mut i32 {
     if n == 0 {
@@ -367,86 +243,49 @@ pub unsafe extern "C" fn fgetws(dst: *mut i32, n: i32, p: *const c_void) -> *mut
     if n < 0 {
         return fail(EINVAL, ptr::null_mut());
     }
-    let _g = unsafe { stream_guard(p) };
-    let Some(f) = (unsafe { file(p) }) else {
-        return fail(EBADF, ptr::null_mut());
-    };
-    let last = wide_line_last(n);
-    let mut i = 0;
-    if n > 1 {
-        let Some(utf) = coding(f) else {
-            return ptr::null_mut();
-        };
-        while let Some(next) = wide_line_step(i, last) {
-            let wc = get(f, utf);
-            if wc == WEOF {
-                break;
-            }
-            unsafe {
-                dst.add(i).write(wc as i32);
-            }
-            i = next;
-            if wc == 10 {
-                break;
-            }
+    let (f, _guard) = unsafe { locked(p) };
+    let mut used = 0;
+    while used < wide_line_last(n) {
+        let wc = get(f);
+        if wc == WEOF {
+            break;
+        }
+        unsafe { dst.add(used).write(wc as i32) };
+        used += 1;
+        if wc == NEWLINE as u32 {
+            break;
         }
     }
-    // i starts at zero and only advances to a checked index <= last.
-    unsafe {
-        dst.add(i).write(0);
-    }
-    if i == 0 || f.error.load(Ordering::Relaxed) {
+    unsafe { dst.add(used).write(0) };
+    if used == 0 || f.failed() {
         ptr::null_mut()
     } else {
         dst
     }
 }
+/// The result is the length of the last piece that was written.
+///
 /// # Safety
-/// Live FILE and stable, NUL-terminated wide string.
+/// A live FILE and a terminated wide string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fputws(mut s: *const i32, p: *const c_void) -> i32 {
-    let _g = unsafe { stream_guard(p) };
-    let Some(f) = (unsafe { file(p) }) else {
-        return fail(EBADF, -1);
-    };
-    let Some(utf) = coding(f) else {
-        return -1;
-    };
-    let mut bytes = [0; BUFSIZ];
-    loop {
-        let mut used = 0;
-        let mut end = false;
-        while used < bytes.len() {
-            let wc = unsafe { s.read() };
-            if wc == 0 {
-                end = true;
-                break;
-            }
-            let Some((char_bytes, n)) = encoded(wc, utf) else {
-                return -1;
-            };
-            let Some(next) = chunk_room(used, n, bytes.len()) else {
-                break;
-            };
-            let Some(d) = bytes.get_mut(used..next) else {
-                return fail(EIO, -1);
-            };
-            let Some(a) = char_bytes.get(..n) else {
-                return fail(EIO, -1);
-            };
-            d.copy_from_slice(a);
-            used = next;
-            s = unsafe { s.add(1) };
+    let (f, _guard) = unsafe { locked(p) };
+    f.orient(1);
+    let mut piece = [0; BUFSIZ];
+    let mut n = 0;
+    while !s.is_null() {
+        let Some(got) = encode_piece(&mut s, &mut piece, f.encoding.get()) else {
+            return -1;
+        };
+        n = got;
+        if n == 0 {
+            break;
         }
-        if used != 0 && (!wide_access(f, WR) || output(f, bytes.as_ptr(), used) != used) {
+        if output(f, piece.as_ptr(), n) < n {
             return -1;
         }
-        if end {
-            // musl returns the final conversion chunk length (including the
-            // zero-length chunk when the encoded string ends at BUFSIZ).
-            return used as i32;
-        }
     }
+    n as i32
 }
 core::arch::global_asm!(
     ".weak fgetwc_unlocked,getwc_unlocked,fputwc_unlocked,putwc_unlocked",

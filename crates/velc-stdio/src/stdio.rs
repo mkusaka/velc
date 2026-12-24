@@ -5,7 +5,7 @@ use super::format_grammar::{
 };
 use super::fragments;
 use super::output_bounds::{cstr_len, decimal_scan, render_digits};
-use super::streams::{__errno_location, File, OUTPUT, fail, formatted, output, writable};
+use super::streams::{__errno_location, File, OUTPUT, fail, formatted, locked, output};
 #[cfg(target_arch = "x86_64")]
 use super::vararg_verified::gp_slot;
 use super::vararg_verified::narrow;
@@ -60,8 +60,9 @@ impl Out<'_> {
                 }
             }
             Target::Stream(f) => {
-                if output(f, p, n) != n {
-                    return Err(unsafe { *__errno_location() });
+                // Later output is dropped once a write failed.
+                if !f.failed() {
+                    output(f, p, n);
                 }
             }
         }
@@ -103,6 +104,16 @@ impl Out<'_> {
     /// Where a piece ends matters only to a stream.
     pub(super) fn is_stream(&self) -> bool {
         matches!(self.target, Target::Stream(_))
+    }
+    fn failed(&self) -> bool {
+        matches!(self.target, Target::Stream(f) if f.failed())
+    }
+    /// No directive starts after an output error.
+    fn check(&self) -> Res {
+        if self.failed() {
+            return Err(unsafe { *__errno_location() });
+        }
+        Ok(())
     }
     fn terminate(&mut self) {
         match self.target {
@@ -453,6 +464,7 @@ fn format(out: &mut Out<'_>, fmt: *const u8, args: &mut VaList) -> Res {
         }
         input.pop();
         let sp = Spec::read(&mut input, args)?;
+        out.check()?;
         if matches!(
             sp.conv,
             b'f' | b'F' | b'e' | b'E' | b'g' | b'G' | b'a' | b'A'
@@ -523,16 +535,21 @@ fn format(out: &mut Out<'_>, fmt: *const u8, args: &mut VaList) -> Res {
     }
     Ok(())
 }
-fn render(target: Target<'_>, fmt: *const u8, mut args: VaList) -> i32 {
-    let mut out = Out { target, len: 0 };
-    let result = if pos_printf::has_dollar(fmt) {
-        match pos_printf::plan(fmt) {
-            Ok(Some(plan)) => pos_printf::render(&mut out, fmt, &mut args, plan),
-            Ok(None) => format(&mut out, fmt, &mut args),
-            Err(error) => Err(error),
-        }
+type Plan = Result<Option<pos_printf::Plan>, i32>;
+/// Positional formats are checked before anything is written.
+fn plan(fmt: *const u8) -> Plan {
+    if pos_printf::has_dollar(fmt) {
+        pos_printf::plan(fmt)
     } else {
-        format(&mut out, fmt, &mut args)
+        Ok(None)
+    }
+}
+fn render(target: Target<'_>, fmt: *const u8, mut args: VaList, plan: Plan) -> i32 {
+    let mut out = Out { target, len: 0 };
+    let result = match plan {
+        Ok(Some(plan)) => pos_printf::render(&mut out, fmt, &mut args, plan),
+        Ok(None) => format(&mut out, fmt, &mut args),
+        Err(error) => Err(error),
     };
     out.terminate();
     match result {
@@ -541,8 +558,11 @@ fn render(target: Target<'_>, fmt: *const u8, mut args: VaList) -> i32 {
     }
 }
 fn print(f: &File, fmt: *const u8, args: VaList) -> i32 {
-    let (r, good) = formatted(f, || render(Target::Stream(f), fmt, args));
-    if good { r } else { -1 }
+    let plan = plan(fmt);
+    if let Err(e) = plan {
+        return fail(e, -1);
+    }
+    formatted(f, || render(Target::Stream(f), fmt, args, plan))
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn vsnprintf(
@@ -551,14 +571,16 @@ unsafe extern "C" fn vsnprintf(
     fmt: *const u8,
     args: *const VaList,
 ) -> i32 {
-    render(Target::Buffer(dst, cap), fmt, unsafe { args.read() })
+    render(
+        Target::Buffer(dst, cap),
+        fmt,
+        unsafe { args.read() },
+        plan(fmt),
+    )
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn vfprintf(stream: *const c_void, fmt: *const u8, args: *const VaList) -> i32 {
-    let _guard = unsafe { super::streams::stream_guard(stream) };
-    let Some(f) = (unsafe { writable(stream) }) else {
-        return -1;
-    };
+    let (f, _guard) = unsafe { locked(stream) };
     print(f, fmt, unsafe { args.read() })
 }
 #[unsafe(no_mangle)]
@@ -574,9 +596,7 @@ unsafe extern "C" fn vsprintf(dst: *mut u8, fmt: *const u8, args: *const VaList)
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn vdprintf(fd: i32, fmt: *const u8, args: *const VaList) -> i32 {
-    // Borrow the descriptor for the duration of this operation. No buffered
-    // state or pending close survives this stack-local view.
-    let f = File::new(fd, super::output_bounds::WR, false);
+    let f = File::borrowed(fd);
     print(&f, fmt, unsafe { args.read() })
 }
 
@@ -584,9 +604,7 @@ unsafe extern "C" fn vdprintf(fd: i32, fmt: *const u8, args: *const VaList) -> i
 unsafe extern "C" fn vasprintf(result: *mut *mut u8, fmt: *const u8, args: *const VaList) -> i32 {
     // Unlike a cursor-consuming va_arg call, render receives its own copy
     // each time. Source arguments remain stable across valid two-pass calls.
-    let first = render(Target::Buffer(ptr::null_mut(), 0), fmt, unsafe {
-        args.read()
-    });
+    let first = unsafe { vsnprintf(ptr::null_mut(), 0, fmt, args) };
     let Some(cap) = super::print_owned::reserve_count(first) else {
         return -1;
     };
@@ -594,7 +612,7 @@ unsafe extern "C" fn vasprintf(result: *mut *mut u8, fmt: *const u8, args: *cons
     let second = if fresh.is_null() {
         -1
     } else {
-        render(Target::Buffer(fresh, cap), fmt, unsafe { args.read() })
+        unsafe { vsnprintf(fresh, cap, fmt, args) }
     };
     let decision = super::print_owned::finish(cap, fresh, second);
     if !decision.discard.is_null() {

@@ -430,6 +430,7 @@ pub(super) fn render(out: &mut Out<'_>, fmt: *const u8, args: &mut VaList, plan:
         }
         input.pop();
         let d = directive(&mut input, &mut true)?;
+        out.check()?;
         let (width, left) = star_width(width_precision(&values, d.width)?).ok_or(EOVERFLOW)?;
         let prec = match d.prec {
             Some(Field::Overflow)

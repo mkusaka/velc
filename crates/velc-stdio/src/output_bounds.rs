@@ -539,93 +539,21 @@ pub(super) unsafe fn raw_mode_flags(p:*const u8,Ghost(data):Ghost<Seq<u8>>) -> (
     }
 }
 
+/// The first byte decides whether a mode is valid. As in the reference that
+/// includes an empty mode, and unknown letters are ignored.
+#[allow(clippy::manual_range_patterns)]
 #[inline(always)]
-pub(super) unsafe fn cookie_mode_scan(p:*const u8,Ghost(data):Ghost<Seq<u8>>) -> (r:Option<u8>)
+pub(super) unsafe fn mode_scan(p:*const u8,Ghost(data):Ghost<Seq<u8>>) -> (r:Option<ModePlan>)
     requires terminated(data),data.len()<=isize::MAX,
     ensures
-        r.is_some()==(data[0]==b'r'||data[0]==b'w'||data[0]==b'a'),
-        r.is_some() ==> exists |i:int| 1<=i<data.len() && #[trigger] data[i]==0 &&
+        r.is_some()==(data[0]==b'r'||data[0]==b'w'||data[0]==b'a'||data[0]==0),
+        r.is_some() ==> exists |i:int| 0<=i<data.len() && #[trigger] data[i]==0 &&
             (forall |k:int| 0<=k<i ==> #[trigger] data[k]!=0) &&
-            r.unwrap()==(if permissive_options(data,i as nat) & MODE_PLUS!=0 {3u8}
-                else if data[0]==b'r' {RD} else {WR}),
+            correct_mode(r.unwrap(),data[0],permissive_options(data,i as nat)),
 {
     let first=unsafe{observe(p,0,Ghost(data))};
-    if first!=b'r' && first!=b'w' && first!=b'a' { return None; }
-    let plan=unsafe{raw_mode_flags(p,Ghost(data))};
-    proof {
-        let j=choose |i:int| 0<=i<data.len() && #[trigger] data[i]==0 &&
-            (forall |k:int| 0<=k<i ==> #[trigger] data[k]!=0) &&
-            correct_mode(plan,data[0],permissive_options(data,i as nat));
-        assert(j!=0);
-        assert(exists |i:int| 1<=i<data.len() && #[trigger] data[i]==0 &&
-            (forall |k:int| 0<=k<i ==> #[trigger] data[k]!=0) &&
-            plan.access==(if permissive_options(data,i as nat) & MODE_PLUS!=0 {3u8}
-                else if data[0]==b'r' {RD} else {WR})) by {
-            assert(data[j]==0);
-        };
-    }
-    Some(plan.access)
-}
-
-pub open spec fn mode_opts(data:Seq<u8>,i:nat)->u8
-    decreases i
-{
-    if i<=1 {0} else {
-        mode_opts(data,(i-1) as nat) | opt_byte(data[i-1]).unwrap_or(0)
-    }
-}
-
-#[inline(always)]
-pub unsafe fn mode_scan(p:*const u8,Ghost(data):Ghost<Seq<u8>>) -> (r:Option<ModePlan>)
-    requires terminated(data),data.len()<=isize::MAX,
-    ensures r.is_some() ==> exists |i:int| 1<=i<data.len() &&
-        #[trigger] data[i]==0 &&
-        (forall |k:int| 1<=k<i ==> opt_byte(#[trigger] data[k]).is_some()) &&
-        correct_mode(r.unwrap(),data[0],mode_opts(data,i as nat)),
-{
-    proof {
-        let at=choose |n:int|0<=n<data.len() && #[trigger] data[n]==0;
-        assert(at>=0);
-    }
-    let first=unsafe{observe(p,0,Ghost(data))};
-    if first!=b'r' && first!=b'w' && first!=b'a' {return None}
-    let mut i=1;
-    let mut opts=0u8;
-    loop
-        invariant terminated(data),data.len()<=isize::MAX,1<=i<=data.len(),
-            first==data[0],first==b'r'||first==b'w'||first==b'a',
-            opts==mode_opts(data,i as nat),
-            forall |k:int| 1<=k<i ==> opt_byte(#[trigger] data[k]).is_some(),
-        decreases data.len()-i,
-    {
-        proof {
-            if i==data.len() {
-                let at=choose |n:int|0<=n<data.len() && #[trigger] data[n]==0;
-                if at==0 {assert(data[0]!=0);}
-                else{assert(opt_byte(data[at]).is_some());}
-            }
-        }
-        let c=unsafe{observe(p,i,Ghost(data))};
-        if c==0 {
-            let plan=build_mode(first,opts);
-            proof{
-                assert(exists |pos:int| 1<=pos<data.len() && #[trigger] data[pos]==0 &&
-                    (forall |k:int|1<=k<pos ==> opt_byte(#[trigger] data[k]).is_some()) &&
-                    correct_mode(plan,data[0],mode_opts(data,pos as nat))) by {
-                    assert(i<data.len());
-                };
-            }
-            return Some(plan)
-        }
-        let bit=match c{b'b'=>0,b'+'=>MODE_PLUS,b'e'=>MODE_CLOEXEC,b'x'=>MODE_EXCLUSIVE,_=>return None};
-        proof{
-            assert(opt_byte(data[i as int])==Some(bit));
-            assert forall |k:int| 1<=k<i+1 implies opt_byte(#[trigger] data[k]).is_some()
-                by { if k==i as int { assert(data[k]==c); } }
-        }
-        opts |= bit;
-        i+=1;
-    }
+    if first!=b'r' && first!=b'w' && first!=b'a' && first!=0 { return None; }
+    Some(unsafe{raw_mode_flags(p,Ghost(data))})
 }
 
 #[verifier::external_body]

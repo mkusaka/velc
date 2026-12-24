@@ -1,18 +1,16 @@
+//! Streams with the state machine of musl. The cursors into the buffer are
+//! null while a stream does not read (`rpos`, `rend`) or does not write
+//! (`wpos`, `wbase`, `wend`), and every kind of stream supplies its own
+//! transfer functions, which see and change the same cursors.
 use super::buffer_math::{
-    append_amount, buffer_append, default_extent, default_read_split, external_capacity,
-    failed_tail, next_cached, retain_pending, wide_buffer_plan, write_batch, write_batch_progress,
-};
-use super::io_verified::{
-    EVENT_WRITE_ZERO, accepts_fd, cleanup_plan, close_plan, close_route, transfer, update_status,
+    UNGET, buffer_plan, byte_orientation, choose_orientation, pull, push_down, read_front,
+    read_split, write_step,
 };
 use super::lines_math::{
-    clear_projection, counter_position, delimiter_span, flush_status, line_room, line_window,
-    popped, project, pushed,
+    delimiter_span, fresh_equal, line_admits, line_growth, line_window, whole_lines,
 };
 use super::output_bounds::{O_APPEND, RD, WR, cstr_len, io_count, mode_scan, read_line};
-use super::readbuf_math::{pull, read_bypass, unread_total};
-use super::seek_math::{ignore_reopen_input_error, reopen_status, restore_position, save_position};
-use super::seek_math::{logical_position, move_descriptor, seek_origin, tell_origin};
+use super::seek_math::{logical_position, relative, reopen_status, seek_origin, tell_origin};
 use super::stream_lock::{Guard, Lock};
 #[path = "cookie.rs"]
 mod cookie;
@@ -29,19 +27,18 @@ mod perror;
 mod popen;
 #[path = "wide_streams.rs"]
 pub(super) mod wide_streams;
-#[cfg(target_arch = "x86_64")]
-use core::arch::asm;
-use core::cell::UnsafeCell;
+use core::cell::{Cell, UnsafeCell};
 use core::ffi::{c_int, c_void};
+use core::mem::MaybeUninit;
 use core::ptr;
-use core::sync::atomic::{AtomicBool, AtomicI32, AtomicPtr, Ordering};
+use core::sync::atomic::{AtomicPtr, Ordering};
 use vstd::prelude::Ghost;
 
+const EBUSY: i64 = 16;
 const EINVAL: i32 = 22;
 const ENOMEM: i32 = 12;
 const EBADF: i32 = 9;
 const EOVERFLOW: i32 = 75;
-const EIO: i32 = 5;
 
 unsafe extern "C" {
     #[cfg_attr(not(test), link_name = "__velc_open_plain")]
@@ -51,10 +48,19 @@ unsafe extern "C" {
     fn lseek(fd: i32, offset: i64, whence: i32) -> i64;
     #[cfg_attr(not(test), link_name = "__velc_read_plain")]
     fn read(fd: i32, buf: *mut c_void, len: usize) -> isize;
+    #[cfg_attr(not(test), link_name = "__velc_readv_plain")]
+    fn readv(fd: i32, vec: *const Vector, n: i32) -> isize;
+    #[cfg_attr(not(test), link_name = "__velc_writev_plain")]
+    fn writev(fd: i32, vec: *const Vector, n: i32) -> isize;
     pub(super) fn malloc(n: usize) -> *mut c_void;
     fn realloc(p: *mut c_void, n: usize) -> *mut c_void;
     pub(super) fn free(p: *mut c_void);
     pub(super) fn __errno_location() -> *mut i32;
+}
+#[repr(C)]
+struct Vector {
+    data: *mut u8,
+    len: usize,
 }
 
 pub(super) fn errno(e: i32) {
@@ -65,99 +71,521 @@ pub(super) fn fail<T>(e: i32, val: T) -> T {
     val
 }
 
+const F_PERM: u32 = 1;
+const F_NORD: u32 = 4;
+const F_NOWR: u32 = 8;
+const F_EOF: u32 = 16;
+const F_ERR: u32 = 32;
+/// setvbuf was called, so stdout keeps its line mode.
+const F_SVB: u32 = 64;
+const F_APP: u32 = 128;
+const BUFSIZ: usize = 1024;
+const NEWLINE: i32 = b'\n' as i32;
+
+/// How a kind of stream moves bytes. `write` sends the pending output before
+/// its own bytes and returns how many of the latter it took.
+pub(super) struct Backend {
+    read: fn(&File, *mut u8, usize) -> usize,
+    write: fn(&File, *const u8, usize) -> usize,
+    seek: fn(&File, i64, i32) -> i64,
+    close: fn(&File) -> i32,
+}
+const PLAIN: Backend = Backend {
+    read: fd_read,
+    write: fd_write,
+    seek: |f, off, whence| unsafe { lseek(f.fd.get(), off, whence) },
+    close: |f| unsafe { close(f.fd.get()) },
+};
+static DESCRIPTOR: Backend = PLAIN;
+/// Standard output until its first write, which looks for a terminal.
+static FIRST_WRITE: Backend = Backend {
+    write: probing_write,
+    ..PLAIN
+};
+
 #[repr(C)]
 pub(super) struct File {
-    fd: AtomicI32,
-    orientation: core::sync::atomic::AtomicI8,
-    memory: AtomicPtr<memstream::Memory>,
-    pipe_pid: AtomicI32,
     lock: Lock,
-    access: core::sync::atomic::AtomicU8,
-    owned: bool,
-    error: AtomicBool,
-    eof: AtomicBool,
-    started: AtomicBool,
-    buffer: UnsafeCell<Buffer>,
-    next: AtomicPtr<File>,
-    pushback: UnsafeCell<([u8; 8], usize)>,
-    line_storage: UnsafeCell<(*mut u8, usize)>,
+    flags: Cell<u32>,
+    fd: Cell<i32>,
+    pipe_pid: Cell<i32>,
+    /// Negative for a byte stream, positive for a wide one.
+    mode: Cell<i32>,
+    /// Encoding of a wide stream, fixed by the first fwide.
+    encoding: Cell<Encoding>,
+    /// The byte that writes the buffer, or -1.
+    line_byte: Cell<i32>,
+    rpos: Cell<*mut u8>,
+    rend: Cell<*mut u8>,
+    /// Lowest address `rpos` may take.
+    floor: Cell<*mut u8>,
+    wpos: Cell<*mut u8>,
+    wbase: Cell<*mut u8>,
+    wend: Cell<*mut u8>,
+    buf: Cell<*mut u8>,
+    buf_size: Cell<usize>,
+    backend: Cell<&'static Backend>,
+    /// State of the backend.
+    cookie: Cell<*mut c_void>,
+    next: Cell<*mut File>,
+    /// The last line of fgetln that was not contiguous in the buffer.
+    line: Cell<*mut u8>,
 }
-// Ordinary access holds the reentrant FILE lock. The caller must serialize
-// unlocked operations and all lifetime changes, and avoid signal reentry.
+// Ordinary access holds the reentrant lock of the stream. The caller must
+// serialize unlocked operations and all lifetime changes, as C requires.
 unsafe impl Sync for File {}
-struct Buffer {
-    base: *mut u8,
-    data: *mut u8,
-    cap: usize,
-    used: usize,
-    read_at: usize,
-    read_end: usize,
-    direction: u8,
-    line: bool,
-    stdout_probe: bool,
-    default_read: bool,
-    owned: bool,
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Encoding {
+    Undecided,
+    Bytes,
+    Utf8,
 }
-impl Buffer {
-    const fn default_buffer(data: *mut u8, line: bool, stdout_probe: bool) -> Self {
-        Self {
-            base: data,
-            data: data.wrapping_add(UNGET),
-            cap: DEFAULT_BUFSIZ,
-            line,
-            stdout_probe,
-            default_read: true,
-            ..Self::empty()
-        }
-    }
-    const fn empty() -> Self {
-        Self {
-            base: ptr::null_mut(),
-            data: ptr::null_mut(),
-            cap: 0,
-            used: 0,
-            read_at: 0,
-            read_end: 0,
-            direction: 0,
-            line: false,
-            stdout_probe: false,
-            default_read: false,
-            owned: false,
-        }
+
+struct Bytes<const N: usize>(UnsafeCell<[u8; N]>);
+// Accessed only under the lock of the stream that owns it.
+unsafe impl<const N: usize> Sync for Bytes<N> {}
+impl<const N: usize> Bytes<N> {
+    const fn buffer(&self) -> *mut u8 {
+        self.0.get().cast::<u8>().wrapping_add(UNGET)
     }
 }
+#[unsafe(export_name = "__velc_stdin_buffer")]
+static STDIN_BYTES: Bytes<{ BUFSIZ + UNGET }> = Bytes(UnsafeCell::new([0; BUFSIZ + UNGET]));
+#[unsafe(export_name = "__velc_stdout_buffer")]
+static STDOUT_BYTES: Bytes<{ BUFSIZ + UNGET }> = Bytes(UnsafeCell::new([0; BUFSIZ + UNGET]));
+static STDERR_BYTES: Bytes<UNGET> = Bytes(UnsafeCell::new([0; UNGET]));
+
+#[unsafe(export_name = "__velc_stdin_data")]
+static INPUT: File = {
+    let mut f = File::new(
+        0,
+        F_PERM | F_NOWR,
+        &DESCRIPTOR,
+        STDIN_BYTES.buffer(),
+        BUFSIZ,
+    );
+    // Visible in __flbf, and when freopen makes the stream writable.
+    f.line_byte = Cell::new(0);
+    f
+};
+#[unsafe(export_name = "__velc_stdout_data")]
+pub(super) static OUTPUT: File = {
+    let mut f = File::new(
+        1,
+        F_PERM | F_NORD,
+        &FIRST_WRITE,
+        STDOUT_BYTES.buffer(),
+        BUFSIZ,
+    );
+    f.line_byte = Cell::new(NEWLINE);
+    f
+};
+#[unsafe(export_name = "__velc_stderr_data")]
+static ERROR: File = File::new(2, F_PERM | F_NORD, &DESCRIPTOR, STDERR_BYTES.buffer(), 0);
+#[unsafe(no_mangle)]
+static stdin: &File = &INPUT;
+#[unsafe(no_mangle)]
+static stdout: &File = &OUTPUT;
+#[unsafe(no_mangle)]
+static stderr: &File = &ERROR;
+
+impl File {
+    const fn new(
+        fd: i32,
+        flags: u32,
+        backend: &'static Backend,
+        buf: *mut u8,
+        buf_size: usize,
+    ) -> Self {
+        Self {
+            lock: Lock::new(),
+            flags: Cell::new(flags),
+            fd: Cell::new(fd),
+            pipe_pid: Cell::new(0),
+            mode: Cell::new(0),
+            encoding: Cell::new(Encoding::Undecided),
+            line_byte: Cell::new(-1),
+            rpos: Cell::new(ptr::null_mut()),
+            rend: Cell::new(ptr::null_mut()),
+            floor: Cell::new(ptr::null_mut()),
+            wpos: Cell::new(ptr::null_mut()),
+            wbase: Cell::new(ptr::null_mut()),
+            wend: Cell::new(ptr::null_mut()),
+            buf: Cell::new(buf),
+            buf_size: Cell::new(buf_size),
+            backend: Cell::new(backend),
+            cookie: Cell::new(ptr::null_mut()),
+            next: Cell::new(ptr::null_mut()),
+            line: Cell::new(ptr::null_mut()),
+        }
+    }
+    /// A stream over a descriptor that exists for one call and never reads.
+    pub(super) fn borrowed(fd: i32) -> Self {
+        Self::new(fd, 0, &DESCRIPTOR, ptr::dangling_mut(), 0)
+    }
+    fn has(&self, flag: u32) -> bool {
+        self.flags.get() & flag != 0
+    }
+    fn raise(&self, flag: u32) {
+        self.flags.set(self.flags.get() | flag);
+    }
+    fn clear(&self, flag: u32) {
+        self.flags.set(self.flags.get() & !flag);
+    }
+    pub(super) fn failed(&self) -> bool {
+        self.has(F_ERR)
+    }
+    fn unread(&self) -> usize {
+        self.rend.get().addr() - self.rpos.get().addr()
+    }
+    fn pending(&self) -> usize {
+        self.wpos.get().addr() - self.wbase.get().addr()
+    }
+    fn room(&self) -> usize {
+        self.wend.get().addr() - self.wpos.get().addr()
+    }
+    fn stop_reading(&self) {
+        self.rpos.set(ptr::null_mut());
+        self.rend.set(ptr::null_mut());
+    }
+    fn stop_writing(&self) {
+        self.wpos.set(ptr::null_mut());
+        self.wbase.set(ptr::null_mut());
+        self.wend.set(ptr::null_mut());
+    }
+    /// Make the first `n` bytes of the buffer the read window.
+    fn fill(&self, n: usize) {
+        self.rpos.set(self.buf.get());
+        self.rend.set(self.buf.get().wrapping_add(n));
+    }
+    fn empty_buffer(&self) {
+        self.wpos.set(self.buf.get());
+        self.wbase.set(self.buf.get());
+        self.wend
+            .set(self.buf.get().wrapping_add(self.buf_size.get()));
+    }
+    fn window(&self) -> &[u8] {
+        // SAFETY: the read window lies in the live buffer and is initialized.
+        unsafe { bytes(self.rpos.get(), self.unread()) }
+    }
+    /// Move `n` bytes of the read window, which has that many, to `dst`.
+    unsafe fn take(&self, dst: *mut u8, n: usize) {
+        if n != 0 {
+            let from = self.rpos.get();
+            unsafe { ptr::copy(from, dst, n) };
+            self.rpos.set(from.wrapping_add(n));
+        }
+    }
+    fn write(&self, p: *const u8, n: usize) -> usize {
+        (self.backend.get().write)(self, p, n)
+    }
+    fn write_pending(&self) {
+        self.write(ptr::null(), 0);
+    }
+    fn seek(&self, off: i64, whence: i32) -> i64 {
+        (self.backend.get().seek)(self, off, whence)
+    }
+    /// Give the bytes that were read ahead back to the file.
+    fn return_unread(&self) {
+        let n = self.unread();
+        if n != 0 {
+            self.seek(-(n as i64), 1);
+        }
+    }
+    /// For backends that take one block at a time: send the pending output
+    /// alone. False if it was not taken completely.
+    fn send_pending(&self) -> bool {
+        let n = self.pending();
+        self.wpos.set(self.wbase.get());
+        n == 0 || self.write(self.wbase.get(), n) >= n
+    }
+}
+unsafe fn bytes<'a>(p: *const u8, n: usize) -> &'a [u8] {
+    if n == 0 {
+        &[]
+    } else {
+        unsafe { core::slice::from_raw_parts(p, n) }
+    }
+}
+// Safety: p is a live velc FILE, including the standard ones.
+unsafe fn file<'a>(p: *const c_void) -> &'a File {
+    unsafe { &*p.cast::<File>() }
+}
+pub(super) unsafe fn locked<'a>(p: *const c_void) -> (&'a File, Guard<'a>) {
+    let f = unsafe { file(p) };
+    (f, f.lock.hold())
+}
+
+/// Start reading. False if the stream cannot give more bytes.
+fn to_read(f: &File) -> bool {
+    f.mode.set(byte_orientation(f.mode.get()));
+    if f.pending() != 0 {
+        f.write_pending();
+    }
+    f.stop_writing();
+    if f.has(F_NORD) {
+        f.raise(F_ERR);
+        return false;
+    }
+    f.fill(f.buf_size.get());
+    f.rpos.set(f.rend.get());
+    f.floor.set(f.buf.get().wrapping_sub(UNGET));
+    !f.has(F_EOF)
+}
+/// Start writing. False if the stream does not write.
+fn to_write(f: &File) -> bool {
+    f.mode.set(byte_orientation(f.mode.get()));
+    if f.has(F_NOWR) {
+        f.raise(F_ERR);
+        return false;
+    }
+    f.stop_reading();
+    f.empty_buffer();
+    true
+}
+/// Read past the end of the window, which must be empty.
+fn underflow(f: &File) -> i32 {
+    let mut c = 0;
+    if to_read(f) && (f.backend.get().read)(f, &raw mut c, 1) == 1 {
+        i32::from(c)
+    } else {
+        -1
+    }
+}
+fn overflow(f: &File, c: u8) -> i32 {
+    if f.wend.get().is_null() && !to_write(f) {
+        return -1;
+    }
+    if f.room() != 0 && i32::from(c) != f.line_byte.get() {
+        unsafe { f.wpos.get().write(c) };
+        f.wpos.set(f.wpos.get().wrapping_add(1));
+        return i32::from(c);
+    }
+    if f.write(&raw const c, 1) == 1 {
+        i32::from(c)
+    } else {
+        -1
+    }
+}
+#[inline(always)]
+fn get_byte(f: &File) -> i32 {
+    let at = f.rpos.get();
+    if at == f.rend.get() {
+        return underflow(f);
+    }
+    f.rpos.set(at.wrapping_add(1));
+    i32::from(unsafe { at.read() })
+}
+#[inline(always)]
+fn put_byte(f: &File, c: u8) -> i32 {
+    let at = f.wpos.get();
+    if at == f.wend.get() || i32::from(c) == f.line_byte.get() {
+        return overflow(f, c);
+    }
+    unsafe { at.write(c) };
+    f.wpos.set(at.wrapping_add(1));
+    i32::from(c)
+}
+/// Put bytes back in front of the read window: all of them or none.
+fn push_back(f: &File, text: &[u8]) -> bool {
+    let at = f.rpos.get();
+    if at.is_null() || push_down(at.addr(), f.floor.get().addr(), text.len()).is_none() {
+        return false;
+    }
+    let at = at.wrapping_sub(text.len());
+    unsafe { ptr::copy(text.as_ptr(), at, text.len()) };
+    f.rpos.set(at);
+    f.clear(F_EOF);
+    true
+}
+pub(super) fn output(f: &File, mut p: *const u8, mut n: usize) -> usize {
+    if f.wend.get().is_null() && !to_write(f) {
+        return 0;
+    }
+    if n > f.room() {
+        return f.write(p, n);
+    }
+    let mut lines = 0;
+    if f.line_byte.get() >= 0 {
+        lines = whole_lines(unsafe { bytes(p, n) });
+        if lines != 0 {
+            let sent = f.write(p, lines);
+            if sent < lines {
+                return sent;
+            }
+            p = p.wrapping_add(lines);
+            n -= lines;
+            // setvbuf may have replaced the buffer by a smaller one.
+            if n > f.room() {
+                return lines + f.write(p, n);
+            }
+        }
+    }
+    if n != 0 {
+        unsafe { ptr::copy(p, f.wpos.get(), n) };
+        f.wpos.set(f.wpos.get().wrapping_add(n));
+    }
+    lines + n
+}
+fn flush(f: &File) -> c_int {
+    if f.pending() != 0 {
+        f.write_pending();
+        if f.wpos.get().is_null() {
+            return -1;
+        }
+    }
+    f.return_unread();
+    f.stop_writing();
+    f.stop_reading();
+    0
+}
+
+fn fd_read(f: &File, dst: *mut u8, n: usize) -> usize {
+    let (buf, cap) = (f.buf.get(), f.buf_size.get());
+    let front = read_front(n, cap);
+    let got = if front == 0 {
+        unsafe { read(f.fd.get(), buf.cast(), cap) }
+    } else {
+        let vec = [
+            Vector {
+                data: dst,
+                len: front,
+            },
+            Vector {
+                data: buf,
+                len: cap,
+            },
+        ];
+        unsafe { readv(f.fd.get(), vec.as_ptr(), 2) }
+    };
+    let split = usize::try_from(got)
+        .ok()
+        .and_then(|got| read_split(n, cap, got));
+    // The kernel never returns more than it was asked for.
+    let Some((direct, cached)) = split.filter(|_| got != 0) else {
+        f.raise(if got == 0 { F_EOF } else { F_ERR });
+        return 0;
+    };
+    if cached != 0 {
+        f.fill(cached);
+        unsafe { f.take(dst.add(n - 1), 1) };
+    }
+    direct
+}
+fn fd_write(f: &File, p: *const u8, n: usize) -> usize {
+    let buffered = f.pending();
+    let buffer_end = f.wpos.get();
+    let (mut both, mut first, mut second) = (buffered != 0, buffered, n);
+    loop {
+        let vec = [
+            Vector {
+                data: buffer_end.wrapping_sub(first),
+                len: first,
+            },
+            Vector {
+                data: p.cast_mut().wrapping_add(n - second),
+                len: second,
+            },
+        ];
+        let skip = usize::from(!both);
+        let sent = unsafe { writev(f.fd.get(), vec.as_ptr().add(skip), 2 - skip as i32) };
+        let Ok(sent) = usize::try_from(sent) else {
+            f.stop_writing();
+            f.raise(F_ERR);
+            return if both { 0 } else { n - second };
+        };
+        let Some(left) = write_step(both, first, second, sent) else {
+            f.empty_buffer();
+            return n;
+        };
+        (both, first, second) = left;
+    }
+}
+fn probing_write(f: &File, p: *const u8, n: usize) -> usize {
+    f.backend.set(&DESCRIPTOR);
+    if !f.has(F_SVB) && !terminal(f.fd.get()) {
+        f.line_byte.set(-1);
+    }
+    fd_write(f, p, n)
+}
+
+/// A system call by its x86_64 number, without touching errno.
+fn kernel(number: i64, fd: i32, second: i64, third: i64) -> i64 {
+    let ret: i64;
+    unsafe {
+        #[cfg(target_arch = "x86_64")]
+        core::arch::asm!("syscall",inlateout("rax") number=>ret,
+            in("rdi") i64::from(fd),in("rsi") second,in("rdx") third,
+            lateout("rcx") _,lateout("r11") _,options(nostack));
+        #[cfg(target_arch = "aarch64")]
+        {
+            use crate::arch::Word;
+            ret = crate::arch::syscall(
+                Word::word(number),
+                Word::word(i64::from(fd)),
+                Word::word(second),
+                Word::word(third),
+                0,
+                0,
+                0,
+            ) as _;
+        }
+    }
+    ret
+}
+fn fcntl(fd: i32, command: i64, argument: i32) -> i64 {
+    kernel(72, fd, command, i64::from(argument))
+}
+const F_SETFD: i64 = 2;
+const F_GETFL: i64 = 3;
+const F_SETFL: i64 = 4;
+const O_CLOEXEC: i32 = 0o2000000;
+fn terminal(fd: i32) -> bool {
+    let mut size = [0u16; 4];
+    kernel(16, fd, 0x5413, size.as_mut_ptr().expose_provenance() as i64) == 0
+}
+
 static REGISTRY: Lock = Lock::new();
 static HEAD: AtomicPtr<File> = AtomicPtr::new(ptr::null_mut());
-const DEFAULT_BUFSIZ: usize = 1024;
-const UNGET: usize = 8;
-struct DefaultBytes(UnsafeCell<[u8; DEFAULT_BUFSIZ + UNGET]>);
-// Native read/write happens only under the associated static FILE lock.
-unsafe impl Sync for DefaultBytes {}
-#[unsafe(export_name = "__velc_stdin_buffer")]
-static STDIN_BYTES: DefaultBytes = DefaultBytes(UnsafeCell::new([0; DEFAULT_BUFSIZ + UNGET]));
-#[unsafe(export_name = "__velc_stdout_buffer")]
-static STDOUT_BYTES: DefaultBytes = DefaultBytes(UnsafeCell::new([0; DEFAULT_BUFSIZ + UNGET]));
+/// The open streams other than the standard ones. The caller holds REGISTRY.
+fn streams<'a>() -> impl Iterator<Item = &'a File> {
+    let mut at = HEAD.load(Ordering::Relaxed);
+    core::iter::from_fn(move || {
+        let f = unsafe { at.as_ref() }?;
+        at = f.next.get();
+        Some(f)
+    })
+}
+fn link(p: *mut File) -> *mut c_void {
+    let _guard = REGISTRY.hold();
+    unsafe { (*p).next.set(HEAD.load(Ordering::Relaxed)) };
+    HEAD.store(p, Ordering::Relaxed);
+    p.cast()
+}
+fn unlink(f: &File) {
+    let _guard = REGISTRY.hold();
+    let next = f.next.get();
+    if ptr::eq(HEAD.load(Ordering::Relaxed), f) {
+        HEAD.store(next, Ordering::Relaxed);
+    } else if let Some(before) = streams().find(|q| ptr::eq(q.next.get(), f)) {
+        before.next.set(next);
+    }
+}
 
-// Called directly by the normal exit path, after user/fini callbacks.
-// No waiting callback is registered and quick_exit/_Exit never flush here.
+// Called directly by the normal exit path, after user/fini callbacks. Every
+// lock stays taken, so no other thread adds output that would be lost.
 core::arch::global_asm!(".hidden __velc_stdio_exit, __velc_stdin_buffer, __velc_stdout_buffer");
 #[unsafe(no_mangle)]
 extern "C" fn __velc_stdio_exit() {
-    let _registry = REGISTRY.hold();
-    let finish = |f: &File| {
-        let _guard = f.lock.hold();
-        let _ = drain_output_boundary(f);
-        let _ = rewind_input(f);
-    };
-    let mut q = HEAD.load(Ordering::Relaxed);
-    while !q.is_null() {
-        let f = unsafe { &*q };
-        finish(f);
-        q = f.next.load(Ordering::Relaxed);
+    REGISTRY.manual();
+    for f in streams().chain([&INPUT, &OUTPUT, &ERROR]) {
+        f.lock.manual();
+        if f.pending() != 0 {
+            f.write_pending();
+        }
+        f.return_unread();
     }
-    finish(&INPUT);
-    finish(&OUTPUT);
-    finish(&ERROR);
 }
 /// Close the stream registry for fork (-1), then open it in the parent (0) or
 /// child (1). A stream locked by another thread stays locked in the child, as
@@ -176,642 +604,69 @@ extern "C" fn __velc_stdio_fork_gate(phase: i32) {
     }
 }
 core::arch::global_asm!(".hidden __velc_stdio_fork_gate");
-fn link(p: *mut File) {
-    let _guard = REGISTRY.hold();
-    unsafe {
-        (*p).next
-            .store(HEAD.load(Ordering::Relaxed), Ordering::Relaxed)
-    };
-    HEAD.store(p, Ordering::Relaxed);
-}
-fn unlink(p: *mut File) {
-    let _guard = REGISTRY.hold();
-    let mut at = &HEAD;
-    loop {
-        let q = at.load(Ordering::Relaxed);
-        if q.is_null() {
-            return;
-        }
-        let next = unsafe { &(*q).next };
-        if p == q {
-            at.store(next.load(Ordering::Relaxed), Ordering::Relaxed);
-            return;
-        }
-        at = next;
-    }
-}
-fn drain(f: &File, b: &mut Buffer) -> bool {
-    if b.used == 0 {
-        return true;
-    }
-    if !f.has_memory() {
-        output_batch(f, b, ptr::null(), 0);
-        return b.used == 0;
-    }
-    let sent = execute(f, b.data, b.used, true);
-    compact_pending(b, sent, f.fixed_memory());
-    b.used == 0
-}
-fn compact_pending(b: &mut Buffer, sent: usize, discard: bool) {
-    let (left, from) = retain_pending(b.used, sent, discard);
-    if let Some(from) = from {
-        // Existing Buffer/transport invariants: b.used lies in the live
-        // initialized allocation, and the transport cannot credit more than
-        // b.used. The verified plan selects exactly the unshipped suffix.
-        unsafe { ptr::copy(b.data.add(from), b.data, left) };
-    }
-    b.used = left;
-}
-fn drain_output(f: &File) -> bool {
-    unsafe { drain(f, &mut *f.buffer.get()) }
-}
-// Explicit flush/close and normal exit are cookie write boundaries. Raw
-// drains (seeks and buffering) must not call the terminal callback.
-fn drain_output_boundary(f: &File) -> bool {
-    let pending = unsafe { (*f.buffer.get()).used };
-    let drained = drain_output(f);
-    if cookie::exit_write_tail(pending, drained)
-        && let Some(callbacks) = file_cookie(f)
-        && !callbacks.terminal_write_tail()
-    {
-        f.error.store(true, Ordering::Relaxed);
-        return false;
-    }
-    drained
-}
-fn file_cookie(f: &File) -> Option<cookie::Cookie> {
-    unsafe { f.memory.load(Ordering::Relaxed).as_ref() }.and_then(|m| m.cookie)
-}
-fn seek_backend(f: &File, off: i64, whence: i32) -> i64 {
-    if let Some(c) = file_cookie(f) {
-        return c.seek(off, whence);
-    }
-    let memory = f.memory.load(Ordering::Relaxed);
-    if let Some(m) = unsafe { memory.as_mut() } {
-        m.seek(off, whence)
-    } else {
-        unsafe { lseek(f.descriptor(), off, whence) }
-    }
-}
-fn rewind_input(f: &File) -> bool {
-    let b = unsafe { &mut *f.buffer.get() };
-    let push = unsafe { &mut (*f.pushback.get()).1 };
-    let Some(total) = unread_total((b.read_end - b.read_at) as u64, *push as u64) else {
-        return fail(EOVERFLOW, false);
-    };
-    if total != 0 && seek_backend(f, -total, 1) < 0 {
-        return false;
-    }
-    *push = 0;
-    b.read_at = 0;
-    b.read_end = 0;
-    true
-}
-fn flush(f: &File) -> bool {
-    if !drain_output_boundary(f) {
-        return false;
-    }
-    if rewind_input(f) {
-        unsafe { (*f.buffer.get()).direction = 0 };
-        return true;
-    }
-    if file_cookie(f).is_some() {
-        let b = unsafe { &mut *f.buffer.get() };
-        b.read_at = 0;
-        b.read_end = 0;
-        b.direction = 0;
-        unsafe {
-            (*f.pushback.get()).1 = 0;
-        }
-        return true;
-    }
-    false
-}
 
-impl File {
-    pub(super) const fn new(fd: i32, access: u8, owned: bool) -> Self {
-        Self::with_buffer(fd, access, owned, Buffer::empty())
-    }
-    const fn with_buffer(fd: i32, access: u8, owned: bool, buffer: Buffer) -> Self {
-        Self {
-            fd: AtomicI32::new(fd),
-            orientation: core::sync::atomic::AtomicI8::new(0),
-            memory: AtomicPtr::new(ptr::null_mut()),
-            pipe_pid: AtomicI32::new(0),
-            lock: Lock::new(),
-            access: core::sync::atomic::AtomicU8::new(access),
-            owned,
-            error: AtomicBool::new(false),
-            eof: AtomicBool::new(false),
-            started: AtomicBool::new(false),
-            buffer: UnsafeCell::new(buffer),
-            next: AtomicPtr::new(ptr::null_mut()),
-            pushback: UnsafeCell::new(([0; 8], 0)),
-            line_storage: UnsafeCell::new((ptr::null_mut(), 0)),
-        }
-    }
-    fn fixed_memory(&self) -> bool {
-        let p = self.memory.load(Ordering::Relaxed);
-        unsafe { p.as_ref() }.is_some_and(memstream::Memory::fixed)
-    }
-    fn has_memory(&self) -> bool {
-        !self.memory.load(Ordering::Relaxed).is_null()
-    }
-    fn descriptor(&self) -> i32 {
-        self.fd.load(Ordering::Relaxed)
-    }
-    fn byte_orientation(&self) -> bool {
-        self.orient(-1) < 0
-    }
-    fn accepts(&self, needed: u8) -> bool {
-        if !self.byte_orientation() {
-            return fail(EINVAL, false);
-        }
-        self.accepts_access(needed)
-    }
-    fn accepts_access(&self, needed: u8) -> bool {
-        if accepts_fd(
-            if self.has_memory() {
-                0
-            } else {
-                self.descriptor()
-            },
-            self.access.load(Ordering::Relaxed),
-            needed,
-        ) {
-            return true;
-        }
-        self.error.store(true, Ordering::Relaxed);
-        errno(EBADF);
-        false
-    }
-}
-
-#[unsafe(export_name = "__velc_stdin_data")]
-static INPUT: File = File::with_buffer(
-    0,
-    RD,
-    false,
-    Buffer::default_buffer(STDIN_BYTES.0.get().cast(), false, false),
-);
-#[unsafe(export_name = "__velc_stdout_data")]
-pub(super) static OUTPUT: File = File::with_buffer(
-    1,
-    WR,
-    false,
-    Buffer::default_buffer(STDOUT_BYTES.0.get().cast(), true, true),
-);
-#[unsafe(export_name = "__velc_stderr_data")]
-static ERROR: File = File::new(2, WR, false);
-#[unsafe(no_mangle)]
-static stdin: &File = &INPUT;
-#[unsafe(no_mangle)]
-static stdout: &File = &OUTPUT;
-#[unsafe(no_mangle)]
-static stderr: &File = &ERROR;
-
-// Safety: p is either NULL or a live velc FILE (including standard handles).
-unsafe fn file<'a>(p: *const c_void) -> Option<&'a File> {
-    unsafe { p.cast::<File>().as_ref() }
-}
-pub(super) unsafe fn writable<'a>(p: *const c_void) -> Option<&'a File> {
-    let f = unsafe { file(p) }.or_else(|| fail(EBADF, None))?;
-    f.accepts(WR).then_some(f)
-}
-
-// An interrupted call is an error of the stream, as in the reference.
-pub(super) unsafe fn sys_transfer(fd: i32, p: *mut u8, n: usize, writing: bool) -> isize {
-    if writing {
-        // The reference writes every stream through writev.
-        let one = InputVector { data: p, len: n };
-        unsafe { writev(fd, &raw const one, 1) }
-    } else {
-        unsafe { read(fd, p.cast(), n) }
-    }
-}
-fn transfer_backend(f: &File, p: *mut u8, n: usize, writing: bool) -> isize {
-    if let Some(c) = file_cookie(f) {
-        return c.transfer(p, n, writing);
-    }
-    if let Some(m) = unsafe { f.memory.load(Ordering::Relaxed).as_mut() } {
-        m.transfer(p, n, writing, f.access.load(Ordering::Relaxed))
-    } else {
-        unsafe { sys_transfer(f.descriptor(), p, n, writing) }
-    }
-}
-fn execute(f: &File, p: *mut u8, n: usize, writing: bool) -> usize {
-    if f.has_memory() {
-        if n == 0 || !writing && f.eof.load(Ordering::Relaxed) {
-            return 0;
-        }
-        let r = transfer_backend(f, p, n, writing);
-        let cookie = file_cookie(f).is_some();
-        if r < 0 || writing && !cookie && (r as usize) < n && !f.fixed_memory() {
-            f.error.store(true, Ordering::Relaxed);
-        } else if !writing && (r == 0 || !cookie && (r as usize) < n) {
-            f.eof.store(true, Ordering::Relaxed);
-        }
-        return r.max(0) as usize;
-    }
-    // Whether the descriptor is usable is the kernel's answer.
-    let fd = f.descriptor();
-    let eof = f.eof.load(Ordering::Relaxed);
-    let r = unsafe { transfer(fd, p, n, writing, eof) };
-    if r.event == EVENT_WRITE_ZERO {
-        errno(EIO)
-    }
-    let (new_eof, new_error) = update_status(eof, f.error.load(Ordering::Relaxed), r.event);
-    f.eof.store(new_eof, Ordering::Relaxed);
-    f.error.store(new_error, Ordering::Relaxed);
-    r.done
-}
-pub(super) fn output(f: &File, p: *const u8, n: usize) -> usize {
-    if f.orientation.load(Ordering::Relaxed) > 0 && (n == 0 || !wide_streams::wide_access(f, WR)) {
-        return 0;
-    }
-    f.started.store(true, Ordering::Relaxed);
-    if !rewind_input(f) {
-        f.error.store(true, Ordering::Relaxed);
-        return 0;
-    }
-    let b = unsafe { &mut *f.buffer.get() };
-    b.direction = WR;
-    if n == 0 {
-        return 0;
-    }
-    if b.cap == 0 {
-        return execute(f, p.cast_mut(), n, true);
-    }
-    let room = append_amount(b.used, b.cap, n);
-    if room < n {
-        // Use the ordered two-vector transaction only on a native
-        // descriptor, not for stream backends with their own callbacks.
-        if !f.has_memory() && write_batch(b.used, n) {
-            return output_batch(f, b, p, n);
-        }
-        if !drain(f, b) {
-            return 0;
-        }
-        resolve_stdout(f, b);
-        return execute(f, p.cast_mut(), n, true);
-    }
-    if b.line {
-        let mut through = n;
-        while through != 0 && unsafe { p.add(through - 1).read() } != b'\n' {
-            through -= 1;
-        }
-        if through != 0 {
-            let old = b.used;
-            if !f.has_memory() {
-                // The buffer and the new lines leave in one transaction.
-                let sent = if old == 0 {
-                    resolve_stdout(f, b);
-                    execute(f, p.cast_mut(), through, true)
-                } else {
-                    output_batch(f, b, p, through)
-                };
-                if sent != through {
-                    return sent;
-                }
-                unsafe { ptr::copy(p.add(through), b.data, n - through) };
-                b.used = n - through;
-                return n;
-            }
-            let Some(end) = buffer_append(old, b.cap, through) else {
-                return fail(EOVERFLOW, 0);
-            };
-            unsafe {
-                ptr::copy(p, b.data.add(old), through);
-            }
-            b.used = end;
-            if !drain(f, b) {
-                let (old_left, new_sent) = failed_tail(old, through, b.used);
-                b.used = old_left;
-                return new_sent;
-            }
-            let tail = n - through;
-            unsafe {
-                ptr::copy(p.add(through), b.data, tail);
-            }
-            b.used = tail;
-            return n;
-        }
-    }
-    let Some(end) = buffer_append(b.used, b.cap, n) else {
-        return fail(EOVERFLOW, 0);
-    };
-    unsafe {
-        ptr::copy(p, b.data.add(b.used), n);
-    }
-    b.used = end;
-    n
-}
-
-#[repr(C)]
-struct InputVector {
-    data: *mut u8,
-    len: usize,
-}
-unsafe extern "C" {
-    #[cfg_attr(not(test), link_name = "__velc_readv_plain")]
-    fn readv(fd: i32, vec: *const InputVector, n: i32) -> isize;
-    #[cfg_attr(not(test), link_name = "__velc_writev_plain")]
-    fn writev(fd: i32, vec: *const InputVector, n: i32) -> isize;
-}
 /// Formatted output to a stream without a buffer uses a temporary one, so one
-/// call is one write as long as the text is short. Returns the result of `run`
-/// and whether all output succeeded.
-pub(super) fn formatted<T>(f: &File, run: impl FnOnce() -> T) -> (T, bool) {
-    let b = f.buffer.get();
-    if unsafe { (*b).cap } != 0 {
-        return (run(), true);
+/// call is one write as long as the text is short. Returns the result of `run`,
+/// or -1 if output failed.
+pub(super) fn formatted(f: &File, run: impl FnOnce() -> i32) -> i32 {
+    let mut own = MaybeUninit::<[u8; 80]>::uninit();
+    let earlier = f.flags.get() & F_ERR;
+    f.clear(F_ERR);
+    let saved = (f.buf_size.get() == 0).then(|| f.buf.get());
+    if saved.is_some() {
+        f.buf.set(own.as_mut_ptr().cast());
+        f.buf_size.set(80);
+        f.stop_writing();
     }
-    let mut own = core::mem::MaybeUninit::<[u8; 80]>::uninit();
-    let earlier = f.error.swap(false, Ordering::Relaxed);
-    // SAFETY: the caller holds the stream lock. The temporary buffer outlives
-    // its use, and only initialized bytes below `used` are read.
-    unsafe {
-        let saved = (*b).data;
-        (*b).data = own.as_mut_ptr().cast();
-        (*b).cap = 80;
-        (*b).used = 0;
-        let r = run();
-        // A failed write drops the rest, but the final write still happens.
-        if f.error.load(Ordering::Relaxed) {
-            (*b).used = 0;
-        }
-        let ended = finish_format(f, &mut *b);
-        (*b).data = saved;
-        (*b).cap = 0;
-        (*b).used = 0;
-        let good = ended && !f.error.load(Ordering::Relaxed);
-        if earlier {
-            f.error.store(true, Ordering::Relaxed);
-        }
-        (r, good)
-    }
-}
-/// The write that ends formatted output is issued even for an empty text, and
-/// so detects a descriptor that cannot be written.
-fn finish_format(f: &File, b: &mut Buffer) -> bool {
-    let good = if b.used != 0 {
-        drain(f, b)
+    let mut r = if f.wend.get().is_null() && !to_write(f) {
+        -1
     } else {
-        f.has_memory() || unsafe { sys_transfer(f.descriptor(), ptr::null_mut(), 0, true) } >= 0
+        run()
     };
-    let good = good && file_cookie(f).is_none_or(cookie::Cookie::terminal_write_tail);
-    if !good {
-        f.error.store(true, Ordering::Relaxed);
-    }
-    good
-}
-/// Write what the buffer holds and then `n` bytes of the caller, together.
-fn output_batch(f: &File, b: &mut Buffer, p: *const u8, n: usize) -> usize {
-    resolve_stdout(f, b);
-    let old = b.used;
-    let (mut sent, mut shipped) = (0, 0);
-    // A write that reaches the caller's bytes has finished the buffer.
-    while sent < old {
-        let vec = [
-            InputVector {
-                data: unsafe { b.data.add(sent) },
-                len: old - sent,
-            },
-            InputVector {
-                data: unsafe { p.add(shipped).cast_mut() },
-                len: n - shipped,
-            },
-        ];
-        let got = unsafe { writev(f.descriptor(), vec.as_ptr(), 2) };
-        if got < 0 {
-            f.error.store(true, Ordering::Relaxed);
-            break;
+    if let Some(buf) = saved {
+        f.write_pending();
+        if f.wpos.get().is_null() {
+            r = -1;
         }
-        let Some((prefix, body)) = write_batch_progress(old, n, sent, shipped, got as usize) else {
-            f.error.store(true, Ordering::Relaxed);
-            errno(EIO);
-            break;
-        };
-        sent = prefix;
-        shipped = body;
+        f.buf.set(buf);
+        f.buf_size.set(0);
+        f.stop_writing();
     }
-    // Retain the unshipped portion of bytes previously accepted into FILE;
-    // any unsent part of this call's caller-owned body is reported as short.
-    compact_pending(b, sent, false);
-    if b.used != 0 {
-        return shipped;
+    if f.failed() {
+        r = -1;
     }
-    if shipped < n {
-        shipped += execute(f, unsafe { p.add(shipped).cast_mut() }, n - shipped, true);
-    }
-    shipped
-}
-fn fill_cookie(f: &File, b: &mut Buffer, dst: *mut u8, n: usize, c: cookie::Cookie) -> usize {
-    let front = n - 1;
-    if front != 0 {
-        let r = execute(f, dst, front, false);
-        if r != front {
-            return r;
-        }
-    }
-    let cached = c.transfer(b.data, b.cap, false);
-    if cached <= 0 {
-        if cached == 0 {
-            f.eof.store(true, Ordering::Relaxed);
-        } else {
-            f.error.store(true, Ordering::Relaxed);
-        }
-        return front;
-    }
-    b.read_at = 1;
-    b.read_end = cached as usize;
-    unsafe {
-        dst.add(front).write(b.data.read());
-    }
-    n
-}
-fn fill_default(f: &File, b: &mut Buffer, dst: *mut u8, n: usize) -> usize {
-    debug_assert!(n != 0 && b.cap != 0);
-    if let Some(c) = file_cookie(f) {
-        return fill_cookie(f, b, dst, n, c);
-    }
-    let got = if n == 1 {
-        transfer_backend(f, b.data, b.cap, false)
-    } else {
-        let vec = [
-            InputVector {
-                data: dst,
-                len: n - 1,
-            },
-            InputVector {
-                data: b.data,
-                len: b.cap,
-            },
-        ];
-        unsafe { readv(f.descriptor(), vec.as_ptr(), 2) }
-    };
-    if got < 0 {
-        f.error.store(true, Ordering::Relaxed);
-        return 0;
-    }
-    if got == 0 {
-        f.eof.store(true, Ordering::Relaxed);
-        return 0;
-    }
-    let Some((direct, cached)) = default_read_split(n, b.cap, got as usize) else {
-        f.error.store(true, Ordering::Relaxed);
-        return fail(EIO, 0);
-    };
-    if cached != 0 {
-        unsafe {
-            dst.add(n - 1).write(b.data.read());
-        }
-        b.read_at = 1;
-        b.read_end = cached;
-    }
-    direct
-}
-fn input(f: &File, p: *mut u8, n: usize) -> usize {
-    f.started.store(true, Ordering::Relaxed);
-    let (b, count) = unsafe { &mut *f.pushback.get() };
-    let mut used = 0;
-    while used < n {
-        let Some(i) = popped(*count) else { break };
-        *count = i;
-        let Some(value) = b.get(UNGET - 1 - i) else {
-            break;
-        };
-        unsafe { p.add(used).write(*value) };
-        used += 1;
-    }
-    if used == n {
-        return used;
-    }
-    if !drain_output(f) {
-        return used;
-    }
-    let b = unsafe { &mut *f.buffer.get() };
-    b.direction = RD;
-    while used < n {
-        let (take, next) = pull(b.read_at, b.read_end, n - used);
-        if take != 0 {
-            unsafe { ptr::copy(b.data.add(b.read_at), p.add(used), take) };
-            b.read_at = next;
-            used += take;
-            if used == n {
-                break;
-            }
-        }
-        if f.eof.load(Ordering::Relaxed) {
-            break;
-        }
-        if b.default_read {
-            let step = fill_default(f, b, unsafe { p.add(used) }, n - used);
-            if step == 0 {
-                break;
-            }
-            used += step;
-            continue;
-        }
-        if b.cap == 0 && file_cookie(f).is_some() {
-            let got = execute(f, unsafe { p.add(used) }, n - used, false);
-            if got == 0 {
-                break;
-            }
-            used += got;
-            continue;
-        }
-        if read_bypass(b.cap, n - used) {
-            return used + execute(f, unsafe { p.add(used) }, n - used, false);
-        }
-        let nread = transfer_backend(f, b.data, b.cap, false);
-        if nread < 0 {
-            f.error.store(true, Ordering::Relaxed);
-            break;
-        }
-        if nread == 0 {
-            f.eof.store(true, Ordering::Relaxed);
-            break;
-        }
-        // Linux read cannot report positive bytes beyond the supplied window.
-        if nread as usize > b.cap {
-            f.error.store(true, Ordering::Relaxed);
-            return fail(EIO, used);
-        }
-        b.read_at = 0;
-        b.read_end = nread as usize;
-    }
-    used
+    f.raise(earlier);
+    r
 }
 
 unsafe extern "C" fn __velc_raw_ungetc(c: i32, stream: *const c_void) -> i32 {
     if c == -1 {
         return -1;
     }
-    let Some(f) = (unsafe { file(stream) }) else {
-        return fail(EBADF, -1);
-    };
-    if !f.accepts(RD) {
-        return -1;
+    let f = unsafe { file(stream) };
+    if f.rpos.get().is_null() {
+        to_read(f);
     }
-    push_scan_byte(f, c)
-}
-
-fn begin_pushback(f: &File) -> bool {
-    if !drain_output(f) {
-        return false;
-    }
-    unsafe { (*f.buffer.get()).direction = RD };
-    true
-}
-
-fn push_scan_byte(f: &File, c: i32) -> i32 {
-    if !begin_pushback(f) {
-        return -1;
-    }
-    let (b, count) = unsafe { &mut *f.pushback.get() };
-    let Some(next) = pushed(*count) else {
-        return -1;
-    };
-    let Some(place) = b.get_mut(UNGET - next) else {
-        return -1;
-    };
-    *place = c as u8;
-    *count = next;
-    f.started.store(true, Ordering::Relaxed);
-    f.eof.store(false, Ordering::Relaxed);
-    i32::from(c as u8)
-}
-// The wide numeric adapter holds the same FILE lock and deliberately reads
-// ASCII numeric items as octets, without flipping or bypassing FILE's
-// user-visible orientation. The raw helpers are not exported from the DSO.
-core::arch::global_asm!(".hidden __velc_wscan_get, __velc_wscan_unget");
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_wscan_get(p: *const c_void) -> i32 {
-    let Some(f) = (unsafe { file(p) }) else {
-        return fail(EBADF, -1);
-    };
-    if wide_streams::wide_access(f, RD) {
-        one_input(f)
-    } else {
-        -1
-    }
-}
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_wscan_unget(c: i32, p: *const c_void) -> i32 {
-    let Some(f) = (unsafe { file(p) }) else {
-        return fail(EBADF, -1);
-    };
-    if c >= 0 && wide_streams::wide_access(f, RD) {
-        push_scan_byte(f, c)
+    if push_back(f, &[c as u8]) {
+        i32::from(c as u8)
     } else {
         -1
     }
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ungetc(c: i32, stream: *const c_void) -> i32 {
-    let _guard = unsafe { stream_guard(stream) };
+    let _locked = unsafe { locked(stream) };
     unsafe { __velc_raw_ungetc(c, stream) }
+}
+// The numeric items of the wide scanner read bytes below the orientation.
+core::arch::global_asm!(".hidden __velc_wscan_get, __velc_wscan_unget");
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_wscan_get(p: *const c_void) -> i32 {
+    get_byte(unsafe { file(p) })
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_wscan_unget(c: i32, p: *const c_void) -> i32 {
+    unsafe { __velc_raw_ungetc(c, p) }
 }
 
 unsafe extern "C" fn __velc_raw_getdelim(
@@ -820,19 +675,14 @@ unsafe extern "C" fn __velc_raw_getdelim(
     delim: i32,
     stream: *const c_void,
 ) -> isize {
-    let Some(f) = (unsafe { file(stream) }) else {
-        return fail(EBADF, -1);
+    let f = unsafe { file(stream) };
+    let refuse = |e| {
+        f.mode.set(byte_orientation(f.mode.get()));
+        f.raise(F_ERR);
+        fail(e, -1)
     };
     if line.is_null() || cap.is_null() {
-        f.error.store(true, Ordering::Relaxed);
-        return fail(EINVAL, -1);
-    }
-    if !f.accepts(RD) {
-        return -1;
-    }
-    #[cfg(velc_getdelim_musl126)]
-    if (128..=255).contains(&delim) {
-        return unsafe { stdio_ext::getdelim_legacy(f, line, cap, delim as u8) };
+        return refuse(EINVAL);
     }
     let (mut p, mut room) = unsafe { (*line, *cap) };
     if p.is_null() {
@@ -841,60 +691,50 @@ unsafe extern "C" fn __velc_raw_getdelim(
     }
     let mut i = 0;
     loop {
-        let Some((min, wanted)) = line_room(i, room) else {
-            f.error.store(true, Ordering::Relaxed);
-            return fail(EOVERFLOW, -1);
+        let (k, found) = delimiter_span(f.window(), delim as u8);
+        let Some((min, wanted)) = line_growth(i, k, room, found) else {
+            return refuse(ENOMEM);
         };
-        if room < min || room > isize::MAX as usize {
-            let mut q = unsafe { realloc(p.cast(), wanted) }.cast::<u8>();
-            let mut new_size = wanted;
-            if q.is_null() && wanted != min {
-                q = unsafe { realloc(p.cast(), min) }.cast::<u8>();
-                new_size = min;
+        if min != 0 {
+            let mut size = wanted;
+            let mut grown = unsafe { realloc(p.cast(), size) };
+            if grown.is_null() {
+                size = min;
+                grown = unsafe { realloc(p.cast(), size) };
             }
-            if q.is_null() {
-                f.error.store(true, Ordering::Relaxed);
-                return -1;
+            if grown.is_null() {
+                // As much as fits leaves the buffer. There, i <= room <= i + k.
+                unsafe { f.take(p.wrapping_add(i), room - i) };
+                return refuse(ENOMEM);
             }
-            p = q;
-            room = new_size;
+            p = grown.cast();
+            room = size;
             unsafe {
                 *line = p;
                 *cap = room;
             }
         }
-        // The same locked cache-fast conditions as one_input. Restrict the
-        // scan to bytes we can commit without another realloc, preserving the
-        // exact old allocation/consumption ordering at the next boundary.
-        let b = unsafe { &mut *f.buffer.get() };
-        if b.used == 0 && unsafe { (*f.pushback.get()).1 == 0 } {
-            let span = line_window(b.read_at, b.read_end, b.cap, i, room);
-            if span != 0 {
-                let src = unsafe { b.data.add(b.read_at) };
-                let (take, found) = delimiter_span(
-                    unsafe { core::slice::from_raw_parts(src, span) },
-                    delim as u8,
-                );
-                unsafe { ptr::copy_nonoverlapping(src, p.add(i), take) };
-                b.read_at += take;
-                i += take;
-                if found {
-                    break;
-                }
-                continue;
-            }
+        unsafe { f.take(p.add(i), k) };
+        i += k;
+        if found {
+            break;
         }
-        let c = one_input(f);
+        let c = get_byte(f);
         if c < 0 {
-            if i == 0 || !f.eof.load(Ordering::Relaxed) {
+            if i == 0 || !f.has(F_EOF) {
                 return -1;
             }
             break;
         }
-        unsafe { p.add(i).write(c as u8) };
-        i += 1;
-        if c as u8 == delim as u8 {
-            break;
+        if !line_admits(i, room) {
+            // The next round makes room for it.
+            push_back(f, &[c as u8]);
+        } else {
+            unsafe { p.add(i).write(c as u8) };
+            i += 1;
+            if fresh_equal(c as u8, delim) {
+                break;
+            }
         }
     }
     unsafe { p.add(i).write(0) };
@@ -907,16 +747,8 @@ pub unsafe extern "C" fn getdelim(
     delim: i32,
     stream: *const c_void,
 ) -> isize {
-    let _guard = unsafe { stream_guard(stream) };
+    let _locked = unsafe { locked(stream) };
     unsafe { __velc_raw_getdelim(line, cap, delim, stream) }
-}
-
-unsafe extern "C" fn __velc_raw_getline(
-    line: *mut *mut u8,
-    cap: *mut usize,
-    stream: *const c_void,
-) -> isize {
-    unsafe { getdelim(line, cap, i32::from(b'\n'), stream) }
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn getline(
@@ -924,10 +756,8 @@ pub unsafe extern "C" fn getline(
     cap: *mut usize,
     stream: *const c_void,
 ) -> isize {
-    let _guard = unsafe { stream_guard(stream) };
-    unsafe { __velc_raw_getline(line, cap, stream) }
+    unsafe { getdelim(line, cap, NEWLINE, stream) }
 }
-
 core::arch::global_asm!(".weak __getdelim", ".set __getdelim, getdelim");
 
 #[unsafe(no_mangle)]
@@ -940,11 +770,8 @@ unsafe extern "C" fn __velc_raw_fwrite(
     let Some(n) = io_count(size, count) else {
         return fail(EOVERFLOW, 0);
     };
-    let Some(f) = (unsafe { writable(stream) }) else {
-        return 0;
-    };
-    let written = output(f, p.cast(), n);
-    if n == 0 { 0 } else { written / size }
+    let written = output(unsafe { file(stream) }, p.cast(), n);
+    written.checked_div(size).unwrap_or(0)
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fwrite(
@@ -953,7 +780,7 @@ pub unsafe extern "C" fn fwrite(
     count: usize,
     stream: *const c_void,
 ) -> usize {
-    let _guard = unsafe { stream_guard(stream) };
+    let _locked = unsafe { locked(stream) };
     unsafe { __velc_raw_fwrite(p, size, count, stream) }
 }
 
@@ -967,19 +794,22 @@ unsafe extern "C" fn __velc_raw_fread(
     let Some(n) = io_count(size, count) else {
         return fail(EOVERFLOW, 0);
     };
-    if n == 0 {
-        if let Some(f) = unsafe { file(stream) } {
-            f.byte_orientation();
+    let f = unsafe { file(stream) };
+    f.mode.set(byte_orientation(f.mode.get()));
+    let p = p.cast::<u8>();
+    let (mut used, _) = pull(f.rpos.get().addr(), f.rend.get().addr(), n);
+    unsafe { f.take(p, used) };
+    while used < n {
+        if !to_read(f) {
+            break;
         }
-        return 0;
+        let got = (f.backend.get().read)(f, p.wrapping_add(used), n - used);
+        if got == 0 {
+            break;
+        }
+        used += got;
     }
-    let Some(f) = (unsafe { file(stream) }) else {
-        return fail(EBADF, 0);
-    };
-    if !f.accepts(RD) {
-        return 0;
-    }
-    input(f, p.cast(), n) / size
+    used.checked_div(size).unwrap_or(0)
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fread(
@@ -988,175 +818,65 @@ pub unsafe extern "C" fn fread(
     count: usize,
     stream: *const c_void,
 ) -> usize {
-    let _guard = unsafe { stream_guard(stream) };
+    let _locked = unsafe { locked(stream) };
     unsafe { __velc_raw_fread(p, size, count, stream) }
 }
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_raw_ferror(stream: *const c_void) -> c_int {
-    (unsafe { file(stream) }).map_or(0, |f| project(f.error.load(Ordering::Relaxed)))
+    c_int::from(unsafe { file(stream) }.failed())
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ferror(stream: *const c_void) -> c_int {
-    let _guard = unsafe { stream_guard(stream) };
+    let _locked = unsafe { locked(stream) };
     unsafe { __velc_raw_ferror(stream) }
 }
-
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_raw_feof(stream: *const c_void) -> c_int {
-    (unsafe { file(stream) }).map_or(0, |f| project(f.eof.load(Ordering::Relaxed)))
+    c_int::from(unsafe { file(stream) }.has(F_EOF))
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn feof(stream: *const c_void) -> c_int {
-    let _guard = unsafe { stream_guard(stream) };
+    let _locked = unsafe { locked(stream) };
     unsafe { __velc_raw_feof(stream) }
 }
-
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_raw_clearerr(stream: *const c_void) {
-    if let Some(f) = unsafe { file(stream) } {
-        let (eof, error) = clear_projection();
-        f.error.store(error, Ordering::Relaxed);
-        f.eof.store(eof, Ordering::Relaxed);
-    }
+    unsafe { file(stream) }.clear(F_EOF | F_ERR);
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn clearerr(stream: *const c_void) {
-    let _guard = unsafe { stream_guard(stream) };
+    let _locked = unsafe { locked(stream) };
     unsafe { __velc_raw_clearerr(stream) }
 }
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_raw_fflush(stream: *const c_void) -> c_int {
     if !stream.is_null() {
-        let Some(f) = (unsafe { file(stream) }) else {
-            return fail(EBADF, -1);
-        };
-
-        return if f.descriptor() < 0 && !f.has_memory() {
-            fail(EBADF, -1)
-        } else if flush(f) {
-            0
-        } else {
-            -1
-        };
+        return flush(unsafe { file(stream) });
     }
-    let _global = REGISTRY.hold();
-    let mut ok = {
-        let _guard = OUTPUT.lock.hold();
-        flush(&OUTPUT)
-    };
-    ok &= {
-        let _guard = ERROR.lock.hold();
-        flush(&ERROR)
-    };
-    let mut q = HEAD.load(Ordering::Relaxed);
-    while !q.is_null() {
-        let f = unsafe { &*q };
-        ok &= {
-            let _guard = f.lock.hold();
-            if unsafe { (*f.buffer.get()).used } != 0 {
-                flush(f)
-            } else {
-                true
-            }
-        };
-        q = f.next.load(Ordering::Relaxed);
+    let mut r = 0;
+    for f in [&OUTPUT, &ERROR] {
+        let _guard = f.lock.hold();
+        r |= flush(f);
     }
-    flush_status(ok)
+    let _registry = REGISTRY.hold();
+    for f in streams() {
+        let _guard = f.lock.hold();
+        if f.pending() != 0 {
+            r |= flush(f);
+        }
+    }
+    r
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fflush(stream: *const c_void) -> c_int {
-    let _guard = if stream.is_null() {
-        None
-    } else {
-        unsafe { stream_guard(stream) }
-    };
+    let _locked = (!stream.is_null()).then(|| unsafe { locked(stream) });
     unsafe { __velc_raw_fflush(stream) }
 }
 
-unsafe extern "C" fn __velc_raw_setvbuf(
-    stream: *const c_void,
-    buf: *mut u8,
-    mode: c_int,
-    size: usize,
-) -> c_int {
-    let Some(f) = (unsafe { file(stream) }) else {
-        return fail(EINVAL, -1);
-    };
-    if f.descriptor() < 0 && !f.has_memory()
-        || f.started.load(Ordering::Relaxed)
-        || !(0..=2).contains(&mode)
-        || size > isize::MAX as usize
-    {
-        return fail(EINVAL, -1);
-    }
-    if unsafe { f.memory.load(Ordering::Relaxed).as_ref() }
-        .is_some_and(memstream::Memory::is_wide_output)
-    {
-        // For a wide-memory FILE, pinned setvbuf does not allocate a byte
-        // buffer on NULL and ignores insufficiently sized caller storage.
-        let state = unsafe { &mut *f.buffer.get() };
-        let (replace, cap, line) = wide_buffer_plan(mode, !buf.is_null(), size, state.cap);
-        if replace {
-            let mut new = Buffer::empty();
-            if cap != 0 {
-                new.base = buf;
-                new.data = unsafe { buf.add(UNGET) };
-                new.cap = cap;
-            }
-            let old = core::mem::replace(state, new);
-            if old.owned {
-                unsafe { free(old.base.cast()) };
-            }
-        }
-        state.line = line;
-        state.stdout_probe = false;
-        return 0;
-    }
-    let mut new = Buffer::empty();
-    if mode != 2 {
-        let owned = buf.is_null();
-        let cap = if owned {
-            if size == 0 { 1024 } else { size }
-        } else {
-            external_capacity(size)
-        };
-        if cap == 0 {
-            return fail(EINVAL, -1);
-        }
-        let base = if owned {
-            let Some(bytes) = cap.checked_add(UNGET).filter(|&n| n <= isize::MAX as usize) else {
-                return fail(ENOMEM, -1);
-            };
-            unsafe { malloc(bytes).cast::<u8>() }
-        } else {
-            buf
-        };
-        if base.is_null() {
-            return -1;
-        }
-        let data = unsafe { base.add(UNGET) };
-        new = Buffer {
-            base,
-            data,
-            cap,
-            used: 0,
-            read_at: 0,
-            read_end: 0,
-            direction: 0,
-            line: mode == 1,
-            stdout_probe: false,
-            default_read: file_cookie(f).is_some(),
-            owned,
-        };
-    }
-    let old = unsafe { ptr::replace(f.buffer.get(), new) };
-    if old.owned {
-        unsafe { free(old.base.cast()) }
-    }
-    0
-}
+/// The caller's buffer must have the size it gives. As in the reference, the
+/// call is not refused later, allocates nothing, and does not lock.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn setvbuf(
     stream: *const c_void,
@@ -1164,184 +884,129 @@ pub unsafe extern "C" fn setvbuf(
     mode: c_int,
     size: usize,
 ) -> c_int {
-    let _guard = unsafe { stream_guard(stream) };
-    unsafe { __velc_raw_setvbuf(stream, buf, mode, size) }
-}
-
-unsafe extern "C" fn __velc_raw_setbuf(stream: *const c_void, buf: *mut u8) {
-    unsafe { setvbuf(stream, buf, if buf.is_null() { 2 } else { 0 }, 1024) };
+    let f = unsafe { file(stream) };
+    f.line_byte.set(-1);
+    let Some((replace, size, line)) = buffer_plan(mode, !buf.is_null(), size, f.buf_size.get())
+    else {
+        return -1;
+    };
+    if replace {
+        f.buf.set(buf.wrapping_add(UNGET));
+    }
+    f.buf_size.set(size);
+    if line {
+        f.line_byte.set(NEWLINE);
+    }
+    f.raise(F_SVB);
+    0
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn setbuf(stream: *const c_void, buf: *mut u8) {
-    let _guard = unsafe { stream_guard(stream) };
-    unsafe { __velc_raw_setbuf(stream, buf) }
+    unsafe { setvbuf(stream, buf, if buf.is_null() { 2 } else { 0 }, BUFSIZ) };
 }
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_raw_fileno(stream: *const c_void) -> c_int {
-    let fd = unsafe { file(stream) }.map_or(-1, |f| f.descriptor());
+    let fd = unsafe { file(stream) }.fd.get();
     if fd < 0 { fail(EBADF, -1) } else { fd }
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fileno(stream: *const c_void) -> c_int {
-    let _guard = unsafe { stream_guard(stream) };
+    let _locked = unsafe { locked(stream) };
     unsafe { __velc_raw_fileno(stream) }
 }
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_raw_fputs(s: *const u8, stream: *const c_void) -> c_int {
-    let Some(f) = (unsafe { writable(stream) }) else {
-        return -1;
-    };
     let n = unsafe { cstr_len(s, usize::MAX, Ghost::assume_new()) };
-    if output(f, s, n) == n { 0 } else { -1 }
-}
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn fputs(s: *const u8, stream: *const c_void) -> c_int {
-    let _guard = unsafe { stream_guard(stream) };
-    unsafe { __velc_raw_fputs(s, stream) }
-}
-
-unsafe extern "C" fn __velc_raw_puts(s: *const u8) -> c_int {
-    if unsafe { fputs(s, ptr::from_ref(&OUTPUT).cast()) } == 0
-        && output(&OUTPUT, b"\n".as_ptr(), 1) == 1
-    {
+    if output(unsafe { file(stream) }, s, n) == n {
         0
     } else {
         -1
     }
 }
 #[unsafe(no_mangle)]
+pub unsafe extern "C" fn fputs(s: *const u8, stream: *const c_void) -> c_int {
+    let _locked = unsafe { locked(stream) };
+    unsafe { __velc_raw_fputs(s, stream) }
+}
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn puts(s: *const u8) -> c_int {
-    let _guard = unsafe { stream_guard(ptr::from_ref(&OUTPUT).cast()) };
-    unsafe { __velc_raw_puts(s) }
+    let f = &OUTPUT;
+    let _guard = f.lock.hold();
+    if unsafe { __velc_raw_fputs(s, ptr::from_ref(f).cast()) } < 0 || put_byte(f, b'\n') < 0 {
+        -1
+    } else {
+        0
+    }
 }
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_raw_fputc(c: c_int, stream: *const c_void) -> c_int {
-    let Some(f) = (unsafe { writable(stream) }) else {
-        return -1;
-    };
-    let b = c as u8;
-    let cache = unsafe { &mut *f.buffer.get() };
-    if (!cache.line || b != b'\n')
-        && cache.read_at == cache.read_end
-        && unsafe { (*f.pushback.get()).1 == 0 }
-        && let Some(end) = buffer_append(cache.used, cache.cap, 1)
-    {
-        unsafe {
-            cache.data.add(cache.used).write(b);
-        }
-        cache.used = end;
-        cache.direction = WR;
-        f.started.store(true, Ordering::Relaxed);
-        return i32::from(b);
-    }
-    if output(f, &b, 1) == 1 {
-        c_int::from(b)
-    } else {
-        -1
-    }
+    put_byte(unsafe { file(stream) }, c as u8)
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fputc(c: c_int, stream: *const c_void) -> c_int {
-    let _guard = unsafe { stream_guard(stream) };
-    unsafe { __velc_raw_fputc(c, stream) }
+    let (f, _guard) = unsafe { locked(stream) };
+    put_byte(f, c as u8)
 }
-
 #[unsafe(no_mangle)]
 extern "C" fn __velc_raw_putchar(c: c_int) -> c_int {
-    unsafe { __velc_raw_fputc(c, ptr::from_ref(&OUTPUT).cast()) }
+    put_byte(&OUTPUT, c as u8)
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn putchar(c: c_int) -> c_int {
-    let _guard = unsafe { stream_guard(ptr::from_ref(&OUTPUT).cast()) };
-    __velc_raw_putchar(c)
+    let _guard = OUTPUT.lock.hold();
+    put_byte(&OUTPUT, c as u8)
 }
-
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_raw_putc(c: c_int, stream: *const c_void) -> c_int {
     unsafe { __velc_raw_fputc(c, stream) }
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn putc(c: c_int, stream: *const c_void) -> c_int {
-    let _guard = unsafe { stream_guard(stream) };
-    unsafe { __velc_raw_putc(c, stream) }
-}
-
-fn one_input(f: &File) -> i32 {
-    let b = unsafe { &mut *f.buffer.get() };
-    if b.used == 0
-        && unsafe { (*f.pushback.get()).1 == 0 }
-        && let Some(next) = next_cached(b.read_at, b.read_end, b.cap)
-    {
-        let ch = unsafe { b.data.add(b.read_at).read() };
-        b.read_at = next;
-        return i32::from(ch);
-    }
-    let mut b = 0;
-    if input(f, &mut b, 1) == 1 {
-        c_int::from(b)
-    } else {
-        -1
-    }
+    unsafe { fputc(c, stream) }
 }
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_raw_fgetc(stream: *const c_void) -> c_int {
-    let Some(f) = (unsafe { file(stream) }) else {
-        return fail(EBADF, -1);
-    };
-    if f.accepts(RD) { one_input(f) } else { -1 }
+    get_byte(unsafe { file(stream) })
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fgetc(stream: *const c_void) -> c_int {
-    let _guard = unsafe { stream_guard(stream) };
-    unsafe { __velc_raw_fgetc(stream) }
+    let (f, _guard) = unsafe { locked(stream) };
+    get_byte(f)
 }
-
 #[unsafe(no_mangle)]
 extern "C" fn __velc_raw_getchar() -> c_int {
-    unsafe { __velc_raw_fgetc(ptr::from_ref(&INPUT).cast()) }
+    get_byte(&INPUT)
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn getchar() -> c_int {
-    let _guard = unsafe { stream_guard(ptr::from_ref(&INPUT).cast()) };
-    __velc_raw_getchar()
+    let _guard = INPUT.lock.hold();
+    get_byte(&INPUT)
 }
-
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_raw_getc(stream: *const c_void) -> c_int {
     unsafe { __velc_raw_fgetc(stream) }
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn getc(stream: *const c_void) -> c_int {
-    let _guard = unsafe { stream_guard(stream) };
-    unsafe { __velc_raw_getc(stream) }
+    unsafe { fgetc(stream) }
 }
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_raw_fgets(dst: *mut u8, cap: c_int, stream: *const c_void) -> *mut u8 {
-    if cap <= 1
-        && let Some(f) = unsafe { file(stream) }
-        && !f.byte_orientation()
-    {
-        return fail(EINVAL, ptr::null_mut());
-    }
-    if cap < 1 {
-        return ptr::null_mut();
-    }
-    if cap == 1 {
+    if cap <= 1 {
+        let f = unsafe { file(stream) };
+        f.mode.set(byte_orientation(f.mode.get()));
+        if cap < 1 {
+            return ptr::null_mut();
+        }
         unsafe { dst.write(0) };
         return dst;
     }
-    let Some(f) = (unsafe { file(stream) }) else {
-        return fail(EBADF, ptr::null_mut());
-    };
-    if !f.accepts(RD) {
-        return ptr::null_mut();
-    }
-    if unsafe { read_line(dst, cap as usize, ptr::from_ref(f).cast()) }.is_some() {
+    if unsafe { read_line(dst, cap as usize, stream.cast()) }.is_some() {
         dst
     } else {
         ptr::null_mut()
@@ -1349,10 +1014,9 @@ unsafe extern "C" fn __velc_raw_fgets(dst: *mut u8, cap: c_int, stream: *const c
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fgets(dst: *mut u8, cap: c_int, stream: *const c_void) -> *mut u8 {
-    let _guard = unsafe { stream_guard(stream) };
+    let _locked = unsafe { locked(stream) };
     unsafe { __velc_raw_fgets(dst, cap, stream) }
 }
-
 /// # Safety
 /// Caller exclusively owns a valid destination of cap bytes and the FILE
 /// access, and i is the next unused destination byte.
@@ -1363,103 +1027,48 @@ pub(super) unsafe fn read_cached_line(
     i: usize,
     cap: usize,
 ) -> (usize, bool) {
-    let b = unsafe { &mut *f.buffer.get() };
-    if b.used != 0 || unsafe { (*f.pushback.get()).1 != 0 } {
-        return (0, false);
-    }
-    let span = line_window(b.read_at, b.read_end, b.cap, i, cap);
-    if span == 0 {
-        return (0, false);
-    }
-    let src = unsafe { b.data.add(b.read_at) };
-    let (take, found) = delimiter_span(unsafe { core::slice::from_raw_parts(src, span) }, b'\n');
-    unsafe { ptr::copy_nonoverlapping(src, dst.add(i), take) };
-    b.read_at += take;
+    let n = line_window(f.rpos.get().addr(), f.rend.get().addr(), i, cap);
+    let (take, found) = delimiter_span(f.window().get(..n).unwrap_or_default(), b'\n');
+    unsafe { f.take(dst.add(i), take) };
     (take, found)
 }
-
 pub(super) fn read_char_and_eof(f: &File) -> (i32, bool) {
-    let b = one_input(f);
-    (b, b < 0 && f.eof.load(Ordering::Relaxed))
+    let c = get_byte(f);
+    (c, c < 0 && f.has(F_EOF))
 }
 
-fn kernel_fcntl(fd: i32, cmd: i32, arg: i32) -> i32 {
-    let ret: i64;
-    // Linux x86-64 fcntl, limited to integer commands in fdopen.
-    unsafe {
-        #[cfg(target_arch = "x86_64")]
-        asm!("syscall",inlateout("rax") 72i64=>ret,
-            in("rdi") i64::from(fd),in("rsi") i64::from(cmd),in("rdx") i64::from(arg),
-            lateout("rcx") _,lateout("r11") _,options(nostack));
-        #[cfg(target_arch = "aarch64")]
-        {
-            ret = crate::arch::syscall(
-                crate::arch::Word::word(72i64),
-                crate::arch::Word::word(i64::from(fd)),
-                crate::arch::Word::word(i64::from(cmd)),
-                crate::arch::Word::word(i64::from(arg)),
-                0,
-                0,
-                0,
-            ) as _;
-        }
-    }
-    if ret < 0 {
-        fail((-ret) as i32, -1)
-    } else {
-        ret as i32
-    }
+/// A stream, the state of its backend and its buffer in one allocation.
+#[repr(C)]
+struct Block<T> {
+    file: File,
+    state: T,
+    bytes: [MaybeUninit<u8>; BUFSIZ + UNGET],
 }
-
-fn terminal(fd: i32) -> bool {
-    let mut winsize = [0u16; 4];
-    let result: i64;
-    // Linux x86-64 TIOCGWINSZ; unlike public ioctl this leaves errno alone.
-    unsafe {
-        #[cfg(target_arch = "x86_64")]
-        asm!("syscall",inlateout("rax") 16i64=>result,
-        in("rdi") i64::from(fd),in("rsi") 0x5413i64,in("rdx") winsize.as_mut_ptr(),
-        lateout("rcx") _,lateout("r11") _,options(nostack));
-        #[cfg(target_arch = "aarch64")]
-        {
-            result = crate::arch::syscall(
-                crate::arch::Word::word(16i64),
-                crate::arch::Word::word(i64::from(fd)),
-                crate::arch::Word::word(0x5413i64),
-                crate::arch::Word::word(winsize.as_mut_ptr()),
-                0,
-                0,
-                0,
-            ) as _;
-        }
-    }
-    result == 0
-}
-fn resolve_stdout(f: &File, b: &mut Buffer) {
-    if b.stdout_probe {
-        b.line = terminal(f.descriptor());
-        b.stdout_probe = false;
-    }
-}
-
-fn allocate(fd: i32, access: u8) -> *mut c_void {
-    let size = core::mem::size_of::<File>();
-    let Some((tail, allocation)) = default_extent(size, fd) else {
+/// Allocate a stream with `extra` more bytes behind it. Null without memory.
+fn create<T>(
+    fd: i32,
+    flags: u32,
+    backend: &'static Backend,
+    state: T,
+    extra: usize,
+) -> *mut Block<T> {
+    let Some(size) = size_of::<Block<T>>().checked_add(extra) else {
         return fail(ENOMEM, ptr::null_mut());
     };
-    let p = unsafe { malloc(allocation) }.cast::<File>();
+    let p = unsafe { malloc(size) }.cast::<Block<T>>();
     if !p.is_null() {
-        let buffer = if tail == 0 {
-            Buffer::empty()
-        } else {
-            let data = unsafe { p.cast::<u8>().add(size) };
-            Buffer::default_buffer(data, access & WR != 0 && terminal(fd), false)
-        };
         unsafe {
-            p.write(File::with_buffer(fd, access, true, buffer));
+            let buf = (&raw mut (*p).bytes).cast::<u8>().add(UNGET);
+            (&raw mut (*p).state).write(state);
+            (&raw mut (*p).file).write(File::new(fd, flags, backend, buf, BUFSIZ));
+            (*p).file.cookie.set((&raw mut (*p).state).cast());
         }
     }
-    p.cast()
+    p
+}
+/// Flags of a stream that may do what `access` says.
+fn permissions(access: u8) -> u32 {
+    (if access & RD == 0 { F_NORD } else { 0 }) | (if access & WR == 0 { F_NOWR } else { 0 })
 }
 
 #[unsafe(export_name = "__fdopen")]
@@ -1467,36 +1076,27 @@ pub unsafe extern "C" fn fdopen(fd: i32, mode: *const u8) -> *mut c_void {
     let Some(m) = (unsafe { mode_scan(mode, Ghost::assume_new()) }) else {
         return fail(EINVAL, ptr::null_mut());
     };
-    if fd < 0 {
-        return fail(EBADF, ptr::null_mut());
+    let flags = permissions(m.access) | if m.append { F_APP } else { 0 };
+    let p = create(fd, flags, &DESCRIPTOR, (), 0);
+    if p.is_null() {
+        return ptr::null_mut();
     }
-    let f = allocate(fd, m.access);
-    if f.is_null() {
-        return f;
+    if m.cloexec {
+        fcntl(fd, F_SETFD, 1);
     }
-    let res = if m.append {
-        let flags = kernel_fcntl(fd, 3, 0);
-        if flags < 0 {
-            -1
-        } else if flags & O_APPEND != 0 {
-            0
-        } else {
-            kernel_fcntl(fd, 4, flags | O_APPEND)
+    if m.append {
+        let old = fcntl(fd, F_GETFL, 0) as i32;
+        if old & O_APPEND == 0 {
+            fcntl(fd, F_SETFL, old | O_APPEND);
         }
-    } else {
-        0
-    };
-    if res < 0 || (m.cloexec && kernel_fcntl(fd, 2, 1) < 0) {
-        let e = unsafe { *__errno_location() };
-        let (_, release) = cleanup_plan(false, true, false);
-        if release {
-            unsafe { free(f) };
-        }
-        return fail(e, ptr::null_mut());
     }
-    link(f.cast());
-    f
+    if m.access & WR != 0 && terminal(fd) {
+        unsafe { (*p).file.line_byte.set(NEWLINE) };
+    }
+    link(p.cast())
 }
+// The musl archive exposes a public weak alias and a hidden strong body.
+core::arch::global_asm!(".hidden __fdopen", ".weak fdopen", ".set fdopen, __fdopen");
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fopen(path: *const u8, mode: *const u8) -> *mut c_void {
@@ -1507,90 +1107,37 @@ pub unsafe extern "C" fn fopen(path: *const u8, mode: *const u8) -> *mut c_void 
     if fd < 0 {
         return ptr::null_mut();
     }
-    let f = allocate(fd, m.access);
-    let (release_fd, _) = cleanup_plan(true, !f.is_null(), true);
-    if release_fd {
-        let e = unsafe { *__errno_location() };
-        unsafe { close(fd) };
-        errno(e);
-    } else {
-        link(f.cast());
+    let f = unsafe { fdopen(fd, mode) };
+    if f.is_null() {
+        kernel(3, fd, 0, 0);
     }
     f
 }
 
-// The caller made this FILE unreachable by process-wide traversal or, for
-// permanent streams, holds its lock. This helper performs no FILE free.
-unsafe fn close_resources(f: &File) -> c_int {
-    let cookie = file_cookie(f);
-    let flushed = drain_output_boundary(f);
-    let _ = rewind_input(f);
-    let close_code = cookie.map_or(if flushed { 0 } else { -1 }, |c| c.close(flushed));
-    // fgetln spill storage belongs to FILE, not to the borrowed caller.
-    let (line, _) = unsafe { ptr::replace(f.line_storage.get(), (ptr::null_mut(), 0)) };
-    if !line.is_null() {
-        let e = unsafe { *__errno_location() };
-        unsafe {
-            free(line.cast());
-        }
-        errno(e);
-    }
-    let mem = f.memory.swap(ptr::null_mut(), Ordering::Relaxed);
-    if !mem.is_null() {
-        let e = unsafe { *__errno_location() };
-        let buffer = unsafe { ptr::replace(f.buffer.get(), Buffer::empty()) };
-        if buffer.owned {
-            unsafe { free(buffer.base.cast()) };
-        }
-        unsafe {
-            memstream::Memory::destroy(mem, false);
-        }
-        errno(e);
-        return close_code;
-    }
-    let fd = f.fd.swap(-1, Ordering::Relaxed);
-    let Some((fd, _)) = close_plan(fd, f.owned) else {
-        return fail(EBADF, -1);
-    };
-    let result = unsafe { close(fd) };
-    let e = unsafe { *__errno_location() };
-    let buffer = unsafe { ptr::replace(f.buffer.get(), Buffer::empty()) };
-    if buffer.owned {
-        unsafe { free(buffer.base.cast()) }
-    }
-    errno(e);
-    if flushed { result } else { -1 }
-}
-
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fclose(p: *mut c_void) -> c_int {
-    let Some(f) = (unsafe { file(p) }) else {
-        return fail(EBADF, -1);
-    };
-    // Preserve popen's previous descriptor-inheritance synchronization.
-    // pclose already holds this lock until the descriptor is closed.
-    let (owned, pipe, file_lock) = close_route(f.owned, f.pipe_pid.load(Ordering::Relaxed) > 0);
-    let _pipe_registry = pipe.then(|| REGISTRY.hold());
-    if owned {
-        // This waits for a current registry traversal, and once detached no
-        // later fflush(NULL) can observe the FILE or its borrowed buffer.
-        unlink(p.cast());
-    }
+    let f = unsafe { file(p) };
     let result = {
-        let _file = file_lock.then(|| f.lock.hold());
-        unsafe { close_resources(f) }
+        // popen must not close a descriptor in its child that is already in
+        // use for something else.
+        let pipe = (f.pipe_pid.get() != 0).then(|| REGISTRY.hold());
+        let _guard = f.lock.hold();
+        let result = flush(f) | (f.backend.get().close)(f);
+        if pipe.is_some() {
+            f.pipe_pid.set(0);
+        }
+        result
     };
-    if owned {
-        // The guard borrowing the embedded lock was dropped above.
-        let e = unsafe { *__errno_location() };
-        unsafe { free(p) };
-        errno(e);
+    if !f.has(F_PERM) {
+        // After this no traversal of the open streams can meet the stream.
+        unlink(f);
+        unsafe {
+            free(f.line.get().cast());
+            free(p);
+        }
     }
     result
 }
-
-// The musl x86-64 archive exposes a public weak alias and hidden strong body.
-core::arch::global_asm!(".hidden __fdopen", ".weak fdopen", ".set fdopen, __fdopen");
 
 #[unsafe(no_mangle)]
 #[inline(never)]
@@ -1598,110 +1145,63 @@ unsafe extern "C" fn __fseeko_unlocked(stream: *const c_void, off: i64, whence: 
     if !seek_origin(whence) {
         return fail(EINVAL, -1);
     }
-    let Some(f) = (unsafe { file(stream) }) else {
-        return fail(EBADF, -1);
+    let f = unsafe { file(stream) };
+    let Some(off) = relative(off, if whence == 1 { f.unread() as u64 } else { 0 }) else {
+        return fail(EINVAL, -1);
     };
-    if !drain_output(f) {
+    if f.pending() != 0 {
+        f.write_pending();
+        if f.wpos.get().is_null() {
+            return -1;
+        }
+    }
+    f.stop_writing();
+    if f.seek(off, whence) < 0 {
         return -1;
     }
-    let b = unsafe { &mut *f.buffer.get() };
-    if b.direction == WR {
-        b.direction = 0;
-    }
-    let push = unsafe { &mut (*f.pushback.get()).1 };
-    let Some(total) = unread_total((b.read_end - b.read_at) as u64, *push as u64) else {
-        return fail(EOVERFLOW, -1);
-    };
-    let Some(off) = counter_position(off, if whence == 1 { total as usize } else { 0 }) else {
-        return fail(EOVERFLOW, -1);
-    };
-    if seek_backend(f, off, whence) < 0 {
-        return -1;
-    }
-    *push = 0;
-    b.read_at = 0;
-    b.read_end = 0;
-    b.direction = 0;
-    f.eof.store(false, Ordering::Relaxed);
+    f.stop_reading();
+    f.clear(F_EOF);
     0
 }
 #[unsafe(no_mangle)]
 #[inline(never)]
 unsafe extern "C" fn __fseeko(stream: *const c_void, off: i64, whence: i32) -> i32 {
-    let _guard = unsafe { stream_guard(stream) };
+    let _locked = unsafe { locked(stream) };
     unsafe { __fseeko_unlocked(stream, off, whence) }
 }
-
 // musl provides a distinct long entry point even when off_t is long.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fseek(stream: *const c_void, off: core::ffi::c_long, whence: i32) -> i32 {
     unsafe { __fseeko(stream, off, whence) }
 }
-
 #[unsafe(no_mangle)]
 #[inline(never)]
 unsafe extern "C" fn __ftello_unlocked(stream: *const c_void) -> i64 {
-    let Some(f) = (unsafe { file(stream) }) else {
-        return fail(EBADF, -1);
-    };
-    let fd = f.descriptor();
-    let b = unsafe { &*f.buffer.get() };
-    let pending = b.used;
-    let Some(total) = unread_total(
-        (b.read_end - b.read_at) as u64,
-        unsafe { (*f.pushback.get()).1 } as u64,
-    ) else {
-        return fail(EOVERFLOW, -1);
-    };
-    let flags = if pending == 0 || f.has_memory() {
-        0
-    } else {
-        kernel_fcntl(fd, 3, 0)
-    };
-    if flags < 0 {
-        return -1;
+    let f = unsafe { file(stream) };
+    let at = f.seek(0, tell_origin(f.pending(), f.has(F_APP)));
+    if at < 0 {
+        return at;
     }
-    let mem = f.memory.load(Ordering::Relaxed);
-    let offset = if let Some(c) = file_cookie(f) {
-        c.seek(0, 1)
-    } else if let Some(m) = unsafe { mem.as_ref() } {
-        m.tell()
-    } else {
-        unsafe { lseek(fd, 0, tell_origin(pending, flags & O_APPEND != 0)) }
-    };
-    if offset < 0 {
-        return -1;
-    }
-    logical_position(offset, pending as u64)
-        .and_then(|p| counter_position(p, total as usize))
+    logical_position(at, f.unread() as u64, f.pending() as u64)
         .unwrap_or_else(|| fail(EOVERFLOW, -1))
 }
 #[unsafe(no_mangle)]
 #[inline(never)]
 unsafe extern "C" fn __ftello(stream: *const c_void) -> i64 {
-    let _guard = unsafe { stream_guard(stream) };
+    let _locked = unsafe { locked(stream) };
     unsafe { __ftello_unlocked(stream) }
 }
-
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ftell(stream: *const c_void) -> core::ffi::c_long {
-    // Both types are i64 in the supported LP64 ABI, so the locked operation's
-    // result needs no narrowing or additional error translation.
+    // Both types are i64 in the supported LP64 ABI.
     unsafe { __ftello(stream) }
-}
-
-unsafe extern "C" fn __velc_raw_rewind(stream: *const c_void) {
-    unsafe {
-        fseek(stream, 0, 0);
-        clearerr(stream);
-    }
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rewind(stream: *const c_void) {
-    let _guard = unsafe { stream_guard(stream) };
-    unsafe { __velc_raw_rewind(stream) }
+    let (f, _guard) = unsafe { locked(stream) };
+    unsafe { __fseeko_unlocked(stream, 0, 0) };
+    f.clear(F_ERR);
 }
-
 core::arch::global_asm!(
     ".hidden __fseeko, __ftello, __fseeko_unlocked, __ftello_unlocked",
     ".weak fseeko",
@@ -1710,145 +1210,78 @@ core::arch::global_asm!(
     ".set ftello, __ftello",
 );
 
-fn duplicate_reopen(from: i32, to: i32, cloexec: bool) -> i32 {
-    let ret: i64;
-    unsafe {
-        #[cfg(target_arch = "x86_64")]
-        asm!("syscall",inlateout("rax") 292i64=>ret,
-            in("rdi") i64::from(from), in("rsi") i64::from(to),
-            in("rdx") if cloexec{0o2000000i64}else{0i64},
-            lateout("rcx") _,lateout("r11") _,options(nostack));
-        #[cfg(target_arch = "aarch64")]
-        {
-            ret = crate::arch::syscall(
-                crate::arch::Word::word(292i64),
-                crate::arch::Word::word(i64::from(from)),
-                crate::arch::Word::word(i64::from(to)),
-                crate::arch::Word::word(if cloexec { 0o2000000i64 } else { 0i64 }),
-                0,
-                0,
-                0,
-            ) as _;
+unsafe fn reopen(f: &File, path: *const u8, mode: *const u8) -> bool {
+    let flags = unsafe { __fmodeflags(mode) };
+    flush(f);
+    if path.is_null() {
+        if flags & O_CLOEXEC != 0 {
+            fcntl(f.fd.get(), F_SETFD, 1);
         }
-    }
-    if ret < 0 {
-        fail((-ret) as i32, -1)
-    } else {
-        ret as i32
-    }
-}
-
-unsafe fn reopen_failure(p: *mut c_void) -> *mut c_void {
-    let error = unsafe { *__errno_location() };
-    unsafe { fclose(p) };
-    fail(error, ptr::null_mut())
-}
-
-unsafe fn reopen_locked(f: &File, path: *const u8, mode: *const u8) -> bool {
-    let named = !path.is_null();
-    let Some(m) = (unsafe { mode_scan(mode, Ghost::assume_new()) }) else {
-        return fail(EINVAL, false);
-    };
-    // Preserve the existing fail-closed policy for an unsuccessful output
-    // flush. An input buffer that cannot be rewound on a pipe is discarded
-    // for NULL-name reset and for named replacement on an ordinary FD.
-    if !drain_output(f) {
-        return false;
-    }
-    if !rewind_input(f) {
-        let fd_backed = named && !f.has_memory() && f.descriptor() >= 0;
-        if !ignore_reopen_input_error(named, fd_backed, unsafe { *__errno_location() }) {
-            return false;
-        }
-        let b = unsafe { &mut *f.buffer.get() };
-        b.read_at = 0;
-        b.read_end = 0;
-        unsafe { (*f.pushback.get()).1 = 0 };
-    }
-    let fd = f.descriptor();
-    if fd < 0 {
-        return fail(EBADF, false);
-    }
-    if !named {
-        // F_SETFL changes mutable status flags only. On Linux it does not
-        // change descriptor access or truncate the already-open inode.
-        if (m.cloexec && kernel_fcntl(fd, 2, 1) < 0)
-            || kernel_fcntl(fd, 4, reopen_status(m.flags)) < 0
-        {
-            return false;
+        let r = fcntl(f.fd.get(), F_SETFL, reopen_status(flags));
+        if r < 0 {
+            return fail(-r as i32, false);
         }
     } else {
-        let next = unsafe { open(path.cast(), m.flags, 0o666i32) };
-        if next < 0 {
+        // The new stream lends its descriptor and its permissions.
+        let p = unsafe { fopen(path, mode) };
+        if p.is_null() {
             return false;
         }
-        if move_descriptor(fd, next) {
-            if duplicate_reopen(next, fd, m.cloexec) < 0 {
-                let e = unsafe { *__errno_location() };
-                unsafe { close(next) };
-                return fail(e, false);
+        let other = unsafe { file(p) };
+        if other.fd.get() == f.fd.get() {
+            other.fd.set(-1);
+        } else {
+            let r = loop {
+                let cloexec = i64::from(flags & O_CLOEXEC);
+                let r = kernel(292, other.fd.get(), i64::from(f.fd.get()), cloexec);
+                if r != -EBUSY {
+                    break r;
+                }
+            };
+            if r < 0 {
+                errno(-r as i32);
+                unsafe { fclose(p) };
+                return false;
             }
-            unsafe { close(next) };
         }
-        // A named replacement resets access and EOF/error, and changes
-        // stdout to the already configured regular writer.
-        unsafe { (*f.buffer.get()).stdout_probe = false };
-        f.access.store(m.access, Ordering::Relaxed);
-        f.eof.store(false, Ordering::Relaxed);
-        f.error.store(false, Ordering::Relaxed);
+        f.flags.set(f.flags.get() & F_PERM | other.flags.get());
+        f.backend.set(other.backend.get());
+        unsafe { fclose(p) };
     }
-    unsafe { (*f.buffer.get()).direction = 0 };
-    f.orientation.store(0, Ordering::Relaxed);
-    f.started.store(false, Ordering::Relaxed);
+    f.mode.set(0);
+    f.encoding.set(Encoding::Undecided);
     true
 }
-
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn freopen(
     path: *const u8,
     mode: *const u8,
     stream: *mut c_void,
 ) -> *mut c_void {
-    let Some(f) = (unsafe { file(stream) }) else {
-        return fail(EBADF, ptr::null_mut());
-    };
     let ok = {
-        let _guard = f.lock.hold();
-        unsafe { reopen_locked(f, path, mode) }
+        let (f, _guard) = unsafe { locked(stream) };
+        unsafe { reopen(f, path, mode) }
     };
     if ok {
-        stream
-    } else {
-        // Do not retain a FILE lock guard through fclose; its allocation
-        // can be freed, including for a descriptorless memory/cookie FILE.
-        unsafe { reopen_failure(stream) }
+        return stream;
     }
+    unsafe { fclose(stream) };
+    ptr::null_mut()
 }
 
-// On Linux x86-64 musl, fpos_t has a 16-byte object representation;
-// byte offsets 0..8 hold the logical signed 64-bit position. The second
-// word is not written. Only live fpos_t storage/bytes are passed across FFI.
-unsafe extern "C" fn __velc_raw_fgetpos(stream: *const c_void, pos: *mut i64) -> i32 {
-    let Some(saved) = save_position(unsafe { ftell(stream) }) else {
+// The position is the first 8 of the 16 bytes of fpos_t.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn fgetpos(stream: *const c_void, pos: *mut i64) -> i32 {
+    let at = unsafe { __ftello(stream) };
+    if at < 0 {
         return -1;
-    };
-    unsafe { pos.write(saved) };
+    }
+    unsafe { pos.write(at) };
     0
 }
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn fgetpos(stream: *const c_void, pos: *mut i64) -> i32 {
-    let _guard = unsafe { stream_guard(stream) };
-    unsafe { __velc_raw_fgetpos(stream, pos) }
-}
-
-unsafe extern "C" fn __velc_raw_fsetpos(stream: *const c_void, pos: *const i64) -> i32 {
-    let (offset, origin) = restore_position(unsafe { pos.read() });
-    unsafe { fseek(stream, offset, origin) }
-}
-#[unsafe(no_mangle)]
 pub unsafe extern "C" fn fsetpos(stream: *const c_void, pos: *const i64) -> i32 {
-    let _guard = unsafe { stream_guard(stream) };
-    unsafe { __velc_raw_fsetpos(stream, pos) }
+    unsafe { __fseeko(stream, pos.read(), 0) }
 }
 
 #[cfg(not(velc_stdio_aliases_musl126))]
@@ -1977,28 +1410,17 @@ core::arch::global_asm!(
     ".set fflush_unlocked, fflush",
 );
 
-pub(super) unsafe fn stream_guard<'a>(p: *const c_void) -> Option<Guard<'a>> {
-    unsafe { file(p) }.map(|f| f.lock.hold())
-}
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn flockfile(p: *const c_void) {
-    if let Some(f) = unsafe { file(p) } {
-        f.lock.manual();
-    }
+    unsafe { file(p) }.lock.manual();
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ftrylockfile(p: *const c_void) -> i32 {
-    if unsafe { file(p) }.is_some_and(|f| f.lock.try_manual()) {
-        0
-    } else {
-        1
-    }
+    c_int::from(unsafe { file(p) }.lock.try_manual()) - 1
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn funlockfile(p: *const c_void) {
-    if let Some(f) = unsafe { file(p) } {
-        f.lock.release();
-    }
+    unsafe { file(p) }.lock.release();
 }
 
 core::arch::global_asm!(
@@ -2014,45 +1436,27 @@ core::arch::global_asm!(
 #[unsafe(no_mangle)]
 unsafe extern "C" fn getw(stream: *const c_void) -> c_int {
     let mut value: c_int = 0;
-    let count = unsafe {
-        fread(
-            ptr::from_mut(&mut value).cast(),
-            core::mem::size_of::<c_int>(),
-            1,
-            stream,
-        )
-    };
-    super::io_verified::word_input(count, value)
+    if unsafe { fread((&raw mut value).cast(), size_of::<c_int>(), 1, stream) } != 0 {
+        value
+    } else {
+        -1
+    }
 }
-
 #[unsafe(no_mangle)]
 unsafe extern "C" fn putw(value: c_int, stream: *const c_void) -> c_int {
-    let count = unsafe {
-        fwrite(
-            ptr::from_ref(&value).cast(),
-            core::mem::size_of::<c_int>(),
-            1,
-            stream,
-        )
-    };
-    super::io_verified::word_output(count)
+    unsafe { fwrite((&raw const value).cast(), size_of::<c_int>(), 1, stream) as c_int - 1 }
 }
 
 core::arch::global_asm!(".protected __uflow, __overflow");
-
-// Native legacy calls are unlocked. __uflow requires an exhausted input
-// window; neither entry interprets a foreign FILE object layout.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __uflow(stream: *const c_void) -> c_int {
-    unsafe { __velc_raw_getc(stream) }
+    underflow(unsafe { file(stream) })
 }
-
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __overflow(stream: *const c_void, c: c_int) -> c_int {
-    unsafe { __velc_raw_putc(c, stream) }
+    overflow(unsafe { file(stream) }, c as u8)
 }
 
-// Static-only musl compatibility helper. Public stream opens retain mode_scan.
 /// # Safety
 /// The caller must supply a readable NUL-terminated C string.
 #[unsafe(no_mangle)]

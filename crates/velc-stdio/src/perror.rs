@@ -1,10 +1,8 @@
-//! perror is byte output even if stderr has frozen a wide encoding. Restore
-//! that exact encoded orientation under the ordinary FILE lock before returning.
+//! perror leaves the orientation and the encoding of stderr alone.
 use super::{__errno_location, __velc_raw_fputc, __velc_raw_fwrite, ERROR};
 use core::{
     ffi::{CStr, c_char, c_void},
     ptr,
-    sync::atomic::Ordering,
 };
 use vstd::prelude::*;
 unsafe extern "C" {
@@ -29,7 +27,7 @@ pub unsafe extern "C" fn perror(msg: *const c_char) {
         let reason = strerror(*__errno_location()).cast::<c_char>();
         let f = &ERROR;
         let _guard = f.lock.hold();
-        let old = f.orientation.swap(-1, Ordering::Relaxed);
+        let (mode, encoding) = (f.mode.get(), f.encoding.get());
         let raw = ptr::from_ref(f).cast::<c_void>();
         let mut i = first(!msg.is_null() && *msg != 0);
         loop {
@@ -43,6 +41,7 @@ pub unsafe extern "C" fn perror(msg: *const c_char) {
             let Some(n) = next(i) else { break };
             i = n;
         }
-        f.orientation.store(old, Ordering::Relaxed);
+        f.mode.set(mode);
+        f.encoding.set(encoding);
     }
 }

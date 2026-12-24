@@ -1,10 +1,12 @@
 use super::Lock;
-use super::{__errno_location, HEAD, REGISTRY, close, fail, fclose, fdopen, file, kernel_fcntl};
+use super::{
+    __errno_location, F_SETFD, REGISTRY, close, fail, fclose, fcntl, fdopen, file, streams,
+};
+use crate::output_bounds::mode_scan;
 use core::{
     ffi::{c_char, c_void},
     mem::MaybeUninit,
     ptr,
-    sync::atomic::Ordering,
 };
 use vstd::prelude::*;
 type Strings = *const *const c_char;
@@ -62,9 +64,6 @@ verus! {
 fn endpoints(reading:bool)->(r:(usize,i32))
  ensures r.0<=1,r.0 as int+r.1==1,r.0==if reading{0usize}else{1usize},
 {if reading{(0,1)}else{(1,0)}}
-fn mode_flags(bits:u8,byte:u8)->(r:u8)
- ensures r == bits | (if byte==b'e'{1u8}else if byte==b'+'{2u8}else{0u8})
-{bits | (if byte==b'e'{1}else if byte==b'+'{2}else{0})}
 fn previous_close(fd:i32,child:i32,parent:i32)->(r:bool)
  ensures r==(fd>=0&&fd!=child&&fd!=parent)
 {fd>=0&&fd!=child&&fd!=parent}
@@ -116,23 +115,6 @@ pub unsafe extern "C" fn popen(cmd: *const c_char, mode: *const u8) -> *mut c_vo
     if first != b'r' && first != b'w' {
         return fail(22, ptr::null_mut());
     }
-    let mut flags = 0;
-    let mut p_mode = mode;
-    loop {
-        p_mode = unsafe { p_mode.add(1) };
-        let byte = unsafe { p_mode.read() };
-        if byte == 0 {
-            break;
-        }
-        flags = mode_flags(flags, byte);
-    }
-    let cloexec = flags & 1 != 0;
-    // Match musl's implementation: only the initial direction, '+' and
-    // 'e' affect the live FILE; unrecognized trailing bytes are ignored.
-    let mut normalized = [first, 0, 0];
-    if flags & 2 != 0 {
-        normalized[1] = b'+';
-    }
     let (p, target) = endpoints(first == b'r');
     let mut descriptors = [-1; 2];
     if unsafe { pipe2(descriptors.as_mut_ptr(), 0o2000000) } != 0 {
@@ -144,7 +126,7 @@ pub unsafe extern "C" fn popen(cmd: *const c_char, mode: *const u8) -> *mut c_vo
         (descriptors[1], descriptors[0])
     };
     let _registry = REGISTRY.hold();
-    let f = unsafe { fdopen(parent, normalized.as_ptr()) };
+    let f = unsafe { fdopen(parent, mode) };
     if f.is_null() {
         preserve_close(parent);
         preserve_close(child);
@@ -157,17 +139,14 @@ pub unsafe extern "C" fn popen(cmd: *const c_char, mode: *const u8) -> *mut c_vo
         if init != 0 {
             return Err(init);
         }
-        let mut q = HEAD.load(Ordering::Relaxed);
-        while !q.is_null() {
-            let previous = unsafe { &*q };
-            let fd = previous.descriptor();
-            if previous.pipe_pid.load(Ordering::Relaxed) > 0 && previous_close(fd, child, parent) {
+        for previous in streams() {
+            let fd = previous.fd.get();
+            if previous.pipe_pid.get() > 0 && previous_close(fd, child, parent) {
                 let e = unsafe { posix_spawn_file_actions_addclose(a, fd) };
                 if e != 0 {
                     return Err(e);
                 }
             }
-            q = previous.next.load(Ordering::Relaxed);
         }
         if parent != target {
             let e = unsafe { posix_spawn_file_actions_addclose(a, parent) };
@@ -193,15 +172,10 @@ pub unsafe extern "C" fn popen(cmd: *const c_char, mode: *const u8) -> *mut c_vo
     preserve_close(child);
     match run {
         Ok(pid) => {
-            if !cloexec && kernel_fcntl(parent, 2, 0) < 0 {
-                let e = unsafe { *__errno_location() };
-                unsafe { fclose(f) };
-                wait(pid);
-                return fail(e, ptr::null_mut());
+            if !unsafe { mode_scan(mode, Ghost::assume_new()) }.is_some_and(|m| m.cloexec) {
+                fcntl(parent, F_SETFD, 0);
             }
-            if let Some(io) = unsafe { file(f) } {
-                io.pipe_pid.store(pid, Ordering::Relaxed);
-            }
+            unsafe { file(f) }.pipe_pid.set(pid);
             f
         }
         Err(e) => {
@@ -213,10 +187,7 @@ pub unsafe extern "C" fn popen(cmd: *const c_char, mode: *const u8) -> *mut c_vo
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn pclose(f: *mut c_void) -> i32 {
     let registry = REGISTRY.hold();
-    let Some(io) = (unsafe { file(f) }) else {
-        return fail(22, -1);
-    };
-    let pid = io.pipe_pid.load(Ordering::Relaxed);
+    let pid = unsafe { file(f) }.pipe_pid.get();
     if pid <= 0 {
         return fail(22, -1);
     }

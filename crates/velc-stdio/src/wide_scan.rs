@@ -6,7 +6,6 @@ const EOVERFLOW: i32 = 75;
 const ENOMEM: i32 = 12;
 const EINVAL: i32 = 22;
 const ENOTSUP: i32 = 95;
-const EBADF: i32 = 9;
 const WEOF: u32 = u32::MAX;
 unsafe extern "C" {
     fn malloc(n: usize) -> *mut c_void;
@@ -424,6 +423,8 @@ fn text(cur: &mut Cursor, spec: &Spec, dst: *mut u8) -> Result<bool, i32> {
 fn run(cur: &mut Cursor, mut f: Fmt, mut args: VaList, matches: &mut i32) -> Result<bool, i32> {
     let original = args;
     while f.at() != 0 {
+        // A directive after the end or an error tries to read again.
+        cur.pending = cur.pending.filter(|c| *c != WEOF);
         let ch = f.next();
         if space(ch) {
             cur.skip()?;
@@ -487,13 +488,8 @@ fn run(cur: &mut Cursor, mut f: Fmt, mut args: VaList, matches: &mut i32) -> Res
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn vfwscanf(f: *const c_void, fmt: *const i32, args: *const VaList) -> i32 {
-    if f.is_null() {
-        return fail(EBADF, -1);
-    }
-    let _guard = unsafe { crate::streams::stream_guard(f) };
-    if unsafe { fwide(f, 1) } <= 0 {
-        return fail(EINVAL, -1);
-    }
+    let _locked = unsafe { crate::streams::locked(f) };
+    unsafe { fwide(f, 1) };
     let mut matching = 0;
     let mut cursor = Cursor {
         f,
