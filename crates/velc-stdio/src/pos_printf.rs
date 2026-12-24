@@ -196,7 +196,7 @@ enum Value {
     Word(u64),
     Pointer(*const u8),
     Float(u64),
-    Extended(u64, u16),
+    Extended(super::Significand, u16),
 }
 
 pub(super) fn has_dollar(fmt: *const u8) -> bool {

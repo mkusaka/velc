@@ -1,7 +1,8 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
 use core::{
-    arch::asm,
     ffi::{c_char, c_void},
 };
 use vstd::prelude::*;
@@ -40,7 +41,7 @@ fn errno_word(r:usize)->(e:i32)
 fn invoke(op: Operation, at: Address, a: usize, b: usize, c: usize, d: usize, e: usize) -> isize {
     let mut r = number(op, at);
     unsafe {
-        asm!("syscall",inlateout("rax")r,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,in("r8")e,lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")r,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,in("r8")e,lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(r), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), crate::arch::Word::word(e), 0) as _; }
     }
     let err = errno_word(r);
     if err != 0 {
@@ -150,3 +151,7 @@ lister!(flistxattr, i32, Fd, int_word);
 remover!(removexattr, *const c_char, Follow, |p| p as usize);
 remover!(lremovexattr, *const c_char, NoFollow, |p| p as usize);
 remover!(fremovexattr, i32, Fd, int_word);
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

@@ -2,6 +2,11 @@
 //! The scalar C operation order is preserved, without FMA contraction.
 //! Source: musl v1.2.6 src/math/{hypot,hypotf}.c; see ../LICENSE-HYPOT-MIT.
 #![allow(clippy::manual_range_contains)]
+#[cfg(target_arch = "aarch64")]
+use super::fp::{
+    add32, add64, bits32, bits64, mul32, mul64, narrow, sqrt32, sqrt64 as root64, sub64, widen,
+};
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
 
@@ -119,6 +124,7 @@ fn factor32(s:i32)->(r:u32)
 }
 }
 
+#[cfg(target_arch = "x86_64")]
 macro_rules! binop {
     ($n:ident,$t:ty,$ins:literal) => {
         #[inline(always)]
@@ -131,11 +137,17 @@ macro_rules! binop {
         }
     };
 }
+#[cfg(target_arch = "x86_64")]
 binop!(add64, f64, "addsd");
+#[cfg(target_arch = "x86_64")]
 binop!(sub64, f64, "subsd");
+#[cfg(target_arch = "x86_64")]
 binop!(mul64, f64, "mulsd");
+#[cfg(target_arch = "x86_64")]
 binop!(add32, f32, "addss");
+#[cfg(target_arch = "x86_64")]
 binop!(mul32, f32, "mulss");
+#[cfg(target_arch = "x86_64")]
 macro_rules! root {
     ($n:ident,$t:ty,$ins:literal) => {
         #[inline(always)]
@@ -147,7 +159,9 @@ macro_rules! root {
         }
     };
 }
+#[cfg(target_arch = "x86_64")]
 root!(root64, f64, "sqrtsd");
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn norm_squares32(x: f32, y: f32) -> f32 {
     let out;
@@ -164,6 +178,16 @@ fn norm_squares32(x: f32, y: f32) -> f32 {
     out
 }
 
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+fn norm_squares32(x: f32, y: f32) -> f32 {
+    // Widen exactly, add as binary64, narrow in the active FPCR mode, then
+    // take the binary32 root.
+    let (x, y) = (widen(x), widen(y));
+    sqrt32(narrow(add64(mul64(y, y), mul64(x, x))))
+}
+
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn bits32(x: f32) -> u32 {
     let r;
@@ -173,6 +197,7 @@ fn bits32(x: f32) -> u32 {
     }
     r
 }
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn bits64(x: f64) -> u64 {
     let r;

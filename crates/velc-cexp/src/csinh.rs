@@ -1,12 +1,16 @@
 // Pinned musl FreeBSD-derived complex sine and hyperbolic sine formulas.
 use super::*;
+#[cfg(target_arch = "aarch64")]
+use crate::arch::fp::{add32 as a32, add64 as a64};
 unsafe extern "C" {
     fn sinh(x: f64) -> f64;
     fn sinhf(x: f32) -> f32;
     fn cosh(x: f64) -> f64;
     fn coshf(x: f32) -> f32;
 }
+#[cfg(target_arch = "x86_64")]
 op!(a64, f64, "addsd");
+#[cfg(target_arch = "x86_64")]
 op!(a32, f32, "addss");
 verus! {
 #[inline(always)]
@@ -100,7 +104,15 @@ macro_rules! hyper {
                         let n = $s(y, y);
                         let q = $m(x, x);
                         let d = $a(x, x);
-                        ($m(q, n), $m(n, d))
+                        // Two NaNs can meet here; each target keeps its reference operand.
+                        #[cfg(target_arch = "x86_64")]
+                        {
+                            ($m(q, n), $m(n, d))
+                        }
+                        #[cfg(target_arch = "aarch64")]
+                        {
+                            ($m(q, n), $m(d, n))
+                        }
                     }
                 }
             }
@@ -160,13 +172,13 @@ pub extern "C" fn csin(z: Pair) -> Pair {
         im: f64::from_bits(rotate_sign(im.to_bits(), 1 << 63)),
     }
 }
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "x86_64", unsafe(no_mangle))]
 pub extern "C" fn csinhf(z: f64) -> f64 {
     let w = z.to_bits();
     let (r, i) = hyper32(f32::from_bits(w as u32), f32::from_bits((w >> 32) as u32));
     f64::from_bits(r.to_bits() as u64 | ((i.to_bits() as u64) << 32))
 }
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "x86_64", unsafe(no_mangle))]
 pub extern "C" fn csinf(z: f64) -> f64 {
     let w = z.to_bits();
     let (i, r) = hyper32(
@@ -248,7 +260,19 @@ macro_rules! hypcos {
                         let n = $s(y, y);
                         let q = $m(x, x);
                         let d = $a(x, x);
-                        ($m(q, n), $m(d, n))
+                        // As in `hyper`, but only the binary32 AArch64 reference swaps.
+                        #[cfg(target_arch = "x86_64")]
+                        {
+                            ($m(q, n), $m(d, n))
+                        }
+                        #[cfg(target_arch = "aarch64")]
+                        {
+                            if size_of::<$ty>() == 4 {
+                                ($m(n, q), $m(d, n))
+                            } else {
+                                ($m(q, n), $m(d, n))
+                            }
+                        }
                     }
                 }
             }
@@ -308,13 +332,13 @@ pub extern "C" fn ccos(z: Pair) -> Pair {
         im: z.re,
     })
 }
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "x86_64", unsafe(no_mangle))]
 pub extern "C" fn ccoshf(z: f64) -> f64 {
     let w = z.to_bits();
     let (r, i) = hypcos32(f32::from_bits(w as u32), f32::from_bits((w >> 32) as u32));
     f64::from_bits(r.to_bits() as u64 | ((i.to_bits() as u64) << 32))
 }
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "x86_64", unsafe(no_mangle))]
 pub extern "C" fn ccosf(z: f64) -> f64 {
     let w = z.to_bits();
     ccoshf(f64::from_bits(

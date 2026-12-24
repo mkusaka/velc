@@ -1,5 +1,7 @@
 // Ordered native complex tangent kernels. See LICENSE-CTANH-BSD.
 use super::*;
+#[cfg(target_arch = "aarch64")]
+use crate::arch::fp::{add32, add64, div32, div64, zero32, zero64};
 unsafe extern "C" {
     fn tan(x: f64) -> f64;
     fn tanf(x: f32) -> f32;
@@ -8,9 +10,13 @@ unsafe extern "C" {
     fn sqrt(x: f64) -> f64;
     fn sqrtf(x: f32) -> f32;
 }
+#[cfg(target_arch = "x86_64")]
 op!(add64, f64, "addsd");
+#[cfg(target_arch = "x86_64")]
 op!(add32, f32, "addss");
+#[cfg(target_arch = "x86_64")]
 op!(div64, f64, "divsd");
+#[cfg(target_arch = "x86_64")]
 op!(div32, f32, "divss");
 verus! {
 fn tanh_route(x:u64,y:u64,inf:u64,limit:u64)->(r:u32)
@@ -26,6 +32,7 @@ pub(super) fn flipped(bits:u64,mask:u64)->(r:u64)
     r
 }
 }
+#[cfg(target_arch = "x86_64")]
 macro_rules! compare_zero {
     ($f:ident,$t:ty,$op:literal) => {
         #[inline(always)]
@@ -37,7 +44,9 @@ macro_rules! compare_zero {
         }
     };
 }
+#[cfg(target_arch = "x86_64")]
 compare_zero!(zero64, f64, "ucomisd");
+#[cfg(target_arch = "x86_64")]
 compare_zero!(zero32, f32, "ucomiss");
 macro_rules! native {
     ($f:ident,$t:ty,$u:ty,$m:ident,$sub:ident,$add:ident,$div:ident,$exp:ident,$sin:ident,$cos:ident,$tan:ident,$sinh:ident,$sqrt:ident,$zero:ident,$sign:expr,$inf:expr,$limit:expr,$width64:expr) => {
@@ -51,7 +60,11 @@ macro_rules! native {
             let one = bits((1.0 as $t).to_bits() as u64 | (xb & $sign));
             unsafe {
                 match tanh_route(xm, ym, $inf, $limit) {
+                    #[cfg(target_arch = "x86_64")]
                     0 => (x, if $zero(y) { y } else { $m(y, x) }),
+                    // The propagated NaN follows the AArch64 reference build.
+                    #[cfg(target_arch = "aarch64")]
+                    0 => (x, if $zero(y) { y } else { $m(x, y) }),
                     1 => {
                         let r = if ym == $inf {
                             y
@@ -141,13 +154,13 @@ pub extern "C" fn ctan(z: Pair) -> Pair {
         im: f64::from_bits(flipped(i.to_bits(), 1 << 63)),
     }
 }
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "x86_64", unsafe(no_mangle))]
 pub extern "C" fn ctanhf(z: f64) -> f64 {
     let z = z.to_bits();
     let (r, i) = tanh32(f32::from_bits(z as u32), f32::from_bits((z >> 32) as u32));
     f64::from_bits(r.to_bits() as u64 | ((i.to_bits() as u64) << 32))
 }
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "x86_64", unsafe(no_mangle))]
 pub extern "C" fn ctanf(z: f64) -> f64 {
     let z = z.to_bits();
     let (i, r) = tanh32(

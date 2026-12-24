@@ -4,6 +4,10 @@
 use vstd::prelude::*;
 verus! {
 pub const PAGE: usize = 4096;
+#[cfg(target_arch = "x86_64")]
+pub const MACHINE: u16 = 62;
+#[cfg(target_arch = "aarch64")]
+pub const MACHINE: u16 = 183;
 #[derive(Copy,Clone)]
 pub struct Span { pub lo:usize, pub hi:usize }
 
@@ -140,10 +144,39 @@ pub unsafe fn symbol(block:Span,p:usize)->(s:Sym)
         size:symbol_word64(block,p+16) as usize,
     }}
 }
+/// The checked relocation policy names operations by their x86_64 numbers.
+/// AArch64 records are translated once, where they are read; the symbol index
+/// is kept and an unlisted operation becomes one that every route rejects.
+#[cfg(target_arch = "aarch64")]
+pub fn logical_kind(info:usize)->(r:usize)
+    ensures
+        r as u64 / 4294967296u64 == info as u64 / 4294967296u64,
+        ({
+            let kind=info as u64 % 4294967296u64;
+            r as u64 % 4294967296u64==if kind==257 {1u64} else if kind==1024 {5u64}
+                else if kind==1025 {6u64} else if kind==1026 {7u64} else if kind==1027 {8u64}
+                else if kind==1028 {16u64} else if kind==1029 {17u64} else if kind==1030 {18u64}
+                else if kind==1031 {36u64} else {4294967295u64}
+        }),
+{
+    let whole=info as u64;
+    let kind=whole%4294967296u64;
+    let logical=match kind {
+        257=>1u64,1024=>5,1025=>6,1026=>7,1027=>8,1028=>16,1029=>17,1030=>18,1031=>36,
+        _=>4294967295u64,
+    };
+    (whole-kind+logical) as usize
+}
 #[verifier::external_body]
 pub unsafe fn rela(_block:Span,p:usize)->Rela
     requires _block.permits(p,24)
-{ unsafe {core::ptr::with_exposed_provenance::<Rela>(p).read_unaligned()} }
+{
+    #[allow(unused_mut)]
+    let mut row=unsafe {core::ptr::with_exposed_provenance::<Rela>(p).read_unaligned()};
+    #[cfg(target_arch = "aarch64")]
+    {row.info=logical_kind(row.info);}
+    row
+}
 #[verifier::external_body]
 pub unsafe fn number(_block:Span,p:usize)->u32
     requires _block.permits(p,4)
@@ -258,7 +291,7 @@ pub unsafe fn describe(base:usize,app:bool,plugin:bool)->(r:Option<Image>)
     if base<PAGE || base%PAGE!=0 || base>usize::MAX-64 {return None;}
     let h=unsafe {ehdr(base)};
     if h.ident & 0x00ff_ffff_ffff_ffff != 0x0001_0102_464c_457f ||
-       h.kind!=3 || h.machine!=62 || h.version!=1 || h.ehsize!=64 ||
+       h.kind!=3 || h.machine!=MACHINE || h.version!=1 || h.ehsize!=64 ||
        h.phoff!=64 || h.phentsize!=56 || h.phnum==0 || h.entry>usize::MAX-base {return None;}
     let count=h.phnum as usize;
     let table=Span::at(base,64,count*56);
@@ -362,7 +395,7 @@ pub unsafe fn vdso(base:usize)->(r:Option<Vdso>)
     if base<PAGE || base%PAGE!=0 || base>usize::MAX-64 {return None;}
     let h=unsafe {ehdr(base)};
     if h.ident & 0x00ff_ffff_ffff_ffff != 0x0001_0102_464c_457f ||
-       h.kind!=3 || h.machine!=62 || h.version!=1 || h.ehsize!=64 ||
+       h.kind!=3 || h.machine!=MACHINE || h.version!=1 || h.ehsize!=64 ||
        h.phoff!=64 || h.phentsize!=56 || h.phnum==0 {return None;}
     let table=Span::at(base,64,(h.phnum as usize)*56);
     if table.lo==0 {return None;}

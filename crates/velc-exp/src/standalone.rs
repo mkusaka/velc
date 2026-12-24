@@ -3,6 +3,9 @@
 // SPDX-License-Identifier: MIT
 //! Native Rust translation of musl v1.2.6's x86-64 binary64 exp.
 //! The native FP operation order is explicit; CPU FP behavior is trusted.
+#[cfg(target_arch = "aarch64")]
+use crate::arch::fp::{add64 as add, mul64 as mul, sub64 as sub};
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
 
@@ -132,6 +135,7 @@ const C3: f64 = f64::from_bits(0x3fc555555555543c);
 const C4: f64 = f64::from_bits(0x3fa55555cf172b91);
 const C5: f64 = f64::from_bits(0x3f81111167a4d017);
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn add(x: f64, y: f64) -> f64 {
     let out;
@@ -142,6 +146,7 @@ fn add(x: f64, y: f64) -> f64 {
     out
 }
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn sub(x: f64, y: f64) -> f64 {
     let out;
@@ -152,6 +157,7 @@ fn sub(x: f64, y: f64) -> f64 {
     out
 }
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn mul(x: f64, y: f64) -> f64 {
     let out;
@@ -323,3 +329,7 @@ pub extern "C" fn exp2(x: f64) -> f64 {
     let scale = f64::from_bits(bits);
     add(scale, mul(scale, correction))
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

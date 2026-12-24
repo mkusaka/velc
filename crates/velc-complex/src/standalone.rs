@@ -1,4 +1,5 @@
 #![no_std]
+#[cfg(target_arch = "x86_64")]
 use core::arch::global_asm;
 use vstd::prelude::*;
 #[repr(C)]
@@ -22,6 +23,7 @@ unsafe extern "C" {
     fn atan2f(y: f32, x: f32) -> f32;
 }
 verus! {
+#[cfg_attr(target_arch = "aarch64", allow(dead_code))]
 pub extern "C" fn project80(x:u64,xe:u16,y:u64,ye:u16)->(r:u16)
  ensures r == if xe&0x7fff==0x7fff && x==0x8000000000000000 ||
          ye&0x7fff==0x7fff && y==0x8000000000000000 { 1|(ye&0x8000) }else{0}
@@ -116,10 +118,12 @@ pub extern "C" fn cargf(a: C32) -> f32 {
 pub extern "C" fn carg(a: C64) -> f64 {
     unsafe { atan2(a.im, a.re) }
 }
+#[cfg(target_arch = "x86_64")]
 global_asm!(include_str!("complex80.S"),project=sym project80);
 
 verus! {
 #[inline(always)]
+#[cfg_attr(target_arch = "aarch64", allow(dead_code))]
 fn clog_pack(real_bits:u32,phase_bits:u32)->(r:u64)
  ensures r & 0xffff_ffff == real_bits, r >> 32 == phase_bits,
 {
@@ -149,6 +153,7 @@ pub extern "C" fn clog(z: C64) -> C64 {
     }
 }
 
+#[cfg(target_arch = "x86_64")]
 #[unsafe(no_mangle)]
 pub extern "C" fn clogf(z: C32) -> f64 {
     let norm = cabsf(z);
@@ -157,4 +162,16 @@ pub extern "C" fn clogf(z: C32) -> f64 {
     // SysV C32 complex result shares one SSE eightbyte. The f64 is an
     // opaque carrier, not a numerical conversion of the two lanes.
     f64::from_bits(clog_pack(re.to_bits(), phase.to_bits()))
+}
+
+#[cfg(target_arch = "aarch64")]
+#[unsafe(no_mangle)]
+pub extern "C" fn clogf(z: C32) -> C32 {
+    // AAPCS64 returns the two lanes separately, in s0 and s1.
+    let norm = cabsf(z);
+    let phase = cargf(z);
+    C32 {
+        re: unsafe { logf(norm) },
+        im: phase,
+    }
 }

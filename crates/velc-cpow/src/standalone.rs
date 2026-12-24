@@ -1,4 +1,10 @@
 #![no_std]
+#[cfg(target_arch = "aarch64")]
+use crate::arch::fp::{
+    add32 as a32, add64 as a64, mul32 as m32, mul64 as m64, quiet_gt32 as gt32, quiet_gt64 as gt64,
+    sub32 as s32, sub64 as s64, unordered32 as nan32, unordered64 as nan64,
+};
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
 #[repr(C)]
@@ -9,7 +15,9 @@ pub struct Pair {
 unsafe extern "C" {
     fn clog(z: Pair) -> Pair;
     fn cexp(z: Pair) -> Pair;
+    #[cfg(target_arch = "x86_64")]
     fn clogf(z: f64) -> f64;
+    #[cfg(target_arch = "x86_64")]
     fn cexpf(z: f64) -> f64;
 }
 verus! {
@@ -33,26 +41,38 @@ fn drop_nan(word:u64,sign:u64,inf:u64)->(r:u64)
     if kind(word,sign,inf)==2 {word&sign}else{word}
 }
 }
+#[cfg(target_arch = "x86_64")]
 macro_rules! ordered {
  ($n:ident,$t:ty,$i:literal) => {
  #[inline(always)]fn $n(mut a:$t,b:$t)->$t {unsafe{asm!(concat!($i," {a},{b}"),a=inout(xmm_reg)a,b=in(xmm_reg)b,options(nostack,nomem,preserves_flags));}a}
  };
 }
+#[cfg(target_arch = "x86_64")]
 ordered!(m64, f64, "mulsd");
+#[cfg(target_arch = "x86_64")]
 ordered!(s64, f64, "subsd");
+#[cfg(target_arch = "x86_64")]
 ordered!(a64, f64, "addsd");
+#[cfg(target_arch = "x86_64")]
 ordered!(m32, f32, "mulss");
+#[cfg(target_arch = "x86_64")]
 ordered!(s32, f32, "subss");
+#[cfg(target_arch = "x86_64")]
 ordered!(a32, f32, "addss");
+#[cfg(target_arch = "x86_64")]
 macro_rules! comparison {
  ($n:ident,$f:ty,$i:literal,$flag:literal)=> {
  #[inline(always)]fn $n(a:$f,b:$f)->bool {
    let o:u8;unsafe{asm!(concat!($i," {a},{b}"),concat!($flag," {o}"),a=in(xmm_reg)a,b=in(xmm_reg)b,o=lateout(reg_byte)o,options(nostack,nomem));}o!=0
  }};
 }
+#[cfg(target_arch = "x86_64")]
 comparison!(nan64, f64, "ucomisd", "setp");
+#[cfg(target_arch = "x86_64")]
 comparison!(nan32, f32, "ucomiss", "setp");
+#[cfg(target_arch = "x86_64")]
 comparison!(gt64, f64, "ucomisd", "seta");
+#[cfg(target_arch = "x86_64")]
 comparison!(gt32, f32, "ucomiss", "seta");
 
 macro_rules! rescue {
@@ -184,7 +204,7 @@ pub extern "C" fn cpow(z: Pair, w: Pair) -> Pair {
     };
     unsafe { cexp(Pair { re, im }) }
 }
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "x86_64", unsafe(no_mangle))]
 pub extern "C" fn cpowf(z: f64, w: f64) -> f64 {
     let p = unsafe { clogf(z) }.to_bits();
     let q = w.to_bits();
@@ -211,3 +231,52 @@ pub extern "C" fn cpowf(z: f64, w: f64) -> f64 {
         ))
     }
 }
+
+#[cfg(target_arch = "aarch64")]
+use packed::{cexpf, clogf};
+#[cfg(target_arch = "aarch64")]
+mod packed {
+    //! AAPCS64 passes `float _Complex` as two lanes in s0 and s1; the shared
+    //! kernel keeps the packed `f64` bit carrier of the SysV ABI.
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct Lanes {
+        re: f32,
+        im: f32,
+    }
+    #[inline(always)]
+    fn pack(z: Lanes) -> f64 {
+        f64::from_bits(u64::from(z.re.to_bits()) | (u64::from(z.im.to_bits()) << 32))
+    }
+    #[inline(always)]
+    fn unpack(z: f64) -> Lanes {
+        let w = z.to_bits();
+        Lanes {
+            re: f32::from_bits(w as u32),
+            im: f32::from_bits((w >> 32) as u32),
+        }
+    }
+    mod imported {
+        use super::Lanes;
+        unsafe extern "C" {
+            pub(super) fn clogf(z: Lanes) -> Lanes;
+            pub(super) fn cexpf(z: Lanes) -> Lanes;
+        }
+    }
+    #[inline(always)]
+    pub(super) unsafe fn clogf(z: f64) -> f64 {
+        pack(unsafe { imported::clogf(unpack(z)) })
+    }
+    #[inline(always)]
+    pub(super) unsafe fn cexpf(z: f64) -> f64 {
+        pack(unsafe { imported::cexpf(unpack(z)) })
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn cpowf(z: Lanes, w: Lanes) -> Lanes {
+        unpack(super::cpowf(pack(z), pack(w)))
+    }
+}
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

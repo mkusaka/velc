@@ -1,7 +1,8 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
 use core::{
-    arch::asm,
     mem::{MaybeUninit, align_of, offset_of, size_of},
     ptr,
     sync::atomic::{AtomicU32, Ordering::SeqCst},
@@ -121,9 +122,9 @@ fn fail(e: i32) -> i32 {
 fn futex(p: *mut u32, op: usize, value: u32, time: *const Timespec) -> i32 {
     let out;
     unsafe {
-        asm!("syscall",inlateout("rax")202usize=>out,in("rdi")p,in("rsi")op,
+        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")202usize=>out,in("rdi")p,in("rsi")op,
         in("rdx")value as usize,in("r10")time,in("r8")0usize,in("r9")u32::MAX as usize,
-        lateout("rcx")_,lateout("r11")_,options(nostack));
+        lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { out = crate::arch::syscall(crate::arch::Word::word(202usize), crate::arch::Word::word(p), crate::arch::Word::word(op), crate::arch::Word::word(value as usize), crate::arch::Word::word(time), crate::arch::Word::word(0usize), crate::arch::Word::word(u32::MAX as usize)) as _; }
     }
     error(out)
 }
@@ -264,3 +265,7 @@ pub unsafe extern "C" fn sem_timedwait(p: *mut Sem, time: *const Timespec) -> i3
 pub unsafe extern "C" fn sem_wait(p: *mut Sem) -> i32 {
     unsafe { sem_timedwait(p, ptr::null()) }
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

@@ -1,6 +1,12 @@
 #![no_std]
 // Copyright (c) 2007 David Schultz <das@FreeBSD.ORG>.
 // See LICENSE-BSD-2 and REFERENCE.sha256. Native Rust/SSE2 scalar operations.
+#[cfg(target_arch = "aarch64")]
+use crate::arch::fp::{
+    add64 as add, div32 as divf, div64 as div, ge32 as gef, ge64 as ge, mul64 as mul, narrow,
+    sub32 as subf, sub64 as sub, widen, zero32 as zerof, zero64 as zero,
+};
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
 
@@ -73,6 +79,7 @@ fn pack32(a:u32,b:u32)->(r:u64)
 }
 }
 
+#[cfg(target_arch = "x86_64")]
 macro_rules! arithmetic {
     ($name:ident,$float:ty,$op:literal) => {
         #[inline(always)]
@@ -88,13 +95,20 @@ macro_rules! arithmetic {
         }
     };
 }
+#[cfg(target_arch = "x86_64")]
 arithmetic!(add, f64, "addsd");
+#[cfg(target_arch = "x86_64")]
 arithmetic!(sub, f64, "subsd");
+#[cfg(target_arch = "x86_64")]
 arithmetic!(mul, f64, "mulsd");
+#[cfg(target_arch = "x86_64")]
 arithmetic!(div, f64, "divsd");
+#[cfg(target_arch = "x86_64")]
 arithmetic!(subf, f32, "subss");
+#[cfg(target_arch = "x86_64")]
 arithmetic!(divf, f32, "divss");
 
+#[cfg(target_arch = "x86_64")]
 macro_rules! equal_zero {
     ($name:ident,$float:ty,$op:literal) => {
         #[inline(always)]
@@ -114,9 +128,12 @@ macro_rules! equal_zero {
         }
     };
 }
+#[cfg(target_arch = "x86_64")]
 equal_zero!(zero, f64, "ucomisd");
+#[cfg(target_arch = "x86_64")]
 equal_zero!(zerof, f32, "ucomiss");
 
+#[cfg(target_arch = "x86_64")]
 macro_rules! ordered_ge {
     ($name:ident,$float:ty,$op:literal) => {
         #[inline(always)]
@@ -133,7 +150,9 @@ macro_rules! ordered_ge {
         }
     };
 }
+#[cfg(target_arch = "x86_64")]
 ordered_ge!(ge, f64, "comisd");
+#[cfg(target_arch = "x86_64")]
 ordered_ge!(gef, f32, "comiss");
 
 #[inline(always)]
@@ -153,6 +172,7 @@ fn copy32(a: f32, b: f32) -> f32 {
     f32::from_bits(sign32(a.to_bits(), b.to_bits()))
 }
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn widen(a: f32) -> f64 {
     let r;
@@ -162,6 +182,7 @@ fn widen(a: f32) -> f64 {
     }
     r
 }
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn narrow(a: f64) -> f32 {
     let r;
@@ -225,7 +246,7 @@ pub extern "C" fn csqrt(z: Pair64) -> Pair64 {
 
 // Two opaque binary32 lanes occupy one XMM eightbyte. The f64 transport
 // is only a bit carrier; there is no conversion of the combined value.
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "x86_64", unsafe(no_mangle))]
 pub extern "C" fn csqrtf(z: f64) -> f64 {
     let (a, b) = unpack32(z.to_bits());
     let (a, b) = (f32::from_bits(a), f32::from_bits(b));
@@ -258,3 +279,26 @@ pub extern "C" fn csqrtf(z: f64) -> f64 {
     };
     f64::from_bits(pack32(rr.to_bits(), imag.to_bits()))
 }
+
+#[cfg(target_arch = "aarch64")]
+mod packed {
+    //! AAPCS64 passes `float _Complex` as two lanes in s0 and s1.
+    #[repr(C)]
+    pub struct Lanes {
+        re: f32,
+        im: f32,
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn csqrtf(z: Lanes) -> Lanes {
+        let w = f64::from_bits(super::pack32(z.re.to_bits(), z.im.to_bits()));
+        let (re, im) = super::unpack32(super::csqrtf(w).to_bits());
+        Lanes {
+            re: f32::from_bits(re),
+            im: f32::from_bits(im),
+        }
+    }
+}
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

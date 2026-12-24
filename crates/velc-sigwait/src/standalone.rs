@@ -1,7 +1,8 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
 use core::{
-    arch::asm,
     mem::{MaybeUninit, align_of, offset_of, size_of},
     ptr::{addr_of, null},
 };
@@ -65,8 +66,8 @@ unsafe extern "C" {
 unsafe fn sys(num: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
     let ret;
     unsafe {
-        asm!("syscall", inlateout("rax") num=>ret, in("rdi") a,in("rsi") b,
-        in("rdx") c,in("r10") d,lateout("rcx") _,lateout("r11") _,options(nostack));
+        #[cfg(target_arch = "x86_64")] asm!("syscall", inlateout("rax") num=>ret, in("rdi") a,in("rsi") b,
+        in("rdx") c,in("r10") d,lateout("rcx") _,lateout("r11") _,options(nostack)); #[cfg(target_arch = "aarch64")] { ret = crate::arch::syscall(crate::arch::Word::word(num), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), 0, 0) as _; }
     }
     ret
 }
@@ -127,3 +128,7 @@ pub unsafe extern "C" fn sigsuspend(mask: *const SigSet) -> i32 {
     let raw = unsafe { sys(130, mask as usize, 8, 0, 0) };
     finish(raw, errno_code(raw))
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

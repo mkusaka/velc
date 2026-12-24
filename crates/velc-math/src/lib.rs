@@ -175,6 +175,14 @@ pub extern "C" fn __fpclassifyf(x: f32) -> i32 {
     classify32(x.to_bits())
 }
 
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/fp.rs"]
+mod fp;
+
+#[cfg(target_arch = "x86_64")]
+mod rounding;
+#[cfg(target_arch = "aarch64")]
+#[path = "rounding_aarch64.rs"]
 mod rounding;
 
 mod cbrt;
@@ -182,6 +190,10 @@ mod cbrt;
 mod decomp;
 mod inverse32;
 mod near;
+#[cfg(target_arch = "x86_64")]
+mod selection;
+#[cfg(target_arch = "aarch64")]
+#[path = "selection_aarch64.rs"]
 mod selection;
 
 mod hypot;
@@ -190,11 +202,17 @@ mod inverse;
 
 mod logbase;
 
-#[cfg(not(test))]
+// `nexttoward{,f}` take a binary128 argument and `nextafterl` returns one on
+// AArch64; those belong to the `long double` port.
+#[cfg(all(not(test), target_arch = "x86_64"))]
 mod toward;
 
-#[cfg(not(test))]
+#[cfg(all(not(test), target_arch = "x86_64"))]
 mod adjacent80;
 
+#[cfg(target_arch = "x86_64")]
 #[path = "fenv.rs"]
+mod fenv;
+#[cfg(target_arch = "aarch64")]
+#[path = "fenv_aarch64.rs"]
 mod fenv;

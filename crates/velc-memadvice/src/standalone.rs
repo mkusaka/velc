@@ -1,7 +1,9 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
 use core::{
-    arch::{asm, global_asm},
+    arch::global_asm,
     ffi::c_void,
 };
 use vstd::prelude::*;
@@ -52,8 +54,8 @@ fn policy(w:u64,posix:bool)->(r:(i32,i32))
 fn call(op: Op, start: usize, len: usize, x: u64, posix: bool) -> i32 {
     let mut r = number(op);
     unsafe {
-        asm!("syscall",inlateout("rax")r,in("rdi")start,in("rsi")len,in("rdx")x,
- lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")r,in("rdi")start,in("rsi")len,in("rdx")x,
+ lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(r), crate::arch::Word::word(start), crate::arch::Word::word(len), crate::arch::Word::word(x), 0, 0, 0) as _; }
     }
     let (v, e) = policy(r, posix);
     if e != 0 {
@@ -137,9 +139,9 @@ pub unsafe extern "C" fn remap_file_pages(
     // Keep the existing three-register call path unchanged for other APIs.
     let mut r = number(Op::RemapFile);
     unsafe {
-        asm!("syscall", inlateout("rax") r, in("rdi") addr as usize,
+        #[cfg(target_arch = "x86_64")] asm!("syscall", inlateout("rax") r, in("rdi") addr as usize,
              in("rsi") len, in("rdx") prot, in("r10") offset, in("r8") flags,
-             lateout("rcx") _, lateout("r11") _, options(nostack));
+             lateout("rcx") _, lateout("r11") _, options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(r), crate::arch::Word::word(addr as usize), crate::arch::Word::word(len), crate::arch::Word::word(prot), crate::arch::Word::word(offset), crate::arch::Word::word(flags), 0) as _; }
     }
     let (v, e) = policy(r, false);
     if e != 0 {
@@ -149,3 +151,7 @@ pub unsafe extern "C" fn remap_file_pages(
     }
     v
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

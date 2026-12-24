@@ -156,8 +156,8 @@ unsafe fn expand_mapping(p:*mut u8,e:Existing,len:usize,Tracked(orig):Tracked<&m
              r.2@.unwrap().size==old(orig).size && r.2@.unwrap().bytes==old(orig).bytes
 {
  let ret:usize;
- unsafe{core::arch::asm!("syscall",inlateout("rax")25usize=>ret,in("rdi")e.base,in("rsi")e.mapped,
-    in("rdx")len,in("r10")1usize,in("r8")0usize,lateout("rcx")_,lateout("r11")_,options(nostack));}
+ unsafe{#[cfg(target_arch = "x86_64")] core::arch::asm!("syscall",inlateout("rax")25usize=>ret,in("rdi")e.base,in("rsi")e.mapped,
+    in("rdx")len,in("r10")1usize,in("r8")0usize,lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { ret = crate::arch::syscall(crate::arch::Word::word(25usize), crate::arch::Word::word(e.base), crate::arch::Word::word(e.mapped), crate::arch::Word::word(len), crate::arch::Word::word(1usize), crate::arch::Word::word(0usize), 0) as _; }}
  if ret>=usize::MAX-4094{return (ptr::null_mut(),e,Tracked::assume_new());}
  let base=ptr::with_exposed_provenance_mut::<u8>(ret);
  let next=if base.addr()==e.base.addr(){p}else{unsafe{base.add(32)}};let h=unsafe{allocator::header(next.cast())};

@@ -1,5 +1,8 @@
 //! Native double asin/acos adapted from pinned musl v1.2.6.
 //! Copyright (C) 1993 Sun Microsystems, Inc.; preserve the Sun notice.
+#[cfg(target_arch = "aarch64")]
+use super::fp::{add64 as a, div64 as d, mul64 as m, sqrt64 as root, sub64 as s};
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
 
@@ -42,6 +45,7 @@ fn inv_head(i:u64)->(r:u64)
 }
 }
 
+#[cfg(target_arch = "x86_64")]
 macro_rules! fp {
     ($name:ident,$ins:literal) => {
         #[inline(always)]
@@ -54,10 +58,15 @@ macro_rules! fp {
         }
     };
 }
+#[cfg(target_arch = "x86_64")]
 fp!(a, "addsd");
+#[cfg(target_arch = "x86_64")]
 fp!(s, "subsd");
+#[cfg(target_arch = "x86_64")]
 fp!(m, "mulsd");
+#[cfg(target_arch = "x86_64")]
 fp!(d, "divsd");
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn root(mut z: f64) -> f64 {
     unsafe {

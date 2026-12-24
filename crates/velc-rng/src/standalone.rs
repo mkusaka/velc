@@ -189,9 +189,14 @@ fn project48(x: u64) -> f64 {
     let mut y = f64::from_bits(ieee48(x));
     // Exact subtraction by Sterbenz. Preserve the sign of exact zero in
     // FE_DOWNWARD: ordinary Rust float ops may erase fenv sensitivity.
+    #[cfg(target_arch = "x86_64")]
     unsafe {
         core::arch::asm!("subsd {y}, {unit}", y = inout(xmm_reg) y,
             unit = in(xmm_reg) 1.0f64, options(nomem, nostack, preserves_flags));
+    }
+    #[cfg(target_arch = "aarch64")]
+    {
+        y = arch::fp::sub64(y, 1.0);
     }
     y
 }
@@ -271,3 +276,7 @@ pub unsafe extern "C" fn srand48(seed: i64) {
 pub unsafe extern "C" fn lcong48(p: *const u16) {
     unsafe { (&raw mut STATE48).write(p.cast::<[u16; 7]>().read()) };
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

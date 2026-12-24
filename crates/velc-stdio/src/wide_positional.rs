@@ -26,7 +26,7 @@ enum Value {
     Int(i32),
     Word(u64),
     Double(u64),
-    Extended(u64, u16),
+    Extended(super::Significand, u16),
     Pointer(*const u8),
 }
 verus! {
@@ -171,7 +171,7 @@ impl<'a> Access<'a> {
             _ => Err(EINVAL),
         }
     }
-    pub(super) fn long_double_bits(&mut self, pos: u8) -> Result<(u64, u16), i32> {
+    pub(super) fn long_double_bits(&mut self, pos: u8) -> Result<(super::Significand, u16), i32> {
         match self.argument(pos)? {
             None => Ok(self.seq.long_double_bits()),
             Some(Value::Extended(sig, se)) => Ok((sig, se)),

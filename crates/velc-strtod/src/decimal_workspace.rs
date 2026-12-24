@@ -240,6 +240,7 @@ impl Power {
         q
     }
 }
+#[cfg(target_arch = "x86_64")]
 fn div_word(n: u128, divisor: core::num::NonZeroU64) -> u128 {
     let d = divisor.get();
     let high = (n >> 64) as u64;
@@ -253,6 +254,39 @@ fn div_word(n: u128, divisor: core::num::NonZeroU64) -> u128 {
             inout("rax")low,inout("rdx")r=>_,options(nomem,nostack));
     }
     (u128::from(q_hi) << 64) | u128::from(low)
+}
+/// AArch64 has no 128-by-64 division instruction. Schoolbook division in base
+/// 2^32 with a normalized divisor needs at most two corrections per digit.
+#[cfg(target_arch = "aarch64")]
+fn div_word(n: u128, divisor: core::num::NonZeroU64) -> u128 {
+    let d = divisor.get();
+    let high = (n >> 64) as u64;
+    let q_hi = high / d;
+    let rest = high % d;
+    if rest == 0 {
+        return (u128::from(q_hi) << 64) | u128::from(n as u64 / d);
+    }
+    let shift = d.leading_zeros();
+    let d = d << shift;
+    let (d1, d0) = (d >> 32, d & 0xffff_ffff);
+    let whole = ((u128::from(rest) << 64) | u128::from(n as u64)) << shift;
+    let step = |top: u64, digit: u64| {
+        let mut q = top / d1;
+        let mut r = top % d1;
+        while q >> 32 != 0 || q * d0 > ((r << 32) | digit) {
+            q -= 1;
+            r += d1;
+            if r >> 32 != 0 {
+                break;
+            }
+        }
+        let next = (top << 32).wrapping_add(digit).wrapping_sub(q.wrapping_mul(d));
+        (q, next)
+    };
+    let low = whole as u64;
+    let (q1, r1) = step((whole >> 64) as u64, low >> 32);
+    let (q0, _) = step(r1, low & 0xffff_ffff);
+    (u128::from(q_hi) << 64) | u128::from((q1 << 32) | q0)
 }
 
 pub(super) struct Source<'a, S: Units + ?Sized> {

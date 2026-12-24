@@ -4,6 +4,12 @@ use crate::lifecycle::{self as state, DirMeta, Position};
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 
+// O_CLOEXEC | O_DIRECTORY | O_LARGEFILE
+#[cfg(target_arch = "x86_64")]
+const OPEN_FLAGS: usize = 0x98000;
+#[cfg(target_arch = "aarch64")]
+const OPEN_FLAGS: usize = 0xa4000;
+
 unsafe extern "C" {
     fn calloc(items: usize, count: usize) -> *mut c_void;
     fn free(p: *mut c_void);
@@ -57,7 +63,7 @@ fn new_dir(fd: c_int) -> *mut Dir {
 /// belongs to the caller and must be closed exactly once.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn opendir(path: *const c_char) -> *mut Dir {
-    let fd = raw(257, AT_FDCWD, path as usize, 0x98000, 0);
+    let fd = raw(257, AT_FDCWD, path as usize, OPEN_FLAGS, 0);
     if checks::raw_errno(fd) != 0 {
         let _ = ret(fd);
         return ptr::null_mut();

@@ -720,6 +720,10 @@ fn open_zone(key: &[u8; PATH_CAP], n: usize, absolute: bool) -> Result<c_int, c_
     Err(2)
 }
 
+#[cfg(target_arch = "x86_64")]
+const STAT_MODE: usize = 24;
+#[cfg(target_arch = "aarch64")]
+const STAT_MODE: usize = 16;
 fn read_zone_file(
     key: &[u8; PATH_CAP],
     n: usize,
@@ -728,12 +732,13 @@ fn read_zone_file(
 ) -> Result<usize, c_int> {
     let fd = open_zone(key, n, absolute)?;
     let r = (|| {
-        // LP64 musl Linux x86_64 stat ABI: 144-byte aligned object, mode at +24.
+        // musl struct stat: at most 144 bytes, mode at +24 on x86_64 and +16
+        // on AArch64.
         let mut st = [0u64; 18];
         if unsafe { fstat(fd, st.as_mut_ptr()) } != 0 {
             return Err(unsafe { __errno_location().read() });
         }
-        if st[3] as u32 & 0xf000 != 0x8000 {
+        if st[STAT_MODE / 8] as u32 & 0xf000 != 0x8000 {
             return Err(22);
         }
         let mut used = 0;

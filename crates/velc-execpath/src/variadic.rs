@@ -1,13 +1,16 @@
 //! SysV x86-64 variadic argument vectors. For asynchronous callers, the
 //! uncommon large-vector path talks directly to the kernel, never malloc.
 use super::{__environ, __errno_location, Strings, execve, execvp, linux_errno, raw};
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
 use core::{
-    arch::{asm, global_asm},
+    arch::global_asm,
     ffi::c_char,
     ptr,
 };
 use vstd::prelude::*;
 
+#[cfg(target_arch = "x86_64")]
 global_asm!(
     r#"
 .section .text.velc_exec_list,"ax",@progbits
@@ -46,11 +49,59 @@ ret
 .hidden __velc_exec_list
 "#
 );
+#[cfg(target_arch = "aarch64")]
+global_asm!(
+    r#"
+.section .text.velc_exec_list,"ax",%progbits
+.global execl,execle,execlp
+.type execl,%function
+.type execle,%function
+.type execlp,%function
+execl:
+mov w9,#0
+b .Lvelc_exec_args
+.size execl,.-execl
+execle:
+mov w9,#1
+b .Lvelc_exec_args
+.size execle,.-execle
+execlp:
+mov w9,#2
+b .Lvelc_exec_args
+.size execlp,.-execlp
+.Lvelc_exec_args:
+.cfi_startproc
+stp x29,x30,[sp,#-64]!
+.cfi_adjust_cfa_offset 64
+.cfi_rel_offset x29,0
+.cfi_rel_offset x30,8
+mov x29,sp
+stp x2,x3,[sp,#16]
+stp x4,x5,[sp,#32]
+stp x6,x7,[sp,#48]
+add x2,sp,#16
+add x3,sp,#64
+mov w4,w9
+bl __velc_exec_list
+ldp x29,x30,[sp],#64
+.cfi_adjust_cfa_offset -64
+.cfi_restore x29
+.cfi_restore x30
+ret
+.cfi_endproc
+.hidden __velc_exec_list
+"#
+);
 
 verus! {
+#[cfg(target_arch = "x86_64")]
 pub(super) fn lane(n:usize)->(r:(bool,usize))
     ensures r.0==(n<4),r.0 ==> r.1==n && r.1<4,!r.0 ==> r.1 as int+4==n
 {if n<4 {(true,n)}else{(false,n-4)}}
+#[cfg(target_arch = "aarch64")]
+pub(super) fn lane(n:usize)->(r:(bool,usize))
+    ensures r.0==(n<6),r.0 ==> r.1==n && r.1<6,!r.0 ==> r.1 as int+6==n
+{if n<6 {(true,n)}else{(false,n-6)}}
 
 // Two additional entries are argv[0] and the terminating null. The kernel
 // already rejects more than MAX_ARG_STRINGS argument pointers.
@@ -65,9 +116,9 @@ pub(super) fn plan(extra:usize)->(r:Option<(usize,u64,bool)>)
 }
 // The C/assembly adapter gives the physical register/stack windows. The
 // production copy loop below checks the complete resulting argv image.
-fn assemble(first:*const i8,gp:&[*const i8],stk:&[*const i8],out:&mut [*const i8],null:*const i8)
+fn assemble(first:*const c_char,gp:&[*const c_char],stk:&[*const c_char],out:&mut [*const c_char],null:*const c_char)
     requires
-      gp.len()<=4, gp.len()+stk.len()+2==old(out).len(),
+      gp.len()<=6, gp.len()+stk.len()+2==old(out).len(),
     ensures
       final(out).len()==old(out).len(),final(out)@[0]==first,final(out)@[final(out).len()-1]==null,
       forall|j:int|0<=j<gp.len() ==> #[trigger] final(out)@[j+1]==gp@[j],
@@ -102,7 +153,7 @@ unsafe fn arg(reg: Strings, spill: Strings, n: usize) -> *const c_char {
 fn region(bytes: usize) -> usize {
     let r;
     unsafe {
-        asm!("syscall",inlateout("rax") 9usize=>r,in("rdi") 0usize,in("rsi") bytes,in("rdx") 3usize,in("r10") 0x22usize,in("r8") usize::MAX,in("r9") 0usize,lateout("rcx") _,lateout("r11") _, options(nostack));
+        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax") 9usize=>r,in("rdi") 0usize,in("rsi") bytes,in("rdx") 3usize,in("r10") 0x22usize,in("r8") usize::MAX,in("r9") 0usize,lateout("rcx") _,lateout("r11") _, options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(9usize), crate::arch::Word::word(0usize), crate::arch::Word::word(bytes), crate::arch::Word::word(3usize), crate::arch::Word::word(0x22usize), crate::arch::Word::word(usize::MAX), crate::arch::Word::word(0usize)) as _; }
     }
     r
 }
@@ -143,7 +194,10 @@ unsafe extern "C" fn __velc_exec_list(
     };
     // A fresh anonymous mapping is zero-initialized; local slots are
     // initialized nulls. No access outside the declared C source windows.
+    #[cfg(target_arch = "x86_64")]
     let g = n.min(4);
+    #[cfg(target_arch = "aarch64")]
+    let g = n.min(6);
     unsafe {
         assemble(
             first,

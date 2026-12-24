@@ -1,8 +1,13 @@
 #![no_std]
+// AArch64 has a correctly rounded fused instruction, so the double-rounding
+// repair is only compiled there, not reachable.
+#![cfg_attr(target_arch = "aarch64", allow(dead_code))]
 // Pinned scalar musl implementation derived from David Schultz's FreeBSD
 // fmaf (BSD-2-Clause); see accompanying notice and source hashes.
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
+#[cfg(target_arch = "x86_64")]
 unsafe extern "C" {
     fn fegetround() -> i32;
     fn fetestexcept(flags: i32) -> i32;
@@ -117,6 +122,7 @@ fn tweak(bits:u64,negative_error:bool)->(r:u64)
  r
 }
 }
+#[cfg(target_arch = "x86_64")]
 macro_rules! op {
     ($n:ident,$i:literal) => {
         #[inline(always)]
@@ -126,9 +132,13 @@ macro_rules! op {
         }
     };
 }
+#[cfg(target_arch = "x86_64")]
 op!(add, "addsd");
+#[cfg(target_arch = "x86_64")]
 op!(sub, "subsd");
+#[cfg(target_arch = "x86_64")]
 op!(mul, "mulsd");
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn wide(x: f32) -> f64 {
     let y;
@@ -137,6 +147,7 @@ fn wide(x: f32) -> f64 {
     }
     y
 }
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn narrow(x: f64) -> f32 {
     let y;
@@ -146,6 +157,7 @@ fn narrow(x: f64) -> f32 {
     y
 }
 
+#[cfg(target_arch = "x86_64")]
 #[unsafe(no_mangle)]
 pub extern "C" fn fmaf(x: f32, y: f32, z: f32) -> f32 {
     let (bx, by) = product_inputs(x.to_bits(), y.to_bits());
@@ -180,3 +192,13 @@ pub extern "C" fn fmaf(x: f32, y: f32, z: f32) -> f32 {
     }
     narrow(value)
 }
+
+#[cfg(target_arch = "aarch64")]
+#[unsafe(no_mangle)]
+pub extern "C" fn fmaf(x: f32, y: f32, z: f32) -> f32 {
+    crate::arch::fp::fma32(x, y, z)
+}
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

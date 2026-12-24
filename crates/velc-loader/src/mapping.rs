@@ -2,7 +2,7 @@
 //! files provided by a trusted caller are supported. No path search.
 //! The mapping step reserves a private inaccessible range *first*: any
 //! MAP_FIXED replacement stays within that reservation, never another VMA.
-use super::layout::{Header, PAGE, Program, Span, ehdr, phdr};
+use super::layout::{MACHINE, Header, PAGE, Program, Span, ehdr, phdr};
 use vstd::prelude::*;
 
 verus! {
@@ -79,11 +79,11 @@ impl Blueprint {
 }
 
 fn header_ok(h:&Header)->(r:bool)
-    ensures r ==> h.kind==3 && h.machine==62 && h.entry==0 && h.phoff==64 &&
+    ensures r ==> h.kind==3 && h.machine==MACHINE && h.entry==0 && h.phoff==64 &&
         h.phentsize==56 && 0<h.phnum<=256
 {
     h.ident & 0x00ff_ffff_ffff_ffff == 0x0001_0102_464c_457fu64 &&
-    h.kind==3 && h.machine==62 && h.version==1 && h.entry==0 &&
+    h.kind==3 && h.machine==MACHINE && h.version==1 && h.entry==0 &&
     h.ehsize==64 && h.phoff==64 && h.phentsize==56 && h.phnum>0 && h.phnum<=256
 }
 
@@ -158,6 +158,8 @@ unsafe fn zero_tail(_slot:Span,start:usize,length:usize)
     unsafe {core::ptr::write_bytes(core::ptr::with_exposed_provenance_mut::<u8>(start),0,length);}
 }
 
+// The loop needs slightly more than the default solver budget on AArch64.
+#[verifier::rlimit(40)]
 #[allow(clippy::collapsible_if,clippy::manual_is_multiple_of)]
 pub unsafe fn install(plan:&Blueprint,reserve:Span,fd:i32)->bool
     requires plan.valid()

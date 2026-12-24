@@ -1,7 +1,8 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
 use core::{
-    arch::asm,
     ffi::{c_char, c_void},
     sync::atomic::{AtomicU32, Ordering},
 };
@@ -81,9 +82,9 @@ fn acquire(mode: u32) -> (e:i32)
 fn raw(n: usize, a: usize, b: usize) -> usize {
     let result;
     unsafe {
-        asm!("syscall", inlateout("rax") n => result,
+        #[cfg(target_arch = "x86_64")] asm!("syscall", inlateout("rax") n => result,
              in("rdi") a, in("rsi") b, lateout("rcx") _, lateout("r11") _,
-             options(nostack));
+             options(nostack)); #[cfg(target_arch = "aarch64")] { result = crate::arch::syscall(crate::arch::Word::word(n), crate::arch::Word::word(a), crate::arch::Word::word(b), 0, 0, 0, 0) as _; }
     }
     result
 }
@@ -142,9 +143,9 @@ pub unsafe extern "C" fn chroot(path: *const c_char) -> i32 {
 fn read_res_ids(kind: ReadId, real_out: *mut u32, effective: *mut u32, saved: *mut u32) -> i32 {
     let call;
     unsafe {
-        asm!("syscall", inlateout("rax") read_number(kind) => call,
+        #[cfg(target_arch = "x86_64")] asm!("syscall", inlateout("rax") read_number(kind) => call,
              in("rdi") real_out.addr(), in("rsi") effective.addr(), in("rdx") saved.addr(),
-             lateout("rcx") _, lateout("r11") _, options(nostack));
+             lateout("rcx") _, lateout("r11") _, options(nostack)); #[cfg(target_arch = "aarch64")] { call = crate::arch::syscall(crate::arch::Word::word(read_number(kind)), crate::arch::Word::word(real_out.addr()), crate::arch::Word::word(effective.addr()), crate::arch::Word::word(saved.addr()), 0, 0, 0) as _; }
     }
     result(call)
 }
@@ -185,3 +186,7 @@ pub unsafe extern "C" fn capget(header: *mut c_void, data: *mut c_void) -> i32 {
         data.addr(),
     ))
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

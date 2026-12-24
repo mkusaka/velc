@@ -1,6 +1,8 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
-use core::arch::{asm, global_asm};
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
+use core::arch::global_asm;
 use core::ffi::c_char;
 use vstd::prelude::*;
 
@@ -25,12 +27,23 @@ unsafe extern "C" {
 // The integer-only SysV variadic register prefix and target are identical.
 // Unspecified extra registers for O_CREAT-clear are machine words only;
 // open_args discards them without interpreting them as pointers.
+#[cfg(target_arch = "x86_64")]
 global_asm!(
     ".text",
     ".globl mq_open",
     ".type mq_open,@function",
     "mq_open:",
     "jmp __velc_mq_open_impl",
+    ".size mq_open, .-mq_open",
+    ".hidden __velc_mq_open_impl",
+);
+#[cfg(target_arch = "aarch64")]
+global_asm!(
+    ".text",
+    ".globl mq_open",
+    ".type mq_open,%function",
+    "mq_open:",
+    "b __velc_mq_open_impl",
     ".size mq_open, .-mq_open",
     ".hidden __velc_mq_open_impl",
 );
@@ -79,8 +92,8 @@ fn call(op: Op, a: [u64; 5]) -> i64 {
     let [p0, p1, p2, p3, p4] = a;
     let mut r = number(op);
     unsafe {
-        asm!("syscall",inlateout("rax")r,in("rdi")p0,in("rsi")p1,in("rdx")p2,
-             in("r10")p3,in("r8")p4,lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")r,in("rdi")p0,in("rsi")p1,in("rdx")p2,
+             in("r10")p3,in("r8")p4,lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(r), crate::arch::Word::word(p0), crate::arch::Word::word(p1), crate::arch::Word::word(p2), crate::arch::Word::word(p3), crate::arch::Word::word(p4), 0) as _; }
     }
     let (val, e) = result(r, matches!(op, Op::Unlink));
     if e != 0 {
@@ -173,3 +186,7 @@ pub unsafe extern "C" fn mq_receive(
 ) -> isize {
     unsafe { mq_timedreceive(fd, msg, len, prio, core::ptr::null()) }
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

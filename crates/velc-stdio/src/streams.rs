@@ -29,6 +29,7 @@ mod perror;
 mod popen;
 #[path = "wide_streams.rs"]
 pub(super) mod wide_streams;
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::cell::UnsafeCell;
 use core::ffi::{c_int, c_void};
@@ -1314,9 +1315,9 @@ fn kernel_fcntl(fd: i32, cmd: i32, arg: i32) -> i32 {
     let ret: i64;
     // Linux x86-64 fcntl, limited to integer commands in fdopen.
     unsafe {
-        asm!("syscall",inlateout("rax") 72i64=>ret,
+        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax") 72i64=>ret,
             in("rdi") i64::from(fd),in("rsi") i64::from(cmd),in("rdx") i64::from(arg),
-            lateout("rcx") _,lateout("r11") _,options(nostack));
+            lateout("rcx") _,lateout("r11") _,options(nostack)); #[cfg(target_arch = "aarch64")] { ret = crate::arch::syscall(crate::arch::Word::word(72i64), crate::arch::Word::word(i64::from(fd)), crate::arch::Word::word(i64::from(cmd)), crate::arch::Word::word(i64::from(arg)), 0, 0, 0) as _; }
     }
     if ret < 0 {
         fail((-ret) as i32, -1)
@@ -1330,9 +1331,9 @@ fn terminal(fd: i32) -> bool {
     let result: i64;
     // Linux x86-64 TIOCGWINSZ; unlike public ioctl this leaves errno alone.
     unsafe {
-        asm!("syscall",inlateout("rax") 16i64=>result,
+        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax") 16i64=>result,
         in("rdi") i64::from(fd),in("rsi") 0x5413i64,in("rdx") winsize.as_mut_ptr(),
-        lateout("rcx") _,lateout("r11") _,options(nostack));
+        lateout("rcx") _,lateout("r11") _,options(nostack)); #[cfg(target_arch = "aarch64")] { result = crate::arch::syscall(crate::arch::Word::word(16i64), crate::arch::Word::word(i64::from(fd)), crate::arch::Word::word(0x5413i64), crate::arch::Word::word(winsize.as_mut_ptr()), 0, 0, 0) as _; }
     }
     result == 0
 }
@@ -1614,10 +1615,10 @@ core::arch::global_asm!(
 fn duplicate_reopen(from: i32, to: i32, cloexec: bool) -> i32 {
     let ret: i64;
     unsafe {
-        asm!("syscall",inlateout("rax") 292i64=>ret,
+        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax") 292i64=>ret,
             in("rdi") i64::from(from), in("rsi") i64::from(to),
             in("rdx") if cloexec{0o2000000i64}else{0i64},
-            lateout("rcx") _,lateout("r11") _,options(nostack));
+            lateout("rcx") _,lateout("r11") _,options(nostack)); #[cfg(target_arch = "aarch64")] { ret = crate::arch::syscall(crate::arch::Word::word(292i64), crate::arch::Word::word(i64::from(from)), crate::arch::Word::word(i64::from(to)), crate::arch::Word::word(if cloexec{0o2000000i64}else{0i64}), 0, 0, 0) as _; }
     }
     if ret < 0 {
         fail((-ret) as i32, -1)

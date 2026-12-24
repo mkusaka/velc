@@ -1,6 +1,9 @@
 #![allow(clippy::manual_range_contains)] // Directly stating proved intervals.
 #![no_std]
 //! Exact binary remainder with checked modular arithmetic.
+#[cfg(target_arch = "aarch64")]
+use crate::arch::fp::{div32, div64, mul32, mul64};
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
 verus! {
@@ -644,6 +647,11 @@ pub extern "C" fn fmod(x: f64, y: f64) -> f64 {
     if action == 0 {
         return f64::from_bits(r);
     }
+    #[cfg(target_arch = "aarch64")]
+    if action == 2 {
+        return mul64(0.0, x);
+    }
+    #[cfg(target_arch = "x86_64")]
     if action == 2 {
         let zero: f64 = 0.0;
         let out;
@@ -653,12 +661,19 @@ pub extern "C" fn fmod(x: f64, y: f64) -> f64 {
         }
         return out;
     }
+    #[cfg(target_arch = "x86_64")]
     let out;
+    #[cfg(target_arch = "x86_64")]
     unsafe {
         asm!("mulsd {v}, {y}","movapd {o}, {v}","divsd {o}, {v}",
         v=inout(xmm_reg)x=>_,y=in(xmm_reg)y,o=out(xmm_reg)out,
         options(nomem,nostack,preserves_flags));
     }
+    #[cfg(target_arch = "aarch64")]
+    let out = {
+        let v = mul64(x, y);
+        div64(v, v)
+    };
     out
 }
 
@@ -668,6 +683,11 @@ pub extern "C" fn fmodf(x: f32, y: f32) -> f32 {
     if action == 0 {
         return f32::from_bits(r);
     }
+    #[cfg(target_arch = "aarch64")]
+    if action == 2 {
+        return mul32(0.0, x);
+    }
+    #[cfg(target_arch = "x86_64")]
     if action == 2 {
         let zero: f32 = 0.0;
         let out;
@@ -677,11 +697,22 @@ pub extern "C" fn fmodf(x: f32, y: f32) -> f32 {
         }
         return out;
     }
+    #[cfg(target_arch = "x86_64")]
     let out;
+    #[cfg(target_arch = "x86_64")]
     unsafe {
         asm!("mulss {v}, {y}","movapd {o}, {v}","divss {o}, {v}",
         v=inout(xmm_reg)x=>_,y=in(xmm_reg)y,o=out(xmm_reg)out,
         options(nomem,nostack,preserves_flags));
     }
+    #[cfg(target_arch = "aarch64")]
+    let out = {
+        let v = mul32(x, y);
+        div32(v, v)
+    };
     out
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

@@ -19,7 +19,7 @@ const _: () = assert!(core::mem::size_of::<State>() == 8);
 fn implicit(offset: usize) -> *mut State {
     let tp: *mut u8;
     unsafe {
-        core::arch::asm!("mov {}, fs:[0]",out(reg)tp,options(nostack,readonly,preserves_flags));
+        #[cfg(target_arch = "x86_64")] core::arch::asm!("mov {}, fs:[0]",out(reg)tp,options(nostack,readonly,preserves_flags)); #[cfg(target_arch = "aarch64")] { tp = crate::arch::thread_record(); }
         tp.add(offset).cast()
     }
 }

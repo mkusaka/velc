@@ -2,6 +2,12 @@
 // Copyright (c) 2017-2018, Arm Limited.
 // SPDX-License-Identifier: MIT
 //! Native Rust binary32 scalar exponential and logarithm.
+#[cfg(target_arch = "aarch64")]
+use crate::arch::fp::{
+    add32 as addf, add64 as add, bits32 as float_bits, div32 as divf, mul32 as mulf, mul64 as mul,
+    narrow, sub32 as subf, sub64 as sub, widen,
+};
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 mod powf;
 use vstd::prelude::*;
@@ -64,6 +70,7 @@ const L0: f64 = f64::from_bits(0xbfd00ea348b88334);
 const L1: f64 = f64::from_bits(0x3fd5575b0be00b6a);
 const L3: f64 = f64::from_bits(0xbfdffffef20a4123);
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn add(x: f64, y: f64) -> f64 {
     let out;
@@ -73,6 +80,7 @@ fn add(x: f64, y: f64) -> f64 {
     out
 }
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn sub(x: f64, y: f64) -> f64 {
     let out;
@@ -82,6 +90,7 @@ fn sub(x: f64, y: f64) -> f64 {
     out
 }
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn mul(x: f64, y: f64) -> f64 {
     let out;
@@ -91,6 +100,7 @@ fn mul(x: f64, y: f64) -> f64 {
     out
 }
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn addf(x: f32, y: f32) -> f32 {
     let out;
@@ -100,6 +110,7 @@ fn addf(x: f32, y: f32) -> f32 {
     out
 }
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn subf(x: f32, y: f32) -> f32 {
     let out;
@@ -109,6 +120,7 @@ fn subf(x: f32, y: f32) -> f32 {
     out
 }
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn mulf(x: f32, y: f32) -> f32 {
     let out;
@@ -118,6 +130,7 @@ fn mulf(x: f32, y: f32) -> f32 {
     out
 }
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn divf(x: f32, y: f32) -> f32 {
     let out;
@@ -127,6 +140,7 @@ fn divf(x: f32, y: f32) -> f32 {
     out
 }
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn widen(x: f32) -> f64 {
     let out;
@@ -136,6 +150,7 @@ fn widen(x: f32) -> f64 {
     out
 }
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn narrow(x: f64) -> f32 {
     let out;
@@ -147,6 +162,7 @@ fn narrow(x: f64) -> f32 {
 
 // Prevent LLVM from replacing integer zero classification with ucomiss,
 // which has different behavior when MXCSR treats denormals as zero.
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn float_bits(x: f32) -> u32 {
     let r;
@@ -258,3 +274,7 @@ pub extern "C" fn exp2f(x: f32) -> f32 {
     let y = add(mul(C2, r), 1.0);
     narrow(mul(add(mul(z, r2), y), scale))
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

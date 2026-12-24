@@ -1,7 +1,14 @@
 #![no_std]
+// The binary80 plans below only serve the x87 `long double` entry points.
+#![cfg_attr(target_arch = "aarch64", allow(dead_code))]
 //! Binary scaling and extended floating representation. Algorithms adapted
 //! from pinned musl v1.2.6 (see REFERENCES.sha256 and LICENSE).
-use core::arch::{asm, global_asm};
+#[cfg(target_arch = "aarch64")]
+use crate::arch::fp::{mul32 as multiply32, mul64 as multiply};
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
+#[cfg(target_arch = "x86_64")]
+use core::arch::global_asm;
 use vstd::prelude::*;
 verus! {
 fn narrow(n:i64)->(r:i32)
@@ -181,6 +188,7 @@ fn copy_sign80(x:u16,y:u16)->(r:u16)
 }
 
 }
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn multiply(mut x: f64, y: f64) -> f64 {
     unsafe {
@@ -204,24 +212,30 @@ pub extern "C" fn ldexp(x: f64, n: i32) -> f64 {
 pub extern "C" fn scalbln(x: f64, n: i64) -> f64 {
     scalbn(x, narrow(n))
 }
+#[cfg(target_arch = "x86_64")]
 #[unsafe(no_mangle)]
 extern "C" fn __velc_scale80_plan(n: i64) -> u64 {
     encode_scale80(n)
 }
+#[cfg(target_arch = "x86_64")]
 #[unsafe(no_mangle)]
 extern "C" fn __velc_classify80(sig: u64, word: u16) -> i32 {
     classify80(sig, word)
 }
+#[cfg(target_arch = "x86_64")]
 #[unsafe(no_mangle)]
 extern "C" fn __velc_sign80(word: u16) -> i32 {
     sign80(word)
 }
+#[cfg(target_arch = "x86_64")]
 #[unsafe(no_mangle)]
 extern "C" fn __velc_copy_sign80(x: u16, y: u16) -> u16 {
     copy_sign80(x, y)
 }
+#[cfg(target_arch = "x86_64")]
 global_asm!(include_str!("binary80.S"));
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn multiply32(mut x: f32, y: f32) -> f32 {
     unsafe {
@@ -297,6 +311,7 @@ pub extern "C" fn nanf(_tag: *const core::ffi::c_char) -> f32 {
     f32::from_bits(quiet32())
 }
 
+#[cfg(target_arch = "x86_64")]
 global_asm!(
     r#"
     .text
@@ -319,3 +334,7 @@ nanl:
     significand = const quiet80().0,
     sign_exponent = const quiet80().1,
 );
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

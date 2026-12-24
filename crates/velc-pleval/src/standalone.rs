@@ -3,11 +3,11 @@
 //! Candidate static-only owner, not wired into the runtime or GNU MO lookup.
 
 #[cfg(not(all(
-    target_arch = "x86_64",
+    any(target_arch = "x86_64", target_arch = "aarch64"),
     target_pointer_width = "64",
     target_os = "linux"
 )))]
-compile_error!("velc __pleval is defined here only for Linux x86_64 LP64");
+compile_error!("velc __pleval is defined here only for Linux x86_64 or AArch64 LP64");
 
 mod grammar;
 mod value;

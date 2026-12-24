@@ -1,6 +1,8 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
-use core::{arch::asm, ffi::c_void, ptr};
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
+use core::{ffi::c_void, ptr};
 use vstd::prelude::*;
 
 unsafe extern "C" {
@@ -69,9 +71,9 @@ fn publish(r: usize) -> i32 {
 fn syscall(n: usize, args: [usize; 6]) -> usize {
     let ret;
     unsafe {
-        asm!("syscall",inlateout("rax")n=>ret,in("rdi")args[0],in("rsi")args[1],
+        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")n=>ret,in("rdi")args[0],in("rsi")args[1],
         in("rdx")args[2],in("r10")args[3],in("r8")args[4],in("r9")args[5],
-        lateout("rcx")_,lateout("r11")_,options(nostack));
+        lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { ret = crate::arch::syscall(crate::arch::Word::word(n), crate::arch::Word::word(args[0]), crate::arch::Word::word(args[1]), crate::arch::Word::word(args[2]), crate::arch::Word::word(args[3]), crate::arch::Word::word(args[4]), crate::arch::Word::word(args[5])) as _; }
     }
     ret
 }
@@ -210,3 +212,7 @@ pub unsafe extern "C" fn signalfd(fd: i32, mask: *const c_void, flags: i32) -> i
     }
     publish(old)
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

@@ -62,11 +62,12 @@ const _: () = {
 fn diagnostic() -> *mut ErrorState {
     let tp: *mut u8;
     unsafe {
-        core::arch::asm!("mov {}, fs:[0]",out(reg)tp,options(nostack,readonly,preserves_flags));
+        #[cfg(target_arch = "x86_64")] core::arch::asm!("mov {}, fs:[0]",out(reg)tp,options(nostack,readonly,preserves_flags)); #[cfg(target_arch = "aarch64")] { tp = crate::arch::thread_record(); }
         tp.add(272).cast()
     }
 }
 
+#[cfg(target_arch = "x86_64")]
 core::arch::global_asm!(
     ".hidden __velc_dl_static",
     ".weak dlopen",
@@ -80,6 +81,23 @@ core::arch::global_asm!(
     "dlsym:",
     "mov rdx, [rsp]",
     "jmp __velc_dlsym",
+    ".size dlsym, .-dlsym",
+    ".popsection"
+);
+#[cfg(target_arch = "aarch64")]
+core::arch::global_asm!(
+    ".hidden __velc_dl_static",
+    ".weak dlopen",
+    ".set dlopen, __velc_dl_static",
+    ".hidden __velc_dl_register",
+    ".hidden __velc_dl_error",
+    ".hidden __velc_dlsym",
+    ".pushsection .text.dlsym,\"ax\",%progbits",
+    ".globl dlsym",
+    ".type dlsym,%function",
+    "dlsym:",
+    "mov x2, x30",
+    "b __velc_dlsym",
     ".size dlsym, .-dlsym",
     ".popsection"
 );
@@ -214,3 +232,7 @@ unsafe extern "C" fn __velc_dlsym(handle: usize, name: *const c_char, caller: us
     }
     0
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

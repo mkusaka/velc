@@ -1,7 +1,9 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
 use core::{
-    arch::{asm, global_asm},
+    arch::global_asm,
     ffi::c_char,
     mem::{MaybeUninit, size_of},
     ptr,
@@ -81,7 +83,7 @@ fn last_errno(errno:i32,seen:bool)->(e:i32)
 fn raw(n: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
     let out;
     unsafe {
-        asm!("syscall",inlateout("rax") n=>out,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax") n=>out,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { out = crate::arch::syscall(crate::arch::Word::word(n), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), 0, 0) as _; }
     }
     out
 }
@@ -232,3 +234,7 @@ pub unsafe extern "C" fn execvp(file: *const c_char, argv: Strings) -> i32 {
 }
 
 mod variadic;
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

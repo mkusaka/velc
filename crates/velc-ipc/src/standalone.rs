@@ -1,7 +1,9 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
 use core::{
-    arch::{asm, global_asm},
+    arch::global_asm,
     ffi::{c_char, c_void},
     mem::MaybeUninit,
     ptr,
@@ -17,7 +19,11 @@ unsafe extern "C" {
     fn stat(p: *const c_char, out: *mut Stat) -> i32;
     fn __errno_location() -> *mut i32;
 }
+#[cfg(target_arch = "x86_64")]
 global_asm!(".globl semctl",".type semctl,@function","semctl:","jmp {f}",
+ ".size semctl, .-semctl",f=sym semctl_native);
+#[cfg(target_arch = "aarch64")]
+global_asm!(".globl semctl",".type semctl,%function","semctl:","b {f}",
  ".size semctl, .-semctl",f=sym semctl_native);
 verus! {
 fn error(r:usize)->(e:i32)
@@ -57,8 +63,8 @@ fn key_bits(ino:u64,dev:u64,id:u32)->(r:u32)
 fn raw(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize) -> usize {
     let r;
     unsafe {
-        asm!("syscall",inlateout("rax")n=>r,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,in("r8")e,
-  lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")n=>r,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,in("r8")e,
+  lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(n), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), crate::arch::Word::word(e), 0) as _; }
     }
     r
 }
@@ -165,3 +171,7 @@ pub unsafe extern "C" fn ftok(p: *const c_char, id: i32) -> i32 {
     let st = unsafe { out.assume_init_ref() };
     key_bits(st.ino, st.dev, id as u32) as i32
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

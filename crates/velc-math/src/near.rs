@@ -1,4 +1,10 @@
 //! Native Sun scalar near-one logarithm and exponential-minus-one.
+#[cfg(target_arch = "aarch64")]
+use super::fp::{
+    add32, add64, bits32, bits64, div32, div64, mul32, mul64, narrow as tiny64, sub32, sub64,
+    to_i32_32 as trunc32, to_i32_64 as trunc64,
+};
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
 
@@ -125,6 +131,7 @@ fn scale32(k:i32)->(r:u32)
 }
 }
 
+#[cfg(target_arch = "x86_64")]
 macro_rules! op {
  ($n:ident,$t:ty,$i:literal)=>{#[inline(always)]fn $n(a:$t,b:$t)->$t{
     let r;
@@ -132,11 +139,16 @@ macro_rules! op {
     r
  }};
 }
+#[cfg(target_arch = "x86_64")]
 op!(add64, f64, "addsd");
+#[cfg(target_arch = "x86_64")]
 op!(sub64, f64, "subsd");
+#[cfg(target_arch = "x86_64")]
 op!(mul64, f64, "mulsd");
+#[cfg(target_arch = "x86_64")]
 op!(div64, f64, "divsd");
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn bits64(x: f64) -> u64 {
     let r;
@@ -145,6 +157,7 @@ fn bits64(x: f64) -> u64 {
     }
     r
 }
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn trunc64(x: f64) -> i32 {
     let r;
@@ -153,11 +166,16 @@ fn trunc64(x: f64) -> i32 {
     }
     r
 }
+#[cfg(target_arch = "x86_64")]
 op!(add32, f32, "addss");
+#[cfg(target_arch = "x86_64")]
 op!(sub32, f32, "subss");
+#[cfg(target_arch = "x86_64")]
 op!(mul32, f32, "mulss");
+#[cfg(target_arch = "x86_64")]
 op!(div32, f32, "divss");
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn bits32(x: f32) -> u32 {
     let r;
@@ -166,6 +184,7 @@ fn bits32(x: f32) -> u32 {
     }
     r
 }
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn trunc32(x: f32) -> i32 {
     let r;
@@ -175,6 +194,7 @@ fn trunc32(x: f32) -> i32 {
     r
 }
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn tiny64(x: f64) {
     unsafe {

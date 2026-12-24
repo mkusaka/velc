@@ -1,6 +1,10 @@
 #![no_std]
 //! Exact integer shift division with the pinned remainder/quotient ABI.
-use core::arch::{asm, global_asm};
+#[cfg(target_arch = "aarch64")]
+use crate::arch::fp;
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
+use core::arch::global_asm;
 use vstd::prelude::*;
 
 verus! {
@@ -234,6 +238,7 @@ fn split(x: u64, y: u64, p: u32, emax: u64) -> (u8, u64, u32) {
     )
 }
 
+#[cfg(target_arch = "x86_64")]
 macro_rules! wrap {
  ($t:ty,$u:ty,$p:expr,$max:expr,$mv:literal,$greg:literal,$greg1:literal,$mul:literal,$div:literal,$sub:literal,$add:literal,$cmp:literal,
   $remquo:ident,$remainder:ident,$inner:ident) => {
@@ -277,13 +282,72 @@ macro_rules! wrap {
  };
 }
 
+#[cfg(target_arch = "x86_64")]
 wrap!(
     f64, u64, 52, 2047, "movq", "{r0}", "{r1}", "mulsd", "divsd", "subsd", "addsd", "comisd",
     remquo, remainder, do64
 );
+#[cfg(target_arch = "x86_64")]
 wrap!(
     f32, u32, 23, 255, "movd", "{r0:e}", "{r1:e}", "mulss", "divss", "subss", "addss", "comiss",
     remquof, remainderf, do32
+);
+#[cfg(target_arch = "aarch64")]
+macro_rules! wrap {
+    ($t:ty, $u:ty, $p:expr, $max:expr, $mul:ident, $div:ident, $sub:ident, $add:ident,
+     $gt:ident, $eq:ident, $remquo:ident, $remainder:ident, $inner:ident) => {
+        #[inline(always)]
+        fn $inner(x: $t, y: $t) -> ($t, i32) {
+            let (xk, yk): ($u, $u) = (x.to_bits(), y.to_bits());
+            let (route, bits, q) = split(xk as u64, yk as u64, $p, $max);
+            let signed = (xk ^ yk) >> (<$u>::BITS - 1) != 0;
+            if route == 0 {
+                return (<$t>::from_bits(bits as $u), qsign(q, false, signed));
+            }
+            if route == 1 {
+                let z = fp::$mul(x, y);
+                return (fp::$div(z, z), 0);
+            }
+            let mut r = <$t>::from_bits(bits as $u);
+            let yy = <$t>::from_bits(yk & (<$u>::MAX >> 1));
+            let inc = if route == 2 {
+                true
+            } else if route == 3 {
+                let t = fp::$add(r, r);
+                fp::$gt(t, yy) || (fp::$eq(t, yy) && (q & 1) != 0)
+            } else {
+                false
+            };
+            if inc {
+                r = fp::$sub(r, yy);
+            }
+            (
+                if xk >> (<$u>::BITS - 1) != 0 { -r } else { r },
+                qsign(q, inc, signed),
+            )
+        }
+        /// # Safety
+        /// The caller must supply a pointer writable for one C int.
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn $remquo(x: $t, y: $t, q: *mut i32) -> $t {
+            unsafe { q.write_volatile(0) };
+            let (f, i) = $inner(x, y);
+            unsafe { q.write(i) };
+            f
+        }
+        #[unsafe(no_mangle)]
+        pub extern "C" fn $remainder(x: $t, y: $t) -> $t {
+            $inner(x, y).0
+        }
+    };
+}
+#[cfg(target_arch = "aarch64")]
+wrap!(
+    f64, u64, 52, 2047, mul64, div64, sub64, add64, gt64, eq64, remquo, remainder, do64
+);
+#[cfg(target_arch = "aarch64")]
+wrap!(
+    f32, u32, 23, 255, mul32, div32, sub32, add32, gt32, eq32, remquof, remainderf, do32
 );
 global_asm!(
     ".weak drem",
@@ -291,3 +355,7 @@ global_asm!(
     ".weak dremf",
     ".set dremf, remainderf"
 );
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

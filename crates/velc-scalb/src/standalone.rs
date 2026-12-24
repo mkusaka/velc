@@ -1,4 +1,7 @@
 #![no_std]
+#[cfg(target_arch = "aarch64")]
+use crate::arch::fp;
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
 unsafe extern "C" {
@@ -24,6 +27,7 @@ fn limit(f:u64,s:u64,max:u64)->(r:i32)
  if f&(s-1)>max {if f&s!=0 {-65000}else{65000}}else{0}
 }
 }
+#[cfg(target_arch = "x86_64")]
 macro_rules! make {
  ($b:ident,$t:ty,$w:ty,$rt:ident,$scale:ident,$inf:expr,$s:expr,$m:literal,$d:literal,$sub:literal,$cmp:literal,$cv:literal) => {
  #[unsafe(no_mangle)] pub extern "C" fn $b(x:$t,f:$t)->$t{
@@ -47,6 +51,7 @@ macro_rules! make {
  }
  };
 }
+#[cfg(target_arch = "x86_64")]
 make!(
     scalb,
     f64,
@@ -61,6 +66,7 @@ make!(
     "ucomisd",
     "cvttsd2si"
 );
+#[cfg(target_arch = "x86_64")]
 make!(
     scalbf,
     f32,
@@ -75,3 +81,64 @@ make!(
     "ucomiss",
     "cvttss2si"
 );
+
+#[cfg(target_arch = "aarch64")]
+macro_rules! make {
+    ($b:ident, $t:ty, $w:ty, $rt:ident, $scale:ident, $inf:expr, $s:expr,
+     $mul:ident, $div:ident, $sub:ident, $eq:ident, $int:ident) => {
+        #[unsafe(no_mangle)]
+        pub extern "C" fn $b(x: $t, f: $t) -> $t {
+            let xb = x.to_bits() as u64;
+            let fb = f.to_bits() as u64;
+            match route(xb, fb, $s, $inf) {
+                0 => fp::$mul(x, f),
+                1 => fp::$div(<$t>::from_bits((xb ^ $s) as $w), f),
+                _ => {
+                    if !fp::$eq(unsafe { $rt(f) }, f) {
+                        let z = fp::$sub(f, f);
+                        return fp::$div(z, z);
+                    }
+                    let mut n = limit(fb, $s, (65_000.0 as $t).to_bits() as u64);
+                    if n == 0 {
+                        n = fp::$int(f);
+                    }
+                    unsafe { $scale(x, n) }
+                }
+            }
+        }
+    };
+}
+#[cfg(target_arch = "aarch64")]
+make!(
+    scalb,
+    f64,
+    u64,
+    rint,
+    scalbn,
+    0x7ff0000000000000,
+    1u64 << 63,
+    mul64,
+    div64,
+    sub64,
+    eq64,
+    to_i32_64
+);
+#[cfg(target_arch = "aarch64")]
+make!(
+    scalbf,
+    f32,
+    u32,
+    rintf,
+    scalbnf,
+    0x7f800000,
+    1u64 << 31,
+    mul32,
+    div32,
+    sub32,
+    eq32,
+    to_i32_32
+);
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

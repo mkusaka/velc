@@ -181,6 +181,7 @@ fn main_ie_route(kind:u64,plt:bool,relative_prefix:bool,plugin:bool)->(r:bool)
 // Native x86-64 TLS variant II: the main module lies immediately below
 // the thread pointer, with the SAME offset padding as runtime init_tls.
 // Bounded and separately routed: never used for dlopen/DSO/provider IE.
+#[cfg(target_arch = "x86_64")]
 fn main_tls_distance(t:super::layout::Template)->(r:usize)
     requires 0<t.align<=2097152,0<t.memory<=536870912
     ensures t.memory<=r<t.memory as int+t.align,
@@ -193,6 +194,31 @@ fn main_tls_distance(t:super::layout::Template)->(r:usize)
     proof {vstd::arithmetic::div_mod::lemma_add_mod_noop(t.start as int,t.memory as int,t.align as int);}
     let pad=if residue==0 {0}else{t.align-residue};
     t.memory+pad
+}
+/// TLS variant I places the image above the thread pointer, at the least
+/// offset of at least 16 that is congruent to its address. It is the same
+/// value as the runtime's image_offset for the main module.
+#[cfg(target_arch = "aarch64")]
+fn main_tls_above(start:usize,align:usize)->(r:usize)
+    requires 0<align<=2097152,
+    ensures 16<=r<16+align,
+        r as int==16+(start as int-16)%(align as int),
+{
+    if align==0 {return 16;} // Explicit guard removes the divide-panic dependency.
+    let residue=start%align;
+    let gap=16%align;
+    let pad=if residue>=gap {residue-gap} else {align-gap+residue};
+    proof {
+        let a=align as int;
+        vstd::arithmetic::div_mod::lemma_sub_mod_noop(start as int,16int,a);
+        if residue>=gap {
+            vstd::arithmetic::div_mod::lemma_small_mod(pad as nat,align as nat);
+        } else {
+            vstd::arithmetic::div_mod::lemma_mod_add_multiples_vanish(residue as int-gap as int,a);
+            vstd::arithmetic::div_mod::lemma_small_mod(pad as nat,align as nat);
+        }
+    }
+    16+pad
 }
 
 #[allow(clippy::question_mark)]
@@ -212,11 +238,13 @@ fn main_tls_offset(value:usize,addend:usize,mem:usize)->(r:Option<usize>)
     if at<mem {Some(at)}else{None}
 }
 
+#[cfg(target_arch = "x86_64")]
 fn main_tpoff(offset:usize,distance:usize)->(r:usize)
     requires offset<distance
     ensures r as int+distance as int==offset as int+usize::MAX as int+1
 {usize::MAX-(distance-offset)+1}
 
+#[cfg(target_arch = "x86_64")]
 #[allow(clippy::question_mark)]
 unsafe fn main_tls_value(app:&Module,r:&Rela)->(v:Option<usize>)
     requires app.tables_valid()
@@ -236,6 +264,26 @@ unsafe fn main_tls_value(app:&Module,r:&Rela)->(v:Option<usize>)
     let Some(offset)=main_tls_offset(s.value,r.addend,t.memory) else {return None;};
     let distance=main_tls_distance(t);
     Some(main_tpoff(offset,distance))
+}
+#[cfg(target_arch = "aarch64")]
+#[allow(clippy::question_mark)]
+unsafe fn main_tls_value(app:&Module,r:&Rela)->(v:Option<usize>)
+    requires app.tables_valid()
+    ensures v.is_some() ==> {
+        let t=app.image.tls;
+        &&& (r.info as u64)%4294967296u64==18
+        &&& t.admissible(app.image.locked)
+        &&& 16<=v.unwrap()<539000000
+    }
+{
+    let op=(r.info as u64)%4294967296u64;
+    let id=((r.info as u64)/4294967296u64) as usize;
+    let t=app.image.tls;
+    if op!=18 || id==0 || !t.validate(app.image.locked) {return None;}
+    let Some(s)=(unsafe {super::binding::fetch(app,id)}) else {return None;};
+    if !super::binding::tls_definition(&s,t.memory) {return None;}
+    let Some(offset)=main_tls_offset(s.value,r.addend,t.memory) else {return None;};
+    Some(main_tls_above(t.start,t.align)+offset)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -288,9 +336,9 @@ unsafe fn protect(_locked:Span,lo:usize,bytes:usize)->bool
         (_locked.lo as int) < lo as int+PAGE,lo as int+bytes==_locked.hi
 {
     let rc:isize;
-    unsafe {core::arch::asm!("syscall",inlateout("rax") 10usize=>rc,
+    unsafe {#[cfg(target_arch = "x86_64")] core::arch::asm!("syscall",inlateout("rax") 10usize=>rc,
             in("rdi") lo,in("rsi") bytes,in("rdx") 1usize,
-            lateout("rcx") _,lateout("r11") _,options(nostack));}
+            lateout("rcx") _,lateout("r11") _,options(nostack)); #[cfg(target_arch = "aarch64")] { rc = crate::arch::syscall(crate::arch::Word::word(10usize), crate::arch::Word::word(lo), crate::arch::Word::word(bytes), crate::arch::Word::word(1usize), 0, 0, 0) as _; }}
     rc==0
 }
 

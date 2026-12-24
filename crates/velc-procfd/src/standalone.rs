@@ -1,7 +1,8 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
 use core::{
-    arch::asm,
     ffi::{c_char, c_void},
     mem::MaybeUninit,
 };
@@ -108,8 +109,8 @@ pub unsafe extern "C" fn __procfdname(out: *mut c_char, fd: u32) {
 fn raw(n: usize, a: usize, b: usize, c: usize) -> usize {
     let out;
     unsafe {
-        asm!("syscall",inlateout("rax")n=>out,in("rdi")a,in("rsi")b,in("rdx")c,
- lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")n=>out,in("rdi")a,in("rsi")b,in("rdx")c,
+ lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { out = crate::arch::syscall(crate::arch::Word::word(n), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), 0, 0, 0) as _; }
     }
     out
 }
@@ -170,6 +171,7 @@ pub unsafe extern "C" fn ttyname_r(fd: i32, out: *mut c_char, cap: usize) -> i32
 
 // The saved return PC stays in a syscall-preserved register while the kernel
 // suspends the calling thread. The child may only exec or _exit per vfork.
+#[cfg(target_arch = "x86_64")]
 core::arch::global_asm!(
     ".text",
     ".global vfork",
@@ -188,7 +190,29 @@ core::arch::global_asm!(
     ".size vfork, .-vfork",
     ".hidden __velc_vfork_error",
 );
+// The return address stays in x30 throughout; the child never touches the
+// parent's frame. 0x4111 is CLONE_VM | CLONE_VFORK | SIGCHLD.
+#[cfg(target_arch = "aarch64")]
+core::arch::global_asm!(
+    ".text",
+    ".global vfork",
+    ".type vfork,%function",
+    "vfork:",
+    "mov x0, #0x4111",
+    "mov x1, #0",
+    "mov x8, #220",
+    "svc 0",
+    "cmn x0, #4095",
+    "b.hs __velc_vfork_error",
+    "ret",
+    ".size vfork, .-vfork",
+    ".hidden __velc_vfork_error",
+);
 #[unsafe(no_mangle)]
 pub extern "C" fn __velc_vfork_error(r: usize) -> i32 {
     ret(r)
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

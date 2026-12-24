@@ -12,3 +12,7 @@ mod wire;
 mod wire_comp;
 mod wire_names;
 mod wire_records;
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

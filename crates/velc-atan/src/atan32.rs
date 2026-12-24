@@ -1,5 +1,8 @@
 //! Native binary32 Sun scalar atan/atan2 port; no f64 or host-libm forwarding.
 //! See ATAN32-PROVENANCE and existing Sun/FreeBSD notices.
+#[cfg(target_arch = "aarch64")]
+use crate::arch::fp::{add32 as a, bits32 as bits, div32 as d, mul32 as m, sub32 as s};
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
 
@@ -67,6 +70,7 @@ fn flip(x:u32,q:u8)->(r:u32)
 
 }
 
+#[cfg(target_arch = "x86_64")]
 macro_rules! op {
     ($n:ident,$i:literal) => {
         #[inline(always)]
@@ -78,11 +82,16 @@ macro_rules! op {
         }
     }
 }
+#[cfg(target_arch = "x86_64")]
 op!(a, "addss");
+#[cfg(target_arch = "x86_64")]
 op!(s, "subss");
+#[cfg(target_arch = "x86_64")]
 op!(m, "mulss");
+#[cfg(target_arch = "x86_64")]
 op!(d, "divss");
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn bits(x: f32) -> u32 {
     let r;

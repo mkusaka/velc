@@ -1,6 +1,8 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
-use core::{arch::asm, ffi::c_void, ptr};
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
+use core::{ffi::c_void, ptr};
 use vstd::prelude::*;
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -54,7 +56,7 @@ fn raw_error(r:usize)->(e:i32)
 fn raw(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize) -> isize {
     let r;
     unsafe {
-        asm!("syscall",inlateout("rax")n=>r,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,in("r8")e,lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")n=>r,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,in("r8")e,lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(n), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), crate::arch::Word::word(e), 0) as _; }
     }
     let error = raw_error(r);
     if error == 0 { r as isize } else { errno(error) }
@@ -153,3 +155,7 @@ pub unsafe extern "C" fn recvmmsg(
         timeout as usize,
     ) as i32
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

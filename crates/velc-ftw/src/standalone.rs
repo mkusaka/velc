@@ -10,6 +10,11 @@ const POSIX: bool = cfg!(velc_posix_ftw);
 const D: i32 = 2;
 const DNR: i32 = 3;
 const DP: i32 = 6;
+#[cfg(target_arch = "x86_64")]
+const DIRECTORY: i32 = 65536;
+#[cfg(target_arch = "aarch64")]
+const DIRECTORY: i32 = 0x4000;
+#[cfg(target_arch = "x86_64")]
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct Stat {
@@ -22,6 +27,24 @@ struct Stat {
     pad: u32,
     remain: [u64; 13],
 }
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Stat {
+    dev: u64,
+    ino: u64,
+    mode: u32,
+    nlink: u32,
+    uid: u32,
+    gid: u32,
+    pad: u64,
+    remain: [u64; 11],
+}
+#[cfg(target_arch = "aarch64")]
+const _: () = assert!(
+    size_of::<Stat>() == 128 && align_of::<Stat>() == 8 && core::mem::offset_of!(Stat, mode) == 16
+);
+#[cfg(target_arch = "x86_64")]
 const _: () = assert!(
     size_of::<Stat>() == 144 && align_of::<Stat>() == 8 && core::mem::offset_of!(Stat, mode) == 24
 );
@@ -141,7 +164,10 @@ fn stat_init() -> Stat {
         uid: 0,
         gid: 0,
         pad: 0,
+        #[cfg(target_arch = "x86_64")]
         remain: [0; 13],
+        #[cfg(target_arch = "aarch64")]
+        remain: [0; 11],
     }
 }
 fn root_base(b: &[u8]) -> usize {
@@ -431,7 +457,7 @@ fn walk(raw: *const c_char, cb: Callback, n: i32, flags: i32) -> Result<i32, i32
     }
     let opt = options(flags);
     let saved = if POSIX && opt.cwd {
-        let f = unsafe { open(c".".as_ptr().cast(), 524288 | 65536 | 0x200000) };
+        let f = unsafe { open(c".".as_ptr().cast(), 524288 | DIRECTORY | 0x200000) };
         if f < 0 {
             return Err(err());
         }

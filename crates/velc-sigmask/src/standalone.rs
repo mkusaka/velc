@@ -1,6 +1,7 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
 
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::mem::{align_of, size_of};
 use vstd::prelude::*;
@@ -151,8 +152,8 @@ unsafe fn sys(num: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
     // SAFETY: Each wrapper supplies the syscall's calling contract and valid
     // buffer lengths. Syscalls may read or write memory; do not declare nomem.
     unsafe {
-        asm!("syscall", inlateout("rax") num => ret, in("rdi") a, in("rsi") b,
-             in("rdx") c, in("r10") d, lateout("rcx") _, lateout("r11") _, options(nostack));
+        #[cfg(target_arch = "x86_64")] asm!("syscall", inlateout("rax") num => ret, in("rdi") a, in("rsi") b,
+             in("rdx") c, in("r10") d, lateout("rcx") _, lateout("r11") _, options(nostack)); #[cfg(target_arch = "aarch64")] { ret = crate::arch::syscall(crate::arch::Word::word(num), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), 0, 0) as _; }
     }
     ret
 }
@@ -449,3 +450,7 @@ pub extern "C" fn killpg(pgrp: i32, sig: i32) -> i32 {
         None => posix_result(22),
     }
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

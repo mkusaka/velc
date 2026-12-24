@@ -1,5 +1,9 @@
 #![no_std]
-use core::arch::{asm, global_asm};
+#[cfg(target_arch = "aarch64")]
+use crate::arch::fp::{mul32, mul64, narrow as down, widen as up, zero32, zero64};
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
+use core::arch::global_asm;
 use vstd::prelude::*;
 unsafe extern "C" {
     fn exp2(x: f64) -> f64;
@@ -30,6 +34,7 @@ fn index32(w:u32)->(r:Option<usize>)
  Some(if w>>31==0 {7+m as usize}else{7-m as usize})
 }
 }
+#[cfg(target_arch = "x86_64")]
 macro_rules! native {
  ($mul:ident,$zero:ident,$t:ty,$mi:literal,$ci:literal) => {
  #[inline(always)] fn $mul(mut x:$t,y:$t)->$t{
@@ -42,8 +47,11 @@ macro_rules! native {
  }
  };
 }
+#[cfg(target_arch = "x86_64")]
 native!(mul64, zero64, f64, "mulsd", "ucomisd");
+#[cfg(target_arch = "x86_64")]
 native!(mul32, zero32, f32, "mulss", "ucomiss");
+#[cfg(target_arch = "x86_64")]
 fn up(x: f32) -> f64 {
     let y;
     unsafe {
@@ -51,6 +59,7 @@ fn up(x: f32) -> f64 {
     }
     y
 }
+#[cfg(target_arch = "x86_64")]
 fn down(x: f64) -> f32 {
     let y;
     unsafe {
@@ -105,6 +114,8 @@ global_asm!(
     ".set pow10f,exp10f"
 );
 
+// `exp10l` and `pow10l` are x87 code; AArch64 needs a binary128 version.
+#[cfg(target_arch = "x86_64")]
 verus! {
 extern "C" fn exp10l_slot(n:i32)->(r:i32)
     ensures 0<=r<=30, (-15<=n<=15 ==> r as int==n as int+15),
@@ -115,4 +126,9 @@ extern "C" fn exp10l_slot(n:i32)->(r:i32)
     }
 }
 }
+#[cfg(target_arch = "x86_64")]
 core::arch::global_asm!(include_str!("exp10l.S"),slot=sym exp10l_slot);
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

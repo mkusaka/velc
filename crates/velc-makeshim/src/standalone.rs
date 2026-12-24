@@ -1,6 +1,8 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
-use core::{arch::asm, ffi::c_char, ptr};
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
+use core::{ffi::c_char, ptr};
 use vstd::prelude::*;
 include!("signals.rs");
 unsafe extern "C" {
@@ -72,7 +74,7 @@ pub unsafe extern "C" fn getloadavg(out: *mut f64, n: i32) -> i32 {
     let mut info = [0u64; 14];
     let mut rc = 99i64;
     unsafe {
-        asm!("syscall",inlateout("rax")rc,in("rdi")info.as_mut_ptr(),lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")rc,in("rdi")info.as_mut_ptr(),lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { rc = crate::arch::syscall(crate::arch::Word::word(rc), crate::arch::Word::word(info.as_mut_ptr()), 0, 0, 0, 0, 0) as _; }
     }
     if rc != 0 {
         unsafe { __errno_location().write(-rc as i32) };
@@ -85,3 +87,7 @@ pub unsafe extern "C" fn getloadavg(out: *mut f64, n: i32) -> i32 {
     }
     r
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

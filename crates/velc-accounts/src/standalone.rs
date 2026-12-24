@@ -1,7 +1,8 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
 use core::{
-    arch::asm,
     ffi::{CStr, c_char, c_void},
     ptr, slice,
 };
@@ -145,8 +146,8 @@ fn set_errno(e: i32) {
 pub unsafe extern "C" fn getgroups(n: i32, out: *mut u32) -> i32 {
     let r;
     unsafe {
-        asm!("syscall",inlateout("rax")115usize=>r,in("rdi")n as usize,in("rsi")out,
- lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")115usize=>r,in("rdi")n as usize,in("rsi")out,
+ lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(115usize), crate::arch::Word::word(n as usize), crate::arch::Word::word(out), 0, 0, 0, 0) as _; }
     }
     let e = err(r);
     if e != 0 {
@@ -944,3 +945,7 @@ pub unsafe extern "C" fn getusershell() -> Ch {
 }
 mod caller_shadow;
 mod reference_empty;
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

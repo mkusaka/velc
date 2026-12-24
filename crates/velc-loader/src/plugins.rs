@@ -31,6 +31,12 @@ static mut COUNT: usize = 0;
 static mut FINISHED: usize = 0;
 static mut EXITING: bool = false;
 
+#[cfg(target_arch = "x86_64")]
+const NOFOLLOW: i32 = 0x20000;
+#[cfg(target_arch = "aarch64")]
+const NOFOLLOW: i32 = 0x8000;
+
+#[cfg(target_arch = "x86_64")]
 #[repr(C)]
 struct NativeStat {
     dev: u64,
@@ -44,13 +50,35 @@ struct NativeStat {
     size: i64,
     remaining: [i64; 11],
 }
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+struct NativeStat {
+    dev: u64,
+    ino: u64,
+    mode: u32,
+    links: u32,
+    uid: u32,
+    gid: u32,
+    rdev: u64,
+    unused: u64,
+    size: i64,
+    remaining: [i64; 9],
+}
 const _: () = {
     assert!(core::mem::size_of::<Map>() == 40);
     assert!(core::mem::offset_of!(Loaded, map) == 0);
-    assert!(core::mem::size_of::<NativeStat>() == 144);
+    assert!(core::mem::size_of::<NativeStat>() == STAT_BYTES);
     assert!(core::mem::offset_of!(NativeStat, size) == 48);
-    assert!(core::mem::offset_of!(NativeStat, mode) == 24);
+    assert!(core::mem::offset_of!(NativeStat, mode) == STAT_MODE);
 };
+#[cfg(target_arch = "x86_64")]
+const STAT_BYTES: usize = 144;
+#[cfg(target_arch = "aarch64")]
+const STAT_BYTES: usize = 128;
+#[cfg(target_arch = "x86_64")]
+const STAT_MODE: usize = 24;
+#[cfg(target_arch = "aarch64")]
+const STAT_MODE: usize = 16;
 unsafe extern "C" {
     fn open(path: *const c_char, flags: i32, ...) -> i32;
     fn close(fd: i32) -> i32;
@@ -480,7 +508,7 @@ enum Opened {
 unsafe fn acquire_path(file: &CStr, mode: i32, sibling: bool) -> Option<Opened> {
     // A dependent basename may not point through a symlink to an unrelated
     // object. Explicit caller-provided paths retain their existing behavior.
-    let fd = unsafe { open(file.as_ptr(), 0x80800 | if sibling { 0x20000 } else { 0 }) };
+    let fd = unsafe { open(file.as_ptr(), 0x80800 | if sibling { NOFOLLOW } else { 0 }) };
     if fd < 0 {
         return None;
     }
@@ -1360,14 +1388,14 @@ impl Drop for Guard {
 fn enter() -> Guard {
     let me: usize;
     unsafe {
-        core::arch::asm!("mov {},fs:[0]",out(reg)me,options(nostack,readonly,preserves_flags));
+        #[cfg(target_arch = "x86_64")] core::arch::asm!("mov {},fs:[0]",out(reg)me,options(nostack,readonly,preserves_flags)); #[cfg(target_arch = "aarch64")] { me = crate::arch::thread_record() as _; }
     }
     loop {
         match WRITER.compare_exchange(0, me, Ordering::Acquire, Ordering::Relaxed) {
             Ok(_) => return Guard(true),
             Err(owner) if owner == me => return Guard(false),
             Err(_) => unsafe {
-                core::arch::asm!("syscall",inlateout("rax")24usize=>_,lateout("rcx")_,lateout("r11")_,options(nostack));
+                #[cfg(target_arch = "x86_64")] core::arch::asm!("syscall",inlateout("rax")24usize=>_,lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { let _ = crate::arch::syscall(crate::arch::Word::word(24usize), 0, 0, 0, 0, 0, 0); }
             },
         }
     }

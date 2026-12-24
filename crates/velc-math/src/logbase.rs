@@ -3,7 +3,15 @@
 // Log10 algorithms: Copyright (C) 1993 Sun Microsystems, Inc., permissive Sun notice.
 // Both are adapted from pinned musl v1.2.6; see the two upstream notices.
 #[rustfmt::skip]
+// The split centres in T264 only serve the unfused x86_64 reduction.
+#[cfg_attr(target_arch = "aarch64", allow(dead_code))]
 mod table;
+#[cfg(target_arch = "aarch64")]
+use super::fp::{
+    add32 as af, add64 as a, bits32 as sk, bits64 as bk, div32 as df, div64 as d, fma64,
+    mul32 as mf, mul64 as m, narrow, sub32 as sf, sub64 as s, widen,
+};
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
 verus! {
@@ -99,6 +107,7 @@ fn reduce_ten32(i:u32)->(r:(i32,u32))
  ((t>>23) as i32-127,m+0x3f3504f3)
 }
 }
+#[cfg(target_arch = "x86_64")]
 macro_rules! fp {
  ($fun:ident,$ty:ty,$ins:literal)=>{
  #[inline(always)]
@@ -108,14 +117,23 @@ macro_rules! fp {
  }
  };
 }
+#[cfg(target_arch = "x86_64")]
 fp!(a, f64, "addsd");
+#[cfg(target_arch = "x86_64")]
 fp!(s, f64, "subsd");
+#[cfg(target_arch = "x86_64")]
 fp!(m, f64, "mulsd");
+#[cfg(target_arch = "x86_64")]
 fp!(d, f64, "divsd");
+#[cfg(target_arch = "x86_64")]
 fp!(af, f32, "addss");
+#[cfg(target_arch = "x86_64")]
 fp!(sf, f32, "subss");
+#[cfg(target_arch = "x86_64")]
 fp!(mf, f32, "mulss");
+#[cfg(target_arch = "x86_64")]
 fp!(df, f32, "divss");
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn bk(x: f64) -> u64 {
     let r;
@@ -124,6 +142,7 @@ fn bk(x: f64) -> u64 {
     }
     r
 }
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn sk(x: f32) -> u32 {
     let r;
@@ -148,6 +167,7 @@ fn q(x: f64) -> f64 {
 fn qf(x: f32) -> f32 {
     mf(x, x)
 }
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn narrow(x: f64) -> f32 {
     let r;
@@ -156,6 +176,7 @@ fn narrow(x: f64) -> f32 {
     }
     r
 }
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn widen(x: f32) -> f64 {
     let r;
@@ -163,6 +184,15 @@ fn widen(x: f32) -> f64 {
         asm!("cvtss2sd {r}, {x}",x=in(xmm_reg)x,r=lateout(xmm_reg)r,options(nomem,nostack,preserves_flags));
     }
     r
+}
+
+#[cfg(target_arch = "aarch64")]
+/// `r / ln 2` as a head and tail. The pinned source selects this fused form
+/// whenever the target has a fast FMA, which AArch64 always has.
+#[inline(always)]
+fn scaled(r: f64, ih: f64, il: f64) -> (f64, f64) {
+    let hi = m(r, ih);
+    (hi, a(m(r, il), fma64(r, ih, -hi)))
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
@@ -176,10 +206,16 @@ pub extern "C" fn log2(x: f64) -> f64 {
     if close2(i) {
         let c = |j| b(table::NEAR[j]);
         let r = s(x, 1.);
+        #[cfg(target_arch = "x86_64")]
         let rh = b(bk(r) & 0xffffffff00000000);
+        #[cfg(target_arch = "x86_64")]
         let rl = s(r, rh);
+        #[cfg(target_arch = "x86_64")]
         let hi = m(rh, ih);
+        #[cfg(target_arch = "x86_64")]
         let lo = a(m(rl, ih), m(r, il));
+        #[cfg(target_arch = "aarch64")]
+        let (hi, lo) = scaled(r, ih, il);
         let r2 = q(r);
         let r4 = q(r2);
         let p = m(r2, a(c(0), m(r, c(1))));
@@ -209,13 +245,25 @@ pub extern "C" fn log2(x: f64) -> f64 {
             b(*table::T64.get_unchecked(j + 1)),
         ]
     };
+    #[cfg(target_arch = "x86_64")]
     let ch = b(unsafe { *table::T264.get_unchecked(j) });
+    #[cfg(target_arch = "x86_64")]
     let cl = b(unsafe { *table::T264.get_unchecked(j + 1) });
+    #[cfg(target_arch = "x86_64")]
     let r = m(s(s(b(z), ch), cl), iv);
+    #[cfg(target_arch = "x86_64")]
     let rh = b(bk(r) & 0xffffffff00000000);
+    #[cfg(target_arch = "x86_64")]
     let rl = s(r, rh);
+    #[cfg(target_arch = "x86_64")]
     let t1 = m(rh, ih);
+    #[cfg(target_arch = "x86_64")]
     let t2 = a(m(rl, ih), m(r, il));
+    // The table's binary64 reciprocal suffices with one rounding.
+    #[cfg(target_arch = "aarch64")]
+    let r = fma64(b(z), iv, -1.);
+    #[cfg(target_arch = "aarch64")]
+    let (t1, t2) = scaled(r, ih, il);
     let t3 = a(k as f64, la);
     let hi = a(t3, t1);
     let lo = a(a(s(t3, hi), t1), t2);

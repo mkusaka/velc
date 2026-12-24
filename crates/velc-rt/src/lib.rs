@@ -21,9 +21,9 @@ fn syscall6(nr: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usiz
     // Linux syscall ABI: rcx and r11 are clobbered. No nomem/pure: the kernel
     // can access the supplied buffers and change externally observable state.
     unsafe {
-        asm!("syscall", inlateout("rax") nr => out, in("rdi") a, in("rsi") b,
+        #[cfg(target_arch = "x86_64")] asm!("syscall", inlateout("rax") nr => out, in("rdi") a, in("rsi") b,
              in("rdx") c, in("r10") d, in("r8") e, in("r9") f,
-             lateout("rcx") _, lateout("r11") _, options(nostack));
+             lateout("rcx") _, lateout("r11") _, options(nostack)); #[cfg(target_arch = "aarch64")] { out = crate::arch::syscall(crate::arch::Word::word(nr), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), crate::arch::Word::word(e), crate::arch::Word::word(f)) as _; }
     }
     out
 }
@@ -35,7 +35,7 @@ fn syscall3(nr: usize, a: usize, b: usize, c: usize) -> usize {
 fn errno_pointer() -> *mut c_int {
     let tc: *mut u8;
     unsafe {
-        asm!("mov {}, fs:[0]", out(reg) tc, options(nostack, readonly, preserves_flags));
+        #[cfg(target_arch = "x86_64")] asm!("mov {}, fs:[0]", out(reg) tc, options(nostack, readonly, preserves_flags)); #[cfg(target_arch = "aarch64")] { tc = crate::arch::thread_record(); }
     }
     tc.wrapping_add(checks::ERRNO_OFFSET).cast()
 }
@@ -241,7 +241,15 @@ static mut AUXV: *const usize = ptr::null();
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn __stack_chk_fail() -> ! {
     // Same termination class as musl crash on x86-64.
-    unsafe { asm!("hlt", "ud2", options(noreturn, nostack)) }
+    #[cfg(target_arch = "x86_64")]
+    unsafe {
+        asm!("hlt", "ud2", options(noreturn, nostack))
+    }
+    // musl stores to address zero here, so the process dies of SIGSEGV.
+    #[cfg(target_arch = "aarch64")]
+    unsafe {
+        asm!("strb wzr, [{z}]", "brk #1", z = in(reg) 0usize, options(noreturn, nostack))
+    }
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
@@ -328,7 +336,7 @@ core::arch::global_asm!(
 fn current_tp() -> *mut u8 {
     let tp: *mut u8;
     unsafe {
-        asm!("mov {}, fs:[0]",out(reg) tp,options(nostack,readonly,preserves_flags));
+        #[cfg(target_arch = "x86_64")] asm!("mov {}, fs:[0]",out(reg) tp,options(nostack,readonly,preserves_flags)); #[cfg(target_arch = "aarch64")] { tp = crate::arch::thread_record(); }
     }
     tp
 }
@@ -356,14 +364,31 @@ unsafe fn populate(template: &Template, initialize: bool) -> usize {
     if failed(map) || map == 0 {
         return 0;
     }
-    let Some(r) = checks::new_record(
+    #[cfg(target_arch = "aarch64")]
+    let created = crate::tls_above::place(
+        map,
+        template.envelope,
+        template.offset,
+        template.bytes,
+        template.align,
+    )
+    .map(|p| checks::Record {
+        tp: p.record,
+        image: p.image,
+        dtv: p.record + checks::DTV_OFFSET,
+        keys: p.record + checks::KEYS_OFFSET,
+        clear: p.record + checks::CLEARTID_OFFSET,
+    });
+    #[cfg(target_arch = "x86_64")]
+    let created = checks::new_record(
         map,
         template.envelope,
         template.offset,
         template.align,
         template.source,
         template.initialized,
-    ) else {
+    );
+    let Some(r) = created else {
         let _ = syscall3(11, map, template.envelope, 0);
         return 0;
     };
@@ -636,11 +661,28 @@ unsafe fn init_tls(
         image = ptr::with_exposed_provenance(source);
         filesz = ph.filesz;
         bytes = ph.memsz;
-        offset = plan.offset;
         align = plan.align;
+        #[cfg(target_arch = "x86_64")]
+        {
+            offset = plan.offset;
+        }
+        #[cfg(target_arch = "aarch64")]
+        {
+            let declared = if ph.align == 0 { 1 } else { ph.align };
+            let Some(above) = crate::tls_above::image_offset(source, declared) else {
+                _Exit(127)
+            };
+            offset = above;
+        }
         seen = true;
     }
-    let Some(total) = checks::tcb_envelope(offset, align) else {
+    #[cfg(target_arch = "x86_64")]
+    let used = offset;
+    #[cfg(target_arch = "aarch64")]
+    let Some(used) = crate::tls_above::span(offset, bytes) else {
+        _Exit(127)
+    };
+    let Some(total) = checks::tcb_envelope(used, align) else {
         _Exit(127)
     };
     let entropy = if random.is_null() {
@@ -674,8 +716,14 @@ unsafe fn init_tls(
         IMAGE_COUNT = num;
     }
     // ARCH_SET_FS. All code before this point is audited to avoid FS loads.
+    #[cfg(target_arch = "x86_64")]
     if syscall3(158, 0x1002, tp, 0) != 0 {
         _Exit(127);
+    }
+    #[cfg(target_arch = "aarch64")]
+    unsafe {
+        asm!("msr tpidr_el0, {}", in(reg) tp + crate::arch::RECORD_BYTES,
+             options(nostack, preserves_flags));
     }
     unsafe {
         reset_thread_after_fork_or_start();
@@ -718,13 +766,19 @@ core::arch::global_asm!(
     ".hidden __velc_init_optional",
     ".type __velc_init_optional,@function",
     "__velc_init_optional:",
+    #[cfg(target_arch = "x86_64")]
     "jmp __velc_legacy_init",
+    #[cfg(target_arch = "aarch64")]
+    "b __velc_legacy_init",
     ".size __velc_init_optional,.-__velc_init_optional",
     ".weak __velc_fini_optional",
     ".hidden __velc_fini_optional",
     ".type __velc_fini_optional,@function",
     "__velc_fini_optional:",
+    #[cfg(target_arch = "x86_64")]
     "jmp __velc_legacy_fini",
+    #[cfg(target_arch = "aarch64")]
+    "b __velc_legacy_fini",
     ".size __velc_fini_optional,.-__velc_fini_optional",
     ".hidden __velc_legacy_init",
     ".hidden __velc_legacy_fini",
@@ -899,7 +953,11 @@ unsafe fn start(stack: *mut usize, bias: usize, loaded: bool, main: Main) -> ! {
             if template.present && template.initialized != 0 {
                 let tp = current_tp();
                 let image = tp.add(checks::DTV_IMAGE).cast::<usize>().read();
-                if !checks::refresh_window(
+                #[cfg(target_arch = "x86_64")]
+                use checks::refresh_window;
+                #[cfg(target_arch = "aarch64")]
+                use crate::tls_above::refresh_window;
+                if !refresh_window(
                     template.source,
                     image,
                     tp.addr(),
@@ -965,8 +1023,6 @@ pub unsafe extern "C" fn pipe2(fd: *mut c_int, flags: c_int) -> c_int {
     result
 }
 
-// Preserve the System V varargs register ABI using tiny assembly adapters.
-// An absent optional mode is never read by Rust logic or passed to Linux.
 #[cfg(not(test))]
 core::arch::global_asm!(
     ".text",
@@ -988,6 +1044,13 @@ core::arch::global_asm!(
     ".set ___environ, __environ",
     ".weak _environ",
     ".set _environ, __environ",
+);
+
+// Preserve the varargs register ABI using tiny assembly adapters. An absent
+// optional mode is never read by Rust logic or passed to Linux.
+#[cfg(all(not(test), target_arch = "x86_64"))]
+core::arch::global_asm!(
+    ".text",
     ".globl open",
     ".type open,@function",
     "open:",
@@ -1011,6 +1074,37 @@ core::arch::global_asm!(
     "je 3f",
     "xor ecx, ecx",
     "3: jmp __velc_openat",
+    ".size openat, .-openat",
+    ".hidden __velc_open",
+    ".hidden __velc_openat",
+);
+
+// Preserve the varargs register ABI using tiny assembly adapters. An absent
+// optional mode is never read by Rust logic or passed to Linux.
+#[cfg(all(not(test), target_arch = "aarch64"))]
+core::arch::global_asm!(
+    ".text",
+    ".globl open",
+    ".type open,@function",
+    "open:",
+    "tbnz w1, #6, 2f",
+    // O_TMPFILE is __O_TMPFILE | O_DIRECTORY; both bits must be present.
+    "mov w9, #0x4000",
+    "movk w9, #0x40, lsl #16",
+    "bics wzr, w9, w1",
+    "csel w2, w2, wzr, eq",
+    "2: b __velc_open",
+    ".size open, .-open",
+    ".globl openat",
+    ".type openat,@function",
+    "openat:",
+    "tbnz w2, #6, 2f",
+    // O_TMPFILE is __O_TMPFILE | O_DIRECTORY; both bits must be present.
+    "mov w9, #0x4000",
+    "movk w9, #0x40, lsl #16",
+    "bics wzr, w9, w2",
+    "csel w3, w3, wzr, eq",
+    "2: b __velc_openat",
     ".size openat, .-openat",
     ".hidden __velc_open",
     ".hidden __velc_openat",

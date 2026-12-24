@@ -20,7 +20,7 @@ pub(super) open spec fn env_ok(bits:Seq<bool>) -> bool {
 
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn present(p:*const *mut i8,i:usize,Ghost(bits):Ghost<Seq<bool>>) -> (b:bool)
+unsafe fn present(p:*const *mut core::ffi::c_char,i:usize,Ghost(bits):Ghost<Seq<bool>>) -> (b:bool)
     requires i<bits.len(), (i+1)*8<=isize::MAX
     ensures b==bits[i as int]
 {
@@ -29,7 +29,7 @@ unsafe fn present(p:*const *mut i8,i:usize,Ghost(bits):Ghost<Seq<bool>>) -> (b:b
 }
 
 #[inline(always)]
-pub(super) unsafe fn environment_words(p:*const *mut i8,Ghost(bits):Ghost<Seq<bool>>) -> (r:usize)
+pub(super) unsafe fn environment_words(p:*const *mut core::ffi::c_char,Ghost(bits):Ghost<Seq<bool>>) -> (r:usize)
     requires env_ok(bits)
     ensures r==bits.len(), r>0, r*8<=isize::MAX
 {

@@ -1,7 +1,9 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
 use core::{
-    arch::{asm, global_asm},
+    arch::global_asm,
     ffi::c_char,
     mem::{align_of, offset_of, size_of},
 };
@@ -80,8 +82,8 @@ global_asm!(".weak eaccess", ".set eaccess,euidaccess");
 fn raw(n: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
     let r;
     unsafe {
-        asm!("syscall",inlateout("rax")n=>r,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,
- lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")n=>r,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,
+ lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(n), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), 0, 0) as _; }
     }
     r
 }
@@ -153,3 +155,7 @@ pub unsafe extern "C" fn faccessat(fd: i32, path: *const c_char, mode: i32, flag
 pub unsafe extern "C" fn euidaccess(path: *const c_char, mode: i32) -> i32 {
     unsafe { faccessat(-100, path, mode, 0x200) }
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

@@ -1,5 +1,7 @@
 use super::ctanh::flipped;
 use super::*;
+#[cfg(target_arch = "aarch64")]
+use crate::arch::fp::{add32, add64, div32, div64};
 verus! {
 const SIGN64:u64=0x8000_0000_0000_0000;
 const SIGN32:u32=0x8000_0000;
@@ -50,9 +52,13 @@ unsafe extern "C" {
     fn log(x: f64) -> f64;
     fn logf(x: f32) -> f32;
 }
+#[cfg(target_arch = "x86_64")]
 op!(add64, f64, "addsd");
+#[cfg(target_arch = "x86_64")]
 op!(add32, f32, "addss");
+#[cfg(target_arch = "x86_64")]
 op!(div64, f64, "divsd");
+#[cfg(target_arch = "x86_64")]
 op!(div32, f32, "divss");
 macro_rules! kernel {
     ($f:ident,$t:ty,$a:ident,$s:ident,$m:ident,$d:ident,$atan:ident,$log:ident) => {
@@ -86,13 +92,13 @@ pub extern "C" fn catanh(z: Pair) -> Pair {
         im: f64::from_bits(im),
     }
 }
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "x86_64", unsafe(no_mangle))]
 pub extern "C" fn catanf(z: f64) -> f64 {
     let z = z.to_bits();
     let (r, i) = atan32(f32::from_bits(z as u32), f32::from_bits((z >> 32) as u32));
     f64::from_bits(r.to_bits() as u64 | ((i.to_bits() as u64) << 32))
 }
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "x86_64", unsafe(no_mangle))]
 pub extern "C" fn catanhf(z: f64) -> f64 {
     let (x, y) = atanh_enter32(z.to_bits());
     let (i, r) = atan32(f32::from_bits(x), f32::from_bits(y));

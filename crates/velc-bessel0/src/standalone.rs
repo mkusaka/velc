@@ -22,9 +22,11 @@ extern "C" fn bessel0_band(high: u32) -> (slot: u32)
 }
 }
 
+#[cfg(target_arch = "x86_64")]
 core::arch::global_asm!(include_str!("bessel0.S"), band = sym bessel0_band);
 
 verus! {
+#[cfg_attr(target_arch = "aarch64", allow(dead_code))]
 extern "C" fn bessel1_signed(bits: u64, negative: i32) -> (r: u64)
     ensures
         r & 0x7fffffffffffffffu64 == bits & 0x7fffffffffffffffu64,
@@ -42,6 +44,7 @@ extern "C" fn bessel1_signed(bits: u64, negative: i32) -> (r: u64)
 }
 }
 
+#[cfg(target_arch = "x86_64")]
 core::arch::global_asm!(include_str!("bessel1.S"), band = sym bessel0_band, sign = sym bessel1_signed);
 
 verus! {
@@ -65,11 +68,13 @@ extern "C" fn bessel0_band32(high: u32) -> (slot: u32)
 }
 }
 
+#[cfg(target_arch = "x86_64")]
 core::arch::global_asm!(include_str!("bessel0f.S"), band = sym bessel0_band32);
 
 verus! {
 // The pinned float routine mixes binary32 kernels with a binary64 phase
 // combiner. Keep all 64 bits even at its three independent sign transitions.
+#[cfg_attr(target_arch = "aarch64", allow(dead_code))]
 extern "C" fn bessel1f_phase(bits: u64, is_y: i32, negative: i32, phase: u32) -> (r: u64)
     ensures
         r & 0x7fffffffffffffffu64 == bits & 0x7fffffffffffffffu64,
@@ -86,4 +91,13 @@ extern "C" fn bessel1f_phase(bits: u64, is_y: i32, negative: i32, phase: u32) ->
 }
 }
 
+#[cfg(target_arch = "x86_64")]
 core::arch::global_asm!(include_str!("bessel1f.S"), band = sym bessel0_band32, sign = sym bessel1f_phase);
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;
+#[cfg(target_arch = "aarch64")]
+mod binary32_aarch64;
+#[cfg(target_arch = "aarch64")]
+mod binary64_aarch64;

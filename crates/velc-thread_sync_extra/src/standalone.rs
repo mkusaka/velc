@@ -1,7 +1,9 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
 use core::{
-    arch::{asm, global_asm},
+    arch::global_asm,
     ffi::c_void,
     mem::{MaybeUninit, align_of, offset_of, size_of},
     sync::atomic::{AtomicU32, Ordering::*},
@@ -130,8 +132,8 @@ fn futex(a: &AtomicU32, op: usize, val: u32) {
 }
 fn futex_addr(a: *const u32, op: usize, val: u32) {
     unsafe {
-        asm!("syscall",inlateout("rax")202usize=>_,in("rdi")a,
-        in("rsi")op,in("rdx")val as usize,in("r10")0usize,lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")202usize=>_,in("rdi")a,
+        in("rsi")op,in("rdx")val as usize,in("r10")0usize,lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { let _ = crate::arch::syscall(crate::arch::Word::word(202usize), crate::arch::Word::word(a), crate::arch::Word::word(op), crate::arch::Word::word(val as usize), crate::arch::Word::word(0usize), 0, 0); }
     }
 }
 fn wait(a: &AtomicU32, v: u32) {
@@ -317,3 +319,7 @@ pub unsafe extern "C" fn pthread_barrier_wait(p: *mut Barrier) -> i32 {
     }
     if serial { -1 } else { 0 }
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

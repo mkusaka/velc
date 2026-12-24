@@ -1,5 +1,6 @@
 use crate::checks::{self, DupRoute};
 use crate::lifecycle::{self as state, Identity};
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::ffi::{c_char, c_int, c_void};
 
@@ -13,8 +14,8 @@ unsafe extern "C" {
 pub(crate) fn raw(n: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
     let r;
     unsafe {
-        asm!("syscall",inlateout("rax") n=>r,in("rdi") a,in("rsi") b,in("rdx") c,
-             in("r10") d,lateout("rcx") _,lateout("r11") _,options(nostack));
+        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax") n=>r,in("rdi") a,in("rsi") b,in("rdx") c,
+             in("r10") d,lateout("rcx") _,lateout("r11") _,options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(n), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), 0, 0) as _; }
     }
     r
 }
@@ -150,10 +151,20 @@ pub extern "C" fn fchmod(fd: c_int, mode: u32) -> c_int {
     ret(raw(90, name.as_ptr() as usize, mode as usize, 0, 0)) as c_int
 }
 
+// O_PATH | O_CLOEXEC | O_NOFOLLOW | O_NOCTTY
+#[cfg(target_arch = "x86_64")]
+const LINK_FLAGS: usize = 0x2a0100;
+#[cfg(target_arch = "aarch64")]
+const LINK_FLAGS: usize = 0x288100;
+
 #[inline(always)]
 pub(crate) fn stat_mode(storage: &[u64; 18]) -> u32 {
-    // x86-64 LP64 musl struct stat offset 24, tested by C static assertions.
-    storage[3] as u32
+    // musl struct stat mode: offset 24 on x86_64 and 16 on AArch64.
+    #[cfg(target_arch = "x86_64")]
+    let word = storage[3];
+    #[cfg(target_arch = "aarch64")]
+    let word = storage[2];
+    word as u32
 }
 
 /// # Safety
@@ -183,7 +194,7 @@ pub unsafe extern "C" fn fchmodat(
     if checks::mode_is_link(stat_mode(&st)) {
         return errno(checks::EOPNOTSUPP) as c_int;
     }
-    let opened = raw(257, d, path as usize, 0x2a0100, 0);
+    let opened = raw(257, d, path as usize, LINK_FLAGS, 0);
     let error = checks::raw_errno(opened);
     if error == 40 {
         return errno(checks::EOPNOTSUPP) as c_int;
@@ -238,6 +249,7 @@ pub unsafe extern "C" fn mkfifoat(fd: c_int, path: *const c_char, mode: u32) -> 
 }
 
 #[cfg(not(test))]
+#[cfg(target_arch = "x86_64")]
 core::arch::global_asm!(
     ".text",
     ".hidden __dup3",
@@ -248,6 +260,19 @@ core::arch::global_asm!(
     ".type ioctl,@function",
     "ioctl:",
     "jmp __velc_ioctl",
+    ".size ioctl,.-ioctl",
+);
+#[cfg(target_arch = "aarch64")]
+core::arch::global_asm!(
+    ".text",
+    ".hidden __dup3",
+    ".weak dup3",
+    ".set dup3,__dup3",
+    ".hidden __velc_ioctl",
+    ".globl ioctl",
+    ".type ioctl,%function",
+    "ioctl:",
+    "b __velc_ioctl",
     ".size ioctl,.-ioctl",
 );
 

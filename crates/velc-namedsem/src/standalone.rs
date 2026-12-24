@@ -1,12 +1,15 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
 use core::{
-    arch::{asm, global_asm},
+    arch::global_asm,
     ffi::{CStr, c_char, c_void},
     ptr,
     sync::atomic::{AtomicBool, AtomicU64, Ordering},
 };
 use vstd::prelude::*;
+#[cfg(target_arch = "x86_64")]
 global_asm!(
     ".text
 .globl sem_open
@@ -16,21 +19,38 @@ jmp __velc_sem_open
 .size sem_open,.-sem_open
 .hidden __velc_sem_open"
 );
+#[cfg(target_arch = "aarch64")]
+global_asm!(
+    ".text
+.globl sem_open
+.type sem_open,%function
+sem_open:
+b __velc_sem_open
+.size sem_open,.-sem_open
+.hidden __velc_sem_open"
+);
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
 }
 const C: i32 = 64;
 const X: i32 = 128;
+#[cfg(target_arch = "x86_64")]
 const OPEN: usize = 2 | 2048 | 131072 | 524288;
+#[cfg(target_arch = "aarch64")]
+const OPEN: usize = 2 | 2048 | 32768 | 524288;
 const N: usize = 256;
 const SIZE: usize = 32;
 verus! {
+#[cfg(target_arch = "x86_64")]
+const NOFOLLOW: i32 = 131072;
+#[cfg(target_arch = "aarch64")]
+const NOFOLLOW: i32 = 32768;
 fn error(v:usize)->(e:i32)
  ensures e==if usize::MAX as int-4094<=v as int { (usize::MAX as int-v as int+1) as i32 }else{0}
 { if v>=usize::MAX-4094 {(usize::MAX-v+1) as i32}else{0} }
 fn shm_flags(f:i32)->(r:i32)
- ensures r==f|2048|131072|524288
-{f|2048|131072|524288}
+ ensures r==f|2048|NOFOLLOW|524288
+{f|2048|NOFOLLOW|524288}
 fn shm_result(v:usize)->(r:(i32,i32))
  requires v<=i32::MAX as usize || v>=usize::MAX-4094
  ensures if v<=i32::MAX as usize{r==(v as i32,0i32)}else{r.0==-1 && r.1 as int==usize::MAX as int-v as int+1}
@@ -84,7 +104,7 @@ fn released(r:u32)->(out:Option<u32>)
 fn raw(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
     let mut out = n;
     unsafe {
-        asm!("syscall",inlateout("rax")out,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,in("r8")e,in("r9")f,lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")out,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,in("r8")e,in("r9")f,lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { out = crate::arch::syscall(crate::arch::Word::word(out), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), crate::arch::Word::word(e), crate::arch::Word::word(f)) as _; }
     }
     out
 }
@@ -384,3 +404,7 @@ pub unsafe extern "C" fn shm_open(name: *const c_char, flags: i32, mode: u32) ->
 pub unsafe extern "C" fn shm_unlink(name: *const c_char) -> i32 {
     shm_finish(path(name).map(|p| unlink(&p)))
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

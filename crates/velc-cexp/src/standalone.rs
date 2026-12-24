@@ -1,4 +1,7 @@
 #![no_std]
+#[cfg(target_arch = "aarch64")]
+use crate::arch::fp::{mul32 as m32, mul64 as m64, sub32 as s32, sub64 as s64};
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
 unsafe extern "C" {
@@ -43,14 +46,19 @@ fn scale(e:u32,bias:u32,k:u32)->(r:(u32,u32))
  (bias+h,bias+t-h)
 }
 }
+#[cfg(target_arch = "x86_64")]
 macro_rules! op {
  ($n:ident,$t:ty,$i:literal) => {#[inline(always)] fn $n(mut a:$t,b:$t)->$t{
    unsafe{asm!(concat!($i," {a},{b}"),a=inout(xmm_reg)a,b=in(xmm_reg)b,options(nostack,nomem,preserves_flags));} a
  }};
 }
+#[cfg(target_arch = "x86_64")]
 op!(m64, f64, "mulsd");
+#[cfg(target_arch = "x86_64")]
 op!(s64, f64, "subsd");
+#[cfg(target_arch = "x86_64")]
 op!(m32, f32, "mulss");
+#[cfg(target_arch = "x86_64")]
 op!(s32, f32, "subss");
 #[repr(C)]
 pub struct Pair {
@@ -80,7 +88,7 @@ pub extern "C" fn cexp(z: Pair) -> Pair {
     };
     Pair { re: r, im: i }
 }
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "x86_64", unsafe(no_mangle))]
 pub extern "C" fn cexpf(z: f64) -> f64 {
     let bits = z.to_bits();
     let x = f32::from_bits(bits as u32);
@@ -137,3 +145,9 @@ mod casin;
 mod catan;
 mod csinh;
 mod ctanh;
+#[cfg(target_arch = "aarch64")]
+mod packed;
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

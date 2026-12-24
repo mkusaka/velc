@@ -23,6 +23,7 @@ unsafe extern "C" {
 
 // SysV x86-64: first fixed int is in edi, first variadic long in rsi.
 // Non-setting commands require no variadic argument or register save area.
+#[cfg(target_arch = "x86_64")]
 global_asm!(
     ".pushsection .text.ulimit,\"ax\",@progbits",
     ".globl ulimit",
@@ -34,6 +35,19 @@ global_asm!(
     "xor esi, esi",
     "2:",
     "jmp __velc_ulimit",
+    ".size ulimit,.-ulimit",
+    ".popsection",
+);
+#[cfg(target_arch = "aarch64")]
+global_asm!(
+    ".pushsection .text.ulimit,\"ax\",%progbits",
+    ".globl ulimit",
+    ".type ulimit,%function",
+    ".hidden __velc_ulimit",
+    "ulimit:",
+    "cmp w0, #2",
+    "csel x1, x1, xzr, eq",
+    "b __velc_ulimit",
     ".size ulimit,.-ulimit",
     ".popsection",
 );

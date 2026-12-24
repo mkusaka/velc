@@ -52,6 +52,7 @@ fn err(e: i32) {
 unsafe extern "C" {
     fn __gettextdomain() -> *mut c_char;
 }
+#[cfg(target_arch = "x86_64")]
 core::arch::global_asm!(
     ".pushsection .text.__gettextdomain,\"ax\"",
     ".weak __gettextdomain",
@@ -59,6 +60,23 @@ core::arch::global_asm!(
     ".type __gettextdomain,@function",
     "__gettextdomain:",
     "lea rax,[rip+.Lvelc_default_gettext_domain]",
+    "ret",
+    ".size __gettextdomain,.-__gettextdomain",
+    ".popsection",
+    ".pushsection .rodata",
+    ".Lvelc_default_gettext_domain:",
+    ".asciz \"messages\"",
+    ".popsection",
+);
+#[cfg(target_arch = "aarch64")]
+core::arch::global_asm!(
+    ".pushsection .text.__gettextdomain,\"ax\"",
+    ".weak __gettextdomain",
+    ".hidden __gettextdomain",
+    ".type __gettextdomain,%function",
+    "__gettextdomain:",
+    "adrp x0,.Lvelc_default_gettext_domain",
+    "add x0,x0,:lo12:.Lvelc_default_gettext_domain",
     "ret",
     ".size __gettextdomain,.-__gettextdomain",
     ".popsection",

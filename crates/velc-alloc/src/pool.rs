@@ -245,7 +245,7 @@ fn search(size: usize, class: &'static Class, tier: &Tier, tagged: usize) -> Opt
     let lane = if tagged >= BANKS {
         let tid: u32;
         unsafe {
-            core::arch::asm!("mov {0:e}, fs:[48]",out(reg)tid,options(nostack,readonly,preserves_flags))
+            #[cfg(target_arch = "x86_64")] core::arch::asm!("mov {0:e}, fs:[48]",out(reg)tid,options(nostack,readonly,preserves_flags)); #[cfg(target_arch = "aarch64")] { tid = crate::arch::thread_record().add(48).cast::<u32>().read_volatile() as _; }
         }
         pool_logic::stripe_lane(tid)
     } else {

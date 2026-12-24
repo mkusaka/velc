@@ -1,5 +1,6 @@
 //! Native Linux x86-64 allocator with locked small pools and direct private mappings.
 //! ABI functions accept only null and live owned allocation starts unless otherwise specified.
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::ffi::{c_int, c_void};
 use core::ptr;
@@ -35,12 +36,12 @@ pub(super) unsafe fn map(len: usize) -> Result<*mut u8, c_int> {
     // SAFETY: Linux x86-64 SYS_mmap(NULL, len, READ|WRITE, PRIVATE|ANONYMOUS, -1, 0).
     let ret: usize = unsafe {
         let result;
-        asm!(
+        #[cfg(target_arch = "x86_64")] asm!(
             "syscall", inlateout("rax") 9usize => result,
             in("rdi") 0usize, in("rsi") len, in("rdx") 3usize,
             in("r10") 0x22usize, in("r8") usize::MAX, in("r9") 0usize,
             lateout("rcx") _, lateout("r11") _, options(nostack),
-        );
+        ); #[cfg(target_arch = "aarch64")] { result = crate::arch::syscall(crate::arch::Word::word(9usize), crate::arch::Word::word(0usize), crate::arch::Word::word(len), crate::arch::Word::word(3usize), crate::arch::Word::word(0x22usize), crate::arch::Word::word(usize::MAX), crate::arch::Word::word(0usize)) as _; }
         result
     };
     if ret >= usize::MAX - 4094 {
@@ -53,11 +54,11 @@ pub(super) unsafe fn map(len: usize) -> Result<*mut u8, c_int> {
 pub(super) unsafe fn unmap(base: *mut u8, len: usize) {
     // SAFETY: exactly the original currently-live private mapping, no references to it retained.
     unsafe {
-        asm!(
+        #[cfg(target_arch = "x86_64")] asm!(
             "syscall", inlateout("rax") 11usize => _,
             in("rdi") base, in("rsi") len, lateout("rcx") _, lateout("r11") _,
             options(nostack),
-        );
+        ); #[cfg(target_arch = "aarch64")] { let _ = crate::arch::syscall(crate::arch::Word::word(11usize), crate::arch::Word::word(base), crate::arch::Word::word(len), 0, 0, 0, 0); }
     }
 }
 

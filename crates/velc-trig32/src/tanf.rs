@@ -4,6 +4,9 @@ use super::{
     PI1, PI2, PI3, PI4, add, addf, divf, float_bits, large, medium, mul, narrow, route, sub, subf,
     widen,
 };
+#[cfg(target_arch = "aarch64")]
+use crate::arch::fp::div64 as div;
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
 verus! {
@@ -25,6 +28,7 @@ fn shortcut(which:u32)->(r:(usize,bool))
     (n,which&1==0)
 }
 }
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn div(x: f64, y: f64) -> f64 {
     let r;

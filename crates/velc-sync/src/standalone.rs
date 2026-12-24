@@ -6,7 +6,9 @@
 // The public entry points all require valid, aligned C lock/attribute
 // objects; callers must not destroy an object while another user holds it.
 // A non-null timed-lock argument must be a readable absolute timespec.
-use core::arch::{asm, global_asm};
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
+use core::arch::global_asm;
 use core::ptr;
 use core::sync::atomic::{AtomicU32, Ordering};
 mod state;
@@ -73,10 +75,10 @@ pub unsafe extern "C" fn pthread_rwlock_init(rw: *mut RwLock, a: *const Attribut
 fn futex(word: *const AtomicU32, op: usize, arg: u32, until: *const Deadline) -> isize {
     let result: isize;
     unsafe {
-        asm!("syscall", inlateout("rax") 202isize=>result, in("rdi") word,
+        #[cfg(target_arch = "x86_64")] asm!("syscall", inlateout("rax") 202isize=>result, in("rdi") word,
         in("rsi") op,in("rdx") arg as usize,in("r10") until,
         in("r8") 0usize,in("r9") u32::MAX as usize,
-        lateout("rcx") _, lateout("r11") _,options(nostack));
+        lateout("rcx") _, lateout("r11") _,options(nostack)); #[cfg(target_arch = "aarch64")] { result = crate::arch::syscall(crate::arch::Word::word(202isize), crate::arch::Word::word(word), crate::arch::Word::word(op), crate::arch::Word::word(arg as usize), crate::arch::Word::word(until), crate::arch::Word::word(0usize), crate::arch::Word::word(u32::MAX as usize)) as _; }
     }
     result
 }
@@ -201,3 +203,7 @@ global_asm!(
     "weak_rw timedwrlock",
     "weak_rw unlock"
 );
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

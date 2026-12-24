@@ -1,5 +1,6 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
 #[repr(C)]
@@ -57,8 +58,8 @@ fn cpu_error(e:i32)->(r:i32)
 fn syscall(n: usize, id: i32, t: &mut Time) -> usize {
     let mut out = n;
     unsafe {
-        asm!("syscall",inlateout("rax")out,in("rdi")id as isize as usize,
- in("rsi")t as *mut Time,lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")out,in("rdi")id as isize as usize,
+ in("rsi")t as *mut Time,lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { out = crate::arch::syscall(crate::arch::Word::word(out), crate::arch::Word::word(id as isize as usize), crate::arch::Word::word(t as *mut Time), 0, 0, 0, 0) as _; }
     }
     out
 }
@@ -78,6 +79,12 @@ pub extern "C" fn difftime(t: i64, base: i64) -> f64 {
     let diff = seconds_difference(t, base);
     let result: f64;
     // Match the pinned native signed conversion including MXCSR and FE_INEXACT.
+    #[cfg(target_arch = "aarch64")]
+    // SAFETY: a register conversion that honours FPCR and records inexact.
+    unsafe {
+        core::arch::asm!("scvtf {out:d}, {d}", out = lateout(vreg) result, d = in(reg) diff, options(nostack));
+    }
+    #[cfg(target_arch = "x86_64")]
     unsafe {
         asm!("cvtsi2sd {out}, {d}",out=lateout(xmm_reg)result,d=in(reg)diff,options(nostack));
     }
@@ -148,3 +155,7 @@ pub unsafe extern "C" fn ftime(out: *mut Timeb) -> i32 {
     }
     0
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

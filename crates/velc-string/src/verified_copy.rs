@@ -66,12 +66,20 @@ unsafe fn put_zeros(d: &mut Destination, from: usize, end: usize)
         // Direction is explicitly cleared and no byte outside it is touched.
         let start = unsafe { d.raw.add(from) };
         unsafe {
+            #[cfg(target_arch = "x86_64")]
             core::arch::asm!(
                 "cld",
                 "rep stosb",
                 inout("rdi") start => _,
                 inout("rcx") end-from => _,
                 in("al") 0u8,
+                options(nostack)
+            );
+            #[cfg(target_arch = "aarch64")]
+            core::arch::asm!(
+                "2:", "strb wzr, [{d}], #1", "subs {n}, {n}, #1", "b.ne 2b",
+                d = inout(reg) start => _,
+                n = inout(reg) end-from => _,
                 options(nostack)
             );
         }

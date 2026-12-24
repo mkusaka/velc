@@ -6,6 +6,10 @@ use vstd::prelude::*;
 mod compare;
 mod extra;
 mod fill;
+#[cfg(target_arch = "x86_64")]
+mod raw;
+#[cfg(target_arch = "aarch64")]
+#[path = "raw_aarch64.rs"]
 mod raw;
 mod transfer;
 

@@ -1,4 +1,7 @@
 #![no_std]
+// Every export here is a binary80 `long double` function.
+#![cfg_attr(target_arch = "aarch64", allow(dead_code))]
+#[cfg(target_arch = "x86_64")]
 use core::arch::{asm, global_asm};
 use vstd::prelude::*;
 
@@ -44,6 +47,7 @@ fn exponent80(m:u64,se:u16)->(r:(i32,bool))
 }
 }
 
+#[cfg(target_arch = "x86_64")]
 extern "C" fn ilogb_raw(m: u64, se: u16) -> i32 {
     let (out, invalid) = exponent80(m, se);
     if invalid {
@@ -54,4 +58,5 @@ extern "C" fn ilogb_raw(m: u64, se: u16) -> i32 {
     out
 }
 
+#[cfg(target_arch = "x86_64")]
 global_asm!(include_str!("logb80.S"), ilogb_raw=sym ilogb_raw);

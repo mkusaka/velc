@@ -1,4 +1,5 @@
 use crate::checks::{self, Dispatch, Timespec, Timeval};
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::ffi::{c_int, c_void};
 use core::ptr;
@@ -47,8 +48,8 @@ const _: () = assert!(
 fn raw(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
     let r;
     unsafe {
-        asm!("syscall",inlateout("rax") n=>r,in("rdi") a,in("rsi") b,in("rdx") c,
-        in("r10") d,in("r8") e,in("r9") f,lateout("rcx") _,lateout("r11") _,options(nostack));
+        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax") n=>r,in("rdi") a,in("rsi") b,in("rdx") c,
+        in("r10") d,in("r8") e,in("r9") f,lateout("rcx") _,lateout("r11") _,options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(n), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), crate::arch::Word::word(e), crate::arch::Word::word(f)) as _; }
     }
     r
 }

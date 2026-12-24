@@ -1,10 +1,10 @@
-//! Self-relocation for native, statically linked Linux x86-64 PIE.
+//! Self-relocation for native, statically linked Linux PIE.
 //!
 //! This is trusted *own executable input*, not a general ELF reader: while
 //! forming the early image view we trust the GNU linker, the kernel's mapping
 //! and the unchanged PHDR table. No environment, GOT, allocator, TLS or
 //! process-local callbacks are available yet. The loader accepts one writable
-//! PT_LOAD and symbol-free R_X86_64_RELATIVE only for a static executable.
+//! PT_LOAD and symbol-free RELATIVE relocations only for a static executable.
 //! When bootstrapping the owned interpreter, process only that RELATIVE
 //! prefix. Checked loader code handles the remaining data GOT and seal.
 #![no_std]
@@ -13,7 +13,15 @@ use vstd::prelude::*;
 verus! {
 
 const PAGE: usize = 4096;
+#[cfg(target_arch = "x86_64")]
 const RELATIVE: usize = 8;
+#[cfg(target_arch = "aarch64")]
+const RELATIVE: usize = 1027;
+/// ELF machine of the only image this code may relocate: its own.
+#[cfg(target_arch = "x86_64")]
+const MACHINE: u16 = 62;
+#[cfg(target_arch = "aarch64")]
+const MACHINE: u16 = 183;
 
 #[derive(Copy, Clone)]
 struct Window {
@@ -142,13 +150,13 @@ unsafe fn seal(locked:Window,address:usize, size:usize) -> bool
     let _=locked;
     let rc:usize;
     unsafe {
-        core::arch::asm!(
+        #[cfg(target_arch = "x86_64")] core::arch::asm!(
             "syscall",
             inlateout("rax") 10usize => rc,
             in("rdi") address, in("rsi") size, in("rdx") 1usize,
             lateout("rcx") _, lateout("r11") _,
             options(nostack),
-        );
+        ); #[cfg(target_arch = "aarch64")] { rc = crate::arch::syscall(crate::arch::Word::word(10usize), crate::arch::Word::word(address), crate::arch::Word::word(size), crate::arch::Word::word(1usize), 0, 0, 0) as _; }
     }
     rc == 0
 }
@@ -161,12 +169,12 @@ fn headers(base:usize,h:&Header) -> (r:Option<Window>)
         &&& w.valid()
         &&& w.lo as int == base as int + 64
         &&& w.hi as int == base as int + 64 + h.phnum as int * 56
-        &&& h.kind == 3 && h.machine == 62 && h.version == 1
+        &&& h.kind == 3 && h.machine == MACHINE && h.version == 1
         &&& h.phoff == 64 && h.ehsize == 64 && h.phent == 56 && h.phnum > 0
     }
 {
     if h.ident & 0x00ff_ffff_ffff_ffff != 0x0001_0102_464c_457f
-        || h.kind != 3 || h.machine != 62 || h.version != 1
+        || h.kind != 3 || h.machine != MACHINE || h.version != 1
         || h.phoff != 64 || h.ehsize != 64 || h.phent != 56 || h.phnum == 0 {
         return None;
     }
@@ -432,3 +440,7 @@ core::arch::global_asm!(".hidden __velc_relocate_interp");
 pub unsafe extern "C" fn __velc_relocate_interp(base: usize) -> bool {
     unsafe { bootstrap(base, true) }
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

@@ -1,6 +1,12 @@
 //! Native musl-v1.2.6-compatible hyperbolic binary32/64 wrapper kernels.
 //! The only numeric calls are the already-owned velc exp and expm1 families.
 #![no_std]
+#[cfg(target_arch = "aarch64")]
+use crate::arch::fp::{
+    add32, add64, bits32, bits64, div32, div64, force32, force64, mul32, mul64, narrow, sub32,
+    sub64,
+};
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
 
@@ -83,6 +89,7 @@ fn power32()->(r:u32)
 { assert(0x7a000000u32 >> 23 == 244 && 0x7a000000u32%0x800000u32==0) by(bit_vector); 0x7a000000 }
 }
 
+#[cfg(target_arch = "x86_64")]
 macro_rules! op {
  ($n:ident,$t:ty,$i:literal)=>{#[inline(always)]fn $n(a:$t,b:$t)->$t{
     let r;
@@ -90,11 +97,16 @@ macro_rules! op {
     r
  }};
 }
+#[cfg(target_arch = "x86_64")]
 op!(add64, f64, "addsd");
+#[cfg(target_arch = "x86_64")]
 op!(sub64, f64, "subsd");
+#[cfg(target_arch = "x86_64")]
 op!(mul64, f64, "mulsd");
+#[cfg(target_arch = "x86_64")]
 op!(div64, f64, "divsd");
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn bits64(x: f64) -> u64 {
     let r;
@@ -123,10 +135,13 @@ pub extern "C" fn sinh(x: f64) -> f64 {
     let y = unsafe { owned_expm1(xx) };
     match r {
         0 => {
+            #[cfg(target_arch = "x86_64")]
             unsafe {
                 // The numeric value is discarded, but expm1 must still execute to set MXCSR.
                 asm!("/* {y} */",y=in(xmm_reg)y,options(nostack,nomem,preserves_flags));
             }
+            #[cfg(target_arch = "aarch64")]
+            force64(y);
             x
         }
         1 => m(h, s(m(2.0, y), d(m(y, y), a(y, 1.0)))),
@@ -161,9 +176,12 @@ pub extern "C" fn tanh(x: f64) -> f64 {
     let x = f64::from_bits(b);
     let y = match tanh_route(w, false) {
         0 => {
+            #[cfg(target_arch = "x86_64")]
             unsafe {
                 asm!("cvtsd2ss {x}, {x}",x=inout(xmm_reg)x=>_,options(nostack,nomem,preserves_flags));
             }
+            #[cfg(target_arch = "aarch64")]
+            narrow(x);
             x
         }
         1 => {
@@ -182,11 +200,16 @@ pub extern "C" fn tanh(x: f64) -> f64 {
     };
     if neg { -y } else { y }
 }
+#[cfg(target_arch = "x86_64")]
 op!(add32, f32, "addss");
+#[cfg(target_arch = "x86_64")]
 op!(sub32, f32, "subss");
+#[cfg(target_arch = "x86_64")]
 op!(mul32, f32, "mulss");
+#[cfg(target_arch = "x86_64")]
 op!(div32, f32, "divss");
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn bits32(x: f32) -> u32 {
     let r;
@@ -215,10 +238,13 @@ pub extern "C" fn sinhf(x: f32) -> f32 {
     let y = unsafe { owned_expm1f(xx) };
     match r {
         0 => {
+            #[cfg(target_arch = "x86_64")]
             unsafe {
                 // The numeric value is discarded, but expm1 must still execute to set MXCSR.
                 asm!("/* {y} */",y=in(xmm_reg)y,options(nostack,nomem,preserves_flags));
             }
+            #[cfg(target_arch = "aarch64")]
+            force32(y);
             x
         }
         1 => m(h, s(m(2.0, y), d(m(y, y), a(y, 1.0)))),
@@ -272,3 +298,7 @@ pub extern "C" fn tanhf(x: f32) -> f32 {
     };
     if neg { -y } else { y }
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

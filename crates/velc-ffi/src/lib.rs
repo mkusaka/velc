@@ -6,11 +6,11 @@
 #![cfg_attr(test, allow(dead_code))]
 
 #[cfg(not(all(
-    target_arch = "x86_64",
+    any(target_arch = "x86_64", target_arch = "aarch64"),
     target_os = "linux",
     target_pointer_width = "64"
 )))]
-compile_error!("velc requires Linux x86_64 with LP64 pointers");
+compile_error!("velc requires Linux x86_64 or AArch64 with LP64 pointers");
 
 #[path = "../../velc-mem/src/lib.rs"]
 mod memory;

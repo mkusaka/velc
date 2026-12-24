@@ -16,7 +16,11 @@ mod cancel_state;
 mod state;
 use state::*;
 
+#[cfg(target_arch = "x86_64")]
 global_asm!(include_str!("clone.S"));
+#[cfg(target_arch = "aarch64")]
+global_asm!(include_str!("clone_aarch64.S"), record = const arch::RECORD_BYTES);
+global_asm!(include_str!("names.S"));
 
 #[repr(C)]
 struct Attr {
@@ -129,9 +133,9 @@ unsafe extern "C" {
 fn raw(sys: usize, args: [usize; 6]) -> usize {
     let result;
     unsafe {
-        asm!("syscall", inlateout("rax")sys=>result, in("rdi")args[0],in("rsi")args[1],
+        #[cfg(target_arch = "x86_64")] asm!("syscall", inlateout("rax")sys=>result, in("rdi")args[0],in("rsi")args[1],
         in("rdx")args[2],in("r10")args[3],in("r8")args[4],in("r9")args[5],
-        lateout("rcx") _,lateout("r11") _,options(nostack));
+        lateout("rcx") _,lateout("r11") _,options(nostack)); #[cfg(target_arch = "aarch64")] { result = crate::arch::syscall(crate::arch::Word::word(sys), crate::arch::Word::word(args[0]), crate::arch::Word::word(args[1]), crate::arch::Word::word(args[2]), crate::arch::Word::word(args[3]), crate::arch::Word::word(args[4]), crate::arch::Word::word(args[5])) as _; }
     }
     result
 }
@@ -139,7 +143,7 @@ fn raw(sys: usize, args: [usize; 6]) -> usize {
 fn current() -> *mut Thread {
     let p;
     unsafe {
-        asm!("mov {}, fs:[0]",out(reg)p,options(nostack,readonly,preserves_flags));
+        #[cfg(target_arch = "x86_64")] asm!("mov {}, fs:[0]",out(reg)p,options(nostack,readonly,preserves_flags)); #[cfg(target_arch = "aarch64")] { p = crate::arch::thread_record().cast(); }
     }
     p
 }
@@ -376,7 +380,10 @@ unsafe extern "C" fn __pthread_create(
 #[inline(never)]
 fn exit_task() -> ! {
     unsafe {
+        #[cfg(target_arch = "x86_64")]
         asm!("syscall","ud2",in("rax")60usize,in("rdi")0usize,options(nostack,noreturn));
+        #[cfg(target_arch = "aarch64")]
+        asm!("svc 0","brk #1",in("x8")93usize,in("x0")0usize,options(nostack,noreturn));
     }
 }
 
@@ -688,3 +695,8 @@ unsafe extern "C" fn _pthread_cleanup_pop(node: *mut Cleanup, run: i32) {
         }
     }
 }
+
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

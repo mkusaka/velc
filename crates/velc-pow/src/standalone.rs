@@ -1,12 +1,16 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
 // Adapted from musl v1.2.6 src/math/pow.c, Copyright (c) 2018 Arm Limited, MIT.
+#[cfg(target_arch = "aarch64")]
+use crate::arch::fp::{add64 as add, div64 as div, fma64, mul64 as mul, sub64 as sub};
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
 #[rustfmt::skip]
 mod table;
 use table::{EN, EP, EXP, LN, LOG, LP};
 
+#[cfg(target_arch = "x86_64")]
 macro_rules! float_op {
  ($name:ident,$ins:literal)=>{
  #[inline(always)]
@@ -17,9 +21,13 @@ macro_rules! float_op {
  }
  };
 }
+#[cfg(target_arch = "x86_64")]
 float_op!(add, "addsd");
+#[cfg(target_arch = "x86_64")]
 float_op!(sub, "subsd");
+#[cfg(target_arch = "x86_64")]
 float_op!(mul, "mulsd");
+#[cfg(target_arch = "x86_64")]
 float_op!(div, "divsd");
 const ONE: u64 = 0x3ff0000000000000;
 const ABS: u64 = 0x7fffffffffffffff;
@@ -28,6 +36,7 @@ const SIGN_BIAS: u64 = 0x40000;
 const SHIFT: f64 = f64::from_bits(0x4338000000000000);
 
 verus! {
+#[cfg_attr(target_arch = "aarch64", allow(dead_code))]
 #[inline(always)]
 fn split_mask() -> (mask: u64)
     ensures
@@ -110,6 +119,7 @@ fn exp_range(e:u32)->(r:u8)
 {if e<969 {0}else if e<1032{1}else if e<1033{2}else{3}}
 }
 
+#[cfg(target_arch = "x86_64")]
 fn log_inline(ix: u64) -> (f64, f64) {
     let tmp = ix.wrapping_sub(OFF);
     let i = log_window(log_slot(tmp));
@@ -162,8 +172,53 @@ fn log_inline(ix: u64) -> (f64, f64) {
 fn flip(x: f64) -> f64 {
     f64::from_bits(x.to_bits() ^ (1 << 63))
 }
+// See log_inline above: this is the form the pinned source selects when the
+// target has a fast FMA, which AArch64 always has. It needs no split of z.
+#[cfg(target_arch = "aarch64")]
+fn log_inline(ix: u64) -> (f64, f64) {
+    let tmp = ix.wrapping_sub(OFF);
+    let i = log_window(log_slot(tmp));
+    // Index is established by verified log_slot, table has exactly 128 triples.
+    let (invc, logc, logctail) = unsafe {
+        (
+            *LOG.get_unchecked(i),
+            *LOG.get_unchecked(i + 1),
+            *LOG.get_unchecked(i + 2),
+        )
+    };
+    let kd = ((tmp as i64) >> 52) as f64;
+    let z = f64::from_bits(ix.wrapping_sub(tmp & 0xfff0000000000000));
+    let r = fma64(z, invc, -1.0);
+    let t1 = add(mul(kd, LN[0]), logc);
+    let t2 = add(t1, r);
+    let lo1 = add(mul(kd, LN[1]), logctail);
+    let lo2 = add(sub(t1, t2), r);
+    let ar = mul(LP[0], r);
+    let ar2 = mul(r, ar);
+    let ar3 = mul(r, ar2);
+    let hi = add(t2, ar2);
+    let lo3 = fma64(ar, r, flip(ar2));
+    let lo4 = add(sub(t2, hi), ar2);
+    let p = mul(
+        ar3,
+        add(
+            add(LP[1], mul(r, LP[2])),
+            mul(
+                ar2,
+                add(
+                    add(LP[3], mul(r, LP[4])),
+                    mul(ar2, add(LP[5], mul(r, LP[6]))),
+                ),
+            ),
+        ),
+    );
+    let lo = add(add(add(add(lo1, lo2), lo3), lo4), p);
+    let y = add(hi, lo);
+    (y, add(sub(hi, y), lo))
+}
 // andpd is a flag-free bit operation, not an arithmetic cast.  The low
 // lane is exactly the same binary64 bit mask; the high lane is unspecified.
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn split_high(mut x: f64) -> f64 {
     let mask = f64::from_bits(split_mask());
@@ -292,11 +347,26 @@ pub extern "C" fn pow(x: f64, y: f64) -> f64 {
         }
     }
     let (hi, lo) = log_inline(ix);
+    #[cfg(target_arch = "x86_64")]
     let yhi = split_high(y);
+    #[cfg(target_arch = "x86_64")]
     let ylo = sub(y, yhi);
+    #[cfg(target_arch = "x86_64")]
     let lhi = split_high(hi);
+    #[cfg(target_arch = "x86_64")]
     let llo = add(sub(hi, lhi), lo);
+    #[cfg(target_arch = "x86_64")]
     let ehi = mul(yhi, lhi);
+    #[cfg(target_arch = "x86_64")]
     let elo = add(mul(ylo, lhi), mul(y, llo));
+    // The fused product error needs no split of y or hi.
+    #[cfg(target_arch = "aarch64")]
+    let ehi = mul(y, hi);
+    #[cfg(target_arch = "aarch64")]
+    let elo = add(mul(y, lo), fma64(y, hi, flip(ehi)));
     exp_inline(ehi, elo, bias)
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

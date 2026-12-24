@@ -5,9 +5,12 @@ use vstd::prelude::*;
 
 verus! {
 
+#[cfg(target_arch = "x86_64")]
 pub const GP_END:u32=48;
+#[cfg(target_arch = "x86_64")]
 pub const STEP:u32=8;
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 #[allow(clippy::manual_is_multiple_of)] // Solver-visible modulus, not a trusted intrinsic.
 pub fn gp_slot(gp:u32)->(r:Option<(bool,usize,u32)>)

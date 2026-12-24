@@ -21,6 +21,7 @@ unsafe extern "C" {
         out: *mut u64,
     ) -> usize;
 }
+#[cfg(target_arch = "x86_64")]
 #[repr(C)]
 pub struct VaList {
     gp: u32,
@@ -28,7 +29,9 @@ pub struct VaList {
     overflow: *const usize,
     saved: *const usize,
 }
+#[cfg(target_arch = "x86_64")]
 const _: () = assert!(core::mem::size_of::<VaList>() == 24);
+#[cfg(target_arch = "x86_64")]
 impl VaList {
     unsafe fn take(&mut self) -> *mut u8 {
         if self.gp < 48 {
@@ -41,6 +44,15 @@ impl VaList {
             self.overflow = unsafe { self.overflow.add(1) };
             p as *mut u8
         }
+    }
+}
+#[cfg(target_arch = "aarch64")]
+use super::arch::VaList;
+#[cfg(target_arch = "aarch64")]
+impl VaList {
+    unsafe fn take(&mut self) -> *mut u8 {
+        // SAFETY: the scan format promises another pointer argument.
+        unsafe { self.general().cast::<*mut u8>().read() }
     }
 }
 const STREAM_TOKEN_MAX: usize = 65536;
@@ -91,6 +103,7 @@ fn next_consumed(pos:usize)->(r:Option<usize>)
  ensures r.is_some()==(pos < usize::MAX),r.is_some()==>r.unwrap() as int==pos as int+1
 {if pos==usize::MAX{None}else{Some(pos+1)}}
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn gp_step(offset:u32)->(r:(u32,u32))
     requires offset<48
@@ -256,6 +269,12 @@ unsafe fn write_fp(dest: *mut u8, size: Size, val: FloatValue) {
     if size == Size::Extended {
         // The SysV object has an 80-bit payload. x87's tbyte store does
         // not clobber the six ABI padding bytes or adjacent C objects.
+        #[cfg(target_arch = "aarch64")]
+        // SAFETY: the binary128 object is 16 writable, possibly unaligned bytes.
+        unsafe {
+            dest.cast::<[u64; 2]>().write_unaligned([val.mant, val.se]);
+        }
+        #[cfg(target_arch = "x86_64")]
         unsafe {
             core::arch::asm!("fld tbyte ptr [{src}]","fstp tbyte ptr [{dst}]",
             src=in(reg)&val,dst=in(reg)dest,options(nostack,preserves_flags));
@@ -627,7 +646,14 @@ pub unsafe extern "C" fn vsscanf(s: *const c_char, f: *const c_char, args: *mut 
 #[cfg(not(test))]
 #[path = "file_scan.rs"]
 mod file_scan;
-#[cfg(not(test))]
+#[cfg(target_arch = "aarch64")]
+core::arch::global_asm!(
+    include_str!("../../velc-arch/src/va_macro_aarch64.S"),
+    include_str!("entry_aarch64.S"),
+    ".weak __isoc99_vsscanf",
+    ".set __isoc99_vsscanf, vsscanf"
+);
+#[cfg(all(not(test), target_arch = "x86_64"))]
 core::arch::global_asm!(
     include_str!("entry.S"),
     ".weak __isoc99_vsscanf",

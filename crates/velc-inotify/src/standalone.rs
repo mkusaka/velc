@@ -1,6 +1,7 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
 #[cfg(not(velc_inotify_fixture))]
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::ffi::c_char;
 use vstd::prelude::*;
@@ -44,7 +45,7 @@ fn raw(o: Op, a: u64, b: u64, c: u64) -> u64 {
     {
         let mut r = number(o);
         unsafe {
-            asm!("syscall",inlateout("rax")r,in("rdi")a,in("rsi")b,in("rdx")c,lateout("rcx")_,lateout("r11")_,options(nostack));
+            #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")r,in("rdi")a,in("rsi")b,in("rdx")c,lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(r), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), 0, 0, 0) as _; }
         }
         r
     }
@@ -82,3 +83,7 @@ pub unsafe extern "C" fn inotify_add_watch(fd: i32, p: *const c_char, mask: u32)
 pub extern "C" fn inotify_rm_watch(fd: i32, wd: i32) -> i32 {
     finish(raw(Op::Remove, word(fd), word(wd), 0))
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

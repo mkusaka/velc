@@ -9,6 +9,7 @@ const BAD: *mut c_void = usize::MAX as *mut c_void;
 const HEAD: usize = 20;
 const PREFIX: usize = size_of::<usize>();
 const PATH: usize = 4096;
+#[cfg(target_arch = "x86_64")]
 #[repr(C)]
 struct Stat {
     dev: u64,
@@ -22,7 +23,24 @@ struct Stat {
     len: i64,
     tail: [u64; 11],
 }
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+struct Stat {
+    dev: u64,
+    ino: u64,
+    mode: u32,
+    nlink: u32,
+    uid: u32,
+    gid: u32,
+    rdev: u64,
+    pad: u64,
+    len: i64,
+    tail: [u64; 9],
+}
+#[cfg(target_arch = "x86_64")]
 const _: () = assert!(size_of::<Stat>() == 144 && core::mem::offset_of!(Stat, len) == 48);
+#[cfg(target_arch = "aarch64")]
+const _: () = assert!(size_of::<Stat>() == 128 && core::mem::offset_of!(Stat, len) == 48);
 unsafe extern "C" {
     fn open(p: *const c_char, flags: i32, ...) -> i32;
     fn close(fd: i32) -> i32;

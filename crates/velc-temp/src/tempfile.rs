@@ -1,4 +1,5 @@
 use crate::checks::{self, Span};
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
@@ -14,8 +15,8 @@ unsafe extern "C" {
 pub(crate) fn raw_random(buf: *mut u8, n: usize, flags: u32) -> usize {
     let r;
     unsafe {
-        asm!("syscall",inlateout("rax") checks::SYS_GETRANDOM=>r,in("rdi") buf,
-            in("rsi") n,in("rdx") flags as usize,lateout("rcx") _,lateout("r11") _,options(nostack));
+        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax") checks::SYS_GETRANDOM=>r,in("rdi") buf,
+            in("rsi") n,in("rdx") flags as usize,lateout("rcx") _,lateout("r11") _,options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(checks::SYS_GETRANDOM), crate::arch::Word::word(buf), crate::arch::Word::word(n), crate::arch::Word::word(flags as usize), 0, 0, 0) as _; }
     }
     r
 }

@@ -1,5 +1,8 @@
 #![allow(clippy::manual_range_contains)] // Keep the executable predicates aligned with Verus contracts.
 //! Checked integer representation cores for IEEE nextafter, frexp and modf.
+#[cfg(target_arch = "aarch64")]
+use super::fp::{add32, add64, div32, div64, mul32, mul64, zero32, zero64};
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
 
@@ -1060,9 +1063,13 @@ fn logb_bits32(bits: u32) -> (out: (u8, i32))
 // Hardware bit transport, real scalar FP effects and valid C output stores
 // are the trust boundary for these public wrappers.
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn nextafter(x: f64, mut y: f64) -> f64 {
+pub extern "C" fn nextafter(
+    x: f64,
+    #[cfg_attr(target_arch = "aarch64", allow(unused_mut))] mut y: f64,
+) -> f64 {
     let (bits, effect) = step64(x.to_bits(), y.to_bits());
     let result = f64::from_bits(bits);
+    #[cfg(target_arch = "x86_64")]
     unsafe {
         match effect {
             1 => {
@@ -1078,6 +1085,17 @@ pub extern "C" fn nextafter(x: f64, mut y: f64) -> f64 {
             _ => (),
         }
     }
+    #[cfg(target_arch = "aarch64")]
+    match effect {
+        1 => return add64(x, y),
+        2 => {
+            add64(x, x);
+        }
+        3 => {
+            add64(mul64(x, x), mul64(result, result));
+        }
+        _ => (),
+    }
     result
 }
 
@@ -1088,10 +1106,13 @@ pub unsafe extern "C" fn frexp(x: f64, expo: *mut i32) -> f64 {
     let (bits, e, subnormal) = split_exp64(x.to_bits());
     if subnormal {
         let scale = f64::from_bits(0x43f0000000000000);
+        #[cfg(target_arch = "x86_64")]
         unsafe {
             asm!("mulsd {x}, {scale}", x = inout(xmm_reg) x => _,
                  scale = in(xmm_reg) scale, options(nostack, preserves_flags));
         }
+        #[cfg(target_arch = "aarch64")]
+        mul64(x, scale);
     }
     if let Some(value) = e {
         unsafe {
@@ -1115,9 +1136,13 @@ pub unsafe extern "C" fn modf(x: f64, integral: *mut f64) -> f64 {
 // Hardware bit transport, real scalar FP effects and valid C output stores
 // are the trust boundary for these public wrappers.
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn nextafterf(x: f32, mut y: f32) -> f32 {
+pub extern "C" fn nextafterf(
+    x: f32,
+    #[cfg_attr(target_arch = "aarch64", allow(unused_mut))] mut y: f32,
+) -> f32 {
     let (bits, effect) = step32(x.to_bits(), y.to_bits());
     let result = f32::from_bits(bits);
+    #[cfg(target_arch = "x86_64")]
     unsafe {
         match effect {
             1 => {
@@ -1133,6 +1158,17 @@ pub extern "C" fn nextafterf(x: f32, mut y: f32) -> f32 {
             _ => (),
         }
     }
+    #[cfg(target_arch = "aarch64")]
+    match effect {
+        1 => return add32(x, y),
+        2 => {
+            add32(x, x);
+        }
+        3 => {
+            add32(mul32(x, x), mul32(result, result));
+        }
+        _ => (),
+    }
     result
 }
 
@@ -1143,10 +1179,13 @@ pub unsafe extern "C" fn frexpf(x: f32, expo: *mut i32) -> f32 {
     let (bits, e, subnormal) = split_exp32(x.to_bits());
     if subnormal {
         let scale = f32::from_bits(0x5f800000);
+        #[cfg(target_arch = "x86_64")]
         unsafe {
             asm!("mulss {x}, {scale}", x = inout(xmm_reg) x => _,
                  scale = in(xmm_reg) scale, options(nostack, preserves_flags));
         }
+        #[cfg(target_arch = "aarch64")]
+        mul32(x, scale);
     }
     if let Some(value) = e {
         unsafe {
@@ -1169,6 +1208,7 @@ pub unsafe extern "C" fn modff(x: f32, integral: *mut f32) -> f32 {
 
 // Do not write MXCSR manually; a real operation preserves sticky flags and
 // has the native enabled-exception behavior of the pinned implementation.
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn raise_invalid_logb() {
     unsafe {
@@ -1177,6 +1217,39 @@ fn raise_invalid_logb() {
     }
 }
 
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+fn raise_invalid_logb() {
+    div32(0.0, 0.0);
+}
+
+#[cfg(target_arch = "aarch64")]
+macro_rules! logb_exports {
+    ($i:ident, $l:ident, $split:ident, $f:ty, $mul:ident, $zero:ident, $div:ident) => {
+        #[cfg_attr(not(test), unsafe(no_mangle))]
+        pub extern "C" fn $i(x: $f) -> i32 {
+            let (kind, exp) = $split(x.to_bits());
+            if kind >= 2 {
+                raise_invalid_logb();
+            }
+            exp
+        }
+
+        #[cfg_attr(not(test), unsafe(no_mangle))]
+        pub extern "C" fn $l(x: $f) -> $f {
+            let (kind, exp) = $split(x.to_bits());
+            if kind >= 3 {
+                return $mul(x, x);
+            }
+            if kind != 0 && $zero(x) {
+                return $div(-1.0, $mul(x, x));
+            }
+            exp as $f // always exactly representable
+        }
+    };
+}
+
+#[cfg(target_arch = "x86_64")]
 macro_rules! logb_exports {
     ($i:ident, $l:ident, $split:ident, $f:ty, $mul:literal, $cmp:literal, $div:literal) => {
         #[cfg_attr(not(test), unsafe(no_mangle))]
@@ -1227,5 +1300,11 @@ macro_rules! logb_exports {
         }
     };
 }
+#[cfg(target_arch = "x86_64")]
 logb_exports!(ilogb, logb, logb_bits64, f64, "mulsd", "ucomisd", "divsd");
+#[cfg(target_arch = "x86_64")]
 logb_exports!(ilogbf, logbf, logb_bits32, f32, "mulss", "ucomiss", "divss");
+#[cfg(target_arch = "aarch64")]
+logb_exports!(ilogb, logb, logb_bits64, f64, mul64, zero64, div64);
+#[cfg(target_arch = "aarch64")]
+logb_exports!(ilogbf, logbf, logb_bits32, f32, mul32, zero32, div32);

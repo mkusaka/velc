@@ -1,8 +1,9 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![allow(clippy::missing_safety_doc, clippy::manual_range_contains)]
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
 use core::{
-    arch::asm,
     ffi::c_void,
     mem::{offset_of, size_of},
     ptr,
@@ -260,8 +261,8 @@ fn thread_cpu_clock(tid:i32)->(id:i32)
 fn raw(n: usize, a: [usize; 6]) -> usize {
     let r;
     unsafe {
-        asm!("syscall", inlateout("rax") n=>r, in("rdi") a[0], in("rsi") a[1],in("rdx") a[2],
-        in("r10") a[3], in("r8") a[4],in("r9") a[5],out("rcx") _,out("r11") _,options(nostack));
+        #[cfg(target_arch = "x86_64")] asm!("syscall", inlateout("rax") n=>r, in("rdi") a[0], in("rsi") a[1],in("rdx") a[2],
+        in("r10") a[3], in("r8") a[4],in("r9") a[5],out("rcx") _,out("r11") _,options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(n), crate::arch::Word::word(a[0]), crate::arch::Word::word(a[1]), crate::arch::Word::word(a[2]), crate::arch::Word::word(a[3]), crate::arch::Word::word(a[4]), crate::arch::Word::word(a[5])) as _; }
     }
     r
 }
@@ -620,3 +621,7 @@ pub unsafe extern "C" fn pthread_setschedprio(target: *mut Thread, prio: i32) ->
         })
     }
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

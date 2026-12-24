@@ -74,7 +74,7 @@ unsafe extern "C" {
     fn malloc(n: usize) -> *mut c_void;
     fn free(p: *mut c_void);
     fn realloc(p: *mut c_void, n: usize) -> *mut c_void;
-    fn strlen(p: *const i8) -> usize;
+    fn strlen(p: *const core::ffi::c_char) -> usize;
     fn strcmp(a: *const u8, b: *const u8) -> i32;
     fn strndup(p: *const u8, n: usize) -> *mut u8;
     fn strdup(p: *const u8) -> *mut u8;
@@ -269,6 +269,10 @@ unsafe fn prefix(
         Some((pos, p, kind))
     }
 }
+#[cfg(target_arch = "x86_64")]
+const STAT_MODE: usize = 24;
+#[cfg(target_arch = "aarch64")]
+const STAT_MODE: usize = 16;
 unsafe fn walk(b: *mut u8, at: usize, pat: *const u8, f: i32, cb: ErrFn, m: &mut Matches) -> i32 {
     unsafe {
         let mut stack: *mut Frame = ptr::null_mut();
@@ -285,7 +289,7 @@ unsafe fn walk(b: *mut u8, at: usize, pat: *const u8, f: i32, cb: ErrFn, m: &mut
                         && stat(b, st.as_mut_ptr().cast()) == 0
                     {
                         let mode =
-                            ptr::read_unaligned(st.as_ptr().cast::<u8>().add(24).cast::<u32>());
+                            ptr::read_unaligned(st.as_ptr().cast::<u8>().add(STAT_MODE).cast::<u32>());
                         kind = if mode & 0xf000 == 0x4000 { 4 } else { 8 }
                     }
                     if kind == 0 && lstat(b, st.as_mut_ptr().cast()) != 0 {

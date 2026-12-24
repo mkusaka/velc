@@ -1,10 +1,14 @@
 use super::float_fmt::{raise_hex_flags_masked, round_up, rounding};
 use super::format_grammar::{ALT, LEFT, PLUS, SPACE, ZERO};
-use super::stdio::{Out, Spec};
+use super::stdio::{Out, Significand, Spec};
 use vstd::prelude::*;
 
 const BASE: u32 = 1_000_000_000;
+#[cfg(target_arch = "x86_64")]
 const SLOTS: usize = 1284;
+// 5^16494 times a 113-bit significand has at most 11564 decimal digits.
+#[cfg(target_arch = "aarch64")]
+const SLOTS: usize = 1286;
 const EOVERFLOW: i32 = 75;
 const MUL_5_12: u32 = 244140625;
 const POWERS: [u32; 9] = [
@@ -37,12 +41,21 @@ fn decimal_carry(value:u32,step:u32)->(r:u32)
     value-discarded+step
 }
 
+#[cfg(target_arch = "x86_64")]
 fn decimal_shift(raw:u16)->(p:i32)
     requires raw<0x7fff,
     ensures -16445<=p<=16320,
         p as int==if raw==0 {-16445} else {raw as int-16446},
 {
     if raw==0 {-16445} else {raw as i32-16446}
+}
+#[cfg(target_arch = "aarch64")]
+fn decimal_shift(raw:u16)->(p:i32)
+    requires raw<0x7fff,
+    ensures -16494<=p<=16271,
+        p as int==if raw==0 {-16494} else {raw as int-16495},
+{
+    if raw==0 {-16494} else {raw as i32-16495}
 }
 
 fn decimal_cut(form:u8,exp:i32,p:i32)->(c:i32)
@@ -52,9 +65,16 @@ fn decimal_cut(form:u8,exp:i32,p:i32)->(c:i32)
     if form==b'f' {p+exp+1} else if form==b'e' {p+1} else {p}
 }
 
+#[cfg(target_arch = "x86_64")]
 fn has_seed_tail(sig:u64)->(r:bool)
     ensures r==(sig&0x7_ffff_ffff!=0),
 { sig&0x7_ffff_ffff!=0 }
+// The binary128 reference splits the normalized significand after scaling by
+// 2^28 as well, so the first conversion is exact for 29 leading bits only.
+#[cfg(target_arch = "aarch64")]
+fn has_seed_tail(sig:u128)->(r:bool)
+    ensures r==(sig&0x7_ffff_ffff_ffff_ffff_ffff_ffffu128!=0),
+{ sig&0x7_ffff_ffff_ffff_ffff_ffff_ffffu128!=0 }
 
 fn decimal_notation(form:u8,exp:i32,p:i32)->(sci:bool)
     ensures sci==(form==b'e'||form==b'g'&&(exp< -4||p<=exp)),
@@ -69,13 +89,13 @@ struct Decimal {
     retained: usize,
 }
 impl Decimal {
-    fn init(work: &mut Self, mut frac: u64, shift: i32) -> Option<()> {
+    fn init(work: &mut Self, mut frac: Significand, shift: i32) -> Option<()> {
         if frac == 0 {
             return Some(());
         }
         while frac != 0 {
-            *work.limbs.get_mut(work.used)? = (frac % u64::from(BASE)) as u32;
-            frac /= u64::from(BASE);
+            *work.limbs.get_mut(work.used)? = (frac % Significand::from(BASE)) as u32;
+            frac /= Significand::from(BASE);
             work.used += 1;
         }
         let k = if shift < 0 {
@@ -210,7 +230,7 @@ impl Decimal {
 
 // This large exact-coefficient workspace belongs to its own stack frame.
 #[inline(never)]
-pub(super) fn decimal80(sp: &Spec, out: &mut Out<'_>, sig: u64, se: u16) -> Result<(), i32> {
+pub(super) fn decimal80(sp: &Spec, out: &mut Out<'_>, sig: Significand, se: u16) -> Result<(), i32> {
     let raw = se & 0x7fff;
     let negative = se >> 15 != 0;
     let form = sp.conv.to_ascii_lowercase();

@@ -1,5 +1,6 @@
 //! Linux x86-64 static POSIX subset. Keep out of mixed-libc processes.
 use crate::checks::{self, SleepRoute, StatRoute};
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::ffi::{c_char, c_int, c_void};
 use core::mem::{MaybeUninit, align_of, offset_of, size_of};
@@ -25,6 +26,7 @@ pub struct Timespec {
 // The reference's native struct stat and Linux native kernel stat layout
 // agree on all data fields. The libc result explicitly normalizes reserved
 // words rather than promising to preserve bytes returned by the kernel.
+#[cfg(target_arch = "x86_64")]
 #[repr(C)]
 pub struct Stat {
     dev: u64,
@@ -44,6 +46,40 @@ pub struct Stat {
     reserved: [i64; 3],
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+pub struct Stat {
+    dev: u64,
+    ino: u64,
+    mode: u32,
+    nlink: u32,
+    uid: u32,
+    gid: u32,
+    rdev: u64,
+    pad: u64,
+    size: i64,
+    blksize: i32,
+    pad2: i32,
+    blocks: i64,
+    atime: Timespec,
+    mtime: Timespec,
+    ctime: Timespec,
+    reserved: [u32; 2],
+}
+
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+fn normalize_stat(s:Stat)->(r:Stat)
+    ensures r.pad==0, r.pad2==0, r.reserved@[0]==0, r.reserved@[1]==0,
+        r.dev==s.dev, r.ino==s.ino, r.nlink==s.nlink, r.mode==s.mode,
+        r.uid==s.uid, r.gid==s.gid, r.rdev==s.rdev, r.size==s.size,
+        r.blksize==s.blksize, r.blocks==s.blocks,
+        r.atime.sec==s.atime.sec, r.atime.nsec==s.atime.nsec,
+        r.mtime.sec==s.mtime.sec, r.mtime.nsec==s.mtime.nsec,
+        r.ctime.sec==s.ctime.sec, r.ctime.nsec==s.ctime.nsec,
+{ Stat {pad:0,pad2:0,reserved:[0;2],..s} }
+
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn normalize_stat(s:Stat)->(r:Stat)
     ensures r.pad==0, r.reserved@[0]==0, r.reserved@[1]==0, r.reserved@[2]==0,
@@ -69,9 +105,22 @@ fn normalize_stat(s:Stat)->(r:Stat)
 const _: () = assert!(size_of::<Timespec>() == 16 && align_of::<Timespec>() == 8);
 const _: () = assert!(offset_of!(Timespec, nsec) == 8);
 const _: () = assert!(size_of::<Timeval>() == 16 && offset_of!(Timeval, usec) == 8);
+#[cfg(target_arch = "x86_64")]
 const _: () = assert!(size_of::<Stat>() == 144 && align_of::<Stat>() == 8);
+#[cfg(target_arch = "x86_64")]
 const _: () = assert!(offset_of!(Stat, nlink) == 16 && offset_of!(Stat, mode) == 24);
+#[cfg(target_arch = "x86_64")]
 const _: () = assert!(offset_of!(Stat, rdev) == 40 && offset_of!(Stat, size) == 48);
+#[cfg(target_arch = "x86_64")]
+const _: () = assert!(offset_of!(Stat, atime) == 72 && offset_of!(Stat, reserved) == 120);
+
+#[cfg(target_arch = "aarch64")]
+const _: () = assert!(size_of::<Stat>() == 128 && align_of::<Stat>() == 8);
+#[cfg(target_arch = "aarch64")]
+const _: () = assert!(offset_of!(Stat, mode) == 16 && offset_of!(Stat, nlink) == 20);
+#[cfg(target_arch = "aarch64")]
+const _: () = assert!(offset_of!(Stat, rdev) == 32 && offset_of!(Stat, size) == 48);
+#[cfg(target_arch = "aarch64")]
 const _: () = assert!(offset_of!(Stat, atime) == 72 && offset_of!(Stat, reserved) == 120);
 
 #[inline(always)]
@@ -79,8 +128,8 @@ fn sys5(nr: usize, a: usize, b: usize, c: usize, d: usize, e: usize) -> usize {
     let r;
     // The kernel can access caller buffers. Do not mark as pure or nomem.
     unsafe {
-        asm!("syscall", inlateout("rax") nr => r, in("rdi") a, in("rsi") b, in("rdx") c,
-            in("r10") d, in("r8") e, lateout("rcx") _, lateout("r11") _, options(nostack));
+        #[cfg(target_arch = "x86_64")] asm!("syscall", inlateout("rax") nr => r, in("rdi") a, in("rsi") b, in("rdx") c,
+            in("r10") d, in("r8") e, lateout("rcx") _, lateout("r11") _, options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(nr), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), crate::arch::Word::word(e), 0) as _; }
     }
     r
 }

@@ -2,7 +2,12 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 // Scalar binary64 logarithm. Numerical algorithm and tables ported from
 // musl v1.2.6 src/math/log.c (Arm 2018, MIT); see LICENSE-MIT.
+// The split centres in TAB2 only serve the unfused x86_64 reduction.
+#[cfg_attr(target_arch = "aarch64", allow(dead_code))]
 mod table;
+#[cfg(target_arch = "aarch64")]
+use crate::arch::fp::{div64, fma64, mul64, sub64};
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
 verus! {
@@ -51,6 +56,7 @@ fn bin(u: u64) -> f64 {
     f64::from_bits(u)
 }
 // Deliberately not pure: preserve the actual masked SSE2 exception state.
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn invalid(mut x: f64) -> f64 {
     unsafe {
@@ -58,6 +64,7 @@ fn invalid(mut x: f64) -> f64 {
     }
     x
 }
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn pole() -> f64 {
     let mut n = -1.0f64;
@@ -69,6 +76,7 @@ fn pole() -> f64 {
 }
 // Rust arithmetic may be speculated across the positive-subnormal branch.
 // Keep scaling an observable operation so normal maximum values cannot raise overflow.
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn scale_subnormal(mut x: f64) -> f64 {
     let scale = 4503599627370496.0f64;
@@ -76,6 +84,22 @@ fn scale_subnormal(mut x: f64) -> f64 {
         asm!("mulsd {x}, {scale}", x=inout(xmm_reg)x,scale=in(xmm_reg)scale,options(nostack,nomem));
     }
     x
+}
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+fn invalid(x: f64) -> f64 {
+    let z = sub64(x, x);
+    div64(z, z)
+}
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+fn pole() -> f64 {
+    div64(-1.0, 0.0)
+}
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+fn scale_subnormal(x: f64) -> f64 {
+    mul64(x, 4503599627370496.0)
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn log(x: f64) -> f64 {
@@ -119,7 +143,11 @@ pub extern "C" fn log(x: f64) -> f64 {
     let inv = bin(table::TAB[i]);
     let logc = bin(table::TAB[i + 1]);
     let z = bin(iz);
+    #[cfg(target_arch = "x86_64")]
     let r = ((z - bin(table::TAB2[i])) - bin(table::TAB2[i + 1])) * inv;
+    // The pinned source takes this branch when the target has a fast FMA.
+    #[cfg(target_arch = "aarch64")]
+    let r = fma64(z, inv, -1.0);
     let kd = k as f64;
     let w = kd * bin(table::LN2HI[0]) + logc;
     let hi = w + r;
@@ -128,3 +156,7 @@ pub extern "C" fn log(x: f64) -> f64 {
     let a = |i: usize| bin(table::POLY[i]);
     (lo + r2 * a(0) + r * r2 * (a(1) + r * a(2) + r2 * (a(3) + r * a(4)))) + hi
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

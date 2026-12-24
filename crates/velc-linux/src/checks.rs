@@ -1,5 +1,9 @@
 use vstd::prelude::*;
 verus! {
+#[cfg(target_arch = "x86_64")]
+pub const LARGEFILE: usize = 0x8000;
+#[cfg(target_arch = "aarch64")]
+pub const LARGEFILE: usize = 0x20000;
 pub const EINVAL: i32 = 22;
 pub const ENOMEM: i32 = 12;
 pub const ENOENT: i32 = 2;
@@ -86,12 +90,27 @@ pub fn memory_pages(total:u64, free:u64, buffers:u64, unit:u32, available:bool)-
     let pages=bytes/4096;
     pages as i64
 }
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 pub fn signal_stack(frame:usize,recommended:bool)->(r:i64)
     ensures r as int==(if frame<1024 {1024int}else{frame as int}
                          +(if recommended{7168int}else{1024int}))%4294967296int
 {
     let full=frame.max(1024); let f=(full as u64%4294967296u64) as u32;
+    let add=if recommended{7168u32}else{1024u32};
+    let out=f.wrapping_add(add);
+    proof {
+        vstd::arithmetic::div_mod::lemma_add_mod_noop(full as int,add as int,4294967296);
+    }
+    out as i64
+}
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+pub fn signal_stack(frame:usize,recommended:bool)->(r:i64)
+    ensures r as int==(if frame<5120 {5120int}else{frame as int}
+                         +(if recommended{7168int}else{1024int}))%4294967296int
+{
+    let full=frame.max(5120); let f=(full as u64%4294967296u64) as u32;
     let add=if recommended{7168u32}else{1024u32};
     let out=f.wrapping_add(add);
     proof {
@@ -167,9 +186,9 @@ pub fn protect_pages(addr: usize, n: usize) -> (r: Option<Protect>)
 
 #[inline(always)]
 pub fn fcntl_arg(cmd: i32, arg: usize) -> (r: usize)
-    ensures r == if cmd == 4 { arg | 0x8000 } else { arg },
+    ensures r == if cmd == 4 { arg | LARGEFILE } else { arg },
 {
-    if cmd == 4 { arg | 0x8000 } else { arg }
+    if cmd == 4 { arg | LARGEFILE } else { arg }
 }
 
 #[inline(always)]

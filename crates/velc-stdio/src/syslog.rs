@@ -1,7 +1,9 @@
 //! Native musl 1.2.6 wire profile. /dev/log and optional console are used
 //! only by the normal production call; tests interpose all transport.
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
 use core::{
-    arch::{asm, global_asm},
+    arch::global_asm,
     ffi::{c_char, c_int, c_long, c_void},
     mem::MaybeUninit,
     ptr,
@@ -117,9 +119,9 @@ fn stderr_window(prefix:usize,end:usize,append:bool)->(r:(usize,usize))
 
 fn futex(op: usize, e: u32) {
     unsafe {
-        asm!("syscall",inlateout("rax")202usize=>_,in("rdi")LOCK.as_ptr(),
+        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")202usize=>_,in("rdi")LOCK.as_ptr(),
              in("rsi")op,in("rdx")e,in("r10")0usize,in("r8")0usize,in("r9")0usize,
-             lateout("rcx")_,lateout("r11")_,options(nostack));
+             lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { let _ = crate::arch::syscall(crate::arch::Word::word(202usize), crate::arch::Word::word(LOCK.as_ptr()), crate::arch::Word::word(op), crate::arch::Word::word(e), crate::arch::Word::word(0usize), crate::arch::Word::word(0usize), crate::arch::Word::word(0usize)); }
     }
 }
 fn lock() {

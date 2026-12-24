@@ -1,4 +1,10 @@
 //! Native binary32 Sun scalar asin/acos; see INVERSE32-PROVENANCE.
+#[cfg(target_arch = "aarch64")]
+use super::fp::{
+    add32 as a, add64 as aa, bits32 as bits, div32 as d, mul32 as m, mul64 as mm, narrow,
+    sqrt32 as root32, sqrt64 as root64, sub32 as s, sub64 as ss, widen,
+};
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
 
@@ -49,6 +55,7 @@ fn truncate_root(v:u32)->(r:u32)
 }
 }
 
+#[cfg(target_arch = "x86_64")]
 macro_rules! op {
  ($n:ident,$t:ty,$i:literal) => {
     #[inline(always)] fn $n(a:$t,b:$t)->$t {
@@ -58,14 +65,22 @@ macro_rules! op {
     }
  }
 }
+#[cfg(target_arch = "x86_64")]
 op!(a, f32, "addss");
+#[cfg(target_arch = "x86_64")]
 op!(s, f32, "subss");
+#[cfg(target_arch = "x86_64")]
 op!(m, f32, "mulss");
+#[cfg(target_arch = "x86_64")]
 op!(d, f32, "divss");
+#[cfg(target_arch = "x86_64")]
 op!(aa, f64, "addsd");
+#[cfg(target_arch = "x86_64")]
 op!(ss, f64, "subsd");
+#[cfg(target_arch = "x86_64")]
 op!(mm, f64, "mulsd");
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn bits(x: f32) -> u32 {
     let r;
@@ -74,6 +89,7 @@ fn bits(x: f32) -> u32 {
     }
     r
 }
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn widen(x: f32) -> f64 {
     let r;
@@ -82,6 +98,7 @@ fn widen(x: f32) -> f64 {
     }
     r
 }
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn narrow(x: f64) -> f32 {
     let r;
@@ -90,6 +107,7 @@ fn narrow(x: f64) -> f32 {
     }
     r
 }
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn root32(mut x: f32) -> f32 {
     unsafe {
@@ -97,6 +115,7 @@ fn root32(mut x: f32) -> f32 {
     }
     x
 }
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn root64(mut x: f64) -> f64 {
     unsafe {

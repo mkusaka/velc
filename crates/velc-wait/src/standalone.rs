@@ -1,7 +1,9 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
 use core::{
-    arch::{asm, global_asm},
+    arch::global_asm,
     cell::UnsafeCell,
     mem::{align_of, offset_of, size_of},
     ptr,
@@ -218,8 +220,8 @@ fn condition_result(signaled:bool,wait:i32,reacquire:i32)->(r:i32)
 fn raw(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
     let out;
     unsafe {
-        asm!("syscall", inlateout("rax")n=>out,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,
- in("r8")e,in("r9")f,lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "x86_64")] asm!("syscall", inlateout("rax")n=>out,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,
+ in("r8")e,in("r9")f,lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { out = crate::arch::syscall(crate::arch::Word::word(n), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), crate::arch::Word::word(e), crate::arch::Word::word(f)) as _; }
     }
     out
 }
@@ -236,7 +238,7 @@ fn tid() -> u32 {
     // and the fork child refreshes its own slot. Use a real syscall in the
     // late-exit/invalid-slot case, never another thread's cached identity.
     unsafe {
-        asm!("mov {0:e}, fs:[48]",out(reg)cached,options(nostack,readonly,preserves_flags));
+        #[cfg(target_arch = "x86_64")] asm!("mov {0:e}, fs:[48]",out(reg)cached,options(nostack,readonly,preserves_flags)); #[cfg(target_arch = "aarch64")] { cached = crate::arch::thread_record().add(48).cast::<u32>().read_volatile() as _; }
     }
     if let Some(me) = local_owner(cached) {
         me
@@ -659,3 +661,8 @@ mod c11;
 mod robust;
 
 mod pi;
+
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

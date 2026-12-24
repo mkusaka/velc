@@ -15,3 +15,8 @@ core::arch::global_asm!(
     ".type malloc, @function",
     ".set malloc, __velc_malloc"
 );
+
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

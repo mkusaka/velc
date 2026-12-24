@@ -89,12 +89,31 @@ fn kernel_flags(flags: u32) -> (result: u64)
     r
 }
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn min_alt_stack(frame: usize) -> (result: usize)
     ensures result == ((if frame < 1024 { 1024 } else { frame } as int + 1024) % 0x1_0000_0000int) as usize,
 {
     // musl's sysconf stores this sum in an unsigned C int before returning.
     let floor = if frame < 1024 { 1024 } else { frame };
+    let lo = floor as u32;
+    assert(lo as int == floor as int % 0x1_0000_0000int) by (bit_vector)
+        requires lo == floor as u32;
+    let result = lo.wrapping_add(1024);
+    assert(result as int == (lo as int + 1024) % 0x1_0000_0000int);
+    proof {
+        vstd::arithmetic::div_mod::lemma_add_mod_noop(floor as int, 1024, 0x1_0000_0000);
+    }
+    result as usize
+}
+// The traditional AArch64 minimum is 6144, of which 1024 is working space.
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+fn min_alt_stack(frame: usize) -> (result: usize)
+    ensures result == ((if frame < 5120 { 5120 } else { frame } as int + 1024) % 0x1_0000_0000int) as usize,
+{
+    // musl's sysconf stores this sum in an unsigned C int before returning.
+    let floor = if frame < 5120 { 5120 } else { frame };
     let lo = floor as u32;
     assert(lo as int == floor as int % 0x1_0000_0000int) by (bit_vector)
         requires lo == floor as u32;
@@ -197,9 +216,18 @@ global_asm!(
     ".hidden __velc_sigreturn",
     ".type __velc_sigreturn,@function",
     "__velc_sigreturn:",
+    #[cfg(target_arch = "x86_64")]
     "mov eax, 15",
+    #[cfg(target_arch = "x86_64")]
     "syscall",
+    #[cfg(target_arch = "x86_64")]
     "ud2",
+    #[cfg(target_arch = "aarch64")]
+    "mov x8, #139",
+    #[cfg(target_arch = "aarch64")]
+    "svc 0",
+    #[cfg(target_arch = "aarch64")]
+    "brk #1",
     ".size __velc_sigreturn,.-__velc_sigreturn",
     ".hidden __sigaction",
     ".weak sigaction",
@@ -215,8 +243,8 @@ unsafe fn sys(num: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
     let ret;
     // SAFETY: each caller supplies the syscall-specific argument contract.
     unsafe {
-        asm!("syscall", inlateout("rax") num => ret, in("rdi") a, in("rsi") b,
-             in("rdx") c, in("r10") d, lateout("rcx") _, lateout("r11") _, options(nostack));
+        #[cfg(target_arch = "x86_64")] asm!("syscall", inlateout("rax") num => ret, in("rdi") a, in("rsi") b,
+             in("rdx") c, in("r10") d, lateout("rcx") _, lateout("r11") _, options(nostack)); #[cfg(target_arch = "aarch64")] { ret = crate::arch::syscall(crate::arch::Word::word(num), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), 0, 0) as _; }
     }
     ret
 }
@@ -458,7 +486,10 @@ pub extern "C" fn abort() -> ! {
         let _ = sys(14, UNBLOCK, (&bit as *const u64) as usize, 0, SIGMASK_SIZE);
         let _ = sys(200, tid, KILL, 0, 0);
         let _ = sys(231, 127, 0, 0, 0);
+        #[cfg(target_arch = "x86_64")]
         asm!("ud2", options(noreturn, nostack));
+        #[cfg(target_arch = "aarch64")]
+        asm!("udf #0", options(noreturn, nostack));
     }
 }
 
@@ -484,3 +515,7 @@ pub unsafe extern "C" fn __assert_fail(
     }
     abort()
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

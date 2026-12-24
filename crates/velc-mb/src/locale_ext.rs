@@ -16,7 +16,7 @@ static UTF8: Locale = Locale { utf: true };
 fn selection(next: Option<*mut Locale>) -> *mut Locale {
     let tp: *mut u8;
     unsafe {
-        core::arch::asm!("mov {}, fs:[0]",out(reg)tp,options(nostack,readonly,preserves_flags));
+        #[cfg(target_arch = "x86_64")] core::arch::asm!("mov {}, fs:[0]",out(reg)tp,options(nostack,readonly,preserves_flags)); #[cfg(target_arch = "aarch64")] { tp = crate::arch::thread_record(); }
         let slot = &*tp.add(168).cast::<AtomicPtr<Locale>>();
         match next {
             None => slot.load(Ordering::Relaxed),
@@ -87,9 +87,18 @@ fn duplicate_mode(kind:u8,global_mode:bool,explicit:bool)->(r:Option<bool>)
     ensures r==if kind==0{None}else if kind==1{Some(global_mode)}else{Some(explicit)}
 {if kind==0{None}else if kind==1{Some(global_mode)}else{Some(explicit)}}
 
+#[cfg(target_arch = "x86_64")]
 const C_POSIX_FLAGS:[i8;14]=[127,127,127,127,127,127,127,127,127,127,127,127,127,127];
+#[cfg(target_arch = "x86_64")]
 proof fn posix_flag_shape()
     ensures C_POSIX_FLAGS@.len()==14, forall|i:int| 0<=i<14 ==> #[trigger] C_POSIX_FLAGS@[i]==127
+{}
+// Plain char is unsigned on AArch64, so CHAR_MAX is 255.
+#[cfg(target_arch = "aarch64")]
+const C_POSIX_FLAGS:[u8;14]=[255,255,255,255,255,255,255,255,255,255,255,255,255,255];
+#[cfg(target_arch = "aarch64")]
+proof fn posix_flag_shape()
+    ensures C_POSIX_FLAGS@.len()==14, forall|i:int| 0<=i<14 ==> #[trigger] C_POSIX_FLAGS@[i]==255
 {}
 #[inline(always)]
 fn masked(mask:i32,cat:u32)->(r:bool)

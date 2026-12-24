@@ -1,13 +1,22 @@
 use super::ctanh::flipped;
+#[cfg(target_arch = "aarch64")]
+use super::packed::{clogf, csqrtf};
 use super::*;
+#[cfg(target_arch = "aarch64")]
+use crate::arch::fp::{add32, add64, narrow, widen};
 unsafe extern "C" {
     fn csqrt(z: Pair) -> Pair;
+    #[cfg(target_arch = "x86_64")]
     fn csqrtf(z: f64) -> f64;
     fn clog(z: Pair) -> Pair;
+    #[cfg(target_arch = "x86_64")]
     fn clogf(z: f64) -> f64;
 }
+#[cfg(target_arch = "x86_64")]
 op!(add64, f64, "addsd");
+#[cfg(target_arch = "x86_64")]
 op!(add32, f32, "addss");
+#[cfg(target_arch = "x86_64")]
 fn widen(x: f32) -> f64 {
     let r;
     unsafe {
@@ -15,6 +24,7 @@ fn widen(x: f32) -> f64 {
     }
     r
 }
+#[cfg(target_arch = "x86_64")]
 fn narrow(x: f64) -> f32 {
     let r;
     unsafe {
@@ -62,7 +72,7 @@ pub extern "C" fn casin(z: Pair) -> Pair {
         im: neg64(q.re),
     }
 }
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "x86_64", unsafe(no_mangle))]
 pub extern "C" fn casinf(z: f64) -> f64 {
     let (x, y) = unpack(z);
     let sum = add32(x, y);
@@ -88,7 +98,7 @@ pub extern "C" fn casinh(z: Pair) -> Pair {
         im: neg64(q.re),
     }
 }
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "x86_64", unsafe(no_mangle))]
 pub extern "C" fn casinhf(z: f64) -> f64 {
     let (x, y) = unpack(z);
     let (r, i) = unpack(casinf(pack(neg32(y), x)));
@@ -102,7 +112,7 @@ pub extern "C" fn cacos(z: Pair) -> Pair {
         im: neg64(q.im),
     }
 }
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "x86_64", unsafe(no_mangle))]
 pub extern "C" fn cacosf(z: f64) -> f64 {
     let (r, i) = unpack(casinf(z));
     pack(s32(core::f32::consts::FRAC_PI_2, r), neg32(i))
@@ -123,7 +133,7 @@ pub extern "C" fn cacosh(z: Pair) -> Pair {
         }
     }
 }
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "x86_64", unsafe(no_mangle))]
 pub extern "C" fn cacoshf(z: f64) -> f64 {
     let lip = lower_lip(z.to_bits());
     let (r, i) = unpack(cacosf(z));

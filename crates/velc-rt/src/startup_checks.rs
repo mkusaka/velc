@@ -35,6 +35,7 @@ pub(super) fn context_reuse(early:usize,stack:usize,stored:usize,bias:usize,load
 // The address of the executable's live variant-II initial image is recorded in
 // DTV[1]. Only the initialized bytes may change after eager relocation; no
 // writes extend into TLS BSS, TCB, DTV, canary or a DSO TLS image.
+#[cfg(target_arch = "x86_64")]
 pub(super) fn refresh_window(source:usize, image:usize, tp:usize, offset:usize, initialized:usize, bytes:usize)->(r:bool)
     ensures r == (source>0 && image>0 && initialized<=bytes && bytes<=offset &&
         image as int+offset==tp && source as int+initialized<=usize::MAX &&
@@ -217,6 +218,8 @@ pub(super) fn image_address(base:usize, vaddr:usize) -> (r:Option<usize>)
 }
 
 pub struct TlsPlan {
+    // Variant I derives its own image offset and only needs the alignment.
+    #[cfg_attr(target_arch = "aarch64", allow(dead_code))]
     pub offset: usize,
     pub align: usize,
 }
@@ -330,11 +333,13 @@ pub(super) fn tcb_envelope(offset: usize, align: usize) -> (r: Option<usize>)
     Some(offset + extra)
 }
 
+#[cfg(target_arch = "x86_64")]
 pub struct Placement {
     pub tp: usize,
     pub image: usize,
 }
 
+#[cfg(target_arch = "x86_64")]
 pub(super) fn tcb_place(
     map: usize, len: usize, offset: usize, align: usize, source: usize, filesz: usize,
 ) -> (r: Option<Placement>)
@@ -449,6 +454,7 @@ pub(super) struct Record {
     pub tp:usize, pub image:usize, pub dtv:usize, pub keys:usize, pub clear:usize
 }
 
+#[cfg(target_arch = "x86_64")]
 #[allow(clippy::manual_is_multiple_of,clippy::question_mark)]
 pub(super) fn new_record(
     map:usize,len:usize,offset:usize,align:usize,source:usize,filesz:usize,
@@ -518,6 +524,11 @@ pub(super) fn host_error_offset(stack:usize)->(r:Option<usize>)
 }
 
 verus! {
+#[cfg(target_arch = "x86_64")]
+pub(crate) const LARGEFILE: i32 = 0o100000;
+#[cfg(target_arch = "aarch64")]
+pub(crate) const LARGEFILE: i32 = 0o400000;
+
 pub(crate) struct OpenArgs {
     pub nr: usize,
     pub a: usize,
@@ -530,17 +541,17 @@ pub(crate) struct OpenArgs {
 pub(crate) fn open_args(dir:Option<i32>, path:usize, flags:i32, mode:u32)->(r:OpenArgs)
     ensures
         match dir {
-            None => r.nr==2 && r.a==path && r.b==(flags | 0o100000) as usize &&
+            None => r.nr==2 && r.a==path && r.b==(flags | LARGEFILE) as usize &&
                     r.c==mode as usize && r.d==0,
             Some(fd) => r.nr==257 && r.a==fd as usize && r.b==path &&
-                        r.c==(flags | 0o100000) as usize && r.d==mode as usize,
+                        r.c==(flags | LARGEFILE) as usize && r.d==mode as usize,
         }
 {
     match dir {
-        None => OpenArgs { nr:2,a:path,b:(flags | 0o100000) as usize,c:mode as usize,d:0 },
+        None => OpenArgs { nr:2,a:path,b:(flags | LARGEFILE) as usize,c:mode as usize,d:0 },
         Some(fd) => {
             let fd_word=fd as usize;
-            OpenArgs { nr:257,a:fd_word,b:path,c:(flags | 0o100000) as usize,d:mode as usize }
+            OpenArgs { nr:257,a:fd_word,b:path,c:(flags | LARGEFILE) as usize,d:mode as usize }
         }
     }
 }

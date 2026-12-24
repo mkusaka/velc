@@ -1,12 +1,18 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
 use core::{
-    arch::asm,
     ffi::{c_char, c_void},
     ptr,
 };
 use vstd::prelude::*;
 type File = *mut c_void;
+// O_TMPFILE | O_RDWR
+#[cfg(target_arch = "x86_64")]
+const TMPFILE_FLAGS: i32 = 0x410002;
+#[cfg(target_arch = "aarch64")]
+const TMPFILE_FLAGS: i32 = 0x404002;
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
     fn open(p: *const c_char, flags: i32, ...) -> i32;
@@ -36,7 +42,7 @@ fn close_owned(adopted:bool)->(r:bool)
 fn raw(n: usize, a: usize, b: usize, c: usize) -> usize {
     let r;
     unsafe {
-        asm!("syscall",inlateout("rax")n=>r,in("rdi")a,in("rsi")b,in("rdx")c,lateout("rcx")_,lateout("r11")_,options(nostack));
+        #[cfg(target_arch = "x86_64")] asm!("syscall",inlateout("rax")n=>r,in("rdi")a,in("rsi")b,in("rdx")c,lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(n), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), 0, 0, 0) as _; }
     }
     r
 }
@@ -63,7 +69,7 @@ fn abandon(fd: i32) {
 #[unsafe(no_mangle)]
 pub extern "C" fn tmpfile() -> File {
     let saved = errno();
-    let mut fd = unsafe { open(c"/tmp".as_ptr(), 0x410002, 0o600u32) };
+    let mut fd = unsafe { open(c"/tmp".as_ptr(), TMPFILE_FLAGS, 0o600u32) };
     if fd < 0 {
         if !try_named(errno()) {
             return ptr::null_mut();
@@ -119,3 +125,7 @@ pub extern "C" fn fchdir(fd: i32) -> i32 {
 pub unsafe extern "C" fn memfd_create(name: *const c_char, flags: u32) -> i32 {
     ret(raw(319, name as usize, flags as usize, 0))
 }
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

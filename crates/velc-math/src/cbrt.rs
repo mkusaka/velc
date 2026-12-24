@@ -1,4 +1,10 @@
 //! Independent no_std port preserving the pinned musl scalar operation order.
+#[cfg(target_arch = "aarch64")]
+use super::fp::{
+    add32, add64 as add, bits32, bits64, div64 as div, mul32, mul64 as mul, narrow, sub64 as sub,
+    widen,
+};
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
 
@@ -68,6 +74,7 @@ fn upward_grid(b:u64)->(r:u64)
     r
 }
 }
+#[cfg(target_arch = "x86_64")]
 macro_rules! op {
  ($n:ident,$t:ty,$i:literal)=>{#[inline(always)]fn $n(a:$t,b:$t)->$t{
     let r;
@@ -75,13 +82,20 @@ macro_rules! op {
     r
  }};
 }
+#[cfg(target_arch = "x86_64")]
 op!(add, f64, "addsd");
+#[cfg(target_arch = "x86_64")]
 op!(sub, f64, "subsd");
+#[cfg(target_arch = "x86_64")]
 op!(mul, f64, "mulsd");
+#[cfg(target_arch = "x86_64")]
 op!(div, f64, "divsd");
+#[cfg(target_arch = "x86_64")]
 op!(add32, f32, "addss");
+#[cfg(target_arch = "x86_64")]
 op!(mul32, f32, "mulss");
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn bits64(x: f64) -> u64 {
     let r;
@@ -90,6 +104,7 @@ fn bits64(x: f64) -> u64 {
     }
     r
 }
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn bits32(x: f32) -> u32 {
     let r;
@@ -98,6 +113,7 @@ fn bits32(x: f32) -> u32 {
     }
     r
 }
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn widen(x: f32) -> f64 {
     let r;
@@ -106,6 +122,7 @@ fn widen(x: f32) -> f64 {
     }
     r
 }
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn narrow(x: f64) -> f32 {
     let r;

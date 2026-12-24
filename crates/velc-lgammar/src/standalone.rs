@@ -15,6 +15,18 @@ extern "C" fn lgammar_quadrant(n: i32) -> (slot: i32)
 }
 }
 
+#[cfg(target_arch = "x86_64")]
 core::arch::global_asm!(include_str!("lgammar.S"), quadrant = sym lgammar_quadrant);
 
+#[cfg(target_arch = "x86_64")]
 core::arch::global_asm!(include_str!("plain.S"));
+
+#[cfg(target_arch = "aarch64")]
+core::arch::global_asm!(include_str!("plain_aarch64.S"));
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;
+#[cfg(target_arch = "aarch64")]
+mod binary32_aarch64;
+#[cfg(target_arch = "aarch64")]
+mod binary64_aarch64;

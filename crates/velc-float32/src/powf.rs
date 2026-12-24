@@ -1,6 +1,9 @@
 //! Native binary32 power. Scalar Arm MIT algorithm as pinned by musl 1.2.6.
 //! Existing verified exp2 table is reused; no symbol forwarding to another libc.
 use super::{add, addf, divf, exp_scale, float_bits, mul, mulf, narrow, sub, subf, widen};
+#[cfg(target_arch = "aarch64")]
+use crate::arch::fp::bits64 as dbl_bits;
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
 
@@ -143,6 +146,7 @@ fn exp2_inline(x: f64, negative: bool) -> f32 {
     narrow(mul(add(mul(hi, z2), lo), scale))
 }
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn dbl_bits(x: f64) -> u64 {
     let r;

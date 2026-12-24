@@ -1,9 +1,14 @@
 #![no_std]
+// AArch64 has a correctly rounded fused instruction, so the integer kernel is
+// only compiled there, not reachable.
+#![cfg_attr(target_arch = "aarch64", allow(dead_code))]
 // Native Rust port of the generic musl 1.2.6 fma algorithm (MIT).
 // Integer product and alignment retain sticky bits; explicit SSE2 arithmetic
 // follows the pinned baseline x86-64 rounding/exception sequence.
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
+#[cfg(target_arch = "x86_64")]
 unsafe extern "C" {
     fn scalbn(x: f64, n: i32) -> f64;
 }
@@ -116,15 +121,20 @@ fn min_subnormal_marker(x:u64)->(r:u64)
     r
 }
 }
+#[cfg(target_arch = "x86_64")]
 macro_rules! op { ($n:ident,$i:literal) => {
     #[inline(always)] fn $n(mut x:f64,y:f64)->f64{
         unsafe {asm!(concat!($i," {x},{y}"),x=inout(xmm_reg)x,y=in(xmm_reg)y,options(nostack,nomem,preserves_flags));}
         x
     }
 };}
+#[cfg(target_arch = "x86_64")]
 op!(mul, "mulsd");
+#[cfg(target_arch = "x86_64")]
 op!(add, "addsd");
+#[cfg(target_arch = "x86_64")]
 op!(sub, "subsd");
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn cvt(x: i64) -> f64 {
     let r;
@@ -133,6 +143,7 @@ fn cvt(x: i64) -> f64 {
     }
     r
 }
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn narrow_widen(x: f64) -> f64 {
     let mut r = x;
@@ -146,6 +157,7 @@ struct Num {
     e: i32,
     neg: bool,
 }
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn norm(x: f64) -> Num {
     let mut w = x.to_bits();
@@ -162,11 +174,13 @@ fn norm(x: f64) -> Num {
         neg,
     }
 }
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn with_sign(x: u64, negative: bool) -> i64 {
     let i = x as i64;
     if negative { i.wrapping_neg() } else { i }
 }
+#[cfg(target_arch = "x86_64")]
 #[unsafe(no_mangle)]
 pub extern "C" fn fma(x: f64, y: f64, z: f64) -> f64 {
     let nx = norm(x);
@@ -257,3 +271,13 @@ pub extern "C" fn fma(x: f64, y: f64, z: f64) -> f64 {
     }
     unsafe { scalbn(r, e) }
 }
+
+#[cfg(target_arch = "aarch64")]
+#[unsafe(no_mangle)]
+pub extern "C" fn fma(x: f64, y: f64, z: f64) -> f64 {
+    crate::arch::fp::fma64(x, y, z)
+}
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

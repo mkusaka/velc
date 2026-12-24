@@ -1,5 +1,8 @@
 #![no_std]
 //! Native Sun scalar error functions, pinned musl v1.2.6 algorithm.
+#[cfg(target_arch = "aarch64")]
+use crate::arch::fp::{add32, add64, bits32, bits64, div32, div64, mul32, mul64, sub32, sub64};
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
 unsafe extern "C" {
@@ -50,6 +53,7 @@ fn split64(x:u64)->(r:u64)
  r
 }
 }
+#[cfg(target_arch = "x86_64")]
 macro_rules! op {
     ($n:ident,$t:ty,$i:literal)=>{
       #[inline(always)]
@@ -60,11 +64,16 @@ macro_rules! op {
       }
     }
 }
+#[cfg(target_arch = "x86_64")]
 op!(add64, f64, "addsd");
+#[cfg(target_arch = "x86_64")]
 op!(sub64, f64, "subsd");
+#[cfg(target_arch = "x86_64")]
 op!(mul64, f64, "mulsd");
+#[cfg(target_arch = "x86_64")]
 op!(div64, f64, "divsd");
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn bits64(x: f64) -> u64 {
     let r;
@@ -458,11 +467,16 @@ pub extern "C" fn erfc(x: f64) -> f64 {
         }
     }
 }
+#[cfg(target_arch = "x86_64")]
 op!(add32, f32, "addss");
+#[cfg(target_arch = "x86_64")]
 op!(sub32, f32, "subss");
+#[cfg(target_arch = "x86_64")]
 op!(mul32, f32, "mulss");
+#[cfg(target_arch = "x86_64")]
 op!(div32, f32, "divss");
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn bits32(x: f32) -> u32 {
     let r;
@@ -833,6 +847,8 @@ pub extern "C" fn erfcf(x: f32) -> f32 {
     }
 }
 
+// `erfl` and `erfcl` are x87 code; AArch64 needs a binary128 version.
+#[cfg(target_arch = "x86_64")]
 verus! {
 extern "C" fn erf80_key(se:u16,m:u64)->(r:u32)
  ensures r>>16==(se&0x7fff) as u32, r&0xffff==(m>>48) as u32,
@@ -843,4 +859,9 @@ extern "C" fn erf80_key(se:u16,m:u64)->(r:u32)
     r
 }
 }
+#[cfg(target_arch = "x86_64")]
 core::arch::global_asm!(include_str!("erf80.S"),key=sym erf80_key);
+
+#[cfg(target_arch = "aarch64")]
+#[path = "../../velc-arch/src/lib.rs"]
+mod arch;

@@ -1,5 +1,5 @@
 use vstd::prelude::*;
-const MAX_PREC: usize = 4096;
+pub(super) const MAX_PREC: usize = 4096;
 pub const CAP: usize = 4440;
 const RADIX: u64 = 1_000_000_000;
 verus! {
@@ -26,6 +26,7 @@ pub(super) fn round_up(mode:u16,negative:bool,first:u8,tail:bool,odd:bool)->(r:b
  else if mode==3{false}
  else{first>5 || first==5&&(tail||odd)}
 }
+#[cfg(target_arch = "x86_64")]
 #[allow(clippy::manual_range_contains,clippy::manual_is_multiple_of)]
 pub fn fp_slot(offset:u32)->(r:Option<(usize,u32,bool)>)
  ensures r.is_some()==(48<=offset<=176 && offset%16==0),
@@ -88,6 +89,7 @@ fn hex_shift(precision:u32)->(r:u32)
  ensures r==4*(13-precision),r<=52
 {4*(13-precision)}
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn masked_flags(control:u16,denormal:bool,fraction:bool)->(r:(bool,bool))
  ensures r.0==(denormal&&control&2!=0),r.1==(fraction&&control&0x20!=0),
@@ -217,7 +219,7 @@ impl Repr {
             ordinary: false,
         }
     }
-    fn emit(&mut self, b: u8) -> Option<()> {
+    pub(super) fn emit(&mut self, b: u8) -> Option<()> {
         *self.storage.get_mut(self.n)? = b;
         self.n += 1;
         Some(())
@@ -236,7 +238,7 @@ impl Repr {
         self.emit(b'0' + (e % 10) as u8)
     }
 }
-fn hex_digit(n: u8, upper: bool) -> u8 {
+pub(super) fn hex_digit(n: u8, upper: bool) -> u8 {
     if n < 10 {
         b'0' + n
     } else if upper {
@@ -309,6 +311,7 @@ fn render_hex(
 // An ordinary masked x87 addition records only the precision sticky flag.
 // Do not write control registers or change MXCSR. The helper is intentionally
 // not used when precision traps are enabled: trap parity is outside scope.
+#[cfg(target_arch = "x86_64")]
 pub(super) fn raise_hex_flags_masked(denormal: bool, fraction: bool) {
     if !denormal && !fraction {
         return;
@@ -344,13 +347,36 @@ pub(super) fn raise_hex_flags_masked(denormal: bool, fraction: bool) {
         );
     }
 }
+// The AArch64 default environment has no denormal-operand status, so only an
+// inexact conversion is observable. A real addition records it in FPSR.
+#[cfg(target_arch = "aarch64")]
+pub(super) fn raise_hex_flags_masked(_denormal: bool, fraction: bool) {
+    if fraction {
+        let tiny = f64::from_bits((1023u64 - 100) << 52);
+        // SAFETY: finite normal operands; only the inexact status is recorded.
+        unsafe {
+            core::arch::asm!("fadd {t:d}, {o:d}, {t:d}", t = inout(vreg) tiny => _,
+                o = in(vreg) 1.0f64, options(nostack));
+        }
+    }
+}
 
+#[cfg(target_arch = "x86_64")]
 pub(super) fn rounding() -> u16 {
     let mut x = 0u16;
     // SysV x87 control word is the rounding source for long-double arithmetic.
     unsafe { core::arch::asm!("fnstcw [{}]",in(reg) &mut x,options(nostack,preserves_flags)) }
     (x >> 10) & 3
 }
+/// Current rounding in the shared encoding: 0 nearest, 1 down, 2 up, 3 zero.
+#[cfg(target_arch = "aarch64")]
+pub(super) fn rounding() -> u16 {
+    let control: u64;
+    // SAFETY: FPCR is readable at EL0.
+    unsafe { core::arch::asm!("mrs {}, fpcr", out(reg) control, options(nostack, preserves_flags)) }
+    [0, 2, 1, 3][(control >> 22) as usize & 3]
+}
+#[cfg(target_arch = "x86_64")]
 fn wide_signaling_load(bits: u64) {
     let mut control = 0u16;
     unsafe {
@@ -364,6 +390,10 @@ fn wide_signaling_load(bits: u64) {
     unsafe {
         core::arch::asm!("fld qword ptr [{}]","fstp st(0)",in(reg) &bits,options(nostack,preserves_flags));
     }
+}
+#[cfg(target_arch = "aarch64")]
+fn wide_signaling_load(_bits: u64) {
+    raise80_invalid();
 }
 // Write directly to the caller's sole representation slot. Returning
 // Option<Repr> by value can reserve several large copies across call frames.
@@ -467,6 +497,7 @@ pub(super) fn render_into(
 }
 
 verus! {
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 pub fn stack_alignment80(low:u8)->(pad:usize)
     requires low<16,
@@ -475,6 +506,7 @@ pub fn stack_alignment80(low:u8)->(pad:usize)
     if low==0 {0} else {16-low as usize}
 }
 
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn hex_discard80(places:u32)->(shift:u32)
     requires places<16,
@@ -483,6 +515,7 @@ fn hex_discard80(places:u32)->(shift:u32)
 
 // Uses u128 at the caller: rounding 1.fff... can produce a leading 2
 // with an unchanged exponent (the pinned hexadecimal spelling).
+#[cfg(target_arch = "x86_64")]
 fn rounded80(value:u64,shift:u32,mode:u16,negative:bool)->(r:u64)
     requires 3<=shift<=63,
     ensures {
@@ -508,6 +541,7 @@ fn rounded80(value:u64,shift:u32,mode:u16,negative:bool)->(r:u64)
     top+if inc{1}else{0}
 }
 
+#[cfg(target_arch = "x86_64")]
 fn exponent80(raw:u16,norm:u32,nonzero:bool)->(e:i32)
     requires raw<0x7fff, norm<64,
     ensures -16445<=e<=16383,
@@ -517,6 +551,7 @@ fn exponent80(raw:u16,norm:u32,nonzero:bool)->(e:i32)
 }
 }
 
+#[cfg(target_arch = "x86_64")]
 pub(super) fn render80_into(
     out: &mut Repr,
     sig: u64,
@@ -591,13 +626,14 @@ pub(super) fn render80_into(
     Some(())
 }
 impl Repr {
-    fn bytes_into(&mut self, s: &[u8]) -> Option<()> {
+    pub(super) fn bytes_into(&mut self, s: &[u8]) -> Option<()> {
         for &b in s {
             self.emit(b)?;
         }
         Some(())
     }
 }
+#[cfg(target_arch = "x86_64")]
 fn raise80_invalid() {
     let mut cw = 0u16;
     unsafe {
@@ -611,5 +647,12 @@ fn raise80_invalid() {
                 options(nostack, preserves_flags)
             );
         }
+    }
+}
+#[cfg(target_arch = "aarch64")]
+pub(super) fn raise80_invalid() {
+    // SAFETY: zero divided by zero only records the invalid status.
+    unsafe {
+        core::arch::asm!("fdiv {z:d}, {z:d}, {z:d}", z = inout(vreg) 0.0f64 => _, options(nostack));
     }
 }

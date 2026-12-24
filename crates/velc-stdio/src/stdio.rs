@@ -5,7 +5,9 @@ use super::format_grammar::{
 };
 use super::output_bounds::{cstr_len, decimal_scan, render_digits};
 use super::streams::{__errno_location, File, OUTPUT, fail, output, writable};
-use super::vararg_verified::{gp_slot, narrow};
+#[cfg(target_arch = "x86_64")]
+use super::vararg_verified::gp_slot;
+use super::vararg_verified::narrow;
 use core::{ffi::c_void, ptr};
 use vstd::prelude::Ghost;
 #[path = "narrow_wide.rs"]
@@ -132,6 +134,15 @@ impl Input {
         Ok(value)
     }
 }
+/// Significand of long double with its explicit integer bit: 64 bits for the
+/// x86_64 binary80 format and 113 bits for the AArch64 binary128 format.
+#[cfg(target_arch = "x86_64")]
+pub(super) type Significand = u64;
+#[cfg(target_arch = "aarch64")]
+pub(super) type Significand = u128;
+#[cfg(target_arch = "aarch64")]
+use super::arch::VaList;
+#[cfg(target_arch = "x86_64")]
 #[derive(Clone, Copy)]
 #[repr(C)]
 struct VaList {
@@ -140,11 +151,13 @@ struct VaList {
     overflow: *const u8,
     saved: *const u8,
 }
+#[cfg(target_arch = "x86_64")]
 const _: () = {
     assert!(core::mem::size_of::<VaList>() == 24);
     assert!(core::mem::offset_of!(VaList, overflow) == 8);
     assert!(core::mem::offset_of!(VaList, saved) == 16);
 };
+#[cfg(target_arch = "x86_64")]
 impl VaList {
     fn long_double_bits(&mut self) -> (u64, u16) {
         // SysV AMD64: long double is stack-only, aligned to 16, occupying 16 bytes.
@@ -187,17 +200,33 @@ impl VaList {
         };
         Ok(unsafe { p.cast::<u64>().read() })
     }
-    fn int(&mut self) -> Result<i32, i32> {
-        Ok(unsafe { self.slot()?.cast::<i32>().read() })
+}
+#[cfg(target_arch = "aarch64")]
+impl VaList {
+    fn long_double_bits(&mut self) -> (u128, u16) {
+        // The C format promises a long double argument at this position.
+        let bits = unsafe { self.quad().cast::<u128>().read_unaligned() };
+        super::float128::unpack(bits)
     }
-    fn word(&mut self) -> Result<u64, i32> {
-        Ok(unsafe { self.slot()?.cast::<u64>().read() })
+    fn slot(&mut self) -> Result<*const u8, i32> {
+        // Real mapped vararg storage is the FFI call precondition.
+        Ok(unsafe { self.general() })
     }
-    fn pointer(&mut self) -> Result<*const u8, i32> {
-        Ok(unsafe { self.slot()?.cast::<*const u8>().read() })
+    fn double_bits(&mut self) -> Result<u64, i32> {
+        Ok(unsafe { self.double().cast::<u64>().read() })
     }
 }
+#[cfg(target_arch = "x86_64")]
 core::arch::global_asm!(include_str!("va_entry.S"));
+#[cfg(target_arch = "aarch64")]
+core::arch::global_asm!(
+    include_str!("../../velc-arch/src/va_macro_aarch64.S"),
+    include_str!("va_entry_aarch64.S")
+);
+#[cfg(target_arch = "x86_64")]
+use super::float_fmt::render80_into as render_extended;
+#[cfg(target_arch = "aarch64")]
+use super::float128::render128_into as render_extended;
 pub(super) struct Spec {
     pub(super) flags: u8,
     pub(super) width: usize,
@@ -267,7 +296,7 @@ impl Spec {
         .ok_or(EOVERFLOW)?;
         self.float_parts(out, &rep)
     }
-    fn floating80(&self, out: &mut Out<'_>, sig: u64, se: u16) -> Res {
+    fn floating80(&self, out: &mut Out<'_>, sig: Significand, se: u16) -> Res {
         if !matches!(self.conv, b'a' | b'A') && (se & 0x7fff) != 0x7fff {
             return super::float80_decimal::decimal80(self, out, sig, se);
         }
@@ -276,9 +305,9 @@ impl Spec {
     // Hex/special representation and exact-decimal scratch must never be
     // reserved in the same frame, including through compiler inlining.
     #[inline(never)]
-    fn floating80_buffered(&self, out: &mut Out<'_>, sig: u64, se: u16) -> Res {
+    fn floating80_buffered(&self, out: &mut Out<'_>, sig: Significand, se: u16) -> Res {
         let mut rep = super::float_fmt::Repr::empty();
-        super::float_fmt::render80_into(
+        render_extended(
             &mut rep,
             sig,
             se,
@@ -540,3 +569,16 @@ unsafe extern "C" fn vasprintf(result: *mut *mut u8, fmt: *const u8, args: *cons
 
 #[path = "monetary.rs"]
 mod monetary;
+// Kept last so that the impl numbering, and with it every x86_64 symbol, is
+// unchanged by the split between the two register-save layouts.
+impl VaList {
+    fn int(&mut self) -> Result<i32, i32> {
+        Ok(unsafe { self.slot()?.cast::<i32>().read() })
+    }
+    fn word(&mut self) -> Result<u64, i32> {
+        Ok(unsafe { self.slot()?.cast::<u64>().read() })
+    }
+    fn pointer(&mut self) -> Result<*const u8, i32> {
+        Ok(unsafe { self.slot()?.cast::<*const u8>().read() })
+    }
+}

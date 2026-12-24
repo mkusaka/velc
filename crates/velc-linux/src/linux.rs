@@ -1,4 +1,5 @@
 use crate::checks;
+#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::ffi::{c_int, c_void};
 use core::ptr;
@@ -12,9 +13,9 @@ unsafe extern "C" {
 pub(crate) fn raw(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
     let r;
     unsafe {
-        asm!("syscall", inlateout("rax") n => r, in("rdi") a, in("rsi") b, in("rdx") c,
+        #[cfg(target_arch = "x86_64")] asm!("syscall", inlateout("rax") n => r, in("rdi") a, in("rsi") b, in("rdx") c,
              in("r10") d, in("r8") e, in("r9") f, lateout("rcx") _, lateout("r11") _,
-             options(nostack));
+             options(nostack)); #[cfg(target_arch = "aarch64")] { r = crate::arch::syscall(crate::arch::Word::word(n), crate::arch::Word::word(a), crate::arch::Word::word(b), crate::arch::Word::word(c), crate::arch::Word::word(d), crate::arch::Word::word(e), crate::arch::Word::word(f)) as _; }
     }
     r
 }
@@ -323,7 +324,7 @@ pub extern "C" fn sysconf(name: c_int) -> i64 {
     }
 }
 
-#[cfg(not(test))]
+#[cfg(all(not(test), target_arch = "x86_64"))]
 core::arch::global_asm!(
     ".text",
     ".hidden __velc_mremap,__mremap",
@@ -378,5 +379,59 @@ core::arch::global_asm!(
     "syscall",
     "mov rdi, rax",
     "jmp __velc_syscall_return",
+    ".size syscall,.-syscall",
+);
+#[cfg(all(not(test), target_arch = "aarch64"))]
+core::arch::global_asm!(
+    ".text",
+    ".hidden __velc_mremap,__mremap",
+    ".globl __mremap",
+    ".type __mremap,@function",
+    "__mremap:",
+    ".cfi_startproc",
+    "tst w3, #2",
+    "csel x4, x4, xzr, ne",
+    "b __velc_mremap",
+    ".cfi_endproc",
+    ".size __mremap,.-__mremap",
+    ".weak mremap",
+    ".set mremap,__mremap",
+    ".hidden __lsysinfo",
+    ".weak sysinfo",
+    ".set sysinfo, __lsysinfo",
+    ".hidden __mmap",
+    ".weak mmap",
+    ".set mmap,__mmap",
+    ".hidden __mprotect",
+    ".weak mprotect",
+    ".set mprotect,__mprotect",
+    ".hidden __munmap",
+    ".weak munmap",
+    ".set munmap,__munmap",
+    ".hidden __velc_prctl",
+    ".globl prctl",
+    ".type prctl,@function",
+    "prctl:",
+    "b __velc_prctl",
+    ".size prctl,.-prctl",
+    ".hidden __velc_fcntl",
+    ".globl fcntl",
+    ".type fcntl,@function",
+    "fcntl:",
+    "b __velc_fcntl",
+    ".size fcntl,.-fcntl",
+    ".hidden __velc_syscall_return",
+    ".globl syscall",
+    ".type syscall,@function",
+    "syscall:",
+    "mov x8, x0",
+    "mov x0, x1",
+    "mov x1, x2",
+    "mov x2, x3",
+    "mov x3, x4",
+    "mov x4, x5",
+    "mov x5, x6",
+    "svc 0",
+    "b __velc_syscall_return",
     ".size syscall,.-syscall",
 );

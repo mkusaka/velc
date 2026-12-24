@@ -6,8 +6,10 @@ use super::{
     Mutex, Timespec, exit_wakes, futex_error, mark_and_wait, mutex_type, owned, raw,
     recurse_release, recurse_update, tid, unlock_wakes, wait_retry, wake_at,
 };
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
 use core::{
-    arch::{asm, global_asm},
+    arch::global_asm,
     mem::{align_of, offset_of, size_of},
     ptr,
     sync::atomic::{AtomicIsize, AtomicUsize, Ordering::SeqCst},
@@ -76,7 +78,7 @@ fn boundary_offset()->(n:isize)
 fn head() -> *mut Head {
     let tp: *mut u8;
     unsafe {
-        asm!("mov {},fs:[0]",out(reg)tp,options(nostack,readonly,preserves_flags));
+        #[cfg(target_arch = "x86_64")] asm!("mov {},fs:[0]",out(reg)tp,options(nostack,readonly,preserves_flags)); #[cfg(target_arch = "aarch64")] { tp = crate::arch::thread_record(); }
         tp.add(136).cast()
     }
 }
