@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Build this tree for AArch64 and run every comparison with musl.
+# usage: check.sh WORK REFS VERUS [GROUP...]
+# WORK   new or earlier work directory: objs, sdk and one log per suite
+# REFS   directory made by refs.sh
+# VERUS  directory with verus, z3 and libvstd.rlib of the pinned release
+# Groups: build verify abi base threads stdio upstream math project apps.
+# Suites of one group run together, groups one after the other, because some
+# suites have time limits. The last lines name every failed suite.
+set -uo pipefail
+test "$(uname -sm)" = 'Linux aarch64' || { echo 'needs native AArch64 Linux' >&2; exit 2; }
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." || exit 2
+mkdir -p "$1" || exit 2
+work=$(realpath -- "$1") refs=$(realpath -- "$2") verus=$(realpath -- "$3")
+shift 3
+(($#)) || set -- build verify abi base threads stdio upstream math project apps
+export PYTHONDONTWRITEBYTECODE=1 VERUS_Z3_PATH=$verus/z3
+musl=$refs/musl-prefix lib=$work/sdk/lib t=tests/aarch64 jobs=${JOBS:-$(nproc)}
+log=$work/log
+mkdir -p "$log" "$work/tmp"
+# Some tests need setgid files, which /tmp may not allow.
+export TMPDIR=$work/tmp
+rm -f "$log"/*.failed
+suite() { # NAME COMMAND...
+    local name=$1 start=$SECONDS code=0
+    shift
+    "$@" >"$log/$name.log" 2>&1 || code=$?
+    ((code == 0)) || echo "$code" >"$log/$name.failed"
+    printf '%-20s exit %d, %d s: %s\n' "$name" "$code" $((SECONDS - start)) "$(tail -n 1 "$log/$name.log" | cut -c1-220)"
+}
+paired() { # SUITE [OPTION...]
+    local name=$1
+    shift
+    suite "$name" python3 "$t/$name/run.py" --musl "$musl" --velc "$lib" --out "$log/$name.json" "$@"
+}
+upstream() {
+    suite "upstream-$1" python3 $t/upstream/run.py --mode "$1" --tree "$refs/libc-test" --musl "$musl/lib" \
+        --include "$musl/include" --velc "$lib" --out "$log/upstream-$1.json" --jobs $((jobs / 2 + 1))
+}
+app() {
+    suite "$1-$2" python3 $t/apps/run.py --sources "$refs/apps" --musl "$musl" --velc "$lib" \
+        --out "$work/apps" --mode "$2" --jobs 1 "$1"
+}
+for group; do
+    echo "== $group"
+    case $group in
+    build)
+        suite build python3 tools/aarch64/build.py --out "$work/objs" --verus "$verus" --jobs "$jobs"
+        suite sdk python3 tools/aarch64/sdk.py --objects "$work/objs" --prefix "$work/sdk"
+        [[ ! -e $log/build.failed && ! -e $log/sdk.failed ]] || exit 1
+        sha256sum "$lib/libc.a" "$lib/libc.so" ;;
+    verify)
+        suite verify python3 tools/aarch64/verify.py --out "$work/verify" --verus "$verus" --jobs $((jobs / 2 + 1))
+        suite mutants python3 verification/mutants.py --verus "$verus" --jobs $((jobs / 2 + 1)) ;;
+    abi)
+        suite headers python3 $t/abi/headers.py --musl "$musl/include" --velc "$work/sdk/include" --out "$log/headers.json" --jobs $((jobs / 2 + 1)) &
+        suite dynsym python3 $t/abi/dynsym.py --musl "$musl/lib/libc.so" --velc "$lib/libc.so" &
+        paired archive &
+        suite driver bash $t/driver/check.sh "$work/sdk" ;;
+    base)
+        paired gaps & paired timezone & paired locale & paired process & paired regex ;;
+    threads)
+        suite threads python3 $t/threads/run.py --musl "$musl" --velc "$lib" --out "$work/threads"
+        suite dynamic python3 $t/dynamic/run.py --musl "$musl" --velc "$lib" --out "$work/dynamic" ;;
+    stdio) paired stdio; paired scan ;;
+    upstream) upstream static; upstream dynamic ;;
+    math)
+        suite quad sh $t/quad/run.sh "$musl" "$work/objs" "$work/quad" &
+        suite math python3 $t/math/compare.py --musl "$musl" --objects "$work/objs" --out "$work/math" ;;
+    project)
+        for mode in static static-pie dynamic; do
+            suite "project-$mode" python3 $t/project/run.py --musl "$musl" --velc "$work/sdk" --mode $mode --out "$log/project-$mode.json"
+        done ;;
+    apps)
+        app lua static & app lua dynamic & app make static & wait
+        app make dynamic & app sqlite static & app sqlite dynamic & wait
+        app busybox static & app busybox dynamic & ;;
+    *) echo "unknown group $group" >&2; exit 2 ;;
+    esac
+    wait
+done
+cd "$log" || exit 2
+bad=$(printf '%s\n' *.failed | sed 's/\.failed$//' | grep -v '^\*$')
+[[ -z $bad ]] || { echo "failed suites:" $bad; exit 1; }
+echo 'every suite passed'

@@ -17,7 +17,8 @@ static void again(void) { say("exit inside a handler"); exit(9); }
 static void leave(void) { say("_exit inside a handler"); _exit(4); }
 static void jumper(void) { say("quick"); }
 static void nested(void) { say("quick nested"); at_quick_exit(jumper); }
-static void slow(void) { say("slow handler"); usleep(100000); say("slow done"); }
+static volatile int ending;
+static void slow(void) { ending = 1; say("slow handler"); usleep(100000); say("slow done"); }
 static void *ender(void *a) { exit((int)(long)a); }
 static void *waiter(void *a) { for (;;) pause(); }
 static void *last(void *a) { usleep(20000); say("last thread"); return 0; }
@@ -50,7 +51,7 @@ int main(int argc, char **argv)
 	if (!strcmp(m, "underscore")) _exit(300);
 	if (!strcmp(m, "Exit")) _Exit(-1);
 	if (!strcmp(m, "abort")) { signal(SIGABRT, SIG_IGN); abort(); }
-	if (!strcmp(m, "concurrent")) { atexit(slow); pthread_create(&t, 0, ender, (void *)8); usleep(30000); exit(9); }
+	if (!strcmp(m, "concurrent")) { atexit(slow); pthread_create(&t, 0, ender, (void *)8); while (!ending) usleep(1000); exit(9); }
 	if (!strcmp(m, "waiting")) { pthread_create(&t, 0, waiter, 0); return 2; }
 	if (!strcmp(m, "thread")) { pthread_create(&t, 0, ender, (void *)11); pthread_join(t, 0); }
 	if (!strcmp(m, "pthread_exit")) { pthread_key_create(&k, closer); pthread_setspecific(k, &k); pthread_create(&t, 0, last, 0); pthread_exit(0); }
