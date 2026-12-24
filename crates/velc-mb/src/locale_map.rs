@@ -63,7 +63,11 @@ impl Drop for Guard {
 /// Close the lock for fork (-1), then open it in the parent (0) or child (1).
 #[cfg_attr(not(test), unsafe(no_mangle))]
 extern "C" fn __velc_locale_fork_gate(phase: i32) {
-    let guard = if phase < 0 { Guard::take() } else { Guard(&LOCK) };
+    let guard = if phase < 0 {
+        Guard::take()
+    } else {
+        Guard(&LOCK)
+    };
     if phase < 0 {
         core::mem::forget(guard);
     }
