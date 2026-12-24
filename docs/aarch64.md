@@ -48,6 +48,7 @@ apart from a match.
 | `driver` | link modes and rejected options of `velc-cc` |
 | `gaps`, `locale`, `timezone`, `process`, `regex` | functions by area |
 | `memstr` | memory, string and conversion functions at every size, alignment and page end |
+| `paths` | `realpath` on random paths with links, loops and closed directories |
 | `threads`, `dynamic` | pthread fixtures; the dynamic linker on the same ELF files |
 | `stdio`, `scan` | random sequences of stream operations and of scanf calls |
 | `fmtfp` | printed floating-point numbers, with flags and errors |

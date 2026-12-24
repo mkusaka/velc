@@ -58,6 +58,7 @@ for group; do
         paired archive &
         suite driver bash $t/driver/check.sh "$work/sdk" ;;
     base)
+        suite paths python3 $t/paths/run.py --musl "$musl" --velc "$lib" &
         paired gaps & paired timezone & paired locale & paired process & paired regex & paired memstr ;;
     threads)
         suite threads python3 $t/threads/run.py --musl "$musl" --velc "$lib" --out "$work/threads"

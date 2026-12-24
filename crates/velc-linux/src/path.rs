@@ -1,5 +1,5 @@
 use crate::checks::{self, CwdSize};
-use crate::linux::{call, errno, raw, ret};
+use crate::linux::{call, errno, ret};
 use core::ffi::{c_char, c_void};
 use core::ptr;
 
@@ -68,139 +68,181 @@ pub unsafe extern "C" fn getcwd(out: *mut c_char, n: usize) -> *mut c_char {
 unsafe fn part(buf: &[u8; checks::PATH_MAX], start: usize, end: usize) -> &[u8] {
     unsafe { core::slice::from_raw_parts(buf.as_ptr().add(start), end - start) }
 }
+/// # Safety
+/// `i` is below the length of the buffer.
 #[inline(always)]
-unsafe fn write_byte(buf: &mut [u8; checks::PATH_MAX], i: usize, b: u8) {
+unsafe fn write_byte(buf: &mut [u8], i: usize, b: u8) {
     unsafe { buf.as_mut_ptr().add(i).write(b) }
 }
+/// Move bytes inside of a buffer.
+/// # Safety
+/// Both ranges are inside.
+#[inline(always)]
+unsafe fn shift(buf: &mut [u8], from: usize, to: usize, n: usize) {
+    unsafe {
+        let p = buf.as_mut_ptr();
+        ptr::copy(p.add(from), p.add(to), n);
+    }
+}
+const ROOM: usize = checks::PATH_MAX + 1;
+/// What is left of a path. It ends with the buffer, and what was taken in
+/// front of it is room for the next link.
+struct Pending {
+    buf: [u8; ROOM],
+    at: usize,
+}
+impl Pending {
+    fn left(&self) -> &[u8] {
+        self.buf.get(self.at..checks::PATH_MAX).unwrap_or_default()
+    }
+    fn skip_slashes(&mut self) {
+        self.at += checks::skip_slashes(self.left(), 0);
+    }
+}
 
+/// Follow `filename` as musl does: the result grows by one component at a time
+/// and stays relative until the end, so nothing above the working directory
+/// matters before that. A component that must be a directory is checked by the
+/// next lookup below it. Returns the length with the terminator.
 fn resolve(filename: *const c_char, out: &mut [u8; checks::PATH_MAX]) -> Result<usize, i32> {
     if filename.is_null() {
         return Err(checks::EINVAL);
     }
-    let n = unsafe { strnlen(filename, checks::PATH_MAX) };
-    if n == 0 {
-        return Err(checks::ENOENT);
-    }
-    if n >= checks::PATH_MAX {
-        return Err(checks::ENAMETOOLONG);
-    }
-    let mut pending = [0u8; checks::PATH_MAX];
-    let mut target = [0u8; checks::PATH_MAX];
-    unsafe { ptr::copy_nonoverlapping(filename.cast::<u8>(), pending.as_mut_ptr(), n) };
-    let mut pending_len = n;
-    let mut root = checks::leading_root(unsafe { part(&pending, 0, n) });
-    let mut position = 0;
-    let mut len;
-    if root != 0 {
-        len = root;
-        unsafe { ptr::write_bytes(out.as_mut_ptr(), b'/', len) };
-    } else {
-        // Once cwd is canonical and reachable, all later operations use
-        // absolute paths. An unreachable cwd is deliberately not recovered.
-        let Some(sz) = cwd_write(out.as_mut_ptr(), out.len()) else {
-            return Err(0);
-        };
-        len = sz - 1;
-        root = checks::leading_root(unsafe { part(out, 0, len) });
-    }
-    let mut links = 0;
-    loop {
-        position = checks::skip_slashes(unsafe { part(&pending, 0, pending_len) }, position);
-        if position == pending_len {
-            break;
-        }
-        let end = checks::component_end(unsafe { part(&pending, 0, pending_len) }, position);
-        let comp = unsafe { part(&pending, position, end) };
-        let need_dir = end < pending_len;
-        if comp == b"." {
-            position = end;
-            continue;
-        }
-        if comp == b".." {
-            len = checks::parent_len(unsafe { part(out, 0, len) }, root);
-            position = end;
-            continue;
-        }
-        let parent = len;
-        if unsafe { out.as_ptr().add(len - 1).read() } != b'/' {
-            let Some(next) = checks::extent(len, 1) else {
-                return Err(checks::ENAMETOOLONG);
-            };
-            unsafe { write_byte(out, len, b'/') };
-            len = next;
-        }
-        let Some(next) = checks::extent(len, comp.len()) else {
-            return Err(checks::ENAMETOOLONG);
-        };
-        unsafe { ptr::copy_nonoverlapping(comp.as_ptr(), out.as_mut_ptr().add(len), comp.len()) };
-        unsafe { write_byte(out, next, 0) };
-        let r = call(
-            89,
-            out.as_ptr() as usize,
-            target.as_mut_ptr() as usize,
-            target.len(),
-        );
-        let e = checks::error(r);
-        if e == checks::EINVAL {
-            len = next;
-            position = end;
-            if need_dir {
-                // An intermediate/trailing component must name a directory.
-                let fd = raw(
-                    257,
-                    (-100isize) as usize,
-                    out.as_ptr() as usize,
-                    0x290000,
-                    0,
-                    0,
-                    0,
-                );
-                let e = checks::error(fd);
-                if e != 0 {
-                    return Err(e);
-                }
-                let _ = call(3, fd, 0, 0);
-            }
-            continue;
-        }
-        if e != 0 {
-            return Err(e);
-        }
-        let Some(step) = checks::symlink_step(links) else {
-            return Err(checks::ELOOP);
-        };
-        links = step;
-        if r == 0 {
+    // SAFETY: the caller passes a readable path; at most PATH_MAX - 1 bytes
+    // are copied to the end of the buffer, which has a terminator.
+    let mut rest = unsafe {
+        let n = strnlen(filename, checks::PATH_MAX);
+        if n == 0 {
             return Err(checks::ENOENT);
         }
-        if r >= checks::PATH_MAX {
+        if n >= checks::PATH_MAX {
             return Err(checks::ENAMETOOLONG);
         }
-        let mut rest = end;
-        if unsafe { target.as_ptr().add(r - 1).read() } == b'/' {
-            rest = checks::skip_slashes(unsafe { part(&pending, 0, pending_len) }, rest);
-        }
-        let Some(splice) = checks::splice(r, pending_len, rest) else {
-            return Err(checks::ENAMETOOLONG);
+        let mut rest = Pending {
+            buf: [0; ROOM],
+            at: checks::PATH_MAX - n,
         };
-        let base = pending.as_mut_ptr();
-        unsafe {
-            ptr::copy(base.add(rest), base.add(r), splice.suffix);
-            ptr::copy_nonoverlapping(target.as_ptr(), base, r);
-        }
-        pending_len = splice.end;
-        let absolute = checks::leading_root(unsafe { part(&pending, 0, pending_len) });
-        if absolute != 0 {
-            root = absolute;
+        ptr::copy_nonoverlapping(filename.cast::<u8>(), rest.buf.as_mut_ptr().add(rest.at), n);
+        rest
+    };
+    let mut len = 0;
+    let mut links = 0;
+    // Leading ".." components of a relative result.
+    let mut above = 0;
+    // The result was not a link, and a slash followed it.
+    let mut unchecked = false;
+    loop {
+        let root = checks::leading_root(rest.left());
+        if root != 0 {
+            unchecked = false;
+            above = 0;
             len = root;
+            // SAFETY: at most two bytes.
             unsafe { ptr::write_bytes(out.as_mut_ptr(), b'/', root) };
-        } else {
-            len = parent;
+            rest.skip_slashes();
+            continue;
         }
-        position = 0;
+        let n = checks::component_end(rest.left(), 0);
+        if n == 0 && !unchecked {
+            break;
+        }
+        let start = rest.at;
+        rest.at += n;
+        let name = rest.buf.get(start..rest.at).unwrap_or_default();
+        if name == b"." {
+            rest.skip_slashes();
+            continue;
+        }
+        let up = name == b"..";
+        // Without a name this is the final slash.
+        let mut end = len;
+        if len != 0 && out.get(len - 1) != Some(&b'/') {
+            end = checks::extent(len, 1).ok_or(checks::ENAMETOOLONG)?;
+            // SAFETY: len < end < PATH_MAX.
+            unsafe { write_byte(out, len, b'/') };
+        }
+        let next = checks::extent(end, n).ok_or(checks::ENAMETOOLONG)?;
+        // SAFETY: next < PATH_MAX, and the buffers are different objects.
+        unsafe {
+            let to = out.as_mut_ptr().add(end);
+            ptr::copy_nonoverlapping(name.as_ptr(), to, n);
+            to.add(n).write(0);
+        }
+        if up && len <= 3 * above {
+            above += 1;
+            len = next;
+            rest.skip_slashes();
+            continue;
+        }
+        // The parent of a directory needs no lookup.
+        if !up || unchecked {
+            let r = call(
+                89,
+                out.as_ptr() as usize,
+                rest.buf.as_mut_ptr() as usize,
+                rest.at,
+            );
+            let e = checks::error(r);
+            if e == 0 {
+                let start = checks::splice(r, rest.at).ok_or(checks::ENAMETOOLONG)?;
+                if r == 0 {
+                    return Err(checks::ENOENT);
+                }
+                links = checks::symlink_step(links).ok_or(checks::ELOOP)?;
+                let room = rest.at;
+                if rest.buf.get(r - 1) == Some(&b'/') {
+                    rest.skip_slashes();
+                }
+                rest.at = start + (rest.at - room);
+                // SAFETY: the link had room in front of the rest.
+                unsafe { shift(&mut rest.buf, 0, rest.at, r) };
+                continue;
+            }
+            if e != checks::EINVAL {
+                return Err(e);
+            }
+        }
+        if up {
+            // SAFETY: len <= PATH_MAX.
+            let done = unsafe { part(out, 0, len) };
+            len = checks::parent_len(done, checks::leading_root(done));
+            unchecked = false;
+        } else {
+            if n != 0 {
+                len = next;
+            }
+            unchecked = !rest.left().is_empty();
+        }
+        rest.skip_slashes();
     }
-    unsafe { write_byte(out, len, 0) };
-    Ok(len + 1)
+    if len != 0 && out.first() == Some(&b'/') {
+        // SAFETY: extent kept len below PATH_MAX.
+        unsafe { write_byte(out, len, 0) };
+        return Ok(len + 1);
+    }
+
+    // Join the working directory and the result, and cancel leading "..".
+    let cwd = &mut rest.buf;
+    let mut base = cwd_write(cwd.as_mut_ptr(), cwd.len()).ok_or(0)? - 1;
+    let mut cut = 0;
+    for _ in 0..above {
+        let done = cwd.get(..base).unwrap_or_default();
+        base = checks::parent_len(done, 1);
+        cut = (cut + 3).min(len);
+    }
+    if cut != len && cwd.get(base - 1) != Some(&b'/') {
+        // SAFETY: the directory had a terminator in the buffer.
+        unsafe { write_byte(cwd, base, b'/') };
+        base += 1;
+    }
+    let total = checks::extent(base, len - cut + 1).ok_or(checks::ENAMETOOLONG)?;
+    // SAFETY: base < total < PATH_MAX.
+    unsafe {
+        shift(out, cut, base, len - cut);
+        ptr::copy_nonoverlapping(cwd.as_ptr(), out.as_mut_ptr(), base);
+        out.as_mut_ptr().add(total - 1).write(0);
+    }
+    Ok(total)
 }
 
 /// # Safety

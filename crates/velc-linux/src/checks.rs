@@ -306,30 +306,17 @@ pub fn leading_root(s: &[u8]) -> (r: usize)
     else { 1 }
 }
 
-pub struct Splice { pub end: usize, pub suffix: usize }
-
+/// Where a link of `len` bytes starts so that it ends at `room`, where the rest
+/// of the path begins. A link that fills the room may have been cut off.
 #[inline(always)]
-#[allow(clippy::manual_map)] // Match exposes checked extent facts to Verus.
-pub fn splice(target_len: usize, original_len: usize, rest_start: usize) -> (r: Option<Splice>)
+pub fn splice(len: usize, room: usize) -> (r: Option<usize>)
     ensures
         match r {
-            Some(s) => 0 < target_len < PATH_MAX && rest_start <= original_len < PATH_MAX
-                && s.suffix as int == original_len as int - rest_start as int
-                && s.end as int == target_len as int + s.suffix as int
-                && s.end < PATH_MAX,
-            None => target_len == 0 || target_len >= PATH_MAX || original_len >= PATH_MAX
-                || rest_start > original_len
-                || target_len as int + original_len as int - rest_start as int >= PATH_MAX,
+            Some(start) => 0 < start && start as int + len as int == room as int,
+            None => len >= room,
         },
 {
-    if target_len == 0 || target_len >= PATH_MAX || original_len >= PATH_MAX || rest_start > original_len {
-        return None;
-    }
-    let suffix = original_len - rest_start;
-    match extent(target_len,suffix) {
-        Some(end) => Some(Splice { end, suffix }),
-        None => None,
-    }
+    if len >= room { None } else { Some(room - len) }
 }
 
 pub enum FcntlPlan { Owner, Duplicate, Direct }
