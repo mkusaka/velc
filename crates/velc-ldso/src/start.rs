@@ -1,0 +1,412 @@
+//! Startup stages, from the kernel's entry to the program's.
+use super::object::*;
+use super::state::*;
+use super::{api, load, reloc, run};
+use core::ffi::{CStr, c_char, c_int};
+use core::ptr;
+
+core::arch::global_asm!(include_str!("start_aarch64.S"));
+core::arch::global_asm!(
+    ".hidden __velc_ld_begin, __velc_ld_static, __velc_ld_main, __velc_ld_module",
+    ".hidden __velc_open_plain, __velc_close_plain, __velc_read_plain",
+    ".hidden __velc_loader_start",
+);
+
+type Main = unsafe extern "C" fn(c_int, *mut *mut c_char, *mut *mut c_char) -> c_int;
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Module {
+    source: usize,
+    files: usize,
+    memory: usize,
+    offset: usize,
+}
+unsafe extern "C" {
+    fn __velc_ld_begin(argv: *mut *mut c_char, envp: *mut *mut c_char, auxv: *const usize);
+    fn __velc_ld_static(table: *const Module, count: usize, span: usize, align: usize) -> bool;
+    fn __velc_ld_main(main: Main, argc: c_int, argv: *mut *mut c_char, base: usize) -> !;
+    fn __velc_open_plain(path: *const c_char, flags: c_int, mode: u32) -> c_int;
+    fn __velc_close_plain(fd: c_int) -> c_int;
+    fn _exit(status: c_int) -> !;
+    fn getenv(name: *const c_char) -> *mut c_char;
+    fn strerror(error: c_int) -> *const c_char;
+}
+
+mod at {
+    pub(super) const PHDR: usize = 3;
+    pub(super) const PHENT: usize = 4;
+    pub(super) const PHNUM: usize = 5;
+    pub(super) const PAGESZ: usize = 6;
+    pub(super) const ENTRY: usize = 9;
+    pub(super) const UID: usize = 11;
+    pub(super) const EUID: usize = 12;
+    pub(super) const GID: usize = 13;
+    pub(super) const EGID: usize = 14;
+    pub(super) const SECURE: usize = 23;
+    pub(super) const EXECFN: usize = 31;
+    pub(super) const SYSINFO_EHDR: usize = 33;
+}
+
+/// Stage 1. Nothing here may need a relocated address.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_ld_relative(base: usize, dynv: *const usize) {
+    unsafe {
+        let (mut table, mut size) = (0, 0);
+        let mut t = dynv;
+        while t.read() != 0 {
+            match t.read() {
+                dt::RELA => table = t.add(1).read(),
+                dt::RELASZ => size = t.add(1).read(),
+                _ => {}
+            }
+            t = t.add(2);
+        }
+        let mut r = ptr::with_exposed_provenance::<[usize; 3]>(base.wrapping_add(table));
+        while size >= 24 {
+            let [offset, info, addend] = r.read();
+            if info as u32 == 1027 {
+                ptr::with_exposed_provenance_mut::<usize>(base.wrapping_add(offset))
+                    .write_volatile(base.wrapping_add(addend));
+            }
+            r = r.add(1);
+            size -= 24;
+        }
+    }
+}
+
+/// Stage 2. Bind the interpreter to itself, so that it can call the C
+/// library; the program's definitions may replace some bindings later.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_ld_symbols(stack: *mut usize, base: usize, dynv: *mut usize) {
+    unsafe {
+        let d = &mut *libc();
+        let e = &*ptr::with_exposed_provenance::<Ehdr>(base);
+        d.base = base;
+        d.dynv = dynv;
+        d.name = c"libc.so".as_ptr();
+        d.shortname = d.name;
+        d.phdr = d.at(e.phoff);
+        d.phnum = e.phnum as usize;
+        d.phentsize = e.phentsize as usize;
+        d.decode();
+        STATE.head = libc();
+        STATE.tail = libc();
+        STATE.syms_tail = libc();
+        let _ = reloc::one(libc());
+        if let Some(page) = search(auxiliary(stack), at::PAGESZ) {
+            STATE.page = page;
+        }
+    }
+}
+
+unsafe fn auxiliary(stack: *mut usize) -> *const usize {
+    unsafe {
+        let mut p = stack.add(stack.read() + 2);
+        while p.read() != 0 {
+            p = p.add(1);
+        }
+        p.add(1)
+    }
+}
+
+#[repr(C)]
+struct Jump {
+    entry: usize,
+    stack: *mut usize,
+}
+
+/// Stage 3. The C library works; prepare the program.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_ld_run(stack: *mut usize) -> Jump {
+    unsafe {
+        let auxv = auxiliary(stack);
+        let argv = stack.add(1).cast::<*mut c_char>();
+        __velc_ld_begin(argv, argv.add(stack.read() + 1), auxv);
+        load::kernel_mapped(libc());
+        let aux = Tags::<34>::read(auxv);
+        STATE.secure = !(at::UID..=at::EGID).all(|k| aux.has(k))
+            || aux.get(at::UID) != aux.get(at::EUID)
+            || aux.get(at::GID) != aux.get(at::EGID)
+            || aux.get(at::SECURE) != 0;
+        let mut preload = ptr::null();
+        if !STATE.secure {
+            STATE.env_path = getenv(c"LD_LIBRARY_PATH".as_ptr());
+            preload = getenv(c"LD_PRELOAD".as_ptr()).cast_const();
+        }
+        let app = &raw mut APP;
+        let mut start = stack;
+        let mut argv0 = ptr::null_mut();
+        let entry = if aux.get(at::PHDR) != LIBC.phdr.addr() {
+            program(&mut *app, &aux, argv);
+            aux.get(at::ENTRY)
+        } else {
+            command(&mut *app, &mut start, &mut preload, &mut argv0)
+        };
+        if !load::place_program_tls(&mut *app) {
+            _exit(127);
+        }
+        (*app).decode();
+        STATE.head = app;
+        STATE.tail = app;
+        STATE.syms_tail = app;
+        static mut NONE: [*mut Dso; 1] = [ptr::null_mut()];
+        LIBC.deps = (&raw mut NONE).cast();
+        // The interpreter's own first binding never counts as relocated.
+        LIBC.relocated = false;
+        if !preload.is_null() {
+            load::preload(preload);
+        }
+        let _ = load::dependencies(app);
+        for p in Chain(app) {
+            api::add_symbols(p);
+        }
+        if aux.get(at::SYSINFO_EHDR) != 0 {
+            kernel_object(aux.get(at::SYSINFO_EHDR), (&raw mut NONE).cast());
+        }
+        let mut t = (*app).dynv;
+        while t.read() != 0 {
+            if t.read() == dt::DEBUG {
+                t.add(1).write((&raw mut DEBUG).expose_provenance());
+            }
+            t = t.add(2);
+        }
+        STATE.main_queue = run::queue(app).unwrap_or(ptr::null_mut());
+        // The program comes last: its copy relocations read data that the
+        // relocations of the libraries initialize.
+        let _ = reloc::all((*app).next);
+        let _ = reloc::all(app);
+        static_tls(argv.read());
+        if STATE.failed {
+            _exit(127);
+        }
+        if STATE.listing {
+            _exit(0);
+        }
+        STATE.tls_startup = STATE.tls_count;
+        STATE.entry = entry;
+        api::register();
+        STATE.runtime = true;
+        publish_debug();
+        if !argv0.is_null() {
+            start.add(1).cast::<*mut c_char>().write(argv0);
+        }
+        set_errno(0);
+        Jump { entry, stack: start }
+    }
+}
+
+/// Describe the program that the kernel mapped next to the interpreter.
+unsafe fn program(app: &mut Dso, aux: &Tags<34>, argv: *mut *mut c_char) {
+    unsafe {
+        app.phdr = ptr::with_exposed_provenance(aux.get(at::PHDR));
+        app.phnum = aux.get(at::PHNUM);
+        app.phentsize = aux.get(at::PHENT);
+        let (mut interpreter, mut tls) = (0, 0);
+        for p in app.headers() {
+            match p.kind {
+                PT_PHDR => app.base = aux.get(at::PHDR).wrapping_sub(p.vaddr),
+                PT_INTERP => interpreter = p.vaddr,
+                PT_TLS => {
+                    tls = p.vaddr;
+                    app.tls.files = p.filesz;
+                    app.tls.size = p.memsz;
+                    app.tls.align = p.align;
+                }
+                _ => {}
+            }
+        }
+        if app.tls.size != 0 {
+            app.tls.image = app.base.wrapping_add(tls);
+        }
+        if interpreter != 0 {
+            LIBC.name = app.at(interpreter);
+        }
+        let run = ptr::with_exposed_provenance::<c_char>(aux.get(at::EXECFN));
+        app.name = if aux.has(at::EXECFN)
+            && !CStr::from_ptr(run).to_bytes().starts_with(b"/proc/")
+        {
+            run
+        } else {
+            argv.read()
+        };
+        load::kernel_mapped(app);
+    }
+}
+
+unsafe fn usage(name: *const c_char) -> ! {
+    unsafe {
+        // Scripts recognize this C library family by the text below.
+        dprintf(
+            2,
+            c"musl libc (aarch64)\nVersion %s\nDynamic Program Loader\nUsage: %s [options] [--] pathname%s\n"
+                .as_ptr(),
+            c"1.2.6".as_ptr(),
+            name,
+            if STATE.listing { c"".as_ptr() } else { c" [args]".as_ptr() },
+        );
+        _exit(1)
+    }
+}
+
+/// The interpreter was executed itself, to list or to run a program.
+unsafe fn command(
+    app: &mut Dso,
+    start: &mut *mut usize,
+    preload: &mut *const c_char,
+    argv0: &mut *mut c_char,
+) -> usize {
+    unsafe {
+        let argc = start.read();
+        let first = start.add(1).cast::<*mut c_char>();
+        let own = first.read();
+        let mut at = 1;
+        if own.is_null() {
+            usage(c"".as_ptr());
+        }
+        if CStr::from_ptr(own).to_bytes().ends_with(b"ldd") {
+            STATE.listing = true;
+        }
+        let argument = |i: usize| first.add(i).read();
+        loop {
+            let word = argument(at);
+            if word.is_null() {
+                usage(own);
+            }
+            let Some(option) = CStr::from_ptr(word).to_bytes().strip_prefix(b"--") else {
+                break;
+            };
+            at += 1;
+            if option.is_empty() {
+                break;
+            }
+            if option == b"list" {
+                STATE.listing = true;
+                continue;
+            }
+            // "--name value" and "--name=value" are both accepted.
+            let mut value = |name: &[u8]| -> Option<*mut c_char> {
+                let rest = option.strip_prefix(name)?;
+                match rest.first() {
+                    Some(b'=') => Some(word.add(name.len() + 3)),
+                    Some(_) => usage(own),
+                    None if argument(at).is_null() => usage(own),
+                    None => {
+                        at += 1;
+                        Some(argument(at - 1))
+                    }
+                }
+            };
+            if let Some(v) = value(b"library-path") {
+                STATE.env_path = v;
+            } else if let Some(v) = value(b"preload") {
+                *preload = v;
+            } else if let Some(v) = value(b"argv0") {
+                *argv0 = v;
+            } else {
+                usage(own);
+            }
+        }
+        let path = argument(at);
+        if path.is_null() {
+            usage(own);
+        }
+        // The program sees a stack that begins with its own arguments.
+        *start = start.add(at);
+        start.write(argc - at);
+        let fd = __velc_open_plain(path, 0, 0);
+        if fd < 0 {
+            let why = strerror(errno());
+            dprintf(2, c"%s: cannot load %s: %s\n".as_ptr(), own, path, why);
+            _exit(1);
+        }
+        let Some(entry) = load::map(fd, app) else {
+            dprintf(2, c"%s: %s: Not a valid dynamic program\n".as_ptr(), own, path);
+            _exit(1);
+        };
+        __velc_close_plain(fd);
+        LIBC.name = own;
+        app.name = path;
+        if STATE.listing {
+            for p in app.headers() {
+                if p.kind == PT_INTERP {
+                    LIBC.name = app.at(p.vaddr);
+                }
+            }
+            dprintf(1, c"\t%s (%p)\n".as_ptr(), LIBC.name, LIBC.base);
+        }
+        entry
+    }
+}
+
+/// The vDSO is listed and can be searched by handle, but never globally.
+unsafe fn kernel_object(base: usize, no_deps: *mut *mut Dso) {
+    unsafe {
+        let d = &mut *&raw mut VDSO;
+        let e = &*ptr::with_exposed_provenance::<Ehdr>(base);
+        d.phdr = ptr::with_exposed_provenance(base.wrapping_add(e.phoff));
+        d.phnum = e.phnum as usize;
+        d.phentsize = e.phentsize as usize;
+        for p in d.headers() {
+            match p.kind {
+                PT_DYNAMIC => {
+                    d.dynv = ptr::with_exposed_provenance_mut(base.wrapping_add(p.offset))
+                }
+                PT_LOAD => d.base = base.wrapping_sub(p.vaddr).wrapping_add(p.offset),
+                _ => {}
+            }
+        }
+        if d.dynv.is_null() {
+            return;
+        }
+        d.name = c"".as_ptr();
+        d.shortname = c"linux-gate.so.1".as_ptr();
+        d.relocated = true;
+        d.deps = no_deps;
+        d.decode();
+        load::append(&raw mut VDSO);
+    }
+}
+
+/// Lay out the TLS of every startup module in the final thread record.
+unsafe fn static_tls(program: *const c_char) {
+    unsafe {
+        let count = STATE.tls_count;
+        if count == 0 {
+            return;
+        }
+        let table = zeroed::<Module>(count);
+        if !table.is_null() {
+            for p in Chain(STATE.head).filter(|p| (**p).tls_id != 0) {
+                let t = (*p).tls;
+                let module =
+                    Module { source: t.image, files: t.files, memory: t.size, offset: t.offset };
+                table.add((*p).tls_id - 1).write(module);
+            }
+            if __velc_ld_static(table, count, STATE.tls_used, STATE.tls_align) {
+                return;
+            }
+        }
+        dprintf(
+            2,
+            c"%s: Error getting %zu bytes thread-local storage: %m\n".as_ptr(),
+            program,
+            STATE.tls_used,
+        );
+        _exit(127);
+    }
+}
+
+/// The program's start code arrives here through `__libc_start_main`.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_loader_start(
+    main: Option<Main>,
+    argc: c_int,
+    argv: *mut *mut c_char,
+) -> ! {
+    unsafe {
+        match main {
+            Some(main) => __velc_ld_main(main, argc, argv, APP.base),
+            None => _exit(127),
+        }
+    }
+}

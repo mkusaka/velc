@@ -2,7 +2,7 @@
 """Assemble an AArch64 prefix from tools/aarch64/build.py objects.
 
 Layout: include/ (shared headers plus the AArch64 overlay), lib/ (libc.a, the
-empty companion archives, crt1.o, rcrt1.o) and bin/velc-cc. The prefix is
+empty companion archives, libc.so, crt1.o, Scrt1.o, rcrt1.o) and bin/velc-cc. The prefix is
 created next to its destination and renamed into place when it is complete.
 """
 import argparse
@@ -23,6 +23,9 @@ import build as objects  # noqa: E402
 SHARED = ROOT / "abi/musl/include"
 OVERLAY = ROOT / "abi/musl/aarch64/include"
 START = ROOT / "crates/velc-rt/src/crt1_aarch64.S"
+DYNAMIC_START = ROOT / "crates/velc-ldso/src/Scrt1_aarch64.S"
+PREEMPTIBLE = ROOT / "crates/velc-ldso/src/dynamic.list"
+LINKER = "ldso"
 EMPTY = ("m", "pthread", "rt", "dl", "util", "resolv", "crypt", "xnet")
 RECORD = "velc-sdk.json"
 # An empty link_libgcc removes the compiler's implicit library directories.
@@ -30,8 +33,8 @@ SPECS = "*link_libgcc:\n\n\n"
 
 
 def units():
-    """Archive members in build.py order. The loader is interpreter-only."""
-    return [unit for unit, *_ in objects.units(None) if unit != "loader"]
+    """Archive members in build.py order. The dynamic linker is interpreter-only."""
+    return [unit for unit, *_ in objects.units(None) if unit != LINKER]
 
 
 def run(*command):
@@ -50,13 +53,27 @@ def headers(dest):
         shutil.copyfile(path, target)
 
 
+def shared(args, out, present):
+    """Link the C library, which is also the program interpreter."""
+    run("ld", "-shared", "-e", "_dlstart", f"--dynamic-list={PREEMPTIBLE}", "-soname", "libc.so",
+        "-z", "defs", "-z", "now", "-z", "relro", "-z", "text", "-z", "noexecstack",
+        "--hash-style=both", "--build-id=sha1", "-o", out,
+        *(args.objects / f"{u}.o" for u in present))
+    listing = subprocess.run(["readelf", "-dW", out], check=True, text=True, capture_output=True).stdout
+    if "(NEEDED)" in listing or "(TEXTREL)" in listing or "(RELR)" in listing:
+        raise SystemExit("libc.so must be self-contained and position independent")
+
+
 def assemble(args, stage, present):
     headers(stage / "include")
     lib = stage / "lib"
     lib.mkdir()
     for name, define in (("crt1.o", []), ("rcrt1.o", ["-DVELC_STATIC_PIE"])):
         run(args.cc, *define, "-c", START, "-o", lib / name)
-    run("ar", "crsD", lib / "libc.a", *(args.objects / f"{u}.o" for u in present))
+    run("ar", "crsD", lib / "libc.a", *(args.objects / f"{u}.o" for u in present if u != LINKER))
+    run(args.cc, "-c", DYNAMIC_START, "-o", lib / "Scrt1.o")
+    if LINKER in present:
+        shared(args, lib / "libc.so", present)
     for name in EMPTY:
         run("ar", "crsD", lib / f"lib{name}.a")
     (lib / "velc-gcc.specs").write_text(SPECS)
@@ -87,10 +104,10 @@ def main():
         if platform.machine() != "aarch64" or platform.system() != "Linux":
             raise SystemExit("this lane requires native Linux aarch64")
     present, missing = [], []
-    for unit in [] if args.headers_only else units():
+    for unit in [] if args.headers_only else [*units(), LINKER]:
         (present if (args.objects / f"{unit}.o").is_file() else missing).append(unit)
     if missing:
-        print(f"missing {len(missing)}/{len(units())} units: {' '.join(missing)}", file=sys.stderr)
+        print(f"missing {len(missing)}/{len(units()) + 1} units: {' '.join(missing)}", file=sys.stderr)
         if not args.allow_missing:
             return 1
     prefix.parent.mkdir(parents=True, exist_ok=True)
@@ -108,7 +125,7 @@ def main():
         if prefix.exists():
             prefix.rename(pathlib.Path(tmp) / "previous")
         stage.rename(prefix)
-    print(f"{prefix}: {len(present)}/{len(units())} units, {len(files)} files")
+    print(f"{prefix}: {len(present)}/{len(units()) + 1} units, {len(files)} files")
     return 0
 
 

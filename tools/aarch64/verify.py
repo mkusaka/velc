@@ -3,6 +3,7 @@
 
 The proofs are checked against the AArch64 configuration of each source, and
 the object Verus compiles must equal the official rustc object byte for byte.
+A source without any ghost code is reported as unproven, not as verified.
 This does not reuse any x86_64 result. A component that is not built, not
 verified or not reproducible is reported under its own category.
 """
@@ -42,6 +43,8 @@ def check(item, out, verus):
             return unit, {**row, "state": "wrong-verifier"}
     except (ValueError, KeyError):
         return unit, {**row, "state": "not-compiled"}
+    if "`verus_builtin` crate was not imported" in run.stderr:
+        return unit, {**row, "state": "unproven"}
     if run.returncode or row["errors"] or not result.get("success"):
         return unit, {**row, "state": "failed"}
     built, code, _ = build.compile_one(item, out, verus)

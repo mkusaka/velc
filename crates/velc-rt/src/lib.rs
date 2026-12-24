@@ -378,6 +378,10 @@ static mut TLS_TEMPLATE: Option<Template> = None;
 #[unsafe(no_mangle)]
 static __velc_live_threads: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(1);
 
+#[cfg(target_arch = "aarch64")]
+#[path = "loaded.rs"]
+mod loaded;
+
 // Single-thread identity changes are serialized with native thread creation.
 #[unsafe(no_mangle)]
 static __velc_xid_mode: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
@@ -466,6 +470,10 @@ unsafe fn populate(template: &Template, initialize: bool) -> usize {
     let tp = ptr::with_exposed_provenance_mut::<u8>(r.tp);
     if initialize && template.initialized != 0 {
         unsafe { copy_template(template.source, r.image, template.initialized) }
+    }
+    #[cfg(target_arch = "aarch64")]
+    if initialize {
+        unsafe { loaded::startup_images(r.tp) };
     }
     unsafe {
         tp.cast::<usize>().write(r.tp);
@@ -661,6 +669,10 @@ unsafe fn tls_image(tp: *mut u8, id: usize, d: dynamic::Definition) -> usize {
 // and before relinquishing the thread record or the worker stack.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_tls_drop() {
+    #[cfg(target_arch = "aarch64")]
+    unsafe {
+        loaded::drop_images();
+    }
     let tp = current_tp();
     let n = ACTIVE_ID.load(Access::Acquire);
     let mut i = 1usize;
@@ -681,6 +693,10 @@ unsafe extern "C" fn __velc_tls_drop() {
 unsafe extern "C" fn __tls_get_addr(request: *const usize) -> *mut c_void {
     let tp = current_tp();
     let (id, offset) = unsafe { (request.read(), request.add(1).read()) };
+    #[cfg(target_arch = "aarch64")]
+    if let Some(address) = unsafe { loaded::address(id, offset) } {
+        return ptr::with_exposed_provenance_mut(address);
+    }
     let size = unsafe { tp.add(304).cast::<usize>().read() };
     let address = if size != 0 && id == 1 {
         checks::module_address(
