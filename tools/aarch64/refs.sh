@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Fetch and build the pinned references of the AArch64 tests, natively.
 # usage: refs.sh DIR
-# DIR receives musl (source), musl-build, musl-prefix, libc-test and apps.
+# DIR receives musl (source), musl-build, musl-prefix, libc-test, verus-tla and
+# apps.
 # What exists is checked against its pin and never updated.
 set -euo pipefail
 test "$(uname -sm)" = 'Linux aarch64'
@@ -33,7 +34,8 @@ archive apps/make.tgz https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz \
     dd16fb1d67bfab79a72f5e8390735c49e3e8e70b4945a15ab1f81ddb78658fb3 & e=$!
 archive apps/sq.zip https://sqlite.org/2025/sqlite-amalgamation-3500400.zip \
     1d3049dd0f830a025a53105fc79fd2ab9431aea99e137809d064d8ee8356b032 & f=$!
-wait $a; wait $b; wait $c; wait $d; wait $e; wait $f
+pinned verus-tla https://github.com/anvil-verifier/verus-tla.git ff97d67bd2dd1e3f277dbf182d4c907aa7b0eee8 & g=$!
+wait $g; wait $a; wait $b; wait $c; wait $d; wait $e; wait $f
 if [[ ! -e musl-prefix ]]; then
     # Without tags the checkout would report an empty version; the plain
     # tree has it in a file.

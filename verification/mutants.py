@@ -28,6 +28,15 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 # the module.
 MEM, STRING, SORT, PATH = "velc-mem/src/", "velc-string/src/", "velc-sort/src/", "velc-path/src/"
 ROWS = [
+    ("sem", "standalone.rs", "publish", "waiters!=0 || v>=0x80000000 {0x7fffffff}", "waiters!=0 {0x7fffffff}"),
+    ("sem", "standalone.rs", "post", "if n != 0 {", "if n > 1 {"),
+    ("sem", "standalone.rs", "post", "wake(at, flag, n,", "wake(at, flag, 1,"),
+    ("sem", "standalone.rs", "post", "v, next)", "v, v)"),
+    ("sem", "standalone.rs", "try_take", "v, next)", "v, v)"),
+    ("sem", "standalone.rs", "try_take", "return (false,", "return (true,"),
+    ("sem", "standalone.rs", "wait_for_token", "if !retry(e)", "if e != 11"),
+    ("sem", "standalone.rs", "wait_for_token", "0, marker)", "1, marker)"),
+    ("sem", "standalone.rs", "wait_for_token", "if taken {", "if !taken {"),
     ("stdio", "output_bounds.rs", "build_mode", "ModePlan{access,", "ModePlan{access:access & WR,"),
     ("stdio", "output_bounds.rs", "build_mode", "0o2100i32", "0o100i32"),
     ("stdio", "buffer_math.rs", "write_step", "Some((true,first-sent,second))", "Some((true,first,second))"),

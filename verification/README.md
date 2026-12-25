@@ -84,6 +84,29 @@ substitute for current proofs.
   decisions, subject to the C storage and allocation contracts. A guard-page
   test separately checks bounded strndup on input without a terminator.
 
+## Concurrent code
+
+The older proofs check single decisions. For the units below the atomic
+operations of the shipped functions are verified themselves: the permission
+for the shared word is inside a vstd invariant, so no interleaving can reach a
+state for which the invariant does not hold.
+
+| unit | proved for every interleaving | not proved |
+|---|---|---|
+| `sem` | tokens are neither made nor lost; a wait that returns 0 took one; a sleeping thread beside a token always has a wakeup or a woken thread on its way | that the count of waiters is exact (it only selects how many to wake) |
+
+`verification/liveness.py` proves that such a thread does get on, with the
+[verus-tla](https://github.com/anvil-verifier/verus-tla) library at a pinned
+commit. A model there has no transition relation of its own: it uses the steps
+file of the unit, which the atomic operations are verified against. The
+library is a tool of the proof and is not part of any shipped object.
+
+Assumed are: the caller gives a live, initialised object; the futex call
+compares and sleeps in one step and wakes the threads it says; vstd's model of
+atomics; and, for the liveness proofs only, that a thread which can run runs
+at some time. `verification/static.py` lists the trusted functions, and
+refuses ghost state that is made from nothing anywhere else.
+
 ## Review discipline
 
 The review gate pins **whole input files**, including all trusted

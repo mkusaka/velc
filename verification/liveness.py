@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Verify the proofs that a waiting thread gets on (verification/liveness).
+
+usage: liveness.py --verus DIR --tla DIR --out DIR [--jobs N] [MODEL ...]
+
+A model uses the state and the steps that the shipped code is verified to
+perform, and proves a temporal property with the verus-tla library. DIR of
+--tla is the pinned source of that library, which tools/aarch64/refs.sh
+fetches. It is verified here too; a run with the same --out uses the result
+again. Each wrong version in ROWS must fail to verify.
+"""
+import argparse
+import concurrent.futures as futures
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+HERE = "verification/liveness"
+VERUS = "c2ee7483d80a0141c54b29955b53c1b4f8774bf6"
+TLA = "ff97d67bd2dd1e3f277dbf182d4c907aa7b0eee8"
+LIBRARY_ITEMS = 145
+# Model: the least number of verified items.
+MODELS = {"sem": 12}
+# Model, file, right, wrong.
+ROWS = [
+    # A post on a marked semaphore need not wake anybody.
+    ("sem", "crates/velc-sem/src/steps.rs", "    &&& a.v >= mark() ==> wake != 0\n", ""),
+    # A thread sleeps whatever the value is.
+    ("sem", "crates/velc-sem/src/steps.rs", "a.v == mark() && b == Room { asleep", "b == Room { asleep"),
+    # A wakeup that is due may never happen.
+    ("sem", f"{HERE}/sem.rs", "wake_one().weak_fairness(()).and(wake_all()", "wake_all().weak_fairness(()).and(wake_all()"),
+    # A woken thread may never run.
+    ("sem", f"{HERE}/sem.rs", ".and(look().weak_fairness(()))", ""),
+]
+
+
+def verify(verus, source, *options, cwd=ROOT):
+    run = subprocess.run([f"{verus}/verus", "--output-json", "--crate-type=lib", "--edition", "2021", *options, source],
+                         cwd=cwd, text=True, capture_output=True, env={**os.environ, "VERUS_Z3_PATH": f"{verus}/z3"})
+    try:
+        report = json.loads(run.stdout)
+        result = report["verification-results"]
+    except (ValueError, KeyError):
+        raise SystemExit(f"{source}: no result\n{run.stderr[-3000:]}")
+    if report["verus"]["commit"] != VERUS:
+        raise SystemExit("unknown verifier version")
+    good = run.returncode == 0 and result["success"] and not result["errors"]
+    return good, result.get("verified", 0), result.get("errors", 0), run.stderr
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    cli.add_argument("--verus", required=True)
+    cli.add_argument("--tla", required=True, type=pathlib.Path)
+    cli.add_argument("--out", required=True, type=pathlib.Path)
+    cli.add_argument("--jobs", type=int, default=4)
+    cli.add_argument("models", nargs="*")
+    args = cli.parse_args()
+    git = ["git", "-C", str(args.tla)]
+    head = subprocess.run([*git, "rev-parse", "HEAD"], text=True, capture_output=True, check=True).stdout.strip()
+    dirty = subprocess.run([*git, "status", "--porcelain"], text=True, capture_output=True, check=True).stdout
+    if head != TLA or dirty:
+        raise SystemExit("--tla is not the pinned source")
+    out = args.out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    rlib, vir = out / f"libverus_temporal_logic-{TLA[:12]}.rlib", out / f"verus_temporal_logic-{TLA[:12]}.vir"
+    if not vir.exists():
+        trusted = [str(p) for p in (args.tla / "src").glob("*.rs")
+                   if re.search(r"external_body|\b(assume|admit|axiom|assume_specification)\b", p.read_text())]
+        if trusted:
+            raise SystemExit(f"the library assumes something: {trusted}")
+        good, verified, errors, log = verify(
+            args.verus, "src/lib.rs", "--crate-name", "verus_temporal_logic", "--compile", "--export", str(vir) + ".new",
+            "-o", str(rlib), cwd=args.tla)
+        if not good or verified < LIBRARY_ITEMS:
+            raise SystemExit(f"verus-tla: {verified} verified, {errors} errors\n{log[-3000:]}")
+        os.replace(str(vir) + ".new", vir)
+        print(f"verus-tla: {verified} verified")
+    library = ["--extern", f"verus_temporal_logic={rlib}", "--import", f"verus_temporal_logic={vir}"]
+    models = args.models or list(MODELS)
+    bad = 0
+
+    def model(name):
+        text = (ROOT / HERE / f"{name}.rs").read_text()
+        if re.search(r"external_body|\b(assume|admit|axiom|assume_specification)\s*\(", text):
+            return name, "assumes something"
+        good, verified, errors, log = verify(args.verus, f"{HERE}/{name}.rs", *library)
+        print(f"{name}: {verified} verified, {errors} errors")
+        return name, None if good and verified >= MODELS[name] else log[-3000:]
+
+    def wrong(row):
+        name, file, right, bad_text = row
+        with tempfile.TemporaryDirectory(prefix="liveness-") as scratch:
+            tree = pathlib.Path(scratch)
+            shutil.copytree(ROOT / HERE, tree / HERE)
+            for source in {file, *re.findall(r'\.\./\.\./(crates/[^"]+)', (ROOT / HERE / f"{name}.rs").read_text())}:
+                if source.startswith("crates/"):
+                    (tree / source).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy(ROOT / source, tree / source)
+            text = (tree / file).read_text()
+            if text.count(right) != 1:
+                return row, "stale row"
+            (tree / file).write_text(text.replace(right, bad_text))
+            good, _, errors, log = verify(args.verus, f"{HERE}/{name}.rs", *library, cwd=tree)
+            return row, None if errors and not good else "accepted or not compiled: " + log[-1000:]
+
+    rows = [r for r in ROWS if r[0] in models]
+    with futures.ThreadPoolExecutor(args.jobs) as pool:
+        checks = [pool.submit(model, m) for m in models] + [pool.submit(wrong, r) for r in rows]
+        for check in checks:
+            what, problem = check.result()
+            if problem:
+                bad += 1
+                print(f"FAIL {what}: {problem}")
+    print(f"{len(models)} models, {len(rows)} wrong versions, {bad} failed")
+    return bool(bad)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

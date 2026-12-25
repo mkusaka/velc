@@ -118,7 +118,8 @@ units = {
     "tsd": (10, {"": "find_free bump usable current key_index slot_offset keep_round"}),
     "wait": (48, {"": "passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind condition_kind lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action", "robust": "decision claim release_word consistency consistent_word object_from_node boundary_offset", "c11": "flavor"}),
     "thread_sync_extra": (14, {"": "once_state once_restore registered next_phase last_leaver barrier_limit barrier_route barrier_wake"}),
-    "sem": (17, {"": "initial count take publish wait_op deadline_error retry"}),
+    "sem": (47, {"": "initial count take publish wait_op deadline_error retry try_take try_once post wait_for_token leave read marked",
+        "steps": "step_is_sound", "shared": "settle on_take on_miss on_post on_mark kernel_steps_are_sound"}),
     "process": (8, {"": "error pid_arg fork_result","atfork": "register_count expected step selector inverse_positions"}),
     "msg": (4, {"": "step cap_batch raw_error"}),
     "scan": (40, {"scanner": "gp_step space decode accum Sum::new Sum::push Sum::signed listed modifier radix fail observed width_digit admits decode_outcome alloc_initial alloc_extend alloc_extent", "scanner::text": "Set::contains Set::full Set::put Set::drop_blanks Set::name Set::all Set::parse", "scanner::real": "keep_digit exponent_step scale scale_text"}),
@@ -235,7 +236,11 @@ units = {
         "": "report a64_digit a64_glyph a64_split a64_join a64_used a64_encode convert simple strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
     }),
 }
+# Ghost state may only appear from nothing where a trusted body says so.
+conjured = {("sem", "standalone"): 3}
 trust = {
+    # The C caller's promise, one address, and what the kernel does.
+    ("sem", "standalone"): {"live", "word", "park", "wake", "malformed", "pause"},
     ("alloc", "usable"): {"assume_owned", "read_nominal"},
     ("loader","mapping"): {"replace","zero_tail"},
     ("loader","layout"): {"ehdr","phdr","dynamic","rela","number","octet","address"},
@@ -275,6 +280,8 @@ for path in sorted(src.glob("*.rs")):
     if (len(names) != source.count("verifier::external_body") or
             set(names) != trust.get((prefix, path.stem), set())):
         raise SystemExit(f"review trust boundary {path}: {names}")
+    if source.count("assume_new") != conjured.get((prefix, path.stem), 0):
+        raise SystemExit(f"review ghost state from nothing: {path}")
     marker = "verifier::assume_unsupported_attributes"
     if marker in source:
         # Exact syntax/profile constraints are also checked by boundary.py.

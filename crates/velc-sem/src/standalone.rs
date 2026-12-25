@@ -5,14 +5,28 @@ use core::arch::asm;
 use core::{
     mem::{MaybeUninit, align_of, offset_of, size_of},
     ptr,
-    sync::atomic::{AtomicU32, Ordering::SeqCst},
 };
-use vstd::prelude::*;
+use vstd::{atomic::PAtomicU32, invariant::open_atomic_invariant, prelude::*};
 
+#[cfg(verus_keep_ghost)]
+mod shared;
+#[cfg(verus_keep_ghost)]
+mod steps;
+/// Without the verifier the ghost state has no fields.
+#[cfg(not(verus_keep_ghost))]
+mod shared {
+    pub struct Shared;
+    pub struct Share;
+}
+use shared::{Share, Shared};
+#[cfg(verus_keep_ghost)]
+use {shared::*, steps::*};
+
+verus! {
 #[repr(C)]
 pub struct Sem {
-    value: AtomicU32,
-    waiters: AtomicU32,
+    value: PAtomicU32,
+    waiters: PAtomicU32,
     flag: u32,
     rest: [MaybeUninit<u32>; 5],
 }
@@ -20,6 +34,7 @@ pub struct Sem {
 pub struct Timespec {
     sec: i64,
     ns: i64,
+}
 }
 const _: () = assert!(
     size_of::<Sem>() == 32
@@ -159,9 +174,254 @@ fn futex_native(p: *mut u32, op: usize, value: u32, time: *const Timespec) -> i3
         e
     }
 }
+verus! {
+/// The word of a semaphore as the kernel sees it.
+uninterp spec fn address(value: int) -> *mut u32;
+
+/// `inv` holds the ghost state of this semaphore.
+spec fn of(s: &Sem, inv: &Shared) -> bool {
+    inv.constant().value == s.value.id() && inv.constant().waiters == s.waiters.id()
+}
+
+/// The promise of the C caller: `p` is a live semaphore that `sem_init` made
+/// and that only these functions change.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn live<'a>(p: *mut Sem) -> (r: (&'a Sem, Tracked<&'a Shared>))
+    ensures of(r.0, r.1@),
+{
+    // SAFETY: the same promise.
+    (unsafe { &*p }, Tracked::assume_new())
+}
+
+#[verifier::external_body]
+#[inline(always)]
+fn word(s: &Sem) -> (r: *mut u32)
+    ensures r == address(s.value.id()),
+{
+    ptr::from_ref(&s.value).cast::<u32>().cast_mut()
+}
+
+/// Sleeps while the word is the marker, as one `sleep_step`. A thread that
+/// left the queue by itself gets an error. After 0 it may have been woken.
+#[verifier::external_body]
+#[inline(always)]
+fn park(s: &Sem, time: *const Timespec, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>)
+    -> (r: (i32, Tracked<Share>))
+    requires of(s, inv), share.has(inv.constant(), free()),
+    ensures r.0 == 0 ==> duty(r.1@, inv.constant()), r.0 != 0 ==> r.1@.has(inv.constant(), free()),
+{
+    (sleep(s, time, Tracked(inv)), Tracked::assume_new())
+}
+
+/// Wakes `n` threads, as a `wake_one_step` or `wake_all_step`. The kernel uses
+/// the address only: the semaphore may be gone already.
+#[verifier::external_body]
+#[inline(always)]
+fn wake(at: *mut u32, flag: u32, n: u32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>)
+    -> (r: Tracked<Share>)
+    requires at == address(inv.constant().value), n != 0, share.has(inv.constant(), owed(n)),
+    ensures r@.has(inv.constant(), posted()),
+{
+    let _ = futex_native(at, flag as usize | 1, n, ptr::null());
+    Tracked::assume_new()
+}
+
+#[verifier::external_body]
+#[inline(always)]
+fn malformed(time: *const Timespec) -> i32 {
+    if time.is_null() {
+        0
+    } else {
+        // SAFETY: the caller gave a readable deadline.
+        let t = unsafe { &*time };
+        deadline_error(t.sec, t.ns)
+    }
+}
+
+#[verifier::external_body]
+#[inline(always)]
+fn pause() {
+    #[cfg(target_arch = "aarch64")]
+    arch::pause();
+    #[cfg(not(target_arch = "aarch64"))]
+    core::hint::spin_loop();
+}
+
+#[inline(always)]
+fn read(s: &Sem, Tracked(inv): Tracked<&Shared>) -> u32
+    requires of(s, inv),
+{
+    let v;
+    open_atomic_invariant!(inv => c => { v = s.value.load(Tracked(&c.value)); });
+    v
+}
+
+#[inline(always)]
+fn read_waiters(s: &Sem, Tracked(inv): Tracked<&Shared>) -> u32
+    requires of(s, inv),
+{
+    let w;
+    open_atomic_invariant!(inv => c => { w = s.waiters.load(Tracked(&c.waiters)); });
+    w
+}
+
+/// Takes one token, or finds that there is none.
+#[inline(always)]
+#[verifier::exec_allows_no_decreases_clause]
+fn try_take(s: &Sem, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: (bool, Tracked<Share>))
+    requires of(s, inv), duty(share, inv.constant()),
+    ensures r.1@.has(inv.constant(), if r.0 { took() } else { free() }),
+{
+    let tracked mut share = share;
+    loop
+        invariant of(s, inv), duty(share, inv.constant()),
+    {
+        let v;
+        open_atomic_invariant!(inv => c => {
+            v = s.value.load(Tracked(&c.value));
+            proof {
+                if tokens(v) == 0 {
+                    share = on_miss(&mut c, share, inv.constant());
+                }
+            }
+        });
+        let Some(next) = take(v) else {
+            return (false, Tracked(share));
+        };
+        let done;
+        open_atomic_invariant!(inv => c => {
+            let ghost before = c;
+            done = s.value.compare_exchange_weak(Tracked(&mut c.value), v, next);
+            proof {
+                if done is Ok {
+                    share = on_take(&mut c, share, inv.constant(), before);
+                }
+            }
+        });
+        if done.is_ok() {
+            return (true, Tracked(share));
+        }
+    }
+}
+
+#[inline(always)]
+fn try_once(s: &Sem, Tracked(inv): Tracked<&Shared>) -> bool
+    requires of(s, inv),
+{
+    try_take(s, Tracked(inv), Tracked(no_duty(inv.constant()))).0
+}
+
+/// Adds one token and wakes whom the new state needs awake. False: no room.
+#[inline(always)]
+#[verifier::exec_allows_no_decreases_clause]
+fn post(s: &Sem, Tracked(inv): Tracked<&Shared>) -> (r: (bool, Tracked<Share>))
+    requires of(s, inv),
+    ensures r.1@.has(inv.constant(), if r.0 { posted() } else { free() }),
+{
+    // Capture mode and raw address before publishing the token.
+    let flag = s.flag;
+    let at = word(s);
+    loop
+        invariant of(s, inv), at == address(inv.constant().value),
+    {
+        let v = read(s, Tracked(inv));
+        let w = read_waiters(s, Tracked(inv));
+        let Some((next, n)) = publish(v, w) else {
+            return (false, Tracked(no_duty(inv.constant())));
+        };
+        proof { marked(v); marked(next); }
+        let tracked mut share = no_duty(inv.constant());
+        let done;
+        open_atomic_invariant!(inv => c => {
+            let ghost before = c;
+            done = s.value.compare_exchange_weak(Tracked(&mut c.value), v, next);
+            proof {
+                if done is Ok {
+                    share = on_post(&mut c, inv.constant(), before, n);
+                }
+            }
+        });
+        if done.is_ok() {
+            if n != 0 {
+                let Tracked(rest) = wake(at, flag, n, Tracked(inv), Tracked(share));
+                proof { share = rest; }
+            }
+            return (true, Tracked(share));
+        }
+    }
+}
+
+proof fn marked(v: u32)
+    ensures (v & 0x80000000 == 0x80000000) == (v >= 0x80000000), v & 0x80000000 == 0 || v & 0x80000000 == 0x80000000,
+{
+    assert((v & 0x80000000 == 0x80000000) == (v >= 0x80000000)
+        && (v & 0x80000000 == 0 || v & 0x80000000 == 0x80000000)) by (bit_vector);
+}
+
+/// Waits for a token. The result is 0 or the reason to give up.
+#[inline(always)]
+#[verifier::exec_allows_no_decreases_clause]
+fn wait_for_token(s: &Sem, time: *const Timespec, Tracked(inv): Tracked<&Shared>) -> (r: (i32, Tracked<Share>))
+    requires of(s, inv),
+    ensures r.1@.has(inv.constant(), if r.0 == 0 { took() } else { free() }),
+{
+    let mut spins = 100u32;
+    while spins != 0
+        invariant of(s, inv),
+        decreases spins,
+    {
+        if count(read(s, Tracked(inv))) != 0 || read_waiters(s, Tracked(inv)) != 0 {
+            break;
+        }
+        pause();
+        spins -= 1;
+    }
+    let tracked mut share = no_duty(inv.constant());
+    loop
+        invariant of(s, inv), duty(share, inv.constant()),
+    {
+        let (taken, Tracked(rest)) = try_take(s, Tracked(inv), Tracked(share));
+        if taken {
+            return (0, Tracked(rest));
+        }
+        open_atomic_invariant!(inv => c => { let _ = s.waiters.fetch_add_wrapping(Tracked(&mut c.waiters), 1); });
+        let marker = park_marker();
+        open_atomic_invariant!(inv => c => {
+            let ghost before = c;
+            let _marks = s.value.compare_exchange(Tracked(&mut c.value), 0, marker);
+            proof {
+                if _marks is Ok {
+                    on_mark(&c, inv.constant(), before);
+                }
+            }
+        });
+        let mut e = malformed(time);
+        if e == 0 {
+            let (code, Tracked(after)) = park(s, time, Tracked(inv), Tracked(rest));
+            e = code;
+            proof { share = after; }
+        } else {
+            leave(s, Tracked(inv));
+            proof { share = rest; }
+        }
+        if !retry(e) {
+            return (e, Tracked(share));
+        }
+    }
+}
+
+#[inline(always)]
+fn leave(s: &Sem, Tracked(inv): Tracked<&Shared>)
+    requires of(s, inv),
+{
+    open_atomic_invariant!(inv => c => { let _ = s.waiters.fetch_sub_wrapping(Tracked(&mut c.waiters), 1); });
+}
+}
+
 /// The parked wait is a cancellation point. While masked it reports ECANCELED,
 /// so the waiter count can be dropped before the thread goes away.
-fn park(s: &Sem, time: *const Timespec) -> i32 {
+fn sleep(s: &Sem, time: *const Timespec, inv: Tracked<&Shared>) -> i32 {
     let mut mode = 0;
     // SAFETY: the calling thread's own mode and a live stack word.
     unsafe {
@@ -175,7 +435,7 @@ fn park(s: &Sem, time: *const Timespec) -> i32 {
         error(unsafe {
             __velc_syscall_cp(
                 202,
-                s.value.as_ptr().addr(),
+                word(s).addr(),
                 op,
                 park_marker() as usize,
                 time.addr(),
@@ -189,7 +449,7 @@ fn park(s: &Sem, time: *const Timespec) -> i32 {
     if e == 38 && op & 128 != 0 {
         e = wait(op & !128);
     }
-    s.waiters.fetch_sub(1, SeqCst);
+    leave(s, inv);
     if mode == 0 {
         // SAFETY: restores the mode replaced above.
         unsafe {
@@ -201,20 +461,6 @@ fn park(s: &Sem, time: *const Timespec) -> i32 {
     }
     e
 }
-fn try_take(s: &Sem) -> bool {
-    loop {
-        let v = s.value.load(SeqCst);
-        let Some(next) = take(v) else {
-            return false;
-        };
-        if s.value
-            .compare_exchange_weak(v, next, SeqCst, SeqCst)
-            .is_ok()
-        {
-            return true;
-        }
-    }
-}
 #[unsafe(no_mangle)]
 /// # Safety
 /// Pointer names native writable storage, unused by concurrent callers.
@@ -223,8 +469,8 @@ pub unsafe extern "C" fn sem_init(p: *mut Sem, shared: i32, value: u32) -> i32 {
         return fail(22);
     };
     unsafe {
-        (&raw mut (*p).value).write(AtomicU32::new(v));
-        (&raw mut (*p).waiters).write(AtomicU32::new(0));
+        (&raw mut (*p).value).write(PAtomicU32::new(v).0);
+        (&raw mut (*p).waiters).write(PAtomicU32::new(0).0);
         (&raw mut (*p).flag).write(flag);
     }
     0
@@ -238,44 +484,25 @@ pub extern "C" fn sem_destroy(_p: *mut Sem) -> i32 {
 /// # Safety
 /// Pointer names a live initialized semaphore.
 pub unsafe extern "C" fn sem_post(p: *mut Sem) -> i32 {
-    let s = unsafe { &*p };
-    // Capture mode and raw address before publishing the token. Waking uses
-    // a kernel address only, and does not dereference the object afterwards.
-    let op = s.flag as usize | 1;
-    let wake_addr = s.value.as_ptr();
-    loop {
-        let v = s.value.load(SeqCst);
-        let w = s.waiters.load(SeqCst);
-        let Some((next, nwake)) = publish(v, w) else {
-            return fail(75);
-        };
-        if s.value
-            .compare_exchange_weak(v, next, SeqCst, SeqCst)
-            .is_ok()
-        {
-            if nwake != 0 {
-                let _ = futex_native(wake_addr, op, nwake, ptr::null());
-            }
-            return 0;
-        }
-    }
+    // SAFETY: the caller's promise.
+    let (s, inv) = unsafe { live(p) };
+    if post(s, inv).0 { 0 } else { fail(75) }
 }
 #[unsafe(no_mangle)]
 /// # Safety
 /// Pointer names a live initialized semaphore.
 pub unsafe extern "C" fn sem_trywait(p: *mut Sem) -> i32 {
-    if try_take(unsafe { &*p }) {
-        0
-    } else {
-        fail(11)
-    }
+    // SAFETY: the caller's promise.
+    let (s, inv) = unsafe { live(p) };
+    if try_once(s, inv) { 0 } else { fail(11) }
 }
 #[unsafe(no_mangle)]
 /// # Safety
 /// Pointer names a live initialized semaphore. Output points to a writable native int.
 pub unsafe extern "C" fn sem_getvalue(p: *mut Sem, out: *mut i32) -> i32 {
-    let s = unsafe { &*p };
-    unsafe { out.write(count(s.value.load(SeqCst)) as i32) };
+    // SAFETY: the caller's promise.
+    let (s, inv) = unsafe { live(p) };
+    unsafe { out.write(count(read(s, inv)) as i32) };
     0
 }
 #[unsafe(no_mangle)]
@@ -285,41 +512,15 @@ pub unsafe extern "C" fn sem_timedwait(p: *mut Sem, time: *const Timespec) -> i3
     // Even immediately available tokens or malformed deadlines cannot bypass
     // already-enabled, pending cancellation. No token or waiter is owned yet.
     unsafe { pthread_testcancel() };
-    let s = unsafe { &*p };
-    if try_take(s) {
+    // SAFETY: the caller's promise.
+    let (s, inv) = unsafe { live(p) };
+    if try_once(s, inv) {
         return 0;
     }
     let _ = fail(11);
-    for _ in 0..100 {
-        if count(s.value.load(SeqCst)) != 0 || s.waiters.load(SeqCst) != 0 {
-            break;
-        }
-        #[cfg(target_arch = "aarch64")]
-        arch::pause();
-        #[cfg(not(target_arch = "aarch64"))]
-        core::hint::spin_loop();
-    }
-    loop {
-        if try_take(s) {
-            return 0;
-        }
-        s.waiters.fetch_add(1, SeqCst);
-        let _ = s.value.compare_exchange(0, park_marker(), SeqCst, SeqCst);
-        let e = if time.is_null() {
-            0
-        } else {
-            let t = unsafe { &*time };
-            deadline_error(t.sec, t.ns)
-        };
-        let e = if e == 0 {
-            park(s, time)
-        } else {
-            s.waiters.fetch_sub(1, SeqCst);
-            e
-        };
-        if !retry(e) {
-            return fail(e);
-        }
+    match wait_for_token(s, time, inv).0 {
+        0 => 0,
+        e => fail(e),
     }
 }
 #[unsafe(no_mangle)]

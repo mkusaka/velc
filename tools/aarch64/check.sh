@@ -52,7 +52,8 @@ for group; do
         sha256sum "$lib/libc.a" "$lib/libc.so" ;;
     verify)
         suite verify python3 tools/aarch64/verify.py --out "$work/verify" --verus "$verus" --jobs $((jobs / 2 + 1))
-        suite mutants python3 verification/mutants.py --verus "$verus" --jobs $((jobs / 2 + 1)) ;;
+        suite mutants python3 verification/mutants.py --verus "$verus" --jobs $((jobs / 2 + 1))
+        suite liveness python3 verification/liveness.py --verus "$verus" --tla "$refs/verus-tla" --out "$work/liveness" ;;
     abi)
         suite headers python3 $t/abi/headers.py --musl "$musl/include" --velc "$work/sdk/include" --out "$log/headers.json" --jobs $((jobs / 2 + 1)) &
         suite dynsym python3 $t/abi/dynsym.py --musl "$musl/lib/libc.so" --velc "$lib/libc.so" &
