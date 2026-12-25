@@ -139,6 +139,8 @@ with `cfg(kani)` alone; the shipped objects do not change.
 | unit | for all | compared with |
 |---|---|---|
 | `quad`, `long double` on AArch64 | operands of comparisons, negation and conversions from and to `double`, `float` and integers; sums and differences with an operand that is not finite | the IEEE 754 arithmetic of CBMC, rounding to nearest, without exception flags |
+| `regex`, the array that every allocation of the engine uses | one operation from any valid state of up to 9 elements, with an allocator that may fail | a plain array, and the count of live blocks |
+| `alloc`, a class of the small pools | sequences of 4 calls of allocate and free on a slab of 2 slots, with a kernel that may have no memory, with and without the return of an idle slab | the contents that the caller wrote, the header, and the distance of live blocks |
 | `wait`, the queue of a condition | sequences of 6 arrivals and departures of 3 threads | a list of numbers |
 
 With `--long` also sums and differences of finite operands are checked, in

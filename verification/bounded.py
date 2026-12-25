@@ -22,19 +22,30 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 VERSION = "0.69.0"
 HARNESSES = {
+    "alloc": "pool::keeps_blocks_apart pool::trims_only_an_idle_slab",
     "quad": "compare negate from_double from_float to_double to_float from_integer to_integer add_special",
+    "regex": "buffer::grow_from_nothing buffer::grow_a_block buffer::shrink buffer::filled",
     "wait": "queue_keeps_the_order",
 }
 # These need 2 to 20 minutes each and run only if they are named.
 LONG = {"quad": "add_far add_apart add_near"}
 # Unit, file, right, wrong, harness that must fail.
 ROWS = [
+    ("alloc", "pool.rs", "state.base = ptr::null_mut();\n            }", "}", "pool::trims_only_an_idle_slab"),
+    ("alloc", "pool.rs", "unsafe { state.base.add(placement.data) }", "unsafe { state.base.add(placement.data + 16) }",
+     "pool::keeps_blocks_apart"),
+    ("alloc", "pool_logic.rs", "self.recycled = last;", "", "pool::keeps_blocks_apart"),
     ("quad", "soft.rs", "BIAS + 62 - shift as i32", "BIAS + 63 - shift as i32", "from_integer"),
     ("quad", "soft.rs", "negative && whole == limit", "negative && whole > limit", "to_integer"),
     ("quad", "soft.rs", "x.is_infinite() && y.is_infinite() && x.0 != y.0", "x.is_infinite() && y.is_infinite() && x.0 == y.0",
      "add_special"),
     ("quad", "soft.rs", "round_pack(self.sign(), e - BIAS + bias, m", "round_pack(self.sign(), e - BIAS + bias + 1, m", "to_double"),
     ("quad", "soft.rs", "if v.sign() { -magnitude }", "if v.sign() { magnitude }", "compare"),
+    ("regex", "buffer.rs", "if need <= self.cap {", "if need <= self.cap + 1 {", "buffer::grow_a_block"),
+    ("regex", "buffer.rs", "cap * size_of::<T>()", "cap", "buffer::grow_from_nothing"),
+    ("regex", "buffer.rs", "if self.cap != 0 {", "if self.len != 0 {", "buffer::shrink"),
+    ("regex", "buffer.rs", "self.data = NonNull::new(data.cast()).ok_or(SPACE)?;\n        self.cap = cap;",
+     "self.cap = cap;\n        self.data = NonNull::new(data.cast()).ok_or(SPACE)?;", "buffer::grow_a_block"),
     ("wait", "standalone.rs", "if replace_tail {", "if !replace_tail {", "queue_keeps_the_order"),
     ("wait", "standalone.rs", "(*node).prev = tail;", "", "queue_keeps_the_order"),
 ]
@@ -42,8 +53,10 @@ ROWS = [
 
 def command(kani, tree, target, harness):
     env = {**os.environ, "PATH": f"{kani}/bin:{os.environ['PATH']}", "CARGO_TARGET_DIR": str(target)}
+    module, _, name = harness.rpartition("::")
+    path = "::".join(filter(None, (module, "bounded", name)))
     run = subprocess.run([f"{kani}/bin/cargo-kani", "kani", "-Z", "stubbing", "-Z", "unstable-options",
-                          "--ignore-global-asm", "--exact", "--harness", f"bounded::{harness}"],
+                          "--ignore-global-asm", "--exact", "--harness", path],
                          cwd=tree, env=env, text=True, capture_output=True)
     return run.returncode, run.stdout + run.stderr
 
@@ -71,7 +84,7 @@ def main():
     cli.add_argument("--out", required=True, type=pathlib.Path)
     cli.add_argument("--jobs", type=int, default=4)
     cli.add_argument("--long", action="store_true", help="run the harnesses in LONG")
-    cli.add_argument("harnesses", nargs="*", help="UNIT::NAME")
+    cli.add_argument("harnesses", nargs="*", help="UNIT::NAME or UNIT::MODULE::NAME")
     args = cli.parse_args()
     kani, vstd, out = args.kani.resolve(), args.vstd.resolve(), args.out.resolve()
     version = subprocess.run([f"{kani}/bin/cargo-kani", "--version"], text=True, capture_output=True).stdout
@@ -81,7 +94,7 @@ def main():
     names = args.harnesses or [f"{u}::{h}" for u, hs in chosen.items() for h in hs.split()]
 
     def good(name):
-        unit, harness = name.split("::")
+        unit, harness = name.split("::", 1)
         place = out / name.replace("::", "-")
         crate(place, ROOT / "crates", unit, vstd)
         code, log = command(kani, place, out / "target", harness)

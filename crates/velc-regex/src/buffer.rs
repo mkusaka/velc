@@ -203,3 +203,7 @@ impl<T: Copy> Stack<T> {
         Some(frame)
     }
 }
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/regex.rs"]
+mod bounded;

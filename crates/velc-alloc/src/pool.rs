@@ -347,3 +347,7 @@ core::arch::global_asm!(".hidden __velc_alloc_fork_gate");
 #[path = "../../velc-lock/src/lib.rs"]
 mod sleeping;
 use sleeping::Lock;
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/alloc.rs"]
+mod bounded;
