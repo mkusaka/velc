@@ -1,11 +1,65 @@
 #!/usr/bin/env python3
-"""Fail closed on a verifier error, partial run, changed trust list or missing core."""
+"""Fail closed on a verifier error, partial run, changed trust list or missing core.
+
+usage: check.py VERIFICATION.json | --trust   (--trust: the trust list only)
+"""
 import json
 from pathlib import Path
 import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+# A review tripwire, not a proof that unannotated code is verified. In
+# particular the raw instruction wrappers (except the proved mask composers) and C adapters are outside the verus! regions.
+TRUST = {
+    "mem": {"platform", "associate"},
+    "wide": {"view","read","write"},
+    "wide_ops": {"capture","put","slot_get","slot_put"},
+    "verified_scan": {"observe"},
+    "verified_find": {"observe"},
+    "sort": {"raw_search_compare", "raw_compare", "swap_word"},
+    "fnmatch": {"observed"},
+    "integer": {"copy_pair"},
+    "path": {"literal"},
+    "scans": {"model", "read", "fill_byte"},
+    "verified_copy": {"observe", "put", "put_zeros", "pointer_slot_get", "pointer_slot_put"},
+    "extra": {"store_barrier"},
+    "transfer": {"pair", "disjoint_rep", "fixed"},
+    "fill": {"pair", "fill_rep"},
+    "compare": {"read_mask64", "block", "observed", "equal_group"},
+}
+# Bodies that only the AArch64 build compiles.
+AARCH64 = {
+    "mem": {"unlikely"},
+    "compare": {"absent_in_block", "absent16", "group_absent"},
+    "verified_copy": {"text16", "put16"},
+    "verified_find": {"starts16"},
+    "verified_scan": {"quiet_in_block", "quiet16", "equal16", "group_lacks"},
+    "wide": {"words_in_block", "words4", "move4"},
+}
+
+
+def scan():
+    for path in sorted((ROOT / "crates").glob("velc-*/src/*.rs")):
+        if path.parent.parent.name not in {"velc-ffi", "velc-string", "velc-mem", "velc-ctype", "velc-sort", "velc-integer", "velc-path", "velc-math", "velc-fnmatch"}:
+            continue
+        code = path.read_text()
+        # Match code, not descriptive comments.
+        no_line_comments = re.sub(r"//[^\n]*", "", code)
+        if re.search(r"\b(?:admit|assume|assume_specification|axiom)\s*[(<\[]", no_line_comments):
+            raise SystemExit(f"unexpected axiom or assumption in {path}")
+        trusted = re.findall(r"""(#\[cfg\(target_arch\s*=\s*"aarch64"\)\]\s*)?#\[verifier::external_body\]\s*(?:#\[[^\]]+\]\s*)*"""
+                             r"(?:pub(?:\([^)]*\))?\s+)?(?:unsafe\s+)?fn\s+(\w+)", code)
+        stem = path.parent.parent.name.removeprefix("velc-") if path.stem == "lib" else path.stem
+        expected = {("", name) for name in TRUST.get(stem, ())} | {("aarch64", name) for name in AARCH64.get(stem, ())}
+        found = {("aarch64" if only else "", name) for only, name in trusted}
+        if found != expected or len(trusted) != code.count("verifier::external_body"):
+            raise SystemExit(f"review trusted operations in {path}: {sorted(found ^ expected)}")
+
+
+scan()
+if sys.argv[1:] == ["--trust"]:
+    raise SystemExit
 data = json.loads(Path(sys.argv[1]).read_text())
 summary = data["verification-results"]
 if not (summary["success"] and summary["is-verifying-entire-crate"] and
@@ -71,37 +125,6 @@ missing.extend("velc::"+fullname for fullname in (
     if "velc::"+fullname not in data["func-details"])
 if missing:
     raise SystemExit(f"missing verifier items: {missing}")
-# A review tripwire, not a proof that unannotated code is verified. In
-# particular the raw instruction wrappers (except the proved mask composers) and C adapters are outside the verus! regions.
-trust = {
-    "wide": {"view","read","write"},
-    "wide_ops": {"capture","put","slot_get","slot_put"},
-    "verified_scan": {"observe"},
-    "verified_find": {"observe"},
-    "sort": {"raw_search_compare", "raw_compare", "swap_word"},
-    "fnmatch": {"observed"},
-    "integer": {"copy_pair"},
-    "path": {"literal"},
-    "scans": {"model", "read", "fill_byte"},
-    "verified_copy": {"observe", "put", "put_zeros", "pointer_slot_get", "pointer_slot_put"},
-    "extra": {"store_barrier"},
-    "transfer": {"pair", "disjoint_rep", "fixed"},
-    "fill": {"pair", "fill_rep"},
-    "compare": {"read_mask64", "block", "observed", "equal_group"},
-}
-for path in sorted((ROOT / "crates").glob("velc-*/src/*.rs")):
-    if path.parent.parent.name not in {"velc-ffi", "velc-string", "velc-mem", "velc-ctype", "velc-sort", "velc-integer", "velc-path", "velc-math", "velc-fnmatch"}:
-        continue
-    code = path.read_text()
-    # Match code, not descriptive comments.
-    no_line_comments = re.sub(r"//[^\n]*", "", code)
-    if re.search(r"\b(?:admit|assume|assume_specification|axiom)\s*[(<\[]", no_line_comments):
-        raise SystemExit(f"unexpected axiom or assumption in {path}")
-    trusted = re.findall(r"#\[verifier::external_body\]\s*(?:#\[[^\]]+\]\s*)*(?:pub\(super\)\s+)?(?:unsafe\s+)?fn\s+(\w+)", code)
-    stem = path.parent.parent.name.removeprefix("velc-") if path.stem == "lib" else path.stem
-    expected = {"platform", "associate"} if stem == "mem" else trust.get(stem, set())
-    if set(trusted) != expected or len(trusted) != code.count("verifier::external_body"):
-        raise SystemExit(f"review trusted operations in {path}: {trusted}")
 print(f"Verus {data['verus']['version']} verified={summary['verified']} errors=0; "
-      f"checked core present, {2+sum(map(len, trust.values()))} explicit trusted operations")
+      f"checked core present, {sum(map(len, TRUST.values()))} explicit trusted operations")
 

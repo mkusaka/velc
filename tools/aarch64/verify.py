@@ -82,7 +82,8 @@ def main():
     # An assumption that nobody recorded would make the proofs worthless.
     crates = {pathlib.Path(u[1]).parts[1].removeprefix("velc-") for u in selected}
     names = sorted(crates - {"ffi", "rt", "loader"}) + ["loader"]
-    return subprocess.run([sys.executable, "verification/static.py", "--source", *names], cwd=build.ROOT).returncode
+    scans = (["verification/static.py", "--source", *names], ["verification/check.py", "--trust"])
+    return max([subprocess.run([sys.executable, *scan], cwd=build.ROOT).returncode for scan in scans])
 
 
 if __name__ == "__main__":
