@@ -118,7 +118,7 @@ unsafe fn skip_copy(dst: &mut Destination, s: *const u8, n: usize,
         final(dst).raw == old(dst).raw, final(dst).image@.len() == old(dst).image@.len(),
         copied(input, old(dst).image@, final(dst).image@, r as int)
 {
-    let _ = (dst, s, n);
+    let _ = (&*dst, s, n);
     0
 }
 
