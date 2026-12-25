@@ -74,6 +74,15 @@ macro_rules! word {
                 a.load(Ordering::Relaxed)
             }
 
+            /// The same, and what was written before that value is visible.
+            #[verifier::external_body]
+            #[inline(always)]
+            pub fn observe(a: &$atomic) -> $value
+                no_unwind
+            {
+                a.load(Ordering::Acquire)
+            }
+
             }
         }
     };

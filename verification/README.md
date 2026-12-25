@@ -97,7 +97,7 @@ state for which the invariant does not hold.
 | `velc-lock`, the lock inside 13 units | at most one owner; a sleeping thread always has an owner or a wakeup that acts for it | what the lock protects |
 | `stdio`, the lock of a `FILE` | the same | the depth of a recursive lock |
 | `wait`, normal mutexes and the gate of a condition | the same, with the two words of a mutex | robust and priority-inheriting mutexes; the queue of a condition |
-| `thread_sync_extra`, the gate of a barrier | the same | the rounds of a barrier; `pthread_once` |
+| `thread_sync_extra`, the gate of a barrier and `pthread_once` | the same; one thread at a time runs the function of `pthread_once` | the rounds of a barrier; that the function never runs again after it returned |
 | `sync`, reader-writer locks | a writer is alone; who removes the mark wakes everybody | fairness: a writer may wait for ever, as with musl |
 
 `verification/liveness.py` proves that such a thread does get on (the
@@ -119,7 +119,8 @@ whose meaning is argued by hand, the count of a mutex, is explained in
 last one wrote, which the proofs do not say. It runs the shipped functions with
 [loom](https://github.com/tokio-rs/loom), which tries every order of the steps
 and every value that the C11 memory model lets a load return: completely for
-two threads, and with at most four preemptions for three. This is a search with
+most tests with two threads, and with a bound on the preemptions otherwise. The
+queue of a condition and the rounds of a barrier are only searched, not proved. This is a search with
 bounds, not a proof. It finds no failure of a mutex with weaker orders than
 those shipped either, so it does not show that they are needed.
 

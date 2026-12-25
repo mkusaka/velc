@@ -116,7 +116,7 @@ units = {
     "thread": (68, {"cancel_lease":"issue eligible find retire_slot can_lock", "cancel_state": "start_fields exit_fields", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route pop_plan cleanup_route"}),
     "tsd": (34, {"": "find_free bump usable current key_index slot_offset keep_round"}),
     "wait": (78, {"normal": "attempt wait_for give_back attempt_once", "mutex_steps": "step_is_sound", "": "enter give_back passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind condition_kind lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action", "robust": "decision claim release_word consistency consistent_word object_from_node boundary_offset", "c11": "flavor"}),
-    "thread_sync_extra": (32, {"": "enter give_back once_state once_restore registered next_phase last_leaver barrier_limit barrier_route barrier_wake"}),
+    "thread_sync_extra": (39, {"": "begin_once end_once enter give_back once_state once_restore registered next_phase last_leaver barrier_limit barrier_route barrier_wake"}),
     "sem": (47, {"": "initial count take publish wait_op deadline_error retry try_take try_once post wait_for_token leave read marked",
         "steps": "step_is_sound", "ledger": "settle", "shared": "on_take on_miss on_post on_mark kernel_steps_are_sound"}),
     "process": (32, {"": "error pid_arg fork_result","atfork": "register_count expected step selector inverse_positions"}),
@@ -238,18 +238,18 @@ units = {
 # A permission may only appear from nothing where a trusted body says so.
 conjured = {
     ("sem", "standalone"): 3, ("lock", "lib"): 2, ("lock", "proof"): 5, ("wait", "standalone"): 2,
-    ("wait", "normal"): 4, ("sync", "standalone"): 1, ("thread_sync_extra", "standalone"): 2,
+    ("wait", "normal"): 4, ("sync", "standalone"): 1, ("thread_sync_extra", "standalone"): 3,
     ("stdio", "stream_lock"): 2, ("alloc", "resize_tx"): 4, ("env", "decisions"): 2,
 }
 trust = {
     # The C caller's promise, one address, and what the kernel does.
     ("sem", "standalone"): {"live", "word", "park", "wake", "malformed", "pause"},
     # The same for the locks. `Permission` is the right to change one word.
-    ("lock", "word"): {"exchange", "exchange_weak", "swap", "glance", "Permission"},
+    ("lock", "word"): {"exchange", "exchange_weak", "swap", "glance", "observe", "Permission"},
     ("lock", "proof"): {"live_signed", "live_unsigned", "live_crowd", "owned_by_caller", "part_of_caller"},
     ("lock", "lib"): {"park", "unpark", "pause"},
     ("stdio", "stream_lock"): {"park", "unpark"},
-    ("thread_sync_extra", "standalone"): {"park", "unpark"},
+    ("thread_sync_extra", "standalone"): {"park", "unpark", "park_once", "unpark_once"},
     ("sync", "standalone"): {"park", "unpark", "address", "expired", "count_waiter", "pause"},
     ("wait", "standalone"): {"park", "unpark"},
     ("wait", "normal"): {"live", "owned_by_caller", "add_one", "subtract_one", "read_count", "park", "unpark",

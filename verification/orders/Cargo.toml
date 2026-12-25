@@ -8,3 +8,7 @@ publish = false
 loom = "=0.7.3"
 
 [workspace]
+
+[lints.rust]
+unexpected_cfgs = "allow"
+unused_unsafe = "allow"

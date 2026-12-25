@@ -7,8 +7,8 @@ The Verus proofs speak about one word at a time. This check covers what they
 leave to an argument: the memory orders between two words, and that an owner
 sees what the last one wrote. The sources are those that ship; the only
 changes are in `sources` below: loom's atomics, a model of the futex calls and
-fewer spins. It is an exhaustive search for the given threads, complete for two
-and with a bound of four preemptions for three, and not a proof for any number.
+fewer spins. It is an exhaustive search for the given threads, complete for
+most tests with two and with a bound on the preemptions (TESTS) otherwise, and not a proof for any number.
 Each wrong version in ROWS must be found out.
 """
 import argparse
@@ -22,8 +22,12 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 HERE = ROOT / "verification/orders"
-TESTS = ["lock2", "lock3", "stream2", "stream3", "mutex2", "mutex3"]
+# Name with the number of threads: the most preemptions, or None for all orders.
+TESTS = {"lock2": None, "lock3": 3, "stream2": None, "stream3": 3, "mutex2": None, "mutex3": 3, "shared2": None,
+         "shared3": 2, "once2": None, "once3": 2, "cond2": None, "cond3": 3, "timed3": 3, "barrier2": 4, "barrier3": 2}
 # File, right, wrong, tests that must fail.
+SYNC, EXTRA = "velc-sync/src/standalone.rs", "velc-thread_sync_extra/src/standalone.rs"
+WAIT = "velc-wait/src/standalone.rs"
 LOCK, STREAM, NORMAL = "velc-lock/src/lib.rs", "velc-stdio/src/stream_lock.rs", "velc-wait/src/normal.rs"
 ROWS = [
     (LOCK, "FREE, HELD, Ordering::Acquire", "FREE, HELD, Ordering::Relaxed", ["lock2"]),
@@ -33,6 +37,16 @@ ROWS = [
     (STREAM, "a, 0, Ordering::Release", "a, 0, Ordering::Relaxed", ["stream2"]),
     (NORMAL, "held, 0, want, Acquire", "held, 0, want, Relaxed", ["mutex2"]),
     (NORMAL, "held, 0, Release", "held, 0, Relaxed", ["mutex2"]),
+    (SYNC, "word, observed, next, Ordering::Acquire", "word, observed, next, Ordering::Relaxed", ["shared2"]),
+    (SYNC, "word, old, next, Ordering::Release", "word, old, next, Ordering::Relaxed", ["shared2"]),
+    (EXTRA, "a, new, Release", "a, new, Relaxed", ["once2"]),
+    (EXTRA, "b.phase.store(next_phase(phase), Release)", "b.phase.store(next_phase(phase), Relaxed)", ["barrier2"]),
+    # The last thread ends the barrier although others still use it.
+    (EXTRA, "if left == 0 {", "if left == 0 || op != 0 {", ["barrier2"]),
+    # A thread that gives up removes its node a second time.
+    (WAIT, "(*node).signaled.store(1, Relaxed);", "", ["timed3"]),
+    # A thread that gives up drops the signal that it got.
+    (WAIT, "condition_result(!remove, r, mutex", "condition_result(false, r, mutex", ["timed3"]),
     # The mark alone does not tell about every sleeping thread.
     (NORMAL, "exit_wakes(unlock_wakes(old), waiting)", "unlock_wakes(old)", ["mutex3"]),
 ]
@@ -49,6 +63,17 @@ def replace(text, *changes):
 def function(text, name):
     start = re.search(rf"^fn {name}\(", text, re.M).start()
     return text[start:re.compile(r"^(\S.*)?\}\n", re.M).search(text, start).end()]
+
+
+def functions(text, names):
+    """Functions with and without contracts, in the macro that removes these."""
+    text = text.replace("pub unsafe extern \"C\" fn ", "fn ").replace("unsafe fn ", "fn ")
+    return "verus! {\n" + "".join(function(text, n) for n in names.split()) + "}\n"
+
+
+def structure(text, name):
+    start = text.index(f"struct {name} {{")
+    return "pub " + text[start:text.index("\n}\n", start) + 3]
 
 
 def sources(tree, row=None):
@@ -87,20 +112,57 @@ pub fn with(a: &AtomicU32, id: u32, inside: &dyn Fn()) {
     give_back(a, live_marked(a), owned_by_caller(live_marked(a)));
 }
 """)
-    unit = read("velc-wait/src/standalone.rs")
+    unit = read(WAIT)
     normal = replace(read(NORMAL), ("held.as_ptr().addr()", "core::ptr::from_ref(held).addr()"))
     (tree / "normal.rs").write_text(normal)
-    names = ("mark", "exit_wakes", "unlock_wakes", "wait_retry")
     (tree / "wait.rs").write_text("""use loom::sync::atomic::AtomicU32;
 use vstd::prelude::*;
 #[path = "proof.rs"]
 mod proof;
 #[path = "normal.rs"]
 mod normal;
+use core::{cell::UnsafeCell, ptr};
+use loom::sync::atomic::Ordering::*;
+use proof::{word::unsigned, *};
+use vstd::invariant::open_atomic_invariant;
 pub struct Timespec;
 const SPINS: u32 = 1;
-verus! {
-""" + "".join(function(unit, n) for n in names) + """}
+""" + (functions(unit, "mark exit_wakes unlock_wakes wait_retry lock_handoff enter give_back release queue_lock park unpark"
+                " unlink_plan remove_unsignaled condition_result condition_kind")
+        + "".join(structure(unit, n) for n in ("Cond", "Waiter"))
+        + functions(unit, "enqueue unlink private_cond_wait signal")).replace(".as_ptr().addr()", ".at()") + """
+trait At { fn at(&self) -> usize; }
+impl At for AtomicU32 { fn at(&self) -> usize { ptr::from_ref(self).addr() } }
+/// A mutex and a condition. The memory of the condition ends with `destroy`.
+pub struct Mutex(AtomicU32, AtomicU32);
+fn mutex_lock(m: &Mutex, _: bool, _: *const Timespec) -> i32 {
+    match normal::acquire(&m.0, &m.1, 1) {
+        Ok(_) => 0,
+        Err(seen) => normal::queue(&m.0, &m.1, 1, seen, ptr::null(), false),
+    }
+}
+fn mutex_unlock(m: &Mutex) -> i32 { normal::release(&m.0, &m.1, false); 0 }
+fn wait_point(a: &AtomicU32, value: u32, ts: *const Timespec, _: u32, _: bool) -> i32 {
+    match crate::kernel::wait(a, value) { 4 if !ts.is_null() => 110, r => r }
+}
+pub struct Pair(Mutex, Cond);
+impl Pair {
+    pub fn new() -> Self {
+        let zero = || AtomicU32::new(0);
+        Self(Mutex(zero(), zero()), Cond { shared: 0, seq: zero(), waiters: zero(), clock: 0, gate: zero(),
+            head: UnsafeCell::new(ptr::null_mut()), reserved: 0, tail: UnsafeCell::new(ptr::null_mut()) })
+    }
+    pub fn lock(&self) { assert_eq!(mutex_lock(&self.0, false, ptr::null()), 0); }
+    pub fn unlock(&self) { mutex_unlock(&self.0); }
+    /// The deadline passes if the kernel says so. True: it did.
+    pub fn wait(&self, timed: bool) -> bool {
+        let ts = if timed { ptr::dangling() } else { ptr::null() };
+        match private_cond_wait(&self.1, &self.0, ts) { 0 => false, 110 if timed => true, e => panic!("assertion: {e}") }
+    }
+    pub fn signal(&self, all: bool) { assert_eq!(signal(&self.1, all), 0); }
+    /// Who uses the condition now waits for ever.
+    pub fn destroy(&self) { self.1.gate.store(1, Relaxed); }
+}
 fn pause() { loom::thread::yield_now(); }
 fn wait_word(a: &AtomicU32, value: u32, _: *const Timespec, _: u32, _: bool) -> i32 { crate::kernel::wait(a, value) }
 fn wake_at(address: usize, count: u32, _: bool) { crate::kernel::wake(address, count as usize) }
@@ -112,6 +174,66 @@ pub fn with((held, waiters): &(AtomicU32, AtomicU32), id: u32, inside: &dyn Fn()
     inside();
     normal::release(held, waiters, false);
 }
+""")
+    unit = read(SYNC)
+    (tree / "state.rs").write_text(read("velc-sync/src/state.rs"))
+    (tree / "sync.rs").write_text("""use core::ptr;
+use loom::sync::atomic::{AtomicU32, Ordering};
+use vstd::{invariant::open_atomic_invariant, prelude::*};
+#[path = "proof.rs"]
+mod proof;
+#[path = "state.rs"]
+mod state;
+use proof::{word::unsigned, *};
+pub struct Deadline { sec: i64, nsec: i64 }
+""" + replace(functions(unit, "live park unpark address expired count_waiter pause enter leave"),
+              pause, ("spins < 32", "spins < 1")) + """
+fn futex(a: *const AtomicU32, operation: usize, value: u32, _: *const Deadline) -> isize {
+    if operation == 129 { crate::kernel::wake(a.addr(), value as usize); return 0; }
+    // SAFETY: a waiter names a live word.
+    -crate::kernel::wait(unsafe { &*a }, value) as isize
+}
+pub fn new() -> (AtomicU32, AtomicU32) { (AtomicU32::new(0), AtomicU32::new(0)) }
+pub fn lock((word, waiters): &(AtomicU32, AtomicU32), writer: bool) {
+    assert_eq!(enter(word, waiters, 0, writer, true, ptr::null(), live(word)).0, 0);
+}
+pub fn unlock((word, _): &(AtomicU32, AtomicU32)) {
+    assert!(leave(word, 0, live(word), part_of_caller(live(word))).0);
+}
+""")
+    unit = read(EXTRA)
+    (tree / "extra.rs").write_text("""use loom::sync::atomic::{AtomicU32, Ordering::*};
+use vstd::{invariant::open_atomic_invariant, prelude::*};
+#[path = "proof.rs"]
+mod proof;
+use proof::{word::unsigned, *};
+""" + functions(unit, "once_state once_restore once_notify live_once park_once unpark_once begin_once end_once try_once"
+                " finish_once wait wake gate_handoff gate_waiting barrier_wake barrier_route registered next_phase"
+                " last_leaver park unpark enter give_back gate_lock gate_unlock")
+        + structure(unit, "Barrier")
+        + functions(unit, "pthread_barrier_wait pthread_barrier_destroy").replace("b.leaving.as_ptr()", "&raw const b.leaving") + """
+fn futex(a: &AtomicU32, operation: usize, value: u32) { futex_addr(a, operation, value) }
+fn futex_addr(a: *const AtomicU32, operation: usize, value: u32) {
+    // SAFETY: a waiter names a live word.
+    if operation == 129 { crate::kernel::wake(a.addr(), value as usize) } else { crate::kernel::wait(unsafe { &*a }, value); }
+}
+pub fn new_once() -> AtomicU32 { AtomicU32::new(0) }
+pub fn once(a: &AtomicU32, init: impl Fn() -> bool) {
+    if once_state(a.load(Acquire)).0 { return; }
+    if try_once(a) { finish_once(a, init()); }
+}
+pub fn new_barrier(threads: u32) -> Barrier {
+    let zero = || AtomicU32::new(0);
+    Barrier { gate: zero(), phase: zero(), limit_minus_one: threads - 1, arrived: zero(), leaving: zero(), reserved: [0; 3] }
+}
+pub fn meet(b: &Barrier) -> bool { pthread_barrier_wait((&raw const *b).cast_mut()) == -1 }
+/// Other data is in the memory afterwards. `untouched` says whether it stays.
+pub fn destroy(b: &Barrier) {
+    assert_eq!(pthread_barrier_destroy((&raw const *b).cast_mut()), 0);
+    b.phase.store(0, Relaxed);
+    b.leaving.store(100, Relaxed);
+}
+pub fn untouched(b: &Barrier) -> bool { b.leaving.load(Relaxed) == 100 }
 """)
 
 
@@ -139,7 +261,8 @@ def main():
         return tree / "check"
 
     def check(program, test, wrong):
-        run = subprocess.run([program, test], text=True, capture_output=True)
+        bound = [] if TESTS[test] is None else [str(TESTS[test])]
+        run = subprocess.run([program, test, *bound], text=True, capture_output=True)
         found = re.search(r"deadlock|Causality violation|Concurrent (?:read|write)|assertion", run.stderr)
         if wrong is None:
             return test, None if run.returncode == 0 else run.stderr[-1500:]

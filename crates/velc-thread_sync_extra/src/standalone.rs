@@ -55,12 +55,6 @@ fn once_state(s:u32)->(r:(bool,bool))
 {(s==2,s==1 || s==3)}
 
 #[inline(always)]
-fn once_mark(s:u32)->(r:u32)
- requires s==1
- ensures r==3
-{s+2}
-
-#[inline(always)]
 fn once_restore(completed:bool)->(r:u32)
  ensures r==if completed {2u32}else{0u32}
 {if completed {2}else{0}}
@@ -160,11 +154,122 @@ fn wake(a: &AtomicU32, n: u32) {
     futex(a, 129, n);
 }
 
-unsafe extern "C" fn undo_once(p: *mut c_void) {
-    let once = unsafe { &*p.cast::<AtomicU32>() };
-    if once_notify(once.swap(once_restore(false), Release)) {
-        wake(once, i32::MAX as u32);
+verus! {
+/// What a once control says: 0 new, 1 one thread runs the function, 3 the same
+/// and others may sleep, 2 done.
+spec fn once_meaning() -> spec_fn(int) -> Meaning {
+    |v: int| Meaning { held: 0, sole: if v == 1 || v == 3 { 1 } else { 0 }, mark: v == 3 }
+}
+
+#[inline(always)]
+fn live_once(a: &AtomicU32) -> (r: Tracked<&SharedCrowd>)
+    ensures of_crowd(a, r@, once_meaning()),
+{
+    live_crowd(a, Ghost(once_meaning()))
+}
+
+/// Sleeps while the word is 3, as one `crowd_sleep_step`.
+#[verifier::external_body]
+#[inline(always)]
+fn park_once(a: &AtomicU32, value: u32, Tracked(inv): Tracked<&SharedCrowd>)
+    requires of_crowd(a, inv, once_meaning()), once_meaning()(value as int).mark,
+{
+    wait(a, value);
+}
+
+/// Wakes all, as a `crowd_wake_step`.
+#[verifier::external_body]
+#[inline(always)]
+fn unpark_once(a: &AtomicU32, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
+    requires of_crowd(a, inv, once_meaning()), owns(share, inv, owing_all()),
+    ensures owns(r@, inv, nothing()),
+{
+    wake(a, i32::MAX as u32);
+    Tracked::assume_new()
+}
+
+/// Returns true to the one thread that has to run the function, and false when
+/// somebody has done it.
+#[inline(always)]
+#[verifier::exec_allows_no_decreases_clause]
+fn begin_once(a: &AtomicU32, Tracked(inv): Tracked<&SharedCrowd>) -> (r: (bool, Tracked<Share>))
+    requires of_crowd(a, inv, once_meaning()),
+    ensures owns(r.1@, inv, if r.0 { writer() } else { nothing() }),
+{
+    let tracked mut share = no_share(inv.constant().book);
+    loop
+        invariant of_crowd(a, inv, once_meaning()), owns(share, inv, nothing()),
+    {
+        let s = unsigned::observe(a);
+        let (finished, waiting) = once_state(s);
+        if finished {
+            return (false, Tracked(share));
+        }
+        if waiting {
+            if s == 1 {
+                open_atomic_invariant!(inv => c => {
+                    let ghost before = c;
+                    let _set = unsigned::exchange(a, 1, 3, Relaxed, Tracked(&mut c.word));
+                    proof {
+                        if _set is Ok {
+                            share = on_move(&mut c, share, inv.constant(), before, nothing(), nothing());
+                        }
+                    }
+                });
+            }
+            park_once(a, 3, Tracked(inv));
+        } else if s == 0 {
+            let got;
+            open_atomic_invariant!(inv => c => {
+                let ghost before = c;
+                got = unsigned::exchange(a, 0, 1, Acquire, Tracked(&mut c.word));
+                proof {
+                    if got is Ok {
+                        share = on_move(&mut c, share, inv.constant(), before, nothing(), writer());
+                    }
+                }
+            });
+            if got.is_ok() {
+                return (true, Tracked(share));
+            }
+        }
     }
+}
+
+/// The function returned, or its thread was cancelled in it.
+#[inline(always)]
+fn end_once(a: &AtomicU32, completed: bool, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Tracked<Share>)
+    -> (r: Tracked<Share>)
+    requires of_crowd(a, inv, once_meaning()), owns(share, inv, reader()) || owns(share, inv, writer()),
+    ensures owns(r@, inv, nothing()),
+{
+    let tracked mut share = share;
+    let ghost had = if owns(share, inv, writer()) { writer() } else { reader() };
+    let new = once_restore(completed);
+    let old;
+    open_atomic_invariant!(inv => c => {
+        let ghost before = c;
+        old = unsigned::swap(a, new, Release, Tracked(&mut c.word));
+        proof { share = on_move(&mut c, share, inv.constant(), before, had, nothing()); }
+    });
+    if once_notify(old) { unpark_once(a, Tracked(inv), Tracked(share)) } else { Tracked(share) }
+}
+
+fn try_once(a: &AtomicU32) -> bool {
+    begin_once(a, live_once(a)).0
+}
+
+/// The caller got true from `try_once`.
+fn finish_once(a: &AtomicU32, completed: bool) {
+    let Tracked(inv) = live_once(a);
+    let share = part_of_caller(Tracked(inv));
+    end_once(a, completed, Tracked(inv), share);
+}
+}
+
+unsafe extern "C" fn undo_once(p: *mut c_void) {
+    // SAFETY: `run_once` passes its live control.
+    finish_once(unsafe { &*p.cast::<AtomicU32>() }, false);
 }
 
 #[unsafe(no_mangle)]
@@ -182,30 +287,16 @@ pub unsafe extern "C" fn __pthread_once(p: *mut AtomicU32, init: unsafe extern "
 #[inline(never)]
 unsafe fn run_once(p: *mut AtomicU32, init: unsafe extern "C" fn()) -> i32 {
     let once = unsafe { &*p };
-    loop {
-        let s = once.load(Acquire);
-        let (finished, waiting) = once_state(s);
-        if finished {
-            return 0;
+    if try_once(once) {
+        let mut frame = MaybeUninit::<Cleanup>::uninit();
+        unsafe {
+            _pthread_cleanup_push(frame.as_mut_ptr(), undo_once, p.cast());
+            init();
+            _pthread_cleanup_pop(frame.as_mut_ptr(), 0);
         }
-        if waiting {
-            if s == 1 {
-                let _ = once.compare_exchange(s, once_mark(s), Relaxed, Relaxed);
-            }
-            wait(once, 3);
-        } else if s == 0 && once.compare_exchange(0, 1, Acquire, Relaxed).is_ok() {
-            let mut frame = MaybeUninit::<Cleanup>::uninit();
-            unsafe {
-                _pthread_cleanup_push(frame.as_mut_ptr(), undo_once, p.cast());
-                init();
-                _pthread_cleanup_pop(frame.as_mut_ptr(), 0);
-            }
-            if once_notify(once.swap(once_restore(true), Release)) {
-                wake(once, i32::MAX as u32);
-            }
-            return 0;
-        }
+        finish_once(once, true);
     }
+    0
 }
 
 #[unsafe(no_mangle)]
@@ -363,19 +454,17 @@ pub unsafe extern "C" fn pthread_barrier_init(p: *mut Barrier, a: *const u32, co
 }
 #[unsafe(no_mangle)]
 /// # Safety
-/// A live barrier with no new entrants during destruction; callers may
-/// only destroy after the final generation has arrived and is draining.
+/// A live barrier with no new entrants during destruction. The thread that is
+/// told to be the last may destroy it at once, so this waits for the others.
 pub unsafe extern "C" fn pthread_barrier_destroy(p: *mut Barrier) -> i32 {
     let b = unsafe { &*p };
     let (_, op) = barrier_route(b.limit_minus_one);
-    if op == 0 {
-        loop {
-            let left = b.leaving.load(Acquire);
-            if left == 0 {
-                break;
-            }
-            futex(&b.leaving, op, left);
+    loop {
+        let left = b.leaving.load(Acquire);
+        if left == 0 {
+            break;
         }
+        futex(&b.leaving, op, left);
     }
     0
 }

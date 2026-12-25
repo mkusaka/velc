@@ -9,8 +9,9 @@
 #![allow(dead_code, unused_imports, unused_mut)]
 use loom::{cell::UnsafeCell, sync::Arc, thread};
 
-/// The futex calls. The kernel compares the latest value and queues the thread
-/// in one step.
+/// The futex calls. The kernel compares the value and queues the thread in one
+/// step. The value may be older here than in a real kernel, unless a wakeup
+/// came before.
 mod kernel {
     use loom::sync::{Arc, Mutex, Notify, atomic::{AtomicI32, AtomicU32, Ordering::Relaxed}};
     loom::lazy_static! {
@@ -39,11 +40,10 @@ mod kernel {
         }
     }
     pub fn wait(a: &AtomicU32, value: u32) -> i32 {
-        // An exchange reads the latest value.
-        sleep(core::ptr::from_ref(a).addr(), || a.fetch_add(0, Relaxed) == value)
+        sleep(core::ptr::from_ref(a).addr(), || a.load(Relaxed) == value)
     }
     pub fn wait_signed(a: &AtomicI32, value: i32) -> i32 {
-        sleep(core::ptr::from_ref(a).addr(), || a.fetch_add(0, Relaxed) == value)
+        sleep(core::ptr::from_ref(a).addr(), || a.load(Relaxed) == value)
     }
     pub fn wake(address: usize, count: usize) {
         let mut queue = QUEUE.lock().unwrap();
@@ -54,10 +54,14 @@ mod kernel {
     }
 }
 
+#[path = "velc/extra.rs"]
+mod extra;
 #[path = "velc/lock.rs"]
 mod lock;
 #[path = "velc/stream.rs"]
 mod stream;
+#[path = "velc/sync.rs"]
+mod sync;
 #[path = "velc/wait.rs"]
 mod wait;
 
@@ -66,35 +70,95 @@ struct Guarded<L>(L, UnsafeCell<u32>);
 unsafe impl<L> Sync for Guarded<L> {}
 unsafe impl<L> Send for Guarded<L> {}
 
-fn check<L: 'static>(threads: u32, new: fn() -> L, with: fn(&L, u32, &dyn Fn())) {
+/// Runs `body` in each thread, with its number, and `end` after all.
+fn check<S: Send + Sync + 'static>(threads: u32, new: impl Fn() -> S + Send + Sync + 'static, body: fn(&S, u32), end: fn(&S, u32)) {
     let mut model = loom::model::Builder::new();
     model.max_branches = 10_000;
-    // More than two threads have too many orders for a complete search.
-    model.preemption_bound = [None, Some(4), Some(2)][threads.max(2) as usize - 2];
+    // Many threads have too many orders for a complete search.
+    model.preemption_bound = std::env::args().nth(2).map(|n| n.parse().unwrap());
     let runs = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
     let seen = runs.clone();
     model.check(move || {
         seen.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let shared = Arc::new(Guarded(new(), UnsafeCell::new(0)));
-        let others: Vec<_> = (1..threads)
+        let shared = Arc::new(new());
+        let others: Vec<_> = (2..=threads)
             .map(|id| {
                 let shared = shared.clone();
-                thread::spawn(move || run(&shared, id + 1, with))
+                thread::spawn(move || body(&shared, id))
             })
             .collect();
-        run(&shared, 1, with);
+        body(&shared, 1);
         others.into_iter().for_each(|t| t.join().unwrap());
-        run(&shared, 1, |lock, id, inside| with(lock, id, inside));
-        // SAFETY: the other threads ended.
-        shared.1.with(|n| assert_eq!(unsafe { *n }, threads + 1));
+        end(&shared, threads);
     });
     println!("{} executions", runs.load(std::sync::atomic::Ordering::Relaxed));
 }
-fn run<L>(shared: &Guarded<L>, id: u32, with: impl Fn(&L, u32, &dyn Fn())) {
-    with(&shared.0, id, &|| {
-        // SAFETY: the lock is held.
-        shared.1.with_mut(|n| unsafe { *n += 1 });
-    });
+
+impl<L> Guarded<L> {
+    fn new(lock: L) -> Self {
+        Self(lock, UnsafeCell::new(0))
+    }
+    /// Only the owner of the lock may do this.
+    fn add(&self) {
+        // SAFETY: loom reports a second thread.
+        self.1.with_mut(|n| unsafe { *n += 1 });
+    }
+    fn get(&self) -> u32 {
+        // SAFETY: loom reports a writer.
+        self.1.with(|n| unsafe { *n })
+    }
+}
+fn counted<L>(shared: &Guarded<L>, threads: u32) {
+    assert_eq!(shared.get(), threads);
+}
+
+type Pair = Guarded<wait::Pair>;
+fn no_end<S>(_: &S, _: u32) {}
+/// The first thread announces an event to all, and the condition ends.
+fn broadcast(p: &Pair, id: u32) {
+    p.0.lock();
+    if id == 1 {
+        p.add();
+        p.0.signal(true);
+        p.0.destroy();
+    } else {
+        while p.get() == 0 {
+            p.0.wait(false);
+        }
+    }
+    p.0.unlock();
+}
+/// The second thread may give up, but then it has not taken the only signal
+/// from the third one.
+fn give_up(p: &Pair, id: u32) {
+    p.0.lock();
+    if id == 1 {
+        p.add();
+        p.0.signal(false);
+    } else if id == 2 {
+        if p.get() == 0 && !p.0.wait(true) {
+            p.0.signal(false);
+        }
+    } else {
+        while p.get() == 0 {
+            p.0.wait(false);
+        }
+        // The second thread may still wait: its deadline need not pass here.
+        p.0.signal(false);
+    }
+    p.0.unlock();
+}
+/// Threads that meet see what the others wrote before, and the one that is
+/// told so ends the barrier at once.
+fn meet(b: &Guarded<extra::Barrier>, id: u32) {
+    if id == 1 {
+        b.add();
+    }
+    let last = extra::meet(&b.0);
+    assert_eq!(b.get(), 1);
+    if last {
+        extra::destroy(&b.0);
+    }
 }
 
 fn main() {
@@ -102,9 +166,37 @@ fn main() {
     let (name, threads) = name.split_at(name.len() - 1);
     let threads = threads.parse().unwrap();
     match name {
-        "lock" => check(threads, lock::new, lock::with),
-        "stream" => check(threads, stream::new, stream::with),
-        "mutex" => check(threads, wait::new, wait::with),
+        "lock" => check(threads, || Guarded::new(lock::new()), |s, id| lock::with(&s.0, id, &|| s.add()), counted),
+        "stream" => check(threads, || Guarded::new(stream::new()), |s, id| stream::with(&s.0, id, &|| s.add()), counted),
+        "mutex" => check(threads, || Guarded::new(wait::new()), |s, id| wait::with(&s.0, id, &|| s.add()), counted),
+        "shared" => check(
+            threads,
+            || Guarded::new(sync::new()),
+            |s, id| {
+                sync::lock(&s.0, id == 1);
+                if id == 1 { s.add() } else { s.get(); }
+                sync::unlock(&s.0);
+            },
+            |s, _| counted(s, 1),
+        ),
+        // The first try is cancelled if the second thread makes it.
+        "once" => check(
+            threads,
+            || Guarded::new(extra::new_once()),
+            |s, id| {
+                extra::once(&s.0, || {
+                    s.add();
+                    id != 2
+                });
+                if id != 2 {
+                    assert!(s.get() > 0);
+                }
+            },
+            |s, _| assert!(s.get() == 1 || s.get() == 2),
+        ),
+        "cond" => check(threads, || Guarded::new(wait::Pair::new()), broadcast, no_end),
+        "timed" => check(threads, || Guarded::new(wait::Pair::new()), give_up, no_end),
+        "barrier" => check(threads, move || Guarded::new(extra::new_barrier(threads)), meet, |b, _| assert!(extra::untouched(&b.0))),
         _ => panic!("unknown test"),
     }
 }
