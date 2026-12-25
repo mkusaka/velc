@@ -197,9 +197,21 @@ exact! {
             assert!(part.0 == x.0 && whole.0 == x.0);
             return;
         }
-        assert!(whole.0 == integer(x, To::Zero).0);
-        assert!(part.sign() == x.sign() && part.abs() < Q::ONE);
-        assert!(if x.is_infinite() { part.is_zero() } else { part + whole == x });
+        let (want, inexact) = integer(x, To::Zero);
+        assert!(whole.0 == want && part.sign() == x.sign());
+        // musl returns early for a magnitude below one.
+        let small = x.exp() < 0x3fff;
+        assert!(unsafe { FLAGS } == if inexact && !small { soft::INEXACT } else { 0 });
+        if small {
+            assert!(part.0 == x.0);
+        } else if !inexact {
+            assert!(part.is_zero());
+        } else {
+            // What the whole part leaves of the significand, normalized.
+            let (rest, shift) = (x.frac() - whole.frac(), x.exp() - part.exp());
+            assert!((1..=112).contains(&shift));
+            assert!(part.frac() | 1 << 112 == rest << shift && rest << shift >> shift == rest);
+        }
     }
     frexp {
         let x = Q(kani::any());

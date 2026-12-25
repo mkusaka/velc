@@ -140,7 +140,7 @@ with `cfg(kani)` alone; the shipped objects do not change.
 | unit | for all | compared with |
 |---|---|---|
 | `quad`, `long double` on AArch64 | operands of comparisons, negation and conversions from and to `double`, `float` and integers; sums and differences with an operand that is not finite | the IEEE 754 arithmetic of CBMC, rounding to nearest, without exception flags |
-| `quad`: `rintl`, `nearbyintl`, `lrintl`, `frexpl`, `ilogbl`, `nextafterl`, `nexttoward`, `nexttowardf`, `fmaxl`, `fminl`, `copysignl`, `fabsl`, classification and sign | arguments, in every rounding mode | the encoding of the exact result, and the exception flags |
+| `quad`: `floorl`, `ceill`, `truncl`, `roundl`, `modfl`, `rintl`, `nearbyintl`, `lrintl`, `frexpl`, `ilogbl`, `nextafterl`, `nexttoward`, `nexttowardf`, `fmaxl`, `fminl`, `copysignl`, `fabsl`, classification and sign | arguments, in every rounding mode | the encoding of the exact result, and the exception flags |
 | `complex`: parts, conjugate and projection | arguments | encodings |
 | `dirfd`, `ipc`, `linux`, `net`, `posix`, `posixmq`, `postimer`, `sysadmin`, `termios`, `vector`, `xattr`: 118 functions that are one system call (`fcntl` without `F_GETOWN` and `F_DUPFD_CLOEXEC`) | arguments and answers of the kernel | the statement of musl 1.2.6: the AArch64 number, every register, cancellation, the result and `errno` |
 | `pattr`, `spawn`, `termios`: the functions that only read or change an object | contents of the object and arguments | the statements of musl 1.2.6, and that no other word changes |
@@ -152,11 +152,12 @@ with `cfg(kani)` alone; the shipped objects do not change.
 | `search` | 4 calls of `insque` and `remque` on 3 items; tables of up to 4 elements for `lsearch`; two keys of up to one byte, and seven fixed keys that make the hash table grow, with an allocator that may fail | lists, and the data stored with each key |
 | `alloc`, a class of the small pools | sequences of 4 calls of allocate and free on a slab of 2 slots, with a kernel that may have no memory, with and without the return of an idle slab | the contents that the caller wrote, the header, and the distance of live blocks |
 
-With `--long` also `floorl`, `ceill`, `truncl`, `roundl`, `modfl` and `scalbnl`
-are checked for all numbers, and sums and differences of finite operands, in
-three ranges of the difference of their exponents; each takes up to an hour. What `lrintl`
-returns for NaN is left open, as in C. Products and quotients are too hard for the solver. Their rounding and
-their integer steps are proved with Verus in `crates/velc-quad/src/exact.rs`,
+With `--long` also `scalbnl` is checked for all numbers, and sums and
+differences of finite operands, in three ranges of the difference of their
+exponents; each takes up to an hour. What `lrintl` returns for NaN is left
+open, as in C. Products and quotients are too hard for the solver. Their
+rounding and their integer steps are proved with Verus in
+`crates/velc-quad/src/exact.rs`,
 and `tests/aarch64/quad` compares samples.
 
 ## Review discipline

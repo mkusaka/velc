@@ -35,7 +35,7 @@ HARNESSES = {
     "posixmq": "all",
     "postimer": "all",
     "quad": "compare negate from_double from_float to_double to_float from_integer to_integer add_special "
-            "rint nearbyint frexp to_long next next_double next_float exponent kind_and_sign largest_and_smallest",
+            "floor ceil trunc round modf rint nearbyint frexp to_long next next_double next_float exponent kind_and_sign largest_and_smallest",
     "regex": "buffer::grow_from_nothing buffer::grow_a_block buffer::shrink buffer::filled",
     "search": "queue_links linear_search table_of_any_keys table_grows",
     "spawn": "attributes",
@@ -46,7 +46,7 @@ HARNESSES = {
     "xattr": "all",
 }
 # These need 2 to 20 minutes each and run only if they are named.
-LONG = {"quad": "add_far add_apart add_near floor ceil trunc round modf scale"}
+LONG = {"quad": "add_far add_apart add_near scale"}
 # Exported functions that these harnesses and the rows of `calls!` check as a
 # whole, for all arguments; tools/aarch64/proof_map.py lists them.
 WHOLE = {
@@ -63,7 +63,7 @@ WHOLE = {
              "pthread_condattr_setpshared pthread_condattr_setclock pthread_condattr_init pthread_condattr_getclock "
              "pthread_condattr_getpshared pthread_barrierattr_setpshared pthread_barrierattr_init "
              "pthread_barrierattr_getpshared",
-    "quad": "roundl rintl nearbyintl lrintl llrintl frexpl ilogbl scalbnl ldexpl nextafterl "
+    "quad": "floorl ceill truncl modfl roundl rintl nearbyintl lrintl llrintl frexpl ilogbl scalbnl ldexpl nextafterl "
             "nexttowardl nexttoward nexttowardf fmaxl fminl copysignl fabsl __fpclassifyl __signbitl",
     "spawn": "posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_setflags posix_spawnattr_getflags "
              "posix_spawnattr_setpgroup posix_spawnattr_getpgroup posix_spawnattr_setsigdefault "
@@ -99,8 +99,11 @@ ROWS = [
      "word_attributes"),
     ("posix", "posix.rs", "(old_fd, old, new_fd, new);", "(new_fd, old, old_fd, new);", "all"),
     ("posixmq", "standalone.rs", "mq_timedsend(fd, msg, len, prio, core::ptr::null())", "mq_timedsend(fd, msg, len, 0, core::ptr::null())", "all"),
-    ("quad", "basic.rs", "if y == Q::ZERO { Q::ZERO * x } else { y }", "y", "rint"),
-    ("quad", "basic.rs", "if before == 0 {\n        clear_except(INEXACT);", "if before != 0 {\n        clear_except(INEXACT);", "nearbyint"),
+    ("quad", "basic.rs", "rest == half && odd,", "rest == half && !odd,", "rint"),
+    ("quad", "basic.rs", "current(x, 0)", "current(x, INEXACT)", "nearbyint"),
+    ("quad", "basic.rs", "integral(x, INEXACT, |_, _, _| x.sign())", "integral(x, INEXACT, |_, _, _| !x.sign())", "floor"),
+    ("quad", "basic.rs", "|rest, half, _| rest >= half", "|rest, half, _| rest > half", "round"),
+    ("quad", "basic.rs", "let shift = rest.leading_zeros() - 15;", "let shift = rest.leading_zeros() - 14;", "modf"),
     ("quad", "basic.rs", "0 if x == Q::ZERO => (x, Some(0)),", "0 if x == Q::ZERO => (x, None),", "frexp"),
     ("quad", "basic.rs", "return x + x;\n    }\n    if r.exp() == 0 {", "return r;\n    }\n    if r.exp() == 0 {", "next"),
     ("quad", "basic.rs", "u64::from(y.sign()) << 63 | 1", "u64::from(wide.sign()) << 63 | 1", "next_double"),

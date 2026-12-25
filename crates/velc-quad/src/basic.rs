@@ -4,102 +4,71 @@
 //! roundl, lrintl, remquol, fmal, frexpl, modfl, nextafterl, nexttoward,
 //! nexttowardf, hypotl and ilogbl.
 //! Copyright (c) 2005-2020 Rich Felker, et al. MIT license; see LICENSE-MUSL.
-use super::soft::{INEXACT, INVALID, OVERFLOW, Q, UNDERFLOW, clear_except, raise, test_except};
+use super::soft::{
+    DOWN, INEXACT, INVALID, NEAREST, OVERFLOW, Q, UNDERFLOW, UP, clear_except, raise, rounding, test_except,
+};
 use core::ffi::c_int;
 
-/// 1/LDBL_EPSILON.
-const TOINT: Q = Q::pow2(112);
 const HALF: Q = Q::pow2(-1);
 const TWO: Q = Q::pow2(1);
 const BIG: Q = Q::pow2(120);
 const SMALL: Q = Q::pow2(-120);
-const INTEGRAL: i32 = 0x3fff + 112;
 
 #[inline(always)]
 fn signed_zero(negative: bool) -> Q {
     if negative { -Q::ZERO } else { Q::ZERO }
 }
-/// `int(x) - x` for an integer neighbour `int(x)` of x.
+/// An integer next to x: the one away from zero if `away` says so, given the
+/// distance from the one toward zero, half a unit in the same scale, and
+/// whether the one toward zero is odd.
 #[inline(always)]
-fn neighbor(x: Q) -> Q {
-    if x.sign() {
-        x - TOINT + TOINT - x
-    } else {
-        x + TOINT - TOINT - x
+fn integral(x: Q, inexact: u32, away: impl FnOnce(u128, u128, bool) -> bool) -> Q {
+    let e = x.exp() - 0x3fff;
+    if e >= 112 || x.is_zero() {
+        return x;
     }
+    // Encodings are ordered as magnitudes. Below one, only the order counts.
+    let (whole, unit, rest, half, odd) = if e < 0 {
+        (signed_zero(x.sign()).0, Q::ONE.0, x.abs().0, HALF.0, false)
+    } else {
+        let unit = 1u128 << ((112 - e) as u32 & 127);
+        let rest = x.0 & (unit - 1);
+        // The unit of 1.f is the bit that is not stored.
+        (x.0 & !(unit - 1), unit, rest, unit >> 1, e == 0 || x.0 & unit != 0)
+    };
+    if rest == 0 {
+        return x;
+    }
+    raise(inexact);
+    // A carry goes into the exponent.
+    Q(if away(rest, half, odd) { whole.wrapping_add(unit) } else { whole })
+}
+#[inline(always)]
+fn current(x: Q, inexact: u32) -> Q {
+    integral(x, inexact, |rest, half, odd| match rounding() {
+        NEAREST => rest > half || rest == half && odd,
+        UP => !x.sign(),
+        DOWN => x.sign(),
+        _ => false,
+    })
 }
 pub fn ceil(x: Q) -> Q {
-    if x.exp() >= INTEGRAL || x == Q::ZERO {
-        return x;
-    }
-    let y = neighbor(x);
-    if x.exp() < 0x3fff {
-        return if x.sign() { -Q::ZERO } else { Q::ONE };
-    }
-    if y < Q::ZERO { x + y + Q::ONE } else { x + y }
+    integral(x, INEXACT, |_, _, _| !x.sign())
 }
 pub fn floor(x: Q) -> Q {
-    if x.exp() >= INTEGRAL || x == Q::ZERO {
-        return x;
-    }
-    let y = neighbor(x);
-    if x.exp() < 0x3fff {
-        return if x.sign() { -Q::ONE } else { Q::ZERO };
-    }
-    if y > Q::ZERO { x + y - Q::ONE } else { x + y }
+    integral(x, INEXACT, |_, _, _| x.sign())
 }
 pub fn trunc(x: Q) -> Q {
-    if x.exp() >= INTEGRAL {
-        return x;
-    }
-    if x.exp() < 0x3fff {
-        let _ = x + BIG;
-        return x * Q::ZERO;
-    }
-    let a = x.abs();
-    let mut y = a + TOINT - TOINT - a;
-    if y > Q::ZERO {
-        y = y - Q::ONE;
-    }
-    (a + y).copysign(x)
+    integral(x, INEXACT, |_, _, _| false)
 }
 pub fn rint(x: Q) -> Q {
-    if x.exp() >= INTEGRAL {
-        return x;
-    }
-    let y = if x.sign() {
-        x - TOINT + TOINT
-    } else {
-        x + TOINT - TOINT
-    };
-    if y == Q::ZERO { Q::ZERO * x } else { y }
+    current(x, INEXACT)
 }
 pub fn nearbyint(x: Q) -> Q {
-    let before = test_except(INEXACT);
-    let r = rint(x);
-    if before == 0 {
-        clear_except(INEXACT);
-    }
-    r
+    current(x, 0)
 }
 pub fn round(x: Q) -> Q {
-    if x.exp() >= INTEGRAL {
-        return x;
-    }
-    let a = x.abs();
-    if x.exp() < 0x3ffe {
-        let _ = a + TOINT;
-        return Q::ZERO * x;
-    }
-    let y = a + TOINT - TOINT - a;
-    let r = if y > HALF {
-        y + a - Q::ONE
-    } else if y <= -HALF {
-        y + a + Q::ONE
-    } else {
-        y + a
-    };
-    if x.sign() { -r } else { r }
+    integral(x, INEXACT, |rest, half, _| rest >= half)
 }
 pub fn lrint(x: Q) -> i64 {
     let before = test_except(INEXACT);
@@ -256,18 +225,14 @@ pub fn modf(x: Q) -> (Q, Q) {
     if e < 0 {
         return (x, zero);
     }
-    let a = x.abs();
-    let mut y = a + TOINT - TOINT - a;
-    if y == Q::ZERO {
+    let rest = x.frac() & ((1 << (112 - e)) - 1);
+    if rest == 0 {
         return (zero, x);
     }
-    if y > Q::ZERO {
-        y = y - Q::ONE;
-    }
-    if x.sign() {
-        y = -y;
-    }
-    (-y, x + y)
+    raise(INEXACT);
+    let shift = rest.leading_zeros() - 15;
+    let part = Q(rest << shift).with_se(x.se() - shift);
+    (part, Q(x.0 & !((1 << (112 - e)) - 1)))
 }
 pub fn ilogb(x: Q) -> c_int {
     match x.exp() {
