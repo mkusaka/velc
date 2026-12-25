@@ -37,6 +37,21 @@ RLIMITS = {
     # AArch64 needs a little more than the default.
     "crates/velc-loader/src/mapping.rs": {"install": 40},
 }
+# Loops that may run forever: the kernel can interrupt every sleep, and other
+# threads can always be faster. Their safety and their contracts are proved;
+# verification/liveness has models of when some of them end.
+ENDLESS = {
+    "crates/velc-lock/src/lib.rs": "queue",
+    "crates/velc-sem/src/standalone.rs": "try_take post wait_for_token",
+    "crates/velc-stdio/src/stream_lock.rs": "contend",
+    "crates/velc-sync/src/standalone.rs": "enter leave",
+    "crates/velc-temp/src/entropy.rs": "gather",
+    "crates/velc-thread_sync_extra/src/standalone.rs": "begin_once enter",
+    "crates/velc-wait/src/normal.rs": "wait_for",
+    "crates/velc-wait/src/standalone.rs": "enter",
+}
+# Ghost types whose content only trusted bodies know.
+OPAQUE_TYPES = {"crates/velc-lock/src/word.rs": "pub tracked struct Permission"}
 DECL = re.compile(r"(?:(?:pub(?:\([^)]+\))?|unsafe|extern\s*\"C\")\s+)*fn\s+(\w+)")
 UNREVIEWED = re.compile(
     r"\b(?:admit|assume|assume_specification|axiom|assume_type_specification|assume_specification_for)\s*[(<\[]"
@@ -184,6 +199,10 @@ def files():
     selected.update(p.relative_to(ROOT).as_posix() for directory in ("tests/wcsstr-single","tests/usershell","benches/wcsstr-single","benches/first-set-bit") for p in (ROOT/directory).iterdir() if p.is_file())
     selected.update(p.relative_to(ROOT).as_posix() for p in (ROOT/"tests/fgets-batch").iterdir() if p.is_file())
     selected.add("verification/stage_sources.sh")
+    selected.update(p.relative_to(ROOT).as_posix() for d in ("bounded", "liveness", "orders", "real-math")
+                    for p in (ROOT / "verification" / d).rglob("*")
+                    if p.is_file() and not {"target", "__pycache__"} & set(p.parts))
+    selected.update(f"verification/{n}.py" for n in ("bounded", "liveness", "orders"))
     selected.update({"tests/strtod/COMPACT_NUMERATOR.md","tests/strtod/compact-numerator-negative.sh"})
     selected.update(p.relative_to(ROOT).as_posix() for p in (ROOT/"benches/fgets-batch").iterdir() if p.is_file())
 
@@ -201,6 +220,11 @@ def inspect(path, data):
     if not path.endswith(".rs"):
         return result
     source = re.sub(r"//[^\n]*", "", data.decode())
+    if path.startswith("verification/bounded/"):
+        # A harness says with these for which inputs it holds.
+        source, conditions = re.subn(r"\bkani::assume\(", "condition(", source)
+        if conditions:
+            result["harness_conditions"] = conditions
     if UNREVIEWED.search(source):
         raise ValueError(f"new proof bypass or assumption in {path}")
     linked = []
@@ -208,6 +232,8 @@ def inspect(path, data):
     markers = list(ATTR.finditer(source))
     if len(markers) != len(re.findall(r"#\s*\[\s*verifier\s*::", source)):
         raise ValueError(f"unknown verifier attribute syntax in {path}")
+    atomic = []
+    endless = []
     limits = {}
     for match in markers:
         kind = match[1]
@@ -221,12 +247,18 @@ def inspect(path, data):
         if match[2]:
             raise ValueError(f"unexpected verifier attribute argument in {path}")
         if kind == "exec_allows_no_decreases_clause":
-            if (path!="crates/velc-temp/src/entropy.rs" or "termination_not_claimed" in result or
-                    not tail.startswith("pub unsafe fn gather(")):
+            declaration = DECL.match(tail)
+            if declaration is None:
                 raise ValueError(f"unsupported liveness exemption in {path}")
-            # The kernel can interrupt forever. The executable loop's safety
-            # and return-value contracts are still required by static.py.
-            result["termination_not_claimed"]=["gather"]
+            endless.append(declaration[1])
+            continue
+        if kind == "atomic":
+            # One atomic step for an open invariant. Verus cannot check this
+            # of a trusted body, and refuses the marker's use on others.
+            declaration = DECL.match(re.sub(r"^(?:#\[[^\]]+\]\s*)+", "", tail))
+            if declaration is None or not re.search(r"#\[verifier::external_body\]\s*$", source[:match.start()]):
+                raise ValueError(f"atomic step without a trusted body in {path}")
+            atomic.append(declaration[1])
             continue
         if kind == "opaque":
             if path != "crates/velc-sort/src/lib.rs" or not tail.startswith("spec fn permutation_rel("):
@@ -280,6 +312,9 @@ def inspect(path, data):
             destination = linked
         elif kind == "external_body":
             tail = re.sub(r"^(?:#\[[^\]]+\]\s*)+", "", tail)
+            if OPAQUE_TYPES.get(path) and tail.startswith(OPAQUE_TYPES[path]):
+                result["external_type"] = OPAQUE_TYPES[path]
+                continue
             destination = bodies
         else:
             raise ValueError(f"unreviewed verifier marker {kind} in {path}")
@@ -287,6 +322,12 @@ def inspect(path, data):
         if not declaration:
             raise ValueError(f"missing reviewed declaration after {kind} in {path}")
         destination.append(declaration[1])
+    if sorted(endless) != sorted(ENDLESS.get(path, "").split()):
+        raise ValueError(f"unsupported liveness exemption in {path}: {endless}")
+    if atomic:
+        result["atomic_steps"] = sorted(atomic)
+    if endless:
+        result["termination_not_claimed"] = sorted(endless)
     if limits != RLIMITS.get(path, {}):
         raise ValueError(f"unexpected resource limits in {path}: {limits}")
     if limits:
@@ -313,12 +354,30 @@ def enforce(snapshot_data, pinned):
         raise ValueError("unreviewed source or build profile: " + ", ".join(changes))
 
 
+def changes(current, pinned):
+    """What a reviewer has to read first: everything that is trusted, and not proved."""
+    print(f"files: {len(set(current) - set(pinned))} new, {len(set(pinned) - set(current))} gone, "
+          f"{sum(current[p] != pinned[p] for p in set(current) & set(pinned))} changed")
+    for kind in ("external_bodies", "external_type", "opaque_spec", "atomic_steps", "termination_not_claimed",
+                 "erased_view_construction_sites", "harness_conditions",
+                 "linker_only", "resource_limits"):
+        for path in sorted(set(current) | set(pinned)):
+            old, new = (side.get(path, {}).get(kind) for side in (pinned, current))
+            if isinstance(old or new, list):
+                old, new = set(old or []), set(new or [])
+                old, new = sorted(old - new), sorted(new - old)
+            if old != new:
+                print(f"{kind}\t{path}\t-{json.dumps(old)}\t+{json.dumps(new)}")
+
+
 def negative(data, pinned):
     point = "crates/velc-mem/src/lib.rs"
     trials = [
         (point, b"ensures r <= 2, supported(r)", b"ensures r == 0, supported(r)"),
         (point, b"verus! {", b"verus! {\n#[verifier::external]\nfn unchecked_fixture() {}"),
         (point, b"verus! {", b"verus! {\n#[verifier::exec_allows_no_decreases_clause]\npub unsafe fn gather() {}"),
+        ("crates/velc-lock/src/word.rs", b"#[verifier::external_body]\n            #[verifier::atomic]",
+         b"#[verifier::atomic]"),
         ("tools/build.sh", b"target-cpu=x86-64", b"target-cpu=native"),
         ("crates/velc-mem/src/raw.rs", b"rep movsb", b"rep stosb"),
     ]
@@ -332,13 +391,15 @@ def negative(data, pinned):
         except ValueError:
             continue
         raise ValueError(f"control was accepted: {path}")
-    print("PASS review controls: changed external contract, verifier skip, CPU profile, changed raw instruction")
+    print("PASS review controls: changed external contract, verifier skip, endless loop, atomic step, CPU profile, changed raw instruction")
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--preview", action="store_true",
                         help="print a candidate for human review; never writes or approves the pin")
+    parser.add_argument("--changes", action="store_true",
+                        help="list what is trusted now and was not approved, and the reverse")
     parser.add_argument("--negative", action="store_true")
     args = parser.parse_args()
     data = files()
@@ -347,6 +408,9 @@ def main():
         print(json.dumps(current, indent=2, sort_keys=True))
         return
     pinned = json.loads(PIN.read_text())
+    if args.changes:
+        changes(current, pinned)
+        return
     enforce(current, pinned)
     if args.negative:
         negative(data, pinned)

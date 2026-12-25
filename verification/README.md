@@ -174,7 +174,8 @@ pins. Inspect both diffs before accepting a new snapshot.
 After intentionally editing a pinned file, generate a candidate manifest
 with `python3 verification/boundary.py --preview > review-candidate.json`,
 compare with `verification/reviewed.json`, and inspect the actual source and
-profile changes. Replace the reviewed file only after that review. The
+profile changes; `--changes` lists what is newly trusted, which is what to
+read first. Replace the reviewed file only after that review. The
 normal build never updates it automatically. Run `make check` and, in a
 Git checkout, `make evidence` before sharing a new milestone.
 
