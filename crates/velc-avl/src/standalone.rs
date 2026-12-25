@@ -304,3 +304,7 @@ unsafe extern "C" fn tdestroy(root: N, reclaim: Option<Reclaim>) {
         free(root.cast());
     }
 }
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/avl.rs"]
+mod bounded;

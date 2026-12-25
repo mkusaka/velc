@@ -140,6 +140,10 @@ with `cfg(kani)` alone; the shipped objects do not change.
 |---|---|---|
 | `quad`, `long double` on AArch64 | operands of comparisons, negation and conversions from and to `double`, `float` and integers; sums and differences with an operand that is not finite | the IEEE 754 arithmetic of CBMC, rounding to nearest, without exception flags |
 | `regex`, the array that every allocation of the engine uses | one operation from any valid state of up to 9 elements, with an allocator that may fail | a plain array, and the count of live blocks |
+| `mb`, one character of `mbrtowc`, `wcrtomb`, `mbrtoc16` and `c16rtomb` | all bytes, lengths, characters, both locales, and every state that musl can leave; this is the whole domain | the algorithms of musl 1.2.6, with the state and `errno` |
+| `avl`, the rotation of `tsearch` and `tdelete` | subtrees of any height up to 90, so not bounded by the size of the tree | the order of the keys, balance, heights and the reported change |
+| `avl`, insertion and deletion | any key in any tree of up to two levels, with an allocator that may fail | a set of keys and the same rules for the tree |
+| `search` | 4 calls of `insque` and `remque` on 3 items; tables of up to 4 elements for `lsearch`; two keys of up to one byte, and seven fixed keys that make the hash table grow, with an allocator that may fail | lists, and the data stored with each key |
 | `alloc`, a class of the small pools | sequences of 4 calls of allocate and free on a slab of 2 slots, with a kernel that may have no memory, with and without the return of an idle slab | the contents that the caller wrote, the header, and the distance of live blocks |
 | `wait`, the queue of a condition | sequences of 6 arrivals and departures of 3 threads | a list of numbers |
 

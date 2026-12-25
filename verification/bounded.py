@@ -23,8 +23,11 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 VERSION = "0.69.0"
 HARNESSES = {
     "alloc": "pool::keeps_blocks_apart pool::trims_only_an_idle_slab",
+    "avl": "repair_any_node insert_into_any_tree delete_from_any_tree",
+    "mb": "multibyte::read_character multibyte::write_character multibyte::read_utf16 multibyte::write_utf16",
     "quad": "compare negate from_double from_float to_double to_float from_integer to_integer add_special",
     "regex": "buffer::grow_from_nothing buffer::grow_a_block buffer::shrink buffer::filled",
+    "search": "queue_links linear_search table_of_any_keys table_grows",
     "wait": "queue_keeps_the_order",
 }
 # These need 2 to 20 minutes each and run only if they are named.
@@ -35,6 +38,12 @@ ROWS = [
     ("alloc", "pool.rs", "unsafe { state.base.add(placement.data) }", "unsafe { state.base.add(placement.data + 16) }",
      "pool::keeps_blocks_apart"),
     ("alloc", "pool_logic.rs", "self.recycled = last;", "", "pool::keeps_blocks_apart"),
+    ("avl", "standalone.rs", "*link(y, o) = *link(z, d);", "*link(y, o) = *link(z, o);", "repair_any_node"),
+    ("avl", "standalone.rs", "nr != prior", "nr > prior", "repair_any_node"),
+    ("avl", "standalone.rs", "(parent, changed && unsafe { repair(slot) })", "(parent, changed)", "delete_from_any_tree"),
+    ("mb", "lib.rs", "*word = pack(p);", "*word = pack(Pending { class: 0, ..p });", "multibyte::read_character"),
+    ("mb", "lib.rs", "*word = 0;\n    if !dst", "if !dst", "multibyte::read_character"),
+    ("mb", "uchar.rs", "*w = lo;", "", "multibyte::read_utf16"),
     ("quad", "soft.rs", "BIAS + 62 - shift as i32", "BIAS + 63 - shift as i32", "from_integer"),
     ("quad", "soft.rs", "negative && whole == limit", "negative && whole > limit", "to_integer"),
     ("quad", "soft.rs", "x.is_infinite() && y.is_infinite() && x.0 != y.0", "x.is_infinite() && y.is_infinite() && x.0 == y.0",
@@ -46,6 +55,9 @@ ROWS = [
     ("regex", "buffer.rs", "if self.cap != 0 {", "if self.len != 0 {", "buffer::shrink"),
     ("regex", "buffer.rs", "self.data = NonNull::new(data.cast()).ok_or(SPACE)?;\n        self.cap = cap;",
      "self.cap = cap;\n        self.data = NonNull::new(data.cast()).ok_or(SPACE)?;", "buffer::grow_a_block"),
+    ("search", "standalone.rs", "(*next).prev = item;", "", "queue_links"),
+    ("search", "standalone.rs", "unsafe { target.write(e) };", "", "table_grows"),
+    ("search", "standalone.rs", "unsafe { n.write(next) };", "", "linear_search"),
     ("wait", "standalone.rs", "if replace_tail {", "if !replace_tail {", "queue_keeps_the_order"),
     ("wait", "standalone.rs", "(*node).prev = tail;", "", "queue_keeps_the_order"),
 ]

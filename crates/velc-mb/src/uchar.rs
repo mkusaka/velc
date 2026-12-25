@@ -57,7 +57,7 @@ pub unsafe extern "C" fn mbrtoc16(
     st: *mut State,
 ) -> usize {
     let (d, s, n) = if src.is_null() {
-        (core::ptr::null_mut(), c"".as_ptr().cast(), 1)
+        (core::ptr::null_mut(), b"\0".as_ptr(), 1)
     } else {
         (dst, src, n)
     };
@@ -93,7 +93,7 @@ pub unsafe extern "C" fn mbrtoc32(
     st: *mut State,
 ) -> usize {
     let (d, s, n) = if src.is_null() {
-        (core::ptr::null_mut(), c"".as_ptr().cast(), 1)
+        (core::ptr::null_mut(), b"\0".as_ptr(), 1)
     } else {
         (dst, src, n)
     };

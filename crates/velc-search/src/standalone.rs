@@ -381,3 +381,7 @@ pub unsafe extern "C" fn remque(item: *mut Node) {
         }
     }
 }
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/search.rs"]
+mod bounded;

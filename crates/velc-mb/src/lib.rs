@@ -854,3 +854,7 @@ pub unsafe extern "C" fn __velc_stream_mb_encode(dst: *mut u8, wc: i32, utf: boo
 
 #[path = "uchar.rs"]
 mod uchar;
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/mb.rs"]
+mod bounded;
