@@ -769,3 +769,7 @@ pub unsafe extern "C" fn pthread_mutexattr_setrobust(a: *mut u32, n: i32) -> i32
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]
 mod arch;
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/pattr.rs"]
+mod bounded;

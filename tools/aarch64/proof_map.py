@@ -5,10 +5,14 @@ The table joins three sources: the symbols of the built objects, the reports
 of verify.py and the Rust source. The categories are
 
   proven    the public function is itself verified code with a contract
+  checked   verification/bounded.py compares it as a whole with the statement
+            of musl for all arguments (stated beside each harness)
+  compared  tests/aarch64/every runs it and musl on all 2^32 arguments
   partial   it is ordinary Rust that calls verified functions of its unit,
             directly or through others; the rest of it is only tested
-  unproven  neither, or its unit is not verified on this target
+  unproven  none of these, or its unit is not verified on this target
 
+The first that fits counts; the columns show the verified functions in any case.
 A contract covers what it says and no more, so `proven` is no claim that the
 function follows the C standard. Calls are found by name in the source of the
 unit; calls into other units and from assembly are not followed. The last columns give the
@@ -25,6 +29,8 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import build  # noqa: E402
+sys.path.insert(0, str(build.ROOT / "verification"))
+import bounded  # noqa: E402
 
 DECLARATION = re.compile(r"(?P<attributes>(?:#\[[^\n]*\]\s*)*)"
                          r"(?P<before>(?:pub(?:\([a-z ]+\))?\s+|open\s+|closed\s+|uninterp\s+|const\s+|unsafe\s+"
@@ -48,7 +54,8 @@ def files(path):
     todo, seen = [(path, path.parent)], {}
     while todo:
         path, home = todo.pop()
-        if path in seen or not path.exists():
+        # A harness is no part of the object.
+        if path in seen or not path.exists() or build.ROOT / "verification" in path.parents:
             continue
         text = path.read_text()
         seen[path] = text
@@ -82,6 +89,14 @@ def functions(source):
     return table
 
 
+def compared():
+    """The functions of every.c, which has tables of them."""
+    text = (build.ROOT / "tests/aarch64/every/every.c").read_text().replace("\\\n", " ")
+    # These two take four bytes there, which is not every string.
+    return {name for row in re.findall(r"^#define (?:ONE|WHOLE|MORE|CHARACTER|LOCALE)\(X\) (.*)$", text, re.M)
+            for name in re.findall(r"X\((\w+)\)", row)} - {"mbrtowc", "mbstowcs"}
+
+
 def exports(target):
     """Public functions of an object and the symbols at the same place."""
     places = collections.defaultdict(list)
@@ -103,7 +118,7 @@ def main():
     parser.add_argument("--out", type=pathlib.Path, required=True)
     args = parser.parse_args()
     report = json.loads(args.verify.read_text())["units"]
-    rows, count = [], collections.Counter()
+    rows, count, everywhere = [], collections.Counter(), compared()
     for unit, source, *_ in build.units(None):
         target = args.objects / f"{unit}.o"
         if not target.exists():
@@ -129,6 +144,9 @@ def main():
                         trusted.add(now)
                     todo.extend(u if u in table else same.get(u) for u in uses if u in table or same.get(u))
                 category = "proven" if table[own][0] else "partial" if helpers else "unproven"
+            if category != "proven":
+                names = {name, *places}
+                category = "checked" if names & bounded.whole(unit) else "compared" if names & everywhere else category
             count[category] += 1
             rows.append((unit, name, category, " ".join(sorted(helpers - {own})), " ".join(sorted(trusted))))
     with args.out.open("w") as f:

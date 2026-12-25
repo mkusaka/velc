@@ -24,14 +24,53 @@ VERSION = "0.69.0"
 HARNESSES = {
     "alloc": "pool::keeps_blocks_apart pool::trims_only_an_idle_slab",
     "avl": "repair_any_node insert_into_any_tree delete_from_any_tree",
+    "complex": "float_parts double_parts",
+    "dirfd": "io::all",
+    "ipc": "all",
+    "linux": "linux::all linux::mappings linux::control",
     "mb": "multibyte::read_character multibyte::write_character multibyte::read_utf16 multibyte::write_utf16",
-    "quad": "compare negate from_double from_float to_double to_float from_integer to_integer add_special",
+    "net": "all",
+    "pattr": "thread_setters thread_getters word_attributes word_getters",
+    "posix": "all",
+    "posixmq": "all",
+    "postimer": "all",
+    "quad": "compare negate from_double from_float to_double to_float from_integer to_integer add_special "
+            "rint nearbyint frexp to_long next next_double next_float exponent kind_and_sign largest_and_smallest",
     "regex": "buffer::grow_from_nothing buffer::grow_a_block buffer::shrink buffer::filled",
     "search": "queue_links linear_search table_of_any_keys table_grows",
+    "spawn": "attributes",
+    "sysadmin": "all",
+    "termios": "all attributes speeds",
+    "vector": "all",
     "wait": "queue_keeps_the_order",
+    "xattr": "all",
 }
 # These need 2 to 20 minutes each and run only if they are named.
-LONG = {"quad": "add_far add_apart add_near"}
+LONG = {"quad": "add_far add_apart add_near floor ceil trunc round modf scale"}
+# Exported functions that these harnesses and the rows of `calls!` check as a
+# whole, for all arguments; tools/aarch64/proof_map.py lists them.
+WHOLE = {
+    "complex": "crealf cimagf conjf cprojf creal cimag conj cproj",
+    "linux": "__mmap __velc_mremap",
+    "mb": "mbrtowc wcrtomb mbrtoc16 c16rtomb",
+    "pattr": "pthread_attr_setdetachstate pthread_attr_setinheritsched pthread_attr_setschedpolicy "
+             "pthread_attr_setschedparam pthread_attr_setscope pthread_attr_setguardsize pthread_attr_setstacksize "
+             "pthread_attr_setstack pthread_attr_getdetachstate pthread_attr_getinheritsched "
+             "pthread_attr_getschedpolicy pthread_attr_getschedparam pthread_attr_getscope pthread_attr_getguardsize "
+             "pthread_attr_getstacksize pthread_attr_getstack pthread_mutexattr_settype pthread_mutexattr_setpshared "
+             "pthread_mutexattr_setrobust pthread_mutexattr_setprotocol pthread_mutexattr_init pthread_mutexattr_gettype "
+             "pthread_mutexattr_getrobust pthread_mutexattr_getprotocol pthread_mutexattr_getpshared "
+             "pthread_condattr_setpshared pthread_condattr_setclock pthread_condattr_init pthread_condattr_getclock "
+             "pthread_condattr_getpshared pthread_barrierattr_setpshared pthread_barrierattr_init "
+             "pthread_barrierattr_getpshared",
+    "quad": "roundl rintl nearbyintl lrintl llrintl frexpl ilogbl scalbnl ldexpl nextafterl "
+            "nexttowardl nexttoward nexttowardf fmaxl fminl copysignl fabsl __fpclassifyl __signbitl",
+    "spawn": "posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_setflags posix_spawnattr_getflags "
+             "posix_spawnattr_setpgroup posix_spawnattr_getpgroup posix_spawnattr_setsigdefault "
+             "posix_spawnattr_getsigdefault posix_spawnattr_setsigmask posix_spawnattr_getsigmask "
+             "posix_spawnattr_getschedpolicy posix_spawnattr_setschedpolicy",
+    "termios": "tcgetattr tcsetattr cfsetospeed cfsetispeed cfsetspeed cfgetospeed cfgetispeed cfmakeraw",
+}
 # Unit, file, right, wrong, harness that must fail.
 ROWS = [
     ("alloc", "pool.rs", "state.base = ptr::null_mut();\n            }", "}", "pool::trims_only_an_idle_slab"),
@@ -41,9 +80,32 @@ ROWS = [
     ("avl", "standalone.rs", "*link(y, o) = *link(z, d);", "*link(y, o) = *link(z, o);", "repair_any_node"),
     ("avl", "standalone.rs", "nr != prior", "nr > prior", "repair_any_node"),
     ("avl", "standalone.rs", "(parent, changed && unsafe { repair(slot) })", "(parent, changed)", "delete_from_any_tree"),
+    ("complex", "standalone.rs", "f32::from_bits(flip32(a.im.to_bits()))", "a.im", "float_parts"),
+    ("dirfd", "io.rs", "ret(raw(109, pid as usize, pgid as usize, 0, 0))", "ret(raw(109, pgid as usize, pid as usize, 0, 0))",
+     "io::all"),
+    ("ipc", "standalone.rs", "ret(raw(67, p as usize", "ret(raw(68, p as usize", "all"),
+    ("linux", "linux.rs", "let check = checks::mmap_validate(n, off);", "let check = checks::mmap_validate(n, 0);", "linux::mappings"),
+    ("linux", "checks.rs", "let last = addr.wrapping_add(n).wrapping_add(PAGE - 1);", "let last = addr.wrapping_add(n).wrapping_add(PAGE);",
+     "linux::all"),
+    ("linux", "linux.rs", "if cmd == F_SETLKW {", "if cmd == F_SETLKW - 1 {", "linux::control"),
     ("mb", "lib.rs", "*word = pack(p);", "*word = pack(Pending { class: 0, ..p });", "multibyte::read_character"),
     ("mb", "lib.rs", "*word = 0;\n    if !dst", "if !dst", "multibyte::read_character"),
     ("mb", "uchar.rs", "*w = lo;", "", "multibyte::read_utf16"),
+    ("net", "sockets.rs", "accept = point 43", "accept = raw 43", "all"),
+    ("pattr", "standalone.rs", "    unsafe { size.write(value) };\n    result\n", "    result\n", "thread_getters"),
+    ("pattr", "standalone.rs", "set_int_attr(unsafe { &mut *a }, IntAttr::$kind, n)", "set_int_attr(unsafe { &mut *a }, IntAttr::Inherit, n)",
+     "thread_setters"),
+    ("pattr", "standalone.rs", "update_word(unsafe { &mut *a }, WordAttr::$kind, n, 0)", "update_word(unsafe { &mut *a }, WordAttr::$kind, n & 1, 0)",
+     "word_attributes"),
+    ("posix", "posix.rs", "(old_fd, old, new_fd, new);", "(new_fd, old, old_fd, new);", "all"),
+    ("posixmq", "standalone.rs", "mq_timedsend(fd, msg, len, prio, core::ptr::null())", "mq_timedsend(fd, msg, len, 0, core::ptr::null())", "all"),
+    ("quad", "basic.rs", "if y == Q::ZERO { Q::ZERO * x } else { y }", "y", "rint"),
+    ("quad", "basic.rs", "if before == 0 {\n        clear_except(INEXACT);", "if before != 0 {\n        clear_except(INEXACT);", "nearbyint"),
+    ("quad", "basic.rs", "0 if x == Q::ZERO => (x, Some(0)),", "0 if x == Q::ZERO => (x, None),", "frexp"),
+    ("quad", "basic.rs", "return x + x;\n    }\n    if r.exp() == 0 {", "return r;\n    }\n    if r.exp() == 0 {", "next"),
+    ("quad", "basic.rs", "u64::from(y.sign()) << 63 | 1", "u64::from(wide.sign()) << 63 | 1", "next_double"),
+    ("quad", "basic.rs", "u32::from(y.sign()) << 31 | 1", "1", "next_float"),
+    ("quad", "basic.rs", "return if x.sign() { y } else { x };", "return x;", "largest_and_smallest"),
     ("quad", "soft.rs", "BIAS + 62 - shift as i32", "BIAS + 63 - shift as i32", "from_integer"),
     ("quad", "soft.rs", "negative && whole == limit", "negative && whole > limit", "to_integer"),
     ("quad", "soft.rs", "x.is_infinite() && y.is_infinite() && x.0 != y.0", "x.is_infinite() && y.is_infinite() && x.0 == y.0",
@@ -58,9 +120,23 @@ ROWS = [
     ("search", "standalone.rs", "(*next).prev = item;", "", "queue_links"),
     ("search", "standalone.rs", "unsafe { target.write(e) };", "", "table_grows"),
     ("search", "standalone.rs", "unsafe { n.write(next) };", "", "linear_search"),
+    ("spawn", "standalone.rs", "(*a).pgroup = g", "(*a).flags = g", "attributes"),
+    ("sysadmin", "standalone.rs", "umount2 = Umount -> i32, (dir: *const c_char, flags: i32), [dir.addr(), word(flags)]",
+     "umount2 = Umount -> i32, (dir: *const c_char, flags: i32), [dir.addr(), flags as u32 as usize]", "all"),
+    ("termios", "standalone.rs", "add(6).write(1)", "add(5).write(1)", "speeds"),
+    ("termios", "standalone.rs", "speeds!(cfgetospeed, cfsetospeed, false, 0);", "speeds!(cfgetospeed, cfsetospeed, false, 1);", "speeds"),
+    ("vector", "vector.rs", "readv=19;writev=20;", "readv=20;writev=19;", "all"),
     ("wait", "queue.rs", "Links { prev: last, next", "Links { prev: core::ptr::null_mut(), next", "queue_keeps_the_order"),
     ("wait", "queue.rs", "set_prev(next, prev,", "set_prev(next, node,", "queue_keeps_the_order"),
+    ("xattr", "standalone.rs", "Address::NoFollow=>1,", "Address::NoFollow=>2,", "all"),
 ]
+
+
+def whole(unit):
+    """Exported functions of a unit that a harness checks for all arguments."""
+    path = ROOT / f"verification/bounded/{unit}.rs"
+    rows = re.findall(r"^    (?:call|point|plain) (\w+)\(", path.read_text(), re.M) if path.exists() else []
+    return {*rows, *WHOLE.get(unit, "").split()}
 
 
 def command(kani, tree, target, harness):

@@ -348,3 +348,7 @@ pub extern "C" fn sbrk(increment: isize) -> *mut c_void {
         None => errno(12) as *mut c_void,
     }
 }
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/dirfd.rs"]
+mod bounded;

@@ -175,3 +175,7 @@ pub extern "C" fn clogf(z: C32) -> C32 {
         im: phase,
     }
 }
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/complex.rs"]
+mod bounded;

@@ -1,0 +1,77 @@
+//! The attributes of `posix_spawn` against the layout and the statements of
+//! musl 1.2.6, for all contents of an object and all arguments.
+use super::*;
+
+/// flags, pgroup, the two signal sets, priority and policy, function, reserved.
+#[repr(align(8))]
+struct Object([u32; 84]);
+const DEFAULTS: usize = 2;
+const MASK: usize = 34;
+
+#[kani::proof]
+#[kani::unwind(86)]
+fn attributes() {
+    assert!(core::mem::size_of::<Attr>() == 336 && core::mem::align_of::<Attr>() == 8);
+    let mut o = Object(kani::any());
+    let old = o.0;
+    let mut want = old;
+    let a: *mut Attr = o.0.as_mut_ptr().cast();
+    let (set, group): ([u32; 32], i32) = (kani::any(), kani::any());
+    #[repr(align(8))]
+    struct Signals([u32; 32]);
+    let input = Signals(set);
+    let mut output = Signals([77; 32]);
+    let mut number = 77;
+    let at: usize = kani::any();
+    kani::assume(at < 32);
+    unsafe {
+        match kani::any::<u8>() {
+            0 => {
+                assert!(posix_spawnattr_init(a) == 0);
+                want = [0; 84];
+            }
+            1 => {
+                let flags: i16 = kani::any();
+                // All flags of <spawn.h>: 1, 2, 4, 8, 16, 32, 64 and 128.
+                let r = posix_spawnattr_setflags(a, flags);
+                assert!(r == if flags as u32 & !0xff != 0 { 22 } else { 0 });
+                if r == 0 {
+                    want[0] = flags as u32;
+                }
+            }
+            2 => {
+                let mut flags = 0i16;
+                assert!(posix_spawnattr_getflags(a, &mut flags) == 0 && flags == old[0] as i16);
+            }
+            3 => {
+                assert!(posix_spawnattr_setpgroup(a, group) == 0);
+                want[1] = group as u32;
+            }
+            4 => assert!(posix_spawnattr_getpgroup(a, &mut number) == 0 && number as u32 == old[1]),
+            5 => {
+                assert!(posix_spawnattr_setsigdefault(a, input.0.as_ptr().cast()) == 0);
+                want[DEFAULTS..DEFAULTS + 32].copy_from_slice(&set);
+            }
+            6 => {
+                assert!(posix_spawnattr_setsigmask(a, input.0.as_ptr().cast()) == 0);
+                want[MASK..MASK + 32].copy_from_slice(&set);
+            }
+            7 => {
+                assert!(posix_spawnattr_getsigdefault(a, output.0.as_mut_ptr().cast()) == 0);
+                assert!(output.0[at] == old[DEFAULTS + at]);
+            }
+            8 => {
+                assert!(posix_spawnattr_getsigmask(a, output.0.as_mut_ptr().cast()) == 0);
+                assert!(output.0[at] == old[MASK + at]);
+            }
+            _ => {
+                assert!(posix_spawnattr_destroy(a) == 0);
+                assert!(posix_spawnattr_getschedpolicy(a, &mut number) == 38 && number == 77);
+                assert!(posix_spawnattr_setschedpolicy(a, group) == 38);
+            }
+        }
+    }
+    let at: usize = kani::any();
+    kani::assume(at < 84);
+    assert!(o.0[at] == want[at]);
+}

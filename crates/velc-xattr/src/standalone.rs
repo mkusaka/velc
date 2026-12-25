@@ -166,3 +166,7 @@ remover!(fremovexattr, i32, Fd, int_word);
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]
 mod arch;
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/xattr.rs"]
+mod bounded;

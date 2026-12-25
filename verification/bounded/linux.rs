@@ -1,0 +1,80 @@
+//! See `calls.rs`.
+use super::*;
+#[macro_use]
+#[path = "calls.rs"]
+mod calls;
+#[path = "numbers.rs"]
+mod numbers;
+
+point!(crate::arch::syscall);
+fn page(address: usize) -> usize {
+    address & !4095
+}
+calls! { all, crate::arch::native_syscall, crate::linux::__errno_location, crate::linux::__velc_syscall_cp:
+    call __munmap(a, n) => munmap [a, n];
+    call __mprotect(a, n, p) => mprotect [page(a.addr()), page(a.addr().wrapping_add(n).wrapping_add(4095)).wrapping_sub(page(a.addr())), p];
+    call __lsysinfo(p) => sysinfo [p];
+    call personality(p) => personality [p];
+    call __velc_prctl(o, a, b, c, d) => prctl [o, a, b, c, d];
+    point pause() => ppoll [0, 0, 0, 0, 8];
+}
+
+/// Rows with conditions that come before the call.
+#[kani::proof]
+#[kani::unwind(8)]
+#[kani::stub(crate::arch::native_syscall, calls::kernel)]
+#[kani::stub(crate::linux::__errno_location, calls::errno)]
+fn mappings() {
+    use calls::Argument;
+    let (p, n, m, prot, flags, fd): (*mut core::ffi::c_void, usize, usize, i32, i32, i32) =
+        (Argument::free(), kani::any(), kani::any(), kani::any(), kani::any(), kani::any());
+    let (fifth, off, before): (usize, i64, i32) = (kani::any(), kani::any(), kani::any());
+    unsafe { calls::ERRNO = before };
+    let refused = |r: *mut core::ffi::c_void, e: i32| unsafe {
+        assert!(r.addr() == usize::MAX && calls::ERRNO == e && calls::COUNT == 0);
+    };
+    if kani::any() {
+        let r = __velc_mremap(p.addr(), n, m, flags, fifth);
+        if m >= isize::MAX as usize {
+            return refused(r, 12);
+        }
+        let new = if flags & 2 != 0 { fifth } else { 0 };
+        let want = calls::one_call("call", numbers::mremap, &[p.addr(), n, m, flags.register(), new], before);
+        assert!(r.addr() == want);
+    } else {
+        let r = unsafe { __mmap(p, n, prot, flags, fd, off) };
+        // OFF_MASK of musl for pages of 4096 bytes and a `long` of 64 bits.
+        if off & 4095 != 0 {
+            return refused(r, 22);
+        }
+        if n >= isize::MAX as usize {
+            return refused(r, 12);
+        }
+        let anonymous = p.is_null() && flags & 0x20 != 0 && flags & 0x10 == 0;
+        if anonymous && unsafe { calls::ANSWERS[0] } == 1usize.wrapping_neg() {
+            assert!(r.addr() == usize::MAX && unsafe { calls::ERRNO } == 12);
+            return;
+        }
+        let words = [p.addr(), n, prot.register(), flags.register(), fd.register(), off as usize];
+        assert!(r.addr() == calls::one_call("call", numbers::mmap, &words, before));
+    }
+}
+
+/// The commands that musl sends as they are; the others need several calls.
+#[kani::proof]
+#[kani::unwind(8)]
+#[kani::stub(crate::arch::native_syscall, calls::kernel)]
+#[kani::stub(crate::linux::__errno_location, calls::errno)]
+#[kani::stub(crate::linux::__velc_syscall_cp, point)]
+fn control() {
+    use calls::Argument;
+    let (fd, command, arg, before): (i32, i32, usize, i32) = (kani::any(), kani::any(), kani::any(), kani::any());
+    kani::assume(command != 9 && command != 1030);
+    unsafe { calls::ERRNO = before };
+    let r = __velc_fcntl(fd, command, arg);
+    // F_SETFL adds O_LARGEFILE, and F_SETLKW is a cancellation point.
+    let sent = if command == 4 { arg | 0x20000 } else { arg };
+    let kind = if command == 7 { "point" } else { "call" };
+    let words = [fd.register(), command.register(), sent];
+    assert!(r == calls::one_call(kind, numbers::fcntl, &words, before) as i32);
+}

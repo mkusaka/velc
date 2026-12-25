@@ -1,0 +1,106 @@
+//! See `calls.rs`; then the speeds and raw mode, for all contents of a
+//! `struct termios` and all speeds.
+use super::*;
+#[macro_use]
+#[path = "calls.rs"]
+mod calls;
+#[path = "numbers.rs"]
+mod numbers;
+
+calls! { all, crate::arch::native_syscall, crate::__errno_location:
+    call tcgetwinsize(d, p) => ioctl [d, 0x5413, p];
+    call tcsetwinsize(d, p) => ioctl [d, 0x5414, p];
+    call tcflow(d, a) => ioctl [d, 0x540a, a];
+    call tcflush(d, a) => ioctl [d, 0x540b, a];
+    call tcsendbreak(d, _t) => ioctl [d, 0x5409, 0];
+}
+
+#[kani::proof]
+#[kani::unwind(8)]
+#[kani::stub(crate::arch::native_syscall, calls::kernel)]
+#[kani::stub(crate::__errno_location, calls::errno)]
+fn attributes() {
+    use calls::Argument;
+    let (d, action, p, before): (i32, i32, *mut Termios, i32) =
+        (kani::any(), kani::any(), Argument::free(), kani::any());
+    unsafe { calls::ERRNO = before };
+    if kani::any() {
+        let r = unsafe { tcgetattr(d, p) };
+        let want = calls::one_call("call", numbers::ioctl, &[d.register(), 0x5401, p.register()], before);
+        // The kernel answers zero or an error; musl makes -1 of anything else.
+        assert!(r == want as i32);
+    } else {
+        let r = unsafe { tcsetattr(d, action, p) };
+        if !(0..=2).contains(&action) {
+            assert!(r == -1 && unsafe { calls::ERRNO == 22 && calls::COUNT == 0 });
+            return;
+        }
+        let request = 0x5402 + action as usize;
+        let want = calls::one_call("call", numbers::ioctl, &[d.register(), request, p.register()], before);
+        assert!(r == want as i32);
+    }
+}
+
+#[kani::proof]
+#[kani::stub(crate::__errno_location, calls::errno)]
+fn speeds() {
+    const CBAUD: u32 = 0o10017;
+    const CIBAUD: u32 = 0o2003600000;
+    let make = |w: [u32; 4], line, chars, s: [u32; 2]| Termios {
+        input: w[0],
+        output: w[1],
+        control: w[2],
+        local: w[3],
+        line,
+        chars,
+        ispeed: s[0],
+        ospeed: s[1],
+    };
+    let (w, line, chars, s): ([u32; 4], u8, [u8; 32], [u32; 2]) = (kani::any(), kani::any(), kani::any(), kani::any());
+    let (mut t, mut want) = (make(w, line, chars, s), make(w, line, chars, s));
+    let (speed, before): (u32, i32) = (kani::any(), kani::any());
+    unsafe { calls::ERRNO = before };
+    let bad = speed & !CBAUD != 0;
+    let r = unsafe {
+        match kani::any::<u8>() {
+            0 => {
+                want.control = w[2] & !CBAUD | speed;
+                cfsetospeed(&mut t, speed)
+            }
+            1 => {
+                want.control = w[2] & !CIBAUD | speed.wrapping_mul(CIBAUD / CBAUD);
+                cfsetispeed(&mut t, speed)
+            }
+            2 => {
+                want.control = w[2] & !CBAUD & !CIBAUD | speed;
+                cfsetspeed(&mut t, speed)
+            }
+            3 => {
+                assert!(cfgetospeed(&t) == w[2] & CBAUD);
+                assert!(cfgetispeed(&t) == (w[2] & CIBAUD) / (CIBAUD / CBAUD));
+                if bad { -1 } else { return }
+            }
+            _ => {
+                want = make([w[0] & !0o2753, w[1] & !1, w[2] & !0o460 | 0o60, w[3] & !0o100113], line, chars, s);
+                want.chars[6] = 1;
+                want.chars[5] = 0;
+                cfmakeraw(&mut t);
+                same(&t, &want);
+                return;
+            }
+        }
+    };
+    if r == -1 && bad {
+        assert!(t.control == w[2]);
+        want.control = w[2];
+    } else {
+        assert!(r == 0 && !bad && unsafe { calls::ERRNO } == before);
+    }
+    same(&t, &want);
+}
+fn same(a: &Termios, b: &Termios) {
+    let at: usize = kani::any();
+    kani::assume(at < 32);
+    assert!(a.input == b.input && a.output == b.output && a.control == b.control && a.local == b.local);
+    assert!(a.line == b.line && a.chars[at] == b.chars[at] && a.ispeed == b.ispeed && a.ospeed == b.ospeed);
+}

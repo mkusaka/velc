@@ -266,3 +266,7 @@ pub unsafe extern "C" fn pthread_setaffinity_np(
 #[path = "../../velc-lock/src/lib.rs"]
 mod sleeping;
 use sleeping::Lock;
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/sysadmin.rs"]
+mod bounded;

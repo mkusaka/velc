@@ -471,3 +471,7 @@ core::arch::global_asm!(
     "b __velc_syscall_return",
     ".size syscall,.-syscall",
 );
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/linux.rs"]
+mod bounded;

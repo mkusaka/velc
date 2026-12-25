@@ -212,3 +212,7 @@ pub unsafe extern "C" fn times(out: *mut Times) -> i64 {
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]
 mod arch;
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/postimer.rs"]
+mod bounded;
