@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Check shipped code that has no Verus proof with Kani.
+
+usage: bounded.py --kani DIR --vstd DIR --out DIR [--jobs N] [--long | HARNESS ...]
+
+A harness is in verification/bounded and is part of its unit in a build with
+cfg(kani) only. Kani tries every value of the inputs that the harness names, up
+to the bounds on loops and sizes that it names too: that is a proof for those
+inputs, and nothing for others. Threads and assembly are outside of it. DIR of
+--vstd is the source of vstd at the pinned Verus commit; its macro removes the
+contracts. Each wrong version in ROWS must fail.
+"""
+import argparse
+import concurrent.futures as futures
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+VERSION = "0.69.0"
+HARNESSES = {
+    "quad": "compare negate from_double from_float to_double to_float from_integer to_integer add_special",
+    "wait": "queue_keeps_the_order",
+}
+# These need 2 to 20 minutes each and run only if they are named.
+LONG = {"quad": "add_far add_apart add_near"}
+# Unit, file, right, wrong, harness that must fail.
+ROWS = [
+    ("quad", "soft.rs", "BIAS + 62 - shift as i32", "BIAS + 63 - shift as i32", "from_integer"),
+    ("quad", "soft.rs", "negative && whole == limit", "negative && whole > limit", "to_integer"),
+    ("quad", "soft.rs", "x.is_infinite() && y.is_infinite() && x.0 != y.0", "x.is_infinite() && y.is_infinite() && x.0 == y.0",
+     "add_special"),
+    ("quad", "soft.rs", "round_pack(self.sign(), e - BIAS + bias, m", "round_pack(self.sign(), e - BIAS + bias + 1, m", "to_double"),
+    ("quad", "soft.rs", "if v.sign() { -magnitude }", "if v.sign() { magnitude }", "compare"),
+    ("wait", "standalone.rs", "if replace_tail {", "if !replace_tail {", "queue_keeps_the_order"),
+    ("wait", "standalone.rs", "(*node).prev = tail;", "", "queue_keeps_the_order"),
+]
+
+
+def command(kani, tree, target, harness):
+    env = {**os.environ, "PATH": f"{kani}/bin:{os.environ['PATH']}", "CARGO_TARGET_DIR": str(target)}
+    run = subprocess.run([f"{kani}/bin/cargo-kani", "kani", "-Z", "stubbing", "-Z", "unstable-options",
+                          "--ignore-global-asm", "--exact", "--harness", f"bounded::{harness}"],
+                         cwd=tree, env=env, text=True, capture_output=True)
+    return run.returncode, run.stdout + run.stderr
+
+
+def crate(place, crates, unit, vstd):
+    place.mkdir(parents=True, exist_ok=True)
+    (place / "Cargo.toml").write_text(f"""[package]
+name = "{place.name}"
+version = "0.0.0"
+edition = "2024"
+[lib]
+path = "{crates}/velc-{unit}/src/standalone.rs"
+[dependencies]
+vstd = {{ path = "{vstd}", default-features = false }}
+[lints.rust]
+unexpected_cfgs = "allow"
+[workspace]
+""")
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    cli.add_argument("--kani", required=True, type=pathlib.Path)
+    cli.add_argument("--vstd", required=True, type=pathlib.Path)
+    cli.add_argument("--out", required=True, type=pathlib.Path)
+    cli.add_argument("--jobs", type=int, default=4)
+    cli.add_argument("--long", action="store_true", help="run the harnesses in LONG")
+    cli.add_argument("harnesses", nargs="*", help="UNIT::NAME")
+    args = cli.parse_args()
+    kani, vstd, out = args.kani.resolve(), args.vstd.resolve(), args.out.resolve()
+    version = subprocess.run([f"{kani}/bin/cargo-kani", "--version"], text=True, capture_output=True).stdout
+    if VERSION not in version:
+        raise SystemExit(f"Kani {VERSION} is needed, not {version.strip()}")
+    chosen = LONG if args.long else HARNESSES
+    names = args.harnesses or [f"{u}::{h}" for u, hs in chosen.items() for h in hs.split()]
+
+    def good(name):
+        unit, harness = name.split("::")
+        place = out / name.replace("::", "-")
+        crate(place, ROOT / "crates", unit, vstd)
+        code, log = command(kani, place, out / "target", harness)
+        (place / "log").write_text(log)
+        done = "Complete - 1 successfully verified harnesses, 0 failures, 1 total." in log
+        return name, None if code == 0 and done else log[-1500:]
+
+    def wrong(at):
+        unit, file, right, bad, harness = row = ROWS[at]
+        place = out / f"wrong{at}"
+        shutil.rmtree(place, ignore_errors=True)
+        for part in ("crates", "verification/bounded"):
+            shutil.copytree(ROOT / part, place / part)
+        source = place / f"crates/velc-{unit}/src/{file}"
+        text = source.read_text()
+        if text.count(right) != 1:
+            return row, f"stale row: text occurs {text.count(right)} times"
+        source.write_text(text.replace(right, bad))
+        crate(place, place / "crates", unit, vstd)
+        code, log = command(kani, place, out / "target", harness)
+        failed = re.search(r"Status: FAILURE", log) and "0 successfully verified harnesses, 1 failures" in log
+        return row, None if code and failed else "accepted or not compiled: " + log[-800:]
+
+    bad = 0
+    with futures.ThreadPoolExecutor(args.jobs) as pool:
+        checks = [pool.submit(good, n) for n in names]
+        checks += [] if args.harnesses or args.long else [pool.submit(wrong, i) for i in range(len(ROWS))]
+        for check in checks:
+            what, problem = check.result()
+            bad += bool(problem)
+            if problem:
+                print(f"FAIL {what}: {problem}")
+    print(f"{len(names)} harnesses, {len(checks) - len(names)} wrong versions, {bad} failed")
+    return bool(bad)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

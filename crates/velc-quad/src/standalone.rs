@@ -1,4 +1,5 @@
 #![no_std]
+#![cfg_attr(kani, feature(f128))]
 //! The AArch64 `long double` functions of `<math.h>` and `<complex.h>`.
 //!
 //! `long double` is IEEE binary128. Values are software `soft::Q` numbers, so
@@ -21,3 +22,7 @@ mod reduce;
 mod soft;
 mod tables;
 mod trig;
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/quad.rs"]
+mod bounded;

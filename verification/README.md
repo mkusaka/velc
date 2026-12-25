@@ -128,6 +128,25 @@ those shipped either, so it does not show that they are needed.
 trusted functions, and refuses ghost state that is made from nothing anywhere
 else.
 
+## Bounded checks
+
+`verification/bounded.py` runs [Kani](https://github.com/model-checking/kani)
+on code that has no Verus proof. A harness covers every value of its inputs, up
+to the sizes and numbers of steps that it names, so its result is a proof for
+those inputs only. The harnesses are in `verification/bounded` and are compiled
+with `cfg(kani)` alone; the shipped objects do not change.
+
+| unit | for all | compared with |
+|---|---|---|
+| `quad`, `long double` on AArch64 | operands of comparisons, negation and conversions from and to `double`, `float` and integers; sums and differences with an operand that is not finite | the IEEE 754 arithmetic of CBMC, rounding to nearest, without exception flags |
+| `wait`, the queue of a condition | sequences of 6 arrivals and departures of 3 threads | a list of numbers |
+
+With `--long` also sums and differences of finite operands are checked, in
+three ranges of the difference of their exponents; each takes up to half an
+hour. Products and quotients are too hard for the solver. Their rounding and
+their integer steps are proved with Verus in `crates/velc-quad/src/exact.rs`,
+and `tests/aarch64/quad` compares samples.
+
 ## Review discipline
 
 The review gate pins **whole input files**, including all trusted

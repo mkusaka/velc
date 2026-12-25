@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Fetch and build the pinned references of the AArch64 tests, natively.
 # usage: refs.sh DIR
-# DIR receives musl (source), musl-build, musl-prefix, libc-test, verus-tla and
-# apps.
+# DIR receives musl (source), musl-build, musl-prefix, libc-test, apps and the
+# tools of the proofs: verus-tla, verus (source, for vstd) and kani, whose Rust
+# toolchain rustup installs.
 # What exists is checked against its pin and never updated.
 set -euo pipefail
 test "$(uname -sm)" = 'Linux aarch64'
@@ -35,7 +36,19 @@ archive apps/make.tgz https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz \
 archive apps/sq.zip https://sqlite.org/2025/sqlite-amalgamation-3500400.zip \
     1d3049dd0f830a025a53105fc79fd2ab9431aea99e137809d064d8ee8356b032 & f=$!
 pinned verus-tla https://github.com/anvil-verifier/verus-tla.git ff97d67bd2dd1e3f277dbf182d4c907aa7b0eee8 & g=$!
-wait $g; wait $a; wait $b; wait $c; wait $d; wait $e; wait $f
+pinned verus https://github.com/verus-lang/verus.git c2ee7483d80a0141c54b29955b53c1b4f8774bf6 & h=$!
+archive kani.tgz https://github.com/model-checking/kani/releases/download/kani-0.69.0/kani-0.69.0-aarch64-unknown-linux-gnu.tar.gz \
+    dbf9545e7a4d9c0daeb0e66ac095c3d9dd42aeb89acb976ccf942d41ea6925ec & i=$!
+wait $g; wait $h; wait $i; wait $a; wait $b; wait $c; wait $d; wait $e; wait $f
+if [[ ! -e kani ]]; then
+    mkdir kani.part
+    tar xzf kani.tgz -C kani.part --strip-components=1
+    toolchain=$(cat kani.part/rust-toolchain-version)
+    rustup toolchain install "$toolchain" --profile minimal --no-self-update
+    ln -s "$(rustup run "$toolchain" rustc --print sysroot)" kani.part/toolchain
+    cp kani.part/bin/kani-driver kani.part/bin/cargo-kani
+    mv -T kani.part kani
+fi
 if [[ ! -e musl-prefix ]]; then
     # Without tags the checkout would report an empty version; the plain
     # tree has it in a file.
