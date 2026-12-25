@@ -15,6 +15,8 @@
 //! the owner got the mutex reads that swap or a later one: only exchanges
 //! changed the word since the mark, so they belong to its release sequence, and
 //! the owner's acquire makes the count visible to its later read.
+//! `verification/orders.py` searches the executions of few threads for a
+//! counterexample.
 use super::proof::{Book, kept, totals, word::Permission};
 use vstd::{
     invariant::{AtomicInvariant, InvariantPredicate},

@@ -113,7 +113,17 @@ atomics; that only an owner unlocks; and, for the liveness proofs only, that a
 thread which can run runs at some time. An operation keeps the memory order of
 the source, and a load or a failed exchange is given no meaning. The one read
 whose meaning is argued by hand, the count of a mutex, is explained in
-`crates/velc-wait/src/mutex_steps.rs`. `verification/static.py` lists the
+`crates/velc-wait/src/mutex_steps.rs`.
+
+`verification/orders.py` tests that argument, and that an owner sees what the
+last one wrote, which the proofs do not say. It runs the shipped functions with
+[loom](https://github.com/tokio-rs/loom), which tries every order of the steps
+and every value that the C11 memory model lets a load return: completely for
+two threads, and with at most four preemptions for three. This is a search with
+bounds, not a proof. It finds no failure of a mutex with weaker orders than
+those shipped either, so it does not show that they are needed.
+
+`verification/static.py` lists the
 trusted functions, and refuses ghost state that is made from nothing anywhere
 else.
 

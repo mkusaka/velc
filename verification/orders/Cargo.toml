@@ -1,0 +1,10 @@
+[package]
+name = "velc-orders"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+loom = "=0.7.3"
+
+[workspace]
