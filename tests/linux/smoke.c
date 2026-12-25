@@ -69,6 +69,8 @@ static int check_map(void) {
     if (m==MAP_FAILED || m[0]!=0 || m[page]!=0) return 84;
     m[1]=88;
     if (mprotect(m+1,2,PROT_READ) || m[1]!=88 ||
+        /* A length that wraps around names no page. */
+        mprotect(m,(size_t)-1,PROT_NONE) || m[1]!=88 ||
         mprotect(m+1,2,PROT_READ|PROT_WRITE) || munmap(m,2*page)) return 85;
     if (mmap(NULL,page,PROT_READ,MAP_PRIVATE|MAP_ANONYMOUS,-1,1)!=MAP_FAILED || errno!=EINVAL ||
         mmap(NULL,PTRDIFF_MAX,PROT_READ,MAP_PRIVATE|MAP_ANONYMOUS,-1,0)!=MAP_FAILED || errno!=ENOMEM) return 86;

@@ -156,33 +156,29 @@ pub fn mmap_errno(e: i32, base: usize, flags: i32) -> (r: i32)
 
 pub struct Protect { pub start: usize, pub length: usize }
 
+/// The whole pages of a range. As in musl a range that wraps around is not an
+/// error here, and the kernel gets the length modulo the address space.
 #[inline(always)]
-pub fn protect_pages(addr: usize, n: usize) -> (r: Option<Protect>)
-    ensures match r {
-        Some(p) => p.start % PAGE == 0 && p.length % PAGE == 0 && p.start <= addr
-            && (addr as int) < (p.start as int + PAGE as int)
-            && p.start as int + p.length as int >= addr as int + n as int
-            && (p.start as int + p.length as int - addr as int - n as int) < PAGE
-            && p.start as int + p.length as int <= usize::MAX as int,
-        None => addr as int + n as int + PAGE as int - 1 > usize::MAX as int,
-    }
+pub fn protect_pages(addr: usize, n: usize) -> (p: Protect)
+    ensures
+        p.start % PAGE == 0, p.length % PAGE == 0,
+        p.start <= addr, (addr as int) < p.start as int + PAGE as int,
+        addr as int + n as int + PAGE as int - 1 <= usize::MAX as int ==> {
+            &&& p.start as int + p.length as int >= addr as int + n as int
+            &&& (p.start as int + p.length as int - addr as int - n as int) < PAGE
+            &&& p.start as int + p.length as int <= usize::MAX as int
+        },
 {
-    let down = addr - addr % PAGE;
-    if addr > usize::MAX - n { return None; }
-    let end = addr + n;
-    if end > usize::MAX - (PAGE - 1) { return None; }
-    let e = end + (PAGE - 1);
-    let up = e - e % PAGE;
-    assert(down as int % PAGE as int == 0) by {
-        vstd::arithmetic::div_mod::lemma_mod_subtraction(addr as nat, (addr % PAGE) as nat, PAGE as nat);
-    }
-    assert(up as int % PAGE as int == 0) by {
-        vstd::arithmetic::div_mod::lemma_mod_subtraction(e as nat, (e % PAGE) as nat, PAGE as nat);
-    }
-    assert((up as int - down as int) % PAGE as int == 0) by {
-        vstd::arithmetic::div_mod::lemma_sub_mod_noop(up as int, down as int, PAGE as int);
-    }
-    Some(Protect { start: down, length: up - down })
+    let start = addr - addr % PAGE;
+    let last = addr.wrapping_add(n).wrapping_add(PAGE - 1);
+    let end = last - last % PAGE;
+    let length = end.wrapping_sub(start);
+    assert(start % 4096 == 0 && end % 4096 == 0) by (nonlinear_arith)
+        requires start == addr - addr % 4096, end == last - last % 4096;
+    proof { vstd::layout::unsigned_int_max_values(); }
+    assert(usize::MAX as int == 0xffff_ffff || usize::MAX as int == 0xffff_ffff_ffff_ffff);
+    assert(length % 4096 == 0);
+    Protect { start, length }
 }
 
 #[inline(always)]

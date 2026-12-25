@@ -124,9 +124,7 @@ extern "C" fn __velc_mremap(
 /// invalidate live Rust references or any required thread/runtime mapping.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn __mprotect(addr: *mut c_void, n: usize, prot: c_int) -> c_int {
-    let Some(plan) = checks::protect_pages(addr.addr(), n) else {
-        return errno(checks::EINVAL) as c_int;
-    };
+    let plan = checks::protect_pages(addr.addr(), n);
     ret(call(10, plan.start, plan.length, prot as usize)) as c_int
 }
 
