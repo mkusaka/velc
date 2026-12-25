@@ -48,7 +48,9 @@ def check(item, out, verus):
     if run.returncode or row["errors"] or not result.get("success"):
         return unit, {**row, "state": "failed"}
     built, code, _ = build.compile_one(item, out, verus)
-    if code or (out / f"{built}.o").read_bytes() != target.read_bytes():
+    if code:
+        return unit, {**row, "state": "rejected-by-rustc"}
+    if (out / f"{built}.o").read_bytes() != target.read_bytes():
         return unit, {**row, "state": "object-differs"}
     return unit, {**row, "state": "verified"}
 

@@ -44,7 +44,7 @@ ROWS = [
     # The last thread ends the barrier although others still use it.
     (EXTRA, "if left == 0 {", "if left == 0 || op != 0 {", ["barrier2"]),
     # A thread that gives up removes its node a second time.
-    (WAIT, "(*node).signaled.store(1, Relaxed);", "", ["timed3"]),
+    (WAIT, "(*each.cast::<Waiter>()).signaled.store(1, Relaxed);", "", ["timed3"]),
     # A thread that gives up drops the signal that it got.
     (WAIT, "condition_result(!remove, r, mutex", "condition_result(false, r, mutex", ["timed3"]),
     # The mark alone does not tell about every sleeping thread.
@@ -115,12 +115,16 @@ pub fn with(a: &AtomicU32, id: u32, inside: &dyn Fn()) {
     unit = read(WAIT)
     normal = replace(read(NORMAL), ("held.as_ptr().addr()", "core::ptr::from_ref(held).addr()"))
     (tree / "normal.rs").write_text(normal)
+    (tree / "queue.rs").write_text(read("velc-wait/src/queue.rs"))
     (tree / "wait.rs").write_text("""use loom::sync::atomic::AtomicU32;
 use vstd::prelude::*;
 #[path = "proof.rs"]
 mod proof;
 #[path = "normal.rs"]
 mod normal;
+#[path = "queue.rs"]
+mod queue;
+use queue::{Links, enqueue, take_all, take_first, unlink};
 use core::{cell::UnsafeCell, ptr};
 use loom::sync::atomic::Ordering::*;
 use proof::{word::unsigned, *};
@@ -128,9 +132,9 @@ use vstd::invariant::open_atomic_invariant;
 pub struct Timespec;
 const SPINS: u32 = 1;
 """ + (functions(unit, "mark exit_wakes unlock_wakes wait_retry lock_handoff enter give_back release queue_lock park unpark"
-                " unlink_plan remove_unsignaled condition_result condition_kind")
+                " remove_unsignaled condition_result condition_kind")
         + "".join(structure(unit, n) for n in ("Cond", "Waiter"))
-        + functions(unit, "enqueue unlink private_cond_wait signal")).replace(".as_ptr().addr()", ".at()") + """
+        + functions(unit, "private_cond_wait signal")).replace(".as_ptr().addr()", ".at()") + """
 trait At { fn at(&self) -> usize; }
 impl At for AtomicU32 { fn at(&self) -> usize { ptr::from_ref(self).addr() } }
 /// A mutex and a condition. The memory of the condition ends with `destroy`.

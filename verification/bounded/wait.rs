@@ -6,10 +6,8 @@ use super::*;
 const NODES: usize = 3;
 const STEPS: usize = 6;
 
-fn waiter() -> Waiter {
-    Waiter {
-        ready: AtomicU32::new(0),
-        signaled: AtomicU32::new(0),
+fn waiter() -> Links {
+    Links {
         prev: ptr::null_mut(),
         next: ptr::null_mut(),
     }
@@ -30,6 +28,7 @@ fn queue_keeps_the_order() {
     };
     let mut nodes = [waiter(), waiter(), waiter()];
     let base = nodes.as_mut_ptr();
+    let (head, tail) = (c.head.get(), c.tail.get());
     // The numbers of the nodes in the list, the first one first.
     let mut model = [NODES; NODES];
     let mut length = 0;
@@ -39,13 +38,25 @@ fn queue_keeps_the_order() {
         // SAFETY: the nodes live, and the model says which are in the list.
         unsafe {
             if let Some(place) = place {
-                unlink(&c, base.add(i));
+                unlink(
+                    head,
+                    tail,
+                    base.add(i),
+                    Tracked::assume_new(),
+                    Ghost::assume_new(),
+                );
                 length -= 1;
                 for k in place..length {
                     model[k] = model[k + 1];
                 }
             } else {
-                enqueue(&c, base.add(i));
+                enqueue(
+                    head,
+                    tail,
+                    base.add(i),
+                    Tracked::assume_new(),
+                    Tracked::assume_new(),
+                );
                 model[length] = i;
                 length += 1;
             }

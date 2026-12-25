@@ -58,8 +58,8 @@ ROWS = [
     ("search", "standalone.rs", "(*next).prev = item;", "", "queue_links"),
     ("search", "standalone.rs", "unsafe { target.write(e) };", "", "table_grows"),
     ("search", "standalone.rs", "unsafe { n.write(next) };", "", "linear_search"),
-    ("wait", "standalone.rs", "if replace_tail {", "if !replace_tail {", "queue_keeps_the_order"),
-    ("wait", "standalone.rs", "(*node).prev = tail;", "", "queue_keeps_the_order"),
+    ("wait", "queue.rs", "Links { prev: last, next", "Links { prev: core::ptr::null_mut(), next", "queue_keeps_the_order"),
+    ("wait", "queue.rs", "set_prev(next, prev,", "set_prev(next, node,", "queue_keeps_the_order"),
 ]
 
 

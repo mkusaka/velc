@@ -14,6 +14,7 @@ use vstd::{invariant::open_atomic_invariant, prelude::*};
 #[path = "../../velc-lock/src/proof.rs"]
 mod proof;
 use proof::{word::unsigned, *};
+use queue::{Links, enqueue, take_all, take_first, unlink};
 
 #[repr(C)]
 pub struct Mutex {
@@ -34,15 +35,16 @@ pub struct Cond {
     waiters: AtomicU32,
     clock: u32,
     gate: AtomicU32,
-    head: UnsafeCell<*mut Waiter>,
+    head: UnsafeCell<*mut Links>,
     reserved: u64,
-    tail: UnsafeCell<*mut Waiter>,
+    tail: UnsafeCell<*mut Links>,
 }
+/// The links come first, so that a pointer to them is one to the waiter.
+#[repr(C)]
 struct Waiter {
+    links: Links,
     ready: AtomicU32,
     signaled: AtomicU32,
-    prev: *mut Waiter,
-    next: *mut Waiter,
 }
 verus! {
 #[repr(C)]
@@ -221,14 +223,6 @@ fn futex_wait_op(timed:bool,clock:u32)->(op:usize)
 fn wait_retry(r:i32)->(retry:bool)
  ensures retry==(r==0 || r==4 || r==11)
 {r==0 || r==4 || r==11}
-
-// Under gate, a node with no predecessor/successor replaces that end;
-// interior neighbors are joined. This plan does not dereference the list.
-#[inline(always)]
-fn unlink_plan(has_prev:bool,has_next:bool)->(which:(bool,bool))
- ensures which.0==!has_prev,which.1==!has_next,
- (which.0 && which.1) <==> (!has_prev && !has_next)
-{(!has_prev,!has_next)}
 
 #[inline(always)]
 fn remove_unsignaled(ready:u32)->(r:bool)
@@ -634,35 +628,6 @@ pub unsafe extern "C" fn pthread_cond_destroy(p: *mut Cond) -> i32 {
 // access to the node and to the condition, so a waiter that sees it may return
 // at once. A waiter that gives up looks under the gate: it either removes its
 // own node or, if it was signaled, waits for that store.
-unsafe fn enqueue(c: &Cond, node: *mut Waiter) {
-    unsafe {
-        let tail = c.tail.get().read();
-        (*node).prev = tail;
-        (*node).next = ptr::null_mut();
-        if tail.is_null() {
-            c.head.get().write(node);
-        } else {
-            (*tail).next = node;
-        }
-        c.tail.get().write(node);
-    }
-}
-unsafe fn unlink(c: &Cond, node: *mut Waiter) {
-    unsafe {
-        let (prev, next) = ((*node).prev, (*node).next);
-        let (replace_head, replace_tail) = unlink_plan(!prev.is_null(), !next.is_null());
-        if replace_head {
-            c.head.get().write(next);
-        } else {
-            (*prev).next = next;
-        }
-        if replace_tail {
-            c.tail.get().write(prev);
-        } else {
-            (*next).prev = prev;
-        }
-    }
-}
 fn signal(c: &Cond, all: bool) -> i32 {
     if c.shared != 0 {
         if c.waiters.load(SeqCst) != 0 {
@@ -679,28 +644,26 @@ fn signal(c: &Cond, all: bool) -> i32 {
         return 95;
     }
     queue_lock(&c.gate);
-    // SAFETY: the gate is held, and the nodes that leave the list live until
-    // they are ready.
+    // SAFETY: the gate is held, so the list belongs to this thread, and the
+    // nodes that leave it live until they are ready.
     unsafe {
-        let mut node = c.head.get().read();
-        if all {
-            c.head.get().write(ptr::null_mut());
-            c.tail.get().write(ptr::null_mut());
-            let mut each = node;
-            while !each.is_null() {
-                (*each).signaled.store(1, Relaxed);
-                each = (*each).next;
-            }
-        } else if !node.is_null() {
-            unlink(c, node);
-            (*node).signaled.store(1, Relaxed);
-            (*node).next = ptr::null_mut();
+        let (head, tail) = (c.head.get(), c.tail.get());
+        let mut node = if all {
+            take_all(head, tail, Tracked::assume_new(), Tracked::assume_new())
+        } else {
+            take_first(head, tail, Tracked::assume_new())
+        };
+        let mut each = node;
+        while !each.is_null() {
+            (*each.cast::<Waiter>()).signaled.store(1, Relaxed);
+            each = (*each).next;
         }
         release(&c.gate);
         while !node.is_null() {
             let next = (*node).next;
-            let ready = (*node).ready.as_ptr().addr();
-            (*node).ready.store(1, Release);
+            let waiter = node.cast::<Waiter>();
+            let ready = (*waiter).ready.as_ptr().addr();
+            (*waiter).ready.store(1, Release);
             // Only the address: the node may be gone.
             wake_at(ready, 1, false);
             node = next;
@@ -807,14 +770,26 @@ pub unsafe extern "C" fn __pthread_cond_timedwait(
 }
 fn private_cond_wait(c: &Cond, m: &Mutex, ts: *const Timespec) -> i32 {
     let mut w = Waiter {
+        links: Links {
+            prev: ptr::null_mut(),
+            next: ptr::null_mut(),
+        },
         ready: AtomicU32::new(0),
         signaled: AtomicU32::new(0),
-        prev: ptr::null_mut(),
-        next: ptr::null_mut(),
     };
-    let node = &raw mut w;
+    let node = (&raw mut w).cast::<Links>();
+    let (head, tail) = (c.head.get(), c.tail.get());
     queue_lock(&c.gate);
-    unsafe { enqueue(c, node) };
+    // SAFETY: the gate is held, and only this thread has the new node.
+    unsafe {
+        enqueue(
+            head,
+            tail,
+            node,
+            Tracked::assume_new(),
+            Tracked::assume_new(),
+        )
+    };
     release(&c.gate);
     let e = mutex_unlock(m);
     let mut r = e;
@@ -831,7 +806,8 @@ fn private_cond_wait(c: &Cond, m: &Mutex, ts: *const Timespec) -> i32 {
         queue_lock(&c.gate);
         remove = remove_unsignaled(w.signaled.load(Relaxed));
         if remove {
-            unsafe { unlink(c, node) };
+            // SAFETY: the gate is held, and nobody took the node out.
+            unsafe { unlink(head, tail, node, Tracked::assume_new(), Ghost::assume_new()) };
         }
         release(&c.gate);
         while !remove && w.ready.load(Acquire) == 0 {
@@ -853,6 +829,7 @@ mod c11;
 #[cfg(verus_keep_ghost)]
 mod mutex_steps;
 mod normal;
+mod queue;
 mod robust;
 
 mod pi;

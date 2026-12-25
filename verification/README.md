@@ -96,7 +96,8 @@ state for which the invariant does not hold.
 | `sem` | tokens are neither made nor lost; a wait that returns 0 took one; a sleeping thread beside a token always has a wakeup or a woken thread on its way | that the count of waiters is exact (it only selects how many to wake) |
 | `velc-lock`, the lock inside 13 units | at most one owner; a sleeping thread always has an owner or a wakeup that acts for it | what the lock protects |
 | `stdio`, the lock of a `FILE` | the same | the depth of a recursive lock |
-| `wait`, normal mutexes and the gate of a condition | the same, with the two words of a mutex | robust and priority-inheriting mutexes; the queue of a condition |
+| `wait`, normal mutexes and the gate of a condition | the same, with the two words of a mutex | robust and priority-inheriting mutexes; that a thread touches the queue only while it has the gate |
+| `wait`, the queue of a condition | with the ownership of every node: for any number of waiters, arrival, withdrawal from any place, and one or all wakeups keep both ends, both links and the order | the same |
 | `thread_sync_extra`, the gate of a barrier and `pthread_once` | the same; one thread at a time runs the function of `pthread_once` | the rounds of a barrier; that the function never runs again after it returned |
 | `sync`, reader-writer locks | a writer is alone; who removes the mark wakes everybody | fairness: a writer may wait for ever, as with musl |
 
@@ -120,7 +121,7 @@ last one wrote, which the proofs do not say. It runs the shipped functions with
 [loom](https://github.com/tokio-rs/loom), which tries every order of the steps
 and every value that the C11 memory model lets a load return: completely for
 most tests with two threads, and with a bound on the preemptions otherwise. The
-queue of a condition and the rounds of a barrier are only searched, not proved. This is a search with
+rounds of a barrier are only searched, not proved. This is a search with
 bounds, not a proof. It finds no failure of a mutex with weaker orders than
 those shipped either, so it does not show that they are needed.
 
@@ -143,9 +144,9 @@ with `cfg(kani)` alone; the shipped objects do not change.
 | `mb`, one character of `mbrtowc`, `wcrtomb`, `mbrtoc16` and `c16rtomb` | all bytes, lengths, characters, both locales, and every state that musl can leave; this is the whole domain | the algorithms of musl 1.2.6, with the state and `errno` |
 | `avl`, the rotation of `tsearch` and `tdelete` | subtrees of any height up to 90, so not bounded by the size of the tree | the order of the keys, balance, heights and the reported change |
 | `avl`, insertion and deletion | any key in any tree of up to two levels, with an allocator that may fail | a set of keys and the same rules for the tree |
+| `wait`, the queue of a condition | sequences of 6 arrivals and departures of 3 threads; Verus proves it for any number | a list of numbers |
 | `search` | 4 calls of `insque` and `remque` on 3 items; tables of up to 4 elements for `lsearch`; two keys of up to one byte, and seven fixed keys that make the hash table grow, with an allocator that may fail | lists, and the data stored with each key |
 | `alloc`, a class of the small pools | sequences of 4 calls of allocate and free on a slab of 2 slots, with a kernel that may have no memory, with and without the return of an idle slab | the contents that the caller wrote, the header, and the distance of live blocks |
-| `wait`, the queue of a condition | sequences of 6 arrivals and departures of 3 threads | a list of numbers |
 
 With `--long` also sums and differences of finite operands are checked, in
 three ranges of the difference of their exponents; each takes up to half an
