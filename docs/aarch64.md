@@ -54,6 +54,7 @@ apart from a match.
 | `fmtfp` | printed floating-point numbers, with flags and errors |
 | `strtonum` | integers and floating-point numbers read from text, with end pointers, flags and errors |
 | `math`, `quad` | results and exception flags in every rounding mode |
+| `every` | functions of one `float`, one wide character or four bytes of text on all 2^32 arguments; hours of processor time, so not part of `check.sh` |
 | `upstream` | libc-test `18e28496adee3d84fefdda6efcb9c5b8996a2398`, unmodified |
 | `project` | the programs under `tests/`, in three link modes |
 | `apps` | the test suites of Lua, GNU Make, SQLite and BusyBox |

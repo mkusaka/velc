@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Compare every function with one float argument with musl on all 2^32 floats.
+"""Compare functions with one 32-bit argument with musl on all 2^32 arguments.
 
-usage: every.py --musl PREFIX --velc SDK --out FILE [--jobs N] [--mode MODE] [FUNCTION ...]
+usage: every.py --musl PREFIX --velc SDK --out FILE [--jobs N] [--mode MODE] [--group GROUP] [FUNCTION ...]
+
+Groups: "float", the functions of one float; "character", wide characters and
+strings of four bytes; "text", a float printed and read.
 
 `every.c` gives a digest of the results and of the exceptions for each block of
 2^20 arguments, in one rounding mode. The argument is the whole input, so equal
 digests leave no other case for that rounding mode, except by a collision of a
 64-bit digest. A block that differs is run again to count its arguments.
-All functions need 77 minutes of processor time for each mode, so no other
-suite runs this.
+The floats need 77 minutes of processor time for each mode, so no other suite
+runs this.
 """
 import argparse
 import concurrent.futures as futures
@@ -38,6 +41,7 @@ def main():
     cli.add_argument("--out", required=True, type=pathlib.Path)
     cli.add_argument("--jobs", type=int, default=4)
     cli.add_argument("--mode", choices=MODES, default=MODES[0])
+    cli.add_argument("--group", choices=("float", "character", "text"), default="float")
     cli.add_argument("functions", nargs="*")
     args = cli.parse_args()
     with tempfile.TemporaryDirectory() as work:
@@ -52,7 +56,7 @@ def main():
             output("ld", "-static", "-o", program, prefix / "lib/crt1.o", test, "--start-group", prefix / "lib/libc.a",
                    gcc, "--end-group")
             programs.append(program)
-        names = args.functions or output(programs[0]).split()
+        names = args.functions or output(programs[0], args.group).split()
         step, mode = (1 << 32) // PARTS, MODES.index(args.mode)
 
         def part(job):
