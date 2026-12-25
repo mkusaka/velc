@@ -9,7 +9,8 @@ v=[b' 192.0.2.1 leading',b'192.0.2.2\vvertical',b'192.0.2.3 alpha\vother',b'192.
 Path(sys.argv[1]).write_bytes(b''.join(x+b'\n'+f'192.0.2.{i} fallback-{i}\n'.encode() for i,x in enumerate(v,1)))
 PY
 cc -nostdinc -isystem abi/musl/include -O2 -fno-builtin -fno-pie -Wall -Wextra -Werror -c tests/netdb/reverse-local.c -o "$W/check.o"
-wrap=(--wrap=open --wrap=__fopen_rb_ca --wrap=malloc --wrap=calloc)
+# velc opens its tables with a private entry, so that goes to the fixture too.
+wrap=(--wrap=open --wrap=__velc_open_plain --defsym=__wrap___velc_open_plain=__wrap_open --wrap=__fopen_rb_ca --wrap=malloc --wrap=calloc)
 ld -static -z noexecstack "${wrap[@]}" -u __fopen_rb_ca -o "$W/ref" "$M/crt1.o" "$W/check.o" "$M/libc.a"
 ld -static -z noexecstack "${wrap[@]}" -o "$W/velc" "$C/crt1.o" "$W/check.o" "$C/libvelc.a"
 for t in ref velc;do env -i LC_ALL=C timeout 10 "$W/$t" "$W/hosts" >"$W/$t.out";done

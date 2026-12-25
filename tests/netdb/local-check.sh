@@ -9,7 +9,8 @@ trap 'rm -rf "$tmp"' EXIT
 printf '%s\n' '192.0.2.34 first-local first-alias # fixture' '2001:db8::34 v6-local # fixture' > "$tmp/hosts"
 for i in $(seq 1 48); do printf '198.51.100.%s many-local # fixture\n' "$i"; done >>"$tmp/hosts"
 printf 'velc-srv 401/tcp stream-alias # fixture\nvelc-srv 402/udp other-alias # fixture' > "$tmp/services"
-wraps=(--wrap=open --wrap=__fopen_rb_ca --wrap=malloc --wrap=calloc)
+# velc opens its tables with a private entry, so that goes to the fixture too.
+wraps=(--wrap=open --wrap=__velc_open_plain --defsym=__wrap___velc_open_plain=__wrap_open --wrap=__fopen_rb_ca --wrap=malloc --wrap=calloc)
 wg=(); for w in "${wraps[@]}";do wg+=("-Wl,$w"); done
 "$cc" -O2 -fno-builtin -fno-pie -Wall -Wextra -Werror -c local-test.c -o "$tmp/test.o"
 "$cc" -static -no-pie -Wl,-u,__fopen_rb_ca "${wg[@]}" -o "$tmp/musl" "$tmp/test.o"

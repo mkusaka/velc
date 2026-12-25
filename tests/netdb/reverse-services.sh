@@ -24,7 +24,8 @@ p.write_bytes(b'out-of-range 65536/udp\n'+b''.join(
 PY
 chmod 0444 "$W/services"
 cc -nostdinc -isystem abi/musl/include -O2 -fno-builtin -fno-pie -Wall -Wextra -Werror -c tests/netdb/reverse-services.c -o "$W/check.o"
-wrap=(--wrap=open --wrap=__fopen_rb_ca --wrap=malloc --wrap=calloc)
+# velc opens its tables with a private entry, so that goes to the fixture too.
+wrap=(--wrap=open --wrap=__velc_open_plain --defsym=__wrap___velc_open_plain=__wrap_open --wrap=__fopen_rb_ca --wrap=malloc --wrap=calloc)
 ld -static -z noexecstack "${wrap[@]}" -u __fopen_rb_ca -o "$W/ref" "$M/crt1.o" "$W/check.o" "$M/libc.a"
 ld -static -z noexecstack "${wrap[@]}" -o "$W/next" "$C/crt1.o" "$W/check.o" "$C/libvelc.a"
 targets=(ref next)

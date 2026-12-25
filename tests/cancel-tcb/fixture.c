@@ -81,6 +81,8 @@ int main(void){
     }
     must(atomic_load(signal_lock())==1,80);
     atomic_store(signal_lock(),0);
+    /* `waitpid` acts on a pending request, so take the synthetic one back. */
+    atomic_store(&state()->pending,0);
     int status=0;
     must(waitpid(kid,&status,0)==kid&&WIFEXITED(status)&&WEXITSTATUS(status)==0,86);
     static const char ok[]="private cancellation TCB state: initial, clone, fork, exit and TSD\n";

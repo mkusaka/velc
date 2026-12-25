@@ -52,8 +52,10 @@ ELF_ONLY_FUNCTIONS.add("__lgammal_r")  # Strong ELF alias; the public header dec
 ELF_ONLY_FUNCTIONS.add("__fmodeflags")
 ELF_ONLY_FUNCTIONS |= {"__month_to_secs", "__year_to_secs"}  # Archive ABI only; deliberately no installed declarations.
 ELF_ONLY_FUNCTIONS |= {"__mo_lookup", "__gettextdomain"}  # Separate reference archive implementation members.
-# Native Linux capability query, without a prototype in either pinned SDK.
-ELF_ONLY_FUNCTIONS.add("capget")
+# Native Linux calls without a prototype in either pinned SDK.
+ELF_ONLY_FUNCTIONS |= {"capget", "capset", "delete_module", "init_module", "pivot_root"}
+# Declared only before C11, and these checks compile as C11.
+ELF_ONLY_FUNCTIONS.add("gets")
 # Private static ABI entry points have no public declaration and are not
 # dynamic exports. arch_prctl is different: it is a real dynamic ABI name,
 # but the pinned installed SDK exposes only its syscall-number macros.

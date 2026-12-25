@@ -8,7 +8,8 @@ opts=(-O2 -fPIE -Wall -Wextra -Werror -c tests/service/smoke.c)
 "$m" "${opts[@]}" -o "$d/app.o"
 "$m" "${opts[@]}" -D PATH_FREE -o "$d/no-path.o"
 "$m" -static -no-pie -Wl,-u,__fopen_rb_ca,--wrap=open,--wrap=__fopen_rb_ca "$d/app.o" -o "$d/musl"
-ld -static -z noexecstack --wrap=open --wrap=__fopen_rb_ca -Map "$d/map" "$r/crt1.o" "$d/app.o" "$r/libvelc.a" -o "$d/velc"
+# velc opens its tables with a private entry, so that goes to the fixture too.
+ld -static -z noexecstack --wrap=open --wrap=__velc_open_plain --defsym=__wrap___velc_open_plain=__wrap_open --wrap=__fopen_rb_ca -Map "$d/map" "$r/crt1.o" "$d/app.o" "$r/libvelc.a" -o "$d/velc"
 grep -Fq 'libvelc.a(netdb.o)' "$d/map";[[ -z $(nm -u "$d/velc") ]]
 ! readelf -ldW "$d/velc"|grep -Eq 'NEEDED|INTERP'
 ! readelf -ldW "$r/libc.so"|grep -Eq 'NEEDED|INTERP'
