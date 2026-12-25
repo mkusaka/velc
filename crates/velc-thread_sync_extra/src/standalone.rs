@@ -8,7 +8,11 @@ use core::{
     mem::{MaybeUninit, align_of, offset_of, size_of},
     sync::atomic::{AtomicU32, Ordering::*},
 };
-use vstd::prelude::*;
+use vstd::{invariant::open_atomic_invariant, prelude::*};
+
+#[path = "../../velc-lock/src/proof.rs"]
+mod proof;
+use proof::{word::unsigned, *};
 
 #[repr(C, align(8))]
 pub struct Barrier {
@@ -241,23 +245,100 @@ pub unsafe extern "C" fn pthread_spin_unlock(p: *mut AtomicU32) -> i32 {
     0
 }
 
-fn gate_lock(a: &AtomicU32, op: usize) {
+verus! {
+/// Sleeps while the word is 2, as one `sleep_step`. Afterwards a `wake_step`
+/// may have woken the thread.
+#[verifier::external_body]
+#[inline(always)]
+fn park(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
+    requires of_unsigned(a, inv, plain()), may_owe(share, inv),
+    ensures may_owe(r@, inv),
+{
+    futex(a, op, 2);
+    Tracked::assume_new()
+}
+
+/// Wakes one thread, as a `wake_step`.
+#[verifier::external_body]
+#[inline(always)]
+fn unpark(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
+    requires of_unsigned(a, inv, plain()), has(share, inv, owing()),
+    ensures has(r@, inv, nothing()),
+{
+    futex(a, op, 1);
+    Tracked::assume_new()
+}
+
+/// Returns as the owner of the gate of a barrier.
+#[inline(always)]
+#[verifier::exec_allows_no_decreases_clause]
+fn enter(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Shared>) -> (r: Tracked<Share>)
+    requires of_unsigned(a, inv, plain()),
+    ensures has(r@, inv, owner()),
+{
     let mut resumed = false;
-    loop {
-        if a.compare_exchange(0, gate_handoff(resumed), Acquire, Relaxed)
-            .is_ok()
-        {
-            return;
+    let tracked mut share = no_share(inv.constant().book);
+    loop
+        invariant of_unsigned(a, inv, plain()), may_owe(share, inv), !resumed ==> has(share, inv, nothing()),
+    {
+        let want = gate_handoff(resumed);
+        let got;
+        open_atomic_invariant!(inv => c => {
+            let ghost before = c;
+            got = unsigned::exchange(a, 0, want, Acquire, Tracked(&mut c.word));
+            proof {
+                if got is Ok {
+                    share = if resumed { on_claim(&mut c, share, inv.constant(), before) }
+                        else { on_take(&mut c, share, inv.constant(), before) };
+                }
+            }
+        });
+        if got.is_ok() {
+            return Tracked(share);
         }
         resumed = true;
-        let _ = a.compare_exchange(1, 2, Relaxed, Relaxed);
-        futex(a, op, 2);
+        open_atomic_invariant!(inv => c => {
+            let ghost before = c;
+            let _set = unsigned::exchange(a, 1, 2, Relaxed, Tracked(&mut c.word));
+            proof {
+                if _set is Ok {
+                    share = on_claim(&mut c, share, inv.constant(), before);
+                }
+            }
+        });
+        let Tracked(after) = park(a, op, Tracked(inv), Tracked(share));
+        proof { share = after; }
     }
 }
-fn gate_unlock(a: &AtomicU32, op: usize) {
-    if gate_waiting(a.swap(0, Release)) {
-        futex(a, barrier_wake(op), 1);
-    }
+
+/// The owner of the gate leaves.
+#[inline(always)]
+fn give_back(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>)
+    -> (r: Tracked<Share>)
+    requires of_unsigned(a, inv, plain()), has(share, inv, owner()), op == 0 || op == 128,
+    ensures has(r@, inv, nothing()),
+{
+    let tracked mut share = share;
+    let old;
+    open_atomic_invariant!(inv => c => {
+        let ghost before = c;
+        old = unsigned::swap(a, 0, Release, Tracked(&mut c.word));
+        proof { share = on_release(&mut c, share, inv.constant(), before); }
+    });
+    if gate_waiting(old) { unpark(a, barrier_wake(op), Tracked(inv), Tracked(share)) } else { Tracked(share) }
+}
+
+fn gate_lock(a: &AtomicU32, op: usize) {
+    enter(a, op, live_plain(a));
+}
+
+fn gate_unlock(a: &AtomicU32, op: usize)
+    requires op == 0 || op == 128,
+{
+    let Tracked(inv) = live_plain(a);
+    let share = owned_by_caller(Tracked(inv));
+    give_back(a, op, Tracked(inv), share);
+}
 }
 
 #[unsafe(no_mangle)]

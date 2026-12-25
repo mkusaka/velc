@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""Approve only the recorded static slices, toolchain and proof boundaries."""
+"""Approve only the recorded static slices, toolchain and proof boundaries.
+
+usage: static.py UNIT REPORT        an x86-64 report, and the source of the unit
+       static.py --source UNIT...   only what the sources trust, for any target
+"""
 import json
 from pathlib import Path
 import re
 import sys
-prefix, file = sys.argv[1:]
-report = json.loads(Path(file).read_text())
-s = report["verification-results"]
-if report["verus"]["commit"] != "c2ee7483d80a0141c54b29955b53c1b4f8774bf6":
-    raise SystemExit("unknown verifier version")
 units = {
     "cancel": (3, {"": "bypass interrupted terminates"}),
     "cryptmd5": (2, {"legacy": "padding_position encoded_positions"}),
@@ -20,29 +19,29 @@ units = {
     "subopt": (6, {"":"first cursor prefix match_key"}),
     "inotify": (7, {"": "number word mask_bits err retry result"}),
     "memadvice": (8, {"": "number signed_word advise_kernel lock_route native_error policy remap_words"}),
-    "mntent": (15, {"": "space stop token fields octal oct_step escaped advance option_delim prefix locate"}),
+    "mntent": (39, {"": "space stop token fields octal oct_step escaped advance option_delim prefix locate"}),
     "filexfer": (15, {"": "number off_word fd_word copy_args send_args adv_args alloc_args read_args sync_args splice_args tee_args vmsplice_args native_error policy"}),
     "mo": (6, {"":"extent table_room index_offset search_mid step_search pin_room"}),
-    "textdomain": (2, {"":"choose_domain domain_count"}),
+    "textdomain": (26, {"":"choose_domain domain_count"}),
     "pleval": (19, {"": "span_at",
         "value": "binary decimal_step finish_literal",
         "grammar": "skip take decimal precedence operator primary bin select expr evaluate"}),
-    "cat": (18, {"": "secure_policy room path_room header_size word records bound find nul entry", "gettext": "delivery_category singular index_ok choose binary fallback_name"}),
+    "cat": (42, {"": "secure_policy room path_room header_size word records bound find nul entry", "gettext": "delivery_category singular index_ok choose binary fallback_name"}),
     "confquery": (5, {"": "path_value conf_kind conf_budget page_size table_limit"}),
     "postimer": (4, {"": "notification native_handle native_error status_policy"}),
     "cpuclock": (6, {"": "cpu_ticks seconds_difference cpu_id raw_error cpu_error millis"}),
     "ftw": (12, {"": "options route classify_error identity inspect_child child_budget in_mount layout next_level terminal_error visit_after"}),
     "xattr": (5, {"": "number int_word errno_word"}),
     "glob": (16, {"": "layout fits storage fm keep advance suffix descend pushed mark_name slot wordfree_end wordfree_step wordfree_reset wordfree_range"}),
-    "namedsem": (15, {"": "error flags mode_for initial span retry_publish retry_existing paired released shm_flags shm_result"}),
+    "namedsem": (39, {"": "error flags mode_for initial span retry_publish retry_existing paired released shm_flags shm_result"}),
     "iconv": (31, {"": "scalar utf8_start continuation second decode_utf8 encode_u8 first_byte word16 pair split_pair budget substituted ucs_scalar page_slot bom16 bom32"}),
-    "random": (19, {"": "degree pack unpack seed_origin advance64 upper_word first_odd seed_image saved_header lcg31 ring_update payload_at"}),
+    "random": (43, {"": "degree pack unpack seed_origin advance64 upper_word first_odd seed_image saved_header lcg31 ring_update payload_at"}),
     "ipc": (12, {"": "error sem_uses_arg sem_count shm_size message_type key_bits"}),
     "avl": (6, {"": "side depth balanced node_height local_rotation rotate_plan"}),
     "search": (14, {"": "index threshold checked_span slots hash_step probe_step queue_plan action_insert"}),
     "fsstat": (5, {"": "convert error legacy_flags modern_path legacy_kernel"}),
     # Without the two calling-convention proofs that only AArch64 includes.
-    "sysadmin": (6, {"": "micro_to_nano number peeks"}),
+    "sysadmin": (30, {"": "micro_to_nano number peeks"}),
     "setxid": (9, {"": "after_issue digit final_word first_step grow"}),
     "clone": (4, {"": "plan shares_memory"}),
     "tmpname": (6, {"": "joined letter"}),
@@ -112,18 +111,18 @@ units = {
     "procfd": (14, {"": "error priority path_result same width ascii_at proc_path"}),
     "rng": (16, {"": "initial advance advance_r output output_r pack48 unpack48 advance48 positive48 signed48 seed_words48 ieee48"}),
     "identity": (5, {"": "number outcome read_number capability_number"}),
-    "thread_meta": (33, {"nice": "need_base plan_priority denied", "": "error aligned_top stack_step name_admission trace_end tail_count affinity_tail affinity_errno_word detach_state decimal_window sched_number sched_word set_affinity_plan schedule_request schedule_query count_byte count_step cpu_count thread_cpu_clock"}),
+    "thread_meta": (57, {"nice": "need_base plan_priority denied", "": "error aligned_top stack_step name_admission trace_end tail_count affinity_tail affinity_errno_word detach_state decimal_window sched_number sched_word set_affinity_plan schedule_request schedule_query count_byte count_step cpu_count thread_cpu_clock"}),
     "spawn": (17, {"": "flags_valid wants valid_fd allocation err preserve_pipe dup_kind inherit_flags set_has mask_value read_result"}),
-    "thread": (44, {"cancel_lease":"issue eligible find retire_slot can_lock", "cancel_state": "start_fields exit_fields", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route pop_plan cleanup_route"}),
-    "tsd": (10, {"": "find_free bump usable current key_index slot_offset keep_round"}),
-    "wait": (48, {"": "passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind condition_kind lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action", "robust": "decision claim release_word consistency consistent_word object_from_node boundary_offset", "c11": "flavor"}),
-    "thread_sync_extra": (14, {"": "once_state once_restore registered next_phase last_leaver barrier_limit barrier_route barrier_wake"}),
+    "thread": (68, {"cancel_lease":"issue eligible find retire_slot can_lock", "cancel_state": "start_fields exit_fields", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route pop_plan cleanup_route"}),
+    "tsd": (34, {"": "find_free bump usable current key_index slot_offset keep_round"}),
+    "wait": (78, {"normal": "attempt wait_for give_back attempt_once", "mutex_steps": "step_is_sound", "": "enter give_back passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind condition_kind lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action", "robust": "decision claim release_word consistency consistent_word object_from_node boundary_offset", "c11": "flavor"}),
+    "thread_sync_extra": (32, {"": "enter give_back once_state once_restore registered next_phase last_leaver barrier_limit barrier_route barrier_wake"}),
     "sem": (47, {"": "initial count take publish wait_op deadline_error retry try_take try_once post wait_for_token leave read marked",
-        "steps": "step_is_sound", "shared": "settle on_take on_miss on_post on_mark kernel_steps_are_sound"}),
-    "process": (8, {"": "error pid_arg fork_result","atfork": "register_count expected step selector inverse_positions"}),
+        "steps": "step_is_sound", "ledger": "settle", "shared": "on_take on_miss on_post on_mark kernel_steps_are_sound"}),
+    "process": (32, {"": "error pid_arg fork_result","atfork": "register_count expected step selector inverse_positions"}),
     "msg": (4, {"": "step cap_batch raw_error"}),
     "scan": (40, {"scanner": "gp_step space decode accum Sum::new Sum::push Sum::signed listed modifier radix fail observed width_digit admits decode_outcome alloc_initial alloc_extend alloc_extent", "scanner::text": "Set::contains Set::full Set::put Set::drop_blanks Set::name Set::all Set::parse", "scanner::real": "keep_digit exponent_step scale scale_text"}),
-    "mb": (42, {"multibyte::uchar": "pending_low split16 save_high join_low", "multibyte::locale_ext": "handle_kind may_release source masked route key kind info_slot", "multibyte::locale_map": "name_ok builtin part_length path_fits joined_next", "multibyte": "start continuation push scalar utf_width unit ascii_back feed utf_bytes tag length_tag pack unpack initial mode_width category_valid"}),
+    "mb": (66, {"multibyte::uchar": "pending_low split16 save_high join_low", "multibyte::locale_ext": "handle_kind may_release source masked route key kind info_slot", "multibyte::locale_map": "name_ok builtin part_length path_fits joined_next", "multibyte": "start continuation push scalar utf_width unit ascii_back feed utf_bytes tag length_tag pack unpack initial mode_width category_valid"}),
     "sigwait": (4, {"": "errno_code retry wait_result copy_signo"}),
     "execpath": (12, {"variadic":"lane plan assemble", "": "linux_errno legacy file_name_length prefix_budget candidate step last_errno"}),
     "pattr": (60, {"": "stack_ok guard_ok field_ok clock_ok scope_result pack table_bytes table_offset default_stack modular_add modular_sub kernel_error normal_default default_parts default_word merge_defaults init_thread init_word initialized_image read_int_attr set_int_attr set_guard set_stack encode_word word_admit update_word decode_mutex_type decode_mutex_robust decode_mutex_protocol decode_mutex_shared decode_cond_clock decode_cond_shared decode_barrier_shared"}),
@@ -140,7 +139,7 @@ units = {
     }),
     "temp": (34, {"entropy": "gather", "checks": ("raw_errno allow_entropy window entropy_step template_span placeholders "
                               "letter name_letters replace open_flags retry")}),
-    "timezone": (58, {"tzif": ("capacity read_be r_guard byte block layout time_at event_kind kind "
+    "timezone": (82, {"tzif": ("capacity read_be r_guard byte block layout time_at event_kind kind "
                                   "validate_events upper_bound historical_wall_band"), "": ("wall_to_utc peek digit low32 next_digit number skip off alpha designation parse_rule parse rule_text "
                           "floor_pair month_start leap month_length compat_weekday target_month_day "
                           "rule_local selected year_of transition_year same_tz add_offset")}),
@@ -177,14 +176,14 @@ units = {
         "checks": ("raw_errno clamp_dent_size dup_route dup_legacy_flags mode_is_dir mode_is_link "
                    "fifo_mode fetch little_u16 record cursor_plan"),
     }),
-    "alloc": (46, {
+    "alloc": (70, {
         "usable": "lookup read_live",
         "resize_tx": "null test_null grown_extent execute reallocate_live",
         "plan": "mapping_len padding place requested_alignment",
         "pool_logic": "route range slot_of product resize_size bank_count bank_index trim_bank fork_coordinate stripe_lane hint_bank hint_word stripe_trim recycle_slot recycle_publish recycle_idle_extent SlotStack::reset_idle SlotStack::take SlotStack::put SlotStack::take_offset SlotStack::put_address",
     }),
-    "sync": (21, {
-        "state": "count attempt leave announce announcement_preserves_conflict choose sharing command deadline waited fresh_attribute configure shared_value pthread_rwlockattr_destroy pthread_rwlock_destroy",
+    "sync": (41, {
+        "": "enter leave", "state": "count attempt leave announce announcement_preserves_conflict choose sharing command deadline waited fresh_attribute configure shared_value pthread_rwlockattr_destroy pthread_rwlock_destroy",
     }),
     "getopt": (17, {
         "": ("required error_code next_index rotated_index mode selected reset_state short_position "
@@ -199,7 +198,7 @@ units = {
     "signal": (27, {
         "": "supported_sig errno kernel_flags min_alt_stack userspace_flags stack_error mask_for_abort legacy_bit restart_edit mask_operation pause_word previous_hold",
     }),
-    "stdio": (302, {
+    "stdio": (323, {
         "fragments": "leading_group next_group zero_groups aligned_rest",
         "fmtmsg": "boundary word token merge parse route select severity_index failed status",
         "stdio::wide_scan": "width_digit set_contains disposition count_lane text_extent text_growth text_room text_low",
@@ -211,7 +210,7 @@ units = {
         "streams::cookie": "received",
         "streams::memstream": "position available storage",
         "streams::popen": "endpoints previous_close retry_wait reset_mask",
-        "stream_lock": "take_depth remaining_depth owner_id mark_waiter wake_needed",
+        "stream_lock": "attempt contend give_back take_depth remaining_depth owner_id mark_waiter wake_needed",
         "float_fmt": "round_up fp_slot round_hex hex_shift masked_flags signaling64 stack_alignment80 hex_discard80 rounded80 exponent80",
         "compat_cvt": "significant fixed_precision general_precision zero_start is_digit finite digit_pos parse leading",
         "float80_decimal": "seed_split seed_limb shifted_limb binary_split halved_limb kept_limbs round_place residue decimal_carry limb_text decimal_shift64 decimal_shift decimal_cut has_seed_tail decimal_notation",
@@ -236,11 +235,25 @@ units = {
         "": "report a64_digit a64_glyph a64_split a64_join a64_used a64_encode convert simple strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
     }),
 }
-# Ghost state may only appear from nothing where a trusted body says so.
-conjured = {("sem", "standalone"): 3}
+# A permission may only appear from nothing where a trusted body says so.
+conjured = {
+    ("sem", "standalone"): 3, ("lock", "lib"): 2, ("lock", "proof"): 5, ("wait", "standalone"): 2,
+    ("wait", "normal"): 4, ("sync", "standalone"): 1, ("thread_sync_extra", "standalone"): 2,
+    ("stdio", "stream_lock"): 2, ("alloc", "resize_tx"): 4, ("env", "decisions"): 2,
+}
 trust = {
     # The C caller's promise, one address, and what the kernel does.
     ("sem", "standalone"): {"live", "word", "park", "wake", "malformed", "pause"},
+    # The same for the locks. `Permission` is the right to change one word.
+    ("lock", "word"): {"exchange", "exchange_weak", "swap", "glance", "Permission"},
+    ("lock", "proof"): {"live_signed", "live_unsigned", "live_crowd", "owned_by_caller", "part_of_caller"},
+    ("lock", "lib"): {"park", "unpark", "pause"},
+    ("stdio", "stream_lock"): {"park", "unpark"},
+    ("thread_sync_extra", "standalone"): {"park", "unpark"},
+    ("sync", "standalone"): {"park", "unpark", "address", "expired", "count_waiter", "pause"},
+    ("wait", "standalone"): {"park", "unpark"},
+    ("wait", "normal"): {"live", "owned_by_caller", "add_one", "subtract_one", "read_count", "park", "unpark",
+                         "address", "relax"},
     ("alloc", "usable"): {"assume_owned", "read_nominal"},
     ("loader","mapping"): {"replace","zero_tail"},
     ("loader","layout"): {"ehdr","phdr","dynamic","rela","number","octet","address"},
@@ -263,44 +276,69 @@ trust = {
     ("wintparse", "standalone"): {"associate", "read", "associate_projected", "store_end", "store_errno"},
     ("intparse", "standalone"): {"associate", "store_end", "store_errno"},
 }
-threshold, modules = units[prefix]
-required = {"::".join(filter(None, ("velc_" + prefix, module, f)))
-            for module, names in modules.items() for f in names.split()}
-missing = required - set(report["func-details"])
-if (not s["is-verifying-entire-crate"] or not s["success"] or
-    s["encountered-error"] or s["encountered-vir-error"] or s["errors"] or
-    s["verified"] < threshold or missing):
-    raise SystemExit(f"{prefix} verification incomplete: {s}, missing: {sorted(missing)}")
-src = Path(__file__).resolve().parents[1] / "crates" / f"velc-{prefix}" / "src"
-for path in sorted(src.glob("*.rs")):
-    source = re.sub(r"//[^\n]*", "", path.read_text())
-    if re.search(r"\b(?:assume|admit|assume_specification|axiom)\s*[(<\[]", source):
-        raise SystemExit(f"unexpected proof assumption: {path}")
-    names = re.findall(r"#\[verifier::external_body\]\s*(?:#\[[^\]]+\]\s*)*(?:pub(?:\(super\))?\s+)?(?:unsafe\s+)?fn\s+(\w+)", source)
-    if (len(names) != source.count("verifier::external_body") or
-            set(names) != trust.get((prefix, path.stem), set())):
-        raise SystemExit(f"review trust boundary {path}: {names}")
-    if source.count("assume_new") != conjured.get((prefix, path.stem), 0):
-        raise SystemExit(f"review ghost state from nothing: {path}")
-    marker = "verifier::assume_unsupported_attributes"
-    if marker in source:
-        # Exact syntax/profile constraints are also checked by boundary.py.
-        funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[[^\]]+\]\s*pub (?:unsafe )?extern "C" fn (\w+)', source)
-        if prefix in ("intparse", "wintparse", "pattr", "sync", "wait"):
-            pairs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*pub (?:unsafe )?extern "C" fn (\w+)', source)
-            if any(label != name for label, name in pairs):
-                raise SystemExit(f"entry section/name mismatch: {path}")
-            funcs = [name for _, name in pairs]
-        exports = {
-            "wintparse": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
-            "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
-            "dup": "strdup strndup",
-            "sigmask": "__libc_current_sigrtmin __libc_current_sigrtmax",
-            "jump": "__sigsetjmp_tail longjmp",
-            "sync": "pthread_rwlockattr_destroy pthread_rwlock_destroy",
-            "pattr": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy",
-            "wait": "mtx_destroy cnd_destroy",
-        }.get(prefix, "").split()
-        if not exports or sorted(funcs) != sorted(exports) or len(funcs) != source.count(marker):
-            raise SystemExit(f"review linker-only attributes in {path}")
-print(f"Verus {prefix}: verified={s['verified']} errors=0")
+
+
+def check_report(prefix, file):
+    report = json.loads(Path(file).read_text())
+    s = report["verification-results"]
+    if report["verus"]["commit"] != "c2ee7483d80a0141c54b29955b53c1b4f8774bf6":
+        raise SystemExit("unknown verifier version")
+    threshold, modules = units[prefix]
+    required = {"::".join(filter(None, ("velc_" + prefix, module, f)))
+                for module, names in modules.items() for f in names.split()}
+    missing = required - set(report["func-details"])
+    if (not s["is-verifying-entire-crate"] or not s["success"] or
+        s["encountered-error"] or s["encountered-vir-error"] or s["errors"] or
+        s["verified"] < threshold or missing):
+        raise SystemExit(f"{prefix} verification incomplete: {s}, missing: {sorted(missing)}")
+    print(f"Verus {prefix}: verified={s['verified']} errors=0")
+
+
+def check_source(prefix):
+    crates = Path(__file__).resolve().parents[1] / "crates"
+    src = crates / f"velc-{prefix}" / "src"
+    files = [(prefix, path) for path in sorted(src.glob("*.rs"))]
+    # The lock is no unit of its own: its users include it.
+    if any("velc-lock/src" in path.read_text() for _, path in files):
+        files += [("lock", path) for path in sorted((crates / "velc-lock/src").glob("*.rs"))]
+    for owner, path in files:
+        source = re.sub(r"//[^\n]*", "", path.read_text())
+        if re.search(r"\b(?:assume|admit|assume_specification|axiom)\s*[(<\[]", source):
+            raise SystemExit(f"unexpected proof assumption: {path}")
+        names = re.findall(r"#\[verifier::external_body\]\s*(?:#\[[^\]]+\]\s*)*(?:pub(?:\(super\))?\s+)?(?:unsafe\s+)?(?:fn|tracked struct)\s+(\w+)", source)
+        if (len(names) != source.count("verifier::external_body") or
+                set(names) != trust.get((owner, path.stem), set())):
+            raise SystemExit(f"review trust boundary {path}: {names}")
+        if source.count("Tracked::assume_new") != conjured.get((owner, path.stem), 0):
+            raise SystemExit(f"review ghost state from nothing: {path}")
+        marker = "verifier::assume_unsupported_attributes"
+        if marker in source:
+            # Exact syntax/profile constraints are also checked by boundary.py.
+            funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[[^\]]+\]\s*pub (?:unsafe )?extern "C" fn (\w+)', source)
+            if prefix in ("intparse", "wintparse", "pattr", "sync", "wait"):
+                pairs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*pub (?:unsafe )?extern "C" fn (\w+)', source)
+                if any(label != name for label, name in pairs):
+                    raise SystemExit(f"entry section/name mismatch: {path}")
+                funcs = [name for _, name in pairs]
+            exports = {
+                "wintparse": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
+                "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
+                "dup": "strdup strndup",
+                "sigmask": "__libc_current_sigrtmin __libc_current_sigrtmax",
+                "jump": "__sigsetjmp_tail longjmp",
+                "sync": "pthread_rwlockattr_destroy pthread_rwlock_destroy",
+                "pattr": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy",
+                "wait": "mtx_destroy cnd_destroy",
+            }.get(prefix, "").split()
+            if not exports or sorted(funcs) != sorted(exports) or len(funcs) != source.count(marker):
+                raise SystemExit(f"review linker-only attributes in {path}")
+
+
+if sys.argv[1] == "--source":
+    for name in sys.argv[2:]:
+        check_source(name)
+    print(f"{len(sys.argv) - 2} units trust only what is recorded")
+else:
+    unit, output = sys.argv[1:]
+    check_source(unit)
+    check_report(unit, output)

@@ -12,6 +12,11 @@ use core::arch::global_asm;
 use core::ptr;
 use core::sync::atomic::{AtomicU32, Ordering};
 mod state;
+use vstd::{invariant::open_atomic_invariant, prelude::*};
+
+#[path = "../../velc-lock/src/proof.rs"]
+mod proof;
+use proof::{word::unsigned, *};
 
 #[repr(C, align(8))]
 pub struct RwLock {
@@ -21,11 +26,6 @@ pub struct RwLock {
     reserved: [u32; 11],
 }
 use state::Attribute;
-#[repr(C)]
-pub struct Deadline {
-    sec: i64,
-    nsec: i64,
-}
 const _: () = {
     assert!(size_of::<RwLock>() == 56 && align_of::<RwLock>() == 8);
     assert!(core::mem::offset_of!(RwLock, waiters) == 4);
@@ -96,82 +96,230 @@ fn futex(word: *const AtomicU32, op: usize, arg: u32, until: *const Deadline) ->
     result
 }
 
-#[inline]
-unsafe fn take(ptr: *mut RwLock, writer: bool, blocking: bool, until: *const Deadline) -> i32 {
-    let rw = unsafe { &*ptr };
-    let mut spins = 0u32;
-    loop {
-        let observed = rw.word.load(Ordering::Relaxed);
-        let sleep = match state::choose(observed, writer, blocking) {
-            state::Intent::Acquire(next) => {
-                if rw
-                    .word
-                    .compare_exchange_weak(observed, next, Ordering::Acquire, Ordering::Relaxed)
-                    .is_ok()
-                {
-                    return 0;
-                }
-                continue;
-            }
-            state::Intent::Return(code) => return code,
-            state::Intent::Sleep(marked) => marked,
-        };
-        if spins < 32 && rw.waiters.load(Ordering::Relaxed) == 0 {
-            spins += 1;
-            core::hint::spin_loop();
-            continue;
-        }
-        if !until.is_null() {
-            let t = unsafe { &*until };
-            let err = state::deadline(t.sec, t.nsec);
-            if err != 0 {
-                return err;
-            }
-        }
-        rw.waiters.fetch_add(1, Ordering::Relaxed);
-        let result = if rw
-            .word
-            .compare_exchange(observed, sleep, Ordering::AcqRel, Ordering::Relaxed)
-            .is_ok()
-        {
-            // Release racing before the wait changes the word and makes
-            // FUTEX_WAIT_BITSET return EAGAIN instead of losing the wakeup.
-            state::waited(futex(
-                &rw.word,
-                state::command(rw.shared, false),
-                sleep,
-                until,
-            ))
-        } else {
-            0
-        };
-        rw.waiters.fetch_sub(1, Ordering::Relaxed);
-        if result != 0 {
-            return result;
+verus! {
+#[repr(C)]
+pub struct Deadline {
+    sec: i64,
+    nsec: i64,
+}
+
+/// What a lock word says; see `state.rs`.
+spec fn meaning() -> spec_fn(int) -> Meaning {
+    |v: int| {
+        let n = if v >= 0x8000_0000 { v - 0x8000_0000 } else { v };
+        Meaning {
+            held: if n == 0x7fff_ffff { 0 } else { n as nat },
+            sole: if n == 0x7fff_ffff { 1 } else { 0 },
+            mark: v >= 0x8000_0000,
         }
     }
 }
 
+#[inline(always)]
+fn live(word: &AtomicU32) -> (r: Tracked<&SharedCrowd>)
+    ensures of_crowd(word, r@, meaning()),
+{
+    live_crowd(word, Ghost(meaning()))
+}
+
+/// Sleeps while the word is `value`, as one `crowd_sleep_step`. The result
+/// is 0 for every reason to try again.
+#[verifier::external_body]
+#[inline(always)]
+fn park(a: &AtomicU32, shared: u32, value: u32, until: *const Deadline, Tracked(inv): Tracked<&SharedCrowd>) -> i32
+    requires of_crowd(a, inv, meaning()), meaning()(value as int).mark,
+{
+    state::waited(futex(a, state::command(shared, false), value, until))
+}
+
+/// Wakes all, as a `crowd_wake_step`. The kernel uses the address only: the
+/// lock may be gone already.
+#[verifier::external_body]
+#[inline(always)]
+fn unpark(a: *const AtomicU32, command: usize, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Tracked<Share>)
+    -> (r: Tracked<Share>)
+    requires owns(share, inv, owing_all()),
+    ensures owns(r@, inv, nothing()),
+{
+    let _ = futex(a, command, i32::MAX as u32, ptr::null());
+    Tracked::assume_new()
+}
+
+#[verifier::external_body]
+#[inline(always)]
+fn address(word: &AtomicU32) -> *const AtomicU32 {
+    word
+}
+
+#[verifier::external_body]
+#[inline(always)]
+fn expired(until: *const Deadline) -> i32 {
+    if until.is_null() {
+        return 0;
+    }
+    // SAFETY: the caller gave a readable deadline.
+    let t = unsafe { &*until };
+    state::deadline(t.sec, t.nsec)
+}
+
+/// The number of threads about to sleep. It only ends the spinning early.
+#[verifier::external_body]
+#[inline(always)]
+fn count_waiter(waiters: &AtomicU32, more: bool) {
+    if more {
+        waiters.fetch_add(1, Ordering::Relaxed);
+    } else {
+        waiters.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+#[verifier::external_body]
+#[inline(always)]
+fn pause() {
+    core::hint::spin_loop();
+}
+
+/// Returns 0 with a part of the lock, or an error without one.
+#[inline(always)]
+#[verifier::exec_allows_no_decreases_clause]
+fn enter(word: &AtomicU32, waiters: &AtomicU32, shared: u32, exclusive: bool, blocking: bool, until: *const Deadline,
+    Tracked(inv): Tracked<&SharedCrowd>) -> (r: (i32, Tracked<Share>))
+    requires of_crowd(word, inv, meaning()),
+    ensures owns(r.1@, inv, if r.0 != 0 { nothing() } else if exclusive { writer() } else { reader() }),
+{
+    let mut spins = 0u32;
+    let tracked mut share = no_share(inv.constant().book);
+    let ghost gets = if exclusive { writer() } else { reader() };
+    loop
+        invariant
+            of_crowd(word, inv, meaning()),
+            spins <= 32,
+            owns(share, inv, nothing()),
+            gets == if exclusive { writer() } else { reader() },
+    {
+        let observed = unsigned::glance(word);
+        let sleep = match state::choose(observed, exclusive, blocking) {
+            state::Intent::Acquire(next) => {
+                let got;
+                open_atomic_invariant!(inv => c => {
+                    let ghost before = c;
+                    got = unsigned::exchange_weak(word, observed, next, Ordering::Acquire, Tracked(&mut c.word));
+                    proof {
+                        if got is Ok {
+                            share = on_move(&mut c, share, inv.constant(), before, nothing(), gets);
+                        }
+                    }
+                });
+                if got.is_ok() {
+                    return (0, Tracked(share));
+                }
+                continue;
+            }
+            state::Intent::Return(code) => return (code, Tracked(share)),
+            state::Intent::Sleep(marked) => marked,
+        };
+        if spins < 32 && unsigned::glance(waiters) == 0 {
+            spins += 1;
+            pause();
+            continue;
+        }
+        let late = expired(until);
+        if late != 0 {
+            return (late, Tracked(share));
+        }
+        count_waiter(waiters, true);
+        let set;
+        open_atomic_invariant!(inv => c => {
+            let ghost before = c;
+            set = unsigned::exchange(word, observed, sleep, Ordering::AcqRel, Tracked(&mut c.word));
+            proof {
+                if set is Ok {
+                    share = on_move(&mut c, share, inv.constant(), before, nothing(), nothing());
+                }
+            }
+        });
+        // A release before the wait changes the word, so the kernel does not
+        // let the thread sleep.
+        let result = if set.is_ok() { park(word, shared, sleep, until, Tracked(inv)) } else { 0 };
+        count_waiter(waiters, false);
+        if result != 0 {
+            return (result, Tracked(share));
+        }
+    }
+}
+
+/// Gives back the caller's part. False: the lock is free.
+#[inline(always)]
+#[verifier::exec_allows_no_decreases_clause]
+fn leave(word: &AtomicU32, shared: u32, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Tracked<Share>)
+    -> (r: (bool, Tracked<Share>))
+    requires of_crowd(word, inv, meaning()), owns(share, inv, reader()) || owns(share, inv, writer()),
+    ensures r.0 ==> owns(r.1@, inv, nothing()),
+{
+    let at = address(word);
+    let command = state::command(shared, true);
+    let tracked mut share = share;
+    let ghost had = if owns(share, inv, reader()) { reader() } else { writer() };
+    loop
+        invariant of_crowd(word, inv, meaning()), owns(share, inv, had), had == reader() || had == writer(),
+    {
+        let old = unsigned::glance(word);
+        let Some((next, wake)) = state::leave(old) else {
+            return (false, Tracked(share));
+        };
+        let done;
+        open_atomic_invariant!(inv => c => {
+            let ghost before = c;
+            done = unsigned::exchange_weak(word, old, next, Ordering::Release, Tracked(&mut c.word));
+            proof {
+                if done is Ok {
+                    share = on_move(&mut c, share, inv.constant(), before, had, nothing());
+                }
+            }
+        });
+        if done.is_ok() {
+            if wake {
+                let Tracked(rest) = unpark(at, command, Tracked(inv), Tracked(share));
+                proof { share = rest; }
+            }
+            return (true, Tracked(share));
+        }
+    }
+}
+}
+
+#[inline]
+unsafe fn take(ptr: *mut RwLock, writer: bool, blocking: bool, until: *const Deadline) -> i32 {
+    // SAFETY: the caller's lock.
+    let rw = unsafe { &*ptr };
+    let inv = live(&rw.word);
+    enter(
+        &rw.word,
+        &rw.waiters,
+        rw.shared,
+        writer,
+        blocking,
+        until,
+        inv,
+    )
+    .0
+}
+
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn __pthread_rwlock_unlock(ptr: *mut RwLock) -> i32 {
+    // SAFETY: the caller's lock.
     let rw = unsafe { &*ptr };
-    let word = ptr::addr_of!(rw.word);
-    let cmd = state::command(rw.shared, true);
-    loop {
-        let old = rw.word.load(Ordering::Relaxed);
-        let Some((next, wake)) = state::leave(old) else {
-            return state::INVALID;
-        };
-        if rw
-            .word
-            .compare_exchange_weak(old, next, Ordering::Release, Ordering::Relaxed)
-            .is_ok()
-        {
-            if wake {
-                let _ = futex(word, cmd, i32::MAX as u32, ptr::null());
-            }
-            return 0;
-        }
+    if leave(
+        &rw.word,
+        rw.shared,
+        live(&rw.word),
+        part_of_caller(live(&rw.word)),
+    )
+    .0
+    {
+        0
+    } else {
+        state::INVALID
     }
 }
 

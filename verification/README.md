@@ -94,8 +94,14 @@ state for which the invariant does not hold.
 | unit | proved for every interleaving | not proved |
 |---|---|---|
 | `sem` | tokens are neither made nor lost; a wait that returns 0 took one; a sleeping thread beside a token always has a wakeup or a woken thread on its way | that the count of waiters is exact (it only selects how many to wake) |
+| `velc-lock`, the lock inside 13 units | at most one owner; a sleeping thread always has an owner or a wakeup that acts for it | what the lock protects |
+| `stdio`, the lock of a `FILE` | the same | the depth of a recursive lock |
+| `wait`, normal mutexes and the gate of a condition | the same, with the two words of a mutex | robust and priority-inheriting mutexes; the queue of a condition |
+| `thread_sync_extra`, the gate of a barrier | the same | the rounds of a barrier; `pthread_once` |
+| `sync`, reader-writer locks | a writer is alone; who removes the mark wakes everybody | fairness: a writer may wait for ever, as with musl |
 
-`verification/liveness.py` proves that such a thread does get on, with the
+`verification/liveness.py` proves that such a thread does get on (the
+models `sem`, `lock`, `crowd` and `mutex`), with the
 [verus-tla](https://github.com/anvil-verifier/verus-tla) library at a pinned
 commit. A model there has no transition relation of its own: it uses the steps
 file of the unit, which the atomic operations are verified against. The
@@ -103,9 +109,13 @@ library is a tool of the proof and is not part of any shipped object.
 
 Assumed are: the caller gives a live, initialised object; the futex call
 compares and sleeps in one step and wakes the threads it says; vstd's model of
-atomics; and, for the liveness proofs only, that a thread which can run runs
-at some time. `verification/static.py` lists the trusted functions, and
-refuses ghost state that is made from nothing anywhere else.
+atomics; that only an owner unlocks; and, for the liveness proofs only, that a
+thread which can run runs at some time. An operation keeps the memory order of
+the source, and a load or a failed exchange is given no meaning. The one read
+whose meaning is argued by hand, the count of a mutex, is explained in
+`crates/velc-wait/src/mutex_steps.rs`. `verification/static.py` lists the
+trusted functions, and refuses ghost state that is made from nothing anywhere
+else.
 
 ## Review discipline
 

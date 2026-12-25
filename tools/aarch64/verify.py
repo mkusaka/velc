@@ -75,7 +75,12 @@ def main():
     (args.out / "verify.json").write_text(json.dumps(
         {"states": states, "verified_items": total, "units": rows}, indent=1) + "\n")
     print(json.dumps(states), "items in verified units:", total)
-    return states.get("verified", 0) != len(rows)
+    if states.get("verified", 0) != len(rows):
+        return 1
+    # An assumption that nobody recorded would make the proofs worthless.
+    crates = {pathlib.Path(u[1]).parts[1].removeprefix("velc-") for u in selected}
+    names = sorted(crates - {"ffi", "rt", "loader"}) + ["loader"]
+    return subprocess.run([sys.executable, "verification/static.py", "--source", *names], cwd=build.ROOT).returncode
 
 
 if __name__ == "__main__":

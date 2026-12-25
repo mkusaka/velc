@@ -9,7 +9,11 @@ use core::{
     ptr,
     sync::atomic::{AtomicU32, AtomicUsize, Ordering::*},
 };
-use vstd::prelude::*;
+use vstd::{invariant::open_atomic_invariant, prelude::*};
+
+#[path = "../../velc-lock/src/proof.rs"]
+mod proof;
+use proof::{word::unsigned, *};
 
 #[repr(C)]
 pub struct Mutex {
@@ -40,10 +44,14 @@ struct Waiter {
     prev: *mut Waiter,
     next: *mut Waiter,
 }
+verus! {
 #[repr(C)]
 pub struct Timespec {
     sec: i64,
     ns: i64,
+}
+/// Tries before a thread sleeps on a mutex on which no other one sleeps.
+const SPINS: u32 = 100;
 }
 const _: () = assert!(
     size_of::<Mutex>() == 40
@@ -331,11 +339,110 @@ fn wait_with(
 fn wake_at(address: usize, count: u32, shared: bool) {
     let _ = raw(202, address, futex_op(129, shared), count as usize, 0, 0, 0);
 }
-fn release(a: &AtomicU32) {
-    let address = a.as_ptr().addr();
-    if unlock_wakes(a.swap(0, Release)) {
-        wake_at(address, 1, false);
+verus! {
+/// Sleeps while the word is `value`, as one `sleep_step`. Afterwards a
+/// `wake_step` may have woken the thread.
+#[verifier::external_body]
+#[inline(always)]
+fn park(a: &AtomicU32, value: u32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
+    requires of_unsigned(a, inv, marked()), marked()(value as int) == awaited(), may_owe(share, inv),
+    ensures may_owe(r@, inv),
+{
+    let _ = wait_word(a, value, ptr::null(), 0, false);
+    Tracked::assume_new()
+}
+
+/// Wakes one thread, as a `wake_step`. Only the address is used.
+#[verifier::external_body]
+#[inline(always)]
+fn unpark(a: &AtomicU32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
+    requires of_unsigned(a, inv, marked()), has(share, inv, owing()),
+    ensures has(r@, inv, nothing()),
+{
+    wake_at(a.as_ptr().addr(), 1, false);
+    Tracked::assume_new()
+}
+
+/// Returns as the owner of the gate of a condition.
+#[inline(always)]
+#[verifier::exec_allows_no_decreases_clause]
+fn enter(a: &AtomicU32, Tracked(inv): Tracked<&Shared>) -> (r: Tracked<Share>)
+    requires of_unsigned(a, inv, marked()),
+    ensures has(r@, inv, owner()),
+{
+    let mut resumed = false;
+    let tracked mut share = no_share(inv.constant().book);
+    loop
+        invariant of_unsigned(a, inv, marked()), may_owe(share, inv), !resumed ==> has(share, inv, nothing()),
+    {
+        let want = lock_handoff(1, resumed);
+        proof { small(want); }
+        let got;
+        open_atomic_invariant!(inv => c => {
+            let ghost before = c;
+            got = unsigned::exchange(a, 0, want, Acquire, Tracked(&mut c.word));
+            proof {
+                if got is Ok {
+                    share = if resumed { on_claim(&mut c, share, inv.constant(), before) }
+                        else { on_take(&mut c, share, inv.constant(), before) };
+                }
+            }
+        });
+        let v = match got {
+            Ok(_) => return Tracked(share),
+            Err(v) => v,
+        };
+        resumed = true;
+        let expected = mark(v);
+        let set;
+        open_atomic_invariant!(inv => c => {
+            let ghost before = c;
+            set = unsigned::exchange(a, v, expected, Release, Tracked(&mut c.word));
+            proof {
+                if set is Ok {
+                    share = on_claim(&mut c, share, inv.constant(), before);
+                }
+            }
+        });
+        if set.is_ok() {
+            let Tracked(after) = park(a, expected, Tracked(inv), Tracked(share));
+            proof { share = after; }
+        }
     }
+}
+
+proof fn small(want: u32)
+    ensures want & 0x7fffffff == 1u32 & 0x7fffffff ==> want == 1 || want == 0x80000001,
+{
+    assert(1u32 & 0x7fffffff == 1) by (bit_vector);
+    assert(want & 0x7fffffff == 1 ==> want == 1 || want == 0x80000001) by (bit_vector);
+}
+
+/// The owner of the gate leaves.
+#[inline(always)]
+fn give_back(a: &AtomicU32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
+    requires of_unsigned(a, inv, marked()), has(share, inv, owner()),
+    ensures has(r@, inv, nothing()),
+{
+    let tracked mut share = share;
+    let old;
+    open_atomic_invariant!(inv => c => {
+        let ghost before = c;
+        old = unsigned::swap(a, 0, Release, Tracked(&mut c.word));
+        proof { share = on_release(&mut c, share, inv.constant(), before); }
+    });
+    if unlock_wakes(old) { unpark(a, Tracked(inv), Tracked(share)) } else { Tracked(share) }
+}
+
+fn release(a: &AtomicU32) {
+    let Tracked(inv) = live_marked(a);
+    let share = owned_by_caller(Tracked(inv));
+    give_back(a, Tracked(inv), share);
+}
+
+fn queue_lock(a: &AtomicU32) {
+    enter(a, live_marked(a));
+}
 }
 fn mark_and_wait(a: &AtomicU32, v: u32, ts: *const Timespec, clock: u32, shared: bool) -> i32 {
     let expected = mark(v);
@@ -344,26 +451,12 @@ fn mark_and_wait(a: &AtomicU32, v: u32, ts: *const Timespec, clock: u32, shared:
     }
     wait_word(a, expected, ts, clock, shared)
 }
-/// Tries before a thread sleeps on a mutex on which no other one sleeps.
-const SPINS: u32 = 100;
 #[inline(always)]
 fn pause() {
     #[cfg(target_arch = "aarch64")]
     arch::pause();
     #[cfg(not(target_arch = "aarch64"))]
     core::hint::spin_loop();
-}
-fn queue_lock(a: &AtomicU32) {
-    let mut resumed = false;
-    loop {
-        match a.compare_exchange(0, lock_handoff(1, resumed), Acquire, Relaxed) {
-            Ok(_) => return,
-            Err(v) => {
-                resumed = true;
-                let _ = mark_and_wait(a, v, ptr::null(), 0, false);
-            }
-        }
-    }
 }
 
 #[unsafe(no_mangle)]
@@ -414,43 +507,26 @@ fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec) -> i32 {
         who = tid();
     }
     let want = claim_word(kind, who);
-    let mut spins = SPINS;
-    loop {
-        // A thread that slept takes the lock without a mark: the others that
-        // sleep are counted, and the unlocking thread sees either their mark
-        // or, by the release of the marked word, their count.
-        match m.held.compare_exchange(0, want, Acquire, Relaxed) {
-            Ok(_) => return 0,
-            Err(v) => {
-                if kind != 0 && owned(v, who) {
-                    if kind == 1 {
-                        let Some(depth) = recurse_update(m.recurse.load(Relaxed)) else {
-                            return 11;
-                        };
-                        m.recurse.store(depth, Relaxed);
-                        return 0;
-                    }
-                    if !try_only {
-                        return 35;
-                    }
-                }
-                if try_only {
-                    return 16;
-                }
-                if spins != 0 && m.waiters.load(Relaxed) == 0 {
-                    spins -= 1;
-                    pause();
-                    continue;
-                }
-                m.waiters.fetch_add(1, SeqCst);
-                let e = mark_and_wait(&m.held, v, ts, 0, shared);
-                m.waiters.fetch_sub(1, SeqCst);
-                if !wait_retry(e) {
-                    return e;
-                }
-            }
+    let seen = match normal::acquire(&m.held, &m.waiters, want) {
+        Ok(_) => return 0,
+        Err(seen) => seen,
+    };
+    if kind != 0 && owned(seen, who) {
+        if kind == 1 {
+            let Some(depth) = recurse_update(m.recurse.load(Relaxed)) else {
+                return 11;
+            };
+            m.recurse.store(depth, Relaxed);
+            return 0;
+        }
+        if !try_only {
+            return 35;
         }
     }
+    if try_only {
+        return 16;
+    }
+    normal::queue(&m.held, &m.waiters, want, seen, ts, shared)
 }
 fn mutex_unlock(m: &Mutex) -> i32 {
     let kind = m.kind;
@@ -479,12 +555,7 @@ fn mutex_unlock(m: &Mutex) -> i32 {
             return 0;
         }
     }
-    let address = m.held.as_ptr().addr();
-    let waiting = m.waiters.load(SeqCst);
-    let old = m.held.swap(0, Release);
-    if exit_wakes(unlock_wakes(old), waiting) {
-        wake_at(address, 1, shared);
-    }
+    normal::release(&m.held, &m.waiters, shared);
     0
 }
 #[unsafe(no_mangle)]
@@ -779,6 +850,9 @@ pub unsafe extern "C" fn pthread_cond_wait(p: *mut Cond, m: *mut Mutex) -> i32 {
     unsafe { __pthread_cond_timedwait(p, m, ptr::null()) }
 }
 mod c11;
+#[cfg(verus_keep_ghost)]
+mod mutex_steps;
+mod normal;
 mod robust;
 
 mod pi;

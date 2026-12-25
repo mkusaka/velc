@@ -1,0 +1,95 @@
+//! One atomic word for proofs, with the memory orders the code really uses.
+//!
+//! vstd has only sequentially consistent atomics. The operations here say less:
+//! a read-modify-write that succeeds acts on the latest value of its word,
+//! because all of them are in the one modification order of that word. A load
+//! and a failed exchange say nothing, because their value may be old. An
+//! invariant may therefore speak about a single word only, or has to argue the
+//! orders itself. Nothing is claimed about other memory; that a critical
+//! section is seen by the next owner is the acquire and release pair, which is
+//! trusted.
+#![allow(dead_code)]
+use core::sync::atomic::{AtomicI32, AtomicU32, Ordering};
+use vstd::prelude::*;
+
+macro_rules! word {
+    ($module:ident, $atomic:ident, $value:ident) => {
+        pub(crate) mod $module {
+            use super::*;
+            verus! {
+
+            pub uninterp spec fn id(a: &$atomic) -> int;
+
+            #[verifier::external_body]
+            #[verifier::atomic]
+            #[inline(always)]
+            pub fn exchange(a: &$atomic, from: $value, to: $value, order: Ordering, Tracked(p): Tracked<&mut Permission>)
+                -> (r: Result<$value, $value>)
+                requires old(p).id() == id(a),
+                ensures
+                    final(p).id() == old(p).id(),
+                    r is Ok ==> old(p).value() == from && final(p).value() == to,
+                    r is Err ==> final(p).value() == old(p).value() && r->Err_0 != from,
+                opens_invariants none
+                no_unwind
+            {
+                a.compare_exchange(from, to, order, Ordering::Relaxed)
+            }
+
+            /// This one may fail without a reason.
+            #[verifier::external_body]
+            #[verifier::atomic]
+            #[inline(always)]
+            pub fn exchange_weak(a: &$atomic, from: $value, to: $value, order: Ordering, Tracked(p): Tracked<&mut Permission>)
+                -> (r: Result<$value, $value>)
+                requires old(p).id() == id(a),
+                ensures
+                    final(p).id() == old(p).id(),
+                    r is Ok ==> old(p).value() == from && final(p).value() == to,
+                    r is Err ==> final(p).value() == old(p).value(),
+                opens_invariants none
+                no_unwind
+            {
+                a.compare_exchange_weak(from, to, order, Ordering::Relaxed)
+            }
+
+            #[verifier::external_body]
+            #[verifier::atomic]
+            #[inline(always)]
+            pub fn swap(a: &$atomic, new: $value, order: Ordering, Tracked(p): Tracked<&mut Permission>) -> (r: $value)
+                requires old(p).id() == id(a),
+                ensures final(p).id() == old(p).id(), r == old(p).value(), final(p).value() == new,
+                opens_invariants none
+                no_unwind
+            {
+                a.swap(new, order)
+            }
+
+            /// Any value that the word had.
+            #[verifier::external_body]
+            #[inline(always)]
+            pub fn glance(a: &$atomic) -> $value
+                no_unwind
+            {
+                a.load(Ordering::Relaxed)
+            }
+
+            }
+        }
+    };
+}
+word!(signed, AtomicI32, i32);
+word!(unsigned, AtomicU32, u32);
+
+verus! {
+
+/// The right to change one word.
+#[verifier::external_body]
+pub tracked struct Permission { no_copy: NoCopy }
+
+impl Permission {
+    pub uninterp spec fn id(self) -> int;
+    pub uninterp spec fn value(self) -> int;
+}
+
+}

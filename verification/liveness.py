@@ -26,7 +26,7 @@ VERUS = "c2ee7483d80a0141c54b29955b53c1b4f8774bf6"
 TLA = "ff97d67bd2dd1e3f277dbf182d4c907aa7b0eee8"
 LIBRARY_ITEMS = 145
 # Model: the least number of verified items.
-MODELS = {"sem": 12}
+MODELS = {"sem": 12, "lock": 7, "crowd": 15, "mutex": 20}
 # Model, file, right, wrong.
 ROWS = [
     # A post on a marked semaphore need not wake anybody.
@@ -37,6 +37,19 @@ ROWS = [
     ("sem", f"{HERE}/sem.rs", "wake_one().weak_fairness(()).and(wake_all()", "wake_all().weak_fairness(()).and(wake_all()"),
     # A woken thread may never run.
     ("sem", f"{HERE}/sem.rs", ".and(look().weak_fairness(()))", ""),
+    # A woken thread takes the lock without the mark for the others.
+    ("lock", "crates/velc-lock/src/steps.rs", "b == Room { v: awaited(), awake", "b == Room { v: owned(), awake"),
+    # A release forgets the mark.
+    ("lock", "crates/velc-lock/src/steps.rs", "one: a.one + if a.v == awaited() { 1nat } else { 0 }", "one: a.one"),
+    # The owner may keep the lock for ever.
+    ("lock", f"{HERE}/lock.rs", ".and(release().weak_fairness(()))", ""),
+    ("crowd", "crates/velc-lock/src/crowd.rs", "all: a.all + if a.now.mark && !b.now.mark { 1nat } else { 0 }", "all: a.all"),
+    ("crowd", f"{HERE}/crowd.rs", ".and(wake().weak_fairness(()))", ""),
+    # The owner looks at the mark only.
+    ("mutex", "crates/velc-wait/src/mutex_steps.rs", "if a.mark || !a.sure { 1nat }", "if a.mark { 1nat }"),
+    # A thread sleeps although the word has no mark.
+    ("mutex", "crates/velc-wait/src/mutex_steps.rs", "    a.mark && a.up > 0 && b", "    a.up > 0 && b"),
+    ("mutex", f"{HERE}/mutex.rs", ".and(take().weak_fairness(()))", ""),
 ]
 
 
@@ -99,10 +112,8 @@ def main():
         with tempfile.TemporaryDirectory(prefix="liveness-") as scratch:
             tree = pathlib.Path(scratch)
             shutil.copytree(ROOT / HERE, tree / HERE)
-            for source in {file, *re.findall(r'\.\./\.\./(crates/[^"]+)', (ROOT / HERE / f"{name}.rs").read_text())}:
-                if source.startswith("crates/"):
-                    (tree / source).parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy(ROOT / source, tree / source)
+            for crate in ("lock", "sem", "wait"):
+                shutil.copytree(ROOT / f"crates/velc-{crate}/src", tree / f"crates/velc-{crate}/src")
             text = (tree / file).read_text()
             if text.count(right) != 1:
                 return row, "stale row"

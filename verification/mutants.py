@@ -25,9 +25,32 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 # unit, file in crates/velc-UNIT/src, function, correct text, wrong text.
 # The unit core is crates/velc-ffi, and its file names start with the crate of
-# the module.
+# the module. A name that starts with velc- is one of another crate that the unit
+# includes.
 MEM, STRING, SORT, PATH = "velc-mem/src/", "velc-string/src/", "velc-sort/src/", "velc-path/src/"
 ROWS = [
+    ("tsd", "velc-lock/src/lib.rs", "queue", "a, AWAITED, Ordering", "a, HELD, Ordering"),
+    ("tsd", "velc-lock/src/lib.rs", "queue", "if old == FREE {", "if old != AWAITED {"),
+    ("tsd", "velc-lock/src/lib.rs", "give_back", "if old == AWAITED {", "if old == HELD {"),
+    ("tsd", "velc-lock/src/lib.rs", "attempt", "a, FREE, HELD,", "a, HELD, HELD,"),
+    ("tsd", "velc-lock/src/lib.rs", "give_back", "a, FREE, Ordering", "a, HELD, Ordering"),
+    ("stdio", "stream_lock.rs", "contend", "a, 0, pending,", "a, 0, id,"),
+    ("stdio", "stream_lock.rs", "contend", "a, previous, wait,", "a, previous, id,"),
+    ("stdio", "stream_lock.rs", "give_back", "if wake_needed(old)", "if !wake_needed(old)"),
+    ("thread_sync_extra", "standalone.rs", "enter", "gate_handoff(resumed)", "gate_handoff(false)"),
+    ("thread_sync_extra", "standalone.rs", "give_back", "if gate_waiting(old)", "if !gate_waiting(old)"),
+    ("wait", "standalone.rs", "enter", "lock_handoff(1, resumed)", "lock_handoff(1, false)"),
+    ("wait", "standalone.rs", "give_back", "if unlock_wakes(old)", "if !unlock_wakes(old)"),
+    ("wait", "standalone.rs", "queue_lock", "live_marked(a)", "live_plain(a)"),
+    ("wait", "normal.rs", "attempt", "held, 0, want,", "held, want, want,"),
+    ("wait", "normal.rs", "wait_for", "held, seen, expected,", "held, seen, seen,"),
+    ("wait", "normal.rs", "wait_for", "if !wait_retry(code) {", "if code != 11 {"),
+    # The count is what tells a thread that took the mutex without the mark.
+    ("wait", "normal.rs", "give_back", "if exit_wakes(unlock_wakes(old), waiting) {", "if unlock_wakes(old) {"),
+    ("wait", "normal.rs", "give_back", "if exit_wakes(unlock_wakes(old), waiting) {", "if waiting != 0 {"),
+    ("sync", "standalone.rs", "enter", "word, observed, next,", "word, next, next,"),
+    ("sync", "standalone.rs", "leave", "if wake {", "if !wake {"),
+    ("sync", "standalone.rs", "leave", "word, old, next,", "word, old, old,"),
     ("sem", "standalone.rs", "publish", "waiters!=0 || v>=0x80000000 {0x7fffffff}", "waiters!=0 {0x7fffffff}"),
     ("sem", "standalone.rs", "post", "if n != 0 {", "if n > 1 {"),
     ("sem", "standalone.rs", "post", "wake(at, flag, n,", "wake(at, flag, 1,"),
@@ -323,7 +346,7 @@ def check(row, command):
         tree = pathlib.Path(scratch) / "crates"
         shutil.copytree(ROOT / "crates", tree)
         core = unit == "core"
-        path = tree / (file if core else f"velc-{unit}/src/{file}")
+        path = tree / (file if core or file.startswith("velc-") else f"velc-{unit}/src/{file}")
         root = tree / ("velc-ffi/src/lib.rs" if core else f"velc-{unit}/src/standalone.rs")
         text = path.read_text()
         try:

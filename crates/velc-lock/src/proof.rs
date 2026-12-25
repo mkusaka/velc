@@ -1,0 +1,119 @@
+//! What the locks of several components need for their proofs. A component
+//! includes this file by path; only `word` is executed.
+//!
+//! The ghost state of a lock is made from nothing in two places only: `live`,
+//! which is the promise that the word is a lock used as `steps.rs` says, and
+//! `owned_by_caller`, the promise of a caller who releases it. The functions
+//! that call the kernel are in the components.
+#![allow(dead_code)]
+use core::sync::atomic::{AtomicI32, AtomicU32};
+use vstd::prelude::*;
+
+#[cfg(verus_keep_ghost)]
+pub(crate) mod crowd;
+#[cfg(verus_keep_ghost)]
+pub(crate) mod ledger;
+#[cfg(verus_keep_ghost)]
+pub(crate) mod shared;
+#[cfg(verus_keep_ghost)]
+pub(crate) mod steps;
+pub(crate) mod word;
+/// Without the verifier the ghost state has no fields.
+#[cfg(not(verus_keep_ghost))]
+pub(crate) mod shared {
+    pub struct Shared;
+    pub struct SharedCrowd;
+    pub struct Share;
+    pub struct Meaning;
+}
+#[cfg(not(verus_keep_ghost))]
+pub(crate) use shared::{Meaning, Share, Shared, SharedCrowd};
+#[cfg(verus_keep_ghost)]
+use word::{signed, unsigned};
+#[cfg(verus_keep_ghost)]
+pub(crate) use {crowd::*, ledger::*, shared::*, steps::*};
+
+verus! {
+
+/// Words with the values 0, 1 and 2 of `steps.rs`.
+pub open spec fn plain() -> spec_fn(int) -> int { |v: int| v }
+
+pub open spec fn of_crowd(a: &AtomicU32, inv: &SharedCrowd, view: spec_fn(int) -> Meaning) -> bool {
+    inv.constant().word == unsigned::id(a) && inv.constant().view == view
+}
+
+pub open spec fn owns(share: Share, inv: &SharedCrowd, c: Counts) -> bool { share.has(inv.constant().book, c) }
+
+#[verifier::external_body]
+#[inline(always)]
+pub fn live_crowd(_a: &AtomicU32, _view: Ghost<spec_fn(int) -> Meaning>) -> (r: Tracked<&SharedCrowd>)
+    ensures of_crowd(_a, r@, _view@),
+{
+    Tracked::assume_new()
+}
+
+/// The promise of a caller that it has a part of the lock.
+#[verifier::external_body]
+#[inline(always)]
+pub fn part_of_caller(Tracked(inv): Tracked<&SharedCrowd>) -> (r: Tracked<Share>)
+    ensures owns(r@, inv, reader()) || owns(r@, inv, writer()),
+{
+    Tracked::assume_new()
+}
+
+/// Words that are 0 or name an owner, and have the mark in the highest bit.
+pub open spec fn marked() -> spec_fn(int) -> int {
+    |v: int| if v == 0 { free() } else if v >= 0x8000_0000 { awaited() } else { owned() }
+}
+
+pub open spec fn of_signed(a: &AtomicI32, inv: &Shared) -> bool {
+    inv.constant().word == signed::id(a) && inv.constant().view == plain()
+}
+
+pub open spec fn of_unsigned(a: &AtomicU32, inv: &Shared, view: spec_fn(int) -> int) -> bool {
+    inv.constant().word == unsigned::id(a) && inv.constant().view == view
+}
+
+pub open spec fn has(share: Share, inv: &Shared, c: Counts) -> bool { share.has(inv.constant().book, c) }
+
+pub open spec fn may_owe(share: Share, inv: &Shared) -> bool { duty(share, inv.constant()) }
+
+#[verifier::external_body]
+#[inline(always)]
+pub fn live_signed(_a: &AtomicI32) -> (r: Tracked<&Shared>)
+    ensures of_signed(_a, r@),
+{
+    Tracked::assume_new()
+}
+
+#[inline(always)]
+pub fn live_plain(a: &AtomicU32) -> (r: Tracked<&Shared>)
+    ensures of_unsigned(a, r@, plain()),
+{
+    live_unsigned(a, Ghost(plain()))
+}
+
+#[inline(always)]
+pub fn live_marked(a: &AtomicU32) -> (r: Tracked<&Shared>)
+    ensures of_unsigned(a, r@, marked()),
+{
+    live_unsigned(a, Ghost(marked()))
+}
+
+#[verifier::external_body]
+#[inline(always)]
+pub fn live_unsigned(_a: &AtomicU32, _view: Ghost<spec_fn(int) -> int>) -> (r: Tracked<&Shared>)
+    ensures of_unsigned(_a, r@, _view@),
+{
+    Tracked::assume_new()
+}
+
+#[verifier::external_body]
+#[inline(always)]
+pub fn owned_by_caller(Tracked(inv): Tracked<&Shared>) -> (r: Tracked<Share>)
+    ensures has(r@, inv, owner()),
+{
+    Tracked::assume_new()
+}
+
+}

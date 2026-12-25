@@ -9,6 +9,9 @@ use core::{
 use vstd::{atomic::PAtomicU32, invariant::open_atomic_invariant, prelude::*};
 
 #[cfg(verus_keep_ghost)]
+#[path = "../../velc-lock/src/ledger.rs"]
+mod ledger;
+#[cfg(verus_keep_ghost)]
 mod shared;
 #[cfg(verus_keep_ghost)]
 mod steps;
@@ -18,9 +21,10 @@ mod shared {
     pub struct Shared;
     pub struct Share;
 }
+#[cfg(not(verus_keep_ghost))]
 use shared::{Share, Shared};
 #[cfg(verus_keep_ghost)]
-use {shared::*, steps::*};
+use {ledger::*, shared::*, steps::*};
 
 verus! {
 #[repr(C)]
@@ -208,8 +212,8 @@ fn word(s: &Sem) -> (r: *mut u32)
 #[inline(always)]
 fn park(s: &Sem, time: *const Timespec, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>)
     -> (r: (i32, Tracked<Share>))
-    requires of(s, inv), share.has(inv.constant(), free()),
-    ensures r.0 == 0 ==> duty(r.1@, inv.constant()), r.0 != 0 ==> r.1@.has(inv.constant(), free()),
+    requires of(s, inv), share.has(inv.constant().book, free()),
+    ensures r.0 == 0 ==> duty(r.1@, inv.constant()), r.0 != 0 ==> r.1@.has(inv.constant().book, free()),
 {
     (sleep(s, time, Tracked(inv)), Tracked::assume_new())
 }
@@ -220,8 +224,8 @@ fn park(s: &Sem, time: *const Timespec, Tracked(inv): Tracked<&Shared>, Tracked(
 #[inline(always)]
 fn wake(at: *mut u32, flag: u32, n: u32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>)
     -> (r: Tracked<Share>)
-    requires at == address(inv.constant().value), n != 0, share.has(inv.constant(), owed(n)),
-    ensures r@.has(inv.constant(), posted()),
+    requires at == address(inv.constant().value), n != 0, share.has(inv.constant().book, owed(n)),
+    ensures r@.has(inv.constant().book, posted()),
 {
     let _ = futex_native(at, flag as usize | 1, n, ptr::null());
     Tracked::assume_new()
@@ -271,7 +275,7 @@ fn read_waiters(s: &Sem, Tracked(inv): Tracked<&Shared>) -> u32
 #[verifier::exec_allows_no_decreases_clause]
 fn try_take(s: &Sem, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: (bool, Tracked<Share>))
     requires of(s, inv), duty(share, inv.constant()),
-    ensures r.1@.has(inv.constant(), if r.0 { took() } else { free() }),
+    ensures r.1@.has(inv.constant().book, if r.0 { took() } else { free() }),
 {
     let tracked mut share = share;
     loop
@@ -309,7 +313,7 @@ fn try_take(s: &Sem, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Sha
 fn try_once(s: &Sem, Tracked(inv): Tracked<&Shared>) -> bool
     requires of(s, inv),
 {
-    try_take(s, Tracked(inv), Tracked(no_duty(inv.constant()))).0
+    try_take(s, Tracked(inv), Tracked(no_share(inv.constant().book))).0
 }
 
 /// Adds one token and wakes whom the new state needs awake. False: no room.
@@ -317,7 +321,7 @@ fn try_once(s: &Sem, Tracked(inv): Tracked<&Shared>) -> bool
 #[verifier::exec_allows_no_decreases_clause]
 fn post(s: &Sem, Tracked(inv): Tracked<&Shared>) -> (r: (bool, Tracked<Share>))
     requires of(s, inv),
-    ensures r.1@.has(inv.constant(), if r.0 { posted() } else { free() }),
+    ensures r.1@.has(inv.constant().book, if r.0 { posted() } else { free() }),
 {
     // Capture mode and raw address before publishing the token.
     let flag = s.flag;
@@ -328,10 +332,10 @@ fn post(s: &Sem, Tracked(inv): Tracked<&Shared>) -> (r: (bool, Tracked<Share>))
         let v = read(s, Tracked(inv));
         let w = read_waiters(s, Tracked(inv));
         let Some((next, n)) = publish(v, w) else {
-            return (false, Tracked(no_duty(inv.constant())));
+            return (false, Tracked(no_share(inv.constant().book)));
         };
         proof { marked(v); marked(next); }
-        let tracked mut share = no_duty(inv.constant());
+        let tracked mut share = no_share(inv.constant().book);
         let done;
         open_atomic_invariant!(inv => c => {
             let ghost before = c;
@@ -364,7 +368,7 @@ proof fn marked(v: u32)
 #[verifier::exec_allows_no_decreases_clause]
 fn wait_for_token(s: &Sem, time: *const Timespec, Tracked(inv): Tracked<&Shared>) -> (r: (i32, Tracked<Share>))
     requires of(s, inv),
-    ensures r.1@.has(inv.constant(), if r.0 == 0 { took() } else { free() }),
+    ensures r.1@.has(inv.constant().book, if r.0 == 0 { took() } else { free() }),
 {
     let mut spins = 100u32;
     while spins != 0
@@ -377,7 +381,7 @@ fn wait_for_token(s: &Sem, time: *const Timespec, Tracked(inv): Tracked<&Shared>
         pause();
         spins -= 1;
     }
-    let tracked mut share = no_duty(inv.constant());
+    let tracked mut share = no_share(inv.constant().book);
     loop
         invariant of(s, inv), duty(share, inv.constant()),
     {

@@ -200,6 +200,7 @@ def main():
     parser.add_argument("only", nargs="*")
     args = parser.parse_args()
     args.musl, args.velc = args.musl.resolve(), args.velc.resolve()
+    args.tree, args.include = args.tree.resolve(), args.include.resolve()
     if platform.machine() != "aarch64":
         raise SystemExit("native aarch64 required")
     head = subprocess.check_output(["git", "-C", args.tree, "rev-parse", "HEAD"], text=True).strip()
@@ -231,7 +232,8 @@ def main():
             extra = row.get("missing") or row.get("detail") or [row["musl"][0], row["velc"][0], (row["velc"][1] + row["velc"][2])[:110]]
             print(row["category"], name, str(extra)[:170])
     print(f"total {len(rows)}:", dict(counts))
-    return bool(counts["different"] + counts["undetermined"] + counts["unimplemented"])
+    # A run that compared nothing is no success.
+    return bool(not counts["match"] or counts["different"] + counts["undetermined"] + counts["unimplemented"])
 
 
 if __name__ == "__main__":
