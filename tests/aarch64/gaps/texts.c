@@ -2,6 +2,7 @@
 #include "gaps.h"
 #include <arpa/inet.h>
 #include <arpa/nameser.h>
+#include <dirent.h>
 #include <fmtmsg.h>
 #include <grp.h>
 #include <libgen.h>
@@ -12,7 +13,7 @@
 #include <resolv.h>
 #include <shadow.h>
 #include <strings.h>
-#include <sys/un.h>
+#include <sys/sysinfo.h>
 
 static unsigned sum; static long calls;
 static void add(const void *p, size_t n) { const unsigned char *b = p; while (n--) sum = (sum ^ *b++) * 16777619u; }
@@ -97,6 +98,11 @@ int main(void)
 	for (int v = 0; v < 9; v++) { if (verbs[v]) setenv("MSGVERB", verbs[v], 1); else unsetenv("MSGVERB"); for (int k = 0; k < 8; k++) R("fmtmsg", fmtmsg(MM_PRINT, k & 1 ? "a:b" : 0, k - 1, k & 2 ? "text" : 0, k & 4 ? "act" : 0, k & 1 ? "tag" : 0)); }
 	h_errno = 1; herror("with"); h_errno = 9; herror(0); herror("");
 	for (int k = 0; k < 3; k++) setservent(k), sethostent(k), setnetent(k); R("getservent", !!getservent()); R("gethostent", !!gethostent()); R("getnetent", !!getnetent()); R("getnetbyname", !!getnetbyname("loopback")); R("getnetbyaddr", !!getnetbyaddr(127, AF_INET)); R("getspent", !!getspent()); R("lckpwdf", lckpwdf()); R("ulckpwdf", ulckpwdf()); R("gethostid", gethostid());
-	setprotoent(1); for (struct protoent *p; (p = getprotoent());) printf("%s %d %s\n", p->p_name, p->p_proto, p->p_aliases[0] ? p->p_aliases[0] : "-"); for (int k = -1; k < 300; k++) { struct protoent *p = getprotobynumber(k); add_text(p ? p->p_name : 0); if (p) add_int(getprotobyname(p->p_name)->p_proto); calls++; } result("protocols"); R("none", !!getprotobyname("IP")); R("none", !!getprotobyname(""));
+	endservent(); endhostent(); endnetent(); setspent(); endspent(); R("reads", ntohl(0x01020304) == htonl(0x01020304) && ntohs(0x0102) == htons(0x0102));
+	{ struct ether_addr a = {{0, 1, 0xab, 0xcd, 0xe, 255}}; char b[40], h[40]; S("ether_ntoa_r", ether_ntoa_r(&a, b)); R("ether_aton", !!ether_aton("1:2:3:4:5:6")); R("ether_line", ether_line("1:2:3:4:5:6 host", &a, h)); R("ether_ntohost", ether_ntohost(h, &a)); R("ether_hostton", ether_hostton("host", &a)); }
+	{ char one[300], two[300]; struct dirent *a = (void *)one, *b = (void *)two; static const char *const n[] = {"a1", "a10", "a2", "a02", "a", ""}; for (int i = 0; i < 6; i++) for (int j = 0; j < 6; j++) { strcpy(a->d_name, n[i]); strcpy(b->d_name, n[j]); int r = versionsort((void *)&a, (void *)&b), q = alphasort((void *)&a, (void *)&b); add_int((r > 0) - (r < 0)); add_int((q > 0) - (q < 0)); calls++; } result("order"); }
+	{ R("nprocs", get_nprocs() == sysconf(_SC_NPROCESSORS_ONLN)); R("nprocs_conf", get_nprocs_conf() == sysconf(_SC_NPROCESSORS_CONF)); R("phys", get_phys_pages() == sysconf(_SC_PHYS_PAGES)); R("avphys", get_avphys_pages() > 0); R("getpagesize", getpagesize()); }
+	{ char t[] = "/tmp/gapXXXXXXend", u[] = "/tmp/gapXXXXXX", w[] = "/tmp/gapXXXXX", x[] = "XXXXXX"; int f = mkstemps(t, 3); printf("mkstemps %d %d %s\n", f >= 0, !!strstr(t, "X"), t + 14); unlink(t); close(f); f = mkostemps(t, 3, 0); printf("again %d %d\n", f, errno); f = mkostemp(u, O_CLOEXEC | O_APPEND); printf("mkostemp %d %x\n", fcntl(f, F_GETFD), fcntl(f, F_GETFL) & O_APPEND); unlink(u); close(f); R("short", mkstemps(w, 0)); R("suffix", mkstemps(x, 1)); R("suffix", mkstemps(x, -1)); }
+	setprotoent(1); for (struct protoent *p; (p = getprotoent());) printf("%s %d %s\n", p->p_name, p->p_proto, p->p_aliases[0] ? p->p_aliases[0] : "-"); for (int k = -1; k < 300; k++) { struct protoent *p = getprotobynumber(k); add_text(p ? p->p_name : 0); if (p) add_int(getprotobyname(p->p_name)->p_proto); calls++; } result("protocols"); R("none", !!getprotobyname("IP")); R("none", !!getprotobyname("")); endprotoent();
 	return 0;
 }
