@@ -62,6 +62,7 @@ TESTS = {
     "dirs": [],
     "environ": [],
     "logging": [*NS, *DEV],
+    "texts": [],
 }
 
 
