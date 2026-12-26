@@ -1,0 +1,333 @@
+musl	velc	branches	result	test	notes
+network/accept.c:accept	crates/velc-net/src/sockets.rs:accept	0	same	tests/aarch64/gaps/points.c	
+network/accept4.c:accept4	crates/velc-net/src/sockets.rs:accept4	8	same	tests/aarch64/gaps/points.c	
+network/bind.c:bind	crates/velc-net/src/sockets.rs:bind	0	same	tests/aarch64/gaps/accounts.c	
+network/connect.c:connect	crates/velc-net/src/sockets.rs:connect	0	same	tests/aarch64/gaps/points.c	
+network/dn_comp.c:getoffs	crates/velc-net/src/wire_comp.rs:wire_marks	5	intended: a reference must go backwards and a place must lie before the new name (assumption I6, tests/wire-comp/SCOPE.md)	tests/aarch64/gaps/compress.c	the C can overrun offs[128] and does not end for a loop of references
+network/dn_comp.c:getlens	crates/velc-net/src/wire_comp.rs:text_marks	5	same	tests/aarch64/gaps/compress.c	
+network/dn_comp.c:match	crates/velc-net/src/wire_comp.rs:matching	7	same	tests/aarch64/gaps/compress.c	
+network/dn_comp.c:dn_comp	crates/velc-net/src/wire_comp.rs:compress	20	fixed fix(net): let dn_comp work with any limit of the table	tests/aarch64/gaps/compress.c	a limit at or before the last place, and a name before the packet, failed
+network/dn_expand.c:__dn_expand	crates/velc-net/src/wire_names.rs:__dn_expand	14	same	tests/aarch64/gaps/texts.c tests/aarch64/dns/packets.c	
+network/dn_skipname.c:dn_skipname	crates/velc-net/src/wire_names.rs:dn_skipname	5	same	tests/aarch64/gaps/texts.c tests/aarch64/dns/packets.c	
+network/dns_parse.c:__dns_parse	crates/velc-resolver/src/query.rs:answer	12	same	tests/aarch64/dns/answers.c	
+network/ent.c:sethostent	crates/velc-netdb/src/reference_empty.rs:sethostent	0	same	tests/aarch64/gaps/texts.c	
+network/ent.c:gethostent	crates/velc-netdb/src/reference_empty.rs:gethostent	0	same	tests/aarch64/gaps/texts.c	
+network/ent.c:getnetent	crates/velc-netdb/src/reference_empty.rs:getnetent	0	same	tests/aarch64/gaps/texts.c	
+network/ent.c:endhostent	crates/velc-netdb/src/reference_empty.rs:endhostent	0	same	tests/aarch64/gaps/texts.c	
+network/ether.c:ether_aton_r	crates/velc-net/src/ether.rs:ether_aton_r	5	same	tests/aarch64/gaps/texts.c	
+network/ether.c:ether_aton	crates/velc-net/src/ether.rs:ether_aton	0	same	tests/aarch64/gaps/texts.c	
+network/ether.c:ether_ntoa_r	crates/velc-net/src/ether.rs:ether_ntoa_r	2	same	tests/aarch64/gaps/texts.c	
+network/ether.c:ether_ntoa	crates/velc-net/src/ether.rs:ether_ntoa	0	same	tests/aarch64/gaps/texts.c	
+network/ether.c:ether_line	crates/velc-net/src/ether.rs:ether_line	0	same	tests/aarch64/gaps/texts.c	
+network/ether.c:ether_ntohost	crates/velc-net/src/ether.rs:ether_ntohost	0	same	tests/aarch64/gaps/texts.c	
+network/ether.c:ether_hostton	crates/velc-net/src/ether.rs:ether_hostton	0	same	tests/aarch64/gaps/texts.c	
+network/freeaddrinfo.c:freeaddrinfo	crates/velc-netdb/src/standalone.rs:freeaddrinfo	2	same	tests/aarch64/gaps/addrinfo.c	
+network/gai_strerror.c:gai_strerror	crates/velc-netdb/src/standalone.rs:gai_strerror	4	same	tests/aarch64/gaps/texts.c	
+network/getaddrinfo.c:getaddrinfo	crates/velc-netdb/src/standalone.rs:getaddrinfo	32	same	tests/aarch64/gaps/addrinfo.c	
+network/gethostbyaddr.c:gethostbyaddr	crates/velc-resolver/src/hostent.rs:gethostbyaddr	2	same	tests/aarch64/gaps/resolver.c	
+network/gethostbyaddr_r.c:gethostbyaddr_r	crates/velc-netdb/src/hostent.rs:gethostbyaddr_r	13	same	tests/aarch64/gaps/addrinfo.c	
+network/gethostbyname.c:gethostbyname	crates/velc-resolver/src/hostent.rs:gethostbyname	0	same	tests/aarch64/gaps/resolver.c	
+network/gethostbyname2.c:gethostbyname2	crates/velc-resolver/src/hostent.rs:gethostbyname2	2	same	tests/aarch64/gaps/resolver.c	
+network/gethostbyname2_r.c:gethostbyname2_r	crates/velc-netdb/src/hostent.rs:gethostbyname2_r	11	same	tests/aarch64/gaps/addrinfo.c	
+network/gethostbyname_r.c:gethostbyname_r	crates/velc-netdb/src/hostent.rs:gethostbyname_r	0	same	tests/s93r-forward-hostent/driver.c	
+network/getifaddrs.c:freeifaddrs	crates/velc-ifaddr/src/standalone.rs:freeifaddrs	1	same	tests/aarch64/gaps/ifaddr.c	
+network/getifaddrs.c:copy_addr	crates/velc-ifaddr/src/standalone.rs:put_address	6	same	tests/aarch64/gaps/ifaddr.c	
+network/getifaddrs.c:gen_netmask	crates/velc-ifaddr/src/standalone.rs:put_address	2	same	tests/aarch64/gaps/ifaddr.c	
+network/getifaddrs.c:copy_lladdr	crates/velc-ifaddr/src/standalone.rs:put_hardware	1	same	tests/aarch64/gaps/ifaddr.c	
+network/getifaddrs.c:netlink_msg_to_ifaddr	crates/velc-ifaddr/src/standalone.rs:add	27	same	tests/aarch64/gaps/ifaddr.c	
+network/getifaddrs.c:getifaddrs	crates/velc-ifaddr/src/standalone.rs:getifaddrs	1	same	tests/aarch64/gaps/ifaddr.c	
+network/getnameinfo.c:itoa	crates/velc-netdb/src/standalone.rs:append_num	1	same	tests/aarch64/gaps/addrinfo.c	
+network/getnameinfo.c:mkptr4	crates/velc-resolver/src/hostent.rs:reverse_query	0	same	tests/aarch64/gaps/resolver.c	
+network/getnameinfo.c:mkptr6	crates/velc-resolver/src/hostent.rs:reverse_query	1	same	tests/aarch64/gaps/resolver.c	
+network/getnameinfo.c:reverse_hosts	crates/velc-resolver/src/hostent.rs:reverse_hosts	16	fixed fix(resolver): read long numbers in /etc/hosts	tests/aarch64/gaps/addrinfo.c	a number of 256 bytes or more was no address
+network/getnameinfo.c:reverse_services	crates/velc-netdb/src/service.rs:port_once	13	same	tests/aarch64/gaps/addrinfo.c	
+network/getnameinfo.c:dns_parse_callback	crates/velc-resolver/src/hostent.rs:reverse	2	same	tests/aarch64/gaps/resolver.c	
+network/getnameinfo.c:getnameinfo	crates/velc-netdb/src/standalone.rs:getnameinfo	26	same	tests/aarch64/gaps/addrinfo.c	
+network/getpeername.c:getpeername	crates/velc-net/src/sockets.rs:getpeername	0	same	tests/net/smoke.c	
+network/getservbyname.c:getservbyname	crates/velc-netdb/src/service.rs:getservbyname	1	same	tests/aarch64/threads/stack.c	
+network/getservbyname_r.c:getservbyname_r	crates/velc-netdb/src/service.rs:getservbyname_r	10	same	tests/aarch64/gaps/addrinfo.c	
+network/getservbyport.c:getservbyport	crates/velc-netdb/src/service.rs:getservbyport	1	same	tests/service/smoke.c	
+network/getservbyport_r.c:getservbyport_r	crates/velc-netdb/src/service.rs:getservbyport_r	13	same	tests/aarch64/gaps/addrinfo.c	
+network/getsockname.c:getsockname	crates/velc-net/src/sockets.rs:getsockname	0	same	tests/net/smoke.c	
+network/getsockopt.c:getsockopt	crates/velc-net/src/sockets.rs:getsockopt	14	same	tests/net/smoke.c	the old forms of the time options are only for 32-bit systems
+network/h_errno.c:__h_errno_location	crates/velc-rt/src/lib.rs:__h_errno_location	1	same	tests/aarch64/gaps/resolver.c	
+network/herror.c:herror	crates/velc-stdio/src/err.rs:herror	2	same	tests/aarch64/gaps/texts.c	
+network/hstrerror.c:hstrerror	crates/velc-netdb/src/standalone.rs:hstrerror	4	same	tests/aarch64/gaps/texts.c	
+network/htonl.c:htonl	crates/velc-net/src/ip.rs:htonl	1	same	tests/aarch64/gaps/texts.c	
+network/htons.c:htons	crates/velc-net/src/ip.rs:htons	1	same	tests/aarch64/gaps/texts.c	
+network/if_freenameindex.c:if_freenameindex	crates/velc-ifaddr/src/standalone.rs:if_freenameindex	0	same	tests/aarch64/gaps/ifaddr.c	
+network/if_indextoname.c:if_indextoname	crates/velc-ifaddr/src/standalone.rs:if_indextoname	3	same	tests/aarch64/gaps/ifaddr.c	
+network/if_nameindex.c:netlink_msg_to_nameindex	crates/velc-ifaddr/src/standalone.rs:add	12	same	tests/aarch64/gaps/ifaddr.c	
+network/if_nameindex.c:if_nameindex	crates/velc-ifaddr/src/standalone.rs:if_nameindex	3	same	tests/aarch64/gaps/ifaddr.c	
+network/if_nametoindex.c:if_nametoindex	crates/velc-ifaddr/src/standalone.rs:if_nametoindex	2	same	tests/aarch64/gaps/ifaddr.c	
+network/in6addr_any.c:(data)	crates/velc-net/src/ether.rs:in6addr_any	0	same	tests/net/smoke.c	data
+network/in6addr_loopback.c:(data)	crates/velc-net/src/ether.rs:in6addr_loopback	0	same	tests/net/smoke.c	data
+network/inet_addr.c:inet_addr	crates/velc-net/src/legacy.rs:inet_addr	1	same	tests/aarch64/gaps/texts.c	
+network/inet_aton.c:__inet_aton	crates/velc-net/src/legacy.rs:__inet_aton	12	same	tests/aarch64/gaps/texts.c	
+network/inet_legacy.c:inet_network	crates/velc-net/src/legacy.rs:inet_network	0	same	tests/aarch64/gaps/texts.c	
+network/inet_legacy.c:inet_makeaddr	crates/velc-net/src/legacy.rs:inet_makeaddr	2	same	tests/aarch64/gaps/texts.c	
+network/inet_legacy.c:inet_lnaof	crates/velc-net/src/legacy.rs:inet_lnaof	2	same	tests/aarch64/gaps/texts.c	
+network/inet_legacy.c:inet_netof	crates/velc-net/src/legacy.rs:inet_netof	2	same	tests/aarch64/gaps/texts.c	
+network/inet_ntoa.c:inet_ntoa	crates/velc-net/src/legacy.rs:inet_ntoa	0	same	tests/aarch64/gaps/texts.c	
+network/inet_ntop.c:inet_ntop	crates/velc-net/src/ip.rs:inet_ntop	11	same	tests/aarch64/gaps/texts.c	
+network/inet_pton.c:hexval	crates/velc-net/src/ip.rs:read_address	2	same	tests/aarch64/gaps/texts.c	
+network/inet_pton.c:inet_pton	crates/velc-net/src/ip.rs:inet_pton	35	same	tests/aarch64/gaps/texts.c	
+network/listen.c:listen	crates/velc-net/src/sockets.rs:listen	0	same	tests/aarch64/gaps/accounts.c	
+network/lookup_ipliteral.c:__lookup_ipliteral	crates/velc-resolver/src/conf.rs:literal	13	fixed fix(resolver): read long numbers in /etc/hosts	tests/aarch64/gaps/addrinfo.c	texts of 256 to 511 bytes, which a line can have
+network/lookup_name.c:is_valid_hostname	crates/velc-resolver/src/name.rs:valid_host	6	same	tests/aarch64/gaps/resolver.c tests/aarch64/gaps/addrinfo.c	
+network/lookup_name.c:name_from_null	crates/velc-resolver/src/name.rs:from_null	6	same	tests/aarch64/gaps/resolver.c tests/aarch64/gaps/addrinfo.c	
+network/lookup_name.c:name_from_numeric	crates/velc-resolver/src/name.rs:look_up	0	same	tests/aarch64/gaps/resolver.c tests/aarch64/gaps/addrinfo.c	
+network/lookup_name.c:name_from_hosts	crates/velc-resolver/src/name.rs:from_hosts	24	fixed fix(resolver): read long numbers in /etc/hosts	tests/aarch64/gaps/addrinfo.c tests/aarch64/gaps/resolver.c	
+network/lookup_name.c:dns_parse_callback	crates/velc-resolver/src/name.rs:read_answer	9	same	tests/aarch64/gaps/resolver.c tests/aarch64/gaps/addrinfo.c tests/aarch64/dns/answers.c	
+network/lookup_name.c:name_from_dns	crates/velc-resolver/src/name.rs:from_dns	14	same	tests/aarch64/gaps/resolver.c tests/aarch64/gaps/addrinfo.c tests/aarch64/dns/answers.c	
+network/lookup_name.c:name_from_dns_search	crates/velc-resolver/src/name.rs:from_dns_search	16	same	tests/aarch64/gaps/resolver.c tests/aarch64/gaps/addrinfo.c tests/aarch64/dns/answers.c	
+network/lookup_name.c:policyof	crates/velc-resolver/src/name.rs:policy_of	3	same	tests/aarch64/gaps/resolver.c tests/aarch64/gaps/addrinfo.c	
+network/lookup_name.c:labelof	crates/velc-resolver/src/name.rs:policy_of	0	same	tests/aarch64/gaps/resolver.c tests/aarch64/gaps/addrinfo.c	
+network/lookup_name.c:scopeof	crates/velc-resolver/src/name.rs:scope_of	4	same	tests/aarch64/gaps/resolver.c tests/aarch64/gaps/addrinfo.c	
+network/lookup_name.c:prefixmatch	crates/velc-resolver/src/name.rs:common_bits	2	same	tests/aarch64/gaps/resolver.c tests/aarch64/gaps/addrinfo.c	
+network/lookup_name.c:addrcmp	crates/velc-resolver/src/name.rs:order	0	same	tests/aarch64/gaps/resolver.c tests/aarch64/gaps/addrinfo.c	
+network/lookup_name.c:__lookup_name	crates/velc-resolver/src/name.rs:look_up	32	same	tests/aarch64/gaps/resolver.c tests/aarch64/gaps/addrinfo.c	
+network/lookup_serv.c:__lookup_serv	crates/velc-netdb/src/service.rs:by_name	41	same	tests/aarch64/gaps/addrinfo.c	
+network/netlink.c:__netlink_enumerate	crates/velc-ifaddr/src/standalone.rs:enumerate	7	same	tests/aarch64/gaps/ifaddr.c	
+network/netlink.c:__rtnetlink_enumerate	crates/velc-ifaddr/src/standalone.rs:enumerate	2	same	tests/aarch64/gaps/ifaddr.c	
+network/netname.c:getnetbyaddr	crates/velc-netdb/src/reference_empty.rs:getnetbyaddr	0	same	tests/aarch64/gaps/texts.c	
+network/netname.c:getnetbyname	crates/velc-netdb/src/reference_empty.rs:getnetbyname	0	same	tests/aarch64/gaps/texts.c	
+network/ns_parse.c:ns_get16	crates/velc-net/src/wire.rs:ns_get16	0	same	tests/aarch64/dns/packets.c	
+network/ns_parse.c:ns_get32	crates/velc-net/src/wire.rs:ns_get32	0	same	tests/aarch64/dns/packets.c	
+network/ns_parse.c:ns_put16	crates/velc-net/src/wire.rs:ns_put16	0	same	tests/aarch64/dns/packets.c	
+network/ns_parse.c:ns_put32	crates/velc-net/src/wire.rs:ns_put32	0	same	tests/aarch64/dns/packets.c	
+network/ns_parse.c:ns_initparse	crates/velc-net/src/wire_records.rs:ns_initparse	6	same	tests/aarch64/dns/packets.c	
+network/ns_parse.c:ns_skiprr	crates/velc-net/src/wire_records.rs:ns_skiprr	6	same	tests/aarch64/dns/packets.c	
+network/ns_parse.c:ns_parserr	crates/velc-net/src/wire_records.rs:ns_parserr	16	same	tests/aarch64/dns/packets.c	
+network/ns_parse.c:ns_name_uncompress	crates/velc-net/src/wire_names.rs:ns_name_uncompress	1	same	tests/aarch64/dns/packets.c	
+network/ntohl.c:ntohl	crates/velc-net/src/ip.rs:ntohl	1	same	tests/aarch64/gaps/texts.c	
+network/ntohs.c:ntohs	crates/velc-net/src/ip.rs:ntohs	1	same	tests/aarch64/gaps/texts.c	
+network/proto.c:endprotoent	crates/velc-protocol/src/standalone.rs:endprotoent	0	same	tests/aarch64/gaps/texts.c	
+network/proto.c:setprotoent	crates/velc-protocol/src/standalone.rs:setprotoent	0	same	tests/aarch64/gaps/texts.c	
+network/proto.c:getprotoent	crates/velc-protocol/src/standalone.rs:getprotoent	1	same	tests/aarch64/gaps/texts.c	
+network/proto.c:getprotobyname	crates/velc-protocol/src/standalone.rs:getprotobyname	2	same	tests/aarch64/gaps/texts.c	
+network/proto.c:getprotobynumber	crates/velc-protocol/src/standalone.rs:getprotobynumber	2	same	tests/aarch64/gaps/texts.c	
+network/recv.c:recv	crates/velc-net/src/sockets.rs:recv	0	same	tests/aarch64/gaps/points.c	
+network/recvfrom.c:recvfrom	crates/velc-net/src/sockets.rs:recvfrom	0	same	tests/aarch64/gaps/points.c	
+network/recvmmsg.c:recvmmsg	crates/velc-msg/src/standalone.rs:recvmmsg	10	same	tests/msg/smoke.c	
+network/recvmsg.c:__convert_scm_timestamps	-	11	intended: only for 32-bit time_t; it returns at once here	none: no counterpart	
+network/recvmsg.c:recvmsg	crates/velc-msg/src/standalone.rs:recvmsg	3	same	tests/msg/smoke.c	
+network/res_init.c:res_init	crates/velc-netdb/src/res_state.rs:res_init	0	same	tests/res-state/fixture.c	
+network/res_mkquery.c:__res_mkquery	crates/velc-net/src/query.rs:__res_mkquery	13	same	tests/aarch64/dns/packets.c tests/aarch64/gaps/bounds.c	
+network/res_msend.c:cleanup	crates/velc-resolver/src/transport.rs:guarded	2	same	tests/aarch64/dns/answers.c tests/aarch64/gaps/resolver.c	
+network/res_msend.c:mtime	crates/velc-resolver/src/kernel.rs:now	2	same	tests/aarch64/dns/answers.c	
+network/res_msend.c:start_tcp	crates/velc-resolver/src/transport.rs:start_tcp	6	same	tests/aarch64/dns/answers.c tests/aarch64/gaps/resolver.c	
+network/res_msend.c:step_mh	crates/velc-resolver/src/transport.rs:split	3	same	tests/aarch64/dns/answers.c tests/aarch64/gaps/resolver.c	
+network/res_msend.c:__res_msend_rc	crates/velc-resolver/src/transport.rs:run	64	same	tests/aarch64/dns/answers.c tests/aarch64/gaps/resolver.c	the C sends for all TCP queries before it reads for any, velc query by query; no result depends on it. The C reads behind conf->ns if all servers are IPv6 and the system has none, and divides by zero for attempts:0
+network/res_msend.c:__res_msend	crates/velc-resolver/src/transport.rs:exchange	1	same	tests/aarch64/dns/answers.c tests/aarch64/gaps/resolver.c	
+network/res_query.c:res_query	crates/velc-resolver/src/query.rs:res_query	6	same	tests/aarch64/gaps/resolver.c	
+network/res_querydomain.c:res_querydomain	crates/velc-resolver/src/query.rs:res_querydomain	1	same	tests/aarch64/gaps/resolver.c	
+network/res_send.c:__res_send	crates/velc-resolver/src/query.rs:__res_send	5	same	tests/aarch64/dns/answers.c tests/aarch64/gaps/resolver.c	
+network/res_state.c:__res_state	crates/velc-netdb/src/res_state.rs:__res_state	0	same	tests/res-state/fixture.c	
+network/resolvconf.c:__get_resolv_conf	crates/velc-resolver/src/conf.rs:load	40	same	tests/aarch64/gaps/resolver.c	
+network/send.c:send	crates/velc-net/src/sockets.rs:send	0	same	tests/aarch64/gaps/points.c	
+network/sendmmsg.c:sendmmsg	crates/velc-msg/src/standalone.rs:sendmmsg	5	same	tests/aarch64/gaps/bounds.c	
+network/sendmsg.c:sendmsg	crates/velc-msg/src/standalone.rs:sendmsg	4	same	tests/msg/smoke.c	the C reads past control data whose last header has no space behind it, and crashes for a null pointer with a length (velc: EFAULT)
+network/sendto.c:sendto	crates/velc-net/src/sockets.rs:sendto	0	same	tests/aarch64/gaps/points.c	
+network/serv.c:endservent	crates/velc-netdb/src/reference_empty.rs:endservent	0	same	tests/aarch64/gaps/texts.c	
+network/serv.c:setservent	crates/velc-netdb/src/reference_empty.rs:setservent	0	same	tests/aarch64/gaps/texts.c	
+network/serv.c:getservent	crates/velc-netdb/src/reference_empty.rs:getservent	0	same	tests/aarch64/gaps/texts.c	
+network/setsockopt.c:setsockopt	crates/velc-net/src/sockets.rs:setsockopt	14	same	tests/net/smoke.c	the old forms of the time options are only for 32-bit systems
+network/shutdown.c:shutdown	crates/velc-net/src/sockets.rs:shutdown	0	same	tests/aarch64/gaps/aio.c	
+network/sockatmark.c:sockatmark	crates/velc-net/src/sockmark.rs:sockatmark	1	same	tests/sockmark/live.c	
+network/socket.c:socket	crates/velc-net/src/sockets.rs:socket	6	same	tests/aarch64/gaps/points.c	
+network/socketpair.c:socketpair	crates/velc-net/src/sockets.rs:socketpair	7	same	tests/aarch64/gaps/points.c	
+passwd/fgetgrent.c:fgetgrent	crates/velc-accounts/src/standalone.rs:fgetgrent	0	same	tests/aarch64/gaps/accounts.c	
+passwd/fgetpwent.c:fgetpwent	crates/velc-accounts/src/standalone.rs:fgetpwent	0	same	tests/aarch64/gaps/accounts.c	
+passwd/fgetspent.c:fgetspent	crates/velc-accounts/src/caller_shadow.rs:fgetspent	2	same	tests/aarch64/gaps/texts.c	numbers past LONG_MAX, where the C overflows, end the record
+passwd/getgr_a.c:itoa	crates/velc-accounts/src/nscd.rs:keyed	1	same	tests/aarch64/gaps/accounts.c	
+passwd/getgr_a.c:__getgr_a	crates/velc-accounts/src/standalone.rs:lookup_gr	47	same	tests/aarch64/gaps/accounts.c	after an error or without a result the C leaves pieces of the last line in the structure of getgrnam_r; velc leaves it alone
+passwd/getgr_r.c:getgr_r	crates/velc-accounts/src/standalone.rs:gr_r	5	same	tests/aarch64/gaps/accounts.c	
+passwd/getgr_r.c:getgrnam_r	crates/velc-accounts/src/standalone.rs:gr_r	0	same	tests/aarch64/gaps/accounts.c	
+passwd/getgr_r.c:getgrgid_r	crates/velc-accounts/src/standalone.rs:gr_r	0	same	tests/aarch64/gaps/accounts.c	
+passwd/getgrent.c:setgrent	crates/velc-accounts/src/standalone.rs:setgrent	1	same	tests/aarch64/gaps/accounts.c	
+passwd/getgrent.c:getgrent	crates/velc-accounts/src/standalone.rs:getgrent	2	same	tests/aarch64/gaps/accounts.c	
+passwd/getgrent.c:getgrgid	crates/velc-accounts/src/standalone.rs:getgrgid	0	same	tests/aarch64/gaps/accounts.c	
+passwd/getgrent.c:getgrnam	crates/velc-accounts/src/standalone.rs:getgrnam	0	same	tests/aarch64/gaps/accounts.c	
+passwd/getgrent_a.c:atou	crates/velc-accounts/src/standalone.rs:number	1	same	tests/aarch64/gaps/accounts.c	
+passwd/getgrent_a.c:__getgrent_a	crates/velc-accounts/src/standalone.rs:next_gr	13	fixed fix(accounts): take the first byte of a line as part of the name	tests/aarch64/gaps/accounts.c	a colon or a zero at the start of a line
+passwd/getgrouplist.c:getgrouplist	crates/velc-accounts/src/standalone.rs:getgrouplist	29	fixed fix(accounts): take the first byte of a line as part of the name	tests/aarch64/gaps/accounts.c	lines that musl skips counted
+passwd/getpw_a.c:itoa	crates/velc-accounts/src/nscd.rs:keyed	1	same	tests/aarch64/gaps/accounts.c	
+passwd/getpw_a.c:__getpw_a	crates/velc-accounts/src/standalone.rs:lookup_pw	37	same	tests/aarch64/gaps/accounts.c	as for __getgr_a
+passwd/getpw_r.c:getpw_r	crates/velc-accounts/src/standalone.rs:pw_r	4	same	tests/aarch64/gaps/accounts.c	
+passwd/getpw_r.c:getpwnam_r	crates/velc-accounts/src/standalone.rs:pw_r	0	same	tests/aarch64/gaps/accounts.c	
+passwd/getpw_r.c:getpwuid_r	crates/velc-accounts/src/standalone.rs:pw_r	0	same	tests/aarch64/gaps/accounts.c	
+passwd/getpwent.c:setpwent	crates/velc-accounts/src/standalone.rs:setpwent	1	same	tests/aarch64/gaps/accounts.c	
+passwd/getpwent.c:getpwent	crates/velc-accounts/src/standalone.rs:getpwent	2	same	tests/aarch64/gaps/accounts.c	
+passwd/getpwent.c:getpwuid	crates/velc-accounts/src/standalone.rs:getpwuid	0	same	tests/aarch64/gaps/accounts.c	
+passwd/getpwent.c:getpwnam	crates/velc-accounts/src/standalone.rs:getpwnam	0	same	tests/aarch64/gaps/accounts.c	
+passwd/getpwent_a.c:atou	crates/velc-accounts/src/standalone.rs:number	1	same	tests/aarch64/gaps/accounts.c	
+passwd/getpwent_a.c:__getpwent_a	crates/velc-accounts/src/standalone.rs:next_pw	10	fixed fix(accounts): take the first byte of a line as part of the name	tests/aarch64/gaps/accounts.c	a colon or a zero at the start of a line
+passwd/getspent.c:setspent	crates/velc-accounts/src/reference_empty.rs:setspent	0	same	tests/aarch64/gaps/texts.c	
+passwd/getspent.c:endspent	crates/velc-accounts/src/reference_empty.rs:endspent	0	same	tests/aarch64/gaps/texts.c	
+passwd/getspent.c:getspent	crates/velc-accounts/src/reference_empty.rs:getspent	0	same	tests/aarch64/gaps/texts.c	
+passwd/getspnam.c:getspnam	crates/velc-shadow/src/standalone.rs:getspnam	3	same	tests/aarch64/gaps/shadow.c	
+passwd/getspnam_r.c:xatol	crates/velc-shadow/src/standalone.rs:number	3	same	tests/aarch64/gaps/shadow.c	
+passwd/getspnam_r.c:__parsespent	crates/velc-shadow/src/standalone.rs:parse	9	same	tests/aarch64/gaps/shadow.c	
+passwd/getspnam_r.c:cleanup	crates/velc-shadow/src/standalone.rs:close_stream	0	same	tests/aarch64/gaps/cancel.c	
+passwd/getspnam_r.c:getspnam_r	crates/velc-shadow/src/standalone.rs:getspnam_r	22	same	tests/aarch64/gaps/shadow.c	
+passwd/lckpwdf.c:lckpwdf	crates/velc-accounts/src/reference_empty.rs:lckpwdf	0	same	tests/aarch64/gaps/texts.c	
+passwd/lckpwdf.c:ulckpwdf	crates/velc-accounts/src/reference_empty.rs:ulckpwdf	0	same	tests/aarch64/gaps/texts.c	
+passwd/nscd_query.c:__nscd_query	crates/velc-accounts/src/nscd.rs:query	17	same	tests/aarch64/gaps/accounts.c	
+passwd/putgrent.c:putgrent	crates/velc-accounts/src/standalone.rs:putgrent	6	same	tests/aarch64/gaps/texts.c	
+passwd/putpwent.c:putpwent	crates/velc-accounts/src/standalone.rs:putpwent	1	same	tests/aarch64/gaps/texts.c	
+passwd/putspent.c:putspent	crates/velc-accounts/src/caller_shadow.rs:putspent	1	same	tests/aarch64/gaps/texts.c	
+env/__environ.c:(data)	crates/velc-rt/src/lib.rs:__environ	0	same	tests/env/environ-alias.c	data
+env/__init_tls.c:__init_tp	crates/velc-rt/src/lib.rs:__velc_tls_install	2	same	tests/aarch64/threads	
+env/__init_tls.c:__copy_tls	crates/velc-rt/src/lib.rs:copy_template	2	same	tests/aarch64/dynamic	
+env/__init_tls.c:static_init_tls	crates/velc-rt/src/lib.rs:init_tls	12	same	tests/aarch64/dynamic	
+env/__libc_start_main.c:dummy	-	0	intended: empty default of a weak symbol	none: does nothing	
+env/__libc_start_main.c:dummy1	-	0	intended: empty default of a weak symbol	none: does nothing	
+env/__libc_start_main.c:__init_libc	crates/velc-rt/src/lib.rs:setup_context	15	intended: on x86-64 velc refuses to run with raised rights (exit 127, a comment in the source); the rest is the same	tests/aarch64/process/secure.c	
+env/__libc_start_main.c:libc_start_init	crates/velc-rt/src/lib.rs:invoke_main	1	same	tests/aarch64/process/exit.c	
+env/__libc_start_main.c:__libc_start_main	crates/velc-rt/src/lib.rs:__libc_start_main	0	same	tests/aarch64/process/exit.c	
+env/__libc_start_main.c:libc_start_main_stage2	crates/velc-rt/src/lib.rs:__libc_start_main	0	same	tests/aarch64/process/exit.c	
+env/__reset_tls.c:__reset_tls	-	2	intended: internal, only for the timer threads of musl; velc starts them another way	none: no counterpart	
+env/__stack_chk_fail.c:__init_ssp	crates/velc-rt/src/lib.rs:setup_context	1	same	none: the value is random	
+env/__stack_chk_fail.c:__stack_chk_fail	crates/velc-rt/src/lib.rs:__stack_chk_fail	0	same	none: it only ends the program	
+env/clearenv.c:dummy	-	0	intended: empty default of a weak symbol	none: does nothing	
+env/clearenv.c:clearenv	crates/velc-env/src/standalone.rs:clearenv	2	fixed fix(env): free only the strings that a call removes	tests/aarch64/gaps/environ.c	strings outside the present environ were freed too
+env/getenv.c:getenv	crates/velc-rt/src/environment.rs:search	6	same	tests/aarch64/gaps/environ.c	
+env/putenv.c:dummy	-	0	intended: empty default of a weak symbol	none: does nothing	
+env/putenv.c:__putenv	crates/velc-env/src/standalone.rs:install	8	fixed fix(env): free only the strings that a call removes	tests/aarch64/gaps/environ.c	strings outside the present environ were freed too
+env/putenv.c:putenv	crates/velc-env/src/standalone.rs:putenv	2	same	tests/aarch64/gaps/environ.c	the C frees a string of setenv that putenv puts at its own place; velc keeps it
+env/secure_getenv.c:secure_getenv	crates/velc-rt/src/lib.rs:secure_getenv	1	same	tests/aarch64/process/secure.c	
+env/setenv.c:__env_rm_add	crates/velc-env/src/standalone.rs:unlink	6	fixed fix(env): free only the strings that a call removes	tests/aarch64/gaps/environ.c	strings outside the present environ were freed too
+env/setenv.c:setenv	crates/velc-env/src/standalone.rs:setenv	6	same	tests/aarch64/gaps/environ.c	
+env/unsetenv.c:dummy	-	0	intended: empty default of a weak symbol	none: does nothing	
+env/unsetenv.c:unsetenv	crates/velc-env/src/standalone.rs:remove	8	fixed fix(env): free only the strings that a call removes	tests/aarch64/gaps/environ.c	strings outside the present environ were freed too
+misc/a64l.c:a64l	crates/velc-intparse/src/standalone.rs:a64l	3	same	tests/aarch64/gaps/texts.c	
+misc/a64l.c:l64a	crates/velc-intparse/src/standalone.rs:l64a	1	same	tests/aarch64/gaps/texts.c	
+misc/basename.c:basename	crates/velc-path/src/lib.rs:basename	6	same	tests/aarch64/gaps/texts.c	
+misc/dirname.c:dirname	crates/velc-path/src/lib.rs:dirname	8	same	tests/aarch64/gaps/texts.c	
+misc/ffs.c:ffs	crates/velc-integer/src/lib.rs:ffs	1	same	tests/aarch64/gaps/texts.c	
+misc/ffsl.c:ffsl	crates/velc-integer/src/lib.rs:ffsl	1	same	tests/aarch64/gaps/texts.c	
+misc/ffsll.c:ffsll	crates/velc-integer/src/lib.rs:ffsll	1	same	tests/aarch64/gaps/texts.c	
+misc/fmtmsg.c:_strcolcmp	crates/velc-stdio/src/fmtmsg.rs:equals	6	same	tests/aarch64/gaps/texts.c	
+misc/fmtmsg.c:fmtmsg	crates/velc-stdio/src/fmtmsg.rs:fmtmsg	41	same	tests/aarch64/gaps/texts.c	
+misc/forkpty.c:forkpty	crates/velc-termios/src/standalone.rs:forkpty	6	same	tests/aarch64/gaps/points.c	
+misc/get_current_dir_name.c:get_current_dir_name	crates/velc-posix/src/posix.rs:get_current_dir_name	6	same	tests/current-dir-name/fixture.c	
+misc/getauxval.c:__getauxval	crates/velc-rt/src/lib.rs:__getauxval	3	same	tests/aarch64/process/exit.c	
+misc/getdomainname.c:getdomainname	crates/velc-posix/src/posix.rs:getdomainname	2	same	tests/timing/smoke.c	
+misc/getentropy.c:getentropy	crates/velc-temp/src/tempfile.rs:getentropy	4	same	tests/aarch64/gaps/points.c	
+misc/gethostid.c:gethostid	crates/velc-accounts/src/reference_empty.rs:gethostid	0	same	tests/aarch64/gaps/texts.c	
+misc/getopt.c:__getopt_msg	crates/velc-getopt/src/standalone.rs:diagnostics	3	same	tests/aarch64/gaps/options.c	
+misc/getopt.c:getopt	crates/velc-getopt/src/standalone.rs:getopt	28	fixed fix(getopt): read invalid bytes, argc and an empty long name like musl	tests/aarch64/gaps/options.c	
+misc/getopt_long.c:permute	crates/velc-getopt/src/standalone.rs:long_impl	1	same	tests/aarch64/gaps/options.c	
+misc/getopt_long.c:__getopt_long	crates/velc-getopt/src/standalone.rs:long_impl	13	fixed fix(getopt): read invalid bytes, argc and an empty long name like musl	tests/aarch64/gaps/options.c	
+misc/getopt_long.c:__getopt_long_core	crates/velc-getopt/src/standalone.rs:core_long	38	fixed fix(getopt): read invalid bytes, argc and an empty long name like musl	tests/aarch64/gaps/options.c	
+misc/getopt_long.c:getopt_long	crates/velc-getopt/src/standalone.rs:getopt_long	0	same	tests/aarch64/gaps/options.c	
+misc/getopt_long.c:getopt_long_only	crates/velc-getopt/src/standalone.rs:getopt_long_only	0	same	tests/aarch64/gaps/options.c	
+misc/getpriority.c:getpriority	crates/velc-procfd/src/standalone.rs:getpriority	1	same	tests/procfd/smoke.c	
+misc/getresgid.c:getresgid	crates/velc-identity/src/standalone.rs:getresgid	0	same	tests/getresid/query.c	
+misc/getresuid.c:getresuid	crates/velc-identity/src/standalone.rs:getresuid	0	same	tests/getresid/query.c	
+misc/getrlimit.c:getrlimit	crates/velc-execpath/src/standalone.rs:getrlimit	6	same	tests/aarch64/gaps/queries.c	
+misc/getrusage.c:getrusage	crates/velc-execpath/src/standalone.rs:getrusage	6	same	tests/aarch64/gaps/queries.c	
+misc/getsubopt.c:getsubopt	crates/velc-subopt/src/standalone.rs:getsubopt	5	same	tests/aarch64/gaps/texts.c	
+misc/initgroups.c:initgroups	crates/velc-setxid/src/standalone.rs:initgroups	6	same	tests/aarch64/gaps/accounts.c tests/aarch64/gaps/ids.c	
+misc/ioctl.c:convert_ioctl_struct	-	8	intended: only for 32-bit time_t	none: no counterpart	
+misc/ioctl.c:ioctl	crates/velc-dirfd/src/io.rs:__velc_ioctl	6	same	tests/aarch64/gaps/points.c	
+misc/issetugid.c:issetugid	crates/velc-sysadmin/src/standalone.rs:issetugid	0	same	tests/aarch64/gaps/admin.c	
+misc/lockf.c:lockf	crates/velc-linux/src/locks.rs:lockf	7	same	tests/aarch64/gaps/points.c	
+misc/login_tty.c:login_tty	crates/velc-termios/src/standalone.rs:login_tty	2	same	tests/aarch64/gaps/points.c	
+misc/mntent.c:setmntent	crates/velc-mntent/src/standalone.rs:setmntent	0	same	tests/aarch64/gaps/texts.c	a buffer of no or negative size: ERANGE at once; the C reads the old bytes
+misc/mntent.c:endmntent	crates/velc-mntent/src/standalone.rs:endmntent	1	same	tests/aarch64/gaps/texts.c	a buffer of no or negative size: ERANGE at once; the C reads the old bytes
+misc/mntent.c:unescape_ent	crates/velc-mntent/src/standalone.rs:unescape	7	same	tests/aarch64/gaps/texts.c	
+misc/mntent.c:getmntent_r	crates/velc-mntent/src/standalone.rs:getmntent_r	8	same	tests/aarch64/gaps/texts.c	a buffer of no or negative size: ERANGE at once; the C reads the old bytes
+misc/mntent.c:getmntent	crates/velc-mntent/src/standalone.rs:getmntent	0	same	tests/aarch64/gaps/texts.c	a buffer of no or negative size: ERANGE at once; the C reads the old bytes
+misc/mntent.c:addmntent	crates/velc-mntent/src/standalone.rs:addmntent	1	same	tests/aarch64/gaps/texts.c	a buffer of no or negative size: ERANGE at once; the C reads the old bytes
+misc/mntent.c:hasmntopt	crates/velc-mntent/src/standalone.rs:hasmntopt	6	same	tests/aarch64/gaps/texts.c	a buffer of no or negative size: ERANGE at once; the C reads the old bytes
+misc/nftw.c:do_nftw	crates/velc-ftw/src/standalone.rs:iterate	46	same	tests/aarch64/gaps/dirs.c	the C leaves a descriptor open at every loop of directories
+misc/nftw.c:nftw	crates/velc-ftw/src/standalone.rs:nftw	2	same	tests/aarch64/gaps/dirs.c	
+misc/openpty.c:openpty	crates/velc-termios/src/standalone.rs:openpty	7	same	tests/aarch64/gaps/points.c	
+misc/ptsname.c:ptsname	crates/velc-termios/src/standalone.rs:ptsname	1	same	tests/aarch64/stdio/ops.c	
+misc/pty.c:posix_openpt	crates/velc-termios/src/standalone.rs:posix_openpt	2	same	tests/aarch64/gaps/points.c	
+misc/pty.c:grantpt	crates/velc-termios/src/standalone.rs:grantpt	0	same	tests/aarch64/stdio/ops.c	
+misc/pty.c:unlockpt	crates/velc-termios/src/standalone.rs:unlockpt	0	same	tests/aarch64/stdio/ops.c	
+misc/pty.c:__ptsname_r	crates/velc-termios/src/standalone.rs:__ptsname_r	3	same	tests/procfdname/fixture.c	
+misc/realpath.c:slash_len	crates/velc-linux/src/path.rs:skip_slashes	1	same	tests/aarch64/paths/realpath.c	
+misc/realpath.c:realpath	crates/velc-linux/src/path.rs:realpath	45	same	tests/aarch64/paths/realpath.c	
+misc/setdomainname.c:setdomainname	crates/velc-sysadmin/src/standalone.rs:setdomainname	0	same	tests/aarch64/gaps/admin.c	
+misc/setpriority.c:setpriority	crates/velc-procfd/src/standalone.rs:setpriority	0	same	tests/procfd/smoke.c	
+misc/setrlimit.c:do_setrlimit	crates/velc-execpath/src/standalone.rs:setrlimit	1	same	tests/aarch64/gaps/queries.c	
+misc/setrlimit.c:setrlimit	crates/velc-execpath/src/standalone.rs:setrlimit	4	same	tests/aarch64/gaps/queries.c	
+misc/syscall.c:syscall	crates/velc-linux/src/linux.rs:__velc_syscall_return	0	same	tests/aarch64/gaps/admin.c	
+misc/syslog.c:setlogmask	crates/velc-stdio/src/syslog.rs:setlogmask	1	same	tests/aarch64/gaps/logging.c	
+misc/syslog.c:closelog	crates/velc-stdio/src/syslog.rs:closelog	0	same	tests/aarch64/gaps/logging.c	
+misc/syslog.c:__openlog	crates/velc-stdio/src/syslog.rs:open_socket	1	same	tests/aarch64/gaps/logging.c	
+misc/syslog.c:openlog	crates/velc-stdio/src/syslog.rs:openlog	3	same	tests/aarch64/gaps/logging.c	
+misc/syslog.c:is_lost_conn	crates/velc-stdio/src/syslog.rs:lost_connection	3	same	tests/aarch64/gaps/logging.c	
+misc/syslog.c:_vsyslog	crates/velc-stdio/src/syslog.rs:render	13	fixed fix(stdio): use the C names of the months in syslog	tests/aarch64/gaps/logging.c	with a catalogue for LC_TIME the names were translated, or nothing was sent
+misc/syslog.c:__vsyslog	crates/velc-stdio/src/syslog.rs:__velc_vsyslog	2	same	tests/aarch64/gaps/logging.c	
+misc/syslog.c:syslog	crates/velc-stdio/src/va_entry_aarch64.S:syslog	0	same	tests/aarch64/gaps/logging.c	
+misc/uname.c:uname	crates/velc-posix/src/posix.rs:uname	0	same	tests/aarch64/gaps/admin.c	
+misc/wordexp.c:reap	crates/velc-wordexp/src/standalone.rs:reap	2	same	tests/aarch64/gaps/wordexp.c	
+misc/wordexp.c:getword	crates/velc-wordexp/src/standalone.rs:next_word	1	same	tests/aarch64/gaps/wordexp.c	
+misc/wordexp.c:do_wordexp	crates/velc-wordexp/src/standalone.rs:expand	50	same	tests/aarch64/gaps/wordexp.c	the C overruns the vector for WRDE_DOOFFS with a large we_offs, and loses the word if memory ends
+misc/wordexp.c:wordexp	crates/velc-wordexp/src/standalone.rs:wordexp	0	same	tests/aarch64/gaps/wordexp.c	
+misc/wordexp.c:wordfree	crates/velc-glob/src/standalone.rs:wordfree	2	same	tests/aarch64/gaps/wordexp.c	
+conf/confstr.c:confstr	crates/velc-confquery/src/standalone.rs:confstr	3	same	tests/aarch64/gaps/queries.c	
+conf/fpathconf.c:fpathconf	crates/velc-confquery/src/standalone.rs:fpathconf	1	same	tests/aarch64/gaps/queries.c	
+conf/legacy.c:get_nprocs_conf	crates/velc-linux/src/linux.rs:get_nprocs_conf	0	same	tests/aarch64/gaps/texts.c	
+conf/legacy.c:get_nprocs	crates/velc-linux/src/linux.rs:get_nprocs	0	same	tests/aarch64/gaps/texts.c	
+conf/legacy.c:get_phys_pages	crates/velc-linux/src/linux.rs:get_phys_pages	0	same	tests/aarch64/gaps/texts.c	
+conf/legacy.c:get_avphys_pages	crates/velc-linux/src/linux.rs:get_avphys_pages	0	same	tests/aarch64/gaps/texts.c	
+conf/pathconf.c:pathconf	crates/velc-confquery/src/standalone.rs:pathconf	0	same	tests/aarch64/gaps/queries.c	
+conf/sysconf.c:sysconf	crates/velc-linux/src/linux.rs:sysconf	32	fixed fix(linux): answer every name of sysconf	tests/aarch64/gaps/queries.c	about 90 names
+dirent/alphasort.c:alphasort	crates/velc-dirfd/src/scan.rs:alphasort	0	same	tests/aarch64/gaps/dirs.c	
+dirent/closedir.c:closedir	crates/velc-dirfd/src/directory.rs:closedir	0	same	tests/aarch64/gaps/dirs.c	
+dirent/dirfd.c:dirfd	crates/velc-dirfd/src/directory.rs:dirfd	0	same	tests/aarch64/gaps/dirs.c	
+dirent/fdopendir.c:fdopendir	crates/velc-dirfd/src/directory.rs:fdopendir	4	same	tests/aarch64/gaps/dirs.c	
+dirent/opendir.c:opendir	crates/velc-dirfd/src/directory.rs:opendir	2	same	tests/aarch64/gaps/dirs.c	
+dirent/posix_getdents.c:posix_getdents	crates/velc-dirfd/src/scan.rs:posix_getdents	2	same	tests/aarch64/gaps/dirs.c	
+dirent/readdir.c:readdir	crates/velc-dirfd/src/directory.rs:next	4	fixed fix(dirfd): accept names of more than 255 bytes	tests/aarch64/gaps/dirs.c	a record without a name, which the kernel does not give, is EIO
+dirent/readdir_r.c:readdir_r	crates/velc-dirfd/src/directory.rs:readdir_r	2	fixed fix(dirfd): lock the stream in readdir_r, rewinddir and seekdir	tests/aarch64/gaps/dirs.c	
+dirent/rewinddir.c:rewinddir	crates/velc-dirfd/src/directory.rs:rewinddir	0	fixed fix(dirfd): lock the stream in readdir_r, rewinddir and seekdir	none: the race has no fixed result; readdir_r shows the lock	
+dirent/scandir.c:scandir	crates/velc-dirfd/src/scan.rs:scandir	12	fixed fix(dirfd): accept names of more than 255 bytes	tests/aarch64/gaps/dirs.c	
+dirent/seekdir.c:seekdir	crates/velc-dirfd/src/directory.rs:seekdir	0	fixed fix(dirfd): lock the stream in readdir_r, rewinddir and seekdir	none: the race has no fixed result; readdir_r shows the lock	
+dirent/telldir.c:telldir	crates/velc-dirfd/src/directory.rs:telldir	0	same	tests/aarch64/gaps/dirs.c	
+dirent/versionsort.c:versionsort	crates/velc-dirfd/src/scan.rs:versionsort	0	same	tests/aarch64/gaps/texts.c	
+temp/__randname.c:__randname	crates/velc-temp/src/tempfile.rs:temporary	1	intended: the letters come from getrandom, so a name cannot be guessed (docs/aarch64.md)	none: random	
+temp/mkdtemp.c:mkdtemp	crates/velc-temp/src/tempfile.rs:mkdtemp	5	same	tests/aarch64/gaps/points.c tests/temp/smoke.c	fails if getrandom fails
+temp/mkostemp.c:mkostemp	crates/velc-temp/src/tempfile.rs:mkostemp	0	same	tests/aarch64/gaps/points.c tests/temp/smoke.c	fails if getrandom fails
+temp/mkostemps.c:__mkostemps	crates/velc-temp/src/tempfile.rs:__mkostemps	6	same	tests/aarch64/gaps/points.c tests/temp/smoke.c	fails if getrandom fails
+temp/mkstemp.c:mkstemp	crates/velc-temp/src/tempfile.rs:mkstemp	0	same	tests/aarch64/gaps/points.c tests/temp/smoke.c	fails if getrandom fails
+temp/mkstemps.c:mkstemps	crates/velc-temp/src/tempfile.rs:mkstemps	0	same	tests/aarch64/gaps/points.c tests/temp/smoke.c	fails if getrandom fails
+temp/mktemp.c:mktemp	crates/velc-tmpname/src/standalone.rs:mktemp	5	same	tests/aarch64/gaps/names.c	
+legacy/cuserid.c:cuserid	crates/velc-legacy/src/standalone.rs:cuserid	4	same	tests/aarch64/gaps/names.c	
+legacy/daemon.c:daemon	crates/velc-legacy/src/standalone.rs:daemon	16	same	tests/aarch64/gaps/names.c	
+legacy/err.c:vwarn	crates/velc-stdio/src/err.rs:vwarn	1	same	tests/aarch64/gaps/writes.c	
+legacy/err.c:vwarnx	crates/velc-stdio/src/err.rs:vwarnx	1	same	tests/aarch64/gaps/writes.c	
+legacy/err.c:verr	crates/velc-stdio/src/err.rs:verr	0	same	tests/aarch64/gaps/writes.c	
+legacy/err.c:verrx	crates/velc-stdio/src/err.rs:verrx	0	same	tests/aarch64/gaps/writes.c	
+legacy/err.c:warn	crates/velc-stdio/src/va_entry_aarch64.S:warn	0	same	tests/aarch64/gaps/writes.c	
+legacy/err.c:warnx	crates/velc-stdio/src/va_entry_aarch64.S:warnx	0	same	tests/aarch64/gaps/writes.c	
+legacy/err.c:err	crates/velc-stdio/src/va_entry_aarch64.S:err	0	same	tests/aarch64/gaps/writes.c	
+legacy/err.c:errx	crates/velc-stdio/src/va_entry_aarch64.S:errx	0	same	tests/aarch64/gaps/writes.c	
+legacy/euidaccess.c:euidaccess	crates/velc-fsstat/src/standalone.rs:eaccess	0	open: without faccessat2 (Linux before 5.8) and with other effective ids velc fails with ENOSYS where the C asks a child	tests/fsstat/smoke.c	the same with faccessat2; the old kernel was not run
+legacy/ftw.c:ftw	crates/velc-ftw/src/standalone.rs:ftw	0	fixed fix(ftw): do not follow links in ftw	tests/aarch64/gaps/dirs.c	
+legacy/futimes.c:futimes	crates/velc-fsmeta/src/fsmeta.rs:via_timeval	1	fixed fix(fsmeta): let the kernel check the time of futimes and lutimes	tests/aarch64/gaps/queries.c	
+legacy/getdtablesize.c:getdtablesize	crates/velc-confquery/src/standalone.rs:getdtablesize	1	same	tests/aarch64/gaps/queries.c	
+legacy/getloadavg.c:getloadavg	crates/velc-makeshim/src/standalone.rs:getloadavg	4	same	tests/gnu-make/wrappers.c	
+legacy/getpagesize.c:getpagesize	crates/velc-confquery/src/standalone.rs:getpagesize	0	same	tests/aarch64/gaps/texts.c	
+legacy/getpass.c:getpass	crates/velc-legacy/src/standalone.rs:getpass	6	same	tests/aarch64/gaps/names.c	
+legacy/getusershell.c:endusershell	crates/velc-accounts/src/standalone.rs:endusershell	1	same	tests/usershell/fixture.c	
+legacy/getusershell.c:setusershell	crates/velc-accounts/src/standalone.rs:setusershell	2	same	tests/usershell/fixture.c	
+legacy/getusershell.c:getusershell	crates/velc-accounts/src/standalone.rs:getusershell	6	same	tests/usershell/fixture.c	
+legacy/isastream.c:isastream	crates/velc-linux/src/locks.rs:isastream	1	same	tests/aarch64/gaps/points.c	
+legacy/lutimes.c:lutimes	crates/velc-fsmeta/src/fsmeta.rs:via_timeval	2	fixed fix(fsmeta): let the kernel check the time of futimes and lutimes	tests/aarch64/gaps/queries.c	
+legacy/ulimit.c:ulimit	crates/velc-procfd/src/ulimit.rs:__velc_ulimit	2	same	tests/ulimit-own/live.c	
+legacy/utmpx.c:endutxent	crates/velc-accounts/src/utmp.rs:endutxent	0	same	tests/utmp/fixture.c	
+legacy/utmpx.c:setutxent	crates/velc-accounts/src/utmp.rs:setutxent	0	same	tests/utmp/fixture.c	
+legacy/utmpx.c:getutxent	crates/velc-accounts/src/utmp.rs:getutxent	0	same	tests/utmp/fixture.c	
+legacy/utmpx.c:getutxid	crates/velc-accounts/src/utmp.rs:getutxid	0	same	tests/utmp/fixture.c	
+legacy/utmpx.c:getutxline	crates/velc-accounts/src/utmp.rs:getutxline	0	same	tests/utmp/fixture.c	
+legacy/utmpx.c:pututxline	crates/velc-accounts/src/utmp.rs:pututxline	0	same	tests/utmp/fixture.c	
+legacy/utmpx.c:updwtmpx	crates/velc-accounts/src/utmp.rs:updwtmpx	0	same	tests/utmp/fixture.c	
+legacy/utmpx.c:__utmpxname	crates/velc-accounts/src/utmp.rs:__velc_utmpxname	0	same	tests/utmp/fixture.c	
+legacy/valloc.c:valloc	crates/velc-alloc/src/allocator.rs:valloc	0	open: aligns to 4096 where the C takes the page size of the kernel	none: needs an AArch64 kernel with larger pages	
