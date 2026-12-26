@@ -1,7 +1,10 @@
-# Both targets: one job makes the tools and references (and, for x86-64, every
-# profile with its proofs), the others test exactly these files. Nothing is
-# taken from an earlier run. Each suite reports by itself, so one failure does
-# not hide the rest; the run passes only if every job does.
+# Both targets: "prepare" makes the tools and references, and the other jobs use
+# exactly these files. Nothing is taken from an earlier run. On AArch64 every job
+# builds velc again, which takes seconds, and one of them proves it. On x86-64
+# "verify" proves and builds all profiles once, and the tests take its objects,
+# since they link nothing that the verifier did not emit. Each suite reports by
+# itself, so one failure does not hide the rest; the run passes only if every
+# job does.
 name: velc
 on:
   push:
@@ -14,7 +17,8 @@ concurrency:
   # Every commit of main gets its result.
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
-  x86_64-build:
+  x86_64-prepare:
+    name: x86_64 / prepare
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     steps:
@@ -25,6 +29,32 @@ jobs:
         run: tools/lab/ci-x86.sh make bootstrap
       - name: Build pinned musl against the official release
         run: tools/lab/ci-x86.sh make refs libc-test-source
+      - name: Pack
+        run: tar -c --zstd -f "$RUNNER_TEMP/tools.tar.zst" .toolchain .refs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: x86_64-tools
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+          path: ${{ runner.temp }}/tools.tar.zst
+  x86_64-verify:
+    name: x86_64 / verify
+    needs: x86_64-prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: x86_64-tools
+          path: ${{ runner.temp }}
+      - name: Unpack
+        run: |
+          tar -x -f "$RUNNER_TEMP/tools.tar.zst"
+          rm "$RUNNER_TEMP/tools.tar.zst"
       - name: Verify every profile and compare the objects
         run: VELC_VERIFY_JOBS=4 tools/lab/ci-x86.sh ./tools/build.sh matrix
       - name: Pack
@@ -37,7 +67,8 @@ jobs:
           retention-days: 3
           path: ${{ runner.temp }}/built.tar.zst
   x86_64-check:
-    needs: x86_64-build
+    name: x86_64 / ${{ matrix.name || format('test {0}', matrix.shard) }}
+    needs: x86_64-verify
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     strategy:
@@ -75,7 +106,8 @@ jobs:
           if-no-files-found: error
           path: result.json
   x86_64-applications:
-    needs: x86_64-build
+    name: x86_64 / apps
+    needs: x86_64-verify
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     steps:
@@ -104,7 +136,8 @@ jobs:
           name: x86_64-applications
           if-no-files-found: error
           path: result-applications.json
-  aarch64-tools:
+  aarch64-prepare:
+    name: aarch64 / prepare
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 120
     env:
@@ -133,7 +166,8 @@ jobs:
           retention-days: 3
           path: ${{ runner.temp }}/tools.tar.zst
   aarch64-check:
-    needs: aarch64-tools
+    name: aarch64 / ${{ matrix.name }}
+    needs: aarch64-prepare
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 350
     env:
