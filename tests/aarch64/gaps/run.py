@@ -69,6 +69,7 @@ TESTS = {
     "formats": [],
     "calendar": [],
     "translations": [],
+    "charsets": [],
 }
 
 
