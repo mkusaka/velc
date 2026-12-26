@@ -30,7 +30,7 @@ unsafe extern "C" {
     fn __gmtime_r(time: *const c_long, out: *mut Tm) -> *mut Tm;
     fn __asctime_r(tm: *const Tm, buf: *mut c_char) -> *mut c_char;
     fn asctime(tm: *const Tm) -> *mut c_char;
-    fn timegm(tm: *mut Tm) -> c_long;
+    fn __velc_tm_seconds(tm: *const Tm) -> c_long;
     #[cfg_attr(not(test), link_name = "__velc_open_plain")]
     fn open(name: *const c_char, flags: c_int, ...) -> c_int;
     #[link_name = "__mmap"]
@@ -678,6 +678,9 @@ fn abbreviation(bytes: &'static [u8], l: tzif::Layout, at: usize) -> *const c_ch
 
 /// The rule and the two names that a file gives, and its reader state.
 fn read_file(bytes: &'static [u8]) -> Option<(ZoneFile, Tz, [*const c_char; 2])> {
+    if bytes.len() > tzif::MAX_BYTES {
+        return None;
+    }
     let l = tzif::layout(bytes)?;
     if !tzif::validate_events(bytes, l) {
         return None;
@@ -958,27 +961,13 @@ unsafe extern "C" fn __localtime_r(time: *const c_long, out: *mut Tm) -> *mut Tm
 unsafe extern "C" fn mktime(tm: *mut Tm) -> c_long {
     let saved = unsafe { __errno_location().read() };
     let isdst = unsafe { (*tm).isdst };
-    let temp = unsafe {
-        Tm {
-            sec: (*tm).sec,
-            min: (*tm).min,
-            hour: (*tm).hour,
-            mday: (*tm).mday,
-            mon: (*tm).mon,
-            year: (*tm).year,
-            wday: 0,
-            yday: 0,
-            isdst: 0,
-            gmtoff: 0,
-            zone: null(),
-        }
-    };
-    let mut temp = temp;
-    set_errno(0);
-    let naive = unsafe { timegm(&mut temp) };
-    if naive == -1 && unsafe { __errno_location().read() } != 0 {
+    let naive = unsafe { __velc_tm_seconds(tm) };
+    // No offset brings such a time back into the years of struct tm.
+    if naive.unsigned_abs() > 70_000_000_000_000_000 {
+        set_errno(75);
         return -1;
     }
+    let mut temp = MaybeUninit::<Tm>::uninit();
     let rule = match resolve(naive, true) {
         Ok(r) => r,
         Err(e) => {
@@ -987,10 +976,10 @@ unsafe extern "C" fn mktime(tm: *mut Tm) -> c_long {
         }
     };
     let t = wall_to_utc(naive, isdst, rule.now.dst, rule.now.east, rule.opposite);
-    match convert(t, &mut temp) {
+    match convert(t, temp.as_mut_ptr()) {
         Ok(()) => {
             unsafe {
-                tm.write(temp);
+                tm.write(temp.assume_init());
             }
             set_errno(saved);
             t

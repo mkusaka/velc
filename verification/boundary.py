@@ -60,7 +60,7 @@ ENDLESS = {
     "crates/velc-stdio/src/stream_lock.rs": "contend",
     "crates/velc-stdio/src/buffer.rs": "send",
     # A locale may have a format that names itself, as with musl. The loops all end.
-    "crates/velc-strftime/src/standalone.rs": "format_translation pieces localized expansion year_width run",
+    "crates/velc-strftime/src/standalone.rs": "pieces localized expansion year_width run",
     "crates/velc-strftime/src/wide.rs": "convert run",
     "crates/velc-sync/src/standalone.rs": "enter leave",
     "crates/velc-temp/src/entropy.rs": "gather",

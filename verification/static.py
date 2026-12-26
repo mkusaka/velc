@@ -137,8 +137,8 @@ units = {
     "fmod": (81, {"":"residue normalize64 normalize32 compute64 compute32 semantic64 semantic32 scaled_mod order_value"}),
     "strptime": (25, {"": "white decimal alpha fold whitespace lane range_width range_value read_range field_slot match_bytes signed_bits date_year marked_year zone_digits meridiem date_window project_end date_error complete_match"}),
     "strftime": (68, {
-        "": ("slot terminator next_used format_result classify width_digit width_step year_pad digit_step iso_week leap num "
-             "Out::byte Out::bytes Out::text Out::repeat Out::stop Out::number name_text format_translation pieces localized "
+        "": ("slot terminator next_used format_result classify width_digit width_step year_pad digit_step full_weeks iso_week leap num "
+             "Out::byte Out::bytes Out::text Out::repeat Out::stop Out::number name_text pieces localized "
              "week expansion year_width run field_digits"),
         "wide": "field_width year_prefix WideOut::push WideOut::put WideOut::finish append convert run",
         "caller": "Room::new Room::set put Text::new Text::peek Text::skip Text::place at at_mut"}),

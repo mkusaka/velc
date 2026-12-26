@@ -1132,14 +1132,14 @@ crates/velc-resolver/src/transport.rs:guarded:external-body:38720c09d2	38720c09d
 crates/velc-resolver/src/transport.rs:receive_all:no-decreases:9e5c8719f8	9e5c8719f8	C2	boundary: clock and servers	network		high	reading	ends by the clock or when no datagram is left
 crates/velc-resolver/src/transport.rs:run:no-decreases:75b407c32e	75b407c32e	C2	boundary: clock and servers	network		high	reading	ends by the clock or when no datagram is left
 crates/velc-strftime/src/standalone.rs:name_of:unsafe-block:56e99df399	6d54b5e4c6	D	boundary: C caller	locale file		high	reading	the locale is live; its texts end with a zero and stay
-crates/velc-strftime/src/standalone.rs:seconds_of:unsafe-block:f69604d884	a730184481	B	verus: a contract of the called velc code states it	none		high	reading	the slot of errno of the thread, and a live struct tm for timegm
+crates/velc-strftime/src/standalone.rs:seconds_of:unsafe-block:9632245f90	6c03a6c7d9	B	verus: a contract of the called velc code states it	none		high	reading	a live struct tm for the seconds of its members
 crates/velc-strftime/src/standalone.rs:Date::get:external-body:5360c163ee	5360c163ee	D	boundary: C caller	C caller		high	reading	the members that the conversion uses have a value
 crates/velc-strftime/src/standalone.rs:Date::get:unsafe-block:750645450b	5360c163ee	D	boundary: C caller	C caller		high	reading	the members that the conversion uses have a value
 crates/velc-strftime/src/standalone.rs:Date::offset:external-body:6d88b5ef33	6d88b5ef33	D	boundary: C caller	C caller		high	reading	the members that the conversion uses have a value
 crates/velc-strftime/src/standalone.rs:Date::offset:unsafe-block:b7215a95ca	6d88b5ef33	D	boundary: C caller	C caller		high	reading	the members that the conversion uses have a value
 crates/velc-strftime/src/standalone.rs:Date::zone:external-body:2ec29229c5	2ec29229c5	D	boundary: C caller	C caller		high	reading	the members that the conversion uses have a value
 crates/velc-strftime/src/standalone.rs:Date::zone:unsafe-block:6e5cbeee2e	2ec29229c5	D	boundary: C caller	C caller		high	reading	the members that the conversion uses have a value
-crates/velc-strftime/src/standalone.rs:Date::seconds:external-body:5dac5ae40c	5dac5ae40c	D	boundary: C caller	C caller		high	reading	the members that the conversion uses have a value
+crates/velc-strftime/src/standalone.rs:Date::seconds:external-body:779ec4b260	779ec4b260	D	boundary: C caller	C caller		high	reading	the members that the conversion uses have a value
 crates/velc-strftime/src/standalone.rs:day:external-body:be14ca726a	be14ca726a	D	boundary: C caller	locale file		high	reading	the locale is live; its texts end with a zero and stay
 crates/velc-strftime/src/standalone.rs:month:external-body:075756b887	075756b887	D	boundary: C caller	locale file		high	reading	the locale is live; its texts end with a zero and stay
 crates/velc-strftime/src/standalone.rs:half:external-body:f2dc3fc964	f2dc3fc964	D	boundary: C caller	locale file		high	reading	the locale is live; its texts end with a zero and stay
@@ -1147,10 +1147,9 @@ crates/velc-strftime/src/standalone.rs:format_of:external-body:431e935034	431e93
 crates/velc-strftime/src/standalone.rs:format_of:unsafe-block:f274637488	431e935034	D	boundary: C caller	locale file		high	reading	the locale is live; its texts end with a zero and stay
 crates/velc-strftime/src/standalone.rs:__strftime_l:unsafe-block:37823971ea	7d266326c2	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the positions are proven
 crates/velc-strftime/src/standalone.rs:strftime:unsafe-block:799bf23d1a	b4302a21d7	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the positions are proven
-crates/velc-strftime/src/standalone.rs:format_translation:no-decreases:2d8f282b8c	2d8f282b8c	C2	boundary: the locale file, whose format may name itself	locale file		high	reading	every loop ends; the recursion through a translated format is that of musl
 crates/velc-strftime/src/standalone.rs:pieces:no-decreases:bf9cbc2a30	bf9cbc2a30	C2	boundary: the locale file, whose format may name itself	locale file		high	reading	every loop ends; the recursion through a translated format is that of musl
-crates/velc-strftime/src/standalone.rs:localized:no-decreases:ae3724fae8	ae3724fae8	C2	boundary: the locale file, whose format may name itself	locale file		high	reading	every loop ends; the recursion through a translated format is that of musl
-crates/velc-strftime/src/standalone.rs:expansion:no-decreases:89dd651693	89dd651693	C2	boundary: the locale file, whose format may name itself	locale file		high	reading	every loop ends; the recursion through a translated format is that of musl
+crates/velc-strftime/src/standalone.rs:localized:no-decreases:dd48fc6b51	dd48fc6b51	C2	boundary: the locale file, whose format may name itself	locale file		high	reading	every loop ends; the recursion through a translated format is that of musl
+crates/velc-strftime/src/standalone.rs:expansion:no-decreases:c1f815e49c	c1f815e49c	C2	boundary: the locale file, whose format may name itself	locale file		high	reading	every loop ends; the recursion through a translated format is that of musl
 crates/velc-strftime/src/standalone.rs:year_width:no-decreases:75da66dd4e	75da66dd4e	C2	boundary: the locale file, whose format may name itself	locale file		high	reading	every loop ends; the recursion through a translated format is that of musl
 crates/velc-strftime/src/standalone.rs:run:no-decreases:32ad2c68e7	32ad2c68e7	C2	boundary: the locale file, whose format may name itself	locale file		high	reading	every loop ends; the recursion through a translated format is that of musl
 crates/velc-strftime/src/wide.rs:parse:external-body:7f7022513a	7f7022513a	B	verus: a contract of the called velc code states it	C caller		high	reading	wcstoul stays in a string that ends and sets `next` to a place in it

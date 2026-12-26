@@ -524,6 +524,26 @@ fn tm_at(t: i64) -> Option<Tm> {
     })
 }
 
+/// The seconds since 1970 of any members, also where no tm could hold the
+/// normalized year.
+///
+/// # Safety
+/// The input points to one readable C tm; its derived members are not read.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_tm_seconds(tm: *const Tm) -> c_long {
+    let (year, mon, mday, hour, min, sec) = unsafe {
+        (
+            (*tm).year,
+            (*tm).mon,
+            (*tm).mday,
+            (*tm).hour,
+            (*tm).min,
+            (*tm).sec,
+        )
+    };
+    encode_fields(year, mon, mday, hour, min, sec)
+}
+
 unsafe extern "C" {
     fn __errno_location() -> *mut c_int;
 }
@@ -572,18 +592,7 @@ pub unsafe extern "C" fn gmtime(t: *const c_long) -> *mut Tm {
 /// The input points to one readable and writable C tm.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn timegm(tm: *mut Tm) -> c_long {
-    // timegm does not examine the derived or timezone fields; they may be uninitialized.
-    let (year, mon, mday, hour, min, sec) = unsafe {
-        (
-            (*tm).year,
-            (*tm).mon,
-            (*tm).mday,
-            (*tm).hour,
-            (*tm).min,
-            (*tm).sec,
-        )
-    };
-    let sec = encode_fields(year, mon, mday, hour, min, sec);
+    let sec = unsafe { __velc_tm_seconds(tm) };
     let Some(next) = tm_at(sec) else {
         overflow();
         return -1;
@@ -615,10 +624,11 @@ fn format_time(tm: &DisplayTime) -> Option<[u8; 26]> {
     b[3] = b' ';
     (b[4], b[5], b[6]) = (mon[0], mon[1], mon[2]);
     let year = 1900 + tm.year as i64;
-    if !(1..=31).contains(&tm.mday)
-        || !(0..=23).contains(&tm.hour)
-        || !(0..=59).contains(&tm.min)
-        || !(0..=60).contains(&tm.sec)
+    // Two digits fit even where the time is not valid. The reference stops the
+    // program when the text does not fit.
+    if [tm.mday, tm.hour, tm.min, tm.sec]
+        .iter()
+        .any(|n| !(0..=99).contains(n))
         || !(-999..=9999).contains(&year)
     {
         return None;
@@ -684,7 +694,7 @@ core::arch::global_asm!(
     ".set asctime_r, __asctime_r",
 );
 
-core::arch::global_asm!(".hidden __velc_civil_utc_name");
+core::arch::global_asm!(".hidden __velc_civil_utc_name", ".hidden __velc_tm_seconds");
 #[unsafe(no_mangle)]
 extern "C" fn __velc_civil_utc_name() -> *const c_char {
     UTC.as_ptr().cast()

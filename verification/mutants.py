@@ -768,7 +768,7 @@ ROWS = [
     ("strftime", "standalone.rs", "pieces", "s.len()-i>=2", "s.len()-i>=1"),
     ("strftime", "standalone.rs", "year_width", "end-from>=2", "end-from>=1"),
     ("strftime", "standalone.rs", "year_width", "if end>0 &&", "if"),
-    ("strftime", "standalone.rs", "week", "|| w>6 ||", "|| w>7 ||"),
+    ("strftime", "standalone.rs", "iso_week", "wrapping_add(371)", "wrapping_add(372)"),
     ("strftime", "standalone.rs", "expansion", "        _=>false,\n    }\n}", "        _=>true,\n    }\n}"),
     ("strftime", "standalone.rs", "run", "            o.stop();\n            return", "            return"),
     ("strftime", "standalone.rs", "field_digits", "        f.skip();\n", ""),

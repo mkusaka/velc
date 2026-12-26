@@ -40,7 +40,7 @@ const _: () = assert!(core::mem::offset_of!(Tm, dst) == 32 && core::mem::offset_
 
 unsafe extern "C" {
     fn __velc_current_zone_name(p: *const c_char) -> *const c_char;
-    fn timegm(tm: *mut Tm) -> c_long;
+    fn __velc_tm_seconds(tm: *const Tm) -> c_long;
     fn __errno_location() -> *mut i32;
 }
 verus! {
@@ -96,24 +96,25 @@ spec fn week_rule(w:int,d:int,cur:bool,prev:bool)->int {
     let jan=(w+371-d)%7;
     let raw=(d+7-(w+6)%7)/7+(if (w+369-d)%7<=2 {1int}else{0int});
     if raw==0 {if (jan+6)%7==4||((jan+6)%7==5&&prev){53int}else{52int}}
-    else if raw>=53 {if jan==4||(jan==3&&cur){53int}else{1int}}
+    else if raw==53 {if jan==4||(jan==3&&cur){53int}else{1int}}
     else {raw}
 }
-fn iso_week(w:i64,d:i64,cur:bool,prev:bool)->(r:i64)
-    requires 0<=w<=6,0<=d<=365,
-    ensures 1<=r<=53,r==week_rule(w as int,d as int,cur,prev),
+/// The weeks before the day `d` of the year, for the day `w` of the week. As in
+/// the reference, days outside their ranges wrap around at 32 bits.
+fn full_weeks(w:u32,d:u32)->(r:u32)
+    ensures 0<=w<=6 && 0<=d<=365 ==> r==(d as int+7-w as int)/7,
+{ d.wrapping_add(7).wrapping_sub(w)/7 }
+fn iso_week(w:u32,d:u32,cur:bool,prev:bool)->(r:u32)
+    ensures 0<=w<=6 && 0<=d<=365 ==> 1<=r<=53 && r==week_rule(w as int,d as int,cur,prev),
 {
-    let w=w as u64;
-    let d=d as u64;
-    let j=(w+371-d)%7;
-    let weekday=(w+6)%7;
-    let mut k=(d+7-weekday)/7;
-    if (w+369-d)%7<=2 {k+=1;}
+    let mut k=full_weeks(w.wrapping_add(6)%7,d);
+    if w.wrapping_add(369).wrapping_sub(d)%7<=2 {k=k.wrapping_add(1);}
     if k==0 {
-        let dec=(j+6)%7;
+        let dec=w.wrapping_add(6).wrapping_sub(d)%7;
         return if dec==4 || (dec==5 && prev) {53} else {52};
     }
-    if k>=53 { if j==4 || (j==3 && cur) {53}else{1} } else {k as i64}
+    let j=w.wrapping_add(371).wrapping_sub(d)%7;
+    if k==53 && j!=4 && !(j==3 && cur) {1} else {k}
 }
 }
 
@@ -152,9 +153,8 @@ fn name_of(names: &'static [[&'static CStr; 2]], i: i32, full: bool, loc: Locale
     })
 }
 
-/// `timegm` with a clean errno, which tells a failure from the second before 1970.
-fn seconds_of(t: Date<'_>) -> Option<i64> {
-    let mut v = Tm {
+fn seconds_of(t: Date<'_>) -> i64 {
+    let v = Tm {
         sec: t.get(Field::Sec),
         min: t.get(Field::Min),
         hour: t.get(Field::Hour),
@@ -167,16 +167,8 @@ fn seconds_of(t: Date<'_>) -> Option<i64> {
         off: 0,
         zone: null(),
     };
-    // SAFETY: the runtime owns an errno slot for every thread, and `v` is live.
-    unsafe {
-        let errno = __errno_location();
-        let saved = errno.read();
-        errno.write(0);
-        let tick = timegm(&mut v);
-        let fail = tick == -1 && errno.read() != 0;
-        errno.write(saved);
-        if fail { None } else { Some(tick) }
-    }
+    // SAFETY: `v` is live.
+    unsafe { __velc_tm_seconds(&v) }
 }
 
 verus! {
@@ -350,10 +342,10 @@ impl<'a> Date<'a> {
         // immutable and stays.
         unsafe {Text::bytes(__velc_current_zone_name((*self.0.cast::<Tm>()).zone).cast())}
     }
-    /// The seconds since 1970, if they fit.
+    /// The seconds since 1970.
     #[verifier::external_body]
     #[inline(always)]
-    fn seconds(self)->Option<i64> {seconds_of(self)}
+    fn seconds(self)->i64 {seconds_of(self)}
 }
 
 /// Sets errno to ERANGE.
@@ -409,22 +401,6 @@ fn name_text(t:Date<'_>,c:u8,loc:Locale)->(r:Option<Words>)
     }
 }
 
-/// Expands a locale's own format. An untranslated one is expanded in place by
-/// the caller; a translation goes through the 100-byte buffer musl uses, so
-/// an empty or overlong expansion fails.
-#[verifier::exec_allows_no_decreases_clause]
-fn format_translation(o:&mut Out<'_>,t:Date<'_>,format:Words,loc:Locale)->(r:bool)
-    requires old(o).fine(),
-    ensures final(o).after(*old(o)),
-{
-    let mut buffer=[0u8;100];
-    let mut part=Out{room:Room::over(&mut buffer),u:0};
-    let n=run(&mut part,format,t,loc);
-    if n==0 {return false;}
-    let Some(s)=buffer.get(..n) else {return false;};
-    o.bytes(s)
-}
-
 /// Pairs of a percent sign and a conversion, or of any byte and a byte to copy.
 #[verifier::exec_allows_no_decreases_clause]
 fn pieces(o:&mut Out<'_>,t:Date<'_>,s:&[u8],loc:Locale)->(r:bool)
@@ -444,16 +420,22 @@ fn pieces(o:&mut Out<'_>,t:Date<'_>,s:&[u8],loc:Locale)->(r:bool)
     true
 }
 
-/// One of the four formats that a locale may replace.
+/// One of the four formats that a locale may replace. They go through the
+/// 100-byte buffer musl uses, so an empty or overlong expansion fails.
 #[verifier::exec_allows_no_decreases_clause]
 fn localized(o:&mut Out<'_>,t:Date<'_>,c:u8,s:&[u8],loc:Locale)->(r:bool)
     requires old(o).fine(),
     ensures final(o).after(*old(o)),
 {
-    match format_of(c,loc) {
-        Some(format)=>format_translation(o,t,format,loc),
-        None=>pieces(o,t,s,loc),
-    }
+    let mut buffer=[0u8;100];
+    let mut part=Out{room:Room::over(&mut buffer),u:0};
+    let n=match format_of(c,loc) {
+        Some(format)=>run(&mut part,format,t,loc),
+        None=>if pieces(&mut part,t,s,loc) {part.u} else {0},
+    };
+    if n==0 {return false;}
+    let Some(s)=buffer.get(..n) else {return false;};
+    o.bytes(s)
 }
 
 /// The conversions that count weeks.
@@ -461,16 +443,15 @@ fn week(o:&mut Out<'_>,t:Date<'_>,c:u8,pad:u8)->(r:bool)
     requires old(o).fine(),
     ensures final(o).after(*old(o)),
 {
-    let w=t.get(Field::Wday) as i64;
-    let d=t.get(Field::Yday) as i64;
+    let w=t.get(Field::Wday) as u32;
+    let d=t.get(Field::Yday);
     let y=t.get(Field::Year) as i64+1900;
-    if w<0 || w>6 || d<0 || d>365 {return false;}
     if c==b'U' || c==b'W' {
-        return num(o,(d+7-if c==b'U' {w} else {(w+6)%7})/7,2,pad);
+        return num(o,full_weeks(if c==b'U' {w} else {w.wrapping_add(6)%7},d as u32) as i64,2,pad);
     }
-    let week=iso_week(w,d,leap(y),leap(y-1));
+    let week=iso_week(w,d as u32,leap(y),leap(y-1));
     let iso=if d<3 && week!=1 {y-1} else if d>360 && week==1 {y+1} else {y};
-    if c==b'V' {num(o,week,2,pad)} else if c==b'g' {num(o,iso%100,2,pad)} else {num(o,iso,4,pad)}
+    if c==b'V' {num(o,week as i64,2,pad)} else if c==b'g' {num(o,iso%100,2,pad)} else {num(o,iso,4,pad)}
 }
 
 /// Appends one conversion. False if it is unknown, fails or fills the room.
@@ -529,8 +510,7 @@ fn expansion(o:&mut Out<'_>,t:Date<'_>,c:u8,pad:u8,loc:Locale)->(r:bool)
             o.text(t.zone())
         }
         b's'=>{
-            let Some(tick)=t.seconds() else {return false;};
-            match tick.checked_sub(t.offset()) {
+            match t.seconds().checked_sub(t.offset()) {
                 Some(k)=>num(o,k,1,pad),
                 None=>false,
             }
