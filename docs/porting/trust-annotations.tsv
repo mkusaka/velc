@@ -772,8 +772,8 @@ crates/velc-net/src/ether.rs:ether_ntoa:unsafe-block:93528d7c96	4684d052e3	D	bou
 crates/velc-net/src/ip.rs:read_address:unsafe-fn:5d9e9bd7c0	996ea356b1	D	boundary: C caller	C caller		high	reading	4 or 16 bytes by the family, a string, and the size given; the stores are proven
 crates/velc-net/src/ip.rs:read_address:unsafe-block:600e37837d	996ea356b1	D	boundary: C caller	C caller		high	reading	4 or 16 bytes by the family, a string, and the size given; the stores are proven
 crates/velc-net/src/ip.rs:read_address:unsafe-block:9a345e5591	996ea356b1	D	boundary: C caller	C caller		high	reading	4 or 16 bytes by the family, a string, and the size given; the stores are proven
-crates/velc-net/src/ip.rs:inet_pton:unsafe-block:bae98228dc	3d4e76d85d	D	boundary: C caller	C caller		high	reading	4 or 16 bytes by the family, a string, and the size given; the stores are proven
 crates/velc-net/src/ip.rs:inet_ntop:unsafe-block:5620ec325e	2ae166082f	D	boundary: C caller	C caller		high	reading	4 or 16 bytes by the family, a string, and the size given; the stores are proven
+crates/velc-net/src/ip.rs:inet_pton:unsafe-block:6d0559eadd	a8af5f13f7	D	boundary: C caller	C caller		high	reading	4 or 16 bytes by the family, a string, and the size given; the stores are proven
 crates/velc-net/src/legacy.rs:__inet_aton:unsafe-block:d8d361d291	dba971a04c	D	boundary: C caller	C caller		high	reading	strtoul stops at the zero, and each step follows a dot; the output has four bytes
 crates/velc-net/src/legacy.rs:__inet_aton:unsafe-block:dba1f2c652	dba971a04c	D	boundary: C caller	C caller		high	reading	strtoul stops at the zero, and each step follows a dot; the output has four bytes
 crates/velc-net/src/legacy.rs:__inet_aton:unsafe-block:b07229ba4a	dba971a04c	D	boundary: C caller	C caller		high	reading	strtoul stops at the zero, and each step follows a dot; the output has four bytes

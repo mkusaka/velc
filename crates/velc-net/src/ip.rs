@@ -1,4 +1,4 @@
-use crate::caller::{Room, bytes, head};
+use crate::caller::{Room, head};
 use crate::checks::{self, Write};
 use crate::sockets::{SockLen, errno};
 use core::ffi::{c_char, c_int, c_void};
@@ -93,7 +93,7 @@ pub unsafe extern "C" fn inet_pton(af: c_int, s: *const c_char, dst: *mut c_void
     }
     // SAFETY: the contract; the string has a value up to its zero.
     unsafe {
-        let text = bytes(s.cast(), strnlen(s, checks::SOURCE_MAX));
+        let text = core::slice::from_raw_parts(s.cast(), strnlen(s, checks::SOURCE_MAX));
         i32::from(read_address(af, text, dst.cast()))
     }
 }
