@@ -58,9 +58,6 @@ ENDLESS = {
     "crates/velc-sem/src/standalone.rs": "try_take post wait_for_token",
     "crates/velc-stdio/src/stream_lock.rs": "contend",
     "crates/velc-stdio/src/buffer.rs": "send",
-    # A locale may have a format that names itself, as with musl. The loops all end.
-    "crates/velc-strftime/src/standalone.rs": "pieces localized expansion year_width run",
-    "crates/velc-strftime/src/wide.rs": "convert run",
     "crates/velc-sync/src/standalone.rs": "enter leave",
     "crates/velc-temp/src/entropy.rs": "gather",
     "crates/velc-thread_sync_extra/src/standalone.rs": "begin_once enter spin_wait meet",
@@ -79,7 +76,19 @@ OPAQUE_TYPES = {"crates/velc-alloc/src/allocator.rs": "struct Drawer",
                 "crates/velc-loader/src/registry.rs": "pub struct Guard",
                 "crates/velc-lock/src/futex.rs": "pub tracked struct Queue",
                 "crates/velc-thread_sync_extra/src/standalone.rs": "pub struct Init",
-                "crates/velc-stdio/src/buffer.rs": "pub struct Reader"}
+                "crates/velc-stdio/src/buffer.rs": "pub struct Reader",
+                "crates/velc-cat/src/gettext.rs": "struct Block",
+                "crates/velc-cat/src/standalone.rs": "tracked struct Mapping",
+                "crates/velc-rt/src/auxv.rs": ("pub(super) tracked struct Slots", "pub(super) tracked struct Pairs"),
+                "crates/velc-rt/src/environment.rs": ("pub(super) tracked struct Text", "pub(super) tracked struct Vector"),
+                "crates/velc-strftime/src/standalone.rs": "struct Key"}
+# Constant C strings, whose number is all that is claimed.
+OPAQUE_TABLES = {"crates/velc-strftime/src/standalone.rs": "DAYS|MONTHS|HALVES|FORMATS"}
+# Types of ordinary Rust that a contract names, without a statement about them.
+NAMED_TYPES = {
+    "crates/velc-mem/src/lib.rs": ("CVoidSpec", r"#\[allow\(dead_code\)\]\s*pub struct CVoidSpec\(core::ffi::c_void\);"),
+    "crates/velc-stdio/src/output_bounds.rs": ("ExFile", r"#\[verifier::external_body\]\s*pub\(super\) struct ExFile\(File\);"),
+}
 # Loops whose proof sees the facts from before the loop. This takes nothing for
 # granted; the contract of an atomic update cannot be named in an invariant.
 OPEN_LOOPS = {"crates/velc-sem/src/standalone.rs": "wait_once", "crates/velc-lock/src/futex.rs": "park|wait_in_crowd",
@@ -309,10 +318,16 @@ def inspect(path, data):
             result.setdefault("type_invariants", []).append(declaration[1])
             continue
         if kind == "external_type_specification":
-            if path != "crates/velc-mem/src/lib.rs" or not re.match(
-                    r"#\[allow\(dead_code\)\]\s*pub struct CVoidSpec\(core::ffi::c_void\);", tail):
+            name, declaration = NAMED_TYPES.get(path, ("", "(?!)"))
+            if not re.match(declaration, tail):
                 raise ValueError(f"unreviewed type specification in {path}")
-            result["external_type"] = "CVoidSpec"
+            result["external_type"] = name
+            continue
+        if kind == "external_derive":
+            # Clone and Copy of a type that only trusted bodies look into.
+            if path != "crates/velc-strftime/src/standalone.rs" or not re.match(
+                    r"#\[verifier::external_body\]\s*struct Key\(&'static CStr\);", tail):
+                raise ValueError(f"unreviewed derived code in {path}")
             continue
         if kind == "assume_unsupported_attributes":
             first, tail = tail.split("\n", 1)
@@ -359,6 +374,12 @@ def inspect(path, data):
             types = OPAQUE_TYPES.get(path, ())
             if types and tail.startswith(types):
                 result["external_type"] = types if isinstance(types, str) else ", ".join(types)
+                continue
+            table = re.match(rf"const ({OPAQUE_TABLES.get(path, '(?!)')}):", tail)
+            if table:
+                bodies.append(table[1])
+                continue
+            if path in NAMED_TYPES and tail.startswith(f"pub(super) struct {NAMED_TYPES[path][0]}("):
                 continue
             destination = bodies
         else:
