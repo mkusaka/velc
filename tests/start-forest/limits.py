@@ -1,4 +1,4 @@
-"""Valid owned graph outside the implemented profile: explicit non-parity."""
+"""Larger graphs and a cycle."""
 from pathlib import Path as P
 import subprocess as sp,tempfile,sys
 cc,ref,owned,src=map(lambda p:P(p).resolve(),sys.argv[1:])
@@ -14,12 +14,15 @@ with tempfile.TemporaryDirectory() as td:
         for lib in (ref,owned):
             p=t/'owner';p.unlink(missing_ok=True);p.symlink_to(lib)
             z=sp.run([f],env={'LC_ALL':'C'},cwd=t/'away',capture_output=True,timeout=8)
-            if lib==ref:assert z.returncode==0 and z.stdout.startswith(b'ran') and len(z.stdout)==3+n and not z.stderr,(label,z)
-            else:assert (z.returncode,z.stdout,z.stderr)==(127,b'',b''),(label,z)
-        print('reference accepted, candidate refused before callbacks:',label)
+            assert z.returncode==0 and z.stdout.startswith(b'ran') and len(z.stdout)==3+n and not z.stderr,(label,z)
+            if lib==ref:want=z.stdout
+            assert z.stdout==want,(label,z)
+        print('the same as with musl:',label)
     for i in range(9):node(i)
     gate('nine direct objects',list(range(9)),9)
     for i in range(8):node(i,8)
     gate('eight roots plus one shared ninth object',list(range(8)),9)
+    for i in range(40):node(i)
+    gate('forty direct objects',list(range(40)),40)
     node(0);node(1,0);node(0,1);node(2)
     gate('cycle between two real libraries',[0,2],3)

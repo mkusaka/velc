@@ -4,7 +4,7 @@ cc,ref,provider,src=map(lambda z:P(z).resolve(),sys.argv[1:]);env={'LC_ALL':'C'}
 def compile(args):sp.run([cc,*args],check=True)
 def needed(p):
     return [x.split('[',1)[1].split(']',1)[0] for x in sp.check_output(['readelf','-dW',p],text=True).splitlines() if '(NEEDED)' in x]
-def check(d,roots,edges,declared,ctors,bfs,state,old=False):
+def check(d,roots,edges,declared,ctors,bfs,state):
     n=len(edges);d.mkdir();away=d/'away';away.mkdir();libs=[d/f'libforest{i}.so' for i in range(n)]
     built=set()
     def build(i):
@@ -25,7 +25,6 @@ def check(d,roots,edges,declared,ctors,bfs,state,old=False):
         target=d/'owner';target.unlink(missing_ok=True);target.symlink_to(so)
         z=sp.run([app,ctors,bfs,state,*libs],cwd=away,env=env,capture_output=True,timeout=8)
         expect=(0,(ctors+':'+bfs+'|'+ctors[::-1].upper()).encode(),b'')
-        if old and who=='velc':expect=(127,b'',b'')
         assert (z.returncode,z.stdout,z.stderr)==expect,(d.name,who,z.returncode,z.stdout,z.stderr,expect)
     assert hashlib.sha256(app.read_bytes()).hexdigest()==sha
     print(f'{d.name}: {declared} direct DT_NEEDED before libc; {n} distinct DSO owners, constructors {ctors}, scope {bfs}')
