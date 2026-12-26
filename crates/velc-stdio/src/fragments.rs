@@ -166,8 +166,9 @@ pub(super) fn text(out: &mut Out<'_>, all: &[u8], top: i32) -> Result<(), i32> {
 }
 
 /// Hexadecimal text after its `0x`: the digits up to the last nonzero one,
-/// the zeros the precision asks for, and the exponent.
-pub(super) fn hexadecimal(out: &mut Out<'_>, all: &[u8]) -> Result<(), i32> {
+/// the zeros the precision asks for, `zeros` of them not in the text, and the
+/// exponent.
+pub(super) fn hexadecimal(out: &mut Out<'_>, all: &[u8], zeros: usize) -> Result<(), i32> {
     let end = all
         .iter()
         .position(|b| matches!(b, b'p' | b'P'))
@@ -181,6 +182,6 @@ pub(super) fn hexadecimal(out: &mut Out<'_>, all: &[u8]) -> Result<(), i32> {
         number.len()
     };
     out.bytes(number.get(..used).unwrap_or_default())?;
-    out.repeat(b'0', number.len() - used)?;
+    out.repeat(b'0', number.len() - used + zeros)?;
     out.bytes(tail)
 }

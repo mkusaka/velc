@@ -1,6 +1,6 @@
 use vstd::prelude::*;
-pub(super) const MAX_PREC: usize = 4096;
-pub const CAP: usize = 4440;
+/// The longest text is hexadecimal with a sign, 28 places and an exponent.
+pub const CAP: usize = 48;
 verus! {
 pub(super) fn round_up(mode:u16,negative:bool,first:u8,tail:bool,odd:bool)->(r:bool)
  ensures r==(if mode==1{negative&&(first!=0||tail)}
@@ -77,6 +77,8 @@ pub struct Repr {
     pub n: usize,
     pub negative: bool,
     pub ordinary: bool,
+    /// Zeros after the last hexadecimal digit, which are not in the text.
+    pub(super) zeros: usize,
     /// Decimal exponent before rounding, zero for a zero.
     pub(super) top: i32,
 }
@@ -87,6 +89,7 @@ impl Repr {
             n: 0,
             negative: false,
             ordinary: false,
+            zeros: 0,
             top: 0,
         }
     }
@@ -124,10 +127,7 @@ fn render_hex(
         let leading = 63 - frac.leading_zeros();
         (frac << (52 - leading), leading as i32 - 1074)
     };
-    let mut p = precision.unwrap_or(13);
-    if p > MAX_PREC {
-        return None;
-    }
+    let mut p = out.places(precision, 13);
     let has_fraction = digits & ((1u64 << 52) - 1) != 0;
     raise_hex_flags_masked(raw == 0 && frac != 0, has_fraction);
     if p < 13 {
@@ -146,14 +146,7 @@ fn render_hex(
         out.emit(b'.')?;
     }
     for i in 1..=p {
-        out.emit(hex_digit(
-            if i <= 13 {
-                ((digits >> (4 * (13 - i))) & 15) as u8
-            } else {
-                0
-            },
-            upper,
-        ))?;
+        out.emit(hex_digit(((digits >> (4 * (13 - i))) & 15) as u8, upper))?;
     }
     out.emit(if upper { b'P' } else { b'p' })?;
     out.emit(if exp < 0 { b'-' } else { b'+' })?;
@@ -379,10 +372,7 @@ pub(super) fn render80_into(
     let leading = if sig == 0 { 0 } else { sig.leading_zeros() };
     let exp = exponent80(raw, leading, sig != 0);
     let sig = sig << leading;
-    let mut p = precision.unwrap_or(16);
-    if p > MAX_PREC {
-        return None;
-    }
+    let mut p = out.places(precision, 16);
     raise_hex_flags_masked(raw == 0 && sig != 0, sig << 1 != 0);
     let packed = if p < 16 {
         let sh = hex_discard80(p as u32);
@@ -401,14 +391,7 @@ pub(super) fn render80_into(
         out.emit(b'.')?;
     }
     for i in 1..=p {
-        out.emit(hex_digit(
-            if i <= 16 {
-                ((packed >> (4 * (16 - i))) & 15) as u8
-            } else {
-                0
-            },
-            upper,
-        ))?;
+        out.emit(hex_digit(((packed >> (4 * (16 - i))) & 15) as u8, upper))?;
     }
     out.emit(if upper { b'P' } else { b'p' })?;
     out.emit(if exp < 0 { b'-' } else { b'+' })?;
@@ -421,6 +404,12 @@ pub(super) fn render80_into(
     Some(())
 }
 impl Repr {
+    /// How many of the `all` hexadecimal places to write as text.
+    pub(super) fn places(&mut self, precision: Option<usize>, all: usize) -> usize {
+        let p = precision.unwrap_or(all);
+        self.zeros = p.saturating_sub(all);
+        p.min(all)
+    }
     pub(super) fn bytes_into(&mut self, s: &[u8]) -> Option<()> {
         for &b in s {
             self.emit(b)?;

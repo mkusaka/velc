@@ -376,7 +376,11 @@ impl Spec {
         } else {
             b"".as_slice()
         };
-        let pad = width_padding(self.width, rep.n + sign.len());
+        let content = rep.n + sign.len() + rep.zeros;
+        if content > i32::MAX as usize {
+            return Err(EOVERFLOW);
+        }
+        let pad = width_padding(self.width, content);
         let zeros = rep.ordinary && self.flags & (LEFT | ZERO) == ZERO;
         if !zeros && self.flags & LEFT == 0 {
             out.repeat(b' ', pad)?;
@@ -391,8 +395,8 @@ impl Spec {
             if zeros {
                 out.repeat(b'0', pad)?;
             }
-            if out.is_stream() {
-                fragments::hexadecimal(out, rest)?;
+            if out.is_stream() || rep.zeros != 0 {
+                fragments::hexadecimal(out, rest, rep.zeros)?;
             } else {
                 out.bytes(rest)?;
             }

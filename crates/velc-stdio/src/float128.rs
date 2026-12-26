@@ -1,7 +1,7 @@
 //! Hexadecimal and special-value rendering of the AArch64 binary128 long
 //! double. Decimal output shares the exact-coefficient engine with binary80.
 use super::float_fmt::{
-    MAX_PREC, Repr, hex_digit, raise_hex_flags_masked, raise80_invalid, round_up, rounding,
+    Repr, hex_digit, raise_hex_flags_masked, raise80_invalid, round_up, rounding,
 };
 use vstd::prelude::*;
 
@@ -88,10 +88,7 @@ pub(super) fn render128_into(
         _ => raw - 16383,
     };
     let mut digits = sig << leading;
-    let mut p = precision.unwrap_or(28);
-    if p > MAX_PREC {
-        return None;
-    }
+    let mut p = out.places(precision, 28);
     raise_hex_flags_masked(false, digits & ((1u128 << 112) - 1) != 0);
     if p < 28 {
         let shift = discard(p as u32);
@@ -108,11 +105,7 @@ pub(super) fn render128_into(
         out.emit(b'.')?;
     }
     for i in 1..=p {
-        let digit = if i <= 28 {
-            (digits >> (4 * (28 - i))) as u8 & 15
-        } else {
-            0
-        };
+        let digit = (digits >> (4 * (28 - i))) as u8 & 15;
         out.emit(hex_digit(digit, upper))?;
     }
     out.emit(if upper { b'P' } else { b'p' })?;
