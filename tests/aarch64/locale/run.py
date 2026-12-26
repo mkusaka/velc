@@ -50,7 +50,8 @@ def locale_files(root):
     second.mkdir()
     (first / "de_DE").write_bytes(mo(GERMAN))
     (second / "de_DE").write_bytes(mo({"yes": "wrong directory"}))
-    (second / "two").write_bytes(mo({"yes": "second", "May": "M" * 99, "%m/%d/%y": "%c%c%c%c%c"}))
+    (second / "two").write_bytes(mo({"yes": "second", "May": "M" * 99, "%m/%d/%y": "%c%c%c%c%c",
+                                    "%H:%M:%S": "T" * 99}))
     (second / "swapped").write_bytes(mo(GERMAN, ">"))
     (second / "broken").write_bytes(mo(GERMAN)[:60])
     (second / "empty").write_bytes(b"")
