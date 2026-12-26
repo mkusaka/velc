@@ -50,7 +50,7 @@ units = {
     "wordexp": (4, {"": "grown offset_fits"}),
     "crypt": (8, {"": "select", "des": "salt_bits unsafe_salt", "blowfish": "cost subtype value"}),
     "ifaddr": (5, {"": "aligned extent mask_byte"}),
-    "resolver": (208, {"": "Address::new Address::empty Address::wide",
+    "resolver": (206, {"": "Address::new Address::empty Address::wide",
         "transport": ("interval tcp_complete verdict reply_head asks split tcp_step be_bytes all_sent put encode some_server "
                       "open start_tcp waiting asked same_address sender move_answer receive_all transfer all_answered "
                       "send_all run exchange"),
