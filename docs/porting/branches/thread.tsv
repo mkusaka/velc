@@ -1,0 +1,297 @@
+musl	velc	branches	result	test	notes
+src/thread/__lock.c:__lock	velc-lock/src/lib.rs:Lock::acquire	9	intended: another protocol (verification/README.md)	verification/orders.py	a new process starts with free locks as in musl
+src/thread/__lock.c:__unlock	velc-lock/src/lib.rs:Lock::release	2	intended: another protocol (verification/README.md)	verification/orders.py	a new process starts with free locks as in musl
+src/thread/__set_thread_area.c:__set_thread_area	velc-rt/src/lib.rs:init_tls	0	same	every program	
+src/thread/x86_64/__set_thread_area.s:__set_thread_area	velc-rt/src/lib.rs:init_tls	0	same	every program	x86-64 only, not run here
+src/thread/__syscall_cp.c:sccp	velc-cancel/src/standalone.rs:__velc_syscall_cp	0	same	tests/aarch64/gaps/points.c	
+src/thread/aarch64/syscall_cp.s:__syscall_cp_asm	velc-cancel/src/standalone.rs:__velc_syscall_cp	0	same	tests/aarch64/gaps/points.c	
+src/thread/x86_64/syscall_cp.s:__syscall_cp_asm	velc-cancel/src/standalone.rs:__velc_syscall_cp	0	same	tests/aarch64/gaps/points.c	run by CI only
+src/thread/__timedwait.c:__futex4_cp	velc-sem/src/standalone.rs:futex_wait	9	fixed fix(sem): go on after a handler with SA_RESTART	tests/aarch64/gaps/locks.c	every wait was compared: cond, mutex, rwlock, barrier and join did it right
+src/thread/__timedwait.c:__timedwait_cp	velc-sem/src/standalone.rs:futex_wait	11	fixed fix(sem): go on after a handler with SA_RESTART	tests/aarch64/gaps/locks.c	every wait was compared: cond, mutex, rwlock, barrier and join did it right
+src/thread/__timedwait.c:__timedwait	velc-wait/src/standalone.rs:wait_with	0	same	tests/aarch64/gaps/locks.c	
+src/thread/__wait.c:__wait	velc-wait/src/standalone.rs:wait_word	9	same	tests/aarch64/gaps/locks.c	the spinning before the wait differs
+src/thread/__tls_get_addr.c:__tls_get_addr	velc-rt/src/lib.rs:__tls_get_addr	0	same	tests/aarch64/dynamic/cases.py	
+src/thread/__unmapself.c:__unmapself	velc-thread/src/clone_aarch64.S:__velc_unmap_exit	0	same	tests/aarch64/threads/stack.c	the generic C is not built for either target
+src/thread/aarch64/__unmapself.s:__unmapself	velc-thread/src/clone_aarch64.S:__velc_unmap_exit	0	same	tests/aarch64/threads/stack.c	
+src/thread/x86_64/__unmapself.s:__unmapself	velc-thread/src/clone.S:__velc_unmap_exit	0	same	tests/aarch64/threads/stack.c	run by CI only
+src/thread/clone.c:__clone	velc-clone/src/standalone.rs:clone	0	same	tests/aarch64/gaps/clone.c	the generic C is not built for either target
+src/thread/aarch64/clone.s:__clone	velc-clone/src/standalone.rs:clone	0	same	tests/aarch64/gaps/clone.c	pthread_create has a copy of its own in clone_aarch64.S
+src/thread/x86_64/clone.s:__clone	velc-clone/src/standalone.rs:clone	0	same	tests/aarch64/gaps/clone.c	run by CI only
+src/thread/default_attr.c:__default_stacksize	velc-pattr/src/standalone.rs:default_stack	0	open: PT_GNU_STACK of a library that is loaded at the start does not raise the default stack; only that of the program does	none: belongs to the dynamic linker	
+src/thread/lock_ptc.c:__inhibit_ptc	velc-rt/src/loaded.rs:__velc_threads_enter	0	same	tests/aarch64/dynamic/cases.py	AArch64; x86-64 has the start of velc-loader
+src/thread/lock_ptc.c:__acquire_ptc	velc-rt/src/loaded.rs:__velc_threads_enter	0	same	tests/aarch64/dynamic/cases.py	AArch64; x86-64 has the start of velc-loader
+src/thread/lock_ptc.c:__release_ptc	velc-rt/src/loaded.rs:__velc_threads_leave	0	same	tests/aarch64/dynamic/cases.py	AArch64; x86-64 has the start of velc-loader
+src/thread/call_once.c:call_once	velc-wait/src/c11.rs:call_once	0	same	tests/thread/c11.c	
+src/thread/cnd_broadcast.c:cnd_broadcast	velc-wait/src/c11.rs:cnd_broadcast	0	same	tests/thread/c11.c	
+src/thread/cnd_destroy.c:cnd_destroy	velc-wait/src/c11.rs:cnd_destroy	0	same	tests/thread/c11.c	
+src/thread/cnd_init.c:cnd_init	velc-wait/src/c11.rs:cnd_init	0	same	tests/thread/c11.c	
+src/thread/cnd_signal.c:cnd_signal	velc-wait/src/c11.rs:cnd_signal	0	same	tests/thread/c11.c	
+src/thread/cnd_timedwait.c:cnd_timedwait	velc-wait/src/c11.rs:cnd_timedwait	2	same	tests/thread/c11.c	
+src/thread/cnd_wait.c:cnd_wait	velc-wait/src/c11.rs:cnd_wait	0	same	tests/thread/c11.c	
+src/thread/mtx_destroy.c:mtx_destroy	velc-wait/src/c11.rs:mtx_destroy	0	same	tests/thread/c11.c	
+src/thread/mtx_init.c:mtx_init	velc-wait/src/c11.rs:mtx_init	1	same	tests/thread/c11.c	
+src/thread/mtx_lock.c:mtx_lock	velc-wait/src/c11.rs:mtx_lock	2	same	tests/thread/c11.c	
+src/thread/mtx_timedlock.c:mtx_timedlock	velc-wait/src/c11.rs:mtx_timedlock	2	same	tests/thread/c11.c	
+src/thread/mtx_trylock.c:mtx_trylock	velc-wait/src/c11.rs:mtx_trylock	4	same	tests/thread/c11.c	
+src/thread/mtx_unlock.c:mtx_unlock	velc-wait/src/c11.rs:mtx_unlock	0	same	tests/thread/c11.c	
+src/thread/pthread_atfork.c:__fork_handler	velc-process/src/atfork.rs:run	9	same	tests/aarch64/gaps/forks.c	the list as it is at the begin of a fork is used for all three phases
+src/thread/pthread_atfork.c:pthread_atfork	velc-process/src/atfork.rs:pthread_atfork	2	fixed fix(process): use the own memory in functions that a malloc may call	tests/aarch64/gaps/own.c	
+src/thread/pthread_attr_destroy.c:pthread_attr_destroy	velc-pattr/src/standalone.rs:pthread_attr_destroy	0	same	tests/cvt/matrix.c	
+src/thread/pthread_attr_get.c:pthread_attr_getdetachstate	velc-pattr/src/standalone.rs:pthread_attr_getdetachstate	0	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_get.c:pthread_attr_getguardsize	velc-pattr/src/standalone.rs:pthread_attr_getguardsize	0	same	tests/aarch64/gaps/pages.c	
+src/thread/pthread_attr_get.c:pthread_attr_getinheritsched	velc-pattr/src/standalone.rs:pthread_attr_getinheritsched	0	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_get.c:pthread_attr_getschedparam	velc-pattr/src/standalone.rs:pthread_attr_getschedparam	0	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_get.c:pthread_attr_getschedpolicy	velc-pattr/src/standalone.rs:pthread_attr_getschedpolicy	0	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_get.c:pthread_attr_getscope	velc-pattr/src/standalone.rs:pthread_attr_getscope	0	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_get.c:pthread_attr_getstack	velc-pattr/src/standalone.rs:pthread_attr_getstack	1	same	tests/aarch64/gaps/pages.c	
+src/thread/pthread_attr_get.c:pthread_attr_getstacksize	velc-pattr/src/standalone.rs:pthread_attr_getstacksize	0	same	tests/aarch64/gaps/mq.c	
+src/thread/pthread_attr_get.c:pthread_barrierattr_getpshared	velc-pattr/src/standalone.rs:pthread_barrierattr_getpshared	0	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_get.c:pthread_condattr_getclock	velc-pattr/src/standalone.rs:pthread_condattr_getclock	0	same	tests/aarch64/threads/clocks.c	
+src/thread/pthread_attr_get.c:pthread_condattr_getpshared	velc-pattr/src/standalone.rs:pthread_condattr_getpshared	0	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_get.c:pthread_mutexattr_getprotocol	velc-pattr/src/standalone.rs:pthread_mutexattr_getprotocol	0	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_get.c:pthread_mutexattr_getpshared	velc-pattr/src/standalone.rs:pthread_mutexattr_getpshared	0	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_get.c:pthread_mutexattr_getrobust	velc-pattr/src/standalone.rs:pthread_mutexattr_getrobust	0	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_get.c:pthread_mutexattr_gettype	velc-pattr/src/standalone.rs:pthread_mutexattr_gettype	0	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_get.c:pthread_rwlockattr_getpshared	velc-sync/src/standalone.rs:pthread_rwlockattr_getpshared	0	same	tests/sync/smoke.c	
+src/thread/pthread_attr_init.c:pthread_attr_init	velc-pattr/src/standalone.rs:pthread_attr_init	0	same	tests/aarch64/gaps/mq.c	
+src/thread/pthread_attr_setdetachstate.c:pthread_attr_setdetachstate	velc-pattr/src/standalone.rs:pthread_attr_setdetachstate	1	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_setguardsize.c:pthread_attr_setguardsize	velc-pattr/src/standalone.rs:pthread_attr_setguardsize	1	same	tests/aarch64/gaps/pages.c	
+src/thread/pthread_attr_setinheritsched.c:pthread_attr_setinheritsched	velc-pattr/src/standalone.rs:pthread_attr_setinheritsched	1	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_setschedparam.c:pthread_attr_setschedparam	velc-pattr/src/standalone.rs:pthread_attr_setschedparam	0	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_setschedpolicy.c:pthread_attr_setschedpolicy	velc-pattr/src/standalone.rs:pthread_attr_setschedpolicy	0	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_setscope.c:pthread_attr_setscope	velc-pattr/src/standalone.rs:pthread_attr_setscope	2	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_setstack.c:pthread_attr_setstack	velc-pattr/src/standalone.rs:pthread_attr_setstack	1	same	tests/aarch64/threads/stack.c	
+src/thread/pthread_attr_setstacksize.c:pthread_attr_setstacksize	velc-pattr/src/standalone.rs:pthread_attr_setstacksize	1	same	tests/aarch64/gaps/pages.c	
+src/thread/pthread_barrierattr_destroy.c:pthread_barrierattr_destroy	velc-pattr/src/standalone.rs:pthread_barrierattr_destroy	0	same	tests/pattr/smoke.c	
+src/thread/pthread_barrierattr_init.c:pthread_barrierattr_init	velc-pattr/src/standalone.rs:pthread_barrierattr_init	0	same	tests/aarch64/gaps/locks.c	
+src/thread/pthread_barrierattr_setpshared.c:pthread_barrierattr_setpshared	velc-pattr/src/standalone.rs:pthread_barrierattr_setpshared	2	same	tests/aarch64/gaps/locks.c	
+src/thread/pthread_condattr_destroy.c:pthread_condattr_destroy	velc-pattr/src/standalone.rs:pthread_condattr_destroy	0	same	tests/pattr/smoke.c	
+src/thread/pthread_condattr_init.c:pthread_condattr_init	velc-pattr/src/standalone.rs:pthread_condattr_init	0	same	tests/aarch64/threads/clocks.c	
+src/thread/pthread_condattr_setclock.c:pthread_condattr_setclock	velc-pattr/src/standalone.rs:pthread_condattr_setclock	2	same	tests/aarch64/threads/clocks.c	
+src/thread/pthread_condattr_setpshared.c:pthread_condattr_setpshared	velc-pattr/src/standalone.rs:pthread_condattr_setpshared	1	same	tests/aarch64/threads/clocks.c	
+src/thread/pthread_mutexattr_destroy.c:pthread_mutexattr_destroy	velc-pattr/src/standalone.rs:pthread_mutexattr_destroy	0	same	tests/pattr/smoke.c	
+src/thread/pthread_mutexattr_init.c:pthread_mutexattr_init	velc-pattr/src/standalone.rs:pthread_mutexattr_init	0	same	tests/aarch64/gaps/locks.c	
+src/thread/pthread_mutexattr_setprotocol.c:pthread_mutexattr_setprotocol	velc-pattr/src/standalone.rs:pthread_mutexattr_setprotocol	5	same	tests/aarch64/gaps/locks.c	
+src/thread/pthread_mutexattr_setpshared.c:pthread_mutexattr_setpshared	velc-pattr/src/standalone.rs:pthread_mutexattr_setpshared	1	same	tests/pattr/smoke.c	
+src/thread/pthread_mutexattr_setrobust.c:pthread_mutexattr_setrobust	velc-pattr/src/standalone.rs:pthread_mutexattr_setrobust	4	same	tests/aarch64/gaps/locks.c	
+src/thread/pthread_mutexattr_settype.c:pthread_mutexattr_settype	velc-pattr/src/standalone.rs:pthread_mutexattr_settype	1	same	tests/aarch64/gaps/locks.c	
+src/thread/pthread_barrier_destroy.c:pthread_barrier_destroy	velc-thread_sync_extra/src/standalone.rs:pthread_barrier_destroy	3	fixed fix(linux): wait for the users of shared memory before a mapping ends	tests/aarch64/gaps/locks.c	
+src/thread/pthread_barrier_init.c:pthread_barrier_init	velc-thread_sync_extra/src/standalone.rs:pthread_barrier_init	2	same	tests/aarch64/threads/barrier.c	
+src/thread/pthread_barrier_wait.c:pshared_barrier_wait	velc-thread_sync_extra/src/standalone.rs:meet	14	fixed fix(linux): wait for the users of shared memory before a mapping ends	tests/aarch64/gaps/locks.c	also unmap2 in verification/orders.py
+src/thread/pthread_barrier_wait.c:pthread_barrier_wait	velc-thread_sync_extra/src/standalone.rs:pthread_barrier_wait	15	intended: the last thread of a private barrier gets PTHREAD_BARRIER_SERIAL_THREAD, in musl the first	tests/aarch64/threads/barrier.c	POSIX leaves open which
+src/thread/pthread_cancel.c:__cancel	velc-thread/src/cancel_modes.rs:cancelled	2	same	tests/aarch64/gaps/points.c	
+src/thread/pthread_cancel.c:__syscall_cp_c	velc-thread/src/standalone.rs:__velc_syscall_cp	7	same	tests/aarch64/gaps/points.c	
+src/thread/pthread_cancel.c:_sigaddset	velc-thread/src/cancel_modes.rs:handler	0	same	tests/aarch64/gaps/points.c	
+src/thread/pthread_cancel.c:cancel_handler	velc-thread/src/cancel_modes.rs:handler	5	same	tests/aarch64/gaps/points.c	
+src/thread/pthread_cancel.c:__testcancel	velc-thread/src/cancel_modes.rs:pthread_testcancel	2	same	tests/aarch64/gaps/points.c	
+src/thread/pthread_cancel.c:init_cancellation	velc-thread/src/cancel_modes.rs:pthread_cancel	0	same	tests/aarch64/gaps/points.c	
+src/thread/pthread_cancel.c:pthread_cancel	velc-thread/src/cancel_modes.rs:pthread_cancel	4	same	tests/aarch64/gaps/points.c	
+src/thread/pthread_cleanup_push.c:_pthread_cleanup_push	velc-thread/src/standalone.rs:_pthread_cleanup_push	0	same	tests/aarch64/threads/cancel.c	a pop that does not match its push ends the process; undefined in C
+src/thread/pthread_cleanup_push.c:_pthread_cleanup_pop	velc-thread/src/standalone.rs:_pthread_cleanup_pop	1	same	tests/aarch64/threads/cancel.c	a pop that does not match its push ends the process; undefined in C
+src/thread/pthread_cond_broadcast.c:pthread_cond_broadcast	velc-wait/src/standalone.rs:pthread_cond_broadcast	2	same	tests/aarch64/threads/clocks.c	
+src/thread/pthread_cond_destroy.c:pthread_cond_destroy	velc-wait/src/standalone.rs:pthread_cond_destroy	3	same	verification/orders.py	cond2, quit2
+src/thread/pthread_cond_init.c:pthread_cond_init	velc-wait/src/standalone.rs:pthread_cond_init	2	same	tests/aarch64/threads/clocks.c	
+src/thread/pthread_cond_signal.c:pthread_cond_signal	velc-wait/src/standalone.rs:pthread_cond_signal	2	same	tests/aarch64/threads/clocks.c	
+src/thread/pthread_cond_timedwait.c:lock	velc-wait/src/cond.rs:enter	2	intended: another protocol (docs/assumptions.md); a signal that meets the deadline gives 0, in musl maybe ETIMEDOUT	verification/orders.py	
+src/thread/pthread_cond_timedwait.c:unlock	velc-wait/src/cond.rs:unlock	1	intended: another protocol (docs/assumptions.md); a signal that meets the deadline gives 0, in musl maybe ETIMEDOUT	verification/orders.py	
+src/thread/pthread_cond_timedwait.c:unlock_requeue	velc-wait/src/cond.rs:wake	2	intended: another protocol (docs/assumptions.md); a signal that meets the deadline gives 0, in musl maybe ETIMEDOUT	verification/orders.py	
+src/thread/pthread_cond_timedwait.c:__private_cond_signal	velc-wait/src/cond.rs:signal	8	intended: another protocol (docs/assumptions.md); a signal that meets the deadline gives 0, in musl maybe ETIMEDOUT	verification/orders.py	
+src/thread/pthread_cond_timedwait.c:__pthread_cond_timedwait	velc-wait/src/standalone.rs:pthread_cond_timedwait	31	fixed fix(wait): refuse a condition wait with a robust mutex that is not consistent	tests/aarch64/gaps/locks.c	
+src/thread/pthread_cond_wait.c:pthread_cond_wait	velc-wait/src/standalone.rs:pthread_cond_wait	0	same	tests/aarch64/threads/cancel.c	
+src/thread/pthread_create.c:__tl_lock	velc-lock/src/threads.rs:lock	2	same	tests/aarch64/gaps/ids.c	the lock is not kept until the kernel has ended the thread; join waits for that
+src/thread/pthread_create.c:__tl_unlock	velc-lock/src/threads.rs:unlock	2	same	tests/aarch64/gaps/ids.c	the lock is not kept until the kernel has ended the thread; join waits for that
+src/thread/pthread_create.c:__tl_sync	velc-thread/src/standalone.rs:wait_kernel	2	same	tests/aarch64/gaps/locks.c	
+src/thread/pthread_create.c:__pthread_exit	velc-thread/src/standalone.rs:__pthread_exit	13	fixed fix(thread): let the last thread run the handlers of exit as a thread	tests/aarch64/gaps/locks.c	open: a stream that a thread locked with flockfile and never gave back belongs to a later thread that gets the same number (__do_orphaned_stdio_locks)
+src/thread/pthread_create.c:__do_cleanup_push	velc-thread/src/standalone.rs:_pthread_cleanup_push	0	same	tests/aarch64/threads/run.py	
+src/thread/pthread_create.c:__do_cleanup_pop	velc-thread/src/standalone.rs:_pthread_cleanup_pop	0	same	tests/aarch64/threads/run.py	
+src/thread/pthread_create.c:start	velc-thread/src/standalone.rs:__velc_child_start	4	same	tests/aarch64/threads/run.py	
+src/thread/pthread_create.c:start_c11	velc-thread/src/standalone.rs:__velc_child_start	0	same	tests/aarch64/threads/run.py	
+src/thread/pthread_create.c:init_file_lock	velc-stdio/src/stream_lock.rs:alone	2	same	tests/aarch64/threads/run.py	
+src/thread/pthread_create.c:__pthread_create	velc-thread/src/standalone.rs:create_held	30	fixed fix(thread): make stacks and guards of whole pages of the kernel	tests/aarch64/gaps/pages.c	differs from musl only where the page of the kernel is larger than 4096
+src/thread/pthread_detach.c:__pthread_detach	velc-thread/src/names.S:pthread_detach	1	same	tests/aarch64/gaps/locks.c	
+src/thread/pthread_equal.c:__pthread_equal	velc-thread/src/standalone.rs:__velc_equal	0	same	tests/thread/smoke.c	
+src/thread/pthread_getattr_np.c:pthread_getattr_np	velc-thread_meta/src/standalone.rs:pthread_getattr_np	3	fixed fix(thread_meta): measure the first stack in pages of the kernel	tests/aarch64/gaps/pages.c	
+src/thread/pthread_getconcurrency.c:pthread_getconcurrency	velc-thread_meta/src/reference_disposition.rs:pthread_getconcurrency	0	same	tests/pthread-reference-disposition/fixture.c	
+src/thread/pthread_getcpuclockid.c:pthread_getcpuclockid	velc-thread_meta/src/standalone.rs:pthread_getcpuclockid	0	same	tests/aarch64/gaps/locks.c	
+src/thread/pthread_getname_np.c:pthread_getname_np	velc-thread_meta/src/standalone.rs:pthread_getname_np	6	same	tests/aarch64/gaps/points.c	
+src/thread/pthread_getschedparam.c:pthread_getschedparam	velc-thread_meta/src/standalone.rs:pthread_getschedparam	2	same	tests/aarch64/gaps/locks.c	
+src/thread/pthread_mutex_getprioceiling.c:pthread_mutex_getprioceiling	velc-thread_meta/src/reference_disposition.rs:pthread_mutex_getprioceiling	0	same	tests/pthread-reference-disposition/fixture.c	
+src/thread/pthread_mutex_setprioceiling.c:pthread_mutex_setprioceiling	velc-thread_meta/src/reference_disposition.rs:pthread_mutex_setprioceiling	0	same	tests/pthread-reference-disposition/fixture.c	
+src/thread/pthread_setconcurrency.c:pthread_setconcurrency	velc-thread_meta/src/reference_disposition.rs:pthread_setconcurrency	2	same	tests/pthread-reference-disposition/fixture.c	
+src/thread/pthread_setname_np.c:pthread_setname_np	velc-thread_meta/src/standalone.rs:pthread_setname_np	6	same	tests/aarch64/gaps/points.c	
+src/thread/pthread_setschedparam.c:pthread_setschedparam	velc-thread_meta/src/standalone.rs:pthread_setschedparam	1	same	tests/aarch64/gaps/locks.c	
+src/thread/pthread_setschedprio.c:pthread_setschedprio	velc-thread_meta/src/standalone.rs:pthread_setschedprio	1	same	tests/aarch64/gaps/locks.c	
+src/thread/pthread_getspecific.c:__pthread_getspecific	velc-tsd/src/standalone.rs:pthread_getspecific	0	same	tests/aarch64/threads/keys.c	
+src/thread/pthread_join.c:__pthread_timedjoin_np	velc-thread/src/names.S:pthread_timedjoin_np	9	fixed fix(thread): give the usual results for a timed join and a try of itself	tests/aarch64/gaps/locks.c	
+src/thread/pthread_join.c:__pthread_tryjoin_np	velc-thread/src/names.S:pthread_tryjoin_np	1	fixed fix(thread): give the usual results for a timed join and a try of itself	tests/aarch64/gaps/locks.c	
+src/thread/pthread_join.c:__pthread_join	velc-thread/src/standalone.rs:__pthread_join	0	intended: a thread that joins itself gets EDEADLK; in musl it hangs for ever	none: musl would not end	
+src/thread/pthread_key_create.c:__pthread_key_atfork	velc-tsd/src/standalone.rs:__pthread_key_atfork	2	same	tests/aarch64/threads/keys.c	
+src/thread/pthread_key_create.c:__pthread_key_create	velc-tsd/src/standalone.rs:pthread_key_create	4	same	tests/aarch64/threads/keys.c	
+src/thread/pthread_key_create.c:__pthread_tsd_run_dtors	velc-tsd/src/standalone.rs:__velc_tsd_destructors	6	same	tests/aarch64/threads/keys.c	
+src/thread/pthread_key_create.c:__pthread_key_delete	velc-tsd/src/standalone.rs:pthread_key_delete	1	intended: EINVAL for a key that is not in use, in musl 0	none: undefined for the caller	
+src/thread/pthread_kill.c:pthread_kill	velc-thread/src/standalone.rs:pthread_kill	2	fixed fix(thread): send the signals 32 to 34 as musl does	tests/aarch64/gaps/locks.c	
+src/thread/pthread_mutex_consistent.c:pthread_mutex_consistent	velc-wait/src/robust.rs:pthread_mutex_consistent	4	same	tests/aarch64/gaps/locks.c	
+src/thread/pthread_mutex_destroy.c:pthread_mutex_destroy	velc-wait/src/standalone.rs:pthread_mutex_destroy	1	fixed fix(linux): wait for the users of shared memory before a mapping ends	none: needs a thread that stops between two instructions	
+src/thread/pthread_mutex_init.c:pthread_mutex_init	velc-wait/src/standalone.rs:pthread_mutex_init	1	same	tests/aarch64/gaps/locks.c	
+src/thread/pthread_mutex_lock.c:__pthread_mutex_lock	velc-wait/src/standalone.rs:pthread_mutex_lock	2	fixed fix(wait): lock robust mutexes also where the kernel refuses the list	tests/aarch64/gaps/locks.c	
+src/thread/pthread_mutex_timedlock.c:__futex4	velc-wait/src/pi.rs:kernel	8	open: a mutex with priority inheritance that is not robust is not in the list of its owner; a later thread with the number of a dead owner is taken for it	none: known by reading	EINVAL for tv_nsec out of range where musl tries again for ever
+src/thread/pthread_mutex_timedlock.c:pthread_mutex_timedlock_pi	velc-wait/src/pi.rs:lock	11	open: a mutex with priority inheritance that is not robust is not in the list of its owner; a later thread with the number of a dead owner is taken for it	none: known by reading	EINVAL for tv_nsec out of range where musl tries again for ever
+src/thread/pthread_mutex_timedlock.c:__pthread_mutex_timedlock	velc-wait/src/standalone.rs:pthread_mutex_timedlock	15	fixed fix(wait): do not take a later thread for a dead owner	tests/aarch64/gaps/locks.c	
+src/thread/pthread_mutex_trylock.c:__pthread_mutex_trylock_owner	velc-wait/src/standalone.rs:mutex_lock	20	fixed fix(wait): do not take a later thread for a dead owner	tests/aarch64/gaps/locks.c	
+src/thread/pthread_mutex_trylock.c:__pthread_mutex_trylock	velc-wait/src/standalone.rs:pthread_mutex_trylock	1	fixed fix(wait): do not take a later thread for a dead owner	tests/aarch64/gaps/locks.c	
+src/thread/pthread_mutex_unlock.c:__pthread_mutex_unlock	velc-wait/src/standalone.rs:pthread_mutex_unlock	16	fixed fix(linux): wait for the users of shared memory before a mapping ends	none: needs a thread that stops between two instructions	the unlock of a shared robust mutex
+src/thread/pthread_once.c:undo	velc-thread_sync_extra/src/standalone.rs:give_up_once	1	same	tests/aarch64/threads/run.py	
+src/thread/pthread_once.c:__pthread_once_full	velc-thread_sync_extra/src/standalone.rs:run_once	6	same	tests/aarch64/threads/run.py	
+src/thread/pthread_once.c:__pthread_once	velc-thread_sync_extra/src/standalone.rs:pthread_once	1	same	tests/aarch64/gaps/points.c	
+src/thread/pthread_rwlock_rdlock.c:__pthread_rwlock_rdlock	velc-sync/src/standalone.rs:__pthread_rwlock_rdlock	0	same	tests/aarch64/gaps/points.c	
+src/thread/pthread_rwlock_timedrdlock.c:__pthread_rwlock_timedrdlock	velc-sync/src/standalone.rs:__pthread_rwlock_timedrdlock	9	same	tests/aarch64/gaps/locks.c	
+src/thread/pthread_rwlock_timedwrlock.c:__pthread_rwlock_timedwrlock	velc-sync/src/standalone.rs:__pthread_rwlock_timedwrlock	8	same	tests/aarch64/gaps/locks.c	
+src/thread/pthread_rwlock_tryrdlock.c:__pthread_rwlock_tryrdlock	velc-sync/src/standalone.rs:__pthread_rwlock_tryrdlock	3	same	tests/sync/smoke.c	
+src/thread/pthread_rwlock_trywrlock.c:__pthread_rwlock_trywrlock	velc-sync/src/standalone.rs:__pthread_rwlock_trywrlock	1	same	tests/sync/smoke.c	
+src/thread/pthread_rwlock_wrlock.c:__pthread_rwlock_wrlock	velc-sync/src/standalone.rs:__pthread_rwlock_wrlock	0	same	tests/aarch64/gaps/locks.c	
+src/thread/pthread_rwlock_unlock.c:__pthread_rwlock_unlock	velc-sync/src/standalone.rs:__pthread_rwlock_unlock	6	fixed fix(linux): wait for the users of shared memory before a mapping ends	verification/orders.py	gone3; no test in C can stop a thread there
+src/thread/pthread_rwlock_destroy.c:pthread_rwlock_destroy	velc-sync/src/state.rs:pthread_rwlock_destroy	0	same	tests/sdk/demo.c	
+src/thread/pthread_rwlock_init.c:pthread_rwlock_init	velc-sync/src/standalone.rs:pthread_rwlock_init	1	same	tests/sync/smoke.c	
+src/thread/pthread_rwlockattr_destroy.c:pthread_rwlockattr_destroy	velc-sync/src/state.rs:pthread_rwlockattr_destroy	0	same	tests/sync/smoke.c	
+src/thread/pthread_rwlockattr_init.c:pthread_rwlockattr_init	velc-sync/src/standalone.rs:pthread_rwlockattr_init	0	same	tests/sync/smoke.c	
+src/thread/pthread_rwlockattr_setpshared.c:pthread_rwlockattr_setpshared	velc-sync/src/standalone.rs:pthread_rwlockattr_setpshared	1	same	tests/sync/smoke.c	
+src/thread/pthread_self.c:__pthread_self_internal	velc-thread/src/standalone.rs:__velc_self	0	same	tests/aarch64/threads/run.py	
+src/thread/pthread_setattr_default_np.c:pthread_setattr_default_np	velc-pattr/src/standalone.rs:pthread_setattr_default_np	1	same	tests/pdefault/smoke.c	
+src/thread/pthread_setattr_default_np.c:pthread_getattr_default_np	velc-pattr/src/standalone.rs:pthread_getattr_default_np	0	same	tests/pdefault/smoke.c	
+src/thread/pthread_setcancelstate.c:__pthread_setcancelstate	velc-thread/src/cancel_modes.rs:pthread_setcancelstate	2	same	tests/aarch64/threads/cancel.c	
+src/thread/pthread_setcanceltype.c:pthread_setcanceltype	velc-thread/src/cancel_modes.rs:pthread_setcanceltype	3	same	tests/aarch64/threads/cancel.c	
+src/thread/pthread_testcancel.c:__pthread_testcancel	velc-thread/src/cancel_modes.rs:pthread_testcancel	0	same	tests/aarch64/threads/cancel.c	
+src/thread/pthread_setspecific.c:pthread_setspecific	velc-tsd/src/standalone.rs:pthread_setspecific	1	intended: EINVAL for a key that is not in use, in musl 0	none: undefined for the caller	
+src/thread/pthread_sigmask.c:pthread_sigmask	velc-sigmask/src/standalone.rs:pthread_sigmask	5	same	tests/aarch64/gaps/ids.c	
+src/thread/pthread_spin_destroy.c:pthread_spin_destroy	velc-thread_sync_extra/src/standalone.rs:pthread_spin_destroy	0	same	verification/orders.py	spin2, spin3
+src/thread/pthread_spin_init.c:pthread_spin_init	velc-thread_sync_extra/src/standalone.rs:pthread_spin_init	0	same	verification/orders.py	spin2, spin3
+src/thread/pthread_spin_lock.c:pthread_spin_lock	velc-thread_sync_extra/src/standalone.rs:pthread_spin_lock	2	same	verification/orders.py	spin2, spin3
+src/thread/pthread_spin_trylock.c:pthread_spin_trylock	velc-thread_sync_extra/src/standalone.rs:pthread_spin_trylock	0	same	verification/orders.py	spin2, spin3
+src/thread/pthread_spin_unlock.c:pthread_spin_unlock	velc-thread_sync_extra/src/standalone.rs:pthread_spin_unlock	0	same	verification/orders.py	spin2, spin3
+src/thread/sem_destroy.c:sem_destroy	velc-sem/src/standalone.rs:sem_destroy	0	same	tests/thread/sem.c	
+src/thread/sem_getvalue.c:sem_getvalue	velc-sem/src/standalone.rs:sem_getvalue	0	same	tests/aarch64/threads/semaphore.c	
+src/thread/sem_init.c:sem_init	velc-sem/src/standalone.rs:sem_init	2	same	tests/aarch64/threads/semaphore.c	
+src/thread/sem_post.c:sem_post	velc-sem/src/standalone.rs:sem_post	6	same	tests/aarch64/threads/semaphore.c	
+src/thread/sem_trywait.c:sem_trywait	velc-sem/src/standalone.rs:sem_trywait	2	same	tests/aarch64/threads/semaphore.c	
+src/thread/sem_wait.c:sem_wait	velc-sem/src/standalone.rs:sem_wait	0	same	tests/aarch64/threads/semaphore.c	
+src/thread/sem_timedwait.c:cleanup	velc-sem/src/standalone.rs:leave	0	fixed fix(sem): go on after a handler with SA_RESTART	tests/aarch64/gaps/locks.c	
+src/thread/sem_timedwait.c:sem_timedwait	velc-sem/src/standalone.rs:sem_timedwait	6	fixed fix(sem): go on after a handler with SA_RESTART	tests/aarch64/gaps/locks.c	
+src/thread/sem_open.c:sem_open	velc-namedsem/src/standalone.rs:sem_open	31	intended: EINVAL for a file that is too short for a semaphore; in musl the first use gets SIGBUS or works by chance	tests/aarch64/gaps/forks.c	names, order of the checks and of the errors are the same
+src/thread/sem_open.c:sem_close	velc-namedsem/src/standalone.rs:sem_close	3	intended: EINVAL for an address that is no open semaphore; musl reads beyond its table	none: undefined for the caller	
+src/thread/sem_unlink.c:sem_unlink	velc-namedsem/src/standalone.rs:sem_unlink	0	same	tests/aarch64/gaps/forks.c	
+src/thread/synccall.c:handler	velc-setxid/src/standalone.rs:held	1	fixed fix(setxid): change the user of every thread also without /proc	tests/aarch64/gaps/locks.c	
+src/thread/synccall.c:__synccall	velc-setxid/src/standalone.rs:__velc_synccall	8	fixed fix(setxid): change the user of every thread also without /proc	tests/aarch64/gaps/locks.c	
+src/thread/thrd_create.c:thrd_create	velc-thread/src/standalone.rs:thrd_create	2	same	tests/thread/c11.c	
+src/thread/thrd_exit.c:thrd_exit	velc-thread/src/standalone.rs:thrd_exit	0	same	tests/thread/smoke.c	
+src/thread/thrd_join.c:thrd_join	velc-thread/src/standalone.rs:thrd_join	1	same	tests/thread/c11.c	
+src/thread/thrd_sleep.c:thrd_sleep	velc-thread/src/standalone.rs:thrd_sleep	2	same	tests/aarch64/gaps/points.c	
+src/thread/thrd_yield.c:thrd_yield	velc-thread/src/standalone.rs:thrd_yield	0	same	tests/thread/smoke.c	
+src/thread/tls.c:__pthread_tsd_size	velc-rt/src/lib.rs:__velc_tsd_slots	0	same	tests/aarch64/threads/keys.c	
+src/thread/tss_create.c:tss_create	velc-tsd/src/standalone.rs:tss_create	1	same	tests/thread/tsd.c	
+src/thread/tss_delete.c:tss_delete	velc-tsd/src/standalone.rs:tss_delete	0	intended: as pthread_key_delete	none: undefined for the caller	
+src/thread/tss_set.c:tss_set	velc-tsd/src/standalone.rs:tss_set	1	intended: thrd_error for a key that is not in use	none: undefined for the caller	
+src/thread/vmlock.c:__vm_wait	velc-lock/src/vm.rs:wait	1	fixed fix(linux): wait for the users of shared memory before a mapping ends	tests/aarch64/gaps/locks.c	used by munmap, mmap with MAP_FIXED, mremap with MREMAP_FIXED, the end of a thread, shared barriers and shared robust mutexes; also unmap2 in verification/orders.py
+src/thread/vmlock.c:__vm_lock	velc-lock/src/vm.rs:enter	0	fixed fix(linux): wait for the users of shared memory before a mapping ends	tests/aarch64/gaps/locks.c	used by munmap, mmap with MAP_FIXED, mremap with MREMAP_FIXED, the end of a thread, shared barriers and shared robust mutexes; also unmap2 in verification/orders.py
+src/thread/vmlock.c:__vm_unlock	velc-lock/src/vm.rs:leave	2	fixed fix(linux): wait for the users of shared memory before a mapping ends	tests/aarch64/gaps/locks.c	used by munmap, mmap with MAP_FIXED, mremap with MREMAP_FIXED, the end of a thread, shared barriers and shared robust mutexes; also unmap2 in verification/orders.py
+src/unistd/setxid.c:do_setxid	velc-setxid/src/standalone.rs:change	3	fixed fix(setxid): change the user of every thread also without /proc	tests/aarch64/gaps/locks.c	
+src/unistd/setxid.c:__setxid	velc-setxid/src/standalone.rs:__velc_setxid	1	fixed fix(setxid): change the user of every thread also without /proc	tests/aarch64/gaps/locks.c	
+src/malloc/calloc.c:mal0_clear	velc-alloc/src/allocator.rs:calloc	5	same	tests/aarch64/threads/interpose.c	
+src/malloc/calloc.c:allzerop	velc-alloc/src/allocator.rs:allocate_zeroed	0	same	tests/aarch64/threads/interpose.c	
+src/malloc/calloc.c:calloc	velc-alloc/src/allocator.rs:calloc	5	same	tests/aarch64/threads/interpose.c	
+src/malloc/free.c:free	velc-alloc/src/allocator.rs:free	0	same	tests/aarch64/gaps/blocks.c	
+src/malloc/libc_calloc.c:__libc_calloc	velc-alloc/src/allocator.rs:calloc	0	same	tests/aarch64/gaps/own.c	
+src/malloc/lite_malloc.c:traverses_stack_p	velc-alloc/src/allocator.rs:-	6	intended: there is one allocator, also for a program that never calls free; the heap does not use brk	tests/aarch64/gaps/blocks.c	
+src/malloc/lite_malloc.c:__simple_malloc	velc-alloc/src/allocator.rs:malloc	17	intended: there is one allocator, also for a program that never calls free; the heap does not use brk	tests/aarch64/gaps/blocks.c	
+src/malloc/lite_malloc.c:__libc_malloc	velc-alloc/src/allocator.rs:malloc	0	intended: there is one allocator, also for a program that never calls free; the heap does not use brk	tests/aarch64/gaps/blocks.c	
+src/malloc/lite_malloc.c:default_malloc	velc-alloc/src/allocator.rs:malloc	0	intended: there is one allocator, also for a program that never calls free; the heap does not use brk	tests/aarch64/gaps/blocks.c	
+src/malloc/memalign.c:memalign	velc-alloc/src/allocator.rs:memalign	0	same	tests/aarch64/threads/interpose.c	
+src/malloc/posix_memalign.c:posix_memalign	velc-alloc/src/allocator.rs:posix_memalign	2	same	tests/aarch64/gaps/blocks.c	
+src/malloc/realloc.c:realloc	velc-alloc/src/allocator.rs:realloc	0	same	tests/aarch64/gaps/blocks.c	
+src/malloc/reallocarray.c:reallocarray	velc-alloc/src/allocator.rs:reallocarray	2	same	tests/aarch64/gaps/blocks.c	
+src/malloc/replaced.c:__malloc_replaced	velc-alloc/src/allocator.rs:replaced	0	same	tests/aarch64/threads/interpose.c	
+src/malloc/mallocng/aligned_alloc.c:aligned_alloc	velc-alloc/src/allocator.rs:aligned_alloc	8	same	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/donate.c:donate	-	3	intended: the memory between the segments of a file is not given to the heap	none: only the use of memory	
+src/malloc/mallocng/donate.c:__malloc_donate	-	0	intended: the memory between the segments of a file is not given to the heap	none: only the use of memory	
+src/malloc/mallocng/free.c:free_group	velc-alloc/src/allocator.rs:retire	2	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/free.c:okay_to_free	velc-alloc/src/allocator.rs:retire	8	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/free.c:nontrivial_free	velc-alloc/src/allocator.rs:retire	7	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/free.c:free	velc-alloc/src/allocator.rs:free	11	same	tests/aarch64/gaps/blocks.c	errno stays; whole mappings only, so any page size of the kernel works
+src/malloc/mallocng/glue.h:get_random_secret	-	2	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/forks.c	no lock that a fork could leave behind
+src/malloc/mallocng/glue.h:rdlock	-	1	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/forks.c	no lock that a fork could leave behind
+src/malloc/mallocng/glue.h:wrlock	-	1	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/forks.c	no lock that a fork could leave behind
+src/malloc/mallocng/glue.h:unlock	-	0	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/forks.c	no lock that a fork could leave behind
+src/malloc/mallocng/glue.h:upgradelock	-	0	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/forks.c	no lock that a fork could leave behind
+src/malloc/mallocng/glue.h:resetlock	-	0	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/forks.c	no lock that a fork could leave behind
+src/malloc/mallocng/glue.h:__malloc_atfork	-	0	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/forks.c	no lock that a fork could leave behind
+src/malloc/mallocng/glue.h:malloc_atfork	-	2	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/forks.c	no lock that a fork could leave behind
+src/malloc/mallocng/malloc.c:alloc_meta	velc-alloc/src/allocator.rs:allocate	16	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/malloc.c:try_avail	velc-alloc/src/allocator.rs:allocate	11	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/malloc.c:alloc_group	velc-alloc/src/allocator.rs:allocate	33	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/malloc.c:alloc_slot	velc-alloc/src/allocator.rs:allocate	2	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/malloc.c:is_allzero	velc-alloc/src/allocator.rs:allocate_zeroed	1	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/malloc.c:malloc	velc-alloc/src/allocator.rs:malloc	21	same	tests/aarch64/gaps/blocks.c	the limit and errno are the same; whole mappings only
+src/malloc/mallocng/malloc_usable_size.c:malloc_usable_size	velc-alloc/src/allocator.rs:malloc_usable_size	1	same	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/meta.h:queue	velc-alloc/src/block.rs:-	1	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/meta.h:dequeue	velc-alloc/src/block.rs:-	2	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/meta.h:dequeue_head	velc-alloc/src/block.rs:-	1	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/meta.h:free_meta	velc-alloc/src/block.rs:-	0	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/meta.h:activate_group	velc-alloc/src/block.rs:-	1	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/meta.h:get_slot_index	velc-alloc/src/block.rs:describe	0	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/meta.h:get_meta	velc-alloc/src/block.rs:describe	3	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/meta.h:get_nominal_size	velc-alloc/src/block.rs:describe	1	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/meta.h:get_stride	velc-alloc/src/block.rs:describe	2	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/meta.h:set_size	velc-alloc/src/block.rs:describe	2	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/meta.h:enframe	velc-alloc/src/block.rs:hand_out	4	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/meta.h:size_to_class	velc-alloc/src/block.rs:-	3	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/meta.h:step_seq	velc-alloc/src/block.rs:-	2	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/meta.h:record_seq	velc-alloc/src/block.rs:-	1	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/meta.h:account_bounce	velc-alloc/src/block.rs:-	4	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/meta.h:decay_bounces	velc-alloc/src/block.rs:-	2	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/meta.h:is_bouncing	velc-alloc/src/block.rs:-	1	intended: another allocator (crates/velc-alloc/README.md)	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/meta.h:size_overflows	velc-alloc/src/plan.rs:requested_alignment	1	same	tests/aarch64/gaps/blocks.c	
+src/malloc/mallocng/realloc.c:realloc	velc-alloc/src/resize_tx.rs:reallocate_live	11	same	tests/aarch64/gaps/blocks.c	
+src/legacy/valloc.c:valloc	velc-alloc/src/allocator.rs:valloc	0	fixed fix(alloc): align valloc to the page of the kernel	tests/aarch64/gaps/pages.c	
+src/mman/mprotect.c:__mprotect	velc-linux/src/linux.rs:__mprotect	0	fixed fix(linux): round mprotect to the pages of the kernel	tests/aarch64/gaps/pages.c	
+src/mman/munmap.c:__munmap	velc-linux/src/linux.rs:__munmap	0	fixed fix(linux): wait for the users of shared memory before a mapping ends	tests/aarch64/gaps/locks.c	closes the open row in base.tsv
+src/mman/mmap.c:__mmap	velc-linux/src/linux.rs:__mmap	7	fixed fix(linux): wait for the users of shared memory before a mapping ends	none: the same wait as munmap	MAP_FIXED; closes the open row in base.tsv
+src/mman/mremap.c:__mremap	velc-linux/src/linux.rs:__mremap	2	fixed fix(linux): wait for the users of shared memory before a mapping ends	none: the same wait as munmap	MREMAP_FIXED; closes the open row in base.tsv
+src/env/__environ.c:__environ	velc-rt/src/lib.rs:__environ	0	same	tests/aarch64/gaps/environ.c	
+src/env/__init_tls.c:__init_tp	velc-rt/src/lib.rs:reset_thread_after_fork_or_start	2	same	tests/pie/smoke.c	the default stack from PT_GNU_STACK is read in velc-pattr
+src/env/__init_tls.c:__copy_tls	velc-rt/src/lib.rs:populate_at	2	same	tests/pie/smoke.c	the default stack from PT_GNU_STACK is read in velc-pattr
+src/env/__init_tls.c:static_init_tls	velc-rt/src/lib.rs:init_tls	12	same	tests/pie/smoke.c	the default stack from PT_GNU_STACK is read in velc-pattr
+src/env/__libc_start_main.c:dummy1	velc-rt/src/lib.rs:-	0	intended: x86-64 refuses a program with AT_SECURE (crates/velc-rt/src/README.md); AArch64 opens the descriptors 0 to 2 as musl	tests/aarch64/gaps/admin.c	
+src/env/__libc_start_main.c:__init_libc	velc-rt/src/lib.rs:setup_context_from_args	15	intended: x86-64 refuses a program with AT_SECURE (crates/velc-rt/src/README.md); AArch64 opens the descriptors 0 to 2 as musl	tests/aarch64/gaps/admin.c	
+src/env/__libc_start_main.c:libc_start_init	velc-rt/src/lib.rs:invoke_main	1	same	tests/musl-crt/main.c	velc calls the init that crt1 gives it, musl the symbol _init; the same with the crt1 of either
+src/env/__libc_start_main.c:libc_start_main_stage2	velc-rt/src/lib.rs:invoke_main	0	same	tests/musl-crt/main.c	velc calls the init that crt1 gives it, musl the symbol _init; the same with the crt1 of either
+src/env/__libc_start_main.c:__libc_start_main	velc-rt/src/lib.rs:__libc_start_main	0	same	tests/musl-crt/main.c	velc calls the init that crt1 gives it, musl the symbol _init; the same with the crt1 of either
+src/env/__reset_tls.c:__reset_tls	velc-rt/src/lib.rs:start	2	same	tests/pie/smoke.c	the first image is copied again after the relocations
+src/env/__stack_chk_fail.c:__init_ssp	velc-rt/src/lib.rs:init_tls	2	same	tests/pie/smoke.c	
+src/env/__stack_chk_fail.c:__stack_chk_fail	velc-rt/src/lib.rs:__stack_chk_fail	0	same	tests/pie/smoke.c	
+src/exit/atexit.c:__funcs_on_exit	velc-rt/src/lib.rs:exit	2	same	tests/exit-registry/fixture.c	base.tsv has the public functions of src/exit
+src/exit/atexit.c:call	velc-rt/src/lib.rs:exit	0	same	tests/exit-registry/fixture.c	base.tsv has the public functions of src/exit
+src/exit/at_quick_exit.c:__funcs_on_quick_exit	velc-rt/src/lib.rs:quick_exit	1	same	tests/aarch64/process/exit.c	
+src/exit/exit.c:libc_exit_fini	velc-rt/src/lib.rs:exit	1	same	tests/musl-crt/main.c	
+src/internal/syscall_ret.c:__syscall_ret	velc-rt/src/lib.rs:wrap	1	same	every program	each unit has its own copy with a proof
+src/internal/vdso.c:checkver	-	4	intended: only speed	none: only speed	
+src/internal/vdso.c:count_syms_gnu	-	4	intended: only speed	none: only speed	
+src/internal/vdso.c:__vdsosym	-	27	intended: only speed	none: only speed	
+src/internal/procfdname.c:__procfdname	velc-procfd/src/standalone.rs:path	4	same	tests/aarch64/gaps/fallbacks.c	
+src/internal/emulate_wait4.c:__emulate_wait4	-	13	same	none: not built where SYS_wait4 exists	
+src/internal/defsysinfo.c:__sysinfo	-	0	same	none: only for 32 bits	
+src/internal/libc.c:__progname	velc-rt/src/program_name.rs:initialize	0	same	tests/pie/smoke.c	
+src/internal/version.c:__libc_version	-	0	intended: hidden text of the linker	none: no program can see it	
+crt/crt1.c:_start_c	velc-rt/src/crt1_aarch64.S:_start	0	same	tests/musl-crt/main.c	
+crt/Scrt1.c:_start_c	velc-rt/src/crt1_aarch64.S:_start	0	same	tests/musl-crt/main.c	
+crt/rcrt1.c:__dls2	velc-rt/src/crt1_aarch64.S:_start	0	same	tests/pie/smoke.c	
+crt/crti.c:_init	velc-rt/src/lib.rs:_init	0	same	tests/musl-crt/main.c	empty in the C; the assembly has the prologue
+crt/crti.c:_fini	velc-rt/src/lib.rs:_fini	0	same	tests/musl-crt/main.c	empty in the C; the assembly has the prologue
+crt/crtn.c:_init	velc-rt/src/lib.rs:_init	0	same	tests/musl-crt/main.c	the same
+crt/crtn.c:_fini	velc-rt/src/lib.rs:_fini	0	same	tests/musl-crt/main.c	the same
+crt/aarch64/crti.s:_init	velc-rt/src/lib.rs:_init	0	same	tests/musl-crt/main.c	
+crt/aarch64/crti.s:_fini	velc-rt/src/lib.rs:_fini	0	same	tests/musl-crt/main.c	
+crt/aarch64/crtn.s:_init	velc-rt/src/lib.rs:_init	0	same	tests/musl-crt/main.c	
+crt/aarch64/crtn.s:_fini	velc-rt/src/lib.rs:_fini	0	same	tests/musl-crt/main.c	
+crt/x86_64/crti.s:_init	velc-rt/src/lib.rs:_init	0	same	tests/musl-crt/main.c	
+crt/x86_64/crti.s:_fini	velc-rt/src/lib.rs:_fini	0	same	tests/musl-crt/main.c	
+crt/x86_64/crtn.s:_init	velc-rt/src/lib.rs:_init	0	same	tests/musl-crt/main.c	
+crt/x86_64/crtn.s:_fini	velc-rt/src/lib.rs:_fini	0	same	tests/musl-crt/main.c	
