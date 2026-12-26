@@ -1068,7 +1068,7 @@ if platform.machine() in ("aarch64", "arm64"):
 else:
     ROWS += X86_64_ROWS
 REJECTED = re.compile(r"^error: (postcondition|precondition|invariant|assertion|loop invariant|possible|"
-                      r"unable to prove|decreases|requires|`bit_vector` assertion|(?:constructed )?value may fail to meet|cannot show (?:invariant|atomic precondition) holds)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
+                      r"unable to prove|could not prove termination|decreases|requires|`bit_vector` assertion|(?:constructed )?value may fail to meet|cannot show (?:invariant|atomic precondition) holds)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 
 MOVED = re.compile(r"^error\[E0382\][^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 
