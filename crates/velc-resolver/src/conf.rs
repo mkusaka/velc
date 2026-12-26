@@ -6,11 +6,12 @@ use core::ffi::{CStr, c_char, c_void};
 use vstd::prelude::*;
 
 unsafe extern "C" {
-    fn fopen(path: *const c_char, mode: *const c_char) -> *mut c_void;
-    fn fclose(f: *mut c_void) -> i32;
-    fn fgets(out: *mut c_char, n: i32, f: *mut c_void) -> *mut c_char;
-    fn getc(f: *mut c_void) -> i32;
-    fn feof(f: *mut c_void) -> i32;
+    #[cfg_attr(not(test), link_name = "__velc_open_plain")]
+    fn open(path: *const c_char, flags: i32, ...) -> i32;
+    #[cfg_attr(not(test), link_name = "__velc_read_plain")]
+    fn read(fd: i32, buf: *mut c_void, n: usize) -> isize;
+    #[cfg_attr(not(test), link_name = "__velc_close_plain")]
+    fn close(fd: i32) -> i32;
     fn inet_aton(s: *const c_char, out: *mut [u8; 4]) -> i32;
     fn inet_pton(family: i32, s: *const c_char, out: *mut c_void) -> i32;
     fn if_nametoindex(name: *const c_char) -> u32;
@@ -57,14 +58,30 @@ pub(crate) fn find(s: &[u8], what: &[u8]) -> Option<usize> {
     s.windows(what.len().max(1)).position(|w| w == what)
 }
 
-pub(crate) struct Lines(*mut c_void);
+const CLOEXEC: i32 = 0o2000000;
+
+/// A text file that is read without memory from the allocator, so a host is
+/// also found when there is none.
+pub(crate) struct Lines {
+    fd: i32,
+    ended: bool,
+    at: usize,
+    filled: usize,
+    block: [u8; 1024],
+}
 impl Lines {
     /// Ok(None) means that the file does not exist or may not be read.
     pub(crate) fn open(path: &CStr) -> Result<Option<Self>, ()> {
-        // SAFETY: both strings are terminated.
-        let f = unsafe { fopen(path.as_ptr(), c"rbe".as_ptr()) };
-        if !f.is_null() {
-            return Ok(Some(Self(f)));
+        // SAFETY: the path is terminated.
+        let fd = unsafe { open(path.as_ptr(), CLOEXEC) };
+        if fd >= 0 {
+            return Ok(Some(Self {
+                fd,
+                ended: false,
+                at: 0,
+                filled: 0,
+                block: [0; 1024],
+            }));
         }
         if matches!(errno(), 2 | 13 | 20) {
             Ok(None)
@@ -72,25 +89,50 @@ impl Lines {
             Err(())
         }
     }
-    /// Next piece of at most `buf.len() - 1` bytes, up to a newline.
-    pub(crate) fn next<'a>(&mut self, buf: &'a mut [u8]) -> Option<&'a mut [u8]> {
-        // SAFETY: the stream is open; fgets terminates the text.
-        let n = unsafe {
-            if fgets(buf.as_mut_ptr().cast(), buf.len() as i32, self.0).is_null() {
+    /// The next byte, or nothing at the end or after an error.
+    #[inline(always)]
+    fn byte(&mut self) -> Option<u8> {
+        if self.at == self.filled {
+            if self.ended {
                 return None;
             }
-            CStr::from_ptr(buf.as_ptr().cast()).to_bytes().len()
-        };
-        buf.get_mut(..n)
+            // SAFETY: the block takes as many bytes as the call says.
+            let n = unsafe { read(self.fd, self.block.as_mut_ptr().cast(), self.block.len()) };
+            self.at = 0;
+            self.filled = usize::try_from(n).unwrap_or(0);
+            self.ended = n == 0;
+        }
+        let b = *self.block.get(..self.filled)?.get(self.at)?;
+        self.at += 1;
+        Some(b)
+    }
+    /// Next piece of at most `buf.len() - 1` bytes, up to a newline. The text
+    /// of a line ends at a nul byte.
+    pub(crate) fn next<'a>(&mut self, buf: &'a mut [u8]) -> Option<&'a mut [u8]> {
+        let mut used = 0;
+        while used + 1 < buf.len() {
+            let Some(b) = self.byte() else {
+                if used == 0 || !self.ended {
+                    return None;
+                }
+                break;
+            };
+            *buf.get_mut(used)? = b;
+            used += 1;
+            if b == b'\n' {
+                break;
+            }
+        }
+        let line = buf.get_mut(..used)?;
+        let n = line.iter().position(|b| *b == 0).unwrap_or(line.len());
+        line.get_mut(..n)
     }
     /// Discard the rest of a line that did not fit.
     fn skip_line(&mut self) {
-        // SAFETY: the stream is open.
-        while !matches!(unsafe { getc(self.0) }, -1 | 10) {}
+        while !matches!(self.byte(), None | Some(b'\n')) {}
     }
     fn ended(&self) -> bool {
-        // SAFETY: the stream is open.
-        unsafe { feof(self.0) != 0 }
+        self.ended
     }
 }
 impl Drop for Lines {
@@ -98,7 +140,7 @@ impl Drop for Lines {
     fn drop(&mut self) {
         // SAFETY: opened by `open` and closed once.
         unsafe {
-            fclose(self.0);
+            close(self.fd);
         }
     }
 }
