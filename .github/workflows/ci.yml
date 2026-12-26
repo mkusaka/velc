@@ -21,11 +21,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Install pinned local tooling
-        run: make bootstrap
+        run: tools/lab/ci-x86.sh make bootstrap
       - name: Build pinned musl against the official release
-        run: make refs libc-test-source
+        run: tools/lab/ci-x86.sh make refs libc-test-source
       - name: Verify every profile and compare the objects
-        run: VELC_VERIFY_JOBS=4 ./tools/build.sh matrix
+        run: VELC_VERIFY_JOBS=4 tools/lab/ci-x86.sh ./tools/build.sh matrix
       - name: Pack
         run: tar -c --zstd -f "$RUNNER_TEMP/built.tar.zst" .toolchain .refs target
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -55,12 +55,10 @@ jobs:
         run: |
           tar -x -f "$RUNNER_TEMP/built.tar.zst"
           rm "$RUNNER_TEMP/built.tar.zst"
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends python3-mpmath strace
           # Some tests make a user namespace of their own.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Run every eighth command of make check
-        run: SHARD=${{ matrix.shard }}/8 LIMIT=3600 python3 tools/lab/commands.py . result-${{ matrix.shard }}.json 2
+        run: SHARD=${{ matrix.shard }}/8 LIMIT=3600 tools/lab/ci-x86.sh python3 tools/lab/commands.py . result-${{ matrix.shard }}.json 2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -83,14 +81,12 @@ jobs:
         run: |
           tar -x -f "$RUNNER_TEMP/built.tar.zst"
           rm "$RUNNER_TEMP/built.tar.zst"
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends python3-mpmath strace
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Run applications with both libraries
-        run: TARGETS=applications LIMIT=3600 python3 tools/lab/commands.py . result-applications.json 1
+        run: TARGETS=applications LIMIT=3600 tools/lab/ci-x86.sh python3 tools/lab/commands.py . result-applications.json 1
       - name: Require full symbol parity on explicit release checks
         if: github.event_name == 'workflow_dispatch'
-        run: make -o build full-abi
+        run: tools/lab/ci-x86.sh make -o build full-abi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

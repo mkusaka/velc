@@ -634,7 +634,7 @@ upstream: build libc-test-source
 	python3 tests/upstream/check.py --self-test
 	source tools/env.sh; for mode in velc sse2 avx2; do 	  out="target/tests/upstream-$$mode"; mkdir -p "$$out"; 	  for suite in core expanded functions regression-values runtime-edge isolated-abi; do 	    dir=$$(mktemp -d "$$out/$$suite.XXXXXXXX"); rmdir "$$dir"; 	    python3 tests/upstream/check.py --suite "$$suite" --src "$$VELC_REFS/libc-test" --musl "$$MUSL_PREFIX" --candidate "target/$$mode" --out "$$dir"; 	    printf '%s\n' "$$dir/report.json" > "$$out/$$suite.latest"; 	    echo "PASS upstream strict $$suite $$mode"; 	  done; 	done
 	source tools/env.sh; for mode in velc sse2 avx2; do \
-	  out="target/tests/upstream-$$mode"; dir=$$(mktemp -d "$$out/pleval-static.XXXXXXXX"); rmdir "$$dir"; \
+	  out="target/tests/upstream-$$mode"; mkdir -p "$$out"; dir=$$(mktemp -d "$$out/pleval-static.XXXXXXXX"); rmdir "$$dir"; \
 	  python3 tests/pleval-static/canonical.py --profile "$$mode" --candidate "target/$$mode" --src "$$VELC_REFS/libc-test" --musl "$$MUSL_PREFIX" --out "$$dir"; \
 	  printf '%s\n' "$$dir/report.json" > "$$out/pleval-static.latest"; \
 	done

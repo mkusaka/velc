@@ -23,6 +23,8 @@ tmp=$(mktemp -d "$PWD/check.XXXXXXXX")
 trap 'rm -rf -- "$tmp"' EXIT
 tar -xzf musl-1.2.6.tar.gz -C "$tmp"
 diff -qr --exclude=.git "$tmp/musl-1.2.6" musl
+# Some tests name the tree of the release.
+ln -sfn musl musl-1.2.6
 mkdir -p musl-build
 cd musl-build
 ../musl/configure --prefix="$prefix" --syslibdir="$prefix/lib" > configure.log
