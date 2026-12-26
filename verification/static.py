@@ -66,10 +66,12 @@ units = {
         "caller": "Room::new Room::set Room::copy put Text::new Text::peek Text::skip at at_mut"}),
     "aio": (6, {"": "clamped deadline operation waits_for_writes"}),
     "mqnotify": (3, {"": "message_arrived"}),
-    "netdb": (115, {
+    "netdb": (140, {
         "": ("probed narrowed count allocation_size addrinfo_slot next_slot copyable release_count family_size host_error_code "
-             "terminated names build_sock fill sock_of append_num append_scope hand_out describe"),
-        "service": ("buffer fits swap port_next open_name_errno space at_token has_name clean field by_name by_port alias_list "
+             "terminated names build_sock allocate fill sock_of append_num append_scope hand_out describe reachable without "
+             "address_config name_info"),
+        "heap": "obtain elements byte",
+        "service": ("number decimal buffer fits swap port_next open_name_errno space at_token has_name clean field by_name by_port alias_list "
                     "publish name_port"),
         "hostent": ("forward_width layout translate reverse_width reverse_layout reverse_name_fits numeric_name_end same "
                     "put_string put_addresses pack reverse_pack reverse_store"),
@@ -365,10 +367,12 @@ trust = {
     ("resolver", "kernel"): {"mask", "unmask", "last_error", "set_error", "now", "socket", "close", "set_option", "bind",
                              "connect", "send", "receive", "send_parts", "receive_parts", "wait", "source", "open", "read",
                              "close_file"},
-    # malloc, inet_ntop and if_indextoname, and the lookups of the resolver unit.
-    ("netdb", "standalone"): {"look_up", "reverse_name", "write_address", "interface", "allocate"},
-    ("netdb", "service"): {"decimal", "is_number"},  # strtoul and strtol
-    ("netdb", "local"): {"open_services", "fill", "close_services"},  # /etc/services
+    # errno, inet_ntop and if_indextoname, the lookups of the resolver unit, and the
+    # calls that ask the kernel for a way to an address.
+    ("netdb", "standalone"): {"errno", "set_errno", "look_up", "reverse_name", "write_address", "interface", "datagrams",
+                              "cancelability", "connect_to", "discard"},
+    ("netdb", "service"): {"unsigned", "signed"},  # strtoul and strtol
+    ("netdb", "local"): {"open_file", "fill", "close_file"},  # /etc/services
     # The struct tm of the C caller, errno, timegm, and the texts of locales and time zones.
     ("strftime", "standalone"): {"get", "offset", "zone", "seconds", "too_wide", "day", "month", "half", "format_of"},
     ("strftime", "wide"): {"parse", "widen"},  # wcstoul and mbstowcs

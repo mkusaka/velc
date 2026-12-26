@@ -1,5 +1,8 @@
 //! The services database reader shared by every service lookup.
-use super::caller::{at, at_mut};
+use super::{
+    caller::{at, at_mut},
+    errno, set_errno,
+};
 use core::ffi::{CStr, c_char, c_void};
 use vstd::prelude::*;
 
@@ -11,19 +14,15 @@ unsafe extern "C" {
     fn read(fd: i32, buf: *mut c_void, n: usize) -> isize;
     #[cfg_attr(not(test), link_name = "__velc_close_plain")]
     fn close(fd: i32) -> i32;
-    fn __errno_location() -> *mut i32;
 }
 
 verus! {
-/// Opens the file. The error is an errno.
+/// Opens the file, or gives a negative number and sets errno.
 #[verifier::external_body]
 #[inline(always)]
-fn open_services()->Result<i32,i32> {
-    // SAFETY: a constant path; the runtime owns an errno slot for every thread.
-    unsafe {
-        let fd=open(SERVICES.as_ptr(),0o2000000);
-        if fd<0 {Err(__errno_location().read())} else {Ok(fd)}
-    }
+fn open_file()->i32 {
+    // SAFETY: a constant path.
+    unsafe {open(SERVICES.as_ptr(),0o2000000)}
 }
 
 /// Reads the next bytes of the file. The result is zero at its end and negative
@@ -37,17 +36,11 @@ fn fill(fd:i32,block:&mut [u8;1024])->(r:isize)
     unsafe {read(fd,block.as_mut_ptr().cast(),block.len())}
 }
 
-/// Closes the descriptor and keeps errno.
 #[verifier::external_body]
 #[inline(always)]
-fn close_services(fd:i32) {
-    // SAFETY: the descriptor came from `open_services`; the runtime owns errno.
-    unsafe {
-        let errno=__errno_location();
-        let saved=errno.read();
-        close(fd);
-        errno.write(saved);
-    }
+fn close_file(fd:i32) {
+    // SAFETY: no pointers.
+    unsafe {close(fd);}
 }
 
 /// There is a zero in the line.
@@ -64,15 +57,12 @@ pub(super) closed spec fn sound(t:Table)->bool {t.at<=t.end<=1024}
 pub(super) fn services()->(r:Result<Table,i32>)
     ensures r.is_ok() ==> sound(r.unwrap()),
 {
-    match open_services() {
-        Ok(fd)=>Ok(Table{fd,block:[0;1024],at:0,end:0}),
-        Err(e)=>Err(e),
-    }
+    let fd=open_file();
+    if fd<0 {Err(errno())} else {Ok(Table{fd,block:[0;1024],at:0,end:0})}
 }
 
 impl Table {
     /// The next record, with a zero at its end. False at the end of the file.
-    #[verifier::exec_allows_no_decreases_clause]
     pub(super) fn next(&mut self,line:&mut [u8;128])->(r:bool)
         requires sound(*old(self)),
         ensures sound(*final(self)),r ==> ended(final(line)@),
@@ -80,6 +70,7 @@ impl Table {
         let mut used=0usize;
         loop
             invariant sound(*self),used<127,
+            decreases 127-used,
         {
             if self.at==self.end {
                 let r=fill(self.fd,&mut self.block);
@@ -104,6 +95,11 @@ impl Table {
         }
     }
 
-    pub(super) fn close(self) {close_services(self.fd)}
+    /// Closes the file and keeps errno.
+    pub(super) fn close(self) {
+        let saved=errno();
+        close_file(self.fd);
+        set_errno(saved);
+    }
 }
 }

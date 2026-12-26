@@ -2,7 +2,7 @@
 use super::local::{ended, sound};
 use super::{
     Port, append_num,
-    caller::{Room, Text, at, at_mut},
+    caller::{self, Room, Text, at, at_mut, tail},
     local::services,
 };
 use core::{ffi::c_char, mem::MaybeUninit, ptr};
@@ -164,18 +164,33 @@ fn proto(p: *const c_char) -> Option<i32> {
 }
 
 verus! {
-/// `strtoul` from `from` on, before the zero at `zero`: the number, and the place
-/// behind it.
+/// `strtoul`: the number, and the address behind it.
 #[verifier::external_body]
+#[inline(always)]
+fn unsigned(text:&Text<'_,u8>)->(r:(u64,usize))
+    ensures text.start()<=r.1<=text.start()+text.rest().len(),
+{
+    let mut end=ptr::null_mut();
+    // SAFETY: a string that ends, and a live place for the end.
+    let value=unsafe {strtoul(text.place().cast(),&mut end,10)};
+    (value,end.addr())
+}
+
+/// The number at the start of a string, and whether nothing is behind it.
+pub(super) fn number(text:&Text<'_,u8>)->(u64,bool) {
+    let (value,end)=unsigned(text);
+    (value,*text.beyond(end).peek()==0)
+}
+
+/// The number from `from` on, before the zero at `zero`, and the place behind it.
 #[inline(always)]
 fn decimal(line:&[u8;128],from:usize,Ghost(zero):Ghost<int>)->(r:(u64,usize))
     requires from<=zero<128,line@[zero]==0,
     ensures from<=r.1<=zero,
 {
-    let mut end=ptr::null_mut();
-    // SAFETY: `from` is in the line, which has a zero behind it.
-    let value=unsafe {strtoul(line.as_ptr().add(from).cast(),&mut end,10)};
-    (value,end.addr()-line.as_ptr().addr())
+    let text=caller::ended(tail(line,from),Ghost(zero-from));
+    let (value,end)=unsigned(&text);
+    (value,from+(end-text.pointer().addr()))
 }
 
 /// Ends the record before a comment, and gives its length.
@@ -314,15 +329,15 @@ fn publish(mut list:Room<'_,*mut u8>,name:*mut u8)->(r:*mut *mut u8)
     list.spot(0)
 }
 
-/// Whether `strtol` reads `host` at the start of a name.
+/// `strtol` of a name.
 #[verifier::external_body]
 #[inline(always)]
-fn is_number(name:&Room<'_,u8>,Ghost(zero):Ghost<int>,host:u16)->bool
+fn signed(name:&Room<'_,u8>,Ghost(zero):Ghost<int>)->i64
     requires 0<=zero<name.all().len(),name.all()[zero]==MemContents::Init(0u8),
         forall|i:int|0<=i<zero ==> #[trigger] name.all()[i]!=MemContents::<u8>::Uninit,
 {
     // SAFETY: a string that ends in the room.
-    unsafe {strtol(name.spot(0).cast(),ptr::null_mut(),10)==i64::from(host)}
+    unsafe {strtol(name.spot(0).cast(),ptr::null_mut(),10)}
 }
 
 /// Stores the name of the service, or its number, at the start of the room.
@@ -340,7 +355,7 @@ fn name_port(mut name:Room<'_,u8>,host:u16,want:i32)->(r:i32)
     let Some(s)=temp.get(..len) else {return ERANGE;};
     name.copy(s);
     name.set(len,0);
-    if is_number(&name,Ghost(len as int),host) {ENOENT} else {0}
+    if signed(&name,Ghost(len as int))==host as i64 {ENOENT} else {0}
 }
 const ENOENT:i32=2;
 const ERANGE:i32=34;
@@ -400,16 +415,6 @@ pub unsafe extern "C" fn getservbyname_r(
     // SAFETY: caller contract.
     unsafe { res.write(out) };
     0
-}
-
-/// `strtoul` of a whole string: the number, and whether nothing is behind it.
-pub(super) fn number(text: &Text<'_, u8>) -> (u64, bool) {
-    let mut end = ptr::null_mut();
-    // SAFETY: a string that ends; `end` is set to a place in it.
-    unsafe {
-        let value = strtoul(text.place().cast(), &mut end, 10);
-        (value, end.read() == 0)
-    }
 }
 
 /// # Safety

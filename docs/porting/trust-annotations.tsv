@@ -811,49 +811,6 @@ crates/velc-msg/src/standalone.rs:raw:unsafe-block:b761755ddf	67a0c29ae3	D	verus
 crates/velc-msg/src/standalone.rs:sendmsg:unsafe-block:daeff4aa92	f3ab99c47d	D	boundary: C caller	C caller		high	reading	messages of the C caller; the positions are proven
 crates/velc-msg/src/standalone.rs:sendmmsg:unsafe-block:187e0fdd14	60a1106b8c	D	boundary: C caller	C caller		high	reading	messages of the C caller; the positions are proven
 crates/velc-msg/src/standalone.rs:recvmmsg:unsafe-block:070e0063c2	f298f10761	D	boundary: C caller	C caller		high	reading	messages of the C caller; the positions are proven
-crates/velc-netdb/src/hostent.rs:gethostbyname_r:unsafe-block:1be7d95648	5aa6033e90	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the layout is proven
-crates/velc-netdb/src/hostent.rs:gethostbyname2_r:unsafe-block:953593f9f5	b7aae53332	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the layout is proven
-crates/velc-netdb/src/hostent.rs:gethostbyname2_r:unsafe-block:009ae40edc	b7aae53332	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the layout is proven
-crates/velc-netdb/src/hostent.rs:gethostbyaddr_r:unsafe-block:9d55781335	4e02596328	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the layout is proven
-crates/velc-netdb/src/hostent.rs:gethostbyaddr_r:unsafe-block:009ae40edc	4e02596328	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the layout is proven
-crates/velc-netdb/src/local.rs:open_services:external-body:827649a301	827649a301	D	verus: live local buffers and their sizes; what the call then does is the promise of the kernel	file		high	reading	a constant path, the whole block, and a descriptor that was opened here
-crates/velc-netdb/src/local.rs:open_services:unsafe-block:d41cf45c27	827649a301	D	verus: live local buffers and their sizes; what the call then does is the promise of the kernel	file		high	reading	a constant path, the whole block, and a descriptor that was opened here
-crates/velc-netdb/src/local.rs:fill:external-body:ce2b441e48	ce2b441e48	D	verus: live local buffers and their sizes; what the call then does is the promise of the kernel	file		high	reading	a constant path, the whole block, and a descriptor that was opened here
-crates/velc-netdb/src/local.rs:fill:unsafe-block:0c5c2d471d	ce2b441e48	D	verus: live local buffers and their sizes; what the call then does is the promise of the kernel	file		high	reading	a constant path, the whole block, and a descriptor that was opened here
-crates/velc-netdb/src/local.rs:Table::next:no-decreases:fdb60cdeed	fdb60cdeed	C2	boundary: the file, which may have no end	file		high	reading	each step reads on
-crates/velc-netdb/src/service.rs:proto:unsafe-block:eadcfe4c8d	d57477fa0a	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
-crates/velc-netdb/src/service.rs:decimal:external-body:0be81ea25d	0be81ea25d	A	verus: position and zero are requires clauses, proven at each call	file		high	reading	strtoul stays in a string that ends
-crates/velc-netdb/src/service.rs:decimal:unsafe-block:f24e32e7c4	0be81ea25d	A	verus: position and zero are requires clauses, proven at each call	file		high	reading	strtoul stays in a string that ends
-crates/velc-netdb/src/service.rs:by_name:no-decreases:b1f414dd13	b1f414dd13	C2	boundary: the file, which may have no end	file		high	reading	each step reads on
-crates/velc-netdb/src/service.rs:by_port:no-decreases:4aa6f4f1da	4aa6f4f1da	C2	boundary: the file, which may have no end	file		high	reading	each step reads on
-crates/velc-netdb/src/service.rs:is_number:external-body:a2d2e95b85	a2d2e95b85	A	verus: the zero is a requires clause, proven at each call	file		high	reading	strtol stays in a string that ends
-crates/velc-netdb/src/service.rs:is_number:unsafe-block:0b9a8289f5	a2d2e95b85	A	verus: the zero is a requires clause, proven at each call	file		high	reading	strtol stays in a string that ends
-crates/velc-netdb/src/service.rs:getservbyname_r:unsafe-block:f0455acdfc	7b26d469b4	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
-crates/velc-netdb/src/service.rs:getservbyname_r:unsafe-block:6a816929d5	7b26d469b4	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
-crates/velc-netdb/src/service.rs:number:unsafe-block:839d9c676e	ef2b0a9262	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
-crates/velc-netdb/src/service.rs:port_once:unsafe-fn:c0acb95f9d	931001410c	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
-crates/velc-netdb/src/service.rs:port_once:unsafe-block:6f08c9a9b9	931001410c	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
-crates/velc-netdb/src/service.rs:port_once:unsafe-block:dd59382a3e	931001410c	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
-crates/velc-netdb/src/service.rs:port_once:unsafe-block:5443d691d5	931001410c	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
-crates/velc-netdb/src/service.rs:getservbyport_r:unsafe-block:2a5b57120d	c225a9c965	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
-crates/velc-netdb/src/service.rs:getservbyname:unsafe-block:60dbb94760	b212c237f7	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
-crates/velc-netdb/src/service.rs:getservbyport:unsafe-block:2adb2a0c36	5197c8e1ad	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
-crates/velc-netdb/src/standalone.rs:look_up:external-body:3ec5214f18	3ec5214f18	B	verus: a contract of the called velc code states it	network, files, host names		high	reading	arrays of the sizes that the callee states; the length of an address is a requires clause
-crates/velc-netdb/src/standalone.rs:look_up:unsafe-block:5a22241408	3ec5214f18	B	verus: a contract of the called velc code states it	network, files, host names		high	reading	arrays of the sizes that the callee states; the length of an address is a requires clause
-crates/velc-netdb/src/standalone.rs:reverse_name:external-body:1a96242ab8	1a96242ab8	B	verus: a contract of the called velc code states it	network, files, host names		high	reading	arrays of the sizes that the callee states; the length of an address is a requires clause
-crates/velc-netdb/src/standalone.rs:reverse_name:unsafe-block:ebfffb9a78	1a96242ab8	B	verus: a contract of the called velc code states it	network, files, host names		high	reading	arrays of the sizes that the callee states; the length of an address is a requires clause
-crates/velc-netdb/src/standalone.rs:write_address:external-body:72b5a338df	72b5a338df	B	verus: a contract of the called velc code states it	network, files, host names		high	reading	arrays of the sizes that the callee states; the length of an address is a requires clause
-crates/velc-netdb/src/standalone.rs:write_address:unsafe-block:9115aeb05b	72b5a338df	B	verus: a contract of the called velc code states it	network, files, host names		high	reading	arrays of the sizes that the callee states; the length of an address is a requires clause
-crates/velc-netdb/src/standalone.rs:interface:external-body:9b63a09590	9b63a09590	B	verus: a contract of the called velc code states it	network, files, host names		high	reading	arrays of the sizes that the callee states; the length of an address is a requires clause
-crates/velc-netdb/src/standalone.rs:interface:unsafe-block:587782d4f2	9b63a09590	B	verus: a contract of the called velc code states it	network, files, host names		high	reading	arrays of the sizes that the callee states; the length of an address is a requires clause
-crates/velc-netdb/src/standalone.rs:allocate:external-body:a72b39e3b0	a72b39e3b0	D	boundary: malloc	none		high	reading	a new block of the size asked for; the size is proven
-crates/velc-netdb/src/standalone.rs:allocate:unsafe-block:a27081c637	a72b39e3b0	D	boundary: malloc	none		high	reading	a new block of the size asked for; the size is proven
-crates/velc-netdb/src/standalone.rs:address_config:unsafe-block:5b4607ce86	b11ffea735	B	verus: a contract of the called velc code states it	network		high	reading	a live socket address with its own size, and a descriptor owned here
-crates/velc-netdb/src/standalone.rs:getaddrinfo:unsafe-block:eadcfe4c8d	a56575d6ac	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
-crates/velc-netdb/src/standalone.rs:freeaddrinfo:unsafe-block:7df87fed83	64af1ef714	D	boundary: C caller	C caller		high	reading	the contract of the C caller: a chain from getaddrinfo; not proven
-crates/velc-netdb/src/standalone.rs:freeaddrinfo:unsafe-block:8be721456b	64af1ef714	D	boundary: C caller	C caller		high	reading	the contract of the C caller: a chain from getaddrinfo; not proven
-crates/velc-netdb/src/standalone.rs:getnameinfo:unsafe-block:6cb101ad95	169f479317	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
-crates/velc-netdb/src/standalone.rs:message:unsafe-block:12d71c0bf6	858adccc76	B	verus: a contract of the called velc code states it	none		high	reading	the slot of errno, or a constant text
 crates/velc-procfd/src/standalone.rs:target:external-body:009318a431	009318a431	D	verus: live local buffers and their sizes; what the call then does is the promise of the kernel	none		high	reading	a path that ends in its array, and buffers of the size that the call gets
 crates/velc-procfd/src/standalone.rs:target:unsafe-block:e29be95ad3	009318a431	D	verus: live local buffers and their sizes; what the call then does is the promise of the kernel	none		high	reading	a path that ends in its array, and buffers of the size that the call gets
 crates/velc-procfd/src/standalone.rs:places:external-body:12a313b0c4	12a313b0c4	D	verus: live local buffers and their sizes; what the call then does is the promise of the kernel	none		high	reading	a path that ends in its array, and buffers of the size that the call gets
@@ -1184,3 +1141,64 @@ crates/velc-net/src/sockets.rs:socketpair:unsafe-block:d91e02ffae	82af104615	D	b
 crates/velc-net/src/sockmark.rs:ask:external-body:130bc1d8a4	130bc1d8a4	D	boundary: kernel	none		high	reading	trusted: this request writes one integer
 crates/velc-net/src/sockmark.rs:ask:unsafe-block:c9b1f3c28d	130bc1d8a4	D	boundary: kernel	none		high	reading	trusted: this request writes one integer
 crates/velc-net/src/wire_names.rs:ns_name_uncompress:unsafe-block:5cedea5a24	826db5ce16	D	boundary: C caller	network		high	reading	hands on the caller's contract
+crates/velc-netdb/src/hostent.rs:gethostbyname_r:unsafe-block:1be7d95648	5aa6033e90	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the layout is proven
+crates/velc-netdb/src/hostent.rs:gethostbyname2_r:unsafe-block:953593f9f5	b7aae53332	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the layout is proven
+crates/velc-netdb/src/hostent.rs:gethostbyname2_r:unsafe-block:009ae40edc	b7aae53332	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the layout is proven
+crates/velc-netdb/src/hostent.rs:gethostbyaddr_r:unsafe-block:9d55781335	4e02596328	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the layout is proven
+crates/velc-netdb/src/hostent.rs:gethostbyaddr_r:unsafe-block:009ae40edc	4e02596328	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the layout is proven
+crates/velc-netdb/src/service.rs:getservbyname_r:unsafe-block:f0455acdfc	7b26d469b4	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
+crates/velc-netdb/src/service.rs:getservbyname_r:unsafe-block:6a816929d5	7b26d469b4	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
+crates/velc-netdb/src/service.rs:port_once:unsafe-fn:c0acb95f9d	931001410c	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
+crates/velc-netdb/src/service.rs:port_once:unsafe-block:6f08c9a9b9	931001410c	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
+crates/velc-netdb/src/service.rs:port_once:unsafe-block:dd59382a3e	931001410c	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
+crates/velc-netdb/src/service.rs:port_once:unsafe-block:5443d691d5	931001410c	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
+crates/velc-netdb/src/service.rs:getservbyport_r:unsafe-block:2a5b57120d	c225a9c965	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
+crates/velc-netdb/src/service.rs:getservbyname:unsafe-block:60dbb94760	b212c237f7	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
+crates/velc-netdb/src/service.rs:getservbyport:unsafe-block:2adb2a0c36	5197c8e1ad	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
+crates/velc-netdb/src/local.rs:open_file:external-body:d5776f45d5	d5776f45d5	D	boundary: kernel	file		high	reading	trusted: open of a constant path
+crates/velc-netdb/src/local.rs:open_file:unsafe-block:f664c35f82	d5776f45d5	D	boundary: kernel	file		high	reading	trusted: open of a constant path
+crates/velc-netdb/src/local.rs:fill:external-body:ce2b441e48	ce2b441e48	D	boundary: kernel	file		high	reading	trusted: read into the whole block; a result is not above the count
+crates/velc-netdb/src/local.rs:fill:unsafe-block:0c5c2d471d	ce2b441e48	D	boundary: kernel	file		high	reading	trusted: read into the whole block; a result is not above the count
+crates/velc-netdb/src/local.rs:close_file:external-body:2a2153486b	2a2153486b	D	boundary: kernel	none		high	reading	trusted: close has no pointer
+crates/velc-netdb/src/local.rs:close_file:unsafe-block:b06fbc3aac	2a2153486b	D	boundary: kernel	none		high	reading	trusted: close has no pointer
+crates/velc-netdb/src/service.rs:proto:unsafe-block:eadcfe4c8d	d57477fa0a	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
+crates/velc-netdb/src/service.rs:unsigned:external-body:27d2c1b4f0	27d2c1b4f0	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	C caller, file		high	reading	trusted: strtoul reads no byte behind the end of a string, which Text has, and gives an end in it
+crates/velc-netdb/src/service.rs:unsigned:unsafe-block:057227eb2f	27d2c1b4f0	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	C caller, file		high	reading	trusted: strtoul reads no byte behind the end of a string, which Text has, and gives an end in it
+crates/velc-netdb/src/service.rs:by_name:no-decreases:b1f414dd13	b1f414dd13	C2	boundary: the file, which may have no end	file		high	reading	each step reads on
+crates/velc-netdb/src/service.rs:by_port:no-decreases:4aa6f4f1da	4aa6f4f1da	C2	boundary: the file, which may have no end	file		high	reading	each step reads on
+crates/velc-netdb/src/service.rs:signed:external-body:43a6219973	43a6219973	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	C caller		high	reading	trusted: strtol reads no byte behind the end of a string
+crates/velc-netdb/src/service.rs:signed:unsafe-block:c6d655d2d1	43a6219973	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	C caller		high	reading	trusted: strtol reads no byte behind the end of a string
+crates/velc-netdb/src/standalone.rs:errno:external-body:969ca2b990	969ca2b990	B	other: reading; no contract crosses a C symbol	none		high	reading	the runtime owns one slot for each thread
+crates/velc-netdb/src/standalone.rs:errno:unsafe-block:70177f08a5	969ca2b990	B	other: reading; no contract crosses a C symbol	none		high	reading	the runtime owns one slot for each thread
+crates/velc-netdb/src/standalone.rs:set_errno:external-body:5673a325eb	5673a325eb	B	other: reading; no contract crosses a C symbol	none		high	reading	the runtime owns one slot for each thread
+crates/velc-netdb/src/standalone.rs:set_errno:unsafe-block:87c7788242	5673a325eb	B	other: reading; no contract crosses a C symbol	none		high	reading	the runtime owns one slot for each thread
+crates/velc-netdb/src/standalone.rs:look_up:external-body:7a9013fc29	7a9013fc29	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	network, files, host names		high	reading	arrays of the sizes that the callee states; that the pointer is a string or null is a requires clause
+crates/velc-netdb/src/standalone.rs:look_up:unsafe-block:0051f2ca58	7a9013fc29	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	network, files, host names		high	reading	arrays of the sizes that the callee states; that the pointer is a string or null is a requires clause
+crates/velc-netdb/src/standalone.rs:datagrams:external-body:c890886c82	c890886c82	D	boundary: kernel	none		high	reading	trusted: socket has no pointer
+crates/velc-netdb/src/standalone.rs:datagrams:unsafe-block:b1369ddeeb	c890886c82	D	boundary: kernel	none		high	reading	trusted: socket has no pointer
+crates/velc-netdb/src/standalone.rs:cancelability:external-body:3e5fe51d45	3e5fe51d45	B	other: reading; no contract crosses a C symbol	none		high	reading	a live integer
+crates/velc-netdb/src/standalone.rs:cancelability:unsafe-block:44409acfd0	3e5fe51d45	B	other: reading; no contract crosses a C symbol	none		high	reading	a live integer
+crates/velc-netdb/src/standalone.rs:connect_to:external-body:a7cfc3de84	a7cfc3de84	D	boundary: kernel	network		high	reading	trusted: connect reads the bytes of the address; that they are in it is a requires clause
+crates/velc-netdb/src/standalone.rs:connect_to:unsafe-block:8e20df3f90	a7cfc3de84	D	boundary: kernel	network		high	reading	trusted: connect reads the bytes of the address; that they are in it is a requires clause
+crates/velc-netdb/src/standalone.rs:discard:external-body:710e8176c1	710e8176c1	D	boundary: kernel	none		high	reading	trusted: close has no pointer
+crates/velc-netdb/src/standalone.rs:discard:unsafe-block:b06fbc3aac	710e8176c1	D	boundary: kernel	none		high	reading	trusted: close has no pointer
+crates/velc-netdb/src/standalone.rs:name_info:unsafe-fn:c3ae915ce2	d1f726f2b6	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the lengths are proven
+crates/velc-netdb/src/standalone.rs:name_info:unsafe-block:2e16f5adc7	d1f726f2b6	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the lengths are proven
+crates/velc-netdb/src/standalone.rs:name_info:unsafe-block:dc03f60b98	d1f726f2b6	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the lengths are proven
+crates/velc-netdb/src/standalone.rs:getaddrinfo:unsafe-fn:971ecac5d3	a56575d6ac	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
+crates/velc-netdb/src/standalone.rs:getaddrinfo:unsafe-block:257820ec1b	a56575d6ac	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
+crates/velc-netdb/src/standalone.rs:getaddrinfo:unsafe-block:eadcfe4c8d	a56575d6ac	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
+crates/velc-netdb/src/standalone.rs:getaddrinfo:unsafe-block:16acec825e	a56575d6ac	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
+crates/velc-netdb/src/standalone.rs:freeaddrinfo:unsafe-block:e67df8f890	64af1ef714	D	boundary: C caller	C caller		high	reading	the contract of the C caller: a chain from getaddrinfo; not proven
+crates/velc-netdb/src/standalone.rs:freeaddrinfo:unsafe-block:c8cfad4cfd	64af1ef714	D	boundary: C caller	C caller		high	reading	the contract of the C caller: a chain from getaddrinfo; not proven
+crates/velc-netdb/src/standalone.rs:freeaddrinfo:unsafe-block:7df87fed83	64af1ef714	D	boundary: C caller	C caller		high	reading	the contract of the C caller: a chain from getaddrinfo; not proven
+crates/velc-netdb/src/standalone.rs:freeaddrinfo:unsafe-block:8be721456b	64af1ef714	D	boundary: C caller	C caller		high	reading	the contract of the C caller: a chain from getaddrinfo; not proven
+crates/velc-netdb/src/standalone.rs:getnameinfo:unsafe-fn:774f85a87f	68887cec9a	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
+crates/velc-netdb/src/standalone.rs:getnameinfo:unsafe-block:e875625f21	68887cec9a	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
+crates/velc-netdb/src/standalone.rs:message:unsafe-block:12d71c0bf6	858adccc76	B	other: reading; no contract crosses a C symbol	none		high	reading	a constant text and a type that translate gives back as they are
+crates/velc-netdb/src/standalone.rs:reverse_name:external-body:1a96242ab8	1a96242ab8	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	C caller		high	reading	trusted: reads 4 or 16 bytes and writes at most 256; the length of the address is a requires clause
+crates/velc-netdb/src/standalone.rs:reverse_name:unsafe-block:ebfffb9a78	1a96242ab8	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	C caller		high	reading	trusted: reads 4 or 16 bytes and writes at most 256; the length of the address is a requires clause
+crates/velc-netdb/src/standalone.rs:write_address:external-body:72b5a338df	72b5a338df	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	C caller		high	reading	trusted: inet_ntop with the size of the output; the length of the address is a requires clause
+crates/velc-netdb/src/standalone.rs:write_address:unsafe-block:9115aeb05b	72b5a338df	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	C caller		high	reading	trusted: inet_ntop with the size of the output; the length of the address is a requires clause
+crates/velc-netdb/src/standalone.rs:interface:external-body:9b63a09590	9b63a09590	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	C caller		high	reading	trusted: an output of IF_NAMESIZE bytes
+crates/velc-netdb/src/standalone.rs:interface:unsafe-block:587782d4f2	9b63a09590	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	C caller		high	reading	trusted: an output of IF_NAMESIZE bytes

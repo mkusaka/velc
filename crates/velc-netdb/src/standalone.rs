@@ -5,13 +5,16 @@
     clippy::collapsible_if,
     clippy::manual_unwrap_or,
     clippy::manual_unwrap_or_default,
-    clippy::question_mark
+    clippy::question_mark,
+    unused_braces
 )]
 #![deny(unsafe_op_in_unsafe_fn)]
 //! Address, name and service lookup of the C interface. The resolver component
 //! supplies names from literals, /etc/hosts and DNS; there is no NSS.
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
+#[path = "../../velc-regex/src/heap.rs"]
+mod heap;
 mod hostent;
 mod local;
 mod reference_empty;
@@ -28,6 +31,7 @@ use core::{
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::MemContents;
+use vstd::raw_ptr::ptr_mut_write;
 const ADDRCONFIG: i32 = 32;
 const NUMERICSERV: i32 = 1024;
 #[repr(C)]
@@ -38,6 +42,8 @@ struct Block {
 }
 const _: () = assert!(
     core::mem::size_of::<Addrinfo>() == 48
+        && core::mem::size_of::<Block>() == 264
+        && core::mem::offset_of!(Block, canon) == 8
         && core::mem::offset_of!(Addrinfo, addr) == 24
         && core::mem::offset_of!(Addrinfo, next) == 40
         && core::mem::offset_of!(Node, entry) == 0
@@ -47,7 +53,6 @@ const _: () = assert!(
         && core::mem::offset_of!(Block, nodes) == core::mem::size_of::<Block>()
 );
 unsafe extern "C" {
-    fn malloc(n: usize) -> *mut c_void;
     fn free(p: *mut c_void);
     fn inet_ntop(af: i32, a: *const c_void, out: *mut c_char, n: u32) -> *const c_char;
     fn if_indextoname(index: u32, out: *mut c_char) -> *mut c_char;
@@ -181,11 +186,17 @@ impl Addr {
         key: 0,
     };
 }
-fn errno() -> i32 {
-    // SAFETY: the runtime owns an errno slot for every thread.
-    unsafe { __errno_location().read() }
-}
 verus! {
+#[verifier::external_body]
+fn errno()->i32 {
+    // SAFETY: the runtime owns an errno slot for every thread.
+    unsafe {__errno_location().read()}
+}
+#[verifier::external_body]
+fn set_errno(e:i32) {
+    // SAFETY: as for `errno`.
+    unsafe {__errno_location().write(e)}
+}
 /// The text before the terminator of a fixed buffer.
 fn terminated(b:&[u8])->(r:&[u8])
     ensures b.len()>0 ==> r.len()<b.len(),
@@ -206,10 +217,13 @@ fn terminated(b:&[u8])->(r:&[u8])
 /// The resolver. It fills the list and the name up to a zero.
 #[verifier::external_body]
 #[inline(always)]
-fn look_up(list:&mut [Addr;48],canon:&mut [u8;256],name:Option<&Text<'_,u8>>,family:i32,flags:i32)->i32 {
-    let name=name.map_or(ptr::null(),|text| text.place().cast());
-    // SAFETY: arrays of the sizes that the resolver states, and a string that ends.
-    unsafe {__velc_lookup_name(list,canon,name,family,flags)}
+fn look_up(list:&mut [Addr;48],canon:&mut [u8;256],name:*const u8,Ghost(text):Ghost<Option<&Text<'_,u8>>>,
+    family:i32,flags:i32)->i32
+    requires name@.addr==match text {Some(text)=>text.start(),None=>0},
+{
+    // SAFETY: arrays of the sizes that the resolver states, and a string that ends
+    // or null.
+    unsafe {__velc_lookup_name(list,canon,name.cast(),family,flags)}
 }
 
 /// Look up a name. The canonical name is its terminated prefix of `canon`.
@@ -217,7 +231,8 @@ fn names<'a>(name:Option<&Text<'_,u8>>,family:i32,flags:i32,list:&mut [Addr;48],
     ->(r:Result<(usize,&'a [u8]),i32>)
     ensures r.is_ok() ==> 1<=r.unwrap().0<=48 && r.unwrap().1.len()<=255,
 {
-    let n=look_up(list,canon,name,family,flags);
+    let from=match name {Some(text)=>text.pointer(),None=>ptr::null()};
+    let n=look_up(list,canon,from,Ghost(name),family,flags);
     if n<0 {return Err(n);}
     let n=if n==0 {1} else if n>48 {48} else {n as usize};
     Ok((n,terminated(canon)))
@@ -282,25 +297,36 @@ fn build_sock(a:Addr,p:Port)->Sock {
 /// `block` is what `freeaddrinfo` gives back when all nodes are released.
 struct Fresh<'a> {block:*mut u8,canon:Room<'a,u8>,nodes:Room<'a,Node>}
 
-/// None without memory.
-#[verifier::external_body]
+/// None without memory. The number of nodes that are not released is in front of
+/// the name, where `Block` has it.
 #[inline(always)]
 fn allocate<'a>(n:usize)->(r:Option<Fresh<'a>>)
     requires 1<=n<=96,
     ensures r.is_some() ==> r.unwrap().canon.all().len()==256 && r.unwrap().nodes.all().len()==n,
 {
-    let size=allocation_size(size_of::<Block>(),size_of::<Node>(),n);
-    // SAFETY: the block is new and has the size of its header and `n` nodes.
-    unsafe {
-        let block=malloc(size).cast::<Block>();
-        if block.is_null() {return None;}
-        (&raw mut (*block).left).write(AtomicUsize::new(n));
-        Some(Fresh {
-            block:block.cast(),
-            canon:Room::new((&raw mut (*block).canon).cast(),256),
-            nodes:Room::new(block.cast::<u8>().add(core::mem::offset_of!(Block,nodes)).cast(),n),
-        })
+    broadcast use {vstd::layout::layout_of_primitives,vstd::raw_ptr::group_raw_ptr_axioms,vstd::set_lib::range_set_properties};
+    let size=allocation_size(264,size_of::<Node>(),n);
+    let (block,Tracked(memory))=heap::obtain::<u8>(size);
+    let from=block.addr();
+    // No block ends at the last address.
+    if from==0 || from>usize::MAX-size {return None;}
+    let canon=block.with_addr(from+8);
+    let nodes=block.with_addr(from+264) as *mut Node;
+    vstd::layout::layout_for_type_is_valid::<usize>();
+    heap::byte();
+    proof {
+        let align=heap::grain::<usize>();
+        assert(align<=8) by {if align>8 {vstd::arithmetic::div_mod::lemma_small_mod(8,align as nat);}}
+        heap::aligned(from as int,align);
     }
+    let tracked (memory,_right)=memory.tracked_unwrap();
+    let tracked (left,memory)=memory.split(Set::<int>::range(from as int,from+8));
+    let tracked (text,memory)=memory.split(Set::<int>::range(from+8,from+264));
+    let tracked mut left=left.into_typed::<usize>(from);
+    ptr_mut_write(block as *mut usize,Tracked(&mut left),n);
+    let tracked text=heap::elements::<u8>(text,canon,0,256);
+    let tracked memory=heap::elements::<Node>(memory,nodes,0,n as int);
+    Some(Fresh {block,canon:Room::of(canon,256,Tracked(text)),nodes:Room::of(nodes,n,Tracked(memory))})
 }
 
 /// Node `k` has values. Its address points into itself, and `next` to the node
@@ -374,6 +400,7 @@ fn fill(fresh:Fresh<'_>,canon:&[u8],addrs:&[Addr;48],a:usize,ports:&[Port;2],p:u
     nodes.spot(0)
 }
 
+global size_of usize==8;
 global layout Node is size==88,align==8;
 
 /// Where the `sockaddr` of node `k` will be.
@@ -498,61 +525,97 @@ fn describe(sa:&[u8],family:i32,node:Room<'_,u8>,serv:Room<'_,u8>,flags:i32)->i3
     }
     0
 }
+
+/// A UDP socket that is closed on exec.
+#[verifier::external_body]
+#[inline(always)]
+fn datagrams(family:i32)->i32 {
+    // SAFETY: no pointers.
+    unsafe {socket(family,0x80002,17)}
 }
+/// Sets the state of cancellation, and gives the one from before.
+#[verifier::external_body]
+#[inline(always)]
+fn cancelability(state:i32)->i32 {
+    let mut old=0;
+    // SAFETY: a live integer.
+    unsafe {pthread_setcancelstate(state,&raw mut old);}
+    old
+}
+#[verifier::external_body]
+#[inline(always)]
+fn connect_to(fd:i32,to:&Sock,len:u32)->i32
+    requires len<=28,
+{
+    // SAFETY: `len` live bytes.
+    unsafe {connect(fd,to.0.as_ptr().cast(),len)}
+}
+#[verifier::external_body]
+#[inline(always)]
+fn discard(fd:i32) {
+    // SAFETY: no pointers; `reachable` opened the descriptor and closes it once.
+    unsafe {close(fd);}
+}
+
+/// Zero if the kernel has a way to the loopback address of a family, otherwise
+/// an errno.
+fn reachable(family:i32)->i32
+    requires family==2 || family==10,
+{
+    let mut s=[0u8;16];
+    if family==INET {s[0]=127;s[3]=1;} else {s[15]=1;}
+    let to=build_sock(Addr {family,scope:0,s,key:0},Port {ty:0,proto:0,n:65535});
+    let fd=datagrams(family);
+    if fd<0 {return errno();}
+    let state=cancelability(1);
+    let r=connect_to(fd,&to,family_size(family));
+    let e=errno();
+    cancelability(state);
+    discard(fd);
+    if r==0 {0} else {e}
+}
+
+/// Excludes a family without a usable loopback address. The flag is set if it was
+/// the only one requested. An error is left in errno.
+fn without(family:i32,candidate:i32)->(r:Result<(i32,bool),i32>)
+    requires candidate==2 || candidate==10,
+    ensures r matches Ok(k) ==> k.0==family && !k.1 || k.0==12-candidate && k.1==(family==candidate) && family!=12-candidate,
+{
+    if !probed(family,candidate) {return Ok((family,false));}
+    let e=reachable(candidate);
+    if e==0 {return Ok((family,false));}
+    // EAFNOSUPPORT, EADDRNOTAVAIL, ENETDOWN, ENETUNREACH, EHOSTUNREACH
+    if e==97 || e==99 || e==100 || e==101 || e==113 {return Ok(narrowed(family,candidate));}
+    set_errno(e);
+    Err(SYSTEM)
+}
+
 /// Restrict the family to those with a usable loopback address. The flag is
 /// set if that excludes the only family requested.
-fn address_config(mut family: i32) -> Result<(i32, bool), i32> {
-    let mut none = false;
-    for candidate in [INET, INET6] {
-        if !probed(family, candidate) {
-            continue;
-        }
-        let mut loopback = Addr::EMPTY;
-        loopback.family = candidate;
-        if candidate == INET {
-            loopback.s[0] = 127;
-            loopback.s[3] = 1;
-        } else {
-            loopback.s[15] = 1;
-        }
-        let to = build_sock(
-            loopback,
-            Port {
-                n: 65535,
-                ..Port::NONE
-            },
-        );
-        // SAFETY: a live socket address with its length; the descriptor is
-        // owned here.
-        let failure = unsafe {
-            let fd = socket(candidate, 0x80002, 17);
-            if fd < 0 {
-                errno()
-            } else {
-                let mut state = 0;
-                pthread_setcancelstate(1, &raw mut state);
-                let r = connect(fd, to.0.as_ptr().cast(), family_size(candidate));
-                let e = errno();
-                pthread_setcancelstate(state, ptr::null_mut());
-                close(fd);
-                if r == 0 { 0 } else { e }
-            }
-        };
-        match failure {
-            0 => continue,
-            // EAFNOSUPPORT, EADDRNOTAVAIL, ENETDOWN, ENETUNREACH, EHOSTUNREACH
-            97 | 99 | 100 | 101 | 113 => {}
-            e => {
-                // SAFETY: as in errno().
-                unsafe { __errno_location().write(e) };
-                return Err(SYSTEM);
-            }
-        }
-        let (rest, only) = narrowed(family, candidate);
-        family = rest;
-        none |= only;
-    }
-    Ok((family, none))
+fn address_config(family:i32)->Result<(i32,bool),i32> {
+    let (family,first)=match without(family,INET) {Ok(r)=>r,Err(e)=>{return Err(e);}};
+    let (family,second)=match without(family,INET6) {Ok(r)=>r,Err(e)=>{return Err(e);}};
+    Ok((family,first||second))
+}
+
+/// # Safety
+/// As for `getnameinfo`.
+#[inline(always)]
+unsafe fn name_info(sa:*const u8,sl:u32,node:*mut u8,nodelen:u32,serv:*mut u8,servlen:u32,flags:i32)->i32 {
+    if sl<2 {return FAMILY;}
+    // SAFETY: caller contract: `sl` bytes.
+    let head=unsafe {bytes(sa,2)};
+    let family= *at(head,0) as i32+256*(*at(head,1) as i32);
+    let len=family_size(family);
+    if len==0 || sl<len {return FAMILY;}
+    // SAFETY: caller contract; the length was compared. A null output has no bytes.
+    let (sa,node,serv)=unsafe {(
+        bytes(sa,len as usize),
+        Room::new(node,if node.addr()==0 {0} else {nodelen as usize}),
+        Room::new(serv,if serv.addr()==0 {0} else {servlen as usize}),
+    )};
+    describe(sa,family,node,serv,flags)
+}
 }
 fn ports(
     service: Option<&Text<'_, u8>>,
@@ -712,27 +775,8 @@ pub unsafe extern "C" fn getnameinfo(
     servlen: u32,
     flags: i32,
 ) -> i32 {
-    if sl < 2 {
-        return FAMILY;
-    }
-    // SAFETY: caller contract: the first `sl` bytes.
-    let family = unsafe { i32::from(sa.read()) + 256 * i32::from(sa.add(1).read()) };
-    let len = family_size(family);
-    if len == 0 || sl < len {
-        return FAMILY;
-    }
-    // SAFETY: caller contract; the length was compared. A null output has no bytes.
-    unsafe {
-        let node = Room::new(
-            node.cast(),
-            if node.is_null() { 0 } else { nodelen as usize },
-        );
-        let serv = Room::new(
-            serv.cast(),
-            if serv.is_null() { 0 } else { servlen as usize },
-        );
-        describe(bytes(sa, len as usize), family, node, serv, flags)
-    }
+    // SAFETY: the same contract.
+    unsafe { name_info(sa, sl, node.cast(), nodelen, serv.cast(), servlen, flags) }
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn gai_strerror(error: i32) -> *const c_char {

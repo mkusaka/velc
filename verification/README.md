@@ -96,8 +96,7 @@ substitute for current proofs.
   resolver unit and every size and alignment of the caller's buffer: the arrays of
   pointers, the addresses and the names lie in the buffer, do not overlap and are
   aligned, ERANGE comes where the space is missing, and `getaddrinfo` fills each
-  node of its block. Not proved are `freeaddrinfo`, which walks the caller's chain,
-  and the probe for `AI_ADDRCONFIG`.
+  node of its block. Not proved is `freeaddrinfo`, which walks the caller's chain.
 * `catopen`, `catgets` and the `gettext` family are proved for every file, every
   `NLSPATH` and every plural rule: no access leaves the path buffer or the file, a
   message is a string that ends in the file, and a rule is evaluated with bounded
