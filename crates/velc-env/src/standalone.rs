@@ -1,18 +1,22 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+#![allow(unused_braces)] // `global` puts them there.
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
 mod decisions;
-use core::ffi::c_void;
+#[path = "../../velc-regex/src/heap.rs"]
+mod heap;
+use caller::Text;
 use core::{
+    ffi::c_void,
     mem::{align_of, size_of},
     ptr,
 };
-use vstd::prelude::Ghost;
+use decisions::{Name, Vector};
 
 unsafe extern "C" {
     static mut __environ: *mut *mut u8;
     fn __errno_location() -> *mut i32;
-    fn malloc(size: usize) -> *mut c_void;
-    fn realloc(base: *mut c_void, size: usize) -> *mut c_void;
     fn free(base: *mut c_void);
 }
 const EINVAL: i32 = 22;
@@ -28,22 +32,18 @@ unsafe fn errno(e: i32) -> i32 {
     unsafe { __errno_location().write(e) };
     -1
 }
-unsafe fn vector_len(e: *mut *mut u8) -> usize {
-    unsafe { decisions::vector_len(e, Ghost::assume_new()) }
+/// The environment. A call takes it once and uses nothing else for its vector.
+unsafe fn snapshot<'a>() -> Vector<'a> {
+    unsafe { Vector::new(__environ) }
 }
-
-unsafe fn snapshot() -> *mut *mut u8 {
-    unsafe { __environ }
-}
-unsafe fn key(s: *const u8) -> Option<decisions::Name> {
+/// The string of the caller, and its name.
+unsafe fn key<'a>(s: *const u8) -> Option<(Text<'a, u8>, Name)> {
     if s.is_null() {
-        None
-    } else {
-        Some(unsafe { decisions::name(s, Ghost::assume_new()) })
+        return None;
     }
-}
-unsafe fn first(e: *mut *mut u8, s: *const u8, n: usize) -> Option<usize> {
-    unsafe { decisions::first(e, s, n, Ghost::assume_new(), Ghost::assume_new()) }
+    let s = unsafe { Text::bytes(s) };
+    let name = decisions::name(s.again());
+    Some((s, name))
 }
 /// Take the string that setenv allocated at `data` out of the list. A program may
 /// keep any other string of ours, also when environ does not have it now.
@@ -83,28 +83,18 @@ struct Transaction {
     data: *mut u8,
 }
 impl Transaction {
-    unsafe fn borrowed(p: *mut u8) -> Self {
+    fn borrowed(p: *mut u8) -> Self {
         Self {
             owner: ptr::null_mut(),
             data: p,
         }
     }
-    unsafe fn allocated(name: *const u8, n: usize, value: *const u8, v: usize) -> Option<Self> {
-        let size = decisions::allocation(n, v, size_of::<Owned>())?;
-        let r = unsafe { malloc(size) }.cast::<Owned>();
-        if r.is_null() {
-            return None;
-        }
-        let data = unsafe { r.add(1).cast::<u8>() };
-        unsafe {
-            r.write(Owned {
-                next: ptr::null_mut(),
-            });
-            ptr::copy_nonoverlapping(name, data, n);
-            data.add(n).write(b'=');
-            ptr::copy_nonoverlapping(value, data.add(n + 1), v + 1);
-        }
-        Some(Self { owner: r, data })
+    fn allocated(name: &[u8], value: &[u8]) -> Option<Self> {
+        let owner = decisions::assemble(name, value)?.publish().cast::<Owned>();
+        Some(Self {
+            owner,
+            data: owner.wrapping_add(1).cast(),
+        })
     }
     unsafe fn publish(self) {
         if !self.owner.is_null() {
@@ -123,43 +113,33 @@ impl Transaction {
     }
 }
 
-unsafe fn install(e: *mut *mut u8, idx: Option<usize>, txn: Transaction) -> i32 {
+unsafe fn install(mut e: Vector<'_>, idx: Option<usize>, txn: Transaction) -> i32 {
     if let Some(i) = idx {
         unsafe {
-            let old = e.add(i).read();
+            let old = e.get(i);
             let gone = if old == txn.data {
                 ptr::null_mut()
             } else {
                 unlink(old)
             };
-            decisions::replace_entry(e, i, txn.data, Ghost::assume_new());
+            e.replace(i, txn.data);
             txn.publish();
             free(gone.cast());
         }
         return 0;
     }
-    let n = unsafe { vector_len(e) };
-    let Some(size) = decisions::append_size(n) else {
-        unsafe {
-            txn.discard();
-            return errno(ENOMEM);
-        }
-    };
+    let n = e.count();
     let original = unsafe { VECTOR };
-    let grows_same = e == original;
-    let fresh = if grows_same {
-        unsafe { realloc(original.cast(), size) }.cast::<*mut u8>()
-    } else {
-        unsafe { malloc(size) }.cast::<*mut u8>()
-    };
-    if fresh.is_null() {
+    let grows_same = unsafe { __environ } == original;
+    // SAFETY: VECTOR is null or a block that an earlier call got.
+    let Some(fresh) = (unsafe { e.append(n, txn.data, grows_same) }) else {
         unsafe {
             txn.discard();
             return errno(ENOMEM);
         }
-    }
+    };
+    let fresh = fresh.publish();
     unsafe {
-        decisions::prepare_append(e, fresh, n, txn.data, grows_same, Ghost::assume_new());
         VECTOR = fresh;
         __environ = fresh;
         txn.publish();
@@ -174,19 +154,19 @@ unsafe fn install(e: *mut *mut u8, idx: Option<usize>, txn: Transaction) -> i32 
 /// # Safety
 /// The caller must serialize access to the environment and keep all supplied C storage live.
 pub unsafe extern "C" fn setenv(name: *const u8, value: *const u8, overwrite: i32) -> i32 {
-    let Some(k) = (unsafe { key(name) }) else {
+    let Some((name, k)) = (unsafe { key(name) }) else {
         return unsafe { errno(EINVAL) };
     };
     if k.len == 0 || k.eq {
         return unsafe { errno(EINVAL) };
     }
     let e = unsafe { snapshot() };
-    let i = unsafe { first(e, name, k.len) };
+    let i = e.first(0, &name, k.len);
     if decisions::keep(i, overwrite) {
         return 0;
     }
-    let v = unsafe { decisions::length(value, Ghost::assume_new()) };
-    let Some(txn) = (unsafe { Transaction::allocated(name, k.len, value, v) }) else {
+    let value = unsafe { Text::bytes(value) };
+    let Some(txn) = Transaction::allocated(name.slice(), value.slice()) else {
         return unsafe { errno(ENOMEM) };
     };
     unsafe { install(e, i, txn) }
@@ -196,31 +176,30 @@ pub unsafe extern "C" fn setenv(name: *const u8, value: *const u8, overwrite: i3
 /// # Safety
 /// The caller must serialize access to the environment and keep all supplied C storage live.
 pub unsafe extern "C" fn putenv(s: *mut u8) -> i32 {
-    let Some(k) = (unsafe { key(s) }) else {
+    let Some((name, k)) = (unsafe { key(s) }) else {
         return unsafe { errno(EINVAL) };
     };
     if k.len == 0 {
         return unsafe { errno(EINVAL) };
     }
     if !k.eq {
-        return unsafe { remove(s, k.len) };
+        return unsafe { remove(&name, k.len) };
     }
     let e = unsafe { snapshot() };
-    let i = unsafe { first(e, s, k.len) };
+    let i = e.first(0, &name, k.len);
     unsafe { install(e, i, Transaction::borrowed(s)) }
 }
 
-unsafe fn remove(name: *const u8, n: usize) -> i32 {
-    let e = unsafe { snapshot() };
+unsafe fn remove(name: &Text<'_, u8>, n: usize) -> i32 {
+    let mut e = unsafe { snapshot() };
     let mut gone: *mut Owned = ptr::null_mut();
-    let mut at = e;
+    let mut at = 0;
     unsafe {
-        while let Some(i) = first(at, name, n) {
-            at = at.add(i);
-            retire(&mut gone, at.read());
-            at = at.add(1);
+        while let Some(i) = e.first(at, name, n) {
+            retire(&mut gone, e.get(i));
+            at = i + 1;
         }
-        decisions::compact(e, name, n, Ghost::assume_new(), Ghost::assume_new());
+        e.compact(name, n);
         release(gone);
     }
     0
@@ -229,13 +208,13 @@ unsafe fn remove(name: *const u8, n: usize) -> i32 {
 /// # Safety
 /// The caller must serialize access to the environment and keep all supplied C storage live.
 pub unsafe extern "C" fn unsetenv(name: *const u8) -> i32 {
-    let Some(k) = (unsafe { key(name) }) else {
+    let Some((name, k)) = (unsafe { key(name) }) else {
         return unsafe { errno(EINVAL) };
     };
     if k.len == 0 || k.eq {
         return unsafe { errno(EINVAL) };
     }
-    unsafe { remove(name, k.len) }
+    unsafe { remove(&name, k.len) }
 }
 #[unsafe(no_mangle)]
 /// # Safety
@@ -247,8 +226,8 @@ pub unsafe extern "C" fn clearenv() -> i32 {
         let e = snapshot();
         __environ = ptr::null_mut();
         let mut gone: *mut Owned = ptr::null_mut();
-        for i in 0..vector_len(e) {
-            retire(&mut gone, e.add(i).read());
+        for i in 0..e.count() {
+            retire(&mut gone, e.get(i));
         }
         release(gone);
     }

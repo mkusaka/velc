@@ -1,48 +1,47 @@
-use vstd::prelude::*;
+//! What setenv, putenv and unsetenv do with the records.
+//!
+//! `environment` and `enlarge` are trusted. Everything that is read or written
+//! after them is read or written with the permission for its place.
+#[cfg(verus_keep_ghost)]
+use crate::caller::{End, content, ends, holds};
+use crate::{
+    caller::{Cells, Room, Text},
+    heap::{self, at},
+};
+use core::ptr;
+#[cfg(verus_keep_ghost)]
+use vstd::raw_ptr::MemContents;
+use vstd::{
+    prelude::*,
+    raw_ptr::{ptr_mut_write, ptr_ref},
+};
+
 verus! {
+global size_of usize==8;
+
 pub struct Name{pub len:usize,pub eq:bool}
-pub closed spec fn valid(s:Seq<u8>)->bool {
-    &&& 0<s.len()<=isize::MAX
-    &&& s[s.len()-1]==0
-    &&& forall |i:int| 0<=i<s.len()-1 ==> #[trigger] s[i]!=0
+pub open spec fn named(s:Seq<u8>,n:usize,eq:bool)->bool {
+    &&& n<=s.len()
+    &&& if eq {n<s.len() && s[n as int]==b'='} else {n==s.len()}
+    &&& forall |i:int| 0<=i<n ==> #[trigger] s[i]!=b'='
 }
-pub open spec fn result(s:Seq<u8>,n:usize,eq:bool)->bool {
-    &&& n<s.len()
-    &&& s[n as int]==(if eq { b'=' } else { 0 })
-    &&& forall |i:int| 0<=i<n ==> #[trigger] s[i]!=b'=' && s[i]!=0
-}
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn byte(p:*const u8,i:usize,Ghost(s):Ghost<Seq<u8>>)->(r:u8)
-    requires i<s.len(),s.len()<=isize::MAX
-    ensures r==s[i as int]
+/// The length of the name at the start of a string, and whether `=` ends it.
+pub(crate) fn name(s:Text<'_,u8>)->(r:Name)
+    requires s.rest().len()<usize::MAX
+    ensures named(s.rest(),r.len,r.eq)
 {
-    unsafe{p.add(i).read_volatile()}
-}
-pub unsafe fn name(p:*const u8,Ghost(s):Ghost<Seq<u8>>)->(r:Name)
-    requires valid(s)
-    ensures result(s,r.len,r.eq)
-{
-    let mut i=0;
-    loop invariant valid(s),i<s.len(),
-        forall |j:int| 0<=j<i ==> #[trigger] s[j]!=b'=' && s[j]!=0
-        decreases s.len()-i
+    let ghost all=s.rest();
+    let mut left=s.again();
+    let mut i=0usize;
+    proof {assert(all.skip(0)=~=all);}
+    loop invariant all==s.rest(),i<=all.len()<usize::MAX,left.rest()==all.skip(i as int),
+        forall |j:int| 0<=j<i ==> #[trigger] all[j]!=b'='
+        decreases all.len()-i
     {
-        let b=unsafe{byte(p,i,Ghost(s))};
+        let b= *left.peek();
         if b==b'=' || b==0{return Name{len:i,eq:b==b'='};}
-        i+=1;
-    }
-}
-pub unsafe fn length(p:*const u8,Ghost(s):Ghost<Seq<u8>>)->(r:usize)
-    requires valid(s)
-    ensures r as int+1==s.len()
-{
-    let mut i=0;
-    loop invariant valid(s),i<s.len()
-        decreases s.len()-i
-    {
-        let b=unsafe{byte(p,i,Ghost(s))};
-        if b==0{return i;}
+        left.skip();
+        proof {assert(all.skip(i as int).skip(1)=~=all.skip(i+1));}
         i+=1;
     }
 }
@@ -50,22 +49,31 @@ pub open spec fn equal_key(rec:Seq<u8>,key:Seq<u8>,n:usize)->bool {
     &&& n<rec.len() && rec[n as int]==b'='
     &&& forall |j:int| 0<=j<n ==> #[trigger] rec[j]==key[j]
 }
-pub unsafe fn matches(p:*const u8,k:*const u8,n:usize,Ghost(s):Ghost<Seq<u8>>,Ghost(t):Ghost<Seq<u8>>)->(r:bool)
-    requires valid(s),valid(t),n<t.len(),n>0,
-        forall |j:int| 0<=j<n ==> #[trigger] t[j]!=0
-    ensures r==equal_key(s,t,n)
+pub(crate) fn matches(p:Text<'_,u8>,k:&Text<'_,u8>,n:usize)->(r:bool)
+    requires 0<n<=k.rest().len()
+    ensures r==equal_key(p.rest(),k.rest(),n)
 {
-    let mut i=0;
-    loop invariant valid(s), valid(t),n<t.len(),n>0,
-        forall |j:int| 0<=j<n ==> #[trigger] t[j]!=0,
-        i<=n,i<s.len(),
+    let ghost (s,t)=(p.rest(),k.rest());
+    let (mut a,mut b)=(p.again(),k.again());
+    let mut i=0usize;
+    proof {assert(s.skip(0)=~=s);assert(t.skip(0)=~=t);}
+    loop invariant s==p.rest(),t==k.rest(),0<n<=t.len(),i<=n,i<=s.len(),
+        a.rest()==s.skip(i as int),b.rest()==t.skip(i as int),
         forall |j:int| 0<=j<i ==> #[trigger] s[j]==t[j]
         decreases n-i
     {
-        let a=unsafe{byte(p,i,Ghost(s))};
-        if i==n{return a==b'=';}
-        let b=unsafe{byte(k,i,Ghost(t))};
-        if a!=b {return false;}
+        let c= *a.peek();
+        if i==n{return c==b'=';}
+        if c!= *b.peek() {
+            proof {assert(i<s.len() ==> s[i as int]!=t[i as int]);}
+            return false;
+        }
+        a.skip();
+        b.skip();
+        proof {
+            assert(s.skip(i as int).skip(1)=~=s.skip(i+1));
+            assert(t.skip(i as int).skip(1)=~=t.skip(i+1));
+        }
         i+=1;
     }
 }
@@ -97,230 +105,360 @@ pub fn append_size(n:usize)->(r:Option<usize>)
     let Some(y)=x.checked_mul(8) else{return None;};
     if y>isize::MAX as usize{None}else{Some(y)}
 }
+
+/// The records: the address and the string of each.
 pub type Records=Seq<(*mut u8,Seq<u8>)>;
 
-pub open spec fn valid_vector(e:Records)->bool {
-    &&& (e.len()+1)*8<=isize::MAX
-    &&& forall |i:int| 0<=i<e.len() ==>
-        (#[trigger] e[i]).0 as usize!=0 && valid(e[i].1)
+/// The vector `e` has these records, and a null pointer behind them.
+pub(crate) open spec fn listed(cells:Cells<*mut u8>,e:*mut *mut u8,v:Records)->bool {
+    &&& held(cells,e,v.len() as int)
+    &&& cells.map[v.len() as int].value()@.addr==0
+    &&& forall |i:int| 0<=i<v.len() ==>
+        #[trigger] cells.map[i].value()==v[i].0 && v[i].0@.addr!=0
 }
-pub open spec fn valid_key(k:Seq<u8>,n:usize)->bool {
-    &&& valid(k)
-    &&& 0<n<k.len()
-    &&& forall |i:int| 0<=i<n ==> #[trigger] k[i]!=0
+/// Elements 0 to `n` of the vector have a value.
+pub(crate) open spec fn held(cells:Cells<*mut u8>,e:*mut *mut u8,n:int)->bool {
+    &&& holds(cells,e,n+1)
+    &&& forall |i:int| 0<=i<=n ==> (#[trigger] cells.map[i]).is_init()
+}
+/// Each record is a string.
+pub(crate) open spec fn strings(names:Map<int,&Cells<u8>>,v:Records)->bool {
+    forall |i:int| 0<=i<v.len() ==> {
+        &&& #[trigger] names.dom().contains(i)
+        &&& holds(*names[i],v[i].0,v[i].1.len() as int+1)
+        &&& ends(*names[i],v[i].1.len() as int)
+        &&& v[i].1==content(*names[i],v[i].1.len() as int)
+    }
 }
 
+type Environment<'a>=(Ghost<Records>,Tracked<Cells<*mut u8>>,Tracked<Map<int,&'a Cells<u8>>>);
+
+/// The environment, which the C program may have replaced or changed.
+///
+/// # Safety
+/// `e` is an array of pointers that ends with null, and each of the others is a
+/// string. The strings do not change during `'a`, and nobody else uses the array
+/// meanwhile: it is taken only once in a call.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn record(e:*mut *mut u8,i:usize,Ghost(v):Ghost<Records>)->(r:*mut u8)
-    requires valid_vector(v), i<=v.len()
-    ensures i<v.len() ==> r==v[i as int].0, i==v.len() ==> r as usize==0
-{
-    unsafe{e.add(i).read()}
-}
-#[allow(dead_code)]
-tracked struct Slots {ghost cells:Seq<*mut u8>}
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn attach(e:*mut *mut u8,Ghost(v):Ghost<Records>)->(r:Tracked<Slots>)
-    requires valid_vector(v),e as usize!=0
-    ensures r@.cells.len()==v.len()+1,
-        r@.cells[v.len() as int] as usize==0,
-        forall |i:int| 0<=i<v.len() ==> (#[trigger] r@.cells[i])==v[i].0
+unsafe fn environment<'a>(e:*mut *mut u8)
+    ->(r:Environment<'a>)
+    requires e@.addr!=0
+    ensures listed(r.1@,e,r.0@),strings(r.2@,r.0@)
 {
     let _=e;
-    Tracked::assume_new()
+    (Ghost::assume_new(),Tracked::assume_new(),Tracked::assume_new())
 }
+
+/// `realloc` of a vector to `size` bytes. The new one has the first `n` elements of
+/// the old one. Null if there is no memory; then nothing has changed.
+///
+/// # Safety
+/// `e` is a block of the C allocator.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn read_cell(e:*mut *mut u8,i:usize,Tracked(slots):Tracked<&Slots>)->(r:*mut u8)
-    requires i<slots.cells.len()
-    ensures r==slots.cells[i as int]
+unsafe fn enlarge(e:*mut *mut u8,size:usize,Ghost(n):Ghost<int>,Tracked(cells):Tracked<Cells<*mut u8>>)
+    ->(r:(*mut *mut u8,Tracked<Cells<*mut u8>>))
+    requires holds(cells,e,n),0<=n,n*8<=size<=isize::MAX
+    ensures r.0@.addr!=0 ==> holds(r.1@,r.0,size as int/8)
+        && forall |i:int| 0<=i<n ==> (#[trigger] r.1@.map[i]).opt_value()==cells.map[i].opt_value()
 {
-    unsafe{e.add(i).read()}
+    // SAFETY: the contract. The permission for the old block ends here.
+    (unsafe{heap::realloc(e.cast(),size)}.cast(),Tracked::assume_new())
 }
-#[verifier::external_body]
+
+/// Element `i`.
 #[inline(always)]
-unsafe fn write_cell(e:*mut *mut u8,i:usize,p:*mut u8,Tracked(slots):Tracked<&mut Slots>)
-    requires i<old(slots).cells.len()
-    ensures final(slots).cells==old(slots).cells.update(i as int,p)
+fn load(e:*mut *mut u8,i:usize,Ghost(n):Ghost<int>,Tracked(cells):Tracked<&Cells<*mut u8>>)->(r:*mut u8)
+    requires held(*cells,e,n),i<=n
+    ensures r==cells.map[i as int].value()
 {
-    unsafe{e.add(i).write(p)}
+    proof {place::<*mut u8>(e@.addr as int,i as int,n+1);}
+    assert(cells.map.dom().contains(i as int));
+    *ptr_ref(at(e,i),Tracked(cells.map.tracked_borrow(i as int)))
 }
-pub open spec fn no_match(v:Records,k:Seq<u8>,n:usize,i:int)->bool {
-    forall |j:int| 0<=j<i ==> !equal_key((#[trigger] v[j]).1,k,n)
-}
-pub unsafe fn vector_len(e:*mut *mut u8,Ghost(v):Ghost<Records>)->(r:usize)
-    requires valid_vector(v), e as usize==0 ==> v.len()==0
-    ensures r==v.len()
+/// Stores into element `i` of `n`.
+#[inline(always)]
+fn put(e:*mut *mut u8,i:usize,p:*mut u8,Ghost(n):Ghost<int>,Tracked(cells):Tracked<&mut Cells<*mut u8>>)
+    requires holds(*old(cells),e,n),i<n
+    ensures holds(*final(cells),e,n),final(cells).map[i as int].opt_value()==MemContents::Init(p),
+        forall |j:int| 0<=j<n && j!=i ==> #[trigger] final(cells).map[j]==old(cells).map[j]
 {
-    if e as usize==0{return 0;}
-    let mut i=0;
-    loop
-       invariant valid_vector(v),i<=v.len()
-       decreases v.len()-i
+    proof {place::<*mut u8>(e@.addr as int,i as int,n);}
+    assert(cells.map.dom().contains(i as int));
+    let tracked mut one=cells.map.tracked_remove(i as int);
+    ptr_mut_write(at(e,i),Tracked(&mut one),p);
+    proof {cells.map.tracked_insert(i as int,one);}
+}
+/// The address of an element does not wrap.
+proof fn place<T>(start:int,i:int,n:int)
+    requires 0<=i<n,0<=start,start+n*heap::width::<T>()<=usize::MAX
+    ensures 0<=i*heap::width::<T>(),start+i*heap::width::<T>()<=usize::MAX
+{
+    vstd::arithmetic::mul::lemma_mul_inequality(i,n,heap::width::<T>());
+    vstd::arithmetic::mul::lemma_mul_nonnegative(i,heap::width::<T>());
+}
+
+/// The vector of the environment, or none.
+#[allow(dead_code)] // The ghost fields.
+pub(crate) struct Vector<'a> {
+    at:*mut *mut u8,
+    v:Ghost<Records>,
+    cells:Tracked<Cells<*mut u8>>,
+    names:Tracked<Map<int,&'a Cells<u8>>>,
+}
+impl<'a> Vector<'a> {
+    pub(crate) closed spec fn sound(self)->bool {
+        &&& self.v@.len()<usize::MAX
+        &&& strings(self.names@,self.v@)
+        &&& if self.at@.addr==0 {self.v@.len()==0} else {listed(self.cells@,self.at,self.v@)}
+    }
+    pub(crate) closed spec fn records(self)->Records {self.v@}
+    /// What the first `n` elements point to now.
+    pub(crate) closed spec fn slots(self,n:int)->Seq<*mut u8> {content(self.cells@,n)}
+
+    /// # Safety
+    /// `e` is null, or as `environment` says.
+    pub(crate) unsafe fn new(e:*mut *mut u8)->(r:Self)
+        ensures r.sound()
     {
-        let r=unsafe{record(e,i,Ghost(v))};
-        if r as usize==0 {
-            proof {if i<v.len(){assert(v[i as int].0 as usize!=0);} }
-            return i;
+        broadcast use {vstd::layout::layout_of_primitives,vstd::layout::layout_of_references_and_pointers_for_sized_types};
+        if e.addr()==0 {
+            return Self{at:e,v:Ghost(Seq::empty()),cells:nothing(),names:Tracked(Map::tracked_empty())};
         }
-        i+=1;
+        let (v,cells,names)=unsafe{environment(e)};
+        proof {
+            let n=v@.len()+1;
+            assert(n<=n*heap::width::<*mut u8>()) by (nonlinear_arith) requires heap::width::<*mut u8>()>0,n>0;
+        }
+        Self{at:e,v,cells,names}
+    }
+    /// Record `i`.
+    pub(crate) fn get(&self,i:usize)->(r:*mut u8)
+        requires self.sound(),i<self.records().len()
+        ensures r==self.records()[i as int].0
+    {
+        load(self.at,i,Ghost(self.v@.len() as int),Tracked(self.cells.borrow()))
+    }
+    pub(crate) fn count(&self)->(r:usize)
+        requires self.sound()
+        ensures r==self.records().len()
+    {
+        if self.at.addr()==0{return 0;}
+        let ghost n=self.v@.len() as int;
+        let mut i=0;
+        loop
+           invariant self.sound(),self.at@.addr!=0,i<=n,n==self.v@.len()
+           decreases n-i
+        {
+            if load(self.at,i,Ghost(n),Tracked(self.cells.borrow())).addr()==0 {return i;}
+            i+=1;
+        }
+    }
+    /// The first record from `from` on with the name that the first `n` bytes of `k` are.
+    pub(crate) fn first(&self,from:usize,k:&Text<'_,u8>,n:usize)->(r:Option<usize>)
+        requires self.sound(),0<n<=k.rest().len(),from<=self.records().len()
+        ensures match r {
+            Some(i) => from<=i<self.records().len() && equal_key(self.records()[i as int].1,k.rest(),n)
+                && no_match(self.records(),k.rest(),n,from as int,i as int),
+            None => no_match(self.records(),k.rest(),n,from as int,self.records().len() as int),
+        }
+    {
+        if self.at.addr()==0{return None;}
+        let ghost v=self.v@;
+        let ghost m=v.len() as int;
+        let mut i=from;
+        loop
+          invariant self.sound(),self.at@.addr!=0,v==self.v@,m==v.len(),0<n<=k.rest().len(),from<=i<=m,
+              no_match(v,k.rest(),n,from as int,i as int)
+          decreases m-i
+        {
+            let p=load(self.at,i,Ghost(m),Tracked(self.cells.borrow()));
+            if p.addr()==0 {return None;}
+            assert(self.names@.dom().contains(i as int));
+            let record=Text::known(p as *const u8,Ghost(v[i as int].1.len() as int),
+                Tracked(*self.names.borrow().tracked_borrow(i as int)));
+            if matches(record,k,n) {return Some(i);}
+            i+=1;
+        }
+    }
+    /// Takes the records with this name out, and gives the number of the others.
+    pub(crate) fn compact(&mut self,k:&Text<'_,u8>,n:usize)->(r:usize)
+        requires old(self).sound(),0<n<=k.rest().len()
+        ensures r==kept(old(self).records(),k.rest(),n,old(self).records().len() as int).len(),
+            old(self).records().len()>0 ==>
+                final(self).slots(r as int)==kept(old(self).records(),k.rest(),n,old(self).records().len() as int)
+                && final(self).slots(r+1)[r as int]@.addr==0
+    {
+        if self.at.addr()==0{return 0;}
+        let e=self.at;
+        let ghost v=self.v@;
+        let ghost m=v.len() as int;
+        let mut i=0usize;
+        let mut w=0usize;
+        let ghost mut prefix:Seq<*mut u8>=Seq::empty();
+        loop
+           invariant e@.addr!=0,e==self.at,v==old(self).v@,m==v.len()<usize::MAX,0<n<=k.rest().len(),w<=i<=m,
+                     strings(self.names@,v),held(self.cells@,e,m),
+                     prefix==kept(v,k.rest(),n,i as int),prefix.len()==w,
+                     self.cells@.map[m].value()@.addr==0,
+                     forall |j:int| 0<=j<w ==> (#[trigger] self.cells@.map[j]).value()==prefix[j],
+                     forall |j:int| i<=j<m ==> (#[trigger] self.cells@.map[j]).value()==v[j].0 && v[j].0@.addr!=0
+           decreases m-i
+        {
+            let p=load(e,i,Ghost(m),Tracked(self.cells.borrow()));
+            if p.addr()==0 {
+                assert(i==m);
+                if w<i {put(e,w,ptr::null_mut(),Ghost(m+1),Tracked(self.cells.borrow_mut()));}
+                proof {
+                    assert(self.slots(w as int)=~=prefix);
+                    assert(self.cells@.map[w as int].value()@.addr==0);
+                }
+                return w;
+            }
+            assert(i<m);
+            assert(self.names@.dom().contains(i as int));
+            let record=Text::known(p as *const u8,Ghost(v[i as int].1.len() as int),
+                Tracked(*self.names.borrow().tracked_borrow(i as int)));
+            let (next,write)=retain(i,w,matches(record,k,n));
+            if write {
+                if w<i {put(e,w,p,Ghost(m+1),Tracked(self.cells.borrow_mut()));}
+                proof {prefix=prefix.push(p);}
+            }
+            i+=1;
+            w=next;
+        }
+    }
+    /// Puts `p` in the place of record `i`.
+    pub(crate) fn replace(&mut self,i:usize,p:*mut u8)
+        requires old(self).sound(),i<old(self).records().len()
+        ensures final(self).slots(old(self).records().len() as int+1)
+            ==old(self).slots(old(self).records().len() as int+1).update(i as int,p)
+    {
+        put(self.at,i,p,Ghost(self.v@.len() as int+1),Tracked(self.cells.borrow_mut()));
+        proof {
+            let n=self.v@.len() as int+1;
+            assert(content(self.cells@,n)=~=content(old(self).cells@,n).update(i as int,p));
+        }
+    }
+    /// The records with `p` behind them in a larger vector, or none without memory.
+    /// `same` tells that this vector is a block that may be enlarged.
+    ///
+    /// # Safety
+    /// If `same` is set, the vector is a block of the C allocator.
+    #[allow(clippy::question_mark, unused_mut)]
+    pub(crate) unsafe fn append(self,n:usize,p:*mut u8,same:bool)->(r:Option<Appended>)
+        requires self.sound(),n==self.records().len()
+        ensures r matches Some(new) ==> new.has(self.records(),p)
+    {
+        broadcast use {vstd::layout::layout_of_primitives,vstd::layout::layout_of_references_and_pointers_for_sized_types};
+        vstd::layout::layout_for_type_is_valid::<*mut u8>();
+        let ghost v=self.v@;
+        let size=match append_size(n) {Some(size)=>size,None=>{return None;}};
+        let Tracked(old)=self.cells;
+        assert(crate::caller::width::<*mut u8>()==8);
+        assert(n>0 ==> listed(old,self.at,v));
+        assert(size as int/8==n+2);
+        let (e,mut cells)=if same && self.at.addr()!=0 {
+            let (e,cells)=unsafe{enlarge(self.at,size,Ghost(n as int),Tracked(old))};
+            if e.addr()==0 {return None;}
+            assert(holds(cells@,e,n+2));
+            assert forall |j:int| 0<=j<n implies (#[trigger] cells@.map[j]).opt_value()==MemContents::Init(v[j].0) by {
+                assert(old.map[j].is_init() && old.map[j].value()==v[j].0);
+            }
+            (e,cells)
+        } else {
+            proof {
+                let align=heap::grain::<*mut u8>();
+                if align>8 {vstd::arithmetic::div_mod::lemma_small_mod(8,align as nat);}
+            }
+            let Some((e,Tracked(map)))=heap::array::<*mut u8>(n+2) else {return None;};
+            let tracked fresh=Cells{map};
+            let mut cells=Tracked(fresh);
+            let mut i=0;
+            while i<n
+                invariant i<=n,n==v.len(),n>0 ==> listed(old,self.at,v),holds(cells@,e,n+2),
+                    forall |j:int| 0<=j<i ==> (#[trigger] cells@.map[j]).opt_value()==MemContents::Init(v[j].0)
+                decreases n-i
+            {
+                let one=load(self.at,i,Ghost(n as int),Tracked(&old));
+                put(e,i,one,Ghost(n+2),Tracked(cells.borrow_mut()));
+                i+=1;
+            }
+            (e,cells)
+        };
+        put(e,n,p,Ghost(n+2),Tracked(cells.borrow_mut()));
+        put(e,n+1,ptr::null_mut(),Ghost(n+2),Tracked(cells.borrow_mut()));
+        Some(Appended{at:e,cells})
     }
 }
-pub unsafe fn first(e:*mut *mut u8,p:*const u8,n:usize,
-    Ghost(v):Ghost<Records>,Ghost(k):Ghost<Seq<u8>>)->(r:Option<usize>)
-    requires valid_vector(v),valid_key(k,n), e as usize==0 ==>v.len()==0
-    ensures
-      r.is_some() ==> r.unwrap()<v.len() && equal_key(v[r.unwrap() as int].1,k,n)
-            && no_match(v,k,n,r.unwrap() as int),
-      r.is_none() ==> no_match(v,k,n,v.len() as int)
-{
-    if e as usize==0{return None;}
-    let mut i=0;
-    loop
-      invariant valid_vector(v),valid_key(k,n),i<=v.len(),no_match(v,k,n,i as int)
-      decreases v.len()-i
-    {
-        let p1=unsafe{record(e,i,Ghost(v))};
-        if p1 as usize==0 {
-            proof {if i<v.len(){assert(v[i as int].0 as usize!=0);} }
-            return None;
-        }
-        proof {assert(i<v.len());assert(valid(v[i as int].1));}
-        if unsafe{matches(p1,p,n,Ghost(v[i as int].1),Ghost(k))} {
-            return Some(i)
-        }
-        proof {assert(no_match(v,k,n,i+1));}
-        i+=1;
-    }
+/// No permission.
+#[inline(always)]
+fn nothing<T>()->Tracked<Cells<T>> {
+    let tracked cells=Cells{map:Map::tracked_empty()};
+    Tracked(cells)
 }
-pub open spec fn retained(v:Records,k:Seq<u8>,n:usize,i:int)->Seq<*mut u8>
+/// A new vector.
+#[allow(dead_code)] // The ghost field.
+pub(crate) struct Appended {at:*mut *mut u8,cells:Tracked<Cells<*mut u8>>}
+impl Appended {
+    /// The records `v`, `p` behind them, and null.
+    pub(crate) closed spec fn has(self,v:Records,p:*mut u8)->bool {
+        let n=v.len() as int;
+        &&& holds(self.cells@,self.at,n+2)
+        &&& forall |i:int| 0<=i<n ==> (#[trigger] self.cells@.map[i]).opt_value()==MemContents::Init(v[i].0)
+        &&& self.cells@.map[n].opt_value()==MemContents::Init(p)
+        &&& self.cells@.map[n+1].is_init() && self.cells@.map[n+1].value()@.addr==0
+    }
+    pub(crate) fn publish(self)->*mut *mut u8 {self.at}
+}
+pub open spec fn no_match(v:Records,k:Seq<u8>,n:usize,from:int,to:int)->bool {
+    forall |j:int| from<=j<to ==> !equal_key((#[trigger] v[j]).1,k,n)
+}
+/// The records before `i` with another name.
+pub open spec fn kept(v:Records,k:Seq<u8>,n:usize,i:int)->Seq<*mut u8>
     decreases i
 {
     if i<=0 {Seq::empty()}
-    else if equal_key(v[i-1].1,k,n){retained(v,k,n,i-1)}
-    else{retained(v,k,n,i-1).push(v[i-1].0)}
-}
-pub unsafe fn compact(e:*mut *mut u8,key:*const u8,n:usize,
-    Ghost(v):Ghost<Records>,Ghost(k):Ghost<Seq<u8>>)->(r:usize)
-    requires valid_vector(v),valid_key(k,n),e as usize==0 ==> v.len()==0
-    ensures r==retained(v,k,n,v.len() as int).len()
-{
-    if e as usize==0{return 0;}
-    let Tracked(mut slots)=unsafe{attach(e,Ghost(v))};
-    let mut i=0usize;
-    let mut w=0usize;
-    let ghost mut prefix:Seq<*mut u8>=Seq::empty();
-    loop
-       invariant valid_vector(v),valid_key(k,n),w<=i<=v.len(),
-                 prefix==retained(v,k,n,i as int),prefix.len()==w,
-                 slots.cells.len()==v.len()+1,
-                 slots.cells[v.len() as int] as usize==0,
-                 forall |j:int| 0<=j<w ==> (#[trigger] slots.cells[j])==prefix[j],
-                 forall |j:int| i<=j<v.len() ==> (#[trigger] slots.cells[j])==v[j].0
-       decreases v.len()-i
-    {
-        let current=unsafe{read_cell(e,i,Tracked(&slots))};
-        if current as usize==0 {
-            proof {if i<v.len(){assert(v[i as int].0 as usize!=0);} }
-            if w<i {unsafe{write_cell(e,w,core::ptr::null_mut(),Tracked(&mut slots));}}
-            proof {
-                assert(slots.cells[w as int] as usize==0);
-                assert(slots.cells.subrange(0,w as int)=~=retained(v,k,n,v.len() as int));
-            }
-            return w;
-        }
-        proof {assert(i<v.len());assert(valid(v[i as int].1));}
-        let found=unsafe{matches(current,key,n,Ghost(v[i as int].1),Ghost(k))};
-        let (next,write)=retain(i,w,found);
-        if write {
-            if w<i {unsafe{write_cell(e,w,current,Tracked(&mut slots));}}
-            proof{prefix=prefix.push(current);}
-        }
-        proof{
-            assert(prefix==retained(v,k,n,(i as int)+1));
-            assert(forall |j:int| 0<=j<next ==> (#[trigger] slots.cells[j])==prefix[j]);
-        }
-        i+=1;
-        w=next;
-    }
-}
-pub unsafe fn replace_entry(e:*mut *mut u8,i:usize,p:*mut u8,
-    Ghost(v):Ghost<Records>)->(r:usize)
-    requires valid_vector(v),i<v.len(),e as usize!=0,p as usize!=0
-    ensures r==i
-{
-    let Tracked(mut slots)=unsafe{attach(e,Ghost(v))};
-    let ghost before=slots.cells;
-    unsafe{write_cell(e,i,p,Tracked(&mut slots));}
-    proof{
-        assert(slots.cells[i as int]==p);
-        assert(forall |j:int| 0<=j<slots.cells.len() && j!=i ==>
-            (#[trigger] slots.cells[j])==before[j]);
-        assert(slots.cells[v.len() as int] as usize==0);
-    }
-    i
+    else if equal_key(v[i-1].1,k,n){kept(v,k,n,i-1)}
+    else{kept(v,k,n,i-1).push(v[i-1].0)}
 }
 
-#[allow(dead_code)]
-tracked struct Reserved {ghost cells:Seq<Option<*mut u8>>}
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn associate_capacity(fresh:*mut *mut u8,same:bool,Ghost(v):Ghost<Records>)->(r:Tracked<Reserved>)
-    requires valid_vector(v),fresh as usize!=0,(v.len()+2)*8<=isize::MAX
-    ensures r@.cells.len()==v.len()+2,
-        same ==> forall |i:int|0<=i<v.len() ==> (#[trigger] r@.cells[i])==Some(v[i].0)
-{
-    let _=(fresh,same);
-    Tracked::assume_new()
+/// `name=value` with a zero.
+pub open spec fn joined(name:Seq<u8>,value:Seq<u8>)->Seq<u8> {
+    (name.push(b'=')+value).push(0)
 }
-
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn copy_slots(e:*mut *mut u8,fresh:*mut *mut u8,n:usize,
-    Ghost(v):Ghost<Records>,Tracked(slots):Tracked<&mut Reserved>)
-    requires valid_vector(v),n==v.len(),n<=old(slots).cells.len(),n>0
-    ensures final(slots).cells.len()==old(slots).cells.len(),
-        forall |i:int|0<=i<n ==> (#[trigger] final(slots).cells[i])==Some(v[i].0),
-        forall |i:int|n<=i<old(slots).cells.len() ==>
-           (#[trigger] final(slots).cells[i])==old(slots).cells[i]
+/// A new block with the head of `Owned` and `name=value` behind it, or none
+/// without memory.
+#[allow(clippy::question_mark)]
+pub(crate) fn assemble(name:&[u8],value:&[u8])->(r:Option<Assembled>)
+    ensures r matches Some(new) ==> new.has(joined(name@,value@))
 {
-    unsafe{core::ptr::copy_nonoverlapping(e,fresh,n)}
+    let size=match allocation(name.len(),value.len(),8) {Some(size)=>size,None=>{return None;}};
+    heap::byte();
+    let Some((block,Tracked(map)))=heap::array::<u8>(size) else {return None;};
+    let (head,mut text)=Room::of(block,size,Tracked(map)).split(8);
+    let mut head=head.pointers();
+    head.set(0,ptr::null_mut());
+    text.copy(name);
+    text.set(name.len(),b'=');
+    text.copy_at(name.len()+1,value);
+    text.set(name.len()+1+value.len(),0);
+    proof {
+        let all=joined(name@,value@);
+        assert(all.len()==text.all().len());
+        assert forall |i:int| 0<=i<all.len() implies #[trigger] text.all()[i]==MemContents::Init(all[i]) by {}
+    }
+    Some(Assembled{block,text})
 }
-
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn write_reserved(fresh:*mut *mut u8,i:usize,p:*mut u8,
-    Tracked(slots):Tracked<&mut Reserved>)
-    requires i<old(slots).cells.len()
-    ensures final(slots).cells==old(slots).cells.update(i as int,Some(p))
-{
-    unsafe{fresh.add(i).write(p)}
-}
-
-// Invoked only after malloc/realloc succeeds. A successful realloc has
-// retained the existing prefix; a separately allocated vector has not.
-pub unsafe fn prepare_append(e:*mut *mut u8,fresh:*mut *mut u8,n:usize,p:*mut u8,
-    grows_same:bool,Ghost(v):Ghost<Records>)->(r:usize)
-    requires valid_vector(v),n==v.len(),(v.len()+2)*8<=isize::MAX,
-        fresh as usize!=0,p as usize!=0
-    ensures r==n+1
-{
-    let Tracked(mut slots)=unsafe{associate_capacity(fresh,grows_same,Ghost(v))};
-    if !grows_same && n!=0{
-        unsafe{copy_slots(e,fresh,n,Ghost(v),Tracked(&mut slots));}
+#[allow(dead_code)] // The proof speaks of the text.
+pub(crate) struct Assembled {block:*mut u8,text:Room<'static,u8>}
+impl Assembled {
+    pub(crate) closed spec fn has(self,s:Seq<u8>)->bool {
+        &&& self.text.all().len()==s.len()
+        &&& self.text.start()==self.block@.addr+8
+        &&& forall |i:int| 0<=i<s.len() ==> #[trigger] self.text.all()[i]==MemContents::Init(s[i])
     }
-    unsafe{
-        write_reserved(fresh,n,p,Tracked(&mut slots));
-        write_reserved(fresh,n+1,core::ptr::null_mut(),Tracked(&mut slots));
-    }
-    proof{
-        assert(forall |i:int|0<=i<n ==> (#[trigger] slots.cells[i])==Some(v[i].0));
-        assert(slots.cells[n as int]==Some(p));
-        assert(slots.cells[(n as int)+1].is_some());
-        assert(slots.cells[(n as int)+1].unwrap() as usize==0);
-    }
-    n+1
+    pub(crate) fn publish(self)->*mut u8 {self.block}
 }
 }

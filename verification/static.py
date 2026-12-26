@@ -199,7 +199,12 @@ units = {
                                 "legacy_write_error dispatch2 normalize_select copy_timespec kernel_mask")}),
     "pie": (24, {"": ("Window::from Window::covers headers map_at image ordinary table destination shift apply_packed "
                       "relocate_value apply relro bootstrap")}),
-    "env": (19, {"decisions": "name length matches keep retain allocation append_size vector_len first compact replace_entry prepare_append"}),
+    "env": (74, {
+        "decisions": ("name matches keep retain allocation append_size load put place Vector::new Vector::get Vector::count "
+                      "Vector::first Vector::compact Vector::replace Vector::append Appended::publish assemble "
+                      "Assembled::publish"),
+        "heap": "obtain elements byte array",
+        "caller": "Room::of Room::set Room::split Room::copy Room::copy_at Text::bytes Text::known Text::again Text::peek Text::skip"}),
     "sigmask": (24, {"": "__libc_current_sigrtmin __libc_current_sigrtmax empty_word app_signals status_signal mutable_signal signal_index insert remove contains public_word valid_how unite intersect is_empty status_code errno_code queue_head queue_word queue_args group_target"}),
     "dup": (13, {"": "write_duplicate duplicate strdup strndup wide_request", "scans": "width"}),
     "net": (199, {
@@ -303,7 +308,7 @@ conjured = {
     ("sem", "standalone"): 2, ("lock", "proof"): 5, ("wait", "standalone"): 3,
     ("wait", "normal"): 2, ("wait", "gate"): 2, ("sync", "standalone"): 1, ("thread_sync_extra", "standalone"): 3,
     ("regex", "heap"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
-    ("alloc", "allocator"): 2, ("alloc", "block"): 4, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 2,
+    ("alloc", "allocator"): 2, ("alloc", "block"): 4, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
     ("stdio", "buffer"): 2, ("caller", "lib"): 4,
     ("stdio", "memstream"): 1,
     ("ldso", "tables"): 3, ("ldso", "records"): 6, ("ldso", "shelf"): 2, ("ldso", "mapping"): 1,
@@ -354,7 +359,7 @@ trust = {
     ("jump", "standalone"): {"mask_address", "kernel_mask", "resume"},
     ("pie","standalone"): {"header", "program", "dynamic", "relocation", "packed", "adjust", "publish", "seal"},
     ("dup","standalone"): {"allocate"},
-    ("env","decisions"): {"byte", "record", "attach", "read_cell", "write_cell", "associate_capacity", "copy_slots", "write_reserved"},
+    ("env","decisions"): {"environment", "enlarge"},  # what environ has, and realloc
     ("getopt", "standalone"): {"view", "read_at"},
     ("posix", "vdso"): {"load"},  # one byte at a proven offset of the kernel's image; its contract promises nothing
     ("regex", "heap"): {"obtain", "resize", "release"},  # C malloc, realloc and free with the promises of the allocator
