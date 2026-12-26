@@ -3243,11 +3243,14 @@
     "anchors": [
       "msg::step",
       "msg::cap_batch",
-      "msg::raw_error"
+      "msg::raw_error",
+      "msg::clear",
+      "msg::send_all",
+      "msg::clear_all"
     ],
-    "property": "Ancillary-record alignment and step bounds, send batch count limit and kernel-result decoding.",
-    "trust": "Raw message, iovec and control-message buffers, syscall semantics, file description ownership and descriptor effects remain trusted.",
-    "remaining": "Prove complete ancillary traversal, descriptor transfer and error ownership, batch partial progress and cancellation."
+    "property": "For every content of the control buffer the walk stays in the copy and ends; every element of a batch lies in the array; batch limit and decoding of the kernel result.",
+    "trust": "The C caller's message, vectors and buffers; the kernel.",
+    "remaining": "That the padding of each header is cleared."
   },
   {
     "symbols": [
@@ -3675,11 +3678,13 @@
       "execpath::prefix_budget",
       "execpath::candidate",
       "execpath::step",
-      "execpath::last_errno"
+      "execpath::last_errno",
+      "execpath::walk",
+      "execpath::before"
     ],
-    "property": "Checked candidate spans and retry or terminal errno, including EACCES precedence.",
-    "trust": "Valid argv/env and serialized environment, raw PATH traversal, temporary buffer and kernel execution.",
-    "remaining": "End-to-end traversal, memory effects, environment synchronization."
+    "property": "For every PATH and name each candidate is a string that ends in the local buffer, the search ends, and errno follows the precedence of EACCES.",
+    "trust": "The C caller's strings and vectors, a stable environment, the kernel.",
+    "remaining": "That the candidate is the directory, a slash and the name; it is tested."
   },
   {
     "symbols": [
@@ -4247,11 +4252,12 @@
     "anchors": [
       "procfd::proc_path",
       "procfd::path_result",
-      "procfd::same"
+      "procfd::same",
+      "procfd::name_terminal"
     ],
-    "property": "FD decimal step, path capacity result and device/inode comparison.",
-    "trust": "procfs namespace, native fd/time races and C pointer operations.",
-    "remaining": "Bind pointer writes and failure paths to a verified typed buffer."
+    "property": "Every store is in the caller's buffer, the name has its zero before it is used, ERANGE if it does not fit; the comparison of device and inode.",
+    "trust": "The C caller's buffer; isatty, readlink, stat and fstat.",
+    "remaining": "That nobody changes the descriptor or procfs meanwhile."
   },
   {
     "symbols": [
@@ -4785,11 +4791,11 @@
     "anchors": [
       "wmem::span",
       "wmem::uniform",
-      "wmem::progressed"
+      "wmem::fill"
     ],
-    "property": "Repeated-byte dispatch iff all four bytes are equal, and each nonuniform write advances by one in bounds.",
-    "trust": "Valid x86_64 native wchar_t C storage and C/Rust pointer projection; FFI memory operations and target representation.",
-    "remaining": "Prove the entire uninitialized storage write loop, return pointer and byte primitive composition."
+    "property": "Repeated bytes go to memset exactly if all four are equal; otherwise every word gets the value and nothing else is written.",
+    "trust": "The C caller's array; memset.",
+    "remaining": "Join the proof with that of memset."
   },
   {
     "symbols": [
@@ -7597,11 +7603,12 @@
     "classification": "checked-logic",
     "anchors": [
       "confquery::conf_kind",
-      "confquery::conf_budget"
+      "confquery::conf_budget",
+      "confquery::answer"
     ],
-    "property": "Verified selector normalization and exact writable truncation/NUL window.",
-    "trust": "Raw caller buffer, immutable literal contents and native copy.",
-    "remaining": "Prove raw write ownership with the C caller contract."
+    "property": "Selector and length; every store is in the part of the buffer that the length allows, with a zero at the end.",
+    "trust": "The C caller's buffer.",
+    "remaining": "Nothing but the promise of the C caller."
   },
   {
     "symbols": [

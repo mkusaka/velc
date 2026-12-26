@@ -2,12 +2,14 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
+use caller::{Room, at, head, measured, tail};
 use core::{
     arch::global_asm,
     ffi::c_char,
     mem::{MaybeUninit, size_of},
-    ptr,
 };
+#[cfg(verus_keep_ghost)]
+use vstd::raw_ptr::MemContents;
 use vstd::prelude::*;
 
 type Strings = *const *const c_char;
@@ -55,13 +57,13 @@ fn prefix_budget(n:usize)->(limit:usize)
 
 // For empty entries the filename starts at index zero and overwrites '/'.
 fn candidate(segment:usize,limit:usize,name:usize)->(out:Option<(usize,usize)>)
- requires 1<=limit<=4096, name<=255
+ requires limit<=4096, name<=255
  ensures
    out.is_none()==(segment>=limit),
    out.is_some() ==> (
      out.unwrap().0 as int == segment as int + if segment == 0 {0int} else {1int}
      && out.unwrap().1 as int == out.unwrap().0 as int + name as int + 1
-     && segment<4352 && out.unwrap().1<=4352
+     && segment<out.unwrap().1<=limit+256
    )
 {
  if segment>=limit {None} else {
@@ -164,19 +166,70 @@ pub unsafe extern "C" fn getrusage(who: i32, usage: *mut Rusage) -> i32 {
     ret(raw(98, who as usize, usage as usize, 0, 0))
 }
 
-// The caller grants a readable NUL-terminated C object; walking and
-// pointer subtraction are within that allocation. No safe reference aliases it.
-unsafe fn delimiter(mut pos: *const u8, colon: bool, limit: usize) -> usize {
-    let mut n = 0;
-    while n < limit {
-        let c = unsafe { pos.read() };
-        if c == 0 || (colon && c == b':') {
-            break;
-        }
-        pos = unsafe { pos.add(1) };
-        n += 1;
+verus! {
+/// The first `n` bytes are a string.
+spec fn string_in(room:Seq<MemContents<u8>>,n:int)->bool {
+    0<n<=room.len() && room[n-1]==MemContents::Init(0u8) && forall|i:int|0<=i<n ==> (#[trigger] room[i]).is_init()
+}
+/// `execve` returns only if it fails. The result is errno.
+///
+/// # Safety
+/// The arrays are vectors for `execve`.
+#[verifier::external_body]
+unsafe fn attempt(room:&Room<'_,u8>,Ghost(n):Ghost<int>,argv:Strings,env:Strings)->i32
+    requires string_in(room.all(),n),
+{
+    // SAFETY: the precondition, and the contract.
+    unsafe {
+        execve(room.spot(0).cast(),argv,env);
+        __errno_location().read()
     }
-    n
+}
+/// How many bytes are before the next `c`.
+fn before(s:&[u8],from:usize,c:u8)->(r:usize)
+    requires from<=s.len(),
+    ensures from+r<=s.len(),
+{
+    let mut i=from;
+    while i<s.len()
+        invariant from<=i<=s.len(),
+        decreases s.len()-i
+    {
+        if *at(s,i)==c {return i-from;}
+        i+=1;
+    }
+    i-from
+}
+/// Tries the name in each directory of `path`. The result is the last errno.
+///
+/// # Safety
+/// As for `attempt`.
+unsafe fn walk(mut room:Room<'_,u8>,path:&[u8],name:&[u8],limit:usize,argv:Strings,env:Strings)->i32
+    requires limit<=4096,name.len()<=255,room.all().len()>=limit+256,
+{
+    let mut seen=false;
+    let mut errno=2;
+    let mut from=0;
+    loop
+        invariant from<=path.len(),limit<=4096,name.len()<=255,room.all().len()>=limit+256,
+        decreases path.len()-from
+    {
+        let part=before(path,from,b':');
+        if let Some((offset,end))=candidate(part,limit,name.len()) {
+            room.copy(head(tail(path,from),part));
+            room.set(part,b'/');
+            room.copy_at(offset,name);
+            room.set(end-1,0);
+            errno=unsafe {attempt(&room,Ghost(end as int),argv,env)};
+            let (next,evidence)=step(errno,seen);
+            if !next {return errno;}
+            seen=evidence;
+        }
+        from+=part;
+        if from==path.len() {return last_errno(errno,seen);}
+        from+=1;
+    }
+}
 }
 
 /// # Safety
@@ -184,78 +237,54 @@ unsafe fn delimiter(mut pos: *const u8, colon: bool, limit: usize) -> usize {
 /// is not modified concurrently or from an asynchronous signal handler.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn __execvpe(file: *const c_char, argv: Strings, env: Strings) -> i32 {
-    let mut path = unsafe { getenv(c"PATH".as_ptr()) }.cast::<u8>();
-    let errno = unsafe { __errno_location() };
-    unsafe { errno.write(2) };
-    if unsafe { file.read() } == 0 {
-        return -1;
-    }
-    let bytes = file.cast::<u8>();
-    let mut pos = bytes;
-    loop {
-        let c = unsafe { pos.read() };
-        if c == b'/' {
-            return unsafe { execve(file, argv, env) };
+    // SAFETY: the contract; the runtime owns an errno slot for every thread.
+    unsafe {
+        let name = measured(file.cast());
+        if before(name, 0, b'/') < name.len() {
+            __errno_location().write(2);
+            return execve(file, argv, env);
         }
-        if c == 0 {
-            break;
-        }
-        pos = unsafe { pos.add(1) };
+        let error = if name.is_empty() {
+            2
+        } else if !file_name_length(name.len()) {
+            36
+        } else {
+            let mut path = getenv(c"PATH".as_ptr());
+            if path.is_null() {
+                path = c"/usr/local/bin:/bin:/usr/bin".as_ptr();
+            }
+            let path = measured(path.cast());
+            let limit = prefix_budget(path.len().min(4095));
+            // Most search paths are short. They need little stack, like in musl.
+            if limit <= SHORT - 256 {
+                search::<SHORT>(path, name, limit, argv, env)
+            } else {
+                search::<4352>(path, name, limit, argv, env)
+            }
+        };
+        __errno_location().write(error);
     }
-    if path.is_null() {
-        path = c"/usr/local/bin:/bin:/usr/bin".as_ptr().cast();
-    }
-    let name = unsafe { delimiter(bytes, false, 256) };
-    if !file_name_length(name) {
-        unsafe { errno.write(36) };
-        return -1;
-    }
-    let limit = prefix_budget(unsafe { delimiter(path, false, 4095) });
-    // Most search paths are short. They need little stack, like in musl.
-    if limit <= SHORT - 256 {
-        unsafe { search::<SHORT>(path, bytes, name, limit, argv, env) }
-    } else {
-        unsafe { search::<4352>(path, bytes, name, limit, argv, env) }
-    }
+    -1
 }
 const SHORT: usize = 640;
-/// Try the entries of `path`. `N` is at least `limit + 256`.
+/// Tries the entries of `path`. `N` is at least `limit + 256`.
+///
+/// # Safety
+/// As for `attempt`.
 #[inline(never)]
 unsafe fn search<const N: usize>(
-    mut path: *const u8,
-    bytes: *const u8,
-    name: usize,
+    path: &[u8],
+    name: &[u8],
     limit: usize,
     argv: Strings,
     env: Strings,
 ) -> i32 {
-    let errno = unsafe { __errno_location() };
-    let mut seen = false;
     let mut buffer = MaybeUninit::<[u8; N]>::uninit();
-    let dest = buffer.as_mut_ptr().cast::<u8>();
-    loop {
-        let part = unsafe { delimiter(path, true, isize::MAX as usize) };
-        if let Some((offset, end)) = candidate(part, limit, name) {
-            unsafe {
-                ptr::copy_nonoverlapping(path, dest, part);
-                dest.add(part).write(b'/');
-                ptr::copy_nonoverlapping(bytes, dest.add(offset), end - offset);
-                execve(dest.cast(), argv, env);
-                let (next, new_seen) = step(errno.read(), seen);
-                if !next {
-                    return -1;
-                }
-                seen = new_seen;
-            }
-        }
-        let sep = unsafe { path.add(part) };
-        if unsafe { sep.read() } == 0 {
-            break;
-        }
-        path = unsafe { sep.add(1) };
+    // SAFETY: the room is a live local array, and the contract.
+    unsafe {
+        let room = Room::new(buffer.as_mut_ptr().cast(), N);
+        walk(room, path, name, limit, argv, env)
     }
-    unsafe { errno.write(last_errno(errno.read(), seen)) };
-    -1
 }
 
 /// # Safety
@@ -265,6 +294,8 @@ pub unsafe extern "C" fn execvp(file: *const c_char, argv: Strings) -> i32 {
     unsafe { __execvpe(file, argv, __environ) }
 }
 
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
 mod variadic;
 
 #[cfg(target_arch = "aarch64")]

@@ -27,7 +27,7 @@ units = {
         "value": "binary decimal_step finish_literal",
         "grammar": "skip take decimal precedence operator primary bin select expr evaluate"}),
     "cat": (131, {"": "secure_policy room path_room header_size word records bound find nul entry read_into snapshot snapshot_fd cut expand search message", "gettext": "delivery_category singular index_ok picked binary fallback_name translation position open_catalog read_file load prefix trim operator Expr::take Expr::decimal Expr::expr plural_forms rule choice lookup"}),
-    "confquery": (5, {"": "path_value conf_kind conf_budget page_size table_limit"}),
+    "confquery": (33, {"": "path_value conf_kind conf_budget page_size table_limit answer"}),
     "postimer": (4, {"": "notification native_handle native_error status_policy"}),
     "cpuclock": (6, {"": "cpu_ticks seconds_difference cpu_id raw_error cpu_error millis"}),
     "ftw": (12, {"": "options route classify_error identity inspect_child child_budget in_mount layout next_level terminal_error visit_after"}),
@@ -87,7 +87,7 @@ units = {
     "pow": (15, {"": "split_mask log_slot exp_slot extreme sign parity log_window y_exception neg_odd exp_range"}),
     "atan": (12, {"": "classify_atan quadrant ratio_regime atan2_route", "atan32":"split32 angle_route quadrant flip"}),
     "wctype": (28, {"": "route advance mid btow wtob bit shifted direction find", "case_strings": "fold_delta match_step more_same"}),
-    "wmem": (8, {"": "span first cmp uniform progressed"}),
+    "wmem": (35, {"": "span first cmp uniform fill"}),
     "tmpfile": (4, {"": "error remove_dir proc_retry close_owned"}),
     "regex": (83, {
         "block": "obtain resize release elements bytes at fresh grow give_back write read",
@@ -142,7 +142,7 @@ units = {
              "week expansion year_width run field_digits"),
         "wide": "field_width year_prefix WideOut::push WideOut::put WideOut::finish append convert run",
         "caller": "Room::new Room::set put Text::new Text::peek Text::skip Text::place at at_mut"}),
-    "procfd": (14, {"": "error priority path_result same width ascii_at proc_path"}),
+    "procfd": (41, {"": "error priority path_result same width ascii_at proc_path name_terminal"}),
     "rng": (16, {"": "initial advance advance_r output output_r pack48 unpack48 advance48 positive48 signed48 seed_words48 ieee48"}),
     "identity": (5, {"": "number outcome read_number capability_number"}),
     "thread_meta": (57, {"nice": "need_base plan_priority denied", "": "error aligned_top stack_step name_admission trace_end tail_count affinity_tail affinity_errno_word detach_state decimal_window sched_number sched_word set_affinity_plan schedule_request schedule_query count_byte count_step cpu_count thread_cpu_clock"}),
@@ -157,11 +157,11 @@ units = {
         "steps": "step_is_sound", "ledger": "settle",
         "shared": "open_shop on_take on_miss on_post on_mark on_list on_unlist on_sleep on_return on_wake"}),
     "process": (32, {"": "error pid_arg fork_result","atfork": "register_count expected step selector inverse_positions"}),
-    "msg": (4, {"": "step cap_batch raw_error"}),
+    "msg": (37, {"": "step cap_batch raw_error clear send_all clear_all"}),
     "scan": (40, {"scanner": "gp_step space decode accum Sum::new Sum::push Sum::signed listed modifier radix fail observed width_digit admits decode_outcome alloc_initial alloc_extend alloc_extent", "scanner::text": "Set::contains Set::full Set::put Set::drop_blanks Set::name Set::all Set::parse", "scanner::real": "keep_digit exponent_step scale scale_text"}),
     "mb": (66, {"multibyte::uchar": "pending_low split16 save_high join_low", "multibyte::locale_ext": "handle_kind may_release source masked route key kind info_slot", "multibyte::locale_map": "name_ok builtin part_length path_fits joined_next", "multibyte": "start continuation push scalar utf_width unit ascii_back feed utf_bytes tag length_tag pack unpack initial mode_width category_valid"}),
     "sigwait": (4, {"": "errno_code retry wait_result copy_signo"}),
-    "execpath": (12, {"variadic":"lane plan assemble", "": "linux_errno legacy file_name_length prefix_budget candidate step last_errno"}),
+    "execpath": (42, {"variadic":"lane plan assemble", "": "linux_errno legacy file_name_length prefix_budget candidate step last_errno before walk"}),
     "pattr": (60, {"": "stack_ok guard_ok field_ok clock_ok scope_result pack table_bytes table_offset default_stack modular_add modular_sub kernel_error normal_default default_parts default_word merge_defaults init_thread init_word initialized_image read_int_attr set_int_attr set_guard set_stack encode_word word_admit update_word decode_mutex_type decode_mutex_robust decode_mutex_protocol decode_mutex_shared decode_cond_clock decode_cond_shared decode_barrier_shared"}),
     "dl": (6, {"": "publish consume close_status info_route symbol_route"}),
     "loader": (364, {
@@ -375,6 +375,9 @@ trust = {
     ("cat", "standalone"): {"err", "e", "open_file", "close_file", "status", "fill", "region", "body", "seal", "unmap",
                             "byte_pos", "contents"},
     ("cat", "gettext"): {"translation", "valid", "block", "discard"},  # the unit mo, malloc and free
+    ("execpath", "standalone"): {"attempt"},  # execve and errno
+    ("procfd", "standalone"): {"errno", "terminal", "target", "places"},  # errno, isatty, readlink, stat and fstat
+    ("msg", "standalone"): {"send_one", "clear_pads"},  # one element of the array of the C caller
     ("glob", "standalone"): {"wordfree_release_slot"},  # one C slot load + native free; allocation/lifetime is caller-owned
     # The promises of a C caller about its memory, C functions and the kernel.
     ("stdio", "buffer"): {"lend", "given", "valued", "copy", "copy_within", "zero", "kernel_read", "kernel_readv",

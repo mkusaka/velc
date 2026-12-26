@@ -210,9 +210,14 @@ proof fn inside<T>(start: int, i: int, n: int)
 
 /// What a copy of `from` to the start of `old` leaves.
 pub(crate) open spec fn copied<T>(now: Seq<MemContents<T>>, old: Seq<MemContents<T>>, from: Seq<T>) -> bool {
+    copied_at(now, old, 0, from)
+}
+
+/// What a copy of `from` to element `k` of `old` leaves.
+pub(crate) open spec fn copied_at<T>(now: Seq<MemContents<T>>, old: Seq<MemContents<T>>, k: int, from: Seq<T>) -> bool {
     &&& now.len() == old.len()
     &&& forall|i: int| 0 <= i < now.len() ==> #[trigger] now[i]
-        == if i < from.len() { MemContents::Init(from[i]) } else { old[i] }
+        == if k <= i < k + from.len() { MemContents::Init(from[i - k]) } else { old[i] }
 }
 
 impl<'a> Room<'a, u8> {
@@ -232,8 +237,17 @@ impl<'a> Room<'a, u8> {
         requires from.len() <= old(self).all().len(),
         ensures copied(final(self).all(), old(self).all(), from@), final(self).start() == old(self).start(),
     {
+        self.copy_at(0, from)
+    }
+
+    /// `memcpy` to element `k`.
+    #[inline(always)]
+    pub(crate) fn copy_at(&mut self, k: usize, from: &[u8])
+        requires k + from.len() <= old(self).all().len(),
+        ensures copied_at(final(self).all(), old(self).all(), k as int, from@), final(self).start() == old(self).start(),
+    {
         proof { use_type_invariant(&*self); }
-        copy(from, self.data, Ghost(self.n as int), Tracked(self.cells.borrow_mut()));
+        copy(from, self.data, k, Ghost(self.n as int), Tracked(self.cells.borrow_mut()));
     }
 }
 
@@ -241,17 +255,17 @@ impl<'a> Room<'a, u8> {
 /// do not overlap.
 #[verifier::external_body]
 #[inline(always)]
-fn copy(from: &[u8], to: *mut u8, Ghost(n): Ghost<int>, Tracked(cells): Tracked<&mut Cells<u8>>)
-    requires from.len() <= n, holds(*old(cells), to, n),
+fn copy(from: &[u8], to: *mut u8, k: usize, Ghost(n): Ghost<int>, Tracked(cells): Tracked<&mut Cells<u8>>)
+    requires k + from.len() <= n, holds(*old(cells), to, n),
     ensures
         holds(*final(cells), to, n),
         forall|i: int| 0 <= i < n ==> (#[trigger] final(cells).map[i]).opt_value()
-            == if i < from.len() { MemContents::Init(from@[i]) } else { old(cells).map[i].opt_value() },
+            == if k <= i < k + from.len() { MemContents::Init(from@[i - k]) } else { old(cells).map[i].opt_value() },
     opens_invariants none
     no_unwind
 {
     // SAFETY: the precondition.
-    unsafe { ptr::copy_nonoverlapping(from.as_ptr(), to, from.len()) }
+    unsafe { ptr::copy_nonoverlapping(from.as_ptr(), to.add(k), from.len()) }
 }
 
 /// The array of a C caller.

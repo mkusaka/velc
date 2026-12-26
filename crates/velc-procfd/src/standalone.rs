@@ -2,11 +2,14 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
+use caller::{Room, head};
 use core::{
     ffi::{c_char, c_void},
     mem::MaybeUninit,
 };
 use vstd::prelude::*;
+#[cfg(verus_keep_ghost)]
+use vstd::raw_ptr::MemContents;
 mod ulimit;
 #[repr(C)]
 struct Stat {
@@ -96,6 +99,60 @@ fn proc_path(v:u32)->(r:([u8;25],usize))
     (out,end)
 }
 
+/// Element `n` is the zero that ends the first `n` bytes.
+spec fn string_in(room:Seq<MemContents<u8>>,n:int)->bool {
+    0<=n<room.len() && room[n]==MemContents::Init(0u8) && forall|i:int|0<=i<n ==> (#[trigger] room[i]).is_init()
+}
+#[verifier::external_body]
+fn errno()->i32 {
+    // SAFETY: the runtime owns an errno slot for every thread.
+    unsafe {__errno_location().read()}
+}
+#[verifier::external_body]
+fn terminal(fd:i32)->bool {
+    // SAFETY: no memory.
+    unsafe {isatty(fd)!=0}
+}
+/// The target of a link, without a zero. Negative for an error.
+#[verifier::external_body]
+fn target(path:&[u8;25],Ghost(end):Ghost<int>,out:&mut Room<'_,u8>)->(r:isize)
+    requires 0<=end<25,path@[end]==0,
+    ensures final(out).all().len()==old(out).all().len(),r<=old(out).all().len(),
+        forall|i:int|0<=i<r ==> (#[trigger] final(out).all()[i]).is_init(),
+{
+    // SAFETY: the path ends in its array, and the kernel writes only into the room.
+    unsafe {readlink(path.as_ptr().cast(),out.spot(0).cast(),out.len())}
+}
+/// The device and the inode of a path, and of a descriptor.
+#[verifier::external_body]
+fn places(path:&Room<'_,u8>,Ghost(n):Ghost<int>,fd:i32)->Option<(u64,u64,u64,u64)>
+    requires string_in(path.all(),n),
+{
+    let mut a=MaybeUninit::<Stat>::uninit();
+    let mut b=MaybeUninit::<Stat>::uninit();
+    // SAFETY: a path that ends in its room, and live buffers of the size of the
+    // structure; both calls succeeded before they are read.
+    unsafe {
+        if stat(path.spot(0).cast(),a.as_mut_ptr())!=0 || fstat(fd,b.as_mut_ptr())!=0 {return None;}
+        let (a,b)=(a.assume_init_ref(),b.assume_init_ref());
+        Some((a.dev,a.ino,b.dev,b.ino))
+    }
+}
+/// The path of the terminal, with a zero at its end. The result is an errno.
+fn name_terminal(fd:i32,mut out:Room<'_,u8>)->i32 {
+    if !terminal(fd) {return errno();}
+    let (path,_end)=proc_path(fd as u32);
+    let n=target(&path,Ghost(_end as int),&mut out);
+    if n<0 {return errno();}
+    let n=n as usize;
+    let code=path_result(n,out.len());
+    if code!=0 {return code;}
+    out.set(n,0);
+    match places(&out,Ghost(n as int),fd) {
+        Some((a,b,c,d))=>same(a,b,c,d),
+        None=>errno(),
+    }
+}
 }
 core::arch::global_asm!(".hidden __procfdname");
 /// # Safety
@@ -104,7 +161,9 @@ core::arch::global_asm!(".hidden __procfdname");
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn __procfdname(out: *mut c_char, fd: u32) {
     let (name, end) = proc_path(fd);
-    unsafe { core::ptr::copy_nonoverlapping(name.as_ptr(), out.cast(), end + 1) };
+    // SAFETY: the contract.
+    let mut out = unsafe { Room::new(out.cast(), end + 1) };
+    out.copy(head(&name, end + 1));
 }
 fn raw(n: usize, a: usize, b: usize, c: usize) -> usize {
     let out;
@@ -158,28 +217,8 @@ pub unsafe extern "C" fn wait3(status: *mut i32, options: i32, usage: *mut c_voi
 /// # Safety
 /// Buffer denotes writable storage for cap bytes, never concurrently accessed.
 pub unsafe extern "C" fn ttyname_r(fd: i32, out: *mut c_char, cap: usize) -> i32 {
-    let e = unsafe { __errno_location() };
-    if unsafe { isatty(fd) } == 0 {
-        return unsafe { e.read() };
-    }
-    let mut path = [0u8; 25];
-    unsafe { __procfdname(path.as_mut_ptr().cast(), fd as u32) };
-    let written = unsafe { readlink(path.as_ptr().cast(), out, cap) };
-    if written < 0 {
-        return unsafe { e.read() };
-    }
-    let code = path_result(written as usize, cap);
-    if code != 0 {
-        return code;
-    }
-    unsafe { out.add(written as usize).write(0) };
-    let mut a = MaybeUninit::<Stat>::uninit();
-    let mut b = MaybeUninit::<Stat>::uninit();
-    if unsafe { stat(out, a.as_mut_ptr()) != 0 || fstat(fd, b.as_mut_ptr()) != 0 } {
-        return unsafe { e.read() };
-    }
-    let (a, b) = unsafe { (a.assume_init_ref(), b.assume_init_ref()) };
-    same(a.dev, a.ino, b.dev, b.ino)
+    // SAFETY: the contract.
+    name_terminal(fd, unsafe { Room::new(out.cast(), cap) })
 }
 
 // The saved return PC stays in a syscall-preserved register while the kernel
@@ -229,6 +268,9 @@ pub extern "C" fn __velc_vfork_error(r: usize) -> i32 {
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]
 mod arch;
+
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/procfd.rs"]

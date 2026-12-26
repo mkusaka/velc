@@ -1,7 +1,10 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+use caller::Room;
 use core::{ffi::c_void, ptr, slice};
 use vstd::prelude::*;
+#[cfg(verus_keep_ghost)]
+use vstd::raw_ptr::MemContents;
 unsafe extern "C" {
     fn memcpy(d: *mut c_void, s: *const c_void, n: usize) -> *mut c_void;
     fn memmove(d: *mut c_void, s: *const c_void, n: usize) -> *mut c_void;
@@ -70,11 +73,20 @@ fn cmp(a:&[i32],b:&[i32])->(out:i32)
     assert(a@ =~= b@);
     0
 }
+/// Stores `v` in every element.
 #[inline(always)]
-fn progressed(i:usize,_n:usize)->(next:usize)
- requires i<_n
- ensures next as int==i as int+1 && next<=_n
-{i+1}
+fn fill(mut to:Room<'_,i32>,v:i32) {
+    let n=to.len();
+    let mut i=0;
+    while i<n
+     invariant i<=n,n==to.all().len(),forall|j:int|0<=j<i ==> #[trigger] to.all()[j]==MemContents::Init(v),
+     decreases n-i
+    {
+      to.set(i,v);
+      i+=1;
+    }
+    assert(forall|j:int|0<=j<to.all().len() ==> #[trigger] to.all()[j]==MemContents::Init(v));
+}
 
 #[inline(always)]
 fn uniform(bits:u32)->(answer:Option<u8>)
@@ -150,10 +162,10 @@ pub unsafe extern "C" fn wmemset(d: *mut i32, v: i32, n: usize) -> *mut i32 {
         unsafe { memset(d.cast(), b as i32, bytes) };
         return d;
     }
-    let mut i = 0;
-    while i < n {
-        unsafe { d.add(i).write(v) };
-        i = progressed(i, n);
-    }
+    // SAFETY: the contract.
+    fill(unsafe { Room::new(d, n) }, v);
     d
 }
+
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;

@@ -103,6 +103,10 @@ substitute for current proofs.
   message is a string that ends in the file, and a rule is evaluated with bounded
   depth and work. The list of bindings is safe Rust behind the lock; that only the
   holder of the lock reaches it is trusted.
+* The search of `execvp`, `ttyname_r`, `confstr`, `wmemset` and the walk of `sendmsg`
+  over control messages are proved for every input and size: each store is in the
+  buffer, and each path that goes to the kernel ends in it. The argument lists of
+  `execl` and its kin come from assembly and are not proved, only their copy.
 * `strftime` and `wcsftime` are proved from the C entry on, for every format, every
   value in `struct tm` and every text of a locale: no element outside the size
   given is written, there is a zero in it unless the size is zero or `wcsftime`

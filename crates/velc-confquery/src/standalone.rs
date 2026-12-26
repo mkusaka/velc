@@ -1,6 +1,7 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
-use core::{ffi::c_char, ptr};
+use caller::{Room, head};
+use core::ffi::c_char;
 use vstd::prelude::*;
 #[repr(C)]
 struct Limit {
@@ -12,8 +13,8 @@ unsafe extern "C" {
     fn getrlimit(resource: i32, out: *mut Limit) -> i32;
     fn __errno_location() -> *mut i32;
 }
-const PATH: [u8; 14] = *b"/bin:/usr/bin\0";
 verus! {
+const PATH:[u8;14]=*b"/bin:/usr/bin\0";
 fn path_value(k:i32)->(r:Option<i64>)
  ensures r==match k{
   0=>Some(8i64),1|2|3=>Some(255i64),4|5|14|15|16|17|18=>Some(4096i64),
@@ -44,6 +45,14 @@ fn page_size(raw:usize)->(p:i32)
 fn table_limit(cur:u64)->(r:i32)
  ensures 0<=r, r as int==if cur<i32::MAX as u64{cur as int}else{i32::MAX as int}
 {if cur<i32::MAX as u64{cur as i32}else{i32::MAX}}
+/// The first `copied` bytes of the value and a zero.
+fn answer(mut out:Room<'_,u8>,copied:usize)
+ requires copied<out.all().len(),copied<14,
+{
+ let path=PATH;
+ out.copy(head(&path,copied));
+ out.set(copied,0);
+}
 }
 #[inline]
 fn set_errno(value: i32) {
@@ -81,12 +90,8 @@ pub unsafe extern "C" fn confstr(k: i32, out: *mut c_char, len: usize) -> usize 
     };
     let (total, copied) = conf_budget(path, len);
     if len != 0 {
-        unsafe {
-            if copied != 0 {
-                ptr::copy_nonoverlapping(PATH.as_ptr(), out.cast::<u8>(), copied);
-            }
-            out.add(copied).write(0);
-        }
+        // SAFETY: the contract.
+        answer(unsafe { Room::new(out.cast(), copied + 1) }, copied);
     }
     total
 }
@@ -109,3 +114,6 @@ pub extern "C" fn getdtablesize() -> i32 {
         -1
     }
 }
+
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
