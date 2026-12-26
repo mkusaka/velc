@@ -4277,7 +4277,7 @@
     "sha256": "250f278978b00213749c94c5fe10c3913df82a50d0f29b547f29a8b73abcdfad"
   },
   "tests/fgetln/batch-fault.c": {
-    "sha256": "82c82e5a477f8e002f18b44ca0f102b360fa0c378fc4f168d7446e1f821b7a1e"
+    "sha256": "586eb4f6fab796e0963428b10a81842ef2d0ce0e4e61d258ecc436b99c242d00"
   },
   "tests/fgetln/batch.c": {
     "sha256": "77b9d1d7c9d5f96777e71fe16144ac3a23ba78c1b0f80692778d04025f9d7eaa"
@@ -4349,7 +4349,7 @@
     "sha256": "794b28277b33d4dd2ab1f1d6cf0c4bc9f3c81d1b97c699df8d39acef57134626"
   },
   "tests/float/smoke.c": {
-    "sha256": "d5277faddb24e7201ecdb8c967aec84b61e8ebea3e9b2fcf6c329bf3cbda1a57"
+    "sha256": "f3e77c0daec5f7a264bd757e09f68dbd67180cc99b091333a22a1f61eaa043e8"
   },
   "tests/float32/smoke.c": {
     "sha256": "3b8ab1033ee2475482b9103547bf675c0922b4f9ffbacd58655a53d817cc95b4"
@@ -4688,7 +4688,7 @@
     "sha256": "e636d35519470f0a02ad496fc6850fef5179b4f9d213ddb3a18014f736abad99"
   },
   "tests/lines/smoke.c": {
-    "sha256": "56a8441727cd1e857d9f67b378e15c49a0d9a330775000a97ba92b6feeca0c90"
+    "sha256": "a07846c742fbf6f6c4f6c530b0b0b098e0d6347ff464579830e07bd09081eead"
   },
   "tests/linux/smoke.c": {
     "sha256": "ac33084246335a2bd0bbfa0e46b9fdf00c4fb865eaa4ae6cf7b479858382e5f8"
@@ -5879,7 +5879,7 @@
     "sha256": "c124123b24c898de241e10331773d3ef6505365d40375e59ed55bc49fcccfbc5"
   },
   "tests/netdb/smoke.c": {
-    "sha256": "0715c8b1d9c1439f9606d99a61740783bf1e15f6471f9cb75c3cdc11e5f53ac6"
+    "sha256": "fa76ce84a7fa12f1ef05674a1c9028ca820cca38989049a85a1c704e57866a15"
   },
   "tests/nice-self/README.md": {
     "sha256": "b3aba8c3be0454a827ba738a62da090c041f693913cf68de680040a5e1456e67"
@@ -6728,7 +6728,7 @@
     "sha256": "5b2c619bb5af40653136dc41940af5831695743414ec0238133ceadcb6cdddfd"
   },
   "tests/seek/smoke.c": {
-    "sha256": "cc1dbd0b76adf80ff1e1dd99ee3a3750b5c3c65f31df95066e7d283b8dc5b417"
+    "sha256": "f468511eab3e5ebdbb4c0820cb27280e78be7f969bcfa39be693e26f2bf1e500"
   },
   "tests/selflegacy/README.md": {
     "sha256": "2d19174e753997cec4ef5e6e4ca1e99edf931bd20e8a53826952dfeda26c2437"
@@ -7016,7 +7016,7 @@
     "sha256": "c5624a5d6a47e51009019dfb31affd242d33860c16163bb7039ec877fcf9da27"
   },
   "tests/static.sh": {
-    "sha256": "c5e585ca64266163d1f1e9fa5fe0fb0e92da963587f928e72a14a5d8a4ff59e1"
+    "sha256": "6702770b37d33ea97abbfee2a802671b1c95550f463952f28f1e4960c74b0f68"
   },
   "tests/statx/README.md": {
     "sha256": "678fed3199a502cbf9d059d46249913a055e5b8a018ae6af147dc1b3663f791b"
