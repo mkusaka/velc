@@ -127,7 +127,11 @@ unsafe fn install(e: *mut *mut u8, idx: Option<usize>, txn: Transaction) -> i32 
     if let Some(i) = idx {
         unsafe {
             let old = e.add(i).read();
-            let gone = if old == txn.data { ptr::null_mut() } else { unlink(old) };
+            let gone = if old == txn.data {
+                ptr::null_mut()
+            } else {
+                unlink(old)
+            };
             decisions::replace_entry(e, i, txn.data, Ghost::assume_new());
             txn.publish();
             free(gone.cast());

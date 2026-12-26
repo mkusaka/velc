@@ -318,7 +318,14 @@ fn resident_pages(available: bool) -> i64 {
         return -1;
     }
     let page = page_size();
-    checks::memory_pages(info.total, info.free, info.buffers, info.unit, available, page)
+    checks::memory_pages(
+        info.total,
+        info.free,
+        info.buffers,
+        info.unit,
+        available,
+        page,
+    )
 }
 /// The kernel always tells its page size.
 fn page_size() -> u64 {
