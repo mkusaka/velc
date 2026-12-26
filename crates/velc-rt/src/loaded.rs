@@ -17,7 +17,6 @@ use super::{
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 use core::sync::atomic::{AtomicI32, AtomicPtr, AtomicUsize, Ordering::*};
-use vstd::prelude::Ghost;
 
 core::arch::global_asm!(
     ".hidden __velc_ld_begin",
@@ -107,7 +106,7 @@ fn opens_block(index: usize) -> bool {
 }
 
 fn page_size() -> usize {
-    match unsafe { super::initial::lookup(AUXV, 6, Ghost::assume_new()) }.0 {
+    match unsafe { super::initial::lookup(AUXV, 6, super::initial::pairs(AUXV)) }.0 {
         0 => 4096,
         n => n,
     }
@@ -464,7 +463,7 @@ unsafe extern "C" fn __velc_ld_begin(
     unsafe {
         AUXV = auxv;
         __environ = envp;
-        let (random, _) = super::initial::lookup(auxv, 25, Ghost::assume_new());
+        let (random, _) = super::initial::lookup(auxv, 25, super::initial::pairs(auxv));
         let entropy = if random == 0 {
             (&raw const __stack_chk_guard)
                 .addr()

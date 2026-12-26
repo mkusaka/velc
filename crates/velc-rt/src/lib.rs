@@ -8,7 +8,6 @@ use crate::startup_checks::{self as checks, PhdrKind};
 use core::arch::asm;
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
-use vstd::prelude::Ghost;
 
 const EBUSY: usize = 16;
 const EINVAL: usize = 22;
@@ -363,7 +362,7 @@ pub extern "C" fn __getauxval(key: usize) -> usize {
     if key == 23 {
         return usize::from(unsafe { SECURE });
     }
-    let (value, error) = unsafe { initial::lookup(AUXV, key, Ghost::assume_new()) };
+    let (value, error) = unsafe { initial::lookup(AUXV, key, initial::pairs(AUXV)) };
     if error != 0 {
         unsafe { errno_pointer().write(error) };
     }
@@ -1145,9 +1144,9 @@ unsafe fn setup_context_from_args(
 ) {
     // The initial Linux stack supplies the two finite, terminated views.
     // Their provenance, mapping and immutability during the scan are trusted.
-    let count = unsafe { initial::environment_words(envp, Ghost::assume_new()) };
+    let count = unsafe { initial::environment_words(envp, initial::slots(envp)) };
     let auxv = unsafe { envp.add(count) }.cast::<usize>();
-    let fields = unsafe { initial::startup(auxv, Ghost::assume_new()) };
+    let fields = unsafe { initial::startup(auxv, initial::pairs(auxv)) };
     unsafe {
         // Refuse malformed startup metadata. x86-64 also refuses secure
         // execution, whose policies have been checked on AArch64 only.
@@ -1726,14 +1725,11 @@ core::arch::global_asm!(
 /// strings. As in C, replacement of environ must be serialized with lookup.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn getenv(name: *const c_char) -> *mut c_char {
+    use crate::environment::{environ, search, string};
+    // SAFETY: the contract.
     unsafe {
-        crate::environment::search(
-            name.cast(),
-            __environ.cast(),
-            Ghost::assume_new(),
-            Ghost::assume_new(),
-        )
-        .cast()
+        let (name, all) = (name.cast(), __environ.cast());
+        search(name, all, string(name), environ(all)).cast()
     }
 }
 

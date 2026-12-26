@@ -3,7 +3,9 @@
 use vstd::prelude::*;
 
 verus! {
+#[cfg(verus_keep_ghost)]
 pub(super) type Bytes = Seq<u8>;
+#[cfg(verus_keep_ghost)]
 pub(super) type Env = Seq<(*mut u8,Bytes)>;
 
 pub(super) open spec fn c_string(s:Bytes)->bool {
@@ -33,21 +35,84 @@ pub(super) open spec fn no_match(k:Bytes,env:Env,end:int)->bool {
     forall |i:int| 0<=i<end ==> !matching(k,(#[trigger] env[i]).1)
 }
 
+/// The right to read the string at one address, and what it is.
+#[verifier::external_body]
+pub(super) tracked struct Text {}
+impl Text {
+    pub(super) uninterp spec fn at(self)->*const u8;
+    pub(super) uninterp spec fn bytes(self)->Bytes;
+}
+
+/// The right to read the vector `environ` at one address, and its pointers.
+#[verifier::external_body]
+pub(super) tracked struct Vector {}
+impl Vector {
+    pub(super) uninterp spec fn at(self)->*const *mut u8;
+    pub(super) uninterp spec fn env(self)->Env;
+}
+
+/// `environ` with the strings to which it points.
+#[cfg(verus_keep_ghost)]
+pub(super) tracked struct Environ {
+    tracked vector:Vector,
+    tracked texts:Map<int,Text>,
+}
+#[cfg(not(verus_keep_ghost))]
+pub(super) struct Environ;
+
+#[cfg(verus_keep_ghost)]
+impl Environ {
+    pub(super) closed spec fn env(self)->Env {self.vector.env()}
+    /// This is the environment at `base`.
+    pub(super) closed spec fn lives(self,base:*const *mut u8)->bool {
+        &&& self.vector.at()==base && valid(self.env())
+        &&& forall |i:int| 0<=i<self.env().len() ==> #[trigger] self.texts.dom().contains(i)
+            && self.texts[i].at()==self.env()[i].0 as *const u8 && self.texts[i].bytes()==self.env()[i].1
+    }
+}
+
+/// A string of the C caller.
+///
+/// # Safety
+/// It ends with a zero and does not change during `'a`.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn read_byte(p:*const u8,idx:usize,Ghost(s):Ghost<Bytes>) -> (r:u8)
-    requires idx<s.len(),s.len()<=isize::MAX
-    ensures r==s[idx as int]
+pub(super) unsafe fn string<'a>(p:*const u8)->(r:Tracked<&'a Text>)
+    ensures r@.at()==p,c_string(r@.bytes())
+{
+    let _=p;
+    Tracked::assume_new()
+}
+
+/// The environment of the program.
+///
+/// # Safety
+/// `base` is null, or a vector of strings that ends with a null pointer. As C
+/// asks, nobody changes it during `'a`.
+#[verifier::external_body]
+#[inline(always)]
+pub(super) unsafe fn environ<'a>(base:*const *mut u8)->(r:Tracked<&'a Environ>)
+    ensures base as usize!=0 ==> r@.lives(base),base as usize==0 ==> r@.env().len()==0
+{
+    let _=base;
+    Tracked::assume_new()
+}
+
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn read_byte(p:*const u8,idx:usize,Tracked(s):Tracked<&Text>) -> (r:u8)
+    requires s.at()==p,idx<s.bytes().len(),s.bytes().len()<=isize::MAX
+    ensures r==s.bytes()[idx as int]
 {
     unsafe {p.add(idx).read_volatile()}
 }
 
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn record(base:*const *mut u8,idx:usize,Ghost(v):Ghost<Env>)->(p:*mut u8)
-    requires valid(v), idx<=v.len()
-    ensures idx==v.len() ==> p as usize==0,
-            idx<v.len() ==> p==v[idx as int].0
+unsafe fn record(base:*const *mut u8,idx:usize,Tracked(v):Tracked<&Vector>)->(p:*mut u8)
+    requires v.at()==base, valid(v.env()), idx<=v.env().len()
+    ensures idx==v.env().len() ==> p as usize==0,
+            idx<v.env().len() ==> p==v.env()[idx as int].0
 {
     unsafe { base.add(idx).read() }
 }
@@ -61,18 +126,19 @@ fn advance(p:*mut u8,n:usize)->(r:*mut u8)
 }
 
 #[inline(always)]
-unsafe fn name_bytes(p:*const u8,Ghost(k):Ghost<Bytes>)->(r:Option<usize>)
-    requires c_string(k)
-    ensures r.is_some()==key_ok(k),
-            r.is_some() ==> r.unwrap() as int+1==k.len() && r.unwrap()>0
+unsafe fn name_bytes(p:*const u8,Tracked(name):Tracked<&Text>)->(r:Option<usize>)
+    requires name.at()==p,c_string(name.bytes())
+    ensures r.is_some()==key_ok(name.bytes()),
+            r.is_some() ==> r.unwrap() as int+1==name.bytes().len() && r.unwrap()>0
 {
+    let ghost k=name.bytes();
     let mut n=0usize;
     loop
-        invariant c_string(k),n<k.len(),
+        invariant name.at()==p,k==name.bytes(),c_string(k),n<k.len(),
             forall |i:int| 0<=i<n ==> #[trigger] k[i]!=b'='
         decreases k.len()-n
     {
-        let b=unsafe{read_byte(p,n,Ghost(k))};
+        let b=unsafe{read_byte(p,n,Tracked(name))};
         if b==0 {
             assert(n as int+1==k.len());
             return if n==0 {None} else {Some(n)};
@@ -87,20 +153,24 @@ unsafe fn name_bytes(p:*const u8,Ghost(k):Ghost<Bytes>)->(r:Option<usize>)
 
 #[inline(always)]
 unsafe fn compare(key:*const u8,s:*const u8,n:usize,
-    Ghost(k):Ghost<Bytes>,Ghost(data):Ghost<Bytes>)->(r:bool)
-    requires c_string(k),c_string(data), n as int+1==k.len(),key_ok(k)
-    ensures r==matching(k,data),r ==> k.len()<data.len()
+    Tracked(name):Tracked<&Text>,Tracked(entry):Tracked<&Text>)->(r:bool)
+    requires name.at()==key,entry.at()==s,c_string(name.bytes()),c_string(entry.bytes()),
+        n as int+1==name.bytes().len(),key_ok(name.bytes())
+    ensures r==matching(name.bytes(),entry.bytes()),r ==> name.bytes().len()<entry.bytes().len()
 {
+    let ghost k=name.bytes();
+    let ghost data=entry.bytes();
     let mut i=0usize;
     loop
-        invariant c_string(k),c_string(data),key_ok(k),n as int+1==k.len(),
+        invariant name.at()==key,entry.at()==s,k==name.bytes(),data==entry.bytes(),
+            c_string(k),c_string(data),key_ok(k),n as int+1==k.len(),
             i<=n,i<data.len(),
             forall |j:int| 0<=j<i ==> #[trigger] data[j]==k[j]
         decreases n-i
     {
-        let b=unsafe {read_byte(s,i,Ghost(data))};
+        let b=unsafe {read_byte(s,i,Tracked(entry))};
         if i==n {return b==b'=';}
-        let a=unsafe {read_byte(key,i,Ghost(k))};
+        let a=unsafe {read_byte(key,i,Tracked(name))};
         if a!=b {
             proof {assert(!matching(k,data));}
             return false;
@@ -122,27 +192,37 @@ pub(super) open spec fn answer(k:Bytes,env:Env,p:*mut u8)->bool {
 
 #[inline]
 pub(super) unsafe fn search(key:*const u8,base:*const *mut u8,
-    Ghost(k):Ghost<Bytes>,Ghost(env):Ghost<Env>)->(r:*mut u8)
-    requires c_string(k),valid(env),base as usize==0 ==> env.len()==0
-    ensures answer(k,env,r)
+    Tracked(name):Tracked<&Text>,Tracked(all):Tracked<&Environ>)->(r:*mut u8)
+    requires name.at()==key,c_string(name.bytes()),
+        base as usize!=0 ==> all.lives(base),base as usize==0 ==> all.env().len()==0
+    ensures answer(name.bytes(),all.env(),r)
 {
+    let ghost k=name.bytes();
+    let ghost env=all.env();
     if base as usize==0 { return core::ptr::null_mut(); }
-    let Some(n)=(unsafe{name_bytes(key,Ghost(k))}) else {return core::ptr::null_mut();};
+    let Some(n)=(unsafe{name_bytes(key,Tracked(name))}) else {return core::ptr::null_mut();};
     let mut i=0usize;
     loop
-        invariant c_string(k),key_ok(k),n as int+1==k.len(),valid(env),
+        invariant name.at()==key,k==name.bytes(),env==all.env(),all.lives(base),
+                  c_string(k),key_ok(k),n as int+1==k.len(),valid(env),
                   i<=env.len(),no_match(k,env,i as int)
         decreases env.len()-i
     {
-        let p=unsafe{record(base,i,Ghost(env))};
+        let p=unsafe{record(base,i,Tracked(&all.vector))};
         if p as usize==0 {
             proof {if i<env.len(){assert(env[i as int].0 as usize!=0);} }
             return core::ptr::null_mut();
         }
-        proof { assert(i<env.len()); assert(c_string(env[i as int].1)); }
-        if unsafe{compare(key,p,n,Ghost(k),Ghost(env[i as int].1))} {
+        proof {
+            assert(i<env.len());
+            assert(c_string(env[i as int].1));
+            assert(all.texts.dom().contains(i as int));
+            assert(all.texts[i as int].bytes()==env[i as int].1);
+        }
+        if unsafe{compare(key,p,n,Tracked(name),Tracked(all.texts.tracked_borrow(i as int)))} {
             let r=advance(p,n+1);
             proof{
+                assert(matching(k,env[i as int].1));
                 assert(!no_match(k,env,env.len() as int));
                 assert(answer(k,env,r));
             }

@@ -37,15 +37,19 @@ required_initial = {"environment_words", "startup", "lookup", "privilege_step"}
 prefix_initial = "velc_runtime::auxv::"
 missing.extend(name for name in sorted(required_initial) if prefix_initial + name not in actual)
 adapters = Path(__file__).with_name("auxv.rs").read_text()
-trusted = re.findall(r"#\[verifier::external_body\]\s*(?:#\[[^\]]+\]\s*)*unsafe fn (\w+)", adapters)
-if trusted != ["present", "read_pair"] or adapters.count("external_body") != 2:
+# The right to read each vector, its promise by the kernel, and one read each.
+marked = r"#\[verifier::external_body\]\s*(?:#\[[^\]]+\]\s*)*(?:pub\(super\) )?(?:unsafe fn|tracked struct) (\w+)"
+trusted = re.findall(marked, adapters)
+if (trusted != ["Slots", "Pairs", "slots", "pairs", "present", "read_pair"] or adapters.count("external_body") != 6
+        or adapters.count("assume_new") != 2):
     raise SystemExit("unexpected trusted boundary in initial stack scan")
 prefix_env = "velc_runtime::environment::"
 required_env = {"name_bytes", "compare", "search", "advance"}
 missing.extend(name for name in sorted(required_env) if prefix_env + name not in actual)
 src=Path(__file__).with_name("environment.rs").read_text()
-adapters=re.findall(r"#\[verifier::external_body\]\s*(?:#\[[^\]]+\]\s*)*(?:unsafe )?fn (\w+)",src)
-if adapters != ["read_byte", "record"] or src.count("external_body") != 2:
+adapters=re.findall(marked,src)
+if (adapters != ["Text", "Vector", "string", "environ", "read_byte", "record"] or src.count("external_body") != 6
+        or src.count("assume_new") != 2):
     raise SystemExit("unexpected trust adapter in environment lookup")
 missing.extend(name for name in ("define", "place", "offset", "next", "reclaim", "select")
                if "velc_runtime::dynamic_tls::"+name not in actual)

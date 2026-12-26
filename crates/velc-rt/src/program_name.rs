@@ -42,7 +42,7 @@ pub(super) unsafe fn initialize(argv0: *mut c_char, auxv: *const usize) {
     if name.is_null() {
         // AT_EXECFN is an optional terminated kernel string; do not make
         // a missing optional tag set errno before startup callbacks.
-        let (execfn, _) = unsafe { super::initial::lookup(auxv, 31, Ghost::assume_new()) };
+        let (execfn, _) = unsafe { super::initial::lookup(auxv, 31, super::initial::pairs(auxv)) };
         name = ptr::with_exposed_provenance_mut(execfn);
         if name.is_null() {
             name = c"".as_ptr().cast_mut();

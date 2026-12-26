@@ -4,6 +4,7 @@ use super::startup_checks::{StartupAux, aux_update, empty_aux};
 use vstd::prelude::*;
 verus! {
 
+#[cfg(verus_keep_ghost)]
 pub(super) type Words = Seq<(usize,usize)>;
 
 pub(super) open spec fn valid(v:Words) -> bool {
@@ -18,27 +19,73 @@ pub(super) open spec fn env_ok(bits:Seq<bool>) -> bool {
     &&& forall |i:int| 0<=i<bits.len()-1 ==> #[trigger] bits[i]
 }
 
+/// The right to read the environment vector at one address. It says which of its
+/// entries are not null.
+#[verifier::external_body]
+pub(super) tracked struct Slots {}
+impl Slots {
+    pub(super) uninterp spec fn at(self) -> *const *mut core::ffi::c_char;
+    pub(super) uninterp spec fn bits(self) -> Seq<bool>;
+}
+
+/// The right to read the auxiliary vector at one address, and what is in it.
+#[verifier::external_body]
+pub(super) tracked struct Pairs {}
+impl Pairs {
+    pub(super) uninterp spec fn at(self) -> *const usize;
+    pub(super) uninterp spec fn words(self) -> Words;
+}
+
+/// The environment vector that the kernel gives a program.
+///
+/// # Safety
+/// `p` is this vector, which ends with a null pointer and does not change
+/// during `'a`.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn present(p:*const *mut core::ffi::c_char,i:usize,Ghost(bits):Ghost<Seq<bool>>) -> (b:bool)
-    requires i<bits.len(), (i+1)*8<=isize::MAX
-    ensures b==bits[i as int]
+pub(super) unsafe fn slots<'a>(p:*const *mut core::ffi::c_char) -> (r:Tracked<&'a Slots>)
+    ensures r@.at()==p, env_ok(r@.bits())
+{
+    let _=p;
+    Tracked::assume_new()
+}
+
+/// The auxiliary vector that the kernel gives a program.
+///
+/// # Safety
+/// `p` is null or this vector, which ends with the tag zero and does not change
+/// during `'a`.
+#[verifier::external_body]
+#[inline(always)]
+pub(super) unsafe fn pairs<'a>(p:*const usize) -> (r:Tracked<&'a Pairs>)
+    ensures r@.at()==p, p as usize!=0 ==> valid(r@.words())
+{
+    let _=p;
+    Tracked::assume_new()
+}
+
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn present(p:*const *mut core::ffi::c_char,i:usize,Tracked(slots):Tracked<&Slots>) -> (b:bool)
+    requires slots.at()==p, i<slots.bits().len(), (i+1)*8<=isize::MAX
+    ensures b==slots.bits()[i as int]
 {
     // The original environment points at a native, aligned pointer vector.
     unsafe { !p.add(i).read().is_null() }
 }
 
 #[inline(always)]
-pub(super) unsafe fn environment_words(p:*const *mut core::ffi::c_char,Ghost(bits):Ghost<Seq<bool>>) -> (r:usize)
-    requires env_ok(bits)
-    ensures r==bits.len(), r>0, r*8<=isize::MAX
+pub(super) unsafe fn environment_words(p:*const *mut core::ffi::c_char,Tracked(slots):Tracked<&Slots>) -> (r:usize)
+    requires slots.at()==p, env_ok(slots.bits())
+    ensures r==slots.bits().len(), r>0, r*8<=isize::MAX
 {
+    let ghost bits=slots.bits();
     let mut i=0usize;
     loop
-        invariant env_ok(bits), i<bits.len()
+        invariant slots.at()==p, bits==slots.bits(), env_ok(bits), i<bits.len()
         decreases bits.len()-i
     {
-        let b=unsafe { present(p,i,Ghost(bits)) };
+        let b=unsafe { present(p,i,Tracked(slots)) };
         if !b { return i+1; }
         i+=1;
     }
@@ -46,9 +93,9 @@ pub(super) unsafe fn environment_words(p:*const *mut core::ffi::c_char,Ghost(bit
 
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn read_pair(base:*const usize,i:usize,Ghost(v):Ghost<Words>) -> (r:(usize,usize))
-    requires i<v.len(), (i+1)*16<=isize::MAX
-    ensures r.0==v[i as int].0, r.0!=0 ==> r.1==v[i as int].1
+unsafe fn read_pair(base:*const usize,i:usize,Tracked(pairs):Tracked<&Pairs>) -> (r:(usize,usize))
+    requires pairs.at()==base, i<pairs.words().len(), (i+1)*16<=isize::MAX
+    ensures r.0==pairs.words()[i as int].0, r.0!=0 ==> r.1==pairs.words()[i as int].1
 {
     // Live Linux Elf64_auxv_t pair. Do not load a value for the AT_NULL tag.
     let at=unsafe { base.add(2*i) };
@@ -97,17 +144,18 @@ proof fn privilege_step(v:Words,end:int)
 
 /// A later duplicate AT_SECURE=0 can never mask a prior privileged entry.
 #[inline(always)]
-pub(super) unsafe fn startup(base:*const usize,Ghost(v):Ghost<Words>) -> (r:StartupAux)
-    requires valid(v)
-    ensures accumulated(v,(v.len()-1) as nat,r)
+pub(super) unsafe fn startup(base:*const usize,Tracked(pairs):Tracked<&Pairs>) -> (r:StartupAux)
+    requires pairs.at()==base, valid(pairs.words())
+    ensures accumulated(pairs.words(),(pairs.words().len()-1) as nat,r)
 {
+    let ghost v=pairs.words();
     let mut fields=empty_aux();
     let mut i=0usize;
     loop
-        invariant valid(v), i<v.len(), accumulated(v,i as nat,fields)
+        invariant pairs.at()==base, v==pairs.words(), valid(v), i<v.len(), accumulated(v,i as nat,fields)
         decreases v.len()-i
     {
-        let (tag,value)=unsafe { read_pair(base,i,Ghost(v)) };
+        let (tag,value)=unsafe { read_pair(base,i,Tracked(pairs)) };
         if tag==0 { return fields; }
         proof { privilege_step(v,i as int); }
         fields=aux_update(fields,tag,value);
@@ -146,19 +194,20 @@ pub(super) open spec fn lookup_ok(v:Words,nonempty:bool,key:usize,result:(usize,
 /// even when the first matching value is zero. AT_SECURE can only be queried
 /// after startup has already rejected all privileged images.
 #[inline(always)]
-pub(super) unsafe fn lookup(base:*const usize,key:usize,Ghost(v):Ghost<Words>) -> (r:(usize,i32))
-    requires base as usize != 0 ==> valid(v)
-    ensures lookup_ok(v,base as usize != 0,key,r)
+pub(super) unsafe fn lookup(base:*const usize,key:usize,Tracked(pairs):Tracked<&Pairs>) -> (r:(usize,i32))
+    requires pairs.at()==base, base as usize != 0 ==> valid(pairs.words())
+    ensures lookup_ok(pairs.words(),base as usize != 0,key,r)
 {
+    let ghost v=pairs.words();
     if key==23 { return (0,0); }
     if base as usize==0 || key==0 { return (0,2); }
     let mut i=0usize;
     loop
-        invariant valid(v), i<v.len(), no_key(v,key,i as int), key!=0, key!=23,
+        invariant pairs.at()==base, v==pairs.words(), valid(v), i<v.len(), no_key(v,key,i as int), key!=0, key!=23,
             base as usize!=0
         decreases v.len()-i
     {
-        let (tag,value)=unsafe { read_pair(base,i,Ghost(v)) };
+        let (tag,value)=unsafe { read_pair(base,i,Tracked(pairs)) };
         if tag==0 { return (0,2); }
         if tag==key {
             proof { assert(!no_key(v,key,v.len()-1)); }
