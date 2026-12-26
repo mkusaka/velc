@@ -28,23 +28,33 @@ HARNESSES = {
     "complex": "float_parts double_parts",
     "dirfd": "io::all",
     "ipc": "all",
+    "event": "all size",
+    "execpath": "all",
+    "filexfer": "all",
+    "fsmeta": "all",
     "fsstat": "native",
+    "identity": "all",
+    "inotify": "all",
     "linux": "linux::all linux::mappings linux::control linux::polling",
     "mb": "multibyte::read_character multibyte::write_character multibyte::read_utf16 multibyte::write_utf16",
+    "memadvice": "all advice",
     "net": "all",
     "pattr": "thread_setters thread_getters word_attributes word_getters",
-    "posix": "all",
+    "posix": "all rename_with_flags adjusted_clock",
     "posixmq": "all",
     "postimer": "all",
+    "process": "all",
     "quad": "compare negate from_double from_float to_double to_float from_integer to_integer add_special "
             "floor ceil trunc round modf rint nearbyint frexp to_long round_to_long next next_double next_float exponent "
             "exponent_as_number parts kind_and_sign largest_and_smallest",
     "regex": "buffer::grow_from_nothing buffer::grow_a_block buffer::shrink buffer::filled",
+    "rt": "all",
     "search": "queue_links linear_search table_of_any_keys table_grows",
+    "sigmask": "all",
     "spawn": "attributes",
     "sysadmin": "all secure",
     "termios": "all attributes speeds",
-    "thread_meta": "constants",
+    "thread_meta": "all constants",
     "thread_sync_extra": "spin",
     "vector": "all",
     "wait": "queue_keeps_the_order",
@@ -58,9 +68,11 @@ LONG = {"quad": "add_far add_apart add_near scale"}
 WHOLE = {
     "aio": "aio_error aio_return",
     "complex": "crealf cimagf conjf cprojf creal cimag conj cproj",
+    "event": "epoll_create",
     "fsstat": "statfs fstatfs",
     "linux": "__mmap __velc_mremap poll",
     "mb": "mbrtowc wcrtomb mbrtoc16 c16rtomb",
+    "memadvice": "posix_madvise mlock2",
     "pattr": "pthread_attr_setdetachstate pthread_attr_setinheritsched pthread_attr_setschedpolicy "
              "pthread_attr_setschedparam pthread_attr_setscope pthread_attr_setguardsize pthread_attr_setstacksize "
              "pthread_attr_setstack pthread_attr_getdetachstate pthread_attr_getinheritsched "
@@ -71,6 +83,7 @@ WHOLE = {
              "pthread_condattr_setpshared pthread_condattr_setclock pthread_condattr_init pthread_condattr_getclock "
              "pthread_condattr_getpshared pthread_barrierattr_setpshared pthread_barrierattr_init "
              "pthread_barrierattr_getpshared",
+    "posix": "renameat2 clock_adjtime",
     "quad": "floorl ceill truncl modfl roundl rintl nearbyintl lrintl llrintl frexpl ilogbl scalbnl ldexpl nextafterl "
             "nexttowardl lroundl llroundl logbl creall cimagl conjl cprojl nanl "
             "nexttoward nexttowardf fmaxl fminl copysignl fabsl __fpclassifyl __signbitl",
@@ -82,7 +95,7 @@ WHOLE = {
     "sysadmin": "issetugid",
     "termios": "tcgetattr tcsetattr cfsetospeed cfsetispeed cfsetspeed cfgetospeed cfgetispeed cfmakeraw",
     "thread_meta": "pthread_getconcurrency pthread_setconcurrency pthread_mutex_getprioceiling "
-                   "pthread_mutex_setprioceiling",
+                   "pthread_mutex_setprioceiling sched_getparam sched_getscheduler sched_setparam sched_setscheduler",
     # The others say nothing of what another thread does.
     "thread_sync_extra": "pthread_spin_init pthread_spin_destroy",
     "wctype": "__iswalnum_l __iswalpha_l __iswblank_l __iswcntrl_l __iswdigit_l __iswgraph_l __iswlower_l "
@@ -101,6 +114,8 @@ ROWS = [
     ("complex", "standalone.rs", "f32::from_bits(flip32(a.im.to_bits()))", "a.im", "float_parts"),
     ("dirfd", "io.rs", "ret(raw(109, pid as usize, pgid as usize, 0, 0))", "ret(raw(109, pgid as usize, pid as usize, 0, 0))",
      "io::all"),
+    ("event", "standalone.rs", "if valid_size(n)", "if n >= 0", "size"),
+    ("filexfer", "standalone.rs", "alloc_args(fd, 0, b, n), true", "alloc_args(fd, 0, b, n), false", "all"),
     ("fsstat", "standalone.rs", "unsafe { out.write(ZERO) };\n    ret(raw(138", "ret(raw(138", "native"),
     ("ipc", "standalone.rs", "ret(raw(67, p as usize", "ret(raw(68, p as usize", "all"),
     ("linux", "linux.rs", "let check = checks::mmap_validate(n, off);", "let check = checks::mmap_validate(n, 0);", "linux::mappings"),
@@ -119,6 +134,7 @@ ROWS = [
      "word_attributes"),
     ("posix", "posix.rs", "(old_fd, old, new_fd, new);", "(new_fd, old, old_fd, new);", "all"),
     ("posixmq", "standalone.rs", "mq_timedsend(fd, msg, len, prio, core::ptr::null())", "mq_timedsend(fd, msg, len, 0, core::ptr::null())", "all"),
+    ("process", "standalone.rs", "ret(raw(\n        61,", "ret(point(\n        61,", "all"),
     ("quad", "basic.rs", "rest == half && odd,", "rest == half && !odd,", "rint"),
     ("quad", "basic.rs", "current(x, 0)", "current(x, INEXACT)", "nearbyint"),
     ("quad", "basic.rs", "integral(x, INEXACT, |_, _, _| x.sign())", "integral(x, INEXACT, |_, _, _| !x.sign())", "floor"),
@@ -159,7 +175,7 @@ ROWS = [
 def whole(unit):
     """Exported functions of a unit that a harness checks for all arguments."""
     path = ROOT / f"verification/bounded/{unit}.rs"
-    rows = re.findall(r"^    (?:call|point|plain) (\w+)\(", path.read_text(), re.M) if path.exists() else []
+    rows = re.findall(r"^    (?:call|point|plain|status|status_point|error) (\w+)\(", path.read_text(), re.M) if path.exists() else []
     return {*rows, *WHOLE.get(unit, "").split()}
 
 

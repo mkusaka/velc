@@ -6,3 +6,7 @@ mod fsmeta;
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]
 mod arch;
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/fsmeta.rs"]
+mod bounded;

@@ -200,3 +200,7 @@ pub unsafe extern "C" fn capget(header: *mut c_void, data: *mut c_void) -> i32 {
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]
 mod arch;
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/identity.rs"]
+mod bounded;

@@ -209,3 +209,7 @@ pub unsafe extern "C" fn vmsplice(fd: i32, iov: *const IoVec, n: usize, flags: u
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]
 mod arch;
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/filexfer.rs"]
+mod bounded;

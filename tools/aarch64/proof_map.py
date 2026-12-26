@@ -146,7 +146,7 @@ def main():
                 category = "proven" if table[own][0] else "partial" if helpers else "unproven"
             if category != "proven":
                 names = {name, *places}
-                category = "checked" if names & bounded.whole(unit) else "compared" if names & everywhere else category
+                category = "checked" if names & bounded.whole(pathlib.Path(source).parts[1].removeprefix("velc-")) else "compared" if names & everywhere else category
             count[category] += 1
             rows.append((unit, name, category, " ".join(sorted(helpers - {own})), " ".join(sorted(trusted))))
     with args.out.open("w") as f:

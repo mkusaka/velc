@@ -196,3 +196,7 @@ pub unsafe extern "C" fn remap_file_pages(
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]
 mod arch;
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/memadvice.rs"]
+mod bounded;

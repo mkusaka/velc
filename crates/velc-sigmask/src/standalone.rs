@@ -467,3 +467,7 @@ pub extern "C" fn killpg(pgrp: i32, sig: i32) -> i32 {
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]
 mod arch;
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/sigmask.rs"]
+mod bounded;

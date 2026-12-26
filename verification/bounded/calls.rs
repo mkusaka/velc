@@ -4,7 +4,8 @@
 //!
 //! A row is `KIND NAME(ARGUMENTS) => SYSCALL [REGISTERS];`. KIND is `call`,
 //! `point` for a cancellation point, or `plain` if the call cannot fail and its
-//! answer is the result.
+//! answer is the result. For `status`, `status_point` and `error` the kernel answers zero or an
+//! error, which is the result of an `error` row itself.
 #![allow(dead_code)]
 
 /// What a C prototype turns into a register: integers keep their sign.
@@ -57,6 +58,9 @@ pub unsafe fn kernel(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize,
 pub unsafe extern "C" fn errno() -> *mut i32 {
     &raw mut ERRNO
 }
+pub fn errno_pointer() -> *mut i32 {
+    &raw mut ERRNO
+}
 /// The gate of `velc-cancel`, for a thread that nobody cancels.
 macro_rules! point {
     ($syscall:path) => {
@@ -78,13 +82,20 @@ pub fn failed(answer: usize) -> bool {
 pub fn one_call(kind: &str, number: usize, registers: &[usize], before: i32) -> usize {
     unsafe {
         assert!(COUNT == 1 && CALLS[0][0] == number);
-        assert!(POINTS == if kind.len() == 5 && kind.as_bytes()[1] == b'o' { 1 } else { 0 });
+        assert!(POINTS == if kind.as_bytes()[1] == b'o' || kind.len() == 12 { 1 } else { 0 });
         let mut at = 0;
         while at < registers.len() {
             assert!(CALLS[0][at + 1] == registers[at]);
             at += 1;
         }
         let answer = ANSWERS[0];
+        if kind.as_bytes()[1] == b'r' || kind.as_bytes()[1] == b't' {
+            kani::assume(answer == 0 || failed(answer));
+        }
+        if kind.as_bytes()[1] == b'r' {
+            assert!(ERRNO == before);
+            return answer.wrapping_neg();
+        }
         if kind.as_bytes()[1] != b'l' && failed(answer) {
             assert!(ERRNO as usize == answer.wrapping_neg());
             usize::MAX
