@@ -1208,7 +1208,7 @@
     ],
     "property": "Native main-image/TLS/PHDR bounds, bounded $ORIGIN edge publication, single-chain or multi-root constructor choice, first-supply binding, and a validated permutation in which every provider dependency precedes its consumer.",
     "trust": "ELF mapping, actual callback effects and publication are external. The dynamic subset additionally describes the provider and optional kernel VDSO.",
-    "remaining": "Prove full callback/relocation/lifetime semantics and general graphs. Up to eight startup DSOs. Provider symbol overlap is refused except for the exact conventional _init/_fini definitions whose addresses match each image\u2019s checked nonzero DT_INIT/DT_FINI tag and whose provider definition is weak/default. This does not permit ambiguous imports. The executable may have multiple direct roots sharing descendants but each DSO may itself need at most one non-libc dependency. A private transaction buffer is allocated before callbacks; allocation and raw mapping effects are trusted. Each DSO may use private local-dynamic TLS or unique strong/default general-dynamic TLS bindings to an admitted startup DSO; initialization/copying of each descriptor and ELF/TCB effects themselves remain trusted. No public DSO TLS preemption, arbitrary branches or general symbol-version support."
+    "remaining": "Prove full callback/relocation/lifetime semantics and general graphs. Up to eight startup DSOs. Provider symbol overlap is refused except for the exact conventional _init/_fini definitions whose addresses match each image’s checked nonzero DT_INIT/DT_FINI tag and whose provider definition is weak/default. This does not permit ambiguous imports. The executable may have multiple direct roots sharing descendants but each DSO may itself need at most one non-libc dependency. A private transaction buffer is allocated before callbacks; allocation and raw mapping effects are trusted. Each DSO may use private local-dynamic TLS or unique strong/default general-dynamic TLS bindings to an admitted startup DSO; initialization/copying of each descriptor and ELF/TCB effects themselves remain trusted. No public DSO TLS preemption, arbitrary branches or general symbol-version support."
   },
   {
     "symbols": [
@@ -1752,7 +1752,7 @@
       "sort::up_heap_band",
       "sort::bottom_up"
     ],
-    "property": "Sorted rank sequence and bijective input-position permutation under a consistent order; heap, insertion, monotone and budgeted ordered-prefix repair paths plus word-swap range coverage. Actual allocation-free downward largest-child selection and upward repair maintain the heap outside the moving hole, restore every heap edge, and preserve the element permutation and untouched suffix. The actual Floyd extraction additionally proves twice reached depth and no more than 126 callbacks per extraction on x86-64. The actual heap builder separately proves at most 2(n\u22121) callbacks by a geometric descendant-credit argument, including its final unsuccessful comparison. The actual total compare trace now proves at most 131(n\u22121) callback calls when n>0, zero for n=0 or zero-width records, and at most n(n\u22121)/2 for n<=12. It composes every prepass (including a failed repair), the linear builder, and the Floyd extraction ceiling; callback duration is not bounded.",
+    "property": "Sorted rank sequence and bijective input-position permutation under a consistent order; heap, insertion, monotone and budgeted ordered-prefix repair paths plus word-swap range coverage. Actual allocation-free downward largest-child selection and upward repair maintain the heap outside the moving hole, restore every heap edge, and preserve the element permutation and untouched suffix. The actual Floyd extraction additionally proves twice reached depth and no more than 126 callbacks per extraction on x86-64. The actual heap builder separately proves at most 2(n−1) callbacks by a geometric descendant-credit argument, including its final unsuccessful comparison. The actual total compare trace now proves at most 131(n−1) callback calls when n>0, zero for n=0 or zero-width records, and at most n(n−1)/2 for n<=12. It composes every prepass (including a failed repair), the linear builder, and the Floyd extraction ceiling; callback duration is not bounded.",
     "trust": "Comparator rank consistency, callback behavior, references to disjoint physical elements, physical word transfers and C record representation.",
     "remaining": "The real swap windows and callback pointers now carry their proven record offsets and provenance, and distinct records are disjoint for nonwrapping caller storage. Physical swaps, caller memory and rank association still remain trusted."
   },
@@ -3877,13 +3877,22 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "sem::take",
+      "sem::post",
       "sem::publish",
+      "sem::sem_getvalue",
+      "sem::sem_init",
+      "sem::sem_post",
+      "sem::sem_timedwait",
+      "sem::sem_trywait",
+      "sem::sem_wait",
+      "sem::take",
+      "sem::try_take",
+      "sem::wait_for_token",
       "sem::wait_op"
     ],
-    "property": "Semaphore counter, overflow, native futex operation choice",
-    "trust": "Opaque allocated objects, atomic interleavings and kernel effects",
-    "remaining": "Prove lifetime and semaphore linearizability under an executable concurrency refinement."
+    "property": "Every change of a semaphore is a step of the model in verification/liveness/sem.rs. Tokens are neither made nor lost, a result of 0 stands for a token taken or added, and no debt of a wakeup is dropped.",
+    "trust": "One ghost state for all callers of a live object, sequentially consistent atomics, the futex and cancellation contracts of docs/assumptions.md.",
+    "remaining": "Progress is proved of the model under fairness, not of the code: that its loops end is not proved."
   },
   {
     "symbols": [
@@ -4628,10 +4637,12 @@
     "symbols": [
       "regfree"
     ],
-    "classification": "unverified",
-    "anchors": [],
-    "property": "Selected executable limits, cursor, rank and output slice decisions, not complete regex semantics.",
-    "trust": "Live regex objects and C buffers, allocator and compiler, call stack resources.",
+    "classification": "checked-logic",
+    "anchors": [
+      "regex::block::give_back"
+    ],
+    "property": "Selected executable limits, cursor, rank and output slice decisions, not complete regex semantics. The arrays of the engine use only memory that they own and free it once.",
+    "trust": "Live regex objects and C buffers, allocator and compiler, call stack resources. The promises of realloc and free, and two conversions of an array to a slice.",
     "remaining": "Full parser/capture proof, Unicode/collation and unbounded production equivalence."
   },
   {
@@ -10178,7 +10189,7 @@
     ],
     "property": "Only nonnegative group arguments are converted to their negation, including zero, and negative inputs are rejected before native kill.",
     "trust": "Existing kill syscall ABI, kernel ownership and errno effects.",
-    "remaining": "Only sig=0 and the disposable fixture\u2019s private group were tested; no signal delivery or other-target behavior claim."
+    "remaining": "Only sig=0 and the disposable fixture’s private group were tested; no signal delivery or other-target behavior claim."
   },
   {
     "symbols": [
@@ -12092,6 +12103,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "regex::block::give_back",
+      "regex::block::grow",
       "regex::bounds::accum",
       "regex::bounds::char_advance",
       "regex::bounds::gap",
@@ -12100,8 +12113,8 @@
       "regex::bounds::wins",
       "regex::capture::window"
     ],
-    "property": "Checked steps that this entry uses, directly or through others; each contract is stated at its definition.",
-    "trust": "Pointers, memory, system calls, locks and the composition of the steps.",
+    "property": "Checked steps that this entry uses, directly or through others; each contract is stated at its definition. The arrays of the engine use only memory that they own and free it once.",
+    "trust": "Pointers, memory, system calls, locks and the composition of the steps. The promises of realloc and free, and two conversions of an array to a slice.",
     "remaining": "A contract for the whole function."
   },
   {
@@ -12110,6 +12123,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "regex::block::give_back",
+      "regex::block::grow",
       "regex::bounds::char_advance",
       "regex::bounds::grown",
       "regex::bounds::regex_range",
@@ -12123,8 +12138,8 @@
       "regex::capture::slot",
       "regex::capture::window"
     ],
-    "property": "Checked steps that this entry uses, directly or through others; each contract is stated at its definition.",
-    "trust": "Pointers, memory, system calls, locks and the composition of the steps.",
+    "property": "Checked steps that this entry uses, directly or through others; each contract is stated at its definition. The arrays of the engine use only memory that they own and free it once.",
+    "trust": "Pointers, memory, system calls, locks and the composition of the steps. The promises of realloc and free, and two conversions of an array to a slice.",
     "remaining": "A contract for the whole function."
   },
   {
