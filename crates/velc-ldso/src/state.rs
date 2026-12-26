@@ -1,6 +1,7 @@
 //! Process-wide loader state. It is written before the program starts, and
 //! afterwards only while the loader lock is held exclusively.
 use super::object::{Descriptor, Dso};
+use super::shelf::Shelf;
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 
@@ -19,7 +20,7 @@ pub(crate) struct State {
     pub tls_align: usize,
     /// Modules in the static block; larger ids are created on demand.
     pub tls_startup: usize,
-    pub main_queue: *mut *mut Dso,
+    pub main_queue: Shelf<*mut Dso>,
     pub entry: usize,
     pub runtime: bool,
     pub listing: bool,
@@ -42,7 +43,7 @@ pub(crate) static mut STATE: State = State {
     tls_used: 16,
     tls_align: 16,
     tls_startup: 0,
-    main_queue: ptr::null_mut(),
+    main_queue: Shelf::none(),
     entry: 0,
     runtime: false,
     listing: false,

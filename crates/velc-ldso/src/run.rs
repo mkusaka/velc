@@ -3,25 +3,27 @@
 //! The AArch64 ABI of musl has no legacy DT_INIT and DT_FINI functions: only
 //! the arrays are called.
 use super::object::*;
+use super::records::Words;
+use super::shelf::Shelf;
 use super::state::*;
 use core::ffi::{c_int, c_void};
 use core::ptr;
 
 #[repr(C, align(8))]
-pub(crate) struct Words<const N: usize>([c_int; N]);
+pub(crate) struct Lock<const N: usize>([c_int; N]);
 /// `pthread_rwlock_t`, `pthread_mutex_t` and `pthread_cond_t`, all zero.
-static mut LOCK: Words<14> = Words([0; 14]);
-static mut CALLS: Words<10> = Words([0; 10]);
-static mut DONE: Words<12> = Words([0; 12]);
+static mut LOCK: Lock<14> = Lock([0; 14]);
+static mut CALLS: Lock<10> = Lock([0; 10]);
+static mut DONE: Lock<12> = Lock([0; 12]);
 
 unsafe extern "C" {
-    fn pthread_rwlock_wrlock(l: *mut Words<14>) -> c_int;
-    fn pthread_rwlock_rdlock(l: *mut Words<14>) -> c_int;
-    fn pthread_rwlock_unlock(l: *mut Words<14>) -> c_int;
-    fn pthread_mutex_lock(m: *mut Words<10>) -> c_int;
-    fn pthread_mutex_unlock(m: *mut Words<10>) -> c_int;
-    fn pthread_cond_wait(c: *mut Words<12>, m: *mut Words<10>) -> c_int;
-    fn pthread_cond_broadcast(c: *mut Words<12>) -> c_int;
+    fn pthread_rwlock_wrlock(l: *mut Lock<14>) -> c_int;
+    fn pthread_rwlock_rdlock(l: *mut Lock<14>) -> c_int;
+    fn pthread_rwlock_unlock(l: *mut Lock<14>) -> c_int;
+    fn pthread_mutex_lock(m: *mut Lock<10>) -> c_int;
+    fn pthread_mutex_unlock(m: *mut Lock<10>) -> c_int;
+    fn pthread_cond_wait(c: *mut Lock<12>, m: *mut Lock<10>) -> c_int;
+    fn pthread_cond_broadcast(c: *mut Lock<12>) -> c_int;
     fn pthread_self() -> *mut c_void;
 }
 
@@ -51,66 +53,66 @@ pub(crate) unsafe fn constructed(p: *mut Dso) -> bool {
 }
 
 /// Order the constructors that loading `p` requires: dependencies first,
-/// ignoring the edges that close a cycle. Null when nothing must run.
-pub(crate) unsafe fn queue(p: *mut Dso) -> Result<*mut *mut Dso, Stop> {
+/// ignoring the edges that close a cycle. No array when nothing must run.
+pub(crate) unsafe fn queue(p: *mut Dso) -> Result<Shelf<*mut Dso>, Stop> {
     static mut BUILTIN: [*mut Dso; 4] = [ptr::null_mut(); 4];
     unsafe {
         if STATE.listing {
-            return Ok(ptr::null_mut());
+            return Ok(Shelf::none());
         }
         for q in Chain(STATE.head) {
             (*q).mark = false;
         }
-        // Every object can be queued once, and a terminator follows them.
         let count = Chain(STATE.head).count() + 1;
         // A program without dependencies of its own cannot fail here.
-        let queue: *mut *mut Dso = if p == STATE.head && count <= 4 {
-            (&raw mut BUILTIN).cast()
+        let mut queue = if p == STATE.head && count <= 4 {
+            Shelf::over((&raw mut BUILTIN).cast(), 4)
         } else {
-            zeroed(count)
+            Shelf::fresh(count)
         };
-        if queue.is_null() {
+        if !queue.made() {
             stop!(c"Error allocating constructor queue: %m\n");
             return Ok(queue);
         }
         // The end of the buffer is a stack of objects still being visited.
         // Each object is on the stack or in the queue at most once.
-        let (mut done, mut top) = (0, count - 1);
-        queue.add(top).write(p);
+        let mut top = count - 1;
+        queue.set(top, p);
         (*p).next_dep = 0;
         (*p).mark = true;
-        while top < count {
-            let mut q = queue.add(top).read();
+        while top < count
+            && let Some(mut q) = queue.read(top)
+        {
             top += 1;
-            while (*q).next_dep < (*q).direct {
-                let dep = (*q).deps.add((*q).next_dep).read();
+            while let Some(dep) = (*q).deps.item((*q).next_dep) {
                 if (*dep).mark {
                     (*q).next_dep += 1;
                 } else {
                     top -= 1;
-                    queue.add(top).write(q);
+                    queue.set(top, q);
                     q = dep;
                     (*q).next_dep = 0;
                     (*q).mark = true;
                 }
             }
-            queue.add(done).write(q);
-            done += 1;
+            queue.push(q);
         }
-        queue.add(done).write(ptr::null_mut());
-        for i in 0..done {
-            (*queue.add(i).read()).mark = false;
+        let mut i = 0;
+        while let Some(q) = queue.item(i) {
+            (*q).mark = false;
+            i += 1;
         }
-        for i in 0..done {
-            let q = queue.add(i).read();
+        let mut i = 0;
+        while let Some(q) = queue.item(i) {
             if (*q).visitor == usize::MAX {
                 report!(
                     c"State of %s is inconsistent due to multithreaded fork\n",
                     (*q).name
                 );
-                release(queue);
+                release(queue.take());
                 return Err(Stop);
             }
+            i += 1;
         }
         Ok(queue)
     }
@@ -125,13 +127,13 @@ unsafe fn call(address: usize) {
     }
 }
 
-pub(crate) unsafe fn constructors(mut queue: *mut *mut Dso) {
+pub(crate) unsafe fn constructors(queue: &Shelf<*mut Dso>) {
     unsafe {
         let me = pthread_self().expose_provenance();
         calls();
-        while !(*queue).is_null() {
-            let p = *queue;
-            queue = queue.add(1);
+        let mut i = 0;
+        while let Some(p) = queue.item(i) {
+            i += 1;
             while ((*p).visitor != 0 && (*p).visitor != me) || STATE.leaving {
                 pthread_cond_wait(&raw mut DONE, &raw mut CALLS);
             }
@@ -146,9 +148,10 @@ pub(crate) unsafe fn constructors(mut queue: *mut *mut Dso) {
             }
             calls_done();
             if t.has(dt::INIT_ARRAY) {
-                let array = (*p).at::<usize>(t.get(dt::INIT_ARRAY));
-                for i in 0..t.get(dt::INIT_ARRAYSZ) / 8 {
-                    call(array.add(i).read());
+                let array = (*p).at(t.get(dt::INIT_ARRAY));
+                let mut functions = Words::new(array, t.get(dt::INIT_ARRAYSZ) / 8);
+                while let Some(f) = functions.next() {
+                    call(f);
                 }
             }
             calls();
@@ -163,10 +166,9 @@ pub(crate) unsafe fn constructors(mut queue: *mut *mut Dso) {
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_init_optional() {
     unsafe {
-        let queue = STATE.main_queue;
-        STATE.main_queue = ptr::null_mut();
-        if !queue.is_null() {
-            constructors(queue);
+        let queue = ptr::replace(&raw mut STATE.main_queue, Shelf::none());
+        if queue.made() {
+            constructors(&queue);
         }
     }
 }
@@ -191,9 +193,10 @@ unsafe extern "C" fn __velc_fini_optional() {
             if (*p).constructed {
                 let t = (*p).tags();
                 if t.has(dt::FINI_ARRAY) {
-                    let array = (*p).at::<usize>(t.get(dt::FINI_ARRAY));
-                    for i in (0..t.get(dt::FINI_ARRAYSZ) / 8).rev() {
-                        call(array.add(i).read());
+                    let array = (*p).at(t.get(dt::FINI_ARRAY));
+                    let mut functions = Words::new(array, t.get(dt::FINI_ARRAYSZ) / 8);
+                    while let Some(f) = functions.next_back() {
+                        call(f);
                     }
                 }
             }

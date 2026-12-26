@@ -1,14 +1,17 @@
 //! Relocation of objects against the global scope.
 use super::lookup::{Definition, Query, legacy64};
 use super::object::*;
+use super::records::{Entry, Relocations};
+use super::relr::{RELATIVE, packed};
+use super::shelf::Shelf;
 use super::state::*;
+use super::tables::symbol;
 use core::ffi::c_int;
 use core::ptr;
 
 const COPY: u32 = 1024;
 const GLOB_DAT: u32 = 1025;
 const JUMP_SLOT: u32 = 1026;
-const RELATIVE: u32 = 1027;
 const DTPMOD: u32 = 1028;
 const DTPREL: u32 = 1029;
 const TPREL: u32 = 1030;
@@ -31,14 +34,6 @@ fn address(f: unsafe extern "C" fn()) -> usize {
     f as *const () as usize
 }
 
-#[derive(Clone, Copy)]
-struct Entry {
-    offset: usize,
-    info: usize,
-    /// None when the addend is stored at the target, as in REL tables.
-    addend: Option<usize>,
-}
-
 unsafe fn apply(dso: *mut Dso, entry: Entry) -> Result<(), Stop> {
     unsafe {
         let d = &mut *dso;
@@ -55,19 +50,20 @@ unsafe fn apply(dso: *mut Dso, entry: Entry) -> Result<(), Stop> {
             None if kind == TLSDESC => place.add(1).read_unaligned(),
             None => place.read_unaligned(),
         };
-        let (mut def, mut name, mut sym) = (
+        let (mut def, mut name, mut size) = (
             Definition {
                 sym: ptr::null(),
                 dso,
             },
             c"(local)".as_ptr(),
-            ptr::null::<Sym>(),
+            None,
         );
         if index != 0 {
-            sym = d.syms.add(index);
-            name = d.string((*sym).name as usize);
-            if (*sym).bind() == STB_LOCAL {
-                def.sym = sym;
+            let (at, sym, text) = symbol(&d.tables, index);
+            name = text;
+            size = Some(sym.size);
+            if sym.bind() == STB_LOCAL {
+                def.sym = at;
             } else {
                 let scope = if kind == COPY {
                     (*STATE.head).syms_next
@@ -78,12 +74,10 @@ unsafe fn apply(dso: *mut Dso, entry: Entry) -> Result<(), Stop> {
                 if !def.found() {
                     def = legacy64(name, libc());
                 }
-                if !def.found() && ((*sym).shndx != 0 || (*sym).bind() != STB_WEAK) {
-                    if !d.lazy.is_null() && matches!(kind, JUMP_SLOT | GLOB_DAT) {
-                        d.lazy
-                            .add(d.lazy_count)
-                            .write([entry.offset, entry.info, addend]);
-                        d.lazy_count += 1;
+                if !def.found() && (sym.shndx != 0 || sym.bind() != STB_WEAK) {
+                    if matches!(kind, JUMP_SLOT | GLOB_DAT)
+                        && d.lazy.push([entry.offset, entry.info, addend])
+                    {
                         return Ok(());
                     }
                     stop!(c"Error relocating %s: %s: symbol not found", d.name, name);
@@ -105,9 +99,9 @@ unsafe fn apply(dso: *mut Dso, entry: Entry) -> Result<(), Stop> {
         match kind {
             ABS64 | GLOB_DAT | JUMP_SLOT => place.write_unaligned(value.wrapping_add(addend)),
             RELATIVE => place.write_unaligned(d.base.wrapping_add(addend)),
-            COPY if !sym.is_null() => {
+            COPY if let Some(size) = size => {
                 let from = ptr::with_exposed_provenance::<u8>(value);
-                ptr::copy_nonoverlapping(from, place.cast(), (*sym).size);
+                ptr::copy_nonoverlapping(from, place.cast(), size);
             }
             DTPMOD => place.write_unaligned(id),
             DTPREL => place.write_unaligned(tls.wrapping_add(addend)),
@@ -164,60 +158,28 @@ unsafe fn apply(dso: *mut Dso, entry: Entry) -> Result<(), Stop> {
     Ok(())
 }
 
-unsafe fn table(dso: *mut Dso, vaddr: usize, bytes: usize, words: usize) -> Result<(), Stop> {
+unsafe fn table(dso: *mut Dso, vaddr: usize, bytes: usize, addends: bool) -> Result<(), Stop> {
     unsafe {
-        let mut at = (*dso).at::<usize>(vaddr).cast_const();
-        let mut left = bytes;
-        while left >= words * 8 {
-            let entry = Entry {
-                offset: at.read(),
-                info: at.add(1).read(),
-                addend: if words == 3 {
-                    Some(at.add(2).read())
-                } else {
-                    None
-                },
-            };
+        // SAFETY: the dynamic section says where the table is, and musl
+        // relies on that as well.
+        let mut entries = Relocations::new((*dso).at(vaddr), bytes, addends);
+        while let Some(entry) = entries.next() {
             apply(dso, entry)?;
-            at = at.add(words);
-            left -= words * 8;
         }
     }
     Ok(())
 }
 
-/// Packed relative relocations. The interpreter must not contain any.
-unsafe fn packed(d: &Dso, vaddr: usize, bytes: usize) {
-    let mut at = d.at::<usize>(vaddr).cast_const();
-    let mut place = ptr::null_mut::<usize>();
-    let add = |p: *mut usize| unsafe { p.write(p.read().wrapping_add(d.base)) };
-    for _ in 0..bytes / 8 {
-        let word = unsafe { at.read() };
-        if word & 1 == 0 {
-            place = d.at(word);
-            add(place);
-            place = place.wrapping_add(1);
-        } else {
-            for i in 0..63 {
-                if word >> (i + 1) & 1 != 0 {
-                    add(place.wrapping_add(i));
-                }
-            }
-            place = place.wrapping_add(63);
-        }
-        at = at.wrapping_add(1);
-    }
-}
-
 pub(crate) unsafe fn one(dso: *mut Dso) -> Result<(), Stop> {
     unsafe {
         let t = (*dso).tags();
-        let plt = if t.get(dt::PLTREL) == dt::RELA { 3 } else { 2 };
+        let plt = t.get(dt::PLTREL) == dt::RELA;
         table(dso, t.get(dt::JMPREL), t.get(dt::PLTRELSZ), plt)?;
-        table(dso, t.get(dt::REL), t.get(dt::RELSZ), 2)?;
-        table(dso, t.get(dt::RELA), t.get(dt::RELASZ), 3)?;
+        table(dso, t.get(dt::REL), t.get(dt::RELSZ), false)?;
+        table(dso, t.get(dt::RELA), t.get(dt::RELASZ), true)?;
         if dso != libc() {
-            packed(&*dso, t.get(dt::RELR), t.get(dt::RELRSZ));
+            // Packed relative relocations. The interpreter has none.
+            packed((*dso).base, (*dso).at(t.get(dt::RELR)), t.get(dt::RELRSZ));
         }
     }
     Ok(())
@@ -256,12 +218,11 @@ pub(crate) unsafe fn prepare_lazy(p: *mut Dso) -> Result<(), Stop> {
             return Ok(());
         }
         let count = t.get(dt::RELSZ) / 16 + t.get(dt::RELASZ) / 24 + t.get(dt::PLTRELSZ) / 16 + 1;
-        let store = zeroed::<[usize; 3]>(count);
-        if store.is_null() {
+        (*p).lazy = Shelf::fresh(count);
+        if !(*p).lazy.made() {
             stop!(c"Error preparing lazy relocation for %s: %m", (*p).name);
             return Ok(());
         }
-        (*p).lazy = store;
         (*p).lazy_next = STATE.lazy_head;
         STATE.lazy_head = p;
     }
@@ -274,11 +235,13 @@ pub(crate) unsafe fn retry_lazy() -> Result<(), Stop> {
         STATE.lazy_head = ptr::null_mut();
         while !p.is_null() {
             let next = (*p).lazy_next;
-            let count = (*p).lazy_count;
-            (*p).lazy_count = 0;
+            let count = (*p).lazy.len();
+            (*p).lazy.clear();
             for i in 0..count {
                 // Still unresolved entries are stored again, never past `i`.
-                let [offset, info, addend] = (*p).lazy.add(i).read();
+                let Some([offset, info, addend]) = (*p).lazy.read(i) else {
+                    break;
+                };
                 apply(
                     p,
                     Entry {
@@ -288,12 +251,11 @@ pub(crate) unsafe fn retry_lazy() -> Result<(), Stop> {
                     },
                 )?;
             }
-            if (*p).lazy_count != 0 {
+            if (*p).lazy.len() != 0 {
                 (*p).lazy_next = STATE.lazy_head;
                 STATE.lazy_head = p;
             } else {
-                release((*p).lazy);
-                (*p).lazy = ptr::null_mut();
+                release((*p).lazy.take());
                 (*p).lazy_next = ptr::null_mut();
             }
             p = next;

@@ -1,7 +1,9 @@
 //! Startup stages, from the kernel's entry to the program's.
 use super::object::*;
+use super::records::{assign, auxiliary};
+use super::shelf::Shelf;
 use super::state::*;
-use super::{api, load, reloc, run};
+use super::{api, load, reloc, relr, run};
 use core::ffi::{CStr, c_char, c_int};
 use core::ptr;
 
@@ -53,25 +55,16 @@ mod at {
 unsafe extern "C" fn __velc_ld_relative(base: usize, dynv: *const usize) {
     unsafe {
         let (mut table, mut size) = (0, 0);
-        let mut t = dynv;
-        while t.read() != 0 {
-            match t.read() {
-                dt::RELA => table = t.add(1).read(),
-                dt::RELASZ => size = t.add(1).read(),
+        let mut tags = Pairs::new(dynv);
+        while let Some((key, value)) = tags.next() {
+            match key {
+                dt::RELA => table = value,
+                dt::RELASZ => size = value,
                 _ => {}
             }
-            t = t.add(2);
         }
-        let mut r = ptr::with_exposed_provenance::<[usize; 3]>(base.wrapping_add(table));
-        while size >= 24 {
-            let [offset, info, addend] = r.read();
-            if info as u32 == 1027 {
-                ptr::with_exposed_provenance_mut::<usize>(base.wrapping_add(offset))
-                    .write_volatile(base.wrapping_add(addend));
-            }
-            r = r.add(1);
-            size -= 24;
-        }
+        let table = ptr::with_exposed_provenance(base.wrapping_add(table));
+        relr::relative(base, table, size);
     }
 }
 
@@ -81,7 +74,7 @@ unsafe extern "C" fn __velc_ld_relative(base: usize, dynv: *const usize) {
 unsafe extern "C" fn __velc_ld_symbols(stack: *mut usize, base: usize, dynv: *mut usize) {
     unsafe {
         let d = &mut *libc();
-        let e = &*ptr::with_exposed_provenance::<Ehdr>(base);
+        let e = ptr::with_exposed_provenance::<Ehdr>(base).read();
         d.base = base;
         d.dynv = dynv;
         d.name = c"libc.so".as_ptr();
@@ -100,16 +93,6 @@ unsafe extern "C" fn __velc_ld_symbols(stack: *mut usize, base: usize, dynv: *mu
     }
 }
 
-unsafe fn auxiliary(stack: *mut usize) -> *const usize {
-    unsafe {
-        let mut p = stack.add(stack.read() + 2);
-        while p.read() != 0 {
-            p = p.add(1);
-        }
-        p.add(1)
-    }
-}
-
 #[repr(C)]
 struct Jump {
     entry: usize,
@@ -124,7 +107,7 @@ unsafe extern "C" fn __velc_ld_run(stack: *mut usize) -> Jump {
         let argv = stack.add(1).cast::<*mut c_char>();
         __velc_ld_begin(argv, argv.add(stack.read() + 1), auxv);
         load::kernel_mapped(libc());
-        let aux = Tags::<34>::read(auxv);
+        let aux = Tags::<34>::read(Pairs::new(auxv));
         STATE.secure = !(at::UID..=at::EGID).all(|k| aux.has(k))
             || aux.get(at::UID) != aux.get(at::EUID)
             || aux.get(at::GID) != aux.get(at::EGID)
@@ -151,7 +134,7 @@ unsafe extern "C" fn __velc_ld_run(stack: *mut usize) -> Jump {
         STATE.tail = app;
         STATE.syms_tail = app;
         static mut NONE: [*mut Dso; 1] = [ptr::null_mut()];
-        LIBC.deps = (&raw mut NONE).cast();
+        LIBC.deps = Shelf::over((&raw mut NONE).cast(), 1);
         // The interpreter's own first binding never counts as relocated.
         LIBC.relocated = false;
         if !preload.is_null() {
@@ -162,16 +145,13 @@ unsafe extern "C" fn __velc_ld_run(stack: *mut usize) -> Jump {
             api::add_symbols(p);
         }
         if aux.get(at::SYSINFO_EHDR) != 0 {
-            kernel_object(aux.get(at::SYSINFO_EHDR), (&raw mut NONE).cast());
+            kernel_object(
+                aux.get(at::SYSINFO_EHDR),
+                Shelf::over((&raw mut NONE).cast(), 1),
+            );
         }
-        let mut t = (*app).dynv;
-        while t.read() != 0 {
-            if t.read() == dt::DEBUG {
-                t.add(1).write((&raw mut DEBUG).expose_provenance());
-            }
-            t = t.add(2);
-        }
-        STATE.main_queue = run::queue(app).unwrap_or(ptr::null_mut());
+        assign((*app).dynv, dt::DEBUG, (&raw mut DEBUG).expose_provenance());
+        STATE.main_queue = run::queue(app).unwrap_or(Shelf::none());
         // The program comes last: its copy relocations read data that the
         // relocations of the libraries initialize.
         let _ = reloc::all((*app).next);
@@ -350,11 +330,11 @@ unsafe fn command(
 }
 
 /// The vDSO is listed and can be searched by handle, but never globally.
-unsafe fn kernel_object(base: usize, no_deps: *mut *mut Dso) {
+unsafe fn kernel_object(base: usize, no_deps: Shelf<*mut Dso>) {
     unsafe {
         let d = &raw mut VDSO;
         let d = &mut *d;
-        let e = &*ptr::with_exposed_provenance::<Ehdr>(base);
+        let e = ptr::with_exposed_provenance::<Ehdr>(base).read();
         d.phdr = ptr::with_exposed_provenance(base.wrapping_add(e.phoff));
         d.phnum = e.phnum as usize;
         d.phentsize = e.phentsize as usize;
@@ -386,8 +366,8 @@ unsafe fn static_tls(program: *const c_char) {
         if count == 0 {
             return;
         }
-        let table = zeroed::<Module>(count);
-        if !table.is_null() {
+        let mut table = Shelf::<Module>::fresh(count);
+        if table.made() {
             for p in Chain(STATE.head).filter(|p| (**p).tls_id != 0) {
                 let t = (*p).tls;
                 let module = Module {
@@ -396,9 +376,9 @@ unsafe fn static_tls(program: *const c_char) {
                     memory: t.size,
                     offset: t.offset,
                 };
-                table.add((*p).tls_id - 1).write(module);
+                table.set((*p).tls_id - 1, module);
             }
-            if __velc_ld_static(table, count, STATE.tls_used, STATE.tls_align) {
+            if __velc_ld_static(table.take(), count, STATE.tls_used, STATE.tls_align) {
                 return;
             }
         }

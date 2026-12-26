@@ -46,6 +46,8 @@ RLIMITS = {
 # safety and their contracts are proved; verification/liveness has models of
 # when some of them end.
 ENDLESS = {
+    # A signal can interrupt every read.
+    "crates/velc-ldso/src/mapping.rs": "contents",
     "crates/velc-lock/src/lib.rs": "queue",
     "crates/velc-sem/src/standalone.rs": "try_take post wait_for_token",
     "crates/velc-stdio/src/stream_lock.rs": "contend",
@@ -58,6 +60,7 @@ ENDLESS = {
 }
 # Types whose content only trusted bodies know: ghost ones, and a C function.
 OPAQUE_TYPES = {"crates/velc-lock/src/word.rs": "pub tracked struct Permission",
+                "crates/velc-ldso/src/mapping.rs": "pub tracked struct Space",
                 "crates/velc-lock/src/futex.rs": "pub tracked struct Queue",
                 "crates/velc-thread_sync_extra/src/standalone.rs": "pub struct Init",
                 "crates/velc-stdio/src/buffer.rs": "pub struct Reader"}

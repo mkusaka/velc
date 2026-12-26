@@ -4,9 +4,16 @@
 mod api;
 mod load;
 mod lookup;
+mod mapping;
+mod memory;
 mod object;
+mod paths;
 mod plan;
+mod records;
 mod reloc;
+mod relr;
 mod run;
+mod shelf;
 mod start;
 mod state;
+mod tables;

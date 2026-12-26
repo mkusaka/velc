@@ -3,7 +3,9 @@ use super::lookup::Query;
 use super::object::*;
 use super::plan::within;
 use super::run;
+use super::shelf::Shelf;
 use super::state::*;
+use super::tables::{image, nearest};
 use super::{load, reloc};
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
@@ -51,21 +53,14 @@ unsafe fn revert_symbols(tail: *mut Dso) {
 
 /// Dependencies in the order that a handle searches them.
 unsafe fn each_dependency(p: *mut Dso) -> impl Iterator<Item = *mut Dso> {
-    let mut at = unsafe { (*p).all };
-    core::iter::from_fn(move || {
-        if at.is_null() || unsafe { (*at).is_null() } {
-            return None;
-        }
-        let dep = unsafe { *at };
-        at = unsafe { at.add(1) };
-        Some(dep)
-    })
+    // SAFETY: the object is recorded.
+    (0..).map_while(move |i| unsafe { (*p).all.item(i) })
 }
 
 unsafe fn open(
     file: *const c_char,
     mode: c_int,
-    queue: &mut *mut *mut Dso,
+    queue: &mut Shelf<*mut Dso>,
 ) -> Result<*mut Dso, Stop> {
     unsafe {
         let syms_tail = STATE.syms_tail;
@@ -86,7 +81,7 @@ unsafe fn open(
         if !(*p).relocated && mode & LAZY != 0 {
             reloc::prepare_lazy(p)?;
             for dep in each_dependency(p) {
-                if !(*dep).relocated && (*dep).lazy.is_null() {
+                if !(*dep).relocated && !(*dep).lazy.made() {
                     reloc::prepare_lazy(dep)?;
                 }
             }
@@ -121,9 +116,9 @@ unsafe fn discard(after: *mut Dso) {
                 if (*p).rpath != (*p).rpath_orig {
                     release((*p).rpath.cast_mut());
                 }
-                release((*p).deps);
-                release((*p).all);
-                release((*p).lazy);
+                release((*p).deps.take());
+                release((*p).all.take());
+                release((*p).lazy.take());
                 load::unmap(&*p);
                 release(p);
             } else {
@@ -147,7 +142,7 @@ unsafe extern "C" fn dlopen(file: *const c_char, mode: c_int) -> *mut Dso {
         run::exclusive();
         __velc_ld_hold();
         announce(1);
-        let mut queue = ptr::null_mut();
+        let mut queue = Shelf::none();
         let mut opened = ptr::null_mut();
         if STATE.leaving {
             report!(c"Cannot dlopen while program is exiting.");
@@ -160,8 +155,7 @@ unsafe extern "C" fn dlopen(file: *const c_char, mode: c_int) -> *mut Dso {
                 Err(Stop) => {
                     revert_symbols(syms_tail);
                     discard(tail);
-                    release(queue);
-                    queue = ptr::null_mut();
+                    release(queue.take());
                     __velc_ld_abandon(STATE.tls_count);
                     STATE.tls_count = tls;
                     STATE.lazy_head = lazy;
@@ -174,9 +168,9 @@ unsafe extern "C" fn dlopen(file: *const c_char, mode: c_int) -> *mut Dso {
         }
         __velc_ld_resume();
         run::unlock();
-        if !queue.is_null() {
-            run::constructors(queue);
-            release(queue);
+        if queue.made() {
+            run::constructors(&queue);
+            release(queue.take());
         }
         pthread_setcancelstate(cancel, ptr::null_mut());
         opened
@@ -261,32 +255,19 @@ unsafe extern "C" fn dladdr(at: usize, out: *mut Address) -> c_int {
             return 0;
         }
         let d = &*p;
-        let (mut best, mut start) = (ptr::null::<Sym>(), 0);
-        for i in 0..d.symbol_count() {
-            let s = d.syms.add(i);
-            if (*s).value == 0 || !(*s).visible() {
-                continue;
-            }
-            let here = d.base.wrapping_add((*s).value);
-            if here > at || here <= start {
-                continue;
-            }
-            (best, start) = (s, here);
-            if here == at {
-                break;
-            }
-        }
-        // A symbol without a size extends to the next one.
-        let found = !best.is_null() && at - start <= (*best).size.wrapping_sub(1);
+        // SAFETY: the tables of a recorded object.
+        let found = nearest(&d.tables, d.base, at, image(&d.tables))
+            // A symbol without a size extends to the next one.
+            .filter(|(s, start)| at - start <= s.size.wrapping_sub(1));
+        let (name, start) = match found {
+            Some((s, start)) => (d.tables.string(s.name as usize), start),
+            None => (ptr::null(), 0),
+        };
         out.write(Address {
             file: d.name,
             base: d.map,
-            name: if found {
-                d.string((*best).name as usize)
-            } else {
-                ptr::null()
-            },
-            start: if found { start } else { 0 },
+            name,
+            start,
         });
         1
     }

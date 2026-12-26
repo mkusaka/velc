@@ -1,6 +1,6 @@
 //! Symbol search in one object, the global scope or a dependency list.
-use super::object::{Dso, STT_TLS, Sym};
-use super::plan;
+use super::object::{Dso, Sym};
+use super::tables::{Wanted, image, string, without64};
 use core::ffi::c_char;
 use core::ptr;
 
@@ -23,126 +23,38 @@ impl Definition {
     }
 }
 
+/// Compare two C strings.
 pub(crate) unsafe fn same(a: *const c_char, b: *const c_char) -> bool {
-    let mut i = 0;
-    loop {
-        let (x, y) = unsafe { (a.add(i).read(), b.add(i).read()) };
-        if x != y {
-            return false;
-        }
-        if x == 0 {
-            return true;
-        }
-        i += 1;
-    }
-}
-
-unsafe fn fold(name: *const c_char, start: u32, step: fn(u32, u8) -> u32) -> u32 {
-    let mut h = start;
-    let mut p = name.cast::<u8>();
-    loop {
-        match unsafe { p.read() } {
-            0 => return h,
-            c => h = step(h, c),
-        }
-        p = unsafe { p.add(1) };
-    }
-}
-
-unsafe fn eligible(d: &Dso, i: u32, name: *const c_char) -> bool {
-    unsafe {
-        (d.versym.is_null() || d.versym.add(i as usize).read() >= 0)
-            && same(name, d.string((*d.syms.add(i as usize)).name as usize))
-    }
-}
-
-unsafe fn by_sysv(d: &Dso, h: u32, name: *const c_char) -> *const Sym {
-    unsafe {
-        if d.hash.is_null() {
-            return ptr::null();
-        }
-        let n = d.hash.read();
-        let mut i = d
-            .hash
-            .add(2 + h.checked_rem(n).unwrap_or(0) as usize)
-            .read();
-        while i != 0 {
-            if eligible(d, i, name) {
-                return d.syms.add(i as usize);
-            }
-            i = d.hash.add(2 + n as usize + i as usize).read();
-        }
-        ptr::null()
-    }
-}
-
-unsafe fn by_gnu(d: &Dso, h: u32, name: *const c_char) -> *const Sym {
-    unsafe {
-        let g = d.ghash;
-        let (n, first, words, shift) =
-            (g.read(), g.add(1).read(), g.add(2).read(), g.add(3).read());
-        let bloom = g.add(4).cast::<u64>();
-        let word = bloom
-            .add(((h / 64) & words.wrapping_sub(1)) as usize)
-            .read();
-        if word >> (h & 63) & word >> (h.wrapping_shr(shift) & 63) & 1 == 0 {
-            return ptr::null();
-        }
-        let buckets = g.add(4 + words as usize * 2);
-        let mut i = buckets.add(h.checked_rem(n).unwrap_or(0) as usize).read();
-        if i == 0 {
-            return ptr::null();
-        }
-        let chains = buckets.add(n as usize);
-        loop {
-            let other = chains.add(i.wrapping_sub(first) as usize).read();
-            if (h | 1) == (other | 1) && eligible(d, i, name) {
-                return d.syms.add(i as usize);
-            }
-            if other & 1 != 0 {
-                return ptr::null();
-            }
-            i = i.wrapping_add(1);
-        }
-    }
+    // SAFETY: the caller has two strings.
+    let ((n, left), (m, right)) = unsafe { (string(a), string(b)) };
+    super::memory::same(a, 0, n, left, b, 0, m, right)
 }
 
 pub(crate) struct Query {
-    name: *const c_char,
-    gnu: u32,
-    sysv: u32,
+    wanted: Wanted,
     defined: bool,
 }
 impl Query {
     /// `defined` rejects undefined entries that carry a canonical address.
     pub(crate) unsafe fn new(name: *const c_char, defined: bool) -> Query {
-        unsafe {
-            Query {
-                name,
-                gnu: fold(name, 5381, plan::gnu_step),
-                sysv: fold(name, 0, plan::sysv_step),
-                defined,
-            }
+        // SAFETY: the caller has a string, which outlives the query.
+        let (n, text) = unsafe { string(name) };
+        Query {
+            wanted: Wanted::new(name, n, text),
+            defined,
         }
     }
     pub(crate) unsafe fn one(&self, dso: *mut Dso) -> Definition {
-        unsafe {
-            let d = &*dso;
-            let sym = if d.ghash.is_null() {
-                by_sysv(d, self.sysv, self.name)
-            } else {
-                by_gnu(d, self.gnu, self.name)
-            };
-            if sym.is_null() {
-                return Definition::NONE;
-            }
-            let s = &*sym;
-            let tls = s.kind() == STT_TLS;
-            if s.shndx == 0 && (self.defined || tls) || s.value == 0 && !tls || !s.visible() {
-                return Definition::NONE;
-            }
-            Definition { sym, dso }
+        // SAFETY: the object is recorded, and the name is still there.
+        let (tables, image, (n, text)) = unsafe {
+            let tables = &(*dso).tables;
+            (tables, image(tables), string(self.wanted.name))
+        };
+        let sym = self.wanted.find(tables, self.defined, n, text, image);
+        if sym.is_null() {
+            return Definition::NONE;
         }
+        Definition { sym, dso }
     }
     /// Search the global scope from `dso` on.
     pub(crate) unsafe fn global(&self, mut dso: *mut Dso) -> Definition {
@@ -159,20 +71,21 @@ impl Query {
     pub(crate) unsafe fn tree(&self, dso: *mut Dso) -> Definition {
         unsafe {
             let first = self.one(dso);
-            let mut deps = if (*dso).all.is_null() {
-                (*dso).deps
-            } else {
-                (*dso).all
-            };
-            if first.found() || deps.is_null() {
+            if first.found() {
                 return first;
             }
-            while !(*deps).is_null() {
-                let found = self.one(*deps);
+            let deps = if (*dso).all.made() {
+                &(*dso).all
+            } else {
+                &(*dso).deps
+            };
+            let mut i = 0;
+            while let Some(dep) = deps.item(i) {
+                let found = self.one(dep);
                 if found.found() {
                     return found;
                 }
-                deps = deps.add(1);
+                i += 1;
             }
             Definition::NONE
         }
@@ -197,32 +110,11 @@ pub(crate) unsafe fn legacy64(name: *const c_char, libc: *mut Dso) -> Definition
         if same(name, c"readdir64_r".as_ptr()) {
             return Query::new(c"readdir_r".as_ptr(), true).global(libc);
         }
-        let mut n = 0;
-        while n < 18 && name.add(n).read() != 0 {
-            n += 1;
+        let (n, text) = string(name);
+        match without64(NAMES, name, n, text) {
+            // The entry ends with a zero byte, so it is a string.
+            Some(at) => Query::new(NAMES.as_ptr().add(at), true).global(libc),
+            None => Definition::NONE,
         }
-        if n < 2 || name.add(n).read() != 0 {
-            return Definition::NONE;
-        }
-        let stem = n - 2;
-        if name.add(stem).read() != b'6' || name.add(stem + 1).read() != b'4' {
-            return Definition::NONE;
-        }
-        let mut entry = NAMES.as_ptr();
-        while entry.read() != 0 {
-            let mut i = 0;
-            while i < stem && entry.add(i).read() == name.add(i).read() {
-                i += 1;
-            }
-            // A mismatch leaves the terminator check to the plain skip below.
-            if i == stem && entry.add(i).read() == 0 {
-                return Query::new(entry.cast(), true).global(libc);
-            }
-            while entry.read() != 0 {
-                entry = entry.add(1);
-            }
-            entry = entry.add(1);
-        }
-        Definition::NONE
     }
 }

@@ -1,0 +1,431 @@
+//! Records that a file, the kernel or the static linker laid out one after the
+//! other: tag and value pairs, program headers, relocations, function arrays.
+//!
+//! Each kind is a cursor. Its invariant holds the right to read what is left,
+//! so its safe functions ask for nothing and never leave the records. What the
+//! records are said to be is the condition of the one function that makes the
+//! cursor.
+use super::memory::{Row, cell, get, put};
+use core::ptr;
+use vstd::prelude::*;
+
+verus! {
+
+#[derive(Clone, Copy)]
+#[repr(C)]
+pub struct Phdr {
+    pub kind: u32,
+    pub flags: u32,
+    pub offset: usize,
+    pub vaddr: usize,
+    pub paddr: usize,
+    pub filesz: usize,
+    pub memsz: usize,
+    pub align: usize,
+}
+
+pub const HEADER: usize = 56;
+
+/// Tag and value pairs before a tag of zero: a dynamic section, or the
+/// auxiliary vector of the kernel.
+#[allow(dead_code)] // The ghost fields.
+pub struct Pairs {
+    at: *const usize,
+    i: usize,
+    n: Ghost<int>,
+    row: Tracked<&'static Row<usize>>,
+}
+
+impl Pairs {
+    #[verifier::type_invariant]
+    spec fn valid(self) -> bool {
+        &&& self.row@.holds(self.at, 2 * self.n@ + 1) && self.n@ <= usize::MAX / 16
+        &&& 0 <= self.i <= self.n@
+        &&& self.row@.at(2 * self.n@) == 0
+    }
+
+    /// How many pairs are left at most.
+    pub closed spec fn left(self) -> nat {
+        (self.n@ - self.i) as nat
+    }
+
+    /// # Safety
+    /// A tag of zero ends the vector, and all before it is there. Nobody
+    /// changes it while the cursor is used.
+    #[inline(always)]
+    pub unsafe fn new(at: *const usize) -> Self {
+        let (n, row) = unsafe { vector(at) };
+        Self { at, i: 0, n, row }
+    }
+
+    #[inline(always)]
+    pub fn next(&mut self) -> (r: Option<(usize, usize)>)
+        ensures r is Some ==> final(self).left() < old(self).left(),
+    {
+        proof { use_type_invariant(&*self); }
+        let ghost cells = 2 * self.n@ + 1;
+        let key = get(self.at, 2 * self.i, Ghost(cells), Tracked(self.row.borrow()));
+        if key == 0 { return None; }
+        let value = get(self.at, 2 * self.i + 1, Ghost(cells), Tracked(self.row.borrow()));
+        self.i += 1;
+        Some((key, value))
+    }
+}
+
+/// The value of the first pair with this tag.
+pub fn search(mut pairs: Pairs, key: usize) -> Option<usize> {
+    while let Some((k, value)) = pairs.next()
+        decreases pairs.left(),
+    {
+        if k == key { return Some(value); }
+    }
+    None
+}
+
+/// How many pairs have this tag.
+pub fn count(mut pairs: Pairs, key: usize) -> usize {
+    let mut n: usize = 0;
+    proof { use_type_invariant(&pairs); }
+    while let Some((k, _)) = pairs.next()
+        invariant_except_break n + pairs.left() <= usize::MAX / 16,
+        ensures n <= usize::MAX / 16,
+        decreases pairs.left(),
+    {
+        if k == key { n += 1; }
+    }
+    n
+}
+
+/// Give every pair with this tag another value.
+///
+/// # Safety
+/// As for `Pairs::new`, and nobody else uses the vector during the call.
+pub unsafe fn assign(at: *mut usize, key: usize, value: usize) {
+    let (Ghost(n), Tracked(row)) = unsafe { vector_mut(at) };
+    let ghost cells = 2 * n + 1;
+    let mut i: usize = 0;
+    loop
+        invariant
+            row.holds(at as *const usize, cells), cells == 2 * n + 1, 0 <= i <= n <= usize::MAX / 16,
+            row.at(2 * n) == 0,
+        decreases n - i,
+    {
+        let k = get(at as *const usize, 2 * i, Ghost(cells), Tracked(&*row));
+        if k == 0 { return; }
+        if k == key { put(at as *const usize, 2 * i + 1, value, Ghost(cells), Tracked(&mut *row)); }
+        i += 1;
+    }
+}
+
+/// The auxiliary vector on the stack of a new process: behind the count of the
+/// arguments, the arguments, a null, the environment and another null.
+///
+/// # Safety
+/// This is the stack as the kernel made it.
+pub unsafe fn auxiliary(stack: *const usize) -> *const usize {
+    let (Ghost(n), Tracked(row)) = unsafe { process(stack) };
+    let mut i = get(stack, 0, Ghost(n), Tracked(row)) + 2;
+    while get(stack, i, Ghost(n), Tracked(row)) != 0
+        invariant row.holds(stack, n), i < n - 1, row.at(n - 2) == 0,
+        decreases n - i,
+    {
+        i += 1;
+    }
+    cell(stack, i + 1, Ghost(n), Tracked(row))
+}
+
+/// The last value of each tag below `N`.
+pub struct Tags<const N: usize> {
+    present: u64,
+    values: [usize; N],
+}
+
+impl<const N: usize> Tags<N> {
+    pub fn read(mut pairs: Pairs) -> Self {
+        let mut present: u64 = 0;
+        let mut values = [0usize; N];
+        while let Some((key, value)) = pairs.next()
+            decreases pairs.left(),
+        {
+            if key < N {
+                values[key] = value;
+                let bit = key as u64 & 63;
+                assert(bit < 64) by (bit_vector) requires bit == key as u64 & 63;
+                present |= 1u64 << bit;
+            }
+        }
+        Tags { present, values }
+    }
+
+    #[inline(always)]
+    pub fn get(&self, key: usize) -> usize {
+        if key < N { self.values[key] } else { 0 }
+    }
+
+    #[inline(always)]
+    pub fn has(&self, key: usize) -> bool {
+        let bit = key as u64 & 63;
+        assert(bit < 64) by (bit_vector) requires bit == key as u64 & 63;
+        key < N && (self.present >> bit) & 1 != 0
+    }
+}
+
+/// Words of memory, taken from the front or from the back.
+#[allow(dead_code)] // The ghost fields.
+pub struct Words {
+    at: *const usize,
+    i: usize,
+    n: usize,
+    all: Ghost<int>,
+    row: Tracked<&'static Row<usize>>,
+}
+
+impl Words {
+    #[verifier::type_invariant]
+    spec fn valid(self) -> bool {
+        self.row@.holds(self.at, self.all@) && self.i <= self.n <= self.all@
+    }
+
+    pub closed spec fn left(self) -> nat {
+        (self.n - self.i) as nat
+    }
+
+    /// # Safety
+    /// These `n` words are there, and nobody changes them while the cursor is
+    /// used.
+    #[inline(always)]
+    pub unsafe fn new(at: *const usize, n: usize) -> (r: Self)
+        ensures r.left() == n,
+    {
+        let row = unsafe { words(at, n) };
+        Self { at, i: 0, n, all: Ghost(n as int), row }
+    }
+
+    #[inline(always)]
+    pub fn next(&mut self) -> (r: Option<usize>)
+        ensures
+            r is Some <==> old(self).left() > 0,
+            r is Some ==> final(self).left() == old(self).left() - 1,
+            r is None ==> *final(self) == *old(self),
+    {
+        proof { use_type_invariant(&*self); }
+        if self.i >= self.n { return None; }
+        let word = get(self.at, self.i, Ghost(self.all@), Tracked(self.row.borrow()));
+        self.i += 1;
+        Some(word)
+    }
+
+    #[inline(always)]
+    pub fn next_back(&mut self) -> (r: Option<usize>)
+        ensures r is Some ==> final(self).left() < old(self).left(),
+    {
+        proof { use_type_invariant(&*self); }
+        if self.i >= self.n { return None; }
+        let word = get(self.at, self.n - 1, Ghost(self.all@), Tracked(self.row.borrow()));
+        self.n -= 1;
+        Some(word)
+    }
+}
+
+/// One relocation of a table.
+#[derive(Clone, Copy)]
+pub struct Entry {
+    pub offset: usize,
+    pub info: usize,
+    /// None when the addend is stored at the target, as in REL tables.
+    pub addend: Option<usize>,
+}
+
+/// A REL table, or a RELA table, whose entries have an addend.
+pub struct Relocations {
+    words: Words,
+    addends: bool,
+}
+
+impl Relocations {
+    pub closed spec fn left(self) -> nat {
+        self.words.left()
+    }
+
+    /// # Safety
+    /// The table of `bytes` bytes is there, and none of its relocations
+    /// changes it.
+    #[inline(always)]
+    pub unsafe fn new(at: *const usize, bytes: usize, addends: bool) -> Self {
+        Self { words: unsafe { Words::new(at, bytes / 8) }, addends }
+    }
+
+    /// The next whole entry.
+    #[inline(always)]
+    pub fn next(&mut self) -> (r: Option<Entry>)
+        ensures r is Some ==> final(self).left() < old(self).left(),
+    {
+        let offset = self.words.next()?;
+        let info = self.words.next()?;
+        if !self.addends { return Some(Entry { offset, info, addend: None }); }
+        let addend = self.words.next()?;
+        Some(Entry { offset, info, addend: Some(addend) })
+    }
+}
+
+/// Program headers, `step` bytes from one to the next.
+#[allow(dead_code)] // The ghost fields.
+pub struct Headers<'a> {
+    at: *const u8,
+    next: usize,
+    left: usize,
+    step: usize,
+    n: Ghost<int>,
+    row: Tracked<&'a Row<u8>>,
+}
+
+/// Whether `count` headers from byte `from` on are in `n` bytes.
+pub open spec fn headers_fit(from: int, count: int, step: int, n: int) -> bool {
+    count > 0 ==> from + (count - 1) * step + HEADER <= n
+}
+
+impl<'a> Headers<'a> {
+    #[verifier::type_invariant]
+    spec fn valid(self) -> bool {
+        &&& self.row@.holds(self.at, self.n@)
+        &&& headers_fit(self.next as int, self.left as int, self.step as int, self.n@)
+    }
+
+    pub closed spec fn rest(self) -> nat {
+        self.left as nat
+    }
+
+    /// The headers in bytes that were read from a file, if all of them are
+    /// there. Nothing is taken for granted about the bytes or the numbers.
+    pub fn of_file(bytes: &'a [u8], from: usize, count: usize, step: usize) -> (r: Option<Self>)
+        ensures r is Some <==> headers_fit(from as int, count as int, step as int, bytes@.len() as int),
+    {
+        let (at, row) = whole(bytes);
+
+        if count > 0 {
+            let before = (count - 1).checked_mul(step)?;
+            let last = before.checked_add(from)?;
+            if last > bytes.len() || bytes.len() - last < HEADER { return None; }
+        }
+        Some(Self { at, next: from, left: count, step, n: Ghost(bytes@.len() as int), row })
+    }
+
+    /// The headers of an object in memory.
+    ///
+    /// # Safety
+    /// They are there, and nobody changes them while the cursor is used.
+    #[inline(always)]
+    pub unsafe fn of_image(at: *const Phdr, count: usize, step: usize) -> Self {
+        let (n, row) = unsafe { headers(at as *const u8, count, step) };
+        Self { at: at as *const u8, next: 0, left: count, step, n, row }
+    }
+
+    #[inline(always)]
+    pub fn next(&mut self) -> (r: Option<Phdr>)
+        ensures r is Some ==> final(self).rest() < old(self).rest(),
+    {
+        proof { use_type_invariant(&*self); }
+        if self.left == 0 { return None; }
+        proof {
+            let (left, step) = (self.left as int, self.step as int);
+            assert((left - 1) * step == step + (left - 2) * step) by (nonlinear_arith);
+            assert(0 <= (left - 1) * step) by (nonlinear_arith) requires left >= 1, step >= 0;
+            assert(left >= 2 ==> 0 <= (left - 2) * step) by (nonlinear_arith) requires step >= 0;
+        }
+        let header = unsafe { header(self.at, self.next, Ghost(self.n@), Tracked(self.row.borrow())) };
+        self.left -= 1;
+        if self.left > 0 { self.next += self.step; }
+        Some(header)
+    }
+}
+
+/// # Safety
+/// As for `Pairs::new`.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn vector(at: *const usize) -> (r: (Ghost<int>, Tracked<&'static Row<usize>>))
+    ensures
+        0 <= r.0@ <= usize::MAX / 16, r.1@.holds(at, 2 * r.0@ + 1), r.1@.at(2 * r.0@) == 0,
+{
+    let _ = at;
+    (Ghost::assume_new(), Tracked::assume_new())
+}
+
+/// # Safety
+/// As for `assign`.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn vector_mut<'a>(at: *mut usize) -> (r: (Ghost<int>, Tracked<&'a mut Row<usize>>))
+    ensures
+        0 <= r.0@ <= usize::MAX / 16, r.1@.holds(at as *const usize, 2 * r.0@ + 1), r.1@.at(2 * r.0@) == 0,
+{
+    let _ = at;
+    (Ghost::assume_new(), Tracked::assume_new())
+}
+
+/// The stack up to the first word of the auxiliary vector.
+///
+/// # Safety
+/// As for `auxiliary`.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn process(at: *const usize) -> (r: (Ghost<int>, Tracked<&'static Row<usize>>))
+    ensures r.1@.holds(at, r.0@), r.1@.at(0) + 2 < r.0@ - 1, r.0@ <= usize::MAX, r.1@.at(r.0@ - 2) == 0,
+{
+    let _ = at;
+    (Ghost::assume_new(), Tracked::assume_new())
+}
+
+/// # Safety
+/// As for `Words::new`.
+#[verifier::external_body]
+#[inline(always)]
+pub unsafe fn words(at: *const usize, n: usize) -> (r: Tracked<&'static Row<usize>>)
+    ensures r@.holds(at, n as int),
+{
+    let _ = (at, n);
+    Tracked::assume_new()
+}
+
+/// # Safety
+/// As for `Headers::of_image`.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn headers<'a>(at: *const u8, count: usize, step: usize) -> (r: (Ghost<int>, Tracked<&'a Row<u8>>))
+    ensures r.1@.holds(at, r.0@), headers_fit(0, count as int, step as int, r.0@),
+{
+    let _ = (at, count, step);
+    (Ghost::assume_new(), Tracked::assume_new())
+}
+
+/// The bytes of a slice, which nobody can change while it is borrowed.
+#[verifier::external_body]
+#[inline(always)]
+fn whole(bytes: &[u8]) -> (r: (*const u8, Tracked<&Row<u8>>))
+    ensures r.1@.holds(r.0, bytes@.len() as int),
+{
+    (bytes.as_ptr(), Tracked::assume_new())
+}
+
+/// Eight integers, which any bytes are, at any alignment.
+///
+/// # Safety
+/// The precondition: the bytes may be read.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn header(at: *const u8, i: usize, Ghost(n): Ghost<int>, Tracked(row): Tracked<&Row<u8>>) -> Phdr
+    requires row.holds(at, n), i + HEADER <= n,
+{
+    // SAFETY: the precondition.
+    unsafe { ptr::read_unaligned(at.add(i).cast()) }
+}
+
+}
+const _: () = assert!(size_of::<Phdr>() == HEADER);
+
+impl Iterator for Headers<'_> {
+    type Item = Phdr;
+    fn next(&mut self) -> Option<Phdr> {
+        Headers::next(self)
+    }
+}

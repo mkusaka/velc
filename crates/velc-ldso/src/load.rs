@@ -1,36 +1,28 @@
 //! Finding, mapping and recording objects and their dependencies.
 use super::lookup::{Query, same};
+use super::mapping::{self, HEAD, Mapped, Start, Survey};
 use super::object::*;
+use super::paths;
 use super::plan;
+use super::records;
+use super::shelf::Shelf;
 use super::state::*;
-use core::ffi::{CStr, c_char, c_int, c_void};
-use core::ptr;
+use core::ffi::{CStr, c_char, c_int};
+use core::{ptr, slice};
 
 const NAME_MAX: usize = 255;
 const PATH_MAX: usize = 4096;
 const CLOEXEC: c_int = 0o2000000;
 const ENOENT: c_int = 2;
-const EINTR: c_int = 4;
-const ENOEXEC: c_int = 8;
 const EACCES: c_int = 13;
-const EBUSY: c_int = 16;
 const ENOTDIR: c_int = 20;
 const EINVAL: c_int = 22;
 const ENAMETOOLONG: c_int = 36;
-const ENOSYS: c_int = 38;
-const FAILED: usize = usize::MAX;
-const PRIVATE: c_int = 2;
-const FIXED: c_int = 0x10;
-const ANONYMOUS: c_int = 0x20;
 
 unsafe extern "C" {
     fn __velc_open_plain(path: *const c_char, flags: c_int, mode: u32) -> c_int;
     fn __velc_close_plain(fd: c_int) -> c_int;
-    fn __velc_read_plain(fd: c_int, buf: *mut c_void, len: usize) -> isize;
-    fn pread(fd: c_int, buf: *mut c_void, len: usize, offset: i64) -> isize;
-    fn mmap(at: usize, len: usize, prot: c_int, flags: c_int, fd: c_int, offset: i64) -> usize;
     fn munmap(at: usize, len: usize) -> c_int;
-    fn mprotect(at: usize, len: usize, prot: c_int) -> c_int;
     fn fstat(fd: c_int, out: *mut Stat) -> c_int;
     fn readlink(path: *const c_char, out: *mut c_char, len: usize) -> isize;
     fn snprintf(out: *mut c_char, len: usize, format: *const c_char, ...) -> c_int;
@@ -61,16 +53,16 @@ unsafe fn after_slash(s: *const c_char) -> *const c_char {
 }
 
 /// A stack size request in PT_GNU_STACK raises the default for new threads.
-unsafe fn stack_request(p: &Phdr) {
+unsafe fn stack_request(size: usize) {
     const LIMIT: usize = 8 << 20;
-    if unsafe { STATE.runtime } {
+    if size == 0 || unsafe { STATE.runtime } {
         return;
     }
     let mut attr = Attr([0; 7]);
     unsafe {
         pthread_getattr_default_np(&raw mut attr);
-        if p.memsz > attr.0[0] {
-            attr.0[0] = p.memsz.min(LIMIT);
+        if size > attr.0[0] {
+            attr.0[0] = size.min(LIMIT);
             pthread_setattr_default_np(&raw const attr);
         }
     }
@@ -80,21 +72,14 @@ unsafe fn stack_request(p: &Phdr) {
 pub(crate) unsafe fn kernel_mapped(d: *mut Dso) {
     unsafe {
         let d = &mut *d;
-        let (mut low, mut high) = (usize::MAX, 0);
-        for p in d.headers() {
-            match p.kind {
-                PT_DYNAMIC => d.dynv = d.at(p.vaddr),
-                PT_GNU_RELRO => d.note_relro(p, STATE.page),
-                PT_GNU_STACK => stack_request(p),
-                PT_LOAD => {
-                    low = low.min(p.vaddr);
-                    high = high.max(p.vaddr.wrapping_add(p.memsz));
-                }
-                _ => {}
-            }
+        let s = mapping::survey(d.headers(), STATE.page);
+        if s.dynamic != 0 {
+            d.dynv = d.at(s.dynamic);
         }
-        let low = plan::floor(low, STATE.page);
-        let high = plan::ceil(high, STATE.page).unwrap_or(low);
+        d.relro = s.relro;
+        stack_request(s.stack);
+        let low = plan::floor(s.low, STATE.page);
+        let high = plan::ceil(s.high, STATE.page).unwrap_or(low);
         d.map = d.base.wrapping_add(low);
         d.map_len = high.wrapping_sub(low);
         d.kernel_mapped = true;
@@ -107,174 +92,62 @@ pub(crate) unsafe fn unmap(d: &Dso) {
     }
 }
 
-fn protection(p: &Phdr) -> c_int {
-    // PF_X, PF_W, PF_R to PROT_READ, PROT_WRITE, PROT_EXEC.
-    ((p.flags >> 2 & 1) | (p.flags & 2) | (p.flags & 1) << 2) as c_int
-}
-
 /// Map the file into fresh address space. On failure errno tells why, and
 /// nothing stays mapped. Returns the entry point's run-time address.
 pub(crate) unsafe fn map(fd: c_int, d: &mut Dso) -> Option<usize> {
+    let mut survey = Survey::NONE;
+    let mut separate = ptr::null_mut();
     unsafe {
-        let mut separate = ptr::null_mut::<u8>();
-        let done = map_with(fd, d, &mut separate);
-        let saved = errno();
+        let done = map_with(fd, &mut survey, &mut separate);
         release(separate);
-        if done.is_none() {
-            unmap(d);
-            d.map = 0;
+        stack_request(survey.stack);
+        let (start, mapped) = match done {
+            Ok(done) => done,
+            Err(code) => {
+                set_errno(code);
+                return None;
+            }
+        };
+        d.map = mapped.at;
+        d.map_len = mapped.len;
+        d.base = mapped.base;
+        d.relro = survey.relro;
+        if mapped.phdr != 0 {
+            d.phdr = ptr::with_exposed_provenance(mapped.phdr);
+            d.phnum = start.header.phnum as usize;
+            d.phentsize = start.header.phentsize as usize;
         }
-        set_errno(saved);
-        done
+        d.dynv = ptr::with_exposed_provenance_mut(mapped.dynv);
+        d.tls.files = survey.tls_files;
+        d.tls.size = survey.tls_size;
+        d.tls.align = survey.tls_align;
+        if d.tls.size != 0 {
+            d.tls.image = d.base.wrapping_add(survey.tls);
+        }
+        Some(d.base.wrapping_add(start.header.entry))
     }
 }
-unsafe fn map_with(fd: c_int, d: &mut Dso, separate: &mut *mut u8) -> Option<usize> {
-    const HEAD: usize = 960;
-    let mut buf = [0u64; HEAD / 8];
-    let page = unsafe { STATE.page };
-    let refuse = || {
-        set_errno(ENOEXEC);
-        None
-    };
-    unsafe {
-        let bytes = buf.as_mut_ptr().cast::<u8>();
-        let got = __velc_read_plain(fd, bytes.cast(), HEAD);
-        if got < 0 {
-            return None;
-        }
-        let e = &*bytes.cast::<Ehdr>();
-        if (got as usize) < size_of::<Ehdr>() || (e.kind != 3 && e.kind != 2) {
-            return refuse();
-        }
-        let (kind, entry, phoff, phnum) = (e.kind, e.entry, e.phoff, e.phnum as usize);
-        let step = e.phentsize as usize;
-        let size = step * phnum;
-        let table = if size > HEAD - size_of::<Ehdr>()
-            || phoff.checked_add(size).is_none_or(|end| end > got as usize)
-        {
+unsafe fn map_with(
+    fd: c_int,
+    survey: &mut Survey,
+    separate: &mut *mut u8,
+) -> Result<(Start, Mapped), c_int> {
+    let mut buf = [0; HEAD];
+    let start = mapping::start(fd, &mut buf)?;
+    let size = start.table_size();
+    let mut table = None;
+    if size > HEAD - size_of::<Ehdr>() {
+        unsafe {
             *separate = zeroed(size);
             if separate.is_null() {
-                return None;
+                return Err(errno());
             }
-            let n = pread(fd, separate.cast(), size, phoff as i64);
-            if n < 0 {
-                return None;
-            }
-            if n as usize != size {
-                return refuse();
-            }
-            separate.cast_const()
-        } else {
-            bytes.add(phoff).cast_const()
-        };
-        let headers = || Headers {
-            at: table,
-            left: phnum,
-            step,
-        };
-        let (mut low, mut high, mut first) = (usize::MAX, 0, None);
-        let (mut dynamic, mut tls) = (0, 0);
-        for p in headers() {
-            match p.kind {
-                PT_DYNAMIC => dynamic = p.vaddr,
-                PT_TLS => {
-                    tls = p.vaddr;
-                    d.tls.align = p.align;
-                    d.tls.files = p.filesz;
-                    d.tls.size = p.memsz;
-                }
-                PT_GNU_RELRO => d.note_relro(p, page),
-                PT_GNU_STACK => stack_request(p),
-                PT_LOAD => {
-                    if p.vaddr < low {
-                        low = p.vaddr;
-                        first = Some(p);
-                    }
-                    high = high.max(p.vaddr.wrapping_add(p.memsz));
-                }
-                _ => {}
-            }
+            // SAFETY: it has this size, and only this function uses it.
+            table = Some(slice::from_raw_parts_mut(*separate, size));
         }
-        let Some(first) = first else { return refuse() };
-        if dynamic == 0 {
-            return refuse();
-        }
-        let low = plan::floor(low, page);
-        let Some(high) = plan::ceil(high, page) else {
-            return refuse();
-        };
-        // Reserve the whole range with the first segment's file mapping. The
-        // part past the end of the file is replaced or never touched.
-        let offset = plan::floor(first.offset, page);
-        let len = high.wrapping_sub(low).wrapping_add(offset);
-        let at = mmap(low, len, protection(first), PRIVATE, fd, offset as i64);
-        if at == FAILED {
-            return None;
-        }
-        d.map = at;
-        d.map_len = len;
-        if kind != 3 && low != 0 && at != low {
-            set_errno(EBUSY);
-            return None;
-        }
-        d.base = at.wrapping_sub(low);
-        d.phdr = ptr::null();
-        d.phnum = 0;
-        for p in headers().filter(|p| p.kind == PT_LOAD) {
-            if d.phdr.is_null() && phoff >= p.offset && phoff + size <= p.offset + p.filesz {
-                d.phdr = d.at(p.vaddr + (phoff - p.offset));
-                d.phnum = phnum;
-                d.phentsize = step;
-            }
-            let start = plan::floor(p.vaddr, page);
-            let Some(stop) = plan::ceil(p.vaddr.wrapping_add(p.memsz), page) else {
-                return refuse();
-            };
-            let prot = protection(p);
-            // The lowest segment is already mapped.
-            if start != low
-                && stop > start
-                && mmap(
-                    d.base.wrapping_add(start),
-                    stop - start,
-                    prot,
-                    PRIVATE | FIXED,
-                    fd,
-                    plan::floor(p.offset, page) as i64,
-                ) == FAILED
-            {
-                return None;
-            }
-            if p.memsz > p.filesz && p.flags & 2 != 0 {
-                let data = p.vaddr + p.filesz;
-                let whole = plan::ceil(data, page).unwrap_or(data);
-                ptr::write_bytes(d.at::<u8>(data), 0, whole - data);
-                if whole < stop
-                    && mmap(
-                        d.base.wrapping_add(whole),
-                        stop - whole,
-                        prot,
-                        PRIVATE | FIXED | ANONYMOUS,
-                        -1,
-                        0,
-                    ) == FAILED
-                {
-                    return None;
-                }
-            }
-        }
-        d.dynv = d.at(dynamic);
-        if search(d.dynv, dt::TEXTREL).is_some()
-            && mprotect(d.map, d.map_len, 7) != 0
-            && errno() != ENOSYS
-        {
-            return None;
-        }
-        if d.tls.size != 0 {
-            d.tls.image = d.base.wrapping_add(tls);
-        }
-        Some(d.base.wrapping_add(entry))
     }
+    let mapped = mapping::map(fd, &start, &mut buf, table, unsafe { STATE.page }, survey)?;
+    Ok((start, mapped))
 }
 
 /// Outcome of a search along one path list.
@@ -338,25 +211,9 @@ unsafe fn fix_rpath(d: &mut Dso, buf: &mut [u8; 2 * NAME_MAX + 2]) -> bool {
     }
     unsafe {
         let raw = text(d.rpath_orig);
-        let token = |rest: &[u8]| {
-            if rest.starts_with(b"$ORIGIN") {
-                7
-            } else if rest.starts_with(b"${ORIGIN}") {
-                9
-            } else {
-                0
-            }
+        let Some(tokens) = paths::tokens(raw) else {
+            return true;
         };
-        let (mut tokens, mut i) = (0usize, 0);
-        while let Some(&c) = raw.get(i) {
-            if c == b'$' {
-                if token(raw.get(i..).unwrap_or(&[])) == 0 {
-                    return true;
-                }
-                tokens += 1;
-            }
-            i += 1;
-        }
         if tokens == 0 {
             d.rpath = d.rpath_orig;
             return true;
@@ -385,30 +242,23 @@ unsafe fn fix_rpath(d: &mut Dso, buf: &mut [u8; 2 * NAME_MAX + 2]) -> bool {
             text(d.name)
         };
         // A program started through the interpreter may have a bare name.
-        let origin = match origin.iter().rposition(|&c| c == b'/') {
+        let origin = match paths::last_slash(origin) {
             Some(at) => origin.get(..at).unwrap_or(&[]),
             None => b".",
         };
         if STATE.secure && origin.first() != Some(&b'/') {
             return true;
         }
-        let out = zeroed::<u8>(raw.len() + tokens * origin.len() + 1);
-        if out.is_null() {
+        // The strings are in memory, so only their product can be too large.
+        let size = tokens.saturating_mul(origin.len());
+        let mut out = Shelf::<u8>::fresh(size.saturating_add(raw.len() + 1));
+        let done = paths::expand(raw, origin, &mut out);
+        let out = out.take();
+        if !done {
+            release(out);
             return false;
         }
-        let (mut i, mut o) = (0, 0);
-        while let Some(&c) = raw.get(i) {
-            if c == b'$' {
-                ptr::copy_nonoverlapping(origin.as_ptr(), out.add(o), origin.len());
-                o += origin.len();
-                i += token(raw.get(i..).unwrap_or(&[]));
-            } else {
-                out.add(o).write(c);
-                o += 1;
-                i += 1;
-            }
-        }
-        d.rpath = out.cast();
+        d.rpath = out;
         true
     }
 }
@@ -450,7 +300,7 @@ unsafe fn system_path() -> *const c_char {
             };
             let store = zeroed::<c_char>(size.saturating_add(1));
             STATE.sys_path = store;
-            if store.is_null() || !fill(fd, store.cast(), size) {
+            if store.is_null() || !mapping::contents(fd, slice::from_raw_parts_mut(store, size)) {
                 release(store);
                 STATE.sys_path = EMPTY;
             }
@@ -464,19 +314,6 @@ unsafe fn system_path() -> *const c_char {
         STATE.sys_path
     }
 }
-unsafe fn fill(fd: c_int, out: *mut u8, len: usize) -> bool {
-    let mut done = 0;
-    while done < len {
-        match unsafe { __velc_read_plain(fd, out.add(done).cast(), len - done) } {
-            0 => return true,
-            n if n > 0 => done += n as usize,
-            _ if errno() == EINTR => {}
-            _ => return false,
-        }
-    }
-    true
-}
-
 /// Names that always mean this library, whatever the search path holds.
 const RESERVED: [&[u8]; 7] = [
     b"c.",
@@ -655,47 +492,33 @@ pub(crate) unsafe fn append(p: *mut Dso) {
 unsafe fn direct(p: *mut Dso) -> Result<(), Stop> {
     static mut BUILTIN: [*mut Dso; 2] = [ptr::null_mut(); 2];
     unsafe {
-        if !(*p).deps.is_null() {
+        if (*p).deps.made() {
             return Ok(());
         }
         // Preloaded objects count as dependencies of the program.
         let first = p == STATE.head;
         let mut count = if first { Chain((*p).next).count() } else { 0 };
-        let (dynv, strings) = ((*p).dynv.cast_const(), (*p).strings);
-        let needed = || {
-            let mut at = dynv;
-            core::iter::from_fn(move || {
-                loop {
-                    let (key, value) = (at.read(), at.add(1).read());
-                    if key == 0 {
-                        return None;
-                    }
-                    at = at.add(2);
-                    if key == dt::NEEDED {
-                        return Some(strings.add(value));
-                    }
-                }
-            })
-        };
-        count += needed().count();
-        let deps: *mut *mut Dso = if first && count < 2 {
-            (&raw mut BUILTIN).cast()
+        count += records::count(Pairs::new((*p).dynv), dt::NEEDED);
+        (*p).deps = if first && count < 2 {
+            Shelf::over((&raw mut BUILTIN).cast(), 2)
         } else {
-            zeroed(count + 1)
+            Shelf::fresh(count + 1)
         };
-        if deps.is_null() {
+        if !(*p).deps.made() {
             stop!(c"Error loading dependencies for %s", (*p).name);
             return Ok(());
         }
-        (*p).deps = deps;
-        let mut n = 0;
         if first {
             for q in Chain((*p).next) {
-                deps.add(n).write(q);
-                n += 1;
+                (*p).deps.push(q);
             }
         }
-        for name in needed() {
+        let mut tags = Pairs::new((*p).dynv);
+        while let Some((key, value)) = tags.next() {
+            if key != dt::NEEDED {
+                continue;
+            }
+            let name = (*p).tables.string(value);
             let dep = library(name, p);
             if dep.is_null() {
                 stop!(
@@ -705,11 +528,8 @@ unsafe fn direct(p: *mut Dso) -> Result<(), Stop> {
                 );
                 continue;
             }
-            deps.add(n).write(dep);
-            n += 1;
+            (*p).deps.push(dep);
         }
-        deps.add(n).write(ptr::null_mut());
-        (*p).direct = n;
         Ok(())
     }
 }
@@ -717,7 +537,7 @@ unsafe fn direct(p: *mut Dso) -> Result<(), Stop> {
 /// Load the dependencies of `p` and of everything loaded after it.
 pub(crate) unsafe fn dependencies(p: *mut Dso) -> Result<(), Stop> {
     unsafe {
-        if !(*p).deps.is_null() {
+        if (*p).deps.made() {
             return Ok(());
         }
         // Objects are appended while this runs, so read `next` afterwards.
@@ -736,27 +556,23 @@ pub(crate) unsafe fn breadth_first(p: *mut Dso) -> Result<(), Stop> {
         if (*p).bfs_built {
             return Ok(());
         }
-        let bound = Chain(STATE.head).count();
-        let all = zeroed::<*mut Dso>(bound + 1);
-        if all.is_null() {
+        // Every object is listed at most once.
+        let mut all = Shelf::fresh(Chain(STATE.head).count() + 1);
+        if !all.made() {
             stop!(c"Error recording dependencies for %s", (*p).name);
             return Ok(());
         }
-        let mut count = 0;
-        let take = |from: *mut Dso, count: &mut usize| {
-            for i in 0..(*from).direct {
-                let dep = (*from).deps.add(i).read();
-                if !(*dep).mark && *count < bound {
-                    (*dep).mark = true;
-                    all.add(*count).write(dep);
-                    *count += 1;
-                }
-            }
-        };
-        take(p, &mut count);
+        let mut next = Some(p);
         let mut i = 0;
-        while i < count {
-            take(all.add(i).read(), &mut count);
+        while let Some(from) = next {
+            let mut k = 0;
+            while let Some(dep) = (*from).deps.item(k) {
+                if !(*dep).mark && all.push(dep) {
+                    (*dep).mark = true;
+                }
+                k += 1;
+            }
+            next = all.item(i);
             i += 1;
         }
         for q in Chain(STATE.head) {
@@ -772,13 +588,16 @@ pub(crate) unsafe fn preload(list: *const c_char) {
     unsafe {
         let separator = |c: &u8| matches!(c, b' ' | b'\t'..=b'\r' | b':');
         for part in text(list).split(separator).filter(|part| !part.is_empty()) {
-            let copy = zeroed::<u8>(part.len() + 1);
-            if copy.is_null() {
+            let mut copy = Shelf::<u8>::fresh(part.len() + 1);
+            let done = copy.extend(part) && copy.push(0);
+            let copy = copy.take();
+            if done {
+                library(copy, ptr::null_mut());
+            }
+            release(copy);
+            if !done {
                 return;
             }
-            ptr::copy_nonoverlapping(part.as_ptr(), copy, part.len());
-            library(copy.cast(), ptr::null_mut());
-            release(copy);
         }
     }
 }
