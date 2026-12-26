@@ -36,7 +36,8 @@ int main(void)
 	describe(f);
 	printf("write %d\n", fputs("text", f));
 	rewind(f);
-	printf("read %c close %d\n", fgetc(f), fclose(f));
+	int c = fgetc(f);
+	printf("read %c close %d\n", c, fclose(f));
 
 	umask(0777);
 	f = tmpfile();
