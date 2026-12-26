@@ -1,134 +1,194 @@
-key	function digest	class	external input	verus	confidence	decided by	basis
-component:regex			regular expression, subject text				both are arguments of regcomp and regexec
-component:resolver			network, files, host names				DNS answers, /etc/hosts and /etc/resolv.conf are read here
-component:netdb			file, host names				reads /etc/services; names are arguments
-component:ldso			ELF files, environment				maps shared objects and reads the environment of the process
-component:loader			ELF files, environment				maps the second image; start data come from the kernel
-component:timezone			file, environment				TZif files and the TZ variable
-component:shadow			file				/etc/shadow and files under /etc/tcb
-component:accounts			file, environment				/etc/passwd, /etc/group and /etc/shells
-component:mntent			file				lines of the stream of getmntent
-component:ifaddr			kernel messages				rtnetlink answers
-component:scan			format string, input text				the scanf family
-component:stdio			format string, file				printf formats and the contents of streams
-component:glob			pattern, directory entries				arguments of glob and names found in directories
-component:fnmatch			pattern, text				arguments of fnmatch
-component:wordexp			shell words, output of the shell				runs /bin/sh on its argument
-component:execpath			environment				the PATH variable
-component:env			environment				the environment of the process
-crates/velc-regex/src/buffer.rs:Buf::filled:unsafe-block:1ff1e418d2	6ddb371dca	A	regular expression		high	reading	i < len <= cap after reserve; the capacity step grown() is proven, the store is not; Kani checks operations on up to 9 elements
-crates/velc-regex/src/buffer.rs:Buf::reserve:unsafe-block:8124bc0d76	e7585d00ae	A+B	regular expression		high	reading	cap <= isize::MAX / size, so the size cannot wrap (proven in grown); ownership of the block is the type invariant of Buf
-crates/velc-regex/src/buffer.rs:Buf::push:unsafe-block:0df48a0293	db7b308e3e	A	regular expression		high	reading	len < cap after reserve(len + 1); Kani checks up to 9 elements
-crates/velc-regex/src/buffer.rs:Buf::extend:unsafe-block:fe139c3bd0	788eec8802	A	regular expression		high	reading	len < cap for each value after reserve(len + n); Kani checks up to 9 elements
-crates/velc-regex/src/buffer.rs:<Buf as Deref>::deref:unsafe-block:9fa92d5571	349c638b33	A+B	regular expression		high	reading	len <= cap and initialised elements are the type invariant of Buf; a permission for the block would state both
-crates/velc-regex/src/buffer.rs:<Buf as DerefMut>::deref_mut:unsafe-block:ff8c5d7079	9bd77653b5	A+B	regular expression		high	reading	as deref, and the borrow of self makes the slice unique
-crates/velc-regex/src/buffer.rs:<Buf as Drop>::drop:unsafe-block:5e0ccb02f3	61890c6a1b	B	regular expression		high	reading	the block came from realloc and Buf is not Copy; needs the invariant of Buf as a permission
-crates/velc-regex/src/capture.rs:write:unsafe-fn:e79f296c13	b72a5226b6	A+D			high	reading	as its body: the index is a requires clause, the array is the promise of the C caller
-crates/velc-regex/src/capture.rs:write:external-body:b72a5226b6	b72a5226b6	A+D			high	reading	j < n is proven at the call; that the caller's array has n elements is the contract of regexec
-crates/velc-regex/src/capture.rs:write:unsafe-block:93d42e4668	b72a5226b6	A+D			high	reading	the only store into the caller's match array; index proven at the call, array from the C caller
-crates/velc-regex/src/capture.rs:publish:unsafe-fn:c2ca8e998b	e8ffa712d6	D			high	reading	hands on the match array of the C caller; its requires clause does not state the size of the array
-crates/velc-regex/src/capture.rs:publish:unsafe-block:339e080d17	e8ffa712d6	A+D			high	reading	Verus proves i < n; that p has n elements is not in the contract of write
-crates/velc-regex/src/chars.rs:lower:unsafe-block:b58dc3db02	6fd9e1a015	B	regular expression		high	reading	the callee is velc code that accepts every value; the declaration could be a safe fn
-crates/velc-regex/src/chars.rs:upper:unsafe-block:16f8c75b67	64c325fe6e	B	regular expression		high	reading	the callee is velc code that accepts every value; the declaration could be a safe fn
-crates/velc-regex/src/chars.rs:is_lower:unsafe-block:f645198ed3	baaa90c86d	B	regular expression		high	reading	the callee is velc code that accepts every value; the declaration could be a safe fn
-crates/velc-regex/src/chars.rs:is_upper:unsafe-block:b02f40db15	bad6e9e892	B	regular expression		high	reading	the callee is velc code that accepts every value; the declaration could be a safe fn
-crates/velc-regex/src/chars.rs:is_word:unsafe-block:dc4a1ca7c7	3bbf8d9189	B	subject text		high	reading	the callee is velc code that accepts every value; the declaration could be a safe fn
-crates/velc-regex/src/chars.rs:in_class:unsafe-block:f650abc8b8	3641e0f95d	B	subject text		medium	reading	the class comes from wctype and the character may be anything; the callee is velc code
-crates/velc-regex/src/chars.rs:class_named:unsafe-block:f51385a79a	798b53e588	B	regular expression		high	reading	local array of 15 bytes of which the last stays zero
-crates/velc-regex/src/chars.rs:character:unsafe-block:9b17f74394	291a73b66c	B	regular expression, subject text		high	reading	a slice and its own length; needs a contract on velc's mbtowc
-crates/velc-regex/src/chars.rs:Subject::new:unsafe-fn:07da988821	f6001d63a7	D	subject text		high	reading	the subject of the C caller; it must be terminated and unchanged for the lifetime
-crates/velc-regex/src/chars.rs:Subject::byte:unsafe-block:051b038b40	6e9a885306	A+D	subject text		high	reading	reads one byte after the known ones, and none of those was the terminator; the string is the caller's
-crates/velc-regex/src/chars.rs:Subject::byte:unsafe-block:526c0fb65d	6e9a885306	A+D	subject text		high	reading	i < known, checked in the same function; the string is the caller's
-crates/velc-regex/src/chars.rs:Subject::read:unsafe-block:8bbfa4a9f7	5def51040b	A+D	subject text		high	reading	the bytes before known were read one by one; the string is the caller's
-crates/velc-regex/src/parallel.rs:better:unsafe-block:c2c6649b79	d0028f92f0	B	subject text		high	reading	Cell<isize> has the layout of isize; comparing the cells themselves needs no unsafe
-crates/velc-regex/src/standalone.rs:regcomp:unsafe-block:8d677db34d	a33343c6e4	D			high	reading	field of the regex_t of the C caller
-crates/velc-regex/src/standalone.rs:regcomp:unsafe-block:f19554017c	a33343c6e4	D	regular expression		high	reading	the pattern string of the C caller
-crates/velc-regex/src/standalone.rs:regcomp:unsafe-block:90f2520924	a33343c6e4	D			high	reading	field of the regex_t of the C caller
-crates/velc-regex/src/standalone.rs:regcomp:unsafe-block:fd2f9d65a2	a33343c6e4	B	none		high	reading	constant size; the allocator is velc code and null is checked
-crates/velc-regex/src/standalone.rs:regcomp:unsafe-block:91756d9991	a33343c6e4	B+D	none		high	reading	the first store is into the fresh block, which is not null; the second is into the caller's regex_t
-crates/velc-regex/src/standalone.rs:regexec:unsafe-block:0ea575ed93	804ae8fb49	D			high	reading	the caller promises a regex_t that regcomp filled and nobody changed
-crates/velc-regex/src/standalone.rs:regexec:unsafe-block:faa7f9770e	804ae8fb49	D	subject text		high	reading	the subject string of the C caller
-crates/velc-regex/src/standalone.rs:regexec:unsafe-block:b1ed5ef0da	804ae8fb49	B	none		high	reading	the callee is velc code that accepts every value; the declaration could be a safe fn
-crates/velc-regex/src/standalone.rs:regexec:unsafe-block:ecfaaabee6	804ae8fb49	D	subject text		high	reading	n and the match array come from the C caller; the spans are checked by publish
-crates/velc-regex/src/standalone.rs:regexec:unsafe-block:2482008832	804ae8fb49	A+D	subject text		high	reading	i counts spans, at most n of them (Buf::filled(n.min(..))); not stated to the verifier
-crates/velc-regex/src/standalone.rs:regfree:unsafe-block:902607662c	44a90ff2a7	B+D	none		high	reading	one object from regcomp, released once: the caller's promise; the order of the release is local
-crates/velc-regex/src/standalone.rs:regerror:unsafe-block:28908133a4	cfd6ed65d1	B	message catalog		medium	reading	translated returns the message or a permanent string of a catalog; needs a contract in velc-mb
-crates/velc-regex/src/standalone.rs:regerror:unsafe-block:d4e1b2b2e8	cfd6ed65d1	A+D			high	reading	len < n is the contract of the proven take_result_len; the buffer is the caller's
-crates/velc-resolver/src/conf.rs:Lines::open:unsafe-block:60afcc5f11	137b7950a2	B	none		high	reading	two terminated constants or CStr arguments
-crates/velc-resolver/src/conf.rs:Lines::next:unsafe-block:626a89b793	86186ad975	A+B	file		high	reading	the length passed is that of the slice (256 or 512), and fgets terminates; the open stream is the invariant of Lines
-crates/velc-resolver/src/conf.rs:Lines::skip_line:unsafe-block:508157ea93	f3e1d7e585	B	file		high	reading	the open stream is the invariant of Lines
-crates/velc-resolver/src/conf.rs:Lines::ended:unsafe-block:b0018dad02	a905b98048	B	file		high	reading	the open stream is the invariant of Lines
-crates/velc-resolver/src/conf.rs:<Lines as Drop>::drop:unsafe-block:823112ce28	bd005bd1d8	B	none		high	reading	Lines is not Copy, so the stream is closed once
-crates/velc-resolver/src/conf.rs:literal:unsafe-block:787e04b296	07f391f194	B	file, host names		high	reading	a terminated local copy and four local bytes
-crates/velc-resolver/src/conf.rs:literal:unsafe-block:f225c21400	07f391f194	B	file, host names		high	reading	a terminated local copy and sixteen local bytes
-crates/velc-resolver/src/conf.rs:literal:unsafe-block:ad944491ec	07f391f194	A+B	file, host names		high	reading	at <= text.len() < 256 because a percent sign was found in the text; the copy is terminated
-crates/velc-resolver/src/hostent.rs:reverse:unsafe-block:ce072e0260	3b4f826b27	B	none		high	reading	reverse_query writes at most 73 of 80 zeroed bytes
-crates/velc-resolver/src/hostent.rs:__velc_reverse_name:unsafe-block:0f01caaed8	12e0ff1306	A+D	host names		high	reading	4 or 16 bytes by the family, and 256 bytes of output, both of the C caller
-crates/velc-resolver/src/hostent.rs:growing:unsafe-fn:156e531bb7	37ca162c27	B+C1	none		high	reading	the slot is a static of the caller; only the rule that these C functions are not reentrant keeps threads apart
-crates/velc-resolver/src/hostent.rs:growing:unsafe-block:821917885e	37ca162c27	A+B+C1	file, network		medium	reading	size >= 127 leaves room after the 32 bytes of Hostent; the block has one owner while no other thread calls the function
-crates/velc-resolver/src/hostent.rs:gethostbyname2:unsafe-block:f99c06ac99	3ade75d582	C1+D	network, files, host names		high	reading	static result slot of a function that C calls not reentrant; the name is the caller's
-crates/velc-resolver/src/hostent.rs:gethostbyname:unsafe-block:bdba5f34a3	765cbef032	D	host names		high	reading	hands on the caller's contract
-crates/velc-resolver/src/hostent.rs:gethostbyaddr:unsafe-block:bb9a6443aa	bb4f419cf1	C1+D	network, files		high	reading	static result slot of a function that C calls not reentrant; the address is the caller's
-crates/velc-resolver/src/name.rs:valid_host:unsafe-block:4e6053f3ed	20a5dbfd45	B	network, file		high	reading	a terminated local copy; a null output only counts
-crates/velc-resolver/src/name.rs:expand:unsafe-block:b5870f8f5c	628c3f0901	A+B	network		high	reading	at is the offset of a record that records() found inside the packet; dn_expand gets both ends and 256 bytes
-crates/velc-resolver/src/name.rs:from_dns:unsafe-block:1fb2589d5e	845de11512	B	host names, file		high	reading	a terminated local name and a local buffer
-crates/velc-resolver/src/name.rs:source_for:unsafe-block:d3728731e8	3ecbb1ea6e	D	network		high	reading	socket, connect, getsockname and close on local buffers with constant sizes
-crates/velc-resolver/src/name.rs:lookup:unsafe-block:95b8355f48	41969d26c1	B	none		high	reading	a live local word, passed to velc's own function
-crates/velc-resolver/src/name.rs:lookup:unsafe-block:a423ca93f2	41969d26c1	B	none		high	reading	restores the state of the calling thread
-crates/velc-resolver/src/name.rs:__velc_lookup_name:unsafe-block:aa70ba280a	a659752b96	A+D	network, files, host names		high	reading	48 addresses and 256 bytes of output and a string or null, all of the caller
-crates/velc-resolver/src/query.rs:set_h_errno:unsafe-block:8dd3f15fdf	d53adc35a1	B	none		medium	reading	the runtime owns one slot for each thread; needs that contract on __h_errno_location
-crates/velc-resolver/src/query.rs:make:unsafe-fn:356d6ace3f	7c6f9460fa	B	host names		medium	reading	one of three callers has a C string from outside; a CStr argument would move the condition there
-crates/velc-resolver/src/query.rs:make:unsafe-block:95de75d5e8	7c6f9460fa	A+B	host names		high	reading	280 is the length of the array type; the name is terminated by the contract of make
-crates/velc-resolver/src/query.rs:__res_send:unsafe-block:ab7ad2b99b	96e80eeaa5	A+D	network		high	reading	message and answer have the caller's lengths; a null message with length zero would still break slice::from_raw_parts
-crates/velc-resolver/src/query.rs:res_query:unsafe-block:b8f7e1d188	1fea3a18f7	A+D	network		high	reading	reads 8 bytes of the answer if 12 were received; the contract asks for at least 8, because the count may exceed the room
-crates/velc-resolver/src/query.rs:res_querydomain:unsafe-block:34839d686e	bd3194a00b	D	host names		high	reading	two strings of the caller; their sum is checked to be at most 253 before the copy
-crates/velc-resolver/src/transport.rs:now:unsafe-block:f8cf101c83	bcff342397	B	none		high	reading	a live local output, passed to velc's own function
-crates/velc-resolver/src/transport.rs:close:unsafe-block:0193cb8bd4	94df115798	D	none		high	reading	close system call without a pointer; the descriptor belongs to the exchange
-crates/velc-resolver/src/transport.rs:close_all:unsafe-fn:c485967e05	35b4697a15	D	none		high	reading	callback that the cancellation cleanup runs
-crates/velc-resolver/src/transport.rs:close_all:unsafe-block:1c89401d51	35b4697a15	D	none		medium	reading	the argument is the array that exchange registered; the cleanup list hands it on as a plain pointer
-crates/velc-resolver/src/transport.rs:send:unsafe-block:d5d783a70c	e4d9ad7bdf	D	network		high	reading	sendto system call with two live slices and their sizes
-crates/velc-resolver/src/transport.rs:stream:unsafe-fn:bfc54a9209	470127d918	D	network		high	reading	takes addresses as integers for the kernel; a slice argument would move part of it to B
-crates/velc-resolver/src/transport.rs:stream:unsafe-block:bc4b7ff927	470127d918	D	network		high	reading	sendmsg or recvmsg system call with live local headers
-crates/velc-resolver/src/transport.rs:start_tcp:unsafe-block:0721c49e38	4e30725c40	D	network		high	reading	socket, setsockopt, sendmsg and connect on local buffers with their sizes
-crates/velc-resolver/src/transport.rs:open:unsafe-block:3568f0c294	4a82c9650a	D	none		high	reading	socket system call without a pointer
-crates/velc-resolver/src/transport.rs:open:unsafe-block:bb64798d5b	4a82c9650a	D	file		high	reading	setsockopt and bind on local buffers with constant sizes
-crates/velc-resolver/src/transport.rs:exchange:unsafe-block:95b8355f48	1885ec358b	B	none		high	reading	a live local word, passed to velc's own function
-crates/velc-resolver/src/transport.rs:exchange:unsafe-block:a423ca93f2	1885ec358b	B	none		high	reading	restores the state of the calling thread
-crates/velc-resolver/src/transport.rs:exchange:unsafe-block:07a790ecf0	1885ec358b	B+D	network		medium	reading	node and array outlive the matching pop in this function; that the cleanup list drops them is a contract of velc-thread
-crates/velc-resolver/src/transport.rs:run:unsafe-fn:d0a4c7c457	c81c3e0d41	B	network		medium	reading	one caller, which passes its own array; a reference would do if the cleanup did not need the address
-crates/velc-resolver/src/transport.rs:run:unsafe-block:09029759e0	c81c3e0d41	B	network		medium	reading	the only reference while it is used; the cleanup handler runs instead of the rest, never beside it
-crates/velc-resolver/src/transport.rs:run:unsafe-block:e6216f6d69	c81c3e0d41	A+B	network, file		high	reading	the count 3 is the length of the array type; needs a contract on velc's poll
-crates/velc-resolver/src/transport.rs:run:unsafe-block:c57f7ba4c6	c81c3e0d41	D	network		high	reading	recvmsg system call; the kernel writes at most the length of the answer slice
-crates/velc-resolver/src/transport.rs:run:unsafe-block:baea5a229c	c81c3e0d41	B	none		high	reading	changes the state of the calling thread; null is accepted
-crates/velc-resolver/src/transport.rs:run:unsafe-block:a423ca93f2	c81c3e0d41	B	none		high	reading	restores the state of the calling thread; null is accepted
-crates/velc-resolver/src/transport.rs:run:unsafe-block:052725d04e	c81c3e0d41	D	network		high	reading	sendmsg through stream with a live prefix and query
-crates/velc-resolver/src/transport.rs:run:unsafe-block:99b025e81b	c81c3e0d41	D	network		high	reading	recvmsg through stream; the buffers have the lengths that are passed
-crates/velc-sem/src/standalone.rs:fail:unsafe-block:87c7788242	20d0235889	B	none		medium	reading	the runtime owns one errno slot for each thread; needs that contract on __errno_location
-crates/velc-sem/src/standalone.rs:futex:unsafe-block:e51d4cd428	8a64b0e0be	D	none	model only	medium	reading	futex system call; the contract of wake is the model of this code, and the kernel is assumed to follow it
-crates/velc-sem/src/standalone.rs:futex:asm:50f75238c7	8a64b0e0be	D	none		high	reading	system call instruction; reads the word and the deadline
-crates/velc-sem/src/standalone.rs:live:unsafe-fn:1fcdfbc941	82a615f691	D	none		high	reading	the same promise as a function; no requires clause can express it
-crates/velc-sem/src/standalone.rs:live:external-body:82a615f691	82a615f691	D	none		high	reading	the promise of the C caller that p is a live semaphore made by sem_init
-crates/velc-sem/src/standalone.rs:live:unsafe-block:80f1249c8b	82a615f691	D	none		high	reading	shared reference to the caller's semaphore; the two words are atomics, the flag is only read
-crates/velc-sem/src/standalone.rs:live:tracked-assume-new:1832e9435f	82a615f691	D	none		high	reading	the right to the invariant is granted because the caller says the object is live
-crates/velc-sem/src/standalone.rs:word:external-body:49189cc4d0	49189cc4d0	B	none		medium	reading	the body has no unsafe operation; vstd has no address of a PAtomicU32
-crates/velc-sem/src/standalone.rs:park:external-body:2641233c83	2641233c83	D	none		high	reading	what futex wait does is assumed: it compares and sleeps in one step
-crates/velc-sem/src/standalone.rs:park:tracked-assume-new:1832e9435f	2641233c83	D	none		high	reading	the share after a sleep follows from the assumed kernel step
-crates/velc-sem/src/standalone.rs:wake:external-body:ed654cd82d	ed654cd82d	D	none		high	reading	what futex wake does is assumed; it uses the address only
-crates/velc-sem/src/standalone.rs:wake:tracked-assume-new:1832e9435f	ed654cd82d	D	none		high	reading	the share after a wakeup follows from the assumed kernel step
-crates/velc-sem/src/standalone.rs:malformed:external-body:fa014a304a	fa014a304a	D	none		medium	reading	reads the deadline of the C caller; its arithmetic is proven in deadline_error
-crates/velc-sem/src/standalone.rs:malformed:unsafe-block:2b78d529ea	fa014a304a	D	none		high	reading	the deadline of the C caller, checked for null
-crates/velc-sem/src/standalone.rs:pause:external-body:a009c55ce7	a009c55ce7	D	none		high	reading	a processor hint; the contract claims nothing
-crates/velc-sem/src/standalone.rs:try_take:no-decreases:1204ff96f0	1204ff96f0	C2	none		high	reading	an exchange may fail again and again; verification/liveness proves progress of the model sem under fairness
-crates/velc-sem/src/standalone.rs:post:no-decreases:4affad24da	4affad24da	C2	none		high	reading	an exchange may fail again and again; verification/liveness proves progress of the model sem under fairness
-crates/velc-sem/src/standalone.rs:wait_for_token:no-decreases:c2178e5d0f	c2178e5d0f	C2	none		high	reading	waits until somebody posts; verification/liveness treats it under fairness
-crates/velc-sem/src/standalone.rs:sleep:unsafe-block:993949d993	25d44d1905	B	none		high	reading	a live local word or null, passed to velc's own function
-crates/velc-sem/src/standalone.rs:sleep:unsafe-block:dfb136088d	25d44d1905	D	none	model only	medium	reading	futex wait as a cancellation point; the contract of park is its model; word(s) is an address in the live object
-crates/velc-sem/src/standalone.rs:sleep:unsafe-block:5b900f1e89	25d44d1905	B	none		high	reading	restores the state of the calling thread; null is accepted
-crates/velc-sem/src/standalone.rs:sem_init:unsafe-block:7cc6ba66d3	8cf375a77b	D	none		high	reading	fields of the object of the C caller, which no other thread may use yet
-crates/velc-sem/src/standalone.rs:sem_post:unsafe-block:79827839a1	88c4aaa5a9	D	none		high	reading	the caller's promise of a live semaphore
-crates/velc-sem/src/standalone.rs:sem_trywait:unsafe-block:79827839a1	523444c91e	D	none		high	reading	the caller's promise of a live semaphore
-crates/velc-sem/src/standalone.rs:sem_getvalue:unsafe-block:79827839a1	5590834665	D	none		high	reading	the caller's promise of a live semaphore
-crates/velc-sem/src/standalone.rs:sem_getvalue:unsafe-block:4dad0fc22f	5590834665	D	none		high	reading	the output word of the C caller
-crates/velc-sem/src/standalone.rs:sem_timedwait:unsafe-block:aa7d64f708	668ef836be	B	none		medium	reading	may end the thread here; no token is held yet
-crates/velc-sem/src/standalone.rs:sem_timedwait:unsafe-block:79827839a1	668ef836be	D	none		high	reading	the caller's promise of a live semaphore
-crates/velc-sem/src/standalone.rs:sem_wait:unsafe-block:262026c5fd	3a88303458	D	none		high	reading	hands on the caller's contract with a null deadline
+key	function digest	class	provable	external input	verus	confidence	decided by	basis
+component:regex				regular expression, subject text				both are arguments of regcomp and regexec
+component:resolver				network, files, host names				DNS answers, /etc/hosts and /etc/resolv.conf are read here
+component:netdb				file, host names				reads /etc/services; names are arguments
+component:ldso				ELF files, environment				maps shared objects and reads the environment of the process
+component:loader				ELF files, environment				maps the second image; start data come from the kernel
+component:timezone				file, environment				TZif files and the TZ variable
+component:shadow				file				/etc/shadow and files under /etc/tcb
+component:accounts				file, environment				/etc/passwd, /etc/group and /etc/shells
+component:mntent				file				lines of the stream of getmntent
+component:ifaddr				kernel messages				rtnetlink answers
+component:scan				format string, input text				the scanf family
+component:stdio				format string, file				printf formats and the contents of streams
+component:glob				pattern, directory entries				arguments of glob and names found in directories
+component:fnmatch				pattern, text				arguments of fnmatch
+component:wordexp				shell words, output of the shell				runs /bin/sh on its argument
+component:execpath				environment				the PATH variable
+component:env				environment				the environment of the process
+crates/velc-net/src/wire_comp.rs:input:unsafe-fn:e74dba1e2a	ad39c7fd93	D	boundary: C caller	host names		high	reading	a terminated string of the C caller; no condition is written
+crates/velc-net/src/wire_comp.rs:input:unsafe-block:20164200b6	ad39c7fd93	A+D	verus: the index or length, under `requires` for the pointer of the C caller	host names		high	reading	reads the next byte only while no terminator was found, at most 255
+crates/velc-net/src/wire_comp.rs:input:unsafe-block:ccaa9b619f	ad39c7fd93	A+D	verus: the index or length, under `requires` for the pointer of the C caller	host names		high	reading	n is not zero, so byte n - 1 was read before
+crates/velc-net/src/wire_comp.rs:input:unsafe-block:ac386f7c00	ad39c7fd93	A+D	verus: the index or length, under `requires` for the pointer of the C caller	host names		high	reading	n bytes were read before
+crates/velc-net/src/wire_comp.rs:dn_comp:unsafe-block:1a908862ee	9b17a3fd20	D	boundary: C caller	host names		high	reading	the source string of the C caller
+crates/velc-net/src/wire_comp.rs:dn_comp:unsafe-block:698a0c02da	9b17a3fd20	A+D	verus: the index or length, under `requires` for the pointer of the C caller	host names		high	reading	before is not negative; that the bytes up to dst are initialized is the promise of the C caller
+crates/velc-net/src/wire_comp.rs:dn_comp:unsafe-block:c8cd1f69d2	9b17a3fd20	D	boundary: C caller	host names		high	reading	the locations of the table point into the message; the difference is checked before use
+crates/velc-net/src/wire_comp.rs:dn_comp:unsafe-block:7c0750b245	9b17a3fd20	A+D	verus: the index or length, under `requires` for the pointer of the C caller	host names		high	proof attempt	written <= cap and <= 255 is proven in extent, and room for two more slots in append_hint
+crates/velc-net/src/wire_names.rs:write:unsafe-fn:770093ad4b	cee8e3350b	A+D	verus: proven at every use that the index is below the size; the buffer is the promise of the C caller	network		high	proof attempt	the only store into the output; k < _n is a requires clause
+crates/velc-net/src/wire_names.rs:write:external-body:cee8e3350b	cee8e3350b	A+D	verus: proven at every use that the index is below the size; the buffer is the promise of the C caller	network		high	proof attempt	the only store into the output; k < _n is a requires clause
+crates/velc-net/src/wire_names.rs:write:unsafe-block:3b14f6f276	cee8e3350b	A+D	verus: proven at every use that the index is below the size; the buffer is the promise of the C caller	network		high	proof attempt	the only store into the output; k < _n is a requires clause
+crates/velc-net/src/wire_names.rs:label:unsafe-fn:84a568f50e	7d27e33d60	A+D	verus: the index or length, under `requires` for the pointer of the C caller	network		high	proof attempt	the requires clause gives the room for the label; it is proven at the call in expand
+crates/velc-net/src/wire_names.rs:label:unsafe-block:830770ac2e	7d27e33d60	A+D	verus: the index or length, under `requires` for the pointer of the C caller	network		high	proof attempt	o + k < cap by the invariant of the loop
+crates/velc-net/src/wire_names.rs:expand:unsafe-fn:44e7701424	7ea166a49c	D	boundary: C caller, or velc code with a buffer of 256 or 1025 bytes	network		high	reading	min(space, 254) writable bytes, which only the text states
+crates/velc-net/src/wire_names.rs:expand:unsafe-block:2d7647008e	7ea166a49c	A+D	verus: the index or length, under `requires` for the pointer of the C caller	network		high	proof attempt	out < cap by the invariant of the loop
+crates/velc-net/src/wire_names.rs:expand:unsafe-block:7680f32956	7ea166a49c	A+D	verus: the index or length, under `requires` for the pointer of the C caller	network		high	proof attempt	out < cap by the invariant of the loop
+crates/velc-net/src/wire_names.rs:expand:unsafe-block:65bdff3412	7ea166a49c	A+D	verus: the index or length, under `requires` for the pointer of the C caller	network		high	proof attempt	n < cap - out was checked before
+crates/velc-net/src/wire_names.rs:message:unsafe-fn:f7409c9e25	d29a82363d	D	boundary: C caller	network		high	reading	the bytes from begin to end belong to one message
+crates/velc-net/src/wire_names.rs:message:unsafe-block:37ad5f1a3c	d29a82363d	A+D	verus: the index or length, under `requires` for the pointer of the C caller	network		high	reading	the length is positive; that the bytes are readable is the contract
+crates/velc-net/src/wire_names.rs:dn_skipname:unsafe-block:2af534e142	7eaccb7185	D	boundary: C caller	network		high	reading	hands on the caller's contract
+crates/velc-net/src/wire_names.rs:__dn_expand:unsafe-block:004f0f3afa	1785bbf9cb	D	boundary: C caller	network		high	reading	the message of the C caller
+crates/velc-net/src/wire_names.rs:__dn_expand:unsafe-block:f6812ec57f	1785bbf9cb	D	boundary: C caller	network		high	reading	the output of the C caller; a position outside the message is allowed
+crates/velc-net/src/wire_names.rs:ns_name_uncompress:unsafe-block:5cedea5a24	6f44bbc9ab	D	boundary: C caller	network		high	reading	hands on the caller's contract
+crates/velc-net/src/wire_records.rs:ns_skiprr:unsafe-block:0bf28e9523	b3bbe20745	D	boundary: C caller	network		high	reading	the message of the C caller
+crates/velc-net/src/wire_records.rs:ns_initparse:unsafe-block:eb9a1ca07d	409703e2f4	D	boundary: C caller	network		high	reading	the message of the C caller; a length that is not positive gives none
+crates/velc-net/src/wire_records.rs:ns_parserr:unsafe-block:0c9fad6594	32a9437e95	D	boundary: C caller	network		high	reading	the ends that ns_initparse stored; the caller promises that they are unchanged
+crates/velc-net/src/wire_records.rs:ns_parserr:unsafe-block:9e3b1d748e	32a9437e95	A+D	verus: the index or length, under `requires` for the pointer of the C caller	network		high	reading	expand writes at most 254 bytes into a field of 1025; the record is the promise of the C caller
+crates/velc-regex/src/block.rs:resize:unsafe-fn:84ba33bc6a	4756f16479	B	other: tests of the allocator (tests/aarch64/regex/blocks.c, memory.c); no contract crosses a C symbol	regular expression, subject text		medium	reading	the contract is what C realloc promises; velc defines it, but behind a C symbol
+crates/velc-regex/src/block.rs:resize:external-body:4756f16479	4756f16479	B	other: tests of the allocator (tests/aarch64/regex/blocks.c, memory.c); no contract crosses a C symbol	regular expression, subject text		medium	reading	trusted: a failed realloc keeps the block, a successful one keeps the contents, blocks are aligned to 16 bytes
+crates/velc-regex/src/block.rs:resize:unsafe-block:b8395ca4ce	4756f16479	B	other: tests of the allocator (tests/aarch64/regex/blocks.c, memory.c); no contract crosses a C symbol	regular expression, subject text		medium	reading	that the old block is live and has one owner is a requires clause, proven at the call in grow; the result is the promise of realloc
+crates/velc-regex/src/block.rs:resize:tracked-assume-new:1832e9435f	4756f16479	B	other: tests of the allocator (tests/aarch64/regex/blocks.c, memory.c); no contract crosses a C symbol	regular expression, subject text		medium	reading	the permission for the new bytes is granted because realloc returned them
+crates/velc-regex/src/block.rs:release:unsafe-fn:451021f7dd	ea60bb4904	B	other: tests of the allocator (tests/aarch64/regex/blocks.c, memory.c); no contract crosses a C symbol	regular expression, subject text		medium	reading	the contract takes every byte of the block and the right to free it
+crates/velc-regex/src/block.rs:release:external-body:ea60bb4904	ea60bb4904	B	other: tests of the allocator (tests/aarch64/regex/blocks.c, memory.c); no contract crosses a C symbol	regular expression, subject text		medium	reading	trusted: free takes a block that realloc gave; it promises nothing back
+crates/velc-regex/src/block.rs:release:unsafe-block:8b74f667fa	ea60bb4904	B	other: tests of the allocator (tests/aarch64/regex/blocks.c, memory.c); no contract crosses a C symbol	regular expression, subject text		medium	reading	that the block is whole and live is a requires clause, proven at the call in give_back
+crates/velc-regex/src/block.rs:grow:unsafe-fn:c3049c6093	32aa15c8ef	A+B	verus: proven with the permissions of vstd	regular expression, subject text		high	proof attempt	the requires clause says that the buffer owns the block; proven at the only call, in reserve
+crates/velc-regex/src/block.rs:grow:unsafe-block:2ff8e7dbd6	32aa15c8ef	A+B	verus: proven with the permissions of vstd	regular expression, subject text		high	proof attempt	the old block is owned and the new size does not wrap: requires of resize
+crates/velc-regex/src/block.rs:give_back:unsafe-fn:2b6260965f	3aad28dffc	B	verus: proven with the permissions of vstd	regular expression, subject text		high	proof attempt	the requires clause says that the buffer owns the block; proven at the only call, in drop
+crates/velc-regex/src/block.rs:give_back:unsafe-block:966fd501ef	3aad28dffc	B	verus: proven with the permissions of vstd	regular expression, subject text		high	proof attempt	all bytes and the right to free them are given up: requires of release
+crates/velc-regex/src/block.rs:write:unsafe-fn:9c33130dfe	4a42d3bada	A+B	verus: proven with the permissions of vstd	regular expression, subject text		high	proof attempt	i < cap and ownership are requires clauses, proven at each call
+crates/velc-regex/src/block.rs:read:unsafe-fn:2c06f2f81a	49c1287517	A+B	verus: proven with the permissions of vstd	regular expression, subject text		high	proof attempt	i < cap, ownership and a value in element i are requires clauses, proven at the call in pop
+crates/velc-regex/src/buffer.rs:<Buf as DerefMut>::deref_mut:unsafe-block:ff8c5d7079	9bd77653b5	A+B	other: Kani (verification/bounded/regex.rs) or reading; the pinned vstd has no contract for slices from raw parts	regular expression	model only	high	reading	is_a_slice proves length, alignment, size and values; that the slice is the only reference follows from the borrow of self
+crates/velc-regex/src/buffer.rs:Buf::new:unsafe-block:21ceeb07a3	6d3d5577f4	B	verus: proven with the permissions of vstd	none		high	proof attempt	an alignment is not zero: requires of NonNull::new_unchecked in vstd
+crates/velc-regex/src/buffer.rs:Buf::filled:unsafe-block:1d7550446e	a9b572b4fe	A+B	verus: proven with the permissions of vstd	regular expression, subject text		high	proof attempt	i < len <= cap after reserve; proven for every length
+crates/velc-regex/src/buffer.rs:Buf::reserve:unsafe-block:ae3c4f4e0d	e1b24c3b83	A+B	verus: proven with the permissions of vstd	regular expression, subject text		high	proof attempt	the type invariant of Buf gives ownership of the block
+crates/velc-regex/src/buffer.rs:Buf::push:unsafe-block:17483c020d	7c34c97359	A+B	verus: proven with the permissions of vstd	regular expression, subject text		high	proof attempt	len < cap after reserve(len + 1)
+crates/velc-regex/src/buffer.rs:Buf::extend:unsafe-block:81e5a4c66c	5e3f063c6a	A+B	verus: proven with the permissions of vstd	regular expression, subject text		high	proof attempt	len < cap for each value after reserve(len + n)
+crates/velc-regex/src/buffer.rs:Buf::pop:unsafe-block:330401786d	82049f5bae	A+B	verus: proven with the permissions of vstd	regular expression, subject text		high	proof attempt	the last element has a value by the type invariant of Buf
+crates/velc-regex/src/buffer.rs:<Buf as Drop>::drop:unsafe-block:81e160c250	b5a32a3eb8	B	verus: proven with the permissions of vstd	regular expression, subject text		high	proof attempt	the whole live block by the type invariant, and the capacity is zero afterwards
+crates/velc-regex/src/buffer.rs:<Buf as Deref>::deref:unsafe-block:9fa92d5571	ce717ee59c	A+B	other: Kani (verification/bounded/regex.rs) or reading; the pinned vstd has no contract for slices from raw parts	regular expression, subject text	model only	high	proof attempt	is_a_slice proves length, alignment, size and values of what is passed; the call itself is outside the verifier
+crates/velc-regex/src/capture.rs:write:unsafe-fn:e79f296c13	b72a5226b6	A+D	verus: the index or length, under `requires` for the pointer of the C caller			high	reading	as its body: the index is a requires clause, the array is the promise of the C caller
+crates/velc-regex/src/capture.rs:write:external-body:b72a5226b6	b72a5226b6	A+D	verus: the index or length, under `requires` for the pointer of the C caller			high	proof attempt	j < n is proven at the call; that the caller's array has n elements is the contract of regexec
+crates/velc-regex/src/capture.rs:write:unsafe-block:93d42e4668	b72a5226b6	A+D	verus: the index or length, under `requires` for the pointer of the C caller			high	proof attempt	the only store into the caller's match array; index proven at the call, array from the C caller
+crates/velc-regex/src/capture.rs:publish:unsafe-fn:c2ca8e998b	e8ffa712d6	D	boundary: C caller			high	reading	hands on the match array of the C caller; its requires clause does not state the size of the array
+crates/velc-regex/src/capture.rs:publish:unsafe-block:339e080d17	e8ffa712d6	A+D	verus: the index or length, under `requires` for the pointer of the C caller			high	proof attempt	Verus proves i < n; that p has n elements is not in the contract of write
+crates/velc-regex/src/chars.rs:lower:unsafe-block:b58dc3db02	6fd9e1a015	B	verus: a contract of the called velc code states it	regular expression		high	reading	the callee is velc code that accepts every value; the declaration could be a safe fn
+crates/velc-regex/src/chars.rs:upper:unsafe-block:16f8c75b67	64c325fe6e	B	verus: a contract of the called velc code states it	regular expression		high	reading	the callee is velc code that accepts every value; the declaration could be a safe fn
+crates/velc-regex/src/chars.rs:is_lower:unsafe-block:f645198ed3	baaa90c86d	B	verus: a contract of the called velc code states it	regular expression		high	reading	the callee is velc code that accepts every value; the declaration could be a safe fn
+crates/velc-regex/src/chars.rs:is_upper:unsafe-block:b02f40db15	bad6e9e892	B	verus: a contract of the called velc code states it	regular expression		high	reading	the callee is velc code that accepts every value; the declaration could be a safe fn
+crates/velc-regex/src/chars.rs:is_word:unsafe-block:dc4a1ca7c7	3bbf8d9189	B	verus: a contract of the called velc code states it	subject text		high	reading	the callee is velc code that accepts every value; the declaration could be a safe fn
+crates/velc-regex/src/chars.rs:in_class:unsafe-block:f650abc8b8	3641e0f95d	B	verus: a contract of the called velc code states it	subject text		medium	reading	the class comes from wctype and the character may be anything; the callee is velc code
+crates/velc-regex/src/chars.rs:class_named:unsafe-block:f51385a79a	798b53e588	B	verus: a contract of the called velc code states it	regular expression		high	reading	local array of 15 bytes of which the last stays zero
+crates/velc-regex/src/chars.rs:character:unsafe-block:9b17f74394	291a73b66c	B	verus: a contract of the called velc code states it	regular expression, subject text		high	reading	a slice and its own length; needs a contract on velc's mbtowc
+crates/velc-regex/src/chars.rs:Subject::new:unsafe-fn:07da988821	f6001d63a7	D	boundary: C caller	subject text		high	reading	the subject of the C caller; it must be terminated and unchanged for the lifetime
+crates/velc-regex/src/chars.rs:Subject::byte:unsafe-block:051b038b40	6e9a885306	A+D	verus: the index or length, under `requires` for the pointer of the C caller	subject text		high	reading	reads one byte after the known ones, and none of those was the terminator; the string is the caller's
+crates/velc-regex/src/chars.rs:Subject::byte:unsafe-block:526c0fb65d	6e9a885306	A+D	verus: the index or length, under `requires` for the pointer of the C caller	subject text		high	reading	i < known, checked in the same function; the string is the caller's
+crates/velc-regex/src/chars.rs:Subject::read:unsafe-block:8bbfa4a9f7	5def51040b	A+D	verus: the index or length, under `requires` for the pointer of the C caller	subject text		high	reading	the bytes before known were read one by one; the string is the caller's
+crates/velc-regex/src/parallel.rs:better:unsafe-block:c2c6649b79	d0028f92f0	B	other: layout of Cell, or a comparison that needs no unsafe	subject text		high	reading	Cell<isize> has the layout of isize; comparing the cells themselves needs no unsafe
+crates/velc-regex/src/standalone.rs:regcomp:unsafe-block:8d677db34d	a33343c6e4	D	boundary: C caller			high	reading	field of the regex_t of the C caller
+crates/velc-regex/src/standalone.rs:regcomp:unsafe-block:f19554017c	a33343c6e4	D	boundary: C caller	regular expression		high	reading	the pattern string of the C caller
+crates/velc-regex/src/standalone.rs:regcomp:unsafe-block:90f2520924	a33343c6e4	D	boundary: C caller			high	reading	field of the regex_t of the C caller
+crates/velc-regex/src/standalone.rs:regcomp:unsafe-block:fd2f9d65a2	a33343c6e4	B	verus: a contract of the called velc code states it	none		high	reading	constant size; the allocator is velc code and null is checked
+crates/velc-regex/src/standalone.rs:regcomp:unsafe-block:91756d9991	a33343c6e4	B+D	verus: a contract of the called velc code states it	none		high	reading	the first store is into the fresh block, which is not null; the second is into the caller's regex_t
+crates/velc-regex/src/standalone.rs:regexec:unsafe-block:0ea575ed93	804ae8fb49	D	boundary: C caller			high	reading	the caller promises a regex_t that regcomp filled and nobody changed
+crates/velc-regex/src/standalone.rs:regexec:unsafe-block:faa7f9770e	804ae8fb49	D	boundary: C caller	subject text		high	reading	the subject string of the C caller
+crates/velc-regex/src/standalone.rs:regexec:unsafe-block:b1ed5ef0da	804ae8fb49	B	verus: a contract of the called velc code states it	none		high	reading	the callee is velc code that accepts every value; the declaration could be a safe fn
+crates/velc-regex/src/standalone.rs:regexec:unsafe-block:ecfaaabee6	804ae8fb49	D	boundary: C caller	subject text		high	reading	n and the match array come from the C caller; the spans are checked by publish
+crates/velc-regex/src/standalone.rs:regexec:unsafe-block:2482008832	804ae8fb49	A+D	verus: the index or length, under `requires` for the pointer of the C caller	subject text		high	reading	i counts spans, at most n of them (Buf::filled(n.min(..))); not stated to the verifier
+crates/velc-regex/src/standalone.rs:regfree:unsafe-block:902607662c	44a90ff2a7	B+D	verus: a contract of the called velc code states it	none		high	reading	one object from regcomp, released once: the caller's promise; the order of the release is local
+crates/velc-regex/src/standalone.rs:regerror:unsafe-block:28908133a4	cfd6ed65d1	B	verus: a contract of the called velc code states it	message catalog		medium	reading	translated returns the message or a permanent string of a catalog; needs a contract in velc-mb
+crates/velc-regex/src/standalone.rs:regerror:unsafe-block:d4e1b2b2e8	cfd6ed65d1	A+D	verus: the index or length, under `requires` for the pointer of the C caller			high	reading	len < n is the contract of the proven take_result_len; the buffer is the caller's
+crates/velc-resolver/src/conf.rs:Lines::open:unsafe-block:60afcc5f11	137b7950a2	B	verus: a contract of the called velc code states it	none		high	reading	two terminated constants or CStr arguments
+crates/velc-resolver/src/conf.rs:Lines::next:unsafe-block:626a89b793	86186ad975	A+B	verus: the index or length	file		high	reading	the length passed is that of the slice (256 or 512), and fgets terminates; the open stream is the invariant of Lines
+crates/velc-resolver/src/conf.rs:Lines::skip_line:unsafe-block:508157ea93	f3e1d7e585	B	verus: a contract of the called velc code states it	file		high	reading	the open stream is the invariant of Lines
+crates/velc-resolver/src/conf.rs:Lines::ended:unsafe-block:b0018dad02	a905b98048	B	verus: a contract of the called velc code states it	file		high	reading	the open stream is the invariant of Lines
+crates/velc-resolver/src/conf.rs:<Lines as Drop>::drop:unsafe-block:823112ce28	bd005bd1d8	B	verus: a contract of the called velc code states it	none		high	reading	Lines is not Copy, so the stream is closed once
+crates/velc-resolver/src/conf.rs:literal:unsafe-block:787e04b296	07f391f194	B	verus: a contract of the called velc code states it	file, host names		high	reading	a terminated local copy and four local bytes
+crates/velc-resolver/src/conf.rs:literal:unsafe-block:f225c21400	07f391f194	B	verus: a contract of the called velc code states it	file, host names		high	reading	a terminated local copy and sixteen local bytes
+crates/velc-resolver/src/conf.rs:literal:unsafe-block:ad944491ec	07f391f194	A+B	verus: the index or length	file, host names		high	reading	at <= text.len() < 256 because a percent sign was found in the text; the copy is terminated
+crates/velc-resolver/src/hostent.rs:__velc_reverse_name:unsafe-block:0f01caaed8	12e0ff1306	A+D	verus: the index or length, under `requires` for the pointer of the C caller	host names		high	reading	4 or 16 bytes by the family, and 256 bytes of output, both of the C caller
+crates/velc-resolver/src/hostent.rs:growing:unsafe-fn:156e531bb7	37ca162c27	B+C1	verus: a contract of the called velc code states it	none		high	reading	the slot is a static of the caller; only the rule that these C functions are not reentrant keeps threads apart
+crates/velc-resolver/src/hostent.rs:growing:unsafe-block:821917885e	37ca162c27	A+B+C1	verus: the index or length	file, network		medium	reading	size >= 127 leaves room after the 32 bytes of Hostent; the block has one owner while no other thread calls the function
+crates/velc-resolver/src/hostent.rs:gethostbyname2:unsafe-block:f99c06ac99	3ade75d582	C1+D	boundary: C caller	network, files, host names		high	reading	static result slot of a function that C calls not reentrant; the name is the caller's
+crates/velc-resolver/src/hostent.rs:gethostbyname:unsafe-block:bdba5f34a3	765cbef032	D	boundary: C caller	host names		high	reading	hands on the caller's contract
+crates/velc-resolver/src/hostent.rs:gethostbyaddr:unsafe-block:bb9a6443aa	bb4f419cf1	C1+D	boundary: C caller	network, files		high	reading	static result slot of a function that C calls not reentrant; the address is the caller's
+crates/velc-resolver/src/hostent.rs:reverse:unsafe-block:ce072e0260	7c5466288c	B	verus: a contract of the called velc code states it	none		high	reading	reverse_query writes at most 73 of 80 zeroed bytes
+crates/velc-resolver/src/name.rs:source_for:unsafe-block:d3728731e8	3ecbb1ea6e	D	verus: live local buffers and their sizes; what the call then does is the promise of the kernel	network		high	reading	socket, connect, getsockname and close on local buffers with constant sizes
+crates/velc-resolver/src/name.rs:lookup:unsafe-block:95b8355f48	41969d26c1	B	verus: a contract of the called velc code states it	none		high	reading	a live local word, passed to velc's own function
+crates/velc-resolver/src/name.rs:lookup:unsafe-block:a423ca93f2	41969d26c1	B	verus: a contract of the called velc code states it	none		high	reading	restores the state of the calling thread
+crates/velc-resolver/src/name.rs:__velc_lookup_name:unsafe-block:aa70ba280a	a659752b96	A+D	verus: the index or length, under `requires` for the pointer of the C caller	network, files, host names		high	reading	48 addresses and 256 bytes of output and a string or null, all of the caller
+crates/velc-resolver/src/name.rs:characters:external-body:da80956ccd	da80956ccd	B	verus: a contract of the called velc code states it	network, file		high	proof attempt	the zero byte at the end is a requires clause, proven in valid_host; a null output only counts
+crates/velc-resolver/src/name.rs:characters:unsafe-block:ab5c42d50a	da80956ccd	B	verus: a contract of the called velc code states it	network, file		high	proof attempt	the zero byte at the end is a requires clause, proven in valid_host; a null output only counts
+crates/velc-resolver/src/name.rs:expand:external-body:c43518e1db	c43518e1db	A+B	verus: the position; the pointers come from slices	network		high	proof attempt	at <= packet.len() is a requires clause, proven at each call, and the type gives 256 bytes; dn_expand is velc code, whose loop is proven for every message
+crates/velc-resolver/src/name.rs:expand:unsafe-block:81659f9738	c43518e1db	A+B	verus: the position; the pointers come from slices	network		high	proof attempt	at <= packet.len() is a requires clause, proven at each call, and the type gives 256 bytes; dn_expand is velc code, whose loop is proven for every message
+crates/velc-resolver/src/name.rs:from_dns:unsafe-block:1fb2589d5e	2c538a11b9	B	verus: a contract of the called velc code states it	host names, file		high	reading	a terminated local name and a local buffer
+crates/velc-resolver/src/query.rs:set_h_errno:unsafe-block:8dd3f15fdf	d53adc35a1	B	verus: a contract of the called velc code states it	none		medium	reading	the runtime owns one slot for each thread; needs that contract on __h_errno_location
+crates/velc-resolver/src/query.rs:make:unsafe-fn:356d6ace3f	7c6f9460fa	B	verus: a contract of the called velc code states it	host names		medium	reading	one of three callers has a C string from outside; a CStr argument would move the condition there
+crates/velc-resolver/src/query.rs:make:unsafe-block:95de75d5e8	7c6f9460fa	A+B	verus: the index or length	host names		high	reading	280 is the length of the array type; the name is terminated by the contract of make
+crates/velc-resolver/src/query.rs:res_querydomain:unsafe-block:34839d686e	bd3194a00b	D	boundary: C caller	host names		high	reading	two strings of the caller; their sum is checked to be at most 253 before the copy
+crates/velc-resolver/src/query.rs:__res_send:unsafe-block:9bf5ab753a	e306f3da6a	A+D	verus: the index or length, under `requires` for the pointer of the C caller	network		high	reading	no slice of an empty message; the answer is cleared for 512 <= room bytes, or the copy is min(n, room) from 512 bytes
+crates/velc-resolver/src/query.rs:res_query:unsafe-block:834b5ca7e9	07ed443b53	A+D	verus: the index or length, under `requires` for the pointer of the C caller	network		high	reading	reads bytes 3, 6 and 7 only as far as the contract of the C caller asks for them
+crates/velc-resolver/src/transport.rs:now:unsafe-block:f8cf101c83	bcff342397	B	verus: a contract of the called velc code states it	none		high	reading	a live local output, passed to velc's own function
+crates/velc-resolver/src/transport.rs:close:unsafe-block:0193cb8bd4	94df115798	D	boundary: kernel	none		high	reading	close system call without a pointer; the descriptor belongs to the exchange
+crates/velc-resolver/src/transport.rs:close_all:unsafe-fn:c485967e05	35b4697a15	D	unknown	none		high	reading	callback that the cancellation cleanup runs
+crates/velc-resolver/src/transport.rs:close_all:unsafe-block:1c89401d51	35b4697a15	D	unknown	none		medium	reading	the argument is the array that exchange registered; the cleanup list hands it on as a plain pointer
+crates/velc-resolver/src/transport.rs:send:unsafe-block:d5d783a70c	e4d9ad7bdf	D	verus: live local buffers and their sizes; what the call then does is the promise of the kernel	network		high	reading	sendto system call with two live slices and their sizes
+crates/velc-resolver/src/transport.rs:start_tcp:unsafe-block:0721c49e38	4e30725c40	D	verus: live local buffers and their sizes; what the call then does is the promise of the kernel	network		high	reading	socket, setsockopt, sendmsg and connect on local buffers with their sizes
+crates/velc-resolver/src/transport.rs:open:unsafe-block:3568f0c294	4a82c9650a	D	boundary: kernel	none		high	reading	socket system call without a pointer
+crates/velc-resolver/src/transport.rs:open:unsafe-block:bb64798d5b	4a82c9650a	D	verus: live local buffers and their sizes; what the call then does is the promise of the kernel	file		high	reading	setsockopt and bind on local buffers with constant sizes
+crates/velc-resolver/src/transport.rs:exchange:unsafe-block:95b8355f48	1885ec358b	B	verus: a contract of the called velc code states it	none		high	reading	a live local word, passed to velc's own function
+crates/velc-resolver/src/transport.rs:exchange:unsafe-block:a423ca93f2	1885ec358b	B	verus: a contract of the called velc code states it	none		high	reading	restores the state of the calling thread
+crates/velc-resolver/src/transport.rs:exchange:unsafe-block:07a790ecf0	1885ec358b	B+D	verus: a contract of the called velc code states it	network		medium	reading	node and array outlive the matching pop in this function; that the cleanup list drops them is a contract of velc-thread
+crates/velc-resolver/src/transport.rs:stream:unsafe-fn:bfc54a9209	f0477acaab	D	verus: slices could state it instead of integers	network		high	reading	takes addresses as integers for the kernel; all three callers pass live buffers
+crates/velc-resolver/src/transport.rs:stream:unsafe-block:bc4b7ff927	f0477acaab	A+D	verus: live local buffers and their sizes; what the call then does is the promise of the kernel	network		high	proof attempt	split proves that the parts stay inside the prefix and the body; the headers are live locals
+crates/velc-resolver/src/transport.rs:run:unsafe-fn:d0a4c7c457	5cce98d028	B	verus: a reference would state it	network		medium	reading	one caller, which passes its own array; the cleanup needs its address
+crates/velc-resolver/src/transport.rs:run:unsafe-block:09029759e0	5cce98d028	B	verus: a reference would state it	network		medium	reading	the only reference while it is used; the cleanup handler runs instead of the rest, never beside it
+crates/velc-resolver/src/transport.rs:run:unsafe-block:e6216f6d69	5cce98d028	A+B	verus: a contract of the called velc code states it	network, file		high	reading	the count 3 is the length of the array type; needs a contract on velc's poll
+crates/velc-resolver/src/transport.rs:run:unsafe-block:c57f7ba4c6	5cce98d028	D	verus: live local buffers and their sizes; what the call then does is the promise of the kernel	network		high	reading	recvmsg system call; the kernel writes at most the length of the answer slice; reply_head checks the count again
+crates/velc-resolver/src/transport.rs:run:unsafe-block:baea5a229c	5cce98d028	B	verus: a contract of the called velc code states it	none		high	reading	changes the state of the calling thread; null is accepted
+crates/velc-resolver/src/transport.rs:run:unsafe-block:a423ca93f2	5cce98d028	B	verus: a contract of the called velc code states it	none		high	reading	restores the state of the calling thread; null is accepted
+crates/velc-resolver/src/transport.rs:run:unsafe-block:052725d04e	5cce98d028	D	verus: live local buffers and their sizes; what the call then does is the promise of the kernel	network		high	reading	sendmsg through stream with a live prefix and query
+crates/velc-resolver/src/transport.rs:run:unsafe-block:99b025e81b	5cce98d028	D	verus: live local buffers and their sizes; what the call then does is the promise of the kernel	network		high	reading	recvmsg through stream; the buffers have the lengths that are passed
+crates/velc-sem/src/standalone.rs:live:unsafe-fn:1fcdfbc941	82a615f691	D	boundary: C caller	none		high	reading	the same promise as a function; no requires clause can express it
+crates/velc-sem/src/standalone.rs:live:external-body:82a615f691	82a615f691	D	boundary: C caller	none		high	reading	the promise of the C caller that p is a live semaphore made by sem_init
+crates/velc-sem/src/standalone.rs:live:unsafe-block:80f1249c8b	82a615f691	D	boundary: C caller	none		high	reading	shared reference to the caller's semaphore; the two words are atomics, the flag is only read
+crates/velc-sem/src/standalone.rs:live:tracked-assume-new:1832e9435f	82a615f691	D	boundary: C caller	none		high	reading	the right to the invariant is granted because the caller says the object is live
+crates/velc-sem/src/standalone.rs:word:external-body:49189cc4d0	49189cc4d0	B	unknown	none		medium	reading	the body has no unsafe operation; vstd has no address of a PAtomicU32
+crates/velc-sem/src/standalone.rs:pause:external-body:a009c55ce7	a009c55ce7	D	boundary: processor	none		high	reading	a processor hint; the contract claims nothing
+crates/velc-sem/src/standalone.rs:futex:unsafe-block:0d4dd84e75	2fde23b2ce	D	boundary: kernel; FUTEX_WAKE, F2, F5 and F6 of docs/assumptions.md	none	model only	high	reading	the contract of kernel_wake is its model; the kernel reads no memory here
+crates/velc-sem/src/standalone.rs:futex:asm:364df8da3c	2fde23b2ce	D	boundary: kernel; FUTEX_WAKE	none		high	reading	system call instruction; the address is only a name
+crates/velc-sem/src/standalone.rs:futex_wait:unsafe-block:e5799ef17b	02518b9857	D	boundary: kernel; FUTEX_WAIT, F1 and F3 of docs/assumptions.md; the deadline is the promise of the C caller	none	model only	high	reading	the contract of kernel_wait is its model, and verified code makes the steps that it states
+crates/velc-sem/src/standalone.rs:fresh:external-body:c3e3aa614e	c3e3aa614e	D	boundary: C caller; C2 of docs/assumptions.md: nobody uses or sleeps on the memory	none		high	reading	the body only makes an atomic; the claim is that no thread sleeps at its address
+crates/velc-sem/src/standalone.rs:fresh:tracked-assume-new:1832e9435f	c3e3aa614e	D	boundary: C caller; C2 of docs/assumptions.md: nobody uses or sleeps on the memory	none		high	reading	an empty line of sleeping threads is granted for fresh memory
+crates/velc-sem/src/standalone.rs:place:unsafe-fn:40240af9c8	dfc31e1dfb	D	boundary: C caller; C2 of docs/assumptions.md: nobody uses or sleeps on the memory	none		high	reading	the requires clause is about the ghost state only; the storage is named in the text
+crates/velc-sem/src/standalone.rs:place:external-body:dfc31e1dfb	dfc31e1dfb	D	boundary: C caller; C2 of docs/assumptions.md: nobody uses or sleeps on the memory	none		high	reading	stores into the storage of the C caller
+crates/velc-sem/src/standalone.rs:place:unsafe-block:9e3a6b7417	dfc31e1dfb	D	boundary: C caller; C2 of docs/assumptions.md: nobody uses or sleeps on the memory	none		high	reading	three fields of the storage that sem_init was given
+crates/velc-sem/src/standalone.rs:store:unsafe-fn:31c7e79d48	8fdd2599e2	D	boundary: C caller; C4 of docs/assumptions.md: the output is writable	none		high	reading	the output word of sem_getvalue
+crates/velc-sem/src/standalone.rs:store:external-body:8fdd2599e2	8fdd2599e2	D	boundary: C caller; C4 of docs/assumptions.md: the output is writable	none		high	reading	the output word of sem_getvalue
+crates/velc-sem/src/standalone.rs:store:unsafe-block:0b8b0b2a24	8fdd2599e2	D	boundary: C caller; C4 of docs/assumptions.md: the output is writable	none		high	reading	the output word of sem_getvalue
+crates/velc-sem/src/standalone.rs:fail:external-body:6b7cdfeeff	6b7cdfeeff	B	verus: a contract on __errno_location states it	none		medium	reading	the runtime owns one errno slot for each thread
+crates/velc-sem/src/standalone.rs:fail:unsafe-block:87c7788242	6b7cdfeeff	B	verus: a contract on __errno_location states it	none		medium	reading	the runtime owns one errno slot for each thread
+crates/velc-sem/src/standalone.rs:kernel_wake:external-body:836948f259	836948f259	D	boundary: kernel; FUTEX_WAKE, F2, F5 and F6 of docs/assumptions.md	none		high	reading	the change of the line of sleeping threads is assumed; that it is a step of the model is proven
+crates/velc-sem/src/standalone.rs:hold_cancellation:external-body:de0c9a3d2a	de0c9a3d2a	B	verus: a contract of the called velc code states it	none		high	reading	changes the state of the calling thread; the output is a live local word or null
+crates/velc-sem/src/standalone.rs:hold_cancellation:unsafe-block:99185a694d	de0c9a3d2a	B	verus: a contract of the called velc code states it	none		high	reading	changes the state of the calling thread; the output is a live local word or null
+crates/velc-sem/src/standalone.rs:allow_cancellation:external-body:67311cf130	67311cf130	B	verus: a contract of the called velc code states it	none		medium	reading	restores the state and may end the thread; that it owes nothing then is a requires clause, proven at the call
+crates/velc-sem/src/standalone.rs:allow_cancellation:unsafe-block:5b900f1e89	67311cf130	B	verus: a contract of the called velc code states it	none		medium	reading	restores the state and may end the thread; that it owes nothing then is a requires clause, proven at the call
+crates/velc-sem/src/standalone.rs:cancellation_point:external-body:3aa8c2fdc2	3aa8c2fdc2	B	verus: a contract of the called velc code states it	none		high	reading	may end the thread, which has not touched the semaphore
+crates/velc-sem/src/standalone.rs:cancellation_point:unsafe-block:aa7d64f708	3aa8c2fdc2	B	verus: a contract of the called velc code states it	none		high	reading	may end the thread, which has not touched the semaphore
+crates/velc-sem/src/standalone.rs:malformed:external-body:13e3d6aac7	13e3d6aac7	D	boundary: C caller; C4 of docs/assumptions.md: the deadline is readable	none		high	reading	reads the deadline after a check for null; the arithmetic is proven in deadline_error
+crates/velc-sem/src/standalone.rs:malformed:unsafe-block:2b78d529ea	13e3d6aac7	D	boundary: C caller; C4 of docs/assumptions.md: the deadline is readable	none		high	reading	reads the deadline after a check for null; the arithmetic is proven in deadline_error
+crates/velc-sem/src/standalone.rs:try_take:no-decreases:860fed9f4a	860fed9f4a	C2	other: model under fairness (verification/liveness/sem.rs); that a loop with a weak exchange ends depends on the scheduler	none		high	reading	an exchange may fail again and again; each change is proven to be a step of the model, whose progress is proven under P1 and P2 of docs/assumptions.md
+crates/velc-sem/src/standalone.rs:post:no-decreases:190667f22f	190667f22f	C2	other: model under fairness (verification/liveness/sem.rs); that a loop with a weak exchange ends depends on the scheduler	none		high	reading	an exchange may fail again and again; each change is proven to be a step of the model, whose progress is proven under P1 and P2 of docs/assumptions.md
+crates/velc-sem/src/standalone.rs:wait_for_token:no-decreases:69c20eade5	69c20eade5	C2	other: model under fairness (verification/liveness/sem.rs); that a loop with a weak exchange ends depends on the scheduler	none		high	reading	waits until somebody posts; each change is proven to be a step of the model, whose progress is proven under P1 and P2 of docs/assumptions.md
+crates/velc-sem/src/standalone.rs:sem_init:unchecked-attribute:bc6c46d547	bc6c46d547	D	boundary: linker	none		high	reading	Verus does not look at no_mangle, which only gives the function its name
+crates/velc-sem/src/standalone.rs:sem_destroy:unchecked-attribute:acf79d02fe	acf79d02fe	D	boundary: linker	none		high	reading	Verus does not look at no_mangle, which only gives the function its name
+crates/velc-sem/src/standalone.rs:sem_post:unchecked-attribute:588109ab6b	588109ab6b	D	boundary: linker	none		high	reading	Verus does not look at no_mangle, which only gives the function its name
+crates/velc-sem/src/standalone.rs:sem_trywait:unchecked-attribute:fbea65d71e	fbea65d71e	D	boundary: linker	none		high	reading	Verus does not look at no_mangle, which only gives the function its name
+crates/velc-sem/src/standalone.rs:sem_getvalue:unchecked-attribute:2854684f73	2854684f73	D	boundary: linker	none		high	reading	Verus does not look at no_mangle, which only gives the function its name
+crates/velc-sem/src/standalone.rs:sem_timedwait:unchecked-attribute:51c38dd910	51c38dd910	D	boundary: linker	none		high	reading	Verus does not look at no_mangle, which only gives the function its name
+crates/velc-sem/src/standalone.rs:sem_wait:unchecked-attribute:34b7fc75be	34b7fc75be	D	boundary: linker	none		high	reading	Verus does not look at no_mangle, which only gives the function its name
+crates/velc-sem/src/standalone.rs:sem_init:unsafe-block:97b1720f3d	bc6c46d547	B+D	verus: proven that the ghost state belongs to these words	none		high	proof attempt	the requires clause of place; that the storage is unused is the promise of the C caller
+crates/velc-sem/src/standalone.rs:sem_post:unsafe-block:79827839a1	588109ab6b	D	boundary: C caller; C1 of docs/assumptions.md: a live semaphore of sem_init	none		high	reading	the caller's promise of a live semaphore; what is done with it afterwards is proven
+crates/velc-sem/src/standalone.rs:sem_trywait:unsafe-block:79827839a1	fbea65d71e	D	boundary: C caller; C1 of docs/assumptions.md: a live semaphore of sem_init	none		high	reading	the caller's promise of a live semaphore; what is done with it afterwards is proven
+crates/velc-sem/src/standalone.rs:sem_getvalue:unsafe-block:79827839a1	2854684f73	D	boundary: C caller; C1 of docs/assumptions.md: a live semaphore of sem_init	none		high	reading	the caller's promise of a live semaphore; what is done with it afterwards is proven
+crates/velc-sem/src/standalone.rs:sem_timedwait:unsafe-block:79827839a1	51c38dd910	D	boundary: C caller; C1 of docs/assumptions.md: a live semaphore of sem_init	none		high	reading	the caller's promise of a live semaphore; what is done with it afterwards is proven
+crates/velc-sem/src/standalone.rs:sem_getvalue:unsafe-block:cbc77da2f8	2854684f73	D	boundary: C caller; C4 of docs/assumptions.md: the output is writable	none		high	reading	the output word of the C caller; that the value was the count at some moment is proven
+crates/velc-sem/src/standalone.rs:sem_wait:unsafe-block:262026c5fd	34b7fc75be	D	boundary: C caller; C1 of docs/assumptions.md: a live semaphore of sem_init	none		high	reading	hands on the caller's contract with a null deadline

@@ -45,6 +45,7 @@ and `unicode-ident` (MIT or Apache-2.0, and Unicode-3.0), pinned in
 | `external input` | what reaches this place; `component: ...` is only a statement about the whole component |
 | `verus` | see below |
 | `class` | what kind of argument the place needs: A index, length or capacity; B provable after restructuring; C1 safety between threads; C2 progress; D trust boundary (assembly, system call, C callback, pointer of the C caller). `A+D` needs both |
+| `provable` | whether a proof is possible at all, and why; see below |
 | `basis`, `confidence`, `decided by` | why; `machine`, `reading` or `proof attempt` |
 
 `unknown` means that no rule fits. A class says nothing about whether the place
@@ -62,6 +63,19 @@ is proven, and a failed proof is no reason for class D.
   annotation can say this.
 - `external_body trusted`, `assumption trusted`: Verus believes it.
 - `unverified`: all other code, also in a component that passes Verus.
+
+`provable` follows from the kind of operation and says nothing about whether
+somebody tried. If a place holds several facts, one that Verus can prove decides.
+
+- `verus`: provable in the shipped code with the pinned Verus. An index into the
+  buffer of the C caller is, under a `requires` for the buffer.
+- `other`: needs the method that is named, such as Kani, loom or a comparison.
+- `boundary`: no proof from this source is possible, because the fact is the
+  promise of the C caller, the kernel, the processor or whoever is named.
+- `unknown`: no rule decides and nobody read it.
+
+The work that is left for Verus is `verus` without `body proven`; the counts
+have it for each target.
 
 These are read from the source. That the proofs pass is the result of
 `tools/aarch64/verify.py` and `tools/build.sh`.
@@ -99,6 +113,7 @@ tools/ledger/ledger.py --json ROWS
 tools/ledger/crosscheck.py ROWS VERUS aarch64 FOUND
 ```
 
-The results for commit `17ea3fc` had no difference, for unsafe blocks,
-functions, implementations, extern blocks and `global_asm!`: 125 compilations of
-122 units for aarch64, and 141 of 138 units for x86-64 (rustc under Rosetta).
+No place differed, for unsafe blocks, functions, implementations, extern blocks
+and `global_asm!`: on aarch64 with the crates of `0627587` (125 compilations of
+122 units), and on x86-64 with those of `17ea3fc` (141 of 138 units, rustc under
+Rosetta).

@@ -240,6 +240,39 @@ fn inner(p: *mut u8, s: &[u8], n: &Node) {
 }
 '''
 
+    def test_whether_a_proof_is_possible(self):
+        rows = one(self.TEXT)
+        self.assertEqual([r["provable"].split(",")[0] for r in rows if r["function"] in ("e", "-")], [
+            "other: comparison of the declaration with the definition", "boundary: C caller", "boundary: C caller",
+            "verus: an index or length", "unknown", "unknown", "unknown", "boundary: C caller", "unknown"])
+        rows = one("verus! { unsafe fn g(n: u8) requires n > 0 {} fn f() { unsafe { g(1) } } }\n"
+                   'fn h() { unsafe { core::arch::asm!("nop") } }')
+        self.assertEqual([r["provable"].split(";")[0] for r in rows if r["kind"] != "asm"],
+                         ["verus: proven here"] * 2 + ["boundary: processor or kernel"])
+
+    def test_functions_of_velc(self):
+        rows = rows_of({"velc-one/src/standalone.rs": '''
+unsafe extern "C" { fn log(x: f64) -> f64; fn text(p: *const u8) -> i32; fn free(n: usize); fn odd(n: i32); fn __errno_location() -> *mut i32; }
+core::arch::global_asm!(".set odd, log");
+fn f(p: *const u8) {
+    unsafe { log(1.0) };
+    unsafe { text(p) };
+    unsafe { free(1) };
+    unsafe { odd(1) };
+    unsafe { __errno_location().write(1) };
+    unsafe { __errno_location().add(1).write(1) };
+}''', "velc-two/src/standalone.rs": '''
+#[unsafe(no_mangle)] pub extern "C" fn log(x: f64) -> f64 { x }
+#[unsafe(no_mangle)] pub extern "C" fn text(p: *const u8) -> i32 { 0 }
+#[unsafe(no_mangle)] pub unsafe extern "C" fn free(n: usize) {}
+#[unsafe(no_mangle)] pub extern "C" fn __errno_location() -> *mut i32 { slot() }
+'''}, UNITS)
+        self.assertEqual([r["class"] for r in rows if r["function"] == "f"], ["B", "unknown", "unknown", "unknown", "B", "unknown"])
+
+    def test_contracts_of_vstd(self):
+        rows = one("verus! { fn f(p: *mut u8) { unsafe { NonNull::new_unchecked(p) }; unsafe { hint::unreachable_unchecked() } } }")
+        self.assertEqual(brief(rows, "verus"), [(ledger.PROVEN,), (ledger.PARTLY,)])
+
     def test_names_and_classes(self):
         rows = [r for r in one(self.TEXT) if r["kind"] == "unsafe-block"]
         self.assertEqual(brief(rows, "operations", "class"), [
@@ -253,7 +286,7 @@ class Annotations(unittest.TestCase):
     TEXT = "fn f(p: *mut u8) {\n    let n = 1;\n    unsafe { p.write(n) }\n}\n"
 
     def note(self, row, **changed):
-        fields = {"key": row["key"], "function digest": row["_digest"], "class": "B", "external input": "file", "verus": "",
+        fields = {"key": row["key"], "function digest": row["_digest"], "class": "B", "provable": "verus: a reason", "external input": "file", "verus": "",
                   "confidence": "high", "decided by": "reading", "basis": "a reason", **changed}
         return HEAD + "\t".join(fields[c] for c in ledger.NOTE_COLUMNS) + "\n"
 
@@ -271,7 +304,7 @@ class Annotations(unittest.TestCase):
 
     def test_wrong_notes_are_errors(self):
         rows = one(self.TEXT)
-        for changed in ({"class": "E"}, {"basis": ""}, {"decided by": "machine"}, {"verus": ledger.PROVEN}):
+        for changed in ({"class": "E"}, {"provable": "maybe: x"}, {"provable": "boundary"}, {"basis": ""}, {"decided by": "machine"}, {"verus": ledger.PROVEN}):
             with self.subTest(changed), self.assertRaises(SystemExit):
                 ledger.annotate(one(self.TEXT), self.note(rows[0], **changed))
         note = self.note(rows[0])

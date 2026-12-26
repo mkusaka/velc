@@ -50,6 +50,8 @@ struct Function {
     /// Has a `requires` clause, the only part of a contract that Verus checks.
     requires: bool,
     raw: bool,
+    /// Takes numbers only.
+    plain: bool,
     condition: String,
     digest: String,
     cfg: Vec<String>,
@@ -71,7 +73,6 @@ pub struct Found {
     uses: Vec<(String, String, Vec<String>)>,
     /// Symbols that this file defines for the linker, in Rust or in assembly.
     symbols: Vec<String>,
-    /// `use original as name`.
     /// Imported names, each with its full path.
     imports: Vec<(String, String)>,
     /// The macros defined here.
@@ -163,6 +164,22 @@ fn squeeze(text: &str) -> String {
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// Types without a pointer, by name. The last ones are complex numbers.
+const NUMBERS: &[&str] = &[
+    "i8", "i16", "i32", "i64", "i128", "isize", "u8", "u16", "u32", "u64", "u128", "usize", "f32",
+    "f64", "bool", "c_int", "c_uint", "c_long", "c_ulong", "c_char", "c_double", "c_float", "Pair",
+    "Pair64", "C32", "C64", "Lanes",
+];
+
+fn plain(sig: &Signature) -> bool {
+    sig.inputs.iter().all(|i| match &i.kind {
+        verus_syn::FnArgKind::Typed(p) => {
+            NUMBERS.contains(&p.ty.to_token_stream().to_string().as_str())
+        }
+        verus_syn::FnArgKind::Receiver(_) => false,
+    })
 }
 
 fn exported(attrs: &[Attribute], abi: Option<&Abi>) -> bool {
@@ -498,6 +515,7 @@ impl Scan<'_> {
                 .is_some(),
             requires: requires.is_some(),
             raw,
+            plain: plain(sig),
             condition: condition.clone(),
             digest: digest(&whole),
             cfg: self.cfg.clone(),
@@ -866,6 +884,7 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                             trusted: false,
                             requires: false,
                             raw: matches!(&f.sig.output, verus_syn::ReturnType::Type(_, _, _, ty) if depth(ty) > 0),
+                            plain: false,
                             condition: String::new(),
                             digest: String::new(),
                             cfg: s.cfg.clone(),
@@ -1253,7 +1272,7 @@ impl Found {
         let functions = json::list(&self.functions, |f| {
             format!(
                 "{{\"path\":{},\"name\":{},\"unsafe\":{},\"exported\":{},\"symbol\":{},\"verus\":{},\"ghost\":{},\
-                 \"trusted\":{},\"requires\":{},\"raw\":{},\"condition\":{},\"digest\":{},\"cfg\":{}}}",
+                 \"trusted\":{},\"requires\":{},\"raw\":{},\"plain\":{},\"condition\":{},\"digest\":{},\"cfg\":{}}}",
                 json::text(&f.path),
                 json::text(&f.name),
                 f.unsafe_,
@@ -1264,6 +1283,7 @@ impl Found {
                 f.trusted,
                 f.requires,
                 f.raw,
+                f.plain,
                 json::text(&f.condition),
                 json::text(&f.digest),
                 json::texts(&f.cfg)

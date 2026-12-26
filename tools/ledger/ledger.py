@@ -28,12 +28,14 @@ SUMMARY = "docs/porting/trust-summary.md"
 NOTES = "docs/porting/trust-annotations.tsv"
 ARCHES = ("aarch64", "x86_64")
 COLUMNS = ("location", "function", "component", "units", "arch", "context", "flags", "kind", "operations",
-           "required safety condition", "stated in", "external input", "verus", "class", "basis", "confidence",
+           "required safety condition", "stated in", "external input", "verus", "class", "provable", "basis", "confidence",
            "decided by", "key")
-NOTE_COLUMNS = ["key", "function digest", "class", "external input", "verus", "confidence", "decided by", "basis"]
+NOTE_COLUMNS = ["key", "function digest", "class", "provable", "external input", "verus", "confidence", "decided by", "basis"]
 CLASSES = ("A", "B", "C1", "C2", "D")
 PROVEN, PARTLY, MODEL, UNVERIFIED = "body proven", "partly", "model only", "unverified"
+PROVABLE = ("verus", "other", "boundary", "unknown")
 BODY, ASSUMED = "external_body trusted", "assumption trusted"
+STATES = (PROVEN, PARTLY, MODEL, BODY, ASSUMED, UNVERIFIED)
 
 
 class Stop(SystemExit):
@@ -222,6 +224,9 @@ FUNCTIONS = {
 }
 FUNCTIONS.update({n.split("::")[1]: k for n, k in list(FUNCTIONS.items())
                   if n.startswith("ptr::") and n.count("_") >= 1})
+# Unsafe functions of core for which the pinned vstd has a contract with
+# `requires` (std_specs/ptr.rs, slice.rs and result.rs).
+SPECIFIED = ("NonNull::new_unchecked", "get_unchecked", "get_unchecked_mut", "unwrap_unchecked")
 INTRINSIC = re.compile(r"_mm\d*_\w+|_xgetbv|__cpuid\w*|_rdtsc|v[a-z]+q?_(?:lane_|laneq_|n_|high_)?[usfp](?:8|16|32|64|128)\w*")
 
 
@@ -240,6 +245,13 @@ class Names:
             component = path.split("/")[1].removeprefix("velc-")
             for symbol in facts[path]["symbols"]:
                 self.owner.setdefault(symbol, component)
+        # Symbols that are defined by safe Rust functions of numbers only, not
+        # by an alias or assembly.
+        kinds = collections.defaultdict(set)
+        for fact in facts.values():
+            for symbol in fact["symbols"]:
+                kinds[symbol] |= {g["unsafe"] or not g["plain"] for g in fact["functions"] if g["exported"] and g["name"] == symbol} or {None}
+        self.safe = {symbol for symbol, found in kinds.items() if found == {False}}
 
     def of(self, path):
         near = frozenset(p for unit, *_ in self.ways.get(path, ()) for p in self.members[unit]) or frozenset([path])
@@ -295,6 +307,8 @@ def pointer(value, table):
         found = table["fn"].get(origin[5:], [])
         if found and all(g["raw"] for _, g in found):
             kind = "raw"
+    if origin == "call:__errno_location" and not moved:
+        return kind, "errno", moved
     return kind, origin.split(":")[0], moved
 
 
@@ -346,9 +360,11 @@ def operations(row, path, names):
             short = "::".join(re.sub(r"<.*", "", p) for p in parts[-2:])
             own, definition = names.function(path, name)
             if definition:
-                if definition["symbol"]:
-                    owner = names.owner.get(definition["symbol"])
-                    sure.append((f"C symbol {definition['symbol']}" + (f" ({owner})" if owner else ""), None, ""))
+                if symbol := definition["symbol"]:
+                    owner = names.owner.get(symbol)
+                    judged = (("D", "system call") if symbol == "__velc_syscall_cp" else
+                              ("B", "a safe function of velc; only its declaration makes the call unsafe") if symbol in names.safe else (None, ""))
+                    sure.append((f"C symbol {symbol}" + (f" ({owner})" if owner else ""), *judged))
                 elif own:
                     sure.append((f"unsafe fn {name}", None, ""))
                 elif own is None:
@@ -378,6 +394,8 @@ def operations(row, path, names):
 
 def judge(origin, moved):
     """Class of an access through a pointer, by the origin of the pointer."""
+    if origin == "errno":
+        return "B", "errno of the calling thread, which the runtime owns"
     if origin == "c":
         return ("A+D", "offset or length on a pointer from the C caller") if moved else ("D", "pointer from the C caller")
     return None, ""
@@ -395,6 +413,8 @@ def stated(row, path, names):
     for what, name, _ in row["ops"]:
         if what in ("call", "method"):
             own, definition = names.function(path, name)
+            if any(f"::{name}".endswith(f"::{known}") for known in SPECIFIED) and own is None and not definition:
+                called = True
             if definition and own is not False:
                 if not definition["requires"] or not definition["verus"]:
                     return False
@@ -445,6 +465,33 @@ def classify(row, function, ops, weak):
         if reasons:
             return "unknown", "in part: " + reasons, "-"
     return "unknown", "no rule of the tool fits", "-"
+
+
+def provable(row, function, state, kind_class, reasons):
+    """Whether a proof is possible at all, from the kind of operation; and why.
+
+    That something is not proven is no reason here. If a place holds several
+    facts, one that Verus can prove decides.
+    """
+    kind, classes = row["kind"], kind_class.split("+")
+    if kind == "unsafe-fn" and function["exported"]:
+        return "boundary: C caller, who has to keep this contract"
+    if state == PROVEN and kind in ("unsafe-block", "unsafe-fn"):
+        return "verus: proven here"
+    if kind in ("asm", "global-asm", "naked-asm"):
+        return "boundary: processor or kernel; assembly is outside Rust"
+    if kind == "unsafe-extern":
+        return "other: comparison of the declaration with the definition"
+    if kind in ("unsafe-block", "external-body"):
+        if "A" in classes:
+            return "verus: an index or length, under `requires` for the pointer"
+        if "B" in classes:
+            return "verus: a contract of the called code of velc states it"
+        if kind_class == "D" and reasons == "assembly":
+            return "boundary: processor or kernel; assembly is outside Rust"
+        if kind_class == "D" and reasons and all(r.endswith("from the C caller") for r in reasons.split("; ")):
+            return "boundary: C caller, who gave the pointer"
+    return "unknown"
 
 
 def short(text, limit=240):
@@ -517,11 +564,12 @@ def ledger(facts, unit_list, root=ROOT):
             if not condition and function and function["condition"] and row["kind"] != "unsafe-fn":
                 condition, source = function["condition"], "contract of the function around it"
             kind_class, basis, confidence = classify(row, function, ops, weak)
+            state = status(row, fact["functions"], assumed, path, names)
             rows.append({
                 "location": f"{path}:{row['line']}", "function": row["path"] or "-", "component": path.split("/")[1].removeprefix("velc-"),
                 "units": " ".join(shown) or "-", "arch": arch, "context": context, "flags": flags, "kind": row["kind"],
                 "operations": short(text), "required safety condition": short(condition), "stated in": source,
-                "external input": "unknown", "verus": status(row, fact["functions"], assumed, path, names), "class": kind_class,
+                "external input": "unknown", "verus": state, "class": kind_class, "provable": provable(row, function, state, kind_class, basis),
                 "basis": basis, "confidence": confidence, "decided by": "machine",
                 "key": f"{path}:{row['path'] or '-'}:{row['kind']}:{row['digest']}", "_digest": function["digest"] if function else "-",
                 "_arches": set(found), "_place": (path, row["line"], row["column"]), "_macro": row["macro"]})
@@ -564,6 +612,9 @@ def annotate(rows, text):
             continue
         if note["class"] != "unknown" and any(c not in CLASSES for c in note["class"].split("+")):
             errors.append(f"{key}: class {note['class']}")
+        value, _, why = note["provable"].partition(": ")
+        if value not in PROVABLE or bool(why) == (value == "unknown"):
+            errors.append(f"{key}: provable needs a value and a reason, not {note['provable']!r}")
         if note["decided by"] not in ("reading", "proof attempt"):
             errors.append(f"{key}: decided by {note['decided by']}")
         if note["confidence"] not in ("high", "medium", "low") or not note["basis"]:
@@ -573,7 +624,7 @@ def annotate(rows, text):
             if note["verus"] != MODEL or row["verus"] != UNVERIFIED:
                 errors.append(f"{key}: {note['verus']} cannot replace {row['verus']}")
             row["verus"] = note["verus"]
-        for name in ("class", "confidence", "decided by", "basis"):
+        for name in ("class", "provable", "confidence", "decided by", "basis"):
             row[name] = note[name]
         if note["external input"]:
             row["external input"] = note["external input"]
@@ -620,13 +671,22 @@ def summary(rows, facts, ways):
         mine = [r for r in counted if arch in r["_arches"]]
         classes = sorted({r["class"] for r in counted}, key=lambda c: (c == "unknown", c))
         body = []
-        for value in (PROVEN, PARTLY, MODEL, BODY, ASSUMED, UNVERIFIED):
+        for value in STATES:
             n = collections.Counter(r["class"] for r in mine if r["verus"] == value)
             body.append([value, *(n[c] for c in classes), sum(n.values())])
         n = collections.Counter(r["class"] for r in mine)
         body.append(["**all**", *(n[c] for c in classes), len(mine)])
         out.append(f"## {arch}: unsafe blocks, functions, implementations and extern blocks\n")
         out.append(grid(["Verus", *classes, "all"], body))
+        body = []
+        for value in PROVABLE:
+            some = [r for r in mine if r["provable"].split(":")[0] == value]
+            n = collections.Counter(r["verus"] for r in some)
+            body.append([value, *(n[s] for s in STATES), len(some)])
+        out.append("Whether a proof is possible, against what is proven:\n")
+        out.append(grid(["provable", *STATES, "all"], body))
+        todo = sum(r["provable"].startswith("verus") and r["verus"] != PROVEN for r in mine)
+        out.append(f"Provable with Verus and not proven: {todo}.\n")
     n = collections.Counter(r["decided by"] for r in counted)
     missing = collections.Counter(r["kind"] for r in counted if not r["required safety condition"])
     out.append("## Quality of the ledger\n")

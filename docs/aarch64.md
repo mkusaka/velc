@@ -85,7 +85,8 @@ with its operations, its written safety condition and its Verus status, for both
 targets; [the counts](porting/trust-summary.md) are separate for each. The table
 is made by [`tools/ledger/ledger.py`](../tools/ledger/README.md), which parses the
 source, and `--check` fails if it is out of date. Code outside `verus!` is
-unverified there, also in a unit that passes Verus.
+unverified there, also in a unit that passes Verus. The column `provable` says
+whether a proof is possible at all, or whose promise the place rests on.
 
 [Every musl source file](porting/musl-map.tsv) is mapped to the units that
 define its public names; the file is made by `tools/aarch64/upstream_map.py`.
