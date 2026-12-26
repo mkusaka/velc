@@ -2,8 +2,13 @@
 A run with a third item is for velc alone and says what it prints: musl's
 answer there depends on the memory next to its own.
 """
+import platform
 import struct
 
+X86 = platform.machine() == "x86_64"
+# The option for calls of __tls_get_addr, and the one for descriptors.
+TRADITIONAL = "-mtls-dialect=" + ("gnu" if X86 else "trad")
+DESCRIPTORS = "-mtls-dialect=" + ("gnu2" if X86 else "desc")
 WHO = 'const char *who(void) { return "%s"; }'
 ASK = 'const char *who(void); int main(void) { say("%s", who()); return 0; }'
 
@@ -12,7 +17,7 @@ def case_search_order(b):
     for place in ("env1", "env2", "rpath", "sys/lib", "sys/other"):
         b.so(f"{place}/libw.so", WHO % place)
     (b.root / "sys/etc").mkdir()
-    (b.root / "sys/etc/ld-musl-aarch64.path").write_text(f"{b.root}/none\n{b.root}/sys/other:{b.root}/sys/lib\n")
+    (b.root / f"sys/etc/ld-musl-{platform.machine()}.path").write_text(f"{b.root}/none\n{b.root}/sys/other:{b.root}/sys/lib\n")
     b.exe(ASK, "-Wl,-rpath," + str(b.root / "rpath"), libs=["rpath/libw.so"])
     b.exe(ASK, name="plain", libs=["rpath/libw.so"])
     nested = ["ROOT/sys/lib/ld.so"]
@@ -150,17 +155,16 @@ int main(void) { pthread_t a; show("main"); tv = 9;
 
 def case_startup_tls(b):
     runs = []
-    for model in ("", "-ftls-model=initial-exec", "-mtls-dialect=trad"):
-        tag = model[-4:].strip("-=") or "desc"
-        b.so(f"{tag}/libt.so", TLS, *([model] if model else []))
-        b.exe(USE_TLS, "-Wl,-rpath,$ORIGIN/" + tag, *([model] if model else []), name=tag + "-main", libs=[tag + "/libt.so"])
+    for tag, model in (("desc", DESCRIPTORS), ("exec", "-ftls-model=initial-exec"), ("trad", TRADITIONAL)):
+        b.so(f"{tag}/libt.so", TLS, model)
+        b.exe(USE_TLS, "-Wl,-rpath,$ORIGIN/" + tag, model, name=tag + "-main", libs=[tag + "/libt.so"])
         runs.append(([f"./{tag}-main"], {}))
     return runs
 
 
 def case_loaded_tls(b):
-    b.so("libt.so", TLS)
-    b.so("libtrad.so", TLS, "-mtls-dialect=trad")
+    b.so("libt.so", TLS, DESCRIPTORS)
+    b.so("libtrad.so", TLS, TRADITIONAL)
     # musl names no symbol for a local one: it prints an unset variable.
     b.so("libie.so", "__thread int tv; int *tv_at(void) { return &tv; }", "-ftls-model=initial-exec")
     b.so("libuse.so", "extern __thread int tv; int use(void) { return ++tv; }", libs=["libt.so"])
@@ -240,9 +244,38 @@ def case_reserved_tls(b):
     return [(["./main"], {}), (["./many"], {}), (["./race"], {})]
 
 
+# Puts a pattern into all registers, asks for v and counts what changed. Only
+# rax and the flags may. With AVX the upper halves of ymm0 to ymm15 count too.
+PROBE_X86 = """__thread long v = 5; __thread long w[4096]; long run(void) { unsigned char want[512], got[512];
+  long good, *at; int avx = __builtin_cpu_supports("avx"); unsigned long in[14], out[14];
+  for (int i = 0; i < 512; i++) want[i] = got[i] = i * 7 + 3;
+  for (int i = 0; i < 14; i++) in[i] = 0x1111111111111111ul * (i + 1);
+  struct { void *want, *got, *in, *out; long avx; } a = {want, got, in, out, avx};
+  __asm__ volatile("push %%rbp\\n push %%rbx\\n sub $24,%%rsp\\n mov %%rax,(%%rsp)\\n mov (%%rax),%%rcx\\n"
+    " cmpl $0,32(%%rax)\\n je 1f\\n"
+    " .irp n,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15\\n vmovdqu 32*\\\\n(%%rcx),%%ymm\\\\n\\n .endr\\n jmp 2f\\n1:\\n"
+    " .irp n,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15\\n movdqu 32*\\\\n(%%rcx),%%xmm\\\\n\\n .endr\\n2:\\n"
+    " mov 16(%%rax),%%rax\\n mov (%%rax),%%rbx\\n mov 8(%%rax),%%rcx\\n mov 16(%%rax),%%rdx\\n mov 24(%%rax),%%rsi\\n"
+    " mov 32(%%rax),%%rdi\\n mov 40(%%rax),%%rbp\\n mov 48(%%rax),%%r8\\n mov 56(%%rax),%%r9\\n mov 64(%%rax),%%r10\\n"
+    " mov 72(%%rax),%%r11\\n mov 80(%%rax),%%r12\\n mov 88(%%rax),%%r13\\n mov 96(%%rax),%%r14\\n mov 104(%%rax),%%r15\\n"
+    " lea v@tlsdesc(%%rip),%%rax\\n call *v@tlscall(%%rax)\\n mov %%rax,8(%%rsp)\\n"
+    " mov (%%rsp),%%rax\\n mov 24(%%rax),%%rax\\n mov %%rbx,(%%rax)\\n mov %%rcx,8(%%rax)\\n mov %%rdx,16(%%rax)\\n"
+    " mov %%rsi,24(%%rax)\\n mov %%rdi,32(%%rax)\\n mov %%rbp,40(%%rax)\\n mov %%r8,48(%%rax)\\n mov %%r9,56(%%rax)\\n"
+    " mov %%r10,64(%%rax)\\n mov %%r11,72(%%rax)\\n mov %%r12,80(%%rax)\\n mov %%r13,88(%%rax)\\n mov %%r14,96(%%rax)\\n"
+    " mov %%r15,104(%%rax)\\n mov (%%rsp),%%rax\\n mov 8(%%rax),%%rcx\\n cmpl $0,32(%%rax)\\n je 3f\\n"
+    " .irp n,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15\\n vmovdqu %%ymm\\\\n,32*\\\\n(%%rcx)\\n .endr\\n vzeroupper\\n jmp 4f\\n3:\\n"
+    " .irp n,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15\\n movdqu %%xmm\\\\n,32*\\\\n(%%rcx)\\n .endr\\n4:\\n"
+    " mov 8(%%rsp),%%rax\\n add %%fs:0,%%rax\\n add $24,%%rsp\\n pop %%rbx\\n pop %%rbp\\n"
+    : "=a"(at) : "0"(&a) : "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "cc", "memory",
+      "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6", "xmm7", "xmm8", "xmm9", "xmm10", "xmm11", "xmm12", "xmm13",
+      "xmm14", "xmm15");
+  good = *at; for (int i = 0; i < 14; i++) good += 1000l * (in[i] != out[i]);
+  for (int i = 0; i < 512; i++) good += 1000000l * (want[i] != got[i]); return good; }"""
+
+
 def case_tlsdesc_registers(b):
     # A descriptor call may change x0 only, even when it creates the image.
-    b.so("libt.so", """__thread long v = 5; __thread long w[4096];
+    b.so("libt.so", PROBE_X86 if X86 else """__thread long v = 5; __thread long w[4096];
       __asm__(".text\\n.globl probe\\nprobe:\\n stp x29,x30,[sp,#-16]!\\n"
       " mov x9,#9\\n mov x10,#10\\n mov x15,#15\\n mov x17,#17\\n mov x2,#2\\n mov x7,#7\\n"
       " fmov d0,#1.0\\n fmov d7,#2.0\\n fmov d16,#3.0\\n fmov d31,#4.0\\n cmp x9,x9\\n"
@@ -250,7 +283,7 @@ def case_tlsdesc_registers(b):
       " cset x3,eq\\n mrs x4,tpidr_el0\\n ldr x0,[x4,x0]\\n add x0,x0,x9\\n add x0,x0,x10\\n add x0,x0,x15\\n"
       " add x0,x0,x17\\n add x0,x0,x2\\n add x0,x0,x7\\n add x0,x0,x3,lsl #8\\n fadd d0,d0,d7\\n fadd d16,d16,d31\\n"
       " fadd d0,d0,d16\\n fcvtzs x1,d0\\n add x0,x0,x1,lsl #12\\n ldp x29,x30,[sp],#16\\n ret\\n");
-      long probe(void); long run(void) { return probe(); }""")
+      long probe(void); long run(void) { return probe(); }""", *(["-mno-red-zone"] if X86 else []))
     b.exe("""static long (*f)(void); static void *t(void *p) { say("%ld %ld", f(), f()); return 0; }
       int main(void) { void *h = dlopen("./libt.so", RTLD_NOW); if (!h) say("%s", why()); f = dlsym(h, "run"); t(0);
       pthread_t a; pthread_create(&a, 0, t, 0); pthread_join(a, 0); return 0; }""")

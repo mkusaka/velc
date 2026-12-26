@@ -118,8 +118,8 @@ def main():
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("only", nargs="*")
     args = parser.parse_args()
-    if platform.machine() != "aarch64":
-        raise SystemExit("native aarch64 required")
+    if platform.machine() not in ("aarch64", "x86_64"):
+        raise SystemExit("aarch64 or x86-64 required")
     args.out.mkdir(parents=True, exist_ok=True)
     args.musl, args.velc = args.musl.resolve(), args.velc.resolve()
     jobs = [(n[5:], f, args) for n, f in vars(cases).items()
