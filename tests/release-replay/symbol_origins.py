@@ -24,7 +24,7 @@ prev = next(i for i in range(idx-1, -1, -1) if "libvelc.a(" in lines[i])
 assert "libvelc.a(velc.o)" in lines[prev]
 with tempfile.TemporaryDirectory() as d:
     tmp = Path(d)
-    for name in ("libvelc.a","libc.so","loader.o","entry.o"):
+    for name in ("libvelc.a","libc.so","ldso.o"):
         (tmp/name).symlink_to(stage/name)
     for kind in ("foreign member", "shifted final address"):
         changed = lines.copy()

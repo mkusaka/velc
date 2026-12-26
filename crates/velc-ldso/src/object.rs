@@ -11,7 +11,6 @@ use core::ptr;
 const _: () = assert!(size_of::<Sym>() == 24);
 pub(crate) const PT_INTERP: u32 = 3;
 pub(crate) const PT_PHDR: u32 = 6;
-pub(crate) const STB_LOCAL: u8 = 0;
 pub(crate) const STB_WEAK: u8 = 2;
 
 pub(crate) mod dt {

@@ -28,7 +28,7 @@ mkdir -p ieee
 cp "$elf/libvelc.a" ieee/libvelc.a
 cp exact.o ieee/strtod.o
 (cd ieee; ar r libvelc.a strtod.o)
-ld -shared -e _dlstart -Bsymbolic-functions -z defs -z now -z relro -z text -z noexecstack --hash-style=both --build-id=sha1     -o ieee/libc.so "$elf/entry.o" "$elf/loader.o" --whole-archive ieee/libvelc.a --no-whole-archive
+ld -shared -e _dlstart --dynamic-list="$root/crates/velc-ldso/src/dynamic.list" -soname libc.so -z defs -z now -z relro -z text -z noexecstack --hash-style=both --build-id=sha1     -o ieee/libc.so "$elf/ldso.o" --whole-archive ieee/libvelc.a --no-whole-archive
 pdir="$PWD/ieee"
 for t in matrix minstack; do
     "$cc" -std=c11 -I"$M/include" -O2 -Wall -Wextra -Werror -fno-builtin -fPIE -c "$here/$t.c" -o "$t.o"

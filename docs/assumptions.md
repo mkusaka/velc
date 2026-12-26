@@ -179,9 +179,18 @@ C caller and back. The proofs follow it, except in these places.
 
 ## ELF files and the start of a process
 
-Used by the dynamic linker of AArch64 (`crates/velc-ldso/src`). What a file says before it
-is mapped is never taken for granted. After that musl believes it, and so does this
-linker. A file that breaks E3 to E6 can make either of them read or write anywhere.
+Used by the dynamic linker (`crates/velc-ldso/src`). What a file says before it is mapped
+is never taken for granted. After that musl believes it.
+
+On x86-64 every mapped file, and the program that the kernel mapped, is checked once
+before it is used (`audit.rs`). Verus proves for every content that the checks read only
+memory of the object, and that an object which passes them has tables as `Image::describes`
+asks for, a dynamic section that ends, and relocations that name symbols of the table and
+write into writable segments and into none of these tables. So E3 to E6 follow from E11
+and E12 there, except for the interpreter itself and the vDSO, which are not checked. No
+proof joins the check and the later use: that both speak of the same object is only read.
+On AArch64 the linker believes a mapped file as musl does. A file that breaks E3 to E6 can
+make it read or write anywhere.
 
 | | assumption | used by | test |
 |---|---|---|---|
@@ -195,22 +204,8 @@ linker. A file that breaks E3 to E6 can make either of them read or write anywhe
 | E8 | Memory from the allocator has the size that was asked for, is aligned to 16 bytes and belongs to the caller; zero bytes are a value of the types stored there | `fresh`, `over` in `shelf.rs` | `gaps/blocks.c`; alloc proves the size and the alignment, but no proof joins the two units |
 | E9 | One thread at a time changes the list of objects and what belongs to them: startup has one thread, later the lock of `run.rs` is held, and a second one for `visitor` and `constructed`. As in musl, `dl_iterate_phdr` reads the number of loads, and `queue` the `visitor`, without the lock that their writers hold | the callers in `api.rs`, `load.rs`, `reloc.rs`, `run.rs`; no proof uses or shows it | `dynamic/cases.py` (threads, fork) |
 | E10 | A slice and a C string of a caller are what their types say | `whole` in `records.rs`, `string` in `tables.rs` | none |
-
-Used by the loader of x86-64 (`crates/velc-loader/src`). It does not need E3 to E6: every
-number of every table is checked against the place that the file was mapped to, and an
-object that breaks a rule is refused. It shares `memory.rs`, `records.rs` and `shelf.rs`
-with the linker above, so E7 and E8 hold for it as well.
-
-| | assumption | used by | test |
-|---|---|---|---|
-| E11 | The kernel maps the program, the interpreter and the vDSO as their program headers say, and nobody changes their read-only pages. The entry of the interpreter gives the address where the kernel mapped it | `kernel_image` in `space.rs`, `prepare` in `bootstrap.rs` | every program |
-| E12 | `mmap` without a fixed place gives a range that nobody uses, and maps the pages of a file with the protection that is asked for; with a fixed place and `munmap` it changes only the pages that it is given | `reserve`, `view`, `replace`, `unmap`, `give_up` in `mapping.rs`, `protect` in `relocs.rs` | `tests/loader` |
-| E13 | Nobody writes to a file or cuts it while it is mapped. The headers are compared again after the mapping, but later changes would be seen in the tables, and a page that is gone ends the process with SIGBUS, as with musl | `view`, `settle` in `mapping.rs` | `tests/loader/damaged.sh` for files that are damaged from the start |
-| E14 | What is given up is not used afterwards: a load that fails is the only one to know the addresses of its images and names | `give_up` in `mapping.rs`, `free_name` in `state.rs`; the leases show that each is given up once and with its own length | rollbacks in `tests/loader` |
-| E15 | One thread at a time changes the published images, and finds what the last one left. Startup has one thread, later the lock of `enter` is held. Only valid records come into the table, and only `global` and the number of the destruction change in it | `registry.rs`; it is a `static mut`, which the pinned Verus does not support | `tests/loader`, `tests/start-forest` |
-| E16 | The words of the writable segment of a published image change under the hands of its program. The proof takes what it reads there for any number, and calls an address only if it lies in the text of the image | `address`, `dynamic` in `layout.rs`, `invoke` in `bootstrap.rs` | none |
-| E17 | The name given to `dlopen` or `dlsym` is a C string that stays during the call | `string` in `space.rs`, `find` and `dlopen` in `dynapi.rs` | none; the C standard asks for it |
-| E18 | `open`, `close`, `fstat`, `readlink`, `malloc`, `free`, `_Exit` and the functions of velc-rt for thread-local data do what their names say | `state.rs`, `early_thread` in `standalone.rs` | `tests/loader`, `tests/start-chain-tls` |
+| E11 | x86-64: the kernel maps an object as its program headers say. The bytes of its segments that the file has to give are there, because the size of the file was checked (`mappable`), and without a write they stay as they are. All of it is writable while relocations of the code are applied (DT_TEXTREL). An address in it can be made from a number | `Memory`, `row`, `memory`, `segment`, `exposed` in `audit.rs`, `file_size` in `mapping.rs` | `tests/loader/damaged.sh` damages each word of the metadata of a component in turn |
+| E12 | x86-64: nobody writes to a file or cuts it while it is mapped, and until its constructors run only the relocations of the linker change its memory. The words of a writable segment, for instance the functions to call, are read again after the relocations | the same | none; a page that is gone ends the process with SIGBUS, as with musl |
 
 ## What comes from C callers, files and the network
 

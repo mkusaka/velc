@@ -30,7 +30,7 @@ def inventory(tree):
     code = "import json,components as c;print(json.dumps(c.STATIC))"
     text = subprocess.run([sys.executable, "-B", "-c", code], cwd=tree / "verification",
                           check=True, capture_output=True, text=True).stdout
-    units = {"runtime": ("rt", "velc_runtime", []), "loader": ("loader", "velc_loader", []),
+    units = {"runtime": ("rt", "velc_runtime", []), "ldso": ("ldso", "velc_ldso", []),
              "core": ("ffi", "velc", ["-Ctarget-cpu=x86-64", "-Cforce-unwind-tables=no"])}
     for crate, unit in json.loads(text).items():
         units[unit] = (crate, f"velc_{crate}", [])

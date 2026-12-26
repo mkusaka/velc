@@ -60,6 +60,16 @@ impl Sym {
         info >> 4
     }
 
+    /// No search for the name: a local symbol. A build with `velc_protected_local`
+    /// also takes the object's own protected function; musl searches all objects.
+    #[inline(always)]
+    pub fn own(&self, protected: bool) -> (r: bool)
+        ensures r == (self.info >> 4 == 0
+            || protected && self.info & 15 == 2 && self.other & 3 == 3 && 0 < self.shndx < 0xff00),
+    {
+        self.bind() == 0 || protected && self.kind() == 2 && self.other & 3 == 3 && self.shndx != 0 && self.shndx < 0xff00
+    }
+
     pub fn visible(&self) -> (r: bool)
         ensures r == exported(*self),
     {

@@ -72,8 +72,8 @@ make full-abi
 
 - `libvelc.a`: the native archive for static ET_EXEC and static PIE.
 - `libvelc.so`: the leaf-only DSO for comparison inside a foreign process.
-- `libc.so`: an [owned ELF interpreter and libc](crates/velc-loader/README.md)
-  for one supported, dynamically linked PIE. Never dlopen it into a host process
+- `libc.so`: the C library, which is also the [dynamic linker](crates/velc-ldso/README.md).
+  Never dlopen it into a host process
   or install it in a system directory.
 
 Verus compiles the [reviewed no_std modules](verification/components.py); a second rustc compile with the
@@ -160,12 +160,11 @@ file-backed mappings while the controlled process is running.
 
 For a trusted local module, use `tools/velc-cc -shared -O2 extension.c -o
 extension.so`, then call `dlopen("./extension.so", RTLD_NOW | RTLD_LOCAL)`
-from a dynamically linked client. The bounded [module profile](crates/velc-loader/README.md)
-supports independent DSOs and acyclic local dependency graphs of up to eight images
-under exact dollar-ORIGIN runpaths. Runtime and startup handle shared descendants.
-Runtime graph tests run on guarded 16 KiB stacks; symbol lookup, promotion, initialization and original SQLite/zlib plugins are paired against musl. This is not general-purpose library search.
+from a dynamically linked client. The [dynamic linker](crates/velc-ldso/README.md) searches
+and binds as musl does; tests with shared dependencies, SQLite and zlib run the same files
+under both.
 The [same-ELF sibling tests](tests/chain/README.md) check initialization
-order, handle and global lookup, and fail-closed allocation rollback. General-dynamic TLS for local DSOs is covered by paired tests; loaded initial-exec TLS is rejected. A successful `dlclose` does **not**
+order, handle and global lookup, and what remains after a failure. A successful `dlclose` does **not**
 unload storage or run the destructors. The test harness compares two
 unchanged plugin/application pairs against pinned musl and links another
 pair entirely with the candidate SDK. It checks all three live image inodes,

@@ -16,7 +16,7 @@ must match byte for byte. Only Verus-emitted objects are packaged in the
 archive. The build extracts each member again and compares the resulting
 bytes. The hosted comparison DSO uses only the PIC core. The dynamic
 interpreter links the same archive, its own independently verified loader
-object and an assembly entry. The link map must identify each member.
+object, which contains its assembly entry. The link map must identify each member.
 `crt1.o`, `rcrt1.o` and `Scrt1.o` are separately assembled program entries.
 No host libc is linked into these candidate outputs.
 
@@ -324,16 +324,13 @@ buffer and malformed lengths without exporting it in a production object.
 
 ### Dynamic application assurance
 
-The [owned interpreter](../crates/velc-loader/README.md) is not the
-shared library used by the benchmark harness. Its machine-checked logic
-includes table geometry, equality of bounded names over immutable byte
-observations, eager relocation arithmetic, GNU-only input boundaries, COPY object
-windows and data-slot decisions, writable target windows and
-hook dispatch bounds. `_dlstart` is assembly: its ledger entries refer to
-the checked code it calls, not to assembly semantics. The kernel, linker
-output, in-memory metadata, global plan publication and FFI retain explicit
-trust boundaries. The tests switch an isolated interpreter path between
-the oracle and candidate; they do not change the system interpreter.
+The [dynamic linker](../crates/velc-ldso/README.md) is not part of the
+shared library that the benchmark harness uses. Its README says what is proved
+about headers, tables, relocations and the check of a mapped file on x86-64.
+`_dlstart` is assembly: its ledger entries refer to the checked code that it
+calls. The kernel, the list of objects, called constructors and the promises of
+the C caller stay trust boundaries. The tests switch an isolated interpreter
+path between the oracle and velc; they do not change the system interpreter.
 
 
 ### Additional bounded domains

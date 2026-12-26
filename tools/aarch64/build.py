@@ -32,14 +32,14 @@ NOT_APPLICABLE = {
     "exp80", "hypot80", "round80", "x87round", "hyper80", "invhyper80",
     "lgammal", "select80", "cbrt80", "rem80",
 }
-# Units without an x86_64 counterpart: unit name to crate name.
-AARCH64_ONLY = {"quad": "quad", "ldso": "ldso"}
+# Units that are no member of the archive of x86_64: unit name to crate name.
+NOT_IN_ARCHIVE = {"quad": "quad", "ldso": "ldso"}
 
 
 def units(names):
     yield "core", "crates/velc-ffi/src/lib.rs", "velc", "2021"
     yield "runtime", "crates/velc-rt/src/standalone.rs", "velc_runtime", "2024"
-    for crate, unit in {**components.STATIC, **AARCH64_ONLY}.items():
+    for crate, unit in {**components.STATIC, **NOT_IN_ARCHIVE}.items():
         if unit in NOT_APPLICABLE:
             continue
         yield unit, f"crates/velc-{crate}/src/standalone.rs", f"velc_{crate}", "2024"

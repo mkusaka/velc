@@ -1,18 +1,19 @@
-# Dynamic linker of the AArch64 runtime
+# Dynamic linker
 
 `libc.so` is one file: the C library, the program interpreter and, when it is
 executed itself, the tool that runs or lists a program. This crate is linked
-into that file only. It replaces the restricted x86_64 loader in
-`velc-loader`, which stays the interpreter on x86_64.
+into that file only.
 
 | File | Purpose |
 |---|---|
-| `start.rs`, `start_aarch64.S` | self-relocation, program or command startup |
+| `start.rs`, `start_*.S` | self-relocation, program or command startup |
+| `machine_*.rs`, `tlsdesc_*.S` | what the ABI decides: relocation types, place of thread-local data |
 | `load.rs` | path search, mapping, dependencies, module numbers |
 | `lookup.rs`, `reloc.rs` | symbol scopes, versions, relocation, lazy retries |
 | `run.rs` | constructor order, destructors, locks, fork |
 | `api.rs` | `dlopen`, handle queries, `dladdr`, `dl_iterate_phdr` |
 | `mapping.rs` | mapping of a file, whose numbers nobody has checked |
+| `audit.rs` | x86-64 only: check of a mapped file before its first use |
 | `stores.rs` | what each type of relocation reads and stores |
 | `records.rs`, `relr.rs` | program headers, dynamic section, relocation and function tables |
 | `tables.rs` | search in symbol, hash and version tables |
@@ -36,6 +37,18 @@ on first use, through `__tls_get_addr` or a TLS descriptor.
   * a dynamic section that does not end inside that range;
   * a thread-local template outside of it, or longer than its memory;
   * program headers that do not all lie in the bytes that were read for them.
+* x86-64 also refuses these before anything of the file runs. musl reads or writes
+  outside of the object then, or goes on by luck:
+  * a file that ends before the bytes of a segment do, segments that share a page or
+    are not in order, and a segment larger than the address space (`ENOMEM`);
+  * symbol, string, hash and version tables that are not in a readable segment, whose
+    chains do not end, or whose names are no strings;
+  * a relocation that names no symbol, or writes outside of the writable segments or
+    over the tables and the dynamic section;
+  * a copied symbol whose definition is shorter than the copy;
+  * constructors and destructors that are not in an executable segment.
+
+  DT_SYMBOLIC is ignored, as in musl. AArch64 believes a mapped file as musl does.
 * `dl_iterate_phdr` gives no program headers if the file says that they are in
   a segment and they do not fit there.
 
@@ -56,7 +69,13 @@ their memory, whatever count the file gives; that `$ORIGIN` is expanded as
 specified; and that dynamic sections, header tables, relocation tables and
 function arrays are read only up to their end.
 
-A mapped file is trusted, and musl trusts it in the same places. `tables.rs` states
+On x86-64 the check of a mapped file is proved: for every content it reads only memory
+of the object, and an object that passes keeps `Image::describes`, and each of its
+relocations names a symbol and writes only where the list above allows it. The checks of
+file size, header table, copies, constructors and strings outside of the tables are
+tested, not proved. No proof joins the check and the later use.
+
+On AArch64 a mapped file is trusted, and musl trusts it in the same places. `tables.rs` states
 what its symbol, string, hash and version tables have to keep. Under these
 conditions, which are written as `Image::describes`, a search reads only cells of
 the tables, ends, and gives a symbol with the wanted name, a defined one if that was

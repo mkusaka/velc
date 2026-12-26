@@ -40,8 +40,7 @@ cmp "$stage/runtime.o" "$stage/runtime-rustc.o"
 "${CC:-cc}" -c crates/velc-rt/src/crt1.S -o "$stage/crt1.o"
 "${CC:-cc}" -DVELC_STATIC_PIE -c crates/velc-rt/src/crt1.S -o "$stage/rcrt1.o"
 ./tools/static.sh "$stage"
-"${CC:-cc}" -c crates/velc-loader/src/entry.S -o "$stage/entry.o"
-"${CC:-cc}" -c crates/velc-loader/src/Scrt1.S -o "$stage/Scrt1.o"
+"${CC:-cc}" -c crates/velc-ldso/src/Scrt1_x86_64.S -o "$stage/Scrt1.o"
 for mode in "${modes[@]}"; do
     stage="$tmp/$mode"
     mkdir "$stage"
@@ -81,12 +80,12 @@ for mode in "${modes[@]}"; do
       exit 1
     fi
     # Keep the freestanding interpreter out of the hosted primitive DSO.
-    # Its local function bindings and checked data interposition, eager RELRO and 0 DT_NEEDED are mandatory.
+    # Only the names of dynamic.list may be interposed; eager RELRO and 0 DT_NEEDED are mandatory.
     # Names that Rust exports between its own objects are not part of the interface.
     echo '{ local: _R*; _ZN*; };' >"$stage/private.map"
-    ld -shared -e _dlstart -Bsymbolic-functions -z defs --version-script="$stage/private.map" -z now -z relro -z text -z noexecstack \
+    ld -shared -e _dlstart --dynamic-list=crates/velc-ldso/src/dynamic.list -soname libc.so -z defs --version-script="$stage/private.map" -z now -z relro -z text -z noexecstack \
        --hash-style=both --build-id=sha1 -Map="$stage/interpreter.map" \
-       -o "$stage/libc.so" "$stage/entry.o" "$stage/loader.o" \
+       -o "$stage/libc.so" "$stage/ldso.o" \
        --whole-archive "$stage/libvelc.a" --no-whole-archive
     test -z "$(nm -D --undefined-only "$stage/libc.so")"
     readelf -lWd "$stage/libc.so" >"$stage/interpreter-elf.txt"

@@ -119,8 +119,8 @@ and tested, not machine-code-proven. `AT_SECURE`, foreign-ELF
 startup, dynamic TLS, pthreads and cancellation are unsupported.
 The allocator and stdio streams are separate members. AT_SECURE is
 refused. A static entry still rejects a foreign interpreter. The
-[owned interpreter](../../velc-loader/README.md) has a separate trusted
-handoff that admits PT_INTERP only for an already-relocated supported PIE.
+[dynamic linker](../../velc-ldso/README.md) uses `loaded.rs`, which
+gives it a thread record before it loads anything.
 
 Reference used: musl v1.2.6, commit
 `9fa28ece75d8a2191de7c5bb53bed224c5947417`.

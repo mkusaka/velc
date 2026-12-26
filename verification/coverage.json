@@ -1197,35 +1197,15 @@
       "runtime::startup_checks::describe_static",
       "runtime::startup_checks::phdr_shape",
       "runtime::startup_checks::tcb_place",
-      "loader::layout::vdso",
-      "loader::bootstrap::prepare",
-      "loader::binding::unique_supply",
-      "loader::binding::bind_startup",
-      "loader::binding::bind_startup_component",
-      "loader::binding::global_startup",
-      "loader::binding::prior_value",
-      "loader::dynapi::plugins::next_initializer",
-      "loader::binding::lifecycle_kind",
-      "loader::binding::lifecycle_shape",
-      "loader::binding::lifecycle_tags",
-      "loader::binding::disjoint_definitions",
-      "loader::dynapi::plugins::kernel_link",
-      "loader::dynapi::plugins::startup_slot",
-      "loader::dynapi::plugins::startup_ids",
-      "loader::dynapi::plugins::seen_before",
-      "loader::dynapi::plugins::acceptable_order",
-      "loader::dynapi::plugins::scope_append",
-      "loader::dynapi::plugins::prior_row",
-      "loader::binding::startup_tls_symbol",
-      "loader::binding::startup_tls_profile",
-      "loader::binding::tls_candidate",
-      "loader::binding::startup_tls_find",
-      "loader::relocs::startup_gd_value",
-      "runtime::startup_checks::refresh_window"
+      "runtime::startup_checks::refresh_window",
+      "ldso::records::Headers::of_file",
+      "ldso::records::headers_fit",
+      "ldso::audit::usable",
+      "ldso::audit::Table::agrees"
     ],
-    "property": "Native main-image/TLS/PHDR bounds, bounded $ORIGIN edge publication, single-chain or multi-root constructor choice, first-supply binding, and a validated permutation in which every provider dependency precedes its consumer.",
-    "trust": "ELF mapping, actual callback effects and publication are external. The dynamic subset additionally describes the provider and optional kernel VDSO.",
-    "remaining": "Prove full callback/relocation/lifetime semantics and general graphs. Up to eight startup DSOs. Provider symbol overlap is refused except for the exact conventional _init/_fini definitions whose addresses match each image’s checked nonzero DT_INIT/DT_FINI tag and whose provider definition is weak/default. This does not permit ambiguous imports. The executable may have multiple direct roots sharing descendants but each DSO may itself need at most one non-libc dependency. A private transaction buffer is allocated before callbacks; allocation and raw mapping effects are trusted. Each DSO may use private local-dynamic TLS or unique strong/default general-dynamic TLS bindings to an admitted startup DSO; initialization/copying of each descriptor and ELF/TCB effects themselves remain trusted. No public DSO TLS preemption, arbitrary branches or general symbol-version support."
+    "property": "The program headers of an object are read inside of its memory. Startup of a static program has its own checked header and thread-local geometry.",
+    "trust": "The list of objects and its lock. That the kernel maps what the program headers say, that nobody changes the file, and that memory of the object is where the table of headers puts it.",
+    "remaining": "Prove the list of objects and the effect of the callback."
   },
   {
     "symbols": [
@@ -1233,13 +1213,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "loader::binding::location",
-      "loader::binding::name_at",
-      "loader::layout::vdso"
+      "ldso::tables::Readable::nearest",
+      "ldso::tables::symbol_count",
+      "ldso::tables::listed"
     ],
-    "property": "Interpreter only: symbol index and valid returned name bounds; chosen address contains the query. Static dladdr is separately a no-match implementation per static reference semantics and has no proof claim.",
-    "trust": "C information record stores, mapped ELF, name byte view and correct symbol ownership. Does not prove alias selection or VDSO symbol resolution.",
-    "remaining": "Specify nearest-symbol and same-address alias priority, dynamic unloading and the static information-frame guarantee."
+    "property": "Interpreter only: the nearest symbol at or below the address comes from cells that the tables have. The static dladdr finds nothing, as in musl, and has no proof claim.",
+    "trust": "The record of the C caller, and the list of objects.",
+    "remaining": "Prove which object an address belongs to."
   },
   {
     "symbols": [
@@ -3179,30 +3159,36 @@
     "classification": "checked-logic",
     "anchors": [
       "pie::bootstrap",
-      "loader::bootstrap::accept",
-      "loader::bootstrap::prepare",
-      "loader::layout::describe",
-      "loader::tables::profile",
-      "loader::tables::metadata",
-      "loader::binding::equal",
-      "loader::binding::bind",
-      "loader::relocs::apply",
-      "loader::relocs::value",
-      "loader::relocs::relocate",
-      "loader::relocs::main_ie_route",
-      "loader::relocs::main_tls_distance",
-      "loader::relocs::main_tls_offset",
-      "loader::relocs::main_tpoff",
-      "loader::relocs::main_tls_value",
-      "loader::tables::gnu_size",
-      "loader::binding::related",
-      "loader::relocs::copy_plan",
-      "loader::relocs::data_target",
-      "loader::relocs::rebind"
+      "ldso::audit::fits",
+      "ldso::audit::section",
+      "ldso::audit::tables",
+      "ldso::audit::sysv",
+      "ldso::audit::gnu",
+      "ldso::audit::chain",
+      "ldso::audit::targets",
+      "ldso::audit::packed",
+      "ldso::audit::object",
+      "ldso::audit::usable",
+      "ldso::audit::width_of",
+      "ldso::audit::largest",
+      "ldso::audit::guard",
+      "ldso::audit::Guards::spares",
+      "ldso::relr::packed",
+      "ldso::relr::relative",
+      "ldso::stores::Relocation::fill",
+      "ldso::stores::Relocation::pair",
+      "ldso::stores::stored",
+      "ldso::stores::slot",
+      "ldso::plan::tls_below",
+      "ldso::plan::ceil",
+      "ldso::plan::floor",
+      "ldso::records::auxiliary",
+      "ldso::records::assign",
+      "ldso::records::Tags::read"
     ],
-    "property": "Interpreter only. The actual RELRO layout predicate now proves exact admission for main/plugin same-page GNU alignment tails and clips logical access to the actual writable segment; the interpreter image still uses exact extents. Two-image kernel metadata, non-privileged and unversioned GNU ld profile, exact byte comparison, finite SysV chain traversal, permitted relocation kinds and bounded writable destinations, relative value and RELRO ranges. GNU-only table geometry and terminal chain bounds, data relocation identity checks, disjoint equal-sized COPY spans and provider GOT destination tests. Verified main-owned TPOFF64 route, padding residue, signed local addend and x86-64 TP displacement.",
-    "trust": "Initial mappings/stack and GNU ld output, immutability of metadata, raw loads and writes, hash content, publication, actual page permissions, entry assembly and kernel. Actual byte copies, metadata and compiler-created aliases; no IFUNC or general symbol interposition.",
-    "remaining": "Prove completeness of symbol selection, post-relocation image effects and branch to the application entry; add support for general dependencies and TLS."
+    "property": "Interpreter only. The program is checked before it is used: its dynamic section and tables end inside readable segments, chains end, names end, and each relocation writes into a writable segment and into none of these tables. Each relocation stores place, width and value of the ABI, computed from its numbers. Startup thread-local images do not overlap and keep the residue of their alignment.",
+    "trust": "Entry assembly, the first stack, the relocation of the linker itself, the list of objects. That the kernel maps what the program headers say, that nobody changes the file, and that memory of the object is where the table of headers puts it.",
+    "remaining": "Prove that reloc.rs finds the right definition, constructor order and the jump to the program."
   },
   {
     "symbols": [
@@ -3210,14 +3196,12 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "loader::bootstrap::entry",
-      "loader::bootstrap::hooks",
       "runtime::startup_checks::legacy_argv_offset",
       "runtime::startup_checks::phdr_kind",
       "runtime::startup_checks::tcb_place"
     ],
-    "property": "Native ET_EXEC consumes supplied pinned CRT argc/argv without reading preceding stack words; validates signed argc, pointer alignment and forward envp arithmetic. The owned interpreter retains its checked original argc/argv identity, executable callback range and constructor/destructor windows.",
-    "trust": "Raw Linux argv/environment/auxv mappings, pinned CRT supplies valid callbacks for main and optional ELF init/fini, active interpreter plan and ELF pointer casts, C hooks and TLS/FS/kernel effects.",
+    "property": "The program gets argc, argv and envp without a read below them; argc, the alignment and the place of envp are checked. With the interpreter, constructors and destructors are called only where they lie in an executable segment; this check is tested, not proved.",
+    "trust": "Raw Linux argv/environment/auxv mappings, pinned CRT supplies valid callbacks for main and optional ELF init/fini, linker state and ELF pointer casts, C hooks and TLS/FS/kernel effects.",
     "remaining": "Prove the C callback effects, full CRT-to-kernel pointer provenance and an operational model of TLS and toolchain-generated hook tables."
   },
   {
@@ -3582,34 +3566,39 @@
     "classification": "checked-logic",
     "anchors": [
       "dl::publish",
-      "loader::mapping::header_ok",
-      "loader::mapping::segment",
-      "loader::mapping::inspect",
-      "loader::mapping::install",
-      "loader::dynapi::plugins::acceptable",
-      "loader::dynapi::plugins::explicit_path",
-      "loader::dynapi::plugins::limit_index",
-      "loader::dynapi::plugins::visible",
-      "loader::relocs::relocate_plugin",
-      "loader::binding::lifecycle_kind",
-      "loader::binding::lifecycle_shape",
-      "loader::binding::lifecycle_tags",
-      "loader::binding::component_value",
-      "loader::tables::dependency_name",
-      "loader::tables::exact_string",
-      "loader::dynapi::plugins::path_limit",
-      "loader::dynapi::plugins::chain_capacity",
-      "loader::dynapi::plugins::edge_index",
-      "loader::dynapi::plugins::append",
-      "loader::dynapi::plugins::sibling",
-      "loader::dynapi::plugins::staged_index",
-      "loader::dynapi::plugins::runtime_id",
-      "loader::dynapi::plugins::lookup_append",
-      "loader::dynapi::plugins::acceptable_order"
+      "ldso::mapping::table",
+      "ldso::mapping::segment",
+      "ldso::mapping::map",
+      "ldso::mapping::fill",
+      "ldso::mapping::place",
+      "ldso::mapping::survey",
+      "ldso::mapping::protection",
+      "ldso::mapping::contents",
+      "ldso::mapping::dynamic",
+      "ldso::mapping::inside",
+      "ldso::audit::fits",
+      "ldso::audit::section",
+      "ldso::audit::tables",
+      "ldso::audit::sysv",
+      "ldso::audit::gnu",
+      "ldso::audit::chain",
+      "ldso::audit::targets",
+      "ldso::audit::packed",
+      "ldso::audit::object",
+      "ldso::audit::usable",
+      "ldso::paths::expand",
+      "ldso::paths::token",
+      "ldso::paths::at",
+      "ldso::paths::last_slash",
+      "ldso::shelf::Shelf::push",
+      "ldso::shelf::Shelf::set",
+      "ldso::shelf::Shelf::item",
+      "ldso::shelf::Shelf::read",
+      "ldso::shelf::Shelf::extend"
     ],
-    "property": "Static diagnostic publication; dynamic regular-file filter, explicit path predicate, bounded page-aligned segment recipes, ordered nonoverlap, replacement windows inside a single reservation, relative and symbolic relocation gates, capacity and sticky global promotion. Checked sibling basename, exact runpath literal and bounded join length. Checked capacity, contiguous publication slot and bounded descendant symbol search for the linear profile. Runtime graphs: fresh/published index translation, exact joined pathname bytes and trailing NUL, stable lookup prefix, in-order new provider append, and complete dependency-first order validation.",
-    "trust": "Immutable regular DSO, stable caller strings, kernel/file and fixed-map effects, reservation ownership, raw metadata and relocation adapters, bootstrapped initial thread, valid callback code. Loader transaction effects, validated C raw reads and writes, callback and atomic ordering.",
-    "remaining": "Prove whole-transaction lifetime, lock and constructor effects, imported dependency TLS, unrestricted graphs/search and interposition."
+    "property": "Interpreter: for every content of a file the headers are read only from the bytes that the kernel stored, only pages of the reserved range are replaced or cleared, and nothing stays mapped after an error. Before the first use of the mapped object its dynamic section, tables and relocation targets are checked. Lists of dependencies, the constructor queue and expanded paths stay inside their memory. The static dlopen only stores its message.",
+    "trust": "Kernel, allocator, called constructors, the two locks and the list of objects. That the kernel maps what the program headers say, that nobody changes the file, and that memory of the object is where the table of headers puts it.",
+    "remaining": "Prove the graph of objects, the search along paths and constructor order."
   },
   {
     "symbols": [
@@ -3655,19 +3644,19 @@
     "classification": "checked-logic",
     "anchors": [
       "dl::symbol_route",
-      "loader::dynapi::scope",
-      "loader::binding::exported",
-      "loader::binding::exported_from",
-      "loader::binding::name_probe",
-      "loader::binding::name_probe_legacy",
-      "loader::binding::name_at",
-      "loader::binding::equal",
-      "loader::binding::protected_code",
-      "loader::binding::exported_definition"
+      "ldso::tables::gnu_hash",
+      "ldso::tables::Readable::find",
+      "ldso::tables::by_sysv",
+      "ldso::tables::by_gnu",
+      "ldso::tables::eligible",
+      "ldso::tables::Text::equals",
+      "ldso::tables::Sym::visible",
+      "ldso::tables::stem",
+      "ldso::tables::without64"
     ],
-    "property": "Static and dynamic route selection; runtime/application namespace and caller predicates; bounded hash and linear lookup; linear success implies exact names and selected image ownership. For a NUL-terminated string table, a bounded prefix probe distinguishes invalid names, exact matches and misses before full hashing. A checked correspondence at the live probe proves that a legacy name span cannot match on a probe miss, and shares the unique first terminator on a probe hit. Strong/weak protected function definitions are eligible for lookup, excluding hidden, undefined, or special-index protected entries.",
-    "trust": "Raw names and symbol tables, assembly return PC, registry publication and binding order. No complete resolution theorem.",
-    "remaining": "Prove wildcard scope across every plugin, TLS address materialization and all dynamic symbol types."
+    "property": "Route selection. A search reads only cells of the symbol, hash, name and version tables, ends, and gives a symbol with the wanted name, a defined one if that was asked for.",
+    "trust": "The name of the C caller, the return address from assembly, the list of objects and the order of scopes.",
+    "remaining": "Prove the order of scopes and thread-local addresses."
   },
   {
     "symbols": [
@@ -13245,5 +13234,16 @@
     "property": "Checked steps that this entry uses, directly or through others; each contract is stated at its definition.",
     "trust": "Pointers, memory, system calls, locks and the composition of the steps.",
     "remaining": "A contract for the whole function."
+  },
+  {
+    "symbols": [
+      "_dl_debug_addr",
+      "_dl_debug_state"
+    ],
+    "classification": "unverified",
+    "anchors": [],
+    "property": "The interface to debuggers: the address of the record with the list of objects, and the function that is called when the list changes, as in musl.",
+    "trust": "The debugger reads the record from outside of the process.",
+    "remaining": "Nothing to prove without a model of the debugger."
   }
 ]

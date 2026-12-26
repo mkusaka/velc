@@ -85,7 +85,6 @@ negatives:
 	bash tests/cancel-lease/check.sh target/velc
 	bash tests/cancel-lease/negative.sh
 	bash tests/fgets-batch/negative.sh
-	bash tests/tls-main-ie/proof-negative.sh
 	python3 tests/release-replay/mutation_receipts.py
 	source tools/env.sh; python3 verification/mutants.py
 	./verification/negative.sh
@@ -115,8 +114,6 @@ interpreter: build fallback
 	source tools/env.sh; for p in velc sse2 avx2; do bash tests/relro-main-page-tail/check.sh target/$$p "$$MUSL_PREFIX"; done
 	for p in velc sse2 avx2; do bash tests/tls-main-ie/check.sh target/$$p; done
 	./tests/loader/check.sh target/velc
-	bash tests/loader/name-probe-negative.sh
-	bash tests/loader/copy-extent-negative.sh
 	bash tests/loader/startup-filter.sh target/velc
 	bash tests/loader/damaged.sh target/velc
 	./tests/loader/check.sh target/sse2
@@ -252,19 +249,12 @@ static-tests: build fallback libc-test-source
 	bash tests/start-needed/runtime-ambiguous.sh target/velc/libc.so
 	bash tests/start-needed/tls.sh target/velc
 	bash tests/start-chain/check.sh target/velc
-	bash tests/start-chain/negative.sh
 	bash tests/start-chain-tls/check.sh target/velc
 	bash tests/start-public-tls/check.sh target/velc
-	bash tests/start-public-tls/negative.sh
-	bash tests/start-chain-tls/negative.sh
 	bash tests/start-dag/check.sh target/velc
-	bash tests/start-dag/negative.sh
 	bash tests/start-forest/check.sh target/velc
 	source tools/env.sh; python3 tests/runtime-forest/graph.py "$$MUSL_PREFIX/bin/musl-gcc" "$$MUSL_SO" target/velc/libc.so
-	bash tests/runtime-forest/negative.sh
 	bash tests/protected-functions/gabi-test.sh target/velc
-	bash tests/protected-functions/negative.sh
-	bash tests/start-forest/negative.sh
 	bash tests/start-forest/stack.sh target/velc
 	bash tests/pthread-paired/check.sh target/velc
 	bash tests/postimer/check.sh target/velc

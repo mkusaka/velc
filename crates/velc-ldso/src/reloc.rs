@@ -49,7 +49,7 @@ unsafe fn apply(dso: *mut Dso, entry: Entry) -> Result<(), Stop> {
             let (at, sym, text) = symbol(&(*dso).tables, index);
             name = text;
             size = Some(sym.size);
-            if sym.bind() == STB_LOCAL {
+            if sym.own(cfg!(velc_protected_local)) {
                 def.sym = at;
             } else {
                 let scope = if kind == COPY {

@@ -12,7 +12,7 @@ read -r -a modules <<< "$list"
 line_policy=posix
 stdio_alias_policy=standard
 case "${2:-all}" in
-    all) modules+=(loader) ;;
+    all) modules+=(ldso) ;;
     allocator-only) modules=(alloc) ;;
     pleval-only) modules=(pleval) ;;
     stdio-musl126-only) modules=(stdio); line_policy=musl126; stdio_alias_policy=musl126 ;;

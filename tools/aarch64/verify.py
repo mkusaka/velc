@@ -81,7 +81,7 @@ def main():
         return 1
     # An assumption that nobody recorded would make the proofs worthless.
     crates = {pathlib.Path(u[1]).parts[1].removeprefix("velc-") for u in selected}
-    names = sorted(crates - {"ffi", "rt", "loader"}) + ["loader"]
+    names = sorted(crates - {"ffi", "rt"})
     scans = (["verification/static.py", "--source", *names], ["verification/check.py", "--trust"])
     return max([subprocess.run([sys.executable, *scan], cwd=build.ROOT).returncode for scan in scans])
 

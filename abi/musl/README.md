@@ -3,15 +3,14 @@
 Use `tools/velc-cc app.c -o app` after `make build`. It is a thin compiler
 driver for unprivileged Linux x86-64 LP64 programs. It defaults to
 ET_EXEC. Add `-static-pie` when compiling **and** linking to select
-the bounded self-relocating GNU ld profile (no interpreter). A separate
-`--velc-dynamic` profile selects the local interpreter with
-initial-exec TLS, PIC objects and eager binding. Use `-shared` or
-`--velc-shared` for a trusted local [module](../../crates/velc-loader/README.md). Never install or substitute
+the bounded self-relocating GNU ld profile (no interpreter).
+`--velc-dynamic` selects the local [interpreter](../../crates/velc-ldso/README.md),
+PIC objects and eager binding. Use `-shared` or `--velc-shared` for a module. Never install or substitute
 this interpreter globally. The driver
 uses **only** these headers, the verified-build startup object, and the
 archive by default. It ignores global compiler include-path variables.
 It deliberately supplies no C++ standard library, GCC builtins library,
-libm, other compiler runtime, general-purpose shared loader, or thread creation. Unsupported
+libm, other compiler runtime, or thread creation. Unsupported
 functions produce a link error. Do not install this subset in
 system include directories.
 

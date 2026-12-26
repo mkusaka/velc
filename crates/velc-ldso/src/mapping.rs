@@ -330,6 +330,7 @@ pub unsafe fn map(fd: i32, start: &Start, buf: &mut [u8; HEAD], separate: Option
 
 /// # Safety
 /// As for `map`.
+#[allow(clippy::absurd_extreme_comparisons)] // LARGEST may be every address.
 unsafe fn place(fd: i32, start: &Start, bytes: &[u8], from: usize, page: usize, s: &mut Survey)
     -> (r: Result<Mapped, i32>)
     ensures r matches Ok(m) ==> m.holds(start.header, *final(s)),

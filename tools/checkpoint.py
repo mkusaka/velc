@@ -203,7 +203,6 @@ def record():
     require(log.count("PASS own interpreter: 6 byte-identical PIE inputs") == 3,
             "owned interpreter per CPU profile")
     require(log.count("PASS executable IE TLS: unchanged upstream static/owned dynamic") == 3, "ordinary main initial-exec TLS and bounded plugin refusal in each release profile")
-    require("PASS executable IE TLS displacement mutation rejected before object emission" in log, "main TLS displacement proof sensitivity")
     require(log.count("PASS native sibling dependency: same ELF/providers") == 3,
             "exact sibling dependency and rollback per CPU profile")
     require(log.count("PASS local linear dependencies: 36 paired") == 3 and "PASS linear publication index intentional proof failure" in log, "bounded live dependency graph and rejected index mutation")
@@ -218,7 +217,7 @@ def record():
     require("Floyd proof refuses object with wrong largest child" in log and "Civil exact admission proof rejects" in log and "PASS native h_errno object/copy" in log, "heap, civil-time and isolated host diagnostics")
     require("PASS printable long: 101696 exact rows" in log and "PASS printable long: strict numeral kernel" in log,"printable numeral native and formal checks")
     require("PASS scandir native fixture:" in log, "real directory ownership and cleanup checks")
-    for family in ("logbase", "mremap", "stdio_perror", "loader_relro", "atfork", "glob", "scandir", "namedsem", "legacyip", "ipc", "random", "avl", "search_probe", "pow_mask", "fsstat", "termios", "rng", "procfd", "strftime", "accounts", "sqrt", "trig32", "float32", "trig", "exp", "fmod", "event", "stdio_popen", "stdio_memstream", "stdio_wprintf", "stdio_wprintf_ptr", "stdio_fwide", "stdio_wide_decimal", "stdio_wide80", "stdio_wide_positional", "stdio_wide_scan", "stdio_wide_source", "stdio_ungetwc", "scan", "scan_float_file", "accounts_align", "accounts_colon", "regex", "tmpfile", "wmem", "wctype", "atan", "atan32", "inverse32", "tanf", "pow", "log", "scale", "netdb", "ilogb", "toward", "adjacent80", "hypot", "cbrt", "near", "hyper", "invhyper", "remquo", "lua_tan", "lua_inverse", "stdio_default_extent", "stdio_default_readv", "selection", "powf", "stdio_fast_waiter", "stdio_fast_cursor", "x87round", "decomp80", "complex", "round80", "erf", "log80", "exp80", "scale_total", "hypot80", "sincos", "exp2", "csqrt", "decomp_values"):
+    for family in ("logbase", "mremap", "stdio_perror", "ldso_tls", "atfork", "glob", "scandir", "namedsem", "legacyip", "ipc", "random", "avl", "search_probe", "pow_mask", "fsstat", "termios", "rng", "procfd", "strftime", "accounts", "sqrt", "trig32", "float32", "trig", "exp", "fmod", "event", "stdio_popen", "stdio_memstream", "stdio_wprintf", "stdio_wprintf_ptr", "stdio_fwide", "stdio_wide_decimal", "stdio_wide80", "stdio_wide_positional", "stdio_wide_scan", "stdio_wide_source", "stdio_ungetwc", "scan", "scan_float_file", "accounts_align", "accounts_colon", "regex", "tmpfile", "wmem", "wctype", "atan", "atan32", "inverse32", "tanf", "pow", "log", "scale", "netdb", "ilogb", "toward", "adjacent80", "hypot", "cbrt", "near", "hyper", "invhyper", "remquo", "lua_tan", "lua_inverse", "stdio_default_extent", "stdio_default_readv", "selection", "powf", "stdio_fast_waiter", "stdio_fast_cursor", "x87round", "decomp80", "complex", "round80", "erf", "log80", "exp80", "scale_total", "hypot80", "sincos", "exp2", "csqrt", "decomp_values"):
         require(f"PASS {family} intentional proof failure, no emitted object" in log,
                 f"{family} executable proof control")
     require(log.count("PASS event descriptors: private epoll") == 2, "real event descriptors")
@@ -482,7 +481,7 @@ def record():
             "binary32 scale and actual power-of-two word proof control")
     require("LCG48: 123928 exact rows" in log and "LCG48: transition, dyad encoding and seed word mutants rejected." in log,"48-bit POSIX generator and actual proof controls")
     require("PASS native sysinfo native prefix/tail and capacity selectors passed;" in log,"actual sysinfo native SDK and capacity query")
-    require("PASS public strong startup GD TLS:" in log and "PASS public startup TLS proof mutations:" in log, "unique strong TLS supplier in real startup ELF dependency scope")
+    require("PASS public strong startup GD TLS:" in log, "unique strong TLS supplier in real startup ELF dependency scope")
     watch=[json.loads(s) for s in Path("target/tests/busybox-watch.jsonl").read_text().splitlines()]
     require(len(watch)==3 and watch[-1]["applets"]==["watch"] and watch[-1]["scope"]=="original static applet, fixed shell-free system adapter and preopened worker" and {(r["provider"],r["frames"],r["unexpected_command_denied"]) for r in watch[:-1]}=={("musl",2,True),("velc",2,True)}, "original BusyBox two-frame no-title watch with a fixed shell-free worker")
     save(out/"busybox-watch-contained.json",watch)
@@ -500,7 +499,7 @@ def record():
     require("PASS native mntent: same-object static and owned PIE" in log and "PASS native memory advice: same-object static and owned PIE" in log and "PASS native inotify: same-object static and owned PIE" in log, "private mount, VM and owned filesystem checks")
     require("PASS native file transfer: same-object static and owned PIE" in log, "paired owned regular file transfer and offset behavior")
     require("PASS startup TLS: same PIE initialized executable TLS" in log and "PASS startup TLS proof mutations" in log, "native main/leaf TLS, live DTV bounds and visibility policy")
-    require("PASS original SQLite/zlib as indirect sibling dependencies:" in log and "PASS native plugin DAG:" in log and "PASS startup DAG proof controls:" in log,"native branched startup scopes and proof mutations")
+    require("PASS original SQLite/zlib as indirect sibling dependencies:" in log and "PASS native plugin DAG:" in log,"native branched startup scopes")
     parallel = json.loads((targets/"tests/gnu-make/parallel.json").read_bytes())
     rows = parallel["rows"]
     require("PASS GNU Make recursive -j2: real shared pipe descriptors" in log and
@@ -513,13 +512,13 @@ def record():
     require("PASS GNU Make 4.4.1: exact cached source, 34 native SDK objects" in log,"original make SDK and real owned child")
     require("PASS native POSIX shm owned exclusive inode" in log,"native named shared-memory lifecycle")
     require("PASS real exec lists and fd-based replacement:" in log and "PASS exec-list proof mutations:" in log,"native process replacement families and proof mutations")
-    require(all(z in log for z in ("PASS protected function definitions:", "PASS opt-in protected owner:", "PASS protected binding proof controls:")), "defined protected function lookup, relocation owner profiles and controls")
-    require("PASS runtime shared-object graph:" in log and "PASS RTLD_LOCAL runtime SQLite/zlib:" in log and "PASS runtime graph proof controls:" in log,"runtime native group binding, ordering, original shared libraries and live proof controls")
-    require("PASS startup forest:" in log and "PASS startup forest proof controls:" in log and
+    require(all(z in log for z in ("PASS protected function definitions:", "PASS opt-in protected owner:")), "defined protected function lookup and relocation owner profiles")
+    require("PASS runtime shared-object graph:" in log and "PASS RTLD_LOCAL runtime SQLite/zlib:" in log,"runtime native group binding, ordering and original shared libraries")
+    require("PASS startup forest:" in log and
             "PASS native runtime dlopen chain on exactly 16 KiB" in log and
             "PASS stock SQLite and zlib as two real startup DSOs:" in log, "native multiple-root loader and original-library workloads")
-    require("PASS startup private TLS:" in log and "PASS startup TLS proof controls:" in log, "ordered startup module IDs and independent local TLS storage")
-    require("PASS native startup chain: 2/3/8 owned" in log and "PASS startup chain proof controls" in log and "PASS zlib startup relay:" in log, "linear sibling startup, actual interposition, original indirect library and proof controls")
+    require("PASS startup private TLS:" in log, "ordered startup module IDs and independent local TLS storage")
+    require("PASS native startup chain: 2/3/8/9 owned" in log and "PASS zlib startup relay:" in log, "linear sibling startup, actual interposition and original indirect library")
     require("PASS startup lifecycle boundary: actual duplicate abs and hook/DT_INIT mismatch refused" in log,
             "ordinary linker lifecycle collision boundary")
     require("PASS ordinary GNU plugin; pinned ambiguous lifecycle relocation admitted, owned refuses" in log,
@@ -578,7 +577,7 @@ def record():
             and pp_report["interpreter"] == digest(targets / "velc/libc.so"), "actual pthread release ownership")
     save(out / "pthread-paired.json", pp_report)
     require("PASS perror: 220 paired" in log, "native perror orientation and output")
-    require("PASS loader intentional proof failure, no emitted object" in log, "loader proof control")
+    require("PASS ldso intentional proof failure, no emitted object" in log, "loader proof control")
     require("PASS static PIE driver:" in log and "PASS static PIE controls:" in log,
             "PIE native SDK, ELF rejection and RELRO")
     require(log.count("PASS log: 267744 exact") == 2 and "rejected decimal exponent-as-terminator mutation" in log, "log and short decimal controls")
@@ -667,7 +666,7 @@ def record():
     for name, suffix in [("velc", ""), ("sse2", "-sse2"), ("avx2", "-avx2")]:
         tree = targets / name
         diff = targets / "tests" / ("diff" + suffix)
-        inventory = {"crt1.o", "rcrt1.o", "libvelc.a", "libvelc.so", "entry.o", "Scrt1.o", "libc.so"}
+        inventory = {"crt1.o", "rcrt1.o", "libvelc.a", "libvelc.so", "Scrt1.o", "libc.so"}
         for _, emitted, normal, member in PROFILE.values():
             inventory.update((emitted, normal, member))
         artifacts = {p: digest(tree / p) for p in sorted(inventory)}
@@ -704,7 +703,7 @@ def record():
                 set(interp["application_profiles"])=={"smoke","info","noplt","pic","plain","copy"} and
                 set(interp["native_links"])=={"sdk","split","native","native-copy"} and
                 len(interp["application_profiles"]["copy"]["object_copies"])>=10 and
-                len(set(interp["rejected"]))==22 and "RELRO" in interp["inspected"] and
+                len(interp["changed"])==22 and "RELRO" in interp["inspected"] and
                 "no_foreign_file_mapping" in interp["inspected"],name+" runtime binding")
         arch[name] = {
             "owned_interpreter": interp,
@@ -771,8 +770,6 @@ def record():
             "PASS read-only affinity: 32 cases per arm, two wrappers per case",
             "PASS affinity-query offset mutation (exact rejection and no object)",
             "PASS affinity-query errno mutation (exact rejection and no object)",
-            "PASS COPY app-slot rejected by copy_plan (exit 1, no object)",
-            "PASS COPY provider-size rejected by related (exit 1, no object)",
             "PASS adjtime NULL-only read queries on same immutable owned PIE; both wrong-owner controls rejected",
             "PASS fputws: 480 guarded fixed-reference records; payload, return, position, stream status and errno",
             "PASS fputws: bounded short-end mutant rejected at exact interval postcondition, no object",

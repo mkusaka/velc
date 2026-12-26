@@ -57,7 +57,6 @@ def file_for(name):
         project = {"velc_runtime": "rt"}.get(crate, crate.removeprefix("velc_"))
     if crate=="velc_mb" and len(path)>2 and path[0]=="multibyte" and path[1] in {"locale_ext","uchar"}: path.pop(0)
     if crate=="velc_mb" and path[0]=="multibyte": path[0]="lib"
-    if crate=="velc_loader" and path[:2]==["dynapi","plugins"]: path.pop(0)
     if crate=="velc_wintparse" and path[0]=="scanner":
         return "crates/velc-intparse/src/scanner.rs"
     if crate=="velc_scan" and path[:2]==["scanner","wide_bytes"]: path.pop(0)
@@ -147,9 +146,8 @@ def main():
                     "The proof ledger has no category for a completely verified exported function. "
                     "Unverified means no machine-checked logic claimed at this symbol."),
         "objects": records, "counts": counts,
-        "entry_assembly_sha256": sha256((stage/"entry.o").read_bytes()).hexdigest(),
         "hosted_primitive_dso_objects": ["velc.o","hosted-fnmatch.o"],
-        "owned_interpreter_inputs": ["entry.o", "loader.o", "libvelc.a"], "symbols": symbols,
+        "owned_interpreter_inputs": ["ldso.o", "libvelc.a"], "symbols": symbols,
     }
     (stage / "proof-ledger.json").write_text(json.dumps(report, indent=2) + "\n")
     print(f"PASS proof ledger: {len(symbols)} names, {len(RELEASE)} matched archive objects plus interpreter; "

@@ -63,12 +63,12 @@ PY
     printf 'PASS %s intentional verification failure, no emitted object\n' "$fixture"
 done
 # Additional real proof failures: alter executable logic, not trusted adapters.
-for unit in alloc rt stdio signal sync pie jump loader dl rng mremap procfd strftime accounts sqrt trig32 float32 trig exp fmod event stdio_perror loader_relro stdio_popen stdio_wprintf stdio_wprintf_ptr stdio_wide80 stdio_wide_positional stdio_default_readv stdio_fast_waiter stdio_ungetwc accounts_align accounts_colon tmpfile wmem wctype atan pow log scale netdb termios fsstat search_probe avl pow_mask legacyip ipc random scandir namedsem glob atfork; do
+for unit in alloc rt stdio signal sync pie jump ldso ldso_tls dl rng mremap procfd strftime accounts sqrt trig32 float32 trig exp fmod event stdio_perror stdio_popen stdio_wprintf stdio_wprintf_ptr stdio_wide80 stdio_wide_positional stdio_default_readv stdio_fast_waiter stdio_ungetwc accounts_align accounts_colon tmpfile wmem wctype atan pow log scale netdb termios fsstat search_probe avl pow_mask legacyip ipc random scandir namedsem glob atfork; do
     src_unit="$unit"
     if [[ $unit == mremap ]]; then src_unit=linux; fi
     if [[ $unit == stdio_wide_positional || $unit == stdio_default_readv || $unit == stdio_fast_waiter ]]; then src_unit=stdio; fi
     if [[ $unit == stdio_wide80 ]]; then src_unit=stdio; fi
-    if [[ $unit == loader_relro ]]; then src_unit=loader; fi
+    if [[ $unit == ldso_tls ]]; then src_unit=ldso; fi
     if [[ $unit == stdio_perror ]]; then src_unit=stdio; fi
     if [[ $unit == stdio_ungetwc ]]; then src_unit=stdio; fi
     if [[ $unit == stdio_wprintf || $unit == stdio_wprintf_ptr ]]; then src_unit=stdio; fi
@@ -229,9 +229,13 @@ for unit in alloc rt stdio signal sync pie jump loader dl rng mremap procfd strf
             source_file=standalone.rs
             sed -i 's/old.allocated,pending:false/old.allocated,pending:true/' "$work/$source_file"
             ;;
-        loader)
-            source_file=relocs.rs
-            sed -i 's/base.wrapping_add(amount)/base.wrapping_add(0)/' "$work/$source_file"
+        ldso)
+            source_file=stores.rs
+            sed -i 's/self.base.wrapping_add(self.addend)/self.base/' "$work/$source_file"
+            ;;
+        ldso_tls)
+            source_file=plan.rs
+            sed -i 's/Some((0usize.wrapping_sub(end), end))/Some((0usize.wrapping_sub(least), end))/' "$work/$source_file"
             ;;
         pie)
             source_file=standalone.rs
@@ -288,10 +292,6 @@ for unit in alloc rt stdio signal sync pie jump loader dl rng mremap procfd strf
         stdio_perror)
             source_file=perror.rs
             sed -i 's/{if prefix{0}else{3}}/{if prefix{1}else{3}}/' "$work/$source_file"
-            ;;
-        loader_relro)
-            source_file=layout.rs
-            sed -i 's/Some(Span{lo:requested.lo,hi:data.hi,right:data.right})/Some(requested)/' "$work/$source_file"
             ;;
         stdio_popen)
             crate=stdio

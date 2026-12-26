@@ -148,7 +148,7 @@ RELEASE = {
 }
 # The interpreter is a separate output. Never put its entry adapters or
 # strong lookup overrides into the ET_EXEC/static PIE archive.
-INTERPRETER={"velc_loader": ("loader-verification.json","loader.o","loader-rustc.o","loader.o")}
+INTERPRETER={"velc_ldso": ("ldso-verification.json","ldso.o","ldso-rustc.o","ldso.o")}
 PROFILE={**RELEASE,**INTERPRETER}
 if len({fields[3] for fields in RELEASE.values()}) != len(RELEASE):
     raise ValueError("duplicate release member")
@@ -159,7 +159,7 @@ if __name__ == "__main__":
     elif sys.argv[1:] == ["members"]:
         print(*(fields[3] for fields in RELEASE.values()))
     elif sys.argv[1:] == ["evidence"]:
-        print(*dict.fromkeys(["crt1.o", "rcrt1.o", "libvelc.a", "libvelc.so", "entry.o", "Scrt1.o", "libc.so"] +
+        print(*dict.fromkeys(["crt1.o", "rcrt1.o", "libvelc.a", "libvelc.so", "Scrt1.o", "libc.so"] +
                               [f for terms in PROFILE.values() for f in terms]))
     else:
         raise SystemExit("expected modules, members or evidence")

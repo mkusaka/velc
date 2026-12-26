@@ -31,9 +31,9 @@ inverse32	velc_inverse32	inverse32/standalone.rs	inverse32/inverse32.rs	crates/v
 invhyper	velc_invhyper	invhyper/standalone.rs	invhyper/standalone.rs	crates/velc-invhyper/src/standalone.rs
 ipc	velc_ipc	ipc/crates/velc-ipc/src/standalone.rs	ipc/crates/velc-ipc/src/standalone.rs	crates/velc-ipc/src/standalone.rs
 jump	velc_jump	jump/crates/velc-jump/src/standalone.rs	jump/crates/velc-jump/src/standalone.rs	crates/velc-jump/src/standalone.rs
+ldso	velc_ldso	ldso/crates/velc-ldso/src/standalone.rs	ldso/crates/velc-ldso/src/stores.rs	crates/velc-ldso/src/stores.rs
+ldso_tls	velc_ldso	ldso_tls/crates/velc-ldso/src/standalone.rs	ldso_tls/crates/velc-ldso/src/plan.rs	crates/velc-ldso/src/plan.rs
 legacyip	velc_net	legacyip/crates/velc-net/src/standalone.rs	legacyip/crates/velc-net/src/legacy.rs	crates/velc-net/src/legacy.rs
-loader	velc_loader	loader/crates/velc-loader/src/standalone.rs	loader/crates/velc-loader/src/relocs.rs	crates/velc-loader/src/relocs.rs
-loader_relro	velc_loader	loader_relro/crates/velc-loader/src/standalone.rs	loader_relro/crates/velc-loader/src/layout.rs	crates/velc-loader/src/layout.rs
 log	velc_log	log/crates/velc-log/src/standalone.rs	log/crates/velc-log/src/standalone.rs	crates/velc-log/src/standalone.rs
 log80	velc_log80	log80/standalone.rs	log80/standalone.rs	crates/velc-log80/src/standalone.rs
 logbase	velc_logbase	logbase/standalone.rs	logbase/logbase.rs	crates/velc-math/src/logbase.rs

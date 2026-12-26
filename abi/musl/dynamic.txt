@@ -139,6 +139,8 @@ __xmknodat
 __xpg_basename
 __xpg_strerror_r
 __xstat
+_dl_debug_addr
+_dl_debug_state
 _dlstart
 _environ
 _exit

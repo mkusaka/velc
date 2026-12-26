@@ -141,7 +141,7 @@ def units():
     found["runtime", "crates/velc-rt/src/standalone.rs"].add("x86_64")
     for crate, name in components.STATIC.items():
         found[name, f"crates/velc-{crate}/src/standalone.rs"].add("x86_64")
-    found["loader", "crates/velc-loader/src/standalone.rs"].add("x86_64")
+    found["ldso", "crates/velc-ldso/src/standalone.rs"].add("x86_64")
     return [(name, source, arches) for (name, source), arches in found.items()]
 
 

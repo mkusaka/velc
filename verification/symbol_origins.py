@@ -40,7 +40,7 @@ def mapped(text, wanted):
     """GNU ld -Map: require the symbol address lies in the identified input section."""
     rows = {}
     owner, first, extent = None, 0, 0
-    section = re.compile(r"(?:^|\s)(0x[0-9a-fA-F]+)\s+(0x[0-9a-fA-F]+)\s+\S*?/(?:libvelc\.a\(([^/()]+\.o)\)|(entry\.o|loader\.o))\s*$")
+    section = re.compile(r"(?:^|\s)(0x[0-9a-fA-F]+)\s+(0x[0-9a-fA-F]+)\s+\S*?/(?:libvelc\.a\(([^/()]+\.o)\)|(ldso\.o))\s*$")
     symbol = re.compile(r"^\s+(0x[0-9a-fA-F]+)\s+(\S+)\s*$")
     for line in text.splitlines():
         m = section.search(line)
@@ -61,9 +61,8 @@ def mapped(text, wanted):
 def audit(stage, symbols, records):
     archive = definitions(elf(stage, "--syms", "libvelc.a"))
     inputs = {k: dict(v) for k, v in archive.items()}
-    for obj in ["loader.o", "entry.o"]:
-        for name, row in definitions(elf(stage, "--syms", obj), obj).items():
-            inputs.setdefault(name, {}).update(row)
+    for name, row in definitions(elf(stage, "--syms", "ldso.o"), "ldso.o").items():
+        inputs.setdefault(name, {}).update(row)
     dyn = definitions(elf(stage, "--dyn-syms", "libc.so"), "libc.so")
     wanted = {k for k, v in symbols.items() if "dynamic" in v["surfaces"]}
     placed = mapped((stage/"interpreter.map").read_text(), wanted)
@@ -83,7 +82,7 @@ def audit(stage, symbols, records):
             require(all(original[k] == final[k] for k in ("size","type","binding","visibility")),
                     f"final ELF metadata differs from defining object: {name}")
         actual = sorted(set(objdefs) | ({chosen} if chosen else set()))
-        require(all(o in checked_object or o == "entry.o" for o in actual), f"unaccounted native entry: {name}")
+        require(all(o in checked_object for o in actual), f"unaccounted native entry: {name}")
         anchors = sorted({a.split("::")[0] for a in row["anchors"]})
         row["entry_origin"] = {"archive_members": sorted(objdefs), "interpreter_input": chosen,
                                "verified_object_owners": sorted({checked_object[o] for o in actual if o in checked_object}),

@@ -1,6 +1,19 @@
 # Protected function definitions on Linux x86-64
-Both the initial dependency graph and locally loaded groups admit externally visible, defined global or weak STV_PROTECTED functions. The existing range check admits an address only when the function extent is owned by its image and lies in its executable segment. This does not admit protected objects, TLS, IFUNC, COPY relocations or undefined protected references; visibility does not publish hidden definitions.
 
-There are two distinguishable call paths for the same compiled DSO. GNU ld binds the direct call to the protected definition locally. A volatile function pointer generates a symbol-bearing R_X86_64_64 relocation. With an executable definition of the same name, pinned musl 1.2.6 resolves that pointer through its normal global scope and the two paths select different code. The default reproduces this. With the optional loader build configuration velc_protected_local the pointer binds to the defining image instead, while ordinary interposition and external/handle searches remain unchanged. This option is not a whole-system gABI conformance claim. There are no generated alternate C inputs between providers.
+A shared object may define global and weak functions with STV_PROTECTED. They
+are visible to other objects at startup and in local groups like every other
+function; visibility does not publish hidden definitions.
 
-Run bash tests/protected-functions/gabi-test.sh target/velc after a native build. It compiles the optional profile with both compilers, checks object identity, and runs the shared sealed PIE and DSO under three providers, for three ELF hash styles and both startup and runtime loading. The separate proof controls change actual Rust decision paths.
+There are two call paths in the same object. GNU ld binds the direct call to the
+protected definition. A volatile function pointer gets an R_X86_64_64 relocation
+with the symbol. If the program has a function of the same name, musl 1.2.6
+searches the global order for that pointer, and the two paths call different
+code. velc does the same. A build of the linker with the configuration
+`velc_protected_local` binds the pointer to the object's own function instead;
+interposition and searches from outside stay as they are. This is no claim that
+the whole system follows the gABI.
+
+`gabi-test.sh target/velc` verifies and compiles that configuration, compares
+both objects, and runs the same program and shared object with musl, velc and the
+configured build, for three hash styles, at startup and with dlopen.
+`verification/mutants.py` has the wrong versions of the rule.
