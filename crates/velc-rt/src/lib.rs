@@ -14,6 +14,7 @@ const EBUSY: usize = 16;
 const EINVAL: usize = 22;
 const EINTR: c_int = 4;
 const ENOSYS: c_int = 38;
+const EOPNOTSUPP: usize = 95;
 
 #[inline(always)]
 fn syscall6(nr: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
@@ -154,15 +155,30 @@ pub unsafe extern "C" fn pread(fd: c_int, buf: *mut c_void, len: usize, offset: 
 /// buf must be readable by the kernel for len bytes when fd accepts the write.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn pwrite(fd: c_int, buf: *const c_void, len: usize, offset: i64) -> isize {
-    wrap(point(
-        18,
+    // The offset counts for a descriptor with O_APPEND too, but the kernel does
+    // so only if it is told. -1 would mean the current position.
+    const NO_APPEND: usize = 0x20;
+    let part = [buf as usize, len];
+    let at = if offset == -1 { -2 } else { offset };
+    let r = point(
+        328,
         fd as usize,
-        buf as usize,
-        len,
-        offset as usize,
-        0,
-        0,
-    ))
+        part.as_ptr() as usize,
+        1,
+        at as usize,
+        (at >> 32) as usize,
+        NO_APPEND,
+    );
+    let refused = 0usize.wrapping_sub(EOPNOTSUPP);
+    if r != refused && r != 0usize.wrapping_sub(ENOSYS as usize) {
+        return wrap(r);
+    }
+    // An old kernel would append.
+    let flags = syscall3(72, fd as usize, 3, 0);
+    if failed(flags) || flags & 0x400 != 0 {
+        return wrap(refused);
+    }
+    wrap(point(18, fd as usize, buf as usize, len, at as usize, 0, 0))
 }
 
 /// # Safety

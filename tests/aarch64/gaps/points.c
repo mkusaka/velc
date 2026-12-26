@@ -83,8 +83,8 @@ static void nothing(void) {}
 	X(spawn, { char *a[] = {"/bin/true", 0}; pid_t p; code = posix_spawn(&p, *a, 0, 0, a, environ); if (!code) { int s; pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &s); waitpid(p, 0, 0); pthread_setcancelstate(s, 0); } }) \
 	X(wait_, { code = wait(0); }) \
 	X(waitpid_, { code = waitpid(-1, 0, WNOHANG); }) \
-	X(wait4_, { struct rusage u; code = wait4(-1, 0, WNOHANG, &u); }) \
-	X(wait3_, { code = wait3(0, WNOHANG, 0); }) \
+	X(wait4_, { struct rusage u; code = wait4(-1, 0, WNOHANG, &u); if (code > 0) code = 1; }) \
+	X(wait3_, { code = wait3(0, WNOHANG, 0); if (code > 0) code = 1; }) \
 	X(waitid_, { siginfo_t i; code = waitid(P_ALL, 0, &i, WEXITED | WNOHANG); }) \
 	X(glob_, { glob_t g; code = glob("/etc/p*", 0, 0, &g); if (!code) globfree(&g); }) \
 	X(glob_plain, { glob_t g; code = glob("/etc/passwd", 0, 0, &g); if (!code) globfree(&g); }) \

@@ -40,6 +40,7 @@ TESTS = {
     "admin": [*NS, "-pf", "--mount-proc"],
     "ids": [*ROOT, "-pf", "--mount-proc"],
     "clone": [],
+    "files": [],
     "aio": [],
     **{f"writes {mode}": TRACE for mode in ("dprintf", "stderr", "stdout", "small", "line", "rest")},
     "mq": [],
