@@ -32,6 +32,7 @@ TESTS = {"lock2": None, "lock3": 3, "stream2": None, "stream3": 3, "mutex2": Non
 SYNC, EXTRA = "velc-sync/src/standalone.rs", "velc-thread_sync_extra/src/standalone.rs"
 WAIT = "velc-wait/src/standalone.rs"
 LOCK, STREAM, NORMAL = "velc-lock/src/lib.rs", "velc-stdio/src/stream_lock.rs", "velc-wait/src/normal.rs"
+COND, GATE = "velc-wait/src/cond.rs", "velc-wait/src/gate.rs"
 WORD = "velc-lock/src/word.rs"
 ALLOC, POOL = "velc-alloc/src/allocator.rs", "velc-alloc/src/pool.rs"
 ROWS = [
@@ -64,11 +65,14 @@ ROWS = [
     (POOL, "cast_mut(), Ordering::Release)", "cast_mut(), Ordering::Relaxed)", ["berth2"]),
     # The last thread ends the barrier although others still use it.
     (EXTRA, "if left == 0 {", "if left == 0 || op != 0 {", ["barrier2"]),
+    (GATE, "let order = Acquire;", "let order = Relaxed;", ["timed3"]),
+    (GATE, "let order = Release;", "let order = Relaxed;", ["timed3"]),
     # A signal does not wait for a thread that gives up, or it is not told.
-    (WAIT, "leaving += 1;", "", ["quit2"]),
-    (WAIT, "fetch_sub(1, AcqRel) } == 1", "fetch_sub(1, AcqRel) } == 0", ["quit2"]),
+    (COND, "leaving = true;", "", ["quit2"]),
+    (COND, "if old == 1 {", "if old == 0 {", ["quit2"]),
+    (COND, "kernel_wake(at, 129, 1,", "kernel_wake(at, 129, 0,", ["cond2"]),
     # A thread that gives up drops the signal that it got.
-    (WAIT, "condition_result(!gave_up, r, mutex", "condition_result(false, r, mutex", ["timed3"]),
+    (WAIT, "condition_result(!end.gave_up, end.wait, relock", "condition_result(false, end.wait, relock", ["timed3"]),
     # The mark alone does not tell about every sleeping thread.
     (NORMAL, "exit_wakes(unlock_wakes(old), waiting)", "unlock_wakes(old)", ["mutex3"]),
 ]
@@ -97,6 +101,12 @@ def calls(text):
     """The futex calls of a component, which macros make."""
     start = text.index("kernel_calls! {")
     return text[start:text.index("}\n", text.rindex("parking! {")) + 2]
+
+
+def block(text, start):
+    """An item of several lines."""
+    start = text.index(start)
+    return text[start:text.index("\n}\n", start) + 3]
 
 
 def structure(text, name):
@@ -151,6 +161,8 @@ pub fn with(a: &Lock, id: u32, inside: &dyn Fn()) {
     normal = replace(read(NORMAL), ("held.as_ptr().addr()", "core::ptr::from_ref(held).addr()"))
     (tree / "normal.rs").write_text(normal)
     (tree / "queue.rs").write_text(read("velc-wait/src/queue.rs"))
+    (tree / "gate.rs").write_text(replace(read(GATE), ("a.as_ptr().addr()", "core::ptr::from_ref(a).addr()")))
+    (tree / "cond.rs").write_text(read(COND))
     (tree / "wait.rs").write_text("""use loom::sync::atomic::AtomicU32;
 use vstd::prelude::*;
 #[path = "proof.rs"]
@@ -159,17 +171,20 @@ mod proof;
 mod normal;
 #[path = "queue.rs"]
 mod queue;
-use queue::{Links, enqueue, take_first, unlink};
+#[path = "gate.rs"]
+mod gate;
+#[path = "cond.rs"]
+mod cond;
+use cond::Until;
+use queue::Links;
 use core::{cell::UnsafeCell, ptr};
 use loom::sync::atomic::Ordering::*;
-use proof::{word::unsigned, *};
-use vstd::invariant::open_atomic_invariant;
 pub struct Timespec;
 const SPINS: u32 = 1;
 const WAITING: u32 = 0;
 const SIGNALED: u32 = 1;
 const LEAVING: u32 = 2;
-""" + (calls(unit) + functions(unit, "mark exit_wakes unlock_wakes futex_op futex_wait_op owned claim_word mutex_type recurse_update recurse_release wait_retry lock_handoff enter give_back release queue_lock"
+""" + ("verus! {\n" + block(unit, "trait Turns: ") + "}\n" + functions(unit, "mark exit_wakes unlock_wakes futex_op futex_wait_op owned claim_word mutex_type recurse_update recurse_release wait_retry lock_handoff enter"
                 " condition_result")
         + "".join(structure(unit, n) for n in ("Cond", "Waiter"))
         + functions(unit, "private_cond_wait signal")).replace(".as_ptr().addr()", ".at()") + """

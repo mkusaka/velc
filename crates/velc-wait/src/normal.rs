@@ -17,7 +17,7 @@ use super::{
 #[cfg(verus_keep_ghost)]
 use super::{
     mutex_state::*,
-    proof::{futex::*, ledger::*, open_atomic_invariant_in_proof},
+    proof::{futex::*, ledger::*, open_atomic_invariant_in_proof, word::changed},
 };
 use core::sync::atomic::{AtomicU32, Ordering::*};
 use vstd::{invariant::open_atomic_invariant, prelude::*};
@@ -74,9 +74,9 @@ fn owned_by_caller(Tracked(inv): Tracked<&Shared>) -> (r: Tracked<Share>)
 #[verifier::external_body]
 #[verifier::atomic]
 #[inline(always)]
-fn add_one(a: &AtomicU32, Tracked(p): Tracked<&mut Permission>)
+pub(super) fn add_one(a: &AtomicU32, Tracked(p): Tracked<&mut Permission>)
     requires old(p).id() == unsigned::id(a),
-    ensures final(p).id() == old(p).id(), final(p).value() == old(p).value() + 1,
+    ensures final(p).id() == old(p).id(), changed(*old(p), *final(p), old(p).value() + 1),
     opens_invariants none
     no_unwind
 {

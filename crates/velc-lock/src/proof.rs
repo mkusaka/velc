@@ -35,7 +35,7 @@ pub(crate) mod shared {
 }
 // Not every component needs all.
 #[allow(unused_imports)]
-pub(crate) use futex::{crowd_parking, kernel_calls, parking};
+pub(crate) use futex::{crowd_parking, dozing, kernel_calls, parking};
 #[cfg(verus_keep_ghost)]
 use word::{signed, unsigned};
 #[cfg(verus_keep_ghost)]

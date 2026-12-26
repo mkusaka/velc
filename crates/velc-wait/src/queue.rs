@@ -19,10 +19,10 @@ pub struct Links {
     pub next: *mut Links,
     /// Where a thread that gave up has to count itself out, if a signal took its
     /// node out of the list, or null.
-    pub left: *const AtomicU32,
+    pub left: *mut AtomicU32,
 }
 
-pub type End = *mut *mut Links;
+pub type Edge = *mut *mut Links;
 
 #[cfg(verus_keep_ghost)]
 pub tracked struct Queue {
@@ -41,6 +41,7 @@ pub open spec fn at(order: Seq<*mut Links>, i: int) -> *mut Links {
 pub open spec fn linked(p: PointsTo<Links>, order: Seq<*mut Links>, i: int) -> bool {
     &&& p.ptr() == order[i] && order[i]@.addr != 0 && p.is_init()
     &&& p.value().prev == at(order, i - 1) && p.value().next == at(order, i + 1)
+    &&& p.value().left == core::ptr::null_mut::<AtomicU32>()
 }
 
 pub open spec fn chain(nodes: Map<*mut Links, PointsTo<Links>>, order: Seq<*mut Links>) -> bool {
@@ -51,7 +52,7 @@ pub open spec fn chain(nodes: Map<*mut Links, PointsTo<Links>>, order: Seq<*mut 
 
 #[cfg(verus_keep_ghost)]
 impl Queue {
-    pub open spec fn wf(self, head: End, tail: End) -> bool {
+    pub open spec fn wf(self, head: Edge, tail: Edge) -> bool {
         &&& self.head.ptr() == head && self.head.is_init()
         &&& self.tail.ptr() == tail && self.tail.is_init()
         &&& self.head.value() == at(self.order, 0)
@@ -60,7 +61,7 @@ impl Queue {
     }
 
     /// A node that somebody else owns is not in the list.
-    proof fn fresh(tracked &self, tracked own: &mut PointsTo<Links>)
+    pub proof fn fresh(tracked &self, tracked own: &mut PointsTo<Links>)
         requires chain(self.nodes, self.order),
         ensures !self.order.contains(old(own).ptr()), *final(own) == *old(own),
     {
@@ -74,6 +75,14 @@ impl Queue {
 }
 
 global layout Links is size == 24, align == 8;
+
+/// Two rights are never for the same node.
+pub proof fn apart(tracked a: &mut PointsTo<Links>, tracked b: &PointsTo<Links>)
+    ensures old(a).ptr() != b.ptr(), *final(a) == *old(a),
+{
+    assert(size_of::<Links>() == 24);
+    a.is_disjoint(b);
+}
 
 /// Changes one link of a node that the list owns.
 #[inline(always)]
@@ -97,7 +106,7 @@ unsafe fn set_prev(node: *mut Links, prev: *mut Links, Tracked(p): Tracked<&mut 
 }
 
 /// Puts a node behind the last one.
-pub unsafe fn enqueue(head: End, tail: End, node: *mut Links,
+pub unsafe fn enqueue(head: Edge, tail: Edge, node: *mut Links,
     Tracked(q): Tracked<&mut Queue>, Tracked(own): Tracked<PointsTo<Links>>)
     requires old(q).wf(head, tail), own.ptr() == node,
     ensures final(q).wf(head, tail), final(q).order == old(q).order.push(node),
@@ -108,7 +117,7 @@ pub unsafe fn enqueue(head: End, tail: End, node: *mut Links,
     let ghost n = old_order.len() as int;
     proof { q.fresh(&mut own); own.is_nonnull(); }
     let last = *ptr_ref(tail, Tracked(&q.tail));
-    ptr_mut_write(node, Tracked(&mut own), Links { prev: last, next: core::ptr::null_mut(), left: core::ptr::null() });
+    ptr_mut_write(node, Tracked(&mut own), Links { prev: last, next: core::ptr::null_mut(), left: core::ptr::null_mut() });
     if last as usize == 0 {
         proof { if n > 0 { assert(q.nodes.dom().contains(old_order[n - 1])); } }
         ptr_mut_write(head, Tracked(&mut q.head), node);
@@ -133,7 +142,7 @@ pub unsafe fn enqueue(head: End, tail: End, node: *mut Links,
 }
 
 /// Takes a node out of the list, wherever it is. Its owner gets it back.
-pub unsafe fn unlink(head: End, tail: End, node: *mut Links, Tracked(q): Tracked<&mut Queue>, Ghost(k): Ghost<int>)
+pub unsafe fn unlink(head: Edge, tail: Edge, node: *mut Links, Tracked(q): Tracked<&mut Queue>, Ghost(k): Ghost<int>)
     -> (own: Tracked<PointsTo<Links>>)
     requires old(q).wf(head, tail), 0 <= k < old(q).order.len(), old(q).order[k] == node,
     ensures final(q).wf(head, tail), final(q).order == old(q).order.remove(k), own@.ptr() == node,
@@ -175,21 +184,35 @@ pub unsafe fn unlink(head: End, tail: End, node: *mut Links, Tracked(q): Tracked
     Tracked(own)
 }
 
-/// Takes the first node, and ends its links, or returns null.
-pub unsafe fn take_first(head: End, tail: End, Tracked(q): Tracked<&mut Queue>) -> (node: *mut Links)
+/// The new owner of a node leaves the address of a count in it.
+#[inline(always)]
+pub fn set_left(node: *mut Links, left: *mut AtomicU32, Tracked(p): Tracked<&mut PointsTo<Links>>)
+    requires old(p).ptr() == node, old(p).is_init(),
+    ensures final(p).ptr() == node, final(p).is_init(), final(p).value() == (Links { left, ..old(p).value() }),
+{
+    let old = ptr_ref(node, Tracked(&*p));
+    let (prev, next) = (old.prev, old.next);
+    ptr_mut_write(node, Tracked(p), Links { prev, next, left });
+}
+
+/// Takes the first node, which belongs to the caller then, or returns null.
+pub unsafe fn take_first(head: Edge, tail: Edge, Tracked(q): Tracked<&mut Queue>)
+    -> (r: (*mut Links, Tracked<Option<PointsTo<Links>>>))
     requires old(q).wf(head, tail),
-    ensures final(q).wf(head, tail), node == at(old(q).order, 0),
+    ensures final(q).wf(head, tail), r.0 == at(old(q).order, 0),
         final(q).order == if old(q).order.len() == 0 { old(q).order } else { old(q).order.remove(0) },
+        old(q).order.len() == 0 <==> r.0@.addr == 0,
+        old(q).order.len() > 0 ==> r.1@ is Some && r.1@->0.ptr() == r.0 && r.1@->0.is_init(),
 {
     broadcast use vstd::raw_ptr::axiom_ptr_mut_from_data;
     let node = *ptr_ref(head, Tracked(&q.head));
+    let tracked mut first = None;
     proof { if q.order.len() > 0 { assert(q.nodes.dom().contains(q.order[0])); } }
     if node as usize != 0 {
         let Tracked(own) = unsafe { unlink(head, tail, node, Tracked(q), Ghost(0)) };
-        let tracked mut own = own;
-        unsafe { set_next(node, core::ptr::null_mut(), Tracked(&mut own)) };
+        proof { first = Some(own); }
     }
-    node
+    (node, Tracked(first))
 }
 
 }

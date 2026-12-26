@@ -1,7 +1,10 @@
 //! The list of the threads that wait on a condition: every sequence of up to
 //! `STEPS` operations on `NODES` waiters keeps the order of arrival, and links
 //! both ways agree with it.
-use super::*;
+use super::{
+    queue::{enqueue, unlink},
+    *,
+};
 
 const NODES: usize = 3;
 const STEPS: usize = 6;
@@ -10,6 +13,7 @@ fn waiter() -> Links {
     Links {
         prev: ptr::null_mut(),
         next: ptr::null_mut(),
+        left: ptr::null_mut(),
     }
 }
 

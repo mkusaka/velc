@@ -126,7 +126,7 @@ units = {
     "spawn": (17, {"": "flags_valid wants valid_fd allocation err preserve_pipe dup_kind inherit_flags set_has mask_value read_result"}),
     "thread": (68, {"cancel_lease":"issue eligible find retire_slot can_lock", "cancel_state": "start_fields exit_fields", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route pop_plan cleanup_route"}),
     "tsd": (34, {"": "find_free bump usable current key_index slot_offset keep_round"}),
-    "wait": (125, {"queue": "enqueue unlink take_first", "normal": "park unpark attempt count_in uncount sleep wait_for count let_go give_back get lock unlock", "mutex_steps": "step_is_sound", "": "enter give_back passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind time_left lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action", "robust": "decision claim release_word consistency consistent_word object_from_node boundary_offset", "c11": "flavor"}),
+    "wait": (170, {"queue": "enqueue unlink set_left take_first", "gate": "arrive turn lock unpark unlock", "cond": "turn wake ring count_out end_alone join withdraw wait_in_list choose_waiters await_leavers ring_all notify", "cond_steps": "step_is_sound", "normal": "park unpark attempt count_in uncount sleep wait_for count let_go give_back get lock unlock", "mutex_steps": "step_is_sound", "": "enter passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind time_left lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action", "robust": "decision claim release_word consistency consistent_word object_from_node boundary_offset", "c11": "flavor"}),
     "thread_sync_extra": (76, {"": "wait_in_crowd wake_crowd look begin_once end_once give_up_once run_once __pthread_once enter give_back once_state once_restore registered next_phase last_leaver barrier_limit barrier_route barrier_wake"}),
     "sem": (78, {"": ("initial count take publish wait_op deadline_error retry make try_take post wait_for_token wait_once park wake leave read "
                       "marked post_answer try_answer wait_answer tokens_now sem_init sem_destroy sem_post sem_trywait sem_getvalue "
@@ -267,6 +267,9 @@ units = {
 conjured = {
     ("sem", "standalone"): 2, ("lock", "proof"): 5, ("wait", "standalone"): 7,
     ("wait", "normal"): 2, ("sync", "standalone"): 1, ("thread_sync_extra", "standalone"): 3,
+    ("sem", "standalone"): 2, ("lock", "proof"): 5, ("wait", "standalone"): 3,
+    ("wait", "normal"): 2, ("wait", "gate"): 2, ("sync", "standalone"): 1, ("thread_sync_extra", "standalone"): 3,
+    ("alloc", "resize_tx"): 4, ("env", "decisions"): 2,
     ("regex", "block"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
     ("alloc", "allocator"): 2, ("alloc", "block"): 4, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 2,
     ("stdio", "buffer"): 2,
@@ -296,6 +299,11 @@ trust = {
     ("alloc", "block"): {"remap", "given_back", "lent"},
     ("alloc", "memory"): {"Extent", "map", "unmap", "zero", "copy"},
     ("alloc", "pool"): {"Guarded", "new", "enter", "leave", "address", "Berth", "look", "fill", "gate", "task"},
+    ("wait", "gate"): {"live"},  # a live condition of the C caller, and the right to use it until the wait lets the mutex go
+    # The places of the words of a waiter, two operations on memory that others may
+    # take away afterwards, and the unlock at which the right to use the condition ends.
+    ("wait", "cond"): {"words", "store_at", "subtract_at", "let_go"},
+    ("alloc", "usable"): {"assume_owned", "read_nominal"},
     ("loader","mapping"): {"replace","zero_tail"},
     ("loader","layout"): {"ehdr","phdr","dynamic","rela","number","octet","address"},
     ("loader","relocs"): {"write","protect","copy_data"},

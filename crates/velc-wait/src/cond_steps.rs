@@ -1,0 +1,94 @@
+//! What threads do to a word on which one thread waits for others, as steps
+//! between states.
+//!
+//! A condition needs two kinds of these doors. The word `ready` of a waiter
+//! opens when the thread that signaled it is done with its node. The count of a
+//! signal opens when the last thread that was leaving is done with the condition.
+//! Either way `left` threads still have to do their part, the last one of them
+//! owes a wakeup, and only the thread that waits may end the door, whose memory is
+//! on its stack.
+//!
+//! The shipped code performs these steps and no others: the `History` in the
+//! invariant (`cond_state.rs`) only grows by a `step`. `verification/liveness/door.rs`
+//! proves from the same `Model` that the thread does not sleep for ever.
+//! Nothing here is executed.
+use super::history::Model;
+use vstd::prelude::*;
+
+verus! {
+
+pub ghost struct Door {
+    /// Threads that did not do their part yet.
+    pub left: nat,
+    /// Whether the thread that waits sleeps in the kernel.
+    pub asleep: nat,
+    /// Wakeups still owed.
+    pub one: nat,
+    /// The thread took its memory back.
+    pub over: bool,
+}
+
+impl Model for Door {
+    /// A new door, for which one thread has to do something.
+    #[inline(always)]
+    open spec fn start(self) -> bool { self == Door { left: 1, asleep: 0, one: 0, over: false } }
+    #[inline(always)]
+    open spec fn step(self, next: Self) -> bool { step(self, next) }
+}
+
+pub open spec fn sound(d: Door) -> bool {
+    &&& d.asleep <= 1
+    &&& d.asleep > 0 ==> !d.over && (d.left > 0 || d.one > 0)
+    &&& d.over ==> d.left == 0
+}
+
+/// The thread that waits lets another one take part, before it did its own part.
+pub open spec fn more_step(a: Door, b: Door) -> bool { a.left > 0 && a.asleep == 0 && b == Door { left: a.left + 1, ..a } }
+
+/// A thread did its part, and the last one owes a wakeup.
+pub open spec fn part_step(a: Door, b: Door) -> bool {
+    a.left > 0 && b == Door { left: (a.left - 1) as nat, one: a.one + if a.left == 1 { 1nat } else { 0 }, ..a }
+}
+
+/// The same by the thread that waits. It does not have to wake itself.
+pub open spec fn own_step(a: Door, b: Door) -> bool {
+    a.left > 0 && a.asleep == 0 && b == Door { left: (a.left - 1) as nat, ..a }
+}
+
+/// The kernel compares the word and adds the thread to the queue in one step.
+pub open spec fn sleep_step(a: Door, b: Door) -> bool {
+    a.left > 0 && a.asleep == 0 && b == Door { asleep: 1, ..a }
+}
+
+/// A deadline, a signal or a cancellation ends the sleep.
+pub open spec fn leave_step(a: Door, b: Door) -> bool {
+    a.asleep > 0 && b == Door { asleep: (a.asleep - 1) as nat, ..a }
+}
+
+pub open spec fn wake_step(a: Door, b: Door) -> bool {
+    a.one > 0 && b == Door { one: (a.one - 1) as nat, asleep: 0, ..a }
+}
+
+/// All did their part, or the only one that did not is the thread itself.
+pub open spec fn end_step(a: Door, b: Door) -> bool {
+    !a.over && a.asleep == 0 && a.left <= 1 && b == Door { left: 0, over: true, ..a }
+}
+
+pub open spec fn step(a: Door, b: Door) -> bool {
+    ||| a == b
+    ||| more_step(a, b)
+    ||| part_step(a, b)
+    ||| own_step(a, b)
+    ||| sleep_step(a, b)
+    ||| leave_step(a, b)
+    ||| wake_step(a, b)
+    ||| end_step(a, b)
+}
+
+pub proof fn step_is_sound(a: Door, b: Door)
+    requires sound(a), step(a, b),
+    ensures sound(b),
+{
+}
+
+}

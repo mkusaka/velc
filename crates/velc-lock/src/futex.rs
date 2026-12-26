@@ -302,3 +302,64 @@ macro_rules! crowd_parking {
     };
 }
 pub(crate) use crowd_parking;
+
+/// The futex wait of an object with an invariant of its own. The component names
+/// the type of the invariant and where its state has the word and the line. It
+/// also has `place`, `sleeps_at`, `awaits`, `dozes`, `on_sleep` and `on_return`, which
+/// say when a thread may sleep, what it has before, while and after it does so, and
+/// that each thing that the kernel does is a step.
+macro_rules! dozing {
+    ($module:ident, $atomic:ident, $value:ident; $inv:ty; $c:ident => $word:expr, $queue:expr) => {
+        verus! {
+        /// Sleeps while the word is `value`. The result is an error or 0.
+        #[inline(always)]
+        #[verifier::loop_isolation(false)]
+        fn park<T>(a: &$atomic, op: usize, value: $value, time: *const T, Tracked(inv): Tracked<&$inv>, Tracked(share): Tracked<Share>)
+            -> (r: (i32, Tracked<Share>))
+            requires
+                place(inv.constant()) == ($module::id(a), 128u32), sleeps_at(inv.constant(), value as int),
+                op == 393 || (op == 128 && time@.addr == 0), awaits(share, inv.constant()),
+            ensures r.1@.id() == share.id(), awaits(r.1@, inv.constant()),
+        {
+            let ghost id = share.id();
+            // An option, and no name for the constant: the verifier fails on others.
+            let tracked mut mine = Some(share);
+            let tracked mut ticket_ = Some(ticket());
+            let ghost seat = ticket_->0.id();
+            let tracked mut credit = vstd::invariant::create_open_invariant_credit();
+            let code = kernel_wait(a, op, value, time, Ghost(seat)) atomically loop |update|
+                invariant
+                    mine is Some, mine->0.id() == id, ticket_ is Some, ticket_->0.id() == seat,
+                    if ticket_->0.inside() { dozes(mine->0, inv.constant()) } else { awaits(mine->0, inv.constant()) },
+            {
+                let tracked mut more = None;
+                open_atomic_invariant!(credit => inv => $c => {
+                    let ghost before = $c;
+                    let tracked next = update(($word, $queue, ticket_.tracked_take()));
+                    let tracked m = mine.tracked_take();
+                    match next {
+                        Ok((word, queue, end)) => {
+                            $word = word;
+                            $queue = queue;
+                            mine = Some(if end@ is Out { m } else { on_return(&mut $c, m, inv.constant(), before, end@) });
+                        }
+                        Err((word, queue, ticket, another)) => {
+                            $word = word;
+                            $queue = queue;
+                            ticket_ = Some(ticket);
+                            mine = Some(on_sleep(&mut $c, m, inv.constant(), before));
+                            more = Some(another);
+                        }
+                    }
+                });
+                match more {
+                    None => break,
+                    Some(another) => credit = another,
+                }
+            };
+            (code, Tracked(mine.tracked_unwrap()))
+        }
+        }
+    };
+}
+pub(crate) use dozing;

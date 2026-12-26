@@ -9,12 +9,14 @@ use core::{
     ptr,
     sync::atomic::{AtomicU32, AtomicUsize, Ordering::*},
 };
-use vstd::{invariant::open_atomic_invariant, prelude::*};
+use vstd::prelude::*;
 
 #[path = "../../velc-lock/src/proof.rs"]
 mod proof;
-use proof::{word::unsigned, *};
-use queue::{Links, enqueue, take_first, unlink};
+use cond::Until;
+#[cfg(verus_keep_ghost)]
+use proof::history;
+use queue::Links;
 
 verus! {
 #[repr(C)]
@@ -48,11 +50,11 @@ struct Waiter {
     ready: AtomicU32,
     state: AtomicU32,
 }
+verus! {
 /// The states of a waiter. The first change is the only one.
 const WAITING: u32 = 0;
 const SIGNALED: u32 = 1;
 const LEAVING: u32 = 2;
-verus! {
 #[repr(C)]
 pub struct Timespec {
     sec: i64,
@@ -354,104 +356,35 @@ fn wait_with(
 fn wake_at(address: usize, count: u32, shared: bool) {
     let _ = raw(202, address, futex_op(129, shared), count as usize, 0, 0, 0);
 }
-// The calls of the gate of a condition, which is always private.
-kernel_calls! {
-    unsigned, AtomicU32, u32;
-    wait(a, op, value, _time) {
-        let _ = wait_word(a, value, ptr::null(), 0, op == 0);
-        0
-    }
-    wake(a: &AtomicU32 => unsigned::id, op, n) if true => { wake_at(a.as_ptr().addr(), n, op == 1) }
-}
-parking! { unsigned, AtomicU32, u32; wake(op) if true }
-
 verus! {
-/// Returns as the owner of the gate of a condition.
+/// What a thread tries until it succeeds, with what it keeps in between.
+trait Turns: Sized {
+    type Kept;
+    type Got;
+    spec fn waits(self, kept: Self::Kept) -> bool;
+    spec fn ends(self, got: Self::Got) -> bool;
+    fn turn(&self, kept: Self::Kept) -> (r: Result<Self::Got, Self::Kept>)
+        requires self.waits(kept),
+        ensures r matches Ok(got) ==> self.ends(got), r matches Err(kept) ==> self.waits(kept);
+}
+
+/// Gets through the gate of a condition, or through the door that another thread
+/// opens. Nothing is claimed about how many turns this takes, as others decide it.
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
-fn enter(a: &AtomicU32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
-    requires of_unsigned(a, inv, marked(), 128), has(share, inv, nothing()),
-    ensures r@.id() == share.id(), has(r@, inv, owner()),
+fn enter<T: Turns>(way: &T, kept: T::Kept) -> (r: T::Got)
+    requires way.waits(kept),
+    ensures way.ends(r),
 {
-    let mut resumed = false;
-    let tracked mut mine = share;
+    let mut kept = kept;
     loop
-        invariant
-            of_unsigned(a, inv, marked(), 128), mine.id() == share.id(), may_owe(mine, inv),
-            !resumed ==> has(mine, inv, nothing()),
+        invariant way.waits(kept),
     {
-        let want = lock_handoff(1, resumed);
-        proof { small(want); }
-        let got;
-        open_atomic_invariant!(inv => c => {
-            let ghost before = c;
-            got = unsigned::exchange(a, 0, want, Acquire, Tracked(&mut c.word));
-            proof {
-                if got is Ok {
-                    mine = if resumed { on_claim(&mut c, mine, inv.constant(), before) }
-                        else { on_take(&mut c, mine, inv.constant(), before) };
-                }
-            }
-        });
-        let v = match got {
-            Ok(_) => return Tracked(mine),
-            Err(v) => v,
-        };
-        resumed = true;
-        let expected = mark(v);
-        let set;
-        open_atomic_invariant!(inv => c => {
-            let ghost before = c;
-            set = unsigned::exchange(a, v, expected, Release, Tracked(&mut c.word));
-            proof {
-                if set is Ok {
-                    mine = on_claim(&mut c, mine, inv.constant(), before);
-                }
-            }
-        });
-        if set.is_ok() {
-            let Tracked(after) = park(a, 128, expected, Tracked(inv), Tracked(mine));
-            proof { mine = after; }
+        match way.turn(kept) {
+            Ok(got) => return got,
+            Err(rest) => kept = rest,
         }
     }
-}
-
-proof fn small(want: u32)
-    ensures want & 0x7fffffff == 1u32 & 0x7fffffff ==> want == 1 || want == 0x80000001,
-{
-    assert(1u32 & 0x7fffffff == 1) by (bit_vector);
-    assert(want & 0x7fffffff == 1 ==> want == 1 || want == 0x80000001) by (bit_vector);
-}
-
-/// The owner of the gate leaves.
-#[inline(always)]
-fn give_back(a: &AtomicU32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
-    requires of_unsigned(a, inv, marked(), 128), has(share, inv, owner()),
-    ensures r@.id() == share.id(), has(r@, inv, nothing()),
-{
-    let tracked mut share = share;
-    let old;
-    open_atomic_invariant!(inv => c => {
-        let ghost before = c;
-        old = unsigned::swap(a, 0, Release, Tracked(&mut c.word));
-        proof { share = on_release(&mut c, share, inv.constant(), before); }
-    });
-    if unlock_wakes(old) { unpark(a, 129, Tracked(inv), Tracked(share)) } else { Tracked(share) }
-}
-
-fn release(a: &AtomicU32) {
-    let Tracked(inv) = live_marked(a);
-    let Tracked(share) = owned_by_caller(Tracked(inv));
-    let Tracked(_share) = give_back(a, Tracked(inv), Tracked(share));
-    assert(_share.id() == share.id() && has(_share, inv, nothing()));
-}
-
-fn queue_lock(a: &AtomicU32) {
-    let Tracked(inv) = live_marked(a);
-    let Tracked(share) = arrive(Tracked(inv));
-    let ghost me = share.id();
-    let Tracked(_share) = enter(a, Tracked(inv), Tracked(share));
-    assert(_share.id() == me && has(_share, inv, owner()));
 }
 }
 fn mark_and_wait(a: &AtomicU32, v: u32, ts: *const Timespec, clock: u32, shared: bool) -> i32 {
@@ -615,61 +548,25 @@ fn signal(c: &Cond, all: bool) -> i32 {
         }
         return 0;
     }
-    let mut n = if all { u32::MAX } else { 1 };
+    let n = if all { u32::MAX } else { 1 };
     let (mut first, mut last) = (ptr::null_mut(), ptr::null_mut());
-    let (first, last) = (&raw mut first, &raw mut last);
-    let left = AtomicU32::new(0);
-    let mut leaving = 0;
-    queue_lock(&c.gate);
-    // SAFETY: the gate is held, so the list belongs to this thread. The nodes
-    // that leave it live until they are ready, or until their threads count
-    // themselves out.
-    unsafe {
-        let (head, tail) = (c.head.get(), c.tail.get());
-        while n != 0 {
-            let node = take_first(head, tail, Tracked::assume_new());
-            if node.is_null() {
-                break;
-            }
-            let state = &(*node.cast::<Waiter>()).state;
-            if state
-                .compare_exchange(WAITING, SIGNALED, AcqRel, Acquire)
-                .is_ok()
-            {
-                enqueue(
-                    first,
-                    last,
-                    node,
-                    Tracked::assume_new(),
-                    Tracked::assume_new(),
-                );
-                n -= 1;
-            } else {
-                (*node).left = &raw const left;
-                leaving += 1;
-            }
-        }
-        left.store(leaving, Relaxed);
-        release(&c.gate);
-        loop {
-            let n = left.load(Acquire);
-            if n == 0 {
-                break;
-            }
-            let _ = wait_word(&left, n, ptr::null(), 0, false);
-        }
-        loop {
-            let node = take_first(first, last, Tracked::assume_new());
-            if node.is_null() {
-                break;
-            }
-            let waiter = node.cast::<Waiter>();
-            let ready = (*waiter).ready.as_ptr().addr();
-            (*waiter).ready.store(1, Release);
-            // Only the address: the node may be gone.
-            wake_at(ready, 1, false);
-        }
-    }
+    let left = AtomicU32::new(1);
+    let (inv, right) = gate::live(&c.gate, c.head.get(), c.tail.get());
+    // The memory on this stack is lent for the call.
+    let _ = cond::notify(
+        &c.gate,
+        c.head.get(),
+        c.tail.get(),
+        n,
+        &raw mut first,
+        &raw mut last,
+        &left,
+        (&raw const left).cast_mut(),
+        inv,
+        right,
+        Tracked::assume_new(),
+        Tracked::assume_new(),
+    );
     0
 }
 #[unsafe(no_mangle)]
@@ -774,68 +671,36 @@ fn private_cond_wait(c: &Cond, m: &Mutex, ts: *const Timespec) -> i32 {
         links: Links {
             prev: ptr::null_mut(),
             next: ptr::null_mut(),
-            left: ptr::null(),
+            left: ptr::null_mut(),
         },
         ready: AtomicU32::new(0),
         state: AtomicU32::new(WAITING),
     };
-    let clock = c.clock;
-    let node = (&raw mut w).cast::<Links>();
-    let (head, tail) = (c.head.get(), c.tail.get());
-    queue_lock(&c.gate);
-    // SAFETY: the gate is held, and only this thread has the new node.
-    unsafe {
-        enqueue(
-            head,
-            tail,
-            node,
-            Tracked::assume_new(),
-            Tracked::assume_new(),
-        )
+    let until = Until {
+        time: ts,
+        clock: c.clock,
     };
-    release(&c.gate);
-    let e = mutex_unlock(m);
-    let mut r = e;
-    if e == 0 {
-        while w.ready.load(Acquire) == 0 {
-            r = wait_point(&w.ready, 0, ts, clock, false);
-            if !wait_retry(r) {
-                break;
-            }
-        }
+    let node = (&raw mut w).cast::<Links>();
+    let (inv, right) = gate::live(&c.gate, c.head.get(), c.tail.get());
+    // The node is lent for the call. The condition may have ended afterwards.
+    let (end, _) = cond::wait_in_list(
+        &c.gate,
+        c.head.get(),
+        c.tail.get(),
+        node,
+        &w.ready,
+        &w.state,
+        &raw const until,
+        m,
+        inv,
+        right,
+        Tracked::assume_new(),
+    );
+    if end.unlock != 0 {
+        return end.unlock;
     }
-    // The condition may end as soon as the thread is signaled, but not before a
-    // signal that finds it leaving was told that it is done.
-    let gave_up = w
-        .state
-        .compare_exchange(WAITING, LEAVING, AcqRel, Acquire)
-        .is_ok();
-    if gave_up {
-        queue_lock(&c.gate);
-        // SAFETY: the gate is held. A node without a count is still in the list.
-        let left = unsafe { (*node).left };
-        if left.is_null() {
-            // SAFETY: as above.
-            unsafe { unlink(head, tail, node, Tracked::assume_new(), Ghost::assume_new()) };
-        }
-        release(&c.gate);
-        if !left.is_null() {
-            let count = left.addr();
-            // SAFETY: the signal waits until all threads have done this.
-            if unsafe { (*left).fetch_sub(1, AcqRel) } == 1 {
-                // Only the address: the signal may have returned.
-                wake_at(count, 1, false);
-            }
-        }
-    } else {
-        while w.ready.load(Acquire) == 0 {
-            let _ = wait_word(&w.ready, 0, ptr::null(), 0, false);
-        }
-    }
-    if e != 0 {
-        return e;
-    }
-    condition_result(!gave_up, r, mutex_lock(m, false, ptr::null()))
+    let relock = mutex_lock(m, false, ptr::null());
+    condition_result(!end.gave_up, end.wait, relock)
 }
 #[unsafe(no_mangle)]
 /// # Safety
@@ -844,6 +709,14 @@ pub unsafe extern "C" fn pthread_cond_wait(p: *mut Cond, m: *mut Mutex) -> i32 {
     unsafe { __pthread_cond_timedwait(p, m, ptr::null()) }
 }
 mod c11;
+mod cond;
+#[cfg(verus_keep_ghost)]
+mod cond_state;
+#[cfg(verus_keep_ghost)]
+mod cond_steps;
+mod gate;
+#[cfg(verus_keep_ghost)]
+mod gate_state;
 #[cfg(verus_keep_ghost)]
 mod mutex_state;
 #[cfg(verus_keep_ghost)]

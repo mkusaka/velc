@@ -139,7 +139,7 @@ pub proof fn on_take(tracked s: &mut State, tracked share: Share, k: Names, befo
     requires
         Rule::inv(k, before), same_but_word(before, *old(s)), share.has(k.book, nothing()),
         (k.view)(before.word.value()) == free(), (k.view)(old(s).word.value()) == owned(),
-    ensures Rule::inv(k, *final(s)), out.id() == share.id(), out.has(k.book, owner()),
+    ensures Rule::inv(k, *final(s)), final(s).word == old(s).word, out.id() == share.id(), out.has(k.book, owner()),
 {
     let (t, a) = (totals(s.book), s.history.now());
     let next = Room { v: owned(), held: a.held + 1, taken: a.taken + 1, ..a };
@@ -154,7 +154,7 @@ pub proof fn on_claim(tracked s: &mut State, tracked share: Share, k: Names, bef
         Rule::inv(k, before), same_but_word(before, *old(s)), duty(share, k),
         (k.view)(old(s).word.value()) == awaited(),
     ensures
-        Rule::inv(k, *final(s)), out.id() == share.id(),
+        Rule::inv(k, *final(s)), final(s).word == old(s).word, out.id() == share.id(),
         out.has(k.book, if (k.view)(before.word.value()) == free() { owner() } else { nothing() }),
 {
     let (t, a) = (totals(s.book), s.history.now());
@@ -172,7 +172,7 @@ pub proof fn on_release(tracked s: &mut State, tracked share: Share, k: Names, b
         Rule::inv(k, before), same_but_word(before, *old(s)), share.has(k.book, owner()),
         (k.view)(old(s).word.value()) == free(),
     ensures
-        Rule::inv(k, *final(s)), out.id() == share.id(),
+        Rule::inv(k, *final(s)), final(s).word == old(s).word, out.id() == share.id(),
         out.has(k.book, if (k.view)(before.word.value()) == awaited() { owing() } else { nothing() }),
 {
     let (t, a) = (totals(s.book), s.history.now());
@@ -189,7 +189,7 @@ pub proof fn on_sleep(tracked s: &mut State, tracked share: Share, k: Names, bef
         Rule::inv(k, before), same_but_queue(before, *old(s)), duty(share, k),
         (k.view)(before.word.value()) == awaited(), understood(k.flag),
         old(s).queue@ == (Line { asleep: before.queue@.asleep + 1, ..before.queue@ }),
-    ensures Rule::inv(k, *final(s)), out.id() == share.id(), out.has(k.book, nothing()),
+    ensures Rule::inv(k, *final(s)), final(s).word == old(s).word, out.id() == share.id(), out.has(k.book, nothing()),
 {
     let (t, a) = (totals(s.book), s.history.now());
     let used = if share.has(k.book, nothing()) { 0nat } else { 1 };
@@ -203,7 +203,7 @@ pub proof fn on_return(tracked s: &mut State, tracked share: Share, k: Names, be
     requires
         Rule::inv(k, before), same_but_queue(before, *old(s)), share.has(k.book, nothing()),
         ended(before.queue@, old(s).queue@, end),
-    ensures Rule::inv(k, *final(s)), out.id() == share.id(), duty(out, k),
+    ensures Rule::inv(k, *final(s)), final(s).word == old(s).word, out.id() == share.id(), duty(out, k),
 {
     let (t, a) = (totals(s.book), s.history.now());
     match end {
@@ -227,7 +227,7 @@ pub proof fn on_wake(tracked s: &mut State, tracked share: Share, k: Names, befo
     requires
         Rule::inv(k, before), same_but_queue(before, *old(s)), share.has(k.book, owing()),
         woke(before.queue@, old(s).queue@, 1),
-    ensures Rule::inv(k, *final(s)), out.id() == share.id(), out.has(k.book, nothing()),
+    ensures Rule::inv(k, *final(s)), final(s).word == old(s).word, out.id() == share.id(), out.has(k.book, nothing()),
 {
     let (t, a) = (totals(s.book), s.history.now());
     let n = before.queue@.woken;
