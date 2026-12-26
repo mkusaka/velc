@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/syscall.h>
 #include <sys/times.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -38,7 +39,13 @@ static int fixture(void){
  K(timer_gettime(t,&report)==0 && report.it_interval.tv_nsec==90000000 &&
   (report.it_value.tv_sec>0 || report.it_value.tv_nsec>0));
  K(timer_settime(t,0,&zero,&old)==0 && old.it_interval.tv_nsec==90000000);
- K(timer_gettime(t,&report)==0 && memcmp(&report,&zero,sizeof zero)==0);
+ /* A stopped timer has nothing left. Some kernels still count down the last
+    time of one with SIGEV_NONE; then the system call says so too. */
+ struct itimerspec direct;
+ K(syscall(SYS_timer_gettime,(int)(uintptr_t)t,&direct)==0 && timer_gettime(t,&report)==0);
+ K(memcmp(&report.it_interval,&zero.it_interval,sizeof zero.it_interval)==0);
+ K(!(report.it_value.tv_sec||report.it_value.tv_nsec)==!(direct.it_value.tv_sec||direct.it_value.tv_nsec));
+ if(direct.it_value.tv_sec||direct.it_value.tv_nsec)fputs("this kernel counts on for a stopped timer\n",stderr);
  K(timer_getoverrun(t)==0 && timer_delete(t)==0);
  sigset_t mask,orig;
  K(sigemptyset(&mask)==0 && sigaddset(&mask,SIGUSR1)==0 && sigprocmask(SIG_BLOCK,&mask,&orig)==0);
