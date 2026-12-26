@@ -1061,12 +1061,11 @@ fn part(base: usize, values: &Values, at: usize, size: usize, none: usize) -> (u
     (if bytes == 0 { none } else { base.wrapping_add(values.get(at)) }, bytes)
 }
 
-/// Whether each table comes with its size. musl takes a missing one for zero, and
-/// a program without its relocations dies.
+/// Whether each table of relocations comes with its size. musl takes a missing one
+/// for zero, and a program without its relocations dies.
 fn sized(v: &Values) -> bool {
     (!v.has(tag::JMPREL) || v.has(tag::PLTRELSZ)) && (!v.has(tag::REL) || v.has(tag::RELSZ))
-        && (!v.has(tag::RELA) || v.has(tag::RELASZ)) && (!v.has(tag::RELR) || v.has(tag::RELRSZ))
-        && (!v.has(tag::INIT_ARRAY) || v.has(tag::INIT_ARRAYSZ)) && (!v.has(tag::FINI_ARRAY) || v.has(tag::FINI_ARRAYSZ))
+        && (!v.has(tag::RELA) || v.has(tag::RELASZ))
 }
 
 /// Whether an object in memory can be used.

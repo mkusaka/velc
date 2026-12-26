@@ -45,7 +45,7 @@ on first use, through `__tls_get_addr` or a TLS descriptor.
     chains do not end, or whose names are no strings;
   * a relocation that names no symbol, or writes outside of the writable segments or
     over the tables and the dynamic section;
-  * a table of relocations or functions without its size, or a part of a relocation;
+  * a table of relocations without its size, or a part of a relocation;
   * a relocation of a local symbol without a definition, a copy that is not at its own
     symbol, and an import of a function or address with an addend;
   * a copied symbol whose definition is shorter than the copy;
