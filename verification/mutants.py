@@ -848,6 +848,11 @@ ROWS = [
     ("resolver", "velc-regex/src/heap.rs", "array", "if at.addr() == 0 || at", "if at"),
     ("resolver", "velc-regex/src/heap.rs", "array", "obtain::<T>(size)", "obtain::<T>(n)"),
     ("resolver", "hostent.rs", "growing", ".split(32)", ".split(31)"),
+    # What the C function wrote is not what was there before.
+    ("resolver", "hostent.rs", "growing", "unsafe { by_name(name, family, &mut head, &mut rest, &mut result, &mut code) },",
+     "{ let ghost was = head.all(); let r = unsafe { by_name(name, family, &mut head, &mut rest, &mut result, &mut code) }; assert(head.all() == was); r },"),
+    ("resolver", "hostent.rs", "growing", "by_address(address, len, family, &mut head, &mut rest, &mut result, &mut code)\n",
+     "{ let ghost was = rest.all(); let r = by_address(address, len, family, &mut head, &mut rest, &mut result, &mut code); assert(rest.all() == was); r }\n"),
     ("resolver", "velc-caller/src/lib.rs", "set", "        requires i < old(self).all().len(),\n", "        requires i <= old(self).all().len(),\n"),
     ("resolver", "velc-caller/src/lib.rs", "skip", "        requires old(self).rest().len() > 0,\n", ""),
     ("resolver", "velc-caller/src/lib.rs", "at", "requires i < s.len(),", "requires i <= s.len(),"),

@@ -236,14 +236,20 @@ fn discard(block: *mut u8) {
     unsafe { free(block.cast()) }
 }
 
+/// The same room with any contents, because a function of C may write all of it.
+spec fn written(old: Room<'_, u8>, now: Room<'_, u8>) -> bool {
+    now.all().len() == old.all().len() && now.start() == old.start()
+}
+
 /// The reentrant lookup of a name. The room has the structure and the buffer.
 ///
 /// # Safety
 /// `name` is a C string.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn by_name(name: *const u8, family: i32, head: &Room<'_, u8>, rest: &Room<'_, u8>, result: &mut *mut Hostent, code: &mut i32) -> i32
-    requires head.all().len() == 32, head.start() % 8 == 0,
+unsafe fn by_name(name: *const u8, family: i32, head: &mut Room<'_, u8>, rest: &mut Room<'_, u8>, result: &mut *mut Hostent, code: &mut i32) -> i32
+    requires old(head).all().len() == 32, old(head).start() % 8 == 0,
+    ensures written(*old(head), *final(head)), written(*old(rest), *final(rest)),
 {
     // SAFETY: the contract; the buffer has the size that is given.
     unsafe { gethostbyname2_r(name.cast(), family, head.spot(0).cast(), rest.spot(0).cast(), rest.len(), result, code) }
@@ -255,8 +261,9 @@ unsafe fn by_name(name: *const u8, family: i32, head: &Room<'_, u8>, rest: &Room
 /// `address` has `len` readable bytes.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn by_address(address: *const u8, len: u32, family: i32, head: &Room<'_, u8>, rest: &Room<'_, u8>, result: &mut *mut Hostent, code: &mut i32) -> i32
-    requires head.all().len() == 32, head.start() % 8 == 0,
+unsafe fn by_address(address: *const u8, len: u32, family: i32, head: &mut Room<'_, u8>, rest: &mut Room<'_, u8>, result: &mut *mut Hostent, code: &mut i32) -> i32
+    requires old(head).all().len() == 32, old(head).start() % 8 == 0,
+    ensures written(*old(head), *final(head)), written(*old(rest), *final(rest)),
 {
     // SAFETY: the contract; the buffer has the size that is given.
     unsafe { gethostbyaddr_r(address.cast(), len, family, head.spot(0).cast(), rest.spot(0).cast(), rest.len(), result, code) }
@@ -285,14 +292,14 @@ unsafe fn growing(slot: &mut *mut u8, what: Lookup) -> *mut Hostent {
             return ptr::null_mut();
         };
         *slot = block;
-        let (head, rest) = Room::of(block, size, memory).split(32);
+        let (mut head, mut rest) = Room::of(block, size, memory).split(32);
         let mut result: *mut Hostent = ptr::null_mut();
         let mut code = -1;
         // SAFETY: the contract of this function.
         let r = match what {
-            Lookup::Name { name, family } => unsafe { by_name(name, family, &head, &rest, &mut result, &mut code) },
+            Lookup::Name { name, family } => unsafe { by_name(name, family, &mut head, &mut rest, &mut result, &mut code) },
             Lookup::Address { address, len, family } => unsafe {
-                by_address(address, len, family, &head, &rest, &mut result, &mut code)
+                by_address(address, len, family, &mut head, &mut rest, &mut result, &mut code)
             },
         };
         // Success and a short buffer leave h_errno alone.
