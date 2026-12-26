@@ -316,6 +316,7 @@ trust = {
     # Images as the kernel mapped them, address space that nobody else has, and C strings.
     ("loader","space"): {"Space","kernel_image","string"},
     ("loader","mapping"): {"Reserve","Lease","reserve","view","replace","zero_tail","unmap","give_up","settle"},
+    ("loader","mapping"): {"replace","zero_tail"},
     ("loader","layout"): {"ehdr","phdr","dynamic","rela","number","octet","address"},
     ("loader","relocs"): {"write","protect","copy_data"},
     ("loader","bootstrap"): {"invoke"},
