@@ -55,7 +55,7 @@ int main(int argc,char **argv){
 #ifdef OWNER
  ck(argc==2&&owned((void*)fwprintf,argv[1])&&owned((void*)vfwprintf,argv[1])&&owned((void*)wprintf,argv[1])&&owned((void*)vwprintf,argv[1])&&owned((void*)swprintf,argv[1])&&owned((void*)vswprintf,argv[1]),35);
 #else
- (void)argv;
+ (void)argc;(void)argv;
 #endif
  ck(!!setlocale(LC_CTYPE,"C.UTF-8"),36);
  const long double exact=0x1.0000000000000002p+63L;
@@ -104,11 +104,8 @@ int main(int argc,char **argv){
  char packet[128];ssize_t k=read(p[0],packet,sizeof packet);ck(k>21,55);
  fprintf(stderr,"stdout:");
  for(ssize_t j=0;j<k;j++){fprintf(stderr,"%02x",(unsigned char)packet[j]);}fprintf(stderr,":%zd\n",k);close(p[0]);
-#ifndef OWNER
- if(argc>1){
-  errno=0;n=swprintf(text,96,L"%.5000La",exact);
-  ck(n==-1&&errno==EOVERFLOW&&text[0]==0,56);
- }
-#endif
+ for(size_t k=0;k<96;k++){text[k]=(wchar_t)0x123456;}
+ clear();errno=67;n=swprintf(text,95,L"%.5000La",exact);int e=errno;unsigned x=status();
+ ck(n==-1&&text[95]==(wchar_t)0x123456,56);buffer(text,95,n,e,x);
  return 0;
 }

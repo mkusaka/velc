@@ -13,7 +13,7 @@ timeout 40 env -i "$out/ref" >"$out/ref.stdout" 2>"$out/ref.stderr" || { tail -1
 timeout 40 env -i "$out/velc" negative >"$out/velc.stdout" 2>"$out/velc.stderr" || { tail -15 "$out/velc.stderr";exit 1; }
 test ! -s "$out/ref.stdout";test ! -s "$out/velc.stdout"
 diff -u "$out/ref.stderr" "$out/velc.stderr"
-[[ $(wc -l <"$out/velc.stderr") == 2895 ]]
+[[ $(wc -l <"$out/velc.stderr") == 2896 ]]
 printf 'PASS native wide binary80 printf: %s matched static records\n' "$(wc -l <"$out/velc.stderr")"
 if (( $# == 2 ));then
  "$cc" -std=c11 -DOWNER -O2 -Wall -Wextra -Werror -fno-builtin -fPIC -c fixture.c -o "$out/c.pic.o"
