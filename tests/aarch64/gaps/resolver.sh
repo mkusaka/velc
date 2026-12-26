@@ -26,6 +26,8 @@ if [ "$test" = addrinfo ]; then
     'aservicenamethatis31characters1 86/tcp' 'aservicenamethatis32characters12 87/tcp' 'dup 88/tcp' 'dup 89/tcp' 'dup 90/udp' > /etc/services
   printf 'long 91/tcp %0130d tail\nlast 92/tcp' 0 >> /etc/services
   printf '\nfe80::9%%lo linkhost\n10.7.9.9 bad*host good\n10.7.9.10 %0255d\n10.7.9.11 %0256d\n10.7.9.11 later\n' 0 0 >> /etc/hosts
+  # Numbers with zeros in front, as long as a line allows.
+  for n in 200 243 244 245 246 247 248 249 250 300 480; do printf '%0*d.7.9.13 zeros%d\nfe80::1%%%0*d zeros%d\n' $n 10 $n $n 2 $n; done >> /etc/hosts
   sed -i 's/^10.0.0.77/&/;$a 10.7.9.12 lasthost' /etc/hosts
   printf 'nameserver 127.0.0.1\nsearch dom.test test\noptions timeout:1 attempts:1\n' > /etc/resolv.conf
   phase all

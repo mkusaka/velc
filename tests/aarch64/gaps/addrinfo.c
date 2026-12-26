@@ -135,6 +135,8 @@ int main(int argc, char **argv)
 		struct addrinfo h = {.ai_flags = (i & 1) ? AI_CANONNAME : 0, .ai_family = (int[]){0, AF_INET, AF_INET6}[f], .ai_socktype = SOCK_DGRAM};
 		info(names[i], i ? 0 : "7", &h);
 	}
+	static const int zeros[] = {200, 243, 244, 245, 246, 247, 248, 249, 250, 300, 480};
+	for (int i = 0; i < 11; i++) { char n[20]; sprintf(n, "zeros%d", zeros[i]); struct addrinfo h = {.ai_socktype = SOCK_DGRAM}; info(n, 0, &h); }
 	info(0, 0, 0); info("plain.test", "web", 0); info("1.2.3.4", 0, 0); info(0, "80", 0);
 	static const char *serv[] = {"80", "0", "65535", "65536", "99999999999999999999999", "+80", " 80", "\v80", "-1", "-0", "80 ", "0x50", "", "web", "http", "www", "only", "alone", "alone#x", "odd", "neg", "big", "plus", "lead", "noport", "sctp", "aservicenamethatis31characters1", "aservicenamethatis32characters12", "dup", "long", "tail", "last", "nosuch", "#", "80/tcp", " ", "we"};
 	for (unsigned i = 0; i < sizeof serv / sizeof *serv; i++) {
