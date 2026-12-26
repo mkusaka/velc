@@ -47,6 +47,131 @@ fn count_down(n: u16) -> (r: Option<u16>)
 {
     if n > 0 { Some(n - 1) } else { None }
 }
+
+pub(crate) open spec fn be16(s: Seq<u8>, at: int) -> int { 256 * s[at] + s[at + 1] }
+
+/// Where musl's __dns_parse stops in a name: it scans bytes from 1 to 127
+/// instead of following the lengths of labels.
+pub(crate) open spec fn name_stop(s: Seq<u8>, at: int) -> int
+    decreases s.len() - at,
+{
+    if at < 0 || at >= s.len() || !(1 <= s[at] <= 127) { at } else { name_stop(s, at + 1) }
+}
+/// A name ends with a zero byte, or with a reference of two bytes.
+pub(crate) open spec fn name_tail(s: Seq<u8>, stop: int) -> int { if s[stop] == 0 { 1 } else { 2 } }
+
+/// The end of the question at `at`. As in the reference, six bytes must follow
+/// the scanned ones, also if the name ends with a zero byte.
+pub(crate) open spec fn question(s: Seq<u8>, at: int) -> Option<int> {
+    let stop = name_stop(s, at);
+    if stop + 6 > s.len() { None } else { Some(stop + name_tail(s, stop) + 4) }
+}
+pub(crate) open spec fn questions(s: Seq<u8>, at: int, n: nat) -> Option<int>
+    decreases n,
+{
+    if n == 0 { Some(at) } else {
+        match question(s, at) { None => None, Some(next) => questions(s, next, (n - 1) as nat) }
+    }
+}
+/// The answer at `at`: low byte of its type, position and length of its data.
+pub(crate) open spec fn answer(s: Seq<u8>, at: int) -> Option<(int, int, int)> {
+    let stop = name_stop(s, at);
+    let p = stop + name_tail(s, stop);
+    if stop + 12 > s.len() || p + 10 + be16(s, p + 8) > s.len() { None }
+    else { Some((s[p + 1] as int, p + 10, be16(s, p + 8))) }
+}
+
+/// Skip a name if `need` bytes remain where it stops.
+#[allow(clippy::question_mark)]
+fn after_name(s: &[u8], start: usize, need: usize) -> (r: Option<usize>)
+    requires 2 <= need <= 12,
+    ensures ({
+        let stop = name_stop(s@, start as int);
+        match r {
+            Some(p) => start <= stop && stop + need <= s.len() && p == stop + name_tail(s@, stop),
+            None => stop + need > s.len(),
+        }
+    }),
+{
+    let mut at = start;
+    while at < s.len()
+        invariant start <= at, 2 <= need <= 12, start < s.len() ==> at <= s.len(),
+            name_stop(s@, at as int) == name_stop(s@, start as int),
+        decreases s.len() - at,
+    {
+        let Some(&b) = s.get(at) else { return None; };
+        if b == 0 || b > 127 {
+            if s.len() - at < need { return None; }
+            return Some(at + if b == 0 { 1usize } else { 2usize });
+        }
+        at += 1;
+    }
+    None
+}
+
+/// Position in the answers of a message.
+pub(crate) struct Answers { pub(crate) at: usize, pub(crate) left: u16 }
+/// One answer record. Its data lies in the message.
+pub(crate) struct Answer { pub(crate) kind: u16, pub(crate) at: usize, pub(crate) len: usize }
+
+impl Answers {
+    /// The answers of a message; none if the header or a question is malformed
+    /// or the response code is an error.
+    pub(crate) fn new(s: &[u8]) -> (r: Self)
+        ensures
+            s.len() < 12 || s@[3] % 16 != 0 ==> r.left == 0,
+            s.len() >= 12 && s@[3] % 16 == 0 ==>
+                match questions(s@, 12, be16(s@, 4) as nat) {
+                    Some(at) => r.at == at && r.left == be16(s@, 6),
+                    None => r.left == 0,
+                },
+    {
+        let none = Answers { at: 0, left: 0 };
+        if s.len() < 12 { return none; }
+        let (Some(&flags), Some(&q0), Some(&q1), Some(&a0), Some(&a1)) =
+            (s.get(3), s.get(4), s.get(5), s.get(6), s.get(7)) else { return none; };
+        assert(flags & 15 == flags % 16) by(bit_vector);
+        if flags & 15 != 0 { return none; }
+        let mut left = q0 as u16 * 256 + q1 as u16;
+        let mut at = 12usize;
+        while let Some(rest) = count_down(left)
+            invariant s.len() >= 12, s@[3] % 16 == 0, at <= s.len(), none.left == 0,
+                questions(s@, at as int, left as nat) == questions(s@, 12, be16(s@, 4) as nat),
+            ensures left == 0,
+            decreases left,
+        {
+            let Some(p) = after_name(s, at, 6) else {
+                return none;
+            };
+            at = p + 4;
+            left = rest;
+        }
+        Answers { at, left: a0 as u16 * 256 + a1 as u16 }
+    }
+
+    /// The next answer. None after the last one, or if this one is malformed.
+    #[allow(clippy::question_mark)]
+    pub(crate) fn next(&mut self, s: &[u8]) -> (r: Option<Answer>)
+        ensures match r {
+            Some(a) => old(self).left > 0 && final(self).left == old(self).left - 1
+                && answer(s@, old(self).at as int) == Some((a.kind as int, a.at as int, a.len as int))
+                && a.at + a.len <= s.len() && final(self).at == a.at + a.len,
+            None => old(self).left == 0 || answer(s@, old(self).at as int).is_none(),
+        },
+    {
+        let Some(left) = count_down(self.left) else { return None; };
+        let Some(p) = after_name(s, self.at, 12) else { return None; };
+        let (Some(&kind), Some(&high), Some(&low)) = (s.get(p + 1), s.get(p + 8), s.get(p + 9))
+            else { return None; };
+        let len = high as usize * 256 + low as usize;
+        let at = p + 10;
+        if len > s.len() - at { return None; }
+        self.at = at + len;
+        self.left = left;
+        // The reference looks at the low byte of the type only.
+        Some(Answer { kind: kind as u16, at, len })
+    }
+}
 }
 
 pub(crate) fn set_h_errno(code: i32) {
@@ -190,51 +315,5 @@ pub unsafe extern "C" fn res_querydomain(
             *to = *from;
         }
         res_query(full.as_ptr().cast(), class, kind, answer, room)
-    }
-}
-
-/// Skip an encoded name: labels up to a zero length, a compression pointer or
-/// another byte that cannot start a plain label. Like the reference, this
-/// scans bytes instead of following label lengths.
-fn skip_name(p: &[u8]) -> Option<&[u8]> {
-    let at = p.iter().position(|b| !(1..=127).contains(b))?;
-    p.get(at + 1 + usize::from(p.get(at) != Some(&0))..)
-}
-
-/// Call `each(type, data offset, data)` for every answer record until it
-/// returns false or the packet is malformed.
-pub(crate) fn records(packet: &[u8], each: &mut dyn FnMut(u16, usize, &[u8]) -> bool) {
-    let Some(head) = packet.first_chunk::<12>() else {
-        return;
-    };
-    if head[3] & 15 != 0 {
-        return;
-    }
-    let mut questions = u16::from_be_bytes([head[4], head[5]]);
-    let mut answers = u16::from_be_bytes([head[6], head[7]]);
-    let mut p = packet.get(12..).unwrap_or_default();
-    while let Some(left) = count_down(questions) {
-        questions = left;
-        let Some(rest) = skip_name(p).and_then(|r| r.get(4..)) else {
-            return;
-        };
-        p = rest;
-    }
-    while let Some(left) = count_down(answers) {
-        answers = left;
-        let Some(rest) = skip_name(p) else { return };
-        let Some(h) = rest.first_chunk::<10>() else {
-            return;
-        };
-        let len = usize::from(u16::from_be_bytes([h[8], h[9]]));
-        let Some(data) = rest.get(10..10 + len) else {
-            return;
-        };
-        let at = data.as_ptr().addr() - packet.as_ptr().addr();
-        // The reference looks at the low byte of the type only.
-        if !each(u16::from(h[1]), at, data) {
-            return;
-        }
-        p = rest.get(10 + len..).unwrap_or_default();
     }
 }

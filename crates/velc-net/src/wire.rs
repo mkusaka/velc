@@ -2,13 +2,13 @@
 use vstd::prelude::*;
 verus! {
 #[inline(always)]
-fn decode16(a:u8,b:u8)->(r:u32)
+pub(super) fn decode16(a:u8,b:u8)->(r:u32)
     ensures r==256*(a as int)+b as int,
 {
     256*(a as u32)+(b as u32)
 }
 #[inline(always)]
-fn decode32(a:u8,b:u8,c:u8,d:u8)->(r:u32)
+pub(super) fn decode32(a:u8,b:u8,c:u8,d:u8)->(r:u32)
     ensures r==0x1000000*(a as int)+0x10000*(b as int)+256*(c as int)+d as int,
 {
     0x1000000*(a as u32)+0x10000*(b as u32)+256*(c as u32)+(d as u32)
@@ -47,15 +47,17 @@ fn encode32(x:u64)->(r:(u8,u8,u8,u8))
 }
 }
 /// # Safety
-/// p points to two readable bytes. No alignment requirement.
+/// p points to two readable, initialized bytes. No alignment requirement.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ns_get16(p: *const u8) -> u32 {
+    // SAFETY: the caller supplies two readable bytes, which have no alignment.
     unsafe { decode16(p.read(), p.add(1).read()) }
 }
 /// # Safety
 /// p points to four readable bytes. The C ABI return is unsigned long (LP64).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ns_get32(p: *const u8) -> u64 {
+    // SAFETY: the caller supplies four readable bytes, which have no alignment.
     unsafe {
         u64::from(decode32(
             p.read(),
@@ -70,6 +72,7 @@ pub unsafe extern "C" fn ns_get32(p: *const u8) -> u64 {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ns_put16(x: u32, p: *mut u8) {
     let (a, b) = encode16(x);
+    // SAFETY: the caller supplies two writable bytes.
     unsafe {
         p.write(a);
         p.add(1).write(b);
@@ -80,6 +83,7 @@ pub unsafe extern "C" fn ns_put16(x: u32, p: *mut u8) {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ns_put32(x: u64, p: *mut u8) {
     let (a, b, c, d) = encode32(x);
+    // SAFETY: the caller supplies four writable bytes.
     unsafe {
         p.write(a);
         p.add(1).write(b);

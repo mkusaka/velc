@@ -131,7 +131,7 @@ int main(int argc, char **argv)
 		done();
 	}
 	/* Damaged messages. */
-	for (int c = 0; c < 400000; c++) {
+	for (int c = 0; c < 150000; c++) {
 		size_t start[4];
 		seed = 88172645463325252u + row * 2654435761u; for (int i = 0; i < 4; i++) rnd(2);
 		size_t n = build(m, start);

@@ -3,8 +3,8 @@
 use super::{
     AF_INET, AF_INET6, Address,
     conf::{self, Lines, space, token},
-    name::{expand, uncommented},
-    query::{make, records, send, set_h_errno},
+    name::{RR_PTR, last_pointer, uncommented},
+    query::{make, send, set_h_errno},
 };
 use core::{
     ffi::{c_char, c_void},
@@ -47,7 +47,6 @@ unsafe extern "C" {
 }
 
 const ERANGE: i32 = 34;
-const RR_PTR: u16 = 12;
 
 /// Name of a reverse lookup query, terminated.
 fn reverse_query(a: &Address, out: &mut [u8; 80]) {
@@ -130,13 +129,7 @@ fn reverse(a: &Address) -> [u8; 256] {
     q[3] = 0;
     if let Some(len) = send(q.get(..n).unwrap_or_default(), &mut answer) {
         let packet = answer.get(..len.min(512)).unwrap_or_default();
-        records(packet, &mut |rr, at, _| {
-            // The last pointer record wins, as in the reference.
-            if rr == RR_PTR && !expand(packet, at, &mut out) {
-                out[0] = 0;
-            }
-            true
-        });
+        last_pointer(packet, &mut out);
     }
     out
 }

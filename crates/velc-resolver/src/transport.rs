@@ -100,6 +100,68 @@ fn tcp_complete(got: usize, len: usize, room: usize) -> (r: bool)
 {
     !(got < len + 2 && got < room + 2)
 }
+
+/// Identifier and flags of a datagram of `got` bytes, if it has them. The
+/// number comes from the kernel and is not trusted to fit the buffer.
+fn reply_head(answer: &[u8], got: usize) -> (r: Option<(u8, u8, u8, u8)>)
+    ensures r.is_some() == (4 <= got <= answer.len()),
+        r.is_some() ==> r.unwrap() == (answer@[0], answer@[1], answer@[2], answer@[3]),
+{
+    if got < 4 || got > answer.len() { return None; }
+    match (answer.first(), answer.get(1), answer.get(2), answer.get(3)) {
+        (Some(&a), Some(&b), Some(&c), Some(&d)) => Some((a, b, c, d)),
+        _ => None,
+    }
+}
+
+/// Whether a query has this identifier.
+fn asks(query: &[u8], id0: u8, id1: u8) -> (r: bool)
+    ensures r == (query.len() >= 2 && query@[0] == id0 && query@[1] == id1),
+{
+    match (query.first(), query.get(1)) {
+        (Some(&a), Some(&b)) => a == id0 && b == id1,
+        _ => false,
+    }
+}
+
+/// How much of the two-byte prefix and of a body of `room` bytes is done after
+/// `done` bytes. Neither is more than there is.
+fn split(done: usize, room: usize) -> (r: (usize, usize))
+    ensures r.0 <= 2, r.1 <= room,
+        r.0 == if done < 2 { done as int } else { 2 },
+        r.1 == if done < 2 { 0 } else if done - 2 < room { done - 2 } else { room as int },
+{
+    let head = if done < 2 { done } else { 2 };
+    let rest = done - head;
+    (head, if rest < room { rest } else { room })
+}
+
+enum Step { More, Fail, Done(usize) }
+
+/// What to do after `got` bytes of a TCP answer and its prefix. The announced
+/// length can exceed the buffer; the code is only read after it was received.
+fn tcp_step(prefix: [u8; 2], got: usize, answer: &[u8]) -> (r: Step)
+    ensures ({
+        let total = 256 * prefix[0] + prefix[1];
+        let room = if answer.len() < 0x7fff_ffff { answer.len() as int } else { 0x7fff_ffff };
+        match r {
+            Step::More => got < 2 || total >= 13 && got < total + 2 && got < room + 2,
+            Step::Fail => got >= 2 && (total < 13 || answer.len() < 4
+                || answer@[3] & 15 != 0 && answer@[3] & 15 != 3),
+            Step::Done(n) => n == total && 13 <= n <= 0xffff && answer.len() >= 4 && got >= 6
+                && (got >= total + 2 || got >= room + 2)
+                && (answer@[3] & 15 == 0 || answer@[3] & 15 == 3),
+        }
+    }),
+{
+    if got < 2 { return Step::More; }
+    let total = prefix[0] as usize * 256 + prefix[1] as usize;
+    if total < 13 { return Step::Fail; }
+    let room = if answer.len() < 0x7fff_ffff { answer.len() } else { 0x7fff_ffff };
+    if !tcp_complete(got, total, room) { return Step::More; }
+    let Some(&flags) = answer.get(3) else { return Step::Fail; };
+    match verdict(flags) { Verdict::Accept => Step::Done(total), _ => Step::Fail }
+}
 }
 
 fn now() -> u64 {
@@ -161,8 +223,7 @@ unsafe fn stream(
     to: Option<(&Sock, usize)>,
     flags: usize,
 ) -> usize {
-    let head = done.min(2);
-    let skip = (done - head).min(body.1);
+    let (head, skip) = split(done, body.1);
     let vectors = [
         Vector {
             base: prefix + head,
@@ -422,18 +483,19 @@ unsafe fn run(
             if publish(got) < 0 {
                 break;
             }
-            let Some(&[id0, id1, flags, code]) = items
-                .get(slot)
-                .and_then(|i| i.answer.get(..got)?.first_chunk::<4>())
+            let Some((id0, id1, flags, code)) =
+                items.get(slot).and_then(|i| reply_head(i.answer, got))
             else {
                 continue;
             };
             let Some(server) = servers.iter().find(|s| s.0.get(..len) == from.0.get(..len)) else {
                 continue;
             };
-            let Some(i) = items.iter().zip(&tcp).position(|(i, t)| {
-                i.len == 0 && !t.active && i.query.first_chunk::<2>() == Some(&[id0, id1])
-            }) else {
+            let Some(i) = items
+                .iter()
+                .zip(&tcp)
+                .position(|(i, t)| i.len == 0 && !t.active && asks(i.query, id0, id1))
+            else {
                 continue;
             };
             let (Some(item), Some(t), Some(p)) = (items.get(i), tcp.get_mut(i), polls.get_mut(i))
@@ -518,21 +580,11 @@ unsafe fn run(
                     return;
                 }
                 t.got += r;
-                if t.got < 2 {
-                    continue;
-                }
-                let total = usize::from(u16::from_be_bytes(t.prefix));
-                if total < 13 {
-                    return;
-                }
-                if !tcp_complete(t.got, total, item.answer.len().min(0x7fff_ffff)) {
-                    continue;
-                }
-                let code = item.answer.get(3).copied().unwrap_or(2);
-                if verdict(code) != Verdict::Accept {
-                    return;
-                }
-                item.len = total;
+                item.len = match tcp_step(t.prefix, t.got, item.answer) {
+                    Step::More => continue,
+                    Step::Fail => return,
+                    Step::Done(total) => total,
+                };
                 close(p.fd);
                 p.fd = -1;
             }

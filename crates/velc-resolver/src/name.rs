@@ -4,7 +4,7 @@ use super::{
     MAX_ADDRESSES,
     conf::{self, Conf, Lines, space, token},
     gate::{error, raw, word},
-    query::{make, records},
+    query::{Answers, make},
     transport::{Exchange, exchange},
 };
 use core::{
@@ -30,6 +30,8 @@ const PASSIVE: i32 = 1;
 const NUMERICHOST: i32 = 4;
 const V4MAPPED: i32 = 8;
 const ALL: i32 = 16;
+
+verus! {
 const RR_A: u16 = 1;
 const RR_CNAME: u16 = 5;
 const RR_AAAA: u16 = 28;
@@ -37,7 +39,6 @@ const RR_AAAA: u16 = 28;
 type Canon = [u8; 256];
 pub(crate) type List = [Address; MAX_ADDRESSES];
 
-verus! {
 /// Sort key of one destination, larger first: usable, same scope, same label,
 /// precedence, small scope, long common prefix and original order.
 fn sort_key(usable: bool, scope: bool, label: bool, precedence: u8, reach: u8,
@@ -72,36 +73,150 @@ fn response_status(len: usize, code: u8) -> (r: Option<i32>)
     else { None }
 }
 const EAGAIN_CODE: i32 = -3;
+
+/// Characters of a text in the current locale, or the largest number if it has
+/// an invalid sequence. Trusted because it calls C: mbstowcs reads up to the
+/// zero byte, which the contract proves to be there, and a null output makes
+/// it only count. Tested by tests/aarch64/dns/answers.c and gaps/resolver.c.
+#[verifier::external_body]
+fn characters(text: &Canon) -> usize
+    requires text@[255] == 0,
+{
+    // SAFETY: the array ends with a zero byte; nothing is written.
+    unsafe { mbstowcs(ptr::null_mut(), text.as_ptr().cast(), 0) }
 }
-const _: () = assert!(EAGAIN_CODE == EAI_AGAIN && EAI_FAIL == -4);
+
+/// Expand a compressed name inside `packet` into `to`. Trusted because it calls
+/// C: the dn_expand of the net unit, whose code is verified there for every
+/// message and position. This contract proves that the position is one of the
+/// message, and the type that the output has 256 bytes. If the result is false,
+/// a part of the name can be in `to`. Tested by tests/aarch64/dns/answers.c.
+#[verifier::external_body]
+fn expand(packet: &[u8], at: usize, to: &mut Canon) -> bool
+    requires at <= packet.len(),
+{
+    let range = packet.as_ptr_range();
+    // SAFETY: the start lies inside the packet or at its end; the output has
+    // 256 bytes, and being borrowed for writing it is not in the packet.
+    unsafe {
+        dn_expand(range.start, range.end, range.start.add(at), to.as_mut_ptr().cast(), 256) > 0
+    }
+}
+
+fn host_byte(b: u8) -> (r: bool)
+    ensures r == (b >= 0x80 || b == 46 || b == 45 || 48 <= b <= 57 || 65 <= b <= 90 || 97 <= b <= 122),
+{
+    b >= 0x80 || matches!(b, b'.' | b'-' | b'0'..=b'9' | b'A'..=b'Z' | b'a'..=b'z')
+}
 
 /// Whether text can be published as a host name. Bytes above 127 are allowed
 /// if the whole name is valid in the current locale.
-fn valid_host(name: &[u8]) -> bool {
+fn valid_host(name: &[u8]) -> (r: bool)
+    ensures r ==> 0 < name.len() < 255,
+{
     let mut copy = [0u8; 256];
-    if name.is_empty() || name.len() >= 255 {
-        return false;
+    if name.is_empty() || name.len() >= 255 { return false; }
+    let mut fine = true;
+    let mut i = 0usize;
+    while i < name.len()
+        invariant i <= name.len() < 255, copy@[255] == 0,
+        decreases name.len() - i,
+    {
+        let Some(&b) = name.get(i) else { return false; };
+        copy[i] = b;
+        fine = fine && host_byte(b);
+        i += 1;
     }
-    for (to, from) in copy.iter_mut().zip(name) {
-        *to = *from;
-    }
-    // SAFETY: the copy is terminated; a null output only counts.
-    if unsafe { mbstowcs(ptr::null_mut(), copy.as_ptr().cast(), 0) } == usize::MAX {
-        return false;
-    }
-    name.iter()
-        .all(|b| *b >= 0x80 || matches!(b, b'.' | b'-') || b.is_ascii_alphanumeric())
+    characters(&copy) != usize::MAX && fine
 }
 
-fn text(buf: &[u8]) -> &[u8] {
-    let n = buf.iter().position(|b| *b == 0).unwrap_or(buf.len());
-    buf.get(..n).unwrap_or_default()
+/// The bytes before the first zero byte.
+fn text(buf: &[u8]) -> (r: &[u8])
+    ensures r.len() <= buf.len(), r@ == buf@.subrange(0, r.len() as int),
+        forall|i: int| 0 <= i < r.len() ==> #[trigger] r@[i] != 0,
+        r.len() == buf.len() || buf@[r.len() as int] == 0,
+{
+    let mut n = 0usize;
+    while n < buf.len()
+        invariant n <= buf.len(), forall|i: int| 0 <= i < n ==> #[trigger] buf@[i] != 0,
+        ensures n <= buf.len(), n == buf.len() || buf@[n as int] == 0,
+            forall|i: int| 0 <= i < n ==> #[trigger] buf@[i] != 0,
+        decreases buf.len() - n,
+    {
+        match buf.get(n) { Some(&b) => if b == 0 { break; }, None => break }
+        n += 1;
+    }
+    match buf.get(..n) { Some(r) => r, None => buf }
 }
-fn set_text(to: &mut Canon, from: &[u8]) {
-    for (to, from) in to.iter_mut().zip(from.iter().take(255).chain(&[0])) {
-        *to = *from;
+
+/// Store at most 255 bytes and a zero byte. The rest of `to` stays.
+fn set_text(to: &mut Canon, from: &[u8])
+    ensures ({
+        let n = if from.len() < 255 { from.len() as int } else { 255 };
+        final(to)@[n] == 0 && forall|i: int| 0 <= i < n ==> #[trigger] final(to)@[i] == from@[i]
+    }),
+{
+    let mut i = 0usize;
+    while i < 255
+        invariant i <= 255, i <= from.len(), forall|j: int| 0 <= j < i ==> #[trigger] to@[j] == from@[j],
+        ensures i <= 255, i == 255 || i == from.len(), i <= from.len(),
+            forall|j: int| 0 <= j < i ==> #[trigger] to@[j] == from@[j],
+        decreases 255 - i,
+    {
+        let Some(&b) = from.get(i) else { break; };
+        to[i] = b;
+        i += 1;
+    }
+    to[i] = 0;
+}
+
+/// Store the addresses of type `kind` in an answer behind the first `count` of
+/// the list, and the last valid alias in `canon`. Any message is allowed. An
+/// address of the wrong size ends the message, as in the reference.
+fn collect(packet: &[u8], kind: u16, list: &mut List, count: usize, canon: &mut Canon) -> (r: usize)
+    ensures count <= r, r == count || r <= MAX_ADDRESSES,
+        forall|i: int| 0 <= i < count && i < MAX_ADDRESSES ==> #[trigger] final(list)@[i] == old(list)@[i],
+{
+    let mut count = count;
+    let ghost start = count;
+    let ghost before = list@;
+    let mut answers = Answers::new(packet);
+    while let Some(a) = answers.next(packet)
+        invariant start <= count, count == start || count <= MAX_ADDRESSES,
+            forall|i: int| 0 <= i < start && i < MAX_ADDRESSES ==> #[trigger] list@[i] == before[i],
+        decreases answers.left,
+    {
+        if a.kind == RR_CNAME {
+            let mut target = [0u8; 256];
+            if expand(packet, a.at, &mut target) {
+                let alias = text(&target);
+                if valid_host(alias) { set_text(canon, alias); }
+            }
+            continue;
+        }
+        if count >= MAX_ADDRESSES || a.kind != kind { continue; }
+        let (family, size) = if kind == RR_A { (AF_INET, 4usize) } else { (AF_INET6, 16usize) };
+        if a.len != size { break; }
+        let Some(data) = packet.get(a.at..a.at + a.len) else { break; };
+        list[count] = Address::new(family, data);
+        count += 1;
+    }
+    count
+}
+
+/// The name of the last record of type PTR, or an empty text if it is damaged.
+/// Without such a record `out` stays.
+pub(crate) fn last_pointer(packet: &[u8], out: &mut Canon) {
+    let mut answers = Answers::new(packet);
+    while let Some(a) = answers.next(packet)
+        decreases answers.left,
+    {
+        if a.kind == RR_PTR && !expand(packet, a.at, out) { out[0] = 0; }
     }
 }
+pub const RR_PTR: u16 = 12;
+}
+const _: () = assert!(EAGAIN_CODE == EAI_AGAIN && EAI_FAIL == -4);
 
 struct Found<'a> {
     list: &'a mut List,
@@ -193,21 +308,6 @@ fn from_hosts(out: &mut Found, canon: &mut Canon, name: &[u8], family: i32) -> R
     }
 }
 
-/// Expand a compressed name inside `packet` into `to`.
-pub(crate) fn expand(packet: &[u8], at: usize, to: &mut Canon) -> bool {
-    let range = packet.as_ptr_range();
-    // SAFETY: the start lies inside the packet; the output has 256 bytes.
-    unsafe {
-        dn_expand(
-            range.start,
-            range.end,
-            range.start.add(at),
-            to.as_mut_ptr().cast(),
-            256,
-        ) > 0
-    }
-}
-
 /// Query both families as needed. Ok with no result means a name error.
 fn from_dns(
     out: &mut Found,
@@ -273,28 +373,7 @@ fn from_dns(
             .answer
             .get(..item.len.min(item.answer.len()))
             .unwrap_or_default();
-        records(packet, &mut |rr, at, data| {
-            if rr == RR_CNAME {
-                let mut target = [0; 256];
-                if expand(packet, at, &mut target) && valid_host(text(&target)) {
-                    set_text(canon, text(&target));
-                }
-                return true;
-            }
-            if out.count >= MAX_ADDRESSES || rr != *kind {
-                return true;
-            }
-            let (family, size) = if rr == RR_A {
-                (AF_INET, 4)
-            } else {
-                (AF_INET6, 16)
-            };
-            if data.len() != size {
-                return false;
-            }
-            out.push(Address::new(family, data));
-            true
-        });
+        out.count = collect(packet, *kind, out.list, out.count, canon);
     }
     if out.count == 0 {
         Err(EAI_NODATA)

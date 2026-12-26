@@ -50,7 +50,9 @@ units = {
     "wordexp": (4, {"": "grown offset_fits"}),
     "crypt": (8, {"": "select", "des": "salt_bits unsafe_salt", "blowfish": "cost subtype value"}),
     "ifaddr": (5, {"": "aligned extent mask_byte"}),
-    "resolver": (14, {"transport": "interval tcp_complete verdict", "name": "response_status sort_key", "conf": "option_digit scope_digit", "query": "classify count_down"}),
+    "resolver": (43, {"": "Address::new", "transport": "interval tcp_complete verdict reply_head asks split tcp_step",
+        "name": "response_status sort_key host_byte valid_host text set_text collect last_pointer",
+        "conf": "option_digit scope_digit", "query": "classify count_down after_name Answers::new Answers::next"}),
     "aio": (6, {"": "clamped deadline operation waits_for_writes"}),
     "mqnotify": (3, {"": "message_arrived"}),
     "netdb": (35, {"": "probed narrowed count allocation_size addrinfo_slot next_slot copyable release_count family_size host_error_code", "service": "buffer fits swap port_next open_name_errno space at_token has_name", "hostent": "forward_width layout placements translate reverse_width reverse_layout reverse_name_fits numeric_name_end"}),
@@ -159,7 +161,9 @@ units = {
     "env": (22, {"decisions": "name length matches inside keep retain allocation append_size vector_len first compact live replace_entry prepare_append"}),
     "sigmask": (24, {"": "__libc_current_sigrtmin __libc_current_sigrtmax empty_word app_signals status_signal mutable_signal signal_index insert remove contains public_word valid_how unite intersect is_empty status_code errno_code queue_head queue_word queue_args group_target"}),
     "dup": (13, {"": "write_duplicate duplicate strdup strndup wide_request", "scans": "width"}),
-    "net": (128, {
+    "net": (138, {
+        "wire": "decode16 decode32 encode16 encode32",
+        "wire_names": "octets target skip label expand",
         "sockmark":"mark_result",
         "query": "query_fields time_id finish_packet",
         "ether_checked": "octet upper hex_pair field_offset valid_delim end_ok",
@@ -169,7 +173,7 @@ units = {
                    "ipv6 zero_len compression append_at hex_ascii octet_dec text_put dotted_text "
                    "serialize4 serialize6 output_plan"),
         "wire_comp": "ascii_label text_marks pointer wire_marks label_equal matching extent wire_ref wire_image append_hint",
-        "wire_records": "flags choose_index advance header_len record_start next_record following_index skip",
+        "wire_records": "flags choose_index advance header_len record_start next_record following_index get16 get32 skip header layout kind tail",
     }),
     "dirfd": (55, {
         "io": "break_query",
@@ -276,8 +280,8 @@ trust = {
     ("posix", "vdso"): {"load"},  # one byte at a proven offset of the kernel's image; its contract promises nothing
     ("regex", "block"): {"resize", "release"},  # C realloc and free with the promises of the allocator
     ("regex", "capture"): {"write"},  # one indexed physical output store; extent/lifetime is the documented C caller boundary
-    ("net", "wire_records"): {"observe_name", "observe_length"},
     ("net", "wire_names"): {"write"},  # single bounded raw caller-output store
+    ("resolver", "name"): {"characters", "expand"},  # calls of C: mbstowcs, and dn_expand of the net unit
     ("glob", "standalone"): {"wordfree_release_slot"},  # one C slot load + native free; allocation/lifetime is caller-owned
     ("stdio", "output_bounds"): {"observe", "read_char", "store_byte", "cached_line"},
     ("intparse", "scanner"): {"observe"},

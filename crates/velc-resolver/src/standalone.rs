@@ -17,16 +17,20 @@ mod transport;
 #[path = "../../velc-gate/src/lib.rs"]
 mod gate;
 
+use vstd::prelude::*;
+
 pub(crate) const AF_UNSPEC: i32 = 0;
-pub(crate) const AF_INET: i32 = 2;
-pub(crate) const AF_INET6: i32 = 10;
 pub(crate) const EAI_NONAME: i32 = -2;
 pub(crate) const EAI_AGAIN: i32 = -3;
 pub(crate) const EAI_FAIL: i32 = -4;
 pub(crate) const EAI_NODATA: i32 = -5;
 pub(crate) const EAI_SYSTEM: i32 = -11;
-pub(crate) const MAX_ADDRESSES: usize = 48;
 pub(crate) const MAPPED_PREFIX: [u8; 12] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff];
+
+verus! {
+pub const AF_INET: i32 = 2;
+pub const AF_INET6: i32 = 10;
+pub const MAX_ADDRESSES: usize = 48;
 
 /// One lookup result. The layout is that of the reference's `struct address`.
 #[repr(C)]
@@ -38,22 +42,35 @@ pub struct Address {
     pub(crate) key: i32,
 }
 impl Address {
+    /// The first bytes of `bytes`, up to 16, followed by zeros.
+    pub(crate) fn new(family: i32, bytes: &[u8]) -> (r: Self)
+        ensures r.family == family, r.scope == 0, r.key == 0,
+            forall|i: int| 0 <= i < 16 ==> #[trigger] r.bytes[i] == if i < bytes.len() { bytes@[i] } else { 0 },
+    {
+        let mut out = [0u8; 16];
+        let mut i = 0usize;
+        while i < 16
+            invariant i <= 16,
+                forall|j: int| 0 <= j < 16 ==> #[trigger] out[j] == if j < i && j < bytes.len() { bytes@[j] } else { 0 },
+            ensures i == 16 || i >= bytes.len(),
+                forall|j: int| 0 <= j < 16 ==> #[trigger] out[j] == if j < i && j < bytes.len() { bytes@[j] } else { 0 },
+            decreases 16 - i,
+        {
+            let Some(&b) = bytes.get(i) else { break; };
+            out[i] = b;
+            i += 1;
+        }
+        Address { family, scope: 0, bytes: out, key: 0 }
+    }
+}
+}
+impl Address {
     pub(crate) const EMPTY: Self = Self {
         family: 0,
         scope: 0,
         bytes: [0; 16],
         key: 0,
     };
-    pub(crate) fn new(family: i32, bytes: &[u8]) -> Self {
-        let mut a = Self {
-            family,
-            ..Self::EMPTY
-        };
-        for (to, from) in a.bytes.iter_mut().zip(bytes) {
-            *to = *from;
-        }
-        a
-    }
     /// The IPv6 form of the address; IPv4 becomes v4-mapped.
     pub(crate) fn wide(&self) -> [u8; 16] {
         if self.family != AF_INET {
