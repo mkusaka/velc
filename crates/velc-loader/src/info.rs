@@ -1,10 +1,11 @@
 //! The static profile intentionally has no dynamic symbol lookup. The
 //! interpreter overrides both weak aliases with real image-aware entries.
-use super::dynapi::plugins;
-use super::{ACTIVE, binding, layout};
+use super::binding;
+use super::dynapi::{plugins, vdso};
 use core::ffi::{c_char, c_int, c_void};
 use core::mem::size_of;
 use core::ptr;
+use plugins::registry::{active, get};
 
 #[repr(C)]
 struct Info {
@@ -60,7 +61,7 @@ pub(super) fn executable(name: usize) -> *const c_char {
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn dl_iterate_phdr(callback: Callback, payload: *mut c_void) -> c_int {
-    let Some(plan) = (unsafe { ACTIVE }) else {
+    let Some(plan) = active() else {
         return -1;
     };
     let mut data = First {
@@ -88,7 +89,7 @@ unsafe extern "C" fn dl_iterate_phdr(callback: Callback, payload: *mut c_void) -
     if second != 0 {
         return second;
     }
-    if let Some(view) = unsafe { layout::vdso(plan.vdso) } {
+    if let Some(view) = vdso(&plan) {
         let mut page = Info {
             address: view.image.lo,
             name: c"".as_ptr(),
@@ -105,7 +106,7 @@ unsafe extern "C" fn dl_iterate_phdr(callback: Callback, payload: *mut c_void) -
         }
     }
     let mut i = 0usize;
-    while let Some(v) = unsafe { plugins::get(i) } {
+    while let Some(v) = get(i) {
         let image = v.image.image;
         let mut obj = Info {
             address: image.base,
@@ -115,7 +116,7 @@ unsafe extern "C" fn dl_iterate_phdr(callback: Callback, payload: *mut c_void) -
             additions: 0,
             removals: 0,
             tls_module: v.module,
-            tls_data: unsafe { plugins::tls_base(v.module) },
+            tls_data: ptr::with_exposed_provenance_mut(plugins::tls_base(v.module)),
         };
         let code = unsafe { callback(&raw mut obj, size_of::<Info>(), payload) };
         if code != 0 {
@@ -128,7 +129,7 @@ unsafe extern "C" fn dl_iterate_phdr(callback: Callback, payload: *mut c_void) -
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn dladdr(query: usize, output: *mut Address) -> c_int {
-    let Some(plan) = (unsafe { ACTIVE }) else {
+    let Some(plan) = active() else {
         return 0;
     };
     let dynamic;
@@ -139,11 +140,11 @@ unsafe extern "C" fn dladdr(query: usize, output: *mut Address) -> c_int {
             &plan.library,
             ptr::with_exposed_provenance(plan.app.image.interp.lo),
         )
-    } else if let Some((_, v)) = unsafe { plugins::by_address(query) } {
+    } else if let Some((_, v)) = plugins::by_address(query) {
         dynamic = v.image;
         (&dynamic, ptr::with_exposed_provenance(v.map.name))
     } else {
-        if let Some(view) = unsafe { layout::vdso(plan.vdso) }
+        if let Some(view) = vdso(&plan)
             && view.image.has(query, 1)
         {
             unsafe {
@@ -158,7 +159,7 @@ unsafe extern "C" fn dladdr(query: usize, output: *mut Address) -> c_int {
         }
         return 0;
     };
-    let matched = unsafe { binding::location(owner, query) };
+    let matched = binding::location(owner, query);
     let (symbol, start) = matched.map_or((0, 0), |s| (s.name, s.start));
     unsafe {
         output.write(Address {

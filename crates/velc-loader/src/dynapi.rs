@@ -1,21 +1,25 @@
 //! Persistent link-map identities, only for this interpreter's own process.
 //! Plugin access uses an owner-recursive publication lock. No references to mutable
 //! global state are retained across callbacks or calls out to user code.
-use super::{ACTIVE, Plan, binding, info, layout};
+use super::bootstrap::Plan;
+use super::space::kernel_image;
+use super::{binding, info, layout, space};
 use core::ffi::{CStr, c_char};
-use core::ptr;
 use vstd::prelude::*;
 #[path = "plugins.rs"]
 pub(super) mod plugins;
 
+verus! {
+/// `struct link_map` of the C interface.
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub(super) struct Map {
-    base: usize,
-    pub(super) name: usize,
-    dynamic: usize,
-    next: usize,
-    prev: usize,
+pub struct Map {
+    pub base: usize,
+    pub name: usize,
+    pub dynamic: usize,
+    pub next: usize,
+    pub prev: usize,
+}
 }
 const EMPTY: Map = Map {
     base: 0,
@@ -35,29 +39,41 @@ unsafe extern "C" {
     fn __velc_dl_error(fmt: *const c_char, arg: *const c_char);
 }
 
+verus! {
+#[verifier::external_body]
 fn app() -> usize {
     (&raw mut APP).expose_provenance()
 }
+#[verifier::external_body]
 fn lib() -> usize {
     (&raw mut LIB).expose_provenance()
 }
+#[verifier::external_body]
 fn kernel() -> usize {
     (&raw mut VDSO).expose_provenance()
 }
 
-pub(super) unsafe fn initialize(p: &Plan) {
+/// Tell the C library and the debugger's list about the first images. This is
+/// before there is a second thread.
+#[verifier::external_body]
+pub(super) fn initialize(p: &Plan)
+    requires p.valid(),
+{
+    let mut last = 0;
+    if let Some(view) = vdso(p) {
+        let map = Map {
+            base: view.image.lo,
+            name: c"".as_ptr().expose_provenance(),
+            dynamic: layout::vdso_dynamic(view),
+            prev: lib(),
+            next: 0,
+        };
+        // SAFETY: one thread.
+        unsafe { VDSO = map };
+        last = kernel();
+    }
+    // SAFETY: one thread, and the functions have the types that velc-rt expects.
     unsafe {
-        let mut last = 0;
-        if let Some(view) = layout::vdso(p.vdso) {
-            VDSO = Map {
-                base: view.image.lo,
-                name: c"".as_ptr().expose_provenance(),
-                dynamic: layout::vdso_dynamic(view),
-                prev: lib(),
-                next: 0,
-            };
-            last = kernel();
-        }
         LIB = Map {
             base: p.library.image.base,
             name: p.app.image.interp.lo,
@@ -74,6 +90,17 @@ pub(super) unsafe fn initialize(p: &Plan) {
         };
         __velc_dl_register(valid, find);
     }
+}
+
+/// The image that the kernel maps into every process, if there is one.
+pub(super) fn vdso(p: &Plan) -> (r: Option<layout::Vdso>)
+    requires p.valid(),
+{
+    if p.vdso == 0 { return None; }
+    // SAFETY: the kernel gave this address in the auxiliary vector.
+    let right = unsafe { kernel_image(p.vdso) };
+    layout::vdso(p.vdso, right)
+}
 }
 
 verus! {
@@ -95,56 +122,65 @@ unsafe extern "C" fn valid(h: usize) -> bool {
     h == app()
         || h == lib()
         || (h == kernel() && unsafe { VDSO.base } != 0)
-        || unsafe { plugins::handle(h) }.is_some()
+        || plugins::handle(h).is_some()
 }
 
 unsafe extern "C" fn find(h: usize, raw: *const c_char, caller: usize) -> usize {
-    let Some(p) = (unsafe { ACTIVE }) else {
-        return 0;
-    };
-    let bytes = unsafe { CStr::from_ptr(raw) }.to_bytes_with_nul();
-    let w = layout::Span::at(raw.expose_provenance(), 0, bytes.len());
+    // SAFETY: the caller of dlsym gives a C string, which stays during the call.
+    let n = unsafe { CStr::from_ptr(raw) }.to_bytes_with_nul().len();
+    let at = raw.expose_provenance();
+    search(
+        h,
+        layout::Span::at(at, 0, n, unsafe { space::string(at, n) }),
+        caller,
+    )
+}
+
+verus! {
+/// The address of the name `w` in the images that `h` stands for.
+fn search(h: usize, w: layout::Span, caller: usize) -> usize
+    requires w.fixed(),
+{
+    let Some(p) = plugins::registry::active() else { return 0; };
     if h == usize::MAX {
-        if let Some((i, _)) = unsafe { plugins::by_address(caller) } {
-            return unsafe { plugins::find_global(i + 1, w) };
+        if let Some((i, _)) = plugins::by_address(caller) {
+            return plugins::find_global(i + 1, w);
         }
-    } else if let Some(i) = unsafe { plugins::handle(h) } {
-        let Some((order, count)) = (unsafe { plugins::scope(i) }) else {
-            return 0;
-        };
+    } else if let Some(i) = plugins::handle(h) {
+        let Some((order, count)) = plugins::scope(i) else { return 0; };
         let mut needs_libc = false;
-        for &id in order.iter().take(count) {
-            let Some(dep) = (unsafe { plugins::get(usize::from(id)) }) else {
-                return 0;
-            };
-            let value = unsafe { plugins::locate(&dep.image, dep.module, w) };
-            if value != 0 {
-                return value;
-            }
-            needs_libc |= dep.image.needs_libc;
+        let mut k = 0usize;
+        while k < count && k < 8
+            invariant count <= 8, w.fixed(),
+            decreases count - k,
+        {
+            let Some(dep) = plugins::registry::get(order[k] as usize) else { return 0; };
+            let value = plugins::locate(&dep.image, dep.module, w);
+            if value != 0 { return value; }
+            needs_libc = needs_libc || dep.image.needs_libc;
+            k += 1;
         }
-        if !needs_libc {
-            return 0;
-        }
-        return unsafe { binding::exported_from(&p.library, w) };
+        if !needs_libc { return 0; }
+        return binding::exported_from(&p.library, w);
     }
-    let route = scope(h, app(), lib(), p.library.image.owns(caller, 1));
+    let (exe, provider) = (app(), lib());
+    // Two objects of this file.
+    if exe == 0 || provider == 0 || exe == provider || exe == usize::MAX || provider == usize::MAX { return 0; }
+    let route = scope(h, exe, provider, p.library.image.owns(caller, 1));
     if route == 1 {
-        let result = unsafe { plugins::locate(&p.app, usize::from(p.app.image.tls.memory > 0), w) };
-        if result != 0 {
-            return result;
-        }
+        let module = if p.app.image.tls.memory > 0 { 1 } else { 0 };
+        let result = plugins::locate(&p.app, module, w);
+        if result != 0 { return result; }
     }
     if route != 0 {
-        let v = unsafe { binding::exported_from(&p.library, w) };
-        if v != 0 || h == lib() {
-            return v;
-        }
+        let v = binding::exported_from(&p.library, w);
+        if v != 0 || h == provider { return v; }
     }
     if route == 1 || h == usize::MAX {
-        return unsafe { plugins::find_global(0, w) };
+        return plugins::find_global(0, w);
     }
     0
+}
 }
 
 fn runtime_name(bytes: &[u8]) -> bool {
@@ -166,12 +202,14 @@ unsafe extern "C" fn dlopen(file: *const c_char, mode: i32) -> usize {
     if file.is_null() {
         return app();
     }
-    let requested = unsafe { CStr::from_ptr(file) }.to_bytes();
-    let interp = ptr::with_exposed_provenance(unsafe { LIB.name });
-    if runtime_name(requested) || requested == unsafe { CStr::from_ptr(interp) }.to_bytes() {
+    // SAFETY: the caller of dlopen gives a C string.
+    let requested = unsafe { CStr::from_ptr(file) };
+    // SAFETY: the checked path of PT_INTERP.
+    let interp = unsafe { CStr::from_ptr(core::ptr::with_exposed_provenance(LIB.name)) };
+    if runtime_name(requested.to_bytes()) || requested == interp {
         return lib();
     }
-    if let Some(h) = unsafe { plugins::open_local(file, mode) } {
+    if let Some(h) = plugins::open_local(requested.to_bytes_with_nul(), mode) {
         return h;
     }
     if plugins::no_load(mode) {

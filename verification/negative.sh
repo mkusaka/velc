@@ -291,7 +291,7 @@ for unit in alloc rt stdio signal sync pie jump loader dl rng mremap procfd strf
             ;;
         loader_relro)
             source_file=layout.rs
-            sed -i 's/Some(Span{lo:requested.lo,hi:data.hi})/Some(requested)/' "$work/$source_file"
+            sed -i 's/Some(Span{lo:requested.lo,hi:data.hi,right:data.right})/Some(requested)/' "$work/$source_file"
             ;;
         stdio_popen)
             crate=stdio

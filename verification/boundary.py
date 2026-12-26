@@ -39,7 +39,6 @@ RLIMITS = {
     "crates/velc-sort/src/lib.rs": {"sift": 30, "reorder": 30, "bottom_up": 50},
     "crates/velc-net/src/checks.rs": {"ipv4": 20, "ipv6": 20},
     # AArch64 needs a little more than the default.
-    "crates/velc-loader/src/mapping.rs": {"install": 40},
 }
 # Loops that may run forever: the kernel can interrupt every sleep and take
 # nothing of what a stream sends, and other threads can always be faster. Their
@@ -64,6 +63,10 @@ OPAQUE_TYPES = {"crates/velc-alloc/src/allocator.rs": "struct Drawer",
                 "crates/velc-alloc/src/pool.rs": ("struct Guarded", "struct Berth"),
                 "crates/velc-lock/src/word.rs": "pub tracked struct Permission",
                 "crates/velc-ldso/src/mapping.rs": "pub tracked struct Space",
+                "crates/velc-loader/src/space.rs": "pub tracked struct Space",
+                "crates/velc-loader/src/mapping.rs": ("pub tracked struct Reserve", "pub tracked struct Lease"),
+                "crates/velc-loader/src/state.rs": "pub tracked struct NameLease",
+                "crates/velc-loader/src/registry.rs": "pub struct Guard",
                 "crates/velc-lock/src/futex.rs": "pub tracked struct Queue",
                 "crates/velc-thread_sync_extra/src/standalone.rs": "pub struct Init",
                 "crates/velc-stdio/src/buffer.rs": "pub struct Reader"}

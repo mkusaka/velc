@@ -1,8 +1,8 @@
-//! Bounded walk of the Linux process stack. Kernel-provided terminators
-//! and live mapping are assumed; offset arithmetic and policy are checked.
-use super::layout::describe;
-use super::layout::{Image, PAGE, Span, address, octet};
-
+//! Start of the process. The kernel's stack and the two images that it mapped
+//! are taken as it made them; what their numbers say is checked.
+use super::layout::{Image, PAGE, Span, address, describe, octet};
+use super::records::{Pairs, Words, auxiliary};
+use super::space::kernel_image;
 use super::tables::{Module, metadata};
 use vstd::prelude::*;
 verus! {
@@ -27,48 +27,31 @@ fn accept(a:&[usize;34],seen:&[bool;34],interpreter:usize,argc:usize)->(r:Option
     Some(Startup{argc,name:a[31],vdso:a[33],exec:a[3]-64,phdr:a[3],count:a[5],entry:a[9]})
 }
 
+/// # Safety
+/// `stack` is the stack as the kernel made it for this process.
 #[allow(clippy::manual_is_multiple_of)]
-unsafe fn initial(stack:usize,interpreter:usize)->(r:Option<Startup>)
+unsafe fn initial(stack:*const usize,interpreter:usize)->(r:Option<Startup>)
     ensures r.is_some() ==> r.unwrap().argc<=i32::MAX && r.unwrap().exec>=PAGE &&
         r.unwrap().exec as int+64==r.unwrap().phdr
 {
-    // Linux's maximum initial argv/env byte budget is below this profile
-    // bound. It is not permission to dereference an arbitrary stack.
-    let block=Span::at(stack,0,8*1024*1024);
-    if !block.has(stack,8*1024*1024) || stack%8!=0 {return None;}
-    let argc=unsafe {address(block,stack)};
+    if stack.addr()%8!=0 {return None;}
+    // SAFETY: the count of the arguments is there, and by the condition above.
+    let argc=unsafe {Words::new(stack,8)}.next()?;
     if argc>1048574 {return None;}
-    let mut next=stack+8*(argc+1);
-    if unsafe {address(block,next)}!=0 {return None;}
-    next+=8;
-    while next<block.hi
-        invariant block.valid(),block.lo<=next<=block.hi, argc<=1048574
-        decreases block.hi-next
-    {
-        if block.hi-next<8 {return None;}
-        let entry=unsafe {address(block,next)};
-        next+=8;
-        if entry==0 {break;}
-    }
+    let mut pairs=unsafe {Pairs::new(auxiliary(stack))};
     let mut a=[0usize;34];
     let mut seen=[false;34];
-    while next<block.hi
-        invariant block.valid(),block.lo<=next<=block.hi, argc<=1048574
-        decreases block.hi-next
+    while let Some((key,value))=pairs.next()
+        decreases pairs.left()
     {
-        if block.hi-next<16 {return None;}
-        let key=unsafe {address(block,next)};
-        let value=unsafe {address(block,next+8)};
-        if key==0 {return accept(&a,&seen,interpreter,argc);}
         // Unused entries have the key AT_IGNORE, any number of times.
         if key<ENTRIES && key!=1 {
             if seen[key] {return None;}
             seen[key]=true;
             a[key]=value;
         }
-        next+=16;
     }
-    None
+    accept(&a,&seen,interpreter,argc)
 }
 
 #[derive(Copy,Clone)]
@@ -89,25 +72,28 @@ fn matches_aux(info:&Startup,image:Image)->(r:bool)
     image.phdr.lo==info.phdr && image.count==info.count && image.entry==info.entry
 }
 
+/// # Safety
+/// The kernel started this process with `stack`, and mapped the interpreter at
+/// `base` and the program where the auxiliary vector says.
 #[allow(clippy::question_mark)]
-pub unsafe fn prepare(stack:usize,base:usize)->(r:Option<Plan>)
-    ensures r.is_some() ==> r.unwrap().valid() && r.unwrap().stack==stack &&
+pub unsafe fn prepare(stack:*const usize,base:usize)->(r:Option<Plan>)
+    ensures r.is_some() ==> r.unwrap().valid() && r.unwrap().stack==stack@.addr &&
                        r.unwrap().library.image.base==base
 {
-    if stack==0 || base==0 {return None;}
+    if stack.addr()==0 || base==0 {return None;}
     let Some(info)=(unsafe {initial(stack,base)}) else {return None;};
-    let Some(program)=(unsafe {describe(info.exec,true,false)}) else {return None;};
+    let Some(program)=describe(info.exec,true,false,unsafe {kernel_image(info.exec)}) else {return None;};
     if !matches_aux(&info,program) {return None;}
     let path=program.interp;
     if path.hi-path.lo<2 || unsafe {octet(path,path.hi-1)}!=0 || unsafe {octet(path,path.lo)}==0 {
         return None;
     }
-    let Some(runtime)=(unsafe {describe(base,false,false)}) else {return None;};
+    let Some(runtime)=describe(base,false,false,unsafe {kernel_image(base)}) else {return None;};
     if program.data.hi>runtime.ro.lo && runtime.data.hi>program.ro.lo {return None;}
-    let Some(app)=(unsafe {metadata(program,true,false)}) else {return None;};
-    let Some(library)=(unsafe {metadata(runtime,false,false)}) else {return None;};
+    let Some(app)=metadata(program,true,false) else {return None;};
+    let Some(library)=metadata(runtime,false,false) else {return None;};
 
-    Some(Plan{stack,argc:info.argc,name:info.name,vdso:info.vdso,app,library})
+    Some(Plan{stack:stack.addr(),argc:info.argc,name:info.name,vdso:info.vdso,app,library})
 }
 }
 
@@ -129,7 +115,8 @@ unsafe fn invoke(_text:Span,p:usize)
 
 // Dispatch only inside application text, checking position again even
 // though the callback array was validated before RELRO was applied.
-pub unsafe fn hooks(text:Span,v:Span,special:usize,reverse:bool)->bool
+pub fn hooks(text:Span,v:Span,special:usize,reverse:bool)->bool
+    requires v.cells()
 {
     if special!=0 && !text.has(special,1) {return false;}
     if v.hi<v.lo || (v.hi>v.lo && v.lo==0) {return false;}
@@ -137,7 +124,7 @@ pub unsafe fn hooks(text:Span,v:Span,special:usize,reverse:bool)->bool
     let mut lo=v.lo;
     let mut hi=v.hi;
     while lo<hi
-        invariant v.lo<=lo<=hi<=v.hi,
+        invariant v.cells(),v.lo<=lo<=hi<=v.hi,
                   v.lo==0 ==> v.hi==0,
                   special==0 || text.permits(special,1)
         decreases hi-lo

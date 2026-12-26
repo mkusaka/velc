@@ -141,12 +141,14 @@ units = {
     "execpath": (12, {"variadic":"lane plan assemble", "": "linux_errno legacy file_name_length prefix_budget candidate step last_errno"}),
     "pattr": (60, {"": "stack_ok guard_ok field_ok clock_ok scope_result pack table_bytes table_offset default_stack modular_add modular_sub kernel_error normal_default default_parts default_word merge_defaults init_thread init_word initialized_image read_int_attr set_int_attr set_guard set_stack encode_word word_admit update_word decode_mutex_type decode_mutex_robust decode_mutex_protocol decode_mutex_shared decode_cond_clock decode_cond_shared decode_barrier_shared"}),
     "dl": (6, {"": "publish consume close_status info_route symbol_route"}),
-    "loader": (207, {
-        "mapping": "ceil_page segment header_ok inspect install",
-        "dynapi": "scope",
-        "dynapi::plugins": "acceptable limit_index visible explicit_path path_limit startup_slot startup_ids join_path lookup_append staged_index runtime_id seen_before scope_append prior_row acceptable_order chain_capacity edge_index kernel_link next_initializer scope_expand no_load mode_global same_file admit_private",
-        "layout": "relro_bytes describe vdso vdso_dynamic Span::at Span::has Span::contains Image::owns symbol_word16 symbol_word32 symbol_word64 symbol",
-        "tables": "slot scan profile optional routine gnu_size metadata file_byte dependency_name exact_string",
+    "loader": (364, {
+        "": "begin construct destroy",
+        "space": "whole_pages",
+        "mapping": "ceil_page segment header_ok inspect install within holds agrees recorded plan place",
+        "dynapi": "scope vdso search",
+        "dynapi::plugins": "by_address handle find_global scope promote named same_text prepare dispose ready initialize acquire_path of_file directory append sibling Stage::new Stage::find Stage::add Stage::note Stage::abandon Stage::first Stage::publish record open_local stage_chain grow_chain collect finish reversed announce link startup_modules summary forest_order add_owned runtime_forest bind_forest grow_forest searched link_forest startup_forest grow_startup startup_chain startup_constructors shutdown locate tls_base Loaded::name acceptable limit_index visible explicit_path path_limit startup_slot startup_ids lookup_append staged_index runtime_id seen_before scope_append prior_row acceptable_order chain_capacity edge_index kernel_link next_initializer scope_expand no_load mode_global same_file admit_private",
+        "layout": "sealed_pages relro_bytes describe vdso vdso_dynamic Span::at Span::has Span::contains Image::owns symbol_word16 symbol_word32 symbol_word64 symbol",
+        "tables": "slot scan profile optional routine gnu_size metadata file_byte dependency_name exact_string Module::string",
         "binding": "protected_code exported_definition operand bind_self step name_at hash_of_same_bytes name_probe first_zero first_name_unique name_probe_legacy equal fetch table_pos public resolved lookup bind unique_supply bind_startup global_startup prior_value bind_startup_component startup_tls_symbol startup_tls_profile conflicting_definition tls_candidate startup_tls_find lifecycle_kind lifecycle_shape lifecycle_tags lifecycle_name startup_lifecycle_duplicate disjoint_definitions component_value exported exported_from location object_symbol object_value object related filter_positions_exec filter_bit_exec filter_budget mark_filter_bit insert_filter_hash build_startup_filter startup_filter_negative filter_can_skip exported_startup_with",
         "bootstrap": "accept initial matches_aux prepare entry hooks",
         "relocs": "slot kind add value apply callbacks relocate relocate_plugin rebind copy_plan data_target startup_gd_value startup_tls_value main_ie_route main_tls_distance main_tls_offset main_tpoff main_tls_value",
@@ -273,6 +275,7 @@ conjured = {
     ("stdio", "memstream"): 1,
     ("ldso", "tables"): 3, ("ldso", "records"): 6, ("ldso", "shelf"): 2, ("ldso", "mapping"): 1,
     ("ldso", "stores"): 2,
+    ("loader", "space"): 2, ("loader", "mapping"): 5, ("loader", "state"): 2,
 }
 trust = {
     # The C caller's promise and its memory, one address, what the kernel does and
@@ -301,9 +304,21 @@ trust = {
     # take away afterwards, and the unlock at which the right to use the condition ends.
     ("wait", "cond"): {"words", "store_at", "subtract_at", "let_go"},
     ("loader","mapping"): {"replace","zero_tail"},
+    ("alloc", "usable"): {"assume_owned", "read_nominal"},
+    # Images as the kernel mapped them, address space that nobody else has, and C strings.
+    ("loader","space"): {"Space","kernel_image","string"},
+    ("loader","mapping"): {"Reserve","Lease","reserve","view","replace","zero_tail","unmap","give_up","settle"},
     ("loader","layout"): {"ehdr","phdr","dynamic","rela","number","octet","address"},
     ("loader","relocs"): {"write","protect","copy_data"},
     ("loader","bootstrap"): {"invoke"},
+    # One call of the C library or the kernel each.
+    ("loader","state"): {"text","NameLease","keep_name","free_name","discard","open_file","close_file","status","own_path",
+                         "give_up_process","next_tls","install_tls","tls_address"},
+    ("loader","standalone"): {"early_thread"},
+    ("loader","dynapi"): {"app","lib","kernel","initialize"},
+    # `static mut`, which this Verus does not support: the published images and their lock.
+    ("loader","registry"): {"active","activate","count","get","handle_of","append","share","complete","last_finished","exiting",
+                            "begin_exit","plan_startup","startup_plan","mark_app","fini_mark","Guard","enter"},
     ("temp", "entropy"): {"kernel_fill"},
     ("jump", "standalone"): {"mask_address", "kernel_mask", "resume"},
     ("pie","standalone"): {"header", "program", "dynamic", "relocation", "packed", "adjust", "publish", "seal"},
@@ -332,7 +347,7 @@ trust = {
     ("ldso", "records"): {"vector", "vector_mut", "process", "words", "headers", "whole", "read_header"},
     ("ldso", "relr"): {"adjust", "settle"},
     ("ldso", "stores"): {"target", "source", "load", "store", "copy"},
-    ("ldso", "shelf"): {"fresh", "over"},  # the allocator, or cells that the caller gives away
+    ("ldso", "shelf"): {"fresh", "over", "rest"},  # the allocator, or cells that the caller gives away
     # The kernel: read, pread, mmap, munmap, mprotect, each at a proven place.
     ("ldso", "mapping"): {"Space", "last_error", "read_head", "read_on", "read_at", "file_header", "reserve", "replace",
                           "clear", "word", "open_up", "unmap"},
@@ -362,6 +377,9 @@ def check_source(prefix):
     # The lock is no unit of its own: its users include it.
     if any("velc-lock/src" in path.read_text() for _, path in files):
         files += [("lock", path) for path in sorted((crates / "velc-lock/src").glob("*.rs"))]
+    # The loader for x86-64 shares a part of the one for AArch64.
+    if prefix == "loader":
+        files += [("ldso", crates / f"velc-ldso/src/{name}.rs") for name in ("memory", "records", "shelf")]
     for owner, path in files:
         source = re.sub(r"//[^\n]*", "", path.read_text())
         if re.search(r"\b(?:assume|admit|assume_specification|axiom)\s*[(<\[]", source):

@@ -14,8 +14,8 @@ from pathlib import Path
 import sys
 p=Path(sys.argv[1]);s=p.read_text();a,b={
     'app-slot':('object(app,id)', 'object(app,id.saturating_add(1))'),
-    'provider-size':('let Some(x)=(unsafe {object_value(m,&s,name)}) else {return None;};',
-                     'let shorter=Sym{size:s.size-1,..s};let Some(x)=(unsafe {object_value(m,&shorter,name)}) else {return None;};'),
+    'provider-size':('let Some(x)=object_value(m,&s,name) else {return None;};',
+                     'let shorter=Sym{size:s.size-1,..s};let Some(x)=object_value(m,&shorter,name) else {return None;};'),
 }[sys.argv[2]]
 assert s.count(a)==1
 p.write_text(s.replace(a,b))

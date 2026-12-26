@@ -68,6 +68,7 @@ impl<T> Shelf<T> {
             forall|j: int| 0 <= j < old(self).list().len() && j != i ==>
                 #[trigger] final(self).list()[j] == old(self).list()[j],
             i < old(self).list().len() ==> final(self).list()[i as int] == v,
+        no_unwind
     {
         proof { use_type_invariant(&*self); }
         if i >= self.room { return false; }
@@ -82,6 +83,7 @@ impl<T> Shelf<T> {
             r <==> old(self).list().len() < old(self).room(), final(self).room() == old(self).room(),
             r ==> final(self).list() == old(self).list().push(v),
             !r ==> final(self).list() == old(self).list(),
+        no_unwind
     {
         proof { use_type_invariant(&*self); }
         let i = self.used;
@@ -170,6 +172,18 @@ impl<T> Shelf<T> {
         ensures r.room() == room, r.list() == Seq::<T>::empty(),
     {
         Self { at, room, used: 0, row: Tracked::assume_new() }
+    }
+
+    /// The items of the list from item `from` on.
+    #[allow(dead_code)] // Only the loader of x86-64 uses it.
+    #[verifier::external_body]
+    pub fn rest(&self, from: usize) -> (r: &[T])
+        ensures r@ == (if from <= self.list().len() { self.list().skip(from as int) } else { Seq::empty() }),
+    {
+        if from >= self.used { return &[]; }
+        // SAFETY: by the invariant these cells are there and have values, and
+        // they are borrowed with the array.
+        unsafe { core::slice::from_raw_parts(self.at.add(from), self.used - from) }
     }
 
     /// Give up the array, but not its cells.

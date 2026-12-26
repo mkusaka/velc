@@ -11,7 +11,7 @@ from pathlib import Path
 import sys
 p=Path(sys.argv[1]); source=p.read_text()
 if sys.argv[2]=='invalid':
-    old='''if first_name(table,table.lo as int+offset,end) { assert(frozen(start.lo)!=0); }
+    old='''if first_name(table,table.lo as int+offset,end) { assert(table.byte(start.lo)!=0); }
         };
         return Probe::Invalid;'''
     new=old.replace('return Probe::Invalid','return Probe::Miss')
