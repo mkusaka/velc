@@ -138,6 +138,54 @@ pub unsafe extern "C" fn fstatvfs(fd: i32, out: *mut Vfs) -> i32 {
     unsafe { out.write(convert(&fs)) };
     0
 }
+/// Ask an old kernel, which only looks at the real ids: a child process whose
+/// real ids are the effective ones asks and sends the raw result back. It makes
+/// nothing but system calls, and no handler runs in it.
+fn effective_access(fd: i32, path: *const c_char, mode: i32) -> usize {
+    const BUSY: usize = 0usize.wrapping_sub(16);
+    const SAME: usize = usize::MAX;
+    let mut pipe = [0i32; 2];
+    if error(raw(293, (&raw mut pipe).expose_provenance(), 0x80000, 0, 0)) != 0 {
+        return BUSY;
+    }
+    let (from, to) = (pipe[0] as usize, pipe[1] as usize);
+    let (all, mut old) = (u64::MAX, 0u64);
+    let (all, saved) = ((&raw const all).expose_provenance(), &raw mut old);
+    let saved = saved.expose_provenance();
+    let mut answer = 0i32;
+    let slot = &raw mut answer;
+    let word = slot.expose_provenance();
+    let path = path.expose_provenance();
+    raw(14, 0, all, saved, 8);
+    // No flags: a copy of this process that sends no signal when it ends.
+    let pid = raw(56, 0, 0, 0, 0);
+    if pid == 0 {
+        let failed = raw(114, raw(108, 0, 0, 0, 0), SAME, 0, 0) != 0
+            || raw(113, raw(107, 0, 0, 0, 0), SAME, 0, 0) != 0;
+        if !failed {
+            let r = raw(269, fd as usize, path, mode as usize, 0) as i32;
+            // SAFETY: the child's own copy of the word.
+            unsafe { slot.write_volatile(r) };
+            raw(1, to, word, 4, 0);
+        }
+        loop {
+            raw(60, usize::from(failed), 0, 0, 0);
+        }
+    }
+    raw(3, to, 0, 0, 0);
+    let mut result = BUSY;
+    if error(pid) == 0 {
+        if raw(0, from, word, 4, 0) == 4 {
+            // SAFETY: the kernel wrote the word; its address is exposed.
+            result = unsafe { slot.read_volatile() } as isize as usize;
+        }
+        // __WCLONE, for a child without an exit signal.
+        raw(61, pid, 0, 0x8000_0000, 0);
+    }
+    raw(3, from, 0, 0, 0);
+    raw(14, 2, saved, 0, 8);
+    result
+}
 #[unsafe(no_mangle)]
 /// # Safety
 /// Path is a readable C string.
@@ -155,9 +203,10 @@ pub unsafe extern "C" fn faccessat(fd: i32, path: *const c_char, mode: i32, flag
         }
         let uid = raw(102, 0, 0, 0, 0) == raw(107, 0, 0, 0, 0);
         let gid = raw(104, 0, 0, 0, 0) == raw(108, 0, 0, 0, 0);
-        let e = legacy_flags(flags, uid, gid);
-        if e != 0 {
-            return fail(e);
+        match legacy_flags(flags, uid, gid) {
+            0 => {}
+            38 => return ret(effective_access(fd, path, mode)),
+            e => return fail(e),
         }
     }
     ret(raw(269, fd as usize, path as usize, mode as usize, 0))
