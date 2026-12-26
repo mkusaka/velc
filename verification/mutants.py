@@ -755,7 +755,7 @@ ROWS = [
     ("resolver", "conf.rs", "byte", "0 < n && n <= BLOCK as isize", "0 < n"),
     ("resolver", "conf.rs", "byte", "if self.filled == 0 { return None; }", ""),
     ("resolver", "conf.rs", "next", "used < size - 1", "used < size"),
-    ("resolver", "conf.rs", "literal", "text.len() >= 256", "text.len() > 256"),
+    ("resolver", "conf.rs", "literal", "text.len() >= 512", "text.len() > 512"),
     ("resolver", "conf.rs", "configure", "if c.count < 3 {", "if c.count <= 3 {"),
     ("strftime", "standalone.rs", "slot", "if used<n {Some(used)}", "if used<=n {Some(used)}"),
     ("strftime", "standalone.rs", "terminator", "else {Some(n-1)}", "else {Some(n)}"),

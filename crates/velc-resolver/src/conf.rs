@@ -204,11 +204,13 @@ impl Drop for Lines {
 
 /// A text that ends before the last byte of its buffer.
 pub(crate) type Name = [u8; 256];
+/// The same for a literal, which can be a whole line of a file.
+type Text = [u8; 512];
 
 /// C `inet_aton`.
 #[verifier::external_body]
-fn ipv4(text: &Name) -> Option<[u8; 4]>
-    requires text@[255] == 0,
+fn ipv4(text: &Text) -> Option<[u8; 4]>
+    requires text@[511] == 0,
 {
     let mut out = [0u8; 4];
     // SAFETY: the text is terminated and the output has four bytes.
@@ -216,8 +218,8 @@ fn ipv4(text: &Name) -> Option<[u8; 4]>
 }
 /// C `inet_pton` for IPv6.
 #[verifier::external_body]
-fn ipv6(text: &Name) -> Option<[u8; 16]>
-    requires text@[255] == 0,
+fn ipv6(text: &Text) -> Option<[u8; 16]>
+    requires text@[511] == 0,
 {
     let mut out = [0u8; 16];
     // SAFETY: the text is terminated and the output has sixteen bytes.
@@ -225,8 +227,8 @@ fn ipv6(text: &Name) -> Option<[u8; 16]>
 }
 /// C `if_nametoindex` for the text that starts at `at`.
 #[verifier::external_body]
-fn interface(text: &Name, at: usize) -> u32
-    requires at <= 255, text@[255] == 0,
+fn interface(text: &Text, at: usize) -> u32
+    requires at <= 511, text@[511] == 0,
 {
     // SAFETY: `at` is at most the position of the last terminator.
     unsafe { if_nametoindex(text.as_ptr().add(at).cast()) }
@@ -264,12 +266,12 @@ pub(crate) fn literal(text: &[u8], family: i32) -> (r: Result<Option<Address>, i
         r matches Ok(Some(a)) ==> a.family == AF_INET || a.family == AF_INET6,
         r matches Ok(Some(a)) ==> family == AF_INET || family == AF_INET6 ==> a.family == family,
 {
-    let mut copy = [0u8; 256];
-    if text.len() >= 256 { return Ok(None); }
+    let mut copy = [0u8; 512];
+    if text.len() >= 512 { return Ok(None); }
     let mut percent = text.len();
     let mut i = 0usize;
     while i < text.len()
-        invariant i <= text.len() < 256, copy@[255] == 0,
+        invariant i <= text.len() < 512, copy@[511] == 0,
             percent < i || percent == text.len(),
         decreases text.len() - i,
     {
