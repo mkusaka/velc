@@ -1,6 +1,6 @@
 //! Symbol search in one object, the global scope or a dependency list.
 use super::object::{Dso, Sym};
-use super::tables::{Wanted, image, string, without64};
+use super::tables::{Readable, Text, Wanted, without64};
 use core::ffi::c_char;
 use core::ptr;
 
@@ -26,31 +26,27 @@ impl Definition {
 /// Compare two C strings.
 pub(crate) unsafe fn same(a: *const c_char, b: *const c_char) -> bool {
     // SAFETY: the caller has two strings.
-    let ((n, left), (m, right)) = unsafe { (string(a), string(b)) };
-    super::memory::same(a, 0, n, left, b, 0, m, right)
+    unsafe { Text::new(a).equals(&Text::new(b)) }
 }
 
-pub(crate) struct Query {
-    wanted: Wanted,
+pub(crate) struct Query<'a> {
+    wanted: Wanted<'a>,
     defined: bool,
 }
-impl Query {
+impl<'a> Query<'a> {
     /// `defined` rejects undefined entries that carry a canonical address.
-    pub(crate) unsafe fn new(name: *const c_char, defined: bool) -> Query {
+    pub(crate) unsafe fn new(name: *const c_char, defined: bool) -> Query<'a> {
         // SAFETY: the caller has a string, which outlives the query.
-        let (n, text) = unsafe { string(name) };
+        let text = unsafe { Text::new(name) };
         Query {
-            wanted: Wanted::new(name, n, text),
+            wanted: Wanted::new(text),
             defined,
         }
     }
     pub(crate) unsafe fn one(&self, dso: *mut Dso) -> Definition {
-        // SAFETY: the object is recorded, and the name is still there.
-        let (tables, image, (n, text)) = unsafe {
-            let tables = &(*dso).tables;
-            (tables, image(tables), string(self.wanted.name))
-        };
-        let sym = self.wanted.find(tables, self.defined, n, text, image);
+        // SAFETY: the object is recorded.
+        let tables = unsafe { Readable::new(&(*dso).tables) };
+        let sym = tables.find(&self.wanted, self.defined);
         if sym.is_null() {
             return Definition::NONE;
         }
@@ -110,8 +106,7 @@ pub(crate) unsafe fn legacy64(name: *const c_char, libc: *mut Dso) -> Definition
         if same(name, c"readdir64_r".as_ptr()) {
             return Query::new(c"readdir_r".as_ptr(), true).global(libc);
         }
-        let (n, text) = string(name);
-        match without64(NAMES, name, n, text) {
+        match without64(NAMES, &Text::new(name)) {
             // The entry ends with a zero byte, so it is a string.
             Some(at) => Query::new(NAMES.as_ptr().add(at), true).global(libc),
             None => Definition::NONE,

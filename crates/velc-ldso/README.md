@@ -66,6 +66,10 @@ objects, the search along paths, constructor order, locks and `start.rs`.
 [docs/assumptions.md](../../docs/assumptions.md) lists what the proofs take for
 granted.
 
+The searches in the tables are safe functions that ask nothing of the caller:
+`Text` is a string and `Readable` a set of tables of which the caller of their one
+unsafe constructor said so.
+
 `tests/aarch64/dynamic` and the dynamic mode of `tests/aarch64/upstream` run the
 same ELF files under both interpreters, `damaged_headers` and `refused_headers`
 with wrong numbers.

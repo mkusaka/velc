@@ -5,7 +5,7 @@ use super::plan::within;
 use super::run;
 use super::shelf::Shelf;
 use super::state::*;
-use super::tables::{image, nearest};
+use super::tables::Readable;
 use super::{load, reloc};
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
@@ -256,7 +256,8 @@ unsafe extern "C" fn dladdr(at: usize, out: *mut Address) -> c_int {
         // The tables of a listed object do not change any more.
         let tables = &(*p).tables;
         // SAFETY: the tables of a recorded object.
-        let found = nearest(tables, (*p).base, at, image(tables))
+        let found = Readable::new(tables)
+            .nearest((*p).base, at)
             // A symbol without a size extends to the next one.
             .filter(|(s, start)| at - start <= s.size.wrapping_sub(1));
         let (name, start) = match found {

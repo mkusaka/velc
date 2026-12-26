@@ -270,7 +270,7 @@ fn by_gnu(t: &Tables, h: u32, name: *const u8, Ghost(n): Ghost<int>, Tracked(tex
 }
 
 /// How many symbols there are, from whichever hash table exists.
-pub fn symbol_count(t: &Tables, Tracked(image): Tracked<&Image>) -> (r: usize)
+fn symbol_count(t: &Tables, Tracked(image): Tracked<&Image>) -> (r: usize)
     requires image.describes(*t),
     ensures r <= image.count,
 {
@@ -317,40 +317,112 @@ pub open spec fn located(image: Image, base: usize, at: usize, i: int) -> bool {
     s.value != 0 && exported(s) && 0 < here <= at
 }
 
-/// The last symbol at or before an address, and where it starts.
-pub fn nearest(t: &Tables, base: usize, at: usize, Tracked(image): Tracked<&Image>) -> (r: Option<(Sym, usize)>)
-    requires image.describes(*t),
-    ensures r matches Some(found) ==> {
-        &&& found.1 == base.wrapping_add(found.0.value)
-        &&& exists|i: int| 0 <= i < image.count && #[trigger] located(*image, base, at, i) && image.syms.at(i) == found.0
-    },
-{
-    let count = symbol_count(t, Tracked(image));
-    let mut best: Option<(Sym, usize)> = None;
-    let mut i: usize = 0;
-    while i < count
-        invariant
-            image.describes(*t), i <= count <= image.count,
-            best matches Some(found) ==> {
-                &&& found.1 == base.wrapping_add(found.0.value)
-                &&& exists|j: int| 0 <= j < image.count && #[trigger] located(*image, base, at, j)
-                    && image.syms.at(j) == found.0
-            },
-        decreases count - i,
-    {
-        let s = get(t.syms, i, Ghost(image.count), Tracked(&image.syms));
-        let start = match best { Some(found) => found.1, None => 0 };
-        let here = base.wrapping_add(s.value);
-        if s.value != 0 && here <= at && here > start && s.visible() {
-            proof { assert(located(*image, base, at, i as int)); }
-            best = Some((s, here));
-            if here == at { return best; }
-        }
-        i += 1;
-    }
-    best
+/// The tables of an object of which somebody promised that musl could search
+/// them. The searches ask for nothing more.
+#[allow(dead_code)] // The ghost fields.
+pub struct Readable<'a> {
+    t: &'a Tables,
+    image: Tracked<&'a Image>,
 }
 
+impl<'a> Readable<'a> {
+    #[verifier::type_invariant]
+    spec fn valid(self) -> bool {
+        self.image@.describes(*self.t)
+    }
+
+    pub closed spec fn tables(self) -> Tables {
+        *self.t
+    }
+
+    pub closed spec fn image(self) -> Image {
+        *self.image@
+    }
+
+    /// # Safety
+    /// The object was mapped by the kernel or by this linker and is still there.
+    /// Its file keeps what `Image::describes` says, and nobody writes to its
+    /// tables.
+    #[inline(always)]
+    pub unsafe fn new(t: &'a Tables) -> (r: Self)
+        ensures r.tables() == *t,
+    {
+        let image = unsafe { image(t) };
+        Self { t, image }
+    }
+
+    /// The last symbol at or before an address, and where it starts.
+    pub fn nearest(&self, base: usize, at: usize) -> (r: Option<(Sym, usize)>)
+        ensures r matches Some(found) ==> {
+            &&& found.1 == base.wrapping_add(found.0.value)
+            &&& exists|i: int| 0 <= i < self.image().count && #[trigger] located(self.image(), base, at, i)
+                && self.image().syms.at(i) == found.0
+        },
+    {
+        proof { use_type_invariant(self); }
+        let t = self.t;
+        let tracked image = *self.image.borrow();
+        assert(*image == self.image() && *t == self.tables());
+        let count = symbol_count(t, Tracked(image));
+        let mut best: Option<(Sym, usize)> = None;
+        let mut i: usize = 0;
+        while i < count
+            invariant
+                image.describes(*t), i <= count <= image.count, *image == self.image(),
+                best matches Some(found) ==> {
+                    &&& found.1 == base.wrapping_add(found.0.value)
+                    &&& exists|j: int| 0 <= j < image.count && #[trigger] located(*image, base, at, j)
+                        && image.syms.at(j) == found.0
+                },
+            decreases count - i,
+        {
+            let s = get(t.syms, i, Ghost(image.count), Tracked(&image.syms));
+            let start = match best { Some(found) => found.1, None => 0 };
+            let here = base.wrapping_add(s.value);
+            if s.value != 0 && here <= at && here > start && s.visible() {
+                proof { assert(located(*image, base, at, i as int)); }
+                best = Some((s, here));
+                if here == at { return best; }
+            }
+            i += 1;
+        }
+        best
+    }
+
+    /// The definition in these tables, or null. `defined` rejects undefined
+    /// entries that carry a canonical address.
+    pub fn find(&self, wanted: &Wanted, defined: bool) -> (r: *const Sym)
+        ensures r@.addr != 0 ==> exists|i: int| {
+            &&& #[trigger] self.image().matches(self.tables(), i, wanted.text().row())
+            &&& r as *mut Sym == place(self.tables().syms, i)
+            &&& exported(self.image().syms.at(i)) && (defined ==> self.image().syms.at(i).shndx != 0)
+        },
+    {
+        proof {
+            use_type_invariant(self);
+            use_type_invariant(&wanted.text);
+        }
+        let t = self.t;
+        let tracked image = *self.image.borrow();
+        assert(*image == self.image() && *t == self.tables());
+        let name = wanted.text.at;
+        let ghost n = wanted.text.n@;
+        let tracked text = *wanted.text.row.borrow();
+        assert(*text == wanted.text().row());
+        let i = if t.ghash.addr() == 0 {
+            by_sysv(t, wanted.sysv, name, Ghost(n), Tracked(text), Tracked(image))
+        } else {
+            by_gnu(t, wanted.gnu, name, Ghost(n), Tracked(text), Tracked(image))
+        };
+        if i == 0 { return ptr::null(); }
+        let at = cell(t.syms, i, Ghost(image.count), Tracked(&image.syms));
+        let s = get(t.syms, i, Ghost(image.count), Tracked(&image.syms));
+        let tls = s.kind() == STT_TLS;
+        if s.shndx == 0 && (defined || tls) || s.value == 0 && !tls || !s.visible() { return ptr::null(); }
+        proof { assert(image.matches(*t, i as int, *text)); }
+        at
+    }
+}
 impl Tables {
     /// The address of a string of the string table.
     #[inline(always)]
@@ -362,7 +434,7 @@ impl Tables {
 /// Symbol `i`, where it is, and its name.
 ///
 /// # Safety
-/// As for `image`, and a relocation of the file names the symbol: musl takes
+/// As for `Readable::new`, and a relocation of the file names the symbol: musl takes
 /// for granted that the symbol table has it.
 #[inline(always)]
 pub unsafe fn symbol(t: &Tables, i: usize) -> (*const Sym, Sym, *const u8) {
@@ -391,20 +463,72 @@ pub open spec fn gnu_hash(name: Row<u8>, k: int) -> int
     if k <= 0 { 5381 } else { (33 * gnu_hash(name, k - 1) + name.at(k - 1)) % 0x1_0000_0000 }
 }
 
-/// The name that is wanted, with both of its hashes.
-pub struct Wanted {
-    pub name: *const u8,
-    pub gnu: u32,
-    pub sysv: u32,
+/// A C string of which somebody promised that it is one.
+#[allow(dead_code)] // The ghost fields.
+#[derive(Clone, Copy)]
+pub struct Text<'a> {
+    at: *const u8,
+    n: Ghost<int>,
+    row: Tracked<&'a Row<u8>>,
 }
 
-impl Wanted {
-    pub fn new(name: *const u8, Ghost(n): Ghost<int>, Tracked(text): Tracked<&Row<u8>>) -> (r: Self)
-        requires text.text(name, n),
-        ensures
-            r.name == name,
-            exists|k: int| 0 <= k < n && text.at(k) == 0 && #[trigger] gnu_hash(*text, k) == r.gnu,
+impl<'a> Text<'a> {
+    #[verifier::type_invariant]
+    spec fn valid(self) -> bool {
+        self.row@.text(self.at, self.n@)
+    }
+
+    pub closed spec fn row(self) -> Row<u8> {
+        *self.row@
+    }
+
+    /// # Safety
+    /// It is a C string, and nobody changes it while this is used.
+    #[inline(always)]
+    pub unsafe fn new(at: *const u8) -> Self {
+        let (n, row) = unsafe { string(at) };
+        Self { at, n, row }
+    }
+
+    /// Whether the other string is equal.
+    #[inline(always)]
+    pub fn equals(&self, other: &Text) -> (r: bool)
+        ensures r == self.row().same(0, other.row(), 0),
     {
+        proof {
+            use_type_invariant(self);
+            use_type_invariant(other);
+        }
+        same(self.at, 0, self.n, self.row, other.at, 0, other.n, other.row)
+    }
+}
+
+/// The name that is wanted, with both of its hashes.
+pub struct Wanted<'a> {
+    text: Text<'a>,
+    gnu: u32,
+    sysv: u32,
+}
+
+impl<'a> Wanted<'a> {
+    pub closed spec fn text(self) -> Text<'a> {
+        self.text
+    }
+
+    pub closed spec fn gnu(self) -> u32 {
+        self.gnu
+    }
+
+    pub fn new(string: Text<'a>) -> (r: Self)
+        ensures
+            r.text() == string,
+            exists|k: int| 0 <= k && string.row().at(k) == 0 && #[trigger] gnu_hash(string.row(), k) == r.gnu(),
+    {
+        proof { use_type_invariant(&string); }
+        let name = string.at;
+        let ghost n = string.n@;
+        let tracked text = *string.row.borrow();
+        assert(*text == string.row());
         let mut sysv: u32 = 0;
         let mut i: usize = 0;
         loop
@@ -428,30 +552,7 @@ impl Wanted {
             gnu = plan::gnu_step(gnu, c);
             i += 1;
         }
-        Self { name, gnu, sysv }
-    }
-
-    /// The definition in these tables, or null. `defined` rejects undefined
-    /// entries that carry a canonical address.
-    pub fn find(&self, t: &Tables, defined: bool, Ghost(n): Ghost<int>, Tracked(text): Tracked<&Row<u8>>,
-        Tracked(image): Tracked<&Image>) -> (r: *const Sym)
-        requires image.describes(*t), text.text(self.name, n),
-        ensures r@.addr != 0 ==> exists|i: int| {
-            &&& #[trigger] image.matches(*t, i, *text) && r as *mut Sym == place(t.syms, i)
-            &&& exported(image.syms.at(i)) && (defined ==> image.syms.at(i).shndx != 0)
-        },
-    {
-        let i = if t.ghash.addr() == 0 {
-            by_sysv(t, self.sysv, self.name, Ghost(n), Tracked(text), Tracked(image))
-        } else {
-            by_gnu(t, self.gnu, self.name, Ghost(n), Tracked(text), Tracked(image))
-        };
-        if i == 0 { return ptr::null(); }
-        let at = cell(t.syms, i, Ghost(image.count), Tracked(&image.syms));
-        let s = get(t.syms, i, Ghost(image.count), Tracked(&image.syms));
-        let tls = s.kind() == STT_TLS;
-        if s.shndx == 0 && (defined || tls) || s.value == 0 && !tls || !s.visible() { return ptr::null(); }
-        at
+        Self { text: string, gnu, sysv }
     }
 }
 
@@ -484,14 +585,18 @@ pub open spec fn listed(list: Seq<u8>, at: int, name: Row<u8>, k: int) -> bool {
 
 /// Where a list of strings has the name without the `64` at its end. The list
 /// ends with an empty string.
-pub fn without64(list: &[u8], name: *const u8, Ghost(n): Ghost<int>, Tracked(text): Tracked<&Row<u8>>) -> (r: Option<usize>)
-    requires text.text(name, n),
-    ensures r is Some ==> exists|k: int| #[trigger] listed(list@, r->0 as int, *text, k),
+pub fn without64(list: &[u8], string: &Text) -> (r: Option<usize>)
+    ensures r is Some ==> exists|k: int| #[trigger] listed(list@, r->0 as int, string.row(), k),
 {
+    proof { use_type_invariant(string); }
+    let name = string.at;
+    let ghost n = string.n@;
+    let tracked text = *string.row.borrow();
+    assert(*text == string.row());
     let k = stem(name, Ghost(n), Tracked(text))?;
     let mut at: usize = 0;
     while at < list.len() && list[at] != 0
-        invariant text.text(name, n), k + 2 < n,
+        invariant text.text(name, n), k + 2 < n, *text == string.row(),
             text.at(k as int) == 54 && text.at(k + 1) == 52 && text.at(k + 2) == 0,
             forall|j: int| 0 <= j < k ==> #[trigger] text.at(j) != 0,
         decreases list.len() - at,
@@ -529,15 +634,11 @@ pub fn without64(list: &[u8], name: *const u8, Ghost(n): Ghost<int>, Tracked(tex
     None
 }
 
-/// The tables of an object that musl would search as they are.
-///
 /// # Safety
-/// The object was mapped by the kernel or by this linker and is still there.
-/// Its file keeps what `Image::describes` says, and nobody writes to its
-/// tables.
+/// As for `Readable::new`.
 #[verifier::external_body]
 #[inline(always)]
-pub unsafe fn image<'a>(t: &Tables) -> (r: Tracked<&'a Image>)
+unsafe fn image<'a>(t: &Tables) -> (r: Tracked<&'a Image>)
     ensures r@.describes(*t),
 {
     let _ = t;
@@ -547,10 +648,10 @@ pub unsafe fn image<'a>(t: &Tables) -> (r: Tracked<&'a Image>)
 /// A C string, with the zero byte at its end.
 ///
 /// # Safety
-/// It is one, and nobody changes it while it is used.
+/// As for `Text::new`.
 #[verifier::external_body]
 #[inline(always)]
-pub unsafe fn string<'a>(p: *const u8) -> (r: (Ghost<int>, Tracked<&'a Row<u8>>))
+unsafe fn string<'a>(p: *const u8) -> (r: (Ghost<int>, Tracked<&'a Row<u8>>))
     ensures r.1@.text(p, r.0@),
 {
     let _ = p;

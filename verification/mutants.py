@@ -605,6 +605,8 @@ AARCH64_ROWS = [
     ("ldso", "tables.rs", "symbol_count", "if last == 0 { return 0; }", ""),
     ("ldso", "tables.rs", "symbol_count", "last as usize + 1", "last as usize + 2"),
     ("ldso", "tables.rs", "nearest", "here <= at && ", ""),
+    ("ldso", "tables.rs", "equals", "same(self.at, 0, self.n, self.row, other.at,", "same(self.at, 0, self.n, self.row, self.at,"),
+    ("ldso", "tables.rs", "find", "let name = wanted.text.at;", "let name = t.strings;"),
     ("ldso", "tables.rs", "nearest", "s.value != 0 && here", "here"),
     ("ldso", "tables.rs", "find", "s.value == 0 && !tls || !s.visible()", "s.value == 0 && !tls"),
     ("ldso", "tables.rs", "find", "s.shndx == 0 && (defined || tls) ||", ""),
