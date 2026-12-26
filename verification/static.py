@@ -332,11 +332,12 @@ conjured = {
     ("wait", "normal"): 1, ("wait", "gate"): 2, ("sync", "standalone"): 2,
     ("stdio", "stream_lock"): 1, ("thread_sync_extra", "standalone"): 8,
     ("regex", "heap"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
-    ("alloc", "allocator"): 4, ("alloc", "block"): 1, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
-    ("stdio", "buffer"): 2, ("caller", "lib"): 6, ("scan", "text"): 2,
-    ("stdio", "memstream"): 1, ("cat", "standalone"): 2, ("accounts", "records"): 1,
-    ("ldso", "tables"): 3, ("ldso", "records"): 5, ("ldso", "shelf"): 2, ("ldso", "mapping"): 1,
-    ("ldso", "stores"): 2, ("ldso", "audit"): 1,
+    ("alloc", "allocator"): 2, ("alloc", "block"): 4, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
+    ("stdio", "buffer"): 2, ("caller", "lib"): 7,
+    ("stdio", "memstream"): 1, ("cat", "standalone"): 2,
+    ("ldso", "tables"): 3, ("ldso", "records"): 6, ("ldso", "shelf"): 2, ("ldso", "mapping"): 1,
+    ("ldso", "stores"): 2,
+    ("loader", "space"): 2, ("loader", "mapping"): 5, ("loader", "state"): 2,
 }
 trust = {
     # The C caller's promise and its memory, one address, what the kernel does and
@@ -405,22 +406,7 @@ trust = {
     ("strftime", "wide"): {"parse", "widen"},  # wcstoul and mbstowcs
     # Arrays and strings of the C caller, memcpy, an array that is known to have values,
     # a slice as a room, bytes as pointers, and the string at the start of a slice.
-    ("caller", "lib"): {"lend", "over", "pointers", "string", "prefix", "bounds", "first", "ended", "slice", "measured", "limited", "bytes", "filled", "copy", "array"},
-    # errno, the argument list, the objects it names, the stream, and the store of x87.
-    ("scan", "lib"): {"errno", "store_extended", "Args", "next", "again", "promised", "Stream", "read", "back"},
-    # The storage of an item, the array of the C caller, and mbrtowc.
-    ("scan", "text"): {"Block", "enlarge", "give_back", "Array", "array", "claim", "feed", "complete"},
-    ("scan", "real"): {"room", "joined", "long_double", "narrower"},  # storage without a value, and velc-strtod
-    # Directory streams, fnmatch, a copied component, errno, the kind of a file, and the
-    # function of the C caller.
-    ("glob", "system"): {"Dir", "Pattern", "Errno", "open", "read", "close", "new", "matches", "free", "get", "set",
-                         "mode", "there", "Handler", "ask"},
-    ("dirfd", "io"): {"errno", "Errno", "new", "get", "set", "entries"},  # errno and getdents64
-    ("dirfd", "names"): {"Copied", "new", "free"},  # a copy of a record, from malloc to free
-    ("dirfd", "scan"): {"Choice", "takes"},  # the function of the C caller
-    # errno, and 16 bytes at once on AArch64.
-    ("mb", "lib"): {"errno", "set_errno"},
-    ("mb", "wide16_aarch64"): {"odd_marks", "zero_marks", "widen", "widen8", "widen4"},
+    ("caller", "lib"): {"lend", "lend_raw", "show_raw", "over", "pointers", "string", "prefix", "first", "ended", "slice", "measured", "limited", "bytes", "filled", "copy", "array"},
     # Files and mappings of the kernel, errno, and the handle that a C caller has.
     ("cat", "standalone"): {"err", "e", "open_file", "close_file", "status", "fill", "Mapping", "region", "body", "protect",
                             "unmap", "given", "contents"},

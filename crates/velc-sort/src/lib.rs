@@ -1,6 +1,17 @@
+//! `qsort_r`, `qsort` and `bsearch`.
+//!
+//! The proofs speak of the bytes of the caller's array: the rights to them go through
+//! every function, so a swap has to move them and a comparison is one of what is there.
+//! For every comparison function nothing outside the array is used, and the elements
+//! end as a permutation of what they were. If its answers follow an order, the array
+//! ends sorted, or `bsearch` finds an element.
+#[cfg(verus_keep_ghost)]
+use crate::caller::{holds, lendable, place, width};
+use crate::caller::{Cells, lend_raw, show_raw};
 use core::{
     ffi::{c_int, c_void},
-    ptr::null_mut,
+    mem::MaybeUninit,
+    ptr::{copy_nonoverlapping, null_mut},
 };
 use vstd::prelude::*;
 type P = *mut c_void;
@@ -28,7 +39,70 @@ proof fn bsearch_half(old:int,new:int,left:nat)
  assert(pow2(left) as int==2*pow2((left-1) as nat) as int) by(nonlinear_arith)
     requires pow2(left)==pow2((left-1) as nat)*pow2(1),pow2(1)==2;
 }
-struct Search { base:*const u8, key:*const u8, size:usize, n:usize, cmp:*const u8, #[allow(dead_code)] ranks:Ghost<Seq<int>> }
+/// A byte of an element, which may be padding.
+type Raw = MaybeUninit<u8>;
+
+/// How the comparison function of the caller answers during one call of `qsort_r` or
+/// `bsearch`, which is the life of this token.
+#[verifier::external_body]
+tracked struct Answers { }
+
+impl Answers {
+    /// The function, and its last argument for `qsort_r` or its first for `bsearch`.
+    uninterp spec fn of(self, cmp:*const u8, with:*const u8) -> bool;
+    /// C 7.24.5: two elements with the same bytes are the same to it, wherever they are,
+    /// and its answers are those of a total order, in which this is the rank.
+    uninterp spec fn ordered(self) -> bool;
+    uninterp spec fn rank(self, element:Seq<Raw>) -> int;
+    /// The same for the key and an element: this is above zero if the key comes later.
+    uninterp spec fn steady(self) -> bool;
+    uninterp spec fn side(self, element:Seq<Raw>) -> int;
+}
+
+/// Names what the function will do; whether it is `ordered` or `steady` stays open.
+#[verifier::external_body]
+#[inline(always)]
+fn answers(_cmp:*const u8, _with:*const u8) -> (r:Tracked<Answers>)
+    ensures r@.of(_cmp,_with),
+{
+    Tracked::assume_new()
+}
+
+/// These are the rights to `n` bytes, all with a value of their type.
+spec fn filled(cells:Cells<Raw>, data:*mut Raw, n:int) -> bool {
+    holds(cells,data,n) && forall |k:int| #![trigger cells.map[k]] 0<=k<n ==> cells.map[k].is_init()
+}
+
+/// `size` bytes from byte `at` on.
+spec fn content(cells:Cells<Raw>, at:int, size:int) -> Seq<Raw> {
+    Seq::new(size as nat, |k:int| cells.map[at+k].value())
+}
+
+proof fn one_byte()
+    ensures width::<Raw>()==1,
+{
+    broadcast use {vstd::layout::layout_of_maybe_uninit, vstd::layout::layout_of_primitives};
+}
+
+struct Search<'a> {
+    base:*mut Raw, key:*const u8, size:usize, n:usize, cmp:*const u8,
+    #[allow(dead_code)] cells:Tracked<&'a Cells<Raw>>,
+    #[allow(dead_code)] answers:Tracked<Answers>,
+}
+
+impl Search<'_> {
+    spec fn valid(self) -> bool {
+        &&& self.n*self.size<=isize::MAX
+        &&& filled(*self.cells@,self.base,self.n*self.size)
+        &&& self.answers@.of(self.cmp,self.key)
+    }
+    /// On which side of the key each element is.
+    spec fn sides(self) -> Seq<int> {
+        Seq::new(self.n as nat, |i:int| self.answers@.side(content(*self.cells@,i*self.size,self.size as int)))
+    }
+    /// The caller's part of the contract of `bsearch`.
+    spec fn sorted(self) -> bool { self.answers@.steady() && divided(self.sides()) }
+}
 
 spec fn divided(r:Seq<int>) -> bool {
     forall |i:int,j:int| 0 <= i < j < r.len() ==>
@@ -37,41 +111,37 @@ spec fn divided(r:Seq<int>) -> bool {
 
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn raw_search_compare(s:&Search, element:*mut u8, Ghost(i):Ghost<usize>) -> (v:i32)
-    requires i<s.n, s.n*s.size<=isize::MAX, s.ranks@.len()==s.n,
-        element@.provenance==s.base@.provenance,
-        element as usize==(s.base as usize).wrapping_add((i*s.size) as usize),
-    ensures (v<0 <==> s.ranks@[i as int]<0),
-            (v==0 <==> s.ranks@[i as int]==0),
-            (v>0 <==> s.ranks@[i as int]>0),
+unsafe fn raw_search_compare(s:&Search, element:*mut Raw, Ghost(i):Ghost<int>) -> (v:i32)
+    requires s.valid(), 0<=i<s.n, element==place(s.base,i*s.size),
+    ensures s.answers@.steady() ==> (v<0 <==> s.sides()[i]<0) && (v>0 <==> s.sides()[i]>0),
 {
-    // Rank association and C callback behavior remain the FFI hypothesis.
+    // The callback may read the element. That it does not write it and answers as
+    // `Answers` says is the promise of the caller.
     let f:Compare=unsafe {core::mem::transmute(s.cmp)};
     unsafe { f(s.key.cast(),element.cast()) }
 }
 
 #[inline]
 unsafe fn search_compare(s:&Search, i:usize) -> (v:i32)
-    requires i<s.n, s.n*s.size<=isize::MAX, s.ranks@.len()==s.n,
-    ensures (v<0 <==> s.ranks@[i as int]<0),
-            (v==0 <==> s.ranks@[i as int]==0),
-            (v>0 <==> s.ranks@[i as int]>0),
+    requires i<s.n, s.valid(),
+    ensures s.answers@.steady() ==> (v<0 <==> s.sides()[i as int]<0) && (v>0 <==> s.sides()[i as int]>0),
 {
-    let element=record_at(s.base as *mut u8,i,s.n,s.size);
-    unsafe {raw_search_compare(s,element,Ghost(i))}
+    proof { one_byte(); }
+    let element=record_at(s.base,i,s.n,s.size);
+    unsafe {raw_search_compare(s,element,Ghost(i as int))}
 }
 
 #[inline]
 unsafe fn find(s:&Search) -> (r:Option<usize>)
-    requires s.ranks@.len() == s.n, divided(s.ranks@),
-             s.n * s.size <= isize::MAX,
+    requires s.valid(),
     ensures match r {
-        Some(i) => i < s.n && s.ranks@[i as int] == 0,
-        None => forall |i:int| 0 <= i < s.n ==> #[trigger] s.ranks@[i] != 0,
+        Some(i) => i < s.n && (s.answers@.steady() ==> s.sides()[i as int] == 0),
+        None => s.sorted() ==> forall |i:int| 0 <= i < s.n ==> #[trigger] s.sides()[i] != 0,
     }
 {
     let mut lo:usize=0;
     let mut hi=s.n;
+    let ghost sides=s.sides();
     let ghost mut remaining=usize::BITS as nat;
     proof {
         vstd::bits::lemma_unsigned_int_max_is_pow2_minus_1();
@@ -79,10 +149,9 @@ unsafe fn find(s:&Search) -> (r:Option<usize>)
     }
     while lo<hi
         invariant 0<=remaining<=usize::BITS, hi-lo<pow2(remaining) as int,
-          lo<=hi<=s.n, s.ranks@.len() == s.n, divided(s.ranks@),
-          s.n*s.size <= isize::MAX,
-          forall |i:int| 0 <= i < lo ==> #[trigger] s.ranks@[i] > 0,
-          forall |i:int| hi <= i < s.n ==> #[trigger] s.ranks@[i] < 0,
+          lo<=hi<=s.n, s.valid(), sides==s.sides(),
+          s.sorted() ==> forall |i:int| 0 <= i < lo ==> #[trigger] sides[i] > 0,
+          s.sorted() ==> forall |i:int| hi <= i < s.n ==> #[trigger] sides[i] < 0,
         decreases hi-lo,
     {
         let ghost width=(hi-lo) as int;
@@ -94,14 +163,18 @@ unsafe fn find(s:&Search) -> (r:Option<usize>)
         assert(lo<=m<hi);
         let c=unsafe {search_compare(s,m)};
         if c < 0 {
-            assert forall |i:int| m <= i < s.n implies #[trigger] s.ranks@[i] < 0 by {
-                if i > m { assert(s.ranks@[m as int] >= s.ranks@[i]); }
-            }
+            proof { if s.sorted() {
+                assert forall |i:int| m <= i < s.n implies #[trigger] sides[i] < 0 by {
+                    if i > m { assert(sides[m as int] >= sides[i]); }
+                }
+            } }
             hi=m;
         } else if c > 0 {
-            assert forall |i:int| 0 <= i <= m implies #[trigger] s.ranks@[i] > 0 by {
-                if i < m { assert(s.ranks@[i] >= s.ranks@[m as int]); }
-            }
+            proof { if s.sorted() {
+                assert forall |i:int| 0 <= i <= m implies #[trigger] sides[i] > 0 by {
+                    if i < m { assert(sides[i] >= sides[m as int]); }
+                }
+            } }
             lo=m+1;
         } else { return Some(m); }
         proof {
@@ -124,38 +197,26 @@ fn window(i:usize,_n:usize,w:usize) -> (r:usize)
 }
 
 #[inline(always)]
-fn record_at(base:*mut u8,i:usize,n:usize,w:usize) -> (p:*mut u8)
-    requires i<n, n*w<=isize::MAX,
-    ensures p@.provenance==base@.provenance,
-        p as usize==(base as usize).wrapping_add((i*w) as usize),
-        base as usize as int+n*w<=usize::MAX ==>
-            p as usize as int==(base as usize as int)+i*w &&
-            (p as usize as int)+w<=(base as usize as int)+n*w,
+fn record_at(base:*mut Raw,i:usize,n:usize,w:usize) -> (p:*mut Raw)
+    requires i<n, n*w<=isize::MAX, base@.addr+n*w<=usize::MAX,
+    ensures p==place(base,i*w), p@.addr==base@.addr+i*w, p@.addr+w<=base@.addr+n*w,
 {
     let offset=window(i,n,w);
-    let ptr=base.with_addr((base as usize).wrapping_add(offset));
-    proof {
-        if base as usize as int+n*w<=usize::MAX {
-            assert((base as usize as int)+offset<=usize::MAX);
-        }
-    }
-    ptr
+    proof { one_byte(); }
+    base.with_addr((base as usize).wrapping_add(offset))
 }
 
 #[inline(always)]
-unsafe fn search_pointer(s:&Search)->(r:*mut u8)
-    requires s.n*s.size<=isize::MAX, s.ranks@.len()==s.n, divided(s.ranks@),
+unsafe fn search_pointer(s:&Search)->(r:*mut Raw)
+    requires s.valid(),
     ensures
-        !(exists |i:int| 0<=i<s.n && #[trigger] s.ranks@[i]==0) ==> r as usize==0,
-        r as usize!=0 ==> r@.provenance==s.base@.provenance &&
-            exists |i:int| 0<=i<s.n && #[trigger] s.ranks@[i]==0 &&
-            r as usize==(s.base as usize).wrapping_add((i*s.size) as usize),
-        r as usize!=0 && s.base as usize as int+s.n*s.size<=usize::MAX ==>
-            s.base as usize as int<=r as usize as int &&
-            (r as usize as int)+s.size<=(s.base as usize as int)+s.n*s.size,
+        r@.addr!=0 ==> exists |i:int| 0<=i<s.n && #[trigger] place(s.base,i*s.size)==r &&
+            (s.answers@.steady() ==> s.sides()[i]==0),
+        s.sorted() && s.base@.addr!=0 && (exists |i:int| 0<=i<s.n && #[trigger] s.sides()[i]==0) ==> r@.addr!=0,
 {
+    proof { one_byte(); }
     match unsafe { find(s) } {
-        Some(i)=>record_at(s.base as *mut u8,i,s.n,s.size),
+        Some(i)=>record_at(s.base,i,s.n,s.size),
         None=>null_mut(),
     }
 }
@@ -181,10 +242,46 @@ fn bounds(n:usize,w:usize) -> (r:bool)
     }
 }
 
-struct Sort { base:*mut u8, n:usize, size:usize, cmp:*const u8, ctx:*mut u8 }
+struct Sort {
+    base:*mut Raw, n:usize, size:usize, cmp:*const u8, ctx:*mut u8,
+    #[allow(dead_code)] answers:Tracked<Answers>,
+    /// The elements at the start.
+    #[allow(dead_code)] was:Ghost<Seq<Seq<Raw>>>,
+}
 
-#[allow(dead_code)]
-struct Model { v:Seq<int>, p:Seq<int> }
+/// Without the verifier the ghost state has no fields.
+#[cfg(not(verus_keep_ghost))]
+struct Model;
+/// The array during the sort: the rights to the bytes of each element, where the
+/// element was at the start, and its rank.
+#[cfg(verus_keep_ghost)]
+tracked struct Model { ghost v:Seq<int>, ghost p:Seq<int>, tracked rows:Map<int,Cells<Raw>> }
+
+impl Sort {
+    spec fn valid(self) -> bool {
+        &&& self.n*self.size<=isize::MAX
+        &&& self.base@.addr+self.n*self.size<=usize::MAX
+        &&& self.answers@.of(self.cmp,self.ctx as *const u8)
+    }
+    /// All elements are equal for a function that follows no order.
+    spec fn level(self, element:Seq<Raw>) -> int {
+        if self.answers@.ordered() { self.answers@.rank(element) } else { 0 }
+    }
+    /// The rights to element `i`, which holds what element `from` was at the start.
+    spec fn row(self, rows:Map<int,Cells<Raw>>, i:int, from:int) -> bool {
+        &&& rows.dom().contains(i)
+        &&& filled(rows[i],place(self.base,i*self.size),self.size as int)
+        &&& content(rows[i],0,self.size as int)==self.was@[from]
+    }
+}
+
+/// The model is what the array contains.
+#[verifier::opaque]
+spec fn tied(s:Sort,m:Model) -> bool {
+    &&& m.v.len()==s.n && m.p.len()==s.n
+    &&& forall |i:int| 0<=i<s.n ==> #[trigger] s.row(m.rows,i,m.p[i])
+    &&& forall |i:int| 0<=i<s.n ==> #[trigger] m.v[i]==s.level(s.was@[m.p[i]])
+}
 
 spec fn exchanged(s:Seq<int>,i:int,j:int) -> Seq<int> {
     s.update(i,s[j]).update(j,s[i])
@@ -197,22 +294,22 @@ spec fn present(p:Seq<int>, x:int,lo:int,hi:int)->bool {
 spec fn perm(s:Model,start:Seq<int>) -> bool {
     &&& s.v.len()==start.len()
     &&& s.p.len()==start.len()
-    &&& permutation_rel(s,start)
+    &&& permutation_rel(s.v,s.p,start)
 }
 
 #[verifier::opaque]
-spec fn permutation_rel(s:Model,start:Seq<int>)->bool {
-    &&& forall |i:int| 0<=i<s.p.len() ==> 0<=#[trigger] s.p[i]<start.len()
-    &&& forall |i:int| 0<=i<s.v.len() ==> #[trigger] s.v[i]==start[s.p[i]]
-    &&& forall |j:int| 0<=j<start.len() ==> #[trigger] present(s.p,j,0,s.p.len() as int)
-    &&& forall |i:int,j:int| 0<=i<j<s.p.len() ==> #[trigger] s.p[i]!=#[trigger] s.p[j]
+spec fn permutation_rel(v:Seq<int>,p:Seq<int>,start:Seq<int>)->bool {
+    &&& forall |i:int| 0<=i<p.len() ==> 0<=#[trigger] p[i]<start.len()
+    &&& forall |i:int| 0<=i<v.len() ==> #[trigger] v[i]==start[p[i]]
+    &&& forall |j:int| 0<=j<start.len() ==> #[trigger] present(p,j,0,p.len() as int)
+    &&& forall |i:int,j:int| 0<=i<j<p.len() ==> #[trigger] p[i]!=#[trigger] p[j]
 }
 
 spec fn other(k:int,i:int,j:int)->int { if k==i {j} else if k==j {i} else {k} }
 
 proof fn perm_exchange(m:Model,start:Seq<int>,i:int,j:int)
     requires perm(m,start),0<=i<m.v.len(),0<=j<m.v.len(),
-    ensures perm(Model{v:exchanged(m.v,i,j),p:exchanged(m.p,i,j)},start),
+    ensures permutation_rel(exchanged(m.v,i,j),exchanged(m.p,i,j),start),
 {
     reveal(permutation_rel);
     let v=exchanged(m.v,i,j);
@@ -244,128 +341,172 @@ proof fn perm_exchange(m:Model,start:Seq<int>,i:int,j:int)
 
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn raw_compare(s:&Sort,ap:*mut u8,bp:*mut u8,Ghost(a):Ghost<usize>,Ghost(b):Ghost<usize>,_m:Ghost<Model>)->(r:i32)
-    requires a<s.n,b<s.n,s.n*s.size<=isize::MAX,_m@.v.len()==s.n,
-        ap@.provenance==s.base@.provenance && bp@.provenance==s.base@.provenance,
-        ap as usize==(s.base as usize).wrapping_add((a*s.size) as usize),
-        bp as usize==(s.base as usize).wrapping_add((b*s.size) as usize),
-    ensures (r<0 <==> _m@.v[a as int]<_m@.v[b as int]),
-            (r==0 <==> _m@.v[a as int]==_m@.v[b as int]),
-            (r>0 <==> _m@.v[a as int]>_m@.v[b as int]),
+unsafe fn raw_compare(s:&Sort,ap:*mut Raw,bp:*mut Raw,Ghost(a):Ghost<int>,Ghost(b):Ghost<int>,Tracked(m):Tracked<&Model>)->(r:i32)
+    requires s.valid(),tied(*s,*m),0<=a<s.n,0<=b<s.n,
+        ap==place(s.base,a*s.size),bp==place(s.base,b*s.size),
+    ensures ({
+        let x=s.answers@.rank(content(m.rows[a],0,s.size as int));
+        let y=s.answers@.rank(content(m.rows[b],0,s.size as int));
+        s.answers@.ordered() ==> (r<0 <==> x<y) && (r>0 <==> x>y)
+    }),
 {
-    // The raw callback is trusted only after its argument addresses are tied
-    // to the modeled indices. It must not modify the physical array.
+    // The callback may read the two elements. That it writes none and answers as
+    // `Answers` says is the promise of the caller.
     let f:CompareR=unsafe {core::mem::transmute(s.cmp)};
     unsafe {f(ap.cast(),bp.cast(),s.ctx.cast())}
 }
 
+/// The answers are not strict here, so that they hold for a function without an order.
 #[inline]
-unsafe fn compare(s:&Sort,a:usize,b:usize,_m:Ghost<Model>)->(r:i32)
-    requires a<s.n,b<s.n,s.n*s.size<=isize::MAX,_m@.v.len()==s.n,
-    ensures (r<0 <==> _m@.v[a as int]<_m@.v[b as int]),
-            (r==0 <==> _m@.v[a as int]==_m@.v[b as int]),
-            (r>0 <==> _m@.v[a as int]>_m@.v[b as int]),
+unsafe fn compare(s:&Sort,a:usize,b:usize,Tracked(m):Tracked<&Model>)->(r:i32)
+    requires a<s.n,b<s.n,s.valid(),tied(*s,*m),
+    ensures r<=0 ==> m.v[a as int]<=m.v[b as int],
+            r>=0 ==> m.v[a as int]>=m.v[b as int],
 {
     let ap=record_at(s.base,a,s.n,s.size);
     let bp=record_at(s.base,b,s.n,s.size);
-    unsafe {raw_compare(s,ap,bp,Ghost(a),Ghost(b),_m)}
+    proof {
+        reveal(tied);
+        assert(s.row(m.rows,a as int,m.p[a as int]) && s.row(m.rows,b as int,m.p[b as int]));
+    }
+    unsafe {raw_compare(s,ap,bp,Ghost(a as int),Ghost(b as int),Tracked(m))}
 }
 
 // Increment the trace on the same executed path that invokes
 // the callback; there is no separately simulated comparator loop.
 #[inline(always)]
-unsafe fn traced_compare(s:&Sort,a:usize,b:usize,m:Ghost<Model>,_count:Ghost<int>) -> (r:(i32,Ghost<int>))
-    requires a<s.n,b<s.n,s.n*s.size<=isize::MAX,m@.v.len()==s.n,
-    ensures (r.0<0 <==> m@.v[a as int]<m@.v[b as int]),
-            (r.0==0 <==> m@.v[a as int]==m@.v[b as int]),
-            (r.0>0 <==> m@.v[a as int]>m@.v[b as int]),
+unsafe fn traced_compare(s:&Sort,a:usize,b:usize,Tracked(m):Tracked<&Model>,_count:Ghost<int>) -> (r:(i32,Ghost<int>))
+    requires a<s.n,b<s.n,s.valid(),tied(*s,*m),
+    ensures r.0<=0 ==> m.v[a as int]<=m.v[b as int],
+            r.0>=0 ==> m.v[a as int]>=m.v[b as int],
             r.1@==_count@+1,
 {
-    (unsafe {compare(s,a,b,m)}, Ghost(_count@+1))
+    (unsafe {compare(s,a,b,Tracked(m))}, Ghost(_count@+1))
 }
 
-struct Windows { a:*mut u8,b:*mut u8,width:usize }
+struct Windows { a:*mut Raw,b:*mut Raw,width:usize }
 
 #[inline]
 fn windows(s:&Sort,a:usize,b:usize)->(r:Windows)
-    requires a<s.n,b<s.n,a!=b,s.n*s.size<=isize::MAX,
-    ensures r.width==s.size,
-        r.a@.provenance==s.base@.provenance && r.b@.provenance==s.base@.provenance,
-        r.a as usize==(s.base as usize).wrapping_add((a*s.size) as usize),
-        r.b as usize==(s.base as usize).wrapping_add((b*s.size) as usize),
-        s.base as usize as int+s.n*s.size<=usize::MAX ==>
-            ((r.a as usize as int)+s.size<=r.b as usize as int ||
-             (r.b as usize as int)+s.size<=r.a as usize as int),
+    requires a<s.n,b<s.n,s.valid(),
+    ensures r.width==s.size, r.a==place(s.base,a*s.size), r.b==place(s.base,b*s.size),
 {
     let x=record_at(s.base,a,s.n,s.size);
     let y=record_at(s.base,b,s.n,s.size);
-    proof {
-        if s.base as usize as int+s.n*s.size<=usize::MAX {
-            if a<b {
-                assert((a+1)*s.size<=b*s.size) by(nonlinear_arith) requires a<b;
-                assert((a+1)*s.size==a*s.size+s.size) by(nonlinear_arith);
-            } else {
-                assert((b+1)*s.size<=a*s.size) by(nonlinear_arith) requires b<a;
-                assert((b+1)*s.size==b*s.size+s.size) by(nonlinear_arith);
-            }
-        }
-    }
     Windows { a:x, b:y, width:s.size }
 }
 
+/// Bytes `lo` to `hi` of `now` come from `other`, the others from `old`.
+spec fn taken(now:Cells<Raw>,old:Cells<Raw>,other:Cells<Raw>,lo:int,hi:int,n:int)->bool {
+    forall |k:int| 0<=k<n ==> (#[trigger] now.map[k]).value()
+        ==(if lo<=k<hi {other.map[k].value()} else {old.map[k].value()})
+}
+
+/// Exchanges `N` bytes from byte `i` on. The rights to both elements at once are the
+/// proof that they do not overlap.
+///
+/// The body is trusted because vstd cannot read cells of one byte as a word without
+/// losing their values. The same exchange byte by byte can be proved, but the compiler
+/// makes longer code of it.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn swap_word(w:&Windows,i:usize,n:usize)
-    requires i+n<=w.width, n==1 || n==2 || n==4 || n==8 || n==32,
+fn swap_bytes<const N:usize>(w:&Windows,i:usize,Tracked(x):Tracked<&mut Cells<Raw>>,Tracked(y):Tracked<&mut Cells<Raw>>)
+    requires i+N<=w.width, filled(*old(x),w.a,w.width as int), filled(*old(y),w.b,w.width as int),
+    ensures filled(*final(x),w.a,w.width as int), filled(*final(y),w.b,w.width as int),
+        taken(*final(x),*old(x),*old(y),i as int,i+N,w.width as int),
+        taken(*final(y),*old(y),*old(x),i as int,i+N,w.width as int),
 {
-    let a=unsafe{w.a.add(i)};
-    let b=unsafe{w.b.add(i)};
-    // MaybeUninit conserves raw initialization and padding state.
-    match n {
-        32=>unsafe{swap_value::<32>(a,b)},
-        8=>unsafe{swap_value::<8>(a,b)},
-        4=>unsafe{swap_value::<4>(a,b)},
-        2=>unsafe{swap_value::<2>(a,b)},
-        _=>unsafe{swap_value::<1>(a,b)},
+    let mut temp=MaybeUninit::<[Raw;N]>::uninit();
+    let t=temp.as_mut_ptr().cast::<Raw>();
+    // SAFETY: the precondition. MaybeUninit conserves initialization and padding.
+    unsafe {
+        let a=w.a.add(i);
+        let b=w.b.add(i);
+        copy_nonoverlapping(a,t,N);
+        copy_nonoverlapping(b,a,N);
+        copy_nonoverlapping(t,b,N);
     }
 }
 
+impl Sort {
+    /// The rights to all bytes of element `i`.
+    spec fn holds(self,rows:Map<int,Cells<Raw>>,i:int)->bool {
+        rows.dom().contains(i) && filled(rows[i],place(self.base,i*self.size),self.size as int)
+    }
+    spec fn element(self,rows:Map<int,Cells<Raw>>,i:int)->Seq<Raw> { content(rows[i],0,self.size as int) }
+}
+
+/// The two elements change places.
 #[inline]
-unsafe fn exchange_bytes(s:&Sort,a:usize,b:usize)
-    requires a<s.n,b<s.n,s.n*s.size<=isize::MAX,
+fn exchange_bytes(s:&Sort,a:usize,b:usize,Tracked(rows):Tracked<&mut Map<int,Cells<Raw>>>)
+    requires a<s.n,b<s.n,s.valid(), s.holds(*old(rows),a as int), s.holds(*old(rows),b as int),
+    ensures s.holds(*final(rows),a as int), s.holds(*final(rows),b as int),
+        s.element(*final(rows),a as int)==s.element(*old(rows),b as int),
+        s.element(*final(rows),b as int)==s.element(*old(rows),a as int),
+        forall |i:int| i!=a && i!=b ==> #[trigger] final(rows).dom().contains(i)==old(rows).dom().contains(i)
+            && final(rows)[i]==old(rows)[i],
 {
     if a==b {return}
     let w=windows(s,a,b);
+    let tracked mut x=rows.tracked_remove(a as int);
+    let tracked mut y=rows.tracked_remove(b as int);
+    let ghost n=w.width as int;
+    let ghost (u,v)=(x,y);
     let mut i=0usize;
     while w.width-i>=32
-        invariant i<=w.width, w.width==s.size,
+        invariant i<=w.width, n==w.width, filled(x,w.a,n), filled(y,w.b,n),
+            taken(x,u,v,0,i as int,n), taken(y,v,u,0,i as int,n),
         decreases w.width-i,
     {
-        unsafe {swap_word(&w,i,32)};
+        swap_bytes::<32>(&w,i,Tracked(&mut x),Tracked(&mut y));
         i+=32;
     }
     while w.width-i>=8
-        invariant i<=w.width, w.width==s.size,
+        invariant i<=w.width, n==w.width, filled(x,w.a,n), filled(y,w.b,n),
+            taken(x,u,v,0,i as int,n), taken(y,v,u,0,i as int,n),
         decreases w.width-i,
     {
-        unsafe {swap_word(&w,i,8)};
+        swap_bytes::<8>(&w,i,Tracked(&mut x),Tracked(&mut y));
         i+=8;
     }
-    if w.width-i>=4 {unsafe {swap_word(&w,i,4)};i+=4;}
-    if w.width-i>=2 {unsafe {swap_word(&w,i,2)};i+=2;}
+    if w.width-i>=4 {swap_bytes::<4>(&w,i,Tracked(&mut x),Tracked(&mut y));i+=4;}
+    if w.width-i>=2 {swap_bytes::<2>(&w,i,Tracked(&mut x),Tracked(&mut y));i+=2;}
     let ghost start=i;
-    if w.width-i==1 {unsafe {swap_word(&w,i,1)}; assert(start+1==w.width); }
-    assert(i==w.width || i+1==w.width);
+    if w.width-i==1 {swap_bytes::<1>(&w,i,Tracked(&mut x),Tracked(&mut y)); assert(start+1==n); }
+    proof {
+        assert(taken(x,u,v,0,n,n) && taken(y,v,u,0,n,n));
+        assert(content(x,0,n)=~=content(v,0,n) && content(y,0,n)=~=content(u,0,n));
+        rows.tracked_insert(a as int,x);
+        rows.tracked_insert(b as int,y);
+    }
 }
 
 #[inline]
-unsafe fn exchange(s:&Sort,a:usize,b:usize,_m:Ghost<Model>)->(r:Ghost<Model>)
-    requires a<s.n,b<s.n,s.n*s.size<=isize::MAX,_m@.v.len()==s.n,_m@.p.len()==s.n,
-    ensures r@.v==exchanged(_m@.v,a as int,b as int),
-            r@.p==exchanged(_m@.p,a as int,b as int),
+unsafe fn exchange(s:&Sort,a:usize,b:usize,input:Tracked<Model>)->(r:Tracked<Model>)
+    requires a<s.n,b<s.n,s.valid(),tied(*s,input@),
+    ensures tied(*s,r@), r@.v==exchanged(input@.v,a as int,b as int),
+            r@.p==exchanged(input@.p,a as int,b as int),
 {
-    unsafe {exchange_bytes(s,a,b)};
-    Ghost(Model{v:exchanged(_m@.v,a as int,b as int),p:exchanged(_m@.p,a as int,b as int)})
+    let Tracked(m)=input;
+    let ghost before=m;
+    let tracked Model { v:_, p:_, mut rows }=m;
+    proof {
+        reveal(tied);
+        assert(s.row(before.rows,a as int,before.p[a as int]) && s.row(before.rows,b as int,before.p[b as int]));
+    }
+    exchange_bytes(s,a,b,Tracked(&mut rows));
+    let tracked m;
+    proof {
+        m=Model { v:exchanged(before.v,a as int,b as int), p:exchanged(before.p,a as int,b as int), rows };
+        assert forall |i:int| 0<=i<s.n implies #[trigger] s.row(m.rows,i,m.p[i]) by {
+            assert(s.row(before.rows,i,before.p[i]));
+            assert(m.rows.dom().contains(i));
+        }
+        assert forall |i:int| 0<=i<s.n implies #[trigger] m.v[i]==s.level(s.was@[m.p[i]]) by {
+            assert(before.v[other(i,a as int,b as int)]==m.v[i]);
+        }
+    }
+    Tracked(m)
 }
 
 spec fn parent(i:int)->int { (i-1)/2 }
@@ -456,12 +597,12 @@ proof fn child_reaches(first:int,node:int,child:int,d:nat)
 
 #[verifier::rlimit(30)]
 #[inline]
-unsafe fn sift(s:&Sort,first:usize,end:usize,input:Ghost<Model>,_initial:Ghost<Seq<int>>)->(r:(Ghost<Model>,Ghost<HeapCalls>))
-    requires first<end<=s.n,s.n*s.size<=isize::MAX,
-       _initial@.len()==s.n, perm(input@,_initial@), good(input@.v,first as int,end as int,first as int),
+unsafe fn sift(s:&Sort,first:usize,end:usize,input:Tracked<Model>,_initial:Ghost<Seq<int>>)->(r:(Tracked<Model>,Ghost<HeapCalls>))
+    requires first<end<=s.n,s.valid(),
+       _initial@.len()==s.n, tied(*s,input@),perm(input@,_initial@), good(input@.v,first as int,end as int,first as int),
     ensures 0<=r.1@.calls<=2*(r.1@.depth as int),
         (first+1)*pow2(r.1@.depth)<=end,
-        perm(r.0@,_initial@),good(r.0@.v,first as int,end as int,-1),
+        tied(*s,r.0@),perm(r.0@,_initial@),good(r.0@.v,first as int,end as int,-1),
         frame(r.0@.v,input@.v,first as int,end as int),
         forall |i:int| first<=i<end ==> present(input@.v,#[trigger] r.0@.v[i],first as int,end as int),
 {
@@ -476,8 +617,8 @@ unsafe fn sift(s:&Sort,first:usize,end:usize,input:Ghost<Model>,_initial:Ghost<S
         assert(present(orig,orig[i],floor as int,end as int));
     }
     loop
-        invariant floor==first,orig==input@.v,floor<=root<end<=s.n,s.n*s.size<=isize::MAX,
-            _initial@.len()==s.n,perm(m@,_initial@),
+        invariant floor==first,orig==input@.v,floor<=root<end<=s.n,s.valid(),
+            _initial@.len()==s.n,tied(*s,m@),perm(m@,_initial@),
             good(m@.v,floor as int,end as int,root as int),
             0<=calls<=2*(depth as int), (first+1)*pow2(depth)<=root+1,
             bridge(m@.v,floor as int,end as int,root as int),
@@ -498,7 +639,7 @@ unsafe fn sift(s:&Sort,first:usize,end:usize,input:Ghost<Model>,_initial:Ghost<S
         };
         let mut largest=l;
         if l+1<end {
-            let (cmp,_charge)=unsafe {traced_compare(s,l,l+1,m,Ghost(calls))};
+            let (cmp,_charge)=unsafe {traced_compare(s,l,l+1,Tracked(m.borrow()),Ghost(calls))};
             proof { calls=_charge@; }
             if cmp<0 { largest=l+1; }
         }
@@ -510,7 +651,7 @@ unsafe fn sift(s:&Sort,first:usize,end:usize,input:Ghost<Model>,_initial:Ghost<S
             child_reaches(first as int,root as int,largest as int,depth);
             depth=depth+1;
         }
-        let (cmp,_charge)=unsafe {traced_compare(s,root,largest,m,Ghost(calls))};
+        let (cmp,_charge)=unsafe {traced_compare(s,root,largest,Tracked(m.borrow()),Ghost(calls))};
         proof { calls=_charge@; assert(calls<=2*(depth as int)); }
         if cmp>=0 {
             assert forall |i:int| 1<=i<end && floor<=parent(i) implies m@.v[parent(i)]>=#[trigger] m@.v[i] by {
@@ -531,7 +672,7 @@ unsafe fn sift(s:&Sort,first:usize,end:usize,input:Ghost<Model>,_initial:Ghost<S
             assert forall |i:int| 1<=i<end && floor<=parent(i) && parent(i)!=largest implies m@.v[parent(i)]>=#[trigger] m@.v[i] by {
                 let p=parent(i);
                 if p==root {
-                    if i==largest { assert(before.v[root as int]<before.v[largest as int]); }
+                    if i==largest { assert(before.v[root as int]<=before.v[largest as int]); }
                 } else if i==root {
                     assert(before.v[p]>=before.v[largest as int]);
                 } else {
@@ -567,8 +708,8 @@ spec fn descending(v:Seq<int>,lo:int,hi:int)->bool {
 }
 
 #[inline]
-unsafe fn monotone(s:&Sort,m:Ghost<Model>)->(r:(u8,usize,Ghost<int>))
-    requires 2<=s.n,s.n*s.size<=isize::MAX,m@.v.len()==s.n,
+unsafe fn monotone(s:&Sort,m:Tracked<&Model>)->(r:(u8,usize,Ghost<int>))
+    requires 2<=s.n,s.valid(),tied(*s,*m@),m@.v.len()==s.n,
     ensures 2<=r.1<=s.n,r.0<=3, 0<=r.2@<=s.n-1,
         (r.0==0 || r.0==1) ==> ordered(m@.v,0,r.1 as int),
         (r.0==2 || r.0==3) ==> descending(m@.v,0,r.1 as int),
@@ -579,7 +720,7 @@ unsafe fn monotone(s:&Sort,m:Ghost<Model>)->(r:(u8,usize,Ghost<int>))
     let ghost mut count=_charged@;
     let mut end=2usize;
     while end<s.n
-        invariant 2<=end<=s.n, count==end-1,s.n*s.size<=isize::MAX,m@.v.len()==s.n,
+        invariant 2<=end<=s.n, count==end-1,s.valid(),tied(*s,*m@),m@.v.len()==s.n,
             reversed ==> descending(m@.v,0,end as int),
             !reversed ==> ordered(m@.v,0,end as int),
         decreases s.n-end,
@@ -604,16 +745,16 @@ unsafe fn monotone(s:&Sort,m:Ghost<Model>)->(r:(u8,usize,Ghost<int>))
 }
 
 #[inline]
-unsafe fn reverse(s:&Sort,input:Ghost<Model>,_initial:Ghost<Seq<int>>)->(r:Ghost<Model>)
-    requires s.n*s.size<=isize::MAX,_initial@.len()==s.n,
-        perm(input@,_initial@),descending(input@.v,0,s.n as int),
-    ensures perm(r@,_initial@),ordered(r@.v,0,s.n as int),
+unsafe fn reverse(s:&Sort,input:Tracked<Model>,_initial:Ghost<Seq<int>>)->(r:Tracked<Model>)
+    requires s.valid(),_initial@.len()==s.n,
+        tied(*s,input@),perm(input@,_initial@),descending(input@.v,0,s.n as int),
+    ensures tied(*s,r@),perm(r@,_initial@),ordered(r@.v,0,s.n as int),
 {
     let mut k=0usize;
     let mut m=input;
     while k<s.n/2
-        invariant k<=s.n/2,s.n*s.size<=isize::MAX,_initial@.len()==s.n,
-           perm(m@,_initial@),descending(input@.v,0,s.n as int),
+        invariant k<=s.n/2,s.valid(),_initial@.len()==s.n,
+           tied(*s,m@),perm(m@,_initial@),descending(input@.v,0,s.n as int),
            forall |i:int| 0<=i<s.n ==> #[trigger]m@.v[i] ==
                input@.v[if i<k || s.n-k<=i {s.n-1-i}else{i}],
         decreases s.n/2-k,
@@ -652,10 +793,10 @@ proof fn maximum(v:Seq<int>,end:int,i:int)
     }
 }
 #[inline]
-unsafe fn limited_insert(s:&Sort,i:usize,budget:usize,input:Ghost<Model>,_initial:Ghost<Seq<int>>)->(r:(Ghost<Model>,usize,bool,Ghost<int>))
-    requires i<s.n, s.n*s.size<=isize::MAX,_initial@.len()==s.n,
-        perm(input@,_initial@),ordered(input@.v,0,i as int),
-    ensures perm(r.0@,_initial@),r.1<=budget, 0<=r.3@<=i, r.3@<=budget-r.1+1,
+unsafe fn limited_insert(s:&Sort,i:usize,budget:usize,input:Tracked<Model>,_initial:Ghost<Seq<int>>)->(r:(Tracked<Model>,usize,bool,Ghost<int>))
+    requires i<s.n, s.valid(),_initial@.len()==s.n,
+        tied(*s,input@),perm(input@,_initial@),ordered(input@.v,0,i as int),
+    ensures tied(*s,r.0@),perm(r.0@,_initial@),r.1<=budget, 0<=r.3@<=i, r.3@<=budget-r.1+1,
         !r.2 ==> r.1==0 && budget < i,
         r.2 ==> ordered(r.0@.v,0,i+1),
 {
@@ -664,12 +805,12 @@ unsafe fn limited_insert(s:&Sort,i:usize,budget:usize,input:Ghost<Model>,_initia
     let ghost mut count=0int;
             let mut j=i;
             while j>0
-                invariant left<=budget, budget-left==i-j, count==i-j, j<=i<s.n,s.n*s.size<=isize::MAX,
-                  _initial@.len()==s.n,perm(m@,_initial@),
+                invariant left<=budget, budget-left==i-j, count==i-j, j<=i<s.n,s.valid(),
+                  _initial@.len()==s.n,tied(*s,m@),perm(m@,_initial@),
                   except(m@.v,i+1,j as int),upper(m@.v,j as int,i+1),
                 decreases j,
             {
-                let (c,_charged)=unsafe {traced_compare(s,j-1,j,m,Ghost(count))};
+                let (c,_charged)=unsafe {traced_compare(s,j-1,j,Tracked(m.borrow()),Ghost(count))};
                 proof { count=_charged@; assert(count<=i); }
                 if c<=0 {
                     assert forall |a:int,b:int| 0<=a<b<i+1 implies #[trigger]m@.v[a]<=#[trigger]m@.v[b] by {
@@ -690,7 +831,7 @@ unsafe fn limited_insert(s:&Sort,i:usize,budget:usize,input:Ghost<Model>,_initia
                         else { assert(old.v[a]<=old.v[b]); }
                     }
                     assert forall |b:int| j-1<b<i+1 implies m@.v[j-1]<=#[trigger]m@.v[b] by {
-                        if b==j { assert(old.v[j as int]<old.v[j-1]); }
+                        if b==j { assert(old.v[j as int]<=old.v[j-1]); }
                         else { assert(old.v[j as int]<=old.v[b]); }
                     }
                 }
@@ -701,10 +842,10 @@ unsafe fn limited_insert(s:&Sort,i:usize,budget:usize,input:Ghost<Model>,_initia
 }
 
 #[inline]
-unsafe fn insert(s:&Sort,i:usize,input:Ghost<Model>,_initial:Ghost<Seq<int>>)->(r:(Ghost<Model>,Ghost<int>))
-    requires i<s.n, s.n*s.size<=isize::MAX,_initial@.len()==s.n,
-        perm(input@,_initial@),ordered(input@.v,0,i as int),
-    ensures perm(r.0@,_initial@),ordered(r.0@.v,0,i+1),0<=r.1@<=i,
+unsafe fn insert(s:&Sort,i:usize,input:Tracked<Model>,_initial:Ghost<Seq<int>>)->(r:(Tracked<Model>,Ghost<int>))
+    requires i<s.n, s.valid(),_initial@.len()==s.n,
+        tied(*s,input@),perm(input@,_initial@),ordered(input@.v,0,i as int),
+    ensures tied(*s,r.0@),perm(r.0@,_initial@),ordered(r.0@.v,0,i+1),0<=r.1@<=i,
 {
     let (next,_,_,_count)=unsafe {limited_insert(s,i,i,input,_initial)};
     (next,_count)
@@ -713,15 +854,15 @@ unsafe fn insert(s:&Sort,i:usize,input:Ghost<Model>,_initial:Ghost<Seq<int>>)->(
 // This sample chooses only whether to attempt the bounded repair. Even
 // a successful sample never licenses skipping an unchecked prefix.
 #[inline]
-unsafe fn ascending_sample(s:&Sort,m:Ghost<Model>)->(r:(bool,Ghost<int>))
-    requires s.n>=64,s.n*s.size<=isize::MAX,m@.v.len()==s.n,
+unsafe fn ascending_sample(s:&Sort,m:Tracked<&Model>)->(r:(bool,Ghost<int>))
+    requires s.n>=64,s.valid(),tied(*s,*m@),m@.v.len()==s.n,
     ensures 0<=r.1@<=7, r.0 ==> ordered(m@.v,(s.n/2) as int,(s.n/2)+8),
 {
     let start=s.n/2; let mut j=start+1;
     let ghost mut count=0int;
     while j<start+8
         invariant start==s.n/2,s.n>=64,start+1<=j<=start+8<=s.n,count==j-start-1,
-            s.n*s.size<=isize::MAX,m@.v.len()==s.n,ordered(m@.v,start as int,j as int),
+            s.valid(),tied(*s,*m@),m@.v.len()==s.n,ordered(m@.v,start as int,j as int),
         decreases start+8-j,
     {
         let (c,_charged)=unsafe {traced_compare(s,j-1,j,m,Ghost(count))};
@@ -738,17 +879,17 @@ unsafe fn ascending_sample(s:&Sort,m:Ghost<Model>)->(r:(bool,Ghost<int>))
 // A long ordered prefix is already known. Only spend a bounded number of
 // adjacent swaps before reverting to the original worst-case heapsort.
 #[inline]
-unsafe fn repair(s:&Sort,start:usize,input:Ghost<Model>,_initial:Ghost<Seq<int>>)
-    ->(r:(Ghost<Model>,bool,Ghost<int>))
-    requires start<=s.n,s.n*s.size<=isize::MAX,_initial@.len()==s.n,
-        perm(input@,_initial@),ordered(input@.v,0,start as int),
-    ensures 0<=r.2@<=s.n/8+8+(s.n-start), perm(r.0@,_initial@),r.1 ==> ordered(r.0@.v,0,s.n as int),
+unsafe fn repair(s:&Sort,start:usize,input:Tracked<Model>,_initial:Ghost<Seq<int>>)
+    ->(r:(Tracked<Model>,bool,Ghost<int>))
+    requires start<=s.n,s.valid(),_initial@.len()==s.n,
+        tied(*s,input@),perm(input@,_initial@),ordered(input@.v,0,start as int),
+    ensures 0<=r.2@<=s.n/8+8+(s.n-start), tied(*s,r.0@),perm(r.0@,_initial@),r.1 ==> ordered(r.0@.v,0,s.n as int),
 {
     let mut i=start; let mut remaining=s.n/8+8; let mut m=input;
     let ghost mut count=0int;
     while i<s.n
-        invariant start<=i<=s.n,remaining<=s.n/8+8,0<=count<=s.n/8+8-remaining+(i-start),s.n*s.size<=isize::MAX,_initial@.len()==s.n,
-            perm(m@,_initial@),ordered(m@.v,0,i as int),
+        invariant start<=i<=s.n,remaining<=s.n/8+8,0<=count<=s.n/8+8-remaining+(i-start),s.valid(),_initial@.len()==s.n,
+            tied(*s,m@),perm(m@,_initial@),ordered(m@.v,0,i as int),
         decreases s.n-i,
     {
         let (next,left,ok,_charged)=unsafe {limited_insert(s,i,remaining,m,_initial)};
@@ -893,10 +1034,10 @@ proof fn band_limit(node:int,depth:nat,end:usize)
 
 #[verifier::rlimit(50)]
 #[inline]
-unsafe fn bottom_up(s:&Sort,end:usize,input:Ghost<Model>,_initial:Ghost<Seq<int>>)->(r:(Ghost<Model>,Ghost<HeapCalls>))
-    requires 0<end<=s.n,s.n*s.size<=isize::MAX,
-      _initial@.len()==s.n,perm(input@,_initial@),good(input@.v,0,end as int,0),
-    ensures perm(r.0@,_initial@),good(r.0@.v,0,end as int,-1),frame(r.0@.v,input@.v,0,end as int),
+unsafe fn bottom_up(s:&Sort,end:usize,input:Tracked<Model>,_initial:Ghost<Seq<int>>)->(r:(Tracked<Model>,Ghost<HeapCalls>))
+    requires 0<end<=s.n,s.valid(),
+      _initial@.len()==s.n,tied(*s,input@),perm(input@,_initial@),good(input@.v,0,end as int,0),
+    ensures tied(*s,r.0@),perm(r.0@,_initial@),good(r.0@.v,0,end as int,-1),frame(r.0@.v,input@.v,0,end as int),
       0<=r.1@.calls<=2*(r.1@.depth as int), pow2(r.1@.depth)<=end,
       forall |i:int| 0<=i<end ==> present(input@.v,#[trigger]r.0@.v[i],0,end as int),
 {
@@ -910,8 +1051,8 @@ unsafe fn bottom_up(s:&Sort,end:usize,input:Ghost<Model>,_initial:Ghost<Seq<int>
         assert(present(orig,orig[i],0,end as int));
     }
     loop
-        invariant 0<=node<end<=s.n,s.n*s.size<=isize::MAX,_initial@.len()==s.n,orig==input@.v,
-          perm(m@,_initial@),frame(m@.v,orig,0,end as int),around(m@.v,end as int,node as int),
+        invariant 0<=node<end<=s.n,s.valid(),_initial@.len()==s.n,orig==input@.v,
+          tied(*s,m@),perm(m@,_initial@),frame(m@.v,orig,0,end as int),around(m@.v,end as int,node as int),
           bridge(m@.v,0,end as int,node as int),
           heap_band(node as int,depth), 0<=down<=depth,
           forall |i:int| 0<=i<end ==> present(orig,#[trigger]m@.v[i],0,end as int),
@@ -929,7 +1070,7 @@ unsafe fn bottom_up(s:&Sort,end:usize,input:Ghost<Model>,_initial:Ghost<Seq<int>
             }
         };
         let mut child=l;
-        if l+1<end && unsafe {compare(s,l,l+1,m)}<0 {child=l+1;}
+        if l+1<end && unsafe {compare(s,l,l+1,Tracked(m.borrow()))}<0 {child=l+1;}
         proof { if l+1<end { down=down+1; } }
         assert(parent(child as int)==node);
         assert forall |i:int| 1<=i<end && parent(i)==node
@@ -967,8 +1108,8 @@ unsafe fn bottom_up(s:&Sort,end:usize,input:Ghost<Model>,_initial:Ghost<Seq<int>
     let ghost mut up=0int;
     proof { band_limit(node as int,depth,end); }
     while node>0
-        invariant 0<=node<end<=s.n,s.n*s.size<=isize::MAX,_initial@.len()==s.n,orig==input@.v,
-          perm(m@,_initial@),frame(m@.v,orig,0,end as int),around(m@.v,end as int,node as int),
+        invariant 0<=node<end<=s.n,s.valid(),_initial@.len()==s.n,orig==input@.v,
+          tied(*s,m@),perm(m@,_initial@),frame(m@.v,orig,0,end as int),around(m@.v,end as int,node as int),
           outgoing(m@.v,end as int,node as int),bridge(m@.v,0,end as int,node as int),
           heap_band(node as int,remaining), up>=0, up+(remaining as int)==depth, down<=depth,
           0<=down, pow2(depth)<=end,
@@ -982,7 +1123,7 @@ unsafe fn bottom_up(s:&Sort,end:usize,input:Ghost<Model>,_initial:Ghost<Seq<int>
             assert(up+1<=depth);
             up=up+1;
         }
-        if unsafe {compare(s,node,p,m)}<=0 {
+        if unsafe {compare(s,node,p,Tracked(m.borrow()))}<=0 {
             assert forall |i:int| 1<=i<end implies m@.v[parent(i)]>=#[trigger]m@.v[i] by {
                 if i==node { } else if parent(i)==node { } else { }
             }
@@ -1041,10 +1182,10 @@ proof fn heap_depth_word_cap(end:usize,d:nat)
 }
 
 #[inline]
-unsafe fn extract(s:&Sort,end:usize,input:Ghost<Model>,initial:Ghost<Seq<int>>)->(r:(Ghost<Model>,Ghost<HeapCalls>))
-    requires 1<=end<s.n,s.n*s.size<=isize::MAX,initial@.len()==s.n,perm(input@,initial@),
+unsafe fn extract(s:&Sort,end:usize,input:Tracked<Model>,initial:Ghost<Seq<int>>)->(r:(Tracked<Model>,Ghost<HeapCalls>))
+    requires 1<=end<s.n,s.valid(),initial@.len()==s.n,tied(*s,input@),perm(input@,initial@),
        good(input@.v,0,end+1,-1),ordered(input@.v,end+1,s.n as int),partition(input@.v,end+1),
-    ensures perm(r.0@,initial@),good(r.0@.v,0,end as int,-1),ordered(r.0@.v,end as int,s.n as int),
+    ensures tied(*s,r.0@),perm(r.0@,initial@),good(r.0@.v,0,end as int,-1),ordered(r.0@.v,end as int,s.n as int),
        partition(r.0@.v,end as int), 0<=r.1@.calls<=2*(r.1@.depth as int)<=126,
        pow2(r.1@.depth)<=end,
 {
@@ -1064,16 +1205,157 @@ unsafe fn extract(s:&Sort,end:usize,input:Ghost<Model>,initial:Ghost<Seq<int>>)-
     (r,cost)
 }
 
+spec fn identity(n:usize)->Seq<int> { Seq::new(n as nat,|i:int|i) }
+
+/// Elements without a byte are all the same.
+proof fn empty(s:Sort,m:Model)
+    requires tied(s,m),s.size==0, forall |i:int| 0<=i<s.n ==> 0<=#[trigger] m.p[i]<s.n,
+    ensures ordered(m.v,0,s.n as int),
+{
+    reveal(tied);
+    assert forall |a:int,b:int| 0<=a<b<s.n implies #[trigger] m.v[a]<=#[trigger] m.v[b] by {
+        assert(s.row(m.rows,a,m.p[a]) && s.row(m.rows,b,m.p[b]));
+        assert(s.was@[m.p[a]]=~=s.was@[m.p[b]]);
+    }
+}
+
+/// The rights to the bytes of each element.
+proof fn rows(tracked cells:Cells<Raw>,base:*mut Raw,n:int,size:int)->(tracked r:Map<int,Cells<Raw>>)
+    requires 0<=n,0<=size,filled(cells,base,n*size),
+    ensures forall |i:int| 0<=i<n ==> #[trigger] r.dom().contains(i)
+        && filled(r[i],place(base,i*size),size)
+        && content(r[i],0,size)==content(cells,i*size,size),
+    decreases n,
+{
+    one_byte();
+    if n==0 { return Map::tracked_empty(); }
+    let k=n-1;
+    assert(n*size==k*size+size) by(nonlinear_arith) requires n==k+1;
+    assert(0<=k*size) by(nonlinear_arith) requires 0<=k,0<=size;
+    let ghost all=cells.map;
+    let tracked Cells { mut map }=cells;
+    let tracked last=map.tracked_remove_keys(vstd::set_lib::set_int_range(k*size,n*size));
+    let tracked last=Map::tracked_map_keys(last,Map::new(vstd::set_lib::set_int_range(0,size),|j:int|k*size+j));
+    let tracked last=Cells { map:last };
+    let tracked rest=Cells { map };
+    assert forall |j:int| 0<=j<size implies last.map.dom().contains(j) && #[trigger] last.map[j]==all[k*size+j] by {
+        assert(all.dom().contains(k*size+j));
+    }
+    assert(filled(last,place(base,k*size),size));
+    assert(content(last,0,size)=~=content(cells,k*size,size));
+    assert forall |j:int| 0<=j<k*size implies rest.map.dom().contains(j) && #[trigger] rest.map[j]==all[j] by {}
+    let tracked mut r=rows(rest,base,k,size);
+    assert forall |i:int| 0<=i<k implies content(rest,i*size,size)==#[trigger] content(cells,i*size,size) by {
+        assert(i*size+size<=k*size) by(nonlinear_arith) requires 0<=i<k,0<=size;
+        assert(0<=i*size) by(nonlinear_arith) requires 0<=i,0<=size;
+        assert(content(rest,i*size,size)=~=content(cells,i*size,size));
+    }
+    let ghost before=r;
+    r.tracked_insert(k,last);
+    assert forall |i:int| 0<=i<n implies #[trigger] r.dom().contains(i)
+        && filled(r[i],place(base,i*size),size)
+        && content(r[i],0,size)==content(cells,i*size,size) by {
+        if i<k {
+            assert(before.dom().contains(i));
+            assert(r[i]==before[i]);
+            assert(content(rest,i*size,size)==content(cells,i*size,size));
+        } else {
+            assert(i==k && r[i]==last);
+        }
+    }
+    r
+}
+
+/// Each element of `now` is another one of `old`.
+spec fn permuted(now:Map<int,Cells<Raw>>,old:Cells<Raw>,base:*mut Raw,n:int,size:int,from:Seq<int>)->bool {
+    &&& from.len()==n
+    &&& forall |i:int| 0<=i<n ==> 0<=#[trigger] from[i]<n
+    &&& forall |i:int,j:int| 0<=i<j<n ==> #[trigger] from[i]!=#[trigger] from[j]
+    &&& forall |i:int| 0<=i<n ==> #[trigger] now.dom().contains(i) && filled(now[i],place(base,i*size),size)
+        && content(now[i],0,size)==content(old,from[i]*size,size)
+}
+
+/// Sorts `n` elements of `size` bytes. That the result is a permutation holds for
+/// every comparison function, that it is sorted for one that follows an order.
+#[inline(always)]
+unsafe fn sort_cells(base:*mut Raw,n:usize,size:usize,cmp:*const u8,ctx:*mut u8,Tracked(cells):Tracked<Cells<Raw>>)
+    ->(r:(Tracked<Model>,Tracked<Answers>))
+    requires n*size<=isize::MAX, filled(cells,base,n*size),
+    ensures r.1@.of(cmp,ctx as *const u8), permuted(r.0@.rows,cells,base,n as int,size as int,r.0@.p),
+        r.1@.ordered() ==> forall |i:int,j:int| 0<=i<j<n ==>
+            r.1@.rank(#[trigger] content(r.0@.rows[i],0,size as int))<=r.1@.rank(#[trigger] content(r.0@.rows[j],0,size as int)),
+{
+    let ghost was=Seq::new(n as nat,|i:int|content(cells,i*size,size as int));
+    proof { one_byte(); }
+    let s=Sort { base,n,size,cmp,ctx,answers:answers(cmp,ctx as *const u8),was:Ghost(was) };
+    let ghost initial=Seq::new(n as nat,|i:int|s.level(was[i]));
+    let tracked m;
+    proof {
+        let tracked rows=rows(cells,base,n as int,size as int);
+        m=Model { v:initial,p:identity(n),rows };
+        reveal(tied);
+        assert forall |i:int| 0<=i<s.n implies #[trigger] s.row(m.rows,i,m.p[i]) by {
+            assert(rows.dom().contains(i));
+        }
+    }
+    let (m,_calls)=unsafe {reorder(&s,Tracked(m),Ghost(initial))};
+    proof {
+        reveal(tied);
+        reveal(permutation_rel);
+        assert forall |i:int| 0<=i<n implies #[trigger] m@.rows.dom().contains(i)
+            && filled(m@.rows[i],place(base,i*size),size as int)
+            && content(m@.rows[i],0,size as int)==content(cells,m@.p[i]*size,size as int) by {
+            assert(s.row(m@.rows,i,m@.p[i]));
+        }
+        if s.answers@.ordered() {
+            assert forall |i:int,j:int| 0<=i<j<n implies
+                s.answers@.rank(#[trigger] content(m@.rows[i],0,size as int))<=s.answers@.rank(#[trigger] content(m@.rows[j],0,size as int)) by {
+                assert(s.row(m@.rows,i,m@.p[i]) && s.row(m@.rows,j,m@.p[j]));
+                assert(m@.v[i]<=m@.v[j]);
+            }
+        }
+    }
+    (m,s.answers)
+}
+
+/// `qsort_r`. An array that is larger than any object stays as it is.
+///
+/// # Safety
+/// As for `lend_raw`, and `cmp` is a function that writes no element.
+#[inline(always)]
+unsafe fn sort_array(base:*mut Raw,n:usize,size:usize,cmp:*const u8,ctx:*mut u8)
+    requires n*size<=isize::MAX ==> lendable(base,n*size),
+{
+    if !bounds(n,size) { return; }
+    let cells=unsafe {lend_raw(base,n*size)};
+    let _=unsafe {sort_cells(base,n,size,cmp,ctx,cells)};
+}
+
+/// `bsearch`. The result is an element that the function finds equal to the key, or
+/// null; if there is one in an array sorted for the key, it is found.
+///
+/// # Safety
+/// As for `show_raw`, and `cmp` is a function that writes no element.
+#[inline(always)]
+unsafe fn search_array(key:*const u8,base:*const Raw,n:usize,size:usize,cmp:*const u8)->(r:*mut Raw)
+    requires n*size<=isize::MAX ==> lendable(base as *mut Raw,n*size),
+    ensures r@.addr!=0 ==> n*size<=isize::MAX && exists |i:int| 0<=i<n && #[trigger] place(base as *mut Raw,i*size)==r,
+{
+    if !bounds(n,size) { return null_mut(); }
+    let cells=unsafe {show_raw(base,n*size)};
+    let s=Search { base:base as *mut Raw,key,size,n,cmp,cells,answers:answers(cmp,key) };
+    unsafe {search_pointer(&s)}
+}
+
 #[verifier::rlimit(30)]
 #[inline]
-unsafe fn reorder(s:&Sort, initial:Ghost<Seq<int>>)->(r:(Ghost<Model>,Ghost<int>))
-    requires s.n*s.size<=isize::MAX, initial@.len()==s.n,
-       s.size==0 ==> ordered(initial@,0,s.n as int),
-    ensures ordered(r.0@.v,0,s.n as int), perm(r.0@,initial@), 0<=r.1@<=if s.n==0 {0} else {131*(s.n-1)},
+unsafe fn reorder(s:&Sort, input:Tracked<Model>, initial:Ghost<Seq<int>>)->(r:(Tracked<Model>,Ghost<int>))
+    requires s.valid(), initial@.len()==s.n, tied(*s,input@), input@.v==initial@, input@.p==identity(s.n),
+    ensures ordered(r.0@.v,0,s.n as int), tied(*s,r.0@),perm(r.0@,initial@), 0<=r.1@<=if s.n==0 {0} else {131*(s.n-1)},
        0<s.n<=12 ==> 2*r.1@<=s.n*(s.n-1),
 {
-    let ghost identity=Seq::new(s.n as nat,|i:int|i);
-    let mut m=Ghost(Model{v:initial@,p:identity});
+    let ghost identity=identity(s.n);
+    let mut m=input;
     proof {
         reveal(permutation_rel);
         assert forall |x:int| 0<=x<s.n implies
@@ -1081,14 +1363,15 @@ unsafe fn reorder(s:&Sort, initial:Ghost<Seq<int>>)->(r:(Ghost<Model>,Ghost<int>
             assert(identity[x]==x);assert(present(identity,x,0,identity.len() as int));
         }
         assert(perm(m@,initial@));
+        if s.size==0 { empty(*s,m@); }
     }
     if s.size==0 || s.n<=1 { return (m,Ghost(0int)); }
     if s.n<=12 {
         let mut i:usize=1;
         let ghost mut count=0int;
         while i<s.n
-            invariant 1<=i<=s.n<=12,s.n*s.size<=isize::MAX, 0<=count<=11*(i-1), 2*count<=i*(i-1),
-               initial@.len()==s.n,perm(m@,initial@),
+            invariant 1<=i<=s.n<=12,s.valid(), 0<=count<=11*(i-1), 2*count<=i*(i-1),
+               initial@.len()==s.n,tied(*s,m@),perm(m@,initial@),
                ordered(m@.v,0,i as int),
             decreases s.n-i,
         {
@@ -1106,13 +1389,13 @@ unsafe fn reorder(s:&Sort, initial:Ghost<Seq<int>>)->(r:(Ghost<Model>,Ghost<int>
     }
     let ghost mut adaptive=0int;
     if s.n>=24 {
-        let (trend,prefix,_charged)=unsafe {monotone(s,m)};
+        let (trend,prefix,_charged)=unsafe {monotone(s,Tracked(m.borrow()))};
         proof { adaptive=_charged@; }
         if trend==1 { return (m,Ghost(adaptive)); }
         if trend==2 { return (unsafe {reverse(s,m,initial)},Ghost(adaptive)); }
         let resume=if trend==0 && prefix>=8 {prefix}
                    else if s.n>=64 {
-                       let (_sample,_charged)=unsafe {ascending_sample(s,m)};
+                       let (_sample,_charged)=unsafe {ascending_sample(s,Tracked(m.borrow()))};
                        proof { adaptive=adaptive+_charged@; }
                        if _sample {1} else {0}
                    } else {0};
@@ -1130,8 +1413,8 @@ unsafe fn reorder(s:&Sort, initial:Ghost<Seq<int>>)->(r:(Ghost<Model>,Ghost<int>
 
     assert forall |i:int| 1<=i<s.n implies parent(i)<start by {}
     while start!=0
-        invariant start<=s.n/2,s.n>12,s.n*s.size<=isize::MAX,
-           initial@.len()==s.n,perm(m@,initial@),good(m@.v,start as int,s.n as int,-1),
+        invariant start<=s.n/2,s.n>12,s.valid(),
+           initial@.len()==s.n,tied(*s,m@),perm(m@,initial@),good(m@.v,start as int,s.n as int,-1),
            0<=build_calls, build_calls+2*build_credit(start as int,s.n as int)<=2*(s.n-1),
         decreases start,
     {
@@ -1147,7 +1430,7 @@ unsafe fn reorder(s:&Sort, initial:Ghost<Seq<int>>)->(r:(Ghost<Model>,Ghost<int>
     let mut end=s.n;
     let ghost mut extraction_calls=0int;
     while end>1
-        invariant 1<=end<=s.n,s.n*s.size<=isize::MAX,initial@.len()==s.n,perm(m@,initial@),
+        invariant 1<=end<=s.n,s.valid(),initial@.len()==s.n,tied(*s,m@),perm(m@,initial@),
            good(m@.v,0,end as int,-1),ordered(m@.v,end as int,s.n as int),
            partition(m@.v,end as int), 0<=extraction_calls<=126*(s.n-end),
         decreases end,
@@ -1166,37 +1449,12 @@ unsafe fn reorder(s:&Sort, initial:Ghost<Seq<int>>)->(r:(Ghost<Model>,Ghost<int>
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn __qsort_r(base: P, n: usize, size: usize, cmp: CompareR, ctx: P) {
-    if !bounds(n, size) {
-        return;
-    }
-    unsafe {
-        let _ = reorder(
-            &Sort {
-                base: base.cast(),
-                n,
-                size,
-                cmp: cmp as *const u8,
-                ctx: ctx.cast(),
-            },
-            Ghost::assume_new(),
-        );
-    };
+    unsafe { sort_array(base.cast(), n, size, cmp as *const u8, ctx.cast()) }
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn bsearch(key: K, base: K, n: usize, size: usize, cmp: Compare) -> P {
-    if !bounds(n, size) {
-        return null_mut();
-    }
-    let s = Search {
-        base: base.cast(),
-        key: key.cast(),
-        size,
-        n,
-        cmp: cmp as *const u8,
-        ranks: Ghost::assume_new(),
-    };
-    unsafe { search_pointer(&s).cast() }
+    unsafe { search_array(key.cast(), base.cast(), n, size, cmp as *const u8).cast() }
 }
 
 unsafe extern "C" fn compare_bridge(a: K, b: K, ctx: P) -> i32 {
@@ -1208,18 +1466,4 @@ unsafe extern "C" fn compare_bridge(a: K, b: K, ctx: P) -> i32 {
 pub unsafe extern "C" fn qsort(base: P, n: usize, size: usize, cmp: Compare) {
     let ctx = core::ptr::from_ref(&cmp).cast_mut().cast();
     unsafe { __qsort_r(base, n, size, compare_bridge, ctx) }
-}
-
-#[inline(always)]
-unsafe fn swap_value<const N: usize>(a: *mut u8, b: *mut u8) {
-    use core::mem::MaybeUninit;
-    use core::ptr::copy_nonoverlapping;
-    let mut temp = MaybeUninit::<[u8; N]>::uninit();
-    let tmp = temp.as_mut_ptr().cast::<u8>();
-    // Untyped memory copies preserve initialization state and may copy uninit.
-    unsafe {
-        copy_nonoverlapping(a, tmp, N);
-        copy_nonoverlapping(b, a, N);
-        copy_nonoverlapping(tmp, b, N);
-    }
 }

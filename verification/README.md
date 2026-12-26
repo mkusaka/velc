@@ -278,7 +278,10 @@ entry point. Heap and insertion sort, reverse/monotone input paths, the
 bijection of input records, sorted rank sequence and binary-search
 completeness under consistent comparator signs are checked; the harness
 checks permutations and ordering independently (no assumed order for ties).
-Callbacks, callers' comparator consistency and the physical word exchange are
+These proofs hold the rights to every byte of the array, so the records and
+their ranks are what is in memory. The bounds and the bijection hold for every
+comparator, the order for a consistent one. Callbacks, callers' comparator
+consistency and the exchange of up to 32 bytes at two proven places are
 external. The directory parser separately checks record sizes, terminated
 names and cursor bounds before exposing a directory entry. The adapter
 forming a slice over kernel writes and directory object ownership remain

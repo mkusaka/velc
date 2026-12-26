@@ -14,7 +14,7 @@ real_verus=$(type -P verus)
 mkdir "$temp/receipts"
 verus() { python3 verification/mutation_receipts.py run "$temp" "$real_verus" "$@"; }
 mkdir "$temp/crates"
-cp -R crates/velc-{ffi,mem,string,ctype,sort,integer,path,math,fnmatch,mb,lock,arch} "$temp/crates/"
+cp -R crates/velc-{ffi,mem,string,ctype,sort,integer,path,math,fnmatch,mb,lock,arch,caller} "$temp/crates/"
 for fixture in search transfer sort; do
     python3 - "$temp" "$fixture" <<'PY'
 from pathlib import Path
@@ -28,7 +28,7 @@ for name in ("velc-string/src/verified_find.rs", "velc-mem/src/lib.rs", "velc-so
         sift=body[start:end]
         before="if cmp>=0 {"
         assert sift.count(before)==1
-        assert "traced_compare(s,root,largest,m,Ghost(calls))" in sift
+        assert "traced_compare(s,root,largest,Tracked(m.borrow()),Ghost(calls))" in sift
         body=body[:start]+sift.replace(before,before.replace(">=", "<="),1)+body[end:]
     if name.startswith("velc-string") and sys.argv[2]=="search":
         start=body.index("unsafe fn matches(")

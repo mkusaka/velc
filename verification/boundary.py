@@ -68,7 +68,8 @@ ENDLESS = {
     "crates/velc-wait/src/standalone.rs": "enter",
 }
 # Types whose content only trusted bodies know: ghost ones, and a C function.
-OPAQUE_TYPES = {"crates/velc-alloc/src/allocator.rs": "struct Drawer",
+OPAQUE_TYPES = {"crates/velc-sort/src/lib.rs": "tracked struct Answers",
+                "crates/velc-alloc/src/allocator.rs": "struct Drawer",
                 "crates/velc-alloc/src/memory.rs": "pub(super) tracked struct Extent",
                 "crates/velc-alloc/src/pool.rs": "struct Berth",
                 "crates/velc-alloc/src/guarded.rs": "struct Cell",
@@ -315,9 +316,10 @@ def inspect(path, data):
             atomic.append(declaration[1])
             continue
         if kind == "opaque":
-            if path != "crates/velc-sort/src/lib.rs" or not tail.startswith("spec fn permutation_rel("):
+            declaration = re.match(r"spec fn (permutation_rel|tied)\(", tail)
+            if path != "crates/velc-sort/src/lib.rs" or declaration is None:
                 raise ValueError(f"unreviewed opaque specification in {path}")
-            result["opaque_spec"] = "permutation_rel"
+            result.setdefault("opaque_specs", []).append(declaration[1])
             continue
         if kind == "type_invariant":
             # Verus checks it of every value and after every change of one, so

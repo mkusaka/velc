@@ -5,7 +5,7 @@
 //! `bytes` and `filled`, which are trusted. Behind them Verus proves that every access stays in
 //! the array, and that a string is not read past its end.
 #![allow(dead_code)]
-use core::{arch::asm, ffi::CStr, marker::PhantomData, ptr, slice};
+use core::{arch::asm, ffi::CStr, marker::PhantomData, mem::MaybeUninit, ptr, slice};
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::{MemContents, PtrData, ptr_mut_from_data};
 use vstd::{
@@ -311,6 +311,48 @@ pub(crate) fn copy(from: &[u8], to: *mut u8, k: usize, Ghost(n): Ghost<int>, Tra
 #[inline(always)]
 unsafe fn lend<T>(data: *mut T, n: usize) -> (r: Tracked<Cells<T>>)
     ensures holds(r@, data, n as int),
+{
+    let _ = (data, n);
+    Tracked::assume_new()
+}
+
+/// Where a C caller can have an array of `n` elements.
+pub(crate) open spec fn lendable<T>(data: *mut T, n: int) -> bool {
+    n == 0 || {
+        &&& data@.addr != 0
+        &&& data@.addr as int % vstd::layout::align_of::<T>() as int == 0
+        &&& data@.addr + n * width::<T>() <= usize::MAX
+    }
+}
+
+/// The bytes of the array of a C caller, whatever they are. Bytes without a value and
+/// padding are values of this type.
+///
+/// # Safety
+/// As for `lend`.
+#[verifier::external_body]
+#[inline(always)]
+pub(crate) unsafe fn lend_raw(data: *mut MaybeUninit<u8>, n: usize) -> (r: Tracked<Cells<MaybeUninit<u8>>>)
+    requires lendable(data, n as int),
+    ensures
+        holds(r@, data, n as int),
+        forall|i: int| #![trigger r@.map[i]] 0 <= i < n ==> r@.map[i].is_init(),
+{
+    let _ = (data, n);
+    Tracked::assume_new()
+}
+
+/// The same for an array that is only read.
+///
+/// # Safety
+/// `data` has `n` bytes, which nobody changes during `'a`.
+#[verifier::external_body]
+#[inline(always)]
+pub(crate) unsafe fn show_raw<'a>(data: *const MaybeUninit<u8>, n: usize) -> (r: Tracked<&'a Cells<MaybeUninit<u8>>>)
+    requires lendable(data as *mut MaybeUninit<u8>, n as int),
+    ensures
+        holds(*r@, data as *mut MaybeUninit<u8>, n as int),
+        forall|i: int| #![trigger r@.map[i]] 0 <= i < n ==> r@.map[i].is_init(),
 {
     let _ = (data, n);
     Tracked::assume_new()

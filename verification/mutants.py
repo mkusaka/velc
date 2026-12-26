@@ -985,6 +985,18 @@ spec"""),
     ("core", STRING + "wide.rs", "first_short", "if word==head {", "if word==head && j!=1 {"),
     ("core", SORT + "lib.rs", "limited_insert", "if left==0 { return (m,0,false,", "if left==0 { return (m,0,true,"),
     ("core", SORT + "lib.rs", "find", "let m=lo+(hi-lo)/2;", "let m=lo;"),
+    # A swap that moves nothing, only a part, or one element twice.
+    ("core", SORT + "lib.rs", "exchange", "exchange_bytes(s,a,b,", "exchange_bytes(s,a,a,"),
+    ("core", SORT + "lib.rs", "exchange_bytes", "        swap_bytes::<32>(&w,i,Tracked(&mut x),Tracked(&mut y));\n", ""),
+    ("core", SORT + "lib.rs", "exchange_bytes", "if w.width-i==1 {", "if w.width-i==2 {"),
+    ("core", SORT + "lib.rs", "windows", "record_at(s.base,b,s.n,s.size)", "record_at(s.base,a,s.n,s.size)"),
+    # A comparison of other elements than the proof says.
+    ("core", SORT + "lib.rs", "compare", "raw_compare(s,ap,bp,", "raw_compare(s,bp,ap,"),
+    ("core", SORT + "lib.rs", "search_compare", "record_at(s.base,i,s.n,s.size)", "record_at(s.base,0,s.n,s.size)"),
+    ("core", SORT + "lib.rs", "search_pointer", "Some(i)=>record_at(s.base,i,", "Some(_i)=>record_at(s.base,0,"),
+    # An order that nobody promised, and an array that is smaller than its elements.
+    ("core", SORT + "lib.rs", "compare", "    ensures r<=0 ==>", "    ensures s.answers@.ordered(), r<=0 ==>"),
+    ("core", SORT + "lib.rs", "sort_array", "lend_raw(base,n*size)", "lend_raw(base,n)"),
     ("core", PATH + "scans.rs", "clear_tail", "fill_byte(c,i,0);", "fill_byte(c,i,1);"),
     ("core", PATH + "lib.rs", "dir_nonempty",
      "assert(dir_dot(a,n as int));\n        return PathResult{p:literal(false)",

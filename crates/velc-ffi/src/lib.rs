@@ -25,6 +25,9 @@ mod strings;
 #[path = "../../velc-ctype/src/lib.rs"]
 mod ctype;
 
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
+
 #[path = "../../velc-sort/src/lib.rs"]
 mod sort;
 

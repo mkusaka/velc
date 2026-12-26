@@ -6,15 +6,15 @@ python3 - "$d" <<'PY'
 from pathlib import Path
 import sys
 d=Path(sys.argv[1]);s=Path('crates/velc-sort/src/lib.rs').read_text()
-a='        if l+1<end && unsafe {compare(s,l,l+1,m)}<0 {child=l+1;}\n'
+a='        if l+1<end && unsafe {compare(s,l,l+1,Tracked(m.borrow()))}<0 {child=l+1;}\n'
 assert s.count(a)==1
 s=s.replace(a,'''        if l+1<end {
-            let _repeat=unsafe {compare(s,l,l+1,m)};
+            let _repeat=unsafe {compare(s,l,l+1,Tracked(m.borrow()))};
             proof { down=down+1; }
         }
 '''+a)
 (d/'sort.rs').write_text(s)
-(d/'entry.rs').write_text('#![no_std]\n#[path="sort.rs"] mod sort;\n')
+(d/'entry.rs').write_text('#![no_std]\n#[path="%s/crates/velc-caller/src/lib.rs"] mod caller;\n#[path="sort.rs"] mod sort;\n' % Path.cwd())
 PY
 if verus --compile --output-json --crate-name sortbench --crate-type lib --edition 2021 --emit obj -Cpanic=abort -Copt-level=3 "$d/entry.rs" -o "$d/bad.o" >"$d/results" 2>"$d/err";then
  echo 'repeated sibling callback unexpectedly satisfied the Floyd budget' >&2;exit 1

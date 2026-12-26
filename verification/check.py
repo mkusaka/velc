@@ -15,7 +15,9 @@ TRUST = {
     "extent": {"element"},
     "verified_scan": {"observe"},
     "verified_find": {"observe"},
-    "sort": {"raw_search_compare", "raw_compare", "swap_word"},
+    "sort": {"Answers", "answers", "raw_search_compare", "raw_compare", "swap_bytes"},
+    "caller": {"lend", "lend_raw", "show_raw", "over", "pointers", "string", "prefix", "first", "ended", "slice", "measured",
+               "limited", "bytes", "filled", "copy", "array"},
     "fnmatch": set(),
     "integer": {"copy_pair"},
     "path": {"literal"},
@@ -43,15 +45,15 @@ X86_64 = {
 
 def scan():
     for path in sorted((ROOT / "crates").glob("velc-*/src/*.rs")):
-        if path.parent.parent.name not in {"velc-ffi", "velc-string", "velc-mem", "velc-ctype", "velc-sort", "velc-integer", "velc-path", "velc-math", "velc-fnmatch"}:
+        if path.parent.parent.name not in {"velc-ffi", "velc-string", "velc-mem", "velc-ctype", "velc-sort", "velc-caller", "velc-integer", "velc-path", "velc-math", "velc-fnmatch"}:
             continue
         code = path.read_text()
         # Match code, not descriptive comments.
         no_line_comments = re.sub(r"//[^\n]*", "", code)
         if re.search(r"\b(?:admit|assume|assume_specification|axiom)\s*[(<\[]", no_line_comments):
             raise SystemExit(f"unexpected axiom or assumption in {path}")
-        trusted = re.findall(r"""(?:#\[cfg\((?:all\()?target_arch\s*=\s*"(\w+)"[^\]]*\)\]\s*)?#\[verifier::external_body\]\s*(?:#\[[^\]]+\]\s*)*"""
-                             r"(?:pub(?:\([^)]*\))?\s+)?(?:unsafe\s+)?fn\s+(\w+)", code)
+        trusted = re.findall(r"""(#\[cfg\(target_arch\s*=\s*"aarch64"\)\]\s*)?#\[verifier::external_body\]\s*(?:#\[[^\]]+\]\s*)*"""
+                             r"(?:pub(?:\([^)]*\))?\s+)?(?:unsafe\s+)?(?:fn|tracked struct)\s+(\w+)", code)
         stem = path.parent.parent.name.removeprefix("velc-") if path.stem == "lib" else path.stem
         expected = {("", name) for name in TRUST.get(stem, ())} | {("aarch64", name) for name in AARCH64.get(stem, ())} \
             | {("x86_64", name) for name in X86_64.get(stem, ())}
@@ -120,7 +122,7 @@ for module, items in {
     "fnmatch": "fold matches inside next leading_ok find_closing matched retry_star",
     "math": "abs64 sign_copy64 sign64 finite64 classify64 abs32 sign_copy32 sign32 finite32 classify32",
     "path::scans": "width reverse",
-    "sort": "bounds window record_at search_pointer windows left sift traced_compare credit_spend credit_total bottom_up heap_depth_word_cap up_heap_band insert limited_insert repair ascending_sample extract reorder find monotone reverse exchange exchange_bytes",
+    "sort": "bounds window record_at search_pointer windows left sift traced_compare credit_spend credit_total bottom_up heap_depth_word_cap up_heap_band insert limited_insert repair ascending_sample extract reorder sort_cells sort_array search_array rows compare find monotone reverse exchange exchange_bytes",
     "integer": "magnitude from_magnitude signed_image division swap_pairs rank_at first abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll swab",
 }.items():
     missing.extend(f"velc::{module}::{item}" for item in items.split()
