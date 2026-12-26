@@ -116,6 +116,9 @@ Where musl has undefined behaviour or a memory error, velc defines a result:
 
 Chosen differences:
 
+- If a private condition is signaled in favour of a thread whose deadline passes
+  before it runs again, `pthread_cond_timedwait` returns 0. musl may return
+  `ETIMEDOUT` there although the signal is used up.
 - The functions of the malloc family except `malloc` are weak, so that a static
   program can replace some of them.
 - `clearerr_unlocked`, `feof_unlocked`, `ferror_unlocked`, `fflush_unlocked`,

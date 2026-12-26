@@ -265,11 +265,8 @@ units = {
 }
 # A permission may only appear from nothing where a trusted body says so.
 conjured = {
-    ("sem", "standalone"): 2, ("lock", "proof"): 5, ("wait", "standalone"): 7,
-    ("wait", "normal"): 2, ("sync", "standalone"): 1, ("thread_sync_extra", "standalone"): 3,
     ("sem", "standalone"): 2, ("lock", "proof"): 5, ("wait", "standalone"): 3,
     ("wait", "normal"): 2, ("wait", "gate"): 2, ("sync", "standalone"): 1, ("thread_sync_extra", "standalone"): 3,
-    ("alloc", "resize_tx"): 4, ("env", "decisions"): 2,
     ("regex", "block"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
     ("alloc", "allocator"): 2, ("alloc", "block"): 4, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 2,
     ("stdio", "buffer"): 2,

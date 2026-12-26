@@ -24,10 +24,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 HERE = ROOT / "verification/orders"
 # Name with the number of threads: the most preemptions, or None for all orders.
 TESTS = {"lock2": None, "lock3": 3, "stream2": None, "stream3": 3, "mutex2": None, "mutex3": 3, "shared2": None,
-         "shared3": 2, "once2": None, "once3": 2, "cond2": None, "cond3": 3, "timed3": 3, "spin2": None, "spin3": 1,
-         "barrier2": 4, "barrier3": 2, "drawer2": None, "drawer3": 3, "berth2": None, "berth3": None}
-         "shared3": 2, "once2": None, "once3": 2, "cond2": None, "cond3": 3, "quit2": 5, "quit3": 3, "timed3": 3, "spin2": None, "spin3": 1,
-         "barrier2": 4, "barrier3": 2}
+         "shared3": 2, "once2": None, "once3": 2, "cond2": None, "cond3": 3, "quit2": 5, "quit3": 3,
+         "timed3": 3, "spin2": None, "spin3": 1, "barrier2": 4, "barrier3": 2, "drawer2": None, "drawer3": 3,
+         "berth2": None, "berth3": None}
 # File, right, wrong, tests that must fail.
 SYNC, EXTRA = "velc-sync/src/standalone.rs", "velc-thread_sync_extra/src/standalone.rs"
 WAIT = "velc-wait/src/standalone.rs"
