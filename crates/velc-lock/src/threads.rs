@@ -12,7 +12,10 @@ unsafe extern "C" {
     static __velc_threads_lock: AtomicI32;
     static __velc_threads_first: AtomicUsize;
 }
-core::arch::global_asm!(".hidden __velc_threads_lock", ".hidden __velc_threads_first");
+core::arch::global_asm!(
+    ".hidden __velc_threads_lock",
+    ".hidden __velc_threads_first"
+);
 
 // Offsets in the thread record of `velc-thread`.
 pub(crate) const TID: usize = 48;
