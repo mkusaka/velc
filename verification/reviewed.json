@@ -2636,7 +2636,7 @@
     "sha256": "23ba12ac6d22b6d5b9721f0e161ca9504c3234ead7e9672f5c09658216786a0d"
   },
   "crates/velc-resolver/src/conf.rs": {
-    "sha256": "edcba162f83248ad4f088f3bbad0c23f1925815eac7924f92d738e6c2e8df3ed"
+    "sha256": "706a1798ce3ac5e7405876d6d6823b0b928b5e97f9c51e9448c51b9a685878da"
   },
   "crates/velc-resolver/src/hostent.rs": {
     "sha256": "606028f407c24332cb19402fe4457f7c87a82717d4f220c9333458fb3a029b4d"
@@ -5887,10 +5887,10 @@
     "sha256": "60ba9e57de804028a47c4b38e04a17f7231580b663287b55049f1cb741c2a59c"
   },
   "tests/netdb/local-check.sh": {
-    "sha256": "03913a58cb520bafaa351d6666709f6fb63d594d6ae32e5fa98db7e91fb55cd2"
+    "sha256": "6f240cf768988b8476d8f92daf6da27e4965d837bc24bd88f2f502bfb64e8a0a"
   },
   "tests/netdb/local-test.c": {
-    "sha256": "2732abb0a91188f20e21d6af904cdf7d2c7795a041b733f3fb6249d545b63a85"
+    "sha256": "0058c4ecbf314cc5b01a2a7f9960da979cd672c42930862c534d8a80c3a02783"
   },
   "tests/netdb/owned.sh": {
     "sha256": "3853f1d7e330534e7eceed56800bba30fa51c44d53d7c396c4fb3f43ecc91884"
@@ -7699,7 +7699,7 @@
     "sha256": "067cce5f89d5c319ec2ece18e0e925886ecc8a8cf29f397cf01c32934eb6e6ce"
   },
   "tests/tmpfile/fault.c": {
-    "sha256": "e6484cbe26b23f91e9a44150daa961454678e0f61c96c4162c6e433ad63ebe83"
+    "sha256": "928c0f0990a59df14bfb4ec2ed53ab08eaea1d016977115b0fda8b13422f446d"
   },
   "tests/tmpfile/smoke.c": {
     "sha256": "ec759a1a7fbf61d79293a645b185f07da07d6152bb8a2763c15494ec8858b9dd"
