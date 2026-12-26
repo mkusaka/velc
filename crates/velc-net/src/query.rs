@@ -1,4 +1,5 @@
 //! Constructs a question in caller memory only. No lookup, configuration or transport.
+use super::caller::{Room, head};
 use core::arch::global_asm;
 use core::ffi::c_char;
 use vstd::prelude::*;
@@ -62,6 +63,32 @@ fn finish_packet(q:&mut [u8;272],f:Fields,id:u16)
     q[6]=0;q[7]=0;q[8]=0;q[9]=0;q[10]=0;q[11]=0;
     q[f.size-4]=0;q[f.size-3]=f.kind;q[f.size-2]=0;q[f.size-1]=f.class;
 }
+
+/// Completes the question whose name has `wire` bytes from offset 12 on, and
+/// stores it. The result is its length, or -1.
+fn question(mut q:[u8;272],op:i32,class:i32,kind:i32,wire:i32,mut dest:Room<'_,u8>)->(r:i32)
+    ensures r==-1 || 17<=r<=271 && r<=dest.all().len(),
+{
+    let room=if dest.len()>0x7fff_ffff {0x7fff_ffff} else {dest.len() as i32};
+    let Some(fields)=query_fields(op,class,kind,wire,room) else {return -1;};
+    let Some(id)=now() else {return -1;};
+    finish_packet(&mut q,fields,id);
+    dest.copy(head(&q,fields.size));
+    fields.size as i32
+}
+/// An identifier from the clock.
+fn now()->Option<u16> {
+    match nanoseconds() {
+        Some(n)=>time_id(n),
+        None=>None,
+    }
+}
+#[verifier::external_body]
+fn nanoseconds()->Option<i64> {
+    let mut now=Time {sec:0,nsec:0};
+    // SAFETY: a live structure.
+    if unsafe {clock_gettime(0,&mut now)}!=0 {None} else {Some(now.nsec)}
+}
 }
 
 /// # Safety
@@ -89,19 +116,10 @@ pub unsafe extern "C" fn __res_mkquery(
             core::ptr::null_mut(),
         )
     };
-    let Some(fields) = query_fields(op, class, kind, wire, cap) else {
-        return -1;
-    };
-    let mut now = Time { sec: 0, nsec: 0 };
-    if unsafe { clock_gettime(0, &mut now) } != 0 {
+    if cap < 0 {
         return -1;
     }
-    let Some(id) = time_id(now.nsec) else {
-        return -1;
-    };
-    finish_packet(&mut q, fields, id);
-    unsafe {
-        core::ptr::copy_nonoverlapping(q.as_ptr(), dest, fields.size);
-    }
-    fields.size as i32
+    // SAFETY: the contract.
+    let dest = unsafe { Room::new(dest, cap as usize) };
+    question(q, op, class, kind, wire, dest)
 }

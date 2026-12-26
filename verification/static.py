@@ -195,11 +195,12 @@ units = {
     "env": (22, {"decisions": "name length matches inside keep retain allocation append_size vector_len first compact live replace_entry prepare_append"}),
     "sigmask": (24, {"": "__libc_current_sigrtmin __libc_current_sigrtmax empty_word app_signals status_signal mutable_signal signal_index insert remove contains public_word valid_how unite intersect is_empty status_code errno_code queue_head queue_word queue_args group_target"}),
     "dup": (13, {"": "write_duplicate duplicate strdup strndup wide_request", "scans": "width"}),
-    "net": (167, {
+    "net": (182, {
+        "ip": "read_address write_text write4 write6",
         "wire": "decode16 decode32 encode16 encode32 load16 load32 store16 store32",
         "wire_names": "octets target skip usable label expand message",
         "sockmark":"mark_result",
-        "query": "query_fields time_id finish_packet",
+        "query": "query_fields time_id finish_packet question now",
         "ether_checked": "octet upper hex_pair field_offset valid_delim end_ok",
         "legacy": "unpack_addr octet put_prefix lex_accept class_pair class_join",
         "checks": ("raw_errno socket_fallback accept_fallback only_flags swap16 swap32 digit10 digit16 "
@@ -378,6 +379,7 @@ trust = {
     ("execpath", "standalone"): {"attempt"},  # execve and errno
     ("procfd", "standalone"): {"errno", "terminal", "target", "places"},  # errno, isatty, readlink, stat and fstat
     ("msg", "standalone"): {"send_one", "clear_pads"},  # one element of the array of the C caller
+    ("net", "query"): {"nanoseconds"},  # clock_gettime
     ("glob", "standalone"): {"wordfree_release_slot"},  # one C slot load + native free; allocation/lifetime is caller-owned
     # The promises of a C caller about its memory, C functions and the kernel.
     ("stdio", "buffer"): {"lend", "given", "valued", "copy", "copy_within", "zero", "kernel_read", "kernel_readv",

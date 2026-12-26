@@ -180,11 +180,12 @@
     "anchors": [
       "net::query::query_fields",
       "net::query::time_id",
-      "net::query::finish_packet"
+      "net::query::finish_packet",
+      "net::query::question"
     ],
     "property": "Checks the complete admissible header and return-width range, exact clock folding and frame-preserving output fields around the encoded question name.",
-    "trust": "C input/output regions, native name encoder adapter, real-time clock and final output copy.",
-    "remaining": "In-memory query construction only, not a resolver, transport, randomness guarantee or machine proof of clock/lifetime behavior."
+    "trust": "The C caller's string and output, and the clock.",
+    "remaining": "Join the proof with that of dn_comp."
   },
   {
     "symbols": [
@@ -2144,11 +2145,12 @@
       "net::checks::expand_slot",
       "net::checks::expand_groups",
       "net::checks::overlay_ipv4",
-      "net::checks::ipv6"
+      "net::checks::ipv6",
+      "net::ip::read_address"
     ],
     "property": "Actual IPv4 octet spans, numeric group bounds, IPv6 expansion with a single hole and dotted-tail placement.",
-    "trust": "C source-view association, destination pointer writes, string materialization and errno effects.",
-    "remaining": "Prove bidirectional language membership, including invalid-input rejection, and output frame."
+    "trust": "The C caller's string and output of 4 or 16 bytes, as assumption I1 in docs/assumptions.md states it; strnlen.",
+    "remaining": "Prove that exactly the valid texts are accepted."
   },
   {
     "symbols": [
@@ -2165,11 +2167,12 @@
       "net::checks::dotted_text",
       "net::checks::serialize4",
       "net::checks::serialize6",
-      "net::checks::output_plan"
+      "net::checks::output_plan",
+      "net::ip::write_text"
     ],
     "property": "Longest leftmost IPv6 zero run, digit conversion, actual output-capacity checks and bounded formatting.",
-    "trust": "Caller-provided raw addresses, output memory transfers and errno policy.",
-    "remaining": "Prove every accepted formatted representation round-trips and all unrelated output bytes are unchanged."
+    "trust": "The C caller's address and output, as assumption I1 in docs/assumptions.md states it.",
+    "remaining": "Prove that reading the text gives the address again."
   },
   {
     "symbols": [

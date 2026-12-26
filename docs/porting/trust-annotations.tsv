@@ -765,6 +765,30 @@ crates/velc-msg/src/standalone.rs:raw:unsafe-block:b761755ddf	67a0c29ae3	D	verus
 crates/velc-msg/src/standalone.rs:sendmsg:unsafe-block:daeff4aa92	f3ab99c47d	D	boundary: C caller	C caller		high	reading	messages of the C caller; the positions are proven
 crates/velc-msg/src/standalone.rs:sendmmsg:unsafe-block:187e0fdd14	60a1106b8c	D	boundary: C caller	C caller		high	reading	messages of the C caller; the positions are proven
 crates/velc-msg/src/standalone.rs:recvmmsg:unsafe-block:070e0063c2	f298f10761	D	boundary: C caller	C caller		high	reading	messages of the C caller; the positions are proven
+crates/velc-net/src/ether.rs:ether_aton_r:unsafe-block:eb59f97476	226b9b66e3	D	boundary: C caller	C caller		high	reading	strtoul stops at the zero, and each step follows a character that is not zero; the output has six bytes
+crates/velc-net/src/ether.rs:ether_aton_r:unsafe-block:6b7f730169~2	226b9b66e3	D	boundary: C caller	C caller		high	reading	strtoul stops at the zero, and each step follows a character that is not zero; the output has six bytes
+crates/velc-net/src/ether.rs:ether_aton:unsafe-block:e4918b0811	3b48b27095	D	boundary: C caller	C caller		high	reading	hands on the string of the C caller
+crates/velc-net/src/ether.rs:ether_ntoa:unsafe-block:93528d7c96	4684d052e3	D	boundary: C caller, who must not call it from two threads	C caller		high	reading	the static buffer has 18 bytes; musl shares it too
+crates/velc-net/src/ip.rs:read_address:unsafe-fn:5d9e9bd7c0	996ea356b1	D	boundary: C caller	C caller		high	reading	4 or 16 bytes by the family, a string, and the size given; the stores are proven
+crates/velc-net/src/ip.rs:read_address:unsafe-block:600e37837d	996ea356b1	D	boundary: C caller	C caller		high	reading	4 or 16 bytes by the family, a string, and the size given; the stores are proven
+crates/velc-net/src/ip.rs:read_address:unsafe-block:9a345e5591	996ea356b1	D	boundary: C caller	C caller		high	reading	4 or 16 bytes by the family, a string, and the size given; the stores are proven
+crates/velc-net/src/ip.rs:inet_pton:unsafe-block:bae98228dc	3d4e76d85d	D	boundary: C caller	C caller		high	reading	4 or 16 bytes by the family, a string, and the size given; the stores are proven
+crates/velc-net/src/ip.rs:inet_ntop:unsafe-block:5620ec325e	2ae166082f	D	boundary: C caller	C caller		high	reading	4 or 16 bytes by the family, a string, and the size given; the stores are proven
+crates/velc-net/src/legacy.rs:__inet_aton:unsafe-block:d8d361d291	dba971a04c	D	boundary: C caller	C caller		high	reading	strtoul stops at the zero, and each step follows a dot; the output has four bytes
+crates/velc-net/src/legacy.rs:__inet_aton:unsafe-block:dba1f2c652	dba971a04c	D	boundary: C caller	C caller		high	reading	strtoul stops at the zero, and each step follows a dot; the output has four bytes
+crates/velc-net/src/legacy.rs:__inet_aton:unsafe-block:b07229ba4a	dba971a04c	D	boundary: C caller	C caller		high	reading	strtoul stops at the zero, and each step follows a dot; the output has four bytes
+crates/velc-net/src/legacy.rs:__inet_aton:unsafe-block:d5c14fdead	dba971a04c	D	boundary: C caller	C caller		high	reading	strtoul stops at the zero, and each step follows a dot; the output has four bytes
+crates/velc-net/src/legacy.rs:inet_addr:unsafe-block:86118289b9	04cc107979	D	boundary: C caller	C caller		high	reading	hands on the string of the C caller
+crates/velc-net/src/legacy.rs:inet_network:unsafe-block:546c53c819	4bc3031b7c	D	boundary: C caller	C caller		high	reading	hands on the string of the C caller
+crates/velc-net/src/legacy.rs:inet_ntoa:unsafe-block:7da0753cd9	ea475283af	D	boundary: C caller, who must not call it from two threads	C caller		high	reading	the static buffer has 16 bytes; musl shares it too
+crates/velc-net/src/query.rs:nanoseconds:external-body:1d6cee2618	1d6cee2618	D	verus: live local buffers and their sizes; what the call then does is the promise of the kernel	none		high	reading	a live structure
+crates/velc-net/src/query.rs:nanoseconds:unsafe-block:b299ba782a	1d6cee2618	D	verus: live local buffers and their sizes; what the call then does is the promise of the kernel	none		high	reading	a live structure
+crates/velc-net/src/query.rs:__res_mkquery:unsafe-block:8a2dc6c832	c286297f6f	D	boundary: C caller	C caller		high	reading	the string and the size given; a local buffer with 255 bytes after the header
+crates/velc-net/src/query.rs:__res_mkquery:unsafe-block:2d73ad17ec	c286297f6f	D	boundary: C caller	C caller		high	reading	the string and the size given; a local buffer with 255 bytes after the header
+crates/velc-net/src/sockets.rs:point:unsafe-block:4ab9b75d10	eae44ce7e3	D	boundary: C caller	C caller		high	reading	the address and its length, which the kernel uses
+crates/velc-net/src/sockets.rs:accept4:unsafe-block:bf04f076f6	5f3019ec4c	D	boundary: C caller	C caller		high	reading	the address and its length, which the kernel uses
+crates/velc-net/src/sockets.rs:accept4:unsafe-block:bf04f076f6~2	5f3019ec4c	D	boundary: C caller	C caller		high	reading	the address and its length, which the kernel uses
+crates/velc-net/src/sockmark.rs:sockatmark:unsafe-block:26beb235b1	8b9187c417	D	verus: live local buffers and their sizes; what the call then does is the promise of the kernel	none		high	reading	a live integer
 crates/velc-net/src/wire.rs:load16:unsafe-fn:8aef1ea6bd	8e0cf4746a	D	boundary: C caller	network		high	reading	hands on the contract of the C entry: two or four bytes; the positions are proven
 crates/velc-net/src/wire.rs:load16:unsafe-block:3556633094	8e0cf4746a	D	boundary: C caller	network		high	reading	hands on the contract of the C entry: two or four bytes; the positions are proven
 crates/velc-net/src/wire.rs:load32:unsafe-fn:46d0cde6e3	e49fbf17da	D	boundary: C caller	network		high	reading	hands on the contract of the C entry: two or four bytes; the positions are proven

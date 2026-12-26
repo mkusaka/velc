@@ -1,7 +1,9 @@
+use crate::caller::{Room, bytes, head};
 use crate::checks::{self, Write};
 use crate::sockets::{SockLen, errno};
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
+use vstd::prelude::*;
 
 unsafe extern "C" {
     fn strnlen(s: *const c_char, max: usize) -> usize;
@@ -28,6 +30,59 @@ pub extern "C" fn ntohl(x: u32) -> u32 {
     checks::swap32(x)
 }
 
+verus! {
+/// Stores the address that a text stands for. False if it stands for none; then
+/// the first bytes of an IPv4 address are stored, as in musl.
+///
+/// # Safety
+/// `dst` has 4 bytes for AF_INET, and 16 for AF_INET6.
+#[inline(always)]
+unsafe fn read_address(af:i32,s:&[u8],dst:*mut u8)->bool {
+    if af==checks::AF_INET {
+        let r=checks::ipv4(s,0);
+        let mut to=unsafe {Room::new(dst,4)};
+        to.copy(head(&r.data,r.written));
+        return r.valid && s.len()<checks::SOURCE_MAX;
+    }
+    match checks::ipv6(s) {
+        Some(r)=>{
+            let mut to=unsafe {Room::new(dst,16)};
+            to.copy(&r.data);
+            r.valid && s.len()<checks::SOURCE_MAX
+        }
+        None=>false,
+    }
+}
+/// Stores the text of an address with a zero. False if it does not fit; then an
+/// IPv4 address is cut off, as in musl.
+#[inline(always)]
+fn write_text(af:i32,out:&checks::Text,mut to:Room<'_,u8>)->bool
+    requires out.len<=40,
+{
+    match checks::output_plan(af,out.len,to.len()) {
+        Write::Full(n)=>{
+            to.copy(head(&out.bytes,n));
+            to.set(n,0);
+            true
+        }
+        Write::Truncate(n)=>{
+            to.copy(head(&out.bytes,n));
+            to.set(n,0);
+            false
+        }
+        Write::Empty=>false,
+    }
+}
+#[inline(always)]
+fn write4(a:[u8;4],to:Room<'_,u8>)->bool {
+    write_text(checks::AF_INET,&checks::serialize4(a),to)
+}
+#[inline(always)]
+fn write6(a:[u8;16],to:Room<'_,u8>)->bool {
+    write_text(checks::AF_INET6,&checks::serialize6(a),to)
+}
+}
+
 /// # Safety
 /// s points to a readable C string. dst is writable for a native address of
 /// the specified family and does not alias s.
@@ -36,24 +91,10 @@ pub unsafe extern "C" fn inet_pton(af: c_int, s: *const c_char, dst: *mut c_void
     if af != checks::AF_INET && af != checks::AF_INET6 {
         return errno(checks::EAFNOSUPPORT) as c_int;
     }
-    let n = unsafe { strnlen(s, checks::SOURCE_MAX) };
-    let bytes = unsafe { core::slice::from_raw_parts(s.cast::<u8>(), n) };
-    if af == checks::AF_INET {
-        let r = checks::ipv4(bytes, 0);
-        unsafe { ptr::copy_nonoverlapping(r.data.as_ptr(), dst.cast::<u8>(), r.written) };
-        return i32::from(r.valid && n < checks::SOURCE_MAX);
-    }
-    if let Some(candidate) = checks::ipv6(bytes) {
-        unsafe {
-            ptr::copy_nonoverlapping(
-                candidate.data.as_ptr(),
-                dst.cast::<u8>(),
-                candidate.data.len(),
-            )
-        };
-        i32::from(candidate.valid && n < checks::SOURCE_MAX)
-    } else {
-        0
+    // SAFETY: the contract; the string has a value up to its zero.
+    unsafe {
+        let text = bytes(s.cast(), strnlen(s, checks::SOURCE_MAX));
+        i32::from(read_address(af, text, dst.cast()))
     }
 }
 
@@ -67,31 +108,20 @@ pub unsafe extern "C" fn inet_ntop(
     dst: *mut c_char,
     cap: SockLen,
 ) -> *const c_char {
-    let out = match af {
-        checks::AF_INET => checks::serialize4(unsafe { src.cast::<[u8; 4]>().read() }),
-        checks::AF_INET6 => checks::serialize6(unsafe { src.cast::<[u8; 16]>().read() }),
-        _ => {
-            errno(checks::EAFNOSUPPORT);
-            return ptr::null();
+    // SAFETY: the contract.
+    let full = unsafe {
+        let to = Room::new(dst.cast(), cap as usize);
+        match af {
+            checks::AF_INET => write4(src.cast::<[u8; 4]>().read(), to),
+            checks::AF_INET6 => write6(src.cast::<[u8; 16]>().read(), to),
+            _ => {
+                errno(checks::EAFNOSUPPORT);
+                return ptr::null();
+            }
         }
     };
-    if out.overflow {
-        errno(checks::ENOSPC);
-        return ptr::null();
-    }
-    match checks::output_plan(af, out.len, cap as usize) {
-        Write::Full(n) => {
-            unsafe {
-                ptr::copy_nonoverlapping(out.bytes.as_ptr(), dst.cast::<u8>(), n);
-                dst.add(n).write(0);
-            }
-            return dst;
-        }
-        Write::Truncate(n) => unsafe {
-            ptr::copy_nonoverlapping(out.bytes.as_ptr(), dst.cast::<u8>(), n);
-            dst.add(n).write(0);
-        },
-        Write::Empty => {}
+    if full {
+        return dst;
     }
     errno(checks::ENOSPC);
     ptr::null()
