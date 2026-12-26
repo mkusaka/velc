@@ -339,7 +339,21 @@ pub unsafe extern "C" fn __fstatat(
     if path.is_null() {
         return errno(14) as c_int;
     }
-    let head = unsafe { path.cast::<u8>().read() };
+    // Only the kernel reads the path where its first byte does not matter, so
+    // that a bad address is EFAULT.
+    let matters = match flags {
+        checks::AT_EMPTY_PATH => fd >= 0,
+        0 | checks::AT_SYMLINK_NOFOLLOW => {
+            cfg!(target_arch = "x86_64") && fd != checks::AT_FDCWD
+        }
+        _ => false,
+    };
+    let head = if matters {
+        // SAFETY: the caller's C path.
+        unsafe { path.cast::<u8>().read() }
+    } else {
+        b'.'
+    };
     let mut storage = MaybeUninit::<Stat>::zeroed();
     let k = storage.as_mut_ptr() as usize;
     let p = path as usize;
