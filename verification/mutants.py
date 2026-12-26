@@ -85,7 +85,7 @@ ROWS = [
     ("thread_sync_extra", "standalone.rs", "end_once", "if once_notify(old)", "if !once_notify(old)"),
     ("thread_sync_extra", "standalone.rs", "wake_waiters", "wake_crowd(a, 129,", "wake_crowd(a, 1,"),
     ("thread_sync_extra", "standalone.rs", "end_once", "if once_notify(old)", "if once_notify(old) && completed"),
-    ("thread_sync_extra", "standalone.rs", "end_once", "once_restore(completed)", "once_restore(!completed)"),
+    ("thread_sync_extra", "standalone.rs", "leave_once", "once_restore(completed)", "once_restore(!completed)"),
     ("thread_sync_extra", "standalone.rs", "run_once", "end_once(once, true,", "end_once(once, false,"),
     ("thread_sync_extra", "standalone.rs", "run_once", "if chosen {", "if !chosen {"),
     ("thread_sync_extra", "standalone.rs", "__pthread_once", "if once_state(s).0 {", "if once_state(s).1 {"),

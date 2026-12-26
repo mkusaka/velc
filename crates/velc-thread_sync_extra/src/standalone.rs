@@ -255,14 +255,15 @@ fn wake_waiters(a: &AtomicU32, Tracked(inv): Tracked<&SharedCrowd>, Tracked(shar
     wake_crowd(a, 129, Tracked(inv), Tracked(share))
 }
 
-/// The function returned, or its thread was cancelled in it.
+/// Takes back the word. The result is what was there; 3 means that somebody waits
+/// and has to be woken.
 #[inline(always)]
-fn end_once(a: &AtomicU32, completed: bool, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Tracked<Share>)
-    -> (r: (Tracked<Share>, Tracked<Past<Crowd>>))
+fn leave_once(a: &AtomicU32, completed: bool, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Tracked<Share>)
+    -> (r: (u32, Tracked<Share>, Tracked<Past<Crowd>>))
     requires of_crowd(a, inv, once_meaning(), 128), owns(share, inv, writer()),
     ensures
-        r.0@.id() == share.id(), owns(r.0@, inv, nothing()),
-        was(inv.constant(), r.1@, Meaning { done: completed, ..unused() }),
+        r.1@.id() == share.id(), owns(r.1@, inv, if r.0 == 3 { owing_all() } else { nothing() }),
+        was(inv.constant(), r.2@, Meaning { done: completed, ..unused() }),
 {
     let tracked mut share = share;
     let tracked past;
@@ -276,13 +277,25 @@ fn end_once(a: &AtomicU32, completed: bool, Tracked(inv): Tracked<&SharedCrowd>,
             past = recall(&c, inv.constant(), new as int);
         }
     });
+    (old, Tracked(share), Tracked(past))
+}
+
+/// The function returned, or its thread was cancelled in it.
+#[inline(always)]
+fn end_once(a: &AtomicU32, completed: bool, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Tracked<Share>)
+    -> (r: (Tracked<Share>, Tracked<Past<Crowd>>))
+    requires of_crowd(a, inv, once_meaning(), 128), owns(share, inv, writer()),
+    ensures
+        r.0@.id() == share.id(), owns(r.0@, inv, nothing()),
+        was(inv.constant(), r.1@, Meaning { done: completed, ..unused() }),
+{
+    let (old, Tracked(share), Tracked(past)) = leave_once(a, completed, Tracked(inv), Tracked(share));
     if once_notify(old) {
-        (wake_waiters(a, Tracked(inv), Tracked(share)), Tracked(past))
-    } else {
-        // Nobody sleeps, so nothing is owed.
-        assert(old != 3);
-        (Tracked(share), Tracked(past))
+        return (wake_waiters(a, Tracked(inv), Tracked(share)), Tracked(past));
     }
+    // Nobody sleeps, so nothing is owed.
+    assert(old != 3);
+    (Tracked(share), Tracked(past))
 }
 
 /// The function pointer of the C caller, a type that the verifier does not know.
