@@ -63,7 +63,7 @@ for group; do
         suite driver bash $t/driver/check.sh "$work/sdk" ;;
     base)
         suite paths python3 $t/paths/run.py --musl "$musl" --velc "$lib" &
-        paired gaps & paired timezone & paired locale & paired process & paired regex & paired memstr ;;
+        paired gaps & paired timezone & paired locale & paired process & paired regex & paired memstr & paired dns ;;
     threads)
         suite threads python3 $t/threads/run.py --musl "$musl" --velc "$lib" --out "$work/threads"
         suite dynamic python3 $t/dynamic/run.py --musl "$musl" --velc "$lib" --out "$work/dynamic" ;;
