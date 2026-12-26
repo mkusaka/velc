@@ -7,16 +7,67 @@ mod calls;
 mod numbers;
 
 point!(crate::arch::syscall);
-fn page(address: usize) -> usize {
-    address & !4095
+static mut WAITS: usize = 0;
+/// In place of the wait for the threads that use shared memory.
+fn no_users() {
+    unsafe {
+        assert!(calls::COUNT == 0);
+        WAITS += 1;
+    }
+}
+static mut PAGE: usize = 4096;
+unsafe extern "C" fn vector(kind: usize) -> usize {
+    assert!(kind == 6);
+    unsafe { PAGE }
 }
 calls! { all, crate::arch::native_syscall, crate::linux::__errno_location, crate::linux::__velc_syscall_cp:
-    call __munmap(a, n) => munmap [a, n];
-    call __mprotect(a, n, p) => mprotect [page(a.addr()), page(a.addr().wrapping_add(n).wrapping_add(4095)).wrapping_sub(page(a.addr())), p];
     call __lsysinfo(p) => sysinfo [p];
     call personality(p) => personality [p];
     call __velc_prctl(o, a, b, c, d) => prctl [o, a, b, c, d];
     point pause() => ppoll [0, 0, 0, 0, 8];
+}
+
+/// For the three page sizes of AArch64.
+#[kani::proof]
+#[kani::unwind(8)]
+#[kani::stub(crate::arch::native_syscall, calls::kernel)]
+#[kani::stub(crate::linux::__errno_location, calls::errno)]
+#[kani::stub(crate::linux::__getauxval, vector)]
+fn protect() {
+    match kani::any() {
+        0 => protect_pages(4096),
+        1 => protect_pages(16384),
+        _ => protect_pages(65536),
+    }
+}
+fn protect_pages(size: usize) {
+    use calls::Argument;
+    let (p, n, prot, before): (*mut core::ffi::c_void, usize, i32, i32) =
+        (Argument::free(), kani::any(), kani::any(), kani::any());
+    unsafe {
+        PAGE = size;
+        calls::ERRNO = before;
+    }
+    let r = unsafe { __mprotect(p, n, prot) };
+    let start = p.addr() & !(size - 1);
+    let end = p.addr().wrapping_add(n).wrapping_add(size - 1) & !(size - 1);
+    let words = [start, end.wrapping_sub(start), prot.register()];
+    assert!(r == calls::one_call("call", numbers::mprotect, &words, before) as i32);
+}
+
+#[kani::proof]
+#[kani::unwind(8)]
+#[kani::stub(crate::arch::native_syscall, calls::kernel)]
+#[kani::stub(crate::linux::__errno_location, calls::errno)]
+#[kani::stub(crate::vm::wait, no_users)]
+fn unmap() {
+    use calls::Argument;
+    let (p, n, before): (*mut core::ffi::c_void, usize, i32) =
+        (Argument::free(), kani::any(), kani::any());
+    unsafe { calls::ERRNO = before };
+    let r = unsafe { __munmap(p, n) };
+    assert!(r == calls::one_call("call", numbers::munmap, &[p.addr(), n], before) as i32);
+    assert!(unsafe { WAITS } == 1);
 }
 
 /// Rows with conditions that come before the call.
@@ -24,6 +75,7 @@ calls! { all, crate::arch::native_syscall, crate::linux::__errno_location, crate
 #[kani::unwind(8)]
 #[kani::stub(crate::arch::native_syscall, calls::kernel)]
 #[kani::stub(crate::linux::__errno_location, calls::errno)]
+#[kani::stub(crate::vm::wait, no_users)]
 fn mappings() {
     use calls::Argument;
     let (p, n, m, prot, flags, fd): (*mut core::ffi::c_void, usize, usize, i32, i32, i32) = (
@@ -52,6 +104,7 @@ fn mappings() {
             before,
         );
         assert!(r.addr() == want);
+        assert!(unsafe { WAITS } == (flags & 2 != 0) as usize);
     } else {
         let r = unsafe { __mmap(p, n, prot, flags, fd, off) };
         // OFF_MASK of musl for pages of 4096 bytes and a `long` of 64 bits.
@@ -61,6 +114,7 @@ fn mappings() {
         if n >= isize::MAX as usize {
             return refused(r, 12);
         }
+        assert!(unsafe { WAITS } == (flags & 0x10 != 0) as usize);
         let anonymous = p.is_null() && flags & 0x20 != 0 && flags & 0x10 == 0;
         if anonymous && unsafe { calls::ANSWERS[0] } == 1usize.wrapping_neg() {
             assert!(r.addr() == usize::MAX && unsafe { calls::ERRNO } == 12);
