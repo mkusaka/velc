@@ -177,6 +177,15 @@ static void cancels(void)
 int main(void)
 {
 	alarm(200); setvbuf(stdout, 0, _IOLBF, 0);
+	/* The first byte of a line is never a separator, whether a colon or a zero. */
+	static const char users[] = ":x:11:12:g:d:s\n::13:14:g:d:s\n:::15:16:g:d:s\n\0a:x:17:18:g:d:s\n\0:x:19:20:g:d:s\n\0\0:x:21:22:g:d:s\n\na\0b:x:23:24:g:d:s\nc:x:25:26:\0:d:s\n\0",
+		groups[] = ":x:11:user\n::12:user\n:::13:user\n\0a:x:14:user\n\0:x:15:user\n\0\0:x:16:user\n\na\0b:x:17:user\nc:x:18:user\0,b\nd:x:19:\0user\n\0";
+	int out = open("/etc/passwd", O_CREAT | O_WRONLY, 0644); write(out, users, sizeof users - 1); close(out);
+	out = open("/etc/group", O_CREAT | O_WRONLY, 0644); write(out, groups, sizeof groups - 1); close(out);
+	puts("## strange lines"); basic(); PW(getpwnam(":")); PW(getpwnam(":x")); PW(getpwnam("::")); PW(getpwnam("a")); GR(getgrnam("")); GR(getgrnam(":")); GR(getgrnam(":x")); GR(getgrnam("::")); GR(getgrnam("a"));
+	for (int id = 11; id < 27; id++) { PW(getpwuid(id)); GR(getgrgid(id)); }
+	FILE *f = fopen("/etc/passwd", "r"); for (struct passwd *w; (w = fgetpwent(f));) show_pw("file", w, 0); fclose(f);
+	f = fopen("/etc/group", "r"); for (struct group *w; (w = fgetgrent(f));) show_gr("file", w, 0); fclose(f);
 	put("/etc/passwd", "root:x:0:0:root:/root:/bin/sh\nbad line\nuser:x:5:5:U Ser:/:/bin/sh\nnum:x:5z:5:::\n:odd:1:2:3:4:5\nlast:x:9:9:::");
 	put("/etc/group", "root:x:0:\nnone:x:77:\ntwo:x:78:user,root\nbad:x\nthree:x:100:a,user,b,c,d\n:odd:79:user\nfour:x:101:root,user,x,y,z,w,v");
 	puts("## no directory"); basic(); cancels();
