@@ -46,7 +46,7 @@ ENDLESS = {
     "crates/velc-stdio/src/stream_lock.rs": "contend",
     "crates/velc-sync/src/standalone.rs": "enter leave",
     "crates/velc-temp/src/entropy.rs": "gather",
-    "crates/velc-thread_sync_extra/src/standalone.rs": "begin_once enter",
+    "crates/velc-thread_sync_extra/src/standalone.rs": "begin_once enter spin_wait",
     "crates/velc-wait/src/normal.rs": "wait_for",
     "crates/velc-wait/src/standalone.rs": "enter",
 }

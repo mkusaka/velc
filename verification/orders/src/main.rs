@@ -168,6 +168,7 @@ fn main() {
     match name {
         "lock" => check(threads, || Guarded::new(lock::new()), |s, id| lock::with(&s.0, id, &|| s.add()), counted),
         "stream" => check(threads, || Guarded::new(stream::new()), |s, id| stream::with(&s.0, id, &|| s.add()), counted),
+        "spin" => check(threads, || Guarded::new(extra::new_once()), |s, id| extra::spin(&s.0, id, &|| s.add()), counted),
         "mutex" => check(threads, || Guarded::new(wait::new()), |s, id| wait::with(&s.0, id, &|| s.add()), counted),
         "shared" => check(
             threads,

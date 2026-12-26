@@ -65,11 +65,6 @@ fn once_notify(old:u32)->(r:bool)
 {old==3}
 
 #[inline(always)]
-fn spin_value(acquired:bool)->(r:i32)
- ensures r==if acquired {0i32}else{16i32}
-{if acquired {0}else{16}}
-
-#[inline(always)]
 fn init_limit(count:u32)->(r:Option<u32>)
  ensures r.is_none()==(count==0 || count>0x7fffffff),
  r.is_some() ==> r.unwrap() as int+1==count as int
@@ -311,28 +306,120 @@ pub unsafe extern "C" fn pthread_spin_init(p: *mut AtomicU32, _shared: i32) -> i
 pub extern "C" fn pthread_spin_destroy(_p: *mut AtomicU32) -> i32 {
     0
 }
+
+verus! {
+/// EBUSY, the value of a lock that is taken.
+const TAKEN: u32 = 16;
+
+/// No thread sleeps on a spin lock, so its word never has a mark.
+spec fn unmarked() -> spec_fn(int) -> int { |v: int| if v == 0 { free() } else { owned() } }
+
+/// Zero, and the caller owns the lock, or EBUSY.
+#[inline(always)]
+fn spin_try(a: &AtomicU32, Tracked(inv): Tracked<&Shared>) -> (r: (i32, Tracked<Share>))
+    requires of_unsigned(a, inv, unmarked()),
+    ensures r.0 == 0 || r.0 == 16, has(r.1@, inv, if r.0 == 0 { owner() } else { nothing() }),
+{
+    let tracked mut share = no_share(inv.constant().book);
+    let got;
+    open_atomic_invariant!(inv => c => {
+        let ghost before = c;
+        got = unsigned::exchange(a, 0, TAKEN, Acquire, Tracked(&mut c.word));
+        proof {
+            if got is Ok {
+                share = on_take(&mut c, share, inv.constant(), before);
+            }
+        }
+    });
+    (if got.is_ok() { 0 } else { TAKEN as i32 }, Tracked(share))
+}
+
+/// Returns as the owner.
+#[inline(always)]
+#[verifier::exec_allows_no_decreases_clause]
+fn spin_wait(a: &AtomicU32, Tracked(inv): Tracked<&Shared>) -> (r: Tracked<Share>)
+    requires of_unsigned(a, inv, unmarked()),
+    ensures has(r@, inv, owner()),
+{
+    let tracked mut share = no_share(inv.constant().book);
+    loop
+        invariant of_unsigned(a, inv, unmarked()), has(share, inv, nothing()),
+    {
+        if unsigned::glance(a) == 0 {
+            let got;
+            open_atomic_invariant!(inv => c => {
+                let ghost before = c;
+                got = unsigned::exchange_weak(a, 0, TAKEN, Acquire, Tracked(&mut c.word));
+                proof {
+                    if got is Ok {
+                        share = on_take(&mut c, share, inv.constant(), before);
+                    }
+                }
+            });
+            if got.is_ok() {
+                return Tracked(share);
+            }
+        }
+        relax();
+    }
+}
+
+#[inline(always)]
+fn spin_give_back(a: &AtomicU32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
+    requires of_unsigned(a, inv, unmarked()), has(share, inv, owner()),
+    ensures has(r@, inv, nothing()),
+{
+    let tracked mut share = share;
+    open_atomic_invariant!(inv => c => {
+        let ghost before = c;
+        unsigned::store(a, 0, Release, Tracked(&mut c.word));
+        proof { share = on_release(&mut c, share, inv.constant(), before); }
+    });
+    Tracked(share)
+}
+
+#[verifier::external_body]
+#[inline(always)]
+fn relax() {
+    core::hint::spin_loop();
+}
+
+#[inline(always)]
+fn spin_lock(a: &AtomicU32) {
+    spin_wait(a, live_unsigned(a, Ghost(unmarked())));
+}
+
+#[inline(always)]
+fn spin_trylock(a: &AtomicU32) -> i32 {
+    spin_try(a, live_unsigned(a, Ghost(unmarked()))).0
+}
+
+#[inline(always)]
+fn spin_unlock(a: &AtomicU32) {
+    let Tracked(inv) = live_unsigned(a, Ghost(unmarked()));
+    let share = owned_by_caller(Tracked(inv));
+    spin_give_back(a, Tracked(inv), share);
+}
+}
+
 #[unsafe(no_mangle)]
 /// # Safety
 /// Pointer names a live native spinlock.
 pub unsafe extern "C" fn pthread_spin_trylock(p: *mut AtomicU32) -> i32 {
-    let s = unsafe { &*p };
-    spin_value(s.compare_exchange(0, 16, Acquire, Relaxed).is_ok())
+    spin_trylock(unsafe { &*p })
 }
 #[unsafe(no_mangle)]
 /// # Safety
 /// Pointer names a live native spinlock.
 pub unsafe extern "C" fn pthread_spin_lock(p: *mut AtomicU32) -> i32 {
-    let s = unsafe { &*p };
-    while s.load(Relaxed) != 0 || s.compare_exchange_weak(0, 16, Acquire, Relaxed).is_err() {
-        core::hint::spin_loop();
-    }
+    spin_lock(unsafe { &*p });
     0
 }
 #[unsafe(no_mangle)]
 /// # Safety
 /// Pointer names a live native spinlock held by the caller.
 pub unsafe extern "C" fn pthread_spin_unlock(p: *mut AtomicU32) -> i32 {
-    unsafe { &*p }.store(0, Release);
+    spin_unlock(unsafe { &*p });
     0
 }
 
@@ -516,3 +603,7 @@ pub unsafe extern "C" fn pthread_barrier_wait(p: *mut Barrier) -> i32 {
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]
 mod arch;
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/thread_sync_extra.rs"]
+mod bounded;

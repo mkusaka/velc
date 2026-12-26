@@ -99,6 +99,7 @@ state for which the invariant does not hold.
 | `wait`, normal mutexes and the gate of a condition | the same, with the two words of a mutex | robust and priority-inheriting mutexes; that a thread touches the queue only while it has the gate |
 | `wait`, the queue of a condition | with the ownership of every node: for any number of waiters, arrival, withdrawal from any place, and one or all wakeups keep both ends, both links and the order | the same |
 | `thread_sync_extra`, the gate of a barrier and `pthread_once` | the same; one thread at a time runs the function of `pthread_once` | the rounds of a barrier; that the function never runs again after it returned |
+| `thread_sync_extra`, spin locks | at most one owner | that a thread which spins gets the lock at some time |
 | `sync`, reader-writer locks | a writer is alone; who removes the mark wakes everybody | fairness: a writer may wait for ever, as with musl |
 
 `verification/liveness.py` proves that such a thread does get on (the
@@ -140,10 +141,13 @@ with `cfg(kani)` alone; the shipped objects do not change.
 | unit | for all | compared with |
 |---|---|---|
 | `quad`, `long double` on AArch64 | operands of comparisons, negation and conversions from and to `double`, `float` and integers; sums and differences with an operand that is not finite | the IEEE 754 arithmetic of CBMC, rounding to nearest, without exception flags |
-| `quad`: `floorl`, `ceill`, `truncl`, `roundl`, `modfl`, `rintl`, `nearbyintl`, `lrintl`, `frexpl`, `ilogbl`, `nextafterl`, `nexttoward`, `nexttowardf`, `fmaxl`, `fminl`, `copysignl`, `fabsl`, classification and sign | arguments, in every rounding mode | the encoding of the exact result, and the exception flags |
-| `complex`: parts, conjugate and projection | arguments | encodings |
-| `dirfd`, `ipc`, `linux`, `net`, `posix`, `posixmq`, `postimer`, `sysadmin`, `termios`, `vector`, `xattr`: 118 functions that are one system call (`fcntl` without `F_GETOWN` and `F_DUPFD_CLOEXEC`) | arguments and answers of the kernel | the statement of musl 1.2.6: the AArch64 number, every register, cancellation, the result and `errno` |
+| `quad`: `floorl`, `ceill`, `truncl`, `roundl`, `modfl`, `rintl`, `nearbyintl`, `lrintl`, `lroundl`, `logbl`, `frexpl`, `ilogbl`, `nextafterl`, `nexttoward`, `nexttowardf`, `fmaxl`, `fminl`, `copysignl`, `fabsl`, classification and sign | arguments, in every rounding mode | the encoding of the exact result, and the exception flags |
+| `complex`, `quad`: parts, conjugate and projection | arguments | encodings |
+| `dirfd`, `ipc`, `linux`, `net`, `posix`, `posixmq`, `postimer`, `sysadmin`, `termios`, `vector`, `xattr`: 120 functions that are one system call, `poll`, `statfs` and `fstatfs` (`fcntl` without `F_GETOWN` and `F_DUPFD_CLOEXEC`) | arguments and answers of the kernel | the statement of musl 1.2.6: the AArch64 number, every register, cancellation, the result and `errno` |
 | `pattr`, `spawn`, `termios`: the functions that only read or change an object | contents of the object and arguments | the statements of musl 1.2.6, and that no other word changes |
+| `wctype`, the functions with a locale | characters | the functions without one, which `tests/aarch64/every` compares with musl |
+| `sysadmin`: `issetugid`; `aio`: `aio_error`, `aio_return`; `thread_meta`: priority ceilings and concurrency | the auxiliary vector, contents of the object, arguments | the statements of musl 1.2.6 |
+| `thread_sync_extra`: spin locks | one call in one thread, from a free or a taken lock; not what other threads do | the statements of musl 1.2.6 |
 | `regex`, the array that every allocation of the engine uses | one operation from any valid state of up to 9 elements, with an allocator that may fail | a plain array, and the count of live blocks |
 | `mb`, one character of `mbrtowc`, `wcrtomb`, `mbrtoc16` and `c16rtomb` | all bytes, lengths, characters, both locales, and every state that musl can leave; this is the whole domain | the algorithms of musl 1.2.6, with the state and `errno` |
 | `avl`, the rotation of `tsearch` and `tdelete` | subtrees of any height up to 90, so not bounded by the size of the tree | the order of the keys, balance, heights and the reported change |

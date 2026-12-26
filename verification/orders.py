@@ -24,7 +24,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 HERE = ROOT / "verification/orders"
 # Name with the number of threads: the most preemptions, or None for all orders.
 TESTS = {"lock2": None, "lock3": 3, "stream2": None, "stream3": 3, "mutex2": None, "mutex3": 3, "shared2": None,
-         "shared3": 2, "once2": None, "once3": 2, "cond2": None, "cond3": 3, "timed3": 3, "barrier2": 4, "barrier3": 2}
+         "shared3": 2, "once2": None, "once3": 2, "cond2": None, "cond3": 3, "timed3": 3, "spin2": None, "spin3": 1,
+         "barrier2": 4, "barrier3": 2}
 # File, right, wrong, tests that must fail.
 SYNC, EXTRA = "velc-sync/src/standalone.rs", "velc-thread_sync_extra/src/standalone.rs"
 WAIT = "velc-wait/src/standalone.rs"
@@ -39,6 +40,9 @@ ROWS = [
     (NORMAL, "held, 0, Release", "held, 0, Relaxed", ["mutex2"]),
     (SYNC, "word, observed, next, Ordering::Acquire", "word, observed, next, Ordering::Relaxed", ["shared2"]),
     (SYNC, "word, old, next, Ordering::Release", "word, old, next, Ordering::Relaxed", ["shared2"]),
+    (EXTRA, "exchange(a, 0, TAKEN, Acquire", "exchange(a, 0, TAKEN, Relaxed", ["spin2"]),
+    (EXTRA, "exchange_weak(a, 0, TAKEN, Acquire", "exchange_weak(a, 0, TAKEN, Relaxed", ["spin2"]),
+    (EXTRA, "unsigned::store(a, 0, Release", "unsigned::store(a, 0, Relaxed", ["spin2"]),
     (EXTRA, "a, new, Release", "a, new, Relaxed", ["once2"]),
     (EXTRA, "b.phase.store(next_phase(phase), Release)", "b.phase.store(next_phase(phase), Relaxed)", ["barrier2"]),
     # The last thread ends the barrier although others still use it.
@@ -211,7 +215,9 @@ use vstd::{invariant::open_atomic_invariant, prelude::*};
 #[path = "proof.rs"]
 mod proof;
 use proof::{word::unsigned, *};
-""" + functions(unit, "once_state once_restore once_notify live_once park_once unpark_once begin_once end_once try_once"
+const TAKEN: u32 = 16;
+""" + replace(functions(unit, "spin_wait spin_give_back spin_try spin_lock spin_trylock spin_unlock relax"), pause)
+        + functions(unit, "once_state once_restore once_notify live_once park_once unpark_once begin_once end_once try_once"
                 " finish_once wait wake gate_handoff gate_waiting barrier_wake barrier_route registered next_phase"
                 " last_leaver park unpark enter give_back gate_lock gate_unlock")
         + structure(unit, "Barrier")
@@ -225,6 +231,12 @@ pub fn new_once() -> AtomicU32 { AtomicU32::new(0) }
 pub fn once(a: &AtomicU32, init: impl Fn() -> bool) {
     if once_state(a.load(Acquire)).0 { return; }
     if try_once(a) { finish_once(a, init()); }
+}
+/// The second thread tries before it waits.
+pub fn spin(a: &AtomicU32, id: u32, inside: &dyn Fn()) {
+    if id != 2 || spin_trylock(a) != 0 { spin_lock(a); }
+    inside();
+    spin_unlock(a);
 }
 pub fn new_barrier(threads: u32) -> Barrier {
     let zero = || AtomicU32::new(0);

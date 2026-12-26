@@ -3827,16 +3827,29 @@
   },
   {
     "symbols": [
-      "call_once",
-      "pthread_barrier_destroy",
-      "pthread_barrier_init",
-      "pthread_barrier_wait",
-      "pthread_once",
       "pthread_spin_destroy",
       "pthread_spin_init",
       "pthread_spin_lock",
       "pthread_spin_trylock",
       "pthread_spin_unlock"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "thread_sync_extra::spin_wait",
+      "thread_sync_extra::spin_try",
+      "thread_sync_extra::spin_give_back"
+    ],
+    "property": "Every interleaving of the atomic operations keeps at most one owner; a lock and a successful trylock return as that owner.",
+    "trust": "A live initialized lock, unlock only by the owner, the model of one atomic word, and that acquire and release order what the lock protects, which a bounded search under C11 checks.",
+    "remaining": "That a spinning thread gets the lock at some time needs a fair scheduler."
+  },
+  {
+    "symbols": [
+      "call_once",
+      "pthread_barrier_destroy",
+      "pthread_barrier_init",
+      "pthread_barrier_wait",
+      "pthread_once"
     ],
     "classification": "checked-logic",
     "anchors": [

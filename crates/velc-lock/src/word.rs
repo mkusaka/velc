@@ -65,6 +65,21 @@ macro_rules! word {
                 a.swap(new, order)
             }
 
+            /// The owner of a lock gives it back. No other thread writes to
+            /// the word of an owned lock without a mark, so this is the next
+            /// write after the one that took it.
+            #[verifier::external_body]
+            #[verifier::atomic]
+            #[inline(always)]
+            pub fn store(a: &$atomic, new: $value, order: Ordering, Tracked(p): Tracked<&mut Permission>)
+                requires old(p).id() == id(a),
+                ensures final(p).id() == old(p).id(), final(p).value() == new,
+                opens_invariants none
+                no_unwind
+            {
+                a.store(new, order)
+            }
+
             /// Any value that the word had.
             #[verifier::external_body]
             #[inline(always)]

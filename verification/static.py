@@ -245,11 +245,11 @@ trust = {
     # The C caller's promise, one address, and what the kernel does.
     ("sem", "standalone"): {"live", "word", "park", "wake", "malformed", "pause"},
     # The same for the locks. `Permission` is the right to change one word.
-    ("lock", "word"): {"exchange", "exchange_weak", "swap", "glance", "observe", "Permission"},
+    ("lock", "word"): {"exchange", "exchange_weak", "swap", "store", "glance", "observe", "Permission"},
     ("lock", "proof"): {"live_signed", "live_unsigned", "live_crowd", "owned_by_caller", "part_of_caller"},
     ("lock", "lib"): {"park", "unpark", "pause"},
     ("stdio", "stream_lock"): {"park", "unpark"},
-    ("thread_sync_extra", "standalone"): {"park", "unpark", "park_once", "unpark_once"},
+    ("thread_sync_extra", "standalone"): {"park", "unpark", "park_once", "unpark_once", "relax"},
     ("sync", "standalone"): {"park", "unpark", "address", "expired", "count_waiter", "pause"},
     ("wait", "standalone"): {"park", "unpark"},
     ("wait", "normal"): {"live", "owned_by_caller", "add_one", "subtract_one", "read_count", "park", "unpark",
