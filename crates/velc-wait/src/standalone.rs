@@ -119,13 +119,8 @@ fn mutex_type(a:u32)->(r:(u32,bool))
  ensures r.0==a&3u32,r.0<=2,r.1==(a&128u32!=0)
 {assert(a&3u32<=2u32) by(bit_vector) requires (a & !140u32)<=2;(a&3,a&128!=0)}
 #[inline(always)]
-fn condition_kind(a:u32)->(v:i32)
- ensures v==if (a&0x7fffffffu32)<=1 {0i32}else{95i32}
-{if (a&0x7fffffff)<=1 {0}else{95}}
-#[inline(always)]
 fn cond_fields(a:u32)->(r:(u32,usize))
- requires (a&0x7fffffffu32)<=1
- ensures r.0==a&0x7fffffffu32,r.0<=1,r.1==if a&0x80000000u32!=0{usize::MAX}else{0usize}
+ ensures r.0==a&0x7fffffffu32,r.1==if a&0x80000000u32!=0{usize::MAX}else{0usize}
 {(a&0x7fffffff,if a&0x80000000!=0{usize::MAX}else{0})}
 #[inline(always)]
 fn waiter_admission(v:u32)->(r:Option<u32>)
@@ -202,6 +197,21 @@ fn passed(sec:i64,ns:i64,now:i64,now_ns:i64)->(r:bool)
  ensures r==(sec<now || sec==now && ns<now_ns)
 {sec<now || sec==now && ns<now_ns}
 
+// The kernel waits until a moment only of the clocks 0 and 1. For the others
+// this is the time that is left, or None when the moment has passed.
+#[inline(always)]
+fn time_left(sec:i64,ns:i64,now:i64,now_ns:i64)->(r:Option<(i64,i64)>)
+ requires 0<=ns<1000000000, 0<=now_ns<1000000000
+ ensures
+ r.is_none()==(sec<now || sec==now && ns<now_ns || sec-now>i64::MAX),
+ r.is_some() ==> r.unwrap().0>=0 && 0<=r.unwrap().1<1000000000
+  && r.unwrap().0*1000000000+r.unwrap().1==(sec-now)*1000000000+(ns-now_ns)
+{
+ if passed(sec,ns,now,now_ns) {return None;}
+ let whole=sec.checked_sub(now)?;
+ if ns<now_ns {Some((whole-1,ns-now_ns+1000000000))}else{Some((whole,ns-now_ns))}
+}
+
 // Existing checked mutex ownership has precedence over an invalid deadline.
 // An absent or expired but well-formed absolute time is eligible for the
 // entry checkpoint. The deadline is not read on the bad-owner branch.
@@ -217,9 +227,8 @@ fn futex_error(r:usize)->(e:i32)
 
 #[inline(always)]
 fn futex_wait_op(timed:bool,clock:u32)->(op:usize)
- requires clock<=1
- ensures op==if !timed {128usize}else if clock==0 {393usize}else{137usize}
-{if !timed {128}else if clock==0 {393}else{137}}
+ ensures op==if !timed || clock>1 {128usize}else if clock==0 {393usize}else{137usize}
+{if !timed || clock>1 {128}else if clock==0 {393}else{137}}
 
 #[inline(always)]
 fn wait_retry(r:i32)->(retry:bool)
@@ -293,12 +302,23 @@ fn wait_word(a: &AtomicU32, val: u32, ts: *const Timespec, clock: u32, shared: b
 }
 /// The same wait as a cancellation point.
 fn wait_point(a: &AtomicU32, val: u32, ts: *const Timespec, clock: u32, shared: bool) -> i32 {
+    let mut ts = ts;
+    let left;
     // A deadline that has passed comes before a pending request.
     if !ts.is_null() {
         let mut now = Timespec { sec: 0, ns: 0 };
         // SAFETY: a live deadline and a live output.
         let (end, failed) = unsafe { (&*ts, clock_gettime(clock as i32, &raw mut now)) };
-        if failed == 0 && passed(end.sec, end.ns, now.sec, now.ns) {
+        if failed != 0 {
+            return 22;
+        }
+        if clock > 1 {
+            let Some((sec, ns)) = time_left(end.sec, end.ns, now.sec, now.ns) else {
+                return 110;
+            };
+            left = Timespec { sec, ns };
+            ts = &raw const left;
+        } else if passed(end.sec, end.ns, now.sec, now.ns) {
             return 110;
         }
     }
@@ -541,10 +561,6 @@ pub unsafe extern "C" fn __pthread_mutex_unlock(p: *mut Mutex) -> i32 {
 /// Output is writable and not concurrently used. Optional attr is an initialized native word.
 pub unsafe extern "C" fn pthread_cond_init(p: *mut Cond, a: *const u32) -> i32 {
     let clock = if a.is_null() { 0 } else { unsafe { a.read() } };
-    let e = condition_kind(clock);
-    if e != 0 {
-        return e;
-    }
     unsafe {
         let (clock, shared) = cond_fields(clock);
         p.write(Cond {
@@ -598,9 +614,6 @@ fn signal(c: &Cond, all: bool) -> i32 {
             );
         }
         return 0;
-    }
-    if condition_kind(c.clock) != 0 {
-        return 95;
     }
     queue_lock(&c.gate);
     // SAFETY: the gate is held, so the list belongs to this thread, and the
@@ -687,7 +700,7 @@ pub unsafe extern "C" fn __pthread_cond_timedwait(
     ts: *const Timespec,
 ) -> i32 {
     let (c, m) = unsafe { (&*p, &*m) };
-    if condition_kind(c.clock) != 0 || mutex_kind(m.kind) != 0 {
+    if mutex_kind(m.kind) != 0 {
         return 95;
     }
     let owner_ok =

@@ -15,7 +15,7 @@ def main():
         raise SystemExit("native aarch64 required")
     args.out.mkdir(parents=True, exist_ok=True)
     bad = 0
-    for name in ("cancel", "interpose", "keys", "signals", "stack", "semaphore", "semrace", "futex", "barrier", "aio_reuse"):
+    for name in ("cancel", "interpose", "keys", "signals", "stack", "semaphore", "semrace", "futex", "barrier", "clocks", "aio_reuse"):
         obj = args.out / f"{name}.o"
         subprocess.run(["gcc", "-O2", "-fno-builtin", "-nostdinc", "-isystem", args.musl / "include",
                         "-c", HERE / f"{name}.c", "-o", obj], check=True)

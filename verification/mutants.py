@@ -111,6 +111,11 @@ ROWS = [
     ("wait", "normal.rs", "sleep", "until, shared, Tracked(inv), Tracked(mine));", "until, !shared, Tracked(inv), Tracked(mine));"),
     ("wait", "normal.rs", "park", "futex_op(futex_wait_op(until.addr() != 0, 0), shared)", "futex_op(futex_wait_op(until.addr() != 0, 0), false)"),
     ("wait", "normal.rs", "park", "futex_op(futex_wait_op(until.addr() != 0, 0), shared)", "futex_op(futex_wait_op(true, 1), shared)"),
+    # A clock that the kernel cannot wait for needs the time that is left.
+    ("wait", "standalone.rs", "futex_wait_op", "if !timed || clock>1 {128}", "if !timed {128}"),
+    ("wait", "standalone.rs", "time_left", "if passed(sec,ns,now,now_ns) {return None;}", ""),
+    ("wait", "standalone.rs", "time_left", "(whole-1,ns-now_ns+1000000000)", "(whole,ns-now_ns+1000000000)"),
+    ("wait", "standalone.rs", "time_left", "}else{Some((whole,ns-now_ns))}", "}else{Some((whole,now_ns-ns))}"),
     ("wait", "normal.rs", "unpark", "futex_op(129, shared)", "129"),
     ("wait", "normal.rs", "unpark", "        kernel_wake(at, op, 1, Tracked(&mut c.queue));\n", ""),
     ("wait", "normal.rs", "give_back", "unpark(at, shared, Tracked(inv), Tracked(share))", "unpark(at, false, Tracked(inv), Tracked(share))"),

@@ -153,7 +153,7 @@ use vstd::invariant::open_atomic_invariant;
 pub struct Timespec;
 const SPINS: u32 = 1;
 """ + (calls(unit) + functions(unit, "mark exit_wakes unlock_wakes futex_op futex_wait_op owned claim_word mutex_type recurse_update recurse_release wait_retry lock_handoff enter give_back release queue_lock"
-                " remove_unsignaled condition_result condition_kind")
+                " remove_unsignaled condition_result")
         + "".join(structure(unit, n) for n in ("Cond", "Waiter"))
         + functions(unit, "private_cond_wait signal")).replace(".as_ptr().addr()", ".at()") + """
 trait At { fn at(&self) -> usize; }

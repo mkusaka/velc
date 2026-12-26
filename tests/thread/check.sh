@@ -49,9 +49,11 @@ for record_set in 'smoke:50' 'c11:52' 'tsd:48:tsd-run' 'wait:43:wait-run' 'once:
     done
     echo "PASS native thread $name all 5 link/provider modes"
 done
-"$cc" "${opts[@]}" -c "$fixtures/unsupported.c" -o unsupported.o
-ld -static -z noexecstack -o unsupported "$candidate/crt1.o" unsupported.o "$candidate/libvelc.a"
-record 44 unsupported unsupported
+"$cc" "${opts[@]}" -c "$fixtures/attributes.c" -o attributes.o
+"$cc" -static -no-pie -pthread attributes.o -o attributes.ref
+ld -static -z noexecstack -o attributes "$candidate/crt1.o" attributes.o "$candidate/libvelc.a"
+record 44 attributes.ref attributes.ref
+record 44 attributes attributes
 "$cc" "${opts[@]}" -fPIC -shared -DTAG=12 "$fixtures/tls-plugin.c" -Wl,-z,relro,-z,now,-z,text -o tls-initial-exec.so
 # Match the scratch fixture's default GD vs deliberately unsupported IE.
 "$cc" -std=c11 -O2 -Wall -Wextra -Werror -fstack-protector-all -fno-builtin -fPIC -shared -DTAG=117 "$fixtures/tls-plugin.c" -Wl,-z,relro,-z,now,-z,text,--hash-style=gnu -o tls-a.so
