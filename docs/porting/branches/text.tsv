@@ -1,0 +1,457 @@
+musl	velc	branches	result	test	notes
+src/time/__map_file.c:__map_file	velc-civil/src/standalone.rs	3	same	tests/aarch64/timezone/zones.c	
+src/time/__month_to_secs.c:__month_to_secs	velc-civil/src/standalone.rs:__month_to_secs	2	same	tests/aarch64/gaps/calendar.c	
+src/time/__secs_to_tm.c:__secs_to_tm	velc-civil/src/standalone.rs	15	same	tests/aarch64/gaps/calendar.c	
+src/time/__tm_to_secs.c:__tm_to_secs	velc-civil/src/standalone.rs	3	same	tests/aarch64/gaps/calendar.c	
+src/time/__tz.c:getint	velc-timezone/src/standalone.rs	1	same	tests/aarch64/timezone/zones.c	
+src/time/__tz.c:getoff	velc-timezone/src/standalone.rs	5	same	tests/aarch64/timezone/zones.c	
+src/time/__tz.c:getrule	velc-timezone/src/standalone.rs	3	same	tests/aarch64/timezone/zones.c	
+src/time/__tz.c:getname	velc-timezone/src/standalone.rs	8	same	tests/aarch64/timezone/zones.c	
+src/time/__tz.c:zi_read32	velc-timezone/src/standalone.rs	0	same	tests/aarch64/timezone/zones.c	
+src/time/__tz.c:zi_dotprod	velc-timezone/src/standalone.rs	1	same	tests/aarch64/timezone/zones.c	
+src/time/__tz.c:do_tzset	velc-timezone/src/standalone.rs	51	intended: malformed zone files and files over 16 MiB give UTC	tests/aarch64/timezone/zones.c	
+src/time/__tz.c:scan_trans	velc-timezone/src/standalone.rs	19	same	tests/aarch64/timezone/zones.c	
+src/time/__tz.c:days_in_month	velc-timezone/src/standalone.rs	1	same	tests/aarch64/timezone/zones.c	
+src/time/__tz.c:rule_to_secs	velc-timezone/src/standalone.rs	7	same	tests/aarch64/timezone/zones.c	
+src/time/__tz.c:__secs_to_zone	velc-timezone/src/standalone.rs	14	same	tests/aarch64/timezone/zones.c	
+src/time/__tz.c:__tzset	velc-timezone/src/standalone.rs	0	same	tests/aarch64/timezone/zones.c	
+src/time/__tz.c:__tm_to_tzname	velc-timezone/src/standalone.rs	5	same	tests/aarch64/timezone/zones.c	
+src/time/__utc.c	velc-civil/src/standalone.rs	0	same	tests/aarch64/timezone/zones.c	
+src/time/__year_to_secs.c:__year_to_secs	velc-civil/src/standalone.rs:__year_to_secs	11	same	tests/aarch64/gaps/calendar.c	
+src/time/asctime.c:asctime	velc-civil/src/standalone.rs:asctime	0	same	tests/aarch64/gaps/calendar.c	
+src/time/asctime_r.c:__asctime_r	velc-civil/src/standalone.rs:__asctime_r	1	fixed fix(time): count weeks, seconds and asctime fields outside their ranges as musl does	tests/aarch64/gaps/calendar.c	NULL with EOVERFLOW where musl crashes on purpose or reads outside its tables
+src/time/clock.c:clock	velc-cpuclock/src/standalone.rs:clock	3	same	tests/aarch64/gaps/clocks.c	
+src/time/clock_getcpuclockid.c:clock_getcpuclockid	velc-cpuclock/src/standalone.rs:clock_getcpuclockid	2	same	tests/aarch64/gaps/clocks.c	
+src/time/clock_getres.c:clock_getres	velc-posix/src/posix.rs:clock_getres	3	same	tests/aarch64/gaps/clocks.c	
+src/time/clock_gettime.c:cgt_time32_wrap	velc-posix/src/vdso.rs	2	intended: not compiled for 64-bit targets	tests/aarch64/gaps/clocks.c	
+src/time/clock_gettime.c:cgt_init	velc-posix/src/vdso.rs	4	same	tests/aarch64/gaps/clocks.c	
+src/time/clock_gettime.c:__clock_gettime	velc-posix/src/posix.rs:__clock_gettime	11	same	tests/aarch64/gaps/clocks.c	
+src/time/clock_nanosleep.c:__clock_nanosleep	velc-posix/src/posix.rs:__clock_nanosleep	12	same	tests/aarch64/gaps/clocks.c	
+src/time/clock_settime.c:clock_settime	velc-posix/src/posix.rs:clock_settime	5	same	tests/aarch64/gaps/clocks.c	
+src/time/ctime.c:ctime	velc-timezone/src/standalone.rs:ctime	1	same	tests/aarch64/timezone/zones.c	
+src/time/ctime_r.c:ctime_r	velc-timezone/src/standalone.rs:ctime_r	1	same	tests/aarch64/timezone/zones.c	
+src/time/difftime.c:difftime	velc-cpuclock/src/standalone.rs:difftime	0	same	tests/aarch64/gaps/clocks.c	
+src/time/ftime.c:ftime	velc-cpuclock/src/standalone.rs:ftime	0	same	tests/aarch64/gaps/clocks.c	
+src/time/getdate.c:getdate	velc-strptime/src/standalone.rs:getdate	8	intended: keeps the state of cancellation	tests/aarch64/gaps/points.c	musl enables it
+src/time/gettimeofday.c:gettimeofday	velc-posix/src/posix.rs:gettimeofday	1	same	tests/aarch64/gaps/clocks.c	
+src/time/gmtime.c:gmtime	velc-civil/src/standalone.rs:gmtime	0	same	tests/aarch64/timezone/zones.c	
+src/time/gmtime_r.c:__gmtime_r	velc-civil/src/standalone.rs:__gmtime_r	1	same	tests/aarch64/timezone/zones.c	
+src/time/localtime.c:localtime	velc-timezone/src/standalone.rs:localtime	0	same	tests/aarch64/timezone/zones.c	
+src/time/localtime_r.c:__localtime_r	velc-timezone/src/standalone.rs:__localtime_r	3	same	tests/aarch64/timezone/zones.c	
+src/time/mktime.c:mktime	velc-timezone/src/standalone.rs:mktime	4	fixed fix(time): count weeks, seconds and asctime fields outside their ranges as musl does	tests/aarch64/gaps/calendar.c	errno is restored on success
+src/time/nanosleep.c:nanosleep	velc-posix/src/posix.rs:nanosleep	0	same	tests/aarch64/gaps/clocks.c	
+src/time/strftime.c:is_leap	velc-strftime/src/standalone.rs	3	same	tests/aarch64/gaps/calendar.c	
+src/time/strftime.c:week_num	velc-strftime/src/standalone.rs	9	fixed fix(time): count weeks, seconds and asctime fields outside their ranges as musl does	tests/aarch64/gaps/calendar.c	
+src/time/strftime.c:__strftime_fmt_1	velc-strftime/src/standalone.rs	60	fixed fix(time): count weeks, seconds and asctime fields outside their ranges as musl does	tests/aarch64/gaps/calendar.c	
+src/time/strftime.c:__strftime_l	velc-strftime/src/standalone.rs:__strftime_l	33	fixed fix(time): count weeks, seconds and asctime fields outside their ranges as musl does	tests/aarch64/gaps/calendar.c	locale formats that name each other in a circle stop; musl recurses without end
+src/time/strftime.c:strftime	velc-strftime/src/standalone.rs:strftime	0	same	tests/aarch64/gaps/calendar.c	
+src/time/strptime.c:strptime	velc-strptime/src/standalone.rs:strptime	97	fixed fix(strptime): follow locale formats that name each other	tests/aarch64/gaps/calendar.c	%Z without a match reads past the end in musl
+src/time/time.c:time	velc-posix/src/posix.rs:time	1	same	tests/aarch64/gaps/clocks.c	
+src/time/timegm.c:timegm	velc-civil/src/standalone.rs:timegm	1	same	tests/aarch64/gaps/calendar.c	
+src/time/timer_create.c:dummy_0	velc-postimer/src/callback.rs	0	intended: empty default of a weak symbol	tests/aarch64/gaps/timers.c	
+src/time/timer_create.c:timer_handler	velc-postimer/src/callback.rs	0	intended: the signal stays blocked in the only thread that gets it	tests/aarch64/gaps/timers.c	
+src/time/timer_create.c:cleanup_fromsig	velc-postimer/src/callback.rs	0	fixed fix(postimer): run a function in a thread for timers with SIGEV_THREAD	tests/aarch64/gaps/timers.c	a new thread for each call needs no reset
+src/time/timer_create.c:start	velc-spawn/src/standalone.rs:start	7	fixed fix(postimer): run a function in a thread for timers with SIGEV_THREAD	tests/aarch64/gaps/timers.c	each call has a new thread; musl waits forever after a failed SIGEV_THREAD timer
+src/time/timer_create.c:timer_create	velc-postimer/src/standalone.rs:timer_create	14	fixed fix(postimer): run a function in a thread for timers with SIGEV_THREAD	tests/aarch64/gaps/timers.c	each call has a new thread; musl waits forever after a failed SIGEV_THREAD timer
+src/time/timer_delete.c:timer_delete	velc-postimer/src/standalone.rs:timer_delete	1	fixed fix(postimer): run a function in a thread for timers with SIGEV_THREAD	tests/aarch64/gaps/timers.c	
+src/time/timer_getoverrun.c:timer_getoverrun	velc-postimer/src/standalone.rs:timer_getoverrun	1	fixed fix(postimer): run a function in a thread for timers with SIGEV_THREAD	tests/aarch64/gaps/timers.c	
+src/time/timer_gettime.c:timer_gettime	velc-postimer/src/standalone.rs:timer_gettime	5	fixed fix(postimer): run a function in a thread for timers with SIGEV_THREAD	tests/aarch64/gaps/timers.c	
+src/time/timer_settime.c:timer_settime	velc-postimer/src/standalone.rs:timer_settime	12	fixed fix(postimer): run a function in a thread for timers with SIGEV_THREAD	tests/aarch64/gaps/timers.c	
+src/time/times.c:times	velc-postimer/src/standalone.rs:times	0	same	tests/aarch64/gaps/clocks.c	
+src/time/timespec_get.c:timespec_get	velc-posix/src/posix.rs:timespec_get	2	same	tests/aarch64/gaps/clocks.c	
+src/time/utime.c:utime	velc-fsmeta/src/fsmeta.rs:utime	1	same	tests/aarch64/gaps/clocks.c	
+src/time/wcsftime.c:__wcsftime_l	velc-strftime/src/wide.rs:__wcsftime_l	30	same	tests/aarch64/gaps/calendar.c	
+src/time/wcsftime.c:wcsftime	velc-strftime/src/wide.rs:wcsftime	0	same	tests/aarch64/gaps/calendar.c	
+src/stdio/__fclose_ca.c:__fclose_ca	velc-stdio/src/streams.rs	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/__fdopen.c:__fdopen	velc-stdio/src/streams.rs:__fdopen	10	same	tests/aarch64/gaps/streams.c	
+src/stdio/__fmodeflags.c:__fmodeflags	velc-stdio/src/streams.rs:__fmodeflags	7	same	tests/aarch64/gaps/streams.c	
+src/stdio/__fopen_rb_ca.c:__fopen_rb_ca	velc-stdio/src/streams.rs	1	same	tests/aarch64/gaps/streams.c	
+src/stdio/__lockfile.c:__lockfile	velc-stdio/src/stream_lock.rs	5	same	tests/aarch64/gaps/clocks.c	
+src/stdio/__lockfile.c:__unlockfile	velc-stdio/src/stream_lock.rs	1	same	tests/aarch64/gaps/clocks.c	
+src/stdio/__overflow.c:__overflow	velc-stdio/src/streams.rs:__overflow	5	same	tests/aarch64/gaps/streams.c	
+src/stdio/__stdio_close.c:dummy	velc-stdio/src/streams.rs	0	intended: empty default of a weak symbol	tests/aarch64/gaps/streams.c	
+src/stdio/__stdio_close.c:__stdio_close	velc-stdio/src/streams.rs	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/__stdio_exit.c:close_file	velc-stdio/src/streams.rs	3	same	tests/aarch64/gaps/streams.c	
+src/stdio/__stdio_exit.c:__stdio_exit	velc-stdio/src/streams.rs	1	same	tests/aarch64/gaps/streams.c	
+src/stdio/__stdio_read.c:__stdio_read	velc-stdio/src/streams.rs	5	same	tests/aarch64/gaps/streams.c	
+src/stdio/__stdio_seek.c:__stdio_seek	velc-stdio/src/streams.rs	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/__stdio_write.c:__stdio_write	velc-stdio/src/streams.rs	6	same	tests/aarch64/gaps/streams.c	
+src/stdio/__stdout_write.c:__stdout_write	velc-stdio/src/streams.rs	2	same	tests/aarch64/gaps/streams.c	
+src/stdio/__toread.c:__toread	velc-stdio/src/streams.rs	3	same	tests/aarch64/gaps/streams.c	
+src/stdio/__toread.c:__toread_needs_stdio_exit	velc-stdio/src/streams.rs	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/__towrite.c:__towrite	velc-stdio/src/streams.rs	1	same	tests/aarch64/gaps/streams.c	
+src/stdio/__towrite.c:__towrite_needs_stdio_exit	velc-stdio/src/streams.rs	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/__uflow.c:__uflow	velc-stdio/src/streams.rs:__uflow	2	same	tests/aarch64/gaps/streams.c	
+src/stdio/asprintf.c:asprintf	velc-stdio/src/va_entry_aarch64.S:asprintf	0	same	tests/aarch64/gaps/formats.c	
+src/stdio/clearerr.c:clearerr	velc-stdio/src/streams.rs:clearerr	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/dprintf.c:dprintf	velc-stdio/src/va_entry_aarch64.S:dprintf	0	same	tests/aarch64/gaps/formats.c	
+src/stdio/ext.c:_flushlbf	velc-stdio/src/stdio_ext.rs:_flushlbf	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/ext.c:__fsetlocking	velc-stdio/src/stdio_ext.rs:__fsetlocking	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/ext.c:__fwriting	velc-stdio/src/stdio_ext.rs:__fwriting	1	same	tests/aarch64/gaps/streams.c	
+src/stdio/ext.c:__freading	velc-stdio/src/stdio_ext.rs:__freading	1	same	tests/aarch64/gaps/streams.c	
+src/stdio/ext.c:__freadable	velc-stdio/src/stdio_ext.rs:__freadable	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/ext.c:__fwritable	velc-stdio/src/stdio_ext.rs:__fwritable	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/ext.c:__flbf	velc-stdio/src/stdio_ext.rs:__flbf	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/ext.c:__fbufsize	velc-stdio/src/stdio_ext.rs:__fbufsize	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/ext.c:__fpending	velc-stdio/src/stdio_ext.rs:__fpending	1	same	tests/aarch64/gaps/streams.c	
+src/stdio/ext.c:__fpurge	velc-stdio/src/stdio_ext.rs:__fpurge	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/ext2.c:__freadahead	velc-stdio/src/stdio_ext.rs:__freadahead	1	same	tests/aarch64/gaps/streams.c	
+src/stdio/ext2.c:__freadptr	velc-stdio/src/stdio_ext.rs:__freadptr	1	same	tests/aarch64/gaps/streams.c	
+src/stdio/ext2.c:__freadptrinc	velc-stdio/src/stdio_ext.rs:__freadptrinc	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/ext2.c:__fseterr	velc-stdio/src/stdio_ext.rs:__fseterr	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/fclose.c:dummy	velc-stdio/src/streams.rs	4	intended: empty default of a weak symbol	tests/aarch64/gaps/streams.c	
+src/stdio/fclose.c:fclose	velc-stdio/src/streams.rs:fclose	4	fixed fix(stdio): let other threads open streams while pclose writes	tests/aarch64/gaps/streams.c	
+src/stdio/feof.c:feof	velc-stdio/src/streams.rs:feof	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/ferror.c:ferror	velc-stdio/src/streams.rs:ferror	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/fflush.c:fflush	velc-stdio/src/streams.rs:fflush	8	same	tests/aarch64/gaps/streams.c	
+src/stdio/fgetc.c:fgetc	velc-stdio/src/streams.rs:fgetc	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/fgetln.c:fgetln	velc-stdio/src/stdio_ext.rs:fgetln	3	same	tests/aarch64/gaps/streams.c	
+src/stdio/fgetpos.c:fgetpos	velc-stdio/src/streams.rs:fgetpos	1	same	tests/aarch64/gaps/streams.c	
+src/stdio/fgets.c:fgets	velc-stdio/src/streams.rs:fgets	12	same	tests/aarch64/gaps/streams.c	
+src/stdio/fgetwc.c:__fgetwc_unlocked_internal	velc-stdio/src/streams.rs	7	same	tests/aarch64/gaps/streams.c	
+src/stdio/fgetwc.c:__fgetwc_unlocked	velc-stdio/src/wide_streams.rs:__fgetwc_unlocked	1	same	tests/aarch64/gaps/streams.c	
+src/stdio/fgetwc.c:fgetwc	velc-stdio/src/wide_streams.rs:fgetwc	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/fgetws.c:fgetws	velc-stdio/src/wide_streams.rs:fgetws	6	same	tests/aarch64/gaps/streams.c	
+src/stdio/fileno.c:fileno	velc-stdio/src/streams.rs:fileno	1	same	tests/aarch64/gaps/streams.c	
+src/stdio/flockfile.c:flockfile	velc-stdio/src/streams.rs:flockfile	1	same	tests/aarch64/gaps/clocks.c	unlocking the stream of another thread does nothing; undefined in musl
+src/stdio/fmemopen.c:mseek	velc-stdio/src/memstream.rs	3	same	tests/aarch64/gaps/streams.c	
+src/stdio/fmemopen.c:mread	velc-stdio/src/memstream.rs	3	same	tests/aarch64/gaps/streams.c	
+src/stdio/fmemopen.c:mwrite	velc-stdio/src/memstream.rs	8	same	tests/aarch64/gaps/streams.c	
+src/stdio/fmemopen.c:mclose	velc-stdio/src/memstream.rs	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/fmemopen.c:fmemopen	velc-stdio/src/memstream.rs:fmemopen	12	same	tests/aarch64/gaps/streams.c	size 0 as documented
+src/stdio/fopen.c:fopen	velc-stdio/src/streams.rs:fopen	4	same	tests/aarch64/gaps/streams.c	
+src/stdio/fopencookie.c:cookieread	velc-stdio/src/cookie.rs	7	same	tests/aarch64/gaps/streams.c	
+src/stdio/fopencookie.c:cookiewrite	velc-stdio/src/cookie.rs	4	same	tests/aarch64/gaps/streams.c	
+src/stdio/fopencookie.c:cookieseek	velc-stdio/src/cookie.rs	3	same	tests/aarch64/gaps/streams.c	
+src/stdio/fopencookie.c:cookieclose	velc-stdio/src/cookie.rs	1	same	tests/aarch64/gaps/streams.c	
+src/stdio/fopencookie.c:fopencookie	velc-stdio/src/cookie.rs:fopencookie	4	same	tests/aarch64/gaps/streams.c	
+src/stdio/fprintf.c:fprintf	velc-stdio/src/va_entry_aarch64.S:fprintf	0	same	tests/aarch64/gaps/formats.c	
+src/stdio/fputc.c:fputc	velc-stdio/src/streams.rs:fputc	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/fputs.c:fputs	velc-stdio/src/streams.rs:fputs	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/fputwc.c:__fputwc_unlocked	velc-stdio/src/wide_streams.rs:__fputwc_unlocked	7	same	tests/aarch64/gaps/streams.c	
+src/stdio/fputwc.c:fputwc	velc-stdio/src/wide_streams.rs:fputwc	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/fputws.c:fputws	velc-stdio/src/wide_streams.rs:fputws	3	same	tests/aarch64/gaps/streams.c	
+src/stdio/fread.c:fread	velc-stdio/src/streams.rs:fread	5	same	tests/aarch64/gaps/streams.c	
+src/stdio/freopen.c:freopen	velc-stdio/src/streams.rs:freopen	6	same	tests/aarch64/gaps/points.c	
+src/stdio/fscanf.c:fscanf	velc-scan/src/entry_aarch64.S:fscanf	0	same	tests/aarch64/scan/cases.c	
+src/stdio/fseek.c:__fseeko_unlocked	velc-stdio/src/streams.rs:__fseeko_unlocked	8	same	tests/aarch64/gaps/streams.c	
+src/stdio/fseek.c:__fseeko	velc-stdio/src/streams.rs:__fseeko	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/fseek.c:fseek	velc-stdio/src/streams.rs:fseek	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/fsetpos.c:fsetpos	velc-stdio/src/streams.rs:fsetpos	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/ftell.c:__ftello_unlocked	velc-stdio/src/streams.rs:__ftello_unlocked	5	same	tests/aarch64/gaps/streams.c	
+src/stdio/ftell.c:__ftello	velc-stdio/src/streams.rs:__ftello	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/ftell.c:ftell	velc-stdio/src/streams.rs:ftell	1	same	tests/aarch64/gaps/streams.c	
+src/stdio/ftrylockfile.c:__do_orphaned_stdio_locks	velc-stdio/src/stream_lock.rs	1	open: a new thread that gets the id of a thread which ended with a locked stream owns the lock; in musl nobody does	tests/aarch64/gaps/clocks.c	needs the reuse of a thread id
+src/stdio/ftrylockfile.c:__unlist_locked_file	velc-stdio/src/stream_lock.rs	3	same	tests/aarch64/gaps/clocks.c	
+src/stdio/ftrylockfile.c:__register_locked_file	velc-stdio/src/stream_lock.rs	1	same	tests/aarch64/gaps/clocks.c	
+src/stdio/ftrylockfile.c:ftrylockfile	velc-stdio/src/streams.rs:ftrylockfile	5	same	tests/aarch64/gaps/clocks.c	
+src/stdio/funlockfile.c:funlockfile	velc-stdio/src/streams.rs:funlockfile	1	same	tests/aarch64/gaps/clocks.c	unlocking the stream of another thread does nothing; undefined in musl
+src/stdio/fwide.c:fwide	velc-stdio/src/wide_streams.rs:fwide	5	same	tests/aarch64/gaps/streams.c	
+src/stdio/fwprintf.c:fwprintf	velc-stdio/src/va_entry_aarch64.S:fwprintf	0	same	tests/aarch64/gaps/formats.c	
+src/stdio/fwrite.c:__fwritex	velc-stdio/src/streams.rs	8	same	tests/aarch64/gaps/streams.c	
+src/stdio/fwrite.c:fwrite	velc-stdio/src/streams.rs:fwrite	2	same	tests/aarch64/gaps/streams.c	
+src/stdio/fwscanf.c:fwscanf	velc-stdio/src/va_entry_aarch64.S:fwscanf	0	same	tests/aarch64/scan/cases.c	
+src/stdio/getc.c:getc	velc-stdio/src/streams.rs:getc	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/getc_unlocked.c	velc-stdio/src/streams.rs	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/getchar.c:getchar	velc-stdio/src/streams.rs:getchar	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/getchar_unlocked.c:getchar_unlocked	velc-stdio/src/streams.rs	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/getdelim.c:getdelim	velc-stdio/src/streams.rs:getdelim	18	same	tests/aarch64/gaps/streams.c	
+src/stdio/getline.c:getline	velc-stdio/src/streams.rs:getline	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/gets.c:gets	velc-legacy/src/standalone.rs:gets	5	same	tests/aarch64/gaps/names.c	
+src/stdio/getw.c:getw	velc-stdio/src/streams.rs:getw	1	same	tests/aarch64/gaps/streams.c	
+src/stdio/getwc.c:getwc	velc-stdio/src/wide_streams.rs:getwc	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/getwchar.c:getwchar	velc-stdio/src/wide_streams.rs:getwchar	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/ofl.c:__ofl_lock	velc-stdio/src/streams.rs	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/ofl.c:__ofl_unlock	velc-stdio/src/streams.rs	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/ofl_add.c:__ofl_add	velc-stdio/src/streams.rs	1	same	tests/aarch64/gaps/streams.c	
+src/stdio/open_memstream.c:ms_seek	velc-stdio/src/memstream.rs	3	same	tests/aarch64/gaps/streams.c	
+src/stdio/open_memstream.c:ms_write	velc-stdio/src/memstream.rs	5	same	tests/aarch64/gaps/streams.c	
+src/stdio/open_memstream.c:ms_close	velc-stdio/src/memstream.rs	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/open_memstream.c:open_memstream	velc-stdio/src/memstream.rs:open_memstream	3	same	tests/aarch64/gaps/streams.c	
+src/stdio/open_wmemstream.c:wms_seek	velc-stdio/src/memstream.rs	3	same	tests/aarch64/gaps/streams.c	
+src/stdio/open_wmemstream.c:wms_write	velc-stdio/src/memstream.rs	7	same	tests/aarch64/gaps/streams.c	
+src/stdio/open_wmemstream.c:wms_close	velc-stdio/src/memstream.rs	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/open_wmemstream.c:open_wmemstream	velc-stdio/src/memstream.rs:open_wmemstream	3	same	tests/aarch64/gaps/streams.c	
+src/stdio/pclose.c:pclose	velc-stdio/src/popen.rs:pclose	2	fixed fix(stdio): let other threads open streams while pclose writes	tests/aarch64/gaps/streams.c	EINVAL for a stream not made by popen
+src/stdio/perror.c:perror	velc-stdio/src/perror.rs:perror	2	same	tests/aarch64/gaps/points.c	
+src/stdio/popen.c:popen	velc-stdio/src/popen.rs:popen	11	same	tests/aarch64/gaps/points.c	EINVAL for a null command
+src/stdio/printf.c:printf	velc-stdio/src/va_entry_aarch64.S:printf	0	same	tests/aarch64/gaps/formats.c	
+src/stdio/putc.c:putc	velc-stdio/src/streams.rs:putc	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/putc_unlocked.c	velc-stdio/src/streams.rs	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/putchar.c:putchar	velc-stdio/src/streams.rs:putchar	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/putchar_unlocked.c:putchar_unlocked	velc-stdio/src/streams.rs	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/puts.c:puts	velc-stdio/src/streams.rs:puts	1	same	tests/aarch64/gaps/streams.c	
+src/stdio/putw.c:putw	velc-stdio/src/streams.rs:putw	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/putwc.c:putwc	velc-stdio/src/wide_streams.rs:putwc	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/putwchar.c:putwchar	velc-stdio/src/wide_streams.rs:putwchar	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/remove.c:remove	velc-tmpfile/src/standalone.rs:remove	2	same	tests/aarch64/gaps/names.c	
+src/stdio/rename.c:rename	velc-posix/src/posix.rs	1	same	tests/aarch64/gaps/clocks.c	
+src/stdio/rewind.c:rewind	velc-stdio/src/streams.rs:rewind	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/scanf.c:scanf	velc-scan/src/entry_aarch64.S:scanf	0	same	tests/aarch64/scan/cases.c	
+src/stdio/setbuf.c:setbuf	velc-stdio/src/streams.rs:setbuf	1	same	tests/aarch64/gaps/streams.c	
+src/stdio/setbuffer.c:setbuffer	velc-stdio/src/stdio_ext.rs:setbuffer	1	same	tests/aarch64/gaps/streams.c	
+src/stdio/setlinebuf.c:setlinebuf	velc-stdio/src/stdio_ext.rs:setlinebuf	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/setvbuf.c:setvbuf	velc-stdio/src/streams.rs:setvbuf	7	same	tests/aarch64/gaps/streams.c	
+src/stdio/snprintf.c:snprintf	velc-stdio/src/va_entry_aarch64.S:snprintf	0	same	tests/aarch64/gaps/formats.c	
+src/stdio/sprintf.c:sprintf	velc-stdio/src/va_entry_aarch64.S:sprintf	0	same	tests/aarch64/gaps/formats.c	
+src/stdio/sscanf.c:sscanf	velc-scan/src/entry_aarch64.S:sscanf	0	same	tests/aarch64/scan/cases.c	
+src/stdio/stderr.c	velc-stdio/src/streams.rs	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/stdin.c	velc-stdio/src/streams.rs	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/stdout.c	velc-stdio/src/streams.rs	0	same	tests/aarch64/gaps/streams.c	
+src/stdio/swprintf.c:swprintf	velc-stdio/src/va_entry_aarch64.S:swprintf	0	same	tests/aarch64/gaps/formats.c	
+src/stdio/swscanf.c:swscanf	velc-stdio/src/va_entry_aarch64.S:swscanf	0	same	tests/aarch64/scan/cases.c	
+src/stdio/tempnam.c:tempnam	velc-tmpname/src/standalone.rs:tempnam	5	same	tests/aarch64/gaps/names.c	
+src/stdio/tmpfile.c:tmpfile	velc-tmpfile/src/standalone.rs:tmpfile	3	same	tests/aarch64/gaps/names.c	
+src/stdio/tmpnam.c:tmpnam	velc-tmpname/src/standalone.rs:tmpnam	3	same	tests/aarch64/gaps/names.c	
+src/stdio/ungetc.c:ungetc	velc-stdio/src/streams.rs:ungetc	4	same	tests/aarch64/gaps/streams.c	
+src/stdio/ungetwc.c:ungetwc	velc-stdio/src/wide_streams.rs:ungetwc	7	same	tests/aarch64/gaps/streams.c	
+src/stdio/vasprintf.c:vasprintf	velc-stdio/src/stdio.rs:vasprintf	2	same	tests/aarch64/gaps/formats.c	
+src/stdio/vdprintf.c:vdprintf	velc-stdio/src/stdio.rs:vdprintf	0	same	tests/aarch64/gaps/formats.c	
+src/stdio/vfprintf.c:pop_arg	velc-stdio/src/stdio.rs	18	fixed fix(stdio): check formats before output and share positional arguments as musl does	tests/aarch64/gaps/formats.c	
+src/stdio/vfprintf.c:out	velc-stdio/src/stdio.rs	1	same	tests/aarch64/gaps/formats.c	
+src/stdio/vfprintf.c:pad	velc-stdio/src/stdio.rs	4	same	tests/aarch64/gaps/formats.c	
+src/stdio/vfprintf.c:fmt_x	velc-stdio/src/stdio.rs	1	same	tests/aarch64/gaps/formats.c	
+src/stdio/vfprintf.c:fmt_o	velc-stdio/src/stdio.rs	1	same	tests/aarch64/gaps/formats.c	
+src/stdio/vfprintf.c:fmt_u	velc-stdio/src/stdio.rs	3	same	tests/aarch64/gaps/formats.c	
+src/stdio/vfprintf.c:fmt_fp	velc-stdio/src/stdio.rs	103	fixed fix(stdio): print %a with any precision	tests/aarch64/gaps/hexfloats.c	musl overflows for %.2147483647g of small values
+src/stdio/vfprintf.c:getint	velc-stdio/src/stdio.rs	3	fixed fix(stdio): check formats before output and share positional arguments as musl does	tests/aarch64/gaps/formats.c	
+src/stdio/vfprintf.c:printf_core	velc-stdio/src/stdio.rs	113	fixed fix(stdio): check formats before output and share positional arguments as musl does	tests/aarch64/gaps/formats.c	musl reads values never set for %0$d and gaps with types mixed; the last type of a shared position wins in both
+src/stdio/vfprintf.c:vfprintf	velc-stdio/src/stdio.rs:vfprintf	7	fixed fix(stdio): check formats before output and share positional arguments as musl does	tests/aarch64/gaps/formats.c	
+src/stdio/vfscanf.c:store_int	velc-scan/src/lib.rs	6	same	tests/aarch64/scan/cases.c	
+src/stdio/vfscanf.c:arg_n	velc-scan/src/lib.rs	1	same	tests/aarch64/scan/cases.c	
+src/stdio/vfscanf.c:vfscanf	velc-scan/src/lib.rs:vfscanf	123	same	tests/aarch64/scan/cases.c	
+src/stdio/vfwprintf.c:pop_arg	velc-stdio/src/wide_print.rs	18	fixed fix(stdio): check formats before output and share positional arguments as musl does	tests/aarch64/gaps/formats.c	
+src/stdio/vfwprintf.c:out	velc-stdio/src/wide_print.rs	2	same	tests/aarch64/gaps/formats.c	
+src/stdio/vfwprintf.c:pad	velc-stdio/src/wide_print.rs	3	same	tests/aarch64/gaps/formats.c	
+src/stdio/vfwprintf.c:getint	velc-stdio/src/wide_print.rs	3	fixed fix(stdio): check formats before output and share positional arguments as musl does	tests/aarch64/gaps/formats.c	
+src/stdio/vfwprintf.c:wprintf_core	velc-stdio/src/wide_print.rs	86	fixed fix(stdio): check formats before output and share positional arguments as musl does	tests/aarch64/gaps/formats.c	a failed write keeps its errno; musl reports EOVERFLOW
+src/stdio/vfwprintf.c:vfwprintf	velc-stdio/src/wide_stream_printf.rs:vfwprintf	2	fixed fix(stdio): check formats before output and share positional arguments as musl does	tests/aarch64/gaps/formats.c	
+src/stdio/vfwscanf.c:store_int	velc-stdio/src/wide_scan.rs	6	same	tests/aarch64/scan/cases.c	
+src/stdio/vfwscanf.c:arg_n	velc-stdio/src/wide_scan.rs	1	same	tests/aarch64/scan/cases.c	
+src/stdio/vfwscanf.c:in_set	velc-stdio/src/wide_scan.rs	12	same	tests/aarch64/scan/cases.c	
+src/stdio/vfwscanf.c:vfwscanf	velc-stdio/src/wide_scan.rs:vfwscanf	113	same	tests/aarch64/scan/cases.c	musl reads a wrong byte after pushing back at the start of a refilled buffer
+src/stdio/vprintf.c:vprintf	velc-stdio/src/stdio.rs:vprintf	0	same	tests/aarch64/gaps/formats.c	
+src/stdio/vscanf.c:vscanf	velc-scan/src/lib.rs:vscanf	0	same	tests/aarch64/scan/cases.c	
+src/stdio/vsnprintf.c:sn_write	velc-stdio/src/stdio.rs	2	same	tests/aarch64/gaps/formats.c	
+src/stdio/vsnprintf.c:vsnprintf	velc-stdio/src/stdio.rs:vsnprintf	2	same	tests/aarch64/gaps/formats.c	
+src/stdio/vsprintf.c:vsprintf	velc-stdio/src/stdio.rs:vsprintf	0	same	tests/aarch64/gaps/formats.c	
+src/stdio/vsscanf.c:string_read	velc-scan/src/lib.rs	2	same	tests/aarch64/scan/cases.c	
+src/stdio/vsscanf.c:vsscanf	velc-scan/src/lib.rs:vsscanf	0	same	tests/aarch64/scan/cases.c	
+src/stdio/vswprintf.c:sw_write	velc-stdio/src/wide_print.rs	7	same	tests/aarch64/gaps/formats.c	
+src/stdio/vswprintf.c:vswprintf	velc-stdio/src/wide_print.rs:vswprintf	2	same	tests/aarch64/gaps/formats.c	
+src/stdio/vswscanf.c:wstring_read	velc-stdio/src/wide_scan.rs	4	same	tests/aarch64/scan/cases.c	
+src/stdio/vswscanf.c:vswscanf	velc-stdio/src/wide_scan.rs:vswscanf	0	same	tests/aarch64/scan/cases.c	
+src/stdio/vwprintf.c:vwprintf	velc-stdio/src/wide_stream_printf.rs:vwprintf	0	same	tests/aarch64/gaps/formats.c	
+src/stdio/vwscanf.c:vwscanf	velc-stdio/src/wide_scan.rs:vwscanf	0	same	tests/aarch64/scan/cases.c	
+src/stdio/wprintf.c:wprintf	velc-stdio/src/va_entry_aarch64.S:wprintf	0	same	tests/aarch64/gaps/formats.c	
+src/stdio/wscanf.c:wscanf	velc-stdio/src/va_entry_aarch64.S:wscanf	0	same	tests/aarch64/scan/cases.c	
+src/multibyte/btowc.c:btowc	velc-wctype/src/standalone.rs:btowc	3	same	tests/aarch64/gaps/characters.c	
+src/multibyte/c16rtomb.c:c16rtomb	velc-mb/src/uchar.rs:c16rtomb	7	intended: the hidden state belongs to the thread	tests/aarch64/gaps/multibyte.c	
+src/multibyte/c32rtomb.c:c32rtomb	velc-mb/src/uchar.rs:c32rtomb	0	same	tests/aarch64/gaps/multibyte.c	
+src/multibyte/internal.c	velc-mb/src/lib.rs	0	same	tests/aarch64/gaps/multibyte.c	
+src/multibyte/mblen.c:mblen	velc-mb/src/lib.rs:mblen	0	same	tests/aarch64/gaps/multibyte.c	
+src/multibyte/mbrlen.c:mbrlen	velc-mb/src/lib.rs:mbrlen	1	intended: the hidden state belongs to the thread	tests/aarch64/gaps/multibyte.c	
+src/multibyte/mbrtoc16.c:mbrtoc16	velc-mb/src/uchar.rs:mbrtoc16	7	intended: the hidden state belongs to the thread	tests/aarch64/gaps/multibyte.c	
+src/multibyte/mbrtoc32.c:mbrtoc32	velc-mb/src/uchar.rs:mbrtoc32	4	intended: the hidden state belongs to the thread	tests/aarch64/gaps/multibyte.c	
+src/multibyte/mbrtowc.c:mbrtowc	velc-mb/src/lib.rs:mbrtowc	14	intended: the hidden state belongs to the thread	tests/aarch64/gaps/multibyte.c	
+src/multibyte/mbsinit.c:mbsinit	velc-mb/src/lib.rs:mbsinit	1	same	tests/aarch64/gaps/multibyte.c	
+src/multibyte/mbsnrtowcs.c:mbsnrtowcs	velc-mb/src/lib.rs:mbsnrtowcs	17	intended: the hidden state belongs to the thread	tests/aarch64/gaps/multibyte.c	
+src/multibyte/mbsrtowcs.c:mbsrtowcs	velc-mb/src/lib.rs:mbsrtowcs	37	same	tests/aarch64/gaps/multibyte.c	with a pending state and no room musl counts below zero
+src/multibyte/mbstowcs.c:mbstowcs	velc-mb/src/lib.rs:mbstowcs	0	same	tests/aarch64/gaps/multibyte.c	
+src/multibyte/mbtowc.c:mbtowc	velc-mb/src/lib.rs:mbtowc	13	same	tests/aarch64/gaps/multibyte.c	
+src/multibyte/wcrtomb.c:wcrtomb	velc-mb/src/lib.rs:wcrtomb	8	same	tests/aarch64/gaps/multibyte.c	
+src/multibyte/wcsnrtombs.c:wcsnrtombs	velc-mb/src/lib.rs:wcsnrtombs	10	same	tests/aarch64/gaps/multibyte.c	
+src/multibyte/wcsrtombs.c:wcsrtombs	velc-mb/src/lib.rs:wcsrtombs	13	same	tests/aarch64/gaps/multibyte.c	
+src/multibyte/wcstombs.c:wcstombs	velc-mb/src/lib.rs:wcstombs	0	same	tests/aarch64/gaps/multibyte.c	
+src/multibyte/wctob.c:wctob	velc-wctype/src/standalone.rs:wctob	3	same	tests/aarch64/gaps/characters.c	
+src/multibyte/wctomb.c:wctomb	velc-mb/src/lib.rs:wctomb	1	same	tests/aarch64/gaps/multibyte.c	
+src/locale/__lctrans.c:dummy	velc-mb/src/translate.rs	0	intended: empty default of a weak symbol	tests/aarch64/gaps/translations.c	
+src/locale/__lctrans.c:__lctrans	velc-mb/src/translate.rs	0	same	tests/aarch64/gaps/translations.c	
+src/locale/__lctrans.c:__lctrans_cur	velc-mb/src/translate.rs	0	same	tests/aarch64/gaps/translations.c	
+src/locale/__mo_lookup.c:swapc	velc-mo/src/standalone.rs	1	same	tests/aarch64/gaps/translations.c	
+src/locale/__mo_lookup.c:__mo_lookup	velc-mo/src/standalone.rs:__mo_lookup	14	fixed fix(gettext): take message files, headers and plural rules as musl does	tests/aarch64/gaps/translations.c	musl does not end for a file without strings
+src/locale/bind_textdomain_codeset.c:bind_textdomain_codeset	velc-cat/src/gettext.rs:bind_textdomain_codeset	2	same	tests/aarch64/gaps/translations.c	
+src/locale/c_locale.c	velc-mb/src/locale_ext.rs	0	same	tests/aarch64/locale/names.c	
+src/locale/catclose.c:catclose	velc-cat/src/standalone.rs:catclose	0	same	tests/aarch64/gaps/translations.c	
+src/locale/catgets.c:cmp	velc-cat/src/standalone.rs	2	same	tests/aarch64/gaps/translations.c	
+src/locale/catgets.c:catgets	velc-cat/src/standalone.rs:catgets	2	fixed fix(gettext): take message files, headers and plural rules as musl does	tests/aarch64/gaps/translations.c	EBADF for bad handles
+src/locale/catopen.c:do_catopen	velc-cat/src/standalone.rs	4	same	tests/aarch64/gaps/translations.c	
+src/locale/catopen.c:catopen	velc-cat/src/standalone.rs:catopen	24	same	tests/aarch64/gaps/translations.c	
+src/locale/dcngettext.c:gettextdir	velc-cat/src/gettext.rs	3	fixed fix(gettext): take message files, headers and plural rules as musl does	tests/aarch64/gaps/translations.c	
+src/locale/dcngettext.c:bindtextdomain	velc-cat/src/gettext.rs:bindtextdomain	12	same	tests/aarch64/gaps/translations.c	
+src/locale/dcngettext.c:dummy_gettextdomain	velc-textdomain/src/standalone.rs:__gettextdomain	0	intended: empty default of a weak symbol	tests/aarch64/gaps/translations.c	
+src/locale/dcngettext.c:dcngettext	velc-cat/src/gettext.rs:dcngettext	41	fixed fix(gettext): take message files, headers and plural rules as musl does	tests/aarch64/gaps/translations.c	musl walks past the entry when forms are missing
+src/locale/dcngettext.c:dcgettext	velc-cat/src/gettext.rs:dcgettext	0	same	tests/aarch64/gaps/translations.c	
+src/locale/dcngettext.c:dngettext	velc-cat/src/gettext.rs:dngettext	0	same	tests/aarch64/gaps/translations.c	
+src/locale/dcngettext.c:dgettext	velc-cat/src/gettext.rs:dgettext	0	same	tests/aarch64/gaps/translations.c	
+src/locale/duplocale.c:__duplocale	velc-mb/src/locale_ext.rs:__duplocale	2	same	tests/aarch64/locale/names.c	
+src/locale/freelocale.c:freelocale	velc-mb/src/locale_ext.rs:freelocale	1	same	tests/aarch64/locale/names.c	
+src/locale/iconv.c:fuzzycmp	velc-iconv/src/standalone.rs	6	fixed fix(iconv): convert all character sets of musl	tests/aarch64/gaps/charsets.c	
+src/locale/iconv.c:find_charmap	velc-iconv/src/standalone.rs	6	fixed fix(iconv): convert all character sets of musl	tests/aarch64/gaps/charsets.c	
+src/locale/iconv.c:combine_to_from	velc-iconv/src/standalone.rs	0	same	tests/aarch64/gaps/charsets.c	
+src/locale/iconv.c:extract_from	velc-iconv/src/standalone.rs	0	same	tests/aarch64/gaps/charsets.c	
+src/locale/iconv.c:extract_to	velc-iconv/src/standalone.rs	0	same	tests/aarch64/gaps/charsets.c	
+src/locale/iconv.c:iconv_open	velc-iconv/src/standalone.rs:iconv_open	8	fixed fix(iconv): convert all character sets of musl	tests/aarch64/gaps/charsets.c	
+src/locale/iconv.c:get_16	velc-iconv/src/standalone.rs	0	same	tests/aarch64/gaps/charsets.c	
+src/locale/iconv.c:put_16	velc-iconv/src/standalone.rs	0	same	tests/aarch64/gaps/charsets.c	
+src/locale/iconv.c:get_32	velc-iconv/src/standalone.rs	0	same	tests/aarch64/gaps/charsets.c	
+src/locale/iconv.c:put_32	velc-iconv/src/standalone.rs	0	same	tests/aarch64/gaps/charsets.c	
+src/locale/iconv.c:legacy_map	velc-iconv/src/standalone.rs	2	fixed fix(iconv): convert all character sets of musl	tests/aarch64/gaps/charsets.c	
+src/locale/iconv.c:uni_to_jis	velc-iconv/src/standalone.rs	4	fixed fix(iconv): convert all character sets of musl	tests/aarch64/gaps/charsets.c	
+src/locale/iconv.c:iconv	velc-iconv/src/standalone.rs:iconv	199	fixed fix(iconv): convert all character sets of musl	tests/aarch64/gaps/charsets.c	four-byte GB18030 follows the standard, see docs/aarch64.md; EBADF for bad descriptors
+src/locale/iconv_close.c:iconv_close	velc-iconv/src/standalone.rs:iconv_close	1	same	tests/aarch64/gaps/charsets.c	
+src/locale/langinfo.c:__nl_langinfo_l	velc-mb/src/locale_ext.rs:__nl_langinfo_l	17	same	tests/aarch64/locale/names.c	
+src/locale/langinfo.c:__nl_langinfo	velc-mb/src/locale_ext.rs:__nl_langinfo	0	same	tests/aarch64/locale/names.c	
+src/locale/locale_map.c:__lctrans_impl	velc-mb/src/locale_map.rs	2	same	tests/aarch64/locale/names.c	
+src/locale/locale_map.c:__get_locale	velc-mb/src/locale_map.rs	30	same	tests/aarch64/locale/names.c	
+src/locale/localeconv.c:localeconv	velc-mb/src/locale_ext.rs:localeconv	0	same	tests/aarch64/locale/names.c	
+src/locale/newlocale.c:__loc_is_allocated	velc-mb/src/locale_ext.rs	4	same	tests/aarch64/locale/names.c	
+src/locale/newlocale.c:do_newlocale	velc-mb/src/locale_ext.rs	13	same	tests/aarch64/locale/names.c	
+src/locale/newlocale.c:__newlocale	velc-mb/src/locale_ext.rs:__newlocale	0	same	tests/aarch64/locale/names.c	
+src/locale/pleval.c:skipspace	velc-cat/src/gettext.rs	1	same	tests/aarch64/gaps/translations.c	
+src/locale/pleval.c:evalprim	velc-cat/src/gettext.rs	8	same	tests/aarch64/gaps/translations.c	
+src/locale/pleval.c:binop	velc-cat/src/gettext.rs	17	same	tests/aarch64/gaps/translations.c	
+src/locale/pleval.c:parseop	velc-cat/src/gettext.rs	5	same	tests/aarch64/gaps/translations.c	
+src/locale/pleval.c:evalbinop	velc-cat/src/gettext.rs	3	fixed fix(gettext): take message files, headers and plural rules as musl does	tests/aarch64/gaps/translations.c	
+src/locale/pleval.c:evalexpr	velc-cat/src/gettext.rs	4	fixed fix(gettext): take message files, headers and plural rules as musl does	tests/aarch64/gaps/translations.c	
+src/locale/pleval.c:__pleval	velc-cat/src/gettext.rs	1	fixed fix(gettext): take message files, headers and plural rules as musl does	tests/aarch64/gaps/translations.c	
+src/locale/setlocale.c:setlocale	velc-mb/src/lib.rs:setlocale	14	same	tests/aarch64/locale/names.c	
+src/locale/strcoll.c:__strcoll_l	velc-string/src/compatibility.rs:__strcoll_l	0	same	tests/aarch64/gaps/characters.c	
+src/locale/strcoll.c:strcoll	velc-string/src/compatibility.rs:strcoll	0	same	tests/aarch64/gaps/characters.c	
+src/locale/strfmon.c:vstrfmon_l	velc-stdio/src/monetary.rs	19	fixed fix(stdio): accept any buffer size in strfmon	tests/aarch64/gaps/characters.c	EINVAL for conversions other than i and n
+src/locale/strfmon.c:strfmon_l	velc-stdio/src/va_entry_aarch64.S:strfmon_l	0	same	tests/aarch64/gaps/characters.c	
+src/locale/strfmon.c:strfmon	velc-stdio/src/va_entry_aarch64.S:strfmon	0	same	tests/aarch64/gaps/characters.c	
+src/locale/strtod_l.c:strtof_l	velc-strtod/src/floatscan_aarch64.rs:strtof_l	0	same	tests/aarch64/strtonum/cases.c	read for aarch64; binary80.rs of x86-64 not read
+src/locale/strtod_l.c:strtod_l	velc-strtod/src/floatscan_aarch64.rs:strtod_l	0	same	tests/aarch64/strtonum/cases.c	read for aarch64; binary80.rs of x86-64 not read
+src/locale/strtod_l.c:strtold_l	velc-strtod/src/floatscan_aarch64.rs:strtold_l	0	same	tests/aarch64/strtonum/cases.c	read for aarch64; binary80.rs of x86-64 not read
+src/locale/strxfrm.c:__strxfrm_l	velc-string/src/compatibility.rs:__strxfrm_l	1	same	tests/aarch64/gaps/characters.c	
+src/locale/strxfrm.c:strxfrm	velc-string/src/compatibility.rs:strxfrm	0	same	tests/aarch64/gaps/characters.c	
+src/locale/textdomain.c:__gettextdomain	velc-textdomain/src/standalone.rs:__gettextdomain	1	same	tests/aarch64/gaps/translations.c	
+src/locale/textdomain.c:textdomain	velc-textdomain/src/standalone.rs:textdomain	4	same	tests/aarch64/gaps/translations.c	
+src/locale/textdomain.c:gettext	velc-textdomain/src/standalone.rs:gettext	0	same	tests/aarch64/gaps/translations.c	
+src/locale/textdomain.c:ngettext	velc-textdomain/src/standalone.rs:ngettext	0	same	tests/aarch64/gaps/translations.c	
+src/locale/uselocale.c:__uselocale	velc-mb/src/locale_ext.rs:__uselocale	3	same	tests/aarch64/locale/names.c	
+src/locale/wcscoll.c:__wcscoll_l	velc-string/src/wide.rs:__wcscoll_l	0	same	tests/aarch64/gaps/characters.c	
+src/locale/wcscoll.c:wcscoll	velc-string/src/wide.rs:wcscoll	0	same	tests/aarch64/gaps/characters.c	
+src/locale/wcsxfrm.c:__wcsxfrm_l	velc-string/src/wide.rs:__wcsxfrm_l	2	same	tests/aarch64/gaps/characters.c	
+src/locale/wcsxfrm.c:wcsxfrm	velc-string/src/wide.rs:wcsxfrm	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/__ctype_b_loc.c:__ctype_b_loc	velc-ctype/src/table.rs:__ctype_b_loc	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/__ctype_get_mb_cur_max.c:__ctype_get_mb_cur_max	velc-mb/src/lib.rs:__ctype_get_mb_cur_max	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/__ctype_tolower_loc.c:__ctype_tolower_loc	velc-ctype/src/table.rs:__ctype_tolower_loc	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/__ctype_toupper_loc.c:__ctype_toupper_loc	velc-ctype/src/table.rs:__ctype_toupper_loc	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/isalnum.c:isalnum	velc-ctype/src/lib.rs:isalnum	1	same	tests/aarch64/gaps/characters.c	
+src/ctype/isalnum.c:__isalnum_l	velc-ctype/src/lib.rs:__isalnum_l	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/isalpha.c:isalpha	velc-ctype/src/lib.rs:isalpha	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/isalpha.c:__isalpha_l	velc-ctype/src/lib.rs:__isalpha_l	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/isascii.c:isascii	velc-ctype/src/lib.rs:isascii	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/isblank.c:isblank	velc-ctype/src/lib.rs:isblank	1	same	tests/aarch64/gaps/characters.c	
+src/ctype/isblank.c:__isblank_l	velc-ctype/src/lib.rs:__isblank_l	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/iscntrl.c:iscntrl	velc-ctype/src/lib.rs:iscntrl	1	same	tests/aarch64/gaps/characters.c	
+src/ctype/iscntrl.c:__iscntrl_l	velc-ctype/src/lib.rs:__iscntrl_l	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/isdigit.c:isdigit	velc-ctype/src/lib.rs:isdigit	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/isdigit.c:__isdigit_l	velc-ctype/src/lib.rs:__isdigit_l	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/isgraph.c:isgraph	velc-ctype/src/lib.rs:isgraph	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/isgraph.c:__isgraph_l	velc-ctype/src/lib.rs:__isgraph_l	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/islower.c:islower	velc-ctype/src/lib.rs:islower	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/islower.c:__islower_l	velc-ctype/src/lib.rs:__islower_l	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/isprint.c:isprint	velc-ctype/src/lib.rs:isprint	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/isprint.c:__isprint_l	velc-ctype/src/lib.rs:__isprint_l	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/ispunct.c:ispunct	velc-ctype/src/lib.rs:ispunct	1	same	tests/aarch64/gaps/characters.c	
+src/ctype/ispunct.c:__ispunct_l	velc-ctype/src/lib.rs:__ispunct_l	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/isspace.c:isspace	velc-ctype/src/lib.rs:isspace	1	same	tests/aarch64/gaps/characters.c	
+src/ctype/isspace.c:__isspace_l	velc-ctype/src/lib.rs:__isspace_l	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/isupper.c:isupper	velc-ctype/src/lib.rs:isupper	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/isupper.c:__isupper_l	velc-ctype/src/lib.rs:__isupper_l	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswalnum.c:iswalnum	velc-wctype/src/standalone.rs	1	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswalnum.c:__iswalnum_l	velc-wctype/src/standalone.rs	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswalpha.c:iswalpha	velc-wctype/src/standalone.rs	2	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswalpha.c:__iswalpha_l	velc-wctype/src/standalone.rs	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswblank.c:iswblank	velc-wctype/src/standalone.rs	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswblank.c:__iswblank_l	velc-wctype/src/standalone.rs	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswcntrl.c:iswcntrl	velc-wctype/src/standalone.rs	3	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswcntrl.c:__iswcntrl_l	velc-wctype/src/standalone.rs	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswctype.c:iswctype	velc-wctype/src/standalone.rs:iswctype	12	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswctype.c:wctype	velc-wctype/src/standalone.rs:wctype	3	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswctype.c:__iswctype_l	velc-wctype/src/standalone.rs:__iswctype_l	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswctype.c:__wctype_l	velc-wctype/src/standalone.rs:__wctype_l	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswdigit.c:iswdigit	velc-wctype/src/standalone.rs	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswdigit.c:__iswdigit_l	velc-wctype/src/standalone.rs	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswgraph.c:iswgraph	velc-wctype/src/standalone.rs	1	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswgraph.c:__iswgraph_l	velc-wctype/src/standalone.rs	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswlower.c:iswlower	velc-wctype/src/standalone.rs	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswlower.c:__iswlower_l	velc-wctype/src/standalone.rs	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswprint.c:iswprint	velc-wctype/src/standalone.rs	6	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswprint.c:__iswprint_l	velc-wctype/src/standalone.rs	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswpunct.c:iswpunct	velc-wctype/src/standalone.rs	1	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswpunct.c:__iswpunct_l	velc-wctype/src/standalone.rs	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswspace.c:iswspace	velc-wctype/src/standalone.rs	1	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswspace.c:__iswspace_l	velc-wctype/src/standalone.rs	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswupper.c:iswupper	velc-wctype/src/standalone.rs	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswupper.c:__iswupper_l	velc-wctype/src/standalone.rs	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswxdigit.c:iswxdigit	velc-wctype/src/standalone.rs	1	same	tests/aarch64/gaps/characters.c	
+src/ctype/iswxdigit.c:__iswxdigit_l	velc-wctype/src/standalone.rs	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/isxdigit.c:isxdigit	velc-ctype/src/lib.rs:isxdigit	1	same	tests/aarch64/gaps/characters.c	
+src/ctype/isxdigit.c:__isxdigit_l	velc-ctype/src/lib.rs:__isxdigit_l	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/toascii.c:toascii	velc-ctype/src/lib.rs:toascii	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/tolower.c:tolower	velc-ctype/src/lib.rs:tolower	1	same	tests/aarch64/gaps/characters.c	
+src/ctype/tolower.c:__tolower_l	velc-ctype/src/lib.rs:__tolower_l	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/toupper.c:toupper	velc-ctype/src/lib.rs:toupper	1	same	tests/aarch64/gaps/characters.c	
+src/ctype/toupper.c:__toupper_l	velc-ctype/src/lib.rs:__toupper_l	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/towctrans.c:casemap	velc-wctype/src/table.rs	7	same	tests/aarch64/gaps/characters.c	
+src/ctype/towctrans.c:towlower	velc-wctype/src/standalone.rs:towlower	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/towctrans.c:towupper	velc-wctype/src/standalone.rs:towupper	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/towctrans.c:__towupper_l	velc-wctype/src/standalone.rs:__towupper_l	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/towctrans.c:__towlower_l	velc-wctype/src/standalone.rs:__towlower_l	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/wcswidth.c:wcswidth	velc-string/src/width.rs:wcswidth	4	same	tests/aarch64/gaps/characters.c	
+src/ctype/wctrans.c:wctrans	velc-wctype/src/standalone.rs:wctrans	2	same	tests/aarch64/gaps/characters.c	
+src/ctype/wctrans.c:towctrans	velc-wctype/src/standalone.rs:towctrans	2	same	tests/aarch64/gaps/characters.c	
+src/ctype/wctrans.c:__wctrans_l	velc-wctype/src/standalone.rs:__wctrans_l	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/wctrans.c:__towctrans_l	velc-wctype/src/standalone.rs:__towctrans_l	0	same	tests/aarch64/gaps/characters.c	
+src/ctype/wcwidth.c:wcwidth	velc-string/src/width.rs:wcwidth	11	same	tests/aarch64/gaps/characters.c	
+src/internal/defsysinfo.c	velc-rt/src/lib.rs	0	same	none: data	
+src/internal/emulate_wait4.c:__emulate_wait4	velc-rt/src/lib.rs	13	intended: not compiled for these targets	none: used by the functions of other rows	
+src/internal/floatscan.c:scanexp	velc-strtod/src/floatscan_aarch64.rs	11	same	tests/aarch64/strtonum/cases.c	read for aarch64; binary80.rs of x86-64 not read
+src/internal/floatscan.c:decfloat	velc-strtod/src/floatscan_aarch64.rs	87	same	tests/aarch64/strtonum/cases.c	read for aarch64; binary80.rs of x86-64 not read
+src/internal/floatscan.c:hexfloat	velc-strtod/src/floatscan_aarch64.rs	33	same	tests/aarch64/strtonum/cases.c	read for aarch64; binary80.rs of x86-64 not read
+src/internal/floatscan.c:__floatscan	velc-strtod/src/floatscan_aarch64.rs	33	same	tests/aarch64/strtonum/cases.c	read for aarch64; binary80.rs of x86-64 not read
+src/internal/intscan.c:__intscan	velc-intparse/src/scanner.rs	38	same	tests/aarch64/strtonum/cases.c	
+src/internal/libc.c	velc-rt/src/lib.rs	0	same	none: data	
+src/internal/procfdname.c:__procfdname	velc-procfd/src/standalone.rs:__procfdname	4	same	none: used by the functions of other rows	
+src/internal/shgetc.c:__shlim	velc-scan/src/lib.rs	2	same	tests/aarch64/scan/cases.c	
+src/internal/shgetc.c:__shgetc	velc-scan/src/lib.rs	6	same	tests/aarch64/scan/cases.c	
+src/internal/syscall_ret.c:__syscall_ret	velc-gate/src/lib.rs	1	same	none: used by the functions of other rows	
+src/internal/vdso.c:checkver	velc-posix/src/vdso.rs	4	same	tests/aarch64/gaps/clocks.c	
+src/internal/vdso.c:count_syms_gnu	velc-posix/src/vdso.rs	4	same	tests/aarch64/gaps/clocks.c	
+src/internal/vdso.c:__vdsosym	velc-posix/src/vdso.rs	27	same	tests/aarch64/gaps/clocks.c	
+src/internal/version.c	velc-rt/src/lib.rs	0	same	none: data	
+src/stdlib/atof.c:atof	velc-strtod/src/floatscan_aarch64.rs:atof	0	same	tests/aarch64/strtonum/cases.c	read for aarch64; binary80.rs of x86-64 not read
+src/stdlib/atoi.c:atoi	velc-intparse/src/standalone.rs:atoi	5	same	tests/aarch64/strtonum/cases.c	
+src/stdlib/atol.c:atol	velc-intparse/src/standalone.rs:atol	5	same	tests/aarch64/strtonum/cases.c	
+src/stdlib/atoll.c:atoll	velc-intparse/src/standalone.rs:atoll	5	same	tests/aarch64/strtonum/cases.c	
+src/stdlib/ecvt.c:ecvt	velc-stdio/src/compat_cvt.rs:ecvt	2	same	tests/aarch64/gaps/characters.c	
+src/stdlib/fcvt.c:fcvt	velc-stdio/src/compat_cvt.rs:fcvt	4	same	tests/aarch64/gaps/characters.c	
+src/stdlib/gcvt.c:gcvt	velc-stdio/src/compat_cvt.rs:gcvt	0	same	tests/aarch64/gaps/characters.c	
+src/stdlib/strtod.c:strtox	velc-strtod/src/floatscan_aarch64.rs	2	same	tests/aarch64/strtonum/cases.c	read for aarch64; binary80.rs of x86-64 not read
+src/stdlib/strtod.c:strtof	velc-strtod/src/floatscan_aarch64.rs:strtof	0	same	tests/aarch64/strtonum/cases.c	read for aarch64; binary80.rs of x86-64 not read
+src/stdlib/strtod.c:strtod	velc-strtod/src/floatscan_aarch64.rs:strtod	0	same	tests/aarch64/strtonum/cases.c	read for aarch64; binary80.rs of x86-64 not read
+src/stdlib/strtod.c:strtold	velc-strtod/src/floatscan_aarch64.rs:strtold	0	same	tests/aarch64/strtonum/cases.c	read for aarch64; binary80.rs of x86-64 not read
+src/stdlib/strtol.c:strtox	velc-intparse/src/standalone.rs	1	same	tests/aarch64/strtonum/cases.c	
+src/stdlib/strtol.c:strtoull	velc-intparse/src/standalone.rs:strtoull	0	same	tests/aarch64/strtonum/cases.c	
+src/stdlib/strtol.c:strtoll	velc-intparse/src/standalone.rs:strtoll	0	same	tests/aarch64/strtonum/cases.c	
+src/stdlib/strtol.c:strtoul	velc-intparse/src/standalone.rs:strtoul	0	same	tests/aarch64/strtonum/cases.c	
+src/stdlib/strtol.c:strtol	velc-intparse/src/standalone.rs:strtol	0	same	tests/aarch64/strtonum/cases.c	
+src/stdlib/strtol.c:strtoimax	velc-intparse/src/standalone.rs:strtoimax	0	same	tests/aarch64/strtonum/cases.c	
+src/stdlib/strtol.c:strtoumax	velc-intparse/src/standalone.rs:strtoumax	0	same	tests/aarch64/strtonum/cases.c	
+src/stdlib/wcstod.c:do_read	velc-strtod/src/floatscan_aarch64.rs	6	same	tests/aarch64/strtonum/cases.c	read for aarch64; binary80.rs of x86-64 not read
+src/stdlib/wcstod.c:wcstox	velc-strtod/src/floatscan_aarch64.rs	3	same	tests/aarch64/strtonum/cases.c	read for aarch64; binary80.rs of x86-64 not read
+src/stdlib/wcstod.c:wcstof	velc-strtod/src/floatscan_aarch64.rs:wcstof	0	same	tests/aarch64/strtonum/cases.c	read for aarch64; binary80.rs of x86-64 not read
+src/stdlib/wcstod.c:wcstod	velc-strtod/src/floatscan_aarch64.rs:wcstod	0	same	tests/aarch64/strtonum/cases.c	read for aarch64; binary80.rs of x86-64 not read
+src/stdlib/wcstod.c:wcstold	velc-strtod/src/floatscan_aarch64.rs:wcstold	0	same	tests/aarch64/strtonum/cases.c	read for aarch64; binary80.rs of x86-64 not read
+src/stdlib/wcstol.c:do_read	velc-wintparse/src/standalone.rs	6	same	tests/aarch64/strtonum/cases.c	
+src/stdlib/wcstol.c:wcstox	velc-wintparse/src/standalone.rs	3	same	tests/aarch64/strtonum/cases.c	
+src/stdlib/wcstol.c:wcstoull	velc-wintparse/src/standalone.rs:wcstoull	0	same	tests/aarch64/strtonum/cases.c	
+src/stdlib/wcstol.c:wcstoll	velc-wintparse/src/standalone.rs:wcstoll	0	same	tests/aarch64/strtonum/cases.c	
+src/stdlib/wcstol.c:wcstoul	velc-wintparse/src/standalone.rs:wcstoul	0	same	tests/aarch64/strtonum/cases.c	
+src/stdlib/wcstol.c:wcstol	velc-wintparse/src/standalone.rs:wcstol	0	same	tests/aarch64/strtonum/cases.c	
+src/stdlib/wcstol.c:wcstoimax	velc-wintparse/src/standalone.rs:wcstoimax	0	same	tests/aarch64/strtonum/cases.c	
+src/stdlib/wcstol.c:wcstoumax	velc-wintparse/src/standalone.rs:wcstoumax	0	same	tests/aarch64/strtonum/cases.c	
