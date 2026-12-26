@@ -83,7 +83,7 @@ for mode in "${modes[@]}"; do
     # Only the names of dynamic.list may be interposed; eager RELRO and 0 DT_NEEDED are mandatory.
     # Names that Rust exports between its own objects are not part of the interface.
     echo '{ local: _R*; _ZN*; };' >"$stage/private.map"
-    ld -shared -e _dlstart --dynamic-list=crates/velc-ldso/src/dynamic.list -soname libc.so -z defs --version-script="$stage/private.map" -z now -z relro -z text -z noexecstack \
+    ld -shared -e _dlstart --dynamic-list=crates/velc-ldso/src/dynamic.list -z defs --version-script="$stage/private.map" -z now -z relro -z text -z noexecstack \
        --hash-style=both --build-id=sha1 -Map="$stage/interpreter.map" \
        -o "$stage/libc.so" "$stage/ldso.o" \
        --whole-archive "$stage/libvelc.a" --no-whole-archive
