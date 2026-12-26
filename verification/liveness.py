@@ -26,7 +26,7 @@ VERUS = "c2ee7483d80a0141c54b29955b53c1b4f8774bf6"
 TLA = "ff97d67bd2dd1e3f277dbf182d4c907aa7b0eee8"
 LIBRARY_ITEMS = 145
 # Model: the least number of verified items.
-MODELS = {"sem": 15, "lock": 11, "crowd": 13, "mutex": 12}
+MODELS = {"sem": 15, "lock": 11, "crowd": 13, "mutex": 12, "door": 10}
 # Model, file, right, wrong.
 ROWS = [
     # A post on a marked semaphore need not wake anybody.
@@ -74,6 +74,17 @@ ROWS = [
     ("mutex", "crates/velc-lock/src/history.rs", "0 <= i < h.len() - 1 ==> (#[trigger] h[i]).step(h[i + 1])",
      "0 <= i < h.len() - 2 ==> (#[trigger] h[i]).step(h[i + 1])"),
     ("mutex", f"{HERE}/mutex.rs", ".and(take().weak_fairness(()))", ""),
+    # The last thread does not wake the one that waits.
+    ("door", "crates/velc-wait/src/cond_steps.rs", "one: a.one + if a.left == 1 { 1nat } else { 0 }", "one: a.one"),
+    # The thread sleeps although the door is open.
+    ("door", "crates/velc-wait/src/cond_steps.rs", "    a.left > 0 && a.asleep == 0 && b == Door { asleep", "    a.asleep == 0 && b == Door { asleep"),
+    # More threads get a part all the time.
+    ("door", "crates/velc-wait/src/cond_steps.rs", "a.left > 0 && a.asleep == 0 && b == Door { left: a.left + 1", "a.left > 0 && b == Door { left: a.left + 1"),
+    # Somebody never does its part.
+    ("door", f"{HERE}/door.rs", ".and(part().weak_fairness(()))", ""),
+    # A shipped history may contain what is no step of the model.
+    ("door", "crates/velc-lock/src/history.rs", "0 <= i < h.len() - 1 ==> (#[trigger] h[i]).step(h[i + 1])",
+     "0 <= i < h.len() - 2 ==> (#[trigger] h[i]).step(h[i + 1])"),
 ]
 
 
