@@ -68,6 +68,9 @@ fn fd_signal_options(result:usize,flags:i32)->(r:(bool,bool))
 
 }
 
+/// AArch64 has only the newer calls, so there is nothing to try again.
+const OLDER: bool = cfg!(target_arch = "x86_64");
+
 #[inline(always)]
 fn publish(r: usize) -> i32 {
     let (v, e) = decode(r);
@@ -117,7 +120,7 @@ pub extern "C" fn epoll_create(n: i32) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn epoll_create1(flags: i32) -> i32 {
     let r = syscall(291, [flags as usize, 0, 0, 0, 0, 0]);
-    publish(if legacy(r, flags == 0) {
+    publish(if OLDER && legacy(r, flags == 0) {
         syscall(213, [1, 0, 0, 0, 0, 0])
     } else {
         r
@@ -151,7 +154,7 @@ pub unsafe extern "C" fn epoll_pwait(
         8,
     ];
     let mut r = point(281, args);
-    if legacy(r, mask.is_null()) {
+    if OLDER && legacy(r, mask.is_null()) {
         args[4] = 0;
         args[5] = 0;
         r = point(232, args);
@@ -168,7 +171,7 @@ pub unsafe extern "C" fn epoll_wait(fd: i32, ev: *mut c_void, maxevents: i32, ti
 pub extern "C" fn eventfd(init: u32, flags: i32) -> i32 {
     let args = [init as usize, flags as usize, 0, 0, 0, 0];
     let r = syscall(290, args);
-    publish(if legacy(r, flags == 0) {
+    publish(if OLDER && legacy(r, flags == 0) {
         syscall(284, [init as usize, 0, 0, 0, 0, 0])
     } else {
         r
@@ -226,7 +229,7 @@ pub unsafe extern "C" fn timerfd_gettime(fd: i32, out: *mut c_void) -> i32 {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn signalfd(fd: i32, mask: *const c_void, flags: i32) -> i32 {
     let initial = syscall(289, fd_signal_args(fd, mask.addr(), flags, true));
-    if !legacy(initial, true) {
+    if !OLDER || !legacy(initial, true) {
         return publish(initial);
     }
     let old = syscall(282, fd_signal_args(fd, mask.addr(), flags, false));
@@ -245,3 +248,7 @@ pub unsafe extern "C" fn signalfd(fd: i32, mask: *const c_void, flags: i32) -> i
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]
 mod arch;
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/event.rs"]
+mod bounded;

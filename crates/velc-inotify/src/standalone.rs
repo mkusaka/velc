@@ -80,7 +80,8 @@ pub extern "C" fn inotify_init() -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn inotify_init1(flags: i32) -> i32 {
     let r = raw(Op::Init1, word(flags), 0, 0);
-    finish(if retry(r, flags) {
+    // AArch64 has no older call.
+    finish(if cfg!(target_arch = "x86_64") && retry(r, flags) {
         raw(Op::Init, 0, 0, 0)
     } else {
         r
@@ -100,3 +101,7 @@ pub extern "C" fn inotify_rm_watch(fd: i32, wd: i32) -> i32 {
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]
 mod arch;
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/inotify.rs"]
+mod bounded;
