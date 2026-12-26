@@ -72,6 +72,7 @@ TESTS = {
     "charsets": [],
     "streams": [],
     "timers": [],
+    "characters": [],
 }
 
 
