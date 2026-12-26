@@ -317,7 +317,14 @@ fn resident_pages(available: bool) -> i64 {
     if unsafe { __lsysinfo((&raw mut info).cast()) } < 0 {
         return -1;
     }
-    checks::memory_pages(info.total, info.free, info.buffers, info.unit, available)
+    let page = page_size();
+    checks::memory_pages(info.total, info.free, info.buffers, info.unit, available, page)
+}
+/// The kernel always tells its page size.
+fn page_size() -> u64 {
+    // SAFETY: no pointer arguments.
+    let size = unsafe { __getauxval(6) } as u64;
+    size.max(checks::PAGE as u64)
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
@@ -328,30 +335,15 @@ pub extern "C" fn sysconf(name: c_int) -> i64 {
         checks::ExtraConf::Existing => {}
     }
     match name {
-        0 => 131072,   // _SC_ARG_MAX
         1 => limit(6), // _SC_CHILD_MAX
-        2 => 100,      // _SC_CLK_TCK
-        3 => 32,       // _SC_NGROUPS_MAX
         4 => limit(7), // _SC_OPEN_MAX
-        5 | 69 | 70 | 76 => -1,
-        6 => 6,
-        7 | 8 => 1,
-        29 | 46 | 47 | 137 | 138 | 149 => 200809,
-        30 => checks::PAGE as i64,
-        60 => 1024,    // _SC_IOV_MAX
-        67 | 68 => -1, // Do not advertise pthread support.
-        71 => 256,
-        75 => 2048,
+        30 => page_size() as i64,
         83 | 84 => {
             let mut set = [0u8; 128];
             set[0] = 1;
             let _ = call(204, 0, set.len(), set.as_mut_ptr() as usize);
             checks::affinity_count(&set) as i64
         }
-        87 => -1,
-        109 => 20,
-        173 => checks::LOOP_MAX as i64,
-        180 => 255,
         249 | 250 => checks::signal_stack(unsafe { __getauxval(51) }, name == 250),
         _ => errno(checks::EINVAL) as i64,
     }

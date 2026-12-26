@@ -20,18 +20,7 @@ the verified numeric windows; raw ELF ownership is independently audited.
   single-thread targets only. mmap/munmap omit musl's __vm_wait hook
   (single-thread no-op); mappings and protection remain kernel operations.
   Numerical mprotect overflow is rejected rather than wrapping.
-- sysconf is a real, documented subset: _SC_ARG_MAX, _SC_CHILD_MAX,
-  _SC_CLK_TCK, _SC_NGROUPS_MAX, _SC_OPEN_MAX, _SC_STREAM_MAX,
-  _SC_TZNAME_MAX, _SC_JOB_CONTROL, _SC_SAVED_IDS, _SC_VERSION,
-  _SC_PAGE_SIZE, _SC_2_VERSION, _SC_2_C_BIND, _SC_IOV_MAX,
-  _SC_THREADS, _SC_THREAD_SAFE_FUNCTIONS, _SC_GETGR_R_SIZE_MAX,
-  _SC_GETPW_R_SIZE_MAX, _SC_LOGIN_NAME_MAX, _SC_THREAD_STACK_MIN,
-  _SC_THREAD_THREADS_MAX, _SC_NPROCESSORS_CONF, _SC_NPROCESSORS_ONLN,
-  _SC_ATEXIT_MAX, _SC_NZERO, _SC_XBS5_LP64_OFF64,
-  _SC_CLOCK_SELECTION, _SC_CPUTIME, _SC_MONOTONIC_CLOCK,
-  _SC_SYMLOOP_MAX, _SC_V6_LP64_OFF64, _SC_HOST_NAME_MAX,
-  _SC_MINSIGSTKSZ, and _SC_SIGSTKSZ. It does not advertise thread
-  support, and still-unsupported names not listed here receive EINVAL.
+- sysconf answers every name as musl does.
 - realpath assumes a reachable absolute cwd for relative arguments and
   modern Linux with O_PATH. It does not close filesystem TOCTOU races.
   Some length/errno edges of musl's relative traversal are different:

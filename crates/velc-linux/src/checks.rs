@@ -51,44 +51,87 @@ pub fn sysinfo_plan(out:usize)->(r:[usize;4])
     ensures r==[99usize,out,0usize,0usize]
 {[99,out,0,0]}
 pub enum ExtraConf { Constant(i64), Memory(bool), Existing }
+/// The names of `sysconf` whose answer is a constant, and the two about memory.
 #[inline(always)]
 pub fn extra_conf(name:i32)->(r:ExtraConf)
     ensures match name {
-        27 | 125 | 126 | 128 | 176 | 177 | 179 | 237 | 238 | 240 => matches!(r,ExtraConf::Constant(-1)),
-        28=>matches!(r,ExtraConf::Constant(32768)),
-        33=>matches!(r,ExtraConf::Constant(2147483647)),
-        72=>matches!(r,ExtraConf::Constant(32)),
-        73=>matches!(r,ExtraConf::Constant(4)),
-        74=>matches!(r,ExtraConf::Constant(128)),
+        5 | 10 | 13 | 14 | 23 | 24 | 27 | 34 | 35 | 42 | 43 | 48..=52 | 69 | 70 | 76 | 80 |
+            81 | 87 | 88 | 92 | 95 | 97..=100 | 125 | 126 | 128..=131 | 160 | 161 | 165 |
+            168..=172 | 175..=177 | 179 | 181..=184 | 237 | 238 | 240..=245 | 247 | 248 => matches!(r,ExtraConf::Constant(-1)),
+        25 | 174 | 246 => matches!(r,ExtraConf::Constant(0)),
+        7 | 8 | 91 | 93 | 94 | 127 | 155 | 157 | 178 | 239 => matches!(r,ExtraConf::Constant(1)),
+        40 => matches!(r,ExtraConf::Constant(2)),
+        73 => matches!(r,ExtraConf::Constant(4)),
+        6 => matches!(r,ExtraConf::Constant(6)),
+        109 => matches!(r,ExtraConf::Constant(20)),
+        31 => matches!(r,ExtraConf::Constant(30)),
+        3 | 72 => matches!(r,ExtraConf::Constant(32)),
+        173 => matches!(r,ExtraConf::Constant(40)),
+        36 | 38 => matches!(r,ExtraConf::Constant(99)),
+        2 => matches!(r,ExtraConf::Constant(100)),
+        74 => matches!(r,ExtraConf::Constant(128)),
+        44 | 180 => matches!(r,ExtraConf::Constant(255)),
+        32 | 71 => matches!(r,ExtraConf::Constant(256)),
+        89 | 90 => matches!(r,ExtraConf::Constant(700)),
+        39 => matches!(r,ExtraConf::Constant(1000)),
+        60 => matches!(r,ExtraConf::Constant(1024)),
+        37 | 75 => matches!(r,ExtraConf::Constant(2048)),
+        28 => matches!(r,ExtraConf::Constant(32768)),
+        0 => matches!(r,ExtraConf::Constant(131072)),
+        9 | 11 | 12 | 15..=22 | 29 | 46 | 47 | 67 | 68 | 77..=79 | 82 | 132 | 133 |
+            137..=139 | 149 | 153 | 154 | 159 | 164 | 235 | 236 => matches!(r,ExtraConf::Constant(200809)),
+        26 | 33 => matches!(r,ExtraConf::Constant(2147483647)),
         85=>matches!(r,ExtraConf::Memory(false)),
         86=>matches!(r,ExtraConf::Memory(true)),
-        127|178|239=>matches!(r,ExtraConf::Constant(1)),
         _=>matches!(r,ExtraConf::Existing),
     }
 {
     match name {
-        27|125|126|128|176|177|179|237|238|240=>ExtraConf::Constant(-1),
-        28=>ExtraConf::Constant(32768),
-        33=>ExtraConf::Constant(2147483647),
-        72=>ExtraConf::Constant(32),
-        73=>ExtraConf::Constant(4),
-        74=>ExtraConf::Constant(128),
+        5 | 10 | 13 | 14 | 23 | 24 | 27 | 34 | 35 | 42 | 43 | 48..=52 | 69 | 70 | 76 | 80 |
+            81 | 87 | 88 | 92 | 95 | 97..=100 | 125 | 126 | 128..=131 | 160 | 161 | 165 |
+            168..=172 | 175..=177 | 179 | 181..=184 | 237 | 238 | 240..=245 | 247 | 248 => ExtraConf::Constant(-1),
+        25 | 174 | 246 => ExtraConf::Constant(0),
+        7 | 8 | 91 | 93 | 94 | 127 | 155 | 157 | 178 | 239 => ExtraConf::Constant(1),
+        40 => ExtraConf::Constant(2),
+        73 => ExtraConf::Constant(4),
+        6 => ExtraConf::Constant(6),
+        109 => ExtraConf::Constant(20),
+        31 => ExtraConf::Constant(30),
+        3 | 72 => ExtraConf::Constant(32),
+        173 => ExtraConf::Constant(40),
+        36 | 38 => ExtraConf::Constant(99),
+        2 => ExtraConf::Constant(100),
+        74 => ExtraConf::Constant(128),
+        44 | 180 => ExtraConf::Constant(255),
+        32 | 71 => ExtraConf::Constant(256),
+        89 | 90 => ExtraConf::Constant(700),
+        39 => ExtraConf::Constant(1000),
+        60 => ExtraConf::Constant(1024),
+        37 | 75 => ExtraConf::Constant(2048),
+        28 => ExtraConf::Constant(32768),
+        0 => ExtraConf::Constant(131072),
+        9 | 11 | 12 | 15..=22 | 29 | 46 | 47 | 67 | 68 | 77..=79 | 82 | 132 | 133 |
+            137..=139 | 149 | 153 | 154 | 159 | 164 | 235 | 236 => ExtraConf::Constant(200809),
+        26 | 33 => ExtraConf::Constant(2147483647),
         85=>ExtraConf::Memory(false),
         86=>ExtraConf::Memory(true),
-        127|178|239=>ExtraConf::Constant(1),
         _=>ExtraConf::Existing,
     }
 }
 #[inline(always)]
-pub fn memory_pages(total:u64, free:u64, buffers:u64, unit:u32, available:bool)->(r:i64)
+pub fn memory_pages(total:u64, free:u64, buffers:u64, unit:u32, available:bool, page:u64)->(r:i64)
+    requires page>=4096,
     ensures 0<=r<4503599627370496,
         r as int==((if available {(free as int+buffers as int)%18446744073709551616int}
                       else{total as int})*(if unit==0 {1int}else{unit as int})
-                       %18446744073709551616int)/4096
+                       %18446744073709551616int)/(page as int)
 {
     let selected=if available {free.wrapping_add(buffers)}else{total};
     let bytes=selected.wrapping_mul(unit.max(1) as u64);
-    let pages=bytes/4096;
+    let pages=bytes/page;
+    proof {
+        vstd::arithmetic::div_mod::lemma_div_is_ordered_by_denominator(bytes as int,4096,page as int);
+    }
     pages as i64
 }
 #[cfg(target_arch = "x86_64")]
