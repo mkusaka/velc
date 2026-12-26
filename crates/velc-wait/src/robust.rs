@@ -88,10 +88,13 @@ fn head() -> *mut Head {
         tp.add(136).cast()
     }
 }
+/// The offset of a list that the kernel refused. It then learns nothing when the
+/// process ends, but a thread that ends still finds its mutexes.
+const REFUSED: isize = 1;
 #[inline(always)]
-fn register(h: &Head) -> i32 {
+fn register(h: &Head) {
     if h.offset.load(SeqCst) != 0 {
-        return 0;
+        return;
     }
     // A successful registration cannot precede kernel visibility of the offset.
     h.offset.store(boundary_offset(), SeqCst);
@@ -105,9 +108,8 @@ fn register(h: &Head) -> i32 {
         0,
     ));
     if n != 0 {
-        h.offset.store(0, SeqCst);
+        h.offset.store(REFUSED, SeqCst);
     }
-    n
 }
 #[inline(always)]
 fn word(a: usize) -> *mut AtomicUsize {
@@ -147,10 +149,7 @@ pub(super) fn lock(m: &Mutex, try_only: bool, ts: *const Timespec) -> i32 {
         return 11;
     }
     let h = unsafe { &*head() };
-    let e = register(h);
-    if e != 0 {
-        return e;
-    }
+    register(h);
     let node = (&m.next as *const AtomicUsize).expose_provenance();
     let mut resumed = false;
     loop {
@@ -233,10 +232,7 @@ pub(super) fn lock_inheriting(m: &Mutex, try_only: bool, ts: *const Timespec) ->
         return 11;
     }
     let h = unsafe { &*head() };
-    let e = register(h);
-    if e != 0 {
-        return e;
-    }
+    register(h);
     let node = (&m.next as *const AtomicUsize).expose_provenance();
     // The caller owns the word here; give it back if the state is lost.
     let acquired = |old: u32| {
@@ -374,7 +370,7 @@ unsafe extern "C" fn __velc_robust_cleanup() -> i32 {
             wake_at(address, 1, shared);
         }
     }
-    if h.offset.load(SeqCst) == 0 {
+    if matches!(h.offset.load(SeqCst), 0 | REFUSED) {
         return 0;
     }
     let e = futex_error(raw(273, 0, size_of::<Head>(), 0, 0, 0, 0));
