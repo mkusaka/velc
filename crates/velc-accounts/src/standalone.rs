@@ -118,9 +118,10 @@ fn next_colon(s:&[u8],start:usize)->(r:Option<usize>)
 fn after_colon(i:usize,_n:usize)->(r:Option<usize>)
  ensures r==if i<_n{Some((i+1) as usize)}else{None}
 {if i<_n{Some(i+1)}else{None}}
-fn iter_offset(q:bool)->(r:usize)
- ensures r==if q{1usize}else{0usize}
-{if q{1}else{0}}
+/// The bytes of a name in front of a zero. Only the first byte can be one.
+fn name_extent(first:u8,end:usize)->(r:usize)
+ ensures r==if first==0{0usize}else{end}
+{if first==0{0}else{end}}
 fn comma_at(byte:u8,skip:bool)->(r:(bool,bool))
  ensures r.0==(!skip && byte==44),r.1==r.0
 {(!skip && byte==44,!skip && byte==44)}
@@ -252,7 +253,8 @@ impl File {
         if let Some(b) = s.get_mut(n as usize - 1) {
             *b = 0;
         }
-        let len = s.iter().position(|&b| b == 0).unwrap_or(n as usize - 1);
+        // The first byte is part of the name, whatever it is.
+        let len = s.iter().skip(1).position(|&b| b == 0).map_or(1, |i| i + 1);
         Ok(s.get_mut(..len))
     }
     fn own_line(&mut self) -> Ch {
@@ -278,9 +280,10 @@ fn number(s: &[u8]) -> Option<u32> {
     }
     Some(n)
 }
-fn fields_at<const N: usize>(s: &[u8], start: usize) -> Option<[usize; N]> {
+/// The colons of a line. The first byte is none.
+fn fields_at<const N: usize>(s: &[u8]) -> Option<[usize; N]> {
     let mut cuts = [0; N];
-    let mut next = start;
+    let mut next = 1;
     for at in &mut cuts {
         *at = next_colon(s, next)?;
         next = after_colon(*at, s.len())?;
@@ -300,6 +303,11 @@ impl Query<'_> {
             Self::Any => true,
         }
     }
+}
+/// The name of a line whose first colon is at `end`.
+fn name_of(line: &[u8], end: usize) -> &[u8] {
+    let first = line.first().copied().unwrap_or(0);
+    line.get(..name_extent(first, end)).unwrap_or(&[])
 }
 static mut PW: Pw = Pw {
     name: ptr::null_mut(),
@@ -327,9 +335,8 @@ fn lookup_pw(q: Query<'_>) -> Result<Option<(Pw, usize, usize)>, i32> {
     }
 }
 fn next_pw(f: &mut File, q: &Query<'_>) -> Result<Option<(Pw, usize, usize)>, i32> {
-    let start = iter_offset(matches!(q, Query::Any));
     while let Some(s) = f.line()? {
-        let Some([a, b, c, d, e, g]) = fields_at::<6>(s, start) else {
+        let Some([a, b, c, d, e, g]) = fields_at::<6>(s) else {
             continue;
         };
         let (Some(uid), Some(gid)) = (
@@ -338,7 +345,7 @@ fn next_pw(f: &mut File, q: &Query<'_>) -> Result<Option<(Pw, usize, usize)>, i3
         ) else {
             continue;
         };
-        if !s.get(..a).is_some_and(|name| q.matches(name, uid)) {
+        if !q.matches(name_of(s, a), uid) {
             continue;
         }
         for i in [a, b, c, d, e, g] {
@@ -368,10 +375,7 @@ fn next_pw(f: &mut File, q: &Query<'_>) -> Result<Option<(Pw, usize, usize)>, i3
     Ok(None)
 }
 fn split_group(s: &[u8]) -> Option<([usize; 3], u32)> {
-    split_group_at(s, 0)
-}
-fn split_group_at(s: &[u8], start: usize) -> Option<([usize; 3], u32)> {
-    let [a, b, c] = fields_at::<3>(s, start)?;
+    let [a, b, c] = fields_at::<3>(s)?;
     Some(([a, b, c], number(s.get(b + 1..c)?)?))
 }
 fn lookup_gr(q: Query<'_>) -> Result<Option<(Gr, usize, usize, usize)>, i32> {
@@ -386,12 +390,11 @@ fn lookup_gr(q: Query<'_>) -> Result<Option<(Gr, usize, usize, usize)>, i32> {
     }
 }
 fn next_gr(f: &mut File, q: &Query<'_>) -> Result<Option<(Gr, usize, usize, usize)>, i32> {
-    let start_at = iter_offset(matches!(q, Query::Any));
     while let Some(s) = f.line()? {
-        let Some(([a, b, c], gid)) = split_group_at(s, start_at) else {
+        let Some(([a, b, c], gid)) = split_group(s) else {
             continue;
         };
-        let matches = s.get(..a).is_some_and(|name| q.matches(name, gid));
+        let matches = q.matches(name_of(s, a), gid);
         let Some(members) = s.get_mut(c + 1..) else {
             continue;
         };

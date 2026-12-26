@@ -8425,7 +8425,7 @@
       "accounts::colon_at",
       "accounts::next_colon",
       "accounts::after_colon",
-      "accounts::iter_offset",
+      "accounts::name_extent",
       "accounts::comma_at"
     ],
     "property": "Verified shared delimiter scan and legal advancement, decimal wrapping and group delimiter actions; synthetic cursor and native FILE differential.",
