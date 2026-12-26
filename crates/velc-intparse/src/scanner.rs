@@ -1,10 +1,37 @@
 //! Proof-carrying LP64 integer conversion state machine.
-//! C pointer-to-view association and one-byte reads are the trusted boundary.
+//! Each unit is read with a right to it, which comes from the promise of the C caller.
+#[cfg(verus_keep_ghost)]
+use super::byte_value;
 use super::{CodeUnit, to_byte};
-use vstd::prelude::*;
+#[cfg(verus_keep_ghost)]
+use crate::caller::{Cells, holds, inside, place, valued, width};
+use vstd::{prelude::*, raw_ptr::ptr_ref};
+
+/// Without the verifier the ghost state has no fields.
+#[cfg(not(verus_keep_ghost))]
+pub(super) struct Units<'a>(core::marker::PhantomData<&'a ()>);
 
 verus! {
-pub(super) uninterp spec fn c_string(ptr: *const CodeUnit) -> Seq<u8>;
+/// The right to read the `n` units of a string at `data`, of which a number starts
+/// with unit `from`.
+#[cfg(verus_keep_ghost)]
+pub(super) tracked struct Units<'a> {
+    pub(super) tracked cells: &'a Cells<CodeUnit>,
+    pub(super) ghost data: *mut CodeUnit,
+    pub(super) ghost n: int,
+    pub(super) ghost from: int,
+}
+
+impl Units<'_> {
+    /// The units from `s` on stand for the characters `view`.
+    pub(super) open spec fn give(self, s: *const CodeUnit, view: Seq<u8>) -> bool {
+        &&& holds(*self.cells, self.data, self.n) && valued(*self.cells, self.n)
+        &&& 0 <= self.from && self.from + view.len() <= self.n
+        &&& s as *mut CodeUnit == place(self.data, self.from)
+        &&& forall |j:int| 0 <= j < view.len() ==>
+            #[trigger] view[j] == byte_value(self.cells.map[self.from + j].value())
+    }
+}
 
 pub(super) open spec fn ws(b: u8) -> bool { b == 32 || 9 <= b && b <= 13 }
 
@@ -47,14 +74,20 @@ fn digit_in(b: u8, base: u64) -> (r: u64)
     (c as u32).wrapping_sub(97) as u64 + 10
 }
 
-#[verifier::external_body]
+/// The unit at place `i`.
 #[inline(always)]
-unsafe fn observe(s:*const CodeUnit,i:usize,Ghost(view):Ghost<Seq<u8>>) -> (b:u8)
-    requires i < view.len(), view == c_string(s)
+fn observe(s:*const CodeUnit,i:usize,Ghost(view):Ghost<Seq<u8>>,Tracked(units):Tracked<&Units<'_>>) -> (b:u8)
+    requires i < view.len(), units.give(s,view)
     ensures b == view[i as int]
 {
-    // SAFETY: Input is associated with this readable view at the C boundary.
-    to_byte(unsafe { s.add(i).read() })
+    proof {
+        inside::<CodeUnit>(units.data@.addr as int,units.from + i,units.n);
+        inside::<CodeUnit>(units.data@.addr as int,units.from,units.n);
+        assert((units.from + i) * width::<CodeUnit>() == units.from * width::<CodeUnit>() + i * width::<CodeUnit>()) by (nonlinear_arith);
+        assert(0 <= i * width::<CodeUnit>()) by (nonlinear_arith) requires 0 <= width::<CodeUnit>(), 0 <= i;
+        assert(units.cells.map.dom().contains(units.from + i));
+    }
+    to_byte(*ptr_ref(s.with_addr(s.addr() + i * size_of::<CodeUnit>()),Tracked(units.cells.map.tracked_borrow(units.from + i))))
 }
 
 pub(super) open spec fn base_ok(base:i32) -> bool { base == 0 || 2 <= base <= 36 }
@@ -94,37 +127,37 @@ pub(super) open spec fn prefix_ok(s:Seq<u8>, base:i32, p:Prefix)->bool {
 }
 
 #[inline(always)]
-unsafe fn prefix(s:*const CodeUnit,base:i32,Ghost(view):Ghost<Seq<u8>>) -> (r:Prefix)
-    requires z(view), view == c_string(s), base_ok(base)
+fn prefix(s:*const CodeUnit,base:i32,Ghost(view):Ghost<Seq<u8>>,Tracked(units):Tracked<&Units<'_>>) -> (r:Prefix)
+    requires z(view), units.give(s,view), base_ok(base)
     ensures r.first < view.len(), 2 <= r.base <= 36, prefix_ok(view,base,r)
 {
     let mut p = 0usize;
-    let mut b = unsafe { observe(s,p,Ghost(view)) };
+    let mut b = observe(s,p,Ghost(view),Tracked(units));
     while space(b)
-        invariant z(view), view == c_string(s), p < view.len(), whitespace(view,p as int), b == view[p as int]
+        invariant z(view), units.give(s,view), p < view.len(), whitespace(view,p as int), b == view[p as int]
         decreases view.len() - p
     {
         assert(p + 1 < view.len());
         proof { assert(whitespace(view,p+1)); }
         p += 1;
-        b = unsafe { observe(s,p,Ghost(view)) };
+        b = observe(s,p,Ghost(view),Tracked(units));
     }
     let ghost sign_pos = p as int;
     let neg = b == 45;
     if b == 43 || b == 45 {
         assert(p+1 < view.len());
         p += 1;
-        b = unsafe { observe(s,p,Ghost(view)) };
+        b = observe(s,p,Ghost(view),Tracked(units));
     }
     let ghost u = p as int;
     assert(u == unsigned_start(view,sign_pos));
     let mut radix = if base == 0 {10u64} else {base as u64};
     if (base == 0 || base == 16) && b == 48 {
         assert(p+1 < view.len());
-        let c = unsafe { observe(s,p+1,Ghost(view)) };
+        let c = observe(s,p+1,Ghost(view),Tracked(units));
         if c == 120 || c == 88 {
             assert(p+2 < view.len());
-            let d = unsafe { observe(s,p+2,Ghost(view)) };
+            let d = observe(s,p+2,Ghost(view),Tracked(units));
             if decode(d) < 16 {
                 radix = 16;
                 p += 2;
@@ -166,8 +199,8 @@ pub(super) open spec fn magnitude(s:Seq<u8>, start:int, stop:int, base:u64)->int
 /// cannot overflow. Returns the position after them, the number, and whether
 /// a digit may follow.
 #[inline(always)]
-unsafe fn leading(s:*const CodeUnit,first:usize,base:u64,edge:u64,Ghost(view):Ghost<Seq<u8>>) -> (r:(usize,u64,bool))
-    requires z(view), view == c_string(s), first < view.len(), 2 <= base <= 36,
+fn leading(s:*const CodeUnit,first:usize,base:u64,edge:u64,Ghost(view):Ghost<Seq<u8>>,Tracked(units):Tracked<&Units<'_>>) -> (r:(usize,u64,bool))
+    requires z(view), units.give(s,view), first < view.len(), 2 <= base <= 36,
         edge * base + base - 1 <= i64::MAX
     ensures first <= r.0 < view.len(), good(view,first as int,r.0 as int,base),
         r.1 == magnitude(view,first as int,r.0 as int,base), r.1 <= i64::MAX,
@@ -176,10 +209,10 @@ unsafe fn leading(s:*const CodeUnit,first:usize,base:u64,edge:u64,Ghost(view):Gh
 {
     let mut i = first;
     let mut v = 0u64;
-    let mut d = digit_in(unsafe { observe(s,i,Ghost(view)) },base);
+    let mut d = digit_in(observe(s,i,Ghost(view),Tracked(units)),base);
     while d < base
         invariant
-            z(view), view == c_string(s), first <= i < view.len(), 2 <= base <= 36,
+            z(view), units.give(s,view), first <= i < view.len(), 2 <= base <= 36,
             edge * base + base - 1 <= i64::MAX, d < base ==> d == digit(view[i as int]),
             d >= base ==> digit(view[i as int]) >= base, good(view,first as int,i as int,base),
             v == magnitude(view,first as int,i as int,base), v <= i64::MAX,
@@ -199,7 +232,7 @@ unsafe fn leading(s:*const CodeUnit,first:usize,base:u64,edge:u64,Ghost(view):Gh
         }
         v = v * base + d;
         i += 1;
-        d = digit_in(unsafe { observe(s,i,Ghost(view)) },base);
+        d = digit_in(observe(s,i,Ghost(view),Tracked(units)),base);
     }
     (i,v,false)
 }
@@ -232,8 +265,8 @@ fn sign_bits(v:u64,neg:bool)->(r:u64)
 }
 
 #[inline(always)]
-pub(super) unsafe fn scan(s:*const CodeUnit, base:i32,signed:bool, wrap:bool,Ghost(view):Ghost<Seq<u8>>) -> (r:Scan)
-    requires !base_ok(base) || z(view) && view == c_string(s),
+pub(super) fn scan(s:*const CodeUnit, base:i32,signed:bool, wrap:bool,Ghost(view):Ghost<Seq<u8>>,Tracked(units):Tracked<&Units<'_>>) -> (r:Scan)
+    requires !base_ok(base) || z(view) && units.give(s,view),
     ensures
         !base_ok(base) ==> r.err == EINVAL && r.end == 0 && r.value == 0,
         base_ok(base) ==> r.end < view.len(),
@@ -262,21 +295,21 @@ pub(super) unsafe fn scan(s:*const CodeUnit, base:i32,signed:bool, wrap:bool,Gho
     if base < 0 || base == 1 || base > 36 {
         return Scan { value:0,end:0,err:EINVAL };
     }
-    let p = unsafe { prefix(s,base,Ghost(view)) };
+    let p = prefix(s,base,Ghost(view),Tracked(units));
     let cap = if signed { if p.neg { MIN_MAG } else { i64::MAX as u64 } } else { u64::MAX };
     // Each copy multiplies by a constant.
-    let (mut i, mut v, more) = if p.base == 10 { unsafe { leading(s,p.first,10,922_337_203_685_477_579,Ghost(view)) } }
-        else if p.base == 16 { unsafe { leading(s,p.first,16,0x07ff_ffff_ffff_ffff,Ghost(view)) } }
+    let (mut i, mut v, more) = if p.base == 10 { leading(s,p.first,10,922_337_203_685_477_579,Ghost(view),Tracked(units)) }
+        else if p.base == 16 { leading(s,p.first,16,0x07ff_ffff_ffff_ffff,Ghost(view),Tracked(units)) }
         else {
             assert(0x01ff_ffff_ffff_ffff * p.base <= 0x01ff_ffff_ffff_ffff * 36) by (nonlinear_arith) requires p.base <= 36;
-            unsafe { leading(s,p.first,p.base,0x01ff_ffff_ffff_ffff,Ghost(view)) }
+            leading(s,p.first,p.base,0x01ff_ffff_ffff_ffff,Ghost(view),Tracked(units))
         };
     let mut over = false;
     let ghost mut cutoff = None::<int>;
-    let mut d = if more { digit_in(unsafe { observe(s,i,Ghost(view)) },p.base) } else { p.base };
+    let mut d = if more { digit_in(observe(s,i,Ghost(view),Tracked(units)),p.base) } else { p.base };
     while d < p.base && !over
         invariant
-            z(view), view == c_string(s), p.first <= i < view.len(), 2 <= p.base <= 36,
+            z(view), units.give(s,view), p.first <= i < view.len(), 2 <= p.base <= 36,
             d < p.base ==> d == digit(view[i as int]), d >= p.base ==> digit(view[i as int]) >= p.base, good(view,p.first as int,i as int,p.base),
             cap == limit(signed,p.neg),
             0 <= magnitude(view,p.first as int,i as int,p.base),
@@ -339,13 +372,13 @@ pub(super) unsafe fn scan(s:*const CodeUnit, base:i32,signed:bool, wrap:bool,Gho
             }
         }
         i += 1;
-        d = digit_in(unsafe { observe(s,i,Ghost(view)) },p.base);
+        d = digit_in(observe(s,i,Ghost(view),Tracked(units)),p.base);
     }
     // After saturation there is no need to update the magnitude. Still
     // consume all valid digits to match strto*'s required end pointer.
     while d < p.base
         invariant
-            z(view), view == c_string(s), p.first <= i < view.len(), 2 <= p.base <= 36,
+            z(view), units.give(s,view), p.first <= i < view.len(), 2 <= p.base <= 36,
             d < p.base ==> d == digit(view[i as int]), d >= p.base ==> digit(view[i as int]) >= p.base, good(view,p.first as int,i as int,p.base),
             cap == limit(signed,p.neg),
             d < p.base ==> over,
@@ -368,7 +401,7 @@ pub(super) unsafe fn scan(s:*const CodeUnit, base:i32,signed:bool, wrap:bool,Gho
         assert(i+1 < view.len());
         proof { assert(good(view,p.first as int,i+1,p.base)); }
         i += 1;
-        d = digit_in(unsafe { observe(s,i,Ghost(view)) },p.base);
+        d = digit_in(observe(s,i,Ghost(view),Tracked(units)),p.base);
     }
     let r = if i == p.first {
         Scan {value:0,end:0,err:EINVAL}

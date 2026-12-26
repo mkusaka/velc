@@ -27,8 +27,10 @@ units, both actual objects byte-identical with the normal compiler.
 The shared proofs cover accepted prefix/digit structure, maximal span,
 accumulator overflow and saturation. Wide proofs add the first
 non-space index, signed byte projection, and correct element end offset.
-Trusted raw input provenance, C strings/optional output extent and TLS
-errno publication remain explicit reviewed boundaries.
+That the first character that counts as zero ends the text for the shared
+parser is proved (`characters`). Trusted are the promises of the C caller
+about the string and the end slot, stated in `velc-caller`, and TLS errno
+publication.
 
 Stage: `python3 stage.py REPO NEW_OUT`, then review, run git apply --check,
 apply, and rerun `make wcstol-parity`. No review hashes are auto-approved.

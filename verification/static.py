@@ -205,8 +205,8 @@ units = {
     "timezone": (82, {"tzif": ("capacity read_be r_guard byte block layout time_at event_kind kind "
                                   "validate_events upper_bound historical_wall_band"), "": ("wall_to_utc peek digit low32 next_digit number skip off alpha designation parse_rule parse rule_text "
                           "floor_pair month_start leap month_length compat_weekday target_month_day "
-                          "rule_local selected year_of transition_year same_tz add_offset unchanged"), "caller": "Text::peek Text::skip Text::new"}),
-    "jump": (7, {"": "mask_route direction __sigsetjmp_tail reentry_value longjmp"}),
+                          "rule_local selected year_of transition_year same_tz add_offset")}),
+    "jump": (8, {"": "mask_route mask_address direction __sigsetjmp_tail reentry_value longjmp"}),
     "civil": (26, {"": ("floor_pair split_day clock_fields weekday month_parts weekday_index month_index "
                         "two_digits in_tm_year normalized_secs write_year epoch_day month_of_ordinal "
                         "date_at decompose encode_fields fits_int32 legacy_year legacy_month")}),
@@ -320,10 +320,10 @@ units = {
         "checks": ("rename_plan same_directory raw_errno error_raw stat_route statx_legacy statx_device statx_mask sleep_route readlink_len readlink_result "
                    "micros nanos_from_micros normal_ns current_times valid_or_special subsecond remainder previous_alarm utc_result bounded_field materialize timex_route adjtime_plan adjtime_split"),
     }),
-    "wintparse": (30, {"scanner": "space decode digit_in leading prefix sign_bits scan", "":"space to_byte skip finish convert wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax"}),
-    "intparse": (41, {
-        "scanner": "space decode digit_in leading prefix sign_bits scan",
-        "": "report a64_digit a64_glyph a64_split a64_join a64_used a64_encode convert simple strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
+    "wintparse": (75, {"scanner": "observe space decode digit_in leading prefix sign_bits scan", "":"space to_byte associate skip characters associate_projected finish store_end convert wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax"}),
+    "intparse": (85, {
+        "scanner": "observe space decode digit_in leading prefix sign_bits scan",
+        "": "associate store_end report a64_digit a64_glyph a64_split a64_join a64_used a64_encode convert simple strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
     }),
 }
 # A permission may only appear from nothing where a trusted body says so.
@@ -373,8 +373,7 @@ trust = {
     ("wait", "cond"): {"store_at", "subtract_at"},
     # Images as the kernel mapped them, address space that nobody else has, and C strings.
     ("temp", "entropy"): {"kernel_fill"},
-    ("jump", "standalone"): {"mask_address", "kernel_mask", "resume"},
-    ("getopt", "standalone"): {"view", "read_at"},
+    ("jump", "standalone"): {"kernel_mask", "resume"},
     ("pie","standalone"): {"header", "program", "dynamic", "relocation", "packed", "adjust", "publish", "seal"},
     ("dup","standalone"): {"allocate"},
     ("env","decisions"): {"environment", "enlarge"},  # what environ has, and realloc
@@ -428,9 +427,8 @@ trust = {
                           "kernel_writev", "Reader", "call", "lent"},
     ("stdio", "memstream"): {"allocate", "resize"},
     ("stdio", "output_bounds"): {"ExFile", "buffer_of", "read_char"},
-    ("intparse", "scanner"): {"observe"},
-    ("wintparse", "standalone"): {"associate", "read", "associate_projected", "store_end", "store_errno"},
-    ("intparse", "standalone"): {"associate", "store_end", "store_errno"},
+    ("wintparse", "standalone"): {"store_errno"},
+    ("intparse", "standalone"): {"store_errno"},
     # What musl takes for granted as well: the tables of a mapped object, records
     # that the kernel or the static linker made, C strings.
     ("ldso", "tables"): {"image", "image_with", "string"},

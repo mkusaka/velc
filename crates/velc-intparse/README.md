@@ -44,10 +44,11 @@ overflow, and the errno outcome that determines whether to store it.
 
 The proof is conditional on the standard C caller obligations: readable
 NUL-terminated input, an optional aligned/writable nonaliasing end
-pointer, and a velc CRT initialized for the thread. Four adapters are
-trusted: association of the C pointer with the complete first-NUL ghost
-view, one actual selected byte load, the actual end pointer store and
-the actual errno TLS store. The C ABI and weak linker aliases are tested,
+pointer, and a velc CRT initialized for the thread. Trusted are
+two promises of the C caller, which `prefix` and `lend` of `velc-caller`
+state: the string and the end slot are there. Trusted is also the actual
+errno TLS store. Every byte load and the end pointer store are proved to
+have a right to their memory. The C ABI and weak linker aliases are tested,
 not proved. Out-of-range `ato*` C inputs are outside the claim; the
 execution intentionally uses defined Rust wrapping arithmetic. This
 scope is Linux x86-64 LP64 and ASCII digit/whitespace semantics, not full

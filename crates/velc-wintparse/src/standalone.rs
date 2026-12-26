@@ -3,8 +3,13 @@
 //! Native wchar_t integer conversions (both pinned built-in locales).
 use core::ffi::{c_int, c_long, c_longlong, c_ulong, c_ulonglong};
 use vstd::prelude::*;
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
 #[path = "../../velc-intparse/src/scanner.rs"]
 mod scanner;
+use caller::{Cells, Room, look, string};
+#[cfg(verus_keep_ghost)]
+use caller::{holds, inside, lendable, pointing, valued};
 
 type CodeUnit = i32;
 unsafe extern "C" {
@@ -12,9 +17,14 @@ unsafe extern "C" {
 }
 
 verus! {
-uninterp spec fn c_wstring(s:*const CodeUnit)->Seq<CodeUnit>;
+/// What the C caller promises about the string and the place for its end, as far as it
+/// can be said about the pointers.
+#[inline(always)]
+pub closed spec fn given(s:*const i32,end:*mut *mut i32)->bool {
+    pointing(s as *mut i32) && (end@.addr!=0 ==> lendable(end,1))
+}
 spec fn terminated(w:Seq<CodeUnit>)->bool {
-    0<w.len() && 4*w.len()<=isize::MAX as int && w[w.len()-1]==0 &&
+    0<w.len() && w.len()<=isize::MAX as int && w[w.len()-1]==0 &&
       forall|i:int|0<=i<w.len()-1 ==> #[trigger] w[i]!=0
 }
 spec fn wspace(c:CodeUnit)->bool {
@@ -50,37 +60,45 @@ fn to_byte(c:CodeUnit)->(r:u8) ensures r==byte_value(c)
     }else{b'@'}
 }
 
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn associate(_s:*const CodeUnit)->(v:Ghost<Seq<CodeUnit>>)
-    ensures v@==c_wstring(_s), terminated(v@)
-{Ghost(c_wstring(_s))}
+/// The rights to the units `view` at `s`.
+spec fn read_by(c:Cells<CodeUnit>,s:*const CodeUnit,view:Seq<CodeUnit>)->bool {
+    holds(c,s as *mut CodeUnit,view.len() as int) && valued(c,view.len() as int) &&
+      forall|i:int| 0<=i<view.len() ==> #[trigger] view[i]==c.map[i].value()
+}
 
-#[verifier::external_body]
+/// The string of the C caller, and the right to read it.
+///
+/// # Safety
+/// As for `string`.
 #[inline(always)]
-unsafe fn read(s:*const CodeUnit,i:usize,Ghost(view):Ghost<Seq<CodeUnit>>)->(c:CodeUnit)
-    requires view==c_wstring(s),i<view.len()
-    ensures c==view[i as int]
-{unsafe{s.add(i).read()}}
+unsafe fn associate<'a>(s:*const CodeUnit)->(r:(Ghost<Seq<CodeUnit>>,Tracked<&'a Cells<CodeUnit>>))
+    requires pointing(s as *mut CodeUnit),
+    ensures read_by(*r.1@,s,r.0@), terminated(r.0@),
+{
+    // SAFETY: the contract.
+    let (Ghost(n),Tracked(cells))=unsafe{string(s)};
+    let ghost view=Seq::new((n+1) as nat,|i:int|cells.map[i].value());
+    (Ghost(view),Tracked(cells))
+}
 
 spec fn skipped(view:Seq<CodeUnit>,i:int)->bool {
     forall|j:int|0<=j<i ==> wspace(#[trigger] view[j])
 }
 #[inline(always)]
-unsafe fn skip(s:*const CodeUnit,Ghost(view):Ghost<Seq<CodeUnit>>)->(i:usize)
-    requires view==c_wstring(s),terminated(view)
+fn skip(s:*const CodeUnit,Ghost(view):Ghost<Seq<CodeUnit>>,Tracked(c):Tracked<&Cells<CodeUnit>>)->(i:usize)
+    requires read_by(*c,s,view),terminated(view)
     ensures i<view.len(),skipped(view,i as int),!wspace(view[i as int])
 {
     let mut i=0usize;
-    let mut c=unsafe{read(s,i,Ghost(view))};
-    while space(c)
-        invariant view==c_wstring(s),terminated(view),i<view.len(),skipped(view,i as int),c==view[i as int]
+    let mut unit = *look(s,i,Ghost(view.len() as int),Tracked(c));
+    while space(unit)
+        invariant read_by(*c,s,view),terminated(view),i<view.len(),skipped(view,i as int),unit==view[i as int]
         decreases view.len()-i
     {
         assert(i+1<view.len());
         proof{assert(skipped(view,i+1));}
         i+=1;
-        c=unsafe{read(s,i,Ghost(view))};
+        unit = *look(s,i,Ghost(view.len() as int),Tracked(c));
     }
     i
 }
@@ -89,16 +107,35 @@ spec fn projected(view:Seq<CodeUnit>,i:int,s:Seq<u8>)->bool {
     0<=i<view.len() && 0<s.len()<=view.len()-i &&
     (forall|j:int|0<=j<s.len() ==> #[trigger] s[j]==byte_value(view[i+j]))
 }
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn associate_projected(
-    s:*const CodeUnit,i:usize,Ghost(view):Ghost<Seq<CodeUnit>>
-)->(r:(*const CodeUnit,Ghost<Seq<u8>>))
-    requires view==c_wstring(s),terminated(view),i<view.len()
-    ensures r.1@==scanner::c_string(r.0),scanner::z(r.1@),projected(view,i as int,r.1@)
+/// The characters from unit `i` on, up to the first that is zero. On x86-64 that may be
+/// a unit before the end, because a negative multiple of 256 counts as zero there.
+proof fn characters(view:Seq<CodeUnit>,i:int,k:int)->(r:Seq<u8>)
+    requires terminated(view),0<=i<=k<view.len(),
+        forall|j:int|i<=j<k ==> byte_value(#[trigger] view[j])!=0,
+    ensures scanner::z(r),projected(view,i,r),
+    decreases view.len()-k,
 {
-    let start=unsafe{s.add(i)};
-    (start,Ghost(scanner::c_string(start)))
+    if byte_value(view[k])==0 {
+        let r=Seq::new((k-i+1) as nat,|j:int| byte_value(view[i+j]) as u8);
+        assert forall|j:int|0<=j<r.len()-1 implies #[trigger] r[j]!=0 by {assert(byte_value(view[i+j])!=0);}
+        r
+    } else {
+        characters(view,i,k+1)
+    }
+}
+#[inline(always)]
+fn associate_projected<'a>(
+    s:*const CodeUnit,i:usize,Ghost(view):Ghost<Seq<CodeUnit>>,Tracked(c):Tracked<&'a Cells<CodeUnit>>
+)->(r:(*const CodeUnit,Ghost<Seq<u8>>,Tracked<scanner::Units<'a>>))
+    requires read_by(*c,s,view),terminated(view),i<view.len(),
+    ensures r.2@.give(r.0,r.1@),scanner::z(r.1@),projected(view,i as int,r.1@),
+{
+    let ghost data=s as *mut CodeUnit;
+    let ghost n=view.len() as int;
+    proof {inside::<CodeUnit>(data@.addr as int,i as int,n);}
+    let start=s.with_addr(s.addr()+i*size_of::<CodeUnit>());
+    let ghost text=characters(view,i as int,i as int);
+    (start,Ghost(text),Tracked(scanner::Units {cells:c,data,n,from:i as int}))
 }
 #[inline(always)]
 fn finish(start:usize,Ghost(n):Ghost<int>,end:usize)->(offset:usize)
@@ -106,11 +143,18 @@ fn finish(start:usize,Ghost(n):Ghost<int>,end:usize)->(offset:usize)
     ensures offset<n,offset==if end==0{0int}else{start as int+end}
 {if end==0{0}else{start+end}}
 
-#[verifier::external_body]
+/// Stores where a number ends.
+///
+/// # Safety
+/// `d` is a pointer that may be written, and `s` has more than `i` units.
 #[inline(always)]
-unsafe fn store_end(s:*const CodeUnit,d:*mut *mut CodeUnit,i:usize,Ghost(view):Ghost<Seq<CodeUnit>>)
-    requires view==c_wstring(s),i<view.len()
-{unsafe{d.write(s.add(i).cast_mut())}}
+unsafe fn store_end(s:*const CodeUnit,d:*mut *mut CodeUnit,i:usize)
+    requires lendable(d,1),
+{
+    let end=s.addr().wrapping_add(i.wrapping_mul(size_of::<CodeUnit>()));
+    // SAFETY: the contract.
+    unsafe{Room::new(d,1)}.set(0,(s as *mut CodeUnit).with_addr(end));
+}
 
 #[verifier::external_body]
 #[inline(always)]
@@ -119,14 +163,17 @@ unsafe fn store_errno(e:c_int)
 
 #[inline(never)]
 #[allow(clippy::cmp_null)]
-unsafe fn convert<const SIGNED:bool>(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int)->u64 {
-    let Ghost(raw)=unsafe{associate(s)};
-    let start=unsafe{skip(s,Ghost(raw))};
-    let (digits,Ghost(view))=unsafe{associate_projected(s,start,Ghost(raw))};
-    let parsed=unsafe{scanner::scan(digits,base,SIGNED,false,Ghost(view))};
+unsafe fn convert<const SIGNED:bool>(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int)->u64
+    requires given(s,end),
+{
+    // SAFETY: the contract.
+    let (Ghost(raw),Tracked(cells))=unsafe{associate(s)};
+    let start=skip(s,Ghost(raw),Tracked(cells));
+    let (digits,Ghost(view),Tracked(units))=associate_projected(s,start,Ghost(raw),Tracked(cells));
+    let parsed=scanner::scan(digits,base,SIGNED,false,Ghost(view),Tracked(&units));
     if end!=core::ptr::null_mut() {
         let offset=finish(start,Ghost(raw.len() as int),parsed.end);
-        unsafe{store_end(s,end,offset,Ghost(raw))};
+        unsafe{store_end(s,end,offset)};
     }
     if parsed.err!=0 {unsafe{store_errno(parsed.err)};}
     parsed.value
@@ -140,7 +187,9 @@ unsafe fn convert<const SIGNED:bool>(s:*const CodeUnit,end:*mut *mut CodeUnit,ba
 /// # Safety
 /// C caller provides a readable NUL-terminated wchar_t string and,
 /// if non-null, an aligned, writable, non-overlapping end pointer.
-pub unsafe extern "C" fn wcstol(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int)->c_long {
+pub unsafe extern "C" fn wcstol(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int)->c_long
+    requires given(s,end),
+{
     unsafe{convert::<true>(s,end,base) as c_long}
 }
 
@@ -150,7 +199,9 @@ pub unsafe extern "C" fn wcstol(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_
 /// # Safety
 /// C caller provides a readable NUL-terminated wchar_t string and,
 /// if non-null, an aligned, writable, non-overlapping end pointer.
-pub unsafe extern "C" fn wcstoll(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int)->c_longlong {
+pub unsafe extern "C" fn wcstoll(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int)->c_longlong
+    requires given(s,end),
+{
     unsafe{convert::<true>(s,end,base) as c_longlong}
 }
 
@@ -160,7 +211,9 @@ pub unsafe extern "C" fn wcstoll(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c
 /// # Safety
 /// C caller provides a readable NUL-terminated wchar_t string and,
 /// if non-null, an aligned, writable, non-overlapping end pointer.
-pub unsafe extern "C" fn wcstoimax(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int)->i64 {
+pub unsafe extern "C" fn wcstoimax(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int)->i64
+    requires given(s,end),
+{
     unsafe{convert::<true>(s,end,base) as i64}
 }
 
@@ -170,7 +223,9 @@ pub unsafe extern "C" fn wcstoimax(s:*const CodeUnit,end:*mut *mut CodeUnit,base
 /// # Safety
 /// C caller provides a readable NUL-terminated wchar_t string and,
 /// if non-null, an aligned, writable, non-overlapping end pointer.
-pub unsafe extern "C" fn wcstoul(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int)->c_ulong {
+pub unsafe extern "C" fn wcstoul(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int)->c_ulong
+    requires given(s,end),
+{
     unsafe{convert::<false>(s,end,base)}
 }
 
@@ -180,7 +235,9 @@ pub unsafe extern "C" fn wcstoul(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c
 /// # Safety
 /// C caller provides a readable NUL-terminated wchar_t string and,
 /// if non-null, an aligned, writable, non-overlapping end pointer.
-pub unsafe extern "C" fn wcstoull(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int)->c_ulonglong {
+pub unsafe extern "C" fn wcstoull(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int)->c_ulonglong
+    requires given(s,end),
+{
     unsafe{convert::<false>(s,end,base)}
 }
 
@@ -190,7 +247,9 @@ pub unsafe extern "C" fn wcstoull(s:*const CodeUnit,end:*mut *mut CodeUnit,base:
 /// # Safety
 /// C caller provides a readable NUL-terminated wchar_t string and,
 /// if non-null, an aligned, writable, non-overlapping end pointer.
-pub unsafe extern "C" fn wcstoumax(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int)->u64 {
+pub unsafe extern "C" fn wcstoumax(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int)->u64
+    requires given(s,end),
+{
     unsafe{convert::<false>(s,end,base)}
 }
 }

@@ -5,18 +5,30 @@
 //! C integer conversion on Linux x86_64 LP64.
 use core::ffi::{c_char, c_int, c_long, c_longlong, c_ulong, c_ulonglong};
 use vstd::prelude::*;
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
 mod scanner;
+use caller::{Room, string};
+#[cfg(verus_keep_ghost)]
+use caller::{lendable, place, pointing};
 type CodeUnit = u8;
-#[inline(always)]
-fn to_byte(c: CodeUnit) -> u8 {
-    c
-}
 
 unsafe extern "C" {
     fn __errno_location() -> *mut c_int;
 }
 
 verus! {
+spec fn byte_value(c: CodeUnit) -> int { c as int }
+#[inline(always)]
+fn to_byte(c: CodeUnit) -> (r: u8) ensures r == byte_value(c) { c }
+
+/// What the C caller promises about the string and the place for its end, as far as it
+/// can be said about the pointers.
+#[inline(always)]
+pub closed spec fn given(s: *const c_char, end: *mut *mut c_char) -> bool {
+    pointing(s as *mut u8) && (end@.addr != 0 ==> lendable(end, 1))
+}
+
 // Distinct link sections prevent LLVM from merging C entry addresses.
 // The actual scanner stays shared through the signed/unsigned helper.
 #[verifier::assume_unsupported_attributes]
@@ -26,7 +38,9 @@ verus! {
 ///
 /// # Safety
 /// See the C `strtol` contract.
-pub unsafe extern "C" fn strtol(s: *const c_char,end: *mut *mut c_char,base: c_int)->c_long {
+pub unsafe extern "C" fn strtol(s: *const c_char,end: *mut *mut c_char,base: c_int)->c_long
+    requires given(s,end),
+{
     // SAFETY: C caller supplies the valid input string and optional output.
     unsafe { convert::<true>(s,end,base) as c_long }
 }
@@ -36,7 +50,9 @@ pub unsafe extern "C" fn strtol(s: *const c_char,end: *mut *mut c_char,base: c_i
 #[unsafe(link_section = ".text.velc.strtoll")]
 /// # Safety
 /// See the C `strtoll` contract.
-pub unsafe extern "C" fn strtoll(s: *const c_char,end: *mut *mut c_char,base: c_int)->c_longlong {
+pub unsafe extern "C" fn strtoll(s: *const c_char,end: *mut *mut c_char,base: c_int)->c_longlong
+    requires given(s,end),
+{
     unsafe { convert::<true>(s,end,base) as c_longlong }
 }
 
@@ -45,7 +61,9 @@ pub unsafe extern "C" fn strtoll(s: *const c_char,end: *mut *mut c_char,base: c_
 #[unsafe(link_section = ".text.velc.strtoimax")]
 /// # Safety
 /// See the C `strtoimax` contract.
-pub unsafe extern "C" fn strtoimax(s: *const c_char,end: *mut *mut c_char,base: c_int)->i64 {
+pub unsafe extern "C" fn strtoimax(s: *const c_char,end: *mut *mut c_char,base: c_int)->i64
+    requires given(s,end),
+{
     unsafe { convert::<true>(s,end,base) as i64 }
 }
 
@@ -54,7 +72,9 @@ pub unsafe extern "C" fn strtoimax(s: *const c_char,end: *mut *mut c_char,base: 
 #[unsafe(link_section = ".text.velc.strtoul")]
 /// # Safety
 /// See the C `strtoul` contract.
-pub unsafe extern "C" fn strtoul(s: *const c_char,end: *mut *mut c_char,base: c_int)->c_ulong {
+pub unsafe extern "C" fn strtoul(s: *const c_char,end: *mut *mut c_char,base: c_int)->c_ulong
+    requires given(s,end),
+{
     unsafe { convert::<false>(s,end,base) }
 }
 
@@ -63,7 +83,9 @@ pub unsafe extern "C" fn strtoul(s: *const c_char,end: *mut *mut c_char,base: c_
 #[unsafe(link_section = ".text.velc.strtoull")]
 /// # Safety
 /// See the C `strtoull` contract.
-pub unsafe extern "C" fn strtoull(s: *const c_char,end: *mut *mut c_char,base: c_int)->c_ulonglong {
+pub unsafe extern "C" fn strtoull(s: *const c_char,end: *mut *mut c_char,base: c_int)->c_ulonglong
+    requires given(s,end),
+{
     unsafe { convert::<false>(s,end,base) }
 }
 
@@ -72,7 +94,9 @@ pub unsafe extern "C" fn strtoull(s: *const c_char,end: *mut *mut c_char,base: c
 #[unsafe(link_section = ".text.velc.strtoumax")]
 /// # Safety
 /// See the C `strtoumax` contract.
-pub unsafe extern "C" fn strtoumax(s: *const c_char,end: *mut *mut c_char,base: c_int)->u64 {
+pub unsafe extern "C" fn strtoumax(s: *const c_char,end: *mut *mut c_char,base: c_int)->u64
+    requires given(s,end),
+{
     unsafe { convert::<false>(s,end,base) }
 }
 
@@ -81,7 +105,9 @@ pub unsafe extern "C" fn strtoumax(s: *const c_char,end: *mut *mut c_char,base: 
 #[unsafe(link_section = ".text.velc.atoi")]
 /// # Safety
 /// `s` must be a readable, NUL-terminated C string.
-pub unsafe extern "C" fn atoi(s: *const c_char)->c_int {
+pub unsafe extern "C" fn atoi(s: *const c_char)->c_int
+    requires given(s,core::ptr::null_mut()),
+{
     unsafe { simple(s) as c_int }
 }
 #[verifier::assume_unsupported_attributes]
@@ -89,7 +115,9 @@ pub unsafe extern "C" fn atoi(s: *const c_char)->c_int {
 #[unsafe(link_section = ".text.velc.atol")]
 /// # Safety
 /// `s` must be a readable, NUL-terminated C string.
-pub unsafe extern "C" fn atol(s: *const c_char)->c_long {
+pub unsafe extern "C" fn atol(s: *const c_char)->c_long
+    requires given(s,core::ptr::null_mut()),
+{
     unsafe { simple(s) as c_long }
 }
 #[verifier::assume_unsupported_attributes]
@@ -97,27 +125,39 @@ pub unsafe extern "C" fn atol(s: *const c_char)->c_long {
 #[unsafe(link_section = ".text.velc.atoll")]
 /// # Safety
 /// `s` must be a readable, NUL-terminated C string.
-pub unsafe extern "C" fn atoll(s: *const c_char)->c_longlong {
+pub unsafe extern "C" fn atoll(s: *const c_char)->c_longlong
+    requires given(s,core::ptr::null_mut()),
+{
     unsafe { simple(s) as c_longlong }
 }
 
-// This zero-sized ghost adapter binds the FFI input to its C string view.
-#[verifier::external_body]
+/// The string of the C caller, and the right to read it.
+///
+/// # Safety
+/// As for `string`.
 #[inline(always)]
-unsafe fn associate(_s:*const u8) -> (r: Ghost<Seq<u8>>)
-    ensures r@ == scanner::c_string(_s), scanner::z(r@)
+unsafe fn associate<'a>(s:*const u8) -> (r:(Ghost<Seq<u8>>,Tracked<scanner::Units<'a>>))
+    requires pointing(s as *mut u8),
+    ensures r.1@.give(s,r.0@), scanner::z(r.0@),
 {
-    Ghost(scanner::c_string(_s))
+    // SAFETY: the contract.
+    let (Ghost(n),Tracked(cells)) = unsafe { string(s) };
+    let ghost view = Seq::new((n + 1) as nat,|i:int| cells.map[i].value());
+    let ghost data = s as *mut u8;
+    assert(place(data,0) == data);
+    (Ghost(view),Tracked(scanner::Units { cells, data, n: n + 1, from: 0 }))
 }
 
-#[verifier::external_body]
+/// Stores where a number ends.
+///
+/// # Safety
+/// `end` is a pointer that may be written, and `s` has more than `offset` characters.
 #[inline(always)]
-unsafe fn store_end(s:*const c_char, end:*mut *mut c_char, offset:usize, Ghost(view):Ghost<Seq<u8>>)
-    requires view == scanner::c_string(s as *const u8), offset < view.len()
+unsafe fn store_end(s:*const c_char, end:*mut *mut c_char, offset:usize)
+    requires lendable(end,1),
 {
-    // SAFETY: C caller supplies valid optional writable end pointer; the
-    // verified offset is in the input object.
-    unsafe { end.write(s.add(offset).cast_mut()) };
+    // SAFETY: the contract.
+    unsafe { Room::new(end,1) }.set(0,(s as *mut c_char).with_addr(s.addr().wrapping_add(offset)));
 }
 
 #[verifier::external_body]
@@ -129,11 +169,13 @@ unsafe fn store_errno(err:i32) {
 
 #[inline(never)]
 #[allow(clippy::cmp_null)] // Verus supports raw equality, not is_null here.
-unsafe fn convert<const SIGNED:bool>(s: *const c_char,end: *mut *mut c_char,base: c_int)->u64 {
-    let Ghost(view) = unsafe { associate(s as *const u8) };
-    let r = unsafe { scanner::scan(s as *const u8,base,SIGNED,false,Ghost(view)) };
+unsafe fn convert<const SIGNED:bool>(s: *const c_char,end: *mut *mut c_char,base: c_int)->u64
+    requires given(s,end),
+{
+    let (Ghost(view),Tracked(units)) = unsafe { associate(s as *const u8) };
+    let r = scanner::scan(s as *const u8,base,SIGNED,false,Ghost(view),Tracked(&units));
     if end != core::ptr::null_mut() {
-        unsafe { store_end(s,end,r.end,Ghost(view)) };
+        unsafe { store_end(s,end,r.end) };
     }
     if r.err != 0 {
         return unsafe { report(r.err,r.value) };
@@ -149,9 +191,11 @@ unsafe fn report(err:i32,value:u64)->(r:u64) ensures r==value {
 }
 
 #[inline(always)]
-unsafe fn simple(s: *const c_char)->u64 {
-    let Ghost(view) = unsafe { associate(s as *const u8) };
-    unsafe { scanner::scan(s as *const u8,10,false,true,Ghost(view)) }.value
+unsafe fn simple(s: *const c_char)->u64
+    requires pointing(s as *mut u8),
+{
+    let (Ghost(view),Tracked(units)) = unsafe { associate(s as *const u8) };
+    scanner::scan(s as *const u8,10,false,true,Ghost(view),Tracked(&units)).value
 }
 }
 

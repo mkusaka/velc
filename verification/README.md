@@ -53,8 +53,9 @@ substitute for current proofs.
   data. String views end at the first NUL. No asymptotic wall-clock or
   machine-level instruction count theorem is claimed.
 * The [static parser](../crates/velc-intparse/README.md) proves key prefix,
-  digit-span, range and result properties. The caller supplies valid strings
-  and optional end slots. Raw loads, TLS stores and foreign layout are
+  digit-span, range and result properties, and that every load is inside the
+  string and every store has a right. That the C caller gives a string and an
+  end slot is a named promise; stores to errno and foreign layout are
   trusted. The alias ABI is checked separately.
 * The [allocator](../crates/velc-alloc/README.md) checks class routing, slot
   issuance and release, disjoint alignment, envelope arithmetic and

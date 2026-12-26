@@ -3,6 +3,7 @@ set -euo pipefail
 source "$(dirname "$0")/../../tools/env.sh";cd "$ROOT"
 tmp=$(mktemp -d);trap 'rm -rf -- "$tmp"' EXIT
 cp -R crates/velc-intparse/src/. "$tmp/"
+sed -i "s|\.\./\.\./velc-|$ROOT/crates/velc-|" "$tmp/standalone.rs"
 for unit in inclusive-cutoff wrap-after-max;do
     cp crates/velc-intparse/src/scanner.rs "$tmp/scanner.rs"
     if [[ $unit == inclusive-cutoff ]];then

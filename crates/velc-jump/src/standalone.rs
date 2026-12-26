@@ -58,13 +58,13 @@ fn direction(word: usize, restoring: bool) -> (r: (usize, usize))
     if restoring { (word, 0) } else { (0, word) }
 }
 
-#[verifier::external_body]
+/// Where the mask is. The private assembly contract says that a live JumpBuf is at `jb`.
 #[inline(always)]
-unsafe fn mask_address(jb: *mut u8, offset: usize) -> usize
+fn mask_address(jb: *mut u8, offset: usize) -> (r: usize)
     requires offset == AUX_OFFSET,
+    ensures r == jb@.addr.wrapping_add(AUX_OFFSET),
 {
-    // The private assembly contract associates jb with a live JumpBuf.
-    jb.wrapping_add(offset) as usize
+    (jb as usize).wrapping_add(offset)
 }
 
 #[verifier::external_body]
@@ -90,8 +90,7 @@ pub unsafe extern "C" fn __sigsetjmp_tail(jb: *mut u8, ret: i32) -> (r: i32)
     ensures r == ret,
 {
     let (offset, restoring) = mask_route(ret);
-    // SAFETY: same incoming assembly contract, verified route.
-    let word = unsafe { mask_address(jb, offset) };
+    let word = mask_address(jb, offset);
     let (set, out) = direction(word, restoring);
     unsafe { kernel_mask(set, out) };
     ret
