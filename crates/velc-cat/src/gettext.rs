@@ -147,9 +147,7 @@ fn binding(gate: &Gate, mut found: impl FnMut(&Binding) -> bool) -> Option<&'sta
 }
 /// The binding that is in use for a domain.
 fn selected(gate: &Gate, k: &CStr) -> Option<&'static Binding> {
-    binding(gate, |o| {
-        o.active.get() && o.name == k.to_bytes_with_nul()
-    })
+    binding(gate, |o| o.active.get() && o.name == k.to_bytes_with_nul())
 }
 fn activate(gate: &Gate, selected: &'static Binding) {
     binding(gate, |o| {

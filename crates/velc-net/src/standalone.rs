@@ -1,4 +1,10 @@
 #![no_std]
+// Verus reasons over explicit branches and indices.
+#![allow(
+    clippy::collapsible_if,
+    clippy::len_zero,
+    clippy::manual_range_contains
+)]
 // `c_char` is signed on one of the two architectures only.
 #![allow(clippy::unnecessary_cast)]
 #![deny(unsafe_op_in_unsafe_fn)]

@@ -183,7 +183,17 @@ fn current() -> *mut Thread {
 #[inline(always)]
 fn block(old: *mut u64) -> i32 {
     let all = u64::MAX;
-    error(raw(14, [0, (&raw const all).expose_provenance(), old.expose_provenance(), 8, 0, 0]))
+    error(raw(
+        14,
+        [
+            0,
+            (&raw const all).expose_provenance(),
+            old.expose_provenance(),
+            8,
+            0,
+            0,
+        ],
+    ))
 }
 #[inline(always)]
 fn restore(old: u64) {
@@ -207,9 +217,29 @@ fn wait_kernel(live: &AtomicI32, deadline: *const Timespec, point: bool) -> i32 
         let key = live.as_ptr().expose_provenance();
         let e = error(if point {
             // SAFETY: a futex wait on a live word with an optional deadline.
-            unsafe { __velc_syscall_cp(202, key, command, 1, deadline.expose_provenance(), 0, 0xffff_ffff) }
+            unsafe {
+                __velc_syscall_cp(
+                    202,
+                    key,
+                    command,
+                    1,
+                    deadline.expose_provenance(),
+                    0,
+                    0xffff_ffff,
+                )
+            }
         } else {
-            raw(202, [key, command, 1, deadline.expose_provenance(), 0, 0xffff_ffff])
+            raw(
+                202,
+                [
+                    key,
+                    command,
+                    1,
+                    deadline.expose_provenance(),
+                    0,
+                    0xffff_ffff,
+                ],
+            )
         });
         if !retry_wait(e) {
             return if live.load(Ordering::Acquire) == 0 {
@@ -439,7 +469,10 @@ unsafe extern "C" fn __velc_child_start(p: *mut Thread) -> ! {
                         .is_ok()
                         || (*p).gate.load(Ordering::Acquire) == 3
                     {
-                        raw(202, [(*p).gate.as_ptr().expose_provenance(), 128, 3, 0, 0, 0]);
+                        raw(
+                            202,
+                            [(*p).gate.as_ptr().expose_provenance(), 128, 3, 0, 0, 0],
+                        );
                     }
                 }
                 1 => break,
@@ -678,7 +711,17 @@ unsafe extern "C" fn thrd_join(t: *mut Thread, value: *mut i32) -> i32 {
 #[unsafe(no_mangle)]
 unsafe extern "C" fn thrd_sleep(request: *const Timespec, left: *mut Timespec) -> i32 {
     // SAFETY: the caller supplies the native request and optional remainder.
-    let slept = unsafe { __velc_syscall_cp(35, request.expose_provenance(), left.expose_provenance(), 0, 0, 0, 0) };
+    let slept = unsafe {
+        __velc_syscall_cp(
+            35,
+            request.expose_provenance(),
+            left.expose_provenance(),
+            0,
+            0,
+            0,
+            0,
+        )
+    };
     match error(slept) {
         0 => 0,
         4 => -1,

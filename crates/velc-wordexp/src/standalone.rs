@@ -112,7 +112,12 @@ fn reap(pid: i32) {
     let mut status = 0i32;
     loop {
         // SAFETY: valid status output. waitpid sets errno on failure.
-        let r = unsafe { raw(61, [word(pid), (&raw mut status).expose_provenance(), 0, 0, 0, 0]) };
+        let r = unsafe {
+            raw(
+                61,
+                [word(pid), (&raw mut status).expose_provenance(), 0, 0, 0, 0],
+            )
+        };
         publish(r);
         if error(r) != 4 {
             return;
@@ -189,7 +194,11 @@ unsafe fn expand(text: *const c_char, out: &mut Words, flags: i32) -> i32 {
             out.offset = 0;
         }
         let mut pipe = [0i32; 2];
-        if publish(raw(293, [pipe.as_mut_ptr().expose_provenance(), CLOEXEC, 0, 0, 0, 0])) < 0 {
+        if publish(raw(
+            293,
+            [pipe.as_mut_ptr().expose_provenance(), CLOEXEC, 0, 0, 0, 0],
+        )) < 0
+        {
             return no_space(out);
         }
         let old = gate::block(u64::MAX);

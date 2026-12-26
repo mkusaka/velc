@@ -1,14 +1,22 @@
 #![no_std]
+// Verus reasons over explicit branches and indices.
+#![allow(
+    clippy::assign_op_pattern,
+    clippy::collapsible_if,
+    clippy::manual_unwrap_or,
+    clippy::manual_unwrap_or_default,
+    clippy::question_mark
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 //! Address, name and service lookup of the C interface. The resolver component
 //! supplies names from literals, /etc/hosts and DNS; there is no NSS.
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
 mod hostent;
 mod local;
 mod reference_empty;
 mod res_state;
 mod service;
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
 #[path = "../../velc-mb/src/translate.rs"]
 mod translate;
 use caller::{Room, Text, at, at_mut, bytes};
@@ -258,7 +266,7 @@ fn build_sock(a:Addr,p:Port)->Sock {
             invariant i<=16,
             decreases 16-i
         {
-            *at_mut(&mut b,8+i)=*at(&s,i);
+            *at_mut(&mut b,8+i)= *at(&s,i);
             i+=1;
         }
         let c=a.scope;
@@ -332,8 +340,8 @@ fn fill(fresh:Fresh<'_>,canon:&[u8],addrs:&[Addr;48],a:usize,ports:&[Port;2],p:u
                 forall|k:int|0<=k<i*p+j ==> #[trigger] chained(nodes.all(),start,k),
             decreases p-j
         {
-            let address=*at(addrs,i);
-            let port=*at(ports,j);
+            let address= *at(addrs,i);
+            let port= *at(ports,j);
             let k=addrinfo_slot(i,p,j,a,n);
             let next=match next_slot(k,n) {Some(q)=>nodes.spot(q),None=>ptr::null_mut()};
             let node=Node {
@@ -411,7 +419,7 @@ fn append_num(b:&mut [u8],len:usize,value:u32)->(r:Option<usize>)
         invariant 0<count==10-from,i<=count,len+count<=size==b.len(),b.len()==old(b).len(),
         decreases count-i
     {
-        *at_mut(b,len+i)=*at(&digits,from+i);
+        *at_mut(b,len+i)= *at(&digits,from+i);
         i+=1;
     }
     Some(len+count)
@@ -433,7 +441,7 @@ fn append_scope(buf:&mut [u8;256],len:usize,first:[u8;2],scope:u32,numeric:bool)
             invariant i<=text.len(),text.len()<=255-len,len<256,
             decreases text.len()-i
         {
-            *at_mut(buf,len+1+i)=*at(text,i);
+            *at_mut(buf,len+1+i)= *at(text,i);
             i+=1;
         }
         return Some(len+1+text.len());
@@ -715,8 +723,14 @@ pub unsafe extern "C" fn getnameinfo(
     }
     // SAFETY: caller contract; the length was compared. A null output has no bytes.
     unsafe {
-        let node = Room::new(node.cast(), if node.is_null() { 0 } else { nodelen as usize });
-        let serv = Room::new(serv.cast(), if serv.is_null() { 0 } else { servlen as usize });
+        let node = Room::new(
+            node.cast(),
+            if node.is_null() { 0 } else { nodelen as usize },
+        );
+        let serv = Room::new(
+            serv.cast(),
+            if serv.is_null() { 0 } else { servlen as usize },
+        );
         describe(bytes(sa, len as usize), family, node, serv, flags)
     }
 }

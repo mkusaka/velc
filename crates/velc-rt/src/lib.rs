@@ -1407,13 +1407,29 @@ fn exit_gate_enter() {
         if EXIT_GATE.swap(2, Access::Acquire) == 0 {
             return;
         }
-        let _ = syscall6(202, (&raw const EXIT_GATE).expose_provenance(), 128, 2, 0, 0, 0);
+        let _ = syscall6(
+            202,
+            (&raw const EXIT_GATE).expose_provenance(),
+            128,
+            2,
+            0,
+            0,
+            0,
+        );
     }
 }
 #[inline(always)]
 fn exit_gate_leave() {
     if hooks::wake_exit_waiter(EXIT_GATE.swap(0, Access::Release)) {
-        let _ = syscall6(202, (&raw const EXIT_GATE).expose_provenance(), 129, 1, 0, 0, 0);
+        let _ = syscall6(
+            202,
+            (&raw const EXIT_GATE).expose_provenance(),
+            129,
+            1,
+            0,
+            0,
+            0,
+        );
     }
 }
 struct ExitGuard;

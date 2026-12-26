@@ -1,4 +1,11 @@
 #![no_std]
+// Verus reasons over explicit branches and indices.
+#![allow(
+    clippy::len_zero,
+    clippy::manual_map,
+    clippy::manual_range_contains,
+    clippy::question_mark
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 use caller::{Room, Text, at, at_mut, ended, head, measured, tail, tail_mut};
 use core::{

@@ -1031,7 +1031,7 @@ crates/velc-netdb/src/standalone.rs:address_config:unsafe-block:5b4607ce86	b11ff
 crates/velc-netdb/src/standalone.rs:getaddrinfo:unsafe-block:eadcfe4c8d	a56575d6ac	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
 crates/velc-netdb/src/standalone.rs:freeaddrinfo:unsafe-block:7df87fed83	64af1ef714	D	boundary: C caller	C caller		high	reading	the contract of the C caller: a chain from getaddrinfo; not proven
 crates/velc-netdb/src/standalone.rs:freeaddrinfo:unsafe-block:8be721456b	64af1ef714	D	boundary: C caller	C caller		high	reading	the contract of the C caller: a chain from getaddrinfo; not proven
-crates/velc-netdb/src/standalone.rs:getnameinfo:unsafe-block:45165346cd	561c2b0f7e	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
+crates/velc-netdb/src/standalone.rs:getnameinfo:unsafe-block:6cb101ad95	169f479317	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
 crates/velc-netdb/src/standalone.rs:message:unsafe-block:12d71c0bf6	858adccc76	B	verus: a contract of the called velc code states it	none		high	reading	the slot of errno, or a constant text
 crates/velc-procfd/src/standalone.rs:target:external-body:009318a431	009318a431	D	verus: live local buffers and their sizes; what the call then does is the promise of the kernel	none		high	reading	a path that ends in its array, and buffers of the size that the call gets
 crates/velc-procfd/src/standalone.rs:target:unsafe-block:e29be95ad3	009318a431	D	verus: live local buffers and their sizes; what the call then does is the promise of the kernel	none		high	reading	a path that ends in its array, and buffers of the size that the call gets

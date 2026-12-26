@@ -1,4 +1,10 @@
 #![no_std]
+// Verus reasons over explicit branches and indices.
+#![allow(
+    clippy::byte_char_slices,
+    clippy::manual_range_contains,
+    clippy::question_mark
+)]
 // `c_char` is signed on one of the two architectures only.
 #![allow(clippy::unnecessary_cast)]
 #![deny(unsafe_op_in_unsafe_fn)]
@@ -30,8 +36,7 @@ struct Tm {
     off: c_long,
     zone: *const c_char,
 }
-const _: () =
-    assert!(core::mem::offset_of!(Tm, dst) == 32 && core::mem::offset_of!(Tm, off) == 40);
+const _: () = assert!(core::mem::offset_of!(Tm, dst) == 32 && core::mem::offset_of!(Tm, off) == 40);
 
 unsafe extern "C" {
     fn __velc_current_zone_name(p: *const c_char) -> *const c_char;
@@ -238,7 +243,7 @@ impl<'a> Out<'a> {
             invariant self.after(*old(self)),self.u+s.rest().len()==old(self).u+words.rest().len(),
             decreases s.rest().len()
         {
-            let b=*s.peek();
+            let b= *s.peek();
             if b==0 {return true;}
             if !self.byte(b) {return false;}
             s.skip();
@@ -431,7 +436,7 @@ fn pieces(o:&mut Out<'_>,t:Date<'_>,s:&[u8],loc:Locale)->(r:bool)
         invariant i<=s.len(),o.after(*old(o)),
         decreases s.len()-i
     {
-        let b=*at(s,i+1);
+        let b= *at(s,i+1);
         let good=if *at(s,i)==b'%' {expansion(o,t,b,0,loc)} else {o.byte(b)};
         if !good {return false;}
         i+=2;
@@ -583,7 +588,7 @@ fn run(o:&mut Out<'_>,mut f:Text<'_,u8>,t:Date<'_>,loc:Locale)->(r:usize)
         invariant o.fine(),o.size()==n==old(o).size(),
         decreases f.rest().len()
     {
-        let v=*f.peek();
+        let v= *f.peek();
         if v==0 {
             o.stop();
             return format_result(o.u,n,true);
@@ -593,21 +598,21 @@ fn run(o:&mut Out<'_>,mut f:Text<'_,u8>,t:Date<'_>,loc:Locale)->(r:usize)
             if !o.byte(v) {break;}
             continue;
         }
-        let mut c=*f.peek();
+        let mut c= *f.peek();
         let mut pad=0;
         if classify(c)==1 {
             pad=c;
             f.skip();
-            c=*f.peek();
+            c= *f.peek();
         }
         let plus=c==b'+';
         if plus {f.skip();}
         let (w,seen)=field_digits(&mut f);
-        c=*f.peek();
+        c= *f.peek();
         let width=if !(c==b'C' || c==b'F' || c==b'G' || c==b'Y') {0} else if w==0 && seen {1} else {w};
         if classify(c)==3 {
             f.skip();
-            c=*f.peek();
+            c= *f.peek();
         }
         if c==0 {break;}
         let good=if width==0 {expansion(o,t,c,pad,loc)} else {year_width(o,t,c,pad,width,plus,loc)};
@@ -629,7 +634,7 @@ fn field_digits(f:&mut Text<'_,u8>)->(r:(usize,bool))
         invariant f.rest().len()<=old(f).rest().len(),
         decreases f.rest().len()
     {
-        let c=*f.peek();
+        let c= *f.peek();
         if !width_digit(c) {return (width,seen);}
         seen=true;
         if !overflow {

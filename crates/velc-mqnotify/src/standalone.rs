@@ -122,7 +122,10 @@ pub unsafe extern "C" fn mq_notify(queue: i32, event: *const SigEvent) -> i32 {
     // SAFETY: caller contract, then buffers that outlive their use.
     unsafe {
         if event.is_null() || (*event).notify != 2 {
-            return publish(raw(244, [word(queue), event.expose_provenance(), 0, 0, 0, 0])) as i32;
+            return publish(raw(
+                244,
+                [word(queue), event.expose_provenance(), 0, 0, 0, 0],
+            )) as i32;
         }
         let socket = publish(raw(41, [16, 0x80003, 0, 0, 0, 0])) as i32;
         if socket < 0 {
@@ -161,7 +164,14 @@ pub unsafe extern "C" fn mq_notify(queue: i32, event: *const SigEvent) -> i32 {
         while shared.status.load(Acquire) == PENDING {
             raw(
                 202,
-                [shared.status.as_ptr().expose_provenance(), 128, word(PENDING), 0, 0, 0],
+                [
+                    shared.status.as_ptr().expose_provenance(),
+                    128,
+                    word(PENDING),
+                    0,
+                    0,
+                    0,
+                ],
             );
         }
         let e = shared.status.load(Acquire);

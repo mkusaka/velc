@@ -124,8 +124,19 @@ fn dump(
     }
     loop {
         // SAFETY: the buffer is writable for its size; 0x40 is MSG_DONTWAIT.
-        let got =
-            publish(unsafe { point(45, [fd, buf.0.as_mut_ptr().expose_provenance(), buf.0.len(), 0x40, 0, 0]) });
+        let got = publish(unsafe {
+            point(
+                45,
+                [
+                    fd,
+                    buf.0.as_mut_ptr().expose_provenance(),
+                    buf.0.len(),
+                    0x40,
+                    0,
+                    0,
+                ],
+            )
+        });
         if got <= 0 {
             return false;
         }
@@ -559,7 +570,14 @@ fn request(op: usize, r: &mut Request) -> bool {
         }
         let status = publish(raw(
             16,
-            [word(fd as i32), op, ptr::from_mut(r).expose_provenance(), 0, 0, 0],
+            [
+                word(fd as i32),
+                op,
+                ptr::from_mut(r).expose_provenance(),
+                0,
+                0,
+                0,
+            ],
         ));
         raw(3, [fd as usize, 0, 0, 0, 0, 0]);
         status >= 0

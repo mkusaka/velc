@@ -273,7 +273,10 @@ fn install() {
         mask: u64::MAX,
     };
     // Concurrent first callers install the same record, which is harmless.
-    crate::raw(13, [SIGNAL, (&raw const action).expose_provenance(), 0, 8, 0, 0]);
+    crate::raw(
+        13,
+        [SIGNAL, (&raw const action).expose_provenance(), 0, 8, 0, 0],
+    );
     READY.store(1, Ordering::Release);
 }
 

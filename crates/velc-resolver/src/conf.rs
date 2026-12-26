@@ -3,7 +3,8 @@
 //! Proved for every line: no access outside a buffer, C strings that end in
 //! their buffer, and the limits of `Conf`. Trusted are the C functions below.
 use super::{
-    AF_INET, AF_INET6, AF_UNSPEC, Address, EAI_NODATA, EAI_NONAME, EAI_SYSTEM, caller::at,
+    AF_INET, AF_INET6, AF_UNSPEC, Address, EAI_NODATA, EAI_NONAME, EAI_SYSTEM,
+    caller::at,
     kernel::{self, BLOCK, Source},
 };
 use core::ffi::{c_char, c_void};

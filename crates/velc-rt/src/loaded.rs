@@ -326,14 +326,27 @@ fn enter_gate(next: impl Fn(i32) -> Option<i32>) {
                 }
             }
             None => {
-                let _ = syscall6(202, STARTING.as_ptr().expose_provenance(), 128, now as usize, 0, 0, 0);
+                let _ = syscall6(
+                    202,
+                    STARTING.as_ptr().expose_provenance(),
+                    128,
+                    now as usize,
+                    0,
+                    0,
+                    0,
+                );
             }
         }
     }
 }
 fn leave_gate(open: bool) {
     if open {
-        let _ = syscall3(202, STARTING.as_ptr().expose_provenance(), 129, i32::MAX as usize);
+        let _ = syscall3(
+            202,
+            STARTING.as_ptr().expose_provenance(),
+            129,
+            i32::MAX as usize,
+        );
     }
 }
 #[unsafe(no_mangle)]

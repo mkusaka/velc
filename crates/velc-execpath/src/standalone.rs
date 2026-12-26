@@ -1,16 +1,16 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+use caller::{Room, at, head, measured, tail};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
-use caller::{Room, at, head, measured, tail};
 use core::{
     arch::global_asm,
     ffi::c_char,
     mem::{MaybeUninit, size_of},
 };
+use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::MemContents;
-use vstd::prelude::*;
 
 type Strings = *const *const c_char;
 #[repr(C)]

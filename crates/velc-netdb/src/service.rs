@@ -189,7 +189,7 @@ fn clean(line:&mut [u8;128])->(r:usize)
         invariant line@==old(line)@,0<=end<128,old(line)@[end]==0,i<=end,
         decreases end-i
     {
-        let b=*at(line,i);
+        let b= *at(line,i);
         if b==0 {return i;}
         if b==b'#' {
             *at_mut(line,i)=b'\n';
@@ -268,7 +268,7 @@ pub(super) fn by_port(host:u16,want:i32,dst:&mut [u8;32])->(r:usize)
                     invariant i<=word<32,
                     decreases word-i
                 {
-                    *at_mut(dst,i)=*at(&line,i);
+                    *at_mut(dst,i)= *at(&line,i);
                     i+=1;
                 }
                 len=word;

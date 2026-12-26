@@ -1,8 +1,8 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+use caller::{Room, head};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
-use caller::{Room, head};
 use core::{
     ffi::{c_char, c_void},
     mem::MaybeUninit,

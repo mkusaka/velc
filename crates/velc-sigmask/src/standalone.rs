@@ -403,7 +403,15 @@ pub extern "C" fn sigqueue(pid: i32, sig: i32, value: SigVal) -> i32 {
     };
     let [a, b, c, d] = queue_args(pid, sig, (&raw const info).expose_provenance());
     let result = posix_result(errno_code(unsafe { sys(129, a, b, c, d) }));
-    let _ = unsafe { sys(14, SETMASK, (&raw const saved).expose_provenance(), 0, KERNEL_BYTES) };
+    let _ = unsafe {
+        sys(
+            14,
+            SETMASK,
+            (&raw const saved).expose_provenance(),
+            0,
+            KERNEL_BYTES,
+        )
+    };
     result
 }
 

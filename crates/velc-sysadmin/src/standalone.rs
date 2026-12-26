@@ -168,7 +168,11 @@ direct! {
 pub unsafe extern "C" fn ptrace(request: i32, pid: i32, addr: usize, data: usize) -> i64 {
     let mut value = 0i64;
     let peek = peeks(request);
-    let data = if peek { (&raw mut value).expose_provenance() } else { data };
+    let data = if peek {
+        (&raw mut value).expose_provenance()
+    } else {
+        data
+    };
     // SAFETY: a peek writes one word to `value`; the rest is the caller's.
     let r = publish(unsafe {
         raw(

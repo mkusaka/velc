@@ -112,7 +112,14 @@ pub(crate) fn block(mask: u64) -> u64 {
     unsafe {
         raw(
             14,
-            [0, (&raw const mask).expose_provenance(), (&raw mut old).expose_provenance(), 8, 0, 0],
+            [
+                0,
+                (&raw const mask).expose_provenance(),
+                (&raw mut old).expose_provenance(),
+                8,
+                0,
+                0,
+            ],
         );
     }
     old

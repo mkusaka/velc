@@ -1,4 +1,13 @@
 #![no_std]
+// Verus reasons over explicit branches and indices.
+#![allow(
+    clippy::assign_op_pattern,
+    clippy::collapsible_if,
+    clippy::manual_map,
+    clippy::manual_range_contains,
+    clippy::manual_swap,
+    clippy::too_many_arguments
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 //! DNS client: the `res_*` query functions and the static-buffer host lookup
 //! family. Forward lookups try literals, /etc/hosts and then DNS with the
@@ -15,13 +24,12 @@ mod name;
 mod query;
 mod transport;
 
-#[path = "../../velc-gate/src/lib.rs"]
-mod gate;
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
+#[path = "../../velc-gate/src/lib.rs"]
+mod gate;
 
 use vstd::prelude::*;
-
 
 verus! {
 pub const AF_UNSPEC: i32 = 0;

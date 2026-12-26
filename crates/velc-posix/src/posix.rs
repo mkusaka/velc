@@ -891,7 +891,13 @@ pub unsafe extern "C" fn renameat2(
     new: *const c_char,
     flags: u32,
 ) -> c_int {
-    let (nr, a, b, c, d, e) = checks::rename_plan(oldfd, old.expose_provenance(), newfd, new.expose_provenance(), flags);
+    let (nr, a, b, c, d, e) = checks::rename_plan(
+        oldfd,
+        old.expose_provenance(),
+        newfd,
+        new.expose_provenance(),
+        flags,
+    );
     ret(sys5(nr, a, b, c, d, e)) as c_int
 }
 

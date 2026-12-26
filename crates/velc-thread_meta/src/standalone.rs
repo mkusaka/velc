@@ -329,7 +329,11 @@ fn main_stack() -> (usize, usize) {
     let mut extent = 4096;
     while let Some(address) = stack_step(top, extent) {
         let mut page = 0u8;
-        if raw(27, [address, 4096, (&raw mut page).expose_provenance(), 0, 0, 0]) != 0 {
+        if raw(
+            27,
+            [address, 4096, (&raw mut page).expose_provenance(), 0, 0, 0],
+        ) != 0
+        {
             break;
         }
         extent += 4096;
@@ -419,7 +423,14 @@ pub unsafe extern "C" fn pthread_getname_np(target: *mut Thread, name: *mut u8, 
             let path = comm_path(tid);
             let fd = raw(
                 257,
-                [(-100isize) as usize, path.as_ptr().expose_provenance(), 0x80000, 0, 0, 0],
+                [
+                    (-100isize) as usize,
+                    path.as_ptr().expose_provenance(),
+                    0x80000,
+                    0,
+                    0,
+                    0,
+                ],
             );
             let e = name_syscall(fd);
             if e != 0 {
@@ -458,7 +469,14 @@ pub unsafe extern "C" fn pthread_setname_np(target: *mut Thread, name: *const u8
             let path = comm_path(tid);
             let fd = raw(
                 257,
-                [(-100isize) as usize, path.as_ptr().expose_provenance(), 0x80001, 0, 0, 0],
+                [
+                    (-100isize) as usize,
+                    path.as_ptr().expose_provenance(),
+                    0x80001,
+                    0,
+                    0,
+                    0,
+                ],
             );
             let e = name_syscall(fd);
             if e != 0 {
@@ -599,7 +617,10 @@ pub unsafe extern "C" fn pthread_getcpuclockid(target: *mut Thread, out: *mut i3
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn sched_setaffinity(pid: i32, n: usize, buf: *const u8) -> i32 {
     let (nr, size) = set_affinity_plan(n);
-    sched_status(raw(nr, [sched_word(pid), size, buf.expose_provenance(), 0, 0, 0]))
+    sched_status(raw(
+        nr,
+        [sched_word(pid), size, buf.expose_provenance(), 0, 0, 0],
+    ))
 }
 
 /// # Safety

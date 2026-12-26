@@ -176,7 +176,7 @@ fn run(out:&mut WideOut<'_>,mut f:Text<'_,i32>,tm:Date<'_>,loc:Locale)->(r:usize
         invariant out.fine(),out.size()==n==old(out).size(),
         decreases f.rest().len()
     {
-        let ch=*f.peek();
+        let ch= *f.peek();
         if ch==0 {
             out.finish();
             return out.used;
@@ -186,22 +186,22 @@ fn run(out:&mut WideOut<'_>,mut f:Text<'_,i32>,tm:Date<'_>,loc:Locale)->(r:usize
             out.push(ch);
             continue;
         }
-        let mut c=*f.peek();
+        let mut c= *f.peek();
         let mut pad=0;
         if c==45 || c==95 || c==48 {
             pad=c as u8;
             f.skip();
-            c=*f.peek();
+            c= *f.peek();
         }
         let plus=c==43;
         if plus {f.skip();}
         let (parsed,seen,behind)=parse(f);
         f=behind;
-        c=*f.peek();
+        c= *f.peek();
         let width=field_width(c,parsed,seen);
         if c==69 || c==79 {
             f.skip();
-            c=*f.peek();
+            c= *f.peek();
         }
         if c<=0 || c>255 {break;}
         match convert(out,tm,c as u8,pad,plus,width,loc) {

@@ -166,7 +166,12 @@ fn futex_wait(at: &AtomicI32, seen: i32, limit: Option<i64>) -> i32 {
         0
     };
     // SAFETY: the word is static and the optional timeout is a live local.
-    error(unsafe { raw(202, [at.as_ptr().expose_provenance(), 128, word(seen), time, 0, 0]) })
+    error(unsafe {
+        raw(
+            202,
+            [at.as_ptr().expose_provenance(), 128, word(seen), time, 0, 0],
+        )
+    })
 }
 fn post(at: &AtomicI32) {
     at.fetch_add(1, Release);
@@ -199,7 +204,12 @@ fn install(handler: usize) -> bool {
         mask: u64::MAX,
     };
     // SAFETY: the kernel copies the live record. Signal 34 is reserved.
-    error(unsafe { raw(13, [SIGNAL, (&raw const action).expose_provenance(), 0, 8, 0, 0]) }) == 0
+    error(unsafe {
+        raw(
+            13,
+            [SIGNAL, (&raw const action).expose_provenance(), 0, 8, 0, 0],
+        )
+    }) == 0
 }
 
 unsafe extern "C" fn held(_signal: i32) {
@@ -270,7 +280,17 @@ fn is_dead(tid: i32) -> bool {
         if error(fd) != 0 {
             return matches!(error(fd), 2 | ESRCH);
         }
-        let got = raw(0, [fd, text.as_mut_ptr().expose_provenance(), text.len(), 0, 0, 0]);
+        let got = raw(
+            0,
+            [
+                fd,
+                text.as_mut_ptr().expose_provenance(),
+                text.len(),
+                0,
+                0,
+                0,
+            ],
+        );
         raw(3, [fd, 0, 0, 0, 0, 0]);
         got
     };
@@ -372,7 +392,19 @@ fn scan(fd: usize, me: i32, held_count: &mut usize) -> Result<bool, Catch> {
     let mut progress = false;
     loop {
         // SAFETY: the buffer is writable for the given size.
-        let got = unsafe { raw(217, [fd, buf.0.as_mut_ptr().expose_provenance(), buf.0.len(), 0, 0, 0]) };
+        let got = unsafe {
+            raw(
+                217,
+                [
+                    fd,
+                    buf.0.as_mut_ptr().expose_provenance(),
+                    buf.0.len(),
+                    0,
+                    0,
+                    0,
+                ],
+            )
+        };
         if error(got) != 0 {
             return Err(Catch::Refused);
         }
