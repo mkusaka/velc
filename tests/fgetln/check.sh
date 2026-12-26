@@ -20,8 +20,10 @@ readelf -lW dyn | grep -F "Requesting program interpreter: $core/libc.so]" >/dev
 for k in ref own dyn pie; do timeout 10 env -i LC_ALL=C "./$k" >"$k.out"; done
 for k in own dyn pie; do cmp ref.out "$k.out"; done
 test "$(wc -l <ref.out)" = 11
+"$musl/bin/musl-gcc" -static -no-pie -std=c11 -Wall -Wextra -Werror -O2 -Wl,--wrap=realloc,--wrap=free "$here/fault.c" -o fault-ref
 bash "$sdk" -std=c11 -Wall -Wextra -Werror -O2 -Wl,--wrap=realloc,--wrap=free "$here/fault.c" -o fault
-timeout 10 env -i LC_ALL=C ./fault
+for k in fault-ref fault; do timeout 10 env -i LC_ALL=C "./$k" >"$k.out"; done
+diff fault-ref.out fault.out
 echo 'PASS native fgetln: contiguous/cached and spill lines, 11 exact fd/pipe/EOF/error records, rollback and close ownership'
 # Same object over the four owned/reference ELF profiles. Distinguish a
 # cached-prefix search from scanning or consuming beyond a delimiter.
@@ -32,7 +34,9 @@ bash "$sdk" --velc-dynamic batch.o -o batch-dyn
 bash "$sdk" -static-pie batch.o -o batch-pie
 for k in ref own dyn pie; do timeout 10 env -i LC_ALL=C "./batch-$k" >"batch-$k.out"; done
 for k in own dyn pie; do cmp batch-ref.out "batch-$k.out"; done
+"$musl/bin/musl-gcc" -static -no-pie -std=c11 -Wall -Wextra -Werror -O2 -Wl,--wrap=realloc "$here/batch-fault.c" -o batch-fault-ref
 bash "$sdk" -std=c11 -Wall -Wextra -Werror -O2 -Wl,--wrap=realloc "$here/batch-fault.c" -o batch-fault
-timeout 10 env -i LC_ALL=C ./batch-fault
+for k in batch-fault-ref batch-fault; do timeout 10 env -i LC_ALL=C "./$k" >"$k.out"; done
+diff batch-fault-ref.out batch-fault.out
 echo 'PASS getline/getdelim: cached boundary matrix and identical fail-before-next-byte realloc ordering'
 bash "$here/byte-delimiter.sh" "$core" "$musl"

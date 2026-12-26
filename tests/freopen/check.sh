@@ -20,6 +20,8 @@ readelf -lW owned | grep -F "Requesting program interpreter: $core/libc.so]" >/d
 for p in ref static owned pie;do timeout 10 env -i LC_ALL=C "./$p" >"$p.out";done
 test "$(wc -l <ref.out)" = 7
 for p in static owned pie;do cmp ref.out "$p.out";done
-bash "$sdk" "${flags[@]}" -Wl,--wrap=write "$here/fault.c" -o fault
-timeout 10 env -i LC_ALL=C ./fault
+"$musl/bin/musl-gcc" -static -no-pie "${flags[@]}" "$here/fault.c" -o fault-ref
+bash "$sdk" "${flags[@]}" "$here/fault.c" -o fault
+for p in fault-ref fault;do timeout 10 env -i LC_ALL=C "./$p" >"$p.out";done
+diff fault-ref.out fault.out
 echo 'PASS native freopen(NULL): flags/cursor, pipe, stream lock, callback ownership and flush failure'

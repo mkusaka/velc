@@ -430,18 +430,20 @@ PYSCAN
     if [[ $out != "$scratch/$module" ]]; then stdout_bytes=$(wc -c < "$out/velc.stdout"); fi
     printf 'PASS static %s: exact output vs musl (%s bytes stdout) and archive binding\n' "$module" "$stdout_bytes"
 done
-# Deterministic failures and short progress in the actual linked implementation.
-# The hooks replace kernel I/O/allocation boundaries, never the FILE algorithm.
+# Failures and short progress: the same object with musl and with velc.
 out="target/tests/$(basename "$core")-streams"
 "$musl" -std=c11 -Wall -Wextra -Werror -O2 -fno-pie -fno-builtin -fstack-protector-all \
     -c tests/streams/faults.c -o "$out/faults.o"
-ld -static -z noexecstack --wrap=malloc --wrap=read --wrap=readv --wrap=write \
+"$musl" -static -no-pie -Wl,--wrap=malloc -o "$out/faults-musl" "$out/faults.o"
+ld -static -z noexecstack --wrap=malloc \
     -Map="$out/faults.map" -o "$out/faults" "$core/crt1.o" "$out/faults.o" "$core/libvelc.a"
 grep -Fq "$core/libvelc.a(stdio.o)" "$out/faults.map"
 test -z "$(nm -u "$out/faults")"
 if readelf -lW "$out/faults" | grep -E 'INTERP|DYNAMIC'; then exit 1; fi
-"$out/faults" "$scratch/faults.dat"
-echo 'PASS stdio fault injection: malloc, EINTR, short read/write, EOF, ownership and zero progress (read + default readv and buffered flush)'
+"$out/faults-musl" "$scratch/faults.dat" >"$out/faults-musl.txt"
+"$out/faults" "$scratch/faults.dat" >"$out/faults.txt"
+diff "$out/faults-musl.txt" "$out/faults.txt"
+echo 'PASS stdio failures: no memory, signals, parts, EIO, a full device and a size limit as with musl'
 out="target/tests/$(basename "$core")-stdio"
 "$musl" -std=c11 -Wall -Wextra -Werror -O2 -fno-pie -fno-builtin -fstack-protector-all \
     -c tests/stdio/allocated.c -o "$out/allocated.o"

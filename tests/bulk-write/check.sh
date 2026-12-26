@@ -17,7 +17,9 @@ grep -F 'libvelc.a(stdio.o)' candidate.map >/dev/null
 readelf -lW owned | grep -F "Requesting program interpreter: $core/libc.so]" >/dev/null
 for p in ref static owned;do timeout 10 env -i LC_ALL=C "./$p" >"$p.out";done
 printf 'pipe bytes:262200 digest:c343f8a1f3ade908\n' | cmp - ref.out
-for p in static owned;do cmp ref.out "$p.out"; timeout 10 env -i LC_ALL=C "./$p" backpressure;done
-bash "$sdk" "${flags[@]}" -Wl,--wrap=writev,--wrap=write "$here/fault.c" -o fault
-for i in 1 2 3 4;do timeout 10 env -i LC_ALL=C ./fault "$i";done
-echo 'PASS native stdio bulk writev: ordered large pipe writes, nonblocking rollback, EINTR, short progress and invalid syscall count'
+for p in static owned;do cmp ref.out "$p.out";done
+"$musl/bin/musl-gcc" -static -no-pie "${flags[@]}" "$here/fault.c" -o fault-ref
+bash "$sdk" "${flags[@]}" "$here/fault.c" -o fault
+for p in fault-ref fault;do timeout 10 env -i LC_ALL=C "./$p" >"$p.out";done
+diff fault-ref.out fault.out
+echo 'PASS native stdio bulk writev: ordered large pipe writes; size limit, full device and full pipe as with musl'

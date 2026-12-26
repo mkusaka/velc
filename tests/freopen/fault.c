@@ -1,23 +1,21 @@
 #define _GNU_SOURCE 1
-#include <stdio.h>
-#include <stdio_ext.h>
-#include <errno.h>
 #include <fcntl.h>
-#include <unistd.h>
+#include <stdio_ext.h>
+#include "../observe.h"
 
-static int fd=-1,hits;
-ssize_t __real_write(int,const void *,size_t);
-ssize_t __wrap_write(int f,const void *p,size_t n) {
-    if(f==fd){hits++;errno=ENOSPC;return -1;}
-    return __real_write(f,p,n);
-}
-int main(void) {
-    FILE *f=tmpfile();
-    if(!f || fputs("pending",f)<0||__fpending(f)!=7)return 1;
-    fd=fileno(f);
-    errno=0;
-    if(freopen(NULL,"a+e",f)||errno!=ENOSPC||hits<1)return 2;
-    errno=0;
-    if(fcntl(fd,F_GETFD)!=-1||errno!=EBADF)return 3;
-    return 0;
+/* What was pending cannot be written while the stream is opened again. A full
+   device does it without knowing which system call a library uses. */
+int main(void)
+{
+	FILE *f = fopen("/dev/full", "w");
+	SEE(fputs("pending", f)); SEE(__fpending(f));
+	int fd = fileno(f);
+	SEE(freopen(NULL, "a+e", f) == f); SEE(ferror(f)); SEE(__fpending(f));
+	SEE(fcntl(fd, F_GETFD));
+	FILE *g = fopen("/dev/full", "w");
+	SEE(fputs("pending", g));
+	int old = fileno(g);
+	SEE(freopen("/dev/null", "r", g) == g); SEE(ferror(g)); SEE(fgetc(g)); SEE(feof(g)); SEE(fileno(g) == old);
+	SEE(fclose(g)); SEE(fcntl(old, F_GETFD));
+	return 0;
 }

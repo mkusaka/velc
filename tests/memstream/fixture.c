@@ -63,17 +63,20 @@ int main(int argc,char **argv){
  f=fmemopen(slot,0,"r");check(!!f,57);int c=fgetc(f);printf("zero:%d,%d\n",c,feof(f));fclose(f);
 #ifndef OWNER
  if(argc>1){
-  // Two physical allocations must leave caller's slots untouched on failure.
+  // Without memory: what the caller gets, and what is left of its variables.
   for (int n=0;n<3;n++){
-   dyn=(char *)(uintptr_t)8;len=9;stop=n;m=open_memstream(&dyn,&len);stop=-1;
-   check(!m&&errno==ENOMEM&&dyn==(char *)(uintptr_t)8&&len==9,62+n);
+   dyn=(char *)(uintptr_t)8;len=9;errno=0;stop=n;m=open_memstream(&dyn,&len);stop=-1;
+   printf("deny:%d,%d,%d,%d,%zu\n",n,!!m,errno,dyn==(char *)(uintptr_t)8,len);
+   if(m){check(!fclose(m),62);free(dyn);}
   }
-  char fixed[8]="stable";stop=0;f=fmemopen(fixed,sizeof fixed,"w+");stop=-1;
-  check(!f&&!strcmp(fixed,"stable")&&errno==ENOMEM,65);
+  char fixed[8]="stable";errno=0;stop=0;f=fmemopen(fixed,sizeof fixed,"w+");stop=-1;
+  printf("deny-fixed:%d,%d\n",!!f,errno);data("deny-fixed-data",fixed,8);
   m=open_memstream(&dyn,&len);check(!!m,66);
   check(fputs("first",m)>=0,67);
-  grow=1;errno=0;check(fflush(m)==EOF&&errno==ENOMEM&&ferror(m)&&len==0&&dyn[0]==0,68);grow=0;
-  clearerr(m);check(!fflush(m)&&len==5&&!strcmp(dyn,"first"),69);
+  grow=1;errno=0;int r=fflush(m);int e=errno;grow=0;
+  printf("grow:%d,%d,%d,%zu,%d,%ld\n",r,e,ferror(m),len,dyn[0],ftell(m));
+  clearerr(m);errno=0;r=fflush(m);printf("again:%d,%d,%zu\n",r,errno,len);
+  check(fputs("second",m)>=0,68);r=fflush(m);printf("more:%d,%zu\n",r,len);data("more-data",dyn,len+1);
   check(!fclose(m),70);free(dyn);
  }
 #endif

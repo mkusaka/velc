@@ -20,6 +20,8 @@ readelf -dW pie | grep -F 'Shared library: [libc.so]' >/dev/null
 grep -F 'libvelc.a(stdio.o)' velc.map >/dev/null
 for k in ref velc pie;do timeout 20 env -i LC_ALL=C "./$k" >"$k.out" 2>"$k.err";done
 for k in velc pie;do cmp ref.out "$k.out"; cmp ref.err "$k.err";done
-timeout 20 env -i LC_ALL=C ./velc guarded
-timeout 20 env -i LC_ALL=C ./pie guarded
+for k in ref velc;do timeout 20 env -i LC_ALL=C "./$k" guarded >"$k.guarded";done
+cmp ref.guarded velc.guarded
+timeout 20 env -i LC_ALL=C ./pie guarded >pie.guarded
+cmp ref.guarded pie.guarded
 echo 'PASS lazy wide scanf: 4 MiB valid input, mixed UTF-8 widths, invalid tail, allocator denial and 16 KiB guarded threads'

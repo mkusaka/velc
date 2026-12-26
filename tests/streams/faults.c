@@ -1,133 +1,144 @@
-#define _POSIX_C_SOURCE 200809L
+/* Failures and short progress of streams. The kernel gives them all; only
+   malloc is replaced. Run with musl and with velc and compare. */
+#define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
-#include <stdio.h>
+#include <signal.h>
 #include <stdlib.h>
-#include <string.h>
-#include <unistd.h>
-#include <sys/uio.h>
+#include <sys/resource.h>
+#include <sys/time.h>
+#include "../observe.h"
 
-static int alloc_fault, io_fd=-1, read_mode, write_mode, read_hits, write_hits, readv_hits;
-
+static int deny;
 void *__real_malloc(size_t n);
-void *__wrap_malloc(size_t n) {
-    if (alloc_fault) {errno=ENOMEM;return NULL;}
-    return __real_malloc(n);
-}
-ssize_t __real_read(int fd,void *p,size_t n);
-ssize_t __wrap_read(int fd,void *p,size_t n) {
-    if(fd!=io_fd)return __real_read(fd,p,n);
-    int k=read_hits++;
-    if(read_mode && k==0){errno=EINTR;return -1;}
-    if(read_mode==2 && k>=2){errno=EIO;return -1;}
-    return __real_read(fd,p,read_mode && n>2?2:n);
-}
-ssize_t __real_readv(int fd, const struct iovec *v, int n);
-ssize_t __wrap_readv(int fd, const struct iovec *v, int n) {
-    if(fd!=io_fd)return __real_readv(fd,v,n);
-    if(n!=2 || !v[0].iov_len || v[1].iov_len!=BUFSIZ)_Exit(127);
-    int k=readv_hits++;
-    if(read_mode && k==0){errno=EINTR;return -1;}
-    if(read_mode==2 && k>=2){errno=EIO;return -1;}
-    if(!read_mode)return __real_readv(fd,v,n);
-    size_t limit=read_mode==3?4u:2u;
-    struct iovec limited[2]={v[0],v[1]};
-    if(limited[0].iov_len>limit)limited[0].iov_len=limit;
-    limit-=limited[0].iov_len;
-    if(limited[1].iov_len>limit)limited[1].iov_len=limit;
-    return __real_readv(fd,limited,2);
-}
-ssize_t __real_write(int fd,const void *p,size_t n);
-ssize_t __wrap_write(int fd,const void *p,size_t n) {
-    if(fd!=io_fd)return __real_write(fd,p,n);
-    int k=write_hits++;
-    if(write_mode==1 && k==0){errno=EINTR;return -1;}
-    if(write_mode==1 && k>=2){errno=ENOSPC;return -1;}
-    if(write_mode==2)return 0;
-    return __real_write(fd,p,write_mode && n>3?3:n);
+void *__wrap_malloc(size_t n)
+{
+	if (deny) { errno = ENOMEM; return NULL; }
+	return __real_malloc(n);
 }
 
-int main(int argc,char **argv){
-    if(argc!=2)return 110;
-    const char *path=argv[1];
-    int fd=open(path,O_RDWR|O_CREAT|O_TRUNC,0600);
-    if(fd<0)return 111;
-    alloc_fault=1;
-    if(fdopen(fd,"r+") || errno!=ENOMEM)return 112;
-    alloc_fault=0;
-    if(write(fd,"abcde",5)!=5 || close(fd)!=0)return 113;
+static int feed = -1;
+static const char *parts[4];
+static int next;
+static void tick(int signal)
+{
+	(void)signal;
+	int saved = errno;
+	if (next < 4 && parts[next] && write(feed, parts[next], strlen(parts[next])) < 0) _exit(98);
+	if (next < 4) next++;
+	else { close(feed); setitimer(ITIMER_REAL, &(struct itimerval){0}, NULL); }
+	errno = saved;
+}
+/* A pipe that gets a part at each tick, and is closed after the last. */
+static FILE *slow(int restart, int mode, const char *a, const char *b, const char *c, const char *d)
+{
+	int ends[2];
+	if (pipe(ends)) _exit(97);
+	feed = ends[1];
+	parts[0] = a; parts[1] = b; parts[2] = c; parts[3] = d;
+	next = 0;
+	struct sigaction action = {.sa_handler = tick, .sa_flags = restart ? SA_RESTART : 0};
+	sigaction(SIGALRM, &action, NULL);
+	FILE *f = fdopen(ends[0], "r");
+	if (!f || setvbuf(f, NULL, mode, mode == _IONBF ? 0 : BUFSIZ)) _exit(96);
+	struct timeval often = {0, 20000};
+	setitimer(ITIMER_REAL, &(struct itimerval){often, often}, NULL);
+	return f;
+}
+static void quiet(void)
+{
+	setitimer(ITIMER_REAL, &(struct itimerval){0}, NULL);
+	signal(SIGALRM, SIG_IGN);
+}
+static void state(FILE *f)
+{
+	SEE(!!feof(f)); SEE(!!ferror(f));
+}
 
-    alloc_fault=1;
-    if(fopen(path,"r+") || errno!=ENOMEM)return 114;
-    alloc_fault=0;
-    int restored=open(path,O_RDWR);
-    if(restored!=fd)return 115; // fopen released exactly the fd it opened
-    FILE *f=fdopen(restored,"r+");
-    if(!f||setvbuf(f,NULL,_IONBF,0)!=0)return 116;
-    unsigned char b[8];
-    memset(b,'!',8);
-    io_fd=restored;
-    read_mode=1;
-    if(fread(b,2,4,f)!=2 || read_hits!=5 || memcmp(b,"abcde!!!",8) ||ferror(f)||!feof(f))return 117;
-    if(fread(b,1,1,f)!=0||read_hits!=5)return 118; // sticky until clearerr
-    clearerr(f);
-    if(feof(f)||ferror(f)||lseek(restored,0,SEEK_SET)!=0)return 119;
-    read_hits=0;
-    read_mode=2;
-    memset(b,'!',8);
-    if(fread(b,2,4,f)!=1 || read_hits!=3 || memcmp(b,"ab!!!!!!",8) ||!ferror(f)||feof(f)||errno!=EIO)return 120;
-    clearerr(f);
-    if(feof(f)||ferror(f)||lseek(restored,0,SEEK_SET)!=0)return 121;
+int main(int argc, char **argv)
+{
+	if (argc != 2) return 95;
+	const char *path = argv[1];
+	unsigned char b[8];
 
-    write_mode=1;
-    if(fwrite("XYZuvw",2,3,f)!=1 || write_hits!=3 || !ferror(f)||feof(f)||errno!=ENOSPC)return 122;
-    clearerr(f);
-    write_mode=2;
-    if(fprintf(f,"%s","z")!=EOF||!ferror(f)||errno!=EIO)return 124;
-    clearerr(f);
-    if(ferror(f)||fclose(f)!=0)return 125;
-    if(unlink(path)!=0)return 126;
+	/* Without memory: fdopen keeps the descriptor, fopen releases its own. */
+	int fd = open(path, O_RDWR | O_CREAT | O_TRUNC, 0600);
+	deny = 1;
+	SEE(fdopen(fd, "r+") == NULL);
+	deny = 0;
+	SEE(write(fd, "abcde", 5)); SEE(close(fd));
+	deny = 1;
+	SEE(fopen(path, "r+") == NULL);
+	deny = 0;
+	int again = open(path, O_RDWR);
+	SEE(again == fd); SEE(close(again));
 
-    io_fd=-1;
-    restored=open(path,O_RDWR|O_CREAT|O_EXCL,0600);
-    if(restored<0||write(restored,"abcde",5)!=5||lseek(restored,0,SEEK_SET)!=0)return 128;
-    f=fdopen(restored,"r+");
-    if(!f)return 129;
-    io_fd=restored;
-    read_mode=3;
-    read_hits=readv_hits=write_hits=0;
-    memset(b,'!',8);
-    if(fread(b,1,2,f)!=2||memcmp(b,"ab!!!!!!",8)||readv_hits!=2||read_hits||feof(f)||ferror(f))return 130;
-    if(fgetc(f)!='c'||fgetc(f)!='d'||readv_hits!=2||read_hits||ftell(f)!=4)return 131;
-    if(fseek(f,0,SEEK_SET)!=0)return 132;
+	for (int mode = 0; mode < 2; mode++) {
+		int kind = mode ? _IOFBF : _IONBF;
+		/* Parts that arrive one by one are put together. */
+		FILE *f = slow(1, kind, "ab", "c", "de", NULL);
+		memset(b, '!', 8);
+		SEE(fread(b, 2, 4, f)); BYTES(b, 8); state(f);
+		SEE(fread(b, 1, 1, f)); state(f);
+		clearerr(f); state(f);
+		quiet(); SEE(fclose(f));
 
-    read_mode=1;
-    readv_hits=0;
-    memset(b,'!',8);
-    if(fread(b,2,4,f)!=2||memcmp(b,"abcde!!!",8)||readv_hits!=5||read_hits||!feof(f)||ferror(f))return 133;
-    if(fread(b,1,1,f)!=0||readv_hits!=5||read_hits)return 134;
-    clearerr(f);
-    if(fseek(f,0,SEEK_SET)!=0)return 135;
-    read_mode=2;
-    readv_hits=0;
-    memset(b,'!',8);
-    if(fread(b,2,4,f)!=1||memcmp(b,"ab!!!!!!",8)||readv_hits!=3||read_hits||feof(f)||!ferror(f)||errno!=EIO)return 136;
-    clearerr(f);
-    if(fseek(f,0,SEEK_SET)!=0)return 137;
+		/* A read that a signal interrupts. */
+		f = slow(0, kind, "ab", NULL, "cdefgh", NULL);
+		memset(b, '!', 8);
+		SEE(fread(b, 2, 4, f)); BYTES(b, 8); state(f);
+		clearerr(f);
+		quiet(); SEE(fclose(f));
 
-    write_mode=1;
-    if(fwrite("XYZuvw",2,3,f)!=3||write_hits||ferror(f))return 138;
-    if(fflush(f)!=EOF||write_hits!=3||!ferror(f)||errno!=ENOSPC)return 139;
-    if(pread(restored,b,8,0)!=5||memcmp(b,"XYZde",5))return 140;
-    clearerr(f);
-    write_mode=0;
-    if(fflush(f)!=0||write_hits!=4||ferror(f))return 141;
-    if(pread(restored,b,8,0)!=6||memcmp(b,"XYZuvw",6))return 142;
-    write_mode=2;
-    if(fputc('z',f)!='z'||write_hits!=4||fflush(f)!=EOF||write_hits!=5||!ferror(f)||errno!=EIO)return 143;
-    clearerr(f);
-    write_mode=0;
-    if(fflush(f)!=0||write_hits!=6||pread(restored,b,8,0)!=7||memcmp(b,"XYZuvwz",7))return 144;
-    if(fclose(f)!=0)return 145;
-    return unlink(path)!=0?146:0;
+		/* The first page of the memory is not there: EIO. */
+		f = fopen("/proc/self/mem", "r");
+		SEE(setvbuf(f, NULL, kind, kind == _IONBF ? 0 : BUFSIZ));
+		memset(b, '!', 8);
+		SEE(fread(b, 2, 4, f)); BYTES(b, 8); state(f);
+		clearerr(f); state(f);
+		SEE(fgetc(f)); state(f);
+		SEE(fclose(f));
+
+		/* No room, then room again. */
+		f = fopen("/dev/full", "w");
+		SEE(setvbuf(f, NULL, kind, kind == _IONBF ? 0 : BUFSIZ));
+		SEE(fwrite("XYZuvw", 2, 3, f)); state(f);
+		SEE(fflush(f)); state(f);
+		clearerr(f);
+		SEE(fprintf(f, "%s", "z")); state(f);
+		SEE(fflush(f)); state(f);
+		SEE(fclose(f));
+
+		/* Room for a part only. The output of this test has the same limit,
+		   so print later. */
+		f = fopen(path, "r+");
+		SEE(setvbuf(f, NULL, kind, kind == _IONBF ? 0 : BUFSIZ));
+		struct rlimit all, few;
+		getrlimit(RLIMIT_FSIZE, &all);
+		few = all; few.rlim_cur = 3;
+		signal(SIGXFSZ, SIG_IGN);
+		setrlimit(RLIMIT_FSIZE, &few);
+		errno = 0;
+		size_t wrote = fwrite("XYZuvw", 2, 3, f);
+		int first = errno, bad = !!ferror(f);
+		errno = 0;
+		int flushed = fflush(f), second = errno;
+		setrlimit(RLIMIT_FSIZE, &all);
+		SEE(wrote); SEE(first); SEE(bad); SEE(flushed); SEE(second); state(f);
+		SEE(pread(fileno(f), b, 8, 0)); BYTES(b, 5);
+		clearerr(f);
+		SEE(fflush(f)); SEE(ftell(f));
+		SEE(fputc('z', f)); SEE(fflush(f)); state(f);
+		SEE(pread(fileno(f), b, 8, 0)); BYTES(b, 5);
+
+		/* What was read ahead is there, and the position is right. */
+		SEE(fseek(f, 0, SEEK_SET));
+		memset(b, '!', 8);
+		SEE(fread(b, 1, 2, f)); BYTES(b, 8);
+		SEE(fgetc(f)); SEE(fgetc(f)); SEE(ftell(f));
+		SEE(lseek(fileno(f), 0, SEEK_CUR));
+		SEE(fclose(f));
+	}
+	SEE(unlink(path));
+	return 0;
 }

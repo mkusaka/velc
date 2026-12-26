@@ -9,11 +9,11 @@ cc="$ref/bin/musl-gcc"
 "$cc" -std=c11 -O2 -Wall -Wextra -Werror -fno-builtin -fno-pie -c fixture.c -o "$out/c.o"
 "$cc" -static -no-pie "$out/c.o" -o "$out/ref"
 ld -static -z noexecstack "$core/crt1.o" "$out/c.o" "${obj[@]}" "$core/libvelc.a" -o "$out/velc"
-timeout 15 env -i "$out/ref" >"$out/ref.stdout" 2>"$out/ref.stderr" || { cat "$out/ref.stderr"; exit 1; }
+timeout 15 env -i "$out/ref" negative >"$out/ref.stdout" 2>"$out/ref.stderr" || { cat "$out/ref.stderr"; exit 1; }
 timeout 15 env -i "$out/velc" negative >"$out/velc.stdout" 2>"$out/velc.stderr" || { cat "$out/velc.stderr"; exit 1; }
 test ! -s "$out/ref.stdout";test ! -s "$out/velc.stdout"
 diff -u "$out/ref.stderr" "$out/velc.stderr"
-[[ $(wc -l <"$out/velc.stderr") == 45 ]]
+[[ $(wc -l <"$out/velc.stderr") == 55 ]]
 printf 'PASS native wide FILE: %s matched static records\n' "$(wc -l <"$out/velc.stderr")"
 if (( $# == 2 ));then
  "$cc" -std=c11 -DOWNER -O2 -Wall -Wextra -Werror -fno-builtin -fPIC -c fixture.c -o "$out/c.pic.o"

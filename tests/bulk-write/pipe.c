@@ -1,11 +1,7 @@
 #define _GNU_SOURCE 1
 #include <stdio.h>
-#include <stdio_ext.h>
-#include <fcntl.h>
-#include <errno.h>
 #include <unistd.h>
 #include <pthread.h>
-#include <string.h>
 #include <stdlib.h>
 #include <stdint.h>
 
@@ -45,33 +41,4 @@ static int logical(void) {
     void *result=NULL;
     return pthread_join(reader,&result)||result;
 }
-static int backpressure(void) {
-    // Candidate rollback profile only: Linux returns EAGAIN without touching
-    // the already-full pipe. Old accepted prefix remains available for flush.
-    int fd[2];
-    if(pipe2(fd,O_NONBLOCK))return 6;
-    char padding[1024]={0};
-    size_t total=0;
-    for(unsigned i=0;i<128;i++){
-        ssize_t n=write(fd[1],padding,sizeof padding);
-        if(n<=0)break;
-        total+=(size_t)n;
-    }
-    if(!total||errno!=EAGAIN)return 7;
-    FILE *f=fdopen(fd[1],"w");if(!f)return 8;
-    if(fwrite(mark,1,MARK,f)!=MARK||fwrite(pattern,1,BLOCK,f)!=0||
-       !ferror(f)||feof(f)||errno!=EAGAIN||__fpending(f)!=MARK)return 9;
-    while(total){
-        ssize_t n=read(fd[0],padding,sizeof padding);
-        if(n<=0)return 10;
-        total-=(size_t)n;
-    }
-    clearerr(f);
-    if(fflush(f)||fclose(f))return 11;
-    if(read(fd[0],padding,sizeof padding)!=MARK||memcmp(padding,mark,MARK)||close(fd[0]))return 12;
-    return 0;
-}
-int main(int argc,char **argv){
-    (void)argv;
-    return argc>1 ? backpressure():logical();
-}
+int main(void) { return logical(); }

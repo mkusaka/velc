@@ -123,9 +123,11 @@ int main(int argc,char **argv){
  errno=0;row("stdout-wide",stdout,putwchar_unlocked(0x20ac));ck(!fflush(stdout),63);ck(!close(1),64);bytes(p[0]);
 #ifndef OWNER
  if(argc>1){
-  f=reader("z",1);ck(ungetwc(0x1f600,f)==0x1f600&&ungetwc(0x1f600,f)==0x1f600,65);
-  ck(ungetwc(0x20ac,f)==WEOF,66);
-  ck(fgetwc(f)==0x1f600&&fgetwc(f)==0x1f600&&fgetwc(f)==L'z',67);fclose(f);
+  /* More pushback than there is room for. */
+  f=reader("z",1);
+  for(int i=0;i<4;i++){errno=0;row("push",f,ungetwc(i<2?0x1f600:0x20ac,f));}
+  for(int i=0;i<6;i++){errno=0;row("pushed",f,fgetwc(f));}
+  fclose(f);
  }
 #endif
  return 0;

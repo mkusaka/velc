@@ -9,10 +9,10 @@ wraps=(--wrap=malloc --wrap=realloc)
 "$cc" -std=c11 -O2 -Wall -Wextra -Werror -fno-builtin -fno-pie -c fixture.c -o "$out/c.o"
 "$cc" -static -no-pie -Wl,--wrap=malloc,--wrap=realloc "$out/c.o" -o "$out/ref"
 ld -static -z noexecstack "${wraps[@]}" "$core/crt1.o" "$out/c.o" "${obj[@]}" "$core/libvelc.a" -o "$out/velc"
-timeout 15 "$out/ref" >"$out/ref.stdout"
+timeout 15 "$out/ref" negative >"$out/ref.stdout"
 timeout 15 "$out/velc" negative >"$out/velc.stdout"
 diff -u "$out/ref.stdout" "$out/velc.stdout"
-echo "PASS native memstream: static diff, allocation rollback, flush failure/retry"
+echo "PASS native memstream: static diff, allocation rollback, flush failure and what follows"
 if (( $# == 2 ));then
  "$cc" -std=c11 -D_GNU_SOURCE -DOWNER -O2 -Wall -Wextra -Werror -fno-builtin -fPIC -c fixture.c -o "$out/c.pic.o"
  "$cc" -pie "-Wl,--dynamic-linker,$out/provider" -Wl,--wrap=malloc,--wrap=realloc "$out/c.pic.o" -o "$out/pair"
