@@ -10,8 +10,6 @@ pub const ENOTDIR: i32 = 20;
 pub const EOPNOTSUPP: i32 = 95;
 pub const DIR_CAP: usize = 2048;
 pub const HEADER: usize = 19;
-pub const MAX_NAME: usize = 256;
-pub const RECORD_MAX: usize = 280;
 pub const ERR_START: usize = usize::MAX - 4094;
 pub const O_CLOEXEC: i32 = 0x80000;
 
@@ -102,11 +100,11 @@ pub fn record(buf: &[u8], cursor: usize, filled: usize) -> (r: Option<Record>)
     ensures match r {
         Some(p) => filled <= buf.len() && cursor % 8 == 0 && (cursor as int + 17) < filled as int
             && p.len as int == buf[cursor as int + 16] as int + 256 * buf[cursor as int + 17] as int
-            && HEADER < p.len <= RECORD_MAX && p.len % 8 == 0
+            && HEADER < p.len <= DIR_CAP && p.len % 8 == 0
             && p.off_at as int == cursor as int + 8 && p.off_at as int + 8 <= p.next as int
             && p.next as int == cursor as int + p.len as int && p.next <= filled && p.next % 8 == 0
             && p.name_at as int == cursor as int + HEADER
-            && p.name_at < p.name_end < p.next && (p.name_end as int) < p.name_at as int + MAX_NAME as int
+            && p.name_at < p.name_end < p.next
             && buf[p.name_end as int] == 0
             && forall|i:int| p.name_at <= i < p.name_end ==> #[trigger] buf[i] != 0,
         None => true,
@@ -119,7 +117,7 @@ pub fn record(buf: &[u8], cursor: usize, filled: usize) -> (r: Option<Record>)
     let hi = cursor + 17;
     if hi >= buf.len() || lo >= buf.len() { return None; }
     let len = little_u16(buf[lo],buf[hi]);
-    if len <= HEADER || len > RECORD_MAX || len % 8 != 0 || len > filled - cursor {
+    if len <= HEADER || len > DIR_CAP || len % 8 != 0 || len > filled - cursor {
         return None;
     }
     let next = cursor + len;
@@ -130,15 +128,14 @@ pub fn record(buf: &[u8], cursor: usize, filled: usize) -> (r: Option<Record>)
     let name_at = cursor + HEADER;
     let off_at = cursor + 8;
     let mut p = name_at;
-    while p < next && p < buf.len() && (p - name_at) < MAX_NAME
+    while p < next && p < buf.len()
         invariant name_at <= p <= next <= filled <= buf.len(),
             cursor % 8 == 0, next % 8 == 0, len % 8 == 0,
             lo as int == cursor as int + 16, hi as int == cursor as int + 17,
             hi < filled, lo < filled, len as int == buf[lo as int] as int + 256 * buf[hi as int] as int,
-            HEADER < len <= RECORD_MAX,
+            HEADER < len <= DIR_CAP,
             next as int == cursor as int + len as int,
             off_at as int == cursor as int + 8, name_at as int == cursor as int + HEADER,
-            (p as int - name_at as int) <= MAX_NAME,
             forall|i:int| name_at <= i < p ==> #[trigger] buf[i] != 0,
         decreases next - p,
     {

@@ -26,6 +26,11 @@ int main(void) {
     if (velc_test_dir_record(large,280,0,280)!=280 ||
         velc_test_dir_record(large,280,0,279)!=0 ||
         velc_test_dir_record(large,280,0,24)!=0) return 109;
+    unsigned char *longer=m+4096-2048; /* a name of 1024 bytes and more */
+    memset(longer,'B',2048); longer[16]=0; longer[17]=8;
+    if (velc_test_dir_record(longer,2048,0,2048)!=0) return 112;
+    longer[19+1024]=0;
+    if (velc_test_dir_record(longer,2048,0,2048)!=2048) return 113;
     if (munmap(m,8192)) return 110;
     static const char s[]="dirent guard: valid records and malformed shapes passed\n";
     if (write(1,s,sizeof s-1)!=(ssize_t)(sizeof s-1)) return 111;

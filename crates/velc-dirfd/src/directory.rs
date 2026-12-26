@@ -25,7 +25,8 @@ pub struct Dirent {
     off: i64,
     pub(super) reclen: u16,
     kind: u8,
-    pub(super) name: [c_char; checks::MAX_NAME],
+    /// A few file systems have longer names, which run past the end.
+    pub(super) name: [c_char; 256],
 }
 
 #[repr(C)]
@@ -34,7 +35,7 @@ pub struct Dir {
     bytes: [u8; checks::DIR_CAP],
 }
 
-const _: () = assert!(size_of::<Dirent>() == checks::RECORD_MAX);
+const _: () = assert!(size_of::<Dirent>() == 280);
 const _: () =
     assert!(align_of::<Dirent>() == 8 && core::mem::offset_of!(Dirent, name) == checks::HEADER);
 const _: () =
