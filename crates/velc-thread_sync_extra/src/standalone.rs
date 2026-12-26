@@ -246,6 +246,15 @@ fn begin_once(a: &AtomicU32, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share)
     }
 }
 
+/// Wakes all threads that wait for the one that has just left.
+#[inline(always)]
+fn wake_waiters(a: &AtomicU32, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
+    requires of_crowd(a, inv, once_meaning(), 128), owns(share, inv, owing_all()),
+    ensures r@.id() == share.id(), owns(r@, inv, nothing()),
+{
+    wake_crowd(a, 129, Tracked(inv), Tracked(share))
+}
+
 /// The function returned, or its thread was cancelled in it.
 #[inline(always)]
 fn end_once(a: &AtomicU32, completed: bool, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Tracked<Share>)
@@ -268,7 +277,7 @@ fn end_once(a: &AtomicU32, completed: bool, Tracked(inv): Tracked<&SharedCrowd>,
         }
     });
     if once_notify(old) {
-        (wake_crowd(a, 129, Tracked(inv), Tracked(share)), Tracked(past))
+        (wake_waiters(a, Tracked(inv), Tracked(share)), Tracked(past))
     } else {
         // Nobody sleeps, so nothing is owed.
         assert(old != 3);
