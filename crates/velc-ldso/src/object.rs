@@ -61,7 +61,18 @@ pub(crate) struct Tls {
     pub offset: usize,
 }
 
+/// The address in memory that a file means by `vaddr`.
+pub(crate) fn pointer<T>(base: usize, vaddr: usize) -> *mut T {
+    ptr::with_exposed_provenance_mut(base.wrapping_add(vaddr))
+}
+
 /// The first five fields are the public `struct link_map`.
+///
+/// Once an object is in the list, other pointers reach it too: a symbol search
+/// of the same thread, and other threads that hold another lock or, in
+/// `dl_iterate_phdr`, none. So after startup nobody borrows a listed object
+/// as a whole. Fields are used through the pointer, and references go to single
+/// fields.
 #[repr(C)]
 pub(crate) struct Dso {
     pub base: usize,
@@ -165,15 +176,15 @@ impl Dso {
     };
 
     pub(crate) fn at<T>(&self, vaddr: usize) -> *mut T {
-        ptr::with_exposed_provenance_mut(self.base.wrapping_add(vaddr))
+        pointer(self.base, vaddr)
     }
-    pub(crate) unsafe fn tags(&self) -> Dynamic {
+    pub(crate) unsafe fn tags(this: *const Dso) -> Dynamic {
         // SAFETY: the dynamic section of a recorded object.
-        Tags::read(unsafe { Pairs::new(self.dynv) })
+        Tags::read(unsafe { Pairs::new((*this).dynv) })
     }
     pub(crate) unsafe fn decode(&mut self) {
         unsafe {
-            let d = self.tags();
+            let d = Dso::tags(self);
             self.tables.syms = self.at(d.get(dt::SYMTAB));
             self.tables.strings = self.at(d.get(dt::STRTAB));
             if d.has(dt::HASH) {
@@ -194,9 +205,9 @@ impl Dso {
         }
     }
     /// The program headers as visited by every walk over an object.
-    pub(crate) unsafe fn headers(&self) -> Headers<'static> {
+    pub(crate) unsafe fn headers(this: *const Dso) -> Headers<'static> {
         // SAFETY: the owner recorded a mapped, permanent program header table.
-        unsafe { Headers::of_image(self.phdr, self.phnum, self.phentsize) }
+        unsafe { Headers::of_image((*this).phdr, (*this).phnum, (*this).phentsize) }
     }
 }
 

@@ -119,7 +119,7 @@ unsafe fn discard(after: *mut Dso) {
                 release((*p).deps.take());
                 release((*p).all.take());
                 release((*p).lazy.take());
-                load::unmap(&*p);
+                load::unmap(p);
                 release(p);
             } else {
                 LIBC.prev = ptr::null_mut();
@@ -190,13 +190,12 @@ unsafe extern "C" fn known(handle: usize) -> bool {
 unsafe fn owner(at: usize) -> *mut Dso {
     unsafe {
         for p in Chain(STATE.head) {
-            let d = &*p;
-            for h in d.headers() {
-                if h.kind == PT_LOAD && within(at, d.base.wrapping_add(h.vaddr), h.memsz) {
+            for h in Dso::headers(p) {
+                if h.kind == PT_LOAD && within(at, (*p).base.wrapping_add(h.vaddr), h.memsz) {
                     return p;
                 }
             }
-            if within(at, d.map, d.map_len) {
+            if within(at, (*p).map, (*p).map_len) {
                 return ptr::null_mut();
             }
         }
@@ -254,18 +253,19 @@ unsafe extern "C" fn dladdr(at: usize, out: *mut Address) -> c_int {
         if p.is_null() {
             return 0;
         }
-        let d = &*p;
+        // The tables of a listed object do not change any more.
+        let tables = &(*p).tables;
         // SAFETY: the tables of a recorded object.
-        let found = nearest(&d.tables, d.base, at, image(&d.tables))
+        let found = nearest(tables, (*p).base, at, image(tables))
             // A symbol without a size extends to the next one.
             .filter(|(s, start)| at - start <= s.size.wrapping_sub(1));
         let (name, start) = match found {
-            Some((s, start)) => (d.tables.string(s.name as usize), start),
+            Some((s, start)) => (tables.string(s.name as usize), start),
             None => (ptr::null(), 0),
         };
         out.write(Address {
-            file: d.name,
-            base: d.map,
+            file: (*p).name,
+            base: (*p).map,
             name,
             start,
         });
@@ -294,19 +294,18 @@ unsafe extern "C" fn dl_iterate_phdr(
     unsafe {
         let mut p = STATE.head;
         while !p.is_null() {
-            let d = &*p;
             let mut info = Info {
-                base: d.base,
-                name: d.name,
-                phdr: d.phdr,
-                count: d.phnum as u16,
+                base: (*p).base,
+                name: (*p).name,
+                phdr: (*p).phdr,
+                count: (*p).phnum as u16,
                 loads: STATE.loads,
                 unloads: 0,
-                tls_id: d.tls_id,
-                tls_data: if d.tls_id == 0 {
+                tls_id: (*p).tls_id,
+                tls_data: if (*p).tls_id == 0 {
                     ptr::null_mut()
                 } else {
-                    ptr::with_exposed_provenance_mut(__velc_tls_address(d.tls_id, 0))
+                    ptr::with_exposed_provenance_mut(__velc_tls_address((*p).tls_id, 0))
                 },
             };
             let r = callback(&raw mut info, size_of::<Info>(), data);

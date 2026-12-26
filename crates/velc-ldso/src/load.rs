@@ -72,7 +72,7 @@ unsafe fn stack_request(size: usize) {
 pub(crate) unsafe fn kernel_mapped(d: *mut Dso) {
     unsafe {
         let d = &mut *d;
-        let s = mapping::survey(d.headers(), STATE.page);
+        let s = mapping::survey(Dso::headers(d), STATE.page);
         if s.dynamic != 0 {
             d.dynv = d.at(s.dynamic);
         }
@@ -86,9 +86,11 @@ pub(crate) unsafe fn kernel_mapped(d: *mut Dso) {
     }
 }
 
-pub(crate) unsafe fn unmap(d: &Dso) {
-    if d.map != 0 && d.map_len != 0 {
-        unsafe { munmap(d.map, d.map_len) };
+pub(crate) unsafe fn unmap(d: *const Dso) {
+    unsafe {
+        if (*d).map != 0 && (*d).map_len != 0 {
+            munmap((*d).map, (*d).map_len);
+        }
     }
 }
 
@@ -207,23 +209,24 @@ unsafe fn along(
 }
 
 /// Expand `$ORIGIN` once. False means that the search must be abandoned.
-unsafe fn fix_rpath(d: &mut Dso, buf: &mut [u8; 2 * NAME_MAX + 2]) -> bool {
-    if !d.rpath.is_null() || d.rpath_orig.is_null() {
-        return true;
-    }
+/// The allocator may be the one of the program, so `d` is not borrowed.
+unsafe fn fix_rpath(d: *mut Dso, buf: &mut [u8; 2 * NAME_MAX + 2]) -> bool {
     unsafe {
-        let raw = text(d.rpath_orig);
+        if !(*d).rpath.is_null() || (*d).rpath_orig.is_null() {
+            return true;
+        }
+        let raw = text((*d).rpath_orig);
         let Some(tokens) = paths::tokens(raw) else {
             return true;
         };
         if tokens == 0 {
-            d.rpath = d.rpath_orig;
+            (*d).rpath = (*d).rpath_orig;
             return true;
         }
         if tokens > isize::MAX as usize / PATH_MAX {
             return true;
         }
-        let origin = if d.kernel_mapped {
+        let origin = if (*d).kernel_mapped {
             // The program's path is under the control of whoever ran it.
             if STATE.secure {
                 return true;
@@ -241,7 +244,7 @@ unsafe fn fix_rpath(d: &mut Dso, buf: &mut [u8; 2 * NAME_MAX + 2]) -> bool {
                 _ => return true,
             }
         } else {
-            text(d.name)
+            text((*d).name)
         };
         // A program started through the interpreter may have a bare name.
         let origin = match paths::last_slash(origin) {
@@ -260,7 +263,7 @@ unsafe fn fix_rpath(d: &mut Dso, buf: &mut [u8; 2 * NAME_MAX + 2]) -> bool {
             release(out);
             return false;
         }
-        d.rpath = out;
+        (*d).rpath = out;
         true
     }
 }
@@ -372,7 +375,7 @@ pub(crate) unsafe fn library(name: *const c_char, needed_by: *mut Dso) -> *mut D
             }
             let mut p = needed_by;
             while matches!(found, Search::Absent) && !p.is_null() {
-                if !fix_rpath(&mut *p, &mut buf) {
+                if !fix_rpath(p, &mut buf) {
                     found = Search::Inhibit;
                 }
                 if !(*p).rpath.is_null() {

@@ -141,14 +141,14 @@ pub(crate) unsafe fn constructors(queue: &Shelf<*mut Dso>) {
                 continue;
             }
             (*p).visitor = me;
-            let t = (*p).tags();
+            let t = Dso::tags(p);
             if t.has(dt::FINI) || t.has(dt::FINI_ARRAY) {
                 (*p).fini_next = STATE.fini_head;
                 STATE.fini_head = p;
             }
             calls_done();
             if t.has(dt::INIT_ARRAY) {
-                let array = (*p).at(t.get(dt::INIT_ARRAY));
+                let array = pointer((*p).base, t.get(dt::INIT_ARRAY));
                 let mut functions = Words::new(array, t.get(dt::INIT_ARRAYSZ));
                 while let Some(f) = functions.next() {
                     call(f);
@@ -191,9 +191,9 @@ unsafe extern "C" fn __velc_fini_optional() {
                 pthread_cond_wait(&raw mut DONE, &raw mut CALLS);
             }
             if (*p).constructed {
-                let t = (*p).tags();
+                let t = Dso::tags(p);
                 if t.has(dt::FINI_ARRAY) {
-                    let array = (*p).at(t.get(dt::FINI_ARRAY));
+                    let array = pointer((*p).base, t.get(dt::FINI_ARRAY));
                     let mut functions = Words::new(array, t.get(dt::FINI_ARRAYSZ));
                     while let Some(f) = functions.next_back() {
                         call(f);

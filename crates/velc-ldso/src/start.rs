@@ -188,7 +188,7 @@ unsafe fn program(app: &mut Dso, aux: &Tags<34>, argv: *mut *mut c_char) {
         app.phnum = aux.get(at::PHNUM);
         app.phentsize = aux.get(at::PHENT);
         let (mut interpreter, mut tls) = (0, 0);
-        for p in app.headers() {
+        for p in Dso::headers(app) {
             match p.kind {
                 PT_PHDR => app.base = aux.get(at::PHDR).wrapping_sub(p.vaddr),
                 PT_INTERP => interpreter = p.vaddr,
@@ -317,7 +317,7 @@ unsafe fn command(
         LIBC.name = own;
         app.name = path;
         if STATE.listing {
-            for p in app.headers() {
+            for p in Dso::headers(app) {
                 if p.kind == PT_INTERP {
                     LIBC.name = app.at(p.vaddr);
                 }
@@ -337,7 +337,7 @@ unsafe fn kernel_object(base: usize, no_deps: Shelf<*mut Dso>) {
         d.phdr = ptr::with_exposed_provenance(base.wrapping_add(e.phoff));
         d.phnum = e.phnum as usize;
         d.phentsize = e.phentsize as usize;
-        for p in d.headers() {
+        for p in Dso::headers(d) {
             match p.kind {
                 PT_DYNAMIC => {
                     d.dynv = ptr::with_exposed_provenance_mut(base.wrapping_add(p.offset))

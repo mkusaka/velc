@@ -34,16 +34,17 @@ fn address(f: unsafe extern "C" fn()) -> usize {
     f as *const () as usize
 }
 
+/// The symbol may be found in `dso` itself, so there is no reference to the
+/// whole object here.
 unsafe fn apply(dso: *mut Dso, entry: Entry) -> Result<(), Stop> {
     unsafe {
-        let d = &mut *dso;
         let kind = entry.info as u32;
         let index = entry.info >> 32;
         // The interpreter relocated itself before anything else ran.
         if kind == 0 || kind == RELATIVE && dso == libc() {
             return Ok(());
         }
-        let place = d.at::<usize>(entry.offset);
+        let place = pointer::<usize>((*dso).base, entry.offset);
         let mut addend = match entry.addend {
             Some(a) => a,
             None if matches!(kind, GLOB_DAT | JUMP_SLOT | COPY) => 0,
@@ -59,7 +60,7 @@ unsafe fn apply(dso: *mut Dso, entry: Entry) -> Result<(), Stop> {
             None,
         );
         if index != 0 {
-            let (at, sym, text) = symbol(&d.tables, index);
+            let (at, sym, text) = symbol(&(*dso).tables, index);
             name = text;
             size = Some(sym.size);
             if sym.bind() == STB_LOCAL {
@@ -76,11 +77,15 @@ unsafe fn apply(dso: *mut Dso, entry: Entry) -> Result<(), Stop> {
                 }
                 if !def.found() && (sym.shndx != 0 || sym.bind() != STB_WEAK) {
                     if matches!(kind, JUMP_SLOT | GLOB_DAT)
-                        && d.lazy.push([entry.offset, entry.info, addend])
+                        && (*dso).lazy.push([entry.offset, entry.info, addend])
                     {
                         return Ok(());
                     }
-                    stop!(c"Error relocating %s: %s: symbol not found", d.name, name);
+                    stop!(
+                        c"Error relocating %s: %s: symbol not found",
+                        (*dso).name,
+                        name
+                    );
                     return Ok(());
                 }
             }
@@ -98,7 +103,7 @@ unsafe fn apply(dso: *mut Dso, entry: Entry) -> Result<(), Stop> {
         let late = STATE.runtime && id > STATE.tls_startup;
         match kind {
             ABS64 | GLOB_DAT | JUMP_SLOT => place.write_unaligned(value.wrapping_add(addend)),
-            RELATIVE => place.write_unaligned(d.base.wrapping_add(addend)),
+            RELATIVE => place.write_unaligned((*dso).base.wrapping_add(addend)),
             COPY if let Some(size) = size => {
                 let from = ptr::with_exposed_provenance::<u8>(value);
                 ptr::copy_nonoverlapping(from, place.cast(), size);
@@ -108,7 +113,7 @@ unsafe fn apply(dso: *mut Dso, entry: Entry) -> Result<(), Stop> {
             TPREL if late => {
                 stop!(
                     c"Error relocating %s: %s: initial-exec TLS resolves to dynamic definition in %s",
-                    d.name,
+                    (*dso).name,
                     name,
                     (*def.dso).name
                 );
@@ -121,7 +126,7 @@ unsafe fn apply(dso: *mut Dso, entry: Entry) -> Result<(), Stop> {
                     if t.is_null() {
                         stop!(
                             c"Error relocating %s: cannot allocate TLSDESC for %s",
-                            d.name,
+                            (*dso).name,
                             name
                         );
                         return Ok(());
@@ -136,9 +141,9 @@ unsafe fn apply(dso: *mut Dso, entry: Entry) -> Result<(), Stop> {
                         slot,
                         id,
                         offset: addend,
-                        next: d.descriptors,
+                        next: (*dso).descriptors,
                     });
-                    d.descriptors = t;
+                    (*dso).descriptors = t;
                     place.write_unaligned(address(__velc_tlsdesc_dynamic));
                     place.add(1).write_unaligned(t.expose_provenance());
                 } else {
@@ -150,7 +155,7 @@ unsafe fn apply(dso: *mut Dso, entry: Entry) -> Result<(), Stop> {
             }
             _ => stop!(
                 c"Error relocating %s: unsupported relocation type %d",
-                d.name,
+                (*dso).name,
                 kind as c_int
             ),
         }
@@ -162,7 +167,7 @@ unsafe fn table(dso: *mut Dso, vaddr: usize, bytes: usize, addends: bool) -> Res
     unsafe {
         // SAFETY: the dynamic section says where the table is, and musl
         // relies on that as well.
-        let mut entries = Relocations::new((*dso).at(vaddr), bytes, addends);
+        let mut entries = Relocations::new(pointer((*dso).base, vaddr), bytes, addends);
         while let Some(entry) = entries.next() {
             apply(dso, entry)?;
         }
@@ -172,14 +177,15 @@ unsafe fn table(dso: *mut Dso, vaddr: usize, bytes: usize, addends: bool) -> Res
 
 pub(crate) unsafe fn one(dso: *mut Dso) -> Result<(), Stop> {
     unsafe {
-        let t = (*dso).tags();
+        let t = Dso::tags(dso);
         let plt = t.get(dt::PLTREL) == dt::RELA;
         table(dso, t.get(dt::JMPREL), t.get(dt::PLTRELSZ), plt)?;
         table(dso, t.get(dt::REL), t.get(dt::RELSZ), false)?;
         table(dso, t.get(dt::RELA), t.get(dt::RELASZ), true)?;
         if dso != libc() {
             // Packed relative relocations. The interpreter has none.
-            packed((*dso).base, (*dso).at(t.get(dt::RELR)), t.get(dt::RELRSZ));
+            let base = (*dso).base;
+            packed(base, pointer(base, t.get(dt::RELR)), t.get(dt::RELRSZ));
         }
     }
     Ok(())
@@ -212,7 +218,7 @@ pub(crate) unsafe fn all(first: *mut Dso) -> Result<(), Stop> {
 /// Let unresolved function and data imports wait for a later load.
 pub(crate) unsafe fn prepare_lazy(p: *mut Dso) -> Result<(), Stop> {
     unsafe {
-        let t = (*p).tags();
+        let t = Dso::tags(p);
         let flags = search((*p).dynv, dt::FLAGS_1).unwrap_or(0);
         if t.get(dt::BIND_NOW) != 0 || t.get(dt::FLAGS) & 8 != 0 || flags & 1 != 0 {
             return Ok(());
