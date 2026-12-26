@@ -5,10 +5,27 @@ source "$(dirname "$0")/../tools/env.sh"
 cd "$ROOT"
 core=${1:-target/velc}
 musl="$MUSL_PREFIX/bin/musl-gcc"
-scratch=$(mktemp -d)
+# One part, or each of them by itself: a failure does not hide the others.
+modules="alloc stdio intparse streams posix linux sync getopt dirfd ctype sort integer net timing paths sigmask env dirlife unlocked buffer seek lines fsmeta vector civil jump math round timezone fnmatch temp decomp msg readbuf scan mb sigwait float process fpos fenv wide locale execpath pattr thread_meta identity spawn rng procfd strftime accounts sqrt trig32 float32 trig exp fmod event popen regex regex_cross tmpfile wmem float_sticky wctype atan pow log scale termios netdb fsstat search avl random legacyip iconv"
+if (( $# < 3 )); then
+    failed=()
+    for part in map-reuse $modules rest; do
+        bash tests/static.sh "$core" "${2:-auto}" "$part" || failed+=("$part")
+    done
+    if (( ${#failed[@]} )); then echo "failed parts: ${failed[*]}" >&2; exit 1; fi
+    exit 0
+fi
+# Not in /tmp: in a container that is an overlay, which appends in spite of
+# RWF_NOAPPEND.
+mkdir -p target
+scratch=$(mktemp -d "$ROOT/target/static-XXXXXXXX")
 trap 'rm -rf -- "$scratch"' EXIT
-bash tests/allocator-map-reuse/check.sh "$core" "${2:-auto}"
-for module in alloc stdio intparse streams posix linux sync getopt dirfd ctype sort integer net timing paths sigmask env dirlife unlocked buffer seek lines fsmeta vector civil jump math round timezone fnmatch temp decomp msg readbuf scan mb sigwait float process fpos fenv wide locale execpath pattr thread_meta identity spawn rng procfd strftime accounts sqrt trig32 float32 trig exp fmod event popen regex regex_cross tmpfile wmem float_sticky wctype atan pow log scale termios netdb fsstat search avl random legacyip iconv; do
+case $3 in
+    map-reuse) bash tests/allocator-map-reuse/check.sh "$core" "$2"; exit ;;
+    rest) modules= ;;
+    *) [[ " $modules " == *" $3 "* ]]; modules=$3 ;;
+esac
+for module in $modules; do
     out="target/tests/${core##*/}-$module"
     # The all-record civil time case writes 149 MB per executable; keep
     # the compared payloads in this run's disposable scratch tree.
@@ -124,7 +141,7 @@ for module in alloc stdio intparse streams posix linux sync getopt dirfd ctype s
         if [[ $module == sync ]]; then expected=28; fi
         if [[ $module == net ]]; then expected=29; fi
         if [[ $module == sigmask ]]; then expected=47; fi
-        if [[ $module == dirlife ]]; then expected=30; extra+=("$scratch/dirfd-$impl"); fi
+        if [[ $module == dirlife ]]; then expected=30; mkdir "$scratch/dirfd-$impl"; extra+=("$scratch/dirfd-$impl"); fi
         rc=0
         launch=()
         environment=(BOOT_TEST=fixture)
@@ -434,6 +451,7 @@ PYSCAN
     if [[ $out != "$scratch/$module" ]]; then stdout_bytes=$(wc -c < "$out/velc.stdout"); fi
     printf 'PASS static %s: exact output vs musl (%s bytes stdout) and archive binding\n' "$module" "$stdout_bytes"
 done
+if [[ $3 != rest ]]; then exit 0; fi
 # Failures and short progress: the same object with musl and with velc.
 out="target/tests/$(basename "$core")-streams"
 "$musl" -std=c11 -Wall -Wextra -Werror -O2 -fno-pie -fno-builtin -fstack-protector-all \
