@@ -15,6 +15,7 @@ The proofs, by the names used below:
 | lock | the lock inside 13 units, the lock of a `FILE`, the gates of conditions and barriers | `crates/velc-lock/src`, `crates/velc-stdio/src/stream_lock.rs`, `verification/liveness/lock.rs` |
 | crowd | reader-writer locks and `pthread_once` | `crates/velc-lock/src/crowd.rs`, `crowd_steps.rs`, `crates/velc-thread_sync_extra/src`, `crates/velc-sync/src`, `verification/liveness/crowd.rs` |
 | mutex | normal, recursive and error-checking mutexes | `crates/velc-wait/src/normal.rs`, `mutex_state.rs`, `mutex_steps.rs`, `verification/liveness/mutex.rs` |
+| stream | the buffer of a `FILE` and the memory behind fmemopen, open_memstream and open_wmemstream | `crates/velc-stdio/src/buffer.rs`, `memstream.rs` |
 | orders | the search with loom for few threads | `verification/orders.py` |
 | calls | the comparison of system calls with Kani | `verification/bounded/calls.rs` |
 
@@ -111,5 +112,23 @@ a proof possible.
 | C5 | In the child of a fork no thread sleeps on a lock or has it, so `reset` makes it a new one. The kernel gives the child memory with lines of its own | lock (`reset` of `Lock` and of the lock of a `FILE`) | `tests/aarch64/gaps/forks.c` |
 | C6 | The cleanup handler of `pthread_once` runs only in the thread that was chosen, once, and only if the function did not return | crowd (`whole_of_caller`, `call`) | `tests/thread/once.c`, orders `once2`, `once3` |
 
-Tests named `threads/` are in `tests/aarch64/threads`. `run.py` there runs them
-with musl and with velc and compares the output.
+## The buffer of a stream
+
+`Buffer` takes nothing for granted about the order of the calls. What it cannot
+see is who else uses the memory.
+
+| | assumption | used by | test |
+|---|---|---|---|
+| B1 | Memory for a buffer, also that of `setvbuf`, is one live object that only the stream uses, with room for the eight bytes in front that `buffer_plan` keeps. It stays until `setvbuf` gives another one and the window in use has left it, or until the stream is closed. It may be given twice | stream (`lend` in `Buffer::new` and `Buffer::replace`) | `stdio/ops.c` (`setbuf`, `setbuffer` and `setvbuf` at any time, often with the same array) |
+| B2 | What a C caller wants to write is readable, has a value, and is not in the buffer; where it wants to read to is writable and nobody else uses it meanwhile | stream (`given`, `wanted`) | none; otherwise the behaviour is undefined |
+| B3 | All bytes of the array of `fmemopen` have a value. As with musl, a program that moves past the end and then writes makes the bytes between readable | stream (`valued`) | none |
+| B4 | `read` and `readv` change only the memory that they are given, and `writev` reads only that. What they say about the number of bytes is not believed before it is compared | stream (`kernel_read`, `kernel_readv`, `kernel_writev`) | `stdio/ops.c` (files, pipes, `/dev/full`, signals) |
+| B5 | The read function of `fopencookie` writes only to the memory that it is given. What it says is compared. It does not use the stream that it serves | stream (`Reader::call`, `File::buffer`) | `stdio/ops.c` (errors, nothing, and less than asked); no test claims too much, musl would leave its buffer |
+| B6 | `memcpy`, `memmove` and `memset` do what C says | stream (`copy`, `copy_within`, `zero`) | `tests/aarch64/memstr` |
+| B7 | `malloc` gives a new block or null. `realloc` keeps the contents, or gives null and keeps the block | stream (`allocate`, `resize`) | `stdio/ops.c`; the allocator has its own checks |
+| B8 | One operation at a time uses the buffer, because it has the lock of the stream or its caller promises it. No reference to the buffer outlives the operation | stream (`File::buffer`) | none. The lock is proved, but not that an operation has it |
+| B9 | No object is larger than `isize::MAX` | stream (`Buffer::peek`) | none; Rust and C both promise it |
+
+Tests named `stdio/` are in `tests/aarch64/stdio`, those named `threads/` are in
+`tests/aarch64/threads`. `run.py` there runs them with musl and with
+velc and compares the output.

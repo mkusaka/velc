@@ -153,6 +153,12 @@ vstd permissions for their blocks, so their unsafe operations are verified for
 any length, with `realloc` and `free` as the trusted boundary
 ([details](../crates/velc-regex/README.md#what-is-proved)).
 
+The buffer of a `FILE` owns the permissions for its bytes in the same way, and
+so do the memory of `fmemopen`, `open_memstream` and `open_wmemstream`. For every
+order of calls, no access leaves the buffer, no byte without a value is read,
+both windows are never in use together, and the bytes come out in the order in
+which they went in ([details](../crates/velc-stdio/README.md#what-is-proved)).
+
 ## Bounded checks
 
 `verification/bounded.py` runs [Kani](https://github.com/model-checking/kani)
