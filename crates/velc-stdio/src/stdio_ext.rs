@@ -5,12 +5,12 @@ use super::*;
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __freading(p: *const c_void) -> i32 {
     let f = unsafe { file(p) };
-    i32::from(f.has(F_NOWR) || !f.rend.get().is_null())
+    i32::from(f.has(F_NOWR) || f.reads())
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __fwriting(p: *const c_void) -> i32 {
     let f = unsafe { file(p) };
-    i32::from(f.has(F_NORD) || !f.wend.get().is_null())
+    i32::from(f.has(F_NORD) || f.writes())
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __freadable(p: *const c_void) -> i32 {
@@ -26,7 +26,7 @@ unsafe extern "C" fn __flbf(p: *const c_void) -> i32 {
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __fbufsize(p: *const c_void) -> usize {
-    unsafe { file(p) }.buf_size.get()
+    unsafe { file(p) }.capacity()
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __fpending(p: *const c_void) -> usize {
@@ -45,14 +45,12 @@ unsafe extern "C" fn __freadptr(p: *const c_void, size: *mut usize) -> *const u8
         return ptr::null();
     }
     unsafe { size.write(f.unread()) };
-    f.rpos.get()
+    f.front()
 }
 /// Skip bytes of the window. More than it has only empty it.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __freadptrinc(p: *const c_void, n: usize) {
-    let f = unsafe { file(p) };
-    let (n, _) = pull(f.rpos.get().addr(), f.rend.get().addr(), n);
-    f.rpos.set(f.rpos.get().wrapping_add(n));
+    unsafe { file(p) }.skip(n);
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __fseterr(p: *const c_void) {
@@ -89,9 +87,11 @@ unsafe extern "C" fn setbuffer(p: *const c_void, buf: *mut u8, size: usize) {
 unsafe extern "C" fn fgetln(stream: *const c_void, len: *mut usize) -> *mut u8 {
     let (f, _guard) = unsafe { locked(stream) };
     unsafe { __velc_raw_ungetc(get_byte(f), stream) };
-    let start = f.rpos.get();
-    if let (n, true) = delimiter_span(f.window(), b'\n') {
-        f.rpos.set(start.wrapping_add(n));
+    let start = f.front();
+    // SAFETY: the bytes are not used after this.
+    let line = delimiter_span(unsafe { f.buffer() }.peek(), b'\n');
+    if let (n, true) = line {
+        f.skip(n);
         unsafe { len.write(n) };
         return start;
     }

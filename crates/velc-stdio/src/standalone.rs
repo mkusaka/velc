@@ -1,5 +1,6 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+mod buffer;
 mod buffer_math;
 mod compat_cvt;
 #[cfg(target_arch = "aarch64")]

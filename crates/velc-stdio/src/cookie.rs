@@ -1,7 +1,7 @@
 //! Streams over functions of the program, which may use other streams but not
 //! the one they serve.
 use super::*;
-use vstd::prelude::*;
+use crate::buffer::Reader;
 const ENOTSUP: i32 = 95;
 #[repr(C)]
 #[derive(Copy, Clone)]
@@ -16,13 +16,6 @@ struct Cookie {
     data: *mut c_void,
     io: Functions,
 }
-verus! {
-/// A read function may not claim more than it was asked for: the excess would
-/// be taken from outside the buffer. Errors are not positive.
-fn received(r:isize,n:usize)->(got:Option<usize>)
-    ensures got.is_some()==(0<r && r as int<=n), got.is_some() ==> got.unwrap()==r
-{if r>0 && r as usize<=n{Some(r as usize)}else{None}}
-}
 static COOKIE: Backend = Backend {
     read: cookie_read,
     write: cookie_write,
@@ -34,29 +27,12 @@ fn state(f: &File) -> &Cookie {
 }
 fn cookie_read(f: &File, dst: *mut u8, n: usize) -> usize {
     let c = state(f);
-    let call = |p: *mut u8, n: usize| {
-        let r = c.io.read.map_or(-1, |read| unsafe { read(c.data, p, n) });
-        let got = received(r, n);
-        if got.is_none() {
-            f.raise(if r == 0 { F_EOF } else { F_ERR });
-            f.fill(0);
-        }
-        got
-    };
-    let (buf, cap) = (f.buf.get(), f.buf_size.get());
-    let front = read_front(n, cap);
-    if front != 0 {
-        match call(dst, front) {
-            Some(got) if got == front && front < n => {}
-            got => return got.unwrap_or(0),
-        }
-    }
-    let Some(got) = call(buf, cap) else {
-        return front;
-    };
-    f.fill(got);
-    unsafe { f.take(dst.add(front), 1) };
-    n
+    let read = Reader::new(c.io.read, c.data);
+    // SAFETY: `dst` has room for `n` bytes, and `n` is not zero. The function
+    // of the program may not use the stream that it serves.
+    let (state, got, _) = unsafe { f.buffer().receive_from(&read, dst, n, wanted(dst, n)) };
+    f.note(state);
+    got
 }
 fn cookie_write(f: &File, p: *const u8, n: usize) -> usize {
     let c = state(f);

@@ -1,22 +1,10 @@
 //! Cursor and transfer arithmetic of a stream buffer. Positions are addresses
-//! or offsets in one live buffer; the pointer accesses stay with the caller.
+//! or offsets in one live buffer; the pointer accesses are in `buffer`.
 use vstd::prelude::*;
 
 verus! {
 /// Bytes in front of a buffer that are reserved for ungetc.
-pub(super) const UNGET:usize=8;
-/// Take at most `want` bytes of the window `at..end`: count and new cursor.
-pub(super) fn pull(at:usize,end:usize,want:usize)->(r:(usize,usize))
- requires at<=end
- ensures r.0<=want,r.1==at+r.0,r.1<=end,r.0==want||r.1==end
-{let room=end-at; let used=if room<want{room}else{want}; (used,at+used)}
-
-/// Move the read cursor down by `n` pushed bytes without passing `floor`.
-pub(super) fn push_down(at:usize,floor:usize,n:usize)->(r:Option<usize>)
- ensures r.is_some()==(floor as int+n<=at),
-   r.is_some() ==> floor<=r.unwrap()<=at && r.unwrap() as int+n==at
-{if floor<=at && n<=at-floor{Some(at-n)}else{None}}
-
+pub const UNGET:usize=8;
 /// Bytes a read puts in the caller's memory itself. A buffered stream gets
 /// the last requested byte through its buffer, together with the read-ahead.
 pub(super) fn read_front(n:usize,cap:usize)->(r:usize)

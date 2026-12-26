@@ -205,7 +205,7 @@ units = {
     "signal": (27, {
         "": "supported_sig errno kernel_flags min_alt_stack userspace_flags stack_error mask_for_abort legacy_bit restart_edit mask_operation pause_word previous_hold",
     }),
-    "stdio": (323, {
+    "stdio": (390, {
         "fragments": "leading_group next_group zero_groups aligned_rest",
         "fmtmsg": "boundary word token merge parse route select severity_index failed status",
         "stdio::wide_scan": "width_digit set_contains disposition count_lane text_extent text_growth text_room text_low",
@@ -214,8 +214,9 @@ units = {
         "streams::err": "next_action signal_prefix signal_errno",
         "streams::wide_streams": "decoder_width encode_count chunk_room wide_line_last",
         "stdio::wide_print": "wide_byte wide_flag buffer_result rejected_pointer adjusted_count encoded_length takes_wchar extended_form",
-        "streams::cookie": "received",
-        "streams::memstream": "position available storage",
+        "streams::memstream": ("position available storage quotient product enlarge allocate resize "
+                               "Fixed::new Fixed::seek Fixed::read Fixed::load Fixed::write Fixed::end "
+                               "Growing::new Growing::seek Growing::reserve Growing::advance Growing::write Growing::put Growing::byte"),
         "streams::popen": "endpoints previous_close retry_wait reset_mask",
         "stream_lock": "attempt contend give_back take_depth remaining_depth owner_id mark_waiter wake_needed",
         "float_fmt": "round_up fp_slot round_hex hex_shift masked_flags signaling64 stack_alignment80 hex_discard80 rounded80 exponent80",
@@ -223,7 +224,13 @@ units = {
         "float80_decimal": "seed_split seed_limb shifted_limb binary_split halved_limb kept_limbs round_place residue decimal_carry limb_text decimal_shift64 decimal_shift decimal_cut has_seed_tail decimal_notation",
         "lines_math": "line_window spread equal_bytes first_equal delimiter_span whole_lines line_growth line_admits fresh_equal",
         "seek_math": "seek_origin relative tell_origin logical_position reopen_status",
-        "buffer_math": "pull push_down read_front read_split write_step buffer_plan byte_orientation choose_orientation",
+        "buffer": ("received wanted store at before Buffer::new Buffer::replace Buffer::unbuffered Buffer::capacity "
+                   "Buffer::reading Buffer::writing Buffer::unread Buffer::pending Buffer::room Buffer::hand_over "
+                   "Buffer::stop_reading Buffer::stop_writing Buffer::start_reading Buffer::start_writing Buffer::window "
+                   "Buffer::next Buffer::skip Buffer::take Buffer::push_one Buffer::push_back Buffer::put Buffer::append "
+                   "Buffer::receive Buffer::send Buffer::receive_from Buffer::load Buffer::clear Buffer::add_one "
+                   "Buffer::extend Buffer::is_a_slice"),
+        "buffer_math": "read_front read_split write_step buffer_plan byte_orientation choose_orientation",
         "print_owned": "reserve_count finish",
         "format_grammar": "scan_flags scan_literal scan_length conversion",
         "vararg_verified": "gp_slot narrow",
@@ -248,6 +255,8 @@ conjured = {
     ("wait", "normal"): 2, ("sync", "standalone"): 1, ("thread_sync_extra", "standalone"): 3,
     ("alloc", "resize_tx"): 4, ("env", "decisions"): 2,
     ("regex", "block"): 1,
+    ("stdio", "buffer"): 2,
+    ("stdio", "memstream"): 1,
 }
 trust = {
     # The C caller's promise and its memory, one address, what the kernel does and
@@ -282,6 +291,10 @@ trust = {
     ("net", "wire_names"): {"write"},  # single bounded raw caller-output store
     ("resolver", "name"): {"characters", "expand"},  # calls of C: mbstowcs, and dn_expand of the net unit
     ("glob", "standalone"): {"wordfree_release_slot"},  # one C slot load + native free; allocation/lifetime is caller-owned
+    # The promises of a C caller about its memory, C functions and the kernel.
+    ("stdio", "buffer"): {"lend", "given", "valued", "copy", "copy_within", "zero", "kernel_read", "kernel_readv",
+                          "kernel_writev", "Reader", "call"},
+    ("stdio", "memstream"): {"allocate", "resize"},
     ("stdio", "output_bounds"): {"observe", "read_char", "store_byte", "cached_line"},
     ("intparse", "scanner"): {"observe"},
     ("wintparse", "standalone"): {"associate", "read", "associate_projected", "store_end", "store_errno"},
@@ -316,7 +329,7 @@ def check_source(prefix):
         source = re.sub(r"//[^\n]*", "", path.read_text())
         if re.search(r"\b(?:assume|admit|assume_specification|axiom)\s*[(<\[]", source):
             raise SystemExit(f"unexpected proof assumption: {path}")
-        names = re.findall(r"#\[verifier::external_body\]\s*(?:#\[[^\]]+\]\s*)*(?:pub(?:\(super\))?\s+)?(?:unsafe\s+)?(?:fn|(?:tracked )?struct)\s+(\w+)", source)
+        names = re.findall(r"#\[verifier::external_body\]\s*(?:#\[[^\]]+\]\s*)*(?:pub(?:\(super\))?\s+)?(?:const\s+)?(?:unsafe\s+)?(?:fn|(?:tracked )?struct)\s+(\w+)", source)
         if (len(names) != source.count("verifier::external_body") or
                 set(names) != trust.get((owner, path.stem), set())):
             raise SystemExit(f"review trust boundary {path}: {names}")

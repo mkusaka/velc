@@ -41,13 +41,15 @@ RLIMITS = {
     # AArch64 needs a little more than the default.
     "crates/velc-loader/src/mapping.rs": {"install": 40},
 }
-# Loops that may run forever: the kernel can interrupt every sleep, and other
-# threads can always be faster. Their safety and their contracts are proved;
-# verification/liveness has models of when some of them end.
+# Loops that may run forever: the kernel can interrupt every sleep and take
+# nothing of what a stream sends, and other threads can always be faster. Their
+# safety and their contracts are proved; verification/liveness has models of
+# when some of them end.
 ENDLESS = {
     "crates/velc-lock/src/lib.rs": "queue",
     "crates/velc-sem/src/standalone.rs": "try_take post wait_for_token",
     "crates/velc-stdio/src/stream_lock.rs": "contend",
+    "crates/velc-stdio/src/buffer.rs": "send",
     "crates/velc-sync/src/standalone.rs": "enter leave",
     "crates/velc-temp/src/entropy.rs": "gather",
     "crates/velc-thread_sync_extra/src/standalone.rs": "begin_once enter spin_wait meet",
@@ -57,12 +59,13 @@ ENDLESS = {
 # Types whose content only trusted bodies know: ghost ones, and a C function.
 OPAQUE_TYPES = {"crates/velc-lock/src/word.rs": "pub tracked struct Permission",
                 "crates/velc-lock/src/futex.rs": "pub tracked struct Queue",
-                "crates/velc-thread_sync_extra/src/standalone.rs": "pub struct Init"}
+                "crates/velc-thread_sync_extra/src/standalone.rs": "pub struct Init",
+                "crates/velc-stdio/src/buffer.rs": "pub struct Reader"}
 # Loops whose proof sees the facts from before the loop. This takes nothing for
 # granted; the contract of an atomic update cannot be named in an invariant.
 OPEN_LOOPS = {"crates/velc-sem/src/standalone.rs": "wait_once", "crates/velc-lock/src/futex.rs": "park|wait_in_crowd",
               "crates/velc-wait/src/normal.rs": "park"}
-DECL = re.compile(r"(?:(?:pub(?:\([^)]+\))?|unsafe|extern\s*\"C\")\s+)*fn\s+(\w+)")
+DECL = re.compile(r"(?:(?:pub(?:\([^)]+\))?|const|unsafe|extern\s*\"C\")\s+)*fn\s+(\w+)")
 UNREVIEWED = re.compile(
     r"\b(?:admit|assume|assume_specification|axiom|assume_type_specification|assume_specification_for)\s*[(<\[]"
     r"|#\s*\[\s*verifier\s*\("

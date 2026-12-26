@@ -29,6 +29,34 @@ Deliberate differences from musl:
 - Writing to the standard input stream fails instead of calling a null
   function.
 
+## What is proved
+
+`buffer.rs` is the only code that uses the memory of a buffer. `Buffer` holds a
+vstd permission for each byte, and this invariant: the memory for the next
+window and the eight bytes in front of it are there; the read window
+lies in memory that the stream owns, and all its bytes have a value; so does the
+write window, whose pending bytes have a value; only one of the two is in use.
+Verus checks it after every change. The safe functions have no precondition, so
+it holds for every order of calls, also after `setvbuf` in the middle. Their
+contracts say what happens to the contents: a read gives the first unread bytes,
+a write adds to the pending ones, a flush offers the pending bytes and then the
+caller's to the kernel, without a gap or a repetition however little it takes,
+and a pushback takes all of its bytes or none.
+
+`memstream.rs` does the same for the memory behind a stream. The bytes that an
+`open_memstream` block gets are zero until something is stored there, and the
+old ones survive when it grows.
+
+Not proved is ordinary Rust above this: which function of the buffer an
+operation calls and with which pointer of the C caller (`given`, `wanted`), the
+storage of `getdelim`, the text that `fgets` copies through
+`cached_line`, that an operation has the lock, the lifetime of a `FILE`,
+and what `__freadptr` and `fgetln` give out: a pointer into the buffer, which the
+program may use until the next operation. That `send` ends is not proved either:
+the kernel may take nothing for ever.
+[The list of assumptions](../../docs/assumptions.md#the-buffer-of-a-stream) has
+the promises of the C caller, the kernel and the C functions.
+
 ## Formatted output
 
 C callers must supply valid and correctly typed C variadic arguments,
@@ -50,12 +78,8 @@ and bounded C-string length. The decimal and length loops share a single
 explicitly trusted physical byte-load contract; the C pointer/ghost-view
 relation is trusted under the relevant function precondition.
 The same module proves the mode string flags and the `size*count` check.
-`buffer_math.rs`, `lines_math.rs` and `seek_math.rs` prove the moves of the
-stream cursors: a read or pushback stays inside its window, a partial write
-leaves exactly the unwritten bytes, a line window stops after the delimiter
-and a logical position accounts for unread and pending bytes. The stream code
-that applies these results to raw memory, the lifetime of a `FILE`, system
-calls and locking are outside the machine-checked scope.
+`lines_math.rs` and `seek_math.rs` prove that a line window stops after the
+delimiter and that a logical position accounts for unread and pending bytes.
 Verus-emitted and ordinary Rust objects are required to match byte-for-byte.
 
 ```bash

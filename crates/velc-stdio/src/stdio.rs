@@ -48,6 +48,7 @@ impl Out<'_> {
         }
         self.piece(p, n)
     }
+    #[inline(always)]
     fn piece(&mut self, p: *const u8, n: usize) -> Res {
         let cap = match self.target {
             Target::Buffer(_, cap) | Target::Wide(_, cap) => cap,
@@ -627,8 +628,7 @@ unsafe extern "C" fn vsprintf(dst: *mut u8, fmt: *const u8, args: *const VaList)
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn vdprintf(fd: i32, fmt: *const u8, args: *const VaList) -> i32 {
-    let f = File::borrowed(fd);
-    print(&f, fmt, unsafe { args.read() })
+    File::borrowed(fd, |f| print(f, fmt, unsafe { args.read() }))
 }
 
 #[unsafe(no_mangle)]

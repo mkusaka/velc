@@ -71,7 +71,8 @@ pub(super) fn decode_byte(f: &File, b: u8, state: &mut u32) -> Decoded {
 }
 fn get(f: &File) -> u32 {
     f.orient(1);
-    let window = f.window();
+    // SAFETY: the window is not used when `skip` changes it.
+    let window = unsafe { f.buffer() }.peek();
     let n = window.len().min(4);
     if n != 0 {
         let (mut wc, mut state) = (0, 0);
@@ -79,7 +80,7 @@ fn get(f: &File) -> u32 {
             __velc_stream_mb_decode(&raw mut wc, window.as_ptr(), n, &raw mut state, f.utf())
         };
         if let Some(width) = decoder_width(code, n) {
-            f.rpos.set(f.rpos.get().wrapping_add(width));
+            f.skip(width);
             return wc as u32;
         }
         // An incomplete character counts as invalid here, although its rest
@@ -122,17 +123,18 @@ pub(crate) fn put(f: &File, wc: i32) -> u32 {
     f.raise(F_ERR);
     WEOF
 }
-/// Encode as much of a wide string as fits, like wcsrtombs: the source becomes
-/// null when its end is read, not when the text before it fills the room. None
-/// if a character has no encoding.
+/// Encode as much of a wide string as fits in `room` bytes, like wcsrtombs, and
+/// give it to `keep`: the source becomes null when its end is read, not when
+/// the text before it fills the room. None if a character has no encoding.
 pub(super) fn encode_piece(
     src: &mut *const i32,
-    room: &mut [u8],
+    room: usize,
     encoding: Encoding,
+    mut keep: impl FnMut(&[u8]),
 ) -> Option<usize> {
     let mut used = 0;
     loop {
-        if used == room.len() {
+        if used == room {
             return Some(used);
         }
         let wc = unsafe { src.read() };
@@ -141,12 +143,10 @@ pub(super) fn encode_piece(
             return Some(used);
         }
         let (text, n) = encoded(wc, encoding == Encoding::Utf8)?;
-        let Some(next) = chunk_room(used, n, room.len()) else {
+        let Some(next) = chunk_room(used, n, room) else {
             return Some(used);
         };
-        for (to, from) in room.iter_mut().skip(used).zip(text.iter().take(n)) {
-            *to = *from;
-        }
+        keep(text.get(..n)?);
         used = next;
         *src = src.wrapping_add(1);
     }
@@ -226,10 +226,10 @@ pub extern "C" fn putwchar(wc: i32) -> u32 {
 pub unsafe extern "C" fn ungetwc(wc: u32, p: *const c_void) -> u32 {
     let (f, _guard) = unsafe { locked(p) };
     f.orient(1);
-    if f.rpos.get().is_null() {
+    if !f.reads() {
         to_read(f);
     }
-    if f.rpos.get().is_null() || wc == WEOF {
+    if !f.reads() || wc == WEOF {
         return WEOF;
     }
     let text = encoded(wc as i32, f.utf());
@@ -280,7 +280,14 @@ pub unsafe extern "C" fn fputws(mut s: *const i32, p: *const c_void) -> i32 {
     let mut piece = [0; BUFSIZ];
     let mut n = 0;
     while !s.is_null() {
-        let Some(got) = encode_piece(&mut s, &mut piece, f.encoding.get()) else {
+        let mut used = 0;
+        let keep = |text: &[u8]| {
+            for (to, from) in piece.iter_mut().skip(used).zip(text) {
+                *to = *from;
+            }
+            used += text.len();
+        };
+        let Some(got) = encode_piece(&mut s, BUFSIZ, f.encoding.get(), keep) else {
             return -1;
         };
         n = got;

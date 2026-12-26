@@ -1,11 +1,9 @@
 //! Streams with the state machine of musl. The cursors into the buffer are
-//! null while a stream does not read (`rpos`, `rend`) or does not write
-//! (`wpos`, `wbase`, `wend`), and every kind of stream supplies its own
-//! transfer functions, which see and change the same cursors.
-use super::buffer_math::{
-    UNGET, buffer_plan, byte_orientation, choose_orientation, pull, push_down, read_front,
-    read_split, write_step,
-};
+//! null while a stream does not read or does not write, and every kind of
+//! stream supplies its own transfer functions, which see and change the same
+//! cursors. The buffer itself is in `buffer`, whose code is proved.
+use super::buffer::{Buffer, Received, given, wanted};
+use super::buffer_math::{UNGET, buffer_plan, byte_orientation, choose_orientation};
 use super::lines_math::{
     delimiter_span, fresh_equal, line_admits, line_growth, line_window, whole_lines,
 };
@@ -46,21 +44,10 @@ unsafe extern "C" {
     #[cfg_attr(not(test), link_name = "__velc_close_plain")]
     fn close(fd: i32) -> i32;
     fn lseek(fd: i32, offset: i64, whence: i32) -> i64;
-    #[cfg_attr(not(test), link_name = "__velc_read_plain")]
-    fn read(fd: i32, buf: *mut c_void, len: usize) -> isize;
-    #[cfg_attr(not(test), link_name = "__velc_readv_plain")]
-    fn readv(fd: i32, vec: *const Vector, n: i32) -> isize;
-    #[cfg_attr(not(test), link_name = "__velc_writev_plain")]
-    fn writev(fd: i32, vec: *const Vector, n: i32) -> isize;
     pub(super) fn malloc(n: usize) -> *mut c_void;
     fn realloc(p: *mut c_void, n: usize) -> *mut c_void;
     pub(super) fn free(p: *mut c_void);
     pub(super) fn __errno_location() -> *mut i32;
-}
-#[repr(C)]
-struct Vector {
-    data: *mut u8,
-    len: usize,
 }
 
 pub(super) fn errno(e: i32) {
@@ -119,15 +106,7 @@ pub(super) struct File {
     encoding: Cell<Encoding>,
     /// The byte that writes the buffer, or -1.
     line_byte: Cell<i32>,
-    rpos: Cell<*mut u8>,
-    rend: Cell<*mut u8>,
-    /// Lowest address `rpos` may take.
-    floor: Cell<*mut u8>,
-    wpos: Cell<*mut u8>,
-    wbase: Cell<*mut u8>,
-    wend: Cell<*mut u8>,
-    buf: Cell<*mut u8>,
-    buf_size: Cell<usize>,
+    buffer: UnsafeCell<Buffer>,
     backend: Cell<&'static Backend>,
     /// State of the backend.
     cookie: Cell<*mut c_void>,
@@ -163,31 +142,27 @@ static STDERR_BYTES: Bytes<UNGET> = Bytes(UnsafeCell::new([0; UNGET]));
 
 #[unsafe(export_name = "__velc_stdin_data")]
 static INPUT: File = {
-    let mut f = File::new(
-        0,
-        F_PERM | F_NOWR,
-        &DESCRIPTOR,
-        STDIN_BYTES.buffer(),
-        BUFSIZ,
-    );
+    // SAFETY: only this stream uses its array.
+    let buffer = unsafe { Buffer::new(STDIN_BYTES.buffer(), BUFSIZ) };
+    let mut f = File::new(0, F_PERM | F_NOWR, &DESCRIPTOR, buffer);
     // Visible in __flbf, and when freopen makes the stream writable.
     f.line_byte = Cell::new(0);
     f
 };
 #[unsafe(export_name = "__velc_stdout_data")]
 pub(super) static OUTPUT: File = {
-    let mut f = File::new(
-        1,
-        F_PERM | F_NORD,
-        &FIRST_WRITE,
-        STDOUT_BYTES.buffer(),
-        BUFSIZ,
-    );
+    // SAFETY: only this stream uses its array.
+    let buffer = unsafe { Buffer::new(STDOUT_BYTES.buffer(), BUFSIZ) };
+    let mut f = File::new(1, F_PERM | F_NORD, &FIRST_WRITE, buffer);
     f.line_byte = Cell::new(NEWLINE);
     f
 };
 #[unsafe(export_name = "__velc_stderr_data")]
-static ERROR: File = File::new(2, F_PERM | F_NORD, &DESCRIPTOR, STDERR_BYTES.buffer(), 0);
+static ERROR: File = {
+    // SAFETY: only this stream uses its array.
+    let buffer = unsafe { Buffer::new(STDERR_BYTES.buffer(), 0) };
+    File::new(2, F_PERM | F_NORD, &DESCRIPTOR, buffer)
+};
 #[unsafe(no_mangle)]
 static stdin: &File = &INPUT;
 #[unsafe(no_mangle)]
@@ -196,13 +171,7 @@ static stdout: &File = &OUTPUT;
 static stderr: &File = &ERROR;
 
 impl File {
-    const fn new(
-        fd: i32,
-        flags: u32,
-        backend: &'static Backend,
-        buf: *mut u8,
-        buf_size: usize,
-    ) -> Self {
+    const fn new(fd: i32, flags: u32, backend: &'static Backend, buffer: Buffer) -> Self {
         Self {
             lock: Lock::new(),
             flags: Cell::new(flags),
@@ -211,23 +180,32 @@ impl File {
             mode: Cell::new(0),
             encoding: Cell::new(Encoding::Undecided),
             line_byte: Cell::new(-1),
-            rpos: Cell::new(ptr::null_mut()),
-            rend: Cell::new(ptr::null_mut()),
-            floor: Cell::new(ptr::null_mut()),
-            wpos: Cell::new(ptr::null_mut()),
-            wbase: Cell::new(ptr::null_mut()),
-            wend: Cell::new(ptr::null_mut()),
-            buf: Cell::new(buf),
-            buf_size: Cell::new(buf_size),
+            buffer: UnsafeCell::new(buffer),
             backend: Cell::new(backend),
             cookie: Cell::new(ptr::null_mut()),
             next: Cell::new(ptr::null_mut()),
             line: Cell::new(ptr::null_mut()),
         }
     }
-    /// A stream over a descriptor that exists for one call and never reads.
-    pub(super) fn borrowed(fd: i32) -> Self {
-        Self::new(fd, 0, &DESCRIPTOR, ptr::dangling_mut(), 0)
+    /// Run with a stream over a descriptor that exists only for this call.
+    pub(super) fn borrowed<T>(fd: i32, run: impl FnOnce(&Self) -> T) -> T {
+        let mut reserve = [MaybeUninit::<u8>::uninit(); UNGET];
+        let end = reserve.as_mut_ptr().wrapping_add(UNGET).cast();
+        // SAFETY: the array lives as long as the stream.
+        let buffer = unsafe { Buffer::new(end, 0) };
+        run(&Self::new(fd, 0, &DESCRIPTOR, buffer))
+    }
+    /// The buffer of the stream.
+    ///
+    /// # Safety
+    /// The result, and what is borrowed from it, is not used any more when
+    /// anything else uses the buffer of this stream. That includes a function
+    /// of the program that runs meanwhile.
+    #[allow(clippy::mut_from_ref)]
+    #[inline(always)]
+    unsafe fn buffer(&self) -> &mut Buffer {
+        // SAFETY: the lock of the stream or the C caller serializes access.
+        unsafe { &mut *self.buffer.get() }
     }
     fn has(&self, flag: u32) -> bool {
         self.flags.get() & flag != 0
@@ -242,48 +220,102 @@ impl File {
         self.has(F_ERR)
     }
     pub(super) fn writes(&self) -> bool {
-        !self.wend.get().is_null()
+        // SAFETY: the reference is gone at the return.
+        unsafe { self.buffer() }.writing()
     }
+    #[inline(always)]
+    fn reads(&self) -> bool {
+        // SAFETY: the reference is gone at the return.
+        unsafe { self.buffer() }.reading()
+    }
+    #[inline(always)]
     fn unread(&self) -> usize {
-        self.rend.get().addr() - self.rpos.get().addr()
+        // SAFETY: the reference is gone at the return.
+        unsafe { self.buffer() }.unread()
     }
+    #[inline(always)]
     fn pending(&self) -> usize {
-        self.wpos.get().addr() - self.wbase.get().addr()
+        // SAFETY: the reference is gone at the return.
+        unsafe { self.buffer() }.pending()
     }
+    #[inline(always)]
     fn room(&self) -> usize {
-        self.wend.get().addr() - self.wpos.get().addr()
+        // SAFETY: the reference is gone at the return.
+        unsafe { self.buffer() }.room()
     }
+    #[inline(always)]
+    fn capacity(&self) -> usize {
+        // SAFETY: the reference is gone at the return.
+        unsafe { self.buffer() }.capacity()
+    }
+    #[inline(always)]
+    fn front(&self) -> *mut u8 {
+        // SAFETY: the reference is gone at the return.
+        unsafe { self.buffer() }.front()
+    }
+    #[inline(always)]
+    fn next_byte(&self) -> Option<u8> {
+        // SAFETY: the reference is gone at the return.
+        unsafe { self.buffer() }.next()
+    }
+    #[inline(always)]
+    fn put(&self, c: u8) -> bool {
+        // SAFETY: the reference is gone at the return.
+        unsafe { self.buffer() }.put(c)
+    }
+    #[inline(always)]
+    fn skip(&self, n: usize) {
+        // SAFETY: the reference is gone at the return.
+        unsafe { self.buffer() }.skip(n);
+    }
+    #[inline(always)]
+    fn start_reading(&self) {
+        // SAFETY: the reference is gone at the return.
+        unsafe { self.buffer() }.start_reading()
+    }
+    #[inline(always)]
+    fn start_writing(&self) {
+        // SAFETY: the reference is gone at the return.
+        unsafe { self.buffer() }.start_writing()
+    }
+    #[inline(always)]
     fn stop_reading(&self) {
-        self.rpos.set(ptr::null_mut());
-        self.rend.set(ptr::null_mut());
+        // SAFETY: the reference is gone at the return.
+        unsafe { self.buffer() }.stop_reading()
     }
+    #[inline(always)]
     fn stop_writing(&self) {
-        self.wpos.set(ptr::null_mut());
-        self.wbase.set(ptr::null_mut());
-        self.wend.set(ptr::null_mut());
+        // SAFETY: the reference is gone at the return.
+        unsafe { self.buffer() }.stop_writing()
     }
-    /// Make the first `n` bytes of the buffer the read window.
-    fn fill(&self, n: usize) {
-        self.rpos.set(self.buf.get());
-        self.rend.set(self.buf.get().wrapping_add(n));
+    #[inline(always)]
+    fn unbuffered(&self) {
+        // SAFETY: the reference is gone at the return.
+        unsafe { self.buffer() }.unbuffered()
     }
-    fn empty_buffer(&self) {
-        self.wpos.set(self.buf.get());
-        self.wbase.set(self.buf.get());
-        self.wend
-            .set(self.buf.get().wrapping_add(self.buf_size.get()));
+    /// Move at most `n` unread bytes to `dst`.
+    ///
+    /// # Safety
+    /// `dst` has room for `n` bytes, which are not in the buffer.
+    unsafe fn take(&self, dst: *mut u8, n: usize) -> usize {
+        // SAFETY: the caller's promise. The reference is gone at the return.
+        unsafe { self.buffer().take(dst, n, wanted(dst, n)) }.0
     }
-    fn window(&self) -> &[u8] {
-        // SAFETY: the read window lies in the live buffer and is initialized.
-        unsafe { bytes(self.rpos.get(), self.unread()) }
+    /// Add `n` bytes to the pending ones if there is room for all of them.
+    ///
+    /// # Safety
+    /// They are readable, have a value and are not in the buffer.
+    #[inline(always)]
+    unsafe fn append(&self, p: *const u8, n: usize) -> bool {
+        // SAFETY: the caller's promise. The reference is gone at the return.
+        unsafe { self.buffer().append(p, n, given(p, n)) }
     }
-    /// Move `n` bytes of the read window, which has that many, to `dst`,
-    /// which is not in the buffer.
-    unsafe fn take(&self, dst: *mut u8, n: usize) {
-        if n != 0 {
-            let from = self.rpos.get();
-            unsafe { ptr::copy_nonoverlapping(from, dst, n) };
-            self.rpos.set(from.wrapping_add(n));
+    /// Keep what a read says about the file.
+    fn note(&self, state: Received) {
+        match state {
+            Received::Some => {}
+            Received::End => self.raise(F_EOF),
+            Received::Failure => self.raise(F_ERR),
         }
     }
     fn write(&self, p: *const u8, n: usize) -> usize {
@@ -305,9 +337,9 @@ impl File {
     /// For backends that take one block at a time: send the pending output
     /// alone. False if it was not taken completely.
     fn send_pending(&self) -> bool {
-        let n = self.pending();
-        self.wpos.set(self.wbase.get());
-        n == 0 || self.write(self.wbase.get(), n) >= n
+        // SAFETY: the reference is gone after this.
+        let (p, n) = unsafe { self.buffer() }.hand_over();
+        n == 0 || self.write(p, n) >= n
     }
 }
 unsafe fn bytes<'a>(p: *const u8, n: usize) -> &'a [u8] {
@@ -348,14 +380,12 @@ fn to_read(f: &File) -> bool {
     if f.pending() != 0 {
         f.write_pending();
     }
-    f.stop_writing();
     if f.has(F_NORD) {
+        f.stop_writing();
         f.raise(F_ERR);
         return false;
     }
-    f.fill(f.buf_size.get());
-    f.rpos.set(f.rend.get());
-    f.floor.set(f.buf.get().wrapping_sub(UNGET));
+    f.start_reading();
     !f.has(F_EOF)
 }
 /// Start writing. False if the stream does not write.
@@ -365,8 +395,7 @@ fn to_write(f: &File) -> bool {
         f.raise(F_ERR);
         return false;
     }
-    f.stop_reading();
-    f.empty_buffer();
+    f.start_writing();
     true
 }
 /// Read past the end of the window, which must be empty.
@@ -381,12 +410,10 @@ fn underflow(f: &File) -> i32 {
 }
 #[inline(never)]
 fn overflow(f: &File, c: u8) -> i32 {
-    if f.wend.get().is_null() && !to_write(f) {
+    if !f.writes() && !to_write(f) {
         return -1;
     }
-    if f.room() != 0 && i32::from(c) != f.line_byte.get() {
-        unsafe { f.wpos.get().write(c) };
-        f.wpos.set(f.wpos.get().wrapping_add(1));
+    if i32::from(c) != f.line_byte.get() && f.put(c) {
         return i32::from(c);
     }
     if f.write(&raw const c, 1) == 1 {
@@ -397,51 +424,41 @@ fn overflow(f: &File, c: u8) -> i32 {
 }
 #[inline(always)]
 fn get_byte(f: &File) -> i32 {
-    let at = f.rpos.get();
-    if at == f.rend.get() {
-        return underflow(f);
+    match f.next_byte() {
+        Some(c) => i32::from(c),
+        None => underflow(f),
     }
-    f.rpos.set(at.wrapping_add(1));
-    i32::from(unsafe { at.read() })
 }
 #[inline(always)]
 fn put_byte(f: &File, c: u8) -> i32 {
-    let at = f.wpos.get();
-    if at == f.wend.get() || i32::from(c) == f.line_byte.get() {
+    // `put` tests the room again, which the compiler drops.
+    if f.room() == 0 || i32::from(c) == f.line_byte.get() || !f.put(c) {
         return overflow(f, c);
     }
-    unsafe { at.write(c) };
-    f.wpos.set(at.wrapping_add(1));
     i32::from(c)
 }
 /// Put bytes back in front of the read window: all of them or none.
 fn push_back(f: &File, text: &[u8]) -> bool {
-    let at = f.rpos.get();
-    if at.is_null() || push_down(at.addr(), f.floor.get().addr(), text.len()).is_none() {
-        return false;
+    // SAFETY: the reference is gone after this.
+    let pushed = unsafe { f.buffer() }.push_back(text);
+    if pushed {
+        f.clear(F_EOF);
     }
-    let at = at.wrapping_sub(text.len());
-    unsafe { ptr::copy(text.as_ptr(), at, text.len()) };
-    f.rpos.set(at);
-    f.clear(F_EOF);
-    true
+    pushed
 }
 /// Write `n` bytes. Returns how many of them were taken.
 #[inline(always)]
 pub(super) fn output(f: &File, p: *const u8, n: usize) -> usize {
-    let at = f.wpos.get();
     // Without a buffer, as before the first write, there is no room.
-    if n <= f.room() && n != 0 && f.line_byte.get() < 0 {
-        // SAFETY: the room was checked; C forbids data in the buffer.
-        unsafe { ptr::copy_nonoverlapping(p, at, n) };
-        f.wpos.set(at.wrapping_add(n));
+    // SAFETY: the bytes of the C caller, which are not in the buffer.
+    if n != 0 && f.line_byte.get() < 0 && unsafe { f.append(p, n) } {
         return n;
     }
     output_any(f, p, n)
 }
 #[inline(never)]
 fn output_any(f: &File, mut p: *const u8, mut n: usize) -> usize {
-    if f.wend.get().is_null() && !to_write(f) {
+    if !f.writes() && !to_write(f) {
         return 0;
     }
     if n > f.room() {
@@ -457,23 +474,20 @@ fn output_any(f: &File, mut p: *const u8, mut n: usize) -> usize {
             }
             p = p.wrapping_add(lines);
             n -= lines;
-            // setvbuf may have replaced the buffer by a smaller one.
-            if n > f.room() {
-                return lines + f.write(p, n);
-            }
         }
     }
-    if n != 0 {
-        // SAFETY: as in `output`.
-        unsafe { ptr::copy_nonoverlapping(p, f.wpos.get(), n) };
-        f.wpos.set(f.wpos.get().wrapping_add(n));
+    // SAFETY: as in `output`.
+    if unsafe { f.append(p, n) } {
+        lines + n
+    } else {
+        // setvbuf may have replaced the buffer by a smaller one.
+        lines + f.write(p, n)
     }
-    lines + n
 }
 fn flush(f: &File) -> c_int {
     if f.pending() != 0 {
         f.write_pending();
-        if f.wpos.get().is_null() {
+        if !f.writes() {
             return -1;
         }
     }
@@ -485,65 +499,21 @@ fn flush(f: &File) -> c_int {
 
 #[unsafe(export_name = "__velc_stream_read")]
 fn fd_read(f: &File, dst: *mut u8, n: usize) -> usize {
-    let (buf, cap) = (f.buf.get(), f.buf_size.get());
-    let front = read_front(n, cap);
-    let got = if front == 0 {
-        unsafe { read(f.fd.get(), buf.cast(), cap) }
-    } else {
-        let vec = [
-            Vector {
-                data: dst,
-                len: front,
-            },
-            Vector {
-                data: buf,
-                len: cap,
-            },
-        ];
-        unsafe { readv(f.fd.get(), vec.as_ptr(), 2) }
-    };
-    let split = usize::try_from(got)
-        .ok()
-        .and_then(|got| read_split(n, cap, got));
-    // The kernel never returns more than it was asked for.
-    let Some((direct, cached)) = split.filter(|_| got != 0) else {
-        f.raise(if got == 0 { F_EOF } else { F_ERR });
-        return 0;
-    };
-    if cached != 0 {
-        f.fill(cached);
-        unsafe { f.take(dst.add(n - 1), 1) };
-    }
-    direct
+    // SAFETY: `dst` has room for `n` bytes, and `n` is not zero. The reference
+    // is gone after this.
+    let (state, got, ..) = unsafe { f.buffer().receive(f.fd.get(), dst, n, wanted(dst, n)) };
+    f.note(state);
+    got
 }
 #[unsafe(export_name = "__velc_stream_write")]
 fn fd_write(f: &File, p: *const u8, n: usize) -> usize {
-    let buffered = f.pending();
-    let buffer_end = f.wpos.get();
-    let (mut both, mut first, mut second) = (buffered != 0, buffered, n);
-    loop {
-        let vec = [
-            Vector {
-                data: buffer_end.wrapping_sub(first),
-                len: first,
-            },
-            Vector {
-                data: p.cast_mut().wrapping_add(n - second),
-                len: second,
-            },
-        ];
-        let skip = usize::from(!both);
-        let sent = unsafe { writev(f.fd.get(), vec.as_ptr().add(skip), 2 - skip as i32) };
-        let Ok(sent) = usize::try_from(sent) else {
-            f.stop_writing();
+    // SAFETY: the bytes of the C caller. The reference is gone after this.
+    match unsafe { f.buffer().send(f.fd.get(), p, n, given(p, n)) }.0 {
+        Ok(()) => n,
+        Err(sent) => {
             f.raise(F_ERR);
-            return if both { 0 } else { n - second };
-        };
-        let Some(left) = write_step(both, first, second, sent) else {
-            f.empty_buffer();
-            return n;
-        };
-        (both, first, second) = left;
+            sent
+        }
     }
 }
 #[unsafe(export_name = "__velc_stream_probe")]
@@ -658,28 +628,27 @@ core::arch::global_asm!(".hidden __velc_stdio_fork_gate");
 /// call is one write as long as the text is short. Returns the result of `run`,
 /// or -1 if output failed.
 pub(super) fn formatted(f: &File, run: impl FnOnce() -> i32) -> i32 {
-    let mut own = MaybeUninit::<[u8; 80]>::uninit();
+    let mut own = MaybeUninit::<[u8; UNGET + 80]>::uninit();
     let earlier = f.flags.get() & F_ERR;
     f.clear(F_ERR);
-    let saved = (f.buf_size.get() == 0).then(|| f.buf.get());
-    if saved.is_some() {
-        f.buf.set(own.as_mut_ptr().cast());
-        f.buf_size.set(80);
-        f.stop_writing();
-    }
-    let mut r = if f.wend.get().is_null() && !to_write(f) {
-        -1
-    } else {
-        run()
-    };
-    if let Some(buf) = saved {
+    let saved = (f.capacity() == 0).then(|| {
+        let start = own.as_mut_ptr().cast::<u8>().wrapping_add(UNGET);
+        // SAFETY: `own` is there until the end, when the old buffer is back.
+        unsafe { core::mem::replace(f.buffer(), Buffer::new(start, 80)) }
+    });
+    let writes = f.writes() || to_write(f);
+    let mut r = if writes { run() } else { -1 };
+    if let Some(buffer) = saved {
         f.write_pending();
-        if f.wpos.get().is_null() {
+        if !f.writes() {
             r = -1;
         }
-        f.buf.set(buf);
-        f.buf_size.set(0);
+        // SAFETY: the reference is gone after this.
+        unsafe { *f.buffer() = buffer };
         f.stop_writing();
+        if writes {
+            f.stop_reading();
+        }
     }
     if f.failed() {
         r = -1;
@@ -693,7 +662,7 @@ unsafe extern "C" fn __velc_raw_ungetc(c: i32, stream: *const c_void) -> i32 {
         return -1;
     }
     let f = unsafe { file(stream) };
-    if f.rpos.get().is_null() {
+    if !f.reads() {
         to_read(f);
     }
     if push_back(f, &[c as u8]) {
@@ -713,10 +682,10 @@ core::arch::global_asm!(".hidden __velc_wscan_start, __velc_wscan_get, __velc_ws
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_wscan_start(p: *const c_void) -> i32 {
     let f = unsafe { file(p) };
-    if f.rpos.get().is_null() {
+    if !f.reads() {
         to_read(f);
     }
-    i32::from(!f.rpos.get().is_null())
+    i32::from(f.reads())
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_wscan_get(p: *const c_void) -> i32 {
@@ -725,11 +694,8 @@ unsafe extern "C" fn __velc_wscan_get(p: *const c_void) -> i32 {
 /// Return the byte that was read last. Unlike ungetc this keeps the status.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_wscan_unget(c: i32, p: *const c_void) {
-    let f = unsafe { file(p) };
-    let at = f.rpos.get().wrapping_sub(1);
-    // SAFETY: the byte came from here or, unbuffered, belongs to the reserve.
-    unsafe { at.write(c as u8) };
-    f.rpos.set(at);
+    // SAFETY: the reference is gone after this.
+    unsafe { file(p).buffer() }.push_back(&[c as u8]);
 }
 
 unsafe extern "C" fn __velc_raw_getdelim(
@@ -754,7 +720,8 @@ unsafe extern "C" fn __velc_raw_getdelim(
     }
     let mut i = 0;
     loop {
-        let (k, found) = delimiter_span(f.window(), delim as u8);
+        // SAFETY: the bytes are not used after this.
+        let (k, found) = delimiter_span(unsafe { f.buffer() }.peek(), delim as u8);
         let Some((min, wanted)) = line_growth(i, k, room, found) else {
             return refuse(ENOMEM);
         };
@@ -888,8 +855,7 @@ unsafe extern "C" fn __velc_raw_fread(
     let f = unsafe { file(stream) };
     f.mode.set(byte_orientation(f.mode.get()));
     let p = p.cast::<u8>();
-    let (mut used, _) = pull(f.rpos.get().addr(), f.rend.get().addr(), n);
-    unsafe { f.take(p, used) };
+    let mut used = unsafe { f.take(p, n) };
     while used < n {
         if !to_read(f) {
             break;
@@ -979,14 +945,15 @@ pub unsafe extern "C" fn setvbuf(
 ) -> c_int {
     let f = unsafe { file(stream) };
     f.line_byte.set(-1);
-    let Some((replace, size, line)) = buffer_plan(mode, !buf.is_null(), size, f.buf_size.get())
-    else {
+    let Some((replace, size, line)) = buffer_plan(mode, !buf.is_null(), size, f.capacity()) else {
         return -1;
     };
     if replace {
-        f.buf.set(buf.wrapping_add(UNGET));
+        // SAFETY: the C caller gives its array, with the reserve at the start.
+        unsafe { f.buffer().replace(buf.wrapping_add(UNGET), size) };
+    } else if size == 0 {
+        f.unbuffered();
     }
-    f.buf_size.set(size);
     if line {
         f.line_byte.set(NEWLINE);
     }
@@ -1128,10 +1095,11 @@ pub(super) unsafe fn read_cached_line(
     i: usize,
     cap: usize,
 ) -> (usize, bool) {
-    let n = line_window(f.rpos.get().addr(), f.rend.get().addr(), i, cap);
-    let (take, found) = delimiter_span(f.window().get(..n).unwrap_or_default(), b'\n');
-    unsafe { f.take(dst.add(i), take) };
-    (take, found)
+    // SAFETY: the window is not used when `take` changes it.
+    let window = unsafe { f.buffer() }.peek();
+    let n = line_window(0, window.len(), i, cap);
+    let (n, found) = delimiter_span(window.get(..n).unwrap_or_default(), b'\n');
+    (unsafe { f.take(dst.add(i), n) }, found)
 }
 pub(super) fn read_char_and_eof(f: &File) -> (i32, bool) {
     let c = get_byte(f);
@@ -1161,7 +1129,8 @@ fn create<T>(
         unsafe {
             let buf = (&raw mut (*p).bytes).cast::<u8>().add(UNGET);
             (&raw mut (*p).state).write(state);
-            (&raw mut (*p).file).write(File::new(fd, flags, backend, buf, BUFSIZ));
+            let buffer = Buffer::new(buf, BUFSIZ);
+            (&raw mut (*p).file).write(File::new(fd, flags, backend, buffer));
             (*p).file.cookie.set((&raw mut (*p).state).cast());
         }
     }
@@ -1252,7 +1221,7 @@ unsafe extern "C" fn __fseeko_unlocked(stream: *const c_void, off: i64, whence: 
     };
     if f.pending() != 0 {
         f.write_pending();
-        if f.wpos.get().is_null() {
+        if !f.writes() {
             return -1;
         }
     }
