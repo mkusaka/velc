@@ -1,8 +1,8 @@
 //! `lio_listio`: submit a list, then wait here or in a helper thread.
 use super::{
-    Aiocb, Attr, EAGAIN, EINPROGRESS, EINVAL, NOTIFY_THREAD, READ, SigEvent, WRITE, aio_error,
-    aio_read, aio_suspend, aio_write, attributes, free, gate, malloc, pthread_create, queue_signal,
-    set_errno,
+    Aiocb, Attr, EAGAIN, EINPROGRESS, EINVAL, NOTIFY_SIGNAL, NOTIFY_THREAD, READ, SigEvent, WRITE,
+    aio_error, aio_read, aio_suspend, aio_write, attributes, free, gate, malloc, pthread_create,
+    queue_signal, set_errno,
 };
 use core::{ffi::c_void, ptr};
 
@@ -74,7 +74,7 @@ unsafe extern "C" fn waiter(arg: *mut c_void) -> *mut c_void {
                 if let Some(f) = event.function {
                     f(event.value);
                 }
-            } else {
+            } else if event.notify == NOTIFY_SIGNAL {
                 queue_signal(&event);
             }
         }
