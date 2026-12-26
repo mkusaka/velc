@@ -20,7 +20,6 @@ const ENOMEM: i32 = 12;
 #[repr(C)]
 struct Owned {
     next: *mut Owned,
-    len: usize,
 }
 static mut OWNED: *mut Owned = ptr::null_mut();
 static mut VECTOR: *mut *mut u8 = ptr::null_mut();
@@ -46,26 +45,36 @@ unsafe fn key(s: *const u8) -> Option<decisions::Name> {
 unsafe fn first(e: *mut *mut u8, s: *const u8, n: usize) -> Option<usize> {
     unsafe { decisions::first(e, s, n, Ghost::assume_new(), Ghost::assume_new()) }
 }
-unsafe fn collect() {
-    let active = unsafe { snapshot() };
-    let n = unsafe { vector_len(active) };
+/// Take the string that setenv allocated at `data` out of the list. A program may
+/// keep any other string of ours, also when environ does not have it now.
+unsafe fn unlink(data: *mut u8) -> *mut Owned {
     let mut link = &raw mut OWNED;
     loop {
         let record = unsafe { link.read() };
         if record.is_null() {
-            break;
+            return record;
         }
-        let data = unsafe { record.add(1).cast::<u8>() };
-        let len = unsafe { (*record).len };
-        let live = unsafe { decisions::live(active, n, data as usize, len, Ghost::assume_new()) };
-        if !live {
-            unsafe {
-                link.write((*record).next);
-                free(record.cast())
-            };
-        } else {
-            link = unsafe { &raw mut (*record).next };
+        if unsafe { record.add(1) }.cast::<u8>() == data {
+            unsafe { link.write((*record).next) };
+            return record;
         }
+        link = unsafe { &raw mut (*record).next };
+    }
+}
+
+/// Move a string of ours to `gone`. Its bytes may still be the key of the caller.
+unsafe fn retire(gone: &mut *mut Owned, data: *mut u8) {
+    let record = unsafe { unlink(data) };
+    if !record.is_null() {
+        unsafe { (*record).next = *gone };
+        *gone = record;
+    }
+}
+unsafe fn release(mut gone: *mut Owned) {
+    while !gone.is_null() {
+        let next = unsafe { (*gone).next };
+        unsafe { free(gone.cast()) };
+        gone = next;
     }
 }
 
@@ -90,7 +99,6 @@ impl Transaction {
         unsafe {
             r.write(Owned {
                 next: ptr::null_mut(),
-                len: size - size_of::<Owned>(),
             });
             ptr::copy_nonoverlapping(name, data, n);
             data.add(n).write(b'=');
@@ -118,9 +126,11 @@ impl Transaction {
 unsafe fn install(e: *mut *mut u8, idx: Option<usize>, txn: Transaction) -> i32 {
     if let Some(i) = idx {
         unsafe {
+            let old = e.add(i).read();
+            let gone = if old == txn.data { ptr::null_mut() } else { unlink(old) };
             decisions::replace_entry(e, i, txn.data, Ghost::assume_new());
             txn.publish();
-            collect();
+            free(gone.cast());
         }
         return 0;
     }
@@ -152,7 +162,6 @@ unsafe fn install(e: *mut *mut u8, idx: Option<usize>, txn: Transaction) -> i32 
         if !grows_same && !original.is_null() {
             free(original.cast());
         }
-        collect();
     }
     0
 }
@@ -199,9 +208,16 @@ pub unsafe extern "C" fn putenv(s: *mut u8) -> i32 {
 
 unsafe fn remove(name: *const u8, n: usize) -> i32 {
     let e = unsafe { snapshot() };
+    let mut gone: *mut Owned = ptr::null_mut();
+    let mut at = e;
     unsafe {
+        while let Some(i) = first(at, name, n) {
+            at = at.add(i);
+            retire(&mut gone, at.read());
+            at = at.add(1);
+        }
         decisions::compact(e, name, n, Ghost::assume_new(), Ghost::assume_new());
-        collect();
+        release(gone);
     }
     0
 }
@@ -224,10 +240,15 @@ pub unsafe extern "C" fn clearenv() -> i32 {
     // Keep an old allocated pointer vector until the next growth. It is no
     // longer the active vector; this is compatible with caller replacement.
     unsafe {
+        let e = snapshot();
         __environ = ptr::null_mut();
-        collect();
+        let mut gone: *mut Owned = ptr::null_mut();
+        for i in 0..vector_len(e) {
+            retire(&mut gone, e.add(i).read());
+        }
+        release(gone);
     }
     0
 }
 
-const _: () = assert!(size_of::<Owned>() == 16 && align_of::<Owned>() == 8);
+const _: () = assert!(size_of::<Owned>() == 8 && align_of::<Owned>() == 8);

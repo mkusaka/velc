@@ -69,9 +69,6 @@ pub unsafe fn matches(p:*const u8,k:*const u8,n:usize,Ghost(s):Ghost<Seq<u8>>,Gh
         i+=1;
     }
 }
-pub fn inside(start:usize,len:usize,p:usize)->(r:bool)
-    ensures r==(start<=p && (p as int)-(start as int)<len)
-{p>=start && p-start<len}
 pub fn keep(hit:Option<usize>,overwrite:i32)->(r:bool)
     ensures r==(hit.is_some() && overwrite==0)
 {hit.is_some() && overwrite==0}
@@ -249,33 +246,6 @@ pub unsafe fn compact(e:*mut *mut u8,key:*const u8,n:usize,
         w=next;
     }
 }
-pub open spec fn no_live(v:Records,start:usize,len:usize,n:int)->bool {
-    forall |j:int| 0<=j<n ==> {
-       let address=(#[trigger] v[j]).0 as usize;
-       !(start<=address && (address as int)-(start as int)<len)
-    }
-}
-pub unsafe fn live(e:*mut *mut u8,n:usize,start:usize,len:usize,
-    Ghost(v):Ghost<Records>)->(r:bool)
-    requires valid_vector(v),n==v.len(),e as usize==0 ==> v.len()==0
-    ensures r == !no_live(v,start,len,n as int)
-{
-    let mut i=0usize;
-    while i<n
-      invariant valid_vector(v),n==v.len(),i<=n,no_live(v,start,len,i as int)
-      decreases n-i
-    {
-        let p=unsafe{record(e,i,Ghost(v))};
-        if inside(start,len,p as usize) {
-            proof{assert(!no_live(v,start,len,n as int));}
-            return true;
-        }
-        proof{assert(no_live(v,start,len,i+1));}
-        i+=1;
-    }
-    false
-}
-
 pub unsafe fn replace_entry(e:*mut *mut u8,i:usize,p:*mut u8,
     Ghost(v):Ghost<Records>)->(r:usize)
     requires valid_vector(v),i<v.len(),e as usize!=0,p as usize!=0

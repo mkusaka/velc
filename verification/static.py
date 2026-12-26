@@ -192,7 +192,7 @@ units = {
                                 "legacy_write_error dispatch2 normalize_select copy_timespec kernel_mask")}),
     "pie": (24, {"": ("Window::from Window::covers headers map_at image ordinary table destination shift apply_packed "
                       "relocate_value apply relro bootstrap")}),
-    "env": (22, {"decisions": "name length matches inside keep retain allocation append_size vector_len first compact live replace_entry prepare_append"}),
+    "env": (19, {"decisions": "name length matches keep retain allocation append_size vector_len first compact replace_entry prepare_append"}),
     "sigmask": (24, {"": "__libc_current_sigrtmin __libc_current_sigrtmax empty_word app_signals status_signal mutable_signal signal_index insert remove contains public_word valid_how unite intersect is_empty status_code errno_code queue_head queue_word queue_args group_target"}),
     "dup": (13, {"": "write_duplicate duplicate strdup strndup wide_request", "scans": "width"}),
     "net": (182, {
