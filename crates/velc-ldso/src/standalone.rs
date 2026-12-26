@@ -2,6 +2,8 @@
 //! The dynamic linker of the native runtime: program interpreter, `ldd`,
 //! dlopen and object queries. It is linked into `libc.so` only.
 mod api;
+#[cfg(target_arch = "x86_64")]
+mod audit;
 mod load;
 mod lookup;
 #[cfg(target_arch = "aarch64")]

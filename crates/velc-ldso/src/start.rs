@@ -218,6 +218,15 @@ unsafe fn program(app: &mut Dso, aux: &Tags<34>, argv: *mut *mut c_char) {
             argv.read()
         };
         load::kernel_mapped(app);
+        let path = if interpreter == 0 {
+            0
+        } else {
+            app.base.wrapping_add(interpreter)
+        };
+        if !machine::program(app, path) {
+            dprintf(2, c"%s: Not a valid dynamic program\n".as_ptr(), app.name);
+            _exit(127);
+        }
     }
 }
 

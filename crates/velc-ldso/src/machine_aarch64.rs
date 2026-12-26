@@ -1,5 +1,7 @@
 //! What the ABI of AArch64 decides: names, types of relocations, and where
 //! thread-local data is.
+use super::mapping::{Mapped, Survey};
+use super::object::Dso;
 use vstd::prelude::*;
 
 /// Scripts recognize this C library family by the text below.
@@ -53,6 +55,44 @@ pub open spec fn first_slot() -> usize {
 /// Bytes above TP that belong to the ABI. Thread-local data follows.
 pub const TLS_START: usize = 16;
 
+// A file is believed, as musl does.
+
+pub const LARGEST: usize = usize::MAX;
+
+#[inline(always)]
+pub fn mappable(_fd: i32, _bytes: &[u8], _from: usize, _count: usize, _step: usize, _page: usize) -> bool {
+    true
+}
+
+#[inline(always)]
+pub fn reach(_bytes: &[u8], _from: usize, _count: usize, _step: usize, _at: usize, _low: usize, len: usize) -> (r: Option<usize>)
+    ensures r == Some(len),
+{
+    Some(len)
+}
+
+/// # Safety
+/// None; the other machines have a condition.
+#[inline(always)]
+pub unsafe fn admits(_bytes: &[u8], _from: usize, _count: usize, _step: usize, _m: &Mapped, _s: &Survey) -> bool {
+    true
+}
+
 }
 
 pub(crate) use super::plan::tls_place;
+
+/// The other machines look at a program, at the source of a copy and at the functions
+/// that an object gives to be called.
+#[inline(always)]
+pub(crate) unsafe fn program(_d: &Dso, _interpreter: usize) -> bool {
+    true
+}
+#[inline(always)]
+pub(crate) unsafe fn copyable(_d: *mut Dso, _at: usize, _n: usize) -> bool {
+    true
+}
+#[inline(always)]
+pub(crate) unsafe fn callable(_d: *mut Dso) -> bool {
+    true
+}

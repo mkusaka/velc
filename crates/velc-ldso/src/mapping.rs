@@ -4,6 +4,7 @@
 //! are read inside the buffer, and that no replaced page, no byte that is
 //! cleared and no word of the dynamic section lies outside the address range
 //! that the kernel gave for this file.
+use super::machine;
 use super::plan::{ceil, floor};
 #[cfg(verus_keep_ghost)]
 use super::records::headers_fit;
@@ -18,6 +19,8 @@ unsafe extern "C" {
     fn pread(fd: c_int, buf: *mut c_void, len: usize, offset: i64) -> isize;
     fn mmap(at: usize, len: usize, prot: c_int, flags: c_int, fd: c_int, offset: i64) -> usize;
     fn munmap(at: usize, len: usize) -> c_int;
+    #[allow(clashing_extern_declarations)] // The words of the record.
+    fn fstat(fd: c_int, out: *mut [u64; 18]) -> c_int;
     fn mprotect(at: usize, len: usize, prot: c_int) -> c_int;
 }
 
@@ -35,6 +38,7 @@ pub const PT_GNU_RELRO: u32 = 0x6474_e552;
 const TEXTREL: usize = 22;
 const EINTR: i32 = 4;
 const ENOEXEC: i32 = 8;
+const ENOMEM: i32 = 12;
 const EBUSY: i32 = 16;
 const ENOSYS: i32 = 38;
 
@@ -340,12 +344,18 @@ unsafe fn place(fd: i32, start: &Start, bytes: &[u8], from: usize, page: usize, 
     // past the end of the file is replaced or never touched.
     let offset = floor(s.offset, page);
     let len = high.wrapping_sub(low).wrapping_add(offset);
+    // No kernel has so much address space for a process.
+    if len > machine::LARGEST { return Err(ENOMEM); }
+    if !machine::mappable(fd, bytes, from, count, step, page) { return Err(ENOEXEC); }
     let (at, space) = unsafe { reserve(low, len, protection(s.flags), fd, offset, Ghost(page as int)) };
     if at == usize::MAX { return Err(last_error()); }
     let done = if start.header.kind != 3 && low != 0 && at != low {
         Err(EBUSY)
     } else {
-        fill(fd, start, bytes, from, page, s, low, at, len, Tracked(space.borrow()))
+        match fill(fd, start, bytes, from, page, s, low, at, len, Tracked(space.borrow())) {
+            Ok(m) => if unsafe { machine::admits(bytes, from, count, step, &m, s) } { Ok(m) } else { Err(ENOEXEC) },
+            Err(code) => Err(code),
+        }
     };
     if done.is_err() { unmap(at, len, space); }
     done
@@ -396,7 +406,8 @@ fn fill(fd: i32, start: &Start, bytes: &[u8], from: usize, page: usize, s: &Surv
         }
     }
     let there = s.dynamic.wrapping_sub(low);
-    let Some(textrel) = dynamic(at, len, there, Tracked(space)) else { return Err(ENOEXEC); };
+    let Some(room) = machine::reach(bytes, from, count, step, s.dynamic, low, len) else { return Err(ENOEXEC); };
+    let Some(textrel) = dynamic(at, room, there, Tracked(space)) else { return Err(ENOEXEC); };
     if textrel && !unsafe { open_up(at, len, Tracked(space)) } {
         let code = last_error();
         if code != ENOSYS { return Err(code); }
@@ -431,14 +442,14 @@ fn table(at: usize, len: usize, there: usize, count: usize, step: usize) -> (r: 
 /// Whether the dynamic section has a TEXTREL entry. None if the section does
 /// not end inside the file's range.
 fn dynamic(at: usize, len: usize, there: usize, Tracked(space): Tracked<&Space>) -> (r: Option<bool>)
-    requires at + len <= usize::MAX, space.at() == at, space.len() == len,
+    requires at + len <= usize::MAX, space.at() == at, len <= space.len(),
     ensures r is Some ==> there + 8 <= len,
 {
     let mut i = there;
     let mut found = false;
     while inside(i, 8, len)
         invariant
-            at + len <= usize::MAX, space.at() == at, space.len() == len, there <= i,
+            at + len <= usize::MAX, space.at() == at, len <= space.len(), there <= i,
         decreases len - i,
     {
         let key = unsafe { word(at + i, Tracked(space)) };
@@ -498,6 +509,15 @@ fn read_at(fd: i32, buf: &mut [u8], from: usize, n: usize, place: usize) -> (r: 
 {
     // SAFETY: the bytes are borrowed, and the precondition.
     unsafe { pread(fd, buf.as_mut_ptr().add(from).cast(), n, place as i64) }
+}
+
+/// The size of a file.
+#[allow(dead_code)] // Used where files are checked.
+#[verifier::external_body]
+pub fn file_size(fd: i32) -> Option<usize> {
+    let mut stat = [0u64; 18];
+    // SAFETY: the kernel's record has 144 or 128 bytes, and the size is the seventh word.
+    if unsafe { fstat(fd, &raw mut stat) } != 0 { None } else { Some(stat[6] as usize) }
 }
 
 /// Integers, which any bytes are.

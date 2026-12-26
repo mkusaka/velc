@@ -53,6 +53,10 @@ pub open spec fn first_slot() -> usize {
 /// Thread-local data ends at TP.
 pub const TLS_START: usize = 0;
 
+/// Bytes of the address space of a process.
+pub const LARGEST: usize = 0x8000_0000_0000;
+
 }
 
+pub(crate) use super::audit::{admits, callable, copyable, mappable, program, reach};
 pub(crate) use super::plan::tls_below as tls_place;

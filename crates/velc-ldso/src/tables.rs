@@ -96,7 +96,9 @@ pub tracked struct Image {
     pub ghost bytes: int,
     pub ghost cells: int,
     pub ghost gcells: int,
-    /// Falls along each chain of the System V table.
+    /// The symbols on the chains of the System V table, and what falls along
+    /// each chain.
+    pub ghost linked: spec_fn(int) -> bool,
     pub ghost rank: spec_fn(int) -> nat,
     /// The last symbol of the GNU chain that starts at a symbol.
     pub ghost end: spec_fn(int) -> int,
@@ -125,17 +127,17 @@ impl Image {
         &&& t.versym@.addr != 0 ==> self.versym.holds(t.versym, self.count)
     }
 
-    /// Every number in the System V table is one of a symbol, and no chain
-    /// comes back to one of its symbols.
+    /// Every number on a chain of the System V table is one of a symbol, and no
+    /// chain comes back to one of its symbols.
     pub open spec fn sysv(self, t: Tables) -> bool {
         let n = self.hash.at(0);
         &&& self.hash.holds(t.hash, self.cells)
         &&& 2 + buckets(n) <= self.cells && 2 + n + self.hash.at(1) <= self.cells
         &&& self.hash.at(1) <= self.count
-        &&& forall|b: int| 2 <= b < 2 + buckets(n) ==> #[trigger] self.hash.at(b) == 0 || self.hash.at(b) < self.hash.at(1)
-        &&& forall|i: int| #![trigger self.hash.at(2 + n + i)] 0 < i < self.hash.at(1) ==> {
-            let next = self.hash.at(2 + n + i);
-            next == 0 || next < self.hash.at(1) && (self.rank)(next as int) < (self.rank)(i)
+        &&& forall|b: int| 2 <= b < 2 + buckets(n) ==> #[trigger] self.hash.at(b) == 0 || (self.linked)(self.hash.at(b) as int)
+        &&& forall|i: int| #[trigger] (self.linked)(i) ==> 0 < i < self.hash.at(1) && {
+            let next = self.hash.at(2 + n + i) as int;
+            next == 0 || (self.linked)(next) && (self.rank)(next) < (self.rank)(i)
         }
     }
 
@@ -205,11 +207,10 @@ fn by_sysv(t: &Tables, h: u32, name: *const u8, Ghost(n): Ghost<int>, Tracked(te
     while i != 0
         invariant
             image.describes(*t), text.text(name, n), t.hash@.addr != 0, count == image.hash.at(0),
-            i == 0 || i < image.hash.at(1),
+            i == 0 || (image.linked)(i as int),
         decreases if i == 0 { 0 } else { (image.rank)(i as int) + 1 },
     {
         if eligible(t, i, name, Ghost(n), Tracked(text), Tracked(image)) { return i; }
-        proof { let next = image.hash.at(2 + image.hash.at(0) + i as int); }
         i = get(t.hash, 2 + count as usize + i, Ghost(image.cells), Tracked(&image.hash)) as usize;
     }
     0

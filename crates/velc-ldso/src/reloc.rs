@@ -1,5 +1,6 @@
 //! Relocation of objects against the global scope.
 use super::lookup::{Definition, Query, legacy64};
+use super::machine;
 use super::object::*;
 use super::records::{Entry, Relocations};
 use super::relr::packed;
@@ -97,6 +98,18 @@ unsafe fn apply(dso: *mut Dso, entry: Entry) -> Result<(), Stop> {
             late: STATE.runtime && module > STATE.tls_startup,
             size,
         };
+        if kind == COPY
+            && let Some(n) = size
+            && def.found()
+            && !machine::copyable(def.dso, address, n)
+        {
+            stop!(
+                c"Error relocating %s: %s: the definition is too short for a copy",
+                (*dso).name,
+                name
+            );
+            return Ok(());
+        }
         // SAFETY: as above; a copy has the size of its definition.
         match relocation.apply(resolver(__velc_tlsdesc_static)) {
             Left::Nothing => {}
@@ -173,6 +186,12 @@ pub(crate) unsafe fn all(first: *mut Dso) -> Result<(), Stop> {
                 continue;
             }
             one(p)?;
+            if p != libc() && !machine::callable(p) {
+                stop!(
+                    c"Error relocating %s: a constructor or destructor is not code",
+                    (*p).name
+                );
+            }
             let (lo, hi) = (*p).relro;
             if lo != hi
                 && mprotect((*p).base.wrapping_add(lo), hi.wrapping_sub(lo), 1) != 0
