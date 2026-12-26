@@ -49,6 +49,7 @@ HARNESSES = {
             "floor ceil trunc round modf rint nearbyint frexp to_long round_to_long next next_double next_float exponent "
             "exponent_as_number parts kind_and_sign largest_and_smallest",
     "regex": "buffer::grow_from_nothing buffer::grow_a_block buffer::shrink buffer::filled",
+    "rng": "seeds numbers48 numbers",
     "rt": "all closing second_descriptor write_at",
     "search": "queue_links linear_search table_of_any_keys table_grows",
     "sigmask": "all",
@@ -109,6 +110,7 @@ WHOLE = {
     "net": "socket accept4",
     "vector": "pwritev preadv2 pwritev2",
     "dirfd": "__dup3",
+    "rng": "rand srand rand_r srand48 seed48 lcong48 erand48 drand48 nrand48 lrand48 jrand48 mrand48",
 }
 # Unit, file, right, wrong, harness that must fail.
 ROWS = [
@@ -143,7 +145,9 @@ ROWS = [
      "word_attributes"),
     ("posix", "posix.rs", "(old_fd, old, new_fd, new);", "(new_fd, old, old_fd, new);", "all"),
     ("posixmq", "standalone.rs", "mq_timedsend(fd, msg, len, prio, core::ptr::null())", "mq_timedsend(fd, msg, len, 0, core::ptr::null())", "all"),
-    ("process", "standalone.rs", "ret(raw(\n        61,", "ret(point(\n        61,", "all"),
+    ("process", "standalone.rs", "ret(raw(\n        61,\n        pid_arg(pid) as usize,\n        status as usize,\n        options as usize,\n        usage as usize,\n        0,\n    ))",
+     "ret(point(\n        61,\n        pid_arg(pid) as usize,\n        status as usize,\n        options as usize,\n        usage as usize,\n        0,\n        0,\n    ))",
+     "all"),
     ("quad", "basic.rs", "rest == half && odd,", "rest == half && !odd,", "rint"),
     ("quad", "basic.rs", "current(x, 0)", "current(x, INEXACT)", "nearbyint"),
     ("quad", "basic.rs", "integral(x, INEXACT, |_, _, _| x.sign())", "integral(x, INEXACT, |_, _, _| !x.sign())", "floor"),
@@ -178,6 +182,8 @@ ROWS = [
     ("wait", "queue.rs", "Links { prev: last, next", "Links { prev: core::ptr::null_mut(), next", "queue_keeps_the_order"),
     ("wait", "queue.rs", "set_prev(next, prev,", "set_prev(next, node,", "queue_keeps_the_order"),
     ("xattr", "standalone.rs", "Address::NoFollow=>1,", "Address::NoFollow=>2,", "all"),
+    ("rng", "standalone.rs", "x / 0x10000;", "x / 0x20000;", "numbers48"),
+    ("rng", "standalone.rs", "old.write(g.read());", "", "seeds"),
     ("rt", "lib.rs", "if failed(flags) || flags & 0x400 != 0", "if failed(flags)", "write_at"),
     ("rt", "lib.rs", "if offset == -1 { -2 } else { offset }", "offset", "write_at"),
     ("rt", "lib.rs", "while r == 0usize.wrapping_sub(EBUSY)", "while r == 0usize.wrapping_sub(EINVAL)", "second_descriptor"),

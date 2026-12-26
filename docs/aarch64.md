@@ -73,8 +73,11 @@ decimal and hexadecimal text are not.
 `verification/mutants.py` holds wrong versions of proven functions that the
 verifier must reject.
 
-`tools/aarch64/proof_map.py` lists for every public function whether it is
-itself verified code, uses verified functions of its unit, or has no proof.
+[Every public function](porting/proof-map.tsv) has a category, made by
+`tools/aarch64/proof_map.py`: `proven` is itself verified code, `checked` is
+checked by Kani for all arguments within the stated bounds, `compared` gave the
+results of musl for every argument, `partial` uses verified functions of its
+unit, and `unproven` has none of these.
 
 [Every musl source file](porting/musl-map.tsv) is mapped to the units that
 define its public names; the file is made by `tools/aarch64/upstream_map.py`.

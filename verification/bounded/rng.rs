@@ -1,0 +1,115 @@
+//! The generators against the statements of musl 1.2.6, for every state, seed
+//! and parameter. Verus proves the multiplications (`advance`, `advance_r` and
+//! `advance48`); here each gives any number and notes what it was asked for.
+use super::*;
+
+static mut ASKED: (u64, u64, u16) = (0, 0, 0);
+static mut ANSWER: u64 = 0;
+fn next(s: u64) -> u64 {
+    unsafe {
+        ASKED.0 = s;
+        ANSWER = kani::any();
+        ANSWER
+    }
+}
+fn next_r(s: u32) -> u32 {
+    next(s.into()) as u32
+}
+fn next48(x: u64, a: u64, c: u16) -> u64 {
+    unsafe {
+        ASKED = (x, a, c);
+        ANSWER = kani::any();
+        kani::assume(ANSWER < 1 << 48);
+        ANSWER
+    }
+}
+/// In place of the `fsub` instruction; the difference is exact.
+fn difference(a: f64, b: f64) -> f64 {
+    a - b
+}
+fn number(w: [u16; 3]) -> u64 {
+    u64::from(w[0]) | u64::from(w[1]) << 16 | u64::from(w[2]) << 32
+}
+fn state() -> [u16; 3] {
+    unsafe { [STATE48[0], STATE48[1], STATE48[2]] }
+}
+
+#[kani::proof]
+#[kani::unwind(8)]
+fn seeds() {
+    let (first, second): ([u16; 3], [u16; 3]) = (kani::any(), kani::any());
+    let all: [u16; 7] = kani::any();
+    let seed: i64 = kani::any();
+    let same = |a: [u16; 3], b: [u16; 3]| assert!(number(a) == number(b));
+    unsafe {
+        lcong48(all.as_ptr());
+        let at: usize = kani::any();
+        kani::assume(at < 7);
+        assert!(STATE48[at] == all[at]);
+        let old = seed48(first.as_ptr()).cast::<[u16; 3]>();
+        same(*old, [all[0], all[1], all[2]]);
+        same(state(), first);
+        same(*seed48(second.as_ptr()).cast(), first);
+        // With that buffer as the new seed the state stays, as in musl, which
+        // saves first.
+        same(*seed48(old.cast()).cast(), second);
+        same(state(), second);
+        srand48(seed);
+        same(state(), [0x330e, seed as u16, (seed >> 16) as u16]);
+        same(*old, second);
+        assert!(at < 3 || STATE48[at] == all[at]);
+    }
+}
+
+#[kani::proof]
+#[kani::unwind(8)]
+#[kani::stub(crate::advance48, next48)]
+#[kani::stub(crate::arch::fp::sub64, difference)]
+fn numbers48() {
+    let mut own: [u16; 3] = kani::any();
+    let all: [u16; 7] = kani::any();
+    let before = own;
+    let global: bool = kani::any();
+    unsafe {
+        lcong48(all.as_ptr());
+        let p = own.as_mut_ptr();
+        let float =
+            |r: f64| r.to_bits() == (f64::from_bits(0x3ff << 52 | ANSWER << 4) - 1.0).to_bits();
+        assert!(match (kani::any::<u8>() % 3, global) {
+            (0, false) => nrand48(p) == (ANSWER >> 17) as i64,
+            (0, true) => lrand48() == (ANSWER >> 17) as i64,
+            (1, false) => jrand48(p) == i64::from((ANSWER >> 16) as i32),
+            (1, true) => mrand48() == i64::from((ANSWER >> 16) as i32),
+            (_, false) => float(erand48(p)),
+            (_, true) => float(drand48()),
+        });
+        let start = [all[0], all[1], all[2]];
+        assert!(ASKED.0 == number(if global { start } else { before }));
+        assert!(ASKED.1 == number([all[3], all[4], all[5]]) && ASKED.2 == all[6]);
+        assert!(number(own) == if global { number(before) } else { ANSWER });
+        assert!(number(state()) == if global { ANSWER } else { number(start) });
+    }
+}
+
+#[kani::proof]
+#[kani::unwind(3)]
+#[kani::stub(crate::advance, next)]
+#[kani::stub(crate::advance_r, next_r)]
+fn numbers() {
+    let seed: u32 = kani::any();
+    let mut own = seed;
+    unsafe {
+        let r = rand_r(&mut own);
+        let mut x = ANSWER as u32;
+        assert!(ASKED.0 == seed.into() && own == x);
+        x ^= x >> 11;
+        x ^= x << 7 & 0x9d2c_5680;
+        x ^= x << 15 & 0xefc6_0000;
+        x ^= x >> 18;
+        assert!(r == (x / 2) as i32);
+        srand(seed);
+        assert!(rand() == (ANSWER >> 33) as i32 && ASKED.0 == u64::from(seed.wrapping_sub(1)));
+        let state = ANSWER;
+        assert!(rand() == (ANSWER >> 33) as i32 && ASKED.0 == state);
+    }
+}
