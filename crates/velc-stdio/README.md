@@ -49,11 +49,14 @@ old ones survive when it grows.
 
 Not proved is ordinary Rust above this: which function of the buffer an
 operation calls and with which pointer of the C caller (`given`, `wanted`), the
-storage of `getdelim`, the text that `fgets` copies through
-`cached_line`, that an operation has the lock, the lifetime of a `FILE`,
+storage of `getdelim`, that an operation has the lock, the lifetime of a `FILE`,
 and what `__freadptr` and `fgetln` give out: a pointer into the buffer, which the
 program may use until the next operation. That `send` ends is not proved either:
-the kernel may take nothing for ever.
+the kernel may take nothing for ever, and `__stdio_write` of musl goes on too.
+
+`cached_line` and `read_line` are proved with the buffer of the stream: `fgets`
+writes a string into the array of the caller and nothing behind it, with a
+newline at most at its end.
 [The list of assumptions](../../docs/assumptions.md#the-buffer-of-a-stream) has
 the promises of the C caller, the kernel and the C functions.
 
@@ -74,9 +77,9 @@ terminator arithmetic; decimal-field lexical boundary, accumulation and
 overflow; signed '*' width, integer magnitude, width/precision/zero pad
 accounting; fixed-base quotient/remainder and whole digit rendering
 (numeric reconstruction, case-appropriate digit alphabet, array bounds);
-and bounded C-string length. The decimal and length loops share a single
-explicitly trusted physical byte-load contract; the C pointer/ghost-view
-relation is trusted under the relevant function precondition.
+and bounded C-string length. A format, a mode and a string are read through
+`Text` of `velc-caller`: one promise at the entry ties the bytes to the pointer,
+and each position after that is proved to be in the string.
 The same module proves the mode string flags and the `size*count` check.
 `lines_math.rs` and `seek_math.rs` prove that a line window stops after the
 delimiter and that a logical position accounts for unread and pending bytes.

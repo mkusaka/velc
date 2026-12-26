@@ -110,7 +110,10 @@ substitute for current proofs.
   value in `struct tm` and every text of a locale: no element outside the size
   given is written, there is a zero in it unless the size is zero or `wcsftime`
   meets an invalid text, and a result that is not zero is the length of the
-  string. That the digits and names are the right ones is not proved but tested.
+  string. It also ends for every locale: only `%c`, `%x`, `%X` and `%r` lead to a
+  format of the locale, so a fifth one inside another belongs to a circle and
+  fails as an unknown conversion does. musl calls itself there until the stack is
+  used up. That the digits and names are the right ones is not proved but tested.
 * The rest of `resolver` is proved for every file, every datagram and every result
   of a system call: the exchange over UDP and TCP, `/etc/resolv.conf`,
   `/etc/hosts`, the lists of addresses and their order. No access leaves a buffer,
