@@ -711,7 +711,7 @@ ROWS = [
     ("net", "wire.rs", "load32", "bytes(p, 4)", "bytes(p, 3)"),
     ("net", "wire_comp.rs", "compress", "if s.len()>253 {return -1;}", "if s.len()>254 {return -1;}"),
     ("net", "wire_comp.rs", "compress", "if space<=0 {return -1;}", "if space<0 {return -1;}"),
-    ("net", "wire_comp.rs", "compress", "if dst.addr()<base.addr() {return -1;}", ""),
+    ("net", "wire_comp.rs", "compress", "if dst.addr()<base.addr() {0}else{dst.addr()-base.addr()}", "dst.addr()-base.addr()"),
     ("net", "wire_comp.rs", "compress", "if hint.addr()==0 {break;}", ""),
     ("net", "wire_comp.rs", "compress", "                used+=1;\n", ""),
     ("net", "wire_comp.rs", "remember", "out.set(used+1,null_mut());", "out.set(used+2,null_mut());"),

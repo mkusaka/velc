@@ -270,7 +270,7 @@ fn append_hint(used:usize,slots:usize,out_len:usize)->(r:bool)
 {out_len>2 && used<slots && slots-used>1}
 
 /// The hints of a C caller: the start of the packet, places of earlier names, and
-/// a null pointer. `slots` is the size of the array, or zero if it is not known.
+/// a null pointer. `slots` is the size of the array, or zero if nothing may be added.
 ///
 /// # Safety
 /// `table` has `slots` elements, which may be written, and nobody else uses them.
@@ -316,14 +316,11 @@ unsafe fn compress(src:*const u8,dst:*mut u8,space:i32,table:*mut *mut u8,last:*
         let mut hints=unsafe{Text::pointers(table)};
         let base=*hints.peek();
         if base.addr()!=0 {
-            if last.addr()!=0 {
-                if last.addr()<=table.addr() {return -1;}
-                slots=(last.addr()-table.addr())/8;
-                if slots==0 {return -1;}
-            }
-            if dst.addr()<base.addr() {return -1;}
+            if last.addr()>table.addr() {slots=(last.addr()-table.addr())/8;}
+            // A name before the packet cannot refer to it.
+            let known=if dst.addr()<base.addr() {0}else{dst.addr()-base.addr()};
             // SAFETY: caller contract: the packet up to the new name.
-            let packet=unsafe{bytes(base,dst.addr()-base.addr())};
+            let packet=unsafe{bytes(base,known)};
             proof {count=hints.rest().len() as int;}
             hints.skip();
             used=1;
@@ -336,7 +333,6 @@ unsafe fn compress(src:*const u8,dst:*mut u8,space:i32,table:*mut *mut u8,last:*
                     best.reference.is_some() ==> best.reference.unwrap()<16384,
                 decreases hints.rest().len()
             {
-                if slots!=0 && used>=slots {return -1;}
                 let hint=*hints.peek();
                 if hint.addr()==0 {break;}
                 if best.cut!=0 && hint.addr()>=base.addr() {
