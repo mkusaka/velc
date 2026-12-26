@@ -220,6 +220,10 @@ def main():
  if check_known_diagnostics: report["exact_expected_diagnostics"]=diagnostic_verdict(report)
  (d/"report.json").write_text(json.dumps(report,indent=2))
  for k,r in report["cases"].items():print(k,*(side+":"+"/".join(p for p,info in row.items() if not info["ok"]) for side,row in r.items()))
+ for k,r in report["cases"].items():
+  for side,row in r.items():
+   for p,info in row.items():
+    if not info["ok"] and (info.get("stdout") or info.get("stderr")):print(f"{k} {side} {p}: exit {info.get('returncode')}\n{info['stdout']}{info['stderr']}".rstrip())
  if check_known_diagnostics and report["exact_expected_diagnostics"]:
   print("strptime: two known diagnostic roles matched; both runtime sides returned 1")
  return 0 if report_predicate(report) else 1

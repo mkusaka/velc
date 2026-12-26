@@ -48,18 +48,19 @@ r,n=[(p/(v+'.out')).read_text().splitlines() for v in ('ref','next')]
 def row(i,name):
  return f'{i}:{len(name)}:{name.encode().hex()}'
 fallback=lambda i: f'192-fallback-{i}'
-n_names=['vertical','vudp','leadingzero','tab','plus',fallback(6),'leading','form',
-         'plus-max','plus-zero','plus-udp',fallback(12),fallback(13),fallback(14),
-         fallback(15),fallback(16),fallback(17),fallback(18),'max-width']
-differences={6:'suffix',7:fallback(7),17:'minus-zero',18:'plus-suffix'}
-r_names=[differences.get(i,v) for i,v in enumerate(n_names,1)]
-assert n==[row(i,v) for i,v in enumerate(n_names,1)],n
-assert r==[row(i,v) for i,v in enumerate(r_names,1)],r
+names=['vertical','vudp','leadingzero','tab','plus','suffix',fallback(7),'form',
+       'plus-max','plus-zero','plus-udp',fallback(12),fallback(13),fallback(14),
+       fallback(15),fallback(16),'minus-zero','plus-suffix','max-width']
+want=[row(i,v) for i,v in enumerate(names,1)]
+assert r==want,r
+assert n==want,n
 prior=p/'prior.out'
 if prior.exists():
  o=prior.read_text().splitlines()
+ # That version took four rows of the reference otherwise.
+ earlier=[fallback(i) if i in {6,17,18} else 'leading' if i==7 else v for i,v in enumerate(names,1)]
  expected=[row(i,fallback(i) if i in {5,9,10,11} else v)
-           for i,v in enumerate(n_names,1)]
+           for i,v in enumerate(earlier,1)]
  assert o==expected,o
-print('PASS guarded static reverse services: 15 exact (4 repaired plus rows), 4 documented grammar differences')
+print('PASS guarded static reverse services: 19 rows, all of them equal')
 PY

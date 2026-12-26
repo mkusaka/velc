@@ -28,14 +28,15 @@ static ssize_t wr(void *v,const char *p,size_t n) {
 int main(void){
     const cookie_io_functions_t io={overread,wr,0,close_cb};
     char dest[8]={0};
-    for(int k=1;k<=2;++k){
-        armed=1;attempt=freed=0;fail_at=k;first=NULL;
-        FILE *f=fopencookie(dest,"r+",io);
-        armed=0;
-        if(f||errno!=ENOMEM||attempt!=k||freed!=k-1||closed)return 10+k;
-    }
-    FILE *f=fopencookie(dest,"r+",io);unsigned char out[4]={11,12,13,14};
-    if(!f)return 13;
+    /* As in musl, there is one allocation, and nothing is left without it. */
+    armed=1;fail_at=1;
+    FILE *f=fopencookie(dest,"r+",io);
+    armed=0;
+    if(f||errno!=ENOMEM||attempt!=1||freed||closed)return 11;
+    armed=1;attempt=fail_at=0;
+    f=fopencookie(dest,"r+",io);unsigned char out[4]={11,12,13,14};
+    armed=0;
+    if(!f||attempt!=1)return 13;
     if(fread(out,1,sizeof out,f)!=0||!ferror(f)||feof(f)||errno!=EIO||memcmp(out,"\13\14\15\16",4))return 14;
     if(fclose(f)!=0||closed!=1)return 15;
     f=fopencookie(dest,"w",io);

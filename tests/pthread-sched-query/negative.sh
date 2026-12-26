@@ -3,7 +3,8 @@ set -euo pipefail
 source "$(dirname "$0")/../../tools/env.sh"
 stage=$(realpath "${1:-$ROOT/target/velc}")
 work=$(mktemp -d); trap 'rm -rf -- "$work"' EXIT
-cp "$ROOT"/crates/velc-thread_meta/src/*.rs "$work/"; cd "$work"
+source "$ROOT/verification/stage_sources.sh"
+cd "$(stage_verifier_sources "$work/tree" thread_meta)"
 python3 - <<'PY'
 from pathlib import Path
 p=Path("standalone.rs")

@@ -14,7 +14,7 @@ real_verus=$(type -P verus)
 mkdir "$temp/receipts"
 verus() { python3 verification/mutation_receipts.py run "$temp" "$real_verus" "$@"; }
 mkdir "$temp/crates"
-cp -R crates/velc-{ffi,mem,string,ctype,sort,integer,path,math,fnmatch} "$temp/crates/"
+cp -R crates/velc-{ffi,mem,string,ctype,sort,integer,path,math,fnmatch,mb} "$temp/crates/"
 for fixture in search transfer sort; do
     python3 - "$temp" "$fixture" <<'PY'
 from pathlib import Path

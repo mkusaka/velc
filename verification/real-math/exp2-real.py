@@ -24,15 +24,19 @@ def ln2_interval():
 
 
 def polynomial(path, fn, names, shapes):
+    """The coefficients of a function that has these lines. `names` are its
+    constants, or the length of its table C, whose order the lines must fix."""
     s=Path(path).read_text()
     fn=s[s.index(f'fn {fn}('):]
     compact=re.sub(r'\s+','',fn)
     for shape in shapes:
         assert shape in compact,shape
-    out=[]
-    for n in names:
-        bits=re.search(rf'const{n}:f64=f64::from_bits\((0x[0-9a-f]+)\);',compact)[1]
-        out.append(decode(int(bits,16)))
+    if not isinstance(names,int):
+        return [decode(int(re.search(rf'const{n}:f64=f64::from_bits\((0x[0-9a-f]+)\);',compact)[1],16)) for n in names]
+    table=re.search(rf'staticC:\[f64;{names}\]=\[([^\]]*)\];',compact)[1]
+    bits=re.fullmatch(r'(?:f64::from_bits\(0x[0-9a-f]+\),)+',table)[0]
+    out=[decode(int(b,16)) for b in re.findall(r'0x[0-9a-f]+',bits)]
+    assert len(out)==names
     return out
 
 
@@ -72,10 +76,12 @@ def bounds(coeff, top):
     return margin+uncertainty+2*y**(degree+1)/factorial(degree+1)
 
 
-f64=polynomial(sys.argv[1],"exp2",['C1','C2','C3','C4','C5'],[
-    'letfirst=add(f64::from_bits(tail),mul(r,C1));',
-    'letmiddle=mul(r2,add(C2,mul(r,C3)));',
-    'letend=mul(mul(r2,r2),add(C4,mul(r,C5)));',
+f64=polynomial(sys.argv[1],"exp2_finite",5,[
+    'let&[c1,c2,c3,c4,c5]=together(&C);',
+    'letr2=mul(r,r);',
+    'letfirst=add(f64::from_bits(tail),mul(r,c1));',
+    'letmiddle=mul(r2,add(c2,mul(r,c3)));',
+    'letend=mul(mul(r2,r2),add(c4,mul(r,c5)));',
     'letcorrection=add(add(first,middle),end);',
 ])
 f32=polynomial(sys.argv[2],"exp2f",['C2','C1','C0'],[

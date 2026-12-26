@@ -20,7 +20,7 @@ def main():
   manifest={x:digest(tree/x) for x in (main,*files)}
   obj=d/"fixture.o"
   cmd(["cc","-O2","-fno-stack-protector","-Werror","-Wall","-Wextra","-c",Path(__file__).with_name("fixture.c"),"-o",obj])
-  wraps=["getuid","geteuid","getgid","getegid","getgroups","fopen","__nscd_query"]
+  wraps=["getuid","geteuid","getgid","getegid","getgroups","fopen","socket","__nscd_query"]
   fixtures={"passwd.fixture":b"fixture-real:x:12001:13001:real:/nowhere:/nowhere\nfixture-effective:x:12002:13002:effective:/nowhere:/nowhere\n","group.fixture":b"fixture-primary:x:13001:fixture-real\nfixture-effective-group:x:13002:fixture-effective\nfixture-extra:x:13003:fixture-real,fixture-effective\n","empty.fixture":b""}
   cases=[(("whoami",),b"fixture-effective\n"),(("id","-u"),b"12002\n"),(("id","-ru"),b"12001\n"),(("id","-g"),b"13002\n"),(("id","-rg"),b"13001\n"),(("id","-un"),b"fixture-effective\n"),(("id","-gn"),b"fixture-effective-group\n"),(("id","-u","fixture-real"),b"12001\n"),(("id","-Gn","fixture-real"),b"fixture-primary fixture-extra\n")]
   for owner,crt,archive in (("musl",a.musl/"lib/crt1.o",a.musl/"lib/libc.a"),("velc",a.core/"crt1.o",a.core/"libvelc.a")):

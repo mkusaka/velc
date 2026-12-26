@@ -9,8 +9,9 @@ stage_verifier_sources() {
     case "$unit" in
         rt) closure+=(thread) ;;
         dup) closure+=(path) ;;
+        thread_meta) closure+=(lock) ;;
         wintparse) closure+=(intparse) ;;
-        ffi) closure+=(mem string ctype sort integer path math fnmatch) ;;
+        ffi) closure+=(mem string ctype sort integer path math fnmatch mb) ;;
     esac
     mkdir -- "$scratch" || return
     for crate in "${closure[@]}"; do

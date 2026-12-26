@@ -33,8 +33,12 @@ FILE *__wrap_fopen(const char *p,const char *mode){
  if(mode[0]!='r'||strchr(mode,'+'))_exit(114);
  if(!strcmp(p,"/etc/passwd"))return stream(0);
  if(!strcmp(p,"/etc/group"))return stream(1);
+ if(!strcmp(p,"/dev/null"))return stream(2);
  _exit(115);
 }
+/* velc has no function of its own for the query. Without local sockets it
+   reads an empty answer, as musl does. */
+int __wrap_socket(int domain,int type,int protocol){(void)domain;(void)type;(void)protocol;errno=EAFNOSUPPORT;return -1;}
 FILE *__wrap___nscd_query(int32_t req,const char *key,int32_t *out,size_t size,int *swap){
  (void)req;(void)key;memset(out,0,size);*swap=0;return stream(2);
 }

@@ -8,7 +8,7 @@ out=$(mktemp -d)
 trap 'rm -rf -- "$out"' EXIT
 for t in carry hexadecimal; do
     mkdir "$out/$t"
-    cp "$src/"{standalone.rs,lib.rs,binary80.rs,binary80.S,decimal_workspace.rs,wide_source.rs} "$out/$t/"
+    cp "$src/"{standalone.rs,lib.rs,binary80.rs,binary80.S,decimal_workspace.rs,wide_source.rs,limbs.rs} "$out/$t/"
     case "$t" in
     carry) old='else if q==u64::MAX {(J,true)}'; new='else if q==u64::MAX {(0,true)}';;
     hexadecimal) old='(first+1,0,bias)'; new='(first,0,bias)';;
