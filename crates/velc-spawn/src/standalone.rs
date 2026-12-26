@@ -139,16 +139,12 @@ fn set_has(mask:u64,signal:u32)->(selected:bool)
  ensures selected==(mask & (1u64 << (signal-1) as u32)!=0)
 { mask & (1u64 << (signal-1))!=0 }
 
+/// A mask that the program asks for goes to the child as it is. The caller's
+/// own mask loses the signals of the library, which it may only hold for now.
 #[inline(always)]
 fn mask_value(requested:bool,old:u64,new:u64)->(r:u64)
- ensures r&0x380000000==0,
- r&!0x380000000u64 == (if requested {new}else{old})&!0x380000000u64
-{
- let m=if requested {new}else{old};
- assert((m & !0x380000000u64)&0x380000000u64==0) by(bit_vector);
- assert((m & !0x380000000u64)&!0x380000000u64==m&!0x380000000u64) by(bit_vector);
- m & !0x380000000u64
-}
+ ensures requested ==> r==new, !requested ==> r==old&!0x380000000u64
+{if requested {new}else{old & !0x380000000u64}}
 
 /// A closed pipe means that the new program runs; a word is the child's error.
 #[inline(always)]
