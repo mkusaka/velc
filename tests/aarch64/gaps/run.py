@@ -67,6 +67,7 @@ TESTS = {
     "logging": [*NS, *DEV],
     "texts": [],
     "locks": [*ROOT, "-pf", "--mount-proc"],
+    "pages": [],
 }
 
 
