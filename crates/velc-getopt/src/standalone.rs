@@ -289,19 +289,21 @@ unsafe fn short(argc: i32, av: Av, s: S) -> i32 {
         let spec = s.add(usize::from(m != 0));
         let colon = byte(spec, 0) == b':';
         let mut at = 0;
-        loop {
-            let (d, k) = character(spec.add(at));
-            if k == 0 || c == b':' as i32 {
-                optopt = c;
-                if !colon && opterr != 0 {
-                    diagnostics(av, UNKNOWN, option, w);
-                }
-                return b'?' as i32;
+        // An invalid sequence in the specification names no option.
+        let found = loop {
+            let mut d = 0;
+            let k = mbtowc(&mut d, spec.add(at), 4);
+            at += k.max(1) as usize;
+            if k == 0 || (k > 0 && c == d) {
+                break k != 0;
             }
-            at += k;
-            if c == d {
-                break;
+        };
+        if !found || c == b':' as i32 {
+            optopt = c;
+            if !colon && opterr != 0 {
+                diagnostics(av, UNKNOWN, option, w);
             }
+            return b'?' as i32;
         }
         if byte(spec, at) == b':' {
             optarg = null_mut();
@@ -315,7 +317,8 @@ unsafe fn short(argc: i32, av: Av, s: S) -> i32 {
                     optarg = arg;
                 }
                 optind = optind.saturating_add(1);
-                if optarg.is_null() {
+                // The count decides, not the end of the vector.
+                if optind > argc {
                     optopt = c;
                     if !colon && opterr != 0 {
                         diagnostics(av, MISSING, option, w);
@@ -375,14 +378,19 @@ unsafe fn core_long(
                     j += 1;
                 }
                 let mut collision = false;
-                if count == 1 && only && !dbl && n == character(start).1 {
+                // As in musl the name may include the second dash.
+                let length = n + usize::from(dbl);
+                if count == 1
+                    && only
+                    && mbtowc(null_mut(), start, 4) == length.min(i32::MAX as usize) as i32
+                {
                     let mut i = 0;
                     while byte(s, i) != 0 {
                         let mut k = 0;
-                        while k < n && byte(start, k) == byte(s, i + k) {
+                        while k < length && byte(start, k) == byte(s, i + k) {
                             k += 1;
                         }
-                        if k == n {
+                        if k == length {
                             collision = true;
                             break;
                         }
