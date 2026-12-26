@@ -231,33 +231,13 @@ fn fallback_name(language:usize,name:usize,modifier:bool,has_modifier:bool)->(r:
     else if language<name {Some((language,true))} else {None}
 }
 fn singular(n:u64)->(r:bool) ensures r==(n==1) {n==1}
-fn index_ok(which:u64,total:u64)->(r:bool)
-    ensures r==(which<total),
-{which<total}
-fn picked(fallback:bool,left:u64,right:u64)->(r:u64)
-    ensures r==if fallback {left}else{right},
-{if fallback{left}else{right}}
-#[allow(clippy::manual_checked_ops)]
-fn binary(op:u8,a:u64,b:u64)->(r:Option<u64>)
-    ensures r==match op {
-      1=>Some((a!=0||b!=0) as u64),2=>Some((a!=0&&b!=0) as u64),3=>Some((a==b) as u64),
-      4=>Some((a!=b) as u64),5=>Some((a<b) as u64),6=>Some((a<=b) as u64),
-      7=>Some((a>b) as u64),8=>Some((a>=b) as u64),9=>Some(a.wrapping_add(b)),
-      10=>Some(a.wrapping_sub(b)),11=>Some(a.wrapping_mul(b)),
-      12=>if b!=0{Some(a%b)}else{None},13=>if b!=0{Some(a/b)}else{None},_=>None,
-    },
-{
-    match op{
-      1=>Some((a!=0||b!=0) as u64),2=>Some((a!=0&&b!=0) as u64),3=>Some((a==b) as u64),
-      4=>Some((a!=b) as u64),5=>Some((a<b) as u64),6=>Some((a<=b) as u64),
-      7=>Some((a>b) as u64),8=>Some((a>=b) as u64),9=>Some(a.wrapping_add(b)),
-      10=>Some(a.wrapping_sub(b)),11=>Some(a.wrapping_mul(b)),
-      12=>if b!=0{Some(a%b)}else{None},13=>if b!=0{Some(a/b)}else{None},_=>None,
-    }
-}
+/// A count of forms is a C int, which compares as an unsigned number. As in the
+/// reference one form more is allowed; it is there only if the file has it.
+fn index_ok(which:u64,total:i32)->(r:bool)
+    ensures r==(which<=total as u64),
+{which<=total as u64}
 }
 unsafe extern "C" {
-    fn __velc_mo_valid(data: *const u8, size: usize) -> bool;
     fn __velc_mo_translation(
         data: *const u8,
         size: usize,
@@ -283,13 +263,6 @@ fn translation<'a>(data:&'a [u8],key:&[u8])->(r:Option<&'a [u8]>)
         let p=__velc_mo_translation(data.as_ptr(),data.len(),key.as_ptr(),key.len(),&mut size);
         if p.is_null() {None} else {Some(slice::from_raw_parts(p,size))}
     }
-}
-/// The bytes are a message file.
-#[verifier::external_body]
-#[inline(always)]
-fn valid(data:&[u8])->bool {
-    // SAFETY: the slice is live.
-    unsafe {__velc_mo_valid(data.as_ptr(),data.len())}
 }
 /// A new block that stays until `discard`.
 #[verifier::external_body]
@@ -349,13 +322,15 @@ fn open_catalog(parts:&[&[u8]])->Option<&'static [u8]> {
     close_file(fd);
     r
 }
+/// The first file counts even if it is no message file; then nothing is translated.
 fn read_file(fd:i32)->Option<&'static [u8]> {
     let Some((mode,len))=status(fd) else {return None;};
-    if mode&0xf000!=0x8000 || len<28 || len>0x100_0000 {return None;}
-    let Some(b)=block(len as usize) else {return None;};
+    let len=len as usize;
+    if mode&0xf000!=0x8000 || len==0 {return None;}
+    let Some(b)=block(len) else {return None;};
     let full=read_into(fd,b);
     let b:&'static [u8]=b;
-    if !full || !valid(b) {
+    if !full {
         discard(b);
         return None;
     }
@@ -363,10 +338,6 @@ fn read_file(fd:i32)->Option<&'static [u8]> {
 }
 /// DIR/LANGUAGE[_TERRITORY][@MODIFIER]/CATEGORY/DOMAIN.mo without a charset.
 fn load(dir:&[u8],domain:&[u8],locale:&[u8],category:&[u8])->Option<&'static [u8]> {
-    if position(domain,b'/')<domain.len() || domain.len()==1 && domain[0]==b'.'
-        || domain.len()==2 && domain[0]==b'.' && domain[1]==b'.' {
-        return None;
-    }
     let mark=position(locale,b'@');
     let modifier=tail(locale,mark);
     let name=head(locale,mark);
@@ -424,10 +395,6 @@ unsafe fn catalog(
     }
 }
 verus! {
-/// The text of a plural rule that is left, the number, and how many operands it
-/// may still have.
-struct Expr<'a> {s:&'a [u8],n:u64,budget:u16}
-
 #[inline(always)]
 fn prefix(s:&[u8],p:&[u8])->(r:bool)
     ensures r ==> p.len()<=s.len(),
@@ -452,175 +419,94 @@ fn trim(s:&[u8])->(r:&[u8])
         decreases s.len()-i
     {
         match *at(s,i) {
-            b' '|9|10|12|13=>{}
+            b' '|9..=13=>{}
             _=>break,
         }
         i+=1;
     }
     tail(s,i)
 }
-/// The length, the number and the precedence of the operator at the start.
-fn operator(s:&[u8])->(r:Option<(usize,u8,u8)>)
-    ensures r.is_some() ==> 1<=r.unwrap().0<=s.len() && 1<=r.unwrap().1<=13 && 1<=r.unwrap().2<=6,
+/// The unsigned number at the start as `strtoul` reads it, and what follows. A
+/// number that is too large counts as the largest.
+fn number(s:&[u8])->(r:(u64,&[u8]))
+    ensures r.1.len()<=s.len(),
 {
-    if s.len()==0 {return None;}
-    let second=if s.len()>1 {*at(s,1)} else {0};
-    match (*at(s,0),second) {
-        (b'|',b'|')=>Some((2,1,1)),
-        (b'&',b'&')=>Some((2,2,2)),
-        (b'=',b'=')=>Some((2,3,3)),
-        (b'!',b'=')=>Some((2,4,3)),
-        (b'<',b'=')=>Some((2,6,4)),
-        (b'>',b'=')=>Some((2,8,4)),
-        (b'<',_)=>Some((1,5,4)),
-        (b'>',_)=>Some((1,7,4)),
-        (b'+',_)=>Some((1,9,5)),
-        (b'-',_)=>Some((1,10,5)),
-        (b'*',_)=>Some((1,11,6)),
-        (b'%',_)=>Some((1,12,6)),
-        (b'/',_)=>Some((1,13,6)),
-        _=>None,
+    let text=trim(s);
+    let negative=text.len()>0 && *at(text,0)==b'-';
+    let from=if negative || text.len()>0 && *at(text,0)==b'+' {1} else {0};
+    let mut i=from;
+    let mut value=Some(0u64);
+    while i<text.len() && b'0'<=*at(text,i) && *at(text,i)<=b'9'
+        invariant from<=i<=text.len(),
+        decreases text.len()-i
+    {
+        value=value::decimal_step(value,*at(text,i)-b'0');
+        i+=1;
     }
+    if i==from {return (0,s);}
+    (match value {
+        Some(v)=>if negative {0u64.wrapping_sub(v)} else {v},
+        None=>u64::MAX,
+    },tail(text,i))
 }
-impl<'a> Expr<'a> {
-    fn take(&mut self,b:u8)->bool
-        ensures final(self).s.len()<=old(self).s.len(),
-    {
-        self.s=trim(self.s);
-        if self.s.len()>0 && *at(self.s,0)==b {
-            self.s=tail(self.s,1);
-            true
-        } else {
-            false
-        }
-    }
-    fn decimal(&mut self)->Option<u64>
-        ensures final(self).s.len()<=old(self).s.len(),
-    {
-        let s=trim(self.s);
-        let mut v=0u64;
-        let mut i=0;
-        while i<s.len() && b'0'<=*at(s,i) && *at(s,i)<=b'9'
-            invariant i<=s.len(),
-            decreases s.len()-i
-        {
-            let digit=(*at(s,i)-b'0') as u64;
-            if v>(u64::MAX-digit)/10 {return None;}
-            v=v*10+digit;
-            i+=1;
-        }
-        self.s=tail(s,i);
-        if i==0 {None} else {Some(v)}
-    }
-    fn expr(&mut self,min:u8,depth:u8,eval:bool)->Option<u64>
-        ensures final(self).s.len()<=old(self).s.len(),
-        decreases depth
-    {
-        if depth==0 || self.budget==0 {return None;}
-        self.budget-=1;
-        let d=depth-1;
-        let mut a=if self.take(b'!') {
-            match self.expr(7,d,eval) {
-                Some(x)=>if x==0 {1} else {0},
-                None=>return None,
-            }
-        } else if self.take(b'(') {
-            let x=self.expr(0,d,eval);
-            if x.is_none() || !self.take(b')') {return None;}
-            x.unwrap()
-        } else if self.take(b'n') {
-            self.n
-        } else {
-            match self.decimal() {
-                Some(x)=>x,
-                None=>return None,
-            }
-        };
-        loop
-            invariant_except_break self.s.len()<=old(self).s.len(),d<depth,
-            ensures self.s.len()<=old(self).s.len(),
-            decreases self.s.len()
-        {
-            self.s=trim(self.s);
-            let Some((length,op,p))=operator(self.s) else {break;};
-            if p<min {break;}
-            self.s=tail(self.s,length);
-            let apply=eval && !(op==1 && a!=0 || op==2 && a==0);
-            let Some(right)=self.expr(p+1,d,apply) else {return None;};
-            if apply {
-                match binary(op,a,right) {
-                    Some(x)=>a=x,
-                    None=>return None,
-                }
-            } else if eval {
-                a=if op==1 {1} else {0};
-            }
-        }
-        if min==0 && self.take(b'?') {
-            let Some(yes)=self.expr(0,d,eval && a!=0) else {return None;};
-            if !self.take(b':') {return None;}
-            let Some(no)=self.expr(0,d,eval && a==0) else {return None;};
-            a=picked(a!=0,yes,no);
-        }
-        Some(a)
-    }
-}
-/// What follows `Plural-Forms:` in its line of the entry for the empty key.
-fn plural_forms(m:&[u8])->Option<&[u8]> {
-    let Some(meta)=translation(m,b"") else {return None;};
-    let mut rest=meta;
-    loop
+/// How many forms the header says there are, and its rule. What is missing is
+/// two and `n!=1`.
+fn plural_forms(header:&[u8])->(i32,&[u8]) {
+    let mut count=2;
+    let mut rest=header;
+    while !prefix(rest,b"Plural-Forms:")
         decreases rest.len()
     {
-        let mut end=0;
-        while end<rest.len() && *at(rest,end)!=b'\n' && *at(rest,end)!=0
-            invariant end<=rest.len(),
-            decreases rest.len()-end
-        {
-            end+=1;
-        }
-        let line=head(rest,end);
-        if prefix(line,b"Plural-Forms:") {return Some(tail(line,13));}
-        if end==rest.len() {return None;}
+        let end=position(rest,b'\n');
+        if end==rest.len() {return (count,b"n!=1;");}
         rest=tail(rest,end+1);
     }
+    rest=trim(tail(rest,13));
+    if prefix(rest,b"nplurals=") {
+        let (n,after)=number(tail(rest,9));
+        count=n as i32;
+        rest=after;
+    }
+    let end=position(rest,b';');
+    if end<rest.len() {
+        rest=trim(tail(rest,end+1));
+        if prefix(rest,b"plural=") {return (count,tail(rest,7));}
+    }
+    (count,b"n!=1;")
 }
 /// Which of the forms the rule of the file wants for `n`.
 fn rule(m:&[u8],n:u64)->Option<u64> {
-    let Some(line)=plural_forms(m) else {return Some(if n!=1 {1} else {0});};
-    let i=position(line,b';');
-    if i==line.len() {return None;}
-    let counts=trim(head(line,i));
-    let rest=trim(tail(line,i+1));
-    if !prefix(counts,b"nplurals=") {return None;}
-    let mut counter=Expr {s:tail(counts,9),n,budget:0};
-    let Some(count)=counter.decimal() else {return None;};
+    let header=match translation(m,b"") {
+        Some(t)=>head(t,position(t,0)),
+        None=>head(m,0),
+    };
+    let (count,rule)=plural_forms(header);
     if count==0 {return Some(0);}
-    if !prefix(rest,b"plural=") {return None;}
-    let mut parser=Expr {s:tail(rest,7),n,budget:512};
-    let Some(which)=parser.expr(0,32,true) else {return None;};
-    if !parser.take(b';') || !index_ok(which,count) {return None;}
-    Some(which)
+    // An error is the largest number, as in the reference.
+    let which=match grammar::evaluate(rule,n) {
+        Ok(p)=>p.value,
+        Err(_)=>u64::MAX,
+    };
+    if index_ok(which,count) {Some(which)} else {None}
 }
 }
 verus! {
-/// The place of string `which` in strings that a zero parts. The last one need
-/// not have a zero in `t`.
+/// The place of string `which` in strings that a zero parts.
 fn choice(t:&[u8],which:u64)->(r:Option<usize>)
-    ensures r.is_some() ==> r.unwrap()<t.len(),
+    ensures r.is_some() ==> r.unwrap()<=t.len(),
 {
     let mut from=0;
     let mut left=which;
-    while from<t.len()
+    while left>0
         invariant from<=t.len(),
         decreases left
     {
-        if left==0 {return Some(from);}
-        from+=position(tail(t,from),0);
-        if from<t.len() {from+=1;}
+        let length=position(tail(t,from),0);
+        if length==t.len()-from {return None;}
+        from+=length+1;
         left-=1;
     }
-    None
+    Some(from)
 }
 /// A translation in the file. It is a string that ends in the file.
 fn lookup<'a>(m:&'a [u8],key:&[u8],plural:bool,n:u64)->(r:Option<&'a [u8]>)
@@ -695,6 +581,10 @@ extern "C" fn dgettext(k: *const c_char, a: *const c_char) -> *mut c_char {
     translate(k, a, null(), 1, 5)
 }
 
+#[path = "../../velc-pleval/src/grammar.rs"]
+mod grammar;
 #[path = "../../velc-lock/src/lib.rs"]
 mod sleeping;
+#[path = "../../velc-pleval/src/value.rs"]
+mod value;
 use sleeping::Lock;

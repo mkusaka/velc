@@ -438,22 +438,19 @@ fn entry(b:&[u8],set:u32,msg:u32)->(r:Option<usize>)
  let Some(nsets)=word(b,4) else{return None;};
  let Some(messages)=word(b,12) else{return None;};
  let Some(strings)=word(b,16) else{return None;};
+ // The tables may come in any order.
  let (nsets,messages,strings)=(nsets as usize,messages as usize,strings as usize);
- if messages>strings || strings>body || !records(messages,0,nsets){return None;}
+ if messages>body || strings>body{return None;}
  let Some(s)=find(b,20,nsets,set)else{return None;};
  let Some(count)=word(b,s+4)else{return None;};
  let Some(first)=word(b,s+8)else{return None;};
  let (count,first)=(count as usize,first as usize);
- let msgtable=20+messages;
- let strtable=20+strings;
- if !records(strings-messages,0,first){return None;}
- let start=msgtable+12*first;
- if !records(strtable,start,count){return None;}
- let Some(m)=find(b,start,count,msg)else{return None;};
+ if !records(b.len(),20+messages,first){return None;}
+ let Some(m)=find(b,20+messages+12*first,count,msg)else{return None;};
  let Some(off)=word(b,m+8)else{return None;};
  let off=off as usize;
  if off>=body-strings{return None;}
- let at=strtable+off;
+ let at=20+strings+off;
  if let Some(_end)=nul(b,at){
   assert(exists|i:int| at<=i<b.len() && #[trigger] b[i]==0) by{
    assert(b[_end as int]==0);

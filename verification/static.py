@@ -26,7 +26,7 @@ units = {
     "pleval": (19, {"": "span_at",
         "value": "binary decimal_step finish_literal",
         "grammar": "skip take decimal precedence operator primary bin select expr evaluate"}),
-    "cat": (131, {"": "secure_policy room path_room header_size word records bound find nul entry read_into snapshot snapshot_fd cut expand search message", "gettext": "delivery_category singular index_ok picked binary fallback_name translation position open_catalog read_file load prefix trim operator Expr::take Expr::decimal Expr::expr plural_forms rule choice lookup"}),
+    "cat": (131, {"": "secure_policy room path_room header_size word records bound find nul entry read_into snapshot snapshot_fd cut expand search message", "gettext": "delivery_category singular index_ok fallback_name translation position open_catalog read_file load prefix trim number plural_forms rule choice lookup"}),
     "confquery": (33, {"": "path_value conf_kind conf_budget page_size table_limit answer"}),
     "postimer": (4, {"": "notification native_handle native_error status_policy"}),
     "cpuclock": (6, {"": "cpu_ticks seconds_difference cpu_id raw_error cpu_error millis"}),
@@ -374,7 +374,7 @@ trust = {
     # Files and mappings of the kernel, errno, memchr, and the bytes of a handle.
     ("cat", "standalone"): {"err", "e", "open_file", "close_file", "status", "fill", "region", "body", "seal", "unmap",
                             "byte_pos", "contents"},
-    ("cat", "gettext"): {"translation", "valid", "block", "discard"},  # the unit mo, malloc and free
+    ("cat", "gettext"): {"translation", "block", "discard"},  # the unit mo, malloc and free
     ("execpath", "standalone"): {"attempt"},  # execve and errno
     ("procfd", "standalone"): {"errno", "terminal", "target", "places"},  # errno, isatty, readlink, stat and fstat
     ("msg", "standalone"): {"send_one", "clear_pads"},  # one element of the array of the C caller

@@ -601,8 +601,6 @@ crates/velc-cat/src/gettext.rs:bindtextdomain:unsafe-block:2bcb12cbbb	57ae3ff9b7
 crates/velc-cat/src/gettext.rs:bind_textdomain_codeset:unsafe-block:23f3e5cbb7	83863869eb	D	boundary: C caller	C caller		high	reading	strings of the C caller, and names of locales, which stay
 crates/velc-cat/src/gettext.rs:translation:external-body:b73d461a5a	b73d461a5a	B	verus: a contract of the called velc code states it	file		high	reading	both slices are live; the result is a part of the file
 crates/velc-cat/src/gettext.rs:translation:unsafe-block:3125968e1b	b73d461a5a	B	verus: a contract of the called velc code states it	file		high	reading	both slices are live; the result is a part of the file
-crates/velc-cat/src/gettext.rs:valid:external-body:1141122e01	1141122e01	B	verus: a contract of the called velc code states it	file		high	reading	both slices are live; the result is a part of the file
-crates/velc-cat/src/gettext.rs:valid:unsafe-block:657440b353	1141122e01	B	verus: a contract of the called velc code states it	file		high	reading	both slices are live; the result is a part of the file
 crates/velc-cat/src/gettext.rs:block:external-body:ae22b353e2	ae22b353e2	D	boundary: malloc	none		high	reading	a new block of the size asked for, given back once
 crates/velc-cat/src/gettext.rs:block:unsafe-block:f92c421592	ae22b353e2	D	boundary: malloc	none		high	reading	a new block of the size asked for, given back once
 crates/velc-cat/src/gettext.rs:discard:external-body:8a4f57e27e	8a4f57e27e	D	boundary: malloc	none		high	reading	a new block of the size asked for, given back once
