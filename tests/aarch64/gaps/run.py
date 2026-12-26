@@ -55,9 +55,7 @@ TESTS = {
     "blocks": [],
     "addrinfo": None,
     "accounts": [*NS, *RUN],
-    "spawn": [],
-    "fallbacks": ROOT,
-    "globs": [],
+    "options": [],
 }
 
 
