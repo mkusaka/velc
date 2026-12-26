@@ -363,7 +363,8 @@ unsafe fn whole_date(s: &[u8], mut p: usize, width: usize, tm: *mut Tm, d: u8) -
 }
 
 unsafe fn run(s: &[u8], f: &[u8], tm: *mut Tm, depth: u8) -> Option<usize> {
-    if depth > 3 {
+    // A locale's formats may name each other, even in a circle.
+    if depth > 15 {
         return None;
     }
     let mut p = 0;
