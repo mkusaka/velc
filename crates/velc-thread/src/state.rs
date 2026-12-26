@@ -2,6 +2,7 @@
 //! describe observed atomic states; no syscall or scheduling axiom.
 use vstd::prelude::*;
 verus! {
+/// The smallest page. That of the kernel is a multiple.
 pub const PAGE:usize=4096;
 pub const STACK_MIN:usize=2048;
 pub const JOINABLE:i32=2;
@@ -41,18 +42,37 @@ impl Plan {
     }
 }
 #[allow(clippy::manual_is_multiple_of)]
-fn page(n:usize)->(r:Option<usize>)
+fn page(n:usize,unit:usize)->(r:Option<usize>)
+    requires unit>=PAGE,unit%PAGE==0
     ensures
-        r.is_some() ==> n<=r.unwrap() && r.unwrap()%PAGE==0 &&
-                         (r.unwrap() as int)<n as int+PAGE,
-        r.is_none() ==> n as int+PAGE>usize::MAX
+        r.is_some() ==> n<=r.unwrap() && r.unwrap()%unit==0 && r.unwrap()%PAGE==0 &&
+                         (r.unwrap() as int)<n as int+unit,
+        r.is_none() ==> n as int+unit>usize::MAX
 {
-    if n>usize::MAX-(PAGE-1) {return None;}
-    if n%PAGE==0 {Some(n)} else {Some(n-n%PAGE+PAGE)}
+    if n>usize::MAX-(unit-1) {return None;}
+    proof {
+        vstd::arithmetic::div_mod::lemma_mod_decreases(n as nat,unit as nat);
+        vstd::arithmetic::div_mod::lemma_mod_bound(n as int,unit as int);
+    }
+    let r=if n%unit==0 {n} else {n-n%unit+unit};
+    proof {
+        let q=n as int/unit as int+if n%unit==0 {0int}else{1};
+        let k=unit as int/4096;
+        vstd::arithmetic::div_mod::lemma_fundamental_div_mod(n as int,unit as int);
+        assert(r as int==q*unit) by(nonlinear_arith)
+            requires n as int==unit as int*(n as int/unit as int)+n as int%unit as int,
+                r as int==if n as int%unit as int==0 {n as int}else{n as int-n as int%unit as int+unit},
+                q==n as int/unit as int+if n as int%unit as int==0 {0int}else{1};
+        assert(r as int==(q*k)*4096) by(nonlinear_arith) requires r as int==q*unit,unit as int==k*4096;
+        vstd::arithmetic::div_mod::lemma_mod_multiples_basic(q,unit as int);
+        vstd::arithmetic::div_mod::lemma_mod_multiples_basic(q*k,4096);
+    }
+    Some(r)
 }
 
 #[allow(clippy::question_mark)]
-pub fn plan(size:usize,guard:usize,top:usize)->(r:Option<Plan>)
+pub fn plan(size:usize,guard:usize,top:usize,unit:usize)->(r:Option<Plan>)
+    requires unit>=PAGE,unit%PAGE==0
     ensures
         r.is_some() ==> {
             let p=r.unwrap();
@@ -60,8 +80,9 @@ pub fn plan(size:usize,guard:usize,top:usize)->(r:Option<Plan>)
             &&& (p.size==0)==(top!=0)
             &&& top!=0 ==> p.top<=top && (top as int)<p.top as int+16 &&
                     p.top as int-p.accessible==top as int-size
-            &&& top==0 ==> size<=p.accessible && (p.accessible as int)<size as int+PAGE &&
-                    guard<=p.guard && (p.guard as int)<guard as int+PAGE
+            &&& top==0 ==> size<=p.accessible && (p.accessible as int)<size as int+unit &&
+                    guard<=p.guard && (p.guard as int)<guard as int+unit &&
+                    p.guard%unit==0 && p.accessible%unit==0
         }
 {
     if size<STACK_MIN {return None;}
@@ -70,8 +91,8 @@ pub fn plan(size:usize,guard:usize,top:usize)->(r:Option<Plan>)
         if top<size || size-loss<STACK_MIN {return None;}
         return Some(Plan{guard:0,accessible:size-loss,size:0,top:top-loss});
     }
-    let Some(a)=page(size) else {return None;};
-    let Some(g)=page(guard) else {return None;};
+    let Some(a)=page(size,unit) else {return None;};
+    let Some(g)=page(guard,unit) else {return None;};
     if a>isize::MAX as usize || g>isize::MAX as usize-a {return None;}
     Some(Plan{guard:g,accessible:a,size:a+g,top:0})
 }
