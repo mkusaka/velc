@@ -8,6 +8,7 @@
 #include <string.h>
 #include <stdint.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <sys/syscall.h>
 struct F {uint16_t c;uint8_t t,f;uint32_t k;};
 struct P {unsigned short count;const struct F *filter;};
@@ -24,11 +25,12 @@ static const char *hosts;
 static unsigned opens;
 static void die(void) { _exit(97); }
 
-FILE *__real_fopen(const char *, const char *);
-FILE *__wrap_fopen(const char *p, const char *mode) {
-    if (strcmp(p, "/etc/hosts") || strcmp(mode, "rbe")) die();
+/* velc reads the file without a stream, so its private open goes to the fixture. */
+int __real___velc_open_plain(const char *, int, unsigned) __attribute__((weak));
+int __wrap___velc_open_plain(const char *p, int flags, unsigned mode) {
+    if (strcmp(p, "/etc/hosts") || flags != O_CLOEXEC || !__real___velc_open_plain) die();
     ++opens;
-    return __real_fopen(hosts, mode);
+    return __real___velc_open_plain(hosts, flags, mode);
 }
 FILE *__real___fopen_rb_ca(const char *, FILE *, void *, size_t) __attribute__((weak));
 FILE *__wrap___fopen_rb_ca(const char *p, FILE *f, void *b, size_t n) {

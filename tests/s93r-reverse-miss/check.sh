@@ -10,7 +10,7 @@ w=$(mktemp -d); trap 'rm -rf -- "$w"' EXIT
 sha256sum "$w/hosts" > "$w/hosts.sha"
 "$MUSL_PREFIX/bin/musl-gcc" -std=c11 -fno-builtin -fno-pie -O2 -Wall -Wextra -Werror \
     -c "$here/fixture.c" -o "$w/same.o"
-wrap=(--wrap=fopen --wrap=__fopen_rb_ca --wrap=__res_send)
+wrap=(--wrap=__velc_open_plain --wrap=__fopen_rb_ca --wrap=__res_send)
 ld -static -z noexecstack "${wrap[@]}" -u __fopen_rb_ca -Map "$w/ref.map" -o "$w/ref" "$m/crt1.o" "$w/same.o" "$m/libc.a"
 ld -static -z noexecstack "${wrap[@]}" -Map "$w/new.map" -o "$w/new" "$core/crt1.o" "$w/same.o" "$core/libvelc.a"
 modes=(ref new)
