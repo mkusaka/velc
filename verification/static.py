@@ -267,10 +267,8 @@ units = {
 conjured = {
     ("sem", "standalone"): 2, ("lock", "proof"): 5, ("wait", "standalone"): 6,
     ("wait", "normal"): 2, ("sync", "standalone"): 1, ("thread_sync_extra", "standalone"): 3,
-    ("alloc", "resize_tx"): 4, ("env", "decisions"): 2,
     ("regex", "block"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
     ("alloc", "allocator"): 2, ("alloc", "block"): 4, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 2,
-    ("regex", "block"): 1,
     ("stdio", "buffer"): 2,
     ("stdio", "memstream"): 1,
     ("ldso", "tables"): 3, ("ldso", "records"): 6, ("ldso", "shelf"): 2, ("ldso", "mapping"): 1,

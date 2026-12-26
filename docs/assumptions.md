@@ -181,7 +181,6 @@ linker. A file that breaks E3 to E6 can make either of them read or write anywhe
 | E9 | One thread at a time changes the list of objects and what belongs to them: startup has one thread, later the lock of `run.rs` is held, and a second one for `visitor` and `constructed`. As in musl, `dl_iterate_phdr` reads the number of loads, and `queue` the `visitor`, without the lock that their writers hold | the callers in `api.rs`, `load.rs`, `reloc.rs`, `run.rs`; no proof uses or shows it | `dynamic/cases.py` (threads, fork) |
 | E10 | A slice and a C string of a caller are what their types say | `whole` in `records.rs`, `string` in `tables.rs` | none |
 
-Tests named `threads/`, `stdio/`, `regex/` and `dynamic/` are in the directories of
-Tests named `threads/`, `stdio/`, `gaps/` and `dynamic/` are in the directories of
+Tests named `threads/`, `stdio/`, `regex/`, `gaps/` and `dynamic/` are in the directories of
 `tests/aarch64` with these names. `run.py` there runs them with musl and with
 velc and compares the output.
