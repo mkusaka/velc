@@ -8,7 +8,7 @@
 // `c_char` is signed on one of the two architectures only.
 #![allow(clippy::unnecessary_cast)]
 #![deny(unsafe_op_in_unsafe_fn)]
-use core::ffi::{CStr, c_char, c_long, c_void};
+use core::ffi::{CStr, c_char, c_void};
 use core::marker::PhantomData;
 use core::ptr::null;
 use vstd::prelude::*;
@@ -21,8 +21,8 @@ use caller::{Room, Text, at};
 mod translate;
 use translate::{LC_TIME, translated};
 
+verus! {
 #[repr(C)]
-#[derive(Clone, Copy)]
 struct Tm {
     sec: i32,
     min: i32,
@@ -33,14 +33,15 @@ struct Tm {
     wday: i32,
     yday: i32,
     dst: i32,
-    off: c_long,
-    zone: *const c_char,
+    off: i64,
+    zone: *const u8,
+}
 }
 const _: () = assert!(core::mem::offset_of!(Tm, dst) == 32 && core::mem::offset_of!(Tm, off) == 40);
 
 unsafe extern "C" {
     fn __velc_current_zone_name(p: *const c_char) -> *const c_char;
-    fn __velc_tm_seconds(tm: *const Tm) -> c_long;
+    fn __velc_tm_seconds(tm: *const Tm) -> i64;
     fn __errno_location() -> *mut i32;
 }
 verus! {
@@ -118,57 +119,43 @@ fn iso_week(w:u32,d:u32,cur:bool,prev:bool)->(r:u32)
 }
 }
 
-/// Abbreviated and full names, the keys of the locale's translations.
-const DAYS: [[&CStr; 2]; 7] = [
-    [c"Sun", c"Sunday"],
-    [c"Mon", c"Monday"],
-    [c"Tue", c"Tuesday"],
-    [c"Wed", c"Wednesday"],
-    [c"Thu", c"Thursday"],
-    [c"Fri", c"Friday"],
-    [c"Sat", c"Saturday"],
+verus! {
+/// A name or a format of the C locale, the key of a locale's translation.
+#[derive(Clone,Copy)]
+#[verifier::external_derive]
+#[verifier::external_body]
+struct Key(&'static CStr);
+/// Abbreviated and full names.
+#[verifier::external_body]
+const DAYS:[[Key;2];7]=[
+    [Key(c"Sun"),Key(c"Sunday")],
+    [Key(c"Mon"),Key(c"Monday")],
+    [Key(c"Tue"),Key(c"Tuesday")],
+    [Key(c"Wed"),Key(c"Wednesday")],
+    [Key(c"Thu"),Key(c"Thursday")],
+    [Key(c"Fri"),Key(c"Friday")],
+    [Key(c"Sat"),Key(c"Saturday")],
 ];
-const MONTHS: [[&CStr; 2]; 12] = [
-    [c"Jan", c"January"],
-    [c"Feb", c"February"],
-    [c"Mar", c"March"],
-    [c"Apr", c"April"],
-    [c"May", c"May"],
-    [c"Jun", c"June"],
-    [c"Jul", c"July"],
-    [c"Aug", c"August"],
-    [c"Sep", c"September"],
-    [c"Oct", c"October"],
-    [c"Nov", c"November"],
-    [c"Dec", c"December"],
+#[verifier::external_body]
+const MONTHS:[[Key;2];12]=[
+    [Key(c"Jan"),Key(c"January")],
+    [Key(c"Feb"),Key(c"February")],
+    [Key(c"Mar"),Key(c"March")],
+    [Key(c"Apr"),Key(c"April")],
+    [Key(c"May"),Key(c"May")],
+    [Key(c"Jun"),Key(c"June")],
+    [Key(c"Jul"),Key(c"July")],
+    [Key(c"Aug"),Key(c"August")],
+    [Key(c"Sep"),Key(c"September")],
+    [Key(c"Oct"),Key(c"October")],
+    [Key(c"Nov"),Key(c"November")],
+    [Key(c"Dec"),Key(c"December")],
 ];
-const HALVES: [[&CStr; 2]; 2] = [[c"AM"; 2], [c"PM"; 2]];
-
-/// A name in the locale `loc`, or None for a number that has none.
-fn name_of(names: &'static [[&'static CStr; 2]], i: i32, full: bool, loc: Locale) -> Option<Words> {
-    let [short, long] = names.get(i as usize)?;
-    // SAFETY: the locale is live. The text is a permanent C string.
-    Some(unsafe {
-        Text::bytes(translated(if full { long } else { short }, LC_TIME, loc.0.cast()).cast())
-    })
-}
-
-fn seconds_of(t: Date<'_>) -> i64 {
-    let v = Tm {
-        sec: t.get(Field::Sec),
-        min: t.get(Field::Min),
-        hour: t.get(Field::Hour),
-        mday: t.get(Field::Mday),
-        mon: t.get(Field::Mon),
-        yr: t.get(Field::Year),
-        wday: 0,
-        yday: 0,
-        dst: 0,
-        off: 0,
-        zone: null(),
-    };
-    // SAFETY: `v` is live.
-    unsafe { __velc_tm_seconds(&v) }
+#[verifier::external_body]
+const HALVES:[[Key;2];2]=[[Key(c"AM"),Key(c"AM")],[Key(c"PM"),Key(c"PM")]];
+/// The formats of %c, %x, %X and %r.
+#[verifier::external_body]
+const FORMATS:[Key;4]=[Key(c"%a %b %e %T %Y"),Key(c"%m/%d/%y"),Key(c"%H:%M:%S"),Key(c"%I:%M:%S %p")];
 }
 
 verus! {
@@ -340,12 +327,33 @@ impl<'a> Date<'a> {
         // SAFETY: as for `get`. The timezone owner looks for the pointer among
         // its own names and never reads through a foreign one. What it returns is
         // immutable and stays.
-        unsafe {Text::bytes(__velc_current_zone_name((*self.0.cast::<Tm>()).zone).cast())}
+        unsafe {Text::bytes(__velc_current_zone_name((*self.0.cast::<Tm>()).zone.cast()).cast())}
     }
     /// The seconds since 1970.
-    #[verifier::external_body]
     #[inline(always)]
-    fn seconds(self)->i64 {seconds_of(self)}
+    fn seconds(self)->i64 {
+        seconds_of(&Tm {
+            sec:self.get(Field::Sec),
+            min:self.get(Field::Min),
+            hour:self.get(Field::Hour),
+            mday:self.get(Field::Mday),
+            mon:self.get(Field::Mon),
+            yr:self.get(Field::Year),
+            wday:0,
+            yday:0,
+            dst:0,
+            off:0,
+            zone:null(),
+        })
+    }
+}
+
+/// The seconds of a date since 1970, whatever its members are.
+#[verifier::external_body]
+#[inline(always)]
+fn seconds_of(t:&Tm)->i64 {
+    // SAFETY: `t` is live.
+    unsafe {__velc_tm_seconds(t)}
 }
 
 /// Sets errno to ERANGE.
@@ -356,29 +364,34 @@ fn too_wide() {
     unsafe {__errno_location().write(34)}
 }
 
+/// The translation of a name in a locale, or the name.
 #[verifier::external_body]
 #[inline(always)]
-fn day(i:i32,full:bool,loc:Locale)->Option<Words> {name_of(&DAYS,i,full,loc)}
-#[verifier::external_body]
-#[inline(always)]
-fn month(i:i32,full:bool,loc:Locale)->Option<Words> {name_of(&MONTHS,i,full,loc)}
-#[verifier::external_body]
-#[inline(always)]
-fn half(afternoon:bool,loc:Locale)->Option<Words> {name_of(&HALVES,afternoon as i32,true,loc)}
-/// The locale's own format for %c, %x, %X or %r, if it has one.
-#[verifier::external_body]
-fn format_of(c:u8,loc:Locale)->Option<Words> {
-    let s=match c {
-        b'c'=>c"%a %b %e %T %Y",
-        b'x'=>c"%m/%d/%y",
-        b'X'=>c"%H:%M:%S",
-        _=>c"%I:%M:%S %p",
-    };
+fn words(name:Key,loc:Locale)->Words {
     // SAFETY: the locale is live. The text is a permanent C string.
+    unsafe {Text::bytes(translated(name.0,LC_TIME,loc.0.cast()).cast())}
+}
+/// The translation of a format, or None if the locale has no other one.
+#[verifier::external_body]
+#[inline(always)]
+fn own_format(format:Key,loc:Locale)->Option<Words> {
+    // SAFETY: as in `words`.
     unsafe {
-        let format=translated(s,LC_TIME,loc.0.cast());
-        if core::ptr::eq(format,s.as_ptr()) {None} else {Some(Text::bytes(format.cast()))}
+        let own=translated(format.0,LC_TIME,loc.0.cast());
+        if core::ptr::eq(own,format.0.as_ptr()) {None} else {Some(Text::bytes(own.cast()))}
     }
+}
+
+/// A name in the locale, or None for a number that has none.
+fn name_of(names:&'static [[Key;2]],i:i32,full:bool,loc:Locale)->Option<Words> {
+    let i=i as usize;
+    if i>=names.len() {return None;}
+    let pair=at(names,i);
+    Some(words(if full {pair[1]} else {pair[0]},loc))
+}
+/// The locale's own format for %c, %x, %X or %r, if it has one.
+fn format_of(c:u8,loc:Locale)->Option<Words> {
+    own_format(FORMATS[match c {b'c'=>0,b'x'=>1,b'X'=>2,_=>3}],loc)
 }
 
 fn leap(y:i64)->bool {y%4==0 && (y%100!=0 || y%400==0)}
@@ -394,26 +407,43 @@ fn name_text(t:Date<'_>,c:u8,loc:Locale)->(r:Option<Words>)
     ensures r.is_some() ==> c!=0,
 {
     match c {
-        b'a' | b'A'=>day(t.get(Field::Wday),c==b'A',loc),
-        b'b' | b'B' | b'h'=>month(t.get(Field::Mon),c==b'B',loc),
-        b'p'=>half(t.get(Field::Hour)>=12,loc),
+        b'a' | b'A'=>name_of(&DAYS,t.get(Field::Wday),c==b'A',loc),
+        b'b' | b'B' | b'h'=>name_of(&MONTHS,t.get(Field::Mon),c==b'B',loc),
+        b'p'=>name_of(&HALVES,if t.get(Field::Hour)>=12 {1} else {0},true,loc),
         _=>None,
     }
 }
 
+/// How many formats of a locale can be inside each other: %c, %x, %X and %r. If
+/// one is inside itself, then the reference never returns, because it expands it
+/// again in the same way. So one more level is a circle, and it fails here.
+const LEVELS:u8=4;
+
+/// Which conversions use others: the first may use those of a smaller rank.
+spec fn rank(c:u8)->nat {
+    if c==b'c' || c==b'x' || c==b'X' || c==b'r' {4}
+    else if c==b'D' || c==b'F' || c==b'R' || c==b'T' {2}
+    else {0}
+}
+/// The conversions in these pairs have at most this rank.
+spec fn ranked(s:Seq<u8>,most:nat)->bool {
+    forall|i:int| 0<=i && 2*i+1<s.len() && s[2*i]==b'%' ==> rank(#[trigger] s[2*i+1])<=most
+}
+
 /// Pairs of a percent sign and a conversion, or of any byte and a byte to copy.
-#[verifier::exec_allows_no_decreases_clause]
-fn pieces(o:&mut Out<'_>,t:Date<'_>,s:&[u8],loc:Locale)->(r:bool)
-    requires old(o).fine(),
+fn pieces(o:&mut Out<'_>,t:Date<'_>,s:&[u8],loc:Locale,levels:u8,Ghost(most):Ghost<nat>)->(r:bool)
+    requires old(o).fine(),ranked(s@,most),
     ensures final(o).after(*old(o)),
+    decreases levels,most+1,
 {
     let mut i=0;
     while i<s.len() && s.len()-i>=2
-        invariant i<=s.len(),o.after(*old(o)),
+        invariant i<=s.len(),i%2==0,o.after(*old(o)),ranked(s@,most),
         decreases s.len()-i
     {
         let b= *at(s,i+1);
-        let good=if *at(s,i)==b'%' {expansion(o,t,b,0,loc)} else {o.byte(b)};
+        assert(s@[i as int]==b'%' ==> rank(b)<=most) by {assert(b==s@[2*(i as int/2)+1]);}
+        let good=if *at(s,i)==b'%' {expansion(o,t,b,0,loc,levels)} else {o.byte(b)};
         if !good {return false;}
         i+=2;
     }
@@ -422,16 +452,17 @@ fn pieces(o:&mut Out<'_>,t:Date<'_>,s:&[u8],loc:Locale)->(r:bool)
 
 /// One of the four formats that a locale may replace. They go through the
 /// 100-byte buffer musl uses, so an empty or overlong expansion fails.
-#[verifier::exec_allows_no_decreases_clause]
-fn localized(o:&mut Out<'_>,t:Date<'_>,c:u8,s:&[u8],loc:Locale)->(r:bool)
-    requires old(o).fine(),
+fn localized(o:&mut Out<'_>,t:Date<'_>,c:u8,s:&[u8],loc:Locale,levels:u8)->(r:bool)
+    requires old(o).fine(),ranked(s@,2),
     ensures final(o).after(*old(o)),
+    decreases levels,0nat,
 {
+    if levels==0 {return false;}
     let mut buffer=[0u8;100];
     let mut part=Out{room:Room::over(&mut buffer),u:0};
     let n=match format_of(c,loc) {
-        Some(format)=>run(&mut part,format,t,loc),
-        None=>if pieces(&mut part,t,s,loc) {part.u} else {0},
+        Some(format)=>run(&mut part,format,t,loc,levels-1),
+        None=>if pieces(&mut part,t,s,loc,levels-1,Ghost(2)) {part.u} else {0},
     };
     if n==0 {return false;}
     let Some(s)=buffer.get(..n) else {return false;};
@@ -455,24 +486,24 @@ fn week(o:&mut Out<'_>,t:Date<'_>,c:u8,pad:u8)->(r:bool)
 }
 
 /// Appends one conversion. False if it is unknown, fails or fills the room.
-#[verifier::exec_allows_no_decreases_clause]
-fn expansion(o:&mut Out<'_>,t:Date<'_>,c:u8,pad:u8,loc:Locale)->(r:bool)
+fn expansion(o:&mut Out<'_>,t:Date<'_>,c:u8,pad:u8,loc:Locale,levels:u8)->(r:bool)
     requires old(o).fine(),
     ensures final(o).after(*old(o)),r ==> c!=0,
+    decreases levels,rank(c),
 {
     match c {
         b'a' | b'A' | b'b' | b'B' | b'h' | b'p'=>match name_text(t,c,loc) {
             Some(s)=>o.text(s),
             None=>o.byte(b'-'),
         },
-        b'c'=>localized(o,t,c,&[b'%',b'a',b' ',b' ',b'%',b'b',b' ',b' ',b'%',b'e',b' ',b' ',b'%',b'T',b' ',b' ',b'%',b'Y'],loc),
-        b'x'=>localized(o,t,c,&[b'%',b'm',b' ',b'/',b'%',b'd',b' ',b'/',b'%',b'y'],loc),
-        b'D'=>pieces(o,t,&[b'%',b'm',b' ',b'/',b'%',b'd',b' ',b'/',b'%',b'y'],loc),
-        b'F'=>pieces(o,t,&[b'%',b'Y',b' ',b'-',b'%',b'm',b' ',b'-',b'%',b'd'],loc),
-        b'R'=>pieces(o,t,&[b'%',b'H',b' ',b':',b'%',b'M'],loc),
-        b'T'=>pieces(o,t,&[b'%',b'H',b' ',b':',b'%',b'M',b' ',b':',b'%',b'S'],loc),
-        b'X'=>localized(o,t,c,&[b'%',b'H',b' ',b':',b'%',b'M',b' ',b':',b'%',b'S'],loc),
-        b'r'=>localized(o,t,c,&[b'%',b'I',b' ',b':',b'%',b'M',b' ',b':',b'%',b'S',b' ',b' ',b'%',b'p'],loc),
+        b'c'=>localized(o,t,c,&[b'%',b'a',b' ',b' ',b'%',b'b',b' ',b' ',b'%',b'e',b' ',b' ',b'%',b'T',b' ',b' ',b'%',b'Y'],loc,levels),
+        b'x'=>localized(o,t,c,&[b'%',b'm',b' ',b'/',b'%',b'd',b' ',b'/',b'%',b'y'],loc,levels),
+        b'D'=>pieces(o,t,&[b'%',b'm',b' ',b'/',b'%',b'd',b' ',b'/',b'%',b'y'],loc,levels,Ghost(0)),
+        b'F'=>pieces(o,t,&[b'%',b'Y',b' ',b'-',b'%',b'm',b' ',b'-',b'%',b'd'],loc,levels,Ghost(0)),
+        b'R'=>pieces(o,t,&[b'%',b'H',b' ',b':',b'%',b'M'],loc,levels,Ghost(0)),
+        b'T'=>pieces(o,t,&[b'%',b'H',b' ',b':',b'%',b'M',b' ',b':',b'%',b'S'],loc,levels,Ghost(0)),
+        b'X'=>localized(o,t,c,&[b'%',b'H',b' ',b':',b'%',b'M',b' ',b':',b'%',b'S'],loc,levels),
+        b'r'=>localized(o,t,c,&[b'%',b'I',b' ',b':',b'%',b'M',b' ',b':',b'%',b'S',b' ',b' ',b'%',b'p'],loc,levels),
         b'n'=>o.byte(10),
         b't'=>o.byte(9),
         b'%'=>o.byte(b'%'),
@@ -520,14 +551,15 @@ fn expansion(o:&mut Out<'_>,t:Date<'_>,c:u8,pad:u8,loc:Locale)->(r:bool)
 }
 
 /// %C, %F, %G and %Y with a width.
-#[verifier::exec_allows_no_decreases_clause]
-fn year_width(o:&mut Out<'_>,t:Date<'_>,c:u8,pad:u8,width:usize,plus:bool,loc:Locale)->(r:bool)
+#[allow(clippy::too_many_arguments)]
+fn year_width(o:&mut Out<'_>,t:Date<'_>,c:u8,pad:u8,width:usize,plus:bool,loc:Locale,levels:u8)->(r:bool)
     requires old(o).fine(),width>0,
     ensures final(o).after(*old(o)),r ==> c!=0,
+    decreases levels,5nat,
 {
     let mut tmp=[0u8;100];
     let mut part=Out{room:Room::over(&mut tmp),u:0};
-    if !expansion(&mut part,t,c,pad,loc) {return false;}
+    if !expansion(&mut part,t,c,pad,loc,levels) {return false;}
     let end=part.u;
     let Some(all)=tmp.get(..end) else {return false;};
     let mut from=0;
@@ -556,12 +588,12 @@ fn year_width(o:&mut Out<'_>,t:Date<'_>,c:u8,pad:u8,width:usize,plus:bool,loc:Lo
 
 /// What strftime returns: zero, or the length of the string in the room. The
 /// room holds a string in both cases, unless it is empty.
-#[verifier::exec_allows_no_decreases_clause]
-fn run(o:&mut Out<'_>,mut f:Text<'_,u8>,t:Date<'_>,loc:Locale)->(r:usize)
+fn run(o:&mut Out<'_>,mut f:Text<'_,u8>,t:Date<'_>,loc:Locale,levels:u8)->(r:usize)
     requires old(o).fine(),old(o).u==0,
     ensures final(o).size()==old(o).size(),length_of(final(o).room.all(),r as int,0u8),
         closed_by(final(o).room.all(),final(o).u as int,0u8),
         r!=0 ==> r==final(o).u,
+    decreases levels,6nat,
 {
     let n=o.room.len();
     while o.u<n
@@ -595,7 +627,7 @@ fn run(o:&mut Out<'_>,mut f:Text<'_,u8>,t:Date<'_>,loc:Locale)->(r:usize)
             c= *f.peek();
         }
         if c==0 {break;}
-        let good=if width==0 {expansion(o,t,c,pad,loc)} else {year_width(o,t,c,pad,width,plus,loc)};
+        let good=if width==0 {expansion(o,t,c,pad,loc,levels)} else {year_width(o,t,c,pad,width,plus,loc,levels)};
         if !good {break;}
         f.skip();
     }
@@ -649,6 +681,7 @@ unsafe extern "C" fn __strftime_l(
         format,
         Date(t.cast(), PhantomData),
         Locale(loc.cast()),
+        LEVELS,
     )
 }
 

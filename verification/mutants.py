@@ -860,6 +860,12 @@ ROWS = [
     ("strftime", "wide.rs", "push", "        self.used=i+1;\n", ""),
     ("strftime", "wide.rs", "finish", "{self.room.set(i,0);}", "{self.room.set(i,1);}"),
     ("strftime", "wide.rs", "append", "while from<count &&", "while"),
+    # A format of a locale that is inside itself.
+    ("strftime", "standalone.rs", "localized", "    if levels==0 {return false;}\n", ""),
+    ("strftime", "standalone.rs", "localized", "run(&mut part,format,t,loc,levels-1)", "run(&mut part,format,t,loc,levels)"),
+    ("strftime", "standalone.rs", "localized", "loc,levels-1,Ghost(2))", "loc,levels,Ghost(4))"),
+    ("strftime", "standalone.rs", "expansion", "b'R'=>pieces(o,t,&[b'%',b'H',", "b'R'=>pieces(o,t,&[b'%',b'R',"),
+    ("strftime", "standalone.rs", "name_of", "if i>=names.len()", "if i>names.len()"),
     ("strftime", "wide.rs", "convert", "    *at_mut(&mut bytes,end)=0;\n", ""),
     ("resolver", "conf.rs", "configure", "while i < 255 &&", "while i < 256 &&"),
     ("resolver", "conf.rs", "keyword", "&& word.len() < line.len() &&", "&& word.len() <= line.len() &&"),

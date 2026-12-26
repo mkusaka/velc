@@ -388,6 +388,17 @@ trust = {
     ("netdb", "local"): {"open_file", "fill", "close_file"},  # /etc/services
     # The struct tm of the C caller, errno, timegm, and the texts of locales and time zones.
     ("strftime", "standalone"): {"get", "offset", "zone", "seconds", "too_wide", "day", "month", "half", "format_of"},
+    ("resolver", "kernel"): {"mask", "unmask", "last_error", "set_error", "now", "socket", "close", "set_option", "bind",
+                             "connect", "send", "receive", "send_parts", "receive_parts", "wait", "source", "open", "read",
+                             "close_file"},
+    # malloc, inet_ntop and if_indextoname, and the lookups of the resolver unit.
+    ("netdb", "standalone"): {"look_up", "reverse_name", "write_address", "interface", "allocate"},
+    ("netdb", "service"): {"decimal", "is_number"},  # strtoul and strtol
+    ("netdb", "local"): {"open_services", "fill", "close_services"},  # /etc/services
+    # The struct tm of the C caller, errno, timegm, constant C strings, and the texts of
+    # locales and time zones.
+    ("strftime", "standalone"): {"get", "offset", "zone", "seconds_of", "too_wide", "Key", "DAYS", "MONTHS", "HALVES",
+                                 "FORMATS", "words", "own_format"},
     ("strftime", "wide"): {"parse", "widen"},  # wcstoul and mbstowcs
     # Arrays and strings of the C caller, memcpy, an array that is known to have values,
     # a slice as a room, bytes as pointers, and the string at the start of a slice.
@@ -462,7 +473,7 @@ def check_source(prefix):
         source = re.sub(r"//[^\n]*", "", path.read_text())
         if re.search(r"\b(?:assume|admit|assume_specification|axiom)\s*[(<\[]", source):
             raise SystemExit(f"unexpected proof assumption: {path}")
-        names = re.findall(r"#\[verifier::external_body\]\s*(?:#\[[^\]]+\]\s*)*(?:pub(?:\((?:super|crate)\))?\s+)?(?:const\s+)?(?:unsafe\s+)?(?:fn|(?:tracked )?struct)\s+(\w+)", source)
+        names = re.findall(r"#\[verifier::external_body\]\s*(?:#\[[^\]]+\]\s*)*(?:pub(?:\((?:super|crate)\))?\s+)?(?:const\s+)?(?:unsafe\s+)?(?:fn|const|(?:tracked )?struct)\s+(\w+)", source)
         if (len(names) != source.count("verifier::external_body") or
                 set(names) != trust.get((owner, path.stem), set())):
             raise SystemExit(f"review trust boundary {path}: {names}")

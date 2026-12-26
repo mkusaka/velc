@@ -1,6 +1,6 @@
 //! Wide calendar formatting uses the same LC_TIME data as strftime.
 use super::{
-    Date, Field, Locale, Out, Tm,
+    Date, Field, LEVELS, Locale, Out, Tm,
     caller::{Room, Text, at, at_mut, ended},
     expansion, name_text, slot, terminator,
 };
@@ -143,7 +143,6 @@ fn append(out:&mut WideOut<'_>,s:Text<'_,u8>,year:i32,plus:bool,width:usize)->(r
 }
 
 /// Appends one conversion. None ends the call at once, without a string.
-#[verifier::exec_allows_no_decreases_clause]
 fn convert(out:&mut WideOut<'_>,tm:Date<'_>,key:u8,pad:u8,plus:bool,width:usize,loc:Locale)->(r:Option<bool>)
     requires old(out).fine(),
     ensures final(out).after(*old(out)),r==Some(true) ==> key!=0,
@@ -157,7 +156,7 @@ fn convert(out:&mut WideOut<'_>,tm:Date<'_>,key:u8,pad:u8,plus:bool,width:usize,
     }
     let mut bytes=[0u8;100];
     let mut part=Out{room:Room::over(&mut bytes),u:0};
-    if !expansion(&mut part,tm,key,pad,loc) {return Some(false);}
+    if !expansion(&mut part,tm,key,pad,loc,LEVELS) {return Some(false);}
     let end=part.u;
     if end>=100 {return Some(false);}
     *at_mut(&mut bytes,end)=0;
@@ -165,7 +164,6 @@ fn convert(out:&mut WideOut<'_>,tm:Date<'_>,key:u8,pad:u8,plus:bool,width:usize,
 }
 
 /// What wcsftime returns: zero, or the length of the string in the room.
-#[verifier::exec_allows_no_decreases_clause]
 fn run(out:&mut WideOut<'_>,mut f:Text<'_,i32>,tm:Date<'_>,loc:Locale)->(r:usize)
     requires old(out).fine(),old(out).used==0,
     ensures final(out).size()==old(out).size(),length_of(final(out).room.all(),r as int,0i32),
