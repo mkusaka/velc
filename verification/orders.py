@@ -25,12 +25,13 @@ HERE = ROOT / "verification/orders"
 # Name with the number of threads: the most preemptions, or None for all orders.
 TESTS = {"lock2": None, "lock3": 3, "stream2": None, "stream3": 3, "mutex2": None, "mutex3": 3, "shared2": None,
          "shared3": 2, "once2": None, "once3": 2, "cond2": None, "cond3": 3, "timed3": 3, "spin2": None, "spin3": 1,
-         "barrier2": 4, "barrier3": 2}
+         "barrier2": 4, "barrier3": 2, "drawer2": None, "drawer3": 3, "berth2": None, "berth3": None}
 # File, right, wrong, tests that must fail.
 SYNC, EXTRA = "velc-sync/src/standalone.rs", "velc-thread_sync_extra/src/standalone.rs"
 WAIT = "velc-wait/src/standalone.rs"
 LOCK, STREAM, NORMAL = "velc-lock/src/lib.rs", "velc-stdio/src/stream_lock.rs", "velc-wait/src/normal.rs"
 WORD = "velc-lock/src/word.rs"
+ALLOC, POOL = "velc-alloc/src/allocator.rs", "velc-alloc/src/pool.rs"
 ROWS = [
     (LOCK, "FREE, HELD, Ordering::Acquire", "FREE, HELD, Ordering::Relaxed", ["lock2"]),
     (LOCK, "a, AWAITED, Ordering::Acquire", "a, AWAITED, Ordering::Relaxed", ["lock2"]),
@@ -55,6 +56,10 @@ ROWS = [
             {
                 a.load(Ordering::Relaxed)""", ["once2"]),
     (EXTRA, "b.phase.store(next_phase(phase), Release)", "b.phase.store(next_phase(phase), Relaxed)", ["barrier2"]),
+    (ALLOC, "swap(ptr::null_mut(), Ordering::Acquire)", "swap(ptr::null_mut(), Ordering::Relaxed)", ["drawer2"]),
+    (ALLOC, "base, Ordering::Release, Ordering::Relaxed", "base, Ordering::Relaxed, Ordering::Relaxed", ["drawer2"]),
+    (POOL, "self.0.load(Ordering::Acquire)", "self.0.load(Ordering::Relaxed)", ["berth2"]),
+    (POOL, "cast_mut(), Ordering::Release)", "cast_mut(), Ordering::Relaxed)", ["berth2"]),
     # The last thread ends the barrier although others still use it.
     (EXTRA, "if left == 0 {", "if left == 0 || op != 0 {", ["barrier2"]),
     # A thread that gives up removes its node a second time.
@@ -94,6 +99,12 @@ def calls(text):
 def structure(text, name):
     start = text.index(f"struct {name} {{")
     return "pub " + text[start:text.index("\n}\n", start) + 3]
+
+
+def place(text, name):
+    """A struct of one atomic word and its functions."""
+    start = text.index(f"struct {name}(")
+    return text[start:text.index("\n}\n", text.index(f"impl {name} {{", start)) + 3].replace("const fn", "fn").replace("    fn ", "    pub fn ")
 
 
 def sources(tree, row=None):
@@ -265,6 +276,19 @@ pub fn destroy(b: &Barrier) {
     b.leaving.store(100, Relaxed);
 }
 pub fn untouched(b: &Barrier) -> bool { b.leaving.load(Relaxed) == 100 }
+""")
+    (tree / "alloc.rs").write_text("""use core::ptr;
+use loom::sync::atomic::{AtomicPtr, Ordering};
+use vstd::prelude::*;
+/// The right to a mapping has no value at run time.
+pub struct Mapping;
+pub struct Class(pub loom::cell::UnsafeCell<u32>);
+verus! {
+""" + "pub " + place(read(ALLOC), "Drawer") + "pub " + place(read(POOL), "Berth") + """}
+pub fn new_drawer() -> Drawer { Drawer::empty(Ghost::assume_new()) }
+pub fn new_berth() -> Berth { Berth(AtomicPtr::new(ptr::null_mut())) }
+pub fn take(d: &Drawer) -> *mut u8 { d.take().0 }
+pub fn put(d: &Drawer, p: *mut u8) -> bool { d.put(p, Tracked::assume_new()).is_ok() }
 """)
 
 

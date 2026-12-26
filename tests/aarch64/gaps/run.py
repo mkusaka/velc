@@ -49,6 +49,7 @@ TESTS = {
     "cancel": [*NS, *ETC],
     "points": [*NS, *ETC],
     "forks": [],
+    "blocks": [],
     "addrinfo": None,
     "accounts": [*NS, *RUN],
 }

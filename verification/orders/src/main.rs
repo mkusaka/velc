@@ -54,6 +54,8 @@ mod kernel {
     }
 }
 
+#[path = "velc/alloc.rs"]
+mod alloc;
 #[path = "velc/extra.rs"]
 mod extra;
 #[path = "velc/lock.rs"]
@@ -161,6 +163,36 @@ fn meet(b: &Guarded<extra::Barrier>, id: u32) {
     }
 }
 
+/// Each thread puts away a mapping that it wrote to, and takes one. Loom
+/// reports it if two have the same one, or if one may miss what was written.
+fn reuse(d: &alloc::Drawer, _: u32) {
+    let add = |p: *mut u8| {
+        // SAFETY: never freed, and loom reports a second thread.
+        unsafe { (*p.cast::<UnsafeCell<u32>>()).with_mut(|n| *n += 1) };
+    };
+    let mine = Box::into_raw(Box::new(UnsafeCell::new(0u32))).cast();
+    add(mine);
+    if !alloc::put(d, mine) {
+        add(mine);
+    }
+    let found = alloc::take(d);
+    if !found.is_null() {
+        add(found);
+    }
+}
+/// Who finds a class sees it as it was written.
+fn publish(b: &alloc::Berth, id: u32) {
+    if id == 1 {
+        let class = Box::leak(Box::new(alloc::Class(UnsafeCell::new(0))));
+        // SAFETY: loom reports a second thread.
+        class.0.with_mut(|n| unsafe { *n = 7 });
+        b.fill(class);
+    } else if let Some(class) = b.look() {
+        // SAFETY: loom reports a writer.
+        assert_eq!(class.0.with(|n| unsafe { *n }), 7);
+    }
+}
+
 fn main() {
     let name = std::env::args().nth(1).expect("a test");
     let (name, threads) = name.split_at(name.len() - 1);
@@ -199,6 +231,8 @@ fn main() {
             },
             |s, _| assert!(s.get() == 1 || s.get() == 2),
         ),
+        "drawer" => check(threads, alloc::new_drawer, reuse, no_end),
+        "berth" => check(threads, alloc::new_berth, publish, no_end),
         "cond" => check(threads, || Guarded::new(wait::Pair::new()), broadcast, no_end),
         "timed" => check(threads, || Guarded::new(wait::Pair::new()), give_up, no_end),
         "barrier" => check(threads, move || Guarded::new(extra::new_barrier(threads)), meet, |b, _| assert!(extra::untouched(&b.0))),
