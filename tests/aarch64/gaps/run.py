@@ -70,6 +70,7 @@ TESTS = {
     "calendar": [],
     "translations": [],
     "charsets": [],
+    "streams": [],
 }
 
 
