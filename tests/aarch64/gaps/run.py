@@ -37,6 +37,7 @@ TESTS = {
     "wordexp": [],  # musl defines wordfree in the same archive member
     "shadow": [*NS, *ETC],
     "names": [],
+    "catalogs": [],
     "admin": [*NS, "-pf", "--mount-proc"],
     "ids": [*ROOT, "-pf", "--mount-proc"],
     "clone": [],
