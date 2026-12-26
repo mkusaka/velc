@@ -128,7 +128,12 @@ units = {
     "exp": (13, {"":"input_class table_split shift_range exp2_usual exp2_class exp2_adjust"}),
     "fmod": (81, {"":"residue normalize64 normalize32 compute64 compute32 semantic64 semantic32 scaled_mod order_value"}),
     "strptime": (25, {"": "white decimal alpha fold whitespace lane range_width range_value read_range field_slot match_bytes signed_bits date_year marked_year zone_digits meridiem date_window project_end date_error complete_match"}),
-    "strftime": (12, {"": "slot terminator next_used format_result classify width_digit width_step year_pad digit_step iso_week"}),
+    "strftime": (68, {
+        "": ("slot terminator next_used format_result classify width_digit width_step year_pad digit_step iso_week leap num "
+             "Out::byte Out::bytes Out::text Out::repeat Out::stop Out::number name_text format_translation pieces localized "
+             "week expansion year_width run field_digits"),
+        "wide": "field_width year_prefix WideOut::push WideOut::put WideOut::finish append convert run",
+        "caller": "Room::new Room::set put Text::new Text::peek Text::skip Text::place at at_mut"}),
     "procfd": (14, {"": "error priority path_result same width ascii_at proc_path"}),
     "rng": (16, {"": "initial advance advance_r output output_r pack48 unpack48 advance48 positive48 signed48 seed_words48 ieee48"}),
     "identity": (5, {"": "number outcome read_number capability_number"}),
@@ -281,7 +286,7 @@ conjured = {
     ("wait", "normal"): 2, ("wait", "gate"): 2, ("sync", "standalone"): 1, ("thread_sync_extra", "standalone"): 3,
     ("regex", "block"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
     ("alloc", "allocator"): 2, ("alloc", "block"): 4, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 2,
-    ("stdio", "buffer"): 2, ("caller", "lib"): 2,
+    ("stdio", "buffer"): 2, ("caller", "lib"): 3,
     ("stdio", "memstream"): 1,
     ("ldso", "tables"): 3, ("ldso", "records"): 6, ("ldso", "shelf"): 2, ("ldso", "mapping"): 1,
     ("ldso", "stores"): 2,
@@ -348,8 +353,12 @@ trust = {
     ("resolver", "kernel"): {"mask", "unmask", "last_error", "set_error", "now", "socket", "close", "set_option", "bind",
                              "connect", "send", "receive", "send_parts", "receive_parts", "wait", "source", "open", "read",
                              "close_file"},
-    # Arrays and strings of the C caller, memcpy, and an array that is known to have values.
-    ("caller", "lib"): {"lend", "string", "measured", "limited", "bytes", "filled", "copy", "array"},
+    # The struct tm of the C caller, errno, timegm, and the texts of locales and time zones.
+    ("strftime", "standalone"): {"get", "offset", "zone", "seconds", "too_wide", "day", "month", "half", "format_of"},
+    ("strftime", "wide"): {"parse", "widen"},  # wcstoul and mbstowcs
+    # Arrays and strings of the C caller, memcpy, an array that is known to have values,
+    # a slice as a room, and the string at the start of a slice.
+    ("caller", "lib"): {"lend", "over", "string", "ended", "measured", "limited", "bytes", "filled", "copy", "array"},
     ("glob", "standalone"): {"wordfree_release_slot"},  # one C slot load + native free; allocation/lifetime is caller-owned
     # The promises of a C caller about its memory, C functions and the kernel.
     ("stdio", "buffer"): {"lend", "given", "valued", "copy", "copy_within", "zero", "kernel_read", "kernel_readv",

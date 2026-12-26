@@ -3,8 +3,14 @@
 #![allow(clippy::unnecessary_cast)]
 #![deny(unsafe_op_in_unsafe_fn)]
 use core::ffi::{CStr, c_char, c_long, c_void};
+use core::marker::PhantomData;
 use core::ptr::null;
 use vstd::prelude::*;
+#[cfg(verus_keep_ghost)]
+use vstd::raw_ptr::MemContents;
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
+use caller::{Room, Text, at};
 #[path = "../../velc-mb/src/translate.rs"]
 mod translate;
 use translate::{LC_TIME, translated};
@@ -24,6 +30,8 @@ struct Tm {
     off: c_long,
     zone: *const c_char,
 }
+const _: () =
+    assert!(core::mem::offset_of!(Tm, dst) == 32 && core::mem::offset_of!(Tm, off) == 40);
 
 unsafe extern "C" {
     fn __velc_current_zone_name(p: *const c_char) -> *const c_char;
@@ -35,7 +43,7 @@ fn slot(used:usize,n:usize)->(r:Option<usize>)
     ensures match r {Some(k)=>k==used&&k<n,None=>used>=n},
 { if used<n {Some(used)} else {None} }
 fn terminator(used:usize,n:usize)->(r:Option<usize>)
-    ensures match r {Some(k)=>k<n&&k<=used&&(used<n ==> k==used),None=>n==0},
+    ensures match r {Some(k)=>k<n&&k==if used<n {used as int} else {n-1},None=>n==0},
 { if n==0 {None} else if used<n {Some(used)} else {Some(n-1)} }
 fn next_used(used:usize,n:usize)->(r:(usize,bool))
     requires used<n
@@ -128,359 +136,512 @@ const MONTHS: [[&CStr; 2]; 12] = [
     [c"Nov", c"November"],
     [c"Dec", c"December"],
 ];
+const HALVES: [[&CStr; 2]; 2] = [[c"AM"; 2], [c"PM"; 2]];
 
-struct Out {
-    p: *mut c_char,
-    n: usize,
-    u: usize,
+/// A name in the locale `loc`, or None for a number that has none.
+fn name_of(names: &'static [[&'static CStr; 2]], i: i32, full: bool, loc: Locale) -> Option<Words> {
+    let [short, long] = names.get(i as usize)?;
+    // SAFETY: the locale is live. The text is a permanent C string.
+    Some(unsafe {
+        Text::bytes(translated(if full { long } else { short }, LC_TIME, loc.0.cast()).cast())
+    })
 }
-impl Out {
-    fn byte(&mut self, b: u8) -> bool {
-        let Some(k) = slot(self.u, self.n) else {
-            return false;
-        };
-        unsafe {
-            self.p.add(k).write(b as c_char);
-        }
-        let (used, rest) = next_used(k, self.n);
-        self.u = used;
+
+/// `timegm` with a clean errno, which tells a failure from the second before 1970.
+fn seconds_of(t: Date<'_>) -> Option<i64> {
+    let mut v = Tm {
+        sec: t.get(Field::Sec),
+        min: t.get(Field::Min),
+        hour: t.get(Field::Hour),
+        mday: t.get(Field::Mday),
+        mon: t.get(Field::Mon),
+        yr: t.get(Field::Year),
+        wday: 0,
+        yday: 0,
+        dst: 0,
+        off: 0,
+        zone: null(),
+    };
+    // SAFETY: the runtime owns an errno slot for every thread, and `v` is live.
+    unsafe {
+        let errno = __errno_location();
+        let saved = errno.read();
+        errno.write(0);
+        let tick = timegm(&mut v);
+        let fail = tick == -1 && errno.read() != 0;
+        errno.write(saved);
+        if fail { None } else { Some(tick) }
+    }
+}
+
+verus! {
+/// Whether the first `n` elements have a value.
+spec fn known<T>(now:Seq<MemContents<T>>,n:int)->bool {
+    forall|i:int|0<=i<n ==> #[trigger] now[i]!=MemContents::<T>::Uninit
+}
+/// Where the zero is after `used` of `n` elements were stored.
+spec fn end_of(used:int,n:int)->int {if used<n {used} else {n-1}}
+/// The array holds a string, whose zero is where `end_of` says.
+spec fn closed_by<T>(now:Seq<MemContents<T>>,used:int,zero:T)->bool {
+    now.len()>0 ==> known(now,end_of(used,now.len() as int))
+        && now[end_of(used,now.len() as int)]==MemContents::Init(zero)
+}
+/// What strftime and wcsftime return: zero, or the length of the string.
+spec fn length_of<T>(now:Seq<MemContents<T>>,r:int,zero:T)->bool {
+    r!=0 ==> 0<r<now.len() && known(now,r) && now[r]==MemContents::Init(zero)
+}
+
+/// The output: the first `u` bytes of the room have a value.
+struct Out<'a> {room:Room<'a,u8>,u:usize}
+impl<'a> Out<'a> {
+    spec fn size(self)->int {self.room.all().len() as int}
+    spec fn fine(self)->bool {self.u<=self.size() && known(self.room.all(),self.u as int)}
+    /// More was stored behind what was there.
+    spec fn after(self,before:Self)->bool {
+        self.fine() && self.size()==before.size() && self.u>=before.u
+    }
+
+    /// Stores one byte. False if there is no place for another one.
+    fn byte(&mut self,b:u8)->(r:bool)
+        requires old(self).fine(),
+        ensures final(self).after(*old(self)),r==(old(self).u+1<old(self).size()),
+            r ==> final(self).u==old(self).u+1
+                && final(self).room.all()[old(self).u as int]==MemContents::Init(b),
+    {
+        let n=self.room.len();
+        let Some(k)=slot(self.u,n) else {return false;};
+        self.room.set(k,b);
+        let (used,rest)=next_used(k,n);
+        self.u=used;
         rest
     }
-    fn bytes(&mut self, s: &[u8]) -> bool {
-        for &b in s {
-            if !self.byte(b) {
-                return false;
-            }
+    fn bytes(&mut self,s:&[u8])->(r:bool)
+        requires old(self).fine(),
+        ensures final(self).after(*old(self)),r ==> final(self).u==old(self).u+s.len(),
+    {
+        let mut i=0;
+        while i<s.len()
+            invariant i<=s.len(),self.after(*old(self)),self.u==old(self).u+i,
+            decreases s.len()-i
+        {
+            if !self.byte(*at(s,i)) {return false;}
+            i+=1;
         }
         true
     }
-    fn stop(&mut self) {
-        if let Some(k) = terminator(self.u, self.n) {
-            unsafe {
-                self.p.add(k).write(0);
-            }
+    fn text(&mut self,words:Text<'_,u8>)->(r:bool)
+        requires old(self).fine(),
+        ensures final(self).after(*old(self)),r ==> final(self).u==old(self).u+words.rest().len(),
+    {
+        let mut s=words;
+        loop
+            invariant self.after(*old(self)),self.u+s.rest().len()==old(self).u+words.rest().len(),
+            decreases s.rest().len()
+        {
+            let b=*s.peek();
+            if b==0 {return true;}
+            if !self.byte(b) {return false;}
+            s.skip();
         }
     }
-    fn number(&mut self, value: i64, width: usize, pad: u8, force_sign: bool) -> bool {
-        let mut bytes = [0; 20];
-        let mut m = value.unsigned_abs();
-        let mut digits = 0usize;
-        for dst in &mut bytes {
-            let (q, b) = digit_step(m);
-            *dst = b;
-            m = q;
-            digits += 1;
-            if m == 0 {
-                break;
-            }
-        }
-        let sign = if value < 0 {
-            b'-'
-        } else if force_sign {
-            b'+'
-        } else {
-            0
-        };
-        let padding = if pad == b'-' {
-            0
-        } else {
-            width.saturating_sub(digits + usize::from(sign != 0))
-        };
-        if pad == b'_' {
-            for _ in 0..padding {
-                if !self.byte(b' ') {
-                    return false;
-                }
-            }
-        }
-        if sign != 0 && !self.byte(sign) {
-            return false;
-        }
-        if pad != b'_' {
-            for _ in 0..padding {
-                if !self.byte(b'0') {
-                    return false;
-                }
-            }
-        }
-        let Some(w) = bytes.get(..digits) else {
-            return false;
-        };
-        for &b in w.iter().rev() {
-            if !self.byte(b) {
-                return false;
-            }
+    fn repeat(&mut self,b:u8,count:usize)->(r:bool)
+        requires old(self).fine(),
+        ensures final(self).after(*old(self)),r ==> final(self).u==old(self).u+count,
+    {
+        let mut i=0;
+        while i<count
+            invariant i<=count,self.after(*old(self)),self.u==old(self).u+i,
+            decreases count-i
+        {
+            if !self.byte(b) {return false;}
+            i+=1;
         }
         true
     }
-}
-fn leap(y: i64) -> bool {
-    y % 4 == 0 && (y % 100 != 0 || y % 400 == 0)
-}
-fn num(o: &mut Out, v: i64, w: usize, pad: u8) -> bool {
-    o.number(v, w, pad, false)
-}
-/// The permanent text of a day, month or half-day conversion, or None for
-/// another conversion or an out-of-range field.
-fn name_text(t: *const Tm, c: u8, loc: *const c_void) -> Option<*const c_char> {
-    // SAFETY: the calendar fields are initialized and the locale is live.
-    unsafe {
-        let names = match c {
-            b'a' | b'A' => DAYS.get((*t).wday as usize)?,
-            b'b' | b'B' | b'h' => MONTHS.get((*t).mon as usize)?,
-            b'p' if (*t).hour >= 12 => &[c"PM"; 2],
-            b'p' => &[c"AM"; 2],
-            _ => return None,
+    /// The zero at the end, over the last byte if there is no more place.
+    fn stop(&mut self)
+        requires old(self).fine(),
+        ensures final(self).u==old(self).u,final(self).size()==old(self).size(),
+            closed_by(final(self).room.all(),final(self).u as int,0u8),
+    {
+        if let Some(k)=terminator(self.u,self.room.len()) {self.room.set(k,0);}
+    }
+    fn number(&mut self,value:i64,width:usize,pad:u8,force_sign:bool)->(r:bool)
+        requires old(self).fine(),
+        ensures final(self).after(*old(self)),r ==> final(self).u>old(self).u,
+    {
+        let mut bytes=[0u8;20];
+        let mut m=if value<0 {0u64.wrapping_sub(value as u64)} else {value as u64};
+        let mut digits=0usize;
+        // 20 digits are enough for every m.
+        while digits<20
+            invariant digits<=20,
+            ensures 0<digits<=20,
+            decreases 20-digits
+        {
+            let (q,b)=digit_step(m);
+            bytes[digits]=b;
+            m=q;
+            digits+=1;
+            if m==0 {break;}
+        }
+        let sign=if value<0 {b'-'} else if force_sign {b'+'} else {0};
+        let padding=if pad==b'-' {0} else {
+            width.saturating_sub(digits+if sign!=0 {1usize} else {0})
         };
-        let [short, full] = names;
-        let name = if matches!(c, b'A' | b'B') {
-            full
-        } else {
-            short
-        };
-        Some(translated(name, LC_TIME, loc))
-    }
-}
-/// Expand a locale's own format. An untranslated one is expanded in place by
-/// the caller; a translation goes through the 100-byte buffer musl uses, so
-/// an empty or overlong expansion fails.
-fn format_translation(
-    o: &mut Out,
-    t: *const Tm,
-    s: &'static CStr,
-    loc: *const c_void,
-) -> Option<bool> {
-    // SAFETY: the locale object is live, and the buffer is writable for its whole length.
-    unsafe {
-        let format = translated(s, LC_TIME, loc);
-        if core::ptr::eq(format, s.as_ptr()) {
-            return None;
+        if pad==b'_' && !self.repeat(b' ',padding) {return false;}
+        if sign!=0 && !self.byte(sign) {return false;}
+        if pad!=b'_' && !self.repeat(b'0',padding) {return false;}
+        let ghost start=self.u;
+        let ghost all=digits;
+        while digits>0
+            invariant digits<=all<=20,self.after(*old(self)),self.u==start+(all-digits),start>=old(self).u,
+            decreases digits
+        {
+            digits-=1;
+            if !self.byte(*at(&bytes,digits)) {return false;}
         }
-        let mut buffer = [0u8; 100];
-        let n = __strftime_l(buffer.as_mut_ptr().cast(), 100, format, t, loc.cast_mut());
-        Some(n != 0 && buffer.get(..n).is_some_and(|b| o.bytes(b)))
-    }
-}
-fn expansion(o: &mut Out, t: *const Tm, c: u8, pad: u8, loc: *const c_void) -> bool {
-    macro_rules! field {
-        ($x:ident) => {
-            unsafe { (*t).$x as i64 }
-        };
-    }
-    macro_rules! composite {
-        ($s:literal) => {{
-            let mut good = true;
-            for pair in $s.chunks_exact(2) {
-                if let [k, b] = pair {
-                    if !if *k == b'%' {
-                        expansion(o, t, *b, 0, loc)
-                    } else {
-                        o.byte(*b)
-                    } {
-                        good = false;
-                        break;
-                    }
-                }
-            }
-            good
-        }};
-    }
-    // The locale's format is the C string; its pieces are the fast path.
-    macro_rules! localized {
-        ($format:literal, $pieces:literal) => {
-            match format_translation(o, t, $format, loc) {
-                Some(done) => done,
-                None => composite!($pieces),
-            }
-        };
-    }
-    match c {
-        b'a' | b'A' | b'b' | b'B' | b'h' | b'p' => match name_text(t, c, loc) {
-            // SAFETY: locale texts are permanent C strings.
-            Some(p) => o.bytes(unsafe { CStr::from_ptr(p) }.to_bytes()),
-            None => o.byte(b'-'),
-        },
-        b'c' => localized!(c"%a %b %e %T %Y", b"%a  %b  %e  %T  %Y"),
-        b'x' => localized!(c"%m/%d/%y", b"%m /%d /%y"),
-        b'D' => composite!(b"%m /%d /%y"),
-        b'F' => composite!(b"%Y -%m -%d"),
-        b'R' => composite!(b"%H :%M"),
-        b'T' => composite!(b"%H :%M :%S"),
-        b'X' => localized!(c"%H:%M:%S", b"%H :%M :%S"),
-        b'r' => localized!(c"%I:%M:%S %p", b"%I :%M :%S  %p"),
-        b'n' => o.byte(10),
-        b't' => o.byte(9),
-        b'%' => o.byte(b'%'),
-        b'Y' => {
-            let y = field!(yr) + 1900;
-            o.number(y, 4, pad, y >= 10000)
-        }
-        b'y' => num(o, ((field!(yr) + 1900) % 100).abs(), 2, pad),
-        b'C' => num(o, (field!(yr) + 1900) / 100, 2, pad),
-        b'e' | b'd' => num(
-            o,
-            field!(mday),
-            2,
-            if c == b'e' && pad == 0 { b'_' } else { pad },
-        ),
-        b'H' => num(o, field!(hour), 2, pad),
-        b'I' => {
-            let h = field!(hour);
-            num(
-                o,
-                if h == 0 {
-                    12
-                } else if h > 12 {
-                    h - 12
-                } else {
-                    h
-                },
-                2,
-                pad,
-            )
-        }
-        b'j' => num(o, field!(yday) + 1, 3, pad),
-        b'm' => num(o, field!(mon) + 1, 2, pad),
-        b'M' => num(o, field!(min), 2, pad),
-        b'S' => num(o, field!(sec), 2, pad),
-        b'w' | b'u' => {
-            let w = field!(wday);
-            num(o, if w == 0 && c == b'u' { 7 } else { w }, 1, pad)
-        }
-        b'U' | b'W' | b'V' | b'g' | b'G' => {
-            let w = field!(wday);
-            let d = field!(yday);
-            let y = field!(yr) + 1900;
-            if !(0..=6).contains(&w) || !(0..=365).contains(&d) {
-                return false;
-            }
-            if c == b'U' || c == b'W' {
-                return num(
-                    o,
-                    (d + 7 - if c == b'U' { w } else { (w + 6) % 7 }) / 7,
-                    2,
-                    pad,
-                );
-            }
-            let week = iso_week(w, d, leap(y), leap(y - 1));
-            let iso = if d < 3 && week != 1 {
-                y - 1
-            } else if d > 360 && week == 1 {
-                y + 1
-            } else {
-                y
-            };
-            if c == b'V' {
-                num(o, week, 2, pad)
-            } else if c == b'g' {
-                num(o, iso % 100, 2, pad)
-            } else {
-                num(o, iso, 4, pad)
-            }
-        }
-        b'z' => {
-            if field!(dst) < 0 {
-                return true;
-            }
-            let x = field!(off);
-            o.number(x / 3600 * 100 + x % 3600 / 60, 5, b'0', true)
-        }
-        b'Z' => {
-            if field!(dst) < 0 {
-                return true;
-            }
-            // Resolve by identity under the timezone owner, never read a
-            // foreign pointer. The returned text is immutable and interned.
-            let p = unsafe { __velc_current_zone_name((*t).zone) };
-            let mut i = 0;
-            loop {
-                let b = unsafe { p.add(i).read() } as u8;
-                if b == 0 {
-                    return true;
-                }
-                if !o.byte(b) {
-                    return false;
-                }
-                i += 1;
-            }
-        }
-        b's' => {
-            let mut v = Tm {
-                sec: field!(sec) as i32,
-                min: field!(min) as i32,
-                hour: field!(hour) as i32,
-                mday: field!(mday) as i32,
-                mon: field!(mon) as i32,
-                yr: field!(yr) as i32,
-                wday: 0,
-                yday: 0,
-                dst: 0,
-                off: 0,
-                zone: null(),
-            };
-            let errno = unsafe { __errno_location() };
-            let saved = unsafe { errno.read() };
-            unsafe {
-                errno.write(0);
-            }
-            let tick = unsafe { timegm(&mut v) };
-            let fail = tick == -1 && unsafe { errno.read() } != 0;
-            unsafe {
-                errno.write(saved);
-            }
-            if fail {
-                return false;
-            }
-            if let Some(k) = tick.checked_sub(field!(off)) {
-                num(o, k, 1, pad)
-            } else {
-                false
-            }
-        }
-        _ => false,
+        true
     }
 }
 
-fn year_width(o: &mut Out, t: *const Tm, c: u8, pad: u8, width: usize, plus: bool) -> bool {
-    // The year conversions have no locale text.
-    let loc = null();
-    let mut tmp = [0u8; 100];
-    let mut part = Out {
-        p: tmp.as_mut_ptr().cast(),
-        n: tmp.len(),
-        u: 0,
+/// A text of a locale or a time zone. It lives as long as the process.
+type Words=Text<'static,u8>;
+
+/// Null for the locale of the calling thread, or a live locale object.
+#[derive(Clone,Copy)]
+struct Locale(*const u8);
+
+/// The `int` members of a `struct tm`, in their order.
+#[derive(Clone,Copy)]
+enum Field {Sec,Min,Hour,Mday,Mon,Year,Wday,Yday,Dst}
+
+/// The `struct tm` of a C caller. Only the members that a conversion uses need
+/// to have a value, so there is no reference to it.
+#[derive(Clone,Copy)]
+struct Date<'a>(*const i32,PhantomData<&'a i32>);
+
+impl<'a> Date<'a> {
+    /// The member `f`, which may have any value.
+    #[verifier::external_body]
+    #[inline(always)]
+    fn get(self,f:Field)->i32 {
+        // SAFETY: the caller of strftime gives the members that the conversion
+        // uses a value; the first nine are an array of int.
+        unsafe {self.0.add(f as usize).read()}
+    }
+    #[verifier::external_body]
+    #[inline(always)]
+    fn offset(self)->i64 {
+        // SAFETY: as for `get`.
+        unsafe {(&raw const (*self.0.cast::<Tm>()).off).read()}
+    }
+    /// The name of the time zone.
+    #[verifier::external_body]
+    #[inline(always)]
+    fn zone(self)->Words {
+        // SAFETY: as for `get`. The timezone owner looks for the pointer among
+        // its own names and never reads through a foreign one. What it returns is
+        // immutable and stays.
+        unsafe {Text::bytes(__velc_current_zone_name((*self.0.cast::<Tm>()).zone).cast())}
+    }
+    /// The seconds since 1970, if they fit.
+    #[verifier::external_body]
+    #[inline(always)]
+    fn seconds(self)->Option<i64> {seconds_of(self)}
+}
+
+/// Sets errno to ERANGE.
+#[verifier::external_body]
+#[inline(always)]
+fn too_wide() {
+    // SAFETY: the runtime owns an errno slot for every thread.
+    unsafe {__errno_location().write(34)}
+}
+
+#[verifier::external_body]
+#[inline(always)]
+fn day(i:i32,full:bool,loc:Locale)->Option<Words> {name_of(&DAYS,i,full,loc)}
+#[verifier::external_body]
+#[inline(always)]
+fn month(i:i32,full:bool,loc:Locale)->Option<Words> {name_of(&MONTHS,i,full,loc)}
+#[verifier::external_body]
+#[inline(always)]
+fn half(afternoon:bool,loc:Locale)->Option<Words> {name_of(&HALVES,afternoon as i32,true,loc)}
+/// The locale's own format for %c, %x, %X or %r, if it has one.
+#[verifier::external_body]
+fn format_of(c:u8,loc:Locale)->Option<Words> {
+    let s=match c {
+        b'c'=>c"%a %b %e %T %Y",
+        b'x'=>c"%m/%d/%y",
+        b'X'=>c"%H:%M:%S",
+        _=>c"%I:%M:%S %p",
     };
-    if !expansion(&mut part, t, c, pad, loc) {
-        return false;
+    // SAFETY: the locale is live. The text is a permanent C string.
+    unsafe {
+        let format=translated(s,LC_TIME,loc.0.cast());
+        if core::ptr::eq(format,s.as_ptr()) {None} else {Some(Text::bytes(format.cast()))}
     }
-    let Some(mut content) = tmp.get(..part.u) else {
-        return false;
-    };
-    if matches!(content.first(), Some(b'+' | b'-')) {
-        let Some(x) = content.get(1..) else {
-            return false;
-        };
-        content = x;
+}
+
+fn leap(y:i64)->bool {y%4==0 && (y%100!=0 || y%400==0)}
+
+fn num(o:&mut Out<'_>,v:i64,w:usize,pad:u8)->(r:bool)
+    requires old(o).fine(),
+    ensures final(o).after(*old(o)),
+{o.number(v,w,pad,false)}
+
+/// The text of a day, month or half-day conversion, or None for another
+/// conversion or a member out of range.
+fn name_text(t:Date<'_>,c:u8,loc:Locale)->(r:Option<Words>)
+    ensures r.is_some() ==> c!=0,
+{
+    match c {
+        b'a' | b'A'=>day(t.get(Field::Wday),c==b'A',loc),
+        b'b' | b'B' | b'h'=>month(t.get(Field::Mon),c==b'B',loc),
+        b'p'=>half(t.get(Field::Hour)>=12,loc),
+        _=>None,
     }
-    while content.first() == Some(&b'0') && content.get(1).is_some_and(|b| width_digit(*b)) {
-        let Some(x) = content.get(1..) else {
-            return false;
-        };
-        content = x;
+}
+
+/// Expands a locale's own format. An untranslated one is expanded in place by
+/// the caller; a translation goes through the 100-byte buffer musl uses, so
+/// an empty or overlong expansion fails.
+#[verifier::exec_allows_no_decreases_clause]
+fn format_translation(o:&mut Out<'_>,t:Date<'_>,format:Words,loc:Locale)->(r:bool)
+    requires old(o).fine(),
+    ensures final(o).after(*old(o)),
+{
+    let mut buffer=[0u8;100];
+    let mut part=Out{room:Room::over(&mut buffer),u:0};
+    let n=run(&mut part,format,t,loc);
+    if n==0 {return false;}
+    let Some(s)=buffer.get(..n) else {return false;};
+    o.bytes(s)
+}
+
+/// Pairs of a percent sign and a conversion, or of any byte and a byte to copy.
+#[verifier::exec_allows_no_decreases_clause]
+fn pieces(o:&mut Out<'_>,t:Date<'_>,s:&[u8],loc:Locale)->(r:bool)
+    requires old(o).fine(),
+    ensures final(o).after(*old(o)),
+{
+    let mut i=0;
+    while i<s.len() && s.len()-i>=2
+        invariant i<=s.len(),o.after(*old(o)),
+        decreases s.len()-i
+    {
+        let b=*at(s,i+1);
+        let good=if *at(s,i)==b'%' {expansion(o,t,b,0,loc)} else {o.byte(b)};
+        if !good {return false;}
+        i+=2;
     }
-    let total = content.len();
-    let count = content.iter().take_while(|&&x| width_digit(x)).count();
-    let negative = unsafe { (*t).yr } < -1900;
-    let (sign, width) = year_pad(width, total, count, c == b'C', negative, plus);
-    if sign != 0 && !o.byte(sign) {
-        return false;
+    true
+}
+
+/// One of the four formats that a locale may replace.
+#[verifier::exec_allows_no_decreases_clause]
+fn localized(o:&mut Out<'_>,t:Date<'_>,c:u8,s:&[u8],loc:Locale)->(r:bool)
+    requires old(o).fine(),
+    ensures final(o).after(*old(o)),
+{
+    match format_of(c,loc) {
+        Some(format)=>format_translation(o,t,format,loc),
+        None=>pieces(o,t,s,loc),
     }
-    for _ in 0..width.saturating_sub(total) {
-        if !o.byte(b'0') {
-            return false;
+}
+
+/// The conversions that count weeks.
+fn week(o:&mut Out<'_>,t:Date<'_>,c:u8,pad:u8)->(r:bool)
+    requires old(o).fine(),
+    ensures final(o).after(*old(o)),
+{
+    let w=t.get(Field::Wday) as i64;
+    let d=t.get(Field::Yday) as i64;
+    let y=t.get(Field::Year) as i64+1900;
+    if w<0 || w>6 || d<0 || d>365 {return false;}
+    if c==b'U' || c==b'W' {
+        return num(o,(d+7-if c==b'U' {w} else {(w+6)%7})/7,2,pad);
+    }
+    let week=iso_week(w,d,leap(y),leap(y-1));
+    let iso=if d<3 && week!=1 {y-1} else if d>360 && week==1 {y+1} else {y};
+    if c==b'V' {num(o,week,2,pad)} else if c==b'g' {num(o,iso%100,2,pad)} else {num(o,iso,4,pad)}
+}
+
+/// Appends one conversion. False if it is unknown, fails or fills the room.
+#[verifier::exec_allows_no_decreases_clause]
+fn expansion(o:&mut Out<'_>,t:Date<'_>,c:u8,pad:u8,loc:Locale)->(r:bool)
+    requires old(o).fine(),
+    ensures final(o).after(*old(o)),r ==> c!=0,
+{
+    match c {
+        b'a' | b'A' | b'b' | b'B' | b'h' | b'p'=>match name_text(t,c,loc) {
+            Some(s)=>o.text(s),
+            None=>o.byte(b'-'),
+        },
+        b'c'=>localized(o,t,c,&[b'%',b'a',b' ',b' ',b'%',b'b',b' ',b' ',b'%',b'e',b' ',b' ',b'%',b'T',b' ',b' ',b'%',b'Y'],loc),
+        b'x'=>localized(o,t,c,&[b'%',b'm',b' ',b'/',b'%',b'd',b' ',b'/',b'%',b'y'],loc),
+        b'D'=>pieces(o,t,&[b'%',b'm',b' ',b'/',b'%',b'd',b' ',b'/',b'%',b'y'],loc),
+        b'F'=>pieces(o,t,&[b'%',b'Y',b' ',b'-',b'%',b'm',b' ',b'-',b'%',b'd'],loc),
+        b'R'=>pieces(o,t,&[b'%',b'H',b' ',b':',b'%',b'M'],loc),
+        b'T'=>pieces(o,t,&[b'%',b'H',b' ',b':',b'%',b'M',b' ',b':',b'%',b'S'],loc),
+        b'X'=>localized(o,t,c,&[b'%',b'H',b' ',b':',b'%',b'M',b' ',b':',b'%',b'S'],loc),
+        b'r'=>localized(o,t,c,&[b'%',b'I',b' ',b':',b'%',b'M',b' ',b':',b'%',b'S',b' ',b' ',b'%',b'p'],loc),
+        b'n'=>o.byte(10),
+        b't'=>o.byte(9),
+        b'%'=>o.byte(b'%'),
+        b'Y'=>{
+            let y=t.get(Field::Year) as i64+1900;
+            o.number(y,4,pad,y>=10000)
         }
+        b'y'=>{
+            let y=(t.get(Field::Year) as i64+1900)%100;
+            num(o,if y<0 {-y} else {y},2,pad)
+        }
+        b'C'=>num(o,(t.get(Field::Year) as i64+1900)/100,2,pad),
+        b'e' | b'd'=>num(o,t.get(Field::Mday) as i64,2,if c==b'e' && pad==0 {b'_'} else {pad}),
+        b'H'=>num(o,t.get(Field::Hour) as i64,2,pad),
+        b'I'=>{
+            let h=t.get(Field::Hour) as i64;
+            num(o,if h==0 {12} else if h>12 {h-12} else {h},2,pad)
+        }
+        b'j'=>num(o,t.get(Field::Yday) as i64+1,3,pad),
+        b'm'=>num(o,t.get(Field::Mon) as i64+1,2,pad),
+        b'M'=>num(o,t.get(Field::Min) as i64,2,pad),
+        b'S'=>num(o,t.get(Field::Sec) as i64,2,pad),
+        b'w' | b'u'=>{
+            let w=t.get(Field::Wday) as i64;
+            num(o,if w==0 && c==b'u' {7} else {w},1,pad)
+        }
+        b'U' | b'W' | b'V' | b'g' | b'G'=>week(o,t,c,pad),
+        b'z'=>{
+            if t.get(Field::Dst)<0 {return true;}
+            let x=t.offset();
+            o.number(x/3600*100+x%3600/60,5,b'0',true)
+        }
+        b'Z'=>{
+            if t.get(Field::Dst)<0 {return true;}
+            o.text(t.zone())
+        }
+        b's'=>{
+            let Some(tick)=t.seconds() else {return false;};
+            match tick.checked_sub(t.offset()) {
+                Some(k)=>num(o,k,1,pad),
+                None=>false,
+            }
+        }
+        _=>false,
     }
+}
+
+/// %C, %F, %G and %Y with a width.
+#[verifier::exec_allows_no_decreases_clause]
+fn year_width(o:&mut Out<'_>,t:Date<'_>,c:u8,pad:u8,width:usize,plus:bool,loc:Locale)->(r:bool)
+    requires old(o).fine(),width>0,
+    ensures final(o).after(*old(o)),r ==> c!=0,
+{
+    let mut tmp=[0u8;100];
+    let mut part=Out{room:Room::over(&mut tmp),u:0};
+    if !expansion(&mut part,t,c,pad,loc) {return false;}
+    let end=part.u;
+    let Some(all)=tmp.get(..end) else {return false;};
+    let mut from=0;
+    if end>0 && (*at(all,0)==b'+' || *at(all,0)==b'-') {from=1;}
+    while from<end && end-from>=2 && *at(all,from)==b'0' && width_digit(*at(all,from+1))
+        invariant from<=end==all.len(),
+        decreases end-from
+    {
+        from+=1;
+    }
+    let Some(content)=all.get(from..) else {return false;};
+    let total=content.len();
+    let mut count=0;
+    while count<total && width_digit(*at(content,count))
+        invariant count<=total==content.len(),
+        decreases total-count
+    {
+        count+=1;
+    }
+    let negative=t.get(Field::Year)< -1900;
+    let (sign,width)=year_pad(width,total,count,c==b'C',negative,plus);
+    if sign!=0 && !o.byte(sign) {return false;}
+    if !o.repeat(b'0',width.saturating_sub(total)) {return false;}
     o.bytes(content)
+}
+
+/// What strftime returns: zero, or the length of the string in the room. The
+/// room holds a string in both cases, unless it is empty.
+#[verifier::exec_allows_no_decreases_clause]
+fn run(o:&mut Out<'_>,mut f:Text<'_,u8>,t:Date<'_>,loc:Locale)->(r:usize)
+    requires old(o).fine(),old(o).u==0,
+    ensures final(o).size()==old(o).size(),length_of(final(o).room.all(),r as int,0u8),
+        closed_by(final(o).room.all(),final(o).u as int,0u8),
+        r!=0 ==> r==final(o).u,
+{
+    let n=o.room.len();
+    while o.u<n
+        invariant o.fine(),o.size()==n==old(o).size(),
+        decreases f.rest().len()
+    {
+        let v=*f.peek();
+        if v==0 {
+            o.stop();
+            return format_result(o.u,n,true);
+        }
+        f.skip();
+        if v!=b'%' {
+            if !o.byte(v) {break;}
+            continue;
+        }
+        let mut c=*f.peek();
+        let mut pad=0;
+        if classify(c)==1 {
+            pad=c;
+            f.skip();
+            c=*f.peek();
+        }
+        let plus=c==b'+';
+        if plus {f.skip();}
+        let (w,seen)=field_digits(&mut f);
+        c=*f.peek();
+        let width=if !(c==b'C' || c==b'F' || c==b'G' || c==b'Y') {0} else if w==0 && seen {1} else {w};
+        if classify(c)==3 {
+            f.skip();
+            c=*f.peek();
+        }
+        if c==0 {break;}
+        let good=if width==0 {expansion(o,t,c,pad,loc)} else {year_width(o,t,c,pad,width,plus,loc)};
+        if !good {break;}
+        f.skip();
+    }
+    o.stop();
+    0
+}
+
+/// The digits of a width, and whether there are any. ERANGE if it is too large.
+fn field_digits(f:&mut Text<'_,u8>)->(r:(usize,bool))
+    ensures final(f).rest().len()<=old(f).rest().len(),
+{
+    let mut width=0usize;
+    let mut seen=false;
+    let mut overflow=false;
+    loop
+        invariant f.rest().len()<=old(f).rest().len(),
+        decreases f.rest().len()
+    {
+        let c=*f.peek();
+        if !width_digit(c) {return (width,seen);}
+        seen=true;
+        if !overflow {
+            if let Some(w)=width_step(width,c) {width=w;} else {
+                width=usize::MAX;
+                too_wide();
+                overflow=true;
+            }
+        }
+        f.skip();
+    }
+}
 }
 
 /// # Safety
@@ -492,77 +653,18 @@ fn year_width(o: &mut Out, t: *const Tm, c: u8, pad: u8, width: usize, plus: boo
 unsafe extern "C" fn __strftime_l(
     dst: *mut c_char,
     n: usize,
-    mut format: *const c_char,
+    format: *const c_char,
     t: *const Tm,
     loc: *mut c_void,
 ) -> usize {
-    let mut o = Out { p: dst, n, u: 0 };
-    while o.u < n {
-        let v = unsafe { format.read() } as u8;
-        if v == 0 {
-            o.stop();
-            return format_result(o.u, n, true);
-        }
-        format = unsafe { format.add(1) };
-        if v != b'%' {
-            if !o.byte(v) {
-                break;
-            }
-            continue;
-        }
-        let mut c = unsafe { format.read() } as u8;
-        let mut pad = 0;
-        if classify(c) == 1 {
-            pad = c;
-            format = unsafe { format.add(1) };
-            c = unsafe { format.read() } as u8;
-        }
-        let plus = c == b'+';
-        if plus {
-            format = unsafe { format.add(1) };
-            c = unsafe { format.read() } as u8;
-        }
-        let mut width = 0usize;
-        let mut seen = false;
-        let mut overflow = false;
-        while width_digit(c) {
-            seen = true;
-            if !overflow {
-                if let Some(w) = width_step(width, c) {
-                    width = w;
-                } else {
-                    width = usize::MAX;
-                    unsafe {
-                        __errno_location().write(34);
-                    }
-                    overflow = true;
-                }
-            }
-            format = unsafe { format.add(1) };
-            c = unsafe { format.read() } as u8;
-        }
-        if !matches!(c, b'C' | b'F' | b'G' | b'Y') {
-            width = 0;
-        } else if width == 0 && seen {
-            width = 1;
-        }
-        if classify(c) == 3 {
-            format = unsafe { format.add(1) };
-            c = unsafe { format.read() } as u8;
-        }
-        if c == 0
-            || !if width == 0 {
-                expansion(&mut o, t, c, pad, loc)
-            } else {
-                year_width(&mut o, t, c, pad, width, plus)
-            }
-        {
-            break;
-        }
-        format = unsafe { format.add(1) };
-    }
-    o.stop();
-    format_result(o.u, n, false)
+    // SAFETY: the same contract.
+    let (room, format) = unsafe { (Room::new(dst.cast(), n), Text::bytes(format.cast())) };
+    run(
+        &mut Out { room, u: 0 },
+        format,
+        Date(t.cast(), PhantomData),
+        Locale(loc.cast()),
+    )
 }
 
 core::arch::global_asm!(
@@ -580,6 +682,7 @@ unsafe extern "C" fn strftime(
     format: *const c_char,
     t: *const Tm,
 ) -> usize {
+    // SAFETY: the same contract; null is the locale of the thread.
     unsafe { __strftime_l(dst, n, format, t, core::ptr::null_mut()) }
 }
 

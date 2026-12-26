@@ -92,6 +92,11 @@ substitute for current proofs.
   the data of a record lies in the message. Trusted are the C caller's pointers,
   as each function states, and in `net` the plain Rust that stores results in an
   `ns_msg` or `ns_rr`, field by field.
+* `strftime` and `wcsftime` are proved from the C entry on, for every format, every
+  value in `struct tm` and every text of a locale: no element outside the size
+  given is written, there is a zero in it unless the size is zero or `wcsftime`
+  meets an invalid text, and a result that is not zero is the length of the
+  string. That the digits and names are the right ones is not proved but tested.
 * The rest of `resolver` is proved for every file, every datagram and every result
   of a system call: the exchange over UDP and TCP, `/etc/resolv.conf`,
   `/etc/hosts`, the lists of addresses and their order. No access leaves a buffer,

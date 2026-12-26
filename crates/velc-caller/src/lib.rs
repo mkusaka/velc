@@ -70,6 +70,17 @@ impl<'a, T> Room<'a, T> {
         Self { data, n, cells, life: PhantomData }
     }
 
+    /// A slice. What is stored here can be read from the slice afterwards; the
+    /// proof does not carry the values over.
+    #[verifier::external_body]
+    #[inline(always)]
+    pub(crate) fn over(data: &'a mut [T]) -> (r: Self)
+        ensures r.all().len() == old(data).len(),
+    {
+        let n = data.len();
+        Self { data: data.as_mut_ptr(), n, cells: Tracked::assume_new(), life: PhantomData }
+    }
+
     #[inline(always)]
     pub(crate) fn len(&self) -> (r: usize)
         ensures r == self.all().len(),
@@ -289,6 +300,12 @@ impl<'a, T: End> Text<'a, T> {
         ptr_ref(self.at, Tracked(cells.map.tracked_borrow(self.from@)))
     }
 
+    /// The place of the next character, for a function of C.
+    #[inline(always)]
+    pub(crate) fn place(&self) -> *const T {
+        self.at
+    }
+
     /// Goes past the next character.
     #[inline(always)]
     pub(crate) fn skip(&mut self)
@@ -321,6 +338,17 @@ unsafe fn string<'a, T: End>(at: *const T) -> (r: (Ghost<int>, Tracked<&'a Cells
 {
     let _ = at;
     (Ghost::assume_new(), Tracked::assume_new())
+}
+
+/// The string at the start of a slice.
+#[verifier::external_body]
+#[inline(always)]
+pub(crate) fn ended<'a>(s: &'a [u8], Ghost(n): Ghost<int>) -> (r: Text<'a, u8>)
+    requires 0 <= n < s.len(), s@[n] == 0,
+    ensures r.rest().len() <= n,
+{
+    // SAFETY: there is a zero in the slice.
+    unsafe { Text::bytes(s.as_ptr()) }
 }
 
 /// The string of a C caller, measured.
