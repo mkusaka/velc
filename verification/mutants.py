@@ -104,11 +104,29 @@ ROWS = [
     ("wait", "queue.rs", "unlink", "set_prev(next, prev,", "set_prev(next, node,"),
     ("wait", "queue.rs", "take_all", "ptr_mut_write(tail, Tracked(&mut q.tail), core::ptr::null_mut());", ""),
     ("wait", "normal.rs", "attempt", "held, 0, want,", "held, want, want,"),
-    ("wait", "normal.rs", "wait_for", "held, seen, expected,", "held, seen, seen,"),
+    ("wait", "normal.rs", "sleep", "held, seen, expected,", "held, seen, seen,"),
     ("wait", "normal.rs", "wait_for", "if !wait_retry(code) {", "if code != 11 {"),
+    # The thread sleeps on a word without the mark, or where no wakeup reaches it.
+    ("wait", "normal.rs", "sleep", "park(&m.held, expected,", "park(&m.held, seen,"),
+    ("wait", "normal.rs", "sleep", "until, shared, Tracked(inv), Tracked(mine));", "until, !shared, Tracked(inv), Tracked(mine));"),
+    ("wait", "normal.rs", "park", "futex_op(futex_wait_op(until.addr() != 0, 0), shared)", "futex_op(futex_wait_op(until.addr() != 0, 0), false)"),
+    ("wait", "normal.rs", "park", "futex_op(futex_wait_op(until.addr() != 0, 0), shared)", "futex_op(futex_wait_op(true, 1), shared)"),
+    ("wait", "normal.rs", "unpark", "futex_op(129, shared)", "129"),
+    ("wait", "normal.rs", "unpark", "        kernel_wake(at, op, 1, Tracked(&mut c.queue));\n", ""),
+    ("wait", "normal.rs", "give_back", "unpark(at, shared, Tracked(inv), Tracked(share))", "unpark(at, false, Tracked(inv), Tracked(share))"),
+    ("wait", "normal.rs", "give_back", "unpark(at, shared, Tracked(inv), Tracked(share))", "Tracked(share)"),
+    ("wait", "normal.rs", "lock", "mutex_type(m.kind);", "(mutex_type(m.kind).0, false);"),
+    ("wait", "normal.rs", "unlock", "mutex_type(m.kind);", "(mutex_type(m.kind).0, false);"),
+    # The wait is over by a deadline, and C hears that it owns the mutex.
+    ("wait", "normal.rs", "wait_for", "return (code, Tracked(mine));", "return (0, Tracked(mine));"),
+    ("wait", "normal.rs", "get", "Ok(_) => return (0,", "Ok(_) => return (16,"),
+    ("wait", "normal.rs", "get", "return (16, Tracked(share)", "return (0, Tracked(share)"),
+    ("wait", "normal.rs", "get", "return (35, Tracked(share)", "return (0, Tracked(share)"),
+    ("wait", "normal.rs", "unlock", "let Tracked(_share) = give_back(m, shared, Tracked(inv), Tracked(share));",
+     "let Tracked(_share): Tracked<Share> = Tracked(share);"),
     # The count is what tells a thread that took the mutex without the mark.
-    ("wait", "normal.rs", "give_back", "if exit_wakes(unlock_wakes(old), waiting) {", "if unlock_wakes(old) {"),
-    ("wait", "normal.rs", "give_back", "if exit_wakes(unlock_wakes(old), waiting) {", "if waiting != 0 {"),
+    ("wait", "normal.rs", "give_back", "exit_wakes(unlock_wakes(old), waiting)", "unlock_wakes(old)"),
+    ("wait", "normal.rs", "give_back", "exit_wakes(unlock_wakes(old), waiting)", "waiting != 0"),
     ("sync", "standalone.rs", "enter", "word, observed, next,", "word, next, next,"),
     ("sync", "standalone.rs", "leave", "if wake {", "if !wake {"),
     ("sync", "standalone.rs", "leave", "word, old, next,", "word, old, old,"),
@@ -489,7 +507,7 @@ if platform.machine() in ("aarch64", "arm64"):
 else:
     ROWS += X86_64_ROWS
 REJECTED = re.compile(r"^error: (postcondition|precondition|invariant|assertion|loop invariant|possible|"
-                      r"unable to prove|decreases|requires|`bit_vector` assertion|(?:constructed )?value may fail to meet|cannot show invariant holds)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
+                      r"unable to prove|decreases|requires|`bit_vector` assertion|(?:constructed )?value may fail to meet|cannot show (?:invariant|atomic precondition) holds)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 
 
 def body(text, name):

@@ -1,5 +1,10 @@
 //! What the threads that use one normal mutex do to it, as steps between
-//! states. Nothing here is executed.
+//! states.
+//!
+//! The shipped code performs these steps and no others: the `History` in the
+//! invariant (`mutex_state.rs`) only grows by a `step`. `verification/liveness/mutex.rs`
+//! proves from the same `Model` that a sleeping thread is never forgotten.
+//! Nothing here is executed.
 //!
 //! Two words take part. `held` names the owner and has a mark if a thread is
 //! about to sleep. `waiters` counts the threads that sleep or are about to. A
@@ -17,12 +22,8 @@
 //! the owner's acquire makes the count visible to its later read.
 //! `verification/orders.py` searches the executions of few threads for a
 //! counterexample.
-use super::proof::{Book, kept, totals, word::Permission};
-use vstd::{
-    invariant::{AtomicInvariant, InvariantPredicate},
-    prelude::*,
-    resource::Loc,
-};
+use super::history::Model;
+use vstd::prelude::*;
 
 verus! {
 
@@ -40,6 +41,16 @@ pub ghost struct Mutex {
     pub awake: nat,
     /// How often some thread got the mutex.
     pub taken: nat,
+}
+
+impl Model for Mutex {
+    /// A new mutex.
+    #[inline(always)]
+    open spec fn start(self) -> bool {
+        self == Mutex { owned: false, mark: false, asleep: 0, up: 0, sure: false, one: 0, awake: 0, taken: 0 }
+    }
+    #[inline(always)]
+    open spec fn step(self, next: Self) -> bool { step(self, next) }
 }
 
 pub open spec fn sound(m: Mutex) -> bool {
@@ -111,45 +122,10 @@ pub open spec fn step(a: Mutex, b: Mutex) -> bool {
     ||| wake_step(a, b)
 }
 
-/// This covers the kernel's steps too, so trusting them adds no contradiction.
 pub proof fn step_is_sound(a: Mutex, b: Mutex)
     requires sound(a), step(a, b),
     ensures sound(b),
 {
 }
-
-pub ghost struct Names { pub held: int, pub waiters: int, pub book: Loc }
-
-pub tracked struct State {
-    pub held: Permission,
-    pub waiters: Permission,
-    pub book: Book,
-    pub ghost asleep: nat,
-    pub ghost taken: nat,
-}
-
-pub open spec fn state(s: State) -> Mutex {
-    let t = totals(s.book);
-    Mutex { owned: s.held.value() != 0, mark: s.held.value() >= 0x8000_0000, asleep: s.asleep, up: t.up,
-        sure: t.sure > 0, one: t.one, awake: t.awake, taken: s.taken }
-}
-
-pub struct Rule;
-
-impl InvariantPredicate<Names, State> for Rule {
-    #[inline(always)]
-    open spec fn inv(k: Names, s: State) -> bool {
-        let t = totals(s.book);
-        &&& s.held.id() == k.held
-        &&& s.waiters.id() == k.waiters
-        &&& kept(s.book, k.book)
-        &&& s.waiters.value() == s.asleep + t.up
-        // An owner has one of two shares: before and after it saw the count 0.
-        &&& t.sole + t.sure == if s.held.value() == 0 { 0nat } else { 1 }
-        &&& sound(state(s))
-    }
-}
-
-pub type Shared = AtomicInvariant<Names, State, Rule>;
 
 }

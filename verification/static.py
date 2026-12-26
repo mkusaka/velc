@@ -117,7 +117,7 @@ units = {
     "spawn": (17, {"": "flags_valid wants valid_fd allocation err preserve_pipe dup_kind inherit_flags set_has mask_value read_result"}),
     "thread": (68, {"cancel_lease":"issue eligible find retire_slot can_lock", "cancel_state": "start_fields exit_fields", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route pop_plan cleanup_route"}),
     "tsd": (34, {"": "find_free bump usable current key_index slot_offset keep_round"}),
-    "wait": (89, {"queue": "enqueue unlink take_first take_all", "normal": "attempt wait_for give_back attempt_once", "mutex_steps": "step_is_sound", "": "enter give_back passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind condition_kind lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action", "robust": "decision claim release_word consistency consistent_word object_from_node boundary_offset", "c11": "flavor"}),
+    "wait": (125, {"queue": "enqueue unlink take_first take_all", "normal": "park unpark attempt sleep wait_for count let_go give_back get lock unlock", "mutex_steps": "step_is_sound", "": "enter give_back passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind condition_kind lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action", "robust": "decision claim release_word consistency consistent_word object_from_node boundary_offset", "c11": "flavor"}),
     "thread_sync_extra": (76, {"": "wait_in_crowd wake_crowd look begin_once end_once give_up_once run_once __pthread_once enter give_back once_state once_restore registered next_phase last_leaver barrier_limit barrier_route barrier_wake"}),
     "sem": (78, {"": ("initial count take publish wait_op deadline_error retry make try_take post wait_for_token wait_once park wake leave read "
                       "marked post_answer try_answer wait_answer tokens_now sem_init sem_destroy sem_post sem_trywait sem_getvalue "
@@ -245,7 +245,7 @@ units = {
 # A permission may only appear from nothing where a trusted body says so.
 conjured = {
     ("sem", "standalone"): 2, ("lock", "proof"): 5, ("wait", "standalone"): 6,
-    ("wait", "normal"): 4, ("sync", "standalone"): 1, ("thread_sync_extra", "standalone"): 3,
+    ("wait", "normal"): 2, ("sync", "standalone"): 1, ("thread_sync_extra", "standalone"): 3,
     ("alloc", "resize_tx"): 4, ("env", "decisions"): 2,
     ("regex", "block"): 1,
 }
@@ -262,8 +262,8 @@ trust = {
     ("lock", "lib"): {"pause"},
     ("thread_sync_extra", "standalone"): {"live_once", "Init", "call", "relax", "live_spin", "live_barrier", "doze", "register", "depart"},
     ("sync", "standalone"): {"live", "address", "expired", "count_waiter", "pause"},
-    ("wait", "normal"): {"live", "owned_by_caller", "add_one", "subtract_one", "read_count", "park", "unpark",
-                         "address", "relax"},
+    ("wait", "normal"): {"live", "owned_by_caller", "add_one", "subtract_one", "read_count",
+                         "address", "relax", "thread", "set_depth"},
     ("alloc", "usable"): {"assume_owned", "read_nominal"},
     ("loader","mapping"): {"replace","zero_tail"},
     ("loader","layout"): {"ehdr","phdr","dynamic","rela","number","octet","address"},

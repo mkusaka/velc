@@ -60,7 +60,8 @@ OPAQUE_TYPES = {"crates/velc-lock/src/word.rs": "pub tracked struct Permission",
                 "crates/velc-thread_sync_extra/src/standalone.rs": "pub struct Init"}
 # Loops whose proof sees the facts from before the loop. This takes nothing for
 # granted; the contract of an atomic update cannot be named in an invariant.
-OPEN_LOOPS = {"crates/velc-sem/src/standalone.rs": "wait_once", "crates/velc-lock/src/futex.rs": "park|wait_in_crowd"}
+OPEN_LOOPS = {"crates/velc-sem/src/standalone.rs": "wait_once", "crates/velc-lock/src/futex.rs": "park|wait_in_crowd",
+              "crates/velc-wait/src/normal.rs": "park"}
 DECL = re.compile(r"(?:(?:pub(?:\([^)]+\))?|unsafe|extern\s*\"C\")\s+)*fn\s+(\w+)")
 UNREVIEWED = re.compile(
     r"\b(?:admit|assume|assume_specification|axiom|assume_type_specification|assume_specification_for)\s*[(<\[]"

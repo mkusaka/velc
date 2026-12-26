@@ -38,15 +38,18 @@ const _: () = {
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn pthread_rwlockattr_init(a: *mut Attribute) -> i32 {
+    // SAFETY: the caller gives writable memory for an attribute.
     unsafe { a.write(state::fresh_attribute()) };
     0
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn pthread_rwlockattr_setpshared(a: *mut Attribute, mode: i32) -> i32 {
+    // SAFETY: the caller gives an initialized attribute that no one else uses.
     unsafe { state::configure(&mut *a, mode) }
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn pthread_rwlockattr_getpshared(a: *const Attribute, out: *mut i32) -> i32 {
+    // SAFETY: the caller gives an initialized attribute and a writable result.
     unsafe { out.write(state::shared_value(&*a)) };
     0
 }
@@ -55,11 +58,13 @@ pub unsafe extern "C" fn pthread_rwlock_init(rw: *mut RwLock, a: *const Attribut
     let mode = if a.is_null() {
         0
     } else {
+        // SAFETY: not null, so the caller gives an initialized attribute.
         unsafe { state::shared_value(&*a) }
     };
     let Some(shared) = state::sharing(mode) else {
         return state::INVALID;
     };
+    // SAFETY: the caller gives writable memory for a lock that no one uses.
     unsafe {
         rw.write(RwLock {
             word: AtomicU32::new(0),
@@ -76,6 +81,8 @@ pub unsafe extern "C" fn pthread_rwlock_init(rw: *mut RwLock, a: *const Attribut
 #[inline(always)]
 fn futex(word: *const AtomicU32, op: usize, arg: u32, until: *const Deadline) -> isize {
     let result: isize;
+    // SAFETY: the kernel reads the word and the deadline of a wait, which `live`
+    // and the caller promise, and gives an error for an address that is gone.
     unsafe {
         #[cfg(target_arch = "x86_64")]
         asm!("syscall", inlateout("rax") 202isize=>result, in("rdi") word,
@@ -326,6 +333,7 @@ macro_rules! basic {
     ($name:ident,$write:expr,$blocking:expr) => {
         #[unsafe(no_mangle)]
         pub unsafe extern "C" fn $name(lock: *mut RwLock) -> i32 {
+            // SAFETY: the caller gives a live lock.
             unsafe { take(lock, $write, $blocking, ptr::null()) }
         }
     };
@@ -340,6 +348,7 @@ pub unsafe extern "C" fn __pthread_rwlock_timedrdlock(
     rw: *mut RwLock,
     until: *const Deadline,
 ) -> i32 {
+    // SAFETY: the caller gives a live lock and null or a readable deadline.
     unsafe { take(rw, false, true, until) }
 }
 #[unsafe(no_mangle)]
@@ -347,6 +356,7 @@ pub unsafe extern "C" fn __pthread_rwlock_timedwrlock(
     rw: *mut RwLock,
     until: *const Deadline,
 ) -> i32 {
+    // SAFETY: the caller gives a live lock and null or a readable deadline.
     unsafe { take(rw, true, true, until) }
 }
 global_asm!(

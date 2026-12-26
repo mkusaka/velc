@@ -152,21 +152,18 @@ use proof::{word::unsigned, *};
 use vstd::invariant::open_atomic_invariant;
 pub struct Timespec;
 const SPINS: u32 = 1;
-""" + (calls(unit) + functions(unit, "mark exit_wakes unlock_wakes wait_retry lock_handoff enter give_back release queue_lock"
+""" + (calls(unit) + functions(unit, "mark exit_wakes unlock_wakes futex_op futex_wait_op owned claim_word mutex_type recurse_update recurse_release wait_retry lock_handoff enter give_back release queue_lock"
                 " remove_unsignaled condition_result condition_kind")
         + "".join(structure(unit, n) for n in ("Cond", "Waiter"))
         + functions(unit, "private_cond_wait signal")).replace(".as_ptr().addr()", ".at()") + """
 trait At { fn at(&self) -> usize; }
 impl At for AtomicU32 { fn at(&self) -> usize { ptr::from_ref(self).addr() } }
 /// A mutex and a condition. The memory of the condition ends with `destroy`.
-pub struct Mutex(AtomicU32, AtomicU32);
-fn mutex_lock(m: &Mutex, _: bool, _: *const Timespec) -> i32 {
-    match normal::acquire(&m.0, &m.1, 1) {
-        Ok(_) => 0,
-        Err(seen) => normal::queue(&m.0, &m.1, 1, seen, ptr::null(), false),
-    }
-}
-fn mutex_unlock(m: &Mutex) -> i32 { normal::release(&m.0, &m.1, false); 0 }
+pub struct Mutex { kind: u32, held: AtomicU32, waiters: AtomicU32, recurse: AtomicU32 }
+fn new_mutex() -> Mutex { Mutex { kind: 0, held: AtomicU32::new(0), waiters: AtomicU32::new(0), recurse: AtomicU32::new(0) } }
+fn tid() -> u32 { unreachable!("only for other kinds") }
+fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec) -> i32 { normal::lock(m, try_only, ts) }
+fn mutex_unlock(m: &Mutex) -> i32 { normal::unlock(m) }
 fn wait_point(a: &AtomicU32, value: u32, ts: *const Timespec, _: u32, _: bool) -> i32 {
     match crate::kernel::wait(a, value) { 4 if !ts.is_null() => 110, r => r }
 }
@@ -174,7 +171,7 @@ pub struct Pair(Mutex, Cond);
 impl Pair {
     pub fn new() -> Self {
         let zero = || AtomicU32::new(0);
-        Self(Mutex(zero(), zero()), Cond { shared: 0, seq: zero(), waiters: zero(), clock: 0, gate: zero(),
+        Self(new_mutex(), Cond { shared: 0, seq: zero(), waiters: zero(), clock: 0, gate: zero(),
             head: UnsafeCell::new(ptr::null_mut()), reserved: 0, tail: UnsafeCell::new(ptr::null_mut()) })
     }
     pub fn lock(&self) { assert_eq!(mutex_lock(&self.0, false, ptr::null()), 0); }
@@ -191,13 +188,12 @@ impl Pair {
 fn pause() { loom::thread::yield_now(); }
 fn wait_word(a: &AtomicU32, value: u32, _: *const Timespec, _: u32, _: bool) -> i32 { crate::kernel::wait(a, value) }
 fn wake_at(address: usize, count: u32, _: bool) { crate::kernel::wake(address, count as usize) }
-pub fn new() -> (AtomicU32, AtomicU32) { (AtomicU32::new(0), AtomicU32::new(0)) }
-pub fn with((held, waiters): &(AtomicU32, AtomicU32), id: u32, inside: &dyn Fn()) {
-    if let Err(seen) = normal::acquire(held, waiters, id) {
-        assert_eq!(normal::queue(held, waiters, id, seen, core::ptr::null(), false), 0);
-    }
+pub fn new() -> Mutex { new_mutex() }
+/// The second thread tries before it waits.
+pub fn with(m: &Mutex, id: u32, inside: &dyn Fn()) {
+    if id != 2 || mutex_lock(m, true, ptr::null()) != 0 { assert_eq!(mutex_lock(m, false, ptr::null()), 0); }
     inside();
-    normal::release(held, waiters, false);
+    mutex_unlock(m);
 }
 """)
     unit = read(SYNC)

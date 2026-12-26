@@ -137,6 +137,8 @@ fn futex(a: &AtomicU32, op: usize, val: u32) {
     futex_addr(a.as_ptr(), op, val);
 }
 fn futex_addr(a: *const u32, op: usize, val: u32) {
+    // SAFETY: a wait has a live word and no deadline. A wakeup uses the address as
+    // a name only, and the kernel gives an error if nothing is there.
     unsafe {
         #[cfg(target_arch = "x86_64")]
         asm!("syscall",inlateout("rax")202usize=>_,in("rdi")a,
@@ -350,6 +352,7 @@ unsafe extern "C" fn undo_once(p: *mut c_void) {
 /// Pointer names writable native spinlock storage, free of concurrent users.
 pub unsafe extern "C" fn pthread_spin_init(p: *mut AtomicU32, _shared: i32) -> i32 {
     // A lock-free native word in a common mapping needs no process identity.
+    // SAFETY: the caller gives writable memory that no one uses.
     unsafe { p.write(AtomicU32::new(0)) };
     0
 }
@@ -576,10 +579,12 @@ fn gate_unlock(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Shared>, Tracked
 /// # Safety
 /// Barrier storage is writable and unused; optional attr is a readable initialized native word.
 pub unsafe extern "C" fn pthread_barrier_init(p: *mut Barrier, a: *const u32, count: u32) -> i32 {
+    // SAFETY: not null, so the caller gives a readable attribute.
     let attr = if a.is_null() { 0 } else { unsafe { a.read() } };
     let Some(limit) = barrier_limit(count, attr) else {
         return 22;
     };
+    // SAFETY: the caller gives writable memory that no one uses.
     unsafe {
         p.write(Barrier {
             gate: AtomicU32::new(0),
@@ -597,6 +602,7 @@ pub unsafe extern "C" fn pthread_barrier_init(p: *mut Barrier, a: *const u32, co
 /// A live barrier with no new entrants during destruction. The thread that is
 /// told to be the last may destroy it at once, so this waits for the others.
 pub unsafe extern "C" fn pthread_barrier_destroy(p: *mut Barrier) -> i32 {
+    // SAFETY: the caller gives a live barrier.
     let b = unsafe { &*p };
     let (_, op) = barrier_route(b.limit_minus_one);
     loop {

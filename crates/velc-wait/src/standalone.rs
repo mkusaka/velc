@@ -16,6 +16,7 @@ mod proof;
 use proof::{word::unsigned, *};
 use queue::{Links, enqueue, take_all, take_first, unlink};
 
+verus! {
 #[repr(C)]
 pub struct Mutex {
     kind: u32,
@@ -25,6 +26,7 @@ pub struct Mutex {
     recurse: AtomicU32,
     prev: AtomicUsize,
     next: AtomicUsize,
+}
 }
 #[repr(C)]
 pub struct Cond {
@@ -490,32 +492,7 @@ fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec) -> i32 {
     if kind & 4 != 0 {
         return robust::lock(m, try_only, ts);
     }
-    let (kind, shared) = mutex_type(kind);
-    let mut who = 0;
-    if kind != 0 {
-        who = tid();
-    }
-    let want = claim_word(kind, who);
-    let seen = match normal::acquire(&m.held, &m.waiters, want) {
-        Ok(_) => return 0,
-        Err(seen) => seen,
-    };
-    if kind != 0 && owned(seen, who) {
-        if kind == 1 {
-            let Some(depth) = recurse_update(m.recurse.load(Relaxed)) else {
-                return 11;
-            };
-            m.recurse.store(depth, Relaxed);
-            return 0;
-        }
-        if !try_only {
-            return 35;
-        }
-    }
-    if try_only {
-        return 16;
-    }
-    normal::queue(&m.held, &m.waiters, want, seen, ts, shared)
+    normal::lock(m, try_only, ts)
 }
 fn mutex_unlock(m: &Mutex) -> i32 {
     let kind = m.kind;
@@ -532,20 +509,7 @@ fn mutex_unlock(m: &Mutex) -> i32 {
     if kind & 4 != 0 {
         return robust::unlock(m);
     }
-    let (kind, shared) = mutex_type(kind);
-    if kind != 0 {
-        if !owned(m.held.load(Relaxed), tid()) {
-            return 1;
-        }
-        if kind == 1
-            && let Some(n) = recurse_release(m.recurse.load(Relaxed))
-        {
-            m.recurse.store(n, Relaxed);
-            return 0;
-        }
-    }
-    normal::release(&m.held, &m.waiters, shared);
-    0
+    normal::unlock(m)
 }
 #[unsafe(no_mangle)]
 /// # Safety
@@ -821,6 +785,8 @@ pub unsafe extern "C" fn pthread_cond_wait(p: *mut Cond, m: *mut Mutex) -> i32 {
     unsafe { __pthread_cond_timedwait(p, m, ptr::null()) }
 }
 mod c11;
+#[cfg(verus_keep_ghost)]
+mod mutex_state;
 #[cfg(verus_keep_ghost)]
 mod mutex_steps;
 mod normal;

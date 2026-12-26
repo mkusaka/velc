@@ -26,7 +26,7 @@ VERUS = "c2ee7483d80a0141c54b29955b53c1b4f8774bf6"
 TLA = "ff97d67bd2dd1e3f277dbf182d4c907aa7b0eee8"
 LIBRARY_ITEMS = 145
 # Model: the least number of verified items.
-MODELS = {"sem": 15, "lock": 11, "crowd": 13, "mutex": 20}
+MODELS = {"sem": 15, "lock": 11, "crowd": 13, "mutex": 12}
 # Model, file, right, wrong.
 ROWS = [
     # A post on a marked semaphore need not wake anybody.
@@ -68,6 +68,11 @@ ROWS = [
     ("mutex", "crates/velc-wait/src/mutex_steps.rs", "if a.mark || !a.sure { 1nat }", "if a.mark { 1nat }"),
     # A thread sleeps although the word has no mark.
     ("mutex", "crates/velc-wait/src/mutex_steps.rs", "    a.mark && a.up > 0 && b", "    a.up > 0 && b"),
+    # A release never wakes anybody.
+    ("mutex", "crates/velc-wait/src/mutex_steps.rs", "one: a.one + if a.mark || !a.sure { 1nat } else { 0 }", "one: a.one"),
+    # A shipped history may contain what is no step of the model.
+    ("mutex", "crates/velc-lock/src/history.rs", "0 <= i < h.len() - 1 ==> (#[trigger] h[i]).step(h[i + 1])",
+     "0 <= i < h.len() - 2 ==> (#[trigger] h[i]).step(h[i + 1])"),
     ("mutex", f"{HERE}/mutex.rs", ".and(take().weak_fairness(()))", ""),
 ]
 

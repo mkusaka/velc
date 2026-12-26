@@ -1,16 +1,24 @@
 //! A thread that waits for a normal pthread mutex does not sleep for ever,
 //! unless others keep getting the mutex.
 //!
-//! The state and the steps are those of `crates/velc-wait/src/mutex_steps.rs`,
-//! which the shipped code is verified to perform. Assumed: a thread that can
-//! run runs at some time, and an owner releases the mutex at some time.
+//! The state, its start and the steps are those of
+//! `crates/velc-wait/src/mutex_steps.rs`. The shipped code is verified to keep a
+//! `history` made of them, which every atomic operation and every futex call
+//! extends, and `the_code_is_modelled` says that such histories are exactly the
+//! beginnings of the runs here.
+//!
+//! Assumed is `fair`: a thread that can run runs at some time, and an owner
+//! releases the mutex at some time.
 use verus_temporal_logic::{action::*, defs::*, rules::*};
 use vstd::prelude::*;
 
+mod begin;
+#[path = "../../crates/velc-lock/src/history.rs"]
+mod history;
 #[path = "../../crates/velc-wait/src/mutex_steps.rs"]
 mod mutex_steps;
-#[path = "../../crates/velc-lock/src/proof.rs"]
-mod proof;
+use begin::*;
+use history::*;
 use mutex_steps::*;
 
 verus! {
@@ -56,16 +64,19 @@ spec fn empty() -> Mutex {
     Mutex { owned: false, mark: false, asleep: 0, up: 0, sure: false, one: 0, awake: 0, taken: 0 }
 }
 
-spec fn start() -> StatePred<Mutex> { |s: Mutex| s == empty() }
-
-spec fn next() -> ActionPred<Mutex> { |a: Mutex, b: Mutex| step(a, b) }
+/// What the shipped code keeps is what the model speaks about.
+proof fn the_code_is_modelled(h: Seq<Mutex>)
+    ensures history(h) <==> begins(h),
+{
+    histories_are_beginnings(h);
+}
 
 spec fn fair() -> TempPred<Mutex> {
     wake().weak_fairness(()).and(release().weak_fairness(())).and(take().weak_fairness(()))
 }
 
 pub closed spec fn runs() -> TempPred<Mutex> {
-    lift_state(start()).and(always(lift_action(next()))).and(fair())
+    unfair::<Mutex>().and(fair())
 }
 
 pub open spec fn invariant() -> StatePred<Mutex> { |s: Mutex| sound(s) }
@@ -137,7 +148,7 @@ proof fn always_sound(after: ActionPred<Mutex>)
     let spec = runs();
     let inv = invariant();
     let (n, a) = (lift_action(next()), lift_action(after));
-    init_invariant(spec, start(), next(), inv);
+    init_invariant(spec, starts::<Mutex>(), next(), inv);
     assert forall|e: Execution<Mutex>| #[trigger] spec.satisfied_by(e) implies always(a).satisfied_by(e) by {
         assert(spec.implies(always(lift_state(inv))).satisfied_by(e));
         assert forall|i: nat| #[trigger] a.satisfied_by(e.suffix(i)) by {
