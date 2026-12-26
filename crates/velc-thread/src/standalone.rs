@@ -599,8 +599,10 @@ unsafe fn join(
     nonblocking: bool,
 ) -> i32 {
     unsafe {
+        // Only a join of itself that would never end is an error. With a
+        // deadline it ends then, and an attempt finds a running thread.
         let e = join_status(
-            current() == p,
+            current() == p && !nonblocking && limit.is_null(),
             (*p).phase.load(Ordering::Acquire),
             nonblocking,
         );
