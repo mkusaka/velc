@@ -320,7 +320,11 @@ fn fail(code: i32) -> i32 {
 #[unsafe(no_mangle)]
 static __velc_handled_signals: core::sync::atomic::AtomicU64 =
     core::sync::atomic::AtomicU64::new(0);
-core::arch::global_asm!(".hidden __velc_handled_signals");
+/// Whether a handler without SA_RESTART was ever installed. Until then a wait
+/// that ends with EINTR goes on. Never cleared, also when the handler is gone.
+#[unsafe(no_mangle)]
+static __velc_interrupts: AtomicU32 = AtomicU32::new(0);
+core::arch::global_asm!(".hidden __velc_handled_signals, __velc_interrupts");
 
 /// # Safety
 /// Nonnull supplied structures must satisfy the C sigaction contract, including
@@ -346,6 +350,9 @@ pub unsafe extern "C" fn __sigaction(sig: i32, act: *const SigAction, old: *mut 
                 let bit = 1u64 << (sig as u32 - 1);
                 if __velc_handled_signals.load(core::sync::atomic::Ordering::Relaxed) & bit == 0 {
                     __velc_handled_signals.fetch_or(bit, core::sync::atomic::Ordering::SeqCst);
+                }
+                if addr_of!((*act).flags).read() & RESTART == 0 {
+                    __velc_interrupts.store(1, core::sync::atomic::Ordering::SeqCst);
                 }
             }
         }

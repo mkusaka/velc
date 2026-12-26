@@ -62,6 +62,7 @@ pub struct Timespec {
 }
 
 unsafe extern "C" {
+    static __velc_interrupts: AtomicU32;
     fn malloc(n: usize) -> *mut c_void;
     fn free(p: *mut c_void);
     fn clock_gettime(id: i32, time: *mut Timespec) -> i32;
@@ -78,7 +79,7 @@ unsafe extern "C" {
         arg: *mut c_void,
     ) -> i32;
 }
-core::arch::global_asm!(".hidden __velc_aio_close");
+core::arch::global_asm!(".hidden __velc_aio_close, __velc_interrupts");
 
 const READ: i32 = 0;
 const WRITE: i32 = 1;
@@ -820,20 +821,11 @@ pub unsafe extern "C" fn aio_error(cb: *const Aiocb) -> i32 {
     unsafe { (*cb).error.load(Acquire) & 0x7fff_ffff }
 }
 
-/// Whether some installed handler asks for interruption. The reference
-/// ignores EINTR until the program has installed such a handler.
+/// Whether a handler that asks for interruption was ever installed. The
+/// reference ignores EINTR until then.
 fn interruptible() -> bool {
-    (1..=64).filter(|s| !(32..=34).contains(s)).any(|signal| {
-        let mut action = [0usize; 4];
-        // SAFETY: a query with a live output record.
-        let e = error(unsafe {
-            raw(
-                13,
-                [signal, 0, action.as_mut_ptr().expose_provenance(), 8, 0, 0],
-            )
-        });
-        e == 0 && action[0] > 1 && action[1] & 0x1000_0000 == 0
-    })
+    // SAFETY: a static of the signal unit.
+    unsafe { &__velc_interrupts }.load(Relaxed) != 0
 }
 
 /// # Safety
