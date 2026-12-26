@@ -88,9 +88,15 @@ substitute for current proofs.
   accepted messages equal a model of musl's source, which was written by hand
   and is compared with musl by `tests/aarch64/dns`; the text of a name is not
   part of the model. Trusted are the C caller's pointers, as each function
-  states, the plain Rust that copies results into C structures, and in the
-  resolver the calls of `mbstowcs` and `dn_expand`. The exchange with a server
-  is not proved; its end depends on the clock.
+  states, and in `net` the plain Rust that copies results into C structures.
+* The rest of `resolver` is proved for every file, every datagram and every result
+  of a system call: the exchange over UDP and TCP, `/etc/resolv.conf`,
+  `/etc/hosts`, the lists of addresses and their order. No access leaves a buffer,
+  an accepted length fits the buffer or was announced by a TCP answer, and socket
+  addresses have exactly the bytes of their server. That the loops over files and
+  datagrams end is not claimed. Trusted are the functions of `kernel.rs` and seven
+  calls of C. `gethostbyname`, `gethostbyname2` and `gethostbyaddr`, which
+  keep their result in memory of their own, have no proof.
 * Path leaf checks cover basename/dirname scans and bounded duplication
   decisions, subject to the C storage and allocation contracts. A guard-page
   test separately checks bounded strndup on input without a terminator.

@@ -48,6 +48,11 @@ ENDLESS = {
     # A signal can interrupt every read.
     "crates/velc-ldso/src/mapping.rs": "contents",
     "crates/velc-lock/src/lib.rs": "queue",
+    # A file, a server or the clock decides.
+    "crates/velc-resolver/src/conf.rs": "skip_line load",
+    "crates/velc-resolver/src/hostent.rs": "reverse_hosts",
+    "crates/velc-resolver/src/name.rs": "from_hosts",
+    "crates/velc-resolver/src/transport.rs": "receive_all run",
     "crates/velc-sem/src/standalone.rs": "try_take post wait_for_token",
     "crates/velc-stdio/src/stream_lock.rs": "contend",
     "crates/velc-stdio/src/buffer.rs": "send",

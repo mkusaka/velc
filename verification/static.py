@@ -50,9 +50,19 @@ units = {
     "wordexp": (4, {"": "grown offset_fits"}),
     "crypt": (8, {"": "select", "des": "salt_bits unsafe_salt", "blowfish": "cost subtype value"}),
     "ifaddr": (5, {"": "aligned extent mask_byte"}),
-    "resolver": (43, {"": "Address::new", "transport": "interval tcp_complete verdict reply_head asks split tcp_step",
-        "name": "response_status sort_key host_byte valid_host text set_text collect last_pointer",
-        "conf": "option_digit scope_digit", "query": "classify count_down after_name Answers::new Answers::next"}),
+    "resolver": (208, {"": "Address::new Address::empty Address::wide",
+        "transport": ("interval tcp_complete verdict reply_head asks split tcp_step be_bytes all_sent put encode some_server "
+                      "open start_tcp waiting asked same_address sender move_answer receive_all transfer all_answered "
+                      "send_all run exchange"),
+        "name": ("response_status sort_key host_byte valid_host text set_text collect last_pointer Found::push from_null "
+                 "mentions uncommented from_hosts prepare outcome read_answer from_dns count_dots from_dns_search policy_of "
+                 "zeros loopback mapped scope_of common_bits source_for order some_family map lookup look_up"),
+        "conf": ("option_digit scope_digit space seek token is_at Lines::open Lines::byte Lines::next Lines::skip_line "
+                 "scope_number literal link_local option keyword configure load"),
+        "query": ("classify count_down after_name Answers::new Answers::next send send_from send_raw ask join query "
+                  "query_domain"),
+        "hostent": "put hex reverse_query same_bytes reverse_hosts reverse reverse_name",
+        "caller": "Room::new Room::set Room::copy put Text::new Text::peek Text::skip at at_mut"}),
     "aio": (6, {"": "clamped deadline operation waits_for_writes"}),
     "mqnotify": (3, {"": "message_arrived"}),
     "netdb": (35, {"": "probed narrowed count allocation_size addrinfo_slot next_slot copyable release_count family_size host_error_code", "service": "buffer fits swap port_next open_name_errno space at_token has_name", "hostent": "forward_width layout placements translate reverse_width reverse_layout reverse_name_fits numeric_name_end"}),
@@ -271,7 +281,7 @@ conjured = {
     ("wait", "normal"): 2, ("wait", "gate"): 2, ("sync", "standalone"): 1, ("thread_sync_extra", "standalone"): 3,
     ("regex", "block"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
     ("alloc", "allocator"): 2, ("alloc", "block"): 4, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 2,
-    ("stdio", "buffer"): 2,
+    ("stdio", "buffer"): 2, ("caller", "lib"): 2,
     ("stdio", "memstream"): 1,
     ("ldso", "tables"): 3, ("ldso", "records"): 6, ("ldso", "shelf"): 2, ("ldso", "mapping"): 1,
     ("ldso", "stores"): 2,
@@ -330,6 +340,16 @@ trust = {
     ("regex", "chars"): {"string", "class_of"},  # the subject of the C caller, and wctype
     ("net", "wire_names"): {"write"},  # single bounded raw caller-output store
     ("resolver", "name"): {"characters", "expand"},  # calls of C: mbstowcs, and dn_expand of the net unit
+    # Other calls of C: inet_aton, inet_pton and if_nametoindex; res_mkquery and the
+    # slot of h_errno; and three bytes that res_query reads back from the C caller.
+    ("resolver", "conf"): {"ipv4", "ipv6", "interface"},
+    ("resolver", "query"): {"set_h_errno", "make_from", "make", "received"},
+    ("resolver", "transport"): {"guarded"},  # run, between the push and the pop of the cancellation cleanup
+    ("resolver", "kernel"): {"mask", "unmask", "last_error", "set_error", "now", "socket", "close", "set_option", "bind",
+                             "connect", "send", "receive", "send_parts", "receive_parts", "wait", "source", "open", "read",
+                             "close_file"},
+    # Arrays and strings of the C caller, memcpy, and an array that is known to have values.
+    ("caller", "lib"): {"lend", "string", "measured", "bytes", "filled", "copy", "array"},
     ("glob", "standalone"): {"wordfree_release_slot"},  # one C slot load + native free; allocation/lifetime is caller-owned
     # The promises of a C caller about its memory, C functions and the kernel.
     ("stdio", "buffer"): {"lend", "given", "valued", "copy", "copy_within", "zero", "kernel_read", "kernel_readv",
@@ -378,11 +398,15 @@ def check_source(prefix):
     # The loader for x86-64 shares a part of the one for AArch64.
     if prefix == "loader":
         files += [("ldso", crates / f"velc-ldso/src/{name}.rs") for name in ("memory", "records", "shelf")]
+    # These are no units of their own: their users include them.
+    for part in ("lock", "caller"):
+        if any(f"velc-{part}/src" in path.read_text() for _, path in files):
+            files += [(part, path) for path in sorted((crates / f"velc-{part}/src").glob("*.rs"))]
     for owner, path in files:
         source = re.sub(r"//[^\n]*", "", path.read_text())
         if re.search(r"\b(?:assume|admit|assume_specification|axiom)\s*[(<\[]", source):
             raise SystemExit(f"unexpected proof assumption: {path}")
-        names = re.findall(r"#\[verifier::external_body\]\s*(?:#\[[^\]]+\]\s*)*(?:pub(?:\(super\))?\s+)?(?:const\s+)?(?:unsafe\s+)?(?:fn|(?:tracked )?struct)\s+(\w+)", source)
+        names = re.findall(r"#\[verifier::external_body\]\s*(?:#\[[^\]]+\]\s*)*(?:pub(?:\((?:super|crate)\))?\s+)?(?:const\s+)?(?:unsafe\s+)?(?:fn|(?:tracked )?struct)\s+(\w+)", source)
         if (len(names) != source.count("verifier::external_body") or
                 set(names) != trust.get((owner, path.stem), set())):
             raise SystemExit(f"review trust boundary {path}: {names}")
