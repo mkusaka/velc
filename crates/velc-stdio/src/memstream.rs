@@ -69,7 +69,7 @@ impl Fixed {
     /// The first `cap` bytes at `data`, of which `len` are in use.
     ///
     /// # Safety
-    /// The stream alone uses all of them, and they have a value.
+    /// The stream alone uses all of them.
     unsafe fn new(data: *mut u8, cap: usize, len: usize, at_end: bool) -> (r: Self)
         ensures
             r.cap <= cap, cap <= LIMIT && len <= cap ==> r.cap == cap && r.len == len,

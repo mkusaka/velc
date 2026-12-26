@@ -201,6 +201,7 @@ impl<'a> Input<'a> {
         Some(value)
     }
     /// Goes past the digits here.
+    #[allow(clippy::manual_range_contains)]
     pub(crate) fn digits(&mut self)
         ensures final(self).rest().len()<=old(self).rest().len(),
             !decimal_byte(final(self).rest().push(0u8)[0]),

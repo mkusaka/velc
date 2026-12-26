@@ -1,6 +1,11 @@
 //! Checked output arithmetic shared by actual production Rust render paths.
 //! Actual caller destination validity and physical copy are FFI trust boundaries.
-use super::caller::{Text, length, prefix};
+#[cfg(verus_keep_ghost)]
+use super::buffer::part;
+use super::buffer::{Buffer, Bytes, at, store, wanted};
+use super::caller::{Text, head, length, prefix};
+use super::lines_math::{delimiter_span, line_window};
+use super::streams::File;
 use vstd::prelude::*;
 
 verus! {
@@ -543,46 +548,133 @@ pub(super) fn mode_scan(text:&Text<'_,u8>) -> (r:Option<ModePlan>)
     Some(raw_mode_flags(text))
 }
 
+/// Verified code sees nothing of a stream but its buffer and its bytes.
+#[cfg(verus_keep_ghost)]
+#[verifier::external_type_specification]
+#[verifier::external_body]
+pub(super) struct ExFile(File);
+
+/// The buffer of a stream.
+///
+/// # Safety
+/// As for `File::buffer`.
 #[verifier::external_body]
 #[inline(always)]
-fn read_char(f:*const u8) -> (r:(i32,bool))
+#[allow(clippy::mut_from_ref)]
+unsafe fn buffer_of(f:&File)->(r:&mut Buffer) {
+    // SAFETY: the same contract.
+    unsafe{f.buffer()}
+}
+
+/// The next byte, or -1 and whether that is the end of the file.
+#[verifier::external_body]
+#[inline(always)]
+fn read_char(f:&File) -> (r:(i32,bool))
     ensures -1<=r.0<=255
 {
-    unsafe{super::streams::read_char_and_eof(&*f.cast::<super::streams::File>())}
+    super::streams::read_char_and_eof(f)
 }
 
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn store_byte(dst:*mut u8,i:usize,cap:usize,b:u8)
-    requires i<cap, cap<=isize::MAX
-{
-    let _ = cap;
-    // The C caller supplies a valid writable object of at least cap bytes.
-    unsafe{dst.add(i).write(b)}
+/// There is no newline between these addresses.
+pub(super) open spec fn plain(bytes:Bytes,from:int,to:int)->bool {
+    forall |a:int| from<=a<to ==> (#[trigger] bytes.at[a]).value()!=10
 }
 
-// The native helper uses verified lines_math::line_window + delimiter_span;
-// attach the checked bounds to its actual physical buffer/cursor effect.
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn cached_line(dst:*mut u8,i:usize,cap:usize,f:*const u8)->(r:(usize,bool))
-    requires 2<=cap<=isize::MAX,i<cap-1
-    ensures i as int+r.0<cap, r.1 ==> r.0>0
+/// The start of a line with values became longer.
+proof fn grown(old:Bytes,new:Bytes,p:*mut u8,low:int,i:int,j:int,cap:int)
+    requires
+        old.holds(p,low,low+cap),old.filled(low,low+i),0<=i<=j<=cap,
+        new.stored(old,low+i,low+j),new.filled(low+i,low+j),
+    ensures
+        new.holds(p,low,low+cap),new.filled(low,low+j),
+        plain(old,low,low+i) ==> plain(new,low,low+i),
 {
-    unsafe{super::streams::read_cached_line(&*f.cast::<super::streams::File>(),dst,i,cap)}
+    assert forall |a:int| low<=a<low+cap implies
+        #[trigger] new.at.dom().contains(a) && new.at[a].ptr()==old.at[a].ptr() by {
+        assert(old.at.dom().contains(a));
+    }
+    assert forall |a:int| low<=a<low+i implies (#[trigger] new.at[a])==old.at[a] by {
+        assert(old.at.dom().contains(a));
+        assert(new.at.dom().contains(a));
+    }
 }
 
+/// Moves unread bytes to element `i` of a line of `cap` elements: through the
+/// first newline, or as many as there are and fit in front of a zero. Tells
+/// how many, and whether the last is a newline.
+///
+/// # Safety
+/// The caller has the stream.
 #[inline(always)]
-pub unsafe fn read_line(dst:*mut u8,cap:usize,f:*const u8)->(r:Option<usize>)
-    requires 2<=cap<=isize::MAX,
-    ensures r.is_some() ==> r.unwrap()<cap,
+unsafe fn cached_line(dst:*mut u8,i:usize,cap:usize,f:&File,Tracked(line):Tracked<Bytes>)
+    ->(r:(usize,bool,Tracked<Bytes>))
+    requires
+        i+1<cap,dst@.addr+cap<=usize::MAX,line.holds(dst,dst@.addr as int,dst@.addr+cap),
+    ensures
+        i+r.0<cap,r.1 ==> r.0>0 && r.2@.at[dst@.addr+i+r.0-1].value()==10,
+        r.2@.stored(line,dst@.addr+i,dst@.addr+i+r.0),
+        r.2@.filled(dst@.addr+i,dst@.addr+i+r.0),
+        plain(r.2@,dst@.addr+i,dst@.addr+i+r.0-(if r.1 {1int} else {0})),
 {
+    broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+    // SAFETY: the window is not used when `take` changes it.
+    let buffer=unsafe{buffer_of(f)};
+    let window=buffer.peek();
+    let n=line_window(0,window.len(),i,cap);
+    let ghost all=window@;
+    let window=head(window,n);
+    let ghost part_of=window@;
+    let (n,found)=delimiter_span(window,b'\n');
+    let to=at(dst,i);
+    proof { part(line,dst,dst@.addr as int,dst@.addr+cap,dst@.addr+i,n as int); }
+    // SAFETY: the bytes from `i` on, which the caller gives.
+    let (n,Tracked(line))=unsafe{buffer.take(to,n,Tracked(line))};
+    proof {
+        let base=dst@.addr+i;
+        assert forall |a:int| base<=a<base+n implies (#[trigger] line.at[a]).value()==part_of[a-base] by {
+            assert(line.text(base,base+n)[a-base]==all.take(n as int)[a-base]);
+        }
+    }
+    (n,found,Tracked(line))
+}
+
+/// Reads a line with its newline and a zero behind it. None if there is no
+/// byte, or if the stream failed.
+///
+/// # Safety
+/// The caller has the stream, and `cap` bytes at `dst` that nobody else uses.
+#[inline(always)]
+pub(super) unsafe fn read_line(dst:*mut u8,cap:usize,f:&File)->(r:(Option<usize>,Tracked<Bytes>))
+    requires 2<=cap,
+    ensures match r.0 {
+        Some(n)=>0<n<cap && r.1@.filled(dst@.addr as int,dst@.addr+n+1)
+            && r.1@.at[dst@.addr+n].value()==0
+            && plain(r.1@,dst@.addr as int,dst@.addr+n-1),
+        None=>true,
+    },
+{
+    broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+    // SAFETY: the array of the caller.
+    let Tracked(mut line)=unsafe{wanted(dst,cap)};
     let mut i=0;
+    let ghost low=dst@.addr as int;
     while i<cap-1
-        invariant 2<=cap<=isize::MAX,i<=cap-1,
+        invariant_except_break
+            plain(line,low,low+i),
+        invariant
+            2<=cap,i<=cap-1,low==dst@.addr,low+cap<=usize::MAX,
+            line.holds(dst,low,low+cap),line.filled(low,low+i),
+        ensures
+            0<i,
+            plain(line,low,low+i-1),
         decreases cap-1-i,
     {
-        let (count,found)=unsafe{cached_line(dst,i,cap,f)};
+        // SAFETY: the caller has the stream.
+        let (count,found,Tracked(now))=unsafe{cached_line(dst,i,cap,f,Tracked(line))};
+        proof {
+            grown(line,now,dst,low,i as int,i+count,cap as int);
+            line=now;
+        }
         if count!=0 {
             i+=count;
             if found {break}
@@ -590,14 +682,18 @@ pub unsafe fn read_line(dst:*mut u8,cap:usize,f:*const u8)->(r:Option<usize>)
         }
         let (b,eof)=read_char(f);
         if b<0 {
-            if i==0 || !eof {return None}
+            if i==0 || !eof {return (None,Tracked(line));}
             break;
         }
-        unsafe{store_byte(dst,i,cap,b as u8)}
+        proof { part(line,dst,low,low+cap,low+i,1); }
+        let ghost before=line;
+        store(at(dst,i),b as u8,Tracked(&mut line));
+        proof { grown(before,line,dst,low,i as int,i+1,cap as int); }
         i+=1;
         if b==10 {break}
     }
-    unsafe{store_byte(dst,i,cap,0)};
-    Some(i)
+    proof { part(line,dst,low,low+cap,low+i,1); }
+    store(at(dst,i),0,Tracked(&mut line));
+    (Some(i),Tracked(line))
 }
 }

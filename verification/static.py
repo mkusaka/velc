@@ -292,7 +292,7 @@ units = {
         "stdio::narrow_wide": "route project ascii_byte fits length can_read",
         "stdio::pos_printf": "digit_pos mask_slot complete kind_match exact_prefix register lane width_fits stores_count format_kind",
         "output_bounds": ("append nul_at decimal_step star_width width_padding int_padding "
-                          "signed_magnitude effective_precision render_digits digits_in decimal_scan str_len io_count mode_scan raw_mode_flags read_line"),
+                          "signed_magnitude effective_precision render_digits digits_in decimal_scan str_len io_count mode_scan raw_mode_flags cached_line read_line"),
     }),
     "posix": (40, {"posix": "normalize_stat", "vdso": "get same gnu_count version find",
         "checks": ("rename_plan same_directory raw_errno error_raw stat_route statx_legacy statx_device statx_mask sleep_route readlink_len readlink_result "
@@ -408,9 +408,9 @@ trust = {
     ("glob", "standalone"): {"wordfree_release_slot"},  # one C slot load + native free; allocation/lifetime is caller-owned
     # The promises of a C caller about its memory, C functions and the kernel.
     ("stdio", "buffer"): {"lend", "given", "valued", "copy", "copy_within", "zero", "kernel_read", "kernel_readv",
-                          "kernel_writev", "Reader", "call"},
+                          "kernel_writev", "Reader", "call", "peek"},
     ("stdio", "memstream"): {"allocate", "resize"},
-    ("stdio", "output_bounds"): {"read_char", "store_byte", "cached_line"},
+    ("stdio", "output_bounds"): {"ExFile", "buffer_of", "read_char"},
     ("intparse", "scanner"): {"observe"},
     ("wintparse", "standalone"): {"associate", "read", "associate_projected", "store_end", "store_errno"},
     ("intparse", "standalone"): {"associate", "store_end", "store_errno"},

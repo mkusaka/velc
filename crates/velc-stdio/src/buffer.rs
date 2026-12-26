@@ -7,6 +7,7 @@
 //! function of a program.
 use crate::buffer_math::{UNGET, read_front, read_split, write_step};
 use core::{
+    arch::asm,
     ffi::c_void,
     ptr::{self, NonNull},
     slice,
@@ -342,7 +343,9 @@ pub const unsafe fn wanted(p: *mut u8, n: usize) -> (r: Tracked<Bytes>)
     Tracked(bytes)
 }
 
-/// Memory of the program that has a value everywhere.
+/// Memory of the program that a stream reads and writes. C allows an array
+/// without values there, and to read what lies in a gap, so the bytes get
+/// values here: those that they have, unknown from here on.
 ///
 /// # Safety
 /// As for `wanted`, and the bytes may be read.
@@ -355,7 +358,10 @@ pub unsafe fn valued(p: *mut u8, n: usize) -> (r: Tracked<Bytes>)
     opens_invariants none
     no_unwind
 {
-    let _ = (p, n);
+    let _ = n;
+    // SAFETY: no instructions. For the compiler this may write the memory, so
+    // each byte has a value from here on, whatever it is.
+    unsafe { asm!("/* {0} */", in(reg) p, options(nostack, preserves_flags)) };
     Tracked::assume_new()
 }
 
@@ -462,28 +468,27 @@ unsafe fn kernel_readv(fd: i32, first: *mut u8, n: usize, second: *mut u8, m: us
     (unsafe { readv(fd, vec.as_ptr(), 2) }, Ghost::assume_new())
 }
 
-/// writev(2) with two parts, or with the second one alone. The second result is
-/// what was offered. Nothing is said about how much of it was taken.
+/// writev(2) with two parts, or with the second one alone. `offered` names
+/// their contents. Nothing is said about how much of them was taken.
 #[verifier::external_body]
 #[inline(always)]
 #[allow(clippy::too_many_arguments)]
 unsafe fn kernel_writev(fd: i32, both: bool, first: *mut u8, n: usize, second: *mut u8, m: usize,
-    Tracked(one): Tracked<&Bytes>, Tracked(two): Tracked<&Bytes>) -> (r: (isize, Ghost<Seq<u8>>))
+    Tracked(one): Tracked<&Bytes>, Tracked(two): Tracked<&Bytes>, Ghost(offered): Ghost<Seq<u8>>) -> isize
     requires
         both || n == 0,
         one.holds(first, first@.addr as int, first@.addr + n),
         one.filled(first@.addr as int, first@.addr + n),
         two.holds(second, second@.addr as int, second@.addr + m),
         two.filled(second@.addr as int, second@.addr + m),
-    ensures
-        r.1@ == one.text(first@.addr as int, first@.addr + n) + two.text(second@.addr as int, second@.addr + m),
+        offered == one.text(first@.addr as int, first@.addr + n) + two.text(second@.addr as int, second@.addr + m),
     opens_invariants none
     no_unwind
 {
     let vec = [Vector { data: first, len: n }, Vector { data: second, len: m }];
     let skip = usize::from(!both);
     // SAFETY: the precondition.
-    (unsafe { writev(fd, vec.as_ptr().add(skip), 2 - skip as i32) }, Ghost::assume_new())
+    unsafe { writev(fd, vec.as_ptr().add(skip), 2 - skip as i32) }
 }
 
 /// Stores `value` at `p`.
@@ -1074,7 +1079,9 @@ impl Buffer {
     /// Send the pending bytes and then `n` more, and have an empty buffer to
     /// write. If the descriptor fails the buffer is not in use any more, and
     /// the result is how many of the `n` were sent. The last result is what
-    /// was offered and taken, as far as the kernel says.
+    /// was offered and taken, as far as the kernel says. As in the reference
+    /// this does not end while the kernel takes nothing and reports no error,
+    /// so nothing is claimed about that.
     ///
     /// # Safety
     /// `from` is the right to read `n` bytes at `p`.
@@ -1120,9 +1127,11 @@ impl Buffer {
                 part(*from, p as *mut u8, p@.addr as int, p@.addr + n, p@.addr + (n - second), second as int);
             }
             // SAFETY: what is left of the pending bytes and of the caller's.
-            let (sent, Ghost(offered)) = unsafe {
+            let ghost offered = self.bytes@.text(end@.addr - first, end@.addr as int)
+                + from.text(p@.addr + (n - second), p@.addr + n);
+            let sent = unsafe {
                 kernel_writev(fd, both, before(end, first), first, at(p as *mut u8, n - second), second,
-                    Tracked(self.bytes.borrow()), Tracked(from))
+                    Tracked(self.bytes.borrow()), Tracked(from), Ghost(offered))
             };
             if sent < 0 {
                 self.stop_writing();
@@ -1315,14 +1324,13 @@ impl Buffer {
         proof { assert(text@.take(n as int) =~= text@); }
         true
     }
-}
 
-}
-
-impl Buffer {
     /// The unread bytes.
+    #[verifier::external_body]
     #[inline(always)]
-    pub fn peek(&self) -> &[u8] {
+    pub fn peek(&self) -> (r: &[u8])
+        ensures r@ == self@.unread,
+    {
         let n = self.c.rend.addr() - self.c.rpos.addr();
         let start = if n == 0 {
             NonNull::dangling().as_ptr()
@@ -1334,4 +1342,6 @@ impl Buffer {
         // so nothing changes the bytes meanwhile.
         unsafe { slice::from_raw_parts(start, n) }
     }
+}
+
 }

@@ -1,8 +1,6 @@
 //! Positional conversions for the narrow printf family. Planning performs
 //! zero va_arg reads and writes no bytes until the argument map is complete.
-use super::{
-    EINVAL, EOVERFLOW, Input, Out, Res, Spec, VaList, star_width, str_len,
-};
+use super::{EINVAL, EOVERFLOW, Input, Out, Res, Spec, VaList, star_width, str_len};
 use crate::format_grammar::{BIG_L, H, HH, J, L, LEFT, LL, PLAIN, T, Z};
 use crate::vararg_verified::narrow;
 use vstd::prelude::*;

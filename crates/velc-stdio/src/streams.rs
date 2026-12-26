@@ -5,9 +5,7 @@
 use super::buffer::{Buffer, Received, given, wanted};
 use super::buffer_math::{UNGET, buffer_plan, byte_orientation, choose_orientation};
 use super::caller::Text;
-use super::lines_math::{
-    delimiter_span, fresh_equal, line_admits, line_growth, line_window, whole_lines,
-};
+use super::lines_math::{delimiter_span, fresh_equal, line_admits, line_growth, whole_lines};
 use super::output_bounds::{O_APPEND, RD, WR, io_count, mode_scan, read_line, str_len};
 use super::seek_math::{logical_position, relative, reopen_status, seek_origin, tell_origin};
 use super::stream_lock::{Guard, Lock, alone};
@@ -203,7 +201,7 @@ impl File {
     /// of the program that runs meanwhile.
     #[allow(clippy::mut_from_ref)]
     #[inline(always)]
-    unsafe fn buffer(&self) -> &mut Buffer {
+    pub(super) unsafe fn buffer(&self) -> &mut Buffer {
         // SAFETY: the lock of the stream or the C caller serializes access.
         unsafe { &mut *self.buffer.get() }
     }
@@ -1072,7 +1070,11 @@ unsafe extern "C" fn __velc_raw_fgets(dst: *mut u8, cap: c_int, stream: *const c
         unsafe { dst.write(0) };
         return dst;
     }
-    if unsafe { read_line(dst, cap as usize, stream.cast()) }.is_some() {
+    // SAFETY: the array and the stream of the C caller.
+    if unsafe { read_line(dst, cap as usize, file(stream)) }
+        .0
+        .is_some()
+    {
         dst
     } else {
         ptr::null_mut()
@@ -1084,22 +1086,6 @@ pub unsafe extern "C" fn fgets(dst: *mut u8, cap: c_int, stream: *const c_void) 
         stream,
         __velc_raw_fgets(dst: *mut u8, cap: c_int, stream: *const c_void) -> *mut u8
     )
-}
-/// # Safety
-/// Caller exclusively owns a valid destination of cap bytes and the FILE
-/// access, and i is the next unused destination byte.
-#[inline(always)]
-pub(super) unsafe fn read_cached_line(
-    f: &File,
-    dst: *mut u8,
-    i: usize,
-    cap: usize,
-) -> (usize, bool) {
-    // SAFETY: the window is not used when `take` changes it.
-    let window = unsafe { f.buffer() }.peek();
-    let n = line_window(0, window.len(), i, cap);
-    let (n, found) = delimiter_span(window.get(..n).unwrap_or_default(), b'\n');
-    (unsafe { f.take(dst.add(i), n) }, found)
 }
 pub(super) fn read_char_and_eof(f: &File) -> (i32, bool) {
     let c = get_byte(f);

@@ -269,6 +269,15 @@ ROWS = [
     ("stdio", "velc-caller/src/lib.rs", "pass", "from: Ghost(self.from@ + k)", "from: Ghost(self.from@)"),
     ("stdio", "velc-caller/src/lib.rs", "again", "at: self.at,", "at: self.at.with_addr(0),"),
     ("stdio", "velc-caller/src/lib.rs", "length", "while i < most", "while i <= most"),
+    # A line of fgets: past the array, without a zero, not all that was read, or on
+    # past a newline.
+    ("stdio", "output_bounds.rs", "cached_line", "let to=at(dst,i);", "let to=dst;"),
+    ("stdio", "output_bounds.rs", "cached_line", "head(window,n)", "window"),
+    ("stdio", "output_bounds.rs", "cached_line", "b'\\n'", "b'\\r'"),
+    ("stdio", "output_bounds.rs", "read_line", "while i<cap-1", "while i<cap"),
+    ("stdio", "output_bounds.rs", "read_line", "            i+=count;\n", ""),
+    ("stdio", "output_bounds.rs", "read_line", "store(at(dst,i),0,", "store(at(dst,i),1,"),
+    ("stdio", "output_bounds.rs", "read_line", "if b==10 {break}", ""),
     # The bytes of a stream: past the end of a window, without a value, or not
     # the right ones.
     ("stdio", "buffer.rs", "next", "if from.addr() == self.c.rend.addr() {", "if from.addr() > self.c.rend.addr() {"),
