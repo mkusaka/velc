@@ -47,10 +47,16 @@ file-backed mappings, constructor order, TLS, GOT and COPY globals, PHDR,
 dladdr, RELRO, W^X and 22 synthetic rejection controls. The field BusyBox
 tests include both PIC/eager and compiler-style PIE/GNU-only variants.
 
-Machine checks cover numeric windows and decisions, not the truth of
-linker-created table contents or all possible ELF layouts. Raw pointer
-validity, storage effects, the kernel and assembly, application callback
-behavior and publication of the startup plan are explicitly trusted.
+Verus proves for every content of a file that each read of a header or a
+table lies in pages that were mapped to be read, that each relocation
+writes only into the writable segment of its own image, and that a failed
+load gives back only what it mapped and allocated, and that at most once;
+that it forgets nothing is tested, not proved. Which image a number
+names, and the order of constructors, are proved in the same way. The
+kernel, assembly, the table of published images (a `static mut`), what a
+called constructor does and that nobody changes a mapped file are trusted:
+see E11 to E18 of `docs/assumptions.md`. `tests/loader/damaged.sh` damages
+each word of the metadata of a component in turn; the process must survive.
 
 
 ## Executable startup TLS

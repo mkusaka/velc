@@ -196,6 +196,22 @@ linker. A file that breaks E3 to E6 can make either of them read or write anywhe
 | E9 | One thread at a time changes the list of objects and what belongs to them: startup has one thread, later the lock of `run.rs` is held, and a second one for `visitor` and `constructed`. As in musl, `dl_iterate_phdr` reads the number of loads, and `queue` the `visitor`, without the lock that their writers hold | the callers in `api.rs`, `load.rs`, `reloc.rs`, `run.rs`; no proof uses or shows it | `dynamic/cases.py` (threads, fork) |
 | E10 | A slice and a C string of a caller are what their types say | `whole` in `records.rs`, `string` in `tables.rs` | none |
 
+Used by the loader of x86-64 (`crates/velc-loader/src`). It does not need E3 to E6: every
+number of every table is checked against the place that the file was mapped to, and an
+object that breaks a rule is refused. It shares `memory.rs`, `records.rs` and `shelf.rs`
+with the linker above, so E7 and E8 hold for it as well.
+
+| | assumption | used by | test |
+|---|---|---|---|
+| E11 | The kernel maps the program, the interpreter and the vDSO as their program headers say, and nobody changes their read-only pages. The entry of the interpreter gives the address where the kernel mapped it | `kernel_image` in `space.rs`, `prepare` in `bootstrap.rs` | every program |
+| E12 | `mmap` without a fixed place gives a range that nobody uses, and maps the pages of a file with the protection that is asked for; with a fixed place and `munmap` it changes only the pages that it is given | `reserve`, `view`, `replace`, `unmap`, `give_up` in `mapping.rs`, `protect` in `relocs.rs` | `tests/loader` |
+| E13 | Nobody writes to a file or cuts it while it is mapped. The headers are compared again after the mapping, but later changes would be seen in the tables, and a page that is gone ends the process with SIGBUS, as with musl | `view`, `settle` in `mapping.rs` | `tests/loader/damaged.sh` for files that are damaged from the start |
+| E14 | What is given up is not used afterwards: a load that fails is the only one to know the addresses of its images and names | `give_up` in `mapping.rs`, `free_name` in `state.rs`; the leases show that each is given up once and with its own length | rollbacks in `tests/loader` |
+| E15 | One thread at a time changes the published images, and finds what the last one left. Startup has one thread, later the lock of `enter` is held. Only valid records come into the table, and only `global` and the number of the destruction change in it | `registry.rs`; it is a `static mut`, which the pinned Verus does not support | `tests/loader`, `tests/start-forest` |
+| E16 | The words of the writable segment of a published image change under the hands of its program. The proof takes what it reads there for any number, and calls an address only if it lies in the text of the image | `address`, `dynamic` in `layout.rs`, `invoke` in `bootstrap.rs` | none |
+| E17 | The name given to `dlopen` or `dlsym` is a C string that stays during the call | `string` in `space.rs`, `find` and `dlopen` in `dynapi.rs` | none; the C standard asks for it |
+| E18 | `open`, `close`, `fstat`, `readlink`, `malloc`, `free`, `_Exit` and the functions of velc-rt for thread-local data do what their names say | `state.rs`, `early_thread` in `standalone.rs` | `tests/loader`, `tests/start-chain-tls` |
+
 Tests named `threads/`, `stdio/`, `regex/`, `gaps/` and `dynamic/` are in the directories of
 `tests/aarch64` with these names. `run.py` there runs them with musl and with
 velc and compares the output.
