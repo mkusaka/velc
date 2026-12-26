@@ -73,6 +73,7 @@ TESTS = {
     "streams": [],
     "timers": [],
     "characters": [],
+    "clocks": [],
 }
 
 
