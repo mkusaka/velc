@@ -6,7 +6,8 @@ usage: mutants.py [--verus DIR] [--jobs N] [UNIT ...]
 Each row names one executable expression in one function and a wrong
 replacement. The whole crate is then verified as it is for a release. The row
 passes only if the source compiles, Verus reports a failed proof inside the
-mutated function and no object is written. A row whose text no longer occurs
+mutated function and no object is written. Where the wrong version uses an owner
+twice, the borrow checker has to refuse it in that function. A row whose text no longer occurs
 exactly once in its function is an error, so the table cannot go stale
 unnoticed. This shows that a contract constrains the code at that point; it is
 not evidence for code that has no row.
@@ -519,11 +520,11 @@ ROWS = [
     ("rt", "environment.rs", "advance", "wrapping_add(n))", "wrapping_add(n ^ 1))"),
     # What is read belongs to the place where it is read.
     ("rt", "environment.rs", "compare", "read_byte(s,i,Tracked(entry))", "read_byte(key,i,Tracked(entry))"),
-    ("rt", "environment.rs", "name_bytes", "read_byte(p,n,", "read_byte(p.wrapping_add(1),n,"),
+    ("rt", "environment.rs", "name_bytes", "read_byte(p,n,", "read_byte(p.with_addr(0),n,"),
     ("rt", "environment.rs", "search", "if base as usize==0 { return core::ptr::null_mut(); }", ""),
-    ("rt", "environment.rs", "search", "record(base,i,", "record(base.wrapping_add(1),i,"),
-    ("rt", "auxv.rs", "environment_words", "present(p,i,", "present(p.wrapping_add(1),i,"),
-    ("rt", "auxv.rs", "startup", "read_pair(base,i,", "read_pair(base.wrapping_add(1),i,"),
+    ("rt", "environment.rs", "search", "record(base,i,", "record(base.with_addr(0),i,"),
+    ("rt", "auxv.rs", "environment_words", "present(p,i,", "present(p.with_addr(0),i,"),
+    ("rt", "auxv.rs", "startup", "read_pair(base,i,", "read_pair(base.with_addr(0),i,"),
     ("rt", "auxv.rs", "lookup", "if base as usize==0 || key==0 { return (0,2); }", "if key==0 { return (0,2); }"),
     ("rt", "startup_checks.rs", "legacy_argv_offset", "let n=argc as usize+1;", "let n=argc as usize;"),
     ("rt", "exit_plan.rs", "quick_push", "if n<32 {Some(n)}", "if n<=32 {Some(n)}"),
@@ -701,6 +702,13 @@ ROWS = [
     ("cat", "gettext.rs", "plural_forms", "if end<rest.len() {", "{"),
     ("cat", "gettext.rs", "choice", "        if length==t.len()-from {return None;}\n", ""),
     ("cat", "gettext.rs", "lookup", "let text=tail(t,first);", "let text=head(t,first);"),
+    # Bytes of a mapping that nobody has, or of another length.
+    # A block that is given back twice.
+    ("cat", "gettext.rs", "select", "discard(dir);", "discard(name);"),
+    ("cat", "gettext.rs", "read_file", "        discard(b);\n        return None;\n", "        discard(b);\n"),
+    ("cat", "standalone.rs", "bytes", "  proof{use_type_invariant(self);}\n", ""),
+    ("cat", "standalone.rs", "seal", "n:Ghost(own.n as int),", "n:Ghost(own.n as int+1),"),
+    ("cat", "standalone.rs", "message", "d.addr()+PREFIX+at", "d.addr()+at"),
     ("cat", "velc-caller/src/lib.rs", "tail", "    requires k <= s.len(),\n", ""),
     ("execpath", "standalone.rs", "candidate", "if segment>=limit {None}", "if segment>limit {None}"),
     ("execpath", "standalone.rs", "walk", "            room.set(end-1,0);\n", ""),
@@ -709,10 +717,6 @@ ROWS = [
     ("execpath", "standalone.rs", "walk", "        if from==path.len() {return last_errno(errno,seen);}\n", ""),
     ("execpath", "velc-caller/src/lib.rs", "copy_at", "requires k + from.len() <= old(self).all().len(),", ""),
     ("procfd", "standalone.rs", "name_terminal", "    if n<0 {return errno();}\n", ""),
-    # Bytes of a mapping that nobody has, or of another length.
-    ("cat", "standalone.rs", "bytes", "  proof{use_type_invariant(self);}\n", ""),
-    ("cat", "standalone.rs", "seal", "n:Ghost(own.n as int),", "n:Ghost(own.n as int+1),"),
-    ("cat", "standalone.rs", "message", "d.addr()+PREFIX+at", "d.addr()+at"),
     ("procfd", "standalone.rs", "name_terminal", "    if code!=0 {return code;}\n", ""),
     ("procfd", "standalone.rs", "name_terminal", "    out.set(n,0);\n", ""),
     ("confquery", "standalone.rs", "answer", "head(&path,copied)", "head(&path,copied+2)"),
@@ -856,16 +860,16 @@ ROWS = [
     ("strftime", "standalone.rs", "iso_week", "wrapping_add(371)", "wrapping_add(372)"),
     ("strftime", "standalone.rs", "expansion", "        _=>false,\n    }\n}", "        _=>true,\n    }\n}"),
     ("strftime", "standalone.rs", "run", "            o.stop();\n            return", "            return"),
-    ("strftime", "standalone.rs", "field_digits", "        f.skip();\n", ""),
-    ("strftime", "wide.rs", "push", "        self.used=i+1;\n", ""),
-    ("strftime", "wide.rs", "finish", "{self.room.set(i,0);}", "{self.room.set(i,1);}"),
-    ("strftime", "wide.rs", "append", "while from<count &&", "while"),
     # A format of a locale that is inside itself.
     ("strftime", "standalone.rs", "localized", "    if levels==0 {return false;}\n", ""),
     ("strftime", "standalone.rs", "localized", "run(&mut part,format,t,loc,levels-1)", "run(&mut part,format,t,loc,levels)"),
     ("strftime", "standalone.rs", "localized", "loc,levels-1,Ghost(2))", "loc,levels,Ghost(4))"),
     ("strftime", "standalone.rs", "expansion", "b'R'=>pieces(o,t,&[b'%',b'H',", "b'R'=>pieces(o,t,&[b'%',b'R',"),
     ("strftime", "standalone.rs", "name_of", "if i>=names.len()", "if i>names.len()"),
+    ("strftime", "standalone.rs", "field_digits", "        f.skip();\n", ""),
+    ("strftime", "wide.rs", "push", "        self.used=i+1;\n", ""),
+    ("strftime", "wide.rs", "finish", "{self.room.set(i,0);}", "{self.room.set(i,1);}"),
+    ("strftime", "wide.rs", "append", "while from<count &&", "while"),
     ("strftime", "wide.rs", "convert", "    *at_mut(&mut bytes,end)=0;\n", ""),
     ("resolver", "conf.rs", "configure", "while i < 255 &&", "while i < 256 &&"),
     ("resolver", "conf.rs", "keyword", "&& word.len() < line.len() &&", "&& word.len() <= line.len() &&"),
@@ -1066,6 +1070,8 @@ else:
 REJECTED = re.compile(r"^error: (postcondition|precondition|invariant|assertion|loop invariant|possible|"
                       r"unable to prove|decreases|requires|`bit_vector` assertion|(?:constructed )?value may fail to meet|cannot show (?:invariant|atomic precondition) holds)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 
+MOVED = re.compile(r"^error\[E0382\][^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
+
 
 def body(text, name):
     """Offsets of a function, from its header to the next one at the same depth.
@@ -1118,6 +1124,9 @@ def check(row, command):
              "--edition", "2021" if core else "2024", "-Cpanic=abort", "-Copt-level=3", "-Crelocation-model=pic",
              "-Ccodegen-units=1", "--emit=obj", "-o", str(target), str(root)],
             text=True, capture_output=True, cwd=scratch)
+        moved = [(pathlib.Path(p).name, int(n)) for p, n in MOVED.findall(run.stderr)]
+        if any(p == path.name and first <= n <= last for p, n in moved) and run.returncode and not target.exists():
+            return label, None
         try:
             result = json.loads(run.stdout)["verification-results"]
         except (ValueError, KeyError):
