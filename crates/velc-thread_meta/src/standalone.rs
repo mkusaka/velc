@@ -67,6 +67,7 @@ const _: () = assert!(
 unsafe extern "C" {
     fn __velc_self() -> *mut Thread;
     fn __velc_initial_auxv() -> *const usize;
+    fn __getauxval(kind: usize) -> usize;
     fn __errno_location() -> *mut i32;
     fn _Exit(status: i32) -> !;
 }
@@ -76,24 +77,31 @@ fn error(r:usize)->(e:i32)
  ensures if r>=usize::MAX-4094 {1<=e<=4095 && r as int + e as int == usize::MAX as int+1} else {e==0}
 { if r>=usize::MAX-4094 { (usize::MAX-r+1) as i32 } else {0} }
 
-fn aligned_top(p:usize)->(r:Option<usize>)
- ensures r.is_none() <==> p > usize::MAX-4095,
-         r.is_some() ==> r.unwrap()%4096==0 && p<=r.unwrap() <= p+4095
+/// The end of the page that holds the address before `p`.
+fn aligned_top(p:usize,page:usize)->(r:Option<usize>)
+ requires page>0
+ ensures r.is_none() <==> p > usize::MAX-(page-1),
+         r.is_some() ==> r.unwrap()%page==0 && p<=r.unwrap() <= p+(page-1)
 {
-    let n=p.checked_add(4095);
+    let n=p.checked_add(page-1);
     if let Some(n)=n {
-        let q=n/4096;
-        proof { vstd::arithmetic::div_mod::lemma_fundamental_div_mod(n as int,4096); }
-        assert((q*4096)%4096 == 0) by(nonlinear_arith);
-        Some(q*4096)
+        let top=n-n%page;
+        proof {
+            vstd::arithmetic::div_mod::lemma_fundamental_div_mod(n as int,page as int);
+            vstd::arithmetic::div_mod::lemma_mod_multiples_basic(n as int/page as int,page as int);
+            assert(top as int==(n as int/page as int)*page) by(nonlinear_arith)
+                requires top as int==n as int-n as int%page as int,
+                    n as int==page as int*(n as int/page as int)+n as int%page as int;
+        }
+        Some(top)
     } else { None }
 }
 
-fn stack_step(top:usize, extent:usize)->(a:Option<usize>)
-    ensures a.is_some() <==> extent as int + 4096 <= top,
-            a.is_some() ==> a.unwrap() as int + extent as int + 4096 == top,
+fn stack_step(top:usize, extent:usize, page:usize)->(a:Option<usize>)
+    ensures a.is_some() <==> extent as int + page <= top,
+            a.is_some() ==> a.unwrap() as int + extent as int + page == top,
 {
-    if extent<=top && top-extent>=4096 {Some(top-extent-4096)} else {None}
+    if extent<=top && top-extent>=page {Some(top-extent-page)} else {None}
 }
 
 fn name_admission(limit:usize)->(ok:bool)
@@ -323,20 +331,29 @@ unsafe fn with_locked_tid(
 
 fn main_stack() -> (usize, usize) {
     let p = unsafe { __velc_initial_auxv() }.addr();
-    let Some(top) = aligned_top(p).filter(|x| *x >= 4096) else {
+    let page = unsafe { __getauxval(6) }.max(4096);
+    let Some(top) = aligned_top(p, page).filter(|x| *x >= page) else {
         return (0, 0);
     };
-    let mut extent = 4096;
-    while let Some(address) = stack_step(top, extent) {
-        let mut page = 0u8;
+    let mut extent = page;
+    // One byte for each page of 4096 bytes: more than there are pages.
+    let mut present = [0u8; 256];
+    while let Some(address) = stack_step(top, extent, page) {
         if raw(
             27,
-            [address, 4096, (&raw mut page).expose_provenance(), 0, 0, 0],
+            [
+                address,
+                page.min(present.len() * 4096),
+                present.as_mut_ptr().expose_provenance(),
+                0,
+                0,
+                0,
+            ],
         ) != 0
         {
             break;
         }
-        extent += 4096;
+        extent += page;
     }
     (top, extent)
 }
