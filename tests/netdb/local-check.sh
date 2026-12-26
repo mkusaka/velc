@@ -17,6 +17,6 @@ wg=(); for w in "${wraps[@]}";do wg+=("-Wl,$w"); done
 ld -static -z noexecstack "${wraps[@]}" -o "$tmp/velc" "$base/crt1.o" "$tmp/test.o" "${obj[@]}" "$base/libvelc.a"
 test -z "$(nm -u "$tmp/velc")"
 timeout 10 "$tmp/musl" "$tmp/hosts" "$tmp/services" >"$tmp/musl.out"
-timeout 10 "$tmp/velc" "$tmp/hosts" "$tmp/services" candidate >"$tmp/velc.out"
+timeout 10 "$tmp/velc" "$tmp/hosts" "$tmp/services" >"$tmp/velc.out"
 diff -u "$tmp/musl.out" "$tmp/velc.out"
 printf 'PASS local netdb: %s same-object cases, fixture-only file opens and syscall-denied networking\n' "$(wc -l < "$tmp/velc.out")"
