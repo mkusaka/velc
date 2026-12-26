@@ -2,6 +2,7 @@ use super::Lock;
 use super::{
     __errno_location, F_SETFD, REGISTRY, close, fail, fclose, fcntl, fdopen, file, streams,
 };
+use crate::caller::Text;
 use crate::output_bounds::mode_scan;
 use core::{
     ffi::{c_char, c_void},
@@ -172,7 +173,7 @@ pub unsafe extern "C" fn popen(cmd: *const c_char, mode: *const u8) -> *mut c_vo
     preserve_close(child);
     match run {
         Ok(pid) => {
-            if !unsafe { mode_scan(mode, Ghost::assume_new()) }.is_some_and(|m| m.cloexec) {
+            if !unsafe { mode_scan(&Text::bytes(mode)) }.is_some_and(|m| m.cloexec) {
                 fcntl(parent, F_SETFD, 0);
             }
             unsafe { file(f) }.pipe_pid.set(pid);

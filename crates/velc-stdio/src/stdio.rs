@@ -1,16 +1,15 @@
 #![allow(clippy::missing_safety_doc)]
 use super::format_grammar::{
-    ALT, CHARACTER, H, HH, INTEGER, LEFT, PLAIN, PLUS, POINTER, SPACE, STRING, ZERO, conversion,
-    scan_flags, scan_length, scan_literal,
+    ALT, CHARACTER, H, HH, INTEGER, Input, LEFT, PLAIN, PLUS, POINTER, SPACE, STRING, ZERO,
+    conversion,
 };
 use super::fragments;
-use super::output_bounds::{cstr_len, decimal_scan, render_digits};
+use super::output_bounds::{render_digits, str_len};
 use super::streams::{__errno_location, File, OUTPUT, fail, formatted, locked, output};
 #[cfg(target_arch = "x86_64")]
 use super::vararg_verified::gp_slot;
 use super::vararg_verified::narrow;
 use core::{ffi::c_void, ptr};
-use vstd::prelude::Ghost;
 #[path = "narrow_wide.rs"]
 mod narrow_wide;
 #[path = "pos_printf.rs"]
@@ -24,11 +23,6 @@ const EOVERFLOW: i32 = 75;
 use super::output_bounds::{
     append, effective_precision, int_padding, nul_at, signed_magnitude, star_width, width_padding,
 };
-unsafe fn str_len(s: *const u8, max: usize) -> usize {
-    // C contract: either max readable bytes or a NUL before their end.
-    // The raw caller-view association is trusted, scanning bounds are proved.
-    unsafe { cstr_len(s, max, Ghost::assume_new()) }
-}
 type Res = Result<(), i32>;
 pub(super) enum Target<'a> {
     Buffer(*mut u8, usize),
@@ -148,30 +142,6 @@ impl Out<'_> {
         }
     }
 }
-struct Input(*const u8);
-impl Input {
-    fn peek(&self) -> u8 {
-        unsafe { *self.0 }
-    }
-    fn pop(&mut self) -> u8 {
-        let b = self.peek();
-        if b != 0 {
-            self.0 = unsafe { self.0.add(1) }
-        }
-        b
-    }
-    fn number(&mut self) -> Result<usize, i32> {
-        // A well-formed C format points to a readable NUL-terminated string.
-        let (n, value) = unsafe { decimal_scan(self.0, Ghost::assume_new()) }.ok_or(EOVERFLOW)?;
-        self.0 = unsafe { self.0.add(n) };
-        Ok(value)
-    }
-    fn digits(&mut self) {
-        while self.peek().is_ascii_digit() {
-            self.pop();
-        }
-    }
-}
 /// Significand of long double with its explicit integer bit: 64 bits for the
 /// x86_64 binary80 format and 113 bits for the AArch64 binary128 format.
 #[cfg(target_arch = "x86_64")]
@@ -273,9 +243,8 @@ pub(super) struct Spec {
     pub(super) conv: u8,
 }
 impl Spec {
-    fn read(input: &mut Input, args: &mut VaList) -> Result<Self, i32> {
-        let (used, mut flags) = unsafe { scan_flags(input.0, Ghost::assume_new()) };
-        input.0 = unsafe { input.0.add(used) };
+    fn read(input: &mut Input<'_>, args: &mut VaList) -> Result<Self, i32> {
+        let mut flags = input.flags();
         let width = if input.peek() == b'*' {
             input.pop();
             let (w, left) = star_width(args.int()?).ok_or(EOVERFLOW)?;
@@ -284,7 +253,7 @@ impl Spec {
             }
             w
         } else {
-            input.number()?
+            input.number().ok_or(EOVERFLOW)?
         };
         let mut overflow = false;
         let prec = if input.peek() == b'.' {
@@ -293,7 +262,7 @@ impl Spec {
                 input.pop();
                 usize::try_from(args.int()?).ok()
             } else {
-                let n = input.number().ok();
+                let n = input.number();
                 overflow = n.is_none();
                 n
             }
@@ -303,8 +272,7 @@ impl Spec {
         if overflow {
             input.digits();
         }
-        let (used, len) = unsafe { scan_length(input.0, Ghost::assume_new()) };
-        input.0 = unsafe { input.0.add(used) };
+        let len = input.length();
         if overflow && !pos_printf::ignores_overflow(input.peek()) {
             return Err(EOVERFLOW);
         }
@@ -489,33 +457,15 @@ pub(super) fn plain(dst: &mut [u8], conv: u8, prec: usize, bits: u64) -> Option<
     out.terminate();
     (out.len < dst.len()).then_some(out.len)
 }
-/// Copy `n` literal bytes and the escaped percent signs right after them as
-/// one piece. False if there is nothing to copy.
-fn literal(out: &mut Out<'_>, input: &mut Input, n: usize) -> Result<bool, i32> {
-    let start = input.0;
-    let mut escapes = 0;
-    // SAFETY: the format is terminated, and each pair is checked in order.
-    unsafe {
-        let at = start.add(n);
-        while at.add(2 * escapes).read() == b'%' && at.add(2 * escapes + 1).read() == b'%' {
-            escapes += 1;
-        }
-        input.0 = at.add(2 * escapes);
-    }
-    // The first `escapes` bytes of the pairs are percent signs.
-    out.part(start, n + escapes)?;
-    Ok(n + escapes != 0)
-}
-fn format(out: &mut Out<'_>, fmt: *const u8, args: &mut VaList) -> Res {
-    let mut input = Input(fmt);
+fn format(out: &mut Out<'_>, mut input: Input<'_>, args: &mut VaList) -> Res {
     loop {
-        let start = input.0;
-        let (n, delimiter) = unsafe { scan_literal(start, Ghost::assume_new()) };
-        if literal(out, &mut input, n)? {
-            continue;
-        }
+        let (text, delimiter) = input.literal();
+        out.bytes(text)?;
         if delimiter == 0 {
             break;
+        }
+        if !text.is_empty() {
+            continue;
         }
         input.pop();
         let sp = Spec::read(&mut input, args)?;
@@ -594,18 +544,18 @@ fn format(out: &mut Out<'_>, fmt: *const u8, args: &mut VaList) -> Res {
 type Plan = Result<Option<pos_printf::Plan>, i32>;
 /// Positional formats are checked before anything is written, others up to the
 /// first argument.
-fn plan(fmt: *const u8) -> Plan {
+fn plan(fmt: &Input<'_>) -> Plan {
     let plan = if pos_printf::has_dollar(fmt) {
-        pos_printf::plan(fmt)?
+        pos_printf::plan(fmt.again())?
     } else {
         None
     };
     if plan.is_none() {
-        pos_printf::preflight(fmt)?;
+        pos_printf::preflight(fmt.again())?;
     }
     Ok(plan)
 }
-fn render(target: Target<'_>, fmt: *const u8, mut args: VaList, plan: Plan) -> i32 {
+fn render(target: Target<'_>, fmt: Input<'_>, mut args: VaList, plan: Plan) -> i32 {
     let mut out = Out { target, len: 0 };
     let result = match plan {
         Ok(Some(plan)) => pos_printf::render(&mut out, fmt, &mut args, plan),
@@ -618,8 +568,8 @@ fn render(target: Target<'_>, fmt: *const u8, mut args: VaList, plan: Plan) -> i
         Err(e) => fail(e, -1),
     }
 }
-fn print(f: &File, fmt: *const u8, args: VaList) -> i32 {
-    let plan = plan(fmt);
+fn print(f: &File, fmt: Input<'_>, args: VaList) -> i32 {
+    let plan = plan(&fmt);
     if let Err(e) = plan {
         return fail(e, -1);
     }
@@ -632,17 +582,17 @@ unsafe extern "C" fn vsnprintf(
     fmt: *const u8,
     args: *const VaList,
 ) -> i32 {
-    render(
-        Target::Buffer(dst, cap),
-        fmt,
-        unsafe { args.read() },
-        plan(fmt),
-    )
+    // SAFETY: the C caller gives a format that ends and stays during the call.
+    let fmt = unsafe { Input::new(fmt) };
+    let args = unsafe { args.read() };
+    let plan = plan(&fmt);
+    render(Target::Buffer(dst, cap), fmt, args, plan)
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn vfprintf(stream: *const c_void, fmt: *const u8, args: *const VaList) -> i32 {
     let (f, _guard) = unsafe { locked(stream) };
-    print(f, fmt, unsafe { args.read() })
+    // SAFETY: as in `vsnprintf`.
+    print(f, unsafe { Input::new(fmt) }, unsafe { args.read() })
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn vprintf(fmt: *const u8, args: *const VaList) -> i32 {
@@ -657,6 +607,8 @@ unsafe extern "C" fn vsprintf(dst: *mut u8, fmt: *const u8, args: *const VaList)
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn vdprintf(fd: i32, fmt: *const u8, args: *const VaList) -> i32 {
+    // SAFETY: as in `vsnprintf`.
+    let fmt = unsafe { Input::new(fmt) };
     File::borrowed(fd, |f| print(f, fmt, unsafe { args.read() }))
 }
 

@@ -69,7 +69,7 @@ fn cookie_close(f: &File) -> i32 {
 /// The functions follow their C contracts, and `data` suits them until close.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn fopencookie(data: *mut c_void, mode: *const u8, io: Functions) -> *mut c_void {
-    let Some(m) = (unsafe { mode_scan(mode, Ghost::assume_new()) }) else {
+    let Some(m) = (unsafe { mode_scan(&Text::bytes(mode)) }) else {
         return fail(EINVAL, ptr::null_mut());
     };
     let p = create(-1, permissions(m.access), &COOKIE, Cookie { data, io }, 0);

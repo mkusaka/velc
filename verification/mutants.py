@@ -251,6 +251,24 @@ ROWS = [
     ("stdio", "memstream.rs", "position", "target>cap as i128", "target>=cap as i128"),
     ("stdio", "memstream.rs", "available", "pos>=end{0}else if end-pos<want{end-pos}else{want} }", "pos>=end{0}else{want} }"),
     ("stdio", "memstream.rs", "storage", "end+1", "end"),
+    # A format or a mode is one string: no reader leaves it, and nobody can say two
+    # things about one byte of it.
+    ("stdio", "output_bounds.rs", "raw_mode_flags", "let first=text.look(0);",
+     "let first=text.look(0);\n    let other=text.again().look(0);\n    assert(first==7 && other==9);"),
+    ("stdio", "output_bounds.rs", "raw_mode_flags", "if c==0 {", "if c==1 {"),
+    ("stdio", "output_bounds.rs", "decimal_scan", "if b<b'0' || b>b'9' {", "if b>b'9' {"),
+    ("stdio", "format_grammar.rs", "scan_flags", "flags|=bit;", "flags&=bit;"),
+    ("stdio", "format_grammar.rs", "scan_literal", "if b==0 || b==b'%' {", "if b==b'%' {"),
+    ("stdio", "format_grammar.rs", "scan_length", "(2,HH)", "(3,HH)"),
+    ("stdio", "format_grammar.rs", "literal", "self.0.pass(n+2*pairs);", "self.0.pass(n+2*pairs+1);"),
+    ("stdio", "format_grammar.rs", "literal", "self.0.first(n+pairs)", "self.0.first(n+2*pairs)"),
+    ("stdio", "format_grammar.rs", "number", "self.0.pass(n);", "self.0.pass(n+1);"),
+    ("stdio", "format_grammar.rs", "pop", "if b!=0 {self.0.skip();}", "self.0.skip();"),
+    ("stdio", "format_grammar.rs", "digits", "if b<b'0' || b>b'9' {return;}", "if b>b'9' {return;}"),
+    ("stdio", "velc-caller/src/lib.rs", "look", "self.at.addr() + i)", "self.at.addr() + i + 1)"),
+    ("stdio", "velc-caller/src/lib.rs", "pass", "from: Ghost(self.from@ + k)", "from: Ghost(self.from@)"),
+    ("stdio", "velc-caller/src/lib.rs", "again", "at: self.at,", "at: self.at.with_addr(0),"),
+    ("stdio", "velc-caller/src/lib.rs", "length", "while i < most", "while i <= most"),
     # The bytes of a stream: past the end of a window, without a value, or not
     # the right ones.
     ("stdio", "buffer.rs", "next", "if from.addr() == self.c.rend.addr() {", "if from.addr() > self.c.rend.addr() {"),

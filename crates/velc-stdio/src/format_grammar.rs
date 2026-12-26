@@ -1,9 +1,9 @@
-//! Checked lexical steps for the live narrow printf grammar. The byte-load
-//! adapter and association to a real FFI view are the same explicit trust
-//! boundary used by the existing decimal/length scanners.
-use super::output_bounds::observe;
+//! The narrow printf grammar: a format string of a C caller, which is promised
+//! once, and the steps that read it. None of them can leave the string.
+use super::caller::Text;
+use super::output_bounds::decimal_scan;
 #[cfg(verus_keep_ghost)]
-use super::output_bounds::terminated;
+use super::output_bounds::{MAX, decimal_byte, decimal_value};
 use vstd::prelude::*;
 
 verus! {
@@ -33,28 +33,23 @@ pub open spec fn seen_flags(data:Seq<u8>,i:nat)->u8
 }
 
 #[inline(always)]
-pub unsafe fn scan_flags(p:*const u8,Ghost(data):Ghost<Seq<u8>>)->(r:(usize,u8))
-    requires terminated(data),data.len()<=isize::MAX,
+fn scan_flags(text:&Text<'_,u8>)->(r:(usize,u8))
     ensures
-        r.0<data.len(),bit_of(data[r.0 as int])==0,
-        forall |k:int|0<=k<r.0 ==> bit_of(#[trigger] data[k])!=0,
-        r.1==seen_flags(data,r.0 as nat),
+        r.0<text.whole().len(),bit_of(text.whole()[r.0 as int])==0,
+        forall |k:int|0<=k<r.0 ==> bit_of(#[trigger] text.whole()[k])!=0,
+        r.1==seen_flags(text.whole(),r.0 as nat),
 {
+    let ghost data=text.whole();
     let mut i=0;
     let mut flags=0u8;
     loop
-        invariant terminated(data),data.len()<=isize::MAX,i<=data.len(),
+        invariant data==text.whole(),data.len()>0,data.last()==0,i<=data.len(),
             forall |k:int| 0<=k<i ==> bit_of(#[trigger] data[k])!=0,
             flags==seen_flags(data,i as nat),
         decreases data.len()-i,
     {
-        proof {
-            if i==data.len(){
-                let at=choose |n:int|0<=n<data.len() && #[trigger] data[n]==0;
-                assert(bit_of(data[at])!=0);
-            }
-        }
-        let b=unsafe{observe(p,i,Ghost(data))};
+        proof { if i==data.len() { assert(bit_of(data[data.len()-1])!=0); } }
+        let b=text.look(i);
         let bit=match b{b'-'=>LEFT,b'+'=>PLUS,b' '=>SPACE,b'#'=>ALT,b'0'=>ZERO,b'\''=>GROUP,_=>return(i,flags)};
         proof {
             assert(bit_of(data[i as int])==bit);
@@ -66,25 +61,22 @@ pub unsafe fn scan_flags(p:*const u8,Ghost(data):Ghost<Seq<u8>>)->(r:(usize,u8))
     }
 }
 
-#[inline(always)]
-pub unsafe fn scan_literal(p:*const u8,Ghost(data):Ghost<Seq<u8>>)->(r:(usize,u8))
-    requires terminated(data),data.len()<=isize::MAX,
-    ensures r.0<data.len(),r.1==data[r.0 as int],r.1==0||r.1==b'%',
-            forall |k:int|0<=k<r.0 ==> #[trigger] data[k]!=0 && data[k]!=b'%',
+// Inlined, the loop would count a second place for the escapes behind it.
+#[inline(never)]
+fn scan_literal(text:&Text<'_,u8>)->(r:(usize,u8))
+    ensures
+        r.0<text.whole().len()<=usize::MAX,r.1==text.whole()[r.0 as int],r.1==0||r.1==b'%',
+        forall |k:int|0<=k<r.0 ==> #[trigger] text.whole()[k]!=0 && text.whole()[k]!=b'%',
 {
+    let ghost data=text.whole();
     let mut i=0;
     loop
-        invariant terminated(data),data.len()<=isize::MAX,i<=data.len(),
+        invariant data==text.whole(),data.len()>0,data.last()==0,i<=data.len(),
             forall |k:int|0<=k<i ==> #[trigger] data[k]!=0 && data[k]!=b'%',
         decreases data.len()-i,
     {
-        proof {
-            if i==data.len(){
-                let at=choose |n:int|0<=n<data.len() && #[trigger] data[n]==0;
-                assert(data[at]!=0);
-            }
-        }
-        let b=unsafe{observe(p,i,Ghost(data))};
+        proof { if i==data.len() { assert(data[data.len()-1]!=0); } }
+        let b=text.look(i);
         if b==0 || b==b'%' {return (i,b)}
         proof {
             assert forall |k:int| 0<=k<i+1 implies #[trigger] data[k]!=0 && data[k]!=b'%'
@@ -115,43 +107,183 @@ pub open spec fn length_of(a:u8,b:u8)->(usize,u8) {
 }
 
 #[inline(always)]
-pub unsafe fn scan_length(p:*const u8,Ghost(data):Ghost<Seq<u8>>)->(r:(usize,u8))
-    requires terminated(data),data.len()<=isize::MAX,
-    ensures r.0<data.len(),r==length_of(data[0],if data.len()>1{data[1]}else{0}),
+fn scan_length(text:&Text<'_,u8>)->(r:(usize,u8))
+    ensures
+        r.0<text.whole().len(),
+        r==length_of(text.whole()[0],if text.whole().len()>1{text.whole()[1]}else{0}),
 {
-    proof {
-        let at=choose |n:int|0<=n<data.len() && #[trigger] data[n]==0;
-        assert(at>=0);
-    }
-    let a=unsafe{observe(p,0,Ghost(data))};
+    let a=text.look(0);
     if a==b'h'||a==b'l' {
-        proof {
-            let at=choose |n:int|0<=n<data.len() && #[trigger] data[n]==0;
-            assert(at>=1);
-        }
-        let b=unsafe{observe(p,1,Ghost(data))};
+        let b=text.look(1);
         if a==b'h' {
-            if b==b'h' {
-                proof {
-                    let at=choose |n:int|0<=n<data.len() && #[trigger] data[n]==0;
-                    assert(at>=2);
-                }
-                (2,HH)
-            } else {(1,H)}
-        } else if b==b'l' {
-            proof {
-                let at=choose |n:int|0<=n<data.len() && #[trigger] data[n]==0;
-                assert(at>=2);
-            }
-            (2,LL)
-        } else {(1,L)}
+            if b==b'h' {(2,HH)} else {(1,H)}
+        } else if b==b'l' {(2,LL)} else {(1,L)}
     } else if a==b'j'||a==b'z'||a==b't'||a==b'L' {
-        proof {
-            let at=choose |n:int|0<=n<data.len() && #[trigger] data[n]==0;
-            assert(at>=1);
-        }
         (1,if a==b'j'{J}else if a==b'z'{Z}else if a==b't'{T}else{BIG_L})
     } else {(0,PLAIN)}
+}
+
+/// `out` is what a format prints before the next conversion: `n` characters and
+/// one for each of the `pairs` of percent signs behind them. The reader is behind
+/// those then.
+pub open spec fn printed(format:Seq<u8>,after:Seq<u8>,n:int,pairs:int,out:Seq<u8>,delimiter:u8)->bool {
+    &&& 0<=n && 0<=pairs && n+2*pairs<=format.len()
+    &&& forall |k:int|0<=k<n ==> #[trigger] format[k]!=b'%'
+    &&& out==format.take(n)+Seq::new(pairs as nat,|k:int|b'%')
+    &&& after==format.skip(n+2*pairs)
+    &&& delimiter==format.push(0u8)[n]
+}
+
+/// A reader went `n` characters on.
+pub open spec fn went(before:Seq<u8>,after:Seq<u8>,n:nat)->bool {
+    n<=before.len() && after==before.skip(n as int)
+}
+
+/// The rest of a format string.
+pub(crate) struct Input<'a>(Text<'a,u8>);
+
+impl<'a> Input<'a> {
+    pub(crate) closed spec fn rest(self)->Seq<u8> {self.0.rest()}
+
+    /// The format of a C caller.
+    ///
+    /// # Safety
+    /// It is a string that ends, and nobody changes it during `'a`.
+    #[inline(always)]
+    pub(crate) unsafe fn new(format:*const u8)->Self {
+        Self(unsafe{Text::bytes(format)})
+    }
+    /// Another reader at the same place.
+    #[inline(always)]
+    pub(crate) fn again(&self)->(r:Self)
+        ensures r.rest()==self.rest(),
+    {Self(self.0.again())}
+    /// Where the rest is, for a function of C.
+    #[inline(always)]
+    pub(crate) fn place(&self)->*const u8 {self.0.place()}
+    /// The next byte, zero at the end.
+    #[inline(always)]
+    pub(crate) fn peek(&self)->(r:u8)
+        ensures r==self.rest().push(0u8)[0],
+    { *self.0.peek() }
+    /// The next byte, and goes past it unless it is the end.
+    #[inline(always)]
+    pub(crate) fn pop(&mut self)->(r:u8)
+        ensures r==old(self).rest().push(0u8)[0],
+            final(self).rest()==if r==0 {old(self).rest()} else {old(self).rest().skip(1)},
+    {
+        let b= *self.0.peek();
+        if b!=0 {self.0.skip();}
+        b
+    }
+    /// The digits here and their value. None, and no step, if that is above
+    /// `INT_MAX`.
+    #[inline(always)]
+    pub(crate) fn number(&mut self)->(r:Option<usize>)
+        ensures match r {
+            Some(value)=>exists |n:nat| #[trigger] decimal_value(old(self).rest().push(0u8),n)==value
+                && n<=old(self).rest().len() && value<=MAX
+                && !decimal_byte(old(self).rest().push(0u8)[n as int])
+                && went(old(self).rest(),final(self).rest(),n),
+            None=>final(self).rest()==old(self).rest(),
+        },
+    {
+        let (n,value)=match decimal_scan(&self.0) {Some(r)=>r,None=>{return None;}};
+        let ghost k=n as nat;
+        self.0.pass(n);
+        proof {
+            let data=old(self).rest().push(0u8);
+            assert(data==old(self).0.whole());
+            assert(decimal_value(data,k)==value);
+            assert(k as int==n as int);
+            assert(went(old(self).rest(),self.rest(),k));
+        }
+        Some(value)
+    }
+    /// Goes past the digits here.
+    pub(crate) fn digits(&mut self)
+        ensures final(self).rest().len()<=old(self).rest().len(),
+            !decimal_byte(final(self).rest().push(0u8)[0]),
+    {
+        loop
+            invariant self.rest().len()<=old(self).rest().len(),
+            decreases self.rest().len(),
+        {
+            let b= *self.0.peek();
+            if b<b'0' || b>b'9' {return;}
+            self.0.skip();
+        }
+    }
+    /// The flags here.
+    #[inline(always)]
+    pub(crate) fn flags(&mut self)->(r:u8)
+        ensures exists |n:nat| n<=old(self).rest().len()
+            && r==#[trigger] seen_flags(old(self).rest().push(0u8),n)
+            && went(old(self).rest(),final(self).rest(),n),
+    {
+        let (n,flags)=scan_flags(&self.0);
+        let ghost k=n as nat;
+        self.0.pass(n);
+        proof {
+            assert(old(self).rest().push(0u8)==old(self).0.whole());
+            assert(seen_flags(old(self).rest().push(0u8),k)==flags);
+            assert(went(old(self).rest(),self.rest(),k));
+        }
+        flags
+    }
+    /// The length modifier here.
+    #[inline(always)]
+    pub(crate) fn length(&mut self)->(r:u8)
+        ensures ({
+            let data=old(self).rest().push(0u8);
+            let (n,len)=length_of(data[0],if data.len()>1{data[1]}else{0});
+            r==len && final(self).rest()==old(self).rest().skip(n as int)
+        }),
+    {
+        let (n,len)=scan_length(&self.0);
+        self.0.pass(n);
+        len
+    }
+    /// What is printed as it stands, as one piece, and the byte that ended the
+    /// search for it: zero at the end of the format.
+    #[inline(always)]
+    pub(crate) fn literal(&mut self)->(r:(&'a [u8],u8))
+        ensures
+            r.1==0||r.1==b'%',
+            exists |n:int,pairs:int| printed(old(self).rest(),final(self).rest(),n,pairs,r.0@,r.1),
+    {
+        let ghost data=self.0.whole();
+        let first=self.0.look(0);
+        let (n,delimiter)=if first==0||first==b'%' {(0,first)} else {scan_literal(&self.0)};
+        let mut pairs=0usize;
+        while self.0.look(n+2*pairs)==b'%' && self.0.look(n+2*pairs+1)==b'%'
+            invariant
+                *self==*old(self),data==self.0.whole(),n+2*pairs<data.len(),data.len()<=usize::MAX,data.last()==0,
+                forall |k:int|n<=k<n+2*pairs ==> #[trigger] data[k]==b'%',
+            decreases data.len()-pairs,
+        {
+            pairs+=1;
+        }
+        // The first half of the pairs looks like one percent sign for each.
+        let text=self.0.first(n+pairs);
+        self.0.pass(n+2*pairs);
+        proof {
+            let rest=old(self).rest();
+            assert forall |k:int|0<=k<n+2*pairs implies #[trigger] rest[k]==data[k] by {}
+            assert(text@=~=rest.take(n as int)+Seq::new(pairs as nat,|k:int|b'%'));
+            let (one,two)=(n as int,pairs as int);
+            assert forall |k:int|0<=k<one implies #[trigger] rest[k]!=b'%' by {assert(data[k]!=b'%');}
+            assert(rest.push(0u8)==data);
+            assert(printed(rest,self.rest(),one,two,text@,delimiter));
+            assert(exists |n:int,pairs:int| printed(rest,self.rest(),n,pairs,text@,delimiter));
+            assert(rest==old(self).rest());
+            assert(exists |n:int,pairs:int| printed(old(self).rest(),self.rest(),n,pairs,text@,delimiter));
+        }
+        let out=(text,delimiter);
+        assert(out.0@==text@);
+        assert(out.1==delimiter);
+        out
+    }
 }
 
 pub const INTEGER:u8=1;

@@ -1,16 +1,16 @@
 //! Memory of a C caller, included by path like `velc-gate`.
 //!
 //! A pointer of the caller becomes a `Room`, a `Text`, or a slice at the C entry.
-//! What the caller promises is stated by the functions `lend`, `string`, `bytes` and
-//! `filled`, which are trusted. Behind them Verus proves that every access stays in
+//! What the caller promises is stated by the functions `lend`, `string`, `prefix`,
+//! `bytes` and `filled`, which are trusted. Behind them Verus proves that every access stays in
 //! the array, and that a string is not read past its end.
 #![allow(dead_code)]
 use core::{arch::asm, ffi::CStr, marker::PhantomData, ptr, slice};
 #[cfg(verus_keep_ghost)]
-use vstd::raw_ptr::{MemContents, PtrData, ptr_mut_from_data};
+use vstd::raw_ptr::{MemContents, PointsTo, PtrData, ptr_mut_from_data};
 use vstd::{
     prelude::*,
-    raw_ptr::{PointsTo, ptr_mut_write, ptr_ref},
+    raw_ptr::{ptr_mut_write, ptr_ref},
 };
 
 /// Without the verifier the ghost state has no fields.
@@ -73,18 +73,6 @@ impl<'a, T> Room<'a, T> {
     {
         let cells = unsafe { lend(data, n) };
         Self { data, n, cells, life: PhantomData }
-    }
-
-    /// Memory whose permission the caller has.
-    #[inline(always)]
-    pub(crate) fn of(data: *mut T, n: usize, Tracked(map): Tracked<Map<int, PointsTo<T>>>) -> (r: Self)
-        requires
-            data@.addr + n * width::<T>() <= usize::MAX,
-            forall|i: int| 0 <= i < n ==> map.dom().contains(i) && (#[trigger] map[i]).ptr() == place(data, i),
-        ensures r.all().len() == n, r.start() == data@.addr,
-    {
-        let tracked cells = Cells { map };
-        Self { data, n, cells: Tracked(cells), life: PhantomData }
     }
 
     /// A slice. What is stored here can be read from the slice afterwards; the
@@ -178,22 +166,6 @@ impl<'a, T> Room<'a, T> {
         // SAFETY: the room has the right to `N` elements with values for `'a`, and
         // ends here.
         unsafe { &mut *self.data.cast() }
-    }
-
-    /// Element `i`, which has a value.
-    #[inline(always)]
-    pub(crate) fn get(&self, i: usize) -> (r: T)
-        where T: Copy
-        requires i < self.all().len(), self.all()[i as int].is_init(),
-        ensures r == self.all()[i as int].value(),
-    {
-        proof {
-            use_type_invariant(self);
-            inside::<T>(self.data@.addr as int, i as int, self.n as int);
-            assert(self.cells@.map.dom().contains(i as int));
-        }
-        let p = self.data.with_addr(self.data.addr() + i * size_of::<T>());
-        *ptr_ref(p as *const T, Tracked(self.cells.borrow().map.tracked_borrow(i as int)))
     }
 
     /// Stores into element `i`.
@@ -349,11 +321,6 @@ pub(crate) open spec fn ends<T: End>(cells: Cells<T>, n: int) -> bool {
         cells.map[i].is_init() && (cells.map[i].value().end() <==> i == n)
 }
 
-/// The first `n` elements.
-pub(crate) open spec fn content<T>(cells: Cells<T>, n: int) -> Seq<T> {
-    Seq::new(n as nat, |i: int| cells.map[i].value())
-}
-
 impl<'a> Text<'a, u8> {
     /// # Safety
     /// As for `string`.
@@ -375,25 +342,53 @@ impl<'a> Text<'a, u8> {
         // SAFETY: the string ends, and nobody changes it during `'a`.
         unsafe { CStr::from_ptr(self.at.cast()).to_bytes() }
     }
+}
+impl<'a> Text<'a, u8> {
+    /// The characters that are left and the zero behind them.
+    pub(crate) open spec fn whole(self) -> Seq<u8> {
+        self.rest().push(0u8)
+    }
 
-    /// The string from the address `to` on, which a function of C found in it.
+    /// The character `i` places on, or the zero.
     #[inline(always)]
-    pub(crate) fn beyond(&self, to: usize) -> (r: Self)
-        requires self.start() <= to <= self.start() + self.rest().len(),
-        ensures r.start() == to, r.rest() == self.rest().skip(to - self.start()),
+    pub(crate) fn look(&self, i: usize) -> (r: u8)
+        requires i < self.whole().len(),
+        ensures r == self.whole()[i as int], self.whole().len() <= usize::MAX,
     {
-        proof { use_type_invariant(self); }
         broadcast use vstd::layout::layout_of_primitives;
-        let ghost k = to - self.at@.addr;
         proof {
-            assert(width::<u8>() == 1);
-            inside::<u8>(self.base@@.addr as int, self.from@, self.n@ + 1);
-            inside::<u8>(self.base@@.addr as int, self.from@ + k, self.n@ + 1);
+            use_type_invariant(self);
+            assert(place(self.base@, self.from@ + i)@.addr == self.at@.addr + i);
         }
-        let at = self.at.with_addr(to);
-        let r = Self { at, n: self.n, cells: self.cells, from: Ghost(self.from@ + k), base: self.base };
-        proof { assert(r.rest() =~= self.rest().skip(k)); }
-        r
+        let Tracked(cells) = self.cells;
+        *ptr_ref(self.at.with_addr(self.at.addr() + i), Tracked(cells.map.tracked_borrow(self.from@ + i)))
+    }
+
+    /// Goes past `k` characters.
+    #[inline(always)]
+    pub(crate) fn pass(&mut self, k: usize)
+        requires k <= old(self).rest().len(),
+        ensures final(self).rest() == old(self).rest().skip(k as int),
+    {
+        broadcast use vstd::layout::layout_of_primitives;
+        proof {
+            use_type_invariant(&*self);
+            assert(place(self.base@, self.from@ + k)@.addr == self.at@.addr + k);
+        }
+        let at = self.at.with_addr(self.at.addr() + k);
+        *self = Self { at, n: self.n, cells: self.cells, from: Ghost(self.from@ + k), base: self.base };
+        proof { assert(self.rest() =~= old(self).rest().skip(k as int)); }
+    }
+
+    /// The next `k` characters.
+    #[verifier::external_body]
+    #[inline(always)]
+    pub(crate) fn first(&self, k: usize) -> (r: &'a [u8])
+        requires k <= self.rest().len(),
+        ensures r@ == self.rest().take(k as int),
+    {
+        // SAFETY: the string has so many, and nobody changes them during `'a`.
+        unsafe { slice::from_raw_parts(self.at, k) }
     }
 }
 impl<'a> Text<'a, i32> {
@@ -433,11 +428,6 @@ impl<'a, T: End> Text<'a, T> {
         Seq::new((self.n@ - self.from@) as nat, |i: int| self.cells@.map[self.from@ + i].value())
     }
 
-    /// The address of the next character.
-    pub(crate) closed spec fn start(self) -> int {
-        self.at@.addr as int
-    }
-
     /// # Safety
     /// As for `string`.
     #[inline(always)]
@@ -450,28 +440,6 @@ impl<'a, T: End> Text<'a, T> {
         proof { inside::<T>(at@.addr as int, n@, n@ + 1); }
         assert(width::<T>() > 0 ==> n@ + 1 <= (n@ + 1) * width::<T>()) by (nonlinear_arith) requires n@ >= 0;
         Self { at, n, cells, from: Ghost(0), base: Ghost(base) }
-    }
-
-    /// The string of `n` characters at `at`, whose permission the caller has.
-    #[inline(always)]
-    pub(crate) fn known(at: *const T, Ghost(n): Ghost<int>, Tracked(cells): Tracked<&'a Cells<T>>) -> (r: Self)
-        requires holds(*cells, at as *mut T, n + 1), ends(*cells, n),
-        ensures r.rest() == content(*cells, n),
-    {
-        let ghost base = at as *mut T;
-        assert(place(base, 0) == base);
-        let r = Self { at, n: Ghost(n), cells: Tracked(cells), from: Ghost(0), base: Ghost(base) };
-        proof { assert(r.rest() =~= content(*cells, n)); }
-        r
-    }
-
-    /// The same string, to go through it once more.
-    #[inline(always)]
-    pub(crate) fn again(&self) -> (r: Self)
-        ensures r.rest() == self.rest(),
-    {
-        proof { use_type_invariant(self); }
-        Self { at: self.at, n: self.n, cells: self.cells, from: self.from, base: self.base }
     }
 
     /// The next character, or the one at the end.
@@ -490,12 +458,13 @@ impl<'a, T: End> Text<'a, T> {
         self.at
     }
 
-    /// `place`, for a function of C whose result `beyond` gets.
+    /// Another reader at the same character.
     #[inline(always)]
-    pub(crate) fn pointer(&self) -> (r: *const T)
-        ensures r@.addr == self.start(),
+    pub(crate) fn again(&self) -> (r: Self)
+        ensures r.rest() == self.rest(),
     {
-        self.at
+        proof { use_type_invariant(self); }
+        Self { at: self.at, n: self.n, cells: self.cells, from: self.from, base: self.base }
     }
 
     /// Goes past the next character.
@@ -530,6 +499,56 @@ unsafe fn string<'a, T: End>(at: *const T) -> (r: (Ghost<int>, Tracked<&'a Cells
 {
     let _ = at;
     (Ghost::assume_new(), Tracked::assume_new())
+}
+
+/// `n` bytes that are not zero, and then a zero, unless `n` is `most`: then
+/// nothing is known about what follows.
+pub(crate) open spec fn bounded(cells: Cells<u8>, at: *const u8, most: int, n: int) -> bool {
+    &&& 0 <= n <= most
+    &&& holds(cells, at as *mut u8, if n < most { n + 1 } else { n })
+    &&& forall|i: int| #![trigger cells.map[i]] 0 <= i <= n && i < most ==>
+        cells.map[i].is_init() && (cells.map[i].value() == 0 <==> i == n)
+}
+
+/// The string of a C caller, or only the `most` bytes in front of its end.
+///
+/// # Safety
+/// The bytes from `at` up to the first zero, but at most `most`, have a value
+/// and do not change during `'a`.
+#[verifier::external_body]
+#[inline(always)]
+pub(crate) unsafe fn prefix<'a>(at: *const u8, most: usize) -> (r: (Ghost<int>, Tracked<&'a Cells<u8>>))
+    ensures bounded(*r.1@, at, most as int, r.0@),
+{
+    let _ = (at, most);
+    (Ghost::assume_new(), Tracked::assume_new())
+}
+
+/// How many bytes there are, without a look at one behind them.
+#[inline(always)]
+pub(crate) fn length(at: *const u8, most: usize, Ghost(n): Ghost<int>, Tracked(cells): Tracked<&Cells<u8>>)
+    -> (r: usize)
+    requires bounded(*cells, at, most as int, n),
+    ensures r == n,
+{
+    broadcast use vstd::layout::layout_of_primitives;
+    let mut i = 0;
+    while i < most
+        invariant bounded(*cells, at, most as int, n), i <= n,
+        ensures i == n,
+        decreases most - i,
+    {
+        proof {
+            if i < n { assert(cells.map[i as int].value() != 0); }
+            assert(cells.map.dom().contains(i as int));
+            assert(place(at as *mut u8, i as int)@.addr == at@.addr + i);
+        }
+        if *ptr_ref(at.with_addr(at.addr() + i), Tracked(cells.map.tracked_borrow(i as int))) == 0 {
+            break;
+        }
+        i += 1;
+    }
+    i
 }
 
 /// The string at the start of a slice.

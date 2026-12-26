@@ -719,7 +719,7 @@ pub(crate) unsafe fn with_scan_source<T>(
 /// `buf` is null or has `size` bytes that live until the stream is closed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fmemopen(buf: *mut u8, size: usize, mode: *const u8) -> *mut c_void {
-    let Some(m) = (unsafe { mode_scan(mode, Ghost::assume_new()) }) else {
+    let Some(m) = (unsafe { mode_scan(&Text::bytes(mode)) }) else {
         return fail(EINVAL, ptr::null_mut());
     };
     let private = buf.is_null();
@@ -751,7 +751,7 @@ pub unsafe extern "C" fn fmemopen(buf: *mut u8, size: usize, mode: *const u8) ->
     let len = if m.flags & O_CREAT == 0 {
         size
     } else if m.append {
-        unsafe { cstr_len(data, size, Ghost::assume_new()) }
+        unsafe { str_len(data, size) }
     } else {
         if m.access & RD != 0 && size != 0 {
             unsafe { data.write(0) };

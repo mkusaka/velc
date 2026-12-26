@@ -286,12 +286,13 @@ units = {
                    "Buffer::extend Buffer::is_a_slice"),
         "buffer_math": "read_front read_split write_step buffer_plan byte_orientation choose_orientation",
         "print_owned": "reserve_count finish",
-        "format_grammar": "scan_flags scan_literal scan_length conversion",
+        "format_grammar": ("scan_flags scan_literal scan_length conversion Input::new Input::again Input::peek Input::pop "
+                           "Input::number Input::digits Input::flags Input::length Input::literal"),
         "vararg_verified": "gp_slot narrow",
         "stdio::narrow_wide": "route project ascii_byte fits length can_read",
         "stdio::pos_printf": "digit_pos mask_slot complete kind_match exact_prefix register lane width_fits stores_count format_kind",
         "output_bounds": ("append nul_at decimal_step star_width width_padding int_padding "
-                          "signed_magnitude effective_precision render_digits digits_in decimal_scan cstr_len io_count mode_scan raw_mode_flags read_line"),
+                          "signed_magnitude effective_precision render_digits digits_in decimal_scan str_len io_count mode_scan raw_mode_flags read_line"),
     }),
     "posix": (40, {"posix": "normalize_stat", "vdso": "get same gnu_count version find",
         "checks": ("rename_plan same_directory raw_errno error_raw stat_route statx_legacy statx_device statx_mask sleep_route readlink_len readlink_result "
@@ -310,6 +311,9 @@ conjured = {
     ("regex", "heap"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
     ("alloc", "allocator"): 2, ("alloc", "block"): 4, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
     ("stdio", "buffer"): 2, ("caller", "lib"): 4,
+    ("regex", "block"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
+    ("alloc", "allocator"): 2, ("alloc", "block"): 4, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 2,
+    ("stdio", "buffer"): 2, ("caller", "lib"): 5,
     ("stdio", "memstream"): 1,
     ("ldso", "tables"): 3, ("ldso", "records"): 6, ("ldso", "shelf"): 2, ("ldso", "mapping"): 1,
     ("ldso", "stores"): 2,
@@ -387,7 +391,7 @@ trust = {
     ("strftime", "wide"): {"parse", "widen"},  # wcstoul and mbstowcs
     # Arrays and strings of the C caller, memcpy, an array that is known to have values,
     # a slice as a room, bytes as pointers, and the string at the start of a slice.
-    ("caller", "lib"): {"lend", "over", "pointers", "string", "ended", "slice", "measured", "limited", "bytes", "filled", "copy", "array"},
+    ("caller", "lib"): {"lend", "over", "pointers", "string", "prefix", "first", "ended", "slice", "measured", "limited", "bytes", "filled", "copy", "array"},
     # Files and mappings of the kernel, errno, memchr, and the bytes of a handle.
     ("cat", "standalone"): {"err", "e", "open_file", "close_file", "status", "fill", "region", "body", "seal", "unmap",
                             "byte_pos", "contents"},
@@ -406,7 +410,7 @@ trust = {
     ("stdio", "buffer"): {"lend", "given", "valued", "copy", "copy_within", "zero", "kernel_read", "kernel_readv",
                           "kernel_writev", "Reader", "call"},
     ("stdio", "memstream"): {"allocate", "resize"},
-    ("stdio", "output_bounds"): {"observe", "read_char", "store_byte", "cached_line"},
+    ("stdio", "output_bounds"): {"read_char", "store_byte", "cached_line"},
     ("intparse", "scanner"): {"observe"},
     ("wintparse", "standalone"): {"associate", "read", "associate_projected", "store_end", "store_errno"},
     ("intparse", "standalone"): {"associate", "store_end", "store_errno"},

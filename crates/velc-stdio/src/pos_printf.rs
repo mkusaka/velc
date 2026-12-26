@@ -1,8 +1,7 @@
 //! Positional conversions for the narrow printf family. Planning performs
 //! zero va_arg reads and writes no bytes until the argument map is complete.
 use super::{
-    EINVAL, EOVERFLOW, Input, Out, Res, Spec, VaList, literal, scan_flags, scan_length,
-    scan_literal, star_width, str_len,
+    EINVAL, EOVERFLOW, Input, Out, Res, Spec, VaList, star_width, str_len,
 };
 use crate::format_grammar::{BIG_L, H, HH, J, L, LEFT, LL, PLAIN, T, Z};
 use crate::vararg_verified::narrow;
@@ -208,16 +207,16 @@ enum Value {
     Extended(super::Significand, u16),
 }
 
-pub(super) fn has_dollar(fmt: *const u8) -> bool {
+pub(super) fn has_dollar(fmt: &Input<'_>) -> bool {
     // Use the same terminating-string contract as the existing renderer.
     unsafe extern "C" {
         fn strchr(p: *const u8, c: i32) -> *const u8;
     }
-    !unsafe { strchr(fmt, i32::from(b'$')) }.is_null()
+    !unsafe { strchr(fmt.place(), i32::from(b'$')) }.is_null()
 }
 
-fn position(input: &mut Input, saw: &mut bool) -> Result<Option<usize>, i32> {
-    let mut look = Input(input.0);
+fn position(input: &mut Input<'_>, saw: &mut bool) -> Result<Option<usize>, i32> {
+    let mut look = input.again();
     let first = look.peek();
     if !first.is_ascii_digit() {
         return Ok(None);
@@ -238,30 +237,29 @@ fn position(input: &mut Input, saw: &mut bool) -> Result<Option<usize>, i32> {
     }
     let i = digit_pos(first).ok_or(EINVAL)?;
     look.pop();
-    input.0 = look.0;
+    *input = look;
     Ok(Some(i))
 }
 
-fn field(input: &mut Input, saw: &mut bool, precision: bool) -> Result<Field, i32> {
+fn field(input: &mut Input<'_>, saw: &mut bool, precision: bool) -> Result<Field, i32> {
     if input.peek() == b'*' {
         input.pop();
         Ok(Field::Star(position(input, saw)?))
     } else {
         match input.number() {
-            Ok(v) => Ok(Field::Literal(v)),
-            Err(e) if precision && e == EOVERFLOW => {
+            Some(v) => Ok(Field::Literal(v)),
+            None if precision => {
                 input.digits();
                 Ok(Field::Overflow)
             }
-            Err(e) => Err(e),
+            None => Err(EOVERFLOW),
         }
     }
 }
 
-fn directive(input: &mut Input, saw: &mut bool) -> Result<Directive, i32> {
+fn directive(input: &mut Input<'_>, saw: &mut bool) -> Result<Directive, i32> {
     let pos = position(input, saw)?;
-    let (used, flags) = unsafe { scan_flags(input.0, Ghost::assume_new()) };
-    input.0 = unsafe { input.0.add(used) };
+    let flags = input.flags();
     let width = field(input, saw, false)?;
     let prec = if input.peek() == b'.' {
         input.pop();
@@ -269,8 +267,7 @@ fn directive(input: &mut Input, saw: &mut bool) -> Result<Directive, i32> {
     } else {
         None
     };
-    let (used, len) = unsafe { scan_length(input.0, Ghost::assume_new()) };
-    input.0 = unsafe { input.0.add(used) };
+    let len = input.length();
     Ok(Directive {
         pos,
         flags,
@@ -283,8 +280,7 @@ fn directive(input: &mut Input, saw: &mut bool) -> Result<Directive, i32> {
 
 /// Checks a format up to the first conversion that takes an argument, which
 /// the reference does before it writes anything.
-pub(super) fn preflight(fmt: *const u8) -> Res {
-    let mut input = Input(fmt);
+pub(super) fn preflight(mut input: Input<'_>) -> Res {
     loop {
         match input.pop() {
             0 => return Ok(()),
@@ -317,8 +313,7 @@ fn mark(kinds: &mut Plan, mask: &mut u16, top: &mut usize, i: Option<usize>, kin
     Ok(())
 }
 
-pub(super) fn plan(fmt: *const u8) -> Result<Option<Plan>, i32> {
-    let mut input = Input(fmt);
+pub(super) fn plan(mut input: Input<'_>) -> Result<Option<Plan>, i32> {
     let mut saw = false;
     let mut top = 0;
     let mut mask = 0;
@@ -431,16 +426,21 @@ pub(super) fn message() -> *const u8 {
     unsafe { strerror(*super::__errno_location()) }
 }
 
-pub(super) fn render(out: &mut Out<'_>, fmt: *const u8, args: &mut VaList, plan: Plan) -> Res {
+pub(super) fn render(
+    out: &mut Out<'_>,
+    mut input: Input<'_>,
+    args: &mut VaList,
+    plan: Plan,
+) -> Res {
     let values = values(args, plan)?;
-    let mut input = Input(fmt);
     loop {
-        let (n, delimiter) = unsafe { scan_literal(input.0, Ghost::assume_new()) };
-        if literal(out, &mut input, n)? {
-            continue;
-        }
+        let (text, delimiter) = input.literal();
+        out.bytes(text)?;
         if delimiter == 0 {
             return Ok(());
+        }
+        if !text.is_empty() {
+            continue;
         }
         input.pop();
         let d = directive(&mut input, &mut true)?;

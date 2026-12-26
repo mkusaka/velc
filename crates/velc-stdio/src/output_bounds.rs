@@ -1,5 +1,6 @@
 //! Checked output arithmetic shared by actual production Rust render paths.
 //! Actual caller destination validity and physical copy are FFI trust boundaries.
+use super::caller::{Text, length, prefix};
 use vstd::prelude::*;
 
 verus! {
@@ -331,52 +332,34 @@ pub open spec fn decimal_value(data:Seq<u8>, n:nat) -> int
     else { 10 * decimal_value(data,(n-1) as nat) + data[n-1] as int - 48 }
 }
 
-pub open spec fn terminated(data:Seq<u8>) -> bool {
-    exists |i:int| 0 <= i < data.len() && #[trigger] data[i]==0
-}
-
-#[verifier::external_body]
-#[inline(always)]
-pub(super) unsafe fn observe(p:*const u8,offset:usize,Ghost(data):Ghost<Seq<u8>>) -> (b:u8)
-    requires offset < data.len(), data.len() <= isize::MAX,
-    ensures b == data[offset as int]
-{
-    // FFI caller provides the actual readable region modeled by data.
-    // All control flow indices are proven before reaching this byte load.
-    unsafe { p.add(offset).read() }
-}
-
 #[inline(always)]
 #[allow(clippy::manual_range_contains)] // Explicit predicates for solver-visible branch.
-pub unsafe fn decimal_scan(p:*const u8,Ghost(data):Ghost<Seq<u8>>) -> (r:Option<(usize,usize)>)
-    requires terminated(data),data.len()<=isize::MAX,
+pub(super) fn decimal_scan(text:&Text<'_,u8>) -> (r:Option<(usize,usize)>)
     ensures
         r.is_some() ==> {
+            let data=text.whole();
             let (n,value)=r.unwrap();
             n<data.len() && !decimal_byte(data[n as int]) &&
             (forall |i:int| 0<=i<n ==> decimal_byte(#[trigger] data[i])) &&
             value as int==decimal_value(data,n as nat) && value<=MAX
         },
-        r.is_none() ==> exists |n:int| 1<=n<=data.len() &&
-            (forall |i:int| 0<=i<n ==> decimal_byte(#[trigger] data[i])) &&
-            #[trigger] decimal_value(data,n as nat)>MAX,
+        r.is_none() ==> exists |n:int| 1<=n<=text.whole().len() &&
+            (forall |i:int| 0<=i<n ==> decimal_byte(#[trigger] text.whole()[i])) &&
+            #[trigger] decimal_value(text.whole(),n as nat)>MAX,
 {
+    let ghost data=text.whole();
     let mut i=0;
     let mut value=0;
     loop
         invariant
-            terminated(data), data.len()<=isize::MAX,
+            data==text.whole(), data.last()==0, data.len()>0,
             i<=data.len(), value<=MAX,
             value as int==decimal_value(data,i as nat),
             forall |k:int| 0<=k<i ==> decimal_byte(#[trigger] data[k]),
         decreases data.len()-i,
     {
-        proof {
-            let nul=choose |n:int| 0<=n<data.len() && #[trigger] data[n]==0;
-            if i==data.len() { assert(decimal_byte(data[nul])); }
-        }
-        // SAFETY: offset is proven in range; caller supplies the truthful view.
-        let b=unsafe{observe(p,i,Ghost(data))};
+        proof { if i==data.len() { assert(decimal_byte(data[data.len()-1])); } }
+        let b=text.look(i);
         if b<b'0' || b>b'9' { return Some((i,value)); }
         proof {
             assert forall |k:int| 0<=k<i+1 implies decimal_byte(#[trigger] data[k]) by {
@@ -401,34 +384,16 @@ pub unsafe fn decimal_scan(p:*const u8,Ghost(data):Ghost<Seq<u8>>) -> (r:Option<
     }
 }
 
-pub open spec fn covers(data:Seq<u8>, limit:usize)->bool {
-    limit<=data.len() || terminated(data)
-}
-
+/// The length of a string, but at most `limit`. No byte behind that is read.
+///
+/// # Safety
+/// As for `caller::prefix`.
 #[inline(always)]
-pub unsafe fn cstr_len(p:*const u8, limit:usize,Ghost(data):Ghost<Seq<u8>>) -> (r:usize)
-    requires covers(data,limit),data.len()<=isize::MAX,
-    ensures r<=limit,r<=data.len(),
-        (forall |i:int| 0<=i<r ==> #[trigger] data[i]!=0),
-        r<limit ==> r<data.len() && data[r as int]==0,
+pub(super) unsafe fn str_len(p:*const u8,limit:usize) -> (r:usize)
+    ensures r<=limit,
 {
-    let mut i=0;
-    while i<limit
-        invariant covers(data,limit),data.len()<=isize::MAX,i<=data.len(),i<=limit,
-            forall |k:int| 0<=k<i ==> #[trigger] data[k]!=0,
-        decreases limit-i,
-    {
-        proof {
-            if i==data.len() {
-                let nul=choose |n:int| 0<=n<data.len() && #[trigger] data[n]==0;
-                assert(data[nul]!=0);
-            }
-        }
-        // SAFETY: index is proven in the supplied view; capacity comes from FFI.
-        if unsafe{observe(p,i,Ghost(data))}==0 {return i}
-        i+=1;
-    }
-    i
+    let (n,cells)=unsafe{prefix(p,limit)};
+    length(p,limit,n,cells)
 }
 
 }
@@ -447,6 +412,7 @@ pub fn io_count(size:usize,count:usize)->(r:Option<usize>)
             requires 0<=size<=0x7fff_ffff, 0<=count<=0x7fff_ffff;
         Some(size*count)
     } else if size==0 {
+        assert(size as int * count == 0) by(nonlinear_arith) requires size==0;
         Some(0)
     } else if count>max/size {
         assert(size as int * count > max) by(nonlinear_arith)
@@ -521,35 +487,33 @@ pub open spec fn permissive_options(data:Seq<u8>,i:nat)->u8
     }
 }
 
-#[inline(always)]
-pub(super) unsafe fn raw_mode_flags(p:*const u8,Ghost(data):Ghost<Seq<u8>>) -> (r:ModePlan)
-    requires terminated(data),data.len()<=isize::MAX,
-    ensures exists |i:int| 0<=i<data.len() && #[trigger] data[i]==0 &&
+/// The plan of a whole mode string.
+pub open spec fn mode_of(r:ModePlan,data:Seq<u8>)->bool {
+    exists |i:int| 0<=i<data.len() && #[trigger] data[i]==0 &&
         (forall |k:int| 0<=k<i ==> #[trigger] data[k]!=0) &&
-        correct_mode(r,data[0],permissive_options(data,i as nat)),
+        correct_mode(r,data[0],permissive_options(data,i as nat))
+}
+
+#[inline(always)]
+pub(super) fn raw_mode_flags(text:&Text<'_,u8>) -> (r:ModePlan)
+    ensures mode_of(r,text.whole()),
 {
-    let first=unsafe{observe(p,0,Ghost(data))};
+    let ghost data=text.whole();
+    let first=text.look(0);
     let mut i=0usize;
     let mut opts=0u8;
     loop
-        invariant terminated(data),data.len()<=isize::MAX,0<=i<=data.len(),
+        invariant data==text.whole(),data.last()==0,data.len()>0,0<=i<=data.len(),
             first==data[0],opts==permissive_options(data,i as nat),
             forall |k:int| 0<=k<i ==> #[trigger] data[k]!=0,
         decreases data.len()-i,
     {
-        proof {
-            let at=choose |n:int|0<=n<data.len() && #[trigger] data[n]==0;
-            assert(at>=i);
-        }
-        let c=unsafe{observe(p,i,Ghost(data))};
+        proof { if i==data.len() { assert(data[data.len()-1]!=0); } }
+        let c=text.look(i);
         if c==0 {
             let plan=build_mode(first,opts);
             proof {
-                assert(exists |n:int| 0<=n<data.len() && #[trigger] data[n]==0 &&
-                    (forall |k:int| 0<=k<n ==> #[trigger] data[k]!=0) &&
-                    correct_mode(plan,data[0],permissive_options(data,n as nat))) by {
-                    assert(data[i as int]==0);
-                };
+                assert(data[i as int]==0);
             }
             return plan;
         }
@@ -569,17 +533,14 @@ pub(super) unsafe fn raw_mode_flags(p:*const u8,Ghost(data):Ghost<Seq<u8>>) -> (
 /// includes an empty mode, and unknown letters are ignored.
 #[allow(clippy::manual_range_patterns)]
 #[inline(always)]
-pub(super) unsafe fn mode_scan(p:*const u8,Ghost(data):Ghost<Seq<u8>>) -> (r:Option<ModePlan>)
-    requires terminated(data),data.len()<=isize::MAX,
+pub(super) fn mode_scan(text:&Text<'_,u8>) -> (r:Option<ModePlan>)
     ensures
-        r.is_some()==(data[0]==b'r'||data[0]==b'w'||data[0]==b'a'||data[0]==0),
-        r.is_some() ==> exists |i:int| 0<=i<data.len() && #[trigger] data[i]==0 &&
-            (forall |k:int| 0<=k<i ==> #[trigger] data[k]!=0) &&
-            correct_mode(r.unwrap(),data[0],permissive_options(data,i as nat)),
+        r.is_some()==({let c=text.whole()[0]; c==b'r'||c==b'w'||c==b'a'||c==0}),
+        r.is_some() ==> mode_of(r.unwrap(),text.whole()),
 {
-    let first=unsafe{observe(p,0,Ghost(data))};
+    let first=text.look(0);
     if first!=b'r' && first!=b'w' && first!=b'a' && first!=0 { return None; }
-    Some(unsafe{raw_mode_flags(p,Ghost(data))})
+    Some(raw_mode_flags(text))
 }
 
 #[verifier::external_body]

@@ -35,9 +35,9 @@ fn number(out: &mut Out<'_>, width: usize, precision: usize, bits: u64) -> Resul
     };
     fp.floating(out, bits, true)
 }
-fn dim(f: &mut Input) -> Result<usize, i32> {
+fn dim(f: &mut Input<'_>) -> Result<usize, i32> {
     if f.peek().is_ascii_digit() {
-        f.number()
+        f.number().ok_or(75)
     } else {
         Ok(0)
     }
@@ -45,7 +45,8 @@ fn dim(f: &mut Input) -> Result<usize, i32> {
 fn render(p: *mut c_char, n: usize, fmt: *const c_char, mut ap: VaList) -> Result<usize, i32> {
     // Callers may pass a size that no object has.
     let n = n.min(isize::MAX as usize);
-    let mut f = Input(fmt.cast());
+    // SAFETY: the C caller gives a format that ends and stays during the call.
+    let mut f = unsafe { Input::new(fmt.cast()) };
     let mut used = 0;
     while used < n {
         let byte = f.pop();

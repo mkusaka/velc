@@ -4,10 +4,11 @@
 //! cursors. The buffer itself is in `buffer`, whose code is proved.
 use super::buffer::{Buffer, Received, given, wanted};
 use super::buffer_math::{UNGET, buffer_plan, byte_orientation, choose_orientation};
+use super::caller::Text;
 use super::lines_math::{
     delimiter_span, fresh_equal, line_admits, line_growth, line_window, whole_lines,
 };
-use super::output_bounds::{O_APPEND, RD, WR, cstr_len, io_count, mode_scan, read_line};
+use super::output_bounds::{O_APPEND, RD, WR, io_count, mode_scan, read_line, str_len};
 use super::seek_math::{logical_position, relative, reopen_status, seek_origin, tell_origin};
 use super::stream_lock::{Guard, Lock, alone};
 #[path = "cookie.rs"]
@@ -30,7 +31,6 @@ use core::ffi::{c_int, c_void};
 use core::mem::MaybeUninit;
 use core::ptr;
 use core::sync::atomic::{AtomicPtr, Ordering};
-use vstd::prelude::Ghost;
 
 const EBUSY: i64 = 16;
 const EINVAL: i32 = 22;
@@ -978,7 +978,7 @@ pub unsafe extern "C" fn fileno(stream: *const c_void) -> c_int {
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_raw_fputs(s: *const u8, stream: *const c_void) -> c_int {
-    let n = unsafe { cstr_len(s, usize::MAX, Ghost::assume_new()) };
+    let n = unsafe { str_len(s, usize::MAX) };
     if output(unsafe { file(stream) }, s, n) == n {
         0
     } else {
@@ -1143,7 +1143,7 @@ fn permissions(access: u8) -> u32 {
 
 #[unsafe(export_name = "__fdopen")]
 pub unsafe extern "C" fn fdopen(fd: i32, mode: *const u8) -> *mut c_void {
-    let Some(m) = (unsafe { mode_scan(mode, Ghost::assume_new()) }) else {
+    let Some(m) = (unsafe { mode_scan(&Text::bytes(mode)) }) else {
         return fail(EINVAL, ptr::null_mut());
     };
     let flags = permissions(m.access) | if m.append { F_APP } else { 0 };
@@ -1170,7 +1170,7 @@ core::arch::global_asm!(".hidden __fdopen", ".weak fdopen", ".set fdopen, __fdop
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fopen(path: *const u8, mode: *const u8) -> *mut c_void {
-    let Some(m) = (unsafe { mode_scan(mode, Ghost::assume_new()) }) else {
+    let Some(m) = (unsafe { mode_scan(&Text::bytes(mode)) }) else {
         return fail(EINVAL, ptr::null_mut());
     };
     let fd = unsafe { open(path.cast(), m.flags, 0o666i32) };
@@ -1536,5 +1536,5 @@ unsafe extern "C" fn __overflow(stream: *const c_void, c: c_int) -> c_int {
 /// The caller must supply a readable NUL-terminated C string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn __fmodeflags(mode: *const u8) -> i32 {
-    unsafe { super::output_bounds::raw_mode_flags(mode, Ghost::assume_new()) }.flags
+    super::output_bounds::raw_mode_flags(&unsafe { Text::bytes(mode) }).flags
 }

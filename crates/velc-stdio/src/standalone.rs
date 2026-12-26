@@ -2,6 +2,8 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 mod buffer;
 mod buffer_math;
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
 mod compat_cvt;
 #[cfg(target_arch = "aarch64")]
 mod float128;
