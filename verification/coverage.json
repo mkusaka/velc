@@ -1263,11 +1263,12 @@
     "anchors": [
       "sync::state::attempt",
       "sync::state::choose",
-      "sync::state::announce"
+      "sync::state::announce",
+      "sync::enter"
     ],
-    "property": "Lock word decision, owner exclusion, reader bound, overflow, conflict and preservation when marking sleepers.",
-    "trust": "Atomic linearization, ordering, futex effects, valid ownership, process boundaries and liveness are not proved.",
-    "remaining": "Refine abstract transitions into concurrent executions and fairness on real hardware."
+    "property": "The entry calls make only the steps of the model in verification/liveness: a success stands for a reader or the one writer, and no wakeup is dropped. Reader bound, overflow and conflict decisions.",
+    "trust": "One ghost state for all callers of a live object and the futex contracts, listed in docs/assumptions.md; that acquire and release order the protected data is searched with loom only.",
+    "remaining": "Progress is proved of the model under fairness, not of the code. A writer may wait for ever."
   },
   {
     "symbols": [
@@ -1279,11 +1280,12 @@
       "sync::state::choose",
       "sync::state::deadline",
       "sync::state::command",
-      "sync::state::waited"
+      "sync::state::waited",
+      "sync::enter"
     ],
-    "property": "Conflict and absolute-deadline/command selection; Linux wake, EINTR, EAGAIN and timeout decisions.",
-    "trust": "Atomic transitions, C time pointer safety, real-time clock, process scheduling and kernel futex behavior.",
-    "remaining": "Verify retry liveness and deadline outcomes over a kernel transition system."
+    "property": "The same steps as the calls without a deadline; an error leaves the caller without a part of the lock. Conflict, deadline and command selection; wake, EINTR, EAGAIN and timeout decisions.",
+    "trust": "One ghost state for all callers of a live object and the futex contracts, listed in docs/assumptions.md; that acquire and release order the protected data is searched with loom only. The C time pointer and the clock.",
+    "remaining": "Progress is proved of the model under fairness, not of the code."
   },
   {
     "symbols": [
@@ -1292,11 +1294,12 @@
     "classification": "checked-logic",
     "anchors": [
       "sync::state::leave",
-      "sync::state::command"
+      "sync::state::command",
+      "sync::leave"
     ],
-    "property": "Holder decrement or final release; wake decision preserves the sticky sleeper marker until last release.",
-    "trust": "Valid caller ownership, release ordering, successful CAS effects and kernel wake semantics.",
-    "remaining": "Prove mutual exclusion and no lost wake over a process-shared memory model."
+    "property": "An unlock gives back exactly the part of its caller, and the last one that finds sleepers marked wakes all of them on the same private or shared line.",
+    "trust": "One ghost state for all callers of a live object and the futex contracts, listed in docs/assumptions.md; that acquire and release order the protected data is searched with loom only. Only an owner unlocks.",
+    "remaining": "Progress is proved of the model under fairness, not of the code."
   },
   {
     "symbols": [
@@ -3819,11 +3822,13 @@
       "wait::pi::command",
       "wait::pi::lock_result",
       "wait::pi::self_action",
-      "wait::pi::abandoned"
+      "wait::pi::abandoned",
+      "wait::normal::lock",
+      "wait::normal::unlock"
     ],
-    "property": "Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+    "property": "Normal, recursive and error-checking mutexes: lock and unlock make only the steps of the model, with one owner and no dropped wakeup. Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
     "trust": "Opaque object lifetime, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
-    "remaining": "No concurrent refinement/fairness or owner-death/PI/cancellation proof; shared sequence is 32-bit."
+    "remaining": "The kind check and dispatch, the depth of a recursive mutex, robust and PI mutexes, conditions apart from their gate, and cancellation have no concurrent proof. Progress is proved of the model only; the shared sequence is 32-bit."
   },
   {
     "symbols": [
@@ -3859,11 +3864,14 @@
       "thread_sync_extra::barrier_limit",
       "thread_sync_extra::barrier_route",
       "thread_sync_extra::barrier_wake",
-      "thread_sync_extra::last_leaver"
+      "thread_sync_extra::last_leaver",
+      "thread_sync_extra::begin_once",
+      "thread_sync_extra::end_once",
+      "thread_sync_extra::meet"
     ],
-    "property": "Verified reusable barrier registration, generation toggle, last-releaser decision, musl shared limit word and Linux futex operation selection for shared/private objects.",
-    "trust": "x86-64 atomic order, cross-process shared mapping and Linux futex wait/wake, raw barrier lifetime and no-new-entrant destruction contract.",
-    "remaining": "Prove complete atomic/futex histories and shared destruction liveness; no cancellation, dead participant or owner-death recovery claim."
+    "property": "pthread_once: a call that returns has evidence that the function was done, and nobody begins it again. The gate of a barrier makes only the steps of the lock model. Verified reusable barrier registration, generation toggle, last-releaser decision, musl shared limit word and Linux futex operation selection for shared/private objects.",
+    "trust": "The call of the C function and its cleanup handler, the rounds of a barrier (register, depart, doze), a live object and the futex contracts of docs/assumptions.md.",
+    "remaining": "The rounds of a barrier are searched with loom only, for a few threads. No claim about destruction by another process, a dead participant or progress."
   },
   {
     "symbols": [
