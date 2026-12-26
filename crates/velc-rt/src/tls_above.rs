@@ -1,10 +1,11 @@
-//! Checked TLS variant I geometry for AArch64.
+//! Checked TLS variant I geometry for AArch64, and `stride` for both targets.
 //!
 //! `[ private record | TP | 16-byte ABI gap | padding | TLS image ]`
 //! The record keeps the field offsets used by the shared runtime; only its
 //! position relative to the thread pointer and the image differs from x86_64.
-#[cfg(verus_keep_ghost)]
+#[cfg(all(verus_keep_ghost, target_arch = "aarch64"))]
 use super::startup_checks::MIN_TP_ALIGN;
+#[cfg(target_arch = "aarch64")]
 use super::startup_checks::TCB_BYTES;
 #[cfg(verus_keep_ghost)]
 use vstd::arithmetic::div_mod::*;
@@ -12,8 +13,10 @@ use vstd::prelude::*;
 
 verus! {
 
+#[cfg(target_arch = "aarch64")]
 pub(super) const GAP: usize = 16;
 
+#[cfg(target_arch = "aarch64")]
 /// Distance from TP to the image: the least value >= GAP that is congruent
 /// to the segment address modulo its alignment, as the static linker assumes.
 pub(super) fn image_offset(vaddr: usize, align: usize) -> (r: Option<usize>)
@@ -30,6 +33,7 @@ pub(super) fn image_offset(vaddr: usize, align: usize) -> (r: Option<usize>)
     Some(GAP + pad)
 }
 
+#[cfg(target_arch = "aarch64")]
 /// Bytes above TP occupied by the gap, the padding and the image.
 pub(super) fn span(offset: usize, bytes: usize) -> (r: Option<usize>)
     ensures
@@ -63,11 +67,13 @@ pub(super) fn stride(bytes: usize, page: usize) -> (r: Option<usize>)
     Some(bytes + more)
 }
 
+#[cfg(target_arch = "aarch64")]
 pub(super) struct Above {
     pub record: usize,
     pub image: usize,
 }
 
+#[cfg(target_arch = "aarch64")]
 /// Place the record, TP and image inside a mapping of
 /// `span + align + TCB_BYTES` bytes.
 #[allow(clippy::manual_is_multiple_of)]
@@ -102,6 +108,7 @@ pub(super) fn place(map: usize, len: usize, offset: usize, bytes: usize, align: 
     Some(Above { record, image: tp + offset })
 }
 
+#[cfg(target_arch = "aarch64")]
 /// The initialized bytes may be refreshed only inside the image above TP.
 pub(super) fn refresh_window(source: usize, image: usize, record: usize, offset: usize,
     initialized: usize, bytes: usize) -> (r: bool)

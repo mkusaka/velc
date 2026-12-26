@@ -444,7 +444,6 @@ static __velc_threads_lock: core::sync::atomic::AtomicI32 = core::sync::atomic::
 static __velc_threads_first: core::sync::atomic::AtomicUsize =
     core::sync::atomic::AtomicUsize::new(0);
 
-#[cfg(target_arch = "aarch64")]
 #[path = "loaded.rs"]
 mod loaded;
 
@@ -545,7 +544,6 @@ unsafe fn populate_at(map: usize, template: &Template, initialize: bool) -> usiz
     if initialize && template.initialized != 0 {
         unsafe { copy_template(template.source, r.image, template.initialized) }
     }
-    #[cfg(target_arch = "aarch64")]
     if initialize {
         unsafe { loaded::startup_images(r.tp) };
     }
@@ -605,7 +603,6 @@ unsafe extern "C" fn __velc_thread_allocate(room: usize, guard: usize) -> usize 
     if record == 0 && room != 0 {
         let _ = syscall3(11, map, room, 0);
     }
-    #[cfg(target_arch = "aarch64")]
     if record != 0 {
         let p = ptr::with_exposed_provenance_mut::<u8>(record);
         if !unsafe { loaded::dynamic_images(p) } {
@@ -621,12 +618,10 @@ unsafe extern "C" fn __velc_thread_allocate(room: usize, guard: usize) -> usize 
 
 /// Undo `__velc_thread_allocate`, apart from the record, for a thread that
 /// never ran.
-#[cfg(target_arch = "aarch64")]
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_thread_abandon(record: usize) {
     unsafe { loaded::drop_images(ptr::with_exposed_provenance_mut(record)) }
 }
-#[cfg(target_arch = "aarch64")]
 core::arch::global_asm!(".hidden __velc_thread_abandon");
 
 #[unsafe(no_mangle)]
@@ -641,7 +636,6 @@ static __velc_cancel_lease_fork_child: core::sync::atomic::AtomicU32 =
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_after_fork() {
     __velc_cancel_lease_fork_child.store(1, core::sync::atomic::Ordering::Release);
-    #[cfg(target_arch = "aarch64")]
     loaded::after_fork();
     unsafe { reset_thread_after_fork_or_start() };
 }
@@ -792,7 +786,6 @@ unsafe fn tls_image(tp: *mut u8, id: usize, d: dynamic::Definition) -> usize {
 // and before relinquishing the thread record or the worker stack.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_tls_drop() {
-    #[cfg(target_arch = "aarch64")]
     unsafe {
         loaded::drop_images(current_tp());
     }
@@ -816,7 +809,6 @@ unsafe extern "C" fn __velc_tls_drop() {
 unsafe extern "C" fn __tls_get_addr(request: *const usize) -> *mut c_void {
     let tp = current_tp();
     let (id, offset) = unsafe { (request.read(), request.add(1).read()) };
-    #[cfg(target_arch = "aarch64")]
     if let Some(address) = unsafe { loaded::address(id, offset) } {
         return ptr::with_exposed_provenance_mut(address);
     }
@@ -925,18 +917,25 @@ unsafe fn init_tls(
         IMAGE_PHDR = phdr;
         IMAGE_COUNT = num;
     }
-    // ARCH_SET_FS. All code before this point is audited to avoid FS loads.
+    // All code before this point is audited to avoid loads from the record.
+    unsafe {
+        take_record(tp);
+        reset_thread_after_fork_or_start();
+    }
+}
+
+/// Make this the record of the calling thread.
+#[inline(always)]
+unsafe fn take_record(record: usize) {
+    // ARCH_SET_FS.
     #[cfg(target_arch = "x86_64")]
-    if syscall3(158, 0x1002, tp, 0) != 0 {
+    if syscall3(158, 0x1002, record, 0) != 0 {
         _Exit(127);
     }
     #[cfg(target_arch = "aarch64")]
     unsafe {
-        asm!("msr tpidr_el0, {}", in(reg) tp + crate::arch::RECORD_BYTES,
+        asm!("msr tpidr_el0, {}", in(reg) record + crate::arch::RECORD_BYTES,
              options(nostack, preserves_flags));
-    }
-    unsafe {
-        reset_thread_after_fork_or_start();
     }
 }
 

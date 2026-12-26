@@ -1,7 +1,7 @@
 //! Runtime half of the dynamic program: thread records and TLS modules.
 //!
 //! Module ids are dense. Ids up to the number of startup modules live in the
-//! static block above the thread pointer of every thread. For later ids the
+//! static block of every thread, above the thread pointer or below it. For later ids the
 //! loader reserves memory for every live thread before the load can succeed,
 //! and a thread takes its part on first use; the creator of a later thread
 //! gives it complete images. Definitions are append-only, and the loader
@@ -12,7 +12,7 @@ use super::dynamic::{self, Definition};
 use super::{
     __environ, __stack_chk_guard, _Exit, AUXV, IMAGE_BASE, Main, TLS_TEMPLATE, Template, checks,
     copy_template, current_tp, enter_secure, failed, populate, program_name, release_image,
-    reset_thread_after_fork_or_start, syscall3, syscall6,
+    reset_thread_after_fork_or_start, syscall3, syscall6, take_record,
 };
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
@@ -28,7 +28,8 @@ core::arch::global_asm!(
     ".hidden __velc_tls_address",
 );
 
-/// One startup module; `offset` is the distance of its image above TP.
+/// One startup module; `offset` is the distance of its image from TP. It wraps
+/// around where images are below TP.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub(super) struct Module {
@@ -37,6 +38,11 @@ pub(super) struct Module {
     memory: usize,
     offset: usize,
 }
+/// Where TP is in the record.
+#[cfg(target_arch = "aarch64")]
+const TP: usize = checks::TCB_BYTES;
+#[cfg(target_arch = "x86_64")]
+const TP: usize = 0;
 static mut TABLE: *const Module = ptr::null();
 static STARTUP: AtomicUsize = AtomicUsize::new(0);
 static ACTIVE: AtomicUsize = AtomicUsize::new(0);
@@ -220,6 +226,23 @@ unsafe fn slot(
     }
 }
 
+/// A TLS descriptor calls this, and its caller keeps the vector registers. The
+/// resolver of AArch64 saves all of them; that of x86-64 only what SSE2 has, so
+/// nothing outside of this file may be called there.
+#[inline(always)]
+unsafe fn copy_image(source: usize, to: *mut u8, bytes: usize) {
+    // SAFETY: the caller has a template of this size and new memory for it.
+    #[cfg(target_arch = "aarch64")]
+    unsafe {
+        ptr::copy_nonoverlapping(ptr::with_exposed_provenance::<u8>(source), to, bytes);
+    }
+    #[cfg(target_arch = "x86_64")]
+    unsafe {
+        core::arch::asm!("rep movsb", inout("rcx") bytes => _, inout("rsi") source => _,
+            inout("rdi") to => _, options(nostack, preserves_flags));
+    }
+}
+
 /// Fill zero-filled memory of the size that `d` asks for.
 unsafe fn initialize(map: usize, d: Definition) -> usize {
     let image = dynamic::place(map, d);
@@ -230,7 +253,7 @@ unsafe fn initialize(map: usize, d: Definition) -> usize {
     unsafe {
         p.sub(16).cast::<usize>().write_unaligned(map);
         p.sub(8).cast::<usize>().write_unaligned(d.mapping);
-        ptr::copy_nonoverlapping(ptr::with_exposed_provenance::<u8>(d.source), p, d.files);
+        copy_image(d.source, p, d.files);
     }
     image
 }
@@ -398,8 +421,8 @@ unsafe extern "C" fn __velc_tls_address(id: usize, offset: usize) -> usize {
         return 0;
     }
     if id <= startup {
-        let tp = current_tp().addr() + checks::TCB_BYTES;
-        return unsafe { tp + (*TABLE.add(id - 1)).offset }.wrapping_add(offset);
+        let tp = current_tp().addr() + TP;
+        return unsafe { tp.wrapping_add((*TABLE.add(id - 1)).offset) }.wrapping_add(offset);
     }
     unsafe { image(id - startup - 1) }.wrapping_add(offset)
 }
@@ -408,7 +431,7 @@ unsafe extern "C" fn __velc_tls_address(id: usize, offset: usize) -> usize {
 pub(super) unsafe fn startup_images(record: usize) {
     for i in 0..STARTUP.load(Relaxed) {
         let m = unsafe { *TABLE.add(i) };
-        let to = record + checks::TCB_BYTES + m.offset;
+        let to = (record + TP).wrapping_add(m.offset);
         unsafe { copy_template(m.source, to, m.files) };
     }
 }
@@ -447,8 +470,7 @@ unsafe fn enter(template: Template) {
     }
     unsafe {
         TLS_TEMPLATE = Some(template);
-        core::arch::asm!("msr tpidr_el0, {}", in(reg) record + crate::arch::RECORD_BYTES,
-            options(nostack, preserves_flags));
+        take_record(record);
         reset_thread_after_fork_or_start();
     }
 }
@@ -474,7 +496,10 @@ unsafe extern "C" fn __velc_ld_begin(
         let canary = checks::guard_from_entropy(entropy as u64) as usize;
         __stack_chk_guard = canary;
         ACTIVE.store(1, Relaxed);
+        #[cfg(target_arch = "aarch64")]
         let offset = crate::tls_above::GAP;
+        #[cfg(target_arch = "x86_64")]
+        let offset = 0;
         let Some(envelope) = checks::tcb_envelope(offset, checks::MIN_TP_ALIGN) else {
             _Exit(127)
         };
@@ -493,7 +518,7 @@ unsafe extern "C" fn __velc_ld_begin(
 }
 
 /// Replace the early record by one with room for every startup module.
-/// `span` counts bytes above TP; the table must stay valid for ever.
+/// `span` counts bytes from TP; the table must stay valid for ever.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_ld_static(
     table: *const Module,
@@ -511,6 +536,10 @@ unsafe extern "C" fn __velc_ld_static(
         return false;
     };
     template.bytes = span - template.offset;
+    #[cfg(target_arch = "x86_64")]
+    {
+        template.offset = span;
+    }
     template.align = align;
     template.envelope = envelope;
     unsafe { TABLE = table };

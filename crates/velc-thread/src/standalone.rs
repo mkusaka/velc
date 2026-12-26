@@ -111,11 +111,8 @@ const _: () = {
 
 unsafe extern "C" {
     fn __velc_thread_allocate(room: usize, guard: usize) -> usize;
-    #[cfg(target_arch = "aarch64")]
     fn __velc_thread_abandon(record: usize);
-    #[cfg(target_arch = "aarch64")]
     fn __velc_threads_enter();
-    #[cfg(target_arch = "aarch64")]
     fn __velc_threads_leave();
     fn __velc_thread_launch(
         flags: usize,
@@ -288,7 +285,6 @@ extern "C" fn __velc_equal(a: *mut Thread, b: *mut Thread) -> i32 {
 /// Release a thread that never ran, with the images its creator made.
 unsafe fn abandon(p: *mut Thread) {
     unsafe {
-        #[cfg(target_arch = "aarch64")]
         __velc_thread_abandon(p.expose_provenance());
         release(p);
     }
@@ -303,10 +299,8 @@ unsafe fn create(
     c11: bool,
 ) -> i32 {
     unsafe {
-        #[cfg(target_arch = "aarch64")]
         __velc_threads_enter();
         let status = create_held(out, attributes, start, arg, c11);
-        #[cfg(target_arch = "aarch64")]
         __velc_threads_leave();
         status
     }
