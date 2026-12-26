@@ -129,9 +129,6 @@ see is who else uses the memory.
 | B8 | One operation at a time uses the buffer, because it has the lock of the stream or its caller promises it. No reference to the buffer outlives the operation | stream (`File::buffer`) | none. The lock is proved, but not that an operation has it |
 | B9 | No object is larger than `isize::MAX` | stream (`Buffer::peek`) | none; Rust and C both promise it |
 
-Tests named `stdio/` are in `tests/aarch64/stdio`, those named `threads/` are in
-`tests/aarch64/threads`. `run.py` there runs them with musl and with
-velc and compares the output.
 ## ELF files and the start of a process
 
 Used by the dynamic linker of AArch64 (`crates/velc-ldso/src`). What a file says before it
@@ -151,6 +148,6 @@ linker. A file that breaks E3 to E6 can make either of them read or write anywhe
 | E9 | One thread at a time changes the list of objects and what belongs to them: startup has one thread, later the lock of `run.rs` is held, and a second one for `visitor` and `constructed`. As in musl, `dl_iterate_phdr` reads the number of loads, and `queue` the `visitor`, without the lock that their writers hold | the callers in `api.rs`, `load.rs`, `reloc.rs`, `run.rs`; no proof uses or shows it | `dynamic/cases.py` (threads, fork) |
 | E10 | A slice and a C string of a caller are what their types say | `whole` in `records.rs`, `string` in `tables.rs` | none |
 
-Tests named `threads/` are in `tests/aarch64/threads`. `run.py` there runs them
-with musl and with velc and compares the output. `dynamic/` is
-`tests/aarch64/dynamic`, with the same comparison.
+Tests named `threads/`, `stdio/` and `dynamic/` are in the directories of
+`tests/aarch64` with these names. `run.py` there runs them with musl and with
+velc and compares the output.
