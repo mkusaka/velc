@@ -102,8 +102,9 @@ def one(job):
         root = pathlib.Path(store).resolve()
         rows = []
         for step in function(Build(root, args.musl)) or [(["./main"], {})]:
-            command, env = step
-            musl, velc = (observe(root, p, command, env) for p in (args.musl / "lib", args.velc))
+            command, env, *expected = step
+            musl = [0, expected[0], ""] if expected else observe(root, args.musl / "lib", command, env)
+            velc = observe(root, args.velc, command, env)
             rows.append({"command": [str(c) for c in command], "env": env, "musl": musl, "velc": velc,
                          "same": musl == velc and musl[0] != "timeout"})
     return name, rows

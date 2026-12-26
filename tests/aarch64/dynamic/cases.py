@@ -1,4 +1,8 @@
-"""Programs for run.py. A case builds files and returns its (argv, env) runs."""
+"""Programs for run.py. A case builds files and returns its (argv, env) runs.
+A run with a third item is for velc alone and says what it prints: musl's
+answer there depends on the memory next to its own.
+"""
+import struct
 
 WHO = 'const char *who(void) { return "%s"; }'
 ASK = 'const char *who(void); int main(void) { say("%s", who()); return 0; }'
@@ -371,6 +375,122 @@ def case_bad_files(b):
           'say("%s %d %s", v[i], h != 0, why()); } return 0; }')
     files = [f"./lib{n}.so" for n in (*make, "dir", "noperm", "loop", "good", "absent")]
     return [(["./main", *files], {}), *((["./interpreter", f"./lib{n}.so"], {}) for n in ("empty", "text", "dir", "absent"))]
+
+
+class Elf:
+    """A library whose headers can be changed. Fields are those of elf(5)."""
+    HEADER = dict(type=(16, "H"), phoff=(32, "Q"), phentsize=(54, "H"), phnum=(56, "H"))
+    SEGMENT = dict(type=(0, "I"), flags=(4, "I"), offset=(8, "Q"), vaddr=(16, "Q"), filesz=(32, "Q"),
+                   memsz=(40, "Q"), align=(48, "Q"))
+
+    def __init__(self, data):
+        self.data = bytearray(data)
+
+    def set(self, field, value):
+        at, kind = self.HEADER[field]
+        struct.pack_into("<" + kind, self.data, at, value)
+        return self
+
+    def get(self, field):
+        at, kind = self.HEADER[field]
+        return struct.unpack_from("<" + kind, self.data, at)[0]
+
+    def segments(self, kind):
+        size, start = self.get("phentsize"), self.get("phoff")
+        places = [start + i * size for i in range(self.get("phnum"))]
+        return [p for p in places if struct.unpack_from("<I", self.data, p)[0] == kind]
+
+    def change(self, kind, nth=0, **fields):
+        for name, value in fields.items():
+            at, form = self.SEGMENT[name]
+            struct.pack_into("<" + form, self.data, self.segments(kind)[nth] + at, value & (1 << 8 * struct.calcsize(form)) - 1)
+        return self
+
+    def moved(self, extra=0, gap=0):
+        """The headers at the end of the file, with `extra` unused ones."""
+        start, size = self.get("phoff"), self.get("phentsize") * self.get("phnum")
+        table = self.data[start:start + size]
+        self.data += bytes(-len(self.data) % 8 + gap)
+        self.set("phoff", len(self.data)).set("phnum", self.get("phnum") + extra)
+        self.data += table + bytes(self.get("phentsize") * extra)
+        return self
+
+
+LOAD, DYNAMIC, TLS = 1, 2, 7
+OPENER = """int main(int c, char **v) { for (int i = 1; i < c; i++) { void *h = dlopen(v[i], RTLD_NOW);
+  int (*f)(void) = h ? dlsym(h, "sum") : 0; if (f) say("%s: %d", v[i], f()); else say("%s", why()); } return 0; }"""
+
+
+def damaged(b, changes):
+    """Write one changed copy of a library for each entry. None changes nothing."""
+    b.so("libgood.so", """int data = 3; int zero[5000]; __thread int t = 5; static int *at = &data;
+      int sum(void) { int s = *at + t; for (int i = 0; i < 5000; i++) s += zero[i]; return s; }""")
+    data = (b.root / "libgood.so").read_bytes()
+    for name, change in changes.items():
+        elf = Elf(data)
+        (b.root / name).write_bytes(bytes((change(elf) or elf).data))
+    b.exe(OPENER)
+    return ["./main", *("./" + name for name in changes)]
+
+
+def cut(size):
+    def change(elf):
+        del elf.data[size:]
+    return change
+
+
+def case_damaged_headers(b):
+    """Every number of the headers that both libraries judge before they use it."""
+    changes = {"same": lambda e: None}
+    for size in (0, 1, 16, 63, 64, 65, 119, 120, 200, 400):
+        changes[f"cut{size}"] = cut(size)
+    for kind in (0, 1, 4, 0xffff):
+        changes[f"type{kind}"] = lambda e, kind=kind: e.set("type", kind)
+    changes["type2"] = lambda e: e.set("type", 2)
+    for place in (1 << 63, 1 << 40, (1 << 63) - 1):
+        changes[f"phoff{place:x}"] = lambda e, place=place: e.set("phoff", place)
+    changes["phoff-end"] = lambda e: e.set("phoff", len(e.data) - 20)
+    changes["phoff-past"] = lambda e: e.set("phoff", len(e.data))
+    for count in (0, 1, 2, 0xffff):
+        changes[f"phnum{count}"] = lambda e, count=count: e.set("phnum", count)
+    changes["phentsize0"] = lambda e: e.set("phentsize", 0)
+    changes["no-dynamic"] = lambda e: e.change(DYNAMIC, type=0)
+    changes["dynamic-zero"] = lambda e: e.change(DYNAMIC, vaddr=0)
+    changes["high-segment"] = lambda e: e.change(LOAD, 1, vaddr=1 << 62)
+    # The same table where the first read does not see it, and one that is
+    # too large for the buffer.
+    changes["moved"] = lambda e: e.moved()
+    changes["moved-odd"] = lambda e: e.moved(gap=3)
+    changes["larger"] = lambda e: e.moved(extra=9)
+    changes["largest"] = lambda e: e.moved(extra=900)
+    changes["larger-cut"] = lambda e: (e.moved(extra=900), cut(len(e.data) - 60)(e)) and None
+    return [(damaged(b, changes), {})]
+
+
+def case_refused_headers(b):
+    """Numbers with which musl reads or writes next to the file's own memory, or
+    uses a variable without a value. Most of them end its process. They are refused
+    here, and other libraries still load afterwards."""
+    top = 1 << 64
+    changes = {
+        "wraps": lambda e: e.change(LOAD, 1, memsz=-0x1000),
+        "wraps-file": lambda e: e.change(LOAD, 1, filesz=-0x1000, memsz=-0x800),
+        "below": lambda e: e.change(LOAD, 1, vaddr=top - 0x20000, filesz=0x100, memsz=0x40000),
+        "dynamic-out": lambda e: e.change(DYNAMIC, vaddr=0x40000000),
+        "dynamic-top": lambda e: e.change(DYNAMIC, vaddr=top - 8),
+        "tls-out": lambda e: e.change(TLS, vaddr=0x40000000),
+        "tls-long": lambda e: e.change(TLS, filesz=0x40000000, memsz=0x40000000),
+        "tls-more": lambda e: e.change(TLS, filesz=64, memsz=4),
+        "short-step": lambda e: e.moved(gap=1).set("phentsize", 1).set("phnum", 2),
+    }
+    # The end of the table is beyond the last address, so musl looks for it
+    # below its buffer.
+    ends = {"end1": lambda e: e.set("phoff", top - 1), "end56": lambda e: e.set("phoff", top - 56)}
+    changes["no-load"] = lambda e: [e.change(LOAD, type=0) for _ in e.segments(LOAD)] and None
+    argv = damaged(b, {**changes, **ends})
+    text = "".join(f"Error loading shared library ./{name}: Exec format error\n" for name in changes)
+    text += "".join(f"Error loading shared library ./{name}: Invalid argument\n" for name in ends)
+    return [([*argv, "./libgood.so"], {}, text + "./libgood.so: 8\n")]
 
 
 def case_other_libc(b):
