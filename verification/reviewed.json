@@ -8569,7 +8569,7 @@
     "sha256": "02655c4642d473e4d51ffa21d7daad3bb49bb91707fbd7173983d7c6f35ecdaa"
   },
   "verification/coverage.json": {
-    "sha256": "daa4d9ced033fc997866cccffb795e73f68f536e860a817de9c2f4a5403e0b36"
+    "sha256": "95f7204309dd3410a9f9f6aade4a060fd3e5b34c973966c86b31fc665c5f98dd"
   },
   "verification/coverage.py": {
     "sha256": "122f0ecbcfb3fe9619353892126440297855177b8e236b47f3ce557ca1acd9d3"
@@ -8641,7 +8641,7 @@
     "sha256": "725f211b36b2b2f328a372e812c8194f0d0e9a244897ea96aaf011b9237d1ddf"
   },
   "verification/static.py": {
-    "sha256": "bcaafdbbfb8a925154fa13166d87a1a3428dac05246c1aa43ff485716c6841e7"
+    "sha256": "eb1eb5627c498fff6da6b416a1665e4820a008d37a8e1c02256e1a226e534cc3"
   },
   "verification/symbol_origins.py": {
     "sha256": "f9d434a4abfaad9216031fdc176261c67de455f833ba17e905b20e03f0a20784"
