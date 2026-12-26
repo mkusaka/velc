@@ -4,7 +4,7 @@ source "$(dirname "$0")/../../tools/env.sh"; cd "$ROOT"
 t=$(mktemp -d); trap 'rm -rf -- "$t"' EXIT
 for case in wrong_status wrong_value; do
   d="$t/$case";mkdir "$d";cp crates/velc-net/src/*.rs "$d/"
-  sed -i "s|\.\./\.\./velc-caller|$ROOT/crates/velc-caller|" "$d/standalone.rs"
+  sed -i "s|\.\./\.\./velc-|$ROOT/crates/velc-|" "$d/standalone.rs"
   case $case in
     wrong_status) sed -i 's/{ if status<0 {-1} else {mark} }/{ if status<=0 {-1} else {mark} }/' "$d/sockmark.rs";;
     wrong_value) sed -i 's/{ if status<0 {-1} else {mark} }/{ if status<0 {-1} else {0} }/' "$d/sockmark.rs";;

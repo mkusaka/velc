@@ -3,8 +3,9 @@ set -euo pipefail
 source "$(dirname "$0")/../../tools/env.sh";cd "$ROOT"
 d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
 cp -R crates/velc-strftime/src/. "$d/"
+src="$d/clean"
+sed 's|"\.\./\.\./velc-|"'"$ROOT"'/crates/velc-|' crates/velc-strftime/src/standalone.rs >"$src"
 for kind in cursor result;do
-    src=crates/velc-strftime/src/standalone.rs
     if [[ $kind == cursor ]];then
         sed 's/(used+1,used+1<n)/(used+1,used+1<=n)/' "$src" >"$d/standalone.rs"
     else

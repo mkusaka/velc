@@ -6,7 +6,7 @@ t=$(mktemp -d); trap 'rm -rf -- "$t"' EXIT
 for mutation in threshold offset; do
     mkdir "$t/$mutation"
     cp crates/velc-net/src/*.rs "$t/$mutation/"
-    sed -i "s|\.\./\.\./velc-caller|$ROOT/crates/velc-caller|" "$t/$mutation/standalone.rs"
+    sed -i "s|\.\./\.\./velc-|$ROOT/crates/velc-|" "$t/$mutation/standalone.rs"
     p=$t/$mutation/ether_checked.rs
     case $mutation in
         threshold) sed -i 's/if n <= 255 { Some/if n <= 254 { Some/' "$p" ;;
