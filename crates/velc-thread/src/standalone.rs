@@ -518,13 +518,20 @@ unsafe extern "C" fn __pthread_exit(result: *mut c_void) -> ! {
         if block(&raw mut old) != 0 {
             _Exit(127);
         }
-        Lock::from_word(&(*p).signal_lock).acquire();
-        (*p).tid.store(0, Ordering::Release);
-        Lock::from_word(&(*p).signal_lock).release();
-        if __velc_live_threads.fetch_sub(1, Ordering::AcqRel) == 1 {
+        // The last thread runs the handlers of `exit`. It stays a thread that
+        // counts and has a number, because they can use both.
+        if __velc_live_threads
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+                (n != 1).then(|| n - 1)
+            })
+            .is_err()
+        {
             restore(old);
             exit(0);
         }
+        Lock::from_word(&(*p).signal_lock).acquire();
+        (*p).tid.store(0, Ordering::Release);
+        Lock::from_word(&(*p).signal_lock).release();
         let robust_cleanup = __velc_robust_cleanup();
         let previous = (*p).diagnostic[0];
         if previous != 0 {
