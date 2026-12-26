@@ -378,7 +378,14 @@ unsafe fn create_held(
         // operations either finish first or observe mode 2 and fail closed.
         loop {
             match __velc_xid_mode.compare_exchange(0, 2, Ordering::AcqRel, Ordering::Acquire) {
-                Ok(_) | Err(2) => break,
+                Ok(_) => {
+                    // The program can start with the signals of the library
+                    // blocked. Both threads open them.
+                    mask &= !(3 << 32);
+                    (*p).mask = mask;
+                    break;
+                }
+                Err(2) => break,
                 Err(_) => core::hint::spin_loop(),
             }
         }

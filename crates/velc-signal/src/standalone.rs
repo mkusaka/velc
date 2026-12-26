@@ -208,6 +208,8 @@ unsafe extern "C" {
     fn __velc_sigreturn();
     fn fprintf(file: *mut c_void, fmt: *const c_char, ...) -> i32;
     static mut stderr: *mut c_void;
+    /// 2 when threads may exist.
+    static __velc_xid_mode: AtomicU32;
 }
 
 // Restorer stack pointer is supplied by the kernel. Do not use a Rust stack
@@ -215,7 +217,7 @@ unsafe extern "C" {
 global_asm!(
     ".p2align 4",
     ".hidden __velc_sigreturn",
-    ".hidden __velc_abort_fork_gate",
+    ".hidden __velc_abort_fork_gate, __velc_xid_mode",
     ".type __velc_sigreturn,@function",
     "__velc_sigreturn:",
     #[cfg(target_arch = "x86_64")]
@@ -326,6 +328,32 @@ static __velc_handled_signals: core::sync::atomic::AtomicU64 =
 static __velc_interrupts: AtomicU32 = AtomicU32::new(0);
 core::arch::global_asm!(".hidden __velc_handled_signals, __velc_interrupts");
 
+/// The signals of cancellation and of setuid.
+const THREAD_SIGNALS: u64 = 3 << 32;
+
+/// A program can start with the signals of the library blocked. They open with
+/// its first handler, which must not see them in its context, or, in
+/// pthread_create, with its first thread.
+fn open_thread_signals() {
+    static DONE: AtomicU32 = AtomicU32::new(0);
+    // SAFETY: a static of the runtime.
+    let threads = unsafe { &__velc_xid_mode }.load(Relaxed) == 2;
+    if !threads && DONE.load(Relaxed) == 0 {
+        let set = THREAD_SIGNALS;
+        // SAFETY: the mask is a live kernel signal set.
+        unsafe {
+            sys(
+                14,
+                UNBLOCK,
+                (&raw const set).expose_provenance(),
+                0,
+                SIGMASK_SIZE,
+            )
+        };
+        DONE.store(1, Relaxed);
+    }
+}
+
 /// # Safety
 /// Nonnull supplied structures must satisfy the C sigaction contract, including
 /// allocated ranges and no overlap; callback disposition is a valid C address.
@@ -351,6 +379,7 @@ pub unsafe extern "C" fn __sigaction(sig: i32, act: *const SigAction, old: *mut 
                 if __velc_handled_signals.load(core::sync::atomic::Ordering::Relaxed) & bit == 0 {
                     __velc_handled_signals.fetch_or(bit, core::sync::atomic::Ordering::SeqCst);
                 }
+                open_thread_signals();
                 if addr_of!((*act).flags).read() & RESTART == 0 {
                     __velc_interrupts.store(1, core::sync::atomic::Ordering::SeqCst);
                 }
