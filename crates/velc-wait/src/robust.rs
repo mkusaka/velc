@@ -14,7 +14,10 @@ use core::{
     arch::global_asm,
     mem::{align_of, offset_of, size_of},
     ptr,
-    sync::atomic::{AtomicIsize, AtomicUsize, Ordering::SeqCst},
+    sync::atomic::{
+        AtomicIsize, AtomicUsize,
+        Ordering::{Relaxed, Release, SeqCst},
+    },
 };
 use vstd::prelude::*;
 #[repr(C)]
@@ -118,29 +121,47 @@ fn word(a: usize) -> *mut AtomicUsize {
 }
 #[inline(always)]
 fn link(h: &Head, m: &Mutex, node: usize) {
-    let first = h.next.load(SeqCst);
+    let first = h.next.load(Relaxed);
     let root = (&h.next as *const AtomicUsize).expose_provenance();
-    m.next.store(first, SeqCst);
-    m.prev.store(root, SeqCst);
+    m.next.store(first, Release);
+    m.prev.store(root, Release);
     if first != root {
         unsafe {
-            (*word(first).sub(1)).store(node, SeqCst);
+            (*word(first).sub(1)).store(node, Release);
         }
     }
-    h.next.store(node, SeqCst);
-    h.pending.store(0, SeqCst);
+    h.next.store(node, Release);
+    h.pending.store(0, Release);
 }
 #[inline(always)]
 fn unlink(h: &Head, m: &Mutex) {
-    let first = m.next.load(SeqCst);
-    let prev = m.prev.load(SeqCst);
+    let first = m.next.load(Relaxed);
+    let prev = m.prev.load(Relaxed);
     let root = (&h.next as *const AtomicUsize).expose_provenance();
     unsafe {
-        (*word(prev)).store(first, SeqCst);
+        (*word(prev)).store(first, Release);
         if first != root {
-            (*word(first).sub(1)).store(prev, SeqCst);
+            (*word(first).sub(1)).store(prev, Release);
         }
     }
+}
+/// A recursive or error-checking mutex that is not robust gets into the list too.
+/// If the thread ends first, the mutex stays locked for ever, and `give_up_all`
+/// removes the number of the thread, which a later one can have.
+#[inline(always)]
+pub(super) fn note(m: &Mutex) {
+    // SAFETY: the list of this thread.
+    let h = unsafe { &*head() };
+    if m.kind & 128 != 0 {
+        register(h);
+    }
+    link(h, m, (&m.next as *const AtomicUsize).expose_provenance());
+}
+/// The thread is about to give such a mutex back.
+#[inline(always)]
+pub(super) fn forget(m: &Mutex) {
+    // SAFETY: as above.
+    unlink(unsafe { &*head() }, m);
 }
 #[inline(always)]
 pub(super) fn lock(m: &Mutex, try_only: bool, ts: *const Timespec) -> i32 {

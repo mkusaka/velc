@@ -454,7 +454,11 @@ fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec) -> i32 {
     if kind & 4 != 0 {
         return robust::lock(m, try_only, ts);
     }
-    normal::lock(m, try_only, ts)
+    let e = normal::lock(m, try_only, ts);
+    if kind & 3 != 0 && e == 0 && m.recurse.load(Relaxed) == 0 {
+        robust::note(m);
+    }
+    e
 }
 fn mutex_unlock(m: &Mutex) -> i32 {
     let kind = m.kind;
@@ -470,6 +474,9 @@ fn mutex_unlock(m: &Mutex) -> i32 {
     }
     if kind & 4 != 0 {
         return robust::unlock(m);
+    }
+    if kind & 3 != 0 && m.recurse.load(Relaxed) == 0 && owned(m.held.load(Relaxed), tid()) {
+        robust::forget(m);
     }
     normal::unlock(m)
 }
@@ -721,8 +728,6 @@ pub unsafe extern "C" fn pthread_cond_wait(p: *mut Cond, m: *mut Mutex) -> i32 {
     unsafe { __pthread_cond_timedwait(p, m, ptr::null()) }
 }
 mod c11;
-#[path = "../../velc-lock/src/vm.rs"]
-mod vm;
 mod cond;
 #[cfg(verus_keep_ghost)]
 mod cond_state;
@@ -738,6 +743,8 @@ mod mutex_steps;
 mod normal;
 mod queue;
 mod robust;
+#[path = "../../velc-lock/src/vm.rs"]
+mod vm;
 
 mod pi;
 
