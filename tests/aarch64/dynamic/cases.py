@@ -416,7 +416,7 @@ class Elf:
         return self
 
 
-LOAD, DYNAMIC, TLS = 1, 2, 7
+PT_LOAD, PT_DYNAMIC, PT_TLS = 1, 2, 7
 OPENER = """int main(int c, char **v) { for (int i = 1; i < c; i++) { void *h = dlopen(v[i], RTLD_NOW);
   int (*f)(void) = h ? dlsym(h, "sum") : 0; if (f) say("%s: %d", v[i], f()); else say("%s", why()); } return 0; }"""
 
@@ -454,9 +454,10 @@ def case_damaged_headers(b):
     for count in (0, 1, 2, 0xffff):
         changes[f"phnum{count}"] = lambda e, count=count: e.set("phnum", count)
     changes["phentsize0"] = lambda e: e.set("phentsize", 0)
-    changes["no-dynamic"] = lambda e: e.change(DYNAMIC, type=0)
-    changes["dynamic-zero"] = lambda e: e.change(DYNAMIC, vaddr=0)
-    changes["high-segment"] = lambda e: e.change(LOAD, 1, vaddr=1 << 62)
+    changes["no-dynamic"] = lambda e: e.change(PT_DYNAMIC, type=0)
+    changes["dynamic-zero"] = lambda e: e.change(PT_DYNAMIC, vaddr=0)
+    changes["high-segment"] = lambda e: e.change(PT_LOAD, 1, vaddr=1 << 62)
+    changes["tls-behind"] = lambda e: e.change(PT_TLS, vaddr=0x40000000, filesz=0)
     # The same table where the first read does not see it, and one that is
     # too large for the buffer.
     changes["moved"] = lambda e: e.moved()
@@ -473,20 +474,20 @@ def case_refused_headers(b):
     here, and other libraries still load afterwards."""
     top = 1 << 64
     changes = {
-        "wraps": lambda e: e.change(LOAD, 1, memsz=-0x1000),
-        "wraps-file": lambda e: e.change(LOAD, 1, filesz=-0x1000, memsz=-0x800),
-        "below": lambda e: e.change(LOAD, 1, vaddr=top - 0x20000, filesz=0x100, memsz=0x40000),
-        "dynamic-out": lambda e: e.change(DYNAMIC, vaddr=0x40000000),
-        "dynamic-top": lambda e: e.change(DYNAMIC, vaddr=top - 8),
-        "tls-out": lambda e: e.change(TLS, vaddr=0x40000000),
-        "tls-long": lambda e: e.change(TLS, filesz=0x40000000, memsz=0x40000000),
-        "tls-more": lambda e: e.change(TLS, filesz=64, memsz=4),
+        "wraps": lambda e: e.change(PT_LOAD, 1, memsz=-0x1000),
+        "wraps-file": lambda e: e.change(PT_LOAD, 1, filesz=-0x1000, memsz=-0x800),
+        "below": lambda e: e.change(PT_LOAD, 1, vaddr=top - 0x20000, filesz=0x100, memsz=0x40000),
+        "dynamic-out": lambda e: e.change(PT_DYNAMIC, vaddr=0x40000000),
+        "dynamic-top": lambda e: e.change(PT_DYNAMIC, vaddr=top - 8),
+        "tls-out": lambda e: e.change(PT_TLS, vaddr=0x40000000),
+        "tls-long": lambda e: e.change(PT_TLS, filesz=0x40000000, memsz=0x40000000),
+        "tls-more": lambda e: e.change(PT_TLS, filesz=64, memsz=4),
         "short-step": lambda e: e.moved(gap=1).set("phentsize", 1).set("phnum", 2),
     }
     # The end of the table is beyond the last address, so musl looks for it
     # below its buffer.
     ends = {"end1": lambda e: e.set("phoff", top - 1), "end56": lambda e: e.set("phoff", top - 56)}
-    changes["no-load"] = lambda e: [e.change(LOAD, type=0) for _ in e.segments(LOAD)] and None
+    changes["no-load"] = lambda e: [e.change(PT_LOAD, type=0) for _ in e.segments(PT_LOAD)] and None
     argv = damaged(b, {**changes, **ends})
     text = "".join(f"Error loading shared library ./{name}: Exec format error\n" for name in changes)
     text += "".join(f"Error loading shared library ./{name}: Invalid argument\n" for name in ends)
