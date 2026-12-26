@@ -7,6 +7,7 @@
 //! checks read only bytes of readable segments, and that a file which passes them
 //! keeps what `Image::describes` says. That an address belongs to the memory of
 //! the file comes from `Memory` alone.
+#![allow(clippy::manual_is_multiple_of)] // Verus does not know the method.
 #[cfg(verus_keep_ghost)]
 use super::machine::meaning;
 use super::machine::{COPY, DTPMOD, DTPREL, PC32, TLSDESC, TPREL};
@@ -636,7 +637,7 @@ fn width_of(kind: u32, size: Option<usize>) -> (r: Option<usize>)
 {
     match kind {
         TLSDESC => Some(16),
-        COPY => Some(match size { Some(n) => n, None => 0 }),
+        COPY => Some(size.unwrap_or(0)),
         ABS64 | GLOB_DAT | JUMP_SLOT | RELATIVE | DTPMOD | DTPREL | TPREL => Some(8),
         _ => match PC32 {
             Some(k) if k == kind => Some(4),
