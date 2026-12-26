@@ -5,6 +5,9 @@ use core::{
     ptr,
 };
 use vstd::prelude::*;
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
+use caller::{at, at_mut, filled};
 #[repr(C)]
 pub struct Mnt {
     fs: *mut c_char,
@@ -116,6 +119,46 @@ fn advance(i:usize,j:usize,t:usize,_n:usize)->(r:(usize,usize))
  requires j<=i<_n,1<=t<=_n-i
  ensures r.0 as int==i as int+t as int,r.1 as int==j as int+1,r.1<=r.0<=_n
 {(i+t,j+1)}
+/// Decodes the escapes from `from` to `to` in their place, and ends the field.
+fn unescape(line:&mut [u8],from:usize,to:usize)
+ requires from<=to<old(line).len()
+ ensures final(line).len()==old(line).len(),
+ forall|k:int| 0<=k<from || to<k<old(line).len() ==> #[trigger] final(line)@[k]==old(line)@[k],
+ exists|k:int| from<=k<=to && #[trigger] final(line)@[k]==0
+{
+ let mut i=from;let mut j=from;
+ while i<to
+ invariant from<=j<=i<=to<line.len(),line.len()==old(line).len(),
+ forall|k:int| 0<=k<from || to<k<line.len() ==> #[trigger] line@[k]==old(line)@[k]
+ decreases to-i
+ {
+  let n=if to-i<4{to-i}else{4};
+  let mut src=[*at(line,i),0,0,0];
+  if n>1{src[1]= *at(line,i+1);}
+  if n>2{src[2]= *at(line,i+2);}
+  if n>3{src[3]= *at(line,i+3);}
+  let (value,take)=escaped(src,n);
+  *at_mut(line,j)=value;
+  let next=advance(i,j,take,to);
+  i=next.0;j=next.1;
+ }
+ *at_mut(line,j)=0;
+ assert(line@[j as int]==0);
+}
+/// Ends the four fields, and decodes each.
+fn separate(line:&mut [u8],f:[usize;8])
+ requires f[0]<=f[1]<=f[2]<=f[3]<=f[4]<=f[5]<=f[6]<=f[7]<old(line).len()
+ ensures final(line).len()==old(line).len()
+{
+ *at_mut(line,f[1])=0;
+ *at_mut(line,f[3])=0;
+ *at_mut(line,f[5])=0;
+ *at_mut(line,f[7])=0;
+ unescape(line,f[0],f[1]);
+ unescape(line,f[2],f[3]);
+ unescape(line,f[4],f[5]);
+ unescape(line,f[6],f[7]);
+}
 fn option_delim(c:u8)->(r:bool)
  ensures r==(c==0 || c==44 || c==61)
 {c==0 || c==44 || c==61}
@@ -183,27 +226,6 @@ fn err(e: i32) {
         __errno_location().write(e);
     }
 }
-unsafe fn unescape(p: *mut c_char, len: usize) -> *mut c_char {
-    let p = p.cast::<u8>();
-    let mut i = 0usize;
-    let mut j = 0usize;
-    while i < len {
-        let n = (len - i).min(4);
-        let mut src = [0u8; 4];
-        unsafe {
-            ptr::copy_nonoverlapping(p.add(i), src.as_mut_ptr(), n);
-        }
-        let (value, take) = escaped(src, n);
-        unsafe {
-            p.add(j).write(value);
-        }
-        (i, j) = advance(i, j, take, len);
-    }
-    unsafe {
-        p.add(j).write(0);
-    }
-    p.cast()
-}
 fn parse(f: *mut c_void, m: *mut Mnt, mut line: *mut c_char, n: i32, internal: bool) -> *mut Mnt {
     unsafe {
         (&raw mut (*m).freq).write(0);
@@ -235,7 +257,9 @@ fn parse(f: *mut c_void, m: *mut Mnt, mut line: *mut c_char, n: i32, internal: b
         if bytes.len() > i32::MAX as usize {
             continue;
         }
-        let [a, b, c, d, e, f1, g, h] = fields(bytes);
+        let size = bytes.len() + 1;
+        let places = fields(bytes);
+        let [a, b, c, _, e, _, g, h] = places;
         let comment = bytes.get(a).copied() == Some(b'#');
         let empty = b == bytes.len();
         unsafe {
@@ -250,14 +274,11 @@ fn parse(f: *mut c_void, m: *mut Mnt, mut line: *mut c_char, n: i32, internal: b
             continue;
         }
         unsafe {
-            line.add(b).write(0);
-            line.add(d).write(0);
-            line.add(f1).write(0);
-            line.add(h).write(0);
-            (&raw mut (*m).fs).write(unescape(line.add(a), b - a));
-            (&raw mut (*m).dir).write(unescape(line.add(c), d - c));
-            (&raw mut (*m).kind).write(unescape(line.add(e), f1 - e));
-            (&raw mut (*m).opts).write(unescape(line.add(g), h - g));
+            separate(filled(line.cast(), size), places);
+            (&raw mut (*m).fs).write(line.add(a));
+            (&raw mut (*m).dir).write(line.add(c));
+            (&raw mut (*m).kind).write(line.add(e));
+            (&raw mut (*m).opts).write(line.add(g));
         }
         return m;
     }

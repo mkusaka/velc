@@ -363,6 +363,11 @@ ROWS = [
     ("regex", "bounds.rs", "accum", "n <= 255", "n <= 256"),
     # The memory of a buffer: sizes and bounds, the order of the updates, and
     # the right to a block that `realloc` or `free` took.
+    ("mntent", "standalone.rs", "unescape", "if n>3{", "if n>1{"),
+    ("mntent", "standalone.rs", "unescape", " while i<to\n", " while i<=to\n"),
+    ("mntent", "standalone.rs", "unescape", " *at_mut(line,j)=0;\n", ""),
+    ("mntent", "standalone.rs", "separate", "*at_mut(line,f[7])=0;", "*at_mut(line,f[7]+1)=0;"),
+    ("mntent", "standalone.rs", "separate", "unescape(line,f[2],f[3])", "unescape(line,f[3],f[2])"),
     ("env", "decisions.rs", "name", "b==b'=' || b==0{return", "b==b'='{return"),
     ("env", "decisions.rs", "matches", "if i==n{return c==b'=';}", "if i==n{return true;}"),
     ("env", "decisions.rs", "matches", "        b.skip();\n", ""),
