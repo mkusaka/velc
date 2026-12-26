@@ -499,18 +499,17 @@ fn gnu(o: &mut Object, p: *const u32) -> (r: Option<(Hash, Ghost<Row<u64>>)>)
     let first = get(p, 1, Ghost(all), row);
     let words = get(p, 2, Ghost(all), row) as usize;
     let table = 4 + 2 * words;
-    let count = if n == 0 { 1 } else { n };
-    if words == 0 || table + count > cells { return None; }
+    if n == 0 || words == 0 || table + n > cells { return None; }
     let bloom = cell(p, 4, Ghost(all), row) as *const u64;
     let _filter = o.cells(bloom, words)?;
     let mut last: u32 = 0;
     let mut b: usize = 0;
-    while b < count
+    while b < n
         invariant
-            o.follows(*old(o)), row@.holds(p, all), all == cells, table + count <= cells, b <= count, first == row@.at(1),
+            o.follows(*old(o)), row@.holds(p, all), all == cells, table + n <= cells, b <= n, n == row@.at(0), first == row@.at(1),
             last == 0 || first <= last,
             forall|j: int| table <= j < table + b ==> #[trigger] row@.at(j) == 0 || first <= row@.at(j) <= last,
-        decreases count - b,
+        decreases n - b,
     {
         let start = get(p, table + b, Ghost(all), row);
         if start != 0 && start < first { return None; }
@@ -519,8 +518,8 @@ fn gnu(o: &mut Object, p: *const u32) -> (r: Option<(Hash, Ghost<Row<u64>>)>)
     }
     let ghost most = last;
     if last == 0 {
-        proof { fewer(*row@, p, all, table + count); }
-        return Some((Hash { cells: table + count, count: 0, row: Ghost(*row@) }, Ghost(*_filter@)));
+        proof { fewer(*row@, p, all, table + n); }
+        return Some((Hash { cells: table + n, count: 0, row: Ghost(*row@) }, Ghost(*_filter@)));
     }
     let hashes = table + n;
     loop
@@ -536,7 +535,6 @@ fn gnu(o: &mut Object, p: *const u32) -> (r: Option<(Hash, Ghost<Row<u64>>)>)
         last += 1;
     }
     let used = hashes + (last - first) as usize + 1;
-    let used = if used < table + count { table + count } else { used };
     proof { fewer(*row@, p, all, used as int); }
     Some((Hash { cells: used, count: last as usize + 1, row: Ghost(*row@) }, Ghost(*_filter@)))
 }
