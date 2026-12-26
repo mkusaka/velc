@@ -12,9 +12,10 @@ The proofs, by the names used below:
 | name | what | where |
 |---|---|---|
 | sem | the shipped semaphore, and the model of its progress | `crates/velc-sem/src`, `verification/liveness/sem.rs` |
-| lock | the lock inside 13 units, the lock of a `FILE`, the gates of conditions and barriers | `crates/velc-lock/src`, `crates/velc-stdio/src/stream_lock.rs`, `verification/liveness/lock.rs` |
+| lock | the lock inside 13 units, the lock of a `FILE`, the gate of a barrier | `crates/velc-lock/src`, `crates/velc-stdio/src/stream_lock.rs`, `verification/liveness/lock.rs` |
 | crowd | reader-writer locks and `pthread_once` | `crates/velc-lock/src/crowd.rs`, `crowd_steps.rs`, `crates/velc-thread_sync_extra/src`, `crates/velc-sync/src`, `verification/liveness/crowd.rs` |
 | mutex | normal, recursive and error-checking mutexes | `crates/velc-wait/src/normal.rs`, `mutex_state.rs`, `mutex_steps.rs`, `verification/liveness/mutex.rs` |
+| cond | private conditions: their gate, the list of waiters, and the two kinds of words at which a thread waits for another one (a waiter for its signal, a signal for waiters that leave). Each of these words is a `Door` | `gate.rs`, `gate_state.rs`, `cond.rs`, `cond_state.rs`, `cond_steps.rs` and `queue.rs` in `crates/velc-wait/src`, `verification/liveness/door.rs`; for the gate the model of lock |
 | stream | the buffer of a `FILE` and the memory behind fmemopen, open_memstream and open_wmemstream | `crates/velc-stdio/src/buffer.rs`, `memstream.rs` |
 | alloc | malloc and its relatives, and the memory behind them | `crates/velc-alloc/src` |
 | orders | the search with loom for few threads | `verification/orders.py` |
@@ -30,6 +31,7 @@ of the code has to show that the code makes no others.
 |---|---|---|---|
 | sem | forced: the invariant holds a history that only a `step` can extend, and `histories_are_beginnings` shows that these histories are the beginnings of the runs of the model | performed by verified code when the contract of the call says that the kernel acts | forced: a function has to return the same `Me` |
 | lock, crowd, mutex | forced in the same way: `History` in `crates/velc-lock/src/history.rs`, and `the_code_is_modelled` in each model | performed by verified code (`parking` and `crowd_parking` in `futex.rs`, `park` and `unpark` in `normal.rs`) when the contract of the call says that the kernel acts | forced: a function has to return the share with the same `id` |
+| cond | forced for the gate and the doors. The word that decides between a signal and a waiter that gives up has an invariant, but no history | performed by verified code (`dozing` in `futex.rs`) when the contract of the call says that the kernel acts | a thread has to return the share, but `signal` and `private_cond_wait` make the memory on their stacks from a promise |
 
 What "forced" does not cover for the locks:
 
@@ -48,18 +50,28 @@ What "forced" does not cover for the locks:
 - `mutex_lock` and `mutex_unlock` in `standalone.rs` check the kind of a mutex and
   choose its code without a proof. The depth of a recursive mutex, robust and
   priority-inheriting mutexes have none either.
+- `signal` and `private_cond_wait` in `standalone.rs` prepare the stack and choose the
+  result without a proof, and `__pthread_cond_timedwait` masks cancellation without one.
+  `mutex_unlock` and `mutex_lock` inside a wait are calls whose contract says nothing.
+- That the waiters which a signal chose were the first is not stated as one theorem. The
+  code takes them from the front of a list whose order is proved, and `choose_waiters`
+  shows that it stops early only if the list is empty.
+- Conditions that processes share: only their decisions are proved. That no signal
+  is lost there is false in general, as with musl: the sequence number wraps after
+  2^32 signals, and FUTEX_WAKE may choose a thread that began to wait later. That
+  `pthread_cond_destroy` waits for the last waiter is tested, not proved.
 - That a loop ends. The progress of a waiting thread is a theorem about the model.
 
 ## Futex
 
 | | assumption | used by | test |
 |---|---|---|---|
-| F1 | FUTEX_WAIT compares the word and puts the thread in the queue in one step, in the same order of events as the atomic operations on the word. One call does so at most once | sem, lock, crowd, mutex (`kernel_wait`), orders (`kernel::wait`, which may see an older value unless a wakeup came before) | `threads/futex.c` (another value does not sleep), `threads/semaphore.c`, `threads/signals.c` |
-| F2 | FUTEX_WAKE for one thread wakes one if any sleeps; for `INT_MAX` it wakes all. Fewer than 2^31 threads sleep | sem, lock, crowd, mutex (`kernel_wake`), orders | `threads/futex.c` (one, all) |
-| F3 | A wait that ends with an error, from a deadline, a signal or cancellation, did not use up a wakeup | sem, mutex (`kernel_wait`; for mutex also EINTR and EAGAIN may follow a wakeup). lock and crowd state the one of mutex and do not use it | `threads/futex.c` (wakeups lost), `threads/semrace.c` |
+| F1 | FUTEX_WAIT compares the word and puts the thread in the queue in one step, in the same order of events as the atomic operations on the word. One call does so at most once | sem, lock, crowd, mutex, cond (`kernel_wait`), orders (`kernel::wait`, which may see an older value unless a wakeup came before) | `threads/futex.c` (another value does not sleep), `threads/semaphore.c`, `threads/signals.c` |
+| F2 | FUTEX_WAKE for one thread wakes one if any sleeps; for `INT_MAX` it wakes all. Fewer than 2^31 threads sleep | sem, lock, crowd, mutex, cond (`kernel_wake`), orders | `threads/futex.c` (one, all) |
+| F3 | A wait that ends with an error, from a deadline, a signal or cancellation, did not use up a wakeup | sem, mutex (`kernel_wait`; for mutex also EINTR and EAGAIN may follow a wakeup). lock and crowd state the one of mutex and do not use it; cond does for a waiter that gives up | `threads/futex.c` (wakeups lost), `threads/semrace.c` |
 | F4 | A wait may return 0 without a wakeup. Nothing depends on the opposite | allowed by all of them | loom's `Notify` does so in orders |
 | F5 | Private and shared operations do not see each other. If the kernel does not know private ones, they give ENOSYS and do nothing, and those without the flag work | sem (`reaches`, `has_private`) and lock, crowd and mutex (`Line.flag`, `understood`) state it. musl repeats a call without the flag, they do not: if the kernel does not know private ones nobody sleeps, which the invariant says, so no wakeup is lost; a lock and `pthread_once` then spin, and `pthread_mutex_lock` and the calls of a reader-writer lock return ENOSYS | `threads/futex.c` (private to shared); ENOSYS has no test, since no supported kernel gives it |
-| F6 | FUTEX_WAKE uses the address only as a name. It may come after the memory was freed, and may then wake a stranger, who sees F4 | sem, lock, mutex, crowd | `threads/signals.c` (waiters free their condition), orders `cond2`, `cond3`, `barrier2`, `barrier3` |
+| F6 | FUTEX_WAKE uses the address only as a name. It may come after the memory was freed, and may then wake a stranger, who sees F4 | sem, lock, mutex, crowd, cond (`wake`, and `unpark` of the gate) | `threads/signals.c` (waiters free their condition), orders `cond2`, `cond3`, `barrier2`, `barrier3` |
 | F7 | A wakeup by a thread that is still in `sem_post` or an unlock does not fail because its own process unmapped the shared page | sem, lock, mutex, crowd | none; the caller must not do so, as with musl |
 | F8 | The id of a thread is positive and less than 2^30, as the futexes with an owner need it. Linux gives no more than 2^22 | mutex (`thread`) | none |
 
@@ -69,9 +81,10 @@ These are used for progress only, never for the claims about counts and owners.
 
 | | assumption | used by | test |
 |---|---|---|---|
-| P1 | A thread that owes a wakeup gets to make it (weak fairness of `wake_one`, `wake_all`, `wake`) | the four models | every thread test hangs if not |
+| P1 | A thread that owes a wakeup gets to make it (weak fairness of `wake_one`, `wake_all`, `wake`) | all models | every thread test hangs if not |
 | P2 | Some woken thread gets to look at the word again (weak fairness of `look`, `claim`, `take`). This includes that the loop of a weak exchange ends: it may fail for no reason or because others are faster, but not for ever | sem, lock, mutex | the same |
 | P3 | An owner releases the lock at some time | lock, mutex | none; it is a condition on the caller |
+| P5 | A thread that has a part of a door gives it back at some time (weak fairness of `part`) | the model `door`. In the code these threads first have to get the gate, or have it | `threads/signals.c` |
 | P4 | Nothing is assumed about which thread runs or gets the token. No proof promises one to a particular thread, and a writer may wait for ever | all | none |
 
 That the shipped code reaches the moments of P1 and P2 without waiting for
@@ -82,8 +95,8 @@ functions end; `ENDLESS` in `verification/boundary.py` names them.
 
 | | assumption | used by | test |
 |---|---|---|---|
-| S1 | A signal handler that returns leaves the thread where it was. A handler may post; the proof treats it as one more thread | sem, lock, mutex, crowd | `tests/thread/sem.c` (a handler posts), `threads/semrace.c` |
-| S2 | A handler does not leave a wait with `longjmp`, and a thread in a wait does not end by asynchronous cancellation. Then its debts would be lost, as with musl | sem, lock, mutex, crowd | none; it is a condition on the caller |
+| S1 | A signal handler that returns leaves the thread where it was. A handler may post; the proof treats it as one more thread | sem, lock, mutex, crowd, cond | `tests/thread/sem.c` (a handler posts), `threads/semrace.c` |
+| S2 | A handler does not leave a wait with `longjmp`, and a thread in a wait does not end by asynchronous cancellation. Then its debts would be lost, as with musl | sem, lock, mutex, crowd, cond | none; it is a condition on the caller |
 | S3 | While cancellation is masked, a request during the wait gives ECANCELED, once, and only if the call had not returned yet | sem (`hold_cancellation`, `kernel_wait`), conditions; `crates/velc-cancel` proves the decisions, not the assembly | `threads/semrace.c`, `threads/cancel.c`; `tests/cancel-wait-entry` on x86-64 only |
 | S4 | `pthread_testcancel` ends the thread or does nothing | sem proves that the thread owes nothing at both places (`allow_cancellation`, `cancellation_point`) | `threads/cancel.c` |
 | S5 | The kernel gives any answer to a system call, except that the harness ends the wait after four calls | calls | none; it assumes less than the kernel does |
@@ -93,12 +106,12 @@ functions end; `ENDLESS` in `verification/boundary.py` names them.
 | | assumption | used by | test |
 |---|---|---|---|
 | M1 | Operations with `SeqCst` on one semaphore behave as if they happened one after the other (vstd's atomics). The shipped semaphore has no weaker one, and the futex calls take part in that order | sem | `threads/semaphore.c`; loom does not run the semaphore |
-| M2 | A read-modify-write that succeeds acts on the latest value of its word, whatever its order. Loads and failed exchanges say nothing | lock, crowd, mutex (`word.rs`) | orders |
-| M7 | An Acquire load that finds a value which only releases write comes after that write. So "done" in the control of `pthread_once` is evidence that somebody has done it | crowd (`recalled` in `word.rs`) | orders `once2`, `once3`, and a wrong version with a Relaxed load |
-| M3 | An owner sees what the last owner wrote (Acquire and Release) | not claimed by any Verus proof | orders, with wrong versions for each unit |
+| M2 | A read-modify-write that succeeds acts on the latest value of its word, whatever its order. Loads and failed exchanges say nothing | lock, crowd, mutex, cond (`word.rs`; also `store_at`, `subtract_at` and `add_one`) | orders |
+| M7 | An Acquire load that finds a value which only releases write comes after that write. So "done" in the control of `pthread_once` is evidence that somebody has done it | crowd, and cond for an open door (`recalled` in `word.rs`) | orders `once2`, `once3`, and a wrong version with a Relaxed load |
+| M3 | An owner sees what the last owner wrote (Acquire and Release) | cond: the list goes from owner to owner of the gate, and the memory of a waiter through its words. The proof asks for Acquire and Release at the gate; at the other words it takes the orders of the source as enough. No other Verus proof claims it | orders, with wrong versions for each unit. Loom sees the atomic words, but not the links in the memory of a waiter, so it does not notice a Relaxed store to `ready` |
 | M4 | The read of the count by the owner of a mutex is recent enough; argued by hand in `mutex_steps.rs` | mutex (`read_count`) | orders `mutex2`, `mutex3` |
 | M5 | Loom explores the C11 model with `SeqCst` taken as `AcqRel`, for two or three threads, mostly with a bound on preemptions | orders | does not apply |
-| M6 | The count of waiters of a mutex does not overflow: there are fewer than 2^32 threads. The semaphore needs nothing like it, its count is proved modulo 2^32 | mutex (`add_one`) | none |
+| M6 | The count of waiters of a mutex, and the one of waiters that leave a condition, do not overflow: there are fewer than 2^32 threads. The semaphore needs nothing like it, its count is proved modulo 2^32 | mutex, cond (`add_one`) | none |
 
 An atomic operation keeps the order of the source. No order was changed to make
 a proof possible.
@@ -107,12 +120,14 @@ a proof possible.
 
 | | assumption | used by | test |
 |---|---|---|---|
-| C1 | The object is live, was made by its init function or initializer, and only these functions change it. All calls on it share one ghost state | `live` in sem and mutex, `live_signed`, `live_unsigned`, `live_spin`, `live_barrier` in lock, `live` of `velc-sync` and `live_once` in crowd. They also say which flag all calls use | none; otherwise the behaviour is undefined |
+| C1 | The object is live, was made by its init function or initializer, and only these functions change it. All calls on it share one ghost state | `live` in sem and mutex, `live_signed`, `live_unsigned`, `live_spin`, `live_barrier` in lock, `live` of `velc-sync` and `live_once` in crowd, `live` of `gate.rs` in cond. They also say which flag all calls use | none; otherwise the behaviour is undefined |
 | C2 | Nobody uses or sleeps on memory that is given to `sem_init` | sem (`fresh`, `place`) | none |
 | C3 | Only an owner unlocks | `owned_by_caller`, `part_of_caller` in lock, crowd and mutex | none |
 | C4 | A deadline is readable and does not change during the call; the output of `sem_getvalue` is writable | sem (`malformed`, `kernel_wait`, `store`) | none |
 | C5 | In the child of a fork no thread sleeps on a lock or has it, so `reset` makes it a new one. The kernel gives the child memory with lines of its own | lock (`reset` of `Lock` and of the lock of a `FILE`) | `tests/aarch64/gaps/forks.c` |
 | C6 | The cleanup handler of `pthread_once` runs only in the thread that was chosen, once, and only if the function did not return | crowd (`whole_of_caller`, `call`) | `tests/thread/once.c`, orders `once2`, `once3` |
+| C7 | A condition may end when all its waiters were signaled, and not before. So a thread may use it from its call until then (`Right`): a signal until it returns, a waiter until it is signaled. The proof takes the right of a waiter away when the mutex is unlocked, and only a waiter that gave up before a signal came has another one | cond (`live`, `let_go`) | `threads/signals.c` (a condition whose page goes away after the broadcast), orders `quit2`, `quit3` |
+| C8 | The memory on the stack of `signal` and `private_cond_wait` has the values that the lines above gave it, and nobody else uses it before the call. The deadline and its clock (`Until`) stay there during the call | cond (three `assume_new` in `standalone.rs`, `kernel_wait`). That the calls give all of it back is proved | read from the source |
 
 ## The buffer of a stream
 

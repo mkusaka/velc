@@ -107,15 +107,15 @@ state for which the invariant does not hold.
 | `sem` | every change of the semaphore is a step of the model below, and the futex calls are part of that; tokens are neither made nor lost; a wait that returns 0 took one and a post that returns 0 added one; a sleeping thread beside a token always has a wakeup or a woken thread on its way; the count of waiters is exact modulo 2^32, whatever ends a wait; `sem_getvalue` stores a value that the semaphore had | that the calls end; `errno` |
 | `velc-lock`, the lock inside 13 units | every change of the lock is a step of the model below, and the futex calls are part of that; at most one owner; a sleeping thread always has an owner or a wakeup that acts for it; a thread that owes a wakeup makes it, with the operation that reaches the sleeping threads | what the lock protects; that the calls end |
 | `stdio`, the lock of a `FILE` | the same | the depth of a recursive lock |
-| `wait`, normal mutexes and the gate of a condition | the same, with the two words of a mutex; a thread that slept is counted and woken once; 0 from a lock call means that the thread owns the mutex or that only the depth changed, an error that it did not get it | robust and priority-inheriting mutexes; the depth of a recursive one; that a thread touches the queue only while it has the gate |
-| `wait`, the queue of a condition | with the ownership of every node: for any number of waiters, arrival, withdrawal from any place, and one or all wakeups keep both ends, both links and the order | the same |
+| `wait`, normal mutexes | the same, with the two words of a mutex; a thread that slept is counted and woken once; 0 from a lock call means that the thread owns the mutex or that only the depth changed, an error that it did not get it | robust and priority-inheriting mutexes; the depth of a recursive one |
+| `wait`, private conditions | with the ownership of every node and any number of waiters: the list keeps both ends, both links and the order; only the owner of the gate touches it; a waiter returns only with all of its memory, and a signal only when no leaving waiter needs its count; a thread that was signaled does not touch the condition again; a signal opens the door of each waiter that it took and wakes it; a waiter sleeps only while somebody still has to open its door or a wakeup is on its way | conditions that processes share, apart from their decisions; the C entries around `notify` and `wait_in_list`; the mutex inside a wait; masking of cancellation |
 | `thread_sync_extra`, the gate of a barrier | the same; a thread that enters the gate leaves it once, before it sleeps or returns, with the flag of the barrier | the rounds of a barrier |
 | `thread_sync_extra`, `pthread_once` | every change of the control is a step of the model; one thread at a time runs the function; a call that returns has evidence that somebody has done it, and `done_for_ever` shows that nobody begins it again; all are woken if any may sleep | that the function ends |
 | `thread_sync_extra`, spin locks | at most one owner | that a thread which spins gets the lock at some time |
 | `sync`, reader-writer locks | every change is a step of the model, and the futex calls are part of that; a writer is alone; 0 from a lock call means that the thread has its part, an error that it has not; who removes the mark wakes everybody, with the operation that reaches them | fairness: a writer may wait for ever, as with musl |
 
 `verification/liveness.py` proves that such a thread does get on (the
-models `sem`, `lock`, `crowd` and `mutex`), with the
+models `sem`, `lock`, `crowd`, `mutex` and `door`), with the
 [verus-tla](https://github.com/anvil-verifier/verus-tla) library at a pinned
 commit. A model there has no transition relation of its own: it uses the steps
 file of the unit. The invariant of the shipped code holds a history that only
@@ -134,7 +134,8 @@ whose meaning is argued by hand, the count of a mutex, is explained in
 `crates/velc-wait/src/mutex_steps.rs`.
 
 `verification/orders.py` tests that argument, and that an owner sees what the
-last one wrote, which the proofs do not say. It runs the shipped functions with
+last one wrote. The proof of private conditions takes the latter for granted (M3
+in the list), the others do not say it. It runs the shipped functions with
 [loom](https://github.com/tokio-rs/loom), which tries every order of the steps
 and every value that the C11 memory model lets a load return: completely for
 most tests with two threads, and with a bound on the preemptions otherwise. The
