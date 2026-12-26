@@ -66,16 +66,7 @@ TESTS = {
     "environ": [],
     "logging": [*NS, *DEV],
     "texts": [],
-    "formats": [],
-    "calendar": [],
-    "translations": [],
-    "charsets": [],
-    "streams": [],
-    "timers": [],
-    "characters": [],
-    "clocks": [],
-    "hexfloats": [],
-    "multibyte": [],
+    "locks": [*ROOT, "-pf", "--mount-proc"],
 }
 
 
