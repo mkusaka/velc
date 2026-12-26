@@ -377,7 +377,9 @@ pub unsafe extern "C" fn exit(status: c_int) -> ! {
     // As in musl, the first caller finishes the process. Its own nested call
     // is fatal and every other thread waits for the end.
     static OWNER: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
-    let own = syscall3(186, 0, 0, 0) as u32;
+    // Not by a system call: a filter may allow little more than `exit_group`.
+    // SAFETY: the record of the calling thread has its number from its start.
+    let own = unsafe { current_tp().add(checks::TID_OFFSET).cast::<u32>().read() };
     let order = core::sync::atomic::Ordering::SeqCst;
     if let Err(owner) = OWNER.compare_exchange(0, own, order, order) {
         if owner == own {

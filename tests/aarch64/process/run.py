@@ -22,7 +22,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 ENDINGS = ("return nested recursive leave quick underscore Exit abort concurrent waiting thread pthread_exit many print "
-           "signal closed stdin aux").split()
+           "signal filtered closed stdin aux").split()
 
 
 def cc(*argv):

@@ -7,6 +7,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/auxv.h>
+#include <sys/prctl.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 
 static void say(const char *s) { write(1, s, strlen(s)); write(1, "\n", 1); }
@@ -26,6 +28,17 @@ static void closer(void *p) { say("tsd"); }
 static void many(void) { static int n; if (++n == 100) say("hundredth"); }
 static void print(void) { printf("from handler"); }
 static void onsig(int s) { say("signal"); exit(6); }
+
+/* Allow no more than it takes to write and to end. The layout of linux/filter.h. */
+struct rule { unsigned short code; unsigned char yes, no; unsigned k; };
+#define ALLOW(n) {0x15, 0, 1, n}, {0x06, 0, 0, 0x7fff0000}
+static int confine(void)
+{
+	struct rule f[] = {{0x20, 0, 0, 0}, ALLOW(SYS_write), ALLOW(SYS_writev), ALLOW(SYS_exit), ALLOW(SYS_exit_group),
+		{0x06, 0, 0, 0x80000000}};
+	struct { unsigned short n; struct rule *f; } p = {sizeof f / sizeof *f, f};
+	return prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) || prctl(PR_SET_SECCOMP, 2, &p);
+}
 
 __attribute__((constructor(101))) static void c1(void) { say("ctor 101"); }
 __attribute__((constructor)) static void c2(void) { say("ctor"); atexit(one); }
@@ -58,6 +71,7 @@ int main(int argc, char **argv)
 	if (!strcmp(m, "many")) { int r = 0; for (int i = 0; i < 100; i++) r |= atexit(many); printf("%d", r); return 0; }
 	if (!strcmp(m, "print")) { atexit(print); return 0; }
 	if (!strcmp(m, "signal")) { signal(SIGUSR1, onsig); raise(SIGUSR1); }
+	if (!strcmp(m, "filtered")) { atexit(one); return confine() ? 98 : 7; }
 	if (!strcmp(m, "closed")) { fclose(stdout); return 1; }
 	if (!strcmp(m, "stdin")) { char c; scanf("%c", &c); fflush(stdout); return 0; }
 	if (!strcmp(m, "aux")) {
