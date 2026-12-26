@@ -159,7 +159,7 @@ fn convert(out:&mut WideOut<'_>,tm:Date<'_>,key:u8,pad:u8,plus:bool,width:usize,
     let mut part=Out{room:Room::over(&mut bytes),u:0};
     if !expansion(&mut part,tm,key,pad,loc) {return Some(false);}
     let end=part.u;
-    if end>=99 {return Some(false);}
+    if end>=100 {return Some(false);}
     *at_mut(&mut bytes,end)=0;
     append(out,ended(&bytes,Ghost(end as int)),year,plus,width)
 }
