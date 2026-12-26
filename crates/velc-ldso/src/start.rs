@@ -129,6 +129,9 @@ unsafe extern "C" fn __velc_ld_run(stack: *mut usize) -> Jump {
         } else {
             command(&mut *app, &mut start, &mut preload, &mut argv0)
         };
+        if !machine::enters(app, entry) {
+            refuse(&*app);
+        }
         if !load::place_program_tls(&mut *app) {
             _exit(127);
         }
@@ -224,9 +227,15 @@ unsafe fn program(app: &mut Dso, aux: &Tags<34>, argv: *mut *mut c_char) {
             app.base.wrapping_add(interpreter)
         };
         if !machine::program(app, path) {
-            dprintf(2, c"%s: Not a valid dynamic program\n".as_ptr(), app.name);
-            _exit(127);
+            refuse(app);
         }
+    }
+}
+
+unsafe fn refuse(app: &Dso) -> ! {
+    unsafe {
+        dprintf(2, c"%s: Not a valid dynamic program\n".as_ptr(), app.name);
+        _exit(127);
     }
 }
 

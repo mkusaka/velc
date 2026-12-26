@@ -82,8 +82,8 @@ pub unsafe fn admits(_bytes: &[u8], _from: usize, _count: usize, _step: usize, _
 
 pub(crate) use super::plan::tls_place;
 
-/// The other machines look at a program, at the source of a copy and at the functions
-/// that an object gives to be called.
+/// The other machines look at a program and its entry, at the source of a copy and at
+/// the functions that an object gives to be called.
 #[inline(always)]
 pub(crate) unsafe fn program(_d: &Dso, _interpreter: usize) -> bool {
     true
@@ -94,5 +94,9 @@ pub(crate) unsafe fn copyable(_d: *mut Dso, _at: usize, _n: usize) -> bool {
 }
 #[inline(always)]
 pub(crate) unsafe fn callable(_d: *mut Dso) -> bool {
+    true
+}
+#[inline(always)]
+pub(crate) unsafe fn enters(_d: *const Dso, _at: usize) -> bool {
     true
 }

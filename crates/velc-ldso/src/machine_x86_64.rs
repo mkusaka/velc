@@ -58,5 +58,5 @@ pub const LARGEST: usize = 0x8000_0000_0000;
 
 }
 
-pub(crate) use super::audit::{admits, callable, copyable, mappable, program, reach};
+pub(crate) use super::audit::{admits, callable, copyable, enters, mappable, program, reach};
 pub(crate) use super::plan::tls_below as tls_place;

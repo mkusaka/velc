@@ -45,8 +45,12 @@ on first use, through `__tls_get_addr` or a TLS descriptor.
     chains do not end, or whose names are no strings;
   * a relocation that names no symbol, or writes outside of the writable segments or
     over the tables and the dynamic section;
+  * a table of relocations or functions without its size, or a part of a relocation;
+  * a relocation of a local symbol without a definition, a copy that is not at its own
+    symbol, and an import of a function or address with an addend;
   * a copied symbol whose definition is shorter than the copy;
-  * constructors and destructors that are not in an executable segment.
+  * an entry point, constructors and destructors that are not in an executable segment;
+  * a program without PT_PHDR that is not at its own addresses.
 
   DT_SYMBOLIC is ignored, as in musl. AArch64 believes a mapped file as musl does.
 * `dl_iterate_phdr` gives no program headers if the file says that they are in

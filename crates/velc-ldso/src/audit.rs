@@ -9,7 +9,7 @@
 //! the file comes from `Memory` alone.
 #![allow(clippy::manual_is_multiple_of)] // Verus does not know the method.
 #[cfg(verus_keep_ghost)]
-use super::machine::meaning;
+use super::machine::{bare, meaning};
 use super::machine::{COPY, DTPMOD, DTPREL, PC32, TLSDESC, TPREL};
 use super::mapping::{Mapped, PT_LOAD, Survey, file_size};
 #[cfg(verus_keep_ghost)]
@@ -275,7 +275,7 @@ fn executes(mut headers: Headers, base: usize, at: usize) -> bool {
     while let Some(p) = headers.next()
         decreases headers.rest(),
     {
-        if p.kind == PT_LOAD && p.flags & 1 != 0 && at.wrapping_sub(base.wrapping_add(p.vaddr)) < p.memsz { return true; }
+        if p.kind == PT_LOAD && p.flags & 1 != 0 && at.wrapping_sub(base.wrapping_add(p.vaddr)) < extent_of(&p) { return true; }
     }
     false
 }
@@ -626,9 +626,30 @@ pub open spec fn all_admitted(memory: Memory, guards: Guards, base: usize, row: 
     }
 }
 
+/// What no linker writes, and what musl would jump into or lose: a local symbol
+/// without a definition, a copy that is not at its own symbol, and an import with
+/// an addend.
+pub open spec fn apt(base: usize, offset: usize, kind: u32, addend: usize, index: usize, sym: Sym) -> bool {
+    &&& index != 0 ==> sym.shndx != 0 || sym.info >> 4 != 0
+    &&& index != 0 && sym.shndx != 0 && meaning(kind) is Copy ==> base.wrapping_add(sym.value) == base.wrapping_add(offset)
+    &&& bare(kind) ==> addend == 0
+}
+
+pub open spec fn all_apt(base: usize, row: Row<usize>, table: (usize, usize, bool), syms: Row<Sym>) -> bool {
+    let step = if table.2 { 3int } else { 2 };
+    forall|j: int| 0 <= j < table.1 as int / 8 / step ==> {
+        let info = #[trigger] row.at(j * step + 1);
+        ||| info as u32 == 0
+        ||| meaning(info as u32) is Unknown && table.2
+        ||| apt(base, row.at(j * step), info as u32, if table.2 { row.at(j * step + 2) } else { 0 }, info >> 32, syms.at((info >> 32) as int))
+    }
+}
+
 /// Each relocation of a table names one of the symbols and writes where it may.
 pub open spec fn relocates(memory: Memory, guards: Guards, base: usize, table: (usize, usize, bool), syms: Row<Sym>, count: int) -> bool {
-    exists|row: Row<usize>| names_up_to(row, table, count - 1) && #[trigger] all_admitted(memory, guards, base, row, table, syms)
+    &&& table.1 % (if table.2 { 24usize } else { 16 }) == 0
+    &&& exists|row: Row<usize>| names_up_to(row, table, count - 1) && all_apt(base, row, table, syms)
+        && #[trigger] all_admitted(memory, guards, base, row, table, syms)
 }
 
 /// How many bytes a relocation of this type writes; none of an unknown one.
@@ -656,6 +677,7 @@ fn targets(o: &mut Object, table: (usize, usize, bool), syms: *const Sym, count:
         r ==> relocates(final(o).memory(), *guards, final(o).base(), table, *symbols, count as int),
 {
     let (at, bytes, addends) = table;
+    if bytes % (if addends { 24 } else { 16 }) != 0 { return false; }
     let p = exposed::<usize>(at);
     let Some(row) = o.cells(p, bytes / 8) else { return false; };
     let step = if addends { 3 } else { 2 };
@@ -674,25 +696,26 @@ fn targets(o: &mut Object, table: (usize, usize, bool), syms: *const Sym, count:
                 let info = #[trigger] row@.at(j * step + 1);
                 admitted(memory, *guards, base, row@.at(j * step), info as u32, addends, size_named(*symbols, info >> 32))
             },
+            forall|j: int| 0 <= j < k ==> {
+                let info = #[trigger] row@.at(j * step + 1);
+                ||| info as u32 == 0
+                ||| meaning(info as u32) is Unknown && addends
+                ||| apt(base, row@.at(j * step), info as u32, if addends { row@.at(j * step + 2) } else { 0 }, info >> 32,
+                    symbols.at((info >> 32) as int))
+            },
         decreases n - k,
     {
         assert(k * step + step <= n * step) by (nonlinear_arith) requires k < n, 0 < step;
         let offset = get(p, k * step, Ghost(cells), row);
         let info = get(p, k * step + 1, Ghost(cells), row);
+        let more = if addends { get(p, k * step + 2, Ghost(cells), row) } else { 0 };
         k += 1;
         let (kind, index) = (info as u32, info >> 32);
         assert(index == info as u64 >> 32) by (bit_vector) requires index == info >> 32;
         if index >= count { return false; }
-        let size = if index == 0 { None } else if kind == COPY {
-            Some(get(syms, index, Ghost(count as int), Tracked(symbols)).size)
-        } else {
-            Some(0)
-        };
-        proof {
-            // Only the size of a copy matters.
-            assert(width(kind, size) == width(kind, size_named(*symbols, index)));
-        }
         if kind == 0 { continue; }
+        let sym = get(syms, index, Ghost(count as int), Tracked(symbols));
+        let size = if index == 0 { None } else { Some(sym.size) };
         let room = match width_of(kind, size) {
             Some(room) => room,
             None if addends => { continue; },
@@ -700,8 +723,12 @@ fn targets(o: &mut Object, table: (usize, usize, bool), syms: *const Sym, count:
         };
         let to = base.wrapping_add(offset);
         if !o.takes(to, room) || !guards.spares(to, room) { return false; }
+        if index != 0 && sym.shndx == 0 && sym.bind() == 0 { return false; }
+        if index != 0 && sym.shndx != 0 && kind == COPY && base.wrapping_add(sym.value) != to { return false; }
+        if (kind == GLOB_DAT || kind == JUMP_SLOT) && more != 0 { return false; }
     }
     proof {
+        assert(all_apt(o.base(), *row@, table, *symbols));
         assert(names_up_to(*row@, table, count - 1));
         assert(all_admitted(o.memory(), *guards, o.base(), *row@, table, *symbols));
     }
@@ -1034,6 +1061,14 @@ fn part(base: usize, values: &Values, at: usize, size: usize, none: usize) -> (u
     (if bytes == 0 { none } else { base.wrapping_add(values.get(at)) }, bytes)
 }
 
+/// Whether each table comes with its size. musl takes a missing one for zero, and
+/// a program without its relocations dies.
+fn sized(v: &Values) -> bool {
+    (!v.has(tag::JMPREL) || v.has(tag::PLTRELSZ)) && (!v.has(tag::REL) || v.has(tag::RELSZ))
+        && (!v.has(tag::RELA) || v.has(tag::RELASZ)) && (!v.has(tag::RELR) || v.has(tag::RELRSZ))
+        && (!v.has(tag::INIT_ARRAY) || v.has(tag::INIT_ARRAYSZ)) && (!v.has(tag::FINI_ARRAY) || v.has(tag::FINI_ARRAYSZ))
+}
+
 /// Whether an object in memory can be used.
 ///
 /// # Safety
@@ -1048,6 +1083,7 @@ unsafe fn usable(base: usize, dynv: usize, table: Table, kernel: bool, x: &Rest)
     let start = exposed::<usize>(dynv);
     // It ends with a tag of zero, as `section` has shown.
     let v = Values::read(unsafe { Pairs::new(start) });
+    if !sized(&v) { return false; }
     if !kernel && v.has(tag::TEXTREL) { o = unsafe { Object::new(base, table, true) }; }
     let ghash = search(unsafe { Pairs::new(start) }, tag::GNU_HASH);
     let versym = search(unsafe { Pairs::new(start) }, tag::VERSYM);
@@ -1121,11 +1157,25 @@ pub unsafe fn admits(bytes: &[u8], from: usize, count: usize, step: usize, m: &M
 ///
 /// # Safety
 /// As for `Object::new`.
-unsafe fn usable_program(table: Table, base: usize, dynv: usize, x: &Rest) -> bool {
-    table.agrees() && unsafe { usable(base, dynv, table, true, x) }
+unsafe fn usable_program(table: Table, base: usize, dynv: usize, page: usize, x: &Rest) -> bool {
+    // The kernel does not mind segments that cover each other.
+    fits(&table, isize::MAX as usize, page) && table.placed(base, x.headers) && table.agrees() && unsafe { usable(base, dynv, table, true, x) }
 }
 
 impl<'a> Table<'a> {
+    /// Whether the headers at `at` belong to a segment of an object at `base`. The
+    /// base is wrong if a program that can lie anywhere has no entry for them.
+    fn placed(&self, base: usize, at: usize) -> bool {
+        let Some(mut headers) = self.headers() else { return false; };
+        while let Some(p) = headers.next()
+            decreases headers.rest(),
+        {
+            let from = at.wrapping_sub(base.wrapping_add(p.vaddr));
+            if p.kind == PT_LOAD && from < p.filesz && self.bytes.len() <= p.filesz - from { return true; }
+        }
+        false
+    }
+
     /// Whether the entry for the headers themselves has the place that their
     /// segment gives them. The base of a program comes from this entry.
     fn agrees(&self) -> bool {
@@ -1256,7 +1306,13 @@ pub(crate) unsafe fn program(d: &Dso, interpreter: usize) -> bool {
         len: d.map_len,
     };
     // SAFETY: the kernel mapped it as its headers say.
-    unsafe { usable_program(table(d), d.base, d.dynv.addr(), &x) }
+    unsafe { usable_program(table(d), d.base, d.dynv.addr(), STATE.page, &x) }
+}
+
+/// Whether the program can start at this address.
+pub(crate) unsafe fn enters(d: *const Dso, at: usize) -> bool {
+    // SAFETY: the object is recorded.
+    unsafe { executes(Dso::headers(d), (*d).base, at) }
 }
 
 /// Whether the definition of a copied symbol has all of its bytes.

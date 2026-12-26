@@ -634,7 +634,7 @@ spec"""),
     ("rt", "auxv.rs", "startup", "read_pair(base,i,", "read_pair(base.with_addr(0),i,"),
     ("rt", "auxv.rs", "lookup", "if base as usize==0 || key==0 { return (0,2); }", "if key==0 { return (0,2); }"),
     ("rt", "startup_checks.rs", "phdr_kind", "3 => PhdrKind::Reject,", "3 => PhdrKind::Ignore,"),
-    ("rt", "startup_checks.rs", "module_address", "offset >= size", "offset > size"),
+    ("rt", "startup_checks.rs", "module_address", "offset>=size", "offset>size"),
     ("rt", "startup_checks.rs", "legacy_argv_offset", "let n=argc as usize+1;", "let n=argc as usize;"),
     ("rt", "exit_plan.rs", "quick_push", "if n<32 {Some(n)}", "if n<=32 {Some(n)}"),
     ("thread_meta", "standalone.rs", "schedule_request", "None=>(142,", "None=>(144,"),
@@ -1158,13 +1158,17 @@ X86_64_ROWS = [
     ("execpath", "variadic.rs", "lane/1", "(false,n-4)", "(false,n-3)"),
     ("posix", "posix.rs", "normalize_stat/2", "reserved:[0;3],..s", "reserved:[0;3],ino:0,..s"),
     ("stdio", "float80_decimal.rs", "has_seed_tail/1", "{ sig&0x7_ffff_ffff!=0 }", "{ sig&0x3_ffff_ffff!=0 }"),
-    ("ldso", "machine_x86_64.rs", None, "pub const DTPMOD: u32 = 16;", "pub const DTPMOD: u32 = 17;"),
-    ("ldso", "machine_x86_64.rs", None, "pub const TLSDESC: u32 = 36;", "pub const TLSDESC: u32 = 18;"),
-    ("ldso", "machine_x86_64.rs", None, "PC32: Option<u32> = Some(2);", "PC32: Option<u32> = Some(4);"),
-    ("ldso", "machine_x86_64.rs", None, "FIRST_SLOT: usize = 2368 + 8;", "FIRST_SLOT: usize = 2368;"),
+    ("ldso", "machine_x86_64.rs", "const", "pub const DTPMOD: u32 = 16;", "pub const DTPMOD: u32 = 17;"),
+    ("ldso", "machine_x86_64.rs", "const", "pub const TLSDESC: u32 = 36;", "pub const TLSDESC: u32 = 18;"),
+    ("ldso", "machine_x86_64.rs", "const", "PC32: Option<u32> = Some(2);", "PC32: Option<u32> = Some(4);"),
+    ("ldso", "machine_x86_64.rs", "const", "FIRST_SLOT: usize = 2368 + 8;", "FIRST_SLOT: usize = 2368;"),
     ("ldso", "stores.rs", "fill", ".wrapping_sub(here) as u32", " as u32"),
     ("ldso", "stores.rs", "store_half", "put(p, 1, (v >> 8) as u8", "put(p, 1, (v >> 16) as u8"),
     # What a damaged file could make of the dynamic linker.
+    ("ldso", "audit.rs", "targets", "(if addends { 24 } else { 16 }) != 0", "(if addends { 8 } else { 16 }) != 0"),
+    ("ldso", "audit.rs", "targets", "sym.shndx == 0 && sym.bind() == 0", "sym.shndx == 0 && sym.bind() == 1"),
+    ("ldso", "audit.rs", "targets", "base.wrapping_add(sym.value) != to", "base.wrapping_add(sym.value) != offset"),
+    ("ldso", "audit.rs", "targets", "|| kind == JUMP_SLOT) && more", "|| kind == ABS64) && more"),
     ("ldso", "audit.rs", None, "if at >= self.lo && at <= self.hi && n <= self.hi - at {", "if at >= self.lo && at <= self.hi {"),
     ("ldso", "audit.rs", "search", "p.kind != PT_LOAD || p.flags & 4 == 0", "p.kind != PT_LOAD"),
     ("ldso", "audit.rs", "search", "p.kind != PT_LOAD || p.flags", "p.flags"),
@@ -1186,12 +1190,12 @@ X86_64_ROWS = [
     ("ldso", "audit.rs", "gnu", "& 1 != 0 { break; }", "& 2 != 0 { break; }"),
     ("ldso", "audit.rs", "gnu", "count: last as usize + 1", "count: last as usize"),
     ("ldso", "audit.rs", "width_of", "TLSDESC => Some(16)", "TLSDESC => Some(8)"),
-    ("ldso", "audit.rs", "width_of", "Some(n) => n, None => 0", "Some(n) => 8, None => 0"),
+    ("ldso", "audit.rs", "width_of", "size.unwrap_or(0)", "size.unwrap_or(8)"),
     ("ldso", "audit.rs", "width_of", "JUMP_SLOT | RELATIVE | DTPMOD", "JUMP_SLOT | DTPMOD"),
     ("ldso", "audit.rs", "targets", "if index >= count { return false; }", ""),
     ("ldso", "audit.rs", "targets", "!o.takes(to, room) || ", ""),
     ("ldso", "audit.rs", "targets", " || !guards.spares(to, room)", ""),
-    ("ldso", "audit.rs", "targets", "None if addends =>", "None =>"),
+    ("ldso", "audit.rs", "targets", "None if addends => { continue; }", "None if !addends => { continue; }"),
     ("ldso", "audit.rs", "targets", "        if kind == 0 { continue; }\n", "        if kind != 0 { continue; }\n"),
     ("ldso", "audit.rs", "packed", "place % 8 != 0 || ", ""),
     ("ldso", "audit.rs", "packed", "to % 8 != 0 || !o.takes(to, 8) || ", "to % 8 != 0 || "),
@@ -1251,8 +1255,8 @@ AARCH64_ROWS = [
     ("execpath", "variadic.rs", "lane/2", "(false,n-6)", "(false,n-5)"),
     ("posix", "posix.rs", "normalize_stat/1", "reserved:[0;2],..s", "reserved:[0;2],ino:0,..s"),
     ("stdio", "float80_decimal.rs", "has_seed_tail/2", "{ sig&0x7_ffff_", "{ sig&0x3_ffff_"),
-    ("ldso", "machine_aarch64.rs", None, "pub const DTPMOD: u32 = 1028;", "pub const DTPMOD: u32 = 1029;"),
-    ("ldso", "machine_aarch64.rs", None, "pub const TLSDESC: u32 = 1031;", "pub const TLSDESC: u32 = 1030;"),
+    ("ldso", "machine_aarch64.rs", "const", "pub const DTPMOD: u32 = 1028;", "pub const DTPMOD: u32 = 1029;"),
+    ("ldso", "machine_aarch64.rs", "const", "pub const TLSDESC: u32 = 1031;", "pub const TLSDESC: u32 = 1030;"),
 ]
 if platform.machine() in ("aarch64", "arm64"):
     ROWS += AARCH64_ROWS
@@ -1268,8 +1272,9 @@ def body(text, name):
     """Offsets of a function, from its header to the next one at the same depth.
 
     NAME/1 and NAME/2 choose between two functions with that name, one per target.
+    "const" is a constant of the file; what is rejected are the functions that use it.
     """
-    if name is None:
+    if name in (None, "const"):
         return 0, len(text)
     name, _, place = name.partition("/")
     heads = list(re.finditer(rf"^[^\n/]*\bfn {re.escape(name)}\b", text, re.M))
@@ -1327,7 +1332,7 @@ def check(row, command):
         if run.returncode == 0 or result.get("success") or not result.get("errors"):
             return label, "accepted or not compiled: " + run.stderr[:300]
         places = [(pathlib.Path(p).name, int(n)) for _, p, n in REJECTED.findall(run.stderr)]
-        if not any(p == path.name and (name is None or first <= n <= last) for p, n in places):
+        if not (places and name == "const") and not any(p == path.name and (name is None or first <= n <= last) for p, n in places):
             return label, f"rejected elsewhere: {places or run.stderr[:300]}"
     return label, None
 
