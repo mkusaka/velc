@@ -19,9 +19,9 @@ for k in velc owned;do cmp ref.out "$k.out"; cmp ref.err "$k.err";done
 test "$(wc -l <ref.out)" = 3
 bash "$sdk" -O2 -Wall -Wextra -Werror -Wl,--wrap=malloc,--wrap=free "$here/fault.c" -o fault
 "$m/bin/musl-gcc" -static -no-pie -O2 -Wall -Wextra -Werror -Wl,--wrap=malloc,--wrap=free "$here/fault.c" -o fault-ref
-timeout 20 env -i LC_ALL=C ./fault-ref
+timeout 20 env -i LC_ALL=C ./fault-ref reference
 timeout 20 env -i LC_ALL=C ./fault
-echo 'PASS native fopencookie: exact synthetic callbacks static and owned, allocation rollback, retry, bounds'
+echo 'PASS native fopencookie: exact synthetic callbacks static and owned, allocation failure, failed flush, bounds'
 bash "$sdk" --velc-dynamic -O2 -Wall -Wextra -Werror -c "$here/mode-guard.c" -o mode.o
 "$m/bin/musl-gcc" -static -no-pie mode.o -o mode-ref
 bash "$sdk" mode.o -o mode-own

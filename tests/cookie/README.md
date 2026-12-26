@@ -9,16 +9,14 @@ position is a signed 64-bit C off_t; append mode leaves callback positioning
 to the owner, as the pinned musl implementation does.
 
 The parity gate uses in-memory callbacks only and the same SDK C object
-against pinned musl and native static/owned interpreter. Negative controls
-cover both allocation failures, an illegal callback byte count, failed
-buffered flush followed by retry, exact short reads, EOF, error, and
-descriptor absence. Callback requests are bounded; read advances by the
-reported count. Empty write callback housekeeping is omitted. Unsent
-buffered output is kept on an incomplete/failed flush, intentionally
-differing from pinned musl paths which can drop it. No identical callback
-schedule is promised on errors, nonstandard update transitions or calls
-racing with close. Reentering the same FILE from its callback is not
-supported. No pinned libc-test driver directly exercises fopencookie.
+against pinned musl and native static/owned interpreter. fault.c covers the
+failure of the one allocation, a failed flush, which drops the output as in
+musl, short writes, error and descriptor absence, and runs with musl too. Only
+velc runs the callback that says it read more than it was asked for: musl
+overruns its buffer then, velc gives an error and nothing read. The random
+sequences of tests/aarch64/stdio compare the schedule of the callbacks.
+Reentering the same FILE from its callback is not supported. No pinned
+libc-test driver directly exercises fopencookie.
 
 The cookie mode scanner shares the verified first-NUL traversal with the
 internal mode-flags helper, but projects only read/write access. It accepts
