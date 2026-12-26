@@ -234,10 +234,42 @@ fn attempt(held: &AtomicU32, want: u32, Tracked(inv): Tracked<&Shared>, Tracked(
     (got, Tracked(share))
 }
 
+/// The thread is counted among those that wait.
+#[inline(always)]
+fn count_in(m: &Mutex, Ghost(shared): Ghost<bool>, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>,
+    Ghost(awake): Ghost<nat>) -> (r: Tracked<Share>)
+    requires of(&m.held, &m.waiters, inv, shared), awake <= 1, has(share, inv, idle(0, awake)),
+    ensures r@.id() == share.id(), has(r@, inv, idle(1, awake)),
+{
+    let tracked mut mine = share;
+    open_atomic_invariant!(inv => c => {
+        let ghost before = c;
+        add_one(&m.waiters, Tracked(&mut c.waiters));
+        proof { mine = on_count(&mut c, mine, inv.constant(), before, awake); }
+    });
+    Tracked(mine)
+}
+
+/// The thread no longer sleeps, and is not counted.
+#[inline(always)]
+fn uncount(m: &Mutex, Ghost(shared): Ghost<bool>, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>,
+    Ghost(awake): Ghost<nat>) -> (r: Tracked<Share>)
+    requires of(&m.held, &m.waiters, inv, shared), awake <= 1, has(share, inv, idle(1, awake)),
+    ensures r@.id() == share.id(), has(r@, inv, idle(0, awake)),
+{
+    let tracked mut mine = share;
+    open_atomic_invariant!(inv => c => {
+        proof { mine = on_counted(&mut c, mine, inv.constant(), awake); }
+        let ghost before = c;
+        subtract_one(&m.waiters, Tracked(&mut c.waiters));
+        proof { mine = on_uncount(&mut c, mine, inv.constant(), before, awake); }
+    });
+    Tracked(mine)
+}
+
 /// Counts the thread, leaves the mark in a mutex that still has the value `seen`,
 /// and sleeps while the mark is there. `r.2` says whether the thread was woken.
 #[inline(always)]
-#[verifier::spinoff_prover]
 fn sleep(m: &Mutex, seen: u32, until: *const Timespec, shared: bool,
     Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>, Ghost(awake): Ghost<nat>)
     -> (r: (i32, Tracked<Share>, Ghost<nat>))
@@ -246,13 +278,9 @@ fn sleep(m: &Mutex, seen: u32, until: *const Timespec, shared: bool,
         r.1@.id() == share.id(), r.2@ <= 1, has(r.1@, inv, idle(0, r.2@)),
         r.0 != 0 && r.0 != 4 && r.0 != 11 ==> r.2@ == 0,
 {
-    let tracked mut mine = share;
     let ghost mut awake = awake;
-    open_atomic_invariant!(inv => c => {
-        let ghost before = c;
-        add_one(&m.waiters, Tracked(&mut c.waiters));
-        proof { mine = on_count(&mut c, mine, inv.constant(), before, awake); }
-    });
+    let Tracked(mine) = count_in(m, Ghost(shared), Tracked(inv), Tracked(share), Ghost(awake));
+    let tracked mut mine = mine;
     let expected = mark(seen);
     let set;
     open_atomic_invariant!(inv => c => {
@@ -274,12 +302,7 @@ fn sleep(m: &Mutex, seen: u32, until: *const Timespec, shared: bool,
             awake = if has(mine, inv, idle(1, 0)) { 0 } else { 1 };
         }
     }
-    open_atomic_invariant!(inv => c => {
-        proof { mine = on_counted(&mut c, mine, inv.constant(), awake); }
-        let ghost before = c;
-        subtract_one(&m.waiters, Tracked(&mut c.waiters));
-        proof { mine = on_uncount(&mut c, mine, inv.constant(), before, awake); }
-    });
+    let Tracked(mine) = uncount(m, Ghost(shared), Tracked(inv), Tracked(mine), Ghost(awake));
     (code, Tracked(mine), Ghost(awake))
 }
 
