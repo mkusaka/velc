@@ -270,6 +270,8 @@ fn end_once(a: &AtomicU32, completed: bool, Tracked(inv): Tracked<&SharedCrowd>,
     if once_notify(old) {
         (wake_crowd(a, 129, Tracked(inv), Tracked(share)), Tracked(past))
     } else {
+        // Nobody sleeps, so nothing is owed.
+        assert(old != 3);
         (Tracked(share), Tracked(past))
     }
 }
