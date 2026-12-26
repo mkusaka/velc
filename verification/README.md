@@ -110,17 +110,17 @@ state for which the invariant does not hold.
 | `wait`, normal mutexes and the gate of a condition | the same, with the two words of a mutex | robust and priority-inheriting mutexes; that a thread touches the queue only while it has the gate |
 | `wait`, the queue of a condition | with the ownership of every node: for any number of waiters, arrival, withdrawal from any place, and one or all wakeups keep both ends, both links and the order | the same |
 | `thread_sync_extra`, the gate of a barrier | the same; a thread that enters the gate leaves it once, before it sleeps or returns, with the flag of the barrier | the rounds of a barrier |
-| `thread_sync_extra`, `pthread_once` | one thread at a time runs the function | that the function never runs again after it returned |
+| `thread_sync_extra`, `pthread_once` | every change of the control is a step of the model; one thread at a time runs the function; a call that returns has evidence that somebody has done it, and `done_for_ever` shows that nobody begins it again; all are woken if any may sleep | that the function ends |
 | `thread_sync_extra`, spin locks | at most one owner | that a thread which spins gets the lock at some time |
-| `sync`, reader-writer locks | a writer is alone; who removes the mark wakes everybody | fairness: a writer may wait for ever, as with musl |
+| `sync`, reader-writer locks | every change is a step of the model, and the futex calls are part of that; a writer is alone; 0 from a lock call means that the thread has its part, an error that it has not; who removes the mark wakes everybody, with the operation that reaches them | fairness: a writer may wait for ever, as with musl |
 
 `verification/liveness.py` proves that such a thread does get on (the
 models `sem`, `lock`, `crowd` and `mutex`), with the
 [verus-tla](https://github.com/anvil-verifier/verus-tla) library at a pinned
 commit. A model there has no transition relation of its own: it uses the steps
-file of the unit. For `sem` and the lock the invariant of the shipped code holds
-a history that only such a step can extend. The invariants of `crowd` and
-`mutex` ask for a sound state only, so there it is read from the source, not
+file of the unit. For `sem`, the lock and `crowd` the invariant of the shipped code holds
+a history that only such a step can extend. The invariant of
+`mutex` asks for a sound state only, so there it is read from the source, not
 proved, that nothing but steps happens, and the steps of the kernel are part of
 the model only. The
 library is a tool of the proof and is not part of any shipped object.

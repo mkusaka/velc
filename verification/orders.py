@@ -30,6 +30,7 @@ TESTS = {"lock2": None, "lock3": 3, "stream2": None, "stream3": 3, "mutex2": Non
 SYNC, EXTRA = "velc-sync/src/standalone.rs", "velc-thread_sync_extra/src/standalone.rs"
 WAIT = "velc-wait/src/standalone.rs"
 LOCK, STREAM, NORMAL = "velc-lock/src/lib.rs", "velc-stdio/src/stream_lock.rs", "velc-wait/src/normal.rs"
+WORD = "velc-lock/src/word.rs"
 ROWS = [
     (LOCK, "FREE, HELD, Ordering::Acquire", "FREE, HELD, Ordering::Relaxed", ["lock2"]),
     (LOCK, "a, AWAITED, Ordering::Acquire", "a, AWAITED, Ordering::Relaxed", ["lock2"]),
@@ -44,6 +45,15 @@ ROWS = [
     (EXTRA, "exchange_weak(a, 0, TAKEN, Acquire", "exchange_weak(a, 0, TAKEN, Relaxed", ["spin2"]),
     (EXTRA, "unsigned::store(a, 0, Release", "unsigned::store(a, 0, Relaxed", ["spin2"]),
     (EXTRA, "a, new, Release", "a, new, Relaxed", ["once2"]),
+    (WORD, """p.past().contains(r as int),
+                opens_invariants none
+                no_unwind
+            {
+                a.load(Ordering::Acquire)""", """p.past().contains(r as int),
+                opens_invariants none
+                no_unwind
+            {
+                a.load(Ordering::Relaxed)""", ["once2"]),
     (EXTRA, "b.phase.store(next_phase(phase), Release)", "b.phase.store(next_phase(phase), Relaxed)", ["barrier2"]),
     # The last thread ends the barrier although others still use it.
     (EXTRA, "if left == 0 {", "if left == 0 || op != 0 {", ["barrier2"]),
@@ -78,7 +88,7 @@ def functions(text, names):
 def calls(text):
     """The futex calls of a component, which macros make."""
     start = text.index("kernel_calls! {")
-    return text[start:text.index("}\n", text.index("parking! {", start)) + 2]
+    return text[start:text.index("}\n", text.rindex("parking! {")) + 2]
 
 
 def structure(text, name):
@@ -201,20 +211,17 @@ mod proof;
 mod state;
 use proof::{word::unsigned, *};
 pub struct Deadline { sec: i64, nsec: i64 }
-""" + replace(functions(unit, "live park unpark address expired count_waiter pause enter leave"),
+""" + replace(calls(unit) + "#[allow(dead_code)]\n" + structure(unit, "RwLock")
+              + functions(unit, "live address expired count_waiter pause enter leave take __pthread_rwlock_unlock"),
               pause, ("spins < 32", "spins < 1")) + """
 fn futex(a: *const AtomicU32, operation: usize, value: u32, _: *const Deadline) -> isize {
     if operation == 129 { crate::kernel::wake(a.addr(), value as usize); return 0; }
     // SAFETY: a waiter names a live word.
     -crate::kernel::wait(unsafe { &*a }, value) as isize
 }
-pub fn new() -> (AtomicU32, AtomicU32) { (AtomicU32::new(0), AtomicU32::new(0)) }
-pub fn lock((word, waiters): &(AtomicU32, AtomicU32), writer: bool) {
-    assert_eq!(enter(word, waiters, 0, writer, true, ptr::null(), live(word)).0, 0);
-}
-pub fn unlock((word, _): &(AtomicU32, AtomicU32)) {
-    assert!(leave(word, 0, live(word), part_of_caller(live(word))).0);
-}
+pub fn new() -> RwLock { RwLock { word: AtomicU32::new(0), waiters: AtomicU32::new(0), shared: 0, reserved: [0; 11] } }
+pub fn lock(a: &RwLock, writer: bool) { assert_eq!(take((&raw const *a).cast_mut(), writer, true, ptr::null()), 0); }
+pub fn unlock(a: &RwLock) { assert_eq!(__pthread_rwlock_unlock((&raw const *a).cast_mut()), 0); }
 """)
     unit = read(EXTRA)
     (tree / "extra.rs").write_text("""use loom::sync::atomic::{AtomicU32, Ordering::*};
@@ -225,8 +232,8 @@ use proof::{word::unsigned, *};
 const TAKEN: u32 = 16;
 """ + calls(unit) + replace(functions(unit, "spin_wait spin_give_back spin_try live_spin pthread_spin_lock pthread_spin_trylock"
                                          " pthread_spin_unlock relax"), pause)
-        + functions(unit, "once_state once_restore once_notify live_once park_once unpark_once begin_once end_once try_once"
-                " finish_once wait wake gate_handoff gate_waiting barrier_wake barrier_route registered next_phase"
+        + functions(unit, "once_state once_restore once_notify live_once look begin_once end_once"
+                " gate_handoff gate_waiting barrier_wake barrier_route registered next_phase"
                 " last_leaver enter give_back gate_lock gate_unlock live_barrier doze register depart meet")
           .replace("b.leaving.as_ptr()", "&raw const b.leaving")
         + structure(unit, "Barrier")
@@ -238,8 +245,10 @@ fn futex_addr(a: *const AtomicU32, operation: usize, value: u32) {
 }
 pub fn new_once() -> AtomicU32 { AtomicU32::new(0) }
 pub fn once(a: &AtomicU32, init: impl Fn() -> bool) {
-    if once_state(a.load(Acquire)).0 { return; }
-    if try_once(a) { finish_once(a, init()); }
+    let ghost = || live_once((&raw const *a).cast_mut()).1;
+    if once_state(look(a, ghost()).0).0 { return; }
+    let (chosen, share, _) = begin_once(a, ghost(), arrive_in_crowd(ghost()));
+    if chosen { end_once(a, init(), ghost(), share); }
 }
 /// The second thread tries before it waits.
 pub fn spin(a: &AtomicU32, id: u32, inside: &dyn Fn()) {

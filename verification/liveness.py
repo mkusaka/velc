@@ -26,7 +26,7 @@ VERUS = "c2ee7483d80a0141c54b29955b53c1b4f8774bf6"
 TLA = "ff97d67bd2dd1e3f277dbf182d4c907aa7b0eee8"
 LIBRARY_ITEMS = 145
 # Model: the least number of verified items.
-MODELS = {"sem": 15, "lock": 11, "crowd": 15, "mutex": 20}
+MODELS = {"sem": 15, "lock": 11, "crowd": 13, "mutex": 20}
 # Model, file, right, wrong.
 ROWS = [
     # A post on a marked semaphore need not wake anybody.
@@ -55,7 +55,14 @@ ROWS = [
     ("lock", "crates/velc-lock/src/history.rs", "    &&& h[0].start()\n", ""),
     # The owner may keep the lock for ever.
     ("lock", f"{HERE}/lock.rs", ".and(release().weak_fairness(()))", ""),
-    ("crowd", "crates/velc-lock/src/crowd.rs", "all: a.all + if a.now.mark && !b.now.mark { 1nat } else { 0 }", "all: a.all"),
+    # The last owner forgets the mark.
+    ("crowd", "crates/velc-lock/src/crowd_steps.rs", "all: a.all + if a.now.mark && !mark { 1nat } else { 0 }", "all: a.all"),
+    # The work is done, and a thread begins it again.
+    ("crowd", "crates/velc-lock/src/crowd_steps.rs", "    &&& !a.now.done && a.now.sole == 0", "    &&& a.now.sole == 0"),
+    # A shipped history may contain what is no step of the model.
+    ("crowd", "crates/velc-lock/src/history.rs", "0 <= i < h.len() - 1 ==> (#[trigger] h[i]).step(h[i + 1])",
+     "0 <= i < h.len() - 2 ==> (#[trigger] h[i]).step(h[i + 1])"),
+    # A thread that owes a wakeup may never run.
     ("crowd", f"{HERE}/crowd.rs", ".and(wake().weak_fairness(()))", ""),
     # The owner looks at the mark only.
     ("mutex", "crates/velc-wait/src/mutex_steps.rs", "if a.mark || !a.sure { 1nat }", "if a.mark { 1nat }"),
@@ -117,7 +124,7 @@ def main():
             return name, "assumes something"
         good, verified, errors, log = verify(args.verus, f"{HERE}/{name}.rs", *library)
         print(f"{name}: {verified} verified, {errors} errors")
-        return name, None if good and verified >= MODELS[name] else log[-3000:]
+        return name, None if good and verified >= MODELS[name] else log[-3000:] or "fewer items than expected"
 
     def wrong(row):
         name, file, right, bad_text = row

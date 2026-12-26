@@ -123,7 +123,7 @@ macro_rules! kernel_calls {
                     (Permission, Queue, Ghost<End>), (Permission, Queue, Ticket, vstd::invariant::OpenInvariantCredit)>),
                 requires
                     now.0.id() == $module::id($a), now.1@.at == now.0.id(), now.2.id() == _ticket@,
-                    $op == now.1@.flag + if $time@.addr != 0 { 265int } else { 0 },
+                    $op == now.1@.flag + 265 || ($op == now.1@.flag && $time@.addr == 0),
                 ensures
                     match next {
                         Err((p, q, t, _)) => p == now.0 && p.value() == $seen && understood(now.1@.flag)
@@ -234,3 +234,71 @@ macro_rules! parking {
     };
 }
 pub(crate) use parking;
+
+/// The two futex calls of a lock whose release wakes all, in the same way with the
+/// steps of `crowd_steps.rs`.
+macro_rules! crowd_parking {
+    ($module:ident, $atomic:ident, $value:ident; wake($at:ident: $place:ty => $id:path)) => {
+        verus! {
+        /// Sleeps while the word is `value`. The result is an error or 0.
+        #[inline(always)]
+        #[verifier::loop_isolation(false)]
+        fn wait_in_crowd<T>(a: &$atomic, op: usize, value: $value, time: *const T, Tracked(inv): Tracked<&SharedCrowd>)
+            -> (r: i32)
+            requires
+                inv.constant().word == $module::id(a), (inv.constant().view)(value as int).mark,
+                op == inv.constant().flag + 265 || (op == inv.constant().flag && time@.addr == 0),
+            ensures 0 <= r <= 4095,
+        {
+            let tracked mut place = Some(ticket());
+            let ghost seat = place->0.id();
+            let tracked mut credit = vstd::invariant::create_open_invariant_credit();
+            kernel_wait(a, op, value, time, Ghost(seat)) atomically loop |update|
+                invariant place is Some, place->0.id() == seat,
+            {
+                let tracked mut more = None;
+                open_atomic_invariant!(credit => inv => c => {
+                    let ghost before = c;
+                    let tracked next = update((c.word, c.queue, place.tracked_take()));
+                    match next {
+                        Ok((word, queue, end)) => {
+                            c.word = word;
+                            c.queue = queue;
+                            on_crowd_return(&mut c, inv.constant(), before, end@);
+                        }
+                        Err((word, queue, ticket, another)) => {
+                            c.word = word;
+                            c.queue = queue;
+                            place = Some(ticket);
+                            on_crowd_sleep(&mut c, inv.constant(), before);
+                            more = Some(another);
+                        }
+                    }
+                });
+                match more {
+                    None => break,
+                    Some(another) => credit = another,
+                }
+            }
+        }
+
+        /// Wakes all. The memory of the lock may be gone already.
+        #[inline(always)]
+        fn wake_crowd($at: $place, op: usize, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Tracked<Share>)
+            -> (r: Tracked<Share>)
+            requires
+                inv.constant().word == $id($at), op == inv.constant().flag + 1, owns(share, inv, owing_all()),
+            ensures r@.id() == share.id(), owns(r@, inv, nothing()),
+        {
+            let tracked mut share = share;
+            open_atomic_invariant!(inv => c => {
+                let ghost before = c;
+                kernel_wake($at, op, i32::MAX as $value, Tracked(&mut c.queue));
+                proof { share = on_crowd_wake(&mut c, share, inv.constant(), before); }
+            });
+            Tracked(share)
+        }
+        }
+    };
+}
+pub(crate) use crowd_parking;

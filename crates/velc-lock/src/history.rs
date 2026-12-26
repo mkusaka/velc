@@ -48,6 +48,25 @@ impl<M: Model> History<M> {
     {
         self.h = self.h.push(next);
     }
+
+    /// Evidence of one of the states.
+    pub proof fn remember(tracked &self, i: int) -> (tracked out: Past<M>)
+        requires 0 <= i < self.all().len(),
+        ensures out.id() == self.id(), out.state() == self.all()[i],
+    {
+        Past { id: self.id, state: self.h[i] }
+    }
+}
+
+/// One state of a history. It can only be made from that history.
+pub tracked struct Past<M> {
+    ghost id: int,
+    ghost state: M,
+}
+
+impl<M: Model> Past<M> {
+    pub closed spec fn id(self) -> int { self.id }
+    pub closed spec fn state(self) -> M { self.state }
 }
 
 }

@@ -180,18 +180,22 @@ fn main() {
             },
             |s, _| counted(s, 1),
         ),
-        // The first try is cancelled if the second thread makes it.
+        // The second thread tries twice; the first time it is cancelled in the function.
         "once" => check(
             threads,
             || Guarded::new(extra::new_once()),
             |s, id| {
+                if id == 2 {
+                    extra::once(&s.0, || {
+                        s.add();
+                        false
+                    });
+                }
                 extra::once(&s.0, || {
                     s.add();
-                    id != 2
+                    true
                 });
-                if id != 2 {
-                    assert!(s.get() > 0);
-                }
+                assert!(s.get() > 0);
             },
             |s, _| assert!(s.get() == 1 || s.get() == 2),
         ),

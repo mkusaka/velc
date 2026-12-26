@@ -118,7 +118,7 @@ units = {
     "thread": (68, {"cancel_lease":"issue eligible find retire_slot can_lock", "cancel_state": "start_fields exit_fields", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route pop_plan cleanup_route"}),
     "tsd": (34, {"": "find_free bump usable current key_index slot_offset keep_round"}),
     "wait": (89, {"queue": "enqueue unlink take_first take_all", "normal": "attempt wait_for give_back attempt_once", "mutex_steps": "step_is_sound", "": "enter give_back passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind condition_kind lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action", "robust": "decision claim release_word consistency consistent_word object_from_node boundary_offset", "c11": "flavor"}),
-    "thread_sync_extra": (39, {"": "begin_once end_once enter give_back once_state once_restore registered next_phase last_leaver barrier_limit barrier_route barrier_wake"}),
+    "thread_sync_extra": (76, {"": "wait_in_crowd wake_crowd look begin_once end_once give_up_once run_once __pthread_once enter give_back once_state once_restore registered next_phase last_leaver barrier_limit barrier_route barrier_wake"}),
     "sem": (78, {"": ("initial count take publish wait_op deadline_error retry make try_take post wait_for_token wait_once park wake leave read "
                       "marked post_answer try_answer wait_answer tokens_now sem_init sem_destroy sem_post sem_trywait sem_getvalue "
                       "sem_timedwait sem_wait"),
@@ -189,8 +189,8 @@ units = {
         "plan": "mapping_len padding place requested_alignment",
         "pool_logic": "route range slot_of product resize_size bank_count bank_index trim_bank fork_coordinate stripe_lane hint_bank hint_word stripe_trim recycle_slot recycle_publish recycle_idle_extent SlotStack::reset_idle SlotStack::take SlotStack::put SlotStack::take_offset SlotStack::put_address",
     }),
-    "sync": (41, {
-        "": "enter leave", "state": "count attempt leave announce announcement_preserves_conflict choose sharing command deadline waited fresh_attribute configure shared_value pthread_rwlockattr_destroy pthread_rwlock_destroy",
+    "sync": (66, {
+        "": "wait_in_crowd wake_crowd enter leave take __pthread_rwlock_unlock", "state": "count attempt leave announce announcement_preserves_conflict choose sharing command deadline waited fresh_attribute configure shared_value pthread_rwlockattr_destroy pthread_rwlock_destroy",
     }),
     "getopt": (17, {
         "": ("required error_code next_index rotated_index mode selected reset_state short_position "
@@ -257,11 +257,11 @@ trust = {
     # The same for the locks. `Permission` is the right to change one word, and
     # `Queue` is the kernel's list of the threads that sleep on it.
     ("lock", "futex"): {"Queue", "kernel_wait", "kernel_wake"},
-    ("lock", "word"): {"exchange", "exchange_weak", "swap", "store", "glance", "observe", "Permission"},
-    ("lock", "proof"): {"live_signed", "live_unsigned", "live_crowd", "owned_by_caller", "part_of_caller"},
+    ("lock", "word"): {"exchange", "exchange_weak", "swap", "store", "glance", "recalled", "observe", "Permission"},
+    ("lock", "proof"): {"live_signed", "live_unsigned", "owned_by_caller", "part_of_caller", "whole_of_caller"},
     ("lock", "lib"): {"pause"},
-    ("thread_sync_extra", "standalone"): {"park_once", "unpark_once", "relax", "live_spin", "live_barrier", "doze", "register", "depart"},
-    ("sync", "standalone"): {"park", "unpark", "address", "expired", "count_waiter", "pause"},
+    ("thread_sync_extra", "standalone"): {"live_once", "Init", "call", "relax", "live_spin", "live_barrier", "doze", "register", "depart"},
+    ("sync", "standalone"): {"live", "address", "expired", "count_waiter", "pause"},
     ("wait", "normal"): {"live", "owned_by_caller", "add_one", "subtract_one", "read_count", "park", "unpark",
                          "address", "relax"},
     ("alloc", "usable"): {"assume_owned", "read_nominal"},
@@ -316,7 +316,7 @@ def check_source(prefix):
         source = re.sub(r"//[^\n]*", "", path.read_text())
         if re.search(r"\b(?:assume|admit|assume_specification|axiom)\s*[(<\[]", source):
             raise SystemExit(f"unexpected proof assumption: {path}")
-        names = re.findall(r"#\[verifier::external_body\]\s*(?:#\[[^\]]+\]\s*)*(?:pub(?:\(super\))?\s+)?(?:unsafe\s+)?(?:fn|tracked struct)\s+(\w+)", source)
+        names = re.findall(r"#\[verifier::external_body\]\s*(?:#\[[^\]]+\]\s*)*(?:pub(?:\(super\))?\s+)?(?:unsafe\s+)?(?:fn|(?:tracked )?struct)\s+(\w+)", source)
         if (len(names) != source.count("verifier::external_body") or
                 set(names) != trust.get((owner, path.stem), set())):
             raise SystemExit(f"review trust boundary {path}: {names}")
@@ -326,7 +326,7 @@ def check_source(prefix):
         if marker in source:
             # Exact syntax/profile constraints are also checked by boundary.py.
             funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[[^\]]+\]\s*(?:pub (?:unsafe )?extern "C" )?fn (\w+)', source)
-            if prefix in ("intparse", "wintparse", "pattr", "sync", "wait"):
+            if owner in ("intparse", "wintparse", "pattr", "sync", "wait") and (owner, path.stem) != ("sync", "standalone"):
                 pairs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*pub (?:unsafe )?extern "C" fn (\w+)', source)
                 if any(label != name for label, name in pairs):
                     raise SystemExit(f"entry section/name mismatch: {path}")
@@ -341,9 +341,11 @@ def check_source(prefix):
                 "pattr": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy",
                 "wait": "mtx_destroy cnd_destroy",
                 "stdio": "contended",
-                "thread_sync_extra": "pthread_barrier_wait pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
+                "thread_sync_extra": "__pthread_once pthread_barrier_wait pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
                 "sem": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
             }.get(prefix, "").split()
+            if (owner, path.stem) == ("sync", "standalone"):
+                exports = ["__pthread_rwlock_unlock"]
             if not exports or sorted(funcs) != sorted(exports) or len(funcs) != source.count(marker):
                 raise SystemExit(f"review linker-only attributes in {path}")
 

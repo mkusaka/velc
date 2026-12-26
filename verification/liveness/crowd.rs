@@ -1,19 +1,25 @@
 //! Threads that wait for a reader-writer lock wake up when it is free.
 //!
-//! The steps are those of `crates/velc-lock/src/crowd.rs`, which the shipped
-//! code is verified to perform. Assumed: a thread that released the lock and
-//! owes a wakeup runs at some time. Nothing is claimed about a lock that
-//! readers never leave all at once: a writer may wait for ever, as with musl.
+//! The state, its start and the steps are those of
+//! `crates/velc-lock/src/crowd_steps.rs`. The shipped code is verified to keep a
+//! `history` made of them, which every atomic operation and every futex call
+//! extends, and `the_code_is_modelled` says that such histories are exactly the
+//! beginnings of the runs here.
+//!
+//! Assumed: a thread that released the lock and owes a wakeup runs at some time.
+//! Nothing is claimed about a lock that readers never leave all at once: a writer
+//! may wait for ever, as with musl.
 use verus_temporal_logic::{action::*, defs::*, rules::*};
 use vstd::prelude::*;
 
-#[path = "../../crates/velc-lock/src/crowd.rs"]
-mod crowd;
-#[path = "../../crates/velc-lock/src/ledger.rs"]
-mod ledger;
-#[path = "../../crates/velc-lock/src/word.rs"]
-mod word;
-use crowd::*;
+mod begin;
+#[path = "../../crates/velc-lock/src/crowd_steps.rs"]
+mod crowd_steps;
+#[path = "../../crates/velc-lock/src/history.rs"]
+mod history;
+use begin::*;
+use crowd_steps::*;
+use history::*;
 
 verus! {
 
@@ -29,14 +35,15 @@ proof fn actions_are_steps(a: Crowd, b: Crowd)
 {
 }
 
-spec fn start() -> StatePred<Crowd> {
-    |s: Crowd| s == (Crowd { now: Meaning { held: 0, sole: 0, mark: false }, asleep: 0, all: 0 })
+/// What the shipped code keeps is what the model speaks about.
+proof fn the_code_is_modelled(h: Seq<Crowd>)
+    ensures history(h) <==> begins(h),
+{
+    histories_are_beginnings(h);
 }
 
-spec fn next() -> ActionPred<Crowd> { |a: Crowd, b: Crowd| crowd_step(a, b) }
-
 pub closed spec fn runs() -> TempPred<Crowd> {
-    lift_state(start()).and(always(lift_action(next()))).and(wake().weak_fairness(()))
+    unfair::<Crowd>().and(wake().weak_fairness(()))
 }
 
 pub open spec fn invariant() -> StatePred<Crowd> { |s: Crowd| calm(s) }
@@ -80,7 +87,7 @@ proof fn always_sound(after: ActionPred<Crowd>)
     let spec = runs();
     let inv = invariant();
     let (n, a) = (lift_action(next()), lift_action(after));
-    init_invariant(spec, start(), next(), inv);
+    init_invariant(spec, starts::<Crowd>(), next(), inv);
     assert forall|e: Execution<Crowd>| #[trigger] spec.satisfied_by(e) implies always(a).satisfied_by(e) by {
         assert(spec.implies(always(lift_state(inv))).satisfied_by(e));
         assert forall|i: nat| #[trigger] a.satisfied_by(e.suffix(i)) by {
@@ -95,7 +102,7 @@ proof fn always_sound(after: ActionPred<Crowd>)
 proof fn there_is_a_run()
     ensures exists|e: Execution<Crowd>| runs().satisfied_by(e),
 {
-    let s = Crowd { now: Meaning { held: 0, sole: 0, mark: false }, asleep: 0, all: 0 };
+    let s = Crowd { now: unused(), asleep: 0, all: 0 };
     let e = Execution { nat_to_state: |i: nat| s };
     assert forall|i: nat| #[trigger] lift_action(next()).satisfied_by(e.suffix(i)) by {}
     never(e, wake());

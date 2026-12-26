@@ -22,7 +22,8 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-jump/src/standalone.rs": "__sigsetjmp_tail longjmp",
     "crates/velc-sem/src/standalone.rs": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
     "crates/velc-stdio/src/stream_lock.rs": "contended",
-    "crates/velc-thread_sync_extra/src/standalone.rs": "pthread_barrier_wait pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
+    "crates/velc-thread_sync_extra/src/standalone.rs": "__pthread_once pthread_barrier_wait pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
+    "crates/velc-sync/src/standalone.rs": "__pthread_rwlock_unlock",
     "crates/velc-sync/src/state.rs": "pthread_rwlockattr_destroy pthread_rwlock_destroy",
     "crates/velc-path/src/lib.rs": "basename dirname",
     "crates/velc-dup/src/standalone.rs": "strdup strndup",
@@ -53,12 +54,13 @@ ENDLESS = {
     "crates/velc-wait/src/normal.rs": "wait_for",
     "crates/velc-wait/src/standalone.rs": "enter",
 }
-# Ghost types whose content only trusted bodies know.
+# Types whose content only trusted bodies know: ghost ones, and a C function.
 OPAQUE_TYPES = {"crates/velc-lock/src/word.rs": "pub tracked struct Permission",
-                "crates/velc-lock/src/futex.rs": "pub tracked struct Queue"}
+                "crates/velc-lock/src/futex.rs": "pub tracked struct Queue",
+                "crates/velc-thread_sync_extra/src/standalone.rs": "pub struct Init"}
 # Loops whose proof sees the facts from before the loop. This takes nothing for
 # granted; the contract of an atomic update cannot be named in an invariant.
-OPEN_LOOPS = {"crates/velc-sem/src/standalone.rs": "wait_once", "crates/velc-lock/src/futex.rs": "park"}
+OPEN_LOOPS = {"crates/velc-sem/src/standalone.rs": "wait_once", "crates/velc-lock/src/futex.rs": "park|wait_in_crowd"}
 DECL = re.compile(r"(?:(?:pub(?:\([^)]+\))?|unsafe|extern\s*\"C\")\s+)*fn\s+(\w+)")
 UNREVIEWED = re.compile(
     r"\b(?:admit|assume|assume_specification|axiom|assume_type_specification|assume_specification_for)\s*[(<\[]"
@@ -234,7 +236,7 @@ def inspect(path, data):
             result["harness_conditions"] = conditions
     if UNREVIEWED.search(source):
         raise ValueError(f"new proof bypass or assumption in {path}")
-    source, loops = re.subn(r"#\[verifier::loop_isolation\(false\)\]\s*(?=fn (?:" + OPEN_LOOPS.get(path, "(?!)") + r")\()", "", source)
+    source, loops = re.subn(r"#\[verifier::loop_isolation\(false\)\]\s*(?=fn (?:" + OPEN_LOOPS.get(path, "(?!)") + r")[<(])", "", source)
     if loops:
         result["open_loops"] = loops
     linked = []

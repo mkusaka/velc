@@ -50,6 +50,7 @@ kernel_calls! {
     wake(a: &AtomicU32 => unsigned::id, op, n) if true => { futex(a, op, n) }
 }
 parking! { unsigned, AtomicU32, u32; wake(op) if true }
+crowd_parking! { unsigned, AtomicU32, u32; wake(a: &AtomicU32 => unsigned::id) }
 
 const _: () = assert!(
     size_of::<Barrier>() == 32
@@ -154,63 +155,63 @@ fn futex_addr(a: *const u32, op: usize, val: u32) {
         }
     }
 }
-fn wait(a: &AtomicU32, v: u32) {
-    futex(a, 128, v);
-}
-fn wake(a: &AtomicU32, n: u32) {
-    futex(a, 129, n);
-}
 
 verus! {
 /// What a once control says: 0 new, 1 one thread runs the function, 3 the same
 /// and others may sleep, 2 done.
 spec fn once_meaning() -> spec_fn(int) -> Meaning {
-    |v: int| Meaning { held: 0, sole: if v == 1 || v == 3 { 1 } else { 0 }, mark: v == 3 }
+    |v: int| Meaning { held: 0, sole: if v == 1 || v == 3 { 1 } else { 0 }, mark: v == 3, done: v == 2 }
 }
 
-#[inline(always)]
-fn live_once(a: &AtomicU32) -> (r: Tracked<&SharedCrowd>)
-    ensures of_crowd(a, r@, once_meaning()),
-{
-    live_crowd(a, Ghost(once_meaning()))
-}
-
-/// Sleeps while the word is 3, as one `crowd_sleep_step`.
+/// The promise of the C caller: a live control that `PTHREAD_ONCE_INIT` made.
 #[verifier::external_body]
 #[inline(always)]
-fn park_once(a: &AtomicU32, value: u32, Tracked(inv): Tracked<&SharedCrowd>)
-    requires of_crowd(a, inv, once_meaning()), once_meaning()(value as int).mark,
+unsafe fn live_once<'a>(p: *mut AtomicU32) -> (r: (&'a AtomicU32, Tracked<&'a SharedCrowd>))
+    ensures of_crowd(r.0, r.1@, once_meaning(), 128),
 {
-    wait(a, value);
+    // SAFETY: the same promise.
+    (unsafe { &*p }, Tracked::assume_new())
 }
 
-/// Wakes all, as a `crowd_wake_step`.
-#[verifier::external_body]
+/// Evidence that somebody has done it. It stays so: `done_for_ever`.
+spec fn done(inv: &SharedCrowd, past: Past<Crowd>) -> bool {
+    past.id() == inv.constant().history && past.state().now.done
+}
+
+/// A value that the control had. Only `end_once` writes 2, with a release.
 #[inline(always)]
-fn unpark_once(a: &AtomicU32, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
-    requires of_crowd(a, inv, once_meaning()), owns(share, inv, owing_all()),
-    ensures owns(r@, inv, nothing()),
+fn look(a: &AtomicU32, Tracked(inv): Tracked<&SharedCrowd>) -> (r: (u32, Tracked<Past<Crowd>>))
+    requires of_crowd(a, inv, once_meaning(), 128),
+    ensures r.0 == 2 ==> done(inv, r.1@),
 {
-    wake(a, i32::MAX as u32);
-    Tracked::assume_new()
+    let s;
+    let tracked past;
+    open_atomic_invariant!(inv => c => {
+        s = unsigned::recalled(a, Ghost(2), Tracked(&c.word));
+        proof { past = if s == 2 { recall(&c, inv.constant(), 2) } else { c.history.remember(0) }; }
+    });
+    (s, Tracked(past))
 }
 
 /// Returns true to the one thread that has to run the function, and false when
 /// somebody has done it.
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
-fn begin_once(a: &AtomicU32, Tracked(inv): Tracked<&SharedCrowd>) -> (r: (bool, Tracked<Share>))
-    requires of_crowd(a, inv, once_meaning()),
-    ensures owns(r.1@, inv, if r.0 { writer() } else { nothing() }),
+fn begin_once(a: &AtomicU32, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Tracked<Share>)
+    -> (r: (bool, Tracked<Share>, Tracked<Past<Crowd>>))
+    requires of_crowd(a, inv, once_meaning(), 128), owns(share, inv, nothing()),
+    ensures
+        r.1@.id() == share.id(), owns(r.1@, inv, if r.0 { writer() } else { nothing() }),
+        !r.0 ==> done(inv, r.2@),
 {
-    let tracked mut share = no_share(inv.constant().book);
+    let tracked mut mine = share;
     loop
-        invariant of_crowd(a, inv, once_meaning()), owns(share, inv, nothing()),
+        invariant of_crowd(a, inv, once_meaning(), 128), mine.id() == share.id(), owns(mine, inv, nothing()),
     {
-        let s = unsigned::observe(a);
+        let (s, Tracked(past)) = look(a, Tracked(inv));
         let (finished, waiting) = once_state(s);
         if finished {
-            return (false, Tracked(share));
+            return (false, Tracked(mine), Tracked(past));
         }
         if waiting {
             if s == 1 {
@@ -219,12 +220,12 @@ fn begin_once(a: &AtomicU32, Tracked(inv): Tracked<&SharedCrowd>) -> (r: (bool, 
                     let _set = unsigned::exchange(a, 1, 3, Relaxed, Tracked(&mut c.word));
                     proof {
                         if _set is Ok {
-                            share = on_move(&mut c, share, inv.constant(), before, nothing(), nothing());
+                            mine = on_announce(&mut c, mine, inv.constant(), before);
                         }
                     }
                 });
             }
-            park_once(a, 3, Tracked(inv));
+            let _ = wait_in_crowd(a, 128, 3, core::ptr::null::<u8>(), Tracked(inv));
         } else if s == 0 {
             let got;
             open_atomic_invariant!(inv => c => {
@@ -232,12 +233,12 @@ fn begin_once(a: &AtomicU32, Tracked(inv): Tracked<&SharedCrowd>) -> (r: (bool, 
                 got = unsigned::exchange(a, 0, 1, Acquire, Tracked(&mut c.word));
                 proof {
                     if got is Ok {
-                        share = on_move(&mut c, share, inv.constant(), before, nothing(), writer());
+                        mine = on_enter(&mut c, mine, inv.constant(), before, true);
                     }
                 }
             });
             if got.is_ok() {
-                return (true, Tracked(share));
+                return (true, Tracked(mine), Tracked(past));
             }
         }
     }
@@ -246,64 +247,102 @@ fn begin_once(a: &AtomicU32, Tracked(inv): Tracked<&SharedCrowd>) -> (r: (bool, 
 /// The function returned, or its thread was cancelled in it.
 #[inline(always)]
 fn end_once(a: &AtomicU32, completed: bool, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Tracked<Share>)
-    -> (r: Tracked<Share>)
-    requires of_crowd(a, inv, once_meaning()), owns(share, inv, reader()) || owns(share, inv, writer()),
-    ensures owns(r@, inv, nothing()),
+    -> (r: (Tracked<Share>, Tracked<Past<Crowd>>))
+    requires of_crowd(a, inv, once_meaning(), 128), owns(share, inv, writer()),
+    ensures
+        r.0@.id() == share.id(), owns(r.0@, inv, nothing()),
+        was(inv.constant(), r.1@, Meaning { done: completed, ..unused() }),
 {
     let tracked mut share = share;
-    let ghost had = if owns(share, inv, writer()) { writer() } else { reader() };
+    let tracked past;
     let new = once_restore(completed);
     let old;
     open_atomic_invariant!(inv => c => {
         let ghost before = c;
         old = unsigned::swap(a, new, Release, Tracked(&mut c.word));
-        proof { share = on_move(&mut c, share, inv.constant(), before, had, nothing()); }
+        proof {
+            share = on_exit(&mut c, share, inv.constant(), before, true);
+            past = recall(&c, inv.constant(), new as int);
+        }
     });
-    if once_notify(old) { unpark_once(a, Tracked(inv), Tracked(share)) } else { Tracked(share) }
+    if once_notify(old) {
+        (wake_crowd(a, 129, Tracked(inv), Tracked(share)), Tracked(past))
+    } else {
+        (Tracked(share), Tracked(past))
+    }
 }
 
-fn try_once(a: &AtomicU32) -> bool {
-    begin_once(a, live_once(a)).0
+/// The function pointer of the C caller, a type that the verifier does not know.
+#[verifier::external_body]
+#[repr(transparent)]
+pub struct Init(unsafe extern "C" fn());
+
+/// Runs the function of the C caller. If it ends the thread, `undo_once` runs.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn call(p: *mut AtomicU32, init: Init) {
+    let mut frame = MaybeUninit::<Cleanup>::uninit();
+    // SAFETY: the frame lives until the pop, and the caller of `pthread_once`
+    // gave a function that may be called here.
+    unsafe {
+        _pthread_cleanup_push(frame.as_mut_ptr(), undo_once, p.cast());
+        init.0();
+        _pthread_cleanup_pop(frame.as_mut_ptr(), 0);
+    }
 }
 
-/// The caller got true from `try_once`.
-fn finish_once(a: &AtomicU32, completed: bool) {
-    let Tracked(inv) = live_once(a);
-    let share = part_of_caller(Tracked(inv));
-    end_once(a, completed, Tracked(inv), share);
+/// The caller is the thread that `begin_once` chose, and ends in the function.
+#[inline(always)]
+fn give_up_once(a: &AtomicU32, Tracked(inv): Tracked<&SharedCrowd>)
+    requires of_crowd(a, inv, once_meaning(), 128),
+{
+    let Tracked(share) = whole_of_caller(Tracked(inv));
+    let (Tracked(_share), _) = end_once(a, false, Tracked(inv), Tracked(share));
+    assert(_share.id() == share.id() && owns(_share, inv, nothing()));
+}
+
+/// Returns when somebody has done the work, maybe this thread.
+#[cold]
+#[inline(never)]
+unsafe fn run_once(p: *mut AtomicU32, init: Init) -> i32 {
+    // SAFETY: the promise of the caller of `pthread_once`.
+    let (once, Tracked(inv)) = unsafe { live_once(p) };
+    let Tracked(share) = arrive_in_crowd(Tracked(inv));
+    let ghost me = share.id();
+    let (chosen, Tracked(share), Tracked(_past)) = begin_once(once, Tracked(inv), Tracked(share));
+    let tracked mut _mine = share;
+    let tracked mut _end = _past;
+    if chosen {
+        // SAFETY: the same promise.
+        unsafe { call(p, init) };
+        let (Tracked(rest), Tracked(past)) = end_once(once, true, Tracked(inv), Tracked(_mine));
+        proof { _mine = rest; _end = past; }
+    }
+    assert(_mine.id() == me && owns(_mine, inv, nothing()) && done(inv, _end));
+    0
+}
+
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+/// # Safety
+/// Pointer names a native live once control. Init is callable from the current velc thread.
+pub unsafe extern "C" fn __pthread_once(p: *mut AtomicU32, init: Init) -> i32 {
+    // SAFETY: the caller's promise.
+    let (once, Tracked(inv)) = unsafe { live_once(p) };
+    let (s, Tracked(_past)) = look(once, Tracked(inv));
+    if once_state(s).0 {
+        assert(done(inv, _past));
+        return 0;
+    }
+    // SAFETY: the same promise.
+    unsafe { run_once(p, init) }
 }
 }
 
 unsafe extern "C" fn undo_once(p: *mut c_void) {
-    // SAFETY: `run_once` passes its live control.
-    finish_once(unsafe { &*p.cast::<AtomicU32>() }, false);
-}
-
-#[unsafe(no_mangle)]
-/// # Safety
-/// Pointer names a native live once control. Init is callable from the current velc thread.
-pub unsafe extern "C" fn __pthread_once(p: *mut AtomicU32, init: unsafe extern "C" fn()) -> i32 {
-    let once = unsafe { &*p };
-    if once_state(once.load(Acquire)).0 {
-        return 0;
-    }
-    unsafe { run_once(p, init) }
-}
-
-#[cold]
-#[inline(never)]
-unsafe fn run_once(p: *mut AtomicU32, init: unsafe extern "C" fn()) -> i32 {
-    let once = unsafe { &*p };
-    if try_once(once) {
-        let mut frame = MaybeUninit::<Cleanup>::uninit();
-        unsafe {
-            _pthread_cleanup_push(frame.as_mut_ptr(), undo_once, p.cast());
-            init();
-            _pthread_cleanup_pop(frame.as_mut_ptr(), 0);
-        }
-        finish_once(once, true);
-    }
-    0
+    // SAFETY: `call` passes the live control of `run_once`.
+    let (once, inv) = unsafe { live_once(p.cast()) };
+    give_up_once(once, inv);
 }
 
 #[unsafe(no_mangle)]
