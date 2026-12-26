@@ -182,5 +182,17 @@ int main(int argc, char **argv)
 		printf("ghba_r %d +%d need %d = %d err %d %s name@%d\n", f, off, n, s, e, r ? r->h_name : "(null)", r ? (int)(r->h_name - b) : 0);
 		break;
 	}
+	/* The same for services: every byte of the buffer, and where the list points. */
+	static const char *sn[] = {"web", "http", "only", "alone", "last", "long", "nosuch", "80", "", "aservicenamethatis31characters1"}, *sp[] = {0, "tcp", "udp", "sctp", ""};
+	for (int k = 0; k < 10; k++) for (int j = 0; j < 5; j++) for (int off = 0; off < 9; off += off == 1 ? 6 : 1) for (int n = 0; n < 40; n++) for (int by = 0; by < 2; by++) {
+		_Alignas(8) char b[64]; struct servent v = {(void *)1, (void *)1, -5, (void *)1}, *r = (void *)1; unsigned sum = 0;
+		int port = htons(78 + k * 2 + n % 2), s; memset(b, 0x55, sizeof b);
+		s = by ? getservbyport_r(port, sp[j], &v, b + off, n, &r) : getservbyname_r(sn[k], sp[j], &v, b + off, n, &r);
+		int list = (void *)v.s_aliases == (void *)1 ? -1 : (char *)v.s_aliases - b;
+		if (list >= 0) { printf("%d %d ", v.s_aliases[0] == v.s_name, !v.s_aliases[1]); memset(b + list, 0, 8); }
+		for (int i = 0; i < 64; i++) sum = sum * 31 + (unsigned char)b[i];
+		printf("serv%d_r %d %d +%d %d = %d r %d list %d name %d port %d proto %s sum %x\n", by, k, j, off, n, s, r == &v, list,
+			by && list >= 0 ? (int)(v.s_name - b) : v.s_name == sn[k], ntohs(v.s_port), v.s_proto == (void *)1 ? "-" : v.s_proto ? v.s_proto : "0", sum);
+	}
 	return 0;
 }
