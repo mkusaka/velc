@@ -16,9 +16,11 @@ the verified numeric windows; raw ELF ownership is independently audited.
 
 ## Scope gaps
 
-- Cancellation and hostile/alien libc state are unsupported. Static
-  single-thread targets only. mmap/munmap omit musl's __vm_wait hook
-  (single-thread no-op); mappings and protection remain kernel operations.
+- Cancellation and hostile/alien libc state are unsupported.
+- munmap, mmap with MAP_FIXED and mremap with MREMAP_FIXED wait as in musl
+  until no thread is in the last part of a shared barrier or in the unlock of a
+  shared robust mutex (`velc-lock/src/vm.rs`). Mappings and protection remain
+  kernel operations.
   Numerical mprotect overflow is rejected rather than wrapping.
 - sysconf answers every name as musl does.
 - realpath assumes a reachable absolute cwd for relative arguments and

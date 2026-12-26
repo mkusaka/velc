@@ -263,6 +263,7 @@ fn unmap(base: usize, n: usize) {
 unsafe fn release(p: *mut Thread) {
     let (base, length) = unsafe { mapping(p) };
     unmap(base, length);
+    vm::wait();
 }
 /// The one mapping of a thread: its own stack, if it has one, and its record.
 unsafe fn mapping(p: *mut Thread) -> (usize, usize) {
@@ -564,6 +565,8 @@ unsafe extern "C" fn __pthread_exit(result: *mut c_void) -> ! {
 unsafe fn finish(
     p: *mut Thread,
     out: *mut *mut c_void,
+                // As for `munmap`: a shared object can be in the stack.
+                vm::wait();
     limit: *const Timespec,
     point: bool,
 ) -> i32 {
@@ -814,3 +817,5 @@ mod arch;
 #[path = "../../velc-lock/src/lib.rs"]
 mod sleeping;
 use sleeping::Lock;
+#[path = "../../velc-lock/src/vm.rs"]
+mod vm;

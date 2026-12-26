@@ -5,7 +5,8 @@
 use super::{
     Mutex, Timespec, exit_wakes, futex_error, mark_and_wait, mutex_type, owned,
     pi::{kernel, wait_deadline},
-    raw, recurse_release, recurse_update, tid, timespec_error, unlock_wakes, wait_retry, wake_at,
+    raw, recurse_release, recurse_update, tid, timespec_error, unlock_wakes, vm, wait_retry,
+    wake_at,
 };
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
@@ -205,6 +206,11 @@ pub(super) fn unlock(m: &Mutex) -> i32 {
         return 0;
     }
     let h = unsafe { &*head() };
+    // The kernel looks at the pending mutex if the process ends now. The next
+    // owner can unmap it at once.
+    if shared {
+        vm::enter();
+    }
     let target = m.held.as_ptr().expose_provenance();
     h.pending
         .store((&m.next as *const AtomicUsize).expose_provenance(), SeqCst);
@@ -219,6 +225,9 @@ pub(super) fn unlock(m: &Mutex) -> i32 {
             if new == INVALID { i32::MAX as u32 } else { 1 },
             shared,
         );
+    }
+    if shared {
+        vm::leave();
     }
     0
 }
@@ -309,6 +318,9 @@ pub(super) fn unlock_inheriting(m: &Mutex) -> i32 {
         return 0;
     }
     let h = unsafe { &*head() };
+    if shared {
+        vm::enter();
+    }
     h.pending
         .store((&m.next as *const AtomicUsize).expose_provenance(), SeqCst);
     unlink(h, m);
@@ -320,6 +332,9 @@ pub(super) fn unlock_inheriting(m: &Mutex) -> i32 {
         let _ = kernel(m, false, shared, ptr::null());
     }
     h.pending.store(0, SeqCst);
+    if shared {
+        vm::leave();
+    }
     0
 }
 #[unsafe(no_mangle)]
@@ -350,6 +365,27 @@ pub unsafe extern "C" fn pthread_mutex_consistent(p: *mut Mutex) -> i32 {
 unsafe extern "C" fn __velc_robust_cleanup() -> i32 {
     let h = unsafe { &*head() };
     let root = (&h.next as *const AtomicUsize).expose_provenance();
+    let some = h.next.load(SeqCst) != root;
+    if some {
+        vm::enter();
+    }
+    let e = give_up_all(h, root);
+    if some {
+        vm::leave();
+    }
+    if e != 0 {
+        return e;
+    }
+    if matches!(h.offset.load(SeqCst), 0 | REFUSED) {
+        return 0;
+    }
+    let e = futex_error(raw(273, 0, size_of::<Head>(), 0, 0, 0, 0));
+    if e == 0 {
+        h.offset.store(0, SeqCst);
+    }
+    e
+}
+fn give_up_all(h: &Head, root: usize) -> i32 {
     loop {
         let n = h.next.load(SeqCst);
         if n == root {
@@ -370,12 +406,5 @@ unsafe extern "C" fn __velc_robust_cleanup() -> i32 {
             wake_at(address, 1, shared);
         }
     }
-    if matches!(h.offset.load(SeqCst), 0 | REFUSED) {
-        return 0;
-    }
-    let e = futex_error(raw(273, 0, size_of::<Head>(), 0, 0, 0, 0));
-    if e == 0 {
-        h.offset.store(0, SeqCst);
-    }
-    e
+    0
 }

@@ -88,6 +88,9 @@ pub open spec fn crowd_wake_step(a: Crowd, b: Crowd) -> bool {
     a.all > 0 && b == Crowd { all: (a.all - 1) as nat, asleep: 0, ..a }
 }
 
+/// A wakeup of all that nobody owes. It changes nothing for the lock.
+pub open spec fn crowd_stir_step(a: Crowd, b: Crowd) -> bool { b == Crowd { asleep: 0, ..a } }
+
 pub open spec fn crowd_step(a: Crowd, b: Crowd) -> bool {
     ||| a == b
     ||| enter_step(a, b, false)
@@ -99,6 +102,7 @@ pub open spec fn crowd_step(a: Crowd, b: Crowd) -> bool {
     ||| crowd_sleep_step(a, b)
     ||| crowd_leave_step(a, b)
     ||| crowd_wake_step(a, b)
+    ||| crowd_stir_step(a, b)
 }
 
 pub proof fn crowd_stays_calm(a: Crowd, b: Crowd)

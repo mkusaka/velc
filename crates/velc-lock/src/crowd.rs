@@ -217,15 +217,19 @@ pub proof fn on_crowd_return(tracked s: &mut CrowdState, k: CrowdNames, before: 
     follow_crowd(s, none, k, before, nothing(), nothing(), t);
 }
 
-/// The kernel did the wakeup of all that the thread owes.
+/// The kernel did a wakeup of all. The thread may owe one.
 pub proof fn on_crowd_wake(tracked s: &mut CrowdState, tracked share: Share, k: CrowdNames, before: CrowdState)
     -> (tracked out: Share)
     requires
-        CrowdRule::inv(k, before), crowd_same_but_queue(before, *old(s)), share.has(k.book, owing_all()),
-        old(s).queue@.asleep == 0,
+        CrowdRule::inv(k, before), crowd_same_but_queue(before, *old(s)), old(s).queue@.asleep == 0,
+        share.has(k.book, owing_all()) || share.has(k.book, nothing()),
     ensures CrowdRule::inv(k, *final(s)), out.id() == share.id(), out.has(k.book, nothing()),
 {
     let t = totals(s.book);
+    if share.has(k.book, nothing()) {
+        assert(crowd_stir_step(crowd(k, before), Crowd { asleep: 0, ..crowd(k, before) }));
+        return follow_crowd(s, share, k, before, nothing(), nothing(), t);
+    }
     let total = Counts { all: (t.all - 1) as nat, ..t };
     let next = Crowd { asleep: 0, all: total.all, ..crowd(k, before) };
     assert(within(owing_all(), t) ==> crowd_wake_step(crowd(k, before), next));

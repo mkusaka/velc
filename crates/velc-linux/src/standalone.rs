@@ -4,6 +4,8 @@ mod checks;
 mod linux;
 mod locks;
 mod path;
+#[path = "../../velc-lock/src/vm.rs"]
+mod vm;
 
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]

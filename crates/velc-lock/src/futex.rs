@@ -287,7 +287,8 @@ macro_rules! crowd_parking {
         fn wake_crowd($at: $place, op: usize, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Tracked<Share>)
             -> (r: Tracked<Share>)
             requires
-                inv.constant().word == $id($at), op == inv.constant().flag + 1, owns(share, inv, owing_all()),
+                inv.constant().word == $id($at), op == inv.constant().flag + 1,
+                owns(share, inv, owing_all()) || owns(share, inv, nothing()),
             ensures r@.id() == share.id(), owns(r@, inv, nothing()),
         {
             let tracked mut share = share;

@@ -17,6 +17,8 @@ mod kernel {
     loom::lazy_static! {
         /// Whether there was a signal, and who sleeps where.
         static ref QUEUE: Mutex<(bool, Vec<(usize, Arc<Notify>)>)> = Mutex::new((false, Vec::new()));
+        /// The process of the test has no mapping of the lock any more.
+        static ref GONE: AtomicU32 = AtomicU32::new(0);
     }
     fn sleep(address: usize, same: impl Fn() -> bool) -> i32 {
         let me = Arc::new(Notify::new());
@@ -45,8 +47,15 @@ mod kernel {
     pub fn wait_signed(a: &AtomicI32, value: i32) -> i32 {
         sleep(core::ptr::from_ref(a).addr(), || a.load(Relaxed) == value)
     }
+    pub fn unmap() {
+        let _queue = QUEUE.lock().unwrap();
+        GONE.store(1, Relaxed);
+    }
     pub fn wake(address: usize, count: usize) {
         let mut queue = QUEUE.lock().unwrap();
+        if GONE.load(Relaxed) != 0 {
+            return;
+        }
         for _ in 0..count {
             let Some(i) = queue.1.iter().position(|w| w.0 == address) else { return };
             queue.1.remove(i).1.notify();
@@ -171,6 +180,27 @@ fn meet(b: &Guarded<extra::Barrier>, id: u32) {
     }
 }
 
+/// Threads of one process meet at a shared barrier, and who returns unmaps it.
+fn unmap(b: &extra::Barrier, _: u32) {
+    extra::join(b);
+    extra::unmap(b);
+}
+/// The first two threads are one process, which unmaps the lock after both had
+/// it. The others belong to another process and must not sleep for ever. They
+/// give back nothing that anybody waits for, so `GONE` may count for them too.
+fn gone(s: &Guarded<sync::RwLock>, id: u32) {
+    sync::lock(&s.0, id < 3);
+    let mut all = false;
+    if id < 3 {
+        s.add();
+        all = s.get() == 2;
+    }
+    sync::unlock(&s.0);
+    if all {
+        kernel::unmap();
+    }
+}
+
 /// Each thread puts away a mapping that it wrote to, and takes one. Loom
 /// reports it if two have the same one, or if one may miss what was written.
 fn reuse(d: &alloc::Drawer, _: u32) {
@@ -212,7 +242,7 @@ fn main() {
         "mutex" => check(threads, || Guarded::new(wait::new()), |s, id| wait::with(&s.0, id, &|| s.add()), counted),
         "shared" => check(
             threads,
-            || Guarded::new(sync::new()),
+            || Guarded::new(sync::new(0)),
             |s, id| {
                 sync::lock(&s.0, id == 1);
                 if id == 1 { s.add() } else { s.get(); }
@@ -244,7 +274,9 @@ fn main() {
         "cond" => check(threads, || Guarded::new(wait::Pair::new()), broadcast, no_end),
         "quit" => check(threads, || Guarded::new(wait::Pair::new()), broadcast_timed, no_end),
         "timed" => check(threads, || Guarded::new(wait::Pair::new()), give_up, no_end),
-        "barrier" => check(threads, move || Guarded::new(extra::new_barrier(threads)), meet, |b, _| assert!(extra::untouched(&b.0))),
+        "barrier" => check(threads, move || Guarded::new(extra::new_barrier(threads, false)), meet, |b, _| assert!(extra::untouched(&b.0))),
+        "unmap" => check(threads, move || extra::new_barrier(threads, true), unmap, |b, _| assert!(extra::untouched(b))),
+        "gone" => check(threads, || Guarded::new(sync::new(128)), gone, no_end),
         _ => panic!("unknown test"),
     }
 }

@@ -163,7 +163,7 @@ ROWS = [
     ("wait", "normal.rs", "give_back", "exit_wakes(unlock_wakes(old), waiting)", "unlock_wakes(old)"),
     ("wait", "normal.rs", "give_back", "exit_wakes(unlock_wakes(old), waiting)", "waiting != 0"),
     ("sync", "standalone.rs", "enter", "word, observed, next,", "word, next, next,"),
-    ("sync", "standalone.rs", "leave", "if wake {", "if !wake {"),
+    ("sync", "standalone.rs", "leave", "if wake || more {", "if more {"),
     ("sync", "standalone.rs", "leave", "word, old, next,", "word, old, old,"),
     ("sync", "standalone.rs", "leave", """                let Tracked(rest) = wake_crowd(at, command, Tracked(inv), Tracked(mine));
                 proof { mine = rest; }

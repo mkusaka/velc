@@ -434,6 +434,10 @@ struct Template {
 static mut TLS_TEMPLATE: Option<Template> = None;
 #[unsafe(no_mangle)]
 static __velc_live_threads: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(1);
+/// The words of `velc-lock/src/vm.rs`.
+#[unsafe(no_mangle)]
+static __velc_vm_lock: [core::sync::atomic::AtomicI32; 2] =
+    [const { core::sync::atomic::AtomicI32::new(0) }; 2];
 
 #[cfg(target_arch = "aarch64")]
 #[path = "loaded.rs"]
@@ -451,6 +455,7 @@ extern "C" fn __velc_initial_auxv() -> *const usize {
 
 core::arch::global_asm!(
     ".hidden __velc_live_threads",
+    ".hidden __velc_vm_lock",
     ".hidden __velc_cancel_lease_fork_child",
     ".hidden __velc_xid_mode",
     ".hidden __velc_initial_auxv",
@@ -656,6 +661,9 @@ unsafe fn reset_thread_after_fork_or_start() {
         ptr::with_exposed_provenance_mut::<usize>(head).write(head);
         ptr::with_exposed_provenance_mut::<isize>(offset).write(0);
         ptr::with_exposed_provenance_mut::<usize>(pending).write(0);
+    }
+    for word in &__velc_vm_lock {
+        word.store(0, Ordering::Relaxed);
     }
     __velc_live_threads.store(1, Ordering::SeqCst);
     __velc_xid_mode.store(0, Ordering::Release);

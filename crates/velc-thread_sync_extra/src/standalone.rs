@@ -13,6 +13,8 @@ use vstd::{invariant::open_atomic_invariant, prelude::*};
 #[path = "../../velc-lock/src/proof.rs"]
 mod proof;
 use proof::{word::unsigned, *};
+#[path = "../../velc-lock/src/vm.rs"]
+mod vm;
 
 verus! {
 #[repr(C, align(8))]
@@ -22,7 +24,9 @@ pub struct Barrier {
     limit_minus_one: u32,
     arrived: AtomicU32,
     leaving: AtomicU32,
-    reserved: [u32; 3],
+    /// Threads of the round that `vm.rs` does not count yet. Only for a shared one.
+    entering: AtomicU32,
+    reserved: [u32; 2],
 }
 }
 type CleanupFn = unsafe extern "C" fn(*mut c_void);
@@ -616,7 +620,8 @@ pub unsafe extern "C" fn pthread_barrier_init(p: *mut Barrier, a: *const u32, co
             limit_minus_one: limit,
             arrived: AtomicU32::new(0),
             leaving: AtomicU32::new(0),
-            reserved: [0; 3],
+            entering: AtomicU32::new(0),
+            reserved: [0; 2],
         })
     };
     0
@@ -635,6 +640,9 @@ pub unsafe extern "C" fn pthread_barrier_destroy(p: *mut Barrier) -> i32 {
             break;
         }
         futex(&b.leaving, op, left);
+    }
+    if op == 0 {
+        vm::wait();
     }
     0
 }
@@ -670,6 +678,7 @@ fn register(b: &Barrier, limit: u32, op: usize, phase: u32) -> bool {
     b.arrived.store(next, Relaxed);
     if serial {
         b.leaving.store(leaving, Relaxed);
+        b.entering.store(leaving, Relaxed);
         b.phase.store(next_phase(phase), Release);
         futex(&b.phase, barrier_wake(op), i32::MAX as u32);
     }
@@ -677,15 +686,33 @@ fn register(b: &Barrier, limit: u32, op: usize, phase: u32) -> bool {
 }
 
 /// The thread leaves the round, and wakes the others if it is the last. Not
-/// proved either.
+/// proved either. Whoever returns from a shared barrier may unmap it while others
+/// of its process are still here. So all threads get into the count of `vm.rs`
+/// before the first one returns.
 #[verifier::external_body]
 #[inline(always)]
 fn depart(b: &Barrier, op: usize) {
+    if op == 0 {
+        vm::enter();
+        if last_leaver(b.entering.fetch_sub(1, AcqRel)) {
+            futex(&b.entering, barrier_wake(op), i32::MAX as u32);
+        }
+        loop {
+            let n = b.entering.load(Acquire);
+            if n == 0 {
+                break;
+            }
+            futex(&b.entering, op, n);
+        }
+    }
     let leave = b.leaving.as_ptr();
     if last_leaver(b.leaving.fetch_sub(1, AcqRel)) {
         // Destroy may observe zero concurrently. Only the captured address
         // crosses the raw FUTEX_WAKE boundary; don't reborrow/dereference.
         futex_addr(leave, barrier_wake(op), i32::MAX as u32);
+    }
+    if op == 0 {
+        vm::leave();
     }
 }
 

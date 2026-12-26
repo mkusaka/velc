@@ -1,4 +1,4 @@
-use crate::checks;
+use crate::{checks, vm};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::ffi::{c_int, c_void};
@@ -84,6 +84,9 @@ pub unsafe extern "C" fn __mmap(
     if check != 0 {
         return ptr::with_exposed_provenance_mut(errno(check) as usize);
     }
+    if flags & 0x10 != 0 {
+        vm::wait();
+    }
     let r = raw(
         9,
         addr as usize,
@@ -114,6 +117,9 @@ extern "C" fn __velc_mremap(
         Ok(dst) => dst,
         Err(e) => return ptr::with_exposed_provenance_mut(errno(e) as usize),
     };
+    if flags & 2 != 0 {
+        vm::wait();
+    }
     ptr::with_exposed_provenance_mut(
         ret(raw(25, old, old_len, new_len, flags as usize, dst, 0)) as usize
     )
@@ -132,6 +138,7 @@ pub unsafe extern "C" fn __mprotect(addr: *mut c_void, n: usize, prot: c_int) ->
 /// The mapping is owned by the caller and no live aliases survive unmapping.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn __munmap(addr: *mut c_void, n: usize) -> c_int {
+    vm::wait();
     ret(call(11, addr as usize, n, 0)) as c_int
 }
 

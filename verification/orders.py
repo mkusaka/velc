@@ -25,14 +25,14 @@ HERE = ROOT / "verification/orders"
 # Name with the number of threads: the most preemptions, or None for all orders.
 TESTS = {"lock2": None, "lock3": 3, "stream2": None, "stream3": 3, "mutex2": None, "mutex3": 3, "shared2": None,
          "shared3": 2, "once2": None, "once3": 2, "cond2": None, "cond3": 3, "quit2": 5, "quit3": 3,
-         "timed3": 3, "spin2": None, "spin3": 1, "barrier2": 4, "barrier3": 2, "drawer2": None, "drawer3": 3,
+         "timed3": 3, "spin2": None, "spin3": 1, "barrier2": 4, "barrier3": 2, "unmap2": 4, "gone3": 2, "drawer2": None, "drawer3": 3,
          "berth2": None, "berth3": None}
 # File, right, wrong, tests that must fail.
 SYNC, EXTRA = "velc-sync/src/standalone.rs", "velc-thread_sync_extra/src/standalone.rs"
 WAIT = "velc-wait/src/standalone.rs"
 LOCK, STREAM, NORMAL = "velc-lock/src/lib.rs", "velc-stdio/src/stream_lock.rs", "velc-wait/src/normal.rs"
 COND, GATE = "velc-wait/src/cond.rs", "velc-wait/src/gate.rs"
-WORD = "velc-lock/src/word.rs"
+WORD, VM = "velc-lock/src/word.rs", "velc-lock/src/vm.rs"
 ALLOC, POOL = "velc-alloc/src/allocator.rs", "velc-alloc/src/pool.rs"
 ROWS = [
     (LOCK, "FREE, HELD, Ordering::Acquire", "FREE, HELD, Ordering::Relaxed", ["lock2"]),
@@ -64,6 +64,12 @@ ROWS = [
     (POOL, "cast_mut(), Ordering::Release)", "cast_mut(), Ordering::Relaxed)", ["berth2"]),
     # The last thread ends the barrier although others still use it.
     (EXTRA, "if left == 0 {", "if left == 0 || op != 0 {", ["barrier2"]),
+    # A thread returns from a shared barrier and unmaps it before the others are done.
+    (EXTRA, "if n == 0 {\n                break;", "if n != 100 {\n                break;", ["unmap2"]),
+    (EXTRA, "        vm::enter();\n        if last", "        if last", ["unmap2"]),
+    (VM, "waiting.fetch_add(0, SeqCst) != 0", "false", ["unmap2"]),
+    # The process whose thread owes the wake has unmapped the lock.
+    (SYNC, "if wake || more {", "if wake {", ["gone3"]),
     (GATE, "let order = Acquire;", "let order = Relaxed;", ["timed3"]),
     (GATE, "let order = Release;", "let order = Relaxed;", ["timed3"]),
     # A signal does not wait for a thread that gives up, or it is not told.
@@ -141,6 +147,16 @@ pub fn with(a: &Lock, _: u32, inside: &dyn Fn()) {
     a.acquire();
     inside();
     a.release();
+}
+""")
+    vm = read(VM)
+    vm = vm[:vm.index("#[inline(always)]\nfn futex(")]
+    (tree / "vm.rs").write_text(vm.replace(block(vm, "unsafe extern"), """loom::lazy_static! {
+    static ref __velc_vm_lock: [AtomicI32; 2] = [AtomicI32::new(0), AtomicI32::new(0)];
+}
+""").replace('core::arch::global_asm!(".hidden __velc_vm_lock");', "") + """
+fn futex(word: &AtomicI32, operation: usize, value: i32) {
+    if operation == 129 { crate::kernel::wake(core::ptr::from_ref(word).addr(), value as usize) } else { crate::kernel::wait_signed(word, value); }
 }
 """)
     stream = read(STREAM)
@@ -242,11 +258,11 @@ pub struct Deadline { sec: i64, nsec: i64 }
               + functions(unit, "live address expired count_waiter pause enter leave take __pthread_rwlock_unlock"),
               pause, ("spins < 32", "spins < 1")) + """
 fn futex(a: *const AtomicU32, operation: usize, value: u32, _: *const Deadline) -> isize {
-    if operation == 129 { crate::kernel::wake(a.addr(), value as usize); return 0; }
+    if operation & 127 == 1 { crate::kernel::wake(a.addr(), value as usize); return 0; }
     // SAFETY: a waiter names a live word.
     -crate::kernel::wait(unsafe { &*a }, value) as isize
 }
-pub fn new() -> RwLock { RwLock { word: AtomicU32::new(0), waiters: AtomicU32::new(0), shared: 0, reserved: [0; 11] } }
+pub fn new(shared: u32) -> RwLock { RwLock { word: AtomicU32::new(0), waiters: AtomicU32::new(0), shared, reserved: [0; 11] } }
 pub fn lock(a: &RwLock, writer: bool) { assert_eq!(take((&raw const *a).cast_mut(), writer, true, ptr::null()), 0); }
 pub fn unlock(a: &RwLock) { assert_eq!(__pthread_rwlock_unlock((&raw const *a).cast_mut()), 0); }
 """)
@@ -256,6 +272,8 @@ use vstd::{invariant::open_atomic_invariant, prelude::*};
 #[path = "proof.rs"]
 mod proof;
 use proof::{word::unsigned, *};
+#[path = "vm.rs"]
+mod vm;
 const TAKEN: u32 = 16;
 """ + calls(unit) + replace(functions(unit, "spin_wait spin_give_back spin_try live_spin pthread_spin_lock pthread_spin_trylock"
                                          " pthread_spin_unlock relax"), pause)
@@ -268,7 +286,7 @@ const TAKEN: u32 = 16;
 fn futex(a: &AtomicU32, operation: usize, value: u32) { futex_addr(a, operation, value) }
 fn futex_addr(a: *const AtomicU32, operation: usize, value: u32) {
     // SAFETY: a waiter names a live word.
-    if operation == 129 { crate::kernel::wake(a.addr(), value as usize) } else { crate::kernel::wait(unsafe { &*a }, value); }
+    if operation & 127 == 1 { crate::kernel::wake(a.addr(), value as usize) } else { crate::kernel::wait(unsafe { &*a }, value); }
 }
 pub fn new_once() -> AtomicU32 { AtomicU32::new(0) }
 pub fn once(a: &AtomicU32, init: impl Fn() -> bool) {
@@ -284,9 +302,9 @@ pub fn spin(a: &AtomicU32, id: u32, inside: &dyn Fn()) {
     inside();
     pthread_spin_unlock(p);
 }
-pub fn new_barrier(threads: u32) -> Barrier {
+pub fn new_barrier(threads: u32, shared: bool) -> Barrier {
     let zero = || AtomicU32::new(0);
-    Barrier { gate: zero(), phase: zero(), limit_minus_one: threads - 1, arrived: zero(), leaving: zero(), reserved: [0; 3] }
+    Barrier { gate: zero(), phase: zero(), limit_minus_one: threads - 1 | (shared as u32) << 31, arrived: zero(), leaving: zero(), entering: zero(), reserved: [0; 2] }
 }
 pub fn join(b: &Barrier) -> bool { pthread_barrier_wait((&raw const *b).cast_mut()) == -1 }
 /// Other data is in the memory afterwards. `untouched` says whether it stays.
@@ -294,6 +312,14 @@ pub fn destroy(b: &Barrier) {
     assert_eq!(pthread_barrier_destroy((&raw const *b).cast_mut()), 0);
     b.phase.store(0, Relaxed);
     b.leaving.store(100, Relaxed);
+}
+/// The same after `munmap`, by any thread.
+pub fn unmap(b: &Barrier) {
+    vm::wait();
+    b.phase.store(0, Relaxed);
+    b.entering.store(100, Relaxed);
+    let left = b.leaving.swap(100, AcqRel);
+    assert!(left == 0 || left == 100, "assertion: still used");
 }
 pub fn untouched(b: &Barrier) -> bool { b.leaving.load(Relaxed) == 100 }
 """)

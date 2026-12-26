@@ -268,7 +268,7 @@ fn leave(rw: &RwLock, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Track
     requires of(rw, inv), owns(share, inv, part(alone)),
     ensures r.1@.id() == share.id(), owns(r.1@, inv, if r.0 { nothing() } else { part(alone) }),
 {
-    let word = &rw.word;
+    let (word, waiters) = (&rw.word, &rw.waiters);
     let at = address(word);
     let command = state::command(rw.shared, true);
     let tracked mut mine = share;
@@ -281,6 +281,10 @@ fn leave(rw: &RwLock, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Track
         let Some((next, wake)) = state::leave(old) else {
             return (false, Tracked(mine));
         };
+        // Another thread of this process can take the lock, give it back and
+        // unmap it before the wake below, which then finds no memory. So who
+        // gives back a shared lock does not trust the mark alone.
+        let more = rw.shared != 0 && unsigned::glance(waiters) != 0;
         let done;
         open_atomic_invariant!(inv => c => {
             let ghost before = c;
@@ -292,7 +296,7 @@ fn leave(rw: &RwLock, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Track
             }
         });
         if done.is_ok() {
-            if wake {
+            if wake || more {
                 let Tracked(rest) = wake_crowd(at, command, Tracked(inv), Tracked(mine));
                 proof { mine = rest; }
             }

@@ -428,7 +428,14 @@ pub unsafe extern "C" fn pthread_mutex_init(p: *mut Mutex, a: *const u32) -> i32
     0
 }
 #[unsafe(no_mangle)]
-pub extern "C" fn pthread_mutex_destroy(_p: *mut Mutex) -> i32 {
+/// # Safety
+/// An initialized mutex that nobody owns or waits for.
+pub unsafe extern "C" fn pthread_mutex_destroy(p: *mut Mutex) -> i32 {
+    // A thread that gave back a robust mutex can still have it as the pending
+    // one of its list. Other data may come to the same memory now.
+    if unsafe { (*p).kind } & 132 == 132 {
+        vm::wait();
+    }
     0
 }
 
@@ -714,6 +721,8 @@ pub unsafe extern "C" fn pthread_cond_wait(p: *mut Cond, m: *mut Mutex) -> i32 {
     unsafe { __pthread_cond_timedwait(p, m, ptr::null()) }
 }
 mod c11;
+#[path = "../../velc-lock/src/vm.rs"]
+mod vm;
 mod cond;
 #[cfg(verus_keep_ghost)]
 mod cond_state;
