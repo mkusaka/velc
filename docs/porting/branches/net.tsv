@@ -309,7 +309,7 @@ legacy/err.c:warn	crates/velc-stdio/src/va_entry_aarch64.S:warn	0	same	tests/aar
 legacy/err.c:warnx	crates/velc-stdio/src/va_entry_aarch64.S:warnx	0	same	tests/aarch64/gaps/writes.c	
 legacy/err.c:err	crates/velc-stdio/src/va_entry_aarch64.S:err	0	same	tests/aarch64/gaps/writes.c	
 legacy/err.c:errx	crates/velc-stdio/src/va_entry_aarch64.S:errx	0	same	tests/aarch64/gaps/writes.c	
-legacy/euidaccess.c:euidaccess	crates/velc-fsstat/src/standalone.rs:eaccess	0	open: without faccessat2 (Linux before 5.8) and with other effective ids velc fails with ENOSYS where the C asks a child	tests/fsstat/smoke.c	the same with faccessat2; the old kernel was not run
+legacy/euidaccess.c:euidaccess	crates/velc-fsstat/src/standalone.rs:eaccess	0	same	tests/aarch64/gaps/fallbacks.c	the fallback without faccessat2 came with fix(fsstat): AT_EACCESS works without faccessat2
 legacy/ftw.c:ftw	crates/velc-ftw/src/standalone.rs:ftw	0	fixed fix(ftw): do not follow links in ftw	tests/aarch64/gaps/dirs.c	
 legacy/futimes.c:futimes	crates/velc-fsmeta/src/fsmeta.rs:via_timeval	1	fixed fix(fsmeta): let the kernel check the time of futimes and lutimes	tests/aarch64/gaps/queries.c	
 legacy/getdtablesize.c:getdtablesize	crates/velc-confquery/src/standalone.rs:getdtablesize	1	same	tests/aarch64/gaps/queries.c	
