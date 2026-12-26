@@ -975,13 +975,13 @@ thread_sync_extra	pthread_spin_init	checked
 thread_sync_extra	pthread_spin_lock	partial	spin_lock spin_wait	exchange_weak glance live_unsigned relax
 thread_sync_extra	pthread_spin_trylock	partial	spin_try spin_trylock	exchange live_unsigned
 thread_sync_extra	pthread_spin_unlock	partial	spin_give_back spin_unlock	live_unsigned owned_by_caller store
-sem	sem_destroy	unproven		
-sem	sem_getvalue	partial	count read	live
-sem	sem_init	partial	initial	
-sem	sem_post	partial	count error post publish read read_waiters	live wake word
-sem	sem_timedwait	partial	count deadline_error error leave park_marker read read_waiters retry take try_once try_take wait_for_token wait_op	live malformed park pause word
-sem	sem_trywait	partial	count take try_once try_take	live
-sem	sem_wait	partial	count deadline_error error leave park_marker read read_waiters retry take try_once try_take wait_for_token wait_op	live malformed park pause word
+sem	sem_destroy	proven		
+sem	sem_getvalue	proven	count read tokens_now	live store
+sem	sem_init	proven	initial make	fail fresh place
+sem	sem_post	proven	count error post post_answer publish read read_waiters wake	fail kernel_wake live word
+sem	sem_timedwait	proven	count deadline_error error leave park park_marker read read_waiters retry take try_answer try_take wait_answer wait_for_token wait_once wait_op	allow_cancellation cancellation_point fail hold_cancellation kernel_wait live malformed pause word
+sem	sem_trywait	proven	count take try_answer try_take	fail live
+sem	sem_wait	proven	count deadline_error error leave park park_marker read read_waiters retry sem_timedwait take try_answer try_take wait_answer wait_for_token wait_once wait_op	allow_cancellation cancellation_point fail hold_cancellation kernel_wait live malformed pause word
 namedsem	sem_close	partial	attempt error flags give_back initial mode_for paired queue release_owned released retry_existing retry_publish span try_owned wait_owned	exchange glance live_signed owned_by_caller park pause swap unpark
 namedsem	sem_open	unproven		
 namedsem	sem_unlink	partial	attempt error flags give_back initial mode_for paired queue release_owned retry_existing retry_publish span try_owned wait_owned	exchange glance live_signed owned_by_caller park pause swap unpark
