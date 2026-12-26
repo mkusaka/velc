@@ -118,6 +118,7 @@ interpreter: build fallback
 	bash tests/loader/name-probe-negative.sh
 	bash tests/loader/copy-extent-negative.sh
 	bash tests/loader/startup-filter.sh target/velc
+	bash tests/loader/damaged.sh target/velc
 	./tests/loader/check.sh target/sse2
 	./tests/loader/check.sh target/avx2
 	./tests/chain/check.sh target/velc
