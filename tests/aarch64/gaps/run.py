@@ -24,6 +24,7 @@ NS = ["unshare", "-Urnmui", "--propagation", "private"]
 ROOT = ["sudo", "-n", "unshare", "-nmui", "--propagation", "private"]
 ETC = ["sh", "-c", 'mount -t tmpfs etc /etc && exec "$0"']
 RUN = ["sh", "-c", 'mount -t tmpfs etc /etc && mount -t tmpfs run /run && exec "$0"']
+DEV = ["sh", "-c", 'mount -t tmpfs dev /dev && exec "$0"']
 NET = ["sh", "-c", """
 ip link set lo up; ip link add dum0 address 02:00:00:00:00:01 type dummy; ip link add fifteencharsxxx address 02:00:00:00:00:02 type dummy
 ip addr add 10.5.0.1/20 brd 10.5.15.255 dev dum0; ip addr add 10.5.9.1 peer 10.5.9.2/32 dev dum0 label dum0:x
@@ -60,6 +61,7 @@ TESTS = {
     "compress": [],
     "dirs": [],
     "environ": [],
+    "logging": [*NS, *DEV],
 }
 
 
