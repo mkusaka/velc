@@ -38,6 +38,7 @@ TESTS = {
     "shadow": [*NS, *ETC],
     "names": [],
     "catalogs": [],
+    "bounds": [],
     "admin": [*NS, "-pf", "--mount-proc"],
     "ids": [*ROOT, "-pf", "--mount-proc"],
     "clone": [],
