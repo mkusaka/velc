@@ -18,9 +18,7 @@ for cfg in both leaf;do opts=();[[ $cfg = both ]]||opts=(-DLEAF_ONLY)
  test "$(cat "$d/$cfg-$owner.out")" = LMT; test ! -s "$d/$cfg-$owner.err";done
  test "$digest" = "$(sha256sum "$d/$cfg" "$d/libtstate.so")"
 done
-# Unique strong public startup TLS is now admitted. A valid weak public
-# definition is still outside the bounded binding profile. The pinned loader
-# runs both DSOs; the candidate must admit strong and reject weak pre-init.
+# A public definition may be strong or weak.
 for binding in strong weak;do
  attr="";elf=GLOBAL
  if [[ "$binding" = weak ]];then attr="__attribute__((weak))";elf=WEAK;fi
@@ -33,10 +31,9 @@ for binding in strong weak;do
   so="$MUSL_SO";[[ $owner != velc ]]||so="$core/libc.so";ln -sfn "$(realpath "$so")" "$d/chosen"
   rc=0;(cd "$d/away";timeout 10 env -i "$d/leaf" "$d/libtstate.so") >"$d/public.out" 2>"$d/public.err" || rc=$?
   test ! -s "$d/public.err"
-  if [[ $owner = velc && $binding = weak ]];then test "$rc" = 127;test ! -s "$d/public.out"
-  else test "$rc" = 0;test "$(cat "$d/public.out")" = LMT;fi
+  test "$rc" = 0;test "$(cat "$d/public.out")" = LMT
  done
  test "$digest" = "$(sha256sum "$d/leaf" "$d/libtstate.so")"
 done
-echo 'PASS startup sibling TLS policy: unique strong accepted by both, weak accepted only by reference and cleanly refused before initialization'
+echo 'PASS startup sibling TLS policy: strong and weak public definitions as with musl'
 echo 'PASS startup TLS: same PIE initialized executable TLS with relocated file pointers, local-dynamic sibling modules in both numbering layouts, six independent thread records'
