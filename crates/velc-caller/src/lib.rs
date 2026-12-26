@@ -178,14 +178,30 @@ unsafe fn lend<T>(data: *mut T, n: usize) -> (r: Tracked<Cells<T>>)
     Tracked::assume_new()
 }
 
-/// A string that ends with the character `stop`, from some character on. It is
-/// read only as far as it is needed.
-pub(crate) struct Text<'a, T> {
+/// What a string of these elements ends with.
+pub(crate) trait End: Sized {
+    spec fn end(self) -> bool;
+}
+impl End for u8 {
+    #[inline(always)]
+    open spec fn end(self) -> bool { self == 0 }
+}
+impl End for i32 {
+    #[inline(always)]
+    open spec fn end(self) -> bool { self == 0 }
+}
+impl End for *mut u8 {
+    #[inline(always)]
+    open spec fn end(self) -> bool { self@.addr == 0 }
+}
+
+/// A string that ends with the first element for which `end` holds, from some
+/// element on. It is read only as far as it is needed.
+pub(crate) struct Text<'a, T: End> {
     at: *const T,
     n: Ghost<int>,
     cells: Tracked<&'a Cells<T>>,
     from: Ghost<int>,
-    stop: Ghost<T>,
     base: Ghost<*mut T>,
 }
 
@@ -194,11 +210,11 @@ pub(crate) open spec fn within<T>(cells: Cells<T>, base: *mut T, n: int, at: *co
     holds(cells, base, n) && at as *mut T == place(base, i)
 }
 
-/// `n` characters that are not `stop`, and then `stop`.
-pub(crate) open spec fn ends<T>(cells: Cells<T>, n: int, stop: T) -> bool {
+/// `n` elements for which `end` does not hold, and then one for which it does.
+pub(crate) open spec fn ends<T: End>(cells: Cells<T>, n: int) -> bool {
     &&& 0 <= n
     &&& forall|i: int| #![trigger cells.map[i]] 0 <= i <= n ==>
-        cells.map[i].is_init() && (cells.map[i].value() == stop <==> i == n)
+        cells.map[i].is_init() && (cells.map[i].value().end() <==> i == n)
 }
 
 impl<'a> Text<'a, u8> {
@@ -206,9 +222,10 @@ impl<'a> Text<'a, u8> {
     /// As for `string`.
     #[inline(always)]
     pub(crate) unsafe fn bytes(at: *const u8) -> (r: Self)
-        ensures r.stop() == 0,
+        ensures r.rest().len() < usize::MAX,
     {
-        unsafe { Self::new(at, Ghost(0u8)) }
+        broadcast use vstd::layout::layout_of_primitives;
+        unsafe { Self::new(at) }
     }
 }
 impl<'a> Text<'a, i32> {
@@ -216,22 +233,31 @@ impl<'a> Text<'a, i32> {
     /// As for `string`.
     #[inline(always)]
     pub(crate) unsafe fn wide(at: *const i32) -> (r: Self)
-        ensures r.stop() == 0,
+        ensures r.rest().len() < usize::MAX,
     {
-        unsafe { Self::new(at, Ghost(0i32)) }
+        broadcast use vstd::layout::layout_of_primitives;
+        unsafe { Self::new(at) }
+    }
+}
+impl<'a> Text<'a, *mut u8> {
+    /// # Safety
+    /// As for `string`; a null pointer ends the array.
+    #[inline(always)]
+    pub(crate) unsafe fn pointers(at: *const *mut u8) -> (r: Self)
+        ensures r.rest().len() < usize::MAX,
+    {
+        broadcast use {vstd::layout::layout_of_primitives, vstd::layout::layout_of_references_and_pointers_for_sized_types};
+        assert(vstd::layout::size_of::<*mut u8>() == vstd::layout::size_of::<usize>());
+        unsafe { Self::new(at) }
     }
 }
 
-impl<'a, T> Text<'a, T> {
+impl<'a, T: End> Text<'a, T> {
     #[verifier::type_invariant]
     spec fn valid(self) -> bool {
         &&& within(*self.cells@, self.base@, self.n@ + 1, self.at, self.from@)
-        &&& ends(*self.cells@, self.n@, self.stop@)
+        &&& ends(*self.cells@, self.n@)
         &&& 0 <= self.from@ <= self.n@
-    }
-
-    pub(crate) closed spec fn stop(self) -> T {
-        self.stop@
     }
 
     /// The characters that are left, without the last one.
@@ -242,19 +268,21 @@ impl<'a, T> Text<'a, T> {
     /// # Safety
     /// As for `string`.
     #[inline(always)]
-    unsafe fn new(at: *const T, stop: Ghost<T>) -> (r: Self)
-        ensures r.stop() == stop@,
+    unsafe fn new(at: *const T) -> (r: Self)
+        ensures width::<T>() > 0 ==> r.rest().len() < usize::MAX,
     {
-        let (n, cells) = unsafe { string(at, stop) };
+        let (n, cells) = unsafe { string(at) };
         let ghost base = at as *mut T;
         assert(place(base, 0) == base);
-        Self { at, n, cells, from: Ghost(0), stop, base: Ghost(base) }
+        proof { inside::<T>(at@.addr as int, n@, n@ + 1); }
+        assert(width::<T>() > 0 ==> n@ + 1 <= (n@ + 1) * width::<T>()) by (nonlinear_arith) requires n@ >= 0;
+        Self { at, n, cells, from: Ghost(0), base: Ghost(base) }
     }
 
     /// The next character, or the one at the end.
     #[inline(always)]
     pub(crate) fn peek(&self) -> (r: &'a T)
-        ensures *r == self.stop() <==> self.rest().len() == 0, *r != self.stop() ==> *r == self.rest()[0],
+        ensures (*r).end() <==> self.rest().len() == 0, !(*r).end() ==> *r == self.rest()[0],
     {
         proof { use_type_invariant(self); }
         let Tracked(cells) = self.cells;
@@ -265,7 +293,7 @@ impl<'a, T> Text<'a, T> {
     #[inline(always)]
     pub(crate) fn skip(&mut self)
         requires old(self).rest().len() > 0,
-        ensures final(self).rest() == old(self).rest().skip(1), final(self).stop() == old(self).stop(),
+        ensures final(self).rest() == old(self).rest().skip(1),
     {
         proof {
             use_type_invariant(&*self);
@@ -276,7 +304,7 @@ impl<'a, T> Text<'a, T> {
             assert(place(base, self.from@ + 1)@.addr == self.at@.addr + width::<T>());
         }
         let at = self.at.with_addr(self.at.addr() + size_of::<T>());
-        *self = Self { at, n: self.n, cells: self.cells, from: Ghost(self.from@ + 1), stop: self.stop, base: self.base };
+        *self = Self { at, n: self.n, cells: self.cells, from: Ghost(self.from@ + 1), base: self.base };
         proof { assert(self.rest() =~= old(self).rest().skip(1)); }
     }
 }
@@ -284,14 +312,14 @@ impl<'a, T> Text<'a, T> {
 /// The string of a C caller.
 ///
 /// # Safety
-/// `at` is aligned. The characters from there up to the first `stop` have a value
+/// `at` is aligned. The characters from there up to the first that ends it have a value
 /// and do not change during `'a`.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn string<'a, T>(at: *const T, stop: Ghost<T>) -> (r: (Ghost<int>, Tracked<&'a Cells<T>>))
-    ensures holds(*r.1@, at as *mut T, r.0@ + 1), ends(*r.1@, r.0@, stop@),
+unsafe fn string<'a, T: End>(at: *const T) -> (r: (Ghost<int>, Tracked<&'a Cells<T>>))
+    ensures holds(*r.1@, at as *mut T, r.0@ + 1), ends(*r.1@, r.0@),
 {
-    let _ = (at, stop);
+    let _ = at;
     (Ghost::assume_new(), Tracked::assume_new())
 }
 
@@ -308,6 +336,25 @@ pub(crate) unsafe fn measured<'a>(at: *const u8) -> (r: &'a [u8])
     unsafe { CStr::from_ptr(at.cast()).to_bytes() }
 }
 
+/// The same, but no byte from `most` on is read.
+///
+/// # Safety
+/// As for `string`, or `at` has `most` bytes with a value that nobody changes
+/// during `'a`.
+#[verifier::external_body]
+#[inline(always)]
+pub(crate) unsafe fn limited<'a>(at: *const u8, most: usize) -> (r: &'a [u8])
+    ensures r.len() <= most, forall|i: int| 0 <= i < r.len() ==> #[trigger] r@[i] != 0,
+{
+    let mut n = 0;
+    // SAFETY: the bytes before were not zero.
+    while n < most && unsafe { at.add(n).read() } != 0 {
+        n += 1;
+    }
+    // SAFETY: these bytes were read.
+    unsafe { slice::from_raw_parts(at, n) }
+}
+
 /// Bytes of a C caller that this call reads.
 ///
 /// # Safety
@@ -316,7 +363,7 @@ pub(crate) unsafe fn measured<'a>(at: *const u8) -> (r: &'a [u8])
 #[verifier::external_body]
 #[inline(always)]
 pub(crate) unsafe fn bytes<'a>(data: *const u8, n: usize) -> (r: &'a [u8])
-    ensures r.len() == n,
+    ensures r.len() == n, n <= isize::MAX,
 {
     if n == 0 { return &[]; }
     // SAFETY: the contract.

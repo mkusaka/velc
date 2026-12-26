@@ -1,9 +1,55 @@
 //! Local byte-buffer questions and resource records. No network or resolver.
 use super::wire::{decode16, decode32};
-use super::wire_names::{self, message};
-use core::ptr::null;
+#[cfg(verus_keep_ghost)]
+use super::wire_names::span;
+use super::{
+    caller::Room,
+    wire_names::{self, message, usable},
+};
+use core::{mem::MaybeUninit, ptr::null};
 use vstd::prelude::*;
 
+/// The memory of a handle that has no values yet.
+#[repr(C)]
+struct Blank {
+    begin: MaybeUninit<*const u8>,
+    end: MaybeUninit<*const u8>,
+    id: MaybeUninit<u16>,
+    flags: MaybeUninit<u16>,
+    counts: MaybeUninit<[u16; 4]>,
+    sections: [MaybeUninit<*const u8>; 4],
+    section: MaybeUninit<i32>,
+    record: MaybeUninit<i32>,
+    cursor: MaybeUninit<*const u8>,
+}
+
+/// An `ns_rr`, which need not have values.
+#[repr(C)]
+pub struct Record {
+    name: [MaybeUninit<u8>; 1025],
+    kind: MaybeUninit<u16>,
+    class: MaybeUninit<u16>,
+    ttl: MaybeUninit<u32>,
+    rdlength: MaybeUninit<u16>,
+    rdata: MaybeUninit<*const u8>,
+}
+
+const _: () = assert!(
+    core::mem::size_of::<Msg>() == 80
+        && core::mem::offset_of!(Msg, sections) == 32
+        && core::mem::offset_of!(Msg, cursor) == 72
+        && core::mem::size_of::<Blank>() == 80
+        && core::mem::offset_of!(Blank, sections) == 32
+        && core::mem::offset_of!(Blank, section) == 64
+        && core::mem::offset_of!(Blank, record) == 68
+        && core::mem::offset_of!(Blank, cursor) == 72
+        && core::mem::size_of::<Record>() == 1048
+        && core::mem::offset_of!(Record, kind) == 1026
+        && core::mem::offset_of!(Record, ttl) == 1032
+        && core::mem::offset_of!(Record, rdata) == 1040
+);
+
+verus! {
 #[repr(C)]
 pub struct Msg {
     begin: *const u8,
@@ -16,28 +62,6 @@ pub struct Msg {
     record: i32,
     cursor: *const u8,
 }
-
-#[repr(C)]
-pub struct Record {
-    name: [core::ffi::c_char; 1025],
-    kind: u16,
-    class: u16,
-    ttl: u32,
-    rdlength: u16,
-    rdata: *const u8,
-}
-
-const _: () = assert!(
-    core::mem::size_of::<Msg>() == 80
-        && core::mem::offset_of!(Msg, sections) == 32
-        && core::mem::offset_of!(Msg, cursor) == 72
-        && core::mem::size_of::<Record>() == 1048
-        && core::mem::offset_of!(Record, kind) == 1026
-        && core::mem::offset_of!(Record, ttl) == 1032
-        && core::mem::offset_of!(Record, rdata) == 1040
-);
-
-verus! {
 
 #[derive(Clone, Copy)]
 #[repr(C)]
@@ -270,6 +294,98 @@ fn tail(s:&[u8],at:usize)->(r:Option<Tail>)
         _=>None,
     }
 }
+
+/// The byte at position `k` of the message, or its end.
+#[inline(always)]
+fn spot(begin:*const u8,k:usize)->(r:*const u8)
+    requires begin@.addr+k<=usize::MAX,
+    ensures r@.addr==begin@.addr+k,r@.provenance==begin@.provenance,
+{begin.with_addr(begin.addr()+k)}
+
+/// Whether `at` points into the message of this handle, or to its end.
+spec fn belongs(h:Msg,at:*const u8)->bool {
+    &&& at@.provenance==h.begin@.provenance
+    &&& h.begin@.addr<=at@.addr<=h.begin@.addr+span(h.begin,h.end)
+}
+
+/// What was read of a record. The parts after a malformed one are missing.
+struct Parsed {
+    kind:Option<(u16,u16)>,
+    tail:Option<(u32,u16)>,
+    data:Option<*const u8>,
+    code:i32,
+}
+
+/// musl's ns_parserr. The handle keeps the place that was reached, also after an
+/// error.
+#[inline(always)]
+fn parse(s:&[u8],h:&mut Msg,section:i32,requested:i32,name:Room<'_,u8>)->(r:Parsed)
+    requires s.len()==span(old(h).begin,old(h).end),name.all().len()<=254,
+    ensures
+        final(h).begin==old(h).begin,final(h).end==old(h).end,
+        final(h).id==old(h).id,final(h).flags==old(h).flags,
+        final(h).counts==old(h).counts,final(h).sections==old(h).sections,
+        final(h).cursor==old(h).cursor
+            || belongs(*final(h),final(h).cursor)
+            || exists|i:int|0<=i<4 && final(h).cursor==#[trigger] old(h).sections[i],
+        r.code==0 ==> r.kind.is_some() && r.tail.is_some() && r.data.is_some()
+            && belongs(*final(h),final(h).cursor),
+        r.data.is_some() ==> {
+            let (data,length)=(r.data.unwrap(),r.tail.unwrap().1);
+            &&& r.tail.is_some()
+            &&& if section==0 {data@.addr==0 && length==0} else {
+                belongs(*final(h),data)
+                && data@.addr+length<=h_end(*final(h))
+            }
+        },
+{
+    let mut r=Parsed{kind:None,tail:None,data:None,code:INDEX};
+    if section<0 || section>=4 {return r;}
+    let place=section as usize;
+    let start=h.sections[place];
+    let count=h.counts[place];
+    if section!=h.section {
+        h.section=section;
+        h.record=0;
+        h.cursor=start;
+    }
+    let Some(target)=choose_index(section,requested,h.record,count) else {return r;};
+    if target<h.record {
+        h.record=0;
+        h.cursor=start;
+    }
+    r.code=SIZE;
+    let begin=h.begin;
+    let mut at=h.cursor.addr().wrapping_sub(begin.addr());
+    if target>h.record {
+        let Some(next)=skip(s,at,section==0,(target as i64-h.record as i64) as u32) else {return r;};
+        at=next;
+        h.record=target;
+        h.cursor=spot(begin,at);
+    }
+    let Some((after,_))=wire_names::expand(s,at,name) else {return r;};
+    h.cursor=spot(begin,after);
+    let Some(k)=kind(s,after) else {return r;};
+    h.cursor=spot(begin,k.next);
+    r.kind=Some((k.kind,k.class));
+    if section==0 {
+        r.tail=Some((0,0));
+        r.data=Some(null());
+    } else {
+        let Some(t)=tail(s,k.next) else {return r;};
+        h.cursor=spot(begin,t.data);
+        r.tail=Some((t.ttl,t.length));
+        let Some(next)=t.next else {return r;};
+        r.data=Some(h.cursor);
+        h.cursor=spot(begin,next);
+    }
+    h.record=following_index(target);
+    r.code=0;
+    r
+}
+spec fn h_end(h:Msg)->int {h.begin@.addr+span(h.begin,h.end)}
+const SIZE:i32=90;
+const INDEX:i32=19;
 }
 
 #[unsafe(no_mangle)]
@@ -284,8 +400,6 @@ fn fail(code: i32) -> i32 {
     unsafe { __errno_location().write(code) };
     -1
 }
-const SIZE: i32 = 90;
-const INDEX: i32 = 19;
 
 /// Every count is allowed: a negative one never ends before the message does.
 ///
@@ -316,11 +430,10 @@ pub unsafe extern "C" fn ns_skiprr(
 pub unsafe extern "C" fn ns_initparse(msg: *const u8, length: i32, handle: *mut Msg) -> i32 {
     // For a negative length this is only an address; nothing uses it.
     let end = msg.wrapping_offset(length as isize);
-    // SAFETY: handle is writable; no reference to it is formed.
-    unsafe {
-        (&raw mut (*handle).begin).write(msg);
-        (&raw mut (*handle).end).write(end);
-    }
+    // SAFETY: handle is writable, and its fields may have no value.
+    let h = unsafe { &mut *handle.cast::<Blank>() };
+    h.begin.write(msg);
+    h.end.write(end);
     // SAFETY: `end` is after msg only if length is positive, and then the
     // contract supplies the bytes between them.
     let s = unsafe { message(msg, end) };
@@ -328,42 +441,24 @@ pub unsafe extern "C" fn ns_initparse(msg: *const u8, length: i32, handle: *mut 
         return fail(SIZE);
     };
     let plan = layout(s, head.counts);
-    // SAFETY: handle is writable.
-    unsafe {
-        (&raw mut (*handle).id).write(head.id);
-        (&raw mut (*handle).flags).write(head.flags);
-        (&raw mut (*handle).counts).write(head.counts);
-    }
+    h.id.write(head.id);
+    h.flags.write(head.flags);
+    h.counts.write(head.counts);
     // Like the reference, set the sections up to the malformed one.
-    for (i, (at, count)) in plan
-        .starts
-        .iter()
-        .zip(head.counts)
-        .take(plan.known)
-        .enumerate()
-    {
-        let start = if count == 0 {
+    let known = plan.starts.iter().zip(head.counts).take(plan.known);
+    for (place, (at, count)) in h.sections.iter_mut().zip(known) {
+        place.write(if count == 0 {
             null()
         } else {
             msg.wrapping_add(*at)
-        };
-        // SAFETY: i is below 4, the length of both arrays.
-        unsafe {
-            (&raw mut (*handle).sections)
-                .cast::<*const u8>()
-                .add(i)
-                .write(start);
-        }
+        });
     }
     if !plan.complete {
         return fail(SIZE);
     }
-    // SAFETY: handle is writable.
-    unsafe {
-        (&raw mut (*handle).section).write(4);
-        (&raw mut (*handle).record).write(-1);
-        (&raw mut (*handle).cursor).write(null());
-    }
+    h.section.write(4);
+    h.record.write(-1);
+    h.cursor.write(null());
     0
 }
 
@@ -383,73 +478,23 @@ pub unsafe extern "C" fn ns_parserr(
 ) -> i32 {
     // SAFETY: handle is initialized and nothing else uses it during the call.
     let h = unsafe { &mut *handle };
-    let place = usize::try_from(section).unwrap_or(4);
-    let (Some(&start), Some(&count)) = (h.sections.get(place), h.counts.get(place)) else {
-        return fail(INDEX);
-    };
-    if section != h.section {
-        h.section = section;
-        h.record = 0;
-        h.cursor = start;
-    }
-    let Some(target) = choose_index(section, requested, h.record, count) else {
-        return fail(INDEX);
-    };
-    if target < h.record {
-        h.record = 0;
-        h.cursor = start;
-    }
-    let begin = h.begin;
+    // SAFETY: rr is writable, and its fields may have no value.
+    let out = unsafe { &mut *rr };
     // SAFETY: ns_initparse stored the ends of the message.
-    let s = unsafe { message(begin, h.end) };
-    let mut at = h.cursor.addr().wrapping_sub(begin.addr());
-    if target > h.record {
-        let Some(next) = skip(s, at, section == 0, target.abs_diff(h.record)) else {
-            return fail(SIZE);
-        };
-        at = next;
-        h.record = target;
-        h.cursor = begin.wrapping_add(at);
+    let s = unsafe { message(h.begin, h.end) };
+    // SAFETY: the name has 1025 bytes.
+    let name = unsafe { Room::new(out.name.as_mut_ptr().cast(), usable(1025)) };
+    let r = parse(s, h, section, requested, name);
+    if let Some((kind, class)) = r.kind {
+        out.kind.write(kind);
+        out.class.write(class);
     }
-    // SAFETY: rr is writable, so its name is for 1025 bytes.
-    let name = unsafe { wire_names::expand(s, at, (&raw mut (*rr).name).cast(), 1025) };
-    let Some((name, _)) = name else {
-        return fail(SIZE);
-    };
-    h.cursor = begin.wrapping_add(name);
-    let Some(k) = kind(s, name) else {
-        return fail(SIZE);
-    };
-    h.cursor = begin.wrapping_add(k.next);
-    // SAFETY: rr is writable; no reference to it is formed.
-    unsafe {
-        (&raw mut (*rr).kind).write(k.kind);
-        (&raw mut (*rr).class).write(k.class);
+    if let Some((ttl, length)) = r.tail {
+        out.ttl.write(ttl);
+        out.rdlength.write(length);
     }
-    if section == 0 {
-        // SAFETY: rr is writable.
-        unsafe {
-            (&raw mut (*rr).ttl).write(0);
-            (&raw mut (*rr).rdlength).write(0);
-            (&raw mut (*rr).rdata).write(null());
-        }
-    } else {
-        let Some(t) = tail(s, k.next) else {
-            return fail(SIZE);
-        };
-        h.cursor = begin.wrapping_add(t.data);
-        // SAFETY: rr is writable.
-        unsafe {
-            (&raw mut (*rr).ttl).write(t.ttl);
-            (&raw mut (*rr).rdlength).write(t.length);
-        }
-        let Some(next) = t.next else {
-            return fail(SIZE);
-        };
-        // SAFETY: rr is writable.
-        unsafe { (&raw mut (*rr).rdata).write(h.cursor) };
-        h.cursor = begin.wrapping_add(next);
+    if let Some(data) = r.data {
+        out.rdata.write(data);
     }
-    h.record = following_index(target);
-    0
+    if r.code == 0 { 0 } else { fail(r.code) }
 }

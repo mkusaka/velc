@@ -5,6 +5,7 @@ if [[ -n ${VELC_ENV:-} ]];then source "$VELC_ENV";else source "$root/tools/env.s
 d=$(mktemp -d)
 trap 'rm -rf -- "$d"' EXIT
 cp -a "$root/crates/velc-net/src" "$d/"
+sed -i "s|\.\./\.\./velc-caller|$root/crates/velc-caller|" "$d/src/standalone.rs"
 cd "$d"
 p=src/wire_names.rs
 cp "$p" pristine

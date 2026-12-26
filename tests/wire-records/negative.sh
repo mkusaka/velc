@@ -3,6 +3,7 @@ set -euo pipefail
 source "$(dirname "$0")/../../tools/env.sh";cd "$ROOT"
 d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
 cp -R crates/velc-net/src/. "$d/"
+sed -i "s|\.\./\.\./velc-caller|$ROOT/crates/velc-caller|" "$d/standalone.rs"
 src=crates/velc-net/src/wire_records.rs
 for unit in choose_index next_record header_len;do
     case "$unit" in

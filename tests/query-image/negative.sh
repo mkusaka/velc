@@ -3,6 +3,7 @@ set -eu
 source "$(dirname "$0")/../../tools/env.sh";cd "$ROOT"
 d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
 cp -R crates/velc-net/src/. "$d"
+sed -i "s|\.\./\.\./velc-caller|$ROOT/crates/velc-caller|" "$d/standalone.rs"
 for unit in query_fields time_id finish_packet;do
  case "$unit" in
  query_fields) from='cap<wire+16';to='cap<=wire+16';;

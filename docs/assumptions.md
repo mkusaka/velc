@@ -214,16 +214,17 @@ with the linker above, so E7 and E8 hold for it as well.
 ## What comes from C callers, files and the network
 
 What a file, a server or the kernel says is never taken for granted: the proofs of
-`resolver` hold for every byte and every result of a system call. Lengths are compared
+`resolver` and `net` hold for every byte and every result of a system call. Lengths are compared
 with the buffer first.
 
 | | assumption | used by | test |
 |---|---|---|---|
-| I1 | An array of a C caller has the size that the call says, and nobody else uses it during the call. It need not have a value. A string has a zero, and nobody changes it | `lend`, `string`, `measured`, `bytes`, `filled` in `crates/velc-caller/src/lib.rs`, which `resolver` includes | `aarch64/dns`, `gaps/resolver.c` |
+| I1 | An array of a C caller has the size that the call says, and nobody else uses it during the call. It need not have a value. A string has a zero, and nobody changes it | `lend`, `string`, `measured`, `limited`, `bytes`, `filled` in `crates/velc-caller/src/lib.rs`, which `resolver` and `net` include | `aarch64/dns`, `gaps/resolver.c`, `wire`, `wire-comp`, `wire-records` |
 | I2 | `res_query` may read the bytes 3, 6 and 7 of an answer of at least 12 bytes, also if the buffer is shorter. musl does the same | `received` in `crates/velc-resolver/src/query.rs` | `aarch64/dns` |
 | I3 | A system call uses only the buffers that it is given | `crates/velc-resolver/src/kernel.rs` | `aarch64/dns`, `gaps/resolver.c` |
 | I4 | `inet_aton`, `inet_pton`, `if_nametoindex`, `mbstowcs`, `dn_expand` and `res_mkquery` stay in a string that ends and in an output of the size they are told | resolver (`conf.rs`, `name.rs`, `query.rs`). For `dn_expand` the unit `net` proves it, but no proof joins the two units | `aarch64/dns` |
 | I5 | A file ends, and the clock goes on. The proofs of `resolver` do not claim that its loops over files and datagrams end | `load`, `skip_line`, `from_hosts`, `reverse_hosts`, `receive_all`, `run` | none |
+| I6 | The table of `dn_comp` starts with the packet, its other places are in the packet or before it, and the bytes up to the new name have values. A handle for `ns_parserr` comes from `ns_initparse`, and its message has not changed | `compress` in `crates/velc-net/src/wire_comp.rs`, `ns_parserr` in `wire_records.rs` | `wire-comp`, `wire-records` |
 
 Tests named `threads/`, `stdio/`, `regex/`, `gaps/` and `dynamic/` are in the directories of
 `tests/aarch64` with these names. `run.py` there runs them with musl and with

@@ -50,7 +50,7 @@ units = {
     "wordexp": (4, {"": "grown offset_fits"}),
     "crypt": (8, {"": "select", "des": "salt_bits unsafe_salt", "blowfish": "cost subtype value"}),
     "ifaddr": (5, {"": "aligned extent mask_byte"}),
-    "resolver": (206, {"": "Address::new Address::empty Address::wide",
+    "resolver": (208, {"": "Address::new Address::empty Address::wide",
         "transport": ("interval tcp_complete verdict reply_head asks split tcp_step be_bytes all_sent put encode some_server "
                       "open start_tcp waiting asked same_address sender move_answer receive_all transfer all_answered "
                       "send_all run exchange"),
@@ -182,9 +182,9 @@ units = {
     "env": (22, {"decisions": "name length matches inside keep retain allocation append_size vector_len first compact live replace_entry prepare_append"}),
     "sigmask": (24, {"": "__libc_current_sigrtmin __libc_current_sigrtmax empty_word app_signals status_signal mutable_signal signal_index insert remove contains public_word valid_how unite intersect is_empty status_code errno_code queue_head queue_word queue_args group_target"}),
     "dup": (13, {"": "write_duplicate duplicate strdup strndup wide_request", "scans": "width"}),
-    "net": (138, {
-        "wire": "decode16 decode32 encode16 encode32",
-        "wire_names": "octets target skip label expand",
+    "net": (167, {
+        "wire": "decode16 decode32 encode16 encode32 load16 load32 store16 store32",
+        "wire_names": "octets target skip usable label expand message",
         "sockmark":"mark_result",
         "query": "query_fields time_id finish_packet",
         "ether_checked": "octet upper hex_pair field_offset valid_delim end_ok",
@@ -193,8 +193,8 @@ units = {
                    "decimal ipv4 hex_number group_slot expand_plan expand_slot expand_groups overlay_ipv4 "
                    "ipv6 zero_len compression append_at hex_ascii octet_dec text_put dotted_text "
                    "serialize4 serialize6 output_plan"),
-        "wire_comp": "ascii_label text_marks pointer wire_marks label_equal matching extent wire_ref wire_image append_hint",
-        "wire_records": "flags choose_index advance header_len record_start next_record following_index get16 get32 skip header layout kind tail",
+        "wire_comp": "ascii_label text_marks pointer wire_marks label_equal matching extent wire_ref wire_image append_hint remember compress",
+        "wire_records": "flags choose_index advance header_len record_start next_record following_index get16 get32 skip header layout kind tail spot parse",
     }),
     "dirfd": (55, {
         "io": "break_query",
@@ -338,7 +338,6 @@ trust = {
     ("regex", "object"): {"fields", "kept", "lent"},  # the regex_t of the C caller, before and after regcomp
     ("regex", "room"): {"lend", "copy"},  # an array of the C caller, and memcpy
     ("regex", "chars"): {"string", "class_of"},  # the subject of the C caller, and wctype
-    ("net", "wire_names"): {"write"},  # single bounded raw caller-output store
     ("resolver", "name"): {"characters", "expand"},  # calls of C: mbstowcs, and dn_expand of the net unit
     # Other calls of C: inet_aton, inet_pton and if_nametoindex; res_mkquery and the
     # slot of h_errno; and three bytes that res_query reads back from the C caller.
@@ -349,7 +348,7 @@ trust = {
                              "connect", "send", "receive", "send_parts", "receive_parts", "wait", "source", "open", "read",
                              "close_file"},
     # Arrays and strings of the C caller, memcpy, and an array that is known to have values.
-    ("caller", "lib"): {"lend", "string", "measured", "bytes", "filled", "copy", "array"},
+    ("caller", "lib"): {"lend", "string", "measured", "limited", "bytes", "filled", "copy", "array"},
     ("glob", "standalone"): {"wordfree_release_slot"},  # one C slot load + native free; allocation/lifetime is caller-owned
     # The promises of a C caller about its memory, C functions and the kernel.
     ("stdio", "buffer"): {"lend", "given", "valued", "copy", "copy_within", "zero", "kernel_read", "kernel_readv",

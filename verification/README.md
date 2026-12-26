@@ -87,8 +87,11 @@ substitute for current proofs.
   steps through references are counted as in musl. Positions, lengths and the
   accepted messages equal a model of musl's source, which was written by hand
   and is compared with musl by `tests/aarch64/dns`; the text of a name is not
-  part of the model. Trusted are the C caller's pointers, as each function
-  states, and in `net` the plain Rust that copies results into C structures.
+  part of the model. `dn_comp`, `ns_parserr` and the accessors of 16 and 32 bits
+  are proved from the C entry on: every store is in the output or the table, and
+  the data of a record lies in the message. Trusted are the C caller's pointers,
+  as each function states, and in `net` the plain Rust that stores results in an
+  `ns_msg` or `ns_rr`, field by field.
 * The rest of `resolver` is proved for every file, every datagram and every result
   of a system call: the exchange over UDP and TCP, `/etc/resolv.conf`,
   `/etc/hosts`, the lists of addresses and their order. No access leaves a buffer,

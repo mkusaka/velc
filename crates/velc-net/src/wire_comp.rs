@@ -1,4 +1,5 @@
 //! Ordinary RFC 1035 name encoding inside caller-owned packet buffers.
+use super::caller::{Room, Text, at, bytes, limited};
 use core::{ffi::c_char, ptr::null_mut};
 use vstd::prelude::*;
 
@@ -65,7 +66,12 @@ fn text_marks(s:&[u8])->(out:Option<([Mark;127],usize)>)
         decreases 127-n
     {
         let Some(m)=ascii_label(s,p) else {return None;};
+        let ghost prior=out;
         out[n]=m;
+        proof {
+            assert(out[n as int]==m);
+            assert forall|i:int|0<=i<n implies #[trigger] out[i]==prior[i] by {}
+        }
         n+=1;
         p+=m.len;
         if p==s.len() {return Some((out,n));}
@@ -262,21 +268,107 @@ fn wire_image(src:&[u8],labels:&[Mark;127],keep:usize,cut:usize,reference:Option
 fn append_hint(used:usize,slots:usize,out_len:usize)->(r:bool)
     ensures r==(out_len>2 && used as int+1<slots)
 {out_len>2 && used<slots && slots-used>1}
+
+/// The hints of a C caller: the start of the packet, places of earlier names, and
+/// a null pointer. `slots` is the size of the array, or zero if it is not known.
+///
+/// # Safety
+/// `table` has `slots` elements, which may be written, and nobody else uses them.
+/// The null pointer is element `count`.
+#[inline(always)]
+unsafe fn remember(table:*mut *mut u8,slots:usize,used:usize,dst:*mut u8,Ghost(count):Ghost<int>)
+    requires used as int+1<slots,used==count
+{
+    // SAFETY: caller contract.
+    let mut out=unsafe{Room::new(table,slots)};
+    out.set(used,dst);
+    out.set(used+1,null_mut());
 }
 
-unsafe fn input<'a>(p: *const u8) -> &'a [u8] {
-    let mut n = 0;
-    while n < 255 && unsafe { p.add(n).read() } != 0 {
-        n += 1;
+/// What is written for a name: `written` bytes of the image.
+struct Best {keep:usize,cut:usize,reference:Option<usize>}
+
+/// # Safety
+/// As for `dn_comp`.
+#[inline(always)]
+unsafe fn compress(src:*const u8,dst:*mut u8,space:i32,table:*mut *mut u8,last:*mut *mut u8)->(r:i32)
+    ensures r==-1 || 1<=r<=255 && r<=space
+{
+    if space<=0 {return -1;}
+    let cap=space as usize;
+    // SAFETY: caller contract.
+    let mut s=unsafe{limited(src,255)};
+    if s.len()>0 && *at(s,s.len()-1)==46 {
+        let Some(x)=s.get(..s.len()-1) else {return -1;};
+        s=x;
     }
-    if n != 0 && unsafe { p.add(n - 1).read() } == b'.' {
-        n -= 1;
+    if s.len()>253 {return -1;}
+    // SAFETY: caller contract.
+    let mut out=unsafe{Room::new(dst,cap)};
+    if s.len()==0 {out.set(0,0);return 1;}
+    let Some((labels,n))=text_marks(s) else {return -1;};
+    let mut best=Best{keep:n,cut:s.len(),reference:None};
+    let mut used=0usize;
+    let mut slots=0usize;
+    let ghost mut count=0int;
+    if table.addr()!=0 {
+        // SAFETY: caller contract.
+        let mut hints=unsafe{Text::pointers(table)};
+        let base=*hints.peek();
+        if base.addr()!=0 {
+            if last.addr()!=0 {
+                if last.addr()<=table.addr() {return -1;}
+                slots=(last.addr()-table.addr())/8;
+                if slots==0 {return -1;}
+            }
+            if dst.addr()<base.addr() {return -1;}
+            // SAFETY: caller contract: the packet up to the new name.
+            let packet=unsafe{bytes(base,dst.addr()-base.addr())};
+            proof {count=hints.rest().len() as int;}
+            hints.skip();
+            used=1;
+            loop
+                invariant s.len()<=253,packet.len()<=isize::MAX,n<=127,best.keep<=127,best.cut<=s.len(),
+                    0<n, used as int+hints.rest().len()==count<usize::MAX,
+                    best.reference.is_some() ==> best.reference.unwrap()<16384,
+                    forall|i:int|0<=i<n ==> text_fits(s@,#[trigger] labels@[i]),
+                ensures used==count,best.keep<=127,best.cut<=s.len(),
+                    best.reference.is_some() ==> best.reference.unwrap()<16384,
+                decreases hints.rest().len()
+            {
+                if slots!=0 && used>=slots {return -1;}
+                let hint=*hints.peek();
+                if hint.addr()==0 {break;}
+                if best.cut!=0 && hint.addr()>=base.addr() {
+                    if let Some((marks,m))=wire_marks(packet,hint.addr()-base.addr()) {
+                        if let Some(found)=matching(s,&labels,n,packet,&marks,m) {
+                            let count=n-found.matched;
+                            if count<best.keep && count<127 {
+                                best=Best{keep:count,cut:labels[count].offset,reference:Some(found.offset)};
+                            }
+                        }
+                    }
+                }
+                hints.skip();
+                used+=1;
+            }
+        }
     }
-    unsafe { core::slice::from_raw_parts(p, n) }
+    let Some(written)=extent(s.len(),best.cut,cap) else {return -1;};
+    let Some(image)=wire_image(s,&labels,best.keep,best.cut,best.reference) else {return -1;};
+    let Some(part)=image.get(..written) else {return -1;};
+    out.copy(part);
+    if used!=0 && append_hint(used,slots,written) {
+        // SAFETY: caller contract: `slots` elements up to `last`.
+        unsafe{remember(table,slots,used,dst,Ghost(count))};
+    }
+    written as i32
+}
 }
 
 /// # Safety
-/// Source provides a readable terminated domain byte string. Output provides
+/// Source provides a readable terminated domain byte string, or 255 readable
+/// bytes. Output provides
 /// the indicated writable space, disjoint from source and table. If a hint
 /// table begins with a non-null packet base, valid entries precede a null
 /// terminator. Base/locations/destination are inside the same packet
@@ -290,85 +382,6 @@ pub unsafe extern "C" fn dn_comp(
     table: *mut *mut u8,
     last: *mut *mut u8,
 ) -> i32 {
-    let Ok(cap) = usize::try_from(space) else {
-        return -1;
-    };
-    if cap == 0 {
-        return -1;
-    }
-    let s = unsafe { input(src.cast()) };
-    if s.len() > 253 {
-        return -1;
-    }
-    if s.is_empty() {
-        unsafe { dst.write(0) };
-        return 1;
-    }
-    let Some((labels, n)) = text_marks(s) else {
-        return -1;
-    };
-    let mut cut = s.len();
-    let mut keep = n;
-    let mut reference = None;
-    let mut at = 0usize;
-    let mut slots = 0usize;
-    if !table.is_null() {
-        let base = unsafe { table.read() };
-        if !base.is_null() {
-            if !last.is_null() {
-                let count = unsafe { last.offset_from(table) };
-                if count < 1 {
-                    return -1;
-                }
-                slots = count as usize;
-            }
-            let before = unsafe { dst.offset_from(base) };
-            if before < 0 {
-                return -1;
-            }
-            let p = unsafe { core::slice::from_raw_parts(base, before as usize) };
-            at = 1;
-            loop {
-                if slots != 0 && at >= slots {
-                    return -1;
-                }
-                let hint = unsafe { table.add(at).read() };
-                if hint.is_null() {
-                    break;
-                }
-                if cut != 0 {
-                    let pos = unsafe { hint.offset_from(base) };
-                    if pos >= 0
-                        && let Some((marks, m)) = wire_marks(p, pos as usize)
-                        && let Some(candidate) = matching(s, &labels, n, p, &marks, m)
-                    {
-                        let count = n - candidate.matched;
-                        if count < keep {
-                            let Some(label) = labels.get(count) else {
-                                return -1;
-                            };
-                            keep = count;
-                            cut = label.offset;
-                            reference = Some(candidate.offset);
-                        }
-                    }
-                }
-                at += 1;
-            }
-        }
-    }
-    let Some(written) = extent(s.len(), cut, cap) else {
-        return -1;
-    };
-    let Some(image) = wire_image(s, &labels, keep, cut, reference) else {
-        return -1;
-    };
-    unsafe {
-        core::ptr::copy_nonoverlapping(image.as_ptr(), dst, written);
-        if at != 0 && append_hint(at, slots, written) {
-            table.add(at).write(dst);
-            table.add(at + 1).write(null_mut());
-        }
-    }
-    written as i32
+    // SAFETY: the same contract.
+    unsafe { compress(src.cast(), dst, space, table, last) }
 }

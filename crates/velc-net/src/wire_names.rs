@@ -1,6 +1,9 @@
 //! Name fields in caller-supplied byte strings, with no external IO.
+use super::caller::{Room, bytes};
 use core::{arch::global_asm, ffi::c_char};
 use vstd::prelude::*;
+#[cfg(verus_keep_ghost)]
+use vstd::raw_ptr::MemContents;
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
 }
@@ -65,36 +68,27 @@ pub(super) fn skip(s:&[u8],start:usize)->(r:Option<usize>)
     }
     None
 }
-/// One output store of a C caller's buffer, which may be uninitialized, so no
-/// slice can describe it. Trusted: that the caller of `dn_expand` supplies _n
-/// writable bytes at p. Proved at every use: the index is below _n.
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn write(p:*mut u8,_n:usize,k:usize,c:u8)
-    requires k<_n,
-{
-    // SAFETY: k<_n, and the caller supplies _n writable bytes at p that no
-    // part of the message shares.
-    unsafe { p.add(k).write(c); }
+/// Whether the first `n` elements have a value.
+spec fn known(now:Seq<MemContents<u8>>,n:int)->bool {
+    forall|i:int|0<=i<n ==> #[trigger] now[i]!=MemContents::<u8>::Uninit
 }
 
 /// Copy the label of n bytes at p of the message to o in the output.
-///
-/// # Safety
-/// d is writable for cap bytes, which no part of s shares.
 #[inline(always)]
-unsafe fn label(d:*mut u8,cap:usize,o:usize,s:&[u8],p:usize,n:usize)->(r:usize)
-    requires o<=cap, n<cap-o, p<=s.len(), n<s.len()-p,
-    ensures r==o+n,r<cap,
+fn label(d:&mut Room<'_,u8>,o:usize,s:&[u8],p:usize,n:usize)->(r:usize)
+    requires o<=old(d).all().len()<=254, n<old(d).all().len()-o, p<=s.len(), n<s.len()-p,
+        known(old(d).all(),o as int),
+    ensures r==o+n,r<final(d).all().len(),final(d).all().len()==old(d).all().len(),
+        known(final(d).all(),r as int),
 {
     let mut k=0usize;
     while k<n
-        invariant k<=n, o<=cap,n<cap-o,p<=s.len(),n<s.len()-p,
+        invariant k<=n, o<=d.all().len()<=254,n<d.all().len()-o,p<=s.len(),n<s.len()-p,
+            d.all().len()==old(d).all().len(),known(d.all(),o as int+k),
         decreases n-k
     {
         let Some(&c)=s.get(p+k) else {proof{assert(false);}return o+k;};
-        // SAFETY: d has cap writable bytes by the contract; o+k<cap is proved.
-        unsafe {write(d,cap,o+k,c);}
+        d.set(o+k,c);
         k+=1;
     }
     o+k
@@ -134,29 +128,37 @@ pub(super) open spec fn room(space:int)->int {
     if space<=0 {0} else if space>254 {254} else {space}
 }
 
-/// Expand the name at `start` into `d`. Any message, position and space are
-/// allowed. References may point anywhere, also forward or to themselves; the
+/// The size of the output that musl uses.
+#[inline(always)]
+pub(super) fn usable(space:i32)->(r:usize)
+    ensures r==room(space as int),
+{
+    if space<=0 {0} else if space>254 {254} else {space as usize}
+}
+
+/// Expand the name at `start` into `area`, with a zero byte behind it. Any message,
+/// position and space are allowed. References may point anywhere, also forward or to themselves; the
 /// number of steps is at most half the length of the message, as in musl.
-///
-/// # Safety
-/// `d` is writable for the smaller of `space` and 254 bytes, if positive.
 #[allow(clippy::question_mark)] // Keep the explicit branch modeled by Verus.
-pub(super) unsafe fn expand(s:&[u8],start:usize,d:*mut u8,space:i32)->(r:Option<(usize,usize)>)
+pub(super) fn expand(s:&[u8],start:usize,area:Room<'_,u8>)->(r:Option<(usize,usize)>)
+    requires area.all().len()<=254,
     ensures match r {
-        Some((end,output))=>endpoint(s@,start as int,end as int) && output<room(space as int)
-            && walk(s@,(s.len() as nat+1)/2,start as int,0,room(space as int),None)==Some((end as int,output as int)),
-        None=>space<=0 || walk(s@,(s.len() as nat+1)/2,start as int,0,room(space as int),None).is_none(),
+        Some((end,output))=>endpoint(s@,start as int,end as int) && output<area.all().len()
+            && walk(s@,(s.len() as nat+1)/2,start as int,0,area.all().len() as int,None)==Some((end as int,output as int)),
+        None=>area.all().len()==0 || walk(s@,(s.len() as nat+1)/2,start as int,0,area.all().len() as int,None).is_none(),
     },
 {
-    if space<=0 {return None;}
-    let cap=if space>254 {254usize} else {space as usize};
+    let mut d=area;
+    let cap=d.len();
+    if cap==0 {return None;}
     let mut pos=start;
     let mut out=0usize;
     let mut end=None::<usize>;
     // One step for two bytes of the message, rounded up.
     let mut fuel=s.len()/2+s.len()%2;
     while fuel!=0 && pos<s.len()
-        invariant start<s.len() ==> pos<=s.len(),0<cap<=254,out<cap,cap==room(space as int),
+        invariant start<s.len() ==> pos<=s.len(),0<cap<=254,out<cap,cap==d.all().len(),cap==area.all().len(),
+            known(d.all(),out as int),
             end.is_none() ==> start<=pos,
             end.is_some() ==> endpoint(s@,start as int,end.unwrap() as int),
             walk(s@,fuel as nat,pos as int,out as int,cap as int,whole(end))
@@ -168,8 +170,8 @@ pub(super) unsafe fn expand(s:&[u8],start:usize,d:*mut u8,space:i32)->(r:Option<
         if f==0 {
             let e=match end{Some(e)=>e,None=>pos+1};
             proof{assert(endpoint(s@,start as int,e as int));}
-            // SAFETY: d has cap writable bytes by the contract; out<cap is proved.
-            unsafe{write(d,cap,out,0);}
+            d.set(out,0);
+            assert(known(d.all(),out as int) && d.all()[out as int]==MemContents::Init(0u8));
             return Some((e,out));
         }
         if f>=64 {
@@ -180,33 +182,37 @@ pub(super) unsafe fn expand(s:&[u8],start:usize,d:*mut u8,space:i32)->(r:Option<
             pos=t;
         }else{
             let n=f as usize;
-            // SAFETY: as for the zero byte; then out can be cap, and n>=0 returns.
-            if out!=0 {unsafe{write(d,cap,out,46);} out+=1;}
+            if out!=0 {d.set(out,46); out+=1;}
             // Reserve the destination NUL and at least one following byte
             // in the packet, which could be the next label or terminator.
             if n>=cap-out || n>=s.len()-(pos+1){return None;}
-            // SAFETY: d has cap writable bytes by the contract of this function.
-            out=unsafe{label(d,cap,out,s,pos+1,n)};
+            out=label(&mut d,out,s,pos+1,n);
             pos+=1+n;
         }
     }
     None
 }
+
+/// The number of bytes from `begin` to `end`, if there are any.
+pub(super) open spec fn span(begin:*const u8,end:*const u8)->int {
+    let n=end@.addr-begin@.addr;
+    if 0<n<=isize::MAX {n} else {0}
 }
+
 /// The bytes from `begin` to `end`; none if `end` is not after `begin`, so that
 /// null pointers and an empty message never become a slice.
 ///
 /// # Safety
 /// If `end` is after `begin`, both belong to one allocation whose bytes between
 /// them are initialized, readable and not written during `'a`.
-pub(super) unsafe fn message<'a>(begin: *const u8, end: *const u8) -> &'a [u8] {
-    let n = end.addr().wrapping_sub(begin.addr()).cast_signed();
-    if n <= 0 {
-        return &[];
-    }
-    // SAFETY: n is positive, so the contract gives n initialized bytes that
-    // nobody writes. A pointer to an existing byte is not null.
-    unsafe { core::slice::from_raw_parts(begin, n.cast_unsigned()) }
+#[inline(always)]
+pub(super) unsafe fn message<'a>(begin:*const u8,end:*const u8)->(r:&'a [u8])
+    ensures r.len()==span(begin,end),
+{
+    let n=if end.addr()>begin.addr() {end.addr()-begin.addr()} else {0};
+    // SAFETY: n is zero, or the contract gives n bytes.
+    unsafe {bytes(begin,if n<=isize::MAX as usize {n} else {0})}
+}
 }
 /// # Safety
 /// If end is after p, the bytes from p up to end are initialized, readable and
@@ -237,7 +243,8 @@ pub unsafe extern "C" fn __dn_expand(
     // A pointer before base becomes a position beyond every message.
     let at = p.addr().wrapping_sub(base.addr());
     // SAFETY: d is writable for min(space,254) bytes, disjoint from s.
-    match unsafe { expand(s, at, d.cast(), space) } {
+    let out = unsafe { Room::new(d.cast(), usable(space)) };
+    match expand(s, at, out) {
         Some((e, _)) => (e - at) as i32,
         None => -1,
     }

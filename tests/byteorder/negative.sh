@@ -3,6 +3,7 @@ set -euo pipefail
 source "$(dirname "$0")/../../tools/env.sh";cd "$ROOT"
 t=$(mktemp -d);trap 'rm -rf -- "$t"' EXIT
 cp -R crates/velc-net/src "$t/net"
+sed -i "s|\.\./\.\./velc-caller|$ROOT/crates/velc-caller|" "$t/net/standalone.rs"
 python3 - "$t/net/checks.rs" <<'PY'
 import sys
 from pathlib import Path
