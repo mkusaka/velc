@@ -63,6 +63,14 @@ int main(void)
 	socketpair(AF_UNIX, SOCK_STREAM, 0, sv); slow.aio_fildes = sv[0]; aio_read(&slow); usleep(20000); fflush(stdout); pid_t pid = fork();
 	if (!pid) { alarm(5); struct aiocb c = {.aio_fildes = fd, .aio_buf = buf[4], .aio_nbytes = 5, .aio_offset = 3, .aio_sigevent.sigev_notify = SIGEV_NONE}; int e = aio_read(&c); int x = wait_for(&c); _exit(e || x || aio_return(&c) != 5); }
 	int st; waitpid(pid, &st, 0); printf("child %x parent still %d\n", st, aio_error(&slow)); R("cancel after fork", aio_cancel(sv[0], &slow)); DONE("after fork", &slow);
+	/* A handler that is gone when the wait looks still interrupts it. */
+	fflush(stdout); pid = fork();
+	if (!pid) { signal(SIGUSR1, SIG_DFL); signal(SIGUSR2, SIG_DFL); struct sigaction once = {.sa_handler = nothing, .sa_flags = SA_RESETHAND}; sigaction(SIGUSR2, &once, 0); alarm(5);
+		int pv[2]; socketpair(AF_UNIX, SOCK_STREAM, 0, pv); struct aiocb c = slow; c.aio_fildes = pv[0]; aio_read(&c); const struct aiocb *one[1] = {&c}; me = pthread_self(); pthread_create(&th, 0, poker, &me);
+		int e = aio_suspend(one, 1, 0); _exit(e == -1 && errno == EINTR ? 0 : 1); }
+	waitpid(pid, &st, 0); printf("suspend one-shot handler %x\n", st);
+	/* Notification kinds that are neither a signal nor a thread do nothing. */
+	for (int kind = 3; kind < 7; kind++) { signalled = 0; se = (struct sigevent){.sigev_notify = kind, .sigev_signo = SIGUSR1}; l1.aio_lio_opcode = LIO_WRITE; struct aiocb *lone[1] = {&l1}; R("lio other kind", lio_listio(LIO_NOWAIT, lone, 1, &se)); DONE("other kind", &l1); for (int i = 0; i < 20; i++) usleep(1000); printf("signalled %d\n", signalled); }
 	/* Stress. */
 	int bad = 0; for (int round = 0; round < 200; round++) { struct aiocb s[8]; static char b[8][16]; memset(s, 0, sizeof s); for (int i = 0; i < 8; i++) { s[i] = (struct aiocb){.aio_fildes = fd, .aio_buf = b[i], .aio_nbytes = 5, .aio_offset = 3, .aio_sigevent.sigev_notify = SIGEV_NONE}; bad += aio_read(s + i) != 0; } if (round & 1) aio_cancel(fd, 0); for (int i = 0; i < 8; i++) { int e = wait_for(s + i); ssize_t n = aio_return(s + i); bad += !(e == 0 && n == 5) && !((round & 1) && e == ECANCELED && n == -1); } }
 	printf("stress bad %d\n", bad);

@@ -11,6 +11,9 @@ static int child(void *p) { seen = ((unsigned long)__builtin_frame_address(0) & 
 static int copy(void *p) { cell = 99; errno = 5; void *m = malloc(100); int ok = m && getpid() == syscall(SYS_getpid) && gettid() == getpid(); free(m); return ok ? *(int *)p : 1; }
 static int threads_in_child(void *p) { pthread_t t; void *r = 0; if (pthread_create(&t, 0, (void *(*)(void *))strlen, "four")) return 1; pthread_join(t, &r); (void)p; return (int)(long)r; }
 static int ids(void *p) { int *slot = p; return *slot == gettid() ? 0 : 2; }
+static volatile int done;
+static void *actions(void *p) { struct sigaction a; while (!done) sigaction(SIGABRT, 0, &a); return p; }
+static int action(void *p) { struct sigaction a; (void)p; return sigaction(SIGABRT, 0, &a); }
 
 int main(void)
 {
@@ -29,4 +32,10 @@ int main(void)
 	pthread_t t; pthread_create(&t, 0, (void *(*)(void *))strlen, "x"); pthread_join(t, 0);
 	arg = 17; pid = clone(copy, top, SIGCHLD, &arg); waitpid(pid, &st, 0); printf("after threads %x\n", st);
 	printf("errno kept %d\n", (errno = 77, pid = clone(copy, top, SIGCHLD, &arg), waitpid(pid, &st, 0), errno));
+	/* The child of a process whose other threads use the lock of abort. */
+	pthread_t busy[2]; for (int i = 0; i < 2; i++) pthread_create(busy + i, 0, actions, 0);
+	int stuck = 0; for (int i = 0; i < 300 && stuck < 2; i++) { pid = clone(action, top, SIGCHLD, 0);
+		int wait = 0; while (!waitpid(pid, &st, WNOHANG) && wait++ < 10000) usleep(100);
+		if (wait > 10000) { kill(pid, SIGKILL); waitpid(pid, &st, 0); } stuck += st != 0; }
+	done = 1; for (int i = 0; i < 2; i++) pthread_join(busy[i], 0); printf("stuck %d\n", stuck);
 }
