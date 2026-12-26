@@ -58,6 +58,7 @@ TESTS = {
     "options": [],
     "queries": [],
     "dirs": [],
+    "environ": [],
 }
 
 
