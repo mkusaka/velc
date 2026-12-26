@@ -108,20 +108,4 @@ pub(super) fn place(map: usize, len: usize, offset: usize, bytes: usize, align: 
     Some(Above { record, image: tp + offset })
 }
 
-#[cfg(target_arch = "aarch64")]
-/// The initialized bytes may be refreshed only inside the image above TP.
-pub(super) fn refresh_window(source: usize, image: usize, record: usize, offset: usize,
-    initialized: usize, bytes: usize) -> (r: bool)
-    ensures r ==> source > 0 && image > 0 && initialized <= bytes
-        && image as int == record as int + TCB_BYTES as int + offset as int
-        && source as int + initialized as int <= usize::MAX
-        && image as int + bytes as int <= usize::MAX
-        && (source as int + initialized as int <= image || image as int + initialized as int <= source),
-{
-    if source == 0 || image == 0 || initialized > bytes || bytes > usize::MAX - image
-        || initialized > usize::MAX - source || record > image || image - record < TCB_BYTES
-        || image - record - TCB_BYTES != offset { return false; }
-    source + initialized <= image || image + initialized <= source
-}
-
 }

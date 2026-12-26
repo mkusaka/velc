@@ -464,7 +464,7 @@ pub(super) unsafe fn drop_images(record: *mut u8) {
 }
 
 unsafe fn enter(template: Template) {
-    let record = unsafe { populate(&template, true) };
+    let record = unsafe { populate(&template) };
     if record == 0 {
         _Exit(127);
     }

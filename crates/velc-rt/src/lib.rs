@@ -501,17 +501,17 @@ unsafe fn copy_template(source: usize, dst: usize, n: usize) {
 // after its last byte. All records use the executable's pristine PT_TLS
 // template, never the parent's mutable TLS or BSS. No libc or panic path
 // may run before FS has been set.
-unsafe fn populate(template: &Template, initialize: bool) -> usize {
+unsafe fn populate(template: &Template) -> usize {
     let map = syscall6(9, 0, template.envelope, 3, 0x22, usize::MAX, 0);
     if failed(map) || map == 0 {
         return 0;
     }
-    unsafe { populate_at(map, template, initialize) }
+    unsafe { populate_at(map, template) }
 }
 
 /// Makes a record in the fresh mapping `map`, which is released on failure.
 #[inline(never)]
-unsafe fn populate_at(map: usize, template: &Template, initialize: bool) -> usize {
+unsafe fn populate_at(map: usize, template: &Template) -> usize {
     #[cfg(target_arch = "aarch64")]
     let created = crate::tls_above::place(
         map,
@@ -541,12 +541,10 @@ unsafe fn populate_at(map: usize, template: &Template, initialize: bool) -> usiz
         return 0;
     };
     let tp = ptr::with_exposed_provenance_mut::<u8>(r.tp);
-    if initialize && template.initialized != 0 {
+    if template.initialized != 0 {
         unsafe { copy_template(template.source, r.image, template.initialized) }
     }
-    if initialize {
-        unsafe { loaded::startup_images(r.tp) };
-    }
+    unsafe { loaded::startup_images(r.tp) };
     unsafe {
         tp.cast::<usize>().write(r.tp);
         tp.add(8).cast::<usize>().write(r.dtv);
@@ -599,7 +597,7 @@ unsafe extern "C" fn __velc_thread_allocate(room: usize, guard: usize) -> usize 
         let _ = syscall3(11, map, whole, 0);
         return 0;
     }
-    let record = unsafe { populate_at(map + room, &template, true) };
+    let record = unsafe { populate_at(map + room, &template) };
     if record == 0 && room != 0 {
         let _ = syscall3(11, map, room, 0);
     }
@@ -673,65 +671,9 @@ unsafe fn reset_thread_after_fork_or_start() {
 }
 
 use super::dynamic_tls as dynamic;
-use core::mem::MaybeUninit as Vacant;
-use core::sync::atomic::{AtomicUsize, Ordering as Access};
-static ACTIVE_ID: AtomicUsize = AtomicUsize::new(0);
-static mut DEFINITIONS: [Vacant<dynamic::Definition>; 34] = [Vacant::uninit(); 34];
+use core::sync::atomic::Ordering as Access;
+core::arch::global_asm!(".hidden __velc_tls_drop");
 
-core::arch::global_asm!(
-    ".hidden __velc_tls_install",
-    ".hidden __velc_tls_next",
-    ".hidden __velc_tls_drop"
-);
-
-// The loader serializes registrations. Once a descriptor is published,
-// it is immutable and pinned, including after dlclose. Readers need only
-// acquire the high-water mark, never a libc lock or malloc.
-#[unsafe(no_mangle)]
-extern "C" fn __velc_tls_next() -> usize {
-    dynamic::next(ACTIVE_ID.load(Access::Acquire))
-}
-
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_tls_install(
-    id: usize,
-    source: usize,
-    files: usize,
-    memory: usize,
-    align: usize,
-) -> bool {
-    if id == 0 || id != __velc_tls_next() {
-        return false;
-    }
-    let Some(def) = dynamic::define(source, files, memory, align) else {
-        return false;
-    };
-    unsafe {
-        (&raw mut DEFINITIONS)
-            .cast::<dynamic::Definition>()
-            .add(id)
-            .write(def);
-    }
-    ACTIVE_ID.store(id, Access::Release);
-    true
-}
-
-unsafe fn descriptor(id: usize) -> Option<dynamic::Definition> {
-    let first = unsafe { TLS_TEMPLATE }?.present;
-    if !dynamic::dynamic(first, id, ACTIVE_ID.load(Access::Acquire)) {
-        return None;
-    }
-    Some(unsafe {
-        (&raw const DEFINITIONS)
-            .cast::<dynamic::Definition>()
-            .add(id)
-            .read()
-    })
-}
-unsafe fn local_entry(tp: *mut u8, id: usize) -> *mut AtomicUsize {
-    let dtv = unsafe { tp.add(checks::DTV_OFFSET) }.expose_provenance();
-    ptr::with_exposed_provenance_mut(dynamic::offset(dtv, id))
-}
 unsafe fn release_image(image: usize, d: dynamic::Definition) {
     let p = ptr::with_exposed_provenance::<u8>(image);
     let (base, size) = unsafe {
@@ -745,64 +687,12 @@ unsafe fn release_image(image: usize, d: dynamic::Definition) {
     }
     let _ = syscall3(11, base, size, 0);
 }
-unsafe fn tls_image(tp: *mut u8, id: usize, d: dynamic::Definition) -> usize {
-    // The only possible competitors are signal handlers on this thread.
-    // Install the complete initialized bytes, then CAS-publish. If
-    // reentered, discard a losing private mapping (no allocation lock).
-    let atom = unsafe { &*local_entry(tp, id) };
-    let current = atom.load(Access::Acquire);
-    if current != 0 {
-        return current;
-    }
-    let map = syscall6(9, 0, d.mapping, 3, 0x22, usize::MAX, 0);
-    if failed(map) {
-        _Exit(127);
-    }
-    let image = dynamic::place(map, d);
-    if image == 0 {
-        let _ = syscall3(11, map, d.mapping, 0);
-        _Exit(127);
-    }
-    let p = ptr::with_exposed_provenance_mut::<u8>(image);
-    unsafe {
-        p.sub(16).cast::<usize>().write_unaligned(map);
-        p.sub(8).cast::<usize>().write_unaligned(d.mapping);
-        ptr::copy_nonoverlapping(ptr::with_exposed_provenance::<u8>(d.source), p, d.files);
-    }
-    let (chosen, release) = match atom.compare_exchange(0, image, Access::AcqRel, Access::Acquire) {
-        Ok(_) => dynamic::select(true, image, 0),
-        Err(previous) => dynamic::select(false, image, previous),
-    };
-    if release {
-        unsafe {
-            release_image(image, d);
-        }
-    }
-    unsafe { &*local_entry(tp, 0) }.fetch_max(id, Access::Release);
-    chosen
-}
 
 // Called by a worker after TSD callbacks with all signals blocked,
 // and before relinquishing the thread record or the worker stack.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_tls_drop() {
-    unsafe {
-        loaded::drop_images(current_tp());
-    }
-    let tp = current_tp();
-    let n = ACTIVE_ID.load(Access::Acquire);
-    let mut i = 1usize;
-    while i <= n {
-        if let Some(entry) = unsafe { descriptor(i) } {
-            let ptr = unsafe { &*local_entry(tp, i) }.swap(0, Access::AcqRel);
-            if ptr != 0 {
-                unsafe {
-                    release_image(ptr, entry);
-                }
-            }
-        }
-        i += 1;
-    }
+    unsafe { loaded::drop_images(current_tp()) };
 }
 
 #[unsafe(no_mangle)]
@@ -812,34 +702,18 @@ unsafe extern "C" fn __tls_get_addr(request: *const usize) -> *mut c_void {
     if let Some(address) = unsafe { loaded::address(id, offset) } {
         return ptr::with_exposed_provenance_mut(address);
     }
-    let size = unsafe { tp.add(304).cast::<usize>().read() };
-    let address = if size != 0 && id == 1 {
-        checks::module_address(
-            id,
-            offset,
-            unsafe { tp.add(checks::DTV_IMAGE).cast::<usize>().read() },
-            size,
-        )
-    } else if let Some(d) = unsafe { descriptor(id) } {
-        if offset >= d.memory {
-            return ptr::null_mut();
-        }
-        dynamic::address(unsafe { tls_image(tp, id, d) }, offset, d.memory)
-    } else {
-        0
-    };
+    // A static program has one module, whose size is zero if it has none.
+    let address = checks::module_address(
+        id,
+        offset,
+        unsafe { tp.add(checks::DTV_IMAGE).cast::<usize>().read() },
+        unsafe { tp.add(304).cast::<usize>().read() },
+    );
     ptr::with_exposed_provenance_mut(address)
 }
 
 #[inline(never)]
-unsafe fn init_tls(
-    phdr: *const Phdr,
-    num: usize,
-    random: *const usize,
-    bias: usize,
-    loaded: bool,
-    initialize: bool,
-) {
+unsafe fn init_tls(phdr: *const Phdr, num: usize, random: *const usize, bias: usize) {
     let mut image: *const u8 = ptr::null();
     let mut seen = false;
     let mut filesz = 0usize;
@@ -849,7 +723,7 @@ unsafe fn init_tls(
     // Bias is zero for ET_EXEC. ET_DYN is admitted only after the static PIE bootstrap.
     for i in 0..num {
         let ph = unsafe { &*phdr.add(i) };
-        match checks::phdr_kind(ph.kind, ph.memsz, bias != 0, loaded) {
+        match checks::phdr_kind(ph.kind, ph.memsz, bias != 0) {
             PhdrKind::Reject => _Exit(127),
             PhdrKind::Ignore => continue,
             PhdrKind::Tls => {}
@@ -905,13 +779,12 @@ unsafe fn init_tls(
         present: seen,
         canary,
     };
-    let tp = unsafe { populate(&template, initialize) };
+    let tp = unsafe { populate(&template) };
     if tp == 0 {
         _Exit(127);
     }
     unsafe {
         TLS_TEMPLATE = Some(template);
-        ACTIVE_ID.store(usize::from(seen), Access::Release);
         __stack_chk_guard = canary;
         IMAGE_BASE = bias;
         IMAGE_PHDR = phdr;
@@ -1039,7 +912,7 @@ pub unsafe extern "C" fn __libc_start_main(
     unsafe {
         LEGACY_INIT = init;
         LEGACY_FINI = fini;
-        setup_context_from_args(argv, envp, 0, false, false, true);
+        setup_context_from_args(argv, envp, 0);
         invoke_main(main, argc, argv, envp)
     }
 }
@@ -1052,7 +925,7 @@ pub unsafe extern "C" fn __libc_start_main(
 /// This must be static native Linux x86-64 ET_EXEC, with the designated crt1.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn __velc_start(stack: *mut usize, main: Main) -> ! {
-    unsafe { start(stack, 0, false, main) }
+    unsafe { start(stack, 0, main) }
 }
 
 /// # Safety
@@ -1063,38 +936,12 @@ pub unsafe extern "C" fn __velc_start_pie(stack: *mut usize, base: usize, main: 
     if base == 0 {
         _Exit(127);
     }
-    unsafe { start(stack, base, false, main) }
+    unsafe { start(stack, base, main) }
 }
 
-/// # Safety
-/// The interpreter has already accepted and eagerly relocated one native
-/// PIE. Its entry must preserve the initial kernel stack and image bias.
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn __velc_start_loaded(stack: *mut usize, base: usize, main: Main) -> ! {
-    if base == 0 {
-        _Exit(127);
-    }
-    unsafe { start(stack, base, true, main) }
-}
-
-// One real initial thread, even when native startup needs file I/O before the
-// application's entry. The early record starts with zeroed program TLS. No
-// application code runs until relocations finish and the original image is copied.
-static mut EARLY_STACK: usize = 0;
-#[cfg_attr(not(test), unsafe(no_mangle))]
-unsafe extern "C" fn __velc_early_thread(stack: *mut usize, bias: usize) {
-    if bias == 0 || unsafe { EARLY_STACK } != 0 {
-        _Exit(127)
-    }
-    unsafe { setup_context(stack, bias, true, false, false) };
-    unsafe { EARLY_STACK = stack.addr() };
-}
 unsafe fn setup_context(
     stack: *mut usize,
     bias: usize,
-    loaded: bool,
-    reuse: bool,
-    initialize: bool,
 ) -> (c_int, *mut *mut c_char, *mut *mut c_char) {
     let argc = unsafe { stack.read() };
     let Some(env_offset) = checks::argc_offset(argc) else {
@@ -1102,7 +949,7 @@ unsafe fn setup_context(
     };
     let argv = unsafe { stack.add(1) }.cast::<*mut c_char>();
     let envp = unsafe { argv.add(env_offset) };
-    unsafe { setup_context_from_args(argv, envp, bias, loaded, reuse, initialize) };
+    unsafe { setup_context_from_args(argv, envp, bias) };
     (argc as c_int, argv, envp)
 }
 // Set before any program code runs and constant afterwards.
@@ -1133,14 +980,7 @@ unsafe fn enter_secure() {
     }
     unsafe { SECURE = true };
 }
-unsafe fn setup_context_from_args(
-    argv: *mut *mut c_char,
-    envp: *mut *mut c_char,
-    bias: usize,
-    loaded: bool,
-    reuse: bool,
-    initialize: bool,
-) {
+unsafe fn setup_context_from_args(argv: *mut *mut c_char, envp: *mut *mut c_char, bias: usize) {
     // The initial Linux stack supplies the two finite, terminated views.
     // Their provenance, mapping and immutability during the scan are trusted.
     let count = unsafe { initial::environment_words(envp, initial::slots(envp)) };
@@ -1158,60 +998,23 @@ unsafe fn setup_context_from_args(
         ) {
             _Exit(127);
         }
-        if !reuse {
-            init_tls(
-                ptr::with_exposed_provenance(fields.phdr),
-                fields.phnum,
-                ptr::with_exposed_provenance(fields.random),
-                bias,
-                loaded,
-                initialize,
-            );
-        }
+        init_tls(
+            ptr::with_exposed_provenance(fields.phdr),
+            fields.phnum,
+            ptr::with_exposed_provenance(fields.random),
+            bias,
+        );
         AUXV = auxv;
         __environ = envp;
-        if !reuse {
-            program_name::initialize(argv.read(), auxv);
-        }
+        program_name::initialize(argv.read(), auxv);
         if secure {
             enter_secure();
         }
     }
 }
-unsafe fn start(stack: *mut usize, bias: usize, loaded: bool, main: Main) -> ! {
-    let early = unsafe { EARLY_STACK };
-    let Some(reuse) =
-        checks::context_reuse(early, stack.addr(), unsafe { IMAGE_BASE }, bias, loaded)
-    else {
-        _Exit(127)
-    };
-    let (argc, argv, envp) = unsafe { setup_context(stack, bias, loaded, reuse, true) };
+unsafe fn start(stack: *mut usize, bias: usize, main: Main) -> ! {
     unsafe {
-        if reuse {
-            let Some(template) = TLS_TEMPLATE else {
-                _Exit(127)
-            };
-            if template.present && template.initialized != 0 {
-                let tp = current_tp();
-                let image = tp.add(checks::DTV_IMAGE).cast::<usize>().read();
-                #[cfg(target_arch = "aarch64")]
-                use crate::tls_above::refresh_window;
-                #[cfg(target_arch = "x86_64")]
-                use checks::refresh_window;
-                if !refresh_window(
-                    template.source,
-                    image,
-                    tp.addr(),
-                    template.offset,
-                    template.initialized,
-                    template.bytes,
-                ) {
-                    _Exit(127);
-                }
-                copy_template(template.source, image, template.initialized);
-            }
-        }
-        EARLY_STACK = 0;
+        let (argc, argv, envp) = setup_context(stack, bias);
         invoke_main(main, argc, argv, envp)
     }
 }
@@ -1269,8 +1072,6 @@ core::arch::global_asm!(
     ".text",
     ".hidden __velc_start",
     ".hidden __velc_start_pie",
-    ".hidden __velc_start_loaded",
-    ".hidden __velc_early_thread",
     ".hidden __lseek",
     ".weak lseek",
     ".set lseek, __lseek",

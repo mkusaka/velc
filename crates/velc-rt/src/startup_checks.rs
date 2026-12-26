@@ -28,25 +28,6 @@ pub(super) fn errno_from_raw(raw: usize) -> (r: i32)
     }
 }
 
-pub(super) fn context_reuse(early:usize,stack:usize,stored:usize,bias:usize,loaded:bool)->(r:Option<bool>)
-    ensures r==if early==0 {Some(false)} else if loaded && early==stack && stored==bias {Some(true)} else {None}
-{if early==0 {Some(false)} else if loaded && early==stack && stored==bias {Some(true)} else {None}}
-
-// The address of the executable's live variant-II initial image is recorded in
-// DTV[1]. Only the initialized bytes may change after eager relocation; no
-// writes extend into TLS BSS, TCB, DTV, canary or a DSO TLS image.
-#[cfg(target_arch = "x86_64")]
-pub(super) fn refresh_window(source:usize, image:usize, tp:usize, offset:usize, initialized:usize, bytes:usize)->(r:bool)
-    ensures r == (source>0 && image>0 && initialized<=bytes && bytes<=offset &&
-        image as int+offset==tp && source as int+initialized<=usize::MAX &&
-        (source as int+initialized<=image || image as int+initialized<=source)),
-        r ==> image as int+initialized<=tp && image as int+bytes<=tp
-{
-    if source==0 || image==0 || initialized>bytes || bytes>offset || image>tp ||
-       tp-image!=offset || initialized>usize::MAX-source {return false;}
-    source+initialized<=image || image+initialized<=source
-}
-
 pub(super) fn argc_offset(argc: usize) -> (r: Option<usize>)
     ensures
         match r {
@@ -196,14 +177,14 @@ pub enum PhdrKind {
     Tls,
 }
 
-pub(super) fn phdr_kind(kind: u32, memsz: usize, pie: bool, loaded: bool) -> (r: PhdrKind)
+pub(super) fn phdr_kind(kind: u32, memsz: usize, pie: bool) -> (r: PhdrKind)
     ensures
-        matches!(r, PhdrKind::Reject) <==> (kind == 2 && !pie) || (kind == 3 && !(pie && loaded)),
+        matches!(r, PhdrKind::Reject) <==> (kind == 2 && !pie) || kind == 3,
         matches!(r, PhdrKind::Tls) <==> kind == 7 && memsz != 0,
 {
     match kind {
         2 if !pie => PhdrKind::Reject,
-        3 if !pie || !loaded => PhdrKind::Reject,
+        3 => PhdrKind::Reject,
         7 if memsz != 0 => PhdrKind::Tls,
         _ => PhdrKind::Ignore,
     }

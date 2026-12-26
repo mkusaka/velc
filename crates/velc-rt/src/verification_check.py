@@ -19,7 +19,7 @@ if not (
 ):
     raise SystemExit(f"runtime arithmetic verification incomplete: {summary}")
 required = {
-    "open_args", "host_error_offset", "context_reuse", "refresh_window", "errno_from_raw", "argc_offset", "legacy_argv_offset", "aux_field", "phdr_shape", "phdr_kind", "image_address",
+    "open_args", "host_error_offset", "errno_from_raw", "argc_offset", "legacy_argv_offset", "aux_field", "phdr_shape", "phdr_kind", "image_address",
     "residue_sum", "residue_padding", "tls_plan", "tcb_envelope", "tcb_place",
     "privileged_image", "describe_static", "empty_aux", "aux_update", "guard_from_entropy", "wrap_result", "pid_word", "robust_words",
 }
@@ -51,7 +51,7 @@ adapters=re.findall(marked,src)
 if (adapters != ["Text", "Vector", "string", "environ", "read_byte", "record"] or src.count("external_body") != 6
         or src.count("assume_new") != 2):
     raise SystemExit("unexpected trust adapter in environment lookup")
-missing.extend(name for name in ("define", "place", "offset", "next", "reclaim", "select")
+missing.extend(name for name in ("define", "place", "reclaim")
                if "velc_runtime::dynamic_tls::"+name not in actual)
 if "velc_runtime::runtime::program_name::basename" not in actual:
     missing.append("startup program-name basename")

@@ -1197,7 +1197,7 @@
       "runtime::startup_checks::describe_static",
       "runtime::startup_checks::phdr_shape",
       "runtime::startup_checks::tcb_place",
-      "runtime::startup_checks::refresh_window",
+      "runtime::startup_checks::phdr_kind",
       "ldso::records::Headers::of_file",
       "ldso::records::headers_fit",
       "ldso::audit::usable",
@@ -3743,7 +3743,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "runtime::dynamic_tls::offset",
+      "runtime::startup_checks::module_address",
       "runtime::dynamic_tls::place"
     ],
     "property": "TLS slot and aligned image arithmetic",

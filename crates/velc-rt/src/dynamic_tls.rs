@@ -1,9 +1,7 @@
-//! Dynamic module registration is append-only. The executable, when
-//! present, owns module one. Each other slot describes a distinct TLS
-//! template whose mapping and byte operations cross the platform boundary.
+//! The template of a module that is loaded after startup, and the place of a
+//! thread's copy in a mapping of its own.
 use vstd::prelude::*;
 verus! {
-pub(super) const MAX_ID:usize=33;
 pub(super) const MAX_IMAGE:usize=536870912;
 pub(super) const MAX_ALIGN:usize=2097152;
 pub(super) const HEADER:usize=16;
@@ -35,25 +33,6 @@ pub(super) fn define(source:usize,files:usize,memory:usize,alignment:usize)->(r:
     Some(Definition{source, files, memory,align,mapping:HEADER+memory+align-1})
 }
 
-#[inline(always)]
-pub(super) fn next(last:usize)->(r:usize)
-    ensures (r==0)==(last>=MAX_ID),
-            r!=0 ==> 1<=r<=MAX_ID && r as int==last as int+1
-{if last>=MAX_ID {0} else {last+1}}
-
-#[inline(always)]
-pub(super) fn dynamic(first:bool,id:usize,last:usize)->(r:bool)
-    ensures r==(id<=MAX_ID && 0<id<=last && (!first || id!=1))
-{id>0 && id<=MAX_ID && id<=last && (!first || id!=1)}
-
-#[inline(always)]
-pub(super) fn address(start:usize,offset:usize,limit:usize)->(r:usize)
-    ensures (r!=0)==(start>0 && offset<limit && start as int+offset<=usize::MAX),
-            r!=0 ==> r as int==start as int+offset && start<=r && (r as int)<start as int+limit
-{
-    if start==0 || offset>=limit || start>usize::MAX-offset {0} else {start+offset}
-}
-
 // The first two words immediately preceding the image retain the exact
 // private mapping for teardown. The source may have a nonzero residue.
 // The destination's residue must match it, not necessarily equal zero.
@@ -79,32 +58,11 @@ pub(super) fn place(base:usize,d:Definition)->(r:usize)
 }
 
 #[inline(always)]
-#[allow(clippy::manual_is_multiple_of)]
-pub(super) fn offset(dtv:usize,id:usize)->(r:usize)
-    ensures r!=0 ==> {
-        &&& id<=MAX_ID && dtv>0
-        &&& r as int==dtv as int+id as int*8
-        &&& r as int+8<=dtv as int+272<=usize::MAX
-        &&& r%8==0
-    }
-{
-    if dtv==0 || dtv%8!=0 || dtv>usize::MAX-272 || id>MAX_ID {0} else {dtv+id*8}
-}
-
-#[inline(always)]
 pub(super) fn reclaim(image:usize,base:usize,bytes:usize,len:usize)->(r:bool)
     ensures r ==> base>0 && image as int>=base as int+HEADER &&
             image as int+bytes<=base as int+len<=usize::MAX
 {
     base>0 && len>=HEADER && base<=usize::MAX-len && image>=base+HEADER &&
         image<=base+len && bytes<=base+len-image
-}
-
-#[inline(always)]
-pub(super) fn select(success:bool,chosen:usize,observed:usize)->(r:(usize,bool))
-    ensures r.0==if success {chosen} else {observed},
-            r.1==(!success && chosen!=observed)
-{
-    if success {(chosen,false)} else {(observed,chosen!=observed)}
 }
 }
