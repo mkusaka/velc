@@ -632,8 +632,10 @@ pub unsafe extern "C" fn __pthread_cond_timedwait(
     if mutex_kind(m.kind) != 0 {
         return 95;
     }
-    let owner_ok =
-        (mutex_type(m.kind).0 == 0 && m.kind & 12 == 0) || owned(m.held.load(Relaxed), tid());
+    // A robust mutex whose state is not consistent yet has another bit, and is
+    // not accepted. The wait would give it up for ever.
+    let owner_ok = (mutex_type(m.kind).0 == 0 && m.kind & 12 == 0)
+        || m.held.load(Relaxed) & 0x7fff_ffff == tid();
     let nanos = if owner_ok && !ts.is_null() {
         Some(unsafe { (*ts).ns })
     } else {
