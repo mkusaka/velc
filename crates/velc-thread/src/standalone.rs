@@ -80,9 +80,9 @@ struct Thread {
     diagnostic: [usize; 2],
     policy: i32,
     priority: i32,
-    reserved: usize,
+    next: usize,
     tls_size: usize,
-    pad: usize,
+    back: usize,
 }
 const _: () = {
     assert!(
@@ -104,7 +104,8 @@ const _: () = {
     );
     assert!(offset_of!(Thread, reserved_dtv) == 200 && offset_of!(Thread, tls_map) == 216);
     assert!(offset_of!(Thread, tls_length) == 224 && offset_of!(Thread, alive) == 232);
-    assert!(offset_of!(Thread, reserved) == 296);
+    assert!(offset_of!(Thread, next) == threads::NEXT && offset_of!(Thread, back) == threads::BACK);
+    assert!(offset_of!(Thread, tid) == threads::TID);
     assert!(offset_of!(Thread, diagnostic) == 272 && offset_of!(Thread, tls_size) == 304);
 };
 
@@ -262,8 +263,8 @@ fn unmap(base: usize, n: usize) {
 // handshake with no pending users. User stacks have mapping length zero.
 unsafe fn release(p: *mut Thread) {
     let (base, length) = unsafe { mapping(p) };
-    unmap(base, length);
     vm::wait();
+    unmap(base, length);
 }
 /// The one mapping of a thread: its own stack, if it has one, and its record.
 unsafe fn mapping(p: *mut Thread) -> (usize, usize) {
@@ -378,11 +379,13 @@ unsafe fn create_held(
         (*p).mask = mask & !(1 << 32);
         (*p).policy = attr.policy;
         (*p).priority = attr.priority;
-        // Set a sticky process marker before clone. Competing identity
-        // operations either finish first or observe mode 2 and fail closed.
+        // From here to the unlock no change of identity begins, and one that
+        // is under way finishes first. The new thread gets its result.
+        threads::lock();
         loop {
             match __velc_xid_mode.compare_exchange(0, 2, Ordering::AcqRel, Ordering::Acquire) {
                 Ok(_) => {
+                    threads::insert(current().expose_provenance());
                     // The program can start with the signals of the library
                     // blocked. Both threads open them.
                     mask &= !(3 << 32);
@@ -397,6 +400,7 @@ unsafe fn create_held(
             .try_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_add(1))
             .is_err()
         {
+            threads::unlock();
             abandon(p);
             restore(mask);
             return 11;
@@ -409,6 +413,7 @@ unsafe fn create_held(
             p,
         );
         if error(id) != 0 {
+            threads::unlock();
             __velc_live_threads.fetch_sub(1, Ordering::AcqRel);
             abandon(p);
             restore(mask);
@@ -427,6 +432,7 @@ unsafe fn create_held(
                 ],
             ));
             if status != 0 {
+                threads::unlock();
                 open_gate(p, false);
                 if wait_kernel(&(*p).alive, ptr::null(), false) != 0 {
                     _Exit(127);
@@ -437,6 +443,8 @@ unsafe fn create_held(
                 return status;
             }
         }
+        threads::insert(p.expose_provenance());
+        threads::unlock();
         out.write(p);
         // This release is the parent's last access. A detached child can
         // finish and free itself before the parent returns from here.
@@ -530,6 +538,9 @@ unsafe extern "C" fn __pthread_exit(result: *mut c_void) -> ! {
             restore(old);
             exit(0);
         }
+        threads::lock();
+        threads::remove(p.expose_provenance());
+        threads::unlock();
         Lock::from_word(&(*p).signal_lock).acquire();
         (*p).tid.store(0, Ordering::Release);
         Lock::from_word(&(*p).signal_lock).release();
@@ -554,6 +565,8 @@ unsafe extern "C" fn __pthread_exit(result: *mut c_void) -> ! {
             3 => exit_task(),
             2 => {
                 let (base, length) = mapping(p);
+                // As for `munmap`: a shared object can be in the stack.
+                vm::wait();
                 // The stack is part of that mapping.
                 __velc_unmap_exit(base, length, 0, 0)
             }
@@ -565,8 +578,6 @@ unsafe extern "C" fn __pthread_exit(result: *mut c_void) -> ! {
 unsafe fn finish(
     p: *mut Thread,
     out: *mut *mut c_void,
-                // As for `munmap`: a shared object can be in the stack.
-                vm::wait();
     limit: *const Timespec,
     point: bool,
 ) -> i32 {
@@ -817,5 +828,7 @@ mod arch;
 #[path = "../../velc-lock/src/lib.rs"]
 mod sleeping;
 use sleeping::Lock;
+#[path = "../../velc-lock/src/threads.rs"]
+mod threads;
 #[path = "../../velc-lock/src/vm.rs"]
 mod vm;

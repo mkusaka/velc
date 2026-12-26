@@ -43,7 +43,7 @@ units = {
     "fsstat": (5, {"": "convert error legacy_flags modern_path legacy_kernel"}),
     # Without the two calling-convention proofs that only AArch64 includes.
     "sysadmin": (30, {"": "micro_to_nano number peeks"}),
-    "setxid": (9, {"": "after_issue digit final_word first_step grow"}),
+    "setxid": (8, {"": "after_issue final_word first_step grow"}),
     "clone": (4, {"": "plan shares_memory"}),
     "tmpname": (6, {"": "joined letter"}),
     "legacy": (6, {"": "password_end secret_modes"}),

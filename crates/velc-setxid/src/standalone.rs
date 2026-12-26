@@ -6,9 +6,9 @@
 //!
 //! The implementation catches every other task with the reserved signal 34,
 //! holds it in the handler, lets the tasks run the callback one at a time and
-//! releases them together. Tasks are enumerated through /proc/self/task until
-//! two complete passes find no uncaught task. A caught task cannot create a
-//! task, so that fixed point covers the whole process.
+//! releases them together. The tasks are those of the list in
+//! `velc-lock/src/threads.rs`, which is locked meanwhile, so that no thread begins
+//! or ends. /proc is not needed.
 use core::{
     ffi::{c_char, c_void},
     ptr,
@@ -19,6 +19,8 @@ use vstd::prelude::*;
 #[path = "../../velc-gate/src/lib.rs"]
 mod gate;
 use gate::{error, publish, raw, word};
+#[path = "../../velc-lock/src/threads.rs"]
+mod threads;
 
 core::arch::global_asm!(
     ".hidden __velc_synccall",
@@ -71,19 +73,8 @@ struct Time {
     nsec: i64,
 }
 
-/// One caught task. The record lives on the stack of its handler.
-struct Caught {
-    tid: i32,
-    next: *mut Caught,
-}
-
-/// Process ID of the lock holder. A stale parent ID after fork is stolen. A
-/// vfork child is not distinguishable here, so it must not change credentials
-/// while a thread of its suspended parent does.
-static LOCK: AtomicI32 = AtomicI32::new(0);
 /// Task being caught; negated by its handler to claim the request.
 static TARGET: AtomicI32 = AtomicI32::new(0);
-static CAUGHT: AtomicPtr<Caught> = AtomicPtr::new(ptr::null_mut());
 static CALLER: AtomicI32 = AtomicI32::new(0);
 static RUN: AtomicI32 = AtomicI32::new(0);
 static LEAVE: AtomicI32 = AtomicI32::new(0);
@@ -119,18 +110,6 @@ fn final_word(status: isize) -> (r: usize)
     if status > 0 { usize::MAX - 10 }
     else if status == 0 { 0 }
     else { usize::MAX - ((-1 - status) as usize) }
-}
-
-/// Decimal task directory name; `.` and `..` are not tasks.
-fn digit(value: i32, byte: u8) -> (r: Option<i32>)
-    ensures
-        r.is_some() == (48 <= byte <= 57 && 0 <= value
-            && value as int * 10 + byte as int - 48 <= i32::MAX as int),
-        r.is_some() ==> r.unwrap() as int == value as int * 10 + byte as int - 48,
-{
-    if !(48..=57).contains(&byte) || value < 0 { return None; }
-    let next = value as i64 * 10 + (byte as i64 - 48);
-    if next > 0x7fff_ffff { None } else { Some(next as i32) }
 }
 
 /// Group buffer growth: at least 50 percent more than the failed attempt.
@@ -218,13 +197,6 @@ unsafe extern "C" fn held(_signal: i32) {
         return;
     }
     let saved = gate::errno();
-    // The collector is waiting for the post below, so it does not touch the
-    // list concurrently and only one handler links itself at a time.
-    let mut node = Caught {
-        tid,
-        next: CAUGHT.load(Relaxed),
-    };
-    CAUGHT.store(&raw mut node, Release);
     post(&CALLER);
     take(&RUN);
     // SAFETY: the collector published a matching callback and context, and
@@ -240,70 +212,6 @@ unsafe extern "C" fn held(_signal: i32) {
 }
 
 unsafe extern "C" fn nothing(_: *mut c_void) {}
-
-fn is_caught(tid: i32) -> bool {
-    let mut at = CAUGHT.load(Acquire);
-    while !at.is_null() {
-        // SAFETY: nodes stay on their held stacks until LEAVE is posted.
-        let node = unsafe { &*at };
-        if node.tid == tid {
-            return true;
-        }
-        at = node.next;
-    }
-    false
-}
-
-/// Whether a task that did not answer is only waiting to be reaped. A main
-/// thread that called pthread_exit stays such a zombie for a long time.
-fn is_dead(tid: i32) -> bool {
-    let mut path = *b"/proc/self/task/\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0";
-    let mut digits = [0u8; 10];
-    let mut n = 0;
-    let mut left = tid as u32;
-    loop {
-        digits[n] = b'0' + (left % 10) as u8;
-        n += 1;
-        left /= 10;
-        if left == 0 {
-            break;
-        }
-    }
-    for (to, from) in path[16..].iter_mut().zip(digits[..n].iter().rev()) {
-        *to = *from;
-    }
-    path[16 + n..21 + n].copy_from_slice(b"/stat");
-    let mut text = [0u8; 128];
-    // SAFETY: the path is terminated and the buffer has the given size.
-    let got = unsafe {
-        let fd = raw(2, [path.as_ptr().expose_provenance(), 0x80000, 0, 0, 0, 0]);
-        if error(fd) != 0 {
-            return matches!(error(fd), 2 | ESRCH);
-        }
-        let got = raw(
-            0,
-            [
-                fd,
-                text.as_mut_ptr().expose_provenance(),
-                text.len(),
-                0,
-                0,
-                0,
-            ],
-        );
-        raw(3, [fd, 0, 0, 0, 0, 0]);
-        got
-    };
-    if error(got) != 0 {
-        return error(got) == ESRCH;
-    }
-    let text = &text[..got.min(text.len())];
-    // The state follows the last parenthesis of the command name.
-    match text.iter().rposition(|b| *b == b')') {
-        Some(at) => matches!(text.get(at + 2), Some(b'Z' | b'X' | b'x')),
-        None => false,
-    }
-}
 
 enum Catch {
     Held,
@@ -338,7 +246,9 @@ fn catch(tid: i32) -> Catch {
         {
             return Catch::Held;
         }
-        let dead = is_dead(tid);
+        // A thread that ended without `pthread_exit` stays in the list.
+        // SAFETY: no pointer arguments.
+        let dead = error(unsafe { raw(200, [word(tid), 0, 0, 0, 0, 0]) }) == ESRCH;
         if (dead || turn == 49) && TARGET.compare_exchange(tid, 0, AcqRel, Relaxed).is_ok() {
             return if dead { Catch::Gone } else { Catch::Stuck };
         }
@@ -348,121 +258,29 @@ fn catch(tid: i32) -> Catch {
     Catch::Held
 }
 
-/// Catch every task. Returns the number held and whether that is all of them.
+/// Catch every other thread, and count those that are held. The caller has the
+/// lock of the list, so none comes or goes.
 fn collect(held_count: &mut usize) -> Result<(), Catch> {
     let me = gettid();
-    let mut quiet = 0;
-    while quiet < 2 {
-        // SAFETY: terminated constant path.
-        let fd = unsafe {
-            raw(
-                2,
-                [
-                    c"/proc/self/task".as_ptr().expose_provenance(),
-                    0x80000 | DIRECTORY,
-                    0,
-                    0,
-                    0,
-                    0,
-                ],
+    let mut at = threads::first().load(Relaxed);
+    while at != 0 {
+        // SAFETY: a record in the list stays while it is locked.
+        let (tid, next) = unsafe {
+            (
+                (*threads::link(at, threads::TID).cast::<AtomicI32>()).load(Relaxed),
+                threads::link(at, threads::NEXT).read(),
             )
         };
-        if error(fd) != 0 {
-            return Err(Catch::Refused);
-        }
-        let result = scan(fd, me, held_count);
-        // SAFETY: closes the descriptor opened above.
-        unsafe {
-            raw(3, [fd, 0, 0, 0, 0, 0]);
-        }
-        quiet = if result? { 0 } else { quiet + 1 };
-    }
-    Ok(())
-}
-#[cfg(target_arch = "x86_64")]
-const DIRECTORY: usize = 0o200000;
-#[cfg(target_arch = "aarch64")]
-const DIRECTORY: usize = 0o40000;
-
-/// One pass over the task directory; true if it caught another task.
-fn scan(fd: usize, me: i32, held_count: &mut usize) -> Result<bool, Catch> {
-    #[repr(align(8))]
-    struct Entries([u8; 1024]);
-    let mut buf = Entries([0; 1024]);
-    let mut progress = false;
-    loop {
-        // SAFETY: the buffer is writable for the given size.
-        let got = unsafe {
-            raw(
-                217,
-                [
-                    fd,
-                    buf.0.as_mut_ptr().expose_provenance(),
-                    buf.0.len(),
-                    0,
-                    0,
-                    0,
-                ],
-            )
-        };
-        if error(got) != 0 {
-            return Err(Catch::Refused);
-        }
-        if got == 0 {
-            return Ok(progress);
-        }
-        let mut rest = &buf.0[..got.min(1024)];
-        while rest.len() > 19 {
-            let size = u16::from_ne_bytes([rest[16], rest[17]]) as usize;
-            if size < 20 || size > rest.len() {
-                return Err(Catch::Refused);
-            }
-            let (entry, tail) = rest.split_at(size);
-            rest = tail;
-            let mut tid = Some(0);
-            for b in entry[19..].iter().take_while(|b| **b != 0) {
-                tid = tid.and_then(|v| digit(v, *b));
-            }
-            let Some(tid) = tid.filter(|t| *t > 0) else {
-                continue;
-            };
-            if tid == me || is_caught(tid) {
-                continue;
-            }
+        if tid != me {
             match catch(tid) {
-                Catch::Held => {
-                    *held_count += 1;
-                    progress = true;
-                }
+                Catch::Held => *held_count += 1,
                 Catch::Gone => {}
                 other => return Err(other),
             }
         }
+        at = next;
     }
-}
-
-fn acquire() {
-    let me = getpid();
-    loop {
-        match LOCK.compare_exchange(0, me, Acquire, Relaxed) {
-            Ok(_) => return,
-            // Another task of this process holds it. Only signal 34 can still
-            // arrive here, so the holder can catch this task while it waits.
-            Err(holder) if holder == me => {
-                futex_wait(&LOCK, me, Some(1_000_000));
-            }
-            // The holder existed only in the parent of a fork.
-            Err(stale) => {
-                if LOCK.compare_exchange(stale, me, Acquire, Relaxed).is_ok() {
-                    for word in [&TARGET, &CALLER, &RUN, &LEAVE] {
-                        word.store(0, Relaxed);
-                    }
-                    CAUGHT.store(ptr::null_mut(), Relaxed);
-                    return;
-                }
-            }
-        }
-    }
+    Ok(())
 }
 
 /// Run `call` in every task of the process, the caller last. If the tasks
@@ -492,14 +310,17 @@ pub unsafe extern "C" fn __velc_synccall(call: Call, context: *mut c_void) {
             Err(_) => break,
         }
     }
-    acquire();
     gate::block(u64::MAX);
+    threads::lock();
+    // The child of a fork can have words of a change in its parent.
+    for word in [&TARGET, &CALLER, &RUN, &LEAVE] {
+        word.store(0, Relaxed);
+    }
     let mut cancel = 0;
     // SAFETY: valid output slot.
     unsafe { pthread_setcancelstate(1, &raw mut cancel) };
 
     loop {
-        CAUGHT.store(ptr::null_mut(), Release);
         let mut count = 0;
         let outcome = if install(held as *const () as usize) {
             collect(&mut count)
@@ -534,11 +355,7 @@ pub unsafe extern "C" fn __velc_synccall(call: Call, context: *mut c_void) {
     }
     // SAFETY: restores the state read above.
     unsafe { pthread_setcancelstate(cancel, ptr::null_mut()) };
-    LOCK.store(0, Release);
-    // SAFETY: static word.
-    unsafe {
-        raw(202, [LOCK.as_ptr().expose_provenance(), 129, 1, 0, 0, 0]);
-    }
+    threads::unlock();
     gate::restore(old);
 }
 
