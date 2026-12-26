@@ -22,7 +22,7 @@ TRUST = {
     "integer": {"copy_pair"},
     "path": {"literal"},
     "scans": {"model", "read", "fill_byte"},
-    "verified_copy": {"observe", "put", "put_zeros", "pointer_slot_get", "pointer_slot_put"},
+    "verified_copy": {"put", "put_zeros"},
     "extra": {"store_barrier"},
     "transfer": {"pair", "disjoint_rep", "fixed"},
     "fill": {"pair", "fill_rep"},
@@ -32,9 +32,9 @@ TRUST = {
 AARCH64 = {
     "mem": {"unlikely"},
     "compare": {"absent_in_block", "absent16", "group_absent"},
-    "verified_copy": {"text16", "put16"},
-    "verified_find": {"starts16"},
-    "verified_scan": {"quiet_in_block", "quiet16", "equal16", "group_lacks"},
+    "verified_copy": {"put_windows"},
+    "verified_find": {"both_marks"},
+    "verified_scan": {"quiet_marks", "stop_marks", "group_lacks"},
     "wide": {"zero_marks", "move4"},
 }
 

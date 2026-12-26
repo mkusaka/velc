@@ -1,7 +1,7 @@
 //! Additional allocation-free C string entry points.
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr::null_mut;
-use vstd::prelude::Ghost;
+use vstd::prelude::{Ghost, Tracked};
 
 #[inline(always)]
 unsafe fn cmp_ascii(a: *const c_char, b: *const c_char, n: usize) -> c_int {
@@ -12,7 +12,9 @@ unsafe fn cmp_ascii(a: *const c_char, b: *const c_char, n: usize) -> c_int {
             b.cast(),
             n,
             true,
+            Tracked::assume_new(),
             Ghost::assume_new(),
+            Tracked::assume_new(),
             Ghost::assume_new(),
         )
     }
@@ -63,10 +65,10 @@ pub unsafe extern "C" fn strlcpy(d: *mut c_char, s: *const c_char, n: usize) -> 
             s.cast(),
             n,
             false,
-            Ghost::assume_new(),
+            Tracked::assume_new(),
+            Tracked::assume_new(),
             Ghost::assume_new(),
         )
-        .len
     }
 }
 
@@ -81,8 +83,9 @@ pub unsafe extern "C" fn strlcat(d: *mut c_char, s: *const c_char, n: usize) -> 
             d.cast(),
             s.cast(),
             n,
+            Tracked::assume_new(),
             Ghost::assume_new(),
-            Ghost::assume_new(),
+            Tracked::assume_new(),
             Ghost::assume_new(),
         )
         .len
@@ -101,12 +104,12 @@ pub unsafe extern "C" fn strsep(next: *mut *mut c_char, delimiters: *const c_cha
             next.cast(),
             delimiters.cast(),
             false,
+            Tracked::assume_new(),
+            Tracked::assume_new(),
             Ghost::assume_new(),
-            Ghost::assume_new(),
-            Ghost::assume_new(),
+            Tracked::assume_new(),
             Ghost::assume_new(),
         )
-        .token
         .cast()
     }
 }
@@ -128,12 +131,12 @@ pub unsafe extern "C" fn strtok_r(
             next.cast(),
             delimiters.cast(),
             true,
+            Tracked::assume_new(),
+            Tracked::assume_new(),
             Ghost::assume_new(),
-            Ghost::assume_new(),
-            Ghost::assume_new(),
+            Tracked::assume_new(),
             Ghost::assume_new(),
         )
-        .token
         .cast()
     }
 }
@@ -158,7 +161,9 @@ pub unsafe extern "C" fn memmem(
             m,
             false,
             true,
+            Tracked::assume_new(),
             Ghost::assume_new(),
+            Tracked::assume_new(),
             Ghost::assume_new(),
         )
         .ptr
@@ -180,7 +185,9 @@ pub unsafe extern "C" fn strstr(hay: *const c_char, needle: *const c_char) -> *m
             0,
             false,
             false,
+            Tracked::assume_new(),
             Ghost::assume_new(),
+            Tracked::assume_new(),
             Ghost::assume_new(),
         )
         .ptr
@@ -202,7 +209,9 @@ pub unsafe extern "C" fn strcasestr(hay: *const c_char, needle: *const c_char) -
             0,
             true,
             false,
+            Tracked::assume_new(),
             Ghost::assume_new(),
+            Tracked::assume_new(),
             Ghost::assume_new(),
         )
         .ptr

@@ -90,33 +90,30 @@ pub(super) unsafe fn both_mask(p: *const u8, q: *const u8, first: u8, last: u8) 
     mask
 }
 
-/// Copy 1 to 16 bytes between disjoint ranges with two overlapping windows.
+/// Copy n bytes with two windows of a width, one at each end, that may overlap. Both
+/// are loaded before they are stored.
 #[inline(always)]
-pub(super) unsafe fn copy16(d: *mut u8, s: *const u8, n: usize) {
+pub(super) unsafe fn copy_windows(d: *mut u8, s: *const u8, n: usize, width: usize) {
     macro_rules! windows {
-        ($load:literal, $store:literal, $r:literal, $w:literal) => {
+        ($load:literal, $store:literal, $r:literal) => {
             // SAFETY: both windows are inside the n checked bytes.
             unsafe {
                 asm!(concat!($load, " {a:", $r, "}, [{s}]"), concat!($load, " {b:", $r, "}, [{s}, {t}]"),
                      concat!($store, " {a:", $r, "}, [{d}]"), concat!($store, " {b:", $r, "}, [{d}, {t}]"),
-                     s = in(reg) s, d = in(reg) d, t = in(reg) n - $w,
+                     s = in(reg) s, d = in(reg) d, t = in(reg) n - width,
                      a = out(reg) _, b = out(reg) _, options(nostack, preserves_flags))
             }
         };
     }
-    if n == 16 {
-        // SAFETY: as above, with one window.
-        unsafe {
+    match width {
+        // SAFETY: as above, with one window, since n is not greater.
+        16 => unsafe {
             asm!("ldr q0, [{s}]", "str q0, [{d}]", s = in(reg) s, d = in(reg) d,
                  out("v0") _, options(nostack, preserves_flags));
-        }
-    } else if n >= 8 {
-        windows!("ldr", "str", "x", 8)
-    } else if n >= 4 {
-        windows!("ldr", "str", "w", 4)
-    } else if n >= 2 {
-        windows!("ldrh", "strh", "w", 2)
-    } else {
-        windows!("ldrb", "strb", "w", 1)
+        },
+        8 => windows!("ldr", "str", "x"),
+        4 => windows!("ldr", "str", "w"),
+        2 => windows!("ldrh", "strh", "w"),
+        _ => windows!("ldrb", "strb", "w"),
     }
 }

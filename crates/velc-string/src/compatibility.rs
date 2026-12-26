@@ -39,7 +39,7 @@ pub unsafe extern "C" fn strcoll_l(a: *const c_char, b: *const c_char, _: *mut c
 /// except for n == 0. The accessed source and destination are disjoint.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn strxfrm(d: *mut c_char, s: *const c_char, n: usize) -> usize {
-    use vstd::prelude::Ghost;
+    use vstd::prelude::{Ghost, Tracked};
     // SAFETY: The C caller supplies disjoint readable and writable windows.
     unsafe {
         super::verified_copy::copy_fit(
@@ -47,10 +47,10 @@ pub unsafe extern "C" fn strxfrm(d: *mut c_char, s: *const c_char, n: usize) -> 
             s.cast(),
             n,
             true,
-            Ghost::assume_new(),
+            Tracked::assume_new(),
+            Tracked::assume_new(),
             Ghost::assume_new(),
         )
-        .len
     }
 }
 
@@ -83,13 +83,15 @@ pub unsafe extern "C" fn strtok(s: *mut c_char, delimiters: *const c_char) -> *m
 /// Arguments point to readable nul-terminated strings.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn strverscmp(a: *const c_char, b: *const c_char) -> c_int {
-    use vstd::prelude::Ghost;
+    use vstd::prelude::{Ghost, Tracked};
     // SAFETY: The caller supplies the two actual terminated views.
     unsafe {
         super::verified_scan::compare_versions(
             a.cast(),
             b.cast(),
+            Tracked::assume_new(),
             Ghost::assume_new(),
+            Tracked::assume_new(),
             Ghost::assume_new(),
         )
     }

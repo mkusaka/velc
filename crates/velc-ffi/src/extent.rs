@@ -159,13 +159,32 @@ impl<T> Extent<T> {
     }
 }
 
+impl Extent<u8> {
+    /// As `place_of`: the size of an element is one.
+    pub(crate) proof fn bytes_of(tracked &self)
+        ensures
+            width::<u8>() == 1,
+            self.start()@.addr + self.image().len() <= usize::MAX,
+            self.image().len() > 0 ==> self.start()@.addr != 0,
+            forall|i: int| 0 <= i <= self.image().len() ==>
+                (#[trigger] place(self.start(), i))@.addr == self.start()@.addr + i,
+    {
+        broadcast use vstd::layout::layout_of_primitives;
+        self.place_of();
+        assert(width::<u8>() == 1);
+        let w = width::<u8>();
+        let n = self.image().len();
+        assert(n * w == n) by (nonlinear_arith) requires w == 1;
+    }
+}
+
 /// The address of element `i`.
 ///
 /// Trusted: `add` computes it. The array is one object, and the address is inside. The
 /// pinned Verus knows `with_addr` only, which gives slower loops.
 #[verifier::external_body]
 #[inline(always)]
-fn element<T>(p: *mut T, i: usize, Tracked(mem): Tracked<&Extent<T>>) -> (r: *mut T)
+pub(crate) fn element<T>(p: *mut T, i: usize, Tracked(mem): Tracked<&Extent<T>>) -> (r: *mut T)
     requires mem.start() == p, i < mem.image().len(),
     ensures r == place(p, i as int),
     opens_invariants none

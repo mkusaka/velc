@@ -2,7 +2,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use core::ffi::{c_char, c_int};
-use vstd::prelude::Ghost;
+use vstd::prelude::{Ghost, Tracked};
 
 #[cfg(target_arch = "aarch64")]
 #[path = "block_aarch64.rs"]
@@ -20,6 +20,11 @@ mod verified_find;
 #[path = "verified_scan.rs"]
 mod verified_scan;
 
+// The entries here and in the files above make the rights to the arrays out of what
+// their `# Safety` section says, once for each argument, and give them to the verified
+// functions. In all of them nobody else changes an array during the call, and nobody
+// else uses one that is written. Arrays that are only read may overlap.
+
 // Exact-byte volatile accesses keep LLVM from introducing recursive libc calls
 // or combining them into wider speculative accesses across the string boundary.
 #[inline(always)]
@@ -36,7 +41,14 @@ unsafe fn store(p: *mut u8, b: u8) {
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn strlen(s: *const c_char) -> usize {
     // SAFETY: The C contract supplies a readable nul-terminated view.
-    unsafe { verified_scan::length::<4, false>(s.cast(), usize::MAX, Ghost::assume_new()) }
+    unsafe {
+        verified_scan::length::<4, false>(
+            s.cast(),
+            usize::MAX,
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+        )
+    }
 }
 
 /// # Safety
@@ -44,7 +56,9 @@ pub unsafe extern "C" fn strlen(s: *const c_char) -> usize {
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn strnlen(s: *const c_char, n: usize) -> usize {
     // SAFETY: The C contract supplies a readable bounded view.
-    unsafe { verified_scan::length::<8, true>(s.cast(), n, Ghost::assume_new()) }
+    unsafe {
+        verified_scan::length::<8, true>(s.cast(), n, Tracked::assume_new(), Ghost::assume_new())
+    }
 }
 
 /// # Safety
@@ -57,7 +71,9 @@ pub unsafe extern "C" fn strcmp(a: *const c_char, b: *const c_char) -> c_int {
             b.cast(),
             usize::MAX,
             false,
+            Tracked::assume_new(),
             Ghost::assume_new(),
+            Tracked::assume_new(),
             Ghost::assume_new(),
         )
     }
@@ -73,7 +89,9 @@ pub unsafe extern "C" fn strncmp(a: *const c_char, b: *const c_char, n: usize) -
             b.cast(),
             n,
             false,
+            Tracked::assume_new(),
             Ghost::assume_new(),
+            Tracked::assume_new(),
             Ghost::assume_new(),
         )
     }
@@ -83,9 +101,15 @@ pub unsafe extern "C" fn strncmp(a: *const c_char, b: *const c_char, n: usize) -
 unsafe fn find(s: *const c_char, c: c_int, nul_on_failure: bool) -> *mut c_char {
     // SAFETY: The C contract supplies the readable terminated view.
     unsafe {
-        verified_scan::pointer_first(s.cast(), c as u8, nul_on_failure, Ghost::assume_new())
-            .ptr
-            .cast()
+        verified_scan::pointer_first(
+            s.cast(),
+            c as u8,
+            nul_on_failure,
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+        )
+        .ptr
+        .cast()
     }
 }
 
@@ -109,9 +133,14 @@ pub unsafe extern "C" fn strchrnul(s: *const c_char, c: c_int) -> *mut c_char {
 pub unsafe extern "C" fn strrchr(s: *const c_char, c: c_int) -> *mut c_char {
     // SAFETY: The C contract supplies the readable terminated view.
     unsafe {
-        verified_scan::pointer_last(s.cast(), c as u8, Ghost::assume_new())
-            .ptr
-            .cast()
+        verified_scan::pointer_last(
+            s.cast(),
+            c as u8,
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+        )
+        .ptr
+        .cast()
     }
 }
 
@@ -128,10 +157,10 @@ pub unsafe extern "C" fn strcpy(d: *mut c_char, s: *const c_char) -> *mut c_char
             usize::MAX,
             false,
             false,
-            Ghost::assume_new(),
+            Tracked::assume_new(),
+            Tracked::assume_new(),
             Ghost::assume_new(),
         )
-        .ptr
         .cast()
     }
 }
@@ -148,10 +177,10 @@ pub unsafe extern "C" fn stpcpy(d: *mut c_char, s: *const c_char) -> *mut c_char
             usize::MAX,
             false,
             true,
-            Ghost::assume_new(),
+            Tracked::assume_new(),
+            Tracked::assume_new(),
             Ghost::assume_new(),
         )
-        .ptr
         .cast()
     }
 }
@@ -169,10 +198,10 @@ pub unsafe extern "C" fn strncpy(d: *mut c_char, s: *const c_char, n: usize) -> 
             n,
             true,
             false,
-            Ghost::assume_new(),
+            Tracked::assume_new(),
+            Tracked::assume_new(),
             Ghost::assume_new(),
         )
-        .ptr
         .cast()
     }
 }
@@ -189,10 +218,10 @@ pub unsafe extern "C" fn stpncpy(d: *mut c_char, s: *const c_char, n: usize) -> 
             n,
             true,
             true,
-            Ghost::assume_new(),
+            Tracked::assume_new(),
+            Tracked::assume_new(),
             Ghost::assume_new(),
         )
-        .ptr
         .cast()
     }
 }
@@ -209,8 +238,9 @@ pub unsafe extern "C" fn strcat(d: *mut c_char, s: *const c_char) -> *mut c_char
             d.cast(),
             s.cast(),
             usize::MAX,
+            Tracked::assume_new(),
             Ghost::assume_new(),
-            Ghost::assume_new(),
+            Tracked::assume_new(),
             Ghost::assume_new(),
         )
     };
@@ -229,8 +259,9 @@ pub unsafe extern "C" fn strncat(d: *mut c_char, s: *const c_char, n: usize) -> 
             d.cast(),
             s.cast(),
             n,
+            Tracked::assume_new(),
             Ghost::assume_new(),
-            Ghost::assume_new(),
+            Tracked::assume_new(),
             Ghost::assume_new(),
         )
     };
@@ -245,7 +276,9 @@ unsafe fn span(s: *const c_char, set: *const c_char, accepting: bool) -> usize {
             s.cast(),
             set.cast(),
             accepting,
+            Tracked::assume_new(),
             Ghost::assume_new(),
+            Tracked::assume_new(),
             Ghost::assume_new(),
         )
     }
@@ -274,7 +307,9 @@ pub unsafe extern "C" fn strpbrk(s: *const c_char, accept: *const c_char) -> *mu
         verified_scan::pointer_set(
             s.cast(),
             accept.cast(),
+            Tracked::assume_new(),
             Ghost::assume_new(),
+            Tracked::assume_new(),
             Ghost::assume_new(),
         )
         .ptr

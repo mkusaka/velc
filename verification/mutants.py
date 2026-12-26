@@ -524,12 +524,24 @@ ROWS = [
     ("core", MEM + "extra.rs", "copy_through", "transfer_prefix(c.dst,c.src,count,",
      "transfer_prefix(c.dst,c.src,count.saturating_sub(1),"),
     ("core", MEM + "compare.rs", "decoded", "bits.trailing_zeros()", "bits.leading_zeros()"),
+    ("core", STRING + "verified_copy.rs", None, "/// Trusted: the machine stores exactly the bytes of a range",
+     """unsafe fn stale(p: *mut u8, Tracked(m): Tracked<&mut Extent<u8>>, Ghost(v): Ghost<Seq<u8>>) -> (b: u8)
+    requires old(m).shows(p as *const u8, v), v.len() == 1
+    ensures b == v[0]
+{
+    unsafe { put(p, 0, 1, Tracked(&mut *m)); observe(p as *const u8, 0, Tracked(&*m), Ghost(v)) }
+}
+/// Trusted: the machine stores exactly the bytes of a range"""),
+    ("core", STRING + "verified_copy.rs", "place_known", "put(dr, take, 0,", "put(d, take, 0,"),
+    ("core", STRING + "verified_copy.rs", "copy", "put_zeros(d, i + 1, n,", "put_zeros(d, i, n,"),
+    ("core", STRING + "verified_copy.rs", "token_slot", "store(raw_slot, 0, p.next.ptr,", "store(raw_slot, 0, p.token.ptr,"),
+    ("core", STRING + "verified_copy.rs", "copy_return", "byte_position(d, end)", "byte_position(d, end + 1)"),
     ("core", STRING + "verified_find.rs", "critical",
-     "        let a=unsafe { symbol(s,k+r,fold,rev,Ghost(raw)) };",
-     "        let _extra_a=unsafe { symbol(s,k+r,fold,rev,Ghost(raw)) };\n"
-     "        let _extra_b=unsafe { symbol(s,j+r,fold,rev,Ghost(raw)) };\n"
+     "        let a=unsafe { symbol(s,k+r,fold,rev,Tracked(mn), Ghost(raw)) };",
+     "        let _extra_a=unsafe { symbol(s,k+r,fold,rev,Tracked(mn), Ghost(raw)) };\n"
+     "        let _extra_b=unsafe { symbol(s,j+r,fold,rev,Tracked(mn), Ghost(raw)) };\n"
      "        proof { pairs = pairs+1; }\n"
-     "        let a=unsafe { symbol(s,k+r,fold,rev,Ghost(raw)) };"),
+     "        let a=unsafe { symbol(s,k+r,fold,rev,Tracked(mn), Ghost(raw)) };"),
     # The right to an array: what was known before a store is not true after it, and
     # neither a null pointer nor an index behind the end can be used. Verus refuses a
     # verified function that makes a right as unsupported code.
@@ -993,6 +1005,11 @@ AARCH64_ROWS = [
     ("core", MEM + "transfer.rs", "small", "n <= 64 { pair(c, 0, n, 32)", "n <= 65 { pair(c, 0, n, 32)"),
     ("core", MEM + "transfer.rs", "small", "n >= 4 { pair(c, 0, n, 4)", "n >= 3 { pair(c, 0, n, 4)"),
     ("core", MEM + "fill.rs", "small", "n >= 8 { pair(c, 0, n, 8, b)", "n >= 8 { pair(c, 0, n, 4, b)"),
+    ("core", "velc-ffi/src/lanes.rs", "first_byte", "/ 4", "/ 8"),
+    ("core", "velc-ffi/src/lanes.rs", "first_byte_from", "mask >> (4 * left)", "mask >> left"),
+    ("core", STRING + "verified_scan.rs", "quiet_in_block", "if r < n - i { r } else { n - i }", "r"),
+    ("core", STRING + "verified_scan.rs", "quiet_in_block", "first_byte_from(mask, left)", "first_byte_from(mask, 0)"),
+    ("core", STRING + "verified_copy.rs", "put16", "k >= 8 { 8 }", "k >= 8 { 2 }"),
     ("core", STRING + "verified_scan.rs", "skip_quiet/2", "i += 16;", "i += 17;"),
     ("core", STRING + "verified_scan.rs", "skip_quiet/2", "if first < whole { return from + first; }", ""),
     ("core", STRING + "verified_scan.rs", "skip_equal/2", "if p != q || p == 0 { return i; }", "if p == 0 { return i; }"),
@@ -1001,10 +1018,9 @@ AARCH64_ROWS = [
     ("core", STRING + "verified_scan.rs", "record/1", "let word = self.words[i] | (1u64 << shift);",
      "let word = 1u64 << shift;"),
     ("core", STRING + "verified_scan.rs", "skip_set/2", "accept || count != 1", "accept || count == 0"),
-    ("core", STRING + "verified_copy.rs", "skip_copy/2", "put16(dst, s, i, 16, Ghost(input))",
-     "put16(dst, s, i, 15, Ghost(input))"),
+    ("core", STRING + "verified_copy.rs", "skip_copy/2", "put16(d, s, i, 16,", "put16(d, s, i, 15,"),
     ("core", STRING + "verified_copy.rs", "skip_copy/2", "if b == 0 { return i; }", ""),
-    ("core", STRING + "verified_find.rs", "skip_starts/2", "m-1,first,last,Ghost(hraw)", "m-1,first,first,Ghost(hraw)"),
+    ("core", STRING + "verified_find.rs", "skip_starts/2", "m-1,first,last,Tracked(mh)", "m-1,first,first,Tracked(mh)"),
     ("core", STRING + "verified_find.rs", "skip_starts/2", "end-at-m<15 { return (at,seen); }\n        }",
      "end-at-m<13 { return (at,seen); }\n        }"),
     ("core", STRING + "verified_find.rs", "first_start/2", "        r\n    }", "        r+1\n    }"),

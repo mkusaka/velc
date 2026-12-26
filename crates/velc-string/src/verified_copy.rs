@@ -1,13 +1,22 @@
-//! Exact-byte source and destination-window models for C string copy loops.
+//! Copies of C strings. The source is shared, and the destination is lent for writing,
+//! so that they do not overlap follows from having the rights to both.
+#![allow(clippy::too_many_arguments)] // Rights and ghost views are erased.
+#[cfg(target_arch = "aarch64")]
+use super::verified_scan::quiet16;
+use super::verified_scan::{byte_position, materialize, ByPointer};
+#[cfg(verus_keep_ghost)]
+use super::verified_scan::{covers, nonnul_prefix, selected, span_result, terminated};
+use super::verified_scan::{length, observe, scan_set, skip_quiet};
+#[cfg(target_arch = "aarch64")]
+use crate::extent::element;
+#[cfg(verus_keep_ghost)]
+use crate::extent::place;
+use crate::extent::{load, store, Extent};
 use vstd::prelude::*;
 
 verus! {
+#[allow(dead_code)] // Only specifications use it.
 type Image = Seq<Option<u8>>;
-
-struct Destination {
-    raw: *mut u8,
-    image: Ghost<Image>,
-}
 
 pub(super) open spec fn prefix(s: Seq<u8>, n: int) -> bool {
     forall |i: int| 0 <= i < n ==> #[trigger] s[i] != 0
@@ -30,68 +39,56 @@ proof fn can_access(s: Seq<u8>, d: Image, n: usize, i: usize)
     }
 }
 
+/// Stores byte `i`.
+///
+/// Trusted: one volatile store, for which vstd has nothing.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn observe(s: *const u8, i: usize, Ghost(bytes): Ghost<Seq<u8>>) -> (b: u8)
-    requires i < bytes.len()
-    ensures b == bytes[i as int]
+unsafe fn put(d: *mut u8, i: usize, b: u8, Tracked(md): Tracked<&mut Extent<u8>>)
+    requires old(md).start() == d, i < old(md).image().len()
+    ensures final(md).start() == d, final(md).image() == old(md).image().update(i as int, Some(b))
 {
-    // SAFETY: The caller's C contract gives the actual readable sequence, and
-    // the verified loop proved i is in its extent.
-    unsafe { super::byte(s.add(i)) }
+    // SAFETY: the right to write all bytes of the array, and i is one of them.
+    unsafe { super::store(d.add(i), b) };
 }
 
+/// Trusted: the machine stores exactly the bytes of a range that is not empty.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn put(d: &mut Destination, i: usize, b: u8)
-    requires i < old(d).image@.len()
-    ensures final(d).raw == old(d).raw, final(d).image@ == old(d).image@.update(i as int, Some(b))
+unsafe fn put_zeros(d: *mut u8, from: usize, end: usize, Tracked(md): Tracked<&mut Extent<u8>>)
+    requires old(md).start() == d, from < end <= old(md).image().len()
+    ensures final(md).start() == d, final(md).image().len() == old(md).image().len(),
+        forall |k: int| 0 <= k < final(md).image().len() ==>
+          #[trigger] final(md).image()[k] == if from <= k < end { Some(0u8) } else { old(md).image()[k] }
 {
-    // SAFETY: The caller's C contract gives the actual writable extent, the
-    // mutable ghost view describes it, and the loop proved the index bound.
-    unsafe { super::store(d.raw.add(i), b) };
-}
-
-
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn put_zeros(d: &mut Destination, from: usize, end: usize)
-    requires from <= end <= old(d).image@.len()
-    ensures final(d).raw == old(d).raw, final(d).image@.len() == old(d).image@.len(),
-        forall |k: int| 0 <= k < final(d).image@.len() ==>
-          #[trigger] final(d).image@[k] == if from <= k < end { Some(0u8) } else { old(d).image@[k] }
-{
-    if from != end {
-        // SAFETY: out window is writable and spans exactly end-from bytes.
-        // Direction is explicitly cleared and no byte outside it is touched.
-        let start = unsafe { d.raw.add(from) };
-        unsafe {
-            #[cfg(target_arch = "x86_64")]
-            core::arch::asm!(
-                "cld",
-                "rep stosb",
-                inout("rdi") start => _,
-                inout("rcx") end-from => _,
-                in("al") 0u8,
-                options(nostack)
-            );
-            #[cfg(target_arch = "aarch64")]
-            core::arch::asm!(
-                "cmp {n}, #16", "b.lo 4f",
-                "movi v0.16b, #0", "add {e}, {d}, {n}", "sub {e}, {e}, #16",
-                "2:", "str q0, [{d}], #16", "cmp {d}, {e}", "b.lo 2b",
-                "str q0, [{e}]", "b 5f",
-                "4:", "strb wzr, [{d}], #1", "subs {n}, {n}, #1", "b.ne 4b",
-                "5:",
-                d = inout(reg) start => _,
-                n = inout(reg) end-from => _,
-                e = out(reg) _, out("v0") _,
-                options(nostack)
-            );
-        }
+    // SAFETY: the window is writable and spans exactly end-from bytes.
+    // Direction is explicitly cleared and no byte outside it is touched.
+    unsafe {
+        let start = d.add(from);
+        #[cfg(target_arch = "x86_64")]
+        core::arch::asm!(
+            "cld",
+            "rep stosb",
+            inout("rdi") start => _,
+            inout("rcx") end-from => _,
+            in("al") 0u8,
+            options(nostack)
+        );
+        #[cfg(target_arch = "aarch64")]
+        core::arch::asm!(
+            "cmp {n}, #16", "b.lo 4f",
+            "movi v0.16b, #0", "add {e}, {d}, {n}", "sub {e}, {e}, #16",
+            "2:", "str q0, [{d}], #16", "cmp {d}, {e}", "b.lo 2b",
+            "str q0, [{e}]", "b 5f",
+            "4:", "strb wzr, [{d}], #1", "subs {n}, {n}, #1", "b.ne 4b",
+            "5:",
+            d = inout(reg) start => _,
+            n = inout(reg) end-from => _,
+            e = out(reg) _, out("v0") _,
+            options(nostack)
+        );
     }
 }
-
 
 pub(super) open spec fn copied(s: Seq<u8>, old: Image, new: Image, bound: int) -> bool {
     forall |k: int| 0 <= k < new.len() ==> #[trigger] new[k] ==
@@ -103,82 +100,89 @@ pub(super) open spec fn padded(s: Seq<u8>, old: Image, new: Image, end: int, bou
         if k < end { Some(s[k]) } else if k < bound { Some(0u8) } else { old[k] }
 }
 
-pub(super) struct CopyResult {
-    pub(super) end: usize,
-    #[allow(dead_code)] // Ghost result, consumed only by the verifier.
-    pub(super) image: Ghost<Image>,
-}
-
 #[cfg(not(target_arch = "aarch64"))]
 #[inline(always)]
-unsafe fn skip_copy(dst: &mut Destination, s: *const u8, n: usize,
-    Ghost(input): Ghost<Seq<u8>>) -> (r: usize)
-    requires accessible(input, old(dst).image@, n)
-    ensures r <= n, r <= input.len(), r <= old(dst).image@.len(), prefix(input, r as int),
-        final(dst).raw == old(dst).raw, final(dst).image@.len() == old(dst).image@.len(),
-        copied(input, old(dst).image@, final(dst).image@, r as int)
+unsafe fn skip_copy(d: *mut u8, s: *const u8, n: usize, Tracked(md): Tracked<&mut Extent<u8>>,
+    Tracked(ms): Tracked<&Extent<u8>>, Ghost(input): Ghost<Seq<u8>>) -> (r: usize)
+    requires old(md).start() == d, ms.shows(s, input), accessible(input, old(md).image(), n)
+    ensures r <= n, r <= input.len(), r <= old(md).image().len(), prefix(input, r as int),
+        final(md).start() == d, final(md).image().len() == old(md).image().len(),
+        copied(input, old(md).image(), final(md).image(), r as int)
 {
-    let _ = (&*dst, s, n);
+    let _ = (d, s, n);
     0
 }
 
-/// Observe 16 bytes of the source, which need not be aligned.
-///
-/// Trusted: the mask gives the earliest zero. The bytes after it are loaded
-/// but do not influence the result; they are in the page of the readable byte i.
+/// Whether two windows of w bytes, one at each end of k bytes, cover them all.
 #[cfg(target_arch = "aarch64")]
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn text16(s: *const u8, i: usize, _n: usize, Ghost(bytes): Ghost<Seq<u8>>) -> (r: usize)
-    requires i + 16 <= _n, i < bytes.len(), prefix(bytes, i as int),
-        _n <= bytes.len() || exists |j: int| 0 <= j < bytes.len() && #[trigger] bytes[j] == 0,
-        super::verified_scan::in_page((s as usize).wrapping_add(i)),
-    ensures r <= 16, i + r <= bytes.len(), prefix(bytes, i + r), r < 16 ==> i + r < bytes.len() && bytes[i + r] == 0
-{
-    // SAFETY: the group starts at a readable byte and stays in its page.
-    let mask = unsafe { super::block::zero_mask(s.wrapping_add(i)) };
-    if mask == 0 { 16 } else { (mask.trailing_zeros() / 4) as usize }
+spec fn cover(k: usize, w: usize) -> bool {
+    (w == 1 || w == 2 || w == 4 || w == 8 || w == 16) && w <= k <= 2 * w
 }
 
-/// Copy k bytes at index i. Trusted: the machine windows cover exactly them.
+/// Copy k bytes at index i.
+///
+/// Trusted: the machine loads both windows before it stores them.
 #[cfg(target_arch = "aarch64")]
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn put16(d: &mut Destination, s: *const u8, i: usize, k: usize, Ghost(bytes): Ghost<Seq<u8>>)
-    requires 1 <= k <= 16, i + k <= bytes.len(), i + k <= old(d).image@.len()
-    ensures final(d).raw == old(d).raw, final(d).image@.len() == old(d).image@.len(),
-        forall |j: int| 0 <= j < final(d).image@.len() ==> #[trigger] final(d).image@[j] ==
-            if i <= j < i + k { Some(bytes[j]) } else { old(d).image@[j] }
+unsafe fn put_windows(to: *mut u8, from: *mut u8, k: usize, w: usize, Ghost(i): Ghost<int>, Ghost(d): Ghost<*mut u8>, Ghost(s): Ghost<*const u8>,
+    Tracked(md): Tracked<&mut Extent<u8>>, Tracked(ms): Tracked<&Extent<u8>>, Ghost(bytes): Ghost<Seq<u8>>)
+    requires cover(k, w), 0 <= i, old(md).start() == d, ms.shows(s, bytes),
+        to == place(d, i), from == place(s as *mut u8, i),
+        i + k <= bytes.len(), i + k <= old(md).image().len()
+    ensures final(md).start() == d, final(md).image().len() == old(md).image().len(),
+        forall |j: int| 0 <= j < final(md).image().len() ==> #[trigger] final(md).image()[j] ==
+            if i <= j < i + k { Some(bytes[j]) } else { old(md).image()[j] }
 {
-    // SAFETY: both extents were checked, and the C contract makes them disjoint.
-    unsafe { super::block::copy16(d.raw.add(i), s.add(i), k) }
+    // SAFETY: both extents were checked.
+    unsafe { super::block::copy_windows(to, from, k, w) }
+}
+
+/// Copy k bytes at index i, with windows of a constant width.
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+unsafe fn put16(d: *mut u8, s: *const u8, i: usize, k: usize, Tracked(md): Tracked<&mut Extent<u8>>,
+    Tracked(ms): Tracked<&Extent<u8>>, Ghost(bytes): Ghost<Seq<u8>>)
+    requires 1 <= k <= 16, old(md).start() == d, ms.shows(s, bytes),
+        i + k <= bytes.len(), i + k <= old(md).image().len()
+    ensures final(md).start() == d, final(md).image().len() == old(md).image().len(),
+        forall |j: int| 0 <= j < final(md).image().len() ==> #[trigger] final(md).image()[j] ==
+            if i <= j < i + k { Some(bytes[j]) } else { old(md).image()[j] }
+{
+    let to = element(d, i, Tracked(&*md));
+    let from = element(s as *mut u8, i, Tracked(ms));
+    let ghost at = i as int;
+    let w = if k == 16 { 16 } else if k >= 8 { 8 } else if k >= 4 { 4 } else if k >= 2 { 2 } else { 1 };
+    // SAFETY: the same extents, and the windows cover k bytes.
+    unsafe { put_windows(to, from, k, w, Ghost(at), Ghost(d), Ghost(s), Tracked(md), Tracked(ms), Ghost(bytes)) }
 }
 
 /// Copy the bytes before the terminator in groups. The verified loop of the
 /// caller goes on at the result, so it writes the terminator.
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
-unsafe fn skip_copy(dst: &mut Destination, s: *const u8, n: usize,
-    Ghost(input): Ghost<Seq<u8>>) -> (r: usize)
-    requires accessible(input, old(dst).image@, n)
-    ensures r <= n, r <= input.len(), r <= old(dst).image@.len(), prefix(input, r as int),
-        final(dst).raw == old(dst).raw, final(dst).image@.len() == old(dst).image@.len(),
-        copied(input, old(dst).image@, final(dst).image@, r as int)
+unsafe fn skip_copy(d: *mut u8, s: *const u8, n: usize, Tracked(md): Tracked<&mut Extent<u8>>,
+    Tracked(ms): Tracked<&Extent<u8>>, Ghost(input): Ghost<Seq<u8>>) -> (r: usize)
+    requires old(md).start() == d, ms.shows(s, input), accessible(input, old(md).image(), n)
+    ensures r <= n, r <= input.len(), r <= old(md).image().len(), prefix(input, r as int),
+        final(md).start() == d, final(md).image().len() == old(md).image().len(),
+        copied(input, old(md).image(), final(md).image(), r as int)
 {
-    let ghost original = dst.image@;
+    let ghost original = md.image();
+    proof { ms.bytes_of(); }
     let mut i = 0usize;
     while n - i >= 16
         invariant
-            i <= n, i <= input.len(), i <= original.len(), original == old(dst).image@,
-            dst.image@.len() == original.len(), dst.raw == old(dst).raw,
+            original == old(md).image(), i <= n, i <= input.len(), i <= original.len(),
+            md.image().len() == original.len(), md.start() == d, ms.shows(s, input),
             prefix(input, i as int), accessible(input, original, n),
-            copied(input, original, dst.image@, i as int),
+            copied(input, original, md.image(), i as int),
         decreases n - i
     {
         proof { can_access(input, original, n, i); }
         if (s as usize).wrapping_add(i) % 4096 <= 4080 {
             // SAFETY: byte i is in the source and the group stays in a page.
-            let r = unsafe { text16(s, i, n, Ghost(input)) };
+            let r = unsafe { quiet16::<false>(s, i, n, 0, Tracked(ms), Ghost(input)) };
             proof {
                 if i + r > original.len() {
                     let j = choose |j: int| 0 <= j < input.len() && j < original.len() && #[trigger] input[j] == 0;
@@ -188,19 +192,19 @@ unsafe fn skip_copy(dst: &mut Destination, s: *const u8, n: usize,
             if r < 16 {
                 if r != 0 {
                     // SAFETY: r bytes before the terminator fit both extents.
-                    unsafe { put16(dst, s, i, r, Ghost(input)); }
+                    unsafe { put16(d, s, i, r, Tracked(&mut *md), Tracked(ms), Ghost(input)); }
                 }
                 return i + r;
             }
             // SAFETY: as above.
-            unsafe { put16(dst, s, i, 16, Ghost(input)); }
+            unsafe { put16(d, s, i, 16, Tracked(&mut *md), Tracked(ms), Ghost(input)); }
             i += 16;
         } else {
             // SAFETY: byte i is in both extents.
-            let b = unsafe { observe(s, i, Ghost(input)) };
+            let b = unsafe { observe(s, i, Tracked(ms), Ghost(input)) };
             if b == 0 { return i; }
             // SAFETY: as above.
-            unsafe { put(dst, i, b) };
+            unsafe { put(d, i, b, Tracked(&mut *md)) };
             i += 1;
         }
     }
@@ -208,65 +212,59 @@ unsafe fn skip_copy(dst: &mut Destination, s: *const u8, n: usize,
 }
 
 #[inline(always)]
-pub(super) unsafe fn copy(d: *mut u8, s: *const u8, n: usize, zero_pad: bool,
-    Ghost(input): Ghost<Seq<u8>>, Ghost(original): Ghost<Image>) -> (r: CopyResult)
-    requires accessible(input, original, n), zero_pad ==> n <= original.len()
-    ensures
-        r.end <= n, r.end <= original.len(),
-        r.image@.len() == original.len(),
-        prefix(input, r.end as int),
-        r.end < n ==> r.end < input.len() && input[r.end as int] == 0,
-        zero_pad ==> padded(input, original, r.image@, r.end as int, n as int),
-        !zero_pad ==> copied(input, original, r.image@,
-            if r.end < n { r.end as int + 1 } else { r.end as int })
+unsafe fn copy(d: *mut u8, s: *const u8, n: usize, zero_pad: bool, Tracked(md): Tracked<&mut Extent<u8>>,
+    Tracked(ms): Tracked<&Extent<u8>>, Ghost(input): Ghost<Seq<u8>>) -> (end: usize)
+    requires old(md).start() == d, ms.shows(s, input),
+        accessible(input, old(md).image(), n), zero_pad ==> n <= old(md).image().len()
+    ensures final(md).start() == d, copy_done(input, old(md).image(), final(md).image(), n, zero_pad, end)
 {
-    let mut dst = Destination { raw: d, image: Ghost(original) };
+    let ghost original = md.image();
     // SAFETY: the same extents.
-    let mut i = unsafe { skip_copy(&mut dst, s, n, Ghost(input)) };
+    let mut i = unsafe { skip_copy(d, s, n, Tracked(&mut *md), Tracked(ms), Ghost(input)) };
     while i < n
         invariant
-            i <= n, i <= input.len(), i <= original.len(),
-            dst.image@.len() == original.len(), dst.raw == d,
+            i <= n, i <= input.len(), i <= original.len(), ms.shows(s, input),
+            md.image().len() == original.len(), md.start() == d,
             prefix(input, i as int), accessible(input, original, n),
-            zero_pad ==> n <= original.len(),
-            copied(input, original, dst.image@, i as int),
+            zero_pad ==> n <= original.len(), original == old(md).image(),
+            copied(input, original, md.image(), i as int),
         decreases n - i
     {
         proof { can_access(input, original, n, i); }
         // SAFETY: i is inside source and destination extents by can_access.
-        let b = unsafe { observe(s, i, Ghost(input)) };
-        unsafe { put(&mut dst, i, b) };
-        proof { assert(copied(input, original, dst.image@, i + 1)); }
+        let b = unsafe { observe(s, i, Tracked(ms), Ghost(input)) };
+        unsafe { put(d, i, b, Tracked(&mut *md)) };
+        proof { assert(copied(input, original, md.image(), i + 1)); }
         if b == 0 {
             if zero_pad {
-                // SAFETY: Pad only the verified writable tail.
-                unsafe { put_zeros(&mut dst, i + 1, n) };
-                proof { assert(padded(input, original, dst.image@, i as int, n as int)); }
+                if i + 1 != n {
+                    // SAFETY: Pad only the verified writable tail.
+                    unsafe { put_zeros(d, i + 1, n, Tracked(&mut *md)) };
+                }
+                proof { assert(padded(input, original, md.image(), i as int, n as int)); }
             }
-            return CopyResult { end: i, image: dst.image };
+            return i;
         }
         proof { assert(prefix(input, i + 1)); }
         i += 1;
     }
-    proof { assert(padded(input, original, dst.image@, i as int, n as int)); }
-    CopyResult { end: i, image: dst.image }
-}
+    proof { assert(padded(input, original, md.image(), i as int, n as int)); }
+    i
 }
 
-// Composition proofs for libc adapters. Raw pointer/window association remains
-// a C caller contract; all subsequent logical offsets and write frames are proved.
-#[cfg(verus_keep_ghost)]
-use super::verified_scan::{covers, terminated};
-use super::verified_scan::{length, skip_quiet};
+/// The string up to its zero, or n bytes of it, and zeros behind it if they are wanted.
+pub(super) open spec fn copy_done(input: Seq<u8>, old: Image, new: Image, n: usize, pad: bool, end: usize) -> bool {
+    &&& end <= n && end <= old.len() && new.len() == old.len()
+    &&& prefix(input, end as int)
+    &&& end < n ==> end < input.len() && input[end as int] == 0
+    &&& pad ==> padded(input, old, new, end as int, n as int)
+    &&& !pad ==> copied(input, old, new, if end < n { end as int + 1 } else { end as int })
+}
+}
 
 verus! {
 pub(super) open spec fn is_length(s: Seq<u8>, k: usize) -> bool {
     k < s.len() && s[k as int] == 0 && prefix(s, k as int)
-}
-
-pub(super) open spec fn bridge(view: Seq<u8>, image: Image) -> bool {
-    forall |i: int| 0 <= i < view.len() && i < image.len() ==>
-        #[trigger] image[i] == Some(view[i])
 }
 
 pub(super) open spec fn placed(old: Image, now: Image, src: Seq<u8>,
@@ -282,51 +280,61 @@ pub(super) open spec fn clipped(len: usize, size: usize) -> int {
     if size == 0 { 0 } else if len < size { len as int } else { (size - 1) as int }
 }
 
+/// The address behind the first `offset` bytes.
 #[inline(always)]
-unsafe fn writable_offset(raw: *mut u8, offset: usize, Ghost(_window): Ghost<Image>) -> (r: *mut u8)
-    requires offset <= _window.len()
-    ensures r as usize == (raw as usize).wrapping_add(offset),
-      r@.provenance == raw@.provenance
+unsafe fn writable_offset(raw: *mut u8, offset: usize, Tracked(md): Tracked<&Extent<u8>>) -> (r: *mut u8)
+    requires md.start() == raw, offset <= md.image().len()
+    ensures r == place(raw, offset as int), raw@.addr + md.image().len() <= usize::MAX
 {
-    // SAFETY: Caller models a live writable window (unless unused).
-    super::verified_scan::byte_position(raw, offset)
+    broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+    proof { md.bytes_of(); }
+    let r = byte_position(raw, offset);
+    proof { assert(r@ == place(raw, offset as int)@); }
+    r
 }
 
-pub(super) struct Placed {
-    pub(super) len: usize,
-    #[allow(dead_code)]
-    pub(super) image: Ghost<Image>,
+/// Puts the two parts of an array together again.
+proof fn rejoin(tracked md: &mut Extent<u8>, tracked tail: Extent<u8>)
+    requires tail.start() == place(old(md).start(), old(md).image().len() as int),
+        old(md).start()@.addr + old(md).image().len() + tail.image().len() <= usize::MAX
+    ensures final(md).start() == old(md).start(), final(md).image() == old(md).image() + tail.image()
+{
+    broadcast use vstd::layout::layout_of_primitives;
+    md.join(tail);
 }
 
 #[inline(always)]
-unsafe fn place_known(d: *mut u8, s: *const u8, at: usize, take: usize,
-    Ghost(source): Ghost<Seq<u8>>, Ghost(old): Ghost<Image>) -> (new: Ghost<Image>)
-    requires take <= source.len(), prefix(source, take as int), at + take < old.len()
-    ensures placed(old, new@, source, at as int, take as int)
+unsafe fn place_known(d: *mut u8, s: *const u8, at: usize, take: usize, Tracked(md): Tracked<&mut Extent<u8>>,
+    Tracked(ms): Tracked<&Extent<u8>>, Ghost(source): Ghost<Seq<u8>>)
+    requires old(md).start() == d, ms.shows(s, source),
+        take <= source.len(), prefix(source, take as int), at + take < old(md).image().len()
+    ensures final(md).start() == d, placed(old(md).image(), final(md).image(), source, at as int, take as int)
 {
-    let ghost tail = old.subrange(at as int, old.len() as int);
-    let dr = unsafe { writable_offset(d, at, Ghost(old)) };
-    let r = unsafe { copy(dr, s, take, false, Ghost(source), Ghost(tail)) };
-    proof { assert(r.end == take) by {
-        if r.end < take { assert(source[r.end as int] == 0); }
+    let ghost old = md.image();
+    let dr = unsafe { writable_offset(d, at, Tracked(&*md)) };
+    let tracked mut tail = md.split_off(at as int);
+    let ghost before = tail.image();
+    let _end = unsafe { copy(dr, s, take, false, Tracked(&mut tail), Tracked(ms), Ghost(source)) };
+    let ghost copied = tail.image();
+    proof { assert(_end == take) by {
+        if _end < take { assert(source[_end as int] == 0); }
     } }
-    let mut target = Destination { raw: dr, image: r.image };
-    unsafe { put(&mut target, take, 0); }
-    let ghost result = old.take(at as int) + target.image@;
+    unsafe { put(dr, take, 0, Tracked(&mut tail)); }
     proof {
-        assert forall |i: int| 0 <= i < result.len() implies #[trigger] result[i] ==
+        let ghost after = tail.image();
+        rejoin(md, tail);
+        assert forall |i: int| 0 <= i < md.image().len() implies #[trigger] md.image()[i] ==
             if i < at || i > at + take { old[i] }
             else if i == at + take { Some(0u8) }
             else { Some(source[i-at]) }
         by {
             if i >= at {
-                assert(result[i] == target.image@[i-at]);
-                if i != at + take { assert(target.image@[i-at] == r.image@[i-at]); }
-                if i > at + take { assert(tail[i-at] == old[i]); }
+                assert(md.image()[i] == after[i-at]);
+                if i != at + take { assert(after[i-at] == copied[i-at]); }
+                if i > at + take { assert(before[i-at] == old[i]); }
             }
         }
     }
-    Ghost(result)
 }
 
 
@@ -335,65 +343,62 @@ pub(super) open spec fn room_for_nul(source: Seq<u8>, room: int, cap: usize) -> 
         k < source.len() && #[trigger] source[k] == 0)
 }
 
-#[allow(dead_code)]
-struct FitPrefix {
-    end: usize,
-    image: Ghost<Image>,
-}
-
 #[inline(always)]
-unsafe fn fit_prefix(d: *mut u8, s: *const u8, at: usize, cap: usize,
-    Ghost(src): Ghost<Seq<u8>>, Ghost(old): Ghost<Image>) -> (r: FitPrefix)
-    requires at < old.len(),
-        accessible(src, old.subrange(at as int, old.len() as int), cap),
-        room_for_nul(src, old.len()-at, cap)
-    ensures r.end <= cap, r.end <= src.len(), prefix(src, r.end as int),
-        r.end < cap ==> is_length(src, r.end),
-        at + r.end < old.len(),
-        placed(old, r.image@, src, at as int, r.end as int)
+unsafe fn fit_prefix(d: *mut u8, s: *const u8, at: usize, cap: usize, Tracked(md): Tracked<&mut Extent<u8>>,
+    Tracked(ms): Tracked<&Extent<u8>>, Ghost(src): Ghost<Seq<u8>>) -> (end: usize)
+    requires old(md).start() == d, ms.shows(s, src), at < old(md).image().len(),
+        accessible(src, old(md).image().subrange(at as int, old(md).image().len() as int), cap),
+        room_for_nul(src, old(md).image().len()-at, cap)
+    ensures end <= cap, end <= src.len(), prefix(src, end as int),
+        end < cap ==> is_length(src, end),
+        at + end < old(md).image().len(), final(md).start() == d,
+        placed(old(md).image(), final(md).image(), src, at as int, end as int)
 {
-    let ghost tail = old.subrange(at as int, old.len() as int);
-    let dr = unsafe { writable_offset(d, at, Ghost(old)) };
-    let copy_result = unsafe { copy(dr, s, cap, false, Ghost(src), Ghost(tail)) };
-    let end = copy_result.end;
+    let ghost old = md.image();
+    let dr = unsafe { writable_offset(d, at, Tracked(&*md)) };
+    let tracked mut tail = md.split_off(at as int);
+    let ghost before = tail.image();
+    proof { assert(before =~= old.subrange(at as int, old.len() as int)); }
+    let end = unsafe { copy(dr, s, cap, false, Tracked(&mut tail), Tracked(ms), Ghost(src)) };
+    let ghost copied = tail.image();
     proof {
-        if cap >= tail.len() {
-            let k = choose |k: int| 0 <= k < cap && k < tail.len() &&
+        if cap >= before.len() {
+            let k = choose |k: int| 0 <= k < cap && k < before.len() &&
                 k < src.len() && #[trigger] src[k] == 0;
             if k < end { assert(src[k] != 0); }
-            assert(end <= k < tail.len());
+            assert(end <= k < before.len());
         }
     }
-    let mut target = Destination { raw: dr, image: copy_result.image };
     if end == cap {
-        unsafe { put(&mut target, end, 0); }
+        unsafe { put(dr, end, 0, Tracked(&mut tail)); }
     }
-    let ghost result = old.take(at as int) + target.image@;
     proof {
-        assert forall |i: int| 0 <= i < result.len() implies #[trigger] result[i] ==
+        let ghost after = tail.image();
+        rejoin(md, tail);
+        assert forall |i: int| 0 <= i < md.image().len() implies #[trigger] md.image()[i] ==
             if i < at || i > at + end { old[i] }
             else if i == at + end { Some(0u8) }
             else { Some(src[i-at]) }
         by {
             if i >= at {
-                assert(result[i] == target.image@[i-at]);
-                if i != at + end { assert(target.image@[i-at] == copy_result.image@[i-at]); }
-                if i > at + end { assert(tail[i-at] == old[i]); }
+                assert(md.image()[i] == after[i-at]);
+                if i != at + end { assert(after[i-at] == copied[i-at]); }
+                if i > at + end { assert(before[i-at] == old[i]); }
             }
         }
     }
-    FitPrefix { end, image: Ghost(result) }
+    end
 }
 
 #[inline(always)]
-unsafe fn finish_length(s: *const u8, start: usize, Ghost(src): Ghost<Seq<u8>>) -> (r: usize)
-    requires terminated(src), start <= src.len(), prefix(src, start as int)
+unsafe fn finish_length(s: *const u8, start: usize, Tracked(ms): Tracked<&Extent<u8>>, Ghost(src): Ghost<Seq<u8>>) -> (r: usize)
+    requires ms.shows(s, src), terminated(src), start <= src.len(), prefix(src, start as int)
     ensures is_length(src, r), start <= r
 {
     // SAFETY: the same readable view.
-    let mut i = unsafe { skip_quiet::<false>(s, start, usize::MAX, 0, Ghost(src)) };
+    let mut i = unsafe { skip_quiet::<false>(s, start, usize::MAX, 0, Tracked(ms), Ghost(src)) };
     loop
-        invariant start <= i <= src.len(), terminated(src), prefix(src, i as int)
+        invariant ms.shows(s, src), start <= i <= src.len(), terminated(src), prefix(src, i as int)
         decreases src.len() - i
     {
         proof {
@@ -401,7 +406,7 @@ unsafe fn finish_length(s: *const u8, start: usize, Ghost(src): Ghost<Seq<u8>>) 
             if k < i { assert(src[k] != 0); }
             assert(i <= k);
         }
-        if unsafe { observe_scan(s, i, Ghost(src)) } == 0 { return i; }
+        if unsafe { observe(s, i, Tracked(ms), Ghost(src)) } == 0 { return i; }
         proof { assert(prefix(src, i + 1)); }
         i += 1;
     }
@@ -418,30 +423,30 @@ proof fn cap_fits_terminated(src: Seq<u8>, tail: Image, cap: usize)
 }
 
 #[inline(always)]
-pub(super) unsafe fn copy_fit(d: *mut u8, s: *const u8, size: usize, only_full: bool,
-    Ghost(source): Ghost<Seq<u8>>, Ghost(old): Ghost<Image>) -> (r: Placed)
-    requires terminated(source), size <= old.len()
-    ensures is_length(source, r.len),
-        size == 0 || (only_full && r.len >= size) ==> r.image@ == old,
-        size > 0 && (!only_full || r.len < size) ==>
-            placed(old, r.image@, source, 0, clipped(r.len, size))
+pub(super) unsafe fn copy_fit(d: *mut u8, s: *const u8, size: usize, only_full: bool, Tracked(md): Tracked<&mut Extent<u8>>,
+    Tracked(ms): Tracked<&Extent<u8>>, Ghost(source): Ghost<Seq<u8>>) -> (len: usize)
+    requires old(md).start() == d, ms.shows(s, source), terminated(source), size <= old(md).image().len()
+    ensures is_length(source, len), final(md).start() == d,
+        size == 0 || (only_full && len >= size) ==> final(md).image() == old(md).image(),
+        size > 0 && (!only_full || len < size) ==>
+            placed(old(md).image(), final(md).image(), source, 0, clipped(len, size))
 {
     if size == 0 || only_full {
-        let len = unsafe { length::<4, false>(s, usize::MAX, Ghost(source)) };
+        let len = unsafe { length::<4, false>(s, usize::MAX, Tracked(ms), Ghost(source)) };
         if size == 0 || len >= size {
-            return Placed { len, image: Ghost(old) };
+            return len;
         }
-        let new = unsafe { place_known(d, s, 0, len, Ghost(source), Ghost(old)) };
-        return Placed { len, image: new };
+        unsafe { place_known(d, s, 0, len, Tracked(&mut *md), Tracked(ms), Ghost(source)) };
+        return len;
     }
     let cap = size-1;
     proof {
+        let old = md.image();
         assert(old.subrange(0, old.len() as int) =~= old);
         cap_fits_terminated(source, old, cap);
     }
-    let r = unsafe { fit_prefix(d, s, 0, cap, Ghost(source), Ghost(old)) };
-    let len = if r.end < cap { r.end } else { unsafe { finish_length(s, r.end, Ghost(source)) } };
-    Placed { len, image: r.image }
+    let end = unsafe { fit_prefix(d, s, 0, cap, Tracked(&mut *md), Tracked(ms), Ghost(source)) };
+    if end < cap { end } else { unsafe { finish_length(s, end, Tracked(ms), Ghost(source)) } }
 }
 
 pub(super) open spec fn lcat_case(dst: Seq<u8>, source: Seq<u8>, old: Image, new: Image,
@@ -456,32 +461,33 @@ pub(super) open spec fn lcat_case(dst: Seq<u8>, source: Seq<u8>, old: Image, new
 #[allow(dead_code)] // Ghost fields are consumed by the verifier only.
 pub(super) struct CatPlaced {
     pub(super) len: usize,
-    pub(super) image: Ghost<Image>,
     pub(super) dlen: Ghost<usize>,
     pub(super) slen: Ghost<usize>,
 }
 
 #[inline(always)]
-pub(super) unsafe fn cat_fit(d: *mut u8, s: *const u8, size: usize,
-    Ghost(dst): Ghost<Seq<u8>>, Ghost(source): Ghost<Seq<u8>>, Ghost(old): Ghost<Image>) -> (r: CatPlaced)
-    requires covers(dst, size), size <= old.len(), bridge(dst, old),
-        old.len() <= isize::MAX, terminated(source)
-    ensures lcat_case(dst, source, old, r.image@, size, r.len, r.dlen@, r.slen@)
+pub(super) unsafe fn cat_fit(d: *mut u8, s: *const u8, size: usize, Tracked(md): Tracked<&mut Extent<u8>>,
+    Ghost(dst): Ghost<Seq<u8>>, Tracked(ms): Tracked<&Extent<u8>>, Ghost(source): Ghost<Seq<u8>>) -> (r: CatPlaced)
+    requires old(md).shows(d as *const u8, dst), ms.shows(s, source),
+        covers(dst, size), size <= old(md).image().len() <= isize::MAX, terminated(source)
+    ensures final(md).start() == d,
+        lcat_case(dst, source, old(md).image(), final(md).image(), size, r.len, r.dlen@, r.slen@)
 {
-    let dlen = unsafe { length::<8, true>(d as *const u8, size, Ghost(dst)) };
+    let ghost old = md.image();
+    let dlen = unsafe { length::<8, true>(d as *const u8, size, Tracked(&*md), Ghost(dst)) };
     if dlen == size {
-        let slen = unsafe { length::<4, false>(s, usize::MAX, Ghost(source)) };
+        let slen = unsafe { length::<4, false>(s, usize::MAX, Tracked(ms), Ghost(source)) };
         let len = dlen + slen;
         proof { assert(lcat_case(dst, source, old, old, size, len, dlen, slen)); }
-        return CatPlaced { len, image: Ghost(old), dlen: Ghost(dlen), slen: Ghost(slen) };
+        return CatPlaced { len, dlen: Ghost(dlen), slen: Ghost(slen) };
     }
     let cap = size-dlen-1;
     proof { cap_fits_terminated(source, old.subrange(dlen as int, old.len() as int), cap); }
-    let r = unsafe { fit_prefix(d, s, dlen, cap, Ghost(source), Ghost(old)) };
-    let slen = if r.end < cap { r.end } else { unsafe { finish_length(s, r.end, Ghost(source)) } };
+    let end = unsafe { fit_prefix(d, s, dlen, cap, Tracked(&mut *md), Tracked(ms), Ghost(source)) };
+    let slen = if end < cap { end } else { unsafe { finish_length(s, end, Tracked(ms), Ghost(source)) } };
     let len = dlen + slen;
-    proof { assert(lcat_case(dst, source, old, r.image@, size, len, dlen, slen)); }
-    CatPlaced { len, image: r.image, dlen: Ghost(dlen), slen: Ghost(slen) }
+    proof { assert(lcat_case(dst, source, old, md.image(), size, len, dlen, slen)); }
+    CatPlaced { len, dlen: Ghost(dlen), slen: Ghost(slen) }
 }
 
 pub(super) open spec fn cat_capacity(dst: Seq<u8>, src: Seq<u8>, old: Image, n: usize) -> bool {
@@ -492,15 +498,17 @@ pub(super) open spec fn cat_capacity(dst: Seq<u8>, src: Seq<u8>, old: Image, n: 
 }
 
 #[inline(always)]
-pub(super) unsafe fn cat_bound(d: *mut u8, s: *const u8, n: usize,
-    Ghost(dst): Ghost<Seq<u8>>, Ghost(source): Ghost<Seq<u8>>, Ghost(old): Ghost<Image>) -> (r: Ghost<Image>)
-    requires terminated(dst), covers(source, n), bridge(dst, old), cat_capacity(dst, source, old, n),
-    ensures exists |p: usize, q: usize| #[trigger] is_length(dst,p) &&
+pub(super) unsafe fn cat_bound(d: *mut u8, s: *const u8, n: usize, Tracked(md): Tracked<&mut Extent<u8>>,
+    Ghost(dst): Ghost<Seq<u8>>, Tracked(ms): Tracked<&Extent<u8>>, Ghost(source): Ghost<Seq<u8>>)
+    requires old(md).shows(d as *const u8, dst), ms.shows(s, source),
+        terminated(dst), covers(source, n), cat_capacity(dst, source, old(md).image(), n),
+    ensures final(md).start() == d, exists |p: usize, q: usize| #[trigger] is_length(dst,p) &&
         q <= n && q <= source.len() && #[trigger] prefix(source, q as int) &&
-        (q < n ==> is_length(source,q)) && p + q < old.len() &&
-        placed(old, r@, source, p as int, q as int)
+        (q < n ==> is_length(source,q)) && p + q < old(md).image().len() &&
+        placed(old(md).image(), final(md).image(), source, p as int, q as int)
 {
-    let at = unsafe { length::<4, false>(d as *const u8, usize::MAX, Ghost(dst)) };
+    let ghost old = md.image();
+    let at = unsafe { length::<4, false>(d as *const u8, usize::MAX, Tracked(&*md), Ghost(dst)) };
     proof {
         let (p,q) = choose |p: usize, q: usize| #[trigger] is_length(dst,p) &&
             q <= n && q <= source.len() && #[trigger] prefix(source,q as int) &&
@@ -514,23 +522,16 @@ pub(super) unsafe fn cat_bound(d: *mut u8, s: *const u8, n: usize,
         }
         assert(accessible(source, old.subrange(at as int, old.len() as int), n));
     }
-    let r = unsafe { fit_prefix(d, s, at, n, Ghost(source), Ghost(old)) };
-    r.image
-}
+    let _end = unsafe { fit_prefix(d, s, at, n, Tracked(&mut *md), Tracked(ms), Ghost(source)) };
+    proof { let _ = (at, _end); }
 }
 
-#[cfg(verus_keep_ghost)]
-use super::verified_scan::{nonnul_prefix, span_result};
-use super::verified_scan::{observe as observe_scan, scan_set};
-
-verus! {
 #[allow(dead_code)] // Ghost fields are consumed by the verifier alone.
 pub(super) struct TokenStep {
     pub(super) token: Option<usize>,
     pub(super) next: Option<usize>,
     pub(super) skipped: Ghost<usize>,
     pub(super) tail: Ghost<usize>,
-    pub(super) image: Ghost<Image>,
 }
 
 proof fn terminated_tail(view: Seq<u8>, start: usize)
@@ -546,7 +547,7 @@ proof fn terminated_tail(view: Seq<u8>, start: usize)
 }
 
 pub(super) open spec fn token_step(
-    view: Seq<u8>, delimiters: Seq<u8>, old: Image, skip_empty: bool, step: TokenStep,
+    view: Seq<u8>, delimiters: Seq<u8>, old: Image, new: Image, skip_empty: bool, step: TokenStep,
 ) -> bool {
     let skip = step.skipped@;
     let tail = step.tail@;
@@ -554,30 +555,30 @@ pub(super) open spec fn token_step(
     ((skip_empty && span_result(view, delimiters, true, skip)) ||
         (!skip_empty && skip == 0)) && skip < view.len() &&
     if skip_empty && view[skip as int] == 0 {
-        step.token.is_none() && step.next.is_none() && step.image@ == old
+        step.token.is_none() && step.next.is_none() && new == old
     } else {
         step.token == Some(skip) && span_result(view.subrange(skip as int, view.len() as int), delimiters, false, tail) &&
         offset < view.len() &&
         if view[offset] == 0 {
-            step.next.is_none() && step.image@ == old
+            step.next.is_none() && new == old
         } else {
             step.next == Some((offset + 1) as usize) &&
-                step.image@ == old.update(offset, Some(0u8))
+                new == old.update(offset, Some(0u8))
         }
     }
 }
 
 #[inline(always)]
-pub(super) unsafe fn mark_token(buf: *mut u8, delimiters: *const u8, skip_empty: bool,
-    Ghost(view): Ghost<Seq<u8>>, Ghost(set): Ghost<Seq<u8>>, Ghost(old): Ghost<Image>)
-    -> (step: TokenStep)
-    requires terminated(view), terminated(set), view.len() <= old.len(), bridge(view, old),
-    ensures token_step(view, set, old, skip_empty, step),
+unsafe fn mark_token(buf: *mut u8, delimiters: *const u8, skip_empty: bool, Tracked(md): Tracked<&mut Extent<u8>>,
+    Ghost(view): Ghost<Seq<u8>>, Tracked(ms): Tracked<&Extent<u8>>, Ghost(set): Ghost<Seq<u8>>) -> (step: TokenStep)
+    requires old(md).shows(buf as *const u8, view), ms.shows(delimiters, set), terminated(view), terminated(set),
+    ensures final(md).start() == buf, token_step(view, set, old(md).image(), final(md).image(), skip_empty, step),
         step.token matches Some(i) ==> i < view.len(),
         step.next matches Some(i) ==> i < view.len() && terminated(view.subrange(i as int, view.len() as int))
 {
+    let ghost old = md.image();
     let skip = if skip_empty {
-        unsafe { scan_set(buf as *const u8, delimiters, true, Ghost(view), Ghost(set)) }
+        unsafe { scan_set(buf as *const u8, delimiters, true, Tracked(&*md), Ghost(view), Tracked(ms), Ghost(set)) }
     } else { 0 };
     proof {
         if !skip_empty { assert(view.len() > 0); }
@@ -585,19 +586,20 @@ pub(super) unsafe fn mark_token(buf: *mut u8, delimiters: *const u8, skip_empty:
         if skip_empty { assert(nonnul_prefix(view, skip as int)); }
         terminated_tail(view, skip);
     }
-    if skip_empty && unsafe { observe_scan(buf as *const u8, skip, Ghost(view)) } == 0 {
-        return TokenStep {
-            token: None, next: None, skipped: Ghost(skip), tail: Ghost(0), image: Ghost(old),
-        };
+    if skip_empty && unsafe { observe(buf as *const u8, skip, Tracked(&*md), Ghost(view)) } == 0 {
+        return TokenStep { token: None, next: None, skipped: Ghost(skip), tail: Ghost(0) };
     }
-    let tail_ptr = unsafe { writable_offset(buf, skip, Ghost(old)) };
+    let tail_ptr = unsafe { writable_offset(buf, skip, Tracked(&*md)) };
     let ghost tail_view = view.subrange(skip as int, view.len() as int);
-    let suffix = unsafe { scan_set(tail_ptr as *const u8, delimiters, false, Ghost(tail_view), Ghost(set)) };
+    let tracked rest = md.split_off(skip as int);
+    let suffix = unsafe { scan_set(tail_ptr as *const u8, delimiters, false, Tracked(&rest), Ghost(tail_view), Tracked(ms), Ghost(set)) };
+    proof {
+        rejoin(md, rest);
+        assert(md.image() =~= old);
+    }
     let end = skip + suffix;
-    if unsafe { observe_scan(buf as *const u8, end, Ghost(view)) } == 0 {
-        return TokenStep {
-            token: Some(skip), next: None, skipped: Ghost(skip), tail: Ghost(suffix), image: Ghost(old),
-        };
+    if unsafe { observe(buf as *const u8, end, Tracked(&*md), Ghost(view)) } == 0 {
+        return TokenStep { token: Some(skip), next: None, skipped: Ghost(skip), tail: Ghost(suffix) };
     }
     proof {
         assert forall |k: int| 0 <= k < end + 1 implies #[trigger] view[k] != 0 by {
@@ -612,43 +614,25 @@ pub(super) unsafe fn mark_token(buf: *mut u8, delimiters: *const u8, skip_empty:
         assert(end + 1 < view.len());
         terminated_tail(view, (end + 1) as usize);
     }
-    let mut target = Destination { raw: buf, image: Ghost(old) };
-    unsafe { put(&mut target, end, 0); }
-    TokenStep {
-        token: Some(skip), next: Some(end + 1), skipped: Ghost(skip), tail: Ghost(suffix), image: target.image,
-    }
+    unsafe { put(buf, end, 0, Tracked(&mut *md)); }
+    TokenStep { token: Some(skip), next: Some(end + 1), skipped: Ghost(skip), tail: Ghost(suffix) }
 }
 }
-
-#[cfg(verus_keep_ghost)]
-use super::verified_scan::selected;
-use super::verified_scan::{byte_position, materialize, ByPointer};
 
 verus! {
-#[allow(dead_code)] // The copy image and terminating offset are consumed only by Verus.
-pub(super) struct CopyReturn {
-    pub(super) ptr: *mut u8,
-    pub(super) proof: CopyResult,
-}
-
+/// A copy that returns the destination, or the address of the byte behind the last one
+/// that is not zero.
 #[inline(always)]
-pub(super) unsafe fn copy_return(d: *mut u8, s: *const u8, n: usize, pad: bool, return_end: bool,
-    Ghost(src): Ghost<Seq<u8>>, Ghost(old): Ghost<Image>) -> (r: CopyReturn)
-    requires accessible(src,old,n), pad ==> n <= old.len()
-    ensures r.proof.end <= n, r.proof.end <= old.len(),
-        r.proof.image@.len() == old.len(),
-        prefix(src, r.proof.end as int),
-        r.proof.end < n ==> r.proof.end < src.len() && src[r.proof.end as int] == 0,
-        pad ==> padded(src, old, r.proof.image@, r.proof.end as int,n as int),
-        !pad ==> copied(src,old,r.proof.image@,
-            if r.proof.end < n { r.proof.end as int + 1 } else { r.proof.end as int }),
-        return_end ==> r.ptr as usize == (d as usize).wrapping_add(r.proof.end) &&
-            r.ptr@.provenance == d@.provenance,
-        !return_end ==> r.ptr == d
+pub(super) unsafe fn copy_return(d: *mut u8, s: *const u8, n: usize, pad: bool, return_end: bool, Tracked(md): Tracked<&mut Extent<u8>>,
+    Tracked(ms): Tracked<&Extent<u8>>, Ghost(src): Ghost<Seq<u8>>) -> (r: *mut u8)
+    requires old(md).start() == d, ms.shows(s, src),
+        accessible(src, old(md).image(), n), pad ==> n <= old(md).image().len()
+    ensures final(md).start() == d, exists |end: usize|
+        #[trigger] copy_done(src, old(md).image(), final(md).image(), n, pad, end) &&
+        if return_end { r as usize == (d as usize).wrapping_add(end) && r@.provenance == d@.provenance } else { r == d }
 {
-    let out = unsafe { copy(d,s,n,pad,Ghost(src),Ghost(old)) };
-    let ptr = if return_end { byte_position(d,out.end) } else { d };
-    CopyReturn { ptr, proof: out }
+    let end = unsafe { copy(d, s, n, pad, Tracked(&mut *md), Tracked(ms), Ghost(src)) };
+    if return_end { byte_position(d, end) } else { d }
 }
 
 #[allow(dead_code)] // The token plan is consumed only by the verifier.
@@ -658,91 +642,63 @@ pub(super) struct TokenPointers {
     pub(super) plan: TokenStep,
 }
 
+pub(super) open spec fn token_taken(buf: *mut u8, view: Seq<u8>, set: Seq<u8>, old: Image, new: Image,
+    skip_empty: bool, r: TokenPointers) -> bool {
+    &&& token_step(view, set, old, new, skip_empty, r.plan)
+    &&& r.token.found@ == r.plan.token && selected(buf, r.token)
+    &&& r.next.found@ == r.plan.next && selected(buf, r.next)
+}
+
 #[inline(always)]
-pub(super) unsafe fn token_pointers(buf: *mut u8, delimiters: *const u8, skip_empty: bool,
-    Ghost(view): Ghost<Seq<u8>>, Ghost(set): Ghost<Seq<u8>>, Ghost(old): Ghost<Image>)
-    -> (r: TokenPointers)
-    requires terminated(view), terminated(set), view.len() <= old.len(), bridge(view,old)
-    ensures token_step(view,set,old,skip_empty,r.plan),
-        r.token.found@ == r.plan.token && selected(buf,r.token),
-        r.next.found@ == r.plan.next && selected(buf,r.next)
+unsafe fn token_pointers(buf: *mut u8, delimiters: *const u8, skip_empty: bool, Tracked(md): Tracked<&mut Extent<u8>>,
+    Ghost(view): Ghost<Seq<u8>>, Tracked(ms): Tracked<&Extent<u8>>, Ghost(set): Ghost<Seq<u8>>) -> (r: TokenPointers)
+    requires old(md).shows(buf as *const u8, view), ms.shows(delimiters, set), terminated(view), terminated(set)
+    ensures final(md).start() == buf, token_taken(buf, view, set, old(md).image(), final(md).image(), skip_empty, r)
 {
-    let plan = unsafe { mark_token(buf,delimiters,skip_empty,Ghost(view),Ghost(set),Ghost(old)) };
+    let plan = unsafe { mark_token(buf, delimiters, skip_empty, Tracked(&mut *md), Ghost(view), Tracked(ms), Ghost(set)) };
     TokenPointers {
-        token: materialize(buf,plan.token), next: materialize(buf,plan.next), plan,
+        token: materialize(buf, plan.token), next: materialize(buf, plan.next), plan,
     }
 }
+
+pub(super) open spec fn selected_input(source: *mut u8, slot: Seq<Option<*mut u8>>) -> *mut u8 {
+    if source as usize != 0 { source } else { slot[0].unwrap() }
 }
 
-verus! {
-struct CSlot {
-    raw: *mut *mut u8,
-    value: Ghost<Option<*mut u8>>,
-}
-
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn pointer_slot_get(state: &CSlot) -> (r: *mut u8)
-    requires state.value@ is Some
-    ensures state.value@ == Some(r)
+pub(super) open spec fn slot_effect(used: *mut u8, view: Seq<u8>, set: Seq<u8>, old: Image, new: Image, skip_empty: bool,
+    slot: Seq<Option<*mut u8>>, next: Seq<Option<*mut u8>>, r: *mut u8) -> bool
 {
-    // SAFETY: Caller provides a readable initialized pointer slot on this path.
-    unsafe { state.raw.read() }
-}
-
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn pointer_slot_put(state: &mut CSlot, p: *mut u8)
-    ensures final(state).value@ == Some(p), final(state).raw == old(state).raw
-{
-    // SAFETY: Caller provides a writable non-aliasing pointer slot.
-    unsafe { state.raw.write(p) }
-}
-
-#[allow(dead_code)]
-pub(super) struct SlotResult {
-    pub(super) token: *mut u8,
-    pub(super) out_value: Ghost<Option<*mut u8>>,
-    pub(super) plan: Ghost<Option<TokenPointers>>,
-}
-
-pub(super) open spec fn selected_input(source: *mut u8, old: Option<*mut u8>) -> *mut u8 {
-    if source as usize != 0 { source } else { old.unwrap() }
-}
-
-pub(super) open spec fn slot_effect(given: *mut u8, old: Option<*mut u8>,
-    view: Seq<u8>, set: Seq<u8>, image: Image, skip_empty: bool, r: SlotResult) -> bool
-{
-    let used = selected_input(given, old);
     if used as usize == 0 {
-        r.token as usize == 0 && r.out_value@ == old && r.plan@ is None
+        r as usize == 0 && next == slot && new == old
     } else {
-        r.plan@ matches Some(p) &&
-        selected(used,p.token) && selected(used,p.next) &&
-        token_step(view,set,image,skip_empty,p.plan) &&
-        p.token.found@ == p.plan.token && p.next.found@ == p.plan.next &&
-        r.token == p.token.ptr && r.out_value@ == Some(p.next.ptr)
+        exists |p: TokenPointers| #[trigger] token_taken(used, view, set, old, new, skip_empty, p) &&
+            r == p.token.ptr && next == seq![Some(p.next.ptr)]
     }
 }
 
+/// The slot is read only if no string is given. If neither leads to a string, nothing
+/// else is used and nothing changes.
 #[inline(always)]
-#[allow(clippy::too_many_arguments)] // Four proof-only contracts are erased from the release.
 pub(super) unsafe fn token_slot(given: *mut u8, raw_slot: *mut *mut u8,
-    delimiter: *const u8, skip_empty: bool, Ghost(old): Ghost<Option<*mut u8>>,
-    Ghost(view): Ghost<Seq<u8>>, Ghost(set): Ghost<Seq<u8>>, Ghost(image): Ghost<Image>)
-    -> (r: SlotResult)
-    requires given as usize == 0 ==> old is Some,
-        selected_input(given,old) as usize != 0 ==>
-            terminated(view) && terminated(set) && view.len() <= image.len() && bridge(view,image)
-    ensures slot_effect(given,old,view,set,image,skip_empty,r)
+    delimiter: *const u8, skip_empty: bool, Tracked(slot): Tracked<&mut Extent<*mut u8>>, Tracked(md): Tracked<&mut Extent<u8>>,
+    Ghost(view): Ghost<Seq<u8>>, Tracked(ms): Tracked<&Extent<u8>>, Ghost(set): Ghost<Seq<u8>>) -> (r: *mut u8)
+    requires old(slot).start() == raw_slot, old(slot).image().len() == 1,
+        given as usize == 0 ==> old(slot).image()[0] is Some,
+        selected_input(given, old(slot).image()) as usize != 0 ==>
+            old(md).shows(selected_input(given, old(slot).image()) as *const u8, view) &&
+            ms.shows(delimiter, set) && terminated(view) && terminated(set)
+    ensures final(slot).start() == raw_slot,
+        slot_effect(selected_input(given, old(slot).image()), view, set, old(md).image(), final(md).image(),
+            skip_empty, old(slot).image(), final(slot).image(), r)
 {
-    let mut slot = CSlot { raw: raw_slot, value: Ghost(old) };
-    let used = if given as usize == 0 { unsafe { pointer_slot_get(&slot) } } else { given };
+    let ghost held = if slot.image()[0] is Some { seq![slot.image()[0].unwrap()] } else { Seq::empty() };
+    let used = if given as usize == 0 { load(raw_slot as *const *mut u8, 0, Tracked(&*slot), Ghost(held)) } else { given };
     if used as usize == 0 {
-        return SlotResult { token: core::ptr::null_mut(), out_value: slot.value, plan: Ghost(None) };
+        return core::ptr::null_mut();
     }
-    let p = unsafe { token_pointers(used,delimiter,skip_empty,Ghost(view),Ghost(set),Ghost(image)) };
-    unsafe { pointer_slot_put(&mut slot,p.next.ptr); }
-    SlotResult { token: p.token.ptr, out_value: slot.value, plan: Ghost(Some(p)) }
+    let p = unsafe { token_pointers(used, delimiter, skip_empty, Tracked(&mut *md), Ghost(view), Tracked(ms), Ghost(set)) };
+    store(raw_slot, 0, p.next.ptr, Tracked(&mut *slot));
+    proof { assert(slot.image() =~= seq![Some(p.next.ptr)]); }
+    p.token.ptr
 }
 }

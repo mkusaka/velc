@@ -7,6 +7,7 @@ use super::{
     verified_copy::{clipped, is_length, placed},
     verified_scan::terminated,
 };
+use crate::extent::Extent;
 #[cfg(not(test))]
 use core::ffi::CStr;
 use core::ffi::{c_char, c_int, c_void};
@@ -37,23 +38,23 @@ fn text_index(e:i32)->(r:usize)
 /// storage are disjoint. Zero capacity never accesses a destination byte.
 #[inline(always)]
 unsafe fn render(d:*mut u8,s:*const u8,cap:usize,
-    Ghost(text):Ghost<Seq<u8>>,Ghost(before):Ghost<Seq<Option<u8>>>)
-    -> (r:(i32,Ghost<Seq<Option<u8>>>))
-    requires terminated(text),cap<=before.len()
+    Tracked(md):Tracked<&mut Extent<u8>>,Tracked(ms):Tracked<&Extent<u8>>,Ghost(text):Ghost<Seq<u8>>)
+    -> (r:i32)
+    requires old(md).start()==d,ms.shows(s,text),terminated(text),cap<=old(md).image().len()
     ensures
-        r.0==0 || r.0==34,
-        cap==0 ==> r.1@==before,
+        r==0 || r==34, final(md).start()==d,
+        cap==0 ==> final(md).image()==old(md).image(),
         exists |len:usize| #[trigger] is_length(text,len) &&
-            (r.0==0 <==> len<cap) &&
-            (cap>0 ==> placed(before,r.1@,text,0,clipped(len,cap)))
+            (r==0 <==> len<cap) &&
+            (cap>0 ==> placed(old(md).image(),final(md).image(),text,0,clipped(len,cap)))
 {
-    let out=unsafe {copy_fit(d,s,cap,false,Ghost(text),Ghost(before))};
-    let code=if out.len<cap {0i32}else{34i32};
+    let len=unsafe {copy_fit(d,s,cap,false,Tracked(&mut *md),Tracked(ms),Ghost(text))};
+    let code=if len<cap {0i32}else{34i32};
     proof {
-        assert(is_length(text,out.len));
-        assert(code==0 <==> out.len<cap);
+        assert(is_length(text,len));
+        assert(code==0 <==> len<cap);
     }
-    (code,out.image)
+    code
 }
 }
 
@@ -91,10 +92,10 @@ pub unsafe extern "C" fn strerror_r(e: c_int, dst: *mut c_char, cap: usize) -> c
             dst.cast(),
             text.cast(),
             cap,
-            Ghost::assume_new(),
+            Tracked::assume_new(),
+            Tracked::assume_new(),
             Ghost::assume_new(),
         )
-        .0
     }
 }
 
