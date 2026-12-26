@@ -1,3 +1,7 @@
+# Both targets: one job makes the tools and references (and, for x86-64, every
+# profile with its proofs), the others test exactly these files. Nothing is
+# taken from an earlier run. Each suite reports by itself, so one failure does
+# not hide the rest; the run passes only if every job does.
 name: velc
 on:
   push:
@@ -5,67 +9,155 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: velc-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  linux-x86_64:
+  x86_64-build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 350
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install pinned local tooling
         run: make bootstrap
       - name: Build pinned musl against the official release
-        run: make refs
-      - name: Verify and compare release objects, BusyBox and Rust std workloads
-        run: make check applications
-      - name: Preserve executable evidence and negative controls
+        run: make refs libc-test-source
+      - name: Verify every profile and compare the objects
+        run: VELC_VERIFY_JOBS=4 ./tools/build.sh matrix
+      - name: Pack
+        run: tar -c --zstd -f "$RUNNER_TEMP/built.tar.zst" .toolchain .refs target
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: x86_64-built
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+          path: ${{ runner.temp }}/built.tar.zst
+  x86_64-check:
+    needs: x86_64-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: x86_64-built
+          path: ${{ runner.temp }}
+      - name: Unpack and prepare the machine
+        run: |
+          tar -x -f "$RUNNER_TEMP/built.tar.zst"
+          rm "$RUNNER_TEMP/built.tar.zst"
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends python3-mpmath strace
+          # Some tests make a user namespace of their own.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Run every eighth command of make check
+        run: SHARD=${{ matrix.shard }}/8 LIMIT=3600 python3 tools/lab/commands.py . result-${{ matrix.shard }}.json 2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: velc-linux-x86_64
+          name: x86_64-check-${{ matrix.shard }}
           if-no-files-found: error
-          path: |
-            target/velc/
-            target/sse2/
-            target/avx2/
-            target/tests/
-            !target/tests/busybox-*/**
-            !target/tests/rust-std/**
-      - name: Preserve path-free upstream-application results only
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+          path: result-${{ matrix.shard }}.json
+  x86_64-applications:
+    needs: x86_64-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          name: velc-application-checks
-          if-no-files-found: error
-          path: |
-            target/tests/busybox-*/report.json
-            target/tests/rust-std/report.json
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: x86_64-built
+          path: ${{ runner.temp }}
+      - name: Unpack and prepare the machine
+        run: |
+          tar -x -f "$RUNNER_TEMP/built.tar.zst"
+          rm "$RUNNER_TEMP/built.tar.zst"
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends python3-mpmath strace
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Run applications with both libraries
+        run: TARGETS=applications LIMIT=3600 python3 tools/lab/commands.py . result-applications.json 1
       - name: Require full symbol parity on explicit release checks
         if: github.event_name == 'workflow_dispatch'
-        run: make full-abi
-  linux-aarch64:
+        run: make -o build full-abi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: x86_64-applications
+          if-no-files-found: error
+          path: result-applications.json
+  aarch64-tools:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 180
+    timeout-minutes: 120
     env:
-      WORK: ${{ github.workspace }}/../velc-aarch64
+      WORK: /home/runner/velc-aarch64
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Build the pinned Verus from source
         run: |
           rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt
-          tools/aarch64/verus.sh "$WORK/verus" | tee verus.out
-          echo "VERUS=$(tail -n 1 verus.out)" >>"$GITHUB_ENV"
-          rm verus.out
+          mkdir -p "$WORK"
+          tools/aarch64/verus.sh "$WORK/verus" | tail -n 1 | tee "$WORK/verus.path"
       - name: Fetch and build the pinned references
         run: tools/aarch64/refs.sh "$WORK/refs"
-      - name: Build, prove and compare every suite with musl
-        run: tools/aarch64/check.sh "$WORK/run" "$WORK/refs" "$VERUS"
-      - name: Preserve logs and reports
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - name: Pack
+        run: |
+          cd "$HOME"
+          tar -c --zstd -f "$RUNNER_TEMP/tools.tar.zst" --exclude=velc-aarch64/verus/verus/source/target \
+              velc-aarch64 .cargo/registry .rustup/toolchains
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: velc-linux-aarch64
+          name: aarch64-tools
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+          path: ${{ runner.temp }}/tools.tar.zst
+  aarch64-check:
+    needs: aarch64-tools
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 350
+    env:
+      WORK: /home/runner/velc-aarch64
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: verify, groups: verify}
+          - {name: interface, groups: abi base threads}
+          - {name: numbers, groups: stdio upstream math}
+          - {name: project, groups: project}
+          - {name: apps, groups: apps}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: aarch64-tools
+          path: ${{ runner.temp }}
+      - name: Unpack and prepare the machine
+        run: |
+          tar -x -C "$HOME" -f "$RUNNER_TEMP/tools.tar.zst"
+          rm "$RUNNER_TEMP/tools.tar.zst"
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Build, then prove or compare with musl
+        run: tools/aarch64/check.sh "$WORK/run" "$WORK/refs" "$(cat "$WORK/verus.path")" build ${{ matrix.groups }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: aarch64-${{ matrix.name }}
           if-no-files-found: error
           path: ${{ env.WORK }}/run/log/

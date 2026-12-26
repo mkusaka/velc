@@ -2,7 +2,8 @@
 """commands.py TREE OUT JOBS [REGEX]: run every command of `make check` by itself.
 
 OUT is JSON; a second run repeats only what did not pass. Environment: LIMIT,
-seconds for one command; ONLY, a JSON list of commands; TARGETS, make targets."""
+seconds for one command; ONLY, a JSON list of commands; TARGETS, make targets;
+SHARD, K/N for every Nth command from the Kth on. Fails if a command does."""
 import concurrent.futures as cf, json, os, re, subprocess, sys, threading, time
 lock = threading.Lock()
 tree, out, workers = sys.argv[1], sys.argv[2], int(sys.argv[3])
@@ -19,6 +20,9 @@ for line in text.splitlines():
 todo = [c for c in dict.fromkeys(lines) if pattern.search(c) and not c.startswith("make[")]
 if only:
     todo = json.load(open(only))
+if "SHARD" in os.environ:
+    k, n = map(int, os.environ["SHARD"].split("/"))
+    todo = todo[k::n]
 done = json.load(open(out)) if os.path.exists(out) else {}
 def run(c):
     if c in done and done[c]["code"] == 0:
@@ -37,3 +41,6 @@ with cf.ThreadPoolExecutor(workers) as pool:
     list(pool.map(run, todo))
 bad = [c for c in todo if done[c]["code"] != 0]
 print(f"{len(todo)} commands, {len(todo) - len(bad)} pass, {len(bad)} fail")
+for c in bad:
+    print(f"\n== {done[c]['code']} after {done[c]['seconds']} s: {c}\n{done[c]['tail']}")
+sys.exit(bool(bad) or not todo)
