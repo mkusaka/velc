@@ -64,10 +64,11 @@ ROWS = [
     (POOL, "cast_mut(), Ordering::Release)", "cast_mut(), Ordering::Relaxed)", ["berth2"]),
     # The last thread ends the barrier although others still use it.
     (EXTRA, "if left == 0 {", "if left == 0 || op != 0 {", ["barrier2"]),
-    # A thread that gives up removes its node a second time.
-    (WAIT, "(*each.cast::<Waiter>()).signaled.store(1, Relaxed);", "", ["timed3"]),
+    # A signal does not wait for a thread that gives up, or it is not told.
+    (WAIT, "leaving += 1;", "", ["quit2"]),
+    (WAIT, "fetch_sub(1, AcqRel) } == 1", "fetch_sub(1, AcqRel) } == 0", ["quit2"]),
     # A thread that gives up drops the signal that it got.
-    (WAIT, "condition_result(!remove, r, mutex", "condition_result(false, r, mutex", ["timed3"]),
+    (WAIT, "condition_result(!gave_up, r, mutex", "condition_result(false, r, mutex", ["timed3"]),
     # The mark alone does not tell about every sleeping thread.
     (NORMAL, "exit_wakes(unlock_wakes(old), waiting)", "unlock_wakes(old)", ["mutex3"]),
 ]
@@ -158,15 +159,18 @@ mod proof;
 mod normal;
 #[path = "queue.rs"]
 mod queue;
-use queue::{Links, enqueue, take_all, take_first, unlink};
+use queue::{Links, enqueue, take_first, unlink};
 use core::{cell::UnsafeCell, ptr};
 use loom::sync::atomic::Ordering::*;
 use proof::{word::unsigned, *};
 use vstd::invariant::open_atomic_invariant;
 pub struct Timespec;
 const SPINS: u32 = 1;
+const WAITING: u32 = 0;
+const SIGNALED: u32 = 1;
+const LEAVING: u32 = 2;
 """ + (calls(unit) + functions(unit, "mark exit_wakes unlock_wakes futex_op futex_wait_op owned claim_word mutex_type recurse_update recurse_release wait_retry lock_handoff enter give_back release queue_lock"
-                " remove_unsignaled condition_result")
+                " condition_result")
         + "".join(structure(unit, n) for n in ("Cond", "Waiter"))
         + functions(unit, "private_cond_wait signal")).replace(".as_ptr().addr()", ".at()") + """
 trait At { fn at(&self) -> usize; }

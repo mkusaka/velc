@@ -14,7 +14,7 @@ use vstd::{invariant::open_atomic_invariant, prelude::*};
 #[path = "../../velc-lock/src/proof.rs"]
 mod proof;
 use proof::{word::unsigned, *};
-use queue::{Links, enqueue, take_all, take_first, unlink};
+use queue::{Links, enqueue, take_first, unlink};
 
 verus! {
 #[repr(C)]
@@ -46,8 +46,12 @@ pub struct Cond {
 struct Waiter {
     links: Links,
     ready: AtomicU32,
-    signaled: AtomicU32,
+    state: AtomicU32,
 }
+/// The states of a waiter. The first change is the only one.
+const WAITING: u32 = 0;
+const SIGNALED: u32 = 1;
+const LEAVING: u32 = 2;
 verus! {
 #[repr(C)]
 pub struct Timespec {
@@ -234,11 +238,6 @@ fn futex_wait_op(timed:bool,clock:u32)->(op:usize)
 fn wait_retry(r:i32)->(retry:bool)
  ensures retry==(r==0 || r==4 || r==11)
 {r==0 || r==4 || r==11}
-
-#[inline(always)]
-fn remove_unsignaled(ready:u32)->(r:bool)
- ensures r==(ready==0)
-{ready==0}
 
 #[inline(always)]
 fn condition_result(signaled:bool,wait:i32,reacquire:i32)->(r:i32)
@@ -597,12 +596,13 @@ pub unsafe extern "C" fn pthread_cond_destroy(p: *mut Cond) -> i32 {
     0
 }
 
-// Invariant of the gate: the nodes in the list live on the stacks of waiters
-// and are not signaled. A signal removes a node and marks it `signaled` while
-// it holds the gate, and makes it `ready` afterwards. That store is the last
-// access to the node and to the condition, so a waiter that sees it may return
-// at once. A waiter that gives up looks under the gate: it either removes its
-// own node or, if it was signaled, waits for that store.
+// Invariant of the gate: the nodes in the list live on the stacks of waiters.
+// A signal takes a node out and either marks it `SIGNALED` or, if its thread has
+// given up already (`LEAVING`), leaves the address of a count there. It returns
+// only when all threads that it found leaving are done with the condition,
+// because its caller may end the condition then. After that it makes the
+// signaled nodes `ready`, which is the last access to each. A waiter may use the
+// condition only while it waits: once it is signaled it waits for `ready`.
 fn signal(c: &Cond, all: bool) -> i32 {
     if c.shared != 0 {
         if c.waiters.load(SeqCst) != 0 {
@@ -615,30 +615,59 @@ fn signal(c: &Cond, all: bool) -> i32 {
         }
         return 0;
     }
+    let mut n = if all { u32::MAX } else { 1 };
+    let (mut first, mut last) = (ptr::null_mut(), ptr::null_mut());
+    let (first, last) = (&raw mut first, &raw mut last);
+    let left = AtomicU32::new(0);
+    let mut leaving = 0;
     queue_lock(&c.gate);
-    // SAFETY: the gate is held, so the list belongs to this thread, and the
-    // nodes that leave it live until they are ready.
+    // SAFETY: the gate is held, so the list belongs to this thread. The nodes
+    // that leave it live until they are ready, or until their threads count
+    // themselves out.
     unsafe {
         let (head, tail) = (c.head.get(), c.tail.get());
-        let mut node = if all {
-            take_all(head, tail, Tracked::assume_new(), Tracked::assume_new())
-        } else {
-            take_first(head, tail, Tracked::assume_new())
-        };
-        let mut each = node;
-        while !each.is_null() {
-            (*each.cast::<Waiter>()).signaled.store(1, Relaxed);
-            each = (*each).next;
+        while n != 0 {
+            let node = take_first(head, tail, Tracked::assume_new());
+            if node.is_null() {
+                break;
+            }
+            let state = &(*node.cast::<Waiter>()).state;
+            if state
+                .compare_exchange(WAITING, SIGNALED, AcqRel, Acquire)
+                .is_ok()
+            {
+                enqueue(
+                    first,
+                    last,
+                    node,
+                    Tracked::assume_new(),
+                    Tracked::assume_new(),
+                );
+                n -= 1;
+            } else {
+                (*node).left = &raw const left;
+                leaving += 1;
+            }
         }
+        left.store(leaving, Relaxed);
         release(&c.gate);
-        while !node.is_null() {
-            let next = (*node).next;
+        loop {
+            let n = left.load(Acquire);
+            if n == 0 {
+                break;
+            }
+            let _ = wait_word(&left, n, ptr::null(), 0, false);
+        }
+        loop {
+            let node = take_first(first, last, Tracked::assume_new());
+            if node.is_null() {
+                break;
+            }
             let waiter = node.cast::<Waiter>();
             let ready = (*waiter).ready.as_ptr().addr();
             (*waiter).ready.store(1, Release);
             // Only the address: the node may be gone.
             wake_at(ready, 1, false);
-            node = next;
         }
     }
     0
@@ -745,10 +774,12 @@ fn private_cond_wait(c: &Cond, m: &Mutex, ts: *const Timespec) -> i32 {
         links: Links {
             prev: ptr::null_mut(),
             next: ptr::null_mut(),
+            left: ptr::null(),
         },
         ready: AtomicU32::new(0),
-        signaled: AtomicU32::new(0),
+        state: AtomicU32::new(WAITING),
     };
+    let clock = c.clock;
     let node = (&raw mut w).cast::<Links>();
     let (head, tail) = (c.head.get(), c.tail.get());
     queue_lock(&c.gate);
@@ -767,29 +798,44 @@ fn private_cond_wait(c: &Cond, m: &Mutex, ts: *const Timespec) -> i32 {
     let mut r = e;
     if e == 0 {
         while w.ready.load(Acquire) == 0 {
-            r = wait_point(&w.ready, 0, ts, c.clock, false);
+            r = wait_point(&w.ready, 0, ts, clock, false);
             if !wait_retry(r) {
                 break;
             }
         }
     }
-    let mut remove = false;
-    if w.ready.load(Acquire) == 0 {
+    // The condition may end as soon as the thread is signaled, but not before a
+    // signal that finds it leaving was told that it is done.
+    let gave_up = w
+        .state
+        .compare_exchange(WAITING, LEAVING, AcqRel, Acquire)
+        .is_ok();
+    if gave_up {
         queue_lock(&c.gate);
-        remove = remove_unsignaled(w.signaled.load(Relaxed));
-        if remove {
-            // SAFETY: the gate is held, and nobody took the node out.
+        // SAFETY: the gate is held. A node without a count is still in the list.
+        let left = unsafe { (*node).left };
+        if left.is_null() {
+            // SAFETY: as above.
             unsafe { unlink(head, tail, node, Tracked::assume_new(), Ghost::assume_new()) };
         }
         release(&c.gate);
-        while !remove && w.ready.load(Acquire) == 0 {
+        if !left.is_null() {
+            let count = left.addr();
+            // SAFETY: the signal waits until all threads have done this.
+            if unsafe { (*left).fetch_sub(1, AcqRel) } == 1 {
+                // Only the address: the signal may have returned.
+                wake_at(count, 1, false);
+            }
+        }
+    } else {
+        while w.ready.load(Acquire) == 0 {
             let _ = wait_word(&w.ready, 0, ptr::null(), 0, false);
         }
     }
     if e != 0 {
         return e;
     }
-    condition_result(!remove, r, mutex_lock(m, false, ptr::null()))
+    condition_result(!gave_up, r, mutex_lock(m, false, ptr::null()))
 }
 #[unsafe(no_mangle)]
 /// # Safety

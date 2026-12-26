@@ -4,6 +4,7 @@
 //! from the first to the last. So the proof holds for any number of waiters;
 //! it needs the gate of the condition only for the promise of the caller that
 //! nobody else uses the list during a call.
+use core::sync::atomic::AtomicU32;
 use vstd::prelude::*;
 use vstd::raw_ptr::{PointsTo, ptr_mut_write, ptr_ref};
 
@@ -16,6 +17,9 @@ verus! {
 pub struct Links {
     pub prev: *mut Links,
     pub next: *mut Links,
+    /// Where a thread that gave up has to count itself out, if a signal took its
+    /// node out of the list, or null.
+    pub left: *const AtomicU32,
 }
 
 pub type End = *mut *mut Links;
@@ -64,12 +68,12 @@ impl Queue {
             let i = choose|i: int| 0 <= i < self.order.len() && self.order[i] == own.ptr();
             assert(self.nodes.dom().contains(self.order[i]));
             own.is_disjoint(self.nodes.tracked_borrow(self.order[i]));
-            assert(size_of::<Links>() == 16);
+            assert(size_of::<Links>() == 24);
         }
     }
 }
 
-global layout Links is size == 16, align == 8;
+global layout Links is size == 24, align == 8;
 
 /// Changes one link of a node that the list owns.
 #[inline(always)]
@@ -77,8 +81,9 @@ unsafe fn set_next(node: *mut Links, next: *mut Links, Tracked(p): Tracked<&mut 
     requires old(p).ptr() == node, old(p).is_init(),
     ensures final(p).ptr() == node, final(p).is_init(), final(p).value() == (Links { next, ..old(p).value() }),
 {
-    let prev = ptr_ref(node, Tracked(&*p)).prev;
-    ptr_mut_write(node, Tracked(p), Links { prev, next });
+    let old = ptr_ref(node, Tracked(&*p));
+    let (prev, left) = (old.prev, old.left);
+    ptr_mut_write(node, Tracked(p), Links { prev, next, left });
 }
 
 #[inline(always)]
@@ -86,8 +91,9 @@ unsafe fn set_prev(node: *mut Links, prev: *mut Links, Tracked(p): Tracked<&mut 
     requires old(p).ptr() == node, old(p).is_init(),
     ensures final(p).ptr() == node, final(p).is_init(), final(p).value() == (Links { prev, ..old(p).value() }),
 {
-    let next = ptr_ref(node, Tracked(&*p)).next;
-    ptr_mut_write(node, Tracked(p), Links { prev, next });
+    let old = ptr_ref(node, Tracked(&*p));
+    let (next, left) = (old.next, old.left);
+    ptr_mut_write(node, Tracked(p), Links { prev, next, left });
 }
 
 /// Puts a node behind the last one.
@@ -102,7 +108,7 @@ pub unsafe fn enqueue(head: End, tail: End, node: *mut Links,
     let ghost n = old_order.len() as int;
     proof { q.fresh(&mut own); own.is_nonnull(); }
     let last = *ptr_ref(tail, Tracked(&q.tail));
-    ptr_mut_write(node, Tracked(&mut own), Links { prev: last, next: core::ptr::null_mut() });
+    ptr_mut_write(node, Tracked(&mut own), Links { prev: last, next: core::ptr::null_mut(), left: core::ptr::null() });
     if last as usize == 0 {
         proof { if n > 0 { assert(q.nodes.dom().contains(old_order[n - 1])); } }
         ptr_mut_write(head, Tracked(&mut q.head), node);
@@ -182,25 +188,6 @@ pub unsafe fn take_first(head: End, tail: End, Tracked(q): Tracked<&mut Queue>) 
         let Tracked(own) = unsafe { unlink(head, tail, node, Tracked(q), Ghost(0)) };
         let tracked mut own = own;
         unsafe { set_next(node, core::ptr::null_mut(), Tracked(&mut own)) };
-    }
-    node
-}
-
-/// Takes the whole list, whose links stay, and returns its first node or null.
-/// The right to them goes to `taken`.
-pub unsafe fn take_all(head: End, tail: End, Tracked(q): Tracked<&mut Queue>,
-    Tracked(taken): Tracked<&mut Map<*mut Links, PointsTo<Links>>>) -> (node: *mut Links)
-    requires old(q).wf(head, tail), old(taken).dom() == Set::<*mut Links>::empty(),
-    ensures final(q).wf(head, tail), final(q).order.len() == 0,
-        node == at(old(q).order, 0), chain(*final(taken), old(q).order),
-{
-    broadcast use vstd::raw_ptr::axiom_ptr_mut_from_data;
-    let node = *ptr_ref(head, Tracked(&q.head));
-    ptr_mut_write(head, Tracked(&mut q.head), core::ptr::null_mut());
-    ptr_mut_write(tail, Tracked(&mut q.tail), core::ptr::null_mut());
-    proof {
-        vstd::modes::tracked_swap(taken, &mut q.nodes);
-        q.order = Seq::empty();
     }
     node
 }

@@ -103,7 +103,7 @@ ROWS = [
     ("wait", "queue.rs", "enqueue", "if last as usize == 0", "if last as usize != 0"),
     ("wait", "queue.rs", "unlink", "ptr_mut_write(tail, Tracked(&mut q.tail), prev);", ""),
     ("wait", "queue.rs", "unlink", "set_prev(next, prev,", "set_prev(next, node,"),
-    ("wait", "queue.rs", "take_all", "ptr_mut_write(tail, Tracked(&mut q.tail), core::ptr::null_mut());", ""),
+    ("wait", "queue.rs", "take_first", "set_next(node, core::ptr::null_mut(),", "set_next(node, node,"),
     ("wait", "normal.rs", "attempt", "held, 0, want,", "held, want, want,"),
     ("wait", "normal.rs", "sleep", "held, seen, expected,", "held, seen, seen,"),
     ("wait", "normal.rs", "wait_for", "if !wait_retry(code) {", "if code != 11 {"),
