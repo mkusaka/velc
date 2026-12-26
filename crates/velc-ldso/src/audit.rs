@@ -762,7 +762,7 @@ fn packed(o: &mut Object, table: (usize, usize), guards: &Guards) -> (r: bool)
         let word = get(p, k, Ghost(n as int), row);
         if word & 1 == 0 {
             place = base.wrapping_add(word);
-            if place % 8 != 0 || !o.takes(place, 8) || !guards.spares(place, 8) { return false; }
+            if !o.takes(place, 8) || !guards.spares(place, 8) { return false; }
             place = place.wrapping_add(8);
         } else {
             let mut b: usize = 0;
@@ -776,7 +776,7 @@ fn packed(o: &mut Object, table: (usize, usize), guards: &Guards) -> (r: bool)
             {
                 if (word >> (b + 1)) & 1 != 0 {
                     let to = place.wrapping_add(8 * b);
-                    if to % 8 != 0 || !o.takes(to, 8) || !guards.spares(to, 8) { return false; }
+                    if !o.takes(to, 8) || !guards.spares(to, 8) { return false; }
                 }
                 b += 1;
             }
@@ -789,7 +789,7 @@ fn packed(o: &mut Object, table: (usize, usize), guards: &Guards) -> (r: bool)
 }
 
 pub open spec fn word_free(memory: Memory, guards: Guards, at: usize) -> bool {
-    at % 8 == 0 && memory.writable(at as int, 8) && guards.free(at as int, 8)
+    memory.writable(at as int, 8) && guards.free(at as int, 8)
 }
 
 pub open spec fn all_packed(memory: Memory, guards: Guards, base: usize, row: Row<usize>, n: int) -> bool {

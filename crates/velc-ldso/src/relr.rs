@@ -96,7 +96,8 @@ pub open spec fn rela_names(row: Row<usize>, base: usize, k: int, at: usize, val
     &&& at == base.wrapping_add(row.at(3 * k)) && value == base.wrapping_add(row.at(3 * k + 2))
 }
 
-/// Store a word. It is volatile so that the loop does not become a call.
+/// Store a word at any address. The places come from the table, so the loop
+/// cannot become a call.
 ///
 /// # Safety
 /// As for `adjust`.
@@ -107,14 +108,14 @@ unsafe fn settle(at: usize, value: usize, Ghost(base): Ghost<usize>, Ghost(from)
     requires row.holds(from.0, from.1), 0 <= 3 * from.2 < from.1 - 2, rela_names(*row, base, from.2, at, value),
 {
     // SAFETY: as for `adjust`.
-    unsafe { ptr::with_exposed_provenance_mut::<usize>(at).write_volatile(value) }
+    unsafe { ptr::with_exposed_provenance_mut::<usize>(at).write_unaligned(value) }
 }
 
 /// Add `base` to the word at `at`.
 ///
 /// # Safety
 /// The precondition says that the table names it; that such a word may be
-/// written is the promise of `packed`.
+/// written is the promise of `packed`. It can have any address.
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn adjust(at: usize, base: usize, Ghost(from): Ghost<(*const usize, int, int, usize)>,
@@ -123,7 +124,7 @@ unsafe fn adjust(at: usize, base: usize, Ghost(from): Ghost<(*const usize, int, 
 {
     let at = ptr::with_exposed_provenance_mut::<usize>(at);
     // SAFETY: as above.
-    unsafe { at.write(at.read().wrapping_add(base)) }
+    unsafe { at.write_unaligned(at.read_unaligned().wrapping_add(base)) }
 }
 
 }
