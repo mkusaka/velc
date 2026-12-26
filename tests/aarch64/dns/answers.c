@@ -145,6 +145,13 @@ int main(int argc, char **argv)
 		memset(end - PAGE, 0x33, PAGE); h_errno = 55;
 		r = res_query(name, 1, 1, end - room, room); printf("room %d case %d = %d h_errno %d\n", room, i, r, h_errno);
 	}
+	/* Messages without bytes. The server does not answer, so each waits for its timeout. */
+	for (int i = 0; i < 5; i++) {
+		static const int lengths[] = {0, 0, 0, -1, -1}, sizes[] = {512, 20, 0, 512, 20};
+		memset(end - PAGE, 0x33, PAGE); errno = 7;
+		int r = res_send(i != 2 ? 0 : end, lengths[i], end - sizes[i], sizes[i]);
+		printf("empty %d = %d errno %d", i, r, errno); bytes(end - 600, 600); puts("");
+	}
 	kill(child, SIGKILL);
 	return 0;
 }
