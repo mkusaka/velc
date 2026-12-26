@@ -294,8 +294,10 @@ fn alias_list<'a>(buf:Room<'a,u8>,text:bool)->(r:Option<(Room<'a,*mut u8>,Room<'
         },
 {
     broadcast use vstd::layout::layout_of_primitives;
+    assert(super::caller::width::<u8>()==1);
     let Some((from,_))=buffer(buf.addr(),buf.len(),text) else {return None;};
     let (_,rest)=buf.split(from);
+    assert(from*super::caller::width::<u8>()==from);
     assert(rest.start()==buf.start()+from);
     let (list,name)=rest.split(16);
     assert(list.start()%8==0);

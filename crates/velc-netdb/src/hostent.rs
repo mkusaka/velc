@@ -170,6 +170,7 @@ fn put_addresses(list:&mut Room<'_,*mut u8>,area:Room<'_,u8>,addrs:&[Addr;48],n:
         decreases n-i
     {
         broadcast use vstd::layout::layout_of_primitives;
+        assert(super::caller::width::<u8>()==1);
         assert((n-i)*width>=width && (n-i)*width-width==(n-(i+1))*width && (i+1)*width==i*width+width) by (nonlinear_arith)
             requires i<n;
         let (mut one,rest)=left.split(width);
@@ -210,6 +211,7 @@ fn pack(buf:Room<'_,u8>,addrs:&[Addr;48],n:usize,width:usize,canonical:&[u8],tex
         },
 {
     broadcast use vstd::layout::layout_of_primitives;
+    assert(super::caller::width::<u8>()==1);
     let copy_alias=!same(text,canonical);
     let start=buf.addr();
     let Some(p)=layout(start,buf.len(),n,width,text.len(),canonical.len(),copy_alias) else {return None;};
@@ -382,6 +384,7 @@ fn reverse_pack<'a>(buf:Room<'a,u8>,target:&[u8;16],width:usize)->(r:Option<(Ent
         },
 {
     broadcast use vstd::layout::layout_of_primitives;
+    assert(super::caller::width::<u8>()==1);
     let Some((from,_,_,_))=reverse_layout(buf.addr(),buf.len(),width) else {return None;};
     let (_,rest)=buf.split(from);
     let (list,rest)=rest.split(16);
