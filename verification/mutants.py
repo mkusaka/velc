@@ -14,6 +14,7 @@ not evidence for code that has no row.
 import argparse
 import concurrent.futures as futures
 import json
+import os
 import pathlib
 import platform
 import re
@@ -763,10 +764,16 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     cli.add_argument("--verus", help="directory of the verifier; default is verus on PATH")
     cli.add_argument("--jobs", type=int, default=4)
-    cli.add_argument("units", nargs="*")
+    cli.add_argument("units", nargs="*", help="only these; with MUTANTS=K/N in the environment every Nth from the Kth on")
     args = cli.parse_args()
     command = [f"{args.verus}/verus"] if args.verus else ["verus"]
     rows = [r for r in ROWS if not args.units or r[0] in args.units]
+    if part := os.environ.get("MUTANTS"):
+        first, parts = map(int, part.split("/"))
+        if not 0 <= first < parts:
+            raise ValueError(f"no part {part}")
+        print(f"part {first} of 0 to {parts - 1}, {len(rows)} wrong versions in all")
+        rows = rows[first::parts]
     failed = 0
     with futures.ThreadPoolExecutor(args.jobs) as pool:
         for label, problem in pool.map(lambda r: check(r, command), rows):

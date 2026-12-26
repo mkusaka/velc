@@ -18,6 +18,11 @@ tools/aarch64/check.sh WORK REFS VERUS      # build, prove and compare everythin
 tools/aarch64/check.sh WORK REFS VERUS build        # only WORK/objs and WORK/sdk
 ```
 
+GitHub Actions runs all of this for every pushed commit, together with `make check`
+and the applications on x86-64 (`.github/workflows/ci.yml`). The job `passed`
+succeeds only if every other job did. `MUTANTS=K/N` makes the group `mutants` try
+every Nth wrong version from the Kth on, so that several machines share them.
+
 `refs.sh` produces musl with these hashes (GCC 14.2.0, binutils 2.44):
 
     e762ee14a81c002c2f58f17d158e585c4b656ad3d9a33e02585829d05b18bd9a  libc.a

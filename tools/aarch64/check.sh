@@ -4,7 +4,7 @@
 # WORK   new or earlier work directory: objs, sdk and one log per suite
 # REFS   directory made by refs.sh
 # VERUS  directory with verus, z3 and libvstd.rlib of the pinned release
-# Groups: build verify abi base threads stdio upstream math project apps.
+# Groups: build verify mutants bounded abi base threads stdio upstream math project apps.
 # Suites of one group run together, groups one after the other, because some
 # suites have time limits. The last lines name every failed suite.
 set -uo pipefail
@@ -13,7 +13,7 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." || exit 2
 mkdir -p "$1" || exit 2
 work=$(realpath -- "$1") refs=$(realpath -- "$2") verus=$(realpath -- "$3")
 shift 3
-(($#)) || set -- build verify abi base threads stdio upstream math project apps
+(($#)) || set -- build verify mutants bounded abi base threads stdio upstream math project apps
 export PYTHONDONTWRITEBYTECODE=1 VERUS_Z3_PATH=$verus/z3
 musl=$refs/musl-prefix lib=$work/sdk/lib t=tests/aarch64 jobs=${JOBS:-$(nproc)}
 log=$work/log
@@ -54,9 +54,10 @@ for group; do
         # Offline: refs.sh fetched the crates of its parser.
         suite ledger env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 tools/ledger/ledger.py --check && python3 tools/ledger/test.py'
         suite verify python3 tools/aarch64/verify.py --out "$work/verify" --verus "$verus" --jobs $((jobs / 2 + 1))
-        suite mutants python3 verification/mutants.py --verus "$verus" --jobs $((jobs / 2 + 1))
         suite liveness python3 verification/liveness.py --verus "$verus" --tla "$refs/verus-tla" --out "$work/liveness"
-        suite orders python3 verification/orders.py --verus "$verus" --out "$work/orders" --jobs $((jobs / 2 + 1))
+        suite orders python3 verification/orders.py --verus "$verus" --out "$work/orders" --jobs $((jobs / 2 + 1)) ;;
+    mutants) suite mutants python3 verification/mutants.py --verus "$verus" --jobs "$jobs" ;; # MUTANTS=K/N for a part
+    bounded)
         suite bounded python3 verification/bounded.py --kani "$refs/kani" --vstd "$refs/verus/source/vstd" --out "$work/bounded" --jobs $((jobs / 2 + 1)) ;;
     abi)
         suite headers python3 $t/abi/headers.py --musl "$musl/include" --velc "$work/sdk/include" --out "$log/headers.json" --jobs $((jobs / 2 + 1)) &
