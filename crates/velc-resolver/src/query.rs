@@ -222,26 +222,43 @@ pub(crate) fn send(query: &[u8], answer: &mut [u8]) -> (r: Option<usize>)
     if n > 0 { Some(n) } else { None }
 }
 
+/// What `__res_send` returns, and what `res_query` asks about the header that came.
+struct Reply { len: i32, flags: u8, empty: bool }
+
+/// Looks at the header of an answer of `len` bytes. The buffer has all of it.
+#[inline(always)]
+fn reply(answer: &[u8], len: i32) -> (r: Reply)
+    requires answer.len() >= 8,
+    ensures r.len == len, r.flags == answer@[3], r.empty == (answer@[6] == 0 && answer@[7] == 0),
+{
+    Reply { len, flags: answer[3], empty: answer[6] == 0 && answer[7] == 0 }
+}
+
 /// # Safety
 /// As for `__res_send`, about `answer`.
-unsafe fn send_from(query: &[u8], answer: *mut u8, room: i32) -> (r: i32)
-    ensures r == -1 || reported(r as int, room as int),
+#[inline(always)]
+unsafe fn send_from(query: &[u8], answer: *mut u8, room: i32) -> (r: Reply)
+    ensures r.len == -1 || reported(r.len as int, room as int),
 {
+    let none = Reply { len: -1, flags: 0, empty: true };
     // Answers are only parsed safely from a buffer of the minimum DNS size.
     if room >= 512 {
         // SAFETY: the caller supplies `room` writable bytes.
         let answer = unsafe { caller::filled(answer, room as usize) };
-        return match send(query, answer) { Some(n) => n as i32, None => -1 };
+        let Some(n) = send(query, answer) else { return none; };
+        // The proof does not carry over that `send` keeps the length.
+        return if answer.len() >= 8 { reply(answer, n as i32) } else { none };
     }
     let mut small = [0u8; 512];
     let room = if room < 0 { 0 } else { room as usize };
-    let Some(n) = send(query, &mut small) else { return -1; };
+    let Some(n) = send(query, &mut small) else { return none; };
     if let Some(part) = small.get(..if n < room { n } else { room }) {
         // SAFETY: the caller supplies `room` writable bytes.
         let mut out = unsafe { Room::new(answer, room) };
         out.copy(part);
     }
-    n as i32
+    // The buffer of the caller can be shorter than the header, so it is not read.
+    reply(&small, n as i32)
 }
 
 /// # Safety
@@ -256,20 +273,7 @@ unsafe fn send_raw(message: *const u8, len: i32, answer: *mut u8, room: i32) -> 
         return -1;
     }
     // SAFETY: caller contract.
-    unsafe { send_from(caller::bytes(message, len as usize), answer, room) }
-}
-
-/// A byte of an answer in the memory of the caller.
-///
-/// # Safety
-/// As for `res_query`: byte `i` is readable and has a value.
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn received(answer: *const u8, i: usize) -> u8
-    requires i == 3 || i == 6 || i == 7,
-{
-    // SAFETY: the contract.
-    unsafe { answer.add(i).read() }
+    unsafe { send_from(caller::bytes(message, len as usize), answer, room) }.len
 }
 
 /// Send a query that was built, and look at the answer.
@@ -284,19 +288,12 @@ unsafe fn ask(q: &[u8; 280], n: Option<usize>, answer: *mut u8, room: i32) -> (r
     let Some(message) = q.get(..n) else { return -1; };
     // SAFETY: the contract of the caller.
     let r = unsafe { send_from(message, answer, room) };
-    // Like the reference, read a byte only if the ones before need it: the
-    // buffer can be shorter than the answer.
-    // SAFETY: at least 12 bytes were received.
-    let flags = if r < 12 { 0 } else { unsafe { received(answer, 3) } };
-    let empty = r >= 12 && flags & 15 == 0
-        // SAFETY: as above.
-        && unsafe { received(answer, 6) } == 0 && unsafe { received(answer, 7) } == 0;
-    let code = classify(r, flags, if empty { 0 } else { 1 });
+    let code = classify(r.len, r.flags, if r.empty { 0 } else { 1 });
     if code != 0 {
         set_h_errno(code);
         return -1;
     }
-    r
+    r.len
 }
 
 /// Store `a`, a dot and `b` in `to`, which has only zero bytes.
@@ -380,10 +377,9 @@ pub unsafe extern "C" fn __res_send(
 }
 
 /// # Safety
-/// `name` is a C string; `answer` is writable for `room` bytes. If at least 12
-/// bytes were received, this function reads the byte at 3 of `answer`, for the
-/// response code 0 also the one at 6, and if that is zero the one at 7. As with
-/// the reference, those must be readable and initialized even if `room` is less.
+/// `name` is a C string; `answer` is writable for `room` bytes. A shorter buffer
+/// than the header is allowed: the result follows from the answer that came. The
+/// reference looks at bytes 3, 6 and 7 of `answer` also if they lie behind it.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn res_query(
     name: *const c_char,

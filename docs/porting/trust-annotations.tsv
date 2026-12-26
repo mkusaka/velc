@@ -1104,19 +1104,6 @@ crates/velc-resolver/src/query.rs:make_from:external-body:bc9c50f806	bc9c50f806	
 crates/velc-resolver/src/query.rs:make_from:unsafe-block:6b40e609e8	bc9c50f806	A+B	verus: a contract of the called velc code states it	host names		high	reading	280 is the length of the array type; the string is a promise of the C caller or proven to end in the slice
 crates/velc-resolver/src/query.rs:make:external-body:82fd4b680e	82fd4b680e	A+B	verus: a contract of the called velc code states it	host names		high	reading	280 is the length of the array type; the string is a promise of the C caller or proven to end in the slice
 crates/velc-resolver/src/query.rs:make:unsafe-block:93723de6e5	82fd4b680e	A+B	verus: a contract of the called velc code states it	host names		high	reading	280 is the length of the array type; the string is a promise of the C caller or proven to end in the slice
-crates/velc-resolver/src/query.rs:send_from:unsafe-fn:61ba01bde6	1a3483ef31	D	boundary: C caller	network		high	reading	hands on the contract of the C entry; the lengths are proven
-crates/velc-resolver/src/query.rs:send_from:unsafe-block:5d19ac2e16	1a3483ef31	D	boundary: C caller	network		high	reading	hands on the contract of the C entry; the lengths are proven
-crates/velc-resolver/src/query.rs:send_from:unsafe-block:5ee29fd9ac	1a3483ef31	D	boundary: C caller	network		high	reading	hands on the contract of the C entry; the lengths are proven
-crates/velc-resolver/src/query.rs:send_raw:unsafe-fn:b3743e99f5	b9fd12813f	D	boundary: C caller	network		high	reading	hands on the contract of the C entry; the lengths are proven
-crates/velc-resolver/src/query.rs:send_raw:unsafe-block:11db0c49b0	b9fd12813f	D	boundary: C caller	network		high	reading	hands on the contract of the C entry; the lengths are proven
-crates/velc-resolver/src/query.rs:received:unsafe-fn:3694a28ba6	250f48bf3d	D	boundary: C caller	network		high	reading	bytes 3, 6 and 7, proven; that they are readable in a shorter buffer is the promise of the C caller, as with musl
-crates/velc-resolver/src/query.rs:received:external-body:250f48bf3d	250f48bf3d	D	boundary: C caller	network		high	reading	bytes 3, 6 and 7, proven; that they are readable in a shorter buffer is the promise of the C caller, as with musl
-crates/velc-resolver/src/query.rs:received:unsafe-block:e3e0df9e4e	250f48bf3d	D	boundary: C caller	network		high	reading	bytes 3, 6 and 7, proven; that they are readable in a shorter buffer is the promise of the C caller, as with musl
-crates/velc-resolver/src/query.rs:ask:unsafe-fn:f0c9857f83	1d90c975f5	D	boundary: C caller	network		high	reading	hands on the contract of the C entry; the lengths are proven
-crates/velc-resolver/src/query.rs:ask:unsafe-block:5e537f468c	1d90c975f5	D	boundary: C caller	network		high	reading	hands on the contract of the C entry; the lengths are proven
-crates/velc-resolver/src/query.rs:ask:unsafe-block:ffe76803ae	1d90c975f5	D	boundary: C caller	network		high	reading	hands on the contract of the C entry; the lengths are proven
-crates/velc-resolver/src/query.rs:ask:unsafe-block:2b303503c6	1d90c975f5	D	boundary: C caller	network		high	reading	hands on the contract of the C entry; the lengths are proven
-crates/velc-resolver/src/query.rs:ask:unsafe-block:228d0c03c2	1d90c975f5	D	boundary: C caller	network		high	reading	hands on the contract of the C entry; the lengths are proven
 crates/velc-resolver/src/query.rs:query:unsafe-fn:53207a4317	11e1787622	D	boundary: C caller	network		high	reading	hands on the contract of the C entry; the lengths are proven
 crates/velc-resolver/src/query.rs:query:unsafe-block:50c850dde2	11e1787622	D	boundary: C caller	network		high	reading	hands on the contract of the C entry; the lengths are proven
 crates/velc-resolver/src/query.rs:query:unsafe-block:8595462712	11e1787622	D	boundary: C caller	network		high	reading	hands on the contract of the C entry; the lengths are proven
@@ -1124,8 +1111,6 @@ crates/velc-resolver/src/query.rs:query_domain:unsafe-fn:27d62991f1	581419699e	D
 crates/velc-resolver/src/query.rs:query_domain:unsafe-block:2cddc3d430	581419699e	D	boundary: C caller	network		high	reading	hands on the contract of the C entry; the lengths are proven
 crates/velc-resolver/src/query.rs:query_domain:unsafe-block:8595462712	581419699e	D	boundary: C caller	network		high	reading	hands on the contract of the C entry; the lengths are proven
 crates/velc-resolver/src/query.rs:__res_send:unsafe-block:2594927362	e7e1bd7ab0	D	boundary: C caller	network		high	reading	hands on the contract of the C entry; the lengths are proven
-crates/velc-resolver/src/query.rs:res_query:unsafe-block:fbae364e54	f80e078309	D	boundary: C caller	network		high	reading	hands on the contract of the C entry; the lengths are proven
-crates/velc-resolver/src/query.rs:res_querydomain:unsafe-block:026aad5879	11bbcb9ec7	D	boundary: C caller	network		high	reading	hands on the contract of the C entry; the lengths are proven
 crates/velc-resolver/src/transport.rs:guarded:external-body:38720c09d2	38720c09d2	B	verus: a contract of the called velc code states it	network		high	reading	calls `run` once with its own arguments between the push and the pop of the cancellation cleanup; Verus cannot see through the closure
 crates/velc-resolver/src/transport.rs:receive_all:no-decreases:9e5c8719f8	9e5c8719f8	C2	boundary: clock and servers	network		high	reading	ends by the clock or when no datagram is left
 crates/velc-resolver/src/transport.rs:run:no-decreases:75b407c32e	75b407c32e	C2	boundary: clock and servers	network		high	reading	ends by the clock or when no datagram is left
@@ -1175,3 +1160,12 @@ crates/velc-wmem/src/standalone.rs:wmemcpy:unsafe-block:80ac354fad	fac22ac665	D	
 crates/velc-wmem/src/standalone.rs:wmemmove:unsafe-block:bd3c89d9a9	a520986fda	D	boundary: C caller	C caller		high	reading	arrays of the C caller; the size in bytes and the positions are proven
 crates/velc-wmem/src/standalone.rs:wmemset:unsafe-block:1fd0fe2c4b	7b89e42761	D	boundary: C caller	C caller		high	reading	arrays of the C caller; the size in bytes and the positions are proven
 crates/velc-wmem/src/standalone.rs:wmemset:unsafe-block:8ad873b4e7	7b89e42761	D	boundary: C caller	C caller		high	reading	arrays of the C caller; the size in bytes and the positions are proven
+crates/velc-resolver/src/query.rs:send_from:unsafe-fn:59794f17a8	ba3965a49c	D	boundary: C caller	network		high	reading	the buffer of the C caller, of the size that the call says; the length of the copy is proven, and nothing is read back from a short one
+crates/velc-resolver/src/query.rs:send_from:unsafe-block:5d19ac2e16	ba3965a49c	D	boundary: C caller	network		high	reading	the buffer of the C caller, of the size that the call says; the length of the copy is proven, and nothing is read back from a short one
+crates/velc-resolver/src/query.rs:send_from:unsafe-block:5ee29fd9ac	ba3965a49c	D	boundary: C caller	network		high	reading	the buffer of the C caller, of the size that the call says; the length of the copy is proven, and nothing is read back from a short one
+crates/velc-resolver/src/query.rs:send_raw:unsafe-fn:b3743e99f5	5ad01523ea	D	boundary: C caller	network		high	reading	hands on the caller's contract
+crates/velc-resolver/src/query.rs:send_raw:unsafe-block:11db0c49b0	5ad01523ea	D	boundary: C caller	network		high	reading	hands on the caller's contract
+crates/velc-resolver/src/query.rs:ask:unsafe-fn:f0c9857f83	93d5cfb842	D	boundary: C caller	network		high	reading	hands on the caller's contract
+crates/velc-resolver/src/query.rs:ask:unsafe-block:5e537f468c	93d5cfb842	D	boundary: C caller	network		high	reading	hands on the caller's contract
+crates/velc-resolver/src/query.rs:res_query:unsafe-block:fbae364e54	5878ff808b	D	boundary: C caller	network		high	reading	hands on the caller's contract
+crates/velc-resolver/src/query.rs:res_querydomain:unsafe-block:026aad5879	11bbcb9ec7	D	boundary: C caller	network		high	reading	hands on the caller's contract

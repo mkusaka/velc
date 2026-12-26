@@ -120,7 +120,7 @@ network/res_msend.c:start_tcp	crates/velc-resolver/src/transport.rs:start_tcp	6	
 network/res_msend.c:step_mh	crates/velc-resolver/src/transport.rs:split	3	same	tests/aarch64/dns/answers.c tests/aarch64/gaps/resolver.c	
 network/res_msend.c:__res_msend_rc	crates/velc-resolver/src/transport.rs:run	64	same	tests/aarch64/dns/answers.c tests/aarch64/gaps/resolver.c	the C sends for all TCP queries before it reads for any, velc query by query; no result depends on it. The C reads behind conf->ns if all servers are IPv6 and the system has none, and divides by zero for attempts:0
 network/res_msend.c:__res_msend	crates/velc-resolver/src/transport.rs:exchange	1	same	tests/aarch64/dns/answers.c tests/aarch64/gaps/resolver.c	
-network/res_query.c:res_query	crates/velc-resolver/src/query.rs:res_query	6	same	tests/aarch64/gaps/resolver.c	
+network/res_query.c:res_query	crates/velc-resolver/src/query.rs:res_query	6	intended: with a buffer of less than 8 bytes musl looks at bytes 3, 6 and 7 behind it, so its result depends on foreign memory. velc decides from the answer that came: the result that musl has if the rest of that answer lies behind the buffer	tests/aarch64/gaps/resolver.c tests/aarch64/dns/answers.c	
 network/res_querydomain.c:res_querydomain	crates/velc-resolver/src/query.rs:res_querydomain	1	same	tests/aarch64/gaps/resolver.c	
 network/res_send.c:__res_send	crates/velc-resolver/src/query.rs:__res_send	5	same	tests/aarch64/dns/answers.c tests/aarch64/gaps/resolver.c	
 network/res_state.c:__res_state	crates/velc-netdb/src/res_state.rs:__res_state	0	same	tests/res-state/fixture.c	

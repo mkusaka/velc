@@ -60,7 +60,7 @@ units = {
                  "zeros loopback mapped scope_of common_bits source_for order some_family map lookup look_up"),
         "conf": ("option_digit scope_digit space seek token is_at Lines::open Lines::byte Lines::next Lines::skip_line "
                  "scope_number literal link_local option keyword configure load"),
-        "query": ("classify count_down after_name Answers::new Answers::next send send_from send_raw ask join query "
+        "query": ("classify count_down after_name Answers::new Answers::next send reply send_from send_raw ask join query "
                   "query_domain"),
         "hostent": "put hex reverse_query same_bytes reverse_hosts reverse reverse_name",
         "caller": "Room::new Room::set Room::copy put Text::new Text::peek Text::skip at at_mut"}),
@@ -355,9 +355,9 @@ trust = {
     ("regex", "chars"): {"string", "class_of"},  # the subject of the C caller, and wctype
     ("resolver", "name"): {"characters", "expand"},  # calls of C: mbstowcs, and dn_expand of the net unit
     # Other calls of C: inet_aton, inet_pton and if_nametoindex; res_mkquery and the
-    # slot of h_errno; and three bytes that res_query reads back from the C caller.
+    # slot of h_errno.
     ("resolver", "conf"): {"ipv4", "ipv6", "interface"},
-    ("resolver", "query"): {"set_h_errno", "make_from", "make", "received"},
+    ("resolver", "query"): {"set_h_errno", "make_from", "make"},
     ("resolver", "transport"): {"guarded"},  # run, between the push and the pop of the cancellation cleanup
     ("resolver", "kernel"): {"mask", "unmask", "last_error", "set_error", "now", "socket", "close", "set_option", "bind",
                              "connect", "send", "receive", "send_parts", "receive_parts", "wait", "source", "open", "read",

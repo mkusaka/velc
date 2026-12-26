@@ -781,6 +781,9 @@ ROWS = [
     ("resolver", "name.rs", "order", "while at > 0 &&", "while"),
     ("resolver", "name.rs", "map", "                kept += 1;\n", "                kept += 2;\n"),
     ("resolver", "query.rs", "send_from", "if n < room { n } else { room }", "n"),
+    # The header that was read back from the buffer of the caller, which may be shorter.
+    ("resolver", "query.rs", "send_from", "    // The buffer of the caller can be shorter than the header, so it is not read.\n    reply(&small, n as i32)",
+     "    reply(unsafe { caller::filled(answer, room) }, n as i32)"),
     ("resolver", "query.rs", "query_domain", "domain.len() > 253 - name.len()", "domain.len() > 254 - name.len()"),
     ("resolver", "hostent.rs", "reverse_query", "    out[at] = 0;\n", ""),
     ("resolver", "hostent.rs", "reverse_hosts", "to - from < 256 {", "to - from < 257 {"),
