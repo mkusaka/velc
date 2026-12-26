@@ -40,10 +40,13 @@ static mut NAMED: *const Map = null();
 
 unsafe extern "C" {
     fn getenv(name: *const c_char) -> *mut c_char;
+    // Its own memory, as in musl: a malloc of the program may call this unit.
+    #[link_name = "__velc_malloc"]
     fn malloc(n: usize) -> *mut c_void;
     fn __getauxval(kind: u64) -> u64;
     fn __mo_lookup(data: *const c_void, size: usize, key: *const c_char) -> *const c_char;
 }
+core::arch::global_asm!(".hidden __velc_malloc");
 
 static LOCK: Lock = Lock::new();
 /// Serialises changes of the global locale and of the list of maps.

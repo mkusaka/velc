@@ -59,7 +59,10 @@ const _: () = assert!(
 
 unsafe extern "C" {
     static __velc_handled_signals: AtomicU64;
+    // Its own memory, as in musl: a malloc of the program may call this unit.
+    #[link_name = "__velc_malloc"]
     fn malloc(n: usize) -> *mut c_void;
+    #[link_name = "__velc_free"]
     fn free(p: *mut c_void);
     fn __execvpe(p: *const c_char, argv: Strings, env: Strings) -> i32;
     fn __errno_location() -> *mut i32;
@@ -74,6 +77,7 @@ unsafe extern "C" {
         child: *mut i32,
     ) -> isize;
 }
+core::arch::global_asm!(".hidden __velc_malloc, __velc_free");
 const RESETIDS: i32 = 1;
 const SETPGROUP: i32 = 2;
 const SETSIGDEF: i32 = 4;

@@ -63,7 +63,10 @@ pub struct Timespec {
 
 unsafe extern "C" {
     static __velc_interrupts: AtomicU32;
+    // Its own memory, as in musl: a malloc of the program may call this unit.
+    #[link_name = "__velc_malloc"]
     fn malloc(n: usize) -> *mut c_void;
+    #[link_name = "__velc_free"]
     fn free(p: *mut c_void);
     fn clock_gettime(id: i32, time: *mut Timespec) -> i32;
     fn getauxval(kind: usize) -> usize;
@@ -79,6 +82,7 @@ unsafe extern "C" {
         arg: *mut c_void,
     ) -> i32;
 }
+core::arch::global_asm!(".hidden __velc_malloc, __velc_free");
 core::arch::global_asm!(".hidden __velc_aio_close, __velc_interrupts");
 
 const READ: i32 = 0;

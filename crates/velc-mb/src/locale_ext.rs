@@ -71,9 +71,13 @@ fn selection(next: Option<*mut Locale>) -> *mut Locale {
     }
 }
 unsafe extern "C" {
+    // Its own memory, as in musl: a malloc of the program may call this unit.
+    #[link_name = "__velc_malloc"]
     fn malloc(n: usize) -> *mut c_void;
+    #[link_name = "__velc_free"]
     fn free(p: *mut c_void);
 }
+core::arch::global_asm!(".hidden __velc_malloc, __velc_free");
 fn global() -> *mut Locale {
     core::ptr::without_provenance_mut(usize::MAX)
 }
