@@ -2,7 +2,6 @@
 #[cfg(verus_keep_ghost)]
 use crate::block::{place, width};
 use crate::{block::at, bounds::take_result_len};
-use core::ptr;
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::{MemContents, PointsTo};
 use vstd::{prelude::*, raw_ptr::ptr_mut_write};
@@ -121,8 +120,7 @@ pub unsafe fn cut(text: &[u8], data: *mut u8, n: usize) -> (r: Option<Room<u8>>)
     if n == 0 { return None; }
     let len = take_result_len(text.len(), n);
     let Tracked(mut cells) = unsafe { lend(data, n) };
-    // SAFETY: `len` is below both sizes.
-    unsafe { copy(text, data, len, Ghost(n as int), Tracked(&mut cells)) };
+    copy(text, data, len, Ghost(n as int), Tracked(&mut cells));
     put(data, len, 0, Ghost(n as int), Tracked(&mut cells));
     Some(Room { data, n, cells: Tracked(cells) })
 }
@@ -141,21 +139,27 @@ unsafe fn lend<T>(data: *mut T, n: usize) -> (r: Tracked<Cells<T>>)
     Tracked::assume_new()
 }
 
-/// `memcpy`. A text that may only be read and an array that this call may write
-/// do not overlap.
-#[verifier::external_body]
+/// Stores the first `len` bytes of a text at the start of an array.
 #[inline(always)]
-unsafe fn copy(from: &[u8], to: *mut u8, len: usize, Ghost(n): Ghost<int>, Tracked(cells): Tracked<&mut Cells<u8>>)
+fn copy(from: &[u8], to: *mut u8, len: usize, Ghost(n): Ghost<int>, Tracked(cells): Tracked<&mut Cells<u8>>)
     requires len <= from@.len(), len <= n, old(cells).holds(to, n),
     ensures
         final(cells).holds(to, n),
         forall|i: int| 0 <= i < len ==> (#[trigger] final(cells).map[i]).opt_value() == MemContents::Init(from@[i]),
         forall|i: int| len <= i < n ==> #[trigger] final(cells).map[i] == old(cells).map[i],
-    opens_invariants none
-    no_unwind
 {
-    // SAFETY: the precondition.
-    unsafe { ptr::copy_nonoverlapping(from.as_ptr(), to, len) }
+    let text = match from.get(..len) { Some(s) => s, None => &[] };
+    let mut i = 0;
+    while i < text.len()
+        invariant
+            i <= len <= n, text@ == from@.take(len as int), len <= from@.len(), cells.holds(to, n),
+            forall|j: int| 0 <= j < i ==> (#[trigger] cells.map[j]).opt_value() == MemContents::Init(from@[j]),
+            forall|j: int| i <= j < n ==> #[trigger] cells.map[j] == old(cells).map[j],
+        decreases len - i,
+    {
+        put(to, i, text[i], Ghost(n), Tracked(cells));
+        i += 1;
+    }
 }
 
 }

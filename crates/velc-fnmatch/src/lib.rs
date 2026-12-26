@@ -32,12 +32,11 @@ fn leading_ok(period:bool,text_dot:bool,pattern_dot:bool)->(r:bool)
 {!period || !text_dot || pattern_dot}
 // Model only the bytes after the opening class marker; parser orchestration
 // supplies the verified search start and bounds.
-#[verifier::external_body]
 #[inline(always)]
 fn observed(p:&[u8],i:usize)->(r:u8)
     requires i<p@.len()
     ensures r==p@[i as int]
-{at(p,i)}
+{p[i]}
 #[inline(always)]
 fn find_closing(p:&[u8],start:usize,k:u8)->(r:usize)
     requires start<=p@.len()

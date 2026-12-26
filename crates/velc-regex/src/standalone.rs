@@ -18,6 +18,7 @@ mod buffer;
 mod capture;
 mod chars;
 mod expand;
+mod heap;
 mod matching;
 mod object;
 mod parallel;

@@ -18,7 +18,7 @@ TRUST = {
     "verified_scan": {"observe"},
     "verified_find": {"observe"},
     "sort": {"raw_search_compare", "raw_compare", "swap_word"},
-    "fnmatch": {"observed"},
+    "fnmatch": set(),
     "integer": {"copy_pair"},
     "path": {"literal"},
     "scans": {"model", "read", "fill_byte"},
