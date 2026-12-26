@@ -200,6 +200,17 @@ pub fn timeval_pair(t:&[Timeval;2])->(r:Option<[Timespec;2]>)
     Some([Timespec{sec:t[0].sec,nsec:a}, Timespec{sec:t[1].sec,nsec:m}])
 }
 
+/// `futimes` and `lutimes` leave the range to the kernel, which looks at the
+/// descriptor or the path first.
+#[inline(always)]
+pub fn timeval_unchecked(t:&[Timeval;2])->(r:[Timespec;2])
+    ensures r@[0].sec==t@[0].sec && r@[1].sec==t@[1].sec,
+        r@[0].nsec==t@[0].usec.wrapping_mul(1000) && r@[1].nsec==t@[1].usec.wrapping_mul(1000),
+{
+    [Timespec{sec:t[0].sec,nsec:t[0].usec.wrapping_mul(1000)},
+     Timespec{sec:t[1].sec,nsec:t[1].usec.wrapping_mul(1000)}]
+}
+
 #[inline(always)]
 pub fn utime_pair(t:&Utimbuf)->(r:[Timespec;2])
     ensures r@[0].sec==t.atime && r@[1].sec==t.mtime && r@[0].nsec==0 && r@[1].nsec==0,

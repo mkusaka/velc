@@ -165,8 +165,13 @@ unsafe fn via_timeval(
     if tv.is_null() {
         return unsafe { stamp(route, fd, path, ptr::null()) };
     }
-    let Some(ts) = checks::timeval_pair(unsafe { &*tv }) else {
-        return errno(checks::EINVAL);
+    let tv = unsafe { &*tv };
+    let ts = match route {
+        TimeRoute::Link | TimeRoute::Fd => checks::timeval_unchecked(tv),
+        TimeRoute::At | TimeRoute::Path => match checks::timeval_pair(tv) {
+            Some(ts) => ts,
+            None => return errno(checks::EINVAL),
+        },
     };
     unsafe { stamp(route, fd, path, ts.as_ptr()) }
 }

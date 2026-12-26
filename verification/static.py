@@ -187,7 +187,7 @@ units = {
                         "two_digits in_tm_year normalized_secs write_year epoch_day month_of_ordinal "
                         "date_at decompose encode_fields fits_int32 legacy_year legacy_month")}),
     "fsmeta": (25, {"checks": ("raw_errno chown_number owner_arg needs_probe probe_success digit same_decimal "
-                               "proc_fd fd_exec_retry fd_exec_errno nano timeval_pair utime_pair time_plan flush_number")}),
+                               "proc_fd fd_exec_retry fd_exec_errno nano timeval_pair timeval_unchecked utime_pair time_plan flush_number")}),
     "vector": (26, {"checks": ("raw_errno i64_word count_word floor32 offset_words positional_write retry_old "
                                 "legacy_write_error dispatch2 normalize_select copy_timespec kernel_mask")}),
     "pie": (24, {"": ("Window::from Window::covers headers map_at image ordinary table destination shift apply_packed "
