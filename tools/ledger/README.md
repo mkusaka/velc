@@ -98,3 +98,7 @@ compares places, not only numbers:
 tools/ledger/ledger.py --json ROWS
 tools/ledger/crosscheck.py ROWS VERUS aarch64 FOUND
 ```
+
+The results for commit `17ea3fc` had no difference, for unsafe blocks,
+functions, implementations, extern blocks and `global_asm!`: 125 compilations of
+122 units for aarch64, and 141 of 138 units for x86-64 (rustc under Rosetta).
