@@ -270,23 +270,28 @@ unsafe fn by_address(address: *const u8, len: u32, family: i32, head: &mut Room<
 }
 
 /// Look up with an allocation kept in `slot`, which doubles until the result fits.
-/// That this ends is not claimed: the sources may answer anything each time.
+/// The size grows each time, so this ends whatever the sources answer.
 ///
 /// # Safety
 /// `slot` is null or an earlier allocation of this function, and `what` is as
 /// `by_name` or `by_address` say.
-#[verifier::exec_allows_no_decreases_clause]
 unsafe fn growing(slot: &mut *mut u8, what: Lookup) -> *mut Hostent {
     broadcast use {vstd::layout::layout_of_primitives, vstd::raw_ptr::group_raw_ptr_axioms};
     heap::byte();
     let mut size = 63usize;
     loop
         invariant 63 <= size <= isize::MAX, heap::width::<u8>() == 1, heap::grain::<u8>() == 1,
+        decreases isize::MAX - size,
     {
-        // No allocation succeeds long before the size stops to grow.
-        if size < isize::MAX as usize / 2 { size = 2 * size + 1; }
         discard(*slot);
-        let Some((block, memory)) = heap::array::<u8>(size) else {
+        // No object is larger than the greatest size.
+        let memory = if size < isize::MAX as usize / 2 {
+            size = 2 * size + 1;
+            heap::array::<u8>(size)
+        } else {
+            None
+        };
+        let Some((block, memory)) = memory else {
             *slot = ptr::null_mut();
             set_h_errno(3);
             return ptr::null_mut();
