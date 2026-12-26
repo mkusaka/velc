@@ -328,6 +328,40 @@ static void users(void)
 	R("no such", setgid(-1));
 }
 
+/* Whoever returns from a shared barrier may unmap it. */
+static pthread_barrier_t start, stop, *common;
+static int unmapped;
+enum { ROUNDS = 4000 };
+static void *meets(void *unused)
+{
+	for (int i = 0; i < ROUNDS; i++) {
+		pthread_barrier_wait(&start);
+		pthread_barrier_wait(common);
+		if (!__sync_lock_test_and_set(&unmapped, 1)) munmap(common, 4096);
+		pthread_barrier_wait(&stop);
+	}
+	return 0;
+}
+static void unmapping(void)
+{
+	pthread_barrierattr_t a;
+	pthread_t t[3];
+	pthread_barrierattr_init(&a);
+	pthread_barrierattr_setpshared(&a, PTHREAD_PROCESS_SHARED);
+	pthread_barrier_init(&start, 0, 4);
+	pthread_barrier_init(&stop, 0, 4);
+	for (int i = 0; i < 3; i++) pthread_create(t + i, 0, meets, 0);
+	for (int i = 0; i < ROUNDS; i++) {
+		common = mmap(0, 4096, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+		pthread_barrier_init(common, &a, 3);
+		unmapped = 0;
+		pthread_barrier_wait(&start);
+		pthread_barrier_wait(&stop);
+	}
+	for (int i = 0; i < 3; i++) pthread_join(t[i], 0);
+	printf("rounds %d\n", ROUNDS);
+}
+
 int main(int argc, char **argv)
 {
 	apart("signals", signals_in_waits);
@@ -339,4 +373,5 @@ int main(int argc, char **argv)
 	apart("no list", no_list);
 	apart("reused", reused);
 	apart("users", users);
+	apart("unmapping", unmapping);
 }
