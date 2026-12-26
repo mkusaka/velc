@@ -80,6 +80,17 @@ substitute for current proofs.
   The model relies on readable C storage, live borrowed entries and the
   kernel/allocation boundary. Injected allocation failures and guard-adjacent
   entries are separate native tests. No concurrent mutation is supported.
+* The parsers of DNS messages (`wire_names` and `wire_records` in `net`, the
+  answers in `resolver`) are proved for every sequence of bytes and every
+  position: no access outside the message, writes to a name only below the
+  smaller of the caller's space and 254 bytes, and an end of every loop. The
+  steps through references are counted as in musl. Positions, lengths and the
+  accepted messages equal a model of musl's source, which was written by hand
+  and is compared with musl by `tests/aarch64/dns`; the text of a name is not
+  part of the model. Trusted are the C caller's pointers, as each function
+  states, the plain Rust that copies results into C structures, and in the
+  resolver the calls of `mbstowcs` and `dn_expand`. The exchange with a server
+  is not proved; its end depends on the clock.
 * Path leaf checks cover basename/dirname scans and bounded duplication
   decisions, subject to the C storage and allocation contracts. A guard-page
   test separately checks bounded strndup on input without a terminator.

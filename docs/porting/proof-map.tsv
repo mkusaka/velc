@@ -645,7 +645,7 @@ net	bind	checked
 net	connect	checked		
 net	dn_comp	partial	append_hint ascii_label extent label_equal matching pointer text_marks wire_image wire_marks wire_ref	write
 net	dn_expand	partial	expand label target	write
-net	dn_skipname	partial	advance decode16 header_len next_record octets record_start skip	observe_length observe_name
+net	dn_skipname	partial	advance decode16 get16 header_len next_record octets record_start skip	
 net	ether_aton	partial	end_ok octet valid_delim	write
 net	ether_aton_r	partial	end_ok octet valid_delim	write
 net	ether_hostton	unproven		
@@ -670,12 +670,12 @@ net	inet_pton	partial	decimal digit10 digit16 expand_groups expand_plan expand_s
 net	listen	checked	raw_errno	write
 net	ns_get16	partial	decode16	
 net	ns_get32	partial	decode32	
-net	ns_initparse	partial	advance decode16 header_len next_record octets record_start skip	observe_length observe_name write
+net	ns_initparse	partial	advance decode16 get16 header header_len layout next_record octets record_start skip	write
 net	ns_name_uncompress	partial	expand label target	write
-net	ns_parserr	partial	advance choose_index decode16 decode32 expand flags following_index header_len label next_record octets record_start skip target	observe_length observe_name write
+net	ns_parserr	partial	advance choose_index decode16 decode32 expand flags following_index get16 get32 header_len kind label next_record octets record_start skip tail target	write
 net	ns_put16	partial	encode16	write
 net	ns_put32	partial	encode32	write
-net	ns_skiprr	partial	advance decode16 header_len next_record octets record_start skip	observe_length observe_name write
+net	ns_skiprr	partial	advance decode16 get16 header_len next_record octets record_start skip	write
 net	ntohl	partial	swap32	
 net	ntohs	partial	swap16	
 net	recv	checked		
@@ -1515,10 +1515,10 @@ ifaddr	if_nametoindex	partial	aligned error extent mask_byte
 resolver	gethostbyaddr	unproven		
 resolver	gethostbyname	unproven		
 resolver	gethostbyname2	unproven		
-resolver	res_query	partial	classify error interval option_digit scope_digit tcp_complete verdict	
-resolver	res_querydomain	partial	classify error interval option_digit scope_digit tcp_complete verdict	
-resolver	res_search	partial	classify error interval option_digit scope_digit tcp_complete verdict	
-resolver	res_send	partial	error interval option_digit scope_digit tcp_complete verdict	
+resolver	res_query	partial	after_name asks classify count_down error interval new option_digit reply_head scope_digit split tcp_complete tcp_step verdict	
+resolver	res_querydomain	partial	after_name asks classify count_down error interval new option_digit reply_head scope_digit split tcp_complete tcp_step verdict	
+resolver	res_search	partial	after_name asks classify count_down error interval new option_digit reply_head scope_digit split tcp_complete tcp_step verdict	
+resolver	res_send	partial	after_name asks count_down error interval new option_digit reply_head scope_digit split tcp_complete tcp_step verdict	
 aio	aio_cancel	partial	clamped deadline error	
 aio	aio_error	checked		
 aio	aio_fsync	partial	error	
