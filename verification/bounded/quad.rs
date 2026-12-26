@@ -1,8 +1,8 @@
 //! The software binary128 of `long double` on AArch64 against the IEEE 754
 //! arithmetic of CBMC, rounding to nearest, for all operands if a harness says
 //! nothing else. Exception flags and the payload of a NaN are not compared.
-use super::{abi, basic};
 use super::soft::{self, Q};
+use super::{abi, basic};
 
 #[allow(dead_code)]
 #[path = "../../crates/velc-quad/src/exact.rs"]
@@ -148,7 +148,13 @@ fn integer(x: Q, to: To) -> (u128, bool) {
         let ulp = 1u128 << (0x3fff + 112 - (a >> 112));
         // The unit bit of 1.f is the implicit one.
         let odd = a >> 112 == 0x3fff || a & ulp != 0;
-        (a & !(ulp - 1), a & (ulp - 1), ulp >> 1, odd, (a & !(ulp - 1)) + ulp)
+        (
+            a & !(ulp - 1),
+            a & (ulp - 1),
+            ulp >> 1,
+            odd,
+            (a & !(ulp - 1)) + ulp,
+        )
     };
     let up = rest != 0
         && match to {

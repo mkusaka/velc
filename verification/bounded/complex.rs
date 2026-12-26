@@ -12,7 +12,11 @@ macro_rules! parts {
             assert!($real(z).to_bits() == x.to_bits() && $imag(z).to_bits() == y.to_bits());
             assert!(bits($conj(z)) == (x.to_bits(), (-y).to_bits()));
             let zero: $f = 0.0;
-            let want = if x.is_infinite() || y.is_infinite() { (<$f>::INFINITY, zero.copysign(y)) } else { (x, y) };
+            let want = if x.is_infinite() || y.is_infinite() {
+                (<$f>::INFINITY, zero.copysign(y))
+            } else {
+                (x, y)
+            };
             assert!(bits($proj(z)) == (want.0.to_bits(), want.1.to_bits()));
         }
     };

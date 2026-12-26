@@ -25,7 +25,8 @@ calls! { all, crate::arch::native_syscall, crate::__errno_location, crate::__vel
 #[kani::stub(crate::__errno_location, calls::errno)]
 fn advice() {
     use calls::Argument;
-    let (p, n, a, flags): (*mut c_void, usize, i32, u32) = (Argument::free(), kani::any(), kani::any(), kani::any());
+    let (p, n, a, flags): (*mut c_void, usize, i32, u32) =
+        (Argument::free(), kani::any(), kani::any(), kani::any());
     let before = kani::any();
     unsafe { calls::ERRNO = before };
     if kani::any() {
@@ -34,11 +35,29 @@ fn advice() {
         if a == 4 {
             assert!(r == 0 && unsafe { calls::COUNT == 0 && calls::ERRNO == before });
         } else {
-            assert!(r == calls::one_call("error", numbers::madvise, &[p.register(), n, a.register()], before) as i32);
+            assert!(
+                r == calls::one_call(
+                    "error",
+                    numbers::madvise,
+                    &[p.register(), n, a.register()],
+                    before
+                ) as i32
+            );
         }
     } else {
         let r = unsafe { mlock2(p, n, flags) };
-        let (number, words) = if flags == 0 { (numbers::mlock, 2) } else { (numbers::mlock2, 3) };
-        assert!(r == calls::one_call("status", number, &[p.register(), n, flags.register()][..words], before) as i32);
+        let (number, words) = if flags == 0 {
+            (numbers::mlock, 2)
+        } else {
+            (numbers::mlock2, 3)
+        };
+        assert!(
+            r == calls::one_call(
+                "status",
+                number,
+                &[p.register(), n, flags.register()][..words],
+                before
+            ) as i32
+        );
     }
 }

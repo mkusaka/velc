@@ -9,7 +9,11 @@ mod numbers;
 #[kani::proof]
 #[kani::stub(crate::__errno_location, calls::errno)]
 fn constants() {
-    let (p, out, n) = (core::ptr::without_provenance_mut(kani::any()), core::ptr::without_provenance_mut(kani::any()), kani::any());
+    let (p, out, n) = (
+        core::ptr::without_provenance_mut(kani::any()),
+        core::ptr::without_provenance_mut(kani::any()),
+        kani::any(),
+    );
     unsafe { calls::ERRNO = 0 };
     let refused = |r: i32| unsafe {
         assert!(r == -1 && calls::ERRNO == 38);
@@ -20,8 +24,20 @@ fn constants() {
     refused(unsafe { sched_setparam(n, p) });
     refused(unsafe { sched_setscheduler(n, kani::any(), p) });
     assert!(pthread_getconcurrency() == 0);
-    assert!(pthread_setconcurrency(n) == if n < 0 { 22 } else if n > 0 { 11 } else { 0 });
-    assert!(pthread_mutex_getprioceiling(p, out) == 22 && pthread_mutex_setprioceiling(p.cast(), n, out) == 22);
+    assert!(
+        pthread_setconcurrency(n)
+            == if n < 0 {
+                22
+            } else if n > 0 {
+                11
+            } else {
+                0
+            }
+    );
+    assert!(
+        pthread_mutex_getprioceiling(p, out) == 22
+            && pthread_mutex_setprioceiling(p.cast(), n, out) == 22
+    );
 }
 
 calls! { all, crate::arch::native_syscall, crate::__errno_location:

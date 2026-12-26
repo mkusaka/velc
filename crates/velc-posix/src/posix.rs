@@ -267,7 +267,8 @@ pub unsafe extern "C" fn utimensat(
         effective as usize,
         flags as usize,
     );
-    if checks::raw_errno(r) != checks::ENOSYS || flags != 0 {
+    // AArch64 has no older call.
+    if !cfg!(target_arch = "x86_64") || checks::raw_errno(r) != checks::ENOSYS || flags != 0 {
         return ret(r) as c_int;
     }
     let mut tv = [Timeval { sec: 0, usec: 0 }, Timeval { sec: 0, usec: 0 }];

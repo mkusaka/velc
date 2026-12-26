@@ -37,7 +37,11 @@ calls! { all, crate::gate::arch::native_syscall, crate::gate::__errno_location:
 
 static mut VECTOR: [usize; 5] = [0; 5];
 unsafe extern "C" fn vector(kind: usize) -> usize {
-    let at = match kind { 23 => 0, 11..=14 => kind - 10, _ => panic!() };
+    let at = match kind {
+        23 => 0,
+        11..=14 => kind - 10,
+        _ => panic!(),
+    };
     unsafe { VECTOR[at] }
 }
 /// The answer to `issetugid` is `libc.secure`, for every auxiliary vector.
@@ -50,6 +54,13 @@ fn secure() {
         VECTOR = [safe, uid, euid, gid, egid];
         calls::ERRNO = before;
     }
-    assert!(issetugid() == if uid == euid && gid == egid && safe == 0 { 0 } else { 1 });
+    assert!(
+        issetugid()
+            == if uid == euid && gid == egid && safe == 0 {
+                0
+            } else {
+                1
+            }
+    );
     assert!(unsafe { calls::ERRNO } == before);
 }

@@ -98,7 +98,8 @@ pub extern "C" fn __dup3(old: c_int, new: c_int, flags: c_int) -> c_int {
         DupRoute::Reject => return errno(checks::EINVAL) as c_int,
         DupRoute::New => {
             let r = duplicate(292, old, new, flags);
-            if checks::raw_errno(r) != checks::ENOSYS {
+            // AArch64 has no older call.
+            if !cfg!(target_arch = "x86_64") || checks::raw_errno(r) != checks::ENOSYS {
                 return ret(r) as c_int;
             }
             if !checks::dup_legacy_flags(flags) {

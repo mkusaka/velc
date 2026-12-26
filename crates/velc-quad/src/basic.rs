@@ -5,7 +5,8 @@
 //! nexttowardf, hypotl and ilogbl.
 //! Copyright (c) 2005-2020 Rich Felker, et al. MIT license; see LICENSE-MUSL.
 use super::soft::{
-    DIVBYZERO, DOWN, INEXACT, INVALID, NEAREST, OVERFLOW, Q, UNDERFLOW, UP, clear_except, raise, rounding, test_except,
+    DIVBYZERO, DOWN, INEXACT, INVALID, NEAREST, OVERFLOW, Q, UNDERFLOW, UP, clear_except, raise,
+    rounding, test_except,
 };
 use core::ffi::c_int;
 
@@ -34,14 +35,24 @@ fn integral(x: Q, inexact: u32, away: impl FnOnce(u128, u128, bool) -> bool) -> 
         let unit = 1u128 << ((112 - e) as u32 & 127);
         let rest = x.0 & (unit - 1);
         // The unit of 1.f is the bit that is not stored.
-        (x.0 & !(unit - 1), unit, rest, unit >> 1, e == 0 || x.0 & unit != 0)
+        (
+            x.0 & !(unit - 1),
+            unit,
+            rest,
+            unit >> 1,
+            e == 0 || x.0 & unit != 0,
+        )
     };
     if rest == 0 {
         return x;
     }
     raise(inexact);
     // A carry goes into the exponent.
-    Q(if away(rest, half, odd) { whole.wrapping_add(unit) } else { whole })
+    Q(if away(rest, half, odd) {
+        whole.wrapping_add(unit)
+    } else {
+        whole
+    })
 }
 #[inline(always)]
 fn current(x: Q, inexact: u32) -> Q {

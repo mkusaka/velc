@@ -26,8 +26,14 @@ calls! { all, crate::arch::native_syscall, crate::linux::__errno_location, crate
 #[kani::stub(crate::linux::__errno_location, calls::errno)]
 fn mappings() {
     use calls::Argument;
-    let (p, n, m, prot, flags, fd): (*mut core::ffi::c_void, usize, usize, i32, i32, i32) =
-        (Argument::free(), kani::any(), kani::any(), kani::any(), kani::any(), kani::any());
+    let (p, n, m, prot, flags, fd): (*mut core::ffi::c_void, usize, usize, i32, i32, i32) = (
+        Argument::free(),
+        kani::any(),
+        kani::any(),
+        kani::any(),
+        kani::any(),
+        kani::any(),
+    );
     let (fifth, off, before): (usize, i64, i32) = (kani::any(), kani::any(), kani::any());
     unsafe { calls::ERRNO = before };
     let refused = |r: *mut core::ffi::c_void, e: i32| unsafe {
@@ -39,7 +45,12 @@ fn mappings() {
             return refused(r, 12);
         }
         let new = if flags & 2 != 0 { fifth } else { 0 };
-        let want = calls::one_call("call", numbers::mremap, &[p.addr(), n, m, flags.register(), new], before);
+        let want = calls::one_call(
+            "call",
+            numbers::mremap,
+            &[p.addr(), n, m, flags.register(), new],
+            before,
+        );
         assert!(r.addr() == want);
     } else {
         let r = unsafe { __mmap(p, n, prot, flags, fd, off) };
@@ -55,7 +66,14 @@ fn mappings() {
             assert!(r.addr() == usize::MAX && unsafe { calls::ERRNO } == 12);
             return;
         }
-        let words = [p.addr(), n, prot.register(), flags.register(), fd.register(), off as usize];
+        let words = [
+            p.addr(),
+            n,
+            prot.register(),
+            flags.register(),
+            fd.register(),
+            off as usize,
+        ];
         assert!(r.addr() == calls::one_call("call", numbers::mmap, &words, before));
     }
 }
@@ -68,7 +86,8 @@ fn mappings() {
 #[kani::stub(crate::linux::__velc_syscall_cp, point)]
 fn control() {
     use calls::Argument;
-    let (fd, command, arg, before): (i32, i32, usize, i32) = (kani::any(), kani::any(), kani::any(), kani::any());
+    let (fd, command, arg, before): (i32, i32, usize, i32) =
+        (kani::any(), kani::any(), kani::any(), kani::any());
     kani::assume(command != 9 && command != 1030);
     unsafe { calls::ERRNO = before };
     let r = __velc_fcntl(fd, command, arg);
@@ -84,7 +103,11 @@ static mut TIME: Option<(i64, i64)> = None;
 unsafe fn waits(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
     let time: *const (i64, i64) = core::ptr::with_exposed_provenance(c);
     unsafe {
-        TIME = if time.is_null() { None } else { Some(time.read()) };
+        TIME = if time.is_null() {
+            None
+        } else {
+            Some(time.read())
+        };
         calls::kernel(n, a, b, c, d, e, f)
     }
 }
@@ -103,5 +126,69 @@ fn polling() {
     let want = calls::one_call("point", numbers::ppoll, &[fds.addr(), n], before);
     assert!(r == want as i32 && unsafe { calls::CALLS[0][4] == 0 && calls::CALLS[0][5] == 8 });
     let long = i64::from(time);
-    assert!(unsafe { TIME } == if time < 0 { None } else { Some((long / 1000, long % 1000 * 1_000_000)) });
+    assert!(
+        unsafe { TIME }
+            == if time < 0 {
+                None
+            } else {
+                Some((long / 1000, long % 1000 * 1_000_000))
+            }
+    );
+}
+
+flows! { [crate::arch::native_syscall = calls::kernel, crate::linux::__errno_location = calls::errno]
+    duplicate_closed_on_exec {
+        let (fd, arg): (i32, usize) = (kani::any(), kani::any());
+        calls::same(__velc_fcntl(fd, 1030, arg) as isize, |m| {
+            let n = numbers::fcntl;
+            let r = m.call(n, &[fd.register(), 1030, arg]);
+            if r != -22 {
+                if r >= 0 {
+                    m.call(n, &[r as usize, 2, 1]);
+                }
+                return m.ret(r);
+            }
+            let r = m.call(n, &[fd.register(), 1030, 0]);
+            if r != -22 {
+                if r >= 0 {
+                    m.call(numbers::close, &[r as usize]);
+                }
+                return m.ret(-22);
+            }
+            let r = m.call(n, &[fd.register(), 0, arg]);
+            if r >= 0 {
+                m.call(n, &[r as usize, 2, 1]);
+            }
+            m.ret(r)
+        });
+    }
+}
+
+/// The kind and the number that `F_GETOWN_EX` gives.
+static mut OWNER: [i32; 2] = [0; 2];
+unsafe fn owners(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
+    unsafe {
+        let answer = calls::kernel(n, a, b, c, d, e, f);
+        if b == 16 && answer == 0 {
+            OWNER = kani::any();
+            core::ptr::with_exposed_provenance_mut::<[i32; 2]>(c).write(OWNER);
+        }
+        answer
+    }
+}
+flows! { [crate::arch::native_syscall = owners, crate::linux::__errno_location = calls::errno]
+    owner {
+        let (fd, arg): (i32, usize) = (kani::any(), kani::any());
+        calls::same(__velc_fcntl(fd, 9, arg) as isize, |m| {
+            let r = m.call(numbers::fcntl, &[fd.register(), 16]);
+            if r == -22 {
+                return m.call(numbers::fcntl, &[fd.register(), 9, arg]);
+            }
+            if r != 0 {
+                return m.ret(r);
+            }
+            let [kind, id] = OWNER;
+            (if kind == 2 { id.wrapping_neg() } else { id }) as isize
+        });
+    }
 }

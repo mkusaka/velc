@@ -123,3 +123,7 @@ pub unsafe extern "C" fn memfd_create(name: *const c_char, flags: u32) -> i32 {
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]
 mod arch;
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/tmpfile.rs"]
+mod bounded;

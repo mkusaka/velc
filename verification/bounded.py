@@ -26,8 +26,8 @@ HARNESSES = {
     "alloc": "pool::keeps_blocks_apart pool::trims_only_an_idle_slab",
     "avl": "repair_any_node insert_into_any_tree delete_from_any_tree",
     "complex": "float_parts double_parts",
-    "dirfd": "io::all",
-    "ipc": "all",
+    "dirfd": "io::all io::third_descriptor",
+    "ipc": "all semaphores",
     "event": "all size",
     "execpath": "all",
     "filexfer": "all",
@@ -35,28 +35,30 @@ HARNESSES = {
     "fsstat": "native",
     "identity": "all",
     "inotify": "all",
-    "linux": "linux::all linux::mappings linux::control linux::polling",
+    "linux": "linux::all linux::mappings linux::control linux::polling linux::duplicate_closed_on_exec linux::owner",
     "mb": "multibyte::read_character multibyte::write_character multibyte::read_utf16 multibyte::write_utf16",
     "memadvice": "all advice",
-    "net": "all",
+    "net": "all new_socket accept_with_flags",
     "pattr": "thread_setters thread_getters word_attributes word_getters",
-    "posix": "all rename_with_flags adjusted_clock",
+    "posix": "all rename_with_flags adjusted_clock waiting file_times",
     "posixmq": "all",
     "postimer": "all",
     "process": "all",
+    "procfd": "all priority_from_kernel",
     "quad": "compare negate from_double from_float to_double to_float from_integer to_integer add_special "
             "floor ceil trunc round modf rint nearbyint frexp to_long round_to_long next next_double next_float exponent "
             "exponent_as_number parts kind_and_sign largest_and_smallest",
     "regex": "buffer::grow_from_nothing buffer::grow_a_block buffer::shrink buffer::filled",
-    "rt": "all",
+    "rt": "all closing second_descriptor write_at",
     "search": "queue_links linear_search table_of_any_keys table_grows",
     "sigmask": "all",
     "spawn": "attributes",
     "sysadmin": "all secure",
+    "tmpfile": "file_or_directory",
     "termios": "all attributes speeds",
     "thread_meta": "all constants",
     "thread_sync_extra": "spin",
-    "vector": "all",
+    "vector": "all write_at with_flags",
     "wait": "queue_keeps_the_order",
     "wctype": "locales",
     "xattr": "all",
@@ -70,7 +72,7 @@ WHOLE = {
     "complex": "crealf cimagf conjf cprojf creal cimag conj cproj",
     "event": "epoll_create",
     "fsstat": "statfs fstatfs",
-    "linux": "__mmap __velc_mremap poll",
+    "linux": "__mmap __velc_mremap __velc_fcntl poll",
     "mb": "mbrtowc wcrtomb mbrtoc16 c16rtomb",
     "memadvice": "posix_madvise mlock2",
     "pattr": "pthread_attr_setdetachstate pthread_attr_setinheritsched pthread_attr_setschedpolicy "
@@ -83,7 +85,7 @@ WHOLE = {
              "pthread_condattr_setpshared pthread_condattr_setclock pthread_condattr_init pthread_condattr_getclock "
              "pthread_condattr_getpshared pthread_barrierattr_setpshared pthread_barrierattr_init "
              "pthread_barrierattr_getpshared",
-    "posix": "renameat2 clock_adjtime",
+    "posix": "__clock_nanosleep nanosleep utimensat renameat2 clock_adjtime",
     "quad": "floorl ceill truncl modfl roundl rintl nearbyintl lrintl llrintl frexpl ilogbl scalbnl ldexpl nextafterl "
             "nexttowardl lroundl llroundl logbl creall cimagl conjl cprojl nanl "
             "nexttoward nexttowardf fmaxl fminl copysignl fabsl __fpclassifyl __signbitl",
@@ -100,6 +102,13 @@ WHOLE = {
     "thread_sync_extra": "pthread_spin_init pthread_spin_destroy",
     "wctype": "__iswalnum_l __iswalpha_l __iswblank_l __iswcntrl_l __iswdigit_l __iswgraph_l __iswlower_l "
               "__iswprint_l __iswpunct_l __iswspace_l __iswupper_l __iswxdigit_l",
+    "rt": "close dup2 pwrite",
+    "tmpfile": "remove",
+    "procfd": "getpriority",
+    "ipc": "semget",
+    "net": "socket accept4",
+    "vector": "pwritev preadv2 pwritev2",
+    "dirfd": "__dup3",
 }
 # Unit, file, right, wrong, harness that must fail.
 ROWS = [
@@ -121,7 +130,7 @@ ROWS = [
     ("linux", "linux.rs", "let check = checks::mmap_validate(n, off);", "let check = checks::mmap_validate(n, 0);", "linux::mappings"),
     ("linux", "checks.rs", "let last = addr.wrapping_add(n).wrapping_add(PAGE - 1);", "let last = addr.wrapping_add(n).wrapping_add(PAGE);",
      "linux::all"),
-    ("linux", "linux.rs", "ret(point(7, fds as usize, n, timeout as usize", "ret(point(7, fds as usize, n, timeout as u32 as usize", "linux::polling"),
+    ("linux", "linux.rs", "ret(point(7, fds as usize, n, timeout as usize", "ret(point(7, fds as usize, n, timeout.max(0) as usize", "linux::polling"),
     ("linux", "linux.rs", "if cmd == F_SETLKW {", "if cmd == F_SETLKW - 1 {", "linux::control"),
     ("mb", "lib.rs", "*word = pack(p);", "*word = pack(Pending { class: 0, ..p });", "multibyte::read_character"),
     ("mb", "lib.rs", "*word = 0;\n    if !dst", "if !dst", "multibyte::read_character"),
@@ -169,6 +178,14 @@ ROWS = [
     ("wait", "queue.rs", "Links { prev: last, next", "Links { prev: core::ptr::null_mut(), next", "queue_keeps_the_order"),
     ("wait", "queue.rs", "set_prev(next, prev,", "set_prev(next, node,", "queue_keeps_the_order"),
     ("xattr", "standalone.rs", "Address::NoFollow=>1,", "Address::NoFollow=>2,", "all"),
+    ("rt", "lib.rs", "if failed(flags) || flags & 0x400 != 0", "if failed(flags)", "write_at"),
+    ("rt", "lib.rs", "if offset == -1 { -2 } else { offset }", "offset", "write_at"),
+    ("rt", "lib.rs", "while r == 0usize.wrapping_sub(EBUSY)", "while r == 0usize.wrapping_sub(EINVAL)", "second_descriptor"),
+    ("net", "sockets.rs", "if !checks::only_flags(flags) {\n        return errno(checks::EINVAL) as c_int;\n    }", "", "accept_with_flags"),
+    ("tmpfile", "standalone.rs", "raw(84, p as usize, 0, 0)", "raw(87, p as usize, 0, 0)", "file_or_directory"),
+    ("procfd", "standalone.rs", "if r < 0 { r } else { priority(r) }", "priority(r)", "priority_from_kernel"),
+    ("vector", "vector.rs", "Dispatch::Position => ret(positional(296, fd, iov, count, offset, 0))",
+     "Dispatch::Position => unsafe { pwritev(fd, iov, count, offset) }", "with_flags"),
 ]
 
 

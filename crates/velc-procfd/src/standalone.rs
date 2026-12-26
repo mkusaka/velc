@@ -229,3 +229,7 @@ pub extern "C" fn __velc_vfork_error(r: usize) -> i32 {
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]
 mod arch;
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/procfd.rs"]
+mod bounded;

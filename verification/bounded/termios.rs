@@ -26,7 +26,12 @@ fn attributes() {
     unsafe { calls::ERRNO = before };
     if kani::any() {
         let r = unsafe { tcgetattr(d, p) };
-        let want = calls::one_call("call", numbers::ioctl, &[d.register(), 0x5401, p.register()], before);
+        let want = calls::one_call(
+            "call",
+            numbers::ioctl,
+            &[d.register(), 0x5401, p.register()],
+            before,
+        );
         // The kernel answers zero or an error; musl makes -1 of anything else.
         assert!(r == want as i32);
     } else {
@@ -36,7 +41,12 @@ fn attributes() {
             return;
         }
         let request = 0x5402 + action as usize;
-        let want = calls::one_call("call", numbers::ioctl, &[d.register(), request, p.register()], before);
+        let want = calls::one_call(
+            "call",
+            numbers::ioctl,
+            &[d.register(), request, p.register()],
+            before,
+        );
         assert!(r == want as i32);
     }
 }
@@ -56,7 +66,8 @@ fn speeds() {
         ispeed: s[0],
         ospeed: s[1],
     };
-    let (w, line, chars, s): ([u32; 4], u8, [u8; 32], [u32; 2]) = (kani::any(), kani::any(), kani::any(), kani::any());
+    let (w, line, chars, s): ([u32; 4], u8, [u8; 32], [u32; 2]) =
+        (kani::any(), kani::any(), kani::any(), kani::any());
     let (mut t, mut want) = (make(w, line, chars, s), make(w, line, chars, s));
     let (speed, before): (u32, i32) = (kani::any(), kani::any());
     unsafe { calls::ERRNO = before };
@@ -81,7 +92,17 @@ fn speeds() {
                 if bad { -1 } else { return }
             }
             _ => {
-                want = make([w[0] & !0o2753, w[1] & !1, w[2] & !0o460 | 0o60, w[3] & !0o100113], line, chars, s);
+                want = make(
+                    [
+                        w[0] & !0o2753,
+                        w[1] & !1,
+                        w[2] & !0o460 | 0o60,
+                        w[3] & !0o100113,
+                    ],
+                    line,
+                    chars,
+                    s,
+                );
                 want.chars[6] = 1;
                 want.chars[5] = 0;
                 cfmakeraw(&mut t);
@@ -101,6 +122,13 @@ fn speeds() {
 fn same(a: &Termios, b: &Termios) {
     let at: usize = kani::any();
     kani::assume(at < 32);
-    assert!(a.input == b.input && a.output == b.output && a.control == b.control && a.local == b.local);
-    assert!(a.line == b.line && a.chars[at] == b.chars[at] && a.ispeed == b.ispeed && a.ospeed == b.ospeed);
+    assert!(
+        a.input == b.input && a.output == b.output && a.control == b.control && a.local == b.local
+    );
+    assert!(
+        a.line == b.line
+            && a.chars[at] == b.chars[at]
+            && a.ispeed == b.ispeed
+            && a.ospeed == b.ospeed
+    );
 }

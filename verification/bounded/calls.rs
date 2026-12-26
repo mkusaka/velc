@@ -42,15 +42,31 @@ pub static mut CALLS: [[usize; 7]; MOST] = [[0; 7]; MOST];
 pub static mut ANSWERS: [usize; MOST] = [0; MOST];
 pub static mut COUNT: usize = 0;
 pub static mut POINTS: usize = 0;
+/// Whether each call was a cancellation point, and whether the next one is.
+pub static mut POINT: [bool; MOST] = [false; MOST];
+pub static mut NEXT: bool = false;
 pub static mut ERRNO: i32 = 0;
 
 /// In place of the `svc` instruction.
-pub unsafe fn kernel(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
+pub unsafe fn kernel(
+    n: usize,
+    a: usize,
+    b: usize,
+    c: usize,
+    d: usize,
+    e: usize,
+    f: usize,
+) -> usize {
     unsafe {
+        let answer: usize = kani::any();
+        if SHORT {
+            kani::assume(COUNT < MOST && (answer <= i32::MAX as usize || failed(answer)));
+        }
         assert!(COUNT < MOST);
-        let answer = kani::any();
         CALLS[COUNT] = [n, a, b, c, d, e, f];
         ANSWERS[COUNT] = answer;
+        POINT[COUNT] = NEXT;
+        NEXT = false;
         COUNT += 1;
         answer
     }
@@ -65,10 +81,17 @@ pub fn errno_pointer() -> *mut i32 {
 macro_rules! point {
     ($syscall:path) => {
         unsafe extern "C" fn point(
-            n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize,
+            n: usize,
+            a: usize,
+            b: usize,
+            c: usize,
+            d: usize,
+            e: usize,
+            f: usize,
         ) -> usize {
             unsafe {
                 calls::POINTS += 1;
+                calls::NEXT = true;
                 $syscall(n, a, b, c, d, e, f)
             }
         }
@@ -78,11 +101,76 @@ macro_rules! point {
 pub fn failed(answer: usize) -> bool {
     answer > usize::MAX - 4095
 }
+/// The statement of musl, which gets the answers that the function under test
+/// got, and has to make the same calls. It keeps its own `errno`.
+pub struct Musl {
+    at: usize,
+    errno: i32,
+}
+impl Musl {
+    fn step(&mut self, point: bool, number: usize, words: &[usize]) -> isize {
+        unsafe {
+            assert!(self.at < COUNT);
+            assert!(CALLS[self.at][0] == number && POINT[self.at] == point);
+            let mut i = 0;
+            while i < words.len() {
+                assert!(CALLS[self.at][i + 1] == words[i]);
+                i += 1;
+            }
+            self.at += 1;
+            ANSWERS[self.at - 1] as isize
+        }
+    }
+    /// `__syscall`
+    pub fn call(&mut self, number: usize, words: &[usize]) -> isize {
+        self.step(false, number, words)
+    }
+    /// `__syscall_cp`
+    pub fn point(&mut self, number: usize, words: &[usize]) -> isize {
+        self.step(true, number, words)
+    }
+    /// `__syscall_ret`
+    pub fn ret(&mut self, answer: isize) -> isize {
+        if failed(answer as usize) {
+            self.errno = -answer as i32;
+            return -1;
+        }
+        answer
+    }
+}
+/// For a `flows!` harness: the kernel answers an `int` or an error, and a loop
+/// that needs more than MOST calls is left out.
+pub static mut SHORT: bool = false;
+pub static mut BEFORE: i32 = 0;
+pub fn start() {
+    unsafe {
+        SHORT = true;
+        BEFORE = kani::any();
+        ERRNO = BEFORE;
+    }
+}
+pub fn same(result: isize, statement: impl FnOnce(&mut Musl) -> isize) {
+    let mut m = Musl {
+        at: 0,
+        errno: unsafe { BEFORE },
+    };
+    assert!(statement(&mut m) == result);
+    // No call is left, and `errno` is the same.
+    unsafe { assert!(m.at == COUNT && m.errno == ERRNO) };
+}
+
 /// Checks the call and gives the result that C has to see.
 pub fn one_call(kind: &str, number: usize, registers: &[usize], before: i32) -> usize {
     unsafe {
         assert!(COUNT == 1 && CALLS[0][0] == number);
-        assert!(POINTS == if kind.as_bytes()[1] == b'o' || kind.len() == 12 { 1 } else { 0 });
+        assert!(
+            POINTS
+                == if kind.as_bytes()[1] == b'o' || kind.len() == 12 {
+                    1
+                } else {
+                    0
+                }
+        );
         let mut at = 0;
         while at < registers.len() {
             assert!(CALLS[0][at + 1] == registers[at]);
@@ -131,6 +219,26 @@ macro_rules! calls {
                 }
                 row += 1;
             )*
+        }
+    };
+}
+
+/// Functions with several calls: the block runs one and gives its result to
+/// `calls::same` with the statement of musl. The stubs are for all of them.
+macro_rules! flows {
+    ($stubs:tt $($harness:ident $body:block)*) => {$(flow!($stubs $harness $body);)*};
+}
+macro_rules! flow {
+    ([$($from:path = $to:path),*] $harness:ident $body:block) => {
+        #[kani::proof]
+        #[kani::unwind(8)]
+        $(#[kani::stub($from, $to)])*
+        #[allow(unused_unsafe)]
+        fn $harness() {
+            #[allow(unused_imports)]
+            use calls::Argument;
+            calls::start();
+            unsafe { $body }
         }
     };
 }

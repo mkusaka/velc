@@ -23,3 +23,69 @@ calls! { all, crate::arch::native_syscall, crate::runtime::errno_pointer, crate:
     call pipe(p) => pipe2 [p,0i32];
     point fsync(d) => fsync [d];
 }
+
+unsafe extern "C" fn no_operations(fd: i32) -> i32 {
+    fd
+}
+/// What the kernel reads at the time of the call.
+static mut PART: [usize; 2] = [0; 2];
+unsafe fn vectors(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
+    unsafe {
+        if n == numbers::pwritev2 {
+            PART = core::ptr::with_exposed_provenance::<[usize; 2]>(b).read();
+        }
+        calls::kernel(n, a, b, c, d, e, f)
+    }
+}
+flows! { [crate::arch::native_syscall = vectors, crate::runtime::errno_pointer = calls::errno_pointer,
+          crate::runtime::__velc_syscall_cp = point, crate::runtime::__velc_aio_close = no_operations]
+    closing {
+        let fd: i32 = kani::any();
+        calls::same(close(fd) as isize, |m| match m.point(numbers::close, &[fd.register()]) {
+            -4 => 0,
+            r => m.ret(r),
+        });
+    }
+    second_descriptor {
+        let (old, new): (i32, i32) = (kani::any(), kani::any());
+        let r = dup2(old, new);
+        // F_GETFD gives a flag of an open descriptor, or EBADF.
+        let answer = calls::ANSWERS[0] as isize;
+        kani::assume(old != new || answer == -9 || (old >= 0 && (answer == 0 || answer == 1)));
+        calls::same(r as isize, |m| {
+            if old == new {
+                return match m.call(numbers::fcntl, &[old.register(), 1]) {
+                    0.. => old as isize,
+                    r => m.ret(r),
+                };
+            }
+            loop {
+                let r = m.call(numbers::dup3, &[old.register(), new.register(), 0]);
+                if r != -16 {
+                    return m.ret(r);
+                }
+            }
+        });
+    }
+    write_at {
+        let (fd, buffer, n, mut at): (i32, *const u8, usize, i64) = (kani::any(), Argument::free(), kani::any(), kani::any());
+        let r = pwrite(fd, buffer.cast(), n, at);
+        assert!(PART[0] == buffer.addr() && PART[1] == n);
+        if at == -1 {
+            at -= 1;
+        }
+        calls::same(r, |m| {
+            let part = calls::CALLS[0][2];
+            let r = m.point(numbers::pwritev2, &[fd.register(), part, 1, at as usize, (at >> 32) as usize, 0x20]);
+            if r != -95 && r != -38 {
+                return m.ret(r);
+            }
+            let flags = m.call(numbers::fcntl, &[fd.register(), 3]);
+            if m.ret(flags) & 0x400 != 0 {
+                return m.ret(-95);
+            }
+            let r = m.point(numbers::pwrite64, &[fd.register(), buffer.addr(), n, at as usize]);
+            m.ret(r)
+        });
+    }
+}

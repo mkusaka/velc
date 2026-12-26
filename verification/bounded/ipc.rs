@@ -20,3 +20,16 @@ calls! { all, crate::arch::native_syscall, crate::__errno_location, crate::__vel
     call shmdt(p) => shmdt [p];
     call shmctl(i, c, p) => shmctl [i, c, p];
 }
+
+flows! { [crate::arch::native_syscall = calls::kernel, crate::__errno_location = calls::errno]
+    semaphores {
+        let (k, n, f): (i32, i32, i32) = (kani::any(), kani::any(), kani::any());
+        calls::same(semget(k, n, f) as isize, |m| {
+            if n > 0xffff {
+                return m.ret(-22);
+            }
+            let r = m.call(numbers::semget, &[k.register(), n.register(), f.register()]);
+            m.ret(r)
+        });
+    }
+}

@@ -27,7 +27,8 @@ static mut WRITTEN: u64 = 0;
 #[kani::stub(crate::__errno_location, calls::errno)]
 fn native() {
     use calls::Argument;
-    let (path, fd, before): (*const c_char, i32, i32) = (Argument::free(), kani::any(), kani::any());
+    let (path, fd, before): (*const c_char, i32, i32) =
+        (Argument::free(), kani::any(), kani::any());
     let after = unsafe {
         OBJECT = kani::any();
         WRITTEN = kani::any();
@@ -36,9 +37,17 @@ fn native() {
     };
     let out = &raw mut OBJECT;
     let (result, number, first) = if kani::any() {
-        (unsafe { stat_native(path, out.cast()) }, numbers::statfs, path.register())
+        (
+            unsafe { stat_native(path, out.cast()) },
+            numbers::statfs,
+            path.register(),
+        )
     } else {
-        (unsafe { fstat_native(fd, out.cast()) }, numbers::fstatfs, fd.register())
+        (
+            unsafe { fstat_native(fd, out.cast()) },
+            numbers::fstatfs,
+            fd.register(),
+        )
     };
     assert!(result == calls::one_call("call", number, &[first, out.addr()], before) as i32);
     assert!(unsafe { OBJECT[15] } == after);
