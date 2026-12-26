@@ -118,8 +118,10 @@ def inspect(app,lib,plugin=None):
             child.kill()
             child.wait()
 
-def reject(name):
-    # Each negative is a separate copy of the project's own linked fixture.
+def changed(name):
+    # Each changed program is a separate copy of the project's own linked fixture.
+    # Where musl refuses it or does not mind, the same has to happen here. Where
+    # musl dies of it, it has to be refused here before anything of it runs.
     original=(root/name).read_bytes()
     phdr=program_headers(original)
     dyn=next(p for p in phdr if p[0]==2)
@@ -168,7 +170,13 @@ def reject(name):
             "copy-size":(symbol+16,1),
             "copy-function":(symbol+4,b"\x12"),
         }
-    exe=root/"rejected"
+    # musl goes on with these by luck: it does not come to read the wrong table
+    # in this program, or writes over the dynamic section. They are refused.
+    lucky={"missing-hash","gnu-bloom-width","gnu-index","copy-slot-mismatch"}
+    # Half a pointer is copied, and the program itself dies when it uses it.
+    itself={"copy-size"}
+    exe=root/"changed"
+    outcomes={}
     for reason,(position,replacement) in cases.items():
         data=bytearray(original)
         raw=replacement if isinstance(replacement,bytes) else struct.pack("<Q",replacement)
@@ -176,10 +184,18 @@ def reject(name):
         require(data!=original and len(data)==len(original),"bad control")
         exe.write_bytes(data)
         exe.chmod(0o700)
-        r=sp.run([exe,"probe"],env=env,capture_output=True,timeout=4)
-        require(r.returncode==127 and not r.stdout and not r.stderr,
-                f"{reason}: expected loader rejection before main, got {r.returncode}")
-    return sorted(cases)
+        def result(image):
+            use(image)
+            r=sp.run([exe,"probe"],env=env,capture_output=True,timeout=4)
+            return r.returncode,r.stdout,r.stderr
+        want,got=result(oracle),result(provider)
+        if reason in lucky or want[0]<0 and reason not in itself:
+            require(got[0]==127 and not got[1] and got[2],f"{reason}: expected a refusal before main, got {got}")
+            outcomes[name+" "+reason]=f"refused, musl {want[0]}"
+        else:
+            require(got==want,f"{reason}: musl {want}, velc {got}")
+            outcomes[name+" "+reason]=f"as musl, {want[0]}"
+    return outcomes
 
 def queries(program,static):
     r=sp.run([root/program],env=env,capture_output=True,timeout=5)
@@ -235,11 +251,11 @@ require({"R_X86_64_GLOB_DAT","R_X86_64_RELATIVE","R_X86_64_JUMP_SLOT","R_X86_64_
         <=set(report["application_profiles"]["smoke"]["relocations"]),"relocation class not exercised")
 require("R_X86_64_JUMP_SLOT" not in report["application_profiles"]["noplt"]["relocations"],
         "no-PLT profile unexpectedly uses PLT")
-report["rejected"]=reject("smoke")+reject("copy")
+report["changed"]={**changed("smoke"),**changed("copy")}
 report["inspected"]=["application_and_provider_inodes","no_foreign_file_mapping","RELRO","W^X"]
 report["native_links"]={name:execute(name) for name in ("native","sdk","split","native-copy")}
 report["plugin_loading"]=plugin_checks()
 print("PASS dl API: same static object and PIE, 2 plugin profiles, 36 rollbacks/run, native SDK, live maps and RELRO")
 output.write_text(json.dumps(report,indent=2,sort_keys=True)+"\n")
 print(f"PASS own interpreter: 6 byte-identical PIE inputs vs musl, 4 native links, PHDR/dladdr, "
-      f"TLS and RELRO, W^X, {len(report['rejected'])} rejection cases")
+      f"TLS and RELRO, W^X, {len(report['changed'])} changed programs")
