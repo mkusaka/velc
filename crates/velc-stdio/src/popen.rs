@@ -186,13 +186,11 @@ pub unsafe extern "C" fn popen(cmd: *const c_char, mode: *const u8) -> *mut c_vo
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn pclose(f: *mut c_void) -> i32 {
-    let registry = REGISTRY.hold();
     let pid = unsafe { file(f) }.pipe_pid.get();
     if pid <= 0 {
         return fail(22, -1);
     }
     unsafe { fclose(f) };
-    drop(registry);
     // Unlike system, this wait is not a cancellation point.
     with_mode(1, || wait(pid))
 }

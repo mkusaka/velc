@@ -1188,11 +1188,16 @@ pub unsafe extern "C" fn fopen(path: *const u8, mode: *const u8) -> *mut c_void 
 pub unsafe extern "C" fn fclose(p: *mut c_void) -> c_int {
     let f = unsafe { file(p) };
     let result = {
+        let flushed = {
+            let _guard = f.lock.hold();
+            flush(f)
+        };
         // popen must not close a descriptor in its child that is already in
-        // use for something else.
+        // use for something else. The write above can wait for another thread,
+        // which may need the registry.
         let pipe = (f.pipe_pid.get() != 0).then(|| REGISTRY.hold());
         let _guard = f.lock.hold();
-        let result = flush(f) | (f.backend.get().close)(f);
+        let result = flushed | (f.backend.get().close)(f);
         if pipe.is_some() {
             f.pipe_pid.set(0);
         }
