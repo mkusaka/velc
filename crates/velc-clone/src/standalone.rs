@@ -13,7 +13,7 @@ mod gate;
 core::arch::global_asm!(include_str!("clone_aarch64.S"));
 #[cfg(target_arch = "x86_64")]
 core::arch::global_asm!(include_str!("clone.S"));
-core::arch::global_asm!(".hidden __velc_after_fork");
+core::arch::global_asm!(".hidden __velc_after_fork, __velc_abort_fork_gate");
 
 type Start = unsafe extern "C" fn(*mut c_void) -> i32;
 unsafe extern "C" {
@@ -28,6 +28,8 @@ unsafe extern "C" {
     ) -> usize;
     /// Rebuild the calling task's runtime record as the only thread.
     fn __velc_after_fork();
+    /// Hold or release the lock of `abort`; every signal is blocked.
+    fn __velc_abort_fork_gate(before: bool);
 }
 
 verus! {
@@ -65,6 +67,7 @@ unsafe extern "C" fn begin(p: *mut c_void) -> i32 {
     unsafe {
         let c = &*p.cast::<Child>();
         __velc_after_fork();
+        __velc_abort_fork_gate(false);
         gate::restore(c.mask);
         (c.start)(c.arg)
     }
@@ -104,8 +107,14 @@ pub unsafe extern "C" fn clone(
         mask: gate::block(u64::MAX),
     };
     let p = (&raw const record).cast_mut().cast();
-    // SAFETY: the child reads its copy of `record`.
-    let r = unsafe { __velc_clone_raw(begin, stack, flags, p, parent, tls, child) };
+    // SAFETY: the child reads its copy of `record`. No other thread holds the
+    // lock of `abort` while the child copies it.
+    let r = unsafe {
+        __velc_abort_fork_gate(true);
+        let r = __velc_clone_raw(begin, stack, flags, p, parent, tls, child);
+        __velc_abort_fork_gate(false);
+        r
+    };
     gate::restore(record.mask);
     gate::publish(r) as i32
 }
