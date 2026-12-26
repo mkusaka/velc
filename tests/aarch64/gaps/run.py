@@ -3,7 +3,7 @@
 
 Every C source is compiled once against the musl headers; the same object is
 linked against pure musl and against a prefix made by tools/aarch64/sdk.py, so
-only the C library differs.
+only the C library differs. FIXED has the answers that musl cannot give.
 
 Each output line is one record. Both programs run under the same conditions in
 private namespaces; only loopback addresses and temporary files are used.
@@ -69,6 +69,7 @@ TESTS = {
     "formats": [],
     "calendar": [],
     "translations": [],
+    "translations circles": [],
     "charsets": [],
     "streams": [],
     "timers": [],
@@ -79,6 +80,23 @@ TESTS = {
     "locks": [*ROOT, "-pf", "--mount-proc"],
     "pages": [],
     "own": [],
+}
+
+
+def circle(name, ends=()):
+    """A format that names itself is a conversion that fails."""
+    lines = [f"{name} 1"]
+    for f in ("<%c>", "<%x>", "<%X>", "<%r>", "%c%c", "%110c", "%+7x"):
+        before = "<" if f[0] == "<" else ""
+        lines.append(ends[f] if f in ends else f"{f} 0 [{before}] 0 [{before}] 0")
+    return lines
+
+
+# What velc has to print where musl does not end. musl does not run these.
+FIXED = {
+    "translations circles": [
+        *circle("circle0"), *circle("circle1"),
+        *circle("circle2", {"<%X>": "<%X> 4 [<23>] 4 [<23>] 4"}), "exit 0"],
 }
 
 
@@ -136,6 +154,8 @@ def main():
         list(pool.map(lambda t: compile_test(work, a.musl, t), {n.split()[0] for n in names}))
         # The two sides of one test follow each other.
         def both(name):
+            if name in FIXED:
+                return FIXED[name], one_side(work, "velc", a.velc, name), 0
             left, right = one_side(work, "musl", a.musl / "lib", name), one_side(work, "velc", a.velc, name)
             for again in range(4):
                 if left == right:
@@ -148,7 +168,7 @@ def main():
             different = max(len(left), len(right)) - match
             delta = [d for d in difflib.unified_diff(left, right, "musl", "velc", lineterm="", n=0)]
             report[name] = {"match": match, "different": different, "exit": left[-1:], "musl_reruns": varies, "delta": delta}
-            print(f"{name}: match {match} different {different} (musl {left[-1]})"
+            print(f"{name}: match {match} different {different} ({'expected' if name in FIXED else 'musl'} {left[-1]})"
                   + (f", musl's own output varies: equal to its run {varies + 1}" if varies else ""), flush=True)
             for d in delta[:a.show]:
                 print("   ", d[:300])

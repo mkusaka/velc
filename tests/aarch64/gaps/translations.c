@@ -199,6 +199,69 @@ static void times(void)
 	}
 }
 
+/* Formats of a locale that name each other. musl puts what a nested format
+   gives into 100 bytes and stops there. */
+static void one_locale(const char *name, const char *const text[4])
+{
+	static const char *const key[] = {"%a %b %e %T %Y", "%m/%d/%y", "%H:%M:%S", "%I:%M:%S %p"};
+	static const char *const format[] = {"<%c>", "<%x>", "<%X>", "<%r>", "%c%c", "%110c", "%+7x"};
+	struct pair p[4];
+	char path[40];
+	int n = 0;
+	for (int i = 0; i < 4; i++) if (text[i]) p[n++] = (struct pair){key[i], strlen(key[i]), text[i], strlen(text[i])};
+	/* The table is sorted by key. */
+	for (int i = 0; i < n; i++) for (int k = i + 1; k < n; k++) if (strcmp(p[k].key, p[i].key) < 0) {
+		struct pair t = p[i];
+		p[i] = p[k], p[k] = t;
+	}
+	snprintf(path, sizeof path, "names/%s", name);
+	mo(path, p, n, 0, 0);
+	printf("%s %d\n", name, !!setlocale(LC_TIME, name));
+	for (int i = 0; i < 7; i++) {
+		struct tm t = {.tm_year = 99, .tm_mon = 11, .tm_mday = 31, .tm_hour = 23, .tm_min = 59, .tm_sec = 58, .tm_wday = 5};
+		char b[300] = "";
+		wchar_t w[300] = L"", f[10];
+		mbstowcs(f, format[i], 10);
+		size_t r = strftime(b, sizeof b, format[i], &t);
+		printf("%s %zu [%s]", format[i], r, b);
+		r = wcsftime(w, 300, f, &t);
+		printf(" %zu [%ls]", r, w);
+		r = strftime(b, 9, format[i], &t);
+		printf(" %zu\n", r);
+	}
+}
+#define FULL "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+static void chains(void)
+{
+	/* The formats of %c, %x, %X and %r, in this order. */
+	static const char *const text[][4] = {
+		{"c%r", "%Y", "X%x", "r%X"}, {"%x", "%X", "%r", "%I"}, {"%x%X%r", "%X%r", "%r%r", "%p"}, {"%10x", "%+9X", "%_r", "%-H"},
+		{"%x %r", 0, 0, "%X"}, {"%r|%r", "%r|%r", 0, "%X|%X"},
+		/* These name themselves behind a place that musl does not reach. */
+		{FULL "%c", "x", "X", "r"}, {"%x%c", FULL, "X", "r"}, {"%Q%c", "%X%Q%x", "%", "%c"}, {"%x%c", "%r", "%c", "%Q"},
+		{FULL "%x", FULL "%X", FULL "%r", FULL "%c"},
+	};
+	setenv("MUSL_LOCPATH", "names", 1);
+	for (int i = 0; i < sizeof text / sizeof *text; i++) {
+		char name[20];
+		snprintf(name, sizeof name, "chain%d", i);
+		one_locale(name, text[i]);
+	}
+}
+/* Here musl calls itself until the stack ends, so run.py knows the answer. */
+static void circles(void)
+{
+	static const char *const text[][4] = {
+		{"%c", "%x", "%X", "%r"}, {"c%x", "x%X", "X%r", "r%c"}, {"%x", "%c", "%H", "%r"},
+	};
+	setenv("MUSL_LOCPATH", "names", 1);
+	for (int i = 0; i < sizeof text / sizeof *text; i++) {
+		char name[20];
+		snprintf(name, sizeof name, "circle%d", i);
+		one_locale(name, text[i]);
+	}
+}
+
 /* Catalogues whose tables are not in the usual order. */
 static void catalogues(void)
 {
@@ -225,13 +288,19 @@ static void catalogues(void)
 	}
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+	if (argc > 1) {
+		setlocale(LC_ALL, "C.UTF-8");
+		circles();
+		return 0;
+	}
 	setlocale(LC_ALL, "de_DE.UTF-8@euro");
 	rules();
 	files();
 	setlocale(LC_ALL, "C.UTF-8");
 	times();
+	chains();
 	catalogues();
 	return 0;
 }
