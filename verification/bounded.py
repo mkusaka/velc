@@ -22,12 +22,14 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 VERSION = "0.69.0"
 HARNESSES = {
+    "aio": "answers",
     "alloc": "pool::keeps_blocks_apart pool::trims_only_an_idle_slab",
     "avl": "repair_any_node insert_into_any_tree delete_from_any_tree",
     "complex": "float_parts double_parts",
     "dirfd": "io::all",
     "ipc": "all",
-    "linux": "linux::all linux::mappings linux::control",
+    "fsstat": "native",
+    "linux": "linux::all linux::mappings linux::control linux::polling",
     "mb": "multibyte::read_character multibyte::write_character multibyte::read_utf16 multibyte::write_utf16",
     "net": "all",
     "pattr": "thread_setters thread_getters word_attributes word_getters",
@@ -35,14 +37,18 @@ HARNESSES = {
     "posixmq": "all",
     "postimer": "all",
     "quad": "compare negate from_double from_float to_double to_float from_integer to_integer add_special "
-            "floor ceil trunc round modf rint nearbyint frexp to_long next next_double next_float exponent kind_and_sign largest_and_smallest",
+            "floor ceil trunc round modf rint nearbyint frexp to_long round_to_long next next_double next_float exponent "
+            "exponent_as_number parts kind_and_sign largest_and_smallest",
     "regex": "buffer::grow_from_nothing buffer::grow_a_block buffer::shrink buffer::filled",
     "search": "queue_links linear_search table_of_any_keys table_grows",
     "spawn": "attributes",
-    "sysadmin": "all",
+    "sysadmin": "all secure",
     "termios": "all attributes speeds",
+    "thread_meta": "constants",
+    "thread_sync_extra": "spin",
     "vector": "all",
     "wait": "queue_keeps_the_order",
+    "wctype": "locales",
     "xattr": "all",
 }
 # These need 2 to 20 minutes each and run only if they are named.
@@ -50,8 +56,10 @@ LONG = {"quad": "add_far add_apart add_near scale"}
 # Exported functions that these harnesses and the rows of `calls!` check as a
 # whole, for all arguments; tools/aarch64/proof_map.py lists them.
 WHOLE = {
+    "aio": "aio_error aio_return",
     "complex": "crealf cimagf conjf cprojf creal cimag conj cproj",
-    "linux": "__mmap __velc_mremap",
+    "fsstat": "statfs fstatfs",
+    "linux": "__mmap __velc_mremap poll",
     "mb": "mbrtowc wcrtomb mbrtoc16 c16rtomb",
     "pattr": "pthread_attr_setdetachstate pthread_attr_setinheritsched pthread_attr_setschedpolicy "
              "pthread_attr_setschedparam pthread_attr_setscope pthread_attr_setguardsize pthread_attr_setstacksize "
@@ -64,15 +72,25 @@ WHOLE = {
              "pthread_condattr_getpshared pthread_barrierattr_setpshared pthread_barrierattr_init "
              "pthread_barrierattr_getpshared",
     "quad": "floorl ceill truncl modfl roundl rintl nearbyintl lrintl llrintl frexpl ilogbl scalbnl ldexpl nextafterl "
-            "nexttowardl nexttoward nexttowardf fmaxl fminl copysignl fabsl __fpclassifyl __signbitl",
+            "nexttowardl lroundl llroundl logbl creall cimagl conjl cprojl nanl "
+            "nexttoward nexttowardf fmaxl fminl copysignl fabsl __fpclassifyl __signbitl",
     "spawn": "posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_setflags posix_spawnattr_getflags "
              "posix_spawnattr_setpgroup posix_spawnattr_getpgroup posix_spawnattr_setsigdefault "
              "posix_spawnattr_getsigdefault posix_spawnattr_setsigmask posix_spawnattr_getsigmask "
-             "posix_spawnattr_getschedpolicy posix_spawnattr_setschedpolicy",
+             "posix_spawnattr_getschedpolicy posix_spawnattr_setschedpolicy "
+             "posix_spawnattr_getschedparam posix_spawnattr_setschedparam",
+    "sysadmin": "issetugid",
     "termios": "tcgetattr tcsetattr cfsetospeed cfsetispeed cfsetspeed cfgetospeed cfgetispeed cfmakeraw",
+    "thread_meta": "pthread_getconcurrency pthread_setconcurrency pthread_mutex_getprioceiling "
+                   "pthread_mutex_setprioceiling",
+    # The others say nothing of what another thread does.
+    "thread_sync_extra": "pthread_spin_init pthread_spin_destroy",
+    "wctype": "__iswalnum_l __iswalpha_l __iswblank_l __iswcntrl_l __iswdigit_l __iswgraph_l __iswlower_l "
+              "__iswprint_l __iswpunct_l __iswspace_l __iswupper_l __iswxdigit_l",
 }
 # Unit, file, right, wrong, harness that must fail.
 ROWS = [
+    ("aio", "standalone.rs", "error.load(Acquire) & 0x7fff_ffff", "error.load(Acquire)", "answers"),
     ("alloc", "pool.rs", "state.base = ptr::null_mut();\n            }", "}", "pool::trims_only_an_idle_slab"),
     ("alloc", "pool.rs", "unsafe { state.base.add(placement.data) }", "unsafe { state.base.add(placement.data + 16) }",
      "pool::keeps_blocks_apart"),
@@ -83,10 +101,12 @@ ROWS = [
     ("complex", "standalone.rs", "f32::from_bits(flip32(a.im.to_bits()))", "a.im", "float_parts"),
     ("dirfd", "io.rs", "ret(raw(109, pid as usize, pgid as usize, 0, 0))", "ret(raw(109, pgid as usize, pid as usize, 0, 0))",
      "io::all"),
+    ("fsstat", "standalone.rs", "unsafe { out.write(ZERO) };\n    ret(raw(138", "ret(raw(138", "native"),
     ("ipc", "standalone.rs", "ret(raw(67, p as usize", "ret(raw(68, p as usize", "all"),
     ("linux", "linux.rs", "let check = checks::mmap_validate(n, off);", "let check = checks::mmap_validate(n, 0);", "linux::mappings"),
     ("linux", "checks.rs", "let last = addr.wrapping_add(n).wrapping_add(PAGE - 1);", "let last = addr.wrapping_add(n).wrapping_add(PAGE);",
      "linux::all"),
+    ("linux", "linux.rs", "ret(point(7, fds as usize, n, timeout as usize", "ret(point(7, fds as usize, n, timeout as u32 as usize", "linux::polling"),
     ("linux", "linux.rs", "if cmd == F_SETLKW {", "if cmd == F_SETLKW - 1 {", "linux::control"),
     ("mb", "lib.rs", "*word = pack(p);", "*word = pack(Pending { class: 0, ..p });", "multibyte::read_character"),
     ("mb", "lib.rs", "*word = 0;\n    if !dst", "if !dst", "multibyte::read_character"),
@@ -109,6 +129,7 @@ ROWS = [
     ("quad", "basic.rs", "u64::from(y.sign()) << 63 | 1", "u64::from(wide.sign()) << 63 | 1", "next_double"),
     ("quad", "basic.rs", "u32::from(y.sign()) << 31 | 1", "1", "next_float"),
     ("quad", "basic.rs", "return if x.sign() { y } else { x };", "return x;", "largest_and_smallest"),
+    ("quad", "basic.rs", "return -Q::INFINITY;", "return Q::INFINITY;", "exponent_as_number"),
     ("quad", "soft.rs", "BIAS + 62 - shift as i32", "BIAS + 63 - shift as i32", "from_integer"),
     ("quad", "soft.rs", "negative && whole == limit", "negative && whole > limit", "to_integer"),
     ("quad", "soft.rs", "x.is_infinite() && y.is_infinite() && x.0 != y.0", "x.is_infinite() && y.is_infinite() && x.0 == y.0",

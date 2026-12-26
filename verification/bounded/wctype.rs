@@ -1,0 +1,51 @@
+//! The functions with a locale argument ignore it, for all arguments. The
+//! classes themselves are compared with musl in `tests/aarch64/every`.
+use super::*;
+
+/// One answer for one question, in place of the search in the table.
+static mut ASKED: [(u32, usize); 2] = [(0, 0); 2];
+static mut COUNT: usize = 0;
+static mut ANSWER: i32 = 0;
+fn class(c: u32, tag: usize) -> i32 {
+    unsafe {
+        ASKED[COUNT] = (c, tag);
+        COUNT += 1;
+        ANSWER
+    }
+}
+
+macro_rules! same {
+    ($($local:ident $plain:ident)*) => {
+        #[kani::proof]
+        #[kani::stub(crate::iswctype, class)]
+        fn locales() {
+            let (c, chosen): (u32, usize) = (kani::any(), kani::any());
+            let locale = core::ptr::without_provenance_mut(kani::any());
+            unsafe { ANSWER = kani::any() };
+            let mut row = 0;
+            $(
+                if chosen == row {
+                    let (a, b) = ($local(c, locale), $plain(c));
+                    unsafe { assert!(a == b && COUNT == 2 && ASKED[0].0 == c && ASKED[0].1 == row + 1) };
+                    unsafe { assert!(ASKED[0].0 == ASKED[1].0 && ASKED[0].1 == ASKED[1].1) };
+                    return;
+                }
+                row += 1;
+            )*
+        }
+    };
+}
+same! {
+    __iswalnum_l iswalnum
+    __iswalpha_l iswalpha
+    __iswblank_l iswblank
+    __iswcntrl_l iswcntrl
+    __iswdigit_l iswdigit
+    __iswgraph_l iswgraph
+    __iswlower_l iswlower
+    __iswprint_l iswprint
+    __iswpunct_l iswpunct
+    __iswspace_l iswspace
+    __iswupper_l iswupper
+    __iswxdigit_l iswxdigit
+}

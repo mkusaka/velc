@@ -637,3 +637,7 @@ mod arch;
 #[path = "../../velc-lock/src/lib.rs"]
 mod sleeping;
 use sleeping::Lock;
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/thread_meta.rs"]
+mod bounded;

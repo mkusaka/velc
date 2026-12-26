@@ -879,3 +879,7 @@ pub unsafe extern "C" fn aio_suspend(
         }
     }
 }
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/aio.rs"]
+mod bounded;

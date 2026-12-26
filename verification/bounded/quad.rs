@@ -1,7 +1,7 @@
 //! The software binary128 of `long double` on AArch64 against the IEEE 754
 //! arithmetic of CBMC, rounding to nearest, for all operands if a harness says
 //! nothing else. Exception flags and the payload of a NaN are not compared.
-use super::basic;
+use super::{abi, basic};
 use super::soft::{self, Q};
 
 #[allow(dead_code)]
@@ -26,6 +26,9 @@ fn same(a: Q, b: f128) -> bool {
     }
 }
 
+fn vector(x: Q) -> abi::V {
+    unsafe { core::mem::transmute(x) }
+}
 fn finite(a: Q, b: Q) -> bool {
     a.is_finite() && b.is_finite()
 }
@@ -237,6 +240,43 @@ exact! {
         assert!(r == whole as i64);
         let fits = whole >= i64::MIN as f128 && whole <= i64::MAX as f128;
         assert!(unsafe { FLAGS } == if !fits { soft::INVALID } else if inexact { soft::INEXACT } else { 0 });
+    }
+    round_to_long {
+        any_mode();
+        let x = any_number();
+        let (want, inexact) = integer(x, To::Half);
+        let (r, whole) = (abi::lroundl(vector(x)), f128::from_bits(want));
+        assert!(r == whole as i64);
+        let fits = whole >= i64::MIN as f128 && whole <= i64::MAX as f128;
+        assert!(unsafe { FLAGS }
+            == if inexact { soft::INEXACT } else { 0 } | if fits { 0 } else { soft::INVALID });
+    }
+    exponent_as_number {
+        any_mode();
+        let x = Q(kani::any());
+        let r = basic::logb(x);
+        if x.is_nan() {
+            assert!(r.is_nan());
+        } else if x.is_infinite() {
+            assert!(r.0 == INFINITY && unsafe { FLAGS } == 0);
+        } else if x.is_zero() {
+            assert!(r.0 == INFINITY | SIGN && unsafe { FLAGS } == soft::DIVBYZERO);
+        } else {
+            let top = 127 - x.frac().leading_zeros() as i32;
+            let e = if x.exp() > 0 { x.exp() - 0x3fff } else { top - 112 - 16382 };
+            assert!(r.0 == (e as f128).to_bits() && unsafe { FLAGS } == 0);
+        }
+    }
+    parts {
+        let (x, y) = (Q(kani::any()), Q(kani::any()));
+        let z: abi::Pair = unsafe { core::mem::transmute((x.0, y.0)) };
+        let words = |z: abi::Pair| -> (u128, u128) { unsafe { core::mem::transmute(z) } };
+        let word = |v: abi::V| -> u128 { unsafe { core::mem::transmute(v) } };
+        assert!(word(abi::creall(z)) == x.0 && word(abi::cimagl(z)) == y.0);
+        assert!(words(abi::conjl(z)) == (x.0, y.0 ^ SIGN));
+        let infinite = x.is_infinite() || y.is_infinite();
+        assert!(words(abi::cprojl(z)) == if infinite { (INFINITY, y.0 & SIGN) } else { (x.0, y.0) });
+        assert!(word(abi::nanl(core::ptr::null())) == 0x7fff8 << 108 && unsafe { FLAGS } == 0);
     }
     largest_and_smallest {
         let (x, y) = (Q(kani::any()), Q(kani::any()));

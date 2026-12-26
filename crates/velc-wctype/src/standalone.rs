@@ -283,3 +283,7 @@ global_asm!(
 );
 
 mod case_strings;
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/wctype.rs"]
+mod bounded;

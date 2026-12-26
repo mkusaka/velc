@@ -5,7 +5,7 @@
 //! nexttowardf, hypotl and ilogbl.
 //! Copyright (c) 2005-2020 Rich Felker, et al. MIT license; see LICENSE-MUSL.
 use super::soft::{
-    DOWN, INEXACT, INVALID, NEAREST, OVERFLOW, Q, UNDERFLOW, UP, clear_except, raise, rounding, test_except,
+    DIVBYZERO, DOWN, INEXACT, INVALID, NEAREST, OVERFLOW, Q, UNDERFLOW, UP, clear_except, raise, rounding, test_except,
 };
 use core::ffi::c_int;
 
@@ -249,11 +249,16 @@ pub fn ilogb(x: Q) -> c_int {
     }
 }
 pub fn logb(x: Q) -> Q {
-    if !x.is_finite() {
-        return x * x;
+    // A signalling NaN raises an exception, as in the products of musl.
+    if x.is_nan() {
+        return x + x;
     }
-    if x == Q::ZERO {
-        return -Q::ONE / (x * x);
+    if x.is_infinite() {
+        return x.abs();
+    }
+    if x.is_zero() {
+        raise(DIVBYZERO);
+        return -Q::INFINITY;
     }
     Q::from_i64(i64::from(ilogb(x)))
 }

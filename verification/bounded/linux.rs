@@ -78,3 +78,30 @@ fn control() {
     let words = [fd.register(), command.register(), sent];
     assert!(r == calls::one_call(kind, numbers::fcntl, &words, before) as i32);
 }
+
+/// What `ppoll` reads: the time, if there is one.
+static mut TIME: Option<(i64, i64)> = None;
+unsafe fn waits(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
+    let time: *const (i64, i64) = core::ptr::with_exposed_provenance(c);
+    unsafe {
+        TIME = if time.is_null() { None } else { Some(time.read()) };
+        calls::kernel(n, a, b, c, d, e, f)
+    }
+}
+/// AArch64 has only `ppoll`.
+#[kani::proof]
+#[kani::unwind(8)]
+#[kani::stub(crate::arch::native_syscall, waits)]
+#[kani::stub(crate::linux::__errno_location, calls::errno)]
+#[kani::stub(crate::linux::__velc_syscall_cp, point)]
+fn polling() {
+    use calls::Argument;
+    let (fds, n, time, before): (*mut PollFd, usize, i32, i32) =
+        (Argument::free(), kani::any(), kani::any(), kani::any());
+    unsafe { calls::ERRNO = before };
+    let r = unsafe { poll(fds, n, time) };
+    let want = calls::one_call("point", numbers::ppoll, &[fds.addr(), n], before);
+    assert!(r == want as i32 && unsafe { calls::CALLS[0][4] == 0 && calls::CALLS[0][5] == 8 });
+    let long = i64::from(time);
+    assert!(unsafe { TIME } == if time < 0 { None } else { Some((long / 1000, long % 1000 * 1_000_000)) });
+}

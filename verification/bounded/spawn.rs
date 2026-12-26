@@ -68,6 +68,9 @@ fn attributes() {
                 assert!(posix_spawnattr_destroy(a) == 0);
                 assert!(posix_spawnattr_getschedpolicy(a, &mut number) == 38 && number == 77);
                 assert!(posix_spawnattr_setschedpolicy(a, group) == 38);
+                let other = core::ptr::without_provenance_mut(kani::any());
+                assert!(posix_spawnattr_getschedparam(a, other) == 38);
+                assert!(posix_spawnattr_setschedparam(a, other) == 38);
             }
         }
     }
