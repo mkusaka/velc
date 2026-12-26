@@ -1,9 +1,12 @@
 //! Reverse names, and the static-buffer functions over the reentrant lookups
 //! of the netdb component.
+#[cfg(verus_keep_ghost)]
+use super::conf::whole;
 use super::{
     AF_INET, AF_INET6, Address,
     caller::{self, Room},
-    conf::{self, Lines, Name, Source, seek, token},
+    conf::{self, Lines, Name, seek, token},
+    kernel::Source,
     name::{RR_PTR, last_pointer, mapped, uncommented},
     query::{make, send, set_h_errno},
 };
@@ -136,7 +139,7 @@ fn reverse_hosts(a: &Address, out: &mut Name) -> bool
     let mut buf = [0u8; 512];
     let own = a.wide();
     while let Some(n) = lines.next(&mut buf)
-        invariant out@[255] == 0,
+        invariant out@[255] == 0, whole(lines),
     {
         let n = uncommented(&mut buf, n);
         let Some(line) = buf.get(..n) else { return false; };
@@ -153,7 +156,7 @@ fn reverse_hosts(a: &Address, out: &mut Name) -> bool
                 invariant from <= to <= line.len(), to - from < 256, out@[255] == 0,
                 decreases to - from - i,
             {
-                out[i] = line[from + i];
+                out[i] = *caller::at(line, from + i);
                 i += 1;
             }
             return out[0] != 0;

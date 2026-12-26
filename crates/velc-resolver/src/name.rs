@@ -1,12 +1,12 @@
 //! Name to address lookup and address ordering.
 #[cfg(verus_keep_ghost)]
-use super::conf::{found, sane, spaced};
+use super::conf::{found, sane, spaced, whole};
 use super::{
     AF_INET, AF_INET6, AF_UNSPEC, Address, EAI_AGAIN, EAI_FAIL, EAI_NODATA, EAI_NONAME, EAI_SYSTEM,
     MAX_ADDRESSES,
     caller::{self, Room},
-    conf::{self, Conf, Lines, Source, is_at, seek, space, token},
-    kernel,
+    conf::{self, Conf, Lines, is_at, seek, space, token},
+    kernel::{self, Source},
     query::{Answers, join, make},
     transport::{Exchange, encode, exchange},
 };
@@ -271,7 +271,7 @@ fn mentions(line: &[u8], name: &[u8]) -> (r: bool)
                 ==> !(spaced(line@[k - 1]) && spaced(line@[k + name.len()])),
         decreases line.len() - at,
     {
-        if is_at(line, at, name) && space(line[at - 1]) && space(line[at + name.len()]) {
+        if is_at(line, at, name) && space(*caller::at(line, at - 1)) && space(*caller::at(line, at + name.len())) {
             return true;
         }
         at += 1;
@@ -286,14 +286,14 @@ pub(crate) fn uncommented(line: &mut [u8], n: usize) -> (r: usize)
     ensures r <= n, final(line).len() == old(line).len(),
 {
     let mut i = 0usize;
-    while i < n && line[i] != 35
+    while i < n && *caller::at(line, i) != 35
         invariant i <= n <= line.len(),
         decreases n - i,
     {
         i += 1;
     }
     if i == n { return n; }
-    line[i] = 10;
+    *caller::at_mut(line, i) = 10;
     i + 1
 }
 
@@ -312,7 +312,7 @@ fn from_hosts(out: &mut Found, canon: &mut Canon, name: &[u8], family: i32) -> (
     let mut wrong_family = false;
     let mut named = false;
     while out.count < MAX_ADDRESSES
-        invariant fits(*out), canon@[255] == 0,
+        invariant fits(*out), canon@[255] == 0, whole(lines),
     {
         let Some(n) = lines.next(&mut buf) else { break; };
         let n = uncommented(&mut buf, n);
@@ -430,7 +430,7 @@ fn from_dns_search(out: &mut Found, canon: &mut Canon, name: &[u8], family: i32)
     ensures fits(*final(out)), final(canon)@[255] == 0,
 {
     let conf = match conf::load() { Ok(c) => c, Err(_) => { return Err(-1); } };
-    let absolute = name[name.len() - 1] == 46;
+    let absolute = *caller::at(name, name.len() - 1) == 46;
     let Some(base) = name.get(..if absolute { name.len() - 1 } else { name.len() }) else { return Err(EAI_NONAME); };
     if base.is_empty() || base[base.len() - 1] == 46 { return Err(EAI_NONAME); }
     if count_dots(name) < conf.dots as usize && !absolute {
@@ -600,7 +600,7 @@ fn some_family(list: &[Address], count: usize, family: i32, same: bool) -> (r: b
         invariant i <= count <= list.len(),
         decreases count - i,
     {
-        if (list[i].family == family) == same { return true; }
+        if (caller::at(list, i).family == family) == same { return true; }
         i += 1;
     }
     false
@@ -624,9 +624,9 @@ fn map(list: &mut [Address], count: usize, all: bool) -> (r: usize)
                 0 <= one < count, kept > 0 || i <= one && list@[one].family == AF_INET6,
             decreases count - i,
         {
-            let a = list[i];
+            let a = *caller::at(list, i);
             if a.family == AF_INET6 {
-                list[kept] = a;
+                *caller::at_mut(list, kept) = a;
                 kept += 1;
             }
             i += 1;
@@ -638,10 +638,10 @@ fn map(list: &mut [Address], count: usize, all: bool) -> (r: usize)
             forall|j: int| 0 <= j < i ==> (#[trigger] list@[j]).family == AF_INET6,
         decreases kept - i,
     {
-        let mut a = list[i];
+        let mut a = *caller::at(list, i);
         a.bytes = a.wide();
         a.family = AF_INET6;
-        list[i] = a;
+        *caller::at_mut(list, i) = a;
         i += 1;
     }
     kept

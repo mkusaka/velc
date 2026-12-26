@@ -341,4 +341,25 @@ pub(crate) unsafe fn filled<'a>(data: *mut u8, n: usize) -> (r: &'a mut [u8])
     unsafe { slice::from_raw_parts_mut(data, n) }
 }
 
+/// Element `i`, for a proven index that the compiler would check again. Only
+/// verified code may call this.
+#[inline(always)]
+pub(crate) fn at<T>(s: &[T], i: usize) -> (r: &T)
+    requires i < s.len(),
+    ensures *r == s@[i as int],
+{
+    // SAFETY: the precondition.
+    unsafe { s.get_unchecked(i) }
+}
+
+/// The same for writing.
+#[inline(always)]
+pub(crate) fn at_mut<T>(s: &mut [T], i: usize) -> (r: &mut T)
+    requires i < old(s).len(),
+    ensures *r == old(s)@[i as int], final(s)@ == old(s)@.update(i as int, *final(r)),
+{
+    // SAFETY: the precondition.
+    unsafe { s.get_unchecked_mut(i) }
+}
+
 }

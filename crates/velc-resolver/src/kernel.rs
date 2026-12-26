@@ -5,7 +5,10 @@ use super::{
     AF_INET6,
     gate::{errno, error, point, publish, raw, set_errno, word},
 };
-use core::{ffi::c_void, ptr};
+use core::{
+    ffi::{c_char, c_void},
+    ptr,
+};
 use vstd::prelude::*;
 
 #[repr(C)]
@@ -31,6 +34,12 @@ struct Header {
 #[repr(C)]
 struct Cleanup([usize; 3]);
 unsafe extern "C" {
+    #[cfg_attr(not(test), link_name = "__velc_open_plain")]
+    fn open_plain(path: *const c_char, flags: i32, ...) -> i32;
+    #[cfg_attr(not(test), link_name = "__velc_read_plain")]
+    fn read_plain(fd: i32, buf: *mut c_void, n: usize) -> isize;
+    #[cfg_attr(not(test), link_name = "__velc_close_plain")]
+    fn close_plain(fd: i32) -> i32;
     fn poll(p: *mut Poll, n: usize, timeout: i32) -> i32;
     fn clock_gettime(id: i32, t: *mut Time) -> i32;
     fn pthread_setcancelstate(state: i32, old: *mut i32) -> i32;
@@ -42,6 +51,7 @@ unsafe extern "C" {
     fn _pthread_cleanup_pop(node: *mut Cleanup, run: i32);
 }
 const NOSIGNAL: usize = 0x4000;
+const CLOEXEC: i32 = 0o2000000;
 
 /// Closes the descriptors of an exchange whose thread is cancelled.
 ///
@@ -289,6 +299,36 @@ pub(super) fn source(family: i32, to: &Sock, len: usize) -> Option<Option<Sock>>
         raw(3, [fd, 0, 0, 0, 0, 0]);
         result
     }
+}
+
+/// The files that are read here.
+#[derive(Clone, Copy)]
+pub(super) enum Source { Conf, Hosts }
+/// Bytes that are read at once.
+pub(super) const BLOCK: usize = 1024;
+
+#[verifier::external_body]
+pub(super) fn open(source: Source) -> i32 {
+    let path = match source { Source::Conf => c"/etc/resolv.conf", Source::Hosts => c"/etc/hosts" };
+    // SAFETY: the path is terminated.
+    unsafe { open_plain(path.as_ptr(), CLOEXEC) }
+}
+
+#[verifier::external_body]
+#[inline(always)]
+pub(super) fn read(fd: i32, block: &mut [u8; BLOCK]) -> isize {
+    // SAFETY: the block takes as many bytes as the call says.
+    unsafe { read_plain(fd, block.as_mut_ptr().cast(), BLOCK) }
+}
+
+#[verifier::external_body]
+#[inline(always)]
+pub(super) fn close_file(fd: i32)
+    opens_invariants none
+    no_unwind
+{
+    // SAFETY: no pointers.
+    unsafe { close_plain(fd) };
 }
 
 }

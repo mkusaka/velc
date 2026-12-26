@@ -3,17 +3,13 @@
 //! Proved for every line: no access outside a buffer, C strings that end in
 //! their buffer, and the limits of `Conf`. Trusted are the C functions below.
 use super::{
-    AF_INET, AF_INET6, AF_UNSPEC, Address, EAI_NODATA, EAI_NONAME, EAI_SYSTEM, gate::errno,
+    AF_INET, AF_INET6, AF_UNSPEC, Address, EAI_NODATA, EAI_NONAME, EAI_SYSTEM, caller::at,
+    kernel::{self, BLOCK, Source},
 };
 use core::ffi::{c_char, c_void};
 use vstd::prelude::*;
 
 unsafe extern "C" {
-    fn fopen(path: *const c_char, mode: *const c_char) -> *mut c_void;
-    fn fclose(f: *mut c_void) -> i32;
-    fn fgets(out: *mut c_char, n: i32, f: *mut c_void) -> *mut c_char;
-    fn getc(f: *mut c_void) -> i32;
-    fn feof(f: *mut c_void) -> i32;
     fn inet_aton(s: *const c_char, out: *mut [u8; 4]) -> i32;
     fn inet_pton(family: i32, s: *const c_char, out: *mut c_void) -> i32;
     fn if_nametoindex(name: *const c_char) -> u32;
@@ -80,18 +76,18 @@ pub(crate) fn token(s: &[u8], from: usize) -> (r: (usize, usize))
 pub(crate) open spec fn found(s: Seq<u8>, at: int, what: Seq<u8>) -> bool {
     0 <= at && at + what.len() <= s.len() && forall|i: int| 0 <= i < what.len() ==> s[at + i] == #[trigger] what[i]
 }
-pub(crate) fn is_at(s: &[u8], at: usize, what: &[u8]) -> (r: bool)
-    ensures r == found(s@, at as int, what@),
+pub(crate) fn is_at(s: &[u8], from: usize, what: &[u8]) -> (r: bool)
+    ensures r == found(s@, from as int, what@),
 {
-    if at > s.len() || what.len() > s.len() - at { return false; }
+    if from > s.len() || what.len() > s.len() - from { return false; }
     let mut i = 0usize;
     while i < what.len()
-        invariant i <= what.len(), at + what.len() <= s.len(),
-            forall|j: int| 0 <= j < i ==> s@[at + j] == #[trigger] what@[j],
+        invariant i <= what.len(), from + what.len() <= s.len(),
+            forall|j: int| 0 <= j < i ==> s@[from + j] == #[trigger] what@[j],
         decreases what.len() - i,
     {
-        if s[at + i] != what[i] {
-            assert(s@[at + i] != what@[i as int]);
+        if *at(s, from + i) != what[i] {
+            assert(s@[from + i] != what@[i as int]);
             return false;
         }
         i += 1;
@@ -99,79 +95,109 @@ pub(crate) fn is_at(s: &[u8], at: usize, what: &[u8]) -> (r: bool)
     true
 }
 
-/// A file that is read by lines.
-#[verifier::external_body]
-pub(crate) struct Lines(*mut c_void);
-
-/// The files that are read here.
-#[derive(Clone, Copy)]
-pub(crate) enum Source { Conf, Hosts }
+/// A text file that is read without memory from the allocator, so a host is
+/// also found when there is none.
+pub(crate) struct Lines {
+    fd: i32,
+    ended: bool,
+    at: usize,
+    filled: usize,
+    block: [u8; BLOCK],
+}
+/// The bytes from `at` to `filled` were read and not taken yet.
+pub(crate) closed spec fn whole(l: Lines) -> bool {
+    l.at <= l.filled <= BLOCK
+}
 
 impl Lines {
     /// Ok(None) means that the file does not exist or may not be read.
-    #[verifier::external_body]
-    pub(crate) fn open(source: Source) -> Result<Option<Self>, ()> {
-        let path = match source { Source::Conf => c"/etc/resolv.conf", Source::Hosts => c"/etc/hosts" };
-        // SAFETY: both strings are terminated.
-        let f = unsafe { fopen(path.as_ptr(), c"rbe".as_ptr()) };
-        if !f.is_null() {
-            return Ok(Some(Self(f)));
+    pub(crate) fn open(source: Source) -> (r: Result<Option<Self>, ()>)
+        ensures r matches Ok(Some(l)) ==> whole(l),
+    {
+        let fd = kernel::open(source);
+        if fd >= 0 {
+            return Ok(Some(Lines { fd, ended: false, at: 0, filled: 0, block: [0; BLOCK] }));
         }
-        if matches!(errno(), 2 | 13 | 20) { Ok(None) } else { Err(()) }
+        let e = kernel::last_error();
+        // ENOENT, EACCES and ENOTDIR.
+        if e == 2 || e == 13 || e == 20 { Ok(None) } else { Err(()) }
     }
 
-    /// Next piece of at most `buf.len() - 1` bytes, up to a newline, with a zero
-    /// byte after it. False at the end. What is in the buffer is not believed.
-    #[verifier::external_body]
-    fn read(&mut self, buf: &mut [u8]) -> bool
-        requires 0 < old(buf).len() <= 0x7fff_ffff,
-        ensures final(buf).len() == old(buf).len(),
+    /// The next byte, or nothing at the end or after an error. The end stays.
+    #[inline(always)]
+    fn byte(&mut self) -> (r: Option<u8>)
+        requires whole(*old(self)),
+        ensures whole(*final(self)), old(self).ended ==> final(self).ended,
+            r matches Some(b) ==> final(self).at > 0 && b == final(self).block@[final(self).at - 1],
     {
-        // SAFETY: the stream is open, and the length is that of the buffer.
-        unsafe { !fgets(buf.as_mut_ptr().cast(), buf.len() as i32, self.0).is_null() }
+        if self.at == self.filled {
+            if self.ended { return None; }
+            let n = kernel::read(self.fd, &mut self.block);
+            self.at = 0;
+            // The number is not believed.
+            self.filled = if 0 < n && n <= BLOCK as isize { n as usize } else { 0 };
+            self.ended = n == 0;
+            if self.filled == 0 { return None; }
+        }
+        let b = *at(&self.block, self.at);
+        self.at = self.at + 1;
+        Some(b)
     }
 
-    /// The length of the next line, or of the next piece of a longer one. It ends
-    /// before the first zero byte.
+    /// The length of the next piece, of at most `buf.len() - 1` bytes and up to a
+    /// newline. The text of a line ends at a zero byte. None at the end, and also
+    /// for a part of a line in front of an error.
     pub(crate) fn next(&mut self, buf: &mut [u8]) -> (r: Option<usize>)
-        requires 0 < old(buf).len() <= 0x7fff_ffff,
-        ensures final(buf).len() == old(buf).len(), r matches Some(n) ==> n <= final(buf).len(),
+        requires whole(*old(self)), 0 < old(buf).len(),
+        ensures whole(*final(self)), final(buf).len() == old(buf).len(),
+            r matches Some(n) ==> n < final(buf).len()
+                && forall|i: int| 0 <= i < n ==> #[trigger] final(buf)@[i] != 0,
     {
-        if !self.read(buf) { return None; }
+        let size = buf.len();
+        let mut used = 0usize;
+        while used < size - 1
+            invariant used < size == buf.len(), size == old(buf).len(), whole(*self),
+            decreases size - used,
+        {
+            let Some(b) = self.byte() else {
+                if used == 0 || !self.ended { return None; }
+                break;
+            };
+            buf[used] = b;
+            used += 1;
+            if b == 10 { break; }
+        }
         let mut n = 0usize;
-        while n < buf.len() && buf[n] != 0
-            invariant n <= buf.len(),
-            decreases buf.len() - n,
+        while n < used && *at(buf, n) != 0
+            invariant n <= used < buf.len(), forall|i: int| 0 <= i < n ==> #[trigger] buf@[i] != 0,
+            decreases used - n,
         {
             n += 1;
         }
         Some(n)
     }
 
-    /// Discard the rest of a line that did not fit.
-    #[verifier::external_body]
-    fn skip_line(&mut self) {
-        // SAFETY: the stream is open.
-        while !matches!(unsafe { getc(self.0) }, -1 | 10) {}
-    }
-
-    #[verifier::external_body]
-    fn ended(&self) -> bool {
-        // SAFETY: the stream is open.
-        unsafe { feof(self.0) != 0 }
+    /// Discard the rest of a line that did not fit. That the file ends is not proved.
+    #[verifier::exec_allows_no_decreases_clause]
+    fn skip_line(&mut self)
+        requires whole(*old(self)),
+        ensures whole(*final(self)),
+    {
+        while let Some(b) = self.byte()
+            invariant whole(*self),
+        {
+            if b == 10 { break; }
+        }
     }
 }
 impl Drop for Lines {
-    #[verifier::external_body]
+    /// `open` opened the file, and it is closed once.
     #[inline(always)]
     fn drop(&mut self)
         opens_invariants none
         no_unwind
     {
-        // SAFETY: opened by `open` and closed once.
-        unsafe {
-            fclose(self.0);
-        }
+        kernel::close_file(self.fd);
     }
 }
 
@@ -351,7 +377,7 @@ fn configure(c: &mut Conf, line: &[u8])
             invariant sane(*c), start <= line.len(),
             decreases 255 - i,
         {
-            c.search[i] = line[start + i];
+            c.search[i] = *at(line, start + i);
             i += 1;
         }
     }
@@ -376,10 +402,10 @@ pub(crate) fn load() -> (r: Result<Conf, i32>)
         Ok(None) => {}
         Ok(Some(mut lines)) => {
             while let Some(n) = lines.next(&mut buf)
-                invariant sane(c),
+                invariant sane(c), whole(lines),
             {
                 let Some(line) = buf.get(..n) else { continue; };
-                if (n == 0 || line[n - 1] != 10) && !lines.ended() {
+                if (n == 0 || line[n - 1] != 10) && !lines.ended {
                     // Ignore a truncated line rather than misread it.
                     lines.skip_line();
                     continue;

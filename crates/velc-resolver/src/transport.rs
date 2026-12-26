@@ -6,6 +6,7 @@
 //! socket addresses. Not proved is what depends on the clock and the servers.
 use super::{
     AF_INET, AF_INET6, Address,
+    caller::{at, at_mut},
     conf::Conf,
     gate::error,
     kernel::{self, Poll, Sock, WATCHED, address_len, close, now},
@@ -326,7 +327,7 @@ fn waiting(items: &[Exchange], tcp: &[Tcp; MAX_QUERIES], from: usize) -> (r: Opt
             forall|j: int| from <= j < i && j < items.len() ==> !waits(items@, tcp@, j),
         decreases items.len() - i,
     {
-        if items[i].len == 0 && !tcp[i].active { return Some(i); }
+        if at(items, i).len == 0 && !at(tcp, i).active { return Some(i); }
         i += 1;
     }
     None
@@ -343,7 +344,7 @@ fn asked(items: &[Exchange], tcp: &[Tcp; MAX_QUERIES], id0: u8, id1: u8) -> (r: 
         invariant items.len() <= MAX_QUERIES, from <= items.len(),
         decreases items.len() - from,
     {
-        if asks(items[i].query, id0, id1) { return Some(i); }
+        if asks(at(items, i).query, id0, id1) { return Some(i); }
         from = i + 1;
     }
     None
@@ -396,7 +397,7 @@ fn move_answer(from: &[u8], to: &mut [u8], n: usize)
             forall|j: int| 0 <= j < i ==> #[trigger] to@[j] == from@[j],
         decreases n - i,
     {
-        to[i] = from[i];
+        *at_mut(to, i) = *at(from, i);
         i += 1;
     }
 }
@@ -416,11 +417,11 @@ fn receive_all(fd: i32, items: &mut [Exchange], tcp: &mut [Tcp; MAX_QUERIES], po
     {
         // Receive into the first unanswered slot and move it if needed.
         let mut from = Sock([0; 28]);
-        let (got, cut) = kernel::receive(fd, items[slot].answer, &mut from, len);
+        let (got, cut) = kernel::receive(fd, at_mut(items, slot).answer, &mut from, len);
         // Failed steps leave errno for callers that report a system error.
         if got < 0 { break; }
         let got = got as usize;
-        let Some((id0, id1, flags, code)) = reply_head(items[slot].answer, got) else { continue; };
+        let Some((id0, id1, flags, code)) = reply_head(at(items, slot).answer, got) else { continue; };
         let Some(server) = sender(servers, &from, len) else { continue; };
         let Some(i) = asked(items, tcp, id0, id1) else { continue; };
         match verdict(code) {
@@ -428,7 +429,7 @@ fn receive_all(fd: i32, items: &mut [Exchange], tcp: &mut [Tcp; MAX_QUERIES], po
             Verdict::Retry => {
                 if *failures > 0 {
                     *failures -= 1;
-                    kernel::send(fd, items[i].query, &servers[server], len);
+                    kernel::send(fd, at(items, i).query, at(servers, server), len);
                 }
                 continue;
             }
@@ -436,17 +437,17 @@ fn receive_all(fd: i32, items: &mut [Exchange], tcp: &mut [Tcp; MAX_QUERIES], po
         }
         if i > slot {
             let (low, high) = items.split_at_mut(i);
-            move_answer(low[slot].answer, high[0].answer, got);
+            move_answer(at(low, slot).answer, at_mut(high, 0).answer, got);
         }
         if flags & 2 != 0 || cut {
             // A cancelled thread must not lose the new socket.
             kernel::mask();
-            let (p, sent) = start_tcp(&servers[server], family, items[i].query);
-            polls[i] = p;
-            tcp[i] = Tcp { active: true, sent, got: 0, prefix: [0; 2] };
+            let (p, sent) = start_tcp(at(servers, server), family, at(items, i).query);
+            *at_mut(polls, i) = p;
+            *at_mut(tcp, i) = Tcp { active: true, sent, got: 0, prefix: [0; 2] };
             kernel::unmask(state);
         } else {
-            items[i].len = got;
+            at_mut(items, i).len = got;
         }
     }
 }
@@ -515,7 +516,7 @@ fn send_all(fd: i32, items: &[Exchange], tcp: &[Tcp; MAX_QUERIES], servers: &[So
             invariant k <= servers.len(), i < items.len(), len <= 28,
             decreases servers.len() - k,
         {
-            kernel::send(fd, items[i].query, &servers[k], len);
+            kernel::send(fd, at(items, i).query, &servers[k], len);
             k += 1;
         }
         from = i + 1;
@@ -562,7 +563,7 @@ fn run(items: &mut [Exchange], conf: &Conf, polls: &mut [Poll; WATCHED], servers
                 invariant i <= items.len(), before == old(items)@, same(items@, before),
                 decreases items.len() - i,
             {
-                if !transfer(&mut items[i], &mut tcp[i], &mut polls[i]) { return; }
+                if !transfer(at_mut(items, i), at_mut(&mut tcp, i), at_mut(polls, i)) { return; }
                 i += 1;
             }
         }

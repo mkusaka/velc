@@ -314,10 +314,10 @@ pub(super) fn join(to: &mut [u8], a: &[u8], b: &[u8])
             forall|j: int| 0 <= j < size ==> #[trigger] to@[j] == if j < i { a@[j] } else { 0 },
         decreases a.len() - i,
     {
-        to[i] = a[i];
+        *caller::at_mut(to, i) = a[i];
         i += 1;
     }
-    to[i] = 46;
+    *caller::at_mut(to, i) = 46;
     let start = i + 1;
     i = 0;
     while i < b.len()
@@ -327,7 +327,7 @@ pub(super) fn join(to: &mut [u8], a: &[u8], b: &[u8])
                 else if j < start + i { b@[j - start] } else { 0 }),
         decreases b.len() - i,
     {
-        to[start + i] = b[i];
+        *caller::at_mut(to, start + i) = b[i];
         i += 1;
     }
 }
