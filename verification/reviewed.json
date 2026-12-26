@@ -3337,7 +3337,7 @@
       "pthread_spin_trylock",
       "pthread_spin_unlock"
     ],
-    "sha256": "09ff7334e89bc2153ade1b3ee2bb38c98b349e44113d261e2d4db896ade221bd",
+    "sha256": "811a6bca6fec2936338342182e0c92177f5a11dfdf67a0cab1546a8116a14a2e",
     "termination_not_claimed": [
       "begin_once",
       "enter",
@@ -3509,7 +3509,7 @@
   },
   "crates/velc-wait/src/standalone.rs": {
     "erased_view_construction_sites": 3,
-    "sha256": "f0117d15bcc1d02780ace8a946c080e379af3da580408e6d733b34e72b599726",
+    "sha256": "26c6a4a5534d1f44e862bb700bd02dbceb79bee7bec386095854adc7d69b5c34",
     "termination_not_claimed": [
       "enter"
     ]
@@ -4652,10 +4652,10 @@
     "sha256": "aacf8c2906e718e6822ed16146f446e0565c60472ba78506ef36948f74442c34"
   },
   "tests/hostent-local/check.sh": {
-    "sha256": "31becb8d99a3eae7d189e808484fefe07d663fbf6d4674d069e249afaadf512f"
+    "sha256": "05e26fb76277e50cc2d35138962c3a7db12c218a4b9ed38658e49738525ce9be"
   },
   "tests/hostent-local/driver.c": {
-    "sha256": "c5df9375d13efa30cd39d8be41e9c93cf84772740e2baa43d85c57fee53e096a"
+    "sha256": "3f23d2410e3fb29b4507d400545b466d778f57c8103df026945b9de9fb746b3c"
   },
   "tests/hostent-local/fixture.c": {
     "sha256": "5ad92c383f35462b203ec6f7bb1436c00a307620e62e9a65403256c0abc227e4"
@@ -6629,10 +6629,10 @@
     "sha256": "65b57ff9f30bce816518541dd7702fcc119d00c9ab898a55922c117b6104069e"
   },
   "tests/s93r-forward-hostent/check.sh": {
-    "sha256": "67b0b97ba92553d6dbdd48d623bbe86c7580b0caece5ee6528b2c5d8ee293cca"
+    "sha256": "488954a645cefbb7363eec1ea4e7f343ac398728437338e876e3e27bae791e83"
   },
   "tests/s93r-forward-hostent/driver.c": {
-    "sha256": "4ff94f501f9bf1b0e472eea78cad8cc3fec4dd307e76f58e1c589be364266f5d"
+    "sha256": "c446a9b30ae7ccdb848f54b25db56d5d24266c9ea33ef1f92ff754d765cd7561"
   },
   "tests/s93r-forward-hostent/fixture.c": {
     "sha256": "c5df4bf09db364d7d1603467ec31797b36307193da8025571619aab990a15f03"
@@ -6653,10 +6653,10 @@
     "sha256": "c14ee23e247fa413ab40a52ded82778fbcb81fee7b2e05d44a4f7bfbc977a6a6"
   },
   "tests/s93r-reverse-hostent/check.sh": {
-    "sha256": "0705bb6c9f71e615822be513d5f15eaa6ba925a81cd7b26cd122a254d5a167df"
+    "sha256": "2c06d2ab60adca7108ea4b394d84731f3a2fcf5b29627001284b3cd2c521ba17"
   },
   "tests/s93r-reverse-hostent/fixture.c": {
-    "sha256": "3f8e68588d321f6819c11aeac2da279d309c8420bcc6d67c3903e71d3577ff86"
+    "sha256": "11f300958823b550c932928ed09f7f465eca9d168a44febe0b983071b46d6b9a"
   },
   "tests/s93r-reverse-hostent/negative.sh": {
     "sha256": "e4df08afef5036beddb13dea368e03beaee09c6bab467029d2fe565696dc4a92"
@@ -6665,10 +6665,10 @@
     "sha256": "28255eea88a7847ce8f2d81d5d8f563d479ebbb380a86c8bde1dec0fa06dea37"
   },
   "tests/s93r-reverse-miss/check.sh": {
-    "sha256": "db9197bc8cd01ead0a7f06917b8009e563defebb8574ff1580c88e506bc35268"
+    "sha256": "4ca15ba3b31f9a9593fa6c316815ffe2737877ef1c1eef693b168384b507fc1d"
   },
   "tests/s93r-reverse-miss/fixture.c": {
-    "sha256": "9ed458eef388b791f993b59a4b8a44f289bcf4126c9d4437a7867378b9c4c0db"
+    "sha256": "7ca60c077037c3d0c29370ffb55e80a790148c753a62fb609f72faf43c80ad14"
   },
   "tests/scale/oracle.sh": {
     "sha256": "cc780bdd30541f023735c01d47980f330d50f284fb3c21334a2c1b9a0acfd596"
@@ -8432,7 +8432,7 @@
     "sha256": "c0e13703530777ad4a11354fb7ff10576f28b26a898ddeabc80535ce303fa561"
   },
   "verification/mutants.py": {
-    "sha256": "b80c0e2b3c397ed6e4a529339f4499badddc602c2252c6da4250ad07e7f8315d"
+    "sha256": "0f03a144af5b8980fdb737238c13b4d87991cb2a095082afde44f4410db5c688"
   },
   "verification/mutation-owners.tsv": {
     "sha256": "7e02d560fbc66516aa1d52b8f36ad9223ab4c9d682da9455482592095fc8d3d6"
@@ -8477,7 +8477,7 @@
     "sha256": "725f211b36b2b2f328a372e812c8194f0d0e9a244897ea96aaf011b9237d1ddf"
   },
   "verification/static.py": {
-    "sha256": "3b6e59137bee5b8032721974c258dd6e55ac6c923d6add6eaabb33d2fb5f4382"
+    "sha256": "a87cf33bae2a579e0f76e58f5038d13883054cbd62d95a8eb6bee1ae7a11d382"
   },
   "verification/symbol_origins.py": {
     "sha256": "f9d434a4abfaad9216031fdc176261c67de455f833ba17e905b20e03f0a20784"
