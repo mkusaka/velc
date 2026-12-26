@@ -1,4 +1,4 @@
-/* What block.rs of velc-regex trusts of realloc and free: blocks are aligned to
+/* What block.rs of velc-regex trusts of malloc, realloc and free: blocks are aligned to
    16 bytes and do not overlap, a larger block keeps the contents, and a failed
    call returns null and keeps the old block. */
 #include <errno.h>
@@ -56,7 +56,7 @@ int main(void)
     for (int b = 0; b < BLOCKS; b++) {
         size_t old = size[b];
         free(p[b]);
-        unsigned char *q = realloc(0, old);
+        unsigned char *q = b % 2 ? malloc(old) : realloc(0, old);
         check(q && (uintptr_t)q % 16 == 0, "no new block", old);
         if (!q) return 1;
         for (size_t i = 0; i < old; i++) q[i] = 0xee;

@@ -18,7 +18,9 @@ musl overflows its stack; what velc does then is printed, not compared.
 memory.c makes each allocation of a call fail in turn. It must return
 REG_ESPACE or the normal result, and must not lose or misuse a block.
 
-blocks.c checks what the proof of the buffers trusts of realloc and free.
+blocks.c checks what the proofs trust of malloc, realloc and free.
+
+edges.c puts every object of the caller in front of a page without access.
 """
 import argparse
 import concurrent.futures as futures
@@ -128,7 +130,7 @@ def main():
                   for first in range(0, a.patterns, size) for key, program in cases.items()}
         limits = {(key, n): pool.submit(limit, program, n) for n in range(LIMITS) for key, program in cases.items()}
         alone = {name: {key: pool.submit(output, program, []) for key, program in build(work, a.musl, a.velc, name).items()}
-                 for name in ("memory", "blocks")}
+                 for name in ("memory", "blocks", "edges")}
         for mode in ("static", "dynamic"):
             tally = report[f"{mode} table"] = {"match": 0, "clamped": 0, "different": 0}
             (code, left), (other, right) = (tables[mode, side].result() for side in ("musl", "velc"))
