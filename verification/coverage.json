@@ -7568,11 +7568,13 @@
       "postimer::notification",
       "postimer::native_handle",
       "postimer::native_error",
-      "postimer::status_policy"
+      "postimer::status_policy",
+      "postimer::callback::pack",
+      "postimer::callback::unpack"
     ],
     "property": "Verified actual notification admission, scalar kernel handle range and exact Linux raw or errno return branches.",
     "trust": "Linux timer clock effects, shared clock/kernel ABI, C pointer validity, sigevent byte transfer, process and signal lifetime.",
-    "remaining": "SIGEV_THREAD userspace callbacks are explicitly refused. No end-to-end timing/signal or kernel safety proof."
+    "remaining": "The threads of SIGEV_THREAD are not modeled. No end-to-end timing/signal or kernel safety proof."
   },
   {
     "symbols": [

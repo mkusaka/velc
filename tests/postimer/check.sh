@@ -19,9 +19,7 @@ for owner in musl velc;do
     exe="$d/$owner";if [[ $form == owned ]];then exe="$d/owned";fi
     rc=0;timeout --kill-after=2 12 env -i LC_ALL=C "$exe" >"$d/$owner-$form.out"||rc=$?
     [[ $rc == 73 && $(sha256sum "$d/owned") == "$before" ]];cmp "$d/musl-static.out" "$d/$owner-$form.out"
-    if [[ $owner == velc ]];then
-     rc=0;timeout --kill-after=2 12 env -i LC_ALL=C "$exe" --unsupported-thread ||rc=$?;[[ $rc == 74 ]]
-    fi
+    rc=0;timeout --kill-after=2 12 env -i LC_ALL=C "$exe" --thread ||rc=$?;[[ $rc == 74 ]]
   done
 done
 for lang in c c++;do
@@ -29,4 +27,4 @@ for lang in c c++;do
  "$compiler" -x "$lang" -std="$std" -D_GNU_SOURCE -nostdinc -Iabi/musl/include -Werror -Wall -Wextra      -c tests/postimer/sdk.c -o "$d/sdk-$lang.o"
  [[ $(nm -u "$d/sdk-$lang.o"|awk '{print $2}'|sort|xargs) == 'timer_create timer_delete timer_getoverrun timer_gettime timer_settime times' ]]
 done
-echo "PASS native POSIX timers and times: static and owned PIE, owned child, deterministic errno, thread callback explicitly refused"
+echo "PASS native POSIX timers and times: static and owned PIE, owned child, deterministic errno, thread callback"

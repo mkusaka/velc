@@ -10,7 +10,8 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
-static void unused_callback(union sigval x){(void)x;_exit(97);}
+static volatile sig_atomic_t called;
+static void callback(union sigval x){called=x.sival_int;}
 #define K(x) do{if(!(x)){fprintf(stderr,"line %d errno %d\n",__LINE__,errno);return 1;}}while(0)
 static int fixture(void){
  _Static_assert(sizeof(struct sigevent)==64 && _Alignof(struct sigevent)==8 && sizeof(struct itimerspec)==32 && sizeof(struct tms)==32,"LP64");
@@ -69,9 +70,12 @@ static int fixture(void){
 int main(int n,char **args){
  (void)args;
  if(n>1){
-  struct sigevent ev={.sigev_notify=SIGEV_THREAD,.sigev_notify_function=unused_callback};
-  timer_t t=(timer_t)(uintptr_t)1234;
-  if(timer_create(CLOCK_MONOTONIC,&ev,&t)!=-1 || errno!=ENOTSUP || t!=(timer_t)(uintptr_t)1234)return 1;
+  struct sigevent ev={.sigev_notify=SIGEV_THREAD,.sigev_notify_function=callback,.sigev_value.sival_int=5};
+  timer_t t=0;
+  const struct itimerspec soon={{0,0},{0,1000000}};
+  K(timer_create(CLOCK_MONOTONIC,&ev,&t)==0 && (intptr_t)t<0 && timer_settime(t,0,&soon,0)==0);
+  for(int i=0;i<2000 && !called;i++)nanosleep(&(struct timespec){0,1000000},0);
+  K(called==5 && timer_delete(t)==0);
   return 74;
  }
  pid_t c=fork();K(c>=0);if(c==0)_exit(fixture());

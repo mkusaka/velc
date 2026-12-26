@@ -610,6 +610,7 @@ ROWS = [
     ("netdb", "standalone.rs", "describe", "if family==INET6 {", "if family!=INET6 {"),
     ("netdb", "velc-caller/src/lib.rs", "split", "requires k <= self.all().len(),", ""),
     ("netdb", "velc-caller/src/lib.rs", "spot", "requires i <= self.all().len(),", ""),
+    ("postimer", "callback.rs", "pack", "0x8000_0000_0000_0000 | (address >> 1)\n", "address >> 1\n"),
     ("cat", "standalone.rs", "snapshot_fd", "Some(mut m)=region(n)", "Some(mut m)=region(n-20)"),
     ("cat", "standalone.rs", "read_into", " || r as usize>left", ""),
     ("cat", "standalone.rs", "expand", "if p>=template.len(){break;}", ""),

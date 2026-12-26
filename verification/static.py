@@ -28,7 +28,7 @@ units = {
         "grammar": "skip take decimal precedence operator primary bin select expr evaluate"}),
     "cat": (131, {"": "secure_policy room path_room header_size word records bound find nul entry read_into snapshot snapshot_fd cut expand search message", "gettext": "delivery_category singular index_ok fallback_name translation position open_catalog read_file load prefix trim number plural_forms rule choice lookup"}),
     "confquery": (33, {"": "path_value conf_kind conf_budget page_size table_limit answer"}),
-    "postimer": (4, {"": "notification native_handle native_error status_policy"}),
+    "postimer": (9, {"": "notification native_handle native_error status_policy", "callback": "pack unpack"}),
     "cpuclock": (6, {"": "cpu_ticks seconds_difference cpu_id raw_error cpu_error millis"}),
     "ftw": (12, {"": "options route classify_error identity inspect_child child_budget in_mount layout next_level terminal_error visit_after"}),
     "xattr": (5, {"": "number int_word errno_word"}),

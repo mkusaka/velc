@@ -129,6 +129,8 @@ Chosen differences:
 - `fmal` is correctly rounded where musl's binary128 version is not.
 - `iconv` follows the standard for the four-byte characters of GB18030. musl
   gives other characters after U+D7FF, for example U+3404C for U+10000.
+- A timer with `SIGEV_THREAD` runs each call in a new thread, one after the
+  other. musl uses one thread for all calls and resets its thread data.
 - `stdatomic.h` is part of the prefix, and headers that only redirect do not
   print musl's warning.
 

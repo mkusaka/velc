@@ -8,6 +8,7 @@ use core::{
     ptr,
 };
 use vstd::prelude::*;
+mod callback;
 #[repr(C)]
 pub struct SigEvent {
     value: MaybeUninit<usize>,
@@ -46,8 +47,8 @@ unsafe extern "C" {
 }
 verus! {
 fn notification(n:i32)->(r:Result<bool,i32>)
- ensures r==match n{0|1=>Ok(false),4=>Ok(true),2=>Err(95i32),_=>Err(22i32)}
-{match n{0|1=>Ok(false),4=>Ok(true),2=>Err(95),_=>Err(22)}}
+ ensures r==match n{0|1=>Ok(false),4=>Ok(true),_=>Err(22i32)}
+{match n{0|1=>Ok(false),4=>Ok(true),_=>Err(22)}}
 fn native_handle(h:usize)->(r:Option<usize>)
  ensures r==if h<=0x7fffffff{Some(h)}else{None}
 {if h<=0x7fffffff{Some(h)}else{None}}
@@ -99,7 +100,8 @@ fn finish(r: usize, raw: bool) -> i32 {
     v
 }
 /// # Safety
-/// Event, if nonnull, names a valid initialized native sigevent. The output
+/// Event, if nonnull, names a valid initialized native sigevent. With
+/// SIGEV_THREAD its attributes are null or valid. The output
 /// must be writable on success. Notification values containing pointers are
 /// passed as bytes to Linux, never dereferenced here.
 #[unsafe(no_mangle)]
@@ -119,6 +121,9 @@ pub unsafe extern "C" fn timer_create(
         0
     } else {
         let n = unsafe { (&raw const (*event).notify).read() };
+        if n == 2 {
+            return unsafe { callback::create(clk, event, out) };
+        }
         let thread = match notification(n) {
             Ok(thread) => thread,
             Err(e) => {
@@ -151,6 +156,7 @@ pub unsafe extern "C" fn timer_create(
     r
 }
 /// # Safety
+/// `t` is a live timer; the kernel checks numbers that never were one.
 /// Value is a readable native itimerspec; optional old points to writable
 /// native itimerspec storage.
 #[unsafe(no_mangle)]
@@ -160,7 +166,7 @@ pub unsafe extern "C" fn timer_settime(
     value: *const TimerTime,
     old: *mut TimerTime,
 ) -> i32 {
-    let Some(id) = native_handle(t as usize) else {
+    let Some(id) = native_handle(unsafe { callback::kernel_handle(t) }) else {
         errno(22);
         return -1;
     };
@@ -176,25 +182,33 @@ pub unsafe extern "C" fn timer_settime(
     )
 }
 /// # Safety
+/// `t` is a live timer; the kernel checks numbers that never were one.
 /// Value is writable native itimerspec storage.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn timer_gettime(t: *mut c_void, value: *mut TimerTime) -> i32 {
-    let Some(id) = native_handle(t as usize) else {
+    let Some(id) = native_handle(unsafe { callback::kernel_handle(t) }) else {
         errno(22);
         return -1;
     };
     finish(syscall(224, id, value as usize, 0, 0), false)
 }
+/// # Safety
+/// `t` is a live timer; the kernel checks numbers that never were one.
 #[unsafe(no_mangle)]
-pub extern "C" fn timer_getoverrun(t: *mut c_void) -> i32 {
-    let Some(id) = native_handle(t as usize) else {
+pub unsafe extern "C" fn timer_getoverrun(t: *mut c_void) -> i32 {
+    let Some(id) = native_handle(unsafe { callback::kernel_handle(t) }) else {
         errno(22);
         return -1;
     };
     finish(syscall(225, id, 0, 0, 0), false)
 }
+/// # Safety
+/// `t` is a live timer; the kernel checks numbers that never were one.
 #[unsafe(no_mangle)]
-pub extern "C" fn timer_delete(t: *mut c_void) -> i32 {
+pub unsafe extern "C" fn timer_delete(t: *mut c_void) -> i32 {
+    if unsafe { callback::delete(t) } {
+        return 0;
+    }
     let Some(id) = native_handle(t as usize) else {
         return -22;
     };
