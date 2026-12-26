@@ -2381,8 +2381,7 @@
       "env::decisions::append_size",
       "env::decisions::first",
       "env::decisions::replace_entry",
-      "env::decisions::prepare_append",
-      "env::decisions::live"
+      "env::decisions::prepare_append"
     ],
     "property": "Key boundaries, first matching slot, allocation arithmetic, exact slot replacement and append with retained prefix and NUL.",
     "trust": "Readable external vectors and strings, raw byte and slot accesses, allocator operations, publication of environ; initial thread only.",
@@ -2396,8 +2395,7 @@
     "anchors": [
       "env::decisions::name",
       "env::decisions::matches",
-      "env::decisions::compact",
-      "env::decisions::live"
+      "env::decisions::compact"
     ],
     "property": "Stable compaction across all matching keys, exact terminator and unread tail preservation.",
     "trust": "Readable external vectors and strings, raw byte and slot accesses, allocator operations, publication of environ; initial thread only.",
@@ -2409,9 +2407,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "env::decisions::live"
+      "env::decisions::vector_len"
     ],
-    "property": "Ownership retention predicates used by reclamation, not global mutation.",
+    "property": "Number of entries that are given back, not the release itself.",
     "trust": "Readable external vectors and strings, raw byte and slot accesses, allocator operations, publication of environ; initial thread only.",
     "remaining": "Prove frame and release of each owned allocation after clearing."
   },
