@@ -36,6 +36,7 @@ def run(c):
         code, tail = "timeout", ""
     with lock:
         done[c] = {"code": code, "seconds": round(time.time() - t, 1), "tail": tail if code else ""}
+        print(code, done[c]["seconds"], c.replace("\n", " ")[:150], flush=True)
         json.dump(done, open(f"{out}.{os.getpid()}", "w"), indent=1); os.replace(f"{out}.{os.getpid()}", out)
 with cf.ThreadPoolExecutor(workers) as pool:
     list(pool.map(run, todo))

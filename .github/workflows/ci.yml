@@ -42,7 +42,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+        shard: [0/8, 1/8, 2/8, 3/8, 4/8, 5/8, 6/8, 7/8]
+        # The wrong versions of the proofs are one long command.
+        commands: ['^(?!.*verification/mutants[.]py)']
+        name: ['']
+        include:
+          - {name: mutants, shard: 0/1, commands: 'verification/mutants[.]py'}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,14 +62,16 @@ jobs:
           rm "$RUNNER_TEMP/built.tar.zst"
           # Some tests make a user namespace of their own.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - name: Run every eighth command of make check
-        run: SHARD=${{ matrix.shard }}/8 LIMIT=3600 tools/lab/ci-x86.sh python3 tools/lab/commands.py . result-${{ matrix.shard }}.json 2
+          # Ubuntu starts a crash reporter for each abort, which takes most of the time.
+          sudo sysctl -w kernel.core_pattern=core
+      - name: Run a part of the commands of make check
+        run: SHARD=${{ matrix.shard }} LIMIT=7200 tools/lab/ci-x86.sh python3 tools/lab/commands.py . result.json 2 '${{ matrix.commands }}'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: x86_64-check-${{ matrix.shard }}
+          name: x86_64-check-${{ matrix.name || strategy.job-index }}
           if-no-files-found: error
-          path: result-${{ matrix.shard }}.json
+          path: result.json
   x86_64-applications:
     needs: x86_64-build
     runs-on: ubuntu-24.04
@@ -82,6 +89,8 @@ jobs:
           tar -x -f "$RUNNER_TEMP/built.tar.zst"
           rm "$RUNNER_TEMP/built.tar.zst"
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          # Ubuntu starts a crash reporter for each abort, which takes most of the time.
+          sudo sysctl -w kernel.core_pattern=core
       - name: Run applications with both libraries
         run: TARGETS=applications LIMIT=3600 tools/lab/ci-x86.sh python3 tools/lab/commands.py . result-applications.json 1
       - name: Require full symbol parity on explicit release checks
@@ -149,6 +158,8 @@ jobs:
           tar -x -C "$HOME" -f "$RUNNER_TEMP/tools.tar.zst"
           rm "$RUNNER_TEMP/tools.tar.zst"
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          # Ubuntu starts a crash reporter for each abort, which takes most of the time.
+          sudo sysctl -w kernel.core_pattern=core
       - name: Build, then prove or compare with musl
         run: tools/aarch64/check.sh "$WORK/run" "$WORK/refs" "$(cat "$WORK/verus.path")" build ${{ matrix.groups }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
