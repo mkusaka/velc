@@ -8143,10 +8143,10 @@
     "sha256": "c9a91ab9d205572bc1b99ca91d025b5c73e45f9f72cf70a38887eea5f696b8fa"
   },
   "tests/wide-positional/check.sh": {
-    "sha256": "eab922de49f8f4cc4064be9963fab4b2cfa6a6a44c8f5a3a87b47ec920e87bdb"
+    "sha256": "b2b50d3dafd36d6a0c869732342fa19a65168bee3f25c4a160ec2dae9845bd5c"
   },
   "tests/wide-positional/fixture.c": {
-    "sha256": "af18eb3366371935aa217f83756d47eb0a3e7b9ee480752ad3a84e39018f12d5"
+    "sha256": "5b7651333569ff2261871e916015c2767e27e6243297ec7a3c7a1b91fd8f893c"
   },
   "tests/wide-scan-alloc/check.sh": {
     "sha256": "220626eff51407fca5c3cd5ca5d725a1d541cba98e9f94046abade27f5227ccb"

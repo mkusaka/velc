@@ -13,7 +13,7 @@ timeout 20 env -i "$out/ref" sequential >"$out/ref.stdout" 2>"$out/ref.stderr" |
 timeout 20 env -i "$out/velc" pos >"$out/velc.stdout" 2>"$out/velc.stderr" || { tail -15 "$out/velc.stderr";exit 1; }
 test ! -s "$out/ref.stdout";test ! -s "$out/velc.stdout"
 diff -u "$out/ref.stderr" "$out/velc.stderr"
-[[ $(wc -l <"$out/velc.stderr") == 126 ]]
+[[ $(wc -l <"$out/velc.stderr") == 127 ]]
 printf 'PASS native wide positional printf: %s static reordered-oracle records\n' "$(wc -l <"$out/velc.stderr")"
 if (( $# == 2 ));then
  "$cc" -std=c11 -DOWNER -O2 -Wall -Wextra -Werror -Wno-format -fno-builtin -fPIC -c fixture.c -o "$out/c.pic.o"

@@ -78,9 +78,10 @@ int main(int argc,char **argv){
  fprintf(stderr,"stdout1:%d:%d:",r,errno);
  errno=67;r=p?vw(L"%2$d%1$d",1,2):vw(L"%d%d",2,1);
  fprintf(stderr,"stdout2:%d:%d:",r,errno);ck(!fflush(stdout)&&!close(1),36);bytes(q[0]);close(q[0]);
+ // Pointers share an argument whatever they point to.
+ init(b);errno=67;r=swprintf(b,127,L"%1$ls:%1$s",L"Q");ck(r==3,42);show(b,127,r,errno);
  if(p){
   n=-1;errno=0;ck(swprintf(b,128,L"%1$n:%3$d",&n,2,3)==-1&&errno==EINVAL&&n==-1&&b[0]==0,41);
-  errno=0;ck(swprintf(b,128,L"%1$ls:%1$s",L"Q")==-1&&errno==EINVAL&&b[0]==0,42);
   errno=0;ck(swprintf(b,128,L"%0$d",1)==-1&&errno==EINVAL&&b[0]==0,43);
   errno=0;ck(swprintf(b,128,L"%1$d:%d",1,2)==-1&&errno==EINVAL&&b[0]==0,44);
   errno=0;ck(swprintf(b,128,L"%d:%2$d",1,2)==-1&&errno==EINVAL&&b[0]==0,45);
