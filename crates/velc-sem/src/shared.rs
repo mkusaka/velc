@@ -16,7 +16,12 @@
 //! operations are; the functions of `standalone.rs` that name `Queue` say what
 //! the kernel does; `live` there is the promise of the C caller.
 use crate::{ledger::*, steps::*};
-use vstd::{atomic::*, invariant::*, prelude::*, resource::{Loc, pcm::Resource}};
+use vstd::{
+    atomic::*,
+    invariant::*,
+    prelude::*,
+    resource::{Loc, pcm::Resource},
+};
 
 verus! {
 
