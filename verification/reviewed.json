@@ -8179,10 +8179,10 @@
     "sha256": "370483b13b623f6d6b39ff949346a499d597decdd1c1ef5bf33fc604c1aa73a9"
   },
   "tests/wide80/check.sh": {
-    "sha256": "17b428f096f7d7e8726602da0abb4d66f49b3a1471093b3d02f183db344cab4a"
+    "sha256": "b75b5a9444b85d1927de9e726508513e99887d43bf2f5225f4716b0df956d079"
   },
   "tests/wide80/fixture.c": {
-    "sha256": "4a69cbf974390eab13b70183f0614962e25576eeca21d62f05562746dc4120ea"
+    "sha256": "2735b5bfc493fcae38c3282db6afc6e957c5c79ec0fc2279b9f1cd3929c3a127"
   },
   "tests/widecoll/abi.py": {
     "sha256": "9bc16d2fbc1686b3d59ea15c4eef5c48f383987ea4249620f504f7b34cd4d7c4"
@@ -8605,7 +8605,7 @@
     "sha256": "4c9ac31400af337f8d50f8655a9bcb091d7c12337859bb250206f7cd8de4b628"
   },
   "verification/negative.sh": {
-    "sha256": "0e8a95fc4fb828306f90b5bbf1c3dd4e8bb0e43f0bdafd6f5c6b866486fac2ef"
+    "sha256": "66c179821a7d49b8cbcfdad4dbfe5bf1c9b9ecab3d68b6618e819c6f6f5a8c06"
   },
   "verification/orders.py": {
     "sha256": "43fb6ab6e8bd9c6a6bd9b4bd6a80f7851bba49329914967cc5b218ad60ca6d90"

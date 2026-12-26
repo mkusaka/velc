@@ -210,7 +210,7 @@ for unit in alloc rt stdio signal sync pie jump loader dl rng mremap procfd strf
             ;;
         strftime)
             source_file=standalone.rs
-            sed -i 's/if k>=53/if k>=52/' "$work/$source_file"
+            sed -i 's/wrapping_add(371)/wrapping_add(372)/' "$work/$source_file"
             ;;
         alloc)
             source_file=resize_tx.rs
@@ -278,7 +278,7 @@ for unit in alloc rt stdio signal sync pie jump loader dl rng mremap procfd strf
         stdio_wide_positional)
             crate=stdio
             source_file=wide_positional.rs
-            sed -i 's/{old==0||old==new}/{old==0||old!=new}/' "$work/$source_file"
+            sed -i 's/{old==0||old==new||/{old==0||old!=new||/' "$work/$source_file"
             ;;
         stdio_ungetwc)
             crate=stdio
