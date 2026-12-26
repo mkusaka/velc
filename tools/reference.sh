@@ -14,9 +14,17 @@ test "$(git -C musl rev-parse HEAD)" = "$rev"
 test "$(git -C musl rev-parse 'refs/tags/v1.2.6^{commit}')" = "$rev"
 git -C musl diff --quiet HEAD --
 if ! test -f musl-1.2.6.tar.gz; then
-  curl -fLSs --retry 3 --proto '=https' --proto-redir '=https' \
-    'https://musl.libc.org/releases/musl-1.2.6.tar.gz' -o musl-1.2.6.tar.gz.part
-  mv musl-1.2.6.tar.gz.part musl-1.2.6.tar.gz
+  # The server of musl is not always there. Whoever gives the file, the hash decides.
+  for url in https://musl.libc.org/releases/musl-1.2.6.tar.gz \
+      https://sources.buildroot.net/musl/musl-1.2.6.tar.gz \
+      https://distfiles.alpinelinux.org/distfiles/edge/musl-1.2.6.tar.gz \
+      https://sources.openwrt.org/musl-1.2.6.tar.gz; do
+    if curl -fLSs --connect-timeout 10 --max-time 120 --proto '=https' --proto-redir '=https' \
+        "$url" -o musl-1.2.6.tar.gz.part; then
+      mv musl-1.2.6.tar.gz.part musl-1.2.6.tar.gz
+      break
+    fi
+  done
 fi
 echo 'd585fd3b613c66151fc3249e8ed44f77020cb5e6c1e635a616d3f9f82460512a  musl-1.2.6.tar.gz' | sha256sum --check -
 tmp=$(mktemp -d "$PWD/check.XXXXXXXX")
