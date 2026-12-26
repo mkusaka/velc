@@ -127,6 +127,8 @@ Chosen differences:
   configuration `velc_stdio_aliases_musl126` gives musl's behaviour.
 - `mkstemp` and its relatives take their names from the kernel's random source.
 - `fmal` is correctly rounded where musl's binary128 version is not.
+- `iconv` follows the standard for the four-byte characters of GB18030. musl
+  gives other characters after U+D7FF, for example U+3404C for U+10000.
 - `stdatomic.h` is part of the prefix, and headers that only redirect do not
   print musl's warning.
 

@@ -787,6 +787,13 @@ ROWS = [
     ("resolver", "velc-caller/src/lib.rs", "skip", "        requires old(self).rest().len() > 0,\n", ""),
     ("resolver", "velc-caller/src/lib.rs", "at", "requires i < s.len(),", "requires i <= s.len(),"),
     ("resolver", "velc-caller/src/lib.rs", "at_mut", "requires i < old(s).len(),", ""),
+    ("iconv", "cells.rs", "grid", "a-low<rows && b-low<columns {", "a-low<=rows && b-low<columns {"),
+    ("iconv", "cells.rs", "sjis_cell", "if b<127 {b-64}", "if b<=158 {b-64}"),
+    ("iconv", "cells.rs", "sjis_bytes", "if row<62 {129}", "if row<84 {129}"),
+    ("iconv", "cells.rs", "big5_column", "(b-0x62)", "(b-0x61)"),
+    ("iconv", "cells.rs", "hkscs_cell", "a==0xff", "a==0"),
+    ("iconv", "cells.rs", "gb_column", "b==0xff", "b==0"),
+    ("iconv", "cells.rs", "gb_linear", "if n<39420 {", "if n<39421 {"),
 ]
 # Code that only exists on x86-64.
 X86_64_ROWS = [

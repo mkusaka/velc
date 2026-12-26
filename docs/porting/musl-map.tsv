@@ -292,8 +292,8 @@ src/locale/catopen	catopen	cat	-	cat=45
 src/locale/dcngettext	bindtextdomain dcgettext dcngettext dgettext dngettext	cat	-	cat=45
 src/locale/duplocale	__duplocale duplocale	mb	-	mb=73
 src/locale/freelocale	__freelocale freelocale	mb	-	mb=73
-src/locale/iconv	iconv iconv_open	iconv	-	iconv=31
-src/locale/iconv_close	iconv_close	iconv	-	iconv=31
+src/locale/iconv	iconv iconv_open	iconv	-	iconv=42
+src/locale/iconv_close	iconv_close	iconv	-	iconv=42
 src/locale/langinfo	__nl_langinfo __nl_langinfo_l nl_langinfo nl_langinfo_l	mb	-	mb=73
 src/locale/locale_map	-	-	-	-
 src/locale/localeconv	localeconv	mb	-	mb=73

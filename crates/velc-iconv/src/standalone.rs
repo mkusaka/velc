@@ -5,8 +5,10 @@ use core::{
     ptr,
 };
 use vstd::prelude::*;
+mod cells;
 mod name_proof;
 mod pages;
+use cells::*;
 use pages::PAGES;
 const UTF8: u8 = 1;
 const ASCII: u8 = 2;
@@ -21,6 +23,15 @@ const WCHAR: u8 = 10;
 const U16: u8 = 11;
 const U32: u8 = 12;
 const UCS: u8 = 13;
+const SJIS: u8 = 14;
+const EUCJP: u8 = 15;
+const ISO2022JP: u8 = 16;
+// musl converts only from the rest of these.
+const GB18030: u8 = 17;
+const GBK: u8 = 18;
+const GB2312: u8 = 19;
+const BIG5: u8 = 20;
+const EUCKR: u8 = 21;
 const BAD: usize = usize::MAX;
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
@@ -30,6 +41,7 @@ unsafe extern "C" {
 #[repr(C)]
 struct State {
     packed: usize,
+    /// The byte order once it is known, or the set that ISO-2022-JP is in.
     fixed: u8,
 }
 
@@ -105,21 +117,21 @@ fn encode_u8(c:u32)->(r:([u8;4],usize))
  else {([240+top as u8,128+b2,128+b1,128+b0],4)}
 }
 #[allow(clippy::question_mark)]
-fn first_byte(t:&[u32],c:u32)->(r:Option<u8>)
+fn first_byte(t:&[u16],c:u32)->(r:Option<u8>)
  requires t.len()<=256
  ensures match r {
-    Some(i)=>(i as usize)<t.len() && t@[i as int]==c &&
-        forall|j:int| 0<=j<i as int ==> #[trigger] t@[j]!=c,
-    None=>forall|i:int|0<=i<t.len() ==> #[trigger] t@[i]!=c,
+    Some(i)=>(i as usize)<t.len() && t@[i as int] as u32==c &&
+        forall|j:int| 0<=j<i as int ==> #[trigger] t@[j] as u32!=c,
+    None=>forall|i:int|0<=i<t.len() ==> #[trigger] t@[i] as u32!=c,
  }
 {
  let mut i=0;
  while i<t.len()
- invariant i<=t.len()<=256, forall|j:int| 0<=j<i ==> #[trigger] t@[j]!=c,
+ invariant i<=t.len()<=256, forall|j:int| 0<=j<i ==> #[trigger] t@[j] as u32!=c,
  decreases t.len()-i
  {
     let Some(v)=t.get(i) else{return None;};
-    if *v==c{return Some(i as u8);}
+    if *v as u32==c{return Some(i as u8);}
     i+=1;
  }
  None
@@ -153,10 +165,9 @@ fn substituted(c:u32,limit:u32)->(r:(u8,bool))
 fn ucs_scalar(c:u32)->(r:u32)
  ensures r<=65535,r==if c>=65536 {0xfffdu32}else{c}
 {if c>=65536 {0xfffd}else{c}}
-#[allow(clippy::manual_range_contains)]
 fn page_slot(id:u8)->(p:Option<usize>)
- ensures p.is_some()==(14<=id<=22),p.is_some() ==> p.unwrap()<9 && p.unwrap() as int==id as int-14
-{if id<14 || id>22 {None}else{Some((id-14) as usize)}}
+ ensures p.is_some()==(32<=id),p.is_some() ==> p.unwrap() as int==id as int-32
+{if id<32 {None}else{Some((id-32) as usize)}}
 fn bom16(c:u32,ucs:bool)->(r:(u8,usize))
  ensures r.1==if c==0xfeff||c==0xfffe{2usize}else{0usize},
  r.0==if ucs {if c==0xfffe{9u8}else{8u8}}else{if c==0xfffe{5u8}else{4u8}}
@@ -200,17 +211,8 @@ fn kind(name: &[u8]) -> Option<u8> {
         (b"iso646us", ASCII),
         (b"iso88591", LATIN1),
         (b"latin1", LATIN1),
-        (b"iso88592", 14),
-        (b"iso88594", 15),
-        (b"iso88595", 16),
-        (b"iso88599", 17),
-        (b"iso885910", 18),
-        (b"iso885913", 19),
-        (b"iso885914", 20),
-        (b"iso885915", 21),
-        (b"iso885916", 22),
     ];
-    name_proof::canonical(names, name)
+    name_proof::canonical(names, name).or_else(|| name_proof::canonical(&pages::NAMES, name))
 }
 fn generic(k: u8) -> bool {
     matches!(k, U16 | U32 | UCS)
@@ -224,8 +226,11 @@ pub unsafe extern "C" fn iconv_open(to: *const c_char, from: *const c_char) -> *
     let (Some(to), Some(from)) = (to, from) else {
         return ptr::without_provenance_mut(errs(22));
     };
+    if matches!(to, GB18030 | GBK | GB2312 | BIG5 | EUCKR) {
+        return ptr::without_provenance_mut(errs(22));
+    }
     let code = name_proof::packed(from, to);
-    if !generic(from) {
+    if !generic(from) && from != ISO2022JP {
         return ptr::without_provenance_mut(code);
     }
     let s = unsafe { malloc(core::mem::size_of::<State>()) }.cast::<State>();
@@ -255,6 +260,137 @@ pub unsafe extern "C" fn iconv_close(cd: *mut c_void) -> i32 {
     0
 }
 
+/// What the next bytes of the input are.
+enum Text {
+    Char(u32),
+    /// HKSCS has four characters that are two in Unicode.
+    Pair(u32, u32),
+    /// Another set of ISO-2022-JP.
+    Shift(u8),
+}
+/// A character that a table has, whose empty cells are zero.
+fn listed(c: u32) -> Result<u32, i32> {
+    if c == 0 { Err(84) } else { Ok(c) }
+}
+fn cell<const W: usize>(table: &[[u16; W]], at: Option<(usize, usize)>) -> Result<u32, i32> {
+    let (row, column) = at.ok_or(84)?;
+    listed(
+        table
+            .get(row)
+            .and_then(|r| r.get(column))
+            .map_or(0, |&c| c.into()),
+    )
+}
+/// The character `n` places after `first`, not counting the ones in `table`.
+fn unlisted<const W: usize>(table: &[[u16; W]], first: u32, n: u32, surrogates: bool) -> u32 {
+    let (mut low, mut last) = (first, first + n);
+    while low <= last {
+        let new = low..=last;
+        let mut more = 0;
+        for c in table.as_flattened() {
+            more += u32::from(new.contains(&u32::from(*c)));
+        }
+        if surrogates {
+            more += (last + 1).clamp(0xd800, 0xe000) - low.clamp(0xd800, 0xe000);
+        }
+        low = last + 1;
+        last += more;
+    }
+    last
+}
+fn decode_wide(bytes: [u8; 4], avail: usize, from: u8, set: u8) -> Result<(Text, usize), i32> {
+    let [a, b, _, _] = bytes;
+    let char = |c: u32, n: usize| Ok((Text::Char(c), n));
+    if from == ISO2022JP {
+        if a >= 128 {
+            return Err(84);
+        }
+        if a == 27 {
+            if avail < 3 {
+                return Err(22);
+            }
+            return shift_set(b, bytes[2]).map_or(Err(84), |s| Ok((Text::Shift(s), 3)));
+        }
+        return match set {
+            1 if a == b'\\' => char(0xa5, 1),
+            1 if a == b'~' => char(0x203e, 1),
+            2 | 3 if avail < 2 => Err(22),
+            2 | 3 => char(cell(&pages::JIS0208, grid(a, b, 0x21, 84, 94))?, 2),
+            4 => kana(a).map_or(Err(84), |c| char(c, 1)),
+            _ => char(a.into(), 1),
+        };
+    }
+    if a < 128 {
+        return char(a.into(), 1);
+    }
+    match from {
+        SJIS if (0xa1..=0xdf).contains(&a) => return char(u32::from(a) + 0xfec0, 1),
+        GB2312 if a < 0xa1 => return Err(84),
+        GBK if a == 128 => return char(0x20ac, 1),
+        GB18030 | GBK | GB2312 if a == 128 || a == 255 => return Err(84),
+        _ => {}
+    }
+    if avail < 2 {
+        return Err(22);
+    }
+    let c = match from {
+        SJIS => cell(&pages::JIS0208, sjis_cell(a, b))?,
+        EUCJP if a == 0x8e => {
+            if !(0xa1..=0xdf).contains(&b) {
+                return Err(84);
+            }
+            u32::from(b) + 0xfec0
+        }
+        EUCJP => cell(&pages::JIS0208, grid(a, b, 0xa1, 84, 94))?,
+        BIG5 => {
+            let column = big5_column(b).ok_or(84)?;
+            if (0xa1..0xfa).contains(&a) {
+                let c = cell(&pages::BIG5, Some(((a - 0xa1).into(), column)))?;
+                // Three characters after U+FFFF.
+                let high = a == 0xc8 && matches!(b, 0x7a | 0x7c | 0xa4);
+                c | u32::from(high) << 17
+            } else {
+                let (row, at) = hkscs_cell(a, column).ok_or(84)?;
+                let high = pages::HKSCS_HIGH
+                    .get(at / 16)
+                    .is_some_and(|w| w >> (at % 16) & 1 != 0);
+                let low = pages::HKSCS.get(row).and_then(|r| r.get(column));
+                let c = listed(low.map_or(0, |&c| c.into()) | u32::from(high) << 17)?;
+                if c >> 8 == 0xdc {
+                    let base = if c & 8 == 0 { 0xca } else { 0xea };
+                    let accent = if c & 4 == 0 { 0x304 } else { 0x30c };
+                    return Ok((Text::Pair(base, accent), 2));
+                }
+                c
+            }
+        }
+        EUCKR => match grid(a, b, 0xa1, 93, 94) {
+            Some(at) => cell(&pages::KSC, Some(at))?,
+            None => unlisted(&pages::KSC, 0xac00, hangul(a, b).ok_or(84)?, false),
+        },
+        _ => {
+            if from == GB2312 && b < 0xa1 {
+                return Err(84);
+            }
+            if let Some(column) = gb_column(b) {
+                cell(&pages::GB18030, Some((usize::from(a) - 0x81, column)))?
+            } else {
+                if from != GB18030 || !b.is_ascii_digit() {
+                    return Err(84);
+                }
+                if avail < 4 {
+                    return Err(22);
+                }
+                let c = match gb_linear(bytes).ok_or(84)? {
+                    Linear::Basic(n) => unlisted(&pages::GB18030, 0x80, n, true),
+                    Linear::Other(c) => c,
+                };
+                return char(c, 4);
+            }
+        }
+    };
+    char(c, 2)
+}
 fn decode(bytes: [u8; 4], avail: usize, from: u8) -> Result<(u32, usize), i32> {
     if from == UTF8 {
         return decode_utf8(bytes, avail);
@@ -267,9 +403,12 @@ fn decode(bytes: [u8; 4], avail: usize, from: u8) -> Result<(u32, usize), i32> {
         return if a < 128 { Ok((a as u32, 1)) } else { Err(84) };
     }
     if let Some(p) = page_slot(from) {
-        // page_slot proves p<9; a originates in a single byte.
-        let c = unsafe { *PAGES.get_unchecked(p).get_unchecked(a as usize) };
-        return if scalar(c) { Ok((c, 1)) } else { Err(84) };
+        let c = PAGES.get(p).map_or(0, |page| page[usize::from(a)].into());
+        return if c != 0 || a == 0 {
+            Ok((c, 1))
+        } else {
+            Err(84)
+        };
     }
     if matches!(from, U32LE | U32BE | WCHAR) {
         if avail < 4 {
@@ -302,7 +441,75 @@ fn decode(bytes: [u8; 4], avail: usize, from: u8) -> Result<(u32, usize), i32> {
     }
     Ok((pair(hi, lo), 4))
 }
-fn encode(c: u32, to: u8) -> ([u8; 4], usize, bool) {
+/// The cell of a character in JIS X 0208.
+fn jis_cell(c: u32) -> Option<(usize, usize)> {
+    let split = |at: u16| (usize::from(at >> 8), usize::from(at & 255));
+    let get = |&at: &u16| {
+        let (row, column) = split(at);
+        pages::JIS0208
+            .get(row)
+            .and_then(|r| r.get(column))
+            .map_or(0, |&c| c.into())
+    };
+    let at = pages::JIS_ORDER.partition_point(|at| get(at) < c);
+    let found = pages::JIS_ORDER.get(at).filter(|at| get(at) == c)?;
+    Some(split(*found))
+}
+const MOST: usize = 8;
+fn encode_wide(c: u32, to: u8) -> ([u8; MOST], usize, bool) {
+    if c < 128 {
+        return ([c as u8, 0, 0, 0, 0, 0, 0, 0], 1, false);
+    }
+    let half = half_kana(c);
+    match to {
+        SJIS => match (c, half) {
+            (0xa5, _) => return ([b'\\', 0, 0, 0, 0, 0, 0, 0], 1, true),
+            (0x203e, _) => return ([b'~', 0, 0, 0, 0, 0, 0, 0], 1, true),
+            (_, Some(k)) => return ([k + 0x80, 0, 0, 0, 0, 0, 0, 0], 1, false),
+            _ => {}
+        },
+        EUCJP => {
+            if let Some(k) = half {
+                return ([0x8e, k + 0x80, 0, 0, 0, 0, 0, 0], 2, false);
+            }
+        }
+        _ => {
+            let one = match (c, half) {
+                (0xa5, _) => Some((b'J', b'\\')),
+                (0x203e, _) => Some((b'J', b'~')),
+                (_, Some(k)) => Some((b'I', k)),
+                _ => None,
+            };
+            if let Some((set, k)) = one {
+                return ([27, b'(', set, k, 27, b'(', b'B', 0], 7, false);
+            }
+        }
+    }
+    let Some((row, column)) = jis_cell(c).filter(|&(row, column)| row < 84 && column < 94) else {
+        return ([b'*', 0, 0, 0, 0, 0, 0, 0], 1, true);
+    };
+    let (row, column) = (row as u8, column as u8);
+    match to {
+        SJIS => {
+            let (a, b) = sjis_bytes(row, column);
+            ([a, b, 0, 0, 0, 0, 0, 0], 2, false)
+        }
+        EUCJP => ([row + 0xa1, column + 0xa1, 0, 0, 0, 0, 0, 0], 2, false),
+        _ => (
+            [27, b'$', b'B', row + 0x21, column + 0x21, 27, b'(', b'B'],
+            8,
+            false,
+        ),
+    }
+}
+fn encode(c: u32, to: u8) -> ([u8; MOST], usize, bool) {
+    if matches!(to, SJIS | EUCJP | ISO2022JP) {
+        return encode_wide(c, to);
+    }
+    let ([a, b, c, d], n, replaced) = encode_short(c, to);
+    ([a, b, c, d, 0, 0, 0, 0], n, replaced)
+}
+fn encode_short(c: u32, to: u8) -> ([u8; 4], usize, bool) {
     match to {
         UTF8 => {
             let (b, n) = encode_u8(c);
@@ -338,14 +545,15 @@ fn encode(c: u32, to: u8) -> ([u8; 4], usize, bool) {
             }
         }
         _ => {
-            if let Some(p) = page_slot(to) {
-                let table = unsafe { PAGES.get_unchecked(p) };
-                if table.get(c as usize) == Some(&c) {
+            // Not every page has the ASCII characters in their places.
+            if let Some(page) = page_slot(to).and_then(|p| PAGES.get(p)) {
+                if page.get(c as usize).is_some_and(|&v| u32::from(v) == c) {
                     return ([c as u8, 0, 0, 0], 1, false);
                 }
-                if let Some(pos) = first_byte(table, c) {
+                if let Some(pos) = first_byte(page, c) {
                     return ([pos, 0, 0, 0], 1, false);
                 }
+                return ([first_byte(page, 42).unwrap_or(42), 0, 0, 0], 1, true);
             }
             ([42, 0, 0, 0], 1, true)
         }
@@ -424,11 +632,49 @@ pub unsafe extern "C" fn iconv(
         } else {
             mode
         };
-        let (scalar, used) = match decode(bytes, avail, from) {
+        let decoded = if (SJIS..=EUCKR).contains(&from) {
+            let set = if state.is_null() {
+                0
+            } else {
+                unsafe { (*state).fixed }
+            };
+            decode_wide(bytes, avail, from, set)
+        } else {
+            decode(bytes, avail, from).map(|(c, n)| (Text::Char(c), n))
+        };
+        let (text, used) = match decoded {
             Ok(pair) => pair,
             Err(e) => return errs(e),
         };
-        let (encoded, written, replaced) = encode(scalar, to);
+        let mut encoded = [0; 2 * MOST];
+        let mut written = 0;
+        let mut replaced = false;
+        let mut add = |c| {
+            let (bytes, n, other) = encode(c, to);
+            for (to, from) in encoded.iter_mut().skip(written).zip(bytes) {
+                *to = from;
+            }
+            written += n;
+            replaced |= other;
+        };
+        match text {
+            Text::Char(c) => add(c),
+            Text::Pair(a, b) => {
+                add(a);
+                add(b);
+            }
+            Text::Shift(set) => {
+                let Some((left, _)) = budget(remaining, used, 0, 0) else {
+                    return errs(22);
+                };
+                unsafe {
+                    (*state).fixed = set;
+                    input.write(p.add(used));
+                    il.write(left);
+                }
+                continue;
+            }
+        }
         if output.is_null() || ol.is_null() {
             return errs(7);
         }

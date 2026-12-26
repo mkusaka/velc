@@ -1093,7 +1093,7 @@ textdomain	gettext	unproven
 textdomain	ngettext	unproven		
 textdomain	textdomain	partial	attempt choose_domain domain_count queue try_owned wait_owned	exchange glance live_signed park pause store swap
 mo	__mo_lookup	partial	extent index_offset pin_room search_mid step_search table_room	
-iconv	iconv	partial	bom16 bom32 budget continuation decode_utf8 encode_u8 first_byte page_slot pair scalar second split_pair substituted ucs_scalar utf8_start word16	
+iconv	iconv	partial	big5_column bom16 bom32 budget continuation decode_utf8 encode_u8 first_byte gb_column gb_linear grid half_kana hangul hkscs_cell kana page_slot pair scalar second shift_set sjis_bytes sjis_cell split_pair substituted ucs_scalar utf8_start word16	
 iconv	iconv_close	partial	close_kind	
 iconv	iconv_open	partial	alias canonical fuzzy packed take_term	
 ipc	ftok	partial	key_bits	
