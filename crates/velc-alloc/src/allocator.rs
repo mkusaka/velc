@@ -20,6 +20,8 @@ use super::resize_tx::MUSL_SIZE_LIMIT;
 
 unsafe extern "C" {
     fn __errno_location() -> *mut c_int;
+    #[cfg_attr(test, link_name = "getauxval")]
+    fn __getauxval(kind: usize) -> usize;
 }
 
 verus! {
@@ -334,9 +336,10 @@ pub unsafe extern "C" fn memalign(align: usize, size: usize) -> *mut c_void {
 }
 #[cfg_attr(not(test), unsafe(export_name = "__velc_valloc"))]
 pub unsafe extern "C" fn valloc(size: usize) -> *mut c_void {
-    // Linux/x86-64 LP64 native PAGE_SIZE; the verified mapping envelope and
-    // runtime SDK use the same 4096-byte base page throughout.
-    unsafe { public::aligned_alloc(4096, size) }
+    // The page of the kernel (AT_PAGESZ) can be larger than 4096 bytes. The
+    // allocator itself takes and returns whole mappings only, so it need not
+    // know.
+    unsafe { public::aligned_alloc(__getauxval(6).max(4096), size) }
 }
 
 #[cfg_attr(not(test), unsafe(export_name = "__velc_posix_memalign"))]
