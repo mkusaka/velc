@@ -3,8 +3,11 @@ set -euo pipefail
 source "$(dirname "$0")/../../tools/env.sh"
 stage=$(realpath "${1:-$ROOT/target/velc}")
 work=$(mktemp -d); trap 'rm -rf -- "$work"' EXIT
+source "$ROOT/verification/stage_sources.sh"
+# As the build does: the unit contains the lock, whose futex contracts are in
+# the trust ledger, so --no-cheating would refuse it before any proof.
 for name in offset errno; do
-    dir="$work/$name"; mkdir "$dir"; cp "$ROOT"/crates/velc-thread_meta/src/*.rs "$dir/"; cd "$dir"
+    cd "$(stage_verifier_sources "$work/$name" thread_meta)"
     python3 - "$name" <<'PY'
 from pathlib import Path
 import sys
@@ -15,7 +18,7 @@ assert s.count(a)==1
 p.write_text(s.replace(a,b))
 PY
     rc=0
-    verus --no-cheating --output-json --compile --crate-name velc_thread_meta --crate-type lib \
+    verus --output-json --compile --crate-name velc_thread_meta --crate-type lib \
         --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 --emit obj \
         -D warnings standalone.rs -o bad.o >bad.json 2>bad.err || rc=$?
     test "$rc" = 1 && test ! -e bad.o

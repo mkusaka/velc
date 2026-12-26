@@ -13,8 +13,10 @@ a="(143,[tid,addr,0,0,0,0])"
 assert s.count(a)==1
 p.write_text(s.replace(a,"(143,[0,addr,0,0,0,0])"))
 PY
+# As the build does: the unit contains the lock, whose futex contracts are in
+# the trust ledger, so --no-cheating would refuse it before any proof.
 rc=0
-verus --no-cheating --output-json --compile --crate-name velc_thread_meta --crate-type lib \
+verus --output-json --compile --crate-name velc_thread_meta --crate-type lib \
     --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 --emit obj \
     -D warnings standalone.rs -o bad.o >bad.json 2>bad.err || rc=$?
 test "$rc" = 1 && test ! -f bad.o
