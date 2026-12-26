@@ -179,8 +179,8 @@ unsafe fn skip(start:usize,b:Buffer,question:bool,count:u16)->(r:Option<usize>)
 }
 }
 /// # Safety
-/// Same readable C allocation, ptr through (but not including) end. Extent
-/// must be at most INT_MAX. Count is nonnegative.
+/// Same readable C allocation, ptr through (but not including) end. Like the
+/// reference, the result is narrowed to int.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ns_skiprr(
     ptr: *const u8,
@@ -188,8 +188,11 @@ pub unsafe extern "C" fn ns_skiprr(
     section: i32,
     count: i32,
 ) -> i32 {
+    if count == 0 {
+        return 0;
+    }
     let len = unsafe { end.offset_from(ptr) };
-    if len < 0 || len > i32::MAX as isize || count < 0 {
+    if len < 0 || count < 0 {
         return fail(SIZE);
     }
     let b = Buffer {
@@ -216,14 +219,14 @@ pub unsafe extern "C" fn ns_skiprr(
 /// extent and a distinct writable ns_msg. Keep the packet alive while in use.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ns_initparse(msg: *const u8, length: i32, handle: *mut Msg) -> i32 {
+    unsafe {
+        (&raw mut (*handle).begin).write(msg);
+        (&raw mut (*handle).end).write(msg.wrapping_offset(length as isize));
+    }
     let Ok(len) = usize::try_from(length) else {
         return fail(SIZE);
     };
     let b = Buffer { begin: msg, len };
-    unsafe {
-        (&raw mut (*handle).begin).write(msg);
-        (&raw mut (*handle).end).write(b.at(len));
-    }
     if len < 12 {
         return fail(SIZE);
     }
