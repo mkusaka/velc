@@ -13,8 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 # particular the raw instruction wrappers (except the proved mask composers) and C adapters are outside the verus! regions.
 TRUST = {
     "mem": {"platform", "associate"},
-    "wide": {"view","read","write"},
-    "wide_ops": {"capture","put","slot_get","slot_put"},
+    "extent": {"element", "load"},
+    "wide": {"ordered"},
     "verified_scan": {"observe"},
     "verified_find": {"observe"},
     "sort": {"raw_search_compare", "raw_compare", "swap_word"},
@@ -35,7 +35,7 @@ AARCH64 = {
     "verified_copy": {"text16", "put16"},
     "verified_find": {"starts16"},
     "verified_scan": {"quiet_in_block", "quiet16", "equal16", "group_lacks"},
-    "wide": {"words_in_block", "words4", "move4"},
+    "wide": {"zero_marks", "move4"},
 }
 
 
@@ -93,11 +93,12 @@ for mod, funcs in {
         if full not in data["func-details"]:
             missing.append(full)
 for module, items in {
+    "extent": "store Extent::split_off Extent::join Extent::place_of",
     "ctype": "isalnum isalpha isascii isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper toascii __isalnum_l __isalpha_l __isblank_l __iscntrl_l __isdigit_l __isgraph_l __islower_l __isprint_l __ispunct_l __isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l",
     "path": "basename dirname base_nonempty dir_nonempty",
-    "strings::wide": "width length order cmp search find copying window first_substring suffix_until_nul first_short substring wcslen wcsnlen wcscmp wcsncmp wcschr wcsrchr wcscpy wcsncpy wcpcpy wcpncpy wcsstr wcswcs key_plan transform",
-    "strings::wide::wide_ops": "c_extent append_at concatenate has span span_entry pbrk plan materialize apply_token token_entry token",
-    "strings::wide::column_width": "classify narrowing span wcwidth wcswidth",
+    "strings::wide": "width length order cmp search copying window first_substring suffix_until_nul first_short substring compare find copying_end key_plan transform collate",
+    "strings::wide::wide_ops": "c_extent append_at concatenate has span span_entry pbrk plan materialize apply_token token",
+    "strings::wide::column_width": "classify narrowing span wcwidth columns",
     "ctype::table": "mask case_slot masks cases bias",
     "math::fenv": "read_flags add_flags clear_flags mode replace_mode",
     "math::adjacent80": "nan80 step80 rank_after80 plan80",

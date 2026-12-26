@@ -12,6 +12,10 @@
 )))]
 compile_error!("velc requires Linux x86_64 or AArch64 with LP64 pointers");
 
+mod extent;
+#[cfg(target_arch = "aarch64")]
+mod lanes;
+
 #[path = "../../velc-mem/src/lib.rs"]
 mod memory;
 

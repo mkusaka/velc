@@ -14,10 +14,9 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 PIN = ROOT / "verification/reviewed.json"
 EXPECTED_LINKER_ATTRS = {
-    "crates/velc-string/src/width.rs": "wcwidth wcswidth",
+    "crates/velc-string/src/width.rs": "wcwidth",
     "crates/velc-pattr/src/standalone.rs": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy",
     "crates/velc-wait/src/c11.rs": "mtx_destroy cnd_destroy",
-    "crates/velc-string/src/wide.rs": "wcslen wcsnlen wcscmp wcsncmp wcschr wcsrchr wcscpy wcsncpy wcpcpy wcpncpy wcsstr wcswcs wcscoll __wcscoll_l",
     "crates/velc-sigmask/src/standalone.rs": "__libc_current_sigrtmin __libc_current_sigrtmax",
     "crates/velc-jump/src/standalone.rs": "__sigsetjmp_tail longjmp",
     "crates/velc-sem/src/standalone.rs": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
@@ -359,13 +358,6 @@ def inspect(path, data):
                 decl = DECL.match(tail[m.end():] if m else tail.lstrip())
                 if not decl or (decl[1] == "memcpy") != bool(m):
                     raise ValueError("unexpected memcpy entry section/name")
-                if m:
-                    tail = tail[m.end():]
-            if path == "crates/velc-string/src/wide.rs":
-                m = re.match(r'\s*#\[unsafe\(link_section = "\.text\.velc\.(wcsstr|wcswcs|wcscoll)"\)\]\s*', tail)
-                decl = DECL.match(tail[m.end():] if m else tail.lstrip())
-                if not decl or (decl[1] in {"wcsstr", "wcswcs", "wcscoll"}) != bool(m) or (m and m[1] != decl[1]):
-                    raise ValueError(f"unexpected wide substring entry section/name in {path}")
                 if m:
                     tail = tail[m.end():]
             destination = linked

@@ -1,31 +1,28 @@
 //! Linux wchar_t word-string functions. The unit is i32 everywhere, but the C
 //! type is signed on x86_64 and unsigned on AArch64, which decides the order.
 #![cfg_attr(test, allow(dead_code))]
+#![allow(clippy::too_many_arguments)] // Rights and ghost views are erased.
+use crate::extent::{load as read, store as write, Extent};
+#[cfg(target_arch = "aarch64")]
+use crate::lanes::{first_word, first_word_from};
+#[cfg(verus_keep_ghost)]
+use crate::{extent::width as width_of, lanes::word_mark};
 use vstd::prelude::*;
 verus! {
 pub open spec fn ceiling()->int {isize::MAX as int / 4}
-uninterp spec fn input(p:*const i32)->Seq<i32>;
 spec fn z(a:Seq<i32>,n:usize)->bool {
     a.len()<=ceiling() && (n<=a.len() || 0<a.len()&&a[a.len()-1]==0)
 }
 spec fn prefix(a:Seq<i32>,n:int)->bool{forall|i:int|0<=i<n ==> #[trigger] a[i]!=0}
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn view(_p:*const i32,_n:usize)->(r:Ghost<Seq<i32>>)
-   ensures r@==input(_p),z(r@,_n),
-     r@.len()>0 ==> _p as usize != 0 && _p as usize as int + 4*(r@.len()-1) <= usize::MAX
-{Ghost(input(_p))}
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn read(p:*const i32,i:usize,Ghost(a):Ghost<Seq<i32>>)->(r:i32)
-    requires a==input(p),i<a.len()
-    ensures r==a[i as int]
-{unsafe{p.add(i).read()}}
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn write(p:*mut i32,i:usize,v:i32,_bound:usize)
-    requires i<_bound
-{unsafe{p.add(i).write(v);}}
+/// The bytes of element i do not wrap.
+proof fn inside_array(p:*const i32,i:usize,n:int)
+    requires i<n,p@.addr+n*width_of::<i32>()<=usize::MAX
+    ensures p@.addr+4*i+4<=usize::MAX
+{
+    broadcast use vstd::layout::layout_of_primitives;
+    assert(n*4>=(i+1)*4);
+    assert(width_of::<i32>()==4);
+}
 #[inline(always)]
 unsafe fn ptr(p:*const i32,i:usize)->(r:*mut i32)
     ensures r@.provenance == p@.provenance,
@@ -42,94 +39,130 @@ unsafe fn ptr(p:*const i32,i:usize)->(r:*mut i32)
 // See skip_quiet in verified_scan.rs: a skip claims nothing about its result.
 #[cfg(not(target_arch="aarch64"))]
 #[inline(always)]
-unsafe fn skip_words(p:*const i32,n:usize,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
-    requires a==input(p),z(a,n)
+unsafe fn skip_words(p:*const i32,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
+    requires ma.shows(p,a),z(a,n)
     ensures r<=a.len(),r<=n,prefix(a,r as int)
 {
     let _=(p,n);
     0
 }
-/// Observe the words from index i to the end of their 16-byte block.
+/// Which of the four words at `block` are zero.
 ///
-/// Trusted: the mask gives the earliest zero word, so the result stays within
-/// the array: z() ends it with a zero unless n is inside. Other words of the
-/// block are loaded but do not influence the result; they are in the same page
-/// as the readable word i.
+/// The aligned block may reach over both ends of the array. Nothing is said of the
+/// words outside; they can be loaded since the block lies in the page of an element.
 #[cfg(target_arch="aarch64")]
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn words_in_block(p:*const i32,i:usize,n:usize,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
-    requires a==input(p),z(a,n),i<n,i<a.len(),prefix(a,i as int),p as usize%4==0
+unsafe fn zero_marks(block:*const i32,Ghost(p):Ghost<*const i32>,Ghost(first):Ghost<int>,
+        Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(mask:u64)
+    requires ma.shows(p,a),-4<first<a.len(),block@.addr%16==0,block@.addr==p@.addr+4*first,
+        block@.provenance==p@.provenance
+    ensures forall|j:int| 0<=j<4&&0<=first+j<a.len() ==> #[trigger] word_mark(mask,j)==(a[first+j]==0)
+{
+    // SAFETY: an aligned block that holds an element.
+    unsafe{super::block::zero_words(block)}
+}
+/// Pass over words up to the end of the 16-byte block of index i.
+#[cfg(target_arch="aarch64")]
+#[inline(always)]
+unsafe fn words_in_block(p:*const i32,i:usize,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
+    requires ma.shows(p,a),z(a,n),i<n,i<a.len(),prefix(a,i as int),p as usize%4==0
     ensures 4*r<=16-(p as usize+4*i)%16,i+r<=n,i+r<=a.len(),prefix(a,i+r)
 {
-    let at=p.wrapping_add(i);
-    let left=(at as usize%16)/4;
-    // SAFETY: the aligned block holds the readable word i.
-    let mask=unsafe{super::block::zero_words(at.wrapping_sub(left))}>>(16*left);
-    let r=if mask==0{4-left}else{(mask.trailing_zeros()/16) as usize};
-    if r<n-i{r}else{n-i}
+    proof{ma.place_of();}
+    proof{inside_array(p,i,ma.image().len() as int);}
+    let at=p.addr()+4*i;
+    let left=(at%16)/4;
+    let ghost first=i-left;
+    // SAFETY: the aligned block holds word i.
+    let mask=unsafe{zero_marks(p.with_addr(at-4*left),Ghost(p),Ghost(first),Tracked(ma),Ghost(a))};
+    let r=first_word_from(mask,left);
+    let r=if r<n-i{r}else{n-i};
+    proof{within_marks(a,n,mask,first,i as int,i+r);}
+    r
+}
+/// Marks of words that are not in the array do not matter, since a zero comes first.
+#[cfg(target_arch="aarch64")]
+proof fn within_marks(a:Seq<i32>,n:usize,mask:u64,first:int,from:int,to:int)
+    requires z(a,n),0<=first+4,first<=from<=to<=first+4,0<=from<a.len(),to<=n,prefix(a,from),
+        forall|j:int| 0<=j<4&&0<=first+j<a.len() ==> #[trigger] word_mark(mask,j)==(a[first+j]==0),
+        forall|j:int| from-first<=j<to-first ==> !#[trigger] word_mark(mask,j)
+    ensures to<=a.len(),prefix(a,to)
+{
+    if to>a.len(){
+        assert(a[a.len()-1]==0);
+        assert(word_mark(mask,a.len()-1-first));
+    }
+    assert forall|k:int|0<=k<to implies #[trigger] a[k]!=0 by{
+        if k>=from{assert(!word_mark(mask,k-first));}
+    }
 }
 /// As words_in_block for a whole aligned block before the bound.
 #[cfg(target_arch="aarch64")]
-#[verifier::external_body]
 #[inline(always)]
-unsafe fn words4(p:*const i32,i:usize,_n:usize,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
-    requires a==input(p),z(a,_n),i+4<=_n,i<a.len(),prefix(a,i as int),(p as usize+4*i)%16==0
+unsafe fn words4(p:*const i32,i:usize,_n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
+    requires ma.shows(p,a),z(a,_n),i+4<=_n,i<a.len(),prefix(a,i as int),(p as usize+4*i)%16==0
     ensures r<=4,i+r<=a.len(),prefix(a,i+r)
 {
-    // SAFETY: the aligned block holds the readable word i.
-    let mask=unsafe{super::block::zero_words(p.wrapping_add(i))};
-    if mask==0{4}else{(mask.trailing_zeros()/16) as usize}
+    proof{
+        ma.place_of();
+        inside_array(p,i,ma.image().len() as int);
+    }
+    // SAFETY: the aligned block holds word i.
+    let mask=unsafe{zero_marks(p.with_addr(p.addr()+4*i),Ghost(p),Ghost(i as int),Tracked(ma),Ghost(a))};
+    let r=first_word(mask);
+    proof{within_marks(a,_n,mask,i as int,i as int,i+r);}
+    r
 }
 #[cfg(target_arch="aarch64")]
 #[inline(always)]
-unsafe fn skip_words(p:*const i32,n:usize,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
-    requires a==input(p),z(a,n)
+unsafe fn skip_words(p:*const i32,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
+    requires ma.shows(p,a),z(a,n)
     ensures r<=a.len(),r<=n,prefix(a,r as int)
 {
     // C aligns the array; other callers get the loop over single words.
     if n==0||!(p as usize).is_multiple_of(4){return 0;}
     let whole=(16-p as usize%16)/4;
     // SAFETY: word 0 is in the array.
-    let r=unsafe{words_in_block(p,0,n,Ghost(a))};
+    let r=unsafe{words_in_block(p,0,n,Tracked(ma),Ghost(a))};
     if r<whole{return r;}
     let mut i=whole;
     while n-i>=4
-        invariant a==input(p),z(a,n),i<=a.len(),i<=n,prefix(a,i as int),(p as usize+4*i)%16==0
+        invariant ma.shows(p,a),z(a,n),i<=a.len(),i<=n,prefix(a,i as int),(p as usize+4*i)%16==0
         decreases n-i
     {
         proof{if i==a.len(){assert(a[a.len()-1]!=0);assert(false);}}
         // SAFETY: word i is in the array and starts an aligned block.
-        let r=unsafe{words4(p,i,n,Ghost(a))};
+        let r=unsafe{words4(p,i,n,Tracked(ma),Ghost(a))};
         if r<4{return i+r;}
         i+=4;
     }
     i
 }
 #[inline(always)]
-unsafe fn width(p:*const i32,n:usize,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
-    requires a==input(p),z(a,n)
+unsafe fn width(p:*const i32,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
+    requires ma.shows(p,a),z(a,n)
     ensures r<=a.len(),r<=n,prefix(a,r as int),r<n ==> r<a.len()&&a[r as int]==0
 {
     // SAFETY: the same readable array.
-    let mut i=unsafe{skip_words(p,n,Ghost(a))};
+    let mut i=unsafe{skip_words(p,n,Tracked(ma),Ghost(a))};
     while i<n
-        invariant a==input(p),z(a,n),i<=a.len(),i<=n,prefix(a,i as int)
+        invariant ma.shows(p,a),z(a,n),i<=a.len(),i<=n,prefix(a,i as int)
         decreases n-i
     {
         proof{if i==a.len(){assert(a[a.len()-1]!=0);assert(false);}}
-        if unsafe{read(p,i,Ghost(a))}==0{return i;}
+        if read(p,i,Tracked(ma),Ghost(a))==0{return i;}
         proof{assert(prefix(a,i+1));}
         i+=1;
     }
     i
 }
 #[inline(always)]
-unsafe fn length(p:*const i32,n:usize)->(r:usize)
-    ensures r<=ceiling(),r<=n
+unsafe fn length(p:*const i32,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
+    requires ma.shows(p,a),z(a,n)
+    ensures r<=ceiling(),r<=n,prefix(a,r as int),r<n ==> r<a.len()&&a[r as int]==0
 {
-    let Ghost(a)=unsafe{view(p,n)};
-    unsafe{width(p,n,Ghost(a))}
+    unsafe{width(p,n,Tracked(ma),Ghost(a))}
 }
 
 #[cfg(not(target_arch="aarch64"))]
@@ -166,7 +199,6 @@ spec fn lex_answer(a:Seq<i32>,b:Seq<i32>,n:usize,r:i32)->bool {
    &&& exists|i:int| #[trigger] stop(a,b,n,i) && at_stop(a,b,n,i)==r
    &&& forall|i:int,j:int| #[trigger] stop(a,b,n,i) && #[trigger] stop(a,b,n,j) ==> i==j
 }
-pub closed spec fn returned_order(a:*const i32,b:*const i32,n:usize,r:i32)->bool { lex_answer(input(a),input(b),n,r) }
 proof fn no_earlier_stop(a:Seq<i32>,b:Seq<i32>,n:usize,i:int,j:int)
  requires stop(a,b,n,i),stop(a,b,n,j),i<j
  ensures false
@@ -174,15 +206,15 @@ proof fn no_earlier_stop(a:Seq<i32>,b:Seq<i32>,n:usize,i:int,j:int)
  assert(a[i]==b[i] && a[i]!=0);
 }
 #[inline(always)]
-unsafe fn cmp(p:*const i32,q:*const i32,n:usize,Ghost(a):Ghost<Seq<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:i32)
-    requires a==input(p),b==input(q),z(a,n),z(b,n)
+unsafe fn cmp(p:*const i32,q:*const i32,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:i32)
+    requires ma.shows(p,a),mb.shows(q,b),z(a,n),z(b,n)
     ensures exists |i:int| 0<=i<=n && i<=a.len() && i<=b.len() && #[trigger] equal_prefix(a,b,i)
         && (i==n && r==0 || i<n && i<a.len() && i<b.len() &&
               (a[i]!=b[i] || a[i]==0) && r==if below(a[i],b[i]) {-1i32}else if below(b[i],a[i]){1i32}else{0i32})
 {
     let mut i=0;
     while i<n
-        invariant a==input(p),b==input(q),z(a,n),z(b,n),i<=a.len(),i<=b.len(),i<=n,
+        invariant ma.shows(p,a),mb.shows(q,b),z(a,n),z(b,n),i<=a.len(),i<=b.len(),i<=n,
               equal_prefix(a,b,i as int),prefix(a,i as int),prefix(b,i as int)
         decreases n-i
     {
@@ -190,8 +222,8 @@ unsafe fn cmp(p:*const i32,q:*const i32,n:usize,Ghost(a):Ghost<Seq<i32>>,Ghost(b
             if i==a.len(){assert(a[a.len()-1]!=0);assert(false);}
             if i==b.len(){assert(b[b.len()-1]!=0);assert(false);}
         }
-        let x=unsafe{read(p,i,Ghost(a))};
-        let y=unsafe{read(q,i,Ghost(b))};
+        let x=read(p,i,Tracked(ma),Ghost(a));
+        let y=read(q,i,Tracked(mb),Ghost(b));
         if x!=y||x==0{return order(x,y);}
         proof{assert(equal_prefix(a,b,i+1));assert(prefix(a,i+1));assert(prefix(b,i+1));}
         i+=1;
@@ -199,12 +231,12 @@ unsafe fn cmp(p:*const i32,q:*const i32,n:usize,Ghost(a):Ghost<Seq<i32>>,Ghost(b
     0
 }
 #[inline(always)]
-unsafe fn compare(p:*const i32,q:*const i32,n:usize)->(r:i32)
-    ensures lex_answer(input(p),input(q),n,r)
+unsafe fn compare(p:*const i32,q:*const i32,n:usize,
+        Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:i32)
+    requires ma.shows(p,a),mb.shows(q,b),z(a,n),z(b,n)
+    ensures lex_answer(a,b,n,r)
 {
-    let Ghost(a)=unsafe{view(p,n)};
-    let Ghost(b)=unsafe{view(q,n)};
-    let r=unsafe{cmp(p,q,n,Ghost(a),Ghost(b))};
+    let r=unsafe{cmp(p,q,n,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))};
     proof {
       let i=choose |i:int| 0<=i<=n && i<=a.len() && i<=b.len() && #[trigger] equal_prefix(a,b,i)
         && (i==n && r==0 || i<n && i<a.len() && i<b.len() &&
@@ -217,22 +249,30 @@ unsafe fn compare(p:*const i32,q:*const i32,n:usize)->(r:i32)
     r
 }
 
-#[inline(always)]
-unsafe fn search<const REVERSE:bool>(p:*const i32,key:i32,Ghost(a):Ghost<Seq<i32>>)->(r:Option<usize>)
-    requires a==input(p),z(a,usize::MAX)
-    ensures match r {
+/// The first or the last key of the string, whose end can be one.
+spec fn searched(a:Seq<i32>,key:i32,reverse:bool,r:Option<usize>)->bool {
+    match r {
         Some(j)=>j<a.len()&&a[j as int]==key&&prefix(a,j as int)
-            && (!REVERSE ==> forall|i:int|0<=i<j ==> #[trigger] a[i]!=key)
-            && (REVERSE ==> exists|k:int|j<=k<a.len()&&a[k]==0&&#[trigger] prefix(a,k)
+            && (!reverse ==> forall|i:int|0<=i<j ==> #[trigger] a[i]!=key)
+            && (reverse ==> exists|k:int|j<=k<a.len()&&a[k]==0&&#[trigger] prefix(a,k)
                 && forall|i:int| j<i<=k ==> #[trigger] a[i]!=key),
         None=>exists|i:int| 0<=i<a.len()&&a[i]==0&&#[trigger] prefix(a,i)
                && forall|j:int|0<=j<=i ==> #[trigger] a[j]!=key
     }
+}
+/// A null pointer, or the address of the element that was found.
+spec fn placed_at(p:*const i32,r:*mut i32,found:Option<usize>)->bool {
+    match found { Some(i)=>r as usize!=0&&source_pos(p,r,i as int), None=>r as usize==0 }
+}
+#[inline(always)]
+unsafe fn search<const REVERSE:bool>(p:*const i32,key:i32,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:Option<usize>)
+    requires ma.shows(p,a),z(a,usize::MAX)
+    ensures searched(a,key,REVERSE,r)
 {
     let mut i=0;
     let mut last=None::<usize>;
     loop
-        invariant a==input(p),z(a,usize::MAX),i<=a.len(),prefix(a,i as int),
+        invariant ma.shows(p,a),z(a,usize::MAX),i<=a.len(),prefix(a,i as int),
             match last {
                 Some(j)=> REVERSE&&j<i&&a[j as int]==key&&prefix(a,j as int)
                     && forall|k:int| j<k<i ==> #[trigger] a[k]!=key,
@@ -241,7 +281,7 @@ unsafe fn search<const REVERSE:bool>(p:*const i32,key:i32,Ghost(a):Ghost<Seq<i32
         decreases a.len()-i
     {
         proof{if i==a.len(){assert(a[a.len()-1]!=0);assert(false);}}
-        let c=unsafe{read(p,i,Ghost(a))};
+        let c=read(p,i,Tracked(ma),Ghost(a));
         if c==key{
             if !REVERSE||c==0{
                 proof{
@@ -266,86 +306,140 @@ unsafe fn search<const REVERSE:bool>(p:*const i32,key:i32,Ghost(a):Ghost<Seq<i32
     }
 }
 #[inline(always)]
-unsafe fn find<const REVERSE:bool>(p:*const i32,key:i32)->*mut i32{
-    let Ghost(a)=unsafe{view(p,usize::MAX)};
-    match unsafe{search::<REVERSE>(p,key,Ghost(a))}{
-        Some(i)=>unsafe{ptr(p,i)},None=>core::ptr::null_mut()
+unsafe fn find<const REVERSE:bool>(p:*const i32,key:i32,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:*mut i32)
+    requires ma.shows(p,a),z(a,usize::MAX)
+    ensures exists|found:Option<usize>| #[trigger] placed_at(p,r,found)&&searched(a,key,REVERSE,found)
+{
+    proof{ma.place_of();}
+    match unsafe{search::<REVERSE>(p,key,Tracked(ma),Ghost(a))}{
+        Some(i)=>{
+            proof{inside_array(p,i,ma.image().len() as int);}
+            let r=unsafe{ptr(p,i)};
+            proof{assert(placed_at(p,r,Some(i)));}
+            r
+        },
+        None=>{
+            let r=core::ptr::null_mut();
+            proof{assert(placed_at(p,r,None));}
+            r
+        }
     }
 }
 
+/// The first len words of the array are those of a.
+spec fn moved(a:Seq<i32>,old:Seq<Option<i32>>,new:Seq<Option<i32>>,len:int)->bool {
+    new.len()==old.len() && forall|k:int|0<=k<new.len() ==> #[trigger] new[k]==if k<len{Some(a[k])}else{old[k]}
+}
 #[cfg(not(target_arch="aarch64"))]
 #[inline(always)]
-unsafe fn skip_move(d:*mut i32,p:*const i32,len:usize,_limit:usize,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
-    requires a==input(p),len<=a.len(),len<=_limit
-    ensures r<=len
+unsafe fn skip_move(d:*mut i32,p:*const i32,len:usize,Tracked(md):Tracked<&mut Extent<i32>>,
+        Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
+    requires ma.shows(p,a),len<=a.len(),old(md).start()==d,len<=old(md).image().len()
+    ensures r<=len,final(md).start()==d,moved(a,old(md).image(),final(md).image(),r as int)
 {
     let _=(d,p,len);
     0
 }
-/// Trusted: four words are read inside the source and written below the bound.
+/// Trusted: four words of the source are read, then written to the same place of the destination.
 #[cfg(target_arch="aarch64")]
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn move4(d:*mut i32,p:*const i32,i:usize,_limit:usize,Ghost(a):Ghost<Seq<i32>>)
-    requires a==input(p),i+4<=a.len(),i+4<=_limit
+unsafe fn move4(d:*mut i32,p:*const i32,i:usize,Tracked(md):Tracked<&mut Extent<i32>>,
+        Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)
+    requires ma.shows(p,a),i+4<=a.len(),old(md).start()==d,i+4<=old(md).image().len()
+    ensures final(md).start()==d,final(md).image().len()==old(md).image().len(),
+        forall|k:int|0<=k<final(md).image().len() ==>
+            #[trigger] final(md).image()[k]==if i<=k<i+4{Some(a[k])}else{old(md).image()[k]}
 {unsafe{super::block::copy_words(d.add(i),p.add(i))}}
 /// Copy whole groups of the first len words; the caller copies the rest.
 #[cfg(target_arch="aarch64")]
 #[inline(always)]
-unsafe fn skip_move(d:*mut i32,p:*const i32,len:usize,_limit:usize,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
-    requires a==input(p),len<=a.len(),len<=_limit
-    ensures r<=len
+unsafe fn skip_move(d:*mut i32,p:*const i32,len:usize,Tracked(md):Tracked<&mut Extent<i32>>,
+        Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
+    requires ma.shows(p,a),len<=a.len(),old(md).start()==d,len<=old(md).image().len()
+    ensures r<=len,final(md).start()==d,moved(a,old(md).image(),final(md).image(),r as int)
 {
     let mut i=0;
     while len-i>=4
-        invariant i<=len<=a.len(),a==input(p),len<=_limit
+        invariant i<=len<=a.len(),ma.shows(p,a),md.start()==d,len<=md.image().len(),
+            moved(a,old(md).image(),md.image(),i as int)
         decreases len-i
     {
         // SAFETY: four words remain in both arrays.
-        unsafe{move4(d,p,i,_limit,Ghost(a));}
+        unsafe{move4(d,p,i,Tracked(&mut *md),Tracked(ma),Ghost(a));}
         i+=4;
     }
     i
 }
+/// The string without its end, and zeros up to the limit.
+spec fn filled(a:Seq<i32>,old:Seq<Option<i32>>,new:Seq<Option<i32>>,len:int,limit:int)->bool {
+    new.len()==old.len() && forall|k:int|0<=k<new.len() ==>
+        #[trigger] new[k]==if k<len{Some(a[k])}else if k<limit{Some(0i32)}else{old[k]}
+}
+spec fn copy_limit(pad:bool,n:usize,len:usize)->int {if pad{n as int}else{len+1}}
 #[inline(always)]
-unsafe fn copying<const PAD:bool>(d:*mut i32,p:*const i32,n:usize)->(r:usize)
-    ensures r<=n,r<=ceiling()
+unsafe fn copying<const PAD:bool>(d:*mut i32,p:*const i32,n:usize,Tracked(md):Tracked<&mut Extent<i32>>,
+        Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
+    requires ma.shows(p,a),z(a,n),old(md).start()==d,PAD ==> n<=old(md).image().len(),
+        !PAD ==> n==usize::MAX && forall|k:int| #[trigger] first_nul(a,k) ==> k<old(md).image().len()
+    ensures r<=n,r<=ceiling(),r<=a.len(),prefix(a,r as int),r<n ==> first_nul(a,r as int),
+        r<=old(md).image().len(),
+        final(md).start()==d,filled(a,old(md).image(),final(md).image(),r as int,copy_limit(PAD,n,r))
 {
-    let Ghost(a)=unsafe{view(p,n)};
-    let len=unsafe{width(p,n,Ghost(a))};
+    let len=unsafe{width(p,n,Tracked(ma),Ghost(a))};
+    proof{if len<n{assert(first_nul(a,len as int));}}
     let limit=if PAD{n}else{len+1};
     // SAFETY: the array has len words before its end, and limit bounds the destination.
-    let mut i=unsafe{skip_move(d,p,len,limit,Ghost(a))};
+    let mut i=unsafe{skip_move(d,p,len,Tracked(&mut *md),Tracked(ma),Ghost(a))};
     while i<len
-        invariant i<=len<=a.len(),a==input(p),len<=limit
+        invariant i<=len<=a.len(),ma.shows(p,a),md.start()==d,len<=limit<=md.image().len(),
+            moved(a,old(md).image(),md.image(),i as int)
         decreases len-i
     {
-        let v=unsafe{read(p,i,Ghost(a))};
-        unsafe{write(d,i,v,limit);}
+        let v=read(p,i,Tracked(ma),Ghost(a));
+        write(d,i,v,Tracked(&mut *md));
         i+=1;
     }
     while i<limit
-        invariant len<=i<=limit
+        invariant len<=i<=limit<=md.image().len(),md.start()==d,
+            filled(a,old(md).image(),md.image(),len as int,i as int)
         decreases limit-i
-    {unsafe{write(d,i,0,limit);}i+=1;}
+    {write(d,i,0,Tracked(&mut *md));i+=1;}
     len
+}
+/// As copying, with the address behind the last character.
+#[inline(always)]
+unsafe fn copying_end<const PAD:bool>(d:*mut i32,p:*const i32,n:usize,Tracked(md):Tracked<&mut Extent<i32>>,
+        Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:*mut i32)
+    requires ma.shows(p,a),z(a,n),old(md).start()==d,PAD ==> n<=old(md).image().len(),
+        !PAD ==> n==usize::MAX && forall|k:int| #[trigger] first_nul(a,k) ==> k<old(md).image().len()
+    ensures exists|len:usize| len<=n&&len<=a.len()&&(len<n ==> first_nul(a,len as int))&&
+        #[trigger] source_pos(d as *const i32,r,len as int)&&
+        filled(a,old(md).image(),final(md).image(),len as int,copy_limit(PAD,n,len))
+{
+    proof{md.place_of();}
+    let len=unsafe{copying::<PAD>(d,p,n,Tracked(&mut *md),Tracked(ma),Ghost(a))};
+    proof{if md.image().len()>0&&len>0{inside_array(d,(len-1) as usize,md.image().len() as int);}}
+    let r=unsafe{ptr(d,len)};
+    proof{assert(source_pos(d as *const i32,r,len as int));}
+    r
 }
 
 spec fn segment(a:Seq<i32>,b:Seq<i32>,base:int,n:int)->bool {
     forall|j:int|0<=j<n ==> #[trigger] a[base+j]==b[j]
 }
 #[inline(always)]
-unsafe fn window(p:*const i32,q:*const i32,base:usize,n:usize,Ghost(a):Ghost<Seq<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:bool)
-    requires a==input(p),b==input(q),base+n<=a.len(),base+n<=usize::MAX,n<=b.len()
+unsafe fn window(p:*const i32,q:*const i32,base:usize,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:bool)
+    requires ma.shows(p,a),mb.shows(q,b),base+n<=a.len(),base+n<=usize::MAX,n<=b.len()
     ensures r==segment(a,b,base as int,n as int)
 {
     let mut i=0;
     while i<n
-        invariant a==input(p),b==input(q),base+n<=a.len(),base+n<=usize::MAX,n<=b.len(),i<=n,
+        invariant ma.shows(p,a),mb.shows(q,b),base+n<=a.len(),base+n<=usize::MAX,n<=b.len(),i<=n,
             segment(a,b,base as int,i as int)
         decreases n-i
     {
-        if unsafe{read(p,base+i,Ghost(a))}!=unsafe{read(q,i,Ghost(b))}{
+        if read(p,base+i,Tracked(ma),Ghost(a))!=read(q,i,Tracked(mb),Ghost(b)){
             proof{assert(a[base+i]!=b[i as int]);}
             return false;
         }
@@ -355,9 +449,9 @@ unsafe fn window(p:*const i32,q:*const i32,base:usize,n:usize,Ghost(a):Ghost<Seq
     true
 }
 #[inline(always)]
-unsafe fn first_substring(p:*const i32,q:*const i32,n:usize,m:usize,Ghost(a):Ghost<Seq<i32>>,Ghost(b):Ghost<Seq<i32>>)
+unsafe fn first_substring(p:*const i32,q:*const i32,n:usize,m:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)
     ->(r:Option<usize>)
-    requires a==input(p),b==input(q), n<=a.len(),m<=b.len(),n<=ceiling()
+    requires ma.shows(p,a),mb.shows(q,b), n<=a.len(),m<=b.len(),n<=ceiling()
     ensures match r{
         Some(j)=>j+m<=n&&segment(a,b,j as int,m as int)
             && forall|i:int|0<=i<j ==> !#[trigger] segment(a,b,i,m as int),
@@ -368,12 +462,12 @@ unsafe fn first_substring(p:*const i32,q:*const i32,n:usize,m:usize,Ghost(a):Gho
     let top=n-m;
     let mut j=0;
     while j<=top
-        invariant a==input(p),b==input(q), n<=a.len(),m<=b.len(), m<=n,n<=ceiling(),
+        invariant ma.shows(p,a),mb.shows(q,b), n<=a.len(),m<=b.len(), m<=n,n<=ceiling(),
             top==n-m,j<=top+1,
             forall|i:int|0<=i<j ==> !#[trigger] segment(a,b,i,m as int)
         decreases top+1-j
     {
-        if unsafe{window(p,q,j,m,Ghost(a),Ghost(b))}{return Some(j);}
+        if unsafe{window(p,q,j,m,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}{return Some(j);}
         proof{assert(!segment(a,b,j as int,m as int));}
         j+=1;
     }
@@ -401,19 +495,19 @@ proof fn known_end(a:Seq<i32>,start:int)->(n:int)
 
 #[inline(always)]
 unsafe fn suffix_until_nul(p:*const i32,q:*const i32,j:usize,m:usize,
-        Ghost(n):Ghost<int>,Ghost(a):Ghost<Seq<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:bool)
-    requires a==input(p),b==input(q), z(a,usize::MAX), first_nul(a,n),
+        Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:bool)
+    requires ma.shows(p,a),mb.shows(q,b), z(a,usize::MAX), first_nul(a,n),
         first_nul(b,m as int),j+1<=n,1<=m,segment(a,b,j as int,1)
     ensures r == (j+m<=n && segment(a,b,j as int,m as int))
 {
     let mut k=1;
     while k<m
-        invariant a==input(p),b==input(q),z(a,usize::MAX),first_nul(a,n),first_nul(b,m as int),
+        invariant ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),first_nul(b,m as int),
             1<=k<=m,j+k<=n,segment(a,b,j as int,k as int)
         decreases m-k
     {
-        let word=unsafe{read(p,j+k,Ghost(a))};
-        let wanted=unsafe{read(q,k,Ghost(b))};
+        let word=read(p,j+k,Tracked(ma),Ghost(a));
+        let wanted=read(q,k,Tracked(mb),Ghost(b));
         if word!=wanted{
             proof{assert(a[j+k]!=b[k as int]);}
             return false;
@@ -430,23 +524,23 @@ unsafe fn suffix_until_nul(p:*const i32,q:*const i32,j:usize,m:usize,
 
 #[inline(never)]
 unsafe fn first_short(p:*const i32,q:*const i32,m:usize,
-        Ghost(n):Ghost<int>,Ghost(a):Ghost<Seq<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Option<usize>)
-    requires a==input(p),b==input(q),z(a,usize::MAX),first_nul(a,n),first_nul(b,m as int),2<=m<=8
+        Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Option<usize>)
+    requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),first_nul(b,m as int),2<=m<=8
     ensures match r{
         Some(j)=>j+m<=n&&segment(a,b,j as int,m as int)
             && forall|i:int|0<=i<j ==> !#[trigger] segment(a,b,i,m as int),
         None=>forall|i:int|0<=i&&i+m<=n ==> !#[trigger] segment(a,b,i,m as int)
     }
 {
-    let head=unsafe{read(q,0,Ghost(b))};
+    let head=read(q,0,Tracked(mb),Ghost(b));
     let mut j=0;
     loop
-        invariant a==input(p),b==input(q),z(a,usize::MAX),first_nul(a,n),first_nul(b,m as int),
+        invariant ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),first_nul(b,m as int),
             head==b[0],head!=0,2<=m<=8,j<=n,
             forall|i:int|0<=i<j && i+m<=n ==> !#[trigger] segment(a,b,i,m as int)
         decreases n-j
     {
-        let word=unsafe{read(p,j,Ghost(a))};
+        let word=read(p,j,Tracked(ma),Ghost(a));
         if word==0 {
             proof{assert(j==n);}
             return None;
@@ -454,7 +548,7 @@ unsafe fn first_short(p:*const i32,q:*const i32,m:usize,
         proof{assert(j<n);}
         if word==head {
             proof{assert(segment(a,b,j as int,1));}
-            if unsafe{suffix_until_nul(p,q,j,m,Ghost(n),Ghost(a),Ghost(b))}{
+            if unsafe{suffix_until_nul(p,q,j,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}{
                 return Some(j);
             }
         }
@@ -476,9 +570,7 @@ spec fn source_pos(p:*const i32, r:*mut i32, i:int)->bool {
     r as usize as int==p as usize as int+4*i &&
     r@.provenance==p@.provenance
 }
-pub closed spec fn substring_answer(p:*const i32,q:*const i32,r:*mut i32)->bool {
-    let a=input(p);
-    let b=input(q);
+spec fn substring_answer(p:*const i32,a:Seq<i32>,b:Seq<i32>,r:*mut i32)->bool {
     exists|m:int| #[trigger] first_nul(b,m) &&
         (if m==0 {source_pos(p,r,0)}
          else if m==1 {
@@ -502,21 +594,23 @@ pub closed spec fn substring_answer(p:*const i32,q:*const i32,r:*mut i32)->bool 
          })
 }
 #[inline(always)]
-unsafe fn in_source(p:*const i32,i:usize,Ghost(a):Ghost<Seq<i32>>)->(r:*mut i32)
-    requires a==input(p),i<a.len(),a.len()<=ceiling(),
-        p as usize>0 && p as usize as int+4*(a.len()-1)<=usize::MAX
+unsafe fn in_source(p:*const i32,i:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:*mut i32)
+    requires ma.shows(p,a),i<a.len()
     ensures r as usize!=0,source_pos(p,r,i as int)
 {
-    proof { assert(p as usize as int + 4*i as int <= usize::MAX); }
+    proof {
+        ma.place_of();
+        inside_array(p,i,ma.image().len() as int);
+    }
     unsafe{ptr(p,i)}
 }
 #[inline(always)]
-unsafe fn substring(p:*const i32,q:*const i32)->(r:*mut i32)
-    ensures substring_answer(p,q,r)
+unsafe fn substring(p:*const i32,q:*const i32,
+        Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:*mut i32)
+    requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),z(b,usize::MAX)
+    ensures substring_answer(p,a,b,r)
 {
-    let Ghost(a)=unsafe{view(p,usize::MAX)};
-    let Ghost(b)=unsafe{view(q,usize::MAX)};
-    let m=unsafe{width(q,usize::MAX,Ghost(b))};
+    let m=unsafe{width(q,usize::MAX,Tracked(mb),Ghost(b))};
     proof{assert(first_nul(b,m as int));}
     if m==0{
         let r=p as *mut i32;
@@ -524,11 +618,11 @@ unsafe fn substring(p:*const i32,q:*const i32)->(r:*mut i32)
         return r;
     }
     if m==1{
-        let key=unsafe{read(q,0,Ghost(b))};
-        let result=unsafe{search::<false>(p,key,Ghost(a))};
+        let key=read(q,0,Tracked(mb),Ghost(b));
+        let result=unsafe{search::<false>(p,key,Tracked(ma),Ghost(a))};
         return match result {
             Some(i)=>{
-                let r=unsafe{in_source(p,i,Ghost(a))};
+                let r=unsafe{in_source(p,i,Tracked(ma),Ghost(a))};
                 proof{assert(exists|j:int| 0<=j<a.len() && #[trigger] source_pos(p,r,j)
                     && a[j]==b[0] && prefix(a,j)
                     && forall|h:int|0<=h<j ==> #[trigger] a[h]!=b[0]);}
@@ -547,9 +641,9 @@ unsafe fn substring(p:*const i32,q:*const i32)->(r:*mut i32)
     if m<=8 {
         let ghost n:int;
         proof{n=known_end(a,0);}
-        return match unsafe{first_short(p,q,m,Ghost(n),Ghost(a),Ghost(b))}{
+        return match unsafe{first_short(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}{
             Some(j)=>{
-                let r=unsafe{in_source(p,j,Ghost(a))};
+                let r=unsafe{in_source(p,j,Tracked(ma),Ghost(a))};
                 proof{
                     assert(exists|i:int|0<=i&&i+m<=n&&#[trigger] source_pos(p,r,i)
                         &&segment(a,b,i,m as int)
@@ -560,11 +654,11 @@ unsafe fn substring(p:*const i32,q:*const i32)->(r:*mut i32)
             None=>core::ptr::null_mut()
         };
     }
-    let n=unsafe{width(p,usize::MAX,Ghost(a))};
+    let n=unsafe{width(p,usize::MAX,Tracked(ma),Ghost(a))};
     proof{assert(first_nul(a,n as int));}
-    match unsafe{first_substring(p,q,n,m,Ghost(a),Ghost(b))}{
+    match unsafe{first_substring(p,q,n,m,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}{
         Some(j)=>{
-            let r=unsafe{in_source(p,j,Ghost(a))};
+            let r=unsafe{in_source(p,j,Tracked(ma),Ghost(a))};
             proof{
                 assert(exists|i:int|0<=i&&i+m<=n&&#[trigger] source_pos(p,r,i)
                     &&segment(a,b,i,m as int)
@@ -585,148 +679,272 @@ fn key_plan(len:usize,cap:usize)->(p:Option<usize>)
     if cap==0 {None} else if len<cap {Some(len)} else {Some(cap-1)}
 }
 
-unsafe fn transform(d:*mut i32,s:*const i32,cap:usize)->(r:usize)
-    ensures r<=ceiling(),
+/// The key: as much of the string as fits, and a zero. Nothing is written if cap is zero.
+spec fn keyed(a:Seq<i32>,old:Seq<Option<i32>>,new:Seq<Option<i32>>,len:usize,cap:usize)->bool {
+    if cap==0 {new==old} else {
+        let k=if len<cap{len as int}else{cap-1};
+        filled(a,old,new,k,k+1)
+    }
+}
+unsafe fn transform(d:*mut i32,s:*const i32,cap:usize,Tracked(md):Tracked<&mut Extent<i32>>,
+        Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
+    requires ma.shows(s,a),z(a,usize::MAX),cap>0 ==> old(md).start()==d,cap<=old(md).image().len()
+    ensures r<=ceiling(),first_nul(a,r as int),keyed(a,old(md).image(),final(md).image(),r,cap)
 {
-    let Ghost(a)=unsafe{view(s,usize::MAX)};
-    let len=unsafe{width(s,usize::MAX,Ghost(a))};
+    let len=unsafe{width(s,usize::MAX,Tracked(ma),Ghost(a))};
     if let Some(payload)=key_plan(len,cap) {
         let mut i=0;
         while i<payload
-            invariant i<=payload<=len<=a.len(),payload<cap,a==input(s),
+            invariant i<=payload<=len<=a.len(),payload<cap<=md.image().len(),ma.shows(s,a),md.start()==d,
+                moved(a,old(md).image(),md.image(),i as int)
             decreases payload-i,
         {
-            let v=unsafe{read(s,i,Ghost(a))};
-            unsafe{write(d,i,v,cap)};
+            let v=read(s,i,Tracked(ma),Ghost(a));
+            write(d,i,v,Tracked(&mut *md));
             i+=1;
         }
-        unsafe{write(d,payload,0,cap)};
+        write(d,payload,0,Tracked(&mut *md));
     }
     len
 }
 
-/// # Safety
-/// Pointers are valid per the corresponding C wide-string API, including restrict and bounds.
-#[verifier::assume_unsupported_attributes]
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn wcslen(s:*const i32)->usize
-{unsafe{length(s,usize::MAX)}}
+/// wcscmp, called by its name.
+///
+/// Trusted: wcscmp does nothing but `compare` with the rights that its caller has.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn ordered(p:*const i32,q:*const i32,
+        Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:i32)
+    requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),z(b,usize::MAX)
+    ensures lex_answer(a,b,usize::MAX,r)
+{unsafe{wcscmp(p,q)}}
+/// The C locale is the only one, so the order is the one of the characters.
+#[inline(always)]
+unsafe fn collate(p:*const i32,q:*const i32,
+        Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:i32)
+    requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),z(b,usize::MAX)
+    ensures lex_answer(a,b,usize::MAX,r)
+{unsafe{ordered(p,q,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}}
+}
+
+// The entries make the rights to the arrays out of what the C caller promises, once for
+// each argument, and give them to the verified functions. Verified code cannot do that.
 
 /// # Safety
-/// Pointers are valid per the corresponding C wide-string API, including restrict and bounds.
-#[verifier::assume_unsupported_attributes]
+/// `s` is a wide string: aligned, and readable and unchanged up to its first zero.
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn wcsnlen(s:*const i32,n:usize)->usize
-{unsafe{length(s,n)}}
+pub unsafe extern "C" fn wcslen(s: *const i32) -> usize {
+    unsafe { length(s, usize::MAX, Tracked::assume_new(), Ghost::assume_new()) }
+}
 
 /// # Safety
-/// Pointers are valid per the corresponding C wide-string API, including restrict and bounds.
-#[verifier::assume_unsupported_attributes]
+/// `s` is as for wcslen, but only its first n elements have to be there.
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn wcscmp(s:*const i32,t:*const i32)->(r:i32)
-    ensures returned_order(s,t,usize::MAX,r)
-{unsafe{compare(s,t,usize::MAX)}}
+pub unsafe extern "C" fn wcsnlen(s: *const i32, n: usize) -> usize {
+    unsafe { length(s, n, Tracked::assume_new(), Ghost::assume_new()) }
+}
 
 /// # Safety
-/// Pointers are valid per the corresponding C wide-string API, including restrict and bounds.
-#[verifier::assume_unsupported_attributes]
+/// `s` and `t` are wide strings as for wcslen. They may overlap.
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn wcsncmp(s:*const i32,t:*const i32,n:usize)->(r:i32)
-    ensures returned_order(s,t,n,r)
-{unsafe{compare(s,t,n)}}
+pub unsafe extern "C" fn wcscmp(s: *const i32, t: *const i32) -> i32 {
+    unsafe {
+        compare(
+            s,
+            t,
+            usize::MAX,
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+        )
+    }
+}
 
 /// # Safety
-/// Pointers are valid per the corresponding C wide-string API, including restrict and bounds.
-#[verifier::assume_unsupported_attributes]
+/// `s` and `t` are as for wcsnlen. They may overlap.
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn wcschr(s:*const i32,c:i32)->*mut i32
-{unsafe{find::<false>(s,c)}}
+pub unsafe extern "C" fn wcsncmp(s: *const i32, t: *const i32, n: usize) -> i32 {
+    unsafe {
+        compare(
+            s,
+            t,
+            n,
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+        )
+    }
+}
 
 /// # Safety
-/// Pointers are valid per the corresponding C wide-string API, including restrict and bounds.
-#[verifier::assume_unsupported_attributes]
+/// `s` is a wide string: aligned, and readable and unchanged up to its first zero.
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn wcsrchr(s:*const i32,c:i32)->*mut i32
-{unsafe{find::<true>(s,c)}}
+pub unsafe extern "C" fn wcschr(s: *const i32, c: i32) -> *mut i32 {
+    unsafe { find::<false>(s, c, Tracked::assume_new(), Ghost::assume_new()) }
+}
 
 /// # Safety
-/// Pointers are valid per the corresponding C wide-string API, including restrict and bounds.
-#[verifier::assume_unsupported_attributes]
+/// `s` is a wide string: aligned, and readable and unchanged up to its first zero.
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn wcscpy(d:*mut i32,s:*const i32)->*mut i32
-{unsafe{{copying::<false>(d,s,usize::MAX);d}}}
+pub unsafe extern "C" fn wcsrchr(s: *const i32, c: i32) -> *mut i32 {
+    unsafe { find::<true>(s, c, Tracked::assume_new(), Ghost::assume_new()) }
+}
 
 /// # Safety
-/// Pointers are valid per the corresponding C wide-string API, including restrict and bounds.
-#[verifier::assume_unsupported_attributes]
+/// `s` is a wide string. `d` is aligned and writable for as many elements, with the zero,
+/// and does not overlap them. Nobody else uses it during the call.
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn wcsncpy(d:*mut i32,s:*const i32,n:usize)->*mut i32
-{unsafe{{copying::<true>(d,s,n);d}}}
+pub unsafe extern "C" fn wcscpy(d: *mut i32, s: *const i32) -> *mut i32 {
+    unsafe {
+        copying::<false>(
+            d,
+            s,
+            usize::MAX,
+            Tracked::assume_new(),
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+        );
+    }
+    d
+}
 
 /// # Safety
-/// Pointers are valid per the corresponding C wide-string API, including restrict and bounds.
-#[verifier::assume_unsupported_attributes]
+/// `s` is as for wcsnlen. `d` is aligned and writable for n elements, and does not
+/// overlap what is read of `s`. Nobody else uses it during the call.
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn wcpcpy(d:*mut i32,s:*const i32)->*mut i32
-{unsafe{{let n=copying::<false>(d,s,usize::MAX);ptr(d,n)}}}
+pub unsafe extern "C" fn wcsncpy(d: *mut i32, s: *const i32, n: usize) -> *mut i32 {
+    unsafe {
+        copying::<true>(
+            d,
+            s,
+            n,
+            Tracked::assume_new(),
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+        );
+    }
+    d
+}
 
 /// # Safety
-/// Pointers are valid per the corresponding C wide-string API, including restrict and bounds.
-#[verifier::assume_unsupported_attributes]
+/// `s` is a wide string. `d` is aligned and writable for as many elements, with the zero,
+/// and does not overlap them. Nobody else uses it during the call.
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn wcpncpy(d:*mut i32,s:*const i32,n:usize)->*mut i32
-{unsafe{{let k=copying::<true>(d,s,n);ptr(d,k)}}}
+pub unsafe extern "C" fn wcpcpy(d: *mut i32, s: *const i32) -> *mut i32 {
+    unsafe {
+        copying_end::<false>(
+            d,
+            s,
+            usize::MAX,
+            Tracked::assume_new(),
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+        )
+    }
+}
 
 /// # Safety
-/// Pointers are valid per the corresponding C wide-string API, including restrict and bounds.
+/// `s` is as for wcsnlen. `d` is aligned and writable for n elements, and does not
+/// overlap what is read of `s`. Nobody else uses it during the call.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn wcpncpy(d: *mut i32, s: *const i32, n: usize) -> *mut i32 {
+    unsafe {
+        copying_end::<true>(
+            d,
+            s,
+            n,
+            Tracked::assume_new(),
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+        )
+    }
+}
+
 // Keep the hot wcsstr implementation in its own public entry; wcswcs jumps to it.
-#[inline(never)]
-#[verifier::assume_unsupported_attributes]
+/// # Safety
+/// `s` and `t` are wide strings as for wcslen. They may overlap.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 #[unsafe(link_section = ".text.velc.wcsstr")]
-pub unsafe extern "C" fn wcsstr(s:*const i32,t:*const i32)->(r:*mut i32)
-    ensures substring_answer(s,t,r)
-{unsafe{substring(s,t)}}
+#[inline(never)]
+pub unsafe extern "C" fn wcsstr(s: *const i32, t: *const i32) -> *mut i32 {
+    unsafe {
+        substring(
+            s,
+            t,
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+        )
+    }
+}
 
 /// # Safety
-/// Pointers are valid per the corresponding C wide-string API, including restrict and bounds.
-#[verifier::assume_unsupported_attributes]
+/// `s` and `t` are wide strings as for wcslen. They may overlap.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 #[unsafe(link_section = ".text.velc.wcswcs")]
-pub unsafe extern "C" fn wcswcs(s:*const i32,t:*const i32)->(r:*mut i32)
-    ensures substring_answer(s,t,r)
-{unsafe{wcsstr(s,t)}}
+pub unsafe extern "C" fn wcswcs(s: *const i32, t: *const i32) -> *mut i32 {
+    unsafe { wcsstr(s, t) }
 }
 
-verus! {
 /// # Safety
-/// Both pointers designate live NUL-terminated wide strings.
-#[verifier::assume_unsupported_attributes]
+/// `s` and `t` are wide strings as for wcslen. They may overlap.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 #[unsafe(link_section = ".text.velc.wcscoll")]
-pub unsafe extern "C" fn wcscoll(a:*const i32,b:*const i32)->(r:i32)
-    ensures returned_order(a,b,usize::MAX,r)
-{unsafe{wcscmp(a,b)}}
-
-/// # Safety
-/// As wcscoll, with a valid explicit built-in locale handle.
-#[verifier::assume_unsupported_attributes]
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn __wcscoll_l(a:*const i32,b:*const i32,_locale:*mut core::ffi::c_void)->(r:i32)
-    ensures returned_order(a,b,usize::MAX,r)
-{unsafe{wcscmp(a,b)}}
+pub unsafe extern "C" fn wcscoll(s: *const i32, t: *const i32) -> i32 {
+    unsafe {
+        collate(
+            s,
+            t,
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+        )
+    }
 }
 
 /// # Safety
-/// Source is NUL terminated; nonzero cap means a disjoint destination
-/// writable for cap wide characters. At cap zero no destination is read.
+/// As wcscoll, with a valid locale.
+#[cfg_attr(not(test), unsafe(export_name = "__wcscoll_l"))]
+pub unsafe extern "C" fn wcscoll_l(
+    s: *const i32,
+    t: *const i32,
+    _locale: *mut core::ffi::c_void,
+) -> i32 {
+    unsafe {
+        collate(
+            s,
+            t,
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+        )
+    }
+}
+
+/// # Safety
+/// `s` is a wide string. `d` is aligned and writable for cap elements, and does not overlap
+/// `s`. Nobody else uses it during the call. If cap is zero, `d` is not used.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn wcsxfrm(d: *mut i32, s: *const i32, cap: usize) -> usize {
-    unsafe { transform(d, s, cap) }
+    unsafe {
+        transform(
+            d,
+            s,
+            cap,
+            Tracked::assume_new(),
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+        )
+    }
 }
 
 /// # Safety
-/// As wcsxfrm, with a valid explicit locale handle.
+/// As wcsxfrm, with a valid locale.
 #[cfg_attr(not(test), unsafe(export_name = "__wcsxfrm_l"))]
 pub unsafe extern "C" fn wcsxfrm_l(
     d: *mut i32,
@@ -734,7 +952,16 @@ pub unsafe extern "C" fn wcsxfrm_l(
     cap: usize,
     _locale: *mut core::ffi::c_void,
 ) -> usize {
-    unsafe { transform(d, s, cap) }
+    unsafe {
+        transform(
+            d,
+            s,
+            cap,
+            Tracked::assume_new(),
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+        )
+    }
 }
 
 #[cfg(not(test))]

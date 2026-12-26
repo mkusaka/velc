@@ -1,39 +1,18 @@
 //! LP64 wide concatenation, set spans and reentrant tokenization.
-//! C ownership/extent adapters are explicit; no byte interpretation of
-//! wchar_t data and no locale-dependent or implicit tokenizer state.
+//! What a C caller promises of its arrays is stated by the entries below; no byte
+//! interpretation of wchar_t data and no locale-dependent or implicit tokenizer state.
+use super::width;
 #[cfg(verus_keep_ghost)]
-use super::{ceiling, input, prefix, z};
-use super::{read, view, width};
+use super::{ceiling, first_nul, prefix, z};
+use crate::extent::{load as read, store as put, Extent};
 use vstd::prelude::*;
 
 verus! {
+#[allow(dead_code)] // Only specifications use it.
 type Image=Seq<Option<i32>>;
-struct Destination { raw:*mut i32, image:Ghost<Image> }
-
-#[verifier::external_body]
 #[inline(always)]
-unsafe fn capture(_p:*mut i32,Ghost(n):Ghost<usize>)->(r:Ghost<Image>)
-    requires n<=ceiling(),
-    ensures r@.len()==n,
-{
-    // C specifies the valid destination extent; uninitialized cells need
-    // not be read. An opaque image is sufficient to model untouched cells.
-    Ghost::assume_new()
-}
-
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn put(dst:&mut Destination,i:usize,value:i32)
-    requires i<old(dst).image@.len(),old(dst).image@.len()<=ceiling(),
-    ensures final(dst).raw==old(dst).raw,
-        final(dst).image@==old(dst).image@.update(i as int,Some(value)),
-{
-    unsafe {dst.raw.add(i).write(value);}
-}
-
-#[inline(always)]
-unsafe fn pointer(base:*const i32,offset:usize,Ghost(a):Ghost<Seq<i32>>)->(r:*mut i32)
-    requires a==input(base),offset<a.len(),a.len()<=ceiling(),
+unsafe fn pointer(base:*const i32,offset:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:*mut i32)
+    requires ma.shows(base,a),offset<a.len(),a.len()<=ceiling(),
     ensures r as usize==(base as usize).wrapping_add((offset*4) as usize),
         r@.provenance==base@.provenance,
 {
@@ -60,56 +39,61 @@ spec fn placed(old:Image,new:Image,src:Seq<i32>,at:int,n:int)->bool {
 }
 
 #[inline(always)]
-unsafe fn append_at(d:*mut i32,s:*const i32,at:usize,n:usize,
-    Ghost(src):Ghost<Seq<i32>>,Ghost(old):Ghost<Image>)->(r:Ghost<Image>)
-    requires src==input(s),n<=src.len(),at+n<old.len(),old.len()<=ceiling(),
-    ensures placed(old,r@,src,at as int,n as int),
+unsafe fn append_at(d:*mut i32,s:*const i32,at:usize,n:usize,Tracked(md):Tracked<&mut Extent<i32>>,
+    Tracked(ms):Tracked<&Extent<i32>>,Ghost(src):Ghost<Seq<i32>>)
+    requires ms.shows(s,src),n<=src.len(),old(md).start()==d,at+n<old(md).image().len()<=ceiling(),
+    ensures final(md).start()==d,placed(old(md).image(),final(md).image(),src,at as int,n as int),
 {
-    let mut dst=Destination {raw:d,image:Ghost(old)};
+    let ghost old=md.image();
     let mut k=0;
     while k<n
-        invariant src==input(s),k<=n<=src.len(),at+n<old.len(),old.len()<=ceiling(),
-            dst.raw==d,dst.image@.len()==old.len(),
-            forall|i:int|0<=i<old.len() ==> #[trigger] dst.image@[i]==
+        invariant ms.shows(s,src),k<=n<=src.len(),at+n<old.len(),old.len()<=ceiling(),
+            md.start()==d,md.image().len()==old.len(),
+            forall|i:int|0<=i<old.len() ==> #[trigger] md.image()[i]==
                 if at<=i<at+k {Some(src[i-at])}else{old[i]},
         decreases n-k,
     {
-        let v=unsafe {read(s,k,Ghost(src))};
-        let ghost before=dst.image@;
-        unsafe {put(&mut dst,at+k,v);}
+        let v=read(s,k,Tracked(ms),Ghost(src));
+        let ghost before=md.image();
+        put(d,at+k,v,Tracked(&mut *md));
         proof {
-            assert forall|i:int|0<=i<old.len() implies #[trigger] dst.image@[i]==
+            assert forall|i:int|0<=i<old.len() implies #[trigger] md.image()[i]==
                 if at<=i<at+k+1 {Some(src[i-at])}else{old[i]} by {
-                if i==at+k {assert(dst.image@[i]==Some(src[k as int]));}
-                else {assert(dst.image@[i]==before[i]);}
+                if i==at+k {assert(md.image()[i]==Some(src[k as int]));}
+                else {assert(md.image()[i]==before[i]);}
             }
         }
         k+=1;
     }
-    let ghost before=dst.image@;
-    unsafe {put(&mut dst,at+n,0);}
+    let ghost before=md.image();
+    put(d,at+n,0,Tracked(&mut *md));
     proof {
-        assert forall|j:int|0<=j<old.len() implies #[trigger] dst.image@[j]==
+        assert forall|j:int|0<=j<old.len() implies #[trigger] md.image()[j]==
             if j<at||j>at+n {old[j]}
             else if j==at+n {Some(0i32)}
             else {Some(src[j-at])} by {
-                if j!=at+n {assert(dst.image@[j]==before[j]);}
+                if j!=at+n {assert(md.image()[j]==before[j]);}
             }
     }
-    dst.image
 }
 
+/// The first n characters of the string, or all of it.
+spec fn taken(src:Seq<i32>,n:usize,take:int)->bool {
+    0<=take<=n && take<=src.len() && prefix(src,take) && (take<n ==> first_nul(src,take))
+}
 #[inline(always)]
-unsafe fn concatenate(d:*mut i32,s:*const i32,n:usize)->(r:*mut i32)
-    ensures r==d,
+unsafe fn concatenate(d:*mut i32,s:*const i32,n:usize,Tracked(md):Tracked<&mut Extent<i32>>,Ghost(dst):Ghost<Seq<i32>>,
+    Tracked(ms):Tracked<&Extent<i32>>,Ghost(src):Ghost<Seq<i32>>)->(r:*mut i32)
+    requires old(md).shows(d as *const i32,dst),z(dst,usize::MAX),ms.shows(s,src),z(src,n),old(md).image().len()<=ceiling(),
+        forall|at:int,take:int| #[trigger] first_nul(dst,at) && #[trigger] taken(src,n,take) ==> at+take<old(md).image().len(),
+    ensures r==d,exists|at:int,take:int| #[trigger] first_nul(dst,at) && #[trigger] taken(src,n,take)
+        && placed(old(md).image(),final(md).image(),src,at,take),
 {
-    let Ghost(old)=unsafe {view(d,usize::MAX)};
-    let Ghost(src)=unsafe {view(s,n)};
-    let at=unsafe {width(d,usize::MAX,Ghost(old))};
-    let take=unsafe {width(s,n,Ghost(src))};
+    let at=unsafe {width(d,usize::MAX,Tracked(&*md),Ghost(dst))};
+    let take=unsafe {width(s,n,Tracked(ms),Ghost(src))};
+    proof {assert(first_nul(dst,at as int));assert(taken(src,n,take as int));}
     if let Some(_required)=c_extent(at,take) {
-        let dst=unsafe {capture(d,Ghost(_required))};
-        let _=unsafe {append_at(d,s,at,take,Ghost(src),dst)};
+        unsafe {append_at(d,s,at,take,Tracked(&mut *md),Tracked(ms),Ghost(src));}
     }
     d
 }
@@ -119,17 +103,17 @@ spec fn member(set:Seq<i32>,end:int,c:i32)->bool {
 }
 
 #[inline(always)]
-unsafe fn has(set:*const i32,n:usize,c:i32,Ghost(a):Ghost<Seq<i32>>)->(r:bool)
-    requires a==input(set),n<=a.len(),
+unsafe fn has(set:*const i32,n:usize,c:i32,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:bool)
+    requires ma.shows(set,a),n<=a.len(),
     ensures r==member(a,n as int,c),
 {
     let mut i=0;
     while i<n
-        invariant a==input(set),i<=n<=a.len(),
+        invariant ma.shows(set,a),i<=n<=a.len(),
             forall|j:int|0<=j<i ==> #[trigger] a[j]!=c,
         decreases n-i,
     {
-        if unsafe {read(set,i,Ghost(a))}==c {
+        if read(set,i,Tracked(ma),Ghost(a))==c {
             proof {let _=i as int;}
             return true;
         }
@@ -146,14 +130,14 @@ spec fn maximal(a:Seq<i32>,set:Seq<i32>,n:int,start:int,end:int,accept:bool)->bo
 
 #[inline(always)]
 unsafe fn span(p:*const i32,set:*const i32,n:usize,start:usize,accept:bool,
-    Ghost(a):Ghost<Seq<i32>>,Ghost(c):Ghost<Seq<i32>>)->(r:usize)
-    requires a==input(p),c==input(set),z(a,usize::MAX),n<=c.len(),
+    Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mc):Tracked<&Extent<i32>>,Ghost(c):Ghost<Seq<i32>>)->(r:usize)
+    requires ma.shows(p,a),mc.shows(set,c),z(a,usize::MAX),n<=c.len(),
         start<=a.len(),prefix(a,start as int),
     ensures maximal(a,c,n as int,start as int,r as int,accept),
 {
     let mut i=start;
     loop
-        invariant a==input(p),c==input(set),z(a,usize::MAX),n<=c.len(),
+        invariant ma.shows(p,a),mc.shows(set,c),z(a,usize::MAX),n<=c.len(),
             start<=i<=a.len(),prefix(a,i as int),
             forall|j:int| start<=j<i ==> #[trigger] member(c,n as int,a[j])==accept,
         decreases a.len()-i,
@@ -161,8 +145,8 @@ unsafe fn span(p:*const i32,set:*const i32,n:usize,start:usize,accept:bool,
         proof{
             if i==a.len() {assert(a[a.len()-1]!=0);assert(false);}
         }
-        let x=unsafe {read(p,i,Ghost(a))};
-        if x==0 || unsafe {has(set,n,x,Ghost(c))}!=accept {
+        let x=read(p,i,Tracked(ma),Ghost(a));
+        if x==0 || unsafe {has(set,n,x,Tracked(mc),Ghost(c))}!=accept {
             return i;
         }
         proof {
@@ -174,30 +158,28 @@ unsafe fn span(p:*const i32,set:*const i32,n:usize,start:usize,accept:bool,
 }
 
 #[inline(always)]
-unsafe fn span_entry(p:*const i32,set:*const i32,accept:bool)->(r:usize)
-    ensures exists|n:int|0<=n<input(set).len() && input(set)[n]==0
-         && #[trigger] maximal(input(p),input(set),n,0,r as int,accept),
+unsafe fn span_entry(p:*const i32,set:*const i32,accept:bool,
+    Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mc):Tracked<&Extent<i32>>,Ghost(c):Ghost<Seq<i32>>)->(r:usize)
+    requires ma.shows(p,a),mc.shows(set,c),z(a,usize::MAX),z(c,usize::MAX),
+    ensures exists|n:int|first_nul(c,n) && #[trigger] maximal(a,c,n,0,r as int,accept),
 {
-    let Ghost(a)=unsafe {view(p,usize::MAX)};
-    let Ghost(c)=unsafe {view(set,usize::MAX)};
-    let n=unsafe {width(set,usize::MAX,Ghost(c))};
-    let r=unsafe {span(p,set,n,0,accept,Ghost(a),Ghost(c))};
+    let n=unsafe {width(set,usize::MAX,Tracked(mc),Ghost(c))};
+    let r=unsafe {span(p,set,n,0,accept,Tracked(ma),Ghost(a),Tracked(mc),Ghost(c))};
     proof {let _=n as int;}
     r
 }
 
 #[inline(always)]
-unsafe fn pbrk(p:*const i32,set:*const i32)->(r:*mut i32)
-    ensures exists|n:int,end:usize|0<=n<input(set).len() && input(set)[n]==0
-         && #[trigger] maximal(input(p),input(set),n,0,end as int,false)
-         && selected(p as *mut i32,if input(p)[end as int]==0{None}else{Some(end)},r),
+unsafe fn pbrk(p:*const i32,set:*const i32,
+    Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mc):Tracked<&Extent<i32>>,Ghost(c):Ghost<Seq<i32>>)->(r:*mut i32)
+    requires ma.shows(p,a),mc.shows(set,c),z(a,usize::MAX),z(c,usize::MAX),
+    ensures exists|n:int,end:usize|first_nul(c,n) && #[trigger] maximal(a,c,n,0,end as int,false)
+         && selected(p as *mut i32,if a[end as int]==0{None}else{Some(end)},r),
 {
-    let Ghost(a)=unsafe {view(p,usize::MAX)};
-    let Ghost(c)=unsafe {view(set,usize::MAX)};
-    let n=unsafe {width(set,usize::MAX,Ghost(c))};
-    let end=unsafe {span(p,set,n,0,false,Ghost(a),Ghost(c))};
-    let r=if unsafe {read(p,end,Ghost(a))}==0 {core::ptr::null_mut()}
-    else {unsafe {pointer(p,end,Ghost(a))}};
+    let n=unsafe {width(set,usize::MAX,Tracked(mc),Ghost(c))};
+    let end=unsafe {span(p,set,n,0,false,Tracked(ma),Ghost(a),Tracked(mc),Ghost(c))};
+    let r=if read(p,end,Tracked(ma),Ghost(a))==0 {core::ptr::null_mut()}
+    else {unsafe {pointer(p,end,Tracked(ma),Ghost(a))}};
     proof {let _=(n as int,end);}
     r
 }
@@ -220,16 +202,16 @@ spec fn token_plan(a:Seq<i32>,c:Seq<i32>,n:int,p:TokenPlan)->bool {
 
 #[inline(always)]
 unsafe fn plan(p:*mut i32,set:*const i32,n:usize,
-    Ghost(a):Ghost<Seq<i32>>,Ghost(c):Ghost<Seq<i32>>)->(r:TokenPlan)
-    requires a==input(p as *const i32),c==input(set),z(a,usize::MAX),n<=c.len(),
+    Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mc):Tracked<&Extent<i32>>,Ghost(c):Ghost<Seq<i32>>)->(r:TokenPlan)
+    requires ma.shows(p as *const i32,a),mc.shows(set,c),z(a,usize::MAX),n<=c.len(),
     ensures token_plan(a,c,n as int,r),
 {
-    let start=unsafe {span(p,set,n,0,true,Ghost(a),Ghost(c))};
-    if unsafe {read(p,start,Ghost(a))}==0 {
+    let start=unsafe {span(p,set,n,0,true,Tracked(ma),Ghost(a),Tracked(mc),Ghost(c))};
+    if read(p,start,Tracked(ma),Ghost(a))==0 {
         return TokenPlan {start,end:start,found:false,split:false};
     }
-    let end=unsafe {span(p,set,n,start,false,Ghost(a),Ghost(c))};
-    let split=unsafe {read(p,end,Ghost(a))}!=0;
+    let end=unsafe {span(p,set,n,start,false,Tracked(ma),Ghost(a),Tracked(mc),Ghost(c))};
+    let split=read(p,end,Tracked(ma),Ghost(a))!=0;
     proof {if split {assert(end as int!=a.len()-1);}}
     TokenPlan {start,end,found:true,split}
 }
@@ -246,146 +228,178 @@ struct TokenEffect {
     token:*mut i32,
     next:*mut i32,
     plan:Ghost<TokenPlan>,
-    image:Ghost<Image>,
+}
+spec fn token_effect(p:*mut i32,old:Image,new:Image,r:TokenEffect)->bool {
+    &&& selected(p,if r.plan@.found{Some(r.plan@.start)}else{None},r.token)
+    &&& selected(p,if r.plan@.split{Some((r.plan@.end+1) as usize)}else{None},r.next)
+    &&& new==if r.plan@.split {old.update(r.plan@.end as int,Some(0i32))}else{old}
 }
 #[inline(always)]
-unsafe fn materialize(p:*mut i32,search:TokenPlan,Ghost(a):Ghost<Seq<i32>>,Ghost(old):Ghost<Image>)
+unsafe fn materialize(p:*mut i32,search:TokenPlan,Tracked(md):Tracked<&mut Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)
     ->(r:TokenEffect)
-    requires a==input(p as *const i32),z(a,usize::MAX),a.len()<=old.len()<=ceiling(),
+    requires old(md).shows(p as *const i32,a),z(a,usize::MAX),
         search.start<=search.end<a.len(),search.split ==> search.found&&search.end+1<a.len(),
-    ensures
-        selected(p,if search.found{Some(search.start)}else{None}, r.token),
-        selected(p,if search.split{Some((search.end+1) as usize)}else{None},r.next),
-        r.plan@==search,
-        r.image@==if search.split {old.update(search.end as int,Some(0i32))}else{old},
+    ensures r.plan@==search,final(md).start()==p,token_effect(p,old(md).image(),final(md).image(),r),
 {
-    let token=if search.found{unsafe {pointer(p,search.start,Ghost(a))}}else{core::ptr::null_mut()};
-    let mut dst=Destination {raw:p,image:Ghost(old)};
+    let token=if search.found{unsafe {pointer(p,search.start,Tracked(&*md),Ghost(a))}}else{core::ptr::null_mut()};
     let next=if search.split {
-        let next=unsafe {pointer(p,search.end+1,Ghost(a))};
-        unsafe {put(&mut dst,search.end,0);}
+        let next=unsafe {pointer(p,search.end+1,Tracked(&*md),Ghost(a))};
+        put(p,search.end,0,Tracked(&mut *md));
         next
     }else{core::ptr::null_mut()};
-    TokenEffect {token,next,plan:Ghost(search),image:dst.image}
+    TokenEffect {token,next,plan:Ghost(search)}
 }
 
+/// The next token of the string a, whose end is overwritten if more follows.
+spec fn applied(p:*mut i32,a:Seq<i32>,c:Seq<i32>,old:Image,new:Image,r:TokenEffect)->bool {
+    token_effect(p,old,new,r) && exists|n:int| first_nul(c,n) && #[trigger] token_plan(a,c,n,r.plan@)
+}
 #[inline(always)]
-unsafe fn apply_token(p:*mut i32,set:*const i32,
-    Ghost(a):Ghost<Seq<i32>>,Ghost(c):Ghost<Seq<i32>>,Ghost(old):Ghost<Image>)->(r:TokenEffect)
-    requires a==input(p as *const i32),c==input(set),z(a,usize::MAX),z(c,usize::MAX),
-        a.len()<=old.len()<=ceiling(),
-    ensures exists|n:int|0<=n<c.len() && c[n]==0 && #[trigger] token_plan(a,c,n,r.plan@)
-        && selected(p,if r.plan@.found{Some(r.plan@.start)}else{None},r.token)
-        && selected(p,if r.plan@.split{Some((r.plan@.end+1) as usize)}else{None},r.next)
-        && r.image@==if r.plan@.split {old.update(r.plan@.end as int,Some(0i32))}else{old},
+unsafe fn apply_token(p:*mut i32,set:*const i32,Tracked(md):Tracked<&mut Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,
+    Tracked(mc):Tracked<&Extent<i32>>,Ghost(c):Ghost<Seq<i32>>)->(r:TokenEffect)
+    requires old(md).shows(p as *const i32,a),mc.shows(set,c),z(a,usize::MAX),z(c,usize::MAX),
+    ensures final(md).start()==p,applied(p,a,c,old(md).image(),final(md).image(),r),
 {
-    let n=unsafe {width(set,usize::MAX,Ghost(c))};
-    let phase=unsafe {plan(p,set,n,Ghost(a),Ghost(c))};
-    let out=unsafe {materialize(p,phase,Ghost(a),Ghost(old))};
-    proof {let _=n as int;}
-    out
+    let n=unsafe {width(set,usize::MAX,Tracked(mc),Ghost(c))};
+    proof {assert(first_nul(c,n as int));}
+    let phase=unsafe {plan(p,set,n,Tracked(&*md),Ghost(a),Tracked(mc),Ghost(c))};
+    unsafe {materialize(p,phase,Tracked(&mut *md),Ghost(a))}
 }
 
-struct Slot {
-    raw:*mut *mut i32,
-    value:Ghost<Option<*mut i32>>,
+spec fn chosen(given:*mut i32,slot:Seq<Option<*mut i32>>)->*mut i32 {
+    if given as usize==0 {slot[0].unwrap()} else {given}
 }
-uninterp spec fn initialized(slot:*mut *mut i32)->*mut i32;
-
-#[verifier::external_body]
+/// The slot is read only if no string is given. If neither leads to a string, nothing
+/// else is used and nothing changes.
 #[inline(always)]
-unsafe fn slot_get(raw:&Slot)->(r:*mut i32)
-    requires raw.value@ is Some,
-    ensures raw.value@==Some(r),
-{unsafe {raw.raw.read()}}
-
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn slot_put(raw:&mut Slot,next:*mut i32)
-    ensures final(raw).raw==old(raw).raw,final(raw).value@==Some(next),
-{unsafe {raw.raw.write(next);}}
-
-#[allow(dead_code)]
-struct SlotEffect {
-    token:*mut i32,
-    initial:Ghost<*mut i32>,
-    state:Ghost<Option<*mut i32>>,
-    effect:Ghost<Option<TokenEffect>>,
-}
-
-#[inline(always)]
-unsafe fn token_entry(given:*mut i32,set:*const i32,raw:*mut *mut i32,
-    Ghost(old):Ghost<Option<*mut i32>>)->(r:SlotEffect)
-    requires given as usize==0 ==> old is Some,
-    ensures
-        r.initial@==if given as usize==0{old.unwrap()}else{given},
-        if r.initial@ as usize==0 {
-            r.token as usize==0 && r.state@==old && r.effect@ is None
-        } else {
-            r.effect@ is Some && r.token==r.effect@.unwrap().token
-             && r.state@==Some(r.effect@.unwrap().next)
-        },
+unsafe fn token(given:*mut i32,set:*const i32,raw:*mut *mut i32,Tracked(slot):Tracked<&mut Extent<*mut i32>>,
+    Tracked(md):Tracked<&mut Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,
+    Tracked(mc):Tracked<&Extent<i32>>,Ghost(c):Ghost<Seq<i32>>)->(r:*mut i32)
+    requires old(slot).start()==raw,old(slot).image().len()==1,
+        given as usize==0 ==> old(slot).image()[0] is Some,
+        chosen(given,old(slot).image()) as usize!=0 ==> mc.shows(set,c) && z(c,usize::MAX)
+            && old(md).shows(chosen(given,old(slot).image()) as *const i32,a) && z(a,usize::MAX),
+    ensures final(slot).start()==raw,
+        ({
+            let p=chosen(given,old(slot).image());
+            if p as usize==0 {
+                r as usize==0 && final(slot).image()==old(slot).image() && final(md).image()==old(md).image()
+            } else {
+                exists|e:TokenEffect| #[trigger] applied(p,a,c,old(md).image(),final(md).image(),e)
+                    && r==e.token && final(slot).image()==seq![Some(e.next)]
+            }
+        }),
 {
-    let mut raw=Slot {raw,value:Ghost(old)};
-    let p=if given as usize==0{unsafe{slot_get(&raw)}}else{given};
+    let ghost held=if slot.image()[0] is Some {seq![slot.image()[0].unwrap()]} else {Seq::empty()};
+    let p=if given as usize==0{read(raw as *const *mut i32,0,Tracked(&*slot),Ghost(held))}else{given};
     if p as usize==0 {
-        return SlotEffect {token:p,initial:Ghost(p),state:raw.value,effect:Ghost(None)};
+        return p;
     }
-    let Ghost(a)=unsafe {view(p,usize::MAX)};
-    let Ghost(c)=unsafe {view(set,usize::MAX)};
-    // A C-terminated string's readable extent can be abstractly larger
-    // than the part written by wcstok; capture exactly the live model
-    // at this call boundary without a second runtime length scan.
-    let old_image=unsafe {capture(p,Ghost(a.len() as usize))};
-    let effect=unsafe {apply_token(p,set,Ghost(a),Ghost(c),old_image)};
-    unsafe {slot_put(&mut raw,effect.next);}
-    SlotEffect {token:effect.token,initial:Ghost(p),state:raw.value,effect:Ghost(Some(effect))}
+    let effect=unsafe {apply_token(p,set,Tracked(&mut *md),Ghost(a),Tracked(mc),Ghost(c))};
+    put(raw,0,effect.next,Tracked(&mut *slot));
+    proof {assert(slot.image()=~=seq![Some(effect.next)]);}
+    effect.token
+}
 }
 
-#[inline(always)]
-unsafe fn token(p:*mut i32,set:*const i32,raw:*mut *mut i32)->*mut i32 {
-    let ghost old=if p as usize==0 {Some(initialized(raw))}else{None};
-    unsafe {token_entry(p,set,raw,Ghost(old)).token}
-}
-}
+// As in wide.rs, the entries make the rights to the arrays out of what the caller promises.
 
 /// # Safety
-/// d is terminated and has space for the appended source including its wide
-/// NUL; s is readable and terminated, and the accessed regions do not overlap.
+/// `s` is a wide string. `d` is one as well, with room for the characters of `s` and the
+/// zero, and does not overlap `s`. Nobody else uses it during the call.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn wcscat(d: *mut i32, s: *const i32) -> *mut i32 {
-    unsafe { concatenate(d, s, usize::MAX) }
+    unsafe {
+        concatenate(
+            d,
+            s,
+            usize::MAX,
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+        )
+    }
 }
 /// # Safety
-/// As wcscat, but only the first n non-NUL source elements are appended.
-/// A zero n requires no source reads. d still supplies its terminator.
+/// As wcscat, but only the first n characters of `s` are needed, and only they need room.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn wcsncat(d: *mut i32, s: *const i32, n: usize) -> *mut i32 {
-    unsafe { concatenate(d, s, n) }
+    unsafe {
+        concatenate(
+            d,
+            s,
+            n,
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+        )
+    }
 }
 /// # Safety
-/// Both pointers are readable NUL-terminated wide strings.
+/// `s` and `set` are wide strings. They may overlap.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn wcsspn(s: *const i32, set: *const i32) -> usize {
-    unsafe { span_entry(s, set, true) }
+    unsafe {
+        span_entry(
+            s,
+            set,
+            true,
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+        )
+    }
 }
 /// # Safety
-/// Both pointers are readable NUL-terminated wide strings.
+/// `s` and `set` are wide strings. They may overlap.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn wcscspn(s: *const i32, set: *const i32) -> usize {
-    unsafe { span_entry(s, set, false) }
+    unsafe {
+        span_entry(
+            s,
+            set,
+            false,
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+        )
+    }
 }
 /// # Safety
-/// Both pointers are readable NUL-terminated wide strings.
+/// `s` and `set` are wide strings. They may overlap.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn wcspbrk(s: *const i32, set: *const i32) -> *mut i32 {
-    unsafe { pbrk(s, set) }
+    unsafe {
+        pbrk(
+            s,
+            set,
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+        )
+    }
 }
 /// # Safety
-/// Initial or continued input is writable and NUL-terminated, delimiters
-/// are readable and terminated, and slot is writable, non-aliasing and
-/// initialized on continuation. No conflicting accesses to these regions.
+/// `slot` is writable, and if `s` is null it is as the last call left it. `s`, or else what
+/// the slot says, is null or a writable wide string, and `set` is a wide string. None of
+/// the three overlap, and nobody else uses them during the call.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn wcstok(s: *mut i32, set: *const i32, slot: *mut *mut i32) -> *mut i32 {
-    unsafe { token(s, set, slot) }
+    unsafe {
+        token(
+            s,
+            set,
+            slot,
+            Tracked::assume_new(),
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+        )
+    }
 }

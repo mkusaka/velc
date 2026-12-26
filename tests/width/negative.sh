@@ -22,7 +22,7 @@ old,new={
 s=p.read_text();assert s.count(old)==1;p.write_text(s.replace(old,new))
 PYMUT
     target=span
-    if [[ $t == stop ]];then target=wcswidth;fi
+    if [[ $t == stop ]];then target=columns;fi
     if [[ $t == classify ]];then target=classify;fi
     if verus --rlimit 15 --verify-function "$target" --verify-only-module strings::wide::column_width --crate-name velc --crate-type lib --edition 2021 crates/velc-ffi/src/lib.rs >"$t.log" 2>&1;then
         echo "mutation accepted: $t" >&2

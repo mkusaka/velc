@@ -1,4 +1,5 @@
-use super::{read, view};
+use super::read;
+use crate::extent::Extent;
 use vstd::prelude::*;
 #[path = "width_cells.rs"]
 mod width_cells;
@@ -65,24 +66,28 @@ spec fn sum(b:Seq<i32>)->int decreases b.len() {
 spec fn total_result(t:int)->int {
     if t>i32::MAX as int {-1}else{t}
 }
-unsafe fn span(p:*const i32,n:usize,Ghost(a):Ghost<Seq<i32>>)->(r:i32)
-    requires a==super::input(p), super::z(a,n),
-    ensures exists|b:Seq<i32>| #[trigger] ok_record(a,b) &&
+/// The columns of the characters up to the end or the bound, or -1 at one that has none.
+spec fn columns_of(a:Seq<i32>,n:usize,r:i32)->bool {
+    exists|b:Seq<i32>| #[trigger] ok_record(a,b) &&
         (b.len()==n && r==total_result(sum(b)) ||
          b.len()<n && b.len()<a.len() &&
             (a[b.len() as int]==0 && r==total_result(sum(b)) ||
-             a[b.len() as int]!=0 && classification(a[b.len() as int],-1i32) && r == -1)),
+             a[b.len() as int]!=0 && classification(a[b.len() as int],-1i32) && r == -1))
+}
+unsafe fn span(p:*const i32,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:i32)
+    requires ma.shows(p,a), super::z(a,n),
+    ensures columns_of(a,n,r),
 {
     let mut i=0usize;
     let mut total=0u64;
     let ghost mut b=Seq::<i32>::empty();
     while i<n
-        invariant a==super::input(p),super::z(a,n),i<=a.len(),i<=n,b.len()==i,ok_record(a,b),
+        invariant ma.shows(p,a),super::z(a,n),i<=a.len(),i<=n,b.len()==i,ok_record(a,b),
             total==sum(b),total<=2*i,
         decreases n-i
     {
         proof {if i==a.len(){assert(a[a.len()-1]!=0);assert(false);}}
-        let c=unsafe{read(p,i,Ghost(a))};
+        let c=read(p,i,Tracked(ma),Ghost(a));
         if c==0{
             proof {assert(ok_record(a,b));}
             return narrowing(total);
@@ -111,13 +116,23 @@ fn narrowing(t:u64)->(r:i32) ensures r==total_result(t as int) {
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn wcwidth(c:i32)->(r:i32) ensures classification(c,r) {classify(c)}
-#[verifier::assume_unsupported_attributes]
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn wcswidth(p:*const i32,n:usize)->(r:i32)
-    ensures n==0 ==> r==0,
+#[inline(always)]
+unsafe fn columns(p:*const i32,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:i32)
+    requires ma.shows(p,a), super::z(a,n),
+    ensures columns_of(a,n,r), n==0 ==> r==0,
 {
-    if n==0{return 0;}
-    let Ghost(a)=unsafe{view(p,n)};
-    unsafe{span(p,n,Ghost(a))}
+    if n==0{
+        proof {assert(ok_record(a,Seq::empty()));assert(sum(Seq::empty())==0);}
+        return 0;
+    }
+    unsafe{span(p,n,Tracked(ma),Ghost(a))}
 }
+}
+
+/// # Safety
+/// `p` is a wide string, or has n elements with a value. Nobody changes them during the call.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn wcswidth(p: *const i32, n: usize) -> i32 {
+    // SAFETY: what the caller promises is made into the right to read.
+    unsafe { columns(p, n, Tracked::assume_new(), Ghost::assume_new()) }
 }

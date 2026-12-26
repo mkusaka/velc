@@ -31,6 +31,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 # includes.
 MEM, STRING, SORT, PATH = "velc-mem/src/", "velc-string/src/", "velc-sort/src/", "velc-path/src/"
 LOCK = "velc-lock/src/lib.rs"
+EXTENT, PUT = "velc-ffi/src/extent.rs", "#[inline(always)]\nfn put<T>("
 # An empty share instead of the one with a debt.
 NOTHING_OWED = "Tracked(no_share(inv.constant().book))"
 ROWS = [
@@ -529,9 +530,36 @@ ROWS = [
      "        let _extra_b=unsafe { symbol(s,j+r,fold,rev,Ghost(raw)) };\n"
      "        proof { pairs = pairs+1; }\n"
      "        let a=unsafe { symbol(s,k+r,fold,rev,Ghost(raw)) };"),
+    # The right to an array: what was known before a store is not true after it, and
+    # neither a null pointer nor an index behind the end can be used. Verus refuses a
+    # verified function that makes a right as unsupported code.
+    ("core", EXTENT, None, PUT, """fn stale(p: *mut u8, Tracked(m): Tracked<&mut Extent<u8>>, Ghost(v): Ghost<Seq<u8>>)
+    requires old(m).shows(p as *const u8, v), v.len() == 1
+{
+    store(p, 0, 1, Tracked(&mut *m));
+    let _ = load(p as *const u8, 0, Tracked(&*m), Ghost(v));
+}
+""" + PUT),
+    ("core", EXTENT, None, PUT, """fn null(p: *const u8, Tracked(m): Tracked<&Extent<u8>>, Ghost(v): Ghost<Seq<u8>>)
+    requires v.len() == 1, p@.addr == 0
+{
+    let _ = load(p, 0, Tracked(m), Ghost(v));
+}
+""" + PUT),
+    ("core", EXTENT, None, PUT, """fn beyond(p: *mut u8, i: usize, Tracked(m): Tracked<&mut Extent<u8>>)
+    requires old(m).start() == p, i <= old(m).image().len()
+{
+    store(p, i, 1, Tracked(&mut *m));
+}
+""" + PUT),
+    ("core", STRING + "wide.rs", "copying", "write(d,i,0,", "write(d,i,1,"),
+    ("core", STRING + "wide.rs", "transform", "write(d,payload,0,", "write(d,cap,0,"),
+    ("core", STRING + "wide.rs", "collate", "ordered(p,q,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))",
+     "ordered(q,p,Tracked(mb),Ghost(b),Tracked(ma),Ghost(a))"),
+    ("core", STRING + "wide_ops.rs", "materialize", "put(p,search.end,0,", "put(p,search.start,0,"),
     ("core", STRING + "wide.rs", "ptr", "(i as u128)*4u128", "(i as u128)*2u128"),
-    ("core", STRING + "wide.rs", "substring", "search::<false>(p,key,Ghost(a))", "search::<true>(p,key,Ghost(a))"),
-    ("core", STRING + "wide.rs", "substring", "in_source(p,i,Ghost(a))", "in_source(p,i+1,Ghost(a))"),
+    ("core", STRING + "wide.rs", "substring", "search::<false>(p,key,Tracked(ma)", "search::<true>(p,key,Tracked(ma)"),
+    ("core", STRING + "wide.rs", "substring", "in_source(p,i,Tracked(ma)", "in_source(p,i+1,Tracked(ma)"),
     ("core", STRING + "wide.rs", "first_short", "if word==head {", "if word==head && j!=1 {"),
     ("core", SORT + "lib.rs", "limited_insert", "if left==0 { return (m,0,false,", "if left==0 { return (m,0,true,"),
     ("core", SORT + "lib.rs", "find", "let m=lo+(hi-lo)/2;", "let m=lo;"),
@@ -980,6 +1008,10 @@ AARCH64_ROWS = [
     ("core", STRING + "verified_find.rs", "skip_starts/2", "end-at-m<15 { return (at,seen); }\n        }",
      "end-at-m<13 { return (at,seen); }\n        }"),
     ("core", STRING + "verified_find.rs", "first_start/2", "        r\n    }", "        r+1\n    }"),
+    ("core", "velc-ffi/src/lanes.rs", "first_word", "/ 16", "/ 8"),
+    ("core", "velc-ffi/src/lanes.rs", "first_word_from", "mask >> (16 * left)", "mask >> (8 * left)"),
+    ("core", STRING + "wide.rs", "words_in_block", "let left=(at%16)/4;", "let left=0;"),
+    ("core", STRING + "wide.rs", "words_in_block", "if r<n-i{r}else{n-i}", "r"),
     ("core", STRING + "wide.rs", "skip_words/2", "i+=4;", "i+=5;"),
     ("core", STRING + "wide.rs", "skip_move/2", "while len-i>=4", "while len-i>=3"),
     ("quad", "exact.rs", "shift_jam", "m << (128 - n) != 0;", "m << (127 - n) != 0;"),

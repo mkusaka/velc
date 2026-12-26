@@ -15,10 +15,10 @@ import sys
 from pathlib import Path
 p=Path(sys.argv[2])
 old,new={
-    "terminator":("put(&mut dst,at+n,0)","put(&mut dst,at+n,1)"),
-    "membership":("if unsafe {read(set,i,Ghost(a))}==c {\n            proof {let _=i as int;}\n            return true;",
-                  "if unsafe {read(set,i,Ghost(a))}==c {\n            proof {let _=i as int;}\n            return false;"),
-    "continuation":("pointer(p,search.end+1,Ghost(a))","pointer(p,search.end,Ghost(a))"),
+    "terminator":("put(d,at+n,0,","put(d,at+n,1,"),
+    "membership":("if read(set,i,Tracked(ma),Ghost(a))==c {\n            proof {let _=i as int;}\n            return true;",
+                  "if read(set,i,Tracked(ma),Ghost(a))==c {\n            proof {let _=i as int;}\n            return false;"),
+    "continuation":("pointer(p,search.end+1,","pointer(p,search.end,"),
 }[sys.argv[1]]
 s=p.read_text();assert s.count(old)==1;p.write_text(s.replace(old,new))
 PYMUT

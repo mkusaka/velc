@@ -1,0 +1,224 @@
+//! The right to use an array of a C caller.
+//!
+//! Verified code cannot make an `Extent`. The C entries, which are not verified, make
+//! one for each array of a call and so state what their caller promises: see I1 in
+//! docs/assumptions.md. Arrays that a call writes have an `Extent` of their own, lent
+//! mutably, so what was known of the contents ends with a store. Arrays that it only
+//! reads are shared, and may overlap or be the same.
+#[cfg(not(verus_keep_ghost))]
+use core::marker::PhantomData;
+#[cfg(verus_keep_ghost)]
+use vstd::raw_ptr::{ptr_mut_from_data, MemContents, PtrData};
+use vstd::{
+    prelude::*,
+    raw_ptr::{ptr_mut_write, PointsTo},
+};
+
+/// Without the verifier the ghost state has no fields.
+#[cfg(not(verus_keep_ghost))]
+pub(crate) struct Extent<T>(PhantomData<T>);
+
+verus! {
+
+/// The elements of one array, each with the right to use it.
+#[cfg(verus_keep_ghost)]
+pub(crate) tracked struct Extent<T> {
+    tracked cells: Map<int, PointsTo<T>>,
+    ghost base: *mut T,
+    ghost n: nat,
+}
+
+pub(crate) open spec fn width<T>() -> int {
+    vstd::layout::size_of::<T>() as int
+}
+
+/// The address of element `i`.
+pub(crate) open spec fn place<T>(base: *mut T, i: int) -> *mut T {
+    ptr_mut_from_data(PtrData { addr: (base@.addr + i * width::<T>()) as usize, ..base@ })
+}
+
+/// The address of an element does not wrap.
+proof fn inside<T>(start: int, i: int, n: int)
+    requires 0 <= i <= n, 0 <= start, start + n * width::<T>() <= usize::MAX,
+    ensures 0 <= i * width::<T>(), start + i * width::<T>() <= usize::MAX,
+{
+    vstd::arithmetic::mul::lemma_mul_inequality(i, n, width::<T>());
+    vstd::arithmetic::mul::lemma_mul_nonnegative(i, width::<T>());
+}
+
+impl<T> Extent<T> {
+    #[verifier::type_invariant]
+    spec fn valid(self) -> bool {
+        &&& self.base@.addr + self.n * width::<T>() <= usize::MAX
+        &&& forall|i: int| #![trigger self.cells.dom().contains(i)] #![trigger self.cells[i]]
+            0 <= i < self.n ==> self.cells.dom().contains(i) && self.cells[i].ptr() == place(self.base, i)
+    }
+
+    /// The pointer to the first element.
+    pub(crate) closed spec fn start(self) -> *mut T {
+        self.base
+    }
+
+    /// What is in the array. An element need not have a value.
+    pub(crate) closed spec fn image(self) -> Seq<Option<T>> {
+        Seq::new(self.n, |i: int| match self.cells[i].opt_value() {
+            MemContents::Init(v) => Some(v),
+            MemContents::Uninit => None,
+        })
+    }
+
+    /// `p` is the array, and it begins with the values of `view`.
+    pub(crate) open spec fn shows(self, p: *const T, view: Seq<T>) -> bool {
+        &&& self.start() == p as *mut T
+        &&& view.len() <= self.image().len()
+        &&& forall|i: int| 0 <= i < view.len() ==> self.image()[i] == Some(#[trigger] view[i])
+    }
+
+    /// Only an array without elements can be at address zero, or unaligned.
+    pub(crate) proof fn place_of(tracked &self)
+        ensures
+            self.start()@.addr + self.image().len() * width::<T>() <= usize::MAX,
+            self.image().len() > 0 ==> self.start()@.addr != 0
+                && self.start()@.addr as nat % vstd::layout::align_of::<T>() == 0,
+    {
+        use_type_invariant(self);
+        if self.n > 0 {
+            let tracked first = self.cells.tracked_borrow(0);
+            first.is_nonnull();
+            first.is_aligned();
+            assert(0 * width::<T>() == 0) by (nonlinear_arith);
+            assert(self.cells[0].ptr()@.addr == self.base@.addr);
+        }
+    }
+
+    /// Takes the elements from `k` on away.
+    pub(crate) proof fn split_off(tracked &mut self, k: int) -> (tracked tail: Self)
+        requires 0 <= k <= old(self).image().len(),
+        ensures
+            final(self).start() == old(self).start(),
+            final(self).image() == old(self).image().take(k),
+            tail.start() == place(old(self).start(), k),
+            tail.image() == old(self).image().skip(k),
+    {
+        use_type_invariant(&*self);
+        let n = self.n;
+        let all = self.cells;
+        let base = self.base;
+        inside::<T>(base@.addr as int, k, n as int);
+        self.n = k as nat;
+        let tracked back = self.cells.tracked_remove_keys(vstd::set_lib::set_int_range(k, n as int));
+        let tracked cells = Map::tracked_map_keys(back,
+            Map::new(vstd::set_lib::set_int_range(0, n - k), |i: int| i + k));
+        assert((n - k) * width::<T>() + k * width::<T>() == n * width::<T>()) by (nonlinear_arith);
+        assert forall|i: int| 0 <= i < n - k implies cells.dom().contains(i)
+            && (#[trigger] cells[i]).ptr() == place(place(base, k), i) by {
+            assert(all.dom().contains(i + k));
+            assert(cells[i] == all[i + k]);
+            inside::<T>(base@.addr as int, i + k, n as int);
+            assert((i + k) * width::<T>() == i * width::<T>() + k * width::<T>()) by (nonlinear_arith);
+        }
+        let tracked tail = Extent { cells, base: place(base, k), n: (n - k) as nat };
+        assert(self.image() =~= old(self).image().take(k));
+        assert(tail.image() =~= old(self).image().skip(k));
+        tail
+    }
+
+    /// Gives the elements behind the last one back.
+    pub(crate) proof fn join(tracked &mut self, tracked tail: Self)
+        requires tail.start() == place(old(self).start(), old(self).image().len() as int),
+            old(self).start()@.addr + (old(self).image().len() + tail.image().len()) * width::<T>() <= usize::MAX,
+        ensures
+            final(self).start() == old(self).start(),
+            final(self).image() == old(self).image() + tail.image(),
+    {
+        use_type_invariant(&*self);
+        use_type_invariant(&tail);
+        let k = self.n as int;
+        let m = tail.n as int;
+        let base = self.base;
+        let front = self.cells;
+        let tracked Extent { cells, .. } = tail;
+        let tracked moved = Map::tracked_map_keys(cells,
+            Map::new(vstd::set_lib::set_int_range(k, k + m), |i: int| i - k));
+        self.cells.tracked_union_prefer_right(moved);
+        assert forall|i: int| 0 <= i < k + m implies self.cells.dom().contains(i)
+            && (#[trigger] self.cells[i]).ptr() == place(base, i) by {
+            inside::<T>(base@.addr as int, i, k + m);
+            if i < k {
+                assert(front.dom().contains(i));
+                assert(self.cells[i] == front[i]);
+            } else {
+                inside::<T>(base@.addr as int, k, k + m);
+                assert(cells.dom().contains(i - k));
+                assert(self.cells[i] == cells[i - k]);
+                assert((i - k) * width::<T>() + k * width::<T>() == i * width::<T>()) by (nonlinear_arith);
+            }
+        }
+        self.n = (k + m) as nat;
+        assert(self.image() =~= old(self).image() + tail.image());
+    }
+}
+
+/// The address of element `i`.
+///
+/// Trusted: `add` computes it. The array is one object, and the address is inside. The
+/// pinned Verus knows `with_addr` only, which gives slower loops.
+#[verifier::external_body]
+#[inline(always)]
+fn element<T>(p: *mut T, i: usize, Tracked(mem): Tracked<&Extent<T>>) -> (r: *mut T)
+    requires mem.start() == p, i < mem.image().len(),
+    ensures r == place(p, i as int),
+    opens_invariants none
+    no_unwind
+{
+    // SAFETY: the precondition.
+    unsafe { p.add(i) }
+}
+
+/// Element `i`.
+///
+/// Trusted: one plain load. `ptr_ref` of vstd says the same, but it makes a reference,
+/// and the compiler then orders some loops of wcspbrk and wcsstr differently.
+#[verifier::external_body]
+#[inline(always)]
+pub(crate) fn load<T: Copy>(p: *const T, i: usize, Tracked(mem): Tracked<&Extent<T>>,
+    Ghost(view): Ghost<Seq<T>>) -> (v: T)
+    requires mem.shows(p, view), i < view.len(),
+    ensures v == view[i as int],
+{
+    // SAFETY: the precondition.
+    unsafe { p.add(i).read() }
+}
+
+/// Stores into element `i`. Nothing that was known of it before is true of `final(mem)`.
+#[inline(always)]
+pub(crate) fn store<T>(p: *mut T, i: usize, v: T, Tracked(mem): Tracked<&mut Extent<T>>)
+    requires old(mem).start() == p, i < old(mem).image().len(),
+    ensures final(mem).start() == p, final(mem).image() == old(mem).image().update(i as int, Some(v)),
+{
+    proof {
+        use_type_invariant(&*mem);
+        assert(mem.cells[i as int].ptr() == place(p, i as int));
+    }
+    put(element(p, i, Tracked(&*mem)), Ghost(i as int), v, Tracked(&mut mem.cells));
+    proof { assert(mem.image() =~= old(mem).image().update(i as int, Some(v))); }
+}
+
+#[inline(always)]
+fn put<T>(at: *mut T, Ghost(i): Ghost<int>, v: T, Tracked(cells): Tracked<&mut Map<int, PointsTo<T>>>)
+    requires old(cells).dom().contains(i), old(cells)[i].ptr() == at,
+    ensures
+        final(cells).dom() == old(cells).dom(),
+        final(cells)[i].ptr() == at, final(cells)[i].opt_value() == MemContents::Init(v),
+        forall|j: int| j != i ==> #[trigger] final(cells)[j] == old(cells)[j],
+    opens_invariants none
+    no_unwind
+{
+    let tracked mut cell = cells.tracked_remove(i);
+    ptr_mut_write(at, Tracked(&mut cell), v);
+    proof {
+        cells.tracked_insert(i, cell);
+        assert(cells.dom() =~= old(cells).dom());
+    }
+}
+}
