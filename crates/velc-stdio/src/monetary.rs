@@ -43,9 +43,8 @@ fn dim(f: &mut Input) -> Result<usize, i32> {
     }
 }
 fn render(p: *mut c_char, n: usize, fmt: *const c_char, mut ap: VaList) -> Result<usize, i32> {
-    if n > isize::MAX as usize {
-        return Err(75);
-    }
+    // Callers may pass a size that no object has.
+    let n = n.min(isize::MAX as usize);
     let mut f = Input(fmt.cast());
     let mut used = 0;
     while used < n {
