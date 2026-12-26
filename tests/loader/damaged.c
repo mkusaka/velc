@@ -1,5 +1,7 @@
 // Damage each word of what a loader reads of an object, one at a time, and load
 // the file. A loader may accept or refuse it, but the process must live on.
+// With "start" the file is a program and is executed: it ends, as the undamaged one
+// does with status 42, is refused with 127 or by the kernel, or dies.
 #include <dlfcn.h>
 #include <elf.h>
 #include <fcntl.h>
@@ -14,9 +16,10 @@ static unsigned char good[1 << 16], bad[1 << 16];
 static size_t length;
 static const char *path;
 static unsigned loaded, refused, died;
+static int start;
 
 static void save(size_t n) {
-    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0700);
     if (fd < 0 || write(fd, bad, n) != (ssize_t)n || close(fd)) _exit(9);
 }
 
@@ -27,6 +30,12 @@ static int attempt(size_t n) {
     if (p < 0) exit(9);
     if (!p) {
         alarm(10);
+        if (start) {
+            int null = open("/dev/null", O_WRONLY);
+            dup2(null, 2);
+            execl(path, path, (char *)0);
+            _exit(0);
+        }
         void *h = dlopen(path, RTLD_NOW | RTLD_LOCAL);
         if (!h) _exit(dlerror() ? 0 : 3);
         Dl_info info;
@@ -39,6 +48,11 @@ static int attempt(size_t n) {
     }
     int status;
     if (waitpid(p, &status, 0) != p) exit(9);
+    if (start && WIFEXITED(status)) {
+        int code = WEXITSTATUS(status);
+        if (n == length && !memcmp(bad, good, length) && code != 42) return 0;
+        status = (code && code != 127) << 8;
+    }
     if (!WIFEXITED(status) || WEXITSTATUS(status) > 1) { died++; return -1; }
     if (WEXITSTATUS(status)) { loaded++; return 1; }
     refused++;
@@ -59,7 +73,8 @@ static void damage(const char *what, size_t at, int verbose) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 4) return 9;
+    if (argc != 4 && argc != 5) return 9;
+    start = argc == 5;
     int verbose = argv[3][0] == 'v';
     path = argv[2];
     int fd = open(argv[1], O_RDONLY);
