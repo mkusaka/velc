@@ -300,7 +300,6 @@ trust = {
     # The places of the words of a waiter, two operations on memory that others may
     # take away afterwards, and the unlock at which the right to use the condition ends.
     ("wait", "cond"): {"words", "store_at", "subtract_at", "let_go"},
-    ("alloc", "usable"): {"assume_owned", "read_nominal"},
     ("loader","mapping"): {"replace","zero_tail"},
     ("loader","layout"): {"ehdr","phdr","dynamic","rela","number","octet","address"},
     ("loader","relocs"): {"write","protect","copy_data"},
