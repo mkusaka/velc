@@ -1,6 +1,6 @@
 //! Public `res_*` transport functions and answer parsing.
 use super::{
-    caller::{self, Room},
+    caller::{self, Room, Text, ended},
     conf,
     kernel::set_error,
     transport::{Exchange, exchange},
@@ -181,30 +181,32 @@ pub(super) fn set_h_errno(code: i32) {
     unsafe { __h_errno_location().write(code) }
 }
 
-/// Build a query. None means that the name cannot be encoded. Trusted because it
-/// calls C: the res_mkquery of the net unit, which gets the size of the buffer.
-///
-/// # Safety
-/// `name` is a readable C string.
+/// The `res_mkquery` of the net unit, with the size of the buffer. No contract
+/// crosses to that unit.
 #[verifier::external_body]
-unsafe fn make_from(name: *const c_char, class: i32, kind: i32, out: &mut [u8; 280]) -> (r: Option<usize>)
-    ensures r matches Some(n) ==> n <= 280,
-{
-    // SAFETY: caller contract and a live output buffer.
-    let n = unsafe {
-        res_mkquery(0, name, class, kind, ptr::null(), 0, ptr::null(), out.as_mut_ptr(), 280)
-    };
-    usize::try_from(n).ok().filter(|n| *n <= 280)
+#[inline(always)]
+fn encode(name: &Text<'_, u8>, class: i32, kind: i32, out: &mut [u8; 280]) -> i32 {
+    // SAFETY: a string that ends, and a live output buffer. The data is not read.
+    unsafe {
+        res_mkquery(0, name.place().cast(), class, kind, ptr::null(), 0, ptr::null(), out.as_mut_ptr(), 280)
+    }
 }
 
-/// The same for a name in a buffer. Trusted: a slice with a zero byte is a C string.
-#[verifier::external_body]
+/// Build a query. None means that the name cannot be encoded.
+fn make_from(name: &Text<'_, u8>, class: i32, kind: i32, out: &mut [u8; 280]) -> (r: Option<usize>)
+    ensures r matches Some(n) ==> n <= 280,
+{
+    let n = encode(name, class, kind, out);
+    if 0 <= n && n <= 280 { Some(n as usize) } else { None }
+}
+
+/// The same for a name in a buffer.
 pub(super) fn make(name: &[u8], class: i32, kind: i32, out: &mut [u8; 280]) -> (r: Option<usize>)
     requires exists|i: int| 0 <= i < name.len() && name@[i] == 0,
     ensures r matches Some(n) ==> n <= 280,
 {
-    // SAFETY: the string ends in the slice.
-    unsafe { make_from(name.as_ptr().cast(), class, kind, out) }
+    let ghost zero = choose|i: int| 0 <= i < name.len() && name@[i] == 0;
+    make_from(&ended(name, Ghost(zero)), class, kind, out)
 }
 
 /// Whether a function may report `n` bytes with a buffer of `room`: a longer TCP
@@ -332,10 +334,10 @@ pub(super) fn join(to: &mut [u8], a: &[u8], b: &[u8])
 /// # Safety
 /// As for `res_query`.
 #[inline(always)]
-unsafe fn query(name: *const c_char, class: i32, kind: i32, answer: *mut u8, room: i32) -> i32 {
+unsafe fn query(name: *const u8, class: i32, kind: i32, answer: *mut u8, room: i32) -> i32 {
     let mut q = [0u8; 280];
     // SAFETY: caller contract.
-    let n = unsafe { make_from(name, class, kind, &mut q) };
+    let n = make_from(&unsafe { Text::bytes(name) }, class, kind, &mut q);
     // SAFETY: caller contract.
     unsafe { ask(&q, n, answer, room) }
 }
@@ -389,7 +391,7 @@ pub unsafe extern "C" fn res_query(
     room: i32,
 ) -> i32 {
     // SAFETY: the same contract.
-    unsafe { query(name, class, kind, answer, room) }
+    unsafe { query(name.cast(), class, kind, answer, room) }
 }
 
 /// # Safety

@@ -6,6 +6,7 @@ use super::{
     AF_INET, AF_INET6, Address,
     caller::{self, Room},
     conf::{self, Lines, Name, seek, token},
+    heap,
     kernel::Source,
     name::{RR_PTR, last_pointer, mapped, uncommented},
     query::{make, send, set_h_errno},
@@ -18,6 +19,7 @@ use vstd::prelude::*;
 
 core::arch::global_asm!(".hidden __velc_reverse_name");
 
+verus! {
 #[repr(C)]
 pub struct Hostent {
     name: *mut c_char,
@@ -26,9 +28,9 @@ pub struct Hostent {
     width: i32,
     addresses: *mut *mut c_char,
 }
+}
 const _: () = assert!(size_of::<Hostent>() == 32);
 unsafe extern "C" {
-    fn malloc(n: usize) -> *mut c_void;
     fn free(p: *mut c_void);
     fn gethostbyname2_r(
         name: *const c_char,
@@ -51,9 +53,9 @@ unsafe extern "C" {
     ) -> i32;
 }
 
+verus! {
 const ERANGE: i32 = 34;
 
-verus! {
 /// Store `text` at `at`, and the position after it.
 fn put(out: &mut [u8; 80], at: usize, text: &[u8]) -> (r: usize)
     requires at + text.len() <= 80,
@@ -218,57 +220,98 @@ pub unsafe extern "C" fn __velc_reverse_name(
     unsafe { reverse_name(bytes, family, scope, out.cast()) }
 }
 
-/// Retry `fill` with a doubling allocation kept in `slot`.
+verus! {
+/// What `growing` asks for.
+#[derive(Clone, Copy)]
+enum Lookup {
+    Name { name: *const u8, family: i32 },
+    Address { address: *const u8, len: u32, family: i32 },
+}
+
+#[verifier::external_body]
+#[inline(always)]
+fn discard(block: *mut u8) {
+    // SAFETY: null, or the block of the last call, which nobody else frees. The
+    // caller does not use the result of that call any more.
+    unsafe { free(block.cast()) }
+}
+
+/// The reentrant lookup of a name. The room has the structure and the buffer.
 ///
 /// # Safety
-/// `slot` is null or an earlier allocation of this function.
-unsafe fn growing(
-    slot: *mut *mut Hostent,
-    fill: &dyn Fn(*mut Hostent, *mut c_char, usize, *mut *mut Hostent, *mut i32) -> i32,
-) -> *mut Hostent {
-    let mut size = 63;
-    loop {
-        size = 2 * size + 1;
-        // SAFETY: C callers serialize these non-reentrant functions.
-        unsafe {
-            free((*slot).cast());
-            let p = malloc(size).cast::<Hostent>();
-            slot.write(p);
-            if p.is_null() {
-                set_h_errno(3);
-                return p;
-            }
-            let mut result = ptr::null_mut();
-            let mut code = -1;
-            let r = fill(
-                p,
-                p.add(1).cast(),
-                size - size_of::<Hostent>(),
-                &raw mut result,
-                &raw mut code,
-            );
-            // Success and a short buffer leave h_errno alone.
-            if code >= 0 {
-                set_h_errno(code);
-            }
-            if r != ERANGE {
-                return result;
-            }
-        }
+/// `name` is a C string.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn by_name(name: *const u8, family: i32, head: &Room<'_, u8>, rest: &Room<'_, u8>, result: &mut *mut Hostent, code: &mut i32) -> i32
+    requires head.all().len() == 32, head.start() % 8 == 0,
+{
+    // SAFETY: the contract; the buffer has the size that is given.
+    unsafe { gethostbyname2_r(name.cast(), family, head.spot(0).cast(), rest.spot(0).cast(), rest.len(), result, code) }
+}
+
+/// The same for an address.
+///
+/// # Safety
+/// `address` has `len` readable bytes.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn by_address(address: *const u8, len: u32, family: i32, head: &Room<'_, u8>, rest: &Room<'_, u8>, result: &mut *mut Hostent, code: &mut i32) -> i32
+    requires head.all().len() == 32, head.start() % 8 == 0,
+{
+    // SAFETY: the contract; the buffer has the size that is given.
+    unsafe { gethostbyaddr_r(address.cast(), len, family, head.spot(0).cast(), rest.spot(0).cast(), rest.len(), result, code) }
+}
+
+/// Look up with an allocation kept in `slot`, which doubles until the result fits.
+/// That this ends is not claimed: the sources may answer anything each time.
+///
+/// # Safety
+/// `slot` is null or an earlier allocation of this function, and `what` is as
+/// `by_name` or `by_address` say.
+#[verifier::exec_allows_no_decreases_clause]
+unsafe fn growing(slot: &mut *mut u8, what: Lookup) -> *mut Hostent {
+    broadcast use {vstd::layout::layout_of_primitives, vstd::raw_ptr::group_raw_ptr_axioms};
+    heap::byte();
+    let mut size = 63usize;
+    loop
+        invariant 63 <= size <= isize::MAX, heap::width::<u8>() == 1, heap::grain::<u8>() == 1,
+    {
+        // No allocation succeeds long before the size stops to grow.
+        if size < isize::MAX as usize / 2 { size = 2 * size + 1; }
+        discard(*slot);
+        let Some((block, memory)) = heap::array::<u8>(size) else {
+            *slot = ptr::null_mut();
+            set_h_errno(3);
+            return ptr::null_mut();
+        };
+        *slot = block;
+        let (head, rest) = Room::of(block, size, memory).split(32);
+        let mut result: *mut Hostent = ptr::null_mut();
+        let mut code = -1;
+        // SAFETY: the contract of this function.
+        let r = match what {
+            Lookup::Name { name, family } => unsafe { by_name(name, family, &head, &rest, &mut result, &mut code) },
+            Lookup::Address { address, len, family } => unsafe {
+                by_address(address, len, family, &head, &rest, &mut result, &mut code)
+            },
+        };
+        // Success and a short buffer leave h_errno alone.
+        if code >= 0 { set_h_errno(code); }
+        if r != ERANGE { return result; }
     }
+}
 }
 
 /// # Safety
 /// `name` is a C string. The result is shared static storage.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gethostbyname2(name: *const c_char, family: i32) -> *mut Hostent {
-    static mut SHARED: *mut Hostent = ptr::null_mut();
-    // SAFETY: caller contract; `growing` supplies valid outputs.
-    unsafe {
-        growing(&raw mut SHARED, &|h, buf, n, r, e| {
-            gethostbyname2_r(name, family, h, buf, n, r, e)
-        })
-    }
+    static mut SHARED: *mut u8 = ptr::null_mut();
+    let slot = &raw mut SHARED;
+    let name = name.cast();
+    // SAFETY: caller contract. C callers serialize these functions, so nobody else
+    // uses the slot.
+    unsafe { growing(&mut *slot, Lookup::Name { name, family }) }
 }
 
 /// # Safety
@@ -287,11 +330,18 @@ pub unsafe extern "C" fn gethostbyaddr(
     len: u32,
     family: i32,
 ) -> *mut Hostent {
-    static mut SHARED: *mut Hostent = ptr::null_mut();
-    // SAFETY: caller contract; `growing` supplies valid outputs.
+    static mut SHARED: *mut u8 = ptr::null_mut();
+    let slot = &raw mut SHARED;
+    let address = address.cast();
+    // SAFETY: as for `gethostbyname2`.
     unsafe {
-        growing(&raw mut SHARED, &|h, buf, n, r, e| {
-            gethostbyaddr_r(address, len, family, h, buf, n, r, e)
-        })
+        growing(
+            &mut *slot,
+            Lookup::Address {
+                address,
+                len,
+                family,
+            },
+        )
     }
 }

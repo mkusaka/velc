@@ -51,7 +51,7 @@ units = {
     "wordexp": (4, {"": "grown offset_fits"}),
     "crypt": (8, {"": "select", "des": "salt_bits unsafe_salt", "blowfish": "cost subtype value"}),
     "ifaddr": (5, {"": "aligned extent mask_byte"}),
-    "resolver": (208, {"": "Address::new Address::empty Address::wide",
+    "resolver": (255, {"": "Address::new Address::empty Address::wide",
         "transport": ("interval tcp_complete verdict reply_head asks split tcp_step be_bytes all_sent put encode some_server "
                       "open start_tcp waiting asked same_address sender move_answer receive_all transfer all_answered "
                       "send_all run exchange"),
@@ -59,10 +59,13 @@ units = {
                  "mentions uncommented from_hosts prepare outcome read_answer from_dns count_dots from_dns_search policy_of "
                  "zeros loopback mapped scope_of common_bits source_for order some_family map lookup look_up"),
         "conf": ("option_digit scope_digit space seek token is_at Lines::open Lines::byte Lines::next Lines::skip_line "
-                 "scope_number literal link_local option keyword configure load"),
+                 "scope_number literal link_local option keyword configure load ipv4 ipv6 interface"),
+        "kernel": ("mask unmask publish now milliseconds socket close bind connect send receive send_parts receive_parts "
+                   "source"),
         "query": ("classify count_down after_name Answers::new Answers::next send reply send_from send_raw ask join query "
-                  "query_domain"),
-        "hostent": "put hex reverse_query same_bytes reverse_hosts reverse reverse_name",
+                  "query_domain make_from make"),
+        "heap": "obtain elements byte array",
+        "hostent": "growing put hex reverse_query same_bytes reverse_hosts reverse reverse_name",
         "caller": "Room::new Room::set Room::copy put Text::new Text::peek Text::skip at at_mut"}),
     "aio": (6, {"": "clamped deadline operation waits_for_writes"}),
     "mqnotify": (3, {"": "message_arrived"}),
@@ -361,12 +364,13 @@ trust = {
     ("resolver", "name"): {"characters", "expand"},  # calls of C: mbstowcs, and dn_expand of the net unit
     # Other calls of C: inet_aton, inet_pton and if_nametoindex; res_mkquery and the
     # slot of h_errno.
-    ("resolver", "conf"): {"ipv4", "ipv6", "interface"},
-    ("resolver", "query"): {"set_h_errno", "make_from", "make"},
+    ("resolver", "conf"): {"read_ipv4", "read_ipv6", "index_of"},
+    ("resolver", "query"): {"set_h_errno", "encode"},
+    ("resolver", "hostent"): {"discard", "by_name", "by_address"},  # free and the reentrant lookups
     ("resolver", "transport"): {"guarded"},  # run, between the push and the pop of the cancellation cleanup
-    ("resolver", "kernel"): {"mask", "unmask", "last_error", "set_error", "now", "socket", "close", "set_option", "bind",
-                             "connect", "send", "receive", "send_parts", "receive_parts", "wait", "source", "open", "read",
-                             "close_file"},
+    ("resolver", "kernel"): {"cancelability", "last_error", "set_error", "clock", "new_socket", "give_up", "set_option",
+                             "bind_to", "connect_to", "send_to", "receive_from", "send_two", "receive_two", "own_address",
+                             "wait", "open", "read", "close_file"},
     # errno, inet_ntop and if_indextoname, the lookups of the resolver unit, and the
     # calls that ask the kernel for a way to an address.
     ("netdb", "standalone"): {"errno", "set_errno", "look_up", "reverse_name", "write_address", "interface", "datagrams",

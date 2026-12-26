@@ -28,6 +28,8 @@ mod transport;
 mod caller;
 #[path = "../../velc-gate/src/lib.rs"]
 mod gate;
+#[path = "../../velc-regex/src/heap.rs"]
+mod heap;
 
 use vstd::prelude::*;
 

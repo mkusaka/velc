@@ -4,7 +4,7 @@
 //! their buffer, and the limits of `Conf`. Trusted are the C functions below.
 use super::{
     AF_INET, AF_INET6, AF_UNSPEC, Address, EAI_NODATA, EAI_NONAME, EAI_SYSTEM,
-    caller::at,
+    caller::{self, at, ended, tail},
     kernel::{self, BLOCK, Source},
 };
 use core::ffi::{c_char, c_void};
@@ -209,29 +209,42 @@ type Text = [u8; 512];
 
 /// C `inet_aton`.
 #[verifier::external_body]
+#[inline(always)]
+fn read_ipv4(text: &caller::Text<'_, u8>, out: &mut [u8; 4]) -> i32 {
+    // SAFETY: a string that ends, and an output of four bytes.
+    unsafe { inet_aton(text.place().cast(), out) }
+}
 fn ipv4(text: &Text) -> Option<[u8; 4]>
     requires text@[511] == 0,
 {
     let mut out = [0u8; 4];
-    // SAFETY: the text is terminated and the output has four bytes.
-    (unsafe { inet_aton(text.as_ptr().cast(), &raw mut out) } > 0).then_some(out)
+    if read_ipv4(&ended(text, Ghost(511)), &mut out) > 0 { Some(out) } else { None }
 }
 /// C `inet_pton` for IPv6.
 #[verifier::external_body]
+#[inline(always)]
+fn read_ipv6(text: &caller::Text<'_, u8>, out: &mut [u8; 16]) -> i32 {
+    // SAFETY: a string that ends, and an output of sixteen bytes.
+    unsafe { inet_pton(AF_INET6, text.place().cast(), out.as_mut_ptr().cast()) }
+}
 fn ipv6(text: &Text) -> Option<[u8; 16]>
     requires text@[511] == 0,
 {
     let mut out = [0u8; 16];
-    // SAFETY: the text is terminated and the output has sixteen bytes.
-    (unsafe { inet_pton(AF_INET6, text.as_ptr().cast(), out.as_mut_ptr().cast()) } > 0).then_some(out)
+    if read_ipv6(&ended(text, Ghost(511)), &mut out) > 0 { Some(out) } else { None }
 }
-/// C `if_nametoindex` for the text that starts at `at`.
+/// C `if_nametoindex`.
 #[verifier::external_body]
+#[inline(always)]
+fn index_of(name: &caller::Text<'_, u8>) -> u32 {
+    // SAFETY: a string that ends.
+    unsafe { if_nametoindex(name.place().cast()) }
+}
+/// The index of the interface whose name starts at `at`.
 fn interface(text: &Text, at: usize) -> u32
     requires at <= 511, text@[511] == 0,
 {
-    // SAFETY: `at` is at most the position of the last terminator.
-    unsafe { if_nametoindex(text.as_ptr().add(at).cast()) }
+    index_of(&ended(tail(text, at), Ghost(511 - at)))
 }
 
 /// The number of a scope: decimal digits only.
