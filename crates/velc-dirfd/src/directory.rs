@@ -1,6 +1,7 @@
 use crate::checks::{self, Cursor, Fetch};
 use crate::io::{__errno_location, errno, raw, ret, stat_mode};
 use crate::lifecycle::{self as state, DirMeta, Position};
+use crate::lock::Lock;
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 
@@ -33,6 +34,8 @@ pub struct Dirent {
 pub struct Dir {
     meta: DirMeta,
     bytes: [u8; checks::DIR_CAP],
+    /// Of readdir_r, rewinddir and seekdir.
+    lock: Lock,
 }
 
 const _: () = assert!(size_of::<Dirent>() == 280);
@@ -45,7 +48,7 @@ const _: () =
     assert!(core::mem::offset_of!(DirMeta, tell) == 0 && core::mem::offset_of!(DirMeta, fd) == 8);
 const _: () =
     assert!(core::mem::offset_of!(DirMeta, pos) == 12 && core::mem::offset_of!(DirMeta, end) == 16);
-const _: () = assert!(size_of::<Dir>() == 2072 && core::mem::offset_of!(Dir, bytes) == 24);
+const _: () = assert!(size_of::<Dir>() == 2080 && core::mem::offset_of!(Dir, bytes) == 24);
 
 #[inline]
 fn new_dir(fd: c_int) -> *mut Dir {
@@ -159,7 +162,7 @@ pub unsafe extern "C" fn readdir(d: *mut Dir) -> *mut Dirent {
 
 /// # Safety
 /// d is a live directory; buf and result are valid writable nonoverlapping
-/// objects. buf must contain a complete native struct dirent.
+/// objects. buf must have space for the longest record of the file system.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn readdir_r(
     d: *mut Dir,
@@ -169,9 +172,12 @@ pub unsafe extern "C" fn readdir_r(
     let ep = unsafe { __errno_location() };
     let saved = unsafe { ep.read() };
     unsafe { ep.write(0) };
+    let lock = unsafe { &(*d).lock };
+    lock.acquire();
     let rec = unsafe { next(d) };
     let error = unsafe { ep.read() };
     if error != 0 {
+        lock.release();
         return error;
     }
     unsafe { ep.write(saved) };
@@ -181,6 +187,7 @@ pub unsafe extern "C" fn readdir_r(
     } else {
         ptr::null_mut()
     };
+    lock.release();
     unsafe { result.write(output) };
     0
 }
@@ -209,14 +216,17 @@ pub unsafe extern "C" fn dirfd(d: *mut Dir) -> c_int {
 
 #[inline(always)]
 unsafe fn reposition(d: *mut Dir, op: Position) {
+    let lock = unsafe { &(*d).lock };
+    lock.acquire();
     let meta = unsafe { &mut (*d).meta };
     let plan = state::seek_call(op);
     let t = unsafe { lseek(state::descriptor(meta), plan.offset, plan.whence) };
     state::seek_complete(meta, op, t);
+    lock.release();
 }
 
 /// # Safety
-/// d is a live directory; no concurrent reader or signal handler may use it.
+/// d is a live directory; no concurrent readdir or signal handler may use it.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn rewinddir(d: *mut Dir) {
     unsafe { reposition(d, Position::Rewind) };

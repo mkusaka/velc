@@ -4,6 +4,8 @@ mod checks;
 mod directory;
 mod io;
 mod lifecycle;
+#[path = "../../velc-lock/src/lib.rs"]
+mod lock;
 mod scan;
 
 #[cfg(target_arch = "aarch64")]

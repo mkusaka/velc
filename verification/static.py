@@ -210,7 +210,7 @@ units = {
         "wire_comp": "ascii_label text_marks pointer wire_marks label_equal matching extent wire_ref wire_image append_hint remember compress",
         "wire_records": "flags choose_index advance header_len record_start next_record following_index get16 get32 skip header layout kind tail spot parse",
     }),
-    "dirfd": (55, {
+    "dirfd": (108, {
         "io": "break_query",
         "scan": "grow commit pop get_plan empty allocation reserve pending_slot push undo success_count selected finish_error",
         "lifecycle": ("initial descriptor position state discard refill advance take_close "
