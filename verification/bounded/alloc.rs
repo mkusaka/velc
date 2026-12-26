@@ -2,8 +2,8 @@
 //! and `release` on a slab of two slots gives aligned blocks that lie in the
 //! mapped slab and keep their contents, a header that names the class and the
 //! size, and a failure only if the slab is full or the kernel has no memory.
-//! Verus proves the choice of the slots for every number of them; this checks
-//! the pointers around that proof.
+//! Verus proves the same for every number of slots and calls. This runs the code
+//! that Verus believes as well: the lock, the cell and the raw writes.
 use super::*;
 use core::ffi::{c_int, c_void};
 
@@ -20,7 +20,7 @@ unsafe extern "C" {
 static mut MAPPED: *mut u8 = ptr::null_mut();
 
 /// `mmap` that may fail.
-unsafe fn map_or_not(len: usize) -> Result<*mut u8, c_int> {
+fn map_or_not(len: usize) -> Result<(*mut u8, Tracked<Mapping>), c_int> {
     // SAFETY: the harness has one thread.
     unsafe {
         assert!(len == SLAB && MAPPED.is_null());
@@ -29,11 +29,11 @@ unsafe fn map_or_not(len: usize) -> Result<*mut u8, c_int> {
         }
         MAPPED = malloc(SLAB).cast();
         kani::assume(!MAPPED.is_null() && MAPPED.addr() % 16 == 0);
-        Ok(MAPPED)
+        Ok((MAPPED, Tracked::assume_new()))
     }
 }
 
-unsafe fn unmap_slab(base: *mut u8, len: usize) {
+fn unmap_slab(base: *mut u8, len: usize, _: Tracked<Mapping>) {
     // SAFETY: the harness has one thread; CBMC checks later uses.
     unsafe {
         assert!(len == SLAB && base == MAPPED && !base.is_null());
@@ -42,20 +42,9 @@ unsafe fn unmap_slab(base: *mut u8, len: usize) {
     }
 }
 
-/// `Class::configured` without the slab of whole pages, which would only make
-/// the formula larger.
+/// The slab has no whole pages, which would only make the formula larger.
 const fn small(trim: bool) -> Class {
-    Class {
-        locked: Lock::new(),
-        state: UnsafeCell::new(State {
-            base: ptr::null_mut(),
-            ids: SlotStack::empty(),
-        }),
-        capacity: CAPACITY,
-        trim,
-        slots: 2,
-        slab: SLAB,
-    }
+    Class::configured(CAPACITY, 2, SLAB, trim)
 }
 
 fn sequence(class: &'static Class) {
@@ -68,7 +57,7 @@ fn sequence(class: &'static Class) {
             unsafe {
                 assert!(data.cast::<u64>().read() == mark);
                 assert!(data.add(CAPACITY - 8).cast::<u64>().read() == !mark);
-                class.release(data);
+                class.release(data, Tracked::assume_new());
             }
             live[at] = None;
             continue;
@@ -76,7 +65,7 @@ fn sequence(class: &'static Class) {
         let size = kani::any_where(|n: &usize| *n <= CAPACITY);
         // SAFETY: the harness has one thread.
         let mapped = unsafe { !MAPPED.is_null() };
-        let Some(data) = class.acquire(size, &spread) else {
+        let Some((data, _)) = class.acquire(size, &spread) else {
             // One slot is free, so the kernel had no memory.
             assert!(!mapped && unsafe { MAPPED.is_null() });
             continue;

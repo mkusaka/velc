@@ -214,7 +214,7 @@ for unit in alloc rt stdio signal sync pie jump loader dl rng mremap procfd strf
             ;;
         alloc)
             source_file=resize_tx.rs
-            sed -i '/let (next, Tracked(mut replacement)) = unsafe { reserve/i\    unsafe { retire(p, Tracked(original)) };' "$work/$source_file"
+            sed -i 's/copy(p, next, n, /copy(p, next, 0, /' "$work/$source_file"
             ;;
         rt)
             crate=runtime

@@ -1,160 +1,248 @@
-//! Native Linux x86-64 allocator with locked small pools and direct private mappings.
+//! Native Linux allocator with locked small pools and direct private mappings.
 //! ABI functions accept only null and live owned allocation starts unless otherwise specified.
-#[cfg(target_arch = "x86_64")]
-use core::arch::asm;
+//!
+//! The functions in `verus!` take and give the right to a block. The functions
+//! with a C name behind them only turn the promise of the C caller into it.
+#![allow(clippy::collapsible_if)] // Verus has no `let` in a condition.
 use core::ffi::{c_int, c_void};
 use core::ptr;
 use core::sync::atomic::{AtomicPtr, Ordering};
+use vstd::prelude::*;
+use vstd::raw_ptr::ptr_mut_write;
 
-pub(super) const ENOMEM: c_int = 12;
+use super::block::{Block, describe, given_back, hand_out, owner};
+#[cfg(verus_keep_ghost)]
+use super::block::{Origin, carve};
+use super::memory::{Header, Mapping, map, unmap, zero};
+#[cfg(verus_keep_ghost)]
+use super::pool_logic::recycle_extent;
 use super::resize_tx::MUSL_SIZE_LIMIT;
-const EINVAL: c_int = 22;
-const BASE_ALIGN: usize = 16;
-
-#[repr(C)]
-pub(super) struct Header {
-    pub(super) base: *mut u8,
-    pub(super) mapped_len: usize,
-    pub(super) requested: usize,
-}
-
-pub(super) const HEADER: usize = size_of::<Header>();
-const _: () = assert!(BASE_ALIGN.is_multiple_of(align_of::<Header>()));
-const _: () = assert!(HEADER == 24);
-const _: () = assert!(core::mem::offset_of!(Header, requested) == 16);
 
 unsafe extern "C" {
     fn __errno_location() -> *mut c_int;
 }
 
+verus! {
+
+broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+
+pub(super) const ENOMEM: c_int = 12;
+const EINVAL: c_int = 22;
+pub(super) const BASE_ALIGN: usize = 16;
+
+#[verifier::external_body]
 pub(super) fn set_errno(code: c_int) {
     // SAFETY: the native static startup initializes thread-local errno.
     unsafe { __errno_location().write(code) };
 }
 
-pub(super) unsafe fn map(len: usize) -> Result<*mut u8, c_int> {
-    // SAFETY: Linux x86-64 SYS_mmap(NULL, len, READ|WRITE, PRIVATE|ANONYMOUS, -1, 0).
-    let ret: usize = unsafe {
-        let result;
-        #[cfg(target_arch = "x86_64")]
-        asm!(
-            "syscall", inlateout("rax") 9usize => result,
-            in("rdi") 0usize, in("rsi") len, in("rdx") 3usize,
-            in("r10") 0x22usize, in("r8") usize::MAX, in("r9") 0usize,
-            lateout("rcx") _, lateout("r11") _, options(nostack),
-        );
-        #[cfg(target_arch = "aarch64")]
-        {
-            result = crate::arch::syscall(
-                crate::arch::Word::word(9usize),
-                crate::arch::Word::word(0usize),
-                crate::arch::Word::word(len),
-                crate::arch::Word::word(3usize),
-                crate::arch::Word::word(0x22usize),
-                crate::arch::Word::word(usize::MAX),
-                crate::arch::Word::word(0usize),
-            ) as _;
-        }
-        result
-    };
-    if ret >= usize::MAX - 4094 {
-        Err(ret.wrapping_neg() as c_int)
-    } else {
-        Ok(ptr::with_exposed_provenance_mut(ret))
-    }
-}
+/// A place for one unused mapping of one length.
+#[verifier::external_body]
+struct Drawer(AtomicPtr<u8>);
 
-pub(super) unsafe fn unmap(base: *mut u8, len: usize) {
-    // SAFETY: exactly the original currently-live private mapping, no references to it retained.
-    unsafe {
-        #[cfg(target_arch = "x86_64")]
-        asm!(
-            "syscall", inlateout("rax") 11usize => _,
-            in("rdi") base, in("rsi") len, lateout("rcx") _, lateout("r11") _,
-            options(nostack),
-        );
-        #[cfg(target_arch = "aarch64")]
-        {
-            let _ = crate::arch::syscall(
-                crate::arch::Word::word(11usize),
-                crate::arch::Word::word(base),
-                crate::arch::Word::word(len),
-                0,
-                0,
-                0,
-                0,
-            );
+impl Drawer {
+    uninterp spec fn len(self) -> int;
+
+    #[verifier::external_body]
+    const fn empty(Ghost(_len): Ghost<int>) -> (r: Self)
+        ensures r.len() == _len,
+    {
+        Self(AtomicPtr::new(ptr::null_mut()))
+    }
+
+    /// Take the mapping out. The exchange gives it to one thread only.
+    #[verifier::external_body]
+    #[inline(always)]
+    fn take(&self) -> (r: (*mut u8, Tracked<Option<Mapping>>))
+        ensures r.0@.addr != 0 ==> r.1@ is Some && r.1@->0.whole(r.0, self.len()),
+    {
+        (self.0.swap(ptr::null_mut(), Ordering::Acquire), Tracked::assume_new())
+    }
+
+    /// Put a mapping in, unless there is one. Then it stays with the caller.
+    #[verifier::external_body]
+    #[inline(always)]
+    fn put(&self, base: *mut u8, Tracked(mapping): Tracked<Mapping>) -> (r: Result<(), Tracked<Mapping>>)
+        requires mapping.whole(base, self.len()),
+        ensures r matches Err(m) ==> m@ == mapping,
+    {
+        match self.0.compare_exchange(ptr::null_mut(), base, Ordering::Release, Ordering::Relaxed) {
+            Ok(_) => Ok(()),
+            Err(_) => Err(Tracked::assume_new()),
         }
     }
 }
 
 // Up to one detached mapping per exact extent, totaling at most 96 KiB.
-static RECYCLED: [AtomicPtr<u8>; 3] = [const { AtomicPtr::new(ptr::null_mut()) }; 3];
+exec static RECYCLED: [Drawer; 3]
+    ensures forall|i: int| 0 <= i < 3 ==> (#[trigger] RECYCLED[i]).len() == recycle_extent(i),
+{
+    [Drawer::empty(Ghost(recycle_extent(0))), Drawer::empty(Ghost(recycle_extent(1))), Drawer::empty(Ghost(recycle_extent(2)))]
+}
 
-unsafe fn allocate(size: usize, align: usize, reuse: bool) -> *mut c_void {
+/// A mapping of `len` bytes, or errno. It is zero unless `reuse` allows one that
+/// was used before.
+#[inline(always)]
+fn obtain(len: usize, reuse: bool) -> (r: Option<(*mut u8, Tracked<Mapping>)>)
+    requires len > 0,
+    ensures r matches Some(m) ==> m.1@.whole(m.0, len as int) && (!reuse ==> m.1@.zero()),
+{
+    if reuse && !cfg!(velc_mmap_only) {
+        if let Some(i) = super::pool_logic::recycle_slot(len) {
+            let (base, Tracked(mapping)) = RECYCLED[i].take();
+            if base.addr() != 0 { return Some((base, Tracked(mapping.tracked_unwrap()))); }
+        }
+    }
+    match map(len) {
+        Ok(new) => Some(new),
+        Err(error) => {
+            set_errno(error);
+            None
+        },
+    }
+}
+
+/// What every way to allocate promises. The right to the block is the only one,
+/// so no other block that is alive overlaps it.
+pub(super) open spec fn allocated(r: (*mut u8, Tracked<Option<Block>>), size: usize, align: usize) -> bool {
+    r.0@.addr != 0 ==> {
+        &&& r.1@ is Some && r.1@->0.valid() && r.1@->0.at(r.0) && r.1@->0.size() == size
+        &&& r.0@.addr % align == 0
+    }
+}
+
+/// A new block, or null and errno.
+pub(super) fn allocate(size: usize, align: usize, reuse: bool) -> (r: (*mut u8, Tracked<Option<Block>>))
+    requires align % 16 == 0,
+    ensures
+        allocated(r, size, align),
+        r.0@.addr != 0 && !reuse && r.1@->0.origin is Own ==>
+            forall|i: int| 0 <= i < size ==> #[trigger] r.1@->0.byte(i) == Some(0u8),
+{
     // This is statically implied by every requesting route, including the
     // verified common aligned classifier. Keep the no-panic ABI defense in
     // ordinary code even when codegen cannot carry its range information.
     if align < BASE_ALIGN {
         set_errno(EINVAL);
-        return ptr::null_mut();
+        return (ptr::null_mut(), Tracked(None));
     }
     if size >= MUSL_SIZE_LIMIT {
         set_errno(ENOMEM);
-        return ptr::null_mut();
+        return (ptr::null_mut(), Tracked(None));
     }
-    if align == BASE_ALIGN
-        && !cfg!(velc_mmap_only)
-        && let Some(data) = super::pool::acquire(size)
-    {
-        return data.cast();
+    if align == BASE_ALIGN && !cfg!(velc_mmap_only) {
+        if let Some((data, block)) = super::pool::acquire(size) {
+            let Tracked(block) = block;
+            return (data, Tracked(Some(block)));
+        }
     }
     let Some(len) = super::plan::mapping_len(size, align) else {
         set_errno(ENOMEM);
-        return ptr::null_mut();
+        return (ptr::null_mut(), Tracked(None));
     };
-    let recycled = if reuse && align == BASE_ALIGN && !cfg!(velc_mmap_only) {
-        super::pool_logic::recycle_slot(len)
-            .and_then(|slot| RECYCLED.get(slot))
-            .map_or(ptr::null_mut(), |slot| {
-                slot.swap(ptr::null_mut(), Ordering::Acquire)
-            })
-    } else {
-        ptr::null_mut()
+    let Some((base, Tracked(mapping))) = obtain(len, reuse && align == BASE_ALIGN) else {
+        return (ptr::null_mut(), Tracked(None));
     };
-    let base = match if recycled.is_null() {
-        unsafe { map(len) }
-    } else {
-        Ok(recycled)
-    } {
-        Ok(p) => p,
-        Err(err) => {
-            set_errno(err);
-            return ptr::null_mut();
-        }
-    };
-    let Some(placement) = super::plan::place(base.addr(), len, size, align) else {
+    let Some(place) = super::plan::place(base.addr(), len, size, align) else {
         // The kernel boundary guarantees this for any valid successful mapping.
         // Do not leak the mapping if defensive address arithmetic rejects it.
-        unsafe { unmap(base, len) };
+        unmap(base, len, Tracked(mapping));
         set_errno(ENOMEM);
-        return ptr::null_mut();
+        return (ptr::null_mut(), Tracked(None));
     };
-    let data = unsafe { base.add(placement.data) };
-    let metadata = unsafe { base.add(placement.head).cast::<Header>() };
-    unsafe {
-        metadata.write(Header {
-            base,
-            mapped_len: len,
-            requested: size,
-        });
-    }
-    data.cast()
+    proof { super::plan::multiple(base@.addr + place.data, align as int); }
+    let tracked Mapping { bytes, extent } = mapping;
+    let tracked (mut head, front, room) = carve(bytes, base@.addr as int, base@.addr + place.data, base@.addr + len);
+    ptr_mut_write(base.with_addr(base.addr() + place.head) as *mut Header, Tracked(&mut head),
+        Header { base, mapped_len: len, requested: size });
+    (base.with_addr(base.addr() + place.data), Tracked(Some(Block { head, front, room, origin: Origin::Own { extent } })))
 }
 
-pub(super) unsafe fn header(p: *mut c_void) -> *mut Header {
-    // SAFETY: caller establishes this is an exact live allocation start.
-    unsafe { p.cast::<u8>().sub(HEADER).cast() }
+/// A block of zeros.
+#[inline(always)]
+fn allocate_zeroed(size: usize) -> (r: (*mut u8, Tracked<Option<Block>>))
+    ensures
+        allocated(r, size, 16),
+        r.0@.addr != 0 ==> forall|i: int| 0 <= i < size ==> #[trigger] r.1@->0.byte(i) == Some(0u8),
+{
+    let (p, Tracked(block)) = allocate(size, BASE_ALIGN, false);
+    if p.addr() == 0 { return (p, Tracked(None)); }
+    let tracked mut block = block.tracked_unwrap();
+    // Raw anonymous mappings are already zeroed. Recycled slots are not.
+    if size > 0 && describe(p, Tracked(&block)).mapped_len == 0 {
+        zero(p, size, Tracked(&mut block.room));
+    }
+    (p, Tracked(Some(block)))
+}
+
+/// Give back a block.
+#[inline(always)]
+pub(super) fn retire(p: *mut u8, Tracked(block): Tracked<Block>)
+    requires block.valid(), block.at(p),
+{
+    let h = *describe(p, Tracked(&block));
+    if h.mapped_len == 0 {
+        owner(h, Tracked(&block)).release(p, Tracked(block));
+        return;
+    }
+    let tracked mut mapping = block.whole();
+    if !cfg!(velc_mmap_only) {
+        if let Some(i) = super::pool_logic::recycle_publish(p.addr(), h.base.addr(), h.mapped_len) {
+            match RECYCLED[i].put(h.base, Tracked(mapping)) {
+                Ok(()) => return,
+                Err(_rest) => { proof { mapping = _rest.get(); } },
+            }
+        }
+    }
+    unmap(h.base, h.mapped_len, Tracked(mapping));
+}
+
+/// malloc.
+#[inline(always)]
+fn block_for(size: usize) -> *mut u8 {
+    let (p, Tracked(block)) = allocate(size, BASE_ALIGN, true);
+    hand_out(p, Tracked(block))
+}
+
+/// calloc, of the product.
+#[inline(always)]
+fn zeros(size: usize) -> *mut u8 {
+    let (p, Tracked(block)) = allocate_zeroed(size);
+    hand_out(p, Tracked(block))
+}
+
+/// aligned_alloc. If malloc is another one the caller would pass this memory to
+/// its free, so there is none.
+#[inline(always)]
+fn aligned_block(align: usize, size: usize, foreign: bool) -> *mut u8 {
+    // Match musl 1.2.6's lenient extension for align=0 and size not a multiple.
+    match super::plan::requested_alignment(align, size, MUSL_SIZE_LIMIT) {
+        Ok(_) if foreign => {
+            set_errno(ENOMEM);
+            ptr::null_mut()
+        },
+        Ok(request) => {
+            proof { super::plan::power_of_two(align); }
+            let (p, Tracked(block)) = allocate(size, request, true);
+            hand_out(p, Tracked(block))
+        },
+        Err(error) => {
+            set_errno(error);
+            ptr::null_mut()
+        },
+    }
+}
+
+/// # Safety
+/// As for `given_back`, or null.
+#[inline(always)]
+unsafe fn release(p: *mut u8) {
+    if p.addr() != 0 {
+        let block = unsafe { given_back(p) };
+        retire(p, block);
+    }
+}
+
 }
 
 // Every public name is a weak alias, so a program may supply its own allocator.
@@ -179,34 +267,13 @@ fn replaced() -> bool {
 
 #[cfg_attr(not(test), unsafe(export_name = "__velc_malloc"))]
 pub unsafe extern "C" fn malloc(size: usize) -> *mut c_void {
-    unsafe { allocate(size, BASE_ALIGN, true) }
+    block_for(size).cast()
 }
 
 #[cfg_attr(not(test), unsafe(export_name = "__velc_free"))]
 pub unsafe extern "C" fn free(p: *mut c_void) {
-    if !p.is_null() {
-        let h = unsafe { header(p).read() };
-        if h.mapped_len == 0 {
-            unsafe { (&*h.base.cast::<super::pool::Class>()).release(p.cast()) };
-        } else {
-            if !cfg!(velc_mmap_only)
-                && let Some(slot) =
-                    super::pool_logic::recycle_publish(p.addr(), h.base.addr(), h.mapped_len)
-                        .and_then(|i| RECYCLED.get(i))
-                && slot
-                    .compare_exchange(
-                        ptr::null_mut(),
-                        h.base,
-                        Ordering::Release,
-                        Ordering::Relaxed,
-                    )
-                    .is_ok()
-            {
-                return;
-            }
-            unsafe { unmap(h.base, h.mapped_len) };
-        }
-    }
+    // SAFETY: the promise of the C caller.
+    unsafe { release(p.cast()) };
 }
 
 #[cfg_attr(not(test), unsafe(export_name = "__velc_calloc"))]
@@ -226,14 +293,7 @@ pub unsafe extern "C" fn calloc(count: usize, size: usize) -> *mut c_void {
                 p
             }
         }
-        Some(n) => {
-            let p = unsafe { allocate(n, BASE_ALIGN, false) };
-            // Raw anonymous mappings are already zeroed. Recycled slots are not.
-            if n > 0 && !p.is_null() && unsafe { (*header(p)).mapped_len == 0 } {
-                unsafe { p.cast::<u8>().write_bytes(0, n) };
-            }
-            p
-        }
+        Some(n) => zeros(n).cast(),
         None => {
             set_errno(ENOMEM);
             ptr::null_mut()
@@ -244,7 +304,7 @@ pub unsafe extern "C" fn calloc(count: usize, size: usize) -> *mut c_void {
 #[cfg_attr(not(test), unsafe(export_name = "__velc_realloc"))]
 pub unsafe extern "C" fn realloc(p: *mut c_void, size: usize) -> *mut c_void {
     if p.is_null() {
-        return unsafe { malloc(size) };
+        return block_for(size).cast();
     }
     unsafe { super::resize_tx::reallocate_live(p.cast(), size).cast() }
 }
@@ -262,19 +322,7 @@ pub unsafe extern "C" fn reallocarray(p: *mut c_void, count: usize, size: usize)
 
 #[cfg_attr(not(test), unsafe(export_name = "__velc_aligned_alloc"))]
 pub unsafe extern "C" fn aligned_alloc(align: usize, size: usize) -> *mut c_void {
-    // Match musl 1.2.6's lenient extension for align=0 and size not a multiple.
-    match super::plan::requested_alignment(align, size, MUSL_SIZE_LIMIT) {
-        // The caller would pass this memory to the replacement's free.
-        Ok(_) if replaced() => {
-            set_errno(ENOMEM);
-            ptr::null_mut()
-        }
-        Ok(request) => unsafe { allocate(size, request, true) },
-        Err(e) => {
-            set_errno(e);
-            ptr::null_mut()
-        }
-    }
+    aligned_block(align, size, replaced()).cast()
 }
 
 // musl exposes distinct C symbols but uses the same aligned-allocation

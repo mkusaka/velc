@@ -111,6 +111,24 @@ pub(super) fn slot_of(base: usize, data: usize, stride: usize, slots: usize) -> 
     Some(i)
 }
 
+/// The slot that byte `d` of a slab belongs to.
+pub(super) open spec fn slot_place(d: int, stride: int) -> usize { (d / stride) as usize }
+
+pub(super) proof fn slot_holds(d: int, stride: int, slot: int)
+    requires stride > 0, 0 <= d <= usize::MAX, 0 <= slot <= usize::MAX,
+    ensures slot_place(d, stride) == slot <==> slot * stride <= d < slot * stride + stride,
+{
+    vstd::arithmetic::div_mod::lemma_fundamental_div_mod(d, stride);
+    vstd::arithmetic::div_mod::lemma_mod_bound(d, stride);
+    let q = d / stride;
+    assert(0 <= q <= d) by (nonlinear_arith) requires d == stride * q + d % stride, 0 <= d % stride < stride, d >= 0, stride > 0;
+    if slot * stride <= d < slot * stride + stride {
+        assert(q == slot) by (nonlinear_arith)
+            requires d == stride * q + d % stride, 0 <= d % stride < stride, slot * stride <= d < slot * stride + stride;
+    }
+    assert(stride * q == q * stride) by (nonlinear_arith);
+}
+
 proof fn exact_division(d: int, stride: int, slot: int)
     requires d == stride * slot, stride > 0
     ensures d / stride == slot, d % stride == 0,
@@ -166,6 +184,17 @@ impl SlotStack {
 
     pub(super) open spec fn live(self, i: usize) -> bool {
         i < self.issued && !self.free(i)
+    }
+
+    /// Slot `i` was not free, and is the only one that is now.
+    pub(super) open spec fn took(self, after: Self, i: usize) -> bool {
+        self.live(i) && !after.live(i) && forall |j: usize| j != i ==> #[trigger] after.live(j) == self.live(j)
+    }
+
+    /// Slot `i` was free, and is the only one that is no more.
+    pub(super) open spec fn gives(self, after: Self, i: usize, slots: usize) -> bool {
+        i < slots && !self.live(i) && after.live(i)
+            && forall |j: usize| j != i ==> #[trigger] after.live(j) == self.live(j)
     }
 
     pub(super) open spec fn valid(self, slots: usize) -> bool {
@@ -249,13 +278,13 @@ impl SlotStack {
             slots as int * stride as int <= slab
         ensures final(self).valid(slots),
             match r {
-                Some(place) => exists |i: usize| i < slots && !old(self).live(i)
-                    && #[trigger] final(self).live(i)
+                Some(place) => exists |i: usize| #[trigger] old(self).gives(*final(self), i, slots)
                     && place.data as int == i as int * stride as int + 32
                     && place.data >= 32 && place.data % 16 == 0
                     && place.head + 24 == place.data && place.head >= 8
                     && place.data as int + stride as int - 32 <= slab,
-                None => final(self).issued == slots && final(self).recycled == 0,
+                None => final(self).issued == slots && final(self).recycled == 0
+                    && forall |j: usize| #[trigger] final(self).live(j) == old(self).live(j),
             }
     {
         let Some(i) = self.take(slots) else { return None; };
@@ -263,8 +292,7 @@ impl SlotStack {
             requires i < slots, stride > 0;
         let result = range(i, stride, slab);
         assert(result.is_some());
-        assert(exists |j: usize| j < slots && !old(self).live(j)
-            && #[trigger] self.live(j) && result.unwrap() as int == j as int * stride as int + 32);
+        assert(old(self).gives(*self, i, slots));
         let Some(data) = result else { return None; };
         Some(super::plan::Placement { head: data - 24, data })
     }
@@ -278,9 +306,8 @@ impl SlotStack {
             exists |id: usize| #[trigger] old(self).live(id) &&
                 data as int == base as int + 32 + stride as int * id as int,
         ensures final(self).valid(slots),
-            exists |id: usize| #[trigger] old(self).live(id) && !final(self).live(id)
-                && data as int == base as int + 32 + stride as int * id as int
-                && forall |j: usize| j != id ==> #[trigger] final(self).live(j) == old(self).live(j),
+            exists |id: usize| #[trigger] old(self).took(*final(self), id)
+                && data as int == base as int + 32 + stride as int * id as int,
     {
         let ghost before = *self;
         let ghost id = choose |id: usize| #[trigger] before.live(id) &&
@@ -299,9 +326,7 @@ impl SlotStack {
             assert(k == id);
         }
         if let Some(index) = slot { self.put(slots, index); }
-        assert(exists |i: usize| #[trigger] before.live(i) && !self.live(i)
-                && data as int == base as int + 32 + stride as int * i as int
-                && forall |j: usize| j != i ==> #[trigger] self.live(j) == before.live(j));
+        assert(before.took(*self, id));
     }
 
     #[inline]

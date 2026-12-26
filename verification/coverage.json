@@ -507,11 +507,17 @@
       "alloc::pool_logic::hint_bank",
       "alloc::pool_logic::hint_word",
       "alloc::pool_logic::stripe_trim",
-      "alloc::plan::requested_alignment"
+      "alloc::plan::requested_alignment",
+      "alloc::allocator::allocate",
+      "alloc::allocator::block_for",
+      "alloc::allocator::aligned_block",
+      "alloc::pool::State::take",
+      "alloc::pool::Class::acquire",
+      "alloc::block::apart"
     ],
-    "property": "Overflow, aligned header/payload window containment, class selection and valid slot issuance. The two selected capacity classes have 128 lazy banks each, all other pools have 32; ring indices are bounded and wrap as specified; warm-bank selection is explicit. Task lane is modulo four; updating a valid bank retains the contention marker, and adaptive payload retention is bounded to four low banks. Aligned requests use checked mask validation, exact EINVAL-before-ENOMEM precedence, padded size limit and normalized alignment, including valloc native page size.",
-    "trust": "Page size, successful mapping, lock exclusivity, class metadata and live pointers.",
-    "remaining": "Connect mapping/lock protocol and caller ownership to the slot model."
+    "property": "Every result is null or a block for which the allocator had the only right to its bytes: aligned, in its slab or mapping, at least as long as asked for, with its header in front, and apart from every other live block. Overflow, class selection and valid slot issuance. The two selected capacity classes have 128 lazy banks each, all other pools have 32; ring indices are bounded and wrap as specified; warm-bank selection is explicit. Task lane is modulo four; updating a valid bank retains the contention marker, and adaptive payload retention is bounded to four low banks. Aligned requests use checked mask validation, exact EINVAL-before-ENOMEM precedence, padded size limit and normalized alignment, including valloc native page size.",
+    "trust": "What mmap gives, that one thread at a time has the state of a class behind its lock, and that a published class or an unused mapping is found as it was left.",
+    "remaining": "Give the state of a class through the proof of its lock instead of a trusted wrapper."
   },
   {
     "symbols": [
@@ -522,11 +528,15 @@
       "alloc::pool_logic::slot_of",
       "alloc::pool_logic::SlotStack::put",
       "alloc::pool_logic::SlotStack::put_address",
-      "alloc::pool_logic::SlotStack::reset_idle"
+      "alloc::pool_logic::SlotStack::reset_idle",
+      "alloc::allocator::release",
+      "alloc::allocator::retire",
+      "alloc::pool::State::put",
+      "alloc::block::Block::whole"
     ],
-    "property": "Inverse address-to-slot conversion and preservation of other live IDs under valid release. A reclaimed pool had no live slot; a rejected reset leaves it unchanged.",
-    "trust": "Exact owned allocation start, metadata, unmapping and lock.",
-    "remaining": "Prove complete allocation/free ownership over raw pointers, including reclamation."
+    "property": "A block goes back to the class and slot that it came from, or its whole mapping is kept or unmapped, once and with its own length. A slab is unmapped only if the class has every byte of it. Inverse address-to-slot conversion and preservation of other live IDs under valid release. A reclaimed pool had no live slot; a rejected reset leaves it unchanged.",
+    "trust": "The C caller gives back a block that he got and still has, with its header unchanged; munmap; one thread at a time behind the lock.",
+    "remaining": "The promise of the C caller cannot be proved here."
   },
   {
     "symbols": [
@@ -534,11 +544,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "alloc::pool_logic::product"
+      "alloc::pool_logic::product",
+      "alloc::allocator::allocate_zeroed",
+      "alloc::allocator::zeros"
     ],
-    "property": "Requested size multiplication is checked for overflow.",
-    "trust": "Allocator ownership, error publication and zeroing fresh bytes.",
-    "remaining": "Link object allocation and actual zero initialization to returned byte contents."
+    "property": "Requested size multiplication is checked for overflow. All bytes of the block are zero: a slot is cleared, and a mapping is new and not one that was used before.",
+    "trust": "A new anonymous mapping is zero, and write_bytes. As for malloc.",
+    "remaining": "The path through a malloc of the program is only tested."
   },
   {
     "symbols": [
@@ -550,14 +562,15 @@
       "alloc::pool_logic::product",
       "alloc::pool_logic::resize_size",
       "alloc::pool_logic::remaining",
-      "alloc::resize_tx::test_null",
+      "alloc::resize_tx::keep_in_place",
+      "alloc::resize_tx::grow",
       "alloc::resize_tx::grown_extent",
       "alloc::resize_tx::execute",
       "alloc::resize_tx::reallocate_live"
     ],
-    "property": "Valid live allocation: failed growth preserves original metadata and abstract bytes, in-place update retains prefix, move transfers prefix ownership either through a page-aligned Linux mapping move or an explicit copy before retirement. Exact page extent and guards for eligible growth. Product overflow for reallocarray.",
-    "trust": "Live caller ownership and disjoint fresh reservation, raw metadata/provenance, errno, copy/retire, Linux virtual mapping success/failure effects and page-backed header repairs. The null-input adapter is separate.",
-    "remaining": "Refine physical copy, mmap, release and lock behavior to shared heap ownership; model pointer provenance in byte moves."
+    "property": "A failure gives the caller the same block back, with its header and bytes. Otherwise the result is a valid block of the new length with the bytes of the old one up to the shorter length, in place, after a move of its mapping or after a copy, and the old block is given back after the copy. Exact page extent and guards for eligible growth. Product overflow for reallocarray.",
+    "trust": "The C caller has the block; mremap keeps the bytes and changes nothing after an error; copy_nonoverlapping; as for malloc and free.",
+    "remaining": "The promise of the C caller cannot be proved here."
   },
   {
     "symbols": [
@@ -566,11 +579,11 @@
     "classification": "checked-logic",
     "anchors": [
       "alloc::usable::lookup",
-      "alloc::usable::read_live"
+      "alloc::block::describe"
     ],
-    "property": "Null input returns zero. For a live owned allocation, checked header position and alignment select the nominal byte length within its backing extent.",
-    "trust": "Honest live allocation and metadata relation, pointer validity and the physical length read remain trusted.",
-    "remaining": "Prove caller ownership and the actual metadata byte retrieve operation from the allocation state."
+    "property": "Null input returns zero. Otherwise the length in the header of the block, which is at most the length of the block.",
+    "trust": "The C caller has the block and its header is unchanged.",
+    "remaining": "The promise of the C caller cannot be proved here."
   },
   {
     "symbols": [

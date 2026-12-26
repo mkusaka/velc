@@ -38,24 +38,38 @@ This is the actual compiled data structure, not a test-only ghost mirror.
   capacity arithmetic, and realloc copy bounds are properties of invoked
   production functions, not only of a separate simulation.
 
-Boundary: valid C ownership, including that a freed pointer is an exact
-current slot and the caller is not concurrently freeing/copying it; trusted
-mapping provenance, kernel zeroing, page geometry and memory ordering;
-trusted atomic lock admission and raw ptr/FFI/header glue. Thread scheduling,
-liveness/fairness and fork-safe recovery are not proven. Mapping unaffiliated
-objects and arbitrary double/invalid free are not promised. These invariants
-prove slot ownership bookkeeping conditional on the boundary, not whole ABI
-or lifetime of every C object. Free performs range checking but is not an
-invalid-pointer sanitizer.
+### Memory
 
-The checked resize transaction models liveness, nominal size and a sequence
-of possibly uninitialized bytes. Failed growth cannot retire or mutate the
-original in that model. Moving growth copies the exact preserved prefix
-before retiring the old block. The executable negative test lowers only a
-child's address-space limit to produce a real allocation failure and checks
-the old live extent and contents. Mapping, acquisition of a disjoint buffer,
-physical copy and release are explicit trusted adapters. A deliberate
-early-retirement mutation must not emit an object.
+The proofs also cover the memory itself. For each byte there is one right, a
+vstd permission. The kernel gives the rights with a mapping, a class or a block
+owns them, and only their owner can read, write, copy or unmap. Nothing of this
+exists at run time.
+
+- A block that is handed out is as long as asked for or longer, starts at a
+  multiple of 16 and of the alignment asked for, and lies with its header inside
+  the slab or the mapping that it came from (`Block::valid`, `allocated`).
+- Two live blocks do not overlap, and neither has the header of the other in it
+  (`apart` in `block.rs`). This holds for all sizes and any number of blocks.
+- `free` finds the class or the mapping of a block from its header, and gives
+  exactly the slot or the pages of this block back. The class then owns its whole
+  slab again except the slots that the program has (`State::valid`), so an idle
+  slab is unmapped only when no slot is live.
+- `realloc` keeps the bytes up to the shorter length, whether the block stays,
+  the kernel moves its pages or it is copied. If it fails the caller has the same
+  block as before, with its header and bytes.
+- `calloc` gives zeros, also in a slot or a mapping that was used before.
+
+Not proven: the lock proves that it has one owner, but does not give the right
+to the state behind it, so `Guarded` states that; the same holds for the two
+places that hand a mapping or a class to another thread (`Drawer`, `Berth`), of
+which `verification/orders.py` searches the orders. The walk over all locks
+for fork, `calloc` with the `malloc` of the program, and the functions with a
+C name, which only pass their arguments on, are ordinary Rust. That a pointer
+given to `free` is a live block is the promise of the caller. A wrong pointer
+is not found out: only an address that is no slot of the class is ignored, but
+the header in front of the pointer is believed and a second `free` is not
+noticed. The promises of the kernel and the caller are A1 to A9 in the
+[list of assumptions](../../docs/assumptions.md).
 
 The default allocator uses up to 32 slabs per size class before falling back
 to direct mapping. Additional descriptors are published once and stay mapped;
@@ -63,8 +77,8 @@ two warm slabs per class are normally retained, up to four on a contended class.
 only when the checked slot-set transition establishes that no slot is live.
 The header points at the actual stable owner even when a different thread
 frees the block. Direct mappings and alignment behaviour are unchanged.
-Verification does not cover the kernel, atomic publication or client lifetime
-contracts. A full fork-safety guarantee is not claimed. The bounded number of
+Verification does not cover the kernel, the order of atomic publication or
+what the C caller does with a block. A full fork-safety guarantee is not claimed. The bounded number of
 class descriptors trades a small amount of process-lifetime metadata for stable
 ownership and less mmap/munmap work during bursts.
 

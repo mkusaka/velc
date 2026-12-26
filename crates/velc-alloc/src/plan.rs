@@ -22,6 +22,26 @@ pub(super) fn requested_alignment(a:usize,n:usize,limit:usize)->(r:Result<usize,
  if slack>=limit || n>=limit-slack {Err(12)}else {Ok(effective)}
 }
 
+/// So every alignment that is accepted is a multiple of that of a header.
+pub(super) proof fn power_of_two(a: usize)
+    requires !bad_alignment(a),
+    ensures normalized(a) % 16 == 0, normalized(a) >= 16,
+{
+    if a >= 16 {
+        let b = (a - 1) as usize;
+        assert(a % 16 == 0) by (bit_vector) requires a >= 16, b == sub(a, 1), a & b == 0;
+    }
+}
+
+pub(super) proof fn multiple(x: int, align: int)
+    requires align > 0, align % 16 == 0, x % align == 0,
+    ensures x % 16 == 0,
+{
+    let (k, q) = (align / 16, x / align);
+    vstd::arithmetic::div_mod::lemma_fundamental_div_mod(x, align);
+    assert(x == 16 * (k * q)) by (nonlinear_arith) requires x == align * q, align == 16 * k;
+}
+
 pub(super) fn mapping_len(size: usize, align: usize) -> (ret: Option<usize>)
     requires align > 0
     ensures match ret {

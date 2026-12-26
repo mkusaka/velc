@@ -16,6 +16,7 @@ The proofs, by the names used below:
 | crowd | reader-writer locks and `pthread_once` | `crates/velc-lock/src/crowd.rs`, `crowd_steps.rs`, `crates/velc-thread_sync_extra/src`, `crates/velc-sync/src`, `verification/liveness/crowd.rs` |
 | mutex | normal, recursive and error-checking mutexes | `crates/velc-wait/src/normal.rs`, `mutex_state.rs`, `mutex_steps.rs`, `verification/liveness/mutex.rs` |
 | stream | the buffer of a `FILE` and the memory behind fmemopen, open_memstream and open_wmemstream | `crates/velc-stdio/src/buffer.rs`, `memstream.rs` |
+| alloc | malloc and its relatives, and the memory behind them | `crates/velc-alloc/src` |
 | orders | the search with loom for few threads | `verification/orders.py` |
 | regex | the compiled expression behind a `regex_t`, the subject, and the arrays that a call fills | `crates/velc-regex/src/object.rs`, `chars.rs`, `room.rs` |
 | calls | the comparison of system calls with Kani | `verification/bounded/calls.rs` |
@@ -126,7 +127,7 @@ see is who else uses the memory.
 | B4 | `read` and `readv` change only the memory that they are given, and `writev` reads only that. What they say about the number of bytes is not believed before it is compared | stream (`kernel_read`, `kernel_readv`, `kernel_writev`) | `stdio/ops.c` (files, pipes, `/dev/full`, signals) |
 | B5 | The read function of `fopencookie` writes only to the memory that it is given. What it says is compared. It does not use the stream that it serves | stream (`Reader::call`, `File::buffer`) | `stdio/ops.c` (errors, nothing, and less than asked); no test claims too much, musl would leave its buffer |
 | B6 | `memcpy`, `memmove` and `memset` do what C says | stream (`copy`, `copy_within`, `zero`) | `tests/aarch64/memstr` |
-| B7 | `malloc` gives a new block or null. `realloc` keeps the contents, or gives null and keeps the block | stream (`allocate`, `resize`) | `stdio/ops.c`; the allocator has its own checks |
+| B7 | `malloc` gives a new block or null. `realloc` keeps the contents, or gives null and keeps the block | stream (`allocate`, `resize`) | `stdio/ops.c`; alloc proves it of the allocator of velc, but no proof joins the two units |
 | B8 | One operation at a time uses the buffer, because it has the lock of the stream or its caller promises it. No reference to the buffer outlives the operation | stream (`File::buffer`) | none. The lock is proved, but not that an operation has it |
 | B9 | No object is larger than `isize::MAX` | stream (`Buffer::peek`) | none; Rust and C both promise it |
 
@@ -144,6 +145,22 @@ and the right to free it (`Slot::whole`).
 | R3 | The `regex_t` of `regexec` was filled by a `regcomp` that succeeded, and nobody changes it during the call | regex (`lent`) | `regex/cases.c`; otherwise the behaviour is undefined |
 | R4 | The pattern and the subject are strings that nobody changes during the call. The array of matches has as many elements as the call says and the buffer of `regerror` as many bytes, and nobody else uses them | regex (`string`, `lend`) | `regex/edges.c` (each in front of a page without access) |
 | R5 | `malloc` and `realloc` give null or a new block, aligned to 16 bytes, and a failed `realloc` keeps the old one. `memcpy` does what C says, and `wctype` reads no byte behind the end of a string | regex (`obtain`, `resize`, `release`, `copy`, `class_of`) | `regex/blocks.c`, `tests/aarch64/memstr`, `regex/edges.c` |
+## The allocator
+
+The right to a block comes from the kernel and goes through the allocator to the
+C caller and back. The proofs follow it, except in these places.
+
+| | assumption | used by | test |
+|---|---|---|---|
+| A1 | `mmap` without a fixed place gives zero bytes that nobody uses, not at address zero, from a multiple of 4096 on, and not up to the last address. `munmap` ends only the mapping that it is given. `mremap` keeps the bytes and gives a place that nobody else uses; after an error nothing has changed | alloc (`map`, `unmap` in `memory.rs`, `remap` in `block.rs`) | `gaps/blocks.c` (zero, growth, errors) |
+| A2 | The C caller gives back only a block that it got from this allocator and still has, once, and does not write in front of it. `malloc_usable_size` gets such a block or null | alloc (`given_back`, `lent` in `block.rs`) | none; otherwise the behaviour is undefined |
+| A3 | Who has the lock of a class is the only one to use its state, and finds it as the last owner left it. The lock is proved to have one owner (lock), but that proof gives no right to other memory, and M3 is only searched | alloc (`Guarded` in `pool.rs`) | `gaps/blocks.c` (threads), orders `lock2`, `lock3`, bounded checks of a class |
+| A4 | A pointer that is exchanged out of a place goes to one thread only, with the right that the thread before gave up with it | alloc (`Drawer` in `allocator.rs`) | orders `drawer2`, `drawer3`, with wrong versions |
+| A5 | A class that a thread finds was written before, and stays for ever | alloc (`Berth` in `pool.rs`) | orders `berth2`, `berth3`, with wrong versions |
+| A6 | A reference to a class that lives for ever is the right to read it at its address | alloc (`address` in `pool.rs`) | none; it is what a reference is |
+| A7 | The runtime sets the thread register before anything allocates. The number found there may be any | alloc (`task` in `pool.rs`) | every program with threads |
+| A8 | `memcpy` and `memset` do what C says (as B6) | alloc (`copy`, `zero` in `memory.rs`) | `gaps/blocks.c`, `memstr` |
+| A9 | `__errno_location` gives the `errno` of the thread | alloc (`set_errno` in `allocator.rs`) | `gaps/blocks.c` |
 
 ## ELF files and the start of a process
 
@@ -160,10 +177,11 @@ linker. A file that breaks E3 to E6 can make either of them read or write anywhe
 | E5 | The dynamic section gives the right place and size of relocation tables and function arrays, and relocations do not change them | `words` in `records.rs` | none |
 | E6 | The bytes that a relocation names, as many as its type needs, may be read and written, and nothing else uses them meanwhile. The definition of a copied symbol exists, has the size that the symbol has here, and lies elsewhere. That the numbers given to `Relocation` are those of the object and of the definition is only read in `reloc.rs` | `adjust`, `settle` in `relr.rs`, `target`, `source` in `stores.rs` | none; musl has the same assumption |
 | E7 | The auxiliary vector and the words below it on the first stack are as the kernel makes them, AT_PAGESZ is there and is the page size of the kernel, and AT_PHDR, AT_PHNUM and AT_PHENT describe the program headers. Those of a mapped file were checked | `process`, `vector`, `headers` in `records.rs` | every program |
-| E8 | Memory from the allocator has the size that was asked for, is aligned to 16 bytes and belongs to the caller; zero bytes are a value of the types stored there | `fresh`, `over` in `shelf.rs` | none |
+| E8 | Memory from the allocator has the size that was asked for, is aligned to 16 bytes and belongs to the caller; zero bytes are a value of the types stored there | `fresh`, `over` in `shelf.rs` | `gaps/blocks.c`; alloc proves the size and the alignment, but no proof joins the two units |
 | E9 | One thread at a time changes the list of objects and what belongs to them: startup has one thread, later the lock of `run.rs` is held, and a second one for `visitor` and `constructed`. As in musl, `dl_iterate_phdr` reads the number of loads, and `queue` the `visitor`, without the lock that their writers hold | the callers in `api.rs`, `load.rs`, `reloc.rs`, `run.rs`; no proof uses or shows it | `dynamic/cases.py` (threads, fork) |
 | E10 | A slice and a C string of a caller are what their types say | `whole` in `records.rs`, `string` in `tables.rs` | none |
 
 Tests named `threads/`, `stdio/`, `regex/` and `dynamic/` are in the directories of
+Tests named `threads/`, `stdio/`, `gaps/` and `dynamic/` are in the directories of
 `tests/aarch64` with these names. `run.py` there runs them with musl and with
 velc and compares the output.

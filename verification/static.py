@@ -192,11 +192,16 @@ units = {
         "checks": ("raw_errno clamp_dent_size dup_route dup_legacy_flags mode_is_dir mode_is_link "
                    "fifo_mode fetch little_u16 record cursor_plan"),
     }),
-    "alloc": (70, {
-        "usable": "lookup read_live",
-        "resize_tx": "null test_null grown_extent execute reallocate_live",
-        "plan": "mapping_len padding place requested_alignment",
-        "pool_logic": "route range slot_of product resize_size bank_count bank_index trim_bank fork_coordinate stripe_lane hint_bank hint_word stripe_trim recycle_slot recycle_publish recycle_idle_extent SlotStack::reset_idle SlotStack::take SlotStack::put SlotStack::take_offset SlotStack::put_address",
+    "alloc": (160, {
+        "usable": "lookup",
+        "memory": "Bytes::split Bytes::join Bytes::apart Bytes::into_header Bytes::of_header Bytes::into_value",
+        "block": "Block::class Block::whole apart header_of describe owner carve hand_out",
+        "allocator": "obtain allocate allocate_zeroed retire block_for zeros aligned_block release",
+        "pool": ("Right::lend Right::knows Right::accept slot_fits State::empty State::take State::put Class::new "
+                 "Class::configured Class::acquire Class::release fresh publish save_hint acquire search"),
+        "resize_tx": "capacity keep_in_place grown_extent grow retire_moved execute reallocate_live",
+        "plan": "mapping_len padding place requested_alignment power_of_two multiple",
+        "pool_logic": "slot_holds route range slot_of product resize_size bank_count bank_index trim_bank fork_coordinate stripe_lane hint_bank hint_word stripe_trim recycle_slot recycle_publish recycle_idle_extent SlotStack::reset_idle SlotStack::take SlotStack::put SlotStack::take_offset SlotStack::put_address",
     }),
     "sync": (66, {
         "": "wait_in_crowd wake_crowd enter leave take __pthread_rwlock_unlock", "state": "count attempt leave announce announcement_preserves_conflict choose sharing command deadline waited fresh_attribute configure shared_value pthread_rwlockattr_destroy pthread_rwlock_destroy",
@@ -264,6 +269,8 @@ conjured = {
     ("wait", "normal"): 2, ("sync", "standalone"): 1, ("thread_sync_extra", "standalone"): 3,
     ("alloc", "resize_tx"): 4, ("env", "decisions"): 2,
     ("regex", "block"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
+    ("alloc", "allocator"): 2, ("alloc", "block"): 4, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 2,
+    ("regex", "block"): 1,
     ("stdio", "buffer"): 2,
     ("stdio", "memstream"): 1,
     ("ldso", "tables"): 3, ("ldso", "records"): 6, ("ldso", "shelf"): 2, ("ldso", "mapping"): 1,
@@ -284,7 +291,13 @@ trust = {
     ("sync", "standalone"): {"live", "address", "expired", "count_waiter", "pause"},
     ("wait", "normal"): {"live", "owned_by_caller", "add_one", "subtract_one", "read_count",
                          "address", "relax", "thread", "set_depth"},
-    ("alloc", "usable"): {"assume_owned", "read_nominal"},
+    # The kernel, a copy, the C caller who gives a block back, one address, and
+    # what the orders of the atomics give to the thread that finds something:
+    # `Guarded` behind its lock, `Drawer` and `Berth`.
+    ("alloc", "allocator"): {"set_errno", "Drawer", "empty", "take", "put"},
+    ("alloc", "block"): {"remap", "given_back", "lent"},
+    ("alloc", "memory"): {"Extent", "map", "unmap", "zero", "copy"},
+    ("alloc", "pool"): {"Guarded", "new", "enter", "leave", "address", "Berth", "look", "fill", "gate", "task"},
     ("loader","mapping"): {"replace","zero_tail"},
     ("loader","layout"): {"ehdr","phdr","dynamic","rela","number","octet","address"},
     ("loader","relocs"): {"write","protect","copy_data"},
@@ -295,7 +308,6 @@ trust = {
     ("dup","standalone"): {"allocate"},
     ("env","decisions"): {"byte", "record", "attach", "read_cell", "write_cell", "associate_capacity", "copy_slots", "write_reserved"},
     ("getopt", "standalone"): {"view", "read_at"},
-    ("alloc", "resize_tx"): {"open", "reserve", "copy_prefix", "retire", "keep_in_place", "expand_mapping", "reject_with_enomem"},
     ("posix", "vdso"): {"load"},  # one byte at a proven offset of the kernel's image; its contract promises nothing
     ("regex", "block"): {"obtain", "resize", "release"},  # C malloc, realloc and free with the promises of the allocator
     ("regex", "object"): {"fields", "kept", "lent"},  # the regex_t of the C caller, before and after regcomp

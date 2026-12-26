@@ -59,7 +59,10 @@ ENDLESS = {
     "crates/velc-wait/src/standalone.rs": "enter",
 }
 # Types whose content only trusted bodies know: ghost ones, and a C function.
-OPAQUE_TYPES = {"crates/velc-lock/src/word.rs": "pub tracked struct Permission",
+OPAQUE_TYPES = {"crates/velc-alloc/src/allocator.rs": "struct Drawer",
+                "crates/velc-alloc/src/memory.rs": "pub(super) tracked struct Extent",
+                "crates/velc-alloc/src/pool.rs": ("struct Guarded", "struct Berth"),
+                "crates/velc-lock/src/word.rs": "pub tracked struct Permission",
                 "crates/velc-ldso/src/mapping.rs": "pub tracked struct Space",
                 "crates/velc-lock/src/futex.rs": "pub tracked struct Queue",
                 "crates/velc-thread_sync_extra/src/standalone.rs": "pub struct Init",
@@ -340,8 +343,9 @@ def inspect(path, data):
             destination = linked
         elif kind == "external_body":
             tail = re.sub(r"^(?:#\[[^\]]+\]\s*)+", "", tail)
-            if OPAQUE_TYPES.get(path) and tail.startswith(OPAQUE_TYPES[path]):
-                result["external_type"] = OPAQUE_TYPES[path]
+            types = OPAQUE_TYPES.get(path, ())
+            if types and tail.startswith(types):
+                result["external_type"] = types if isinstance(types, str) else ", ".join(types)
                 continue
             destination = bodies
         else:

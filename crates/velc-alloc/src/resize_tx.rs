@@ -1,126 +1,47 @@
-//! Transactional proof of the executable realloc control path.
-//! The validity/provenance of raw C views and the reviewed
-//! runtime adapters are the trusted boundary. No Rust references to the
-//! original header survive calls into the allocator.
-use super::allocator::{self, ENOMEM};
+//! realloc. A failure leaves the block and its bytes as they are, and a block
+//! that moves has its bytes before the old one goes.
+#[cfg(verus_keep_ghost)]
+use super::allocator::allocated;
+use super::allocator::{BASE_ALIGN, ENOMEM, allocate, retire, set_errno};
+use super::block::{Block, describe, given_back, hand_out, header_of, owner, remap};
+#[cfg(verus_keep_ghost)]
+use super::block::{Origin, carve};
+#[cfg(verus_keep_ghost)]
+use super::memory::Mapping;
+use super::memory::{Header, copy};
 use core::ptr;
 use vstd::prelude::*;
+use vstd::raw_ptr::{ptr_mut_ref, ptr_mut_write};
 
 verus! {
+
+broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+
 pub(super) const MUSL_SIZE_LIMIT: usize = usize::MAX / 2 - 4096;
 
-pub(super) open spec fn is_null(p: *mut u8) -> bool { p@.addr == 0 }
-
-#[inline(always)]
-fn test_null(p: *mut u8) -> (r: bool)
-    ensures r == is_null(p)
-{ p as usize == 0 }
-
-#[inline(always)]
-fn null() -> (r: *mut u8)
-    ensures is_null(r)
-{ ptr::null_mut() }
-
-#[derive(Clone,Copy)]
-struct Existing {
-    base:*mut u8, mapped:usize, offset:usize,
-    meta: *mut usize,
-    requested: usize,
-    capacity: usize,
-}
-
-#[allow(dead_code)] // Runtime-erased permission schema.
-tracked struct Block {
-    ptr: *mut u8,
-    size: usize,
-    live: bool,
-    // None denotes an uninitialized byte; realloc's raw copy preserves it.
-    bytes: Seq<Option<u8>>,
-}
-
-// Two ranges may be adjacent, but cannot overlap in virtual address space.
-spec fn disjoint(a: Block, b: Block) -> bool {
-    a.ptr@.addr as int + a.size as int <= b.ptr@.addr as int
-    || b.ptr@.addr as int + b.size as int <= a.ptr@.addr as int
-}
-
-#[verifier::external_body]
+/// How much of a block there is for the program.
 #[inline]
-unsafe fn open(p: *mut u8) -> (r: (Existing, Tracked<Block>))
-    requires !is_null(p)
-    ensures r.1@.ptr == p, r.1@.live,
-        r.1@.size == r.0.requested, r.1@.bytes.len() == r.0.requested,
-        r.0.requested <= r.0.capacity,
+fn capacity(p: *mut u8, h: Header, Tracked(block): Tracked<&Block>) -> (r: usize)
+    requires block.valid(), block.at(p), h == block.header(),
+    ensures r == block.capacity(), h.mapped_len == 0 <==> block.origin is Slot,
 {
-    let meta = unsafe { allocator::header(p.cast()) };
-    let h = unsafe { &*meta };
-    let capacity = if h.mapped_len == 0 {
-        unsafe { (*h.base.cast::<super::pool::Class>()).capacity }
+    if h.mapped_len == 0 {
+        owner(h, Tracked(block)).room()
     } else {
         super::pool_logic::remaining(h.base.addr(), p.addr(), h.mapped_len)
-    };
-    (Existing {base:h.base, mapped:h.mapped_len, offset:p.addr().wrapping_sub(h.base.addr()), meta: unsafe { core::ptr::addr_of_mut!((*meta).requested) }, requested:h.requested, capacity}, Tracked::assume_new())
+    }
 }
 
-#[verifier::external_body]
+/// Change the length that the program asked for.
 #[inline]
-fn reject_with_enomem() {
-    allocator::set_errno(ENOMEM)
-}
-
-#[verifier::external_body]
-#[inline]
-unsafe fn keep_in_place(
-    existing: Existing, size: usize, Tracked(original): Tracked<&mut Block>
-)
-    requires old(original).live, old(original).size == existing.requested,
-        old(original).bytes.len() == existing.requested,
-        size <= existing.capacity
-    ensures final(original).live, final(original).ptr == old(original).ptr,
-        final(original).size == size, final(original).bytes.len() == size,
-        forall |i: int| 0 <= i < size && i < existing.requested ==>
-            #[trigger] final(original).bytes[i] == old(original).bytes[i],
+fn keep_in_place(p: *mut u8, size: usize, Tracked(block): Tracked<&mut Block>)
+    requires old(block).valid(), old(block).at(p), size <= old(block).capacity(),
+    ensures
+        final(block).valid(), final(block).at(p), final(block).size() == size,
+        forall|i: int| #[trigger] final(block).byte(i) == old(block).byte(i),
 {
-    unsafe { existing.meta.write(size) };
-}
-
-#[verifier::external_body]
-#[inline]
-unsafe fn reserve(
-    size: usize, Tracked(original): Tracked<&Block>
-) -> (r: (*mut u8, Tracked<Block>))
-    requires original.live
-    ensures r.1@.ptr == r.0, r.1@.live == !is_null(r.0),
-        r.1@.size == size, r.1@.bytes.len() == size,
-        !is_null(r.0) ==> r.1@.ptr != original.ptr && disjoint(*original, r.1@),
-{
-    (unsafe { allocator::malloc(size).cast() }, Tracked::assume_new())
-}
-
-#[verifier::external_body]
-#[inline]
-unsafe fn copy_prefix(
-    p: *mut u8, next: *mut u8, n: usize,
-    Tracked(original): Tracked<&Block>, Tracked(new): Tracked<&mut Block>,
-)
-    requires original.live, old(new).live, original.ptr == p, old(new).ptr == next,
-        p != next, disjoint(*original, *old(new)), n <= original.size, n <= old(new).size,
-        original.bytes.len() == original.size, old(new).bytes.len() == old(new).size
-    ensures final(new).ptr == next, final(new).live,
-        final(new).size == old(new).size, final(new).bytes.len() == old(new).size,
-        forall |i: int| 0 <= i < n ==> #[trigger] final(new).bytes[i] == original.bytes[i],
-{
-    unsafe { ptr::copy_nonoverlapping(p, next, n) };
-}
-
-#[verifier::external_body]
-#[inline]
-unsafe fn retire(p: *mut u8, Tracked(original): Tracked<&mut Block>)
-    requires old(original).live, old(original).ptr == p
-    ensures !final(original).live, final(original).ptr == p,
-        final(original).size == old(original).size, final(original).bytes == old(original).bytes
-{
-    unsafe { allocator::free(p.cast()) };
+    let h = header_of(p, Tracked(&*block));
+    ptr_mut_ref(h, Tracked(&mut block.head)).requested = size;
 }
 
 // Grow only direct, page-aligned mappings with the ordinary fixed payload
@@ -138,95 +59,90 @@ fn grown_extent(old:usize,off:usize,size:usize)->(r:Option<usize>)
  let sum=size+4127;let n=(sum/4096)*4096;assert(n as int==sum as int-(sum as int%4096));Some(n)
 }
 
-// Physical boundary: Linux mremap(MAYMOVE) either leaves the existing VMA
-// alone on error, or retains the old bytes at the new/same base. Repair the
-// internal base and extent, but do NOT publish the new user size here.
-#[verifier::external_body]
-#[inline]
-unsafe fn expand_mapping(p:*mut u8,e:Existing,len:usize,Tracked(orig):Tracked<&mut Block>)
- ->(r:(*mut u8,Existing,Tracked<Option<Block>>))
- requires old(orig).live,old(orig).ptr==p,!is_null(p),old(orig).size==e.requested,
-          old(orig).bytes.len()==e.requested,e.offset==32,e.mapped>=65536,e.mapped%4096==0,len%4096==0,len>e.mapped
- ensures r.0@.addr==p@.addr ==> r.0==p,
-         is_null(r.0) ==> *final(orig)==*old(orig) && r.2@.is_none(),
-         r.0==p ==> *final(orig)==*old(orig) && r.2@.is_none(),
-         !is_null(r.0) ==> r.1.requested==e.requested && r.1.capacity as int+32==len,
-         !is_null(r.0) && r.0!=p ==> !final(orig).live && r.2@.is_some() &&
-             r.2@.unwrap().live && r.2@.unwrap().ptr==r.0 &&
-             r.2@.unwrap().size==old(orig).size && r.2@.unwrap().bytes==old(orig).bytes
-{
- let ret:usize;
- unsafe{#[cfg(target_arch = "x86_64")] core::arch::asm!("syscall",inlateout("rax")25usize=>ret,in("rdi")e.base,in("rsi")e.mapped,
-    in("rdx")len,in("r10")1usize,in("r8")0usize,lateout("rcx")_,lateout("r11")_,options(nostack)); #[cfg(target_arch = "aarch64")] { ret = crate::arch::syscall(crate::arch::Word::word(25usize), crate::arch::Word::word(e.base), crate::arch::Word::word(e.mapped), crate::arch::Word::word(len), crate::arch::Word::word(1usize), crate::arch::Word::word(0usize), 0) as _; }}
- if ret>=usize::MAX-4094{return (ptr::null_mut(),e,Tracked::assume_new());}
- let base=ptr::with_exposed_provenance_mut::<u8>(ret);
- let next=if base.addr()==e.base.addr(){p}else{unsafe{base.add(32)}};let h=unsafe{allocator::header(next.cast())};
- unsafe{core::ptr::addr_of_mut!((*h).base).write(base);core::ptr::addr_of_mut!((*h).mapped_len).write(len);}
- (next,Existing{base,mapped:len,offset:32,meta:unsafe{core::ptr::addr_of_mut!((*h).requested)},requested:e.requested,capacity:len-32},Tracked::assume_new())
+/// What a new length keeps of a block.
+pub(super) open spec fn kept(old: Block, new: Block, size: usize) -> bool {
+    forall|i: int| 0 <= i < size && i < old.size() ==> #[trigger] new.byte(i) == old.byte(i)
 }
 
-#[allow(clippy::ptr_eq)] // Compare addresses first; pointer/provenance equality follows from the mapping contract.
-unsafe fn execute(
-    p: *mut u8, existing: Existing, size: usize,
-    Tracked(original): Tracked<&mut Block>,
-) -> (r: (*mut u8, Tracked<Option<Block>>))
-    requires old(original).live, old(original).ptr == p, !is_null(p),
-        old(original).size == existing.requested, old(original).bytes.len() == existing.requested
+/// Let the kernel grow the mapping of a block.
+#[inline]
+fn grow(h: Header, len: usize, size: usize, Tracked(block): Tracked<Block>) -> (r: Result<(*mut u8, Tracked<Block>), Tracked<Block>>)
+    requires
+        block.valid(), h == block.header(), h.mapped_len != 0, block.start() == h.base@.addr + 32,
+        len > h.mapped_len, len % 4096 == 0, size + 32 <= len,
     ensures
-        // Any failure leaves the original allocation live with metadata and bytes unchanged.
-        is_null(r.0) ==> *final(original) == *old(original) && r.1@.is_none(),
-        // Same-pointer result retains ownership and updates nominal size.
-        r.0 == p ==> final(original).live && final(original).ptr == p
-            && final(original).size == size && final(original).bytes.len() == size
-            && r.1@.is_none()
-            && (forall |i: int| 0 <= i < size && i < existing.requested ==>
-                #[trigger] final(original).bytes[i] == old(original).bytes[i]),
-        // The retired original's prefix is in the distinct live replacement.
-        !is_null(r.0) && r.0 != p ==> !final(original).live && r.1@.is_some()
-            && r.1@.unwrap().ptr == r.0 && r.1@.unwrap().live
-            && r.1@.unwrap().size == size && r.1@.unwrap().bytes.len() == size
-            && (forall |i: int| 0 <= i < size && i < existing.requested ==>
-                #[trigger] r.1@.unwrap().bytes[i] == old(original).bytes[i]),
+        r matches Err(b) ==> b@ == block,
+        r matches Ok(new) ==> new.1@.valid() && new.1@.at(new.0) && new.1@.size() == size && kept(block, new.1@, size),
 {
+    match remap(h.base, h.mapped_len, len, Tracked(block)) {
+        Err(block) => Err(block),
+        Ok((base, mapping)) => {
+            let Tracked(mapping) = mapping;
+            let tracked Mapping { bytes, extent } = mapping;
+            let tracked (mut head, front, room) = carve(bytes, base@.addr as int, base@.addr + 32, base@.addr + len);
+            ptr_mut_write(base.with_addr(base.addr() + 8) as *mut Header, Tracked(&mut head),
+                Header { base, mapped_len: len, requested: size });
+            let tracked new = Block { head, front, room, origin: Origin::Own { extent } };
+            Ok((base.with_addr(base.addr() + 32), Tracked(new)))
+        },
+    }
+}
+
+/// `retire`, but not in the middle of realloc, whose registers it would take.
+#[inline(never)]
+fn retire_moved(p: *mut u8, Tracked(block): Tracked<Block>)
+    requires block.valid(), block.at(p),
+{
+    retire(p, Tracked(block));
+}
+
+/// Another length for a block, at the same or another place.
+fn execute(p: *mut u8, size: usize, Tracked(block): Tracked<Block>) -> (r: (*mut u8, Tracked<Block>))
+    requires block.valid(), block.at(p),
+    ensures
+        // Any failure leaves the block with its header and bytes.
+        r.0@.addr == 0 ==> r.1@ == block,
+        r.0@.addr != 0 ==> r.1@.valid() && r.1@.at(r.0) && r.1@.size() == size && kept(block, r.1@, size),
+{
+    let h = *describe(p, Tracked(&block));
+    let room = capacity(p, h, Tracked(&block));
     if size >= MUSL_SIZE_LIMIT {
-        reject_with_enomem();
-        return (null(), Tracked(None));
+        set_errno(ENOMEM);
+        return (ptr::null_mut(), Tracked(block));
     }
     let needed = if size == 0 { 1 } else { size };
-    if needed <= existing.capacity {
-        unsafe { keep_in_place(existing, size, Tracked(original)) };
-        return (p, Tracked(None));
+    let tracked mut block = block;
+    if needed <= room {
+        keep_in_place(p, size, Tracked(&mut block));
+        return (p, Tracked(block));
     }
-    let extent=if cfg!(velc_mmap_only){None}else{grown_extent(existing.mapped,existing.offset,size)};
-    if let Some(len)=extent{
-        let (next,loc,Tracked(replacement))=unsafe{expand_mapping(p,existing,len,Tracked(original))};
-        if !test_null(next){
-            if next as usize==p as usize{
-                unsafe{keep_in_place(loc,size,Tracked(original))};
-                return (p,Tracked(None));
-            }
-            let tracked mut new=replacement.tracked_unwrap();
-            unsafe{keep_in_place(loc,size,Tracked(&mut new))};
-            return (next,Tracked(Some(new)));
+    let extent = if cfg!(velc_mmap_only) { None } else { grown_extent(h.mapped_len, p.addr().wrapping_sub(h.base.addr()), size) };
+    if let Some(len) = extent {
+        match grow(h, len, size, Tracked(block)) {
+            Ok(new) => return new,
+            Err(_rest) => { proof { block = _rest.get(); } },
         }
     }
-    let (next, Tracked(mut replacement)) = unsafe { reserve(size, Tracked(&*original)) };
-    if test_null(next) {
-        return (next, Tracked(None));
-    }
-    let n = super::pool_logic::resize_size(existing.requested, size);
-    unsafe { copy_prefix(p, next, n, Tracked(&*original), Tracked(&mut replacement)) };
-    unsafe { retire(p, Tracked(original)) };
-    (next, Tracked(Some(replacement)))
+    let (next, Tracked(new)) = allocate(size, BASE_ALIGN, true);
+    if next.addr() == 0 { return (next, Tracked(block)); }
+    let tracked mut new = new.tracked_unwrap();
+    let n = super::pool_logic::resize_size(h.requested, size);
+    copy(p, next, n, Tracked(&block.room), Tracked(&mut new.room));
+    retire_moved(p, Tracked(block));
+    (next, Tracked(new))
 }
 
-// The C ABI wrapper checks null before invoking this valid-live boundary.
+/// realloc of a block.
+///
+/// # Safety
+/// As for `given_back`. If the result is null the caller keeps the block.
 pub(super) unsafe fn reallocate_live(p: *mut u8, size: usize) -> *mut u8
-    requires !is_null(p)
+    requires p@.addr != 0,
 {
-    let (existing, Tracked(mut permission)) = unsafe { open(p) };
-    let (next, _) = unsafe { execute(p, existing, size, Tracked(&mut permission)) };
-    next
+    let block = unsafe { given_back(p) };
+    let (next, Tracked(block)) = execute(p, size, block);
+    if next.addr() == 0 { hand_out(p, Tracked(Some(block))); return next; }
+    hand_out(next, Tracked(Some(block)))
 }
 
 }

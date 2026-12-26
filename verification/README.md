@@ -159,6 +159,13 @@ order of calls, no access leaves the buffer, no byte without a value is read,
 both windows are never in use together, and the bytes come out in the order in
 which they went in ([details](../crates/velc-stdio/README.md#what-is-proved)).
 
+The allocator owns the permissions for every byte that the kernel gave it. A
+block takes its part of them along to the C caller, who brings them back with
+`free` or `realloc`. So a block lies in its mapping, is aligned and long enough
+and shares no byte with another one, for every order of calls. That the lock of a
+class gives the right to its state is stated, not proved
+([details](../crates/velc-alloc/README.md#memory)).
+
 ## Bounded checks
 
 `verification/bounded.py` runs [Kani](https://github.com/model-checking/kani)

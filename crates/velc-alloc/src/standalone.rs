@@ -2,6 +2,8 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![allow(clippy::missing_safety_doc)]
 mod allocator;
+mod block;
+mod memory;
 mod plan;
 mod pool;
 mod pool_logic;

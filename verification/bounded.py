@@ -115,8 +115,8 @@ WHOLE = {
 # Unit, file, right, wrong, harness that must fail.
 ROWS = [
     ("aio", "standalone.rs", "error.load(Acquire) & 0x7fff_ffff", "error.load(Acquire)", "answers"),
-    ("alloc", "pool.rs", "state.base = ptr::null_mut();\n            }", "}", "pool::trims_only_an_idle_slab"),
-    ("alloc", "pool.rs", "unsafe { state.base.add(placement.data) }", "unsafe { state.base.add(placement.data + 16) }",
+    ("alloc", "pool.rs", "self.base = ptr::null_mut();\n        }", "}", "pool::trims_only_an_idle_slab"),
+    ("alloc", "pool.rs", "base.with_addr(base.addr() + place.data)", "base.with_addr(base.addr() + place.data + 16)",
      "pool::keeps_blocks_apart"),
     ("alloc", "pool_logic.rs", "self.recycled = last;", "", "pool::keeps_blocks_apart"),
     ("avl", "standalone.rs", "*link(y, o) = *link(z, d);", "*link(y, o) = *link(z, o);", "repair_any_node"),
