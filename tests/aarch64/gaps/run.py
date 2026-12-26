@@ -74,6 +74,7 @@ TESTS = {
     "timers": [],
     "characters": [],
     "clocks": [],
+    "hexfloats": [],
 }
 
 
