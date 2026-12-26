@@ -237,6 +237,7 @@ fn attempt(held: &AtomicU32, want: u32, Tracked(inv): Tracked<&Shared>, Tracked(
 /// Counts the thread, leaves the mark in a mutex that still has the value `seen`,
 /// and sleeps while the mark is there. `r.2` says whether the thread was woken.
 #[inline(always)]
+#[verifier::spinoff_prover]
 fn sleep(m: &Mutex, seen: u32, until: *const Timespec, shared: bool,
     Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>, Ghost(awake): Ghost<nat>)
     -> (r: (i32, Tracked<Share>, Ghost<nat>))
