@@ -148,7 +148,7 @@ linker. A file that breaks E3 to E6 can make either of them read or write anywhe
 | E6 | The words that a relocation names may be written | `adjust`, `settle` in `relr.rs`, and `reloc.rs` without a proof | none |
 | E7 | The auxiliary vector and the words below it on the first stack are as the kernel makes them, AT_PAGESZ is there and is the page size of the kernel, and AT_PHDR, AT_PHNUM and AT_PHENT describe the program headers. Those of a mapped file were checked | `process`, `vector`, `headers` in `records.rs` | every program |
 | E8 | Memory from the allocator has the size that was asked for, is aligned to 16 bytes and belongs to the caller; zero bytes are a value of the types stored there | `fresh`, `over` in `shelf.rs` | none |
-| E9 | One thread at a time changes the list of objects and what belongs to them: startup has one thread, later the lock of `run.rs` is held | the callers in `api.rs`, `load.rs`, `reloc.rs`, `run.rs`; no proof uses or shows it | `dynamic/cases.py` (threads, fork) |
+| E9 | One thread at a time changes the list of objects and what belongs to them: startup has one thread, later the lock of `run.rs` is held, and a second one for `visitor` and `constructed`. As in musl, `dl_iterate_phdr` reads the number of loads, and `queue` the `visitor`, without the lock that their writers hold | the callers in `api.rs`, `load.rs`, `reloc.rs`, `run.rs`; no proof uses or shows it | `dynamic/cases.py` (threads, fork) |
 | E10 | A slice and a C string of a caller are what their types say | `whole` in `records.rs`, `string` in `tables.rs` | none |
 
 Tests named `threads/` are in `tests/aarch64/threads`. `run.py` there runs them
