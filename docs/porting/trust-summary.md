@@ -72,12 +72,12 @@ Whether a proof is possible, against what is proven:
 
 | provable | body proven | partly | model only | external_body trusted | assumption trusted | unverified | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| verus | 734 | 32 | 0 | 33 | 0 | 650 | 1449 |
-| other | 0 | 0 | 3 | 13 | 0 | 219 | 235 |
+| verus | 734 | 32 | 0 | 33 | 0 | 509 | 1308 |
+| other | 0 | 0 | 3 | 13 | 0 | 360 | 376 |
 | boundary | 0 | 87 | 2 | 29 | 0 | 1348 | 1466 |
 | unknown | 0 | 132 | 0 | 173 | 0 | 2061 | 2366 |
 
-Provable with Verus and not proven: 715.
+Provable with Verus and not proven: 574.
 
 ## Quality of the ledger
 
