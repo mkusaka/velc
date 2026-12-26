@@ -66,6 +66,7 @@ TESTS = {
     "environ": [],
     "logging": [*NS, *DEV],
     "texts": [],
+    "formats": [],
 }
 
 
