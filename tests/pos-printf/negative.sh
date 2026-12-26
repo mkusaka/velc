@@ -14,7 +14,7 @@ for rule in gap lane class; do
     case "$rule" in
         gap) sed -i 's/mask==limit-1/mask==limit-2/' "$v" ;;
         lane) sed -i 's/else if kind==DOUBLE{4}/else if kind==DOUBLE{5}/' "$v" ;;
-        class) sed -i 's/{old==UNUSED||old==new}/{old==UNUSED||old!=new}/' "$v" ;;
+        class) sed -i 's/{old==UNUSED||lane(old)==lane(new)}/{old==UNUSED||lane(old)!=lane(new)}/' "$v" ;;
     esac
     ! cmp -s pristine "$v" || exit 99
     if verus "${opts[@]}" standalone.rs >"$rule.log" 2>&1; then echo "mutation accepted: $rule" >&2; exit 1; fi

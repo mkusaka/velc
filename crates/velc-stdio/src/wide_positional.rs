@@ -39,9 +39,10 @@ fn position_mode(old:u8,index:u8)->(r:Option<u8>)
  ensures r.is_some()==(old==0 || old==if index==0{1u8}else{2u8}),
    r.is_some() ==> r.unwrap()==if index==0{1u8}else{2u8}
 {let want=if index==0{1}else{2};if old==0||old==want{Some(want)}else{None}}
+/// All pointers, which come last, are read in the same way.
 fn position_type_admits(old:u8,new:u8)->(r:bool)
- ensures r==(old==0||old==new)
-{old==0||old==new}
+ ensures r==(old==0||old==new||(old>=5&&new>=5))
+{old==0||old==new||(old>=5&&new>=5)}
 }
 pub(super) struct Plan {
     kinds: [Kind; NL_ARGMAX],
@@ -85,10 +86,23 @@ pub(super) struct Access<'a> {
     stored: Option<[Value; NL_ARGMAX]>,
 }
 impl<'a> Access<'a> {
+    /// The reference checks a format up to the first conversion that takes an
+    /// argument before it writes anything.
+    fn sequential(fmt: *const i32, seq: &'a mut VaList) -> Result<Self, i32> {
+        let mut s = Source(fmt);
+        while let Some(d) = s.next_directive()? {
+            if d.arg_kind()? != Kind::Empty {
+                break;
+            }
+            if d.index != 0 {
+                return Err(EINVAL);
+            }
+        }
+        Ok(Self { seq, stored: None })
+    }
     pub(super) fn new(fmt: *const i32, seq: &'a mut VaList) -> Result<Self, i32> {
-        let mut a = Self { seq, stored: None };
         if unsafe { wcschr(fmt, i32::from(b'$')) }.is_null() {
-            return Ok(a);
+            return Self::sequential(fmt, seq);
         }
         let mut plan = Plan {
             kinds: [Kind::Empty; NL_ARGMAX],
@@ -103,17 +117,22 @@ impl<'a> Access<'a> {
             let d = match s.next_directive() {
                 Ok(Some(d)) => d,
                 Ok(None) => break,
-                Err(e) => return if seen_pos { Err(e) } else { Ok(a) },
+                Err(e) if seen_pos => return Err(e),
+                Err(_) => break,
             };
             seen_pos |=
                 d.index != 0 || d.width.is_indexed() || d.prec.is_some_and(Field::is_indexed);
             if let Err(e) = plan.add_spec(&d) {
-                return if seen_pos { Err(e) } else { Ok(a) };
+                if seen_pos {
+                    return Err(e);
+                }
+                break;
             }
         }
         if !seen_pos {
-            return Ok(a);
+            return Self::sequential(fmt, seq);
         }
+        let mut a = Self { seq, stored: None };
         let used = plan.kinds.get(..plan.high).ok_or(EINVAL)?;
         if plan.mode != 2 || used.contains(&Kind::Empty) {
             return Err(EINVAL);

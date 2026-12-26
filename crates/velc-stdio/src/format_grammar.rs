@@ -13,6 +13,8 @@ pub const PLUS:u8=2;
 pub const SPACE:u8=4;
 pub const ALT:u8=8;
 pub const ZERO:u8=16;
+/// The flag `'`. No locale groups digits, so nothing looks at it.
+pub const GROUP:u8=32;
 
 pub open spec fn bit_of(b:u8)->u8 {
     if b==b'-'{LEFT}
@@ -20,6 +22,7 @@ pub open spec fn bit_of(b:u8)->u8 {
     else if b==b' '{SPACE}
     else if b==b'#'{ALT}
     else if b==b'0'{ZERO}
+    else if b==b'\''{GROUP}
     else{0}
 }
 
@@ -52,7 +55,7 @@ pub unsafe fn scan_flags(p:*const u8,Ghost(data):Ghost<Seq<u8>>)->(r:(usize,u8))
             }
         }
         let b=unsafe{observe(p,i,Ghost(data))};
-        let bit=match b{b'-'=>LEFT,b'+'=>PLUS,b' '=>SPACE,b'#'=>ALT,b'0'=>ZERO,_=>return(i,flags)};
+        let bit=match b{b'-'=>LEFT,b'+'=>PLUS,b' '=>SPACE,b'#'=>ALT,b'0'=>ZERO,b'\''=>GROUP,_=>return(i,flags)};
         proof {
             assert(bit_of(data[i as int])==bit);
             assert forall |k:int| 0<=k<i+1 implies bit_of(#[trigger] data[k])!=0

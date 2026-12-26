@@ -43,7 +43,7 @@ static const char *fmt(const char *s) {
  return dst;
 }
 static int malformed(void) {
- const char *bad[]={"unchanged %0$d", "x %1$d %1$f", "x %1$d %d", "x %2$*d", "x %1$d %2$u %2$d", "x %1$n %1$s"};
+ const char *bad[]={"unchanged %0$d", "x %1$d %1$f", "x %1$d %d", "x %2$*d", "x %1$d %2$ld %2$d", "x %1$d %1$s"};
  char b[32];
  for(unsigned i=0;i<sizeof bad/sizeof bad[0];i++){
   memset(b,0x5a,sizeof b); errno=0;

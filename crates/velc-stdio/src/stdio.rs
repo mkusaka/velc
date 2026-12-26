@@ -118,6 +118,10 @@ impl Out<'_> {
     pub(super) fn is_stream(&self) -> bool {
         matches!(self.target, Target::Stream(_))
     }
+    /// A conversion whose length does not fit writes nothing.
+    fn admits(&self, n: usize) -> Res {
+        append(self.len, n, 0).ok_or(EOVERFLOW).map(|_| ())
+    }
     fn failed(&self) -> bool {
         matches!(self.target, Target::Stream(f) if f.failed())
     }
@@ -161,6 +165,11 @@ impl Input {
         let (n, value) = unsafe { decimal_scan(self.0, Ghost::assume_new()) }.ok_or(EOVERFLOW)?;
         self.0 = unsafe { self.0.add(n) };
         Ok(value)
+    }
+    fn digits(&mut self) {
+        while self.peek().is_ascii_digit() {
+            self.pop();
+        }
     }
 }
 /// Significand of long double with its explicit integer bit: 64 bits for the
@@ -277,19 +286,28 @@ impl Spec {
         } else {
             input.number()?
         };
+        let mut overflow = false;
         let prec = if input.peek() == b'.' {
             input.pop();
             if input.peek() == b'*' {
                 input.pop();
                 usize::try_from(args.int()?).ok()
             } else {
-                Some(input.number()?)
+                let n = input.number().ok();
+                overflow = n.is_none();
+                n
             }
         } else {
             None
         };
+        if overflow {
+            input.digits();
+        }
         let (used, len) = unsafe { scan_length(input.0, Ghost::assume_new()) };
         input.0 = unsafe { input.0.add(used) };
+        if overflow && !pos_printf::ignores_overflow(input.peek()) {
+            return Err(EOVERFLOW);
+        }
         Ok(Self {
             flags,
             width,
@@ -300,6 +318,7 @@ impl Spec {
     }
     fn pad_word(&self, out: &mut Out<'_>, p: *const u8, n: usize) -> Res {
         let padding = width_padding(self.width, n);
+        out.admits(padding.saturating_add(n))?;
         if self.flags & LEFT == 0 {
             out.repeat(b' ', padding)?
         }
@@ -432,6 +451,7 @@ impl Spec {
             prefix.len(),
             self.flags & (ZERO | LEFT) == ZERO && self.prec.is_none(),
         );
+        out.admits(pad + prefix.len() + z + n)?;
         if self.flags & LEFT == 0 {
             out.repeat(b' ', pad)?
         }
@@ -513,7 +533,7 @@ fn format(out: &mut Out<'_>, fmt: *const u8, args: &mut VaList) -> Res {
             sp.floating(out, args.double_bits()?, true)?;
             continue;
         }
-        if sp.len == super::format_grammar::BIG_L {
+        if sp.len == super::format_grammar::BIG_L && sp.conv != b'n' {
             if matches!(
                 sp.conv,
                 b'f' | b'F' | b'e' | b'E' | b'g' | b'G' | b'a' | b'A'
@@ -568,13 +588,18 @@ fn format(out: &mut Out<'_>, fmt: *const u8, args: &mut VaList) -> Res {
     Ok(())
 }
 type Plan = Result<Option<pos_printf::Plan>, i32>;
-/// Positional formats are checked before anything is written.
+/// Positional formats are checked before anything is written, others up to the
+/// first argument.
 fn plan(fmt: *const u8) -> Plan {
-    if pos_printf::has_dollar(fmt) {
-        pos_printf::plan(fmt)
+    let plan = if pos_printf::has_dollar(fmt) {
+        pos_printf::plan(fmt)?
     } else {
-        Ok(None)
+        None
+    };
+    if plan.is_none() {
+        pos_printf::preflight(fmt)?;
     }
+    Ok(plan)
 }
 fn render(target: Target<'_>, fmt: *const u8, mut args: VaList, plan: Plan) -> i32 {
     let mut out = Out { target, len: 0 };

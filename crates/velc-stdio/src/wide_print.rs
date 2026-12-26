@@ -86,7 +86,7 @@ impl Source {
             self.advance();
             Ok(Field::Star(self.argument_index()))
         } else {
-            Ok(Field::Number(self.digit_run()?))
+            self.digit_run().map(Field::Number)
         }
     }
     fn directive(&mut self) -> Result<Directive, i32> {
@@ -99,7 +99,13 @@ impl Source {
         let width = self.field()?;
         let prec = if self.peek() == i32::from(b'.') {
             self.advance();
-            Some(self.field()?)
+            // The conversion decides whether a large precision is an error.
+            Some(self.field().unwrap_or_else(|_| {
+                while wide_byte(self.peek()).is_ascii_digit() {
+                    self.advance();
+                }
+                Field::Overflow
+            }))
         } else {
             None
         };
@@ -155,6 +161,7 @@ impl Source {
 enum Field {
     Number(usize),
     Star(u8),
+    Overflow,
 }
 impl Field {
     fn is_indexed(self) -> bool {
@@ -197,7 +204,7 @@ impl Directive {
                 HH => Kind::Count8,
                 H => Kind::Count16,
                 PLAIN => Kind::Count32,
-                L | LL | J | Z | T => Kind::Count64,
+                L | LL | J | Z | T | BIG_L => Kind::Count64,
                 _ => return Err(EINVAL),
             },
             b'm' if self.len == PLAIN => Kind::Empty,
@@ -215,11 +222,15 @@ impl Directive {
                 }
                 n
             }
+            Field::Overflow => return Err(EOVERFLOW),
         };
         let prec = match self.prec {
             Some(Field::Number(n)) => Some(n),
             Some(Field::Star(i)) => usize::try_from(args.int(i)?).ok(),
-            None => None,
+            Some(Field::Overflow) if !pos_printf::ignores_overflow(self.conv) => {
+                return Err(EOVERFLOW);
+            }
+            _ => None,
         };
         Ok((
             Spec {
@@ -368,6 +379,8 @@ unsafe fn store_count(count: usize, len: u8, p: *mut u8) -> Res {
         H => unsafe { p.cast::<u16>().write(count as u16) },
         PLAIN => unsafe { p.cast::<i32>().write(count as i32) },
         L | LL | J | Z | T => unsafe { p.cast::<i64>().write(count as i64) },
+        // The reference takes the pointer and stores nothing.
+        BIG_L => {}
         _ => return Err(EINVAL),
     }
     Ok(())

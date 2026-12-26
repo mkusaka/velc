@@ -68,10 +68,11 @@ fn complete(kinds:&[u8],top:usize)->(r:bool)
     true
 }
 
+/// Two conversions can share an argument that is read in the same way.
 fn kind_match(old:u8,new:u8)->(r:bool)
     requires UNUSED<new<MESSAGE,
-    ensures r==(old==UNUSED||old==new),
-{old==UNUSED||old==new}
+    ensures r==(old==UNUSED||lane_of(old)==lane_of(new)),
+{old==UNUSED||lane(old)==lane(new)}
 
 fn exact_prefix(mask:u16,top:usize)->(r:bool)
     requires 1<=top<=9,
@@ -86,7 +87,7 @@ fn exact_prefix(mask:u16,top:usize)->(r:bool)
 fn register(kinds:&mut [u8],mask:u16,top:usize,i:usize,kind:u8)->(r:Option<(u16,usize)>)
     requires old(kinds).len()==10, 1<=i<=9, 0<kind<MESSAGE,top<=9,
     ensures final(kinds).len()==10,
-        r.is_some()==(old(kinds)@[i as int]==UNUSED||old(kinds)@[i as int]==kind),
+        r.is_some()==(old(kinds)@[i as int]==UNUSED||lane_of(old(kinds)@[i as int])==lane_of(kind)),
         r.is_some() ==> {
             let (bits,high)=r.unwrap();
             &&& bits==mask|(1u16<<(i-1))
@@ -101,9 +102,17 @@ fn register(kinds:&mut [u8],mask:u16,top:usize,i:usize,kind:u8)->(r:Option<(u16,
     Some((mask|mask_slot(i),if top>i{top}else{i}))
 }
 
+spec fn lane_of(kind:u8)->u8 {
+    if INT<=kind<=UCHAR {1}
+    else if LONG<=kind<=ULLONG {2}
+    else if kind==STRING||kind==ADDRESS||COUNT8<=kind<=WSTRING {3}
+    else if kind==DOUBLE {4}
+    else if kind==EXTENDED {5}
+    else {0}
+}
 #[allow(clippy::manual_range_contains)]
 fn lane(kind:u8)->(r:u8)
-    ensures r<=5,
+    ensures r<=5,r==lane_of(kind),
         (r==1)==(INT<=kind<=UCHAR),
         (r==2)==(LONG<=kind<=ULLONG),
         (r==3)==(kind==STRING||kind==ADDRESS||COUNT8<=kind<=WSTRING),
@@ -124,8 +133,8 @@ fn width_fits(w:usize,count:usize)->(r:bool)
 { w<=2147483647usize-count }
 
 pub(super) fn stores_count(len:u8)->(r:bool)
-    ensures r == matches!(len, PLAIN|HH|H|L|J|Z|T|LL),
-{ matches!(len, PLAIN|HH|H|L|J|Z|T|LL) }
+    ensures r == matches!(len, PLAIN|HH|H|L|J|Z|T|LL|BIG_L),
+{ matches!(len, PLAIN|HH|H|L|J|Z|T|LL|BIG_L) }
 
 pub(super) fn takes_errno(c:u8,len:u8)->(r:bool)
     ensures r == (c == b'm' && len == PLAIN),
@@ -152,7 +161,7 @@ fn format_kind(c:u8,len:u8)->(r:u8)
         }
         b'n'=>match len {
             PLAIN=>COUNT32, HH=>COUNT8, H=>COUNT16,
-            L|J|Z|T=>COUNT64, LL=>COUNTLL, _=>UNUSED,
+            L|J|Z|T|BIG_L=>COUNT64, LL=>COUNTLL, _=>UNUSED,
         },
         b'm' if takes_errno(c,len)=>MESSAGE,
         b'c' if len==PLAIN=>INT,
@@ -241,9 +250,7 @@ fn field(input: &mut Input, saw: &mut bool, precision: bool) -> Result<Field, i3
         match input.number() {
             Ok(v) => Ok(Field::Literal(v)),
             Err(e) if precision && e == EOVERFLOW => {
-                while input.peek().is_ascii_digit() {
-                    input.pop();
-                }
+                input.digits();
                 Ok(Field::Overflow)
             }
             Err(e) => Err(e),
@@ -253,18 +260,8 @@ fn field(input: &mut Input, saw: &mut bool, precision: bool) -> Result<Field, i3
 
 fn directive(input: &mut Input, saw: &mut bool) -> Result<Directive, i32> {
     let pos = position(input, saw)?;
-    let mut flags = 0;
-    loop {
-        let (used, part) = unsafe { scan_flags(input.0, Ghost::assume_new()) };
-        flags |= part;
-        input.0 = unsafe { input.0.add(used) };
-        // The pinned C and C.UTF-8 grouping flag consumes syntax but
-        // requests no separators.
-        if input.peek() != b'\'' {
-            break;
-        }
-        input.pop();
-    }
+    let (used, flags) = unsafe { scan_flags(input.0, Ghost::assume_new()) };
+    input.0 = unsafe { input.0.add(used) };
     let width = field(input, saw, false)?;
     let prec = if input.peek() == b'.' {
         input.pop();
@@ -282,6 +279,34 @@ fn directive(input: &mut Input, saw: &mut bool) -> Result<Directive, i32> {
         len,
         conv: input.pop(),
     })
+}
+
+/// Checks a format up to the first conversion that takes an argument, which
+/// the reference does before it writes anything.
+pub(super) fn preflight(fmt: *const u8) -> Res {
+    let mut input = Input(fmt);
+    loop {
+        match input.pop() {
+            0 => return Ok(()),
+            b'%' if input.peek() == b'%' => {
+                input.pop();
+            }
+            b'%' => {
+                let d = directive(&mut input, &mut false)?;
+                match format_kind(d.conv, d.len) {
+                    UNUSED => return Err(EINVAL),
+                    MESSAGE => {}
+                    _ => return Ok(()),
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Whether the conversion takes a precision that is too large as none at all.
+pub(super) fn ignores_overflow(conv: u8) -> bool {
+    matches!(conv, b'c' | b'C' | b's' | b'S' | b'm' | b'n')
 }
 
 fn mark(kinds: &mut Plan, mask: &mut u16, top: &mut usize, i: Option<usize>, kind: u8) -> Res {
@@ -391,6 +416,8 @@ pub(super) fn save_count(ptr: *const u8, len: u8, count: usize) -> Res {
             H => ptr.cast_mut().cast::<u16>().write(count as u16),
             PLAIN => ptr.cast_mut().cast::<i32>().write(count as i32),
             L | LL | J | Z | T => ptr.cast_mut().cast::<u64>().write(count as u64),
+            // The reference takes the pointer and stores nothing.
+            BIG_L => {}
             _ => return Err(EINVAL),
         }
     }
@@ -402,19 +429,6 @@ pub(super) fn message() -> *const u8 {
         fn strerror(e: i32) -> *const u8;
     }
     unsafe { strerror(*super::__errno_location()) }
-}
-
-fn integer_field(sp: &Spec, out: &mut Out<'_>, value: u64) -> Res {
-    // Prevent partial conversion bytes on aggregate overflow. 32 bounds
-    // sign/prefix plus any u64 digits in the supported bases.
-    if !width_fits(sp.prec.unwrap_or(0).saturating_add(32), out.len) {
-        let mut count = Out {
-            target: super::Target::Buffer(core::ptr::null_mut(), 0),
-            len: out.len,
-        };
-        sp.integer(&mut count, value)?;
-    }
-    sp.integer(out, value)
 }
 
 pub(super) fn render(out: &mut Out<'_>, fmt: *const u8, args: &mut VaList, plan: Plan) -> Res {
@@ -433,11 +447,7 @@ pub(super) fn render(out: &mut Out<'_>, fmt: *const u8, args: &mut VaList, plan:
         out.check()?;
         let (width, left) = star_width(width_precision(&values, d.width)?).ok_or(EOVERFLOW)?;
         let prec = match d.prec {
-            Some(Field::Overflow)
-                if matches!(d.conv, b'p' | b'c' | b'C' | b's' | b'S' | b'm' | b'n') =>
-            {
-                None
-            }
+            Some(Field::Overflow) if ignores_overflow(d.conv) => None,
             Some(f) => usize::try_from(width_precision(&values, f)?).ok(),
             None => None,
         };
@@ -481,13 +491,9 @@ pub(super) fn render(out: &mut Out<'_>, fmt: *const u8, args: &mut VaList, plan:
             Value::Word(v) if wide == 1 => super::narrow_wide::character(&sp, out, v as i32)?,
             Value::Pointer(p) if wide == 2 => super::narrow_wide::string(&sp, out, p.cast())?,
             Value::Word(v) if d.conv == b'c' => sp.pad_word(out, &(v as u8), 1)?,
-            Value::Word(v) => {
-                integer_field(&sp, out, narrow(sp.len, v, matches!(sp.conv, b'd' | b'i')))?
-            }
+            Value::Word(v) => sp.integer(out, narrow(sp.len, v, matches!(sp.conv, b'd' | b'i')))?,
             Value::Pointer(p) if d.conv == b'n' => save_count(p, d.len, out.len)?,
-            Value::Pointer(p) if d.conv == b'p' => {
-                integer_field(&sp, out, p.expose_provenance() as u64)?
-            }
+            Value::Pointer(p) if d.conv == b'p' => sp.integer(out, p.expose_provenance() as u64)?,
             Value::Pointer(p) => {
                 let s = if p.is_null() {
                     c"(null)".as_ptr().cast()
@@ -495,9 +501,6 @@ pub(super) fn render(out: &mut Out<'_>, fmt: *const u8, args: &mut VaList, plan:
                     p
                 };
                 let n = unsafe { str_len(s, sp.prec.unwrap_or(usize::MAX)) };
-                if !width_fits(n, out.len) {
-                    return Err(EOVERFLOW);
-                }
                 sp.pad_word(out, s, n)?;
             }
             Value::Float(v) => sp.floating(out, v, true)?,
