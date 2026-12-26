@@ -343,9 +343,7 @@ pub unsafe extern "C" fn __fstatat(
     // that a bad address is EFAULT.
     let matters = match flags {
         checks::AT_EMPTY_PATH => fd >= 0,
-        0 | checks::AT_SYMLINK_NOFOLLOW => {
-            cfg!(target_arch = "x86_64") && fd != checks::AT_FDCWD
-        }
+        0 | checks::AT_SYMLINK_NOFOLLOW => cfg!(target_arch = "x86_64") && fd != checks::AT_FDCWD,
         _ => false,
     };
     let head = if matters {
