@@ -1024,6 +1024,7 @@ spec"""),
     ("dup", "standalone.rs", "strdup", "    requires p@.addr!=0,\n", ""),
     ("dup", "standalone.rs", "strndup", "requires n==0 || p@.addr!=0,", "requires true,"),
     # Strings of a C caller: read past the end, ended too early, or without a bound.
+    ("dup", "velc-caller/src/lib.rs", "extent", "if n <= isize::MAX as usize / 8 { n }", "if true { n }"),
     ("dup", "velc-caller/src/lib.rs", "length", "while i < most &&", "while"),
     ("dup", "velc-caller/src/lib.rs", "length", "        i += 1;\n", "        i += 2;\n"),
     ("dup", "velc-caller/src/lib.rs", "limited", "slice_of(at, r, cells)", "slice_of(at, r + 1, cells)"),

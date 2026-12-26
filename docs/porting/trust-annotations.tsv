@@ -500,7 +500,7 @@ crates/velc-procfd/src/standalone.rs:places:external-body:12a313b0c4	12a313b0c4	
 crates/velc-procfd/src/standalone.rs:places:unsafe-block:be9eecc289	12a313b0c4	D	verus: live local buffers and their sizes; what the call then does is the promise of the kernel	none		high	reading	a path that ends in its array, and buffers of the size that the call gets
 crates/velc-procfd/src/standalone.rs:__procfdname:unsafe-block:93cb575a1e	47118b9cf5	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the positions are proven
 crates/velc-procfd/src/standalone.rs:wait3:unsafe-block:66fe12296f	9597ef5ad7	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the positions are proven
-crates/velc-procfd/src/standalone.rs:ttyname_r:unsafe-block:33b4e9c2a3	5076f8df44	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the positions are proven
+crates/velc-procfd/src/standalone.rs:ttyname_r:unsafe-block:33b4e9c2a3	a3c36fa0e5	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the positions are proven
 crates/velc-procfd/src/ulimit.rs:__velc_ulimit:unsafe-block:2baeb5f0e2	8ac28055f4	D	verus: live local buffers and their sizes; what the call then does is the promise of the kernel	none		high	reading	a live structure, read only after the kernel filled it
 crates/velc-procfd/src/ulimit.rs:__velc_ulimit:unsafe-block:96d48fd14c	8ac28055f4	D	verus: live local buffers and their sizes; what the call then does is the promise of the kernel	none		high	reading	a live structure, read only after the kernel filled it
 crates/velc-procfd/src/ulimit.rs:__velc_ulimit:unsafe-block:12f375298c	8ac28055f4	D	verus: live local buffers and their sizes; what the call then does is the promise of the kernel	none		high	reading	a live structure, read only after the kernel filled it
@@ -509,12 +509,13 @@ crates/velc-strftime/src/standalone.rs:Date::get:unsafe-block:750645450b	5360c16
 crates/velc-strftime/src/standalone.rs:Date::offset:external-body:6d88b5ef33	6d88b5ef33	D	boundary: C caller	C caller		high	reading	the members that the conversion uses have a value
 crates/velc-strftime/src/standalone.rs:Date::offset:unsafe-block:b7215a95ca	6d88b5ef33	D	boundary: C caller	C caller		high	reading	the members that the conversion uses have a value
 crates/velc-strftime/src/standalone.rs:strftime:unsafe-block:799bf23d1a	b4302a21d7	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the positions are proven
+crates/velc-strftime/src/standalone.rs:__strftime_l:unsafe-block:b38bdbf7ba	0af5a49fbe	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the positions are proven
 crates/velc-strftime/src/wide.rs:parse:external-body:7f7022513a	7f7022513a	B	verus: a contract of the called velc code states it	C caller		high	reading	wcstoul stays in a string that ends and sets `next` to a place in it
 crates/velc-strftime/src/wide.rs:parse:unsafe-block:4015a36521	7f7022513a	B	verus: a contract of the called velc code states it	C caller		high	reading	wcstoul stays in a string that ends and sets `next` to a place in it
 crates/velc-strftime/src/wide.rs:widen:external-body:b539ba5533	b539ba5533	B	verus: a contract of the called velc code states it	locale file		high	reading	the size is that of the array
 crates/velc-strftime/src/wide.rs:widen:unsafe-block:2269079638	b539ba5533	B	verus: a contract of the called velc code states it	locale file		high	reading	the size is that of the array
-crates/velc-strftime/src/wide.rs:__wcsftime_l:unsafe-block:4e77c7287f	799cf4781e	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the positions are proven
 crates/velc-strftime/src/wide.rs:wcsftime:unsafe-block:f7a8852469	930da3246a	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the positions are proven
+crates/velc-strftime/src/wide.rs:__wcsftime_l:unsafe-block:da478addba	cd7f228fb8	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the positions are proven
 crates/velc-wait/src/cond.rs:-:unsafe-block:f24850c26b	-	B	unknown	none		medium	reading	the pointer is a live Until of the only caller, or null; the contract of the call does not say so
 crates/velc-wait/src/cond.rs:subtract_at:external-body:7d925852dd	7d925852dd	A+D	verus: proven at every use that the memory is still there and the count is positive; the operation itself is the promise of the processor	none		medium	reading	the requires clause names the memory (PointsTo in the invariant)
 crates/velc-wait/src/cond.rs:subtract_at:unsafe-block:a58c5c54fb	7d925852dd	A+D	verus: proven at every use that the memory is still there	none		medium	reading	under the requires clause of the function
@@ -856,19 +857,19 @@ crates/velc-net/src/sockmark.rs:ask:external-body:130bc1d8a4	130bc1d8a4	D	bounda
 crates/velc-net/src/sockmark.rs:ask:unsafe-block:c9b1f3c28d	130bc1d8a4	D	boundary: kernel	none		high	reading	trusted: this request writes one integer
 crates/velc-net/src/wire_names.rs:ns_name_uncompress:unsafe-block:5cedea5a24	826db5ce16	D	boundary: C caller	network		high	reading	hands on the caller's contract
 crates/velc-netdb/src/hostent.rs:gethostbyname_r:unsafe-block:1be7d95648	5aa6033e90	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the layout is proven
-crates/velc-netdb/src/hostent.rs:gethostbyname2_r:unsafe-block:953593f9f5	b7aae53332	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the layout is proven
-crates/velc-netdb/src/hostent.rs:gethostbyname2_r:unsafe-block:009ae40edc	b7aae53332	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the layout is proven
-crates/velc-netdb/src/hostent.rs:gethostbyaddr_r:unsafe-block:9d55781335	4e02596328	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the layout is proven
-crates/velc-netdb/src/hostent.rs:gethostbyaddr_r:unsafe-block:009ae40edc	4e02596328	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the layout is proven
-crates/velc-netdb/src/service.rs:getservbyname_r:unsafe-block:f0455acdfc	7b26d469b4	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
-crates/velc-netdb/src/service.rs:getservbyname_r:unsafe-block:6a816929d5	7b26d469b4	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
-crates/velc-netdb/src/service.rs:port_once:unsafe-fn:c0acb95f9d	931001410c	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
-crates/velc-netdb/src/service.rs:port_once:unsafe-block:6f08c9a9b9	931001410c	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
-crates/velc-netdb/src/service.rs:port_once:unsafe-block:dd59382a3e	931001410c	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
-crates/velc-netdb/src/service.rs:port_once:unsafe-block:5443d691d5	931001410c	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
+crates/velc-netdb/src/hostent.rs:gethostbyname2_r:unsafe-block:953593f9f5	4203c0b8e3	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the layout is proven
+crates/velc-netdb/src/hostent.rs:gethostbyaddr_r:unsafe-block:9d55781335	2568f26d82	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the layout is proven
+crates/velc-netdb/src/hostent.rs:gethostbyname2_r:unsafe-block:9dc7cc02b7	4203c0b8e3	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the layout is proven
+crates/velc-netdb/src/hostent.rs:gethostbyaddr_r:unsafe-block:9dc7cc02b7	2568f26d82	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the layout is proven
+crates/velc-netdb/src/service.rs:getservbyname_r:unsafe-block:f0455acdfc	f390dcf3e9	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
+crates/velc-netdb/src/service.rs:port_once:unsafe-fn:c0acb95f9d	4f6643b357	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
+crates/velc-netdb/src/service.rs:port_once:unsafe-block:dd59382a3e	4f6643b357	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
+crates/velc-netdb/src/service.rs:port_once:unsafe-block:5443d691d5	4f6643b357	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
 crates/velc-netdb/src/service.rs:getservbyport_r:unsafe-block:2a5b57120d	c225a9c965	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
 crates/velc-netdb/src/service.rs:getservbyname:unsafe-block:60dbb94760	b212c237f7	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
 crates/velc-netdb/src/service.rs:getservbyport:unsafe-block:2adb2a0c36	5197c8e1ad	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
+crates/velc-netdb/src/service.rs:getservbyname_r:unsafe-block:c665469722	f390dcf3e9	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
+crates/velc-netdb/src/service.rs:port_once:unsafe-block:d9dce50714	4f6643b357	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the sizes are proven
 crates/velc-netdb/src/local.rs:open_file:external-body:d5776f45d5	d5776f45d5	D	boundary: kernel	file		high	reading	trusted: open of a constant path
 crates/velc-netdb/src/local.rs:open_file:unsafe-block:f664c35f82	d5776f45d5	D	boundary: kernel	file		high	reading	trusted: open of a constant path
 crates/velc-netdb/src/local.rs:fill:external-body:ce2b441e48	ce2b441e48	D	boundary: kernel	file		high	reading	trusted: read into the whole block; a result is not above the count
@@ -1410,7 +1411,6 @@ crates/velc-strftime/src/standalone.rs:words:external-body:8466eeaa22	8466eeaa22
 crates/velc-strftime/src/standalone.rs:words:unsafe-block:bdfcdc4b4f	8466eeaa22	D	boundary: C caller	locale file		high	reading	the locale is live; its texts end with a zero and stay
 crates/velc-strftime/src/standalone.rs:own_format:external-body:d536c3f8b7	d536c3f8b7	D	boundary: C caller	locale file		high	reading	the locale is live; its texts end with a zero and stay
 crates/velc-strftime/src/standalone.rs:own_format:unsafe-block:05679f5525	d536c3f8b7	D	boundary: C caller	locale file		high	reading	the locale is live; its texts end with a zero and stay
-crates/velc-strftime/src/standalone.rs:__strftime_l:unsafe-block:37823971ea	32a72aa314	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the positions are proven
 crates/velc-stdio/src/buffer.rs:kernel_writev:unsafe-fn:0e5cbb000b	0234e67f8a	D	boundary: kernel	stream data		high	reading	trusted: writev reads only the two parts, which have to be held with values
 crates/velc-stdio/src/buffer.rs:kernel_writev:external-body:0234e67f8a	0234e67f8a	D	boundary: kernel	stream data		high	reading	trusted: writev reads only the two parts, which have to be held with values
 crates/velc-stdio/src/buffer.rs:kernel_writev:unsafe-block:919726a9c7	0234e67f8a	D	boundary: kernel	stream data		high	reading	trusted: writev reads only the two parts, which have to be held with values

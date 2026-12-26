@@ -1,7 +1,7 @@
 //! Packing of resolver results into `struct hostent` and the caller's buffer.
 use super::{
     Addr, INET, INET6, NONAME,
-    caller::{Room, Text, at, bytes},
+    caller::{Room, Text, at, bytes, extent},
     errno, names, reverse_name, write_address,
 };
 use core::{ffi::c_char, mem::MaybeUninit, ptr};
@@ -289,7 +289,7 @@ unsafe extern "C" fn gethostbyname2_r(
     out.family.write(family);
     out.width.write(width as i32);
     // SAFETY: caller contract.
-    let buf = unsafe { Room::new(buf, cap) };
+    let buf = unsafe { Room::new(buf, extent(cap)) };
     let Some(entry) = pack(buf, &addrs, n, width, canonical, text) else {
         return 34;
     };
@@ -449,7 +449,7 @@ unsafe extern "C" fn gethostbyaddr_r(
     // SAFETY: caller contract.
     Room::over(&mut target.s).copy(unsafe { bytes(ip, width) });
     // SAFETY: caller contract.
-    let buf = unsafe { Room::new(buf, cap) };
+    let buf = unsafe { Room::new(buf, extent(cap)) };
     let Some((entry, name)) = reverse_pack(buf, &target.s, width) else {
         return ERANGE;
     };

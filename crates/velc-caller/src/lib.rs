@@ -65,6 +65,15 @@ pub(crate) open spec fn lendable<T>(data: *mut T, n: int) -> bool {
     n == 0 || pointing(data) && data@.addr + n * width::<T>() <= usize::MAX
 }
 
+/// The size of an array for which the C caller says `n`. A caller may say `SIZE_MAX` for
+/// "large enough", but no array is larger than this.
+#[inline(always)]
+pub(crate) const fn extent(n: usize) -> (r: usize)
+    ensures r <= n, r * 8 <= isize::MAX, n * 8 <= isize::MAX ==> r == n,
+{
+    if n <= isize::MAX as usize / 8 { n } else { isize::MAX as usize / 8 }
+}
+
 /// An array with `n` elements, which may have no value.
 pub(crate) struct Room<'a, T> {
     data: *mut T,

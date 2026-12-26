@@ -4,6 +4,7 @@
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <netdb.h>
 #include <pty.h>
 #include <resolv.h>
 #include <stddef.h>
@@ -16,6 +17,7 @@
 #include <sys/uio.h>
 #include <sys/wait.h>
 #include <termios.h>
+#include <time.h>
 #include <unistd.h>
 #include <wchar.h>
 
@@ -104,6 +106,18 @@ static void terminals(void)
 		int r = ttyname_r(k & 1 ? high : s, b, k);
 		int right = !r && !strcmp(b, full);
 		printf("ttyname_r %d %d %d tail %d\n", (int)(k - n), r, right, b[k] == '~' && b[43] == '~');
+	}
+	static const size_t most[] = { SIZE_MAX, SIZE_MAX / 2 + 1, SIZE_MAX / 2, SIZE_MAX / 16, 1UL << 32 | 100 };
+	time_t zero = 0; struct tm *day = gmtime(&zero);
+	for (int k = 0; k < 5; k++) {
+		char b[100]; wchar_t w[100]; memset(b, 0, sizeof b);
+		int r = ttyname_r(s, b, most[k]);
+		printf("largest %d ttyname_r %d %d", k, r, !strcmp(b, full));
+		size_t l = strftime(b, most[k], "%F %a", day); printf(" strftime %zu %s", l, b);
+		l = wcsftime(w, most[k], L"%F %a", day); printf(" wcsftime %zu %ls", l, w);
+		struct hostent h, *e = 0; int code = 0; _Alignas(8) char room[600];
+		r = gethostbyname_r("10.1.2.3", &h, room, most[k], &e, &code);
+		printf(" gethostbyname_r %d %d %s\n", r, !!e, e ? e->h_name : "");
 	}
 	errno = 0; printf("ttyname_r pipe %d bad %d\n", (pipe((int[2]){ 0 }), ttyname_r(open("/dev/null", 0), full, 100)), ttyname_r(-1, full, 100));
 }

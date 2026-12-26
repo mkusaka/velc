@@ -1,7 +1,7 @@
 //! Wide calendar formatting uses the same LC_TIME data as strftime.
 use super::{
     Date, Field, LEVELS, Locale, Out, Tm,
-    caller::{Room, Text, at, at_mut, ended},
+    caller::{Room, Text, at, at_mut, ended, extent},
     expansion, name_text, slot, terminator,
 };
 #[cfg(verus_keep_ghost)]
@@ -226,7 +226,7 @@ unsafe extern "C" fn __wcsftime_l(
     loc: *mut c_void,
 ) -> usize {
     // SAFETY: the same contract.
-    let (room, f) = unsafe { (Room::new(dst, n), Text::wide(f)) };
+    let (room, f) = unsafe { (Room::new(dst, extent(n)), Text::wide(f)) };
     run(
         &mut WideOut { room, used: 0 },
         f,

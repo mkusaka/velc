@@ -16,7 +16,7 @@ use vstd::prelude::*;
 use vstd::raw_ptr::MemContents;
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
-use caller::{Room, Text, at};
+use caller::{Room, Text, at, extent};
 #[path = "../../velc-mb/src/translate.rs"]
 mod translate;
 use translate::{LC_TIME, translated};
@@ -675,7 +675,7 @@ unsafe extern "C" fn __strftime_l(
     loc: *mut c_void,
 ) -> usize {
     // SAFETY: the same contract.
-    let (room, format) = unsafe { (Room::new(dst.cast(), n), Text::bytes(format.cast())) };
+    let (room, format) = unsafe { (Room::new(dst.cast(), extent(n)), Text::bytes(format.cast())) };
     run(
         &mut Out { room, u: 0 },
         format,

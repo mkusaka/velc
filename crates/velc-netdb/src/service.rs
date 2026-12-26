@@ -2,7 +2,7 @@
 use super::local::{ended, sound};
 use super::{
     Port, append_num,
-    caller::{self, Room, Text, at, at_mut, tail},
+    caller::{self, Room, Text, at, at_mut, extent, tail},
     local::services,
 };
 use core::{ffi::c_char, mem::MaybeUninit, ptr};
@@ -382,7 +382,7 @@ pub unsafe extern "C" fn getservbyname_r(
         return ENOENT;
     }
     // SAFETY: caller contract.
-    let Some((list, _)) = alias_list(unsafe { Room::new(buf.cast(), n) }, false) else {
+    let Some((list, _)) = alias_list(unsafe { Room::new(buf.cast(), extent(n)) }, false) else {
         return ERANGE;
     };
     let Some(want) = proto(protocol) else {
@@ -430,7 +430,7 @@ unsafe fn port_once(
     // SAFETY: caller contract.
     let buf = unsafe {
         res.write(ptr::null_mut());
-        Room::new(buf.cast(), n)
+        Room::new(buf.cast(), extent(n))
     };
     let Some((list, name)) = alias_list(buf, true) else {
         return ERANGE;

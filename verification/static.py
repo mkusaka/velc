@@ -224,7 +224,7 @@ units = {
         "caller": "Room::of Room::set Room::split Room::copy Room::copy_at Text::bytes Text::known Text::again Text::peek Text::skip"}),
     "sigmask": (24, {"": "__libc_current_sigrtmin __libc_current_sigrtmax empty_word app_signals status_signal mutable_signal signal_index insert remove contains public_word valid_how unite intersect is_empty status_code errno_code queue_head queue_word queue_args group_target"}),
     "dup": (50, {"": "write_duplicate duplicate strdup strndup wide_request", "scans": "given read width fill_byte",
-        "caller": "loose regroup Room::pointers look put first_end string ended measured limited bytes"}),
+        "caller": "extent loose regroup Room::pointers look put first_end string ended measured limited bytes"}),
     "net": (199, {
         "ether": "parse read_address write_address",
         "sockets": "ret install_flags connected",

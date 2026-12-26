@@ -217,6 +217,12 @@ pub unsafe extern "C" fn wait3(status: *mut i32, options: i32, usage: *mut c_voi
 /// # Safety
 /// Buffer denotes writable storage for cap bytes, never concurrently accessed.
 pub unsafe extern "C" fn ttyname_r(fd: i32, out: *mut c_char, cap: usize) -> i32 {
+    // No array is larger than `isize::MAX`. Of any size the kernel sees the low 32 bits only.
+    let cap = if cap > isize::MAX as usize {
+        cap as u32 as usize | 1 << 32
+    } else {
+        cap
+    };
     // SAFETY: the contract.
     name_terminal(fd, unsafe { Room::new(out.cast(), cap) })
 }
