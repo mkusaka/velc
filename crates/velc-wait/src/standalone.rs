@@ -298,10 +298,13 @@ fn tid() -> u32 {
         raw(186, 0, 0, 0, 0, 0, 0) as u32
     }
 }
+// A call from a method of a trait would make these two symbols of the archive.
+#[inline]
 fn wait_word(a: &AtomicU32, val: u32, ts: *const Timespec, clock: u32, shared: bool) -> i32 {
     wait_with(raw, a, val, ts, clock, shared)
 }
 /// The same wait as a cancellation point.
+#[inline]
 fn wait_point(a: &AtomicU32, val: u32, ts: *const Timespec, clock: u32, shared: bool) -> i32 {
     let mut ts = ts;
     let left;
