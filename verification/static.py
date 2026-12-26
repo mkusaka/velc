@@ -26,7 +26,7 @@ units = {
     "pleval": (19, {"": "span_at",
         "value": "binary decimal_step finish_literal",
         "grammar": "skip take decimal precedence operator primary bin select expr evaluate"}),
-    "cat": (131, {"": "secure_policy room path_room header_size word records bound find nul entry read_into snapshot snapshot_fd cut expand search message", "gettext": "delivery_category singular index_ok fallback_name translation position open_catalog read_file load prefix trim number plural_forms rule choice lookup"}),
+    "cat": (131, {"": "secure_policy room path_room header_size word records bound find nul entry read_into snapshot snapshot_fd byte_pos Region::seal Handle::start Handle::bytes cut expand search message", "gettext": "delivery_category singular index_ok fallback_name translation position open_catalog read_file load prefix trim number plural_forms rule choice lookup"}),
     "confquery": (33, {"": "path_value conf_kind conf_budget page_size table_limit answer"}),
     "postimer": (7, {"": "notification native_handle native_error status_policy", "callback": "pack unpack"}),
     "cpuclock": (6, {"": "cpu_ticks seconds_difference cpu_id raw_error cpu_error millis"}),
@@ -314,7 +314,7 @@ conjured = {
     ("regex", "block"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
     ("alloc", "allocator"): 2, ("alloc", "block"): 4, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 2,
     ("stdio", "buffer"): 2, ("caller", "lib"): 5,
-    ("stdio", "memstream"): 1,
+    ("stdio", "memstream"): 1, ("cat", "standalone"): 2,
     ("ldso", "tables"): 3, ("ldso", "records"): 6, ("ldso", "shelf"): 2, ("ldso", "mapping"): 1,
     ("ldso", "stores"): 2,
     ("loader", "space"): 2, ("loader", "mapping"): 5, ("loader", "state"): 2,
@@ -392,10 +392,11 @@ trust = {
     # Arrays and strings of the C caller, memcpy, an array that is known to have values,
     # a slice as a room, bytes as pointers, and the string at the start of a slice.
     ("caller", "lib"): {"lend", "over", "pointers", "string", "prefix", "first", "ended", "slice", "measured", "limited", "bytes", "filled", "copy", "array"},
-    # Files and mappings of the kernel, errno, memchr, and the bytes of a handle.
-    ("cat", "standalone"): {"err", "e", "open_file", "close_file", "status", "fill", "region", "body", "seal", "unmap",
-                            "byte_pos", "contents"},
-    ("cat", "gettext"): {"translation", "block", "discard"},  # the unit mo, malloc and free
+    # Files and mappings of the kernel, errno, and the handle that a C caller has.
+    ("cat", "standalone"): {"err", "e", "open_file", "close_file", "status", "fill", "Mapping", "region", "body", "protect",
+                            "unmap", "given", "contents"},
+    # The unit mo, and malloc and free with the only right to a block.
+    ("cat", "gettext"): {"translation", "Block", "bytes", "bytes_mut", "block", "discard"},
     ("execpath", "standalone"): {"attempt"},  # execve and errno
     ("procfd", "standalone"): {"errno", "terminal", "target", "places"},  # errno, isatty, readlink, stat and fstat
     ("msg", "standalone"): {"send_one", "clear_pads"},  # one element of the array of the C caller

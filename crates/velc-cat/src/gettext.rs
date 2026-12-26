@@ -62,8 +62,8 @@ impl Gate {
 /// name and the directory have their zero.
 struct Binding {
     prev: Option<&'static Binding>,
-    name: &'static [u8],
-    dir: &'static [u8],
+    name: Block,
+    dir: Block,
     catalogs: Cell<Option<&'static Catalog>>,
     active: Cell<bool>,
 }
@@ -72,7 +72,7 @@ struct Catalog {
     next: Option<&'static Catalog>,
     locale: *const c_char,
     category: usize,
-    mo: &'static [u8],
+    mo: Block,
 }
 struct Bindings(Cell<Option<&'static Binding>>);
 // SAFETY: only `Gate::bindings` gives it out, and one thread has the gate.
@@ -122,21 +122,22 @@ unsafe fn get<'a>(p: *const c_char) -> &'a CStr {
     // SAFETY: the contract.
     unsafe { CStr::from_ptr(p) }
 }
-fn saved(s: &[u8]) -> Option<&'static [u8]> {
-    let b = block(s.len())?;
-    b.copy_from_slice(s);
+fn saved(s: &[u8]) -> Option<Block> {
+    let mut b = block(s.len())?;
+    b.bytes_mut().copy_from_slice(s);
     Some(b)
 }
-/// A value that stays.
-fn placed<T>(value: T) -> Option<&'static T> {
+/// A value that stays, or the value again without memory for it.
+#[inline(always)]
+fn placed<T>(value: T) -> Result<&'static T, T> {
     // SAFETY: a new block of this size, aligned for every type, gets a value.
     unsafe {
         let p = malloc(size_of::<T>()).cast::<T>();
         if p.is_null() {
-            return None;
+            return Err(value);
         }
         p.write(value);
-        Some(&*p)
+        Ok(&*p)
     }
 }
 fn binding(gate: &Gate, mut found: impl FnMut(&Binding) -> bool) -> Option<&'static Binding> {
@@ -151,11 +152,13 @@ fn binding(gate: &Gate, mut found: impl FnMut(&Binding) -> bool) -> Option<&'sta
 }
 /// The binding that is in use for a domain.
 fn selected(gate: &Gate, k: &CStr) -> Option<&'static Binding> {
-    binding(gate, |o| o.active.get() && o.name == k.to_bytes_with_nul())
+    binding(gate, |o| {
+        o.active.get() && o.name.bytes() == k.to_bytes_with_nul()
+    })
 }
 fn activate(gate: &Gate, selected: &'static Binding) {
     binding(gate, |o| {
-        if o.name == selected.name {
+        if o.name.bytes() == selected.name.bytes() {
             o.active.set(core::ptr::eq(o, selected));
         }
         false
@@ -179,17 +182,17 @@ unsafe extern "C" fn bindtextdomain(k: *const c_char, d: *const c_char) -> *mut 
             e(22);
             return null_mut();
         }
-        if p.is_some_and(|o| o.dir == d.to_bytes_with_nul()) {
+        if p.is_some_and(|o| o.dir.bytes() == d.to_bytes_with_nul()) {
             p
         } else {
             select(&gate, k.to_bytes_with_nul(), d.to_bytes_with_nul())
         }
     };
-    r.map_or(null_mut(), |o| o.dir.as_ptr().cast_mut().cast())
+    r.map_or(null_mut(), |o| o.dir.bytes().as_ptr().cast_mut().cast())
 }
 /// Selects a binding again, with the catalogues that it has, or a new one.
 fn select(gate: &Gate, k: &[u8], d: &[u8]) -> Option<&'static Binding> {
-    let p = if let Some(o) = binding(gate, |o| o.name == k && o.dir == d) {
+    let p = if let Some(o) = binding(gate, |o| o.name.bytes() == k && o.dir.bytes() == d) {
         o
     } else {
         let name = saved(k)?;
@@ -197,19 +200,23 @@ fn select(gate: &Gate, k: &[u8], d: &[u8]) -> Option<&'static Binding> {
             discard(name);
             return None;
         };
-        let Some(o) = placed(Binding {
+        match placed(Binding {
             prev: gate.bindings().get(),
             name,
             dir,
             catalogs: Cell::new(None),
             active: Cell::new(true),
-        }) else {
-            discard(name);
-            discard(dir);
-            return None;
-        };
-        gate.bindings().set(Some(o));
-        o
+        }) {
+            Ok(o) => {
+                gate.bindings().set(Some(o));
+                o
+            }
+            Err(Binding { name, dir, .. }) => {
+                discard(name);
+                discard(dir);
+                return None;
+            }
+        }
     };
     activate(gate, p);
     Some(p)
@@ -255,7 +262,8 @@ verus! {
 spec fn inside(data:Seq<u8>,t:Seq<u8>,from:int)->bool {
     0<=from && from+t.len()<data.len() && t==data.subrange(from,from+t.len()) && data[from+t.len()]==0
 }
-/// The text for a key, without the zero behind it. The unit `mo` finds it.
+/// The text for a key, without the zero behind it. The unit `mo` finds it: it
+/// looks for the zero before it gives out a text.
 #[verifier::external_body]
 #[inline(always)]
 fn translation<'a>(data:&'a [u8],key:&[u8])->(r:Option<&'a [u8]>)
@@ -268,29 +276,50 @@ fn translation<'a>(data:&'a [u8],key:&[u8])->(r:Option<&'a [u8]>)
         if p.is_null() {None} else {Some(slice::from_raw_parts(p,size))}
     }
 }
+/// A block of `malloc`, and the only right to it. It has no copy, and verified
+/// code cannot make one from other memory.
+#[verifier::external_body]
+struct Block(&'static mut [u8]);
+
+impl Block {
+    uninterp spec fn size(self)->nat;
+
+    #[verifier::external_body]
+    #[inline(always)]
+    fn bytes(&self)->(r:&[u8])
+        ensures r.len()==self.size(),
+    {&*self.0}
+
+    #[verifier::external_body]
+    #[inline(always)]
+    fn bytes_mut(&mut self)->(r:&mut [u8])
+        ensures r.len()==old(self).size(),final(self).size()==old(self).size(),
+    {&mut *self.0}
+}
+
 /// A new block that stays until `discard`.
 #[verifier::external_body]
 #[inline(always)]
-fn block(n:usize)->(r:Option<&'static mut [u8]>)
+fn block(n:usize)->(r:Option<Block>)
     requires n>0,
-    ensures r.is_some() ==> r.unwrap().len()==n,
+    ensures r.is_some() ==> r.unwrap().size()==n,
 {
     // SAFETY: a new block of this size, which nobody else knows.
     unsafe {
         let p=malloc(n).cast::<u8>();
-        if p.is_null() {None} else {Some(filled(p,n))}
+        if p.is_null() {None} else {Some(Block(filled(p,n)))}
     }
 }
-/// Gives back a block that came from `block`.
+/// Gives back a block.
 #[verifier::external_body]
 #[inline(always)]
-fn discard(b:&'static [u8]) {
-    // SAFETY: the start of the block; the only reference ends here.
-    unsafe {free(b.as_ptr().cast_mut().cast())}
+fn discard(b:Block) {
+    // SAFETY: the start of the block; the only right to it ends here.
+    unsafe {free(b.0.as_mut_ptr().cast())}
 }
 
 #[inline(always)]
-fn position(s:&[u8],byte:u8)->(r:usize)
+pub(super) fn position(s:&[u8],byte:u8)->(r:usize)
     ensures r<=s.len(),r<s.len() ==> s[r as int]==byte,
         forall|j:int|0<=j<r ==> #[trigger] s[j]!=byte,
 {
@@ -306,7 +335,7 @@ fn position(s:&[u8],byte:u8)->(r:usize)
 }
 
 /// Reads the file whose path is the parts together.
-fn open_catalog(parts:&[&[u8]])->Option<&'static [u8]> {
+fn open_catalog(parts:&[&[u8]])->Option<Block> {
     let mut path=[0u8;4400];
     let mut used=0;
     let mut i=0;
@@ -327,21 +356,19 @@ fn open_catalog(parts:&[&[u8]])->Option<&'static [u8]> {
     r
 }
 /// The first file counts even if it is no message file; then nothing is translated.
-fn read_file(fd:i32)->Option<&'static [u8]> {
+fn read_file(fd:i32)->Option<Block> {
     let Some((mode,len))=status(fd) else {return None;};
     let len=len as usize;
     if mode&0xf000!=0x8000 || len==0 {return None;}
-    let Some(b)=block(len) else {return None;};
-    let full=read_into(fd,b);
-    let b:&'static [u8]=b;
-    if !full {
+    let Some(mut b)=block(len) else {return None;};
+    if !read_into(fd,b.bytes_mut()) {
         discard(b);
         return None;
     }
     Some(b)
 }
 /// DIR/LANGUAGE[_TERRITORY][@MODIFIER]/CATEGORY/DOMAIN.mo without a charset.
-fn load(dir:&[u8],domain:&[u8],locale:&[u8],category:&[u8])->Option<&'static [u8]> {
+fn load(dir:&[u8],domain:&[u8],locale:&[u8],category:&[u8])->Option<Block> {
     let mark=position(locale,b'@');
     let modifier=tail(locale,mark);
     let name=head(locale,mark);
@@ -373,29 +400,31 @@ unsafe fn catalog(
     let mut p = o.catalogs.get();
     while let Some(c) = p {
         if core::ptr::eq(c.locale, locale) && c.category == category {
-            return Some(c.mo);
+            return Some(c.mo.bytes());
         }
         p = c.next;
     }
     let mo = load(
-        o.dir.split_last()?.1,
-        o.name.split_last()?.1,
+        o.dir.bytes().split_last()?.1,
+        o.name.bytes().split_last()?.1,
         // SAFETY: the contract.
         unsafe { get(locale) }.to_bytes(),
         CATEGORIES.get(category)?,
     )?;
-    let c = placed(Catalog {
+    match placed(Catalog {
         next: o.catalogs.get(),
         locale,
         category,
         mo,
-    });
-    if c.is_some() {
-        o.catalogs.set(c);
-        Some(mo)
-    } else {
-        discard(mo);
-        None
+    }) {
+        Ok(c) => {
+            o.catalogs.set(Some(c));
+            Some(c.mo.bytes())
+        }
+        Err(c) => {
+            discard(c.mo);
+            None
+        }
     }
 }
 verus! {

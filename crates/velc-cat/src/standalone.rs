@@ -57,7 +57,6 @@ unsafe extern "C" {
     fn mmap(a: *mut c_void, n: usize, prot: i32, flags: i32, fd: i32, offset: i64) -> *mut c_void;
     fn mprotect(a: *mut c_void, n: usize, prot: i32) -> i32;
     fn munmap(a: *mut c_void, n: usize) -> i32;
-    fn memchr(p: *const c_void, c: i32, n: usize) -> *mut c_void;
     fn getenv(n: *const c_char) -> *mut c_char;
     fn nl_langinfo(item: i32) -> *mut c_char;
     fn __getauxval(k: usize) -> usize;
@@ -211,50 +210,133 @@ fn read_into(fd:i32,buf:&mut [u8])->(full:bool)
  true
 }
 
-/// A private mapping of the length `n+PREFIX`, which starts with `n`.
-struct Region{start:*mut u8,n:usize}
+/// The right to a private mapping that starts with the length of what follows.
+#[verifier::external_body]
+tracked struct Mapping{}
+impl Mapping {
+ uninterp spec fn at(self)->*mut u8;
+ uninterp spec fn size(self)->int;
+ /// `n` bytes follow the length.
+ spec fn covers(self,start:*mut u8,n:int)->bool {
+  self.at()==start && self.size()==n && start@.addr+PREFIX+n<=usize::MAX
+ }
+}
+
+/// A mapping that is written, with `n` bytes behind the length.
+struct Region{
+ start:*mut u8,
+ n:usize,
+ /// Read by proofs only, as in `Handle`.
+ #[allow(dead_code)]
+ right:Tracked<Mapping>,
+}
 #[verifier::external_body]
 fn region(n:usize)->(r:Option<Region>)
  requires n<=4294967315,
- ensures r.is_some() ==> r.unwrap().n==n,
+ ensures r.is_some() ==> r.unwrap().n==n && r.unwrap().whole(),
 {
  // SAFETY: a new mapping, which has room for the length.
  unsafe{
   let m=mmap(ptr::null_mut(),n+PREFIX,3,0x22,-1,0);
   if m==BAD{return None;}
   m.cast::<usize>().write(n);
-  Some(Region{start:m.cast(),n})
+  Some(Region{start:m.cast(),n,right:Tracked::assume_new()})
  }
 }
 impl Region {
+ spec fn whole(self)->bool {self.right@.covers(self.start,self.n as int)}
  /// The bytes behind the length.
  #[verifier::external_body]
  #[inline(always)]
  fn body(&mut self)->(r:&mut [u8])
+  requires old(self).whole(),
   ensures r.len()==old(self).n,*final(self)==*old(self),
  {
   // SAFETY: the bytes of this mapping behind the length; a new mapping is zero.
   unsafe{slice::from_raw_parts_mut(self.start.add(PREFIX),self.n)}
  }
- /// Nobody writes the mapping any more. It is the handle from here on.
+ /// Nobody can write the mapping any more, if the result is zero.
  #[verifier::external_body]
- fn seal(self)->Option<*mut u8> {
+ #[inline(always)]
+ fn protect(&mut self)->i32
+  requires old(self).whole(),
+  ensures *final(self)==*old(self),
+ {
   // SAFETY: the whole mapping, which nobody else knows.
-  if unsafe{mprotect(self.start.cast(),self.n+PREFIX,1)}!=0{
-   self.unmap();
+  unsafe{mprotect(self.start.cast(),self.n+PREFIX,1)}
+ }
+ /// The handle, which is the mapping from here on.
+ fn seal(self)->Option<Handle>
+  requires self.whole(),
+ {
+  let mut own=self;
+  if own.protect()!=0{
+   own.unmap();
    return None;
   }
-  Some(self.start)
+  Some(Handle{start:own.start,n:Ghost(own.n as int),right:own.right})
  }
  #[verifier::external_body]
- fn unmap(self) {
+ fn unmap(self)
+  requires self.whole(),
+ {
   // SAFETY: as in `seal`.
   unsafe{munmap(self.start.cast(),self.n+PREFIX);}
  }
 }
 
+/// A catalogue in memory, which nobody writes.
+struct Handle{
+ start:*mut u8,
+ n:Ghost<int>,
+ #[allow(dead_code)]
+ right:Tracked<Mapping>,
+}
+impl Handle {
+ #[verifier::type_invariant]
+ spec fn whole(self) -> bool {self.right@.covers(self.start,self.n@)}
+ closed spec fn place(self)->int {self.start@.addr as int}
+ closed spec fn size(self)->int {self.n@}
+
+ /// The catalogue of a program that has its handle.
+ ///
+ /// # Safety
+ /// `start` came from `catopen`, and is not closed as long as the result or
+ /// something borrowed from it is in use.
+ #[verifier::external_body]
+ #[inline(always)]
+ unsafe fn given(start:*mut u8)->(r:Self)
+  ensures r.place()==start@.addr,
+ {
+  Handle{start,n:Ghost::assume_new(),right:Tracked::assume_new()}
+ }
+ /// What the program gets.
+ #[inline(always)]
+ fn start(&self)->(r:*mut u8)
+  ensures r@.addr==self.place(),
+ {self.start}
+ /// The bytes behind the length.
+ #[inline(always)]
+ fn bytes(&self)->(r:&[u8])
+  ensures r.len()==self.size(),self.place()+PREFIX+r.len()<=usize::MAX,
+ {
+  proof{use_type_invariant(self);}
+  contents(self.start,self.n,Tracked(self.right.borrow()))
+ }
+}
+/// The bytes of a mapping behind the length.
+#[verifier::external_body]
+#[inline(always)]
+fn contents(start:*mut u8,Ghost(n):Ghost<int>,Tracked(right):Tracked<&Mapping>)->(r:&[u8])
+ requires right.covers(start,n),
+ ensures r.len()==n,
+{
+ // SAFETY: the right to the mapping, which has the length at its start.
+ unsafe{slice::from_raw_parts(start.add(PREFIX),start.cast::<usize>().read())}
+}
+
 /// The handle of a catalogue. Every error is ENOENT.
-fn snapshot(path:&Text<'_,u8>)->Option<*mut u8> {
+fn snapshot(path:&Text<'_,u8>)->Option<Handle> {
  let r=match open_file(path){
   Some(fd)=>{
    let r=snapshot_fd(fd);
@@ -266,7 +348,7 @@ fn snapshot(path:&Text<'_,u8>)->Option<*mut u8> {
  if r.is_none(){e(2);}
  r
 }
-fn snapshot_fd(fd:i32)->Option<*mut u8> {
+fn snapshot_fd(fd:i32)->Option<Handle> {
  let Some((mode,len))=status(fd) else{return None;};
  if mode&0xf000!=0x8000 || len<20 || len>4294967315{return None;}
  let n=len as usize;
@@ -288,14 +370,9 @@ fn snapshot_fd(fd:i32)->Option<*mut u8> {
 }
 
 /// The place of the first `c`, or the length.
-#[verifier::external_body]
 fn byte_pos(b:&[u8],c:u8)->(r:usize)
- ensures r<=b.len(),
-{
- // SAFETY: the bytes of the slice.
- let p=unsafe{memchr(b.as_ptr().cast(),i32::from(c),b.len())};
- if p.is_null(){b.len()}else{p.addr()-b.as_ptr().addr()}
-}
+ ensures r<=b.len(),r<b.len() ==> b[r as int]==c,forall|j:int|0<=j<r ==> #[trigger] b[j]!=c,
+{gettext::position(b,c)}
 fn cut(b:&[u8],stops:&[u8])->(r:usize)
  ensures r<=b.len(),
 {
@@ -350,7 +427,7 @@ fn expand(template:&[u8],name:&[u8],lang:&[u8],out:&mut [u8;PATH])->(r:Option<us
  Some(i)
 }
 /// Tries each part of NLSPATH.
-fn search(name:&Text<'_,u8>,n:&[u8],lang:&[u8],list:&[u8])->Option<*mut u8> {
+fn search(name:&Text<'_,u8>,n:&[u8],lang:&[u8],list:&[u8])->Option<Handle> {
  let mut path=list;
  let mut buf=[0u8;PATH];
  while path.len()>0
@@ -424,7 +501,7 @@ pub unsafe extern "C" fn catopen(name: *const c_char, oflag: i32) -> *mut c_void
             e(2);
             BAD
         },
-        <*mut u8>::cast,
+        |catalogue| catalogue.start().cast(),
     )
 }
 verus! {
@@ -460,27 +537,14 @@ fn entry(b:&[u8],set:u32,msg:u32)->(r:Option<usize>)
 }
 }
 verus! {
-/// The bytes of a catalogue in memory.
-///
-/// # Safety
-/// `d` came from `region`, and nobody unmaps it during `'a`.
-#[verifier::external_body]
+/// A string in the catalogue, which ends in it.
 #[inline(always)]
-unsafe fn contents<'a>(d:*mut u8)->(r:&'a [u8])
- ensures d@.addr+PREFIX+r.len()<=usize::MAX,
+fn message(catalogue:&Handle,set:u32,msg:u32)->(r:Option<*mut u8>)
+ ensures r.is_some() ==>
+  catalogue.place()+PREFIX<=r.unwrap()@.addr<catalogue.place()+PREFIX+catalogue.size(),
 {
- // SAFETY: the contract; the length is at the start.
- unsafe{slice::from_raw_parts(d.add(PREFIX),d.cast::<usize>().read())}
-}
-/// A string in the catalogue at `d`, which ends in it.
-///
-/// # Safety
-/// As for `contents`.
-#[inline(always)]
-unsafe fn message(d:*mut u8,set:u32,msg:u32)->(r:Option<*mut u8>)
- ensures r.is_some() ==> d@.addr+PREFIX<=r.unwrap()@.addr,
-{
- let b=unsafe{contents(d)};
+ let b=catalogue.bytes();
+ let d=catalogue.start();
  match entry(b,set,msg){
   Some(at)=>Some(d.with_addr(d.addr()+PREFIX+at)),
   None=>None,
@@ -502,7 +566,8 @@ pub unsafe extern "C" fn catgets(
         return def.cast_mut();
     }
     // SAFETY: the contract.
-    if let Some(p) = unsafe { message(d.cast(), set as u32, msg as u32) } {
+    let catalogue = unsafe { Handle::given(d.cast()) };
+    if let Some(p) = message(&catalogue, set as u32, msg as u32) {
         p.cast()
     } else {
         e(42);

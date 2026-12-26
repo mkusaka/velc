@@ -701,6 +701,10 @@ ROWS = [
     ("execpath", "standalone.rs", "walk", "        if from==path.len() {return last_errno(errno,seen);}\n", ""),
     ("execpath", "velc-caller/src/lib.rs", "copy_at", "requires k + from.len() <= old(self).all().len(),", ""),
     ("procfd", "standalone.rs", "name_terminal", "    if n<0 {return errno();}\n", ""),
+    # Bytes of a mapping that nobody has, or of another length.
+    ("cat", "standalone.rs", "bytes", "  proof{use_type_invariant(self);}\n", ""),
+    ("cat", "standalone.rs", "seal", "n:Ghost(own.n as int),", "n:Ghost(own.n as int+1),"),
+    ("cat", "standalone.rs", "message", "d.addr()+PREFIX+at", "d.addr()+at"),
     ("procfd", "standalone.rs", "name_terminal", "    if code!=0 {return code;}\n", ""),
     ("procfd", "standalone.rs", "name_terminal", "    out.set(n,0);\n", ""),
     ("confquery", "standalone.rs", "answer", "head(&path,copied)", "head(&path,copied+2)"),
