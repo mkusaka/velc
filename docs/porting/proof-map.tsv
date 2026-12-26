@@ -1390,10 +1390,10 @@ invhyper	asinh	partial	asinh_route split64
 invhyper	asinhf	compared	asinh_route split32	
 invhyper	atanh	partial	atanh_route split64	
 invhyper	atanhf	compared	atanh_route split32	
-regex	regcomp	partial	accum char_advance gap grown regex_range window wins	write
-regex	regerror	partial	grown take_result_len	write
-regex	regexec	partial	at_boundary begin char_advance checked extent finish grown publish regex_range slot window wins	write
-regex	regfree	unproven		
+regex	regcomp	partial	above accum at between byte char_advance class_named extend fill filled fresh gap grow grown len load of put rebase regex_range reserve set take truncate used value window wins write	class_of copy fields kept lend lent obtain resize string
+regex	regerror	partial	above at between cut extend grow grown len put rebase reserve set take take_result_len truncate value write	copy fields kept lend lent resize string
+regex	regexec	partial	above at at_boundary begin between byte char_advance checked extend extent fill filled finish fresh grow grown len load of publish put rebase regex_range reserve set slot take truncate value window wins write	copy fields kept lend lent obtain resize string
+regex	regfree	partial	above at extend grow grown len reserve take write	fields kept lend release resize string
 fmod	fmod	partial	compute64 normalize64 residue semantic64	
 fmod	fmodf	partial	compute32 normalize32 residue semantic32	
 rng	drand48	checked	advance48 ieee48 pack48 unpack48	

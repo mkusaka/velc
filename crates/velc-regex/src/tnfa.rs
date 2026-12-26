@@ -100,7 +100,13 @@ impl Tnfa {
 
     /// Compiles `pattern`. `count` is called with the number of subexpressions
     /// as soon as it is known.
-    pub fn compile(pattern: &[u8], flags: i32, count: impl FnOnce(usize)) -> Result<Tnfa, i32> {
+    // The type of `regcomp` names `Tnfa`. As a `pub` function this one would be
+    // reachable from other crates, and all that it calls a symbol of the object.
+    pub(crate) fn compile(
+        pattern: &[u8],
+        flags: i32,
+        count: impl FnOnce(usize),
+    ) -> Result<Tnfa, i32> {
         let mut ast = Ast::new();
         let mut parser = Parser::new(&mut ast, flags);
         let (root, submatches) = parser.parse(pattern)?;

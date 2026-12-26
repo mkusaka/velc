@@ -19,16 +19,16 @@ mod capture;
 mod chars;
 mod expand;
 mod matching;
+mod object;
 mod parallel;
 mod parse;
 mod positions;
+mod room;
 mod tags;
 mod tnfa;
 #[path = "../../velc-mb/src/translate.rs"]
 mod translate;
 
-use block::{free, malloc};
-use bounds::take_result_len;
 use buffer::Buf;
 use capture::{ABSENT, Span, begin, finish, publish};
 use chars::Subject;
@@ -37,11 +37,13 @@ use core::{
     ptr,
 };
 use matching::{Mode, UNSET, submatches};
+use object::{Blank, Owned};
 use tnfa::Tnfa;
 use translate::{LC_MESSAGES, translated};
 
+// SAFETY: velc defines it with this type.
 unsafe extern "C" {
-    fn __ctype_get_mb_cur_max() -> usize;
+    safe fn __ctype_get_mb_cur_max() -> usize;
 }
 
 const NOMATCH: i32 = 1;
@@ -68,37 +70,19 @@ const NOTBOL: i32 = 1;
 const NOTEOL: i32 = 2;
 
 /// regex_t of regex.h.
-#[repr(C)]
-pub struct Regex {
-    count: usize,
-    opaque: *mut Tnfa,
-    _pad: [usize; 4],
-    _count2: usize,
-    _pad2: u8,
-}
+pub type Regex = object::Regex<Tnfa>;
 
 #[unsafe(no_mangle)]
 /// # Safety
 /// Writable regex object and readable NUL-terminated pattern.
 pub unsafe extern "C" fn regcomp(out: *mut Regex, pattern: *const c_char, flags: i32) -> i32 {
-    // SAFETY: the caller's contract. Only the two fields that musl sets are
-    // written, and a failed call leaves nothing for regfree.
-    unsafe { (*out).opaque = ptr::null_mut() };
+    // SAFETY: the caller's contract.
+    let mut out = unsafe { Blank::new(out) };
     let text = unsafe { CStr::from_ptr(pattern) }.to_bytes();
-    let count = |n| unsafe { (*out).count = n };
-    let tnfa = match Tnfa::compile(text, flags, count) {
-        Ok(tnfa) => tnfa,
-        Err(code) => return code,
-    };
-    let place = unsafe { malloc(size_of::<Tnfa>()) }.cast::<Tnfa>();
-    if place.is_null() {
-        return SPACE;
+    match Tnfa::compile(text, flags, |n| out.count(n)) {
+        Ok(tnfa) => out.fill(tnfa).0,
+        Err(code) => code,
     }
-    unsafe {
-        place.write(tnfa);
-        (*out).opaque = place;
-    }
-    0
 }
 
 #[unsafe(no_mangle)]
@@ -112,7 +96,7 @@ pub unsafe extern "C" fn regexec(
     eflags: i32,
 ) -> i32 {
     // SAFETY: the caller's contract; the automaton is only read.
-    let tnfa = unsafe { &*(*r).opaque };
+    let tnfa = unsafe { object::value(r) };
     let mut subject = unsafe { Subject::new(s) };
     let n = if tnfa.flags & NOSUB != 0 { 0 } else { n };
     match search(tnfa, &mut subject, n, eflags) {
@@ -120,13 +104,13 @@ pub unsafe extern "C" fn regexec(
         Ok(_) if n == 0 => 0,
         Ok(found) => {
             // Only the parallel matcher always stops between characters.
-            let utf = !tnfa.backrefs && unsafe { __ctype_get_mb_cur_max() } > 1;
-            if !unsafe { publish(&found.spans, subject.read(), n, m, utf) }.0 {
+            let utf = !tnfa.backrefs && __ctype_get_mb_cur_max() > 1;
+            let out = unsafe { publish(&found.spans, subject.read(), n, m, utf) };
+            let Some(mut out) = out else {
                 return SPACE;
-            }
+            };
             for &(i, span) in found.reversed.iter() {
-                // SAFETY: `i` is below `n`; `publish` has stored an entry there.
-                unsafe { m.add(i).write(span) };
+                out.set(i, span);
             }
             0
         }
@@ -165,7 +149,7 @@ fn search(tnfa: &Tnfa, subject: &mut Subject<'_>, n: usize, eflags: i32) -> Resu
         // so such an offset becomes the end. Reading the byte at the offset
         // makes the length known if it is outside.
         subject.byte(span.so.max(span.eo) as usize);
-        let len = subject.read().len();
+        let len = subject.len();
         let (so, eo) = (len.min(span.so as usize), len.min(span.eo as usize));
         let checked = begin(so, len).and_then(|open| finish(open, eo, len));
         if checked.is_none() {
@@ -186,12 +170,12 @@ fn search(tnfa: &Tnfa, subject: &mut Subject<'_>, n: usize, eflags: i32) -> Resu
 /// # Safety
 /// Exclusively held regex compiled by this implementation.
 pub unsafe extern "C" fn regfree(r: *mut Regex) {
-    unsafe {
-        let place = ptr::replace(&raw mut (*r).opaque, ptr::null_mut());
-        if !place.is_null() {
-            place.drop_in_place();
-            free(place.cast());
-        }
+    // SAFETY: the caller's contract.
+    if let Some(tnfa) = unsafe { Owned::take(r) }.0 {
+        // SAFETY: `Owned::is_a_value` proves what this needs. Only the block is
+        // used after it, not the value.
+        unsafe { tnfa.at().drop_in_place() };
+        tnfa.free();
     }
 }
 
@@ -219,12 +203,7 @@ pub unsafe extern "C" fn regerror(code: i32, _r: *const Regex, b: *mut c_char, n
     // SAFETY: null selects the calling thread's locale, and both the message
     // and its translation are permanent C strings.
     let s = unsafe { CStr::from_ptr(translated(s, LC_MESSAGES, ptr::null())) }.to_bytes();
-    if n != 0 {
-        let len = take_result_len(s.len(), n);
-        unsafe {
-            ptr::copy_nonoverlapping(s.as_ptr(), b.cast(), len);
-            b.add(len).write(0);
-        }
-    }
+    // SAFETY: the caller's contract.
+    unsafe { room::cut(s, b.cast(), n) };
     s.len() + 1
 }

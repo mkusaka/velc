@@ -17,6 +17,7 @@ The proofs, by the names used below:
 | mutex | normal, recursive and error-checking mutexes | `crates/velc-wait/src/normal.rs`, `mutex_state.rs`, `mutex_steps.rs`, `verification/liveness/mutex.rs` |
 | stream | the buffer of a `FILE` and the memory behind fmemopen, open_memstream and open_wmemstream | `crates/velc-stdio/src/buffer.rs`, `memstream.rs` |
 | orders | the search with loom for few threads | `verification/orders.py` |
+| regex | the compiled expression behind a `regex_t`, the subject, and the arrays that a call fills | `crates/velc-regex/src/object.rs`, `chars.rs`, `room.rs` |
 | calls | the comparison of system calls with Kani | `verification/bounded/calls.rs` |
 
 ## What ties the code to the models
@@ -129,6 +130,21 @@ see is who else uses the memory.
 | B8 | One operation at a time uses the buffer, because it has the lock of the stream or its caller promises it. No reference to the buffer outlives the operation | stream (`File::buffer`) | none. The lock is proved, but not that an operation has it |
 | B9 | No object is larger than `isize::MAX` | stream (`Buffer::peek`) | none; Rust and C both promise it |
 
+## Regular expressions
+
+The memory inside the engine is proved from the promises of the allocator (R5). The
+rest is what the program promises. The proof of `regcomp` shows of the `regex_t`
+exactly what R2 and R3 take for granted: a null pointer, or a block with a value
+and the right to free it (`Slot::whole`).
+
+| | assumption | used by | test |
+|---|---|---|---|
+| R1 | The `regex_t` of `regcomp` may be written, and nobody else uses it. It need not have a value | regex (`fields`) | `regex/edges.c` (no byte outside), `regex/memory.c` (filled with 0x55) |
+| R2 | The `regex_t` of `regfree` is as the last `regcomp` or `regfree` left it, nobody else uses it, and no copy of it is used afterwards | regex (`kept`) | `regex/memory.c` (every block freed once, also if an allocation fails) |
+| R3 | The `regex_t` of `regexec` was filled by a `regcomp` that succeeded, and nobody changes it during the call | regex (`lent`) | `regex/cases.c`; otherwise the behaviour is undefined |
+| R4 | The pattern and the subject are strings that nobody changes during the call. The array of matches has as many elements as the call says and the buffer of `regerror` as many bytes, and nobody else uses them | regex (`string`, `lend`) | `regex/edges.c` (each in front of a page without access) |
+| R5 | `malloc` and `realloc` give null or a new block, aligned to 16 bytes, and a failed `realloc` keeps the old one. `memcpy` does what C says, and `wctype` reads no byte behind the end of a string | regex (`obtain`, `resize`, `release`, `copy`, `class_of`) | `regex/blocks.c`, `tests/aarch64/memstr`, `regex/edges.c` |
+
 ## ELF files and the start of a process
 
 Used by the dynamic linker of AArch64 (`crates/velc-ldso/src`). What a file says before it
@@ -148,6 +164,6 @@ linker. A file that breaks E3 to E6 can make either of them read or write anywhe
 | E9 | One thread at a time changes the list of objects and what belongs to them: startup has one thread, later the lock of `run.rs` is held, and a second one for `visitor` and `constructed`. As in musl, `dl_iterate_phdr` reads the number of loads, and `queue` the `visitor`, without the lock that their writers hold | the callers in `api.rs`, `load.rs`, `reloc.rs`, `run.rs`; no proof uses or shows it | `dynamic/cases.py` (threads, fork) |
 | E10 | A slice and a C string of a caller are what their types say | `whole` in `records.rs`, `string` in `tables.rs` | none |
 
-Tests named `threads/`, `stdio/` and `dynamic/` are in the directories of
+Tests named `threads/`, `stdio/`, `regex/` and `dynamic/` are in the directories of
 `tests/aarch64` with these names. `run.py` there runs them with musl and with
 velc and compares the output.

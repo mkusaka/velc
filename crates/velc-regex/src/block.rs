@@ -1,20 +1,20 @@
 //! The block of a buffer and the ghost right to use and free it.
 //!
-//! `resize` and `release` are `realloc` and `free` with the promises of the C
-//! allocator, and the only trusted functions here.
+//! `obtain`, `resize` and `release` are `malloc`, `realloc` and `free` with the
+//! promises of the C allocator, and the only trusted functions here.
 use crate::{SPACE, bounds::grown};
 use core::{ffi::c_void, ptr::NonNull};
 #[cfg(verus_keep_ghost)]
 use vstd::arithmetic::{mul::*, power2::is_pow2};
 #[cfg(verus_keep_ghost)]
-use vstd::raw_ptr::{DeallocData, MemContents, PointsTo, PtrData, ptr_mut_from_data};
+use vstd::raw_ptr::{DeallocData, MemContents, PtrData, ptr_mut_from_data};
 use vstd::{
     prelude::*,
-    raw_ptr::{Dealloc, PointsToRaw, ptr_mut_write, ptr_ref},
+    raw_ptr::{Dealloc, PointsTo, PointsToRaw, ptr_mut_write, ptr_ref},
 };
 
 unsafe extern "C" {
-    pub fn malloc(n: usize) -> *mut c_void;
+    fn malloc(n: usize) -> *mut c_void;
     pub fn realloc(p: *mut c_void, n: usize) -> *mut c_void;
     pub fn free(p: *mut c_void);
 }
@@ -111,6 +111,48 @@ pub unsafe fn resize<T>(from: *mut T, size: usize, Ghost(cap): Ghost<int>, Track
     // SAFETY: `from` is null or, by the precondition, a live block of the
     // allocator that nobody else can use.
     (unsafe { realloc(from.cast(), size) }.cast(), Tracked::assume_new())
+}
+
+/// The memory of a new block, if there is one, and the right to free it.
+pub type Fresh<M> = Option<(M, Dealloc)>;
+
+/// C `malloc` for one value. The result is null, or the address of a new block
+/// with the alignment of `malloc`, which has no value yet.
+#[verifier::external_body]
+#[inline(always)]
+fn obtain<T>(size: usize) -> (r: (*mut T, Tracked<Fresh<PointsToRaw>>))
+    requires 0 < size,
+    ensures
+        r.0@.addr != 0 ==> {
+            &&& r.0@.addr % ALIGNMENT == 0
+            &&& r.1@ is Some && frees((r.1@->0).1, r.0, size as int)
+            &&& (r.1@->0).0.is_range(r.0@.addr as int, size as int)
+            &&& (r.1@->0).0.provenance() == r.0@.provenance
+        },
+    opens_invariants none
+    no_unwind
+{
+    // SAFETY: `malloc` accepts every size.
+    (unsafe { malloc(size) }.cast(), Tracked::assume_new())
+}
+
+/// A new block for one value, or null.
+#[inline(always)]
+pub fn fresh<T>() -> (r: (*mut T, Tracked<Fresh<PointsTo<T>>>))
+    requires 0 < width::<T>(), grain::<T>() <= ALIGNMENT,
+    ensures
+        r.0@.addr != 0 ==> r.1@ is Some && (r.1@->0).0.ptr() == r.0 && frees((r.1@->0).1, r.0, width::<T>()),
+    opens_invariants none
+    no_unwind
+{
+    broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+    vstd::layout::layout_for_type_is_valid::<T>();
+    let (at, Tracked(memory)) = obtain::<T>(size_of::<T>());
+    if at.addr() == 0 { return (at, Tracked(None)); }
+    proof { aligned(at@.addr as int, grain::<T>()); }
+    let tracked (bytes, right) = memory.tracked_unwrap();
+    let tracked cell = bytes.into_typed::<T>(at.addr());
+    (at, Tracked(Some((cell, right))))
 }
 
 /// C `free`. It takes all bytes of the block, so none can be used afterwards.
@@ -236,7 +278,7 @@ proof fn bytes<T>(tracked items: Map<int, PointsTo<T>>, data: *mut T, cap: int) 
 /// The pointer to element `i`. A wrong `i` gives a wrong pointer and does no
 /// harm by itself: only `read` and `write` use the memory.
 #[inline(always)]
-fn at<T>(data: *mut T, i: usize) -> (p: *mut T)
+pub fn at<T>(data: *mut T, i: usize) -> (p: *mut T)
     requires data@.addr + i * width::<T>() <= usize::MAX, i * width::<T>() <= usize::MAX,
     ensures p == place(data, i as int),
     opens_invariants none

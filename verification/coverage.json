@@ -4647,11 +4647,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "regex::block::give_back"
+      "regex::block::give_back",
+      "regex::object::Owned::free",
+      "regex::object::Owned::take"
     ],
-    "property": "Selected executable limits, cursor, rank and output slice decisions, not complete regex semantics. The arrays of the engine use only memory that they own and free it once.",
-    "trust": "Live regex objects and C buffers, allocator and compiler, call stack resources. The promises of realloc and free, and two conversions of an array to a slice.",
-    "remaining": "Full parser/capture proof, Unicode/collation and unbounded production equivalence."
+    "property": "The block of the compiled expression is freed once and the regex_t is left with a null pointer. The arrays of the engine use only memory that they own and free it once.",
+    "trust": "That the regex_t is as regcomp left it, the promise of free, and that Rust drops each array of the expression.",
+    "remaining": "A contract for the whole function."
   },
   {
     "symbols": [
@@ -12163,6 +12165,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "regex::block::fresh",
       "regex::block::give_back",
       "regex::block::grow",
       "regex::bounds::accum",
@@ -12171,10 +12174,14 @@
       "regex::bounds::grown",
       "regex::bounds::regex_range",
       "regex::bounds::wins",
-      "regex::capture::window"
+      "regex::capture::window",
+      "regex::chars::class_named",
+      "regex::object::Blank::count",
+      "regex::object::Blank::fill",
+      "regex::object::Blank::new"
     ],
-    "property": "Checked steps that this entry uses, directly or through others; each contract is stated at its definition. The arrays of the engine use only memory that they own and free it once.",
-    "trust": "Pointers, memory, system calls, locks and the composition of the steps. The promises of realloc and free, and two conversions of an array to a slice.",
+    "property": "Checked steps that this entry uses, directly or through others; each contract is stated at its definition. The arrays of the engine use only memory that they own and free it once. The expression is stored in a block of its own, and the regex_t names it or is null.",
+    "trust": "Pointers, memory, system calls, locks and the composition of the steps. The promises of malloc, realloc and free, and two conversions of an array to a slice.",
     "remaining": "A contract for the whole function."
   },
   {
@@ -12196,10 +12203,13 @@
       "regex::capture::finish",
       "regex::capture::publish",
       "regex::capture::slot",
-      "regex::capture::window"
+      "regex::capture::window",
+      "regex::chars::Subject::byte",
+      "regex::object::value",
+      "regex::room::Room::set"
     ],
-    "property": "Checked steps that this entry uses, directly or through others; each contract is stated at its definition. The arrays of the engine use only memory that they own and free it once.",
-    "trust": "Pointers, memory, system calls, locks and the composition of the steps. The promises of realloc and free, and two conversions of an array to a slice.",
+    "property": "Checked steps that this entry uses, directly or through others; each contract is stated at its definition. The arrays of the engine use only memory that they own and free it once. The subject is not read behind its terminator, and the matches are stored inside the caller's array.",
+    "trust": "Pointers, memory, system calls, locks and the composition of the steps. The promises of malloc, realloc and free, and two conversions of an array to a slice.",
     "remaining": "A contract for the whole function."
   },
   {
@@ -12209,9 +12219,10 @@
     "classification": "checked-logic",
     "anchors": [
       "regex::bounds::grown",
-      "regex::bounds::take_result_len"
+      "regex::bounds::take_result_len",
+      "regex::room::cut"
     ],
-    "property": "Checked steps that this entry uses, directly or through others; each contract is stated at its definition.",
+    "property": "Checked steps that this entry uses, directly or through others; each contract is stated at its definition. The message is cut to the caller's buffer and ends with a zero.",
     "trust": "Pointers, memory, system calls, locks and the composition of the steps.",
     "remaining": "A contract for the whole function."
   },

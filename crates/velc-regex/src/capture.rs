@@ -1,5 +1,8 @@
-//! Live matcher capture and byte-span geometry. C stores have a raw adapter.
+//! Live matcher capture and byte-span geometry.
+use crate::room::Room;
 use vstd::prelude::*;
+#[cfg(verus_keep_ghost)]
+use vstd::raw_ptr::MemContents;
 verus! {
 #[derive(Clone,Copy)]
 #[repr(C)]
@@ -64,56 +67,43 @@ fn slot(cap:&[Span],j:usize)->(r:Span)
 {
     match cap.get(j){Some(&s)=>s,None=>ABSENT}
 }
-/// Raw C store. Buffer extent, disjointness and physical storage effects
-/// are the one stated caller-memory boundary for publication.
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn write(p:*mut Span,_n:usize,j:usize,s:Span,Ghost(before):Ghost<Seq<Span>>)->(r:Ghost<Seq<Span>>)
-    requires j<_n,before.len()==j,
-    ensures r@==before.push(s),
+/// Stores the first `n` spans, and absent ones behind the last. Without a
+/// result a span is not valid, or `n` is too large, and nothing was stored.
+///
+/// # Safety
+/// `p` has `n` elements that nobody else uses meanwhile.
+pub unsafe fn publish(cap:&[Span],t:&[u8],n:usize,p:*mut Span,utf:bool)->(r:Option<Room<Span>>)
+    ensures r matches Some(out) ==> out.all().len()==n && forall|j:int|0<=j<n ==>
+        valid_on((#[trigger] out.all()[j])->Init_0,t@,utf) &&
+            out.all()[j]==MemContents::Init(if j<cap.len(){cap@[j]}else{ABSENT}),
 {
-    unsafe{p.add(j).write(s);}
-    Ghost(before.push(s))
-}
-pub unsafe fn publish(cap:&[Span],t:&[u8],n:usize,p:*mut Span,utf:bool)->(r:(bool,Ghost<Seq<Span>>))
-    ensures
-        r.0 ==> r.1@.len()==n && forall|j:int|0<=j<n ==> valid_on(#[trigger] r.1@[j],t@,utf) &&
-            r.1@[j]==if j<cap.len(){cap@[j]}else{ABSENT},
-        !r.0 ==> r.1@.len()==0,
-
-{
-    if n>isize::MAX as usize/16{return (false,Ghost(Seq::empty()));}
+    if n>isize::MAX as usize/16{return None;}
     // Fail before any C output store if any captured slot is invalid.
     let mut j=0;
     while j<cap.len()&&j<n
         invariant j<=cap.len(),j<=n,forall|k:int|0<=k<j ==> valid_on(#[trigger] cap@[k],t@,utf),
         decreases cap.len()-j
     {
-        if !checked(slot(cap,j),t,utf){return (false,Ghost(Seq::empty()));}
+        if !checked(slot(cap,j),t,utf){return None;}
         j+=1;
     }
     // NB: only requested slots are required to be valid.
     let ghost verified=j;
+    let mut out=unsafe{Room::new(p,n)};
     let mut i=0;
-    let ghost mut done=Seq::<Span>::empty();
     while i<n
         invariant i<=n,verified==if cap.len()<n{cap.len()}else{n},
             forall|k:int|0<=k<verified ==> valid_on(#[trigger] cap@[k],t@,utf),
-            done.len()==i,
-            forall|k:int|0<=k<i ==> valid_on(#[trigger] done[k],t@,utf) &&
-                done[k]==if k<cap.len(){cap@[k]}else{ABSENT},
+            out.all().len()==n,
+            forall|k:int|0<=k<i ==> valid_on((#[trigger] out.all()[k])->Init_0,t@,utf) &&
+                out.all()[k]==MemContents::Init(if k<cap.len(){cap@[k]}else{ABSENT}),
         decreases n-i
     {
         let s=slot(cap,i);
         proof { if i<cap.len() {assert(valid_on(cap@[i as int],t@,utf));} }
-        let Ghost(after)=unsafe{write(p,n,i,s,Ghost(done))};
-        proof {
-            assert forall|k:int|0<=k<i+1 implies valid_on(#[trigger] after[k],t@,utf) &&
-                after[k]==if k<cap.len(){cap@[k]}else{ABSENT} by {if k<i{assert(after[k]==done[k]);}}
-            done=after;
-        }
+        out.set(i,s);
         i+=1;
     }
-    (true,Ghost(done))
+    Some(out)
 }
 }
