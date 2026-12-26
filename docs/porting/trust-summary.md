@@ -49,12 +49,12 @@ Whether a proof is possible, against what is proven:
 
 | provable | body proven | partly | model only | external_body trusted | assumption trusted | unverified | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| verus | 602 | 1 | 0 | 31 | 0 | 520 | 1154 |
-| other | 0 | 0 | 3 | 16 | 0 | 220 | 239 |
+| verus | 602 | 1 | 0 | 31 | 0 | 452 | 1086 |
+| other | 0 | 0 | 3 | 16 | 0 | 288 | 307 |
 | boundary | 0 | 108 | 2 | 33 | 0 | 1253 | 1396 |
 | unknown | 0 | 132 | 0 | 199 | 0 | 2154 | 2485 |
 
-Provable with Verus and not proven: 552.
+Provable with Verus and not proven: 484.
 
 ## x86_64: unsafe blocks, functions, implementations and extern blocks
 

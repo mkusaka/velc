@@ -70,6 +70,19 @@ The searches in the tables are safe functions that ask nothing of the caller:
 `Text` is a string and `Readable` a set of tables of which the caller of their one
 unsafe constructor said so.
 
+The list of objects is not proved, and with the pinned Verus it should not be.
+A permission there covers a whole object, and a field is reached only through a
+reference to the whole. But `visitor` and `constructed` belong to the lock of the
+constructors and the other fields to the lock of the loader, so two threads use
+one object at a time, and such references would overlap. Raw borrows of a field,
+`offset_of!` and `static mut` are not supported. So about 300 uses of 34 fields of
+an object and 21 of the state would go through trusted accessors, with permissions
+that trusted versions of the two locks and of the startup hand out: a proof about
+those contracts, not about this code. Two reads could not be covered at all,
+because they take no lock, as in musl (E9). To change this, an object would have to
+be divided into one part for each lock and one that is never written after the
+object is listed.
+
 `tests/aarch64/dynamic` and the dynamic mode of `tests/aarch64/upstream` run the
 same ELF files under both interpreters, `damaged_headers` and `refused_headers`
 with wrong numbers.
