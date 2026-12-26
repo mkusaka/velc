@@ -110,7 +110,11 @@ pub unsafe extern "C" fn __res_send(
     let room = room.max(0) as usize;
     // SAFETY: caller contract.
     unsafe {
-        let query = slice::from_raw_parts(message, len.max(0) as usize);
+        let query = match usize::try_from(len) {
+            // The pointer of an empty message may be null.
+            Ok(0) | Err(_) => &[][..],
+            Ok(len) => slice::from_raw_parts(message, len),
+        };
         if room >= small.len() {
             // The caller's buffer may be uninitialized; the kernel only
             // writes it, and only received bytes are read afterwards.
@@ -129,7 +133,9 @@ pub unsafe extern "C" fn __res_send(
 }
 
 /// # Safety
-/// `name` is a C string; `answer` is writable for `room` bytes, at least 8.
+/// `name` is a C string; `answer` is writable for `room` bytes. If an answer
+/// arrives, the byte at 3, and for the response code 0 also those at 6 and 7,
+/// are read from it, so `room` must be at least 4 or 8.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn res_query(
     name: *const c_char,
@@ -145,12 +151,12 @@ pub unsafe extern "C" fn res_query(
             return -1;
         };
         let r = __res_send(q.as_ptr(), n as i32, answer, room);
-        let head = if r < 12 {
-            [0; 8]
-        } else {
-            answer.cast::<[u8; 8]>().read()
-        };
-        let code = classify(r, head[3], u16::from_be_bytes([head[6], head[7]]));
+        // Like the reference, read a byte only if the ones before need it:
+        // the buffer can be shorter than the answer.
+        let at = |i: usize| answer.add(i).read();
+        let flags = if r < 12 { 0 } else { at(3) };
+        let empty = r >= 12 && flags & 15 == 0 && at(6) == 0 && at(7) == 0;
+        let code = classify(r, flags, u16::from(!empty));
         if code != 0 {
             set_h_errno(code);
             return -1;
