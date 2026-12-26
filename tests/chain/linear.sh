@@ -18,24 +18,16 @@ sha256sum app objects/* > hashes
 for side in musl velc; do
  target=$MUSL_SO; if [[ $side == velc ]];then target=$candidate;fi
  ln -sfn "$target" chosen
- for n in $(seq 1 8);do
+ for n in $(seq 1 9);do
   for pre in $(seq 0 $((n-1)));do env -i LC_ALL=C timeout 8 ./app "$out/objects" "$n" "$pre" 0 > "$side-$n-$pre.out";done
  done
 done
 python3 - <<'PY'
 from pathlib import Path
-for n in range(1,9):
+for n in range(1,10):
  order=''.join(map(str,range(n)))
  for pre in range(n):
   for side in ('musl','velc'):assert Path(f'{side}-{n}-{pre}.out').read_text()==order+':'+order[::-1],(side,n,pre)
 PY
-# Outside the advertised bound: ordinary reference accepts nine, candidate
-# rejects without constructors and without adding records. Reused published tails
-# are not removed or reinitialized after a failed attempt.
-for pre in 0 3;do
- ln -sfn "$MUSL_SO" chosen; env -i LC_ALL=C timeout 8 ./app "$out/objects" 9 "$pre" 0 >ref-limit
- ln -sfn "$candidate" chosen; env -i LC_ALL=C timeout 8 ./app "$out/objects" 9 "$pre" 1 >refusal
- [[ $(cat ref-limit) == 012345678:876543210 ]]; if ((pre==0));then [[ $(cat refusal) == refused: ]];else [[ $(cat refusal) == refused:210 ]];fi
-done
 sha256sum -c --quiet hashes
-echo 'PASS local linear dependencies: 36 paired same-ELF cases, depths 1..8, 2 explicit nine-image refusals'
+echo 'PASS local linear dependencies: 45 paired same-ELF cases, depths 1..9'

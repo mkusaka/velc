@@ -28,8 +28,8 @@ for side in musl velc; do
     ln -sfn "$target" chosen
     rc=0
     args=("$out/components/chain-outer.so" "$out/components/chain-leaf.so"
-          "$out/components/leaf-hold" "$out/components/chain-bad.so")
-    if [[ $side == velc ]]; then args+=("$out/components/chain-extra.so"); fi
+          "$out/components/leaf-hold" "$out/components/chain-bad.so"
+          "$out/components/chain-extra.so")
     env -i LC_ALL=C /usr/bin/timeout 8 ./program "${args[@]}" >"$side.out" 2>"$side.err" || rc=$?
     echo "$side dependency fixture status $rc"
     printf '%s\n' "$rc" >"$side.status"
@@ -44,6 +44,6 @@ test "$(cat musl.status)" = 0
 test "$(cat velc.status)" = 0
 cmp musl.out velc.out
 cmp musl.err velc.err
-printf '%s\n' 'dependency order, handle scope, rollback and promotion matched' 'outer fini' 'leaf fini' | cmp - velc.out
+printf '%s\n' 'dependency order, handle scope, rollback and promotion matched' 'outer fini' 'outer fini' 'leaf fini' | cmp - velc.out
 
 echo "PASS native sibling dependency: same ELF/providers, rollbacks, scoping and exact-origin profile"

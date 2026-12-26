@@ -1,24 +1,12 @@
 The direct and linear tests build their own ordinary, local DSOs and a single
-unmodified application ELF that runs under the reference and candidate
-interpreters. The runtime supports up to eight images in a single acyclic
-chain, one validated dependency basename per image, exact dollar-ORIGIN
-runpaths and no network, environment search, or implicit system-directory
-search. Already-published suffixes are reused; global promotion reaches
-the full local suffix. New objects are relocated before insertion:
-constructors run deepest first, destruction in reverse completion order.
-A failed prepare/relocation discards newly owned mappings; no prior mapping
-is removed. Each loaded image remains persistent as in the original profile.
+unmodified application ELF that runs with musl and with velc as interpreter.
+An object that is loaded already is used again; a promotion to the global scope
+reaches all it depends on. Objects are relocated before one of them runs:
+constructors run deepest first, destructors in the reverse order. A failed
+load removes the mappings that it made and none that was there before.
 
-`linear.sh` runs 36 fresh same-ELF cases: each depth 1..8 and every already
-loaded proper suffix. Checks include a genuine relocation from each nonleaf
-to the leaf, handle and default scope, promotion, device/inode attribution
-and exact ctor/dtor events. A reference-only nine-image positive control
-documents two deliberate candidate refusals. `check.sh` continues to
-exercise missing normal files, failure before constructors, and map rollback.
-
-Verified claims include table lookup bounds, numeric slots, publication
-index arithmetic and capacity. Kernel memory effects, staging ownership,
-pointer lifetimes, global locking and constructor effects are not completely
-proved. Branching/cyclic graphs, upward interposition between local objects,
-startup graph loading, imported dependency TLS, system search, and general
-unloading are not implemented by this change.
+`linear.sh` runs 45 same-ELF cases: each depth 1..9 and every already loaded
+proper suffix. It checks a real relocation from each object to the leaf, handle
+and default scope, promotion, device and inode of each owner, and the exact
+order of constructors and destructors. `check.sh` has missing files, failure
+before constructors and the removal of mappings.

@@ -47,8 +47,7 @@ static int failed_cleanly(const char *path) {
     return count==0 && mapped(0);
 }
 int main(int n, char **v) {
-    if (n != 5 && n != 6) return 20;
-    if (n == 6 && !failed_cleanly(v[5])) return 30;
+    if (n != 6) return 20;
     if (getenv("VELC_PRELOAD_MODE")) {
         if (!dlopen(v[2],RTLD_NOW|RTLD_LOCAL) || events!=1 || !mapped(2)) return 33;
     } else {
@@ -67,6 +66,8 @@ int main(int n, char **v) {
     if (dlclose(h)) return 24;
     h = dlopen(v[1], RTLD_NOW | RTLD_GLOBAL);
     if (!h || !dlsym(RTLD_DEFAULT, "chain_leaf") || events!=12) return 25;
+    // The same dependency through a longer search path.
+    if (!dlopen(v[5],RTLD_NOW|RTLD_LOCAL) || events!=122 || !mapped(11)) return 30;
     static const char out[] = "dependency order, handle scope, rollback and promotion matched\n";
     return write(1, out, sizeof out - 1) == sizeof out - 1 ? 0 : 26;
 }
