@@ -146,7 +146,9 @@ unsafe fn map_with(
             table = Some(slice::from_raw_parts_mut(*separate, size));
         }
     }
-    let mapped = mapping::map(fd, &start, &mut buf, table, unsafe { STATE.page }, survey)?;
+    // SAFETY: `STATE.page` is AT_PAGESZ. `__velc_ld_symbols` takes it from the
+    // auxiliary vector before any file is mapped, and nobody changes it later.
+    let mapped = unsafe { mapping::map(fd, &start, &mut buf, table, STATE.page, survey) }?;
     Ok((start, mapped))
 }
 

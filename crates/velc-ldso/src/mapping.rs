@@ -298,7 +298,12 @@ pub fn start(fd: i32, buf: &mut [u8; HEAD]) -> (r: Result<Start, i32>) {
 /// Map a file. `separate` has the size of the program headers if `buf` has no
 /// room for them.
 /// After an error nothing stays mapped.
-pub fn map(fd: i32, start: &Start, buf: &mut [u8; HEAD], separate: Option<&mut [u8]>, page: usize, s: &mut Survey)
+///
+/// # Safety
+/// `page` is the page size of the kernel, as AT_PAGESZ gives it, or zero, which
+/// is refused. The proof that no page outside the range is replaced starts
+/// from it, and nothing here can check it.
+pub unsafe fn map(fd: i32, start: &Start, buf: &mut [u8; HEAD], separate: Option<&mut [u8]>, page: usize, s: &mut Survey)
     -> (r: Result<Mapped, i32>)
     ensures r matches Ok(m) ==> m.holds(start.header, *final(s)),
 {
@@ -310,16 +315,18 @@ pub fn map(fd: i32, start: &Start, buf: &mut [u8; HEAD], separate: Option<&mut [
         let n = read_at(fd, table, 0, size, phoff);
         if n < 0 { return Err(last_error()); }
         if n as usize != size { return Err(ENOEXEC); }
-        return place(fd, start, table, 0, page, s);
+        return unsafe { place(fd, start, table, 0, page, s) };
     }
-    if phoff <= start.got && size <= start.got - phoff { return place(fd, start, buf, phoff, page, s); }
+    if phoff <= start.got && size <= start.got - phoff { return unsafe { place(fd, start, buf, phoff, page, s) }; }
     let n = read_at(fd, buf, FILE, size, phoff);
     if n < 0 { return Err(last_error()); }
     if n as usize != size { return Err(ENOEXEC); }
-    place(fd, start, buf, FILE, page, s)
+    unsafe { place(fd, start, buf, FILE, page, s) }
 }
 
-fn place(fd: i32, start: &Start, bytes: &[u8], from: usize, page: usize, s: &mut Survey)
+/// # Safety
+/// As for `map`.
+unsafe fn place(fd: i32, start: &Start, bytes: &[u8], from: usize, page: usize, s: &mut Survey)
     -> (r: Result<Mapped, i32>)
     ensures r matches Ok(m) ==> m.holds(start.header, *final(s)),
 {
@@ -333,7 +340,7 @@ fn place(fd: i32, start: &Start, bytes: &[u8], from: usize, page: usize, s: &mut
     // past the end of the file is replaced or never touched.
     let offset = floor(s.offset, page);
     let len = high.wrapping_sub(low).wrapping_add(offset);
-    let (at, space) = reserve(low, len, protection(s.flags), fd, offset, Ghost(page as int));
+    let (at, space) = unsafe { reserve(low, len, protection(s.flags), fd, offset, Ghost(page as int)) };
     if at == usize::MAX { return Err(last_error()); }
     let done = if start.header.kind != 3 && low != 0 && at != low {
         Err(EBUSY)
@@ -501,8 +508,12 @@ fn file_header(buf: &[u8; HEAD]) -> Ehdr {
 }
 
 /// `mmap` without `MAP_FIXED`: the kernel takes a range that nobody uses.
+///
+/// # Safety
+/// `page` is the page size of the kernel. The range starts at a multiple of
+/// that size, which is all that the postcondition says about `page`.
 #[verifier::external_body]
-fn reserve(low: usize, len: usize, prot: i32, fd: i32, offset: usize, Ghost(page): Ghost<int>)
+unsafe fn reserve(low: usize, len: usize, prot: i32, fd: i32, offset: usize, Ghost(page): Ghost<int>)
     -> (r: (usize, Tracked<Space>))
     ensures r.0 != usize::MAX ==> {
         &&& r.0 + len <= usize::MAX && r.0 as int % page == 0

@@ -584,6 +584,7 @@ AARCH64_ROWS = [
     ("ldso", "mapping.rs", "fill", "p.vaddr.wrapping_sub(low).wrapping_add(phoff - p.offset), count,",
      "p.vaddr.wrapping_sub(low).wrapping_add(phoff - p.offset), 1,"),
     ("ldso", "mapping.rs", "place", "unmap(at, len, space)", "unmap(low, len, space)"),
+    ("ldso", "mapping.rs", "place", " || page == 0", ""),
     ("ldso", "mapping.rs", "inside", "at <= len && n <= len - at", "n <= len"),
     ("ldso", "mapping.rs", None, "(count - 1) * step + HEADER", "(count - 1) * step"),
     ("ldso", "mapping.rs", "dynamic", "while inside(i, 8, len)", "while inside(i, 0, len)"),
