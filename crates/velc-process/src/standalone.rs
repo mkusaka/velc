@@ -3,10 +3,7 @@
 mod atfork;
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
-use core::{
-    ffi::{c_char, c_void},
-    ptr,
-};
+use core::ffi::{c_char, c_void};
 use vstd::prelude::*;
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
@@ -209,13 +206,13 @@ pub unsafe extern "C" fn wait4(
     options: i32,
     usage: *mut c_void,
 ) -> i32 {
-    ret(point(
+    // As in musl 1.2.6 only the calls of POSIX are cancellation points.
+    ret(raw(
         61,
         pid_arg(pid) as usize,
         status as usize,
         options as usize,
         usage as usize,
-        0,
         0,
     ))
 }
@@ -223,7 +220,15 @@ pub unsafe extern "C" fn wait4(
 /// Optional status points to a writable native int.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn waitpid(pid: i32, status: *mut i32, options: i32) -> i32 {
-    unsafe { wait4(pid, status, options, ptr::null_mut()) }
+    ret(point(
+        61,
+        pid_arg(pid) as usize,
+        status as usize,
+        options as usize,
+        0,
+        0,
+        0,
+    ))
 }
 /// # Safety
 /// Optional status points to a writable native int.
@@ -265,3 +270,7 @@ pub unsafe extern "C" fn execv(path: *const c_char, args: *const *const c_char) 
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]
 mod arch;
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/process.rs"]
+mod bounded;
