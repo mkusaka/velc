@@ -10,19 +10,5 @@ Two of the variants import distinct strong TLS definitions with identical ELF Sy
 The fixtures check module IDs, per-thread address identity, independent
 copies, and data; they use no ambient files.
 
-Support is restricted to unique default-visibility strong TLS definitions
-in already admitted startup DSOs. The main image and libc cannot supply these
-imports. A name-bearing relocation rejects duplicate or incompatible visible
-definitions, including non-TLS definitions, rather than choosing preemption.
-Private local/hidden TLS, main-image initial-exec support and already admitted
-single-DSO runtime behavior are unchanged. There are no new runtime-loaded
-group, TLSDESC, general interposition or executable TLS-import guarantees.
-Raw mapped ELF, the contents of DTVs, and the correspondence of mapped ELF
-tables to the loader's admitted modules remain explicit trust boundaries.
-
-
-For admitted successful public GD relocations, the verified result identifies a named
-provider row, its in-bounds offset and extent, and the module ID or signed-addend
-offset actually returned. The symbol-table profile checker accepts exactly when
-every nonzero-index row passes its eligibility predicate. These are scoped
-soundness guarantees, not completeness for arbitrary ELF or dynamic linking.
+`collision-control` has two definitions of one name. The first in the global
+order is taken, as by musl.

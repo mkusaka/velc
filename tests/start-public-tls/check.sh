@@ -67,7 +67,7 @@ ln -sfn "$(realpath "$MUSL_SO")" "$d/owner"
 run collision-control >"$d/ref" 2>"$d/ref.err"
 test ! -s "$d/ref.err"
 grep -qx 'reference reached main on ambiguous TLS fixture' "$d/ref"
-ln -sfn "$core/libc.so" "$d/owner";rc=0
-run collision-control >"$d/got" 2>"$d/got.err" || rc=$?
-[[ $rc == 127 ]];test ! -s "$d/got";test ! -s "$d/got.err"
-echo 'PASS public strong startup GD TLS: unique two-name provider, importers with/without PT_TLS, six paired genuine ELF profiles including distinct TLS rows with the same SysV name hash; ambiguous TLS rejected'
+ln -sfn "$core/libc.so" "$d/owner"
+run collision-control >"$d/got" 2>"$d/got.err"
+test ! -s "$d/got.err";cmp "$d/ref" "$d/got"
+echo 'PASS public strong startup GD TLS: unique two-name provider, importers with/without PT_TLS, six paired genuine ELF profiles including distinct TLS rows with the same SysV name hash; an ambiguous name bound as by musl'
