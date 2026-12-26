@@ -1,61 +1,20 @@
 //! Query transport: parallel UDP to all name servers with retries, and TCP
 //! for truncated answers.
+//!
+//! Proved for every answer and every result of a system call: no access outside
+//! a buffer, a length that an answer has or announced (`answered`), and exact
+//! socket addresses. Not proved is what depends on the clock and the servers.
 use super::{
-    AF_INET, AF_INET6,
+    AF_INET, AF_INET6, Address,
     conf::Conf,
-    gate::{errno, error, point, publish, raw, set_errno, word},
+    gate::error,
+    kernel::{self, Poll, Sock, WATCHED, address_len, close, now},
 };
-use core::{ffi::c_void, ptr};
 use vstd::prelude::*;
 
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct Poll {
-    fd: i32,
-    events: i16,
-    revents: i16,
-}
-#[repr(C)]
-struct Time {
-    sec: i64,
-    nsec: i64,
-}
-/// sockaddr_in or sockaddr_in6; `len` bytes of it are significant.
-#[repr(C, align(4))]
-#[derive(Clone, Copy, PartialEq, Eq)]
-struct Sock([u8; 28]);
-#[repr(C)]
-struct Vector {
-    base: usize,
-    len: usize,
-}
-#[repr(C)]
-struct Header {
-    name: usize,
-    name_len: usize,
-    vectors: usize,
-    count: usize,
-    control: usize,
-    control_len: usize,
-    flags: i32,
-}
-#[repr(C)]
-struct Cleanup([usize; 3]);
-unsafe extern "C" {
-    fn poll(p: *mut Poll, n: usize, timeout: i32) -> i32;
-    fn clock_gettime(id: i32, t: *mut Time) -> i32;
-    fn pthread_setcancelstate(state: i32, old: *mut i32) -> i32;
-    fn _pthread_cleanup_push(
-        node: *mut Cleanup,
-        run: unsafe extern "C" fn(*mut c_void),
-        arg: *mut c_void,
-    );
-    fn _pthread_cleanup_pop(node: *mut Cleanup, run: i32);
-}
-
+verus! {
 const POLLIN: i16 = 1;
 const POLLOUT: i16 = 4;
-const NOSIGNAL: usize = 0x4000;
 const EINPROGRESS: i32 = 115;
 const EAFNOSUPPORT: i32 = 97;
 /// Queries sent together: one per address family.
@@ -69,7 +28,6 @@ pub(crate) struct Exchange<'a> {
     pub(crate) len: usize,
 }
 
-verus! {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Verdict { Accept, Retry, Ignore }
 
@@ -162,197 +120,167 @@ fn tcp_step(prefix: [u8; 2], got: usize, answer: &[u8]) -> (r: Step)
     let Some(&flags) = answer.get(3) else { return Step::Fail; };
     match verdict(flags) { Verdict::Accept => Step::Done(total), _ => Step::Fail }
 }
+
+/// The big-endian form of the low 16 bits.
+fn be_bytes(n: usize) -> (r: [u8; 2])
+    ensures 256 * r[0] + r[1] == n % 65536,
+{
+    [(n / 256 % 256) as u8, (n % 256) as u8]
 }
 
-fn now() -> u64 {
-    let mut t = Time { sec: 0, nsec: 0 };
-    // SAFETY: valid output.
-    unsafe { clock_gettime(1, &mut t) };
-    t.sec as u64 * 1000 + t.nsec as u64 / 1_000_000
-}
-fn close(fd: i32) {
-    if fd >= 0 {
-        // SAFETY: closes a socket owned by the current exchange.
-        unsafe {
-            raw(3, [word(fd), 0, 0, 0, 0, 0]);
-        }
-    }
-}
-unsafe extern "C" fn close_all(p: *mut c_void) {
-    // SAFETY: registered with the live poll array of `exchange`.
-    for p in unsafe { &*p.cast::<[Poll; MAX_QUERIES + 1]>() } {
-        close(p.fd);
-    }
+/// Whether `sent` counts a query and its prefix.
+fn all_sent(sent: usize, query: usize) -> (r: bool)
+    ensures r == (sent == query + 2),
+{
+    sent >= 2 && sent - 2 == query
 }
 
-fn put(to: &mut Sock, at: usize, bytes: &[u8]) {
-    for (to, from) in to.0.iter_mut().skip(at).zip(bytes) {
-        *to = *from;
+/// The IPv6 form of an address.
+pub(crate) open spec fn wide_form(a: Address) -> Seq<u8> {
+    if a.family != AF_INET { a.bytes@ } else {
+        Seq::new(16, |i: int| if i < 10 { 0u8 } else if i < 12 { 0xff } else { a.bytes[i - 12] })
     }
 }
 
-/// Send to one server. A failure only leaves errno: a retry or the timeout
-/// follows.
-fn send(fd: i32, query: &[u8], to: &Sock, len: usize) {
-    // SAFETY: live buffers with their sizes.
-    publish(unsafe {
-        point(
-            44,
-            [
-                word(fd),
-                query.as_ptr().addr(),
-                query.len(),
-                NOSIGNAL,
-                to.0.as_ptr().addr(),
-                len,
-            ],
-        )
-    });
+/// The socket address of a server, port 53. An IPv6 server on an IPv4 socket
+/// keeps its own family, so sending to it fails.
+pub(crate) open spec fn address_bytes(family: i32, a: Address) -> Seq<u8> {
+    let s = a.scope as int;
+    let head = seq![AF_INET6 as u8, 0u8, 0u8, 53u8, 0u8, 0u8, 0u8, 0u8];
+    if family == AF_INET6 {
+        head + wide_form(a) + seq![(s % 256) as u8, (s / 256 % 256) as u8, (s / 65536 % 256) as u8, (s / 0x100_0000) as u8]
+    } else if a.family == AF_INET {
+        seq![AF_INET as u8, 0u8, 0u8, 53u8] + a.bytes@.subrange(0, 4) + Seq::new(20, |i: int| 0u8)
+    } else {
+        head + a.bytes@ + Seq::new(4, |i: int| 0u8)
+    }
 }
 
-/// Transfer the parts of `prefix` followed by `body` after `done` bytes.
-///
-/// # Safety
-/// The address ranges are valid for the operation (46 sendmsg, 47 recvmsg).
-unsafe fn stream(
-    op: usize,
-    fd: i32,
-    prefix: usize,
-    body: (usize, usize),
-    done: usize,
-    to: Option<(&Sock, usize)>,
-    flags: usize,
-) -> usize {
-    let (head, skip) = split(done, body.1);
-    let vectors = [
-        Vector {
-            base: prefix + head,
-            len: 2 - head,
-        },
-        Vector {
-            base: body.0 + skip,
-            len: body.1 - skip,
-        },
-    ];
-    let header = Header {
-        name: to.map_or(0, |t| t.0.0.as_ptr().addr()),
-        name_len: to.map_or(0, |t| t.1),
-        vectors: vectors.as_ptr().addr(),
-        count: 2,
-        control: 0,
-        control_len: 0,
-        flags: 0,
-    };
-    // SAFETY: caller contract; the headers are live.
-    unsafe { point(op, [word(fd), (&raw const header).addr(), flags, 0, 0, 0]) }
+/// Store `bytes` at `at`.
+fn put(to: &mut Sock, at: usize, bytes: &[u8])
+    requires at + bytes.len() <= 28,
+    ensures forall|j: int| 0 <= j < 28 ==> #[trigger] final(to).0@[j]
+        == if at <= j < at + bytes.len() { bytes@[j - at] } else { old(to).0@[j] },
+{
+    let ghost before = to.0@;
+    let mut i = 0usize;
+    while i < bytes.len()
+        invariant i <= bytes.len(), at + bytes.len() <= 28,
+            forall|j: int| 0 <= j < 28 ==> #[trigger] to.0@[j]
+                == if at <= j < at + i { bytes@[j - at] } else { before[j] },
+        decreases bytes.len() - i,
+    {
+        to.0[at + i] = bytes[i];
+        i += 1;
+    }
+}
+
+pub(crate) fn encode(family: i32, a: &Address) -> (r: Sock)
+    ensures r.0@ == address_bytes(family, *a),
+{
+    let mut to = Sock([0; 28]);
+    if family == AF_INET6 {
+        put(&mut to, 0, &[AF_INET6 as u8, 0, 0, 53]);
+        put(&mut to, 8, &a.wide());
+        let s = a.scope;
+        put(&mut to, 24, &[(s % 256) as u8, (s / 256 % 256) as u8, (s / 65536 % 256) as u8, (s / 0x100_0000) as u8]);
+    } else if a.family == AF_INET {
+        put(&mut to, 0, &[AF_INET as u8, 0, 0, 53]);
+        put(&mut to, 4, &[a.bytes[0], a.bytes[1], a.bytes[2], a.bytes[3]]);
+    } else {
+        put(&mut to, 0, &[AF_INET6 as u8, 0, 0, 53]);
+        put(&mut to, 8, &a.bytes);
+    }
+    assert(to.0@ =~= address_bytes(family, *a));
+    to
+}
+
+/// Whether one of the servers has this family or, without `same`, another one.
+fn some_server(servers: &[Address], family: i32, same: bool) -> (r: bool)
+    ensures r == exists|i: int| 0 <= i < servers.len() && (#[trigger] servers@[i].family == family) == same,
+{
+    let mut i = 0usize;
+    while i < servers.len()
+        invariant i <= servers.len(),
+            forall|j: int| 0 <= j < i ==> (#[trigger] servers@[j].family == family) != same,
+        decreases servers.len() - i,
+    {
+        if (servers[i].family == family) == same { return true; }
+        i += 1;
+    }
+    false
+}
+
+/// Encode the servers and open the UDP socket for them: descriptor and family.
+fn open(servers: &[Address], to: &mut [Sock; 3]) -> (r: Option<(i32, i32)>)
+    requires servers.len() <= 3,
+    ensures r matches Some((_, family)) ==> (family == AF_INET || family == AF_INET6)
+        && forall|i: int| 0 <= i < servers.len() ==> #[trigger] final(to)@[i].0@ == address_bytes(family, servers@[i]),
+{
+    let mut family = if some_server(servers, AF_INET6, true) { AF_INET6 } else { AF_INET };
+    // SOCK_DGRAM|SOCK_CLOEXEC|SOCK_NONBLOCK
+    let mut fd = kernel::socket(family, 0x80802);
+    // A system without IPv6 can still use its IPv4 servers.
+    if fd < 0 && family == AF_INET6 && kernel::last_error() == EAFNOSUPPORT {
+        if !some_server(servers, AF_INET6, false) { return None; }
+        family = AF_INET;
+        fd = kernel::socket(family, 0x80802);
+    }
+    if fd < 0 { return None; }
+    let mut i = 0usize;
+    while i < servers.len()
+        invariant i <= servers.len() <= 3,
+            forall|j: int| 0 <= j < i ==> #[trigger] to@[j].0@ == address_bytes(family, servers@[j]),
+        decreases servers.len() - i,
+    {
+        to[i] = encode(family, &servers[i]);
+        i += 1;
+    }
+    let mut local = Sock([0; 28]);
+    local.0[0] = family as u8;
+    if family == AF_INET6 {
+        // IPV6_V6ONLY off.
+        kernel::set_option(fd, 41, 26, 0);
+    }
+    if kernel::bind(fd, &local, address_len(family)) < 0 {
+        close(fd);
+        return None;
+    }
+    Some((fd, family))
 }
 
 /// Connect for one truncated answer. Returns the poll entry and the number of
 /// bytes already sent with the connection request.
-fn start_tcp(to: &Sock, len: usize, family: i32, query: &[u8]) -> (Poll, usize) {
-    let mut p = Poll {
-        fd: -1,
-        events: POLLOUT,
-        revents: 0,
-    };
-    let on = 1i32;
-    let prefix = (query.len() as u16).to_be_bytes();
-    // SAFETY: live local buffers with their sizes.
-    unsafe {
-        p.fd = publish(raw(41, [word(family), 0x80801, 0, 0, 0, 0])) as i32;
-        // TCP_FASTOPEN_CONNECT, then MSG_FASTOPEN.
-        let fast = raw(54, [word(p.fd), 6, 30, (&raw const on).addr(), 4, 0]);
-        if publish(fast) == 0 {
-            let body = (query.as_ptr().addr(), query.len());
-            let flags = 0x2000_0000 | NOSIGNAL;
-            let sent = stream(
-                46,
-                p.fd,
-                prefix.as_ptr().addr(),
-                body,
-                0,
-                Some((to, len)),
-                flags,
-            );
-            if publish(sent) >= 0 {
-                if sent == query.len() + 2 {
-                    p.events = POLLIN;
-                }
-                return (p, sent);
-            }
-            if error(sent) == EINPROGRESS {
-                return (p, 0);
-            }
+fn start_tcp(to: &Sock, family: i32, query: &[u8]) -> (Poll, usize) {
+    let len = address_len(family);
+    let prefix = be_bytes(query.len());
+    let fd = kernel::socket(family, 0x80801);
+    let mut p = Poll { fd, events: POLLOUT, revents: 0 };
+    // TCP_FASTOPEN_CONNECT, then MSG_FASTOPEN.
+    let mut r = error(kernel::set_option(fd, 6, 30, 1));
+    if r == 0 {
+        let sent = kernel::send_parts(fd, &prefix, 0, query, 0, Some((to, len)), 0x2000_0000);
+        r = error(sent);
+        if r == 0 {
+            if all_sent(sent, query.len()) { p.events = POLLIN; }
+            return (p, sent);
         }
-        let r = error(raw(42, [word(p.fd), to.0.as_ptr().addr(), len, 0, 0, 0]));
-        if r != 0 {
-            set_errno(r);
-        }
-        if r != 0 && r != EINPROGRESS {
-            close(p.fd);
+    }
+    kernel::set_error(r);
+    if r == EINPROGRESS { return (p, 0); }
+    r = kernel::connect(fd, to, len);
+    if r != 0 {
+        kernel::set_error(r);
+        if r != EINPROGRESS {
+            close(fd);
             p.fd = -1;
         }
     }
     (p, 0)
 }
 
-/// Encode the servers and open the UDP socket for them.
-fn open(conf: &Conf, servers: &mut [Sock; 3]) -> Option<(i32, i32, usize)> {
-    let used = || conf.servers.iter().take(conf.count);
-    let mut family = if used().any(|s| s.family == AF_INET6) {
-        AF_INET6
-    } else {
-        AF_INET
-    };
-    let udp = |family: i32| {
-        // SAFETY: no pointer arguments: SOCK_DGRAM|SOCK_CLOEXEC|SOCK_NONBLOCK.
-        publish(unsafe { raw(41, [word(family), 0x80802, 0, 0, 0, 0]) }) as i32
-    };
-    let mut fd = udp(family);
-    // A system without IPv6 can still use its IPv4 servers.
-    if fd < 0 && family == AF_INET6 && errno() == EAFNOSUPPORT {
-        if used().all(|s| s.family == AF_INET6) {
-            return None;
-        }
-        family = AF_INET;
-        fd = udp(family);
-    }
-    if fd < 0 {
-        return None;
-    }
-    let mut local = Sock([0; 28]);
-    put(&mut local, 0, &(family as u16).to_ne_bytes());
-    let len = if family == AF_INET6 { 28 } else { 16 };
-    for (to, a) in servers.iter_mut().zip(used()) {
-        put(to, 0, &(family as u16).to_ne_bytes());
-        put(to, 2, &53u16.to_be_bytes());
-        if family == AF_INET6 {
-            put(to, 8, &a.wide());
-            put(to, 24, &a.scope.to_ne_bytes());
-        } else if a.family == AF_INET {
-            put(to, 4, a.bytes.get(..4).unwrap_or_default());
-        } else {
-            // Unreachable from this socket; sending to it fails.
-            put(to, 0, &(AF_INET6 as u16).to_ne_bytes());
-            put(to, 8, &a.bytes);
-        }
-    }
-    // SAFETY: live buffers with their sizes.
-    unsafe {
-        if family == AF_INET6 {
-            let off = 0i32;
-            raw(54, [word(fd), 41, 26, (&raw const off).addr(), 4, 0]);
-        }
-        if publish(raw(49, [word(fd), local.0.as_ptr().addr(), len, 0, 0, 0])) < 0 {
-            close(fd);
-            return None;
-        }
-    }
-    Some((fd, family, len))
-}
-
 /// Per-query TCP progress.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 struct Tcp {
     /// A truncated answer was seen; the query left the UDP phase.
     active: bool,
@@ -361,234 +289,316 @@ struct Tcp {
     prefix: [u8; 2],
 }
 
-/// Exchange all queries. False only means that no socket could be set up; a
-/// query without an answer has length zero.
-pub(crate) fn exchange(items: &mut [Exchange], conf: &Conf) -> bool {
-    if items.len() > MAX_QUERIES {
-        return false;
+/// What a length says: there is no answer, or it fills so many bytes of the
+/// buffer, or a TCP answer announced it, with at least its header in the buffer.
+pub(crate) open spec fn answered(e: Exchange) -> bool {
+    e.len == 0 || 4 <= e.len <= e.answer.len() || 13 <= e.len <= 0xffff && e.answer.len() >= 4
+}
+/// The query and the size of the buffer are those from before.
+pub(crate) open spec fn kept(now: Exchange, before: Exchange) -> bool {
+    now.query == before.query && now.answer.len() == before.answer.len()
+}
+/// This also holds for all of them.
+pub(crate) open spec fn same(now: Seq<Exchange>, before: Seq<Exchange>) -> bool {
+    &&& now.len() == before.len() <= MAX_QUERIES
+    &&& forall|i: int| 0 <= i < now.len() ==> kept(#[trigger] now[i], before[i]) && answered(now[i])
+}
+/// A datagram may answer another query than the one whose buffer took it.
+pub(crate) open spec fn alike(items: Seq<Exchange>) -> bool {
+    forall|i: int, j: int| 0 <= i < items.len() && 0 <= j < items.len()
+        ==> (#[trigger] items[i]).answer.len() == (#[trigger] items[j]).answer.len()
+}
+spec fn waits(items: Seq<Exchange>, tcp: Seq<Tcp>, i: int) -> bool {
+    items[i].len == 0 && !tcp[i].active
+}
+
+/// The first query from `from` on that waits for a datagram.
+fn waiting(items: &[Exchange], tcp: &[Tcp; MAX_QUERIES], from: usize) -> (r: Option<usize>)
+    requires items.len() <= MAX_QUERIES,
+    ensures match r {
+        Some(i) => from <= i < items.len() && waits(items@, tcp@, i as int),
+        None => forall|i: int| from <= i < items.len() ==> !waits(items@, tcp@, i),
+    },
+{
+    let mut i = from;
+    while i < items.len()
+        invariant items.len() <= MAX_QUERIES, from <= i,
+            forall|j: int| from <= j < i && j < items.len() ==> !waits(items@, tcp@, j),
+        decreases items.len() - i,
+    {
+        if items[i].len == 0 && !tcp[i].active { return Some(i); }
+        i += 1;
     }
-    let mut state = 0;
-    let mut servers = [Sock([0; 28]); 3];
-    // SAFETY: valid output slot; restored on every path.
-    unsafe { pthread_setcancelstate(1, &raw mut state) };
-    let opened = open(conf, &mut servers);
-    let Some((fd, family, len)) = opened else {
-        // SAFETY: restores the state.
-        unsafe { pthread_setcancelstate(state, ptr::null_mut()) };
-        return false;
-    };
-    let mut polls = [Poll {
-        fd: -1,
-        events: 0,
-        revents: 0,
-    }; MAX_QUERIES + 1];
-    polls[MAX_QUERIES] = Poll {
-        fd,
-        events: POLLIN,
-        revents: 0,
-    };
-    let mut node = Cleanup([0; 3]);
-    // SAFETY: the array and node outlive the matching pop.
-    unsafe {
-        _pthread_cleanup_push(&raw mut node, close_all, (&raw mut polls).cast());
-        pthread_setcancelstate(state, ptr::null_mut());
-        run(items, conf, &raw mut polls, &servers, (family, len), state);
-        _pthread_cleanup_pop(&raw mut node, 1);
+    None
+}
+
+/// The first waiting query with this identifier.
+fn asked(items: &[Exchange], tcp: &[Tcp; MAX_QUERIES], id0: u8, id1: u8) -> (r: Option<usize>)
+    requires items.len() <= MAX_QUERIES,
+    ensures r matches Some(i) ==> i < items.len() && waits(items@, tcp@, i as int)
+        && items@[i as int].query.len() >= 2 && items@[i as int].query@[0] == id0 && items@[i as int].query@[1] == id1,
+{
+    let mut from = 0usize;
+    while let Some(i) = waiting(items, tcp, from)
+        invariant items.len() <= MAX_QUERIES, from <= items.len(),
+        decreases items.len() - from,
+    {
+        if asks(items[i].query, id0, id1) { return Some(i); }
+        from = i + 1;
+    }
+    None
+}
+
+fn same_address(a: &Sock, b: &Sock, len: usize) -> (r: bool)
+    requires len <= 28,
+    ensures r == forall|i: int| 0 <= i < len ==> #[trigger] a.0@[i] == b.0@[i],
+{
+    let mut i = 0usize;
+    while i < len
+        invariant i <= len <= 28, forall|j: int| 0 <= j < i ==> #[trigger] a.0@[j] == b.0@[j],
+        decreases len - i,
+    {
+        if a.0[i] != b.0[i] { return false; }
+        i += 1;
     }
     true
 }
 
-/// The exchange loop. `polls` stays reachable for the cancellation cleanup.
-///
-/// # Safety
-/// `polls` is live and exclusively used here; its last entry is the UDP
-/// socket. `state` is the caller's cancellation state.
-unsafe fn run(
-    items: &mut [Exchange],
-    conf: &Conf,
-    polls: *mut [Poll; MAX_QUERIES + 1],
-    servers: &[Sock; 3],
-    (family, len): (i32, usize),
-    state: i32,
-) {
-    // SAFETY: see above; no other reference exists while this one is used,
-    // and the cleanup handler only runs instead of the remaining code.
-    let polls = unsafe { &mut *polls };
-    let fd = polls[MAX_QUERIES].fd;
-    let servers = servers.get(..conf.count).unwrap_or_default();
-    let mut tcp = [Tcp::default(); MAX_QUERIES];
-    let timeout = u64::from(conf.timeout) * 1000;
-    let retry = interval(timeout, conf.attempts);
-    let mut failures = 0;
-    let start = now();
-    let mut clock = start;
-    let mut sent: Option<u64> = None;
-    while clock.wrapping_sub(start) < timeout {
-        if items.iter().all(|i| i.len > 0) {
-            break;
-        }
-        if sent.is_none_or(|t| clock.wrapping_sub(t) >= retry) {
-            for (item, t) in items.iter().zip(&tcp) {
-                if item.len == 0 && !t.active {
-                    for s in servers {
-                        send(fd, item.query, s, len);
-                    }
-                }
-            }
-            sent = Some(clock);
-            failures = 2 * items.len();
-        }
-        let left = (sent.unwrap_or(clock) + retry).saturating_sub(clock);
-        // SAFETY: three live entries; negative descriptors are ignored.
-        let ready = unsafe { poll(polls.as_mut_ptr(), MAX_QUERIES + 1, left as i32) };
-        if ready <= 0 {
-            clock = now();
-            continue;
-        }
+/// The server that has this address.
+fn sender(servers: &[Sock], from: &Sock, len: usize) -> (r: Option<usize>)
+    requires len <= 28,
+    ensures match r {
+        Some(i) => i < servers.len() && forall|k: int| 0 <= k < len ==> #[trigger] servers@[i as int].0@[k] == from.0@[k],
+        None => true,
+    },
+{
+    let mut i = 0usize;
+    while i < servers.len()
+        invariant i <= servers.len(), len <= 28,
+        decreases servers.len() - i,
+    {
+        if same_address(&servers[i], from, len) { return Some(i); }
+        i += 1;
+    }
+    None
+}
 
-        // UDP answers. Stop reading when every query has one.
-        while let Some(slot) = items
-            .iter()
-            .zip(&tcp)
-            .position(|(i, t)| i.len == 0 && !t.active)
-        {
-            // Receive into the first unanswered slot and move it if needed.
-            let mut from = Sock([0; 28]);
-            let Some(target) = items.get_mut(slot) else {
-                break;
-            };
-            let vector = Vector {
-                base: target.answer.as_mut_ptr().expose_provenance(),
-                len: target.answer.len(),
-            };
-            let mut header = Header {
-                name: from.0.as_mut_ptr().addr(),
-                name_len: len,
-                vectors: (&raw const vector).addr(),
-                count: 1,
-                control: 0,
-                control_len: 0,
-                flags: 0,
-            };
-            // SAFETY: all headers and buffers are live. The kernel writes
-            // through the exposed addresses.
-            let got = unsafe {
-                _ = from.0.as_mut_ptr().expose_provenance();
-                point(
-                    47,
-                    [word(fd), (&raw mut header).expose_provenance(), 0, 0, 0, 0],
-                )
-            };
-            // Failed steps leave errno for callers that report a system error.
-            if publish(got) < 0 {
-                break;
-            }
-            let Some((id0, id1, flags, code)) =
-                items.get(slot).and_then(|i| reply_head(i.answer, got))
-            else {
-                continue;
-            };
-            let Some(server) = servers.iter().find(|s| s.0.get(..len) == from.0.get(..len)) else {
-                continue;
-            };
-            let Some(i) = items
-                .iter()
-                .zip(&tcp)
-                .position(|(i, t)| i.len == 0 && !t.active && asks(i.query, id0, id1))
-            else {
-                continue;
-            };
-            let (Some(item), Some(t), Some(p)) = (items.get(i), tcp.get_mut(i), polls.get_mut(i))
-            else {
-                continue;
-            };
-            match verdict(code) {
-                Verdict::Accept => {}
-                Verdict::Retry => {
-                    if failures > 0 {
-                        failures -= 1;
-                        send(fd, item.query, server, len);
-                    }
-                    continue;
-                }
-                Verdict::Ignore => continue,
-            }
-            if flags & 2 != 0 || header.flags & 0x20 != 0 {
-                t.active = true;
-                // SAFETY: a cancelled thread must not lose the new socket.
-                unsafe { pthread_setcancelstate(1, ptr::null_mut()) };
-                (*p, t.sent) = start_tcp(server, len, family, item.query);
-                // SAFETY: restores the caller's state.
-                unsafe { pthread_setcancelstate(state, ptr::null_mut()) };
-            }
-            if i != slot {
-                let (low, high) = items.split_at_mut(i);
-                if let (Some(from), Some(to)) = (low.get(slot), high.first_mut()) {
-                    for (to, b) in to.answer.iter_mut().zip(from.answer.iter().take(got)) {
-                        *to = *b;
-                    }
-                }
-            }
-            if !t.active
-                && let Some(item) = items.get_mut(i)
-            {
-                item.len = got;
-            }
-        }
-        if items.iter().zip(&tcp).all(|(i, t)| i.len > 0 || t.active) {
-            polls[MAX_QUERIES].events = 0;
-        }
+/// Copy the first `n` bytes.
+fn move_answer(from: &[u8], to: &mut [u8], n: usize)
+    requires n <= from.len(), n <= old(to).len(),
+    ensures final(to).len() == old(to).len(),
+        forall|i: int| 0 <= i < n ==> #[trigger] final(to)@[i] == from@[i],
+{
+    let mut i = 0usize;
+    let ghost size = to.len();
+    while i < n
+        invariant i <= n <= from.len(), n <= to.len(), to.len() == size,
+            forall|j: int| 0 <= j < i ==> #[trigger] to@[j] == from@[j],
+        decreases n - i,
+    {
+        to[i] = from[i];
+        i += 1;
+    }
+}
 
-        for ((item, t), p) in items.iter_mut().zip(&mut tcp).zip(polls.iter_mut()) {
-            if p.fd < 0 {
+/// Read the datagrams that are there. Stop when every query has an answer. That
+/// they run out is up to the servers, so no end is claimed.
+#[verifier::exec_allows_no_decreases_clause]
+fn receive_all(fd: i32, items: &mut [Exchange], tcp: &mut [Tcp; MAX_QUERIES], polls: &mut [Poll; WATCHED],
+    servers: &[Sock], family: i32, failures: &mut usize, state: i32)
+    requires alike(old(items)@), same(old(items)@, old(items)@),
+    ensures same(final(items)@, old(items)@),
+{
+    let len = address_len(family);
+    let ghost before = items@;
+    while let Some(slot) = waiting(items, tcp, 0)
+        invariant len <= 28, alike(before), same(items@, before),
+    {
+        // Receive into the first unanswered slot and move it if needed.
+        let mut from = Sock([0; 28]);
+        let (got, cut) = kernel::receive(fd, items[slot].answer, &mut from, len);
+        // Failed steps leave errno for callers that report a system error.
+        if got < 0 { break; }
+        let got = got as usize;
+        let Some((id0, id1, flags, code)) = reply_head(items[slot].answer, got) else { continue; };
+        let Some(server) = sender(servers, &from, len) else { continue; };
+        let Some(i) = asked(items, tcp, id0, id1) else { continue; };
+        match verdict(code) {
+            Verdict::Accept => {}
+            Verdict::Retry => {
+                if *failures > 0 {
+                    *failures -= 1;
+                    kernel::send(fd, items[i].query, &servers[server], len);
+                }
                 continue;
             }
-            if p.revents & POLLOUT != 0 {
-                let prefix = (item.query.len() as u16).to_be_bytes();
-                let body = (item.query.as_ptr().addr(), item.query.len());
-                // SAFETY: live prefix and query.
-                let r = unsafe {
-                    stream(
-                        46,
-                        p.fd,
-                        prefix.as_ptr().addr(),
-                        body,
-                        t.sent,
-                        None,
-                        NOSIGNAL,
-                    )
-                };
-                if publish(r) < 0 {
-                    return;
-                }
-                t.sent += r;
-                if t.sent == item.query.len() + 2 {
-                    p.events = POLLIN;
-                }
-            }
-            if p.revents & POLLIN != 0 {
-                let body = (
-                    item.answer.as_mut_ptr().expose_provenance(),
-                    item.answer.len(),
-                );
-                // SAFETY: live prefix and answer buffers.
-                let r = unsafe {
-                    let prefix = t.prefix.as_mut_ptr().expose_provenance();
-                    stream(47, p.fd, prefix, body, t.got, None, 0)
-                };
-                if publish(r) <= 0 {
-                    return;
-                }
-                t.got += r;
-                item.len = match tcp_step(t.prefix, t.got, item.answer) {
-                    Step::More => continue,
-                    Step::Fail => return,
-                    Step::Done(total) => total,
-                };
+            Verdict::Ignore => { continue; }
+        }
+        if i > slot {
+            let (low, high) = items.split_at_mut(i);
+            move_answer(low[slot].answer, high[0].answer, got);
+        }
+        if flags & 2 != 0 || cut {
+            // A cancelled thread must not lose the new socket.
+            kernel::mask();
+            let (p, sent) = start_tcp(&servers[server], family, items[i].query);
+            polls[i] = p;
+            tcp[i] = Tcp { active: true, sent, got: 0, prefix: [0; 2] };
+            kernel::unmask(state);
+        } else {
+            items[i].len = got;
+        }
+    }
+}
+
+/// Go on with the TCP stream of one query. False ends the whole exchange.
+fn transfer(item: &mut Exchange, t: &mut Tcp, p: &mut Poll) -> (r: bool)
+    requires answered(*old(item)),
+    ensures kept(*final(item), *old(item)), answered(*final(item)),
+{
+    if p.fd < 0 { return true; }
+    if p.revents & POLLOUT != 0 {
+        let prefix = be_bytes(item.query.len());
+        let (head, skip) = split(t.sent, item.query.len());
+        let r = kernel::send_parts(p.fd, &prefix, head, item.query, skip, None, 0);
+        let e = error(r);
+        if e != 0 {
+            kernel::set_error(e);
+            return false;
+        }
+        t.sent = t.sent.saturating_add(r);
+        if all_sent(t.sent, item.query.len()) { p.events = POLLIN; }
+    }
+    if p.revents & POLLIN != 0 {
+        let (head, skip) = split(t.got, item.answer.len());
+        let r = kernel::receive_parts(p.fd, &mut t.prefix, head, item.answer, skip);
+        if r <= 0 { return false; }
+        t.got = t.got.saturating_add(r as usize);
+        match tcp_step(t.prefix, t.got, item.answer) {
+            Step::More => {}
+            Step::Fail => { return false; }
+            Step::Done(total) => {
+                item.len = total;
                 close(p.fd);
                 p.fd = -1;
             }
         }
+    }
+    true
+}
+
+fn all_answered(items: &[Exchange]) -> (r: bool)
+    ensures r == forall|i: int| 0 <= i < items.len() ==> (#[trigger] items@[i]).len > 0,
+{
+    let mut i = 0usize;
+    while i < items.len()
+        invariant i <= items.len(), forall|j: int| 0 <= j < i ==> (#[trigger] items@[j]).len > 0,
+        decreases items.len() - i,
+    {
+        if items[i].len == 0 { return false; }
+        i += 1;
+    }
+    true
+}
+
+/// Send every waiting query to every server.
+fn send_all(fd: i32, items: &[Exchange], tcp: &[Tcp; MAX_QUERIES], servers: &[Sock], len: usize)
+    requires items.len() <= MAX_QUERIES, len <= 28,
+{
+    let mut from = 0usize;
+    while let Some(i) = waiting(items, tcp, from)
+        invariant items.len() <= MAX_QUERIES, from <= items.len(), len <= 28,
+        decreases items.len() - from,
+    {
+        let mut k = 0usize;
+        while k < servers.len()
+            invariant k <= servers.len(), i < items.len(), len <= 28,
+            decreases servers.len() - k,
+        {
+            kernel::send(fd, items[i].query, &servers[k], len);
+            k += 1;
+        }
+        from = i + 1;
+    }
+}
+
+/// The exchange loop. The last entry of `polls` is the UDP socket, and `state`
+/// the caller's cancellation state. The clock ends it, so no end is claimed.
+#[verifier::exec_allows_no_decreases_clause]
+fn run(items: &mut [Exchange], conf: &Conf, polls: &mut [Poll; WATCHED], servers: &[Sock], family: i32, state: i32)
+    requires alike(old(items)@), same(old(items)@, old(items)@),
+    ensures same(final(items)@, old(items)@),
+{
+    let ghost before = items@;
+    let len = address_len(family);
+    let fd = polls[MAX_QUERIES].fd;
+    let mut tcp = [Tcp { active: false, sent: 0, got: 0, prefix: [0; 2] }; MAX_QUERIES];
+    let timeout = conf.timeout as u64 * 1000;
+    let retry = interval(timeout, conf.attempts);
+    let mut failures = 0usize;
+    let start = now();
+    let mut clock = start;
+    let mut sent: Option<u64> = None;
+    while clock.wrapping_sub(start) < timeout
+        invariant len <= 28, alike(before), before == old(items)@, same(items@, before),
+    {
+        if all_answered(items) { break; }
+        let last = match sent {
+            Some(t) if clock.wrapping_sub(t) < retry => t,
+            _ => {
+                send_all(fd, items, &tcp, servers, len);
+                sent = Some(clock);
+                failures = 2 * items.len();
+                clock
+            }
+        };
+        let left = last.wrapping_add(retry).saturating_sub(clock);
+        let ready = kernel::wait(polls, if left < 60_000 { left as i32 } else { 60_000 });
+        if ready > 0 {
+            receive_all(fd, items, &mut tcp, polls, servers, family, &mut failures, state);
+            if waiting(items, &tcp, 0).is_none() { polls[MAX_QUERIES].events = 0; }
+            let mut i = 0usize;
+            while i < items.len()
+                invariant i <= items.len(), before == old(items)@, same(items@, before),
+                decreases items.len() - i,
+            {
+                if !transfer(&mut items[i], &mut tcp[i], &mut polls[i]) { return; }
+                i += 1;
+            }
+        }
         clock = now();
     }
+}
+
+/// `run`, so that a cancelled thread closes the descriptors in `polls`. Trusted
+/// is only that the wrapper calls it once, with these arguments.
+#[verifier::external_body]
+#[inline(always)]
+fn guarded(items: &mut [Exchange], conf: &Conf, polls: &mut [Poll; WATCHED], servers: &[Sock], family: i32, state: i32)
+    requires alike(old(items)@), same(old(items)@, old(items)@),
+    ensures same(final(items)@, old(items)@),
+{
+    kernel::with_cleanup(polls, state, |polls| run(items, conf, polls, servers, family, state));
+}
+
+/// Exchange all queries. False only means that no socket could be set up; a
+/// query without an answer has length zero.
+pub(crate) fn exchange(items: &mut [Exchange], conf: &Conf) -> (r: bool)
+    requires alike(old(items)@), same(old(items)@, old(items)@),
+    ensures same(final(items)@, old(items)@),
+{
+    let mut to = [Sock([0; 28]); 3];
+    let used = match conf.servers.get(..conf.count) { Some(s) => s, None => &conf.servers };
+    // Restored on every path.
+    let state = kernel::mask();
+    let Some((fd, family)) = open(used, &mut to) else {
+        kernel::unmask(state);
+        return false;
+    };
+    let none = Poll { fd: -1, events: 0, revents: 0 };
+    let mut polls = [none, none, Poll { fd, events: POLLIN, revents: 0 }];
+    let servers = match to.get(..used.len()) { Some(s) => s, None => &to };
+    guarded(items, conf, &mut polls, servers, family, state);
+    true
+}
 }

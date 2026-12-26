@@ -10,24 +10,26 @@
 //! versions of lookups that velc-netdb limits to literals and local files.
 mod conf;
 mod hostent;
+mod kernel;
 mod name;
 mod query;
 mod transport;
 
 #[path = "../../velc-gate/src/lib.rs"]
 mod gate;
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
 
 use vstd::prelude::*;
 
-pub(crate) const AF_UNSPEC: i32 = 0;
-pub(crate) const EAI_NONAME: i32 = -2;
-pub(crate) const EAI_AGAIN: i32 = -3;
-pub(crate) const EAI_FAIL: i32 = -4;
-pub(crate) const EAI_NODATA: i32 = -5;
-pub(crate) const EAI_SYSTEM: i32 = -11;
-pub(crate) const MAPPED_PREFIX: [u8; 12] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff];
 
 verus! {
+pub const AF_UNSPEC: i32 = 0;
+pub const EAI_NONAME: i32 = -2;
+pub const EAI_AGAIN: i32 = -3;
+pub const EAI_FAIL: i32 = -4;
+pub const EAI_NODATA: i32 = -5;
+pub const EAI_SYSTEM: i32 = -11;
 pub const AF_INET: i32 = 2;
 pub const AF_INET6: i32 = 10;
 pub const MAX_ADDRESSES: usize = 48;
@@ -42,6 +44,13 @@ pub struct Address {
     pub(crate) key: i32,
 }
 impl Address {
+    pub(crate) const fn empty() -> (r: Self)
+        ensures r.family == 0, r.scope == 0, r.key == 0, r.bytes@ == Seq::new(16, |i: int| 0u8),
+    {
+        let r = Address { family: 0, scope: 0, bytes: [0; 16], key: 0 };
+        assert(r.bytes@ =~= Seq::new(16, |i: int| 0u8));
+        r
+    }
     /// The first bytes of `bytes`, up to 16, followed by zeros.
     pub(crate) fn new(family: i32, bytes: &[u8]) -> (r: Self)
         ensures r.family == family, r.scope == 0, r.key == 0,
@@ -62,25 +71,16 @@ impl Address {
         }
         Address { family, scope: 0, bytes: out, key: 0 }
     }
-}
-}
-impl Address {
-    pub(crate) const EMPTY: Self = Self {
-        family: 0,
-        scope: 0,
-        bytes: [0; 16],
-        key: 0,
-    };
     /// The IPv6 form of the address; IPv4 becomes v4-mapped.
-    pub(crate) fn wide(&self) -> [u8; 16] {
-        if self.family != AF_INET {
-            return self.bytes;
-        }
-        let mut out = [0; 16];
-        for (to, from) in out.iter_mut().zip(MAPPED_PREFIX.iter().chain(&self.bytes)) {
-            *to = *from;
-        }
+    pub(crate) fn wide(&self) -> (r: [u8; 16])
+        ensures r@ == transport::wide_form(*self),
+    {
+        if self.family != AF_INET { return self.bytes; }
+        let b = &self.bytes;
+        let out = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, b[0], b[1], b[2], b[3]];
+        assert(out@ =~= transport::wide_form(*self));
         out
     }
+}
 }
 const _: () = assert!(size_of::<Address>() == 28);

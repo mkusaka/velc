@@ -1,14 +1,11 @@
 //! Public `res_*` transport functions and answer parsing.
 use super::{
+    caller::{self, Room},
     conf,
-    gate::set_errno,
+    kernel::set_error,
     transport::{Exchange, exchange},
 };
-use core::{
-    arch::asm,
-    ffi::{CStr, c_char},
-    ptr, slice,
-};
+use core::{ffi::c_char, ptr};
 use vstd::prelude::*;
 
 core::arch::global_asm!(
@@ -33,9 +30,9 @@ unsafe extern "C" {
     fn __h_errno_location() -> *mut i32;
 }
 
+verus! {
 const EMSGSIZE: i32 = 90;
 
-verus! {
 /// h_errno for an answer: too short, name error, or success without records.
 fn classify(len: i32, code: u8, records: u16) -> (r: i32)
     ensures r == if len < 12 { 2i32 } else if code & 15 == 3 { 1i32 }
@@ -176,53 +173,191 @@ impl Answers {
         Some(Answer { kind: kind as u16, at, len })
     }
 }
-}
 
-pub(crate) fn set_h_errno(code: i32) {
-    // SAFETY: the runtime owns a slot for every thread.
+/// Trusted: the runtime owns a slot for every thread.
+#[verifier::external_body]
+pub(super) fn set_h_errno(code: i32) {
+    // SAFETY: see above.
     unsafe { __h_errno_location().write(code) }
 }
 
-/// Build a query. None means that the name cannot be encoded.
+/// Build a query. None means that the name cannot be encoded. Trusted because it
+/// calls C: the res_mkquery of the net unit, which gets the size of the buffer.
 ///
 /// # Safety
 /// `name` is a readable C string.
-pub(crate) unsafe fn make(
-    name: *const c_char,
-    class: i32,
-    kind: i32,
-    out: &mut [u8; 280],
-) -> Option<usize> {
+#[verifier::external_body]
+unsafe fn make_from(name: *const c_char, class: i32, kind: i32, out: &mut [u8; 280]) -> (r: Option<usize>)
+    ensures r matches Some(n) ==> n <= 280,
+{
     // SAFETY: caller contract and a live output buffer.
     let n = unsafe {
-        res_mkquery(
-            0,
-            name,
-            class,
-            kind,
-            ptr::null(),
-            0,
-            ptr::null(),
-            out.as_mut_ptr(),
-            280,
-        )
+        res_mkquery(0, name, class, kind, ptr::null(), 0, ptr::null(), out.as_mut_ptr(), 280)
     };
     usize::try_from(n).ok().filter(|n| *n <= 280)
 }
 
-/// Send one message. Err means failure; the length can exceed the buffer.
-pub(crate) fn send(query: &[u8], answer: &mut [u8]) -> Option<usize> {
-    let conf = conf::load().ok()?;
-    let mut items = [Exchange {
-        query,
-        answer,
-        len: 0,
-    }];
-    if !exchange(&mut items, &conf) {
-        return None;
+/// The same for a name in a buffer. Trusted: a slice with a zero byte is a C string.
+#[verifier::external_body]
+pub(super) fn make(name: &[u8], class: i32, kind: i32, out: &mut [u8; 280]) -> (r: Option<usize>)
+    requires exists|i: int| 0 <= i < name.len() && name@[i] == 0,
+    ensures r matches Some(n) ==> n <= 280,
+{
+    // SAFETY: the string ends in the slice.
+    unsafe { make_from(name.as_ptr().cast(), class, kind, out) }
+}
+
+/// Whether a function may report `n` bytes with a buffer of `room`: a longer TCP
+/// answer gives its full length.
+pub(crate) open spec fn reported(n: int, room: int) -> bool { 4 <= n && (n <= room || n <= 0xffff) }
+
+/// Send one message. None means failure; the length can exceed the buffer.
+pub(crate) fn send(query: &[u8], answer: &mut [u8]) -> (r: Option<usize>)
+    ensures r matches Some(n) ==> reported(n as int, old(answer).len() as int),
+{
+    let Ok(conf) = conf::load() else { return None; };
+    let mut items = [Exchange { query, answer, len: 0 }];
+    if !exchange(&mut items, &conf) { return None; }
+    let n = items[0].len;
+    if n > 0 { Some(n) } else { None }
+}
+
+/// # Safety
+/// As for `__res_send`, about `answer`.
+unsafe fn send_from(query: &[u8], answer: *mut u8, room: i32) -> (r: i32)
+    ensures r == -1 || reported(r as int, room as int),
+{
+    // Answers are only parsed safely from a buffer of the minimum DNS size.
+    if room >= 512 {
+        // SAFETY: the caller supplies `room` writable bytes.
+        let answer = unsafe { caller::filled(answer, room as usize) };
+        return match send(query, answer) { Some(n) => n as i32, None => -1 };
     }
-    let [item] = items;
-    (item.len > 0).then_some(item.len)
+    let mut small = [0u8; 512];
+    let room = if room < 0 { 0 } else { room as usize };
+    let Some(n) = send(query, &mut small) else { return -1; };
+    if let Some(part) = small.get(..if n < room { n } else { room }) {
+        // SAFETY: the caller supplies `room` writable bytes.
+        let mut out = unsafe { Room::new(answer, room) };
+        out.copy(part);
+    }
+    n as i32
+}
+
+/// # Safety
+/// As for `__res_send`.
+#[inline(always)]
+unsafe fn send_raw(message: *const u8, len: i32, answer: *mut u8, room: i32) -> (r: i32)
+    ensures r == -1 || reported(r as int, room as int),
+{
+    if len < 0 {
+        // The kernel refuses such a length, so the reference sends nothing.
+        set_error(EMSGSIZE);
+        return -1;
+    }
+    // SAFETY: caller contract.
+    unsafe { send_from(caller::bytes(message, len as usize), answer, room) }
+}
+
+/// A byte of an answer in the memory of the caller.
+///
+/// # Safety
+/// As for `res_query`: byte `i` is readable and has a value.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn received(answer: *const u8, i: usize) -> u8
+    requires i == 3 || i == 6 || i == 7,
+{
+    // SAFETY: the contract.
+    unsafe { answer.add(i).read() }
+}
+
+/// Send a query that was built, and look at the answer.
+///
+/// # Safety
+/// As for `res_query`.
+unsafe fn ask(q: &[u8; 280], n: Option<usize>, answer: *mut u8, room: i32) -> (r: i32)
+    requires n matches Some(n) ==> n <= 280,
+    ensures r == -1 || r >= 12 && reported(r as int, room as int),
+{
+    let Some(n) = n else { return -1; };
+    let Some(message) = q.get(..n) else { return -1; };
+    // SAFETY: the contract of the caller.
+    let r = unsafe { send_from(message, answer, room) };
+    // Like the reference, read a byte only if the ones before need it: the
+    // buffer can be shorter than the answer.
+    // SAFETY: at least 12 bytes were received.
+    let flags = if r < 12 { 0 } else { unsafe { received(answer, 3) } };
+    let empty = r >= 12 && flags & 15 == 0
+        // SAFETY: as above.
+        && unsafe { received(answer, 6) } == 0 && unsafe { received(answer, 7) } == 0;
+    let code = classify(r, flags, if empty { 0 } else { 1 });
+    if code != 0 {
+        set_h_errno(code);
+        return -1;
+    }
+    r
+}
+
+/// Store `a`, a dot and `b` in `to`, which has only zero bytes.
+pub(super) fn join(to: &mut [u8], a: &[u8], b: &[u8])
+    requires a.len() + b.len() + 1 < old(to).len(), forall|i: int| 0 <= i < old(to).len() ==> #[trigger] old(to)@[i] == 0,
+    ensures final(to).len() == old(to).len(),
+        forall|i: int| 0 <= i < final(to).len() ==> #[trigger] final(to)@[i] == (
+            if i < a.len() { a@[i] } else if i == a.len() { 46 }
+            else if i <= a.len() + b.len() { b@[i - a.len() - 1] } else { 0 }),
+{
+    let ghost size = to.len();
+    let mut i = 0usize;
+    while i < a.len()
+        invariant i <= a.len(), a.len() + b.len() + 1 < size, to.len() == size,
+            forall|j: int| 0 <= j < size ==> #[trigger] to@[j] == if j < i { a@[j] } else { 0 },
+        decreases a.len() - i,
+    {
+        to[i] = a[i];
+        i += 1;
+    }
+    to[i] = 46;
+    let start = i + 1;
+    i = 0;
+    while i < b.len()
+        invariant i <= b.len(), a.len() + b.len() + 1 < size, to.len() == size, start == a.len() + 1,
+            forall|j: int| 0 <= j < size ==> #[trigger] to@[j] == (
+                if j < a.len() { a@[j] } else if j == a.len() { 46 }
+                else if j < start + i { b@[j - start] } else { 0 }),
+        decreases b.len() - i,
+    {
+        to[start + i] = b[i];
+        i += 1;
+    }
+}
+
+/// # Safety
+/// As for `res_query`.
+#[inline(always)]
+unsafe fn query(name: *const c_char, class: i32, kind: i32, answer: *mut u8, room: i32) -> i32 {
+    let mut q = [0u8; 280];
+    // SAFETY: caller contract.
+    let n = unsafe { make_from(name, class, kind, &mut q) };
+    // SAFETY: caller contract.
+    unsafe { ask(&q, n, answer, room) }
+}
+
+/// # Safety
+/// As for `res_querydomain`.
+#[inline(always)]
+unsafe fn query_domain(name: *const u8, domain: *const u8, class: i32, kind: i32, answer: *mut u8, room: i32) -> i32 {
+    // SAFETY: two strings of the caller.
+    let (name, domain) = unsafe { (caller::measured(name), caller::measured(domain)) };
+    if name.len() > 253 || domain.len() > 253 - name.len() { return -1; }
+    let mut full = [0u8; 255];
+    join(&mut full, name, domain);
+    let mut q = [0u8; 280];
+    assert(full@[254] == 0);
+    let n = make(&full, class, kind, &mut q);
+    // SAFETY: caller contract.
+    unsafe { ask(&q, n, answer, room) }
+}
 }
 
 /// A message without bytes is sent as an empty datagram, as by the reference,
@@ -240,34 +375,8 @@ pub unsafe extern "C" fn __res_send(
     answer: *mut u8,
     room: i32,
 ) -> i32 {
-    let query = match usize::try_from(len) {
-        // The kernel refuses such a length, so the reference sends nothing.
-        Err(_) => {
-            set_errno(EMSGSIZE);
-            return -1;
-        }
-        Ok(0) => &[][..],
-        // SAFETY: len is positive, so the caller supplies that many bytes.
-        Ok(len) => unsafe { slice::from_raw_parts(message, len) },
-    };
-    // Answers are only parsed safely from a buffer of the minimum DNS size.
-    let mut small = [0u8; 512];
-    let room = room.max(0) as usize;
-    if room >= small.len() {
-        // SAFETY: no instructions. For the compiler this may write the buffer,
-        // so its bytes have values from here on, whatever they are. A slice
-        // asks for that, and a C caller need not have initialized them.
-        unsafe { asm!("/* {0} */", in(reg) answer, options(nostack, preserves_flags)) };
-        // SAFETY: the caller supplies `room` writable bytes, which have values.
-        let answer = unsafe { slice::from_raw_parts_mut(answer, room) };
-        return send(query, answer).map_or(-1, |n| n as i32);
-    }
-    let Some(n) = send(query, &mut small) else {
-        return -1;
-    };
-    // SAFETY: at most `room` bytes are written, and fewer than 512 are read.
-    unsafe { ptr::copy_nonoverlapping(small.as_ptr(), answer, n.min(room)) };
-    n as i32
+    // SAFETY: the same contract.
+    unsafe { send_raw(message, len, answer, room) }
 }
 
 /// # Safety
@@ -283,25 +392,8 @@ pub unsafe extern "C" fn res_query(
     answer: *mut u8,
     room: i32,
 ) -> i32 {
-    let mut q = [0u8; 280];
-    // SAFETY: caller contract.
-    unsafe {
-        let Some(n) = make(name, class, kind, &mut q) else {
-            return -1;
-        };
-        let r = __res_send(q.as_ptr(), n as i32, answer, room);
-        // Like the reference, read a byte only if the ones before need it:
-        // the buffer can be shorter than the answer.
-        let at = |i: usize| answer.add(i).read();
-        let flags = if r < 12 { 0 } else { at(3) };
-        let empty = r >= 12 && flags & 15 == 0 && at(6) == 0 && at(7) == 0;
-        let code = classify(r, flags, u16::from(!empty));
-        if code != 0 {
-            set_h_errno(code);
-            return -1;
-        }
-        r
-    }
+    // SAFETY: the same contract.
+    unsafe { query(name, class, kind, answer, room) }
 }
 
 /// # Safety
@@ -315,19 +407,6 @@ pub unsafe extern "C" fn res_querydomain(
     answer: *mut u8,
     room: i32,
 ) -> i32 {
-    let mut full = [0u8; 255];
-    // SAFETY: caller contract.
-    unsafe {
-        let (name, domain) = (
-            CStr::from_ptr(name).to_bytes(),
-            CStr::from_ptr(domain).to_bytes(),
-        );
-        if name.len().saturating_add(domain.len()) > 253 {
-            return -1;
-        }
-        for (to, from) in full.iter_mut().zip(name.iter().chain(b".").chain(domain)) {
-            *to = *from;
-        }
-        res_query(full.as_ptr().cast(), class, kind, answer, room)
-    }
+    // SAFETY: the same contract.
+    unsafe { query_domain(name.cast(), domain.cast(), class, kind, answer, room) }
 }

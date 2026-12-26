@@ -2,14 +2,16 @@
 //! of the netdb component.
 use super::{
     AF_INET, AF_INET6, Address,
-    conf::{self, Lines, space, token},
-    name::{RR_PTR, last_pointer, uncommented},
+    caller::{self, Room},
+    conf::{self, Lines, Name, Source, seek, token},
+    name::{RR_PTR, last_pointer, mapped, uncommented},
     query::{make, send, set_h_errno},
 };
 use core::{
     ffi::{c_char, c_void},
     ptr,
 };
+use vstd::prelude::*;
 
 core::arch::global_asm!(".hidden __velc_reverse_name");
 
@@ -48,63 +50,111 @@ unsafe extern "C" {
 
 const ERANGE: i32 = 34;
 
-/// Name of a reverse lookup query, terminated.
-fn reverse_query(a: &Address, out: &mut [u8; 80]) {
-    let wide = a.wide();
-    let mut slots = out.iter_mut();
-    let mut put = |b: u8| {
-        if let Some(s) = slots.next() {
-            *s = b;
-        }
-    };
-    let digit = |n: u8| if n < 10 { b'0' + n } else { b'a' + n - 10 };
-    let tail: &[u8] = if wide.starts_with(&super::MAPPED_PREFIX) {
-        for b in wide.iter().skip(12).rev() {
-            if *b >= 100 {
-                put(b'0' + b / 100);
-            }
-            if *b >= 10 {
-                put(b'0' + b / 10 % 10);
-            }
-            put(b'0' + b % 10);
-            put(b'.');
-        }
-        b"in-addr.arpa\0"
-    } else {
-        for b in wide.iter().rev() {
-            for n in [b & 15, b >> 4] {
-                put(digit(n));
-                put(b'.');
-            }
-        }
-        b"ip6.arpa\0"
-    };
-    for b in tail {
-        put(*b);
+verus! {
+/// Store `text` at `at`, and the position after it.
+fn put(out: &mut [u8; 80], at: usize, text: &[u8]) -> (r: usize)
+    requires at + text.len() <= 80,
+    ensures r == at + text.len(),
+        forall|i: int| 0 <= i < 80 ==> #[trigger] final(out)@[i] == if at <= i < r { text@[i - at] } else { old(out)@[i] },
+{
+    let ghost before = out@;
+    let mut i = 0usize;
+    while i < text.len()
+        invariant i <= text.len(), at + text.len() <= 80,
+            forall|j: int| 0 <= j < 80 ==> #[trigger] out@[j] == if at <= j < at + i { text@[j - at] } else { before[j] },
+        decreases text.len() - i,
+    {
+        out[at + i] = text[i];
+        i += 1;
     }
+    at + i
 }
 
-fn reverse_hosts(a: &Address, out: &mut [u8; 256]) -> bool {
-    let Ok(Some(mut lines)) = Lines::open(c"/etc/hosts") else {
-        return false;
-    };
-    let mut buf = [0u8; 512];
-    while let Some(line) = lines.next(&mut buf) {
-        let line = uncommented(line);
-        let Some(end) = line.iter().position(|b| space(*b)) else {
-            continue;
-        };
-        let Ok(Some(found)) = conf::literal(line.get(..end).unwrap_or_default(), 0) else {
-            continue;
-        };
-        if found.wide() != a.wide() || found.scope != a.scope {
-            continue;
+fn hex(n: u8) -> (r: u8)
+    requires n < 16,
+    ensures r == if n < 10 { 48 + n } else { 87 + n },
+{
+    if n < 10 { 48 + n } else { 87 + n }
+}
+
+/// Name of a reverse lookup query, terminated.
+fn reverse_query(a: &Address, out: &mut [u8; 80])
+    ensures exists|i: int| 0 <= i < 80 && #[trigger] final(out)@[i] == 0,
+{
+    let wide = a.wide();
+    let mut at = 0usize;
+    let mut k = 16usize;
+    if mapped(&wide) {
+        while k > 12
+            invariant 12 <= k <= 16, at <= (16 - k) * 4,
+            decreases k,
+        {
+            k -= 1;
+            let b = wide[k];
+            if b >= 100 { at = put(out, at, &[48 + b / 100]); }
+            if b >= 10 { at = put(out, at, &[48 + b / 10 % 10]); }
+            at = put(out, at, &[48 + b % 10, 46]);
         }
-        let name = token(line.get(end + 1..).unwrap_or_default()).0;
-        if name.len() < 256 {
+        at = put(out, at, b"in-addr.arpa");
+    } else {
+        while k > 0
+            invariant 0 <= k <= 16, at == (16 - k) * 4,
+            decreases k,
+        {
+            k -= 1;
+            let b = wide[k];
+            at = put(out, at, &[hex(b % 16), 46, hex(b / 16), 46]);
+        }
+        at = put(out, at, b"ip6.arpa");
+    }
+    out[at] = 0;
+    assert(out@[at as int] == 0);
+}
+
+fn same_bytes(a: &[u8; 16], b: &[u8; 16]) -> (r: bool)
+    ensures r == (a@ == b@),
+{
+    let mut i = 0usize;
+    while i < 16
+        invariant i <= 16, forall|j: int| 0 <= j < i ==> a@[j] == b@[j],
+        decreases 16 - i,
+    {
+        if a[i] != b[i] { return false; }
+        i += 1;
+    }
+    assert(a@ =~= b@);
+    true
+}
+
+/// Search /etc/hosts. That the file ends is not proved.
+#[verifier::exec_allows_no_decreases_clause]
+fn reverse_hosts(a: &Address, out: &mut Name) -> bool
+    requires old(out)@[255] == 0,
+    ensures final(out)@[255] == 0,
+{
+    let Ok(Some(mut lines)) = Lines::open(Source::Hosts) else { return false; };
+    let mut buf = [0u8; 512];
+    let own = a.wide();
+    while let Some(n) = lines.next(&mut buf)
+        invariant out@[255] == 0,
+    {
+        let n = uncommented(&mut buf, n);
+        let Some(line) = buf.get(..n) else { return false; };
+        let end = seek(line, 0, true);
+        if end == line.len() { continue; }
+        let Some(number) = line.get(..end) else { return false; };
+        let Ok(Some(found)) = conf::literal(number, 0) else { continue; };
+        if !same_bytes(&found.wide(), &own) || found.scope != a.scope { continue; }
+        let (from, to) = token(line, end + 1);
+        if to - from < 256 {
             *out = [0; 256];
-            for (to, from) in out.iter_mut().zip(name) {
-                *to = *from;
+            let mut i = 0usize;
+            while i < to - from
+                invariant from <= to <= line.len(), to - from < 256, out@[255] == 0,
+                decreases to - from - i,
+            {
+                out[i] = line[from + i];
+                i += 1;
             }
             return out[0] != 0;
         }
@@ -113,25 +163,39 @@ fn reverse_hosts(a: &Address, out: &mut [u8; 256]) -> bool {
 }
 
 /// Reverse lookup in /etc/hosts and then DNS. An empty text means no name.
-fn reverse(a: &Address) -> [u8; 256] {
+fn reverse(a: &Address) -> (r: Name)
+{
     let mut out = [0u8; 256];
-    if reverse_hosts(a, &mut out) {
-        return out;
-    }
+    if reverse_hosts(a, &mut out) { return out; }
     let mut name = [0u8; 80];
     reverse_query(a, &mut name);
     let mut q = [0u8; 280];
     let mut answer = [0u8; 512];
-    // SAFETY: the query name is terminated.
-    let Some(n) = (unsafe { make(name.as_ptr().cast(), 1, i32::from(RR_PTR), &mut q) }) else {
-        return out;
-    };
+    let Some(n) = make(&name, 1, RR_PTR as i32, &mut q) else { return out; };
     q[3] = 0;
-    if let Some(len) = send(q.get(..n).unwrap_or_default(), &mut answer) {
-        let packet = answer.get(..len.min(512)).unwrap_or_default();
-        last_pointer(packet, &mut out);
+    let Some(q) = q.get(..n) else { return out; };
+    if let Some(len) = send(q, &mut answer) {
+        if let Some(packet) = answer.get(..if len < 512 { len } else { 512 }) {
+            last_pointer(packet, &mut out);
+        }
     }
     out
+}
+
+/// # Safety
+/// As for `__velc_reverse_name`.
+#[inline(always)]
+unsafe fn reverse_name(bytes: *const u8, family: i32, scope: u32, out: *mut u8) -> i32 {
+    // SAFETY: caller contract.
+    let bytes = unsafe { caller::bytes(bytes, if family == AF_INET6 { 16 } else { 4 }) };
+    let mut a = Address::new(family, bytes);
+    a.scope = scope;
+    let name = reverse(&a);
+    // SAFETY: caller contract.
+    let mut out = unsafe { Room::new(out, 256) };
+    out.copy(&name);
+    if name[0] != 0 { 1 } else { 0 }
+}
 }
 
 /// Host part of the reference's getnameinfo without NI_NUMERICHOST: 1 and a
@@ -147,15 +211,8 @@ pub unsafe extern "C" fn __velc_reverse_name(
     scope: u32,
     out: *mut c_char,
 ) -> i32 {
-    // SAFETY: caller contract.
-    unsafe {
-        let size = if family == AF_INET6 { 16 } else { 4 };
-        let mut a = Address::new(family, core::slice::from_raw_parts(bytes, size));
-        a.scope = scope;
-        let name = reverse(&a);
-        out.cast::<[u8; 256]>().write(name);
-        i32::from(name[0] != 0)
-    }
+    // SAFETY: the same contract.
+    unsafe { reverse_name(bytes, family, scope, out.cast()) }
 }
 
 /// Retry `fill` with a doubling allocation kept in `slot`.

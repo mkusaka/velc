@@ -1,16 +1,16 @@
 //! Name to address lookup and address ordering.
+#[cfg(verus_keep_ghost)]
+use super::conf::{found, sane, spaced};
 use super::{
     AF_INET, AF_INET6, AF_UNSPEC, Address, EAI_AGAIN, EAI_FAIL, EAI_NODATA, EAI_NONAME, EAI_SYSTEM,
     MAX_ADDRESSES,
-    conf::{self, Conf, Lines, space, token},
-    gate::{error, raw, word},
-    query::{Answers, make},
-    transport::{Exchange, exchange},
+    caller::{self, Room},
+    conf::{self, Conf, Lines, Source, is_at, seek, space, token},
+    kernel,
+    query::{Answers, join, make},
+    transport::{Exchange, encode, exchange},
 };
-use core::{
-    ffi::{CStr, c_char},
-    ptr,
-};
+use core::{ffi::c_char, ptr};
 use vstd::prelude::*;
 
 core::arch::global_asm!(".hidden __velc_lookup_name");
@@ -23,21 +23,20 @@ unsafe extern "C" {
         to: *mut c_char,
         room: i32,
     ) -> i32;
-    fn pthread_setcancelstate(state: i32, old: *mut i32) -> i32;
 }
 
+verus! {
 const PASSIVE: i32 = 1;
 const NUMERICHOST: i32 = 4;
 const V4MAPPED: i32 = 8;
 const ALL: i32 = 16;
 
-verus! {
 const RR_A: u16 = 1;
 const RR_CNAME: u16 = 5;
 const RR_AAAA: u16 = 28;
 
-type Canon = [u8; 256];
-pub(crate) type List = [Address; MAX_ADDRESSES];
+type Canon = conf::Name;
+type List = [Address; MAX_ADDRESSES];
 
 /// Sort key of one destination, larger first: usable, same scope, same label,
 /// precedence, small scope, long common prefix and original order.
@@ -67,12 +66,11 @@ fn response_status(len: usize, code: u8) -> (r: Option<i32>)
         len >= 4 && code & 15 != 0 && code & 15 != 2 && code & 15 != 3 ==> r == Some(-4i32),
 {
     let c = code & 15;
-    if len < 4 || c == 2 { Some(EAGAIN_CODE) }
+    if len < 4 || c == 2 { Some(EAI_AGAIN) }
     else if c == 3 { Some(0) }
-    else if c != 0 { Some(-4) }
+    else if c != 0 { Some(EAI_FAIL) }
     else { None }
 }
-const EAGAIN_CODE: i32 = -3;
 
 /// Characters of a text in the current locale, or the largest number if it has
 /// an invalid sequence. Trusted because it calls C: mbstowcs reads up to the
@@ -153,14 +151,17 @@ fn text(buf: &[u8]) -> (r: &[u8])
 fn set_text(to: &mut Canon, from: &[u8])
     ensures ({
         let n = if from.len() < 255 { from.len() as int } else { 255 };
-        final(to)@[n] == 0 && forall|i: int| 0 <= i < n ==> #[trigger] final(to)@[i] == from@[i]
+        final(to)@[n] == 0 && (forall|i: int| 0 <= i < n ==> #[trigger] final(to)@[i] == from@[i])
+            && forall|i: int| n < i < 256 ==> #[trigger] final(to)@[i] == old(to)@[i]
     }),
 {
     let mut i = 0usize;
     while i < 255
         invariant i <= 255, i <= from.len(), forall|j: int| 0 <= j < i ==> #[trigger] to@[j] == from@[j],
+            forall|j: int| i <= j < 256 ==> #[trigger] to@[j] == old(to)@[j],
         ensures i <= 255, i == 255 || i == from.len(), i <= from.len(),
             forall|j: int| 0 <= j < i ==> #[trigger] to@[j] == from@[j],
+            forall|j: int| i <= j < 256 ==> #[trigger] to@[j] == old(to)@[j],
         decreases 255 - i,
     {
         let Some(&b) = from.get(i) else { break; };
@@ -175,6 +176,7 @@ fn set_text(to: &mut Canon, from: &[u8])
 /// address of the wrong size ends the message, as in the reference.
 fn collect(packet: &[u8], kind: u16, list: &mut List, count: usize, canon: &mut Canon) -> (r: usize)
     ensures count <= r, r == count || r <= MAX_ADDRESSES,
+        old(canon)@[255] == 0 ==> final(canon)@[255] == 0,
         forall|i: int| 0 <= i < count && i < MAX_ADDRESSES ==> #[trigger] final(list)@[i] == old(list)@[i],
 {
     let mut count = count;
@@ -182,7 +184,7 @@ fn collect(packet: &[u8], kind: u16, list: &mut List, count: usize, canon: &mut 
     let ghost before = list@;
     let mut answers = Answers::new(packet);
     while let Some(a) = answers.next(packet)
-        invariant start <= count, count == start || count <= MAX_ADDRESSES,
+        invariant old(canon)@[255] == 0 ==> canon@[255] == 0, start <= count, count == start || count <= MAX_ADDRESSES,
             forall|i: int| 0 <= i < start && i < MAX_ADDRESSES ==> #[trigger] list@[i] == before[i],
         decreases answers.left,
     {
@@ -215,206 +217,239 @@ pub(crate) fn last_pointer(packet: &[u8], out: &mut Canon) {
     }
 }
 pub const RR_PTR: u16 = 12;
-}
-const _: () = assert!(EAGAIN_CODE == EAI_AGAIN && EAI_FAIL == -4);
 
+/// The addresses that were found: the first `count` of the list.
 struct Found<'a> {
     list: &'a mut List,
     count: usize,
 }
-impl Found<'_> {
-    fn push(&mut self, a: Address) {
-        if let Some(slot) = self.list.get_mut(self.count) {
-            *slot = a;
-            self.count += 1;
+spec fn fits(f: Found) -> bool {
+    f.count <= MAX_ADDRESSES
+}
+impl<'a> Found<'a> {
+    fn push(&mut self, a: Address)
+        requires fits(*old(self)),
+        ensures fits(*final(self)), final(self).count >= old(self).count,
+            old(self).count < MAX_ADDRESSES ==> final(self).count == old(self).count + 1
+                && final(self).list@ == old(self).list@.update(old(self).count as int, a),
+    {
+        if self.count < MAX_ADDRESSES {
+            self.list[self.count] = a;
+            self.count = self.count + 1;
         }
     }
 }
 
-fn from_null(out: &mut Found, family: i32, flags: i32) {
+fn from_null(out: &mut Found, family: i32, flags: i32)
+    requires fits(*old(out)),
+    ensures fits(*final(out)),
+{
     let passive = flags & PASSIVE != 0;
     if family != AF_INET6 {
-        out.push(Address::new(
-            AF_INET,
-            if passive { &[] } else { &[127, 0, 0, 1] },
-        ));
+        let mut a = Address::empty();
+        a.family = AF_INET;
+        if !passive { a.bytes[0] = 127; a.bytes[3] = 1; }
+        out.push(a);
     }
     if family != AF_INET {
-        let mut a = Address::new(AF_INET6, &[]);
-        a.bytes[15] = u8::from(!passive);
+        let mut a = Address::empty();
+        a.family = AF_INET6;
+        if !passive { a.bytes[15] = 1; }
         out.push(a);
     }
 }
 
 /// Does `line` contain `name` as a word after its first byte?
-fn mentions(line: &[u8], name: &[u8]) -> bool {
-    line.windows(name.len()).enumerate().any(|(at, w)| {
-        at > 0
-            && w == name
-            && line.get(at - 1).is_some_and(|b| space(*b))
-            && line.get(at + name.len()).is_some_and(|b| space(*b))
-    })
-}
-
-/// A line of an address file without its comment.
-pub(crate) fn uncommented(line: &mut [u8]) -> &[u8] {
-    match line.iter().position(|b| *b == b'#') {
-        Some(at) => {
-            if let Some(b) = line.get_mut(at) {
-                *b = b'\n';
-            }
-            line.get(..at + 1).unwrap_or_default()
+fn mentions(line: &[u8], name: &[u8]) -> (r: bool)
+    ensures r == exists|at: int| 0 < at && at + name.len() < line.len() && #[trigger] found(line@, at, name@)
+        && spaced(line@[at - 1]) && spaced(line@[at + name.len()]),
+{
+    let mut at = 1usize;
+    while at < line.len() && name.len() < line.len() - at
+        invariant 0 < at, at <= line.len() || at == 1,
+            forall|k: int| 0 < k < at && k + name.len() < line.len() && #[trigger] found(line@, k, name@)
+                ==> !(spaced(line@[k - 1]) && spaced(line@[k + name.len()])),
+        decreases line.len() - at,
+    {
+        if is_at(line, at, name) && space(line[at - 1]) && space(line[at + name.len()]) {
+            return true;
         }
-        None => line,
+        at += 1;
     }
+    false
 }
 
-fn from_hosts(out: &mut Found, canon: &mut Canon, name: &[u8], family: i32) -> Result<(), i32> {
-    let mut lines = match Lines::open(c"/etc/hosts") {
+/// The length of a line of an address file without its comment, which begins
+/// with a newline from now on.
+pub(crate) fn uncommented(line: &mut [u8], n: usize) -> (r: usize)
+    requires n <= old(line).len(),
+    ensures r <= n, final(line).len() == old(line).len(),
+{
+    let mut i = 0usize;
+    while i < n && line[i] != 35
+        invariant i <= n <= line.len(),
+        decreases n - i,
+    {
+        i += 1;
+    }
+    if i == n { return n; }
+    line[i] = 10;
+    i + 1
+}
+
+/// Search /etc/hosts. That the file ends is not proved.
+#[verifier::exec_allows_no_decreases_clause]
+fn from_hosts(out: &mut Found, canon: &mut Canon, name: &[u8], family: i32) -> (r: Result<(), i32>)
+    requires fits(*old(out)), old(canon)@[255] == 0,
+    ensures fits(*final(out)), final(canon)@[255] == 0,
+{
+    let mut lines = match Lines::open(Source::Hosts) {
         Ok(Some(lines)) => lines,
-        Ok(None) => return Ok(()),
-        Err(()) => return Err(EAI_SYSTEM),
+        Ok(None) => { return Ok(()); }
+        Err(()) => { return Err(EAI_SYSTEM); }
     };
     let mut buf = [0u8; 512];
     let mut wrong_family = false;
     let mut named = false;
-    while out.count < MAX_ADDRESSES {
-        let Some(line) = lines.next(&mut buf) else {
-            break;
-        };
-        let line = uncommented(line);
-        if !mentions(line, name) {
-            continue;
+    while out.count < MAX_ADDRESSES
+        invariant fits(*out), canon@[255] == 0,
+    {
+        let Some(n) = lines.next(&mut buf) else { break; };
+        let n = uncommented(&mut buf, n);
+        let Some(line) = buf.get(..n) else { break; };
+        if !mentions(line, name) { continue; }
+        let end = seek(line, 0, true);
+        let Some(number) = line.get(..end) else { break; };
+        match conf::literal(number, family) {
+            Ok(Some(a)) => { out.push(a); }
+            Ok(None) => { continue; }
+            Err(_) => { wrong_family = true; }
         }
-        let end = line.iter().position(|b| space(*b)).unwrap_or(line.len());
-        match conf::literal(line.get(..end).unwrap_or_default(), family) {
-            Ok(Some(a)) => out.push(a),
-            Ok(None) => continue,
-            Err(_) => wrong_family = true,
-        }
-        if !named {
+        if !named && end < line.len() {
             // The first name of the first matching line is canonical.
-            let first = token(line.get(end + 1..).unwrap_or_default()).0;
-            if valid_host(first) {
-                named = true;
-                set_text(canon, first);
+            let (from, to) = token(line, end + 1);
+            if let Some(first) = line.get(from..to) {
+                if valid_host(first) {
+                    named = true;
+                    set_text(canon, first);
+                }
             }
         }
     }
-    if out.count == 0 && wrong_family {
-        Err(EAI_NODATA)
-    } else {
-        Ok(())
+    if out.count == 0 && wrong_family { Err(EAI_NODATA) } else { Ok(()) }
+}
+
+/// Build the query for one type of address.
+fn prepare(name: &Canon, kind: u16, q: &mut [u8; 280]) -> (r: Option<usize>)
+    requires name@[255] == 0,
+    ensures r matches Some(n) ==> n <= 280,
+{
+    let n = make(name, 1, kind as i32, q);
+    // No authenticated data flag.
+    q[3] = 0;
+    n
+}
+
+/// What became of the answers: None if their records are to be read.
+fn outcome(items: &[Exchange]) -> (r: Option<Result<(), i32>>) {
+    let mut i = 0usize;
+    while i < items.len()
+        invariant i <= items.len(),
+        decreases items.len() - i,
+    {
+        let code = match items[i].answer.get(3) { Some(&c) => c, None => 0 };
+        match response_status(items[i].len, code) {
+            None => {}
+            Some(0) => { return Some(Ok(())); }
+            Some(e) => { return Some(Err(e)); }
+        }
+        i += 1;
+    }
+    None
+}
+
+/// Store the addresses of one answer.
+fn read_answer(out: &mut Found, canon: &mut Canon, item: &Exchange, kind: u16)
+    requires fits(*old(out)), old(canon)@[255] == 0,
+    ensures fits(*final(out)), final(canon)@[255] == 0,
+{
+    let n = if item.len < item.answer.len() { item.len } else { item.answer.len() };
+    if let Some(packet) = item.answer.get(..n) {
+        out.count = collect(packet, kind, out.list, out.count, canon);
     }
 }
 
 /// Query both families as needed. Ok with no result means a name error.
-fn from_dns(
-    out: &mut Found,
-    canon: &mut Canon,
-    name: &Canon,
-    family: i32,
-    conf: &Conf,
-) -> Result<(), i32> {
-    let mut queries = [[0u8; 280]; 2];
-    let mut answers = [[0u8; 4800]; 2];
-    let mut kinds = [0u16; 2];
-    let mut lengths = [0usize; 2];
-    let mut n = 0;
-    for (skip, kind) in [(AF_INET6, RR_A), (AF_INET, RR_AAAA)] {
-        if family == skip {
-            continue;
-        }
-        let first = queries[0][0];
-        let (Some(q), Some(k), Some(l)) =
-            (queries.get_mut(n), kinds.get_mut(n), lengths.get_mut(n))
-        else {
-            break;
-        };
-        // SAFETY: `name` is terminated.
-        let Some(len) = (unsafe { make(name.as_ptr().cast(), 1, i32::from(kind), q) }) else {
-            return Ok(());
-        };
-        // No authenticated data flag; distinct identifiers.
-        q[3] = 0;
-        if n > 0 && q[0] == first {
-            q[0] = q[0].wrapping_add(1);
-        }
-        (*k, *l) = (kind, len);
-        n += 1;
+fn from_dns(out: &mut Found, canon: &mut Canon, name: &Canon, family: i32, conf: &Conf) -> (r: Result<(), i32>)
+    requires fits(*old(out)), old(canon)@[255] == 0, name@[255] == 0,
+    ensures fits(*final(out)), final(canon)@[255] == 0,
+{
+    let (mut q4, mut q6) = ([0u8; 280], [0u8; 280]);
+    let (mut a4, mut a6) = ([0u8; 4800], [0u8; 4800]);
+    let (four, six) = (family != AF_INET6, family != AF_INET);
+    let (mut n4, mut n6) = (0usize, 0usize);
+    if four {
+        let Some(n) = prepare(name, RR_A, &mut q4) else { return Ok(()); };
+        n4 = n;
     }
-    let [a0, a1] = &mut answers;
-    let mut items = [
-        Exchange {
-            query: queries[0].get(..lengths[0]).unwrap_or_default(),
-            answer: a0,
-            len: 0,
-        },
-        Exchange {
-            query: queries[1].get(..lengths[1]).unwrap_or_default(),
-            answer: a1,
-            len: 0,
-        },
-    ];
-    let items = items.get_mut(..n).unwrap_or_default();
-    if !exchange(items, conf) {
-        return Err(EAI_SYSTEM);
+    if six {
+        let Some(n) = prepare(name, RR_AAAA, &mut q6) else { return Ok(()); };
+        n6 = n;
+        // Distinct identifiers.
+        if four && q6[0] == q4[0] { q6[0] = q6[0].wrapping_add(1); }
     }
-    for item in items.iter() {
-        match response_status(item.len, item.answer.get(3).copied().unwrap_or(0)) {
-            None => {}
-            Some(0) => return Ok(()),
-            Some(e) => return Err(e),
-        }
-    }
+    let (Some(q4), Some(q6)) = (q4.get(..n4), q6.get(..n6)) else { return Ok(()); };
+    let mut items = [Exchange { query: q4, answer: &mut a4, len: 0 }, Exchange { query: q6, answer: &mut a6, len: 0 }];
+    let (from, to) = (if four { 0usize } else { 1 }, if six { 2usize } else { 1 });
+    let Some(used) = items.get_mut(from..to) else { return Ok(()); };
+    if !exchange(used, conf) { return Err(EAI_SYSTEM); }
+    if let Some(r) = outcome(used) { return r; }
     // IPv6 records first, then IPv4.
-    for (item, kind) in items.iter().zip(&kinds).rev() {
-        let packet = item
-            .answer
-            .get(..item.len.min(item.answer.len()))
-            .unwrap_or_default();
-        out.count = collect(packet, *kind, out.list, out.count, canon);
-    }
-    if out.count == 0 {
-        Err(EAI_NODATA)
-    } else {
-        Ok(())
-    }
+    if six { read_answer(out, canon, &items[1], RR_AAAA); }
+    if four { read_answer(out, canon, &items[0], RR_A); }
+    if out.count == 0 { Err(EAI_NODATA) } else { Ok(()) }
 }
 
-fn from_dns_search(
-    out: &mut Found,
-    canon: &mut Canon,
-    name: &[u8],
-    family: i32,
-) -> Result<(), i32> {
-    let conf = conf::load().map_err(|_| -1)?;
-    let dots = name.iter().filter(|b| **b == b'.').count();
-    let absolute = name.last() == Some(&b'.');
-    let base = name.strip_suffix(b".").unwrap_or(name);
-    if base.is_empty() || base.last() == Some(&b'.') {
-        return Err(EAI_NONAME);
+fn count_dots(name: &[u8]) -> (r: usize)
+    ensures r <= name.len(),
+{
+    let mut n = 0usize;
+    let mut i = 0usize;
+    while i < name.len()
+        invariant n <= i <= name.len(),
+        decreases name.len() - i,
+    {
+        if name[i] == 46 { n += 1; }
+        i += 1;
     }
-    if dots < conf.dots as usize && !absolute {
-        let mut rest = text(&conf.search);
-        loop {
-            let (domain, next) = token(rest);
-            rest = next;
-            if domain.is_empty() {
-                break;
-            }
-            if domain.len() >= 256 - base.len() - 1 {
-                continue;
-            }
+    n
+}
+
+fn from_dns_search(out: &mut Found, canon: &mut Canon, name: &[u8], family: i32) -> (r: Result<(), i32>)
+    requires fits(*old(out)), old(canon)@[255] == 0, 0 < name.len() < 255,
+    ensures fits(*final(out)), final(canon)@[255] == 0,
+{
+    let conf = match conf::load() { Ok(c) => c, Err(_) => { return Err(-1); } };
+    let absolute = name[name.len() - 1] == 46;
+    let Some(base) = name.get(..if absolute { name.len() - 1 } else { name.len() }) else { return Err(EAI_NONAME); };
+    if base.is_empty() || base[base.len() - 1] == 46 { return Err(EAI_NONAME); }
+    if count_dots(name) < conf.dots as usize && !absolute {
+        let search = text(&conf.search);
+        let mut at = 0usize;
+        loop
+            invariant fits(*out), canon@[255] == 0, at <= search.len(), base.len() < 255, sane(conf),
+            decreases search.len() - at,
+        {
+            let (from, to) = token(search, at);
+            let Some(domain) = search.get(from..to) else { break; };
+            if domain.is_empty() { break; }
+            at = to;
+            if domain.len() >= 256 - base.len() - 1 { continue; }
             let mut full = [0u8; 256];
-            for (to, from) in full.iter_mut().zip(base.iter().chain(b".").chain(domain)) {
-                *to = *from;
-            }
+            join(&mut full, base, domain);
             *canon = full;
             from_dns(out, canon, &full, family, &conf)?;
-            if out.count > 0 {
-                return Ok(());
-            }
+            if out.count > 0 { return Ok(()); }
         }
     }
     let mut full = [0u8; 256];
@@ -423,229 +458,255 @@ fn from_dns_search(
     from_dns(out, canon, &full, family, &conf)
 }
 
-struct Policy {
-    prefix: [u8; 16],
-    /// Leading bytes that must be equal, then a mask for the next byte.
-    len: usize,
-    mask: u8,
-    precedence: u8,
-    label: u8,
+/// RFC 6724 policy without the deprecated ranges: (precedence, label).
+fn policy_of(a: &[u8; 16]) -> (r: (u8, u8))
+    ensures r.0 <= 50,
+{
+    if loopback(a) { (50, 0) }
+    else if mapped(a) { (35, 4) }
+    else if a[0] == 0x20 && a[1] == 2 { (30, 2) }
+    else if a[0] == 0x20 && a[1] == 1 && a[2] == 0 && a[3] == 0 { (5, 5) }
+    else if a[0] & 0xfe == 0xfc { (3, 13) }
+    else { (40, 1) }
 }
-const fn policy(head: &[u8], len: usize, mask: u8, precedence: u8, label: u8) -> Policy {
-    let mut prefix = [0; 16];
-    let mut i = 0;
-    while i < head.len() {
-        prefix[i] = head[i];
+/// The number of zero bytes at the start.
+fn zeros(a: &[u8; 16]) -> (r: usize)
+    ensures r <= 16, forall|i: int| 0 <= i < r ==> a@[i] == 0, r < 16 ==> a@[r as int] != 0,
+{
+    let mut i = 0usize;
+    while i < 16 && a[i] == 0
+        invariant i <= 16, forall|j: int| 0 <= j < i ==> a@[j] == 0,
+        decreases 16 - i,
+    {
         i += 1;
     }
-    Policy {
-        prefix,
-        len,
-        mask,
-        precedence,
-        label,
-    }
+    i
 }
-/// RFC 6724 policy without the deprecated ranges.
-static POLICIES: [Policy; 5] = [
-    policy(
-        &[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-        15,
-        0xff,
-        50,
-        0,
-    ),
-    policy(&super::MAPPED_PREFIX, 11, 0xff, 35, 4),
-    policy(&[0x20, 2], 1, 0xff, 30, 2),
-    policy(&[0x20, 1], 3, 0xff, 5, 5),
-    policy(&[0xfc], 0, 0xfe, 3, 13),
-];
-/// (precedence, label)
-fn policy_of(a: &[u8; 16]) -> (u8, u8) {
-    POLICIES
-        .iter()
-        .find(|p| {
-            a.iter()
-                .zip(&p.prefix)
-                .enumerate()
-                .take(p.len + 1)
-                .all(|(i, (a, b))| (a ^ b) & (if i == p.len { p.mask } else { 0xff }) == 0)
-        })
-        .map_or((40, 1), |p| (p.precedence, p.label))
+fn loopback(a: &[u8; 16]) -> bool {
+    zeros(a) == 15 && a[15] == 1
 }
-fn scope_of(a: &[u8; 16]) -> u8 {
-    let loopback = u128::from_be_bytes(*a) == 1;
-    if a[0] == 0xff {
-        a[1] & 15
-    } else if a[0] == 0xfe && a[1] & 0xc0 == 0x80 || loopback {
-        2
-    } else if a[0] == 0xfe && a[1] & 0xc0 == 0xc0 {
-        5
-    } else {
-        14
+/// Whether an IPv4 address is in the IPv6 one.
+pub(crate) fn mapped(a: &[u8; 16]) -> (r: bool)
+    ensures r == (a@[10] == 0xff && a@[11] == 0xff && forall|i: int| 0 <= i < 10 ==> a@[i] == 0),
+{
+    zeros(a) == 10 && a[10] == 0xff && a[11] == 0xff
+}
+fn scope_of(a: &[u8; 16]) -> (r: u8)
+    ensures r <= 15,
+{
+    let b = a[1];
+    let low = b & 15;
+    assert(b & 15 <= 15) by (bit_vector);
+    if a[0] == 0xff { low }
+    else if a[0] == 0xfe && a[1] & 0xc0 == 0x80 || loopback(a) { 2 }
+    else if a[0] == 0xfe && a[1] & 0xc0 == 0xc0 { 5 }
+    else { 14 }
+}
+
+/// The number of leading bits that two addresses share.
+fn common_bits(a: &[u8; 16], b: &[u8; 16]) -> (r: u8)
+    ensures r <= 128,
+{
+    let mut i = 0usize;
+    while i < 16
+        invariant i <= 16,
+        decreases 16 - i,
+    {
+        let d = a[i] ^ b[i];
+        if d != 0 {
+            proof { vstd::std_specs::bits::axiom_u8_leading_zeros(d); }
+            return i as u8 * 8 + d.leading_zeros() as u8;
+        }
+        i += 1;
     }
+    128
 }
 
 /// Source address the kernel selects for a destination. The outer None means
 /// that the destination is unusable.
 fn source_for(a: &Address) -> Option<Option<[u8; 16]>> {
-    #[repr(C, align(4))]
-    struct Sock([u8; 28]);
-    let mut to = Sock([0; 28]);
-    let family = (a.family as u16).to_ne_bytes();
-    let (at, size, len) = if a.family == AF_INET6 {
-        (8, 16, 28)
-    } else {
-        (4, 4, 16)
-    };
-    // The reference stores port 65535, which has no byte order.
-    let head = [family[0], family[1], 0xff, 0xff];
-    for (to, from) in to.0.iter_mut().zip(head) {
-        *to = from;
-    }
-    for (to, from) in to.0.iter_mut().skip(at).zip(a.bytes.iter().take(size)) {
-        *to = *from;
-    }
-    if a.family == AF_INET6 {
-        for (to, from) in to.0.iter_mut().skip(24).zip(a.scope.to_ne_bytes()) {
-            *to = from;
+    let mut to = encode(a.family, a);
+    // The reference uses port 65535.
+    to.0[2] = 0xff;
+    to.0[3] = 0xff;
+    match kernel::source(a.family, &to, kernel::address_len(a.family)) {
+        None => None,
+        Some(None) => Some(None),
+        Some(Some(from)) => {
+            let (at, end) = if a.family == AF_INET6 { (8usize, 24usize) } else { (4, 8) };
+            match from.0.get(at..end) {
+                Some(bytes) => Some(Some(Address::new(a.family, bytes).wide())),
+                None => None,
+            }
         }
-    }
-    // SAFETY: live buffers with their sizes; the socket is closed here.
-    unsafe {
-        let fd = raw(41, [word(a.family), 0x80002, 17, 0, 0, 0]);
-        if error(fd) != 0 {
-            return None;
-        }
-        let mut result = None;
-        if error(raw(42, [fd, to.0.as_ptr().addr(), len, 0, 0, 0])) == 0 {
-            let mut from = Sock([0; 28]);
-            let mut size_out = len as u32;
-            let r = raw(
-                51,
-                [
-                    fd,
-                    from.0.as_mut_ptr().expose_provenance(),
-                    (&raw mut size_out).expose_provenance(),
-                    0,
-                    0,
-                    0,
-                ],
-            );
-            let bytes = from.0.get(at..at + size).unwrap_or_default();
-            result = Some((error(r) == 0).then(|| Address::new(a.family, bytes).wide()));
-        }
-        raw(3, [fd, 0, 0, 0, 0, 0]);
-        result
     }
 }
 
 /// Order destinations by a subset of RFC 6724.
-fn order(list: &mut [Address]) {
-    for (i, a) in list.iter_mut().enumerate() {
-        let to = a.wide();
+fn order(list: &mut [Address])
+    requires old(list).len() <= MAX_ADDRESSES,
+    ensures final(list).len() == old(list).len(),
+        forall|i: int, j: int| 0 <= i < j < final(list).len() ==> (#[trigger] final(list)@[i]).key >= (#[trigger] final(list)@[j]).key,
+{
+    let n = list.len();
+    let mut i = 0usize;
+    while i < n
+        invariant i <= n == list.len(), n <= MAX_ADDRESSES,
+        decreases n - i,
+    {
+        let to = list[i].wide();
         let (precedence, label) = policy_of(&to);
         let reach = scope_of(&to);
-        let (mut same_scope, mut same_label, mut prefix) = (false, false, 0);
-        let source = source_for(a);
+        let (mut same_scope, mut same_label, mut prefix) = (false, false, 0u8);
+        let source = source_for(&list[i]);
         if let Some(Some(from)) = source {
             same_scope = scope_of(&from) == reach;
             same_label = policy_of(&from).1 == label;
-            prefix = (u128::from_be_bytes(from) ^ u128::from_be_bytes(to)).leading_zeros() as u8;
+            prefix = common_bits(&from, &to);
         }
-        a.key = sort_key(
-            source.is_some(),
-            same_scope,
-            same_label,
-            precedence,
-            reach,
-            prefix,
-            i.min(47),
-        );
+        list[i].key = sort_key(source.is_some(), same_scope, same_label, precedence, reach, prefix, i);
+        i += 1;
     }
     // Keys are distinct, so any sorting method gives the same order.
-    for end in 1..list.len() {
+    let mut end = 1usize;
+    while end < n
+        invariant 1 <= end, end <= n || n == 0, n == list.len(),
+            forall|i: int, j: int| 0 <= i < j < end && j < n ==> (#[trigger] list@[i]).key >= (#[trigger] list@[j]).key,
+        decreases n - end,
+    {
         let mut at = end;
-        while let Some([a, b]) = at.checked_sub(1).and_then(|s| list.get_mut(s..=at)) {
-            if a.key >= b.key {
-                break;
-            }
-            core::mem::swap(a, b);
+        while at > 0 && list[at - 1].key < list[at].key
+            invariant at <= end < n == list.len(),
+                forall|i: int, j: int| 0 <= i < j <= end && j != at ==> (#[trigger] list@[i]).key >= (#[trigger] list@[j]).key,
+                forall|j: int| at < j <= end ==> list@[at as int].key >= (#[trigger] list@[j]).key,
+            decreases at,
+        {
+            let a = list[at - 1];
+            list[at - 1] = list[at];
+            list[at] = a;
             at -= 1;
         }
+        end += 1;
     }
 }
 
+/// Whether one of the first `count` has this family or, without `same`, another.
+fn some_family(list: &[Address], count: usize, family: i32, same: bool) -> (r: bool)
+    requires count <= list.len(),
+    ensures r ==> exists|i: int| 0 <= i < count && (#[trigger] list@[i].family == family) == same,
+{
+    let mut i = 0usize;
+    while i < count
+        invariant i <= count <= list.len(),
+        decreases count - i,
+    {
+        if (list[i].family == family) == same { return true; }
+        i += 1;
+    }
+    false
+}
+
+/// Turn the first `count` into mapped IPv6 addresses. Without `all`, IPv4 ones
+/// stay only if there are no others.
+fn map(list: &mut [Address], count: usize, all: bool) -> (r: usize)
+    requires count <= old(list).len(),
+    ensures r <= count, count > 0 ==> r > 0, final(list).len() == old(list).len(),
+        forall|i: int| 0 <= i < r ==> (#[trigger] final(list)@[i]).family == AF_INET6,
+{
+    let ghost size = list.len();
+    let mut kept = count;
+    if !all && some_family(list, count, AF_INET6, true) {
+        let ghost one = choose|i: int| 0 <= i < count && (#[trigger] list@[i].family == AF_INET6) == true;
+        kept = 0;
+        let mut i = 0usize;
+        while i < count
+            invariant kept <= i <= count <= size, list.len() == size,
+                0 <= one < count, kept > 0 || i <= one && list@[one].family == AF_INET6,
+            decreases count - i,
+        {
+            let a = list[i];
+            if a.family == AF_INET6 {
+                list[kept] = a;
+                kept += 1;
+            }
+            i += 1;
+        }
+    }
+    let mut i = 0usize;
+    while i < kept
+        invariant i <= kept <= count <= size, list.len() == size,
+            forall|j: int| 0 <= j < i ==> (#[trigger] list@[j]).family == AF_INET6,
+        decreases kept - i,
+    {
+        let mut a = list[i];
+        a.bytes = a.wide();
+        a.family = AF_INET6;
+        list[i] = a;
+        i += 1;
+    }
+    kept
+}
+
 /// The complete lookup. Returns the number of addresses.
-pub(crate) fn lookup(
-    list: &mut List,
-    canon: &mut Canon,
-    name: Option<&[u8]>,
-    mut family: i32,
-    mut flags: i32,
-) -> Result<usize, i32> {
+fn lookup(list: &mut List, canon: &mut Canon, name: Option<&[u8]>, family: i32, flags: i32) -> (r: Result<usize, i32>)
+    ensures r matches Ok(n) ==> 0 < n <= MAX_ADDRESSES, final(canon)@[255] == 0,
+{
     *canon = [0; 256];
     if let Some(name) = name {
-        if name.is_empty() || name.len() >= 255 {
-            return Err(EAI_NONAME);
-        }
+        if name.is_empty() || name.len() >= 255 { return Err(EAI_NONAME); }
         set_text(canon, name);
     }
     // A mapped IPv6 request looks up both families and converts the result.
-    if flags & V4MAPPED != 0 {
-        if family == AF_INET6 {
-            family = AF_UNSPEC;
-        } else {
-            flags &= !V4MAPPED;
-        }
-    }
-    let mut out = Found { list, count: 0 };
+    let mapping = flags & V4MAPPED != 0 && family == AF_INET6;
+    let family = if mapping { AF_UNSPEC } else { family };
+    let mut out = Found { list: &mut *list, count: 0 };
     match name {
-        None => from_null(&mut out, family, flags),
+        None => { from_null(&mut out, family, flags); }
         Some(name) => {
             if let Some(a) = conf::literal(name, family)? {
                 out.push(a);
             } else if flags & NUMERICHOST == 0 {
                 from_hosts(&mut out, canon, name, family)?;
-                if out.count == 0 {
-                    from_dns_search(&mut out, canon, name, family)?;
-                }
+                if out.count == 0 { from_dns_search(&mut out, canon, name, family)?; }
             }
         }
     }
     let mut count = out.count;
-    if count == 0 {
-        return Err(EAI_NONAME);
-    }
-    if flags & V4MAPPED != 0 {
-        let found = list.get_mut(..count).unwrap_or_default();
-        if flags & ALL == 0 && found.iter().any(|a| a.family == AF_INET6) {
-            let mut kept = 0;
-            for i in 0..count {
-                if let Some(a) = list.get(i).copied().filter(|a| a.family == AF_INET6)
-                    && let Some(slot) = list.get_mut(kept)
-                {
-                    *slot = a;
-                    kept += 1;
-                }
-            }
-            count = kept;
-        }
-        for a in list.iter_mut().take(count) {
-            a.bytes = a.wide();
-            a.family = AF_INET6;
-        }
-    }
-    let found = list.get_mut(..count).unwrap_or_default();
-    if count >= 2 && family != AF_INET && found.iter().any(|a| a.family != AF_INET) {
-        let mut state = 0;
-        // SAFETY: valid output slot; the state is restored.
-        unsafe { pthread_setcancelstate(1, &raw mut state) };
-        order(found);
-        // SAFETY: as above.
-        unsafe { pthread_setcancelstate(state, ptr::null_mut()) };
+    if count == 0 { return Err(EAI_NONAME); }
+    if mapping { count = map(list, count, flags & ALL != 0); }
+    if count >= 2 && family != AF_INET && some_family(list, count, AF_INET, false) {
+        let state = kernel::mask();
+        if let Some(found) = list.get_mut(..count) { order(found); }
+        kernel::unmask(state);
     }
     Ok(count)
+}
+
+/// # Safety
+/// As for `__velc_lookup_name`.
+#[inline(always)]
+unsafe fn look_up(list: *mut Address, canon: *mut u8, name: *const u8, family: i32, flags: i32) -> i32
+{
+    // SAFETY: caller contract.
+    let (mut list, mut out) = unsafe { (Room::new(list, MAX_ADDRESSES), Room::new(canon, 256)) };
+    let mut i = 0usize;
+    while i < MAX_ADDRESSES
+        invariant i <= MAX_ADDRESSES == list.all().len(),
+            forall|j: int| 0 <= j < i ==> (#[trigger] list.all()[j]).is_init(),
+        decreases MAX_ADDRESSES - i,
+    {
+        list.set(i, Address::empty());
+        i += 1;
+    }
+    let mut own = [0; 256];
+    let name = if name.addr() == 0 { None } else {
+        // SAFETY: caller contract.
+        Some(unsafe { caller::measured(name) })
+    };
+    let r = lookup(list.array::<MAX_ADDRESSES>(), &mut own, name, family, flags);
+    out.copy(&own);
+    match r { Ok(n) => n as i32, Err(e) => e }
+}
 }
 
 /// Complete form of the reference's private `__lookup_name`, for getaddrinfo:
@@ -662,14 +723,6 @@ pub unsafe extern "C" fn __velc_lookup_name(
     family: i32,
     flags: i32,
 ) -> i32 {
-    // SAFETY: caller contract. Both outputs are initialized before use.
-    unsafe {
-        let list = list.cast::<List>();
-        list.write([Address::EMPTY; MAX_ADDRESSES]);
-        let name = (!name.is_null()).then(|| CStr::from_ptr(name).to_bytes());
-        let mut own = [0; 256];
-        let r = lookup(&mut *list, &mut own, name, family, flags);
-        canon.cast::<Canon>().write(own);
-        r.map_or_else(|e| e, |n| n as i32)
-    }
+    // SAFETY: the same contract.
+    unsafe { look_up(list, canon.cast(), name.cast(), family, flags) }
 }
