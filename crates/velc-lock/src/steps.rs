@@ -4,9 +4,12 @@
 //! A thread sleeps only while the mark is there, a release that removes the
 //! mark wakes one thread, and a thread that was woken puts the mark back.
 //!
-//! The shipped code performs these steps, and `verification/liveness/lock.rs`
-//! proves from the same steps that a sleeping thread is never forgotten.
+//! The shipped code performs these steps and no others: the `History` in the
+//! invariant (`shared.rs`) only grows by a `step`, and no atomic operation or
+//! futex call can change the lock without it. `verification/liveness/lock.rs`
+//! proves from the same `Model` that a sleeping thread is never forgotten.
 //! Nothing here is executed.
+use super::history::Model;
 use vstd::prelude::*;
 
 verus! {
@@ -27,6 +30,16 @@ pub ghost struct Room {
     pub held: nat,
     /// How often some thread got the lock.
     pub taken: nat,
+}
+
+impl Model for Room {
+    /// A new lock.
+    #[inline(always)]
+    open spec fn start(self) -> bool {
+        self == Room { v: free(), asleep: 0, one: 0, awake: 0, held: 0, taken: 0 }
+    }
+    #[inline(always)]
+    open spec fn step(self, next: Self) -> bool { step(self, next) }
 }
 
 /// The lock has at most one owner, and a sleeping thread is announced in the
@@ -88,7 +101,6 @@ pub open spec fn step(a: Room, b: Room) -> bool {
     ||| wake_step(a, b)
 }
 
-/// This covers the kernel's steps too, so trusting them adds no contradiction.
 pub proof fn step_is_sound(a: Room, b: Room)
     requires sound(a), step(a, b),
     ensures sound(b),

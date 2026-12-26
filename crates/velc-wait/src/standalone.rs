@@ -333,41 +333,31 @@ fn wait_with(
 fn wake_at(address: usize, count: u32, shared: bool) {
     let _ = raw(202, address, futex_op(129, shared), count as usize, 0, 0, 0);
 }
+// The calls of the gate of a condition, which is always private.
+kernel_calls! {
+    unsigned, AtomicU32, u32;
+    wait(a, op, value, _time) {
+        let _ = wait_word(a, value, ptr::null(), 0, op == 0);
+        0
+    }
+    wake(a: &AtomicU32 => unsigned::id, op, n) if true => { wake_at(a.as_ptr().addr(), n, op == 1) }
+}
+parking! { unsigned, AtomicU32, u32; wake(op) if true }
+
 verus! {
-/// Sleeps while the word is `value`, as one `sleep_step`. Afterwards a
-/// `wake_step` may have woken the thread.
-#[verifier::external_body]
-#[inline(always)]
-fn park(a: &AtomicU32, value: u32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
-    requires of_unsigned(a, inv, marked()), marked()(value as int) == awaited(), may_owe(share, inv),
-    ensures may_owe(r@, inv),
-{
-    let _ = wait_word(a, value, ptr::null(), 0, false);
-    Tracked::assume_new()
-}
-
-/// Wakes one thread, as a `wake_step`. Only the address is used.
-#[verifier::external_body]
-#[inline(always)]
-fn unpark(a: &AtomicU32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
-    requires of_unsigned(a, inv, marked()), has(share, inv, owing()),
-    ensures has(r@, inv, nothing()),
-{
-    wake_at(a.as_ptr().addr(), 1, false);
-    Tracked::assume_new()
-}
-
 /// Returns as the owner of the gate of a condition.
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
-fn enter(a: &AtomicU32, Tracked(inv): Tracked<&Shared>) -> (r: Tracked<Share>)
-    requires of_unsigned(a, inv, marked()),
-    ensures has(r@, inv, owner()),
+fn enter(a: &AtomicU32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
+    requires of_unsigned(a, inv, marked(), 128), has(share, inv, nothing()),
+    ensures r@.id() == share.id(), has(r@, inv, owner()),
 {
     let mut resumed = false;
-    let tracked mut share = no_share(inv.constant().book);
+    let tracked mut mine = share;
     loop
-        invariant of_unsigned(a, inv, marked()), may_owe(share, inv), !resumed ==> has(share, inv, nothing()),
+        invariant
+            of_unsigned(a, inv, marked(), 128), mine.id() == share.id(), may_owe(mine, inv),
+            !resumed ==> has(mine, inv, nothing()),
     {
         let want = lock_handoff(1, resumed);
         proof { small(want); }
@@ -377,13 +367,13 @@ fn enter(a: &AtomicU32, Tracked(inv): Tracked<&Shared>) -> (r: Tracked<Share>)
             got = unsigned::exchange(a, 0, want, Acquire, Tracked(&mut c.word));
             proof {
                 if got is Ok {
-                    share = if resumed { on_claim(&mut c, share, inv.constant(), before) }
-                        else { on_take(&mut c, share, inv.constant(), before) };
+                    mine = if resumed { on_claim(&mut c, mine, inv.constant(), before) }
+                        else { on_take(&mut c, mine, inv.constant(), before) };
                 }
             }
         });
         let v = match got {
-            Ok(_) => return Tracked(share),
+            Ok(_) => return Tracked(mine),
             Err(v) => v,
         };
         resumed = true;
@@ -394,13 +384,13 @@ fn enter(a: &AtomicU32, Tracked(inv): Tracked<&Shared>) -> (r: Tracked<Share>)
             set = unsigned::exchange(a, v, expected, Release, Tracked(&mut c.word));
             proof {
                 if set is Ok {
-                    share = on_claim(&mut c, share, inv.constant(), before);
+                    mine = on_claim(&mut c, mine, inv.constant(), before);
                 }
             }
         });
         if set.is_ok() {
-            let Tracked(after) = park(a, expected, Tracked(inv), Tracked(share));
-            proof { share = after; }
+            let Tracked(after) = park(a, 128, expected, Tracked(inv), Tracked(mine));
+            proof { mine = after; }
         }
     }
 }
@@ -415,8 +405,8 @@ proof fn small(want: u32)
 /// The owner of the gate leaves.
 #[inline(always)]
 fn give_back(a: &AtomicU32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
-    requires of_unsigned(a, inv, marked()), has(share, inv, owner()),
-    ensures has(r@, inv, nothing()),
+    requires of_unsigned(a, inv, marked(), 128), has(share, inv, owner()),
+    ensures r@.id() == share.id(), has(r@, inv, nothing()),
 {
     let tracked mut share = share;
     let old;
@@ -425,17 +415,22 @@ fn give_back(a: &AtomicU32, Tracked(inv): Tracked<&Shared>, Tracked(share): Trac
         old = unsigned::swap(a, 0, Release, Tracked(&mut c.word));
         proof { share = on_release(&mut c, share, inv.constant(), before); }
     });
-    if unlock_wakes(old) { unpark(a, Tracked(inv), Tracked(share)) } else { Tracked(share) }
+    if unlock_wakes(old) { unpark(a, 129, Tracked(inv), Tracked(share)) } else { Tracked(share) }
 }
 
 fn release(a: &AtomicU32) {
     let Tracked(inv) = live_marked(a);
-    let share = owned_by_caller(Tracked(inv));
-    give_back(a, Tracked(inv), share);
+    let Tracked(share) = owned_by_caller(Tracked(inv));
+    let Tracked(_share) = give_back(a, Tracked(inv), Tracked(share));
+    assert(_share.id() == share.id() && has(_share, inv, nothing()));
 }
 
 fn queue_lock(a: &AtomicU32) {
-    enter(a, live_marked(a));
+    let Tracked(inv) = live_marked(a);
+    let Tracked(share) = arrive(Tracked(inv));
+    let ghost me = share.id();
+    let Tracked(_share) = enter(a, Tracked(inv), Tracked(share));
+    assert(_share.id() == me && has(_share, inv, owner()));
 }
 }
 fn mark_and_wait(a: &AtomicU32, v: u32, ts: *const Timespec, clock: u32, shared: bool) -> i32 {

@@ -1,14 +1,24 @@
 //! A thread that waits for the library's lock does not sleep for ever, unless
 //! others keep getting the lock.
 //!
-//! The state and the steps are those of `crates/velc-lock/src/steps.rs`, which
-//! the shipped code is verified to perform. Assumed: a thread that can run
-//! runs at some time, and an owner releases the lock at some time.
+//! The state, its start and the steps are those of `crates/velc-lock/src/steps.rs`.
+//! The shipped code is verified to keep a `history` made of them, which every
+//! atomic operation and every futex call extends, and `the_code_is_modelled` says
+//! that such histories are exactly the beginnings of the runs here.
+//!
+//! Assumed is `fair`: a thread that can run runs at some time, and an owner
+//! releases the lock at some time. The theorem is about the model; that the
+//! code between these moments ends is a part of `fair` and not proved.
 use verus_temporal_logic::{action::*, defs::*, rules::*};
 use vstd::prelude::*;
 
+mod begin;
+#[path = "../../crates/velc-lock/src/history.rs"]
+mod history;
 #[path = "../../crates/velc-lock/src/steps.rs"]
 mod steps;
+use begin::*;
+use history::*;
 use steps::*;
 
 verus! {
@@ -50,18 +60,19 @@ proof fn actions_are_steps(a: Room, b: Room)
 {
 }
 
-spec fn start() -> StatePred<Room> {
-    |s: Room| s == (Room { v: free(), asleep: 0, one: 0, awake: 0, held: 0, taken: 0 })
+/// What the shipped code keeps is what the model speaks about.
+proof fn the_code_is_modelled(h: Seq<Room>)
+    ensures history(h) <==> begins(h),
+{
+    histories_are_beginnings(h);
 }
-
-spec fn next() -> ActionPred<Room> { |a: Room, b: Room| step(a, b) }
 
 spec fn fair() -> TempPred<Room> {
     wake().weak_fairness(()).and(release().weak_fairness(())).and(claim().weak_fairness(()))
 }
 
 pub closed spec fn runs() -> TempPred<Room> {
-    lift_state(start()).and(always(lift_action(next()))).and(fair())
+    unfair::<Room>().and(fair())
 }
 
 pub open spec fn invariant() -> StatePred<Room> { |s: Room| sound(s) }
@@ -133,7 +144,7 @@ proof fn always_sound(after: ActionPred<Room>)
     let spec = runs();
     let inv = invariant();
     let (n, a) = (lift_action(next()), lift_action(after));
-    init_invariant(spec, start(), next(), inv);
+    init_invariant(spec, starts::<Room>(), next(), inv);
     assert forall|e: Execution<Room>| #[trigger] spec.satisfied_by(e) implies always(a).satisfied_by(e) by {
         assert(spec.implies(always(lift_state(inv))).satisfied_by(e));
         assert forall|i: nat| #[trigger] a.satisfied_by(e.suffix(i)) by {

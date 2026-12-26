@@ -244,25 +244,24 @@ units = {
 }
 # A permission may only appear from nothing where a trusted body says so.
 conjured = {
-    ("sem", "standalone"): 2, ("lock", "lib"): 2, ("lock", "proof"): 5, ("wait", "standalone"): 8,
+    ("sem", "standalone"): 2, ("lock", "proof"): 5, ("wait", "standalone"): 6,
     ("wait", "normal"): 4, ("sync", "standalone"): 1, ("thread_sync_extra", "standalone"): 3,
-    ("stdio", "stream_lock"): 2, ("alloc", "resize_tx"): 4, ("env", "decisions"): 2,
+    ("alloc", "resize_tx"): 4, ("env", "decisions"): 2,
     ("regex", "block"): 1,
 }
 trust = {
     # The C caller's promise and its memory, one address, what the kernel does and
-    # cancellation. `Queue` is the kernel's list of sleeping threads.
+    # cancellation.
     ("sem", "standalone"): {"live", "fresh", "place", "store", "malformed", "word", "kernel_wait", "kernel_wake",
                             "hold_cancellation", "allow_cancellation", "cancellation_point", "fail", "pause"},
-    ("sem", "shared"): {"Queue"},
-    # The same for the locks. `Permission` is the right to change one word.
+    # The same for the locks. `Permission` is the right to change one word, and
+    # `Queue` is the kernel's list of the threads that sleep on it.
+    ("lock", "futex"): {"Queue", "kernel_wait", "kernel_wake"},
     ("lock", "word"): {"exchange", "exchange_weak", "swap", "store", "glance", "observe", "Permission"},
     ("lock", "proof"): {"live_signed", "live_unsigned", "live_crowd", "owned_by_caller", "part_of_caller"},
-    ("lock", "lib"): {"park", "unpark", "pause"},
-    ("stdio", "stream_lock"): {"park", "unpark"},
-    ("thread_sync_extra", "standalone"): {"park", "unpark", "park_once", "unpark_once", "relax"},
+    ("lock", "lib"): {"pause"},
+    ("thread_sync_extra", "standalone"): {"park_once", "unpark_once", "relax", "live_spin", "live_barrier", "doze", "register", "depart"},
     ("sync", "standalone"): {"park", "unpark", "address", "expired", "count_waiter", "pause"},
-    ("wait", "standalone"): {"park", "unpark"},
     ("wait", "normal"): {"live", "owned_by_caller", "add_one", "subtract_one", "read_count", "park", "unpark",
                          "address", "relax"},
     ("alloc", "usable"): {"assume_owned", "read_nominal"},
@@ -326,7 +325,7 @@ def check_source(prefix):
         marker = "verifier::assume_unsupported_attributes"
         if marker in source:
             # Exact syntax/profile constraints are also checked by boundary.py.
-            funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[[^\]]+\]\s*pub (?:unsafe )?extern "C" fn (\w+)', source)
+            funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[[^\]]+\]\s*(?:pub (?:unsafe )?extern "C" )?fn (\w+)', source)
             if prefix in ("intparse", "wintparse", "pattr", "sync", "wait"):
                 pairs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*pub (?:unsafe )?extern "C" fn (\w+)', source)
                 if any(label != name for label, name in pairs):
@@ -341,6 +340,8 @@ def check_source(prefix):
                 "sync": "pthread_rwlockattr_destroy pthread_rwlock_destroy",
                 "pattr": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy",
                 "wait": "mtx_destroy cnd_destroy",
+                "stdio": "contended",
+                "thread_sync_extra": "pthread_barrier_wait pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
                 "sem": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
             }.get(prefix, "").split()
             if not exports or sorted(funcs) != sorted(exports) or len(funcs) != source.count(marker):

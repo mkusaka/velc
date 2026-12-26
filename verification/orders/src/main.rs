@@ -154,7 +154,7 @@ fn meet(b: &Guarded<extra::Barrier>, id: u32) {
     if id == 1 {
         b.add();
     }
-    let last = extra::meet(&b.0);
+    let last = extra::join(&b.0);
     assert_eq!(b.get(), 1);
     if last {
         extra::destroy(&b.0);

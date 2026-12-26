@@ -65,7 +65,7 @@ def replace(text, *changes):
 
 
 def function(text, name):
-    start = re.search(rf"^fn {name}\(", text, re.M).start()
+    start = re.search(rf"^fn {name}[(<]", text, re.M).start()
     return text[start:re.compile(r"^(\S.*)?\}\n", re.M).search(text, start).end()]
 
 
@@ -73,6 +73,12 @@ def functions(text, names):
     """Functions with and without contracts, in the macro that removes these."""
     text = text.replace("pub unsafe extern \"C\" fn ", "fn ").replace("unsafe fn ", "fn ")
     return "verus! {\n" + "".join(function(text, n) for n in names.split()) + "}\n"
+
+
+def calls(text):
+    """The futex calls of a component, which macros make."""
+    start = text.index("kernel_calls! {")
+    return text[start:text.index("}\n", text.index("parking! {", start)) + 2]
 
 
 def structure(text, name):
@@ -88,32 +94,33 @@ def sources(tree, row=None):
             text = replace(text, (row[1], row[2]))
         return text.replace("core::sync::atomic", "loom::sync::atomic")
     tree.mkdir(parents=True)
-    for name in ("proof", "word"):
+    for name in ("proof", "word", "futex"):
         (tree / f"{name}.rs").write_text(read(f"velc-lock/src/{name}.rs"))
     pause = ("core::hint::spin_loop();", "loom::thread::yield_now();")
     lock = read(LOCK)
-    lock = replace(lock[:lock.index("#[repr(transparent)]")], pause, ("SPINS: u32 = 100", "SPINS: u32 = 1"))
+    lock = replace(lock[:lock.index("// Plain `inline`")], pause, ("SPINS: u32 = 100", "SPINS: u32 = 1"),
+                   ("const fn new", "fn new"))
     (tree / "lock.rs").write_text("\n".join(l for l in lock.splitlines() if not l.startswith("//!")) + """
 fn futex(a: &AtomicI32, _: usize, value: i32) { crate::kernel::wait_signed(a, value); }
 fn wake(a: *const AtomicI32) { crate::kernel::wake(a.addr(), 1); }
-pub fn new() -> AtomicI32 { AtomicI32::new(FREE) }
-pub fn with(a: &AtomicI32, _: u32, inside: &dyn Fn()) {
-    if !try_owned(a) { wait_owned(a); }
+pub fn new() -> Lock { Lock::new() }
+pub fn with(a: &Lock, _: u32, inside: &dyn Fn()) {
+    a.acquire();
     inside();
-    release_owned(a);
+    a.release();
 }
 """)
     stream = read(STREAM)
     stream = replace(stream[:stream.index("unsafe extern")], ('#[path = "../../velc-lock/src/proof.rs"]', '#[path = "proof.rs"]'))
     (tree / "stream.rs").write_text(stream + """
-fn futex(a: &AtomicU32, operation: usize, value: u32) {
+fn futex(a: &AtomicU32, operation: i32, value: u32) {
     if operation == 128 { crate::kernel::wait(a, value); } else { crate::kernel::wake(a as *const AtomicU32 as usize, 1) }
 }
-pub fn new() -> AtomicU32 { AtomicU32::new(0) }
-pub fn with(a: &AtomicU32, id: u32, inside: &dyn Fn()) {
-    if !attempt(a, id, live_marked(a)).0 { contend(a, id, live_marked(a)); }
+pub fn new() -> Lock { Lock { owner: AtomicU32::new(0), depth: AtomicU32::new(0) } }
+pub fn with(a: &Lock, id: u32, inside: &dyn Fn()) {
+    a.own(id, 0);
     inside();
-    give_back(a, live_marked(a), owned_by_caller(live_marked(a)));
+    a.free();
 }
 """)
     unit = read(WAIT)
@@ -135,7 +142,7 @@ use proof::{word::unsigned, *};
 use vstd::invariant::open_atomic_invariant;
 pub struct Timespec;
 const SPINS: u32 = 1;
-""" + (functions(unit, "mark exit_wakes unlock_wakes wait_retry lock_handoff enter give_back release queue_lock park unpark"
+""" + (calls(unit) + functions(unit, "mark exit_wakes unlock_wakes wait_retry lock_handoff enter give_back release queue_lock"
                 " remove_unsignaled condition_result condition_kind")
         + "".join(structure(unit, n) for n in ("Cond", "Waiter"))
         + functions(unit, "private_cond_wait signal")).replace(".as_ptr().addr()", ".at()") + """
@@ -216,12 +223,14 @@ use vstd::{invariant::open_atomic_invariant, prelude::*};
 mod proof;
 use proof::{word::unsigned, *};
 const TAKEN: u32 = 16;
-""" + replace(functions(unit, "spin_wait spin_give_back spin_try spin_lock spin_trylock spin_unlock relax"), pause)
+""" + calls(unit) + replace(functions(unit, "spin_wait spin_give_back spin_try live_spin pthread_spin_lock pthread_spin_trylock"
+                                         " pthread_spin_unlock relax"), pause)
         + functions(unit, "once_state once_restore once_notify live_once park_once unpark_once begin_once end_once try_once"
                 " finish_once wait wake gate_handoff gate_waiting barrier_wake barrier_route registered next_phase"
-                " last_leaver park unpark enter give_back gate_lock gate_unlock")
+                " last_leaver enter give_back gate_lock gate_unlock live_barrier doze register depart meet")
+          .replace("b.leaving.as_ptr()", "&raw const b.leaving")
         + structure(unit, "Barrier")
-        + functions(unit, "pthread_barrier_wait pthread_barrier_destroy").replace("b.leaving.as_ptr()", "&raw const b.leaving") + """
+        + functions(unit, "pthread_barrier_wait pthread_barrier_destroy") + """
 fn futex(a: &AtomicU32, operation: usize, value: u32) { futex_addr(a, operation, value) }
 fn futex_addr(a: *const AtomicU32, operation: usize, value: u32) {
     // SAFETY: a waiter names a live word.
@@ -234,15 +243,16 @@ pub fn once(a: &AtomicU32, init: impl Fn() -> bool) {
 }
 /// The second thread tries before it waits.
 pub fn spin(a: &AtomicU32, id: u32, inside: &dyn Fn()) {
-    if id != 2 || spin_trylock(a) != 0 { spin_lock(a); }
+    let p = (&raw const *a).cast_mut();
+    if id != 2 || pthread_spin_trylock(p) != 0 { pthread_spin_lock(p); }
     inside();
-    spin_unlock(a);
+    pthread_spin_unlock(p);
 }
 pub fn new_barrier(threads: u32) -> Barrier {
     let zero = || AtomicU32::new(0);
     Barrier { gate: zero(), phase: zero(), limit_minus_one: threads - 1, arrived: zero(), leaving: zero(), reserved: [0; 3] }
 }
-pub fn meet(b: &Barrier) -> bool { pthread_barrier_wait((&raw const *b).cast_mut()) == -1 }
+pub fn join(b: &Barrier) -> bool { pthread_barrier_wait((&raw const *b).cast_mut()) == -1 }
 /// Other data is in the memory afterwards. `untouched` says whether it stays.
 pub fn destroy(b: &Barrier) {
     assert_eq!(pthread_barrier_destroy((&raw const *b).cast_mut()), 0);

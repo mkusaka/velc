@@ -97,9 +97,15 @@ pub open spec fn kept(book: Book, at: Loc) -> bool {
 
 pub open spec fn totals(book: Book) -> Counts { book.value()->Book_0 }
 
-pub tracked struct Share { r: Resource<Entry> }
+/// A part of the totals. It keeps its `id` while it changes, and outside of this
+/// file no other share can be shown to have the same one. So a function that
+/// promises to return the share of the caller, and says what is in it, cannot
+/// drop a debt by going on with an empty share.
+pub tracked struct Share { r: Resource<Entry>, ghost id: int }
 
 impl Share {
+    pub closed spec fn id(self) -> int { self.id }
+
     pub closed spec fn has(self, at: Loc, c: Counts) -> bool {
         self.r.loc() == at && self.r.value() == Entry::Share(c)
     }
@@ -108,7 +114,13 @@ impl Share {
 pub proof fn no_share(at: Loc) -> (tracked out: Share)
     ensures out.has(at, nothing()),
 {
-    Share { r: Resource::create_unit(at) }
+    Share { r: Resource::create_unit(at), id: arbitrary() }
+}
+
+pub proof fn new_book() -> (tracked out: Book)
+    ensures kept(out, out.loc()), totals(out) == nothing(),
+{
+    Resource::alloc(Entry::Book(nothing(), nothing()))
 }
 
 /// Changes the totals and a share by the same amount.
@@ -119,12 +131,13 @@ pub proof fn settle(tracked book: &mut Book, tracked share: Share, at: Loc, held
         share.has(at, held),
         within(held, totals(*old(book))) ==> sum(total, held) == sum(totals(*old(book)), new),
     ensures
-        out.has(at, new),
+        out.id() == share.id(), out.has(at, new),
         within(held, totals(*old(book))),
         kept(*final(book), at),
         totals(*final(book)) == total,
 {
     let t = totals(*book);
+    let ghost id = share.id;
     let tracked mut mine = Resource::alloc(Entry::unit());
     vstd::modes::tracked_swap(book, &mut mine);
     let tracked whole = mine.join(share.r);
@@ -140,7 +153,7 @@ pub proof fn settle(tracked book: &mut Book, tracked share: Share, at: Loc, held
     let tracked (left, right) = whole.split(Entry::Book(total, nothing()), Entry::Share(new));
     let tracked mut left = left;
     vstd::modes::tracked_swap(book, &mut left);
-    Share { r: right }
+    Share { r: right, id }
 }
 
 }

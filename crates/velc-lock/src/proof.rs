@@ -11,6 +11,9 @@ use vstd::prelude::*;
 
 #[cfg(verus_keep_ghost)]
 pub(crate) mod crowd;
+pub(crate) mod futex;
+#[cfg(verus_keep_ghost)]
+pub(crate) mod history;
 #[cfg(verus_keep_ghost)]
 pub(crate) mod ledger;
 #[cfg(verus_keep_ghost)]
@@ -26,12 +29,22 @@ pub(crate) mod shared {
     pub struct Share;
     pub struct Meaning;
 }
-#[cfg(not(verus_keep_ghost))]
-pub(crate) use shared::{Meaning, Share, Shared, SharedCrowd};
+// Not every component needs both.
+#[allow(unused_imports)]
+pub(crate) use futex::{kernel_calls, parking};
 #[cfg(verus_keep_ghost)]
 use word::{signed, unsigned};
 #[cfg(verus_keep_ghost)]
-pub(crate) use {crowd::*, ledger::*, shared::*, steps::*};
+pub(crate) use {
+    crowd::*, futex::*, history::*, ledger::*, shared::*, steps::*,
+    vstd::open_atomic_invariant_in_proof, word::Permission,
+};
+#[cfg(not(verus_keep_ghost))]
+#[allow(unused_imports)]
+pub(crate) use {
+    futex::Queue,
+    shared::{Meaning, Share, Shared, SharedCrowd},
+};
 
 verus! {
 
@@ -67,16 +80,36 @@ pub open spec fn marked() -> spec_fn(int) -> int {
 }
 
 pub open spec fn of_signed(a: &AtomicI32, inv: &Shared) -> bool {
-    inv.constant().word == signed::id(a) && inv.constant().view == plain()
+    &&& inv.constant().word == signed::id(a)
+    &&& inv.constant().view == plain() && inv.constant().flag == 128
 }
 
-pub open spec fn of_unsigned(a: &AtomicU32, inv: &Shared, view: spec_fn(int) -> int) -> bool {
-    inv.constant().word == unsigned::id(a) && inv.constant().view == view
+pub open spec fn of_unsigned(a: &AtomicU32, inv: &Shared, view: spec_fn(int) -> int, flag: int) -> bool {
+    &&& inv.constant().word == unsigned::id(a)
+    &&& inv.constant().view == view && inv.constant().flag == flag
 }
 
 pub open spec fn has(share: Share, inv: &Shared, c: Counts) -> bool { share.has(inv.constant().book, c) }
 
 pub open spec fn may_owe(share: Share, inv: &Shared) -> bool { duty(share, inv.constant()) }
+
+/// A thread that comes to a lock has and owes nothing.
+#[inline(always)]
+pub fn arrive(Tracked(inv): Tracked<&Shared>) -> (r: Tracked<Share>)
+    ensures has(r@, inv, nothing()),
+{
+    Tracked(no_share(inv.constant().book))
+}
+
+/// The answer to a caller who does not see the ghost state: it is told that it
+/// owns the lock if and only if its share `id` says so.
+#[inline(always)]
+pub fn told(got: bool, _id: Ghost<int>, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: bool)
+    requires share.id() == _id@, has(share, inv, if got { owner() } else { nothing() }),
+    ensures r == got,
+{
+    got
+}
 
 #[verifier::external_body]
 #[inline(always)]
@@ -87,23 +120,25 @@ pub fn live_signed(_a: &AtomicI32) -> (r: Tracked<&Shared>)
 }
 
 #[inline(always)]
-pub fn live_plain(a: &AtomicU32) -> (r: Tracked<&Shared>)
-    ensures of_unsigned(a, r@, plain()),
+pub fn live_plain(a: &AtomicU32, _op: usize) -> (r: Tracked<&Shared>)
+    requires _op == 0 || _op == 128,
+    ensures of_unsigned(a, r@, plain(), _op as int),
 {
-    live_unsigned(a, Ghost(plain()))
+    live_unsigned(a, Ghost(plain()), Ghost(_op as int))
 }
 
 #[inline(always)]
 pub fn live_marked(a: &AtomicU32) -> (r: Tracked<&Shared>)
-    ensures of_unsigned(a, r@, marked()),
+    ensures of_unsigned(a, r@, marked(), 128),
 {
-    live_unsigned(a, Ghost(marked()))
+    live_unsigned(a, Ghost(marked()), Ghost(128))
 }
 
 #[verifier::external_body]
 #[inline(always)]
-pub fn live_unsigned(_a: &AtomicU32, _view: Ghost<spec_fn(int) -> int>) -> (r: Tracked<&Shared>)
-    ensures of_unsigned(_a, r@, _view@),
+pub fn live_unsigned(_a: &AtomicU32, _view: Ghost<spec_fn(int) -> int>, _flag: Ghost<int>) -> (r: Tracked<&Shared>)
+    requires _flag@ == 0 || _flag@ == 128,
+    ensures of_unsigned(_a, r@, _view@, _flag@),
 {
     Tracked::assume_new()
 }

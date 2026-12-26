@@ -28,23 +28,64 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 # the module. A name that starts with velc- is one of another crate that the unit
 # includes.
 MEM, STRING, SORT, PATH = "velc-mem/src/", "velc-string/src/", "velc-sort/src/", "velc-path/src/"
+LOCK = "velc-lock/src/lib.rs"
+# An empty share instead of the one with a debt.
+NOTHING_OWED = "Tracked(no_share(inv.constant().book))"
 ROWS = [
-    ("tsd", "velc-lock/src/lib.rs", "queue", "a, AWAITED, Ordering", "a, HELD, Ordering"),
-    ("tsd", "velc-lock/src/lib.rs", "queue", "if old == FREE {", "if old != AWAITED {"),
-    ("tsd", "velc-lock/src/lib.rs", "give_back", "if old == AWAITED {", "if old == HELD {"),
-    ("tsd", "velc-lock/src/lib.rs", "attempt", "a, FREE, HELD,", "a, HELD, HELD,"),
-    ("tsd", "velc-lock/src/lib.rs", "give_back", "a, FREE, Ordering", "a, HELD, Ordering"),
+    ("tsd", LOCK, "queue", "a, AWAITED, Ordering", "a, HELD, Ordering"),
+    ("tsd", LOCK, "queue", "if old == FREE {", "if old != AWAITED {"),
+    ("tsd", LOCK, "give_back", "if old == AWAITED {", "if old == HELD {"),
+    ("tsd", LOCK, "attempt", "a, FREE, HELD,", "a, HELD, HELD,"),
+    ("tsd", LOCK, "give_back", "a, FREE, Ordering", "a, HELD, Ordering"),
+    # A thread forgets that it has to wake another one, or that it was woken.
+    ("tsd", LOCK, "give_back", "unpark(a, 129, Tracked(inv), Tracked(share))", NOTHING_OWED),
+    ("tsd", LOCK, "queue", "        proof { mine = after; }", "        proof { mine = no_share(inv.constant().book); }"),
+    # A wakeup and a sleep that do not meet, and a sleep whatever the value is.
+    ("tsd", LOCK, "give_back", "unpark(a, 129,", "unpark(a, 1,"),
+    ("tsd", LOCK, "queue", "park(a, 128,", "park(a, 0,"),
+    ("tsd", LOCK, "queue", "128, AWAITED,", "128, HELD,"),
+    # No thread sleeps any more, says a thread that gets the lock.
+    ("tsd", LOCK, "attempt", "        let ghost before = c;", """
+        proof { c.history.follow(Room { asleep: 0, ..c.history.now() }); }
+        let ghost before = c;"""),
+    # The caller hears that it owns the lock, although it does not.
+    ("tsd", LOCK, "try_acquire", "told(got,", "told(!got,"),
+    ("tsd", LOCK, "acquire", "if got { Tracked(rest) }", "if !got { Tracked(rest) }"),
+    ("tsd", LOCK, "release", "let Tracked(_share) = give_back(&self.0, Tracked(inv), Tracked(share));",
+     "let Tracked(_share): Tracked<Share> = Tracked(share);"),
     ("stdio", "stream_lock.rs", "contend", "a, 0, pending,", "a, 0, id,"),
     ("stdio", "stream_lock.rs", "contend", "a, previous, wait,", "a, previous, id,"),
     ("stdio", "stream_lock.rs", "give_back", "if wake_needed(old)", "if !wake_needed(old)"),
+    ("stdio", "stream_lock.rs", "give_back", "unpark(a, 129, Tracked(inv), Tracked(share))", NOTHING_OWED),
+    ("stdio", "stream_lock.rs", "contend", "park(a, 128,", "park(a, 0,"),
+    ("stdio", "stream_lock.rs", "own", "if got { Tracked(rest) }", "if !got { Tracked(rest) }"),
+    ("stdio", "stream_lock.rs", "try_own", "told(got,", "told(!got,"),
+    ("stdio", "stream_lock.rs", "contended", "contend(&self.owner, id, Tracked(inv), Tracked(share))", "Tracked(share)"),
     ("thread_sync_extra", "standalone.rs", "enter", "gate_handoff(resumed)", "gate_handoff(false)"),
     ("thread_sync_extra", "standalone.rs", "give_back", "if gate_waiting(old)", "if !gate_waiting(old)"),
+    ("thread_sync_extra", "standalone.rs", "give_back", "barrier_wake(op)", "129"),
+    ("thread_sync_extra", "standalone.rs", "enter", "park(a, op,", "park(a, 128,"),
+    ("thread_sync_extra", "standalone.rs", "give_back", "unpark(a, barrier_wake(op), Tracked(inv), Tracked(share))", NOTHING_OWED),
+    ("thread_sync_extra", "standalone.rs", "meet", "gate_lock(&b.gate, op,", "gate_lock(&b.gate, 128,"),
+    # A thread sleeps, or goes away, with the gate.
+    ("thread_sync_extra", "standalone.rs", "meet", """        let Tracked(rest) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(mine));
+        proof { mine = rest; }
+""", ""),
+    ("thread_sync_extra", "standalone.rs", "meet", "let Tracked(mine) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(mine));", ""),
+    ("thread_sync_extra", "standalone.rs", "pthread_spin_lock", "spin_wait(a, Tracked(inv), Tracked(share));", "spin_try(a, Tracked(inv), Tracked(share)).1;"),
+    ("thread_sync_extra", "standalone.rs", "pthread_spin_trylock", "told(got,", "told(!got,"),
+    ("thread_sync_extra", "standalone.rs", "spin_give_back", "a, 0, Release", "a, TAKEN, Release"),
     ("thread_sync_extra", "standalone.rs", "begin_once", "a, 0, 1, Acquire", "a, 1, 1, Acquire"),
     ("thread_sync_extra", "standalone.rs", "begin_once", "return (false, Tracked(share));", "return (true, Tracked(share));"),
     ("thread_sync_extra", "standalone.rs", "end_once", "if once_notify(old)", "if !once_notify(old)"),
     ("wait", "standalone.rs", "enter", "lock_handoff(1, resumed)", "lock_handoff(1, false)"),
     ("wait", "standalone.rs", "give_back", "if unlock_wakes(old)", "if !unlock_wakes(old)"),
-    ("wait", "standalone.rs", "queue_lock", "live_marked(a)", "live_plain(a)"),
+    ("wait", "standalone.rs", "give_back", "unpark(a, 129, Tracked(inv), Tracked(share))", NOTHING_OWED),
+    ("wait", "standalone.rs", "enter", "park(a, 128,", "park(a, 0,"),
+    ("wait", "standalone.rs", "queue_lock", "let Tracked(_share) = enter(a, Tracked(inv), Tracked(share));",
+     "let Tracked(_share): Tracked<Share> = Tracked(share);"),
+    ("wait", "standalone.rs", "release", "let Tracked(_share) = give_back(a, Tracked(inv), Tracked(share));",
+     "let Tracked(_share): Tracked<Share> = Tracked(share);"),
     ("wait", "queue.rs", "enqueue", "Links { prev: last, next", "Links { prev: core::ptr::null_mut(), next"),
     ("wait", "queue.rs", "enqueue", "if last as usize == 0", "if last as usize != 0"),
     ("wait", "queue.rs", "unlink", "ptr_mut_write(tail, Tracked(&mut q.tail), prev);", ""),

@@ -21,6 +21,8 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-sigmask/src/standalone.rs": "__libc_current_sigrtmin __libc_current_sigrtmax",
     "crates/velc-jump/src/standalone.rs": "__sigsetjmp_tail longjmp",
     "crates/velc-sem/src/standalone.rs": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
+    "crates/velc-stdio/src/stream_lock.rs": "contended",
+    "crates/velc-thread_sync_extra/src/standalone.rs": "pthread_barrier_wait pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
     "crates/velc-sync/src/state.rs": "pthread_rwlockattr_destroy pthread_rwlock_destroy",
     "crates/velc-path/src/lib.rs": "basename dirname",
     "crates/velc-dup/src/standalone.rs": "strdup strndup",
@@ -47,16 +49,16 @@ ENDLESS = {
     "crates/velc-stdio/src/stream_lock.rs": "contend",
     "crates/velc-sync/src/standalone.rs": "enter leave",
     "crates/velc-temp/src/entropy.rs": "gather",
-    "crates/velc-thread_sync_extra/src/standalone.rs": "begin_once enter spin_wait",
+    "crates/velc-thread_sync_extra/src/standalone.rs": "begin_once enter spin_wait meet",
     "crates/velc-wait/src/normal.rs": "wait_for",
     "crates/velc-wait/src/standalone.rs": "enter",
 }
 # Ghost types whose content only trusted bodies know.
 OPAQUE_TYPES = {"crates/velc-lock/src/word.rs": "pub tracked struct Permission",
-                "crates/velc-sem/src/shared.rs": "pub tracked struct Queue"}
+                "crates/velc-lock/src/futex.rs": "pub tracked struct Queue"}
 # Loops whose proof sees the facts from before the loop. This takes nothing for
 # granted; the contract of an atomic update cannot be named in an invariant.
-OPEN_LOOPS = {"crates/velc-sem/src/standalone.rs": "wait_once"}
+OPEN_LOOPS = {"crates/velc-sem/src/standalone.rs": "wait_once", "crates/velc-lock/src/futex.rs": "park"}
 DECL = re.compile(r"(?:(?:pub(?:\([^)]+\))?|unsafe|extern\s*\"C\")\s+)*fn\s+(\w+)")
 UNREVIEWED = re.compile(
     r"\b(?:admit|assume|assume_specification|axiom|assume_type_specification|assume_specification_for)\s*[(<\[]"
@@ -292,6 +294,7 @@ def inspect(path, data):
             if first.strip() not in {
                 "#[unsafe(no_mangle)]", "#[cfg_attr(not(test), unsafe(no_mangle))]",
                 '#[cfg_attr(not(test), unsafe(export_name = "__memrchr"))]',
+                '#[unsafe(export_name = "__velc_stream_contended")]',
             }:
                 raise ValueError(f"unexpected linker attribute in {path}: {first}")
             if path in (

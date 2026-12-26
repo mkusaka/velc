@@ -13,6 +13,9 @@ use vstd::{
 };
 
 #[cfg(verus_keep_ghost)]
+#[path = "../../velc-lock/src/futex.rs"]
+mod futex;
+#[cfg(verus_keep_ghost)]
 #[path = "../../velc-lock/src/ledger.rs"]
 mod ledger;
 #[cfg(verus_keep_ghost)]
@@ -32,6 +35,7 @@ mod shared {
 use shared::{Me, Names, Past, Queue, Shared};
 #[cfg(verus_keep_ghost)]
 use {
+    futex::*,
     ledger::*,
     shared::*,
     steps::*,
@@ -249,10 +253,6 @@ verus! {
 /// The word of a semaphore as the kernel sees it.
 #[inline(always)]
 pub uninterp spec fn address(value: int) -> *mut u32;
-
-/// Whether the kernel knows private futexes. Every Linux since 2.6.22 does.
-#[inline(always)]
-pub uninterp spec fn has_private() -> bool;
 
 /// `inv` holds the ghost state of this semaphore.
 spec fn of(s: &Sem, inv: &Shared) -> bool {

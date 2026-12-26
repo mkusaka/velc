@@ -8,6 +8,16 @@ use vstd::{invariant::open_atomic_invariant, prelude::*};
 mod proof;
 use proof::{word::unsigned, *};
 
+kernel_calls! {
+    unsigned, AtomicU32, u32;
+    wait(a, op, value, _time) {
+        futex(a, op as i32, value);
+        0
+    }
+    wake(a: &AtomicU32 => unsigned::id, op, n) if true => { futex(a, op as i32, n) }
+}
+parking! { unsigned, AtomicU32, u32; wake(op) if true }
+
 const WAITERS: u32 = 1 << 31;
 const ID_MASK: u32 = WAITERS - 1;
 verus! {
@@ -42,36 +52,14 @@ proof fn high_bit(word:u32)
  ensures (word&0x8000_0000!=0)==(word>=0x8000_0000),
 {assert((word&0x8000_0000u32!=0)==(word>=0x8000_0000u32)) by(bit_vector);}
 
-/// Sleeps while the word is `value`, as one `sleep_step`. Afterwards a
-/// `wake_step` may have woken the thread.
-#[verifier::external_body]
-#[inline(always)]
-fn park(a: &AtomicU32, value: u32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
-    requires of_unsigned(a, inv, marked()), marked()(value as int) == awaited(), may_owe(share, inv),
-    ensures may_owe(r@, inv),
-{
-    futex(a, 128, value);
-    Tracked::assume_new()
-}
-
-/// Wakes one thread, as a `wake_step`.
-#[verifier::external_body]
-#[inline(always)]
-fn unpark(a: &AtomicU32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
-    requires of_unsigned(a, inv, marked()), has(share, inv, owing()),
-    ensures has(r@, inv, nothing()),
-{
-    futex(a, 129, 1);
-    Tracked::assume_new()
-}
-
 /// Gets the free lock for `id`.
 #[inline(always)]
-fn attempt(a: &AtomicU32, id: u32, Tracked(inv): Tracked<&Shared>) -> (r: (bool, Tracked<Share>))
-    requires of_unsigned(a, inv, marked()), 0 < id < 0x8000_0000,
-    ensures has(r.1@, inv, if r.0 { owner() } else { nothing() }),
+fn attempt(a: &AtomicU32, id: u32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>)
+    -> (r: (bool, Tracked<Share>))
+    requires of_unsigned(a, inv, marked(), 128), 0 < id < 0x8000_0000, has(share, inv, nothing()),
+    ensures r.1@.id() == share.id(), has(r.1@, inv, if r.0 { owner() } else { nothing() }),
 {
-    let tracked mut share = no_share(inv.constant().book);
+    let tracked mut share = share;
     let got;
     open_atomic_invariant!(inv => c => {
         let ghost before = c;
@@ -89,15 +77,16 @@ fn attempt(a: &AtomicU32, id: u32, Tracked(inv): Tracked<&Shared>) -> (r: (bool,
 /// gets the lock, so waking just one thread does not strand the others.
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
-fn contend(a: &AtomicU32, id: u32, Tracked(inv): Tracked<&Shared>) -> (r: Tracked<Share>)
-    requires of_unsigned(a, inv, marked()),
-    ensures has(r@, inv, owner()),
+fn contend(a: &AtomicU32, id: u32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
+    requires of_unsigned(a, inv, marked(), 128), has(share, inv, nothing()),
+    ensures r@.id() == share.id(), has(r@, inv, owner()),
 {
     let pending = mark_waiter(id);
     proof { high_bit(pending); }
-    let tracked mut share = no_share(inv.constant().book);
+    let tracked mut mine = share;
     loop
-        invariant of_unsigned(a, inv, marked()), may_owe(share, inv), pending >= 0x8000_0000,
+        invariant
+            of_unsigned(a, inv, marked(), 128), pending >= 0x8000_0000, mine.id() == share.id(), may_owe(mine, inv),
     {
         let got;
         open_atomic_invariant!(inv => c => {
@@ -105,12 +94,12 @@ fn contend(a: &AtomicU32, id: u32, Tracked(inv): Tracked<&Shared>) -> (r: Tracke
             got = unsigned::exchange(a, 0, pending, Ordering::Acquire, Tracked(&mut c.word));
             proof {
                 if got is Ok {
-                    share = on_claim(&mut c, share, inv.constant(), before);
+                    mine = on_claim(&mut c, mine, inv.constant(), before);
                 }
             }
         });
         let previous = match got {
-            Ok(_) => return Tracked(share),
+            Ok(_) => return Tracked(mine),
             Err(owner) => owner,
         };
         let wait = mark_waiter(previous);
@@ -123,15 +112,15 @@ fn contend(a: &AtomicU32, id: u32, Tracked(inv): Tracked<&Shared>) -> (r: Tracke
                 set = unsigned::exchange(a, previous, wait, Ordering::Relaxed, Tracked(&mut c.word));
                 proof {
                     if set is Ok {
-                        share = on_claim(&mut c, share, inv.constant(), before);
+                        mine = on_claim(&mut c, mine, inv.constant(), before);
                     }
                 }
             });
             ready = set.is_ok();
         }
         if ready {
-            let Tracked(after) = park(a, wait, Tracked(inv), Tracked(share));
-            proof { share = after; }
+            let Tracked(after) = park(a, 128, wait, Tracked(inv), Tracked(mine));
+            proof { mine = after; }
         }
     }
 }
@@ -139,8 +128,8 @@ fn contend(a: &AtomicU32, id: u32, Tracked(inv): Tracked<&Shared>) -> (r: Tracke
 /// The owner releases the lock.
 #[inline(always)]
 fn give_back(a: &AtomicU32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
-    requires of_unsigned(a, inv, marked()), has(share, inv, owner()),
-    ensures has(r@, inv, nothing()),
+    requires of_unsigned(a, inv, marked(), 128), has(share, inv, owner()),
+    ensures r@.id() == share.id(), has(r@, inv, nothing()),
 {
     let tracked mut share = share;
     let old;
@@ -153,9 +142,63 @@ fn give_back(a: &AtomicU32, Tracked(inv): Tracked<&Shared>, Tracked(share): Trac
     });
     proof { high_bit(old); }
     if wake_needed(old) {
-        unpark(a, Tracked(inv), Tracked(share))
+        unpark(a, 129, Tracked(inv), Tracked(share))
     } else {
         Tracked(share)
+    }
+}
+
+pub(super) struct Lock {
+    owner: AtomicU32,
+    depth: AtomicU32,
+}
+
+impl Lock {
+    /// Gets the free lock. The word had the value `seen` a moment ago.
+    #[inline(always)]
+    fn try_own(&self, id: u32, seen: u32) -> bool
+        requires 0 < id < 0x8000_0000,
+    {
+        if seen != 0 {
+            return false;
+        }
+        let Tracked(inv) = live_marked(&self.owner);
+        let Tracked(share) = arrive(Tracked(inv));
+        let ghost me = share.id();
+        let (got, rest) = attempt(&self.owner, id, Tracked(inv), Tracked(share));
+        told(got, Ghost(me), Tracked(inv), rest)
+    }
+
+    /// Returns as the owner.
+    #[inline(always)]
+    fn own(&self, id: u32, seen: u32)
+        requires 0 < id < 0x8000_0000,
+    {
+        let Tracked(inv) = live_marked(&self.owner);
+        let Tracked(share) = arrive(Tracked(inv));
+        let ghost me = share.id();
+        let (got, Tracked(rest)) =
+            if seen == 0 { attempt(&self.owner, id, Tracked(inv), Tracked(share)) } else { (false, Tracked(share)) };
+        let Tracked(_share) = if got { Tracked(rest) } else { self.contended(id, Tracked(inv), Tracked(rest)) };
+        assert(_share.id() == me && has(_share, inv, owner()));
+    }
+
+    #[verifier::assume_unsupported_attributes]
+    #[unsafe(export_name = "__velc_stream_contended")]
+    fn contended(&self, id: u32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
+        requires of_unsigned(&self.owner, inv, marked(), 128), has(share, inv, nothing()),
+        ensures r@.id() == share.id(), has(r@, inv, owner()),
+    {
+        contend(&self.owner, id, Tracked(inv), Tracked(share))
+    }
+
+    /// The caller owns the lock and gives it back.
+    #[inline(always)]
+    fn free(&self) {
+        let Tracked(inv) = live_marked(&self.owner);
+        let Tracked(share) = owned_by_caller(Tracked(inv));
+        let Tracked(_share) = give_back(&self.owner, Tracked(inv), Tracked(share));
+        assert(_share.id() == share.id() && has(_share, inv, nothing()));
     }
 }
 }
@@ -186,10 +229,6 @@ fn note_threads() {
         SHARED.store(true, Ordering::Release);
     }
 }
-pub(super) struct Lock {
-    owner: AtomicU32,
-    depth: AtomicU32,
-}
 impl Lock {
     pub(super) const fn new() -> Self {
         Self {
@@ -213,7 +252,7 @@ impl Lock {
         if owner_id(previous) == id {
             return self.increment();
         }
-        if previous != 0 || !attempt(&self.owner, id, live_marked(&self.owner)).0 {
+        if !self.try_own(id, previous) {
             return false;
         }
         self.depth.store(1, Ordering::Relaxed);
@@ -236,15 +275,9 @@ impl Lock {
         if owner_id(previous) == id {
             return false;
         }
-        if previous != 0 || !attempt(&self.owner, id, live_marked(&self.owner)).0 {
-            self.contended(id);
-        }
+        self.own(id, previous);
         self.depth.store(1, Ordering::Relaxed);
         true
-    }
-    #[unsafe(export_name = "__velc_stream_contended")]
-    fn contended(&self, id: u32) {
-        contend(&self.owner, id, live_marked(&self.owner));
     }
     #[inline(always)]
     pub(super) fn hold(&self) -> Guard<'_> {
@@ -269,8 +302,7 @@ impl Lock {
         let left = remaining_depth(depth);
         self.depth.store(left, Ordering::Relaxed);
         if left == 0 {
-            let live = || live_marked(&self.owner);
-            give_back(&self.owner, live(), owned_by_caller(live()));
+            self.free();
         }
     }
     #[inline(never)]

@@ -6,9 +6,10 @@
 //!
 //! The verified functions work for every interleaving: at most one thread owns
 //! the lock, and no thread sleeps unless the owner or a wakeup on its way will
-//! act for it (`steps.rs`). Trust boundary: the atomic word (`word.rs`), the
-//! futex system call, and that only the owner calls `release`. What the lock
-//! protects is not part of the proof.
+//! act for it (`steps.rs`). They do nothing to the lock but these steps, and a
+//! thread cannot forget what it owes (`shared.rs`). Trust boundary: the atomic
+//! word (`word.rs`), the futex system call (`futex.rs`), and that only the owner
+//! calls `release`. What the lock protects is not part of the proof.
 #![allow(dead_code)]
 use core::sync::atomic::{AtomicI32, Ordering};
 use vstd::{invariant::open_atomic_invariant, prelude::*};
@@ -18,36 +19,22 @@ use vstd::{invariant::open_atomic_invariant, prelude::*};
 mod proof;
 use proof::{word::signed, *};
 
+kernel_calls! {
+    signed, AtomicI32, i32;
+    wait(a, op, value, _time) {
+        futex(a, op, value);
+        0
+    }
+    wake(a: &AtomicI32 => signed::id, _op, _n) if _op == 129 && _n == 1 => { wake(a) }
+}
+parking! { signed, AtomicI32, i32; wake(op) if op == 129 }
+
 verus! {
 const FREE: i32 = 0;
 const HELD: i32 = 1;
 /// Held, and some thread may sleep.
 const AWAITED: i32 = 2;
 const SPINS: u32 = 100;
-
-/// Sleeps while the word is AWAITED, as one `sleep_step`. Afterwards a
-/// `wake_step` may have woken the thread.
-#[verifier::external_body]
-#[inline(always)]
-fn park(a: &AtomicI32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
-    requires of_signed(a, inv), may_owe(share, inv),
-    ensures may_owe(r@, inv),
-{
-    futex(a, 128, AWAITED); // FUTEX_WAIT_PRIVATE
-    Tracked::assume_new()
-}
-
-/// Wakes one thread, as a `wake_step`. Only the address is used: the memory
-/// may be gone since the lock was released.
-#[verifier::external_body]
-#[inline(always)]
-fn unpark(a: &AtomicI32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
-    requires of_signed(a, inv), has(share, inv, owing()),
-    ensures has(r@, inv, nothing()),
-{
-    wake(a);
-    Tracked::assume_new()
-}
 
 #[verifier::external_body]
 #[inline(always)]
@@ -56,11 +43,12 @@ fn pause() {
 }
 
 #[inline(always)]
-fn attempt(a: &AtomicI32, Tracked(inv): Tracked<&Shared>) -> (r: (bool, Tracked<Share>))
-    requires of_signed(a, inv),
-    ensures has(r.1@, inv, if r.0 { owner() } else { nothing() }),
+fn attempt(a: &AtomicI32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>)
+    -> (r: (bool, Tracked<Share>))
+    requires of_signed(a, inv), has(share, inv, nothing()),
+    ensures r.1@.id() == share.id(), has(r.1@, inv, if r.0 { owner() } else { nothing() }),
 {
-    let tracked mut share = no_share(inv.constant().book);
+    let tracked mut share = share;
     let got;
     open_atomic_invariant!(inv => c => {
         let ghost before = c;
@@ -77,21 +65,23 @@ fn attempt(a: &AtomicI32, Tracked(inv): Tracked<&Shared>) -> (r: (bool, Tracked<
 /// Returns as the owner.
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
-fn queue(a: &AtomicI32, Tracked(inv): Tracked<&Shared>) -> (r: Tracked<Share>)
-    requires of_signed(a, inv),
-    ensures has(r@, inv, owner()),
+fn queue(a: &AtomicI32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
+    requires of_signed(a, inv), has(share, inv, nothing()),
+    ensures r@.id() == share.id(), has(r@, inv, owner()),
 {
+    let tracked mut mine = share;
     let mut spins = SPINS;
     while spins != 0
-        invariant of_signed(a, inv),
+        invariant of_signed(a, inv), mine.id() == share.id(), has(mine, inv, nothing()),
         decreases spins,
     {
         spins -= 1;
         match signed::glance(a) {
             FREE => {
-                let (got, share) = attempt(a, Tracked(inv));
+                let (got, Tracked(rest)) = attempt(a, Tracked(inv), Tracked(mine));
+                proof { mine = rest; }
                 if got {
-                    return share;
+                    return Tracked(mine);
                 }
             }
             AWAITED => break,
@@ -99,23 +89,22 @@ fn queue(a: &AtomicI32, Tracked(inv): Tracked<&Shared>) -> (r: Tracked<Share>)
         }
         pause();
     }
-    let tracked mut share = no_share(inv.constant().book);
     loop
-        invariant of_signed(a, inv), may_owe(share, inv),
+        invariant of_signed(a, inv), mine.id() == share.id(), may_owe(mine, inv),
     {
         let old;
         open_atomic_invariant!(inv => c => {
             let ghost before = c;
             old = signed::swap(a, AWAITED, Ordering::Acquire, Tracked(&mut c.word));
             proof {
-                share = on_claim(&mut c, share, inv.constant(), before);
+                mine = on_claim(&mut c, mine, inv.constant(), before);
             }
         });
         if old == FREE {
-            return Tracked(share);
+            return Tracked(mine);
         }
-        let Tracked(after) = park(a, Tracked(inv), Tracked(share));
-        proof { share = after; }
+        let Tracked(after) = park(a, 128, AWAITED, Tracked(inv), Tracked(mine));
+        proof { mine = after; }
     }
 }
 
@@ -123,7 +112,7 @@ fn queue(a: &AtomicI32, Tracked(inv): Tracked<&Shared>) -> (r: Tracked<Share>)
 #[inline(always)]
 fn give_back(a: &AtomicI32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
     requires of_signed(a, inv), has(share, inv, owner()),
-    ensures has(r@, inv, nothing()),
+    ensures r@.id() == share.id(), has(r@, inv, nothing()),
 {
     let tracked mut share = share;
     let old;
@@ -135,32 +124,59 @@ fn give_back(a: &AtomicI32, Tracked(inv): Tracked<&Shared>, Tracked(share): Trac
         }
     });
     if old == AWAITED {
-        unpark(a, Tracked(inv), Tracked(share))
+        unpark(a, 129, Tracked(inv), Tracked(share))
     } else {
         Tracked(share)
     }
 }
 
-#[inline(always)]
-fn release_owned(a: &AtomicI32) {
-    let Tracked(inv) = live_signed(a);
-    let share = owned_by_caller(Tracked(inv));
-    give_back(a, Tracked(inv), share);
-}
-
-#[inline(always)]
-fn try_owned(a: &AtomicI32) -> bool {
-    attempt(a, live_signed(a)).0
-}
-
-#[inline(always)]
-fn wait_owned(a: &AtomicI32) {
-    queue(a, live_signed(a));
-}
-}
-
+/// The lock, for code whose proofs do not know its ghost state. What a thread
+/// owes at the end of each call is asserted there.
 #[repr(transparent)]
 pub(crate) struct Lock(AtomicI32);
+
+/// No method, since the two compilers would give its symbol different names.
+#[cold]
+#[inline(never)]
+fn wait(a: &AtomicI32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
+    requires of_signed(a, inv), has(share, inv, nothing()),
+    ensures r@.id() == share.id(), has(r@, inv, owner()),
+{
+    queue(a, Tracked(inv), Tracked(share))
+}
+
+impl Lock {
+    #[inline(always)]
+    pub(crate) fn try_acquire(&self) -> bool {
+        let Tracked(inv) = live_signed(&self.0);
+        let Tracked(share) = arrive(Tracked(inv));
+        let ghost id = share.id();
+        let (got, rest) = attempt(&self.0, Tracked(inv), Tracked(share));
+        told(got, Ghost(id), Tracked(inv), rest)
+    }
+
+    #[inline(always)]
+    pub(crate) fn acquire(&self) {
+        let Tracked(inv) = live_signed(&self.0);
+        let Tracked(share) = arrive(Tracked(inv));
+        let ghost id = share.id();
+        let (got, Tracked(rest)) = attempt(&self.0, Tracked(inv), Tracked(share));
+        let Tracked(_share) = if got { Tracked(rest) } else { wait(&self.0, Tracked(inv), Tracked(rest)) };
+        assert(_share.id() == id && has(_share, inv, owner()));
+    }
+
+    /// The owner releases the lock. Its memory may be gone before the wakeup,
+    /// which uses only the address.
+    #[inline(always)]
+    pub(crate) fn release(&self) {
+        let Tracked(inv) = live_signed(&self.0);
+        let Tracked(share) = owned_by_caller(Tracked(inv));
+        let Tracked(_share) = give_back(&self.0, Tracked(inv), Tracked(share));
+        assert(_share.id() == share.id() && has(_share, inv, nothing()));
+    }
+}
+
+}
 
 impl Lock {
     pub(crate) const fn new() -> Self {
@@ -171,27 +187,6 @@ impl Lock {
     pub(crate) fn from_word(word: &AtomicI32) -> &Self {
         // SAFETY: the representation is transparent.
         unsafe { &*core::ptr::from_ref(word).cast::<Self>() }
-    }
-    #[inline(always)]
-    pub(crate) fn try_acquire(&self) -> bool {
-        try_owned(&self.0)
-    }
-    #[inline(always)]
-    pub(crate) fn acquire(&self) {
-        if !self.try_acquire() {
-            self.wait();
-        }
-    }
-    #[cold]
-    #[inline(never)]
-    fn wait(&self) {
-        wait_owned(&self.0);
-    }
-    /// The owner releases the lock. Its memory may be gone before the wakeup,
-    /// which uses only the address.
-    #[inline(always)]
-    pub(crate) fn release(&self) {
-        release_owned(&self.0);
     }
     pub(crate) fn held(&self) -> bool {
         self.0.load(Ordering::Relaxed) != FREE

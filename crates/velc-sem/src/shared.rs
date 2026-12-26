@@ -15,13 +15,8 @@
 //! Trust boundary: vstd's atomics are sequentially consistent, as the shipped
 //! operations are; the functions of `standalone.rs` that name `Queue` say what
 //! the kernel does; `live` there is the promise of the C caller.
-use crate::{ledger::*, steps::*};
-use vstd::{
-    atomic::*,
-    invariant::*,
-    prelude::*,
-    resource::{Loc, pcm::Resource},
-};
+use crate::{futex::*, ledger::*, steps::*};
+use vstd::{atomic::*, invariant::*, prelude::*, resource::Loc};
 
 verus! {
 
@@ -33,48 +28,6 @@ pub ghost struct Names {
     pub initial: nat,
     pub book: Loc,
     pub history: int,
-}
-
-/// The threads in the kernel that wait at one word, and those that were
-/// woken and did not return yet.
-pub ghost struct Line {
-    pub at: int,
-    /// Private and shared operations do not see each other.
-    pub flag: u32,
-    pub asleep: nat,
-    pub woken: nat,
-}
-
-/// The kernel's side of a futex word. Only trusted calls make or change it.
-#[verifier::external_body]
-pub tracked struct Queue {}
-
-impl Queue {
-    pub uninterp spec fn view(&self) -> Line;
-}
-
-/// A wakeup for up to `n` threads takes them out of the line.
-pub open spec fn woke(a: Line, b: Line, n: u32) -> bool {
-    let w = if a.asleep <= n { a.asleep } else { n as nat };
-    b == Line { asleep: (a.asleep - w) as nat, woken: a.woken + w, ..a }
-}
-
-/// How a call that may have slept ends.
-pub ghost enum End {
-    /// It was not in the line, or not any more.
-    Out,
-    /// It left the line by itself.
-    Left,
-    /// A wakeup took it out of the line.
-    Woken,
-}
-
-pub open spec fn ended(a: Line, b: Line, end: End) -> bool {
-    match end {
-        End::Out => b == a,
-        End::Left => a.asleep > 0 && b == Line { asleep: (a.asleep - 1) as nat, ..a },
-        End::Woken => a.woken > 0 && b == Line { woken: (a.woken - 1) as nat, ..a },
-    }
 }
 
 /// One thread inside a call, with what it owes or got.
@@ -211,12 +164,6 @@ pub proof fn look(tracked s: &State, k: Names) -> (tracked out: Past)
     ensures had(k, out, s.value@.value),
 {
     Past { id: s.history.id, room: s.history.now() }
-}
-
-proof fn new_book() -> (tracked out: Book)
-    ensures kept(out, out.loc()), totals(out) == nothing(),
-{
-    Resource::alloc(Entry::Book(nothing(), nothing()))
 }
 
 /// The semaphore of `sem_init`: nobody uses it and nobody sleeps.

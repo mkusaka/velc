@@ -105,11 +105,12 @@ state for which the invariant does not hold.
 | unit | proved for every interleaving | not proved |
 |---|---|---|
 | `sem` | every change of the semaphore is a step of the model below, and the futex calls are part of that; tokens are neither made nor lost; a wait that returns 0 took one and a post that returns 0 added one; a sleeping thread beside a token always has a wakeup or a woken thread on its way; the count of waiters is exact modulo 2^32, whatever ends a wait; `sem_getvalue` stores a value that the semaphore had | that the calls end; `errno` |
-| `velc-lock`, the lock inside 13 units | at most one owner; a sleeping thread always has an owner or a wakeup that acts for it | what the lock protects |
+| `velc-lock`, the lock inside 13 units | every change of the lock is a step of the model below, and the futex calls are part of that; at most one owner; a sleeping thread always has an owner or a wakeup that acts for it; a thread that owes a wakeup makes it, with the operation that reaches the sleeping threads | what the lock protects; that the calls end |
 | `stdio`, the lock of a `FILE` | the same | the depth of a recursive lock |
 | `wait`, normal mutexes and the gate of a condition | the same, with the two words of a mutex | robust and priority-inheriting mutexes; that a thread touches the queue only while it has the gate |
 | `wait`, the queue of a condition | with the ownership of every node: for any number of waiters, arrival, withdrawal from any place, and one or all wakeups keep both ends, both links and the order | the same |
-| `thread_sync_extra`, the gate of a barrier and `pthread_once` | the same; one thread at a time runs the function of `pthread_once` | the rounds of a barrier; that the function never runs again after it returned |
+| `thread_sync_extra`, the gate of a barrier | the same; a thread that enters the gate leaves it once, before it sleeps or returns, with the flag of the barrier | the rounds of a barrier |
+| `thread_sync_extra`, `pthread_once` | one thread at a time runs the function | that the function never runs again after it returned |
 | `thread_sync_extra`, spin locks | at most one owner | that a thread which spins gets the lock at some time |
 | `sync`, reader-writer locks | a writer is alone; who removes the mark wakes everybody | fairness: a writer may wait for ever, as with musl |
 
@@ -117,10 +118,11 @@ state for which the invariant does not hold.
 models `sem`, `lock`, `crowd` and `mutex`), with the
 [verus-tla](https://github.com/anvil-verifier/verus-tla) library at a pinned
 commit. A model there has no transition relation of its own: it uses the steps
-file of the unit. For `sem` the invariant of the shipped code holds a history
-that only such a step can extend. The invariants of the other units ask for a
-sound state only, so there it is read from the source, not proved, that nothing
-but steps happens, and the steps of the kernel are part of the model only. The
+file of the unit. For `sem` and the lock the invariant of the shipped code holds
+a history that only such a step can extend. The invariants of `crowd` and
+`mutex` ask for a sound state only, so there it is read from the source, not
+proved, that nothing but steps happens, and the steps of the kernel are part of
+the model only. The
 library is a tool of the proof and is not part of any shipped object.
 
 [The list of assumptions](../docs/assumptions.md) says what is taken for granted

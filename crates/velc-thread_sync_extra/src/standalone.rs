@@ -14,6 +14,7 @@ use vstd::{invariant::open_atomic_invariant, prelude::*};
 mod proof;
 use proof::{word::unsigned, *};
 
+verus! {
 #[repr(C, align(8))]
 pub struct Barrier {
     gate: AtomicU32,
@@ -22,6 +23,7 @@ pub struct Barrier {
     arrived: AtomicU32,
     leaving: AtomicU32,
     reserved: [u32; 3],
+}
 }
 type CleanupFn = unsafe extern "C" fn(*mut c_void);
 #[repr(C)]
@@ -39,6 +41,16 @@ global_asm!(
     ".weak pthread_once",
     ".set pthread_once,__pthread_once"
 );
+kernel_calls! {
+    unsigned, AtomicU32, u32;
+    wait(a, op, value, _time) {
+        futex(a, op, value);
+        0
+    }
+    wake(a: &AtomicU32 => unsigned::id, op, n) if true => { futex(a, op, n) }
+}
+parking! { unsigned, AtomicU32, u32; wake(op) if true }
+
 const _: () = assert!(
     size_of::<Barrier>() == 32
         && align_of::<Barrier>() == 8
@@ -314,13 +326,24 @@ const TAKEN: u32 = 16;
 /// No thread sleeps on a spin lock, so its word never has a mark.
 spec fn unmarked() -> spec_fn(int) -> int { |v: int| if v == 0 { free() } else { owned() } }
 
-/// Zero, and the caller owns the lock, or EBUSY.
+/// The promise of the C caller: a live spin lock that `pthread_spin_init` made.
+#[verifier::external_body]
 #[inline(always)]
-fn spin_try(a: &AtomicU32, Tracked(inv): Tracked<&Shared>) -> (r: (i32, Tracked<Share>))
-    requires of_unsigned(a, inv, unmarked()),
-    ensures r.0 == 0 || r.0 == 16, has(r.1@, inv, if r.0 == 0 { owner() } else { nothing() }),
+unsafe fn live_spin<'a>(p: *mut AtomicU32) -> (r: (&'a AtomicU32, Tracked<&'a Shared>))
+    ensures of_unsigned(r.0, r.1@, unmarked(), 0),
 {
-    let tracked mut share = no_share(inv.constant().book);
+    // SAFETY: the same promise.
+    (unsafe { &*p }, Tracked::assume_new())
+}
+
+/// Gets the free lock, or finds it taken.
+#[inline(always)]
+fn spin_try(a: &AtomicU32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>)
+    -> (r: (bool, Tracked<Share>))
+    requires of_unsigned(a, inv, unmarked(), 0), has(share, inv, nothing()),
+    ensures r.1@.id() == share.id(), has(r.1@, inv, if r.0 { owner() } else { nothing() }),
+{
+    let tracked mut share = share;
     let got;
     open_atomic_invariant!(inv => c => {
         let ghost before = c;
@@ -331,19 +354,19 @@ fn spin_try(a: &AtomicU32, Tracked(inv): Tracked<&Shared>) -> (r: (i32, Tracked<
             }
         }
     });
-    (if got.is_ok() { 0 } else { TAKEN as i32 }, Tracked(share))
+    (got.is_ok(), Tracked(share))
 }
 
 /// Returns as the owner.
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
-fn spin_wait(a: &AtomicU32, Tracked(inv): Tracked<&Shared>) -> (r: Tracked<Share>)
-    requires of_unsigned(a, inv, unmarked()),
-    ensures has(r@, inv, owner()),
+fn spin_wait(a: &AtomicU32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
+    requires of_unsigned(a, inv, unmarked(), 0), has(share, inv, nothing()),
+    ensures r@.id() == share.id(), has(r@, inv, owner()),
 {
-    let tracked mut share = no_share(inv.constant().book);
+    let tracked mut mine = share;
     loop
-        invariant of_unsigned(a, inv, unmarked()), has(share, inv, nothing()),
+        invariant of_unsigned(a, inv, unmarked(), 0), mine.id() == share.id(), has(mine, inv, nothing()),
     {
         if unsigned::glance(a) == 0 {
             let got;
@@ -352,12 +375,12 @@ fn spin_wait(a: &AtomicU32, Tracked(inv): Tracked<&Shared>) -> (r: Tracked<Share
                 got = unsigned::exchange_weak(a, 0, TAKEN, Acquire, Tracked(&mut c.word));
                 proof {
                     if got is Ok {
-                        share = on_take(&mut c, share, inv.constant(), before);
+                        mine = on_take(&mut c, mine, inv.constant(), before);
                     }
                 }
             });
             if got.is_ok() {
-                return Tracked(share);
+                return Tracked(mine);
             }
         }
         relax();
@@ -366,8 +389,8 @@ fn spin_wait(a: &AtomicU32, Tracked(inv): Tracked<&Shared>) -> (r: Tracked<Share
 
 #[inline(always)]
 fn spin_give_back(a: &AtomicU32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
-    requires of_unsigned(a, inv, unmarked()), has(share, inv, owner()),
-    ensures has(r@, inv, nothing()),
+    requires of_unsigned(a, inv, unmarked(), 0), has(share, inv, owner()),
+    ensures r@.id() == share.id(), has(r@, inv, nothing()),
 {
     let tracked mut share = share;
     open_atomic_invariant!(inv => c => {
@@ -384,80 +407,67 @@ fn relax() {
     core::hint::spin_loop();
 }
 
-#[inline(always)]
-fn spin_lock(a: &AtomicU32) {
-    spin_wait(a, live_unsigned(a, Ghost(unmarked())));
-}
-
-#[inline(always)]
-fn spin_trylock(a: &AtomicU32) -> i32 {
-    spin_try(a, live_unsigned(a, Ghost(unmarked()))).0
-}
-
-#[inline(always)]
-fn spin_unlock(a: &AtomicU32) {
-    let Tracked(inv) = live_unsigned(a, Ghost(unmarked()));
-    let share = owned_by_caller(Tracked(inv));
-    spin_give_back(a, Tracked(inv), share);
-}
-}
-
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 /// # Safety
 /// Pointer names a live native spinlock.
-pub unsafe extern "C" fn pthread_spin_trylock(p: *mut AtomicU32) -> i32 {
-    spin_trylock(unsafe { &*p })
+pub unsafe extern "C" fn pthread_spin_trylock(p: *mut AtomicU32) -> (r: i32)
+    ensures r == 0 || r == 16,
+{
+    // SAFETY: the caller's promise.
+    let (a, Tracked(inv)) = unsafe { live_spin(p) };
+    let Tracked(share) = arrive(Tracked(inv));
+    let ghost me = share.id();
+    let (got, rest) = spin_try(a, Tracked(inv), Tracked(share));
+    if told(got, Ghost(me), Tracked(inv), rest) { 0 } else { TAKEN as i32 }
 }
+
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 /// # Safety
 /// Pointer names a live native spinlock.
-pub unsafe extern "C" fn pthread_spin_lock(p: *mut AtomicU32) -> i32 {
-    spin_lock(unsafe { &*p });
+pub unsafe extern "C" fn pthread_spin_lock(p: *mut AtomicU32) -> (r: i32)
+    ensures r == 0,
+{
+    // SAFETY: the caller's promise.
+    let (a, Tracked(inv)) = unsafe { live_spin(p) };
+    let Tracked(share) = arrive(Tracked(inv));
+    let ghost me = share.id();
+    let Tracked(_share) = spin_wait(a, Tracked(inv), Tracked(share));
+    assert(_share.id() == me && has(_share, inv, owner()));
     0
 }
+
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 /// # Safety
 /// Pointer names a live native spinlock held by the caller.
-pub unsafe extern "C" fn pthread_spin_unlock(p: *mut AtomicU32) -> i32 {
-    spin_unlock(unsafe { &*p });
+pub unsafe extern "C" fn pthread_spin_unlock(p: *mut AtomicU32) -> (r: i32)
+    ensures r == 0,
+{
+    // SAFETY: the caller's promise.
+    let (a, Tracked(inv)) = unsafe { live_spin(p) };
+    let Tracked(share) = owned_by_caller(Tracked(inv));
+    let Tracked(_share) = spin_give_back(a, Tracked(inv), Tracked(share));
+    assert(_share.id() == share.id() && has(_share, inv, nothing()));
     0
+}
 }
 
 verus! {
-/// Sleeps while the word is 2, as one `sleep_step`. Afterwards a `wake_step`
-/// may have woken the thread.
-#[verifier::external_body]
-#[inline(always)]
-fn park(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
-    requires of_unsigned(a, inv, plain()), may_owe(share, inv),
-    ensures may_owe(r@, inv),
-{
-    futex(a, op, 2);
-    Tracked::assume_new()
-}
-
-/// Wakes one thread, as a `wake_step`.
-#[verifier::external_body]
-#[inline(always)]
-fn unpark(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
-    requires of_unsigned(a, inv, plain()), has(share, inv, owing()),
-    ensures has(r@, inv, nothing()),
-{
-    futex(a, op, 1);
-    Tracked::assume_new()
-}
-
 /// Returns as the owner of the gate of a barrier.
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
-fn enter(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Shared>) -> (r: Tracked<Share>)
-    requires of_unsigned(a, inv, plain()),
-    ensures has(r@, inv, owner()),
+fn enter(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
+    requires of_unsigned(a, inv, plain(), op as int), has(share, inv, nothing()),
+    ensures r@.id() == share.id(), has(r@, inv, owner()),
 {
     let mut resumed = false;
-    let tracked mut share = no_share(inv.constant().book);
+    let tracked mut mine = share;
     loop
-        invariant of_unsigned(a, inv, plain()), may_owe(share, inv), !resumed ==> has(share, inv, nothing()),
+        invariant
+            of_unsigned(a, inv, plain(), op as int), mine.id() == share.id(), may_owe(mine, inv),
+            !resumed ==> has(mine, inv, nothing()),
     {
         let want = gate_handoff(resumed);
         let got;
@@ -466,13 +476,13 @@ fn enter(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Shared>) -> (r: Tracke
             got = unsigned::exchange(a, 0, want, Acquire, Tracked(&mut c.word));
             proof {
                 if got is Ok {
-                    share = if resumed { on_claim(&mut c, share, inv.constant(), before) }
-                        else { on_take(&mut c, share, inv.constant(), before) };
+                    mine = if resumed { on_claim(&mut c, mine, inv.constant(), before) }
+                        else { on_take(&mut c, mine, inv.constant(), before) };
                 }
             }
         });
         if got.is_ok() {
-            return Tracked(share);
+            return Tracked(mine);
         }
         resumed = true;
         open_atomic_invariant!(inv => c => {
@@ -480,12 +490,12 @@ fn enter(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Shared>) -> (r: Tracke
             let _set = unsigned::exchange(a, 1, 2, Relaxed, Tracked(&mut c.word));
             proof {
                 if _set is Ok {
-                    share = on_claim(&mut c, share, inv.constant(), before);
+                    mine = on_claim(&mut c, mine, inv.constant(), before);
                 }
             }
         });
-        let Tracked(after) = park(a, op, Tracked(inv), Tracked(share));
-        proof { share = after; }
+        let Tracked(after) = park(a, op, 2, Tracked(inv), Tracked(mine));
+        proof { mine = after; }
     }
 }
 
@@ -493,8 +503,8 @@ fn enter(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Shared>) -> (r: Tracke
 #[inline(always)]
 fn give_back(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>)
     -> (r: Tracked<Share>)
-    requires of_unsigned(a, inv, plain()), has(share, inv, owner()), op == 0 || op == 128,
-    ensures has(r@, inv, nothing()),
+    requires of_unsigned(a, inv, plain(), op as int), has(share, inv, owner()), op == 0 || op == 128,
+    ensures r@.id() == share.id(), has(r@, inv, nothing()),
 {
     let tracked mut share = share;
     let old;
@@ -506,16 +516,20 @@ fn give_back(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Shared>, Tracked(s
     if gate_waiting(old) { unpark(a, barrier_wake(op), Tracked(inv), Tracked(share)) } else { Tracked(share) }
 }
 
-fn gate_lock(a: &AtomicU32, op: usize) {
-    enter(a, op, live_plain(a));
+// These two are functions of their own, not inlined, as they were compiled
+// before they had contracts.
+fn gate_lock(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
+    requires of_unsigned(a, inv, plain(), op as int), has(share, inv, nothing()),
+    ensures r@.id() == share.id(), has(r@, inv, owner()),
+{
+    enter(a, op, Tracked(inv), Tracked(share))
 }
 
-fn gate_unlock(a: &AtomicU32, op: usize)
-    requires op == 0 || op == 128,
+fn gate_unlock(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
+    requires of_unsigned(a, inv, plain(), op as int), has(share, inv, owner()), op == 0 || op == 128,
+    ensures r@.id() == share.id(), has(r@, inv, nothing()),
 {
-    let Tracked(inv) = live_plain(a);
-    let share = owned_by_caller(Tracked(inv));
-    give_back(a, op, Tracked(inv), share);
+    give_back(a, op, Tracked(inv), Tracked(share))
 }
 }
 
@@ -556,28 +570,33 @@ pub unsafe extern "C" fn pthread_barrier_destroy(p: *mut Barrier) -> i32 {
     0
 }
 
-#[unsafe(no_mangle)]
-/// # Safety
-/// Pointer names a live native barrier. Process-shared users must share the
-/// backing storage; no new arrivals may start during destruction.
-pub unsafe extern "C" fn pthread_barrier_wait(p: *mut Barrier) -> i32 {
-    let b = unsafe { &*p };
-    let (limit, op) = barrier_route(b.limit_minus_one);
-    if limit == 0 {
-        return -1;
-    }
-    loop {
-        gate_lock(&b.gate, op);
-        let n = b.leaving.load(Acquire);
-        if n == 0 {
-            break;
-        }
-        gate_unlock(&b.gate, op);
-        futex(&b.leaving, op, n);
-    }
-    // Admission is serialized. A following generation cannot pass the gate
-    // while any participant still needs to observe the current phase toggle.
-    let phase = b.phase.load(Relaxed);
+verus! {
+/// The bit of the futex operations for this barrier, from `pthread_barrier_init`.
+spec fn gate_flag(limit: u32) -> int { if limit >= 0x80000000 { 0 } else { 128 } }
+
+/// The promise of the C caller: a live barrier that `pthread_barrier_init` made.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn live_barrier<'a>(p: *mut Barrier) -> (r: (&'a Barrier, Tracked<&'a Shared>))
+    ensures of_unsigned(&r.0.gate, r.1@, plain(), gate_flag(r.0.limit_minus_one)),
+{
+    // SAFETY: the same promise.
+    (unsafe { &*p }, Tracked::assume_new())
+}
+
+/// Sleeps on another word of a barrier while it has the value. Nothing is
+/// claimed about it: the caller looks at the word again.
+#[verifier::external_body]
+#[inline(always)]
+fn doze(a: &AtomicU32, op: usize, value: u32) {
+    futex(a, op, value);
+}
+
+/// Adds the thread to the round, and begins the next one if it is the last. It
+/// has the gate. The rounds are not proved; `verification/orders.py` tries them.
+#[verifier::external_body]
+#[inline(always)]
+fn register(b: &Barrier, limit: u32, op: usize, phase: u32) -> bool {
     let (serial, next, leaving) = registered(b.arrived.load(Relaxed), limit);
     b.arrived.store(next, Relaxed);
     if serial {
@@ -585,19 +604,79 @@ pub unsafe extern "C" fn pthread_barrier_wait(p: *mut Barrier) -> i32 {
         b.phase.store(next_phase(phase), Release);
         futex(&b.phase, barrier_wake(op), i32::MAX as u32);
     }
-    gate_unlock(&b.gate, op);
-    if !serial {
-        while b.phase.load(Acquire) == phase {
-            futex(&b.phase, op, phase);
-        }
-    }
+    serial
+}
+
+/// The thread leaves the round, and wakes the others if it is the last. Not
+/// proved either.
+#[verifier::external_body]
+#[inline(always)]
+fn depart(b: &Barrier, op: usize) {
     let leave = b.leaving.as_ptr();
     if last_leaver(b.leaving.fetch_sub(1, AcqRel)) {
         // Destroy may observe zero concurrently. Only the captured address
         // crosses the raw FUTEX_WAKE boundary; don't reborrow/dereference.
         futex_addr(leave, barrier_wake(op), i32::MAX as u32);
     }
+}
+
+/// One round. True for one thread of it. The gate is free of the thread again.
+#[inline(always)]
+#[verifier::exec_allows_no_decreases_clause]
+fn meet(b: &Barrier, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: (bool, Tracked<Share>))
+    requires of_unsigned(&b.gate, inv, plain(), gate_flag(b.limit_minus_one)), has(share, inv, nothing()),
+    ensures r.1@.id() == share.id(), has(r.1@, inv, nothing()),
+{
+    let (limit, op) = barrier_route(b.limit_minus_one);
+    if limit == 0 {
+        return (true, Tracked(share));
+    }
+    let tracked mut mine = share;
+    loop
+        invariant_except_break has(mine, inv, nothing()),
+        invariant of_unsigned(&b.gate, inv, plain(), op as int), op == 0 || op == 128, mine.id() == share.id(),
+        ensures has(mine, inv, owner()),
+    {
+        let Tracked(held) = gate_lock(&b.gate, op, Tracked(inv), Tracked(mine));
+        proof { mine = held; }
+        let n = unsigned::observe(&b.leaving);
+        if n == 0 {
+            break;
+        }
+        let Tracked(rest) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(mine));
+        proof { mine = rest; }
+        doze(&b.leaving, op, n);
+    }
+    // Admission is serialized. A following generation cannot pass the gate
+    // while any participant still needs to observe the current phase toggle.
+    let phase = unsigned::glance(&b.phase);
+    let serial = register(b, limit, op, phase);
+    let Tracked(mine) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(mine));
+    if !serial {
+        while unsigned::observe(&b.phase) == phase {
+            doze(&b.phase, op, phase);
+        }
+    }
+    depart(b, op);
+    (serial, Tracked(mine))
+}
+
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+/// # Safety
+/// Pointer names a live native barrier. Process-shared users must share the
+/// backing storage; no new arrivals may start during destruction.
+pub unsafe extern "C" fn pthread_barrier_wait(p: *mut Barrier) -> (r: i32)
+    ensures r == 0 || r == -1,
+{
+    // SAFETY: the caller's promise.
+    let (b, Tracked(inv)) = unsafe { live_barrier(p) };
+    let Tracked(share) = arrive(Tracked(inv));
+    let ghost me = share.id();
+    let (serial, Tracked(_share)) = meet(b, Tracked(inv), Tracked(share));
+    assert(_share.id() == me && has(_share, inv, nothing()));
     if serial { -1 } else { 0 }
+}
 }
 
 #[cfg(target_arch = "aarch64")]

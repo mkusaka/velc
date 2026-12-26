@@ -26,7 +26,7 @@ VERUS = "c2ee7483d80a0141c54b29955b53c1b4f8774bf6"
 TLA = "ff97d67bd2dd1e3f277dbf182d4c907aa7b0eee8"
 LIBRARY_ITEMS = 145
 # Model: the least number of verified items.
-MODELS = {"sem": 15, "lock": 7, "crowd": 15, "mutex": 20}
+MODELS = {"sem": 15, "lock": 11, "crowd": 15, "mutex": 20}
 # Model, file, right, wrong.
 ROWS = [
     # A post on a marked semaphore need not wake anybody.
@@ -48,6 +48,11 @@ ROWS = [
     ("lock", "crates/velc-lock/src/steps.rs", "b == Room { v: awaited(), awake", "b == Room { v: owned(), awake"),
     # A release forgets the mark.
     ("lock", "crates/velc-lock/src/steps.rs", "one: a.one + if a.v == awaited() { 1nat } else { 0 }", "one: a.one"),
+    # A shipped history may contain what is no step of the model.
+    ("lock", "crates/velc-lock/src/history.rs", "0 <= i < h.len() - 1 ==> (#[trigger] h[i]).step(h[i + 1])",
+     "0 <= i < h.len() - 2 ==> (#[trigger] h[i]).step(h[i + 1])"),
+    # It may begin with sleeping threads.
+    ("lock", "crates/velc-lock/src/history.rs", "    &&& h[0].start()\n", ""),
     # The owner may keep the lock for ever.
     ("lock", f"{HERE}/lock.rs", ".and(release().weak_fairness(()))", ""),
     ("crowd", "crates/velc-lock/src/crowd.rs", "all: a.all + if a.now.mark && !b.now.mark { 1nat } else { 0 }", "all: a.all"),
@@ -107,7 +112,7 @@ def main():
     bad = 0
 
     def model(name):
-        text = (ROOT / HERE / f"{name}.rs").read_text()
+        text = (ROOT / HERE / f"{name}.rs").read_text() + (ROOT / HERE / "begin.rs").read_text()
         if re.search(r"external_body|\b(assume|admit|axiom|assume_specification)\s*\(", text):
             return name, "assumes something"
         good, verified, errors, log = verify(args.verus, f"{HERE}/{name}.rs", *library)
