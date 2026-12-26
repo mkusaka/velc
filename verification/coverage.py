@@ -86,6 +86,8 @@ def full_name(raw):
 
 def validate(known):
     groups = load(ROOT / "verification/coverage.json")
+    missing = sorted({full_name(a) for g in groups for a in g["anchors"]} - known)
+    check(not missing, "missing proof anchor " + ", ".join(missing))
     trust = load(ROOT / "verification/reviewed.json")
     expected = {k: set((ROOT / "abi/musl" / (k + ".txt")).read_text().split())
                 for k in ("static", "dynamic")}
@@ -96,7 +98,6 @@ def validate(known):
               f"classification contradicts witnesses: {group['symbols']}")
         anchors = [full_name(a) for a in group["anchors"]]
         for name in anchors:
-            check(name in known, f"missing proof anchor {name}")
             path = file_for(name)
             method = name.split("::")[-1]
             check(method not in trust[path].get("external_bodies", []),
