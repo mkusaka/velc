@@ -507,7 +507,8 @@ fn finish(run: impl FnOnce() -> Result<i32, i32>) -> i32 {
 /// does not unwind. It must not retain or mutate the supplied pointers.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ftw(p: *const c_char, f: Plain, n: i32) -> i32 {
-    finish(|| walk(p, Callback::Plain(f), n, 0))
+    // FTW_PHYS: links are reported and not followed.
+    finish(|| walk(p, Callback::Plain(f), n, 1))
 }
 /// # Safety
 /// The path is a readable C string, callback obeys C ABI and does not unwind
