@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include "../observe.h"
 static int fail_alloc;
 void *__real_realloc(void *,size_t);
 void *__wrap_realloc(void *p,size_t n){
@@ -21,8 +22,9 @@ int main(int argc,char **argv){
  char *s=NULL;size_t n=99;
  if(argc==3){
     fail_alloc=1;
-    if(getline(&s,&n,p)!=-1||errno!=ENOMEM||s!=NULL||n!=0||!ferror(p)||ftell(p)!=0)return 20;
+    SEE(getline(&s,&n,p));SEE(s==NULL);SEE(n);SEE(!!ferror(p));SEE(ftell(p));
     fail_alloc=0;clearerr(p);
+    if(fseek(p,0,SEEK_SET))return 20;
  }
  if(getdelim(&s,&n,':',p)!=301||n<302||s[300]!=':'||s[301])return 6;
  if(getline(&s,&n,p)!=4||memcmp(s,"a\0b\n\0",5))return 7;

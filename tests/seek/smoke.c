@@ -4,6 +4,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <string.h>
+#include "../observe.h"
 int main(int argc,char **argv){
  if(argc==2){
     int fd[2];char scratch[4096]={0},buf[1024];
@@ -12,8 +13,8 @@ int main(int argc,char **argv){
     if(errno!=EAGAIN)return 22;
     FILE *p=fdopen(fd[1],"w");
     if(!p||setvbuf(p,buf,_IOFBF,sizeof buf)||fputs("pending",p)<0)return 23;
-    if(fseek(p,0,SEEK_SET)!=-1||errno!=EAGAIN||!ferror(p))return 24;
-    if(fclose(p)!=-1||errno!=EAGAIN||close(fd[0]))return 25;
+    SEE(fseek(p,0,SEEK_SET));SEE(!!ferror(p));SEE(fclose(p));
+    if(close(fd[0]))return 25;
     return 0;
  }
  if(argc!=3)return 1;

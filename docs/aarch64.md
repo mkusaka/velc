@@ -103,6 +103,7 @@ Where musl has undefined behaviour or a memory error, velc defines a result:
 - `fread` and `fwrite` fail with `EOVERFLOW` if the size in bytes overflows. An
   overflowing file position fails. `fgetws` with a negative size and `pclose`
   of another stream fail with `EINVAL`.
+- A `printf` format that mixes numbered and other arguments fails with `EINVAL`.
 - A stream callback that claims more than it was asked for is an error.
 - `fmemopen` with size zero writes nothing, and writing to `stdin` fails.
 - The scanf cases listed in [its README](../crates/velc-scan/README.md).

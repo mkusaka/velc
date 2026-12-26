@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
+#include "../observe.h"
 static int v(char *b,size_t n,const char *f,...){va_list a;va_start(a,f);int r=vsnprintf(b,n,f,a);va_end(a);return r;}
 static double bits(uint64_t x){double d;memcpy(&d,&x,8);return d;}
 static void emit(int r,const char *b,size_t cap){printf("%d:",r);fwrite(b,1,cap,stdout);puts("");}
@@ -15,9 +16,10 @@ static void mode(unsigned n){
 int main(int argc,char **argv){
  (void)argv;
  if(argc>1){
-    errno=0;
-    if(snprintf(NULL,0,"%.4097f",1.0)!=-1||errno!=EOVERFLOW)return 51;
-    if(snprintf(NULL,0,"%.4096f",1.0)!=4098)return 52;
+    /* Long results are measured, not refused, up to INT_MAX. */
+    SEE(snprintf(NULL,0,"%.4096f",1.0));SEE(snprintf(NULL,0,"%.4097f",1.0));
+    SEE(snprintf(NULL,0,"%.100000e",0.1));
+    SEE(snprintf(NULL,0,"%.2147483645f",1.0));SEE(snprintf(NULL,0,"%.2147483646f",1.0));SEE(snprintf(NULL,0,"%.2147483647f",1.0));
     return 0;
  }
 

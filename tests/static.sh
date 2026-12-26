@@ -317,7 +317,8 @@ print("PASS fnmatch: 2002656 C-byte matches across all 32 flag combinations")
 PYMATCH
             ;;
         float)
-            "$out/velc" --negative
+            for side in musl velc; do timeout 20 "$out/$side" --negative >"$out/$side-long.out"; done
+            diff "$out/musl-long.out" "$out/velc-long.out"
             echo 'PASS binary64 formatted output: 14960 paired conversions, mixed spill and precision bounds' ;;
         mb)
             echo 'PASS multibyte: 9892625 C and C.UTF-8 observations' ;;
@@ -357,9 +358,11 @@ PYSCAN
         civil)
             echo 'PASS UTC conversion: 332216 complete records, normalized calendar and time fields' ;;
         seek)
-            timeout 5 "$out/velc" --flush-fault ;;
+            for side in musl velc; do timeout 5 "$out/$side" --flush-fault >"$out/$side-fault.out"; done
+            diff "$out/musl-fault.out" "$out/velc-fault.out" ;;
         lines)
-            timeout 5 "$out/velc" "$scratch/line-fault" fault ;;
+            for side in musl velc; do timeout 5 "$out/$side" "$scratch/line-fault" fault >"$out/$side-fault.out"; done
+            diff "$out/musl-fault.out" "$out/velc-fault.out" ;;
         fsmeta)
             # Validate emitted selection, never invoke the global sync operation.
             objdump -d --disassemble=sync "$core/fsmeta.o" > "$out/writeback.txt"
@@ -388,7 +391,8 @@ PYSCAN
         printf 'PASS integer conversions: 423945 aligned return/end-pointer/errno records\n'
     fi
     if [[ $module == netdb ]]; then
-      "$out/velc" --negative
+      for side in musl velc; do timeout 20 "$out/$side" --negative >"$out/$side-flags.out"; done
+      diff "$out/musl-flags.out" "$out/velc-flags.out"
       bash tests/netdb/local-check.sh "$(realpath "$core")" "$musl"
       bash tests/netdb/owned.sh tests/netdb/smoke.c "$out/owned" "$core" "$MUSL_PREFIX"
     fi

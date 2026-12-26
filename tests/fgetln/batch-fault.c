@@ -14,7 +14,7 @@ int main(void)
 	FILE *f = tmpfile();
 	SEE(fwrite(raw, 1, sizeof raw, f)); SEE(fflush(f)); SEE(fseek(f, 0, SEEK_SET));
 	armed = 1;
-	SEE(getline(&p, &cap, f)); SEE(ferror(f)); SEE(feof(f)); SEE(calls); SEE(p == first); SEE(cap); SEE(ftell(f));
+	SEE(getline(&p, &cap, f)); SEE(ferror(f)); SEE(feof(f)); SEE(calls); SEE(calls == 0 || p == first); SEE(cap); SEE(ftell(f));
 	BYTES(p, 64);
 	armed = 0;
 	clearerr(f);

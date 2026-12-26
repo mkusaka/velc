@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include "../observe.h"
 #ifdef OWNER
 #include <dlfcn.h>
 #include <sys/stat.h>
@@ -57,7 +58,8 @@ int main(int argc,char **argv){
    hints.ai_flags=AI_NUMERICHOST;
    if(getaddrinfo("never.lookup.invalid","80",&hints,&p)!=EAI_NONAME||p)return 32;
    hints.ai_flags=AI_ADDRCONFIG;
-   if(getaddrinfo("192.0.2.2","80",&hints,&p)!=EAI_FAIL||p)return 33;
+   SEE(getaddrinfo("192.0.2.2","80",&hints,&p));SEE(!!p);
+   if(p)freeaddrinfo(p);
    return 0;
  }
 #endif
