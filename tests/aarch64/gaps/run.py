@@ -56,6 +56,7 @@ TESTS = {
     "addrinfo": None,
     "accounts": [*NS, *RUN],
     "options": [],
+    "queries": [],
 }
 
 
