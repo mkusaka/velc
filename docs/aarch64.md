@@ -79,6 +79,13 @@ checked by Kani for all arguments within the stated bounds, `compared` gave the
 results of musl for every argument, `partial` uses verified functions of its
 unit, and `unproven` has none of these.
 
+[Every unsafe or trusted place](porting/trust-ledger.tsv) in the source has a row
+with its operations, its written safety condition and its Verus status, for both
+targets; [the counts](porting/trust-summary.md) are separate for each. The table
+is made by [`tools/ledger/ledger.py`](../tools/ledger/README.md), which parses the
+source, and `--check` fails if it is out of date. Code outside `verus!` is
+unverified there, also in a unit that passes Verus.
+
 [Every musl source file](porting/musl-map.tsv) is mapped to the units that
 define its public names; the file is made by `tools/aarch64/upstream_map.py`.
 

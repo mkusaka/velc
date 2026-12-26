@@ -1,0 +1,321 @@
+#!/usr/bin/env python3
+"""Tests of the ledger on small sources. usage: test.py"""
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+import unittest
+
+sys.dont_write_bytecode = True
+import ledger  # noqa: E402
+
+BOTH = {"aarch64", "x86_64"}
+HEAD = "\t".join(ledger.NOTE_COLUMNS) + "\n"
+
+
+def rows_of(files, units=None):
+    """The rows of a tree given as {path below crates/: text}."""
+    with tempfile.TemporaryDirectory() as root:
+        root = pathlib.Path(root)
+        for name, text in files.items():
+            path = root / "crates" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        facts = ledger.scan(root, sorted(f"crates/{n}" for n in files))
+        units = units or [("one", "crates/velc-one/src/standalone.rs", BOTH)]
+        return ledger.ledger(facts, units, root)
+
+
+def one(text):
+    return rows_of({"velc-one/src/standalone.rs": text})
+
+
+def brief(rows, *columns):
+    return [tuple(r[c] for c in columns) for r in rows]
+
+
+class Syntax(unittest.TestCase):
+    def test_words_in_text_are_not_code(self):
+        rows = one('''
+// unsafe { } in a comment, /* unsafe fn */
+/* unsafe { asm!("") } /* unsafe */ */
+/// unsafe fn in documentation, #[verifier::external_body]
+fn f() -> &'static str { let _ = r#"unsafe { admit() }"#; let _c = 'u'; "unsafe { x }" }
+const C: &core::ffi::CStr = c"unsafe";
+macro_rules! say { () => { "unsafe" } }
+''')
+        self.assertEqual(rows, [])
+
+    def test_nested_blocks(self):
+        rows = one('''
+unsafe fn g() {}
+fn f(p: *const u8) -> u8 {
+    // SAFETY: outer.
+    unsafe {
+        g();
+        let q = || unsafe { *p };
+        q()
+    }
+}
+''')
+        self.assertEqual(brief(rows, "location", "kind", "operations")[1:], [
+            ("crates/velc-one/src/standalone.rs:5", "unsafe-block", "unsafe fn g"),
+            ("crates/velc-one/src/standalone.rs:7", "unsafe-block", "raw deref")])
+        self.assertEqual(rows[1]["stated in"], "SAFETY comment")
+        self.assertEqual(rows[2]["stated in"], "SAFETY comment of the block around it")
+
+    def test_every_kind_of_item(self):
+        rows = one('''
+struct S;
+unsafe impl Sync for S {}
+unsafe trait T { unsafe fn m(&self); }
+unsafe impl T for S { unsafe fn m(&self) {} }
+unsafe extern "C" { fn malloc(n: usize) -> *mut u8; }
+type F = unsafe extern "C" fn(i32);
+core::arch::global_asm!(".globl start", "start: ret");
+#[unsafe(no_mangle)]
+#[unsafe(naked)]
+/// # Safety
+/// `p` is good.
+pub unsafe extern "C" fn e(p: *const u8) { core::arch::naked_asm!("ret") }
+''')
+        self.assertEqual(brief(rows, "function", "kind", "class"), [
+            ("<S as Sync>", "unsafe-impl", "C1"), ("T", "unsafe-trait", "unknown"), ("T::m", "unsafe-fn", "unknown"),
+            ("<S as T>", "unsafe-impl", "C1"), ("<S as T>::m", "unsafe-fn", "unknown"), ("-", "unsafe-extern", "D"),
+            ("-", "global-asm", "D"), ("e", "unsafe-fn", "D"), ("e", "naked-asm", "D")])
+        self.assertEqual(rows[7]["required safety condition"], "`p` is good.")
+
+    def test_unreadable_files_stop_the_tool(self):
+        for text in ("fn f( {", "verus! { fn f( { } }", "verus! { fn f() requires { } } }",
+                     "macro_rules! m { () => unsafe }"):
+            with self.subTest(text), self.assertRaises(SystemExit):
+                one(text)
+
+    def test_macro_without_grammar(self):
+        rows = one("mac! { a => b => { unsafe { asm!(\"nop\") } } ; ; }\n")
+        self.assertEqual(brief(rows, "kind"), [("unsafe-block",), ("asm",)])
+        # An unsafe that no construct explains is an error, not a missing row.
+        with self.assertRaises(SystemExit):
+            one("mac! { a => b => unsafe ; ; }")
+
+
+class Macros(unittest.TestCase):
+    TEXT = '''
+macro_rules! load {
+    ($name:ident, $m:tt $t:ty) => {
+        pub unsafe extern "C" fn $name(p: *$m $t) -> $t { unsafe { *p } }
+    };
+}
+#[cfg(target_arch = "aarch64")]
+load!(a, const u8);
+#[cfg(target_arch = "aarch64")]
+load!(b, const u16);
+'''
+
+    def test_body_counts_once_where_it_is_used(self):
+        rows = one(self.TEXT)
+        self.assertEqual(brief(rows, "function", "kind", "arch"),
+                         [("load!::$name", "unsafe-fn", "aarch64"), ("load!::$name", "unsafe-block", "aarch64")])
+
+    def test_same_name_in_another_file(self):
+        rows = rows_of({"velc-one/src/standalone.rs": self.TEXT + "mod other;",
+                        "velc-one/src/other.rs": "macro_rules! load { () => { 1 } }\nfn f() { load!(); }"})
+        self.assertEqual({r["arch"] for r in rows}, {"aarch64"})
+
+    def test_verus_inside_a_macro(self):
+        rows = one('''
+macro_rules! word { ($m:ident) => { mod $m { verus! {
+    #[verifier::external_body]
+    pub fn load() -> (r: u32) ensures r < 5 { unsafe { core::ptr::read(0 as *const u32) } }
+} } } }
+word!(x);
+''')
+        self.assertEqual(brief(rows, "function", "kind", "verus"), [
+            ("word!::$m::load", "external-body", ledger.BODY), ("word!::$m::load", "unsafe-block", ledger.BODY)])
+
+
+class Conditions(unittest.TestCase):
+    def test_targets_and_contexts(self):
+        rows = one('''
+fn f(p: *const u8) {
+    #[cfg(target_arch = "aarch64")]
+    unsafe { p.read(); }
+    #[cfg(not(target_arch = "aarch64"))]
+    { unsafe { p.read(); } }
+    unsafe { p.read(); }
+    let x;
+    #[cfg(all(target_arch = "x86_64", not(velc_sse2)))]
+    x = unsafe { p.read() };
+    #[cfg(any(velc_sse2, velc_avx2_max))]
+    unsafe { p.read(); }
+}
+#[cfg(kani)] fn k(p: *const u8) { unsafe { p.read(); } }
+#[cfg(all(test, target_arch = "x86_64"))] mod t { fn t(p: *const u8) { unsafe { p.read(); } } }
+#[cfg(verus_keep_ghost)] fn g(p: *const u8) { unsafe { p.read(); } }
+#[cfg(not(any(test, kani)))] fn n(p: *const u8) { unsafe { p.read(); } }
+''')
+        self.assertEqual(brief(rows, "arch", "context", "flags"), [
+            ("aarch64", "shipped", ""), ("x86_64", "shipped", ""), ("common", "shipped", ""), ("x86_64", "shipped", ""),
+            ("common", "shipped", "velc_avx2_max | velc_sse2"), ("common", "kani", ""), ("x86_64", "test", ""),
+            ("common", "ghost", ""), ("common", "shipped", "")])
+
+    def test_a_shared_file_counts_once(self):
+        shared = "pub fn f(p: *const u8) { unsafe { p.read(); } }\n#[cfg(target_arch = \"x86_64\")] mod deep;\n"
+        rows = rows_of({
+            "velc-one/src/standalone.rs": '#[path = "../../velc-lib/src/lib.rs"] mod lib;',
+            "velc-two/src/standalone.rs": '#[cfg(target_arch = "aarch64")] #[path = "../../velc-lib/src/lib.rs"] mod lib;',
+            "velc-lib/src/lib.rs": shared, "velc-lib/src/deep.rs": "fn d(p: *const u8) { unsafe { p.read(); } }",
+            "velc-lib/src/alone.rs": "fn d(p: *const u8) { unsafe { p.read(); } }",
+        }, [("one", "crates/velc-one/src/standalone.rs", {"x86_64"}), ("two", "crates/velc-two/src/standalone.rs", BOTH)])
+        self.assertEqual(brief(rows, "location", "units", "arch", "context"), [
+            ("crates/velc-lib/src/alone.rs:1", "-", "common", "unbuilt"),
+            ("crates/velc-lib/src/deep.rs:1", "one", "x86_64", "shipped"),
+            ("crates/velc-lib/src/lib.rs:1", "one@x86_64 two@aarch64", "common", "shipped")])
+
+    def test_unknown_cfg_and_missing_module(self):
+        with self.assertRaises(SystemExit):
+            one("#[cfg(feature = \"x\")] fn f(p: *const u8) { unsafe { p.read(); } }")
+        with self.assertRaises(SystemExit):
+            one("mod nowhere;")
+
+
+class Verus(unittest.TestCase):
+    def test_status(self):
+        rows = one('''
+verus! {
+#[verifier::external_body]
+unsafe fn load(p: *const u8, n: usize, i: usize) -> u8
+    requires i < n,
+{ unsafe { *p.add(i) } }
+#[verifier::external_body]
+unsafe fn silent(p: *const u8) -> u8 { unsafe { *p } }
+fn proven(p: *const u8) -> (r: u8) ensures true { unsafe { load(p, 2, 1) } }
+fn text_only(p: *const u8) -> u8 { unsafe { silent(p) } }
+fn assumed(p: *const u8, i: usize) -> u8 { proof { assume(i < 2); } unsafe { load(p, 2, i) } }
+proof fn lemma(tracked t: Tracked<int>, x: int) requires x > 0, ensures x > 1 { admit(); }
+fn conjure() -> Tracked<int> { Tracked::assume_new() }
+#[verifier::exec_allows_no_decreases_clause]
+fn turn() { loop { } }
+assume_specification [ core::hint::spin_loop ] ();
+axiom fn given(x: int) ensures x == x;
+}
+fn plain(p: *const u8) -> u8 { unsafe { load(p, 2, 1) } }
+''')
+        found = {(r["function"], r["kind"]): r["verus"] for r in rows}
+        self.assertEqual(found, {
+            ("load", "external-body"): ledger.BODY, ("load", "unsafe-fn"): ledger.BODY, ("load", "unsafe-block"): ledger.BODY,
+            ("silent", "external-body"): ledger.BODY, ("silent", "unsafe-fn"): ledger.BODY, ("silent", "unsafe-block"): ledger.BODY,
+            ("proven", "unsafe-block"): ledger.PROVEN, ("text_only", "unsafe-block"): ledger.PARTLY,
+            ("assumed", "assume"): ledger.ASSUMED, ("assumed", "unsafe-block"): ledger.PARTLY,
+            ("lemma", "admit"): ledger.ASSUMED, ("conjure", "tracked-assume-new"): ledger.ASSUMED,
+            ("turn", "no-decreases"): ledger.PROVEN, ("-", "assume-specification"): ledger.ASSUMED,
+            ("given", "axiom"): ledger.ASSUMED, ("plain", "unsafe-block"): ledger.UNVERIFIED})
+
+
+class Operations(unittest.TestCase):
+    TEXT = '''
+static mut COUNT: u32 = 0;
+union U { a: u32, b: f32 }
+struct Node { next: *mut Node }
+unsafe extern "C" { fn close(fd: i32) -> i32; }
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn e(p: *mut u8, i: usize, u: U, run: Option<unsafe extern "C" fn()>) {
+    unsafe { p.write(1) };
+    unsafe { *p.add(i) = 1 };
+    unsafe { COUNT += 1 };
+    unsafe { u.b };
+    unsafe { close(1) };
+    let mut q = p;
+    unsafe { q.write(1) };
+    q = elsewhere();
+    unsafe { q.write(1) };
+}
+fn inner(p: *mut u8, s: &[u8], n: &Node) {
+    unsafe { p.write(1) };
+    unsafe { s.get_unchecked(1) };
+    unsafe { (*n.next).next };
+    unsafe { core::slice::from_raw_parts(p, 1) };
+    unsafe { mystery() };
+}
+'''
+
+    def test_names_and_classes(self):
+        rows = [r for r in one(self.TEXT) if r["kind"] == "unsafe-block"]
+        self.assertEqual(brief(rows, "operations", "class"), [
+            ("raw write", "D"), ("raw deref; ptr arithmetic", "A+D"), ("static mut COUNT", "C1"), ("union read", "unknown"),
+            ("C symbol close", "unknown"), ("raw write", "D"), ("raw write", "unknown"),
+            ("raw write", "unknown"), ("unchecked index", "A"), ("raw deref", "unknown"), ("slice from raw", "unknown"),
+            ("call mystery", "unknown")])
+
+
+class Annotations(unittest.TestCase):
+    TEXT = "fn f(p: *mut u8) {\n    let n = 1;\n    unsafe { p.write(n) }\n}\n"
+
+    def note(self, row, **changed):
+        fields = {"key": row["key"], "function digest": row["_digest"], "class": "B", "external input": "file", "verus": "",
+                  "confidence": "high", "decided by": "reading", "basis": "a reason", **changed}
+        return HEAD + "\t".join(fields[c] for c in ledger.NOTE_COLUMNS) + "\n"
+
+    def test_a_key_does_not_depend_on_the_line(self):
+        note = self.note(one(self.TEXT)[0])
+        rows = one("\n\n// moved\n" + self.TEXT)
+        ledger.annotate(rows, note)
+        self.assertEqual(brief(rows, "class", "decided by", "external input"), [("B", "reading", "file")])
+
+    def test_stale_notes_are_errors(self):
+        note = self.note(one(self.TEXT)[0])
+        for changed in (self.TEXT.replace("write(n)", "write(2)"), self.TEXT.replace("n = 1", "n = 3"), "fn g() {}\n"):
+            with self.subTest(changed), self.assertRaisesRegex(SystemExit, "stale"):
+                ledger.annotate(one(changed), note)
+
+    def test_wrong_notes_are_errors(self):
+        rows = one(self.TEXT)
+        for changed in ({"class": "E"}, {"basis": ""}, {"decided by": "machine"}, {"verus": ledger.PROVEN}):
+            with self.subTest(changed), self.assertRaises(SystemExit):
+                ledger.annotate(one(self.TEXT), self.note(rows[0], **changed))
+        note = self.note(rows[0])
+        with self.assertRaisesRegex(SystemExit, "twice"):
+            ledger.annotate(rows, note + note.splitlines()[1] + "\n")
+
+    def test_equal_places_get_different_keys(self):
+        rows = one("fn f(p: *mut u8) { unsafe { p.write(1) }; unsafe { p.write(1) }; }")
+        self.assertEqual(rows[1]["key"], rows[0]["key"] + "~2")
+
+    def test_the_table_is_reproducible(self):
+        """Not even the order of Python's sets may show."""
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); import test, ledger; "
+                "print(ledger.table(test.rows_of(test.MANY, test.UNITS)))")
+        out = [subprocess.run([sys.executable, "-c", code, str(pathlib.Path(__file__).parent)], check=True, text=True,
+                              capture_output=True, env={**os.environ, "PYTHONHASHSEED": seed}).stdout for seed in "1234"]
+        self.assertGreater(len(out[0].splitlines()), 20)
+        self.assertEqual(len(set(out)), 1)
+
+    def test_no_definition_is_picked_if_several_fit(self):
+        user = [r for r in rows_of(MANY, UNITS) if r["function"] == "user" and "user.rs" in r["location"]]
+        self.assertEqual(brief(user, "operations"), [("unsafe fn same",)])
+        stated = "verus! { pub unsafe fn g(n: u8) requires n > 0 {} }"
+        call = "verus! { fn user() { unsafe { g(1) } } }"
+        for other, status in (("", ledger.PROVEN), ("pub unsafe fn g(n: u8) {}", ledger.PARTLY)):
+            files = {"velc-one/src/standalone.rs": "mod a; mod b; mod c;", "velc-one/src/a.rs": stated,
+                     "velc-one/src/b.rs": other, "velc-one/src/c.rs": call}
+            user = [r for r in rows_of(files) if r["function"] == "user"]
+            self.assertEqual(brief(user, "verus"), [(status,)])
+            # An import tells which one it is.
+            files["velc-one/src/c.rs"] = "use super::a::{g, h};\n" + call
+            user = [r for r in rows_of(files) if r["function"] == "user"]
+            self.assertEqual(brief(user, "verus"), [(ledger.PROVEN,)])
+
+
+# `same` has six definitions, one of which the row of `user` names.
+MANY = {
+    "velc-one/src/standalone.rs": "mod a; mod b; mod c; mod d; mod e; mod f; mod user;\n" + Operations.TEXT + Macros.TEXT,
+    **{f"velc-one/src/{m}.rs": f'unsafe extern "C" {{ #[link_name = "same_{m}"] pub fn same(); }}' for m in "abcdef"},
+    "velc-one/src/user.rs": "fn user() { unsafe { same() } }",
+    "velc-two/src/standalone.rs": '#[path = "../../velc-one/src/a.rs"] mod a; pub fn same() {} fn user() { unsafe { same() } }',
+}
+UNITS = [("one", "crates/velc-one/src/standalone.rs", BOTH), ("two", "crates/velc-two/src/standalone.rs", BOTH)]
+
+
+if __name__ == "__main__":
+    unittest.main()

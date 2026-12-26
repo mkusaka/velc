@@ -1,0 +1,23 @@
+[package]
+name = "velc-ledger-scan"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+description = "Lists the trusted code of velc from the syntax trees of its sources"
+
+# A development tool. It is no member of the velc package, and nothing that is
+# shipped depends on it.
+[workspace]
+
+# The parser of the pinned Verus release (dependencies/syn there), so that
+# verus! { ... } is read by the grammar that also verifies it.
+# MIT OR Apache-2.0, as are proc-macro2 and quote. unicode-ident is
+# (MIT OR Apache-2.0) AND Unicode-3.0.
+[dependencies]
+verus_syn = { version = "=0.0.0-2026-12-06-0432", default-features = false, features = ["full", "parsing", "printing", "visit", "clone-impls"] }
+proc-macro2 = { version = "=1.0.108", default-features = false, features = ["span-locations"] }
+quote = { version = "=1.0.47", default-features = false }
+
+[profile.dev]
+opt-level = 2
