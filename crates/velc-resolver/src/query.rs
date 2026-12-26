@@ -1,6 +1,7 @@
 //! Public `res_*` transport functions and answer parsing.
 use super::{
     conf,
+    gate::set_errno,
     transport::{Exchange, exchange},
 };
 use core::{
@@ -30,6 +31,8 @@ unsafe extern "C" {
     ) -> i32;
     fn __h_errno_location() -> *mut i32;
 }
+
+const EMSGSIZE: i32 = 90;
 
 verus! {
 /// h_errno for an answer: too short, name error, or success without records.
@@ -221,8 +224,14 @@ pub(crate) fn send(query: &[u8], answer: &mut [u8]) -> Option<usize> {
     (item.len > 0).then_some(item.len)
 }
 
+/// A message without bytes is sent as an empty datagram, as by the reference,
+/// and its pointer is not used: it may be null. (If a server answers one, the
+/// reference reads two bytes there; here no answer fits it.)
+///
 /// # Safety
-/// `message` is readable for `len` bytes; `answer` is writable for `room`.
+/// If `len` is positive, `message` is readable for `len` bytes. If `room` is
+/// positive, `answer` is writable for `room` bytes, which need not be
+/// initialized and are only changed by an answer.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn __res_send(
     message: *const u8,
@@ -230,37 +239,39 @@ pub unsafe extern "C" fn __res_send(
     answer: *mut u8,
     room: i32,
 ) -> i32 {
+    let query = match usize::try_from(len) {
+        // The kernel refuses such a length, so the reference sends nothing.
+        Err(_) => {
+            set_errno(EMSGSIZE);
+            return -1;
+        }
+        Ok(0) => &[][..],
+        // SAFETY: len is positive, so the caller supplies that many bytes.
+        Ok(len) => unsafe { slice::from_raw_parts(message, len) },
+    };
     // Answers are only parsed safely from a buffer of the minimum DNS size.
     let mut small = [0u8; 512];
     let room = room.max(0) as usize;
-    // SAFETY: caller contract.
-    unsafe {
-        let query = match usize::try_from(len) {
-            // The pointer of an empty message may be null.
-            Ok(0) | Err(_) => &[][..],
-            Ok(len) => slice::from_raw_parts(message, len),
-        };
-        if room >= small.len() {
-            // The caller's buffer may be uninitialized; the kernel only
-            // writes it, and only received bytes are read afterwards.
-            ptr::write_bytes(answer, 0, small.len());
-            let answer = slice::from_raw_parts_mut(answer, room);
-            return send(query, answer).map_or(-1, |n| n as i32);
-        }
-        match send(query, &mut small) {
-            Some(n) => {
-                ptr::copy_nonoverlapping(small.as_ptr(), answer, n.min(room));
-                n as i32
-            }
-            None => -1,
-        }
+    if room >= small.len() {
+        // SAFETY: the caller supplies `room` writable bytes. They may be
+        // uninitialized; the kernel writes them, and `reply_head`, `tcp_step`
+        // and the copy between answers only read what it wrote.
+        let answer = unsafe { slice::from_raw_parts_mut(answer, room) };
+        return send(query, answer).map_or(-1, |n| n as i32);
     }
+    let Some(n) = send(query, &mut small) else {
+        return -1;
+    };
+    // SAFETY: at most `room` bytes are written, and fewer than 512 are read.
+    unsafe { ptr::copy_nonoverlapping(small.as_ptr(), answer, n.min(room)) };
+    n as i32
 }
 
 /// # Safety
-/// `name` is a C string; `answer` is writable for `room` bytes. If an answer
-/// arrives, the byte at 3, and for the response code 0 also those at 6 and 7,
-/// are read from it, so `room` must be at least 4 or 8.
+/// `name` is a C string; `answer` is writable for `room` bytes. If at least 12
+/// bytes were received, this function reads the byte at 3 of `answer`, for the
+/// response code 0 also the one at 6, and if that is zero the one at 7. As with
+/// the reference, those must be readable and initialized even if `room` is less.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn res_query(
     name: *const c_char,
