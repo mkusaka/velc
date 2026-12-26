@@ -4,6 +4,12 @@
 mod api;
 mod load;
 mod lookup;
+#[cfg(target_arch = "aarch64")]
+#[path = "machine_aarch64.rs"]
+mod machine;
+#[cfg(target_arch = "x86_64")]
+#[path = "machine_x86_64.rs"]
+mod machine;
 mod mapping;
 mod memory;
 mod object;

@@ -10,6 +10,7 @@
 use super::memory::place;
 use super::memory::{Row, cell, get, same};
 use super::plan;
+use core::ffi::c_char;
 use core::ptr;
 use vstd::prelude::*;
 
@@ -426,8 +427,8 @@ impl<'a> Readable<'a> {
 impl Tables {
     /// The address of a string of the string table.
     #[inline(always)]
-    pub fn string(&self, offset: usize) -> *const u8 {
-        self.strings.with_addr(self.strings.addr().wrapping_add(offset))
+    pub fn string(&self, offset: usize) -> *const c_char {
+        self.strings.with_addr(self.strings.addr().wrapping_add(offset)) as *const c_char
     }
 }
 
@@ -437,12 +438,12 @@ impl Tables {
 /// As for `Readable::new`, and a relocation of the file names the symbol: musl takes
 /// for granted that the symbol table has it.
 #[inline(always)]
-pub unsafe fn symbol(t: &Tables, i: usize) -> (*const Sym, Sym, *const u8) {
+pub unsafe fn symbol(t: &Tables, i: usize) -> (*const Sym, Sym, *const c_char) {
     let Tracked(image) = unsafe { image_with(t, i) };
     let at = cell(t.syms, i, Ghost(image.count), Tracked(&image.syms));
     let s = get(t.syms, i, Ghost(image.count), Tracked(&image.syms));
     let name = cell(t.strings, s.name as usize, Ghost(image.bytes), Tracked(&image.strings));
-    (at, s, name)
+    (at, s, name as *const c_char)
 }
 
 /// # Safety
@@ -485,7 +486,9 @@ impl<'a> Text<'a> {
     /// # Safety
     /// It is a C string, and nobody changes it while this is used.
     #[inline(always)]
-    pub unsafe fn new(at: *const u8) -> Self {
+    #[allow(clippy::unnecessary_cast)] // The sign of c_char differs.
+    pub unsafe fn new(at: *const c_char) -> Self {
+        let at = at as *const u8;
         let (n, row) = unsafe { string(at) };
         Self { at, n, row }
     }

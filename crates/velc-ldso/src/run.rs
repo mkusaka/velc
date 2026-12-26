@@ -1,7 +1,8 @@
 //! Constructor and destructor order, and the loader's locks.
 //!
-//! The AArch64 ABI of musl has no legacy DT_INIT and DT_FINI functions: only
-//! the arrays are called.
+//! Where musl has the older DT_INIT and DT_FINI functions, they are called as well
+//! as the arrays.
+use super::machine::LEGACY_HOOKS;
 use super::object::*;
 use super::records::Words;
 use super::shelf::Shelf;
@@ -147,6 +148,9 @@ pub(crate) unsafe fn constructors(queue: &Shelf<*mut Dso>) {
                 STATE.fini_head = p;
             }
             calls_done();
+            if LEGACY_HOOKS && t.get(dt::INIT) != 0 {
+                call((*p).base.wrapping_add(t.get(dt::INIT)));
+            }
             if t.has(dt::INIT_ARRAY) {
                 let array = pointer((*p).base, t.get(dt::INIT_ARRAY));
                 let mut functions = Words::new(array, t.get(dt::INIT_ARRAYSZ));
@@ -198,6 +202,9 @@ unsafe extern "C" fn __velc_fini_optional() {
                     while let Some(f) = functions.next_back() {
                         call(f);
                     }
+                }
+                if LEGACY_HOOKS && t.get(dt::FINI) != 0 {
+                    call((*p).base.wrapping_add(t.get(dt::FINI)));
                 }
             }
             p = (*p).fini_next;

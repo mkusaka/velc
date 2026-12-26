@@ -3,11 +3,14 @@ use super::object::*;
 use super::records::{assign, auxiliary};
 use super::shelf::Shelf;
 use super::state::*;
-use super::{api, load, reloc, relr, run};
+use super::{api, load, machine, reloc, relr, run};
 use core::ffi::{CStr, c_char, c_int};
 use core::ptr;
 
+#[cfg(target_arch = "aarch64")]
 core::arch::global_asm!(include_str!("start_aarch64.S"));
+#[cfg(target_arch = "x86_64")]
+core::arch::global_asm!(include_str!("start_x86_64.S"));
 core::arch::global_asm!(
     ".hidden __velc_ld_begin, __velc_ld_static, __velc_ld_main, __velc_ld_module",
     ".hidden __velc_open_plain, __velc_close_plain, __velc_read_plain",
@@ -220,14 +223,16 @@ unsafe fn program(app: &mut Dso, aux: &Tags<34>, argv: *mut *mut c_char) {
 
 unsafe fn usage(name: *const c_char) -> ! {
     unsafe {
-        // Scripts recognize this C library family by the text below.
         dprintf(
             2,
-            c"musl libc (aarch64)\nVersion %s\nDynamic Program Loader\nUsage: %s [options] [--] pathname%s\n"
-                .as_ptr(),
+            machine::USAGE.as_ptr(),
             c"1.2.6".as_ptr(),
             name,
-            if STATE.listing { c"".as_ptr() } else { c" [args]".as_ptr() },
+            if STATE.listing {
+                c"".as_ptr()
+            } else {
+                c" [args]".as_ptr()
+            },
         );
         _exit(1)
     }

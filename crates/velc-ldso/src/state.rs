@@ -1,5 +1,6 @@
 //! Process-wide loader state. It is written before the program starts, and
 //! afterwards only while the loader lock is held exclusively.
+use super::machine::TLS_START;
 use super::object::{Descriptor, Dso};
 use super::shelf::Shelf;
 use core::ffi::{c_char, c_int, c_void};
@@ -40,7 +41,7 @@ pub(crate) static mut STATE: State = State {
     page: 4096,
     loads: 0,
     tls_count: 0,
-    tls_used: 16,
+    tls_used: TLS_START,
     tls_align: 16,
     tls_startup: 0,
     main_queue: Shelf::none(),

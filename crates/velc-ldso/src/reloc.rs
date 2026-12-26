@@ -10,7 +10,10 @@ use super::tables::symbol;
 use core::ffi::c_int;
 use core::ptr;
 
+#[cfg(target_arch = "aarch64")]
 core::arch::global_asm!(include_str!("tlsdesc_aarch64.S"));
+#[cfg(target_arch = "x86_64")]
+core::arch::global_asm!(include_str!("tlsdesc_x86_64.S"));
 unsafe extern "C" {
     fn __velc_tlsdesc_static();
     fn __velc_tlsdesc_dynamic();

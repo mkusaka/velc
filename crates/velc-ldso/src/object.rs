@@ -22,6 +22,7 @@ pub(crate) mod dt {
     pub(crate) const SYMTAB: usize = 6;
     pub(crate) const RELA: usize = 7;
     pub(crate) const RELASZ: usize = 8;
+    pub(crate) const INIT: usize = 12;
     pub(crate) const FINI: usize = 13;
     pub(crate) const RPATH: usize = 15;
     pub(crate) const REL: usize = 17;

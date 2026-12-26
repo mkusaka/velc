@@ -1,5 +1,6 @@
 //! Finding, mapping and recording objects and their dependencies.
 use super::lookup::{Query, same};
+use super::machine;
 use super::mapping::{self, HEAD, Mapped, Start, Survey};
 use super::object::*;
 use super::paths;
@@ -263,7 +264,7 @@ unsafe fn fix_rpath(d: *mut Dso, buf: &mut [u8; 2 * NAME_MAX + 2]) -> bool {
             release(out);
             return false;
         }
-        (*d).rpath = out;
+        (*d).rpath = out.cast();
         true
     }
 }
@@ -275,8 +276,8 @@ unsafe fn system_path() -> *const c_char {
         if !STATE.sys_path.is_null() {
             return STATE.sys_path;
         }
-        // "/lib/ld-musl-aarch64.so.1" makes the prefix empty, and
-        // "/opt/lib/ld-musl-aarch64.so.1" makes it "/opt".
+        // An interpreter in "/lib" makes the prefix empty, and one in
+        // "/opt/lib" makes it "/opt".
         let own = text(LIBC.name);
         let mut prefix = 0;
         if own.first() == Some(&b'/') {
@@ -291,7 +292,7 @@ unsafe fn system_path() -> *const c_char {
         snprintf(
             file.as_mut_ptr().cast(),
             file.len(),
-            c"%.*s/etc/ld-musl-aarch64.path".as_ptr(),
+            machine::PATH_FILE.as_ptr(),
             prefix as c_int,
             LIBC.name,
         );
@@ -303,8 +304,8 @@ unsafe fn system_path() -> *const c_char {
             } else {
                 0
             };
-            let store = zeroed::<c_char>(size.saturating_add(1));
-            STATE.sys_path = store;
+            let store = zeroed::<u8>(size.saturating_add(1));
+            STATE.sys_path = store.cast();
             if store.is_null() || !mapping::contents(fd, slice::from_raw_parts_mut(store, size)) {
                 release(store);
                 STATE.sys_path = EMPTY;
@@ -472,7 +473,7 @@ unsafe fn place_tls(d: &mut Dso) -> Option<()> {
                 return None;
             }
         } else {
-            let (offset, end) = plan::tls_place(STATE.tls_used, t.image, t.align, t.size)?;
+            let (offset, end) = machine::tls_place(STATE.tls_used, t.image, t.align, t.size)?;
             d.tls.offset = offset;
             STATE.tls_used = end;
             STATE.tls_align = STATE.tls_align.max(t.align);
@@ -597,7 +598,7 @@ pub(crate) unsafe fn preload(list: *const c_char) {
             let done = copy.extend(part) && copy.push(0);
             let copy = copy.take();
             if done {
-                library(copy, ptr::null_mut());
+                library(copy.cast(), ptr::null_mut());
             }
             release(copy);
             if !done {

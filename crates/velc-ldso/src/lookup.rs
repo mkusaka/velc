@@ -108,7 +108,7 @@ pub(crate) unsafe fn legacy64(name: *const c_char, libc: *mut Dso) -> Definition
         }
         match without64(NAMES, &Text::new(name)) {
             // The entry ends with a zero byte, so it is a string.
-            Some(at) => Query::new(NAMES.as_ptr().add(at), true).global(libc),
+            Some(at) => Query::new(NAMES.as_ptr().add(at).cast(), true).global(libc),
             None => Definition::NONE,
         }
     }
