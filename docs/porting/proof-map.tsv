@@ -1617,7 +1617,7 @@ quad	tanl	unproven
 quad	tgammal	unproven		
 quad	truncl	checked		
 ldso	_dl_debug_state	unproven		
-ldso	_dlstart	unproven		
+ldso	_dlstart	partial	assign auxiliary by_gnu by_sysv count expand find new next packed push read relative search survey symbol tls_place tokens	adjust fresh headers image image_with over process read_header settle string vector vector_mut words
 ldso	dl_iterate_phdr	unproven		
-ldso	dladdr	partial	within	
-ldso	dlopen	partial	ceil floor tls_place	
+ldso	dladdr	partial	nearest next symbol_count visible within	headers image read_header
+ldso	dlopen	partial	by_gnu by_sysv ceil contents count dynamic eligible expand extend fill find floor item last_slash map next next_back of_file packed place push read same segment set start survey symbol table tls_place tokens without64	adjust clear file_header fresh headers image image_with last_error open_up over read_at read_head read_header read_on replace reserve string unmap vector whole word words

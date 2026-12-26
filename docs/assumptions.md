@@ -1,4 +1,4 @@
-# Assumptions about threads, the kernel and memory
+# Assumptions about threads, the kernel, memory and ELF files
 
 Proofs of code that several threads run say what Rust code does. They take for
 granted what the kernel, the scheduler and the processor do. This is the list
@@ -132,3 +132,25 @@ see is who else uses the memory.
 Tests named `stdio/` are in `tests/aarch64/stdio`, those named `threads/` are in
 `tests/aarch64/threads`. `run.py` there runs them with musl and with
 velc and compares the output.
+## ELF files and the start of a process
+
+Used by the dynamic linker of AArch64 (`crates/velc-ldso/src`). What a file says before it
+is mapped is never taken for granted. After that musl believes it, and so does this
+linker. A file that breaks E3 to E6 can make either of them read or write anywhere.
+
+| | assumption | used by | test |
+|---|---|---|---|
+| E1 | `mmap` without a fixed place gives a page-aligned range that nobody uses. With a fixed place, `mprotect` and `munmap` change only the pages they are given. `read` and `pread` store no more than was asked and return how much | `reserve`, `replace`, `open_up`, `unmap`, `read_head`, `read_on`, `read_at` in `mapping.rs` | `dynamic/cases.py` |
+| E2 | The bytes that `mmap` shows can be read and, in a writable segment, written. If the file is too short for them the process ends with SIGBUS, as with musl | `clear`, `word` in `mapping.rs` | none |
+| E3 | The symbol, string, hash and version tables of a mapped object keep what `Image::describes` says: numbers in them name symbols of the table, chains end, names end. A relocation names a symbol of the table | `image`, `image_with` in `tables.rs` | none; undefined with musl too |
+| E4 | A dynamic section still ends after the relocations of the object; that it ends inside the range is checked when the file is mapped, but not of the program, the interpreter and the vDSO, which the kernel mapped | `vector`, `vector_mut` in `records.rs` | none |
+| E5 | The dynamic section gives the right place and size of relocation tables and function arrays, and relocations do not change them | `words` in `records.rs` | none |
+| E6 | The words that a relocation names may be written | `adjust`, `settle` in `relr.rs`, and `reloc.rs` without a proof | none |
+| E7 | The auxiliary vector and the words below it on the first stack are as the kernel makes them, and AT_PHDR, AT_PHNUM and AT_PHENT describe the program headers. Those of a mapped file were checked | `process`, `vector`, `headers` in `records.rs` | every program |
+| E8 | Memory from the allocator has the size that was asked for and belongs to the caller; zero bytes are a value of the types stored there | `fresh`, `over` in `shelf.rs` | none |
+| E9 | One thread at a time changes the list of objects and what belongs to them: startup has one thread, later the lock of `run.rs` is held | the callers in `api.rs`, `load.rs`, `reloc.rs`, `run.rs`; no proof uses or shows it | `dynamic/cases.py` (threads, fork) |
+| E10 | A slice and a C string of a caller are what their types say | `whole` in `records.rs`, `string` in `tables.rs` | none |
+
+Tests named `threads/` are in `tests/aarch64/threads`. `run.py` there runs them
+with musl and with velc and compares the output. `dynamic/` is
+`tests/aarch64/dynamic`, with the same comparison.
