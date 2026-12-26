@@ -3,11 +3,13 @@
 # usage: refs.sh DIR
 # DIR receives musl (source), musl-build, musl-prefix, libc-test, apps and the
 # tools of the proofs: verus-tla, verus (source, for vstd) and kani, whose Rust
-# toolchain rustup installs.
+# toolchain rustup installs. The crates of tools/ledger go to the cache of cargo.
 # What exists is checked against its pin and never updated.
 set -euo pipefail
 test "$(uname -sm)" = 'Linux aarch64'
 mkdir -p "${1:?directory for the references}/apps"
+# The parser of tools/ledger, into the cache of cargo; Cargo.lock has the hashes.
+(cd "$(dirname -- "${BASH_SOURCE[0]}")/../.." && cargo fetch --quiet --locked --manifest-path tools/ledger/Cargo.toml)
 cd "$1"
 root=$PWD
 pinned() { # DIR URL COMMIT

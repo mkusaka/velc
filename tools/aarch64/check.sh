@@ -51,6 +51,8 @@ for group; do
         [[ ! -e $log/build.failed && ! -e $log/sdk.failed ]] || exit 1
         sha256sum "$lib/libc.a" "$lib/libc.so" ;;
     verify)
+        # Offline: refs.sh fetched the crates of its parser.
+        suite ledger env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 tools/ledger/ledger.py --check && python3 tools/ledger/test.py'
         suite verify python3 tools/aarch64/verify.py --out "$work/verify" --verus "$verus" --jobs $((jobs / 2 + 1))
         suite mutants python3 verification/mutants.py --verus "$verus" --jobs $((jobs / 2 + 1))
         suite liveness python3 verification/liveness.py --verus "$verus" --tla "$refs/verus-tla" --out "$work/liveness"
