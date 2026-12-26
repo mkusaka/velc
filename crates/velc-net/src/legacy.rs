@@ -1,5 +1,6 @@
 //! musl v1.2.6 legacy IPv4 representation and numbers-and-dots conversion.
 //! On the initial Linux AMD64 ABI a by-value struct in_addr is one u32.
+use super::caller::{Room, Text, head};
 use core::{arch::global_asm, ffi::c_char, ptr};
 use vstd::prelude::*;
 unsafe extern "C" {
@@ -56,28 +57,63 @@ fn class_pair(h:u32)->(out:(u32,u32))
 fn class_join(n:u32,h:u32)->(r:u32)
  ensures r==h|(if n<256 {n<<24}else if n<65536 {n<<16}else{n<<8}),
  {h|(if n<256 {n<<24}else if n<65536 {n<<16}else{n<<8})}
+
+/// `strtoul`, and the address behind the number.
+#[verifier::external_body]
+#[inline(always)]
+pub(crate) fn unsigned(text:&Text<'_,u8>,base:i32)->(r:(u64,usize))
+ ensures text.start()<=r.1<=text.start()+text.rest().len(),
+{
+ let mut end=ptr::null_mut();
+ // SAFETY: a string that ends, and a live place for the end.
+ let v=unsafe {strtoul(text.place().cast(),&mut end,base)};
+ (v,end.addr())
+}
+
+/// Reads up to four numbers, and gives the first bytes of the address up to one
+/// that does not fit.
+#[inline(always)]
+fn read_dots(mut text:Text<'_,u8>)->(r:Option<([u8;4],usize)>)
+ ensures r.is_some() ==> r.unwrap().1<=4,
+{
+ let mut a=[0u64;4];
+ let mut i=0usize;
+ while i<4
+  invariant i<=4,
+  decreases 4-i,
+ {
+  let first= *text.peek();
+  let from=text.pointer().addr();
+  let (v,end)=unsigned(&text,0);
+  text=text.beyond(end);
+  let next= *text.peek();
+  if !lex_accept(first,end!=from,next) {return None;}
+  a[i]=v;
+  if next==0 {return Some(put_prefix(unpack_addr(i,a)));}
+  text.skip();
+  i+=1;
+ }
+ None
+}
+
+/// # Safety
+/// As for `__inet_aton`.
+#[inline(always)]
+unsafe fn read_address(s:*const u8,d:*mut u8)->i32 {
+ // SAFETY: caller contract.
+ let Some((bytes,n))=read_dots(unsafe {Text::bytes(s)}) else {return 0;};
+ // SAFETY: caller contract.
+ let mut out=unsafe {Room::new(d,4)};
+ out.copy(head(&bytes,n));
+ if n==4 {1} else {0}
+}
 }
 /// # Safety
 /// Valid readable NUL-terminated input and four writable bytes for the result.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn __inet_aton(mut s: *const c_char, d: *mut u8) -> i32 {
-    let mut a = [0u64; 4];
-    for i in 0..4 {
-        let mut z = ptr::null_mut();
-        let v = unsafe { strtoul(s, &mut z, 0) };
-        let next = unsafe { *z } as u8;
-        if !lex_accept((unsafe { *s }) as u8, !ptr::eq(z, s), next) {
-            return 0;
-        }
-        a[i] = v;
-        if next == 0 {
-            let (bytes, n) = put_prefix(unpack_addr(i, a));
-            unsafe { ptr::copy_nonoverlapping(bytes.as_ptr(), d, n) };
-            return i32::from(n == 4);
-        }
-        s = unsafe { z.add(1) };
-    }
-    0
+pub unsafe extern "C" fn __inet_aton(s: *const c_char, d: *mut u8) -> i32 {
+    // SAFETY: the same contract.
+    unsafe { read_address(s.cast(), d) }
 }
 /// # Safety
 /// The argument denotes a readable C string.

@@ -4,9 +4,6 @@ use core::{arch::global_asm, ffi::c_char};
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::MemContents;
-unsafe extern "C" {
-    fn __errno_location() -> *mut i32;
-}
 global_asm!(
     ".hidden __dn_expand",
     ".weak dn_expand",
@@ -262,10 +259,7 @@ pub unsafe extern "C" fn ns_name_uncompress(
     // SAFETY: forwarded contract.
     let r = unsafe { __dn_expand(base, end, p, d, space as i32) };
     if r < 0 {
-        // SAFETY: the runtime owns an errno slot for every thread.
-        unsafe {
-            __errno_location().write(90);
-        }
+        super::sockets::errno(90);
     }
     r
 }

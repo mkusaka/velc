@@ -1,10 +1,9 @@
+use crate::caller::{Room, Text};
 use crate::ether_checked::{end_ok, field_offset, hex_pair, octet, valid_delim};
-use core::ffi::{c_char, c_int, c_ulong};
+use crate::legacy::unsigned;
+use core::ffi::{c_char, c_int};
 use core::ptr;
-
-unsafe extern "C" {
-    fn strtoul(input: *const c_char, end: *mut *mut c_char, radix: c_int) -> c_ulong;
-}
+use vstd::prelude::*;
 
 #[repr(C)]
 pub struct EtherAddr {
@@ -24,6 +23,76 @@ pub static in6addr_loopback: In6Addr = In6Addr {
     octets: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
 };
 
+verus! {
+/// The six octets of a text. None if it has another form.
+#[inline(always)]
+fn parse(mut text: Text<'_, u8>) -> Option<[u8; 6]> {
+    let mut parsed = [0u8; 6];
+    let mut i = 0usize;
+    while i < 6
+        invariant i <= 6,
+        decreases 6 - i,
+    {
+        if !valid_delim(i, *text.peek()) { return None; }
+        if i != 0 { text.skip(); }
+        let (n, end) = unsigned(&text, 16);
+        text = text.beyond(end);
+        match octet(n) {
+            Some(byte) => { parsed[i] = byte; }
+            None => { return None; }
+        }
+        i += 1;
+    }
+    if end_ok(*text.peek()) { Some(parsed) } else { None }
+}
+
+/// # Safety
+/// As for `ether_aton_r`.
+#[inline(always)]
+unsafe fn read_address(input: *const u8, output: *mut u8) -> bool {
+    // SAFETY: caller contract.
+    let Some(parsed) = parse(unsafe { Text::bytes(input) }) else { return false; };
+    // SAFETY: caller contract; the text is not used any more.
+    let mut out = unsafe { Room::new(output, 6) };
+    out.copy(&parsed);
+    true
+}
+
+/// Octet `i` of an address, as it is now.
+///
+/// # Safety
+/// `input` has six octets with a value.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn octet_at(input: *const u8, i: usize) -> u8
+    requires i < 6,
+{
+    // SAFETY: the contract.
+    unsafe { input.add(i).read() }
+}
+
+/// # Safety
+/// As for `ether_ntoa_r`.
+#[inline(always)]
+unsafe fn write_address(input: *const u8, output: *mut u8) {
+    // SAFETY: caller contract.
+    let mut out = unsafe { Room::new(output, 18) };
+    let mut i = 0usize;
+    while let Some(at) = field_offset(i)
+        invariant i <= 6, out.all().len() == 18,
+        decreases 6 - i,
+    {
+        // SAFETY: caller contract.
+        let (high, low) = hex_pair(unsafe { octet_at(input, i) });
+        if i != 0 { out.set(at - 1, b':'); }
+        out.set(at, high);
+        out.set(at + 1, low);
+        out.set(at + 2, 0);
+        i += 1;
+    }
+}
+}
+
 static mut ATON: EtherAddr = EtherAddr { octets: [0; 6] };
 static mut NTOA: [c_char; 18] = [0; 18];
 
@@ -33,32 +102,15 @@ static mut NTOA: [c_char; 18] = [0; 18];
 /// Input may overlap output; no Rust borrow is created into either region.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn ether_aton_r(
-    mut input: *const c_char,
+    input: *const c_char,
     output: *mut EtherAddr,
 ) -> *mut EtherAddr {
-    let mut parsed = [0; 6];
-    for (i, byte) in parsed.iter_mut().enumerate() {
-        if !valid_delim(i, unsafe { input.cast::<u8>().read() }) {
-            return ptr::null_mut();
-        }
-        if i != 0 {
-            input = unsafe { input.add(1) };
-        }
-        // Exactly the ordinary libc strtoul C contract: end is initialized to a
-        // location within the original input through NUL, including on failure.
-        let mut end = ptr::null_mut();
-        let n = unsafe { strtoul(input, &mut end, 16) };
-        input = end.cast_const();
-        let Some(narrowed) = octet(n) else {
-            return ptr::null_mut();
-        };
-        *byte = narrowed;
+    // SAFETY: the same contract.
+    if unsafe { read_address(input.cast(), output.cast()) } {
+        output
+    } else {
+        ptr::null_mut()
     }
-    if !end_ok(unsafe { input.cast::<u8>().read() }) {
-        return ptr::null_mut();
-    }
-    unsafe { output.write(EtherAddr { octets: parsed }) };
-    output
 }
 
 /// # Safety
@@ -75,19 +127,8 @@ pub unsafe extern "C" fn ether_aton(input: *const c_char) -> *mut EtherAddr {
 /// including the transient NUL; this follows the native sequential C behavior.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn ether_ntoa_r(input: *const EtherAddr, output: *mut c_char) -> *mut c_char {
-    let mut i = 0;
-    while let Some(at) = field_offset(i) {
-        let (high, low) = hex_pair(unsafe { input.cast::<u8>().add(i).read() });
-        unsafe {
-            if i != 0 {
-                output.add(at - 1).write(b':' as c_char);
-            }
-            output.add(at).write(high as c_char);
-            output.add(at + 1).write(low as c_char);
-            output.add(at + 2).write(0);
-        }
-        i += 1;
-    }
+    // SAFETY: the same contract.
+    unsafe { write_address(input.cast(), output.cast()) };
     output
 }
 

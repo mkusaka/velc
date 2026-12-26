@@ -392,13 +392,8 @@ const INDEX:i32=19;
 #[unsafe(link_section = ".data.rel.ro._ns_flagdata")]
 pub static _ns_flagdata: [Flag; 16] = flags();
 
-unsafe extern "C" {
-    fn __errno_location() -> *mut i32;
-}
 fn fail(code: i32) -> i32 {
-    // SAFETY: the runtime owns an errno slot for every thread.
-    unsafe { __errno_location().write(code) };
-    -1
+    super::sockets::errno(code) as i32
 }
 
 /// Every count is allowed: a negative one never ends before the message does.

@@ -15,13 +15,26 @@ fn mark_result(status:i32, mark:i32)->(r:i32)
     ensures r == if status<0 {-1i32} else {mark},
             status>=0 && 0<=mark<=1 ==> 0<=r<=1
 { if status<0 {-1} else {mark} }
+
+/// `ioctl` with one integer that the kernel may write.
+#[verifier::external_body]
+#[inline(always)]
+fn ask(fd:i32, mark:&mut i32)->i32 {
+    // SAFETY: a live integer, which is what this request writes.
+    unsafe { ioctl(fd, SIOCATMARK, mark as *mut i32) }
+}
+
+// The output is initialized even if ioctl fails without writing anything.
+// Only success contributes the observed word.
+#[inline(always)]
+fn at_mark(fd:i32)->i32 {
+    let mut mark = 0;
+    let status = ask(fd, &mut mark);
+    mark_result(status, mark)
+}
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn sockatmark(fd: c_int) -> c_int {
-    // Use a native aligned output, initialized even if ioctl fails without
-    // writing anything. Only success contributes the observed word.
-    let mut mark = 0;
-    let status = unsafe { ioctl(fd, SIOCATMARK, &raw mut mark) };
-    mark_result(status, mark)
+    at_mark(fd)
 }

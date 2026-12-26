@@ -1,7 +1,9 @@
+use crate::caller::Room;
 use crate::checks;
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::ffi::{c_int, c_void};
+use vstd::prelude::*;
 unsafe extern "C" {
     pub(crate) fn __errno_location() -> *mut c_int;
     fn __velc_syscall_cp(
@@ -45,13 +47,69 @@ fn raw(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> 
 }
 #[inline(always)]
 pub(crate) fn errno(e: c_int) -> isize {
-    unsafe { __errno_location().write(e) };
+    set_errno(e);
     -1
 }
+verus! {
+/// The one place of this unit that stores an error.
+#[verifier::external_body]
 #[inline(always)]
-fn ret(r: usize) -> isize {
+fn set_errno(e: i32) {
+    // SAFETY: the runtime owns an errno slot for every thread.
+    unsafe { __errno_location().write(e) }
+}
+
+/// The C result of a raw one.
+#[inline(always)]
+fn ret(r: usize) -> (c: isize)
+    ensures r >= checks::ERR_START ==> c == -1, r < checks::ERR_START ==> c == r as isize,
+{
     let e = checks::raw_errno(r);
-    if e != 0 { errno(e) } else { r as isize }
+    if e != 0 { set_errno(e); -1 } else { r as isize }
+}
+
+/// `fcntl` with a number.
+#[verifier::external_body]
+#[inline(always)]
+fn control(fd: usize, command: usize, value: usize) {
+    // SAFETY: no pointers.
+    let _ = raw(72, fd, command, value, 0, 0, 0);
+}
+
+#[inline(always)]
+fn install_flags(fd: usize, flags: i32) {
+    if flags & checks::SOCK_CLOEXEC != 0 { control(fd, 2, 1); }
+    if flags & checks::SOCK_NONBLOCK != 0 { control(fd, 4, 0x800); }
+}
+
+/// The system call `socketpair`, whose success stores both descriptors.
+#[verifier::external_body]
+#[inline(always)]
+fn new_pair(domain: i32, kind: i32, protocol: i32, pair: &mut Room<'_, i32>) -> (r: usize)
+    requires old(pair).all().len() == 2,
+    ensures final(pair).all().len() == 2,
+        r < checks::ERR_START ==> final(pair).all()[0].is_init() && final(pair).all()[1].is_init(),
+{
+    raw(53, domain as usize, kind as usize, protocol as usize, pair.spot(0) as usize, 0, 0)
+}
+
+/// # Safety
+/// As for `socketpair`.
+#[inline(always)]
+unsafe fn connected(domain: i32, kind: i32, protocol: i32, pair: *mut i32) -> i32 {
+    // SAFETY: caller contract.
+    let mut pair = unsafe { Room::new(pair, 2) };
+    let r = new_pair(domain, kind, protocol, &mut pair);
+    let first = ret(r);
+    if !checks::socket_fallback(r, kind) { return first as i32; }
+    let r = new_pair(domain, kind & !checks::SOCK_FLAGS, protocol, &mut pair);
+    let result = ret(r);
+    if r < checks::ERR_START {
+        install_flags(pair.get(0) as usize, kind);
+        install_flags(pair.get(1) as usize, kind);
+    }
+    result as i32
+}
 }
 
 #[repr(C)]
@@ -62,16 +120,6 @@ pub struct SockAddr {
 pub type SockLen = u32;
 const _: () = assert!(size_of::<SockAddr>() == 16 && align_of::<SockAddr>() == 2);
 const _: () = assert!(size_of::<SockLen>() == 4);
-
-#[inline(always)]
-fn install_flags(fd: usize, flags: c_int) {
-    if flags & checks::SOCK_CLOEXEC != 0 {
-        let _ = raw(72, fd, 2, 1, 0, 0, 0);
-    }
-    if flags & checks::SOCK_NONBLOCK != 0 {
-        let _ = raw(72, fd, 4, 0x800, 0, 0, 0);
-    }
-}
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn socket(domain: c_int, kind: c_int, protocol: c_int) -> c_int {
@@ -110,36 +158,8 @@ pub unsafe extern "C" fn socketpair(
     protocol: c_int,
     pair: *mut c_int,
 ) -> c_int {
-    let mut r = raw(
-        53,
-        domain as usize,
-        kind as usize,
-        protocol as usize,
-        pair as usize,
-        0,
-        0,
-    );
-    let first = ret(r);
-    if checks::socket_fallback(r, kind) {
-        r = raw(
-            53,
-            domain as usize,
-            (kind & !checks::SOCK_FLAGS) as usize,
-            protocol as usize,
-            pair as usize,
-            0,
-            0,
-        );
-        let result = ret(r);
-        if result == 0 {
-            unsafe {
-                install_flags(pair.read() as usize, kind);
-                install_flags(pair.add(1).read() as usize, kind);
-            }
-        }
-        return result as c_int;
-    }
-    first as c_int
+    // SAFETY: the same contract.
+    unsafe { connected(domain, kind, protocol, pair) }
 }
 
 /// # Safety

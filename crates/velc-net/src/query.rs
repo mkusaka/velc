@@ -10,16 +10,14 @@ global_asm!(
     ".set res_mkquery,__res_mkquery"
 );
 
-#[repr(C)]
-struct Time {
-    sec: i64,
-    nsec: i64,
-}
 unsafe extern "C" {
     fn clock_gettime(id: i32, time: *mut Time) -> i32;
 }
 
 verus! {
+#[repr(C)]
+struct Time {sec:i64,nsec:i64}
+
 #[derive(Clone,Copy)]
 struct Fields { size: usize, opcode: u8, kind: u8, class: u8 }
 
@@ -78,16 +76,15 @@ fn question(mut q:[u8;272],op:i32,class:i32,kind:i32,wire:i32,mut dest:Room<'_,u
 }
 /// An identifier from the clock.
 fn now()->Option<u16> {
-    match nanoseconds() {
-        Some(n)=>time_id(n),
-        None=>None,
-    }
+    let mut time=Time {sec:0,nsec:0};
+    if clock(&mut time)!=0 {None} else {time_id(time.nsec)}
 }
+/// `clock_gettime` of the real time.
 #[verifier::external_body]
-fn nanoseconds()->Option<i64> {
-    let mut now=Time {sec:0,nsec:0};
+#[inline(always)]
+fn clock(time:&mut Time)->i32 {
     // SAFETY: a live structure.
-    if unsafe {clock_gettime(0,&mut now)}!=0 {None} else {Some(now.nsec)}
+    unsafe {clock_gettime(0,time)}
 }
 }
 
