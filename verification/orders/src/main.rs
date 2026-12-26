@@ -118,6 +118,14 @@ type Pair = Guarded<wait::Pair>;
 fn no_end<S>(_: &S, _: u32) {}
 /// The first thread announces an event to all, and the condition ends.
 fn broadcast(p: &Pair, id: u32) {
+    announce(p, id, false);
+}
+/// The same while the waiters give up. Then the end of the condition may meet
+/// a thread that is about to take itself out of the list.
+fn broadcast_timed(p: &Pair, id: u32) {
+    announce(p, id, true);
+}
+fn announce(p: &Pair, id: u32, timed: bool) {
     p.0.lock();
     if id == 1 {
         p.add();
@@ -125,7 +133,7 @@ fn broadcast(p: &Pair, id: u32) {
         p.0.destroy();
     } else {
         while p.get() == 0 {
-            p.0.wait(false);
+            p.0.wait(timed);
         }
     }
     p.0.unlock();
@@ -234,6 +242,7 @@ fn main() {
         "drawer" => check(threads, alloc::new_drawer, reuse, no_end),
         "berth" => check(threads, alloc::new_berth, publish, no_end),
         "cond" => check(threads, || Guarded::new(wait::Pair::new()), broadcast, no_end),
+        "quit" => check(threads, || Guarded::new(wait::Pair::new()), broadcast_timed, no_end),
         "timed" => check(threads, || Guarded::new(wait::Pair::new()), give_up, no_end),
         "barrier" => check(threads, move || Guarded::new(extra::new_barrier(threads)), meet, |b, _| assert!(extra::untouched(&b.0))),
         _ => panic!("unknown test"),

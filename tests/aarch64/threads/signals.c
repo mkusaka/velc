@@ -1,14 +1,17 @@
 /* Condition variables, mutexes and semaphores under contention. No token may
    be lost or made up, whatever ends a wait: a signal, a broadcast, a deadline
    or a cancellation. A waiter frees its condition as soon as it returns, which
-   POSIX allows because nothing is blocked on it any more. */
+   POSIX allows because nothing is blocked on it any more. So may a thread that
+   broadcasts. */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <pthread.h>
 #include <semaphore.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -85,6 +88,57 @@ static void short_lives(void)
 	printf("short lives: bad %d\n", bad);
 }
 
+/* The one who broadcasts may end the condition at once, also while a waiter gives
+   up. The page of the condition is taken away during the wait, so the first use
+   by a waiter that gives up faults, and the handler holds it there until the
+   condition has ended. If the broadcast waits for that waiter, as in musl, the
+   handler lets it go on after a while. */
+static struct { pthread_cond_t c; char rest[65536 - sizeof(pthread_cond_t)]; } *page;
+static pthread_mutex_t em = PTHREAD_MUTEX_INITIALIZER;
+static volatile int event, giving_up, over;
+static void pause_ms(int ms) { struct timespec t = { 0, ms * 1000000L }; nanosleep(&t, 0); }
+static void hold(int sig)
+{
+	(void)sig; giving_up = 1;
+	for (int i = 0; i < 100 && !over; i++) pause_ms(2);
+}
+static void leave(void *p) { pthread_mutex_unlock(p); }
+static void *witness(void *timed)
+{
+	struct timespec d = after(30000000);
+	pthread_mutex_lock(&em); pthread_cleanup_push(leave, &em);
+	giving_up = -1;
+	while (!event) if (timed) pthread_cond_timedwait(&page->c, &em, &d); else pthread_cond_wait(&page->c, &em);
+	pthread_cleanup_pop(1);
+	return 0;
+}
+static void ended(int timed)
+{
+	int bad = 0; struct sigaction sa = { .sa_handler = hold }, old;
+	page = mmap(0, sizeof *page, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+	sigaction(SIGSEGV, &sa, &old);
+	for (int i = 0; i < 5; i++) {
+		pthread_t t; event = giving_up = over = 0; pthread_cond_init(&page->c, 0);
+		pthread_create(&t, 0, witness, timed ? (void *)1 : 0);
+		while (!giving_up) pause_ms(1);
+		pthread_mutex_lock(&em); pthread_mutex_unlock(&em); /* It waits. */
+		pause_ms(5);
+		mprotect(page, sizeof *page, PROT_NONE);
+		if (!timed) pthread_cancel(t);
+		while (giving_up != 1) pause_ms(1);
+		mprotect(page, sizeof *page, PROT_READ | PROT_WRITE);
+		pthread_mutex_lock(&em); event = 1;
+		pthread_cond_broadcast(&page->c); pthread_cond_destroy(&page->c);
+		memset(&page->c, 90, sizeof page->c); over = 1;
+		pthread_mutex_unlock(&em);
+		struct timespec d = after(0); d.tv_sec += 5;
+		if (pthread_timedjoin_np(t, 0, &d)) { bad += 100; break; }
+		for (size_t k = 0; k < sizeof page->c; k++) if (((char *)&page->c)[k] != 90) { bad++; break; }
+	}
+	sigaction(SIGSEGV, &old, 0);
+	printf("ended while a waiter %s: bad %d\n", timed ? "times out" : "is cancelled", bad);
+}
+
 /* A cancelled waiter owns the mutex in its cleanup, and takes no signal along. */
 static void cancelled(void)
 {
@@ -115,7 +169,7 @@ int main(void)
 {
 	alarm(150);
 	tokens_test(PTHREAD_MUTEX_NORMAL); tokens_test(PTHREAD_MUTEX_RECURSIVE); tokens_test(PTHREAD_MUTEX_ERRORCHECK);
-	short_lives(); cancelled();
+	short_lives(); ended(1); ended(0); cancelled();
 	pthread_t t[4]; sem_init(&s, 0, 2);
 	for (int i = 0; i < 4; i++) pthread_create(t + i, 0, passer, 0);
 	for (int i = 0; i < 4; i++) pthread_join(t[i], 0);
