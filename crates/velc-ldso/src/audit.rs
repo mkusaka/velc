@@ -8,9 +8,9 @@
 //! keeps what `Image::describes` says. That an address belongs to the memory of
 //! the file comes from `Memory` alone.
 #![allow(clippy::manual_is_multiple_of)] // Verus does not know the method.
+use super::machine::{COPY, DTPMOD, DTPREL, PC32, TLSDESC, TPREL};
 #[cfg(verus_keep_ghost)]
 use super::machine::{bare, meaning};
-use super::machine::{COPY, DTPMOD, DTPREL, PC32, TLSDESC, TPREL};
 use super::mapping::{Mapped, PT_LOAD, Survey, file_size};
 #[cfg(verus_keep_ghost)]
 use super::memory::place;
