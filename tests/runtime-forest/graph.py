@@ -37,19 +37,18 @@ static void *guard_load(char*p){
  return h;
 }
 int main(int argc,char **argv){
- if(argc<7)return 20;
- int n=atoi(argv[1]),pre=atoi(argv[2]),deny=atoi(argv[3]);const char*expect=argv[4],*masks=argv[5];
- if(argc!=6+n)return 21;
+ if(argc<6)return 20;
+ int n=atoi(argv[1]),pre=atoi(argv[2]);const char*expect=argv[3],*masks=argv[4];
+ if(argc!=5+n)return 21;
  int global=pre<=-2;
  if(global)pre=-pre-2;
- if(pre>=0)must(dlopen(argv[6+pre],RTLD_NOW|(global?RTLD_GLOBAL:RTLD_LOCAL)));
- if(pre<0&&!deny){
-  const char*leaf=argv[6+n-1];char moved[4096];if(snprintf(moved,sizeof moved,"%s.away",leaf)<0||rename(leaf,moved))return 41;
-  if(dlopen(argv[6],RTLD_NOW|RTLD_LOCAL)||!dlerror()||at||dlopen(argv[6],RTLD_NOLOAD|RTLD_NOW))return 42;
+ if(pre>=0)must(dlopen(argv[5+pre],RTLD_NOW|(global?RTLD_GLOBAL:RTLD_LOCAL)));
+ if(pre<0){
+  const char*leaf=argv[5+n-1];char moved[4096];if(snprintf(moved,sizeof moved,"%s.away",leaf)<0||rename(leaf,moved))return 41;
+  if(dlopen(argv[5],RTLD_NOW|RTLD_LOCAL)||!dlerror()||at||dlopen(argv[5],RTLD_NOLOAD|RTLD_NOW))return 42;
   if(rename(moved,leaf))return 43;
  }
- void *h=deny?dlopen(argv[6],RTLD_NOW|RTLD_LOCAL):guard_load(argv[6]);
- if(deny){if(h||!dlerror()||at)return 36;return 0;}
+ void *h=guard_load(argv[5]);
  must(h);if(strcmp(seq,expect))return 22;
  char which[20];
  for(int i=0;i<n;i++){
@@ -59,20 +58,20 @@ int main(int argc,char **argv){
  }
  if(dlsym(RTLD_DEFAULT,"value0"))return 23;
  for(int i=0;i<n;i++){
-  void *leaf=must(dlopen(argv[6+i],RTLD_NOW|RTLD_NOLOAD));
+  void *leaf=must(dlopen(argv[5+i],RTLD_NOW|RTLD_NOLOAD));
   for(int j=0;j<n;j++){
    char key[20];snprintf(key,sizeof key,"value%d",j);
    int(*f)(void)=(int(*)(void))dlsym(leaf,key);int has=masks[n*i+j]=='1';
    if((f!=NULL)!=has)return 24;
-   if(has){Dl_info info;struct stat a,b;if(f()!=10+j || !dladdr((void*)f,&info)||stat(info.dli_fname,&a)||stat(argv[6+j],&b)||a.st_dev!=b.st_dev||a.st_ino!=b.st_ino)return 25;}
+   if(has){Dl_info info;struct stat a,b;if(f()!=10+j || !dladdr((void*)f,&info)||stat(info.dli_fname,&a)||stat(argv[5+j],&b)||a.st_dev!=b.st_dev||a.st_ino!=b.st_ino)return 25;}
   }
  }
- if(dlopen(argv[6],RTLD_NOW|RTLD_NOLOAD|RTLD_GLOBAL)!=h)return 26;
+ if(dlopen(argv[5],RTLD_NOW|RTLD_NOLOAD|RTLD_GLOBAL)!=h)return 26;
  for(int i=0;i<n;i++){char key[20];snprintf(key,sizeof key,"value%d",i);if(!dlsym(RTLD_DEFAULT,key))return 27;}
  if(write(1,seq,at)!=(ssize_t)at || write(1,"|",1)!=1)return 28;
  return 0;
 }'''
-def case(tmp,name,edges,pre=-1,overflow=False):
+def case(tmp,name,edges,pre=-1):
     d=tmp/name;d.mkdir();away=d/'work';away.mkdir();n=len(edges);(d/'app.c').write_text(app)
     libs=[d/f'libdg{i}.so' for i in range(n)];built=set()
     def build(i):
@@ -90,11 +89,10 @@ def case(tmp,name,edges,pre=-1,overflow=False):
     masks=''.join('1' if j in closure(edges,i) else '0' for i in range(n) for j in range(n))
     sha=hashlib.sha256((d/'app').read_bytes()).digest()
     for who,so in [('musl',ref),('velc',own)]:
-        deny=overflow and who=='velc'
         l=d/'owner';l.unlink(missing_ok=True);l.symlink_to(so)
-        args=[d/'app',str(n),str(pre),str(int(deny)),order,masks,*libs]
+        args=[d/'app',str(n),str(pre),order,masks,*libs]
         p=sp.run(args,cwd=away,env={'LC_ALL':'C'},timeout=8,capture_output=True)
-        result=b'' if deny else (order+'|'+order[::-1].upper()).encode()
+        result=(order+'|'+order[::-1].upper()).encode()
         assert (p.returncode,p.stdout,p.stderr)==(0,result,b''),(name,who,p.returncode,p.stdout,p.stderr,result)
     assert hashlib.sha256((d/'app').read_bytes()).digest()==sha
     print(name,order)
@@ -184,6 +182,6 @@ with tempfile.TemporaryDirectory() as tmp:
     case(d,'branch-under-root',[[1],[2,3],[4],[4],[]])
     case(d,'reordered',[[2,1],[3],[3],[]])
     case(d,'multiple-shared',[[1,2,3],[4],[5,4],[5],[6,7],[6,7],[],[]])
-    case(d,'nine-refused',[[1,2,3],[4],[5],[6],[7],[8],[],[],[]],overflow=True)
+    case(d,'nine',[[1,2,3],[4],[5],[6],[7],[8],[],[],[]])
     reopen_case(d/'owned-reopen')
-print('PASS runtime shared-object graph: genuine compiler-produced local and promoted graphs, exact handle closure and owner inodes, 4/5/8 shared libraries, constructor/destructor order and bounded refusal')
+print('PASS runtime shared-object graph: genuine compiler-produced local and promoted graphs, exact handle closure and owner inodes, 4/5/8/9 shared libraries, constructor/destructor order')
