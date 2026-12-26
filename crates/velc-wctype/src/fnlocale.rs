@@ -95,9 +95,10 @@ fn special(p: &[u8], i: usize) -> Option<(u8, usize)> {
     if at(p, i) != b'[' || !matches!(k, b':' | b'.' | b'=') {
         return None;
     }
-    let data = p.get(i + 3..)?;
+    // The name may be empty: `[::]` is complete.
+    let data = p.get(i + 2..)?;
     let offset = data.windows(2).position(|pair| pair == [k, b']'])?;
-    Some((k, i + 3 + offset))
+    Some((k, i + 2 + offset))
 }
 fn set_end(p: &[u8]) -> Option<usize> {
     let mut i = 1;

@@ -89,8 +89,8 @@ fn special(p: &[u8], i: usize) -> Option<(u8, usize)> {
     if !matches!(kind, b':' | b'.' | b'=') {
         return None;
     }
-    // Skip the first contents byte before searching the two-byte ending.
-    let start = i + 3;
+    // The name may be empty: `[::]` is complete.
+    let start = i + 2;
     if start > p.len() {
         return None;
     }
