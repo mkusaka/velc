@@ -259,7 +259,7 @@ use proof::{word::unsigned, *};
 const TAKEN: u32 = 16;
 """ + calls(unit) + replace(functions(unit, "spin_wait spin_give_back spin_try live_spin pthread_spin_lock pthread_spin_trylock"
                                          " pthread_spin_unlock relax"), pause)
-        + functions(unit, "once_state once_restore once_notify live_once look begin_once end_once"
+        + functions(unit, "once_state once_restore once_notify live_once look begin_once wake_waiters end_once"
                 " gate_handoff gate_waiting barrier_wake barrier_route registered next_phase"
                 " last_leaver enter give_back gate_lock gate_unlock live_barrier doze register depart meet")
           .replace("b.leaving.as_ptr()", "&raw const b.leaving")
