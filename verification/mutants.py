@@ -262,6 +262,8 @@ ROWS = [
 ]
 # Code that only exists on x86-64.
 X86_64_ROWS = [
+    ("strtod", "lib.rs", "strict_exp", "{strict&&marker==next}", "{false}"),
+    ("strtod", "lib.rs", "strict_exp", "{strict&&marker==next}", "{marker==next}"),
     ("core", MEM + "raw.rs", "avx_mask", "let r=!((lo as u64)|((hi as u64)<<32));",
      "let r=!((hi as u64)|((lo as u64)<<32));"),
     ("execpath", "variadic.rs", "lane/1", "(false,n-4)", "(false,n-3)"),
