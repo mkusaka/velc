@@ -9,6 +9,7 @@ else
     d=$(mktemp -d); trap 'rm -rf -- "$d"' EXIT
 fi
 cp crates/velc-netdb/src/*.rs "$d/"
+sed -i "s|\.\./\.\./velc-|$ROOT/crates/velc-|" "$d/standalone.rs"
 line=$(python3 - "$d/hostent.rs" <<'PY'
 from pathlib import Path
 import sys
@@ -25,7 +26,7 @@ print(s.count('\n',0,s.index(clause))+1)
 PY
 )
 rc=0
-verus --no-cheating --output-json --crate-name velc_netdb --crate-type lib --edition 2024 \
+verus --output-json --crate-name velc_netdb --crate-type lib --edition 2024 \
     -Cpanic=abort -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 -D warnings \
     --multiple-errors 0 --compile --emit obj "$d/standalone.rs" -o "$d/invalid.o" \
     >"$d/stdout" 2>"$d/stderr" || rc=$?

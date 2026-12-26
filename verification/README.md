@@ -92,6 +92,12 @@ substitute for current proofs.
   the data of a record lies in the message. Trusted are the C caller's pointers,
   as each function states, and in `net` the plain Rust that stores results in an
   `ns_msg` or `ns_rr`, field by field.
+* The lookups of `netdb` are proved for every `/etc/services`, every answer of the
+  resolver unit and every size and alignment of the caller's buffer: the arrays of
+  pointers, the addresses and the names lie in the buffer, do not overlap and are
+  aligned, ERANGE comes where the space is missing, and `getaddrinfo` fills each
+  node of its block. Not proved are `freeaddrinfo`, which walks the caller's chain,
+  and the probe for `AI_ADDRCONFIG`.
 * `strftime` and `wcsftime` are proved from the C entry on, for every format, every
   value in `struct tm` and every text of a locale: no element outside the size
   given is written, there is a zero in it unless the size is zero or `wcsftime`

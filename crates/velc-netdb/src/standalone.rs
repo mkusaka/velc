@@ -7,45 +7,21 @@ mod local;
 mod reference_empty;
 mod res_state;
 mod service;
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
 #[path = "../../velc-mb/src/translate.rs"]
 mod translate;
+use caller::{Room, Text, at, at_mut, bytes};
 use core::{
     ffi::{CStr, c_char, c_void},
     ptr,
     sync::atomic::{AtomicUsize, Ordering},
 };
 use vstd::prelude::*;
-const FAMILY: i32 = -6;
-const SERVICE: i32 = -8;
-const SYSTEM: i32 = -11;
-const NONAME: i32 = -2;
-const NODATA: i32 = -5;
-const MEMORY: i32 = -10;
-const OVERFLOW: i32 = -12;
-const BADFLAGS: i32 = -1;
-const INET: i32 = 2;
-const INET6: i32 = 10;
+#[cfg(verus_keep_ghost)]
+use vstd::raw_ptr::MemContents;
 const ADDRCONFIG: i32 = 32;
 const NUMERICSERV: i32 = 1024;
-#[repr(C)]
-pub struct Addrinfo {
-    flags: i32,
-    family: i32,
-    socktype: i32,
-    protocol: i32,
-    addrlen: u32,
-    addr: *mut c_void,
-    canon: *mut c_char,
-    next: *mut Addrinfo,
-}
-#[repr(C, align(4))]
-struct Sock([u8; 28]);
-#[repr(C)]
-struct Node {
-    entry: Addrinfo,
-    sock: Sock,
-    block: *mut Block,
-}
 #[repr(C)]
 struct Block {
     left: AtomicUsize,
@@ -57,6 +33,9 @@ const _: () = assert!(
         && core::mem::offset_of!(Addrinfo, addr) == 24
         && core::mem::offset_of!(Addrinfo, next) == 40
         && core::mem::offset_of!(Node, entry) == 0
+        && core::mem::offset_of!(Node, sock) == 48
+        && core::mem::size_of::<Node>() == 88
+        && cfg!(target_endian = "little")
         && core::mem::offset_of!(Block, nodes) == core::mem::size_of::<Block>()
 );
 unsafe extern "C" {
@@ -64,7 +43,6 @@ unsafe extern "C" {
     fn free(p: *mut c_void);
     fn inet_ntop(af: i32, a: *const c_void, out: *mut c_char, n: u32) -> *const c_char;
     fn if_indextoname(index: u32, out: *mut c_char) -> *mut c_char;
-    fn strtoul(s: *const c_char, end: *mut *mut c_char, base: i32) -> u64;
     fn socket(family: i32, kind: i32, proto: i32) -> i32;
     fn connect(fd: i32, to: *const c_void, len: u32) -> i32;
     fn close(fd: i32) -> i32;
@@ -83,7 +61,52 @@ unsafe extern "C" {
     fn __velc_reverse_name(bytes: *const u8, family: i32, scope: u32, out: *mut [u8; 256]) -> i32;
 }
 core::arch::global_asm!(".hidden __velc_lookup_name, __velc_reverse_name");
+const _: () = assert!(size_of::<Addr>() == 28);
 verus! {
+const FAMILY:i32=-6;
+const SERVICE:i32=-8;
+const SYSTEM:i32=-11;
+const NONAME:i32=-2;
+const NODATA:i32=-5;
+const MEMORY:i32=-10;
+const OVERFLOW:i32=-12;
+const BADFLAGS:i32=-1;
+const INET:i32=2;
+const INET6:i32=10;
+#[repr(C)]
+pub struct Addrinfo {
+    flags: i32,
+    family: i32,
+    socktype: i32,
+    protocol: i32,
+    addrlen: u32,
+    addr: *mut Sock,
+    canon: *mut u8,
+    next: *mut Node,
+}
+#[repr(C, align(4))]
+struct Sock([u8; 28]);
+#[repr(C)]
+struct Node {
+    entry: Addrinfo,
+    sock: Sock,
+    block: *mut u8,
+}
+/// Address record of the resolver component.
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Addr {
+    family: i32,
+    scope: u32,
+    s: [u8; 16],
+    key: i32,
+}
+#[derive(Clone, Copy)]
+struct Port {
+    ty: i32,
+    proto: i32,
+    n: u16,
+}
 // AI_ADDRCONFIG probes a family unless the request already excludes it.
 fn probed(family:i32,candidate:i32)->(r:bool)
  requires candidate==2||candidate==10
@@ -135,22 +158,6 @@ const fn family_size(af:i32)->(n:u32)
  ensures n==if af==2{16u32}else if af==10{28u32}else{0u32}
 {if af==2{16}else if af==10{28}else{0}}
 }
-/// Address record of the resolver component.
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct Addr {
-    family: i32,
-    scope: u32,
-    s: [u8; 16],
-    key: i32,
-}
-const _: () = assert!(size_of::<Addr>() == 28);
-#[derive(Clone, Copy)]
-struct Port {
-    ty: i32,
-    proto: i32,
-    n: u16,
-}
 impl Port {
     const NONE: Self = Self {
         ty: 0,
@@ -170,27 +177,319 @@ fn errno() -> i32 {
     // SAFETY: the runtime owns an errno slot for every thread.
     unsafe { __errno_location().read() }
 }
+verus! {
 /// The text before the terminator of a fixed buffer.
-fn terminated(b: &[u8]) -> &[u8] {
-    let end = b.iter().position(|b| *b == 0).unwrap_or(0);
-    b.get(..end).unwrap_or_default()
-}
-/// Look up a name. The canonical name is its terminated prefix of `canon`.
-///
-/// # Safety
-/// `name` is null or a readable C string.
-unsafe fn names<'a>(
-    name: *const c_char,
-    family: i32,
-    flags: i32,
-    list: &mut [Addr; 48],
-    canon: &'a mut [u8; 256],
-) -> Result<(usize, &'a [u8]), i32> {
-    let n = unsafe { __velc_lookup_name(list, canon, name, family, flags) };
-    if n < 0 {
-        return Err(n);
+fn terminated(b:&[u8])->(r:&[u8])
+    ensures b.len()>0 ==> r.len()<b.len(),
+{
+    let mut n=0;
+    while n<b.len()
+        invariant n<=b.len(),
+        decreases b.len()-n
+    {
+        if *at(b,n)==0 {break;}
+        n+=1;
     }
-    Ok(((n as usize).clamp(1, 48), terminated(canon)))
+    // Without a zero there is no text.
+    if n==b.len() {return &[];}
+    match b.get(..n) {Some(s)=>s,None=>&[]}
+}
+
+/// The resolver. It fills the list and the name up to a zero.
+#[verifier::external_body]
+#[inline(always)]
+fn look_up(list:&mut [Addr;48],canon:&mut [u8;256],name:Option<&Text<'_,u8>>,family:i32,flags:i32)->i32 {
+    let name=name.map_or(ptr::null(),|text| text.place().cast());
+    // SAFETY: arrays of the sizes that the resolver states, and a string that ends.
+    unsafe {__velc_lookup_name(list,canon,name,family,flags)}
+}
+
+/// Look up a name. The canonical name is its terminated prefix of `canon`.
+fn names<'a>(name:Option<&Text<'_,u8>>,family:i32,flags:i32,list:&mut [Addr;48],canon:&'a mut [u8;256])
+    ->(r:Result<(usize,&'a [u8]),i32>)
+    ensures r.is_ok() ==> 1<=r.unwrap().0<=48 && r.unwrap().1.len()<=255,
+{
+    let n=look_up(list,canon,name,family,flags);
+    if n<0 {return Err(n);}
+    let n=if n==0 {1} else if n>48 {48} else {n as usize};
+    Ok((n,terminated(canon)))
+}
+
+/// The name of an address, from the hosts file or DNS.
+#[verifier::external_body]
+#[inline(always)]
+fn reverse_name(ip:&[u8],family:i32,scope:u32,out:&mut [u8;256])->bool
+    requires family==2 && ip.len()>=4 || family==10 && ip.len()>=16,
+{
+    // SAFETY: the bytes of an address of this family, and an array of 256 bytes.
+    unsafe {__velc_reverse_name(ip.as_ptr(),family,scope,out)!=0}
+}
+/// The address as text.
+#[verifier::external_body]
+#[inline(always)]
+fn write_address(ip:&[u8],family:i32,out:&mut [u8;256])
+    requires family==2 && ip.len()>=4 || family==10 && ip.len()>=16,
+{
+    // SAFETY: the bytes of an address of this family, and an array of 256 bytes.
+    unsafe {inet_ntop(family,ip.as_ptr().cast(),out.as_mut_ptr().cast(),256);}
+}
+/// The name of an interface.
+#[verifier::external_body]
+#[inline(always)]
+fn interface(index:u32,out:&mut [u8;16])->bool {
+    // SAFETY: the buffer has the IF_NAMESIZE bytes of the interface.
+    unsafe {!if_indextoname(index,out.as_mut_ptr().cast()).is_null()}
+}
+
+/// The `sockaddr` of an address. Both targets are little-endian.
+fn build_sock(a:Addr,p:Port)->Sock {
+    let mut b=[0u8;28];
+    let family=a.family as u32;
+    b[0]=(family%256) as u8;
+    b[1]=(family/256%256) as u8;
+    b[2]=(p.n/256) as u8;
+    b[3]=(p.n%256) as u8;
+    let s=a.s;
+    if a.family==INET {
+        b[4]=s[0];b[5]=s[1];b[6]=s[2];b[7]=s[3];
+    } else {
+        let mut i=0usize;
+        while i<16
+            invariant i<=16,
+            decreases 16-i
+        {
+            *at_mut(&mut b,8+i)=*at(&s,i);
+            i+=1;
+        }
+        let c=a.scope;
+        b[24]=(c%256) as u8;
+        b[25]=(c/256%256) as u8;
+        b[26]=(c/65536%256) as u8;
+        b[27]=(c/16777216) as u8;
+    }
+    Sock(b)
+}
+
+/// The memory of one answer: the name, and one node for each address and port.
+/// `block` is what `freeaddrinfo` gives back when all nodes are released.
+struct Fresh<'a> {block:*mut u8,canon:Room<'a,u8>,nodes:Room<'a,Node>}
+
+/// None without memory.
+#[verifier::external_body]
+#[inline(always)]
+fn allocate<'a>(n:usize)->(r:Option<Fresh<'a>>)
+    requires 1<=n<=96,
+    ensures r.is_some() ==> r.unwrap().canon.all().len()==256 && r.unwrap().nodes.all().len()==n,
+{
+    let size=allocation_size(size_of::<Block>(),size_of::<Node>(),n);
+    // SAFETY: the block is new and has the size of its header and `n` nodes.
+    unsafe {
+        let block=malloc(size).cast::<Block>();
+        if block.is_null() {return None;}
+        (&raw mut (*block).left).write(AtomicUsize::new(n));
+        Some(Fresh {
+            block:block.cast(),
+            canon:Room::new((&raw mut (*block).canon).cast(),256),
+            nodes:Room::new(block.cast::<u8>().add(core::mem::offset_of!(Block,nodes)).cast(),n),
+        })
+    }
+}
+
+/// Node `k` has values. Its address points into itself, and `next` to the node
+/// behind it, or nowhere for the last one.
+spec fn chained(nodes:Seq<MemContents<Node>>,start:int,k:int)->bool {
+    let size=caller::width::<Node>();
+    nodes[k].is_init() && {
+        let e=nodes[k].value().entry;
+        &&& e.addr@.addr==start+k*size+48
+        &&& e.next@.addr==if k+1<nodes.len() {start+(k+1)*size} else {0}
+    }
+}
+
+/// Fills all nodes, address by address, and gives the first one.
+fn fill(fresh:Fresh<'_>,canon:&[u8],addrs:&[Addr;48],a:usize,ports:&[Port;2],p:usize)->(r:*mut Node)
+    requires canon.len()<=255,1<=a<=48,1<=p<=2,fresh.canon.all().len()==256,fresh.nodes.all().len()==a*p,
+    ensures r@.addr==fresh.nodes.start(),
+{
+    let block=fresh.block;
+    let mut text=fresh.canon;
+    let mut nodes=fresh.nodes;
+    let n=count(a,p);
+    let length=canon.len();
+    text.copy(canon);
+    text.set(length,0);
+    let name=if length==0 {ptr::null_mut()} else {text.spot(0)};
+    let ghost start=nodes.start();
+    let mut i=0;
+    while i<a
+        invariant i<=a<=48,1<=p<=2,n==a*p,n<=96,nodes.all().len()==n,nodes.start()==start,
+            forall|k:int|0<=k<i*p ==> #[trigger] chained(nodes.all(),start,k),
+        decreases a-i
+    {
+        let mut j=0;
+        while j<p
+            invariant j<=p,i<a<=48,1<=p<=2,n==a*p,n<=96,nodes.all().len()==n,nodes.start()==start,
+                forall|k:int|0<=k<i*p+j ==> #[trigger] chained(nodes.all(),start,k),
+            decreases p-j
+        {
+            let address=*at(addrs,i);
+            let port=*at(ports,j);
+            let k=addrinfo_slot(i,p,j,a,n);
+            let next=match next_slot(k,n) {Some(q)=>nodes.spot(q),None=>ptr::null_mut()};
+            let node=Node {
+                entry:Addrinfo {
+                    flags:0,
+                    family:address.family,
+                    socktype:port.ty,
+                    protocol:port.proto,
+                    addrlen:family_size(address.family),
+                    addr:sock_of(&nodes,k),
+                    canon:name,
+                    next,
+                },
+                sock:build_sock(address,port),
+                block,
+            };
+            let ghost before=nodes.all();
+            nodes.set(k,node);
+            proof {
+                assert forall|m:int|0<=m<i*p+(j+1) implies #[trigger] chained(nodes.all(),start,m) by {
+                    if m<k {assert(chained(before,start,m));assert(nodes.all()[m]==before[m]);}
+                }
+            }
+            j+=1;
+        }
+        assert((i+1)*p==i*p+p) by (nonlinear_arith);
+        i+=1;
+    }
+    assert(forall|k:int|0<=k<n ==> #[trigger] chained(nodes.all(),start,k));
+    nodes.spot(0)
+}
+
+global layout Node is size==88,align==8;
+
+/// Where the `sockaddr` of node `k` will be.
+#[inline(always)]
+fn sock_of(nodes:&Room<'_,Node>,k:usize)->(r:*mut Sock)
+    requires k<nodes.all().len(),
+    ensures r@.addr==nodes.start()+k*caller::width::<Node>()+48,
+{
+    let node=nodes.spot(k);
+    // The end of the node is an address too.
+    let _=nodes.len();
+    let _=nodes.spot(k+1);
+    proof {
+        assert((k+1)*caller::width::<Node>()==k*caller::width::<Node>()+caller::width::<Node>()) by (nonlinear_arith);
+    }
+    let at=node.addr()+48;
+    node.with_addr(at) as *mut Sock
+}
+
+/// Appends the digits of a number at `len`.
+fn append_num(b:&mut [u8],len:usize,value:u32)->(r:Option<usize>)
+    ensures final(b).len()==old(b).len(),r.is_some() ==> len<r.unwrap()<=old(b).len(),
+{
+    let mut digits=[0u8;10];
+    let mut from=10usize;
+    let mut v=value;
+    // Ten digits are enough for every value.
+    while from>0
+        invariant from<=10,
+        ensures from<10,
+        decreases from
+    {
+        from-=1;
+        *at_mut(&mut digits,from)=b'0'+(v%10) as u8;
+        v=v/10;
+        if v==0 {break;}
+    }
+    let count=10-from;
+    let size=b.len();
+    if len>size || count>size-len {return None;}
+    let mut i=0;
+    while i<count
+        invariant 0<count==10-from,i<=count,len+count<=size==b.len(),b.len()==old(b).len(),
+        decreases count-i
+    {
+        *at_mut(b,len+i)=*at(&digits,from+i);
+        i+=1;
+    }
+    Some(len+count)
+}
+
+/// Append `%` and the interface of a link-local address, or its number.
+fn append_scope(buf:&mut [u8;256],len:usize,first:[u8;2],scope:u32,numeric:bool)->(r:Option<usize>)
+    ensures r.is_some() ==> len<r.unwrap()<=256,
+{
+    if len>=256 {return None;}
+    *at_mut(buf,len)=b'%';
+    let link=first[0]==0xfe && first[1]&0xc0==0x80 || first[0]==0xff && first[1]&15==2;
+    let mut name=[0u8;16];
+    if !numeric && link && interface(scope,&mut name) {
+        let text=terminated(&name);
+        if text.len()>255-len {return None;}
+        let mut i=0;
+        while i<text.len()
+            invariant i<=text.len(),text.len()<=255-len,len<256,
+            decreases text.len()-i
+        {
+            *at_mut(buf,len+1+i)=*at(text,i);
+            i+=1;
+        }
+        return Some(len+1+text.len());
+    }
+    append_num(buf,len+1,scope)
+}
+
+/// Hands out a text with its zero, if there is space for both.
+#[inline(always)]
+fn hand_out(mut to:Room<'_,u8>,text:&[u8],len:usize)->(r:bool)
+    requires to.all().len()<=u32::MAX,len<=text.len(),
+    ensures r==(len<to.all().len()),
+{
+    if !copyable(len,to.len() as u32) {return false;}
+    let Some(s)=text.get(..len) else {return false;};
+    to.copy(s);
+    to.set(len,0);
+    true
+}
+
+/// `getnameinfo` for the bytes of a `sockaddr` of a known family. An output of
+/// no bytes is not asked for.
+fn describe(sa:&[u8],family:i32,node:Room<'_,u8>,serv:Room<'_,u8>,flags:i32)->i32
+    requires family==2 && sa.len()==16 || family==10 && sa.len()==28,
+        node.all().len()<=u32::MAX,serv.all().len()<=u32::MAX,
+{
+    if node.len()!=0 {
+        let mut buf=[0u8;256];
+        let Some(ip)=sa.get(if family==INET {4} else {8}..) else {return FAMILY;};
+        let scope=if family==INET6 {
+            *at(sa,24) as u32+256*(*at(sa,25) as u32)+65536*(*at(sa,26) as u32)+16777216*(*at(sa,27) as u32)
+        } else {0};
+        let named=flags&1==0 && reverse_name(ip,family,scope,&mut buf);
+        if !named {
+            if flags&8!=0 {return NONAME;}
+            write_address(ip,family,&mut buf);
+        }
+        let mut len=terminated(&buf).len();
+        if !named && scope!=0 {
+            let first=[*at(ip,0),*at(ip,1)];
+            let Some(end)=append_scope(&mut buf,len,first,scope,flags&0x100!=0) else {return OVERFLOW;};
+            len=end;
+        }
+        if !hand_out(node,&buf,len) {return OVERFLOW;}
+    }
+    if serv.len()!=0 {
+        let p=256*(*at(sa,2) as u16)+*at(sa,3) as u16;
+        let mut buf=[0u8;32];
+        let named=if flags&2!=0 {0} else {service::by_port(p,if flags&16!=0 {17} else {6},&mut buf)};
+        let len=if named!=0 {named} else {
+            match append_num(&mut buf,0,p as u32) {Some(n)=>n,None=>0}
+        };
+        if !hand_out(serv,&buf,len) {return OVERFLOW;}
+    }
+    0
+}
 }
 /// Restrict the family to those with a usable loopback address. The flag is
 /// set if that excludes the only family requested.
@@ -247,8 +546,8 @@ fn address_config(mut family: i32) -> Result<(i32, bool), i32> {
     }
     Ok((family, none))
 }
-unsafe fn ports(
-    service: *const c_char,
+fn ports(
+    service: Option<&Text<'_, u8>>,
     ty: i32,
     mut proto: i32,
     flags: i32,
@@ -268,7 +567,7 @@ unsafe fn ports(
         }
         0 => {}
         _ => {
-            if !service.is_null() {
+            if service.is_some() {
                 return Err(SERVICE);
             }
             // The reference keeps both in a byte.
@@ -276,29 +575,27 @@ unsafe fn ports(
             return Ok(([Port { ty, proto, n: 0 }; 2], 1));
         }
     }
-    let n = if service.is_null() {
-        0
-    } else {
-        let text = unsafe { CStr::from_ptr(service) }.to_bytes();
-        if text.is_empty() {
+    let n = if let Some(service) = service {
+        if *service.peek() == 0 {
             return Err(SERVICE);
         }
-        let mut end = ptr::null_mut();
-        let port = unsafe { strtoul(service, &raw mut end, 10) };
-        if unsafe { end.read() } != 0 {
+        let (port, whole) = service::number(service);
+        if !whole {
             if flags & NUMERICSERV != 0 {
                 return Err(NONAME);
             }
             let mut out = [Port::NONE; 2];
             // As for a number, another protocol does not restrict the search.
             let want = if matches!(proto, 6 | 17) { proto } else { 0 };
-            return match service::by_name(text, want, &mut out) {
+            return match service::by_name(service.slice(), want, &mut out) {
                 Ok(0) | Err(2 | 13 | 20) => Err(SERVICE),
                 Ok(n) => Ok((out, n)),
                 Err(_) => Err(SYSTEM),
             };
         }
         u16::try_from(port).map_err(|_| SERVICE)?
+    } else {
+        0
     };
     let tcp = Port { ty: 1, proto: 6, n };
     let udp = Port {
@@ -315,22 +612,6 @@ unsafe fn ports(
         ([tcp, udp], 2)
     })
 }
-fn build_sock(a: Addr, p: Port) -> Sock {
-    let mut bytes = [0u8; 28];
-    let family = (a.family as u16).to_ne_bytes();
-    let port = p.n.to_be_bytes();
-    bytes[0] = family[0];
-    bytes[1] = family[1];
-    bytes[2] = port[0];
-    bytes[3] = port[1];
-    if a.family == INET {
-        bytes[4..8].copy_from_slice(&a.s[..4]);
-    } else {
-        bytes[8..24].copy_from_slice(&a.s);
-        bytes[24..28].copy_from_slice(&a.scope.to_ne_bytes());
-    }
-    Sock(bytes)
-}
 /// # Safety
 /// C pointers must satisfy the addrinfo API: optional valid strings/hints;
 /// out points to writable storage and does not alias inputs.
@@ -344,6 +625,7 @@ pub unsafe extern "C" fn getaddrinfo(
     if host.is_null() && service.is_null() {
         return NONAME;
     }
+    // SAFETY: caller contract.
     let (flags, af, ty, proto) = unsafe { hint.as_ref() }.map_or((0, 0, 0, 0), |h| {
         (h.flags, h.family, h.socktype, h.protocol)
     });
@@ -361,68 +643,27 @@ pub unsafe extern "C" fn getaddrinfo(
     } else {
         (af, false)
     };
-    let (ports, pcount) = match unsafe { ports(service, ty, proto, flags) } {
+    // SAFETY: caller contract.
+    let text = |p: *const c_char| (!p.is_null()).then(|| unsafe { Text::bytes(p.cast()) });
+    let (ports, pcount) = match ports(text(service).as_ref(), ty, proto, flags) {
         Ok(p) => p,
         Err(e) => return e,
     };
     let mut addrs = [Addr::EMPTY; 48];
     let mut canon = [0u8; 256];
-    let (acount, canon) = match unsafe { names(host, af, flags, &mut addrs, &mut canon) } {
+    let (acount, canon) = match names(text(host).as_ref(), af, flags, &mut addrs, &mut canon) {
         Ok(r) => r,
         Err(e) => return e,
     };
     if excluded {
         return NODATA;
     }
-    let n = count(acount, pcount);
-    let block = unsafe {
-        malloc(allocation_size(
-            core::mem::size_of::<Block>(),
-            core::mem::size_of::<Node>(),
-            n,
-        ))
-    }
-    .cast::<Block>();
-    if block.is_null() {
+    let Some(fresh) = allocate(count(acount, pcount)) else {
         return MEMORY;
-    }
-    unsafe {
-        ptr::addr_of_mut!((*block).left).write(AtomicUsize::new(n));
-        let nodes = block
-            .cast::<u8>()
-            .add(core::mem::offset_of!(Block, nodes))
-            .cast::<Node>();
-        let buf = ptr::addr_of_mut!((*block).canon).cast::<u8>();
-        ptr::copy_nonoverlapping(canon.as_ptr(), buf, canon.len());
-        buf.add(canon.len()).write(0);
-        let cname = if canon.is_empty() {
-            ptr::null_mut()
-        } else {
-            buf.cast()
-        };
-        for (i, address) in addrs.iter().take(acount).enumerate() {
-            for (j, port) in ports.iter().take(pcount).enumerate() {
-                let k = addrinfo_slot(i, pcount, j, acount, n);
-                let node = nodes.add(k);
-                let next = next_slot(k, n).map_or(ptr::null_mut(), |q| nodes.add(q).cast());
-                node.write(Node {
-                    entry: Addrinfo {
-                        flags: 0,
-                        family: address.family,
-                        socktype: port.ty,
-                        protocol: port.proto,
-                        addrlen: family_size(address.family),
-                        addr: ptr::addr_of_mut!((*node).sock).cast(),
-                        canon: cname,
-                        next,
-                    },
-                    sock: build_sock(*address, *port),
-                    block,
-                });
-            }
-        }
-        out.write(nodes.cast());
-    }
+    };
+    let first = fill(fresh, canon, &addrs, acount, &ports, pcount);
+    // SAFETY: caller contract.
+    unsafe { out.write(first.cast()) };
     0
 }
 /// # Safety
@@ -433,11 +674,11 @@ pub unsafe extern "C" fn freeaddrinfo(mut entry: *mut Addrinfo) {
     if entry.is_null() {
         return;
     }
-    let block = unsafe { (*entry.cast::<Node>()).block };
+    let block = unsafe { (*entry.cast::<Node>()).block }.cast::<Block>();
     let mut n = 0;
     while !entry.is_null() {
         n += 1;
-        entry = unsafe { (*entry).next };
+        entry = unsafe { (*entry).next }.cast();
     }
     let release = unsafe {
         (*block)
@@ -449,23 +690,6 @@ pub unsafe extern "C" fn freeaddrinfo(mut entry: *mut Addrinfo) {
     if release.ok() == Some(n) {
         unsafe { free(block.cast()) }
     }
-}
-fn append_num(b: &mut [u8], len: usize, value: u32) -> Option<usize> {
-    let mut storage = [0u8; 10];
-    let mut at = 10usize;
-    let mut v = value;
-    loop {
-        at -= 1;
-        *storage.get_mut(at)? = b'0' + (v % 10) as u8;
-        v /= 10;
-        if v == 0 {
-            break;
-        }
-    }
-    let digits = storage.get(at..)?;
-    let end = len + digits.len();
-    b.get_mut(len..end)?.copy_from_slice(digits);
-    Some(end)
 }
 /// # Safety
 /// Valid aligned sockaddr of the supplied family and writable nonoverlapping
@@ -483,86 +707,18 @@ pub unsafe extern "C" fn getnameinfo(
     if sl < 2 {
         return FAMILY;
     }
-    let family = i32::from(unsafe { sa.cast::<u16>().read() });
+    // SAFETY: caller contract: the first `sl` bytes.
+    let family = unsafe { i32::from(sa.read()) + 256 * i32::from(sa.add(1).read()) };
     let len = family_size(family);
     if len == 0 || sl < len {
         return FAMILY;
     }
-    if !node.is_null() && nodelen != 0 {
-        let mut buf = [0u8; 256];
-        let ip = unsafe { sa.add(if family == INET { 4 } else { 8 }) };
-        let scope = if family == INET6 {
-            unsafe { sa.add(24).cast::<u32>().read() }
-        } else {
-            0
-        };
-        let named =
-            flags & 1 == 0 && unsafe { __velc_reverse_name(ip, family, scope, &raw mut buf) } != 0;
-        if !named {
-            if flags & 8 != 0 {
-                return NONAME;
-            }
-            unsafe { inet_ntop(family, ip.cast(), buf.as_mut_ptr().cast(), 256) };
-        }
-        let mut at = terminated(&buf).len();
-        if !named && scope != 0 {
-            let first = unsafe { [ip.read(), ip.add(1).read()] };
-            let Some(end) = append_scope(&mut buf, at, first, scope, flags & 0x100 != 0) else {
-                return OVERFLOW;
-            };
-            at = end;
-        }
-        if !copyable(at, nodelen) {
-            return OVERFLOW;
-        }
-        unsafe {
-            ptr::copy_nonoverlapping(buf.as_ptr(), node.cast(), at);
-            node.add(at).write(0)
-        }
+    // SAFETY: caller contract; the length was compared. A null output has no bytes.
+    unsafe {
+        let node = Room::new(node.cast(), if node.is_null() { 0 } else { nodelen as usize });
+        let serv = Room::new(serv.cast(), if serv.is_null() { 0 } else { servlen as usize });
+        describe(bytes(sa, len as usize), family, node, serv, flags)
     }
-    if !serv.is_null() && servlen != 0 {
-        let p = unsafe { u16::from_be(sa.add(2).cast::<u16>().read()) };
-        let mut buf = [0u8; 32];
-        let named = if flags & 2 != 0 {
-            0
-        } else {
-            service::by_port(p, if flags & 16 != 0 { 17 } else { 6 }, &mut buf)
-        };
-        let at = if named != 0 {
-            named
-        } else {
-            append_num(&mut buf, 0, u32::from(p)).unwrap_or(0)
-        };
-        if !copyable(at, servlen) {
-            return OVERFLOW;
-        }
-        unsafe {
-            ptr::copy_nonoverlapping(buf.as_ptr(), serv.cast(), at);
-            serv.add(at).write(0)
-        }
-    }
-    0
-}
-/// Append `%` and the interface of a link-local address, or its number.
-fn append_scope(
-    buf: &mut [u8; 256],
-    at: usize,
-    first: [u8; 2],
-    scope: u32,
-    numeric: bool,
-) -> Option<usize> {
-    *buf.get_mut(at)? = b'%';
-    let link =
-        first[0] == 0xfe && first[1] & 0xc0 == 0x80 || first[0] == 0xff && first[1] & 15 == 2;
-    let mut name = [0u8; 16];
-    // SAFETY: the buffer has the IF_NAMESIZE bytes of the interface.
-    if !numeric && link && unsafe { !if_indextoname(scope, name.as_mut_ptr().cast()).is_null() } {
-        let text = terminated(&name);
-        let end = at + 1 + text.len();
-        buf.get_mut(at + 1..end)?.copy_from_slice(text);
-        return Some(end);
-    }
-    append_num(buf, at + 1, scope)
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn gai_strerror(error: i32) -> *const c_char {

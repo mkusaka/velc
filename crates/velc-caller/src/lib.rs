@@ -60,11 +60,16 @@ impl<'a, T> Room<'a, T> {
         Seq::new(self.n as nat, |i: int| self.cells@.map[i].opt_value())
     }
 
+    /// The address of the first element.
+    pub(crate) closed spec fn start(self) -> int {
+        self.data@.addr as int
+    }
+
     /// # Safety
     /// As for `lend`.
     #[inline(always)]
     pub(crate) unsafe fn new(data: *mut T, n: usize) -> (r: Self)
-        ensures r.all().len() == n,
+        ensures r.all().len() == n, r.start() == data@.addr,
     {
         let cells = unsafe { lend(data, n) };
         Self { data, n, cells, life: PhantomData }
@@ -88,6 +93,68 @@ impl<'a, T> Room<'a, T> {
         self.n
     }
 
+    #[inline(always)]
+    pub(crate) fn addr(&self) -> (r: usize)
+        ensures r == self.start(),
+    {
+        self.data.addr()
+    }
+
+    /// Where element `i` is, or the end of the array.
+    #[inline(always)]
+    pub(crate) fn spot(&self, i: usize) -> (r: *mut T)
+        requires i <= self.all().len(),
+        ensures r@.addr == self.start() + i * width::<T>(),
+    {
+        proof {
+            use_type_invariant(self);
+            inside::<T>(self.data@.addr as int, i as int, self.n as int);
+        }
+        self.data.with_addr(self.data.addr() + i * size_of::<T>())
+    }
+
+    /// The first `k` elements and the others.
+    #[inline(always)]
+    pub(crate) fn split(self, k: usize) -> (r: (Self, Self))
+        requires k <= self.all().len(),
+        ensures
+            r.0.all().len() == k, r.0.start() == self.start(),
+            r.1.all().len() == self.all().len() - k, r.1.start() == self.start() + k * width::<T>(),
+    {
+        proof {
+            use_type_invariant(&self);
+            inside::<T>(self.data@.addr as int, k as int, self.n as int);
+        }
+        let data = self.data;
+        let n = self.n;
+        let Tracked(cells) = self.cells;
+        let behind = data.with_addr(data.addr() + k * size_of::<T>());
+        let tracked first;
+        let tracked second;
+        proof {
+            let tracked Cells { map } = cells;
+            let ghost all = map;
+            let tracked mut map = map;
+            let ghost left = vstd::set_lib::set_int_range(0, k as int);
+            let tracked front = map.tracked_remove_keys(left);
+            first = Cells { map: front };
+            let tracked back = Map::tracked_map_keys(map, Map::new(vstd::set_lib::set_int_range(0, n - k), |i: int| i + k));
+            second = Cells { map: back };
+            assert forall|i: int| 0 <= i < n - k implies back.dom().contains(i) && (#[trigger] back[i]).ptr() == place(behind, i) by {
+                assert(all.dom().contains(i + k));
+                assert(back[i] == all[i + k]);
+                inside::<T>(data@.addr as int, i + k, n as int);
+                assert((i + k) * width::<T>() == i * width::<T>() + k * width::<T>()) by (nonlinear_arith);
+            }
+            assert(k * width::<T>() + (n - k) * width::<T>() == n * width::<T>()) by (nonlinear_arith);
+            vstd::arithmetic::mul::lemma_mul_nonnegative(n - k, width::<T>());
+        }
+        (
+            Self { data, n: k, cells: Tracked(first), life: PhantomData },
+            Self { data: behind, n: n - k, cells: Tracked(second), life: PhantomData },
+        )
+    }
+
     /// The array itself, if every element has a value.
     #[verifier::external_body]
     #[inline(always)]
@@ -105,7 +172,9 @@ impl<'a, T> Room<'a, T> {
     #[inline(always)]
     pub(crate) fn set(&mut self, i: usize, v: T)
         requires i < old(self).all().len(),
-        ensures final(self).all() == old(self).all().update(i as int, MemContents::Init(v)),
+        ensures
+            final(self).all() == old(self).all().update(i as int, MemContents::Init(v)),
+            final(self).start() == old(self).start(),
     {
         proof { use_type_invariant(&*self); }
         put(self.data, i, v, Ghost(self.n as int), Tracked(self.cells.borrow_mut()));
@@ -147,11 +216,21 @@ pub(crate) open spec fn copied<T>(now: Seq<MemContents<T>>, old: Seq<MemContents
 }
 
 impl<'a> Room<'a, u8> {
+    /// The same bytes as an array of pointers.
+    #[verifier::external_body]
+    #[inline(always)]
+    pub(crate) fn pointers(self) -> (r: Room<'a, *mut u8>)
+        requires self.start() % 8 == 0, self.all().len() % 8 == 0,
+        ensures r.all().len() * 8 == self.all().len(), r.start() == self.start(),
+    {
+        Room { data: self.data.cast(), n: self.n / 8, cells: Tracked::assume_new(), life: PhantomData }
+    }
+
     /// `memcpy` to the start.
     #[inline(always)]
     pub(crate) fn copy(&mut self, from: &[u8])
         requires from.len() <= old(self).all().len(),
-        ensures copied(final(self).all(), old(self).all(), from@),
+        ensures copied(final(self).all(), old(self).all(), from@), final(self).start() == old(self).start(),
     {
         proof { use_type_invariant(&*self); }
         copy(from, self.data, Ghost(self.n as int), Tracked(self.cells.borrow_mut()));
@@ -237,6 +316,17 @@ impl<'a> Text<'a, u8> {
     {
         broadcast use vstd::layout::layout_of_primitives;
         unsafe { Self::new(at) }
+    }
+}
+impl<'a> Text<'a, u8> {
+    /// The characters that are left, measured.
+    #[verifier::external_body]
+    #[inline(always)]
+    pub(crate) fn slice(&self) -> (r: &'a [u8])
+        ensures r@ == self.rest(), r.len() < isize::MAX,
+    {
+        // SAFETY: the string ends, and nobody changes it during `'a`.
+        unsafe { CStr::from_ptr(self.at.cast()).to_bytes() }
     }
 }
 impl<'a> Text<'a, i32> {

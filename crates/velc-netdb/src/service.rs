@@ -1,25 +1,29 @@
-use super::{Port, append_num, local};
-use core::ffi::{CStr, c_char};
-use core::ptr;
+#[cfg(verus_keep_ghost)]
+use super::local::{ended, sound};
+use super::{
+    Port, append_num,
+    caller::{Room, Text, at, at_mut},
+    local::services,
+};
+use core::{ffi::c_char, mem::MaybeUninit, ptr};
 use vstd::prelude::*;
+#[cfg(verus_keep_ghost)]
+use vstd::raw_ptr::MemContents;
 
-const ENOENT: i32 = 2;
-const ERANGE: i32 = 34;
 const EINVAL: i32 = 22;
-const TCP: i32 = 6;
-const UDP: i32 = 17;
 
 unsafe extern "C" {
     fn strtoul(s: *const c_char, end: *mut *mut c_char, base: i32) -> u64;
     fn strtol(s: *const c_char, end: *mut *mut c_char, base: i32) -> i64;
 }
 
+/// `struct servent` of a C caller, which need not have values.
 #[repr(C)]
 pub struct ServEnt {
-    name: *mut c_char,
-    aliases: *mut *mut c_char,
-    port: i32,
-    proto: *mut c_char,
+    name: MaybeUninit<*mut u8>,
+    aliases: MaybeUninit<*mut *mut u8>,
+    port: MaybeUninit<i32>,
+    proto: MaybeUninit<*const u8>,
 }
 const _: () = assert!(
     core::mem::size_of::<ServEnt>() == 32
@@ -32,10 +36,10 @@ struct Static<const N: usize> {
 }
 const fn blank() -> ServEnt {
     ServEnt {
-        name: ptr::null_mut(),
-        aliases: ptr::null_mut(),
-        port: 0,
-        proto: ptr::null_mut(),
+        name: MaybeUninit::new(ptr::null_mut()),
+        aliases: MaybeUninit::new(ptr::null_mut()),
+        port: MaybeUninit::new(0),
+        proto: MaybeUninit::new(ptr::null()),
     }
 }
 static mut NAME: Static<2> = Static {
@@ -48,10 +52,12 @@ static mut PORT: Static<4> = Static {
 };
 
 verus! {
+const TCP:i32=6;
+const UDP:i32=17;
 fn buffer(addr:usize,n:usize,text:bool)->(r:Option<(usize,usize)>)
  ensures
     r.is_some() <==> n as int>=16+((8-addr as int%8)%8) +(if text {1int}else{0int}),
-    r.is_some() ==> r.unwrap().0<8 && (addr as int+r.unwrap().0 as int)%8==0 &&
+    r.is_some() ==> r.unwrap().0 as int==(8-addr as int%8)%8 && (addr as int+r.unwrap().0 as int)%8==0 &&
         r.unwrap().0 as int+16+r.unwrap().1 as int==n as int
 {
     let rem=addr%8;
@@ -144,94 +150,198 @@ fn has_name(h:&[u8],s:&[u8])->(r:bool)
 }
 }
 
-unsafe fn proto(p: *const c_char) -> Option<i32> {
+/// The protocol, or 0 for none.
+fn proto(p: *const c_char) -> Option<i32> {
     if p.is_null() {
         return Some(0);
     }
-    match unsafe { CStr::from_ptr(p) }.to_bytes() {
+    // SAFETY: a C string of the caller.
+    match unsafe { Text::bytes(p.cast()) }.slice() {
         b"tcp" => Some(TCP),
         b"udp" => Some(UDP),
         _ => None,
     }
 }
 
-fn clean(line: &mut [u8; 128]) -> usize {
-    for i in 0..line.len() {
-        match line.get(i).copied() {
-            Some(0) => return i,
-            Some(b'#') => {
-                if let Some(p) = line.get_mut(i) {
-                    *p = b'\n';
-                }
-                if let Some(p) = line.get_mut(i + 1) {
-                    *p = 0;
-                }
-                return i + 1;
-            }
-            _ => {}
+verus! {
+/// `strtoul` from `from` on, before the zero at `zero`: the number, and the place
+/// behind it.
+#[verifier::external_body]
+#[inline(always)]
+fn decimal(line:&[u8;128],from:usize,Ghost(zero):Ghost<int>)->(r:(u64,usize))
+    requires from<=zero<128,line@[zero]==0,
+    ensures from<=r.1<=zero,
+{
+    let mut end=ptr::null_mut();
+    // SAFETY: `from` is in the line, which has a zero behind it.
+    let value=unsafe {strtoul(line.as_ptr().add(from).cast(),&mut end,10)};
+    (value,end.addr()-line.as_ptr().addr())
+}
+
+/// Ends the record before a comment, and gives its length.
+fn clean(line:&mut [u8;128])->(r:usize)
+    requires ended(old(line)@),
+    ensures r<128,final(line)@[r as int]==0,
+{
+    let ghost end=choose|k:int|0<=k<128 && old(line)@[k]==0;
+    let mut i=0usize;
+    loop
+        invariant line@==old(line)@,0<=end<128,old(line)@[end]==0,i<=end,
+        decreases end-i
+    {
+        let b=*at(line,i);
+        if b==0 {return i;}
+        if b==b'#' {
+            *at_mut(line,i)=b'\n';
+            *at_mut(line,i+1)=0;
+            return i+1;
         }
+        i+=1;
     }
-    127
 }
-fn field(line: &mut [u8; 128], limit: usize) -> Option<(usize, u16, i32)> {
-    let data = line.get(..limit)?;
-    let word_end = data.iter().position(|b| space(*b))?;
-    let base = unsafe { line.as_ptr().add(word_end) };
-    let mut end = ptr::null_mut();
-    let port = unsafe { strtoul(base.cast(), &mut end, 10) };
-    if port > 65535 || end.cast_const().cast::<u8>() == base {
-        return None;
+
+/// The length of the name, the port and the protocol of a record.
+fn field(line:&[u8;128],limit:usize)->(r:Option<(usize,u16,i32)>)
+    requires limit<128,line@[limit as int]==0,
+    ensures r.is_some() ==> r.unwrap().0<limit,
+{
+    let mut word=0;
+    loop
+        invariant word<=limit<128,
+        ensures word<limit,
+        decreases limit-word
+    {
+        if word==limit {return None;}
+        if space(*at(line,word)) {break;}
+        word+=1;
     }
-    let ofs = unsafe { end.cast::<u8>().offset_from(line.as_ptr()) } as usize;
-    let ip = match line.get(ofs..)?.get(..4)? {
-        b"/tcp" => TCP,
-        b"/udp" => UDP,
-        _ => return None,
-    };
-    Some((word_end, port as u16, ip))
-}
-unsafe fn publish(
-    out: *mut ServEnt,
-    aliases: *mut *mut c_char,
-    name: *mut c_char,
-    port: i32,
-    proto: *mut c_char,
-) {
-    unsafe {
-        out.write(ServEnt {
-            name,
-            aliases,
-            port,
-            proto,
-        });
-        aliases.write(name);
-        aliases.add(1).write(ptr::null_mut());
-    }
+    let (port,stop)=decimal(line,word,Ghost(limit as int));
+    if port>65535 || stop==word || stop>124 {return None;}
+    if *at(line,stop)!=b'/' || *at(line,stop+3)!=b'p' {return None;}
+    let (a,b)=(*at(line,stop+1),*at(line,stop+2));
+    let proto=if a==b't' && b==b'c' {TCP} else if a==b'u' && b==b'd' {UDP} else {return None;};
+    Some((word,port as u16,proto))
 }
 
 /// Collect up to two entries of the service `key`. A `want` of zero admits both
 /// protocols. The error is the errno of the failed open.
-pub(super) fn by_name(key: &[u8], want: i32, out: &mut [Port; 2]) -> Result<usize, i32> {
-    let mut found = 0;
-    local::service_fragments(|line| {
-        let len = clean(line);
-        if !has_name(line.get(..len).unwrap_or_default(), key) {
-            return false;
+#[verifier::exec_allows_no_decreases_clause]
+pub(super) fn by_name(key:&[u8],want:i32,out:&mut [Port;2])->(r:Result<usize,i32>)
+    ensures r.is_ok() ==> r.unwrap()<=2,
+{
+    let mut table=match services() {Ok(t)=>t,Err(e)=>{return Err(e);}};
+    let mut line=[0u8;128];
+    let mut found=0usize;
+    while found<2 && table.next(&mut line)
+        invariant sound(table),found<=2,
+    {
+        let len=clean(&mut line);
+        let Some(text)=line.get(..len) else {break;};
+        if !has_name(text,key) {continue;}
+        if let Some((_,port,wire))=field(&line,len) {
+            if want==0 || want==wire {
+                *at_mut(out,found)=Port{ty:if wire==TCP {1} else {2},proto:wire,n:port};
+                found+=1;
+            }
         }
-        if let Some((_, port, wire)) = field(line, len)
-            && (want == 0 || want == wire)
-            && let Some(slot) = out.get_mut(found)
-        {
-            *slot = Port {
-                ty: if wire == TCP { 1 } else { 2 },
-                proto: wire,
-                n: port,
-            };
-            found += 1;
-        }
-        found == 2
-    })?;
+    }
+    table.close();
     Ok(found)
+}
+
+/// Length of the name of a service, or zero if there is none.
+#[verifier::exec_allows_no_decreases_clause]
+pub(super) fn by_port(host:u16,want:i32,dst:&mut [u8;32])->(r:usize)
+    ensures r<32,
+{
+    let Ok(mut table)=services() else {return 0;};
+    let mut line=[0u8;128];
+    let mut len=0usize;
+    while len==0 && table.next(&mut line)
+        invariant sound(table),len<32,
+    {
+        let n=clean(&mut line);
+        if let Some((word,port,wire))=field(&line,n) {
+            if host==port && wire==want && word<32 {
+                let mut i=0usize;
+                while i<word
+                    invariant i<=word<32,
+                    decreases word-i
+                {
+                    *at_mut(dst,i)=*at(&line,i);
+                    i+=1;
+                }
+                len=word;
+                if word==0 {break;}
+            }
+        }
+    }
+    table.close();
+    len
+}
+
+/// The list of aliases at the start of the buffer, with the name as its only
+/// entry, and the space behind it.
+#[inline(always)]
+fn alias_list<'a>(buf:Room<'a,u8>,text:bool)->(r:Option<(Room<'a,*mut u8>,Room<'a,u8>)>)
+    ensures
+        r.is_some()==(buf.all().len()>=16+(8-buf.start()%8)%8+if text {1int} else {0int}),
+        r.is_some() ==> {
+            let (list,name)=r.unwrap();
+            &&& list.all().len()==2 && list.start()%8==0 && list.start()==buf.start()+(8-buf.start()%8)%8
+            &&& name.start()==list.start()+16 && name.start()+name.all().len()==buf.start()+buf.all().len()
+            &&& text ==> name.all().len()>0
+        },
+{
+    broadcast use vstd::layout::layout_of_primitives;
+    let Some((from,_))=buffer(buf.addr(),buf.len(),text) else {return None;};
+    let (_,rest)=buf.split(from);
+    assert(rest.start()==buf.start()+from);
+    let (list,name)=rest.split(16);
+    assert(list.start()%8==0);
+    Some((list.pointers(),name))
+}
+
+#[inline(always)]
+fn publish(mut list:Room<'_,*mut u8>,name:*mut u8)->(r:*mut *mut u8)
+    requires list.all().len()==2,
+    ensures r@.addr==list.start(),
+{
+    list.set(0,name);
+    list.set(1,ptr::null_mut());
+    list.spot(0)
+}
+
+/// Whether `strtol` reads `host` at the start of a name.
+#[verifier::external_body]
+#[inline(always)]
+fn is_number(name:&Room<'_,u8>,Ghost(zero):Ghost<int>,host:u16)->bool
+    requires 0<=zero<name.all().len(),name.all()[zero]==MemContents::Init(0u8),
+        forall|i:int|0<=i<zero ==> #[trigger] name.all()[i]!=MemContents::<u8>::Uninit,
+{
+    // SAFETY: a string that ends in the room.
+    unsafe {strtol(name.spot(0).cast(),ptr::null_mut(),10)==i64::from(host)}
+}
+
+/// Stores the name of the service, or its number, at the start of the room.
+fn name_port(mut name:Room<'_,u8>,host:u16,want:i32)->(r:i32)
+    ensures r==0 || r==ERANGE || r==ENOENT,
+{
+    // musl keeps the space in an int.
+    let space=(name.len() as u32) as usize;
+    let mut temp=[0u8;32];
+    let len=match by_port(host,want,&mut temp) {
+        0=>match append_num(&mut temp,0,host as u32) {Some(n)=>n,None=>0},
+        n=>n,
+    };
+    if !fits(len,space) {return ERANGE;}
+    let Some(s)=temp.get(..len) else {return ERANGE;};
+    name.copy(s);
+    name.set(len,0);
+    if is_number(&name,Ghost(len as int),host) {ENOENT} else {0}
+}
+const ENOENT:i32=2;
+const ERANGE:i32=34;
 }
 
 /// # Safety
@@ -246,20 +356,23 @@ pub unsafe extern "C" fn getservbyname_r(
     n: usize,
     res: *mut *mut ServEnt,
 ) -> i32 {
-    unsafe { res.write(ptr::null_mut()) };
-    let mut end = ptr::null_mut();
-    unsafe { strtoul(name, &mut end, 10) };
-    if unsafe { end.read() } == 0 {
+    // SAFETY: caller contract.
+    let text = unsafe {
+        res.write(ptr::null_mut());
+        Text::bytes(name.cast())
+    };
+    if number(&text).1 {
         return ENOENT;
     }
-    let Some((offset, _)) = buffer(buf.addr(), n, false) else {
+    // SAFETY: caller contract.
+    let Some((list, _)) = alias_list(unsafe { Room::new(buf.cast(), n) }, false) else {
         return ERANGE;
     };
-    let Some(want) = (unsafe { proto(protocol) }) else {
+    let Some(want) = proto(protocol) else {
         return EINVAL;
     };
     let mut ports = [Port::NONE; 2];
-    let found = match by_name(unsafe { CStr::from_ptr(name) }.to_bytes(), want, &mut ports) {
+    let found = match by_name(text.slice(), want, &mut ports) {
         Ok(n) => n,
         Err(e) => return open_name_errno(e),
     };
@@ -275,40 +388,30 @@ pub unsafe extern "C" fn getservbyname_r(
         return ENOENT;
     }
     let proto = if wire == TCP { c"tcp" } else { c"udp" };
-    unsafe {
-        publish(
-            out,
-            buf.add(offset).cast(),
-            name.cast_mut(),
-            swap(port) as i32,
-            proto.as_ptr().cast_mut(),
-        );
-        res.write(out);
-    }
+    let name = name.cast_mut().cast();
+    // SAFETY: caller contract; the members need not have values.
+    let entry = unsafe { &mut *out };
+    entry.name.write(name);
+    entry.aliases.write(publish(list, name));
+    entry.port.write(swap(port) as i32);
+    entry.proto.write(proto.as_ptr().cast());
+    // SAFETY: caller contract.
+    unsafe { res.write(out) };
     0
 }
 
-/// Length of the name of a service, or zero if there is none.
-pub(super) fn by_port(host: u16, want: i32, dst: &mut [u8; 32]) -> usize {
-    let mut len = 0;
-    let _ = local::service_fragments(|line| {
-        let n = clean(line);
-        let Some((word, port, wire)) = field(line, n) else {
-            return false;
-        };
-        if host != port || wire != want || word >= 32 {
-            return false;
-        }
-        let (Some(name), Some(out)) = (line.get(..word), dst.get_mut(..word)) else {
-            return false;
-        };
-        out.copy_from_slice(name);
-        len = word;
-        true
-    });
-    len
+/// `strtoul` of a whole string: the number, and whether nothing is behind it.
+pub(super) fn number(text: &Text<'_, u8>) -> (u64, bool) {
+    let mut end = ptr::null_mut();
+    // SAFETY: a string that ends; `end` is set to a place in it.
+    unsafe {
+        let value = strtoul(text.place().cast(), &mut end, 10);
+        (value, end.read() == 0)
+    }
 }
 
+/// # Safety
+/// As for `getservbyport_r`.
 unsafe fn port_once(
     port: i32,
     protocol: *const c_char,
@@ -317,37 +420,29 @@ unsafe fn port_once(
     n: usize,
     res: *mut *mut ServEnt,
 ) -> i32 {
-    unsafe { res.write(ptr::null_mut()) };
-    let Some((offset, room)) = buffer(buf.addr(), n, true) else {
+    // SAFETY: caller contract.
+    let buf = unsafe {
+        res.write(ptr::null_mut());
+        Room::new(buf.cast(), n)
+    };
+    let Some((list, name)) = alias_list(buf, true) else {
         return ERANGE;
     };
-    let Some(want) = (unsafe { proto(protocol) }) else {
+    let Some(want) = proto(protocol) else {
         return EINVAL;
     };
-    let aliases = unsafe { buf.add(offset) }.cast();
-    let name = unsafe { buf.add(offset + 16) };
-    unsafe {
-        publish(out, aliases, name, port, protocol.cast_mut());
+    // SAFETY: caller contract; the members need not have values.
+    let entry = unsafe { &mut *out };
+    entry.name.write(name.spot(0));
+    entry.aliases.write(publish(list, name.spot(0)));
+    entry.port.write(port);
+    entry.proto.write(protocol.cast());
+    let status = name_port(name, swap(port as u16), want);
+    if status == 0 {
+        // SAFETY: caller contract.
+        unsafe { res.write(out) };
     }
-    let room = (room as u32) as usize;
-    let host = swap(port as u16);
-    let mut temp = [0u8; 32];
-    let len = match by_port(host, want, &mut temp) {
-        0 => append_num(&mut temp, 0, u32::from(host)).unwrap_or(0),
-        n => n,
-    };
-    if !fits(len, room) {
-        return ERANGE;
-    }
-    unsafe {
-        ptr::copy_nonoverlapping(temp.as_ptr().cast(), name, len);
-        name.add(len).write(0);
-    }
-    if unsafe { strtol(name, ptr::null_mut(), 10) } == i64::from(host) {
-        return ENOENT;
-    }
-    unsafe { res.write(out) };
-    0
+    status
 }
 /// # Safety
 /// The C reentrant lookup contract applies, including accessible disjoint
@@ -361,6 +456,7 @@ pub unsafe extern "C" fn getservbyport_r(
     n: usize,
     res: *mut *mut ServEnt,
 ) -> i32 {
+    // SAFETY: the same contract.
     unsafe {
         if !protocol.is_null() {
             return port_once(port, protocol, out, buf, n, res);
@@ -383,6 +479,7 @@ pub unsafe extern "C" fn getservbyname(
 ) -> *mut ServEnt {
     let p = &raw mut NAME;
     let mut res = ptr::null_mut();
+    // SAFETY: the caller serializes the calls; the sizes are those of the statics.
     unsafe {
         getservbyname_r(
             name,
@@ -402,6 +499,7 @@ pub unsafe extern "C" fn getservbyname(
 pub unsafe extern "C" fn getservbyport(port: i32, protocol: *const c_char) -> *mut ServEnt {
     let p = &raw mut PORT;
     let mut res = ptr::null_mut();
+    // SAFETY: the caller serializes the calls; the sizes are those of the statics.
     unsafe {
         getservbyport_r(
             port,

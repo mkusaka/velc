@@ -94,14 +94,15 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "netdb::hostent::pack",
+      "netdb::hostent::put_addresses",
       "netdb::hostent::forward_width",
       "netdb::hostent::layout",
-      "netdb::hostent::placements",
       "netdb::hostent::translate"
     ],
-    "property": "Entry family width, conservative aligned reserve, address placement, and lookup error projection.",
-    "trust": "Raw caller memory and writes, and the lookup in the resolver component.",
-    "remaining": "Prove physical writes and the lookup itself."
+    "property": "Every store is in the memory that the call names and every read has a value, for all inputs: the buffer layout from the C entry on, alignment, ERANGE exactly when the conservative reserve does not fit, and pointers into the buffer.",
+    "trust": "The C caller's memory as assumption I1 in docs/assumptions.md states it; the lookup in the resolver component is proved there, not joined.",
+    "remaining": "Join the proof with that of the resolver."
   },
   {
     "symbols": [
@@ -109,14 +110,16 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "netdb::hostent::reverse_pack",
+      "netdb::hostent::reverse_store",
       "netdb::hostent::reverse_width",
       "netdb::hostent::reverse_layout",
       "netdb::hostent::reverse_name_fits",
       "netdb::hostent::numeric_name_end"
     ],
-    "property": "Executable address width, buffer layout, resolved-name capacity, and first nonempty terminator of numeric fallback.",
-    "trust": "Raw caller memory, actual writes and the lookup in the resolver component.",
-    "remaining": "Prove physical writes and the lookup itself."
+    "property": "Every store is in the memory that the call names and every read has a value, for all inputs: layout, alignment, ERANGE and the terminated name.",
+    "trust": "The C caller's memory as assumption I1 in docs/assumptions.md states it; the lookup in the resolver component, inet_ntop.",
+    "remaining": "Join the proof with that of the resolver."
   },
   {
     "symbols": [
@@ -4257,6 +4260,10 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "strftime::run",
+      "strftime::expansion",
+      "strftime::year_width",
+      "strftime::field_digits",
       "strftime::slot",
       "strftime::next_used",
       "strftime::format_result",
@@ -4268,9 +4275,9 @@
       "strftime::digit_step",
       "strftime::iso_week"
     ],
-    "property": "Checked output slots, terminator boundary, directive byte classes, base-ten width and ISO week decisions.",
-    "trust": "C pointer observers, field domain, string scan/format call composition and locale are not proved.",
-    "remaining": "Verify full scanner and C byte-store relation. C/POSIX/C.UTF-8 LC_TIME tables coincide; named locales are unsupported. %Z validates identity through the timezone owner."
+    "property": "Every store is in the memory that the call names and every read has a value, for all inputs, every format and every locale text; zero or the length of the terminated string is returned.",
+    "trust": "The C caller's memory as assumption I1 in docs/assumptions.md states it; the texts of locales and time zones, timegm.",
+    "remaining": "That the digits and names are the right ones; it is tested."
   },
   {
     "symbols": [
@@ -6242,6 +6249,10 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "netdb::fill",
+      "netdb::sock_of",
+      "netdb::build_sock",
+      "netdb::names",
       "netdb::count",
       "netdb::addrinfo_slot",
       "netdb::next_slot",
@@ -6250,9 +6261,9 @@
       "netdb::probed",
       "netdb::narrowed"
     ],
-    "property": "Sockaddr sizes, address-major/service-minor write index, node count and successor bounds, exact bounded allocation, and family selection from configured addresses.",
-    "trust": "C payloads, the lookup in the resolver component, object allocator, disjoint lifetime-correct free segments and atomics.",
-    "remaining": "Prove physical copy, parsing and lookup refinement."
+    "property": "Every store is in the memory that the call names and every read has a value, for all inputs: the canonical name, and each node once with its address and its successor.",
+    "trust": "The hints and strings of the C caller; malloc; the lookup in the resolver component.",
+    "remaining": "Join the proofs; prove the socket probes of AI_ADDRCONFIG."
   },
   {
     "symbols": [
@@ -6272,14 +6283,18 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "netdb::describe",
+      "netdb::hand_out",
+      "netdb::append_scope",
+      "netdb::append_num",
       "netdb::copyable",
       "netdb::family_size",
       "netdb::service::at_token",
       "netdb::service::space"
     ],
-    "property": "Buffer room for the final terminator, supported sockaddr sizes and service record tokens.",
-    "trust": "C payloads, native inet_ntop, and the lookup in the resolver component.",
-    "remaining": "Prove record parsing and physical copies."
+    "property": "Every store is in the memory that the call names and every read has a value, for all inputs: every output fits with its zero or EAI_OVERFLOW results.",
+    "trust": "The C caller's memory as assumption I1 in docs/assumptions.md states it; the lookup in the resolver component, inet_ntop, if_indextoname.",
+    "remaining": "Join the proof with that of the resolver."
   },
   {
     "symbols": [
@@ -8227,48 +8242,52 @@
       "ns_get16"
     ],
     "anchors": [
-      "net::wire::decode16"
+      "net::wire::decode16",
+      "net::wire::load16"
     ],
     "classification": "checked-logic",
     "property": "Exact big-endian integer reconstruction or serialization of the low wire-width bits.",
-    "trust": "Live C spans of 2 or 4 raw bytes; unsigned integer SysV C ABI.",
-    "remaining": "Refine C pointer provenance, caller memory permissions and store effects."
+    "trust": "The C caller's 2 or 4 bytes.",
+    "remaining": "Nothing but the promise of the C caller."
   },
   {
     "symbols": [
       "ns_get32"
     ],
     "anchors": [
-      "net::wire::decode32"
+      "net::wire::decode32",
+      "net::wire::load32"
     ],
     "classification": "checked-logic",
     "property": "Exact big-endian integer reconstruction or serialization of the low wire-width bits.",
-    "trust": "Live C spans of 2 or 4 raw bytes; unsigned integer SysV C ABI.",
-    "remaining": "Refine C pointer provenance, caller memory permissions and store effects."
+    "trust": "The C caller's 2 or 4 bytes.",
+    "remaining": "Nothing but the promise of the C caller."
   },
   {
     "symbols": [
       "ns_put16"
     ],
     "anchors": [
-      "net::wire::encode16"
+      "net::wire::encode16",
+      "net::wire::store16"
     ],
     "classification": "checked-logic",
     "property": "Exact big-endian integer reconstruction or serialization of the low wire-width bits.",
-    "trust": "Live C spans of 2 or 4 raw bytes; unsigned integer SysV C ABI.",
-    "remaining": "Refine C pointer provenance, caller memory permissions and store effects."
+    "trust": "The C caller's 2 or 4 bytes.",
+    "remaining": "Nothing but the promise of the C caller."
   },
   {
     "symbols": [
       "ns_put32"
     ],
     "anchors": [
-      "net::wire::encode32"
+      "net::wire::encode32",
+      "net::wire::store32"
     ],
     "classification": "checked-logic",
     "property": "Exact big-endian integer reconstruction or serialization of the low wire-width bits.",
-    "trust": "Live C spans of 2 or 4 raw bytes; unsigned integer SysV C ABI.",
-    "remaining": "Refine C pointer provenance, caller memory permissions and store effects."
+    "trust": "The C caller's 2 or 4 bytes.",
+    "remaining": "Nothing but the promise of the C caller."
   },
   {
     "symbols": [
@@ -8299,11 +8318,14 @@
       "net::wire_records::following_index",
       "net::wire_records::skip",
       "net::wire::decode16",
-      "net::wire::decode32"
+      "net::wire::decode32",
+      "net::wire_records::parse",
+      "net::wire_records::layout",
+      "net::wire_records::tail"
     ],
     "property": "Exact section/index admission, big-endian field extraction, enclosing record header/payload cursor limits, bounded repeated skip progress and constant flag projections.",
-    "trust": "Raw C allocation and pointer provenance, object state/relationship to message, name operation and byte-read adapters, immutable loader relocations. Memory-only; no DNS exchanges.",
-    "remaining": "Refine all C stores and exact field initialization/partial-error frame to the executable cursor proof."
+    "trust": "The C caller's message, handle and record; plain Rust stores the results field by field.",
+    "remaining": "Prove the stores into the C structures."
   },
   {
     "symbols": [
@@ -8320,11 +8342,13 @@
       "net::wire_comp::extent",
       "net::wire_comp::wire_ref",
       "net::wire_comp::wire_image",
-      "net::wire_comp::append_hint"
+      "net::wire_comp::append_hint",
+      "net::wire_comp::compress",
+      "net::wire_comp::remember"
     ],
     "property": "Delimited label ranges, bounded traversed prefix, exact byte-equal longest suffix for an observed name, checked output extent and local length/body/wire reference/terminator, and reserve of the hint-table terminator slot.",
-    "trust": "Live disjoint C message, input and table extents, caller-provided prior hint identity and raw final C stores. No network or resolver.",
-    "remaining": "Refine C hint-array attachment and raw byte/pointer-copy frame to full API effect."
+    "trust": "The C caller's string, output and table, as assumptions I1 and I6 in docs/assumptions.md state.",
+    "remaining": "That the shortest form is chosen; it is tested."
   },
   {
     "symbols": [
@@ -8444,14 +8468,17 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "strftime::wide::run",
+      "strftime::wide::convert",
+      "strftime::wide::append",
       "strftime::slot",
       "strftime::terminator",
       "strftime::wide::field_width",
       "strftime::wide::year_prefix"
     ],
-    "property": "Checked output room and NUL termination and exact wide year width/sign selection.",
-    "trust": "Live C ranges, trusted raw writes, initialized tm, active zone identity and existing built-in locale ABI.",
-    "remaining": "Mechanically refine raw C writes and the existing calendar expansion end-to-end."
+    "property": "Every store is in the memory that the call names and every read has a value, for all inputs, every format and every locale text; zero or the length of the terminated string is returned.",
+    "trust": "The C caller's memory as assumption I1 in docs/assumptions.md states it; the texts of locales and time zones, wcstoul, mbstowcs.",
+    "remaining": "That the digits and names are the right ones; it is tested."
   },
   {
     "symbols": [
@@ -9012,6 +9039,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "netdb::service::by_name",
+      "netdb::service::by_port",
+      "netdb::service::alias_list",
+      "netdb::service::name_port",
+      "netdb::service::clean",
+      "netdb::service::field",
+      "netdb::local::Table::next",
       "netdb::service::buffer",
       "netdb::service::fits",
       "netdb::service::swap",
@@ -9021,9 +9055,9 @@
       "netdb::service::at_token",
       "netdb::service::has_name"
     ],
-    "property": "Verified actual argument alignment, 16-byte pointer area and trailing text room, bounded NUL fit, network-byte-order swap, whole-token name/alias match and service errno/retry decision.",
-    "trust": "Valid C pointer lifetime, kernel file IO, native strtoul/strtol, serialized access to non-reentrant results.",
-    "remaining": "Local /etc/services file only, no NSS/DNS/network; no stub service iterators. Wrapped fixture never reads the ambient file."
+    "property": "Every store is in the memory that the call names and every read has a value, for all inputs and every /etc/services: records, tokens, alignment, room and terminated names.",
+    "trust": "The C caller's memory as assumption I1 in docs/assumptions.md states it; the kernel, strtoul, strtol, serialized access to the results that are not reentrant.",
+    "remaining": "That a file ends."
   },
   {
     "symbols": [
@@ -13129,11 +13163,13 @@
       "resolver::query::classify",
       "resolver::transport::interval",
       "resolver::transport::tcp_complete",
-      "resolver::transport::verdict"
+      "resolver::transport::verdict",
+      "resolver::transport::receive_all",
+      "resolver::transport::run"
     ],
-    "property": "Checked steps that this entry uses, directly or through others; each contract is stated at its definition.",
-    "trust": "Pointers, memory, system calls, locks and the composition of the steps.",
-    "remaining": "A contract for the whole function."
+    "property": "All exchanges, files and answers: no access leaves its buffer, lengths of answers fit, sockets are closed.",
+    "trust": "The C caller's memory and what each system call does with its buffers (docs/assumptions.md, I1 to I5).",
+    "remaining": "That the exchange ends; the result as a function of the answers."
   },
   {
     "symbols": [
@@ -13145,11 +13181,13 @@
       "resolver::conf::scope_digit",
       "resolver::transport::interval",
       "resolver::transport::tcp_complete",
-      "resolver::transport::verdict"
+      "resolver::transport::verdict",
+      "resolver::transport::receive_all",
+      "resolver::transport::run"
     ],
-    "property": "Checked steps that this entry uses, directly or through others; each contract is stated at its definition.",
-    "trust": "Pointers, memory, system calls, locks and the composition of the steps.",
-    "remaining": "A contract for the whole function."
+    "property": "All exchanges, files and answers: no access leaves its buffer, lengths of answers fit, sockets are closed.",
+    "trust": "The C caller's memory and what each system call does with its buffers (docs/assumptions.md, I1 to I5).",
+    "remaining": "That the exchange ends; the result as a function of the answers."
   },
   {
     "symbols": [

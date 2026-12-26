@@ -65,7 +65,15 @@ units = {
         "caller": "Room::new Room::set Room::copy put Text::new Text::peek Text::skip at at_mut"}),
     "aio": (6, {"": "clamped deadline operation waits_for_writes"}),
     "mqnotify": (3, {"": "message_arrived"}),
-    "netdb": (35, {"": "probed narrowed count allocation_size addrinfo_slot next_slot copyable release_count family_size host_error_code", "service": "buffer fits swap port_next open_name_errno space at_token has_name", "hostent": "forward_width layout placements translate reverse_width reverse_layout reverse_name_fits numeric_name_end"}),
+    "netdb": (115, {
+        "": ("probed narrowed count allocation_size addrinfo_slot next_slot copyable release_count family_size host_error_code "
+             "terminated names build_sock fill sock_of append_num append_scope hand_out describe"),
+        "service": ("buffer fits swap port_next open_name_errno space at_token has_name clean field by_name by_port alias_list "
+                    "publish name_port"),
+        "hostent": ("forward_width layout translate reverse_width reverse_layout reverse_name_fits numeric_name_end same "
+                    "put_string put_addresses pack reverse_pack reverse_store"),
+        "local": "services Table::next Table::close",
+        "caller": "Room::new Room::set Room::split Room::spot Room::copy put at at_mut"}),
     "termios": (15, {"": "errno_from speed_get patch speed_set raw_flags attr_req pty_open_error digit name_copy child_message"}),
     "scale": (22, {"": "narrow plan classify80 packed sign80 copy_sign80 encode_scale80 prefix_bounds plan32 scale32_word quiet32 quiet64 quiet80"}),
     "log": (7, {"": "domain near reduce"}),
@@ -286,7 +294,7 @@ conjured = {
     ("wait", "normal"): 2, ("wait", "gate"): 2, ("sync", "standalone"): 1, ("thread_sync_extra", "standalone"): 3,
     ("regex", "block"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
     ("alloc", "allocator"): 2, ("alloc", "block"): 4, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 2,
-    ("stdio", "buffer"): 2, ("caller", "lib"): 3,
+    ("stdio", "buffer"): 2, ("caller", "lib"): 4,
     ("stdio", "memstream"): 1,
     ("ldso", "tables"): 3, ("ldso", "records"): 6, ("ldso", "shelf"): 2, ("ldso", "mapping"): 1,
     ("ldso", "stores"): 2,
@@ -353,12 +361,16 @@ trust = {
     ("resolver", "kernel"): {"mask", "unmask", "last_error", "set_error", "now", "socket", "close", "set_option", "bind",
                              "connect", "send", "receive", "send_parts", "receive_parts", "wait", "source", "open", "read",
                              "close_file"},
+    # malloc, inet_ntop and if_indextoname, and the lookups of the resolver unit.
+    ("netdb", "standalone"): {"look_up", "reverse_name", "write_address", "interface", "allocate"},
+    ("netdb", "service"): {"decimal", "is_number"},  # strtoul and strtol
+    ("netdb", "local"): {"open_services", "fill", "close_services"},  # /etc/services
     # The struct tm of the C caller, errno, timegm, and the texts of locales and time zones.
     ("strftime", "standalone"): {"get", "offset", "zone", "seconds", "too_wide", "day", "month", "half", "format_of"},
     ("strftime", "wide"): {"parse", "widen"},  # wcstoul and mbstowcs
     # Arrays and strings of the C caller, memcpy, an array that is known to have values,
-    # a slice as a room, and the string at the start of a slice.
-    ("caller", "lib"): {"lend", "over", "string", "ended", "measured", "limited", "bytes", "filled", "copy", "array"},
+    # a slice as a room, bytes as pointers, and the string at the start of a slice.
+    ("caller", "lib"): {"lend", "over", "pointers", "string", "ended", "slice", "measured", "limited", "bytes", "filled", "copy", "array"},
     ("glob", "standalone"): {"wordfree_release_slot"},  # one C slot load + native free; allocation/lifetime is caller-owned
     # The promises of a C caller about its memory, C functions and the kernel.
     ("stdio", "buffer"): {"lend", "given", "valued", "copy", "copy_within", "zero", "kernel_read", "kernel_readv",

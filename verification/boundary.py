@@ -49,6 +49,8 @@ ENDLESS = {
     "crates/velc-ldso/src/mapping.rs": "contents",
     "crates/velc-lock/src/lib.rs": "queue",
     # A file, a server or the clock decides.
+    "crates/velc-netdb/src/local.rs": "next",
+    "crates/velc-netdb/src/service.rs": "by_name by_port",
     "crates/velc-resolver/src/conf.rs": "skip_line load",
     "crates/velc-resolver/src/hostent.rs": "reverse_hosts",
     "crates/velc-resolver/src/name.rs": "from_hosts",
