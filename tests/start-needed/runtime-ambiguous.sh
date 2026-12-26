@@ -48,9 +48,8 @@ before=$(sha256sum "$d/app" "$d/"lib*.so)
 for who in pinned owned;do
  provider="$MUSL_SO"; [[ $who = pinned ]]||provider="$so"; ln -sfn "$provider" "$d/provider"
  for n in plain ambiguous;do
-  expectation=accept; if [[ $who = owned && $n = ambiguous ]];then expectation=refuse;fi
-  timeout 8 env -i LC_ALL=C "$d/app" "$d/lib$n.so" "$expectation"
+  timeout 8 env -i LC_ALL=C "$d/app" "$d/lib$n.so" accept
  done
 done
 [[ $(sha256sum "$d/app" "$d/"lib*.so) = "$before" ]]
-echo 'PASS ordinary GNU plugin; pinned ambiguous lifecycle relocation admitted, owned refuses'
+echo 'PASS ordinary GNU plugin and one that relocates against its own _init, as with musl'

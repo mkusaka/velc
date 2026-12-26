@@ -48,11 +48,7 @@ for mode in duplicate alternate-init;do
         rc=0
         (cd "$d/other";timeout 8 env -i LC_ALL=C "$fixture" "$leaf") >"$d/$owner.out" 2>"$d/$owner.err"||rc=$?
         [[ ! -s "$d/$owner.err" && $(sha256sum "$fixture") == "$initial" ]]
-        if [[ $owner = pinned ]];then
-            [[ $rc = 0 && $(cat "$d/$owner.out") = lamAL ]]
-        else
-            [[ $rc = 127 && ! -s "$d/$owner.out" ]]
-        fi
+        [[ $rc = 0 && $(cat "$d/$owner.out") = lamAL ]]
     done
 done
-echo 'PASS startup lifecycle boundary: actual duplicate abs and hook/DT_INIT mismatch refused before constructors'
+echo 'PASS startup lifecycle boundary: an own abs and a DT_INIT that is not _init run as with musl'
