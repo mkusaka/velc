@@ -781,9 +781,9 @@ src/process/waitid	waitid	process	-	process=37
 src/process/waitpid	waitpid	process	-	process=37
 src/regex/fnmatch	fnmatch	wctype	-	wctype=28
 src/regex/glob	glob globfree	glob	-	glob=16
-src/regex/regcomp	regcomp regfree	regex	-	regex=21
-src/regex/regerror	regerror	regex	-	regex=21
-src/regex/regexec	regexec	regex	-	regex=21
+src/regex/regcomp	regcomp regfree	regex	-	regex=60
+src/regex/regerror	regerror	regex	-	regex=60
+src/regex/regexec	regexec	regex	-	regex=60
 src/regex/tre-mem	-	-	-	-
 src/sched/affinity	pthread_getaffinity_np pthread_setaffinity_np sched_getaffinity sched_setaffinity	sysadmin thread_meta	-	sysadmin=35 thread_meta=62
 src/sched/sched_cpucount	__sched_cpucount	thread_meta	-	thread_meta=62

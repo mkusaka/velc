@@ -148,6 +148,36 @@ ROWS = [
     ("regex", "bounds.rs", "take_result_len", "{ n - 1 }", "{ n }"),
     ("regex", "bounds.rs", "child", "Some(2 * i + 1)", "Some(2 * i + 2)"),
     ("regex", "bounds.rs", "accum", "n <= 255", "n <= 256"),
+    # The memory of a buffer: sizes and bounds, the order of the updates, and
+    # the right to a block that `realloc` or `free` took.
+    ("regex", "block.rs", "grow", "new * size_of::<T>()", "new"),
+    ("regex", "block.rs", "grow", "isize::MAX as usize / size_of::<T>()", "usize::MAX"),
+    ("regex", "block.rs", "grow", "size_of::<T>() == 0 || align_of::<T>() > ALIGNMENT", "size_of::<T>() == 0"),
+    ("regex", "block.rs", "grow", "if *cap == 0 { core::ptr::null_mut() }", "if *cap == 1 { core::ptr::null_mut() }"),
+    ("regex", "block.rs", "grow", "let Some(moved) = NonNull::new(moved) else { return Err(SPACE); };\n    *data = moved;\n    *cap = new;",
+     "*cap = new;\n    let Some(moved) = NonNull::new(moved) else { return Err(SPACE); };\n    *data = moved;"),
+    ("regex", "block.rs", "grow", "else { return Err(SPACE); };\n    *data", "else { return Ok(()); };\n    *data"),
+    ("regex", "block.rs", "grow", "    *data = moved;\n", ""),
+    ("regex", "block.rs", "at", "i * size_of::<T>()", "i"),
+    ("regex", "block.rs", "give_back", "    *cap = 0;\n", ""),
+    ("regex", "block.rs", "give_back", "vstd::modes::tracked_swap(block, &mut all);", ""),
+    ("regex", "buffer.rs", "new/1", "len: 0, cap: 0", "len: 0, cap: 1"),
+    ("regex", "buffer.rs", "filled", "buf.len = len;", "buf.len = buf.cap;"),
+    ("regex", "buffer.rs", "filled", "buf.reserve(len)?;", "buf.reserve(len - 1)?;"),
+    ("regex", "buffer.rs", "reserve", "if need <= self.cap {", "if need <= self.cap + 1 {"),
+    ("regex", "buffer.rs", "push/1", "write(self.data, self.len, value", "write(self.data, self.len + 1, value"),
+    ("regex", "buffer.rs", "push/1", "if room.is_ok() {", "if true {"),
+    ("regex", "buffer.rs", "push/1", "unsafe { write(self.data, self.len, value, Ghost(self.cap as int), Tracked(self.block.borrow_mut())) };\n            self.len += 1;",
+     "self.len += 1;\n            unsafe { write(self.data, self.len - 1, value, Ghost(self.cap as int), Tracked(self.block.borrow_mut())) };"),
+    ("regex", "buffer.rs", "extend", "self.reserve(self.len.checked_add(values.len()).ok_or(SPACE)?)?;", "self.reserve(values.len())?;"),
+    ("regex", "buffer.rs", "pop/1", "read(self.data, self.len - 1,", "read(self.data, self.len,"),
+    ("regex", "buffer.rs", "truncate", "if len < self.len {", "if len > self.len {"),
+    ("regex", "buffer.rs", "drop", "            self.len = 0;\n", ""),
+    ("regex", "buffer.rs", "drop", "if self.cap != 0 {", "if self.len != 0 {"),
+    ("regex", "buffer.rs", "between", "if start <= end =>", "if end <= start =>"),
+    ("regex", "buffer.rs", "of", "all.get(start..end)", "all.get(0..end)"),
+    ("regex", "buffer.rs", "push/2", "self.used = before + cost as usize;", "self.used = before;"),
+    ("regex", "buffer.rs", "pop/2", "self.used -= cost as usize;", ""),
     ("timezone", "standalone.rs", "year_of", "month_start(y,1)*86400>t\n", "month_start(y,1)*86400>t+1\n"),
     ("timezone", "standalone.rs", "year_of", "month_start(y+1,1)*86400<=t", "month_start(y+1,1)*86400<t"),
     ("float32", "standalone.rs", "log_usual", " && x!=0x3f800000", ""),
@@ -321,7 +351,7 @@ if platform.machine() in ("aarch64", "arm64"):
 else:
     ROWS += X86_64_ROWS
 REJECTED = re.compile(r"^error: (postcondition|precondition|invariant|assertion|loop invariant|possible|"
-                      r"unable to prove|decreases|requires|`bit_vector` assertion)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
+                      r"unable to prove|decreases|requires|`bit_vector` assertion|(?:constructed )?value may fail to meet)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 
 
 def body(text, name):

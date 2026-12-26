@@ -130,6 +130,13 @@ those shipped either, so it does not show that they are needed.
 trusted functions, and refuses ghost state that is made from nothing anywhere
 else.
 
+## Memory
+
+In most units the raw memory accesses are trusted. The arrays of `regex` own
+vstd permissions for their blocks, so their unsafe operations are verified for
+any length, with `realloc` and `free` as the trusted boundary
+([details](../crates/velc-regex/README.md#what-is-proved)).
+
 ## Bounded checks
 
 `verification/bounded.py` runs [Kani](https://github.com/model-checking/kani)
@@ -149,7 +156,7 @@ with `cfg(kani)` alone; the shipped objects do not change.
 | `wctype`, the functions with a locale | characters | the functions without one, which `tests/aarch64/every` compares with musl |
 | `sysadmin`: `issetugid`; `aio`: `aio_error`, `aio_return`; `thread_meta`: priority ceilings and concurrency | the auxiliary vector, contents of the object, arguments | the statements of musl 1.2.6 |
 | `thread_sync_extra`: spin locks | one call in one thread, from a free or a taken lock; not what other threads do | the statements of musl 1.2.6 |
-| `regex`, the array that every allocation of the engine uses | one operation from any valid state of up to 9 elements, with an allocator that may fail | a plain array, and the count of live blocks |
+| `regex`, the array of the engine, with the slices that its Verus proof leaves out | one operation from any valid state of up to 9 elements, with an allocator that may fail | a plain array, and the count of live blocks |
 | `mb`, one character of `mbrtowc`, `wcrtomb`, `mbrtoc16` and `c16rtomb` | all bytes, lengths, characters, both locales, and every state that musl can leave; this is the whole domain | the algorithms of musl 1.2.6, with the state and `errno` |
 | `avl`, the rotation of `tsearch` and `tdelete` | subtrees of any height up to 90, so not bounded by the size of the tree | the order of the keys, balance, heights and the reported change |
 | `avl`, insertion and deletion | any key in any tree of up to two levels, with an allocator that may fail | a set of keys and the same rules for the tree |

@@ -76,7 +76,7 @@ pub struct Ast {
 }
 
 impl Ast {
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             nodes: Buf::new(),
             classes: Buf::new(),

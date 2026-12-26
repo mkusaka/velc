@@ -7,6 +7,8 @@ pub fn grown(cap: usize, need: usize, limit: usize) -> (r: Option<usize>)
         r.is_some() == (need <= limit),
         r.is_some() ==> need <= r.unwrap() <= limit,
         r.is_some() && cap <= limit / 2 ==> r.unwrap() >= 2 * cap,
+    opens_invariants none
+    no_unwind
 {
     if need > limit {
         return None;

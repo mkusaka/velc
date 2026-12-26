@@ -69,7 +69,7 @@ units = {
     "wctype": (28, {"": "route advance mid btow wtob bit shifted direction find", "case_strings": "fold_delta match_step more_same"}),
     "wmem": (8, {"": "span first cmp uniform progressed"}),
     "tmpfile": (4, {"": "error remove_dir proc_retry close_owned"}),
-    "regex": (21, {"bounds": "grown char_advance regex_range accum take_result_len gap child wins", "capture": "begin finish extent window at_boundary checked slot publish"}),
+    "regex": (60, {"block": "resize release elements bytes at grow give_back write read", "buffer": "Buf::new Buf::filled Buf::reserve Buf::push Buf::extend Buf::pop Buf::truncate Buf::is_a_slice Buf::drop Range::between Range::of Stack::rebase Stack::push Stack::pop", "bounds": "grown char_advance regex_range accum take_result_len gap child wins", "capture": "begin finish extent window at_boundary checked slot publish"}),
     "strtod": (234, {"limbs": "divide_step double_step halve_step", "float_parse": "space digit limb append_split append_words divide_word_five divide_words_five tight_words divide_and_trim_five up exponent_digits zero_negative exception_policy split_round half_carry_policy guard_shape nearest_split cut_words observed lower prefix strict_exp strict_infinity scan_flags fifth_digit plain_end fast_start small_decimal scale_exact norm_int small_bits hex_early_underflow lexer_fraction_digit lexer_keep_digit lexer_drop_digit lexer_first_nonzero lexer_generic_keep", "float_parse::binary80": "sign_exp round_carry infinity80 hex_shape dec_shape pow5_word decimal_capacity compact_ok exponent80 fast_fields floor_dec80_admitted floor_dec80_image early_dec80_underflow masked_hex80_pc_word masked_dec80_underflow_pc_word", "float_parse::binary80::workspace": "cell_product origin midpoint", "float_parse::wide_source": "project unit wide_prefix wide_exp project_end"}),
     "event": (8, {"":"decode legacy valid_size word_status ctl_id signed_word fd_signal_args fd_signal_options"}),
     "accounts": (29, {"":"digit accum membership_count login_fits err group_room copy_room colon_at comma_at record_match next_colon after_colon iter_offset output_status member_separator shell_transition shell_line_extent shell_line_route","nscd":"length passwd_layout ordered"}),
@@ -240,6 +240,7 @@ conjured = {
     ("sem", "standalone"): 3, ("lock", "lib"): 2, ("lock", "proof"): 5, ("wait", "standalone"): 8,
     ("wait", "normal"): 4, ("sync", "standalone"): 1, ("thread_sync_extra", "standalone"): 3,
     ("stdio", "stream_lock"): 2, ("alloc", "resize_tx"): 4, ("env", "decisions"): 2,
+    ("regex", "block"): 1,
 }
 trust = {
     # The C caller's promise, one address, and what the kernel does.
@@ -267,6 +268,7 @@ trust = {
     ("getopt", "standalone"): {"view", "read_at"},
     ("alloc", "resize_tx"): {"open", "reserve", "copy_prefix", "retire", "keep_in_place", "expand_mapping", "reject_with_enomem"},
     ("posix", "vdso"): {"load"},  # one byte at a proven offset of the kernel's image; its contract promises nothing
+    ("regex", "block"): {"resize", "release"},  # C realloc and free with the promises of the allocator
     ("regex", "capture"): {"write"},  # one indexed physical output store; extent/lifetime is the documented C caller boundary
     ("net", "wire_records"): {"observe_name", "observe_length"},
     ("net", "wire_names"): {"write"},  # single bounded raw caller-output store

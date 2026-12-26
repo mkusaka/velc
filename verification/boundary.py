@@ -265,6 +265,14 @@ def inspect(path, data):
                 raise ValueError(f"unreviewed opaque specification in {path}")
             result["opaque_spec"] = "permutation_rel"
             continue
+        if kind == "type_invariant":
+            # Verus checks it of every value and after every change of one, so
+            # it assumes nothing. The name is recorded for the reviewer.
+            declaration = re.match(r"spec fn (\w+)\(self\) -> bool \{", tail)
+            if declaration is None:
+                raise ValueError(f"unsupported type invariant in {path}")
+            result.setdefault("type_invariants", []).append(declaration[1])
+            continue
         if kind == "external_type_specification":
             if path != "crates/velc-mem/src/lib.rs" or not re.match(
                     r"#\[allow\(dead_code\)\]\s*pub struct CVoidSpec\(core::ffi::c_void\);", tail):

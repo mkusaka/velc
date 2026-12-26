@@ -31,7 +31,7 @@ pub struct Layout {
 }
 
 impl Layout {
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             maximize: Buf::new(),
             submatches: Buf::new(),

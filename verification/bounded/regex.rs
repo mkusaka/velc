@@ -5,6 +5,8 @@
 //! array stays within the bound. The allocator may fail at any time, and then
 //! the elements stay.
 use super::*;
+use crate::block::{free, realloc};
+use core::ffi::c_void;
 
 const MOST: usize = 9;
 const ADDED: usize = 3;

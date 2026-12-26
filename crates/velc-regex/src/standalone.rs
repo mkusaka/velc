@@ -11,6 +11,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 mod ast;
 mod backtrack;
+mod block;
 mod bounds;
 mod bracket;
 mod buffer;
@@ -26,8 +27,9 @@ mod tnfa;
 #[path = "../../velc-mb/src/translate.rs"]
 mod translate;
 
+use block::{free, malloc};
 use bounds::take_result_len;
-use buffer::{Buf, free, malloc};
+use buffer::Buf;
 use capture::{ABSENT, Span, begin, finish, publish};
 use chars::Subject;
 use core::{
@@ -53,7 +55,9 @@ const EPAREN: i32 = 8;
 const EBRACE: i32 = 9;
 const BADBR: i32 = 10;
 const ERANGE: i32 = 11;
-const SPACE: i32 = 12;
+vstd::prelude::verus! {
+pub const SPACE: i32 = 12;
+}
 const BADRPT: i32 = 13;
 
 const EXTENDED: i32 = 1;
