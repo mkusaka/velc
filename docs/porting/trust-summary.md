@@ -85,7 +85,7 @@ Classes of shipped unsafe code: 5405 by machine (3264 of them unknown), 710 by r
 
 No safety condition is written: unsafe-block 2014, unsafe-extern 201, unsafe-fn 574, unsafe-impl 7.
 
-Every `unsafe` keyword in `crates/`: attribute 1570, function type 58, unsafe-block 4237, unsafe-extern 203, unsafe-fn 1736, unsafe-impl 9; 7813 in all.
+Every `unsafe` keyword in `crates/`: attribute 1572, function type 58, unsafe-block 4237, unsafe-extern 203, unsafe-fn 1736, unsafe-impl 9; 7815 in all.
 
 Rust files in no unit: none.
 
