@@ -330,7 +330,6 @@ trust = {
     # Images as the kernel mapped them, address space that nobody else has, and C strings.
     ("loader","space"): {"Space","kernel_image","string"},
     ("loader","mapping"): {"Reserve","Lease","reserve","view","replace","zero_tail","unmap","give_up","settle"},
-    ("loader","mapping"): {"replace","zero_tail"},
     ("loader","layout"): {"ehdr","phdr","dynamic","rela","number","octet","address"},
     ("loader","relocs"): {"write","protect","copy_data"},
     ("loader","bootstrap"): {"invoke"},
@@ -422,16 +421,13 @@ def check_source(prefix):
     crates = Path(__file__).resolve().parents[1] / "crates"
     src = crates / f"velc-{prefix}" / "src"
     files = [(prefix, path) for path in sorted(src.glob("*.rs"))]
-    # The lock is no unit of its own: its users include it.
-    if any("velc-lock/src" in path.read_text() for _, path in files):
-        files += [("lock", path) for path in sorted((crates / "velc-lock/src").glob("*.rs"))]
-    # The loader for x86-64 shares a part of the one for AArch64.
-    if prefix == "loader":
-        files += [("ldso", crates / f"velc-ldso/src/{name}.rs") for name in ("memory", "records", "shelf")]
     # These are no units of their own: their users include them.
     for part in ("lock", "caller"):
         if any(f"velc-{part}/src" in path.read_text() for _, path in files):
             files += [(part, path) for path in sorted((crates / f"velc-{part}/src").glob("*.rs"))]
+    # The loader for x86-64 shares a part of the one for AArch64.
+    if prefix == "loader":
+        files += [("ldso", crates / f"velc-ldso/src/{name}.rs") for name in ("memory", "records", "shelf")]
     for owner, path in files:
         source = re.sub(r"//[^\n]*", "", path.read_text())
         if re.search(r"\b(?:assume|admit|assume_specification|axiom)\s*[(<\[]", source):

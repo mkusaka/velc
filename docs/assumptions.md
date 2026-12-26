@@ -211,6 +211,7 @@ with the linker above, so E7 and E8 hold for it as well.
 | E16 | The words of the writable segment of a published image change under the hands of its program. The proof takes what it reads there for any number, and calls an address only if it lies in the text of the image | `address`, `dynamic` in `layout.rs`, `invoke` in `bootstrap.rs` | none |
 | E17 | The name given to `dlopen` or `dlsym` is a C string that stays during the call | `string` in `space.rs`, `find` and `dlopen` in `dynapi.rs` | none; the C standard asks for it |
 | E18 | `open`, `close`, `fstat`, `readlink`, `malloc`, `free`, `_Exit` and the functions of velc-rt for thread-local data do what their names say | `state.rs`, `early_thread` in `standalone.rs` | `tests/loader`, `tests/start-chain-tls` |
+
 ## What comes from C callers, files and the network
 
 What a file, a server or the kernel says is never taken for granted: the proofs of
