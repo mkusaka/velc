@@ -59,7 +59,7 @@ unsafe extern "C" {
     fn open(name: *const c_char, flags: i32, ...) -> i32;
     fn time(out: *mut c_long) -> c_long;
     fn gmtime_r(t: *const c_long, out: *mut Tm) -> *mut Tm;
-    fn strftime(out: *mut c_char, len: usize, format: *const c_char, t: *const Tm) -> usize;
+    fn __asctime_r(t: *const Tm, out: *mut c_char) -> *mut c_char;
     fn getpid() -> i32;
     fn strnlen(name: *const c_char, limit: usize) -> usize;
     fn snprintf(out: *mut c_char, len: usize, format: *const c_char, ...) -> i32;
@@ -240,20 +240,16 @@ fn render(s: &mut State, priority: i32, format: *const c_char, args: *const c_vo
     let priority = priority_word(priority, s.facility);
     let now = unsafe { time(ptr::null_mut()) };
     let mut broken = MaybeUninit::<Tm>::uninit();
-    let mut stamp = [0u8; 16];
+    let mut text = [0u8; 26];
+    // SAFETY: both functions write to live local storage of their size.
     let result = unsafe { gmtime_r(&raw const now, broken.as_mut_ptr()) };
-    if result.is_null()
-        || unsafe {
-            strftime(
-                stamp.as_mut_ptr().cast(),
-                stamp.len(),
-                c"%b %e %T".as_ptr(),
-                result,
-            )
-        } != 15
-    {
+    if result.is_null() || unsafe { __asctime_r(result, text.as_mut_ptr().cast()) }.is_null() {
         return;
     }
+    // "Thu Jan  1 00:00:00 1970": the month, day and time in the names of C,
+    // whatever the locale is.
+    let [_, _, _, _, stamp @ ..] = &mut text;
+    stamp[15] = 0;
     let pid = if s.opt & PID != 0 {
         unsafe { getpid() }
     } else {

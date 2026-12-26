@@ -83,7 +83,7 @@ Provable with Verus and not proven: 434.
 
 Classes of shipped unsafe code: 4854 by machine (2802 of them unknown), 786 by reading, 51 after an attempted proof.
 
-No safety condition is written: unsafe-block 1624, unsafe-extern 200, unsafe-fn 514, unsafe-impl 7.
+No safety condition is written: unsafe-block 1623, unsafe-extern 200, unsafe-fn 514, unsafe-impl 7.
 
 Every `unsafe` keyword in `crates/`: attribute 1572, function type 58, unsafe-block 3823, unsafe-extern 202, unsafe-fn 1664, unsafe-impl 10; 7329 in all.
 
