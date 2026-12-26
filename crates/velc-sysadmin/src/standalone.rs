@@ -145,7 +145,7 @@ direct! {
         remote: *const c_void, nr: usize, flags: usize),
         [word(pid), local.expose_provenance(), nl, remote.expose_provenance(), nr, flags];
     quotactl = QuotaCtl -> i32, (cmd: i32, special: *const c_char, id: i32, addr: *mut c_char),
-        [word(cmd), special.addr(), word(id), addr.addr()];
+        [word(cmd), special.expose_provenance(), word(id), addr.expose_provenance()];
     reboot = Reboot -> i32, (kind: i32), [0xfee1_dead, 672_274_793, word(kind)];
     setdomainname = DomainName -> i32, (name: *const c_char, len: usize), [name.expose_provenance(), len];
     sethostname = HostName -> i32, (name: *const c_char, len: usize), [name.expose_provenance(), len];
