@@ -5,6 +5,7 @@ use super::{
     transport::{Exchange, exchange},
 };
 use core::{
+    arch::asm,
     ffi::{CStr, c_char},
     ptr, slice,
 };
@@ -253,9 +254,11 @@ pub unsafe extern "C" fn __res_send(
     let mut small = [0u8; 512];
     let room = room.max(0) as usize;
     if room >= small.len() {
-        // SAFETY: the caller supplies `room` writable bytes. They may be
-        // uninitialized; the kernel writes them, and `reply_head`, `tcp_step`
-        // and the copy between answers only read what it wrote.
+        // SAFETY: no instructions. For the compiler this may write the buffer,
+        // so its bytes have values from here on, whatever they are. A slice
+        // asks for that, and a C caller need not have initialized them.
+        unsafe { asm!("/* {0} */", in(reg) answer, options(nostack, preserves_flags)) };
+        // SAFETY: the caller supplies `room` writable bytes, which have values.
         let answer = unsafe { slice::from_raw_parts_mut(answer, room) };
         return send(query, answer).map_or(-1, |n| n as i32);
     }
