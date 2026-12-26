@@ -57,6 +57,7 @@ TESTS = {
     "accounts": [*NS, *RUN],
     "options": [],
     "queries": [],
+    "compress": [],
     "dirs": [],
     "environ": [],
 }
