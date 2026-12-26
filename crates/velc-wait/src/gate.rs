@@ -36,7 +36,7 @@ pub(super) use ghosts::*;
 kernel_calls! {
     unsigned, AtomicU32, u32;
     wait(a, op, value, _time) { wait_word(a, value, ptr::null(), 0, op == 0) }
-    wake(a: &AtomicU32 => unsigned::id, op, n) if true => { wake_at(a.as_ptr().addr(), n, op == 1) }
+    wake(a: &AtomicU32 => unsigned::id, op, n) if true => { wake_at(a.as_ptr().expose_provenance(), n, op == 1) }
 }
 dozing! { unsigned, AtomicU32, u32; Gate; c => c.lock.word, c.lock.queue }
 

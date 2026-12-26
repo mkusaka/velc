@@ -122,7 +122,7 @@ pub extern "C" fn setgid(gid: u32) -> i32 {
 /// With a valid count, the list denotes that many readable gid_t entries.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn setgroups(count: usize, list: *const u32) -> i32 {
-    identity(2, count, list.addr())
+    identity(2, count, list.expose_provenance())
 }
 
 /// # Safety
@@ -130,7 +130,7 @@ pub unsafe extern "C" fn setgroups(count: usize, list: *const u32) -> i32 {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn chroot(path: *const c_char) -> i32 {
     // Library-managed native threads share the Linux fs context.
-    result(raw(number(3), path.addr(), 0))
+    result(raw(number(3), path.expose_provenance(), 0))
 }
 
 // One Linux snapshot syscall for all three IDs. The caller's pointers are
@@ -142,15 +142,15 @@ fn read_res_ids(kind: ReadId, real_out: *mut u32, effective: *mut u32, saved: *m
     unsafe {
         #[cfg(target_arch = "x86_64")]
         asm!("syscall", inlateout("rax") read_number(kind) => call,
-             in("rdi") real_out.addr(), in("rsi") effective.addr(), in("rdx") saved.addr(),
+             in("rdi") real_out.expose_provenance(), in("rsi") effective.expose_provenance(), in("rdx") saved.expose_provenance(),
              lateout("rcx") _, lateout("r11") _, options(nostack));
         #[cfg(target_arch = "aarch64")]
         {
             call = crate::arch::syscall(
                 crate::arch::Word::word(read_number(kind)),
-                crate::arch::Word::word(real_out.addr()),
-                crate::arch::Word::word(effective.addr()),
-                crate::arch::Word::word(saved.addr()),
+                crate::arch::Word::word(real_out.expose_provenance()),
+                crate::arch::Word::word(effective.expose_provenance()),
+                crate::arch::Word::word(saved.expose_provenance()),
                 0,
                 0,
                 0,
@@ -192,8 +192,8 @@ pub unsafe extern "C" fn getresgid(
 pub unsafe extern "C" fn capget(header: *mut c_void, data: *mut c_void) -> i32 {
     result(raw(
         capability_number(CapabilityQuery::Read),
-        header.addr(),
-        data.addr(),
+        header.expose_provenance(),
+        data.expose_provenance(),
     ))
 }
 

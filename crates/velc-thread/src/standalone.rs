@@ -183,11 +183,11 @@ fn current() -> *mut Thread {
 #[inline(always)]
 fn block(old: *mut u64) -> i32 {
     let all = u64::MAX;
-    error(raw(14, [0, (&raw const all).addr(), old.addr(), 8, 0, 0]))
+    error(raw(14, [0, (&raw const all).expose_provenance(), old.expose_provenance(), 8, 0, 0]))
 }
 #[inline(always)]
 fn restore(old: u64) {
-    if raw(14, [2, (&raw const old).addr(), 0, 8, 0, 0]) != 0 {
+    if raw(14, [2, (&raw const old).expose_provenance(), 0, 8, 0, 0]) != 0 {
         unsafe { _Exit(127) }
     }
 }
@@ -204,12 +204,12 @@ fn wait_kernel(live: &AtomicI32, deadline: *const Timespec, point: bool) -> i32 
             9 | 256 // WAIT_BITSET with a CLOCK_REALTIME absolute deadline
         };
         // Linux clear_child_tid wakes the shared futex key, not PRIVATE.
-        let key = live.as_ptr().addr();
+        let key = live.as_ptr().expose_provenance();
         let e = error(if point {
             // SAFETY: a futex wait on a live word with an optional deadline.
-            unsafe { __velc_syscall_cp(202, key, command, 1, deadline.addr(), 0, 0xffff_ffff) }
+            unsafe { __velc_syscall_cp(202, key, command, 1, deadline.expose_provenance(), 0, 0xffff_ffff) }
         } else {
-            raw(202, [key, command, 1, deadline.addr(), 0, 0xffff_ffff])
+            raw(202, [key, command, 1, deadline.expose_provenance(), 0, 0xffff_ffff])
         });
         if !retry_wait(e) {
             return if live.load(Ordering::Acquire) == 0 {
@@ -379,7 +379,7 @@ unsafe fn create_held(
                 [
                     id,
                     attr.policy as usize,
-                    (&raw const attr.priority).addr(),
+                    (&raw const attr.priority).expose_provenance(),
                     0,
                     0,
                     0,
@@ -439,7 +439,7 @@ unsafe extern "C" fn __velc_child_start(p: *mut Thread) -> ! {
                         .is_ok()
                         || (*p).gate.load(Ordering::Acquire) == 3
                     {
-                        raw(202, [(*p).gate.as_ptr().addr(), 128, 3, 0, 0, 0]);
+                        raw(202, [(*p).gate.as_ptr().expose_provenance(), 128, 3, 0, 0, 0]);
                     }
                 }
                 1 => break,
@@ -678,7 +678,7 @@ unsafe extern "C" fn thrd_join(t: *mut Thread, value: *mut i32) -> i32 {
 #[unsafe(no_mangle)]
 unsafe extern "C" fn thrd_sleep(request: *const Timespec, left: *mut Timespec) -> i32 {
     // SAFETY: the caller supplies the native request and optional remainder.
-    let slept = unsafe { __velc_syscall_cp(35, request.addr(), left.addr(), 0, 0, 0, 0) };
+    let slept = unsafe { __velc_syscall_cp(35, request.expose_provenance(), left.expose_provenance(), 0, 0, 0, 0) };
     match error(slept) {
         0 => 0,
         4 => -1,
@@ -695,7 +695,7 @@ extern "C" fn thrd_yield() {
 // is allowed to finish before the syscall. Spurious wakes are harmless.
 unsafe fn open_gate(p: *mut Thread, success: bool) {
     unsafe {
-        let key = (&raw mut (*p).gate).addr();
+        let key = (&raw mut (*p).gate).expose_provenance();
         let before = (*p).gate.swap(gate_value(success), Ordering::AcqRel);
         if needs_wake(before) {
             raw(202, [key, 129, 1, 0, 0, 0]);

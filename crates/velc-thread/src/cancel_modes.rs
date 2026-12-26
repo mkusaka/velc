@@ -239,7 +239,7 @@ unsafe extern "C" fn deliver(_signal: i32, _info: *mut u8, context: *mut u8) {
         // Do not take this signal again while the request is being acted on.
         mask.write(mask.read() | 1 << (SIGNAL - 1));
         if state.asynchronous.load(Ordering::Relaxed) != 0 {
-            crate::raw(14, [2, mask.addr(), 0, 8, 0, 0]);
+            crate::raw(14, [2, mask.expose_provenance(), 0, 8, 0, 0]);
             __velc_cancel();
         }
         let at = counter.read();
@@ -273,7 +273,7 @@ fn install() {
         mask: u64::MAX,
     };
     // Concurrent first callers install the same record, which is harmless.
-    crate::raw(13, [SIGNAL, (&raw const action).addr(), 0, 8, 0, 0]);
+    crate::raw(13, [SIGNAL, (&raw const action).expose_provenance(), 0, 8, 0, 0]);
     READY.store(1, Ordering::Release);
 }
 

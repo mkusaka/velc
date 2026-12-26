@@ -43,7 +43,7 @@ fn self_action(kind:u32,immediate:bool)->(r:u8)
 pub(super) fn kernel(m: &Mutex, take: bool, shared: bool, ts: *const Timespec) -> i32 {
     futex_error(raw(
         202,
-        m.held.as_ptr().addr(),
+        m.held.as_ptr().expose_provenance(),
         command(take, shared),
         0,
         ts as usize,

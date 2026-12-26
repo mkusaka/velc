@@ -193,10 +193,10 @@ fn futex_wait<T>(at: *mut u32, op: usize, value: u32, time: *const T) -> i32 {
     error(unsafe {
         __velc_syscall_cp(
             202,
-            at.addr(),
+            at.expose_provenance(),
             op,
             value as usize,
-            time.addr(),
+            time.expose_provenance(),
             0,
             u32::MAX as usize,
         )

@@ -206,14 +206,14 @@ pub(crate) fn futex_wait(at: *const AtomicI32, seen: i32, until: *const Timespec
     error(unsafe {
         raw(
             202,
-            [at.addr(), 137, word(seen), until.addr(), 0, 0xffff_ffff],
+            [at.expose_provenance(), 137, word(seen), until.expose_provenance(), 0, 0xffff_ffff],
         )
     })
 }
 fn futex_wake(at: *const AtomicI32) {
     // SAFETY: as above.
     unsafe {
-        raw(202, [at.addr(), 129, i32::MAX as usize, 0, 0, 0]);
+        raw(202, [at.expose_provenance(), 129, i32::MAX as usize, 0, 0, 0]);
     }
 }
 impl Bucket {
@@ -230,7 +230,7 @@ impl Bucket {
         if self.lock.swap(0, Release) == 2 {
             // SAFETY: static futex word.
             unsafe {
-                raw(202, [self.lock.as_ptr().addr(), 129, 1, 0, 0, 0]);
+                raw(202, [self.lock.as_ptr().expose_provenance(), 129, 1, 0, 0, 0]);
             }
         }
     }
@@ -310,7 +310,7 @@ fn prepare_interrupt() {
     ];
     // SAFETY: a live kernel sigaction record for a reserved signal.
     unsafe {
-        raw(13, [INTERRUPT, action.as_ptr().addr(), 0, 8, 0, 0]);
+        raw(13, [INTERRUPT, action.as_ptr().expose_provenance(), 0, 8, 0, 0]);
     }
 }
 
@@ -327,7 +327,7 @@ pub(crate) fn queue_signal(event: &SigEvent) {
         info[3] = event.value.expose_provenance() as u64;
         raw(
             129,
-            [word(pid), word(event.signal), info.as_ptr().addr(), 0, 0, 0],
+            [word(pid), word(event.signal), info.as_ptr().expose_provenance(), 0, 0, 0],
         );
     }
 }
@@ -378,7 +378,7 @@ unsafe fn perform(op: &Op) -> Result<isize, i32> {
     let (buf, size, at) = unsafe { ((*op.cb).buf, (*op.cb).size, (*op.cb).offset) };
     let number = operation(op.kind, seekable, append);
     let args = match op.kind {
-        READ | WRITE => [word(fd), buf.addr(), size, at as usize, 0, 0],
+        READ | WRITE => [word(fd), buf.expose_provenance(), size, at as usize, 0, 0],
         _ => [word(fd), 0, 0, 0, 0, 0],
     };
     loop {
@@ -803,7 +803,7 @@ fn interruptible() -> bool {
     (1..=64).filter(|s| !(32..=34).contains(s)).any(|signal| {
         let mut action = [0usize; 4];
         // SAFETY: a query with a live output record.
-        let e = error(unsafe { raw(13, [signal, 0, action.as_mut_ptr().addr(), 8, 0, 0]) });
+        let e = error(unsafe { raw(13, [signal, 0, action.as_mut_ptr().expose_provenance(), 8, 0, 0]) });
         e == 0 && action[0] > 1 && action[1] & 0x1000_0000 == 0
     })
 }
@@ -851,10 +851,10 @@ pub unsafe extern "C" fn aio_suspend(
             let e = error(point(
                 202,
                 [
-                    COMPLETIONS.as_ptr().addr(),
+                    COMPLETIONS.as_ptr().expose_provenance(),
                     137,
                     word(seen),
-                    until.addr(),
+                    until.expose_provenance(),
                     0,
                     0xffff_ffff,
                 ],

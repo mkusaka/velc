@@ -520,7 +520,7 @@ pub unsafe extern "C" fn pthread_cond_destroy(p: *mut Cond) -> i32 {
     if c.shared != 0 && c.waiters.load(Acquire) != 0 {
         c.waiters.fetch_or(0x80000000, SeqCst);
         c.seq.fetch_add(1, SeqCst);
-        wake_at(c.seq.as_ptr().addr(), i32::MAX as u32, true);
+        wake_at(c.seq.as_ptr().expose_provenance(), i32::MAX as u32, true);
         loop {
             let n = c.waiters.load(Acquire);
             if n & 0x7fffffff == 0 {
@@ -544,7 +544,7 @@ fn signal(c: &Cond, all: bool) -> i32 {
         if c.waiters.load(SeqCst) != 0 {
             c.seq.fetch_add(1, SeqCst);
             wake_at(
-                c.seq.as_ptr().addr(),
+                c.seq.as_ptr().expose_provenance(),
                 if all { i32::MAX as u32 } else { 1 },
                 true,
             );
@@ -608,7 +608,7 @@ fn shared_cond_wait(c: &Cond, m: &Mutex, ts: *const Timespec) -> i32 {
     }
     // A signal that may already have been consumed suppresses cancellation.
     let consumed = e == 125 && c.seq.load(SeqCst) != seq;
-    let addr = c.waiters.as_ptr().addr();
+    let addr = c.waiters.as_ptr().expose_provenance();
     let old = c.waiters.fetch_sub(1, SeqCst);
     // The last leaver must not access the condition after publication.
     if last_destroy_waiter(old) {

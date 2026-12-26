@@ -291,7 +291,7 @@ const _: () = assert!(
 /// is not read, pre-zeroed, or written by this wrapper.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn __lsysinfo(out: *mut c_void) -> i32 {
-    let [n, a, b, c] = checks::sysinfo_plan(out.addr());
+    let [n, a, b, c] = checks::sysinfo_plan(out.expose_provenance());
     ret(call(n, a, b, c)) as i32
 }
 

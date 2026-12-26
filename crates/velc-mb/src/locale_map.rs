@@ -171,7 +171,7 @@ fn map_file(path: &[u8; PATH_ROOM]) -> Option<(*const c_void, usize)> {
     let fd = raw(
         257,
         -100isize as usize,
-        path.as_ptr().addr(),
+        path.as_ptr().expose_provenance(),
         0x80800,
         0,
         0,
@@ -291,7 +291,7 @@ pub(super) fn find(category: usize, name: &[u8], _locked: &Guard) -> *const Map 
         let new = malloc(size_of::<Map>()).cast::<Map>();
         if new.is_null() {
             if !data.is_null() {
-                raw(11, data.addr(), size, 0, 0, 0, 0);
+                raw(11, data.expose_provenance(), size, 0, 0, 0, 0);
             }
             // Only the C locale has a null character type category.
             return if category == 0 {

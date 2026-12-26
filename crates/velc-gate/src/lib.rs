@@ -112,7 +112,7 @@ pub(crate) fn block(mask: u64) -> u64 {
     unsafe {
         raw(
             14,
-            [0, (&raw const mask).addr(), (&raw mut old).addr(), 8, 0, 0],
+            [0, (&raw const mask).expose_provenance(), (&raw mut old).expose_provenance(), 8, 0, 0],
         );
     }
     old
@@ -123,7 +123,7 @@ pub(crate) fn block(mask: u64) -> u64 {
 pub(crate) fn restore(old: u64) {
     // SAFETY: the word is live for the call.
     unsafe {
-        raw(14, [2, (&raw const old).addr(), 0, 8, 0, 0]);
+        raw(14, [2, (&raw const old).expose_provenance(), 0, 8, 0, 0]);
     }
 }
 

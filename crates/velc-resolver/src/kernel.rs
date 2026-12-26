@@ -164,7 +164,7 @@ pub(super) fn close(fd: i32) {
 #[verifier::external_body]
 pub(super) fn set_option(fd: i32, level: usize, name: usize, value: i32) -> usize {
     // SAFETY: four live bytes.
-    unsafe { raw(54, [word(fd), level, name, (&raw const value).addr(), 4, 0]) }
+    unsafe { raw(54, [word(fd), level, name, (&raw const value).expose_provenance(), 4, 0]) }
 }
 
 #[verifier::external_body]
@@ -172,7 +172,7 @@ pub(super) fn bind(fd: i32, to: &Sock, len: usize) -> isize
     requires len <= 28,
 {
     // SAFETY: `len` live bytes.
-    publish(unsafe { raw(49, [word(fd), to.0.as_ptr().addr(), len, 0, 0, 0]) })
+    publish(unsafe { raw(49, [word(fd), to.0.as_ptr().expose_provenance(), len, 0, 0, 0]) })
 }
 
 /// The error, or zero.
@@ -181,7 +181,7 @@ pub(super) fn connect(fd: i32, to: &Sock, len: usize) -> i32
     requires len <= 28,
 {
     // SAFETY: `len` live bytes.
-    error(unsafe { raw(42, [word(fd), to.0.as_ptr().addr(), len, 0, 0, 0]) })
+    error(unsafe { raw(42, [word(fd), to.0.as_ptr().expose_provenance(), len, 0, 0, 0]) })
 }
 
 /// Send one datagram. A failure only leaves errno: a retry or the timeout
@@ -192,7 +192,7 @@ pub(super) fn send(fd: i32, query: &[u8], to: &Sock, len: usize)
 {
     // SAFETY: live buffers with their sizes.
     publish(unsafe {
-        point(44, [word(fd), query.as_ptr().addr(), query.len(), NOSIGNAL, to.0.as_ptr().addr(), len])
+        point(44, [word(fd), query.as_ptr().expose_provenance(), query.len(), NOSIGNAL, to.0.as_ptr().expose_provenance(), len])
     });
 }
 
@@ -227,20 +227,20 @@ pub(super) fn send_parts(fd: i32, prefix: &[u8; 2], head: usize, body: &[u8], sk
     requires head <= 2, skip <= body.len(), to matches Some((_, len)) ==> len <= 28,
 {
     let vectors = [
-        Vector { base: prefix.as_ptr().addr() + head, len: 2 - head },
-        Vector { base: body.as_ptr().addr() + skip, len: body.len() - skip },
+        Vector { base: prefix.as_ptr().expose_provenance() + head, len: 2 - head },
+        Vector { base: body.as_ptr().expose_provenance() + skip, len: body.len() - skip },
     ];
     let header = Header {
-        name: to.map_or(0, |t| t.0.0.as_ptr().addr()),
+        name: to.map_or(0, |t| t.0.0.as_ptr().expose_provenance()),
         name_len: to.map_or(0, |t| t.1),
-        vectors: vectors.as_ptr().addr(),
+        vectors: vectors.as_ptr().expose_provenance(),
         count: 2,
         control: 0,
         control_len: 0,
         flags: 0,
     };
     // SAFETY: live headers, and buffers of which the contract gives the rest.
-    unsafe { point(46, [word(fd), (&raw const header).addr(), flags | NOSIGNAL, 0, 0, 0]) }
+    unsafe { point(46, [word(fd), (&raw const header).expose_provenance(), flags | NOSIGNAL, 0, 0, 0]) }
 }
 
 /// Receive into what follows byte `head` of the prefix and byte `skip` of the
@@ -289,7 +289,7 @@ pub(super) fn source(family: i32, to: &Sock, len: usize) -> Option<Option<Sock>>
             return None;
         }
         let mut result = None;
-        if error(raw(42, [fd, to.0.as_ptr().addr(), len, 0, 0, 0])) == 0 {
+        if error(raw(42, [fd, to.0.as_ptr().expose_provenance(), len, 0, 0, 0])) == 0 {
             let mut from = Sock([0; 28]);
             let mut size = len as u32;
             let place = [from.0.as_mut_ptr().expose_provenance(), (&raw mut size).expose_provenance()];

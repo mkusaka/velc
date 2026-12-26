@@ -387,8 +387,8 @@ pub extern "C" fn sigqueue(pid: i32, sig: i32, value: SigVal) -> i32 {
         sys(
             14,
             0,
-            (&raw const app).addr(),
-            (&raw mut saved).addr(),
+            (&raw const app).expose_provenance(),
+            (&raw mut saved).expose_provenance(),
             KERNEL_BYTES,
         )
     });
@@ -401,9 +401,9 @@ pub extern "C" fn sigqueue(pid: i32, sig: i32, value: SigVal) -> i32 {
         value,
         tail: [0; 12],
     };
-    let [a, b, c, d] = queue_args(pid, sig, (&raw const info).addr());
+    let [a, b, c, d] = queue_args(pid, sig, (&raw const info).expose_provenance());
     let result = posix_result(errno_code(unsafe { sys(129, a, b, c, d) }));
-    let _ = unsafe { sys(14, SETMASK, (&raw const saved).addr(), 0, KERNEL_BYTES) };
+    let _ = unsafe { sys(14, SETMASK, (&raw const saved).expose_provenance(), 0, KERNEL_BYTES) };
     result
 }
 

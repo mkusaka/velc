@@ -78,7 +78,7 @@ fn absent(path: &[u8]) -> bool {
     error(unsafe {
         raw(
             89,
-            [path.as_ptr().addr(), (&raw mut one).addr(), 1, 0, 0, 0],
+            [path.as_ptr().expose_provenance(), (&raw mut one).expose_provenance(), 1, 0, 0, 0],
         )
     }) == ENOENT
 }
@@ -160,7 +160,7 @@ pub unsafe extern "C" fn mktemp(template: *mut c_char) -> *mut c_char {
         let e = error(unsafe {
             raw(
                 4,
-                [name.as_ptr().addr(), status.as_mut_ptr().addr(), 0, 0, 0, 0],
+                [name.as_ptr().expose_provenance(), status.as_mut_ptr().expose_provenance(), 0, 0, 0, 0],
             )
         });
         if e != 0 {

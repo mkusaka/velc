@@ -641,7 +641,7 @@ unsafe fn reset_thread_after_fork_or_start() {
     unsafe {
         cell.write(1);
     }
-    let tid = syscall3(218, cell.addr(), 0, 0);
+    let tid = syscall3(218, cell.expose_provenance(), 0, 0);
     if failed(tid) {
         _Exit(127);
     }
@@ -1407,13 +1407,13 @@ fn exit_gate_enter() {
         if EXIT_GATE.swap(2, Access::Acquire) == 0 {
             return;
         }
-        let _ = syscall6(202, (&raw const EXIT_GATE).addr(), 128, 2, 0, 0, 0);
+        let _ = syscall6(202, (&raw const EXIT_GATE).expose_provenance(), 128, 2, 0, 0, 0);
     }
 }
 #[inline(always)]
 fn exit_gate_leave() {
     if hooks::wake_exit_waiter(EXIT_GATE.swap(0, Access::Release)) {
-        let _ = syscall6(202, (&raw const EXIT_GATE).addr(), 129, 1, 0, 0, 0);
+        let _ = syscall6(202, (&raw const EXIT_GATE).expose_provenance(), 129, 1, 0, 0, 0);
     }
 }
 struct ExitGuard;

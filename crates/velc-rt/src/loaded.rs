@@ -264,8 +264,8 @@ unsafe fn first_use(index: usize) -> usize {
     let _ = syscall6(
         14,
         0,
-        (&raw const all).addr(),
-        (&raw mut old).addr(),
+        (&raw const all).expose_provenance(),
+        (&raw mut old).expose_provenance(),
         8,
         0,
         0,
@@ -288,7 +288,7 @@ unsafe fn first_use(index: usize) -> usize {
         image = unsafe { initialize(map, e.definition) };
         unsafe { (*slot).store(image, Release) };
     }
-    let _ = syscall6(14, 2, (&raw const old).addr(), 0, 8, 0, 0);
+    let _ = syscall6(14, 2, (&raw const old).expose_provenance(), 0, 8, 0, 0);
     image
 }
 
@@ -326,14 +326,14 @@ fn enter_gate(next: impl Fn(i32) -> Option<i32>) {
                 }
             }
             None => {
-                let _ = syscall6(202, STARTING.as_ptr().addr(), 128, now as usize, 0, 0, 0);
+                let _ = syscall6(202, STARTING.as_ptr().expose_provenance(), 128, now as usize, 0, 0, 0);
             }
         }
     }
 }
 fn leave_gate(open: bool) {
     if open {
-        let _ = syscall3(202, STARTING.as_ptr().addr(), 129, i32::MAX as usize);
+        let _ = syscall3(202, STARTING.as_ptr().expose_provenance(), 129, i32::MAX as usize);
     }
 }
 #[unsafe(no_mangle)]
@@ -423,7 +423,7 @@ pub(super) unsafe fn drop_images(record: *mut u8) {
     };
     while !at.is_null() {
         let next = unsafe { (*at).next.load(Acquire) };
-        let _ = syscall3(11, at.addr(), 4096, 0);
+        let _ = syscall3(11, at.expose_provenance(), 4096, 0);
         at = next;
     }
 }

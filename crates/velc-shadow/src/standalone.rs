@@ -122,11 +122,11 @@ fn source(name: &[u8]) -> Result<*mut c_void, i32> {
     const FLAGS: usize = 0x80000 | 0x800 | 0o400000;
     // SAFETY: terminated paths, live buffers, and a descriptor owned here.
     unsafe {
-        let fd = publish(point(2, [path.as_ptr().addr(), FLAGS, 0, 0, 0, 0])) as i32;
+        let fd = publish(point(2, [path.as_ptr().expose_provenance(), FLAGS, 0, 0, 0, 0])) as i32;
         if fd >= 0 {
             let mut status = [0u8; 256];
             set_errno(EINVAL);
-            let e = error(raw(5, [word(fd), status.as_mut_ptr().addr(), 0, 0, 0, 0]));
+            let e = error(raw(5, [word(fd), status.as_mut_ptr().expose_provenance(), 0, 0, 0, 0]));
             if e != 0 {
                 set_errno(e);
             } else {

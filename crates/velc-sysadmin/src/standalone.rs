@@ -114,46 +114,46 @@ pub unsafe extern "C" fn iopl(level: i32) -> i32 {
     publish(unsafe { raw(172, [word(level), 0, 0, 0, 0, 0]) }) as i32
 }
 direct! {
-    acct = Acct -> i32, (path: *const c_char), [path.addr()];
-    capset = CapSet -> i32, (head: *mut c_void, data: *mut c_void), [head.addr(), data.addr()];
+    acct = Acct -> i32, (path: *const c_char), [path.expose_provenance()];
+    capset = CapSet -> i32, (head: *mut c_void, data: *mut c_void), [head.expose_provenance(), data.expose_provenance()];
     delete_module = DeleteModule -> i32, (name: *const c_char, flags: u32),
-        [name.addr(), flags as usize];
+        [name.expose_provenance(), flags as usize];
     init_module = InitModule -> i32, (image: *mut c_void, len: usize, args: *const c_char),
-        [image.addr(), len, args.addr()];
+        [image.expose_provenance(), len, args.expose_provenance()];
     fanotify_init = FanInit -> i32, (flags: u32, event: u32), [flags as usize, event as usize];
     fanotify_mark = FanMark -> i32,
         (fd: i32, flags: u32, mask: u64, dir: i32, path: *const c_char),
-        [word(fd), flags as usize, mask as usize, word(dir), path.addr()];
+        [word(fd), flags as usize, mask as usize, word(dir), path.expose_provenance()];
     klogctl = Syslog -> i32, (kind: i32, buf: *mut c_char, len: i32),
-        [word(kind), buf.addr(), word(len)];
+        [word(kind), buf.expose_provenance(), word(len)];
     mount = Mount -> i32, (source: *const c_char, dir: *const c_char, kind: *const c_char,
         flags: usize, data: *const c_void),
-        [source.addr(), dir.addr(), kind.addr(), flags, data.addr()];
-    umount = Umount -> i32, (dir: *const c_char), [dir.addr()];
-    umount2 = Umount -> i32, (dir: *const c_char, flags: i32), [dir.addr(), word(flags)];
+        [source.expose_provenance(), dir.expose_provenance(), kind.expose_provenance(), flags, data.expose_provenance()];
+    umount = Umount -> i32, (dir: *const c_char), [dir.expose_provenance()];
+    umount2 = Umount -> i32, (dir: *const c_char, flags: i32), [dir.expose_provenance(), word(flags)];
     name_to_handle_at = NameToHandle -> i32, (dir: i32, path: *const c_char,
         handle: *mut c_void, id: *mut i32, flags: i32),
-        [word(dir), path.addr(), handle.addr(), id.addr(), word(flags)];
+        [word(dir), path.expose_provenance(), handle.expose_provenance(), id.expose_provenance(), word(flags)];
     open_by_handle_at = OpenByHandle -> i32, (fd: i32, handle: *mut c_void, flags: i32),
-        [word(fd), handle.addr(), word(flags)];
+        [word(fd), handle.expose_provenance(), word(flags)];
     pivot_root = PivotRoot -> i32, (new: *const c_char, old: *const c_char),
-        [new.addr(), old.addr()];
+        [new.expose_provenance(), old.expose_provenance()];
     process_vm_readv = ReadV -> isize, (pid: i32, local: *const c_void, nl: usize,
         remote: *const c_void, nr: usize, flags: usize),
-        [word(pid), local.addr(), nl, remote.addr(), nr, flags];
+        [word(pid), local.expose_provenance(), nl, remote.expose_provenance(), nr, flags];
     process_vm_writev = WriteV -> isize, (pid: i32, local: *const c_void, nl: usize,
         remote: *const c_void, nr: usize, flags: usize),
-        [word(pid), local.addr(), nl, remote.addr(), nr, flags];
+        [word(pid), local.expose_provenance(), nl, remote.expose_provenance(), nr, flags];
     quotactl = QuotaCtl -> i32, (cmd: i32, special: *const c_char, id: i32, addr: *mut c_char),
         [word(cmd), special.addr(), word(id), addr.addr()];
     reboot = Reboot -> i32, (kind: i32), [0xfee1_dead, 672_274_793, word(kind)];
-    setdomainname = DomainName -> i32, (name: *const c_char, len: usize), [name.addr(), len];
-    sethostname = HostName -> i32, (name: *const c_char, len: usize), [name.addr(), len];
+    setdomainname = DomainName -> i32, (name: *const c_char, len: usize), [name.expose_provenance(), len];
+    sethostname = HostName -> i32, (name: *const c_char, len: usize), [name.expose_provenance(), len];
     setfsgid = SetFsGid -> i32, (gid: u32), [gid as usize];
     setfsuid = SetFsUid -> i32, (uid: u32), [uid as usize];
     setns = SetNs -> i32, (fd: i32, kind: i32), [word(fd), word(kind)];
-    swapoff = SwapOff -> i32, (path: *const c_char), [path.addr()];
-    swapon = SwapOn -> i32, (path: *const c_char, flags: i32), [path.addr(), word(flags)];
+    swapoff = SwapOff -> i32, (path: *const c_char), [path.expose_provenance()];
+    swapon = SwapOn -> i32, (path: *const c_char, flags: i32), [path.expose_provenance(), word(flags)];
     unshare = Unshare -> i32, (flags: i32), [word(flags)];
     vhangup = Vhangup -> i32, (), [];
 }
@@ -168,7 +168,7 @@ direct! {
 pub unsafe extern "C" fn ptrace(request: i32, pid: i32, addr: usize, data: usize) -> i64 {
     let mut value = 0i64;
     let peek = peeks(request);
-    let data = if peek { (&raw mut value).addr() } else { data };
+    let data = if peek { (&raw mut value).expose_provenance() } else { data };
     // SAFETY: a peek writes one word to `value`; the rest is the caller's.
     let r = publish(unsafe {
         raw(
@@ -242,7 +242,7 @@ pub unsafe extern "C" fn pthread_setaffinity_np(
         error(unsafe {
             raw(
                 number(Op::SetAffinity),
-                [word(tid), size, set.addr(), 0, 0, 0],
+                [word(tid), size, set.expose_provenance(), 0, 0, 0],
             )
         })
     };

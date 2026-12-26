@@ -161,18 +161,18 @@ fn futex_wait(at: &AtomicI32, seen: i32, limit: Option<i64>) -> i32 {
         nsec: limit.unwrap_or(0),
     };
     let time = if limit.is_some() {
-        (&raw const time).addr()
+        (&raw const time).expose_provenance()
     } else {
         0
     };
     // SAFETY: the word is static and the optional timeout is a live local.
-    error(unsafe { raw(202, [at.as_ptr().addr(), 128, word(seen), time, 0, 0]) })
+    error(unsafe { raw(202, [at.as_ptr().expose_provenance(), 128, word(seen), time, 0, 0]) })
 }
 fn post(at: &AtomicI32) {
     at.fetch_add(1, Release);
     // SAFETY: the word is static.
     unsafe {
-        raw(202, [at.as_ptr().addr(), 129, 1, 0, 0, 0]);
+        raw(202, [at.as_ptr().expose_provenance(), 129, 1, 0, 0, 0]);
     }
 }
 fn take(at: &AtomicI32) {
@@ -199,7 +199,7 @@ fn install(handler: usize) -> bool {
         mask: u64::MAX,
     };
     // SAFETY: the kernel copies the live record. Signal 34 is reserved.
-    error(unsafe { raw(13, [SIGNAL, (&raw const action).addr(), 0, 8, 0, 0]) }) == 0
+    error(unsafe { raw(13, [SIGNAL, (&raw const action).expose_provenance(), 0, 8, 0, 0]) }) == 0
 }
 
 unsafe extern "C" fn held(_signal: i32) {
@@ -266,11 +266,11 @@ fn is_dead(tid: i32) -> bool {
     let mut text = [0u8; 128];
     // SAFETY: the path is terminated and the buffer has the given size.
     let got = unsafe {
-        let fd = raw(2, [path.as_ptr().addr(), 0x80000, 0, 0, 0, 0]);
+        let fd = raw(2, [path.as_ptr().expose_provenance(), 0x80000, 0, 0, 0, 0]);
         if error(fd) != 0 {
             return matches!(error(fd), 2 | ESRCH);
         }
-        let got = raw(0, [fd, text.as_mut_ptr().addr(), text.len(), 0, 0, 0]);
+        let got = raw(0, [fd, text.as_mut_ptr().expose_provenance(), text.len(), 0, 0, 0]);
         raw(3, [fd, 0, 0, 0, 0, 0]);
         got
     };
@@ -338,7 +338,7 @@ fn collect(held_count: &mut usize) -> Result<(), Catch> {
             raw(
                 2,
                 [
-                    c"/proc/self/task".as_ptr().addr(),
+                    c"/proc/self/task".as_ptr().expose_provenance(),
                     0x80000 | DIRECTORY,
                     0,
                     0,
@@ -372,7 +372,7 @@ fn scan(fd: usize, me: i32, held_count: &mut usize) -> Result<bool, Catch> {
     let mut progress = false;
     loop {
         // SAFETY: the buffer is writable for the given size.
-        let got = unsafe { raw(217, [fd, buf.0.as_mut_ptr().addr(), buf.0.len(), 0, 0, 0]) };
+        let got = unsafe { raw(217, [fd, buf.0.as_mut_ptr().expose_provenance(), buf.0.len(), 0, 0, 0]) };
         if error(got) != 0 {
             return Err(Catch::Refused);
         }
@@ -505,7 +505,7 @@ pub unsafe extern "C" fn __velc_synccall(call: Call, context: *mut c_void) {
     LOCK.store(0, Release);
     // SAFETY: static word.
     unsafe {
-        raw(202, [LOCK.as_ptr().addr(), 129, 1, 0, 0, 0]);
+        raw(202, [LOCK.as_ptr().expose_provenance(), 129, 1, 0, 0, 0]);
     }
     gate::restore(old);
 }
@@ -591,7 +591,7 @@ pub unsafe extern "C" fn initgroups(user: *const c_char, gid: u32) -> i32 {
             previous = next;
             count = next;
         }
-        let r = __velc_setxid(116, count as usize, list.addr(), 0);
+        let r = __velc_setxid(116, count as usize, list.expose_provenance(), 0);
         if previous != 32 {
             free(list.cast());
         }

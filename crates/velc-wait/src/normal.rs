@@ -184,7 +184,7 @@ fn unpark(at: usize, shared: bool, Tracked(inv): Tracked<&Shared>, Tracked(share
 fn address(held: &AtomicU32) -> (r: usize)
     ensures word_at(r) == unsigned::id(held),
 {
-    held.as_ptr().addr()
+    held.as_ptr().expose_provenance()
 }
 
 #[verifier::external_body]

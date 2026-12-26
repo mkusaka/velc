@@ -300,7 +300,7 @@ unsafe fn with_locked_tid(
         14,
         [
             0,
-            (&raw const mask).addr(),
+            (&raw const mask).expose_provenance(),
             old as *mut u64 as usize,
             8,
             0,
@@ -315,7 +315,7 @@ unsafe fn with_locked_tid(
     let tid = unsafe { (*target).tid.load(Ordering::Acquire) };
     let result = if tid > 0 { f(tid as usize) } else { missing };
     lock.release();
-    if raw(14, [2, (&raw const *old).addr(), 0, 8, 0, 0]) != 0 {
+    if raw(14, [2, (&raw const *old).expose_provenance(), 0, 8, 0, 0]) != 0 {
         unsafe { _Exit(127) }
     }
     result
@@ -329,7 +329,7 @@ fn main_stack() -> (usize, usize) {
     let mut extent = 4096;
     while let Some(address) = stack_step(top, extent) {
         let mut page = 0u8;
-        if raw(27, [address, 4096, (&raw mut page).addr(), 0, 0, 0]) != 0 {
+        if raw(27, [address, 4096, (&raw mut page).expose_provenance(), 0, 0, 0]) != 0 {
             break;
         }
         extent += 4096;
@@ -412,20 +412,20 @@ pub unsafe extern "C" fn pthread_getname_np(target: *mut Thread, name: *mut u8, 
         return 34;
     }
     if target == unsafe { __velc_self() } {
-        return name_syscall(raw(157, [16, name.addr(), 0, 0, 0, 0]));
+        return name_syscall(raw(157, [16, name.expose_provenance(), 0, 0, 0, 0]));
     }
     unsafe {
         with_tid(target, 2, |tid| {
             let path = comm_path(tid);
             let fd = raw(
                 257,
-                [(-100isize) as usize, path.as_ptr().addr(), 0x80000, 0, 0, 0],
+                [(-100isize) as usize, path.as_ptr().expose_provenance(), 0x80000, 0, 0, 0],
             );
             let e = name_syscall(fd);
             if e != 0 {
                 return e;
             }
-            let got = raw(0, [fd, name.addr(), len, 0, 0, 0]);
+            let got = raw(0, [fd, name.expose_provenance(), len, 0, 0, 0]);
             let e = name_syscall(got);
             let _ = raw(3, [fd, 0, 0, 0, 0, 0]);
             if e != 0 {
@@ -451,20 +451,20 @@ pub unsafe extern "C" fn pthread_setname_np(target: *mut Thread, name: *const u8
         return 34;
     }
     if target == unsafe { __velc_self() } {
-        return name_syscall(raw(157, [15, name.addr(), 0, 0, 0, 0]));
+        return name_syscall(raw(157, [15, name.expose_provenance(), 0, 0, 0, 0]));
     }
     unsafe {
         with_tid(target, 2, |tid| {
             let path = comm_path(tid);
             let fd = raw(
                 257,
-                [(-100isize) as usize, path.as_ptr().addr(), 0x80001, 0, 0, 0],
+                [(-100isize) as usize, path.as_ptr().expose_provenance(), 0x80001, 0, 0, 0],
             );
             let e = name_syscall(fd);
             if e != 0 {
                 return e;
             }
-            let e = name_syscall(raw(1, [fd, name.addr(), len, 0, 0, 0]));
+            let e = name_syscall(raw(1, [fd, name.expose_provenance(), len, 0, 0, 0]));
             let _ = raw(3, [fd, 0, 0, 0, 0, 0]);
             e
         })
@@ -479,7 +479,7 @@ pub unsafe extern "C" fn pthread_getschedparam(
 ) -> i32 {
     unsafe {
         with_tid(target, 3, |tid| {
-            let (nr, words) = schedule_query(tid, Some(param.addr()));
+            let (nr, words) = schedule_query(tid, Some(param.expose_provenance()));
             let e = error(raw(nr, words));
             if e != 0 {
                 return e;
@@ -491,7 +491,7 @@ pub unsafe extern "C" fn pthread_getschedparam(
     }
 }
 fn affinity(tid: usize, n: usize, buf: *mut u8) -> i32 {
-    let r = raw(204, [tid, n, buf.addr(), 0, 0, 0]);
+    let r = raw(204, [tid, n, buf.expose_provenance(), 0, 0, 0]);
     let (offset, fill) = match affinity_tail(r, n) {
         Ok(range) => range,
         Err(e) => return e,
@@ -557,7 +557,7 @@ pub extern "C" fn sched_get_priority_max(policy: i32) -> i32 {
 pub unsafe extern "C" fn sched_rr_get_interval(pid: i32, out: *mut SchedTimespec) -> i32 {
     sched_status(raw(
         sched_number(SchedCall::Interval),
-        [sched_word(pid), out.addr(), 0, 0, 0, 0],
+        [sched_word(pid), out.expose_provenance(), 0, 0, 0, 0],
     ))
 }
 #[unsafe(no_mangle)]
@@ -565,7 +565,7 @@ pub extern "C" fn sched_getcpu() -> i32 {
     let mut cpu = 0u32;
     let status = sched_status(raw(
         sched_number(SchedCall::Cpu),
-        [(&raw mut cpu).addr(), 0, 0, 0, 0, 0],
+        [(&raw mut cpu).expose_provenance(), 0, 0, 0, 0, 0],
     ));
     if status == 0 { cpu as i32 } else { status }
 }
@@ -599,7 +599,7 @@ pub unsafe extern "C" fn pthread_getcpuclockid(target: *mut Thread, out: *mut i3
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn sched_setaffinity(pid: i32, n: usize, buf: *const u8) -> i32 {
     let (nr, size) = set_affinity_plan(n);
-    sched_status(raw(nr, [sched_word(pid), size, buf.addr(), 0, 0, 0]))
+    sched_status(raw(nr, [sched_word(pid), size, buf.expose_provenance(), 0, 0, 0]))
 }
 
 /// # Safety
@@ -612,7 +612,7 @@ pub unsafe extern "C" fn pthread_setschedparam(
 ) -> i32 {
     unsafe {
         with_locked_tid(target, 3, 0xffff_fffc_7fff_ffff, |tid| {
-            let (nr, words) = schedule_request(Some(policy), tid, param.addr());
+            let (nr, words) = schedule_request(Some(policy), tid, param.expose_provenance());
             error(raw(nr, words))
         })
     }
@@ -624,7 +624,7 @@ pub unsafe extern "C" fn pthread_setschedparam(
 pub unsafe extern "C" fn pthread_setschedprio(target: *mut Thread, prio: i32) -> i32 {
     unsafe {
         with_locked_tid(target, 3, 0xffff_fffc_7fff_ffff, |tid| {
-            let (nr, words) = schedule_request(None, tid, (&raw const prio).addr());
+            let (nr, words) = schedule_request(None, tid, (&raw const prio).expose_provenance());
             error(raw(nr, words))
         })
     }

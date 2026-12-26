@@ -228,11 +228,11 @@ pub unsafe extern "C" fn timerfd_gettime(fd: i32, out: *mut c_void) -> i32 {
 /// behavior and delivery are left to the kernel.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn signalfd(fd: i32, mask: *const c_void, flags: i32) -> i32 {
-    let initial = syscall(289, fd_signal_args(fd, mask.addr(), flags, true));
+    let initial = syscall(289, fd_signal_args(fd, mask.expose_provenance(), flags, true));
     if !OLDER || !legacy(initial, true) {
         return publish(initial);
     }
-    let old = syscall(282, fd_signal_args(fd, mask.addr(), flags, false));
+    let old = syscall(282, fd_signal_args(fd, mask.expose_provenance(), flags, false));
     let (close_exec, nonblock) = fd_signal_options(old, flags);
     // The pinned old-kernel compatibility path applies best-effort fcntl
     // after opening/updating the fd, not atomically with descriptor creation.
