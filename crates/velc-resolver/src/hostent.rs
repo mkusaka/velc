@@ -1,7 +1,5 @@
 //! Reverse names, and the static-buffer functions over the reentrant lookups
 //! of the netdb component.
-#[cfg(verus_keep_ghost)]
-use super::conf::whole;
 use super::{
     AF_INET, AF_INET6, Address,
     caller::{self, Room},
@@ -11,6 +9,8 @@ use super::{
     name::{RR_PTR, last_pointer, mapped, uncommented},
     query::{make, send, set_h_errno},
 };
+#[cfg(verus_keep_ghost)]
+use super::{caller::lendable, conf::whole};
 use core::{
     ffi::{c_char, c_void},
     ptr,
@@ -189,7 +189,9 @@ fn reverse(a: &Address) -> (r: Name)
 /// # Safety
 /// As for `__velc_reverse_name`.
 #[inline(always)]
-unsafe fn reverse_name(bytes: *const u8, family: i32, scope: u32, out: *mut u8) -> i32 {
+unsafe fn reverse_name(bytes: *const u8, family: i32, scope: u32, out: *mut u8) -> i32
+    requires lendable(bytes as *mut u8, if family == AF_INET6 { 16 } else { 4 }), lendable(out, 256),
+{
     // SAFETY: caller contract.
     let bytes = unsafe { caller::bytes(bytes, if family == AF_INET6 { 16 } else { 4 }) };
     let mut a = Address::new(family, bytes);

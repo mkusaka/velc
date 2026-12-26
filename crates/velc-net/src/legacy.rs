@@ -1,6 +1,8 @@
 //! musl v1.2.6 legacy IPv4 representation and numbers-and-dots conversion.
 //! On the initial Linux AMD64 ABI a by-value struct in_addr is one u32.
 use super::caller::{Room, Text, head};
+#[cfg(verus_keep_ghost)]
+use super::caller::{lendable, pointing};
 use core::{arch::global_asm, ffi::c_char, ptr};
 use vstd::prelude::*;
 unsafe extern "C" {
@@ -100,7 +102,9 @@ fn read_dots(mut text:Text<'_,u8>)->(r:Option<([u8;4],usize)>)
 /// # Safety
 /// As for `__inet_aton`.
 #[inline(always)]
-unsafe fn read_address(s:*const u8,d:*mut u8)->i32 {
+unsafe fn read_address(s:*const u8,d:*mut u8)->i32
+ requires pointing(s as *mut u8),lendable(d,4),
+{
  // SAFETY: caller contract.
  let Some((bytes,n))=read_dots(unsafe {Text::bytes(s)}) else {return 0;};
  // SAFETY: caller contract.

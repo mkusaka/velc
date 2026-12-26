@@ -22,6 +22,8 @@ mod res_state;
 mod service;
 #[path = "../../velc-mb/src/translate.rs"]
 mod translate;
+#[cfg(verus_keep_ghost)]
+use caller::lendable;
 use caller::{Room, Text, at, at_mut, bytes};
 use core::{
     ffi::{CStr, c_char, c_void},
@@ -400,7 +402,6 @@ fn fill(fresh:Fresh<'_>,canon:&[u8],addrs:&[Addr;48],a:usize,ports:&[Port;2],p:u
     nodes.spot(0)
 }
 
-global size_of usize==8;
 global layout Node is size==88,align==8;
 
 /// Where the `sockaddr` of node `k` will be.
@@ -601,7 +602,12 @@ fn address_config(family:i32)->Result<(i32,bool),i32> {
 /// # Safety
 /// As for `getnameinfo`.
 #[inline(always)]
-unsafe fn name_info(sa:*const u8,sl:u32,node:*mut u8,nodelen:u32,serv:*mut u8,servlen:u32,flags:i32)->i32 {
+unsafe fn name_info(sa:*const u8,sl:u32,node:*mut u8,nodelen:u32,serv:*mut u8,servlen:u32,flags:i32)->i32
+    requires sl>0 ==> lendable(sa as *mut u8,sl as int),
+        node@.addr!=0 ==> lendable(node,nodelen as int),
+        serv@.addr!=0 ==> lendable(serv,servlen as int),
+{
+    proof {caller::layouts();}
     if sl<2 {return FAMILY;}
     // SAFETY: caller contract: `sl` bytes.
     let head=unsafe {bytes(sa,2)};

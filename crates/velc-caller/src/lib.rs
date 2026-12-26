@@ -1,23 +1,32 @@
 //! Memory of a C caller, included by path like `velc-gate`.
 //!
 //! A pointer of the caller becomes a `Room`, a `Text`, or a slice at the C entry.
-//! What the caller promises is stated by the functions `lend`, `string`, `prefix`,
-//! `bytes` and `filled`, which are trusted. Behind them Verus proves that every access stays in
-//! the array, and that a string is not read past its end.
+//! What the caller promises is stated by the functions `lend`, `lend_valued`, `show`,
+//! `prefix`, `own_string` and `filled`, which are trusted. Each asks for what can be said
+//! about the pointer: it is not null, it is aligned, and the array does not wrap. Behind
+//! them Verus proves that every access stays in the array, and that a string is not read
+//! past its end.
 #![allow(dead_code)]
-use core::{arch::asm, ffi::CStr, marker::PhantomData, mem::MaybeUninit, ptr, slice};
+use core::{arch::asm, ffi::CStr, marker::PhantomData, ptr, slice};
 #[cfg(verus_keep_ghost)]
-use vstd::raw_ptr::{MemContents, PtrData, ptr_mut_from_data};
+use vstd::raw_ptr::ptr_mut_from_data;
+#[cfg(verus_keep_ghost)]
+use vstd::raw_ptr::{MemContents, PointsToRaw, Provenance, PtrData};
 use vstd::{
     prelude::*,
-    raw_ptr::{PointsTo, ptr_mut_write, ptr_ref},
+    raw_ptr::{ptr_mut_write, ptr_ref},
 };
+
+// Alone, because the two editions sort it differently.
+use vstd::raw_ptr::PointsTo;
 
 /// Without the verifier the ghost state has no fields.
 #[cfg(not(verus_keep_ghost))]
 pub(crate) struct Cells<T>(PhantomData<T>);
 
 verus! {
+
+global layout usize is size == 8, align == 8;
 
 /// The right to use some elements of an array.
 #[cfg(verus_keep_ghost)]
@@ -39,6 +48,21 @@ pub(crate) open spec fn holds<T>(cells: Cells<T>, data: *mut T, n: int) -> bool 
     &&& data@.addr + n * width::<T>() <= usize::MAX
     &&& forall|i: int| #![trigger cells.map.dom().contains(i)] #![trigger cells.map[i]] 0 <= i < n ==>
         cells.map.dom().contains(i) && cells.map[i].ptr() == place(data, i)
+}
+
+/// The first `n` elements have a value.
+pub(crate) open spec fn valued<T>(cells: Cells<T>, n: int) -> bool {
+    forall|i: int| #![trigger cells.map[i]] 0 <= i < n ==> cells.map[i].is_init()
+}
+
+/// An element can be here.
+pub(crate) open spec fn pointing<T>(data: *mut T) -> bool {
+    data@.addr != 0 && data@.addr as int % vstd::layout::align_of::<T>() as int == 0
+}
+
+/// A C caller can have `n` elements here.
+pub(crate) open spec fn lendable<T>(data: *mut T, n: int) -> bool {
+    n == 0 || pointing(data) && data@.addr + n * width::<T>() <= usize::MAX
 }
 
 /// An array with `n` elements, which may have no value.
@@ -69,6 +93,7 @@ impl<'a, T> Room<'a, T> {
     /// As for `lend`.
     #[inline(always)]
     pub(crate) unsafe fn new(data: *mut T, n: usize) -> (r: Self)
+        requires lendable(data, n as int),
         ensures r.all().len() == n, r.start() == data@.addr,
     {
         let cells = unsafe { lend(data, n) };
@@ -195,11 +220,8 @@ impl<'a, T> Room<'a, T> {
     {
         proof {
             use_type_invariant(self);
-            inside::<T>(self.data@.addr as int, i as int, self.n as int);
-            assert(self.cells@.map.dom().contains(i as int));
         }
-        let p = self.data.with_addr(self.data.addr() + i * size_of::<T>());
-        *ptr_ref(p as *const T, Tracked(self.cells.borrow().map.tracked_borrow(i as int)))
+        *look(self.data as *const T, i, Ghost(self.n as int), Tracked(self.cells.borrow()))
     }
 
     /// Stores into element `i`.
@@ -255,14 +277,19 @@ pub(crate) open spec fn copied_at<T>(now: Seq<MemContents<T>>, old: Seq<MemConte
 }
 
 impl<'a> Room<'a, u8> {
-    /// The same bytes as an array of pointers.
-    #[verifier::external_body]
+    /// The same bytes as an array of pointers, which have no value yet.
     #[inline(always)]
     pub(crate) fn pointers(self) -> (r: Room<'a, *mut u8>)
         requires self.start() % 8 == 0, self.all().len() % 8 == 0,
         ensures r.all().len() * 8 == self.all().len(), r.start() == self.start(),
     {
-        Room { data: self.data.cast(), n: self.n / 8, cells: Tracked::assume_new(), life: PhantomData }
+        proof { use_type_invariant(&self); layouts(); }
+        let data = self.data;
+        let n = self.n / 8;
+        let Tracked(cells) = self.cells;
+        let tracked words;
+        proof { words = regroup(cells, data, n as int); }
+        Room { data: data as *mut *mut u8, n, cells: Tracked(words), life: PhantomData }
     }
 
     /// `memcpy` to the start.
@@ -285,8 +312,71 @@ impl<'a> Room<'a, u8> {
     }
 }
 
+/// The sizes that a caller needs to show `pointing` and `lendable`.
+pub(crate) proof fn layouts()
+    ensures
+        width::<u8>() == 1, vstd::layout::align_of::<u8>() == 1,
+        width::<*mut u8>() == 8, vstd::layout::align_of::<*mut u8>() == 8,
+{
+    broadcast use {
+        vstd::layout::layout_of_primitives, vstd::layout::align_of_u8,
+        vstd::layout::layout_of_references_and_pointers_for_sized_types,
+    };
+    assert(vstd::layout::size_of::<*mut u8>() == vstd::layout::size_of::<usize>());
+    assert(vstd::layout::align_of::<*mut u8>() == vstd::layout::align_of::<usize>());
+}
+
+/// The rights to the bytes `from` to `to` without what is in them.
+#[cfg(verus_keep_ghost)]
+proof fn loose(tracked map: &mut Map<int, PointsTo<u8>>, data: *mut u8, from: int, to: int) -> (tracked r: PointsToRaw)
+    requires
+        0 <= from <= to, data@.addr + to <= usize::MAX,
+        forall|i: int| #![trigger old(map).dom().contains(i)] from <= i < to ==>
+            old(map).dom().contains(i) && old(map)[i].ptr() == place(data, i),
+    ensures
+        r.provenance() == data@.provenance, r.is_range(data@.addr + from, to - from),
+        forall|i: int| i < from || to <= i ==> #[trigger] final(map).dom().contains(i) == old(map).dom().contains(i)
+            && final(map)[i] == old(map)[i],
+    decreases to - from,
+{
+    layouts();
+    if from == to {
+        let tracked r = PointsToRaw::empty(data@.provenance);
+        assert(r.is_range(data@.addr + from, 0));
+        return r;
+    }
+    let tracked mut rest = loose(map, data, from, to - 1);
+    assert(old(map).dom().contains(to - 1));
+    let tracked mut last = map.tracked_remove(to - 1);
+    last.leak_contents();
+    let tracked last = last.into_raw();
+    let tracked r = rest.join(last);
+    assert(r.is_range(data@.addr + from, to - from));
+    r
+}
+
+/// Eight bytes each as the place of a pointer.
+#[cfg(verus_keep_ghost)]
+proof fn regroup(tracked cells: Cells<u8>, data: *mut u8, n: int) -> (tracked r: Cells<*mut u8>)
+    requires 0 <= n, holds(cells, data, n * 8), data@.addr % 8 == 0,
+    ensures holds(r, data as *mut *mut u8, n),
+    decreases n,
+{
+    layouts();
+    if n == 0 { return Cells { map: Map::tracked_empty() }; }
+    let k = n - 1;
+    let tracked Cells { mut map } = cells;
+    let tracked word = loose(&mut map, data, k * 8, k * 8 + 8);
+    let start = (data@.addr + k * 8) as usize;
+    let tracked word = word.into_typed::<*mut u8>(start);
+    let tracked rest = regroup(Cells { map }, data, k);
+    let tracked Cells { map: mut words } = rest;
+    words.tracked_insert(k, word);
+    Cells { map: words }
+}
+
 /// `memcpy`. A text that may only be read and an array that this call may write
-/// do not overlap.
+/// do not overlap. vstd has no contract for a copy of many elements at once.
 #[verifier::external_body]
 #[inline(always)]
 pub(crate) fn copy(from: &[u8], to: *mut u8, k: usize, Ghost(n): Ghost<int>, Tracked(cells): Tracked<&mut Cells<u8>>)
@@ -302,6 +392,19 @@ pub(crate) fn copy(from: &[u8], to: *mut u8, k: usize, Ghost(n): Ghost<int>, Tra
     unsafe { ptr::copy_nonoverlapping(from.as_ptr(), to.add(k), from.len()) }
 }
 
+/// Element `i`.
+#[inline(always)]
+pub(crate) fn look<T>(data: *const T, i: usize, Ghost(n): Ghost<int>, Tracked(cells): Tracked<&Cells<T>>) -> (r: &T)
+    requires holds(*cells, data as *mut T, n), i < n, cells.map[i as int].is_init(),
+    ensures *r == cells.map[i as int].value(),
+    opens_invariants none
+    no_unwind
+{
+    proof { inside::<T>(data@.addr as int, i as int, n); }
+    assert(cells.map.dom().contains(i as int));
+    ptr_ref(data.with_addr(data.addr() + i * size_of::<T>()), Tracked(cells.map.tracked_borrow(i as int)))
+}
+
 /// The array of a C caller.
 ///
 /// # Safety
@@ -309,50 +412,39 @@ pub(crate) fn copy(from: &[u8], to: *mut u8, k: usize, Ghost(n): Ghost<int>, Tra
 /// during `'a`. They need not have a value. If `n` is zero, `data` is not used.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn lend<T>(data: *mut T, n: usize) -> (r: Tracked<Cells<T>>)
+pub(crate) unsafe fn lend<T>(data: *mut T, n: usize) -> (r: Tracked<Cells<T>>)
+    requires lendable(data, n as int),
     ensures holds(r@, data, n as int),
 {
     let _ = (data, n);
     Tracked::assume_new()
 }
 
-/// Where a C caller can have an array of `n` elements.
-pub(crate) open spec fn lendable<T>(data: *mut T, n: int) -> bool {
-    n == 0 || {
-        &&& data@.addr != 0
-        &&& data@.addr as int % vstd::layout::align_of::<T>() as int == 0
-        &&& data@.addr + n * width::<T>() <= usize::MAX
-    }
-}
-
-/// The bytes of the array of a C caller, whatever they are. Bytes without a value and
-/// padding are values of this type.
+/// The array of a C caller, if every element has a value. Any byte, also padding, is a
+/// value of `MaybeUninit<u8>`.
 ///
 /// # Safety
-/// As for `lend`.
+/// As for `lend`, and every element has a value.
 #[verifier::external_body]
 #[inline(always)]
-pub(crate) unsafe fn lend_raw(data: *mut MaybeUninit<u8>, n: usize) -> (r: Tracked<Cells<MaybeUninit<u8>>>)
+pub(crate) unsafe fn lend_valued<T>(data: *mut T, n: usize) -> (r: Tracked<Cells<T>>)
     requires lendable(data, n as int),
-    ensures
-        holds(r@, data, n as int),
-        forall|i: int| #![trigger r@.map[i]] 0 <= i < n ==> r@.map[i].is_init(),
+    ensures holds(r@, data, n as int), valued(r@, n as int),
 {
     let _ = (data, n);
     Tracked::assume_new()
 }
 
-/// The same for an array that is only read.
+/// The array of a C caller that is only read.
 ///
 /// # Safety
-/// `data` has `n` bytes, which nobody changes during `'a`.
+/// `data` has `n` elements with a value, which nobody changes during `'a`. If `n` is
+/// zero, `data` is not used.
 #[verifier::external_body]
 #[inline(always)]
-pub(crate) unsafe fn show_raw<'a>(data: *const MaybeUninit<u8>, n: usize) -> (r: Tracked<&'a Cells<MaybeUninit<u8>>>)
-    requires lendable(data as *mut MaybeUninit<u8>, n as int),
-    ensures
-        holds(*r@, data as *mut MaybeUninit<u8>, n as int),
-        forall|i: int| #![trigger r@.map[i]] 0 <= i < n ==> r@.map[i].is_init(),
+pub(crate) unsafe fn show<'a, T>(data: *const T, n: usize) -> (r: Tracked<&'a Cells<T>>)
+    requires lendable(data as *mut T, n as int),
+    ensures holds(*r@, data as *mut T, n as int), valued(*r@, n as int),
 {
     let _ = (data, n);
     Tracked::assume_new()
@@ -407,9 +499,9 @@ impl<'a> Text<'a, u8> {
     /// As for `string`.
     #[inline(always)]
     pub(crate) unsafe fn bytes(at: *const u8) -> (r: Self)
+        requires pointing(at as *mut u8),
         ensures r.rest().len() < usize::MAX,
     {
-        broadcast use vstd::layout::layout_of_primitives;
         unsafe { Self::new(at) }
     }
 }
@@ -497,9 +589,9 @@ impl<'a> Text<'a, i32> {
     /// As for `string`.
     #[inline(always)]
     pub(crate) unsafe fn wide(at: *const i32) -> (r: Self)
+        requires pointing(at as *mut i32),
         ensures r.rest().len() < usize::MAX,
     {
-        broadcast use vstd::layout::layout_of_primitives;
         unsafe { Self::new(at) }
     }
 }
@@ -518,10 +610,9 @@ impl<'a> Text<'a, *mut u8> {
     /// As for `string`; a null pointer ends the array.
     #[inline(always)]
     pub(crate) unsafe fn pointers(at: *const *mut u8) -> (r: Self)
+        requires pointing(at as *mut *mut u8),
         ensures r.rest().len() < usize::MAX,
     {
-        broadcast use {vstd::layout::layout_of_primitives, vstd::layout::layout_of_references_and_pointers_for_sized_types};
-        assert(vstd::layout::size_of::<*mut u8>() == vstd::layout::size_of::<usize>());
         unsafe { Self::new(at) }
     }
 }
@@ -548,13 +639,12 @@ impl<'a, T: End> Text<'a, T> {
     /// As for `string`.
     #[inline(always)]
     unsafe fn new(at: *const T) -> (r: Self)
-        ensures width::<T>() > 0 ==> r.rest().len() < usize::MAX,
+        requires pointing(at as *mut T),
+        ensures r.rest().len() < usize::MAX,
     {
         let (n, cells) = unsafe { string(at) };
         let ghost base = at as *mut T;
         assert(place(base, 0) == base);
-        proof { inside::<T>(at@.addr as int, n@, n@ + 1); }
-        assert(width::<T>() > 0 ==> n@ + 1 <= (n@ + 1) * width::<T>()) by (nonlinear_arith) requires n@ >= 0;
         Self { at, n, cells, from: Ghost(0), base: Ghost(base) }
     }
 
@@ -656,291 +746,171 @@ impl<'a, T: End> Text<'a, T> {
     }
 }
 
-/// The string of a C caller.
-///
-/// # Safety
-/// `at` is aligned. The characters from there up to the first that ends it have a value
-/// and do not change during `'a`.
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn string<'a, T: End>(at: *const T) -> (r: (Ghost<int>, Tracked<&'a Cells<T>>))
-    ensures holds(*r.1@, at as *mut T, r.0@ + 1), ends(*r.1@, r.0@),
-{
-    let _ = at;
-    (Ghost::assume_new(), Tracked::assume_new())
+/// How many of the first `most` elements a string of `n` uses, with the one that ends it.
+pub(crate) open spec fn seen(most: int, n: int) -> int {
+    if n < most { n + 1 } else { n }
 }
 
-/// `n` bytes that are not zero, and then a zero, unless `n` is `most`: then
-/// nothing is known about what follows.
-pub(crate) open spec fn bounded(cells: Cells<u8>, at: *const u8, most: int, n: int) -> bool {
+/// `n` elements that do not end a string, and then one that does, unless `n` is `most`:
+/// then nothing is known about what follows.
+pub(crate) open spec fn bounded<T: End>(cells: Cells<T>, at: *const T, most: int, n: int) -> bool {
     &&& 0 <= n <= most
-    &&& holds(cells, at as *mut u8, if n < most { n + 1 } else { n })
+    &&& holds(cells, at as *mut T, seen(most, n))
     &&& forall|i: int| #![trigger cells.map[i]] 0 <= i <= n && i < most ==>
-        cells.map[i].is_init() && (cells.map[i].value() == 0 <==> i == n)
+        cells.map[i].is_init() && (cells.map[i].value().end() <==> i == n)
 }
 
-/// The string of a C caller, or only the `most` bytes in front of its end.
+/// The string of a C caller, or only the `most` elements in front of its end.
 ///
 /// # Safety
-/// The bytes from `at` up to the first zero, but at most `most`, have a value
-/// and do not change during `'a`.
+/// The elements from `at` up to the first that ends the string, but at most `most`, have
+/// a value and do not change during `'a`. If `most` is zero, `at` is not used.
 #[verifier::external_body]
 #[inline(always)]
-pub(crate) unsafe fn prefix<'a>(at: *const u8, most: usize) -> (r: (Ghost<int>, Tracked<&'a Cells<u8>>))
-    ensures bounded(*r.1@, at, most as int, r.0@),
+pub(crate) unsafe fn prefix<'a, T: End>(at: *const T, most: usize) -> (r: (Ghost<int>, Tracked<&'a Cells<T>>))
+    requires most == 0 || pointing(at as *mut T),
+    ensures bounded(*r.1@, at, most as int, r.0@), seen(most as int, r.0@) <= isize::MAX,
 {
     let _ = (at, most);
     (Ghost::assume_new(), Tracked::assume_new())
 }
 
-/// How many bytes there are, without a look at one behind them.
+/// How many elements there are, without a look at one behind them.
 #[inline(always)]
 pub(crate) fn length(at: *const u8, most: usize, Ghost(n): Ghost<int>, Tracked(cells): Tracked<&Cells<u8>>)
     -> (r: usize)
     requires bounded(*cells, at, most as int, n),
     ensures r == n,
 {
-    broadcast use vstd::layout::layout_of_primitives;
     let mut i = 0;
-    while i < most
+    while i < most && *look(at, i, Ghost(seen(most as int, n)), Tracked(cells)) != 0
         invariant bounded(*cells, at, most as int, n), i <= n,
-        ensures i == n,
         decreases most - i,
     {
-        proof {
-            if i < n { assert(cells.map[i as int].value() != 0); }
-            assert(cells.map.dom().contains(i as int));
-            let there = if n < most { n + 1 } else { n };
-            assert(i * width::<u8>() == i && there * width::<u8>() == there) by (nonlinear_arith)
-                requires width::<u8>() == 1;
-            assert(place(at as *mut u8, i as int)@.addr == at@.addr + i);
-        }
-        if *ptr_ref(at.with_addr(at.addr() + i), Tracked(cells.map.tracked_borrow(i as int))) == 0 {
-            break;
-        }
         i += 1;
     }
     i
 }
 
-/// The elements up to the first for which `end` holds, but at most `most`. If none of
-/// these ends it, nothing is known about what follows.
-pub(crate) open spec fn spans<T: End>(cells: Cells<T>, base: *mut T, most: int, n: int) -> bool {
-    &&& 0 <= n <= most
-    &&& holds(cells, base, if n < most { n + 1 } else { n })
-    &&& forall|i: int| #![trigger cells.map[i]] 0 <= i <= n && i < most ==>
-        cells.map[i].is_init() && (cells.map[i].value().end() <==> i == n)
-}
-
-/// An element of a C caller can be here.
-pub(crate) open spec fn based<T>(at: *const T) -> bool {
-    at@.addr != 0 && at@.addr as int % vstd::layout::align_of::<T>() as int == 0
-}
-
-/// An array that may end early, like the bytes that `mbrtowc` gets.
-pub(crate) struct Span<'a, T: End> {
-    at: *const T,
-    most: Ghost<int>,
-    n: Ghost<int>,
-    cells: Tracked<&'a Cells<T>>,
-    from: Ghost<int>,
-    base: Ghost<*mut T>,
-}
-
-impl<'a, T: End> Span<'a, T> {
-    #[verifier::type_invariant]
-    spec fn valid(self) -> bool {
-        &&& spans(*self.cells@, self.base@, self.most@, self.n@)
-        &&& 0 <= self.from@ <= self.n@
-        &&& self.at as *mut T == place(self.base@, self.from@)
-    }
-
-    /// The elements that are left, without the one that ends them.
-    pub(crate) closed spec fn rest(self) -> Seq<T> {
-        Seq::new((self.n@ - self.from@) as nat, |i: int| self.cells@.map[self.from@ + i].value())
-    }
-
-    /// How many elements are left of those that the caller allowed.
-    pub(crate) closed spec fn left(self) -> int {
-        self.most@ - self.from@
-    }
-
-    /// The address of the next element.
-    pub(crate) closed spec fn start(self) -> int {
-        self.at@.addr as int
-    }
-
-    /// # Safety
-    /// As for `bounds`.
-    #[inline(always)]
-    pub(crate) unsafe fn new(at: *const T, most: usize) -> (r: Self)
-        requires most == 0 || based(at),
-        ensures r.left() == most, r.rest().len() <= most, r.start() == at@.addr,
-    {
-        let (n, cells) = unsafe { bounds(at, most) };
-        let ghost base = at as *mut T;
-        assert(0 * width::<T>() == 0);
-        assert(place(base, 0)@ == base@);
-        assert(place(base, 0) == base);
-        Self { at, most: Ghost(most as int), n, cells, from: Ghost(0), base: Ghost(base) }
-    }
-
-    /// Never more elements than were allowed, and one behind them if there are fewer.
-    pub(crate) proof fn limits(tracked &self)
-        ensures 0 <= self.rest().len() <= self.left(),
-    {
-        use_type_invariant(self);
-    }
-
-    /// None of the elements that are left ends them.
-    pub(crate) proof fn apart(tracked &self)
-        ensures forall|i: int| 0 <= i < self.rest().len() ==> !(#[trigger] self.rest()[i]).end(),
-    {
-        use_type_invariant(self);
-    }
-
-    /// The element `i` places on, or the one that ends them.
-    #[inline(always)]
-    pub(crate) fn item(&self, i: usize) -> (r: T)
-        where T: Copy
-        requires i <= self.rest().len(), i < self.left(),
-        ensures r.end() <==> i == self.rest().len(), i < self.rest().len() ==> r == self.rest()[i as int],
-    {
-        proof {
-            use_type_invariant(self);
-            let base = self.base@;
-            let there = if self.n@ < self.most@ { self.n@ + 1 } else { self.n@ };
-            inside::<T>(base@.addr as int, self.from@ + i, there);
-            inside::<T>(base@.addr as int, self.from@, there);
-            assert((self.from@ + i) * width::<T>() == self.from@ * width::<T>() + i * width::<T>()) by (nonlinear_arith);
-            assert(self.cells@.map.dom().contains(self.from@ + i));
-        }
-        let Tracked(cells) = self.cells;
-        *ptr_ref(self.at.with_addr(self.at.addr() + i * size_of::<T>()), Tracked(cells.map.tracked_borrow(self.from@ + i)))
-    }
-
-    /// Where element `i` is.
-    #[inline(always)]
-    pub(crate) fn address(&self, i: usize) -> (r: *const T)
-        requires i <= self.rest().len(),
-        ensures r@.addr == self.start() + i * width::<T>(),
-    {
-        proof {
-            use_type_invariant(self);
-            let base = self.base@;
-            let there = if self.n@ < self.most@ { self.n@ + 1 } else { self.n@ };
-            inside::<T>(base@.addr as int, self.from@ + i, there);
-            inside::<T>(base@.addr as int, self.from@, there);
-            assert((self.from@ + i) * width::<T>() == self.from@ * width::<T>() + i * width::<T>()) by (nonlinear_arith);
-        }
-        self.at.with_addr(self.at.addr() + i * size_of::<T>())
-    }
-
-    /// Goes past `k` elements.
-    #[inline(always)]
-    pub(crate) fn advance(&mut self, k: usize)
-        requires k <= old(self).rest().len(),
-        ensures
-            final(self).rest() == old(self).rest().skip(k as int), final(self).left() == old(self).left() - k,
-            final(self).start() == old(self).start() + k * width::<T>(),
-    {
-        proof {
-            use_type_invariant(&*self);
-            let base = self.base@;
-            let there = if self.n@ < self.most@ { self.n@ + 1 } else { self.n@ };
-            inside::<T>(base@.addr as int, self.from@, there);
-            inside::<T>(base@.addr as int, self.from@ + k, there);
-            assert((self.from@ + k) * width::<T>() == self.from@ * width::<T>() + k * width::<T>()) by (nonlinear_arith);
-        }
-        let at = self.at.with_addr(self.at.addr() + k * size_of::<T>());
-        *self = Self { at, most: self.most, n: self.n, cells: self.cells, from: Ghost(self.from@ + k), base: self.base };
-        proof { assert(self.rest() =~= old(self).rest().skip(k as int)); }
-    }
-}
-
-impl<'a> Span<'a, i32> {
-    /// The characters are in memory, so four times as many still are a number.
-    pub(crate) proof fn room(tracked &self)
-        ensures 4 * self.rest().len() <= usize::MAX,
-    {
-        broadcast use vstd::layout::layout_of_primitives;
-        use_type_invariant(self);
-        assert(width::<i32>() == 4);
-        inside::<i32>(self.base@@.addr as int, self.n@, if self.n@ < self.most@ { self.n@ + 1 } else { self.n@ });
-    }
-}
-
-/// The array of a C caller that may end early.
+/// The string of a C caller that this call may write.
 ///
 /// # Safety
-/// The elements from `at` up to the first that ends them, but at most `most`, have a
-/// value and do not change during `'a`. If `most` is zero, `at` is not used.
+/// The characters from `at` up to the first that ends the string have a value and may be
+/// written, and nobody else uses them during the call.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn bounds<'a, T: End>(at: *const T, most: usize) -> (r: (Ghost<int>, Tracked<&'a Cells<T>>))
-    requires most == 0 || based(at),
-    ensures spans(*r.1@, at as *mut T, most as int, r.0@),
+pub(crate) unsafe fn own_string<T: End>(at: *mut T) -> (r: (Ghost<int>, Tracked<Cells<T>>))
+    requires pointing(at),
+    ensures 0 <= r.0@ < isize::MAX, holds(r.1@, at, r.0@ + 1), ends(r.1@, r.0@),
 {
-    let _ = (at, most);
+    let _ = at;
     (Ghost::assume_new(), Tracked::assume_new())
 }
 
-/// The string at the start of a slice.
+/// The first element from `k` on that ends the string.
+proof fn first_end<T: End>(cells: Cells<T>, k: int, n: int) -> (r: int)
+    requires
+        0 <= k < n, valued(cells, n), cells.map[n - 1].value().end(),
+        forall|i: int| 0 <= i < k ==> !(#[trigger] cells.map[i]).value().end(),
+    ensures k <= r < n, ends(cells, r),
+    decreases n - k,
+{
+    if cells.map[k].value().end() { k } else { first_end(cells, k + 1, n) }
+}
+
+/// The string of a C caller.
+///
+/// # Safety
+/// The characters from `at` up to the first that ends the string have a value and do not
+/// change during `'a`.
+#[inline(always)]
+pub(crate) unsafe fn string<'a, T: End>(at: *const T) -> (r: (Ghost<int>, Tracked<&'a Cells<T>>))
+    requires pointing(at as *mut T),
+    ensures holds(*r.1@, at as *mut T, r.0@ + 1), ends(*r.1@, r.0@), r.0@ < isize::MAX,
+{
+    // SAFETY: the contract.
+    unsafe { prefix(at, usize::MAX) }
+}
+
+/// The bytes of a slice.
 #[verifier::external_body]
+#[inline(always)]
+fn cells_of(s: &[u8]) -> (r: (*const u8, Tracked<&Cells<u8>>))
+    ensures
+        pointing(r.0 as *mut u8), holds(*r.1@, r.0 as *mut u8, s.len() as int), valued(*r.1@, s.len() as int),
+        forall|i: int| 0 <= i < s.len() ==> (#[trigger] r.1@.map[i]).value() == s@[i],
+{
+    (s.as_ptr(), Tracked::assume_new())
+}
+
+/// The slice of these bytes. The pinned vstd has no such step.
+#[verifier::external_body]
+#[inline(always)]
+fn slice_of(at: *const u8, n: usize, Tracked(cells): Tracked<&Cells<u8>>) -> (r: &[u8])
+    requires n <= isize::MAX, pointing(at as *mut u8), holds(*cells, at as *mut u8, n as int), valued(*cells, n as int),
+    ensures r.len() == n, forall|i: int| 0 <= i < n ==> #[trigger] r@[i] == cells.map[i].value(),
+{
+    // SAFETY: the precondition.
+    unsafe { slice::from_raw_parts(at, n) }
+}
+
+/// The string at the start of a slice.
 #[inline(always)]
 pub(crate) fn ended<'a>(s: &'a [u8], Ghost(n): Ghost<int>) -> (r: Text<'a, u8>)
     requires 0 <= n < s.len(), s@[n] == 0,
     ensures r.rest().len() <= n,
 {
-    // SAFETY: there is a zero in the slice.
-    unsafe { Text::bytes(s.as_ptr()) }
+    let (at, Tracked(cells)) = cells_of(s);
+    let ghost base = at as *mut u8;
+    let ghost end = first_end(*cells, 0, n + 1);
+    assert(place(base, 0) == base);
+    Text { at, n: Ghost(end), cells: Tracked(cells), from: Ghost(0), base: Ghost(base) }
 }
 
 /// The string of a C caller, measured.
 ///
 /// # Safety
 /// As for `string`.
-#[verifier::external_body]
 #[inline(always)]
 pub(crate) unsafe fn measured<'a>(at: *const u8) -> (r: &'a [u8])
+    requires pointing(at as *mut u8),
     ensures forall|i: int| 0 <= i < r.len() ==> #[trigger] r@[i] != 0,
 {
     // SAFETY: the contract.
-    unsafe { CStr::from_ptr(at.cast()).to_bytes() }
+    let text = unsafe { Text::bytes(at) };
+    proof { use_type_invariant(&text); }
+    text.slice()
 }
 
 /// The same, but no byte from `most` on is read.
 ///
 /// # Safety
-/// As for `string`, or `at` has `most` bytes with a value that nobody changes
-/// during `'a`.
-#[verifier::external_body]
+/// As for `prefix`.
 #[inline(always)]
 pub(crate) unsafe fn limited<'a>(at: *const u8, most: usize) -> (r: &'a [u8])
+    requires pointing(at as *mut u8),
     ensures r.len() <= most, forall|i: int| 0 <= i < r.len() ==> #[trigger] r@[i] != 0,
 {
-    let mut n = 0;
-    // SAFETY: the bytes before were not zero.
-    while n < most && unsafe { at.add(n).read() } != 0 {
-        n += 1;
-    }
-    // SAFETY: these bytes were read.
-    unsafe { slice::from_raw_parts(at, n) }
+    // SAFETY: the contract.
+    let (n, cells) = unsafe { prefix(at, most) };
+    let r = length(at, most, n, cells);
+    proof { inside::<u8>(at@.addr as int, n@, seen(most as int, n@)); }
+    slice_of(at, r, cells)
 }
 
 /// Bytes of a C caller that this call reads.
 ///
 /// # Safety
-/// If `n` is not zero, `data` has `n` bytes with a value that nobody changes
-/// during `'a`.
-#[verifier::external_body]
+/// As for `show`.
 #[inline(always)]
 pub(crate) unsafe fn bytes<'a>(data: *const u8, n: usize) -> (r: &'a [u8])
-    ensures r.len() == n, n <= isize::MAX,
+    requires n <= isize::MAX, lendable(data as *mut u8, n as int),
+    ensures r.len() == n,
 {
     if n == 0 { return &[]; }
     // SAFETY: the contract.
-    unsafe { slice::from_raw_parts(data, n) }
+    let cells = unsafe { show(data, n) };
+    slice_of(data, n, cells)
 }
 
 /// The array of a C caller as a slice. A slice asks for bytes with a value, and
@@ -951,7 +921,7 @@ pub(crate) unsafe fn bytes<'a>(data: *const u8, n: usize) -> (r: &'a [u8])
 #[verifier::external_body]
 #[inline(always)]
 pub(crate) unsafe fn filled<'a>(data: *mut u8, n: usize) -> (r: &'a mut [u8])
-    requires n > 0,
+    requires 0 < n <= isize::MAX, lendable(data, n as int),
     ensures r.len() == n,
 {
     // SAFETY: no instructions. For the compiler this may write the buffer, so

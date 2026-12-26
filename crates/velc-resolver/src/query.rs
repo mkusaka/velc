@@ -1,4 +1,6 @@
 //! Public `res_*` transport functions and answer parsing.
+#[cfg(verus_keep_ghost)]
+use super::caller::{lendable, pointing};
 use super::{
     caller::{self, Room, Text, ended},
     conf,
@@ -236,10 +238,14 @@ fn reply(answer: &[u8], len: i32) -> (r: Reply)
     Reply { len, flags: answer[3], empty: answer[6] == 0 && answer[7] == 0 }
 }
 
+/// What can be said about the place for an answer.
+spec fn takes(answer: *mut u8, room: i32) -> bool { room > 0 ==> lendable(answer, room as int) }
+
 /// # Safety
 /// As for `__res_send`, about `answer`.
 #[inline(always)]
 unsafe fn send_from(query: &[u8], answer: *mut u8, room: i32) -> (r: Reply)
+    requires takes(answer, room),
     ensures r.len == -1 || reported(r.len as int, room as int),
 {
     let none = Reply { len: -1, flags: 0, empty: true };
@@ -267,6 +273,7 @@ unsafe fn send_from(query: &[u8], answer: *mut u8, room: i32) -> (r: Reply)
 /// As for `__res_send`.
 #[inline(always)]
 unsafe fn send_raw(message: *const u8, len: i32, answer: *mut u8, room: i32) -> (r: i32)
+    requires len > 0 ==> lendable(message as *mut u8, len as int), takes(answer, room),
     ensures r == -1 || reported(r as int, room as int),
 {
     if len < 0 {
@@ -283,7 +290,7 @@ unsafe fn send_raw(message: *const u8, len: i32, answer: *mut u8, room: i32) -> 
 /// # Safety
 /// As for `res_query`.
 unsafe fn ask(q: &[u8; 280], n: Option<usize>, answer: *mut u8, room: i32) -> (r: i32)
-    requires n matches Some(n) ==> n <= 280,
+    requires n matches Some(n) ==> n <= 280, takes(answer, room),
     ensures r == -1 || r >= 12 && reported(r as int, room as int),
 {
     let Some(n) = n else { return -1; };
@@ -334,7 +341,9 @@ pub(super) fn join(to: &mut [u8], a: &[u8], b: &[u8])
 /// # Safety
 /// As for `res_query`.
 #[inline(always)]
-unsafe fn query(name: *const u8, class: i32, kind: i32, answer: *mut u8, room: i32) -> i32 {
+unsafe fn query(name: *const u8, class: i32, kind: i32, answer: *mut u8, room: i32) -> i32
+    requires pointing(name as *mut u8), takes(answer, room),
+{
     let mut q = [0u8; 280];
     // SAFETY: caller contract.
     let n = make_from(&unsafe { Text::bytes(name) }, class, kind, &mut q);
@@ -345,7 +354,9 @@ unsafe fn query(name: *const u8, class: i32, kind: i32, answer: *mut u8, room: i
 /// # Safety
 /// As for `res_querydomain`.
 #[inline(always)]
-unsafe fn query_domain(name: *const u8, domain: *const u8, class: i32, kind: i32, answer: *mut u8, room: i32) -> i32 {
+unsafe fn query_domain(name: *const u8, domain: *const u8, class: i32, kind: i32, answer: *mut u8, room: i32) -> i32
+    requires pointing(name as *mut u8), pointing(domain as *mut u8), takes(answer, room),
+{
     // SAFETY: two strings of the caller.
     let (name, domain) = unsafe { (caller::measured(name), caller::measured(domain)) };
     if name.len() > 253 || domain.len() > 253 - name.len() { return -1; }

@@ -17,7 +17,6 @@ use vstd::{
 };
 
 verus! {
-global size_of usize==8;
 
 pub struct Name{pub len:usize,pub eq:bool}
 pub open spec fn named(s:Seq<u8>,n:usize,eq:bool)->bool {

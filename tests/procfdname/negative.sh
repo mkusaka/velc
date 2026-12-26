@@ -4,6 +4,7 @@ source "$(dirname "$0")/../../tools/env.sh"; cd "$ROOT"
 d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
 for kind in width byte;do
     mkdir "$d/$kind"; cp -a crates/velc-procfd/src/. "$d/$kind/"
+    sed -i "s|\.\./\.\./velc-|$ROOT/crates/velc-|" "$d/$kind/standalone.rs"
     python3 - "$d/$kind/standalone.rs" "$kind" <<'PY'
 from pathlib import Path
 import sys

@@ -1,4 +1,6 @@
 use crate::caller::{Room, Text};
+#[cfg(verus_keep_ghost)]
+use crate::caller::{lendable, pointing};
 use crate::ether_checked::{end_ok, field_offset, hex_pair, octet, valid_delim};
 use crate::legacy::unsigned;
 use core::ffi::{c_char, c_int};
@@ -49,7 +51,9 @@ fn parse(mut text: Text<'_, u8>) -> Option<[u8; 6]> {
 /// # Safety
 /// As for `ether_aton_r`.
 #[inline(always)]
-unsafe fn read_address(input: *const u8, output: *mut u8) -> bool {
+unsafe fn read_address(input: *const u8, output: *mut u8) -> bool
+    requires pointing(input as *mut u8), lendable(output, 6),
+{
     // SAFETY: caller contract.
     let Some(parsed) = parse(unsafe { Text::bytes(input) }) else { return false; };
     // SAFETY: caller contract; the text is not used any more.
@@ -74,7 +78,9 @@ unsafe fn octet_at(input: *const u8, i: usize) -> u8
 /// # Safety
 /// As for `ether_ntoa_r`.
 #[inline(always)]
-unsafe fn write_address(input: *const u8, output: *mut u8) {
+unsafe fn write_address(input: *const u8, output: *mut u8)
+    requires lendable(output, 18),
+{
     // SAFETY: caller contract.
     let mut out = unsafe { Room::new(output, 18) };
     let mut i = 0usize;

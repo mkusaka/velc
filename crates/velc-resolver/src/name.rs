@@ -1,6 +1,4 @@
 //! Name to address lookup and address ordering.
-#[cfg(verus_keep_ghost)]
-use super::conf::{found, sane, spaced, whole};
 use super::{
     AF_INET, AF_INET6, AF_UNSPEC, Address, EAI_AGAIN, EAI_FAIL, EAI_NODATA, EAI_NONAME, EAI_SYSTEM,
     MAX_ADDRESSES,
@@ -9,6 +7,11 @@ use super::{
     kernel::{self, Source},
     query::{Answers, join, make},
     transport::{Exchange, encode, exchange},
+};
+#[cfg(verus_keep_ghost)]
+use super::{
+    caller::{layouts, lendable},
+    conf::{found, sane, spaced, whole},
 };
 use core::{ffi::c_char, ptr};
 use vstd::prelude::*;
@@ -686,7 +689,9 @@ fn lookup(list: &mut List, canon: &mut Canon, name: Option<&[u8]>, family: i32, 
 /// As for `__velc_lookup_name`.
 #[inline(always)]
 unsafe fn look_up(list: *mut Address, canon: *mut u8, name: *const u8, family: i32, flags: i32) -> i32
+    requires lendable(list, MAX_ADDRESSES as int), lendable(canon, 256),
 {
+    proof { layouts(); }
     // SAFETY: caller contract.
     let (mut list, mut out) = unsafe { (Room::new(list, MAX_ADDRESSES), Room::new(canon, 256)) };
     let mut i = 0usize;

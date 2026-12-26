@@ -1,4 +1,6 @@
 //! In-memory legacy DNS integer encodings. No resolver or transport.
+#[cfg(verus_keep_ghost)]
+use super::caller::lendable;
 use super::caller::{Room, at, bytes};
 use vstd::prelude::*;
 verus! {
@@ -49,7 +51,9 @@ fn encode32(x:u64)->(r:(u8,u8,u8,u8))
 /// # Safety
 /// As for `ns_get16`.
 #[inline(always)]
-unsafe fn load16(p: *const u8) -> u32 {
+unsafe fn load16(p: *const u8) -> u32
+    requires lendable(p as *mut u8, 2),
+{
     // SAFETY: caller contract.
     let s = unsafe { bytes(p, 2) };
     decode16(*at(s, 0), *at(s, 1))
@@ -57,7 +61,9 @@ unsafe fn load16(p: *const u8) -> u32 {
 /// # Safety
 /// As for `ns_get32`.
 #[inline(always)]
-unsafe fn load32(p: *const u8) -> u64 {
+unsafe fn load32(p: *const u8) -> u64
+    requires lendable(p as *mut u8, 4),
+{
     // SAFETY: caller contract.
     let s = unsafe { bytes(p, 4) };
     decode32(*at(s, 0), *at(s, 1), *at(s, 2), *at(s, 3)) as u64
@@ -65,7 +71,9 @@ unsafe fn load32(p: *const u8) -> u64 {
 /// # Safety
 /// As for `ns_put16`.
 #[inline(always)]
-unsafe fn store16(x: u32, p: *mut u8) {
+unsafe fn store16(x: u32, p: *mut u8)
+    requires lendable(p, 2),
+{
     let (a, b) = encode16(x);
     // SAFETY: caller contract.
     let mut out = unsafe { Room::new(p, 2) };
@@ -75,7 +83,9 @@ unsafe fn store16(x: u32, p: *mut u8) {
 /// # Safety
 /// As for `ns_put32`.
 #[inline(always)]
-unsafe fn store32(x: u64, p: *mut u8) {
+unsafe fn store32(x: u64, p: *mut u8)
+    requires lendable(p, 4),
+{
     let (a, b, c, d) = encode32(x);
     // SAFETY: caller contract.
     let mut out = unsafe { Room::new(p, 4) };

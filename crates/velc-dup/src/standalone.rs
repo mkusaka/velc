@@ -4,6 +4,9 @@
 #![allow(clippy::cmp_null)] // Verus supports raw equality here.
 #[path = "../../velc-path/src/scans.rs"]
 mod scans;
+use caller::Cells;
+#[cfg(verus_keep_ghost)]
+use caller::{holds, layouts, pointing};
 use vstd::prelude::*;
 unsafe extern "C" {
     fn malloc(n: usize) -> *mut core::ffi::c_void;
@@ -21,60 +24,72 @@ fn wide_request(len:usize)->(r:Option<(usize,usize)>)
     else {Some((len+1,(len+1)*4))}
 }
 
+/// `malloc`: a new block without values, or null.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn allocate(n:usize)->*mut u8 {
-    unsafe{malloc(n).cast()}
+fn allocate(n:usize)->(r:(*mut u8,Tracked<Cells<u8>>))
+    ensures r.0@.addr!=0 ==> holds(r.1@,r.0,n as int) && forall |j:int| 0<=j<n ==> (#[trigger] r.1@.map[j]).is_uninit(),
+{
+    // SAFETY: `malloc` takes every size.
+    (unsafe{malloc(n).cast()},Tracked::assume_new())
 }
 spec fn prefix_image(a:Seq<u8>,n:int,filled:int,terminated:bool)->Seq<Option<u8>>{
     Seq::new((n+1) as nat,|j:int| if j<filled{Some(a[j])}
         else if terminated && j==n{Some(0u8)} else {None})
 }
 #[inline(always)]
-unsafe fn write_duplicate(p:*const u8,out:*mut u8,n:usize,Ghost(a):Ghost<Seq<u8>>)->(r:Ghost<Seq<Option<u8>>>)
-    requires n<=a.len(), n<=isize::MAX, a==scans::input(p),
-    ensures r@==prefix_image(a,n as int,n as int,true),
+fn write_duplicate(p:*const u8,out:*mut u8,n:usize,Ghost(a):Ghost<Seq<u8>>,Tracked(c):Tracked<&Cells<u8>>,Tracked(cells):Tracked<Cells<u8>>)->(r:Tracked<Cells<u8>>)
+    requires n<=a.len(), n<=isize::MAX, scans::text(*c,p,a),
+        holds(cells,out,n+1), forall |j:int| 0<=j<=n ==> (#[trigger] cells.map[j]).is_uninit(),
+    ensures scans::shows(r@,out,prefix_image(a,n as int,n as int,true)),
 {
-    let mut view=scans::Edit{base:out,limit:n+1,image:Ghost(prefix_image(a,n as int,0,false))};
+    let mut view=scans::Edit{base:out,limit:n+1,image:Ghost(prefix_image(a,n as int,0,false)),cells:Tracked(cells)};
     let mut i=0;
     while i<n
-        invariant i<=n<=a.len(),a==scans::input(p),n<=isize::MAX as usize,
+        invariant i<=n<=a.len(),scans::text(*c,p,a),n<=isize::MAX as usize,view.valid(),
             view.limit==n+1,view.base==out,view.image@==prefix_image(a,n as int,i as int,false),
         decreases n-i
     {
-        let b=unsafe{scans::read(p,i,Ghost(a))};
-        unsafe{scans::fill_byte(&mut view,i,b);}
+        let b=scans::read(p,i,Ghost(a),Tracked(c));
+        scans::fill_byte(&mut view,i,b);
         proof{assert(view.image@ =~= prefix_image(a,n as int,i+1,false));}
         i+=1;
     }
-    unsafe{scans::fill_byte(&mut view,n,0);}
+    scans::fill_byte(&mut view,n,0);
     proof{assert(view.image@ =~= prefix_image(a,n as int,n as int,true));}
-    view.image
+    view.cells
 }
 #[inline(always)]
-unsafe fn duplicate(p:*const u8,limit:usize)->*mut u8 {
-    let Ghost(a)=unsafe{scans::model(p,limit)};
-    let n=unsafe{scans::width(p,limit,Ghost(a))};
+unsafe fn duplicate(p:*const u8,limit:usize)->*mut u8
+    requires limit==0 || pointing(p as *mut u8),
+{
+    // SAFETY: the contract of the C function.
+    let (Ghost(a),Tracked(c))=unsafe{scans::given(p,limit)};
+    let n=scans::width(p,limit,Ghost(a),Tracked(c));
     assert(n<=isize::MAX as usize);
-    let out=unsafe{allocate(n+1)};
+    let (out,Tracked(cells))=allocate(n+1);
     if out==core::ptr::null_mut(){return out;}
-    let Ghost(image)=unsafe{write_duplicate(p,out,n,Ghost(a))};
-    proof{assert(image.len()==n+1 && image[n as int]==Some(0u8));
-        assert(forall |j:int| 0<=j<n ==> #[trigger] image[j]==Some(a[j]));}
+    let _=write_duplicate(p,out,n,Ghost(a),Tracked(c),Tracked(cells));
     out
 }
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 /// # Safety
 /// Input is a readable NUL-terminated byte string.
-pub unsafe extern "C" fn strdup(p:*const u8)->*mut u8 {
+pub unsafe extern "C" fn strdup(p:*const u8)->*mut u8
+    requires p@.addr!=0,
+{
+    proof{layouts();}
     unsafe{duplicate(p,usize::MAX)}
 }
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 /// # Safety
 /// Input is readable through the lesser of n or the first NUL, including NUL if reached.
-pub unsafe extern "C" fn strndup(p:*const u8,n:usize)->*mut u8 {
+pub unsafe extern "C" fn strndup(p:*const u8,n:usize)->*mut u8
+    requires n==0 || p@.addr!=0,
+{
+    proof{layouts();}
     unsafe{duplicate(p,n)}
 }
 }
@@ -91,9 +106,12 @@ pub unsafe extern "C" fn wcsdup(s: *const i32) -> *mut i32 {
         }
         return core::ptr::null_mut();
     };
-    let out: *mut i32 = unsafe { allocate(bytes) }.cast();
+    let out: *mut i32 = allocate(bytes).0.cast();
     if out.is_null() {
         return out;
     }
     unsafe { wmemcpy(out, s, units) }
 }
+
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;

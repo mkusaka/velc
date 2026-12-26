@@ -3,6 +3,8 @@
 #[cfg(verus_keep_ghost)]
 use super::buffer::part;
 use super::buffer::{Buffer, Bytes, at, store, wanted};
+#[cfg(verus_keep_ghost)]
+use super::caller::pointing;
 use super::caller::{Text, head, length, prefix};
 use super::lines_math::{delimiter_span, line_window};
 use super::streams::File;
@@ -395,6 +397,7 @@ pub(super) fn decimal_scan(text:&Text<'_,u8>) -> (r:Option<(usize,usize)>)
 /// As for `caller::prefix`.
 #[inline(always)]
 pub(super) unsafe fn str_len(p:*const u8,limit:usize) -> (r:usize)
+    requires limit==0 || pointing(p as *mut u8),
     ensures r<=limit,
 {
     let (n,cells)=unsafe{prefix(p,limit)};

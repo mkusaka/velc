@@ -4,6 +4,7 @@ source "$(dirname "$0")/../../tools/env.sh";cd "$ROOT"
 t=$(mktemp -d);trap 'rm -rf -- "$t"' EXIT
 for case in block_unit command; do
  d="$t/$case";mkdir "$d";cp crates/velc-procfd/src/*.rs "$d/"
+ sed -i "s|\.\./\.\./velc-|$ROOT/crates/velc-|" "$d/standalone.rs"
  case $case in
   block_unit) sed -i 's/let r = low\*512;/let r = low*511;/' "$d/ulimit.rs";;
   command) sed -i 's/^{cmd==UL_SETFSIZE}$/{cmd!=UL_SETFSIZE}/' "$d/ulimit.rs";;

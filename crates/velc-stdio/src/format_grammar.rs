@@ -1,6 +1,8 @@
 //! The narrow printf grammar: a format string of a C caller, which is promised
 //! once, and the steps that read it. None of them can leave the string.
 use super::caller::Text;
+#[cfg(verus_keep_ghost)]
+use super::caller::pointing;
 use super::output_bounds::decimal_scan;
 #[cfg(verus_keep_ghost)]
 use super::output_bounds::{MAX, decimal_byte, decimal_value};
@@ -150,7 +152,9 @@ impl<'a> Input<'a> {
     /// # Safety
     /// It is a string that ends, and nobody changes it during `'a`.
     #[inline(always)]
-    pub(crate) unsafe fn new(format:*const u8)->Self {
+    pub(crate) unsafe fn new(format:*const u8)->Self
+        requires pointing(format as *mut u8),
+    {
         Self(unsafe{Text::bytes(format)})
     }
     /// Another reader at the same place.

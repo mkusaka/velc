@@ -1,6 +1,11 @@
 //! Machine-checked integer helpers and bounded adjacent byte swapping.
 #![cfg_attr(test, allow(dead_code))]
+#[cfg(verus_keep_ghost)]
+use crate::caller::{holds, layouts, lendable, valued};
+use crate::caller::{lend, look, put, show, Cells};
 use vstd::prelude::*;
+#[cfg(verus_keep_ghost)]
+use vstd::raw_ptr::MemContents;
 verus! {
 pub open spec fn mag(n:i64)->int { if n<0 {-(n as int)} else {n as int} }
 pub open spec fn signed(v:int,negative:bool)->int { if negative {-v}else{v} }
@@ -103,32 +108,34 @@ fn first(x:u64)->(r:i32) ensures r==if x==0 {0int}else{1+lsb_nonzero(x as int)},
     1+t as i32
 }
 
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn copy_pair(src:*const u8,dst:*mut u8,i:usize,n:usize)
-    requires i+1<n
-{
-    // C provides disjoint readable and writable byte regions through n.
-    let _=n;
-    unsafe {
-        let a=src.add(i).read();let b=src.add(i+1).read();
-        dst.add(i).write(b);dst.add(i+1).write(a);
-    }
+/// The other byte of a pair.
+spec fn partner(i:int)->int { if i%2==0 {i+1} else {i-1} }
+/// The first `k` of `n` bytes are those of `from`, with the bytes of each pair exchanged.
+spec fn swapped(now:Cells<u8>,old:Cells<u8>,from:Cells<u8>,k:int,n:int)->bool {
+    forall |i:int| 0<=i<n ==> (#[trigger] now.map[i]).opt_value()
+        ==(if i<k {MemContents::Init(from.map[partner(i)].value())} else {old.map[i].opt_value()})
 }
+/// The pairs of an even number of bytes. The two arrays do not overlap, since nobody else
+/// has a right to what may be written.
 #[inline(always)]
-unsafe fn swap_pairs(src:*const u8,dst:*mut u8,n:usize)
-    requires n<=isize::MAX as usize
+fn swap_pairs(src:*const u8,dst:*mut u8,n:usize,Ghost(m):Ghost<int>,Tracked(from):Tracked<&Cells<u8>>,Tracked(to):Tracked<&mut Cells<u8>>)
+    requires n<=isize::MAX as usize, m==n-n%2,
+        holds(*from,src as *mut u8,m), valued(*from,m), holds(*old(to),dst,m),
+    ensures holds(*final(to),dst,m), swapped(*final(to),*old(to),*from,m,m),
 {
     let mut i=0usize;
     while n-i>=2
-        invariant i<=n, i%2==0, n<=isize::MAX as usize
+        invariant i<=m, i%2==0, m%2==0, m<=n<=m+1, n<=isize::MAX as usize,
+            holds(*from,src as *mut u8,m), valued(*from,m), holds(*to,dst,m), swapped(*to,*old(to),*from,i as int,m),
         decreases n-i
     {
-        // SAFETY: proved both adjacent indices are in range; C owns the regions.
-        unsafe{copy_pair(src,dst,i,n);}
+        let a=*look(src,i,Ghost(m),Tracked(from));
+        let b=*look(src,i+1,Ghost(m),Tracked(from));
+        put(dst,i,b,Ghost(m),Tracked(&mut *to));
+        put(dst,i+1,a,Ghost(m),Tracked(&mut *to));
         i+=2;
     }
-    assert(n-i<=1 && i%2==0);
+    assert(n-i<=1 && i==m);
 }
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
@@ -209,7 +216,15 @@ pub extern "C" fn ffsll(n:i64)->(r:i32)
 /// # Safety
 /// For positive n, source and destination must refer to disjoint C regions
 /// valid for the even prefix of n bytes. No bytes are read with n <= 1.
-pub unsafe extern "C" fn swab(src:*const u8,dst:*mut u8,n:isize) {
-    if n>1 {unsafe{swap_pairs(src,dst,n as usize);}}
+pub unsafe extern "C" fn swab(src:*const u8,dst:*mut u8,n:isize)
+    requires n>1 ==> src@.addr!=0 && src@.addr+n<=usize::MAX && dst@.addr!=0 && dst@.addr+n<=usize::MAX,
+{
+    if n<=1 {return;}
+    let n=n as usize;
+    let even=n-n%2;
+    proof {layouts();}
+    // SAFETY: the contract.
+    let (Tracked(from),Tracked(mut to))=unsafe{(show(src,even),lend(dst,even))};
+    swap_pairs(src,dst,n,Ghost(even as int),Tracked(from),Tracked(&mut to));
 }
 }

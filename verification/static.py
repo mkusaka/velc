@@ -171,10 +171,9 @@ units = {
         "steps": "step_is_sound", "ledger": "settle",
         "shared": "open_shop on_take on_miss on_post on_mark on_list on_unlist on_sleep on_return on_wake"}),
     "process": (32, {"": "error pid_arg fork_result","atfork": "register_count expected step selector inverse_positions"}),
-    "msg": (37, {"": "step cap_batch raw_error clear send_all clear_all"}),
-    "scan": (155, {"scanner": "at store write_fp worth integer number directive Args::numbered scan number_read converted space decode accum Sum::new Sum::push Sum::signed listed modifier radix fail observed width_digit admits decode_outcome alloc_initial alloc_extend alloc_extent", "scanner::text": "Set::contains Set::full Set::put Set::drop_blanks Set::name Set::all Set::parse keep put_one Store::resize Store::write Store::push Store::publish Store::drop field", "scanner::real": "keep_digit exponent_step scale scale_text Token::push Token::stored spell digit exponent Ring::push long refuse zeros lex convert_text convert value",
-        "scanner::item": "Item::new Item::open Item::taken Item::get Item::unget Item::solid Item::skip Chars::new Chars::read Chars::back", "caller": "Room::new Room::set Room::get Text::peek Text::skip Text::again put"}),
-    "mb": (165, {"multibyte::uchar": "receive16 send16 pending_low split16 save_high join_low", "multibyte::locale_ext": "handle_kind may_release source masked route key kind info_slot", "multibyte::locale_map": "name_ok builtin part_length path_fits", "caller": "Room::new Room::set Text::span Text::limits Span::new Span::item Span::address Span::advance Span::limits Span::room", "multibyte": "decode receive encode emit send narrow narrow_part widen widen_part start continuation push scalar utf_width unit ascii_back feed utf_bytes tag length_tag pack unpack initial mode_width category_valid"}),
+    "msg": (45, {"": "step cap_batch raw_error clear send_all clear_all"}),
+    "scan": (40, {"scanner": "gp_step space decode accum Sum::new Sum::push Sum::signed listed modifier radix fail observed width_digit admits decode_outcome alloc_initial alloc_extend alloc_extent", "scanner::text": "Set::contains Set::full Set::put Set::drop_blanks Set::name Set::all Set::parse", "scanner::real": "keep_digit exponent_step scale scale_text"}),
+    "mb": (66, {"multibyte::uchar": "pending_low split16 save_high join_low", "multibyte::locale_ext": "handle_kind may_release source masked route key kind info_slot", "multibyte::locale_map": "name_ok builtin part_length path_fits joined_next", "multibyte": "start continuation push scalar utf_width unit ascii_back feed utf_bytes tag length_tag pack unpack initial mode_width category_valid"}),
     "sigwait": (4, {"": "errno_code retry wait_result copy_signo"}),
     "execpath": (42, {"variadic":"lane plan assemble", "": "linux_errno legacy file_name_length prefix_budget candidate step last_errno before walk"}),
     "pattr": (60, {"": "stack_ok guard_ok field_ok clock_ok scope_result pack table_bytes table_offset default_stack modular_add modular_sub kernel_error normal_default default_parts default_word merge_defaults init_thread init_word initialized_image read_int_attr set_int_attr set_guard set_stack encode_word word_admit update_word decode_mutex_type decode_mutex_robust decode_mutex_protocol decode_mutex_shared decode_cond_clock decode_cond_shared decode_barrier_shared"}),
@@ -224,7 +223,8 @@ units = {
         "heap": "obtain elements byte array",
         "caller": "Room::of Room::set Room::split Room::copy Room::copy_at Text::bytes Text::known Text::again Text::peek Text::skip"}),
     "sigmask": (24, {"": "__libc_current_sigrtmin __libc_current_sigrtmax empty_word app_signals status_signal mutable_signal signal_index insert remove contains public_word valid_how unite intersect is_empty status_code errno_code queue_head queue_word queue_args group_target"}),
-    "dup": (13, {"": "write_duplicate duplicate strdup strndup wide_request", "scans": "width"}),
+    "dup": (50, {"": "write_duplicate duplicate strdup strndup wide_request", "scans": "given read width fill_byte",
+        "caller": "loose regroup Room::pointers look put first_end string ended measured limited bytes"}),
     "net": (199, {
         "ether": "parse read_address write_address",
         "sockets": "ret install_flags connected",
@@ -333,7 +333,7 @@ conjured = {
     ("stdio", "stream_lock"): 1, ("thread_sync_extra", "standalone"): 8,
     ("regex", "heap"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
     ("alloc", "allocator"): 2, ("alloc", "block"): 4, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
-    ("stdio", "buffer"): 2, ("caller", "lib"): 7,
+    ("stdio", "buffer"): 2, ("caller", "lib"): 7, ("dup", "standalone"): 1,
     ("stdio", "memstream"): 1, ("cat", "standalone"): 2,
     ("ldso", "tables"): 3, ("ldso", "records"): 6, ("ldso", "shelf"): 2, ("ldso", "mapping"): 1,
     ("ldso", "stores"): 2,
@@ -374,6 +374,7 @@ trust = {
     # Images as the kernel mapped them, address space that nobody else has, and C strings.
     ("temp", "entropy"): {"kernel_fill"},
     ("jump", "standalone"): {"mask_address", "kernel_mask", "resume"},
+    ("getopt", "standalone"): {"view", "read_at"},
     ("pie","standalone"): {"header", "program", "dynamic", "relocation", "packed", "adjust", "publish", "seal"},
     ("dup","standalone"): {"allocate"},
     ("env","decisions"): {"environment", "enlarge"},  # what environ has, and realloc
@@ -405,8 +406,8 @@ trust = {
                                  "FORMATS", "words", "own_format"},
     ("strftime", "wide"): {"parse", "widen"},  # wcstoul and mbstowcs
     # Arrays and strings of the C caller, memcpy, an array that is known to have values,
-    # a slice as a room, bytes as pointers, and the string at the start of a slice.
-    ("caller", "lib"): {"lend", "lend_raw", "show_raw", "over", "pointers", "string", "prefix", "first", "ended", "slice", "measured", "limited", "bytes", "filled", "copy", "array"},
+    # a slice as rights and rights as a slice.
+    ("caller", "lib"): {"lend", "lend_valued", "show", "prefix", "own_string", "cells_of", "slice_of", "over", "slice", "first", "filled", "copy", "array"},
     # Files and mappings of the kernel, errno, and the handle that a C caller has.
     ("cat", "standalone"): {"err", "e", "open_file", "close_file", "status", "fill", "Mapping", "region", "body", "protect",
                             "unmap", "given", "contents"},

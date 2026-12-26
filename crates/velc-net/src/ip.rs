@@ -1,3 +1,5 @@
+#[cfg(verus_keep_ghost)]
+use crate::caller::lendable;
 use crate::caller::{Room, head};
 use crate::checks::{self, Write};
 use crate::sockets::{SockLen, errno};
@@ -37,7 +39,9 @@ verus! {
 /// # Safety
 /// `dst` has 4 bytes for AF_INET, and 16 for AF_INET6.
 #[inline(always)]
-unsafe fn read_address(af:i32,s:&[u8],dst:*mut u8)->bool {
+unsafe fn read_address(af:i32,s:&[u8],dst:*mut u8)->bool
+    requires lendable(dst,if af==checks::AF_INET {4} else {16}),
+{
     if af==checks::AF_INET {
         let r=checks::ipv4(s,0);
         let mut to=unsafe {Room::new(dst,4)};

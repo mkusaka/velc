@@ -6,8 +6,8 @@
 //! end as a permutation of what they were. If its answers follow an order, the array
 //! ends sorted, or `bsearch` finds an element.
 #[cfg(verus_keep_ghost)]
-use crate::caller::{holds, lendable, place, width};
-use crate::caller::{Cells, lend_raw, show_raw};
+use crate::caller::{holds, lendable, place, valued, width};
+use crate::caller::{lend_valued, show, Cells};
 use core::{
     ffi::{c_int, c_void},
     mem::MaybeUninit,
@@ -68,9 +68,9 @@ fn answers(_cmp:*const u8, _with:*const u8) -> (r:Tracked<Answers>)
     Tracked::assume_new()
 }
 
-/// These are the rights to `n` bytes, all with a value of their type.
+/// These are the rights to `n` bytes. Whatever is in them is a value of their type.
 spec fn filled(cells:Cells<Raw>, data:*mut Raw, n:int) -> bool {
-    holds(cells,data,n) && forall |k:int| #![trigger cells.map[k]] 0<=k<n ==> cells.map[k].is_init()
+    holds(cells,data,n) && valued(cells,n)
 }
 
 /// `size` bytes from byte `at` on.
@@ -1321,13 +1321,13 @@ unsafe fn sort_cells(base:*mut Raw,n:usize,size:usize,cmp:*const u8,ctx:*mut u8,
 /// `qsort_r`. An array that is larger than any object stays as it is.
 ///
 /// # Safety
-/// As for `lend_raw`, and `cmp` is a function that writes no element.
+/// As for `lend_valued`, and `cmp` is a function that writes no element.
 #[inline(always)]
 unsafe fn sort_array(base:*mut Raw,n:usize,size:usize,cmp:*const u8,ctx:*mut u8)
     requires n*size<=isize::MAX ==> lendable(base,n*size),
 {
     if !bounds(n,size) { return; }
-    let cells=unsafe {lend_raw(base,n*size)};
+    let cells=unsafe {lend_valued(base,n*size)};
     let _=unsafe {sort_cells(base,n,size,cmp,ctx,cells)};
 }
 
@@ -1335,14 +1335,14 @@ unsafe fn sort_array(base:*mut Raw,n:usize,size:usize,cmp:*const u8,ctx:*mut u8)
 /// null; if there is one in an array sorted for the key, it is found.
 ///
 /// # Safety
-/// As for `show_raw`, and `cmp` is a function that writes no element.
+/// As for `show`, and `cmp` is a function that writes no element.
 #[inline(always)]
 unsafe fn search_array(key:*const u8,base:*const Raw,n:usize,size:usize,cmp:*const u8)->(r:*mut Raw)
     requires n*size<=isize::MAX ==> lendable(base as *mut Raw,n*size),
     ensures r@.addr!=0 ==> n*size<=isize::MAX && exists |i:int| 0<=i<n && #[trigger] place(base as *mut Raw,i*size)==r,
 {
     if !bounds(n,size) { return null_mut(); }
-    let cells=unsafe {show_raw(base,n*size)};
+    let cells=unsafe {show(base,n*size)};
     let s=Search { base:base as *mut Raw,key,size,n,cmp,cells,answers:answers(cmp,key) };
     unsafe {search_pointer(&s)}
 }

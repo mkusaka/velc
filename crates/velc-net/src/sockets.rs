@@ -1,4 +1,6 @@
 use crate::caller::Room;
+#[cfg(verus_keep_ghost)]
+use crate::caller::lendable;
 use crate::checks;
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
@@ -98,7 +100,9 @@ fn new_pair(domain: i32, kind: i32, protocol: i32, pair: &mut Room<'_, i32>) -> 
 /// # Safety
 /// As for `socketpair`.
 #[inline(always)]
-unsafe fn connected(domain: i32, kind: i32, protocol: i32, pair: *mut i32) -> i32 {
+unsafe fn connected(domain: i32, kind: i32, protocol: i32, pair: *mut i32) -> i32
+    requires lendable(pair, 2),
+{
     // SAFETY: caller contract.
     let mut pair = unsafe { Room::new(pair, 2) };
     let r = new_pair(domain, kind, protocol, &mut pair);

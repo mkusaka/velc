@@ -3,17 +3,22 @@
 #![allow(clippy::cmp_null)] // Verus supports raw equality here.
 #[path = "scans.rs"]
 mod scans;
+#[cfg(verus_keep_ghost)]
+use crate::caller::layouts;
+use crate::caller::{own_string, Cells};
 use vstd::prelude::*;
 verus! {
-uninterp spec fn literal_address(slash:bool)->*mut u8;
+/// Here is a text `/` or `.` that nobody may write. Two calls may give two places.
+uninterp spec fn literal_at(slash:bool,p:*mut u8)->bool;
 #[verifier::external_body]
 #[inline(always)]
 fn literal(slash:bool)->(p:*mut u8)
-    ensures p==literal_address(slash),
+    ensures literal_at(slash,p),
 {
     if slash {c"/".as_ptr().cast_mut().cast()}else{c".".as_ptr().cast_mut().cast()}
 }
-struct PathResult { p:*mut u8, image:Ghost<Seq<Option<u8>>> }
+#[cfg_attr(not(verus_keep_ghost), allow(dead_code))] // Fields of the proof.
+struct PathResult { p:*mut u8, image:Ghost<Seq<Option<u8>>>, cells:Tracked<Cells<u8>> }
 spec fn run(a:Seq<u8>,lo:int,hi:int,slash:bool)->bool{
     forall |j:int| lo<=j<hi ==> (#[trigger] a[j]==47)==slash
 }
@@ -40,21 +45,21 @@ spec fn dir_keep(a:Seq<u8>,n:int,cut:int,slash:int,last:int)->bool{
     0<cut<=slash<last<n && a[cut-1]!=47 && run(a,cut,slash+1,true) && run(a,slash+1,last+1,false) && run(a,last+1,n,true)
 }
 spec fn dir_out(s:*mut u8,a:Seq<u8>,n:int,p:*mut u8)->bool{
-    (p==literal_address(false) && dir_dot(a,n)) || (p==literal_address(true) && dir_root(a,n)) ||
+    (literal_at(false,p) && dir_dot(a,n)) || (literal_at(true,p) && dir_root(a,n)) ||
     (p==s && exists |cut:int,sep:int,last:int| #[trigger] dir_keep(a,n,cut,sep,last))
 }
 #[inline(always)]
-unsafe fn base_nonempty(s:*mut u8,n:usize,Ghost(a):Ghost<Seq<u8>>)->(r:PathResult)
-    requires a==scans::input(s as *const u8),0<n<a.len(),
-    ensures base_out(s,a,n as int,r.p),
+fn base_nonempty(s:*mut u8,n:usize,Ghost(a):Ghost<Seq<u8>>,Tracked(cells):Tracked<Cells<u8>>)->(r:PathResult)
+    requires scans::text(cells,s as *const u8,a),0<n<a.len(),
+    ensures scans::shows(r.cells@,s,r.image@), base_out(s,a,n as int,r.p),
         exists |lo:int,last:int| #[trigger] base_span(a,n as int,lo,last) && alias_at(s,r.p,lo)
             && r.image@==scans::painted(scans::present(a),last+1,n as int),
 {
     let p=s as *const u8;
-    let last=unsafe{scans::reverse::<true>(p,n-1,Ghost(a))};
+    let last=scans::reverse::<true>(p,n-1,Ghost(a),Tracked(&cells));
     // Find basename start before mutating the recorded slash suffix.
-    let before=if last==0 {0}else{unsafe{scans::reverse::<false>(p,last-1,Ghost(a))}};
-    let start=if last>0 && unsafe{scans::read(p,before,Ghost(a))}==b'/'{before+1}else{0};
+    let before=if last==0 {0}else{scans::reverse::<false>(p,last-1,Ghost(a),Tracked(&cells))};
+    let start=if last>0 && scans::read(p,before,Ghost(a),Tracked(&cells))==b'/'{before+1}else{0};
     assert(start<n);
     proof {
         assert(forall |j:int| last<j<n ==> #[trigger] a[j]==47);
@@ -65,30 +70,32 @@ unsafe fn base_nonempty(s:*mut u8,n:usize,Ghost(a):Ghost<Seq<u8>>)->(r:PathResul
         }
     }
     proof{assert(base_span(a,n as int,start as int,last as int));}
-    let mut view=scans::Edit{base:s,limit:n,image:Ghost(scans::present(a))};
-    unsafe{scans::clear_tail(&mut view,last+1);}
-    let result=unsafe{scans::offset(s,start,n)};
+    proof{scans::unchanged(cells,s,a);}
+    let mut view=scans::Edit{base:s,limit:n,image:Ghost(scans::present(a)),cells:Tracked(cells)};
+    scans::clear_tail(&mut view,last+1);
+    let result=scans::offset(s,start,n);
     proof{assert(alias_at(s,result,start as int));}
-    PathResult{p:result,image:view.image}
+    PathResult{p:result,image:view.image,cells:view.cells}
 }
 #[inline(always)]
-unsafe fn dir_nonempty(s:*mut u8,n:usize,Ghost(a):Ghost<Seq<u8>>)->(r:PathResult)
-    requires a==scans::input(s as *const u8),0<n<a.len(),
-    ensures dir_out(s,a,n as int,r.p),
-      (r.image@==scans::present(a) && ((r.p==literal_address(false) && dir_dot(a,n as int)) || (r.p==literal_address(true) && dir_root(a,n as int)))) ||
+fn dir_nonempty(s:*mut u8,n:usize,Ghost(a):Ghost<Seq<u8>>,Tracked(cells):Tracked<Cells<u8>>)->(r:PathResult)
+    requires scans::text(cells,s as *const u8,a),0<n<a.len(),
+    ensures scans::shows(r.cells@,s,r.image@), dir_out(s,a,n as int,r.p),
+      (r.image@==scans::present(a) && ((literal_at(false,r.p) && dir_dot(a,n as int)) || (literal_at(true,r.p) && dir_root(a,n as int)))) ||
       (r.p==s && exists |cut:int,sep:int,last:int| #[trigger] dir_keep(a,n as int,cut,sep,last)
            && r.image@==scans::present(a).update(cut,Some(0u8))),
 {
     let p=s as *const u8;
-    let last=unsafe{scans::reverse::<true>(p,n-1,Ghost(a))};
-    if last==0 && unsafe{scans::read(p,0,Ghost(a))}==b'/'{assert(run(a,0,n as int,true));return PathResult{p:literal(true),image:Ghost(scans::present(a))};}
-    let slash=unsafe{scans::reverse::<false>(p,last,Ghost(a))};
-    if unsafe{scans::read(p,slash,Ghost(a))}!=b'/'{
+    let last=scans::reverse::<true>(p,n-1,Ghost(a),Tracked(&cells));
+    if last==0 && scans::read(p,0,Ghost(a),Tracked(&cells))==b'/'{assert(run(a,0,n as int,true));proof{scans::unchanged(cells,s,a);}return PathResult{p:literal(true),image:Ghost(scans::present(a)),cells:Tracked(cells)};}
+    let slash=scans::reverse::<false>(p,last,Ghost(a),Tracked(&cells));
+    if scans::read(p,slash,Ghost(a),Tracked(&cells))!=b'/'{
         assert(slash==0);assert(run(a,0,last+1,false));assert(dir_dot(a,n as int));
-        return PathResult{p:literal(false),image:Ghost(scans::present(a))};
+        proof{scans::unchanged(cells,s,a);}
+        return PathResult{p:literal(false),image:Ghost(scans::present(a)),cells:Tracked(cells)};
     }
-    let prefix=unsafe{scans::reverse::<true>(p,slash,Ghost(a))};
-    if prefix==0 && unsafe{scans::read(p,0,Ghost(a))}==b'/'{assert(run(a,0,slash+1,true));assert(run(a,slash+1,last+1,false));assert(dir_root(a,n as int));return PathResult{p:literal(true),image:Ghost(scans::present(a))};}
+    let prefix=scans::reverse::<true>(p,slash,Ghost(a),Tracked(&cells));
+    if prefix==0 && scans::read(p,0,Ghost(a),Tracked(&cells))==b'/'{assert(run(a,0,slash+1,true));assert(run(a,slash+1,last+1,false));assert(dir_root(a,n as int));proof{scans::unchanged(cells,s,a);}return PathResult{p:literal(true),image:Ghost(scans::present(a)),cells:Tracked(cells)};}
     assert(slash<last);
     proof {
         assert(a[prefix as int]!=47);
@@ -97,53 +104,66 @@ unsafe fn dir_nonempty(s:*mut u8,n:usize,Ghost(a):Ghost<Seq<u8>>)->(r:PathResult
         assert(forall |j:int| last<j<n ==> #[trigger] a[j]==47);
     }
     proof{assert(dir_keep(a,n as int,prefix+1,slash as int,last as int));}
-    let mut view=scans::Edit{base:s,limit:n,image:Ghost(scans::present(a))};
-    unsafe{scans::fill_byte(&mut view,prefix+1,0);}
-    PathResult{p:s,image:view.image}
+    proof{scans::unchanged(cells,s,a);}
+    let mut view=scans::Edit{base:s,limit:n,image:Ghost(scans::present(a)),cells:Tracked(cells)};
+    scans::fill_byte(&mut view,prefix+1,0);
+    PathResult{p:s,image:view.image,cells:view.cells}
 }
-pub closed spec fn basename_result(s:*mut u8,r:*mut u8)->bool{
-    (s as usize==0 ==> r==literal_address(false)) &&
-    (s as usize!=0 ==> (exists |n:int| 0<=n<scans::input(s as *const u8).len()
-            && #[trigger] scans::initial(scans::input(s as *const u8),n) && scans::input(s as *const u8)[n]==0 &&
-            (if n==0 {r==literal_address(false)} else {base_out(s,scans::input(s as *const u8),n,r)})))
+/// `r` is right for the string `a`, which ends with its first zero.
+spec fn basename_result(s:*mut u8,a:Seq<u8>,r:*mut u8)->bool{
+    exists |n:int| 0<=n<a.len() && #[trigger] scans::initial(a,n) && a[n]==0 &&
+        (if n==0 {literal_at(false,r)} else {base_out(s,a,n,r)})
+}
+#[inline(always)]
+fn basename_of(s:*mut u8,Ghost(a):Ghost<Seq<u8>>,Tracked(cells):Tracked<Cells<u8>>)->(r:*mut u8)
+    requires scans::text(cells,s as *const u8,a),a.len()<=isize::MAX,scans::terminated(a),
+    ensures basename_result(s,a,r),
+{
+    let n=scans::width(s as *const u8,usize::MAX,Ghost(a),Tracked(&cells));
+    assert(n<usize::MAX);if n==0{return literal(false);}
+    base_nonempty(s,n,Ghost(a),Tracked(cells)).p
 }
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 /// # Safety
 /// Nonnull inputs are writable C strings; literal results are read-only.
 pub unsafe extern "C" fn basename(s:*mut u8)->(r:*mut u8)
-    ensures basename_result(s,r),
 {
-    proof{reveal(basename_result);}
     if s==core::ptr::null_mut(){return literal(false);}
-    let p=s as *const u8;
-    let Ghost(a)=unsafe{scans::model(p,usize::MAX)};
-    let n=unsafe{scans::width(p,usize::MAX,Ghost(a))};
-    assert(n<usize::MAX);if n==0{return literal(false);}
-    let out=unsafe{base_nonempty(s,n,Ghost(a))};
-    let Ghost(_observed_write_image)=out.image;out.p
+    proof{layouts();}
+    // SAFETY: the contract.
+    let (Ghost(n),Tracked(cells))=unsafe{own_string(s)};
+    let ghost a=scans::characters(cells,n+1);
+    proof{assert(a[n]==cells.map[n].value());}
+    basename_of(s,Ghost(a),Tracked(cells))
 }
-pub closed spec fn dirname_result(s:*mut u8,r:*mut u8)->bool{
-    (s as usize==0 ==> r==literal_address(false)) &&
-    (s as usize!=0 ==> (exists |n:int| 0<=n<scans::input(s as *const u8).len()
-            && #[trigger] scans::initial(scans::input(s as *const u8),n) && scans::input(s as *const u8)[n]==0 &&
-            (if n==0 {r==literal_address(false)} else {dir_out(s,scans::input(s as *const u8),n,r)})))
+/// `r` is right for the string `a`, which ends with its first zero.
+spec fn dirname_result(s:*mut u8,a:Seq<u8>,r:*mut u8)->bool{
+    exists |n:int| 0<=n<a.len() && #[trigger] scans::initial(a,n) && a[n]==0 &&
+        (if n==0 {literal_at(false,r)} else {dir_out(s,a,n,r)})
+}
+#[inline(always)]
+fn dirname_of(s:*mut u8,Ghost(a):Ghost<Seq<u8>>,Tracked(cells):Tracked<Cells<u8>>)->(r:*mut u8)
+    requires scans::text(cells,s as *const u8,a),a.len()<=isize::MAX,scans::terminated(a),
+    ensures dirname_result(s,a,r),
+{
+    let n=scans::width(s as *const u8,usize::MAX,Ghost(a),Tracked(&cells));
+    assert(n<usize::MAX);if n==0{return literal(false);}
+    dir_nonempty(s,n,Ghost(a),Tracked(cells)).p
 }
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 /// # Safety
 /// Nonnull inputs are writable C strings; literal results are read-only.
 pub unsafe extern "C" fn dirname(s:*mut u8)->(r:*mut u8)
-    ensures dirname_result(s,r),
 {
-    proof{reveal(dirname_result);}
     if s==core::ptr::null_mut(){return literal(false);}
-    let p=s as *const u8;
-    let Ghost(a)=unsafe{scans::model(p,usize::MAX)};
-    let n=unsafe{scans::width(p,usize::MAX,Ghost(a))};
-    assert(n<usize::MAX);if n==0{return literal(false);}
-    let out=unsafe{dir_nonempty(s,n,Ghost(a))};
-    let Ghost(_observed_write_image)=out.image;out.p
+    proof{layouts();}
+    // SAFETY: the contract.
+    let (Ghost(n),Tracked(cells))=unsafe{own_string(s)};
+    let ghost a=scans::characters(cells,n+1);
+    proof{assert(a[n]==cells.map[n].value());}
+    dirname_of(s,Ghost(a),Tracked(cells))
 }
 }
 #[cfg(not(test))]

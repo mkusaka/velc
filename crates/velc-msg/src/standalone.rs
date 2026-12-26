@@ -86,14 +86,17 @@ fn clear(c:&mut [u8;CAP],n:usize)
     }
 }
 
-/// `sendmsg` for one element, whose `len` it sets unless it fails.
+/// `sendmsg` for one element, whose `len` it sets unless it fails. vstd cannot split the
+/// right to an element, which need not have a value yet, into its fields, so nothing is
+/// known about the array afterwards.
 ///
 /// # Safety
 /// The element satisfies the contract of `sendmmsg`.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn send_one(all:&Room<'_,Batch>,i:usize,fd:i32,flags:i32)->isize
-    requires i<all.all().len(),
+unsafe fn send_one(all:&mut Room<'_,Batch>,i:usize,fd:i32,flags:i32)->isize
+    requires i<old(all).all().len(),
+    ensures final(all).all().len()==old(all).all().len(), final(all).start()==old(all).start(),
 {
     let p=all.spot(i);
     // SAFETY: an element of the array, and the contract.
@@ -112,13 +115,14 @@ unsafe fn send_all(all:Room<'_,Batch>,fd:i32,flags:i32)->(r:i32)
     requires all.all().len()<=1024,
     ensures -1<=r<=all.all().len(),
 {
-    let n=all.len();
+    let mut room=all;
+    let n=room.len();
     let mut i=0;
     while i<n
-        invariant i<=n<=1024,n==all.all().len(),
+        invariant i<=n<=1024,n==all.all().len(),n==room.all().len(),
         decreases n-i
     {
-        if unsafe {send_one(&all,i,fd,flags)}<0 {
+        if unsafe {send_one(&mut room,i,fd,flags)}<0 {
             return if i==0 {-1} else {i as i32};
         }
         i+=1;

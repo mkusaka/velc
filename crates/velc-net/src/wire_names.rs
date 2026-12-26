@@ -1,4 +1,6 @@
 //! Name fields in caller-supplied byte strings, with no external IO.
+#[cfg(verus_keep_ghost)]
+use super::caller::layouts;
 use super::caller::{Room, bytes};
 use core::{arch::global_asm, ffi::c_char};
 use vstd::prelude::*;
@@ -204,8 +206,10 @@ pub(super) open spec fn span(begin:*const u8,end:*const u8)->int {
 /// them are initialized, readable and not written during `'a`.
 #[inline(always)]
 pub(super) unsafe fn message<'a>(begin:*const u8,end:*const u8)->(r:&'a [u8])
+    requires end@.addr>begin@.addr ==> begin@.addr!=0,
     ensures r.len()==span(begin,end),
 {
+    proof {layouts();}
     let n=if end.addr()>begin.addr() {end.addr()-begin.addr()} else {0};
     // SAFETY: n is zero, or the contract gives n bytes.
     unsafe {bytes(begin,if n<=isize::MAX as usize {n} else {0})}

@@ -1,5 +1,7 @@
 //! Ordinary RFC 1035 name encoding inside caller-owned packet buffers.
 use super::caller::{Room, Text, at, bytes, limited};
+#[cfg(verus_keep_ghost)]
+use super::caller::{layouts, lendable, pointing};
 use core::{ffi::c_char, ptr::null_mut};
 use vstd::prelude::*;
 
@@ -277,7 +279,7 @@ fn append_hint(used:usize,slots:usize,out_len:usize)->(r:bool)
 /// The null pointer is element `count`.
 #[inline(always)]
 unsafe fn remember(table:*mut *mut u8,slots:usize,used:usize,dst:*mut u8,Ghost(count):Ghost<int>)
-    requires used as int+1<slots,used==count
+    requires used as int+1<slots,used==count,lendable(table,slots as int)
 {
     // SAFETY: caller contract.
     let mut out=unsafe{Room::new(table,slots)};
@@ -292,10 +294,13 @@ struct Best {keep:usize,cut:usize,reference:Option<usize>}
 /// As for `dn_comp`.
 #[inline(always)]
 unsafe fn compress(src:*const u8,dst:*mut u8,space:i32,table:*mut *mut u8,last:*mut *mut u8)->(r:i32)
+    requires src@.addr!=0, space>0 ==> lendable(dst,space as int), dst@.addr<=isize::MAX,
+        table@.addr!=0 ==> pointing(table),
     ensures r==-1 || 1<=r<=255 && r<=space
 {
     if space<=0 {return -1;}
     let cap=space as usize;
+    proof {layouts();}
     // SAFETY: caller contract.
     let mut s=unsafe{limited(src,255)};
     if s.len()>0 && *at(s,s.len()-1)==46 {
