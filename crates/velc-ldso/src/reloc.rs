@@ -2,26 +2,13 @@
 use super::lookup::{Definition, Query, legacy64};
 use super::object::*;
 use super::records::{Entry, Relocations};
-use super::relr::{RELATIVE, packed};
+use super::relr::packed;
 use super::shelf::Shelf;
 use super::state::*;
+use super::stores::{COPY, GLOB_DAT, JUMP_SLOT, Left, RELATIVE, Relocation, addend, slot};
 use super::tables::symbol;
 use core::ffi::c_int;
 use core::ptr;
-
-const COPY: u32 = 1024;
-const GLOB_DAT: u32 = 1025;
-const JUMP_SLOT: u32 = 1026;
-const DTPMOD: u32 = 1028;
-const DTPREL: u32 = 1029;
-const TPREL: u32 = 1030;
-const TLSDESC: u32 = 1031;
-const ABS64: u32 = 257;
-
-/// Slots of dynamic modules inside the thread record, relative to TP. This
-/// mirrors `velc-rt/src/loaded.rs`; later modules always take the slow path.
-const INLINE: usize = 32;
-const FIRST_SLOT: usize = (2368_usize + 8).wrapping_sub(2640);
 
 core::arch::global_asm!(include_str!("tlsdesc_aarch64.S"));
 unsafe extern "C" {
@@ -30,7 +17,7 @@ unsafe extern "C" {
     fn mprotect(at: usize, len: usize, prot: c_int) -> c_int;
 }
 
-fn address(f: unsafe extern "C" fn()) -> usize {
+fn resolver(f: unsafe extern "C" fn()) -> usize {
     f as *const () as usize
 }
 
@@ -44,13 +31,8 @@ unsafe fn apply(dso: *mut Dso, entry: Entry) -> Result<(), Stop> {
         if kind == 0 || kind == RELATIVE && dso == libc() {
             return Ok(());
         }
-        let place = pointer::<usize>((*dso).base, entry.offset);
-        let mut addend = match entry.addend {
-            Some(a) => a,
-            None if matches!(kind, GLOB_DAT | JUMP_SLOT | COPY) => 0,
-            None if kind == TLSDESC => place.add(1).read_unaligned(),
-            None => place.read_unaligned(),
-        };
+        // SAFETY: the file says that this is a relocation of the object.
+        let addend = addend(kind, (*dso).base, &entry);
         let (mut def, mut name, mut size) = (
             Definition {
                 sym: ptr::null(),
@@ -90,27 +72,32 @@ unsafe fn apply(dso: *mut Dso, entry: Entry) -> Result<(), Stop> {
                 }
             }
         }
-        let (value, tls) = if def.found() {
+        let (address, value) = if def.found() {
             (def.address(), (*def.sym).value)
         } else {
             (0, 0)
         };
-        let (id, tls_offset) = if def.dso.is_null() {
+        let (module, block) = if def.dso.is_null() {
             (0, 0)
         } else {
             ((*def.dso).tls_id, (*def.dso).tls.offset)
         };
-        let late = STATE.runtime && id > STATE.tls_startup;
-        match kind {
-            ABS64 | GLOB_DAT | JUMP_SLOT => place.write_unaligned(value.wrapping_add(addend)),
-            RELATIVE => place.write_unaligned((*dso).base.wrapping_add(addend)),
-            COPY if let Some(size) = size => {
-                let from = ptr::with_exposed_provenance::<u8>(value);
-                ptr::copy_nonoverlapping(from, place.cast(), size);
-            }
-            DTPMOD => place.write_unaligned(id),
-            DTPREL => place.write_unaligned(tls.wrapping_add(addend)),
-            TPREL if late => {
+        let relocation = Relocation {
+            kind,
+            base: (*dso).base,
+            offset: entry.offset,
+            addend,
+            address,
+            value,
+            module,
+            block,
+            late: STATE.runtime && module > STATE.tls_startup,
+            size,
+        };
+        // SAFETY: as above; a copy has the size of its definition.
+        match relocation.apply(resolver(__velc_tlsdesc_static)) {
+            Left::Nothing => {}
+            Left::Static => {
                 stop!(
                     c"Error relocating %s: %s: initial-exec TLS resolves to dynamic definition in %s",
                     (*dso).name,
@@ -118,42 +105,26 @@ unsafe fn apply(dso: *mut Dso, entry: Entry) -> Result<(), Stop> {
                     (*def.dso).name
                 );
             }
-            TPREL => place.write_unaligned(tls.wrapping_add(tls_offset).wrapping_add(addend)),
-            TLSDESC => {
-                addend = addend.wrapping_add(tls);
-                if late {
-                    let t = zeroed::<Descriptor>(1);
-                    if t.is_null() {
-                        stop!(
-                            c"Error relocating %s: cannot allocate TLSDESC for %s",
-                            (*dso).name,
-                            name
-                        );
-                        return Ok(());
-                    }
-                    let nth = id - STATE.tls_startup - 1;
-                    let slot = if nth < INLINE {
-                        FIRST_SLOT.wrapping_add(8 * nth)
-                    } else {
-                        0
-                    };
-                    t.write(Descriptor {
-                        slot,
-                        id,
-                        offset: addend,
-                        next: (*dso).descriptors,
-                    });
-                    (*dso).descriptors = t;
-                    place.write_unaligned(address(__velc_tlsdesc_dynamic));
-                    place.add(1).write_unaligned(t.expose_provenance());
-                } else {
-                    place.write_unaligned(address(__velc_tlsdesc_static));
-                    place
-                        .add(1)
-                        .write_unaligned(tls_offset.wrapping_add(addend));
+            Left::Descriptor => {
+                let t = zeroed::<Descriptor>(1);
+                if t.is_null() {
+                    stop!(
+                        c"Error relocating %s: cannot allocate TLSDESC for %s",
+                        (*dso).name,
+                        name
+                    );
+                    return Ok(());
                 }
+                t.write(Descriptor {
+                    slot: slot(module, STATE.tls_startup),
+                    id: module,
+                    offset: relocation.in_block(),
+                    next: (*dso).descriptors,
+                });
+                (*dso).descriptors = t;
+                relocation.resolve_later(resolver(__velc_tlsdesc_dynamic), t.expose_provenance());
             }
-            _ => stop!(
+            Left::Unknown => stop!(
                 c"Error relocating %s: unsupported relocation type %d",
                 (*dso).name,
                 kind as c_int

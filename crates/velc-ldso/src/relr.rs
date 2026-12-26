@@ -1,13 +1,11 @@
 //! Packed relative relocations.
 use super::memory::{Row, get};
 use super::records::words;
+use super::stores::RELATIVE;
 use core::ptr;
 use vstd::prelude::*;
 
 verus! {
-
-/// R_AARCH64_RELATIVE.
-pub const RELATIVE: u32 = 1027;
 
 /// Where the words after word `k` of the table go on.
 pub open spec fn relr_place(row: Row<usize>, base: usize, k: int) -> usize

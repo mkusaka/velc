@@ -13,6 +13,7 @@ into that file only. It replaces the restricted x86_64 loader in
 | `run.rs` | constructor order, destructors, locks, fork |
 | `api.rs` | `dlopen`, handle queries, `dladdr`, `dl_iterate_phdr` |
 | `mapping.rs` | mapping of a file, whose numbers nobody has checked |
+| `stores.rs` | what each type of relocation reads and stores |
 | `records.rs`, `relr.rs` | program headers, dynamic section, relocation and function tables |
 | `tables.rs` | search in symbol, hash and version tables |
 | `shelf.rs`, `memory.rs`, `paths.rs` | arrays of the linker, reads of described memory, `$ORIGIN` |
@@ -60,8 +61,10 @@ what its symbol, string, hash and version tables have to keep. Under these
 conditions, which are written as `Image::describes`, a search reads only cells of
 the tables, ends, and gives a symbol with the wanted name, a defined one if that was
 asked for. A relocation may write anywhere, because the file says where. That
-`relr.rs` writes only to places that the table names is proved. For the other
-relocations and for copies nothing is proved, and neither are the graph of
+`relr.rs` writes only to places that the table names is proved. For every other type
+of relocation `stores.rs` proves place, width and value as the ABI has them, from
+the base, the addend and the address, value, module and block of the definition.
+That `reloc.rs` finds the right definition is not proved, and neither are the graph of
 objects, the search along paths, constructor order, locks and `start.rs`.
 [docs/assumptions.md](../../docs/assumptions.md) lists what the proofs take for
 granted.

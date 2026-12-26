@@ -16,4 +16,5 @@ mod run;
 mod shelf;
 mod start;
 mod state;
+mod stores;
 mod tables;

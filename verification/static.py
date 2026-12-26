@@ -258,6 +258,7 @@ conjured = {
     ("stdio", "buffer"): 2,
     ("stdio", "memstream"): 1,
     ("ldso", "tables"): 3, ("ldso", "records"): 6, ("ldso", "shelf"): 2, ("ldso", "mapping"): 1,
+    ("ldso", "stores"): 2,
 }
 trust = {
     # The C caller's promise and its memory, one address, what the kernel does and
@@ -305,6 +306,7 @@ trust = {
     ("ldso", "tables"): {"image", "image_with", "string"},
     ("ldso", "records"): {"vector", "vector_mut", "process", "words", "headers", "whole", "read_header"},
     ("ldso", "relr"): {"adjust", "settle"},
+    ("ldso", "stores"): {"target", "source", "load", "store", "copy"},
     ("ldso", "shelf"): {"fresh", "over"},  # the allocator, or cells that the caller gives away
     # The kernel: read, pread, mmap, munmap, mprotect, each at a proven place.
     ("ldso", "mapping"): {"Space", "last_error", "read_head", "read_on", "read_at", "file_header", "reserve", "replace",
