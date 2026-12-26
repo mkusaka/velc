@@ -67,6 +67,7 @@ TESTS = {
     "logging": [*NS, *DEV],
     "texts": [],
     "formats": [],
+    "calendar": [],
 }
 
 
