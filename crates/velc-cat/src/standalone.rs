@@ -352,11 +352,13 @@ fn search(name:&Text<'_,u8>,n:&[u8],lang:&[u8],list:&[u8])->Option<*mut u8> {
   let z=byte_pos(path,b':');
   let more=z<path.len();
   let Some(part)=path.get(..z) else{break;};
-  if let Some(i)=expand(part,n,lang,&mut buf){
-   if i==0 && !more{break;}
-   let k=if i==0{snapshot(name)}else{snapshot(&ended(&buf,Ghost(i as int)))};
-   if k.is_some(){return k;}
-  }
+  // A part that cannot be used counts as an empty one if others follow, as in musl.
+  let i=expand(part,n,lang,&mut buf);
+  let k=match i{
+   Some(i) if i>0=>snapshot(&ended(&buf,Ghost(i as int))),
+   _=>if more{snapshot(name)}else{break;},
+  };
+  if k.is_some(){return k;}
   if !more{break;}
   path=tail(path,z+1);
  }
