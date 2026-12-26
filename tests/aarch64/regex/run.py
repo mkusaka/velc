@@ -17,6 +17,8 @@ musl overflows its stack; what velc does then is printed, not compared.
 
 memory.c makes each allocation of a call fail in turn. It must return
 REG_ESPACE or the normal result, and must not lose or misuse a block.
+
+blocks.c checks what the proof of the buffers trusts of realloc and free.
 """
 import argparse
 import concurrent.futures as futures
@@ -119,13 +121,14 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="velc-regex-") as work, futures.ThreadPoolExecutor(a.jobs) as pool:
         work = pathlib.Path(work)
-        cases, memory = build(work, a.musl, a.velc, "cases"), build(work, a.musl, a.velc, "memory")
+        cases = build(work, a.musl, a.velc, "cases")
         size = 1000
         tables = {key: pool.submit(output, program, ["table"]) for key, program in cases.items()}
         chunks = {(key, first): pool.submit(patterns, program, a.seed, first, min(size, a.patterns - first))
                   for first in range(0, a.patterns, size) for key, program in cases.items()}
         limits = {(key, n): pool.submit(limit, program, n) for n in range(LIMITS) for key, program in cases.items()}
-        leaks = {key: pool.submit(output, program, []) for key, program in memory.items()}
+        alone = {name: {key: pool.submit(output, program, []) for key, program in build(work, a.musl, a.velc, name).items()}
+                 for name in ("memory", "blocks")}
         for mode in ("static", "dynamic"):
             tally = report[f"{mode} table"] = {"match": 0, "clamped": 0, "different": 0}
             (code, left), (other, right) = (tables[mode, side].result() for side in ("musl", "velc"))
@@ -163,12 +166,14 @@ def main():
                 else:
                     tally["different"] += two != 0
                     compare(tally, left, right)
-            code, lines = leaks[mode, "velc"].result()
-            reference = leaks[mode, "musl"].result()
-            report[f"{mode} memory"] = {"different": int(code != 0), "velc": lines[-1].decode() if lines else "",
-                                        "musl": reference[1][-1].decode() if reference[1] else "", "musl_status": reference[0]}
-            if code:
-                print(f"  memory exit {code}:", *[line.decode() for line in lines[:a.show]], sep="\n  ")
+            for name, results in alone.items():
+                (code, lines), reference = results[mode, "velc"].result(), results[mode, "musl"].result()
+                report[f"{mode} {name}"] = {"different": int(code != 0 or reference[0] != 0),
+                                            "velc": lines[-1].decode() if lines else "",
+                                            "musl": reference[1][-1].decode() if reference[1] else "",
+                                            "musl_status": reference[0]}
+                if code:
+                    print(f"  {name} exit {code}:", *[line.decode() for line in lines[:a.show]], sep="\n  ")
     for name, tally in report.items():
         print(name, *(f"{k}={len(v) if isinstance(v, list) else v}" for k, v in tally.items()))
     if a.out:
