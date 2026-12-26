@@ -202,26 +202,54 @@ pub struct Protect { pub start: usize, pub length: usize }
 /// The whole pages of a range. As in musl a range that wraps around is not an
 /// error here, and the kernel gets the length modulo the address space.
 #[inline(always)]
-pub fn protect_pages(addr: usize, n: usize) -> (p: Protect)
+pub fn protect_pages(addr: usize, n: usize, page: usize) -> (p: Protect)
+    requires page >= PAGE, page % PAGE == 0,
     ensures
-        p.start % PAGE == 0, p.length % PAGE == 0,
-        p.start <= addr, (addr as int) < p.start as int + PAGE as int,
-        addr as int + n as int + PAGE as int - 1 <= usize::MAX as int ==> {
+        p.start % page == 0, p.start % PAGE == 0, p.length % PAGE == 0,
+        p.start <= addr, (addr as int) < p.start as int + page as int,
+        addr as int + n as int + page as int - 1 <= usize::MAX as int ==> {
+            &&& p.length % page == 0
             &&& p.start as int + p.length as int >= addr as int + n as int
-            &&& (p.start as int + p.length as int - addr as int - n as int) < PAGE
+            &&& (p.start as int + p.length as int - addr as int - n as int) < page
             &&& p.start as int + p.length as int <= usize::MAX as int
         },
 {
-    let start = addr - addr % PAGE;
-    let last = addr.wrapping_add(n).wrapping_add(PAGE - 1);
-    let end = last - last % PAGE;
+    let last = addr.wrapping_add(n).wrapping_add(page - 1);
+    proof {
+        whole_pages(addr as int, page as int);
+        whole_pages(last as int, page as int);
+    }
+    let start = addr - addr % page;
+    let end = last - last % page;
     let length = end.wrapping_sub(start);
-    assert(start % 4096 == 0 && end % 4096 == 0) by (nonlinear_arith)
-        requires start == addr - addr % 4096, end == last - last % 4096;
-    proof { vstd::layout::unsigned_int_max_values(); }
+    proof {
+        vstd::layout::unsigned_int_max_values();
+        if addr as int + n as int + page as int - 1 <= usize::MAX as int {
+            assert(last == addr + n + (page - 1));
+            assert(end >= start);
+            assert(length == end - start);
+            vstd::arithmetic::div_mod::lemma_sub_mod_noop(end as int, start as int, page as int);
+            vstd::arithmetic::div_mod::lemma_small_mod(0, page as nat);
+        }
+    }
     assert(usize::MAX as int == 0xffff_ffff || usize::MAX as int == 0xffff_ffff_ffff_ffff);
     assert(length % 4096 == 0);
     Protect { start, length }
+}
+
+proof fn whole_pages(x: int, page: int)
+    requires 0 <= x, page > 0, page % 4096 == 0,
+    ensures (x - x % page) % page == 0, (x - x % page) % 4096 == 0, 0 <= x % page < page, x % page <= x,
+{
+    vstd::arithmetic::div_mod::lemma_fundamental_div_mod(x, page);
+    vstd::arithmetic::div_mod::lemma_mod_multiples_basic(x / page, page);
+    vstd::arithmetic::div_mod::lemma_fundamental_div_mod(page, 4096);
+    let k = (x / page) * (page / 4096);
+    assert(x - x % page == k * 4096) by (nonlinear_arith)
+        requires x == page * (x / page) + x % page, page == 4096 * (page / 4096), k == (x / page) * (page / 4096);
+    assert(x - x % page == (x / page) * page) by (nonlinear_arith) requires x == page * (x / page) + x % page;
+    vstd::arithmetic::div_mod::lemma_mod_multiples_basic(k, 4096);
+    vstd::arithmetic::div_mod::lemma_mod_decreases(x as nat, page as nat);
 }
 
 #[inline(always)]
