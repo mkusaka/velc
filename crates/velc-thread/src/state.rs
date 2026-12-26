@@ -190,9 +190,9 @@ pub fn encode(v:i32)->(r:usize)
 #[inline(always)]
 #[allow(clippy::manual_range_contains)]
 pub fn signal_valid(sig:i32)->(r:bool)
-    ensures r==((0<=sig<=31)||(35<=sig<=64))
+    ensures r==(0<=sig<=64)
 {
-    (0<=sig && sig<=31)||(35<=sig && sig<=64)
+    0<=sig && sig<=64
 }
 }
 
