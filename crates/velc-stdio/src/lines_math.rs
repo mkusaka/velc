@@ -189,10 +189,10 @@ pub fn line_growth(i:usize,k:usize,room:usize,found:bool)->(r:Option<(usize,usiz
 pub fn line_admits(i:usize,room:usize)->(r:bool)
     ensures r <==> i as int+1<room,
 { i<room && room-i>1 }
-/// getdelim's comparison of a byte that did not come from the buffer. With a
-/// signed char it never finds a delimiter above 127.
+/// With a signed char, a delimiter above 127 is never found. Only the builds
+/// with musl's delimiter have this function; tools/package_sdk.py looks for it.
 #[cfg(velc_getdelim_musl126)]
-pub fn fresh_equal(c:u8,delim:i32)->(r:bool)
+fn signed_equal(c:u8,delim:i32)->(r:bool)
     ensures 0<=delim<=255 ==> r==(c==delim && c<128)
 {
     let signed=c as i8 as i32;
@@ -200,8 +200,18 @@ pub fn fresh_equal(c:u8,delim:i32)->(r:bool)
         requires signed==(c as i8 as i32);
     signed==delim
 }
+/// All other builds have this one.
+#[cfg(not(velc_getdelim_musl126))]
+fn unsigned_equal(c:u8,delim:i32)->(r:bool)
+    ensures r==(c as int==delim)
+{c as i32==delim}
+/// getdelim's comparison of a byte that did not come from the buffer.
+#[cfg(velc_getdelim_musl126)]
+pub fn fresh_equal(c:u8,delim:i32)->(r:bool)
+    ensures 0<=delim<=255 ==> r==(c==delim && c<128)
+{signed_equal(c,delim)}
 #[cfg(not(velc_getdelim_musl126))]
 pub fn fresh_equal(c:u8,delim:i32)->(r:bool)
     ensures r==(c as int==delim)
-{c as i32==delim}
+{unsigned_equal(c,delim)}
 }

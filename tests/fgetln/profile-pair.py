@@ -25,8 +25,9 @@ def inspect(stage, profile, policy):
     result = proof["verification-results"]
     require(result["success"] and result["errors"] == 0 and result["is-verifying-entire-crate"], "unverified stdio")
     names = {k.rsplit("::",1)[-1] for k in proof["func-details"]}
-    hard = {"legacy_growth", "legacy_admit", "legacy_fresh_equal", "legacy_failed_prefix"}
-    require((hard <= names) if policy=="musl-1.2.6" else hard.isdisjoint(names), "wrong compiled proof inventory")
+    shared = {"delimiter_span", "line_growth", "line_admits", "fresh_equal"}
+    own, other = ("signed_equal", "unsigned_equal") if policy=="musl-1.2.6" else ("unsigned_equal", "signed_equal")
+    require(shared <= names and own in names and other not in names, "wrong compiled proof inventory")
     archive = stage / "libvelc.a"
     names = check_output(["ar", "t", archive], text=True).splitlines()
     require(len(set(names)) == len(names), "ambiguous archive member")

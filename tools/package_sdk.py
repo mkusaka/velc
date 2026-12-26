@@ -81,9 +81,10 @@ def stamp(stage, profile):
     require(result["success"] and result["is-verifying-entire-crate"] and result["errors"]==0,
             "incomplete stdio verifier result")
     actual = {name.rsplit("::",1)[-1] for name in proof["func-details"]}
-    anchors = {"legacy_growth","legacy_admit","legacy_fresh_equal","legacy_failed_prefix"}
+    shared = {"delimiter_span","line_growth","line_admits","fresh_equal"}
     expect_compat = profile in ("getdelim-musl126", "stdio-musl126")
-    require((anchors <= actual) if expect_compat else anchors.isdisjoint(actual),
+    own, other = ("signed_equal","unsigned_equal") if expect_compat else ("unsigned_equal","signed_equal")
+    require(shared <= actual and own in actual and other not in actual,
             "selected delimiter policy disagrees with compiled proof inventory")
     archive_member = subprocess.check_output(["ar","p",stage/"libvelc.a","stdio.o"])
     member_sha = sha(archive_member)
