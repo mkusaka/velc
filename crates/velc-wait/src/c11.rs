@@ -76,11 +76,16 @@ unsafe extern "C" fn cnd_init(c: *mut Cond) -> i32 {
         false,
     )
 }
+// Sections of their own: the compiler would merge these two with
+// pthread_cond_signal and pthread_cond_broadcast, and a program could no
+// longer replace one without the other.
 #[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.cnd_signal")]
 unsafe extern "C" fn cnd_signal(c: *mut Cond) -> i32 {
     result(unsafe { super::pthread_cond_signal(c) }, false, false)
 }
 #[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.cnd_broadcast")]
 unsafe extern "C" fn cnd_broadcast(c: *mut Cond) -> i32 {
     result(unsafe { super::pthread_cond_broadcast(c) }, false, false)
 }
