@@ -133,8 +133,10 @@ unsafe extern "C" fn __velc_ld_run(stack: *mut usize) -> Jump {
         STATE.head = app;
         STATE.tail = app;
         STATE.syms_tail = app;
-        static mut NONE: [*mut Dso; 1] = [ptr::null_mut()];
-        LIBC.deps = Shelf::over((&raw mut NONE).cast(), 1);
+        // One empty list each for the interpreter and the kernel's object.
+        static mut NONE: [*mut Dso; 2] = [ptr::null_mut(); 2];
+        let none = (&raw mut NONE).cast::<*mut Dso>();
+        LIBC.deps = Shelf::over(none, 1);
         // The interpreter's own first binding never counts as relocated.
         LIBC.relocated = false;
         if !preload.is_null() {
@@ -145,10 +147,7 @@ unsafe extern "C" fn __velc_ld_run(stack: *mut usize) -> Jump {
             api::add_symbols(p);
         }
         if aux.get(at::SYSINFO_EHDR) != 0 {
-            kernel_object(
-                aux.get(at::SYSINFO_EHDR),
-                Shelf::over((&raw mut NONE).cast(), 1),
-            );
+            kernel_object(aux.get(at::SYSINFO_EHDR), Shelf::over(none.add(1), 1));
         }
         assign((*app).dynv, dt::DEBUG, (&raw mut DEBUG).expose_provenance());
         STATE.main_queue = run::queue(app).unwrap_or(Shelf::none());

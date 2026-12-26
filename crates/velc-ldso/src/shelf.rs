@@ -149,7 +149,8 @@ impl<T> Shelf<T> {
     /// errno tells why.
     ///
     /// # Safety
-    /// Zero bytes are a value of the type.
+    /// Zero bytes are a value of the type, and it needs no stricter alignment
+    /// than the allocator gives, which is 16 bytes.
     #[verifier::external_body]
     pub unsafe fn fresh(room: usize) -> (r: Self)
         ensures r.room() == room || r.room() == 0, r.list() == Seq::<T>::empty(),
@@ -162,7 +163,8 @@ impl<T> Shelf<T> {
     /// An array over memory of the caller.
     ///
     /// # Safety
-    /// The `room` cells are there, have values, and only this array uses them.
+    /// The `room` cells are there and aligned, have values, and only this array
+    /// uses them.
     #[verifier::external_body]
     pub unsafe fn over(at: *mut T, room: usize) -> (r: Self)
         ensures r.room() == room, r.list() == Seq::<T>::empty(),
