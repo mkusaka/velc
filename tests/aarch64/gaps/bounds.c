@@ -1,9 +1,11 @@
 /* Small functions that write into an array of the caller, at every size, and
  * the search of execvp. Bytes that must not change are printed too. */
 #define _GNU_SOURCE
+#include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <pty.h>
+#include <resolv.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -106,6 +108,41 @@ static void terminals(void)
 	errno = 0; printf("ttyname_r pipe %d bad %d\n", (pipe((int[2]){ 0 }), ttyname_r(open("/dev/null", 0), full, 100)), ttyname_r(-1, full, 100));
 }
 
+/* One line for 64 texts: a digest of what came back and of the whole buffer. */
+static void addresses(void)
+{
+	static const char *const words[] = { "0", "1", "ffff", ":", "::", ".", "255", "256", "10", "abcd", "1:2:3:4:5:6:7:8", "1.2.3.4", "00", "g", "12345", ":1", "F", "01" };
+	uint32_t seed = 7; uint64_t h = 0;
+	#define ANY(n) ((seed = seed * 1103515245 + 12345) >> 16) % (n)
+	#define ADD(p, n) for (size_t z = 0; z < (n); z++) h = (h ^ ((const unsigned char *)(p))[z]) * 1099511628211u
+	for (int i = 0; i < 64 * 500; i++) {
+		char text[200] = ""; unsigned char b[24];
+		for (int k = ANY(10); k >= 0; k--) strcat(text, words[ANY(18)]);
+		if (i % 64 == 9) memmove(text + 60, text, 60), memset(text, '0', 60);
+		for (int f = 0; f < 3; f++) {
+			memset(b, 0x5a, sizeof b); errno = 0;
+			int r = inet_pton((int[]){ AF_INET, AF_INET6, 77 }[f], text, b);
+			ADD(&r, 4); ADD(&errno, 4); ADD(b, 24);
+		}
+		unsigned char a[16]; for (int k = 0; k < 16; k++) a[k] = ANY(3) ? 0 : ANY(3) ? ANY(256) : 0xff;
+		if (i % 5 == 1) memset(a, 0, 10), a[10] = a[11] = 0xff;
+		for (int f = 0; f < 3; f++) for (int cap = i % 3; cap < 48; cap += 3) {
+			char out[50]; memset(out, 0x5a, sizeof out); errno = 0;
+			int r = inet_ntop((int[]){ AF_INET, AF_INET6, 77 }[f], a, out, cap) == out;
+			if (cap || r) ADD(out, 50);
+			ADD(&r, 4); ADD(&errno, 4);
+		}
+		if (i % 64 == 63) printf("addresses %d %016llx\n", i / 64, (unsigned long long)h);
+	}
+	static const char *const names[] = { "", ".", "a", "example.org", "example.org.", "a..b", "x.y.z.w", 0 };
+	for (int n = 0; names[n]; n++) for (int cap = -1; cap < 40; cap++) for (int kind = -1; kind < 257; kind += 129) {
+		unsigned char q[44]; memset(q, 0x5a, sizeof q);
+		int r = res_mkquery(kind == 128 ? 16 : 0, names[n], 1, kind, 0, 0, 0, q, cap);
+		if (r > 0) q[0] = q[1] = 0;
+		printf("question %s %d %d %d ", names[n], cap, kind, r); hex(q, sizeof q); printf("\n");
+	}
+}
+
 static void execute(const char *what, const char *path, const char *file)
 {
 	fflush(stdout);
@@ -153,6 +190,6 @@ static void commands(void)
 
 int main(void)
 {
-	configuration(); wide(); messages(); terminals(); commands();
+	configuration(); wide(); messages(); addresses(); terminals(); commands();
 	return 0;
 }
