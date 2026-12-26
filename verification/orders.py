@@ -157,10 +157,10 @@ pub fn with(a: &Lock, id: u32, inside: &dyn Fn()) {
 }
 """)
     unit = read(WAIT)
-    normal = replace(read(NORMAL), ("held.as_ptr().addr()", "core::ptr::from_ref(held).addr()"))
+    normal = replace(read(NORMAL), ("held.as_ptr().expose_provenance()", "core::ptr::from_ref(held).addr()"))
     (tree / "normal.rs").write_text(normal)
     (tree / "queue.rs").write_text(read("velc-wait/src/queue.rs"))
-    (tree / "gate.rs").write_text(replace(read(GATE), ("a.as_ptr().addr()", "core::ptr::from_ref(a).addr()")))
+    (tree / "gate.rs").write_text(replace(read(GATE), ("a.as_ptr().expose_provenance()", "core::ptr::from_ref(a).addr()")))
     (tree / "cond.rs").write_text(read(COND))
     (tree / "wait.rs").write_text("""use loom::sync::atomic::AtomicU32;
 use vstd::prelude::*;
@@ -186,7 +186,7 @@ const LEAVING: u32 = 2;
 """ + ("verus! {\n" + block(unit, "trait Turns: ") + "}\n" + functions(unit, "mark exit_wakes unlock_wakes futex_op futex_wait_op owned claim_word mutex_type recurse_update recurse_release wait_retry lock_handoff enter"
                 " condition_result")
         + "".join(structure(unit, n) for n in ("Cond", "Waiter"))
-        + functions(unit, "private_cond_wait signal")).replace(".as_ptr().addr()", ".at()") + """
+        + functions(unit, "private_cond_wait signal")).replace(".as_ptr().expose_provenance()", ".at()") + """
 trait At { fn at(&self) -> usize; }
 impl At for AtomicU32 { fn at(&self) -> usize { ptr::from_ref(self).addr() } }
 /// A mutex and a condition. The memory of the condition ends with `destroy`.
