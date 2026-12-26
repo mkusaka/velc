@@ -22,11 +22,11 @@ def run(lib):
  return sp.run([app,*ds],cwd=tmp/'away',env={'LC_ALL':'C'},capture_output=True,timeout=10)
 wanted=bytes(97+j for j in reversed(range(n)))+b'(!)'+bytes(65+j for j in range(n));digest=lambda:hashlib.sha256(app.read_bytes()).hexdigest();h=digest()
 for who,so in [('musl',ref),('velc',provider)]:
- z=run(so);want=(127,b'') if n>8 and who=='velc' else (0,wanted);assert (z.returncode,z.stdout,z.stderr)==(*want,b''),(n,who,z.returncode,z.stdout,z.stderr,want)
+ z=run(so);want=(0,wanted);assert (z.returncode,z.stdout,z.stderr)==(*want,b''),(n,who,z.returncode,z.stdout,z.stderr,want)
 assert h==digest()
 if n==3:
- leaf=ds[-1];elsewhere=tmp/'away'/leaf.name;leaf.rename(elsewhere);z=run(provider);assert z.returncode==127 and not z.stdout and not z.stderr;elsewhere.rename(leaf)
-print('paired startup depth',n,'owners and order' if n<=8 else 'reference accepted, owned profile correctly refused')
+ leaf=ds[-1];elsewhere=tmp/'away'/leaf.name;leaf.rename(elsewhere);y,z=run(ref),run(provider);assert (z.returncode,z.stdout,z.stderr)==(127,b'',y.stderr) and b'Error loading' in z.stderr;elsewhere.rename(leaf)
+print('paired startup depth',n,'owners and order')
 PY
 done
-echo 'PASS native startup chain: 2/3/8 owned $ORIGIN objects, exact indirect provider inodes, ancestor values and constructor/finalizer order; bound and missing-leaf refusal'
+echo 'PASS native startup chain: 2/3/8/9 owned $ORIGIN objects, exact indirect provider inodes, ancestor values and constructor/finalizer order; missing leaf reported as by musl'
