@@ -10,6 +10,7 @@
 #include <netinet/in.h>
 #include <poll.h>
 #include <resolv.h>
+#include <setjmp.h>
 #include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -21,6 +22,8 @@
 
 enum { PAGE = 65536 };
 static uint64_t seed;
+static sigjmp_buf back;
+static void fault(int n) { siglongjmp(back, n); }
 static unsigned rnd(unsigned n) { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; return (seed >> 11) % n; }
 
 /* An answer to question q of n bytes. TCP answers have a prefix of two bytes. */
@@ -135,16 +138,28 @@ int main(int argc, char **argv)
 		char text[300] = ""; r = getnameinfo((void *)&six, sizeof six, text, 300, 0, 0, 0); printf(" name %d [%s]", r, text);
 		h_errno = 55; host(gethostbyaddr(&i, 4, AF_INET)); puts("");
 	}
-	/* Name errors need four bytes of the caller's buffer, and other answers seven or eight. */
-	for (int room = 8; room >= 4; room--) for (int i = 0; i < 200; i++) {
+	/* Buffers shorter than the bytes that musl looks at. The page behind has no access; if a call
+	 * reads there, it is repeated with the rest of the same answer behind the buffer. */
+	struct sigaction act = {.sa_handler = fault, .sa_flags = SA_NODEFER};
+	sigaction(SIGSEGV, &act, 0); sigaction(SIGBUS, &act, 0);
+	int outside = 0;
+	for (int room = 8; room >= 0; room--) for (int i = 0; i < 200; i++) {
 		char name[80]; snprintf(name, sizeof name, "%d.t", i * 16);
 		unsigned char full[600] = {0}; h_errno = 55;
-		int r = res_query(name, 1, 1, full, 600), code = full[3] & 15;
+		int r = res_query(name, 1, 1, full, 600);
 		if (r < 0 && h_errno == TRY_AGAIN) continue;
-		if (room < (code == 3 ? 4 : full[6] ? 7 : 8)) continue;
-		memset(end - PAGE, 0x33, PAGE); h_errno = 55;
-		r = res_query(name, 1, 1, end - room, room); printf("room %d case %d = %d h_errno %d\n", room, i, r, h_errno);
+		memset(end - PAGE, 0x33, PAGE);
+		mprotect(end, PAGE, PROT_NONE);
+		if (sigsetjmp(back, 1)) {
+			outside++;
+			mprotect(end, PAGE, PROT_READ | PROT_WRITE);
+			memcpy(end - room, full, 12);
+		}
+		h_errno = 55; r = res_query(name, 1, 1, end - room, room);
+		printf("room %d case %d = %d h_errno %d", room, i, r, h_errno);
+		bytes(end - room - 8, 8); bytes(room > 2 ? end - room + 2 : end, room > 2 ? room - 2 : 0); puts("");
 	}
+	printf("outside %d\n", outside);
 	/* Messages without bytes. The server does not answer, so each waits for its timeout. */
 	for (int i = 0; i < 5; i++) {
 		static const int lengths[] = {0, 0, 0, -1, -1}, sizes[] = {512, 20, 0, 512, 20};

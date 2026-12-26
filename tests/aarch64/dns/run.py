@@ -56,7 +56,12 @@ def main():
                 raise SystemExit(r.stderr)
             musl, velc = (side(work, n, lib, test, arguments, prefix)
                           for n, lib in (("musl", args.musl / "lib"), ("velc", args.velc)))
+            # Reads behind a buffer: musl has them, velc must not.
+            outside = {n: [x for x in lines if x.startswith("outside ")] for n, lines in (("musl", musl), ("velc", velc))}
+            musl, velc = ([x for x in lines if not x.startswith("outside ")] for lines in (musl, velc))
             wrong = [(a, b) for a, b in zip(musl, velc) if a != b]
+            if test == "answers" and outside["velc"] != ["outside 0"]:
+                wrong.append((f"{outside['musl']}", f"{outside['velc']}, expected none"))
             complete = musl[-1] == "exit 0" and len(musl) > 100
             report[test] = {"records": len(musl), "different": len(wrong) + abs(len(musl) - len(velc)),
                             "complete": complete, "first": wrong[:5], "last": musl[-2]}
