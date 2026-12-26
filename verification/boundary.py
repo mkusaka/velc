@@ -20,6 +20,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-string/src/wide.rs": "wcslen wcsnlen wcscmp wcsncmp wcschr wcsrchr wcscpy wcsncpy wcpcpy wcpncpy wcsstr wcswcs wcscoll __wcscoll_l",
     "crates/velc-sigmask/src/standalone.rs": "__libc_current_sigrtmin __libc_current_sigrtmax",
     "crates/velc-jump/src/standalone.rs": "__sigsetjmp_tail longjmp",
+    "crates/velc-sem/src/standalone.rs": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
     "crates/velc-sync/src/state.rs": "pthread_rwlockattr_destroy pthread_rwlock_destroy",
     "crates/velc-path/src/lib.rs": "basename dirname",
     "crates/velc-dup/src/standalone.rs": "strdup strndup",
@@ -51,7 +52,11 @@ ENDLESS = {
     "crates/velc-wait/src/standalone.rs": "enter",
 }
 # Ghost types whose content only trusted bodies know.
-OPAQUE_TYPES = {"crates/velc-lock/src/word.rs": "pub tracked struct Permission"}
+OPAQUE_TYPES = {"crates/velc-lock/src/word.rs": "pub tracked struct Permission",
+                "crates/velc-sem/src/shared.rs": "pub tracked struct Queue"}
+# Loops whose proof sees the facts from before the loop. This takes nothing for
+# granted; the contract of an atomic update cannot be named in an invariant.
+OPEN_LOOPS = {"crates/velc-sem/src/standalone.rs": "wait_once"}
 DECL = re.compile(r"(?:(?:pub(?:\([^)]+\))?|unsafe|extern\s*\"C\")\s+)*fn\s+(\w+)")
 UNREVIEWED = re.compile(
     r"\b(?:admit|assume|assume_specification|axiom|assume_type_specification|assume_specification_for)\s*[(<\[]"
@@ -227,6 +232,9 @@ def inspect(path, data):
             result["harness_conditions"] = conditions
     if UNREVIEWED.search(source):
         raise ValueError(f"new proof bypass or assumption in {path}")
+    source, loops = re.subn(r"#\[verifier::loop_isolation\(false\)\]\s*(?=fn (?:" + OPEN_LOOPS.get(path, "(?!)") + r")\()", "", source)
+    if loops:
+        result["open_loops"] = loops
     linked = []
     bodies = []
     markers = list(ATTR.finditer(source))

@@ -68,6 +68,46 @@ ROWS = [
     ("sem", "standalone.rs", "wait_for_token", "if !retry(e)", "if e != 11"),
     ("sem", "standalone.rs", "wait_for_token", "0, marker)", "1, marker)"),
     ("sem", "standalone.rs", "wait_for_token", "if taken {", "if !taken {"),
+    # The result for C, and what sem_getvalue and sem_init say.
+    ("sem", "standalone.rs", "post_answer", "if done { 0 }", "if !done { 0 }"),
+    ("sem", "standalone.rs", "try_answer", "if done { 0 }", "if !done { 0 }"),
+    ("sem", "standalone.rs", "wait_answer", "if e == 0 { 0 }", "if e != 0 { 0 }"),
+    ("sem", "standalone.rs", "sem_trywait", "try_answer(", "post_answer("),
+    ("sem", "standalone.rs", "tokens_now", "count(v) as i32", "v as i32"),
+    ("sem", "standalone.rs", "make", "fresh(value, flag)", "fresh(0, flag)"),
+    ("sem", "standalone.rs", "sem_init", "make(v, flag)", "make(v, 0)"),
+    # A wakeup and a sleep that do not meet, or that nobody repeats.
+    ("sem", "standalone.rs", "post", "let flag = s.flag;", "let flag = 128;"),
+    ("sem", "standalone.rs", "park", "s.flag)", "0)"),
+    ("sem", "standalone.rs", "wake", "if e == 38 && op & 128 != 0 {", "if e == 38 && op & 128 == 0 {"),
+    ("sem", "standalone.rs", "wake", "op & !128", "op"),
+    # A thread sleeps whatever the value is.
+    ("sem", "standalone.rs", "wait_once", "op, marker,", "op, 0,"),
+    # The count of waiters.
+    ("sem", "standalone.rs", "wait_for_token", "c.waiters), 1)", "c.waiters), 2)"),
+    ("sem", "standalone.rs", "wait_for_token", "let Tracked(after) = leave(s, Tracked(inv), Tracked(mine));", "let Tracked(after): Tracked<Me> = Tracked(mine);"),
+    ("sem", "standalone.rs", "leave", "c.waiters), 1)", "c.waiters), 2)"),
+    ("sem", "standalone.rs", "park", """    let Tracked(me) = leave(s, Tracked(inv), Tracked(me));
+    allow_cancellation(mode, e, Ghost(inv.constant()), Tracked(&me));
+""", """    allow_cancellation(mode, e, Ghost(inv.constant()), Tracked(&me));
+    let Tracked(me) = leave(s, Tracked(inv), Tracked(me));
+"""),
+    # A thread that was woken gives up, and shows a debt that is not its own.
+    ("sem", "standalone.rs", "wait_for_token", """        if !retry(e) {
+            return (e, Tracked(mine));""", """        if e != 11 {
+            return (if e == 0 { 4 } else { e }, Tracked(arrive(inv.constant())));"""),
+    # A change that keeps every count right but is no step: a mark beside a token.
+    ("sem", "standalone.rs", "wait_for_token", """0, marker);
+            proof {
+                if _marks is Ok {
+                    on_mark(&mut c, inv.constant(), before);
+                }
+            }""", """1, marker | 1);
+            proof {
+                assert(0x80000000u32 | 1 == 0x80000001) by (bit_vector);
+                assert(0x80000001u32 & 0x7fffffff == 1 && 1u32 & 0x7fffffff == 1) by (bit_vector);
+                assert(sound(room(c), inv.constant().initial));
+            }"""),
     ("stdio", "output_bounds.rs", "build_mode", "ModePlan{access,", "ModePlan{access:access & WR,"),
     ("stdio", "output_bounds.rs", "build_mode", "0o2100i32", "0o100i32"),
     ("stdio", "buffer_math.rs", "write_step", "Some((true,first-sent,second))", "Some((true,first,second))"),
@@ -351,7 +391,7 @@ if platform.machine() in ("aarch64", "arm64"):
 else:
     ROWS += X86_64_ROWS
 REJECTED = re.compile(r"^error: (postcondition|precondition|invariant|assertion|loop invariant|possible|"
-                      r"unable to prove|decreases|requires|`bit_vector` assertion|(?:constructed )?value may fail to meet)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
+                      r"unable to prove|decreases|requires|`bit_vector` assertion|(?:constructed )?value may fail to meet|cannot show invariant holds)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 
 
 def body(text, name):

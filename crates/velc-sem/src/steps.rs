@@ -1,8 +1,10 @@
 //! What the threads that use one semaphore do to it, as steps between states.
 //!
-//! The shipped code performs these steps (`shared.rs` ties each atomic
-//! operation to one), and `verification/liveness/sem.rs` proves from the same
-//! steps that a sleeping thread is never forgotten. Nothing here is executed.
+//! The shipped code performs these steps and no others: the history in
+//! `shared.rs` only grows by a `step`, and no atomic operation or futex call can
+//! change the semaphore without it. `verification/liveness/sem.rs` proves from
+//! the same `start` and `step` that a sleeping thread is never forgotten.
+//! Nothing here is executed.
 use vstd::prelude::*;
 
 verus! {
@@ -31,6 +33,19 @@ pub ghost struct Room {
 pub open spec fn sound(r: Room, initial: nat) -> bool {
     &&& tokens(r.v) + r.taken == initial + r.posted
     &&& r.asleep > 0 ==> r.all > 0 || (r.v >= mark() && tokens(r.v) <= r.one + r.awake)
+}
+
+/// What `sem_init` makes.
+pub open spec fn start(r: Room, initial: nat) -> bool {
+    tokens(r.v) == initial && r.v < mark()
+        && r == (Room { v: r.v, asleep: 0, one: 0, all: 0, awake: 0, posted: 0, taken: 0 })
+}
+
+/// All states of a semaphore so far, each one step after the last.
+pub open spec fn history(h: Seq<Room>, initial: nat) -> bool {
+    &&& h.len() > 0
+    &&& start(h[0], initial)
+    &&& forall|i: int| 0 <= i < h.len() - 1 ==> step(#[trigger] h[i], h[i + 1])
 }
 
 pub open spec fn take_step(a: Room, b: Room, woken: bool) -> bool {

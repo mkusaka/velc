@@ -1,10 +1,15 @@
 //! A thread that sleeps on a semaphore with tokens does not sleep for ever.
 //!
-//! The state and the steps are those of `crates/velc-sem/src/steps.rs`. The
-//! shipped code is verified to perform only such steps, one for each atomic
-//! operation, and to keep the counts used here; see `shared.rs` there. What is
-//! assumed is `fair`: a thread that can run runs at some time, so a post
-//! reaches its wakeup and a woken thread looks at the value again.
+//! The state, `start` and `step` are those of `crates/velc-sem/src/steps.rs`.
+//! The shipped code is verified to keep a `history` made of them, which every
+//! atomic operation and every futex call extends; see `shared.rs` there. Such
+//! histories are exactly the beginnings of the runs here
+//! (`histories_are_beginnings`), so nothing is claimed about a copy.
+//!
+//! What is assumed is `fair`: a thread that can run runs at some time, so a post
+//! reaches its wakeup and a woken thread looks at the value again. Between these
+//! moments the shipped code has no loop but the one of the exchange that takes a
+//! token; that it ends is a part of `fair` and not proved from the code.
 //!
 //! No particular thread is promised a token: another one may take it first,
 //! as with musl.
@@ -57,10 +62,7 @@ proof fn actions_are_steps(a: Room, b: Room)
 {
 }
 
-spec fn start(initial: nat) -> StatePred<Room> {
-    |s: Room| tokens(s.v) == initial && s.v < mark()
-        && s == (Room { v: s.v, asleep: 0, one: 0, all: 0, awake: 0, posted: 0, taken: 0 })
-}
+spec fn starts(initial: nat) -> StatePred<Room> { |s: Room| start(s, initial) }
 
 spec fn next() -> ActionPred<Room> { |a: Room, b: Room| step(a, b) }
 
@@ -69,7 +71,40 @@ spec fn fair() -> TempPred<Room> {
 }
 
 pub closed spec fn runs(initial: nat) -> TempPred<Room> {
-    lift_state(start(initial)).and(always(lift_action(next()))).and(fair())
+    lift_state(starts(initial)).and(always(lift_action(next()))).and(fair())
+}
+
+/// The first states of a run without the assumption `fair`.
+spec fn begins(h: Seq<Room>, initial: nat) -> bool {
+    h.len() > 0 && exists|e: Execution<Room>| #[trigger] unfair(initial).satisfied_by(e)
+        && forall|i: int| 0 <= i < h.len() ==> #[trigger] h[i] == (e.nat_to_state)(i as nat)
+}
+
+spec fn unfair(initial: nat) -> TempPred<Room> {
+    lift_state(starts(initial)).and(always(lift_action(next())))
+}
+
+/// What the shipped code keeps is what the model speaks about.
+proof fn histories_are_beginnings(h: Seq<Room>, initial: nat)
+    ensures history(h, initial) <==> begins(h, initial),
+{
+    if history(h, initial) {
+        let e = Execution { nat_to_state: |i: nat| if i < h.len() { h[i as int] } else { h.last() } };
+        assert(starts(initial)(e.head()));
+        assert forall|i: nat| #[trigger] lift_action(next()).satisfied_by(e.suffix(i)) by {
+            assert(i + 1 < h.len() ==> step(h[i as int], h[i as int + 1]));
+        }
+        assert(unfair(initial).satisfied_by(e));
+    }
+    if begins(h, initial) {
+        let e = choose|e: Execution<Room>| #[trigger] unfair(initial).satisfied_by(e)
+            && forall|i: int| 0 <= i < h.len() ==> #[trigger] h[i] == (e.nat_to_state)(i as nat);
+        assert(h[0] == e.head());
+        assert forall|i: int| 0 <= i < h.len() - 1 implies step(#[trigger] h[i], h[i + 1]) by {
+            assert(lift_action(next()).satisfied_by(e.suffix(i as nat)));
+            assert(h[i + 1] == (e.nat_to_state)((i + 1) as nat));
+        }
+    }
 }
 
 pub open spec fn invariant(initial: nat) -> StatePred<Room> { |s: Room| sound(s, initial) }
@@ -86,11 +121,11 @@ proof fn is_sound(initial: nat)
     ensures runs(initial).entails(always(lift_state(invariant(initial)))),
 {
     let spec = runs(initial);
-    assert forall|s: Room| #[trigger] start(initial)(s) implies invariant(initial)(s) by {}
+    assert forall|s: Room| #[trigger] starts(initial)(s) implies invariant(initial)(s) by {}
     assert forall|a: Room, b: Room| invariant(initial)(a) && #[trigger] next()(a, b) implies invariant(initial)(b) by {
         step_is_sound(a, b, initial);
     }
-    init_invariant(spec, start(initial), next(), invariant(initial));
+    init_invariant(spec, starts(initial), next(), invariant(initial));
 }
 
 /// The main theorem.
@@ -131,6 +166,63 @@ pub proof fn no_thread_is_forgotten(initial: nat, n: nat)
     leads_to_trans(spec, lift_state(stuck(n)), any, lift_state(goal));
 }
 
+/// Nobody sleeps beside a token.
+pub open spec fn calm() -> StatePred<Room> { |s: Room| s.asleep == 0 || tokens(s.v) == 0 }
+
+pub open spec fn at_most(most: nat) -> StatePred<Room> { |s: Room| s.taken <= most }
+
+spec fn between(n: nat, most: nat) -> StatePred<Room> { |s: Room| n <= s.taken <= most }
+
+/// If only so many waits succeed, the semaphore gets calm again and again: the
+/// tokens do not stay beside sleeping threads.
+pub proof fn gets_calm(initial: nat, most: nat)
+    ensures
+        runs(initial).and(always(lift_state(at_most(most)))).entails(
+            lift_state(at_most(most)).leads_to(lift_state(calm()))),
+{
+    calm_from(initial, 0, most);
+    temp_pred_equality(lift_state(between(0, most)), lift_state(at_most(most)));
+}
+
+proof fn calm_from(initial: nat, n: nat, most: nat)
+    ensures
+        runs(initial).and(always(lift_state(at_most(most)))).entails(
+            lift_state(between(n, most)).leads_to(lift_state(calm()))),
+    decreases most + 1 - n,
+{
+    let spec = runs(initial).and(always(lift_state(at_most(most))));
+    let goal = lift_state(calm());
+    leads_to_self(goal);
+    entails_trans_any(spec, goal.leads_to(goal));
+    if n > most {
+        always_true(spec, lift_state(between(n, most)).implies(goal));
+        always_implies_to_leads_to(spec, lift_state(between(n, most)), goal);
+    } else {
+        calm_from(initial, n + 1, most);
+        no_thread_is_forgotten(initial, n);
+        let (here, on) = (lift_state(stuck(n)), lift_state(between(n + 1, most)));
+        let either = on.or(goal);
+        assert(spec.entails(here.leads_to(lift_state(moved(n))))) by {
+            assert forall|e: Execution<Room>| #[trigger] spec.satisfied_by(e)
+                implies here.leads_to(lift_state(moved(n))).satisfied_by(e) by {
+                assert(runs(initial).implies(here.leads_to(lift_state(moved(n)))).satisfied_by(e));
+            }
+        }
+        or_leads_to(spec, on, goal, goal);
+        // A thread that moved either took the next token or nobody sleeps.
+        assert(spec.entails(always(lift_state(at_most(most))))) by {}
+        always_true(spec, lift_state(moved(n)).and(lift_state(at_most(most))).implies(either));
+        always_implies_to_leads_to(spec, lift_state(moved(n)).and(lift_state(at_most(most))), either);
+        leads_to_by_borrowing_inv(spec, lift_state(moved(n)), either, lift_state(at_most(most)));
+        leads_to_trans(spec, lift_state(moved(n)), either, goal);
+        leads_to_trans(spec, here, lift_state(moved(n)), goal);
+        or_leads_to(spec, here, either, goal);
+        always_true(spec, lift_state(between(n, most)).implies(here.or(either)));
+        always_implies_to_leads_to(spec, lift_state(between(n, most)), here.or(either));
+        leads_to_trans(spec, lift_state(between(n, most)), here.or(either), goal);
+    }
+}
+
 proof fn always_true(spec: TempPred<Room>, p: TempPred<Room>)
     requires valid(p),
     ensures spec.entails(always(p)),
@@ -169,7 +261,7 @@ proof fn there_is_a_run()
     let s = Room { v: 0, asleep: 0, one: 0, all: 0, awake: 0, posted: 0, taken: 0 };
     let e = Execution { nat_to_state: |i: nat| s };
     assert(0u32 & 0x7fffffff == 0) by (bit_vector);
-    assert(start(0)(e.head()));
+    assert(starts(0)(e.head()));
     assert forall|i: nat| #[trigger] lift_action(next()).satisfied_by(e.suffix(i)) by {}
     never(e, wake_one());
     never(e, wake_all());

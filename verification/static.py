@@ -117,8 +117,11 @@ units = {
     "tsd": (34, {"": "find_free bump usable current key_index slot_offset keep_round"}),
     "wait": (89, {"queue": "enqueue unlink take_first take_all", "normal": "attempt wait_for give_back attempt_once", "mutex_steps": "step_is_sound", "": "enter give_back passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind condition_kind lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action", "robust": "decision claim release_word consistency consistent_word object_from_node boundary_offset", "c11": "flavor"}),
     "thread_sync_extra": (39, {"": "begin_once end_once enter give_back once_state once_restore registered next_phase last_leaver barrier_limit barrier_route barrier_wake"}),
-    "sem": (45, {"": "initial count take publish wait_op deadline_error retry try_take try_once post wait_for_token leave read marked",
-        "steps": "step_is_sound", "ledger": "settle", "shared": "on_take on_miss on_post on_mark kernel_steps_are_sound"}),
+    "sem": (78, {"": ("initial count take publish wait_op deadline_error retry make try_take post wait_for_token wait_once park wake leave read "
+                      "marked post_answer try_answer wait_answer tokens_now sem_init sem_destroy sem_post sem_trywait sem_getvalue "
+                      "sem_timedwait sem_wait"),
+        "steps": "step_is_sound", "ledger": "settle",
+        "shared": "open_shop on_take on_miss on_post on_mark on_list on_unlist on_sleep on_return on_wake"}),
     "process": (32, {"": "error pid_arg fork_result","atfork": "register_count expected step selector inverse_positions"}),
     "msg": (4, {"": "step cap_batch raw_error"}),
     "scan": (40, {"scanner": "gp_step space decode accum Sum::new Sum::push Sum::signed listed modifier radix fail observed width_digit admits decode_outcome alloc_initial alloc_extend alloc_extent", "scanner::text": "Set::contains Set::full Set::put Set::drop_blanks Set::name Set::all Set::parse", "scanner::real": "keep_digit exponent_step scale scale_text"}),
@@ -237,14 +240,17 @@ units = {
 }
 # A permission may only appear from nothing where a trusted body says so.
 conjured = {
-    ("sem", "standalone"): 3, ("lock", "lib"): 2, ("lock", "proof"): 5, ("wait", "standalone"): 8,
+    ("sem", "standalone"): 2, ("lock", "lib"): 2, ("lock", "proof"): 5, ("wait", "standalone"): 8,
     ("wait", "normal"): 4, ("sync", "standalone"): 1, ("thread_sync_extra", "standalone"): 3,
     ("stdio", "stream_lock"): 2, ("alloc", "resize_tx"): 4, ("env", "decisions"): 2,
     ("regex", "block"): 1,
 }
 trust = {
-    # The C caller's promise, one address, and what the kernel does.
-    ("sem", "standalone"): {"live", "word", "park", "wake", "malformed", "pause"},
+    # The C caller's promise and its memory, one address, what the kernel does and
+    # cancellation. `Queue` is the kernel's list of sleeping threads.
+    ("sem", "standalone"): {"live", "fresh", "place", "store", "malformed", "word", "kernel_wait", "kernel_wake",
+                            "hold_cancellation", "allow_cancellation", "cancellation_point", "fail", "pause"},
+    ("sem", "shared"): {"Queue"},
     # The same for the locks. `Permission` is the right to change one word.
     ("lock", "word"): {"exchange", "exchange_weak", "swap", "store", "glance", "observe", "Permission"},
     ("lock", "proof"): {"live_signed", "live_unsigned", "live_crowd", "owned_by_caller", "part_of_caller"},
@@ -331,6 +337,7 @@ def check_source(prefix):
                 "sync": "pthread_rwlockattr_destroy pthread_rwlock_destroy",
                 "pattr": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy",
                 "wait": "mtx_destroy cnd_destroy",
+                "sem": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
             }.get(prefix, "").split()
             if not exports or sorted(funcs) != sorted(exports) or len(funcs) != source.count(marker):
                 raise SystemExit(f"review linker-only attributes in {path}")

@@ -6,7 +6,11 @@ use core::{
     mem::{MaybeUninit, align_of, offset_of, size_of},
     ptr,
 };
-use vstd::{atomic::PAtomicU32, invariant::open_atomic_invariant, prelude::*};
+use vstd::{
+    atomic::{PAtomicU32, PermissionU32},
+    invariant::open_atomic_invariant,
+    prelude::*,
+};
 
 #[cfg(verus_keep_ghost)]
 #[path = "../../velc-lock/src/ledger.rs"]
@@ -19,12 +23,20 @@ mod steps;
 #[cfg(not(verus_keep_ghost))]
 mod shared {
     pub struct Shared;
-    pub struct Share;
+    pub struct Me;
+    pub struct Queue;
+    pub struct Names;
+    pub struct Past;
 }
 #[cfg(not(verus_keep_ghost))]
-use shared::{Share, Shared};
+use shared::{Me, Names, Past, Queue, Shared};
 #[cfg(verus_keep_ghost)]
-use {ledger::*, shared::*, steps::*};
+use {
+    ledger::*,
+    shared::*,
+    steps::*,
+    vstd::{invariant::OpenInvariantCredit, open_atomic_invariant_in_proof},
+};
 
 verus! {
 #[repr(C)]
@@ -144,16 +156,15 @@ fn retry(e:i32)->(r:bool)
 {e==0 || e==11}
 }
 
-fn fail(e: i32) -> i32 {
-    unsafe { __errno_location().write(e) };
-    -1
-}
-fn futex(p: *mut u32, op: usize, value: u32, time: *const Timespec) -> i32 {
+/// A wakeup on this target. The result is an error or 0.
+fn futex(p: *mut u32, op: usize, value: u32) -> i32 {
     let out;
+    // SAFETY: a wakeup. The kernel uses the address as a name and reads no
+    // memory through it; there is no deadline and no second word.
     unsafe {
         #[cfg(target_arch = "x86_64")]
         asm!("syscall",inlateout("rax")202usize=>out,in("rdi")p,in("rsi")op,
-        in("rdx")value as usize,in("r10")time,in("r8")0usize,in("r9")u32::MAX as usize,
+        in("rdx")value as usize,in("r10")0usize,in("r8")0usize,in("r9")u32::MAX as usize,
         lateout("rcx")_,lateout("r11")_,options(nostack));
         #[cfg(target_arch = "aarch64")]
         {
@@ -162,7 +173,7 @@ fn futex(p: *mut u32, op: usize, value: u32, time: *const Timespec) -> i32 {
                 crate::arch::Word::word(p),
                 crate::arch::Word::word(op),
                 crate::arch::Word::word(value as usize),
-                crate::arch::Word::word(time),
+                crate::arch::Word::word(0usize),
                 crate::arch::Word::word(0usize),
                 crate::arch::Word::word(u32::MAX as usize),
             ) as _;
@@ -170,21 +181,91 @@ fn futex(p: *mut u32, op: usize, value: u32, time: *const Timespec) -> i32 {
     }
     error(out)
 }
-fn futex_native(p: *mut u32, op: usize, value: u32, time: *const Timespec) -> i32 {
-    let e = futex(p, op, value, time);
-    if e == 38 && op & 128 != 0 {
-        futex(p, op & !128, value, time)
-    } else {
-        e
-    }
+/// The call behind `kernel_wait`.
+#[inline(always)]
+fn futex_wait<T>(at: *mut u32, op: usize, value: u32, time: *const T) -> i32 {
+    // SAFETY: the word belongs to a live semaphore, and the deadline is null or
+    // one that the caller lets us read. The kernel writes no memory.
+    error(unsafe {
+        __velc_syscall_cp(
+            202,
+            at.addr(),
+            op,
+            value as usize,
+            time.addr(),
+            0,
+            u32::MAX as usize,
+        )
+    })
+}
+/// `kernel_wait` below for the ordinary compiler: the macro cannot erase the
+/// contract of a function with `atomically`, only a call of it. Both objects
+/// must be equal, so this cannot do anything else than the verified one.
+#[cfg(not(verus_keep_ghost))]
+#[inline(always)]
+fn kernel_wait(
+    at: *mut u32,
+    op: usize,
+    value: u32,
+    time: *const Timespec,
+    _step: Tracked<()>,
+) -> i32 {
+    futex_wait(at, op, value, time)
+}
+#[cfg(verus_keep_ghost)]
+verus! {
+/// FUTEX_WAIT, as a cancellation point. The kernel changes its line of
+/// sleeping threads at two moments: it compares the word and adds the thread in
+/// one step (`Err`), if it does so at all, and takes the thread out at the end
+/// (`Ok`). A call that returns an error did not use up a wakeup. It is generic so
+/// that no erased part of its contract gets into the object.
+#[verifier::external_body]
+#[inline(always)]
+fn kernel_wait<T>(at: *mut u32, op: usize, value: u32, time: *const T) -> (r: i32)
+    atomically (step) {
+        (now: (PermissionU32, Queue)) -> (next: Result<
+            (PermissionU32, Queue, Ghost<End>), (PermissionU32, Queue, OpenInvariantCredit)>),
+        requires
+            at == address(now.0@.patomic), now.1@.at == now.0@.patomic,
+            reaches(op, if time@.addr != 0 { 265 } else { 0 }, now.1@.flag),
+        ensures
+            match next {
+                Err((p, q, _)) => p == now.0 && p@.value == value
+                    && q@ == (Line { asleep: now.1@.asleep + 1, ..now.1@ }),
+                Ok((p, q, end)) => p == now.0 && ended(now.1@, q@, end@),
+            },
+        outer_mask any,
+        inner_mask none,
+    },
+    ensures
+        next matches Ok((_, _, end)) && (end@ is Woken ==> r == 0),
+        0 <= r <= 4095,
+        r == 38 ==> !has_private() && op >= 128 && op != 265,
+{
+    futex_wait(at, op, value, time)
+}
 }
 verus! {
 /// The word of a semaphore as the kernel sees it.
-uninterp spec fn address(value: int) -> *mut u32;
+#[inline(always)]
+pub uninterp spec fn address(value: int) -> *mut u32;
+
+/// Whether the kernel knows private futexes. Every Linux since 2.6.22 does.
+#[inline(always)]
+pub uninterp spec fn has_private() -> bool;
 
 /// `inv` holds the ghost state of this semaphore.
 spec fn of(s: &Sem, inv: &Shared) -> bool {
-    inv.constant().value == s.value.id() && inv.constant().waiters == s.waiters.id()
+    &&& inv.constant().value == s.value.id()
+    &&& inv.constant().waiters == s.waiters.id()
+    &&& inv.constant().flag == s.flag
+    &&& s.flag == 0 || s.flag == 128
+}
+
+/// A futex operation that reaches the threads at a word with this flag.
+#[inline(always)]
+pub open spec fn reaches(op: usize, plain: int, flag: u32) -> bool {
+    op == plain + flag || (op == plain && !has_private())
 }
 
 /// The promise of the C caller: `p` is a live semaphore that `sem_init` made
@@ -198,6 +279,54 @@ unsafe fn live<'a>(p: *mut Sem) -> (r: (&'a Sem, Tracked<&'a Shared>))
     (unsafe { &*p }, Tracked::assume_new())
 }
 
+/// A futex word in memory that nobody uses yet, so nobody sleeps there.
+#[verifier::external_body]
+#[inline(always)]
+fn fresh(v: u32, _flag: u32) -> (r: (PAtomicU32, Tracked<PermissionU32>, Tracked<Queue>))
+    ensures
+        r.1@@.patomic == r.0.id(), r.1@@.value == v,
+        r.2@@ == (Line { at: r.0.id(), flag: _flag, asleep: 0, woken: 0 }),
+{
+    let (a, p) = PAtomicU32::new(v);
+    (a, p, Tracked::assume_new())
+}
+
+/// Hands a new semaphore to the C caller; `live` takes it back.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn place(p: *mut Sem, value: PAtomicU32, waiters: PAtomicU32, flag: u32, _inv: Tracked<Shared>)
+    requires
+        _inv@.constant().value == value.id(), _inv@.constant().waiters == waiters.id(),
+        _inv@.constant().flag == flag, flag == 0 || flag == 128,
+{
+    // SAFETY: the caller of `sem_init` gave writable storage that nobody uses.
+    // The rest of it stays as it was, like with musl.
+    unsafe {
+        (&raw mut (*p).value).write(value);
+        (&raw mut (*p).waiters).write(waiters);
+        (&raw mut (*p).flag).write(flag);
+    }
+}
+
+/// Stores one result for the C caller.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn store(out: *mut i32, value: i32) {
+    // SAFETY: the caller of `sem_getvalue` gave a writable int.
+    unsafe { out.write(value) }
+}
+
+/// Sets `errno`.
+#[verifier::external_body]
+fn fail(e: i32) -> (r: i32)
+    requires e > 0,
+    ensures r == -1,
+{
+    // SAFETY: the address is the calling thread's own errno.
+    unsafe { __errno_location().write(e) };
+    -1
+}
+
 #[verifier::external_body]
 #[inline(always)]
 fn word(s: &Sem) -> (r: *mut u32)
@@ -206,34 +335,68 @@ fn word(s: &Sem) -> (r: *mut u32)
     ptr::from_ref(&s.value).cast::<u32>().cast_mut()
 }
 
-/// Sleeps while the word is the marker, as one `sleep_step`. A thread that
-/// left the queue by itself gets an error. After 0 it may have been woken.
+/// FUTEX_WAKE. The kernel uses the address only: the semaphore may be gone
+/// already. There are never more threads than `n` can count.
 #[verifier::external_body]
+#[verifier::atomic]
 #[inline(always)]
-fn park(s: &Sem, time: *const Timespec, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>)
-    -> (r: (i32, Tracked<Share>))
-    requires of(s, inv), share.has(inv.constant().book, free()),
-    ensures r.0 == 0 ==> duty(r.1@, inv.constant()), r.0 != 0 ==> r.1@.has(inv.constant().book, free()),
+fn kernel_wake(at: *mut u32, op: usize, n: u32, Tracked(line): Tracked<&mut Queue>) -> (r: i32)
+    requires
+        at == address(old(line)@.at), reaches(op, 1, old(line)@.flag),
+        n == 1 || n == 0x7fffffff,
+    ensures
+        r == 38 ==> !has_private() && op != 1 && final(line)@ == old(line)@,
+        r != 38 ==> woke(old(line)@, final(line)@, n) && old(line)@.asleep <= 0x7fffffff,
+    opens_invariants none
+    no_unwind
 {
-    (sleep(s, time, Tracked(inv)), Tracked::assume_new())
+    futex(at, op, n)
 }
 
-/// Wakes `n` threads, as a `wake_one_step` or `wake_all_step`. The kernel uses
-/// the address only: the semaphore may be gone already.
+/// Makes a cancellation that arrives during the wait an error, so that the
+/// thread can leave the count of waiters first. Gives the mode before.
 #[verifier::external_body]
 #[inline(always)]
-fn wake(at: *mut u32, flag: u32, n: u32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>)
-    -> (r: Tracked<Share>)
-    requires at == address(inv.constant().value), n != 0, share.has(inv.constant().book, owed(n)),
-    ensures r@.has(inv.constant().book, posted()),
+fn hold_cancellation(mode: &mut i32) {
+    // SAFETY: the calling thread's own mode and a live word of the caller.
+    unsafe {
+        pthread_setcancelstate(2, mode);
+        if *mode != 0 {
+            pthread_setcancelstate(*mode, ptr::null_mut());
+        }
+    }
+}
+
+/// Restores the mode. The thread may end here, so it must not owe anything.
+#[verifier::external_body]
+#[inline(always)]
+fn allow_cancellation(mode: i32, e: i32, _k: Ghost<Names>, _me: Tracked<&Me>)
+    requires e != 0 ==> _me@.owes(_k@, free()),
 {
-    let _ = futex_native(at, flag as usize | 1, n, ptr::null());
-    Tracked::assume_new()
+    if mode == 0 {
+        // SAFETY: restores the mode that `hold_cancellation` replaced.
+        unsafe {
+            pthread_setcancelstate(0, ptr::null_mut());
+            if e == 125 {
+                pthread_testcancel();
+            }
+        }
+    }
+}
+
+/// The thread may end here. It did not touch the semaphore yet.
+#[verifier::external_body]
+#[inline(always)]
+fn cancellation_point() {
+    // SAFETY: the call has no conditions.
+    unsafe { pthread_testcancel() }
 }
 
 #[verifier::external_body]
 #[inline(always)]
-fn malformed(time: *const Timespec) -> i32 {
+fn malformed(time: *const Timespec) -> (r: i32)
+    ensures r == 0 || r == 22 || r == 110, time@.addr == 0 ==> r == 0,
+{
     if time.is_null() {
         0
     } else {
@@ -252,13 +415,151 @@ fn pause() {
     core::hint::spin_loop();
 }
 
+/// The semaphore of `sem_init` with its ghost state.
 #[inline(always)]
-fn read(s: &Sem, Tracked(inv): Tracked<&Shared>) -> u32
+fn make(value: u32, flag: u32) -> (r: (PAtomicU32, PAtomicU32, Tracked<Shared>))
+    requires value <= 0x7fffffff,
+    ensures
+        r.2@.constant().value == r.0.id(), r.2@.constant().waiters == r.1.id(),
+        r.2@.constant().flag == flag, r.2@.constant().initial == value,
+{
+    let (a, Tracked(p), Tracked(line)) = fresh(value, flag);
+    let (b, Tracked(q)) = PAtomicU32::new(0);
+    (a, b, Tracked(open_shop(p, q, line)))
+}
+
+/// One futex wait, each of whose steps is one of `steps.rs`.
+#[inline(always)]
+#[verifier::loop_isolation(false)]
+fn wait_once(s: &Sem, op: usize, time: *const Timespec, Tracked(inv): Tracked<&Shared>, Tracked(me): Tracked<Me>)
+    -> (r: (i32, Tracked<Me>))
+    requires
+        of(s, inv), me.owes(inv.constant(), listed()),
+        reaches(op, if time@.addr != 0 { 265 } else { 0 }, s.flag),
+    ensures
+        r.1@.id() == me.id(), listed_duty(r.1@, inv.constant()),
+        r.0 != 0 ==> r.1@.owes(inv.constant(), listed()),
+        r.0 == 38 ==> !has_private(), r.0 >= 0,
+{
+    let at = word(s);
+    let marker = park_marker();
+    let ghost id = me.id();
+    // An option, and no name for the constant: the verifier fails on others.
+    let tracked mut mine = Some(me);
+    let tracked mut credit = vstd::invariant::create_open_invariant_credit();
+    let e = kernel_wait(at, op, marker, time) atomically loop |update|
+        invariant mine is Some, mine->0.owes(inv.constant(), listed()), mine->0.id() == id,
+    {
+        let tracked mut more = None;
+        open_atomic_invariant!(credit => inv => c => {
+            let ghost before = c;
+            let tracked next = update((c.value, c.queue));
+            match next {
+                Ok((value, queue, end)) => {
+                    c.value = value;
+                    c.queue = queue;
+                    let tracked m = mine.tracked_take();
+                    mine = Some(on_return(&mut c, m, inv.constant(), before, end@));
+                }
+                Err((value, queue, another)) => {
+                    c.value = value;
+                    c.queue = queue;
+                    on_sleep(&mut c, inv.constant(), before);
+                    more = Some(another);
+                }
+            }
+        });
+        match more {
+            None => break,
+            Some(another) => credit = another,
+        }
+    };
+    (e, Tracked(mine.tracked_unwrap()))
+}
+
+/// Sleeps while the word is the marker, and leaves the count of waiters. A
+/// thread that left the queue by itself gets an error. After 0 it may have
+/// been woken.
+#[inline(always)]
+fn park(s: &Sem, time: *const Timespec, Tracked(inv): Tracked<&Shared>, Tracked(me): Tracked<Me>)
+    -> (r: (i32, Tracked<Me>))
+    requires of(s, inv), me.owes(inv.constant(), listed()),
+    ensures
+        r.1@.id() == me.id(), duty(r.1@, inv.constant()),
+        r.0 != 0 ==> r.1@.owes(inv.constant(), free()), r.0 >= 0,
+{
+    let mut mode = 0;
+    hold_cancellation(&mut mode);
+    let op = wait_op(time.addr() != 0, s.flag);
+    let (mut e, Tracked(mut me)) = wait_once(s, op, time, Tracked(inv), Tracked(me));
+    if e == 38 && op & 128 != 0 {
+        proof { without_flag(op); }
+        let (again, Tracked(after)) = wait_once(s, op & !128, time, Tracked(inv), Tracked(me));
+        e = again;
+        proof { me = after; }
+    }
+    let Tracked(me) = leave(s, Tracked(inv), Tracked(me));
+    allow_cancellation(mode, e, Ghost(inv.constant()), Tracked(&me));
+    (e, Tracked(me))
+}
+
+proof fn without_flag(op: usize)
+    ensures
+        op == 128 || op == 393 || op == 129 ==> op & !128 == op - 128,
+        op == 0 || op == 265 || op == 1 ==> op & 128 == 0,
+{
+    assert((op == 128 || op == 393 || op == 129 ==> op & !128 == op - 128)
+        && (op == 0 || op == 265 || op == 1 ==> op & 128 == 0)) by (bit_vector);
+}
+
+/// Does the wakeup that a post owes.
+#[inline(always)]
+fn wake(at: *mut u32, flag: u32, n: u32, Tracked(inv): Tracked<&Shared>, Tracked(me): Tracked<Me>)
+    -> (r: Tracked<Me>)
+    requires
+        at == address(inv.constant().value), flag == inv.constant().flag, flag == 0 || flag == 128,
+        n == 1 || n == 0x7fffffff, me.owes(inv.constant(), owed(n)),
+    ensures r@.id() == me.id(), r@.owes(inv.constant(), posted()),
+{
+    let op = flag as usize | 1;
+    assert((flag == 0 ==> flag as usize | 1 == 1) && (flag == 128 ==> flag as usize | 1 == 129)) by (bit_vector);
+    let tracked mut me = me;
+    let e;
+    open_atomic_invariant!(inv => c => {
+        let ghost before = c;
+        e = kernel_wake(at, op, n, Tracked(&mut c.queue));
+        proof {
+            if e != 38 {
+                me = on_wake(&mut c, me, inv.constant(), before, n);
+            }
+        }
+    });
+    if e == 38 && op & 128 != 0 {
+        proof { without_flag(op); }
+        let _e;
+        open_atomic_invariant!(inv => c => {
+            let ghost before = c;
+            _e = kernel_wake(at, op & !128, n, Tracked(&mut c.queue));
+            proof { me = on_wake(&mut c, me, inv.constant(), before, n); }
+        });
+    }
+    proof { without_flag(op); assert(129usize & 128 != 0) by (bit_vector); }
+    Tracked(me)
+}
+
+/// A value that the semaphore had during the call.
+#[inline(always)]
+fn read(s: &Sem, Tracked(inv): Tracked<&Shared>) -> (r: (u32, Tracked<Past>))
     requires of(s, inv),
+    ensures had(inv.constant(), r.1@, r.0),
 {
     let v;
-    open_atomic_invariant!(inv => c => { v = s.value.load(Tracked(&c.value)); });
-    v
+    let tracked past;
+    open_atomic_invariant!(inv => c => {
+        v = s.value.load(Tracked(&c.value));
+        proof { past = look(&c, inv.constant()); }
+    });
+    (v, Tracked(past))
 }
 
 #[inline(always)]
@@ -273,25 +574,25 @@ fn read_waiters(s: &Sem, Tracked(inv): Tracked<&Shared>) -> u32
 /// Takes one token, or finds that there is none.
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
-fn try_take(s: &Sem, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: (bool, Tracked<Share>))
-    requires of(s, inv), duty(share, inv.constant()),
-    ensures r.1@.has(inv.constant().book, if r.0 { took() } else { free() }),
+fn try_take(s: &Sem, Tracked(inv): Tracked<&Shared>, Tracked(me): Tracked<Me>) -> (r: (bool, Tracked<Me>))
+    requires of(s, inv), duty(me, inv.constant()),
+    ensures r.1@.id() == me.id(), r.1@.owes(inv.constant(), if r.0 { took() } else { free() }),
 {
-    let tracked mut share = share;
+    let tracked mut mine = me;
     loop
-        invariant of(s, inv), duty(share, inv.constant()),
+        invariant of(s, inv), duty(mine, inv.constant()), mine.id() == me.id(),
     {
         let v;
         open_atomic_invariant!(inv => c => {
             v = s.value.load(Tracked(&c.value));
             proof {
                 if tokens(v) == 0 {
-                    share = on_miss(&mut c, share, inv.constant());
+                    mine = on_miss(&mut c, mine, inv.constant());
                 }
             }
         });
         let Some(next) = take(v) else {
-            return (false, Tracked(share));
+            return (false, Tracked(mine));
         };
         let done;
         open_atomic_invariant!(inv => c => {
@@ -299,59 +600,57 @@ fn try_take(s: &Sem, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Sha
             done = s.value.compare_exchange_weak(Tracked(&mut c.value), v, next);
             proof {
                 if done is Ok {
-                    share = on_take(&mut c, share, inv.constant(), before);
+                    mine = on_take(&mut c, mine, inv.constant(), before);
                 }
             }
         });
         if done.is_ok() {
-            return (true, Tracked(share));
+            return (true, Tracked(mine));
         }
     }
-}
-
-#[inline(always)]
-fn try_once(s: &Sem, Tracked(inv): Tracked<&Shared>) -> bool
-    requires of(s, inv),
-{
-    try_take(s, Tracked(inv), Tracked(no_share(inv.constant().book))).0
 }
 
 /// Adds one token and wakes whom the new state needs awake. False: no room.
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
-fn post(s: &Sem, Tracked(inv): Tracked<&Shared>) -> (r: (bool, Tracked<Share>))
-    requires of(s, inv),
-    ensures r.1@.has(inv.constant().book, if r.0 { posted() } else { free() }),
+fn post(s: &Sem, Tracked(inv): Tracked<&Shared>, Tracked(me): Tracked<Me>)
+    -> (r: (bool, Tracked<Me>, Tracked<Past>))
+    requires of(s, inv), me.owes(inv.constant(), free()),
+    ensures
+        r.1@.id() == me.id(), r.1@.owes(inv.constant(), if r.0 { posted() } else { free() }),
+        !r.0 ==> had(inv.constant(), r.2@, r.2@.room().v) && tokens(r.2@.room().v) == 0x7fffffff,
 {
     // Capture mode and raw address before publishing the token.
     let flag = s.flag;
     let at = word(s);
+    let tracked mut mine = me;
     loop
-        invariant of(s, inv), at == address(inv.constant().value),
+        invariant
+            of(s, inv), at == address(inv.constant().value), flag == s.flag,
+            mine.owes(inv.constant(), free()), mine.id() == me.id(),
     {
-        let v = read(s, Tracked(inv));
+        let (v, Tracked(past)) = read(s, Tracked(inv));
         let w = read_waiters(s, Tracked(inv));
         let Some((next, n)) = publish(v, w) else {
-            return (false, Tracked(no_share(inv.constant().book)));
+            return (false, Tracked(mine), Tracked(past));
         };
         proof { marked(v); marked(next); }
-        let tracked mut share = no_share(inv.constant().book);
         let done;
         open_atomic_invariant!(inv => c => {
             let ghost before = c;
             done = s.value.compare_exchange_weak(Tracked(&mut c.value), v, next);
             proof {
                 if done is Ok {
-                    share = on_post(&mut c, inv.constant(), before, n);
+                    mine = on_post(&mut c, mine, inv.constant(), before, n);
                 }
             }
         });
         if done.is_ok() {
             if n != 0 {
-                let Tracked(rest) = wake(at, flag, n, Tracked(inv), Tracked(share));
-                proof { share = rest; }
+                let Tracked(rest) = wake(at, flag, n, Tracked(inv), Tracked(mine));
+                proof { mine = rest; }
             }
-            return (true, Tracked(share));
+            return (true, Tracked(mine), Tracked(past));
         }
     }
 }
@@ -366,172 +665,224 @@ proof fn marked(v: u32)
 /// Waits for a token. The result is 0 or the reason to give up.
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
-fn wait_for_token(s: &Sem, time: *const Timespec, Tracked(inv): Tracked<&Shared>) -> (r: (i32, Tracked<Share>))
-    requires of(s, inv),
-    ensures r.1@.has(inv.constant().book, if r.0 == 0 { took() } else { free() }),
+fn wait_for_token(s: &Sem, time: *const Timespec, Tracked(inv): Tracked<&Shared>, Tracked(me): Tracked<Me>)
+    -> (r: (i32, Tracked<Me>))
+    requires of(s, inv), me.owes(inv.constant(), free()),
+    ensures
+        r.1@.id() == me.id(), r.1@.owes(inv.constant(), if r.0 == 0 { took() } else { free() }),
+        r.0 >= 0,
 {
     let mut spins = 100u32;
     while spins != 0
         invariant of(s, inv),
         decreases spins,
     {
-        if count(read(s, Tracked(inv))) != 0 || read_waiters(s, Tracked(inv)) != 0 {
+        if count(read(s, Tracked(inv)).0) != 0 || read_waiters(s, Tracked(inv)) != 0 {
             break;
         }
         pause();
         spins -= 1;
     }
-    let tracked mut share = no_share(inv.constant().book);
+    let tracked mut mine = me;
     loop
-        invariant of(s, inv), duty(share, inv.constant()),
+        invariant of(s, inv), duty(mine, inv.constant()), mine.id() == me.id(),
     {
-        let (taken, Tracked(rest)) = try_take(s, Tracked(inv), Tracked(share));
+        let (taken, Tracked(rest)) = try_take(s, Tracked(inv), Tracked(mine));
+        proof { mine = rest; }
         if taken {
-            return (0, Tracked(rest));
+            return (0, Tracked(mine));
         }
-        open_atomic_invariant!(inv => c => { let _ = s.waiters.fetch_add_wrapping(Tracked(&mut c.waiters), 1); });
+        open_atomic_invariant!(inv => c => {
+            let ghost before = c;
+            let _ = s.waiters.fetch_add_wrapping(Tracked(&mut c.waiters), 1);
+            proof { mine = on_list(&mut c, mine, inv.constant(), before); }
+        });
         let marker = park_marker();
         open_atomic_invariant!(inv => c => {
             let ghost before = c;
             let _marks = s.value.compare_exchange(Tracked(&mut c.value), 0, marker);
             proof {
                 if _marks is Ok {
-                    on_mark(&c, inv.constant(), before);
+                    on_mark(&mut c, inv.constant(), before);
                 }
             }
         });
         let mut e = malformed(time);
         if e == 0 {
-            let (code, Tracked(after)) = park(s, time, Tracked(inv), Tracked(rest));
+            let (code, Tracked(after)) = park(s, time, Tracked(inv), Tracked(mine));
             e = code;
-            proof { share = after; }
+            proof { mine = after; }
         } else {
-            leave(s, Tracked(inv));
-            proof { share = rest; }
+            let Tracked(after) = leave(s, Tracked(inv), Tracked(mine));
+            proof { mine = after; }
         }
         if !retry(e) {
-            return (e, Tracked(share));
+            return (e, Tracked(mine));
         }
     }
+}
+
+/// The thread leaves the count of waiters.
+#[inline(always)]
+fn leave(s: &Sem, Tracked(inv): Tracked<&Shared>, Tracked(me): Tracked<Me>) -> (r: Tracked<Me>)
+    requires of(s, inv), listed_duty(me, inv.constant()),
+    ensures
+        r@.id() == me.id(), duty(r@, inv.constant()),
+        me.owes(inv.constant(), listed()) ==> r@.owes(inv.constant(), free()),
+{
+    let tracked mut me = me;
+    open_atomic_invariant!(inv => c => {
+        let ghost before = c;
+        let _ = s.waiters.fetch_sub_wrapping(Tracked(&mut c.waiters), 1);
+        proof { me = on_unlist(&mut c, me, inv.constant(), before); }
+    });
+    Tracked(me)
+}
+
+/// The result for C of a call that adds or takes one token.
+spec fn answered(r: i32, before: Me, after: Me, k: Names, done: Counts) -> bool {
+    &&& r == 0 || r == -1
+    &&& after.id() == before.id()
+    &&& after.owes(k, if r == 0 { done } else { free() })
 }
 
 #[inline(always)]
-fn leave(s: &Sem, Tracked(inv): Tracked<&Shared>)
-    requires of(s, inv),
+fn post_answer(s: &Sem, Tracked(inv): Tracked<&Shared>, Tracked(me): Tracked<Me>) -> (r: (i32, Tracked<Me>))
+    requires of(s, inv), me.owes(inv.constant(), free()),
+    ensures answered(r.0, me, r.1@, inv.constant(), posted()),
 {
-    open_atomic_invariant!(inv => c => { let _ = s.waiters.fetch_sub_wrapping(Tracked(&mut c.waiters), 1); });
-}
+    let (done, Tracked(me), _) = post(s, Tracked(inv), Tracked(me));
+    (if done { 0 } else { fail(75) }, Tracked(me))
 }
 
-/// The parked wait is a cancellation point. While masked it reports ECANCELED,
-/// so the waiter count can be dropped before the thread goes away.
-fn sleep(s: &Sem, time: *const Timespec, inv: Tracked<&Shared>) -> i32 {
-    let mut mode = 0;
-    // SAFETY: the calling thread's own mode and a live stack word.
-    unsafe {
-        pthread_setcancelstate(2, &raw mut mode);
-        if mode != 0 {
-            pthread_setcancelstate(mode, ptr::null_mut());
-        }
-    }
-    let wait = |op: usize| {
-        // SAFETY: a futex wait on the live semaphore word.
-        error(unsafe {
-            __velc_syscall_cp(
-                202,
-                word(s).addr(),
-                op,
-                park_marker() as usize,
-                time.addr(),
-                0,
-                u32::MAX as usize,
-            )
-        })
-    };
-    let op = wait_op(!time.is_null(), s.flag);
-    let mut e = wait(op);
-    if e == 38 && op & 128 != 0 {
-        e = wait(op & !128);
-    }
-    leave(s, inv);
-    if mode == 0 {
-        // SAFETY: restores the mode replaced above.
-        unsafe {
-            pthread_setcancelstate(0, ptr::null_mut());
-            if e == 125 {
-                pthread_testcancel();
-            }
-        }
-    }
-    e
+#[inline(always)]
+fn try_answer(s: &Sem, Tracked(inv): Tracked<&Shared>, Tracked(me): Tracked<Me>) -> (r: (i32, Tracked<Me>))
+    requires of(s, inv), me.owes(inv.constant(), free()),
+    ensures answered(r.0, me, r.1@, inv.constant(), took()),
+{
+    let (done, Tracked(me)) = try_take(s, Tracked(inv), Tracked(me));
+    (if done { 0 } else { fail(11) }, Tracked(me))
 }
+
+#[inline(always)]
+fn wait_answer(s: &Sem, time: *const Timespec, Tracked(inv): Tracked<&Shared>, Tracked(me): Tracked<Me>)
+    -> (r: (i32, Tracked<Me>))
+    requires of(s, inv), me.owes(inv.constant(), free()),
+    ensures answered(r.0, me, r.1@, inv.constant(), took()),
+{
+    let (r, Tracked(me)) = try_answer(s, Tracked(inv), Tracked(me));
+    if r == 0 {
+        return (0, Tracked(me));
+    }
+    let (e, Tracked(me)) = wait_for_token(s, time, Tracked(inv), Tracked(me));
+    (if e == 0 { 0 } else { fail(e) }, Tracked(me))
+}
+
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 /// # Safety
 /// Pointer names native writable storage, unused by concurrent callers.
-pub unsafe extern "C" fn sem_init(p: *mut Sem, shared: i32, value: u32) -> i32 {
+pub unsafe extern "C" fn sem_init(p: *mut Sem, shared: i32, value: u32) -> (r: i32)
+    ensures r == if value <= 0x7fffffff { 0i32 } else { -1i32 },
+{
     let Some((v, flag)) = initial(value, shared) else {
         return fail(22);
     };
-    unsafe {
-        (&raw mut (*p).value).write(PAtomicU32::new(v).0);
-        (&raw mut (*p).waiters).write(PAtomicU32::new(0).0);
-        (&raw mut (*p).flag).write(flag);
-    }
-    0
-}
-#[unsafe(no_mangle)]
-pub extern "C" fn sem_destroy(_p: *mut Sem) -> i32 {
+    let (count, waiters, inv) = make(v, flag);
+    // SAFETY: the caller's promise.
+    unsafe { place(p, count, waiters, flag, inv) };
     0
 }
 
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn sem_destroy(_p: *mut Sem) -> (r: i32)
+    ensures r == 0,
+{
+    0
+}
+
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 /// # Safety
 /// Pointer names a live initialized semaphore.
-pub unsafe extern "C" fn sem_post(p: *mut Sem) -> i32 {
+pub unsafe extern "C" fn sem_post(p: *mut Sem) -> (r: i32)
+    ensures r == 0 || r == -1,
+{
     // SAFETY: the caller's promise.
-    let (s, inv) = unsafe { live(p) };
-    if post(s, inv).0 { 0 } else { fail(75) }
+    let (s, Tracked(inv)) = unsafe { live(p) };
+    let (r, Tracked(_me)) = post_answer(s, Tracked(inv), Tracked(arrive(inv.constant())));
+    assert(_me.owes(inv.constant(), if r == 0 { posted() } else { free() }));
+    r
 }
+
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 /// # Safety
 /// Pointer names a live initialized semaphore.
-pub unsafe extern "C" fn sem_trywait(p: *mut Sem) -> i32 {
+pub unsafe extern "C" fn sem_trywait(p: *mut Sem) -> (r: i32)
+    ensures r == 0 || r == -1,
+{
     // SAFETY: the caller's promise.
-    let (s, inv) = unsafe { live(p) };
-    if try_once(s, inv) { 0 } else { fail(11) }
+    let (s, Tracked(inv)) = unsafe { live(p) };
+    let (r, Tracked(_me)) = try_answer(s, Tracked(inv), Tracked(arrive(inv.constant())));
+    assert(_me.owes(inv.constant(), if r == 0 { took() } else { free() }));
+    r
 }
+
+/// The tokens that the semaphore had at some moment of the call.
+#[inline(always)]
+fn tokens_now(s: &Sem, Tracked(inv): Tracked<&Shared>) -> (r: (i32, Tracked<Past>))
+    requires of(s, inv),
+    ensures had(inv.constant(), r.1@, r.1@.room().v), r.0 == tokens(r.1@.room().v),
+{
+    let (v, past) = read(s, Tracked(inv));
+    (count(v) as i32, past)
+}
+
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 /// # Safety
 /// Pointer names a live initialized semaphore. Output points to a writable native int.
-pub unsafe extern "C" fn sem_getvalue(p: *mut Sem, out: *mut i32) -> i32 {
+pub unsafe extern "C" fn sem_getvalue(p: *mut Sem, out: *mut i32) -> (r: i32)
+    ensures r == 0,
+{
     // SAFETY: the caller's promise.
-    let (s, inv) = unsafe { live(p) };
-    unsafe { out.write(count(read(s, inv)) as i32) };
+    let (s, Tracked(inv)) = unsafe { live(p) };
+    let (value, Tracked(_past)) = tokens_now(s, Tracked(inv));
+    assert(had(inv.constant(), _past, _past.room().v) && value == tokens(_past.room().v));
+    // SAFETY: the caller's promise.
+    unsafe { store(out, value) };
     0
 }
+
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 /// # Safety
 /// Pointer names a live initialized semaphore and an optional immutable absolute realtime deadline.
-pub unsafe extern "C" fn sem_timedwait(p: *mut Sem, time: *const Timespec) -> i32 {
+pub unsafe extern "C" fn sem_timedwait(p: *mut Sem, time: *const Timespec) -> (r: i32)
+    ensures r == 0 || r == -1,
+{
     // Even immediately available tokens or malformed deadlines cannot bypass
     // already-enabled, pending cancellation. No token or waiter is owned yet.
-    unsafe { pthread_testcancel() };
+    cancellation_point();
     // SAFETY: the caller's promise.
-    let (s, inv) = unsafe { live(p) };
-    if try_once(s, inv) {
-        return 0;
-    }
-    let _ = fail(11);
-    match wait_for_token(s, time, inv).0 {
-        0 => 0,
-        e => fail(e),
-    }
+    let (s, Tracked(inv)) = unsafe { live(p) };
+    let (r, Tracked(_me)) = wait_answer(s, time, Tracked(inv), Tracked(arrive(inv.constant())));
+    assert(_me.owes(inv.constant(), if r == 0 { took() } else { free() }));
+    r
 }
+
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 /// # Safety
 /// Pointer names a live initialized semaphore.
-pub unsafe extern "C" fn sem_wait(p: *mut Sem) -> i32 {
+pub unsafe extern "C" fn sem_wait(p: *mut Sem) -> (r: i32)
+    ensures r == 0 || r == -1,
+{
+    // SAFETY: the caller's promise, and no deadline.
     unsafe { sem_timedwait(p, ptr::null()) }
+}
 }
 
 #[cfg(target_arch = "aarch64")]

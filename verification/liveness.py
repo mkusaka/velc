@@ -26,7 +26,7 @@ VERUS = "c2ee7483d80a0141c54b29955b53c1b4f8774bf6"
 TLA = "ff97d67bd2dd1e3f277dbf182d4c907aa7b0eee8"
 LIBRARY_ITEMS = 145
 # Model: the least number of verified items.
-MODELS = {"sem": 12, "lock": 7, "crowd": 15, "mutex": 20}
+MODELS = {"sem": 15, "lock": 7, "crowd": 15, "mutex": 20}
 # Model, file, right, wrong.
 ROWS = [
     # A post on a marked semaphore need not wake anybody.
@@ -35,6 +35,13 @@ ROWS = [
     ("sem", "crates/velc-sem/src/steps.rs", "a.v == mark() && b == Room { asleep", "b == Room { asleep"),
     # A wakeup that is due may never happen.
     ("sem", f"{HERE}/sem.rs", "wake_one().weak_fairness(()).and(wake_all()", "wake_all().weak_fairness(()).and(wake_all()"),
+    # A thread that was not woken takes a token and nobody counts it.
+    ("sem", "crates/velc-sem/src/steps.rs", "a.v - 1) as u32, taken: a.taken + 1,", "a.v - 1) as u32,"),
+    # A shipped history may contain what is no step of the model.
+    ("sem", "crates/velc-sem/src/steps.rs", "0 <= i < h.len() - 1 ==> step(#[trigger] h[i], h[i + 1])",
+     "0 <= i < h.len() - 2 ==> step(#[trigger] h[i], h[i + 1])"),
+    # It may begin with sleeping threads.
+    ("sem", "crates/velc-sem/src/steps.rs", "    &&& start(h[0], initial)\n", ""),
     # A woken thread may never run.
     ("sem", f"{HERE}/sem.rs", ".and(look().weak_fairness(()))", ""),
     # A woken thread takes the lock without the mark for the others.

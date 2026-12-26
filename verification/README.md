@@ -93,7 +93,7 @@ state for which the invariant does not hold.
 
 | unit | proved for every interleaving | not proved |
 |---|---|---|
-| `sem` | tokens are neither made nor lost; a wait that returns 0 took one; a sleeping thread beside a token always has a wakeup or a woken thread on its way | that the count of waiters is exact (it only selects how many to wake) |
+| `sem` | every change of the semaphore is a step of the model below, and the futex calls are part of that; tokens are neither made nor lost; a wait that returns 0 took one and a post that returns 0 added one; a sleeping thread beside a token always has a wakeup or a woken thread on its way; the count of waiters is exact modulo 2^32, whatever ends a wait; `sem_getvalue` stores a value that the semaphore had | that the calls end; `errno` |
 | `velc-lock`, the lock inside 13 units | at most one owner; a sleeping thread always has an owner or a wakeup that acts for it | what the lock protects |
 | `stdio`, the lock of a `FILE` | the same | the depth of a recursive lock |
 | `wait`, normal mutexes and the gate of a condition | the same, with the two words of a mutex | robust and priority-inheriting mutexes; that a thread touches the queue only while it has the gate |
@@ -106,10 +106,15 @@ state for which the invariant does not hold.
 models `sem`, `lock`, `crowd` and `mutex`), with the
 [verus-tla](https://github.com/anvil-verifier/verus-tla) library at a pinned
 commit. A model there has no transition relation of its own: it uses the steps
-file of the unit, which the atomic operations are verified against. The
+file of the unit. For `sem` the invariant of the shipped code holds a history
+that only such a step can extend. The invariants of the other units ask for a
+sound state only, so there it is read from the source, not proved, that nothing
+but steps happens, and the steps of the kernel are part of the model only. The
 library is a tool of the proof and is not part of any shipped object.
 
-Assumed are: the caller gives a live, initialised object; the futex call
+[The list of assumptions](../docs/assumptions.md) says what is taken for granted
+about futexes, scheduling, signals and memory, where, and which test covers it.
+In short, assumed are: the caller gives a live, initialised object; the futex call
 compares and sleeps in one step and wakes the threads it says; vstd's model of
 atomics; that only an owner unlocks; and, for the liveness proofs only, that a
 thread which can run runs at some time. An operation keeps the memory order of
