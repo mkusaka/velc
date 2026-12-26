@@ -527,4 +527,34 @@ pub(crate) fn at_mut<T>(s: &mut [T], i: usize) -> (r: &mut T)
     unsafe { s.get_unchecked_mut(i) }
 }
 
+/// The first `k` elements, also without a check that a proof makes needless.
+#[inline(always)]
+pub(crate) fn head<T>(s: &[T], k: usize) -> (r: &[T])
+    requires k <= s.len(),
+    ensures r@ == s@.subrange(0, k as int),
+{
+    // SAFETY: the precondition.
+    unsafe { s.get_unchecked(..k) }
+}
+
+/// The elements from `k` on.
+#[inline(always)]
+pub(crate) fn tail<T>(s: &[T], k: usize) -> (r: &[T])
+    requires k <= s.len(),
+    ensures r@ == s@.subrange(k as int, s.len() as int),
+{
+    // SAFETY: the precondition.
+    unsafe { s.get_unchecked(k..) }
+}
+
+/// The same for writing.
+#[inline(always)]
+pub(crate) fn tail_mut<T>(s: &mut [T], k: usize) -> (r: &mut [T])
+    requires k <= old(s).len(),
+    ensures r@ == old(s)@.subrange(k as int, old(s).len() as int), final(s).len() == old(s).len(),
+{
+    // SAFETY: the precondition.
+    unsafe { s.get_unchecked_mut(k..) }
+}
+
 }

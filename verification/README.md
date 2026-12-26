@@ -98,6 +98,11 @@ substitute for current proofs.
   aligned, ERANGE comes where the space is missing, and `getaddrinfo` fills each
   node of its block. Not proved are `freeaddrinfo`, which walks the caller's chain,
   and the probe for `AI_ADDRCONFIG`.
+* `catopen`, `catgets` and the `gettext` family are proved for every file, every
+  `NLSPATH` and every plural rule: no access leaves the path buffer or the file, a
+  message is a string that ends in the file, and a rule is evaluated with bounded
+  depth and work. The list of bindings is safe Rust behind the lock; that only the
+  holder of the lock reaches it is trusted.
 * `strftime` and `wcsftime` are proved from the C entry on, for every format, every
   value in `struct tm` and every text of a locale: no element outside the size
   given is written, there is a zero in it unless the size is zero or `wcsftime`

@@ -1,8 +1,13 @@
 //! Bound-directory GNU MO messages, selected by the name of a locale category.
-use super::{__errno_location, Stat, close, fstat, open, read};
+use super::{
+    caller::{Room, at, at_mut, ended, filled, head, tail, tail_mut},
+    close_file, e, err, open_file, read_into, status,
+};
 use core::{
+    cell::Cell,
     ffi::{CStr, c_char, c_void},
     ptr::{null, null_mut},
+    slice,
 };
 use vstd::prelude::*;
 unsafe extern "C" {
@@ -11,7 +16,6 @@ unsafe extern "C" {
     /// Null in the C locale. Equal names share one permanent pointer.
     fn __velc_locale_name(category: i32) -> *const c_char;
 }
-const LIMIT: usize = 16 * 1024 * 1024;
 const CATEGORIES: [&[u8]; 6] = [
     b"LC_CTYPE",
     b"LC_NUMERIC",
@@ -45,26 +49,31 @@ extern "C" fn __velc_gettext_fork_gate(phase: i32) {
     }
 }
 core::arch::global_asm!(".hidden __velc_gettext_fork_gate");
+impl Gate {
+    fn bindings(&self) -> &'static Cell<Option<&'static Binding>> {
+        &HEAD.0
+    }
+}
+/// Bindings and catalogues are never freed, and change only behind the gate. The
+/// name and the directory have their zero.
 struct Binding {
-    prev: *mut Binding,
-    name: &'static CStr,
-    dir: &'static CStr,
-    catalogs: *mut Catalog,
-    active: bool,
+    prev: Option<&'static Binding>,
+    name: &'static [u8],
+    dir: &'static [u8],
+    catalogs: Cell<Option<&'static Catalog>>,
+    active: Cell<bool>,
 }
 /// One loaded message file. Locale names are compared by their pointer.
 struct Catalog {
-    next: *mut Catalog,
+    next: Option<&'static Catalog>,
     locale: *const c_char,
     category: usize,
     mo: &'static [u8],
 }
-static mut HEAD: *mut Binding = null_mut();
-fn err(e: i32) {
-    unsafe {
-        __errno_location().write(e);
-    }
-}
+struct Bindings(Cell<Option<&'static Binding>>);
+// SAFETY: only `Gate::bindings` gives it out, and one thread has the gate.
+unsafe impl Sync for Bindings {}
+static HEAD: Bindings = Bindings(Cell::new(None));
 // Match the pinned lazy archive fallback: the separately owned strong
 // textdomain body overrides this only when that member is also linked.
 unsafe extern "C" {
@@ -103,113 +112,110 @@ core::arch::global_asm!(
     ".asciz \"messages\"",
     ".popsection",
 );
+/// # Safety
+/// `p` is a string that nobody changes during `'a`.
 unsafe fn get<'a>(p: *const c_char) -> &'a CStr {
+    // SAFETY: the contract.
     unsafe { CStr::from_ptr(p) }
 }
-fn saved(s: &CStr) -> Option<&'static CStr> {
-    let b = s.to_bytes_with_nul();
-    let p = unsafe { malloc(b.len()) }.cast::<u8>();
-    if p.is_null() {
-        return None;
-    }
+fn saved(s: &[u8]) -> Option<&'static [u8]> {
+    let b = block(s.len())?;
+    b.copy_from_slice(s);
+    Some(b)
+}
+/// A value that stays.
+fn placed<T>(value: T) -> Option<&'static T> {
+    // SAFETY: a new block of this size, aligned for every type, gets a value.
     unsafe {
-        core::ptr::copy_nonoverlapping(b.as_ptr(), p, b.len());
-        Some(CStr::from_ptr(p.cast()))
+        let p = malloc(size_of::<T>()).cast::<T>();
+        if p.is_null() {
+            return None;
+        }
+        p.write(value);
+        Some(&*p)
     }
 }
-fn binding(k: &CStr) -> *mut Binding {
-    let mut p = unsafe { HEAD };
-    while !p.is_null() {
-        if unsafe { (*p).active && (*p).name == k } {
-            return p;
+fn binding(gate: &Gate, mut found: impl FnMut(&Binding) -> bool) -> Option<&'static Binding> {
+    let mut p = gate.bindings().get();
+    while let Some(o) = p {
+        if found(o) {
+            break;
         }
-        p = unsafe { (*p).prev };
+        p = o.prev;
     }
     p
+}
+/// The binding that is in use for a domain.
+fn selected(gate: &Gate, k: &CStr) -> Option<&'static Binding> {
+    binding(gate, |o| {
+        o.active.get() && o.name == k.to_bytes_with_nul()
+    })
+}
+fn activate(gate: &Gate, selected: &'static Binding) {
+    binding(gate, |o| {
+        if o.name == selected.name {
+            o.active.set(core::ptr::eq(o, selected));
+        }
+        false
+    });
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn bindtextdomain(k: *const c_char, d: *const c_char) -> *mut c_char {
     if k.is_null() {
         return null_mut();
     }
+    // SAFETY: the C contract.
     let k = unsafe { get(k) };
-    let _lock = Gate::lock();
-    let p = binding(k);
-    if d.is_null() {
-        return if p.is_null() {
-            null_mut()
+    let gate = Gate::lock();
+    let p = selected(&gate, k);
+    let r = if d.is_null() {
+        p
+    } else {
+        // SAFETY: the C contract.
+        let d = unsafe { get(d) };
+        if k.to_bytes().len() > 255 || d.to_bytes().len() >= 4096 {
+            e(22);
+            return null_mut();
+        }
+        if p.is_some_and(|o| o.dir == d.to_bytes_with_nul()) {
+            p
         } else {
-            unsafe { (*p).dir.as_ptr().cast_mut() }
+            select(&gate, k.to_bytes_with_nul(), d.to_bytes_with_nul())
+        }
+    };
+    r.map_or(null_mut(), |o| o.dir.as_ptr().cast_mut().cast())
+}
+/// Selects a binding again, with the catalogues that it has, or a new one.
+fn select(gate: &Gate, k: &[u8], d: &[u8]) -> Option<&'static Binding> {
+    let p = if let Some(o) = binding(gate, |o| o.name == k && o.dir == d) {
+        o
+    } else {
+        let name = saved(k)?;
+        let Some(dir) = saved(d) else {
+            discard(name);
+            return None;
         };
-    }
-    let d = unsafe { get(d) };
-    if k.to_bytes().len() > 255 || d.to_bytes().len() >= 4096 {
-        err(22);
-        return null_mut();
-    }
-    if !p.is_null() && unsafe { (*p).dir } == d {
-        return unsafe { (*p).dir.as_ptr().cast_mut() };
-    }
-    // Re-select existing immutable binding and its previously loaded catalog.
-    let mut p = unsafe { HEAD };
-    while !p.is_null() {
-        if unsafe { (*p).name == k && (*p).dir == d } {
-            activate(k, p);
-            return unsafe { (*p).dir.as_ptr().cast_mut() };
-        }
-        p = unsafe { (*p).prev };
-    }
-    let Some(name) = saved(k) else {
-        return null_mut();
-    };
-    let Some(dir) = saved(d) else {
-        unsafe {
-            free(name.as_ptr().cast_mut().cast());
-        }
-        return null_mut();
-    };
-    let r = publish(name, dir);
-    if r.is_null() {
-        unsafe {
-            free(name.as_ptr().cast_mut().cast());
-            free(dir.as_ptr().cast_mut().cast());
-        }
-    }
-    r
-}
-fn activate(k: &CStr, selected: *mut Binding) {
-    let mut p = unsafe { HEAD };
-    while !p.is_null() {
-        if unsafe { (*p).name } == k {
-            unsafe {
-                (*p).active = p == selected;
-            }
-        }
-        p = unsafe { (*p).prev };
-    }
-}
-fn publish(name: &'static CStr, dir: &'static CStr) -> *mut c_char {
-    let p = unsafe { malloc(size_of::<Binding>()) }.cast::<Binding>();
-    if p.is_null() {
-        return null_mut();
-    }
-    unsafe {
-        p.write(Binding {
-            prev: HEAD,
+        let Some(o) = placed(Binding {
+            prev: gate.bindings().get(),
             name,
             dir,
-            catalogs: null_mut(),
-            active: true,
-        });
-        HEAD = p;
-    }
-    activate(name, p);
-    dir.as_ptr().cast_mut()
+            catalogs: Cell::new(None),
+            active: Cell::new(true),
+        }) else {
+            discard(name);
+            discard(dir);
+            return None;
+        };
+        gate.bindings().set(Some(o));
+        o
+    };
+    activate(gate, p);
+    Some(p)
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn bind_textdomain_codeset(_k: *const c_char, c: *const c_char) -> *mut c_char {
     if !c.is_null() && !unsafe { get(c) }.to_bytes().eq_ignore_ascii_case(b"UTF-8") {
-        err(22);
+        e(22);
         return null_mut();
     }
     c"UTF-8".as_ptr().cast_mut()
@@ -230,7 +236,7 @@ fn singular(n:u64)->(r:bool) ensures r==(n==1) {n==1}
 fn index_ok(which:u64,total:u64)->(r:bool)
     ensures r==(which<total),
 {which<total}
-fn choose(fallback:bool,left:u64,right:u64)->(r:u64)
+fn picked(fallback:bool,left:u64,right:u64)->(r:u64)
     ensures r==if fallback {left}else{right},
 {if fallback{left}else{right}}
 #[allow(clippy::manual_checked_ops)]
@@ -262,280 +268,378 @@ unsafe extern "C" {
         out: *mut usize,
     ) -> *const u8;
 }
-fn translation<'a>(data: &'a [u8], key: &[u8]) -> Option<&'a [u8]> {
-    let mut size = 0;
-    let ptr = unsafe {
-        __velc_mo_translation(
-            data.as_ptr(),
-            data.len(),
-            key.as_ptr(),
-            key.len(),
-            &mut size,
-        )
-    };
-    if ptr.is_null() {
-        None
-    } else {
-        Some(unsafe { core::slice::from_raw_parts(ptr, size) })
-    }
+verus! {
+/// `t` is the part of `data` from `from` on, and a zero is behind it.
+spec fn inside(data:Seq<u8>,t:Seq<u8>,from:int)->bool {
+    0<=from && from+t.len()<data.len() && t==data.subrange(from,from+t.len()) && data[from+t.len()]==0
 }
-fn position(s: &[u8], byte: u8) -> usize {
-    s.iter().position(|&x| x == byte).unwrap_or(s.len())
-}
-fn open_catalog(parts: &[&[u8]]) -> Option<&'static [u8]> {
-    let mut path = [0u8; 4400];
-    let mut at = 0;
-    for x in parts {
-        let end = at + x.len();
-        path.get_mut(at..end)?.copy_from_slice(x);
-        at = end;
-    }
-    let fd = unsafe { open(path.as_ptr().cast(), 0x80800) };
-    if fd < 0 {
-        return None;
-    }
-    let r = read_file(fd);
+/// The text for a key, without the zero behind it. The unit `mo` finds it.
+#[verifier::external_body]
+#[inline(always)]
+fn translation<'a>(data:&'a [u8],key:&[u8])->(r:Option<&'a [u8]>)
+    ensures match r {Some(x)=>exists|from:int|inside(data@,x@,from),None=>true},
+{
+    let mut size=0;
+    // SAFETY: both slices are live, and the result is a part of `data`.
     unsafe {
-        close(fd);
+        let p=__velc_mo_translation(data.as_ptr(),data.len(),key.as_ptr(),key.len(),&mut size);
+        if p.is_null() {None} else {Some(slice::from_raw_parts(p,size))}
     }
+}
+/// The bytes are a message file.
+#[verifier::external_body]
+#[inline(always)]
+fn valid(data:&[u8])->bool {
+    // SAFETY: the slice is live.
+    unsafe {__velc_mo_valid(data.as_ptr(),data.len())}
+}
+/// A new block that stays until `discard`.
+#[verifier::external_body]
+#[inline(always)]
+fn block(n:usize)->(r:Option<&'static mut [u8]>)
+    requires n>0,
+    ensures r.is_some() ==> r.unwrap().len()==n,
+{
+    // SAFETY: a new block of this size, which nobody else knows.
+    unsafe {
+        let p=malloc(n).cast::<u8>();
+        if p.is_null() {None} else {Some(filled(p,n))}
+    }
+}
+/// Gives back a block that came from `block`.
+#[verifier::external_body]
+#[inline(always)]
+fn discard(b:&'static [u8]) {
+    // SAFETY: the start of the block; the only reference ends here.
+    unsafe {free(b.as_ptr().cast_mut().cast())}
+}
+
+#[inline(always)]
+fn position(s:&[u8],byte:u8)->(r:usize)
+    ensures r<=s.len(),r<s.len() ==> s[r as int]==byte,
+        forall|j:int|0<=j<r ==> #[trigger] s[j]!=byte,
+{
+    let mut i=0;
+    while i<s.len()
+        invariant i<=s.len(),forall|j:int|0<=j<i ==> #[trigger] s[j]!=byte,
+        decreases s.len()-i
+    {
+        if *at(s,i)==byte {return i;}
+        i+=1;
+    }
+    i
+}
+
+/// Reads the file whose path is the parts together.
+fn open_catalog(parts:&[&[u8]])->Option<&'static [u8]> {
+    let mut path=[0u8;4400];
+    let mut used=0;
+    let mut i=0;
+    while i<parts.len()
+        invariant used<4400,i<=parts.len(),
+        decreases parts.len()-i
+    {
+        let part=*at(parts,i);
+        if part.len()>=4400-used {return None;}
+        Room::over(tail_mut(&mut path,used)).copy(part);
+        used+=part.len();
+        i+=1;
+    }
+    *at_mut(&mut path,used)=0;
+    let Some(fd)=open_file(&ended(&path,Ghost(used as int))) else {return None;};
+    let r=read_file(fd);
+    close_file(fd);
     r
 }
-/// DIR/LANGUAGE[_TERRITORY][@MODIFIER]/CATEGORY/DOMAIN.mo without a charset.
-#[allow(clippy::manual_contains)]
-fn load(dir: &CStr, k: &CStr, locale: &[u8], category: usize) -> Option<&'static [u8]> {
-    if k.to_bytes().iter().any(|&x| x == b'/') || k.to_bytes() == b"." || k.to_bytes() == b".." {
+fn read_file(fd:i32)->Option<&'static [u8]> {
+    let Some((mode,len))=status(fd) else {return None;};
+    if mode&0xf000!=0x8000 || len<28 || len>0x100_0000 {return None;}
+    let Some(b)=block(len as usize) else {return None;};
+    let full=read_into(fd,b);
+    let b:&'static [u8]=b;
+    if !full || !valid(b) {
+        discard(b);
         return None;
     }
-    let category = CATEGORIES.get(category)?;
-    let (name, modifier) = locale.split_at_checked(position(locale, b'@'))?;
-    let mut name = name.get(..position(name, b'.'))?;
-    let mut with = true;
-    loop {
-        let tail = if with { modifier } else { &[] };
-        let file = open_catalog(&[
-            dir.to_bytes(),
-            b"/",
-            name,
-            tail,
-            b"/",
-            category,
-            b"/",
-            k.to_bytes(),
-            b".mo",
-        ]);
-        if file.is_some() {
-            return file;
-        }
-        let language = position(name, b'_');
-        let (length, next) = fallback_name(language, name.len(), with, !modifier.is_empty())?;
-        name = name.get(..length)?;
-        with = next;
+    Some(b)
+}
+/// DIR/LANGUAGE[_TERRITORY][@MODIFIER]/CATEGORY/DOMAIN.mo without a charset.
+fn load(dir:&[u8],domain:&[u8],locale:&[u8],category:&[u8])->Option<&'static [u8]> {
+    if position(domain,b'/')<domain.len() || domain.len()==1 && domain[0]==b'.'
+        || domain.len()==2 && domain[0]==b'.' && domain[1]==b'.' {
+        return None;
     }
+    let mark=position(locale,b'@');
+    let modifier=tail(locale,mark);
+    let name=head(locale,mark);
+    let mut name=head(name,position(name,b'.'));
+    let mut with=true;
+    loop
+        decreases name.len(),if with {1int} else {0},
+    {
+        let ending:&[u8]=if with {modifier} else {&[]};
+        let file=open_catalog(&[dir,b"/",name,ending,b"/",category,b"/",domain,b".mo"]);
+        if file.is_some() {return file;}
+        let language=position(name,b'_');
+        let Some((length,next))=fallback_name(language,name.len(),with,modifier.len()!=0) else {return None;};
+        name=head(name,length);
+        with=next;
+    }
+}
 }
 /// The catalogue of a binding for one locale name, loaded at first use. A
 /// missing file is looked for again by the next call.
-fn catalog(o: &mut Binding, locale: *const c_char, category: usize) -> Option<&'static [u8]> {
-    let mut p = o.catalogs;
-    while !p.is_null() {
-        let c = unsafe { &*p };
+///
+/// # Safety
+/// `locale` is a string that stays.
+unsafe fn catalog(
+    o: &'static Binding,
+    locale: *const c_char,
+    category: usize,
+) -> Option<&'static [u8]> {
+    let mut p = o.catalogs.get();
+    while let Some(c) = p {
         if core::ptr::eq(c.locale, locale) && c.category == category {
             return Some(c.mo);
         }
         p = c.next;
     }
-    let mo = load(o.dir, o.name, unsafe { get(locale) }.to_bytes(), category)?;
-    let p = unsafe { malloc(size_of::<Catalog>()) }.cast::<Catalog>();
-    if p.is_null() {
-        unsafe { free(mo.as_ptr().cast_mut().cast()) };
-        return None;
+    let mo = load(
+        o.dir.split_last()?.1,
+        o.name.split_last()?.1,
+        // SAFETY: the contract.
+        unsafe { get(locale) }.to_bytes(),
+        CATEGORIES.get(category)?,
+    )?;
+    let c = placed(Catalog {
+        next: o.catalogs.get(),
+        locale,
+        category,
+        mo,
+    });
+    if c.is_some() {
+        o.catalogs.set(c);
+        Some(mo)
+    } else {
+        discard(mo);
+        None
     }
-    unsafe {
-        p.write(Catalog {
-            next: o.catalogs,
-            locale,
-            category,
-            mo,
-        });
-    }
-    o.catalogs = p;
-    Some(mo)
 }
-fn read_file(fd: i32) -> Option<&'static [u8]> {
-    let mut s = core::mem::MaybeUninit::<Stat>::uninit();
-    if unsafe { fstat(fd, s.as_mut_ptr()) } < 0 {
-        return None;
+verus! {
+/// The text of a plural rule that is left, the number, and how many operands it
+/// may still have.
+struct Expr<'a> {s:&'a [u8],n:u64,budget:u16}
+
+#[inline(always)]
+fn prefix(s:&[u8],p:&[u8])->(r:bool)
+    ensures r ==> p.len()<=s.len(),
+{
+    if s.len()<p.len() {return false;}
+    let mut i=0;
+    while i<p.len()
+        invariant i<=p.len()<=s.len(),
+        decreases p.len()-i
+    {
+        if *at(s,i)!=*at(p,i) {return false;}
+        i+=1;
     }
-    let s = unsafe { s.assume_init() };
-    if s.mode & 0xf000 != 0x8000 || s.len < 28 || s.len as usize > LIMIT {
-        return None;
-    }
-    let n = s.len as usize;
-    let p = unsafe { malloc(n) }.cast::<u8>();
-    if p.is_null() {
-        return None;
-    }
-    let mut at = 0;
-    while at < n {
-        let count = unsafe { read(fd, p.add(at).cast(), n - at) };
-        if count < 0 && unsafe { __errno_location().read() } == 4 {
-            continue;
-        }
-        if count <= 0 || count as usize > n - at {
-            unsafe {
-                free(p.cast());
-            }
-            return None;
-        }
-        at += count as usize;
-    }
-    let b = unsafe { core::slice::from_raw_parts(p, n) };
-    if !unsafe { __velc_mo_valid(b.as_ptr(), b.len()) } {
-        unsafe {
-            free(p.cast());
-        }
-        return None;
-    }
-    Some(b)
+    true
 }
-struct Expr<'a> {
-    s: &'a [u8],
-    n: u64,
-    budget: u16,
-}
-const OPS: [(&[u8], u8, u8); 13] = [
-    (b"||", 1, 1),
-    (b"&&", 2, 2),
-    (b"==", 3, 3),
-    (b"!=", 4, 3),
-    (b"<=", 6, 4),
-    (b">=", 8, 4),
-    (b"<", 5, 4),
-    (b">", 7, 4),
-    (b"+", 9, 5),
-    (b"-", 10, 5),
-    (b"*", 11, 6),
-    (b"%", 12, 6),
-    (b"/", 13, 6),
-];
-impl Expr<'_> {
-    fn ws(&mut self) {
-        self.s = self.s.trim_ascii_start();
+fn trim(s:&[u8])->(r:&[u8])
+    ensures r.len()<=s.len(),
+{
+    let mut i=0;
+    while i<s.len()
+        invariant i<=s.len(),
+        decreases s.len()-i
+    {
+        match *at(s,i) {
+            b' '|9|10|12|13=>{}
+            _=>break,
+        }
+        i+=1;
     }
-    fn take(&mut self, b: u8) -> bool {
-        self.ws();
-        if let Some(t) = self.s.strip_prefix(&[b]) {
-            self.s = t;
+    tail(s,i)
+}
+/// The length, the number and the precedence of the operator at the start.
+fn operator(s:&[u8])->(r:Option<(usize,u8,u8)>)
+    ensures r.is_some() ==> 1<=r.unwrap().0<=s.len() && 1<=r.unwrap().1<=13 && 1<=r.unwrap().2<=6,
+{
+    if s.len()==0 {return None;}
+    let second=if s.len()>1 {*at(s,1)} else {0};
+    match (*at(s,0),second) {
+        (b'|',b'|')=>Some((2,1,1)),
+        (b'&',b'&')=>Some((2,2,2)),
+        (b'=',b'=')=>Some((2,3,3)),
+        (b'!',b'=')=>Some((2,4,3)),
+        (b'<',b'=')=>Some((2,6,4)),
+        (b'>',b'=')=>Some((2,8,4)),
+        (b'<',_)=>Some((1,5,4)),
+        (b'>',_)=>Some((1,7,4)),
+        (b'+',_)=>Some((1,9,5)),
+        (b'-',_)=>Some((1,10,5)),
+        (b'*',_)=>Some((1,11,6)),
+        (b'%',_)=>Some((1,12,6)),
+        (b'/',_)=>Some((1,13,6)),
+        _=>None,
+    }
+}
+impl<'a> Expr<'a> {
+    fn take(&mut self,b:u8)->bool
+        ensures final(self).s.len()<=old(self).s.len(),
+    {
+        self.s=trim(self.s);
+        if self.s.len()>0 && *at(self.s,0)==b {
+            self.s=tail(self.s,1);
             true
         } else {
             false
         }
     }
-    fn decimal(&mut self) -> Option<u64> {
-        self.ws();
-        let mut v = 0u64;
-        let mut any = false;
-        while let Some((&b, t)) = self.s.split_first() {
-            if !b.is_ascii_digit() {
-                break;
-            }
-            any = true;
-            self.s = t;
-            v = v.checked_mul(10)?.checked_add(u64::from(b - b'0'))?;
+    fn decimal(&mut self)->Option<u64>
+        ensures final(self).s.len()<=old(self).s.len(),
+    {
+        let s=trim(self.s);
+        let mut v=0u64;
+        let mut i=0;
+        while i<s.len() && b'0'<=*at(s,i) && *at(s,i)<=b'9'
+            invariant i<=s.len(),
+            decreases s.len()-i
+        {
+            let digit=(*at(s,i)-b'0') as u64;
+            if v>(u64::MAX-digit)/10 {return None;}
+            v=v*10+digit;
+            i+=1;
         }
-        any.then_some(v)
+        self.s=tail(s,i);
+        if i==0 {None} else {Some(v)}
     }
-    fn expr(&mut self, min: u8, depth: u8, eval: bool) -> Option<u64> {
-        if depth == 0 || self.budget == 0 {
-            return None;
-        }
-        self.budget -= 1;
-        let d = depth - 1;
-        let mut a = if self.take(b'!') {
-            u64::from(self.expr(7, d, eval)? == 0)
-        } else if self.take(b'(') {
-            let x = self.expr(0, d, eval)?;
-            if !self.take(b')') {
-                return None;
+    fn expr(&mut self,min:u8,depth:u8,eval:bool)->Option<u64>
+        ensures final(self).s.len()<=old(self).s.len(),
+        decreases depth
+    {
+        if depth==0 || self.budget==0 {return None;}
+        self.budget-=1;
+        let d=depth-1;
+        let mut a=if self.take(b'!') {
+            match self.expr(7,d,eval) {
+                Some(x)=>if x==0 {1} else {0},
+                None=>return None,
             }
-            x
+        } else if self.take(b'(') {
+            let x=self.expr(0,d,eval);
+            if x.is_none() || !self.take(b')') {return None;}
+            x.unwrap()
         } else if self.take(b'n') {
             self.n
         } else {
-            self.decimal()?
+            match self.decimal() {
+                Some(x)=>x,
+                None=>return None,
+            }
         };
-        loop {
-            self.ws();
-            let mut selected = None;
-            for (name, op, precedence) in OPS {
-                if let Some(after) = self.s.strip_prefix(name) {
-                    selected = Some((after, op, precedence));
-                    break;
+        loop
+            invariant_except_break self.s.len()<=old(self).s.len(),d<depth,
+            ensures self.s.len()<=old(self).s.len(),
+            decreases self.s.len()
+        {
+            self.s=trim(self.s);
+            let Some((length,op,p))=operator(self.s) else {break;};
+            if p<min {break;}
+            self.s=tail(self.s,length);
+            let apply=eval && !(op==1 && a!=0 || op==2 && a==0);
+            let Some(right)=self.expr(p+1,d,apply) else {return None;};
+            if apply {
+                match binary(op,a,right) {
+                    Some(x)=>a=x,
+                    None=>return None,
                 }
-            }
-            let Some((after, op, p)) = selected else {
-                break;
-            };
-            if p < min {
-                break;
-            }
-            self.s = after;
-            let apply = eval && !(op == 1 && a != 0 || op == 2 && a == 0);
-            let right = self.expr(p + 1, d, apply)?;
-            if eval {
-                a = if apply {
-                    binary(op, a, right)?
-                } else {
-                    u64::from(op == 1)
-                };
+            } else if eval {
+                a=if op==1 {1} else {0};
             }
         }
-        if min == 0 && self.take(b'?') {
-            let yes = self.expr(0, d, eval && a != 0)?;
-            if !self.take(b':') {
-                return None;
-            }
-            let no = self.expr(0, d, eval && a == 0)?;
-            a = choose(a != 0, yes, no);
+        if min==0 && self.take(b'?') {
+            let Some(yes)=self.expr(0,d,eval && a!=0) else {return None;};
+            if !self.take(b':') {return None;}
+            let Some(no)=self.expr(0,d,eval && a==0) else {return None;};
+            a=picked(a!=0,yes,no);
         }
         Some(a)
     }
 }
-fn rule(m: &[u8], n: u64) -> Option<u64> {
-    let Some(line) = translation(m, b"").and_then(|meta| {
-        meta.split(|&b| b == b'\n' || b == 0)
-            .find_map(|s| s.strip_prefix(b"Plural-Forms:"))
-    }) else {
-        return Some(u64::from(n != 1));
-    };
-    let i = line.iter().position(|&b| b == b';')?;
-    let (counts, rest) = (line.get(..i)?, line.get(i + 1..)?);
-    let a = counts.trim_ascii().strip_prefix(b"nplurals=")?;
-    let count = Expr { s: a, n, budget: 0 }.decimal()?;
-    if count == 0 {
-        return Some(0);
+/// What follows `Plural-Forms:` in its line of the entry for the empty key.
+fn plural_forms(m:&[u8])->Option<&[u8]> {
+    let Some(meta)=translation(m,b"") else {return None;};
+    let mut rest=meta;
+    loop
+        decreases rest.len()
+    {
+        let mut end=0;
+        while end<rest.len() && *at(rest,end)!=b'\n' && *at(rest,end)!=0
+            invariant end<=rest.len(),
+            decreases rest.len()-end
+        {
+            end+=1;
+        }
+        let line=head(rest,end);
+        if prefix(line,b"Plural-Forms:") {return Some(tail(line,13));}
+        if end==rest.len() {return None;}
+        rest=tail(rest,end+1);
     }
-    let e = rest.trim_ascii_start().strip_prefix(b"plural=")?;
-    let mut parser = Expr {
-        s: e,
-        n,
-        budget: 512,
-    };
-    let which = parser.expr(0, 32, true)?;
-    if !parser.take(b';') || !index_ok(which, count) {
-        return None;
-    }
+}
+/// Which of the forms the rule of the file wants for `n`.
+fn rule(m:&[u8],n:u64)->Option<u64> {
+    let Some(line)=plural_forms(m) else {return Some(if n!=1 {1} else {0});};
+    let i=position(line,b';');
+    if i==line.len() {return None;}
+    let counts=trim(head(line,i));
+    let rest=trim(tail(line,i+1));
+    if !prefix(counts,b"nplurals=") {return None;}
+    let mut counter=Expr {s:tail(counts,9),n,budget:0};
+    let Some(count)=counter.decimal() else {return None;};
+    if count==0 {return Some(0);}
+    if !prefix(rest,b"plural=") {return None;}
+    let mut parser=Expr {s:tail(rest,7),n,budget:512};
+    let Some(which)=parser.expr(0,32,true) else {return None;};
+    if !parser.take(b';') || !index_ok(which,count) {return None;}
     Some(which)
 }
-fn lookup(m: &[u8], key: &CStr, plural: bool, n: u64) -> Option<*mut c_char> {
-    let t = translation(m, key.to_bytes())?;
-    if !plural {
-        return Some(t.as_ptr().cast_mut().cast());
+}
+verus! {
+/// The place of string `which` in strings that a zero parts. The last one need
+/// not have a zero in `t`.
+fn choice(t:&[u8],which:u64)->(r:Option<usize>)
+    ensures r.is_some() ==> r.unwrap()<t.len(),
+{
+    let mut from=0;
+    let mut left=which;
+    while from<t.len()
+        invariant from<=t.len(),
+        decreases left
+    {
+        if left==0 {return Some(from);}
+        from+=position(tail(t,from),0);
+        if from<t.len() {from+=1;}
+        left-=1;
     }
-    let which = rule(m, n)?;
-    let value = t
-        .split_inclusive(|&b| b == 0)
-        .nth(usize::try_from(which).ok()?)?;
-    Some(value.as_ptr().cast_mut().cast())
+    None
+}
+/// A translation in the file. It is a string that ends in the file.
+fn lookup<'a>(m:&'a [u8],key:&[u8],plural:bool,n:u64)->(r:Option<&'a [u8]>)
+    ensures match r {Some(x)=>exists|from:int|inside(m@,x@,from),None=>true},
+{
+    let Some(t)=translation(m,key) else {return None;};
+    if !plural {return Some(t);}
+    let Some(which)=rule(m,n) else {return None;};
+    let Some(first)=choice(t,which) else {return None;};
+    let text=tail(t,first);
+    let r=Some(text);
+    assert(inside(m@,r.unwrap()@,(choose|k:int|inside(m@,t@,k))+first)) by {
+        let from=choose|from:int|inside(m@,t@,from);
+        assert(text@=~=m@.subrange(from+first,from+first+text@.len()));
+    }
+    r
+}
 }
 fn translate(
     k: *const c_char,
@@ -552,17 +656,17 @@ fn translate(
     if locale.is_null() {
         return fallback;
     }
-    let prior = unsafe { __errno_location().read() };
-    let _lock = Gate::lock();
-    let d = unsafe { get(if k.is_null() { __gettextdomain() } else { k }) };
-    let p = binding(d);
-    let got = if p.is_null() {
-        None
-    } else {
-        let o = unsafe { &mut *p };
-        catalog(o, locale, cat as usize).and_then(|m| lookup(m, unsafe { get(a) }, !b.is_null(), n))
-    };
-    err(prior);
+    let prior = err();
+    let gate = Gate::lock();
+    // SAFETY: the C contract; the name of a locale stays.
+    let got = unsafe {
+        let d = get(if k.is_null() { __gettextdomain() } else { k });
+        selected(&gate, d)
+            .and_then(|o| catalog(o, locale, cat as usize))
+            .and_then(|m| lookup(m, get(a).to_bytes(), !b.is_null(), n))
+    }
+    .map(|t| t.as_ptr().cast_mut().cast());
+    e(prior);
     got.unwrap_or(fallback)
 }
 #[unsafe(no_mangle)]

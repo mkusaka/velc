@@ -26,7 +26,7 @@ units = {
     "pleval": (19, {"": "span_at",
         "value": "binary decimal_step finish_literal",
         "grammar": "skip take decimal precedence operator primary bin select expr evaluate"}),
-    "cat": (42, {"": "secure_policy room path_room header_size word records bound find nul entry", "gettext": "delivery_category singular index_ok choose binary fallback_name"}),
+    "cat": (131, {"": "secure_policy room path_room header_size word records bound find nul entry read_into snapshot snapshot_fd cut expand search message", "gettext": "delivery_category singular index_ok picked binary fallback_name translation position open_catalog read_file load prefix trim operator Expr::take Expr::decimal Expr::expr plural_forms rule choice lookup"}),
     "confquery": (5, {"": "path_value conf_kind conf_budget page_size table_limit"}),
     "postimer": (4, {"": "notification native_handle native_error status_policy"}),
     "cpuclock": (6, {"": "cpu_ticks seconds_difference cpu_id raw_error cpu_error millis"}),
@@ -371,6 +371,10 @@ trust = {
     # Arrays and strings of the C caller, memcpy, an array that is known to have values,
     # a slice as a room, bytes as pointers, and the string at the start of a slice.
     ("caller", "lib"): {"lend", "over", "pointers", "string", "ended", "slice", "measured", "limited", "bytes", "filled", "copy", "array"},
+    # Files and mappings of the kernel, errno, memchr, and the bytes of a handle.
+    ("cat", "standalone"): {"err", "e", "open_file", "close_file", "status", "fill", "region", "body", "seal", "unmap",
+                            "byte_pos", "contents"},
+    ("cat", "gettext"): {"translation", "valid", "block", "discard"},  # the unit mo, malloc and free
     ("glob", "standalone"): {"wordfree_release_slot"},  # one C slot load + native free; allocation/lifetime is caller-owned
     # The promises of a C caller about its memory, C functions and the kernel.
     ("stdio", "buffer"): {"lend", "given", "valued", "copy", "copy_within", "zero", "kernel_read", "kernel_readv",

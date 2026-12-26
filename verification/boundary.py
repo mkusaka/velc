@@ -46,6 +46,7 @@ RLIMITS = {
 # when some of them end.
 ENDLESS = {
     # A signal can interrupt every read.
+    "crates/velc-cat/src/standalone.rs": "read_into",
     "crates/velc-ldso/src/mapping.rs": "contents",
     "crates/velc-lock/src/lib.rs": "queue",
     # A file, a server or the clock decides.

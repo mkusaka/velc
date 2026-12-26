@@ -7718,11 +7718,15 @@
     "anchors": [
       "cat::secure_policy",
       "cat::header_size",
-      "cat::path_room"
+      "cat::path_room",
+      "cat::expand",
+      "cat::search",
+      "cat::snapshot_fd",
+      "cat::read_into"
     ],
-    "property": "Verified secure NLSPATH admission decision, file/payload size relation and bounded expansion writes.",
-    "trust": "Auxv and caller path/env/locale ownership, literal magic, native open/read/mmap/close and copy effects.",
-    "remaining": "Prove full token parser and file acquisition/ownership histories."
+    "property": "No access leaves its array for every name, NLSPATH, LANG and file; the path ends with a zero; a file is taken only if its size is the one that it states.",
+    "trust": "The C caller's string and environment; memchr, nl_langinfo and what each system call does with its memory.",
+    "remaining": "That reading ends if signals interrupt it for ever."
   },
   {
     "symbols": [
@@ -7735,11 +7739,12 @@
       "cat::bound",
       "cat::find",
       "cat::nul",
-      "cat::entry"
+      "cat::entry",
+      "cat::message"
     ],
     "property": "Verified big-endian loads, bounded record search and message result stays in range with accessible NUL.",
-    "trust": "Live read-only snapshot mapping and raw C descriptor lifetime.",
-    "remaining": "Prove completeness for sorted records and native pointer provenance end-to-end."
+    "trust": "The handle came from catopen and is not closed.",
+    "remaining": "That a sorted record is always found; it is tested."
   },
   {
     "symbols": [
@@ -8792,14 +8797,20 @@
       "mo::table_room",
       "mo::index_offset",
       "cat::gettext::index_ok",
-      "cat::gettext::choose",
+      "cat::gettext::picked",
       "cat::gettext::binary",
       "cat::gettext::delivery_category",
-      "cat::gettext::singular"
+      "cat::gettext::singular",
+      "cat::gettext::lookup",
+      "cat::gettext::choice",
+      "cat::gettext::rule",
+      "cat::gettext::Expr::expr",
+      "cat::gettext::load",
+      "cat::gettext::open_catalog"
     ],
-    "property": "Bounded MO tables, exact split string extents, plural operations and supported locale route.",
-    "trust": "Raw C strings, allocator/state locks, file I/O, locale table semantics and expression parser control.",
-    "remaining": "Mechanically connect physical C ownership and complete parser semantics."
+    "property": "For every message file the result is a string that ends in the file. Plural rules are evaluated without overflow and with bounded depth and work; the path of the file fits.",
+    "trust": "The C strings, malloc, the kernel, the lock around the bindings, and the search in the mo component, which is not joined.",
+    "remaining": "Join the proof with that of mo; that the rule has the value of the C expression."
   },
   {
     "symbols": [

@@ -1,14 +1,12 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+use caller::{Room, Text, at, at_mut, ended, head, measured, tail, tail_mut};
 use core::{
-    ffi::{CStr, c_char, c_void},
+    ffi::{c_char, c_void},
     ptr, slice,
 };
 use vstd::prelude::*;
 const BAD: *mut c_void = usize::MAX as *mut c_void;
-const HEAD: usize = 20;
-const PREFIX: usize = size_of::<usize>();
-const PATH: usize = 4096;
 #[cfg(target_arch = "x86_64")]
 #[repr(C)]
 struct Stat {
@@ -59,6 +57,11 @@ unsafe extern "C" {
     fn __errno_location() -> *mut i32;
 }
 verus! {
+const HEAD:usize=20;
+/// A catalogue in memory starts with its length, which `catclose` needs.
+const PREFIX:usize=8;
+const PATH:usize=4096;
+
 fn secure_policy(flag:usize,failed:bool)->(r:bool)
  ensures r==(flag!=0 || failed)
 {flag!=0 || failed}
@@ -141,208 +144,279 @@ fn nul(b:&[u8],start:usize)->(r:Option<usize>)
  None
 }
 }
-fn err() -> i32 {
-    unsafe { __errno_location().read() }
+verus! {
+#[verifier::external_body]
+fn err()->i32 {
+ // SAFETY: the runtime owns an errno slot for every thread.
+ unsafe{__errno_location().read()}
 }
-fn e(v: i32) {
-    unsafe {
-        __errno_location().write(v);
-    }
+#[verifier::external_body]
+fn e(v:i32) {
+ // SAFETY: as in `err`.
+ unsafe{__errno_location().write(v)}
 }
-fn reject(p: *mut c_void, n: usize) -> *mut c_void {
-    if !p.is_null() {
-        unsafe {
-            munmap(p, n);
-        }
-    }
-    e(2);
-    BAD
+/// Opens a file for reading.
+#[verifier::external_body]
+fn open_file(path:&Text<'_,u8>)->Option<i32> {
+ // SAFETY: a `Text` ends with a zero.
+ let fd=unsafe{open(path.place().cast(),0x80800)};
+ if fd<0{None}else{Some(fd)}
 }
-fn read_into(fd: i32, buf: *mut u8, n: usize) -> bool {
-    let mut at = 0;
-    while at < n {
-        let r = unsafe { read(fd, buf.add(at).cast(), n - at) };
-        if r < 0 && err() == 4 {
-            continue;
-        }
-        if r <= 0 || r as usize > n - at {
-            return false;
-        }
-        at += r as usize;
-    }
-    true
+/// Closes a descriptor that came from `open_file`.
+#[verifier::external_body]
+fn close_file(fd:i32) {
+ // SAFETY: no memory.
+ unsafe{close(fd);}
 }
-fn snapshot(p: *const c_char) -> *mut c_void {
-    let fd = unsafe { open(p, 0x80800) };
-    if fd < 0 {
-        return reject(ptr::null_mut(), 0);
-    }
-    let result = snapshot_fd(fd);
-    unsafe {
-        close(fd);
-    }
-    if result == BAD {
-        e(2);
-    }
-    result
+/// The mode and the length of a file.
+#[verifier::external_body]
+fn status(fd:i32)->Option<(u32,i64)> {
+ let mut st=core::mem::MaybeUninit::<Stat>::zeroed();
+ // SAFETY: a live buffer with the layout of the kernel, and zero is a value of it.
+ unsafe{
+  if fstat(fd,st.as_mut_ptr())!=0{return None;}
+  let st=st.assume_init();
+  Some((st.mode,st.len))
+ }
 }
-fn snapshot_fd(fd: i32) -> *mut c_void {
-    let mut st = core::mem::MaybeUninit::<Stat>::zeroed();
-    if unsafe { fstat(fd, st.as_mut_ptr()) } != 0 {
-        return BAD;
-    }
-    let st = unsafe { st.assume_init() };
-    if st.mode & 0xf000 != 0x8000
-        || st.len < HEAD as i64
-        || st.len > i64::from(u32::MAX) + HEAD as i64
-    {
-        return BAD;
-    }
-    let n = st.len as usize;
-    let mut header = [0u8; HEAD];
-    if !read_into(fd, header.as_mut_ptr(), HEAD) {
-        return BAD;
-    }
-    if word(&header, 0) != Some(0xff88ff89) || !word(&header, 8).is_some_and(|b| header_size(n, b))
-    {
-        return BAD;
-    }
-    let m = unsafe { mmap(ptr::null_mut(), n + PREFIX, 3, 0x22, -1, 0) };
-    if m == BAD {
-        return BAD;
-    }
-    let p = m.cast::<u8>();
-    unsafe {
-        m.cast::<usize>().write(n);
-        ptr::copy_nonoverlapping(header.as_ptr(), p.add(PREFIX), HEAD);
-    }
-    if !read_into(fd, unsafe { p.add(PREFIX + HEAD) }, n - HEAD)
-        || unsafe { mprotect(m, n + PREFIX, 1) } != 0
-    {
-        return reject(m, n + PREFIX);
-    }
-    m
+/// One `read` into the array.
+#[verifier::external_body]
+#[inline(always)]
+fn fill(fd:i32,buf:&mut [u8])->isize {
+ // SAFETY: the kernel writes only into the array.
+ unsafe{read(fd,buf.as_mut_ptr().cast(),buf.len())}
 }
+/// Reads until the array is full. False for an error and for the end of the file.
+#[verifier::exec_allows_no_decreases_clause]
+fn read_into(fd:i32,buf:&mut [u8])->(full:bool)
+ ensures final(buf).len()==old(buf).len(),
+{
+ let mut at=0;
+ while at<buf.len()
+ invariant at<=buf.len(),buf.len()==old(buf).len(),
+ {
+  let left=buf.len()-at;
+  let r=fill(fd,tail_mut(buf,at));
+  if r<0 && err()==4{continue;}
+  if r<=0 || r as usize>left{return false;}
+  at+=r as usize;
+ }
+ true
+}
+
+/// A private mapping of the length `n+PREFIX`, which starts with `n`.
+struct Region{start:*mut u8,n:usize}
+#[verifier::external_body]
+fn region(n:usize)->(r:Option<Region>)
+ requires n<=4294967315,
+ ensures r.is_some() ==> r.unwrap().n==n,
+{
+ // SAFETY: a new mapping, which has room for the length.
+ unsafe{
+  let m=mmap(ptr::null_mut(),n+PREFIX,3,0x22,-1,0);
+  if m==BAD{return None;}
+  m.cast::<usize>().write(n);
+  Some(Region{start:m.cast(),n})
+ }
+}
+impl Region {
+ /// The bytes behind the length.
+ #[verifier::external_body]
+ #[inline(always)]
+ fn body(&mut self)->(r:&mut [u8])
+  ensures r.len()==old(self).n,*final(self)==*old(self),
+ {
+  // SAFETY: the bytes of this mapping behind the length; a new mapping is zero.
+  unsafe{slice::from_raw_parts_mut(self.start.add(PREFIX),self.n)}
+ }
+ /// Nobody writes the mapping any more. It is the handle from here on.
+ #[verifier::external_body]
+ fn seal(self)->Option<*mut u8> {
+  // SAFETY: the whole mapping, which nobody else knows.
+  if unsafe{mprotect(self.start.cast(),self.n+PREFIX,1)}!=0{
+   self.unmap();
+   return None;
+  }
+  Some(self.start)
+ }
+ #[verifier::external_body]
+ fn unmap(self) {
+  // SAFETY: as in `seal`.
+  unsafe{munmap(self.start.cast(),self.n+PREFIX);}
+ }
+}
+
+/// The handle of a catalogue. Every error is ENOENT.
+fn snapshot(path:&Text<'_,u8>)->Option<*mut u8> {
+ let r=match open_file(path){
+  Some(fd)=>{
+   let r=snapshot_fd(fd);
+   close_file(fd);
+   r
+  }
+  None=>None,
+ };
+ if r.is_none(){e(2);}
+ r
+}
+fn snapshot_fd(fd:i32)->Option<*mut u8> {
+ let Some((mode,len))=status(fd) else{return None;};
+ if mode&0xf000!=0x8000 || len<20 || len>4294967315{return None;}
+ let n=len as usize;
+ let mut header=[0u8;HEAD];
+ if !read_into(fd,&mut header){return None;}
+ if word(&header,0)!=Some(0xff88ff89){return None;}
+ match word(&header,8){
+  Some(b)=>if !header_size(n,b){return None;},
+  None=>return None,
+ }
+ let Some(mut m)=region(n) else{return None;};
+ let body=m.body();
+ body[..HEAD].copy_from_slice(&header);
+ if !read_into(fd,tail_mut(body,HEAD)){
+  m.unmap();
+  return None;
+ }
+ m.seal()
+}
+
+/// The place of the first `c`, or the length.
+#[verifier::external_body]
+fn byte_pos(b:&[u8],c:u8)->(r:usize)
+ ensures r<=b.len(),
+{
+ // SAFETY: the bytes of the slice.
+ let p=unsafe{memchr(b.as_ptr().cast(),i32::from(c),b.len())};
+ if p.is_null(){b.len()}else{p.addr()-b.as_ptr().addr()}
+}
+fn cut(b:&[u8],stops:&[u8])->(r:usize)
+ ensures r<=b.len(),
+{
+ let mut n=b.len();
+ let mut i=0;
+ while i<stops.len()
+ invariant n<=b.len(),i<=stops.len(),
+ decreases stops.len()-i
+ {
+  let p=byte_pos(b,*at(stops,i));
+  if p<n{n=p;}
+  i+=1;
+ }
+ n
+}
+/// Writes the path that a part of NLSPATH stands for, with a zero at its end.
+/// None if it is too long or asks for something unknown.
+fn expand(template:&[u8],name:&[u8],lang:&[u8],out:&mut [u8;PATH])->(r:Option<usize>)
+ ensures r.is_some() ==> r.unwrap()<PATH && final(out)@[r.unwrap() as int]==0,
+{
+ let mut i=0;
+ let mut p=0;
+ while p<template.len()
+ invariant i<PATH,
+ decreases template.len()-p
+ {
+  let text:&[u8]=if *at(template,p)!=b'%'{
+   head(tail(template,p),1)
+  }else{
+   p+=1;
+   if p>=template.len(){break;}
+   match *at(template,p){
+    b'N'=>name,
+    b'L'=>lang,
+    b'l'=>head(lang,cut(lang,b"_.@")),
+    b't'=>{
+     let from=cut(lang,b"_");
+     let rest=if from<lang.len(){tail(lang,from+1)}else{tail(lang,from)};
+     head(rest,cut(rest,b".@"))
+    }
+    b'c'=>b"UTF-8",
+    b'%'=>head(tail(template,p),1),
+    _=>return None,
+   }
+  };
+  if !path_room(i,text.len()){return None;}
+  Room::over(tail_mut(out,i)).copy(text);
+  i+=text.len();
+  p+=1;
+ }
+ *at_mut(out,i)=0;
+ Some(i)
+}
+/// Tries each part of NLSPATH.
+fn search(name:&Text<'_,u8>,n:&[u8],lang:&[u8],list:&[u8])->Option<*mut u8> {
+ let mut path=list;
+ let mut buf=[0u8;PATH];
+ while path.len()>0
+ decreases path.len()
+ {
+  let z=byte_pos(path,b':');
+  let more=z<path.len();
+  let Some(part)=path.get(..z) else{break;};
+  if let Some(i)=expand(part,n,lang,&mut buf){
+   if i==0 && !more{break;}
+   let k=if i==0{snapshot(name)}else{snapshot(&ended(&buf,Ghost(i as int)))};
+   if k.is_some(){return k;}
+  }
+  if !more{break;}
+  path=tail(path,z+1);
+ }
+ None
+}
+}
+/// # Safety
+/// As for `measured`, or `p` is null.
 unsafe fn str_at<'a>(p: *const c_char) -> &'a [u8] {
     if p.is_null() {
         b""
     } else {
-        unsafe { CStr::from_ptr(p) }.to_bytes()
+        // SAFETY: the contract.
+        unsafe { measured(p.cast()) }
     }
 }
 fn secure() -> bool {
     let previous = err();
     e(0);
+    // SAFETY: the function has no precondition.
     let flag = unsafe { __getauxval(23) };
     let failed = err() != 0;
     e(previous);
     secure_policy(flag, failed)
-}
-fn byte_pos(b: &[u8], c: u8) -> usize {
-    let p = unsafe { memchr(b.as_ptr().cast(), i32::from(c), b.len()) };
-    if p.is_null() {
-        b.len()
-    } else {
-        p.addr() - b.as_ptr().addr()
-    }
-}
-fn cut(b: &[u8], stops: &[u8]) -> usize {
-    let mut n = b.len();
-    for &c in stops {
-        n = n.min(byte_pos(b, c));
-    }
-    n
-}
-fn expand(template: &[u8], name: &[u8], lang: &[u8], out: *mut u8) -> Result<usize, ()> {
-    let mut i = 0;
-    let mut p = 0;
-    while let Some(&c) = template.get(p) {
-        let literal = [c];
-        let text = if c != b'%' {
-            literal.as_slice()
-        } else {
-            p += 1;
-            match template.get(p).copied() {
-                Some(b'N') => name,
-                Some(b'L') => lang,
-                Some(b'l') => lang.get(..cut(lang, b"_.@")).unwrap_or(b""),
-                Some(b't') => {
-                    let tail = lang.get(cut(lang, b"_").saturating_add(1)..).unwrap_or(b"");
-                    tail.get(..cut(tail, b".@")).unwrap_or(b"")
-                }
-                Some(b'c') => b"UTF-8",
-                Some(b'%') => b"%",
-                None => break,
-                _ => return Err(()),
-            }
-        };
-        if !path_room(i, text.len()) {
-            return Err(());
-        }
-        unsafe {
-            ptr::copy_nonoverlapping(text.as_ptr(), out.add(i), text.len());
-        }
-        i += text.len();
-        p += 1;
-    }
-    unsafe {
-        out.add(i).write(0);
-    }
-    Ok(i)
 }
 /// # Safety
 /// Name is a readable NUL-terminated C string. Env and locale lifetime obey
 /// their existing public C synchronization rules.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn catopen(name: *const c_char, oflag: i32) -> *mut c_void {
-    let n = unsafe { str_at(name) };
-    if byte_pos(n, b'/') < n.len() {
-        return snapshot(name);
-    }
-    if secure() {
-        e(2);
-        return BAD;
-    }
-    let p = unsafe { getenv(c"NLSPATH".as_ptr()) };
-    if p.is_null() {
-        e(2);
-        return BAD;
-    }
-    let l = unsafe {
-        if oflag != 0 {
-            nl_langinfo((5 << 16) | 65535)
-        } else {
-            getenv(c"LANG".as_ptr())
+    // SAFETY: the contract.
+    let (n, text) = unsafe { (str_at(name), Text::bytes(name.cast())) };
+    let r = if byte_pos(n, b'/') < n.len() {
+        snapshot(&text)
+    } else if secure() {
+        None
+    } else {
+        // SAFETY: constant names, and the strings that these functions give out
+        // stay for the call, by the contract.
+        unsafe {
+            let path = getenv(c"NLSPATH".as_ptr());
+            if path.is_null() {
+                None
+            } else {
+                let lang = if oflag != 0 {
+                    nl_langinfo((5 << 16) | 65535)
+                } else {
+                    getenv(c"LANG".as_ptr())
+                };
+                search(&text, n, str_at(lang), str_at(path))
+            }
         }
     };
-    let l = unsafe { str_at(l) };
-    let mut path = unsafe { str_at(p) };
-    let mut buf = [0u8; PATH];
-    while !path.is_empty() {
-        let z = byte_pos(path, b':');
-        let more = z < path.len();
-        let Some(template) = path.get(..z) else {
-            break;
-        };
-        if let Ok(i) = expand(template, n, l, buf.as_mut_ptr()) {
-            if i == 0 && !more {
-                break;
-            }
-            let k = snapshot(if i == 0 { name } else { buf.as_ptr().cast() });
-            if k != BAD {
-                return k;
-            }
-        }
-        if !more {
-            break;
-        }
-        let Some(next) = path.get(z + 1..) else {
-            break;
-        };
-        path = next;
-    }
-    e(2);
-    BAD
+    r.map_or_else(
+        || {
+            e(2);
+            BAD
+        },
+        <*mut u8>::cast,
+    )
 }
 verus! {
 #[allow(clippy::question_mark)]
@@ -379,6 +453,34 @@ fn entry(b:&[u8],set:u32,msg:u32)->(r:Option<usize>)
  }else{None}
 }
 }
+verus! {
+/// The bytes of a catalogue in memory.
+///
+/// # Safety
+/// `d` came from `region`, and nobody unmaps it during `'a`.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn contents<'a>(d:*mut u8)->(r:&'a [u8])
+ ensures d@.addr+PREFIX+r.len()<=usize::MAX,
+{
+ // SAFETY: the contract; the length is at the start.
+ unsafe{slice::from_raw_parts(d.add(PREFIX),d.cast::<usize>().read())}
+}
+/// A string in the catalogue at `d`, which ends in it.
+///
+/// # Safety
+/// As for `contents`.
+#[inline(always)]
+unsafe fn message(d:*mut u8,set:u32,msg:u32)->(r:Option<*mut u8>)
+ ensures r.is_some() ==> d@.addr+PREFIX<=r.unwrap()@.addr,
+{
+ let b=unsafe{contents(d)};
+ match entry(b,set,msg){
+  Some(at)=>Some(d.with_addr(d.addr()+PREFIX+at)),
+  None=>None,
+ }
+}
+}
 /// # Safety
 /// d names a live handle and is not closed during lookup or while returned
 /// message pointers remain in use. Def may be passed through without reading.
@@ -393,10 +495,9 @@ pub unsafe extern "C" fn catgets(
         e(9);
         return def.cast_mut();
     }
-    let n = unsafe { d.cast::<usize>().read() };
-    let b = unsafe { slice::from_raw_parts(d.cast::<u8>().add(PREFIX), n) };
-    if let Some(at) = entry(b, set as u32, msg as u32) {
-        unsafe { d.cast::<u8>().add(PREFIX + at) }.cast()
+    // SAFETY: the contract.
+    if let Some(p) = unsafe { message(d.cast(), set as u32, msg as u32) } {
+        p.cast()
     } else {
         e(42);
         def.cast_mut()
@@ -410,9 +511,11 @@ pub unsafe extern "C" fn catclose(d: *mut c_void) -> i32 {
         e(9);
         return -1;
     }
-    let n = unsafe { d.cast::<usize>().read() };
-    unsafe { munmap(d, n + PREFIX) };
+    // SAFETY: the contract; the length is at the start.
+    unsafe { munmap(d, d.cast::<usize>().read() + PREFIX) };
     0
 }
 
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
 mod gettext;
