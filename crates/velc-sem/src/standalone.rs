@@ -5,6 +5,7 @@ use core::arch::asm;
 use core::{
     mem::{MaybeUninit, align_of, offset_of, size_of},
     ptr,
+    sync::atomic::{AtomicU32, Ordering::Relaxed},
 };
 use vstd::{
     atomic::{PAtomicU32, PermissionU32},
@@ -77,7 +78,10 @@ unsafe extern "C" {
         f: usize,
     ) -> usize;
     fn __errno_location() -> *mut i32;
+    /// Whether a handler without SA_RESTART was ever installed.
+    static __velc_interrupts: AtomicU32;
 }
+core::arch::global_asm!(".hidden __velc_interrupts");
 
 verus! {
 #[inline(always)]
@@ -185,12 +189,14 @@ fn futex(p: *mut u32, op: usize, value: u32) -> i32 {
     }
     error(out)
 }
-/// The call behind `kernel_wait`.
+/// The call behind `kernel_wait`. The kernel ends a wait with a deadline also
+/// after a handler with SA_RESTART. As in musl such an end looks like a word that
+/// changed, so the wait goes on, until the first handler without that flag.
 #[inline(always)]
 fn futex_wait<T>(at: *mut u32, op: usize, value: u32, time: *const T) -> i32 {
     // SAFETY: the word belongs to a live semaphore, and the deadline is null or
     // one that the caller lets us read. The kernel writes no memory.
-    error(unsafe {
+    let e = error(unsafe {
         __velc_syscall_cp(
             202,
             at.expose_provenance(),
@@ -200,7 +206,13 @@ fn futex_wait<T>(at: *mut u32, op: usize, value: u32, time: *const T) -> i32 {
             0,
             u32::MAX as usize,
         )
-    })
+    });
+    // SAFETY: a static of the signal unit.
+    if e == 4 && unsafe { &__velc_interrupts }.load(Relaxed) == 0 {
+        11
+    } else {
+        e
+    }
 }
 /// `kernel_wait` below for the ordinary compiler: the macro cannot erase the
 /// contract of a function with `atomically`, only a call of it. Both objects
