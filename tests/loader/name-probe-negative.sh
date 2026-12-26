@@ -27,7 +27,11 @@ PY
         echo "name-probe $mode mutation unexpectedly verified" >&2
         exit 1
     fi
-    grep -q 'postcondition not satisfied' "$d/$mode.err"
+    case "$mode" in
+        invalid) expected='postcondition not satisfied' ;;
+        terminator) expected='assertion failed' ;;
+    esac
+    grep -q "$expected" "$d/$mode.err"
     test ! -e "$d/$mode.o"
 done
 echo 'PASS invalid-name miss and missing terminator mutations rejected by name_probe proof'
