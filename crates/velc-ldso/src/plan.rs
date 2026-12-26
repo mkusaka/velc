@@ -1,5 +1,5 @@
 //! Arithmetic decisions of the dynamic linker, separated from its effects.
-//! ELF contents, mappings and relocation writes are trusted, not proved.
+//! The other proofs of this crate use them.
 use vstd::prelude::*;
 
 verus! {

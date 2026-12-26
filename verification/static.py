@@ -303,7 +303,7 @@ trust = {
     # What musl takes for granted as well: the tables of a mapped object, records
     # that the kernel or the static linker made, C strings.
     ("ldso", "tables"): {"image", "image_with", "string"},
-    ("ldso", "records"): {"vector", "vector_mut", "process", "words", "headers", "whole", "header"},
+    ("ldso", "records"): {"vector", "vector_mut", "process", "words", "headers", "whole", "read_header"},
     ("ldso", "relr"): {"adjust", "settle"},
     ("ldso", "shelf"): {"fresh", "over"},  # the allocator, or cells that the caller gives away
     # The kernel: read, pread, mmap, munmap, mprotect, each at a proven place.

@@ -37,7 +37,7 @@ pub open spec fn relr_names(row: Row<usize>, base: usize, k: int, b: usize, at: 
 /// may be written. musl trusts a file as much.
 pub unsafe fn packed(base: usize, table: *const usize, bytes: usize) {
     let n = bytes / 8;
-    let row = unsafe { words(table, n) };
+    let row = unsafe { words(table, bytes) };
     let mut place: usize = 0;
     let mut k: usize = 0;
     while k < n
@@ -75,17 +75,18 @@ pub unsafe fn packed(base: usize, table: *const usize, bytes: usize) {
 #[inline(always)]
 pub unsafe fn relative(base: usize, table: *const usize, bytes: usize) {
     let n = bytes / 24;
-    let row = unsafe { words(table, 3 * n) };
+    let ghost cells = bytes as int / 8;
+    let row = unsafe { words(table, bytes) };
     let mut k: usize = 0;
     while k < n
-        invariant row@.holds(table, 3 * n), k <= n <= usize::MAX / 24,
+        invariant row@.holds(table, cells), k <= n, 3 * n <= cells <= usize::MAX,
         decreases n - k,
     {
-        let info = get(table, 3 * k + 1, Ghost(3 * n), row);
+        let info = get(table, 3 * k + 1, Ghost(cells), row);
         if info as u32 == RELATIVE {
-            let offset = get(table, 3 * k, Ghost(3 * n), row);
-            let addend = get(table, 3 * k + 2, Ghost(3 * n), row);
-            unsafe { settle(base.wrapping_add(offset), base.wrapping_add(addend), Ghost(base), Ghost((table, n as int, k as int)), row) };
+            let offset = get(table, 3 * k, Ghost(cells), row);
+            let addend = get(table, 3 * k + 2, Ghost(cells), row);
+            unsafe { settle(base.wrapping_add(offset), base.wrapping_add(addend), Ghost(base), Ghost((table, cells, k as int)), row) };
         }
         k += 1;
     }
@@ -105,7 +106,7 @@ pub open spec fn rela_names(row: Row<usize>, base: usize, k: int, at: usize, val
 #[inline(always)]
 unsafe fn settle(at: usize, value: usize, Ghost(base): Ghost<usize>, Ghost(from): Ghost<(*const usize, int, int)>,
     Tracked(row): Tracked<&Row<usize>>)
-    requires row.holds(from.0, 3 * from.1), 0 <= from.2 < from.1, rela_names(*row, base, from.2, at, value),
+    requires row.holds(from.0, from.1), 0 <= 3 * from.2 < from.1 - 2, rela_names(*row, base, from.2, at, value),
 {
     // SAFETY: as for `adjust`.
     unsafe { ptr::with_exposed_provenance_mut::<usize>(at).write_volatile(value) }

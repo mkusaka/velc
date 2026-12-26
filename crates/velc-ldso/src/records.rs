@@ -103,11 +103,18 @@ pub fn count(mut pairs: Pairs, key: usize) -> usize {
 pub unsafe fn assign(at: *mut usize, key: usize, value: usize) {
     let (Ghost(n), Tracked(row)) = unsafe { vector_mut(at) };
     let ghost cells = 2 * n + 1;
+    let ghost before = *row;
     let mut i: usize = 0;
     loop
         invariant
             row.holds(at as *const usize, cells), cells == 2 * n + 1, 0 <= i <= n <= usize::MAX / 16,
             row.at(2 * n) == 0,
+            // The tags stay, and so do the values of all other tags.
+            forall|j: int| 0 <= j < cells ==> #[trigger] row.at(j) == if j % 2 == 1 && j < 2 * i && before.at(j - 1) == key {
+                value
+            } else {
+                before.at(j)
+            },
         decreases n - i,
     {
         let k = get(at as *const usize, 2 * i, Ghost(cells), Tracked(&*row));
@@ -191,13 +198,14 @@ impl Words {
     }
 
     /// # Safety
-    /// These `n` words are there, and nobody changes them while the cursor is
-    /// used.
+    /// These `bytes` bytes are there, and nobody changes them while the cursor
+    /// is used.
     #[inline(always)]
-    pub unsafe fn new(at: *const usize, n: usize) -> (r: Self)
-        ensures r.left() == n,
+    pub unsafe fn new(at: *const usize, bytes: usize) -> (r: Self)
+        ensures r.left() == bytes / 8,
     {
-        let row = unsafe { words(at, n) };
+        let row = unsafe { words(at, bytes) };
+        let n = bytes / 8;
         Self { at, i: 0, n, all: Ghost(n as int), row }
     }
 
@@ -252,7 +260,7 @@ impl Relocations {
     /// changes it.
     #[inline(always)]
     pub unsafe fn new(at: *const usize, bytes: usize, addends: bool) -> Self {
-        Self { words: unsafe { Words::new(at, bytes / 8) }, addends }
+        Self { words: unsafe { Words::new(at, bytes) }, addends }
     }
 
     /// The next whole entry.
@@ -332,7 +340,7 @@ impl<'a> Headers<'a> {
             assert(0 <= (left - 1) * step) by (nonlinear_arith) requires left >= 1, step >= 0;
             assert(left >= 2 ==> 0 <= (left - 2) * step) by (nonlinear_arith) requires step >= 0;
         }
-        let header = unsafe { header(self.at, self.next, Ghost(self.n@), Tracked(self.row.borrow())) };
+        let header = unsafe { read_header(self.at, self.next, Ghost(self.n@), Tracked(self.row.borrow())) };
         self.left -= 1;
         if self.left > 0 { self.next += self.step; }
         Some(header)
@@ -380,10 +388,10 @@ unsafe fn process(at: *const usize) -> (r: (Ghost<int>, Tracked<&'static Row<usi
 /// As for `Words::new`.
 #[verifier::external_body]
 #[inline(always)]
-pub unsafe fn words(at: *const usize, n: usize) -> (r: Tracked<&'static Row<usize>>)
-    ensures r@.holds(at, n as int),
+pub unsafe fn words(at: *const usize, bytes: usize) -> (r: Tracked<&'static Row<usize>>)
+    ensures r@.holds(at, bytes as int / 8),
 {
-    let _ = (at, n);
+    let _ = (at, bytes);
     Tracked::assume_new()
 }
 
@@ -413,7 +421,7 @@ fn whole(bytes: &[u8]) -> (r: (*const u8, Tracked<&Row<u8>>))
 /// The precondition: the bytes may be read.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn header(at: *const u8, i: usize, Ghost(n): Ghost<int>, Tracked(row): Tracked<&Row<u8>>) -> Phdr
+unsafe fn read_header(at: *const u8, i: usize, Ghost(n): Ghost<int>, Tracked(row): Tracked<&Row<u8>>) -> Phdr
     requires row.holds(at, n), i + HEADER <= n,
 {
     // SAFETY: the precondition.

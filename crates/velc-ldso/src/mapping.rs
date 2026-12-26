@@ -62,11 +62,11 @@ pub struct Ehdr {
 /// The start of a file: `got` bytes, the last of `HEAD` are zero if it is short.
 pub struct Start {
     pub header: Ehdr,
-    got: usize,
+    pub got: usize,
 }
 
 impl Start {
-    pub closed spec fn table(self) -> int {
+    pub open spec fn table(self) -> int {
         self.header.phentsize * self.header.phnum
     }
 
@@ -173,6 +173,22 @@ pub struct Mapped {
     /// The program headers, if a segment has them.
     pub phdr: usize,
     pub dynv: usize,
+}
+
+impl Mapped {
+    /// What the linker reads later is in the range of the file: the start of
+    /// the dynamic section, the program headers if there are any, and the
+    /// template of the thread-local data.
+    pub open spec fn holds(self, header: Ehdr, s: Survey) -> bool {
+        let end = self.at + self.len;
+        let template = self.base.wrapping_add(s.tls);
+        &&& end <= usize::MAX
+        &&& self.at <= self.dynv && self.dynv + 8 <= end
+        &&& self.phdr != 0 ==> self.at <= self.phdr
+            && headers_fit(self.phdr as int, header.phnum as int, header.phentsize as int, end)
+        &&& s.tls_size != 0 && s.tls_files != 0 ==> self.at <= template && template + s.tls_files <= end
+            && s.tls_files <= s.tls_size
+    }
 }
 
 /// PF_X, PF_W, PF_R to PROT_READ, PROT_WRITE, PROT_EXEC.
@@ -284,6 +300,7 @@ pub fn start(fd: i32, buf: &mut [u8; HEAD]) -> (r: Result<Start, i32>) {
 /// After an error nothing stays mapped.
 pub fn map(fd: i32, start: &Start, buf: &mut [u8; HEAD], separate: Option<&mut [u8]>, page: usize, s: &mut Survey)
     -> (r: Result<Mapped, i32>)
+    ensures r matches Ok(m) ==> m.holds(start.header, *final(s)),
 {
     let size = start.table_size();
     let phoff = start.header.phoff;
@@ -302,7 +319,10 @@ pub fn map(fd: i32, start: &Start, buf: &mut [u8; HEAD], separate: Option<&mut [
     place(fd, start, buf, FILE, page, s)
 }
 
-fn place(fd: i32, start: &Start, bytes: &[u8], from: usize, page: usize, s: &mut Survey) -> Result<Mapped, i32> {
+fn place(fd: i32, start: &Start, bytes: &[u8], from: usize, page: usize, s: &mut Survey)
+    -> (r: Result<Mapped, i32>)
+    ensures r matches Ok(m) ==> m.holds(start.header, *final(s)),
+{
     let (count, step) = (start.header.phnum as usize, start.header.phentsize as usize);
     let Some(headers) = Headers::of_file(bytes, from, count, step) else { return Err(ENOEXEC); };
     *s = survey(headers, page);
@@ -326,10 +346,11 @@ fn place(fd: i32, start: &Start, bytes: &[u8], from: usize, page: usize, s: &mut
 
 #[allow(clippy::too_many_arguments)]
 fn fill(fd: i32, start: &Start, bytes: &[u8], from: usize, page: usize, s: &Survey, low: usize, at: usize, len: usize,
-    Tracked(space): Tracked<&Space>) -> Result<Mapped, i32>
+    Tracked(space): Tracked<&Space>) -> (r: Result<Mapped, i32>)
     requires
         page > 0, low as int % page as int == 0, at as int % page as int == 0, at + len <= usize::MAX,
         space.at() == at, space.len() == len, space.page() == page,
+    ensures r matches Ok(m) ==> m.holds(start.header, *s),
 {
     let (count, step, phoff) = (start.header.phnum as usize, start.header.phentsize as usize, start.header.phoff);
     let size = start.table_size();
@@ -373,9 +394,13 @@ fn fill(fd: i32, start: &Start, bytes: &[u8], from: usize, page: usize, s: &Surv
         let code = last_error();
         if code != ENOSYS { return Err(code); }
     }
-    // The template of the thread-local data is copied from here.
-    if s.tls_size != 0 && !inside(s.tls.wrapping_sub(low), s.tls_files, len) { return Err(ENOEXEC); }
-    if s.tls_size != 0 && s.tls_files > s.tls_size { return Err(ENOEXEC); }
+    // The template of the thread-local data is copied from here. One without
+    // bytes can lie behind the last segment.
+    if s.tls_size != 0 && s.tls_files != 0
+        && (s.tls_files > s.tls_size || !inside(s.tls.wrapping_sub(low), s.tls_files, len))
+    {
+        return Err(ENOEXEC);
+    }
     Ok(Mapped { at, len, base, phdr, dynv: base.wrapping_add(s.dynamic) })
 }
 
@@ -400,11 +425,13 @@ fn table(at: usize, len: usize, there: usize, count: usize, step: usize) -> (r: 
 /// not end inside the file's range.
 fn dynamic(at: usize, len: usize, there: usize, Tracked(space): Tracked<&Space>) -> (r: Option<bool>)
     requires at + len <= usize::MAX, space.at() == at, space.len() == len,
+    ensures r is Some ==> there + 8 <= len,
 {
     let mut i = there;
     let mut found = false;
     while inside(i, 8, len)
-        invariant at + len <= usize::MAX, space.at() == at, space.len() == len,
+        invariant
+            at + len <= usize::MAX, space.at() == at, space.len() == len, there <= i,
         decreases len - i,
     {
         let key = unsafe { word(at + i, Tracked(space)) };

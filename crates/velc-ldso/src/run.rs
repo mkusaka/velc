@@ -149,7 +149,7 @@ pub(crate) unsafe fn constructors(queue: &Shelf<*mut Dso>) {
             calls_done();
             if t.has(dt::INIT_ARRAY) {
                 let array = (*p).at(t.get(dt::INIT_ARRAY));
-                let mut functions = Words::new(array, t.get(dt::INIT_ARRAYSZ) / 8);
+                let mut functions = Words::new(array, t.get(dt::INIT_ARRAYSZ));
                 while let Some(f) = functions.next() {
                     call(f);
                 }
@@ -194,7 +194,7 @@ unsafe extern "C" fn __velc_fini_optional() {
                 let t = (*p).tags();
                 if t.has(dt::FINI_ARRAY) {
                     let array = (*p).at(t.get(dt::FINI_ARRAY));
-                    let mut functions = Words::new(array, t.get(dt::FINI_ARRAYSZ) / 8);
+                    let mut functions = Words::new(array, t.get(dt::FINI_ARRAYSZ));
                     while let Some(f) = functions.next_back() {
                         call(f);
                     }
