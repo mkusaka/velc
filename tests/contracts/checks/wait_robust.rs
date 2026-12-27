@@ -8,7 +8,7 @@ pub fn mutex(kind: u32) -> Mutex {
     m
 }
 
-fn body() -> Tracked<&'static mut Body> {
+pub fn body() -> Tracked<&'static mut Body> {
     Tracked::assume_new()
 }
 

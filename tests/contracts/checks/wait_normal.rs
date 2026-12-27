@@ -27,7 +27,7 @@ check!(robust_list, 3000, |d| {
     ensure!(*core::ptr::with_exposed_provenance::<usize>(at) == head);
     for (i, m) in mutexes.iter().enumerate() {
         if i != gone {
-            ensure!(robust::unlock(m) == 0);
+            ensure!(robust::unlock(m, crate::robust::wait_robust::body()) == 0);
         }
     }
 });
