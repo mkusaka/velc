@@ -50,7 +50,10 @@ units = {
     "shadow": (5, {"": "missing regular roomy"}),
     "wordexp": (4, {"": "grown offset_fits"}),
     "crypt": (8, {"": "select", "des": "salt_bits unsafe_salt", "blowfish": "cost subtype value"}),
-    "ifaddr": (5, {"": "aligned extent mask_byte"}),
+    "ifaddr": (114, {
+        "": "aligned extent mask_byte",
+        "lists": "fit part Last::tie Chain::append Named::text grows table cut give",
+        "buffer": "Buf::new Buf::reserve Buf::push Buf::drop"}),
     "resolver": (255, {"": "Address::new Address::empty Address::wide",
         "transport": ("interval tcp_complete verdict reply_head asks split tcp_step be_bytes all_sent put encode some_server "
                       "open start_tcp waiting asked same_address sender move_answer receive_all transfer all_answered "

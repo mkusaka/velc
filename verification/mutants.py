@@ -391,6 +391,15 @@ ROWS = [
     ("regex", "bounds.rs", "accum", "n <= 255", "n <= 256"),
     # The memory of a buffer: sizes and bounds, the order of the updates, and
     # the right to a block that `realloc` or `free` took.
+    ("ifaddr", "lists.rs", "fit", "if data.len() > IFNAMSIZ {", "if data.len() > IFNAMSIZ + 1 {"),
+    ("ifaddr", "lists.rs", "append", "let size = SIZE + extra;", "let size = SIZE;"),
+    ("ifaddr", "lists.rs", "append", "Last { at: p,", "Last { at: self.first as *mut Storage,"),
+    ("ifaddr", "lists.rs", "tie", "        if self.at.addr() == 0 {\n            return false;\n        }\n", ""),
+    ("ifaddr", "lists.rs", "text", "if n <= IFNAMSIZ { n }", "if n <= IFNAMSIZ + 1 { n }"),
+    ("ifaddr", "lists.rs", "table", "let size = records + bytes;", "let size = records;"),
+    ("ifaddr", "lists.rs", "table", "text.set(used + name.len(), 0);", "text.set(used + name.len() + 1, 0);"),
+    ("ifaddr", "lists.rs", "table", "let records = (n + 1) * 16;", "let records = n * 16;"),
+    ("ifaddr", "lists.rs", "cut", "        if b == 0 {\n            break;\n        }\n", ""),
     ("mntent", "standalone.rs", "unescape", "if n>3{", "if n>1{"),
     ("mntent", "standalone.rs", "unescape", " while i<to\n", " while i<=to\n"),
     ("mntent", "standalone.rs", "unescape", " *at_mut(line,j)=0;\n", ""),

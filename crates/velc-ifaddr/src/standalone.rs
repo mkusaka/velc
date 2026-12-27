@@ -1,5 +1,6 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+#![allow(unused_braces)] // `global` puts them there.
 //! Network interface enumeration over rtnetlink and the two name ioctls.
 use core::{
     ffi::{c_char, c_void},
@@ -10,27 +11,41 @@ use vstd::prelude::*;
 #[path = "../../velc-gate/src/lib.rs"]
 mod gate;
 use gate::{errno, point, publish, raw, set_errno, word};
+#[path = "../../velc-regex/src/block.rs"]
+mod block;
+#[path = "../../velc-regex/src/bounds.rs"]
+#[allow(dead_code)]
+mod bounds;
+#[path = "../../velc-regex/src/buffer.rs"]
+#[allow(dead_code)]
+mod buffer;
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
+#[path = "../../velc-regex/src/heap.rs"]
+mod heap;
+mod lists;
+use caller::{Room, Text};
+use lists::{Entry, IfAddrs, Lists, NameIndex, Names, Part};
 
 unsafe extern "C" {
-    fn calloc(n: usize, size: usize) -> *mut c_void;
-    fn malloc(n: usize) -> *mut c_void;
-    fn realloc(p: *mut c_void, n: usize) -> *mut c_void;
     fn free(p: *mut c_void);
     fn pthread_setcancelstate(state: i32, old: *mut i32) -> i32;
 }
 
-const IFNAMSIZ: usize = 16;
-const HASH: usize = 64;
 const NEWLINK: u16 = 16;
 const AF_INET: u8 = 2;
 const AF_INET6: u8 = 10;
 const AF_PACKET: u16 = 17;
 /// Both `struct ifinfomsg` (16) and `struct ifaddrmsg` (8) follow the header.
 const HEADER: usize = 16;
+
+verus! {
+pub const IFNAMSIZ: usize = 16;
+const HASH: usize = 64;
+pub const SPACE: i32 = 12;
 /// Largest socket address stored: a packet address with 24 address bytes.
 type Any = [u32; 9];
 
-verus! {
 /// Four-byte netlink alignment.
 #[allow(clippy::manual_div_ceil)]
 fn aligned(n: usize) -> (r: usize)
@@ -179,29 +194,6 @@ fn enumerate(family: u8, each: &mut dyn FnMut(Message) -> bool) -> bool {
     ok
 }
 
-#[repr(C)]
-pub struct IfAddrs {
-    next: *mut IfAddrs,
-    name: *mut c_char,
-    flags: u32,
-    address: *mut Any,
-    netmask: *mut Any,
-    /// Broadcast or destination address.
-    other: *mut Any,
-    data: *mut c_void,
-}
-#[repr(C)]
-struct Storage {
-    public: IfAddrs,
-    hash_next: *mut Storage,
-    address: Any,
-    netmask: Any,
-    other: Any,
-    index: u32,
-    name: [u8; IFNAMSIZ + 1],
-}
-const _: () = assert!(size_of::<IfAddrs>() == 56 && size_of::<Storage>().is_multiple_of(8));
-
 /// Write an address and return whether the family and length were usable.
 fn put_address(to: &mut Any, family: u8, data: &[u8], index: u32) -> bool {
     let word = |i: usize| u32_at(data, 4 * i);
@@ -247,146 +239,69 @@ fn put_hardware(to: &mut Any, data: &[u8], index: u32, kind: u16) -> bool {
     true
 }
 
-/// Store a terminated interface name or address label that fits.
-///
-/// # Safety
-/// `p` is an exclusively owned zeroed record.
-unsafe fn store_name(p: *mut Storage, data: &[u8]) {
-    if data.len() < IFNAMSIZ + 1 {
-        // SAFETY: the array has room for the data.
-        unsafe {
-            let name = (&raw mut (*p).name).cast::<u8>();
-            ptr::copy_nonoverlapping(data.as_ptr(), name, data.len());
-            (*p).public.name = name.cast();
+/// One link or address of the kernel. False reports an allocation failure.
+fn add(lists: &mut Lists, m: Message) -> bool {
+    let index = u32_at(m.fixed, 4);
+    let mut e = Entry {
+        flags: 0,
+        address: NOTHING,
+        netmask: NOTHING,
+        other: NOTHING,
+        name: None,
+    };
+    if m.kind == NEWLINK {
+        e.flags = u32_at(m.fixed, 8);
+        let kind = u16_at(m.fixed, 2);
+        let mut statistics: Option<&[u8]> = None;
+        for (tag, data) in Attributes(m.attributes) {
+            match tag {
+                1 => put(&mut e.address, |to| put_hardware(to, data, index, kind)),
+                2 => put(&mut e.other, |to| put_hardware(to, data, index, kind)),
+                3 => e.name = lists::fit(data).or(e.name),
+                7 => statistics = Some(data),
+                _ => {}
+            }
+        }
+        return lists.link(index, e, statistics);
+    }
+    let family = m.fixed.first().copied().unwrap_or(0);
+    for (tag, data) in Attributes(m.attributes) {
+        let write = |to: &mut Any| put_address(to, family, data, index);
+        match tag {
+            // A preceding local address makes this the peer.
+            1 if e.address.there => put(&mut e.other, write),
+            1 => put(&mut e.address, write),
+            2 => {
+                // The peer moves out of the way of the local one.
+                if e.address.there {
+                    e.other = e.address;
+                    e.address.value = [0; 9];
+                }
+                put(&mut e.address, write);
+            }
+            3 => e.name = lists::fit(data).or(e.name),
+            4 => put(&mut e.other, write),
+            _ => {}
         }
     }
-}
-
-struct Lists {
-    first: *mut IfAddrs,
-    last: *mut IfAddrs,
-    hash: [*mut Storage; HASH],
-}
-impl Lists {
-    /// Append one message. False reports an allocation failure.
-    ///
-    /// # Safety
-    /// Every stored pointer refers to a live record of this list.
-    unsafe fn add(&mut self, m: Message) -> bool {
-        let link = m.kind == NEWLINK;
-        let index = u32_at(m.fixed, 4);
-        let family = m.fixed.first().copied().unwrap_or(0);
-        let mut parent = ptr::null_mut::<Storage>();
-        let mut extra = 0;
-        // SAFETY: zeroed records are valid; `s` is exclusively owned until it
-        // is linked, and field borrows below do not overlap.
-        unsafe {
-            if link {
-                extra = Attributes(m.attributes)
-                    .find(|a| a.0 == 7)
-                    .map_or(0, |a| a.1.len());
-            } else {
-                parent = self.hash[index as usize % HASH];
-                while !parent.is_null() && (*parent).index != index {
-                    parent = (*parent).hash_next;
-                }
-                if parent.is_null() {
-                    return true;
-                }
-            }
-            let p = calloc(1, size_of::<Storage>() + extra).cast::<Storage>();
-            if p.is_null() {
-                return false;
-            }
-            let address = &raw mut (*p).address;
-            let other = &raw mut (*p).other;
-            if link {
-                (*p).index = index;
-                (*p).public.flags = u32_at(m.fixed, 8);
-                let kind = u16_at(m.fixed, 2);
-                for (tag, data) in Attributes(m.attributes) {
-                    match tag {
-                        1 if put_hardware(&mut *address, data, index, kind) => {
-                            (*p).public.address = address;
-                        }
-                        2 if put_hardware(&mut *other, data, index, kind) => {
-                            (*p).public.other = other;
-                        }
-                        3 => store_name(p, data),
-                        7 if data.len() <= extra => {
-                            let at = p.add(1).cast::<u8>();
-                            ptr::copy_nonoverlapping(data.as_ptr(), at, data.len());
-                            (*p).public.data = at.cast();
-                        }
-                        _ => {}
-                    }
-                }
-                if !(*p).public.name.is_null() {
-                    let bucket = index as usize % HASH;
-                    (*p).hash_next = self.hash[bucket];
-                    self.hash[bucket] = p;
-                }
-            } else {
-                (*p).public.name = (*parent).public.name;
-                (*p).public.flags = (*parent).public.flags;
-                for (tag, data) in Attributes(m.attributes) {
-                    match tag {
-                        // A preceding local address makes this the peer.
-                        1 => {
-                            let peer = !(*p).public.address.is_null();
-                            let to = if peer { other } else { address };
-                            if put_address(&mut *to, family, data, index) {
-                                if peer {
-                                    (*p).public.other = to;
-                                } else {
-                                    (*p).public.address = to;
-                                }
-                            }
-                        }
-                        2 => {
-                            // The peer moves out of the way of the local one.
-                            if !(*p).public.address.is_null() {
-                                other.write(address.read());
-                                (*p).public.other = other;
-                                address.write([0; 9]);
-                            }
-                            if put_address(&mut *address, family, data, index) {
-                                (*p).public.address = address;
-                            }
-                        }
-                        3 => store_name(p, data),
-                        4 if put_address(&mut *other, family, data, index) => {
-                            (*p).public.other = other;
-                        }
-                        _ => {}
-                    }
-                }
-                if !(*p).public.address.is_null() {
-                    let prefix = m.fixed.get(1).copied().unwrap_or(0);
-                    let mut bytes = [0u8; 16];
-                    for (i, b) in bytes.iter_mut().enumerate() {
-                        *b = mask_byte(prefix, i);
-                    }
-                    let mask = &raw mut (*p).netmask;
-                    if put_address(&mut *mask, family, &bytes, 0) {
-                        (*p).public.netmask = mask;
-                    }
-                }
-            }
-            if (*p).public.name.is_null() {
-                free(p.cast());
-                return true;
-            }
-            let public = p.cast::<IfAddrs>();
-            if self.first.is_null() {
-                self.first = public;
-            } else {
-                (*self.last).next = public;
-            }
-            self.last = public;
+    if e.address.there {
+        let prefix = m.fixed.get(1).copied().unwrap_or(0);
+        let mut bytes = [0u8; 16];
+        for (i, b) in bytes.iter_mut().enumerate() {
+            *b = mask_byte(prefix, i);
         }
-        true
+        put(&mut e.netmask, |to| put_address(to, family, &bytes, 0));
     }
+    lists.address(index, e)
+}
+const NOTHING: Part = Part {
+    there: false,
+    value: [0; 9],
+};
+/// An address, if `write` accepts it. Otherwise `write` changes nothing.
+#[inline(always)]
+fn put(slot: &mut Part, write: impl FnOnce(&mut Any) -> bool) {
+    slot.there |= write(&mut slot.value);
 }
 
 /// # Safety
@@ -407,96 +322,16 @@ pub unsafe extern "C" fn freeifaddrs(mut list: *mut IfAddrs) {
 /// `out` is writable. It is left unchanged on failure.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn getifaddrs(out: *mut *mut IfAddrs) -> i32 {
-    let mut lists = Lists {
-        first: ptr::null_mut(),
-        last: ptr::null_mut(),
-        hash: [ptr::null_mut(); HASH],
-    };
+    let mut lists = Lists::new();
     // SAFETY: the list owns its records; `out` is writable.
     unsafe {
-        if enumerate(0, &mut |m| lists.add(m)) {
-            out.write(lists.first);
+        if enumerate(0, &mut |m| add(&mut lists, m)) {
+            out.write(lists.chain.first());
             0
         } else {
-            freeifaddrs(lists.first);
+            freeifaddrs(lists.chain.first());
             -1
         }
-    }
-}
-
-#[repr(C)]
-pub struct NameIndex {
-    index: u32,
-    name: *mut c_char,
-}
-#[derive(Clone, Copy)]
-struct Named {
-    next: u32,
-    index: u32,
-    len: u8,
-    name: [u8; IFNAMSIZ],
-}
-struct Names {
-    list: *mut Named,
-    count: usize,
-    room: usize,
-    bytes: usize,
-    hash: [u32; HASH],
-}
-impl Names {
-    /// Record a new (index, name) pair. False is an allocation failure.
-    ///
-    /// # Safety
-    /// `list` holds `count` initialized records and `room` slots.
-    unsafe fn add(&mut self, m: Message) -> bool {
-        let tag = 3;
-        let Some((_, data)) = Attributes(m.attributes).find(|a| a.0 == tag) else {
-            return true;
-        };
-        // The payload includes its terminator.
-        let Some(text) = data
-            .split_last()
-            .map(|v| v.1)
-            .filter(|t| t.len() <= IFNAMSIZ)
-        else {
-            return true;
-        };
-        let index = u32_at(m.fixed, 4);
-        let bucket = index as usize % HASH;
-        let mut entry = Named {
-            next: self.hash[bucket],
-            index,
-            len: text.len() as u8,
-            name: [0; IFNAMSIZ],
-        };
-        for (to, from) in entry.name.iter_mut().zip(text) {
-            *to = *from;
-        }
-        // SAFETY: links are one-based positions below `count`.
-        unsafe {
-            let mut at = entry.next;
-            while at != 0 {
-                let old = &*self.list.add(at as usize - 1);
-                if old.index == index && old.len == entry.len && old.name == entry.name {
-                    return true;
-                }
-                at = old.next;
-            }
-            if self.count >= self.room {
-                let room = if self.room == 0 { 8 } else { self.room * 2 + 1 };
-                let list = realloc(self.list.cast(), room * size_of::<Named>()).cast::<Named>();
-                if list.is_null() {
-                    return false;
-                }
-                self.list = list;
-                self.room = room;
-            }
-            self.list.add(self.count).write(entry);
-        }
-        self.count += 1;
-        self.bytes += text.len() + 1;
-        self.hash[bucket] = self.count as u32;
-        true
     }
 }
 
@@ -504,42 +339,24 @@ impl Names {
 #[unsafe(no_mangle)]
 pub extern "C" fn if_nameindex() -> *mut NameIndex {
     let mut state = 0;
-    let mut names = Names {
-        list: ptr::null_mut(),
-        count: 0,
-        room: 0,
-        bytes: 0,
-        hash: [0; HASH],
+    // SAFETY: a valid state and a live output.
+    unsafe { pthread_setcancelstate(1, &raw mut state) };
+    let mut names = Names::new();
+    let found = enumerate(AF_INET, &mut |m| {
+        match Attributes(m.attributes).find(|a| a.0 == 3) {
+            // The payload includes its terminator.
+            Some((_, [text @ .., _])) => names.add(u32_at(m.fixed, 4), text),
+            _ => true,
+        }
+    });
+    let out = if found {
+        names.output()
+    } else {
+        ptr::null_mut()
     };
-    let mut out = ptr::null_mut::<NameIndex>();
-    // SAFETY: the allocation holds count+1 records followed by all names.
-    unsafe {
-        pthread_setcancelstate(1, &raw mut state);
-        if enumerate(AF_INET, &mut |m| names.add(m)) {
-            let table = (names.count + 1) * size_of::<NameIndex>();
-            out = malloc(table + names.bytes).cast();
-        }
-        if !out.is_null() {
-            let mut text = out.add(names.count + 1).cast::<u8>();
-            for i in 0..names.count {
-                let n = &*names.list.add(i);
-                out.add(i).write(NameIndex {
-                    index: n.index,
-                    name: text.cast(),
-                });
-                let len = usize::from(n.len);
-                ptr::copy_nonoverlapping(n.name.as_ptr(), text, len);
-                text.add(len).write(0);
-                text = text.add(len + 1);
-            }
-            out.add(names.count).write(NameIndex {
-                index: 0,
-                name: ptr::null_mut(),
-            });
-        }
-        pthread_setcancelstate(state, ptr::null_mut());
-        free(names.list.cast());
-    }
+    // SAFETY: the state that was read above.
+    unsafe { pthread_setcancelstate(state, ptr::null_mut()) };
+    drop(names);
     set_errno(105);
     out
 }
@@ -599,16 +416,8 @@ pub unsafe extern "C" fn if_indextoname(index: u32, name: *mut c_char) -> *mut c
         }
         return ptr::null_mut();
     }
-    // Bytes after the terminator are cleared, as strncpy does.
-    let mut ended = false;
-    for b in &mut r.name {
-        ended |= *b == 0;
-        if ended {
-            *b = 0;
-        }
-    }
     // SAFETY: caller contract.
-    unsafe { ptr::copy_nonoverlapping(r.name.as_ptr(), name.cast(), IFNAMSIZ) };
+    lists::give(r.name, unsafe { Room::new(name.cast(), IFNAMSIZ) });
     name
 }
 
@@ -617,17 +426,11 @@ pub unsafe extern "C" fn if_indextoname(index: u32, name: *mut c_char) -> *mut c
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn if_nametoindex(name: *const c_char) -> u32 {
     let mut r = Request {
-        name: [0; IFNAMSIZ],
+        // SAFETY: caller contract.
+        name: lists::cut(unsafe { Text::bytes(name.cast()) }),
         index: 0,
         rest: [0; 5],
     };
-    for (i, b) in r.name.iter_mut().enumerate() {
-        // SAFETY: reading stops at the terminator.
-        *b = unsafe { name.cast::<u8>().add(i).read() };
-        if *b == 0 {
-            break;
-        }
-    }
     if request(0x8933, &mut r) {
         r.index as u32
     } else {
