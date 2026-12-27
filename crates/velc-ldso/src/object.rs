@@ -1,5 +1,6 @@
 //! Loaded objects and the ELF records they are described by.
 use super::machine;
+use super::mapping::Range;
 pub(crate) use super::mapping::{Ehdr, PT_DYNAMIC, PT_INTERP, PT_LOAD, PT_TLS};
 use super::records;
 pub(crate) use super::records::{Headers, Pairs, Phdr, Tags};
@@ -89,8 +90,7 @@ pub(crate) struct Dso {
     pub lazy_next: *mut Dso,
     /// Offset, information and addend of imports that wait for a later load.
     pub lazy: Shelf<[usize; 3]>,
-    pub map: usize,
-    pub map_len: usize,
+    pub map: Range,
     pub device: u64,
     pub inode: u64,
     pub relocated: bool,
@@ -147,8 +147,7 @@ impl Dso {
         syms_next: ptr::null_mut(),
         lazy_next: ptr::null_mut(),
         lazy: Shelf::none(),
-        map: 0,
-        map_len: 0,
+        map: Range::none(),
         device: 0,
         inode: 0,
         relocated: false,

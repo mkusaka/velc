@@ -8,7 +8,28 @@ check!(loader_shelf, 5000, |d| {
     ensure!(!p.is_null() && p.is_aligned() && (0..room).all(|i| *p.add(i) == 0));
     p.cast::<u8>().write_bytes(1, 8 * room);
     let s = Shelf::over(p, room);
-    ensure!(s.at == p && s.room == room && s.used == 0);
-    c::release(p.cast());
+    ensure!(s.at == p && s.room == room && s.used == 0 && !s.own);
+    drop(s);
+    // The view of the bytes has the whole array, also without a cell.
+    let mut bytes = Shelf::over(p.cast::<u8>(), 8 * room);
+    let i = d.size(0, 8 * room - 1);
+    {
+        let all = bytes.all();
+        ensure!(all.as_mut_ptr() == p.cast() && all.len() == 8 * room && all.iter().all(|&b| b == 1));
+        all[i] = 7;
+    }
+    ensure!(bytes.read(i) == Some(7) && bytes.room == 8 * room && bytes.used == 0 && Shelf::<u8>::none().all().is_empty());
+    // A block that is given back is used again.
+    give(p, tracked());
+    let mut again = false;
+    let mut all = [ptr::null_mut(); 64];
+    for x in &mut all {
+        *x = core::hint::black_box(cells::<u64>(room)).0;
+        again |= *x == p;
+    }
+    for x in all {
+        give(x, tracked());
+    }
+    ensure!(again);
     ensure!(core::hint::black_box(cells::<u64>(usize::MAX - d.size(0, 100)).0).is_null());
 });

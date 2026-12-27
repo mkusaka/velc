@@ -5,7 +5,7 @@ use vstd::prelude::*;
 /// Scripts recognize this C library family by the text below.
 pub(crate) const USAGE: &core::ffi::CStr = c"musl libc (x86_64)\nVersion %s\nDynamic Program Loader\nUsage: %s [options] [--] pathname%s\n";
 /// The configuration of the system, behind the prefix of the interpreter.
-pub(crate) const PATH_FILE: &core::ffi::CStr = c"%.*s/etc/ld-musl-x86_64.path";
+pub(crate) const PATH_FILE: &[u8] = b"etc/ld-musl-x86_64.path";
 /// DT_INIT is called before the array of an object, and DT_FINI after it.
 pub(crate) const LEGACY_HOOKS: bool = true;
 

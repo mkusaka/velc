@@ -3,8 +3,8 @@
 //! Their sizes and indexes come from files. The array owns the right to its
 //! cells, so no order of calls leaves it, whatever the numbers are.
 use super::memory::{Row, get, put};
-use super::state::zeroed;
-use core::ptr;
+use super::state::{release, zeroed};
+use core::{ptr, slice};
 use vstd::prelude::*;
 
 verus! {
@@ -15,13 +15,19 @@ pub struct Shelf<T> {
     at: *mut T,
     room: usize,
     used: usize,
+    /// The cells are from the allocator, and they are given back with the array.
+    own: bool,
     row: Tracked<Row<T>>,
 }
+
+/// The allocator gave this block, and nobody has given it back.
+pub uninterp spec fn allocated<T>(at: *mut T) -> bool;
 
 impl<T> Shelf<T> {
     #[verifier::type_invariant]
     spec fn valid(self) -> bool {
         self.row@.holds(self.at as *const T, self.room as int) && self.used <= self.room
+            && (self.own ==> allocated(self.at))
     }
 
     pub closed spec fn room(self) -> int { self.room as int }
@@ -34,7 +40,7 @@ impl<T> Shelf<T> {
     pub const fn none() -> (r: Self)
         ensures r.room() == 0, r.list().len() == 0,
     {
-        Self { at: ptr::null_mut(), room: 0, used: 0, row: Tracked(Row::nothing()) }
+        Self { at: ptr::null_mut(), room: 0, used: 0, own: false, row: Tracked(Row::nothing()) }
     }
 
     /// Whether there is an array, which may be empty.
@@ -157,7 +163,7 @@ impl<T> Shelf<T> {
         ensures r.room() == room || r.room() == 0, r.list() == Seq::<T>::empty(),
     {
         let (at, row) = unsafe { cells::<T>(room) };
-        let r = if at.addr() == 0 { Self::none() } else { Self { at, room, used: 0, row } };
+        let r = if at.addr() == 0 { Self::none() } else { Self { at, room, used: 0, own: true, row } };
         proof { assert(r.list() =~= Seq::<T>::empty()); }
         r
     }
@@ -174,7 +180,7 @@ impl<T> Shelf<T> {
             at@.addr + room * vstd::layout::size_of::<T>() <= usize::MAX,
         ensures r.room() == room, r.list() == Seq::<T>::empty(),
     {
-        Self { at, room, used: 0, row: Tracked::assume_new() }
+        Self { at, room, used: 0, own: false, row: Tracked::assume_new() }
     }
 
     /// Give up the array, but not its cells.
@@ -183,6 +189,35 @@ impl<T> Shelf<T> {
         let at = self.at;
         *self = Self::none();
         at
+    }
+
+    /// Give up the array, and its cells if they are from the allocator.
+    pub fn free(self) {
+        proof { use_type_invariant(&self); }
+        if self.own { give(self.at, self.row); }
+    }
+}
+
+impl Shelf<u8> {
+    /// Bytes from the allocator, all zero. There are none if it has no memory; errno
+    /// tells why.
+    #[inline(always)]
+    pub fn bytes(room: usize) -> (r: Self)
+        ensures r.room() == room || r.room() == 0, r.list() == Seq::<u8>::empty(),
+    {
+        // SAFETY: zero is a byte, and every address is aligned for it.
+        unsafe { Self::fresh(room) }
+    }
+
+    /// All cells, also those behind the list.
+    #[verifier::external_body]
+    pub fn all(&mut self) -> (r: &mut [u8])
+        ensures r@.len() == old(self).room(), final(self).room() == old(self).room(),
+            final(self).list().len() == old(self).list().len(),
+    {
+        if self.room == 0 { return &mut []; }
+        // SAFETY: the array owns so many cells, all with a value, and it is borrowed.
+        unsafe { slice::from_raw_parts_mut(self.at, self.room) }
     }
 }
 
@@ -194,10 +229,20 @@ impl<T> Shelf<T> {
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn cells<T>(room: usize) -> (r: (*mut T, Tracked<Row<T>>))
-    ensures r.0@.addr != 0 ==> r.1@.holds(r.0 as *const T, room as int),
+    ensures r.0@.addr != 0 ==> r.1@.holds(r.0 as *const T, room as int) && allocated(r.0),
 {
     // SAFETY: the caller's.
     (unsafe { zeroed::<T>(room) }, Tracked::assume_new())
+}
+
+/// Give a block back to the allocator. It takes the cells, so nothing of it is used
+/// afterwards.
+#[verifier::external_body]
+fn give<T>(at: *mut T, Tracked(row): Tracked<Row<T>>)
+    requires allocated(at),
+{
+    // SAFETY: the precondition.
+    unsafe { release(at) }
 }
 
 }

@@ -212,7 +212,7 @@ units = {
         "relr": "packed rela_names relative",
         "mapping": ("Start::table_size Ehdr::written contents difference dynamic file_header fill half half_of inside long map place protection segment short short_of start "
                     "survey survey_image table word_of"),
-        "shelf": "Shelf::clear Shelf::extend Shelf::fresh Shelf::item Shelf::list Shelf::push Shelf::read Shelf::set Shelf::take",
+        "shelf": "Shelf::bytes Shelf::clear Shelf::extend Shelf::free Shelf::fresh Shelf::item Shelf::list Shelf::push Shelf::read Shelf::set Shelf::take",
         "tables": ("Readable::find Readable::nearest Sym::own Sym::visible Text::equals Text::new Wanted::new by_gnu by_sysv "
                    "eligible gnu_hash listed located stem symbol symbol_count without64"),
         "paths": "at expand found last_slash token token_at tokens",
@@ -550,10 +550,10 @@ trust = {
     ("ldso", "records"): {"vector", "vector_mut", "process", "words", "headers"},
     ("ldso", "relr"): {"adjust", "settle"},
     ("ldso", "stores"): {"target", "source"},
-    ("ldso", "shelf"): {"cells", "over"},  # the allocator, or cells that the caller gives away
+    ("ldso", "shelf"): {"cells", "over", "all", "give"},  # the allocator, or cells that the caller gives away
     # The kernel: read, pread, mmap, munmap, mprotect, each at a proven place.
     ("ldso", "mapping"): {"Space", "last_error", "read_head", "read_on", "read_at", "reserve", "replace",
-                          "clear", "word", "open_up", "unmap", "file_size"},
+                          "clear", "word", "open_up", "unmap", "file_size", "open", "program_path"},
     # x86-64 only: a mapped file has the memory that its headers describe.
     ("ldso", "audit"): {"Memory", "row", "memory"},
 }

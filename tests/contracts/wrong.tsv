@@ -71,3 +71,7 @@ tsd/own_slots	crates/velc-tsd/src/standalone.rs	const SLOTS_OFFSET: usize = 320;
 tsd/own_slots	crates/velc-tsd/src/standalone.rs	        (s.generation, s.value)	        (s.value.addr(), s.value)	both
 tsd/owners	crates/velc-tsd/src/standalone.rs	OWNERS[i].store(generation, Ordering::Relaxed);	OWNERS[i / 2].store(generation, Ordering::Relaxed);	both
 spawn/program_start	crates/velc-spawn/src/child.rs	raw(59, p.file as usize, p.argv as usize, p.env as usize, 0)	raw(59, p.file as usize, p.argv as usize, p.argv as usize, 0)	both
+ldso/loader_shelf	crates/velc-ldso/src/shelf.rs	from_raw_parts_mut(self.at, self.room)	from_raw_parts_mut(self.at, self.used)	both
+ldso/loader_shelf	crates/velc-ldso/src/shelf.rs	unsafe { release(at) }	let _ = at;	both
+ldso/loader_reads	crates/velc-ldso/src/mapping.rs	path.bytes().as_ptr().cast(), CLOEXEC, 0)	path.bytes().as_ptr().add(1).cast(), CLOEXEC, 0)	both
+ldso/loader_reads	crates/velc-ldso/src/mapping.rs	out.as_mut_ptr().cast(), out.len())	out.as_mut_ptr().cast(), out.len() + 1)	both

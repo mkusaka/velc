@@ -4,13 +4,15 @@
 //! are read inside the buffer, and that no replaced page, no byte that is
 //! cleared and no word of the dynamic section lies outside the address range
 //! that the kernel gave for this file.
+use super::files::__velc_open_plain;
 use super::machine;
+use super::paths::Path;
 use super::plan::{ceil, floor};
 #[cfg(verus_keep_ghost)]
 use super::records::headers_fit;
 use super::records::{HEADER, Headers, Phdr, Table};
 use super::state::errno;
-use core::ffi::{c_int, c_void};
+use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 use vstd::prelude::*;
 
@@ -22,6 +24,7 @@ unsafe extern "C" {
     #[allow(clashing_extern_declarations)] // The words of the record.
     fn fstat(fd: c_int, out: *mut [u64; 18]) -> c_int;
     fn mprotect(at: usize, len: usize, prot: c_int) -> c_int;
+    fn readlink(path: *const c_char, out: *mut c_char, len: usize) -> isize;
 }
 
 verus! {
@@ -37,6 +40,7 @@ pub const PT_TLS: u32 = 7;
 pub const PT_GNU_STACK: u32 = 0x6474_e551;
 pub const PT_GNU_RELRO: u32 = 0x6474_e552;
 const TEXTREL: usize = 22;
+const CLOEXEC: i32 = 0o2000000;
 const EINTR: i32 = 4;
 const ENOEXEC: i32 = 8;
 const ENOMEM: i32 = 12;
@@ -196,9 +200,76 @@ impl Space {
     }
 }
 
+/// Where an object is in memory, and the right to unmap it if this linker mapped it.
+#[allow(dead_code)] // The ghost field.
+pub struct Range {
+    at: usize,
+    len: usize,
+    own: bool,
+    space: Tracked<Option<Space>>,
+}
+
+/// The address and the length. A method would be in the object of the verifier only,
+/// because a static has a `Range`.
+pub closed spec fn extent(r: Range) -> (int, int) {
+    (r.at as int, r.len as int)
+}
+
+impl Range {
+    #[verifier::type_invariant]
+    spec fn valid(self) -> bool {
+        self.own ==> (self.space@ matches Some(s) && s.at() == self.at && s.len() == self.len)
+    }
+
+    /// No range.
+    pub const fn none() -> (r: Self)
+        ensures extent(r) == (0int, 0int),
+    {
+        Self::foreign(0, 0)
+    }
+
+    /// The range of an object that the kernel mapped before this linker ran. It is
+    /// never unmapped.
+    pub const fn foreign(at: usize, len: usize) -> (r: Self)
+        ensures extent(r) == (at as int, len as int),
+    {
+        Self { at, len, own: false, space: Tracked(None) }
+    }
+
+    #[inline(always)]
+    pub fn at(&self) -> (r: usize)
+        ensures r == extent(*self).0,
+    {
+        self.at
+    }
+
+    #[inline(always)]
+    pub fn len(&self) -> (r: usize)
+        ensures r == extent(*self).1,
+    {
+        self.len
+    }
+
+    /// Unmap the file, if this linker mapped it, and forget the range.
+    ///
+    /// # Safety
+    /// Nobody uses an address in the range any more.
+    #[inline(always)] // Its symbol would have another number in the object of the verifier.
+    pub unsafe fn give_back(&mut self)
+        ensures extent(*final(self)) == (0int, 0int),
+    {
+        let mut now = Self::none();
+        core::mem::swap(self, &mut now);
+        proof { use_type_invariant(&now); }
+        if now.own { unmap(now.at, now.len, Tracked(now.space.get().tracked_unwrap())); }
+    }
+}
+
 /// A file in memory.
 pub struct Mapped {
+    #[allow(dead_code)] // Only a check of the file asks for it.
     pub at: usize,
+    #[allow(dead_code)] // As above.
     pub len: usize,
     pub base: usize,
     /// The program headers, if a segment has them.
@@ -359,8 +430,8 @@ pub fn has_table(fd: i32, start: &Start) -> (r: Result<(), i32>) {
 /// is refused. The proof that no page outside the range is replaced starts
 /// from it, and nothing here can check it.
 pub unsafe fn map(fd: i32, start: &Start, buf: &mut [u8; HEAD], separate: Option<&mut [u8]>, page: usize, s: &mut Survey,
-    spans: &mut machine::Spans) -> (r: Result<Mapped, i32>)
-    ensures r matches Ok(m) ==> m.holds(start.header, *final(s)),
+    spans: &mut machine::Spans) -> (r: Result<(Mapped, Range), i32>)
+    ensures r matches Ok(m) ==> m.0.holds(start.header, *final(s)) && extent(m.1) == (m.0.at as int, m.0.len as int),
 {
     let size = start.table_size();
     let phoff = start.header.phoff;
@@ -383,8 +454,8 @@ pub unsafe fn map(fd: i32, start: &Start, buf: &mut [u8; HEAD], separate: Option
 /// As for `map`.
 #[allow(clippy::absurd_extreme_comparisons)] // LARGEST may be every address.
 unsafe fn place(fd: i32, start: &Start, bytes: &[u8], from: usize, page: usize, s: &mut Survey,
-    spans: &mut machine::Spans) -> (r: Result<Mapped, i32>)
-    ensures r matches Ok(m) ==> m.holds(start.header, *final(s)),
+    spans: &mut machine::Spans) -> (r: Result<(Mapped, Range), i32>)
+    ensures r matches Ok(m) ==> m.0.holds(start.header, *final(s)) && extent(m.1) == (m.0.at as int, m.0.len as int),
 {
     let (count, step) = (start.header.phnum as usize, start.header.phentsize as usize);
     let Some(headers) = Table::new(bytes, from, count, step) else { return Err(ENOEXEC); };
@@ -413,8 +484,13 @@ unsafe fn place(fd: i32, start: &Start, bytes: &[u8], from: usize, page: usize, 
             Err(code) => Err(code),
         }
     };
-    if done.is_err() { unmap(at, len, space); }
-    done
+    match done {
+        Ok(m) => Ok((m, Range { at, len, own: true, space: Tracked(Some(space.get())) })),
+        Err(code) => {
+            unmap(at, len, space);
+            Err(code)
+        },
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -423,7 +499,7 @@ fn fill(fd: i32, start: &Start, headers: &Table, page: usize, s: &Survey, low: u
     requires
         page > 0, low as int % page as int == 0, at as int % page as int == 0, at + len <= usize::MAX,
         space.at() == at, space.len() == len, space.page() == page,
-    ensures r matches Ok(m) ==> m.holds(start.header, *s),
+    ensures r matches Ok(m) ==> m.holds(start.header, *s) && m.at == at && m.len == len,
 {
     let (count, step, phoff) = (start.header.phnum as usize, start.header.phentsize as usize, start.header.phoff);
     let size = start.table_size();
@@ -572,12 +648,27 @@ fn read_at(fd: i32, buf: &mut [u8], from: usize, n: usize, place: usize) -> (r: 
 }
 
 /// The size of a file.
-#[allow(dead_code)] // Used where files are checked.
 #[verifier::external_body]
 pub fn file_size(fd: i32) -> Option<usize> {
     let mut stat = [0u64; 18];
     // SAFETY: the kernel's record has 144 or 128 bytes, and the size is the seventh word.
     if unsafe { fstat(fd, &raw mut stat) } != 0 { None } else { Some(stat[6] as usize) }
+}
+
+/// Open a file to read it. An error is below zero.
+#[verifier::external_body]
+pub fn open(path: &Path) -> i32 {
+    // SAFETY: the type says that a zero byte ends the path.
+    unsafe { __velc_open_plain(path.bytes().as_ptr().cast(), CLOEXEC, 0) }
+}
+
+/// Store the path of the program, without a zero byte. An error is below zero.
+#[verifier::external_body]
+pub fn program_path(out: &mut [u8]) -> (r: isize)
+    ensures final(out)@.len() == old(out)@.len(), r <= final(out)@.len(),
+{
+    // SAFETY: the bytes are borrowed.
+    unsafe { readlink(c"/proc/self/exe".as_ptr(), out.as_mut_ptr().cast(), out.len()) }
 }
 
 /// The little-endian numbers at byte `i` of a file.

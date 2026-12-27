@@ -1559,8 +1559,8 @@ pub(crate) unsafe fn program(d: &mut Dso, interpreter: usize) -> bool {
         sealed: d.relro.1.wrapping_sub(d.relro.0),
         headers: d.phdr.addr(),
         interpreter,
-        at: d.map,
-        len: d.map_len,
+        at: d.map.at(),
+        len: d.map.len(),
     };
     // SAFETY: the kernel mapped it as its headers say.
     unsafe {

@@ -2,15 +2,15 @@
 use super::files::__velc_open_plain;
 use super::lookup::{Query, same};
 use super::machine;
-use super::mapping::{self, HEAD, Mapped, Start, Survey};
+use super::mapping::{self, HEAD, Mapped, Range, Start, Survey};
 use super::object::*;
-use super::paths;
+use super::paths::{self, Path};
 use super::plan;
 use super::records;
 use super::shelf::Shelf;
 use super::state::*;
 use core::ffi::{CStr, c_char, c_int};
-use core::{ptr, slice};
+use core::ptr;
 
 const NAME_MAX: usize = 255;
 const PATH_MAX: usize = 4096;
@@ -23,10 +23,7 @@ const ENAMETOOLONG: c_int = 36;
 
 unsafe extern "C" {
     fn __velc_close_plain(fd: c_int) -> c_int;
-    fn munmap(at: usize, len: usize) -> c_int;
     fn fstat(fd: c_int, out: *mut Stat) -> c_int;
-    fn readlink(path: *const c_char, out: *mut c_char, len: usize) -> isize;
-    fn snprintf(out: *mut c_char, len: usize, format: *const c_char, ...) -> c_int;
     fn strlen(s: *const c_char) -> usize;
     fn pthread_getattr_default_np(attr: *mut Attr) -> c_int;
     fn pthread_setattr_default_np(attr: *const Attr) -> c_int;
@@ -48,9 +45,10 @@ unsafe fn text(s: *const c_char) -> &'static [u8] {
     unsafe { CStr::from_ptr(s) }.to_bytes()
 }
 unsafe fn after_slash(s: *const c_char) -> *const c_char {
-    let bytes = unsafe { text(s) };
-    let at = bytes.iter().rposition(|&c| c == b'/').map_or(0, |i| i + 1);
-    unsafe { s.add(at) }
+    // With the zero byte, which the name has too.
+    let whole = unsafe { CStr::from_ptr(s) }.to_bytes_with_nul();
+    let name = paths::last_slash(whole).and_then(|at| whole.get(at + 1..));
+    name.unwrap_or(whole).as_ptr().cast()
 }
 
 /// A stack size request in PT_GNU_STACK raises the default for new threads.
@@ -81,18 +79,17 @@ pub(crate) unsafe fn kernel_mapped(d: *mut Dso) {
         stack_request(s.stack);
         let low = plan::floor(s.low, STATE.page);
         let high = plan::ceil(s.high, STATE.page).unwrap_or(low);
-        d.map = d.base.wrapping_add(low);
-        d.map_len = high.wrapping_sub(low);
+        d.map = Range::foreign(d.base.wrapping_add(low), high.wrapping_sub(low));
         d.kernel_mapped = true;
     }
 }
 
+/// # Safety
+/// Nobody uses the object any more, and nothing refers to it.
 pub(crate) unsafe fn unmap(d: *mut Dso) {
     unsafe {
         machine::forget(d);
-        if (*d).map != 0 && (*d).map_len != 0 {
-            munmap((*d).map, (*d).map_len);
-        }
+        (*d).map.give_back();
     }
 }
 
@@ -101,12 +98,12 @@ pub(crate) unsafe fn unmap(d: *mut Dso) {
 /// path of the interpreter, as `Mapped` has it.
 pub(crate) unsafe fn map(fd: c_int, d: &mut Dso) -> Option<(usize, usize)> {
     let mut survey = Survey::NONE;
-    let mut separate = ptr::null_mut();
+    let mut separate = Shelf::none();
     unsafe {
         let done = map_with(fd, &mut survey, &mut separate, &mut d.spans);
-        release(separate);
+        separate.free();
         stack_request(survey.stack);
-        let (start, mapped) = match done {
+        let (start, mapped, range) = match done {
             Ok(done) => done,
             Err(code) => {
                 machine::forget(d);
@@ -114,8 +111,7 @@ pub(crate) unsafe fn map(fd: c_int, d: &mut Dso) -> Option<(usize, usize)> {
                 return None;
             }
         };
-        d.map = mapped.at;
-        d.map_len = mapped.len;
+        d.map = range;
         d.base = mapped.base;
         d.relro = survey.relro;
         if mapped.phdr != 0 {
@@ -136,28 +132,26 @@ pub(crate) unsafe fn map(fd: c_int, d: &mut Dso) -> Option<(usize, usize)> {
 unsafe fn map_with(
     fd: c_int,
     survey: &mut Survey,
-    separate: &mut *mut u8,
+    separate: &mut Shelf<u8>,
     spans: &mut machine::Spans,
-) -> Result<(Start, Mapped), c_int> {
+) -> Result<(Start, Mapped, Range), c_int> {
     let mut buf = [0; HEAD];
     let start = mapping::start(fd, &mut buf)?;
     let size = start.table_size();
     let mut table = None;
     if size > HEAD - size_of::<Ehdr>() {
         mapping::has_table(fd, &start)?;
-        unsafe {
-            *separate = zeroed(size);
-            if separate.is_null() {
-                return Err(errno());
-            }
-            // SAFETY: it has this size, and only this function uses it.
-            table = Some(slice::from_raw_parts_mut(*separate, size));
+        *separate = Shelf::bytes(size);
+        if !separate.made() {
+            return Err(errno());
         }
+        table = Some(separate.all());
     }
     // SAFETY: `STATE.page` is AT_PAGESZ. `__velc_ld_symbols` takes it from the
     // auxiliary vector before any file is mapped, and nobody changes it later.
-    let mapped = unsafe { mapping::map(fd, &start, &mut buf, table, STATE.page, survey, spans) }?;
-    Ok((start, mapped))
+    let (mapped, range) =
+        unsafe { mapping::map(fd, &start, &mut buf, table, STATE.page, survey, spans) }?;
+    Ok((start, mapped, range))
 }
 
 /// Outcome of a search along one path list.
@@ -168,11 +162,14 @@ enum Search {
     Inhibit,
 }
 
-unsafe fn along(
-    name: *const c_char,
-    list: *const c_char,
-    buf: &mut [u8; 2 * NAME_MAX + 2],
-) -> Search {
+/// Open a file of a directory, whose path is then in `buf`. None if there is no
+/// room for the path.
+fn open_in(dir: &[u8], name: &[u8], buf: &mut [u8]) -> Option<c_int> {
+    let n = paths::join(dir, name, buf)?;
+    Some(mapping::open(&Path::new(buf, n)?))
+}
+
+unsafe fn along(name: &[u8], list: *const c_char, buf: &mut [u8; 2 * NAME_MAX + 2]) -> Search {
     let mut rest = unsafe { text(list) };
     loop {
         let skip = rest
@@ -190,27 +187,16 @@ unsafe fn along(
         if len > c_int::MAX as usize {
             return Search::Absent;
         }
-        unsafe {
-            let out = buf.as_mut_ptr().cast::<c_char>();
-            let n = snprintf(
-                out,
-                buf.len(),
-                c"%.*s/%s".as_ptr(),
-                len as c_int,
-                rest.as_ptr(),
-                name,
-            );
-            if n >= 0 && (n as usize) < buf.len() {
-                let fd = __velc_open_plain(out, CLOEXEC, 0);
-                if fd >= 0 {
-                    return Search::Open(fd);
-                }
-                if !matches!(errno(), ENOENT | ENOTDIR | EACCES | ENAMETOOLONG) {
-                    return Search::Inhibit;
-                }
+        let (dir, more) = rest.split_at_checked(len).unwrap_or((rest, &[]));
+        if let Some(fd) = open_in(dir, name, buf) {
+            if fd >= 0 {
+                return Search::Open(fd);
+            }
+            if !matches!(errno(), ENOENT | ENOTDIR | EACCES | ENAMETOOLONG) {
+                return Search::Inhibit;
             }
         }
-        rest = rest.get(len..).unwrap_or(&[]);
+        rest = more;
     }
 }
 
@@ -237,11 +223,7 @@ unsafe fn fix_rpath(d: *mut Dso, buf: &mut [u8; 2 * NAME_MAX + 2]) -> bool {
             if STATE.secure {
                 return true;
             }
-            let n = readlink(
-                c"/proc/self/exe".as_ptr(),
-                buf.as_mut_ptr().cast(),
-                buf.len(),
-            );
+            let n = mapping::program_path(buf);
             if n < 0 {
                 return matches!(errno(), ENOENT | ENOTDIR | EACCES);
             }
@@ -262,14 +244,12 @@ unsafe fn fix_rpath(d: *mut Dso, buf: &mut [u8; 2 * NAME_MAX + 2]) -> bool {
         };
         // The strings are in memory, so only their product can be too large.
         let size = tokens.saturating_mul(origin.len());
-        let mut out = Shelf::<u8>::fresh(size.saturating_add(raw.len() + 1));
-        let done = paths::expand(raw, origin, &mut out);
-        let out = out.take();
-        if !done {
-            release(out);
+        let mut out = Shelf::bytes(size.saturating_add(raw.len() + 1));
+        if !paths::expand(raw, origin, &mut out) {
+            out.free();
             return false;
         }
-        (*d).rpath = out.cast();
+        (*d).rpath = out.take().cast();
         true
     }
 }
@@ -283,36 +263,32 @@ unsafe fn system_path() -> *const c_char {
         }
         // An interpreter in "/lib" makes the prefix empty, and one in
         // "/opt/lib" makes it "/opt".
-        let own = text(LIBC.name);
-        let mut prefix = 0;
-        if own.first() == Some(&b'/') {
-            let mut slashes = own.iter().enumerate().rev().filter(|(_, c)| **c == b'/');
-            let _ = slashes.next();
-            prefix = slashes.next().map_or(0, |(i, _)| i);
-            if prefix >= PATH_MAX {
-                prefix = 0;
-            }
+        let mut prefix = text(LIBC.name);
+        if prefix.first() != Some(&b'/') {
+            prefix = &[];
         }
+        for _ in 0..2 {
+            let above = paths::last_slash(prefix).and_then(|at| prefix.get(..at));
+            prefix = above.unwrap_or(&[]);
+        }
+        if prefix.len() >= PATH_MAX {
+            prefix = &[];
+        }
+        // There is always room.
         let mut file = [0u8; PATH_MAX + 32];
-        snprintf(
-            file.as_mut_ptr().cast(),
-            file.len(),
-            machine::PATH_FILE.as_ptr(),
-            prefix as c_int,
-            LIBC.name,
-        );
-        let fd = __velc_open_plain(file.as_ptr().cast(), CLOEXEC, 0);
+        let fd = open_in(prefix, machine::PATH_FILE, &mut file).unwrap_or(-1);
         if fd >= 0 {
-            let mut st: Stat = core::mem::zeroed();
-            let size = if fstat(fd, &raw mut st) == 0 {
-                st.size as usize
-            } else {
-                0
+            let size = mapping::file_size(fd).unwrap_or(0);
+            let mut store = Shelf::bytes(size.saturating_add(1));
+            // The last byte stays zero.
+            let done = match store.all().split_last_mut() {
+                Some((_, bytes)) => mapping::contents(fd, bytes),
+                None => false,
             };
-            let store = zeroed::<u8>(size.saturating_add(1));
-            STATE.sys_path = store.cast();
-            if store.is_null() || !mapping::contents(fd, slice::from_raw_parts_mut(store, size)) {
-                release(store);
+            if done {
+                STATE.sys_path = store.take().cast();
+            } else {
+                store.free();
                 STATE.sys_path = EMPTY;
             }
             __velc_close_plain(fd);
@@ -377,7 +353,7 @@ pub(crate) unsafe fn library(name: *const c_char, needed_by: *mut Dso) -> *mut D
             }
             let mut found = Search::Absent;
             if !STATE.env_path.is_null() {
-                found = along(name, STATE.env_path, &mut buf);
+                found = along(bytes, STATE.env_path, &mut buf);
             }
             let mut p = needed_by;
             while matches!(found, Search::Absent) && !p.is_null() {
@@ -385,12 +361,12 @@ pub(crate) unsafe fn library(name: *const c_char, needed_by: *mut Dso) -> *mut D
                     found = Search::Inhibit;
                 }
                 if !(*p).rpath.is_null() {
-                    found = along(name, (*p).rpath, &mut buf);
+                    found = along(bytes, (*p).rpath, &mut buf);
                 }
                 p = (*p).needed_by;
             }
             if matches!(found, Search::Absent) {
-                found = along(name, system_path(), &mut buf);
+                found = along(bytes, system_path(), &mut buf);
             }
             (
                 if let Search::Open(fd) = found { fd } else { -1 },
@@ -599,13 +575,12 @@ pub(crate) unsafe fn preload(list: *const c_char) {
     unsafe {
         let separator = |c: &u8| matches!(c, b' ' | b'\t'..=b'\r' | b':');
         for part in text(list).split(separator).filter(|part| !part.is_empty()) {
-            let mut copy = Shelf::<u8>::fresh(part.len() + 1);
+            let mut copy = Shelf::bytes(part.len() + 1);
             let done = copy.extend(part) && copy.push(0);
-            let copy = copy.take();
             if done {
-                library(copy.cast(), ptr::null_mut());
+                library(copy.all().as_ptr().cast(), ptr::null_mut());
             }
-            release(copy);
+            copy.free();
             if !done {
                 return;
             }

@@ -28,18 +28,25 @@ unsafe extern "C" {
     fn pthread_self() -> *mut c_void;
 }
 
-pub(crate) unsafe fn exclusive() {
+pub(crate) fn exclusive() {
+    // SAFETY: the lock of this file, which is all zero at first.
     unsafe { pthread_rwlock_wrlock(&raw mut LOCK) };
 }
-pub(crate) unsafe fn shared() {
+pub(crate) fn shared() {
+    // SAFETY: as above.
     unsafe { pthread_rwlock_rdlock(&raw mut LOCK) };
 }
+/// # Safety
+/// This thread holds the lock, and it uses nothing that the lock protects after this.
 pub(crate) unsafe fn unlock() {
     unsafe { pthread_rwlock_unlock(&raw mut LOCK) };
 }
-unsafe fn calls() {
+fn calls() {
+    // SAFETY: as above.
     unsafe { pthread_mutex_lock(&raw mut CALLS) };
 }
+/// # Safety
+/// As for `unlock`.
 unsafe fn calls_done() {
     unsafe { pthread_mutex_unlock(&raw mut CALLS) };
 }

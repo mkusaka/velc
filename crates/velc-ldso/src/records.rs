@@ -347,6 +347,7 @@ pub unsafe fn auxiliary(stack: *const usize) -> *const usize
     requires stacked(stack),
 {
     let (Ghost(n), Tracked(row)) = unsafe { process(stack) };
+    let tracked row = &row;
     let mut i = get(stack, 0, Ghost(n), Tracked(row)) + 2;
     while get(stack, i, Ghost(n), Tracked(row)) != 0
         invariant row.holds(stack, n), i < n - 1, row.at(n - 2) == 0,
@@ -355,6 +356,72 @@ pub unsafe fn auxiliary(stack: *const usize) -> *const usize
         i += 1;
     }
     cell(stack, i + 1, Ghost(n), Tracked(row))
+}
+
+/// The arguments of a new process, on its stack.
+#[allow(dead_code)] // The ghost fields.
+pub struct Arguments {
+    stack: *const usize,
+    n: Ghost<int>,
+    row: Tracked<Row<usize>>,
+}
+
+impl Arguments {
+    #[verifier::type_invariant]
+    spec fn valid(self) -> bool {
+        self.row@.holds(self.stack, self.n@) && self.row@.at(0) + 3 < self.n@ <= usize::MAX
+    }
+
+    pub closed spec fn count(self) -> int {
+        self.row@.at(0) as int
+    }
+
+    /// Argument `i`.
+    pub closed spec fn nth(self, i: int) -> usize {
+        self.row@.at(i + 1)
+    }
+
+    /// # Safety
+    /// This is the stack as the kernel made it, and nobody else uses the arguments and
+    /// their count while this is used.
+    pub unsafe fn new(stack: *mut usize) -> Self
+        requires stacked(stack as *const usize),
+    {
+        let (n, row) = unsafe { process(stack as *const usize) };
+        Self { stack: stack as *const usize, n, row }
+    }
+
+    /// The address of argument `i`, or zero behind the last one.
+    pub fn argument(&self, i: usize) -> (r: usize)
+        ensures r == if i < self.count() { self.nth(i as int) } else { 0 },
+    {
+        proof { use_type_invariant(self); }
+        if i >= get(self.stack, 0, Ghost(self.n@), Tracked(self.row.borrow())) { return 0; }
+        get(self.stack, i + 1, Ghost(self.n@), Tracked(self.row.borrow()))
+    }
+
+    /// Leave out the first arguments, but not more than there are. The stack that begins with
+    /// the count of the others.
+    pub fn skip(self, k: usize) -> *mut usize {
+        proof { use_type_invariant(&self); }
+        let (stack, n) = (self.stack, self.n);
+        let tracked mut row = self.row.get();
+        let count = get(stack, 0, Ghost(n@), Tracked(&row));
+        let k = if k > count { count } else { k };
+        shorten(stack, k, n, Tracked(&mut row));
+        cell(stack, k, n, Tracked(&row)) as *mut usize
+    }
+}
+
+/// Store the count of the arguments behind the first `k`, in the word before them.
+fn shorten(stack: *const usize, k: usize, Ghost(n): Ghost<int>, Tracked(row): Tracked<&mut Row<usize>>)
+    requires old(row).holds(stack, n), k <= old(row).at(0) < n,
+    ensures
+        final(row).holds(stack, n), final(row).at(k as int) == old(row).at(0) - k,
+        forall|j: int| 0 <= j < n && j != k ==> #[trigger] final(row).at(j) == old(row).at(j),
+{
+    let count = get(stack, 0, Ghost(n), Tracked(&*row));
+    put(stack, k, count - k, Ghost(n), Tracked(&mut *row));
 }
 
 /// The last value of each tag below `N`.
@@ -652,10 +719,10 @@ pub open spec fn stacked(at: *const usize) -> bool {
 /// The stack up to the first word of the auxiliary vector.
 ///
 /// # Safety
-/// As for `auxiliary`.
+/// As for `auxiliary` or `Arguments::new`.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn process(at: *const usize) -> (r: (Ghost<int>, Tracked<&'static Row<usize>>))
+unsafe fn process(at: *const usize) -> (r: (Ghost<int>, Tracked<Row<usize>>))
     requires stacked(at),
     ensures r.1@.holds(at, r.0@), r.1@.at(0) + 2 < r.0@ - 1, r.0@ <= usize::MAX, r.1@.at(r.0@ - 2) == 0,
 {

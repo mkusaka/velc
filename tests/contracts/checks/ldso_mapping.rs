@@ -26,6 +26,25 @@ check!(loader_reads, 3000, |d| {
     let r3 = read_at(fd, slice::from_raw_parts_mut(to, len), from, n, place);
     ensure!(r3 == size.saturating_sub(place).min(n) as isize && d.kept(to.add(from), r3 as usize));
     ensure!((0..r3 as usize).all(|i| *to.add(from + i) == text[place + i]));
+    // The same file by a path. The bytes behind the path are not read.
+    let mut name = [b'0' + (fd / 100) as u8, b'0' + (fd / 10 % 10) as u8, b'0' + (fd % 10) as u8];
+    let zeros = if fd < 10 { 2 } else if fd < 100 { 1 } else { 0 };
+    let room = d.size(18, 60);
+    let path = d.place(1, room, 1);
+    let used = slice::from_raw_parts_mut(path, room);
+    let n = super::super::paths::join(b"/proc/self/fd", &name[zeros..], used).unwrap_or(0);
+    let same = open(&Path::new(used, n).unwrap());
+    ensure!(same >= 0 && same != fd && file_size(same) == Some(size));
+    c::close(same);
+    name[2] = b'x';
+    let n = super::super::paths::join(b"/proc/self/fd", &name, used).unwrap_or(0);
+    ensure!(open(&Path::new(used, n).unwrap()) < 0 && last_error() == 2);
+    // The path of this program, as far as there is room for it.
+    let room = d.size(1, 300);
+    let out = d.place(1, room, 1);
+    d.remember();
+    let n = program_path(slice::from_raw_parts_mut(out, room));
+    ensure!(n > 0 && n as usize <= room && *out == b'/' && d.kept(out, n as usize));
     c::close(fd);
     ensure!(file_size(fd).is_none() && last_error() == 9 && read_on(fd, slice::from_raw_parts_mut(to, len), 0) == -1);
 });

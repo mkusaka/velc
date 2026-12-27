@@ -195,7 +195,7 @@ unsafe fn owner(at: usize) -> *mut Dso {
             if (*p).phnum != 0 && machine::contains(p, at) {
                 return p;
             }
-            if within(at, (*p).map, (*p).map_len) {
+            if within(at, (*p).map.at(), (*p).map.len()) {
                 return ptr::null_mut();
             }
         }
@@ -266,7 +266,7 @@ unsafe extern "C" fn dladdr(at: usize, out: *mut Address) -> c_int {
         };
         out.write(Address {
             file: (*p).name,
-            base: (*p).map,
+            base: (*p).map.at(),
             name,
             start,
         });

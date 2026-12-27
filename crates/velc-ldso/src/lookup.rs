@@ -106,9 +106,9 @@ pub(crate) unsafe fn legacy64(name: *const c_char, libc: *mut Dso) -> Definition
         if same(name, c"readdir64_r".as_ptr()) {
             return Query::new(c"readdir_r".as_ptr(), true).global(libc);
         }
-        match without64(NAMES, &Text::new(name)) {
+        match without64(NAMES, &Text::new(name)).and_then(|at| NAMES.get(at..)) {
             // The entry ends with a zero byte, so it is a string.
-            Some(at) => Query::new(NAMES.as_ptr().add(at).cast(), true).global(libc),
+            Some(entry) => Query::new(entry.as_ptr().cast(), true).global(libc),
             None => Definition::NONE,
         }
     }

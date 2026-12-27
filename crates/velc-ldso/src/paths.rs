@@ -1,4 +1,4 @@
-//! `$ORIGIN` in the search path of a file.
+//! The paths of files: `$ORIGIN` in a search path, and a name in a directory.
 use super::shelf::Shelf;
 use vstd::prelude::*;
 
@@ -130,6 +130,99 @@ pub fn expand(text: &[u8], origin: &[u8], out: &mut Shelf<u8>) -> (r: bool)
     if !out.push(0) { return false; }
     proof { assert(out.list() =~= whole + seq![0u8]); }
     true
+}
+
+/// Store the bytes from byte `at` on.
+fn copy(out: &mut [u8], at: usize, from: &[u8])
+    requires at + from@.len() <= old(out)@.len(),
+    ensures
+        final(out)@.len() == old(out)@.len(),
+        forall|j: int| 0 <= j < old(out)@.len() ==> #[trigger] final(out)@[j]
+            == if at <= j < at + from@.len() { from@[j - at] } else { old(out)@[j] },
+{
+    let mut i: usize = 0;
+    while i < out.len() && i < from.len()
+        invariant
+            i <= from@.len(), at + from@.len() <= out@.len(), out@.len() == old(out)@.len(),
+            forall|j: int| 0 <= j < out@.len() ==> #[trigger] out@[j]
+                == if at <= j < at + i { from@[j - at] } else { old(out)@[j] },
+        decreases from.len() - i,
+    {
+        // The compiler does not see that this is always true.
+        if at < out.len() - i { out[at + i] = from[i]; }
+        i += 1;
+    }
+}
+
+/// The path of `name` in a directory, with the zero byte behind it.
+pub open spec fn joined(dir: Seq<u8>, name: Seq<u8>) -> Seq<u8> {
+    dir + seq![47u8] + name + seq![0u8]
+}
+
+/// Store the path of `name` in a directory. The length of the path, or none if
+/// there is no room for it and a zero byte.
+pub fn join(dir: &[u8], name: &[u8], out: &mut [u8]) -> (r: Option<usize>)
+    ensures
+        final(out)@.len() == old(out)@.len(),
+        r is Some <==> joined(dir@, name@).len() <= old(out)@.len(),
+        r matches Some(n) ==> n + 1 == joined(dir@, name@).len()
+            && final(out)@.take(n + 1) == joined(dir@, name@),
+{
+    let room = out.len();
+    if dir.len() >= room || name.len() >= room - dir.len() - 1 { return None; }
+    let from = dir.len() + 1;
+    let n = from + name.len();
+    let (slash, zero) = ([47u8], [0u8]);
+    copy(out, 0, dir);
+    copy(out, dir.len(), &slash);
+    copy(out, from, name);
+    copy(out, n, &zero);
+    proof {
+        assert(slash@[0] == 47 && zero@[0] == 0);
+        let all = joined(dir@, name@);
+        assert forall|j: int| 0 <= j <= n implies #[trigger] out@[j] == all[j] by {
+            if j < dir@.len() { assert(all[j] == dir@[j]); }
+            else if j == dir@.len() {}
+            else if j < n { assert(all[j] == name@[j - from]); }
+        }
+        assert(out@.take(n + 1) =~= all);
+    }
+    Some(n)
+}
+
+/// A C string in a buffer.
+#[allow(dead_code)] // The ghost field.
+pub struct Path<'a> {
+    bytes: &'a [u8],
+    n: Ghost<int>,
+}
+
+impl<'a> Path<'a> {
+    #[verifier::type_invariant]
+    spec fn valid(self) -> bool {
+        0 <= self.n@ < self.bytes@.len() && self.bytes@[self.n@] == 0
+    }
+
+    pub closed spec fn whole(self) -> Seq<u8> {
+        self.bytes@
+    }
+
+    /// The buffer, if byte `n` of it is zero.
+    pub fn new(bytes: &'a [u8], n: usize) -> (r: Option<Self>)
+        ensures
+            r is Some <==> n < bytes@.len() && bytes@[n as int] == 0,
+            r matches Some(p) ==> p.whole() == bytes@,
+    {
+        if n < bytes.len() && bytes[n] == 0 { Some(Self { bytes, n: Ghost(n as int) }) } else { None }
+    }
+
+    /// The buffer. A zero byte is in it.
+    pub fn bytes(&self) -> (r: &'a [u8])
+        ensures r@ == self.whole(), r@.contains(0u8),
+    {
+        proof { use_type_invariant(self); }
+        self.bytes
+    }
 }
 
 /// Where the last slash is.

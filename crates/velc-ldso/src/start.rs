@@ -2,7 +2,7 @@
 use super::files::__velc_open_plain;
 use super::mapping::NOWHERE;
 use super::object::*;
-use super::records::{assign, auxiliary, size};
+use super::records::{Arguments, assign, auxiliary, size};
 use super::shelf::Shelf;
 use super::state::*;
 use super::{api, load, machine, reloc, relr, run};
@@ -276,9 +276,10 @@ unsafe fn command(
     argv0: &mut *mut c_char,
 ) -> usize {
     unsafe {
-        let argc = start.read();
-        let first = start.add(1).cast::<*mut c_char>();
-        let own = first.read();
+        // SAFETY: the stack of the kernel; the loop below only reads it through this.
+        let arguments = Arguments::new(*start);
+        let argument = |i: usize| ptr::with_exposed_provenance_mut::<c_char>(arguments.argument(i));
+        let own = argument(0);
         let mut at = 1;
         if own.is_null() {
             usage(c"".as_ptr());
@@ -286,7 +287,6 @@ unsafe fn command(
         if CStr::from_ptr(own).to_bytes().ends_with(b"ldd") {
             STATE.listing = true;
         }
-        let argument = |i: usize| first.add(i).read();
         loop {
             let word = argument(at);
             if word.is_null() {
@@ -331,8 +331,7 @@ unsafe fn command(
             usage(own);
         }
         // The program sees a stack that begins with its own arguments.
-        *start = start.add(at);
-        start.write(argc - at);
+        *start = arguments.skip(at);
         let fd = __velc_open_plain(path, 0, 0);
         if fd < 0 {
             let why = strerror(errno());

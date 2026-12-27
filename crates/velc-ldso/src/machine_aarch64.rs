@@ -11,7 +11,7 @@ use vstd::prelude::*;
 /// Scripts recognize this C library family by the text below.
 pub(crate) const USAGE: &core::ffi::CStr = c"musl libc (aarch64)\nVersion %s\nDynamic Program Loader\nUsage: %s [options] [--] pathname%s\n";
 /// The configuration of the system, behind the prefix of the interpreter.
-pub(crate) const PATH_FILE: &core::ffi::CStr = c"%.*s/etc/ld-musl-aarch64.path";
+pub(crate) const PATH_FILE: &[u8] = b"etc/ld-musl-aarch64.path";
 /// The ABI of musl has no DT_INIT and DT_FINI functions: only the arrays are
 /// called.
 pub(crate) const LEGACY_HOOKS: bool = false;
