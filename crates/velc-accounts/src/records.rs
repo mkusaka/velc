@@ -44,7 +44,9 @@ impl Line {
     /// `data` is a block of the allocator that nobody else uses. Its first `used`
     /// bytes have values.
     #[inline(always)]
-    pub unsafe fn new(data: *mut u8, used: usize, capacity: usize) -> Self {
+    pub unsafe fn new(data: *mut u8, used: usize, capacity: usize) -> Self
+        requires data@.addr != 0, data@.addr + used <= usize::MAX,
+    {
         // SAFETY: the same promise.
         let (size, right) = unsafe { given(data, used) };
         Self { data, used, capacity, size, right }
@@ -102,6 +104,7 @@ impl Drop for Line {
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn given(data: *mut u8, used: usize) -> (r: (Ghost<int>, Tracked<heap::Fresh<PointsToRaw>>))
+    requires data@.addr != 0, data@.addr + used <= usize::MAX,
     ensures data@.addr + used <= usize::MAX, used <= r.0@, heap::owned(r.1@, data, r.0@),
 {
     let _ = (data, used);

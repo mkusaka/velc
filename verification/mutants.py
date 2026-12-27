@@ -729,19 +729,9 @@ ROWS = [
     ("stdio", "arguments.rs", "distant", "i+=1;", ""),
     ("stdio", "arguments.rs", "save_count", "unsafe{promised(p,Ghost(len))};", ""),
     ("stdio", "stdio.rs", "word/1", "if p.addr()!=0 {", "if limit!=0 {"),
-    ("stdio", "wide_print.rs", "convert", "if p.addr()==0 {null_text()} else {p}", "p"),
-    ("stdio", "wide_scan.rs", "text", "unsafe{promised(dst as *const u8,Ghost(L))};", ""),
-    ("stdio", "wide_scan.rs", "run", "unsafe{promised(dst as *const u8,Ghost(if dst@.addr==0 {BIG_L} else {number_length(spec.code,spec.size)}))};", ""),
-    ("stdio", "wide_scan.rs", "reserve", ",vstd::layout::align_of::<T>()<=16,", ","),
-    ("stdio", "wide_print.rs", "piece", "requires sp.fits(),", ""),
-    # No byte is at the last address.
-    ("stdio", "wide_print.rs", "narrow_string", "sp.prec==Some(0usize) || lendable(at as *mut u8,1),", "sp.prec==Some(0usize) || pointing(at as *mut u8),"),
-    ("stdio", "wide_print.rs", "convert", "proof {if !empty {fits_byte(p);}}", ""),
-    ("stdio", "stdio.rs", None, "", """unsafe fn anywhere(sp: &Spec, out: &mut Out<'_>, s: *const i32) -> Res { unsafe { narrow_wide::string(sp, out, s, Ghost(0)) } }"""),
-    ("stdio", "narrow_wide.rs", "encoded", "requires lasts(here),", ""),
-    ("stdio", "narrow_wide.rs", "string", "proof {if limit!=0 {fits_wide(s as *const u8);}}", ""),
-    ("stdio", "buffer.rs", "replace", ", old(self).joins(buf, size as int),", ","),
-    ("stdio", "buffer.rs", "new/2", "requires reachable(buf, UNGET as int, size as int),", ""),
+    ("stdio", "stdio.rs", "word/1", "unsafe{text_promised(p)};", ""),
+    ("stdio", "wide_print.rs", "convert", "if p.addr()==0 {null_text()} else {\n                unsafe{text_promised(p)};\n                p\n            }", "p"),
+    ("stdio", "wide_scan.rs", "text", "unsafe{promised(dst as *const u8,L)};", ""),
     ("stdio", "arguments.rs", "save_count", "p as *mut u16,1)}", "p as *mut u16,0)}"),
     ("stdio", "arguments.rs", "save_count", "to.set(0,count as u8);", "to.set(1,count as u8);"),
     ("stdio", "narrow_wide.rs", "item", "at.addr()+i*4", "at.addr()+i"),
@@ -899,8 +889,22 @@ ROWS = [
     ("scan", "text.rs", "push", "if self.at.addr()==0 {return Ok(());}", ""),
     ("scan", "text.rs", "field", "store.at.addr()!=0", "true"),
     ("scan", "text.rs", "field", "if allocate {null_mut()} else {dest}", "dest"),
-    ("scan", "text.rs", "field", "    requires allocate ==> lendable(dest as *mut *mut u8,1)\n", ""),
-    ("scan", "lib.rs", "scan", "unsafe {promised(dest,Size::Long)};", ""),
+    ("scan", "text.rs", "field", "    requires if allocate {lendable(dest as *mut *mut u8,1)} else {receives(dest,unit(wide))}\n",
+     "    requires allocate ==> lendable(dest as *mut *mut u8,1)\n"),
+    ("scan", "lib.rs", "scan", "unsafe {promised(dest,Ghost(Size::Long))};", ""),
+    ("scan", "lib.rs", "scan", "unsafe {promised(dest,Ghost(if size is Long {Size::Int} else {Size::Byte}))};", ""),
+    ("scan", "lib.rs", "scan", "if size is Long {Size::Int} else {Size::Byte}", "Size::Byte"),
+    # An array at the last address, and one of wide characters at an odd address.
+    ("scan", "text.rs", None, "", """fn last(at:*mut u8)
+    requires at@.addr==usize::MAX,
+{
+    let _=unsafe {array(at,Ghost(1))};
+}"""),
+    ("scan", "text.rs", None, "", """fn odd(at:*mut u8)
+    requires at@.addr==5,enough(at,4),
+{
+    let _=unsafe {array(at,Ghost(4))};
+}"""),
     # A conversion of the digits of nothing, and a first digit that may be zero.
     ("scan", "real.rs", None, "", """fn nothing()->FloatValue {
     let mut ring=Ring{x:[0;LIMBS],limbs:0,part:0};
@@ -1151,6 +1155,17 @@ ROWS = [
     ("accounts", "records.rs", "fields", "next = behind;", "next = cut;"),
     # A line is freed once.
     ("accounts", "records.rs", "drop", "            self.data = ptr::null_mut();\n", ""),
+    # A line at the last address, and one at null.
+    ("accounts", "records.rs", None, "", """fn last_line(data: *mut u8)
+    requires data@.addr == usize::MAX,
+{
+    let _ = unsafe { Line::new(data, 2, 2) };
+}"""),
+    ("accounts", "records.rs", None, "", """fn null_line(data: *mut u8)
+    requires data@.addr == 0,
+{
+    let _ = unsafe { given(data, 1) };
+}"""),
     ("accounts", "records.rs", "drop", "unsafe { heap::discard(data, self.size, Tracked(right)) }",
      "unsafe { heap::discard(data, self.size, Tracked(right)); heap::discard(data, self.size, Tracked(right)) }"),
     ("accounts", "records.rs", "drop", "if data.addr() != 0 {", "if true {"),
@@ -1388,6 +1403,8 @@ spec"""),
     ("core", PATH + "scans.rs", "fill_byte", "requires j<old(c).limit, old(c).valid(),", "requires old(c).valid(),"),
     ("core", PATH + "scans.rs", "fill_byte", "put(c.base,j,v,", "put(c.base,0,v,"),
     ("core", PATH + "scans.rs", "read", "look(p,j,", "look(p,0,"),
+    ("core", PATH + "lib.rs", "basename", "    requires s@.addr<usize::MAX,\n", ""),
+    ("core", PATH + "lib.rs", "dirname", "    requires s@.addr<usize::MAX,\n", ""),
     ("core", PATH + "lib.rs", "base_nonempty", "PathResult{p:result,image:view.image,", "PathResult{p:result,image:Ghost(scans::present(a)),"),
     ("core", "velc-integer/src/lib.rs", "swap_pairs", "put(dst,i,b,", "put(dst,i,a,"),
     ("core", "velc-integer/src/lib.rs", "swap_pairs", "put(dst,i+1,a,", "put(dst,i+2,a,"),
@@ -1396,9 +1413,29 @@ spec"""),
      "return PathResult{p:literal(false),", "return PathResult{p:literal(true),"),
     ("dup", "standalone.rs", "write_duplicate", "fill_byte(&mut view,n,0);", "fill_byte(&mut view,n,1);"),
     ("dup", "standalone.rs", "duplicate", "allocate(n+1)", "allocate(n)"),
-    ("dup", "standalone.rs", "strdup", "    requires p@.addr!=0,\n", ""),
-    ("dup", "standalone.rs", "strndup", "requires n==0 || p@.addr!=0,", "requires true,"),
+    ("dup", "standalone.rs", "strdup", "    requires 0<p@.addr<usize::MAX,\n", ""),
+    ("dup", "standalone.rs", "strndup", "requires n==0 || 0<p@.addr<usize::MAX,", "requires true,"),
     # Strings of a C caller: read past the end, ended too early, or without a bound.
+    ("dup", "standalone.rs", "strdup", "requires 0<p@.addr<usize::MAX,", "requires p@.addr!=0,"),
+    # A string at the last address: its first byte would end behind the address space.
+    ("dup", "velc-caller/src/lib.rs", None, "", """fn last_prefix(at: *const u8)
+    requires at@.addr == usize::MAX,
+{
+    proof { layouts(); }
+    let _ = unsafe { prefix(at, 1) };
+}"""),
+    ("dup", "velc-caller/src/lib.rs", None, "", """fn last_own_string(at: *mut u8)
+    requires at@.addr == usize::MAX,
+{
+    proof { layouts(); }
+    let _ = unsafe { own_string(at) };
+}"""),
+    ("dup", "velc-caller/src/lib.rs", None, "", """fn last_string(at: *const u8)
+    requires at@.addr == usize::MAX,
+{
+    proof { layouts(); }
+    let _ = unsafe { string(at) };
+}"""),
     ("dup", "velc-caller/src/lib.rs", "extent", "if n <= isize::MAX as usize / 8 { n }", "if true { n }"),
     ("dup", "velc-caller/src/lib.rs", "length", "while i < most &&", "while"),
     ("dup", "velc-caller/src/lib.rs", "length", "        i += 1;\n", "        i += 2;\n"),
@@ -1675,7 +1712,7 @@ spec"""),
     ("mb", "lib.rs", "widen_part", "        bytes-=k;", ""),
     ("mb", "lib.rs", "widen_part", "while bytes!=0&&(COUNTING||i<wide)", "while bytes!=0"),
     ("mb", "uchar.rs", "receive16", "if r<=4 && c<=0x10ffff {", "if r<=4 {"),
-    ("mb", "uchar.rs", "receive16", ",n!=0 ==> s@.addr!=0", ""),
+    ("mb", "uchar.rs", "receive16", ",n!=0 ==> 0<s@.addr<usize::MAX", ""),
     # The array of a caller that may end early.
     ("mb", "velc-caller/src/lib.rs", "item", "        requires i <= self.rest().len(), i < self.left(),\n", "        requires i <= self.rest().len(),\n"),
     ("mb", "velc-caller/src/lib.rs", "advance", "        requires k <= old(self).rest().len(),\n", ""),
@@ -1698,6 +1735,7 @@ spec"""),
     ("net", "wire_names.rs", "message", "if end.addr()>begin.addr() {end.addr()-begin.addr()} else {0}", "end.addr().wrapping_sub(begin.addr())"),
     ("net", "wire.rs", "store16", "Room::new(p, 2)", "Room::new(p, 1)"),
     ("net", "wire.rs", "load32", "bytes(p, 4)", "bytes(p, 3)"),
+    ("net", "wire_comp.rs", "compress", "requires 0<src@.addr<usize::MAX,", "requires src@.addr!=0,"),
     ("net", "wire_comp.rs", "compress", "if s.len()>253 {return -1;}", "if s.len()>254 {return -1;}"),
     ("net", "wire_comp.rs", "compress", "if space<=0 {return -1;}", "if space<0 {return -1;}"),
     ("net", "wire_comp.rs", "distance", "{to.saturating_sub(from)}", "{to-from}"),

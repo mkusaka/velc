@@ -115,7 +115,18 @@ pub(super) proof fn units()
 #[inline(always)]
 pub(super) unsafe fn promised(p:*const u8,Ghost(len):Ghost<u8>)
     ensures fits(p,len),
-{let _=p;}
+{let _=(p,len);}
+/// A string of the program has a first byte.
+///
+/// # Safety
+/// As for `promised`.
+#[inline(always)]
+pub(super) unsafe fn text_promised(p:*const u8)
+    ensures pointing(p as *mut u8),
+{
+    unsafe{promised(p,HH)};
+    proof {layouts();}
+}
 /// Stores what `%n` asks for.
 ///
 /// # Safety

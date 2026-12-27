@@ -1,6 +1,6 @@
 place	target	contract	check	why not
 crates/velc-accounts/src/records.rs:Line::bytes	common	e5ff35184979	accounts/line_bytes	
-crates/velc-accounts/src/records.rs:given	common	10a64fce0a19		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-accounts/src/records.rs:given	common	f183612d7375		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-alloc/src/allocator.rs:Drawer::empty	common	da89290c6565	allocator/drawer	
 crates/velc-alloc/src/allocator.rs:Drawer::put	common	56eea5e95296	allocator/drawer	
 crates/velc-alloc/src/allocator.rs:Drawer::take	common	3ce0bf8c7d65	allocator/drawer	
@@ -28,15 +28,15 @@ crates/velc-caller/src/lib.rs:Room::array	common	3ded40573684	accounts/room_arra
 crates/velc-caller/src/lib.rs:Room::over	common	bbab1b513aa2	accounts/room_over	
 crates/velc-caller/src/lib.rs:Text::first	common	6a461d87774d	accounts/text_slices	
 crates/velc-caller/src/lib.rs:Text::slice	common	ecf43a3ae68f	accounts/text_slices	
-crates/velc-caller/src/lib.rs:cells_of	common	4c80765c8788	accounts/slices_and_cells	
+crates/velc-caller/src/lib.rs:cells_of	common	f48bbcf4b767	accounts/slices_and_cells	
 crates/velc-caller/src/lib.rs:copy	common	a0de6f335e2a	accounts/copy_into	
-crates/velc-caller/src/lib.rs:filled	common	5a97e97b8b48	accounts/slices_and_cells	
-crates/velc-caller/src/lib.rs:lend	common	681170d3f108		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-caller/src/lib.rs:lend_valued	common	45374e2eea41		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-caller/src/lib.rs:own_string	common	520017373580		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-caller/src/lib.rs:prefix	common	5e85fb4064fe		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-caller/src/lib.rs:show	common	b16bee21d614		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-caller/src/lib.rs:slice_of	common	a0bd4afa7794	accounts/slices_and_cells	
+crates/velc-caller/src/lib.rs:filled	common	c9a8cda4a915	accounts/slices_and_cells	
+crates/velc-caller/src/lib.rs:lend	common	cacb28469c9d		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-caller/src/lib.rs:lend_valued	common	46c4e2cdf854		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-caller/src/lib.rs:own_string	common	5ce0eba4908d		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-caller/src/lib.rs:prefix	common	51c0b0e70d32		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-caller/src/lib.rs:show	common	be67d21e722d		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-caller/src/lib.rs:slice_of	common	c8b5e6377cd0	accounts/slices_and_cells	
 crates/velc-cat/src/gettext.rs:Block::bytes	common	325d313e2aa3	cat/owned_block	
 crates/velc-cat/src/gettext.rs:Block::bytes_mut	common	d71198682110	cat/owned_block	
 crates/velc-cat/src/gettext.rs:block	common	b118bef70a50	cat/owned_block	
@@ -271,16 +271,16 @@ crates/velc-scan/src/lib.rs:<&Stream as Source>::read	common	9a18e13e1544	scan/s
 crates/velc-scan/src/lib.rs:Args::again	common	469ae77cd24f	scan/scan_arguments	
 crates/velc-scan/src/lib.rs:Args::next	common	2595a39cd366	scan/scan_arguments	
 crates/velc-scan/src/lib.rs:errno	common	973229154d64	scan/scan_errno	
-crates/velc-scan/src/lib.rs:promised	common	f0d7fb2a0f3b		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-scan/src/lib.rs:promised	common	660eb440abb4		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-scan/src/lib.rs:store_extended	x86_64	ceeb00408330	scan/stored_extended	
 crates/velc-scan/src/real.rs:Paper::room	common	97d42f8d6719	scan/scanned_reals	
 crates/velc-scan/src/real.rs:joined	common	7f4493002009	scan/scanned_reals	
 crates/velc-scan/src/real.rs:long_double	common	cd86e34d34af	scan/scanned_reals	
 crates/velc-scan/src/real.rs:narrower	common	663b7aed08f7	scan/scanned_reals	
-crates/velc-scan/src/text.rs:array	common	edb67db194f6		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-scan/src/text.rs:claim	common	3d322a53f5dc	scan/scan_storage	
+crates/velc-scan/src/text.rs:array	common	1f5d5593bdf3		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-scan/src/text.rs:claim	common	2e436e560cc0	scan/scan_storage	
 crates/velc-scan/src/text.rs:complete	common	7f697c83248a	scan/scan_characters	
-crates/velc-scan/src/text.rs:enlarge	common	c3902aa7eb26	scan/scan_storage	
+crates/velc-scan/src/text.rs:enlarge	common	c8eef8a61ced	scan/scan_storage	
 crates/velc-scan/src/text.rs:feed	common	1aa6795599c2	scan/scan_characters	
 crates/velc-scan/src/text.rs:give_back	common	8b4c16489671	scan/scan_storage	
 crates/velc-search/src/array.rs:Array::lend	common	dad85678e599	search/array_elements search/array_store	
@@ -325,8 +325,8 @@ crates/velc-stdio/src/arguments.rs:Args::int	common	0c9ee8212b50	stdio/argument_
 crates/velc-stdio/src/arguments.rs:Args::long_double_bits	common	f5c8819fbe19	stdio/argument_list	
 crates/velc-stdio/src/arguments.rs:Args::pointer	common	b59571a31f99	stdio/argument_list	
 crates/velc-stdio/src/arguments.rs:Args::word	common	51f12a79ee08	stdio/argument_list	
-crates/velc-stdio/src/arguments.rs:error_text	common	f313481e8b4d	stdio/argument_error_text	
-crates/velc-stdio/src/arguments.rs:promised	common	625ae354aa9b		proof only: the body does nothing, and the ensures repeats what the caller promised
+crates/velc-stdio/src/arguments.rs:error_text	common	d111df056396	stdio/argument_error_text	
+crates/velc-stdio/src/arguments.rs:promised	common	6ea3fa026e29		proof only: the body does nothing, and the ensures repeats what the caller promised
 crates/velc-stdio/src/buffer.rs:Reader::call	common	117040b4fe40	stdio/stdio_reader	
 crates/velc-stdio/src/buffer.rs:copy	common	122b9957506d	stdio/stdio_copies	
 crates/velc-stdio/src/buffer.rs:copy_within	common	bfe1785e2180	stdio/stdio_copies	
@@ -369,13 +369,14 @@ crates/velc-stdio/src/stdio.rs:address	common	9cc3f25ae143	stdio/printed_address
 crates/velc-stdio/src/stdio.rs:double	common	cfb2316af405	stdio/printed_float	
 crates/velc-stdio/src/stdio.rs:long_double	common	b147334e6843	stdio/printed_float	
 crates/velc-stdio/src/wide_positional.rs:has_dollar	common	0d570dba1f1a	stdio/wide_dollar	
+crates/velc-stdio/src/wide_print.rs:array	common	e3ac5e31529d		proof only: the body does nothing, and the ensures repeats what the caller promised
 crates/velc-stdio/src/wide_print.rs:collected	common	e14eeb4758cf	stdio/wide_collected	
 crates/velc-stdio/src/wide_print.rs:decode	common	1e8d4fc56c73	stdio/wide_decode	
 crates/velc-stdio/src/wide_print.rs:encodable	common	5c0dfe12f049	stdio/wide_encodable	
 crates/velc-stdio/src/wide_print.rs:letter	common	f8c5c9caa4b1		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-stdio/src/wide_print.rs:letters	common	c897d0c86212		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-stdio/src/wide_print.rs:letters	common	bdd709f6bee6		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-stdio/src/wide_print.rs:no_pointer	common	bfd043130b25	stdio/wide_constants	
-crates/velc-stdio/src/wide_print.rs:null_text	common	9fb9c5273dec	stdio/wide_constants	
+crates/velc-stdio/src/wide_print.rs:null_text	common	24e250b18dfe	stdio/wide_constants	
 crates/velc-stdio/src/wide_print.rs:single	common	04f2291f7bbe	stdio/wide_decode	
 crates/velc-stdio/src/wide_print.rs:widened	common	965f837047a1	stdio/wide_encodable	
 crates/velc-stdio/src/wide_scan.rs:Input::get	common	2523466bcfea	stdio/scan_input	

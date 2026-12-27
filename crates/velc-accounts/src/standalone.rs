@@ -274,8 +274,8 @@ impl File {
     /// The first `used` bytes of the last line, which it had with its terminator.
     fn own_line(&mut self, used: usize) -> Line {
         let line = core::mem::replace(&mut self.line, ptr::null_mut());
-        // SAFETY: `getline` allocated the line and wrote so many bytes. The next
-        // call finds no line and allocates another.
+        // SAFETY: `getline` allocated the line and wrote so many bytes, so it is not
+        // null. The next call finds no line and allocates another.
         unsafe { Line::new(line.cast(), used, self.capacity) }
     }
 }

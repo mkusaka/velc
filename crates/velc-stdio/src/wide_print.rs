@@ -7,8 +7,8 @@
 )] // as the verifier reads them
 use super::super::caller::{Span, Text};
 #[cfg(verus_keep_ghost)]
-use super::super::caller::{layouts, lendable, place, pointing};
-use super::super::format_grammar::{BIG_L, HH, J, L, LL, T, Z};
+use super::super::caller::{place, pointing};
+use super::super::format_grammar::{BIG_L, J, L, LL, T, Z};
 use super::super::output_bounds::decimal_step;
 use super::super::streams::wide_streams as ws;
 use super::arguments::promised;
@@ -668,11 +668,11 @@ unsafe fn convert(out:&mut Out<'_>,sp:&Spec,kind:Kind,index:u8,count:usize,args:
         }
         Kind::Bytes=>{
             let p=unsafe{args.pointer(index)}?;
-            let ghost empty=p@.addr==0 || sp.prec==Some(0usize);
-            // SAFETY: a string that the program gave, unless no byte of it is read.
-            unsafe{promised(p,Ghost(if empty {BIG_L} else {HH}))};
-            proof {if !empty {fits_byte(p);}}
-            unsafe{narrow_string(out,sp,if p.addr()==0 {null_text()} else {p})}?;
+            let p=if p.addr()==0 {null_text()} else {
+                unsafe{text_promised(p)};
+                p
+            };
+            unsafe{narrow_string(out,sp,p)}?;
         }
         Kind::Empty=>unsafe{narrow_string(out,sp,error_text())}?,
         Kind::Count8|Kind::Count16|Kind::Count32|Kind::Count64=>{

@@ -77,7 +77,7 @@ unsafe fn duplicate(p:*const u8,limit:usize)->*mut u8
 /// # Safety
 /// Input is a readable NUL-terminated byte string.
 pub unsafe extern "C" fn strdup(p:*const u8)->*mut u8
-    requires p@.addr!=0,
+    requires 0<p@.addr<usize::MAX,
 {
     proof{layouts();}
     unsafe{duplicate(p,usize::MAX)}
@@ -87,7 +87,7 @@ pub unsafe extern "C" fn strdup(p:*const u8)->*mut u8
 /// # Safety
 /// Input is readable through the lesser of n or the first NUL, including NUL if reached.
 pub unsafe extern "C" fn strndup(p:*const u8,n:usize)->*mut u8
-    requires n==0 || p@.addr!=0,
+    requires n==0 || 0<p@.addr<usize::MAX,
 {
     proof{layouts();}
     unsafe{duplicate(p,n)}

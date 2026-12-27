@@ -265,7 +265,7 @@ proof fn layouts()
 /// first zero, but at most `n`, have a value and do not change.
 #[inline(always)]
 unsafe fn receive(d:*mut i32,s:*const u8,n:usize,word:&mut u32,utf:bool)->usize
-    requires d@.addr!=0 ==> d@.addr%4==0 && d@.addr+4<=usize::MAX,
+    requires d@.addr!=0 ==> d@.addr%4==0 && d@.addr+4<=usize::MAX,n!=0 ==> s@.addr<usize::MAX,
 {
     proof {layouts();}
     if s.addr()==0 {

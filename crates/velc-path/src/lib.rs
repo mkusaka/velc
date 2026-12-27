@@ -128,6 +128,7 @@ fn basename_of(s:*mut u8,Ghost(a):Ghost<Seq<u8>>,Tracked(cells):Tracked<Cells<u8
 /// # Safety
 /// Nonnull inputs are writable C strings; literal results are read-only.
 pub unsafe extern "C" fn basename(s:*mut u8)->(r:*mut u8)
+    requires s@.addr<usize::MAX,
 {
     if s==core::ptr::null_mut(){return literal(false);}
     proof{layouts();}
@@ -156,6 +157,7 @@ fn dirname_of(s:*mut u8,Ghost(a):Ghost<Seq<u8>>,Tracked(cells):Tracked<Cells<u8>
 /// # Safety
 /// Nonnull inputs are writable C strings; literal results are read-only.
 pub unsafe extern "C" fn dirname(s:*mut u8)->(r:*mut u8)
+    requires s@.addr<usize::MAX,
 {
     if s==core::ptr::null_mut(){return literal(false);}
     proof{layouts();}

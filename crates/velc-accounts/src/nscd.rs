@@ -135,7 +135,7 @@ impl<const N: usize> Reply<N> {
         // SAFETY: the allocation has this size.
         unsafe { self.read(block.0, bytes)? };
         let data = core::mem::replace(&mut block.0, ptr::null_mut());
-        // SAFETY: the read wrote all bytes.
+        // SAFETY: `Owned::new` gives no null block, and the read wrote all its bytes.
         Ok(unsafe { Line::new(data.cast(), bytes, bytes) })
     }
     fn failed(&self) -> bool {

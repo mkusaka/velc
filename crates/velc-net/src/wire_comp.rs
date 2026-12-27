@@ -319,7 +319,7 @@ struct Best {keep:usize,cut:usize,reference:Option<usize>}
 /// As for `dn_comp`.
 #[inline(always)]
 unsafe fn compress(src:*const u8,dst:*mut u8,space:i32,table:*mut *mut u8,last:*mut *mut u8)->(r:i32)
-    requires src@.addr!=0, space>0 ==> lendable(dst,space as int), dst@.addr<=isize::MAX,
+    requires 0<src@.addr<usize::MAX, space>0 ==> lendable(dst,space as int), dst@.addr<=isize::MAX,
         table@.addr!=0 ==> pointing(table),
     ensures r==-1 || 1<=r<=255 && r<=space
 {
