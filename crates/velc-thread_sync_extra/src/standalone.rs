@@ -803,15 +803,16 @@ spec fn stays(ticket: Place, inner: Inner, k: RoundNames) -> bool {
 /// Adds the thread to the round, and begins the next one if it is the last. It
 /// has the gate.
 #[inline(always)]
-fn register(b: &Barrier, limit: u32, op: usize, phase: u32, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rounds>,
+fn register(b: &Barrier, route: (u32, usize), phase: u32, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rounds>,
     Tracked(desk): Tracked<Desk>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: (bool, Tracked<Desk>, Tracked<(Place, Inner)>))
     requires
-        turns(b, rounds, inv), rests(desk, rounds.constant(), seen_by(*old(eyes), rounds.constant())), desk.stage@.clear, limit == b.limit_minus_one % 0x80000000,
-        limit <= 0x7ffffffe, op == 0 || op == 128, phase == desk.stage@.round % 2, desk.stage@.round >= 0,
+        turns(b, rounds, inv), rests(desk, rounds.constant(), seen_by(*old(eyes), rounds.constant())), desk.stage@.clear, route.0 == b.limit_minus_one % 0x80000000,
+        route.0 <= 0x7ffffffe, route.1 == 0 || route.1 == 128, phase == desk.stage@.round % 2, desk.stage@.round >= 0,
     ensures
         rests(r.1@, rounds.constant(), seen_by(*final(eyes), rounds.constant())), wider(*old(eyes), *final(eyes)),
         stays(r.2@.0, r.2@.1, rounds.constant()), r.2@.0.value().go == r.0, r.2@.0.value().round == desk.stage@.round,
 {
+    let (limit, op) = route;
     let ghost k = rounds.constant();
     let tracked mut desk = desk;
     let (arrived, _) = read(&b.arrived, Relaxed, Tracked(&desk.arrived), Tracked(eyes));
@@ -956,7 +957,7 @@ fn meet(b: &Barrier, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rou
 {
     // Before the route, so that both compilers make the same code.
     let word = b.limit_minus_one;
-    if word % 0x80000000 == 0 {
+    if barrier_route(word).0 == 0 {
         return (true, Tracked(share));
     }
     let (limit, op) = barrier_route(word);
@@ -986,7 +987,7 @@ fn meet(b: &Barrier, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rou
     // while any participant still needs to observe the current phase toggle.
     let tracked desk = desk.tracked_unwrap();
     let phase = current(b, Tracked(inv), Tracked(rounds), Tracked(&desk), Tracked(&mut eyes));
-    let (serial, Tracked(desk), Tracked(stay)) = register(b, limit, op, phase, Tracked(inv), Tracked(rounds), Tracked(desk), Tracked(&mut eyes));
+    let (serial, Tracked(desk), Tracked(stay)) = register(b, (limit, op), phase, Tracked(inv), Tracked(rounds), Tracked(desk), Tracked(&mut eyes));
     let tracked (mut ticket, inner) = stay;
     let Tracked(mine) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(mine.tracked_unwrap()), Tracked(desk), Tracked(&mut eyes));
     if !serial {
