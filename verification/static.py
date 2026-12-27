@@ -360,7 +360,7 @@ conjured = {
     ("wait", "normal"): 1, ("wait", "gate"): 2, ("sync", "standalone"): 2,
     ("stdio", "stream_lock"): 1, ("thread_sync_extra", "standalone"): 8,
     ("regex", "heap"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
-    ("alloc", "allocator"): 4, ("alloc", "block"): 1, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
+    ("alloc", "allocator"): 3, ("iconv", "standalone"): 1, ("alloc", "block"): 1, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
     ("stdio", "buffer"): 2, ("caller", "lib"): 7, ("scan", "text"): 2, ("dup", "standalone"): 1,
     ("stdio", "memstream"): 1, ("stdio", "sink"): 3, ("stdio", "reads"): 1, ("stdio", "narrow_wide"): 2, ("stdio", "wide_print"): 2,
     ("cat", "standalone"): 2, ("accounts", "records"): 1,
@@ -369,6 +369,9 @@ conjured = {
     ("spawn", "actions"): 4, ("avl", "tree"): 6, ("search", "table"): 4,
 }
 trust = {
+    # The memory at the address of `errno`, and what only the allocator knows of a block.
+    ("contract", "errno"): {"load", "store"},
+    ("contract", "heap"): {"Rest"},
     # The C caller's promise and its memory, one address, what the kernel does and
     # cancellation.
     ("sem", "standalone"): {"live", "fresh", "place", "store", "deadline", "word", "kernel_wait", "kernel_wake",
@@ -545,7 +548,7 @@ def check_source(prefix):
     src = crates / f"velc-{prefix}" / "src"
     files = [(prefix, path) for path in sorted(src.glob("*.rs"))]
     # These are no units of their own: their users include them.
-    for part in ("lock", "caller"):
+    for part in ("lock", "caller", "contract"):
         if any(f"velc-{part}/src" in path.read_text() for _, path in files):
             files += [(part, path) for path in sorted((crates / f"velc-{part}/src").glob("*.rs"))]
     # So do the users of blocks of the C allocator.
@@ -553,6 +556,9 @@ def check_source(prefix):
         files.append(("regex", crates / "velc-regex/src/heap.rs"))
     for owner, path in files:
         source = re.sub(r"//[^\n]*", "", path.read_text())
+        if (owner, path.stem) == ("contract", "lib"):
+            # The caller's side of an entry; verification/contracts.py has the other one.
+            source = source.replace("pub assume_specification[ $name ]", "")
         if re.search(r"\b(?:assume|admit|assume_specification|axiom)\s*[(<\[]", source):
             raise SystemExit(f"unexpected proof assumption: {path}")
         names = re.findall(r"#\[verifier::external_body\]\s*(?:#\[[^\]]+\]\s*)*(?:pub(?:\((?:super|crate)\))?\s+)?(?:const\s+)?(?:unsafe\s+)?(?:proof\s+)?(?:fn|const|(?:tracked )?struct)\s+(\w+)", source)
@@ -571,6 +577,7 @@ def check_source(prefix):
                     raise SystemExit(f"entry section/name mismatch: {path}")
                 funcs = [name for _, name in pairs]
             exports = {
+                "alloc": "malloc free",
                 "wintparse": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
                 "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
                 "dup": "strdup strndup",

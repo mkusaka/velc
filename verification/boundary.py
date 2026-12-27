@@ -14,6 +14,8 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 PIN = ROOT / "verification/reviewed.json"
 EXPECTED_LINKER_ATTRS = {
+    "crates/velc-alloc/src/allocator.rs": "malloc free",
+    "crates/velc-rt/src/lib.rs": "__errno_location",
     "crates/velc-string/src/width.rs": "wcwidth",
     "crates/velc-pattr/src/standalone.rs": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy",
     "crates/velc-wait/src/c11.rs": "mtx_destroy cnd_destroy",
@@ -73,7 +75,8 @@ ENDLESS = {
 OPAQUE_SPECS = {"crates/velc-sort/src/lib.rs": ("permutation_rel", "tied"),
                 "crates/velc-net/src/wire_comp.rs": ("chain",)}
 # Types whose content only trusted bodies know: ghost ones, and a C function.
-OPAQUE_TYPES = {"crates/velc-sort/src/lib.rs": "tracked struct Answers",
+OPAQUE_TYPES = {"crates/velc-contract/src/heap.rs": "pub tracked struct Rest",
+                "crates/velc-sort/src/lib.rs": "tracked struct Answers",
                 "crates/velc-alloc/src/allocator.rs": "struct Drawer",
                 "crates/velc-alloc/src/memory.rs": "pub(super) tracked struct Extent",
                 "crates/velc-alloc/src/pool.rs": "struct Berth",
@@ -293,6 +296,10 @@ def inspect(path, data):
         source, conditions = re.subn(r"\bkani::assume\(", "condition(", source)
         if conditions:
             result["harness_conditions"] = conditions
+    if path == "crates/velc-contract/src/lib.rs":
+        # The caller's side of an entry; verification/contracts.py finds the other side.
+        source, assumed = re.subn(r"pub assume_specification\[ \$name \]", "", source)
+        result["assumed_from_entries"] = assumed
     if UNREVIEWED.search(source):
         raise ValueError(f"new proof bypass or assumption in {path}")
     source, loops = re.subn(r"#\[verifier::loop_isolation\(false\)\]\s*(?=fn (?:" + OPEN_LOOPS.get(path, "(?!)") + r")[<(])", "", source)
@@ -362,6 +369,8 @@ def inspect(path, data):
             if first.strip() not in {
                 "#[unsafe(no_mangle)]", "#[cfg_attr(not(test), unsafe(no_mangle))]",
                 '#[unsafe(export_name = "__velc_stream_contended")]',
+                '#[cfg_attr(not(test), unsafe(export_name = "__velc_malloc"))]',
+                '#[cfg_attr(not(test), unsafe(export_name = "__velc_free"))]',
             }:
                 raise ValueError(f"unexpected linker attribute in {path}: {first}")
             if path in (
@@ -438,7 +447,7 @@ def changes(current, pinned):
     print(f"files: {len(set(current) - set(pinned))} new, {len(set(pinned) - set(current))} gone, "
           f"{sum(current[p] != pinned[p] for p in set(current) & set(pinned))} changed")
     for kind in ("external_bodies", "external_type", "opaque_spec", "atomic_steps", "termination_not_claimed",
-                 "erased_view_construction_sites", "harness_conditions",
+                 "erased_view_construction_sites", "harness_conditions", "assumed_from_entries",
                  "linker_only", "resource_limits"):
         for path in sorted(set(current) | set(pinned)):
             old, new = (side.get(path, {}).get(kind) for side in (pinned, current))

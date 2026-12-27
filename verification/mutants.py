@@ -34,6 +34,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 # includes.
 MEM, STRING, SORT, PATH = "velc-mem/src/", "velc-string/src/", "velc-sort/src/", "velc-path/src/"
 LOCK, VM = "velc-lock/src/lib.rs", "velc-lock/src/vm.rs"
+ENTRY, HEAP = "velc-contract/src/lib.rs", "velc-contract/src/heap.rs"
 EXTENT, PUT = "velc-ffi/src/extent.rs", "#[inline(always)]\nfn put<T>("
 PUT16 = "/// Copy k bytes at index i, with windows of a constant width.\n"
 QUIET = "/// Pass over the bytes that are neither zero nor c, up to the end of the aligned block.\n"
@@ -48,6 +49,26 @@ impl vstd::invariant::InvariantPredicate<int, Option<Eyes>> for Any {
 proof fn found() { seen::everywhere::<vstd::invariant::AtomicInvariant<int, Option<Eyes>, Any>>(); }"""
 EYES_BESIDE_POINTERS = "tracked struct Kept { at: *mut u8, eyes: Eyes }\nproof fn kept() { seen::bare::<Kept>(); }"
 ROWS = [
+    # An entry says more than the definition does, or the definition less.
+    ("alloc", ENTRY, None, "at@.addr % 16 == 0", "at@.addr % 32 == 0"),
+    ("alloc", ENTRY, None, "requires { at@.addr != 0 ==> own is Some && owns(own, at, own->0.size()) }",
+     "requires { at@.addr != 0 ==> own is Some }"),
+    ("alloc", "block.rs", "give", "room.split(start, size)", "room.split(start, size + 1)"),
+    ("rt", "lib.rs", None, "    ensures own_errno(at),\n    opens_invariants none\n    no_unwind\n{\n    errno_pointer()", "    ensures true,\n    opens_invariants none\n    no_unwind\n{\n    errno_pointer()"),
+    # A caller uses a block that it did not get, for more bytes, or after it is gone.
+    ("iconv", HEAP, "boxed", "if block.addr() == 0 {", "if false {"),
+    ("iconv", HEAP, "boxed", "malloc(size_of::<T>(),", "malloc(1,"),
+    ("iconv", HEAP, None, "", """fn twice(p: *mut u64, Tracked(one): Tracked<One<u64>>)
+    requires one.at(p), p@.addr != 0,
+{
+    unboxed(p, Tracked(one));
+    unboxed(p, Tracked(one));
+}"""),
+    ("iconv", HEAP, None, "", """fn stranger(p: *mut u8, Tracked(own): Tracked<Own>)
+{
+    unsafe { free(p, Tracked(Some(own))) }
+}"""),
+    ("inotify", "velc-contract/src/errno.rs", None, "", "fn elsewhere(at: *mut i32) { store(at, 1) }"),
     ("tsd", LOCK, "queue", "a, AWAITED, Ordering", "a, HELD, Ordering"),
     ("tsd", LOCK, "queue", "if old == FREE {", "if old != AWAITED {"),
     ("tsd", LOCK, "give_back", "if old == AWAITED {", "if old == HELD {"),
