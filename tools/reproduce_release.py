@@ -11,7 +11,7 @@ import stat
 import subprocess
 import tarfile
 
-ARCHES = ("velc", "sse2", "avx2")
+ARCHES = ("velc", "sse2", "avx2", "direct")
 
 
 def need(test, why):

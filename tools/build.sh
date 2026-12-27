@@ -6,17 +6,17 @@ cd "$ROOT"
 review_start=$(sha256sum verification/reviewed.json | cut -d" " -f1)
 python3 verification/boundary.py
 test "$(uname -sm)" = 'Linux x86_64'
-# A matrix invocation has a private, freshly verified staging tree. CPU
-# configuration changes only the PIC core. Reuse the other objects within
+# A matrix invocation has a private, freshly verified staging tree. sse2 and avx2
+# change only the PIC core, direct only the allocator. Reuse the other objects within
 # this invocation only, never from an earlier build or a writable cache.
 selection=${1:-default}
 case "$selection" in
     matrix)
-        modes=(default sse2 avx2)
+        modes=(default sse2 avx2 direct)
         if [[ ${VELC_ALLOCATOR:-pool} != pool ]]; then
             echo 'matrix requires the normal default pool profile' >&2; exit 2
         fi ;;
-    default|sse2|avx2) modes=("$selection") ;;
+    default|sse2|avx2|direct) modes=("$selection") ;;
     *) echo "unsupported mode: $selection" >&2; exit 2 ;;
 esac
 mkdir -p target
@@ -44,11 +44,8 @@ for mode in "${modes[@]}"; do
     cp -a "$tmp/common/." "$stage/"
     cfg=()
     case "$mode" in
-        sse2)
-            cfg+=(--cfg velc_sse2)
-            if [[ $selection == matrix ]]; then
-                VELC_ALLOCATOR=direct ./tools/static.sh "$stage" allocator-only
-            fi ;;
+        sse2) cfg+=(--cfg velc_sse2) ;;
+        direct) VELC_ALLOCATOR=direct ./tools/static.sh "$stage" allocator-only ;;
         avx2) cfg+=(--cfg velc_avx2_max) ;;
     esac
     opts=(--crate-name velc --crate-type=lib --emit=obj --edition 2021

@@ -273,7 +273,9 @@ static-tests: build fallback libc-test-source
 	./tests/pie/check.sh target/sse2
 	./tests/pie/check.sh target/avx2
 	./tests/static.sh target/velc pool
-	./tests/static.sh target/sse2 direct
+	./tests/static.sh target/sse2 pool
+	./tests/static.sh target/direct direct map-reuse
+	./tests/static.sh target/direct direct alloc
 	bash tests/allocator-map-reuse/check.sh target/avx2 pool
 	bash tests/allocator-map-reuse/policy-negative.sh
 	./tests/tzif/check.sh target/velc

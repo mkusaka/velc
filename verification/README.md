@@ -25,7 +25,7 @@ nonzero verified units and required declarations. Verus counts verification
 units, **not** verified API names. Whole-crate mode does not prove ordinary
 Rust outside participating blocks. The proof ledger cites the participating
 code explicitly. Build modes exercise the default dispatch, an AVX2 ceiling,
-and SSE2-only with the direct allocator. A ceiling cannot force unsupported
+SSE2 only, and the default core with the direct allocator. A ceiling cannot force unsupported
 instructions to run on a host. Within a single matrix run, a private stage
 shares the non-ISA-specific verifier artifacts. The PIC core is reverified
 for each target, and the direct allocator is verified separately. The

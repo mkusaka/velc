@@ -553,7 +553,7 @@ def record():
     require("PASS page-backed realloc: common native prefix" in log and "PASS page growth rounding mutation" in log,"large realloc kernel move, fallback and rollback on real mappings")
     require("PASS allocator native alignment: 15551" in log,"memalign/valloc bounded separate outputs, feature profiles and live proof negative")
     require("PASS allocator contention mutations: wrong task lane" in log,"real allocator lane, tag and retention proof negatives")
-    require("PASS stock SQLite index workload:" in log and log.count("PASS native exact map cache (pool):") == 2 and log.count("PASS native exact map cache (direct):") == 1 and "PASS both allocator configuration inversions rejected" in log, "actual SQLite workload and bounded medium mapping reuse")
+    require("PASS stock SQLite index workload:" in log and log.count("PASS native exact map cache (pool):") == 3 and log.count("PASS native exact map cache (direct):") == 1 and "PASS both allocator configuration inversions rejected" in log, "actual SQLite workload and bounded medium mapping reuse")
     require("PASS small allocation surge:" in log and "PASS small allocation surge proof controls:" in log, "bounded two-class surge, inherited slots and live verifier mutations")
     require("PASS ordinary fork allocator: 16 mixed snapshots" in log, "ordinary fork blocks on an active pool, callbacks and private copy-on-write child allocations")
     require("PASS native allocator burst: 120000" in log and "PASS allocator ring/reclamation mutations" in log, "bursts, cross-thread ownership, child ENOMEM, and verified release controls")
@@ -795,13 +795,14 @@ def record():
     require(coaddress["candidate_sha256"] == digest(targets / "velc/libc.so"), "co-address census for wrong owned DSO")
     save(out / "coaddress.json", coaddress)
     base = arch["velc"]["artifact_sha256"]
-    for profile in ("sse2", "avx2"):
-        other = arch[profile]["artifact_sha256"]
+    for profile in ("sse2", "avx2", "direct"):
+        other = arch[profile]["artifact_sha256"] if profile in arch else {
+            emitted: digest(targets / profile / emitted) for _, emitted, _, _ in PROFILE.values()}
         for crate, (_, emitted, _, _) in PROFILE.items():
             if crate == "velc":
                 continue
             same = base[emitted] == other[emitted]
-            require(same == (profile != "sse2" or crate != "velc_alloc"),
+            require(same == (profile != "direct" or crate != "velc_alloc"),
                     f"{profile}: unexpected common object change or missing direct allocator: {crate}")
     require("PASS 12 distinct ordinary math, byte-search and allocation addresses; 5632 independent signed cell values" in log and "PASS nearest-cell proof denies comparing other candidate distances to the wrong input" in log, "distinct C entries and checked numeric rounding cells")
     require("PASS res_mkquery: 1386 private buffer cases, four live forms and two fixed-clock static forms" in log and "PASS query image rejects exact-fit refusal, wrong clock fold and wrong header field" in log, "native memory-only query image and real proof controls")

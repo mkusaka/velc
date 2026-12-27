@@ -5,7 +5,7 @@ each with up to 32 lazily provisioned slabs. Aligned requests beyond the pool
 alignment, larger objects, and bursts beyond that capacity use private direct
 mappings. Normally two payload slabs per touched class may be kept warm (up to four after observed contention); higher-numbered
 slabs are unmapped when their checked slot ledger becomes empty. The direct
-profile (`VELC_ALLOCATOR=direct make build`, also used in the SSE2 matrix)
+profile (`VELC_ALLOCATOR=direct make build`, or `target/direct` of the matrix)
 omits pool synchronization. Do not interpose the allocator into a hosted libc.
 
 All ten ABI functions require exact live allocation starts and the caller's
