@@ -101,7 +101,7 @@ fn floor(x: f64) -> f64 {
     // SAFETY: a register-only rounding instruction.
     unsafe {
         core::arch::asm!("frintm {r:d}, {x:d}", r = lateout(vreg) r, x = in(vreg) x,
-            options(nomem, nostack, preserves_flags));
+            options(nomem, nostack));
     }
     r
 }

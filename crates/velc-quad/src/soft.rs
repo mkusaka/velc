@@ -57,7 +57,7 @@ pub fn raise(flags: u32) {
         unsafe {
             asm!("mrs {s}, fpsr", "orr {s}, {s}, {f}", "msr fpsr, {s}",
                 s = out(reg) _, f = in(reg) u64::from(flags),
-                options(nomem, nostack, preserves_flags));
+                options(nomem, nostack));
         }
     }
 }
@@ -69,7 +69,7 @@ pub fn clear_except(flags: u32) {
     unsafe {
         asm!("mrs {s}, fpsr", "bic {s}, {s}, {f}", "msr fpsr, {s}",
             s = out(reg) _, f = in(reg) u64::from(flags),
-            options(nomem, nostack, preserves_flags));
+            options(nomem, nostack));
     }
 }
 

@@ -3,7 +3,8 @@
 //! The counterpart of the per-crate SSE helpers. Ordinary Rust arithmetic may
 //! be folded or discarded under the default environment, so every operation
 //! that must honour FPCR rounding or accrue FPSR flags is an opaque
-//! instruction here. None of these blocks is `pure` for that reason.
+//! instruction here. None of these blocks is `pure` for that reason, and none
+//! that may raise a flag says `preserves_flags`, which speaks of FPSR as well.
 //!
 //! Trust boundary: the A64 instruction semantics are assumptions, not proofs.
 //! The first operand of each helper is the first source register, which
@@ -34,7 +35,7 @@ macro_rules! binary {
             unsafe {
                 asm!(concat!($ins, " {r:", $m, "}, {x:", $m, "}, {y:", $m, "}"),
                     r = lateout(vreg) r, x = in(vreg) x, y = in(vreg) y,
-                    options(nomem, nostack, preserves_flags));
+                    options(nomem, nostack));
             }
             r
         }
@@ -62,7 +63,7 @@ macro_rules! unary {
             unsafe {
                 asm!(concat!($ins, " {r:", $t, "}, {x:", $f, "}"),
                     r = lateout(vreg) r, x = in(vreg) x,
-                    options(nomem, nostack, preserves_flags));
+                    options(nomem, nostack));
             }
             r
         }
@@ -97,7 +98,7 @@ macro_rules! to_integer {
             unsafe {
                 asm!(concat!($ins, " {r:", $t, "}, {x:", $f, "}"),
                     r = lateout(reg) r, x = in(vreg) x,
-                    options(nomem, nostack, preserves_flags));
+                    options(nomem, nostack));
             }
             r
         }
@@ -121,7 +122,7 @@ macro_rules! fused {
             unsafe {
                 asm!(concat!("fmadd {r:", $m, "}, {x:", $m, "}, {y:", $m, "}, {z:", $m, "}"),
                     r = lateout(vreg) r, x = in(vreg) x, y = in(vreg) y, z = in(vreg) z,
-                    options(nomem, nostack, preserves_flags));
+                    options(nomem, nostack));
             }
             r
         }
@@ -172,7 +173,7 @@ pub(crate) fn from_i64(x: i64) -> f64 {
     // SAFETY: A register-only conversion, rounded in the active mode.
     unsafe {
         asm!("scvtf {r:d}, {x:x}", r = lateout(vreg) r, x = in(reg) x,
-            options(nomem, nostack, preserves_flags));
+            options(nomem, nostack));
     }
     r
 }
@@ -240,7 +241,7 @@ pub(crate) fn fpsr() -> u64 {
 #[inline(always)]
 pub(crate) fn set_fpsr(v: u64) {
     // SAFETY: FPSR is writable at EL0.
-    unsafe { asm!("msr fpsr, {}", in(reg) v, options(nostack, preserves_flags)) };
+    unsafe { asm!("msr fpsr, {}", in(reg) v, options(nostack)) };
 }
 
 macro_rules! from_i32 {
@@ -251,7 +252,7 @@ macro_rules! from_i32 {
             // SAFETY: A register-only conversion, rounded in the active mode.
             unsafe {
                 asm!(concat!("scvtf {r:", $m, "}, {x:w}"), r = lateout(vreg) r, x = in(reg) x,
-                    options(nomem, nostack, preserves_flags));
+                    options(nomem, nostack));
             }
             r
         }
