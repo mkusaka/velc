@@ -38,8 +38,8 @@ impl Choice {
 
 /// Copy all entries of the directory. The result is zero or an error. A directory need not
 /// have an end.
-#[verifier::exec_allows_no_decreases_clause]
 #[inline(always)]
+#[verifier::exec_allows_no_decreases_clause]
 fn collect(meta: &mut DirMeta, bytes: &mut [u8; DIR_CAP], choice: &Choice, error: &mut Errno, names: &mut Names) -> i32
     requires old(names).wf(),
     ensures final(names).wf(),

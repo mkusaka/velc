@@ -14,14 +14,14 @@ Made by `tools/ledger/ledger.py` from [the ledger](trust-ledger.tsv); do not edi
 | ghost-assume-new | 87 | 0 | 0 | 87 | 87 |
 | global-asm | 143 | 23 | 71 | 166 | 214 |
 | naked-asm | 0 | 1 | 0 | 1 | 0 |
-| no-decreases | 38 | 0 | 0 | 38 | 38 |
+| no-decreases | 37 | 0 | 0 | 37 | 37 |
 | tracked-assume-new | 163 | 0 | 1 | 163 | 164 |
 | unchecked-attribute | 86 | 0 | 0 | 86 | 86 |
 | unsafe-block | 2999 | 195 | 315 | 3194 | 3314 |
 | unsafe-extern | 180 | 11 | 8 | 191 | 188 |
 | unsafe-fn | 1470 | 105 | 71 | 1575 | 1541 |
 | unsafe-impl | 7 | 0 | 0 | 7 | 7 |
-| **all** | 5528 | 414 | 753 | 5942 | 6281 |
+| **all** | 5527 | 414 | 753 | 5941 | 6280 |
 
 | unsafe keyword only | common | only aarch64 | only x86_64 | aarch64 | x86_64 |
 | --- | ---: | ---: | ---: | ---: | ---: |

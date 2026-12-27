@@ -98,7 +98,7 @@ impl<S:Source> Reader<S> {
 pub(super) struct Again<S:Source> {source:S,at:usize}
 impl<S:Source> Again<S> {
     #[verifier::type_invariant]
-    spec fn valid(self)->bool {self.at<=self.source.len()<usize::MAX}
+    spec fn valid(self) -> bool {self.at<=self.source.len()<usize::MAX}
     /// The next character, or zero at the end.
     #[inline(always)]
     pub(super) fn next(&mut self)->u8 {

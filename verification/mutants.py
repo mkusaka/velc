@@ -526,6 +526,8 @@ ROWS = [
     ("scan", "lib.rs", "directive", "at(f,*p+1)==36", "at(f,*p)!=36"),
     ("scan", "lib.rs", "directive", "if *p<f.len() {at(f,*p+1)} else {0}", "107"),
     ("scan", "lib.rs", "scan", "p=end+1;", "p=end+2;"),
+    # An ordinary character of the format is read for ever.
+    ("scan", "lib.rs", "scan", "        p+=1;\n        if b!=37", "        if b!=37"),
     ("scan", "lib.rs", "scan", "if p<f.len() {p+=1;}", "p+=1;"),
     ("scan", "text.rs", "write", "        self.used=k+1;", "        self.used=k+2;"),
     ("scan", "text.rs", "push", "if self.used==self.cap {", "if self.used>self.cap {"),

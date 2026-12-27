@@ -403,7 +403,7 @@ struct Spec {
 /// That may be any character after a length modifier.
 fn directive(f:&[u8],p:&mut usize)->(r:Option<Spec>)
     requires *old(p)<=f@.len()<usize::MAX,forall|i:int| 0<=i<f@.len() ==> #[trigger] f@[i]!=0
-    ensures *final(p)<=f@.len(),r.is_some() ==> (r.unwrap().code==0)==(*final(p)==f@.len())
+    ensures *old(p)<=*final(p)<=f@.len(),r.is_some() ==> (r.unwrap().code==0)==(*final(p)==f@.len())
 {
     let discard=at(f,*p)==42;
     let mut position=None;
@@ -417,7 +417,7 @@ fn directive(f:&[u8],p:&mut usize)->(r:Option<Spec>)
     let mut width=0;
     let mut c=at(f,*p);
     while c>=48&&c<=57
-        invariant *p<=f@.len()<usize::MAX,width<=i32::MAX,
+        invariant *old(p)<=*p<=f@.len()<usize::MAX,width<=i32::MAX,
             *p<f@.len() ==> c==f@[*p as int],*p==f@.len() ==> c==0
         decreases f@.len()-*p
     {
@@ -473,7 +473,6 @@ impl<'a> Args<'a> {
 /// # Safety
 /// The arguments are pointers to what the format names, big enough for each
 /// item, and nobody else uses these objects.
-#[verifier::exec_allows_no_decreases_clause]
 unsafe fn scan<S:Source>(c:&mut Item<S>,f:&[u8],args:&mut Args<'_>,matches:&mut i32)->Result<(),Fail>
     requires f@.len()<usize::MAX,forall|i:int| 0<=i<f@.len() ==> #[trigger] f@[i]!=0
 {
@@ -481,11 +480,13 @@ unsafe fn scan<S:Source>(c:&mut Item<S>,f:&[u8],args:&mut Args<'_>,matches:&mut 
     let mut read:usize=0;
     while p<f.len()
         invariant p<=f@.len()<usize::MAX,forall|i:int| 0<=i<f@.len() ==> #[trigger] f@[i]!=0
+        decreases f@.len()-p
     {
+        let ghost start=p;
         let b=at(f,p);
         if space(b) {
             while space(at(f,p))
-                invariant p<=f@.len()<usize::MAX
+                invariant start<=p<=f@.len()<usize::MAX
                 decreases f@.len()-p
             {p+=1;}
             read=read.wrapping_add(c.skip());

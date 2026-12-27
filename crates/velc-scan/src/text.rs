@@ -254,7 +254,7 @@ struct Store {
 }
 impl Store {
     #[verifier::type_invariant]
-    spec fn valid(self)->bool {
+    spec fn valid(self) -> bool {
         &&& self.cap==0&&!self.done@ ==> self.array@.at()==self.at && self.array@.next()==self.used
         &&& self.cap!=0 ==> self.at@.addr!=0 && self.used<=self.cap && self.own@ is Some
             && self.own@->0.is(self.at,self.cap as int,self.wide)
