@@ -5,7 +5,7 @@ use super::buffer::{Buffer, Bytes, at, store, wanted};
 use super::buffer::{Contents, part, there};
 use super::caller::Room;
 #[cfg(verus_keep_ghost)]
-use super::caller::lendable;
+use super::caller::{layouts, lendable};
 use super::lines_math::{delimiter_span, fresh_equal, line_admits, line_growth};
 use super::streams::{self, File};
 use vstd::prelude::*;
@@ -21,16 +21,18 @@ tracked struct Block {}
 impl Block {
     /// Where the block is, or null.
     uninterp spec fn at(self) -> *mut u8;
+    /// As many of its bytes have a right, which goes away with the block.
+    uninterp spec fn size(self) -> int;
 }
 /// The block of a line.
 ///
 /// # Safety
 /// `p` is null or a block of the allocator, which nobody else uses. The right is
-/// made once for it.
+/// made once for it. Nobody has or makes a right to a byte of it behind the first `room`.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn block(p: *mut u8) -> (r: Tracked<Block>)
-    ensures r@.at() == p,
+unsafe fn block(p: *mut u8, Ghost(room): Ghost<int>) -> (r: Tracked<Block>)
+    ensures r@.at() == p, r@.size() == room,
 {
     let _ = p;
     Tracked::assume_new()
@@ -39,20 +41,20 @@ unsafe fn block(p: *mut u8) -> (r: Tracked<Block>)
 spec fn same(now: Bytes, to: *mut u8, before: Bytes, from: *mut u8, i: int) -> bool {
     now.at[to@.addr + i].opt_value() == before.at[from@.addr + i].opt_value()
 }
-/// C `realloc`, for a block of which the first `room` bytes are known. A failure
-/// gives null and keeps the old block. Otherwise the old one is gone and the new one
-/// has its contents.
+/// C `realloc`, for a block and the rights to all of its bytes that have one, the first
+/// `room`. A failure gives null and keeps the old block. Otherwise the old one is gone
+/// with these rights, and the new one has its contents.
 #[verifier::external_body]
 #[inline(always)]
 fn resize(from: *mut u8, Ghost(room): Ghost<int>, size: usize, Tracked(block): Tracked<&mut Block>,
     Tracked(bytes): Tracked<&mut Bytes>) -> (r: *mut u8)
     requires
-        old(block).at() == from, old(bytes).holds(from, from@.addr as int, from@.addr + room),
+        old(block).at() == from, old(block).size() == room, old(bytes).holds(from, from@.addr as int, from@.addr + room),
         0 <= room <= size, 0 < size, from@.addr == 0 ==> room == 0,
     ensures
         r@.addr == 0 ==> *final(block) == *old(block) && *final(bytes) == *old(bytes),
         r@.addr != 0 ==> {
-            &&& final(block).at() == r && r@.addr + size <= usize::MAX
+            &&& final(block).at() == r && final(block).size() == size && r@.addr + size <= usize::MAX
             &&& final(bytes).holds(r, r@.addr as int, r@.addr + size)
             &&& forall|i: int| 0 <= i < room ==> #[trigger] same(*final(bytes), r, *old(bytes), from, i)
         },
@@ -119,13 +121,13 @@ proof fn moved(old: Bytes, new: Bytes, from: *mut u8, to: *mut u8, i: int, room:
 fn enlarge(p: *mut u8, Ghost(i): Ghost<int>, Ghost(room): Ghost<int>, min: usize, wanted: usize,
     Tracked(owner): Tracked<&mut Block>, Tracked(bytes): Tracked<&mut Bytes>) -> (r: (*mut u8, usize))
     requires
-        old(owner).at() == p, line_at(*old(bytes), p, i, room), 0 <= i <= room <= min <= wanted, 0 < min,
+        old(owner).at() == p, old(owner).size() == room, line_at(*old(bytes), p, i, room), 0 <= i <= room <= min <= wanted, 0 < min,
         p@.addr == 0 ==> room == 0,
     ensures
         r.0@.addr == 0 ==> *final(owner) == *old(owner) && *final(bytes) == *old(bytes),
         r.0@.addr != 0 ==> {
             &&& r.1 == min || r.1 == wanted
-            &&& final(owner).at() == r.0 && line_at(*final(bytes), r.0, i, r.1 as int)
+            &&& final(owner).at() == r.0 && final(owner).size() == r.1 && line_at(*final(bytes), r.0, i, r.1 as int)
             &&& forall|d: int| #[trigger] without(*old(bytes), p, i, d) ==> without(*final(bytes), r.0, i, d)
         },
 {
@@ -215,7 +217,7 @@ impl Stream<'_> {
 
 /// The block of the line and what is in it.
 spec fn ready(owner: Block, bytes: Bytes, p: *mut u8, i: int, room: int) -> bool {
-    &&& owner.at() == p && (p@.addr == 0 ==> room == 0)
+    &&& owner.at() == p && owner.size() == room && (p@.addr == 0 ==> room == 0)
     &&& line_at(bytes, p, i, room) && 0 <= i && (i < room || i == 0) && room <= isize::MAX
 }
 /// None of the first `n` bytes is the delimiter. One that is a negative `char` may be
@@ -327,7 +329,8 @@ pub(super) unsafe fn read_delimited(line: *mut *mut u8, cap: *mut usize, p: *mut
 {
     let (mut p, mut room) = (p, room);
     let mut f = f;
-    let Tracked(mut owner) = unsafe { block(p) };
+    proof { layouts(); }
+    let Tracked(mut owner) = unsafe { block(p, Ghost(room as int)) };
     let Tracked(mut bytes) = unsafe { wanted(p, room) };
     let mut i = 0;
     let mut again = false;
@@ -394,6 +397,7 @@ pub(super) unsafe fn read_block(dst: *mut u8, n: usize, mut f: Stream<'_>) -> (r
     ensures r.0 <= n, r.1@.filled(dst@.addr as int, dst@.addr + r.0),
 {
     broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+    proof { layouts(); }
     let bytes = unsafe { wanted(dst, n) };
     let ghost first = bytes@;
     let (mut used, Tracked(mut bytes)) = take(&mut f, dst, n, bytes);

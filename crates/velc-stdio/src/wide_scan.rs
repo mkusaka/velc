@@ -291,13 +291,15 @@ impl Input {
 tracked struct Block {}
 impl Block {
     uninterp spec fn at(self)->*mut u8;
+    /// The bytes of the block.
+    uninterp spec fn size(self)->int;
 }
 #[allow(dead_code)] // Only the proof reads the fields.
 tracked struct Own<T> {cells:Cells<T>,block:Block}
 impl<T> Own<T> {
-    /// This is storage at `at` for `n` elements.
+    /// This is storage at `at` for `n` elements, with the right to each of them.
     spec fn is(self,at:*mut T,n:int)->bool {
-        self.block.at()==at as *mut u8 && holds(self.cells,at,n)
+        self.block.at()==at as *mut u8 && self.block.size()==n*width::<T>() && holds(self.cells,at,n)
     }
 }
 /// Storage for `n` elements instead of that for `cap`. Its elements stay as they are.
