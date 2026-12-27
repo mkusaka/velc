@@ -90,6 +90,7 @@ int main(void)
 	N("ab%1$2147483646d", 333);
 	N("ab%1$.2147483647d", -3);
 	/* A floating conversion is printed before it is counted. */
+	FULL("0000000000000%2147483647Lg", 0.0L);
 	FULL("ab%2147483647f", 1.5);
 	FULL("ab%-2147483647f", 1.5);
 	FULL("ab%02147483647f", -1.5);
