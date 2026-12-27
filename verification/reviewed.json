@@ -1,6 +1,6 @@
 {
   ".github/workflows/ci.yml": {
-    "sha256": "5d679b92792f88da273f6e483ad7f128efb86bf2cc8f95a814bbe6ddd10f7e51"
+    "sha256": "b6f96fc60cda9e18b180f43b6e638271311321cbe1c39777c2e927421caea067"
   },
   "Cargo.lock": {
     "sha256": "109c9af1631da92c1f4124f1de939a49b8147d30dca2cbbf128c978bafb899ed"
@@ -3779,7 +3779,7 @@
     ]
   },
   "crates/velc-timezone/src/standalone.rs": {
-    "sha256": "6df442270c6dd67c52b793dd966c2c1c8afca6ff691a410130aba7788d0b4722"
+    "sha256": "fab72e086fdde9ceea66d34759dd9b1b7890543d6e65b0644d9a3fd2616ab791"
   },
   "crates/velc-timezone/src/tzif.rs": {
     "sha256": "1fe8d92657fb2fdfcae71dfaad49e9f831ac55d86acc1fbc8df2133c9ab28eb7"
@@ -8851,7 +8851,7 @@
     "sha256": "c0e13703530777ad4a11354fb7ff10576f28b26a898ddeabc80535ce303fa561"
   },
   "verification/mutants.py": {
-    "sha256": "a7cfdbf429ddafce34453796d6b9e9af56f9401f588c7bead6696817d9f29a94"
+    "sha256": "355f26028f864b9885778a88f120972876e663d5ef2702d24d4eed5eb310bf56"
   },
   "verification/mutation-owners.tsv": {
     "sha256": "a5f534a4d34b1509088fa44060dae2ecda7e1e84fa85824820c1b0e009a4a847"
@@ -8899,7 +8899,7 @@
     "sha256": "725f211b36b2b2f328a372e812c8194f0d0e9a244897ea96aaf011b9237d1ddf"
   },
   "verification/static.py": {
-    "sha256": "f7899f8230b191d33a08e2fc6decc297387c77ec2e7412e22c2e544df044f9b8"
+    "sha256": "0b206299e36b35743768d22d1756281b3f2def21a9babc5116bd76894b703b63"
   },
   "verification/symbol_origins.py": {
     "sha256": "b3412a497fc531ced35992f8d1287185498c6ce22d68d03b7ae3978ac036b874"
