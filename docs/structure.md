@@ -41,25 +41,25 @@ thread as ten crates); other units may differ.
 
 | Layer | Crate | Holds | Uses | Lines | Proved again | Trusted | State |
 |---|---|---|---|---:|---:|---:|---|
-| 1 | `velc-base` | system calls, errno, the clock, memory of a C caller, blocks of `malloc` as values, auxiliary vector, `environ` | - | 4,998 | 167,346 | 56 | process data, 85 bytes |
-| 1 | `velc-lock` | lock protocols with their proofs | base | 3,113 | 115,016 | 37 | the locks on memory maps and the list of threads |
-| 1 | `velc-bytes` | memory, strings, `ctype`, sorting, integers, taking numbers apart | base | 13,155 | 140,451 | 253 | `strtok`, one CPU level |
+| 1 | `velc-base` | system calls, errno, the clock, memory of a C caller, blocks of `malloc` as values, auxiliary vector, `environ` | - | 5,000 | 167,968 | 56 | process data, 85 bytes |
+| 1 | `velc-lock` | lock protocols with their proofs | base | 3,113 | 115,643 | 37 | the locks on memory maps and the list of threads |
+| 1 | `velc-bytes` | memory, strings, `ctype`, sorting, integers, taking numbers apart | base | 13,168 | 141,042 | 255 | `strtok`, one CPU level |
 | 1 | `velc-boot` | what runs before relocation, `crt1.o` | base, inline only | 784 | 784 | 8 | none |
-| 2 | `velc-alloc` | the allocator | base lock | 2,565 | 111,903 | 27 | its classes, 59 KB |
-| 2 | `velc-thread` | mutexes, threads, TLS, conditions, cancellation, signals, start and exit | base lock alloc | 15,435 | 109,338 | 74 | thread, key, exit and signal state |
-| 2 | `velc-os` | calls of the kernel, processes, directories, sockets, aio | base lock bytes alloc thread | 18,557 | 93,903 | 94 | named semaphores, aio, fork handlers, `random` |
-| 3 | `velc-text` | locale, wide characters, number parsing, time | base lock bytes alloc os | 20,323 | 75,346 | 55 | locale and time zone |
-| 3 | `velc-stdio` | streams, printf, scanf, syslog | base lock bytes thread os text | 15,621 | 55,023 | 120 | streams |
+| 2 | `velc-alloc` | the allocator | base lock | 2,565 | 112,530 | 27 | its classes, 59 KB |
+| 2 | `velc-thread` | mutexes, threads, TLS, conditions, cancellation, signals, start and exit | base lock alloc | 15,464 | 109,965 | 74 | thread, key, exit and signal state |
+| 2 | `velc-os` | calls of the kernel, processes, directories, sockets, aio | base lock bytes alloc thread | 18,636 | 94,501 | 94 | named semaphores, aio, fork handlers, `random` |
+| 3 | `velc-text` | locale, wide characters, number parsing, time | base lock bytes alloc os | 20,325 | 75,865 | 55 | locale and time zone |
+| 3 | `velc-stdio` | streams, printf, scanf, syslog | base lock bytes thread os text | 15,842 | 55,540 | 124 | streams |
 | 3 | `velc-net` | addresses, resolver, network databases | base bytes thread os text stdio | 8,860 | 8,908 | 44 | static results |
-| 3 | `velc-misc` | users, trees, `glob`, regex, iconv, options, hashes, `dlerror` | base lock bytes alloc thread os text stdio | 22,501 | 30,542 | 96 | static results, `optind` |
-| 3 | `velc-math` | functions of numbers | base bytes | 33,393 | 33,441 | 0 | `signgam` |
-| 3 | `velc-ldso` | interpreter and `dlopen`, only in `libc.so` | base bytes alloc thread os stdio misc | 7,993 | 7,993 | 46 | list of objects |
+| 3 | `velc-misc` | users, trees, `glob`, regex, iconv, options, hashes, `dlerror` | base lock bytes alloc thread os text stdio | 22,500 | 30,838 | 93 | static results, `optind` |
+| 3 | `velc-math` | functions of numbers | base bytes | 33,373 | 33,421 | 0 | `signgam` |
+| 3 | `velc-ldso` | interpreter and `dlopen`, only in `libc.so` | base bytes alloc thread os stdio misc | 8,290 | 8,290 | 52 | list of objects |
 | 4 | `velc-c` | the C names | all but boot and ldso | grows | itself | - | none |
 
 "Proved again" is the lines of the crate and of all above it. "Trusted" counts `external_body`, assumed
 specifications and assumed ghost values in the ledger. `unsafe` and assembly are apart in `sizes.tsv`;
-`velc-math` has 0 here but 345 `unsafe` and 214 places of assembly. A crate may use one of its own layer only
-if that stands above it in this table. The numbers are of the commit that added this page and are not checked.
+`velc-math` has 0 here but 337 `unsafe` and 214 places of assembly. A crate may use one of its own layer only
+if that stands above it in this table. The numbers are of the commit that changed them last and are not checked.
 
 The 17 units for x86-64 only and `quad` for AArch64 only are all long double. They go into `velc-math` behind
 `cfg`: nobody uses them alone, and an own crate would be empty on the other machine.
