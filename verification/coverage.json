@@ -6,11 +6,16 @@
     "classification": "checked-logic",
     "anchors": [
       "cryptmd5::legacy::padding_position",
-      "cryptmd5::legacy::encoded_positions"
+      "cryptmd5::legacy::step",
+      "cryptmd5::legacy::formatted",
+      "cryptmd5::legacy::crypt",
+      "cryptmd5::legacy::__crypt_md5",
+      "cryptmd5::common::Line::digits",
+      "cryptmd5::common::Line::close"
     ],
-    "property": "The live digest chooses exact padding position and bounded fixed-width output fields and terminator.",
-    "trust": "Owned static C interop uses valid live pointers, bounded native adapters and caller output capacity. Cookie-free raw memory and complete arithmetic/digest computation are tested only on synthetic data.",
-    "remaining": "No whole-function theorem, cryptographic-security claim, new password scheme, or public SDK/DSO name. Verify concrete storage and full state sequencing if required."
+    "property": "Only the string of the setting and at most 30001 bytes of the key are read. For every setting the salt and the refusal are those of a specification of musl's rules. The result is the front with the salt, the digits and the zero, and nothing is written for a refused key or setting.",
+    "trust": "The strings of the C caller end and the result has room (I1). That the arithmetic is that of the hash is tested, not proved: by the self-test in each call and by a comparison with musl.",
+    "remaining": "State the hash function itself."
   },
   {
     "symbols": [
@@ -20,14 +25,19 @@
     "anchors": [
       "cryptsha256::pad_plan",
       "cryptsha256::schedule_indices",
-      "cryptsha256::rounds_plan",
-      "cryptsha256::key_count",
-      "cryptsha256::salt_slot",
-      "cryptsha256::output_step"
+      "cryptsha256::compress",
+      "cryptsha256::sha::digits",
+      "cryptsha256::sha::salt",
+      "cryptsha256::sha::parse",
+      "cryptsha256::sha::formatted",
+      "cryptsha256::sha::crypt",
+      "cryptsha256::sha::answer",
+      "cryptsha256::common::Line::digits",
+      "cryptsha256::common::Line::close"
     ],
-    "property": "Live padding spill, bounded schedule indices, round selector, bounded key/salt counters, and output-step upper bound.",
-    "trust": "Owned static C interop uses valid live pointers, bounded native adapters and caller output capacity. Cookie-free raw memory and complete arithmetic/digest computation are tested only on synthetic data.",
-    "remaining": "No whole-function theorem, cryptographic-security claim, new password scheme, or public SDK/DSO name. Verify concrete storage and full state sequencing if required."
+    "property": "Only the string of the setting and at most 257 bytes of the key are read. For every setting the rounds, the salt and the refusal are those of a specification of musl's rules. The result is the front with the rounds and the salt, the digits and the zero, and nothing is written for a refused key or setting.",
+    "trust": "The strings of the C caller end and the result has room (I1). That the arithmetic is that of the hash is tested, not proved: by the self-test in each call and by a comparison with musl.",
+    "remaining": "State the hash function itself."
   },
   {
     "symbols": [
@@ -35,13 +45,21 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "cryptsha512::padding_plan",
-      "cryptsha512::schedule_slots",
-      "cryptsha512::legacy::explicit_rounds"
+      "cryptsha512::pad_plan",
+      "cryptsha512::schedule_indices",
+      "cryptsha512::compress",
+      "cryptsha512::sha::digits",
+      "cryptsha512::sha::salt",
+      "cryptsha512::sha::parse",
+      "cryptsha512::sha::formatted",
+      "cryptsha512::sha::crypt",
+      "cryptsha512::sha::answer",
+      "cryptsha512::common::Line::digits",
+      "cryptsha512::common::Line::close"
     ],
-    "property": "Live padding position and spill, exact earlier schedule slots, and explicit rounds clamp/admission.",
-    "trust": "Owned static C interop uses valid live pointers, bounded native adapters and caller output capacity. Cookie-free raw memory and complete arithmetic/digest computation are tested only on synthetic data.",
-    "remaining": "No whole-function theorem, cryptographic-security claim, new password scheme, or public SDK/DSO name. Verify concrete storage and full state sequencing if required."
+    "property": "Only the string of the setting and at most 257 bytes of the key are read. For every setting the rounds, the salt and the refusal are those of a specification of musl's rules. The result is the front with the rounds and the salt, the digits and the zero, and nothing is written for a refused key or setting.",
+    "trust": "The strings of the C caller end and the result has room (I1). That the arithmetic is that of the hash is tested, not proved: by the self-test in each call and by a comparison with musl.",
+    "remaining": "State the hash function itself."
   },
   {
     "symbols": [
@@ -10753,7 +10771,6 @@
       "aio_write",
       "cuserid",
       "daemon",
-      "encrypt",
       "freeifaddrs",
       "gethostbyaddr",
       "gethostbyname",
@@ -10767,7 +10784,6 @@
       "mq_notify",
       "setegid",
       "seteuid",
-      "setkey",
       "setregid",
       "setresgid",
       "setresuid",
@@ -13080,11 +13096,41 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "crypt::select"
+      "crypt::select",
+      "crypt::__crypt_r",
+      "crypt::crypt",
+      "crypt::des::field",
+      "crypt::des::parse",
+      "crypt::des::hash",
+      "crypt::des::cipher",
+      "crypt::des::schedule",
+      "crypt::des::__crypt_des",
+      "crypt::blowfish::hash",
+      "crypt::blowfish::digest",
+      "crypt::blowfish::expand",
+      "crypt::blowfish::__crypt_blowfish",
+      "crypt::common::Line::close"
     ],
-    "property": "Checked steps that this entry uses, directly or through others; each contract is stated at its definition.",
-    "trust": "Pointers, memory, system calls, locks and the composition of the steps.",
-    "remaining": "A contract for the whole function."
+    "property": "The method is the one that musl chooses. For DES and bcrypt the reads stay in the strings, a setting is refused exactly if a specification of musl's rules says so, and the result is the front of the setting, the digits and the zero. The other methods have contracts of their own.",
+    "trust": "The strings of the C caller end and the result has room (I1), and the callers of crypt serialize it. That the arithmetic is that of the hash is tested, not proved: by the self-test in each call and by a comparison with musl.",
+    "remaining": "State the hash function itself."
+  },
+  {
+    "symbols": [
+      "encrypt",
+      "setkey"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "crypt::des::gather",
+      "crypt::des::schedule",
+      "crypt::des::cipher",
+      "crypt::des::setkey",
+      "crypt::des::encrypt"
+    ],
+    "property": "Exactly the 64 bytes of the call are read, and written by encrypt; every table is read inside.",
+    "trust": "The array of the C caller (I1), that the callers serialize the two functions, which share a key, and that the arithmetic is that of DES, which a comparison with musl tests.",
+    "remaining": "State the hash function itself."
   },
   {
     "symbols": [

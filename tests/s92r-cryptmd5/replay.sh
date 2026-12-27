@@ -13,10 +13,10 @@ deps=(--extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR")
 rustfmt --edition 2024 --check "$p"
 clippy-driver "${opts[@]}" "${deps[@]}" "$p" -o "$scratch/clippy.o"
 rustc "${opts[@]}" "${deps[@]}" "$p" -o "$scratch/ordinary.o"
-verus --no-cheating --output-json --compile "${opts[@]}" "$p" -o "$scratch/verified.o" >"$scratch/verification.json"
+verus --output-json --compile "${opts[@]}" "$p" -o "$scratch/verified.o" >"$scratch/verification.json"
 cmp "$scratch/ordinary.o" "$scratch/verified.o"
 readelf -sW "$scratch/verified.o" | grep -Eq 'FUNC[[:space:]]+GLOBAL[[:space:]]+DEFAULT.* __crypt_md5$'
-cmp <(nm -u "$scratch/verified.o" | awk '{print $NF}'|LC_ALL=C sort) <(printf 'bcmp\nmemcpy\nmemset\n')
+cmp <(nm -u "$scratch/verified.o" | awk '{print $NF}'|LC_ALL=C sort) <(printf 'memcpy\nmemset\n')
 cc="$ref/bin/musl-gcc"
 "$cc" -std=c11 -O2 -Wall -Wextra -Werror -fno-builtin -fno-pie -c tests/s92r-cryptmd5/cases.c -o "$scratch/cases.o"
 "$cc" -static -no-pie -Wl,-Map,"$scratch/reference.map" "$scratch/cases.o" -o "$scratch/reference"

@@ -5,7 +5,6 @@ __errno_location	crates/velc-cat/src/standalone.rs
 __errno_location	crates/velc-civil/src/standalone.rs
 __errno_location	crates/velc-confquery/src/standalone.rs
 __errno_location	crates/velc-cpuclock/src/standalone.rs
-__errno_location	crates/velc-cryptsha256/src/standalone.rs
 __errno_location	crates/velc-dirfd/src/io.rs
 __errno_location	crates/velc-dup/src/standalone.rs
 __errno_location	crates/velc-env/src/standalone.rs

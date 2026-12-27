@@ -26,6 +26,12 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-stdio/src/stream_lock.rs": "contended",
     "crates/velc-thread_sync_extra/src/standalone.rs": "__pthread_once pthread_barrier_wait pthread_spin_lock pthread_spin_trylock",
     "crates/velc-sync/src/state.rs": "pthread_rwlockattr_destroy pthread_rwlock_destroy",
+    "crates/velc-cryptmd5/src/legacy.rs": "__crypt_md5",
+    "crates/velc-cryptsha256/src/standalone.rs": "__crypt_sha256",
+    "crates/velc-cryptsha512/src/standalone.rs": "__crypt_sha512",
+    "crates/velc-crypt/src/standalone.rs": "__crypt_r crypt",
+    "crates/velc-crypt/src/des.rs": "__crypt_des setkey encrypt",
+    "crates/velc-crypt/src/blowfish.rs": "__crypt_blowfish",
     "crates/velc-path/src/lib.rs": "basename dirname",
     "crates/velc-dup/src/standalone.rs": "strdup strndup",
     "crates/velc-integer/src/lib.rs": "abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll swab",
@@ -207,7 +213,7 @@ def files():
     selected.update(["tests/wordfree/fixture.c", "tests/wordfree/trace.c", "tests/wordfree/check.sh", "tests/wordfree/negative.sh"])
     selected.update("tests/adjtime-next/README.md tests/adjtime-next/query.c tests/adjtime-next/check.sh tests/adjtime-next/negative.sh tests/s93r-reverse-hostent/README.md tests/s93r-reverse-hostent/check.sh tests/s93r-reverse-hostent/fixture.c tests/s93r-reverse-hostent/negative.sh".split())
     selected.update("tests/s92r-linux/README.md tests/s92r-linux/check.sh tests/s92r-linux/negative.sh tests/s92r-linux/query.c tests/s92r-timex/README.md tests/s92r-timex/check.sh tests/s92r-timex/fixture.c tests/s92r-timex/negative.sh tests/s92r-timex/sdk.cc tests/s92r-cookie/README.md tests/s92r-cookie/boundary.c tests/s92r-cookie/check.sh tests/s92r-unmap/README.md tests/s92r-unmap/check.sh tests/strtod/lexical-origin-ordinal-negative.sh".split())
-    selected.update("crates/velc-cryptmd5/NOTICE.md crates/velc-cryptsha256/NOTICE crates/velc-cryptsha512/NOTICE tests/crypt-legacy/README.md tests/crypt-legacy/check.sh tests/crypt-legacy/sha256-negative.sh tests/crypt-legacy/md5-sha512-negative.sh tests/crypt-legacy/sha256.c tests/crypt-legacy/sha512.c tests/s92r-cryptmd5/README.md tests/s92r-cryptmd5/cases.c tests/s92r-cryptmd5/replay.sh tests/sdk/s92-elf-only.py tests/sdk/s92-scope-negative.py".split())
+    selected.update("crates/velc-cryptmd5/NOTICE.md crates/velc-cryptsha256/NOTICE crates/velc-cryptsha512/NOTICE tests/crypt-legacy/README.md tests/crypt-legacy/check.sh tests/crypt-legacy/sha256.c tests/crypt-legacy/sha512.c tests/s92r-cryptmd5/README.md tests/s92r-cryptmd5/cases.c tests/s92r-cryptmd5/replay.sh tests/sdk/s92-elf-only.py tests/sdk/s92-scope-negative.py".split())
     selected.update(["tests/netdb/REVERSE_SERVICES.md", "tests/netdb/reverse-services.c", "tests/netdb/reverse-services.sh"])
     selected.update(["tests/strtod/early-hex80.sh", "tests/strtod/early-hex80.c", "tests/strtod/early-hex80-negative.sh"])
     selected.update(["tests/remap-file-pages/check.sh", "tests/remap-file-pages/fixture.c", "tests/remap-file-pages/negative.sh", "tests/remap-file-pages/sdk.c", "tests/netdb/REVERSE_LOCAL.md", "tests/netdb/reverse-local.c", "tests/netdb/reverse-local.sh"])

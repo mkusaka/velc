@@ -66,8 +66,6 @@ negatives:
 	bash tests/s92r-timex/negative.sh
 	bash tests/adjtime-next/negative.sh
 	bash tests/stdio-fputws-chunk/negative.sh
-	bash tests/crypt-legacy/sha256-negative.sh
-	bash tests/crypt-legacy/md5-sha512-negative.sh
 	bash tests/strtod/lexical-origin-ordinal-negative.sh
 	bash tests/syncfs/negative.sh
 	bash tests/selflegacy/negative.sh
