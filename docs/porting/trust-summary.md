@@ -22,7 +22,7 @@ Made by `tools/ledger/ledger.py` from [the ledger](trust-ledger.tsv); do not edi
 | unsafe-extern | 180 | 11 | 8 | 191 | 188 |
 | unsafe-fn | 1525 | 109 | 71 | 1634 | 1596 |
 | unsafe-impl | 11 | 0 | 0 | 11 | 11 |
-| **all** | 5675 | 421 | 747 | 6096 | 6422 |
+| **all** | 5689 | 421 | 746 | 6110 | 6435 |
 
 | unsafe keyword only | common | only aarch64 | only x86_64 | aarch64 | x86_64 |
 | --- | ---: | ---: | ---: | ---: | ---: |
