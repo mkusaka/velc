@@ -161,6 +161,18 @@ ROWS = [
 {
     let _ = spin_give_back(a, Tracked(inv), arrive(Tracked(inv)));
 }"""),
+    # The function of the caller runs in a thread that was not chosen, or that has the
+    # share of another control.
+    ("thread_sync_extra", "standalone.rs", None, "", """fn not_chosen(p: *mut AtomicU32, init: Init) {
+    let (once, Tracked(inv)) = unsafe { live_once(p) };
+    let Tracked(share) = arrive_in_crowd(Tracked(inv));
+    let _ = unsafe { call(p, init, Tracked(inv), Tracked(share)) };
+}"""),
+    ("thread_sync_extra", "standalone.rs", None, "", """fn elsewhere(p: *mut AtomicU32, q: *mut AtomicU32, init: Init, Tracked(share): Tracked<Share>, Tracked(inv): Tracked<&SharedCrowd>)
+    requires controls(p, inv), owns(share, inv, writer()),
+{
+    let _ = unsafe { call(q, init, Tracked(inv), Tracked(share)) };
+}"""),
     ("thread_sync_extra", "standalone.rs", "run_once", "Tracked(inv), Tracked(share));\n        proof { _mine = rest;", "Tracked(inv), arrive_in_crowd(Tracked(inv)));\n        proof { _mine = rest;"),
     ("thread_sync_extra", "standalone.rs", "pthread_spin_lock", "spin_wait(a, Tracked(inv), Tracked(share));", "spin_try(a, Tracked(inv), Tracked(share)).1;"),
     ("thread_sync_extra", "standalone.rs", "pthread_spin_trylock", "told(got,", "told(!got,"),

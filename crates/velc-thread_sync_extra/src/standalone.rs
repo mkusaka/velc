@@ -185,11 +185,17 @@ spec fn once_meaning() -> spec_fn(int) -> Meaning {
     |v: int| Meaning { held: 0, sole: if v == 1 || v == 3 { 1 } else { 0 }, mark: v == 3, done: v == 2 }
 }
 
+/// `inv` holds the ghost state of the control at this address.
+spec fn controls(p: *mut AtomicU32, inv: &SharedCrowd) -> bool {
+    let k = inv.constant();
+    k.word == word_at(p as usize) && k.view == once_meaning() && k.flag == 128
+}
+
 /// The promise of the C caller: a live control that `PTHREAD_ONCE_INIT` made.
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn live_once<'a>(p: *mut AtomicU32) -> (r: (&'a AtomicU32, Tracked<&'a SharedCrowd>))
-    ensures of_crowd(r.0, r.1@, once_meaning(), 128),
+    ensures of_crowd(r.0, r.1@, once_meaning(), 128), controls(p, r.1@),
 {
     // SAFETY: the same promise.
     (unsafe { &*p }, Tracked::assume_new())
@@ -323,11 +329,16 @@ fn end_once(a: &AtomicU32, completed: bool, Tracked(inv): Tracked<&SharedCrowd>,
 #[repr(transparent)]
 pub struct Init(unsafe extern "C" fn());
 
-/// Runs the function of the C caller. If it ends the thread, `undo_once` runs with
-/// the share of the thread, and this does not return.
+/// Runs the function of the C caller in the thread that was chosen. If it ends the
+/// thread, `undo_once` runs with the share of the thread, and this does not return.
+///
+/// # Safety
+/// The function may be called here.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn call(p: *mut AtomicU32, init: Init, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
+unsafe fn call(p: *mut AtomicU32, init: Init, Tracked(_inv): Tracked<&SharedCrowd>, Tracked(share): Tracked<Share>)
+    -> (r: Tracked<Share>)
+    requires controls(p, _inv), owns(share, _inv, writer()),
     ensures r@ == share,
 {
     let mut frame = MaybeUninit::<Cleanup>::uninit();
@@ -363,7 +374,7 @@ unsafe fn run_once(p: *mut AtomicU32, init: Init) -> i32 {
     let tracked mut _end = _past;
     if chosen {
         // SAFETY: the same promise.
-        let Tracked(share) = unsafe { call(p, init, Tracked(_mine)) };
+        let Tracked(share) = unsafe { call(p, init, Tracked(inv), Tracked(_mine)) };
         let (Tracked(rest), Tracked(past)) = end_once(once, true, Tracked(inv), Tracked(share));
         proof { _mine = rest; _end = past; }
     }
@@ -389,7 +400,7 @@ pub unsafe extern "C" fn __pthread_once(p: *mut AtomicU32, init: Init) -> i32 {
 }
 
 unsafe extern "C" fn undo_once(p: *mut c_void) {
-    // SAFETY: `call` passes the live control of `run_once`.
+    // SAFETY: `call` passes a live control, and asked for the share of its writer.
     let (once, inv) = unsafe { live_once(p.cast()) };
     // `call` keeps the share of the thread if this runs, and gives it back only if
     // not. So this is the same share, and there is one.
