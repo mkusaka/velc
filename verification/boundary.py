@@ -76,7 +76,8 @@ ENDLESS = {
 }
 # Specifications the solver sees only where a proof reveals them. This trusts nothing.
 OPAQUE_SPECS = {"crates/velc-sort/src/lib.rs": ("permutation_rel", "tied"),
-                "crates/velc-net/src/wire_comp.rs": ("chain",)}
+                "crates/velc-net/src/wire_comp.rs": ("chain",),
+                "crates/velc-random/src/standalone.rs": ("lcg64_spec",)}
 # Types whose content only trusted bodies know: ghost ones, and a C function.
 OPAQUE_TYPES = {"crates/velc-contract/src/heap.rs": "pub tracked struct Rest",
                 "crates/velc-sort/src/lib.rs": "tracked struct Answers",

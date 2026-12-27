@@ -2805,7 +2805,10 @@
       "setstate",
       "srandom"
     ],
-    "sha256": "01fb593d5858989f24eb971c741fd7cf6b654e5c0d6d59586d04d166546bfbf2"
+    "opaque_specs": [
+      "lcg64_spec"
+    ],
+    "sha256": "e246538da175c2000965dee3f50c4813a329b7ecf41b453adbb456835eeb8605"
   },
   "crates/velc-regex/src/ast.rs": {
     "sha256": "7c476d83fd31878ddfa99c965b6ea450379f02fed5bf017e073e9a70ed565db3"
@@ -4265,7 +4268,7 @@
     "sha256": "994173ffe5f73a9b133b52f9c4f28dfec31818da7c134912595728ae9669c3d3"
   },
   "tests/allocator-map-reuse/negative.sh": {
-    "sha256": "c9b01bc4a907fa37c7c7c41e74bec09227dc72d76e96df583f5f4a927e3bc12c"
+    "sha256": "c73187083748b42c40fbb1ebb7b960d3b62fd7cdf9a3c59e41af82e929f93215"
   },
   "tests/allocator-map-reuse/policy-negative.sh": {
     "sha256": "de63c01d44a7879454d7cdba5f2e36ecc055a023a8ea86e791e74684000d6775"
@@ -8432,7 +8435,7 @@
     "sha256": "206444ee0f1e75aa33557d123fc148955f66bb8083cc654fedab1bc20d4aaaad"
   },
   "tests/wcstof/gate.sh": {
-    "sha256": "790dd07d796b58fd876644f0cff6a84076391d332b95ffcd518fda0d4ef42ff9"
+    "sha256": "29c37f93a0a3d101ed6826de533dd1737aaaf99b26e10618b0f3c56eac4a02b5"
   },
   "tests/wcstof/matrix.c": {
     "sha256": "f320a778129eb0f904b214c31e210af7810fc95a091899114ccd44274d582c32"
@@ -8732,7 +8735,7 @@
     "sha256": "276d82c9b395ecc88941b12f3550506b11965e154a18ee64dd0225c25feb1ebf"
   },
   "verification/boundary.py": {
-    "sha256": "8b02ff7e1cc4ee4299cf775cb4eb1e22a1d93d13f51fde65db72f7db4b7d76b0"
+    "sha256": "24e28897f76c127dbc0b61f2506cbd9d0bffbde9ff69a924e9503a6ff99dc4ce"
   },
   "verification/bounded.py": {
     "sha256": "214dd74054a8cc5aeeac93209fce3ee15fcd179f3d1a7ee2daa59417a84048f8"
@@ -8929,7 +8932,7 @@
     "sha256": "4c9ac31400af337f8d50f8655a9bcb091d7c12337859bb250206f7cd8de4b628"
   },
   "verification/negative.sh": {
-    "sha256": "fce64380b7acd843c505825247ad6f2a0d4e62e1467e8ec7507d88853d50d977"
+    "sha256": "271a76757062d57611d7b3e638fdc2a6a94f70825c07675484eb33c1107988c5"
   },
   "verification/orders.py": {
     "sha256": "28604eb439c7f40732fc3df10ddbc4dd5b04aabee9ad1df44f3c624b82156c45"
