@@ -240,6 +240,7 @@ name crates/velc-setxid/src/standalone.rs:assign_array	velc-misc	3	20		reads the
 name crates/velc-setxid/src/standalone.rs:larger	velc-misc	3	20		reads the database of groups
 name crates/velc-setxid/src/standalone.rs:grow	velc-misc	3	20		reads the database of groups
 hook __velc_stdio_exit	velc-stdio	3			exit writes the streams only if there are any
+hook __velc_stdio_thread_end	velc-stdio	3			an ended thread leaves its streams locked only if there are any
 hook __velc_aio_close	velc-os	2			close ends asynchronous I/O only if there is any
 hook __velc_loader_start	velc-ldso	3			only libc.so has the interpreter
 hook __velc_init_optional	velc-ldso	3			only libc.so has the interpreter

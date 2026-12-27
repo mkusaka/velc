@@ -24,7 +24,7 @@ locale	168	8	mb
 signal_lock	176	4	thread	thread_meta sysadmin
 align	180	4	-	
 dlerror	184	8	-	
-stdio	192	8	-	
+stdio	192	8	stdio	
 images	200	16	rt	
 tls_map	216	8	rt	thread
 tls_length	224	8	rt	thread

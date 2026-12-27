@@ -109,6 +109,8 @@ pub(super) struct File {
     /// State of the backend.
     cookie: Cell<*mut c_void>,
     next: Cell<*mut File>,
+    /// The next stream that the same thread has by flockfile.
+    next_held: Cell<*const File>,
     /// The last line of fgetln that was not contiguous in the buffer.
     line: Cell<*mut u8>,
 }
@@ -182,6 +184,7 @@ impl File {
             backend: Cell::new(backend),
             cookie: Cell::new(ptr::null_mut()),
             next: Cell::new(ptr::null_mut()),
+            next_held: Cell::new(ptr::null()),
             line: Cell::new(ptr::null_mut()),
         }
     }
@@ -1119,6 +1122,7 @@ pub unsafe extern "C" fn fclose(p: *mut c_void) -> c_int {
     if !f.has(F_PERM) {
         // After this no traversal of the open streams can meet the stream.
         unlink(f);
+        unhold(f);
         unsafe {
             free(f.line.get().cast());
             free(p);
@@ -1335,17 +1339,77 @@ core::arch::global_asm!(
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.flockfile")]
 pub unsafe extern "C" fn flockfile(p: *const c_void) {
-    unsafe { file(p) }.lock.manual();
+    let f = unsafe { file(p) };
+    if f.lock.manual() {
+        hold(f);
+    }
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ftrylockfile(p: *const c_void) -> i32 {
-    c_int::from(unsafe { file(p) }.lock.try_manual()) - 1
+    let f = unsafe { file(p) };
+    let Some(new) = f.lock.try_manual() else {
+        return -1;
+    };
+    if new {
+        hold(f);
+    }
+    0
 }
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.funlockfile")]
 pub unsafe extern "C" fn funlockfile(p: *const c_void) {
-    unsafe { file(p) }.lock.release();
+    let f = unsafe { file(p) };
+    if f.lock.last() {
+        unhold(f);
+    }
+    f.lock.release();
 }
+
+/// The streams that this thread has by flockfile, the last one first. Only the thread
+/// uses its list.
+#[inline(always)]
+fn held<'a>() -> &'a Cell<*const File> {
+    let tp: *mut u8;
+    // SAFETY: the record of this thread, whose field `stdio` is for this list.
+    unsafe {
+        #[cfg(target_arch = "x86_64")]
+        core::arch::asm!("mov {},fs:[0]", out(reg) tp, options(nostack, readonly, preserves_flags));
+        #[cfg(target_arch = "aarch64")]
+        {
+            tp = crate::arch::thread_record();
+        }
+        &*tp.add(192).cast()
+    }
+}
+#[inline(always)]
+fn hold(f: &File) {
+    f.next_held.set(held().replace(f));
+}
+/// A stream that the thread does not have by flockfile is not in its list.
+#[inline(always)]
+fn unhold(f: &File) {
+    let mut at = held();
+    // SAFETY: a stream leaves the list before its lock or its memory is given back.
+    while let Some(q) = unsafe { at.get().as_ref() } {
+        if ptr::eq(q, f) {
+            at.set(f.next_held.get());
+            return;
+        }
+        at = &q.next_held;
+    }
+}
+/// As in musl, the streams that the thread has by flockfile stay locked when it ends. A
+/// later thread with the same number is not their owner.
+#[unsafe(no_mangle)]
+extern "C" fn __velc_stdio_thread_end() {
+    let mut at = held().replace(ptr::null());
+    // SAFETY: as above.
+    while let Some(f) = unsafe { at.as_ref() } {
+        at = f.next_held.get();
+        f.lock.end();
+    }
+}
+core::arch::global_asm!(".hidden __velc_stdio_thread_end");
 
 core::arch::global_asm!(
     ".weak _IO_getc, _IO_putc, _IO_getc_unlocked, _IO_putc_unlocked, _IO_feof_unlocked, _IO_ferror_unlocked",

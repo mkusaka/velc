@@ -97,7 +97,7 @@ It must not become the place for whatever is left. A unit goes there only with a
 1. **malloc family.** Called by its public name, joined by the contract in `velc-base`.
 2. **Copies that the compiler makes** (`memcpy`, `memset`, ...). A program's own `memcpy` is used by libc, as
    in musl.
-3. **17 hooks**, the `hook` rows. 14 are private: a lower crate has an empty weak function and a higher one
+3. **18 hooks**, the `hook` rows. 15 are private: a lower crate has an empty weak function and a higher one
    the real one, such as `exit` and the flush of streams. An import would load stdio into every program. musl
    does the same. No other hook may be added without a row. The other three, `dlopen`, `dladdr` and
    `dl_iterate_phdr`, have a small version in `libc.a`.

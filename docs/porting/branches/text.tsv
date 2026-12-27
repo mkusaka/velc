@@ -9,7 +9,7 @@ src/time/__tz.c:getrule	velc-timezone/src/standalone.rs	3	same	tests/aarch64/tim
 src/time/__tz.c:getname	velc-timezone/src/standalone.rs	8	same	tests/aarch64/timezone/zones.c	
 src/time/__tz.c:zi_read32	velc-timezone/src/standalone.rs	0	same	tests/aarch64/timezone/zones.c	
 src/time/__tz.c:zi_dotprod	velc-timezone/src/standalone.rs	1	same	tests/aarch64/timezone/zones.c	
-src/time/__tz.c:do_tzset	velc-timezone/src/standalone.rs	51	intended: malformed zone files and files over 16 MiB give UTC	tests/aarch64/timezone/zones.c	
+src/time/__tz.c:do_tzset	velc-timezone/src/standalone.rs	51	intended: malformed zone files give UTC	tests/aarch64/timezone/zones.c	
 src/time/__tz.c:scan_trans	velc-timezone/src/standalone.rs	19	same	tests/aarch64/timezone/zones.c	
 src/time/__tz.c:days_in_month	velc-timezone/src/standalone.rs	1	same	tests/aarch64/timezone/zones.c	
 src/time/__tz.c:rule_to_secs	velc-timezone/src/standalone.rs	7	same	tests/aarch64/timezone/zones.c	
@@ -141,7 +141,7 @@ src/stdio/fsetpos.c:fsetpos	velc-stdio/src/streams.rs:fsetpos	0	same	tests/aarch
 src/stdio/ftell.c:__ftello_unlocked	velc-stdio/src/streams.rs:__ftello_unlocked	5	same	tests/aarch64/gaps/streams.c	
 src/stdio/ftell.c:__ftello	velc-stdio/src/streams.rs:__ftello	0	same	tests/aarch64/gaps/streams.c	
 src/stdio/ftell.c:ftell	velc-stdio/src/streams.rs:ftell	1	same	tests/aarch64/gaps/streams.c	
-src/stdio/ftrylockfile.c:__do_orphaned_stdio_locks	velc-stdio/src/stream_lock.rs	1	open: a new thread that gets the id of a thread which ended with a locked stream owns the lock; in musl nobody does	tests/aarch64/gaps/clocks.c	needs the reuse of a thread id
+src/stdio/ftrylockfile.c:__do_orphaned_stdio_locks	velc-stdio/src/stream_lock.rs	1	fixed fix(stdio): keep a stream locked for ever if its owner ends, as musl	tests/aarch64/threads/dead_stream.c	
 src/stdio/ftrylockfile.c:__unlist_locked_file	velc-stdio/src/stream_lock.rs	3	same	tests/aarch64/gaps/clocks.c	
 src/stdio/ftrylockfile.c:__register_locked_file	velc-stdio/src/stream_lock.rs	1	same	tests/aarch64/gaps/clocks.c	
 src/stdio/ftrylockfile.c:ftrylockfile	velc-stdio/src/streams.rs:ftrylockfile	5	same	tests/aarch64/gaps/clocks.c	

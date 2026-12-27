@@ -154,6 +154,7 @@ ROWS = [
     ("stdio", "stream_lock.rs", "give_back", "if wake_needed(old)", "if !wake_needed(old)"),
     ("stdio", "stream_lock.rs", "give_back", "unpark(a, 129, Tracked(inv), Tracked(share))", NOTHING_OWED),
     ("stdio", "stream_lock.rs", "contend", "park(a, 128,", "park(a, 0,"),
+    ("stdio", "stream_lock.rs", "abandon", "a, ENDED,", "a, 0,"),
     ("stdio", "stream_lock.rs", "own", "if got { Tracked(rest) }", "if !got { Tracked(rest) }"),
     ("stdio", "stream_lock.rs", "try_own", "told(got,", "told(!got,"),
     ("stdio", "stream_lock.rs", "contended", "contend(&self.owner, id, Tracked(inv), Tracked(share))", "Tracked(share)"),

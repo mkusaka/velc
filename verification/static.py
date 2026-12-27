@@ -303,7 +303,7 @@ units = {
     "signal": (27, {
         "": "supported_sig errno kernel_flags min_alt_stack userspace_flags stack_error mask_for_abort legacy_bit restart_edit mask_operation pause_word previous_hold",
     }),
-    "stdio": (700, {
+    "stdio": (701, {
         "sink": ("claim others none reach add_one add_bytes add_equal Array::new Array::over Array::cap Array::push Array::rest Array::store Array::store_equal "
                  "Array::widen Array::widen_equal send Target::room Target::is_stream Target::put_bytes Target::put_unit Target::put_equal "
                  "Out::limit Out::new Out::len Out::bytes Out::piece Out::unit Out::repeat Out::flood Out::fill Out::admits Out::release Out::terminate"),
@@ -331,7 +331,7 @@ units = {
                                "Fixed::new Fixed::seek Fixed::read Fixed::load Fixed::write Fixed::end "
                                "Growing::new Growing::seek Growing::reserve Growing::advance Growing::write Growing::put Growing::byte"),
         "streams::popen": "endpoints previous_close retry_wait reset_mask",
-        "stream_lock": "attempt contend give_back take_depth remaining_depth owner_id mark_waiter wake_needed",
+        "stream_lock": "attempt contend give_back abandon take_depth remaining_depth owner_id mark_waiter wake_needed",
         "float_fmt": ("round_up fp_slot round_hex hex_shift masked_flags signaling64 stack_alignment80 hex_discard80 rounded80 exponent80 "
                       "Repr::empty Repr::emit Repr::bytes_into Repr::bytes Repr::places Repr::name Repr::exponent is_upper hex_digit "
                       "raised carried render_hex wide_signaling_load render_into carried80 render80_into"),

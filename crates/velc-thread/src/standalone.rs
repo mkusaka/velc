@@ -134,6 +134,7 @@ unsafe extern "C" {
     fn __velc_tsd_destructors();
     fn __velc_tls_drop();
     fn __velc_robust_cleanup() -> i32;
+    fn __velc_stdio_thread_end();
     // The text of `dlerror` is the library's own.
     fn __velc_free(p: *mut c_void);
     #[cfg_attr(not(test), link_name = "__velc_attr_init")]
@@ -154,6 +155,17 @@ unsafe extern "C" {
     fn _Exit(status: i32) -> !;
 }
 core::arch::global_asm!(".hidden __velc_free");
+// A program without streams does not need stdio, whose function takes the place of this one.
+core::arch::global_asm!(
+    ".pushsection .text.__velc_stdio_thread_end_default,\"ax\",@progbits",
+    ".weak __velc_stdio_thread_end",
+    ".hidden __velc_stdio_thread_end",
+    ".type __velc_stdio_thread_end,@function",
+    "__velc_stdio_thread_end:",
+    "ret",
+    ".size __velc_stdio_thread_end,.-__velc_stdio_thread_end",
+    ".popsection",
+);
 
 #[inline(always)]
 fn raw(sys: usize, args: [usize; 6]) -> usize {
@@ -556,6 +568,7 @@ unsafe extern "C" fn __pthread_exit(result: *mut c_void) -> ! {
         (*p).tid.store(0, Ordering::Release);
         drop(guard);
         let robust_cleanup = __velc_robust_cleanup();
+        __velc_stdio_thread_end();
         let previous = (*p).diagnostic[0];
         if previous != 0 {
             __velc_free(ptr::with_exposed_provenance_mut(previous));

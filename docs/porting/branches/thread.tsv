@@ -78,7 +78,7 @@ src/thread/pthread_mutexattr_settype.c:pthread_mutexattr_settype	velc-pattr/src/
 src/thread/pthread_barrier_destroy.c:pthread_barrier_destroy	velc-thread_sync_extra/src/standalone.rs:pthread_barrier_destroy	3	fixed fix(linux): wait for the users of shared memory before a mapping ends	tests/aarch64/gaps/locks.c	
 src/thread/pthread_barrier_init.c:pthread_barrier_init	velc-thread_sync_extra/src/standalone.rs:pthread_barrier_init	2	same	tests/aarch64/threads/barrier.c	
 src/thread/pthread_barrier_wait.c:pshared_barrier_wait	velc-thread_sync_extra/src/standalone.rs:meet	14	fixed fix(linux): wait for the users of shared memory before a mapping ends	tests/aarch64/gaps/locks.c	also unmap2 in verification/orders.py
-src/thread/pthread_barrier_wait.c:pthread_barrier_wait	velc-thread_sync_extra/src/standalone.rs:pthread_barrier_wait	15	intended: the last thread of a private barrier gets PTHREAD_BARRIER_SERIAL_THREAD, in musl the first	tests/aarch64/threads/barrier.c	POSIX leaves open which
+src/thread/pthread_barrier_wait.c:pthread_barrier_wait	velc-thread_sync_extra/src/standalone.rs:pthread_barrier_wait	15	fixed fix(threads): tell the first thread of a private barrier that it is the last, as musl	tests/aarch64/threads/barrier.c	
 src/thread/pthread_cancel.c:__cancel	velc-thread/src/cancel_modes.rs:cancelled	2	same	tests/aarch64/gaps/points.c	
 src/thread/pthread_cancel.c:__syscall_cp_c	velc-thread/src/standalone.rs:__velc_syscall_cp	7	same	tests/aarch64/gaps/points.c	
 src/thread/pthread_cancel.c:_sigaddset	velc-thread/src/cancel_modes.rs:handler	0	same	tests/aarch64/gaps/points.c	
@@ -101,7 +101,7 @@ src/thread/pthread_cond_wait.c:pthread_cond_wait	velc-wait/src/standalone.rs:pth
 src/thread/pthread_create.c:__tl_lock	velc-lock/src/threads.rs:lock	2	same	tests/aarch64/gaps/ids.c	the lock is not kept until the kernel has ended the thread; join waits for that
 src/thread/pthread_create.c:__tl_unlock	velc-lock/src/threads.rs:unlock	2	same	tests/aarch64/gaps/ids.c	the lock is not kept until the kernel has ended the thread; join waits for that
 src/thread/pthread_create.c:__tl_sync	velc-thread/src/standalone.rs:wait_kernel	2	same	tests/aarch64/gaps/locks.c	
-src/thread/pthread_create.c:__pthread_exit	velc-thread/src/standalone.rs:__pthread_exit	13	fixed fix(thread): let the last thread run the handlers of exit as a thread	tests/aarch64/gaps/locks.c	open: a stream that a thread locked with flockfile and never gave back belongs to a later thread that gets the same number (__do_orphaned_stdio_locks)
+src/thread/pthread_create.c:__pthread_exit	velc-thread/src/standalone.rs:__pthread_exit	13	fixed fix(thread): let the last thread run the handlers of exit as a thread	tests/aarch64/gaps/locks.c	
 src/thread/pthread_create.c:__do_cleanup_push	velc-thread/src/standalone.rs:_pthread_cleanup_push	0	same	tests/aarch64/threads/run.py	
 src/thread/pthread_create.c:__do_cleanup_pop	velc-thread/src/standalone.rs:_pthread_cleanup_pop	0	same	tests/aarch64/threads/run.py	
 src/thread/pthread_create.c:start	velc-thread/src/standalone.rs:__velc_child_start	4	same	tests/aarch64/threads/run.py	
@@ -134,8 +134,8 @@ src/thread/pthread_mutex_consistent.c:pthread_mutex_consistent	velc-wait/src/rob
 src/thread/pthread_mutex_destroy.c:pthread_mutex_destroy	velc-wait/src/standalone.rs:pthread_mutex_destroy	1	fixed fix(linux): wait for the users of shared memory before a mapping ends	none: needs a thread that stops between two instructions	
 src/thread/pthread_mutex_init.c:pthread_mutex_init	velc-wait/src/standalone.rs:pthread_mutex_init	1	same	tests/aarch64/gaps/locks.c	
 src/thread/pthread_mutex_lock.c:__pthread_mutex_lock	velc-wait/src/standalone.rs:pthread_mutex_lock	2	fixed fix(wait): lock robust mutexes also where the kernel refuses the list	tests/aarch64/gaps/locks.c	
-src/thread/pthread_mutex_timedlock.c:__futex4	velc-wait/src/pi.rs:kernel	8	open: a mutex with priority inheritance that is not robust is not in the list of its owner; a later thread with the number of a dead owner is taken for it	none: known by reading	EINVAL for tv_nsec out of range where musl tries again for ever
-src/thread/pthread_mutex_timedlock.c:pthread_mutex_timedlock_pi	velc-wait/src/pi.rs:lock	11	open: a mutex with priority inheritance that is not robust is not in the list of its owner; a later thread with the number of a dead owner is taken for it	none: known by reading	EINVAL for tv_nsec out of range where musl tries again for ever
+src/thread/pthread_mutex_timedlock.c:__futex4	velc-wait/src/pi.rs:kernel	8	fixed fix(wait): keep a priority mutex that is not robust in the list of its owner, as musl	tests/aarch64/threads/dead_owner.c	EINVAL for tv_nsec out of range where musl tries again for ever
+src/thread/pthread_mutex_timedlock.c:pthread_mutex_timedlock_pi	velc-wait/src/pi.rs:lock	11	fixed fix(wait): keep a priority mutex that is not robust in the list of its owner, as musl	tests/aarch64/threads/dead_owner.c	EINVAL for tv_nsec out of range where musl tries again for ever
 src/thread/pthread_mutex_timedlock.c:__pthread_mutex_timedlock	velc-wait/src/standalone.rs:pthread_mutex_timedlock	15	fixed fix(wait): do not take a later thread for a dead owner	tests/aarch64/gaps/locks.c	
 src/thread/pthread_mutex_trylock.c:__pthread_mutex_trylock_owner	velc-wait/src/standalone.rs:mutex_lock	20	fixed fix(wait): do not take a later thread for a dead owner	tests/aarch64/gaps/locks.c	
 src/thread/pthread_mutex_trylock.c:__pthread_mutex_trylock	velc-wait/src/standalone.rs:pthread_mutex_trylock	1	fixed fix(wait): do not take a later thread for a dead owner	tests/aarch64/gaps/locks.c	

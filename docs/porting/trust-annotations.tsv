@@ -2426,6 +2426,9 @@ crates/velc-stdio/src/streams.rs:with_lock!::shared:unsafe-block:4e7d4be48d	226c
 crates/velc-stdio/src/streams.rs:with_lock!:unsafe-block:4e7d4be48d	-	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/streams.rs:with_lock!:unsafe-block:c6a2297cc3	-	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/streams.rs:streams:unsafe-block:70d7dfaf5c	93ad9140e5	C1	other: reading; the list of streams changes only under its lock	none		high	reading	a FILE is in the list from its creation to its close
+crates/velc-stdio/src/streams.rs:held:unsafe-block:538c7eb069	5a923b43d7	D	boundary: processor	none		high	reading	the thread register points to the record of the thread, F8 of docs/assumptions.md; the field `stdio` has no other use, verification/record.py
+crates/velc-stdio/src/streams.rs:unhold:unsafe-block:8f927f62c4	963780fd2c	C1	other: reading and threads/dead_stream.c; the list belongs to one thread	none		high	reading	a FILE leaves the list before its lock is given back or its memory is freed
+crates/velc-stdio/src/streams.rs:__velc_stdio_thread_end:unsafe-block:70d7dfaf5c	e51f39ae77	C1	other: reading and threads/dead_stream.c; the list belongs to one thread	none		high	reading	a FILE leaves the list before its lock is given back or its memory is freed
 crates/velc-stdio/src/streams.rs:link:unsafe-block:fbf8153afe	c1015f443d	C1	other: reading; the list of streams changes only under its lock	none		high	reading	a FILE is in the list from its creation to its close
 crates/velc-stdio/src/streams.rs:formatted:unsafe-block:8b6537df27	3fe0058759	C1+D	boundary: the lock of the stream or the C caller gives one operation at a time	stream data		high	reading	the array lives until the old buffer is back
 crates/velc-stdio/src/streams.rs:formatted:unsafe-block:a26749f80b	3fe0058759	C1+D	boundary: the lock of the stream or the C caller gives one operation at a time	stream data		high	reading	the array lives until the old buffer is back
@@ -2480,8 +2483,8 @@ crates/velc-stdio/src/streams.rs:fdopen:unsafe-block:90394368b8	8342dbf5f5	D	bou
 crates/velc-stdio/src/streams.rs:fdopen:unsafe-block:24aab31ffa	8342dbf5f5	D	boundary: malloc	none		high	reading	the new FILE, which nobody else has yet
 crates/velc-stdio/src/streams.rs:fopen:unsafe-block:90394368b8	a42910fc92	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
 crates/velc-stdio/src/streams.rs:fopen:unsafe-block:452f5ff316	a42910fc92	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
-crates/velc-stdio/src/streams.rs:fclose:unsafe-block:6c5b7153c1	ea6eb64206	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
-crates/velc-stdio/src/streams.rs:fclose:unsafe-block:c938c2761d	ea6eb64206	D	boundary: malloc	none		high	reading	the FILE and its line, which the stream owned and which is out of the list
+crates/velc-stdio/src/streams.rs:fclose:unsafe-block:6c5b7153c1	db2e0999ef	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
+crates/velc-stdio/src/streams.rs:fclose:unsafe-block:c938c2761d	db2e0999ef	D	boundary: malloc	none		high	reading	the FILE and its line, which the stream owned and which is out of the list
 crates/velc-stdio/src/streams.rs:__fseeko_unlocked:unsafe-block:ec43320a66	f1740a3bad	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/streams.rs:__fseeko:unsafe-block:e459827b11	1a9b8da64a	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/streams.rs:__fseeko:unsafe-block:054edb2c3a	1a9b8da64a	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
@@ -2503,9 +2506,9 @@ crates/velc-stdio/src/streams.rs:freopen:unsafe-block:f1a674c4ae	8f725bf1f8	D	bo
 crates/velc-stdio/src/streams.rs:freopen:unsafe-block:b03029aa21	8f725bf1f8	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
 crates/velc-stdio/src/streams.rs:fgetpos:unsafe-block:a76886af33	e2f8a659f8	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
 crates/velc-stdio/src/streams.rs:fsetpos:unsafe-block:8f7ac35770	058f64e3e8	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
-crates/velc-stdio/src/streams.rs:flockfile:unsafe-block:6c5b7153c1	e50914eeaa	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
-crates/velc-stdio/src/streams.rs:ftrylockfile:unsafe-block:6c5b7153c1	01c4de4791	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
-crates/velc-stdio/src/streams.rs:funlockfile:unsafe-block:6c5b7153c1	5b164a56bd	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
+crates/velc-stdio/src/streams.rs:flockfile:unsafe-block:6c5b7153c1	7aaf5f8fdd	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
+crates/velc-stdio/src/streams.rs:ftrylockfile:unsafe-block:6c5b7153c1	94335ffaca	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
+crates/velc-stdio/src/streams.rs:funlockfile:unsafe-block:6c5b7153c1	fa8fc9b774	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/streams.rs:getc_unlocked:unsafe-block:ec43320a66	5c85150d8b	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/streams.rs:getw:unsafe-block:860145d5ed	9fe11a363c	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
 crates/velc-stdio/src/streams.rs:putw:unsafe-block:efe5406ed7	d4be430f58	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
@@ -4338,7 +4341,7 @@ crates/velc-stdio/src/reads.rs:read_block:unsafe-block:5a52f75e4a	f98db081e1	D	b
 crates/velc-stdio/src/wide_scan.rs:text:unsafe-block:15312370cd	dd73e79c8b	D	boundary: C caller; B10 of docs/assumptions.md	stream data		high	reading	the arrays and objects of the C caller, one right for each unit; storage has the size that is proven
 crates/velc-thread_sync_extra/src/standalone.rs:pthread_spin_unlock:unsafe-block:0215b22db7	e149711539	D	boundary: C caller; C3 of docs/assumptions.md: only an owner unlocks	none		high	reading	the plain entry makes the right once for each call; verified code asks for it and cannot call an entry
 crates/velc-thread/src/standalone.rs:release:unsafe-block:2baf1ad9d6	949113cda2	D	boundary: kernel	none		high	reading	munmap of the one mapping of a thread that the kernel has cleared, or that never ran
-crates/velc-thread/src/standalone.rs:__pthread_exit:unsafe-block:51d4697ac7	c09e610b78	C1+D	other: tests with threads (tests/aarch64/threads); no proof says how long a record lives	C callback		medium	reading	runs the cleanup handlers of the program; the own record is used up to the exchange of its phase, and after it only by whom `cleanup_route` names
+crates/velc-thread/src/standalone.rs:__pthread_exit:unsafe-block:a224c46f82	711330fba7	C1+D	other: tests with threads (tests/aarch64/threads); no proof says how long a record lives	C callback		medium	reading	runs the cleanup handlers of the program; the own record is used up to the exchange of its phase, and after it only by whom `cleanup_route` names
 crates/velc-lock/src/vm.rs:wait_for:no-decreases:f31bbc9ded	f31bbc9ded	C2	other: orders.py; no model; P1 and P2 of docs/assumptions.md	none		medium	reading	waits until no thread is inside, which ends if no new ones keep coming
 crates/velc-thread_sync_extra/src/standalone.rs:await_turn:no-decreases:2eda7b75c5	2eda7b75c5	C2	other: orders.py for two and three threads; no model	none		high	reading	waits until enough threads came, or until the last round is left; that each sleep ends has no proof
 crates/velc-thread_sync_extra/src/standalone.rs:depart:no-decreases:f1e954d1b4	f1e954d1b4	C2	other: orders.py for two and three threads; no model	none		high	reading	waits until enough threads came, or until the last round is left; that each sleep ends has no proof

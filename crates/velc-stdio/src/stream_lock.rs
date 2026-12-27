@@ -148,6 +148,23 @@ fn give_back(a: &AtomicU32, Tracked(inv): Tracked<&Shared>, Tracked(share): Trac
     }
 }
 
+/// The owner ended. No thread has this number, so nobody gets the lock any more. The mark
+/// is there because a thread that waits for the lock leaves it.
+const ENDED: u32 = 0xc000_0000;
+
+/// The owner ends and never gives the lock back. Nobody has to wake those who wait.
+#[inline(always)]
+fn abandon(a: &AtomicU32, Tracked(inv): Tracked<&Shared>)
+    requires of_unsigned(a, inv, marked(), 128),
+{
+    let Tracked(share) = arrive(Tracked(inv));
+    open_atomic_invariant!(inv => c => {
+        let ghost before = c;
+        let _old = unsigned::swap(a, ENDED, Ordering::Relaxed, Tracked(&mut c.word));
+        proof { let tracked _share = on_claim(&mut c, share, inv.constant(), before); }
+    });
+}
+
 pub(super) struct Lock {
     owner: AtomicU32,
     depth: AtomicU32,
@@ -245,28 +262,41 @@ impl Lock {
         true
     }
     #[inline(always)]
-    pub(super) fn try_manual(&self) -> bool {
+    pub(super) fn try_manual(&self) -> Option<bool> {
         note_threads();
         let id = tid();
         let previous = self.owner.load(Ordering::Relaxed);
         if owner_id(previous) == id {
-            return self.increment();
+            return self.increment().then_some(false);
         }
         if !self.try_own(id, previous) {
-            return false;
+            return None;
         }
         self.depth.store(1, Ordering::Relaxed);
-        true
+        Some(true)
     }
+    /// Both answer whether the thread did not have the lock before.
     #[inline(always)]
-    pub(super) fn manual(&self) {
+    pub(super) fn manual(&self) -> bool {
         note_threads();
         let id = tid();
-        if !self.acquire(id) {
+        let new = self.acquire(id);
+        if !new {
             while !self.increment() {
                 core::hint::spin_loop();
             }
         }
+        new
+    }
+    /// Whether `release` gives the lock back.
+    #[inline(always)]
+    pub(super) fn last(&self) -> bool {
+        owner_id(self.owner.load(Ordering::Relaxed)) == tid()
+            && self.depth.load(Ordering::Relaxed) == 1
+    }
+    /// The thread that has the lock ends.
+    pub(super) fn end(&self) {
+        abandon(&self.owner, live_marked(&self.owner));
     }
     // true means a new ownership; false means current thread already owns it.
     #[inline(always)]
