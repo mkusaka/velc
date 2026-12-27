@@ -123,6 +123,7 @@ unsafe fn discard(after: *mut Dso) {
                 release(p);
             } else {
                 LIBC.prev = ptr::null_mut();
+                LIBC.next = ptr::null_mut();
             }
             p = next;
         }
