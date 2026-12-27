@@ -53,6 +53,8 @@ for group; do
         [[ ! -e $log/build.failed && ! -e $log/crates.failed && ! -e $log/sdk.failed ]] || exit 1
         suite linked python3 verification/contracts.py --archive "$lib/libc.a"
         suite names python3 verification/entries.py aarch64 --check "$work"/objs/*.o
+        suite archive-same python3 tools/archive_check.py "$work/objs" "$lib/libc.a"
+        suite archive-wrong python3 tests/archive/wrong.py "$work/objs" "$lib/libc.a"
         sha256sum "$lib/libc.a" "$lib/libc.so" ;;
     verify)
         # Offline: refs.sh fetched the crates of its parser.

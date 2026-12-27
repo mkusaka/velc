@@ -1,0 +1,331 @@
+#!/usr/bin/env python3
+"""Compare a libc.a with the verified objects that it was cut from.
+
+usage: archive_check.py OBJECTS ARCHIVE [UNIT...]
+OBJECTS has UNIT.o for each unit; without names, all of them but ldso.o.
+
+split_unit.py cuts an object into many members. This file shares no code with it and
+does not ask it how it cut. For each unit it finds the sections of the object again
+in the members UNIT.o and UNIT-*.o, by what they are: name, type, flags, alignment, bytes,
+unwind records, and relocations, whose targets are compared in the same way. Then
+
+* each allocated section is there exactly once, with the same symbols: name, binding, type,
+  visibility, value and size;
+* nothing else is there: no other section, symbol, member or undefined name;
+* the index of the archive names each global symbol, which is all that a linker reads.
+
+These differences are allowed, and no others:
+
+* a Rust name that is global in the object is hidden in the archive;
+* a section that another member reaches without a name of its own has one more symbol,
+  __velc_UNIT_section_N, hidden, at its start. The linker must not merge such a section, so it has
+  lost the flags for that;
+* a function that the compiler gave several strong names, because they do the same, may be there
+  once for each of them. Each name is still defined once;
+* a default, which is a weak function for another unit to override, may be there once more in each
+  member that calls it. If a unit of the archive overrides it, it has to be there: an undefined name
+  could load that unit.
+"""
+import collections
+import hashlib
+import pathlib
+import re
+import struct
+import sys
+
+ALLOC, EXEC, MERGE, STRINGS = 2, 4, 0x10, 0x20
+LOCAL, GLOBAL, WEAK = 0, 1, 2
+HIDDEN = 2
+Symbol = collections.namedtuple("Symbol", "name bind type visibility shndx value size")
+Section = collections.namedtuple("Section", "name type flags align entsize size data")
+ENTRY = re.compile(r"__velc_(.+)_section_[0-9]+")
+
+
+class Wrong(Exception):
+    pass
+
+
+def digest(*parts):
+    return hashlib.sha256(repr(parts).encode()).digest()
+
+
+class Elf:
+    def __init__(self, blob, label):
+        self.label = label
+        ident, kind, self.machine, _, _, _, at, self.flags, _, _, _, size, count, names = struct.unpack_from("<16sHHIQQQIHHHHHH", blob)
+        if ident[:7] != b"\x7fELF\x02\x01\x01" or kind != 1 or size != 64:
+            raise Wrong(f"{label}: no relocatable object of ELF64")
+        heads = [struct.unpack_from("<IIQQQQIIQQ", blob, at + 64 * i) for i in range(count)]
+
+        def body(i):
+            return b"" if heads[i][1] == 8 else blob[heads[i][4]:heads[i][4] + heads[i][5]]
+
+        def text(table, start):
+            return table[start:table.index(b"\0", start)].decode()
+        shown = body(names)
+        self.sections = [Section(text(shown, h[0]), h[1], h[2], h[8], h[9], h[5], body(i)) for i, h in enumerate(heads)]
+        tables = [i for i, h in enumerate(heads) if h[1] == 2]
+        if len(tables) != 1:
+            raise Wrong(f"{label}: {len(tables)} symbol tables")
+        strings, raw = body(heads[tables[0]][6]), body(tables[0])
+        self.symbols = []
+        for name, info, other, shndx, value, length in struct.iter_unpack("<IBBHQQ", raw):
+            self.symbols.append(Symbol(text(strings, name), info >> 4, info & 15, other & 3, shndx, value, length))
+            if shndx >= 0xFF00 and info & 15 != 4:
+                raise Wrong(f"{label}: unsupported symbol {self.symbols[-1]}")
+        self.relocations = collections.defaultdict(list)
+        for i, h in enumerate(heads):
+            if h[1] == 4:
+                self.relocations[h[7]] += [(o, x >> 32, x & 0xFFFFFFFF, a) for o, x, a in struct.iter_unpack("<QQq", body(i))]
+            elif h[1] in (9, 17, 18):
+                raise Wrong(f"{label}: unsupported section {self.sections[i].name}")
+        self.loaded = [i for i, s in enumerate(self.sections) if s.flags & ALLOC and s.name != ".eh_frame"]
+        self.unwind = self.records()
+
+    def records(self):
+        """{section: [(record without its pointer to the common one, relocations, the common one, its relocations)]}"""
+        found = collections.defaultdict(list)
+        for i, s in enumerate(self.sections):
+            if s.name != ".eh_frame":
+                continue
+            at, common, used = 0, {}, set()
+            while at < s.size:
+                length, back = struct.unpack_from("<II", s.data, at)
+                end = at + 4 + length
+                if length in (0, 0xFFFFFFFF) or end > s.size:
+                    raise Wrong(f"{self.label}: unsupported unwind record")
+                inside = [(o - at, n, t, a) for o, n, t, a in self.relocations[i] if at <= o < end]
+                if back == 0:
+                    common[at] = (s.data[at:end], inside)
+                else:
+                    first = [n for o, n, _, _ in inside if o == 8]
+                    if len(first) != 1 or at + 4 - back not in common:
+                        raise Wrong(f"{self.label}: unwind record of nothing")
+                    used.add(at + 4 - back)
+                    found[self.symbols[first[0]].shndx].append(
+                        (s.data[at:at + 4] + s.data[at + 8:end], inside, *common[at + 4 - back]))
+                at = end
+            if used != set(common):
+                raise Wrong(f"{self.label}: unused unwind record")
+        return found
+
+
+def members(blob):
+    """([(name, bytes)], {(symbol, member)} of the index)"""
+    if blob[:8] != b"!<arch>\n":
+        raise Wrong("no archive")
+    at, long, index, rows, places = 8, b"", None, [], {}
+    while at < len(blob):
+        name, size, end = blob[at:at + 16].decode().rstrip(), int(blob[at + 48:at + 58]), blob[at + 58:at + 60]
+        if end != b"`\n":
+            raise Wrong("damaged archive")
+        data = blob[at + 60:at + 60 + size]
+        if name == "/":
+            index = data
+        elif name == "//":
+            long = data
+        else:
+            if name.startswith("/"):
+                start = int(name[1:])
+                name = long[start:long.index(b"\n", start)].decode()
+            places[at] = name.rstrip("/")
+            rows.append((places[at], data))
+        at += 60 + size + size % 2
+    if index is None:
+        raise Wrong("the archive has no index")
+    count, = struct.unpack_from(">I", index)
+    offsets = struct.unpack_from(f">{count}I", index, 4)
+    names = index[4 + 4 * count:].split(b"\0")[:count]
+    return rows, collections.Counter((n.decode(), places.get(o)) for n, o in zip(names, offsets, strict=True))
+
+
+def colours(files, entries):
+    """A digest for each loaded section of some files that belong together: the bytes, the unwind
+    records and the relocations. The target of a relocation is a global name, or the digest of a
+    section and a place in it. entries has the sections with a name for other members."""
+    now = {}
+    for f in files:
+        for i in f.loaded:
+            s = f.sections[i]
+            now[f, i] = digest(s.name, s.type, s.flags & ~(MERGE | STRINGS), s.align, s.size, s.data)
+
+    def target(f, number, addend, table):
+        s = f.symbols[number]
+        if s.shndx == 0 and s.name in entries:
+            return "section", table[entries[s.name]], addend
+        if s.bind != LOCAL:
+            return "name", s.name, addend
+        if (f, s.shndx) not in table:
+            return "none", s.name, addend
+        return "section", table[f, s.shndx], s.value + addend
+    while True:
+        new = {}
+        for (f, i), old in now.items():
+            def see(rows):
+                return [(o, t, target(f, n, a, now)) for o, n, t, a in sorted(rows)]
+            frames = sorted(digest(r, see(x), c, see(y)) for r, x, c, y in f.unwind.get(i, ()))
+            new[f, i] = digest(old, see(f.relocations.get(i, ())), frames)
+        now = new
+        yield now
+
+
+def paired(whole, parts, entries):
+    """The digests of the sections of the object and of its members, after the same number of rounds."""
+    kinds = None
+    for left, right in zip(colours([whole], {}), colours(parts, entries)):
+        # Each round can only tell more of them apart. No new one: the next rounds tell nothing new.
+        if kinds == (kinds := (len(set(left.values())), len(set(right.values())))):
+            return left, right
+
+
+def seen(f, number):
+    """The symbols of a section, as they have to be in the archive."""
+    rows = []
+    for s in f.symbols:
+        if s.shndx == number and s.type not in (3, 4):
+            shown = 0 if s.bind == LOCAL else HIDDEN if s.name.startswith(("_R", "_ZN")) else s.visibility
+            rows.append((s.name, s.bind, s.type, shown, s.value, s.size))
+    return frozenset(rows)
+
+
+def one_unit(unit, whole, parts, overridden, copies):
+    """Compare the members of a unit with its object."""
+    bad = []
+    strong_places = {s.shndx for s in whole.symbols if s.bind == GLOBAL}
+    defaults = {s.name for s in whole.symbols if s.bind == WEAK and s.shndx and s.shndx not in strong_places
+                and whole.sections[s.shndx].flags & EXEC and (s.name in overridden or s.name.startswith("__velc_"))}
+    entries = {}
+    for f in parts:
+        for s in f.symbols:
+            if (m := ENTRY.fullmatch(s.name)) and s.shndx:
+                if m[1] != unit or s.name in entries or (s.bind, s.type, s.visibility, s.value, s.size) != (GLOBAL, 0, HIDDEN, 0, 0):
+                    bad.append(f"{f.label}: wrong symbol for other members: {s}")
+                entries[s.name] = f, s.shndx
+    used = {s.name for f in parts for s in f.symbols if s.shndx == 0 and ENTRY.fullmatch(s.name)}
+    if used != set(entries):
+        return [*bad, f"{unit}: names of sections that are not used or not there: {sorted(used ^ set(entries))}"]
+    reached = set(entries.values())
+    left, right = paired(whole, parts, entries)
+    groups = collections.defaultdict(lambda: ([], []))
+    for (f, i), colour in left.items():
+        groups[colour][0].append((f, i))
+    for (f, i), colour in right.items():
+        groups[colour][1].append((f, i))
+    lost, more = [], []
+    for ours, theirs in groups.values():
+        if not theirs or not ours:
+            lost += ours
+            more += theirs
+            continue
+        attributes = {whole.sections[i][2:5:2] for _, i in ours}
+        for f, i in theirs:
+            s = f.sections[i]
+            whole_kept = (f, i) in reached and any(s.entsize == 0 and s.flags == a[0] & ~(MERGE | STRINGS) for a in attributes)
+            if (s.flags, s.entsize) not in attributes and not whole_kept:
+                bad.append(f"{f.label}: other flags of {s.name}")
+            if (f, i) in reached and s.flags & MERGE:
+                bad.append(f"{f.label}: {s.name} can be merged, but other members reach into it")
+        want = collections.Counter(seen(f, i) for f, i in ours)
+        have = collections.Counter(frozenset(x for x in seen(f, i) if not ENTRY.fullmatch(x[0])) for f, i in theirs)
+        for symbols in list(want):
+            if have[symbols] >= want[symbols]:
+                extra = have[symbols] - want[symbols]
+                if extra and defaults and {x[0] for x in symbols if x[1] != LOCAL} & defaults:
+                    copies["weak"] += extra
+                    extra = 0
+                have[symbols] = extra
+                del want[symbols]
+        # Several strong names of one function, each with a copy.
+        for symbols, count in list(want.items()):
+            strong = [x for x in symbols if x[1] == GLOBAL]
+            pieces = [p for p in have.elements() if p < symbols and any(x[1] == GLOBAL for x in p)]
+            named = collections.Counter(x for p in pieces for x in p if x[1] != LOCAL)
+            if count == 1 and len(strong) > 1 and named == collections.Counter(x for x in symbols if x[1] != LOCAL) \
+                    and whole.sections[ours[0][1]].flags & EXEC:
+                copies["folded"] += len(pieces) - 1
+                have -= collections.Counter(pieces)
+                del want[symbols]
+        name = whole.sections[ours[0][1]].name
+        for symbols in want:
+            bad.append(f"{unit}: {name} has other symbols: {sorted(symbols)[:4]} are now {[sorted(x)[:4] for x in have.elements()][:3]}")
+        for symbols in +have if not want else ():
+            bad.append(f"{unit}: {name} is there more than once, or has more symbols: {sorted(symbols)[:4]}")
+    if lost or more:
+        bad.append(f"{unit}: {len(lost)} sections of the object are not in the archive: {[whole.sections[i].name for _, i in lost][:6]}; "
+                   f"{len(more)} of the archive are not in the object: {[(f.label, f.sections[i].name) for f, i in more][:6]}")
+    # Undefined names.
+    undefined = {s.name: s for s in whole.symbols if s.shndx == 0 and s.name}
+    defined = {s.name: s for s in whole.symbols if s.shndx and s.bind != LOCAL}
+    for f in parts:
+        needed = {n for rows in f.relocations.values() for _, n, _, _ in rows}
+        for n, s in enumerate(f.symbols):
+            if s.shndx or not s.name or ENTRY.fullmatch(s.name):
+                continue
+            hide = s.name.startswith(("_R", "_ZN"))
+            if n not in needed:
+                bad.append(f"{f.label}: wants {s.name} for nothing")
+            elif s.name in undefined:
+                old = undefined[s.name]
+                if (s.bind, s.visibility) != (old.bind, HIDDEN if hide else old.visibility):
+                    bad.append(f"{f.label}: other binding or visibility of the undefined {s.name}")
+            elif s.name in defined:
+                if s.name in defaults & overridden:
+                    bad.append(f"{f.label}: has lost the weak {s.name}, so it would load what overrides it")
+                if (s.bind, s.visibility) != (GLOBAL, HIDDEN if hide else defined[s.name].visibility):
+                    bad.append(f"{f.label}: other binding or visibility of the undefined {s.name}")
+            else:
+                bad.append(f"{f.label}: wants {s.name}, which the unit does not know")
+        for i, s in enumerate(f.sections):
+            if i and i not in f.loaded and s.name != ".eh_frame" and s.type not in (2, 3, 4) and (s.name, s.flags, s.size) != (".note.GNU-stack", 0, 0):
+                bad.append(f"{f.label}: unexpected section {s.name}")
+        if ".note.GNU-stack" not in [s.name for s in f.sections]:
+            bad.append(f"{f.label}: would make the stack executable")
+        if (f.machine, f.flags) != (whole.machine, whole.flags):
+            bad.append(f"{f.label}: other machine")
+        if not f.loaded:
+            bad.append(f"{f.label}: an empty member")
+    return bad
+
+
+def check(objects, archive):
+    """(what is wrong, counts); objects is {unit: bytes}, archive the bytes of libc.a."""
+    rows, index = members(archive)
+    bad = [f"two members {n}" for n, k in collections.Counter(n for n, _ in rows).items() if k > 1]
+    parts = collections.defaultdict(list)
+    for name, blob in rows:
+        unit = name.removesuffix(".o").split("-")[0]
+        parts[unit].append(Elf(blob, name))
+    bad += [f"members of an unknown unit {u}" for u in parts if u not in objects]
+    whole = {u: Elf(blob, u) for u, blob in objects.items()}
+    strong = collections.Counter(s.name for f in whole.values() for s in f.symbols if s.shndx and s.bind == GLOBAL)
+    weak = {s.name for f in whole.values() for s in f.symbols if s.shndx and s.bind == WEAK}
+    bad += [f"{n} is defined {k} times" for n, k in strong.items() if k > 1]
+    copies = collections.Counter()
+    for unit, f in whole.items():
+        bad += one_unit(unit, f, parts.get(unit, []), weak & set(strong), copies)
+    named = collections.Counter((s.name, f.label) for fs in parts.values() for f in fs for s in f.symbols if s.shndx and s.bind != LOCAL)
+    if named != index:
+        bad.append(f"the index differs from the members: {[*(named - index)][:5]} {[*(index - named)][:5]}")
+    once = collections.Counter(s.name for fs in parts.values() for f in fs for s in f.symbols if s.shndx and s.bind == GLOBAL)
+    bad += [f"the archive defines {n} {k} times" for n, k in once.items() if k > 1]
+    return bad, {"units": len(whole), "members": len(rows), "sections": sum(len(f.loaded) for f in whole.values()),
+                 "relocations": sum(len(r) for f in whole.values() for i, r in f.relocations.items() if i in f.loaded),
+                 "copies for folded names": copies["folded"], "copies of weak functions": copies["weak"]}
+
+
+def main():
+    where, archive, *names = sys.argv[1:]
+    where = pathlib.Path(where)
+    names = names or sorted(p.stem for p in where.glob("*.o") if p.stem != "ldso")
+    try:
+        bad, counts = check({n: (where / f"{n}.o").read_bytes() for n in names}, pathlib.Path(archive).read_bytes())
+    except Wrong as error:
+        bad, counts = [str(error)], {}
+    for line in bad[:60]:
+        print(line)
+    print(f"{archive}: {'; '.join(f'{v} {k}' for k, v in counts.items())}: {f'{len(bad)} wrong' if bad else 'the same as the objects'}")
+    return bool(bad)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
