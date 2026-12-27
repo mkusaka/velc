@@ -12,6 +12,12 @@
 //!   reads this write with an acquire. A read-modify-write in between passes it
 //!   on. `carries` is what the present value of a word passes on so.
 //!
+//! The steps of all threads on words of one proof are taken in one order. The machine has
+//! it only if no thread writes to a second word while its last step on a first one was
+//! `loose`: a read-modify-write or a load of a new value, without an acquire, may come
+//! after a later write that is no release. Then the write asks for `ready`, which the
+//! verifier has to prove. `docs/weak-memory.md` says what this rests on.
+//!
 //! No operation promises that a load gives the latest value: another thread may have
 //! written since. `Eyes` are of one thread: they are not `Send`, so what has them is
 //! none of the invariants that threads share (`everywhere`), and no thread gets those of
@@ -44,11 +50,17 @@ pub(crate) tracked struct Eyes {
 impl Eyes {
     /// The place in the `log` of this word. The first write has the number 0.
     pub uninterp spec fn sees(self, word: int) -> int;
+
+    /// The thread read this word without an acquire, so a later write to another one may
+    /// come first. Only what the thread did since it has these `Eyes` is in here.
+    pub uninterp spec fn loose(self, word: int) -> bool;
 }
 
 /// Those of the thread that asks. Nothing is said about what it has seen.
 #[verifier::external_body]
-pub(crate) proof fn my_eyes() -> (tracked out: Eyes) { unimplemented!() }
+pub(crate) proof fn my_eyes() -> (tracked out: Eyes)
+    ensures calm(out),
+{ unimplemented!() }
 
 /// Only for a type whose values every thread may use. An invariant is one if its
 /// content may go from thread to thread.
@@ -78,6 +90,17 @@ pub uninterp spec fn carries(p: Permission, word: int) -> int;
 
 pub open spec fn wider(a: Eyes, b: Eyes) -> bool { forall|w: int| #[trigger] b.sees(w) >= a.sees(w) }
 
+/// No word is loose.
+pub open spec fn calm(e: Eyes) -> bool { forall|w: int| !#[trigger] e.loose(w) }
+/// None but this one. The writes to one word keep their order anyway.
+pub open spec fn calm_but(e: Eyes, word: int) -> bool { forall|w: int| #[trigger] e.loose(w) ==> w == word }
+
+/// The thread may write to this word with this order.
+pub open spec fn ready(e: Eyes, word: int, order: Ordering) -> bool { gives(order) || calm_but(e, word) }
+
+/// No other word gets loose.
+pub open spec fn no_looser(a: Eyes, b: Eyes) -> bool { forall|w: int| #[trigger] b.loose(w) ==> a.loose(w) }
+
 /// Nothing gets lost by a read-modify-write.
 pub open spec fn richer(a: Permission, b: Permission) -> bool {
     forall|w: int| #[trigger] carries(b, w) >= carries(a, w)
@@ -92,6 +115,7 @@ pub open spec fn passes(a: Permission, b: Permission, before: Eyes, after: Eyes,
     &&& richer(a, b) && wider(before, after) && after.sees(a.id()) >= log(a).len()
     &&& gives(order) ==> forall|w: int| #[trigger] carries(b, w) >= before.sees(w)
     &&& gets(order) ==> forall|w: int| #[trigger] after.sees(w) >= carries(b, w)
+    &&& forall|w: int| #[trigger] after.loose(w) ==> if w == a.id() { !gets(order) } else { before.loose(w) }
 }
 
 #[verifier::external_body]
@@ -99,12 +123,12 @@ pub open spec fn passes(a: Permission, b: Permission, before: Eyes, after: Eyes,
 #[inline(always)]
 pub(crate) fn exchange(a: &AtomicU32, from: u32, to: u32, order: Ordering, Tracked(p): Tracked<&mut Permission>,
     Tracked(eyes): Tracked<&mut Eyes>) -> (r: Result<u32, u32>)
-    requires old(p).id() == unsigned::id(a),
+    requires old(p).id() == unsigned::id(a), ready(*old(eyes), unsigned::id(a), order),
     ensures
         final(p).id() == old(p).id(), wider(*old(eyes), *final(eyes)),
         r is Ok ==> old(p).value() == from && changed(*old(p), *final(p), to as int)
             && passes(*old(p), *final(p), *old(eyes), *final(eyes), order),
-        r is Err ==> *final(p) == *old(p) && r->Err_0 != from,
+        r is Err ==> *final(p) == *old(p) && r->Err_0 != from && no_looser(*old(eyes), *final(eyes)),
     opens_invariants none
     no_unwind
 {
@@ -117,12 +141,12 @@ pub(crate) fn exchange(a: &AtomicU32, from: u32, to: u32, order: Ordering, Track
 #[inline(always)]
 pub(crate) fn exchange_weak(a: &AtomicU32, from: u32, to: u32, order: Ordering, Tracked(p): Tracked<&mut Permission>,
     Tracked(eyes): Tracked<&mut Eyes>) -> (r: Result<u32, u32>)
-    requires old(p).id() == unsigned::id(a),
+    requires old(p).id() == unsigned::id(a), ready(*old(eyes), unsigned::id(a), order),
     ensures
         final(p).id() == old(p).id(), wider(*old(eyes), *final(eyes)),
         r is Ok ==> old(p).value() == from && changed(*old(p), *final(p), to as int)
             && passes(*old(p), *final(p), *old(eyes), *final(eyes), order),
-        r is Err ==> *final(p) == *old(p),
+        r is Err ==> *final(p) == *old(p) && no_looser(*old(eyes), *final(eyes)),
     opens_invariants none
     no_unwind
 {
@@ -134,7 +158,7 @@ pub(crate) fn exchange_weak(a: &AtomicU32, from: u32, to: u32, order: Ordering, 
 #[inline(always)]
 pub(crate) fn swap(a: &AtomicU32, new: u32, order: Ordering, Tracked(p): Tracked<&mut Permission>,
     Tracked(eyes): Tracked<&mut Eyes>) -> (r: u32)
-    requires old(p).id() == unsigned::id(a),
+    requires old(p).id() == unsigned::id(a), ready(*old(eyes), unsigned::id(a), order),
     ensures
         final(p).id() == old(p).id(), r == old(p).value(), changed(*old(p), *final(p), new as int),
         passes(*old(p), *final(p), *old(eyes), *final(eyes), order),
@@ -164,7 +188,7 @@ pub(crate) fn add_one(a: &AtomicU32, Tracked(p): Tracked<&mut Permission>, Track
 #[verifier::atomic]
 #[inline(always)]
 pub(crate) fn subtract_one(a: &AtomicU32, order: Ordering, Tracked(p): Tracked<&mut Permission>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: u32)
-    requires old(p).id() == unsigned::id(a), old(p).value() > 0,
+    requires old(p).id() == unsigned::id(a), old(p).value() > 0, ready(*old(eyes), unsigned::id(a), order),
     ensures
         r == old(p).value(), final(p).id() == old(p).id(), changed(*old(p), *final(p), r - 1),
         passes(*old(p), *final(p), *old(eyes), *final(eyes), order),
@@ -202,6 +226,8 @@ pub(crate) fn read(a: &AtomicU32, order: Ordering, Tracked(p): Tracked<&Permissi
         old(eyes).sees(p.id()) <= r.1@ < log(*p).len(), 0 <= r.1@, r.0 == log(*p)[r.1@],
         wider(*old(eyes), *final(eyes)), final(eyes).sees(p.id()) >= r.1@,
         gets(order) && r.1@ == log(*p).len() - 1 ==> forall|w: int| #[trigger] final(eyes).sees(w) >= carries(*p, w),
+        forall|w: int| #[trigger] final(eyes).loose(w) ==>
+            old(eyes).loose(w) || w == p.id() && order is Relaxed && r.1@ > old(eyes).sees(w),
     opens_invariants none
     no_unwind
 {
@@ -217,11 +243,12 @@ pub(crate) fn read(a: &AtomicU32, order: Ordering, Tracked(p): Tracked<&Permissi
 pub(crate) fn write(a: &AtomicU32, new: u32, order: Ordering, Tracked(p): Tracked<&mut Permission>, Tracked(eyes): Tracked<&mut Eyes>)
     requires
         old(p).id() == unsigned::id(a), old(eyes).sees(old(p).id()) >= log(*old(p)).len() - 1,
-        order is Relaxed || order is Release,
+        order is Relaxed || order is Release, ready(*old(eyes), unsigned::id(a), order),
     ensures
         final(p).id() == old(p).id(), changed(*old(p), *final(p), new as int),
         wider(*old(eyes), *final(eyes)), final(eyes).sees(old(p).id()) >= log(*old(p)).len(),
         gives(order) ==> forall|w: int| #[trigger] carries(*final(p), w) >= old(eyes).sees(w),
+        no_looser(*old(eyes), *final(eyes)),
     opens_invariants none
     no_unwind
 {
