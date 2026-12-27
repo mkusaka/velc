@@ -750,6 +750,13 @@ impl<'a, T: End> Span<'a, T> {
         use_type_invariant(self);
     }
 
+    /// None of the elements that are left ends them.
+    pub(crate) proof fn apart(tracked &self)
+        ensures forall|i: int| 0 <= i < self.rest().len() ==> !(#[trigger] self.rest()[i]).end(),
+    {
+        use_type_invariant(self);
+    }
+
     /// The element `i` places on, or the one that ends them.
     #[inline(always)]
     pub(crate) fn item(&self, i: usize) -> (r: T)

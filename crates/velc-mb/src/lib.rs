@@ -891,6 +891,10 @@ fn category_valid(category:i32)->(r:bool)
 
 }
 
+#[cfg(target_arch = "aarch64")]
+#[allow(dead_code)]
+#[path = "../../velc-ffi/src/lanes.rs"]
+mod lanes;
 #[path = "locale_ext.rs"]
 mod locale_ext;
 #[path = "locale_map.rs"]
