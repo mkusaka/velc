@@ -3429,7 +3429,6 @@ crates/velc-contract/src/lib.rs:compare!::$name::as_agreed:unsafe-block:ccc84a9f
 crates/velc-iconv/src/standalone.rs:iconv_close:tracked-assume-new:1832e9435f	4d483b7c4e	D	boundary: the C caller, who gives back a descriptor that he got and did not close yet			high	reading	the plain entry makes the right once for each call
 crates/velc-rt/src/lib.rs:errno_pointer:external-body:1c78abb083	1c78abb083	D	boundary: the thread register and the record behind it, made by the runtime			high	reading	the address of errno in the record of the calling thread
 crates/velc-rt/src/lib.rs:errno_pointer:unsafe-block:60bc760d1b	1c78abb083	D	boundary: the thread register and the record behind it, made by the runtime			high	reading	the address of errno in the record of the calling thread
-crates/velc-rt/src/lib.rs:open_path:external-body:005743ed08	005743ed08	D	boundary: kernel			high	reading	one system call with the path, which `requires` says to end; the kernel answers a wrong address with an error
 crates/velc-lock/src/alone.rs:Alone:external-body:e54620c9e7	-	C1	other: reading; who claims the right says why no other thread runs; M9 of docs/assumptions.md			high	reading	the right of the only thread; it cannot be copied, and no safe code makes one
 crates/velc-lock/src/alone.rs:Alone::claim:unsafe-fn:9694bc4ace	22006aa094	C1	other: reading; who claims the right says why no other thread runs; M9 of docs/assumptions.md			high	reading	the right of the only thread; it cannot be copied, and no safe code makes one
 crates/velc-lock/src/alone.rs:Alone::claim:external-body:22006aa094	22006aa094	C1	other: reading; who claims the right says why no other thread runs; M9 of docs/assumptions.md			high	reading	the right of the only thread; it cannot be copied, and no safe code makes one
@@ -3611,7 +3610,6 @@ crates/velc-wctype/src/fnlocale.rs:decode:unsafe-block:039f524948	3e20a58733	B	o
 crates/velc-wctype/src/fnlocale.rs:class:unsafe-block:83f697037f	11708b322f	B	other: reading; live objects of this call, and no contract crosses a C symbol			high	reading	a live local name with its zero
 crates/velc-wctype/src/standalone.rs:__wctype_l:unsafe-block:b2f080d9a3	f653bfd743	D	boundary: C caller, whose promise the contract states			high	reading	hands the name of the C caller on
 crates/velc-wctype/src/standalone.rs:__wctrans_l:unsafe-block:ec8ad85e92	4c7ae7e7e0	D	boundary: C caller, whose promise the contract states			high	reading	hands the name of the C caller on
-crates/velc-rt/src/lib.rs:wrap:unsafe-block:145463f394	a2524619b6	D	boundary: the thread register and the record behind it, made by the runtime			high	reading	errno of the calling thread
 crates/velc-rt/src/lib.rs:close:unsafe-block:84202ff6cb	d3cad046fd	B	other: reading; live objects of this call, and no contract crosses a C symbol			high	reading	a number only
 crates/velc-rt/src/lib.rs:__h_errno_location:unsafe-block:6108a76ec6	189b0936b6	D	boundary: the thread register and the record behind it, made by the runtime			high	reading	the place in the record of the calling thread
 crates/velc-rt/src/lib.rs:__h_errno_location:unsafe-block:2ffa9b436d	189b0936b6	D	boundary: the thread register and the record behind it, made by the runtime			high	reading	the place in the record of the calling thread
@@ -4435,3 +4433,7 @@ crates/velc-execpath/src/standalone.rs:__execvpe:unsafe-block:61e3aaeedd	1f92a6b
 crates/velc-execpath/src/standalone.rs:start:unsafe-fn:0960559550	274efe5d84	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the positions are proven
 crates/velc-execpath/src/standalone.rs:start:external-body:274efe5d84	274efe5d84	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the positions are proven
 crates/velc-execpath/src/standalone.rs:start:unsafe-block:1f4e093fa4	274efe5d84	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the positions are proven
+crates/velc-rt/src/lib.rs:set_errno:external-body:a0e027dd4d	a0e027dd4d	D	boundary: thread register	none		high	reading	writes the word of the calling thread, whose address errno_pointer gives
+crates/velc-rt/src/lib.rs:set_errno:unsafe-block:145463f394	a0e027dd4d	D	boundary: thread register	none		high	reading	writes the word of the calling thread, whose address errno_pointer gives
+crates/velc-rt/src/lib.rs:open_call:external-body:a53a826fe4	a53a826fe4	D	boundary: kernel	none		high	reading	one system call with the path, which `requires` says to end, and the number and the first argument, which `requires` fixes
+crates/velc-rt/src/lib.rs:close_on_exec:external-body:dce43124db	dce43124db	D	boundary: kernel	none		high	reading	one system call that uses no memory of the process

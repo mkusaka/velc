@@ -65,6 +65,9 @@ ROWS = [
     # A path of which nobody knows that it ends.
     ("rt", ENTRY, None, "requires { terminated(path) }", "requires { true }"),
     ("rt", "lib.rs", None, "", "fn anywhere(path: *const c_char) -> c_int { open_path(path, 0, 0) }"),
+    # Another call than the one that reads the path, a descriptor for an error.
+    ("rt", "lib.rs", "open_path", "open_args(None, path as usize, flags", "open_args(Some(0), path as usize, flags"),
+    ("rt", "lib.rs", "wrap", "    value\n", "    0\n"),
     ("netdb", "local.rs", None, "", """fn anywhere(path: *const core::ffi::c_char) -> i32 {
     unsafe { __velc_open_plain(path, 0, 0) }
 }"""),

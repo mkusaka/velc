@@ -1,6 +1,6 @@
 function	kind	defined in	linked in	rests on
 __errno_location	safe	velc-rt/src/lib.rs	allocator cryptsha256 cryptsha512 dirfd execpath fsmeta ftw glob iconv inotify intparse linux mb mntent net netdb postimer procfd random search sem sigmask signal spawn strftime temp termios wintparse	velc-rt/src/lib.rs:errno_pointer velc-rt/src/lib.rs:syscall6
-__velc_open_plain	unsafe	velc-rt/src/lib.rs	cat ldso netdb resolver stdio timezone	velc-rt/src/lib.rs:errno_pointer velc-rt/src/lib.rs:open_path velc-rt/src/lib.rs:syscall6 velc-rt/src/lib.rs:wrap
+__velc_open_plain	unsafe	velc-rt/src/lib.rs	cat ldso netdb resolver stdio timezone	velc-rt/src/lib.rs:close_on_exec velc-rt/src/lib.rs:errno_pointer velc-rt/src/lib.rs:open_call velc-rt/src/lib.rs:set_errno velc-rt/src/lib.rs:syscall6
 exp	plain	velc-exp/src/standalone.rs	hyper	-
 expf	plain	velc-float32/src/standalone.rs	hyper	-
 expm1	plain	velc-math/src/near.rs	hyper	-

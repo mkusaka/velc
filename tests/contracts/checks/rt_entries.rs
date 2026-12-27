@@ -19,6 +19,9 @@ check!(own_errno_word, 1000, |d| {
     let e = d.number() as i32;
     at.write(e);
     ensure!(errno_now() == e);
+    set_errno(!e);
+    ensure!(at.read() == !e);
+    set_errno(e);
     // Another thread has another word.
     let (mut thread, mut there) = (0, ptr::null_mut());
     ensure!(pthread_create(&mut thread, ptr::null(), other_thread, ptr::null_mut()) == 0);
@@ -41,6 +44,11 @@ check!(open_named_file, 500, |d| {
     ensure!(c::close(fd) == 0);
     put_errno(0);
     ensure!(open_path(path, 0o302, 0o600) == -1 && errno_now() == 17);
+    // The call alone, and the flag of its descriptor.
+    let raw = open_call(path, &checks::open_args(None, path as usize, 0, 0));
+    ensure!(raw < 1000 && c::fcntl(raw as i32, 1) == 0);
+    close_on_exec(raw);
+    ensure!(c::fcntl(raw as i32, 1) == 1 && c::close(raw as i32) == 0);
     let fd = open_path(path, cloexec, 0);
     let mut back = [0u8; 4];
     ensure!(fd >= 0 && c::read(fd, back.as_mut_ptr(), 4) == 3 && back == *b"abc\0");

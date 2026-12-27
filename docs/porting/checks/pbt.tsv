@@ -311,8 +311,10 @@ crates/velc-rt/src/environment.rs:environ	pbt		not-executable	ghost: it returns 
 crates/velc-rt/src/environment.rs:read_byte	pbt	runtime/start_strings	ok	
 crates/velc-rt/src/environment.rs:record	pbt	runtime/start_strings	ok	
 crates/velc-rt/src/environment.rs:string	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-rt/src/lib.rs:close_on_exec	pbt	runtime/open_named_file	ok	no ensures; the check follows the words beside the function
 crates/velc-rt/src/lib.rs:errno_pointer	pbt	runtime/own_errno_word	ok	
-crates/velc-rt/src/lib.rs:open_path	pbt	runtime/open_named_file	ok	no ensures; the check follows the words beside the function
+crates/velc-rt/src/lib.rs:open_call	pbt	runtime/open_named_file	ok	no ensures; the check follows the words beside the function
+crates/velc-rt/src/lib.rs:set_errno	pbt	runtime/own_errno_word	ok	no ensures; the check follows the words beside the function
 crates/velc-scan/src/lib.rs:<&Stream as Source>::back	pbt	scan/scan_stream	ok	no ensures; the check follows the words beside the function
 crates/velc-scan/src/lib.rs:<&Stream as Source>::read	pbt	scan/scan_stream	ok	no ensures; the check follows the words beside the function
 crates/velc-scan/src/lib.rs:Args	pbt		not-executable	a type: it has no body and no contract of its own

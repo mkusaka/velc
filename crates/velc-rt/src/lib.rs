@@ -96,17 +96,32 @@ pub extern "C" fn __errno_location() -> (at: *mut c_int)
 }
 }
 defined! { __errno_location }
+verus! {
+/// Writes the `errno` of the calling thread.
+#[verifier::external_body]
 #[inline(always)]
-fn failed(result: usize) -> bool {
+fn set_errno(error: c_int) {
+    // SAFETY: the word of this thread, which nobody else uses.
+    unsafe { errno_pointer().write(error) };
+}
+#[inline(always)]
+fn failed(result: usize) -> (r: bool)
+    ensures r == (result >= checks::ERR_START),
+{
     checks::errno_from_raw(result) != 0
 }
 #[inline(always)]
-fn wrap(result: usize) -> isize {
+fn wrap(result: usize) -> (r: isize)
+    ensures
+        result >= checks::ERR_START ==> r == -1,
+        result <= isize::MAX ==> r as int == result as int,
+{
     let (value, error) = checks::wrap_result(result);
     if error != 0 {
-        unsafe { errno_pointer().write(error) };
+        set_errno(error);
     }
     value
+}
 }
 
 // The library's own file access is never a cancellation point, so buffers,
@@ -132,14 +147,36 @@ unsafe extern "C" fn __velc_close_plain(fd: c_int) -> c_int {
     closed(syscall3(3, fd as usize, 0, 0))
 }
 verus! {
-/// The kernel reads the path up to its zero and nothing else of this process.
+/// The call `open`. The kernel reads the path up to its zero and nothing else of this
+/// process.
 #[verifier::external_body]
+#[inline(always)]
+fn open_call(path: *const c_char, call: &checks::OpenArgs) -> usize
+    requires terminated(path), call.nr == 2, call.a == path as usize,
+{
+    syscall3(call.nr, call.a, call.b, call.c)
+}
+/// `fcntl` with `F_SETFD` and `FD_CLOEXEC`, which uses no memory of this process.
+#[verifier::external_body]
+#[inline(always)]
+fn close_on_exec(fd: usize) {
+    let _ = syscall3(72, fd, 2, 1);
+}
+/// Old kernels do not know the flag `O_CLOEXEC`.
+fn opened(r: usize, flags: c_int) -> (fd: c_int)
+    ensures r >= checks::ERR_START ==> fd == -1, r <= i32::MAX ==> fd as int == r as int,
+{
+    if !failed(r) && flags & O_CLOEXEC != 0 {
+        close_on_exec(r);
+    }
+    wrap(r) as c_int
+}
 #[inline(always)]
 fn open_path(path: *const c_char, flags: c_int, mode: u32) -> c_int
     requires terminated(path),
 {
     let call = checks::open_args(None, path as usize, flags, mode);
-    opened(syscall3(call.nr, call.a, call.b, call.c), flags)
+    opened(open_call(path, &call), flags)
 }
 
 #[verifier::assume_unsupported_attributes]
@@ -1098,7 +1135,9 @@ unsafe fn invoke_main(
 }
 
 // Linux >= 2.6.27 pipe2 with the same old-kernel fallback as musl.
+verus! {
 const O_CLOEXEC: c_int = 0o2000000;
+}
 const O_NONBLOCK: c_int = 0o4000;
 /// # Safety
 /// fd must be valid for exclusive writes of two c_int values.
@@ -1220,12 +1259,6 @@ core::arch::global_asm!(
 extern "C" fn __velc_open(path: *const c_char, flags: c_int, mode: u32) -> c_int {
     let call = checks::open_args(None, path as usize, flags, mode);
     opened(point(call.nr, call.a, call.b, call.c, 0, 0, 0), flags)
-}
-fn opened(r: usize, flags: c_int) -> c_int {
-    if !failed(r) && flags & O_CLOEXEC != 0 {
-        let _ = syscall3(72, r, 2, 1);
-    }
-    wrap(r) as c_int
 }
 #[cfg_attr(not(test), unsafe(no_mangle))]
 extern "C" fn __velc_openat(dir: c_int, path: *const c_char, flags: c_int, mode: u32) -> c_int {
