@@ -21,7 +21,7 @@ use super::{
         open_atomic_invariant_in_proof,
         word::{Permission, log, unsigned},
     },
-    seen::{my_eyes, present, wider},
+    seen::{calls, came, no_looser, wider},
 };
 use core::sync::atomic::{AtomicU32, Ordering::SeqCst};
 #[cfg(verus_keep_ghost)]
@@ -78,20 +78,20 @@ fn words() -> (r: (&'static AtomicU32, &'static AtomicU32, Tracked<&'static Coun
 
 /// The mappings of this process stay until `leave`. The thread must not wait for
 /// one that unmaps before that; it leaves its `Present` here, which `wait` asks for.
+/// The eyes are those of the call: this can be in the middle of it.
 #[inline(always)]
 #[allow(dead_code)] // Some units only wait.
-pub(crate) fn enter(Tracked(who): Tracked<Present>) -> (r: Tracked<Guest>)
-    requires present(who),
-    ensures r@.id() == names().guests,
+pub(crate) fn enter(Tracked(call): Tracked<Present>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: Tracked<Guest>)
+    requires calls(call),
+    ensures r@.id() == names().guests, wider(*old(eyes), *final(eyes)), no_looser(*old(eyes), *final(eyes)),
 {
     let (inside, _, Tracked(inv)) = words();
-    let tracked mut eyes = my_eyes();
-    let tracked mut who = who;
+    let tracked mut who = call;
     let tracked mut guest = None;
     open_atomic_invariant!(inv => c => {
         proof { on_come(&c, &mut who, inv.constant()); }
         let ghost before = c;
-        add_one(inside, Tracked(&mut c.inside), Tracked(&mut eyes));
+        add_one(inside, Tracked(&mut c.inside), Tracked(eyes));
         proof { guest = Some(on_enter(&mut c, who, inv.constant(), before)); }
     });
     Tracked(guest.tracked_unwrap())
@@ -99,24 +99,23 @@ pub(crate) fn enter(Tracked(who): Tracked<Present>) -> (r: Tracked<Guest>)
 
 #[inline(always)]
 #[allow(dead_code)]
-pub(crate) fn leave(Tracked(guest): Tracked<Guest>) -> (r: Tracked<Present>)
+pub(crate) fn leave(Tracked(guest): Tracked<Guest>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: Tracked<Present>)
     requires guest.id() == names().guests,
-    ensures present(r@),
+    ensures calls(r@), wider(*old(eyes), *final(eyes)), no_looser(*old(eyes), *final(eyes)),
 {
     let (inside, waiting, Tracked(inv)) = words();
-    let tracked mut eyes = my_eyes();
     let tracked mut left = None;
     let old;
     open_atomic_invariant!(inv => c => {
         proof { on_inside(&c, &guest, inv.constant()); }
         let ghost before = c;
-        old = subtract_one(inside, SeqCst, Tracked(&mut c.inside), Tracked(&mut eyes));
+        old = subtract_one(inside, SeqCst, Tracked(&mut c.inside), Tracked(eyes));
         proof { left = Some(on_leave(&mut c, guest, inv.constant(), before)); }
     });
     let tracked (who, share) = left.tracked_unwrap();
     let ghost id = share.id();
     let Tracked(_share) = if old == 1 {
-        tell(inside, waiting, Tracked(inv), Tracked(share), Tracked(&mut eyes))
+        tell(inside, waiting, Tracked(inv), Tracked(share), Tracked(eyes))
     } else {
         Tracked(share)
     };
@@ -131,7 +130,9 @@ fn tell(inside: &AtomicU32, waiting: &AtomicU32, Tracked(inv): Tracked<&'static 
     requires
         inv.constant().inside == unsigned::id(inside), inv.constant().waiting == unsigned::id(waiting),
         share.has(inv.constant().book, owing_all()),
-    ensures r@.id() == share.id(), r@.has(inv.constant().book, nothing()),
+    ensures
+        r@.id() == share.id(), r@.has(inv.constant().book, nothing()),
+        wider(*old(eyes), *final(eyes)), no_looser(*old(eyes), *final(eyes)),
 {
     let tracked mut share = share;
     let n;
@@ -180,12 +181,12 @@ fn look(inside: &AtomicU32, Tracked(inv): Tracked<&'static Count>, Tracked(eyes)
 #[inline(always)]
 #[allow(dead_code)] // Some units only enter.
 pub(crate) fn wait(Tracked(comer): Tracked<Comer>) -> (r: Tracked<Empty>)
-    requires present(comer.who),
-    ensures r@.place() >= comer.eyes.sees(names().inside),
+    requires came(comer),
+    ensures r@.place() >= comer.body.eyes.sees(names().inside),
 {
     let (inside, _, Tracked(inv)) = words();
-    let tracked Comer { who, eyes } = comer;
-    let tracked mut eyes = eyes;
+    let tracked who = comer.body.call.tracked_unwrap();
+    let tracked mut eyes = comer.body.eyes;
     let (n, Tracked(empty)) = look(inside, Tracked(inv), Tracked(&mut eyes));
     if n != 0 {
         return wait_for(Tracked(who), Tracked(eyes));
@@ -198,7 +199,7 @@ pub(crate) fn wait(Tracked(comer): Tracked<Comer>) -> (r: Tracked<Empty>)
 #[allow(dead_code)]
 #[verifier::exec_allows_no_decreases_clause]
 fn wait_for(Tracked(who): Tracked<Present>, Tracked(first): Tracked<Eyes>) -> (r: Tracked<Empty>)
-    requires present(who),
+    requires calls(who),
     ensures r@.place() >= first.sees(names().inside),
 {
     let (inside, waiting, Tracked(inv)) = words();
@@ -207,7 +208,7 @@ fn wait_for(Tracked(who): Tracked<Present>, Tracked(first): Tracked<Eyes>) -> (r
     loop
         invariant
             inv.constant() == names(), names().inside == unsigned::id(inside), names().waiting == unsigned::id(waiting),
-            present(who), wider(first, eyes),
+            calls(who), wider(first, eyes),
         ensures false,
     {
         let (n, Tracked(empty)) = look(inside, Tracked(inv), Tracked(&mut eyes));

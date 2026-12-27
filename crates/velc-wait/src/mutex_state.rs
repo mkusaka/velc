@@ -50,15 +50,15 @@ pub ghost struct Place { pub at: int, pub told: bool }
 pub type Seat = GhostPointsTo<int, Place>;
 pub type Base = GhostVar<int>;
 
-/// What the owner of a mutex has: its share, and that it has seen what the word
-/// passed on when it took the mutex.
-pub tracked struct Owner { pub share: Share, pub base: GhostVar<int>, pub eyes: Eyes }
+/// What the owner of a mutex has: its share, and what the word passed on when it took the
+/// mutex. `owns` says that its eyes have seen that.
+pub tracked struct Owner { pub share: Share, pub base: GhostVar<int> }
 
 /// What a caller from C has that owns the mutex.
 pub tracked struct Held { pub inv: &'static Shared, pub own: Owner }
 
-pub open spec fn owns(o: Owner, k: Names, sure: nat) -> bool {
-    o.share.has(k.book, owner(sure)) && o.base.id() == k.base && o.eyes.sees(k.waiters) >= o.base@
+pub open spec fn owns(o: Owner, eyes: Eyes, k: Names, sure: nat) -> bool {
+    o.share.has(k.book, owner(sure)) && o.base.id() == k.base && eyes.sees(k.waiters) >= o.base@
 }
 
 pub tracked struct State {
@@ -355,20 +355,20 @@ proof fn sleepers_left_the_mark(s: State, k: Names, read: int)
 /// The owner read the count 0, from a write that is not older than what it saw when it
 /// took the mutex.
 /// Others may be counted by now, but whoever sleeps left the mark.
-pub proof fn on_sure(tracked s: &mut State, tracked own: Owner, k: Names, read: int) -> (tracked out: Owner)
+pub proof fn on_sure(tracked s: &mut State, tracked own: Owner, eyes: Eyes, k: Names, read: int) -> (tracked out: Owner)
     requires
-        Rule::inv(k, *old(s)), owns(own, k, 0), own.base@ <= read, 0 <= read < log(old(s).waiters).len(),
+        Rule::inv(k, *old(s)), owns(own, eyes, k, 0), own.base@ <= read, 0 <= read < log(old(s).waiters).len(),
         log(old(s).waiters)[read] == 0,
-    ensures Rule::inv(k, *final(s)), out.share.id() == own.share.id(), owns(out, k, 1),
+    ensures Rule::inv(k, *final(s)), out.share.id() == own.share.id(), owns(out, eyes, k, 1),
 {
     let (t, a) = (totals(s.book), s.history.now());
     let next = Mutex { sure: true, ..a };
-    let tracked Owner { share, base, eyes } = own;
+    let tracked Owner { share, base } = own;
     s.base.agree(&base);
     if s.held.value() != 0 { sleepers_left_the_mark(*s, k, read); }
     assert(within(owner(0), t) ==> sure_step(a, next));
     let tracked share = advance(s, share, k, owner(0), owner(1), Counts { sole: 0, sure: 1, ..t }, next);
-    Owner { share, base, eyes }
+    Owner { share, base }
 }
 
 /// The owner made the mutex free. It owes a wakeup if it removed the mark, or

@@ -23,7 +23,7 @@ use super::{
         word::{Permission, unsigned},
     },
     queue::{Edge, Links, Queue as List, enqueue, set_left, take_first, unlink},
-    seen::{self, Eyes, add_one},
+    seen::{self, Body, Comer, Eyes, add_one},
     wait_point, wait_retry, wait_word, wake_at,
 };
 #[cfg(verus_keep_ghost)]
@@ -31,7 +31,7 @@ use super::{
     cond_state::*,
     cond_steps::Door,
     gate_state::{Content, Gate, GateNames, Right, has, may_use, of},
-    normal::{holds, plain},
+    normal::{holds, holds_on, plain},
     proof::{
         futex::*,
         ledger::*,
@@ -40,7 +40,7 @@ use super::{
         word::{changed, log},
     },
     queue::apart,
-    seen::{Present, calm, calm_but, gets, gives, my_eyes, present},
+    seen::{Present, able, came, gets, gives, moored, present, wider},
 };
 use core::sync::atomic::{AtomicU32, Ordering, Ordering::*};
 use core::{mem::offset_of, ptr};
@@ -142,10 +142,11 @@ fn subtract_at(p: *mut AtomicU32, order: Ordering, Tracked(_room): Tracked<&Poin
 /// The caller of a wait unlocks its mutex. From then on another thread may end
 /// the condition when it has woken all waiters, so the right of the caller ends.
 #[inline(always)]
-fn let_go(m: &Mutex, _right: Tracked<Right>, held: Tracked<Held>) -> i32
-    requires plain(m) ==> holds(held@, m),
+fn let_go(m: &Mutex, _right: Tracked<Right>, held: Tracked<Held>, Tracked(body): Tracked<&mut Body>) -> i32
+    requires plain(m) ==> holds(held@, old(body).eyes, m), able(*old(body)),
+    ensures able(*final(body)), wider(old(body).eyes, final(body).eyes),
 {
-    mutex_unlock(m, held)
+    mutex_unlock(m, held, Tracked(body))
 }
 
 /// What a thread finds that waits at a door.
@@ -304,9 +305,9 @@ fn join(gate: &AtomicU32, head: Edge, tail: Edge, node: *mut Links, _state: &Ato
         of(inv, gate, head, tail), may_use(*right, inv), gift(given, node), given.state.is_init(),
         given.state.value() == *_state, word.id() == unsigned::id(_state), word.value() == 0,
         bell.constant().up, bell.constant().node == node, bell.constant().at == ready_of(node),
-        share.has(bell.constant().book, part()), calm(eyes),
+        share.has(bell.constant().book, part()), moored(eyes),
     ensures
-        calm_but(r@.1, inv.constant().lock.word),
+        moored(r@.1), wider(eyes, r@.1),
         r@.0.constant() == (ChoiceNames {
             word: unsigned::id(_state), members: inv.constant().members, node, bell: bell.constant() }),
 {
@@ -383,18 +384,17 @@ proof fn without(order: Seq<*mut Links>, i: int)
 #[allow(clippy::too_many_arguments)]
 #[inline(always)]
 fn withdraw(gate: &AtomicU32, head: Edge, tail: Edge, node: *mut Links, Tracked(inv): Tracked<&'static Gate>,
-    Tracked(member): Tracked<Member>, Tracked(eyes): Tracked<Eyes>) -> (r: Tracked<Gift>)
+    Tracked(member): Tracked<Member>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: Tracked<Gift>)
     requires
         of(inv, gate, head, tail), member.id() == inv.constant().members, member@.0 == node,
-        calm_but(eyes, inv.constant().lock.word),
-    ensures gift(r@, node),
+        moored(*old(eyes)),
+    ensures gift(r@, node), moored(*final(eyes)),
 {
     let Tracked(mine) = arrive(Tracked(inv));
     let ghost me = mine.id();
     let ghost k = inv.constant();
     let tracked right = Right::Member(member);
-    let tracked mut eyes = eyes;
-    let Tracked(inside) = lock(gate, Tracked(inv), Tracked(&right), Tracked(mine), Tracked(&mut eyes));
+    let Tracked(inside) = lock(gate, Tracked(inv), Tracked(&right), Tracked(mine), Tracked(eyes));
     let tracked (mine, content) = inside;
     let tracked member = match right { Right::Member(m) => m, Right::Visitor(_) => proof_from_false() };
     let tracked mut content = content;
@@ -420,13 +420,13 @@ fn withdraw(gate: &AtomicU32, head: Edge, tail: Edge, node: *mut Links, Tracked(
             content.members.delete_points_to(member);
         }
         let tracked seat = content.seats.tracked_remove(node);
-        let Tracked(_mine) = unlock(gate, Tracked(inv), Tracked(mine), Tracked(content), Tracked(&mut eyes));
+        let Tracked(_mine) = unlock(gate, Tracked(inv), Tracked(mine), Tracked(content), Tracked(eyes));
         assert(_mine.id() == me && has(_mine, inv, nothing()));
         Tracked(Gift { links, state: seat.state, who: seat.who })
     } else {
         let tracked Gone { gift, bell, part } = content.gone.tracked_remove(node);
         proof { content.members.delete_points_to(member); }
-        let Tracked(_mine) = unlock(gate, Tracked(inv), Tracked(mine), Tracked(content), Tracked(&mut eyes));
+        let Tracked(_mine) = unlock(gate, Tracked(inv), Tracked(mine), Tracked(content), Tracked(eyes));
         assert(_mine.id() == me && has(_mine, inv, nothing()));
         let Tracked(_part) = count_out(left, Tracked(bell), Tracked(part));
         assert(_part.id() == part.id() && _part.has(bell.constant().book, nothing()));
@@ -447,19 +447,27 @@ pub(super) struct Outcome {
 #[allow(clippy::too_many_arguments)]
 #[inline(always)]
 pub(super) fn wait_in_list(gate: &AtomicU32, head: Edge, tail: Edge, node: *mut Links, ready: &AtomicU32, state: &AtomicU32,
-    until: *const Until, m: &Mutex, held: Tracked<Held>, Tracked(inv): Tracked<&'static Gate>, Tracked(right): Tracked<Right>, Tracked(memory): Tracked<Memory>)
-    -> (r: (Outcome, Tracked<(PointsTo<AtomicU32>, Gift)>))
+    until: *const Until, m: &Mutex, held: Tracked<Held>, Tracked(inv): Tracked<&'static Gate>, Tracked(right): Tracked<Right>, Tracked(memory): Tracked<Memory>,
+    Tracked(comer): Tracked<Comer>) -> (r: (Outcome, Tracked<(PointsTo<AtomicU32>, PointsTo<Links>, PointsTo<AtomicU32>)>, Tracked<Comer>))
     requires of(inv, gate, head, tail), may_use(right, inv), whole(memory, node, ready, state), until@.addr != 0,
-        plain(m) ==> holds(held@, m),
-    ensures r.1@.0.ptr() == ready_of(node), gift(r.1@.1, node),
+        plain(m) ==> holds(held@, comer.body.eyes, m), came(comer),
+    ensures r.1@.0.ptr() == ready_of(node), r.1@.1.ptr() == node, r.1@.2.ptr() == state_of(node), came(r.2@),
 {
-    let tracked Memory { gift: given, ready: cell, state_word } = memory;
+    let tracked Memory { links, state: cell_of_state, ready: cell, state_word } = memory;
+    let tracked Comer { who, body } = comer;
+    let tracked Body { call, eyes } = body;
+    let ghost before = eyes;
+    let tracked given = Gift { links, state: cell_of_state, who };
     let tracked (bell, mine, part, _) = open_bell(cell, ready, ready_of(node), true, node);
     let Tracked(joined) = join(gate, head, tail, node, state, Tracked(inv), Tracked(&right), Tracked(given), Tracked(state_word),
-        Tracked(bell), Tracked(part), Tracked(my_eyes()));
+        Tracked(bell), Tracked(part), Tracked(eyes));
     // Between here and the exchange the thread only loads, with an acquire.
-    let tracked (choice, mut eyes) = joined;
-    let unlock = let_go(m, Tracked(right), held);
+    let tracked (choice, eyes) = joined;
+    proof { if plain(m) { holds_on(held@, before, eyes, m); } }
+    let tracked mut body = Body { call, eyes };
+    let unlock = let_go(m, Tracked(right), held, Tracked(&mut body));
+    let tracked Body { call, eyes } = body;
+    let tracked mut eyes = eyes;
     let tracked mut mine = mine;
     let mut wait = unlock;
     if unlock == 0 {
@@ -467,7 +475,9 @@ pub(super) fn wait_in_list(gate: &AtomicU32, head: Edge, tail: Edge, node: *mut 
             Seen::Open(memory) => {
                 let Tracked(memory) = memory;
                 let tracked (room, rest) = memory;
-                return (Outcome { unlock, wait: 0, gave_up: false }, Tracked((room, rest.tracked_unwrap())));
+                let tracked Gift { links, state, who } = rest.tracked_unwrap();
+                return (Outcome { unlock, wait: 0, gave_up: false }, Tracked((room, links, state)),
+                    Tracked(Comer { who, body: Body { call, eyes } }));
             }
             Seen::GaveUp(code, share) => {
                 let Tracked(share) = share;
@@ -490,17 +500,20 @@ pub(super) fn wait_in_list(gate: &AtomicU32, head: Edge, tail: Edge, node: *mut 
     });
     if got.is_ok() {
         let tracked Prize { member, part } = won.tracked_unwrap();
-        let Tracked(given) = withdraw(gate, head, tail, node, Tracked(inv), Tracked(member), Tracked(eyes));
+        let Tracked(given) = withdraw(gate, head, tail, node, Tracked(inv), Tracked(member), Tracked(&mut eyes));
+        let tracked Gift { links, state, who } = given;
         let Tracked(room) = end_alone(Tracked(bell), Tracked(mine), Tracked(part));
-        return (Outcome { unlock, wait, gave_up: true }, Tracked((room, given)));
+        return (Outcome { unlock, wait, gave_up: true }, Tracked((room, links, state)),
+            Tracked(Comer { who, body: Body { call, eyes } }));
     }
     match enter(&mut Visitor { word: ready, done: 1, until: ptr::null(), inv: Tracked(bell) }, Tracked(mine)) {
         Seen::Open(memory) => {
             let Tracked(memory) = memory;
             let tracked (room, rest) = memory;
-            (Outcome { unlock, wait, gave_up: false }, Tracked((room, rest.tracked_unwrap())))
+            let tracked Gift { links, state, who } = rest.tracked_unwrap();
+            (Outcome { unlock, wait, gave_up: false }, Tracked((room, links, state)), Tracked(Comer { who, body: Body { call, eyes } }))
         }
-        Seen::GaveUp(..) => (Outcome { unlock, wait, gave_up: false }, Tracked(proof_from_false())),
+        Seen::GaveUp(..) => (Outcome { unlock, wait, gave_up: false }, Tracked(proof_from_false()), Tracked(proof_from_false())),
     }
 }
 
@@ -516,9 +529,9 @@ fn choose_waiters(head: Edge, tail: Edge, n: u32, first: Edge, last: Edge, left:
         tally.id() == bell.constant().many, tally@ == 0,
         old(content).wf(k), k.head == head, k.tail == tail, choices(*old(mine), first, last), old(mine).list.order.len() == 0,
         part_of.has(bell.constant().book, only()), !bell.constant().up, bell.constant().at == at, at@.addr != 0,
-        bell.constant().word == unsigned::id(left), calm(*old(eyes)),
+        bell.constant().word == unsigned::id(left), moored(*old(eyes)),
     ensures
-        calm(*final(eyes)),
+        moored(*final(eyes)),
         final(content).wf(k), choices(*final(mine), first, last), r.2@.id() == part_of.id(),
         r.2@.has(bell.constant().book, mine_of(!r.1)),
         r.0 + final(mine).list.order.len() == n, r.0 == 0 || final(content).list.order.len() == 0,
@@ -535,7 +548,7 @@ fn choose_waiters(head: Edge, tail: Edge, n: u32, first: Edge, last: Edge, left:
             tally.id() == bell.constant().many, tally@ == leavers.dom().len(), found(leavers, *content),
             content.wf(k), k.head == head, k.tail == tail, choices(*mine, first, last), rest + mine.list.order.len() == n,
             part_of.id() == id, part_of.has(bell.constant().book, mine_of(!leaving)), !bell.constant().up, bell.constant().at == at,
-            at@.addr != 0, bell.constant().word == unsigned::id(left), calm(*eyes),
+            at@.addr != 0, bell.constant().word == unsigned::id(left), moored(*eyes),
         ensures rest == 0 || content.list.order.len() == 0,
         decreases content.list.order.len(),
     {
@@ -714,13 +727,13 @@ fn ring_all(first: Edge, last: Edge, Tracked(mine): Tracked<Choices>) -> (r: (Tr
 #[allow(clippy::too_many_arguments)]
 #[inline(always)]
 pub(super) fn notify(gate: &AtomicU32, head: Edge, tail: Edge, n: u32, first: Edge, last: Edge, left: &AtomicU32, at: *mut AtomicU32,
-    Tracked(inv): Tracked<&'static Gate>, Tracked(right): Tracked<Right>, Tracked(ends): Tracked<(PointsTo<*mut Links>, PointsTo<*mut Links>)>, Tracked(cell_of): Tracked<Cell>)
-    -> (r: Tracked<(PointsTo<*mut Links>, PointsTo<*mut Links>, PointsTo<AtomicU32>)>)
+    Tracked(inv): Tracked<&'static Gate>, Tracked(right): Tracked<Right>, Tracked(ends): Tracked<(PointsTo<*mut Links>, PointsTo<*mut Links>)>, Tracked(cell_of): Tracked<Cell>,
+    Tracked(comer): Tracked<Comer>) -> (r: Tracked<(PointsTo<*mut Links>, PointsTo<*mut Links>, PointsTo<AtomicU32>)>)
     requires
         of(inv, gate, head, tail), may_use(right, inv),
         ends.0.ptr() == first, ends.1.ptr() == last, ends.0.is_init(), ends.1.is_init(),
         ends.0.value() == ptr::null_mut::<Links>(), ends.1.value() == ptr::null_mut::<Links>(),
-        cell(cell_of, left, at, 1), at@.addr != 0,
+        cell(cell_of, left, at, 1), at@.addr != 0, came(comer),
     ensures r@.0.ptr() == first, r@.1.ptr() == last, r@.2.ptr() == at,
 {
     let tracked (bell, waiting, part_of, tally) = open_bell(cell_of, left, at, false, ptr::null_mut());
@@ -730,7 +743,7 @@ pub(super) fn notify(gate: &AtomicU32, head: Edge, tail: Edge, n: u32, first: Ed
     };
     let Tracked(share) = arrive(Tracked(inv));
     let ghost me = share.id();
-    let tracked mut eyes = my_eyes();
+    let tracked mut eyes = comer.body.eyes;
     let Tracked(inside) = lock(gate, Tracked(inv), Tracked(&right), Tracked(share), Tracked(&mut eyes));
     let tracked (share, content) = inside;
     let tracked mut content = content;
@@ -738,7 +751,7 @@ pub(super) fn notify(gate: &AtomicU32, head: Edge, tail: Edge, n: u32, first: Ed
         Tracked(&mut content), Tracked(&mut mine), Tracked(bell), Tracked(part_of), Tracked(tally), Tracked(&mut eyes));
     assert(_rest + mine.list.order.len() == n && (_rest == 0 || content.list.order.len() == 0));
     let Tracked(_share) = unlock(gate, Tracked(inv), Tracked(share), Tracked(content), Tracked(&mut eyes));
-    assert(_share.id() == me && has(_share, inv, nothing()));
+    assert(_share.id() == me && has(_share, inv, nothing()) && moored(eyes));
     let Tracked(room) = if leaving {
         await_leavers(left, at, Tracked(bell), Tracked(waiting), Tracked(part_of))
     } else {

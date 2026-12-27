@@ -78,13 +78,18 @@ impl<T: Rule> Locked<T> {
     /// In the child of a fork: a new state and a free lock. The thread that had the
     /// lock does not exist here, and may have left the old state half changed, so
     /// nothing is done with that.
+    ///
+    /// # Safety
+    /// The thread that calls this does not have the lock: no `Held` of it is used any more.
+    /// `Alone` says so of all other threads.
     #[verifier::external_body]
     #[inline(always)]
-    pub(crate) fn restart(&self, alone: &mut Alone, state: T)
+    pub(crate) unsafe fn restart(&self, alone: &mut Alone, state: T)
         requires state.good(),
     {
         let _ = alone;
-        // SAFETY: nobody else runs, and who had the lock never comes back.
+        // SAFETY: nobody else runs, who had the lock never comes back, and by the promise of
+        // the caller it was not this thread.
         unsafe { self.inside.0.get().write(state) };
         self.lock.reset();
     }

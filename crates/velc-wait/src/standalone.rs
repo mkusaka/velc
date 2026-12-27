@@ -16,6 +16,9 @@ use cond::Until;
 #[cfg(verus_keep_ghost)]
 use proof::history;
 use queue::{Links, Root};
+use seen::{Body, Comer};
+#[cfg(verus_keep_ghost)]
+use seen::{able, came, wider};
 
 verus! {
 #[repr(C)]
@@ -439,12 +442,13 @@ pub unsafe extern "C" fn pthread_mutex_destroy(p: *mut Mutex) -> i32 {
     // A thread that gave back a robust mutex can still have it as the pending
     // one of its list. Other data may come to the same memory now.
     if unsafe { (*p).kind } & 132 == 132 {
-        vm::wait(Tracked::assume_new());
+        // SAFETY: once in this call from C.
+        vm::wait(unsafe { seen::comer() });
     }
     0
 }
 
-fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec) -> i32 {
+fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec, comer: Tracked<Comer>) -> i32 {
     let kind = m.kind;
     let status = mutex_kind(kind);
     if status != 0 {
@@ -459,7 +463,7 @@ fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec) -> i32 {
     if kind & 4 != 0 {
         return robust::lock(m, try_only, ts);
     }
-    let e = normal::lock(m, try_only, ts, Tracked::assume_new());
+    let e = normal::lock(m, try_only, ts, comer);
     if kind & 3 != 0 && e == 0 && m.recurse.load(Relaxed) == 0 {
         robust::note(m);
     }
@@ -468,72 +472,113 @@ fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec) -> i32 {
 verus! {
 /// Unlocks a robust mutex or one that inherits priorities.
 #[inline(never)]
-fn unlock_special(m: &Mutex) -> i32
-    requires (m.kind & !140u32) <= 2, m.kind & 12 != 0,
+fn unlock_special(m: &Mutex, Tracked(body): Tracked<&mut Body>) -> i32
+    requires (m.kind & !140u32) <= 2, m.kind & 12 != 0, able(*old(body)),
+    ensures able(*final(body)), wider(old(body).eyes, final(body).eyes),
 {
     let kind = m.kind;
     assert(kind & 12 != 0 && kind & 12 != 12 ==> kind & 12 == if kind & 8 != 0 { 8u32 } else { 4 }) by (bit_vector);
     if kind & 12 == 12 {
-        robust::unlock_inheriting(m)
+        robust::unlock_inheriting(m, Tracked(body))
     } else if kind & 8 != 0 {
         pi::unlock(m)
     } else {
-        robust::unlock(m)
+        robust::unlock(m, Tracked(body))
     }
 }
 
 /// The answer to a caller that need not give back a normal mutex.
 #[inline(always)]
-fn unlock_answer(m: &Mutex) -> (r: Option<i32>)
-    ensures r is None ==> normal::plain(m),
+fn unlock_answer(m: &Mutex, Tracked(body): Tracked<&mut Body>) -> (r: Option<i32>)
+    requires able(*old(body)),
+    ensures r is None ==> normal::plain(m), able(*final(body)), wider(old(body).eyes, final(body).eyes),
 {
     let status = mutex_kind(m.kind);
     if status != 0 {
         return Some(status);
     }
-    if m.kind & 12 != 0 { Some(unlock_special(m)) } else { normal::keeps(m) }
+    if m.kind & 12 != 0 { Some(unlock_special(m, Tracked(body))) } else { normal::keeps(m) }
+}
+
+/// The caller owns the mutex if it is a normal one. For the other kinds the word names the
+/// thread.
+#[inline(always)]
+fn unlock_any(m: &Mutex, held: Tracked<normal::Held>, Tracked(body): Tracked<&mut Body>) -> i32
+    requires normal::plain(m) ==> normal::holds(held@, old(body).eyes, m), able(*old(body)),
+    ensures able(*final(body)), wider(old(body).eyes, final(body).eyes),
+{
+    let ghost before = body.eyes;
+    match unlock_answer(m, Tracked(&mut *body)) {
+        Some(r) => r,
+        None => {
+            proof { normal::holds_on(held@, before, body.eyes, m); }
+            normal::unlock(m, held, Tracked(body))
+        }
+    }
 }
 
 /// For a caller in this library, with the promise of a caller from C that it owns
-/// the mutex if it is a normal one.
+/// the mutex.
 #[inline(never)]
-fn mutex_unlock(m: &Mutex, held: Tracked<normal::Held>) -> i32
-    requires normal::plain(m) ==> normal::holds(held@, m),
+fn mutex_unlock(m: &Mutex, held: Tracked<normal::Held>, Tracked(body): Tracked<&mut Body>) -> i32
+    requires normal::plain(m) ==> normal::holds(held@, old(body).eyes, m), able(*old(body)),
+    ensures able(*final(body)), wider(old(body).eyes, final(body).eyes),
 {
-    match unlock_answer(m) {
-        Some(r) => r,
-        None => normal::unlock(m, held),
-    }
+    unlock_any(m, held, Tracked(body))
+}
+
+/// The same for callers without a proof: an entry from C, and one that goes on.
+#[inline(always)]
+fn unlock_and_end(m: &Mutex, held: Tracked<normal::Held>, Tracked(comer): Tracked<Comer>) -> i32
+    requires normal::plain(m) ==> normal::holds(held@, comer.body.eyes, m), came(comer),
+{
+    let tracked mut body = comer.body;
+    unlock_any(m, held, Tracked(&mut body))
+}
+
+#[inline(always)]
+fn unlock_and_stay(m: &Mutex, held: Tracked<normal::Held>, Tracked(comer): Tracked<Comer>) -> (r: (i32, Tracked<Comer>))
+    requires normal::plain(m) ==> normal::holds(held@, comer.body.eyes, m), came(comer),
+    ensures came(r.1@),
+{
+    let tracked Comer { who, body } = comer;
+    let tracked mut body = body;
+    let r = mutex_unlock(m, held, Tracked(&mut body));
+    (r, Tracked(Comer { who, body }))
 }
 }
 #[unsafe(no_mangle)]
 /// # Safety
 /// Pointer names a live, initialized native mutex.
 pub unsafe extern "C" fn __pthread_mutex_lock(p: *mut Mutex) -> i32 {
-    mutex_lock(unsafe { &*p }, false, ptr::null())
+    // SAFETY: the promise of the caller, and once in this call from C.
+    let (m, comer) = unsafe { (&*p, seen::comer()) };
+    mutex_lock(m, false, ptr::null(), comer)
 }
 #[unsafe(no_mangle)]
 /// # Safety
 /// Pointer names a live, initialized native mutex.
 pub unsafe extern "C" fn __pthread_mutex_trylock(p: *mut Mutex) -> i32 {
-    mutex_lock(unsafe { &*p }, true, ptr::null())
+    // SAFETY: as in `__pthread_mutex_lock`.
+    let (m, comer) = unsafe { (&*p, seen::comer()) };
+    mutex_lock(m, true, ptr::null(), comer)
 }
 #[unsafe(no_mangle)]
 /// # Safety
 /// Pointer names a live, initialized native mutex. A supplied deadline is readable and immutable.
 pub unsafe extern "C" fn __pthread_mutex_timedlock(p: *mut Mutex, t: *const Timespec) -> i32 {
-    mutex_lock(unsafe { &*p }, false, t)
+    // SAFETY: as in `__pthread_mutex_lock`.
+    let (m, comer) = unsafe { (&*p, seen::comer()) };
+    mutex_lock(m, false, t, comer)
 }
 #[unsafe(no_mangle)]
 /// # Safety
 /// Pointer names a live, initialized native mutex, locked by the caller.
 pub unsafe extern "C" fn __pthread_mutex_unlock(p: *mut Mutex) -> i32 {
-    let m = unsafe { &*p };
-    match unlock_answer(m) {
-        Some(r) => r,
-        // The promise of the caller. For the other kinds the word names the thread.
-        None => normal::unlock(m, Tracked::assume_new()),
-    }
+    // SAFETY: the promise of the caller, and once in this call from C.
+    let (m, comer) = unsafe { (&*p, seen::comer()) };
+    // It says too that the thread owns the mutex.
+    unlock_and_end(m, Tracked::assume_new(), comer)
 }
 
 #[unsafe(no_mangle)]
@@ -584,7 +629,7 @@ pub unsafe extern "C" fn pthread_cond_destroy(p: *mut Cond) -> i32 {
 // because its caller may end the condition then. After that it makes the
 // signaled nodes `ready`, which is the last access to each. A waiter may use the
 // condition only while it waits: once it is signaled it waits for `ready`.
-fn signal(c: &Cond, all: bool) -> i32 {
+fn signal(c: &Cond, all: bool, comer: Tracked<Comer>) -> i32 {
     if c.shared != 0 {
         if c.waiters.load(SeqCst) != 0 {
             c.seq.fetch_add(1, SeqCst);
@@ -615,6 +660,7 @@ fn signal(c: &Cond, all: bool) -> i32 {
         right,
         Tracked::assume_new(),
         Tracked::assume_new(),
+        comer,
     );
     0
 }
@@ -622,18 +668,28 @@ fn signal(c: &Cond, all: bool) -> i32 {
 /// # Safety
 /// Pointer names a live initialized condition object.
 pub unsafe extern "C" fn pthread_cond_signal(p: *mut Cond) -> i32 {
-    signal(unsafe { &*p }, false)
+    // SAFETY: the promise of the caller, and once in this call from C.
+    let (c, comer) = unsafe { (&*p, seen::comer()) };
+    signal(c, false, comer)
 }
 #[unsafe(no_mangle)]
 /// # Safety
 /// Pointer names a live initialized condition object.
 pub unsafe extern "C" fn pthread_cond_broadcast(p: *mut Cond) -> i32 {
-    signal(unsafe { &*p }, true)
+    // SAFETY: the promise of the caller, and once in this call from C.
+    let (c, comer) = unsafe { (&*p, seen::comer()) };
+    signal(c, true, comer)
 }
 // Shared condition words follow the pinned x86_64 layout: no process
 // dereferences a pointer into another process's memory. Snapshot and register
 // while the caller still owns the associated mutex.
-fn shared_cond_wait(c: &Cond, m: &Mutex, ts: *const Timespec, held: Tracked<normal::Held>) -> i32 {
+fn shared_cond_wait(
+    c: &Cond,
+    m: &Mutex,
+    ts: *const Timespec,
+    held: Tracked<normal::Held>,
+    comer: Tracked<Comer>,
+) -> i32 {
     let seq = c.seq.load(SeqCst);
     if c.waiters
         .try_update(SeqCst, SeqCst, waiter_admission)
@@ -641,7 +697,7 @@ fn shared_cond_wait(c: &Cond, m: &Mutex, ts: *const Timespec, held: Tracked<norm
     {
         return 11;
     }
-    let unlock = mutex_unlock(m, held);
+    let (unlock, comer) = unlock_and_stay(m, held, comer);
     let mut e = 0;
     if unlock == 0 {
         while c.seq.load(SeqCst) == seq {
@@ -663,7 +719,7 @@ fn shared_cond_wait(c: &Cond, m: &Mutex, ts: *const Timespec, held: Tracked<norm
     if unlock != 0 {
         return unlock;
     }
-    condition_result(consumed, e, mutex_lock(m, false, ptr::null()))
+    condition_result(consumed, e, mutex_lock(m, false, ptr::null(), comer))
 }
 #[unsafe(no_mangle)]
 /// # Safety
@@ -705,10 +761,12 @@ pub unsafe extern "C" fn __pthread_cond_timedwait(
     }
     // The caller holds the mutex.
     let held = Tracked::assume_new();
+    // SAFETY: once in this call from C.
+    let comer = unsafe { seen::comer() };
     let e = if c.shared != 0 {
-        shared_cond_wait(c, m, ts, held)
+        shared_cond_wait(c, m, ts, held, comer)
     } else {
-        private_cond_wait(c, m, ts, held)
+        private_cond_wait(c, m, ts, held, comer)
     };
     unsafe {
         __pthread_setcancelstate(mode, ptr::null_mut());
@@ -719,7 +777,13 @@ pub unsafe extern "C" fn __pthread_cond_timedwait(
     }
     e
 }
-fn private_cond_wait(c: &Cond, m: &Mutex, ts: *const Timespec, held: Tracked<normal::Held>) -> i32 {
+fn private_cond_wait(
+    c: &Cond,
+    m: &Mutex,
+    ts: *const Timespec,
+    held: Tracked<normal::Held>,
+    comer: Tracked<Comer>,
+) -> i32 {
     let mut w = Waiter {
         links: Links {
             prev: ptr::null_mut(),
@@ -737,7 +801,7 @@ fn private_cond_wait(c: &Cond, m: &Mutex, ts: *const Timespec, held: Tracked<nor
     // SAFETY: the caller promises a live condition, and it is a private one.
     let (head, tail, inv, right) = unsafe { gate::live(c, Tracked::assume_new()) };
     // The node is lent for the call. The condition may have ended afterwards.
-    let (end, _) = cond::wait_in_list(
+    let (end, _, comer) = cond::wait_in_list(
         &c.gate,
         head,
         tail,
@@ -750,11 +814,12 @@ fn private_cond_wait(c: &Cond, m: &Mutex, ts: *const Timespec, held: Tracked<nor
         inv,
         right,
         Tracked::assume_new(),
+        comer,
     );
     if end.unlock != 0 {
         return end.unlock;
     }
-    let relock = mutex_lock(m, false, ptr::null());
+    let relock = mutex_lock(m, false, ptr::null(), comer);
     condition_result(!end.gave_up, end.wait, relock)
 }
 #[unsafe(no_mangle)]

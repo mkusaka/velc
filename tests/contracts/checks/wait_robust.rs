@@ -8,6 +8,10 @@ pub fn mutex(kind: u32) -> Mutex {
     m
 }
 
+fn body() -> Tracked<&'static mut Body> {
+    Tracked::assume_new()
+}
+
 // A mutex that this thread has, once or some times, and one that it does not have.
 check!(special_unlocks, 3000, |d| {
     let shared = d.pick(&[0, 128]);
@@ -20,9 +24,9 @@ check!(special_unlocks, 3000, |d| {
         _ => lock_inheriting(m, false, ptr::null()),
     };
     let give = |m: &Mutex| match way {
-        4 => unlock(m),
+        4 => unlock(m, body()),
         8 => crate::pi::unlock(m),
-        _ => unlock_inheriting(m),
+        _ => unlock_inheriting(m, body()),
     };
     ensure!(give(&m) == 1 && m.held.load(Relaxed) == 0);
     let r = take(&m);
@@ -48,7 +52,8 @@ check!(robust_steps, 3000, |d| {
     ensure!(ptr::from_ref(h) == head().cast_const());
     ensure!(address(&m) == ptr::from_ref(&m.held).addr());
     ensure!(h.next.load(SeqCst) == node(if first { &other } else { &m }) && h.pending.load(SeqCst) == 0);
-    let guest = announce(h, &m, shared, Ghost::assume_new());
+    let guest = stay(shared, body());
+    announce(h, &m, Ghost::assume_new(), &guest);
     ensure!(guest.is_some() == shared && h.pending.load(SeqCst) == node(&m));
     ensure!(h.next.load(SeqCst) == node(&other) && other.next.load(SeqCst) == ptr::from_ref(&h.next).addr());
     ensure!(owned(m.held.load(SeqCst), tid()));
@@ -57,8 +62,8 @@ check!(robust_steps, 3000, |d| {
     ensure!(owned(m.held.load(SeqCst), tid()));
     m.held.store(0, SeqCst);
     settle(h);
-    depart(guest);
-    ensure!(unlock(&other) == 0 && h.next.load(SeqCst) == ptr::from_ref(&h.next).addr());
+    depart(guest, body());
+    ensure!(unlock(&other, body()) == 0 && h.next.load(SeqCst) == ptr::from_ref(&h.next).addr());
 });
 
 // The kernel takes the word of the owner and frees it, as nobody waits.
@@ -69,9 +74,10 @@ check!(robust_hand_over, 3000, |d| {
     given!(r != 38 && r != 95);
     ensure!(r == 0);
     let h = own_list();
-    let guest = announce(h, &m, shared, Ghost::assume_new());
+    let guest = stay(shared, body());
+    announce(h, &m, Ghost::assume_new(), &guest);
     hand_over(&m, shared, Ghost::assume_new(), Ghost::assume_new());
     ensure!(m.held.load(SeqCst) == 0);
     settle(h);
-    depart(guest);
+    depart(guest, body());
 });

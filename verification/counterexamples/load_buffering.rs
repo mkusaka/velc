@@ -1,6 +1,7 @@
 // Each of two threads loads one word and then sets the other one, all relaxed. AArch64
 // lets both loads give 1. `left` and its twin for the other thread, with x and y
 // the other way around, prove that this never happens.
+// The thread cannot do its second step with the eyes that it has.
 mod load_buffering {
 use super::*;
 use vstd::{invariant::*, resource::ghost_var::*};
@@ -25,13 +26,13 @@ impl InvariantPredicate<Names, Both> for Never {
 }
 
 fn left(from: &AtomicU32, to: &AtomicU32, Tracked(inv): Tracked<&AtomicInvariant<Names, Both, Never>>,
-    Tracked(mine): Tracked<GhostVar<int>>) -> (r: (u32, Tracked<GhostVar<int>>))
+    Tracked(mine): Tracked<GhostVar<int>>, Tracked(eyes): Tracked<Eyes>) -> (r: (u32, Tracked<GhostVar<int>>))
     requires
-        inv.constant().x == unsigned::id(from), inv.constant().y == unsigned::id(to), mine.id() == inv.constant().a, mine@ == -1,
+        inv.constant().x == unsigned::id(from), inv.constant().y == unsigned::id(to), mine.id() == inv.constant().a, mine@ == -1, calm(eyes),
     ensures r.1@.id() == mine.id(), r.1@@ == r.0,
 {
     let tracked mut mine = mine;
-    let tracked mut eyes = my_eyes();
+    let tracked mut eyes = eyes;
     let got;
     open_atomic_invariant!(inv => c => {
         let (v, _) = read(from, Relaxed, Tracked(&c.x), Tracked(&mut eyes));
