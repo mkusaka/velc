@@ -287,6 +287,12 @@ unsafe fn remember(table:*mut *mut u8,slots:usize,used:usize,dst:*mut u8,Ghost(c
     out.set(used+1,null_mut());
 }
 
+/// From one address to another behind it.
+#[inline(always)]
+fn distance(from:usize,to:usize)->(r:usize)
+    ensures r==if to<from {0} else {to-from},
+{if to<from {0}else{to-from}}
+
 /// What is written for a name: `written` bytes of the image.
 struct Best {keep:usize,cut:usize,reference:Option<usize>}
 
@@ -323,7 +329,7 @@ unsafe fn compress(src:*const u8,dst:*mut u8,space:i32,table:*mut *mut u8,last:*
         if base.addr()!=0 {
             if last.addr()>table.addr() {slots=(last.addr()-table.addr())/8;}
             // A name before the packet cannot refer to it.
-            let known=if dst.addr()<base.addr() {0}else{dst.addr()-base.addr()};
+            let known=distance(base.addr(),dst.addr());
             // SAFETY: caller contract: the packet up to the new name.
             let packet=unsafe{bytes(base,known)};
             proof {count=hints.rest().len() as int;}
