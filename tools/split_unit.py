@@ -1,26 +1,34 @@
-"""Split a unit's relocatable object into one archive member per public function.
+"""Split a unit's relocatable object into one archive member per section.
 
 A program may define a library function itself, and a traditional libc.a then
 uses the program's version: the member with the library's version is never
 loaded. A velc unit is one object with many functions, so loading any of them
-would define all of them. This module moves every section that defines a public
-symbol into its own member. Everything else stays together in the member that
-keeps the unit's name, which preserves the shared state and the private hooks.
+would define all of them, and load all that they need. The compiler gives each function
+and each datum a section of its own; this module makes each a member of its own.
+
+Two things stay together: sections that a branch of short reach joins, and an optional
+hook with the state that it serves (see replaced() and split()).
 
 Functions that Rust exports from one crate to another keep a mangled name with
 default visibility. They are private to velc, so every member hides them.
 
+usage: split_unit.py ARCHIVE OBJECT...   makes the archive with ar; the units are the names of the objects
+
 Section contents are copied unchanged. A relocation against a local symbol of
-another member goes through a hidden symbol at the same place, and keeps its
-addend: in the global offset table an addend counts from the slot, not from the
-symbol. The split is a trusted build step: `split` checks that each section is
-placed and that no relocation is lost, and the archive tests exercise the result.
+another member goes through a hidden symbol at the start of that section. The
+split is a trusted build step: `split` checks that each section is placed and
+that no relocation is lost, archive_check.py compares the result with the objects,
+and the archive tests exercise it.
 """
 import collections
+import pathlib
 import struct
+import subprocess
+import sys
+import tempfile
 
 SYMTAB, RELA, NOBITS, REL, GROUP = 2, 4, 8, 9, 17
-ALLOC, EXEC, LINK_ORDER, MERGE, STRINGS = 2, 4, 0x80, 0x10, 0x20
+WRITE, ALLOC, EXEC, LINK_ORDER, MERGE, STRINGS = 1, 2, 4, 0x80, 0x10, 0x20
 UNDEF, ABS, COMMON = 0, 0xFFF1, 0xFFF2
 LOCAL, GLOBAL, WEAK = 0, 1, 2
 T_NOTYPE, T_SECTION, T_FILE = 0, 3, 4
@@ -141,15 +149,26 @@ def without(o, names, copy):
     return emit(o.machine, o.flags, [(o.sections[i], o.relas[i]) for i in sections], symbols)
 
 
-def inspect(blob):
-    """(defined names, weakly referenced names) for the caller's keep set."""
-    o = Object(blob)
-    named = [s for s in o.symbols if s.bind != LOCAL]
-    return ({s.name for s in named if s.shndx != UNDEF}, {s.name for s in named if s.shndx == UNDEF and s.bind == WEAK})
+def replaced(blobs):
+    """The names that one unit defines weakly, or only refers to weakly, and another one defines.
+
+    The strong definition is a hook: the library calls it only if a program loaded it for
+    another reason. The weak one is the default for a program without it."""
+    weak, strong = set(), collections.Counter()
+    for blob in blobs:
+        for s in Object(blob).symbols:
+            if s.bind == WEAK:
+                weak.add(s.name)
+            elif s.bind == GLOBAL and s.shndx != UNDEF:
+                strong[s.name] += 1
+    if twice := [n for n, k in strong.items() if k > 1]:
+        raise ValueError(f"defined by two units: {twice}")
+    return frozenset(weak & set(strong))
 
 
-def split(unit, blob, keep=frozenset()):
-    """Return {member name: bytes}. Names in `keep` stay in the unit's member."""
+def split(unit, blob, hooks=frozenset(), serve=True):
+    """Return {member name: bytes}; hooks has the names of replaced(). serve=False is a wrong
+    split for the test of the test: it separates a hook from its state."""
     o = Object(blob)
     content = o.content()
     defines = collections.defaultdict(list)
@@ -158,38 +177,54 @@ def split(unit, blob, keep=frozenset()):
             raise ValueError(f"{unit}: unsupported symbol {s.name}")
         if s.bind != LOCAL and s.shndx != UNDEF:
             defines[s.shndx].append(s)
-    owner = {}
     for i in content:
-        names = [s.name for s in defines[i]]
-        public = [n for n in names if not n.startswith("__velc_")]
-        owner[i] = i if public and keep.isdisjoint(names) else 0
+        if o.sections[i].type not in (1, NOBITS):
+            # Nothing refers to a table of constructors, so no program would load it.
+            raise ValueError(f"{unit}: unsupported section {o.sections[i].name}")
+    targets = {i: {o.symbols[r.symbol].shndx for r in o.relas[i]} & set(content) for i in content}
+    owner = {i: i for i in content}
+
+    def join(a, b):
+        old, new = owner[a], owner[b]
+        owner.update({k: min(old, new) for k, v in owner.items() if v in (old, new)})
     # Sections joined by a short branch stay together.
     for i in content:
         for r in o.relas[i]:
-            target = o.symbols[r.symbol].shndx
-            if r.type in SHORT.get(o.machine, ()) and target in owner and owner[target] != owner[i]:
-                old, new = owner[i], owner[target]
-                low = 0 if 0 in (old, new) else min(old, new)
-                owner.update({k: low for k, v in owner.items() if v in (old, new)})
-    # A private weak fallback is copied to each user. Otherwise a reference
-    # could load another unit's strong definition, or keep it from being used.
-    fallback = {i for i in content if defines[i] and not o.relas[i] and o.sections[i].flags & EXEC
-                and all(s.bind == WEAK and s.name.startswith("__velc_") for s in defines[i])}
+            if r.type in SHORT.get(o.machine, ()) and o.symbols[r.symbol].shndx in owner:
+                join(i, o.symbols[r.symbol].shndx)
+    # A hook stays with the state that it serves, which is what it reaches and can be written.
+    # So a program that uses the state has the hook, for instance the flush of stdio at exit.
+    for i in content:
+        if not any(s.bind == GLOBAL and s.name in hooks for s in defines[i]):
+            continue
+        served, todo = {i}, [i]
+        while todo:
+            new = targets[todo.pop()] - served
+            served |= new
+            todo += new
+        state = [k for k in served if o.sections[k].flags & WRITE and not o.sections[k].name.startswith(".data.rel.ro")]
+        if not state:
+            raise ValueError(f"{unit}: nothing would load the hook {defines[i][0].name}")
+        for k in state if serve else ():
+            join(i, k)
+    # A default is copied to each user. An undefined name could load the unit of the hook.
+    fallback = {i for i in content if defines[i] and all(s.bind == WEAK for s in defines[i]) and any(s.name in hooks for s in defines[i])}
     frames = unwind(o)
     members = collections.defaultdict(list)
     for i in content:
         members[owner[i]].append(i)
+    for own in members.values():
+        while more := set().union(*(targets[i] for i in own)) & fallback - set(own):
+            own += sorted(more)
     placed, moved, result = set(), 0, {}
-    entry = collections.defaultdict(dict)  # {section: {offset: hidden symbol}} that other members reach
-    for i in content:
-        for r in o.relas[i]:
-            s = o.symbols[r.symbol]
-            if s.bind == LOCAL and s.shndx != UNDEF and owner[s.shndx] != owner[i]:
-                entry[s.shndx][s.value] = f"__velc_{unit}_section_{s.shndx}" + (f"_{s.value:x}" if s.value else "")
+    entry = {}  # sections that other members reach through a hidden symbol
+    for own in members.values():
+        for i in own:
+            for r in o.relas[i]:
+                s = o.symbols[r.symbol]
+                if s.bind == LOCAL and s.shndx != UNDEF and s.shndx not in own:
+                    entry[s.shndx] = f"__velc_{unit}_section_{s.shndx}"
     for key, own in members.items():
-        own = list(own)
-        if key:
-            own += sorted({o.symbols[r.symbol].shndx for i in own for r in o.relas[i]} & fallback)
         number = {i: n + 1 for n, i in enumerate(own)}
         symbols, sections = {}, []
         for n, s in enumerate(o.symbols):
@@ -197,8 +232,7 @@ def split(unit, blob, keep=frozenset()):
                 symbols[n] = s._replace(shndx=number[s.shndx])
         for i in own:
             if i in entry and owner[i] == key:
-                for value, name in entry[i].items():
-                    symbols["entry", i, value] = Symbol(name, GLOBAL, T_NOTYPE, HIDDEN, number[i], value, 0)
+                symbols["entry", i] = Symbol(entry[i], GLOBAL, T_NOTYPE, HIDDEN, number[i], 0, 0)
 
         def translate(relas):
             out = []
@@ -212,13 +246,13 @@ def split(unit, blob, keep=frozenset()):
                     symbols[r.symbol] = Symbol(s.name, bind, T_NOTYPE, s.other, UNDEF, 0, 0)
                     out.append(r)
                 else:
-                    far = "far", s.shndx, s.value
-                    symbols[far] = Symbol(entry[s.shndx][s.value], GLOBAL, T_NOTYPE, HIDDEN, UNDEF, 0, 0)
-                    out.append(r._replace(symbol=far))
+                    name = entry[s.shndx]
+                    symbols["far", s.shndx] = Symbol(name, GLOBAL, T_NOTYPE, HIDDEN, UNDEF, 0, 0)
+                    out.append(r._replace(symbol=("far", s.shndx), addend=r.addend + s.value))
             return out
         for i in own:
             s = o.sections[i]
-            if i in entry and s.flags & MERGE:
+            if i in entry and owner[i] == key and s.flags & MERGE:
                 # Merging moves constants, but a reference by symbol and
                 # addend follows only the symbol. Keep such a section whole.
                 s = s._replace(flags=s.flags & ~(MERGE | STRINGS), entsize=0)
@@ -241,18 +275,19 @@ def split(unit, blob, keep=frozenset()):
             sections.append((old._replace(size=len(data), data=data), relas))
         note = Section(".note.GNU-stack", 1, 0, 0, 0, 0, 0, 0, 1, 0, b"")
         sections.append((note, []))
-        name = min((s.name for s in defines[key]), key=lambda n: (n.startswith("_"), n)) if key else ""
-        result[f"{unit}-{name}.o" if key else f"{unit}.o"] = emit(o.machine, o.flags, sections, symbols)
+        names = [s.name for i in own if owner[i] == key for s in defines[i]]
+        name = min(names, key=lambda n: (n.startswith("_"), n), default=f"_section_{key}")
+        result[f"{unit}-{name}.o"] = emit(o.machine, o.flags, sections, symbols)
     # The compiler folds equal functions into one section. Each strong name but
     # the first gets a copy of its own, as if it had not been folded.
     for i in content:
-        strong = sorted(s.name for s in defines[i] if s.bind == GLOBAL and not s.name.startswith("__velc_"))
-        if owner[i] != i or members[i] != [i] or len(strong) < 2 or not o.sections[i].flags & EXEC or i in frames:
+        strong = sorted(s.name for s in defines[i] if s.bind == GLOBAL)
+        if [k for k in members[owner[i]] if k not in fallback] != [i] or len(strong) < 2 or not o.sections[i].flags & EXEC:
             continue
         # An assembly block with several entries stays one member.
         if len({s.value for s in defines[i]}) > 1 or i in entry:
             continue
-        chosen = f"{unit}-{min(strong, key=lambda n: (n.startswith('_'), n))}.o"
+        chosen = f"{unit}-{min((s.name for s in defines[i]), key=lambda n: (n.startswith('_'), n))}.o"
         whole = Object(result.pop(chosen))
         for name in strong:
             drop = [n for n in strong if n != name]
@@ -260,3 +295,28 @@ def split(unit, blob, keep=frozenset()):
     if placed != set(content) or moved != sum(len(o.relas[i]) for i in content) or len(result) < len(members):
         raise ValueError(f"{unit}: incomplete split")
     return result
+
+
+def archive(blobs, serve=True):
+    """[(member name, bytes)] for {unit: bytes}."""
+    hooks = replaced(blobs.values())
+    rows = [row for unit, blob in blobs.items() for row in split(unit, blob, hooks, serve).items()]
+    if len({name for name, _ in rows}) != len(rows):
+        raise ValueError("duplicate archive member")
+    return rows
+
+
+def write(out, paths):
+    """Make the archive of some objects."""
+    rows = archive({p.stem: p.read_bytes() for p in paths})
+    with tempfile.TemporaryDirectory(dir=out.parent, prefix=".members-") as work:
+        for name, data in rows:
+            (pathlib.Path(work) / name).write_bytes(data)
+        out.unlink(missing_ok=True)
+        # More names than fit on a command line.
+        (pathlib.Path(work) / "names").write_text("".join(f"{work}/{name}\n" for name, _ in rows))
+        subprocess.run(["ar", "crsD", out, f"@{work}/names"], check=True)
+
+
+if __name__ == "__main__":
+    write(pathlib.Path(sys.argv[1]).resolve(), [pathlib.Path(p) for p in sys.argv[2:]])

@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""A program that uses what an optional hook serves has to get the hook.
+
+usage: hooks.py OBJECTS LIB [--ld LD]     LIB has crt1.o and libc.a (or libvelc.a)
+
+Some units call a function only if it is there, such as the flush of stdio at exit: a weak
+default is replaced if a program loads the strong one for another reason. A cut of the
+archive may separate the hook from the state that it serves. Then nothing loads it, and the
+output of a program is lost without an error. That happened to the first version of the cut.
+
+The hooks are found in the objects: each strong name that is weak in another unit. The state of
+a hook is what it reaches in its unit and can be written. For each public function that
+reaches this state, one program is linked that uses only this function. The linker says from which member
+the hook came. A program without any of them must have the default. Another program has the member of
+the hook and all callers of the default: all of them have to call the hook. The same test must fail
+with an archive cut without the rule (--wrong).
+"""
+import argparse
+import concurrent.futures as futures
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "tools"), str(pathlib.Path(__file__).resolve().parent)]
+sys.dont_write_bytecode = True
+import archive_check as check  # noqa: E402
+import wrong  # noqa: E402
+
+# They reach only state of another unit that a hook uses too, but that it does not serve: the clock of the
+# kernel for aio_suspend, the features of the processor for the two others.
+APART = {"aio_suspend", "nl_langinfo_l", "__nl_langinfo_l"}
+
+
+class Library:
+    def __init__(self, objects):
+        self.files = {u: check.Elf(blob, u) for u, blob in objects.items()}
+        self.strong, self.weak = {}, {}
+        for u, f in self.files.items():
+            for s in f.symbols:
+                if s.bind == check.WEAK:
+                    self.weak.setdefault(s.name, set()).add(u)
+                if s.bind != check.LOCAL and s.shndx and (s.bind == check.GLOBAL or s.name not in self.strong):
+                    self.strong[s.name] = u, s.shndx
+        self.hooks = {n: self.strong[n] for n, units in self.weak.items()
+                      if n in self.strong and units - {self.strong[n][0]} and self.bind(n) == check.GLOBAL}
+
+    def bind(self, name):
+        u, i = self.strong[name]
+        return next(s.bind for s in self.files[u].symbols if s.name == name and s.shndx == i)
+
+    def reach(self, start):
+        seen, todo = {start}, [start]
+        while todo:
+            u, i = todo.pop()
+            f = self.files[u]
+            for _, n, _, _ in f.relocations.get(i, ()):
+                s = f.symbols[n]
+                to = (u, s.shndx) if s.shndx else self.strong.get(s.name)
+                if to and to not in seen:
+                    seen.add(to)
+                    todo.append(to)
+        return seen
+
+    def written(self, places):
+        def section(p):
+            return self.files[p[0]].sections[p[1]]
+        return {p for p in places if section(p).flags & 1 and not section(p).name.startswith(".data.rel.ro")}
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("objects", type=pathlib.Path)
+    p.add_argument("lib", type=pathlib.Path)
+    p.add_argument("units", nargs="*")
+    p.add_argument("--ld", default="ld", help="the linker with its first arguments")
+    p.add_argument("--wrong", action="store_true", help="cut the objects without the rule; the test has to fail")
+    a = p.parse_args()
+    units = a.units or sorted(q.stem for q in a.objects.glob("*.o") if q.stem != "ldso")
+    objects = {u: (a.objects / f"{u}.o").read_bytes() for u in units}
+    library = Library(objects)
+    archive = next(q for q in (a.lib / "libc.a", a.lib / "libvelc.a") if q.exists())
+    bad, count = [], 0
+    with tempfile.TemporaryDirectory(prefix="velc-hooks-") as work:
+        work = pathlib.Path(work)
+        if a.wrong:
+            import split_unit
+            archive = work / "wrong.a"
+            archive.write_bytes(wrong.write(split_unit.archive(objects, serve=False)))
+        # An object that only has main. -u asks for the function.
+        machine = next(iter(library.files.values())).machine
+        ret = {183: b"\xc0\x03\x5f\xd6", 62: b"\xc3"}[machine]
+        import split_unit as writer
+        blank = writer.Section("", 0, 0, 0, 0, 0, 0, 0, 0, 0, b"")
+        text = blank._replace(name=".text", type=1, flags=6, size=len(ret), align=4, data=ret)
+        note = blank._replace(name=".note.GNU-stack", type=1, align=1)
+        (work / "main.o").write_bytes(writer.emit(machine, 0, [(text, []), (note, [])], {"main": writer.Symbol("main", 1, 2, 0, 1, 0, len(ret))}))
+
+        def link(hook, used):
+            run = subprocess.run([*a.ld.split(), "-static", "--gc-sections", "-z", "noexecstack", "-o", os.devnull, "-y", hook, *(["-u", used] if used else []),
+                                  a.lib / "crt1.o", work / "main.o", "--start-group", archive, *GCC, "--end-group"], capture_output=True, text=True)
+            if run.returncode:
+                raise SystemExit(f"no link with {used}: {run.stderr[-500:]}")
+            # The default is a definition in the member of its user. The hook is in a member of its unit.
+            return any(re.search(rf"\({re.escape(library.hooks[hook][0])}[-.][^)]*\): definition of {hook}\b", line) for line in (run.stdout + run.stderr).splitlines())
+
+        rows, _ = check.members(archive.read_bytes())
+        parts = [(name, blob, check.Elf(blob, name)) for name, blob in rows]
+
+        def together(hook):
+            """The size of what is called in a program with the hook and the callers of the default, and what it should be."""
+            unit = library.hooks[hook][0]
+            blob, size = next((b, s.size) for n, b, f in parts if n.startswith(unit + "-") for s in f.symbols if s.name == hook and s.bind == check.GLOBAL and s.shndx)
+            (work / f"{hook}.o").write_bytes(blob)
+            callers = {next((s.name for s in f.symbols if s.bind == check.GLOBAL and s.shndx), None) for n, _, f in parts
+                       if any(s.name == hook and s.bind == check.WEAK and s.shndx for s in f.symbols)} - {None}
+            out = work / f"{hook}.exe"
+            run = subprocess.run([*a.ld.split(), "-static", "-z", "noexecstack", "-o", out, *(x for c in callers for x in ("-u", c)),
+                                  a.lib / "crt1.o", work / "main.o", work / f"{hook}.o", "--start-group", archive, *GCC, "--end-group"], capture_output=True, text=True)
+            if run.returncode:
+                return f"no link: {run.stderr[-300:]}", size
+            shown = subprocess.run([*NM, "-S", out], check=True, capture_output=True, text=True).stdout
+            sizes = [int(m[1], 16) for m in re.finditer(rf"^\S+ (\S+) \S {hook}$", shown, re.M)]
+            return (sizes[0] if len(sizes) == 1 and callers else f"{sizes} for {callers}"), size
+        jobs = []
+        for hook, place in sorted(library.hooks.items()):
+            state = library.written(library.reach(place))
+            own = {q for q in state if q[0] == place[0]}
+            if not own:
+                bad.append(f"{hook} has no state in its unit; nothing can load it")
+            users = []
+            for name, start in library.strong.items():
+                if start[0] != place[0] or name.startswith(("_R", "_ZN")) or name in library.hooks:
+                    continue
+                reached = library.reach(start)
+                if reached & own:
+                    users.append(name)
+                elif reached & state and name not in APART:
+                    bad.append(f"{name} reaches state that {hook} uses, but only in another unit")
+            jobs += [(hook, "", False), *((hook, u, True) for u in users)]
+            count += 1
+            got, want = together(hook)
+            if got != want:
+                bad.append(f"with the hook {hook} in the program, its callers have something else: {got}, not {want}")
+            print(f"{hook} of {place[0]}: {len(own)} sections of state, {len(users)} functions use it")
+        with futures.ThreadPoolExecutor(os.cpu_count()) as pool:
+            for (hook, used, want), got in zip(jobs, pool.map(lambda j: link(*j[:2]), jobs)):
+                count += 1
+                if got != want:
+                    bad.append(f"a program with {used} has no {hook}" if want else f"an empty program has {hook}")
+    for line in bad[:40]:
+        print(" ", line)
+    print(f"{len(library.hooks)} hooks, {count} programs, {len(bad)} wrong")
+    if a.wrong:
+        lost = any("has no __velc_stdio_exit" in line for line in bad)
+        print("the archive without the rule is refused" if lost else "the archive without the rule was NOT refused")
+        return not lost
+    return bool(bad) or not library.hooks
+
+
+GCC, NM = [], os.environ.get("NM", "nm").split()
+if __name__ == "__main__":
+    try:
+        GCC = [subprocess.run(["gcc", "-print-libgcc-file-name"], check=True, capture_output=True, text=True).stdout.strip()]
+        GCC = [g for g in GCC if g.endswith("libgcc.a") and sys.platform == "linux"]
+    except OSError:
+        pass
+    sys.exit(main())

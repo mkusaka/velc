@@ -72,35 +72,13 @@ def shared(args, out, present):
         raise SystemExit("libc.so must be self-contained and position independent")
 
 
-def archive(args, out, present):
-    """One member per public function, so that programs can replace any."""
-    blobs = {u: (args.objects / f"{u}.o").read_bytes() for u in present if u != LINKER}
-    seen, keep = set(), set()
-    for blob in blobs.values():
-        defined, optional = split_unit.inspect(blob)
-        # Optional and replaceable hooks must stay with the state they serve.
-        keep |= optional | (defined & seen)
-        seen |= defined
-    members = out.parent / "members"
-    members.mkdir()
-    order = []
-    for unit, blob in blobs.items():
-        for name, data in split_unit.split(unit, blob, keep).items():
-            if name in order:
-                raise SystemExit(f"duplicate archive member {name}")
-            (members / name).write_bytes(data)
-            order.append(name)
-    run("ar", "crsD", out, *(members / name for name in order))
-    shutil.rmtree(members)
-
-
 def assemble(args, stage, present):
     headers(stage / "include")
     lib = stage / "lib"
     lib.mkdir()
     for name, define in (("crt1.o", []), ("rcrt1.o", ["-DVELC_STATIC_PIE"])):
         run(args.cc, *define, "-c", START, "-o", lib / name)
-    archive(args, lib / "libc.a", present)
+    split_unit.write(lib / "libc.a", [args.objects / f"{u}.o" for u in present if u != LINKER])
     run(args.cc, "-c", DYNAMIC_START, "-o", lib / "Scrt1.o")
     if LINKER in present:
         shared(args, lib / "libc.so", present)

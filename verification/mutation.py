@@ -560,12 +560,7 @@ class Bench:
         self.unit, self.split = unit, split_unit.split
         self.objects = unit.args.objects
         present = [u for u in sdk.units() if (self.objects / f"{u}.o").exists()]
-        # As in sdk.py.
-        seen, self.keep = set(), set()
-        for u in present:
-            defined, optional = split_unit.inspect((self.objects / f"{u}.o").read_bytes())
-            self.keep |= optional | (defined & seen)
-            seen |= defined
+        self.hooks = split_unit.replaced((self.objects / f"{u}.o").read_bytes() for u in present)
         self.prefix = unit.work / "sdk"
         shutil.rmtree(self.prefix, ignore_errors=True)
         shutil.copytree(unit.args.sdk, self.prefix, symlinks=True)
@@ -623,9 +618,13 @@ class Bench:
         members = self.unit.work / "members"
         shutil.rmtree(members, ignore_errors=True)
         members.mkdir()
-        for member, data in self.split(name, blob, self.keep).items():
+        for member, data in self.split(name, blob, self.hooks).items():
             (members / member).write_bytes(data)
-        subprocess.run(["ar", "rcsD", self.prefix / "lib/libc.a", *sorted(members.iterdir())], check=True)
+        # A mutant may have other sections, and so other members.
+        archive = self.prefix / "lib/libc.a"
+        listed = subprocess.run(["ar", "t", archive], check=True, text=True, capture_output=True).stdout.split()
+        subprocess.run(["ar", "dD", archive, *(m for m in listed if m.removesuffix(".o").split("-")[0] == name)], check=True)
+        subprocess.run(["ar", "rcsD", archive, *sorted(members.iterdir())], check=True)
 
     def run(self, blob, m):
         """The first test that fails twice, or None."""
