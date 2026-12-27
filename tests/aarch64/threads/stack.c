@@ -94,6 +94,7 @@ T(getgrouplist_, gid_t g[32]; int n=32; getgrouplist("root",0,g,&n))
 T(inet, struct in6_addr a; inet_pton(AF_INET6,"1::2",&a); inet_ntop(AF_INET6,&a,out,100))
 T(gai_num, struct addrinfo*r; if(!getaddrinfo("127.0.0.1","80",0,&r)) freeaddrinfo(r))
 T(gai_local, struct addrinfo*r; if(!getaddrinfo("localhost","http",0,&r)) freeaddrinfo(r))
+T(gai_dns, struct addrinfo*r; if(!getaddrinfo("nosuch.invalid","80",0,&r)) freeaddrinfo(r))
 T(gni, struct sockaddr_in s={.sin_family=AF_INET}; s.sin_addr.s_addr=htonl(0x7f000001); getnameinfo((void*)&s,sizeof s,out,100,out+100,100,0))
 T(ghbn, gethostbyname("localhost"))
 T(getservbyname_, getservbyname("http","tcp"))
@@ -156,7 +157,6 @@ T(dprintf_, dprintf(-1,"%d",3))
 T(qsort_1000, static int a[1000]; for(int i=0;i<1000;i++)a[i]=(i*7919)%1000; qsort(a,1000,sizeof*a,cmpi))
 T(qsort_300, static struct big a[500]; for(int i=0;i<500;i++)a[i].key=(i*7919)%500; qsort(a,500,sizeof*a,cmpi))
 T(qsort_r_, static int a[1000]; for(int i=0;i<1000;i++)a[i]=(i*7919)%1000; qsort_r(a,1000,sizeof*a,cmpr,0))
-T(gai_dns, struct addrinfo*r; if(!getaddrinfo("nosuch.invalid","80",0,&r)) freeaddrinfo(r))
 T(gni_name, struct sockaddr_in s={.sin_family=AF_INET,.sin_port=htons(80)}; s.sin_addr.s_addr=htonl(0x7f000001); getnameinfo((void*)&s,sizeof s,out,100,out+100,100,NI_NUMERICHOST))
 struct t { const char *n; void (*f)(void); };
 #define E(x) {#x, f_##x},
@@ -167,7 +167,7 @@ static const struct t all[] = {
 	E(printf_file) E(stderr_printf) E(wprintf_f) E(wprintf_Lf) E(cvt) E(strfmon_) E(fopen_) E(getline_)
 	E(popen_) E(system_) E(tmpfile_) E(tmpnam_) E(memstream) E(qsort_) E(malloc_) E(strftime_) E(mktime_)
 	E(strptime_) E(getdate_) E(regcomp_) E(regbref) E(glob_) E(fnmatch_) E(realpath_) E(getcwd_) E(getpwnam_)
-	E(getpwnam_miss) E(getgrnam_) E(getgrouplist_) E(inet) E(gai_num) E(gai_local) E(gni) E(ghbn)
+	E(getpwnam_miss) E(getgrnam_) E(getgrouplist_) E(inet) E(gai_num) E(gai_local) E(gai_dns) E(gni) E(ghbn)
 	E(getservbyname_) E(wordexp_) E(spawn_) E(execvp_) E(scandir_) E(nftw_) E(iconv_) E(iconv_jp) E(crypt_des)
 	E(crypt_md5) E(crypt_sha256) E(crypt_sha512) E(crypt_bf) E(syslog_) E(setlocale_) E(math_l) E(math_d)
 	E(hsearch_) E(getopt_) E(wcs) E(perror_) E(dlopen_) E(thread_) E(sysconf_) E(ttyname_) E(getlogin_) E(rand_)
@@ -177,7 +177,7 @@ static const struct t more[] = {
 	E(sscanf_s) E(sscanf_many) E(sscanf_Lf_17) E(sscanf_Lf_300) E(sscanf_lf_300) E(fscanf_d) E(swscanf_d)
 	E(strtof_s) E(strtold_s) E(strtold_17) E(strtold_hex) E(strtold_300) E(strtod_300) E(strtof_deep) E(wcstod_s)
 	E(printf_s) E(printf_e) E(printf_Lg) E(printf_ls) E(asprintf_) E(dprintf_)
-	E(qsort_1000) E(qsort_300) E(qsort_r_) E(gai_dns) E(gni_name)
+	E(qsort_1000) E(qsort_300) E(qsort_r_) E(gni_name)
 };
 /* Each call gets a new stack of 16 KiB above an inaccessible page. */
 #define SIZE 16384

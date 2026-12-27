@@ -633,6 +633,9 @@ thread-tests: build
 	./tests/thread/check.sh target/velc
 	./tests/thread/check.sh target/sse2
 	./tests/thread/check.sh target/avx2
+	source tools/env.sh; for mode in velc sse2 avx2; do \
+	  python3 tests/aarch64/threads/run.py --musl "$$MUSL_PREFIX" --velc "target/$$mode" --out "target/tests/threads-$$mode"; \
+	done
 upstream: build libc-test-source
 	python3 tests/upstream/check.py --self-test
 	python3 tests/upstream/check.py --self-test --suite isolated-abi
