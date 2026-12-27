@@ -21,3 +21,8 @@ mb/widen_16	mb_wide16.rs	if b < 128 { b as i32 }	if b <= 128 { b as i32 }	aarch6
 allocator/mapping	alloc_memory.rs	ensure!(len <= 40000 && !p.is_null()	ensure!(len < 40000 && !p.is_null()	both
 strftime/date_seconds	strftime.rs	- y.div_euclid(100)	- y.div_euclid(200)	both
 cat/translation_is_inside	cat_mo.rs	end < size && all[end] == 0	end < size && all[end] == 0 && x.is_empty()	both
+sequences/allocator_steps	crates/velc-alloc/src/resize_tx.rs	copy(p, next, n, Tracked(&block.room)	copy(p, next, n - n / 4096, Tracked(&block.room)	both
+sequences/tree_steps	crates/velc-avl/src/standalone.rs	(*y).height = ny;	(*y).height = nx;	both
+sequences/queue_steps	crates/velc-search/src/standalone.rs	            (*prev).next = next;	            (*prev).next = item;	both
+sequences/environment_steps	sequences.rs	if overwrite || model[k].is_none()	if true	both
+sequences/table_steps	sequences.rs	model[k].get_or_insert(step + 1);	model[k] = Some(step + 1);	both
