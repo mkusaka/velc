@@ -22,6 +22,8 @@ for old, new in (
         (r"(tools/crates\.py) --out", r"\1 --plain --out"),
         (r"\./tools/static\.sh", "bash tools/quick-static.sh"),
         (r"    python3 verification/coverage\.py.*\n", ""),
+        # The table of names may be behind while work goes on.
+        (r"    if .*python3 verification/entries\.py.*\n", ""),
         (r".*package_sdk\.py.*\n", ""),
         (r".*structure/map\.py check.*\n", ""),
         (r"Verus-emitted core equals rustc", "NOT PROVED, built by rustc alone"),
