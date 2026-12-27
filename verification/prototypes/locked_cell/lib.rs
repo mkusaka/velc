@@ -30,14 +30,14 @@ impl Rule for Range {
 
 exec static RANGE: Locked<Range> = Locked::new(Range { next: 5, end: 900 });
 
-/// The next number, or 0 at the end. Without the rule the addition may overflow.
+/// The next number, or 0 at the end. Without the rule the subtraction may overflow.
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn next_number() -> u32 {
     let mut held = RANGE.enter();
     let range = held.state_mut();
     let mut r = 0;
-    if range.next < range.end {
+    if range.end - range.next != 0 {
         range.next += 1;
         r = range.next;
     }
