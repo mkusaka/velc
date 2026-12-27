@@ -5,7 +5,7 @@ use crate::pbt::*;
 check!(cat_errno, 5000, |d| {
     let v = d.number() as i32;
     e(v);
-    ensure!(errno_now() == v && err() == v);
+    ensure!(crate::pbt::errno() == v && err() == v);
 });
 
 check!(cat_files, 2000, |d| {
@@ -46,7 +46,7 @@ check!(cat_region, 2000, |d| {
     ensure!(region.protect() == 0 && region.start == start && region.n == n);
     // Nobody can write there any more, not even the kernel, and the bytes are still the same.
     let fd = file(b"x");
-    ensure!(c::read(fd, start, 1) == -1 && errno_now() == 14);
+    ensure!(c::read(fd, start, 1) == -1 && crate::pbt::errno() == 14);
     c::close(fd);
     ensure!(contents(start, ghost(), tracked()).iter().all(|b| *b == 7));
     region.unmap();

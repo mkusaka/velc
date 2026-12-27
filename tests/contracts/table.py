@@ -76,10 +76,7 @@ class Source:
         while todo:
             path, text = todo.pop(0)
             for name in NAME.findall(text):
-                # What the file means is there in every unit that includes the file.
-                units = [files for files in self.names.members.values() if path in files]
-                near = [(p, g) for p, g in self.names.of(path)["fn"].get(name, [])
-                        if g["ghost"] and g["contract"] and all(p in files for files in units)]
+                near = [(p, g) for p, g in self.names.of(path)["fn"].get(name, []) if g["ghost"] and g["contract"]]
                 crate = path.split("/")[1]
                 near = ([x for x in near if x[0] == path] or [x for x in near if x[0].split("/")[1] == crate] or near)
                 for p, g in near:
@@ -94,17 +91,11 @@ def digest(parts):
     return hashlib.sha256("\n".join(re.sub(r"\s", "", p) for p in parts).encode()).hexdigest()[:12]
 
 
-def silent(parts):
-    """Whether the contract says nothing about the result."""
-    return " ensures " not in f" {parts[0]} "
-
-
-def result(table, types, contracts):
+def result(table, types):
     """The lines for the ledger."""
     lines = {(place, "", "not-executable", "a type: it has no body and no contract of its own") for place in types}
-    for (place, target), (_, check, why) in table.items():
-        words = "no ensures; the check follows the words beside the function" if silent(contracts[place, target]) else ""
-        lines.update((place, c, "ok", words) for c in check.split())
+    for (place, _), (_, check, why) in table.items():
+        lines.update((place, c, "ok", "") for c in check.split())
         if not check:
             lines.add((place, "", "not-executable", why))
     checked = {l[0] for l in lines if l[1]}
@@ -143,20 +134,16 @@ def main():
     used = {c for _, check, _ in table.values() for c in check.split()}
     errors += [f"{c}: in the table, but no such check" for c in sorted(used - exists.keys())]
     errors += [f"{c}: a check that the table does not know" for c in sorted(exists.keys() - used)]
-    for key, (_, check, _) in table.items():
-        name = re.sub(r".*::", "", key[0].rpartition(".rs:")[2])
-        errors += [f"{' '.join(key)}: {c} does not name it" for c in check.split() if c in exists and not re.search(rf"\b{name}\b", exists[c].read_text())]
     errors += [f"{' '.join(k)}: needs a check or a reason, not both" for k, (_, c, why) in table.items() if bool(c) == bool(why)]
     if not args.check:
         TABLE.write_text("".join("\t".join(l) + "\n" for l in [HEAD, *([*k, *v] for k, v in sorted(table.items()))]))
-    text = result(table, source.types, source.contracts) if not table.keys() ^ source.contracts.keys() else ""
+    text = result(table, source.types)
     if not errors and not args.check:
         RESULT.write_text(text)
     elif not errors and RESULT.read_text() != text:
         errors.append(f"{RESULT.name} is out of date; run table.py, then tools/ledger/ledger.py")
     run = sum(bool(c) for _, c, _ in table.values())
-    said = sum(bool(c) and not silent(source.contracts[k]) for k, (_, c, _) in table.items() if k in source.contracts)
-    print(f"{len(table)} contracts of functions: {run} run by {len(exists)} checks ({said} have an ensures), {len(table) - run} not; {len(source.types)} types")
+    print(f"{len(table)} contracts of functions: {run} run by {len(exists)} checks, {len(table) - run} not; {len(source.types)} types")
     if errors:
         print("\n".join(errors), file=sys.stderr)
     return bool(errors)

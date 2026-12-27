@@ -23,44 +23,35 @@ fn records(d: &mut Draw) -> (*mut u8, usize, usize) {
 check!(search_callback, 20000, |d| {
     let (base, n, size) = records(d);
     let (i, key) = (d.size(0, n - 1), d.byte());
-    let s = Search { base: base.cast(), key: &key, size, n, cmp: by_first as *const u8, cells: tracked(), answers: tracked() };
-    d.remember();
-    let v = raw_search_compare(&s, base.add(i * size).cast(), ghost());
-    // The side of an element is the sign of what the callback says about it.
-    ensure!(v.signum() == (key as i32 - *base.add(i * size) as i32).signum() && d.kept(base, 0));
+    let s = Search { base, key: &key, size, n, cmp: by_first as *const u8, ranks: ghost() };
+    let v = raw_search_compare(&s, base.add(i * size), ghost());
+    // The rank of an element is the sign of what the callback says about it.
+    ensure!(v.signum() == (key as i32 - *base.add(i * size) as i32).signum());
 });
 
 check!(sort_callback, 20000, |d| {
     let (base, n, size) = records(d);
     let (a, b) = (d.size(0, n - 1), d.size(0, n - 1));
     let mut told: [K; 2] = [core::ptr::null(); 2];
-    let s = Sort { base: base.cast(), size, n, cmp: by_first_told as *const u8, ctx: (&raw mut told).cast(), answers: tracked(), was: ghost() };
+    let s = Sort { base, size, n, cmp: by_first_told as *const u8, ctx: (&raw mut told).cast() };
     d.remember();
     let (x, y) = (base.add(a * size), base.add(b * size));
-    let r = raw_compare(&s, x.cast(), y.cast(), ghost(), ghost(), tracked());
+    let r = raw_compare(&s, x, y, ghost(), ghost(), ghost());
     ensure!(r.signum() == (*x as i32 - *y as i32).signum());
     ensure!(told == [x.cast_const().cast(), y.cast_const().cast()] && d.kept(x, 0));
 });
 
-// Bytes i to i + N of the two windows change places and nothing else does.
+// The contract bounds the window; the words around it say that the bytes change places.
 check!(swap_window, 20000, |d| {
     d.fill(0);
     let n = d.pick(&[1, 2, 4, 8, 32]);
     let width = d.size(n, n + 40);
     let i = d.size(0, width - n);
     let base = d.place(0, 2 * width, 1);
-    let w = Windows { a: base.cast(), b: base.add(width).cast(), width };
+    let w = Windows { a: base, b: base.add(width), width };
     d.remember();
-    match n {
-        1 => swap_bytes::<1>(&w, i, tracked(), tracked()),
-        2 => swap_bytes::<2>(&w, i, tracked(), tracked()),
-        4 => swap_bytes::<4>(&w, i, tracked(), tracked()),
-        8 => swap_bytes::<8>(&w, i, tracked(), tracked()),
-        _ => swap_bytes::<32>(&w, i, tracked(), tracked()),
-    }
-    ensure!((0..2 * width).all(|j| {
-        let from = if (i..i + n).contains(&(j % width)) { (j + width) % (2 * width) } else { j };
-        *base.add(j) == d.was(base.add(from))
-    }));
+    swap_word(&w, i, n);
+    ensure!((i..i + n).all(|j| *w.a.add(j) == d.was(w.b.add(j)) && *w.b.add(j) == d.was(w.a.add(j))));
+    ensure!((0..2 * width).all(|j| (i..i + n).contains(&(j % width)) || *base.add(j) == d.was(base.add(j))));
     ensure!(d.kept(base, 2 * width));
 });

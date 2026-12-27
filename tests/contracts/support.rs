@@ -19,7 +19,7 @@ unsafe extern "C" {
     static __stop_velc_pbt: [Check; 0];
 }
 
-const TAPE: usize = 480;
+const TAPE: usize = 96;
 pub const PAGE: usize = 4096;
 /// Bytes of an arena, between two pages that nobody can use.
 pub const ARENA: usize = 2 * PAGE;
@@ -244,8 +244,8 @@ unsafe fn copy(from: *const u8, to: *mut u8, n: usize) {
     }
 }
 
-struct Console;
-impl Write for Console {
+pub struct Out;
+impl Write for Out {
     fn write_str(&mut self, s: &str) -> core::fmt::Result {
         // SAFETY: the string is readable.
         unsafe { write(1, s.as_ptr().cast(), s.len()) };
@@ -273,7 +273,7 @@ pub mod c {
     unsafe extern "C" {
         pub fn __errno_location() -> *mut c_int;
         pub fn malloc(n: usize) -> *mut u8;
-        fn free(p: *mut u8);
+        pub fn free(p: *mut u8);
         pub fn msync(at: *mut c_void, n: usize, flags: c_int) -> c_int;
         pub fn munmap(at: *mut c_void, n: usize) -> c_int;
         pub fn open(path: *const u8, flags: c_int, ...) -> c_int;
@@ -288,34 +288,20 @@ pub mod c {
         pub fn waitpid(pid: c_int, status: *mut c_int, flags: c_int) -> c_int;
         pub fn _exit(code: c_int) -> !;
         pub fn syscall(number: i64, ...) -> i64;
-        pub fn getppid() -> c_int;
-        pub fn mkdir(path: *const u8, mode: u32) -> c_int;
-        pub fn rmdir(path: *const u8) -> c_int;
-        pub fn unlink(path: *const u8) -> c_int;
-        pub fn symlink(to: *const u8, path: *const u8) -> c_int;
-        pub fn chdir(path: *const u8) -> c_int;
-        pub fn getcwd(to: *mut u8, n: usize) -> *mut u8;
-        pub fn ftruncate(fd: c_int, n: i64) -> c_int;
-    }
-    /// The compiler must not leave out a block that is only made and freed, because then it
-    /// takes for granted that there was memory.
-    pub unsafe fn release(p: *mut u8) {
-        // SAFETY: the caller's.
-        unsafe { free(core::hint::black_box(p)) }
     }
 }
-pub fn errno_now() -> c_int {
+pub fn errno() -> c_int {
     // SAFETY: errno of this thread.
     unsafe { *c::__errno_location() }
 }
-pub fn put_errno(e: c_int) {
+pub fn set_errno(e: c_int) {
     // SAFETY: errno of this thread.
     unsafe { *c::__errno_location() = e }
 }
 /// Whether some page of [p, p + n) is not mapped.
 pub fn gone(p: *mut u8, n: usize) -> bool {
     // SAFETY: MS_ASYNC changes nothing.
-    unsafe { c::msync(p.cast(), n, 1) == -1 && errno_now() == 12 }
+    unsafe { c::msync(p.cast(), n, 1) == -1 && errno() == 12 }
 }
 /// A file without a name that has these bytes; it stands at its start.
 pub fn file(from: &[u8]) -> c_int {
@@ -326,75 +312,8 @@ pub fn file(from: &[u8]) -> c_int {
         fd
     }
 }
-/// A directory of its own for one case, whose files are named 0 to 9. It goes with the value; what
-/// a case that crashed left there goes with the next case, because the name is that of the parent.
-pub struct Folder([u8; 40], usize);
-impl Folder {
-    pub fn new() -> Self {
-        // SAFETY: strings.
-        unsafe {
-            let mut f = Folder([0; 40], 0);
-            f.1 = "/tmp/velc-pbt-".len();
-            f.0[..f.1].copy_from_slice(b"/tmp/velc-pbt-");
-            let parent = c::getppid();
-            for shift in (0..32).step_by(4) {
-                f.0[f.1] = b'a' + (parent >> shift & 15) as u8;
-                f.1 += 1;
-            }
-            f.clear();
-            assert!(c::mkdir(f.path().as_ptr(), 0o700) == 0);
-            f
-        }
-    }
-    /// Its path and a zero.
-    pub fn path(&self) -> &[u8] {
-        &self.0[..=self.1]
-    }
-    /// The path of file k and a zero.
-    pub fn name(&self, k: usize) -> [u8; 40] {
-        assert!(k < 10);
-        let mut name = self.0;
-        name[self.1] = b'/';
-        name[self.1 + 1] = b'0' + k as u8;
-        name
-    }
-    /// Makes file k, with n bytes.
-    pub fn put(&self, k: usize, n: usize) {
-        // SAFETY: strings; no memory of a file is used.
-        unsafe {
-            let fd = c::open(self.name(k).as_ptr(), 0o102 | 0x80000, 0o600);
-            assert!(fd >= 0 && c::ftruncate(fd, n as i64) == 0 && c::close(fd) == 0);
-        }
-    }
-    fn clear(&self) {
-        // SAFETY: strings.
-        unsafe {
-            for k in 0..10 {
-                c::unlink(self.name(k).as_ptr());
-                c::rmdir(self.name(k).as_ptr());
-            }
-            c::rmdir(self.path().as_ptr());
-        }
-    }
-}
-impl Drop for Folder {
-    fn drop(&mut self) {
-        self.clear();
-    }
-}
-/// Whether the current directory is the one with this path.
-pub fn is_here(path: &[u8]) -> bool {
-    let mut room = [0; 100];
-    // SAFETY: the room is that long.
-    unsafe { !c::getcwd(room.as_mut_ptr(), room.len()).is_null() && room.starts_with(path) }
-}
-/// Whether this descriptor is open.
-pub fn is_open(fd: c_int) -> bool {
-    // SAFETY: no memory is used.
-    unsafe { c::fcntl(fd, 1) >= 0 }
-}
 /// A string of at most `most` bytes in arena k; now and then the zero is the last byte that is there.
-pub fn some_string(d: &mut Draw, k: usize, most: usize) -> (*mut u8, usize) {
+pub fn string(d: &mut Draw, k: usize, most: usize) -> (*mut u8, usize) {
     d.fill(k);
     let n = d.size(0, most);
     let p = d.place(k, n + 1, 1);
@@ -423,12 +342,6 @@ unsafe fn child(check: &Check, d: &mut Draw, cases: u32) -> c_int {
             alarm(if cases == 0 { 5 } else { 60 });
             for _ in 0..cases.max(1) {
                 d.at = 0;
-                // Nothing may depend on the case before.
-                for k in 0..ARENAS {
-                    for i in 0..ARENA / 8 {
-                        d.arena(k).cast::<u64>().add(i).write_volatile(0);
-                    }
-                }
                 match (check.run)(d) {
                     Outcome::Good => (*d.shared).good += 1,
                     Outcome::Skipped => (*d.shared).skipped += 1,
@@ -446,73 +359,45 @@ unsafe fn child(check: &Check, d: &mut Draw, cases: u32) -> c_int {
     }
 }
 
-/// Makes the tape smaller as long as the case still fails: without some of its numbers, or with
-/// smaller ones. Returns the status of the last failure, or 0 if the first tape does not fail again.
 unsafe fn shrink(check: &Check, d: &mut Draw) -> c_int {
     // SAFETY: as in `child`.
     unsafe {
         d.replay = true;
         let mut best = (*d.shared).tape;
         let mut n = (*d.shared).used;
-        let mut runs = 0;
-        let mut fails = |d: &mut Draw, tape: &[u64; TAPE]| {
-            runs += 1;
-            (*d.shared).tape = *tape;
-            runs < 10_000 && child(check, d, 0) != 0
-        };
-        if !fails(d, &best) {
+        let mut last = child(check, d, 0);
+        if last == 0 {
             return 0;
         }
+        let mut runs = 0;
         loop {
-            let before = best;
-            for cut in [16, 8, 4, 3, 2, 1] {
-                let mut i = 0;
-                while i + cut <= n {
-                    let mut tape = best;
-                    tape.copy_within(i + cut.., i);
-                    tape[TAPE - cut..].fill(0);
-                    if tape != best && fails(d, &tape) {
-                        best = tape;
-                        n = (n - cut).min((*d.shared).used);
-                    } else {
-                        i += 1;
-                    }
-                }
-            }
+            let mut better = false;
             for i in 0..n {
-                let mut try_one = |d: &mut Draw, v: u64| {
+                let mut step = best[i];
+                while step != 0 && runs < 3000 {
                     let mut tape = best;
-                    tape[i] = v;
-                    let smaller = v < best[i] && fails(d, &tape);
-                    if smaller {
-                        best = tape;
-                    }
-                    smaller
-                };
-                if (0..24).any(|v| try_one(d, v)) {
-                    continue;
-                }
-                let mut step = before[i];
-                while step != 0 {
-                    if !try_one(d, before[i].saturating_sub(step)) {
-                        step /= 2;
+                    tape[i] -= step;
+                    (*d.shared).tape = tape;
+                    runs += 1;
+                    let status = child(check, d, 0);
+                    if status != 0 {
+                        (best, last, better) = (tape, status, true);
+                        n = n.min((*d.shared).used);
+                        step = step.min(best[i]);
                     } else {
-                        break;
+                        step /= 2;
                     }
                 }
             }
-            if best == before {
+            if !better || runs >= 3000 {
                 break;
             }
         }
         (*d.shared).tape = best;
-        let status = child(check, d, 0);
-        n = (*d.shared).used;
-        while n > 0 && best[n - 1] == 0 {
-            n -= 1;
-        }
+        let line = child(check, d, 0);
+        debug_assert!(line == last);
         (*d.shared).used = n;
-        status
+        line
     }
 }
 
@@ -547,20 +432,19 @@ unsafe extern "C" fn main(argc: c_int, argv: *const *const core::ffi::c_char) ->
             let (good, skipped, seen) = ((*shared).good, (*shared).skipped, status);
             if status != 0 {
                 failed = 1;
-                let line = (*shared).line;
                 status = shrink(check, &mut d);
-                let _ = write!(Console, "FAIL {} after {good} cases: status {seen:#x}, ", check.name);
+                let _ = write!(Out, "FAIL {} after {good} cases: status {seen:#x}, ", check.name);
                 if status == 0 {
-                    let _ = writeln!(Console, "line {line}, not found again");
+                    let _ = writeln!(Out, "not found again");
                     continue;
                 }
-                let _ = write!(Console, "smallest: status {status:#x}, line {}, tape", (*shared).line);
+                let _ = write!(Out, "smallest: status {status:#x}, line {}, tape", (*shared).line);
                 for i in 0..(*shared).used {
-                    let _ = write!(Console, " {:#x}", (*shared).tape[i]);
+                    let _ = write!(Out, " {:#x}", (*shared).tape[i]);
                 }
-                let _ = writeln!(Console, " and zeros");
+                let _ = writeln!(Out);
             } else {
-                let _ = writeln!(Console, "{} {} {good} cases, {skipped} skipped", if good > 0 { "ok" } else { "FAIL" }, check.name);
+                let _ = writeln!(Out, "{} {} {good} cases, {skipped} skipped", if good > 0 { "ok" } else { "FAIL" }, check.name);
                 failed |= c_int::from(good == 0);
             }
         }

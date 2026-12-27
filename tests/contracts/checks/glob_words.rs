@@ -17,8 +17,8 @@ check!(word_slot, 5000, |d| {
     ensure!(words == before);
     let again = c::malloc(40);
     ensure!((0..n).all(|k| k == i || again != words[k] && (0..40).all(|b| *words[k].add(b) == k as u8 + 1)));
-    c::release(again);
+    c::free(again);
     for k in (0..n).filter(|k| *k != i) {
-        c::release(words[k]);
+        c::free(words[k]);
     }
 });

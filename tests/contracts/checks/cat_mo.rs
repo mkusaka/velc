@@ -6,8 +6,7 @@ use crate::pbt::*;
 check!(translation_is_inside, 60000, |d| {
     d.fill(0);
     let size = d.size(0, 200);
-    let align = d.pick(&[4, 1]);
-    let data = d.place(0, size, align);
+    let data = d.place(0, size, d.pick(&[4, 1]));
     let words = size / 4;
     let mut put = |i: usize, v: u32| {
         if i < words {

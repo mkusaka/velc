@@ -10,15 +10,15 @@ fn path(text: &[u8]) -> Path {
 
 check!(glob_errno, 5000, |d| {
     let (x, y) = (d.number() as i32, d.number() as i32);
-    put_errno(x);
+    crate::pbt::set_errno(x);
     let mut e = Errno::new();
     ensure!(e.get() == x);
     e.set(y);
-    ensure!(e.get() == y && errno_now() == y);
+    ensure!(e.get() == y && crate::pbt::errno() == y);
 });
 
 check!(glob_directory, 500, |d| {
-    ensure!(Dir::open(&path(b"/proc/self/nothing"), false).is_none() && errno_now() == 2);
+    ensure!(Dir::open(&path(b"/proc/self/nothing"), false).is_none() && crate::pbt::errno() == 2);
     // The second argument asks for the present directory, whatever the path is.
     let here = d.bool();
     let Some(mut dir) = Dir::open(&path(if here { b"/proc/self/nothing" } else { b"/proc/self" }), here) else {
@@ -56,21 +56,20 @@ check!(glob_status, 1000, |d| {
     ensure!(mode(&path(b"/proc/self/exe")).is_some_and(|m| m & 0o170000 == 0o100000) && there(&path(b"/proc/self/exe")));
     ensure!(mode(&path(b"/proc/self/nothing")).is_none() && !there(&path(b"/proc/self/nothing")));
     // A link to nothing: only `there` finds it.
-    let mut name = *b"/tmp/velc-contract-0000000000\0";
-    let mut left = c::syscall(if cfg!(target_arch = "aarch64") { 172 } else { 39 });
-    for at in (19..29).rev() {
-        name[at] = b'0' + (left % 10) as u8;
-        left /= 10;
-    }
-    ensure!(symlink(c"nothing".as_ptr().cast(), name.as_ptr()) == 0);
-    let found = there(&path(&name[..29])) && mode(&path(&name[..29])).is_none();
-    ensure!(unlink(name.as_ptr()) == 0 && found && !there(&path(&name[..29])));
+    let mut fds = [0; 2];
+    ensure!(c::pipe2(fds.as_mut_ptr(), 0x80000) == 0);
+    let mut name = *b"/proc/self/fd/000";
+    name[14] += (fds[0] / 100) as u8;
+    name[15] += (fds[0] / 10 % 10) as u8;
+    name[16] += (fds[0] % 10) as u8;
+    let digits = if fds[0] > 99 { 14 } else if fds[0] > 9 { 15 } else { 16 };
+    name.copy_within(digits.., 14);
+    let name = &name[..14 + 17 - digits];
+    ensure!(there(&path(name)) && mode(&path(name)).is_some_and(|m| m & 0o170000 == 0o010000));
+    c::close(fds[0]);
+    c::close(fds[1]);
+    ensure!(!there(&path(name)));
 });
-
-unsafe extern "C" {
-    fn symlink(to: *const u8, at: *const u8) -> i32;
-    fn unlink(at: *const u8) -> i32;
-}
 
 static mut SEEN: (*const u8, i32, i32) = (core::ptr::null(), 0, 0);
 unsafe extern "C" fn told(p: *const u8, e: i32) -> i32 {

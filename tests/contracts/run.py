@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run trusted functions of velc on generated inputs and compare what they do with their contracts.
 
-usage: run.py --verus DIR --lib DIR --out DIR [--tree DIR] [--jobs N] [--times N] [--most N] [--seed N] [UNIT | UNIT/CHECK ...]
+usage: run.py --verus DIR --lib DIR --out DIR [--jobs N] [--times N] [--most N] [--seed N] [UNIT | UNIT/CHECK ...]
        run.py ... --wrong    every wrong version in wrong.tsv must fail its check
 
 DIR of --verus has libvstd.rlib of the pinned release, that of --lib crt1.o and the
@@ -33,16 +33,8 @@ ARCH = platform.machine()
 FLAGS = {"aarch64": ["-Ctarget-feature=-outline-atomics"], "x86_64": []}[ARCH]
 
 
-# The dynamic loader has a start code of its own, which does not run here, and names of crt1.o.
-LINK = {"ldso": ["-Wl,--allow-multiple-definition", "-Wl,--defsym=_DYNAMIC=0"]}
-
-
 def units():
-    """{unit: (root source, crate name, edition, flags)} as the release has them, and the sequences."""
-    return {"sequences": ("contracts/sequences.rs", "sequences", "2024", []), **shipped()}
-
-
-def shipped():
+    """{unit: (root source, crate name, edition, flags)} as the release has them."""
     if ARCH == "aarch64":
         import build
         return {u: (s, c, e, []) for u, s, c, e in build.units(None)}
@@ -61,7 +53,6 @@ def hooks():
     for path in sorted((HERE / "checks").glob("*.rs")):
         unit, source = re.match(r"//! hooks: (\S+) (\S+)\n", path.read_text()).groups()
         found[unit].append((source, path))
-    found["sequences"] = []  # checks of whole functions, no shipped file
     return found
 
 
@@ -71,7 +62,7 @@ def run(command, **more):
 
 def core_library():
     """libcore, for the checks only, and the name under which it calls a panic handler."""
-    root = pathlib.Path(run(["rustc", "--print", "sysroot"], cwd=ROOT).stdout.strip())
+    root = pathlib.Path(run(["rustc", "--print", "sysroot"]).stdout.strip())
     lib = root / f"lib/rustlib/{ARCH}-unknown-linux-gnu/lib"
     core, = lib.glob("libcore-*.rlib")
     builtins, = lib.glob("libcompiler_builtins-*.rlib")
@@ -79,44 +70,35 @@ def core_library():
     return core, builtins, names
 
 
-def compiled(unit, out, args):
-    """The object of one unit from the sources in out, or the messages."""
-    source, crate, edition, flags = UNITS[unit]
-    done = run(["rustc", "--crate-name", crate, "--edition", edition, "--crate-type=lib", *FLAGS, *flags, "-Cpanic=abort",
-                "-Copt-level=3", "-Crelocation-model=pic", "-Ccodegen-units=1", "-Cforce-unwind-tables=no", "--cap-lints=allow",
-                "--extern", f"vstd={args.verus}/libvstd.rlib", "-L", f"dependency={args.verus}", "--emit=obj", "-o", str(out / f"{unit}.o"), source],
-               cwd=out)
-    return done.stdout if done.returncode else None
-
-
 def make(unit, out, args, change=None):
     """Compile and link one unit with its checks. Returns the program or the messages."""
+    source, crate, edition, flags = UNITS[unit]
     shutil.rmtree(out, ignore_errors=True)
-    shutil.copytree(args.tree / "crates", out / "crates")
+    shutil.copytree(ROOT / "crates", out / "crates")
     shutil.copytree(HERE, out / "contracts")
-    objects = [unit]
     if change:
         path, right, wrong = change
-        if unit == "sequences" and path.startswith("crates/"):
-            objects.append(next(u for u, (source, *_) in UNITS.items() if source.split("/")[1] == path.split("/")[1]))
-        path = next(p for p in (out / path, out / "contracts/checks" / path, out / "contracts" / path) if p.exists())
+        path = out / (path if path.startswith("crates/") else f"contracts/checks/{path}")
         text = path.read_text()
         if text.count(right) != 1:
             return None, f"{path.name}: {right!r} is there {text.count(right)} times"
         path.write_text(text.replace(right, wrong))
-    mounted = [(UNITS[unit][0], out / "contracts/support.rs", "pub mod pbt")]
-    mounted += [(file, out / "contracts/checks" / path.name, f"pub mod {path.stem}") for file, path in HOOKS[unit]]
+    mounted = [(source, out / "contracts/support.rs", "pub mod pbt")]
+    mounted += [(file, out / "contracts/checks" / path.name, f"mod {path.stem}") for file, path in HOOKS[unit]]
     for file, path, name in mounted:
         with open(out / file, "a") as f:
             f.write(f'\n#[path = "{path}"]\n{name};\n')
-    for each in objects:
-        if log := compiled(each, out, args):
-            return None, log
+    done = run(["rustc", "--crate-name", crate, "--edition", edition, "--crate-type=lib", *FLAGS, *flags, "-Cpanic=abort",
+                "-Copt-level=3", "-Crelocation-model=pic", "-Ccodegen-units=1", "-Cforce-unwind-tables=no", "--cap-lints=allow",
+                "--extern", f"vstd={args.verus}/libvstd.rlib", "-L", f"dependency={args.verus}", "--emit=obj", "-o", str(out / "unit.o"), source],
+               cwd=out)
+    if done.returncode:
+        return None, done.stdout
     core, builtins, names = CORE
     archive = next(p for p in (args.lib / "libc.a", args.lib / "libvelc.a") if p.exists())
-    done = run([os.environ.get("CC", "cc"), "-nostdlib", "-static", "-no-pie", *LINK.get(unit, []), "-o", str(out / "program"),
-                str(args.lib / "crt1.o"), *(str(out / f"{u}.o") for u in objects), str(PANIC), *(f"-Wl,--defsym={n}=velc_pbt_panic" for n in names),
-                "-Wl,--start-group", str(archive), str(core), str(builtins), "-Wl,--end-group"])
+    done = run([os.environ.get("CC", "cc"), "-nostdlib", "-static", "-no-pie", "-o", str(out / "program"), str(args.lib / "crt1.o"), str(out / "unit.o"),
+                str(PANIC), *(f"-Wl,--defsym={n}=velc_pbt_panic" for n in names), "-Wl,--start-group", str(archive), str(core), str(builtins),
+                "-Wl,--end-group"])
     shutil.rmtree(out / "crates")
     return (out / "program", "") if done.returncode == 0 else (None, done.stdout)
 
@@ -130,8 +112,6 @@ def checks_of(unit, expected, args):
     done = run([str(program), f"seed={args.seed}", f"times={args.times}", f"most={args.most}", *wanted], cwd=args.out / unit, stdin=subprocess.DEVNULL)
     lines = done.stdout.splitlines()
     ran = {l.split()[1] for l in lines if l.startswith(("ok ", "FAIL "))}
-    if unit == "sequences":
-        expected[unit] = set(re.findall(r"^check!\((\w+),", (HERE / "sequences.rs").read_text(), re.M))
     if not wanted and ran != expected[unit]:
         lines.append(f"FAIL {unit}: not in the table {sorted(ran - expected[unit])}, not run {sorted(expected[unit] - ran)}")
     if done.returncode and not any(l.startswith("FAIL") for l in lines):
@@ -150,7 +130,7 @@ def wrong(number, row, args):
     shutil.rmtree(args.out / f"wrong-{number}")
     if f"FAIL {check} " not in done.stdout or "not found again" in done.stdout:
         return f"FAIL {name}: not noticed: {right} => {instead}: {done.stdout}"
-    return f"noticed {name}: {right} => {instead}\n    {done.stdout.strip()[:300]}"
+    return f"noticed {name}: {right} => {instead}"
 
 
 def main():
@@ -159,7 +139,6 @@ def main():
     parser.add_argument("--verus", type=pathlib.Path, required=True)
     parser.add_argument("--lib", type=pathlib.Path, required=True)
     parser.add_argument("--out", type=pathlib.Path, required=True)
-    parser.add_argument("--tree", type=pathlib.Path, default=ROOT, help="take the crates from there, for verification/mutation.py")
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--times", type=int, default=1)
     parser.add_argument("--most", type=int, default=2**32 - 1, help="cases of a check at most, for a quick look")
@@ -167,9 +146,8 @@ def main():
     parser.add_argument("--wrong", action="store_true")
     parser.add_argument("only", nargs="*")
     args = parser.parse_args()
-    args.verus, args.lib, args.out, args.tree = (p.resolve() for p in (args.verus, args.lib, args.out, args.tree))
+    args.verus, args.lib, args.out = (p.resolve() for p in (args.verus, args.lib, args.out))
     args.out.mkdir(parents=True, exist_ok=True)
-    shutil.copy(ROOT / "rust-toolchain.toml", args.out)  # units are compiled there, perhaps outside this tree
     UNITS, HOOKS, CORE, PANIC = units(), hooks(), core_library(), args.out / "panic.o"
     subprocess.run([os.environ.get("CC", "cc"), "-O1", "-ffreestanding", "-fno-stack-protector", "-c", str(HERE / "panic.c"), "-o", str(PANIC)], check=True)
     if args.wrong:

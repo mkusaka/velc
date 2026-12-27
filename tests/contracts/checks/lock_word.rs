@@ -6,7 +6,7 @@ use Ordering::*;
 // One thread: which value is found and which is left. The orders are for others to see.
 macro_rules! word_check {
     ($name:ident, $module:ident, $atomic:ident, $value:ident) => {
-        fn $name(d: &mut Draw) -> Outcome {
+        check!($name, 20000, |d| {
             let mut now = d.number() as $value;
             let a = $atomic::new(now);
             for _ in 0..d.size(1, 8) {
@@ -36,11 +36,8 @@ macro_rules! word_check {
                 }
                 ensure!(a.load(Relaxed) == now);
             }
-            Outcome::Good
-        }
+        });
     };
 }
-word_check!(signed_facts, signed, AtomicI32, i32);
-word_check!(unsigned_facts, unsigned, AtomicU32, u32);
-check!(signed_word, 20000, |d| { return signed_facts(d) });
-check!(unsigned_word, 20000, |d| { return unsigned_facts(d) });
+word_check!(signed_word, signed, AtomicI32, i32);
+word_check!(unsigned_word, unsigned, AtomicU32, u32);
