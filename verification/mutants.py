@@ -846,7 +846,7 @@ ROWS = [
     ("stdio", "reads.rs", None, "", """unsafe fn kept_over_resize(p: *mut u8, room: usize)
     requires p@.addr != 0, 0 < room, p@.addr + room <= usize::MAX,
 {
-    let Tracked(mut owner) = unsafe { block(p) };
+    let Tracked(mut owner) = unsafe { block(p, Ghost(room as int)) };
     let Tracked(mut old) = unsafe { wanted(p, room) };
     let tracked mut none = Bytes { at: Map::tracked_empty() };
     let q = resize(p, Ghost(0), room, Tracked(&mut owner), Tracked(&mut none));
