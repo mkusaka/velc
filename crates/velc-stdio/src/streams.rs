@@ -1037,7 +1037,15 @@ pub unsafe extern "C" fn fgets(dst: *mut u8, cap: c_int, stream: *const c_void) 
     )
 }
 pub(super) fn read_char_and_eof(f: &File) -> (i32, bool) {
-    let c = get_byte(f);
+    match f.next_byte() {
+        Some(c) => (i32::from(c), false),
+        None => underflow_and_eof(f),
+    }
+}
+/// The same, as `underflow`.
+#[inline(always)]
+pub(super) fn underflow_and_eof(f: &File) -> (i32, bool) {
+    let c = underflow(f);
     (c, c < 0 && f.has(F_EOF))
 }
 

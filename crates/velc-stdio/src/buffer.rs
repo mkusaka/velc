@@ -810,8 +810,12 @@ impl Buffer {
         ensures
             match r {
                 None => old(self)@.unread.len() == 0 && final(self)@ == old(self)@,
-                Some(b) => old(self)@.unread.len() > 0 && b == old(self)@.unread[0] && final(self)@ == (Contents {
-                    unread: old(self)@.unread.skip(1), spare: old(self)@.spare + 1, ..old(self)@ }),
+                Some(b) => {
+                    &&& old(self)@.reading && old(self)@.spare >= 0
+                    &&& old(self)@.unread.len() > 0 && b == old(self)@.unread[0]
+                    &&& final(self)@ == (Contents {
+                        unread: old(self)@.unread.skip(1), spare: old(self)@.spare + 1, ..old(self)@ })
+                },
             },
         no_unwind
     {

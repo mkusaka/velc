@@ -297,8 +297,8 @@ units = {
                  "Array::widen Array::widen_equal Target::room Target::is_stream Target::put_bytes Target::put_unit Target::put_equal "
                  "Out::limit Out::new Out::len Out::bytes Out::piece Out::unit Out::repeat Out::fill Out::admits Out::release Out::terminate"),
         "stdio": ("Spec::read Spec::pad_word Spec::sign Spec::integer Spec::field numbered given_precision is_float format word plan write"),
-        "stdio::arguments": "string message save_count",
-        "reads": "wider longer moved enlarge take add_buffered add_byte read_delimited read_block",
+        "stdio::arguments": "Args::distant fits_pointer message save_count",
+        "reads": "wider longer moved enlarge take Stream::next Stream::unread add_buffered add_byte read_delimited read_block",
         "stdio::monetary": "mon_width dim flags directive fill",
         "fragments": "leading_group next_group zero_groups aligned_rest",
         "fmtmsg": "boundary word token merge parse route select severity_index failed status",
@@ -489,13 +489,13 @@ trust = {
     ("stdio", "sink"): {"Grant", "grant", "claim", "others", "over", "set_bytes", "send", "send_wide", "broken", "started", "last_error"},
     ("stdio", "stdio"): {"double", "long_double", "address"},  # floating output, and the number of an address
     # The argument list, strerror, and bytes that have a value as a slice.
-    ("stdio", "arguments"): {"Args", "distant", "int", "word", "pointer", "double_bits", "long_double_bits", "view", "error_text"},
+    ("stdio", "arguments"): {"Args", "again", "int", "word", "pointer", "double_bits", "long_double_bits", "error_text", "promised"},
     # The wide string of %ls and the multibyte one of %s, each while the precision asks
     # for more; wctomb, mbrtowc, wcrtomb, btowc, strchr and wcschr; errno; and
     # numbers on their way to a stream.
     ("stdio", "narrow_wide"): {"Letters", "letters", "letter", "write_char", "last_error"},
     # The block of a line, realloc, and the stream: ungetc, flags and errno, the backend.
-    ("stdio", "reads"): {"Block", "block", "resize", "unread", "refuse", "to_read", "pull"},
+    ("stdio", "reads"): {"Block", "block", "resize", "Stream", "new", "buffer", "underflow", "refuse", "to_read", "pull"},
     # iswspace, wctomb and errno; the stream or string of a wide scanf and the scanner of
     # numbers; the blocks of its %m.
     ("stdio", "wide_scan"): {"space", "encode", "no_memory", "Input", "get", "unget", "number", "Block", "enlarge", "give_back"},

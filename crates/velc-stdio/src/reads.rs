@@ -1,11 +1,11 @@
 //! `getdelim` and `fread`: from a stream to memory of the program.
 #![allow(clippy::question_mark, clippy::type_complexity)] // as the verifier reads them
-use super::buffer::{Bytes, at, store, wanted};
+use super::buffer::{Buffer, Bytes, at, store, wanted};
 #[cfg(verus_keep_ghost)]
-use super::buffer::{part, there};
+use super::buffer::{Contents, part, there};
 use super::caller::Room;
 use super::lines_math::{delimiter_span, fresh_equal, line_admits, line_growth};
-use super::output_bounds::{buffer_of, read_char};
+use super::output_bounds::buffer_of;
 use super::streams::{self, File};
 use vstd::prelude::*;
 
@@ -152,11 +152,65 @@ unsafe fn take(f: &File, to: *mut u8, n: usize, Tracked(bytes): Tracked<Bytes>) 
     // SAFETY: the bytes are not in the buffer, and the reference ends here.
     unsafe { buffer_of(f).take(to, n, Tracked(bytes)) }
 }
-/// Puts a byte back, which there is room for after it was read.
+/// A stream that nobody else uses, so that its buffer stays as this call leaves it.
 #[verifier::external_body]
-#[inline(always)]
-fn unread(f: &File, c: u8) {
-    streams::push_back(f, &[c]);
+struct Stream<'a>(&'a File);
+impl Stream<'_> {
+    /// What is in the buffer.
+    uninterp spec fn view(self) -> Contents;
+
+    /// # Safety
+    /// The caller has the stream.
+    #[verifier::external_body]
+    #[inline(always)]
+    unsafe fn new(f: &File) -> Stream<'_> { Stream(f) }
+
+    #[verifier::external_body]
+    #[inline(always)]
+    fn buffer(&mut self) -> (r: &mut Buffer)
+        ensures r@ == old(self)@, final(self)@ == final(r)@,
+    {
+        // SAFETY: the promise of `new`, and nothing here leads to the buffer meanwhile.
+        unsafe { self.0.buffer() }
+    }
+
+    /// A byte from the file when nothing is unread, or a negative number and whether that is the
+    /// end of the file. A window that was just filled has room for bytes to be put back.
+    #[verifier::external_body]
+    #[inline(always)]
+    fn underflow(&mut self) -> (r: (i32, bool))
+        requires old(self)@.unread.len() == 0,
+        ensures -1 <= r.0 <= 255, r.0 >= 0 ==> final(self)@.reading && final(self)@.spare >= 1,
+    { streams::underflow_and_eof(self.0) }
+
+    /// The next byte, or a negative number and whether that is the end of the file.
+    #[inline(always)]
+    fn next(&mut self) -> (r: (i32, bool))
+        ensures -1 <= r.0 <= 255, r.0 >= 0 ==> final(self)@.reading && final(self)@.spare >= 1,
+    {
+        match self.buffer().next() {
+            Some(c) => (c as i32, false),
+            None => self.underflow(),
+        }
+    }
+
+    /// Puts a byte back. The status stays, as in the reference.
+    #[inline(always)]
+    fn unread(&mut self, c: u8)
+        requires old(self)@.reading, old(self)@.spare >= 1,
+        ensures final(self)@ == (Contents {
+            unread: seq![c] + old(self)@.unread, spare: old(self)@.spare - 1, ..old(self)@ }),
+    {
+        let text = [c];
+        self.buffer().push_back(&text);
+        proof { assert(text@ =~= seq![c]); }
+    }
+
+    /// Leaves an error in the stream and in errno.
+    #[verifier::external_body]
+    fn refuse(&mut self, e: i32) -> (r: isize)
+        ensures r == -1,
+    { streams::refuse(self.0, e) }
 }
 
 /// The block of the line and what is in it.
@@ -176,8 +230,8 @@ pub(super) open spec fn before_end(bytes: Bytes, p: *mut u8, n: int, delim: i32)
 /// As for `read_delimited`.
 #[allow(clippy::too_many_arguments)]
 #[inline(always)]
-unsafe fn add_buffered(line: *mut *mut u8, cap: *mut usize, p: *mut u8, room: usize, i: usize, delim: i32, f: &File,
-    Tracked(owner): Tracked<&mut Block>, Tracked(bytes): Tracked<Bytes>)
+unsafe fn add_buffered(line: *mut *mut u8, cap: *mut usize, p: *mut u8, room: usize, i: usize, delim: i32,
+    f: &mut Stream<'_>, Tracked(owner): Tracked<&mut Block>, Tracked(bytes): Tracked<Bytes>)
     -> (r: (Option<(*mut u8, usize, usize, bool)>, Tracked<Bytes>))
     requires ready(*old(owner), bytes, p, i as int, room as int), before_end(bytes, p, i as int, delim),
     ensures r.0 matches Some((q, size, n, found)) ==> {
@@ -188,8 +242,7 @@ unsafe fn add_buffered(line: *mut *mut u8, cap: *mut usize, p: *mut u8, room: us
     broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
     let (mut p, mut room) = (p, room);
     let tracked mut bytes = bytes;
-    // SAFETY: nothing else uses the buffer until `take`.
-    let buffer = unsafe { buffer_of(f) };
+    let buffer = f.buffer();
     let window = buffer.peek();
     let ghost all = window@;
     let (k, found) = delimiter_span(window, delim as u8);
@@ -252,11 +305,6 @@ fn add_byte(p: *mut u8, Ghost(room): Ghost<int>, i: usize, c: u8, Tracked(bytes)
     }
 }
 
-/// Leaves an error in the stream and in errno.
-#[verifier::external_body]
-fn refuse(f: &File, e: i32) -> (r: isize)
-    ensures r == -1,
-{ streams::refuse(f, e) }
 /// Reads through the first `delim` and puts a zero behind it. `line` gets the block
 /// of the line and `cap` its size whenever they change. Returns the number of bytes in
 /// front of the zero, or -1.
@@ -275,6 +323,7 @@ pub(super) unsafe fn read_delimited(line: *mut *mut u8, cap: *mut usize, p: *mut
     },
 {
     let (mut p, mut room) = (p, room);
+    let mut f = unsafe { Stream::new(f) };
     let Tracked(mut owner) = unsafe { block(p) };
     let Tracked(mut bytes) = unsafe { wanted(p, room) };
     let mut i = 0;
@@ -286,23 +335,23 @@ pub(super) unsafe fn read_delimited(line: *mut *mut u8, cap: *mut usize, p: *mut
         decreases isize::MAX - i, if again { 0int } else { 1int },
     {
         let (step, Tracked(now)) = unsafe {
-            add_buffered(line, cap, p, room, i, delim, f, Tracked(&mut owner), Tracked(bytes))
+            add_buffered(line, cap, p, room, i, delim, &mut f, Tracked(&mut owner), Tracked(bytes))
         };
         proof { bytes = now; }
-        let (q, size, n, found) = match step { Some(x) => x, None => return (refuse(f, ENOMEM), Ghost(p), Tracked(bytes)) };
+        let (q, size, n, found) = match step { Some(x) => x, None => return (f.refuse(ENOMEM), Ghost(p), Tracked(bytes)) };
         p = q;
         room = size;
         i += n;
         if found { break; }
-        if again && n == 0 { return (refuse(f, EINVAL), Ghost(p), Tracked(bytes)); }
-        let (c, eof) = read_char(f);
+        if again && n == 0 { return (f.refuse(EINVAL), Ghost(p), Tracked(bytes)); }
+        let (c, eof) = f.next();
         if c < 0 {
             if i == 0 || !eof { return (-1, Ghost(p), Tracked(bytes)); }
             break;
         }
         if !line_admits(i, room) {
             // The next round makes room for it.
-            unread(f, c as u8);
+            f.unread(c as u8);
             again = true;
         } else {
             add_byte(p, Ghost(room as int), i, c as u8, Tracked(&mut bytes));

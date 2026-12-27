@@ -646,7 +646,12 @@ ROWS = [
     ("stdio", "stdio.rs", "given_precision", "if p<0 {None} else {Some(p as usize)},\n{if p<0 {None}", "if p<0 {None} else {Some(p as usize)},\n{if p<=0 {None}"),
     ("stdio", "stdio.rs", "word/1", "if limit<null.len() {head(null,limit)} else {null}", "null"),
     # Strings and counts of the program.
-    ("stdio", "arguments.rs", "string", "view(at,len,cells)", "view(at,len+1,cells)"),
+    ("stdio", "arguments.rs", "distant", "while i<position\n", "while i<=position\n"),
+    ("stdio", "arguments.rs", "distant", "i+=1;", ""),
+    ("stdio", "arguments.rs", "save_count", "unsafe{promised(p,len)};", ""),
+    ("stdio", "stdio.rs", "word/1", "if p.addr()!=0 {", "if limit!=0 {"),
+    ("stdio", "wide_print.rs", "convert", "if p.addr()==0 {null_text()} else {p}", "p"),
+    ("stdio", "wide_scan.rs", "text", "unsafe{promised(dst as *const u8,L)};", ""),
     ("stdio", "arguments.rs", "save_count", "p as *mut u16,1)}", "p as *mut u16,0)}"),
     ("stdio", "arguments.rs", "save_count", "to.set(0,count as u8);", "to.set(1,count as u8);"),
     ("stdio", "narrow_wide.rs", "item", "at.addr()+i*4", "at.addr()+i"),
@@ -715,12 +720,18 @@ ROWS = [
     ("stdio", "reads.rs", "add_buffered", "room = size;", "room = wanted;"),
     ("stdio", "reads.rs", "add_buffered", "buffer.take(at(p, i), k,", "buffer.take(p, k,"),
     ("stdio", "reads.rs", "add_buffered", "to.set(0, room);", "to.set(1, room);"),
-    ("stdio", "reads.rs", "read_delimited", "if again && n == 0 { return (refuse(f, EINVAL), Ghost(p), Tracked(bytes)); }", ""),
+    ("stdio", "reads.rs", "read_delimited", "if again && n == 0 { return (f.refuse(EINVAL), Ghost(p), Tracked(bytes)); }", ""),
     ("stdio", "reads.rs", "read_delimited", "if !line_admits(i, room) {", "if i >= room {"),
     ("stdio", "reads.rs", "read_delimited", "if i == 0 || !eof {", "if !eof {"),
     ("stdio", "reads.rs", "read_delimited", "Ghost(room as int), i, 0,", "Ghost(room as int), i - 1, 0,"),
     ("stdio", "reads.rs", "read_block", "n - used, Tracked(", "n, Tracked("),
     ("stdio", "reads.rs", "read_block", "if got == 0 { break; }", ""),
+    # A byte goes back only where one was read, and nothing may be unread before a read.
+    ("stdio", "reads.rs", "read_delimited", "f.unread(c as u8);", "f.unread(c as u8); f.unread(c as u8);"),
+    ("stdio", "reads.rs", "read_delimited", "let (c, eof) = f.next();", "let (c, eof) = (0i32, false);"),
+    ("stdio", "reads.rs", "next", "match self.buffer().next() {", "match None::<u8> {"),
+    ("stdio", "reads.rs", "unread", "self.buffer().push_back(&text);", ""),
+    ("stdio", "reads.rs", "unread", "let text = [c];", "let text = [c, c];"),
     # The storage of an item of a wide scanf.
     ("stdio", "wide_scan.rs", None, "", """fn gone(s: Stock<u8>)
     requires s.cap > 0,
