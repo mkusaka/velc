@@ -49,7 +49,7 @@ on first use, through `__tls_get_addr` or a TLS descriptor.
   * a relocation of a local symbol without a definition, a copy that is not at its own
     symbol, and an import of a function or address with an addend;
   * a copied symbol whose definition is shorter than the copy;
-  * an entry point, constructors and destructors that are not in an executable segment;
+  * an entry point (unless the file is only listed), constructors and destructors that are not in an executable segment;
   * a program without PT_PHDR that is not at its own addresses.
 
   DT_SYMBOLIC is ignored, as in musl. AArch64 believes a mapped file as musl does.

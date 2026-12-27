@@ -129,7 +129,8 @@ unsafe extern "C" fn __velc_ld_run(stack: *mut usize) -> Jump {
         } else {
             command(&mut *app, &mut start, &mut preload, &mut argv0)
         };
-        if !machine::enters(app, entry) {
+        // A library that is listed has no entry point and is not entered.
+        if !STATE.listing && !machine::enters(app, entry) {
             refuse(&*app);
         }
         // The program is named, also when the interpreter was executed.
