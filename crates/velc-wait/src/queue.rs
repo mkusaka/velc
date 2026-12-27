@@ -4,7 +4,7 @@
 //! from the first to the last. So the proof holds for any number of waiters;
 //! it needs the gate of the condition only for the promise of the caller that
 //! nobody else uses the list during a call.
-use core::sync::atomic::AtomicU32;
+use core::{cell::UnsafeCell, sync::atomic::AtomicU32};
 use vstd::prelude::*;
 use vstd::raw_ptr::{PointsTo, ptr_mut_write, ptr_ref};
 
@@ -23,6 +23,16 @@ pub struct Links {
 }
 
 pub type Edge = *mut *mut Links;
+
+/// One end of the list, in the memory of a condition. Only who has the right to its
+/// content (`Queue`) uses it.
+#[verifier::external_body]
+#[repr(transparent)]
+pub struct Root(UnsafeCell<*mut Links>);
+
+impl Root {
+    pub uninterp spec fn place(self) -> Edge;
+}
 
 #[cfg(verus_keep_ghost)]
 pub tracked struct Queue {
@@ -215,4 +225,14 @@ pub unsafe fn take_first(head: Edge, tail: Edge, Tracked(q): Tracked<&mut Queue>
     (node, Tracked(first))
 }
 
+}
+
+impl Root {
+    /// The end of an empty list.
+    pub(super) fn new() -> Self {
+        Self(UnsafeCell::new(core::ptr::null_mut()))
+    }
+    pub(super) fn get(&self) -> Edge {
+        self.0.get()
+    }
 }

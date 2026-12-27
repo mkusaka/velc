@@ -326,7 +326,7 @@ units = {
 }
 # A permission may only appear from nothing where a trusted body says so.
 conjured = {
-    ("sem", "standalone"): 2, ("lock", "proof"): 2, ("lock", "lib"): 1, ("wait", "standalone"): 7,
+    ("sem", "standalone"): 2, ("lock", "proof"): 2, ("lock", "lib"): 1, ("wait", "standalone"): 9,
     ("wait", "normal"): 1, ("wait", "gate"): 2, ("sync", "standalone"): 2,
     ("stdio", "stream_lock"): 1, ("thread_sync_extra", "standalone"): 6, ("thread_sync_extra", "log"): 1,
     ("regex", "heap"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
@@ -363,7 +363,9 @@ trust = {
     ("alloc", "guarded"): {"Cell", "new", "open"},
     ("alloc", "memory"): {"Extent", "map", "unmap", "zero", "copy"},
     ("alloc", "pool"): {"new", "address", "Berth", "look", "fill", "task"},
-    ("wait", "gate"): {"live"},  # a live condition of the C caller, and the right to use it until the wait lets the mutex go
+    # A live condition of the C caller, whose promise is used up for the right to use it until the wait lets the mutex go.
+    ("wait", "gate"): {"live", "Promise"},
+    ("wait", "queue"): {"Root"},  # an end of the list, in the memory of a condition
     # Two operations on memory that others may take away afterwards.
     ("wait", "cond"): {"store_at", "subtract_at"},
     # Images as the kernel mapped them, address space that nobody else has, and C strings.

@@ -123,7 +123,7 @@ a proof possible.
 
 | | assumption | used by | test |
 |---|---|---|---|
-| C1 | The object is live, was made by its init function or initializer, and only these functions change it. All calls on it share one ghost state | `live` in sem and mutex, `live_signed`, `live_unsigned`, `live_spin`, `live_barrier` in lock, `live` of `velc-sync` and `live_once` in crowd, `live` of `gate.rs` in cond. They also say which flag all calls use | none; otherwise the behaviour is undefined |
+| C1 | The object is live, was made by its init function or initializer, and only these functions change it. All calls on it share one ghost state | `live` in sem and mutex, `live_signed`, `live_unsigned`, `live_spin`, `live_barrier` in lock, `live` of `velc-sync` and `live_once` in crowd, `live` of `gate.rs` in cond, which takes the condition itself and uses up a `Promise` of the C entry. They also say which flag all calls use | none; otherwise the behaviour is undefined |
 | C2 | Nobody uses or sleeps on memory that is given to `sem_init` | sem (`fresh`, `place`) | none |
 | C3 | Only an owner unlocks, once for each lock. The C entry makes the right of the owner from this promise and gives it to a verified function that asks for it. Verified code cannot call an entry, so it never gets a second owner | the entries `__pthread_mutex_unlock`, `__pthread_cond_timedwait`, `__pthread_rwlock_unlock`, `pthread_spin_unlock`, and `release_current` for the lock of a `FILE` | none |
 | C9 | What closes a lock for a fork opens it once afterwards, in the parent and in the child | lock (`reopen`) | `tests/aarch64/gaps/forks.c` |
@@ -131,7 +131,7 @@ a proof possible.
 | C5 | In the child of a fork no thread sleeps on a lock or has it, so `reset` makes it a new one. The kernel gives the child memory with lines of its own | lock (`reset` of `Lock` and of the lock of a `FILE`) | `tests/aarch64/gaps/forks.c` |
 | C6 | The cleanup handler of `pthread_once` runs only in the thread that was chosen, once, and only if the function did not return | crowd (`undo_once`, `call`) | `tests/thread/once.c`, orders `once2`, `once3` |
 | C7 | A condition may end when all its waiters were signaled, and not before. So a thread may use it from its call until then (`Right`): a signal until it returns, a waiter until it is signaled. The proof takes the right of a waiter away when the mutex is unlocked, and only a waiter that gave up before a signal came has another one | cond (`live`, `let_go`) | `threads/signals.c` (a condition whose page goes away after the broadcast), orders `quit2`, `quit3` |
-| C8 | The memory on the stack of `signal` and `private_cond_wait` has the values that the lines above gave it, and nobody else uses it before the call. The deadline and its clock (`Until`) stay there during the call | cond (three `assume_new` in `standalone.rs`, `kernel_wait`). That the calls give all of it back is proved | read from the source |
+| C8 | The memory on the stack of `signal` and `private_cond_wait` has the values that the lines above gave it, and nobody else uses it before the call. The deadline and its clock (`Until`) stay there during the call | cond (three `assume_new` for `notify` and one for `wait_in_list` in `standalone.rs`, `kernel_wait`). That the calls give all of it back is proved | read from the source |
 
 ## The buffer of a stream
 

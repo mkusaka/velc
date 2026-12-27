@@ -2,7 +2,7 @@
 //! nodes in it, and no thread sleeps unless the owner or a wakeup on its way will
 //! act for it. Only a thread with a right to use the condition may come to it.
 use super::{
-    Turns, enter, lock_handoff, mark,
+    Cond, Turns, enter, lock_handoff, mark,
     proof::{Queue, Share, dozing, kernel_calls, word::unsigned},
     queue::Edge,
     unlock_wakes, wait_word, wake_at,
@@ -42,16 +42,30 @@ dozing! { unsigned, AtomicU32, u32; Gate; c => c.lock.word, c.lock.queue }
 
 verus! {
 
-/// The promise of a caller of C: this is a live condition that `pthread_cond_init` or
-/// its static initializer made, and it lives during the call. Only the entries for C
-/// may say so: verified code gets the right once and cannot make another one.
+/// The promise of a caller of C, once for each call: this is a live private condition
+/// that `pthread_cond_init` or its static initializer made, and it lives until the
+/// right ends that `live` gives for this. Verified code cannot make one.
+#[verifier::external_body]
+pub(super) tracked struct Promise { no_copy: NoCopy }
+
+impl Promise {
+    pub uninterp spec fn names(self) -> Cond;
+}
+
+/// The ends of the list and the ghost state of the condition that the caller promised.
+/// The promise is used up, so there is one right for each call.
+///
+/// # Safety
+/// The promise is true.
 #[verifier::external_body]
 #[inline(always)]
-pub(super) fn live(_a: &AtomicU32, _head: Edge, _tail: Edge) -> (r: (Tracked<&'static Gate>, Tracked<Right>))
-    requires _head != _tail,
-    ensures of(r.0@, _a, _head, _tail), may_use(r.1@, r.0@),
+pub(super) unsafe fn live(c: &Cond, _promise: Tracked<Promise>) -> (r: (Edge, Edge, Tracked<&'static Gate>, Tracked<Right>))
+    requires _promise@.names() == *c, c.shared == 0,
+    ensures
+        r.0 == c.head.place(), r.1 == c.tail.place(), of(r.2@, &c.gate, r.0, r.1), may_use(r.3@, r.2@),
+        r.0@.addr != 0, r.0@.addr % 8 == 0, r.1@.addr == r.0@.addr + 16,
 {
-    (Tracked::assume_new(), Tracked::assume_new())
+    (c.head.get(), c.tail.get(), Tracked::assume_new(), Tracked::assume_new())
 }
 
 /// A thread that comes to the gate has and owes nothing.

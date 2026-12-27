@@ -297,9 +297,23 @@ ROWS = [
 {
     kernel_wake(at, 1, 0x7fff_ffff, Tracked(line));
 }"""),
-    # A list with one end.
-    ("wait", "gate.rs", None, "", """fn one_end(a: &AtomicU32, end: Edge) {
-    let _ = live(a, end, end);
+    # A right without a promise of the caller: for another condition, for one that
+    # processes share, and once more after the first one ended.
+    ("wait", "gate.rs", None, "", """fn two_conditions(a: &Cond, b: &Cond, promise: Tracked<Promise>)
+    requires promise@.names() == *a, a.shared == 0, b.shared == 0,
+{
+    let _ = unsafe { live(b, promise) };
+}"""),
+    ("wait", "gate.rs", None, "", """fn common(c: &Cond, promise: Tracked<Promise>)
+    requires promise@.names() == *c,
+{
+    let _ = unsafe { live(c, promise) };
+}"""),
+    ("wait", "gate.rs", None, "", """fn right_again(c: &Cond, promise: Tracked<Promise>)
+    requires promise@.names() == *c, c.shared == 0,
+{
+    let _ = unsafe { live(c, promise) };
+    let _ = unsafe { live(c, promise) };
 }"""),
     # The count is what tells a thread that took the mutex without the mark.
     ("wait", "normal.rs", "give_back", "exit_wakes(unlock_wakes(old), waiting)", "unlock_wakes(old)"),

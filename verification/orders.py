@@ -200,8 +200,8 @@ mod gate;
 #[path = "cond.rs"]
 mod cond;
 use cond::Until;
-use queue::Links;
-use core::{cell::UnsafeCell, ptr};
+use queue::{Links, Root};
+use core::ptr;
 use loom::sync::atomic::Ordering::*;
 pub struct Timespec;
 const SPINS: u32 = 1;
@@ -228,7 +228,7 @@ impl Pair {
     pub fn new() -> Self {
         let zero = || AtomicU32::new(0);
         Self(new_mutex(), Cond { shared: 0, seq: zero(), waiters: zero(), clock: 0, gate: zero(),
-            head: UnsafeCell::new(ptr::null_mut()), reserved: 0, tail: UnsafeCell::new(ptr::null_mut()) })
+            head: Root::new(), reserved: 0, tail: Root::new() })
     }
     pub fn lock(&self) { assert_eq!(mutex_lock(&self.0, false, ptr::null()), 0); }
     pub fn unlock(&self) { mutex_unlock(&self.0, Tracked::assume_new()); }

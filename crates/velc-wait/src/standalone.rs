@@ -4,7 +4,6 @@
 use core::arch::asm;
 use core::{
     arch::global_asm,
-    cell::UnsafeCell,
     mem::{align_of, offset_of, size_of},
     ptr,
     sync::atomic::{AtomicU32, AtomicUsize, Ordering::*},
@@ -16,7 +15,7 @@ mod proof;
 use cond::Until;
 #[cfg(verus_keep_ghost)]
 use proof::history;
-use queue::Links;
+use queue::{Links, Root};
 
 verus! {
 #[repr(C)]
@@ -29,7 +28,6 @@ pub struct Mutex {
     prev: AtomicUsize,
     next: AtomicUsize,
 }
-}
 #[repr(C)]
 pub struct Cond {
     // Private queue representation. Pointer fields are protected by gate.
@@ -39,9 +37,10 @@ pub struct Cond {
     waiters: AtomicU32,
     clock: u32,
     gate: AtomicU32,
-    head: UnsafeCell<*mut Links>,
+    head: Root,
     reserved: u64,
-    tail: UnsafeCell<*mut Links>,
+    tail: Root,
+}
 }
 /// The links come first, so that a pointer to them is one to the waiter.
 #[repr(C)]
@@ -70,12 +69,12 @@ const _: () = assert!(
         && offset_of!(Mutex, waiters) == 8
         && offset_of!(Cond, seq) == 8
         && offset_of!(Cond, waiters) == 12
-        && offset_of!(Cond, tail) == 40
         && offset_of!(Mutex, recurse) == 20
         && size_of::<Cond>() == 48
         && align_of::<Cond>() == 8
         && offset_of!(Cond, clock) == 16
         && offset_of!(Cond, gate) == 20
+        && offset_of!(Cond, head) == 24
         && offset_of!(Cond, tail) == 40
         && size_of::<Timespec>() == 16
 );
@@ -543,11 +542,11 @@ pub unsafe extern "C" fn pthread_cond_init(p: *mut Cond, a: *const u32) -> i32 {
             shared,
             seq: AtomicU32::new(0),
             waiters: AtomicU32::new(0),
-            head: UnsafeCell::new(ptr::null_mut()),
+            head: Root::new(),
             clock,
             gate: AtomicU32::new(0),
             reserved: 0,
-            tail: UnsafeCell::new(ptr::null_mut()),
+            tail: Root::new(),
         });
     }
     0
@@ -595,12 +594,13 @@ fn signal(c: &Cond, all: bool) -> i32 {
     let n = if all { u32::MAX } else { 1 };
     let (mut first, mut last) = (ptr::null_mut(), ptr::null_mut());
     let left = AtomicU32::new(1);
-    let (inv, right) = gate::live(&c.gate, c.head.get(), c.tail.get());
+    // SAFETY: the caller promises a live condition, and it is a private one.
+    let (head, tail, inv, right) = unsafe { gate::live(c, Tracked::assume_new()) };
     // The memory on this stack is lent for the call.
     let _ = cond::notify(
         &c.gate,
-        c.head.get(),
-        c.tail.get(),
+        head,
+        tail,
         n,
         &raw mut first,
         &raw mut last,
@@ -730,12 +730,13 @@ fn private_cond_wait(c: &Cond, m: &Mutex, ts: *const Timespec, held: Tracked<nor
         clock: c.clock,
     };
     let node = (&raw mut w).cast::<Links>();
-    let (inv, right) = gate::live(&c.gate, c.head.get(), c.tail.get());
+    // SAFETY: the caller promises a live condition, and it is a private one.
+    let (head, tail, inv, right) = unsafe { gate::live(c, Tracked::assume_new()) };
     // The node is lent for the call. The condition may have ended afterwards.
     let (end, _) = cond::wait_in_list(
         &c.gate,
-        c.head.get(),
-        c.tail.get(),
+        head,
+        tail,
         node,
         &w.ready,
         &w.state,
