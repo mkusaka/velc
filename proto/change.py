@@ -88,7 +88,7 @@ for how, title in (("memory", "empty memory"), ("memory", "full memory"), ("no-v
         sys.exit("the crates are not proved")
 free, raw = digests(base)
 again = work / "again"
-run(["velc_arch", "velc_lock"], again, HERE, "full")
+run([n for n in ("velc_arch", "velc_lock") if n in build.CRATES], again, HERE, "full")
 print("the same source twice gives the same .vir:", {n: v == raw[n] for n, v in digests(again)[1].items()},
       "the same digest:", {n: v == free[n] for n, v in digests(again)[0].items()})
 summary = []

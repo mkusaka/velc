@@ -38,6 +38,18 @@ def finer():
             # A weak fallback stays in the member of the unit and is copied, as before.
             ("owner[i] = i if public and keep.isdisjoint(names) else 0",
              "owner[i] = 0 if not keep.isdisjoint(names) or names and all(s.bind == WEAK and s.name.startswith('__velc_') for s in defines[i]) else i"),
+            # An optional hook, such as the flush of stdio at exit, is not called unless it was loaded
+            # for another reason. So the state that it serves is in its member: who uses the state gets the hook.
+            ("    # Sections joined by a short branch stay together.", """    hooks = [i for i in content if not keep.isdisjoint(s.name for s in defines[i])]
+    served, todo = set(hooks), list(hooks)
+    while todo:
+        for r in o.relas[todo.pop()]:
+            target = o.symbols[r.symbol].shndx
+            if target in owner and target not in served:
+                served.add(target)
+                todo.append(target)
+    owner.update({i: 0 for i in served if o.sections[i].flags & 1})
+    # Sections joined by a short branch stay together."""),
             ('name = min((s.name for s in defines[key]), key=lambda n: (n.startswith("_"), n)) if key else ""',
              'name = min((s.name for s in defines[key]), key=lambda n: (n.startswith("_"), n), default=f"section_{key}") if key else ""'),
             # The rule that folded functions get members of their own is about functions of C.

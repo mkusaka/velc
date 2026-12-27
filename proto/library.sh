@@ -23,12 +23,14 @@ native() { python3 -c 'import platform, runpy, sys; platform.machine = lambda: "
 ls -l "$lib"/*/libc.*
 part symbols python3 proto/symbols.py "$MUSL_LIB/lib" "$lib/present" "$lib/proto" "$lib/fine"
 part programs python3 proto/programs.py "$OUT/programs" "$MUSL_LIB" "$lib"/{present,proto,entries,fine,allfine,presentfine,inline,renamed,meta}
-part threads-fine native tests/aarch64/threads/run.py --musl "$MUSL_LIB" --velc "$lib/allfine" --out "$OUT/threads-fine" | grep -v "^  "
-part threads-present native tests/aarch64/threads/run.py --musl "$MUSL_LIB" --velc "$lib/present" --out "$OUT/threads-present" | grep -v "^  "
-part threads native tests/aarch64/threads/run.py --musl "$MUSL_LIB" --velc "$lib/proto" --out "$OUT/threads"
-part speed native benches/aarch64/run.py --musl "$MUSL_LIB" --velc "$lib/proto" --before "$lib/present" --glibc --work "$OUT/bench" --rounds "${ROUNDS:-9}" \
+# On x86-64 "present" fails in "stack" too: that test is for AArch64 there.
+for side in present proto fine allfine; do
+    part "threads $side" native tests/aarch64/threads/run.py --musl "$MUSL_LIB" --velc "$lib/$side" --out "$OUT/threads-$side" >"$OUT/threads.log" 2>&1
+    grep -E "^(===|FAILED)|exit musl|aio_reuse|different [a-z_]*:[1-3]$" "$OUT/threads.log" || true
+done
+part speed native benches/aarch64/run.py --musl "$MUSL_LIB" --velc "$lib/fine" --before "$lib/present" --glibc --work "$OUT/bench" --rounds "${ROUNDS:-9}" \
     sync/mutex sync/contended sync/cond sync/create sync/once sync/tsd
 # The same with the short functions in the entries, as "velc"; "before" is the prototype.
-part speed-inline native benches/aarch64/run.py --musl "$MUSL_LIB" --velc "$lib/inline" --before "$lib/allfine" --work "$OUT/bench2" --rounds "${ROUNDS:-9}" sync/mutex sync/once sync/tsd
+part speed-inline native benches/aarch64/run.py --musl "$MUSL_LIB" --velc "$lib/inline" --before "$lib/fine" --work "$OUT/bench2" --rounds "${ROUNDS:-9}" sync/mutex sync/once sync/tsd
 (ldd --version || true) 2>&1 | sed -n 1p
 exit $code
