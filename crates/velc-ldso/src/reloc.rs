@@ -192,11 +192,7 @@ unsafe fn seal(p: *mut Dso, protection: c_int) -> Result<(), Stop> {
     unsafe {
         let (lo, hi) = (*p).relro;
         if lo != hi
-            && mprotect(
-                (*p).base.wrapping_add(lo),
-                hi.wrapping_sub(lo),
-                protection,
-            ) != 0
+            && mprotect((*p).base.wrapping_add(lo), hi.wrapping_sub(lo), protection) != 0
             && errno() != 38
         {
             stop!(

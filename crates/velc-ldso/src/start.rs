@@ -1,6 +1,6 @@
 //! Startup stages, from the kernel's entry to the program's.
-use super::object::*;
 use super::mapping::NOWHERE;
+use super::object::*;
 use super::records::{assign, auxiliary, size};
 use super::shelf::Shelf;
 use super::state::*;
@@ -340,8 +340,8 @@ unsafe fn command(
             _exit(1);
         }
         // Only a list needs the path of the interpreter.
-        let mapped =
-            load::map(fd, app).filter(|(_, path)| !STATE.listing || app.phnum == 0 || *path != NOWHERE);
+        let mapped = load::map(fd, app)
+            .filter(|(_, path)| !STATE.listing || app.phnum == 0 || *path != NOWHERE);
         let Some((entry, interpreter)) = mapped else {
             dprintf(
                 2,

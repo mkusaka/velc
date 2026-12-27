@@ -1,6 +1,6 @@
 //! Loaded objects and the ELF records they are described by.
-pub(crate) use super::mapping::{Ehdr, PT_DYNAMIC, PT_INTERP, PT_LOAD, PT_TLS};
 use super::machine;
+pub(crate) use super::mapping::{Ehdr, PT_DYNAMIC, PT_INTERP, PT_LOAD, PT_TLS};
 use super::records;
 pub(crate) use super::records::{Headers, Pairs, Phdr, Tags};
 use super::shelf::Shelf;

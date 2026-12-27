@@ -130,10 +130,7 @@ pub(crate) unsafe fn map(fd: c_int, d: &mut Dso) -> Option<(usize, usize)> {
         if d.tls.size != 0 {
             d.tls.image = d.base.wrapping_add(survey.tls);
         }
-        Some((
-            d.base.wrapping_add(start.header.entry),
-            mapped.interpreter,
-        ))
+        Some((d.base.wrapping_add(start.header.entry), mapped.interpreter))
     }
 }
 unsafe fn map_with(

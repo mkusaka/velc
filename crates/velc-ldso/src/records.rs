@@ -5,11 +5,11 @@
 //! so its safe functions ask for nothing and never leave the records. What the
 //! records are said to be is the condition of the one function that makes the
 //! cursor.
+#[cfg(verus_keep_ghost)]
+use super::mapping::{half_of, short_of, word_of};
 use super::memory::{Row, cell, get, load, load_half, put};
 #[cfg(verus_keep_ghost)]
 use super::memory::{half, word};
-#[cfg(verus_keep_ghost)]
-use super::mapping::{half_of, short_of, word_of};
 use vstd::prelude::*;
 
 verus! {
@@ -296,11 +296,12 @@ pub fn count(mut pairs: Pairs, key: usize) -> usize {
 pub fn size(mut pairs: Pairs) -> usize {
     let mut n: usize = 0;
     proof { use_type_invariant(&pairs); }
-    while let Some(_) = pairs.next()
+    loop
         invariant_except_break n + pairs.left() <= usize::MAX / 16,
         ensures n <= usize::MAX / 16,
         decreases pairs.left(),
     {
+        if pairs.next().is_none() { break; }
         n += 1;
     }
     16 * n + 8

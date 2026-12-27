@@ -133,7 +133,7 @@ fn locate(spans: &Spans, at: usize) -> (r: Option<Span>)
         decreases hi - lo,
     {
         let mid = lo + (hi - lo) / 2;
-        let Some(s) = spans.item(mid) else { return None; };
+        let s = spans.item(mid)?;
         if s.lo <= at { lo = mid + 1; } else { hi = mid; }
     }
     proof {
@@ -1412,7 +1412,7 @@ unsafe fn usable_program(table: &Table, base: usize, dynv: usize, page: usize, x
     if !fits(table, size, page) || !placed(table, base, x.headers) || !agrees(table) || !collect(base, table, spans) { return false; }
     let memory = unsafe { memory(base, table, false, Ghost(size as int), Ghost(page as int)) };
     let mut o = Object::new(base, spans, false, memory);
-    match usable(&mut o, dynv, table.span(), x) { Some(named) => named, None => false }
+    matches!(usable(&mut o, dynv, table.span(), x), Some(true))
 }
 
 /// Whether the headers at `at` belong to a segment of an object at `base`. The
