@@ -37,6 +37,8 @@ static mut DEFAULT: [u32; 32] = default_words();
 verus! {
 spec fn valid_ringsize(n:u32)->bool { n==7 || n==15 || n==31 || n==63 }
 spec fn phase(i:int,j:int,n:int)->int { if i>=j {i-j} else {i+n-j} }
+// Closed, so that a wrong image is refused and not searched without end.
+#[verifier::opaque]
 spec fn lcg64_spec(s:int)->int { (6364136223846793005int*s+1)%0x10000000000000000int }
 spec fn seed_walk(v:int,k:nat)->int
     decreases k
@@ -80,6 +82,7 @@ fn seed_origin(n:u32)->(i:u32)
 fn advance64(s:u64)->(r:u64)
  ensures r as int==lcg64_spec(s as int)
 {
+ proof { reveal(lcg64_spec); }
  let x=s.wrapping_mul(6364136223846793005);
  proof {vstd::arithmetic::div_mod::lemma_add_mod_noop(6364136223846793005int*s as int,1,0x10000000000000000int);}
  x.wrapping_add(1)
