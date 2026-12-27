@@ -9,8 +9,15 @@ has to be the same in both. DIR of --vstd has libvstd.rlib. Without --verus only
 the chain of rustc runs, and nothing is proved.
 
 What a crate may import is written in CRATES, and a crate gets no other library.
+
+Verus believes every .vir that it gets. So beside the outputs of a crate that is
+proved there is a seal: the digests of everything that went in (tools, flags, sources,
+the seals below) and of everything that came out. A crate may rest only on crates whose
+seals agree with the files as they are now.
 """
 import argparse
+import functools
+import hashlib
 import json
 import os
 import pathlib
@@ -75,11 +82,45 @@ def rustc(crate, out, vstd, machine, target=None, tree=HERE, extra=()):
     return subprocess.run(line, cwd=tree.parent, text=True, capture_output=True, env={**os.environ, "RUSTC_BOOTSTRAP": "0"})
 
 
+@functools.cache
+def tools(verus):
+    """The digests of what proves: the verifier, the solver and the library with its contracts."""
+    return {name: sha(pathlib.Path(verus) / name) for name in ("rust_verify", "z3", "libvstd.rlib", "vstd.vir")}
+
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def outputs(crate):
+    return [f"{crate}.vir", f"{crate}.o", f"lib{crate}.rmeta"]
+
+
+def inputs(crate, out, verus, machine, tree):
+    files = sorted(p for p in (tree / source(crate, tree)[len(tree.name) + 1:]).parent.rglob("*") if p.is_file())
+    row = {"tools": tools(verus), "flags": flags(machine), "sources": {str(p.relative_to(tree)): sha(p) for p in files},
+           "below": {name: sha(out / f"{name}.seal") for name in below(crate)}}
+    return json.loads(json.dumps(row))
+
+
+def sealed(crate, out, verus, machine, tree):
+    """Whether the outputs are those of a proof of what is there now."""
+    try:
+        seal = json.loads((out / f"{crate}.seal").read_text())
+        return seal["in"] == inputs(crate, out, verus, machine, tree) and seal["out"] == {n: sha(out / n) for n in outputs(crate)}
+    except (OSError, ValueError, KeyError):
+        return False
+
+
 def verify(crate, out, verus, machine, tree=HERE, extra=()):
     """Prove and compile. What a crate exports is there only if all of it is proved."""
     out.mkdir(parents=True, exist_ok=True)
-    made = [out / f"{crate}.vir", out / f"{crate}.o", out / f"lib{crate}.rmeta"]
-    for path in made:
+    for name in below(crate):
+        if not sealed(name, out, verus, machine, tree):
+            return {"good": False, "refused": name}, subprocess.CompletedProcess([], 1, "", f"{name} is not proved as it is now")
+    made = [out / name for name in outputs(crate)]
+    seal = out / f"{crate}.seal"
+    for path in (*made, seal):
         path.unlink(missing_ok=True)
     new = out / f"{crate}.new"
     start = time.monotonic()
@@ -98,6 +139,7 @@ def verify(crate, out, verus, machine, tree=HERE, extra=()):
     if row["good"]:
         # The verifier writes this file before it proves anything.
         os.replace(new, made[0])
+        seal.write_text(json.dumps({"in": inputs(crate, out, verus, machine, tree), "out": {p.name: sha(p) for p in made}}, indent=1) + "\n")
     else:
         for path in (new, *made):
             path.unlink(missing_ok=True)

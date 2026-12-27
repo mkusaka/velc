@@ -1,0 +1,13 @@
+# proto/digest.sh puts the source of the pinned Verus in place of @VERUS@.
+[package]
+name = "virdigest"
+version = "0.0.0"
+edition = "2024"
+
+[workspace]
+
+[dependencies]
+vir = { path = "@VERUS@/source/vir" }
+bincode-next = { version = "3.1", features = ["serde"] }
+serde = { version = "1", features = ["std", "derive", "rc"] }
+sha2 = "*"
