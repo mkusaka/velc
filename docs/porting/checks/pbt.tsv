@@ -399,9 +399,7 @@ crates/velc-stdio/src/buffer.rs:valued	pbt	stdio/stdio_copies	ok
 crates/velc-stdio/src/buffer.rs:zero	pbt	stdio/stdio_copies	ok	
 crates/velc-stdio/src/memstream.rs:allocate	pbt	stdio/memstream_blocks	ok	
 crates/velc-stdio/src/memstream.rs:resize	pbt	stdio/memstream_blocks	ok	
-crates/velc-stdio/src/narrow_wide.rs:Letters	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-stdio/src/narrow_wide.rs:last_error	pbt	stdio/narrow_character	ok	no ensures; the check follows the words beside the function
-crates/velc-stdio/src/narrow_wide.rs:letter	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-stdio/src/narrow_wide.rs:letters	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-stdio/src/narrow_wide.rs:locale	pbt		not-executable	proof only: the promise that the locale stays; no value to compare
 crates/velc-stdio/src/narrow_wide.rs:write_char	pbt	stdio/narrow_character	ok	
@@ -420,17 +418,14 @@ crates/velc-stdio/src/reads.rs:to_read	pbt	stdio/stream_pull	ok	no ensures; the 
 crates/velc-stdio/src/reads.rs:to_read	pbt	stdio/stream_underflow	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/sink.rs:Grant	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-stdio/src/sink.rs:broken	pbt	stdio/sink_stream	ok	no ensures; the check follows the words beside the function
-crates/velc-stdio/src/sink.rs:claim	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-stdio/src/sink.rs:grant	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-stdio/src/sink.rs:last_error	pbt	stdio/sink_stream	ok	no ensures; the check follows the words beside the function
-crates/velc-stdio/src/sink.rs:others	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-stdio/src/sink.rs:printed	pbt		not-executable	proof only: the promise of the C caller that its array has a place for the next piece; no instructions
 crates/velc-stdio/src/sink.rs:send	pbt	stdio/sink_stream	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/sink.rs:send_wide	pbt	stdio/sink_stream	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/sink.rs:set_bytes	pbt	stdio/sink_set_bytes	ok	
 crates/velc-stdio/src/sink.rs:started	pbt	stdio/sink_stream	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/sink.rs:whole	pbt	stdio/sink_over	ok	
-crates/velc-stdio/src/stdio.rs:address	pbt	stdio/printed_address	ok	
 crates/velc-stdio/src/stdio.rs:double	pbt	stdio/printed_float	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/stdio.rs:long_double	pbt	stdio/printed_float	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/wide_positional.rs:has_dollar	pbt	stdio/wide_dollar	ok	no ensures; the check follows the words beside the function
@@ -441,7 +436,6 @@ crates/velc-stdio/src/wide_print.rs:encodable	pbt	stdio/wide_encodable	ok	no ens
 crates/velc-stdio/src/wide_print.rs:letter	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-stdio/src/wide_print.rs:letters	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-stdio/src/wide_print.rs:no_pointer	pbt	stdio/wide_constants	ok	no ensures; the check follows the words beside the function
-crates/velc-stdio/src/wide_print.rs:null_text	pbt	stdio/wide_constants	ok	
 crates/velc-stdio/src/wide_print.rs:single	pbt	stdio/wide_decode	ok	
 crates/velc-stdio/src/wide_print.rs:widened	pbt	stdio/wide_encodable	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/wide_scan.rs:Block	pbt		not-executable	a type: it has no body and no contract of its own

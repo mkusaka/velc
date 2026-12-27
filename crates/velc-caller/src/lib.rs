@@ -982,7 +982,7 @@ pub(crate) unsafe fn string<'a, T: End>(at: *const T) -> (r: (Ghost<int>, Tracke
 /// The bytes of a slice.
 #[verifier::external_body]
 #[inline(always)]
-fn cells_of(s: &[u8]) -> (r: (*const u8, Tracked<&Cells<u8>>))
+pub(crate) fn cells_of(s: &[u8]) -> (r: (*const u8, Tracked<&Cells<u8>>))
     ensures
         aligned(r.0 as *mut u8), holds(*r.1@, r.0 as *mut u8, s.len() as int), valued(*r.1@, s.len() as int),
         forall|i: int| 0 <= i < s.len() ==> (#[trigger] r.1@.map[i]).value() == s@[i],

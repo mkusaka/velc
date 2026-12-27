@@ -10,19 +10,19 @@ Made by `tools/ledger/ledger.py` from [the ledger](trust-ledger.tsv); do not edi
 | --- | ---: | ---: | ---: | ---: | ---: |
 | asm | 5 | 63 | 275 | 68 | 280 |
 | assume-specification | 3 | 0 | 0 | 3 | 3 |
-| external-body | 488 | 17 | 8 | 505 | 496 |
+| external-body | 482 | 17 | 8 | 499 | 490 |
 | external-spec | 1 | 0 | 0 | 1 | 1 |
 | ghost-assume-new | 89 | 0 | 0 | 89 | 89 |
 | global-asm | 143 | 23 | 71 | 166 | 214 |
 | naked-asm | 0 | 1 | 0 | 1 | 0 |
 | no-decreases | 43 | 0 | 0 | 43 | 43 |
-| tracked-assume-new | 196 | 0 | 1 | 196 | 197 |
+| tracked-assume-new | 193 | 0 | 1 | 193 | 194 |
 | unchecked-attribute | 107 | 0 | 0 | 107 | 107 |
 | unsafe-block | 2874 | 197 | 312 | 3071 | 3186 |
 | unsafe-extern | 172 | 11 | 8 | 183 | 180 |
 | unsafe-fn | 1519 | 109 | 71 | 1628 | 1590 |
 | unsafe-impl | 10 | 0 | 0 | 10 | 10 |
-| **all** | 5650 | 421 | 746 | 6071 | 6396 |
+| **all** | 5641 | 421 | 746 | 6062 | 6387 |
 
 | unsafe keyword only | common | only aarch64 | only x86_64 | aarch64 | x86_64 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -98,6 +98,6 @@ Functions in `docs/porting/checks/`, by tool. A check is evidence and no proof: 
 
 | tool | ok | found | survived | equal | undecided | not-executable | functions | shipped rows in functions that ran |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| fuzz | 1094 | 0 | 0 | 0 | 0 | 0 | 1094 | 651 |
+| fuzz | 1091 | 0 | 0 | 0 | 0 | 0 | 1091 | 646 |
 | mutation | 41 | 0 | 9 | 6 | 1 | 0 | 57 | 22 |
-| pbt | 397 | 0 | 0 | 0 | 0 | 121 | 518 | 892 |
+| pbt | 395 | 0 | 0 | 0 | 0 | 117 | 512 | 890 |

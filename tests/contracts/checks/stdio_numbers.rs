@@ -97,8 +97,3 @@ check!(printed_float, 20000, |d| {
     ensure!((0..there).all(|i| *at.add(i) == want[i]) && (cap == 0 || *at.add(there) == 0));
     ensure!(d.kept(at, if cap == 0 { 0 } else { there + 1 }));
 });
-
-check!(printed_address, 5000, |d| {
-    let p = d.number();
-    ensure!(address(p as usize as *const u8) == p);
-});

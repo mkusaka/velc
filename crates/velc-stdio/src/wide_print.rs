@@ -5,9 +5,9 @@
     clippy::manual_range_contains,
     clippy::question_mark
 )] // as the verifier reads them
-use super::super::caller::{Span, Text};
+use super::super::caller::{Span, Text, cells_of};
 #[cfg(verus_keep_ghost)]
-use super::super::caller::{lendable, place, pointing};
+use super::super::caller::{layouts, lendable, place, pointing};
 use super::super::format_grammar::{BIG_L, HH, J, L, LL, T, Z};
 use super::super::output_bounds::decimal_step;
 use super::super::streams::wide_streams as ws;
@@ -682,11 +682,14 @@ unsafe fn convert(out:&mut Out<'_>,sp:&Spec,kind:Kind,index:u8,count:usize,args:
     Ok(true)
 }
 /// What `%s` prints for a null pointer.
-#[verifier::external_body]
 #[inline(always)]
 fn null_text()->(r:*const u8)
     ensures lendable(r as *mut u8,1),
-{c"(null)".as_ptr().cast()}
+{
+    let text:&'static [u8]=&[b'(',b'n',b'u',b'l',b'l',b')',0];
+    proof {layouts();}
+    cells_of(text).0
+}
 /// The output is all of `cap` characters at most, with its zero.
 ///
 /// # Safety

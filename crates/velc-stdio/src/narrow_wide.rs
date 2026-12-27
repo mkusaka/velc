@@ -4,14 +4,16 @@
 use super::arguments::fits_wide;
 use super::arguments::promised;
 use super::{__errno_location, EINVAL, EOVERFLOW, Out, Res, Spec, head};
+use crate::caller::Cells;
 #[cfg(verus_keep_ghost)]
 use crate::caller::{lendable, place};
 #[cfg(verus_keep_ghost)]
 use crate::format_grammar::BIG_L;
 use crate::format_grammar::{L, LEFT, PLAIN};
-use core::marker::PhantomData;
 use vstd::prelude::*;
-use vstd::raw_ptr::{PointsTo, ptr_ref};
+#[cfg(verus_keep_ghost)]
+use vstd::raw_ptr::PointsTo;
+use vstd::raw_ptr::ptr_ref;
 
 unsafe extern "C" {
     fn wctomb(dst: *mut u8, wc: i32) -> i32;
@@ -102,17 +104,28 @@ pub(super) unsafe fn locale()->(r:Ghost<int>)
 /// The wide string of an argument. It need not end if its characters have `limit`
 /// bytes before: an element is there as long as those in front of it have fewer
 /// bytes and none of them is zero.
-#[verifier::external_body]
-tracked struct Letters<'a> {_p:PhantomData<&'a i32>}
-impl<'a> Letters<'a> {
-    uninterp spec fn at(self)->*const i32;
-    uninterp spec fn limit(self)->int;
-    /// The one in which the bytes are counted.
-    uninterp spec fn locale(self)->int;
+#[allow(dead_code)] // Only the proof reads the fields.
+tracked struct Letters<'a> {
+    tracked cells:&'a Cells<i32>,
+    ghost at:*const i32,
+    ghost limit:int,
+    /// The locale in which the bytes are counted.
+    ghost locale:int,
     /// The elements in front of the zero.
-    uninterp spec fn text(self)->Seq<i32>;
+    ghost text:Seq<i32>,
+}
+impl<'a> Letters<'a> {
     spec fn there(self,i:int)->bool {
-        0<=i<=self.text().len() && size_of_text(self.locale(),self.text().take(i))<self.limit()
+        0<=i<=self.text.len() && size_of_text(self.locale,self.text.take(i))<self.limit
+    }
+    /// Each element that is there has a right and its value.
+    spec fn whole(self)->bool {
+        forall |i:int| #[trigger] self.there(i) ==> {
+            &&& self.cells.map.dom().contains(i) && self.cells.map[i].ptr()==place(self.at as *mut i32,i)
+            &&& self.cells.map[i].is_init() && self.at@.addr+(i+1)*4<=usize::MAX
+            &&& i==self.text.len() ==> self.cells.map[i].value()==0
+            &&& i<self.text.len() ==> self.cells.map[i].value()==self.text[i] && self.cells.map[i].value()!=0
+        }
     }
 }
 /// # Safety
@@ -121,30 +134,26 @@ impl<'a> Letters<'a> {
 #[inline(always)]
 unsafe fn letters<'a>(at:*const i32,limit:usize,Ghost(here):Ghost<int>)->(r:Tracked<Letters<'a>>)
     requires lasts(here),limit==0 || lendable(at as *mut i32,1),
-    ensures r@.at()==at,r@.limit()==limit,r@.locale()==here,
+    ensures r@.at==at,r@.limit==limit,r@.locale==here,r@.whole(),
 {
     let _=(at,limit);
     Tracked::assume_new()
 }
 /// Element `i`, or the zero.
-#[verifier::external_body]
-#[inline(always)]
-fn letter<'a>(Ghost(i):Ghost<int>,Tracked(s):Tracked<&Letters<'a>>)->(r:Tracked<&'a PointsTo<i32>>)
-    requires s.there(i),
+proof fn letter<'a>(tracked s:&Letters<'a>,i:int)->(tracked r:&'a PointsTo<i32>)
+    requires s.whole(),s.there(i),
     ensures
-        r@.ptr()==place(s.at() as *mut i32,i),r@.is_init(),s.at()@.addr+(i+1)*4<=usize::MAX,
-        i==s.text().len() ==> r@.value()==0,
-        i<s.text().len() ==> r@.value()==s.text()[i] && r@.value()!=0,
-{
-    Tracked::assume_new()
-}
+        r.ptr()==place(s.at as *mut i32,i),r.is_init(),s.at@.addr+(i+1)*4<=usize::MAX,
+        i==s.text.len() ==> r.value()==0,
+        i<s.text.len() ==> r.value()==s.text[i] && r.value()!=0,
+{s.cells.map.tracked_borrow(i)}
 #[inline(always)]
 fn item(at:*const i32,i:usize,Tracked(s):Tracked<&Letters<'_>>)->(r:i32)
-    requires s.there(i as int),s.at()==at,
-    ensures i==s.text().len() ==> r==0,i<s.text().len() ==> r==s.text()[i as int] && r!=0,
+    requires s.whole(),s.there(i as int),s.at==at,
+    ensures i==s.text.len() ==> r==0,i<s.text.len() ==> r==s.text[i as int] && r!=0,
 {
     broadcast use vstd::layout::layout_of_primitives;
-    let Tracked(one)=letter(Ghost(i as int),Tracked(s));
+    let tracked one=letter(s,i as int);
     assert(crate::caller::width::<i32>()==4);
     *ptr_ref(at.with_addr(at.addr()+i*4),Tracked(one))
 }
@@ -197,14 +206,14 @@ pub(super) unsafe fn string(sp:&Spec,out:&mut Out<'_>,s:*const i32,Ghost(here):G
     let Tracked(all)=unsafe{letters(s,limit,Ghost(here))};
     let mut bytes:usize=0;
     let mut count:usize=0;
-    proof {assert(all.text().take(0)=~=Seq::<i32>::empty());}
+    proof {assert(all.text.take(0)=~=Seq::<i32>::empty());}
     // Measure the whole accepted field before writing padding or bytes.
     // A precision ending exactly at a codepoint boundary must not touch
     // a subsequent scalar (or even require it to be mapped).
     while can_read(bytes,limit)
         invariant
-            lasts(here),all.at()==s,all.limit()==limit,all.locale()==here,count<=bytes<=2147483647,bytes<=limit,count<=all.text().len(),
-            size_of_text(here,all.text().take(count as int))==bytes,
+            lasts(here),all.whole(),all.at==s,all.limit==limit,all.locale==here,count<=bytes<=2147483647,bytes<=limit,count<=all.text.len(),
+            size_of_text(here,all.text.take(count as int))==bytes,
             forall |i:int| 0<=i<count ==> all.there(i),
         decreases 2147483647-bytes,
     {
@@ -216,8 +225,8 @@ pub(super) unsafe fn string(sp:&Spec,out:&mut Out<'_>,s:*const i32,Ghost(here):G
             Projection::Overflow=>return Err(EOVERFLOW),
             Projection::Next(next,chars)=>{
                 proof {
-                    let now=all.text().take(count+1);
-                    assert(now.drop_last()=~=all.text().take(count as int));
+                    let now=all.text.take(count+1);
+                    assert(now.drop_last()=~=all.text.take(count as int));
                 }
                 bytes=next;
                 count=chars;
@@ -229,7 +238,7 @@ pub(super) unsafe fn string(sp:&Spec,out:&mut Out<'_>,s:*const i32,Ghost(here):G
     if sp.flags&LEFT==0 {out.repeat(b' ',pad)?;}
     let mut i=0;
     while i<count
-        invariant lasts(here),all.at()==s,i<=count,forall |i:int| 0<=i<count ==> all.there(i),
+        invariant lasts(here),all.whole(),all.at==s,i<=count,forall |i:int| 0<=i<count ==> all.there(i),
         decreases count-i,
     {
         let c=item(s,i,Tracked(&all));

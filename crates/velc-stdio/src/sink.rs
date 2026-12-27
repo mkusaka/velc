@@ -3,8 +3,8 @@
 //! A C caller of `sprintf` does not say how long its array is, and one of
 //! `snprintf` may give a size that no object has. What it promises is a place for
 //! each element of the output and for the zero behind it, but not more than the
-//! size it gave. `Grant` is the right to these places. It gives each element once, and
-//! only one that is there: how many these are is known of a slice from the start, and
+//! size it gave. `Grant` is this promise, and `Places` is the right to these places. It
+//! gives each element once, and only one that is there: how many these are is known of a slice from the start, and
 //! of the array of a C caller piece by piece (`printed`), because the caller promises
 //! places for an output whose length only the printing tells.
 #![allow(
@@ -23,23 +23,45 @@ use super::streams::{__errno_location, output, wide_streams};
 use core::{marker::PhantomData, ptr};
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
-use vstd::raw_ptr::MemContents;
+use vstd::raw_ptr::{MemContents, PointsTo};
 
 verus! {
 
 pub(super) const EOVERFLOW:i32=75;
 
-/// The elements of the array at `at` from `next` on, of which there are `cap`
-/// with those before, or as many as the output and its zero need.
+/// The promise about the array at `at`: it has as many places as the output and its zero
+/// need, but at most `cap`. It counts the places that it gave, so it gives each one once.
 #[verifier::external_body]
 pub(super) tracked struct Grant {}
 /// Nothing is known for another type than that of the elements.
 impl Grant {
     uninterp spec fn at<T>(self)->*mut T;
     uninterp spec fn cap<T>(self)->int;
-    /// As many places are there for certain.
-    uninterp spec fn size<T>(self)->int;
-    uninterp spec fn next<T>(self)->int;
+    uninterp spec fn given<T>(self)->int;
+}
+/// The elements from `next` on of the array at `at`, which has `cap` at most. The
+/// first `size` are there for certain. The array of the promise can start `gone` before.
+#[allow(dead_code)] // Only the proof reads the fields.
+pub(super) tracked struct Places<T> {
+    tracked grant:Grant,
+    tracked cells:Cells<T>,
+    ghost at:*mut T,
+    ghost gone:int,
+    ghost cap:int,
+    ghost size:int,
+    ghost next:int,
+}
+/// The right and the promise fit together.
+spec fn good<T>(p:Places<T>)->bool {
+    &&& 0<=p.next<=p.size<=p.cap && 0<=p.gone
+    &&& p.grant.given::<T>()==p.gone+p.size && p.grant.cap::<T>()==p.gone+p.cap
+    &&& if p.gone==0 {p.at==p.grant.at::<T>()} else {
+        &&& p.at==place(p.grant.at::<T>(),p.gone)
+        &&& p.grant.at::<T>()@.addr+p.gone*width::<T>()<=usize::MAX
+    }
+    &&& p.size>0 ==> p.at@.addr+p.size*width::<T>()<=usize::MAX
+    &&& forall |i:int| p.next<=i<p.size ==>
+        #[trigger] p.cells.map.dom().contains(i) && p.cells.map[i].ptr()==place(p.at,i)
 }
 /// The array of a C caller.
 ///
@@ -50,7 +72,7 @@ impl Grant {
 #[inline(always)]
 unsafe fn grant<T>(at:*mut T,cap:usize)->(r:Tracked<Grant>)
     requires cap==0 || pointing(at),
-    ensures r@.at::<T>()==at,r@.cap::<T>()==cap,r@.size::<T>()==0,r@.next::<T>()==0,
+    ensures r@.at::<T>()==at,r@.cap::<T>()==cap,r@.given::<T>()==0,
 {
     let _=(at,cap);
     Tracked::assume_new()
@@ -60,10 +82,9 @@ unsafe fn grant<T>(at:*mut T,cap:usize)->(r:Tracked<Grant>)
 /// The right does not know how long the slice is lent: its holder must not outlive that.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn whole<T>(data:&mut [T])->(r:(*mut T,Tracked<Grant>))
+unsafe fn whole<T>(data:&mut [T])->(r:(*mut T,Tracked<Places<T>>))
     ensures
-        r.1@.at::<T>()==r.0,r.1@.cap::<T>()==old(data).len(),r.1@.size::<T>()==old(data).len(),
-        r.1@.next::<T>()==0,
+        good(r.1@),r.1@.at==r.0,r.1@.cap==old(data).len(),r.1@.size==old(data).len(),r.1@.next==0,
 {
     (data.as_mut_ptr(),Tracked::assume_new())
 }
@@ -78,58 +99,80 @@ unsafe fn whole<T>(data:&mut [T])->(r:(*mut T,Tracked<Grant>))
 /// if the piece is another one, or that promise is broken, false follows.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn printed<T>(piece:&Piece<'_,T>,Ghost(cells):Ghost<Cells<T>>,Tracked(grant):Tracked<&mut Grant>)
+unsafe fn printed<T>(piece:&Piece<'_,T>,Ghost(cells):Ghost<Cells<T>>,Tracked(places):Tracked<&mut Places<T>>)
     requires
-        0<many(*piece),0<=old(grant).next::<T>(),old(grant).next::<T>()+many(*piece)<=old(grant).cap::<T>(),
-        stored(cells,old(grant).at::<T>(),old(grant).next::<T>()),
+        good(*old(places)),0<many(*piece),old(places).next+many(*piece)<=old(places).cap,
+        stored(cells,old(places).at,old(places).next),
     ensures
-        final(grant).at::<T>()==old(grant).at::<T>(),final(grant).cap::<T>()==old(grant).cap::<T>(),
-        final(grant).next::<T>()==old(grant).next::<T>(),
-        final(grant).next::<T>()+many(*piece)<=final(grant).size::<T>()<=final(grant).cap::<T>(),
+        good(*final(places)),final(places).at==old(places).at,final(places).cap==old(places).cap,
+        final(places).next==old(places).next,final(places).next+many(*piece)<=final(places).size,
     opens_invariants none
     no_unwind
 {
     let _=piece;
 }
 /// The next `n` places, which are there.
-#[verifier::external_body]
-#[inline(always)]
-fn claim<T>(Ghost(n):Ghost<int>,Tracked(grant):Tracked<&mut Grant>)->(r:Tracked<Cells<T>>)
-    requires 0<=n,0<=old(grant).next::<T>(),old(grant).next::<T>()+n<=old(grant).size::<T>(),
+proof fn claim<T>(tracked places:&mut Places<T>,n:int)->(tracked r:Cells<T>)
+    requires good(*old(places)),0<=n,old(places).next+n<=old(places).size,
     ensures
-        final(grant).at::<T>()==old(grant).at::<T>(),final(grant).cap::<T>()==old(grant).cap::<T>(),
-        final(grant).size::<T>()==old(grant).size::<T>(),final(grant).next::<T>()==old(grant).next::<T>()+n,
-        n>0 ==> old(grant).at::<T>()@.addr+final(grant).next::<T>()*width::<T>()<=usize::MAX,
-        r@.map.dom()==vstd::set_lib::set_int_range(old(grant).next::<T>(),final(grant).next::<T>()),
-        forall |i:int| old(grant).next::<T>()<=i<final(grant).next::<T>() ==>
-            (#[trigger] r@.map[i]).ptr()==place(old(grant).at::<T>(),i),
-    opens_invariants none
-    no_unwind
+        good(*final(places)),final(places).at==old(places).at,final(places).cap==old(places).cap,
+        final(places).size==old(places).size,final(places).next==old(places).next+n,
+        n>0 ==> old(places).at@.addr+final(places).next*width::<T>()<=usize::MAX,
+        r.map.dom()==vstd::set_lib::set_int_range(old(places).next,final(places).next),
+        forall |i:int| old(places).next<=i<final(places).next ==> (#[trigger] r.map[i]).ptr()==place(old(places).at,i),
 {
-    Tracked::assume_new()
+    let part=vstd::set_lib::set_int_range(places.next,places.next+n);
+    assert forall |i:int| #[trigger] part.contains(i) implies places.cells.map.dom().contains(i) by {}
+    if n>0 {inside::<T>(places.at@.addr as int,places.next+n,places.size);}
+    let ghost before=places.cells.map;
+    let tracked map=places.cells.map.tracked_remove_keys(part);
+    places.next=places.next+n;
+    assert forall |i:int| places.next<=i<places.size implies
+        #[trigger] places.cells.map.dom().contains(i) && places.cells.map[i].ptr()==place(places.at,i) by {
+        assert(before.dom().contains(i));
+    }
+    assert forall |i:int| part.contains(i) implies (#[trigger] map[i]).ptr()==place(places.at,i) by {
+        assert(before.dom().contains(i));
+    }
+    assert(map.dom()=~=part);
+    Cells{map}
 }
-
 /// The elements that are not given yet, as an array of their own.
-#[verifier::external_body]
-#[inline(always)]
-fn others<T>(Tracked(grant):Tracked<Grant>)->(r:Tracked<Grant>)
-    requires 0<grant.next::<T>()<=grant.size::<T>(),
+proof fn others<T>(tracked places:Places<T>)->(tracked r:Places<T>)
+    requires good(places),0<places.next,
     ensures
-        r@.at::<T>()==place(grant.at::<T>(),grant.next::<T>()),r@.cap::<T>()==grant.cap::<T>()-grant.next::<T>(),
-        r@.size::<T>()==grant.size::<T>()-grant.next::<T>(),r@.next::<T>()==0,
+        good(r),r.at==place(places.at,places.next),r.cap==places.cap-places.next,
+        r.size==places.size-places.next,r.next==0,
 {
-    Tracked::assume_new()
+    let tracked Places{grant,cells,at,gone,cap,size,next}=places;
+    let ghost all=cells.map;
+    let tracked map=Map::tracked_map_keys(
+        cells.map,Map::new(vstd::set_lib::set_int_range(0,size-next),|i:int| i+next));
+    let to=place(at,next);
+    inside::<T>(at@.addr as int,next,size);
+    assert(next*width::<T>()+(size-next)*width::<T>()==size*width::<T>()) by(nonlinear_arith);
+    assert(gone*width::<T>()+next*width::<T>()==(gone+next)*width::<T>()) by(nonlinear_arith);
+    assert forall |i:int| 0<=i<size-next implies #[trigger] map.dom().contains(i) && map[i].ptr()==place(to,i) by {
+        assert(all.dom().contains(i+next));
+        inside::<T>(at@.addr as int,i+next,size);
+        assert((i+next)*width::<T>()==i*width::<T>()+next*width::<T>()) by(nonlinear_arith);
+    }
+    Places{grant,cells:Cells{map},at:to,gone:gone+next,cap:cap-next,size:size-next,next:0}
 }
 
 /// The array that gets the output. The elements so far have a value.
 pub(super) struct Array<'a,T> {
     at:*mut T,
     cap:usize,
-    grant:Tracked<Grant>,
+    places:Tracked<Places<T>>,
     #[allow(dead_code)] // Only the proof reads it.
     cells:Tracked<Cells<T>>,
     life:PhantomData<&'a mut T>,
 }
+/// No element.
+proof fn none<T>()->(tracked r:Cells<T>)
+    ensures r.map==Map::<int,PointsTo<T>>::empty(),
+{Cells{map:Map::tracked_empty()}}
 /// The first `n` elements at `at` are here and have a value.
 spec fn stored<T>(cells:Cells<T>,at:*mut T,n:int)->bool {
     &&& n>0 ==> holds(cells,at,n)
@@ -142,28 +185,26 @@ spec fn values<T>(cells:Cells<T>,n:int)->Seq<T> {Seq::new(n as nat,|i:int| cells
 /// # Safety
 /// As for `printed`.
 #[inline(always)]
-unsafe fn reach<T>(Ghost(at):Ghost<*mut T>,piece:Piece<'_,T>,Tracked(grant):Tracked<&mut Grant>,
+unsafe fn reach<T>(Ghost(at):Ghost<*mut T>,piece:Piece<'_,T>,Tracked(places):Tracked<&mut Places<T>>,
     Tracked(cells):Tracked<&mut Cells<T>>)
     requires
-        0<many(piece),old(grant).next::<T>()+many(piece)<=old(grant).cap::<T>(),old(grant).at::<T>()==at,
-        0<=old(grant).next::<T>()<=old(grant).size::<T>()<=old(grant).cap::<T>(),
-        stored(*old(cells),at,old(grant).next::<T>()),
+        0<many(piece),old(places).next+many(piece)<=old(places).cap,old(places).at==at,good(*old(places)),
+        stored(*old(cells),at,old(places).next),
     ensures
-        final(grant).at::<T>()==at,final(grant).cap::<T>()==old(grant).cap::<T>(),
-        final(grant).next::<T>()==old(grant).next::<T>()+many(piece),
-        final(grant).next::<T>()<=final(grant).size::<T>()<=final(grant).cap::<T>(),
-        holds(*final(cells),at,final(grant).next::<T>()),
-        forall |i:int| 0<=i<old(grant).next::<T>() ==> #[trigger] final(cells).map[i]==old(cells).map[i],
+        final(places).at==at,final(places).cap==old(places).cap,
+        final(places).next==old(places).next+many(piece),
+        good(*final(places)),
+        holds(*final(cells),at,final(places).next),
+        forall |i:int| 0<=i<old(places).next ==> #[trigger] final(cells).map[i]==old(cells).map[i],
     opens_invariants none
     no_unwind
 {
-    let ghost used=grant.next::<T>();
+    let ghost used=places.next;
     let ghost n=many(piece);
     // SAFETY: the same piece.
-    unsafe{printed(&piece,Ghost(*cells),Tracked(grant))};
-    let Tracked(more)=claim::<T>(Ghost(n),Tracked(grant));
+    unsafe{printed(&piece,Ghost(*cells),Tracked(places))};
     proof {
-        let tracked Cells{map}=more;
+        let tracked Cells{map}=claim::<T>(places,n);
         cells.map.tracked_union_prefer_right(map);
         assert forall |i:int| 0<=i<used+n implies
             #[trigger] cells.map.dom().contains(i) && cells.map[i].ptr()==place(at,i) by {}
@@ -187,58 +228,58 @@ fn set_bytes(at:*mut u8,k:usize,b:u8,n:usize,Tracked(cells):Tracked<&mut Cells<u
 
 /// Element `k` gets a value.
 #[inline(always)]
-fn add_one<T>(at:*mut T,k:usize,v:T,Tracked(grant):Tracked<&mut Grant>,Tracked(cells):Tracked<&mut Cells<T>>)
+fn add_one<T>(at:*mut T,k:usize,v:T,Tracked(places):Tracked<&mut Places<T>>,Tracked(cells):Tracked<&mut Cells<T>>)
     requires
-        old(grant).at::<T>()==at,old(grant).next::<T>()==k,k+1<=old(grant).cap::<T>(),
-        k<=old(grant).size::<T>()<=old(grant).cap::<T>(),stored(*old(cells),at,k as int),
+        old(places).at==at,old(places).next==k,k+1<=old(places).cap,
+        good(*old(places)),stored(*old(cells),at,k as int),
     ensures
-        final(grant).at::<T>()==at,final(grant).cap::<T>()==old(grant).cap::<T>(),final(grant).next::<T>()==k+1,
-        k+1<=final(grant).size::<T>()<=final(grant).cap::<T>(),stored(*final(cells),at,k+1),
+        final(places).at==at,final(places).cap==old(places).cap,final(places).next==k+1,
+        good(*final(places)),stored(*final(cells),at,k+1),
         values(*final(cells),k+1)==values(*old(cells),k as int).push(v),
     opens_invariants none
     no_unwind
 {
     let ghost before=*cells;
     // SAFETY: `put` stores this element there.
-    unsafe{reach::<T>(Ghost(at),Piece::Same(&v,1),Tracked(grant),Tracked(cells))};
+    unsafe{reach::<T>(Ghost(at),Piece::Same(&v,1),Tracked(places),Tracked(cells))};
     put(at,k,v,Ghost(k+1),Tracked(cells));
     proof {assert(values(*cells,k+1)=~=values(before,k as int).push(v));}
 }
 /// These bytes are the elements from `k` on.
 #[inline(always)]
-fn add_bytes(at:*mut u8,k:usize,from:&[u8],Tracked(grant):Tracked<&mut Grant>,Tracked(cells):Tracked<&mut Cells<u8>>)
+fn add_bytes(at:*mut u8,k:usize,from:&[u8],Tracked(places):Tracked<&mut Places<u8>>,Tracked(cells):Tracked<&mut Cells<u8>>)
     requires
-        0<from.len(),old(grant).at::<u8>()==at,old(grant).next::<u8>()==k,k+from.len()<=old(grant).cap::<u8>(),
-        k<=old(grant).size::<u8>()<=old(grant).cap::<u8>(),stored(*old(cells),at,k as int),
+        0<from.len(),old(places).at==at,old(places).next==k,k+from.len()<=old(places).cap,
+        good(*old(places)),stored(*old(cells),at,k as int),
     ensures
-        final(grant).at::<u8>()==at,final(grant).cap::<u8>()==old(grant).cap::<u8>(),final(grant).next::<u8>()==k+from.len(),
-        k+from.len()<=final(grant).size::<u8>()<=final(grant).cap::<u8>(),stored(*final(cells),at,k+from.len()),
+        final(places).at==at,final(places).cap==old(places).cap,final(places).next==k+from.len(),
+        good(*final(places)),stored(*final(cells),at,k+from.len()),
         values(*final(cells),k+from.len())==values(*old(cells),k as int)+from@,
     opens_invariants none
     no_unwind
 {
     let ghost before=*cells;
     // SAFETY: `copy` stores these bytes there.
-    unsafe{reach::<u8>(Ghost(at),Piece::All(from),Tracked(grant),Tracked(cells))};
+    unsafe{reach::<u8>(Ghost(at),Piece::All(from),Tracked(places),Tracked(cells))};
     copy(from,at,k,Ghost(k+from.len()),Tracked(cells));
     proof {assert(values(*cells,k+from.len())=~=values(before,k as int)+from@);}
 }
 /// `n` equal bytes are the elements from `k` on.
 #[inline(always)]
-fn add_equal(at:*mut u8,k:usize,b:u8,n:usize,Tracked(grant):Tracked<&mut Grant>,Tracked(cells):Tracked<&mut Cells<u8>>)
+fn add_equal(at:*mut u8,k:usize,b:u8,n:usize,Tracked(places):Tracked<&mut Places<u8>>,Tracked(cells):Tracked<&mut Cells<u8>>)
     requires
-        0<n,old(grant).at::<u8>()==at,old(grant).next::<u8>()==k,k+n<=old(grant).cap::<u8>(),
-        k<=old(grant).size::<u8>()<=old(grant).cap::<u8>(),stored(*old(cells),at,k as int),
+        0<n,old(places).at==at,old(places).next==k,k+n<=old(places).cap,
+        good(*old(places)),stored(*old(cells),at,k as int),
     ensures
-        final(grant).at::<u8>()==at,final(grant).cap::<u8>()==old(grant).cap::<u8>(),final(grant).next::<u8>()==k+n,
-        k+n<=final(grant).size::<u8>()<=final(grant).cap::<u8>(),stored(*final(cells),at,k+n),
+        final(places).at==at,final(places).cap==old(places).cap,final(places).next==k+n,
+        good(*final(places)),stored(*final(cells),at,k+n),
         values(*final(cells),k+n)==values(*old(cells),k as int)+Seq::new(n as nat,|i:int| b),
     opens_invariants none
     no_unwind
 {
     let ghost before=*cells;
     // SAFETY: `set_bytes` stores these bytes there.
-    unsafe{reach::<u8>(Ghost(at),Piece::Same(&b,n),Tracked(grant),Tracked(cells))};
+    unsafe{reach::<u8>(Ghost(at),Piece::Same(&b,n),Tracked(places),Tracked(cells))};
     set_bytes(at,k,b,n,Tracked(cells));
     proof {assert(values(*cells,k+n)=~=values(before,k as int)+Seq::new(n as nat,|i:int| b));}
 }
@@ -246,13 +287,13 @@ fn add_equal(at:*mut u8,k:usize,b:u8,n:usize,Tracked(grant):Tracked<&mut Grant>,
 impl<'a,T> Array<'a,T> {
     #[verifier::type_invariant]
     spec fn valid(self) -> bool {
-        &&& self.grant@.at::<T>()==self.at
-        &&& self.grant@.cap::<T>()==self.cap
-        &&& 0<=self.grant@.next::<T>()<=self.grant@.size::<T>()<=self.cap
-        &&& stored(self.cells@,self.at,self.grant@.next::<T>())
+        &&& self.places@.at==self.at
+        &&& self.places@.cap==self.cap
+        &&& good(self.places@)
+        &&& stored(self.cells@,self.at,self.places@.next)
     }
     /// What was put here.
-    pub(super) closed spec fn all(self)->Seq<T> {values(self.cells@,self.grant@.next::<T>())}
+    pub(super) closed spec fn all(self)->Seq<T> {values(self.cells@,self.places@.next)}
     /// How many elements there can be.
     pub(super) closed spec fn most(self)->int {self.cap as int}
 
@@ -263,11 +304,9 @@ impl<'a,T> Array<'a,T> {
         requires cap==0 || pointing(at),
         ensures r.most()==cap,r.all()==Seq::<T>::empty(),
     {
-        let grant=unsafe{grant::<T>(at,cap)};
-        let ghost start=grant@;
-        let Tracked(mut grant)=grant;
-        let cells=claim::<T>(Ghost(0),Tracked(&mut grant));
-        let r=Self{at,cap,grant:Tracked(grant),cells,life:PhantomData};
+        let Tracked(grant)=unsafe{grant::<T>(at,cap)};
+        let tracked places=Places{grant,cells:none(),at,gone:0,cap:cap as int,size:0,next:0};
+        let r=Self{at,cap,places:Tracked(places),cells:Tracked(none()),life:PhantomData};
         proof {assert(r.all()=~=Seq::<T>::empty());}
         r
     }
@@ -278,9 +317,8 @@ impl<'a,T> Array<'a,T> {
     {
         let cap=data.len();
         // SAFETY: the array keeps the right to itself, and `life` lends the slice as long.
-        let (at,Tracked(mut grant))=unsafe {whole(data)};
-        let cells=claim::<T>(Ghost(0),Tracked(&mut grant));
-        let r=Self{at,cap,grant:Tracked(grant),cells,life:PhantomData};
+        let (at,places)=unsafe {whole(data)};
+        let r=Self{at,cap,places,cells:Tracked(none()),life:PhantomData};
         proof {assert(r.all()=~=Seq::<T>::empty());}
         r
     }
@@ -299,7 +337,7 @@ impl<'a,T> Array<'a,T> {
         no_unwind
     {
         proof {use_type_invariant(&*self);}
-        add_one::<T>(self.at,k,v,Tracked(self.grant.borrow_mut()),Tracked(self.cells.borrow_mut()));
+        add_one::<T>(self.at,k,v,Tracked(self.places.borrow_mut()),Tracked(self.cells.borrow_mut()));
     }
 }
 impl<'a> Array<'a,u8> {
@@ -319,13 +357,10 @@ impl<'a> Array<'a,u8> {
             assert(holds(self.cells@,self.at,k as int));
             assert(k*width::<u8>()==k) by(nonlinear_arith) requires width::<u8>()==1;
         }
-        let grant=others::<u8>(self.grant);
-        let ghost start=grant@;
-        let Tracked(mut grant)=grant;
-        let cells=claim::<u8>(Ghost(0),Tracked(&mut grant));
+        let Tracked(places)=self.places;
         let at=self.at.with_addr(self.at.addr()+k);
         assert(at==place(self.at,k as int));
-        let r=Self{at,cap:self.cap-k,grant:Tracked(grant),cells,life:PhantomData};
+        let r=Self{at,cap:self.cap-k,places:Tracked(others(places)),cells:Tracked(none()),life:PhantomData};
         proof {assert(r.all()=~=Seq::<u8>::empty());}
         r
     }
@@ -342,7 +377,7 @@ impl<'a> Array<'a,u8> {
             proof {assert(self.all()=~=old(self).all()+from@);}
             return;
         }
-        add_bytes(self.at,k,from,Tracked(self.grant.borrow_mut()),Tracked(self.cells.borrow_mut()));
+        add_bytes(self.at,k,from,Tracked(self.places.borrow_mut()),Tracked(self.cells.borrow_mut()));
     }
     /// Stores the same byte `n` times.
     #[inline(always)]
@@ -357,7 +392,7 @@ impl<'a> Array<'a,u8> {
             proof {assert(self.all()=~=old(self).all()+Seq::new(n as nat,|i:int| b));}
             return;
         }
-        add_equal(self.at,k,b,n,Tracked(self.grant.borrow_mut()),Tracked(self.cells.borrow_mut()));
+        add_equal(self.at,k,b,n,Tracked(self.places.borrow_mut()),Tracked(self.cells.borrow_mut()));
     }
 }
 /// Each byte as a wide character.

@@ -724,10 +724,17 @@ ROWS = [
     ("stdio", "wide_scan.rs", "text_extent", "Some(n*4)", "Some(n*2)"),
     ("stdio", "wide_scan.rs", "text_low", "used>cap-4", "used>=cap-4"),
     # The array of a printf: each place once, and the zero.
-    ("stdio", "sink.rs", None, "", """fn twice(at: *mut u8, Tracked(grant): Tracked<&mut Grant>, Tracked(cells): Tracked<&mut Cells<u8>>)
-    requires old(grant).at::<u8>() == at, old(grant).next::<u8>() == 1, old(grant).size::<u8>() == 1, stored(*old(cells), at, 1),
+    ("stdio", "sink.rs", None, "", """fn twice(Tracked(places): Tracked<&mut Places<u8>>)
+    requires good(*old(places)), old(places).next == 1, old(places).size == 1,
 {
-    let more = claim::<u8>(Ghost(1), Tracked(grant));
+    proof { let tracked more = claim::<u8>(places, 1); }
+}"""),
+    # The promise counts what it gave, so a right that starts again does not fit it.
+    ("stdio", "sink.rs", None, "", """unsafe fn anew(Tracked(places): Tracked<&mut Places<u8>>)
+    requires good(*old(places)), old(places).next == 0, old(places).size == 1,
+{
+    proof { let tracked first = claim::<u8>(places, 1); places.next = 0; places.size = 0; }
+    unsafe { printed(&Piece::Same(&0u8, 1), Ghost(places.cells), Tracked(places)) };
 }"""),
     ("stdio", "sink.rs", None, "", """fn again<'a>(array: Array<'a, u8>)
     requires array.all().len() == 1, array.most() == 1,
@@ -736,21 +743,22 @@ ROWS = [
     array.push(1, 0);
 }"""),
     # A size that the C caller gave tells nothing about the places that are there.
-    ("stdio", "sink.rs", None, "", """fn beyond(at: *mut u8, Tracked(grant): Tracked<&mut Grant>)
-    requires old(grant).at::<u8>() == at, old(grant).next::<u8>() == 0, old(grant).cap::<u8>() == 2, old(grant).size::<u8>() == 1,
+    ("stdio", "sink.rs", None, "", """fn beyond(Tracked(places): Tracked<&mut Places<u8>>)
+    requires good(*old(places)), old(places).next == 0, old(places).cap == 2, old(places).size == 1,
 {
-    let more = claim::<u8>(Ghost(2), Tracked(grant));
+    proof { let tracked more = claim::<u8>(places, 2); }
 }"""),
-    ("stdio", "sink.rs", "reach", "unsafe{printed(&piece,Ghost(*cells),Tracked(grant))};", ""),
+    ("stdio", "sink.rs", "reach", "unsafe{printed(&piece,Ghost(*cells),Tracked(places))};", ""),
     # The promise is for what is stored next, and not for more.
-    ("stdio", "sink.rs", "reach", "claim::<T>(Ghost(n),", "claim::<T>(Ghost(n+1),"),
+    ("stdio", "sink.rs", "reach", "claim::<T>(places,n)", "claim::<T>(places,n+1)"),
     ("stdio", "sink.rs", "add_one", "Piece::Same(&v,1)", "Piece::Same(&v,2)"),
     ("stdio", "sink.rs", "add_equal", "Piece::Same(&b,n)", "Piece::Same(&b,n+1)"),
     ("stdio", "sink.rs", "new/1", "requires cap==0 || pointing(at),", ""),
-    ("stdio", "sink.rs", "reach", "claim::<T>(Ghost(n),", "claim::<T>(Ghost(n-1),"),
+    ("stdio", "sink.rs", "reach", "claim::<T>(places,n)", "claim::<T>(places,n-1)"),
     ("stdio", "sink.rs", "add_one", "put(at,k,v,", "put(at,0,v,"),
     ("stdio", "sink.rs", "add_bytes", "copy(from,at,k,", "copy(from,at,0,"),
     ("stdio", "sink.rs", "add_equal", "set_bytes(at,k,b,n,", "set_bytes(at,k,b,n-1,"),
+    ("stdio", "sink.rs", "others", "gone:gone+next,", "gone,"),
     ("stdio", "sink.rs", "rest", "cap:self.cap-k,", "cap:self.cap,"),
     ("stdio", "sink.rs", "rest", "self.at.addr()+k)", "self.at.addr()+k-1)"),
     ("stdio", "sink.rs", "widen", "self.push(k+i,from[i] as i32);", "self.push(k+i,from[0] as i32);"),
@@ -802,6 +810,8 @@ ROWS = [
     ("stdio", "arguments.rs", "save_count", "to.set(0,count as u8);", "to.set(1,count as u8);"),
     ("stdio", "narrow_wide.rs", "item", "at.addr()+i*4", "at.addr()+i"),
     ("stdio", "narrow_wide.rs", "item", "at.addr()+i*4", "at.addr()+i*4+4"),
+    ("stdio", "narrow_wide.rs", "letter", "requires s.whole(),s.there(i),", "requires s.whole(),"),
+    ("stdio", "stdio.rs", "address", "    p.addr() as u64\n", "    0\n"),
     ("stdio", "narrow_wide.rs", "string", "while can_read(bytes,limit)", "while can_read(bytes,limit.saturating_add(1))"),
     ("stdio", "narrow_wide.rs", "string", "if c==0 {break;}", ""),
     ("stdio", "narrow_wide.rs", "string", "Projection::Stop=>break,", "Projection::Stop=>{count+=1;continue;}"),

@@ -21,6 +21,7 @@ use core::{ffi::c_void, ptr};
 use narrow_wide::lasts;
 use narrow_wide::locale;
 use vstd::prelude::*;
+use vstd::raw_ptr::expose_provenance;
 #[path = "arguments.rs"]
 mod arguments;
 #[path = "narrow_wide.rs"]
@@ -558,12 +559,14 @@ unsafe fn format(out:&mut Out<'_>,mut input:Input<'_>,args:&mut Args,Ghost(here)
     }
     Ok(())
 }
-/// The number that `%p` prints.
-#[verifier::external_body]
+/// The number that `%p` prints. A program can make a pointer of it again.
 #[inline(always)]
 fn address(p:*const u8)->(r:u64)
     ensures r==p@.addr,
-{p.expose_provenance() as u64}
+{
+    let _=expose_provenance(p as *mut u8);
+    p.addr() as u64
+}
 /// The bytes that `%s` prints, at most `limit`.
 ///
 /// # Safety
