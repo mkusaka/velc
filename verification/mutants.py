@@ -126,7 +126,8 @@ ROWS = [
     ("thread_sync_extra", "standalone.rs", "await_turn", "if now != phase {", "if now == phase {"),
     ("thread_sync_extra", "standalone.rs", "meet", "if !serial {", "if serial {"),
     ("thread_sync_extra", "standalone.rs", "depart", "if op == 0 {\n        let Tracked(mine)", "if op != 0 {\n        let Tracked(mine)"),
-    ("thread_sync_extra", "standalone.rs", "depart", "vm::leave(Tracked(guest.tracked_unwrap()))", "vm::leave(Tracked::assume_new())"),
+    ("thread_sync_extra", "standalone.rs", "depart", "        let Tracked(_who) = vm::leave(Tracked(guest.tracked_unwrap()));\n",
+     "        let Tracked(_who) = vm::leave(Tracked(guest.tracked_unwrap()));\n" * 2),
     # The count of the threads that use shared memory.
     ("linux", VM, "leave", "if old == 1 {", "if old == 2 {"),
     ("linux", VM, "tell", "if n != 0 {", "if n == 0 {"),
