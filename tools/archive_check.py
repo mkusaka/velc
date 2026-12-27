@@ -17,9 +17,9 @@ unwind records, and relocations, whose targets are compared in the same way. The
 These differences are allowed, and no others:
 
 * a Rust name that is global in the object is hidden in the archive;
-* a section that another member reaches without a name of its own has one more symbol,
-  __velc_UNIT_section_N, hidden, at its start. The linker must not merge such a section, so it has
-  lost the flags for that;
+* a place that another member reaches without a name of its own has one more symbol,
+  __velc_UNIT_section_N or __velc_UNIT_section_N_PLACE, hidden. The linker must not merge the section
+  of such a place, so it has lost the flags for that;
 * a function that the compiler gave several strong names, because they do the same, may be there
   once for each of them. Each name is still defined once;
 * a default, which is a weak function for another unit to override, may be there once more in each
@@ -38,7 +38,27 @@ LOCAL, GLOBAL, WEAK = 0, 1, 2
 HIDDEN = 2
 Symbol = collections.namedtuple("Symbol", "name bind type visibility shndx value size")
 Section = collections.namedtuple("Section", "name type flags align entsize size data")
-ENTRY = re.compile(r"__velc_(.+)_section_[0-9]+")
+ENTRY = re.compile(r"__velc_(.+)_section_[0-9]+(_[0-9a-f]+)?")
+# What the linker computes from the symbol S and the addend A of each type of relocation.
+# PLACE: from S + A, so the symbol may be anywhere as long as the sum is the same.
+# SLOT: the address of an entry of the global offset table, or of a TLS descriptor, for S. A counts from there.
+PLACE, SLOT = "place", "slot"
+X86_64, AARCH64 = 62, 183
+MEANING = {
+    X86_64: {
+        # 64, PC32, PLT32, 32, 32S, 16, PC16, 8, PC8, DTPOFF64, TPOFF64, DTPOFF32, TPOFF32, PC64
+        **dict.fromkeys((1, 2, 4, 10, 11, 12, 13, 14, 15, 17, 18, 21, 23, 24), PLACE),
+        # GOTPCREL, TLSGD, TLSLD, GOTTPOFF, GOTPC32_TLSDESC, TLSDESC_CALL, GOTPCRELX, REX_GOTPCRELX
+        **dict.fromkeys((9, 19, 20, 22, 34, 35, 41, 42), SLOT)},
+    AARCH64: {
+        # ABS and PREL; MOVW; LD_PREL_LO19 to ADD_ABS_LO12_NC; LDST8; TSTBR14, CONDBR19; JUMP26, CALL26; LDST16 to LDST64;
+        # MOVW_PREL; LDST128
+        **dict.fromkeys((*range(257, 280), 280, 282, 283, 284, 285, 286, *range(287, 294), 299), PLACE),
+        # TLSLE
+        **dict.fromkeys(range(544, 560), PLACE),
+        # ADR_GOT_PAGE, LD64_GOT_LO12_NC; TLSGD, TLSLD, TLSIE; TLSDESC
+        **dict.fromkeys((309, 311, 312, 313, *range(512, 518), *range(539, 544), *range(560, 570)), SLOT)},
+}
 
 
 class Wrong(Exception):
@@ -141,28 +161,35 @@ def members(blob):
 
 def colours(files, entries):
     """A digest for each loaded section of some files that belong together: the bytes, the unwind
-    records and the relocations. The target of a relocation is a global name, or the digest of a
-    section and a place in it. entries has the sections with a name for other members."""
+    records and the relocations. The target of a relocation is what the linker makes of it (MEANING):
+    a global name and an addend, or the digest of a section and a place in it. Only where the linker
+    adds the addend to the symbol, their sum is this place. entries has the places with a name for
+    other members."""
     now = {}
     for f in files:
         for i in f.loaded:
             s = f.sections[i]
             now[f, i] = digest(s.name, s.type, s.flags & ~(MERGE | STRINGS), s.align, s.size, s.data)
 
-    def target(f, number, addend, table):
+    def target(f, number, kind, addend, table):
         s = f.symbols[number]
+        meaning = MEANING.get(f.machine, {}).get(kind)
+        if meaning is None:
+            raise Wrong(f"{f.label}: relocation of the unknown type {kind}")
         if s.shndx == 0 and s.name in entries:
-            return "section", table[entries[s.name]], addend
-        if s.bind != LOCAL:
+            *section, value = entries[s.name]
+        elif s.bind != LOCAL:
             return "name", s.name, addend
-        if (f, s.shndx) not in table:
+        elif (f, s.shndx) not in table:
             return "none", s.name, addend
-        return "section", table[f, s.shndx], s.value + addend
+        else:
+            section, value = (f, s.shndx), s.value
+        return "section", table[tuple(section)], *((value + addend,) if meaning == PLACE else (SLOT, value, addend))
     while True:
         new = {}
         for (f, i), old in now.items():
             def see(rows):
-                return [(o, t, target(f, n, a, now)) for o, n, t, a in sorted(rows)]
+                return [(o, t, target(f, n, t, a, now)) for o, n, t, a in sorted(rows)]
             frames = sorted(digest(r, see(x), c, see(y)) for r, x, c, y in f.unwind.get(i, ()))
             new[f, i] = digest(old, see(f.relocations.get(i, ())), frames)
         now = new
@@ -198,13 +225,13 @@ def one_unit(unit, whole, parts, overridden, copies):
     for f in parts:
         for s in f.symbols:
             if (m := ENTRY.fullmatch(s.name)) and s.shndx:
-                if m[1] != unit or s.name in entries or (s.bind, s.type, s.visibility, s.value, s.size) != (GLOBAL, 0, HIDDEN, 0, 0):
+                if m[1] != unit or s.name in entries or (s.bind, s.type, s.visibility, s.size) != (GLOBAL, 0, HIDDEN, 0):
                     bad.append(f"{f.label}: wrong symbol for other members: {s}")
-                entries[s.name] = f, s.shndx
+                entries[s.name] = f, s.shndx, s.value
     used = {s.name for f in parts for s in f.symbols if s.shndx == 0 and ENTRY.fullmatch(s.name)}
     if used != set(entries):
         return [*bad, f"{unit}: names of sections that are not used or not there: {sorted(used ^ set(entries))}"]
-    reached = set(entries.values())
+    reached = {(f, i) for f, i, _ in entries.values()}
     left, right = paired(whole, parts, entries)
     groups = collections.defaultdict(lambda: ([], []))
     for (f, i), colour in left.items():

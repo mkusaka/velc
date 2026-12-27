@@ -122,6 +122,7 @@ leaves: build
 static-tests: build fallback libc-test-source
 	bash tests/archive-split/check.sh
 	source tools/env.sh; python3 tests/archive/wrong.py target/velc target/velc/libvelc.a $$(python3 verification/components.py units)
+	bash tests/archive-split/check.sh
 	source tools/env.sh; python3 tests/archive/hooks.py target/velc target/velc $$(python3 verification/components.py units)
 	source tools/env.sh; python3 tests/archive/hooks.py --wrong target/velc target/velc $$(python3 verification/components.py units)
 	source tools/env.sh; python3 tests/archive/size.py "$$MUSL_PREFIX" target/velc

@@ -1,12 +1,11 @@
 /* A unit whose function reaches a private function of another member through the
-   global offset table, in the middle of a section. */
+   global offset table, and one in the middle of a section. */
 #ifdef __x86_64__
 #define RETURN(n) movl $n, %eax; ret
 #define GO(f) movq f@GOTPCREL(%rip), %rax; jmp *%rax
 #else
 #define RETURN(n) mov w0, n; ret
-/* The GNU assembler has no correct GOT reference to such a function here. */
-#define GO(f) ldr x0, 1f; br x0; .balign 8; 1: .quad f
+#define GO(f) adrp x0, :got:f; ldr x0, [x0, :got_lo12:f]; br x0
 #endif
 .section .text.first, "ax", %progbits
 .globl first

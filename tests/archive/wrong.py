@@ -10,6 +10,16 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools"))
 sys.dont_write_bytecode = True
 import archive_check as check  # noqa: E402
+import split_unit  # noqa: E402
+
+# Types of relocation of both machines: whether the linker adds the addend to the symbol, or
+# counts it from an entry of the global offset table.
+MOVED = {
+    62: {"PC32": (2, True), "PLT32": (4, True), "TPOFF32": (23, True), "GOTPCREL": (9, False), "REX_GOTPCRELX": (42, False),
+         "GOTTPOFF": (22, False), "TLSGD": (19, False), "GOTPC32_TLSDESC": (34, False)},
+    183: {"ADR_PREL_PG_HI21": (275, True), "CALL26": (283, True), "TLSLE_ADD_TPREL_LO12_NC": (551, True), "ADR_GOT_PAGE": (311, False),
+          "LD64_GOT_LO12_NC": (312, False), "TLSIE_ADR_GOTTPREL_PAGE21": (541, False), "TLSDESC_ADR_PAGE21": (562, False)},
+}
 
 
 def write(rows):
@@ -51,6 +61,24 @@ class Member:
 
     def section(self, wanted):
         return next(i for i, s in enumerate(self.elf.sections) if wanted(s))
+
+
+def moved(machine, kind):
+    """A unit with a reference to the private symbol MIDDLE, 16 bytes behind the start of another section, and
+    its members (right), and the members with a reference to the start of that section and 16 in the addend."""
+    def text(name):
+        return split_unit.Section(name, 1, 6, 0, 0, 32, 0, 0, 16, 0, bytes(32))
+    symbols = {"first": split_unit.Symbol("first", 1, 2, 0, 1, 0, 16), "middle": split_unit.Symbol("middle", 0, 2, 0, 1, 16, 16),
+               "second": split_unit.Symbol("second", 1, 2, 0, 2, 0, 32)}
+    unit = split_unit.emit(machine, 0, [(text(".text.first"), []), (text(".text.second"), [split_unit.Rela(4, "middle", kind, -4)])], symbols)
+    members = split_unit.split("part", unit)
+    first, second = Member(members["part-first.o"]), Member(members["part-second.o"])
+    entry = next(s for s in first.elf.symbols if check.ENTRY.fullmatch(s.name))
+    first.put(entry.name, 8, entry.value ^ 16)
+    addend = second.at[second.section(lambda s: s.type == 4)] + 16
+    struct.pack_into("<q", second.blob, addend, struct.unpack_from("<q", second.blob, addend)[0] + 2 * entry.value - 16)
+    other = {"part-first.o": bytes(first.blob), "part-second.o": bytes(second.blob)}
+    return unit, members, other
 
 
 def main():
@@ -139,6 +167,16 @@ def main():
     stale = good[:k] + b"\0outs\0" + good[k + 6:]
     print("ok " if (bad := check.check(objects, stale)[0]) else "BAD", "an index without a function:", *bad[:1])
     failed += [] if bad else ["index"]
+    # The same place by another symbol. The first version of the cut did this to each reference: a call through
+    # the table then went to the start of the section, and what it read there was 16 bytes behind the slot.
+    for machine, kinds in MOVED.items():
+        for name, (kind, sum_counts) in kinds.items():
+            unit, right, other = moved(machine, kind)
+            for title, parts, good in ((f"{name} to a place", right, True), (f"{name} to the start and an addend", other, sum_counts)):
+                bad, _ = check.check({"part": unit}, write([*parts.items()]))
+                print(f"{'ok ' if bool(bad) != good else 'BAD'} {title}: {bad[0][:170] if bad else 'accepted'}")
+                if bool(bad) == good:
+                    failed.append(title)
     print(f"{len(failed)} wrong archives accepted or right ones refused" if failed else "each wrong archive is refused")
     return bool(failed)
 

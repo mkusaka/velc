@@ -5,12 +5,12 @@ here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
-gcc -c "$here/part.S" -o whole.o
+gcc -c "$here/part.S" -o part.o
 python3 - "$here/../../tools" <<'PY'
 import pathlib, sys
 sys.path.insert(0, sys.argv[1])
 import split_unit
-members = split_unit.split("part", pathlib.Path("whole.o").read_bytes())
+members = split_unit.split("part", pathlib.Path("part.o").read_bytes())
 assert {"part-first.o", "part-second.o", "part-third.o"} <= members.keys(), members.keys()
 for name, data in members.items():
     pathlib.Path(name).write_bytes(data)
@@ -19,7 +19,7 @@ ar crsD cut.a part-*.o
 code=0
 while read -r name want; do
     gcc -DSTART="$name" -c "$here/start.S" -o start.o
-    for unit in whole.o cut.a; do
+    for unit in part.o cut.a; do
         gcc -static -nostdlib -no-pie start.o "$unit" -o program
         got=0
         ./program || got=$?
