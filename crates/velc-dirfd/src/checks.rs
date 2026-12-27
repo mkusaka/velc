@@ -84,8 +84,6 @@ pub struct Record {
     pub next: usize,
     pub len: usize,
     pub off_at: usize,
-    pub name_at: usize,
-    pub name_end: usize,
 }
 
 #[inline(always)]
@@ -93,6 +91,16 @@ pub fn little_u16(a: u8,b: u8) -> (r: usize)
     ensures r as int == a as int + 256 * b as int, r <= 65535,
 {
     a as usize + 256 * b as usize
+}
+
+/// The eight bytes from `at` on as a number.
+#[inline(always)]
+pub fn little_i64(b: &[u8], at: usize) -> i64
+    requires at + 8 <= b.len(),
+{
+    let low = b[at] as u64 | (b[at + 1] as u64) << 8 | (b[at + 2] as u64) << 16 | (b[at + 3] as u64) << 24;
+    let high = b[at + 4] as u64 | (b[at + 5] as u64) << 8 | (b[at + 6] as u64) << 16 | (b[at + 7] as u64) << 24;
+    (low | high << 32) as i64
 }
 
 #[allow(clippy::manual_is_multiple_of)] // Keep mathematical alignment expressions visible to Verus.
@@ -103,10 +111,9 @@ pub fn record(buf: &[u8], cursor: usize, filled: usize) -> (r: Option<Record>)
             && HEADER < p.len <= DIR_CAP && p.len % 8 == 0
             && p.off_at as int == cursor as int + 8 && p.off_at as int + 8 <= p.next as int
             && p.next as int == cursor as int + p.len as int && p.next <= filled && p.next % 8 == 0
-            && p.name_at as int == cursor as int + HEADER
-            && p.name_at < p.name_end < p.next
-            && buf[p.name_end as int] == 0
-            && forall|i:int| p.name_at <= i < p.name_end ==> #[trigger] buf[i] != 0,
+            // The name has a character and ends in the record.
+            && buf[cursor as int + HEADER] != 0
+            && exists|i:int| cursor + HEADER < i < p.next && #[trigger] buf[i] == 0,
         None => true,
     },
 {
@@ -141,7 +148,7 @@ pub fn record(buf: &[u8], cursor: usize, filled: usize) -> (r: Option<Record>)
     {
         if buf[p] == 0 {
             if p == name_at { return None; }
-            return Some(Record { next, len, off_at, name_at, name_end: p });
+            return Some(Record { next, len, off_at });
         }
         p += 1;
     }

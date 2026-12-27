@@ -15,8 +15,8 @@ without allocation injection. Negative selector returns select entries, selector
 errno is ignored across reads, and the successful comparator's errno is observed.
 
 Run bash tests/scandir/state-negative.sh to exercise two real production
-source changes that Verus rejects before object emission. The checked scan
-cursor specifies capacity and count, initialized-slot indexing, growth,
-reservation, rollback, and final integer conversion. It uses the record length
-already verified by the native directory parser. C pointer/allocator ownership,
-kernel effects, callback lifetime and ordering are not formally proved.
+source changes that Verus rejects before object emission. The list of copies
+is proven: it owns its array, the first entries have a copy, growth keeps them
+and rollback frees each once. The record length is that of the verified
+directory parser. The allocator, kernel effects, callback lifetime and ordering
+are not formally proved.

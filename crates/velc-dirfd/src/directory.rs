@@ -1,9 +1,11 @@
+use crate::caller::{Room, head, tail};
 use crate::checks::{self, Cursor, Fetch};
-use crate::io::{__errno_location, errno, raw, ret, stat_mode};
+use crate::io::{Errno, entries, errno, raw, ret, stat_mode};
 use crate::lifecycle::{self as state, DirMeta, Position};
 use crate::lock::Lock;
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
+use vstd::prelude::*;
 
 // O_CLOEXEC | O_DIRECTORY | O_LARGEFILE
 #[cfg(target_arch = "x86_64")]
@@ -12,12 +14,12 @@ const OPEN_FLAGS: c_int = 0x98000;
 const OPEN_FLAGS: c_int = 0xa4000;
 
 unsafe extern "C" {
-    fn calloc(items: usize, count: usize) -> *mut c_void;
+    safe fn calloc(items: usize, count: usize) -> *mut c_void;
     fn free(p: *mut c_void);
     fn open(path: *const c_char, flags: c_int, ...) -> c_int;
     fn close(fd: c_int) -> c_int;
     fn fstat(fd: c_int, output: *mut c_void) -> c_int;
-    fn lseek(fd: c_int, offset: i64, whence: c_int) -> i64;
+    safe fn lseek(fd: c_int, offset: i64, whence: c_int) -> i64;
 }
 
 #[repr(C)]
@@ -32,8 +34,8 @@ pub struct Dirent {
 
 #[repr(C)]
 pub struct Dir {
-    meta: DirMeta,
-    bytes: [u8; checks::DIR_CAP],
+    pub(super) meta: DirMeta,
+    pub(super) bytes: [u8; checks::DIR_CAP],
     /// Of readdir_r, rewinddir and seekdir.
     lock: Lock,
 }
@@ -56,11 +58,14 @@ fn new_dir(fd: c_int) -> *mut Dir {
         errno(checks::EBADF);
         return ptr::null_mut();
     }
-    let p = unsafe { calloc(1, size_of::<Dir>()) }.cast::<Dir>();
-    if !p.is_null() {
-        unsafe { (&raw mut (*p).meta).write(state::initial(fd)) };
+    // SAFETY: null, or a new block of this size. It is aligned, and zeros are a stream.
+    match unsafe { calloc(1, size_of::<Dir>()).cast::<Dir>().as_mut() } {
+        Some(d) => {
+            d.meta = state::initial(fd);
+            &raw mut *d
+        }
+        None => ptr::null_mut(),
     }
-    p
 }
 
 /// # Safety
@@ -105,12 +110,13 @@ pub unsafe extern "C" fn fdopendir(fd: c_int) -> *mut Dir {
     p
 }
 
+verus! {
+/// The place and the length of the next record in the buffer. At the end there is none, and
+/// after an error there is none and errno is set.
 #[inline]
-pub(super) unsafe fn next(d: *mut Dir) -> Option<(*mut Dirent, usize)> {
-    let base = unsafe { (&raw mut (*d).bytes).cast::<u8>() };
-    // The caller's live DIR token guarantees this exclusive metadata region
-    // and kernel buffer are disjoint and outlive the call.
-    let meta = unsafe { &mut (*d).meta };
+pub(super) fn next(meta: &mut DirMeta, bytes: &mut [u8; checks::DIR_CAP]) -> (r: Option<(usize, usize)>)
+    ensures r matches Some((at, n)) ==> at + n <= checks::DIR_CAP && checks::HEADER < n && at % 8 == 0,
+{
     let (pos, filled) = match state::state(meta) {
         Cursor::Use(b) => (b.cursor, b.filled),
         Cursor::Corrupt => {
@@ -118,46 +124,42 @@ pub(super) unsafe fn next(d: *mut Dir) -> Option<(*mut Dirent, usize)> {
             errno(checks::EIO);
             return None;
         }
-        Cursor::Refill => {
-            let fetched = raw(
-                217,
-                state::descriptor(meta) as usize,
-                base as usize,
-                checks::DIR_CAP,
-                0,
-            );
-            match checks::fetch(fetched) {
-                Fetch::Eof => return None,
-                Fetch::Error(e) => {
-                    errno(e);
-                    return None;
-                }
-                Fetch::Filled(n) => {
-                    state::refill(meta, n);
-                    (0, n)
-                }
+        Cursor::Refill => match checks::fetch(entries(state::descriptor(meta), bytes)) {
+            Fetch::Eof => return None,
+            Fetch::Error(e) => {
+                errno(e);
+                return None;
             }
-        }
+            Fetch::Filled(n) => {
+                state::refill(meta, n);
+                (0, n)
+            }
+        },
     };
-    let buf = unsafe { core::slice::from_raw_parts(base, checks::DIR_CAP) };
-    let Some(rec) = checks::record(buf, pos, filled) else {
+    let bytes = bytes.as_slice();
+    let Some(record) = checks::record(bytes, pos, filled) else {
         // Kernel records should always satisfy the checked shape. Fail closed
-        // rather than dereference an invalid header, length or name.
+        // rather than use an invalid header, length or name.
         state::discard(meta);
         errno(checks::EIO);
         return None;
     };
-    debug_assert!(rec.name_at < rec.next && rec.name_end < rec.next);
-    let tell = unsafe { base.add(rec.off_at).cast::<i64>().read_unaligned() };
-    state::advance(meta, rec.next, tell);
-    unsafe { Some((base.add(pos).cast::<Dirent>(), rec.len)) }
+    state::advance(meta, record.next, checks::little_i64(bytes, record.off_at));
+    Some((pos, record.len))
+}
 }
 
 /// # Safety
 /// d is a live owned directory and not being used by another thread or signal.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn readdir(d: *mut Dir) -> *mut Dirent {
-    unsafe { next(d) }.map_or(ptr::null_mut(), |(p, _)| p)
+    // SAFETY: the stream of the C caller, which nobody else uses now. The record is in it.
+    unsafe {
+        match next(&mut (*d).meta, &mut (*d).bytes) {
+            Some((at, _)) => (&raw mut (*d).bytes).cast::<u8>().add(at).cast(),
+            None => ptr::null_mut(),
+        }
+    }
 }
 
 /// # Safety
@@ -169,24 +171,31 @@ pub unsafe extern "C" fn readdir_r(
     buf: *mut Dirent,
     result: *mut *mut Dirent,
 ) -> c_int {
-    let ep = unsafe { __errno_location() };
-    let saved = unsafe { ep.read() };
-    unsafe { ep.write(0) };
-    let guard = unsafe { &(*d).lock }.guard();
-    let rec = unsafe { next(d) };
-    let error = unsafe { ep.read() };
-    if error != 0 {
-        drop(guard);
-        return error;
+    let mut error = Errno::new();
+    let saved = error.get();
+    error.set(0);
+    // SAFETY: the stream of the C caller, whose other members only the owner of the lock uses.
+    let (lock, meta, bytes) = unsafe { (&(*d).lock, &raw mut (*d).meta, &raw mut (*d).bytes) };
+    lock.acquire();
+    // SAFETY: the same.
+    let bytes = unsafe { &mut *bytes };
+    // SAFETY: the same.
+    let record = next(unsafe { &mut *meta }, bytes);
+    let e = error.get();
+    if e != 0 {
+        lock.release();
+        return e;
     }
-    unsafe { ep.write(saved) };
-    let output = if let Some((p, n)) = rec {
-        unsafe { ptr::copy_nonoverlapping(p.cast::<u8>(), buf.cast::<u8>(), n) };
+    error.set(saved);
+    let output = if let Some((at, n)) = record {
+        // SAFETY: the C caller gives room for the longest record.
+        unsafe { Room::new(buf.cast(), n) }.copy(head(tail(bytes, at), n));
         buf
     } else {
         ptr::null_mut()
     };
-    drop(guard);
+    lock.release();
+    // SAFETY: the object of the C caller.
     unsafe { result.write(output) };
     0
 }
@@ -218,7 +227,7 @@ unsafe fn reposition(d: *mut Dir, op: Position) {
     let _guard = unsafe { &(*d).lock }.guard();
     let meta = unsafe { &mut (*d).meta };
     let plan = state::seek_call(op);
-    let t = unsafe { lseek(state::descriptor(meta), plan.offset, plan.whence) };
+    let t = lseek(state::descriptor(meta), plan.offset, plan.whence);
     state::seek_complete(meta, op, t);
 }
 

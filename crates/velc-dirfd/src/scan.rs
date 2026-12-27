@@ -1,111 +1,60 @@
 //! Owned POSIX directory listings, with separate ownership of every dirent.
+use crate::caller::{head, tail};
+use crate::checks::DIR_CAP;
 use crate::directory::{Dirent, closedir, next, opendir};
-use crate::io::{__errno_location, errno, raw, ret};
-use core::{
-    ffi::{c_char, c_int, c_void},
-    ptr,
-};
+use crate::io::{Errno, errno, raw, ret};
+use crate::lifecycle::DirMeta;
+use crate::names::{LIMIT, Names};
+use core::ffi::{c_char, c_int, c_void};
 use vstd::prelude::*;
 type Select = unsafe extern "C" fn(*const Dirent) -> c_int;
 type Compare = unsafe extern "C" fn(*const *const Dirent, *const *const Dirent) -> c_int;
 unsafe extern "C" {
-    fn malloc(n: usize) -> *mut c_void;
-    fn realloc(p: *mut c_void, n: usize) -> *mut c_void;
-    fn free(p: *mut c_void);
     fn strcoll(a: *const c_char, b: *const c_char) -> c_int;
     fn strverscmp(a: *const c_char, b: *const c_char) -> c_int;
     // Both comparator references have the same native pointer-array ABI.
     fn qsort(a: *mut c_void, n: usize, size: usize, cmp: Compare);
 }
 verus! {
-const LIMIT:usize=0x7fffffff;
-
-#[inline(always)]
-#[allow(clippy::manual_map)] // Match branches expose both arithmetic outcomes to the verifier.
-fn grow(count:usize,cap:usize)->(plan:Option<(usize,usize)>)
- requires count<=cap<=LIMIT,
- ensures match plan {Some((new_cap,bytes))=>
-   count<new_cap<=LIMIT && (count<cap ==> new_cap==cap && bytes==0)
-   && (count==cap ==> new_cap as int==2*cap as int+1 && bytes as int==new_cap as int*8),
-   None=>count==cap && (2*cap as int+1>LIMIT || (2*cap as int+1)*8>usize::MAX)},
-{if count<cap {Some((cap,0))}else if cap>(LIMIT-1)/2 {None}else{let n=2*cap+1;match n.checked_mul(8) {Some(bytes)=>Some((n,bytes)),None=>None}}}
-#[inline(always)]
-fn commit(n:usize,_cap:usize)->(next:usize)
- requires n<_cap<=LIMIT, ensures next as int==n as int+1 && next<=_cap,
- {n+1}
-#[inline(always)]
-fn pop(n:usize)->(r:Option<usize>)
- ensures match r {Some(k)=>k<n && k as int+1==n,None=>n==0},
- {if n>0 {Some(n-1)}else{None}}
-struct ScanState {
-    count: usize,
-    capacity: usize,
-}
-
-spec fn valid(state: ScanState) -> bool {
-    state.count <= state.capacity <= LIMIT
-}
-
-#[inline(always)]
-fn empty() -> (s: ScanState)
-    ensures valid(s), s.count == 0, s.capacity == 0,
-{ ScanState { count: 0, capacity: 0 } }
-
-#[inline(always)]
-fn allocation(s: &ScanState) -> (r: Option<(usize, usize)>)
-    requires valid(*s),
-    ensures match r {
-        Some((cap, bytes)) => s.count < cap <= LIMIT
-            && (bytes == 0 ==> cap == s.capacity)
-            && (bytes != 0 ==> bytes as int == cap as int * 8 && cap > s.capacity),
-        None => s.count == s.capacity,
-    },
-{ grow(s.count, s.capacity) }
-
-#[inline(always)]
-fn reserve(s: &mut ScanState, cap: usize)
-    requires valid(*old(s)), old(s).count < cap <= LIMIT, old(s).capacity <= cap,
-    ensures valid(*final(s)), final(s).count == old(s).count, final(s).capacity == cap,
-{ s.capacity = cap; }
-
-#[inline(always)]
-fn pending_slot(s: &ScanState) -> (i: usize)
-    requires valid(*s), s.count < s.capacity,
-    ensures i == s.count, i < s.capacity, i as int * 8 + 8 <= s.capacity as int * 8,
-{ s.count }
-
-#[inline(always)]
-fn push(s: &mut ScanState)
-    requires valid(*old(s)), old(s).count < old(s).capacity,
-    ensures valid(*final(s)), final(s).count as int == old(s).count as int + 1,
-        final(s).capacity == old(s).capacity,
-{ s.count = commit(s.count, s.capacity); }
-
-#[inline(always)]
-fn undo(s: &mut ScanState) -> (r: Option<usize>)
-    requires valid(*old(s)),
-    ensures valid(*final(s)), final(s).capacity == old(s).capacity,
-        match r {
-            None => final(s).count == old(s).count == 0,
-            Some(i) => i == final(s).count && i < old(s).count
-                && i as int + 1 == old(s).count,
-        },
-{
-    let r = pop(s.count);
-    if let Some(i) = r { s.count = i; }
-    r
-}
-
-#[inline(always)]
-fn success_count(s: &ScanState) -> (r: c_int)
-    requires valid(*s),
-    ensures r >= 0 && r as usize == s.count,
-{ s.count as c_int }
-
 #[inline(always)]
 fn selected(callback: c_int) -> (r: bool)
     ensures r <==> callback != 0,
 { callback != 0 }
+
+/// The function of the C caller that says which entries it wants.
+#[verifier::external_body]
+struct Choice(Option<Select>);
+impl Choice {
+    /// Whether it wants this record.
+    #[verifier::external_body]
+    #[inline(always)]
+    fn takes(&self, record: &[u8]) -> bool
+        requires record.len() > crate::checks::HEADER,
+    {
+        // SAFETY: the C caller gave a function that takes a record and does not keep it.
+        self.0.is_none_or(|f| selected(unsafe { f(record.as_ptr().cast()) }))
+    }
+}
+
+/// Copy all entries of the directory. The result is zero or an error. A directory need not
+/// have an end.
+#[verifier::exec_allows_no_decreases_clause]
+#[inline(always)]
+fn collect(meta: &mut DirMeta, bytes: &mut [u8; DIR_CAP], choice: &Choice, error: &mut Errno, names: &mut Names) -> i32
+    requires old(names).wf(),
+    ensures final(names).wf(),
+{
+    loop
+        invariant names.wf(),
+    {
+        error.set(0);
+        let Some((at, n)) = next(meta, bytes) else { return error.get(); };
+        let record = head(tail(bytes.as_slice(), at), n);
+        if !choice.takes(record) { continue; }
+        let e = names.push(record);
+        if e != 0 { return e; }
+    }
+}
 
 #[inline(always)]
 fn finish_error(current: c_int, close_rc: c_int, close_errno: c_int) -> (r: c_int)
@@ -176,60 +125,28 @@ pub unsafe extern "C" fn scandir(
     if dir.is_null() {
         return -1;
     }
-    let ep = unsafe { __errno_location() };
-    let saved = unsafe { ep.read() };
-    let mut names: *mut *mut Dirent = ptr::null_mut();
-    let mut state = empty();
-    let failure = loop {
-        unsafe { ep.write(0) };
-        let Some((entry, len)) = (unsafe { next(dir) }) else {
-            break unsafe { ep.read() };
-        };
-        if let Some(f) = sel
-            && !selected(unsafe { f(entry) })
-        {
-            continue;
-        }
-        let Some((newcap, bytes)) = allocation(&state) else {
-            break 75;
-        };
-        if bytes != 0 {
-            let newptr = unsafe { realloc(names.cast(), bytes) };
-            if newptr.is_null() {
-                break 12;
-            }
-            names = newptr.cast();
-            reserve(&mut state, newcap);
-        }
-        // Use the exact length already checked by the kernel-record parser,
-        // not a second untrusted load through the callback's C view.
-        let dup = unsafe { malloc(len) };
-        if dup.is_null() {
-            break 12;
-        }
-        unsafe {
-            ptr::copy_nonoverlapping(entry.cast::<u8>(), dup.cast::<u8>(), len);
-            names.add(pending_slot(&state)).write(dup.cast())
-        };
-        push(&mut state);
-    };
+    let mut error = Errno::new();
+    let saved = error.get();
+    let mut names = Names::new();
+    // SAFETY: the new stream, which nobody else has.
+    let (meta, bytes) = unsafe { (&mut (*dir).meta, &mut (*dir).bytes) };
+    let failure = collect(meta, bytes, &Choice(sel), &mut error, &mut names);
+    // SAFETY: the same, for the last time.
     let close = unsafe { closedir(dir) };
-    let failure = finish_error(failure, close, unsafe { ep.read() });
+    let failure = finish_error(failure, close, error.get());
     if failure != 0 {
-        while let Some(last) = undo(&mut state) {
-            unsafe { free(names.add(last).read().cast()) };
-        }
-        unsafe {
-            free(names.cast());
-            ep.write(failure)
-        };
+        names.discard();
+        error.set(failure);
         return -1;
     }
-    unsafe { ep.write(saved) };
-    let count = success_count(&state);
+    error.set(saved);
+    let count = names.count();
+    let names = names.give();
     if let Some(f) = cmp {
-        unsafe { qsort(names.cast(), count as usize, 8, f) };
+        // SAFETY: the array has this many pointers, and the C caller gave the function.
+        unsafe { qsort(names.cast(), count, 8, f) };
     }
-    unsafe { res.write(names) };
-    count
+    // SAFETY: the object of the C caller.
+    unsafe { res.write(names.cast()) };
+    count as c_int
 }
