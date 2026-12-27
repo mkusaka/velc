@@ -24,7 +24,7 @@ pub(crate) tracked struct State<T> {
 pub(crate) struct Law;
 
 impl<T: Rule> InvariantPredicate<Names, State<T>> for Law {
-    open spec fn inv(k: Names, s: State<T>) -> bool {
+    closed spec fn inv(k: Names, s: State<T>) -> bool {
         &&& s.word.id() == k.word
         &&& s.word.free() ==> s.cell is Some && s.cell->0.id() == k.cell && (*s.cell->0.value()).good()
     }
