@@ -82,14 +82,20 @@ check!(printed_float, 20000, |d| {
             }
             _ => extended(n, negative),
         };
-        long_double(&sp, &mut out, sig, se)
+        // A finite number goes there directly or through the choice of the form.
+        if special != 1 && special != 2 && d.bool() {
+            long_decimal(&sp, &mut out, sig, se)
+        } else {
+            long_double(&sp, &mut out, sig, se)
+        }
     } else {
         let bits = match special {
             1 => 0x7ff0_0000_0000_0000,
             2 => 0x7ff8_0000_0000_0000,
             _ => (n as f64 / 8.0).to_bits(),
         };
-        double(&sp, &mut out, bits | u64::from(negative) << 63)
+        let bits = bits | u64::from(negative) << 63;
+        if special != 1 && special != 2 && d.bool() { decimal(&sp, &mut out, bits) } else { double(&sp, &mut out, bits) }
     };
     ensure!(r.is_ok() && out.len() == len);
     out.terminate();

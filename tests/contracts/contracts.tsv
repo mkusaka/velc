@@ -348,6 +348,13 @@ crates/velc-stdio/src/buffer.rs:lend	common	6556785145da		ghost: it returns only
 crates/velc-stdio/src/buffer.rs:lent	common	759bf8bc0534	stdio/stdio_copies	
 crates/velc-stdio/src/buffer.rs:valued	common	1a76fc02f225	stdio/stdio_copies	
 crates/velc-stdio/src/buffer.rs:zero	common	8831b66a621a	stdio/stdio_copies	
+crates/velc-stdio/src/float_fmt.rs:raise80_invalid	aarch64	f7367484f7c7	stdio/float_exceptions	
+crates/velc-stdio/src/float_fmt.rs:raise80_invalid	x86_64	f7367484f7c7	stdio/float_exceptions	
+crates/velc-stdio/src/float_fmt.rs:raise_hex_flags_masked	aarch64	8b896dea38ae	stdio/float_exceptions	
+crates/velc-stdio/src/float_fmt.rs:raise_hex_flags_masked	x86_64	0a2f9aad12bb	stdio/float_exceptions	
+crates/velc-stdio/src/float_fmt.rs:rounding	aarch64	e565beaba816	stdio/float_rounding	
+crates/velc-stdio/src/float_fmt.rs:rounding	x86_64	e565beaba816	stdio/float_rounding	
+crates/velc-stdio/src/float_fmt.rs:wide_signaling_load	x86_64	0dbeb901588c	stdio/float_exceptions	
 crates/velc-stdio/src/memstream.rs:allocate	common	5b59323619a4	stdio/memstream_blocks	
 crates/velc-stdio/src/memstream.rs:resize	common	62d760a9d640	stdio/memstream_blocks	
 crates/velc-stdio/src/narrow_wide.rs:last_error	common	2d1046d110f0	stdio/narrow_character	
@@ -374,8 +381,8 @@ crates/velc-stdio/src/sink.rs:send_wide	common	9ae7708575c6	stdio/sink_stream
 crates/velc-stdio/src/sink.rs:set_bytes	common	dc0561281870	stdio/sink_set_bytes	
 crates/velc-stdio/src/sink.rs:started	common	6d522ba8ae40	stdio/sink_stream	
 crates/velc-stdio/src/sink.rs:whole	common	1a07c9aec3a9	stdio/sink_over	
-crates/velc-stdio/src/stdio.rs:double	common	cfb2316af405	stdio/printed_float	
-crates/velc-stdio/src/stdio.rs:long_double	common	b147334e6843	stdio/printed_float	
+crates/velc-stdio/src/stdio.rs:decimal	common	cf8f587655dc	stdio/printed_float	
+crates/velc-stdio/src/stdio.rs:long_decimal	common	be6285ee3076	stdio/printed_float	
 crates/velc-stdio/src/wide_positional.rs:has_dollar	common	0d570dba1f1a	stdio/wide_dollar	
 crates/velc-stdio/src/wide_print.rs:collected	common	e14eeb4758cf	stdio/wide_collected	
 crates/velc-stdio/src/wide_print.rs:decode	common	1e8d4fc56c73	stdio/wide_decode	

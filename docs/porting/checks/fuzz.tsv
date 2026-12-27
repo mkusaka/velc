@@ -893,10 +893,6 @@ crates/velc-stdio/src/sink.rs:reach	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
 crates/velc-stdio/src/sink.rs:set_bytes	fuzz	tests/fuzz printf	ok	aarch64 1/1 regions
 crates/velc-stdio/src/stdio.rs:Spec::field	fuzz	tests/fuzz printf	ok	aarch64 3/9 regions
 crates/velc-stdio/src/stdio.rs:Spec::float_parts	fuzz	tests/fuzz printf	ok	aarch64 12/30 regions
-crates/velc-stdio/src/stdio.rs:Spec::floating	fuzz	tests/fuzz printf	ok	aarch64 3/3 regions
-crates/velc-stdio/src/stdio.rs:Spec::floating80	fuzz	tests/fuzz printf	ok	aarch64 3/3 regions
-crates/velc-stdio/src/stdio.rs:Spec::floating80_buffered	fuzz	tests/fuzz printf	ok	aarch64 1/2 regions
-crates/velc-stdio/src/stdio.rs:Spec::floating_buffered	fuzz	tests/fuzz printf	ok	aarch64 1/2 regions
 crates/velc-stdio/src/stdio.rs:Spec::integer	fuzz	tests/fuzz printf	ok	aarch64 11/11 regions
 crates/velc-stdio/src/stdio.rs:Spec::pad_word	fuzz	tests/fuzz printf	ok	aarch64 3/7 regions
 crates/velc-stdio/src/stdio.rs:Spec::read	fuzz	tests/fuzz printf	ok	aarch64 9/12 regions

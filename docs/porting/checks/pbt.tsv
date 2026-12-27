@@ -397,6 +397,10 @@ crates/velc-stdio/src/buffer.rs:lend	pbt		not-executable	ghost: it returns only 
 crates/velc-stdio/src/buffer.rs:lent	pbt	stdio/stdio_copies	ok	
 crates/velc-stdio/src/buffer.rs:valued	pbt	stdio/stdio_copies	ok	
 crates/velc-stdio/src/buffer.rs:zero	pbt	stdio/stdio_copies	ok	
+crates/velc-stdio/src/float_fmt.rs:raise80_invalid	pbt	stdio/float_exceptions	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/float_fmt.rs:raise_hex_flags_masked	pbt	stdio/float_exceptions	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/float_fmt.rs:rounding	pbt	stdio/float_rounding	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/float_fmt.rs:wide_signaling_load	pbt	stdio/float_exceptions	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/memstream.rs:allocate	pbt	stdio/memstream_blocks	ok	
 crates/velc-stdio/src/memstream.rs:resize	pbt	stdio/memstream_blocks	ok	
 crates/velc-stdio/src/narrow_wide.rs:last_error	pbt	stdio/narrow_character	ok	no ensures; the check follows the words beside the function
@@ -428,8 +432,8 @@ crates/velc-stdio/src/sink.rs:send_wide	pbt	stdio/sink_stream	ok	no ensures; the
 crates/velc-stdio/src/sink.rs:set_bytes	pbt	stdio/sink_set_bytes	ok	
 crates/velc-stdio/src/sink.rs:started	pbt	stdio/sink_stream	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/sink.rs:whole	pbt	stdio/sink_over	ok	
-crates/velc-stdio/src/stdio.rs:double	pbt	stdio/printed_float	ok	no ensures; the check follows the words beside the function
-crates/velc-stdio/src/stdio.rs:long_double	pbt	stdio/printed_float	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/stdio.rs:decimal	pbt	stdio/printed_float	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/stdio.rs:long_decimal	pbt	stdio/printed_float	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/wide_positional.rs:has_dollar	pbt	stdio/wide_dollar	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/wide_print.rs:Letters	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-stdio/src/wide_print.rs:collected	pbt	stdio/wide_collected	ok	no ensures; the check follows the words beside the function

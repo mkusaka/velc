@@ -4,6 +4,7 @@
 //! together with the buffer, so the boundaries decide where the system calls
 //! divide the output. The reference converts nine decimal digits at a time,
 //! counted from the radix point, and pads after the last nonzero group.
+use super::caller::{at, head, tail};
 use super::sink::Out;
 use vstd::prelude::*;
 
@@ -127,61 +128,34 @@ pub(super) fn decimal(
     out.repeat(b'0', left)
 }
 
-/// The decimal text of a finite number, with an exponent in `e` style. `top`
-/// is the decimal exponent of the value before rounding.
-pub(super) fn text(out: &mut Out<'_>, all: &[u8], top: i32) -> Result<(), i32> {
-    let end = all
-        .iter()
-        .position(|b| matches!(b, b'e' | b'E'))
-        .unwrap_or(all.len());
-    let (number, tail) = all.split_at_checked(end).unwrap_or((all, b""));
-    let radix = number.iter().position(|b| *b == b'.');
-    let whole = radix.unwrap_or(number.len());
-    let decimals = number.len() - whole - usize::from(radix.is_some());
-    let last = number.iter().rposition(|b| !matches!(b, b'0' | b'.'));
-    let live = last.unwrap_or(0).saturating_sub(whole);
-    let mut exponent = 0i32;
-    for b in tail.iter().skip(2) {
-        exponent = exponent * 10 + i32::from(*b - b'0');
-    }
-    if tail.get(1) == Some(&b'-') {
-        exponent = -exponent;
-    }
-    decimal(
-        out,
-        &Shape {
-            whole,
-            point: radix.is_some(),
-            decimals,
-            live,
-            top,
-            exponent: (!tail.is_empty()).then_some(exponent),
-        },
-        &|i| {
-            let i = if i < whole { i } else { i + 1 };
-            number.get(i).copied().unwrap_or(b'0')
-        },
-    )?;
-    out.bytes(tail)
-}
-
+verus! {
 /// Hexadecimal text after its `0x`: the digits up to the last nonzero one,
 /// the zeros the precision asks for, `zeros` of them not in the text, and the
 /// exponent.
-pub(super) fn hexadecimal(out: &mut Out<'_>, all: &[u8], zeros: usize) -> Result<(), i32> {
-    let end = all
-        .iter()
-        .position(|b| matches!(b, b'p' | b'P'))
-        .unwrap_or(all.len());
-    let (number, tail) = all.split_at_checked(end).unwrap_or((all, b""));
-    // `contains` would need the memchr of core, which is not linked.
-    #[allow(clippy::manual_contains)]
-    let used = if number.iter().any(|b| *b == b'.') {
-        number.iter().rposition(|b| *b != b'0').map_or(0, |i| i + 1)
-    } else {
-        number.len()
-    };
-    out.bytes(number.get(..used).unwrap_or_default())?;
-    out.repeat(b'0', number.len() - used + zeros)?;
-    out.bytes(tail)
+pub(super) fn hexadecimal(out:&mut Out<'_>,all:&[u8],zeros:usize)->(r:Result<(),i32>)
+    requires all.len()+zeros<=usize::MAX,
+    ensures r.is_ok() ==> final(out).text().len()==old(out).text().len()+all.len()+zeros,
+{
+    let mut end=0;
+    let mut radix=false;
+    while end<all.len() && *at(all,end)!=b'p' && *at(all,end)!=b'P'
+        invariant end<=all.len(),
+        decreases all.len()-end,
+    {
+        if *at(all,end)==b'.' {radix=true;}
+        end+=1;
+    }
+    let mut used=end;
+    if radix {
+        while used>0 && *at(all,used-1)==b'0'
+            invariant used<=end<=all.len(),
+            decreases used,
+        {
+            used-=1;
+        }
+    }
+    out.bytes(head(all,used))?;
+    out.repeat(b'0',end-used+zeros)?;
+    out.bytes(tail(all,end))
+}
 }

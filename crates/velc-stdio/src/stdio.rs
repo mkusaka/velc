@@ -2,7 +2,8 @@
 #![allow(clippy::missing_safety_doc)]
 #[cfg(verus_keep_ghost)]
 use super::caller::layouts;
-use super::caller::{head, limited, tail};
+use super::caller::{at, head, limited, tail};
+use super::float_fmt::{Repr, render_into};
 #[cfg(verus_keep_ghost)]
 use super::format_grammar::printed;
 use super::format_grammar::{
@@ -350,96 +351,87 @@ proof fn numbered(sp:Spec,raw:u64,digits:Seq<u8>,zeros:int,size:u64,sign:int,pre
 fn given_precision(p:i32)->(r:Option<usize>)
     ensures r==if p<0 {None} else {Some(p as usize)},
 {if p<0 {None} else {Some(p as usize)}}
+/// Prints a finite number in decimal. This code has no proof. It prints only through `out`,
+/// and its only unsafe parts are those that `float_fmt.rs` names.
+#[verifier::external_body]
+#[inline(always)]
+fn decimal(sp:&Spec,out:&mut Out<'_>,bits:u64)->Res
+    requires sp.fits(),
+{super::float80_decimal::decimal64(sp,out,bits)}
+#[verifier::external_body]
+#[inline(always)]
+fn long_decimal(sp:&Spec,out:&mut Out<'_>,sig:Significand,se:u16)->Res
+    requires sp.fits(),
+{super::float80_decimal::decimal80(sp,out,sig,se)}
+fn double(sp:&Spec,out:&mut Out<'_>,bits:u64)->Res
+    requires sp.fits(),
+{
+    if sp.conv!=b'a' && sp.conv!=b'A' && (bits>>52)&0x7ff!=0x7ff {return decimal(sp,out,bits);}
+    double_parts(sp,out,bits)
+}
+// Keep the large byte representation out of every generic caller's frame.
+#[inline(never)]
+fn double_parts(sp:&Spec,out:&mut Out<'_>,bits:u64)->Res
+    requires sp.fits(),
+{
+    let mut rep=Repr::empty();
+    render_into(&mut rep,bits,sp.conv,sp.prec,sp.flags&ALT!=0);
+    sp.float_parts(out,&rep)
+}
+fn long_double(sp:&Spec,out:&mut Out<'_>,sig:Significand,se:u16)->Res
+    requires sp.fits(),
+{
+    if sp.conv!=b'a' && sp.conv!=b'A' && se&0x7fff!=0x7fff {return long_decimal(sp,out,sig,se);}
+    long_double_parts(sp,out,sig,se)
+}
+// Hex/special representation and exact-decimal scratch must never be
+// reserved in the same frame, including through compiler inlining.
+#[inline(never)]
+fn long_double_parts(sp:&Spec,out:&mut Out<'_>,sig:Significand,se:u16)->Res
+    requires sp.fits(),
+{
+    let mut rep=Repr::empty();
+    render_extended(&mut rep,sig,se,sp.conv,sp.prec,sp.flags&ALT!=0);
+    sp.float_parts(out,&rep)
 }
 impl Spec {
-    // The reference raises status flags for every caller, so the last argument
-    // of the positional and wide callers makes no difference.
-    fn floating(&self, out: &mut Out<'_>, bits: u64, _flags: bool) -> Res {
-        if !matches!(self.conv, b'a' | b'A') && (bits >> 52) & 0x7ff != 0x7ff {
-            return super::float80_decimal::decimal64(self, out, bits);
-        }
-        self.floating_buffered(out, bits)
-    }
-    // Keep the large byte representation out of every generic caller's frame.
-    #[inline(never)]
-    fn floating_buffered(&self, out: &mut Out<'_>, bits: u64) -> Res {
-        let mut rep = super::float_fmt::Repr::empty();
-        super::float_fmt::render_into(&mut rep, bits, self.conv, self.prec, self.flags & ALT != 0)
-            .ok_or(EOVERFLOW)?;
-        self.float_parts(out, &rep)
-    }
-    fn floating80(&self, out: &mut Out<'_>, sig: Significand, se: u16) -> Res {
-        if !matches!(self.conv, b'a' | b'A') && (se & 0x7fff) != 0x7fff {
-            return super::float80_decimal::decimal80(self, out, sig, se);
-        }
-        self.floating80_buffered(out, sig, se)
-    }
-    // Hex/special representation and exact-decimal scratch must never be
-    // reserved in the same frame, including through compiler inlining.
-    #[inline(never)]
-    fn floating80_buffered(&self, out: &mut Out<'_>, sig: Significand, se: u16) -> Res {
-        let mut rep = super::float_fmt::Repr::empty();
-        render_extended(
-            &mut rep,
-            sig,
-            se,
-            self.conv,
-            self.prec,
-            self.flags & ALT != 0,
-        )
-        .ok_or(EOVERFLOW)?;
-        self.float_parts(out, &rep)
-    }
-    fn float_parts(&self, out: &mut Out<'_>, rep: &super::float_fmt::Repr) -> Res {
-        let sign = if rep.negative {
-            b"-"
-        } else if self.flags & PLUS != 0 {
-            b"+"
-        } else if self.flags & SPACE != 0 {
-            b" "
-        } else {
-            b"".as_slice()
-        };
-        let content = rep.n + sign.len() + rep.zeros;
-        if content > i32::MAX as usize {
-            return Err(EOVERFLOW);
-        }
-        let pad = width_padding(self.width, content);
-        let zeros = rep.ordinary && self.flags & (LEFT | ZERO) == ZERO;
-        if !zeros && self.flags & LEFT == 0 {
-            out.repeat(b' ', pad)?;
-        }
-        if rep.ordinary && matches!(self.conv, b'a' | b'A') {
-            let (radix, rest) = rep.bytes().split_at_checked(2).ok_or(EOVERFLOW)?;
-            let mut prefix = [0; 3];
-            for (to, from) in prefix.iter_mut().zip(sign.iter().chain(radix)) {
-                *to = *from;
+    /// Prints a number in hexadecimal, or the name of one that is not finite, in the field.
+    fn float_parts(&self,out:&mut Out<'_>,rep:&Repr)->(r:Res)
+        requires self.fits(),rep.roomy(),rep.ordinary ==> 2<=rep.amount(),!rep.ordinary ==> rep.zeros==0,rep.zeros<=MAX,
+        ensures
+            r.is_ok() ==> final(out).text().len()>=old(out).text().len()+self.width,
+            // A field that is too long prints nothing.
+            rep.amount()+rep.zeros>MAX ==> r==Err::<(),i32>(EOVERFLOW) && final(out).text()==old(out).text(),
+    {
+        let sign:&[u8]=if rep.negative {&[b'-']}
+            else if self.flags&PLUS!=0 {&[b'+']}
+            else if self.flags&SPACE!=0 {&[b' ']}
+            else {&[]};
+        let text=rep.bytes();
+        let content=text.len()+sign.len()+rep.zeros;
+        if content>0x7fff_ffff {return Err(EOVERFLOW);}
+        let pad=width_padding(self.width,content);
+        let zeros=rep.ordinary && self.flags&(LEFT|ZERO)==ZERO;
+        if !zeros && self.flags&LEFT==0 {out.repeat(b' ',pad)?;}
+        if rep.ordinary {
+            let mut prefix=[0,*at(text,0),*at(text,1)];
+            let mut start=1;
+            if sign.len()!=0 {
+                prefix[0] = *at(sign,0);
+                start=0;
             }
-            out.bytes(prefix.get(..sign.len() + 2).ok_or(EOVERFLOW)?)?;
-            if zeros {
-                out.repeat(b'0', pad)?;
-            }
-            if out.is_stream() || rep.zeros != 0 {
-                fragments::hexadecimal(out, rest, rep.zeros)?;
-            } else {
-                out.bytes(rest)?;
-            }
+            out.bytes(tail(&prefix,start))?;
+            if zeros {out.repeat(b'0',pad)?;}
+            let rest=tail(text,2);
+            if out.is_stream() || rep.zeros!=0 {fragments::hexadecimal(out,rest,rep.zeros)?;} else {out.bytes(rest)?;}
         } else {
             out.bytes(sign)?;
-            if zeros {
-                out.repeat(b'0', pad)?;
-            }
-            if rep.ordinary && out.is_stream() {
-                fragments::text(out, rep.bytes(), rep.top)?;
-            } else {
-                out.bytes(rep.bytes())?;
-            }
+            out.bytes(text)?;
         }
-        if self.flags & LEFT != 0 {
-            out.repeat(b' ', pad)?;
-        }
+        if self.flags&LEFT!=0 {out.repeat(b' ',pad)?;}
         Ok(())
     }
+}
 }
 /// One conversion of a double without flags or width, terminated. The length,
 /// or nothing if it does not fit.
@@ -453,25 +445,11 @@ pub(super) fn plain(dst: &mut [u8], conv: u8, prec: usize, bits: u64) -> Option<
     };
     let cap = dst.len();
     let mut out = Out::new(Target::Buffer(Array::over(dst)));
-    sp.floating(&mut out, bits, true).ok()?;
+    double(&sp, &mut out, bits).ok()?;
     let len = out.terminate();
     (len < cap).then_some(len)
 }
 verus! {
-/// Floating output is code without a proof. It prints only through `out`. Its unsafe parts
-/// are the asm of `float_fmt.rs`, which reads the rounding and the masks of the floating
-/// point unit and records exceptions. It touches no memory but variables of its own.
-#[verifier::external_body]
-#[inline(always)]
-fn double(sp:&Spec,out:&mut Out<'_>,bits:u64)->Res
-    requires sp.fits(),
-{sp.floating(out,bits,true)}
-#[verifier::external_body]
-#[inline(always)]
-fn long_double(sp:&Spec,out:&mut Out<'_>,sig:Significand,se:u16)->Res
-    requires sp.fits(),
-{sp.floating80(out,sig,se)}
-
 /// The conversion prints a floating number.
 fn is_float(conv:u8)->(r:bool)
     ensures r==matches!(conv,b'a'|b'A'|b'e'|b'E'|b'f'|b'F'|b'g'|b'G'),

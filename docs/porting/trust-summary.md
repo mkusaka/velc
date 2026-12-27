@@ -10,7 +10,7 @@ Made by `tools/ledger/ledger.py` from [the ledger](trust-ledger.tsv); do not edi
 | --- | ---: | ---: | ---: | ---: | ---: |
 | asm | 5 | 63 | 275 | 68 | 280 |
 | assume-specification | 3 | 0 | 0 | 3 | 3 |
-| external-body | 488 | 17 | 8 | 505 | 496 |
+| external-body | 488 | 20 | 12 | 508 | 500 |
 | external-spec | 1 | 0 | 0 | 1 | 1 |
 | ghost-assume-new | 89 | 0 | 0 | 89 | 89 |
 | global-asm | 143 | 23 | 71 | 166 | 214 |
@@ -22,7 +22,7 @@ Made by `tools/ledger/ledger.py` from [the ledger](trust-ledger.tsv); do not edi
 | unsafe-extern | 172 | 11 | 8 | 183 | 180 |
 | unsafe-fn | 1519 | 109 | 71 | 1628 | 1590 |
 | unsafe-impl | 10 | 0 | 0 | 10 | 10 |
-| **all** | 5649 | 421 | 746 | 6070 | 6395 |
+| **all** | 5649 | 424 | 750 | 6073 | 6399 |
 
 | unsafe keyword only | common | only aarch64 | only x86_64 | aarch64 | x86_64 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -41,9 +41,9 @@ Not in a shipped object: ghost, external-body: 6; ghost, external-spec: 1; test,
 | body proven | 411 | 32 | 0 | 0 | 29 | 50 | 0 | 0 | 28 | 2 | 2 | 5 | 347 | 0 | 906 |
 | partly | 5 | 2 | 0 | 0 | 2 | 5 | 0 | 0 | 2 | 0 | 2 | 2 | 136 | 0 | 156 |
 | model only | 0 | 2 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 6 |
-| external_body trusted | 6 | 1 | 0 | 0 | 30 | 81 | 0 | 0 | 6 | 11 | 2 | 7 | 315 | 0 | 459 |
+| external_body trusted | 6 | 1 | 0 | 0 | 30 | 81 | 0 | 0 | 6 | 11 | 2 | 7 | 318 | 0 | 462 |
 | assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| unverified | 11 | 0 | 1 | 1 | 36 | 535 | 38 | 2 | 32 | 183 | 116 | 2 | 2409 | 0 | 3366 |
+| unverified | 11 | 0 | 1 | 1 | 36 | 535 | 38 | 2 | 32 | 183 | 116 | 2 | 2406 | 0 | 3363 |
 | **all** | 433 | 37 | 1 | 1 | 98 | 672 | 38 | 2 | 68 | 196 | 122 | 16 | 3209 | 0 | 4893 |
 
 Whether a proof is possible, against what is proven:
@@ -52,7 +52,7 @@ Whether a proof is possible, against what is proven:
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | verus | 526 | 12 | 0 | 50 | 0 | 238 | 826 |
 | other | 3 | 3 | 4 | 80 | 0 | 697 | 787 |
-| boundary | 377 | 141 | 2 | 329 | 0 | 2400 | 3249 |
+| boundary | 377 | 141 | 2 | 332 | 0 | 2397 | 3249 |
 | unknown | 0 | 0 | 0 | 0 | 0 | 31 | 31 |
 
 Provable with Verus and not proven: 300.
@@ -64,9 +64,9 @@ Provable with Verus and not proven: 300.
 | body proven | 359 | 32 | 0 | 0 | 29 | 50 | 0 | 0 | 28 | 2 | 2 | 5 | 347 | 2 | 856 |
 | partly | 5 | 2 | 0 | 0 | 2 | 6 | 0 | 0 | 2 | 0 | 2 | 2 | 138 | 0 | 159 |
 | model only | 0 | 2 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 6 |
-| external_body trusted | 6 | 1 | 0 | 0 | 30 | 81 | 0 | 0 | 6 | 11 | 2 | 7 | 298 | 0 | 442 |
+| external_body trusted | 6 | 1 | 0 | 0 | 30 | 81 | 0 | 0 | 6 | 11 | 2 | 7 | 305 | 0 | 449 |
 | assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| unverified | 12 | 0 | 1 | 1 | 42 | 550 | 38 | 2 | 32 | 183 | 116 | 2 | 2525 | 0 | 3504 |
+| unverified | 12 | 0 | 1 | 1 | 42 | 550 | 38 | 2 | 32 | 183 | 116 | 2 | 2518 | 0 | 3497 |
 | **all** | 382 | 37 | 1 | 1 | 104 | 688 | 38 | 2 | 68 | 196 | 122 | 16 | 3310 | 2 | 4967 |
 
 Whether a proof is possible, against what is proven:
@@ -75,7 +75,7 @@ Whether a proof is possible, against what is proven:
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | verus | 475 | 12 | 0 | 50 | 0 | 234 | 771 |
 | other | 3 | 4 | 4 | 80 | 0 | 715 | 806 |
-| boundary | 378 | 143 | 2 | 312 | 0 | 2521 | 3356 |
+| boundary | 378 | 143 | 2 | 319 | 0 | 2514 | 3356 |
 | unknown | 0 | 0 | 0 | 0 | 0 | 34 | 34 |
 
 Provable with Verus and not proven: 296.
@@ -98,6 +98,6 @@ Functions in `docs/porting/checks/`, by tool. A check is evidence and no proof: 
 
 | tool | ok | found | survived | equal | undecided | not-executable | functions | shipped rows in functions that ran |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| fuzz | 1091 | 0 | 0 | 0 | 0 | 0 | 1091 | 642 |
+| fuzz | 1087 | 0 | 0 | 0 | 0 | 0 | 1087 | 647 |
 | mutation | 41 | 0 | 9 | 6 | 1 | 0 | 57 | 22 |
-| pbt | 401 | 0 | 0 | 0 | 0 | 117 | 518 | 898 |
+| pbt | 405 | 0 | 0 | 0 | 0 | 117 | 522 | 926 |

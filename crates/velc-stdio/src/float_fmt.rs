@@ -1,6 +1,8 @@
+#![allow(clippy::byte_char_slices, clippy::manual_range_contains)] // as the verifier reads them
+use super::caller::{at_mut, head};
 use vstd::prelude::*;
-/// The longest text is hexadecimal with a sign, 28 places and an exponent.
-pub const CAP: usize = 48;
+#[cfg(verus_keep_ghost)]
+use vstd::std_specs::bits::{axiom_u64_leading_zeros, u64_leading_zeros};
 verus! {
 pub(super) fn round_up(mode:u16,negative:bool,first:u8,tail:bool,odd:bool)->(r:bool)
  ensures r==(if mode==1{negative&&(first!=0||tail)}
@@ -71,101 +73,194 @@ fn signaling64(frac:u64)->(r:bool)
     ensures r==(0<frac<2_251_799_813_685_248u64)
 {frac>0 && frac<2_251_799_813_685_248u64}
 
-}
-pub struct Repr {
-    storage: [u8; CAP],
-    pub n: usize,
-    pub negative: bool,
-    pub ordinary: bool,
+/// A number in hexadecimal, or the name of one that is not finite, without its sign. The
+/// longest text has 28 places and an exponent.
+pub(super) struct Repr {
+    pub(super) storage:[u8;48],
+    pub(super) n:usize,
+    pub(super) negative:bool,
+    /// The number is finite.
+    pub(super) ordinary:bool,
     /// Zeros after the last hexadecimal digit, which are not in the text.
-    pub(super) zeros: usize,
-    /// Decimal exponent before rounding, zero for a zero.
-    pub(super) top: i32,
+    pub(super) zeros:usize,
 }
 impl Repr {
-    pub(super) fn empty() -> Self {
-        Self {
-            storage: [0; CAP],
-            n: 0,
-            negative: false,
-            ordinary: false,
-            zeros: 0,
-            top: 0,
+    pub(super) open spec fn amount(self)->int {self.n as int}
+    pub(super) open spec fn roomy(self)->bool {0<=self.amount()<=48}
+    /// Only the text changed.
+    pub(super) open spec fn like(self,old:Self)->bool {
+        self.negative==old.negative && self.ordinary==old.ordinary && self.zeros==old.zeros
+    }
+    pub(super) fn empty()->(r:Self)
+        ensures r.amount()==0,r.zeros==0,
+    {Self{storage:[0;48],n:0,negative:false,ordinary:false,zeros:0}}
+    pub(super) fn emit(&mut self,b:u8)
+        requires 0<=old(self).amount()<48,
+        ensures final(self).like(*old(self)),final(self).amount()==old(self).amount()+1,
+    {
+        *at_mut(&mut self.storage,self.n)=b;
+        self.n+=1;
+    }
+    pub(super) fn bytes_into(&mut self,s:&[u8])
+        requires 0<=old(self).amount(),old(self).amount()+s.len()<=48,
+        ensures final(self).like(*old(self)),final(self).amount()==old(self).amount()+s.len(),
+    {
+        let mut i=0;
+        while i<s.len()
+            invariant
+                self.like(*old(self)),self.amount()==old(self).amount()+i,i<=s.len(),0<=old(self).amount(),
+                old(self).amount()+s.len()<=48,
+            decreases s.len()-i,
+        {
+            self.emit(s[i]);
+            i+=1;
         }
     }
-    pub(super) fn emit(&mut self, b: u8) -> Option<()> {
-        *self.storage.get_mut(self.n)? = b;
-        self.n += 1;
-        Some(())
+    pub(super) fn bytes(&self)->(r:&[u8])
+        requires self.roomy(),
+        ensures r.len()==self.amount(),
+    {head(&self.storage,self.n)}
+    /// How many of the `all` hexadecimal places to write as text.
+    pub(super) fn places(&mut self,precision:Option<usize>,all:usize)->(r:usize)
+        ensures
+            r<=all,final(self).amount()==old(self).amount(),final(self).negative==old(self).negative,
+            final(self).ordinary==old(self).ordinary,final(self).zeros<=asked(precision),
+    {
+        let p=match precision {Some(p)=>p,None=>all};
+        if p>all {
+            self.zeros=p-all;
+            all
+        } else {
+            self.zeros=0;
+            p
+        }
     }
-    pub fn bytes(&self) -> &[u8] {
-        self.storage.get(..self.n).unwrap_or_default()
+    /// The name of a number that is not finite.
+    pub(super) fn name(&mut self,infinite:bool,upper:bool)
+        requires old(self).amount()==0,
+        ensures final(self).like(*old(self)),final(self).amount()==3,
+    {
+        let name:&[u8]=match (infinite,upper) {
+            (true,true)=>&[b'I',b'N',b'F'],
+            (true,false)=>&[b'i',b'n',b'f'],
+            (false,true)=>&[b'N',b'A',b'N'],
+            (false,false)=>&[b'n',b'a',b'n'],
+        };
+        self.bytes_into(name);
+    }
+    /// The exponent, whose size has at most five digits.
+    pub(super) fn exponent(&mut self,exp:i32,upper:bool)
+        requires -100000<exp<100000,0<=old(self).amount()<=41,
+        ensures final(self).like(*old(self)),old(self).amount()<=final(self).amount()<=old(self).amount()+7,
+    {
+        self.emit(if upper {b'P'} else {b'p'});
+        self.emit(if exp<0 {b'-'} else {b'+'});
+        let e=if exp<0 {(-exp) as u32} else {exp as u32};
+        if e>=10000 {self.emit(b'0'+(e/10000) as u8);}
+        if e>=1000 {self.emit(b'0'+((e/1000)%10) as u8);}
+        if e>=100 {self.emit(b'0'+((e/100)%10) as u8);}
+        if e>=10 {self.emit(b'0'+((e/10)%10) as u8);}
+        self.emit(b'0'+(e%10) as u8);
     }
 }
-pub(super) fn hex_digit(n: u8, upper: bool) -> u8 {
-    if n < 10 {
-        b'0' + n
-    } else if upper {
-        b'A' + (n - 10)
-    } else {
-        b'a' + (n - 10)
-    }
+/// The most places that a precision asks for.
+pub(super) open spec fn asked(precision:Option<usize>)->int {
+    match precision {Some(p)=>p as int,None=>0}
 }
-fn render_hex(
-    out: &mut Repr,
-    raw: i32,
-    frac: u64,
-    precision: Option<usize>,
-    alt: bool,
-    upper: bool,
-) -> Option<()> {
-    let (mut digits, exp) = if raw != 0 {
-        (frac | (1u64 << 52), raw - 1023)
-    } else if frac == 0 {
-        (0, 0)
+/// An upper case letter.
+pub(super) fn is_upper(c:u8)->(r:bool)
+    ensures r==(b'A'<=c<=b'Z'),
+{b'A'<=c && c<=b'Z'}
+pub(super) fn hex_digit(n:u8,upper:bool)->u8
+    requires n<16,
+{
+    if n<10 {b'0'+n} else if upper {b'A'+(n-10)} else {b'a'+(n-10)}
+}
+/// The highest bit of a fraction goes to bit 52.
+proof fn raised(frac:u64)
+    requires 0<frac<0x10_0000_0000_0000,
+    ensures
+        12<=u64_leading_zeros(frac)<64,
+        frac<<((52-(63-u64_leading_zeros(frac))) as u32)<0x20_0000_0000_0000,
+{
+    axiom_u64_leading_zeros(frac);
+    let z=u64_leading_zeros(frac) as u64;
+    if z<12 {
+        let k=sub(63,z);
+        assert((frac>>k)&1==0) by(bit_vector) requires frac<0x10_0000_0000_0000u64,52<=k<64;
+    }
+    let up=(52-(63-u64_leading_zeros(frac))) as u32;
+    assert((frac<<up)<0x20_0000_0000_0000) by(bit_vector)
+        requires frac>>sub(64,z)==0,12<=z<64,up as u64==sub(z,11);
+}
+/// Rounding to `52-shift` bits gives at most the next power of two.
+proof fn carried(value:u64,shift:u32,r:u64)
+    requires value<0x20_0000_0000_0000,shift<=52,r==value>>shift || r==add(value>>shift,1),
+    ensures r<<shift<=0x20_0000_0000_0000,
+{
+    assert(r<<shift<=0x20_0000_0000_0000) by(bit_vector)
+        requires shift<=52,r==value>>shift || r==add(value>>shift,1),value<0x20_0000_0000_0000;
+}
+fn render_hex(out:&mut Repr,raw:i32,frac:u64,precision:Option<usize>,alt:bool,upper:bool)
+    requires 0<=raw<2047,frac<0x10_0000_0000_0000,old(out).amount()==0,
+    ensures
+        2<=final(out).amount()<=48,final(out).ordinary==old(out).ordinary,final(out).zeros<=asked(precision),
+{
+    let (mut digits,exp)=if raw!=0 {
+        assert((frac|0x10_0000_0000_0000)<0x20_0000_0000_0000) by(bit_vector) requires frac<0x10_0000_0000_0000;
+        (frac|0x10_0000_0000_0000,raw-1023)
+    } else if frac==0 {
+        (0,0)
     } else {
-        let leading = 63 - frac.leading_zeros();
-        (frac << (52 - leading), leading as i32 - 1074)
+        proof {raised(frac);}
+        let leading=63-frac.leading_zeros();
+        (frac<<(52-leading),leading as i32-1074)
     };
-    let mut p = out.places(precision, 13);
-    let has_fraction = digits & ((1u64 << 52) - 1) != 0;
-    raise_hex_flags_masked(raw == 0 && frac != 0, has_fraction);
-    if p < 13 {
-        let shift = hex_shift(p as u32);
-        digits = round_hex(digits, shift, rounding(), out.negative) << shift;
+    let mut p=out.places(precision,13);
+    let has_fraction=digits&0xf_ffff_ffff_ffff!=0;
+    raise_hex_flags_masked(raw==0 && frac!=0,has_fraction);
+    if p<13 {
+        let shift=hex_shift(p as u32);
+        let kept=round_hex(digits,shift,rounding(),out.negative);
+        proof {
+            assert(digits>>shift<0x20_0000_0000_0000) by(bit_vector) requires digits<0x20_0000_0000_0000;
+            carried(digits,shift,kept);
+        }
+        digits=kept<<shift;
     }
     if precision.is_none() {
-        while p != 0 && (digits >> (4 * (13 - p))) & 15 == 0 {
-            p -= 1;
+        while p!=0 && (digits>>(4*(13-p)))&15==0
+            invariant p<=13,
+            decreases p,
+        {
+            p-=1;
         }
     }
-    out.emit(b'0')?;
-    out.emit(if upper { b'X' } else { b'x' })?;
-    out.emit(hex_digit((digits >> 52) as u8, upper))?;
-    if p != 0 || alt {
-        out.emit(b'.')?;
+    assert(digits>>52<=2) by(bit_vector) requires digits<=0x20_0000_0000_0000;
+    out.emit(b'0');
+    out.emit(if upper {b'X'} else {b'x'});
+    out.emit(hex_digit((digits>>52) as u8,upper));
+    if p!=0 || alt {out.emit(b'.');}
+    let ghost start=out.amount();
+    let mut i=1;
+    while i<=p
+        invariant
+            1<=i<=p+1,p<=13,out.amount()==start+i-1,3<=start<=4,out.ordinary==old(out).ordinary,
+            out.zeros<=asked(precision),
+        decreases p+1-i,
+    {
+        let digit=digits>>(4*(13-i));
+        assert(digit&15<16) by(bit_vector);
+        out.emit(hex_digit((digit&15) as u8,upper));
+        i+=1;
     }
-    for i in 1..=p {
-        out.emit(hex_digit(((digits >> (4 * (13 - i))) & 15) as u8, upper))?;
-    }
-    out.emit(if upper { b'P' } else { b'p' })?;
-    out.emit(if exp < 0 { b'-' } else { b'+' })?;
-    let e = exp.unsigned_abs();
-    if e >= 1000 {
-        out.emit(b'0' + (e / 1000) as u8)?;
-    }
-    if e >= 100 {
-        out.emit(b'0' + ((e / 100) % 10) as u8)?;
-    }
-    if e >= 10 {
-        out.emit(b'0' + ((e / 10) % 10) as u8)?;
-    }
-    out.emit(b'0' + (e % 10) as u8)
+    out.exponent(exp,upper);
 }
 // An ordinary masked x87 addition records only the precision sticky flag.
 // Do not write control registers or change MXCSR. The helper is intentionally
 // not used when precision traps are enabled: trap parity is outside scope.
 #[cfg(target_arch = "x86_64")]
+#[verifier::external_body]
 pub(super) fn raise_hex_flags_masked(denormal: bool, fraction: bool) {
     if !denormal && !fraction {
         return;
@@ -208,6 +303,7 @@ pub(super) fn raise_hex_flags_masked(denormal: bool, fraction: bool) {
 // The AArch64 default environment has no denormal-operand status, so only an
 // inexact conversion is observable. A real addition records it in FPSR.
 #[cfg(target_arch = "aarch64")]
+#[verifier::external_body]
 pub(super) fn raise_hex_flags_masked(_denormal: bool, fraction: bool) {
     if fraction {
         let tiny = f64::from_bits((1023u64 - 100) << 52);
@@ -220,6 +316,7 @@ pub(super) fn raise_hex_flags_masked(_denormal: bool, fraction: bool) {
 }
 
 #[cfg(target_arch = "x86_64")]
+#[verifier::external_body]
 pub(super) fn rounding() -> u16 {
     let mut x = 0u16;
     // SysV x87 control word is the rounding source for long-double arithmetic.
@@ -228,6 +325,7 @@ pub(super) fn rounding() -> u16 {
 }
 /// Current rounding in the shared encoding: 0 nearest, 1 down, 2 up, 3 zero.
 #[cfg(target_arch = "aarch64")]
+#[verifier::external_body]
 pub(super) fn rounding() -> u16 {
     let control: u64;
     // SAFETY: FPCR is readable at EL0.
@@ -235,6 +333,7 @@ pub(super) fn rounding() -> u16 {
     [0, 2, 1, 3][(control >> 22) as usize & 3]
 }
 #[cfg(target_arch = "x86_64")]
+#[verifier::external_body]
 fn wide_signaling_load(bits: u64) {
     let mut control = 0u16;
     unsafe {
@@ -256,42 +355,29 @@ fn wide_signaling_load(bits: u64) {
 fn wide_signaling_load(_bits: u64) {
     raise80_invalid();
 }
-// Hexadecimal and special values of a double, and nothing else.
 // Write directly to the caller's sole representation slot. Returning
-// Option<Repr> by value can reserve several large copies across call frames.
+// a Repr by value can reserve several large copies across call frames.
+/// Hexadecimal and special values of a double, and nothing else.
 #[inline(never)]
-pub(super) fn render_into(
-    out: &mut Repr,
-    bits: u64,
-    conv: u8,
-    precision: Option<usize>,
-    alt: bool,
-) -> Option<()> {
-    let raw = ((bits >> 52) & 2047) as i32;
-    let frac = bits & ((1u64 << 52) - 1);
-    let upper = conv.is_ascii_uppercase();
-    out.n = 0;
-    out.negative = bits >> 63 != 0;
-    out.ordinary = raw != 2047;
-    if raw == 2047 {
-        if signaling64(frac) {
-            wide_signaling_load(bits);
-        }
-        let rep = match (frac == 0, upper) {
-            (true, true) => b"INF",
-            (true, false) => b"inf",
-            (false, true) => b"NAN",
-            _ => b"nan",
-        };
-        for &b in rep {
-            out.emit(b)?;
-        }
-        return Some(());
+pub(super) fn render_into(out:&mut Repr,bits:u64,conv:u8,precision:Option<usize>,alt:bool)
+    requires old(out).amount()==0,old(out).zeros==0,
+    ensures
+        final(out).roomy(),final(out).ordinary==((bits>>52)&0x7ff!=0x7ff),final(out).ordinary ==> 2<=final(out).amount(),
+        final(out).zeros<=asked(precision),!final(out).ordinary ==> final(out).zeros==0,
+{
+    assert((bits>>52)&0x7ff<=0x7ff && bits&0xf_ffff_ffff_ffff<0x10_0000_0000_0000) by(bit_vector);
+    let raw=((bits>>52)&0x7ff) as i32;
+    let frac=bits&0xf_ffff_ffff_ffff;
+    let upper=is_upper(conv);
+    out.negative=bits>>63!=0;
+    out.ordinary=raw!=0x7ff;
+    if raw==0x7ff {
+        if signaling64(frac) {wide_signaling_load(bits);}
+        out.name(frac==0,upper);
+    } else {
+        render_hex(out,raw,frac,precision,alt,upper);
     }
-    render_hex(out, raw, frac, precision, alt, upper)
 }
-
-verus! {
 #[cfg(target_arch = "x86_64")]
 #[inline(always)]
 pub fn stack_alignment80(low:u8)->(pad:usize)
@@ -344,87 +430,86 @@ fn exponent80(raw:u16,norm:u32,nonzero:bool)->(e:i32)
 {
     if !nonzero {0} else if raw==0 {-16382-norm as i32} else {raw as i32-16383}
 }
-}
-
+/// Rounding to `64-shift` bits gives at most the next power of two.
 #[cfg(target_arch = "x86_64")]
-pub(super) fn render80_into(
-    out: &mut Repr,
-    sig: u64,
-    sign_exponent: u16,
-    conv: u8,
-    precision: Option<usize>,
-    alt: bool,
-) -> Option<()> {
-    let negative = sign_exponent >> 15 != 0;
-    let raw = sign_exponent & 0x7fff;
-    let upper = conv.is_ascii_uppercase();
-    out.n = 0;
-    out.negative = negative;
-    out.ordinary = raw != 0x7fff;
-    if !out.ordinary {
-        let tail = match (sig == 1u64 << 63, upper) {
-            (true, true) => b"INF",
-            (true, false) => b"inf",
-            (false, true) => b"NAN",
-            (false, false) => b"nan",
-        };
+proof fn carried80(value:u64,shift:u32,r:u64)
+    requires 3<=shift<=63,r==value>>shift || r==add(value>>shift,1),
+    ensures (r as u128)<<((shift+1) as u32)<=0x2_0000_0000_0000_0000,
+{
+    let up=(shift+1) as u32;
+    assert((r as u128)<<up<=0x2_0000_0000_0000_0000) by(bit_vector)
+        requires 3<=shift<=63,up==add(shift,1),r==value>>shift || r==add(value>>shift,1);
+}
+/// The same for a long double.
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+pub(super) fn render80_into(out:&mut Repr,sig:u64,sign_exponent:u16,conv:u8,precision:Option<usize>,alt:bool)
+    requires old(out).amount()==0,old(out).zeros==0,
+    ensures
+        final(out).roomy(),final(out).ordinary==(sign_exponent&0x7fff!=0x7fff),final(out).ordinary ==> 2<=final(out).amount(),
+        final(out).zeros<=asked(precision),!final(out).ordinary ==> final(out).zeros==0,
+{
+    let negative=sign_exponent>>15!=0;
+    assert(sign_exponent&0x7fff<=0x7fff) by(bit_vector);
+    let raw=sign_exponent&0x7fff;
+    let upper=is_upper(conv);
+    out.negative=negative;
+    out.ordinary=raw!=0x7fff;
+    if raw==0x7fff {
         // Comparisons in the native formatter raise invalid for signaling
         // NaNs. Only mask-valid, canonical SysV input encodings are claimed.
-        if sig & 0x4000_0000_0000_0000 == 0 && sig != 1u64 << 63 {
-            raise80_invalid();
-        }
-        out.bytes_into(tail)?;
-        return Some(());
+        if sig&0x4000_0000_0000_0000==0 && sig!=0x8000_0000_0000_0000 {raise80_invalid();}
+        out.name(sig==0x8000_0000_0000_0000,upper);
+        return;
     }
-    let leading = if sig == 0 { 0 } else { sig.leading_zeros() };
-    let exp = exponent80(raw, leading, sig != 0);
-    let sig = sig << leading;
-    let mut p = out.places(precision, 16);
-    raise_hex_flags_masked(raw == 0 && sig != 0, sig << 1 != 0);
-    let packed = if p < 16 {
-        let sh = hex_discard80(p as u32);
-        (rounded80(sig, sh, rounding(), negative) as u128) << (sh + 1)
+    proof {axiom_u64_leading_zeros(sig);}
+    let leading=if sig==0 {0} else {sig.leading_zeros()};
+    let exp=exponent80(raw,leading,sig!=0);
+    let sig=sig<<leading;
+    let mut p=out.places(precision,16);
+    raise_hex_flags_masked(raw==0 && sig!=0,sig<<1!=0);
+    let packed=if p<16 {
+        let sh=hex_discard80(p as u32);
+        let kept=rounded80(sig,sh,rounding(),negative);
+        proof {
+            assert(sig>>sh<0x2000_0000_0000_0000) by(bit_vector) requires 3<=sh<=63;
+            carried80(sig,sh,kept);
+        }
+        (kept as u128)<<(sh+1)
     } else {
-        (sig as u128) << 1
+        assert((sig as u128)<<1<=0x2_0000_0000_0000_0000) by(bit_vector);
+        (sig as u128)<<1
     };
     if precision.is_none() {
-        while p != 0 && (packed >> (4 * (16 - p))) & 15 == 0 {
-            p -= 1;
+        while p!=0 && (packed>>(4*(16-p)))&15==0
+            invariant p<=16,
+            decreases p,
+        {
+            p-=1;
         }
     }
-    out.bytes_into(if upper { b"0X" } else { b"0x" })?;
-    out.emit(hex_digit((packed >> 64) as u8, upper))?;
-    if p != 0 || alt {
-        out.emit(b'.')?;
+    assert(packed>>64<=2) by(bit_vector) requires packed<=0x2_0000_0000_0000_0000;
+    out.emit(b'0');
+    out.emit(if upper {b'X'} else {b'x'});
+    out.emit(hex_digit((packed>>64) as u8,upper));
+    if p!=0 || alt {out.emit(b'.');}
+    let ghost start=out.amount();
+    let mut i=1;
+    while i<=p
+        invariant
+            1<=i<=p+1,p<=16,out.amount()==start+i-1,3<=start<=4,out.ordinary==(sign_exponent&0x7fff!=0x7fff),
+            out.zeros<=asked(precision),
+        decreases p+1-i,
+    {
+        let digit=packed>>(4*(16-i));
+        assert(digit&15<16) by(bit_vector);
+        out.emit(hex_digit((digit&15) as u8,upper));
+        i+=1;
     }
-    for i in 1..=p {
-        out.emit(hex_digit(((packed >> (4 * (16 - i))) & 15) as u8, upper))?;
-    }
-    out.emit(if upper { b'P' } else { b'p' })?;
-    out.emit(if exp < 0 { b'-' } else { b'+' })?;
-    let e = exp.unsigned_abs();
-    for scale in [10000, 1000, 100, 10, 1] {
-        if e >= scale || scale == 1 {
-            out.emit(b'0' + ((e / scale) % 10) as u8)?;
-        }
-    }
-    Some(())
-}
-impl Repr {
-    /// How many of the `all` hexadecimal places to write as text.
-    pub(super) fn places(&mut self, precision: Option<usize>, all: usize) -> usize {
-        let p = precision.unwrap_or(all);
-        self.zeros = p.saturating_sub(all);
-        p.min(all)
-    }
-    pub(super) fn bytes_into(&mut self, s: &[u8]) -> Option<()> {
-        for &b in s {
-            self.emit(b)?;
-        }
-        Some(())
-    }
+    out.exponent(exp,upper);
 }
 #[cfg(target_arch = "x86_64")]
+#[verifier::external_body]
 fn raise80_invalid() {
     let mut cw = 0u16;
     unsafe {
@@ -443,9 +528,11 @@ fn raise80_invalid() {
     }
 }
 #[cfg(target_arch = "aarch64")]
+#[verifier::external_body]
 pub(super) fn raise80_invalid() {
     // SAFETY: zero divided by zero only records the invalid status.
     unsafe {
         core::arch::asm!("fdiv {z:d}, {z:d}, {z:d}", z = inout(vreg) 0.0f64 => _, options(nostack));
     }
+}
 }
