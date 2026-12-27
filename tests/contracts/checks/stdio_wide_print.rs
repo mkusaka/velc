@@ -1,7 +1,7 @@
 //! hooks: stdio crates/velc-stdio/src/wide_print.rs
 use super::*;
 use crate::pbt::*;
-use crate::stdio_streams::*;
+use crate::stdio_streams::{locale, *};
 
 check!(wide_encodable, 20000, |d| {
     let utf = d.bool();
