@@ -288,6 +288,14 @@ pub mod c {
         pub fn waitpid(pid: c_int, status: *mut c_int, flags: c_int) -> c_int;
         pub fn _exit(code: c_int) -> !;
         pub fn syscall(number: i64, ...) -> i64;
+        pub fn getppid() -> c_int;
+        pub fn mkdir(path: *const u8, mode: u32) -> c_int;
+        pub fn rmdir(path: *const u8) -> c_int;
+        pub fn unlink(path: *const u8) -> c_int;
+        pub fn symlink(to: *const u8, path: *const u8) -> c_int;
+        pub fn chdir(path: *const u8) -> c_int;
+        pub fn getcwd(to: *mut u8, n: usize) -> *mut u8;
+        pub fn ftruncate(fd: c_int, n: i64) -> c_int;
     }
     /// The compiler must not leave out a block that is only made and freed, because then it
     /// takes for granted that there was memory.
@@ -317,6 +325,73 @@ pub fn file(from: &[u8]) -> c_int {
         assert!(fd >= 0 && c::write(fd, from.as_ptr(), from.len()) == from.len() as isize && c::lseek(fd, 0, 0) == 0);
         fd
     }
+}
+/// A directory of its own for one case, whose files are named 0 to 9. It goes with the value; what
+/// a case that crashed left there goes with the next case, because the name is that of the parent.
+pub struct Folder([u8; 40], usize);
+impl Folder {
+    pub fn new() -> Self {
+        // SAFETY: strings.
+        unsafe {
+            let mut f = Folder([0; 40], 0);
+            f.1 = "/tmp/velc-pbt-".len();
+            f.0[..f.1].copy_from_slice(b"/tmp/velc-pbt-");
+            let parent = c::getppid();
+            for shift in (0..32).step_by(4) {
+                f.0[f.1] = b'a' + (parent >> shift & 15) as u8;
+                f.1 += 1;
+            }
+            f.clear();
+            assert!(c::mkdir(f.path().as_ptr(), 0o700) == 0);
+            f
+        }
+    }
+    /// Its path and a zero.
+    pub fn path(&self) -> &[u8] {
+        &self.0[..=self.1]
+    }
+    /// The path of file k and a zero.
+    pub fn name(&self, k: usize) -> [u8; 40] {
+        assert!(k < 10);
+        let mut name = self.0;
+        name[self.1] = b'/';
+        name[self.1 + 1] = b'0' + k as u8;
+        name
+    }
+    /// Makes file k, with n bytes.
+    pub fn put(&self, k: usize, n: usize) {
+        // SAFETY: strings; no memory of a file is used.
+        unsafe {
+            let fd = c::open(self.name(k).as_ptr(), 0o102 | 0x80000, 0o600);
+            assert!(fd >= 0 && c::ftruncate(fd, n as i64) == 0 && c::close(fd) == 0);
+        }
+    }
+    fn clear(&self) {
+        // SAFETY: strings.
+        unsafe {
+            for k in 0..10 {
+                c::unlink(self.name(k).as_ptr());
+                c::rmdir(self.name(k).as_ptr());
+            }
+            c::rmdir(self.path().as_ptr());
+        }
+    }
+}
+impl Drop for Folder {
+    fn drop(&mut self) {
+        self.clear();
+    }
+}
+/// Whether the current directory is the one with this path.
+pub fn is_here(path: &[u8]) -> bool {
+    let mut room = [0; 100];
+    // SAFETY: the room is that long.
+    unsafe { !c::getcwd(room.as_mut_ptr(), room.len()).is_null() && room.starts_with(path) }
+}
+/// Whether this descriptor is open.
+pub fn is_open(fd: c_int) -> bool {
+    // SAFETY: no memory is used.
+    unsafe { c::fcntl(fd, 1) >= 0 }
 }
 /// A string of at most `most` bytes in arena k; now and then the zero is the last byte that is there.
 pub fn some_string(d: &mut Draw, k: usize, most: usize) -> (*mut u8, usize) {

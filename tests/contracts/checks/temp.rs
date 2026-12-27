@@ -9,8 +9,10 @@ check!(kernel_entropy, 5000, |d| {
     d.fill(0);
     let base = d.place(0, n, 1);
     d.remember();
+    let mut room = Room::new(base, n);
     // Up to 256 bytes come at once and whole.
-    ensure!(kernel_fill(base, &Window { start, need }) == need && d.kept(base.add(start), need));
+    ensure!(kernel_fill(&mut room, &Window { start, need }) == need && d.kept(base.add(start), need));
+    ensure!(room.len() == n && room.addr() == base as usize);
     // The chance that 16 bytes stay as they are is nothing.
     ensure!(need < 16 || !d.kept(base, 0));
 });

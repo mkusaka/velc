@@ -76,7 +76,10 @@ class Source:
         while todo:
             path, text = todo.pop(0)
             for name in NAME.findall(text):
-                near = [(p, g) for p, g in self.names.of(path)["fn"].get(name, []) if g["ghost"] and g["contract"]]
+                # What the file means is there in every unit that includes the file.
+                units = [files for files in self.names.members.values() if path in files]
+                near = [(p, g) for p, g in self.names.of(path)["fn"].get(name, [])
+                        if g["ghost"] and g["contract"] and all(p in files for files in units)]
                 crate = path.split("/")[1]
                 near = ([x for x in near if x[0] == path] or [x for x in near if x[0].split("/")[1] == crate] or near)
                 for p, g in near:
