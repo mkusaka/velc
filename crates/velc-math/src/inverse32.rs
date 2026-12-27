@@ -60,7 +60,7 @@ macro_rules! op {
  ($n:ident,$t:ty,$i:literal) => {
     #[inline(always)] fn $n(a:$t,b:$t)->$t {
         let r;
-        unsafe{asm!(concat!($i," {a}, {b}"),a=inout(xmm_reg)a=>r,b=in(xmm_reg)b,options(nostack,nomem,preserves_flags));}
+        unsafe{asm!(concat!($i," {a}, {b}"),a=inout(xmm_reg)a=>r,b=in(xmm_reg)b,options(nostack,nomem));}
         r
     }
  }
@@ -94,7 +94,7 @@ fn bits(x: f32) -> u32 {
 fn widen(x: f32) -> f64 {
     let r;
     unsafe {
-        asm!("cvtss2sd {r}, {x}",r=lateout(xmm_reg)r,x=in(xmm_reg)x,options(nostack,nomem,preserves_flags));
+        asm!("cvtss2sd {r}, {x}",r=lateout(xmm_reg)r,x=in(xmm_reg)x,options(nostack,nomem));
     }
     r
 }
@@ -103,7 +103,7 @@ fn widen(x: f32) -> f64 {
 fn narrow(x: f64) -> f32 {
     let r;
     unsafe {
-        asm!("cvtsd2ss {r}, {x}",r=lateout(xmm_reg)r,x=in(xmm_reg)x,options(nostack,nomem,preserves_flags));
+        asm!("cvtsd2ss {r}, {x}",r=lateout(xmm_reg)r,x=in(xmm_reg)x,options(nostack,nomem));
     }
     r
 }
@@ -111,7 +111,7 @@ fn narrow(x: f64) -> f32 {
 #[inline(always)]
 fn root32(mut x: f32) -> f32 {
     unsafe {
-        asm!("sqrtss {x}, {x}",x=inout(xmm_reg)x,options(nostack,nomem,preserves_flags));
+        asm!("sqrtss {x}, {x}",x=inout(xmm_reg)x,options(nostack,nomem));
     }
     x
 }
@@ -119,7 +119,7 @@ fn root32(mut x: f32) -> f32 {
 #[inline(always)]
 fn root64(mut x: f64) -> f64 {
     unsafe {
-        asm!("sqrtsd {x}, {x}",x=inout(xmm_reg)x,options(nostack,nomem,preserves_flags));
+        asm!("sqrtsd {x}, {x}",x=inout(xmm_reg)x,options(nostack,nomem));
     }
     x
 }

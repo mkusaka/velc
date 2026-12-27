@@ -191,9 +191,7 @@ fn copy_sign80(x:u16,y:u16)->(r:u16)
 #[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn multiply(mut x: f64, y: f64) -> f64 {
-    unsafe {
-        asm!("mulsd {x}, {y}",x=inout(xmm_reg)x,y=in(xmm_reg)y,options(nostack,nomem,preserves_flags))
-    }
+    unsafe { asm!("mulsd {x}, {y}",x=inout(xmm_reg)x,y=in(xmm_reg)y,options(nostack,nomem)) }
     x
 }
 #[unsafe(no_mangle)]
@@ -238,9 +236,7 @@ global_asm!(include_str!("binary80.S"));
 #[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn multiply32(mut x: f32, y: f32) -> f32 {
-    unsafe {
-        asm!("mulss {x}, {y}",x=inout(xmm_reg)x,y=in(xmm_reg)y,options(nostack,nomem,preserves_flags))
-    }
+    unsafe { asm!("mulss {x}, {y}",x=inout(xmm_reg)x,y=in(xmm_reg)y,options(nostack,nomem)) }
     x
 }
 

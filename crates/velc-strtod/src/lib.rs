@@ -3293,7 +3293,7 @@ const F64: F = F {
 fn rounding() -> u32 {
     let mut ctl = 0u16;
     unsafe {
-        core::arch::asm!("fnstcw word ptr [{p}]",p=in(reg)&mut ctl,options(nostack,preserves_flags));
+        core::arch::asm!("fnstcw word ptr [{p}]",p=in(reg)&mut ctl,options(nostack));
     }
     (ctl as u32 >> 10) & 3
 }

@@ -110,9 +110,7 @@ fn signed(x: f64, bit: bool) -> f64 {
 #[inline(always)]
 fn add_hw(mut x: f64, y: f64) -> f64 {
     // Constants must be evaluated in the active rounding mode.
-    unsafe {
-        asm!("addsd {x}, {y}",x=inout(xmm_reg)x,y=in(xmm_reg)y,options(nostack,nomem,preserves_flags))
-    }
+    unsafe { asm!("addsd {x}, {y}",x=inout(xmm_reg)x,y=in(xmm_reg)y,options(nostack,nomem)) }
     x
 }
 #[unsafe(no_mangle)]
@@ -128,7 +126,7 @@ pub extern "C" fn atan(mut x: f64) -> f64 {
             if a < 0x0010000000000000 {
                 #[cfg(target_arch = "x86_64")]
                 unsafe {
-                    asm!("cvtsd2ss {acc}, {x}",acc=out(xmm_reg) _,x=in(xmm_reg)x,options(nostack,nomem,preserves_flags))
+                    asm!("cvtsd2ss {acc}, {x}",acc=out(xmm_reg) _,x=in(xmm_reg)x,options(nostack,nomem))
                 }
                 #[cfg(target_arch = "aarch64")]
                 narrow(x);

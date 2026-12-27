@@ -156,7 +156,7 @@ const PIO2: [f64; 5] = [
 fn add(x: f64, y: f64) -> f64 {
     let r;
     unsafe {
-        asm!("addsd {a}, {b}",a=inout(xmm_reg)x=>r,b=in(xmm_reg)y,options(nomem,nostack,preserves_flags));
+        asm!("addsd {a}, {b}",a=inout(xmm_reg)x=>r,b=in(xmm_reg)y,options(nomem,nostack));
     }
     r
 }
@@ -166,7 +166,7 @@ fn add(x: f64, y: f64) -> f64 {
 fn sub(x: f64, y: f64) -> f64 {
     let r;
     unsafe {
-        asm!("subsd {a}, {b}",a=inout(xmm_reg)x=>r,b=in(xmm_reg)y,options(nomem,nostack,preserves_flags));
+        asm!("subsd {a}, {b}",a=inout(xmm_reg)x=>r,b=in(xmm_reg)y,options(nomem,nostack));
     }
     r
 }
@@ -176,7 +176,7 @@ fn sub(x: f64, y: f64) -> f64 {
 fn mul(x: f64, y: f64) -> f64 {
     let r;
     unsafe {
-        asm!("mulsd {a}, {b}",a=inout(xmm_reg)x=>r,b=in(xmm_reg)y,options(nomem,nostack,preserves_flags));
+        asm!("mulsd {a}, {b}",a=inout(xmm_reg)x=>r,b=in(xmm_reg)y,options(nomem,nostack));
     }
     r
 }
@@ -186,7 +186,7 @@ fn mul(x: f64, y: f64) -> f64 {
 fn div(x: f64, y: f64) -> f64 {
     let r;
     unsafe {
-        asm!("divsd {a}, {b}",a=inout(xmm_reg)x=>r,b=in(xmm_reg)y,options(nomem,nostack,preserves_flags));
+        asm!("divsd {a}, {b}",a=inout(xmm_reg)x=>r,b=in(xmm_reg)y,options(nomem,nostack));
     }
     r
 }
@@ -196,7 +196,7 @@ fn div(x: f64, y: f64) -> f64 {
 fn to_int(x: f64) -> i32 {
     let r;
     unsafe {
-        asm!("cvttsd2si {r:e}, {x}",r=out(reg)r,x=in(xmm_reg)x,options(nomem,nostack,preserves_flags));
+        asm!("cvttsd2si {r:e}, {x}",r=out(reg)r,x=in(xmm_reg)x,options(nomem,nostack));
     }
     r
 }
@@ -205,7 +205,7 @@ fn to_int(x: f64) -> i32 {
 fn wide_int(x: f64) -> i64 {
     let r;
     unsafe {
-        asm!("cvttsd2si {r}, {x}",r=out(reg)r,x=in(xmm_reg)x,options(nomem,nostack,preserves_flags));
+        asm!("cvttsd2si {r}, {x}",r=out(reg)r,x=in(xmm_reg)x,options(nomem,nostack));
     }
     r
 }

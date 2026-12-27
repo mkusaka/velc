@@ -52,7 +52,7 @@ extern "C" fn ilogb_raw(m: u64, se: u16) -> i32 {
     let (out, invalid) = exponent80(m, se);
     if invalid {
         unsafe {
-            asm!("divss {x},{x}",x=inout(xmm_reg)0.0f32=>_,options(nostack,nomem,preserves_flags));
+            asm!("divss {x},{x}",x=inout(xmm_reg)0.0f32=>_,options(nostack,nomem));
         }
     }
     out

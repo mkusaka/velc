@@ -75,7 +75,7 @@ const PIO2: [f64; 5] = [
 fn add(x: f64, y: f64) -> f64 {
     let out;
     unsafe {
-        asm!("addsd {a}, {b}",a=inout(xmm_reg)x=>out,b=in(xmm_reg)y,options(nomem,nostack,preserves_flags));
+        asm!("addsd {a}, {b}",a=inout(xmm_reg)x=>out,b=in(xmm_reg)y,options(nomem,nostack));
     }
     out
 }
@@ -85,7 +85,7 @@ fn add(x: f64, y: f64) -> f64 {
 fn sub(x: f64, y: f64) -> f64 {
     let out;
     unsafe {
-        asm!("subsd {a}, {b}",a=inout(xmm_reg)x=>out,b=in(xmm_reg)y,options(nomem,nostack,preserves_flags));
+        asm!("subsd {a}, {b}",a=inout(xmm_reg)x=>out,b=in(xmm_reg)y,options(nomem,nostack));
     }
     out
 }
@@ -95,7 +95,7 @@ fn sub(x: f64, y: f64) -> f64 {
 fn mul(x: f64, y: f64) -> f64 {
     let out;
     unsafe {
-        asm!("mulsd {a}, {b}",a=inout(xmm_reg)x=>out,b=in(xmm_reg)y,options(nomem,nostack,preserves_flags));
+        asm!("mulsd {a}, {b}",a=inout(xmm_reg)x=>out,b=in(xmm_reg)y,options(nomem,nostack));
     }
     out
 }
@@ -105,7 +105,7 @@ fn mul(x: f64, y: f64) -> f64 {
 fn addf(x: f32, y: f32) -> f32 {
     let out;
     unsafe {
-        asm!("addss {a}, {b}",a=inout(xmm_reg)x=>out,b=in(xmm_reg)y,options(nomem,nostack,preserves_flags));
+        asm!("addss {a}, {b}",a=inout(xmm_reg)x=>out,b=in(xmm_reg)y,options(nomem,nostack));
     }
     out
 }
@@ -115,7 +115,7 @@ fn addf(x: f32, y: f32) -> f32 {
 fn subf(x: f32, y: f32) -> f32 {
     let out;
     unsafe {
-        asm!("subss {a}, {b}",a=inout(xmm_reg)x=>out,b=in(xmm_reg)y,options(nomem,nostack,preserves_flags));
+        asm!("subss {a}, {b}",a=inout(xmm_reg)x=>out,b=in(xmm_reg)y,options(nomem,nostack));
     }
     out
 }
@@ -125,7 +125,7 @@ fn subf(x: f32, y: f32) -> f32 {
 fn divf(x: f32, y: f32) -> f32 {
     let out;
     unsafe {
-        asm!("divss {a}, {b}",a=inout(xmm_reg)x=>out,b=in(xmm_reg)y,options(nomem,nostack,preserves_flags));
+        asm!("divss {a}, {b}",a=inout(xmm_reg)x=>out,b=in(xmm_reg)y,options(nomem,nostack));
     }
     out
 }
@@ -135,7 +135,7 @@ fn divf(x: f32, y: f32) -> f32 {
 fn widen(x: f32) -> f64 {
     let out;
     unsafe {
-        asm!("cvtss2sd {a}, {b}",a=out(xmm_reg)out,b=in(xmm_reg)x,options(nomem,nostack,preserves_flags));
+        asm!("cvtss2sd {a}, {b}",a=out(xmm_reg)out,b=in(xmm_reg)x,options(nomem,nostack));
     }
     out
 }
@@ -145,7 +145,7 @@ fn widen(x: f32) -> f64 {
 fn narrow(x: f64) -> f32 {
     let out;
     unsafe {
-        asm!("cvtsd2ss {a}, {b}",a=out(xmm_reg)out,b=in(xmm_reg)x,options(nomem,nostack,preserves_flags));
+        asm!("cvtsd2ss {a}, {b}",a=out(xmm_reg)out,b=in(xmm_reg)x,options(nomem,nostack));
     }
     out
 }
@@ -166,7 +166,7 @@ fn float_bits(x: f32) -> u32 {
 fn to_int(x: f64) -> i32 {
     let r;
     unsafe {
-        asm!("cvttsd2si {r:e}, {x}",r=out(reg)r,x=in(xmm_reg)x,options(nomem,nostack,preserves_flags));
+        asm!("cvttsd2si {r:e}, {x}",r=out(reg)r,x=in(xmm_reg)x,options(nomem,nostack));
     }
     r
 }
@@ -175,7 +175,7 @@ fn to_int(x: f64) -> i32 {
 fn wide_int(x: f64) -> i64 {
     let r;
     unsafe {
-        asm!("cvttsd2si {r}, {x}",r=out(reg)r,x=in(xmm_reg)x,options(nomem,nostack,preserves_flags));
+        asm!("cvttsd2si {r}, {x}",r=out(reg)r,x=in(xmm_reg)x,options(nomem,nostack));
     }
     r
 }

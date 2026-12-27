@@ -124,7 +124,7 @@ fn min_subnormal_marker(x:u64)->(r:u64)
 #[cfg(target_arch = "x86_64")]
 macro_rules! op { ($n:ident,$i:literal) => {
     #[inline(always)] fn $n(mut x:f64,y:f64)->f64{
-        unsafe {asm!(concat!($i," {x},{y}"),x=inout(xmm_reg)x,y=in(xmm_reg)y,options(nostack,nomem,preserves_flags));}
+        unsafe {asm!(concat!($i," {x},{y}"),x=inout(xmm_reg)x,y=in(xmm_reg)y,options(nostack,nomem));}
         x
     }
 };}
@@ -139,7 +139,7 @@ op!(sub, "subsd");
 fn cvt(x: i64) -> f64 {
     let r;
     unsafe {
-        asm!("cvtsi2sd {r},{x}",r=lateout(xmm_reg)r,x=in(reg)x,options(nostack,nomem,preserves_flags));
+        asm!("cvtsi2sd {r},{x}",r=lateout(xmm_reg)r,x=in(reg)x,options(nostack,nomem));
     }
     r
 }
@@ -148,7 +148,7 @@ fn cvt(x: i64) -> f64 {
 fn narrow_widen(x: f64) -> f64 {
     let mut r = x;
     unsafe {
-        asm!("cvtsd2ss {r},{r}","cvtss2sd {r},{r}",r=inout(xmm_reg)r,options(nostack,nomem,preserves_flags));
+        asm!("cvtsd2ss {r},{r}","cvtss2sd {r},{r}",r=inout(xmm_reg)r,options(nostack,nomem));
     }
     r
 }

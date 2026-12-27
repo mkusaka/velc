@@ -325,7 +325,7 @@ fn raise64(x: f64) {
     let large = f64::from_bits(0x4770000000000000); // 2^120
     unsafe {
         asm!("addsd {x}, {large}", x = inout(xmm_reg) x => _, large = in(xmm_reg) large,
-        options(nostack, preserves_flags));
+        options(nostack));
     }
 }
 #[inline(always)]
@@ -333,7 +333,7 @@ fn raise32(x: f32) {
     let large = f32::from_bits(0x7b800000); // 2^120
     unsafe {
         asm!("addss {x}, {large}", x = inout(xmm_reg) x => _, large = in(xmm_reg) large,
-        options(nostack, preserves_flags));
+        options(nostack));
     }
 }
 
@@ -348,14 +348,14 @@ fn mxcsr() -> u32 {
 #[inline(always)]
 fn set_mxcsr(bits: u32) {
     unsafe {
-        asm!("ldmxcsr [{p}]", p = in(reg) &bits, options(readonly, nostack, preserves_flags));
+        asm!("ldmxcsr [{p}]", p = in(reg) &bits, options(readonly, nostack));
     }
 }
 #[inline(always)]
 fn x87_status() -> u16 {
     let bits: u16;
     unsafe {
-        asm!("fnstsw ax", out("ax") bits, options(nostack, preserves_flags));
+        asm!("fnstsw ax", out("ax") bits, options(nostack));
     }
     bits
 }
@@ -385,11 +385,11 @@ fn floor_ceil64(x: f64, mode: u32) -> f64 {
             let scratch = x;
             if bits >> 63 != 0 {
                 unsafe {
-                    asm!("subsd {y},{t}","addsd {y},{t}","subsd {y},{x}",y=inout(xmm_reg)scratch=>_,t=in(xmm_reg)t,x=in(xmm_reg)x,options(nostack,nomem,preserves_flags));
+                    asm!("subsd {y},{t}","addsd {y},{t}","subsd {y},{x}",y=inout(xmm_reg)scratch=>_,t=in(xmm_reg)t,x=in(xmm_reg)x,options(nostack,nomem));
                 }
             } else {
                 unsafe {
-                    asm!("addsd {y},{t}","subsd {y},{t}","subsd {y},{x}",y=inout(xmm_reg)scratch=>_,t=in(xmm_reg)t,x=in(xmm_reg)x,options(nostack,nomem,preserves_flags));
+                    asm!("addsd {y},{t}","subsd {y},{t}","subsd {y},{x}",y=inout(xmm_reg)scratch=>_,t=in(xmm_reg)t,x=in(xmm_reg)x,options(nostack,nomem));
                 }
             }
             return f64::from_bits(round_bits64(bits, mode).0);
@@ -492,7 +492,7 @@ macro_rules! native_round_to_int {
             unsafe {
                 asm!(concat!($ins, " {integer}, {x}"),
                      integer = out(reg) integer, x = in(xmm_reg) x,
-                     options(nomem, nostack, preserves_flags));
+                     options(nomem, nostack));
             }
             integer
         }

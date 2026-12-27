@@ -657,7 +657,7 @@ pub extern "C" fn fmod(x: f64, y: f64) -> f64 {
         let out;
         unsafe {
             asm!("mulsd {o}, {x}",o=inout(xmm_reg)zero=>out,x=in(xmm_reg)x,
-              options(nomem,nostack,preserves_flags));
+              options(nomem,nostack));
         }
         return out;
     }
@@ -667,7 +667,7 @@ pub extern "C" fn fmod(x: f64, y: f64) -> f64 {
     unsafe {
         asm!("mulsd {v}, {y}","movapd {o}, {v}","divsd {o}, {v}",
         v=inout(xmm_reg)x=>_,y=in(xmm_reg)y,o=out(xmm_reg)out,
-        options(nomem,nostack,preserves_flags));
+        options(nomem,nostack));
     }
     #[cfg(target_arch = "aarch64")]
     let out = {
@@ -693,7 +693,7 @@ pub extern "C" fn fmodf(x: f32, y: f32) -> f32 {
         let out;
         unsafe {
             asm!("mulss {o}, {x}",o=inout(xmm_reg)zero=>out,x=in(xmm_reg)x,
-              options(nomem,nostack,preserves_flags));
+              options(nomem,nostack));
         }
         return out;
     }
@@ -703,7 +703,7 @@ pub extern "C" fn fmodf(x: f32, y: f32) -> f32 {
     unsafe {
         asm!("mulss {v}, {y}","movapd {o}, {v}","divss {o}, {v}",
         v=inout(xmm_reg)x=>_,y=in(xmm_reg)y,o=out(xmm_reg)out,
-        options(nomem,nostack,preserves_flags));
+        options(nomem,nostack));
     }
     #[cfg(target_arch = "aarch64")]
     let out = {

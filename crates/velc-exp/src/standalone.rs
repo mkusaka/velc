@@ -150,7 +150,7 @@ fn add(x: f64, y: f64) -> f64 {
     let out;
     unsafe {
         asm!("addsd {a}, {b}",a=inout(xmm_reg)x=>out,b=in(xmm_reg)y,
-        options(nomem,nostack,preserves_flags));
+        options(nomem,nostack));
     }
     out
 }
@@ -161,7 +161,7 @@ fn sub(x: f64, y: f64) -> f64 {
     let out;
     unsafe {
         asm!("subsd {a}, {b}",a=inout(xmm_reg)x=>out,b=in(xmm_reg)y,
-        options(nomem,nostack,preserves_flags));
+        options(nomem,nostack));
     }
     out
 }
@@ -172,7 +172,7 @@ fn mul(x: f64, y: f64) -> f64 {
     let out;
     unsafe {
         asm!("mulsd {a}, {b}",a=inout(xmm_reg)x=>out,b=in(xmm_reg)y,
-        options(nomem,nostack,preserves_flags));
+        options(nomem,nostack));
     }
     out
 }

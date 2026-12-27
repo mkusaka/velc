@@ -81,14 +81,14 @@ fn mx() -> u32 {
 #[inline(always)]
 fn write_mx(v: u32) {
     unsafe {
-        asm!("ldmxcsr [{p}]",p=in(reg)&v,options(nostack,preserves_flags));
+        asm!("ldmxcsr [{p}]",p=in(reg)&v,options(nostack));
     }
 }
 #[inline(always)]
 fn status() -> u32 {
     let out: u16;
     unsafe {
-        asm!("fnstsw ax",out("ax")out,options(nostack,preserves_flags));
+        asm!("fnstsw ax",out("ax")out,options(nostack));
     }
     u32::from(out)
 }
@@ -98,7 +98,7 @@ pub extern "C" fn feclearexcept(mask: i32) -> i32 {
     let (clear, write, result) = clear_flags(mx(), status(), mask as u32);
     if clear {
         unsafe {
-            asm!("fnclex", options(nostack, preserves_flags));
+            asm!("fnclex", options(nostack));
         }
     }
     if write {
@@ -127,14 +127,14 @@ pub extern "C" fn fegetround() -> i32 {
 pub extern "C" fn fesetround(m: i32) -> i32 {
     let mut c = 0u16;
     unsafe {
-        asm!("fnstcw [{p}]",p=in(reg)&mut c, options(nostack,preserves_flags));
+        asm!("fnstcw [{p}]",p=in(reg)&mut c, options(nostack));
     }
     let Some((a, b)) = replace_mode(u32::from(c), mx(), m as u32) else {
         return -1;
     };
     let control = a as u16;
     unsafe {
-        asm!("fldcw [{p}]",p=in(reg)&control,options(nostack,preserves_flags));
+        asm!("fldcw [{p}]",p=in(reg)&control,options(nostack));
     }
     write_mx(b);
     0
@@ -157,7 +157,7 @@ pub extern "C" fn __flt_rounds() -> i32 {
 pub unsafe extern "C" fn fegetenv(env: *mut Env) -> i32 {
     unsafe {
         asm!("fnstenv [{p}]", "stmxcsr [{p} + 28]",p=in(reg)env,
-                  options(nostack,preserves_flags));
+                  options(nostack));
     }
     0
 }
@@ -176,7 +176,9 @@ pub unsafe extern "C" fn fesetenv(env: *const Env) -> i32 {
     };
     unsafe {
         asm!("fldenv [{p}]", "ldmxcsr [{p} + 28]",p=in(reg)input,
-                  options(nostack,preserves_flags));
+                  out("st(0)") _, out("st(1)") _, out("st(2)") _, out("st(3)") _,
+                  out("st(4)") _, out("st(5)") _, out("st(6)") _, out("st(7)") _,
+                  options(nostack));
     }
     0
 }

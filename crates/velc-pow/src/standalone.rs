@@ -16,7 +16,7 @@ macro_rules! float_op {
  #[inline(always)]
  fn $name(mut a:f64,b:f64)->f64{
     // Not pure: MXCSR rounding/sticky effects must not be folded or discarded.
-    unsafe {asm!(concat!($ins," {a}, {b}"),a=inout(xmm_reg)a,b=in(xmm_reg)b,options(nomem,nostack,preserves_flags));}
+    unsafe {asm!(concat!($ins," {a}, {b}"),a=inout(xmm_reg)a,b=in(xmm_reg)b,options(nomem,nostack));}
     a
  }
  };

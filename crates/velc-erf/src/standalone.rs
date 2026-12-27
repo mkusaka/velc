@@ -59,7 +59,7 @@ macro_rules! op {
       #[inline(always)]
       fn $n(a:$t,b:$t)->$t {
        let r;
-       unsafe{asm!(concat!($i," {a}, {b}"),a=inout(xmm_reg)a=>r,b=in(xmm_reg)b,options(nostack,nomem,preserves_flags));}
+       unsafe{asm!(concat!($i," {a}, {b}"),a=inout(xmm_reg)a=>r,b=in(xmm_reg)b,options(nostack,nomem));}
        r
       }
     }

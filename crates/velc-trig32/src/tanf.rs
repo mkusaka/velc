@@ -33,7 +33,7 @@ fn shortcut(which:u32)->(r:(usize,bool))
 fn div(x: f64, y: f64) -> f64 {
     let r;
     unsafe {
-        asm!("divsd {x}, {y}",x=inout(xmm_reg)x=>r,y=in(xmm_reg)y,options(nostack,nomem,preserves_flags));
+        asm!("divsd {x}, {y}",x=inout(xmm_reg)x=>r,y=in(xmm_reg)y,options(nostack,nomem));
     }
     r
 }

@@ -80,7 +80,7 @@ fn atanh_route(h:u32,f:bool)->(r:u8)
 macro_rules! op {
  ($n:ident,$t:ty,$i:literal)=>{#[inline(always)]fn $n(a:$t,b:$t)->$t{
     let r;
-    unsafe { asm!(concat!($i," {a}, {b}"),a=inout(xmm_reg)a=>r,b=in(xmm_reg)b,options(nostack,nomem,preserves_flags)); }
+    unsafe { asm!(concat!($i," {a}, {b}"),a=inout(xmm_reg)a=>r,b=in(xmm_reg)b,options(nostack,nomem)); }
     r
  }};
 }
@@ -152,7 +152,7 @@ pub extern "C" fn atanh(x: f64) -> f64 {
             if w < 0x100000 {
                 #[cfg(target_arch = "x86_64")]
                 unsafe {
-                    asm!("cvtsd2ss {xx}, {xx}",xx=inout(xmm_reg)xx=>_,options(nostack,nomem,preserves_flags));
+                    asm!("cvtsd2ss {xx}, {xx}",xx=inout(xmm_reg)xx=>_,options(nostack,nomem));
                 }
                 #[cfg(target_arch = "aarch64")]
                 narrow(xx);

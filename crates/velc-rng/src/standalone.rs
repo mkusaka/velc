@@ -192,7 +192,7 @@ fn project48(x: u64) -> f64 {
     #[cfg(target_arch = "x86_64")]
     unsafe {
         core::arch::asm!("subsd {y}, {unit}", y = inout(xmm_reg) y,
-            unit = in(xmm_reg) 1.0f64, options(nomem, nostack, preserves_flags));
+            unit = in(xmm_reg) 1.0f64, options(nomem, nostack));
     }
     #[cfg(target_arch = "aarch64")]
     {

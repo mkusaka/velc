@@ -85,7 +85,10 @@ macro_rules! mixed_toward {
                 unsafe {
                     asm!("fld tbyte ptr [{y}]",concat!("fadd ",$size," ptr [{out}]"),
                          concat!("fstp ",$size," ptr [{out}]"),
-                         y=in(reg)y,out=in(reg)&mut temp,options(nostack,preserves_flags));
+                         y=in(reg)y,out=in(reg)&mut temp,
+                         out("st(0)") _, out("st(1)") _, out("st(2)") _, out("st(3)") _,
+                         out("st(4)") _, out("st(5)") _, out("st(6)") _, out("st(7)") _,
+                         options(nostack));
                 }
                 return temp;
             }
@@ -95,12 +98,17 @@ macro_rules! mixed_toward {
                 asm!(concat!("fld ",$size," ptr [{x}]"),"fld tbyte ptr [{y}]",
                      "fucomi st(0), st(1)","sete {eq}","seta {gt}","fstp st(0)","fstp st(0)",
                      x=in(reg)&temp,y=in(reg)y,eq=lateout(reg_byte)equal,gt=lateout(reg_byte)greater,
+                     out("st(0)") _, out("st(1)") _, out("st(2)") _, out("st(3)") _,
+                     out("st(4)") _, out("st(5)") _, out("st(6)") _, out("st(7)") _,
                      options(nostack,readonly));
             }
             if equal != 0 {
                 unsafe {
                     asm!("fld tbyte ptr [{y}]",concat!("fstp ",$size," ptr [{out}]"),
-                         y=in(reg)y,out=in(reg)&mut temp,options(nostack,preserves_flags));
+                         y=in(reg)y,out=in(reg)&mut temp,
+                         out("st(0)") _, out("st(1)") _, out("st(2)") _, out("st(3)") _,
+                         out("st(4)") _, out("st(5)") _, out("st(6)") _, out("st(7)") _,
+                         options(nostack));
                 }
                 return temp;
             }
@@ -120,12 +128,12 @@ macro_rules! mixed_toward {
                     asm!(concat!($mov," {q}, {z}"),concat!($mul," {q}, {z}"),
                          concat!($mul," {u}, {u}"),concat!($add," {u}, {q}"),
                          q=out(xmm_reg) _, z=in(xmm_reg)z,u=inout(xmm_reg)x=>_,
-                         options(nostack,nomem,preserves_flags));
+                         options(nostack,nomem));
                 }
             } else if flags==2 {
                 unsafe {
                     asm!(concat!($add," {u}, {u}"),u=inout(xmm_reg)x=>_,
-                         options(nostack,nomem,preserves_flags));
+                         options(nostack,nomem));
                 }
             }
             z

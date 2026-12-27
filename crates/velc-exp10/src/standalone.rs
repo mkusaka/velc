@@ -38,7 +38,7 @@ fn index32(w:u32)->(r:Option<usize>)
 macro_rules! native {
  ($mul:ident,$zero:ident,$t:ty,$mi:literal,$ci:literal) => {
  #[inline(always)] fn $mul(mut x:$t,y:$t)->$t{
-  unsafe{asm!(concat!($mi," {x},{y}"),x=inout(xmm_reg)x,y=in(xmm_reg)y,options(nostack,nomem,preserves_flags));}x
+  unsafe{asm!(concat!($mi," {x},{y}"),x=inout(xmm_reg)x,y=in(xmm_reg)y,options(nostack,nomem));}x
  }
  #[inline(always)] fn $zero(x:$t)->bool{
   let out:u8;let ordered:u8;
@@ -55,7 +55,7 @@ native!(mul32, zero32, f32, "mulss", "ucomiss");
 fn up(x: f32) -> f64 {
     let y;
     unsafe {
-        asm!("cvtss2sd {y},{x}",y=lateout(xmm_reg)y,x=in(xmm_reg)x,options(nostack,nomem,preserves_flags));
+        asm!("cvtss2sd {y},{x}",y=lateout(xmm_reg)y,x=in(xmm_reg)x,options(nostack,nomem));
     }
     y
 }
@@ -63,7 +63,7 @@ fn up(x: f32) -> f64 {
 fn down(x: f64) -> f32 {
     let y;
     unsafe {
-        asm!("cvtsd2ss {y},{x}",y=lateout(xmm_reg)y,x=in(xmm_reg)x,options(nostack,nomem,preserves_flags));
+        asm!("cvtsd2ss {y},{x}",y=lateout(xmm_reg)y,x=in(xmm_reg)x,options(nostack,nomem));
     }
     y
 }

@@ -253,7 +253,7 @@ macro_rules! wrap {
         if route==1 {
             let mut z=x;
             unsafe{asm!(concat!($mul," {z}, {y}"),concat!($div," {z}, {z}"),z=inout(xmm_reg)z,y=in(xmm_reg)y,
-              options(nostack,nomem,preserves_flags));}
+              options(nostack,nomem));}
             return(z,0);
         }
         let mut r=<$t>::from_bits(bits as $u);
@@ -265,7 +265,7 @@ macro_rules! wrap {
             gt!=0||(eq!=0&&(q&1)!=0)
         } else{false};
         if inc {unsafe{asm!(concat!($sub," {r}, {y}"),r=inout(xmm_reg)r,y=in(xmm_reg)yy,
-             options(nostack,nomem,preserves_flags));}}
+             options(nostack,nomem));}}
         (if xk>>(<$u>::BITS-1)!=0{-r}else{r},qsign(q,inc,signed))
     }
     /// # Safety

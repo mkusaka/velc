@@ -112,7 +112,7 @@ macro_rules! fp {
  ($fun:ident,$ty:ty,$ins:literal)=>{
  #[inline(always)]
  fn $fun(mut a:$ty,b:$ty)->$ty{
-    unsafe{asm!(concat!($ins," {a}, {b}"),a=inout(xmm_reg)a,b=in(xmm_reg)b,options(nomem,nostack,preserves_flags));}
+    unsafe{asm!(concat!($ins," {a}, {b}"),a=inout(xmm_reg)a,b=in(xmm_reg)b,options(nomem,nostack));}
     a
  }
  };
@@ -172,7 +172,7 @@ fn qf(x: f32) -> f32 {
 fn narrow(x: f64) -> f32 {
     let r;
     unsafe {
-        asm!("cvtsd2ss {r}, {x}",x=in(xmm_reg)x,r=lateout(xmm_reg)r,options(nomem,nostack,preserves_flags));
+        asm!("cvtsd2ss {r}, {x}",x=in(xmm_reg)x,r=lateout(xmm_reg)r,options(nomem,nostack));
     }
     r
 }
@@ -181,7 +181,7 @@ fn narrow(x: f64) -> f32 {
 fn widen(x: f32) -> f64 {
     let r;
     unsafe {
-        asm!("cvtss2sd {r}, {x}",x=in(xmm_reg)x,r=lateout(xmm_reg)r,options(nomem,nostack,preserves_flags));
+        asm!("cvtss2sd {r}, {x}",x=in(xmm_reg)x,r=lateout(xmm_reg)r,options(nomem,nostack));
     }
     r
 }

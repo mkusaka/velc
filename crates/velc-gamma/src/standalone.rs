@@ -26,7 +26,7 @@ macro_rules! scalar {
         fn $f(mut x:f64,y:f64)->f64 {
             unsafe {
                 asm!(concat!($insn," {x},{y}"), x=inout(xmm_reg)x,y=in(xmm_reg)y,
-                    options(nomem,nostack,preserves_flags));
+                    options(nomem,nostack));
             }
             x
         }
@@ -50,7 +50,7 @@ fn neg(x: f64) -> f64 {
 fn wide(x: f32) -> f64 {
     let r;
     unsafe {
-        asm!("cvtss2sd {r},{x}",r=lateout(xmm_reg)r,x=in(xmm_reg)x,options(nomem,nostack,preserves_flags));
+        asm!("cvtss2sd {r},{x}",r=lateout(xmm_reg)r,x=in(xmm_reg)x,options(nomem,nostack));
     }
     r
 }
@@ -59,7 +59,7 @@ fn wide(x: f32) -> f64 {
 fn narrow(x: f64) -> f32 {
     let r;
     unsafe {
-        asm!("cvtsd2ss {r},{x}",r=lateout(xmm_reg)r,x=in(xmm_reg)x,options(nomem,nostack,preserves_flags));
+        asm!("cvtsd2ss {r},{x}",r=lateout(xmm_reg)r,x=in(xmm_reg)x,options(nomem,nostack));
     }
     r
 }

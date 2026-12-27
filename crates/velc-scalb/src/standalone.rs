@@ -33,18 +33,18 @@ macro_rules! make {
  #[unsafe(no_mangle)] pub extern "C" fn $b(x:$t,f:$t)->$t{
   let xb=x.to_bits() as u64;let fb=f.to_bits() as u64;
   match route(xb,fb,$s,$inf){
-   0=>{let mut v=x;unsafe{asm!(concat!($m," {v},{f}"),v=inout(xmm_reg)v,f=in(xmm_reg)f,options(nostack,nomem,preserves_flags));}v},
-   1=>{let mut v=<$t>::from_bits((xb^$s) as $w);unsafe{asm!(concat!($d," {v},{f}"),v=inout(xmm_reg)v,f=in(xmm_reg)f,options(nostack,nomem,preserves_flags));}v},
+   0=>{let mut v=x;unsafe{asm!(concat!($m," {v},{f}"),v=inout(xmm_reg)v,f=in(xmm_reg)f,options(nostack,nomem));}v},
+   1=>{let mut v=<$t>::from_bits((xb^$s) as $w);unsafe{asm!(concat!($d," {v},{f}"),v=inout(xmm_reg)v,f=in(xmm_reg)f,options(nostack,nomem));}v},
    _=>{
     let rounded=unsafe{$rt(f)};let equal:u8;let ordered:u8;
     unsafe{asm!(concat!($cmp," {r},{f}"),"sete {eq}","setnp {ord}",r=in(xmm_reg)rounded,f=in(xmm_reg)f,eq=out(reg_byte)equal,ord=out(reg_byte)ordered,options(nostack,nomem));}
     if equal&ordered==0 {
       let mut v=f;
-      unsafe{asm!(concat!($sub," {v},{v}"),concat!($d," {v},{v}"),v=inout(xmm_reg)v,options(nostack,nomem,preserves_flags));}
+      unsafe{asm!(concat!($sub," {v},{v}"),concat!($d," {v},{v}"),v=inout(xmm_reg)v,options(nostack,nomem));}
       return v;
     }
     let mut n=limit(fb,$s,(65_000.0 as $t).to_bits() as u64);
-    if n==0{unsafe{asm!(concat!($cv," {n:e},{f}"),n=lateout(reg)n,f=in(xmm_reg)f,options(nostack,nomem,preserves_flags));}}
+    if n==0{unsafe{asm!(concat!($cv," {n:e},{f}"),n=lateout(reg)n,f=in(xmm_reg)f,options(nostack,nomem));}}
     unsafe{$scale(x,n)}
    }
   }

@@ -135,7 +135,7 @@ fn scale32(k:i32)->(r:u32)
 macro_rules! op {
  ($n:ident,$t:ty,$i:literal)=>{#[inline(always)]fn $n(a:$t,b:$t)->$t{
     let r;
-    unsafe { asm!(concat!($i," {a}, {b}"),a=inout(xmm_reg)a=>r,b=in(xmm_reg)b,options(nostack,nomem,preserves_flags)); }
+    unsafe { asm!(concat!($i," {a}, {b}"),a=inout(xmm_reg)a=>r,b=in(xmm_reg)b,options(nostack,nomem)); }
     r
  }};
 }
@@ -162,7 +162,7 @@ fn bits64(x: f64) -> u64 {
 fn trunc64(x: f64) -> i32 {
     let r;
     unsafe {
-        asm!("cvttsd2si {r:e}, {x}",r=lateout(reg)r,x=in(xmm_reg)x,options(nostack,nomem,preserves_flags));
+        asm!("cvttsd2si {r:e}, {x}",r=lateout(reg)r,x=in(xmm_reg)x,options(nostack,nomem));
     }
     r
 }
@@ -189,7 +189,7 @@ fn bits32(x: f32) -> u32 {
 fn trunc32(x: f32) -> i32 {
     let r;
     unsafe {
-        asm!("cvttss2si {r:e}, {x}",r=lateout(reg)r,x=in(xmm_reg)x,options(nostack,nomem,preserves_flags));
+        asm!("cvttss2si {r:e}, {x}",r=lateout(reg)r,x=in(xmm_reg)x,options(nostack,nomem));
     }
     r
 }
@@ -198,7 +198,7 @@ fn trunc32(x: f32) -> i32 {
 #[inline(always)]
 fn tiny64(x: f64) {
     unsafe {
-        asm!("cvtsd2ss {x}, {x}",x=inout(xmm_reg)x=>_,options(nostack,nomem,preserves_flags));
+        asm!("cvtsd2ss {x}, {x}",x=inout(xmm_reg)x=>_,options(nostack,nomem));
     }
 }
 

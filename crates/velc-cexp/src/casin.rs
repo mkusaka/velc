@@ -20,7 +20,7 @@ op!(add32, f32, "addss");
 fn widen(x: f32) -> f64 {
     let r;
     unsafe {
-        asm!("cvtss2sd {r}, {x}",r=lateout(xmm_reg)r,x=in(xmm_reg)x,options(nomem,nostack,preserves_flags));
+        asm!("cvtss2sd {r}, {x}",r=lateout(xmm_reg)r,x=in(xmm_reg)x,options(nomem,nostack));
     }
     r
 }
@@ -28,7 +28,7 @@ fn widen(x: f32) -> f64 {
 fn narrow(x: f64) -> f32 {
     let r;
     unsafe {
-        asm!("cvtsd2ss {r}, {x}",r=lateout(xmm_reg)r,x=in(xmm_reg)x,options(nomem,nostack,preserves_flags));
+        asm!("cvtsd2ss {r}, {x}",r=lateout(xmm_reg)r,x=in(xmm_reg)x,options(nomem,nostack));
     }
     r
 }

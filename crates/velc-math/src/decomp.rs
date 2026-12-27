@@ -1074,14 +1074,14 @@ pub extern "C" fn nextafter(
         match effect {
             1 => {
                 asm!("addsd {y}, {x}", y = inout(xmm_reg) y, x = in(xmm_reg) x,
-                     options(nostack, preserves_flags));
+                     options(nostack));
                 return y;
             }
             2 => asm!("addsd {x}, {x}", x = inout(xmm_reg) x => _,
-                      options(nostack, preserves_flags)),
+                      options(nostack)),
             3 => asm!("mulsd {x}, {x}", "mulsd {y}, {y}", "addsd {x}, {y}",
                       x = inout(xmm_reg) x => _, y = inout(xmm_reg) result => _,
-                      options(nostack, preserves_flags)),
+                      options(nostack)),
             _ => (),
         }
     }
@@ -1109,7 +1109,7 @@ pub unsafe extern "C" fn frexp(x: f64, expo: *mut i32) -> f64 {
         #[cfg(target_arch = "x86_64")]
         unsafe {
             asm!("mulsd {x}, {scale}", x = inout(xmm_reg) x => _,
-                 scale = in(xmm_reg) scale, options(nostack, preserves_flags));
+                 scale = in(xmm_reg) scale, options(nostack));
         }
         #[cfg(target_arch = "aarch64")]
         mul64(x, scale);
@@ -1147,14 +1147,14 @@ pub extern "C" fn nextafterf(
         match effect {
             1 => {
                 asm!("addss {y}, {x}", y = inout(xmm_reg) y, x = in(xmm_reg) x,
-                     options(nostack, preserves_flags));
+                     options(nostack));
                 return y;
             }
             2 => asm!("addss {x}, {x}", x = inout(xmm_reg) x => _,
-                      options(nostack, preserves_flags)),
+                      options(nostack)),
             3 => asm!("mulss {x}, {x}", "mulss {y}, {y}", "addss {x}, {y}",
                       x = inout(xmm_reg) x => _, y = inout(xmm_reg) result => _,
-                      options(nostack, preserves_flags)),
+                      options(nostack)),
             _ => (),
         }
     }
@@ -1182,7 +1182,7 @@ pub unsafe extern "C" fn frexpf(x: f32, expo: *mut i32) -> f32 {
         #[cfg(target_arch = "x86_64")]
         unsafe {
             asm!("mulss {x}, {scale}", x = inout(xmm_reg) x => _,
-                 scale = in(xmm_reg) scale, options(nostack, preserves_flags));
+                 scale = in(xmm_reg) scale, options(nostack));
         }
         #[cfg(target_arch = "aarch64")]
         mul32(x, scale);
@@ -1213,7 +1213,7 @@ pub unsafe extern "C" fn modff(x: f32, integral: *mut f32) -> f32 {
 fn raise_invalid_logb() {
     unsafe {
         asm!("divss {x}, {x}", x = inout(xmm_reg) 0.0f32 => _,
-             options(nomem, nostack, preserves_flags));
+             options(nomem, nostack));
     }
 }
 
@@ -1269,7 +1269,7 @@ macro_rules! logb_exports {
                 // x*x returns +infinity or propagates/quiets NaN as native SSE.
                 unsafe {
                     asm!(concat!($mul, " {x}, {x}"), x = inout(xmm_reg) x => z,
-                         options(nomem, nostack, preserves_flags));
+                         options(nomem, nostack));
                 }
                 return z;
             }
@@ -1290,9 +1290,9 @@ macro_rules! logb_exports {
                 let inf: $f;
                 unsafe {
                     asm!(concat!($mul, " {x}, {x}"), x = inout(xmm_reg) x => sq,
-                         options(nomem, nostack, preserves_flags));
+                         options(nomem, nostack));
                     asm!(concat!($div, " {n}, {sq}"), n = inout(xmm_reg) (-1.0 as $f) => inf,
-                         sq = in(xmm_reg) sq, options(nomem, nostack, preserves_flags));
+                         sq = in(xmm_reg) sq, options(nomem, nostack));
                 }
                 return inf;
             }

@@ -53,7 +53,7 @@ fn scale(e:u32,bias:u32,k:u32)->(r:(u32,u32))
 #[cfg(target_arch = "x86_64")]
 macro_rules! op {
  ($n:ident,$t:ty,$i:literal) => {#[inline(always)] fn $n(mut a:$t,b:$t)->$t{
-   unsafe{asm!(concat!($i," {a},{b}"),a=inout(xmm_reg)a,b=in(xmm_reg)b,options(nostack,nomem,preserves_flags));} a
+   unsafe{asm!(concat!($i," {a},{b}"),a=inout(xmm_reg)a,b=in(xmm_reg)b,options(nostack,nomem));} a
  }};
 }
 #[cfg(target_arch = "x86_64")]

@@ -44,7 +44,7 @@ fn drop_nan(word:u64,sign:u64,inf:u64)->(r:u64)
 #[cfg(target_arch = "x86_64")]
 macro_rules! ordered {
  ($n:ident,$t:ty,$i:literal) => {
- #[inline(always)]fn $n(mut a:$t,b:$t)->$t {unsafe{asm!(concat!($i," {a},{b}"),a=inout(xmm_reg)a,b=in(xmm_reg)b,options(nostack,nomem,preserves_flags));}a}
+ #[inline(always)]fn $n(mut a:$t,b:$t)->$t {unsafe{asm!(concat!($i," {a},{b}"),a=inout(xmm_reg)a,b=in(xmm_reg)b,options(nostack,nomem));}a}
  };
 }
 #[cfg(target_arch = "x86_64")]

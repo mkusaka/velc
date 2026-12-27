@@ -52,7 +52,7 @@ macro_rules! fp {
         fn $name(mut a: f64, b: f64) -> f64 {
             unsafe {
                 asm!(concat!($ins," {a}, {b}"),a=inout(xmm_reg)a,b=in(xmm_reg)b,
-                     options(nomem,nostack,preserves_flags));
+                     options(nomem,nostack));
             }
             a
         }
@@ -70,7 +70,7 @@ fp!(d, "divsd");
 #[inline(always)]
 fn root(mut z: f64) -> f64 {
     unsafe {
-        asm!("sqrtsd {z}, {z}",z=inout(xmm_reg)z,options(nomem,nostack,preserves_flags));
+        asm!("sqrtsd {z}, {z}",z=inout(xmm_reg)z,options(nomem,nostack));
     }
     z
 }

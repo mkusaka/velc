@@ -131,7 +131,7 @@ macro_rules! binop {
         fn $n(a:$t,b:$t)->$t{
             let r;
             unsafe {
-                asm!(concat!($ins," {a}, {b}"),a=inout(xmm_reg)a=>r,b=in(xmm_reg)b,options(nostack,nomem,preserves_flags));
+                asm!(concat!($ins," {a}, {b}"),a=inout(xmm_reg)a=>r,b=in(xmm_reg)b,options(nostack,nomem));
             }
             r
         }
@@ -153,7 +153,7 @@ macro_rules! root {
         #[inline(always)]
         fn $n(mut x:$t)->$t{
             unsafe {
-                asm!(concat!($ins," {x}, {x}"),x=inout(xmm_reg)x,options(nostack,nomem,preserves_flags));
+                asm!(concat!($ins," {x}, {x}"),x=inout(xmm_reg)x,options(nostack,nomem));
             }
             x
         }
@@ -173,7 +173,7 @@ fn norm_squares32(x: f32, y: f32) -> f32 {
              "mulsd {y}, {y}", "mulsd {x}, {x}", "addsd {y}, {x}",
              "cvtsd2ss {y}, {y}", "sqrtss {y}, {y}",
              x=inout(xmm_reg)x=>_, y=inout(xmm_reg)y=>out,
-             options(nostack,nomem,preserves_flags));
+             options(nostack,nomem));
     }
     out
 }

@@ -34,7 +34,7 @@ pub extern "C" fn sqrt(mut x: f64) -> f64 {
     }
     #[cfg(target_arch = "x86_64")]
     unsafe {
-        asm!("sqrtsd {v}, {v}", v=inout(xmm_reg) x, options(nomem,nostack,preserves_flags));
+        asm!("sqrtsd {v}, {v}", v=inout(xmm_reg) x, options(nomem,nostack));
     }
     #[cfg(target_arch = "aarch64")]
     {
@@ -49,7 +49,7 @@ pub extern "C" fn sqrtf(mut x: f32) -> f32 {
     }
     #[cfg(target_arch = "x86_64")]
     unsafe {
-        asm!("sqrtss {v}, {v}", v=inout(xmm_reg) x, options(nomem,nostack,preserves_flags));
+        asm!("sqrtss {v}, {v}", v=inout(xmm_reg) x, options(nomem,nostack));
     }
     #[cfg(target_arch = "aarch64")]
     {

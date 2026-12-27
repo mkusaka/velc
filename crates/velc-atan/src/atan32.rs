@@ -77,7 +77,7 @@ macro_rules! op {
         fn $n(a:f32,b:f32)->f32 {
             let r;
             unsafe{asm!(concat!($i," {a}, {b}"),a=inout(xmm_reg)a=>r,b=in(xmm_reg)b,
-                       options(nostack,nomem,preserves_flags));}
+                       options(nostack,nomem));}
             r
         }
     }

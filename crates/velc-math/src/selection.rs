@@ -66,7 +66,7 @@ pub extern "C" fn fmax(x: f64, y: f64) -> f64 {
         _ => {
             let r;
             unsafe {
-                asm!("maxsd {y}, {x}",y=inout(xmm_reg)y=>r,x=in(xmm_reg)x,options(nostack,nomem,preserves_flags));
+                asm!("maxsd {y}, {x}",y=inout(xmm_reg)y=>r,x=in(xmm_reg)x,options(nostack,nomem));
             }
             r
         }
@@ -81,7 +81,7 @@ pub extern "C" fn fmin(x: f64, y: f64) -> f64 {
         _ => {
             let r;
             unsafe {
-                asm!("minsd {x}, {y}",x=inout(xmm_reg)x=>r,y=in(xmm_reg)y,options(nostack,nomem,preserves_flags));
+                asm!("minsd {x}, {y}",x=inout(xmm_reg)x=>r,y=in(xmm_reg)y,options(nostack,nomem));
             }
             r
         }
@@ -120,7 +120,7 @@ pub extern "C" fn fmaxf(x: f32, y: f32) -> f32 {
         _ => {
             let r;
             unsafe {
-                asm!("maxss {y}, {x}",y=inout(xmm_reg)y=>r,x=in(xmm_reg)x,options(nostack,nomem,preserves_flags));
+                asm!("maxss {y}, {x}",y=inout(xmm_reg)y=>r,x=in(xmm_reg)x,options(nostack,nomem));
             }
             r
         }
@@ -135,7 +135,7 @@ pub extern "C" fn fminf(x: f32, y: f32) -> f32 {
         _ => {
             let r;
             unsafe {
-                asm!("minss {x}, {y}",x=inout(xmm_reg)x=>r,y=in(xmm_reg)y,options(nostack,nomem,preserves_flags));
+                asm!("minss {x}, {y}",x=inout(xmm_reg)x=>r,y=in(xmm_reg)y,options(nostack,nomem));
             }
             r
         }

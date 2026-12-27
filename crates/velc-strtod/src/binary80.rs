@@ -580,7 +580,7 @@ fn reduced_x87_precision() -> bool {
     let mut cw = 0u16;
     // Read the ambient control word. Do not install a different mode.
     unsafe {
-        core::arch::asm!("fnstcw word ptr [{p}]",p=in(reg)&mut cw,options(nostack,preserves_flags));
+        core::arch::asm!("fnstcw word ptr [{p}]",p=in(reg)&mut cw,options(nostack));
     }
     matches!(cw & 0x300, 0 | 0x200)
 }
@@ -590,7 +590,7 @@ fn masked_reduced_x87_precision() -> bool {
     let mut cw = 0u16;
     // This route promises ordinary masked arithmetic, not trap/errno order.
     unsafe {
-        core::arch::asm!("fnstcw word ptr [{p}]",p=in(reg)&mut cw,options(nostack,preserves_flags));
+        core::arch::asm!("fnstcw word ptr [{p}]",p=in(reg)&mut cw,options(nostack));
     }
     masked_reduced_pc_word(cw)
 }
@@ -599,7 +599,7 @@ fn masked_reduced_x87_precision() -> bool {
 fn masked_dec80_underflow_x87_precision() -> bool {
     let mut cw = 0u16;
     unsafe {
-        core::arch::asm!("fnstcw word ptr [{p}]",p=in(reg)&mut cw,options(nostack,preserves_flags));
+        core::arch::asm!("fnstcw word ptr [{p}]",p=in(reg)&mut cw,options(nostack));
     }
     masked_dec80_underflow_pc_word(cw)
 }
@@ -609,7 +609,7 @@ fn masked_dec80_underflow_x87_precision() -> bool {
 fn masked_hex80_x87_precision() -> bool {
     let mut cw = 0u16;
     unsafe {
-        core::arch::asm!("fnstcw word ptr [{p}]",p=in(reg)&mut cw,options(nostack,preserves_flags));
+        core::arch::asm!("fnstcw word ptr [{p}]",p=in(reg)&mut cw,options(nostack));
     }
     masked_hex80_pc_word(cw)
 }

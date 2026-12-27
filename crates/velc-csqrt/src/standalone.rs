@@ -88,7 +88,7 @@ macro_rules! arithmetic {
                 asm!(
                     concat!($op, " {a}, {b}"),
                     a=inout(xmm_reg)a,b=in(xmm_reg)b,
-                    options(nomem,nostack,preserves_flags),
+                    options(nomem,nostack),
                 );
             }
             a
@@ -178,7 +178,7 @@ fn widen(a: f32) -> f64 {
     let r;
     unsafe {
         asm!("cvtss2sd {r},{a}",r=out(xmm_reg)r,a=in(xmm_reg)a,
-            options(nomem,nostack,preserves_flags));
+            options(nomem,nostack));
     }
     r
 }
@@ -188,7 +188,7 @@ fn narrow(a: f64) -> f32 {
     let r;
     unsafe {
         asm!("cvtsd2ss {r},{a}",r=out(xmm_reg)r,a=in(xmm_reg)a,
-            options(nomem,nostack,preserves_flags));
+            options(nomem,nostack));
     }
     r
 }
