@@ -660,7 +660,7 @@ fn wide_write(f: &File, p: *const u8, n: usize) -> usize {
     // At most one character per byte, so `reserve` made room for all.
     let mut count = 0;
     for &b in unsafe { bytes(p, n) } {
-        match wide_streams::decode_byte(f, b, &mut m.partial) {
+        match wide_streams::decode_byte(b, &mut m.partial, f.utf()) {
             wide_streams::Decoded::Bad => return 0,
             wide_streams::Decoded::More => {}
             wide_streams::Decoded::Char(c) => {

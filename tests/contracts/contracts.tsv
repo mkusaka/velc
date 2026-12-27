@@ -395,9 +395,13 @@ crates/velc-stdio/src/wide_scan.rs:enlarge	common	6f953d9cec0b	stdio/scan_storag
 crates/velc-stdio/src/wide_scan.rs:give_back	common	f4a76236b54c	stdio/scan_storage	
 crates/velc-stdio/src/wide_scan.rs:no_memory	common	1b9bf14b30dc	stdio/scan_characters	
 crates/velc-stdio/src/wide_scan.rs:space	common	a26855f8e63d	stdio/scan_characters	
+crates/velc-stdio/src/wide_streams.rs:broken	common	2285743a2a47	stdio/stream_state	
+crates/velc-stdio/src/wide_streams.rs:continues	common	d460011a1d1a	stdio/stream_state	
+crates/velc-stdio/src/wide_streams.rs:decode	common	85146d17b510	stdio/stream_decode	
 crates/velc-stdio/src/wide_streams.rs:encode	common	4aefd0377f78	stdio/stream_character	
+crates/velc-stdio/src/wide_streams.rs:illegal	common	3407b6d80a40	stdio/stream_state	
 crates/velc-stdio/src/wide_streams.rs:is_utf	common	300ae6b2121e	stdio/stream_next	
-crates/velc-stdio/src/wide_streams.rs:next	common	68b06a8dff6b	stdio/stream_next	
+crates/velc-stdio/src/wide_streams.rs:orient	common	38a9c4537bf7	stdio/stream_state	
 crates/velc-strftime/src/standalone.rs:Date::get	common	b70e2b247537	strftime/date_members	
 crates/velc-strftime/src/standalone.rs:Date::offset	common	340ef7e1f9cb	strftime/date_members	
 crates/velc-strftime/src/standalone.rs:Date::zone	common	99411eb8dcf8	strftime/date_members	

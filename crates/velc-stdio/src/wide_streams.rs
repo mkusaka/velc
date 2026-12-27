@@ -130,10 +130,94 @@ fn write_wide(mut f:Stream<'_>,mut s:Text<'_,i32>)->i32 {
         if ended {return n as i32;}
     }
 }
-/// The next character of the stream, or `WEOF`.
+/// The first use as a wide stream fixes the encoding.
 #[verifier::external_body]
 #[inline(always)]
-fn next(f:&mut Stream<'_>)->u32 {get(f.file())}
+fn orient(f:&mut Stream<'_>)
+    ensures final(f)@==old(f)@,
+{f.file().orient(1);}
+/// Leaves an error in the stream.
+#[verifier::external_body]
+#[inline(always)]
+fn broken(f:&mut Stream<'_>)
+    ensures final(f)@==old(f)@,
+{f.file().raise(F_ERR);}
+/// The stream is not at its end any more.
+#[verifier::external_body]
+#[inline(always)]
+fn continues(f:&mut Stream<'_>)
+    ensures final(f)@==old(f)@,
+{f.file().clear(F_EOF);}
+/// Tells the program that the bytes are no character.
+#[verifier::external_body]
+fn illegal() {errno(EILSEQ);}
+/// The decoder of the stream, for a character or a part of it. As mbrtowc, it gives the
+/// bytes that it took, or 0 for the null character, and other codes for no character yet and
+/// for none at all.
+#[verifier::external_body]
+#[inline(always)]
+fn decode(text:&[u8],state:&mut u32,utf:bool)->(r:(usize,i32))
+    requires 1<=text@.len()<=4,
+{
+    let mut wc=0;
+    // SAFETY: the bytes of the slice.
+    let code=unsafe{__velc_stream_mb_decode(&raw mut wc,text.as_ptr(),text.len(),state,utf)};
+    (code,wc)
+}
+pub(super) enum Decoded {
+    Bad,
+    More,
+    Char(i32),
+}
+/// One more byte of a character.
+pub(super) fn decode_byte(b:u8,state:&mut u32,utf:bool)->Decoded {
+    let text=[b];
+    let (code,wc)=decode(&text,state,utf);
+    if code<=1 {Decoded::Char(wc)} else if code==usize::MAX-1 {Decoded::More} else {Decoded::Bad}
+}
+/// The next character of the stream, or `WEOF`. The byte that ends a character too early
+/// stays in the stream.
+#[verifier::exec_allows_no_decreases_clause]
+fn next(f:&mut Stream<'_>)->u32 {
+    orient(f);
+    let utf=is_utf(f);
+    let window=f.buffer().peek();
+    let n=if window.len()<4 {window.len()} else {4};
+    if n!=0 {
+        let mut state=0;
+        let (code,wc)=decode(head(window,n),&mut state,utf);
+        if let Some(width)=decoder_width(code,n) {
+            f.buffer().skip(width);
+            return wc as u32;
+        }
+        // An incomplete character counts as invalid here, although its rest may follow.
+        illegal();
+    }
+    let mut state=0;
+    let mut first=true;
+    loop {
+        let (c,_)=f.next();
+        if c<0 {
+            if !first {
+                broken(f);
+                illegal();
+            }
+            return WEOF;
+        }
+        let byte=[c as u8];
+        let (code,wc)=decode(&byte,&mut state,is_utf(f));
+        if code<=1 {return wc as u32;}
+        if code!=usize::MAX-1 {
+            if !first {
+                broken(f);
+                f.unread(c as u8);
+                continues(f);
+            }
+            return WEOF;
+        }
+        first=false;
+    }
+}
 /// Reads a line of at most `n-1` characters and puts a zero behind it. Tells how
 /// many there are.
 ///
@@ -180,59 +264,11 @@ impl File {
         self.encoding.get() == Encoding::Utf8
     }
 }
-pub(super) enum Decoded {
-    Bad,
-    More,
-    Char(i32),
-}
-pub(super) fn decode_byte(f: &File, b: u8, state: &mut u32) -> Decoded {
-    let mut wc = 0;
-    match unsafe { __velc_stream_mb_decode(&raw mut wc, &raw const b, 1, state, f.utf()) } {
-        0 | 1 => Decoded::Char(wc),
-        n if n == usize::MAX - 1 => Decoded::More,
-        _ => Decoded::Bad,
-    }
-}
+/// The next character of a stream, or `WEOF`.
+#[inline(always)]
 fn get(f: &File) -> u32 {
-    f.orient(1);
-    // SAFETY: the window is not used when `skip` changes it.
-    let window = unsafe { f.buffer() }.peek();
-    let n = window.len().min(4);
-    if n != 0 {
-        let (mut wc, mut state) = (0, 0);
-        let code = unsafe {
-            __velc_stream_mb_decode(&raw mut wc, window.as_ptr(), n, &raw mut state, f.utf())
-        };
-        if let Some(width) = decoder_width(code, n) {
-            f.skip(width);
-            return wc as u32;
-        }
-        // An incomplete character counts as invalid here, although its rest
-        // may follow.
-        errno(EILSEQ);
-    }
-    let (mut state, mut first) = (0, true);
-    loop {
-        let c = get_byte(f);
-        if c < 0 {
-            if !first {
-                f.raise(F_ERR);
-                errno(EILSEQ);
-            }
-            return WEOF;
-        }
-        match decode_byte(f, c as u8, &mut state) {
-            Decoded::Char(wc) => return wc as u32,
-            Decoded::More => first = false,
-            Decoded::Bad => {
-                if !first {
-                    f.raise(F_ERR);
-                    push_back(f, &[c as u8]);
-                }
-                return WEOF;
-            }
-        }
-    }
+    // SAFETY: the callers have the lock, or the promise of the C caller.
+    next(&mut unsafe { Stream::new(f) })
 }
 pub(crate) fn put(f: &File, wc: i32) -> u32 {
     f.orient(1);

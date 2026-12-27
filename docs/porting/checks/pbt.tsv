@@ -452,9 +452,13 @@ crates/velc-stdio/src/wide_scan.rs:enlarge	pbt	stdio/scan_storage	ok
 crates/velc-stdio/src/wide_scan.rs:give_back	pbt	stdio/scan_storage	ok	
 crates/velc-stdio/src/wide_scan.rs:no_memory	pbt	stdio/scan_characters	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/wide_scan.rs:space	pbt	stdio/scan_characters	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/wide_streams.rs:broken	pbt	stdio/stream_state	ok	
+crates/velc-stdio/src/wide_streams.rs:continues	pbt	stdio/stream_state	ok	
+crates/velc-stdio/src/wide_streams.rs:decode	pbt	stdio/stream_decode	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/wide_streams.rs:encode	pbt	stdio/stream_character	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/wide_streams.rs:illegal	pbt	stdio/stream_state	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/wide_streams.rs:is_utf	pbt	stdio/stream_next	ok	no ensures; the check follows the words beside the function
-crates/velc-stdio/src/wide_streams.rs:next	pbt	stdio/stream_next	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/wide_streams.rs:orient	pbt	stdio/stream_state	ok	
 crates/velc-strftime/src/standalone.rs:DAYS	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-strftime/src/standalone.rs:Date::get	pbt	strftime/date_members	ok	no ensures; the check follows the words beside the function
 crates/velc-strftime/src/standalone.rs:Date::offset	pbt	strftime/date_members	ok	no ensures; the check follows the words beside the function

@@ -200,7 +200,7 @@ impl Stream<'_> {
 
     /// Puts a byte back. The status stays, as in the reference.
     #[inline(always)]
-    fn unread(&mut self, c: u8)
+    pub(super) fn unread(&mut self, c: u8)
         requires old(self)@.reading, old(self)@.spare >= 1,
         ensures final(self)@ == (Contents {
             unread: seq![c] + old(self)@.unread, spare: old(self)@.spare - 1, ..old(self)@ }),

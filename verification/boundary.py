@@ -77,6 +77,8 @@ ENDLESS = {
     "crates/velc-stdio/src/stream_lock.rs": "contend",
     "crates/velc-stdio/src/buffer.rs": "send",
     "crates/velc-stdio/src/wide_scan.rs": "solid text",
+    # The decoder of another unit ends every character.
+    "crates/velc-stdio/src/wide_streams.rs": "next",
     "crates/velc-sync/src/standalone.rs": "enter leave",
     "crates/velc-temp/src/entropy.rs": "gather",
     "crates/velc-thread_sync_extra/src/standalone.rs": "begin_once enter spin_wait meet await_turn depart",
