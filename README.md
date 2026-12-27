@@ -49,6 +49,8 @@ make full-abi
 `make build` creates three distinct outputs under `target/velc/`:
 
 - `libvelc.a`: the native archive for static ET_EXEC and static PIE.
+  [split_unit.py](tools/split_unit.py) cuts the verified objects into a member for each function, and
+  [archive_check.py](tools/archive_check.py) compares the result with them. `libvelc-units.a` has the whole objects, for `libc.so`.
 - `libvelc.so`: the leaf-only DSO for comparison inside a foreign process.
 - `libc.so`: the C library, which is also the [dynamic linker](crates/velc-ldso/README.md).
   Never dlopen it into a host process
