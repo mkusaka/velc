@@ -6,8 +6,8 @@ usage: mutants.py [--verus DIR] [--jobs N] [UNIT ...]
 Each row names one executable expression in one function and a wrong
 replacement. The row passes only if the source compiles and Verus reports a failed
 proof inside the mutated function. Where the wrong version uses an owner twice, the
-borrow checker has to refuse it in that function. The function is tried alone first;
-anything but a refusal there is followed by the whole crate as it is verified for a
+borrow checker has to refuse it in that function. The function is tried alone first, where
+the right version has to pass; anything but a refusal there is followed by the whole crate as it is verified for a
 release, which must refuse it in the same place and write no object. A row whose text
 no longer occurs exactly once in its function is an error, so the table cannot go stale
 unnoticed. This shows that a contract constrains the code at that point; it is
@@ -17,6 +17,7 @@ A row without a function and a correct text adds code to the file instead, which
 uses what is trusted for something that is false. Verus has to refuse that code.
 """
 import argparse
+import collections
 import concurrent.futures as futures
 import json
 import os
@@ -27,6 +28,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 # unit, file in crates/velc-UNIT/src, function, correct text, wrong text.
@@ -2345,6 +2347,7 @@ MOVED = re.compile(r"^error\[(?:E0382\]|E0277\]: `[^`\n]*` cannot be (?:(?:sent|
 # With MUTANTS_WHOLE=1 every wrong version is tried on its whole unit.
 WHOLE = os.environ.get("MUTANTS_WHOLE") == "1"
 WHOLES = []
+LOCK, RIGHT = threading.Lock(), {}
 
 
 def body(text, name):
@@ -2411,6 +2414,24 @@ def refused(run, path, name, first, last):
                 and any(p == path.name and first <= n <= last for p, n in places))
 
 
+def proved(key, run):
+    """The function as it is passes the same command, asked once. Without this a
+    function that never passes alone would seem to refuse every wrong version."""
+    with LOCK:
+        lock = RIGHT.setdefault(key, [threading.Lock(), None])
+    with lock[0]:
+        if lock[1] is None:
+            answer = run()
+            try:
+                result = json.loads(answer.stdout)["verification-results"]
+                # Verus reports "success" only for a whole crate.
+                lock[1] = (answer.returncode == 0 and result["encountered-error"] is False and result["encountered-vir-error"] is False
+                           and result["errors"] == 0 and result["verified"] > 0)
+            except (ValueError, KeyError):
+                lock[1] = False
+    return lock[1]
+
+
 def check(row, command):
     unit, file, name, right, wrong = row
     label = f"{unit}/{file} {name or 'file'}: {right!r} -> {wrong!r}".replace("\n", " ")
@@ -2441,11 +2462,13 @@ def check(row, command):
         # the whole unit and takes a fraction of the time. Only a refusal in the right place
         # counts; after anything else the whole unit decides.
         if name and name != "const" and not WHOLE and (inside := module(root.resolve(), path.resolve())) is not None:
-            alone = subprocess.run(
-                [*command, "--output-json", "--crate-name", crate, "--crate-type", "lib", "--edition", "2021" if core else "2024",
-                 "-Cpanic=abort", *(["--verify-only-module", inside] if inside else ["--verify-root"]),
-                 "--verify-function", "*" + name.partition("/")[0], str(root)], text=True, capture_output=True, cwd=scratch)
-            if refused(alone, path, name, first, last):
+            def alone(source, where):
+                return subprocess.run(
+                    [*command, "--output-json", "--crate-name", crate, "--crate-type", "lib", "--edition", "2021" if core else "2024",
+                     "-Cpanic=abort", *(["--verify-only-module", inside] if inside else ["--verify-root"]),
+                     "--verify-function", "*" + name.partition("/")[0], str(source)], text=True, capture_output=True, cwd=where)
+            if (refused(alone(root, scratch), path, name, first, last)
+                    and proved((unit, file, name.partition("/")[0]), lambda: alone(ROOT / "crates" / root.relative_to(tree), scratch))):
                 return label, None
         WHOLES.append(label)
         run = subprocess.run(
@@ -2474,7 +2497,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     cli.add_argument("--verus", help="directory of the verifier; default is verus on PATH")
     cli.add_argument("--jobs", type=int, default=4)
-    cli.add_argument("units", nargs="*", help="only these; with MUTANTS=K/N in the environment every Nth from the Kth on")
+    cli.add_argument("units", nargs="*", help="only these; with MUTANTS=K/N in the environment every Nth function from the Kth on")
     args = cli.parse_args()
     command = [f"{args.verus}/verus"] if args.verus else ["verus"]
     rows = [r for r in ROWS if not args.units or r[0] in args.units]
@@ -2483,14 +2506,20 @@ def main():
         if not 0 <= first < parts:
             raise ValueError(f"no part {part}")
         print(f"part {first} of 0 to {parts - 1}, {len(rows)} wrong versions in all")
-        rows = rows[first::parts]
+        # The rows of one function stay together, for its right version is proved once.
+        functions = {key: at for at, key in enumerate(dict.fromkeys(r[:3] for r in rows))}
+        rows = [r for r in rows if functions[r[:3]] % parts == first]
+    # One row of each function, then the second ones, so that few wait for the same right version.
+    turn = collections.Counter()
+    turns = [turn.update([r[:3]]) or turn[r[:3]] for r in rows]
+    rows = [r for _, r in sorted(zip(turns, rows), key=lambda pair: pair[0])]
     failed = 0
     with futures.ThreadPoolExecutor(args.jobs) as pool:
         for label, problem in pool.map(lambda r: check(r, command), rows):
             if problem:
                 failed += 1
                 print(f"FAIL {label}\n     {problem}")
-    print(f"{len(WHOLES)} of them took the whole unit")
+    print(f"{len(WHOLES)} of them took the whole unit; {sum(v[1] is True for v in RIGHT.values())} of {len(RIGHT)} functions pass alone as they are")
     print(f"{len(rows) - failed} of {len(rows)} wrong versions rejected in the changed function")
     return bool(failed) or not rows
 
