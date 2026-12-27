@@ -1,5 +1,5 @@
 //! Wide characters on streams, in the encoding that the first fwide fixed.
-#![allow(clippy::manual_range_contains, clippy::question_mark)]
+#![allow(clippy::len_zero, clippy::manual_range_contains, clippy::question_mark)]
 use super::super::caller::{Room, at, at_mut, head};
 use super::*;
 use vstd::prelude::*;
@@ -95,13 +95,15 @@ impl Keep for Piece {
 impl Piece {
     #[inline(always)]
     fn add(&mut self,text:&[u8]) {
-        if self.used>=1024 || text.len()>1024-self.used {return;}
-        let mut i=0;
+        if self.used>=1024 || text.len()>1024-self.used || text.len()==0 {return;}
+        // Most characters have one byte, and need no loop.
+        *at_mut(&mut self.bytes,self.used) = *at(text,0);
+        let mut i=1;
         while i<text.len()
             invariant i<=text.len(),self.used+text.len()<=1024,self.used==old(self).used,
             decreases text.len()-i,
         {
-            *at_mut(&mut self.bytes,self.used+i)=*at(text,i);
+            *at_mut(&mut self.bytes,self.used+i) = *at(text,i);
             i+=1;
         }
         self.used+=text.len();
