@@ -7181,6 +7181,7 @@
       "namedsem::mode_for",
       "namedsem::initial",
       "namedsem::span",
+      "namedsem::shared",
       "namedsem::retry_publish",
       "namedsem::retry_existing",
       "namedsem::paired"

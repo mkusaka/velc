@@ -9,6 +9,9 @@ use core::{
     sync::atomic::{AtomicU64, Ordering},
 };
 use vstd::prelude::*;
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
+use caller::{at, at_mut, tail};
 #[cfg(target_arch = "x86_64")]
 global_asm!(
     ".text
@@ -87,6 +90,31 @@ fn span(bytes:&[u8])->(r:Result<usize,i32>)
  if len==0 || (len==1 && bytes.get(start).copied()==Some(46)) || (len==2 && bytes.get(start).copied()==Some(46) && bytes.get(start+1).copied()==Some(46)) {Err(22)}
  else if len>255 {Err(36)} else {Ok(start)}
 }
+/// The path of a semaphore: the directory, its name and zeros.
+fn shared(name:&[u8])->(p:[u8;265])
+ requires 1<=name.len()<=255
+ ensures p@.subrange(0,9)==seq![47u8,100,101,118,47,115,104,109,47],
+  p@.subrange(9,9+name.len())==name@, forall|i:int| 9+name.len()<=i<265 ==> #[trigger] p@[i]==0
+{
+ let mut p=[0u8;265];
+ p[0]=47;p[1]=100;p[2]=101;p[3]=118;p[4]=47;p[5]=115;p[6]=104;p[7]=109;p[8]=47;
+ assert(p@.subrange(0,9)=~=seq![47u8,100,101,118,47,115,104,109,47]);
+ let mut k=0;
+ while k<name.len()
+ invariant k<=name.len()<=255,
+  p@.subrange(0,9)==seq![47u8,100,101,118,47,115,104,109,47],
+  forall|i:int| 9<=i<9+k ==> #[trigger] p@[i]==name@[i-9], forall|i:int| 9+k<=i<265 ==> #[trigger] p@[i]==0
+ decreases name.len()-k
+ {
+  let ghost was=p@;
+  *at_mut(&mut p,9+k)= *at(name,k);
+  assert(p@==was.update(9+k,name@[k as int]));
+  assert(p@.subrange(0,9)=~=was.subrange(0,9));
+  k+=1;
+ }
+ assert(p@.subrange(9,9+name.len())=~=name@);
+ p
+}
 fn retry_publish(e:i32,exclusive:bool)->(r:bool)
  ensures r==(e==17 && !exclusive)
 {e==17 && !exclusive}
@@ -127,13 +155,7 @@ fn errno(e: i32) {
 fn path(name: *const c_char) -> Result<[u8; 265], i32> {
     let s = unsafe { CStr::from_ptr(name) }.to_bytes();
     let i = span(s)?;
-    let mut p = [0u8; 265];
-    // span established that the nonempty suffix is at most 255 bytes.
-    unsafe {
-        ptr::copy_nonoverlapping(b"/dev/shm/".as_ptr(), p.as_mut_ptr(), 9);
-        ptr::copy_nonoverlapping(s.as_ptr().add(i), p.as_mut_ptr().add(9), s.len() - i);
-    }
-    Ok(p)
+    Ok(shared(tail(s, i)))
 }
 #[derive(Clone, Copy)]
 struct Entry {
@@ -311,9 +333,9 @@ fn run_locked(p: &[u8], f: i32, m: u32, v: u32) -> Result<usize, i32> {
             return Ok(e.addr);
         }
     }
-    // i derives from enumerate on this same exclusively locked table.
-    unsafe {
-        *t.get_unchecked_mut(i) = entry;
+    // The place is one of this table.
+    if let Some(free) = t.get_mut(i) {
+        *free = entry;
     }
     Ok(entry.addr)
 }

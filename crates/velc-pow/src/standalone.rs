@@ -123,14 +123,8 @@ fn exp_range(e:u32)->(r:u8)
 fn log_inline(ix: u64) -> (f64, f64) {
     let tmp = ix.wrapping_sub(OFF);
     let i = log_window(log_slot(tmp));
-    // Index is established by verified log_slot, table has exactly 128 triples.
-    let (invc, logc, logctail) = unsafe {
-        (
-            *LOG.get_unchecked(i),
-            *LOG.get_unchecked(i + 1),
-            *LOG.get_unchecked(i + 2),
-        )
-    };
+    // One of 128 triples, by the contracts of the two functions.
+    let (invc, logc, logctail) = (LOG[i], LOG[i + 1], LOG[i + 2]);
     let kd = ((tmp as i64) >> 52) as f64;
     let iz = ix.wrapping_sub(tmp & 0xfff0000000000000);
     let z = f64::from_bits(iz);
@@ -180,14 +174,8 @@ static LOG_CONSTANTS: ([f64; 2], [f64; 7]) = (LN, LP);
 fn log_inline(ix: u64) -> (f64, f64) {
     let tmp = ix.wrapping_sub(OFF);
     let i = log_window(log_slot(tmp));
-    // Index is established by verified log_slot, table has exactly 128 triples.
-    let (invc, logc, logctail) = unsafe {
-        (
-            *LOG.get_unchecked(i),
-            *LOG.get_unchecked(i + 1),
-            *LOG.get_unchecked(i + 2),
-        )
-    };
+    // One of 128 triples, by the contracts of the two functions.
+    let (invc, logc, logctail) = (LOG[i], LOG[i + 1], LOG[i + 2]);
     let (ln, lp) = together(&LOG_CONSTANTS);
     let kd = ((tmp as i64) >> 52) as f64;
     let z = f64::from_bits(ix.wrapping_sub(tmp & 0xfff0000000000000));
@@ -287,14 +275,11 @@ fn exp_inline(x: f64, tail: f64, bias: u64) -> f64 {
     let kd = sub(kd, SHIFT);
     let r = add(add(add(x, mul(kd, en[1])), mul(kd, en[2])), tail);
     let idx = exp_slot(ki);
-    // exp_slot ensures idx <= 254.
-    let (tail, sbits) = unsafe {
-        (
-            *EXP.get_unchecked(idx),
-            EXP.get_unchecked(idx + 1)
-                .wrapping_add(ki.wrapping_add(bias) << 45),
-        )
-    };
+    // At most 254, by the contract of `exp_slot`.
+    let (tail, sbits) = (
+        EXP[idx],
+        EXP[idx + 1].wrapping_add(ki.wrapping_add(bias) << 45),
+    );
     let r2 = mul(r, r);
     let tmp = add(
         add(

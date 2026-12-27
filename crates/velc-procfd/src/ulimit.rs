@@ -2,7 +2,6 @@
 use core::{
     arch::global_asm,
     ffi::{c_int, c_long},
-    mem::MaybeUninit,
 };
 use vstd::prelude::*;
 
@@ -88,13 +87,12 @@ fn blocks(bytes:u64)->(r:i64)
 
 #[unsafe(no_mangle)]
 extern "C" fn __velc_ulimit(cmd: c_int, value: c_long) -> c_long {
-    let mut limit = MaybeUninit::<Limit>::uninit();
-    if unsafe { getrlimit(RLIMIT_FSIZE, limit.as_mut_ptr()) } != 0 {
+    let mut limit = Limit { cur: 0, max: 0 };
+    if unsafe { getrlimit(RLIMIT_FSIZE, &raw mut limit) } != 0 {
         // Reference C does not check this failure and can read an
         // uninitialized value. This runtime fails closed instead.
         return -1;
     }
-    let mut limit = unsafe { limit.assume_init() };
     if takes_value(cmd) {
         limit.cur = scale(value);
         if unsafe { setrlimit(RLIMIT_FSIZE, &raw const limit) } != 0 {

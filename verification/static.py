@@ -44,7 +44,7 @@ units = {
         "lists": ("block plain Match::whole Matches::new Matches::append Matches::link Matches::discard Matches::publish "
                   "Stack::new Stack::empty Stack::push Stack::top Stack::pop"),
         "system": "Report::stop", "tree": "visit search walk", "caller": "Room::new Room::over Room::copy_at Room::set head tail at at_mut"}),
-    "namedsem": (39, {"": "error flags mode_for initial span retry_publish retry_existing paired released shm_flags shm_result"}),
+    "namedsem": (137, {"": "error flags mode_for initial span shared retry_publish retry_existing paired released shm_flags shm_result"}),
     "iconv": (42, {"": "scalar utf8_start continuation second decode_utf8 encode_u8 first_byte word16 pair split_pair budget substituted ucs_scalar page_slot bom16 bom32",
                    "cells": "grid sjis_cell sjis_bytes shift_set kana half_kana big5_column hkscs_cell hangul gb_column gb_linear"}),
     "random": (140, {"locked": "Locked::enter Held::state_mut Held::leave", "": "load store ring save seed first srandom initstate setstate random degree pack unpack seed_origin advance64 upper_word first_odd seed_image saved_header lcg31 ring_update payload_at"}),

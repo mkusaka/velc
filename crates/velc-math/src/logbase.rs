@@ -239,16 +239,11 @@ pub extern "C" fn log2(x: f64) -> f64 {
         _ => {}
     }
     let (j, k, z) = reduce64(i);
-    let [iv, la] = unsafe {
-        [
-            b(*table::T64.get_unchecked(j)),
-            b(*table::T64.get_unchecked(j + 1)),
-        ]
-    };
+    let [iv, la] = [b(table::T64[j]), b(table::T64[j + 1])];
     #[cfg(target_arch = "x86_64")]
-    let ch = b(unsafe { *table::T264.get_unchecked(j) });
+    let ch = b(table::T264[j]);
     #[cfg(target_arch = "x86_64")]
-    let cl = b(unsafe { *table::T264.get_unchecked(j + 1) });
+    let cl = b(table::T264[j + 1]);
     #[cfg(target_arch = "x86_64")]
     let r = m(s(s(b(z), ch), cl), iv);
     #[cfg(target_arch = "x86_64")]
@@ -293,8 +288,8 @@ pub extern "C" fn log2f(x: f32) -> f32 {
         _ => {}
     }
     let (j, k, z) = reduce32(i);
-    let iv = b(unsafe { *table::T32.get_unchecked(j) });
-    let lc = b(unsafe { *table::T32.get_unchecked(j + 1) });
+    let iv = b(table::T32[j]);
+    let lc = b(table::T32[j + 1]);
     let c = |j| b(table::R32[j]);
     let r = s(m(widen(f(z)), iv), 1.);
     let y0 = a(lc, k as f64);
