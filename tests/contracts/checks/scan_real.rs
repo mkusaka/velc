@@ -7,6 +7,22 @@ fn words(v: FloatValue) -> (u64, u64) {
     (v.mant, if cfg!(target_arch = "x86_64") { v.se & 0xffff } else { v.se })
 }
 
+unsafe extern "C" {
+    fn feclearexcept(which: i32) -> i32;
+    fn fetestexcept(which: i32) -> i32;
+}
+
+/// `narrower`, and the floating-point exceptions that it leaves.
+unsafe fn narrowed(text: &Token<'_>, double: bool, assigned: bool) -> (u64, i32) {
+    const ALL: i32 = if cfg!(target_arch = "x86_64") { 0x3f } else { 0x1f };
+    unsafe {
+        feclearexcept(ALL);
+        let r = narrower(text, double, assigned);
+        (r, fetestexcept(ALL))
+    }
+}
+const OVERFLOW: i32 = if cfg!(target_arch = "x86_64") { 8 } else { 4 };
+
 // A whole number of some digits, by three ways.
 check!(scanned_reals, 10000, |d| {
     let n = d.size(1, 15);
@@ -28,13 +44,25 @@ check!(scanned_reals, 10000, |d| {
         whole = 10 * whole + digit as u64;
     }
     let sign = if negative { -1.0 } else { 1.0 };
-    // An item that is not stored is not rounded either.
+    // The bits of an item that is not stored mean nothing, since nobody reads them. What counts is
+    // that it is not converted to the type of the destination, which can raise exceptions.
     let assigned = d.bool();
-    let value = |bits: u64| if assigned { bits } else { 0 };
-    ensure!(narrower(&text, true, assigned) == value((sign * whole as f64).to_bits()));
-    if n < 8 {
-        ensure!(narrower(&text, false, assigned) == value((sign as f32 * whole as f32).to_bits() as u64));
+    let (bits, raised) = narrowed(&text, true, assigned);
+    ensure!(raised == 0 && (!assigned || bits == (sign * whole as f64).to_bits()));
+    let (bits, raised) = narrowed(&text, false, assigned);
+    ensure!(!assigned || bits == (sign as f32 * whole as f32).to_bits() as u64);
+    // musl does not round a whole number of up to 8 digits before it stores it.
+    if n < 8 || n == 8 && (!assigned || whole as f32 as u64 == whole) {
+        ensure!(raised == 0);
     }
+    // 1e60 is no float. That is seen only if it is stored as one.
+    let mut paper = Paper(MaybeUninit::uninit());
+    let mut large = Token { room: paper.room(), len: 0 };
+    for b in *b"1e60" {
+        large.push(b);
+    }
+    let (bits, raised) = narrowed(&large, false, assigned);
+    ensure!((raised & OVERFLOW != 0) == assigned && (!assigned || bits == u64::from(f32::INFINITY.to_bits())));
     let long = words(long_double(&text));
     ensure!(words(joined(&mut ring, n as i64, negative)) == long);
     let e = 63 - whole.leading_zeros() as u64;
