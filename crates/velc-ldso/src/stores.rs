@@ -40,20 +40,40 @@ pub enum Meaning {
     Unknown,
 }
 
-/// How many bytes a relocation of this type names.
+/// How many bytes a relocation of this type names; none if nobody knows the type.
 pub open spec fn width(kind: u32, size: Option<usize>) -> int {
     match meaning(kind) {
         Meaning::Descriptor => 16,
         Meaning::Copy => match size { Some(n) => n as int, None => 0 },
         Meaning::Distance => 4,
+        Meaning::Unknown => 0,
         _ => 8,
     }
+}
+
+/// E6: a relocation of this type is at this place of an object, and all bytes that
+/// it names are there, may be written and have a value. Nothing here can show it:
+/// whoever relocates an object promises it.
+pub uninterp spec fn named(kind: u32, base: usize, offset: usize, size: Option<usize>) -> bool;
+
+/// E6: as many bytes of a definition are at this address and have a value.
+pub uninterp spec fn defined(address: usize, n: usize) -> bool;
+
+/// Two ranges of `n` bytes without a common one.
+pub open spec fn distinct(a: usize, b: usize, n: usize) -> bool {
+    a + n <= b || b + n <= a
+}
+
+fn apart(a: usize, b: usize, n: usize) -> (r: bool)
+    ensures r == distinct(a, b, n),
+{
+    if a <= b { b - a >= n } else { a - b >= n }
 }
 
 /// The addend of an entry that has none of its own.
 pub open spec fn implicit(kind: u32, row: Row<u8>) -> usize {
     match meaning(kind) {
-        Meaning::Copy => 0,
+        Meaning::Copy | Meaning::Unknown => 0,
         Meaning::Descriptor => word(row, 8),
         Meaning::Distance => half(row, 0) as usize,
         _ => if bare(kind) { 0 } else { word(row, 0) },
@@ -88,16 +108,34 @@ pub enum Left {
     Static,
     /// A descriptor has to be made for `resolve_later`.
     Descriptor,
+    /// There is nothing to copy from, or it overlaps the copy.
+    Source,
     /// The type is not known.
     Unknown,
 }
 
 impl Relocation {
+    pub open spec fn place(self) -> usize {
+        self.base.wrapping_add(self.offset)
+    }
+
+    /// A copy of no bytes, or of a symbol to itself, has nothing to do.
+    pub open spec fn copies(self, n: usize) -> bool {
+        n != 0 && self.address != self.place()
+    }
+
     pub open spec fn left(self) -> Left {
         match meaning(self.kind) {
             Meaning::FromThread => if self.late { Left::Static } else { Left::Nothing },
             Meaning::Descriptor => if self.late { Left::Descriptor } else { Left::Nothing },
-            Meaning::Copy => if self.size is Some { Left::Nothing } else { Left::Unknown },
+            Meaning::Copy => match self.size {
+                Some(n) => if self.copies(n) && (self.address == 0 || !distinct(self.address, self.place(), n)) {
+                    Left::Source
+                } else {
+                    Left::Nothing
+                },
+                None => Left::Unknown,
+            },
             Meaning::Unknown => Left::Unknown,
             _ => Left::Nothing,
         }
@@ -110,8 +148,8 @@ impl Relocation {
             Meaning::Distance => half(row, 0) == self.address.wrapping_add(self.addend)
                 .wrapping_sub(self.base.wrapping_add(self.offset)) as u32,
             Meaning::Relative => word(row, 0) == self.base.wrapping_add(self.addend),
-            Meaning::Copy =>
-                forall|i: int| 0 <= i < width(self.kind, self.size) ==> #[trigger] row.at(i) == from.at(i),
+            Meaning::Copy => self.size matches Some(n) ==> (self.copies(n) ==>
+                forall|i: int| 0 <= i < n ==> #[trigger] row.at(i) == from.at(i)),
             Meaning::Module => word(row, 0) == self.module,
             Meaning::InBlock => word(row, 0) == self.value.wrapping_add(self.addend),
             Meaning::FromThread => word(row, 0) == self.value.wrapping_add(self.block).wrapping_add(self.addend),
@@ -124,14 +162,25 @@ impl Relocation {
     /// Do it. `resolver` is the function of a descriptor in the static block.
     ///
     /// # Safety
-    /// As for `target`, and for `source` if this is a copy.
+    /// The precondition, as for `target`, and for `source` if this is a copy.
     #[inline(always)]
     pub unsafe fn apply(&self, resolver: usize) -> (r: Left)
+        requires
+            named(self.kind, self.base, self.offset, self.size),
+            meaning(self.kind) is Copy && self.address != 0 ==> (self.size matches Some(n) ==> defined(self.address, n)),
         ensures r == self.left(),
     {
         let (at, Tracked(row)) = unsafe { target(self.kind, self.base, self.offset, self.size) };
-        let (from, Tracked(origin)) = unsafe { source(self.kind, self.address, self.size) };
-        self.fill(resolver, from, Tracked(origin), at, Tracked(row))
+        if self.kind == COPY {
+            let Some(n) = self.size else { return Left::Unknown; };
+            let to = self.base.wrapping_add(self.offset);
+            if n == 0 || self.address == to { return Left::Nothing; }
+            if self.address == 0 || !apart(self.address, to, n) { return Left::Source; }
+            let (from, Tracked(origin)) = unsafe { source(self.address, n, Ghost(to)) };
+            return self.fill(resolver, from, Tracked(origin), at, Tracked(row));
+        }
+        let tracked none = Row::nothing();
+        self.fill(resolver, ptr::null(), Tracked(&none), at, Tracked(row))
     }
 
     #[inline(always)]
@@ -139,7 +188,8 @@ impl Relocation {
         at: *mut u8, Tracked(row): Tracked<&mut Row<u8>>) -> (r: Left)
         requires
             old(row).holds(at as *const u8, width(self.kind, self.size)),
-            meaning(self.kind) is Copy ==> (self.size matches Some(n) ==> origin.holds(from, n as int)),
+            meaning(self.kind) is Copy ==> (self.size matches Some(n) ==> origin.holds(from, n as int))
+                && !(self.left() is Source),
         ensures
             r == self.left(),
             r is Nothing ==> self.done(resolver, *origin, *final(row)),
@@ -198,7 +248,9 @@ impl Relocation {
     /// # Safety
     /// As for `target`.
     #[inline(always)]
-    pub unsafe fn resolve_later(&self, resolver: usize, argument: usize) {
+    pub unsafe fn resolve_later(&self, resolver: usize, argument: usize)
+        requires named(self.kind, self.base, self.offset, self.size),
+    {
         if self.kind != TLSDESC { return; }
         let (at, Tracked(row)) = unsafe { target(self.kind, self.base, self.offset, self.size) };
         self.pair(resolver, argument, at, Tracked(row));
@@ -222,6 +274,7 @@ impl Relocation {
 /// As for `target`.
 #[inline(always)]
 pub unsafe fn addend(kind: u32, base: usize, entry: &Entry) -> (r: usize)
+    requires entry.addend is None ==> named(kind, base, entry.offset, None),
     ensures entry.addend matches Some(a) ==> r == a,
 {
     if let Some(a) = entry.addend { return a; }
@@ -236,11 +289,11 @@ fn stored(kind: u32, at: *const u8, Tracked(row): Tracked<&Row<u8>>) -> (r: usiz
 {
     let ghost n = width(kind, None);
     match kind {
-        GLOB_DAT | JUMP_SLOT | COPY => 0,
         TLSDESC => load(at, 8, Ghost(n), Tracked(row)),
+        ABS64 | RELATIVE | DTPMOD | DTPREL | TPREL => load(at, 0, Ghost(n), Tracked(row)),
         _ => match PC32 {
             Some(k) if kind == k => load_half(at, 0, Ghost(n), Tracked(row)) as usize,
-            _ => load(at, 0, Ghost(n), Tracked(row)),
+            _ => 0,
         },
     }
 }
@@ -259,17 +312,17 @@ pub fn slot(module: usize, startup: usize) -> (r: usize)
     if nth < INLINE { FIRST_SLOT.wrapping_add(8 * nth) } else { 0 }
 }
 
-/// The bytes that a relocation names.
+/// The bytes that a relocation names: none for a type that nobody knows.
 ///
 /// # Safety
-/// E6: the file gives `offset` for a relocation of this type, so as many bytes
-/// as the type needs are there, may be written and have a value. An entry of an
-/// unknown type without an addend has a word there. Nothing else uses the bytes
-/// meanwhile.
+/// The precondition: the file gives `offset` for a relocation of this type, so as
+/// many bytes as the type needs are there, may be written now and have a value.
+/// Nothing else uses them meanwhile.
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn target<'a>(kind: u32, base: usize, offset: usize, size: Option<usize>)
     -> (r: (*mut u8, Tracked<&'a mut Row<u8>>))
+    requires named(kind, base, offset, size),
     ensures
         r.0@.addr == base.wrapping_add(offset),
         r.1@.holds(r.0 as *const u8, width(kind, size)),
@@ -281,16 +334,15 @@ unsafe fn target<'a>(kind: u32, base: usize, offset: usize, size: Option<usize>)
 /// The bytes that a copy relocation reads.
 ///
 /// # Safety
-/// If this is a copy, there is a definition, it has as many bytes as the symbol
-/// here, and they are not those of the target. Nothing is said of other types.
+/// The precondition: there is a definition, it has as many bytes as the symbol
+/// here, and none of them is one of those at `to`, which the copy gets.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn source<'a>(kind: u32, address: usize, size: Option<usize>) -> (r: (*const u8, Tracked<&'a Row<u8>>))
-    ensures
-        r.0@.addr == address,
-        meaning(kind) is Copy ==> (size matches Some(n) ==> r.1@.holds(r.0, n as int)),
+unsafe fn source<'a>(address: usize, n: usize, Ghost(to): Ghost<usize>) -> (r: (*const u8, Tracked<&'a Row<u8>>))
+    requires address != 0, defined(address, n), distinct(address, to, n),
+    ensures r.0@.addr == address, r.1@.holds(r.0, n as int),
 {
-    let _ = (kind, size);
+    let _ = n;
     (ptr::with_exposed_provenance(address), Tracked::assume_new())
 }
 

@@ -601,13 +601,13 @@ pub open spec fn names_up_to(row: Row<usize>, table: (usize, usize, bool), most:
 }
 
 /// Where a relocation of this type writes, all bytes may be written and none is
-/// guarded. An unknown type that brings its addend is not looked at any more.
-pub open spec fn admitted(memory: Memory, guards: Guards, base: usize, offset: usize, kind: u32, addends: bool, size: Option<usize>)
+/// guarded. Nothing is read or written for an unknown type.
+pub open spec fn admitted(memory: Memory, guards: Guards, base: usize, offset: usize, kind: u32, size: Option<usize>)
     -> bool
 {
     let (at, n) = (base.wrapping_add(offset) as int, width(kind, size));
     ||| kind == 0
-    ||| meaning(kind) is Unknown && addends
+    ||| meaning(kind) is Unknown
     ||| memory.writable(at, n) && guards.free(at, n)
 }
 
@@ -622,7 +622,7 @@ pub open spec fn all_admitted(memory: Memory, guards: Guards, base: usize, row: 
     let step = if table.2 { 3int } else { 2 };
     forall|j: int| 0 <= j < table.1 as int / 8 / step ==> {
         let info = #[trigger] row.at(j * step + 1);
-        admitted(memory, guards, base, row.at(j * step), info as u32, table.2, size_named(syms, info >> 32))
+        admitted(memory, guards, base, row.at(j * step), info as u32, size_named(syms, info >> 32))
     }
 }
 
@@ -640,7 +640,7 @@ pub open spec fn all_apt(base: usize, row: Row<usize>, table: (usize, usize, boo
     forall|j: int| 0 <= j < table.1 as int / 8 / step ==> {
         let info = #[trigger] row.at(j * step + 1);
         ||| info as u32 == 0
-        ||| meaning(info as u32) is Unknown && table.2
+        ||| meaning(info as u32) is Unknown
         ||| apt(base, row.at(j * step), info as u32, if table.2 { row.at(j * step + 2) } else { 0 }, info >> 32, syms.at((info >> 32) as int))
     }
 }
@@ -652,9 +652,9 @@ pub open spec fn relocates(memory: Memory, guards: Guards, base: usize, table: (
         && #[trigger] all_admitted(memory, guards, base, row, table, syms)
 }
 
-/// How many bytes a relocation of this type writes; none of an unknown one.
+/// How many bytes a relocation of this type names, or none for an unknown type.
 fn width_of(kind: u32, size: Option<usize>) -> (r: Option<usize>)
-    ensures r matches Some(n) ==> n == width(kind, size), r is None ==> meaning(kind) is Unknown,
+    ensures r matches Some(n) ==> n == width(kind, size), r is None <==> meaning(kind) is Unknown,
 {
     match kind {
         TLSDESC => Some(16),
@@ -694,12 +694,12 @@ fn targets(o: &mut Object, table: (usize, usize, bool), syms: *const Sym, count:
             forall|j: int| 0 <= j < k ==> (#[trigger] row@.at(j * step + 1)) as u64 >> 32 < count,
             forall|j: int| 0 <= j < k ==> {
                 let info = #[trigger] row@.at(j * step + 1);
-                admitted(memory, *guards, base, row@.at(j * step), info as u32, addends, size_named(*symbols, info >> 32))
+                admitted(memory, *guards, base, row@.at(j * step), info as u32, size_named(*symbols, info >> 32))
             },
             forall|j: int| 0 <= j < k ==> {
                 let info = #[trigger] row@.at(j * step + 1);
                 ||| info as u32 == 0
-                ||| meaning(info as u32) is Unknown && addends
+                ||| meaning(info as u32) is Unknown
                 ||| apt(base, row@.at(j * step), info as u32, if addends { row@.at(j * step + 2) } else { 0 }, info >> 32,
                     symbols.at((info >> 32) as int))
             },
@@ -716,11 +716,7 @@ fn targets(o: &mut Object, table: (usize, usize, bool), syms: *const Sym, count:
         if kind == 0 { continue; }
         let sym = get(syms, index, Ghost(count as int), Tracked(symbols));
         let size = if index == 0 { None } else { Some(sym.size) };
-        let room = match width_of(kind, size) {
-            Some(room) => room,
-            None if addends => { continue; },
-            None => 8,
-        };
+        let Some(room) = width_of(kind, size) else { continue; };
         let to = base.wrapping_add(offset);
         if !o.takes(to, room) || !guards.spares(to, room) { return false; }
         if index != 0 && sym.shndx == 0 && sym.bind() == 0 { return false; }

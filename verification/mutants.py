@@ -1435,7 +1435,12 @@ X86_64_ROWS = [
     ("ldso", "audit.rs", "targets", "if index >= count { return false; }", ""),
     ("ldso", "audit.rs", "targets", "!o.takes(to, room) || ", ""),
     ("ldso", "audit.rs", "targets", " || !guards.spares(to, room)", ""),
-    ("ldso", "audit.rs", "targets", "None if addends => { continue; }", "None if !addends => { continue; }"),
+    ("ldso", "audit.rs", "width_of", "Some(k) if k == kind => Some(4),\n            _ => None,", "_ => Some(4),"),
+    # Nothing to copy from, or from the copy itself, and a type that nobody knows.
+    ("ldso", "stores.rs", "apply", "self.address == 0 || !apart", "!apart"),
+    ("ldso", "stores.rs", "apply", " || !apart(self.address, to, n)", ""),
+    ("ldso", "stores.rs", "apply", "n == 0 || self.address == to", "n == 0"),
+    ("ldso", "stores.rs", "stored", "            _ => 0,\n", "            _ => load(at, 0, Ghost(n), Tracked(row)),\n"),
     ("ldso", "audit.rs", "targets", "        if kind == 0 { continue; }\n", "        if kind != 0 { continue; }\n"),
     ("ldso", "audit.rs", "packed", "!o.takes(place, 8) || ", ""),
     ("ldso", "audit.rs", "packed", "!o.takes(to, 8) || ", ""),

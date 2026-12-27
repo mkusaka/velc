@@ -110,7 +110,8 @@ unsafe fn apply(dso: *mut Dso, entry: Entry) -> Result<(), Stop> {
             );
             return Ok(());
         }
-        // SAFETY: as above; a copy has the size of its definition.
+        // SAFETY: as above, and `table` and `retry_lazy` say when the place can be
+        // written; a definition of a copied symbol has the size of the copy.
         match relocation.apply(resolver(__velc_tlsdesc_static)) {
             Left::Nothing => {}
             Left::Static => {
@@ -140,6 +141,11 @@ unsafe fn apply(dso: *mut Dso, entry: Entry) -> Result<(), Stop> {
                 (*dso).descriptors = t;
                 relocation.resolve_later(resolver(__velc_tlsdesc_dynamic), t.expose_provenance());
             }
+            Left::Source => stop!(
+                c"Error relocating %s: %s: there is nothing to copy",
+                (*dso).name,
+                name
+            ),
             Left::Unknown => stop!(
                 c"Error relocating %s: unsupported relocation type %d",
                 (*dso).name,
@@ -178,6 +184,30 @@ pub(crate) unsafe fn one(dso: *mut Dso) -> Result<(), Stop> {
     Ok(())
 }
 
+const READ: c_int = 1;
+const WRITE: c_int = 2;
+
+/// Give the part of an object that relocations fill this protection.
+unsafe fn seal(p: *mut Dso, protection: c_int) -> Result<(), Stop> {
+    unsafe {
+        let (lo, hi) = (*p).relro;
+        if lo != hi
+            && mprotect(
+                (*p).base.wrapping_add(lo),
+                hi.wrapping_sub(lo),
+                protection,
+            ) != 0
+            && errno() != 38
+        {
+            stop!(
+                c"Error relocating %s: RELRO protection failed: %m",
+                (*p).name
+            );
+        }
+    }
+    Ok(())
+}
+
 /// Relocate every object from `first` on that still needs it.
 pub(crate) unsafe fn all(first: *mut Dso) -> Result<(), Stop> {
     unsafe {
@@ -192,19 +222,7 @@ pub(crate) unsafe fn all(first: *mut Dso) -> Result<(), Stop> {
                     (*p).name
                 );
             }
-            let (lo, hi) = (*p).relro;
-            // As in musl, the message does not name the error of this call.
-            let before = errno();
-            let sealed = lo == hi
-                || mprotect((*p).base.wrapping_add(lo), hi.wrapping_sub(lo), 1) == 0
-                || errno() == 38;
-            set_errno(before);
-            if !sealed {
-                stop!(
-                    c"Error relocating %s: RELRO protection failed: %m",
-                    (*p).name
-                );
-            }
+            seal(p, READ)?;
             (*p).relocated = true;
         }
     }
@@ -238,21 +256,37 @@ pub(crate) unsafe fn retry_lazy() -> Result<(), Stop> {
         while !p.is_null() {
             let next = (*p).lazy_next;
             let count = (*p).lazy.len();
+            // The object was sealed after its other relocations. musl dies here.
+            let (lo, hi) = (*p).relro;
+            let sealed = (0..count)
+                .filter_map(|i| (*p).lazy.read(i))
+                .any(|[at, _, _]| at < hi && at.saturating_add(8) > lo);
+            if sealed {
+                seal(p, READ | WRITE)?;
+            }
             (*p).lazy.clear();
+            let mut done = Ok(());
             for i in 0..count {
                 // Still unresolved entries are stored again, never past `i`.
                 let Some([offset, info, addend]) = (*p).lazy.read(i) else {
                     break;
                 };
-                apply(
+                done = apply(
                     p,
                     Entry {
                         offset,
                         info,
                         addend: Some(addend),
                     },
-                )?;
+                );
+                if done.is_err() {
+                    break;
+                }
             }
+            if sealed {
+                seal(p, READ)?;
+            }
+            done?;
             if (*p).lazy.len() != 0 {
                 (*p).lazy_next = STATE.lazy_head;
                 STATE.lazy_head = p;
