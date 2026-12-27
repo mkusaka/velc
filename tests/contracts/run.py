@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Run trusted functions of velc on generated inputs and compare what they do with their contracts.
+
+usage: run.py --verus DIR --lib DIR --out DIR [--jobs N] [--times N] [--most N] [--seed N] [UNIT | UNIT/CHECK ...]
+       run.py ... --wrong    every wrong version in wrong.tsv must fail its check
+
+DIR of --verus has libvstd.rlib of the pinned release, that of --lib crt1.o and the
+archive of velc. The sources of a unit are copied, a file of checks/ becomes a child
+module of the shipped file that it names (its first line), so that it can call private
+functions, and the unit is compiled by rustc as for a release. That object is linked
+with the archive, whose member for the unit is then not used. Checks run at both ends
+of a mapping between two unusable pages. A failure prints the smallest tape found.
+This is evidence for the inputs that ran, never a proof.
+"""
+import argparse
+import collections
+import concurrent.futures as futures
+import os
+import pathlib
+import platform
+import re
+import shutil
+import subprocess
+import sys
+
+sys.dont_write_bytecode = True
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path[:0] = [str(HERE), str(ROOT / "tools/aarch64"), str(ROOT / "verification")]
+import table  # noqa: E402
+
+ARCH = platform.machine()
+FLAGS = {"aarch64": ["-Ctarget-feature=-outline-atomics"], "x86_64": []}[ARCH]
+
+
+def units():
+    """{unit: (root source, crate name, edition, flags)} as the release has them."""
+    if ARCH == "aarch64":
+        import build
+        return {u: (s, c, e, []) for u, s, c, e in build.units(None)}
+    import components
+    found = {"core": ("crates/velc-ffi/src/lib.rs", "velc", "2021", ["-Ctarget-cpu=x86-64"]),
+             "runtime": ("crates/velc-rt/src/standalone.rs", "velc_runtime", "2024", []),
+             "ldso": ("crates/velc-ldso/src/standalone.rs", "velc_ldso", "2024", [])}
+    for crate, unit in components.STATIC.items():
+        found[unit] = (f"crates/velc-{crate}/src/standalone.rs", f"velc_{crate}", "2024", [])
+    return found
+
+
+def hooks():
+    """{unit: [(shipped file, file of checks)]}"""
+    found = collections.defaultdict(list)
+    for path in sorted((HERE / "checks").glob("*.rs")):
+        unit, source = re.match(r"//! hooks: (\S+) (\S+)\n", path.read_text()).groups()
+        found[unit].append((source, path))
+    return found
+
+
+def run(command, **more):
+    return subprocess.run(command, text=True, errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **more)
+
+
+def core_library():
+    """libcore, for the checks only, and the name under which it calls a panic handler."""
+    root = pathlib.Path(run(["rustc", "--print", "sysroot"]).stdout.strip())
+    lib = root / f"lib/rustlib/{ARCH}-unknown-linux-gnu/lib"
+    core, = lib.glob("libcore-*.rlib")
+    builtins, = lib.glob("libcompiler_builtins-*.rlib")
+    names = set(re.findall(r" U (\S*rust_begin_unwind)$", run(["nm", str(core)]).stdout, re.M))
+    return core, builtins, names
+
+
+def make(unit, out, args, change=None):
+    """Compile and link one unit with its checks. Returns the program or the messages."""
+    source, crate, edition, flags = UNITS[unit]
+    shutil.rmtree(out, ignore_errors=True)
+    shutil.copytree(ROOT / "crates", out / "crates")
+    shutil.copytree(HERE, out / "contracts")
+    if change:
+        path, right, wrong = change
+        path = out / (path if path.startswith("crates/") else f"contracts/checks/{path}")
+        text = path.read_text()
+        if text.count(right) != 1:
+            return None, f"{path.name}: {right!r} is there {text.count(right)} times"
+        path.write_text(text.replace(right, wrong))
+    mounted = [(source, out / "contracts/support.rs", "pub mod pbt")]
+    mounted += [(file, out / "contracts/checks" / path.name, f"mod {path.stem}") for file, path in HOOKS[unit]]
+    for file, path, name in mounted:
+        with open(out / file, "a") as f:
+            f.write(f'\n#[path = "{path}"]\n{name};\n')
+    done = run(["rustc", "--crate-name", crate, "--edition", edition, "--crate-type=lib", *FLAGS, *flags, "-Cpanic=abort",
+                "-Copt-level=3", "-Crelocation-model=pic", "-Ccodegen-units=1", "-Cforce-unwind-tables=no", "--cap-lints=allow",
+                "--extern", f"vstd={args.verus}/libvstd.rlib", "-L", f"dependency={args.verus}", "--emit=obj", "-o", str(out / "unit.o"), source],
+               cwd=out)
+    if done.returncode:
+        return None, done.stdout
+    core, builtins, names = CORE
+    archive = next(p for p in (args.lib / "libc.a", args.lib / "libvelc.a") if p.exists())
+    done = run([os.environ.get("CC", "cc"), "-nostdlib", "-static", "-no-pie", "-o", str(out / "program"), str(args.lib / "crt1.o"), str(out / "unit.o"),
+                str(PANIC), *(f"-Wl,--defsym={n}=velc_pbt_panic" for n in names), "-Wl,--start-group", str(archive), str(core), str(builtins),
+                "-Wl,--end-group"])
+    shutil.rmtree(out / "crates")
+    return (out / "program", "") if done.returncode == 0 else (None, done.stdout)
+
+
+def checks_of(unit, expected, args):
+    """Build a unit, run its checks and compare the list with the table."""
+    program, log = make(unit, args.out / unit, args)
+    if not program:
+        return unit, [f"FAIL {unit}: not built\n{log[-6000:]}"], 0
+    wanted = [n.split("/")[1] for n in args.only if n.startswith(f"{unit}/")]
+    done = run([str(program), f"seed={args.seed}", f"times={args.times}", f"most={args.most}", *wanted], cwd=args.out / unit, stdin=subprocess.DEVNULL)
+    lines = done.stdout.splitlines()
+    ran = {l.split()[1] for l in lines if l.startswith(("ok ", "FAIL "))}
+    if not wanted and ran != expected[unit]:
+        lines.append(f"FAIL {unit}: not in the table {sorted(ran - expected[unit])}, not run {sorted(expected[unit] - ran)}")
+    if done.returncode and not any(l.startswith("FAIL") for l in lines):
+        lines.append(f"FAIL {unit}: status {done.returncode}")
+    return unit, lines, len(ran)
+
+
+def wrong(number, row, args):
+    """A wrong version: the shipped body or the predicate of a check is changed."""
+    name, path, right, instead, *_ = row
+    unit, check = name.split("/")
+    program, log = make(unit, args.out / f"wrong-{number}", args, (path, right.encode().decode("unicode_escape"), instead.encode().decode("unicode_escape")))
+    if not program:
+        return f"FAIL {name}: not built: {right} => {instead}\n{log[-2000:]}"
+    done = run([str(program), check], stdin=subprocess.DEVNULL)
+    shutil.rmtree(args.out / f"wrong-{number}")
+    if f"FAIL {check} " not in done.stdout or "not found again" in done.stdout:
+        return f"FAIL {name}: not noticed: {right} => {instead}: {done.stdout}"
+    return f"noticed {name}: {right} => {instead}"
+
+
+def main():
+    global UNITS, HOOKS, CORE, PANIC
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--verus", type=pathlib.Path, required=True)
+    parser.add_argument("--lib", type=pathlib.Path, required=True)
+    parser.add_argument("--out", type=pathlib.Path, required=True)
+    parser.add_argument("--jobs", type=int, default=2)
+    parser.add_argument("--times", type=int, default=1)
+    parser.add_argument("--most", type=int, default=2**32 - 1, help="cases of a check at most, for a quick look")
+    parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--wrong", action="store_true")
+    parser.add_argument("only", nargs="*")
+    args = parser.parse_args()
+    args.verus, args.lib, args.out = (p.resolve() for p in (args.verus, args.lib, args.out))
+    args.out.mkdir(parents=True, exist_ok=True)
+    UNITS, HOOKS, CORE, PANIC = units(), hooks(), core_library(), args.out / "panic.o"
+    subprocess.run([os.environ.get("CC", "cc"), "-O1", "-ffreestanding", "-fno-stack-protector", "-c", str(HERE / "panic.c"), "-o", str(PANIC)], check=True)
+    if args.wrong:
+        rows = [l.split("\t") for l in (HERE / "wrong.tsv").read_text().splitlines()[1:]]
+        rows = [r for r in rows if r[4] in ("both", ARCH) and (not args.only or r[0] in args.only or r[0].split("/")[0] in args.only)]
+        with futures.ThreadPoolExecutor(args.jobs) as pool:
+            lines = [line for line in pool.map(lambda x: wrong(*x, args), enumerate(rows)) if print(line, flush=True) is None]
+        bad = sum(l.startswith("FAIL") for l in lines)
+        print(f"{len(rows)} wrong versions, {len(rows) - bad} noticed")
+        return bad > 0 or not rows
+    expected = collections.defaultdict(set)
+    for (_, target), (_, check, _) in table.read().items():
+        if target in ("common", ARCH):
+            for name in check.split():
+                expected[name.split("/")[0]].add(name.split("/")[1])
+    chosen = [u for u in HOOKS if not args.only or u in {n.split("/")[0] for n in args.only}]
+    bad = ran = 0
+    with futures.ThreadPoolExecutor(args.jobs) as pool:
+        for unit, lines, count in pool.map(lambda u: checks_of(u, expected, args), chosen):
+            print("\n".join(f"{unit}: {l}" for l in lines), flush=True)
+            bad += sum(l.startswith("FAIL") for l in lines)
+            ran += count
+    print(f"{ran} checks of {len(chosen)} units, {bad} failures")
+    return bad > 0 or not ran
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,13 @@
+//! hooks: dup crates/velc-dup/src/standalone.rs
+use super::*;
+use crate::pbt::*;
+
+check!(dup_allocate, 5000, |d| {
+    let n = if d.raw() % 8 == 7 { usize::MAX - d.size(0, 5000) } else { d.size(0, 5000) };
+    let p = allocate(n);
+    ensure!(p.is_null() == (n > 5000));
+    if !p.is_null() {
+        p.write_bytes(1, n);
+        c::free(p);
+    }
+});
