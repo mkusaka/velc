@@ -4,8 +4,23 @@
 // This is not a cryptographic random source.
 use core::{ffi::c_char, ptr};
 use vstd::prelude::*;
+#[path = "../../velc-lock/src/alone.rs"]
+mod alone;
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
+#[path = "../../velc-contract/src/errno.rs"]
+mod errno;
+#[path = "../../velc-lock/src/locked.rs"]
+mod locked;
+#[path = "../../velc-lock/src/lib.rs"]
+mod sleeping;
+use alone::Raw;
+use caller::{at, at_mut, filled};
+#[cfg(verus_keep_ghost)]
+use caller::{layouts, lendable, pointing};
+use errno::set_errno;
+use locked::{Locked, Rule};
 const A: u64 = 6364136223846793005;
-static LOCK: Lock = Lock::new();
 const fn default_words() -> [u32; 32] {
     let mut storage = [0u32; 32];
     let (mut s, mut i) = (1u64, 1);
@@ -18,22 +33,6 @@ const fn default_words() -> [u32; 32] {
     storage
 }
 static mut DEFAULT: [u32; 32] = default_words();
-#[derive(Copy, Clone)]
-struct State {
-    base: *mut u8,
-    n: u32,
-    i: u32,
-    j: u32,
-}
-static mut LIVE: State = State {
-    base: (&raw mut DEFAULT).cast(),
-    n: 31,
-    i: 3,
-    j: 0,
-};
-unsafe extern "C" {
-    fn __errno_location() -> *mut i32;
-}
 verus! {
 spec fn valid_ringsize(n:u32)->bool { n==7 || n==15 || n==31 || n==63 }
 spec fn phase(i:int,j:int,n:int)->int { if i>=j {i-j} else {i+n-j} }
@@ -157,146 +156,198 @@ fn payload_at(i:u32)->(r:usize)
  requires i<63
  ensures r as int==4*(i as int+1),4<=r<=252
 {(4*(i+1)) as usize}
+
+/// The generator that is selected. Its ring begins with a word for `saved_header`.
+struct State {
+    base: Raw<u8>,
+    n: u32,
+    i: u32,
+    j: u32,
 }
-fn publish(s: State) {
-    unsafe { (&raw mut LIVE).write(s) }
-}
-fn current() -> State {
-    unsafe { (&raw const LIVE).read() }
-}
-fn save(s: State) {
-    unsafe {
-        s.base
-            .cast::<u32>()
-            .write_unaligned(saved_header(s.n, s.i, s.j));
+/// The words of a ring. The smallest one has no indices and is a single number.
+spec fn words(n: u32) -> int { if n == 0 { 2 } else { n + 1 } }
+impl State {
+    /// There is a ring, which does not wrap around. `seed` gives it new indices.
+    spec fn based(self) -> bool {
+        &&& self.base.0@.addr != 0 && self.base.0@.addr + 4 * words(self.n) <= usize::MAX
+        &&& (self.n == 0 || valid_ringsize(self.n)) && self.i <= 255 && self.j <= 255
     }
 }
-fn word(s: State, i: u32) -> *mut u32 {
-    unsafe { s.base.add(payload_at(i)).cast() }
+impl Rule for State {
+    /// The indices are in the ring.
+    #[inline(always)]
+    closed spec fn good(self) -> bool {
+        self.based() && (self.n == 0 || self.i < self.n && self.j < self.n)
+    }
 }
-fn seed(s: &mut State, v: u32) {
-    if s.n == 0 {
-        unsafe { word(*s, 0).write_unaligned(v) };
+/// What is trusted is that a static object is not at zero and does not wrap around.
+#[verifier::external_body]
+const fn first() -> (r: State)
+    ensures r.good(),
+{
+    State { base: Raw((&raw mut DEFAULT).cast()), n: 31, i: 3, j: 0 }
+}
+exec static LIVE: Locked<State>
+    ensures true,
+{
+    Locked::new(first())
+}
+
+#[inline(always)]
+fn load(ring: &[u8], k: usize) -> u32
+    requires k + 4 <= ring.len(),
+{
+    let (a, b, c, d) = (*at(ring, k), *at(ring, k + 1), *at(ring, k + 2), *at(ring, k + 3));
+    a as u32 | (b as u32) << 8 | (c as u32) << 16 | (d as u32) << 24
+}
+#[inline(always)]
+fn store(ring: &mut [u8], k: usize, v: u32)
+    requires k + 4 <= old(ring).len(),
+    ensures final(ring).len() == old(ring).len(),
+{
+    *at_mut(ring, k) = v as u8;
+    *at_mut(ring, k + 1) = (v >> 8) as u8;
+    *at_mut(ring, k + 2) = (v >> 16) as u8;
+    *at_mut(ring, k + 3) = (v >> 24) as u8;
+}
+/// The ring of the generator that is selected.
+#[inline(always)]
+fn ring(s: &State) -> (r: &'static mut [u8])
+    requires s.based(),
+    ensures r.len() == 4 * words(s.n),
+{
+    proof { layouts(); }
+    let n = if s.n == 0 { 1 } else { s.n };
+    // SAFETY: who selected it keeps it alive and leaves it alone until another one is
+    // selected, and the lock is ours.
+    unsafe { filled(s.base.0, payload_at(n - 1) + 4) }
+}
+fn save(s: &State)
+    requires s.good(),
+{
+    store(ring(s), 0, saved_header(s.n, s.i, s.j));
+}
+fn seed(s: &mut State, v: u32)
+    requires old(s).based(),
+    ensures final(s).good(), final(s).base == old(s).base, final(s).n == old(s).n,
+{
+    let n = s.n;
+    if n == 0 {
+        store(ring(s), payload_at(0), v);
         return;
     }
-    s.i = seed_origin(s.n);
+    s.i = seed_origin(n);
     s.j = 0;
-    let image = seed_image(v, s.n);
-    for (i, &value) in image.iter().take(s.n as usize).enumerate() {
-        unsafe { word(*s, i as u32).write_unaligned(value) };
+    let image = seed_image(v, n);
+    let words = ring(s);
+    let mut i = 0u32;
+    while i < n
+        invariant i <= n <= 63, words.len() == 4 * (n + 1),
+        decreases n - i,
+    {
+        store(words, payload_at(i), *at(&image, i as usize));
+        i += 1;
     }
 }
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn srandom(v: u32) {
-    let guard = LOCK.guard();
-    let mut s = current();
-    seed(&mut s, v);
-    publish(s);
-    drop(guard);
+    let mut live = LIVE.enter();
+    seed(live.state_mut(), v);
+    live.leave();
 }
-#[unsafe(no_mangle)]
 /// # Safety
 /// The retained buffer has the indicated size and remains live and writable until deselected.
-pub unsafe extern "C" fn initstate(v: u32, p: *mut c_char, bytes: usize) -> *mut c_char {
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn initstate(v: u32, p: *mut c_char, bytes: usize) -> *mut c_char
+    requires p@.addr == 0 || p@.addr + bytes <= usize::MAX,
+{
     let Some(n) = degree(bytes) else {
         return ptr::null_mut();
     };
-    if p.is_null() {
-        invalid();
+    if p.addr() == 0 {
+        set_errno(22);
         return ptr::null_mut();
     }
-    let guard = LOCK.guard();
-    let old = current();
-    save(old);
-    let mut new = State {
-        base: p.cast(),
-        n,
-        i: old.i,
-        j: old.j,
-    };
-    seed(&mut new, v);
-    save(new);
-    publish(new);
-    drop(guard);
-    old.base.cast()
+    let mut live = LIVE.enter();
+    let s = live.state_mut();
+    let old = s.base.0;
+    save(s);
+    let (i, j) = (s.i, s.j);
+    *s = State { base: Raw(p as *mut u8), n, i, j };
+    seed(s, v);
+    save(s);
+    live.leave();
+    old as *mut c_char
 }
-fn invalid() {
-    unsafe {
-        __errno_location().write(22);
-    }
-}
-#[unsafe(no_mangle)]
 /// # Safety
 /// Buffer contains a saved state of the indicated encoded class and remains live while selected.
-pub unsafe extern "C" fn setstate(p: *mut c_char) -> *mut c_char {
-    if p.is_null() {
-        invalid();
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn setstate(p: *mut c_char) -> *mut c_char
+    // The memory of a process ends long before the last address.
+    requires p@.addr == 0 || p@.addr + 256 <= usize::MAX,
+{
+    if p.addr() == 0 {
+        set_errno(22);
         return ptr::null_mut();
     }
-    let guard = LOCK.guard();
-    let old = current();
-    if p.cast::<u8>() == old.base {
-        save(old);
-        drop(guard);
+    let mut live = LIVE.enter();
+    let s = live.state_mut();
+    let old = s.base.0;
+    if p.addr() == old.addr() {
+        save(s);
+        live.leave();
         return p;
     }
-    let h = unsafe { p.cast::<u32>().read_unaligned() };
+    proof { layouts(); }
+    // SAFETY: every state begins with this word.
+    let h = load(unsafe { filled(p as *mut u8, 4) }, 0);
     let Some((n, i, j)) = unpack(h) else {
-        drop(guard);
-        invalid();
+        live.leave();
+        set_errno(22);
         return ptr::null_mut();
     };
-    save(old);
-    publish(State {
-        base: p.cast(),
-        n,
-        i,
-        j,
-    });
-    drop(guard);
-    old.base.cast()
+    assert((h >> 8) & 255 <= 255 && h & 255 <= 255) by (bit_vector);
+    save(s);
+    *s = State { base: Raw(p as *mut u8), n, i, j };
+    live.leave();
+    old as *mut c_char
 }
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn random() -> i64 {
-    let guard = LOCK.guard();
-    let mut s = current();
+    let mut live = LIVE.enter();
+    let s = live.state_mut();
+    let words = ring(s);
     let k = if s.n == 0 {
-        let p = word(s, 0);
-        let n = lcg31(unsafe { p.read_unaligned() });
-        unsafe { p.write_unaligned(n) };
-        n
+        let a = payload_at(0);
+        let k = lcg31(load(words, a));
+        store(words, a, k);
+        k
     } else {
-        let a = word(s, s.i);
-        let b = word(s, s.j);
-        let (z, k, i, j) = ring_update(
-            unsafe { a.read_unaligned() },
-            unsafe { b.read_unaligned() },
-            s.i,
-            s.j,
-            s.n,
-        );
-        unsafe { a.write_unaligned(z) };
+        let a = payload_at(s.i);
+        let b = payload_at(s.j);
+        let (z, k, i, j) = ring_update(load(words, a), load(words, b), s.i, s.j, s.n);
+        store(words, a, z);
         s.i = i;
         s.j = j;
-        publish(s);
         k
     };
-    drop(guard);
+    live.leave();
     k as i64
+}
 }
 
 // Keep this private state consistent across normal fork, not the async-signal-safe _Fork path.
 #[unsafe(no_mangle)]
 pub extern "C" fn __velc_random_fork_gate(before: bool) {
     if before {
-        LOCK.close();
+        LIVE.close();
     } else {
         // SAFETY: fork calls this in pairs.
-        unsafe { LOCK.reopen() };
+        unsafe { LIVE.reopen() };
     }
 }
 core::arch::global_asm!(".hidden __velc_random_fork_gate");
-
-#[path = "../../velc-lock/src/lib.rs"]
-mod sleeping;
-use sleeping::Lock;
