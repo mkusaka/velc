@@ -354,6 +354,15 @@ crates/velc-spawn/src/child.rs:open	pbt	spawn/child_files	ok	no ensures; the che
 crates/velc-spawn/src/child.rs:replace	pbt	spawn/program_start	ok	no ensures; the check follows the words beside the function
 crates/velc-spawn/src/child.rs:set_handler	pbt	spawn/signal_actions	ok	no ensures; the check follows the words beside the function
 crates/velc-spawn/src/child.rs:set_mask	pbt	spawn/signal_mask	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/arguments.rs:Args	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-stdio/src/arguments.rs:Args::again	pbt	stdio/argument_list	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/arguments.rs:Args::double_bits	pbt	stdio/argument_list	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/arguments.rs:Args::int	pbt	stdio/argument_list	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/arguments.rs:Args::long_double_bits	pbt	stdio/argument_list	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/arguments.rs:Args::pointer	pbt	stdio/argument_list	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/arguments.rs:Args::word	pbt	stdio/argument_list	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/arguments.rs:error_text	pbt	stdio/argument_error_text	ok	
+crates/velc-stdio/src/arguments.rs:promised	pbt		not-executable	proof only: the body does nothing, and the ensures repeats what the caller promised
 crates/velc-stdio/src/buffer.rs:Reader	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-stdio/src/buffer.rs:Reader::call	pbt	stdio/stdio_reader	ok	
 crates/velc-stdio/src/buffer.rs:copy	pbt	stdio/stdio_copies	ok	
@@ -368,9 +377,66 @@ crates/velc-stdio/src/buffer.rs:valued	pbt	stdio/stdio_copies	ok
 crates/velc-stdio/src/buffer.rs:zero	pbt	stdio/stdio_copies	ok	
 crates/velc-stdio/src/memstream.rs:allocate	pbt	stdio/memstream_blocks	ok	
 crates/velc-stdio/src/memstream.rs:resize	pbt	stdio/memstream_blocks	ok	
+crates/velc-stdio/src/narrow_wide.rs:Letters	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-stdio/src/narrow_wide.rs:last_error	pbt	stdio/narrow_character	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/narrow_wide.rs:letter	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-stdio/src/narrow_wide.rs:letters	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-stdio/src/narrow_wide.rs:write_char	pbt	stdio/narrow_character	ok	
 crates/velc-stdio/src/output_bounds.rs:ExFile	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-stdio/src/output_bounds.rs:buffer_of	pbt	stdio/stdio_character	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/output_bounds.rs:read_char	pbt	stdio/stdio_character	ok	
+crates/velc-stdio/src/pos_printf.rs:has_dollar	pbt	stdio/narrow_dollar	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/reads.rs:Block	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-stdio/src/reads.rs:Stream	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-stdio/src/reads.rs:Stream::buffer	pbt	stdio/stream_underflow	ok	
+crates/velc-stdio/src/reads.rs:Stream::new	pbt	stdio/stream_underflow	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/reads.rs:Stream::refuse	pbt	stdio/stream_underflow	ok	
+crates/velc-stdio/src/reads.rs:Stream::underflow	pbt	stdio/stream_underflow	ok	
+crates/velc-stdio/src/reads.rs:block	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-stdio/src/reads.rs:pull	pbt	stdio/stream_pull	ok	
+crates/velc-stdio/src/reads.rs:resize	pbt	stdio/line_block	ok	
+crates/velc-stdio/src/reads.rs:to_read	pbt	stdio/stream_pull	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/reads.rs:to_read	pbt	stdio/stream_underflow	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/sink.rs:Array::over	pbt	stdio/sink_over	ok	
+crates/velc-stdio/src/sink.rs:Grant	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-stdio/src/sink.rs:broken	pbt	stdio/sink_stream	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/sink.rs:claim	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-stdio/src/sink.rs:grant	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-stdio/src/sink.rs:last_error	pbt	stdio/sink_stream	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/sink.rs:others	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-stdio/src/sink.rs:send	pbt	stdio/sink_stream	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/sink.rs:send_wide	pbt	stdio/sink_stream	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/sink.rs:set_bytes	pbt	stdio/sink_set_bytes	ok	
+crates/velc-stdio/src/sink.rs:started	pbt	stdio/sink_stream	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/stdio.rs:address	pbt	stdio/printed_address	ok	
+crates/velc-stdio/src/stdio.rs:double	pbt	stdio/printed_float	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/stdio.rs:long_double	pbt	stdio/printed_float	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/wide_positional.rs:has_dollar	pbt	stdio/wide_dollar	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/wide_print.rs:Letters	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-stdio/src/wide_print.rs:array	pbt		not-executable	proof only: the body does nothing, and the ensures repeats what the caller promised
+crates/velc-stdio/src/wide_print.rs:collected	pbt	stdio/wide_collected	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/wide_print.rs:decode	pbt	stdio/wide_decode	ok	
+crates/velc-stdio/src/wide_print.rs:encodable	pbt	stdio/wide_encodable	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/wide_print.rs:letter	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-stdio/src/wide_print.rs:letters	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-stdio/src/wide_print.rs:no_pointer	pbt	stdio/wide_constants	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/wide_print.rs:null_text	pbt	stdio/wide_constants	ok	
+crates/velc-stdio/src/wide_print.rs:single	pbt	stdio/wide_decode	ok	
+crates/velc-stdio/src/wide_print.rs:widened	pbt	stdio/wide_encodable	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/wide_scan.rs:Block	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-stdio/src/wide_scan.rs:Input	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-stdio/src/wide_scan.rs:Input::get	pbt	stdio/scan_input	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/wide_scan.rs:Input::number	pbt	stdio/scan_number	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/wide_scan.rs:Input::unget	pbt	stdio/scan_input	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/wide_scan.rs:encode	pbt	stdio/scan_characters	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/wide_scan.rs:enlarge	pbt	stdio/scan_storage	ok	
+crates/velc-stdio/src/wide_scan.rs:give_back	pbt	stdio/scan_storage	ok	
+crates/velc-stdio/src/wide_scan.rs:no_memory	pbt	stdio/scan_characters	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/wide_scan.rs:space	pbt	stdio/scan_characters	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/wide_streams.rs:encode	pbt	stdio/stream_character	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/wide_streams.rs:is_utf	pbt	stdio/stream_next	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/wide_streams.rs:next	pbt	stdio/stream_next	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/wide_streams.rs:write_piece	pbt	stdio/stream_piece	ok	no ensures; the check follows the words beside the function
 crates/velc-strftime/src/standalone.rs:DAYS	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-strftime/src/standalone.rs:Date::get	pbt	strftime/date_members	ok	no ensures; the check follows the words beside the function
 crates/velc-strftime/src/standalone.rs:Date::offset	pbt	strftime/date_members	ok	no ensures; the check follows the words beside the function
