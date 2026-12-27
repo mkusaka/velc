@@ -1,5 +1,6 @@
 /* Functions that musl runs on a stack of 16 KiB. A library that needs more
-   crashes, so the names of the calls that returned are the result. */
+   crashes, so the names of the calls that returned are the result. With an
+   argument the bytes of stack that each call needs are the result instead. */
 #define _GNU_SOURCE
 #include <pthread.h>
 #include <stdio.h>
@@ -128,6 +129,35 @@ T(putenv_, setenv("A","b",1); unsetenv("A"))
 T(getentropy_, getentropy(out,16))
 T(nl_, nl_langinfo(CODESET); localeconv())
 T(sleep_, usleep(1))
+/* Only measured: some of these need more than 16 KiB with musl too. */
+struct big { int key; char rest[296]; };
+static int cmpr(const void*a,const void*b,void*c){(void)c;return cmpi(a,b);}
+T(sscanf_s, char b[100]; sscanf("abc def","%99s",b))
+T(sscanf_many, int a,b,c; char d[9]; double e; sscanf("1 2 3 abc 1.5","%d %x %i %8s %lf",&a,&b,&c,d,&e))
+T(sscanf_Lf_17, long double x; sscanf("123456789.12345678901e-4000","%Lf",&x))
+T(sscanf_Lf_300, long double x; char b[320]; memset(b,'7',300); strcpy(b+300,"e100"); sscanf(b,"%Lf",&x))
+T(sscanf_lf_300, double x; char b[320]; memset(b,'7',300); strcpy(b+300,"e-100"); sscanf(b,"%lf",&x))
+T(fscanf_d, int x; FILE*f=fmemopen("12 ",3,"r"); fscanf(f,"%d",&x); fclose(f))
+T(swscanf_d, int x; swscanf(L"12",L"%d",&x))
+T(strtof_s, strtof("1.5e-10",0))
+T(strtold_s, strtold("1.5e-10",0))
+T(strtold_17, strtold("123456789.12345678901e-4000",0))
+T(strtold_hex, strtold("0x1.8p-16400",0))
+T(strtold_300, char b[320]; memset(b,'7',300); strcpy(b+300,"e100"); strtold(b,0))
+T(strtod_300, char b[320]; memset(b,'7',300); strcpy(b+300,"e-100"); strtod(b,0))
+T(strtof_deep, strtof(deep,0))
+T(wcstod_s, wcstod(L"1.5e-10",0))
+T(printf_s, snprintf(out,100,"%-20s|",  "x"))
+T(printf_e, snprintf(out,1000,"%.40e",0.1))
+T(printf_Lg, snprintf(out,1000,"%.21Lg",0.1L))
+T(printf_ls, snprintf(out,100,"%ls",L"x"))
+T(asprintf_, char*p; if(asprintf(&p,"%d",3)>0) free(p))
+T(dprintf_, dprintf(-1,"%d",3))
+T(qsort_1000, static int a[1000]; for(int i=0;i<1000;i++)a[i]=(i*7919)%1000; qsort(a,1000,sizeof*a,cmpi))
+T(qsort_300, static struct big a[500]; for(int i=0;i<500;i++)a[i].key=(i*7919)%500; qsort(a,500,sizeof*a,cmpi))
+T(qsort_r_, static int a[1000]; for(int i=0;i<1000;i++)a[i]=(i*7919)%1000; qsort_r(a,1000,sizeof*a,cmpr,0))
+T(gai_dns, struct addrinfo*r; if(!getaddrinfo("nosuch.invalid","80",0,&r)) freeaddrinfo(r))
+T(gni_name, struct sockaddr_in s={.sin_family=AF_INET,.sin_port=htons(80)}; s.sin_addr.s_addr=htonl(0x7f000001); getnameinfo((void*)&s,sizeof s,out,100,out+100,100,NI_NUMERICHOST))
 struct t { const char *n; void (*f)(void); };
 #define E(x) {#x, f_##x},
 static const struct t all[] = {
@@ -143,6 +173,12 @@ static const struct t all[] = {
 	E(hsearch_) E(getopt_) E(wcs) E(perror_) E(dlopen_) E(thread_) E(sysconf_) E(ttyname_) E(getlogin_) E(rand_)
 	E(strsignal_) E(memmem_) E(putenv_) E(getentropy_) E(nl_) E(sleep_)
 };
+static const struct t more[] = {
+	E(sscanf_s) E(sscanf_many) E(sscanf_Lf_17) E(sscanf_Lf_300) E(sscanf_lf_300) E(fscanf_d) E(swscanf_d)
+	E(strtof_s) E(strtold_s) E(strtold_17) E(strtold_hex) E(strtold_300) E(strtod_300) E(strtof_deep) E(wcstod_s)
+	E(printf_s) E(printf_e) E(printf_Lg) E(printf_ls) E(asprintf_) E(dprintf_)
+	E(qsort_1000) E(qsort_300) E(qsort_r_) E(gai_dns) E(gni_name)
+};
 /* Each call gets a new stack of 16 KiB above an inaccessible page. */
 #define SIZE 16384
 static void *run(void *a)
@@ -150,12 +186,35 @@ static void *run(void *a)
 	((const struct t *)a)->f();
 	return 0;
 }
-int main(void)
+/* The bytes below the start of the thread that a call changed. */
+static int measure(const struct t *x)
 {
+	enum { BIG = 1 << 20 };
+	unsigned char *s = mmap(0, BIG, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+	pthread_attr_t a;
+	pthread_t t;
+	size_t n = 0;
+	if (s == MAP_FAILED) return 1;
+	memset(s, 0xa5, BIG);
+	pthread_attr_init(&a);
+	pthread_attr_setstack(&a, s, BIG);
+	if (pthread_create(&t, &a, run, (void *)x) || pthread_join(t, 0)) return 2;
+	while (s[n] == 0xa5) n++;
+	printf("%s %zu\n", x->n, BIG - n);
+	return munmap(s, BIG);
+}
+int main(int argc, char **argv)
+{
+	(void)argv;
 	memset(deep, '1', 19994);
 	strcpy(deep + 19994, "e-9000");
 	for (int i = 0; i < 20001; i++) wdeep[i] = deep[i];
 	setvbuf(stdout, 0, _IONBF, 0);
+	if (argc > 1) {
+		for (size_t i = 0; i < sizeof all / sizeof *all; i++) if (measure(all + i)) return 3;
+		for (size_t i = 0; i < sizeof more / sizeof *more; i++) if (measure(more + i)) return 3;
+		return 0;
+	}
 	for (size_t i = 0; i < sizeof all / sizeof *all; i++) {
 		char *s = mmap(0, SIZE + 65536, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 		pthread_attr_t a;
