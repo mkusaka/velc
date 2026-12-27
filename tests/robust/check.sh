@@ -19,7 +19,8 @@ for v in musl velc;do so="$ref";[[ "$v" == musl ]]||so="$core/libc.so"
  for p in "$v" pie;do for w in musl velc;do
   timeout -k 2 15 env -i LC_ALL=C "$d/$p" "$d/$w" > "$d/$v-$p-$w.out";cmp "$d/musl-musl-musl.out" "$d/$v-$p-$w.out"
  done
- if [[ "$v" = velc ]];then timeout -k 2 15 env -i LC_ALL=C "$d/$p" --fork-reset;timeout -k 2 15 env -i LC_ALL=C "$d/$p" --deny-registration;fi
+ if [[ "$v" = velc ]];then timeout -k 2 15 env -i LC_ALL=C "$d/$p" --fork-reset;fi
+ timeout -k 2 15 env -i LC_ALL=C "$d/$p" --deny-registration
  done
 done
 test "$(sha256sum "$d/pie")" = "$hs"

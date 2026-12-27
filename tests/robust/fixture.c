@@ -84,7 +84,7 @@ static int thread_death(int detached){
  pthread_t other;void*rc;C(!pthread_create(&other,0,check_inconsistent,&m)&&!pthread_join(other,&rc)&&(intptr_t)rc==EPERM);
  errno=191;C(!pthread_mutex_consistent(&m)&&errno==191);C(pthread_mutex_consistent(&m)==EINVAL);C(!pthread_mutex_unlock(&m));C(!pthread_mutex_destroy(&m));C(!close(p[0])&&!close(p[1])&&!pthread_attr_destroy(&at));return 0;
 }
-/* Candidate-only fault gate, restricted to the disposable test process. */
+/* Fault gate, restricted to the disposable test process. */
 static int deny_registration(void) {
     typedef struct {uint16_t op;uint8_t jt,jf;uint32_t k;} insn;
     struct {unsigned short n;const insn *code;} prog;
@@ -103,8 +103,10 @@ static int deny_registration(void) {
 static int registration_failure(void) {
  pthread_mutexattr_t a;pthread_mutex_t m,normal=PTHREAD_MUTEX_INITIALIZER;
  C(!pthread_mutexattr_init(&a)&&!pthread_mutexattr_setrobust(&a,PTHREAD_MUTEX_ROBUST)&&!pthread_mutex_init(&m,&a)&&!pthread_mutexattr_destroy(&a));
- unsigned char before[sizeof m];memcpy(before,&m,sizeof m);C(!deny_registration());
- errno=123;C(pthread_mutex_trylock(&m)==EPERM && errno==123 && !memcmp(before,&m,sizeof m));
+ C(!deny_registration());
+ /* As in musl, the mutex works; only the kernel does not know the list. */
+ errno=123;C(!pthread_mutex_trylock(&m) && errno==123 && pthread_mutex_trylock(&m)==EBUSY && !pthread_mutex_unlock(&m));
+ C(!pthread_mutex_lock(&m) && errno==123 && !pthread_mutex_unlock(&m));
  C(!pthread_mutex_lock(&normal)&&!pthread_mutex_unlock(&normal)&&!pthread_mutex_destroy(&normal)&&!pthread_mutex_destroy(&m));return 0;
 }
 int main(int n,char**v){

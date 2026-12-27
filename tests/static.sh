@@ -48,7 +48,7 @@ for module in $modules; do
         temp) wraps=(--wrap=open --wrap=mkdir) ;;
         lines) wraps=(--wrap=realloc) ;;
         paths) wraps=(--wrap=malloc) ;;
-        locale) wraps=(--wrap=malloc --wrap=free) ;;
+        locale) wraps=(--wrap=__velc_malloc --wrap=__velc_free) ;;
         dirlife) wraps=(--wrap=close --wrap=lseek --wrap=free) ;;
     esac
     wrappers=()

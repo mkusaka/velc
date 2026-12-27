@@ -11,11 +11,15 @@
 #include <string.h>
 _Static_assert(sizeof(struct lconv)==96,"LP64 lconv");
 _Static_assert(offsetof(struct lconv,int_frac_digits)==80,"lconv flags offset");
-extern void *__real_malloc(size_t);
-extern void __real_free(void *);
+/* The allocator of the library itself, as a malloc of the program is not
+ * called. musl has no such names, and only velc runs the part that needs them. */
+extern __attribute__((weak)) void *__real___velc_malloc(size_t);
+extern __attribute__((weak)) void __real___velc_free(void *);
+/* A weak name takes nothing out of an archive; this one does. */
+void *(*volatile allocator)(size_t)=malloc;
 static unsigned inject, frees;
-void *__wrap_malloc(size_t n){if(inject){inject=0;errno=ENOMEM;return NULL;}return __real_malloc(n);}
-void __wrap_free(void *p){frees++;__real_free(p);}
+void *__wrap___velc_malloc(size_t n){if(inject){inject=0;errno=ENOMEM;return NULL;}return __real___velc_malloc(n);}
+void __wrap___velc_free(void *p){frees++;__real___velc_free(p);}
 static uint64_t b[4096],cases;static unsigned used;
 static void flush(void){size_t n=used*sizeof *b;char*p=(char*)b;while(n){ssize_t k=write(1,p,n);if(k<=0)_exit(18);p+=k;n-=(size_t)k;}used=0;}
 static void o(uint64_t x){b[used++]=x;if(used==4096)flush();}
