@@ -8,7 +8,7 @@ d=$(mktemp -d); trap 'rm -rf -- "$d"' EXIT
 "$cc" -O2 -Wall -Wextra -Werror -fno-builtin -fno-pie -c tests/sysvipc/smoke.c -o "$d/smoke.o"
 "$cc" -static -no-pie "$d/smoke.o" -o "$d/musl"
 ld -static -z noexecstack -Map="$d/map" "$core/crt1.o" "$d/smoke.o" "$core/libvelc.a" -o "$d/velc"
-grep -Fq 'libvelc.a(ipc.o)' "$d/map"; test -z "$(nm -u "$d/velc")"
+grep -Fq 'libvelc.a(ipc-' "$d/map"; test -z "$(nm -u "$d/velc")"
 "$cc" -O2 -Wall -Wextra -Werror -fno-builtin -fPIC -pie "-Wl,--dynamic-linker,$d/chosen" tests/sysvipc/smoke.c -o "$d/app"
 test "$(readelf -dW "$d/app"|sed -n 's/.*NEEDED.*\[\(.*\)\].*/\1/p')" = libc.so
 for impl in musl velc; do

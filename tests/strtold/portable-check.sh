@@ -23,7 +23,7 @@ for name in musl ieee; do
 done
 objs=(musl.o)
 if [[ ${VELC_FP_IN_ARCHIVE:-1} == 1 ]]; then
-    ar p "$elf/libvelc.a" strtod.o >archive.o
+    cp "$elf/strtod.o" archive.o
     cmp musl.o archive.o
     python3 "$root/verification/static.py" strtod musl.json
     objs=()

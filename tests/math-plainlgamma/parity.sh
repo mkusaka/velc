@@ -6,7 +6,7 @@ c=$(realpath "${1:-target/velc}")
 d=$(mktemp -d); trap 'rm -rf -- "$d"' EXIT
 cc="$MUSL_PREFIX/bin/musl-gcc"
 t=tests/math-plainlgamma
-ar p "$c/libvelc.a" lgammar.o > "$d/owner.o"
+cp "$c/lgammar.o" "$d/owner.o"
 python3 "$t/abi.py" "$d/owner.o" "$c/libc.so" "$MUSL_SO"
 "$cc" -O2 -fno-builtin -fPIC -c "$t/state.c" -o "$d/state.o"
 "$cc" -static -no-pie "$d/state.o" -o "$d/ref"

@@ -26,7 +26,7 @@ for dir in "$ROOT/abi/musl/include" "$MUSL_PREFIX/include"; do
         grep -q strftime_l "$d/iso"
     done
 done
-ar p "$core/libvelc.a" strftime.o >"$d/velc.o"
+cp "$core/strftime.o" "$d/velc.o"
 ar p "$M/libc.a" strftime.lo >"$d/musl.o"
 for provider in "$d/velc.o" "$d/musl.o";do
     readelf -Ws "$provider" | awk '

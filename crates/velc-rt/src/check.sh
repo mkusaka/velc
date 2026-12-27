@@ -28,7 +28,7 @@ if [[ -n ${VELC_OUT:-} ]]; then
     archive="$VELC_OUT/libvelc.a"
     crt="$VELC_OUT/crt1.o"
     cmp "$crt" "$build/crt1.o"
-    ar p "$archive" runtime.o > "$build/extracted.o"
+    cp "$VELC_OUT/runtime.o" "$build/extracted.o"
     test -s "$build/extracted.o"
     cmp "$build/extracted.o" "$build/runtime.o"
     nm -g --defined-only "$build/extracted.o" | sort > "$build/actual-global"
@@ -42,7 +42,7 @@ flags=(-O2 -Wall -Wextra -Werror -fno-pie -fstack-protector-all)
 "$MUSL_CC" -static -no-pie -o "$build/smoke-cxx-musl" "$build/smoke-cxx.o"
 for lang in c cxx; do
     ld -static -z noexecstack -o "$build/smoke-$lang-velc" -Map="$build/$lang.map" "$crt" "$build/smoke-$lang.o" "$archive"
-    grep -Fq "$archive(runtime.o)" "$build/$lang.map"
+    grep -Fq "$archive(runtime" "$build/$lang.map"
     readelf -h "$build/smoke-$lang-velc" | grep -E 'Type:.*EXEC'
     if readelf -lW "$build/smoke-$lang-velc" | grep -E 'INTERP|DYNAMIC'; then exit 1; fi
     if readelf -dW "$build/smoke-$lang-velc" | grep NEEDED; then exit 1; fi

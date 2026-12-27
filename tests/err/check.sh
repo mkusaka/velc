@@ -13,8 +13,8 @@ bash "$root/tools/velc-cc" --velc-dynamic -std=c11 -fno-builtin -O2 -Wall -Wextr
 bash "$root/tools/velc-cc" -Wl,-Map=velc.map pair.o -o velc
 bash "$root/tools/velc-cc" -static-pie pair.o -o pie
 bash "$root/tools/velc-cc" --velc-dynamic pair.o -o owned
-grep -F 'libvelc.a(stdio.o)' velc.map >/dev/null
-grep -F 'libvelc.a(runtime.o)' velc.map >/dev/null
+grep -F 'libvelc.a(stdio-' velc.map >/dev/null
+grep -F 'libvelc.a(runtime-' velc.map >/dev/null
 test -z "$(nm -u velc)"
 test -z "$(nm -u pie)"
 readelf -lW owned | grep -F "Requesting program interpreter: $core/libc.so]" >/dev/null

@@ -8,9 +8,9 @@ d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
 "$m" -O2 -fPIE -Wall -Wextra -Werror -c tests/inotify/smoke.c -o "$d/app.o"
 "$m" -static -no-pie "$d/app.o" -o "$d/musl"
 ld -static -z noexecstack -Map "$d/archive.map" "$r/crt1.o" "$d/app.o" "$r/libvelc.a" -o "$d/velc"
-grep -Fq 'libvelc.a(inotify.o)' "$d/archive.map";[[ -z $(nm -u "$d/velc") ]]
+grep -Fq 'libvelc.a(inotify-' "$d/archive.map";[[ -z $(nm -u "$d/velc") ]]
 ! readelf -lWd "$r/libc.so"|grep -Eq 'NEEDED|INTERP'
-ar p "$r/libvelc.a" inotify.o >"$d/inotify-release.o"
+cp "$r/inotify.o" "$d/inotify-release.o"
 ! nm -a "$d/inotify-release.o"|grep -q '__velc_inotify_fixture_sys'
 "$m" -pie "-Wl,--dynamic-linker,$d/loader" "$d/app.o" -o "$d/owned"
 [[ $(readelf -dW "$d/owned"|sed -n 's/.*NEEDED.*\[\(.*\)\].*/\1/p') == libc.so ]]

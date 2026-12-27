@@ -23,7 +23,7 @@ cc="$MUSL_PREFIX/bin/musl-gcc"
 "$d/ref"
 ld -static -z noexecstack "$native/crt1.o" "$d/test.o" "$native/libvelc.a" -o "$d/actual"
 "$d/actual"
-cp "$native/libvelc.a" "$d/"
+cp "$native/libvelc-units.a" "$d/libvelc.a"
 rustc --crate-name velc --crate-type lib --emit obj --edition 2021 -Ccodegen-units=1 -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ctarget-cpu=x86-64 -Cforce-unwind-tables=no --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" "$d/src/crates/velc-ffi/src/lib.rs" -o "$d/velc.o"
 (cd "$d";ar rcsD libvelc.a velc.o)
 ld -static -z noexecstack "$native/crt1.o" "$d/test.o" "$d/libvelc.a" -o "$d/mutant"

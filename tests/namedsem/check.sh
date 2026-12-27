@@ -7,7 +7,7 @@ d=$(mktemp -d); trap 'rm -rf -- "$d"' EXIT
 "$cc" -O2 -Wall -Wextra -Werror -fPIE -fno-builtin -c tests/namedsem/smoke.c -o "$d/smoke.o"
 "$cc" -static -no-pie "$d/smoke.o" -o "$d/musl"
 ld -static -z noexecstack -Map="$d/map" "$core/crt1.o" "$d/smoke.o" "$core/libvelc.a" -o "$d/velc"
-grep -Fq 'libvelc.a(namedsem.o)' "$d/map"; test -z "$(nm -u "$d/velc")"
+grep -Fq 'libvelc.a(namedsem-' "$d/map"; test -z "$(nm -u "$d/velc")"
 "$cc" -pie "-Wl,--dynamic-linker,$d/chosen" "$d/smoke.o" -o "$d/app"
 test "$(readelf -dW "$d/app" | sed -n 's/.*NEEDED.*\[\(.*\)\].*/\1/p')" = libc.so
 test "$(readelf --dyn-syms -W "$core/libc.so" | awk '$7!="UND" && $8~/^sem_(open|close|unlink)$/ {print $8}' |sort|xargs)" = 'sem_close sem_open sem_unlink'

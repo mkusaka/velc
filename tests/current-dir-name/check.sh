@@ -6,7 +6,7 @@ d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
 cc -std=c11 -fPIE -fno-builtin -O2 -Wall -Wextra -Werror -nostdinc -Iabi/musl/include -c tests/current-dir-name/fixture.c -o "$d/fixture.o"
 "$m" -static -no-pie "$d/fixture.o" -o "$d/musl"
 ld -static -z noexecstack -Map "$d/link.map" "$r/crt1.o" "$d/fixture.o" "$r/libvelc.a" -o "$d/velc"
-grep -Fq 'libvelc.a(posix.o)' "$d/link.map"
+grep -Fq 'libvelc.a(posix-' "$d/link.map"
 [[ -z $(nm -u "$d/velc") ]]
 ! readelf -ldW "$r/libc.so" "$d/velc"|grep -Eq 'NEEDED|INTERP'
 "$m" -pie "-Wl,--dynamic-linker,$d/ld.so" "$d/fixture.o" -o "$d/pie"

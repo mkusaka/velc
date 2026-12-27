@@ -9,7 +9,7 @@ require_func "$ref";require_func "$core/libc.so"
 VELC_OUT="$core" bash tools/velc-cc --velc-dynamic -std=c11 -O2 -Wall -Wextra -Werror -c tests/robust/fixture.c -o "$d/app.o"
 "$cc" -static -no-pie "$d/app.o" -o "$d/musl"
 ld -static -z noexecstack -Map="$d/owner.map" "$core/crt1.o" "$d/app.o" "$core/libvelc.a" -o "$d/velc"
-grep -Fq 'libvelc.a(wait.o)' "$d/owner.map";test -z "$(nm -u "$d/velc")"
+grep -Fq 'libvelc.a(wait-' "$d/owner.map";test -z "$(nm -u "$d/velc")"
 "$cc" -pie "-Wl,--dynamic-linker,$d/provider" "$d/app.o" -o "$d/pie"
 test "$(readelf -dW "$d/pie"|sed -n 's/.*NEEDED.*\[\(.*\)\].*/\1/p')" = libc.so
 readelf -lW "$d/pie"|grep -Fq "Requesting program interpreter: $d/provider"

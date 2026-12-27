@@ -5,7 +5,7 @@ m="$MUSL_PREFIX/bin/musl-gcc"
 cc -nostdinc -isystem abi/musl/include -std=c11 -O2 -Wall -Wextra -Werror -fno-builtin -fPIE -c tests/renameat2/fixture.c -o "$t/one.o"
 "$m" -static -no-pie "$t/one.o" -o "$t/reference"
 ld -static -z noexecstack -Map="$t/map" -o "$t/native" "$c/crt1.o" "$t/one.o" "$c/libvelc.a"
-grep -Fq 'libvelc.a(posix.o)' "$t/map";test -z "$(nm -u "$t/native")"
+grep -Fq 'libvelc.a(posix-' "$t/map";test -z "$(nm -u "$t/native")"
 "$m" -pie "-Wl,--dynamic-linker,$t/choice" "$t/one.o" -o "$t/same"
 test "$(readelf -dW "$t/same"|sed -n 's/.*NEEDED.*\[\(.*\)\].*/\1/p')" = libc.so
 before=$(sha256sum "$t/same")

@@ -13,7 +13,7 @@ bash "$sdk" --velc-dynamic "${flags[@]}" -c "$here/pipe.c" -o pipe.o
 bash "$sdk" -Wl,-Map=candidate.map pipe.o -o static
 bash "$sdk" --velc-dynamic pipe.o -o owned
 test -z "$(nm -u static)"
-grep -F 'libvelc.a(stdio.o)' candidate.map >/dev/null
+grep -F 'libvelc.a(stdio-' candidate.map >/dev/null
 readelf -lW owned | grep -F "Requesting program interpreter: $core/libc.so]" >/dev/null
 for p in ref static owned;do timeout 10 env -i LC_ALL=C "./$p" >"$p.out";done
 printf 'pipe bytes:262200 digest:c343f8a1f3ade908\n' | cmp - ref.out

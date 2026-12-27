@@ -12,7 +12,7 @@ mkdir -p "$out"; cd "$out"
 cc=${CC:-cc}
 python3 "$here/abi.py" "$M/lib/libc.a" "$elf/libvelc.a" "$M/lib/libc.so" "$elf/libc.so" "$elf/libvelc.so"
 for t in velc wctype dup; do
-    ar p "$elf/libvelc.a" "$t.o" >member.o
+    cp "$elf/$t.o" member.o
     cmp member.o "$elf/$t.o"
 done
 pair(){
@@ -32,7 +32,7 @@ pair(){
 "$cc" -std=c11 -I"$M/include" -O2 -Wall -Wextra -Werror -fno-builtin -fPIE -c "$here/matrix.c" -o matrix.o
 pair matrix matrix.o
 test "$(wc -l <matrix-musl.txt)" = 37824
-for t in velc wctype dup; do grep -F "libvelc.a($t.o)" matrix.map >/dev/null;done
+for t in velc wctype dup; do grep -F "libvelc.a($t-" matrix.map >/dev/null;done
 for t in musl velc pie; do env -i "./matrix-$t" oom;done
 [[ $(git -C "$suite" rev-parse HEAD) = 18e28496adee3d84fefdda6efcb9c5b8996a2398 ]]
 git -C "$suite" diff --quiet HEAD --

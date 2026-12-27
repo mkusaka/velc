@@ -12,7 +12,7 @@ bash "$sdk" --velc-dynamic -O2 -Wall -Wextra -Werror -c "$here/boundary.c" -o dr
 bash "$sdk" -Wl,-Map=native.map driver.o -o native
 bash "$sdk" --velc-dynamic driver.o -o pie
 test -z "$(nm -u native)"
-grep -F 'libvelc.a(stdio.o)' native.map >/dev/null
+grep -F 'libvelc.a(stdio-' native.map >/dev/null
 readelf -lW pie | grep -F "Requesting program interpreter: $core/libc.so]" >/dev/null
 for arm in ref native pie pinpie; do
     if [[ $arm == pinpie ]]; then

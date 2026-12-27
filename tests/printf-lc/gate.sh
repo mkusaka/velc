@@ -8,14 +8,14 @@ M=${MUSL_PREFIX:?Set MUSL_PREFIX}
 out=${VELC_TEST_OUT:-$(mktemp -d)}
 mkdir -p "$out"; cd "$out"
 cc=${CC:-cc}
-ar p "$elf/libvelc.a" stdio.o >member.o
+cp "$elf/stdio.o" member.o
 cmp member.o "$elf/stdio.o"
 "$cc" -std=c11 -D_GNU_SOURCE -I"$M/include" -Wall -Wextra -Werror -fno-builtin -O2 -fPIE -c "$here/matrix.c" -o matrix.o
 ld -static -z noexecstack -Map=velc.map -o velc "$elf/crt1.o" matrix.o "$elf/libvelc.a"
 ld -static -z noexecstack -o musl "$M/lib/crt1.o" matrix.o "$M/lib/libc.a"
 test -z "$(nm -u velc)"
 if readelf -lW velc |grep -E 'INTERP|DYNAMIC';then exit 1;fi
-grep -F 'libvelc.a(stdio.o)' velc.map >/dev/null
+grep -F 'libvelc.a(stdio-' velc.map >/dev/null
 ld -pie --dynamic-linker "$elf/libc.so" -o pie "$elf/Scrt1.o" matrix.o -L"$elf" -lc
 test "$(readelf -dW pie |grep -c NEEDED)" = 1
 readelf -dW pie |grep -F 'Shared library: [libc.so]' >/dev/null

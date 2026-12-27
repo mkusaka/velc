@@ -61,7 +61,10 @@ for mode in "${modes[@]}"; do
     cp "$stage/verified.o" "$stage/velc.o"
     list=$(python3 verification/components.py members)
     read -r -a members <<< "$list"
-    (cd "$stage"; ar crsD libvelc.a "${members[@]}")
+    # libc.so is made of the whole units. A program gets a member for each function.
+    (cd "$stage"; ar crsD libvelc-units.a "${members[@]}")
+    python3 tools/split_unit.py "$stage/libvelc.a" "${members[@]/#/$stage/}"
+    python3 tools/archive_check.py "$stage" "$stage/libvelc.a" "${members[@]%.o}"
     # Calls between members reach the definition that was checked against their entry.
     python3 verification/contracts.py --archive "$stage/libvelc.a"
     # The crates that the units will be: docs/structure.md. The profiles have the same names.
@@ -84,7 +87,7 @@ for mode in "${modes[@]}"; do
     ld -shared -e _dlstart --dynamic-list=crates/velc-ldso/src/dynamic.list -z defs --version-script="$stage/private.map" -z now -z relro -z text -z noexecstack \
        --hash-style=both --build-id=sha1 -Map="$stage/interpreter.map" \
        -o "$stage/libc.so" "$stage/ldso.o" \
-       --whole-archive "$stage/libvelc.a" --no-whole-archive
+       --whole-archive "$stage/libvelc-units.a" --no-whole-archive
     test -z "$(nm -D --undefined-only "$stage/libc.so")"
     readelf -lWd "$stage/libc.so" >"$stage/interpreter-elf.txt"
     if grep -E 'INTERP|NEEDED|TEXTREL|JMPREL|\(RELR\)' "$stage/interpreter-elf.txt"; then

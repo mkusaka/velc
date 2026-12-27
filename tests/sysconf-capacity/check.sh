@@ -6,7 +6,7 @@ d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
 "$m" -O2 -fPIE -Wall -Wextra -Werror -c tests/sysconf-capacity/smoke.c -o "$d/app.o"
 "$m" -static -no-pie "$d/app.o" -o "$d/musl"
 ld -static -z noexecstack -Map "$d/map" "$r/crt1.o" "$d/app.o" "$r/libvelc.a" -o "$d/velc"
-grep -Fq 'libvelc.a(linux.o)' "$d/map";[[ -z $(nm -u "$d/velc") ]]
+grep -Fq 'libvelc.a(linux-' "$d/map";[[ -z $(nm -u "$d/velc") ]]
 ! readelf -ldW "$d/velc"|grep -Eq 'NEEDED|INTERP'
 ! readelf -ldW "$r/libc.so"|grep -Eq 'NEEDED|INTERP'
 "$m" -pie "-Wl,--dynamic-linker,$d/loader" "$d/app.o" -o "$d/owned"

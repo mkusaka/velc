@@ -21,5 +21,5 @@ done
 "$cc" -O2 -Wall -Wextra -Werror -fno-builtin -fPIC -DORACLE -c tests/math-lgammal/strict.c -o "$d/oracle.o"
 ld -static -z noexecstack "$c/crt1.o" "$d/oracle.o" "$c/libvelc.a" -o "$d/oracle"
 "$d/oracle" | python3 tests/math-lgammal/oracle.py
-ar p "$c/libvelc.a" lgammal.o > "$d/owner.o"
+cp "$c/lgammal.o" "$d/owner.o"
 python3 tests/math-lgammal/abi.py "$d/owner.o" "$c/libc.so" "$MUSL_SO"

@@ -17,7 +17,7 @@ bash "$sdk" --velc-dynamic "${opts[@]}" -c "$transport" -o neutral.o
 bash "$sdk" -Wl,-Map=own.map pair.o private.o -o own
 bash "$sdk" -static-pie pair.o private.o -o pie
 bash "$sdk" --velc-dynamic pair.o neutral.o -o dyn
-grep -F 'libvelc.a(thread.o)' own.map >/dev/null
+grep -F 'libvelc.a(thread-' own.map >/dev/null
 test -z "$(nm -u own)" && test -z "$(nm -u pie)"
 readelf -lW dyn | grep -F "Requesting program interpreter: $core/libc.so]" >/dev/null
 for k in ref own pie; do timeout --kill-after=1s 10s env -i LC_ALL=C "./$k" >"$k.out"; done

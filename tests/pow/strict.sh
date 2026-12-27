@@ -10,7 +10,7 @@ expected=89409b76900d71bf6d63189e9c035d7e3cba0da92786b2e587a86a22aeb1a3e5
 "$cc" -std=c11 -O2 -fno-builtin -fno-pie -c tests/pow/strict.c -o "$tmp/probe.o"
 "$cc" -static -no-pie "$tmp/probe.o" -lm -o "$tmp/ref"
 ld -static -z noexecstack -Map="$tmp/map" -o "$tmp/owned" "$core/crt1.o" "$tmp/probe.o" "$core/libvelc.a"
-grep -Fq 'libvelc.a(pow.o)' "$tmp/map";test -z "$(nm -u "$tmp/owned")"
+grep -Fq 'libvelc.a(pow-' "$tmp/map";test -z "$(nm -u "$tmp/owned")"
 run_case "$expected" "$tmp/ref";run_case "$expected" "$tmp/owned"
 "$cc" -std=c11 -O2 -fno-builtin -fPIC -DDYNAMIC -c tests/pow/strict.c -o "$tmp/lookup.o"
 "$cc" -pie "-Wl,--dynamic-linker,$tmp/chosen" "$tmp/lookup.o" -lm -o "$tmp/pie"

@@ -9,9 +9,14 @@ import os
 from pathlib import Path
 import tarfile
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.dont_write_bytecode = True
+sys.path[:0] = [str(ROOT/"tools"), str(ROOT/"verification")]
+import archive_check  # noqa: E402
+import components  # noqa: E402
 RUNTIME = ("crt1.o","rcrt1.o","Scrt1.o","libvelc.a","libc.so")
 RECORD = "sdk-build-inputs.json"
 
@@ -83,7 +88,11 @@ def stamp(stage, profile):
     actual = {name.rsplit("::",1)[-1] for name in proof["func-details"]}
     shared = {"delimiter_span","line_growth","line_admits","fresh_equal"}
     require(shared <= actual, "the functions of getdelim are missing in the proof inventory")
-    archive_member = subprocess.check_output(["ar","p",stage/"libvelc.a","stdio.o"])
+    units = [fields[3] for fields in components.RELEASE.values()]
+    require(all(sums.get(name) == sha(regular(stage/name)) for name in units), "a unit differs from the staged manifest")
+    bad, _ = archive_check.check({name.removesuffix(".o"): regular(stage/name) for name in units}, regular(stage/"libvelc.a"))
+    require(not bad, f"the archive differs from the units: {bad[:1]}")
+    archive_member = regular(stage/"stdio.o")
     member_sha = sha(archive_member)
     require(sums.get("stdio.o")==sums.get("stdio-rustc.o")==member_sha,
             "packaged stdio is not the verified and ordinary-equal stage member")

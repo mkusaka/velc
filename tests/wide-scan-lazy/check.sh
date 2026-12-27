@@ -17,7 +17,7 @@ if readelf -lW velc | grep -Eq 'INTERP|DYNAMIC'; then exit 1; fi
 readelf -lW pie | grep -F "Requesting program interpreter: $core/libc.so]" >/dev/null
 test "$(readelf -dW pie | grep -c NEEDED)" = 1
 readelf -dW pie | grep -F 'Shared library: [libc.so]' >/dev/null
-grep -F 'libvelc.a(stdio.o)' velc.map >/dev/null
+grep -F 'libvelc.a(stdio-' velc.map >/dev/null
 for k in ref velc pie;do timeout 20 env -i LC_ALL=C "./$k" >"$k.out" 2>"$k.err";done
 for k in velc pie;do cmp ref.out "$k.out"; cmp ref.err "$k.err";done
 for k in ref velc;do timeout 20 env -i LC_ALL=C "./$k" guarded >"$k.guarded";done

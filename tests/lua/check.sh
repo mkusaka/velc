@@ -18,7 +18,7 @@ for f in fs:
 PY
 ar rcsD "$d/lua.a" "${objs[@]}";"$cc" -static -no-pie "$d/embed.o" "$d/lua.a" -lm -o "$d/musl"
 ld -static -z noexecstack -Map="$d/map" -o "$d/velc" "$core/crt1.o" "$d/embed.o" "$d/lua.a" "$core/libvelc.a"
-test -z "$(nm -u "$d/velc")";grep -Fq 'libvelc.a(allocator.o)' "$d/map"
+test -z "$(nm -u "$d/velc")";grep -Fq 'libvelc.a(allocator-' "$d/map"
 "$cc" -pie "-Wl,--dynamic-linker,$d/provider" "$d/embed.o" "$d/lua.a" -lm -o "$d/pair"
 test "$(readelf -dW "$d/pair"|sed -n 's/.*NEEDED.*\[\(.*\)\].*/\1/p')" = libc.so
 for a in musl velc;do so="$MUSL_SO";if [[ $a = velc ]];then so="$core/libc.so";fi;ln -sfn "$(realpath "$so")" "$d/provider"

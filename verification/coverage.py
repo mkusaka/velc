@@ -23,7 +23,7 @@ def load(path):
 
 
 def reports(stage):
-    linked = stage / "libvelc.a"
+    linked = stage / "libvelc-units.a"
     members = subprocess.check_output(["ar", "t", linked], text=True).splitlines()
     check(members == [item[3] for item in RELEASE.values()], f"unexpected archive order or members: {members}")
     names, records = set(), {}
@@ -40,7 +40,7 @@ def reports(stage):
         if crate in RELEASE:
             check(code == subprocess.check_output(["ar", "p", linked, member]),
                   f"linked archive object differs for {crate}")
-            check(f"libvelc.a({member})" in link_map, f"interpreter lacks {member}")
+            check(f"libvelc-units.a({member})" in link_map, f"interpreter lacks {member}")
         else:
             check("LOAD " + str(stage / emitted) in link_map, f"unlinked interpreter input: {emitted}")
         records[crate] = {"member": member if crate in RELEASE else None,
@@ -149,7 +149,7 @@ def main():
                     "Unverified means no machine-checked logic claimed at this symbol."),
         "objects": records, "counts": counts,
         "hosted_primitive_dso_objects": ["velc.o","hosted-fnmatch.o"],
-        "owned_interpreter_inputs": ["ldso.o", "libvelc.a"], "symbols": symbols,
+        "owned_interpreter_inputs": ["ldso.o", "libvelc-units.a"], "symbols": symbols,
     }
     (stage / "proof-ledger.json").write_text(json.dumps(report, indent=2) + "\n")
     print(f"PASS proof ledger: {len(symbols)} names, {len(RELEASE)} matched archive objects plus interpreter; "

@@ -13,7 +13,7 @@ bash "$sdk" --velc-dynamic -std=c11 -Wall -Wextra -Werror -O2 -c "$here/fixture.
 "$musl/bin/musl-gcc" -static -no-pie "${wrap[@]}" pair.o -o ref
 bash "$sdk" "${wrap[@]}" -Wl,-Map=own.map pair.o -o own
 bash "$sdk" -static-pie "${wrap[@]}" pair.o -o pie
-grep -F 'libvelc.a(accounts.o)' own.map >/dev/null
+grep -F 'libvelc.a(accounts-' own.map >/dev/null
 test -z "$(nm -u own)"
 test -z "$(nm -u pie)"
 for k in ref own pie; do timeout 10 env -i LC_ALL=C "./$k" >"$k.out"; done
@@ -37,7 +37,7 @@ for language in c c++; do
         for name in getusershell setusershell endusershell; do grep -q "$name" absent.log; done
     done
 done
-ar p "$core/libvelc.a" accounts.o >accounts.o
+cp "$core/accounts.o" accounts.o
 for file in accounts.o "$core/libc.so" "$musl/lib/libc.so"; do
     flags=-Ws; if [[ $file == *.so ]]; then flags=--dyn-syms; fi
     for symbol in getusershell setusershell endusershell; do

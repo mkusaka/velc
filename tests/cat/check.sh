@@ -10,7 +10,7 @@ d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
 "$m" -static -no-pie "$d/app.o" -o "$d/musl"
 ld -static -z noexecstack -Map "$d/archive.map" "$r/crt1.o" "$d/app.o" "$r/libvelc.a" -o "$d/velc"
 ld -static -z noexecstack --wrap=__getauxval "$r/crt1.o" "$d/app.o" "$d/secure.o" "$r/libvelc.a" -o "$d/secure"
-grep -Fq 'libvelc.a(cat.o)' "$d/archive.map";[[ -z $(nm -u "$d/velc") ]]
+grep -Fq 'libvelc.a(cat-' "$d/archive.map";[[ -z $(nm -u "$d/velc") ]]
 ! readelf -lWd "$r/libc.so"|grep -Eq 'NEEDED|INTERP'
 "$m" -pie "-Wl,--dynamic-linker,$d/loader" "$d/app.o" -o "$d/owned"
 [[ $(readelf -dW "$d/owned"|sed -n 's/.*NEEDED.*\[\(.*\)\].*/\1/p') == libc.so ]]

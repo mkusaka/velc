@@ -4,7 +4,7 @@ source "$(dirname "$0")/../../tools/env.sh";cd "$ROOT";out=$(realpath "${1:-targ
 d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
 cc="$MUSL_PREFIX/bin/musl-gcc";VELC_OUT="$out" bash tools/velc-cc --velc-dynamic -std=c11 -O2 -Wall -Wextra -Werror -c tests/realloc-pages/fixture.c -o "$d/app.o"
 "$cc" -static -no-pie "$d/app.o" -o "$d/musl"
-ld -static -z noexecstack -Map="$d/m" "$out/crt1.o" "$d/app.o" "$out/libvelc.a" -o "$d/velc";grep -Fq 'libvelc.a(allocator.o)' "$d/m"
+ld -static -z noexecstack -Map="$d/m" "$out/crt1.o" "$d/app.o" "$out/libvelc.a" -o "$d/velc";grep -Fq 'libvelc.a(allocator-' "$d/m"
 "$cc" -pie "-Wl,--dynamic-linker,$d/owner" "$d/app.o" -o "$d/pie"
 test "$(readelf -dW "$d/pie"|sed -n 's/.*NEEDED.*\[\(.*\)\].*/\1/p')" = libc.so
 for a in musl velc;do so="$MUSL_SO";[[ $a == musl ]]||so="$out/libc.so";ln -sfn "$(realpath "$so")" "$d/owner";for f in "$a" pie;do

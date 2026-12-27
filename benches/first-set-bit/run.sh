@@ -13,7 +13,7 @@ unset CPATH C_INCLUDE_PATH CPLUS_INCLUDE_PATH LIBRARY_PATH LD_PRELOAD LD_LIBRARY
 out=$(mktemp -d); trap 'rm -rf -- "$out"' EXIT
 cd "$out"
 "$gcc" -std=c11 -O2 -fno-builtin -Wall -Wextra -Werror -c "$here/matrix.c" -o pair.o
-ar p "$old/libvelc.a" velc.o >base-velc.o
+cp "$old/velc.o" base-velc.o
 test -s base-velc.o
 cp "$old/libvelc.a" new.a
 cp "$obj" velc.o

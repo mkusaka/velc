@@ -60,7 +60,7 @@ for source in candidate single; do
     cmp "$out/reference.txt" "$out/$source.txt"
 done
 for obj in velc runtime allocator stdio posix sync dirfd net; do
-    grep -Fq "$ROOT/target/velc/libvelc.a($obj.o)" "$out/candidate.map"
+    grep -Fq "$ROOT/target/velc/libvelc.a($obj-" "$out/candidate.map"
 done
 if grep -E '/(libc\.a|libc\.so|libgcc|crtbegin|crtend|crti\.o|crtn\.o)' "$out/candidate.map"; then
     echo 'unexpected compiler-supplied runtime object' >&2; exit 1

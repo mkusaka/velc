@@ -11,7 +11,7 @@ m="$MUSL_PREFIX/lib"
 wrap=(--wrap=lseek --wrap=__lseek)
 ld -static -z noexecstack "${wrap[@]}" -o pinned "$m/crt1.o" common.o "$m/libc.a"
 ld -static -z noexecstack "${wrap[@]}" -Map owned.map -o owned "$core/crt1.o" common.o "$core/libvelc.a"
-grep -F "$core/libvelc.a(stdio.o)" owned.map >/dev/null
+grep -F "$core/libvelc.a(stdio-" owned.map >/dev/null
 for x in pinned owned; do
     timeout --kill-after=1s 8s env -i LC_ALL=C "./$x" >"$x.out" 2>"$x.err" || { cat "$x.err" >&2; exit 1; }
     test ! -s "$x.err"

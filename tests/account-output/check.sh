@@ -10,7 +10,7 @@ bash "$sdk" --velc-dynamic -std=c11 -O2 -Wall -Wextra -Werror -c "$root/tests/ac
 "$musl/bin/musl-gcc" -static -no-pie pair.o -o ref
 bash "$sdk" pair.o -Wl,-Map=own.map -o own
 bash "$sdk" --velc-dynamic pair.o -o dyn
-grep -Fq 'libvelc.a(accounts.o)' own.map
+grep -Fq 'libvelc.a(accounts-' own.map
 test -z "$(nm -u own)"
 readelf -lW dyn | grep -F "Requesting program interpreter: $VELC_OUT/libc.so]" >/dev/null
 for p in ref own dyn; do timeout 10 env -i LC_ALL=C "./$p" >"$p.out";done

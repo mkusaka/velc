@@ -9,7 +9,7 @@ M=${MUSL_PREFIX:?Set MUSL_PREFIX}
 out=${VELC_TEST_OUT:-$(mktemp -d)}
 mkdir -p "$out"; cd "$out"
 cc=${CC:-cc}
-ar p "$elf/libvelc.a" wctype.o >member.o
+cp "$elf/wctype.o" member.o
 cmp member.o "$elf/wctype.o"
 pair(){
     local n=$1

@@ -20,12 +20,12 @@ for p in compat exact; do
     cmp "$p.o" "$p-normal.o"
     clippy-driver "${f[@]}" "${x[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -D warnings -o "$p-lint.o"
 done
-ar p "$elf/libvelc.a" strtod.o >member.o
+cp "$elf/strtod.o" member.o
 cmp member.o compat.o
 python3 "$root/verification/static.py" strtod compat.verus.json
 python3 "$here/abi.py" "$M/lib/libc.a" compat.o exact.o "$M/lib/libc.so" "$elf/libc.so"
 mkdir -p ieee
-cp "$elf/libvelc.a" ieee/libvelc.a
+cp "$elf/libvelc-units.a" ieee/libvelc.a
 cp exact.o ieee/strtod.o
 (cd ieee; ar r libvelc.a strtod.o)
 ld -shared -e _dlstart --dynamic-list="$root/crates/velc-ldso/src/dynamic.list" -soname libc.so -z defs -z now -z relro -z text -z noexecstack --hash-style=both --build-id=sha1     -o ieee/libc.so "$elf/ldso.o" --whole-archive ieee/libvelc.a --no-whole-archive
@@ -45,7 +45,7 @@ for t in matrix minstack; do
         readelf -dW "$t-$arm-pie" |grep -F 'Shared library: [libc.so]' >/dev/null
         readelf -lW "$t-$arm-pie" |grep -F "Requesting program interpreter: $dir/libc.so]" >/dev/null
     done
-    grep -F 'libvelc.a(strtod.o)' "$t.map" >/dev/null
+    grep -F 'libvelc.a(strtod-' "$t.map" >/dev/null
 done
 for t in musl compat exact compat-pie exact-pie; do env -i "./minstack-$t"; done
 for t in musl compat compat-pie; do env -i "./matrix-$t" lexical >"$t.lex"; done

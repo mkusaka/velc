@@ -15,8 +15,8 @@ readelf -lW pie | grep -F "Requesting program interpreter: $core/libc.so]" >/dev
 test "$(readelf -dW pie | grep -c NEEDED)" = 1
 readelf -dW pie | grep -F 'Shared library: [libc.so]' >/dev/null
 test -z "$(nm -D --undefined-only "$core/libc.so")"
-grep -F 'libvelc.a(stdio.o)' velc.map >/dev/null
-grep -F 'libvelc.a(scan.o)' velc.map >/dev/null
+grep -F 'libvelc.a(stdio-' velc.map >/dev/null
+grep -F 'libvelc.a(scan-' velc.map >/dev/null
 for k in ref velc pie; do timeout 20 env -i LC_ALL=C "./$k" >"$k.out" 2>"$k.err"; done
 test "$(wc -l <ref.out)" = 411
 for k in velc pie; do cmp ref.out "$k.out"; cmp ref.err "$k.err"; done

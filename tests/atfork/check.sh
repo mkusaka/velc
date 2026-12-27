@@ -18,7 +18,7 @@ for suite in smoke upstream;do
  in=("$d/smoke.o");if [[ $suite = upstream ]];then in=("$d/pthread_atfork-errno-clobber.o" "$d/print.o" "$d/setrlim.o");fi
  "$cc" -static -no-pie "${in[@]}" -o "$d/musl"
  ld -static -z noexecstack -Map="$d/map" "$core/crt1.o" "${in[@]}" "$core/libvelc.a" -o "$d/velc"
- grep -Fq 'libvelc.a(process.o)' "$d/map";test -z "$(nm -u "$d/velc")"
+ grep -Fq 'libvelc.a(process-' "$d/map";test -z "$(nm -u "$d/velc")"
  "$cc" -pie "-Wl,--dynamic-linker,$d/provider" "${in[@]}" -o "$d/pair"
  test "$(readelf -dW "$d/pair"|sed -n 's/.*NEEDED.*\[\(.*\)\].*/\1/p')" = libc.so
  for a in musl velc;do so="$MUSL_SO";if [[ "$a" = velc ]];then so="$core/libc.so";fi;ln -sfn "$(realpath "$so")" "$d/provider"

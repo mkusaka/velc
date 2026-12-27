@@ -15,13 +15,13 @@ bash "$sdk" --velc-dynamic "${opts[@]}" -c "$here/trace.c" -o plain.o
 bash "$sdk" -Wl,--wrap=free,-Map=own.map pair.o tracing.o -o trace-own
 bash "$sdk" -static-pie pair.o plain.o -o own-pie
 bash "$sdk" --velc-dynamic pair.o plain.o -o dyn
-grep -F 'libvelc.a(glob.o)' own.map >/dev/null
+grep -F 'libvelc.a(glob-' own.map >/dev/null
 test -z "$(nm -u trace-own)" && test -z "$(nm -u own-pie)"
 readelf -lW dyn | grep -F "Requesting program interpreter: $core/libc.so]" >/dev/null
 for name in trace-ref trace-own own-pie dyn; do timeout 8 env -i LC_ALL=C "./$name" >"$name.out"; done
 timeout 8 env -i LC_ALL=C "$MUSL_SO" ./dyn >hosted.out
 for name in trace-own own-pie dyn hosted; do cmp trace-ref.out "$name.out"; done
-ar p "$core/libvelc.a" glob.o >glob.o
+cp "$core/glob.o" glob.o
 ar p "$MUSL_PREFIX/lib/libc.a" wordexp.lo >ref.o
 for file in glob.o ref.o "$core/libc.so" "$MUSL_SO"; do
     flags=-Ws; if [[ $file == *.so ]]; then flags=--dyn-syms; fi

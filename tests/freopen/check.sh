@@ -15,7 +15,7 @@ bash "$sdk" --velc-dynamic pair.o -o owned
 bash "$sdk" -static-pie pair.o -o pie
 test -z "$(nm -u static)"
 test -z "$(nm -u pie)"
-grep -F 'libvelc.a(stdio.o)' candidate.map >/dev/null
+grep -F 'libvelc.a(stdio-' candidate.map >/dev/null
 readelf -lW owned | grep -F "Requesting program interpreter: $core/libc.so]" >/dev/null
 for p in ref static owned pie;do timeout 10 env -i LC_ALL=C "./$p" >"$p.out";done
 test "$(wc -l <ref.out)" = 7

@@ -72,7 +72,7 @@ link() {
     if readelf -lW "$path" | grep -E 'INTERP|DYNAMIC'; then exit 1; fi
     grep -Fq "$archive(" "$path.map"
     if [[ $label == velc ]]; then
-        grep -Fq "$archive(runtime.o)" "$path.map"
+        grep -Fq "$archive(runtime-" "$path.map"
         if grep -Eq '(^|/)(libc[.](a|so)|libgcc[^/ ]*[.]a)([[:space:](]|$)' "$path.map"; then
             echo 'candidate loaded another libc or compiler runtime' >&2; exit 1
         fi

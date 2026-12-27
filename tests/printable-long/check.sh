@@ -4,7 +4,7 @@ source "$(dirname "$0")/../../tools/env.sh";cd "$ROOT"
 r=$(realpath "${1:-target/velc}");m="$MUSL_PREFIX/bin/musl-gcc";d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
 cc -nostdinc -isystem abi/musl/include -std=c11 -fPIE -fno-builtin -O2 -Wall -Wextra -Werror -c tests/printable-long/fixture.c -o "$d/app.o"
 "$m" -static -no-pie "$d/app.o" -o "$d/ref";ld -static -z noexecstack -Map "$d/link.map" "$r/crt1.o" "$d/app.o" "$r/libvelc.a" -o "$d/own"
-[[ -z $(nm -u "$d/own") ]];grep -Fq 'libvelc.a(intparse.o)' "$d/link.map"
+[[ -z $(nm -u "$d/own") ]];grep -Fq 'libvelc.a(intparse-' "$d/link.map"
 "$m" -pie "-Wl,--dynamic-linker,$d/chosen" "$d/app.o" -o "$d/pie"
 [[ $(readelf -dW "$d/pie"|sed -n 's/.*NEEDED.*\[\(.*\)\].*/\1/p') == libc.so ]]
 h=$(sha256sum "$d/pie");for name in ref own;do

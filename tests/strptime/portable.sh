@@ -19,7 +19,7 @@ cmp strptime.o normal.o
 clippy-driver "${f[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o lint.o -D warnings
 obj=(strptime.o)
 if [[ ${VELC_STRPTIME_IN_ARCHIVE:-1} == 1 ]];then
-    ar p "$elf/libvelc.a" strptime.o >archive.o
+    cp "$elf/strptime.o" archive.o
     cmp archive.o strptime.o
     python3 "$root/verification/static.py" strptime strptime.json
     obj=()

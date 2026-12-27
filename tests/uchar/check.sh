@@ -6,7 +6,7 @@ d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
 tools/velc-cc --velc-dynamic -std=c11 -O2 -Wall -Wextra -Werror -c tests/uchar/compare.c -o "$d/app.o"
 "$cc" -static -no-pie "$d/app.o" -o "$d/musl"
 ld -static -z noexecstack -Map="$d/map" "$core/crt1.o" "$d/app.o" "$core/libvelc.a" -o "$d/velc"
-grep -Fq 'libvelc.a(mb.o)' "$d/map";test -z "$(nm -u "$d/velc")"
+grep -Fq 'libvelc.a(mb-' "$d/map";test -z "$(nm -u "$d/velc")"
 "$cc" -pie "-Wl,--dynamic-linker,$d/provider" "$d/app.o" -o "$d/pair"
 test "$(readelf -dW "$d/pair"|sed -n 's/.*NEEDED.*\[\(.*\)\].*/\1/p')" = libc.so
 for a in musl velc;do so="$MUSL_SO";if [[ $a = velc ]];then so="$core/libc.so";fi;ln -sfn "$(realpath "$so")" "$d/provider"

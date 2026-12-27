@@ -3,7 +3,7 @@ set -euo pipefail;source "$(dirname "$0")/../../tools/env.sh";cd "$ROOT";core=$(
 cc="$MUSL_PREFIX/bin/musl-gcc";tools/velc-cc --velc-dynamic -O2 -Wall -Wextra -Werror -c tests/alloc-align/pair.c -o "$d/app.o"
 "$cc" -static -no-pie "$d/app.o" -o "$d/musl"
 ld -static -z noexecstack -Map="$d/map" "$core/crt1.o" "$d/app.o" "$core/libvelc.a" -o "$d/velc"
-grep -Fq 'libvelc.a(allocator.o)' "$d/map";test -z "$(nm -u "$d/velc")"
+grep -Fq 'libvelc.a(allocator-' "$d/map";test -z "$(nm -u "$d/velc")"
 "$cc" -pie "-Wl,--dynamic-linker,$d/provider" "$d/app.o" -o "$d/pair"
 test "$(readelf -dW "$d/pair"|sed -n 's/.*NEEDED.*\[\(.*\)\].*/\1/p')" = libc.so
 for a in musl velc;do for m in static dynamic;do

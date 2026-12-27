@@ -20,7 +20,7 @@ run() {
     test "$(wc -l <"$out/$tag.out")" = "$lines"
 }
 link candidate "$candidate/crt1.o" "$candidate/libvelc.a"
-grep -F "$candidate/libvelc.a(stdio.o)" "$out/candidate.map" >/dev/null
+grep -F "$candidate/libvelc.a(stdio-" "$out/candidate.map" >/dev/null
 link pinned "$m/crt1.o" "$m/libc.a"
 run pinned 924
 run candidate 924

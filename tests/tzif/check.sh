@@ -37,7 +37,7 @@ musl="$MUSL_PREFIX/bin/musl-gcc"
 "$musl" -static -no-pie "$tmp/files.o" -o "$tmp/musl"
 ld -static -z noexecstack -Map="$tmp/own.map" "$core/crt1.o" "$tmp/files.o" "$core/libvelc.a" -o "$tmp/velc"
 test -z "$(nm -u "$tmp/velc")"
-grep -Fq "$core/libvelc.a(timezone.o)" "$tmp/own.map"
+grep -Fq "$core/libvelc.a(timezone-" "$tmp/own.map"
 if readelf -lW "$tmp/velc" | grep -E 'INTERP|DYNAMIC'; then exit 1; fi
 check() {
     local expected=$1

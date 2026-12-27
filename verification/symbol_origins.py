@@ -19,7 +19,7 @@ def definitions(text, default=None):
     rows = defaultdict(dict)
     for line in text.splitlines():
         if line.startswith("File: "):
-            m = re.fullmatch(r"File: libvelc\.a\(([^/()]+\.o)\)", line)
+            m = re.fullmatch(r"File: libvelc-units\.a\(([^/()]+\.o)\)", line)
             require(m, f"unknown archive member heading: {line}")
             origin = m[1]
             continue
@@ -40,7 +40,7 @@ def mapped(text, wanted):
     """GNU ld -Map: require the symbol address lies in the identified input section."""
     rows = {}
     owner, first, extent = None, 0, 0
-    section = re.compile(r"(?:^|\s)(0x[0-9a-fA-F]+)\s+(0x[0-9a-fA-F]+)\s+\S*?/(?:libvelc\.a\(([^/()]+\.o)\)|(ldso\.o))\s*$")
+    section = re.compile(r"(?:^|\s)(0x[0-9a-fA-F]+)\s+(0x[0-9a-fA-F]+)\s+\S*?/(?:libvelc-units\.a\(([^/()]+\.o)\)|(ldso\.o))\s*$")
     symbol = re.compile(r"^\s+(0x[0-9a-fA-F]+)\s+(\S+)\s*$")
     for line in text.splitlines():
         m = section.search(line)
@@ -59,7 +59,7 @@ def mapped(text, wanted):
 
 
 def audit(stage, symbols, records):
-    archive = definitions(elf(stage, "--syms", "libvelc.a"))
+    archive = definitions(elf(stage, "--syms", "libvelc-units.a"))
     inputs = {k: dict(v) for k, v in archive.items()}
     for name, row in definitions(elf(stage, "--syms", "ldso.o"), "ldso.o").items():
         inputs.setdefault(name, {}).update(row)

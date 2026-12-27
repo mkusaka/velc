@@ -3,7 +3,7 @@ set -euo pipefail;source "$(dirname "$0")/../../tools/env.sh";cd "$ROOT"
 core=$(realpath "${1:-target/velc}");d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
 cc="$MUSL_PREFIX/bin/musl-gcc";tools/velc-cc --velc-dynamic -std=c11 -O2 -Wall -Wextra -Werror -c tests/sort-adaptive/fixture.c -o "$d/app.o"
 "$cc" -static "$d/app.o" -o "$d/musl";ld -static -z noexecstack -Map="$d/map" "$core/crt1.o" "$d/app.o" "$core/libvelc.a" -o "$d/velc"
-grep -Fq 'libvelc.a(velc.o)' "$d/map";test -z "$(nm -u "$d/velc")"
+grep -Fq 'libvelc.a(velc-' "$d/map";test -z "$(nm -u "$d/velc")"
 "$cc" -pie "-Wl,--dynamic-linker,$d/provider" "$d/app.o" -o "$d/pair"
 test "$(readelf -dW "$d/pair"|sed -n 's/.*NEEDED.*\[\(.*\)\].*/\1/p')" = libc.so
 python3 - "$core" "$d" "$MUSL_SO" <<'PY'

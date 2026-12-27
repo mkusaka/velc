@@ -15,7 +15,7 @@ bash "$sdk" --velc-dynamic pair.o -o dyn
 bash "$sdk" -static-pie pair.o -o pie
 test -z "$(nm -u own)"
 test -z "$(nm -u pie)"
-grep -F 'libvelc.a(stdio.o)' own.map >/dev/null
+grep -F 'libvelc.a(stdio-' own.map >/dev/null
 readelf -lW dyn | grep -F "Requesting program interpreter: $core/libc.so]" >/dev/null
 for k in ref own dyn pie; do timeout 10 env -i LC_ALL=C "./$k" >"$k.out"; done
 for k in own dyn pie; do cmp ref.out "$k.out"; done

@@ -14,7 +14,7 @@ cd "$out"
 "$cc" -std=c11 -O2 -fno-builtin -Wall -Wextra -Werror -c "$here/matrix.c" -o pair.o
 for x in old aa; do ld -static -z noexecstack -o "$x" "$old/crt1.o" pair.o "$old/libvelc.a";done
 cmp old aa
-cp "$old/libvelc.a" new.a; cp "$obj" velc.o; ar rD new.a velc.o
+cp "$old/libvelc-units.a" new.a; cp "$obj" velc.o; ar rD new.a velc.o
 ld -static -z noexecstack -o new "$old/crt1.o" pair.o new.a
 "$musl/bin/musl-gcc" -static pair.o -o musl
 "$cc" pair.o -o glibc

@@ -10,7 +10,7 @@ ld -static -z noexecstack "$r/crt1.o" "$d/a.o" "$r/libvelc.a" -o "$d/velc"
 ld -pie -z noexecstack --dynamic-linker "$d/provider" "$r/Scrt1.o" "$d/p.o" -L"$r" -lc -o "$d/pie"
 [[ $(readelf -dW "$d/pie"|awk '$2=="(NEEDED)"{print $NF}') = '[libc.so]' ]]
 ar p "$m/libc.a" procfdname.lo >"$d/ref.o"
-ar p "$r/libvelc.a" procfd.o >"$d/native.o"
+cp "$r/procfd.o" "$d/native.o"
 for f in "$d/ref.o" "$d/native.o" "$d/pin" "$d/velc" "$m/libc.so" "$r/libc.so";do
    b=GLOBAL;v=HIDDEN
    if [[ $f == *.so ]]; then

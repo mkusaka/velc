@@ -17,9 +17,9 @@ PY
 rustc --crate-name velc_x87round --crate-type lib --edition 2024 -Cpanic=abort -Copt-level=3 \
     -Crelocation-model=pic -Ccodegen-units=1 --emit obj -D warnings \
     --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" "$src/standalone.rs" -o "$W/x87round.o"
-ar p "$C/libvelc.a" x87round.o > "$W/original.o"
+cp "$C/x87round.o" "$W/original.o"
 if cmp -s "$W/original.o" "$W/x87round.o";then echo 'native mutation did not change object' >&2;exit 1;fi
-cp "$C/libvelc.a" "$W/libvelc.a"
+cp "$C/libvelc-units.a" "$W/libvelc.a"
 ar rD "$W/libvelc.a" "$W/x87round.o"
 "$MUSL_PREFIX/bin/musl-gcc" -O2 -Wall -Wextra -Werror -fno-builtin -fPIC -c tests/complex80-tan/limits.c -o "$W/limits.o"
 ld -static -z noexecstack -o "$W/control" "$C/crt1.o" "$W/limits.o" "$C/libvelc.a"

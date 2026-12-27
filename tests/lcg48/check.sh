@@ -34,7 +34,7 @@ for elf in "$core/libc.so" "$musl/libc.so" "$tmp/s-velc" "$tmp/s-musl"; do
             END {exit n!=1}' "$tmp/elf"
     done
 done
-ar p "$core/libvelc.a" rng.o >"$tmp/rng.o"
+cp "$core/rng.o" "$tmp/rng.o"
 [[ -z $(nm -u "$tmp/rng.o") ]]
 "$tmp/s-musl" >"$tmp/reference"
 "$tmp/s-velc" >"$tmp/static"

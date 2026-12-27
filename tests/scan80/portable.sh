@@ -21,7 +21,7 @@ for name in scan strtod strtod-ieee; do
     cmp "$name.o" "$name-rustc.o"
     clippy-driver "${cfg[@]}" "${flags[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o "$name-clippy.o" -Dwarnings
     if [[ $name != strtod-ieee ]]; then
-        ar p "$elf/libvelc.a" "$name.o" >"$name-archive.o"
+        cp "$elf/$name.o" "$name-archive.o"
         cmp "$name.o" "$name-archive.o"
         python3 "$root/verification/static.py" "$name" "$name.json"
     fi

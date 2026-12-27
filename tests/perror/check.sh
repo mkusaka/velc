@@ -6,7 +6,7 @@ d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
 "$cc" -fPIE -O2 -Wall -Wextra -Werror -c tests/perror/smoke.c -o "$d/s.o"
 "$cc" -static -no-pie "$d/s.o" -o "$d/musl"
 ld -static -z noexecstack -Map="$d/map" "$core/crt1.o" "$d/s.o" "$core/libvelc.a" -o "$d/velc"
-grep -Fq 'libvelc.a(stdio.o)' "$d/map"; test -z "$(nm -u "$d/velc")"
+grep -Fq 'libvelc.a(stdio-' "$d/map"; test -z "$(nm -u "$d/velc")"
 "$cc" -pie "-Wl,--dynamic-linker,$d/provider" "$d/s.o" -o "$d/pair"
 test "$(readelf -dW "$d/pair"|sed -n 's/.*NEEDED.*\[\(.*\)\].*/\1/p')" = libc.so
 for a in musl velc;do so="$MUSL_SO";if [[ $a = velc ]];then so="$core/libc.so";fi

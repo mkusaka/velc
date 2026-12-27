@@ -13,7 +13,7 @@ bash "$sdk" --velc-dynamic -std=c11 -Wall -Wextra -Werror -O2 -c "$here/byte-del
 bash "$sdk" -Wl,-Map=own.map pair.o -o own
 bash "$sdk" --velc-dynamic pair.o -o dyn
 test -z "$(nm -u own)"
-grep -F 'libvelc.a(stdio.o)' own.map >/dev/null
+grep -F 'libvelc.a(stdio-' own.map >/dev/null
 readelf -lW dyn | grep -F "Requesting program interpreter: $core/libc.so]" >/dev/null
 for k in ref own dyn; do timeout 10 env -i LC_ALL=C "./$k" >"$k.out"; done
 cmp own.out dyn.out

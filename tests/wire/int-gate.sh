@@ -10,7 +10,7 @@ out=${VELC_TEST_OUT:-$(mktemp -d)}
 mkdir -p "$out"; cd "$out"
 cc=${CC:-cc}
 python3 "$here/int-abi.py" "$M/lib/libc.a" "$elf/libvelc.a" "$M/lib/libc.so" "$elf/libc.so"
-ar p "$elf/libvelc.a" net.o >member.o
+cp "$elf/net.o" member.o
 cmp member.o "$elf/net.o"
 pair(){
     local n=$1

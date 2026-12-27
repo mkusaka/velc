@@ -20,7 +20,7 @@ for tuple in "wintparse:$wide" "intparse:$narrow"; do
     cmp "$name.o" "$name-rustc.o"
     clippy-driver "${flags[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o "$name-clippy.o" -D warnings
     if [[ $name == intparse || ${VELC_WIDE_IN_ARCHIVE:-1} == 1 ]]; then
-        ar p "$elf/libvelc.a" "$name.o" >"$name-archive.o"
+        cp "$elf/$name.o" "$name-archive.o"
         cmp "$name.o" "$name-archive.o"
     fi
     if [[ ${VELC_WIDE_IN_ARCHIVE:-1} == 1 ]]; then

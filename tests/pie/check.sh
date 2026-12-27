@@ -11,8 +11,8 @@ ccflags=(-std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fstack-
 "$MUSL_PREFIX/bin/musl-gcc" "${ccflags[@]}" -fPIE -c tests/pie/smoke.c -o "$out/app.o"
 ld "${opts[@]}" -o "$out/musl" "$MUSL_PREFIX/lib/rcrt1.o" "$out/app.o" "$MUSL_PREFIX/lib/libc.a"
 ld "${opts[@]}" -Map="$out/velc.map" -o "$out/velc" "$core/rcrt1.o" "$out/app.o" "$core/libvelc.a"
-grep -Fq "$core/libvelc.a(pie.o)" "$out/velc.map"
-grep -Fq "$core/libvelc.a(runtime.o)" "$out/velc.map"
+grep -Fq "$core/libvelc.a(pie-" "$out/velc.map"
+grep -Fq "$core/libvelc.a(runtime-" "$out/velc.map"
 # The bootstrap text and read-only local jump table have no external, GOT,
 # absolute or TLS references that would themselves require relocation.
 test -z "$(nm -u "$core/pie.o")"

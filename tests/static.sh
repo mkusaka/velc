@@ -72,7 +72,7 @@ for module in $modules; do
         paths) obj=dup ;;
     esac
     if [[ $module == alloc ]]; then obj=allocator; fi
-    grep -Fq "$core/libvelc.a($obj.o)" "$out/velc.map"
+    grep -Fq "$core/libvelc.a($obj-" "$out/velc.map"
     if [[ $module == mb || $module == strftime || $module == civil || $module == timezone ]]; then
         receipt="target/tests/${core##*/}-scratch-receipts"
         mkdir -p "$receipt"
@@ -459,7 +459,7 @@ out="target/tests/$(basename "$core")-streams"
 "$musl" -static -no-pie -Wl,--wrap=malloc -o "$out/faults-musl" "$out/faults.o"
 ld -static -z noexecstack --wrap=malloc \
     -Map="$out/faults.map" -o "$out/faults" "$core/crt1.o" "$out/faults.o" "$core/libvelc.a"
-grep -Fq "$core/libvelc.a(stdio.o)" "$out/faults.map"
+grep -Fq "$core/libvelc.a(stdio-" "$out/faults.map"
 test -z "$(nm -u "$out/faults")"
 if readelf -lW "$out/faults" | grep -E 'INTERP|DYNAMIC'; then exit 1; fi
 "$out/faults-musl" "$scratch/faults.dat" >"$out/faults-musl.txt"
@@ -472,7 +472,7 @@ out="target/tests/$(basename "$core")-stdio"
 "$musl" -static -no-pie -o "$out/allocated-musl" "$out/allocated.o"
 ld -static -z noexecstack -Map="$out/allocated.map" -o "$out/allocated-velc" \
     "$core/crt1.o" "$out/allocated.o" "$core/libvelc.a"
-grep -Fq "$core/libvelc.a(stdio.o)" "$out/allocated.map"
+grep -Fq "$core/libvelc.a(stdio-" "$out/allocated.map"
 test -z "$(nm -u "$out/allocated-velc")"
 "$out/allocated-musl" >"$out/allocated-musl.bin"
 "$out/allocated-velc" >"$out/allocated-velc.bin"
@@ -486,7 +486,7 @@ mkdir -p "$out"
 "$musl" -static -no-pie -o "$out/musl" "$out/smoke.o"
 ld -static -z noexecstack -Map="$out/velc.map" -o "$out/velc" \
     "$core/crt1.o" "$out/smoke.o" "$core/libvelc.a"
-grep -Fq "$core/libvelc.a(signal.o)" "$out/velc.map"
+grep -Fq "$core/libvelc.a(signal-" "$out/velc.map"
 test -z "$(nm -u "$out/velc")"
 if readelf -lW "$out/velc" | grep -E 'INTERP|DYNAMIC'; then exit 1; fi
 python3 - "$out" <<'PY'
@@ -516,7 +516,7 @@ out="target/tests/${core##*/}-tmpfile"
 "$musl" -O2 -Wall -Wextra -Werror -fno-pie -c tests/tmpfile/fault.c -o "$out/fault.o"
 "$musl" -static -no-pie "$out/fault.o" -o "$out/fault-musl"
 ld -static -z noexecstack -Map="$out/fault.map" "$core/crt1.o" "$out/fault.o" "$core/libvelc.a" -o "$out/fault-velc"
-grep -Fq "$core/libvelc.a(tmpfile.o)" "$out/fault.map"
+grep -Fq "$core/libvelc.a(tmpfile-" "$out/fault.map"
 test -z "$(nm -u "$out/fault-velc")"
 for library in musl velc; do
     timeout 10 "$out/fault-$library" >"$out/fault-$library.out"

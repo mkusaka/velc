@@ -16,7 +16,7 @@ ld -static -z noexecstack "${wrap[@]}" -Map "$w/new.map" -o "$w/new" "$core/crt1
 modes=(ref new)
 grep -Fq 'libc.a(gethostbyaddr_r.lo)' "$w/ref.map"
 for mode in "${modes[@]}"; do
-    if [[ $mode != ref ]]; then grep -Fq 'libvelc.a(resolver.o)' "$w/$mode.map"; fi
+    if [[ $mode != ref ]]; then grep -Fq 'libvelc.a(resolver-' "$w/$mode.map"; fi
     test -z "$(nm -u "$w/$mode")"
     if readelf -lW "$w/$mode" | grep -Eq 'INTERP|DYNAMIC'; then exit 1; fi
     env -i LC_ALL=C timeout --kill-after=1s 5s "$w/$mode" "$w/hosts" "$mode" >"$w/$mode.out" 2>"$w/$mode.err"

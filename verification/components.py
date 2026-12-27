@@ -158,8 +158,10 @@ if __name__ == "__main__":
         print(*STATIC)
     elif sys.argv[1:] == ["members"]:
         print(*(fields[3] for fields in RELEASE.values()))
+    elif sys.argv[1:] == ["units"]:
+        print(*(fields[3].removesuffix(".o") for fields in RELEASE.values()))
     elif sys.argv[1:] == ["evidence"]:
-        print(*dict.fromkeys(["crt1.o", "rcrt1.o", "libvelc.a", "libvelc.so", "Scrt1.o", "libc.so"] +
+        print(*dict.fromkeys(["crt1.o", "rcrt1.o", "libvelc.a", "libvelc-units.a", "libvelc.so", "Scrt1.o", "libc.so"] +
                               [f for terms in PROFILE.values() for f in terms]))
     else:
-        raise SystemExit("expected modules, members or evidence")
+        raise SystemExit("expected modules, members, units or evidence")

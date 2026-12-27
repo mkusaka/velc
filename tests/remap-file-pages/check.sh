@@ -16,7 +16,7 @@ done
 nm -u "$d/app.o" | grep -Eq ' U remap_file_pages$'
 "$m" -static -no-pie "$d/app.o" -o "$d/musl"
 ld -static -z noexecstack -Map "$d/velc.map" "$r/crt1.o" "$d/app.o" "$r/libvelc.a" -o "$d/velc"
-grep -Fq 'libvelc.a(memadvice.o)' "$d/velc.map"
+grep -Fq 'libvelc.a(memadvice-' "$d/velc.map"
 [[ -z $(nm -u "$d/velc") ]]
 for so in "$MUSL_SO" "$r/libc.so"; do
   readelf --dyn-syms -W "$so" | awk '$8=="remap_file_pages" && $4=="FUNC" && $5=="GLOBAL" && $6=="DEFAULT" && $7!="UND"{++n} END{exit n!=1}'

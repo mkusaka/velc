@@ -18,7 +18,7 @@ bash "$sdk" -Wl,-Map=own.map pair.o private.o -o own
 bash "$sdk" -static-pie pair.o private.o -o pie
 bash "$sdk" pair.o public.o -o request
 bash "$sdk" --velc-dynamic pair.o public.o -o dyn
-grep -F 'libvelc.a(thread.o)' own.map >/dev/null
+grep -F 'libvelc.a(thread-' own.map >/dev/null
 test -z "$(nm -u own)" && test -z "$(nm -u pie)"
 readelf -lW dyn | grep -F "Requesting program interpreter: $core/libc.so]" >/dev/null
 for k in ref own pie request dyn; do timeout --kill-after=1s 10s env -i LC_ALL=C "./$k" >"$k.out"; done
@@ -40,7 +40,7 @@ for language in c c++; do
     if [[ $language == c++ ]]; then std=c++17; cc=c++; fi
     VELC_CC=$cc bash "$sdk" -x "$language" -std="$std" -D_POSIX_C_SOURCE=200809L -Werror -fsyntax-only supported.h
 done
-ar p "$core/libvelc.a" thread.o >thread.o
+cp "$core/thread.o" thread.o
 for name in setcancelstate testcancel; do
     ar p "$musl/lib/libc.a" "pthread_$name.lo" >"ref-$name.o"
 done

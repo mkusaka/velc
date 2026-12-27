@@ -6,7 +6,7 @@ d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
 for f in smoke redirect;do "$m" -O2 -fPIE -Wall -Wextra -Werror -c "tests/pwiter/$f.c" -o "$d/$f.o";done
 "$m" -static -no-pie -Wl,--wrap=fopen "$d/smoke.o" "$d/redirect.o" -o "$d/musl"
 ld -static -z noexecstack --wrap=fopen -Map "$d/archive.map" "$r/crt1.o" "$d/smoke.o" "$d/redirect.o" "$r/libvelc.a" -o "$d/velc"
-grep -Fq 'libvelc.a(accounts.o)' "$d/archive.map";[[ -z $(nm -u "$d/velc") ]]
+grep -Fq 'libvelc.a(accounts-' "$d/archive.map";[[ -z $(nm -u "$d/velc") ]]
 ! readelf -ldW "$r/libc.so"|grep -Eq 'NEEDED|INTERP'
 "$m" -pie "-Wl,--dynamic-linker,$d/loader" "$d/smoke.o" -o "$d/owned"
 [[ $(readelf -dW "$d/owned"|sed -n 's/.*NEEDED.*\[\(.*\)\].*/\1/p') == libc.so ]]

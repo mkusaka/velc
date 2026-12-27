@@ -18,7 +18,7 @@ bash "$sdk" --velc-dynamic pair.o -o owned
 test -z "$(nm -u velc)"
 if readelf -lW velc | grep -Eq 'INTERP|DYNAMIC';then exit 1;fi
 readelf -lW owned | grep -F "Requesting program interpreter: $core/libc.so]" >/dev/null
-grep -F 'libvelc.a(stdio.o)' velc.map >/dev/null
+grep -F 'libvelc.a(stdio-' velc.map >/dev/null
 for k in ref velc owned; do
   timeout 20 env -i LC_ALL=C "./$k" fixture "$out/file-$k" >"$k.fixture" 2>"$k.fixture.err"
   timeout 20 env -i LC_ALL=C "./$k" reopen "$out/reopen-$k" >"$k.reopen" 2>"$k.reopen.err"

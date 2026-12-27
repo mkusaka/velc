@@ -20,16 +20,16 @@ assert actual["memcpy"][0] == "velc.o"
 source = (stage/"interpreter.map").read_text()
 lines = source.splitlines(keepends=True)
 idx, = [i for i, l in enumerate(lines) if re.fullmatch(r"\s*0x[0-9a-f]+\s+memcpy\s*", l)]
-prev = next(i for i in range(idx-1, -1, -1) if "libvelc.a(" in lines[i])
-assert "libvelc.a(velc.o)" in lines[prev]
+prev = next(i for i in range(idx-1, -1, -1) if "libvelc-units.a(" in lines[i])
+assert "libvelc-units.a(velc.o)" in lines[prev]
 with tempfile.TemporaryDirectory() as d:
     tmp = Path(d)
-    for name in ("libvelc.a","libc.so","ldso.o"):
+    for name in ("libvelc-units.a","libc.so","ldso.o"):
         (tmp/name).symlink_to(stage/name)
     for kind in ("foreign member", "shifted final address"):
         changed = lines.copy()
         if kind == "foreign member":
-            changed[prev] = lines[prev].replace("libvelc.a(velc.o)","libvelc.a(stdio.o)")
+            changed[prev] = lines[prev].replace("libvelc-units.a(velc.o)","libvelc-units.a(stdio.o)")
             expected = "link map selected nondefining object: "
         else:
             old = re.search(r"0x[0-9a-f]+", lines[idx])[0]

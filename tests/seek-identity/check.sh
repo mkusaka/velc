@@ -12,7 +12,7 @@ bash "$sdk" --velc-dynamic -std=c11 -Wall -Wextra -Werror -O2 -c "$here/fixture.
 "$musl/bin/musl-gcc" -static -no-pie pair.o -o ref
 bash "$sdk" -Wl,-Map=own.map pair.o -o own
 bash "$sdk" --velc-dynamic pair.o -o dyn
-grep -F 'libvelc.a(stdio.o)' own.map >/dev/null
+grep -F 'libvelc.a(stdio-' own.map >/dev/null
 test -z "$(nm -u own)"
 readelf -lW dyn | grep -F "Requesting program interpreter: $core/libc.so]" >/dev/null
 for k in ref own dyn; do timeout 8 env -i LC_ALL=C "./$k" >"$k.out"; done
@@ -29,7 +29,7 @@ for k in private-ref private-own private-pie; do
     cmp ref.out "$k.out"
 done
 for name in fseek ftell; do ar p "$musl/lib/libc.a" "$name.lo" >"$name.lo"; done
-ar p "$core/libvelc.a" stdio.o >stdio.o
+cp "$core/stdio.o" stdio.o
 python3 - "$core/libc.so" "$musl/lib/libc.so" <<'PY'
 import subprocess, sys
 for i,file in enumerate(("stdio.o","fseek.lo","ftell.lo",*sys.argv[1:])):

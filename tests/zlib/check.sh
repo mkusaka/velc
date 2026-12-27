@@ -22,7 +22,7 @@ for a in example minigzip;do
  in=("$d/obj/$a.o" "$d/libz.a")
  "$cc" -static -no-pie "${in[@]}" -o "$d/musl-$a"
  ld -static -z noexecstack -Map="$d/$a.map" -o "$d/velc-$a" "$core/crt1.o" "${in[@]}" "$core/libvelc.a"
- grep -Fq 'libvelc.a(stdio.o)' "$d/$a.map";test -z "$(nm -u "$d/velc-$a")"
+ grep -Fq 'libvelc.a(stdio-' "$d/$a.map";test -z "$(nm -u "$d/velc-$a")"
  if readelf -lW "$d/velc-$a" |grep -q INTERP;then exit 1;fi
  "$cc" -pie "-Wl,--dynamic-linker,$d/provider" "${in[@]}" -o "$d/pair-$a"
  test "$(readelf -dW "$d/pair-$a"|sed -n 's/.*NEEDED.*\[\(.*\)\].*/\1/p')" = libc.so

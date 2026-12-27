@@ -16,7 +16,7 @@ if readelf -lW velc | grep -Eq 'INTERP|DYNAMIC'; then exit 1; fi
 readelf -lW owned | grep -F "Requesting program interpreter: $core/libc.so]" >/dev/null
 test "$(readelf -dW owned | grep -c NEEDED)" = 1
 readelf -dW owned | grep -F 'Shared library: [libc.so]' >/dev/null
-grep -F 'libvelc.a(linux.o)' velc.map >/dev/null
+grep -F 'libvelc.a(linux-' velc.map >/dev/null
 for f in "$m/lib/libc.so" "$core/libc.so"; do
  readelf --dyn-syms -W "$f" | awk '$8=="mremap" && $4=="FUNC" && $5=="WEAK" && $6=="DEFAULT" {n++} END{exit n!=1}'
 done

@@ -19,7 +19,7 @@ sha256sum -c --status "$d/source-before"
 python3 tests/gnu-make/sdk.py "$ROOT" "$d/build" "$out/build.log" "$d/sdk" "$m"
 ar rcsD "$d/libgnu.a" "$d/sdk"/libgnu_a-*.o
 ld -static -z noexecstack -Map "$out/native.map" "$t/crt1.o" "$d/sdk"/src_*.o --start-group "$t/libvelc.a" "$d/libgnu.a" --end-group -o "$d/make-native"
-grep -Fq 'libvelc.a(makeshim.o)' "$out/native.map";[[ -z $(nm -u "$d/make-native") ]]
+grep -Fq 'libvelc.a(makeshim-' "$out/native.map";[[ -z $(nm -u "$d/make-native") ]]
 for bin in "$d/make-native" "$t/libc.so";do ! readelf -lWd "$bin"|grep -Eq 'NEEDED|INTERP';done
 "$m" -pie "-Wl,--dynamic-linker,$d/loader" "$d/sdk"/src_*.o "$d/libgnu.a" -o "$d/make-owned"
 for f in wrappers dispatch helper;do "$m" -O2 -fPIE -Wall -Wextra -Werror -c "tests/gnu-make/$f.c" -o "$d/$f.o";done

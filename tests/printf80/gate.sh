@@ -10,13 +10,13 @@ out=${VELC_TEST_OUT:-$(mktemp -d)}
 mkdir -p "$out"; cd "$out"
 cc=${CC:-cc}
 "$cc" -std=c11 -D_GNU_SOURCE -I"$M/include" -Wall -Wextra -Werror -fno-builtin -O2 -fPIE -c "$here/test.c" -o test.o
-ar p "$elf/libvelc.a" stdio.o >member.o
+cp "$elf/stdio.o" member.o
 cmp member.o "$elf/stdio.o"
 ld -static -z noexecstack -Map=hex80.map -o velc "$elf/crt1.o" test.o "$elf/libvelc.a"
 ld -static -z noexecstack -o musl "$M/lib/crt1.o" test.o "$M/lib/libc.a"
 test -z "$(nm -u velc)"
 test -z "$(readelf -lW velc |grep -E 'INTERP|DYNAMIC' || :)"
-grep -q 'libvelc.a(stdio.o)' hex80.map
+grep -q 'libvelc.a(stdio-' hex80.map
 ld -pie --dynamic-linker "$elf/libc.so" -o velc-pie "$elf/Scrt1.o" test.o -L"$elf" -lc
 test "$(readelf -dW velc-pie |grep -c NEEDED)" = 1
 readelf -dW velc-pie |grep -F 'Shared library: [libc.so]' >/dev/null

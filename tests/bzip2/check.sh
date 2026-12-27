@@ -30,7 +30,7 @@ for k in musl-owned velc-owned; do
   readelf -dW "$k" | grep -F 'Shared library: [libc.so]' >/dev/null
 done
 test -z "$(nm -D --undefined-only "$core/libc.so")"
-grep -F 'libvelc.a(stdio.o)' velc.map >/dev/null
+grep -F 'libvelc.a(stdio-' velc.map >/dev/null
 python3 - <<'PY'
 from pathlib import Path
 s = 0x71ae9fb1

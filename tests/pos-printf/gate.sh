@@ -9,7 +9,7 @@ suite=${LIBC_TEST_ROOT:-${VELC_REFS:-$root/.refs}/libc-test}
 out=${VELC_TEST_OUT:-$(mktemp -d)}
 mkdir -p "$out"; cd "$out"
 cc=${CC:-cc}
-ar p "$elf/libvelc.a" stdio.o >member.o
+cp "$elf/stdio.o" member.o
 cmp member.o "$elf/stdio.o"
 ld_pair(){
     local p=$1
@@ -18,7 +18,7 @@ ld_pair(){
     ld -static -z noexecstack -o "$p-musl" "$M/lib/crt1.o" "$@" "$M/lib/libc.a"
     test -z "$(nm -u "$p-velc")"
     if readelf -lW "$p-velc" |grep -E 'INTERP|DYNAMIC';then return 1;fi
-    grep -F 'libvelc.a(stdio.o)' "$p.map" >/dev/null
+    grep -F 'libvelc.a(stdio-' "$p.map" >/dev/null
     ld -pie --dynamic-linker "$elf/libc.so" -o "$p-pie" "$elf/Scrt1.o" "$@" -L"$elf" -lc
     test "$(readelf -dW "$p-pie" |grep -c NEEDED)" = 1
     readelf -dW "$p-pie" |grep -F 'Shared library: [libc.so]' >/dev/null

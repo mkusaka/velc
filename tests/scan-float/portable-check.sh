@@ -21,7 +21,7 @@ build() {
     cmp "$kind.o" "$kind-rustc.o"
     clippy-driver "${flags[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o "$kind-clippy.o" -Dwarnings
     if [[ ${VELC_SCAN_IN_ARCHIVE:-0} == 1 ]]; then
-        ar p "$elf/libvelc.a" "$kind.o" >"$kind-archived.o"
+        cp "$elf/$kind.o" "$kind-archived.o"
         cmp "$kind.o" "$kind-archived.o"
         python3 "$r/verification/static.py" "$kind" "$kind.json"
     fi

@@ -64,13 +64,13 @@ def stage_receipt(stage):
          and verdict["errors"] == 0, "wrong proof verdict")
     # Reuse the exact normal-build gate: proof function IDs and trust checks.
     checked(["python3", ROOT / "verification/static.py", "pleval", stage / "pleval-verification.json"], ROOT)
-    need(checked(["ar", "t", "libvelc.a"], stage).splitlines().count("pleval.o") == 1,
+    need(checked(["ar", "t", "libvelc-units.a"], stage).splitlines().count("pleval.o") == 1,
          "missing or duplicate canonical member")
-    payload = code_bytes(["ar", "p", "libvelc.a", "pleval.o"], stage)
+    payload = code_bytes(["ar", "p", "libvelc-units.a", "pleval.o"], stage)
     need(sha256(payload).hexdigest() == files["pleval.o"], "archive member differs")
-    nm = checked(["nm", "-A", "-g", "--defined-only", "libvelc.a"], stage)
+    nm = checked(["nm", "-A", "-g", "--defined-only", "libvelc-units.a"], stage)
     owners = [line for line in nm.splitlines() if re.search(r"\b__pleval$", line)]
-    need(len(owners) == 1 and re.match(r"libvelc\.a:pleval\.o:.*\bT __pleval$", owners[0]),
+    need(len(owners) == 1 and re.match(r"libvelc-units\.a:pleval\.o:.*\bT __pleval$", owners[0]),
          "not exactly one strong hidden leaf owner")
     hidden = local_sym(checked(["readelf", "-Ws", "pleval.o"], stage), "GLOBAL", "HIDDEN")
     need(len(hidden) == 1, "leaf is not GLOBAL HIDDEN FUNC")
@@ -81,7 +81,7 @@ def stage_receipt(stage):
     need(len(local) == 1, "interpreter omitted hidden member")
     map_text = (stage / "interpreter.map").read_text()
     mapped = re.findall(r"(?m)^\s*\.text\.__pleval\s+(0x[0-9a-f]+)\s+(0x[0-9a-f]+)"
-                        r"\s+[^\n]*libvelc\.a\(pleval\.o\)$", map_text)
+                        r"\s+[^\n]*libvelc-units\.a\(pleval\.o\)$", map_text)
     need(len(mapped) == 1 and tuple(int(v, 16) for v in mapped[0]) ==
          (int(local[0][1], 16), int(local[0][2])), "interpreter section not owned by leaf")
     return {
@@ -138,7 +138,7 @@ def run_role(stage, out, upstream, musl, profile):
                     else ["ld", "-static", "-z", "noexecstack", "-Map", mapfile,
                           stage/"crt1.o", *objs, stage/"libvelc.a", "-o", name])
             checked(args, out)
-            marker = "libc.a(pleval.lo)" if arm == "musl" else "libvelc.a(pleval.o)"
+            marker = "libc.a(pleval.lo)" if arm == "musl" else "libvelc.a(pleval-__pleval.o)"
             need(marker in (out/mapfile).read_text(), "wrong link owner")
             artifacts[name] = owned_exe(name, out)
             roles[tag][arm] = invoke([out/name], out)
@@ -174,7 +174,7 @@ def verify_report(r, file, stage, profile):
                  and row == {"returncode": 0, "stdout": expected, "stderr": ""}, "actual upstream/fixture failed")
             name = tag + "-" + arm
             need(r["executables"][name] == owned_exe(name, file.parent), "wrong retained static ELF")
-            anchor = "libc.a(pleval.lo)" if arm == "musl" else "libvelc.a(pleval.o)"
+            anchor = "libc.a(pleval.lo)" if arm == "musl" else "libvelc.a(pleval-__pleval.o)"
             need(anchor in (file.parent/(name+".map")).read_text(), "wrong retained static map owner")
 
 

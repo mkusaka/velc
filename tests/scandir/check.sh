@@ -13,7 +13,7 @@ PY
 wrap=(-Wl,--wrap=calloc,--wrap=malloc,--wrap=realloc,--wrap=free)
 "$cc" -static -no-pie "${wrap[@]}" "$d/app.o" -o "$d/musl"
 ld -static -z noexecstack --wrap=calloc --wrap=malloc --wrap=realloc --wrap=free -Map="$d/map" "$core/crt1.o" "$d/app.o" "$core/libvelc.a" -o "$d/velc"
-grep -Fq 'libvelc.a(dirfd.o)' "$d/map"; test -z "$(nm -u "$d/velc")"
+grep -Fq 'libvelc.a(dirfd-' "$d/map"; test -z "$(nm -u "$d/velc")"
 printf '%s\n' 'scandir allocation failures checked=270; successful transfers=261' >"$d/expected-fault-summary"
 for side in musl velc;do
  (cd "$d" && "./$side" tree) >"$d/$side.log" 2>"$d/$side.err"

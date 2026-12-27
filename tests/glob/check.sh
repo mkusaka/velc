@@ -7,7 +7,7 @@ flags=(-std=c11 -O2 -Wall -Wextra -Werror -fPIE -fno-builtin)
 "$cc" "${flags[@]}" -c tests/glob/smoke.c -o "$d/in.o"
 "$cc" -static -no-pie "$d/in.o" -o "$d/musl"
 ld -static -z noexecstack -Map="$d/link.map" "$core/crt1.o" "$d/in.o" "$core/libvelc.a" -o "$d/velc"
-grep -Fq 'libvelc.a(glob.o)' "$d/link.map";test -z "$(nm -u "$d/velc")"
+grep -Fq 'libvelc.a(glob-' "$d/link.map";test -z "$(nm -u "$d/velc")"
 for i in musl velc;do (cd "$d/tree"; env -i LC_ALL=C PATH=/usr/bin:/bin "../$i") >"$d/$i.out";done
 cmp "$d/musl.out" "$d/velc.out";test "$(wc -l <"$d/musl.out")" = 1718
 "$cc" "${flags[@]}" -DVELC_SMALL_STACK -c tests/glob/smoke.c -o "$d/short.o"

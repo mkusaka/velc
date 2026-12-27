@@ -13,8 +13,8 @@ for fn in atan atan2; do
     "$cc" -O2 -fno-builtin -fPIC -I"$src/src/common" -c "$src/src/math/$fn.c" -o "$work/$fn.o"
     "$cc" -static -no-pie -o "$work/$fn-musl" "$work/$fn.o" "$work/mtest.o" -lm
     ld -static -z noexecstack -Map="$work/$fn.map" -o "$work/$fn-velc" "$core/crt1.o" "$work/$fn.o" "$work/mtest.o" "$core/libvelc.a"
-    grep -Fq "$core/libvelc.a(scale.o)" "$work/$fn.map"
-    grep -Fq "$core/libvelc.a(atan.o)" "$work/$fn.map"
+    grep -Fq "$core/libvelc.a(scale-" "$work/$fn.map"
+    grep -Fq "$core/libvelc.a(atan-" "$work/$fn.map"
     test -z "$(nm -u "$work/$fn-velc")"
     chosen="$work/chosen"
     "$cc" -pie "-Wl,--dynamic-linker,$chosen" -o "$work/$fn-pie" "$work/$fn.o" "$work/mtest.o" -lm

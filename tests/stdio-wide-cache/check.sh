@@ -19,11 +19,11 @@ link() {
     test "$(wc -l <"$out/$tag.out")" = 2496
 }
 link candidate "$candidate/crt1.o" "$candidate/libvelc.a"
-grep -F "$candidate/libvelc.a(stdio.o)" "$out/candidate.map" >/dev/null
+grep -F "$candidate/libvelc.a(stdio-" "$out/candidate.map" >/dev/null
 link pinned "$m/crt1.o" "$m/libc.a"
 if [[ -n "$prior" ]]; then
     link prior "$prior/crt1.o" "$prior/libvelc.a"
-    grep -F "$prior/libvelc.a(stdio.o)" "$out/prior.map" >/dev/null
+    grep -F "$prior/libvelc.a(stdio-" "$out/prior.map" >/dev/null
     cmp "$out/prior.out" "$out/candidate.out"
 fi
 cmp "$out/pinned.out" "$out/candidate.out"

@@ -25,7 +25,7 @@ for name in __month_to_secs __year_to_secs; do
         $8==n&&$3>0&&$4=="FUNC"&&$5=="GLOBAL"&&$6=="DEFAULT"&&$7!="UND"{++hits}
         END{exit hits!=1}'
 done
-ar p "$c/libvelc.a" civil.o >"$d/member.o"
+cp "$c/civil.o" "$d/member.o"
 readelf -Ws "$d/member.o" | awk '
     $8=="__month_to_secs" && $3>0&&$4=="FUNC"&&$5=="GLOBAL"&&$6=="DEFAULT"{++m}
     $8=="__year_to_secs" && $3>0&&$4=="FUNC"&&$5=="GLOBAL"&&$6=="DEFAULT"{++y}

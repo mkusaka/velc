@@ -38,8 +38,8 @@ for k in musl-owned velc-owned; do
   readelf -dW "$k" | grep -F 'Shared library: [libc.so]' >/dev/null
 done
 test -z "$(nm -D --undefined-only "$core/libc.so")"
-grep -F 'libvelc.a(linux.o)' velc-static.map >/dev/null
-grep -F 'libvelc.a(stdio.o)' velc-static.map >/dev/null
+grep -F 'libvelc.a(linux-' velc-static.map >/dev/null
+grep -F 'libvelc.a(stdio-' velc-static.map >/dev/null
 for k in musl-static musl-owned velc-static velc-owned; do
   mkdir -m 700 "$k-dir"
   (

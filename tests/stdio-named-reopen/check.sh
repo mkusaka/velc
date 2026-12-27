@@ -11,7 +11,7 @@ cc="$MUSL_PREFIX/bin/musl-gcc"
 ld -static -z noexecstack -Map pinned.map -o pinned "$m/crt1.o" same.o "$m/libc.a"
 ld -static -z noexecstack -Map owned.map -o owned "$core/crt1.o" same.o "$core/libvelc.a"
 grep -F "$m/libc.a(freopen.lo)" pinned.map >/dev/null
-grep -F "$core/libvelc.a(stdio.o)" owned.map >/dev/null
+grep -F "$core/libvelc.a(stdio-" owned.map >/dev/null
 for x in pinned owned; do
     test -z "$(nm -u "$x")"
     if readelf -lW "$x" | grep -Eq 'INTERP|DYNAMIC'; then exit 1; fi

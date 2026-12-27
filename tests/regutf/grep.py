@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory(dir=out) as temp:
     if " U regexec" not in bb.cmd(["nm","-u",src/"findutils/grep.o"]).stdout:
         raise ValueError("original grep.o does not import regexec")
     meta=bb.probe(src,a.musl.resolve(),a.core.resolve(),out,cfg,expected_count=1)
-    if meta["candidate"]["status"] or "libvelc.a(regex.o)" not in (out/"velc.map").read_text():
+    if meta["candidate"]["status"] or "libvelc.a(regex-" not in (out/"velc.map").read_text():
         raise ValueError(f"unexpected native linkage: {meta['candidate']}")
     for side in ("musl","velc"):
         exe=src/"grep"

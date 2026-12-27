@@ -13,7 +13,7 @@ bash "$sdk" --velc-dynamic -std=c11 -O2 -Wall -Wextra -Werror -c "$here/query.c"
 bash "$sdk" -Wl,-Map=own.map pair.o -o own
 bash "$sdk" --velc-dynamic pair.o -o dyn
 test -z "$(nm -u own)"
-grep -F 'libvelc.a(identity.o)' own.map >/dev/null
+grep -F 'libvelc.a(identity-' own.map >/dev/null
 readelf -lW dyn | grep -F "Requesting program interpreter: $core/libc.so]" >/dev/null
 for k in ref own dyn; do timeout 8 env -i LC_ALL=C "./$k" >"$k.out"; done
 cmp ref.out own.out; cmp ref.out dyn.out
@@ -40,7 +40,7 @@ for language in c c++; do
         grep -q getresgid absent.log
     done
 done
-ar p "$core/libvelc.a" identity.o >identity.o
+cp "$core/identity.o" identity.o
 for file in identity.o "$core/libc.so" "$musl/lib/libc.so"; do
     flags=-Ws; if [[ $file == *.so ]]; then flags=--dyn-syms; fi
     for symbol in getresuid getresgid; do

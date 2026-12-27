@@ -30,7 +30,7 @@ python3 "$src_dir/edges.py"
 obj=(fp-musl.o)
 if [[ ${VELC_FP_IN_ARCHIVE:-0} == 1 ]]; then
     # Reject an integrated gate that accidentally linked another implementation.
-    ar p "$elf/libvelc.a" strtod.o > archived-strtod.o
+    cp "$elf/strtod.o" archived-strtod.o
     cmp archived-strtod.o fp-musl.o
     obj=()
 fi

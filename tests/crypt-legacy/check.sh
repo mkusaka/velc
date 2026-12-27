@@ -14,7 +14,7 @@ for kind in md5 sha256 sha512; do
     ld -static -z noexecstack -Map="$out/$kind.ref.map" -o "$out/$kind.ref" "$reference/crt1.o" "$out/$kind.o" "$reference/libc.a"
     ld -static -z noexecstack -Map="$out/$kind.own.map" -o "$out/$kind.own" "$core/crt1.o" "$out/$kind.o" "$core/libvelc.a"
     grep -F "libc.a(crypt_$kind.lo)" "$out/$kind.ref.map" >/dev/null
-    grep -F "libvelc.a(crypt$kind.o)" "$out/$kind.own.map" >/dev/null
+    grep -F "libvelc.a(crypt$kind-" "$out/$kind.own.map" >/dev/null
     for mode in ref own; do
         test -z "$(nm -u "$out/$kind.$mode")"
         if readelf -lW "$out/$kind.$mode" | grep -E 'INTERP|DYNAMIC' >/dev/null; then exit 1; fi

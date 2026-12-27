@@ -12,7 +12,7 @@ bash "$root/tools/velc-cc" -Wl,-Map=own.map pair.o -o velc
 bash "$root/tools/velc-cc" --velc-dynamic pair.o -o owned
 test -z "$(nm -u velc)"
 readelf -lW owned | grep -F "Requesting program interpreter: $core/libc.so]" >/dev/null
-grep -F 'libvelc.a(stdio.o)' own.map >/dev/null
+grep -F 'libvelc.a(stdio-' own.map >/dev/null
 for k in ref velc owned;do timeout 20 env -i LC_ALL=C "./$k" >"$k.out" 2>"$k.err";done
 for k in velc owned;do cmp ref.out "$k.out";cmp ref.err "$k.err";done
 test "$(wc -l <ref.out)" = 19

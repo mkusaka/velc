@@ -17,7 +17,7 @@ for p in base candidate; do
 done
 verus --compile "${args[@]}" -o proven.o
 cmp proven.o candidate.o
-cp "$A/libvelc.a" support.a; ar p support.a velc.o > core.o
+cp "$A/libvelc-units.a" support.a; ar p support.a velc.o > core.o
 objcopy --localize-symbol=qsort --localize-symbol=__qsort_r --localize-symbol=qsort_r --localize-symbol=bsearch core.o velc.o
 ar rcsD support.a velc.o
 cc="$MUSL_PREFIX/bin/musl-gcc"

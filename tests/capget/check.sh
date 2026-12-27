@@ -12,12 +12,12 @@ bash "$sdk" --velc-dynamic -std=c11 -O2 -Wall -Wextra -Werror -c "$ROOT/tests/ca
 bash "$sdk" -Wl,-Map=own.map pair.o -o own
 bash "$sdk" --velc-dynamic pair.o -o dyn
 test -z "$(nm -u own)"
-grep -F 'libvelc.a(identity.o)' own.map >/dev/null
+grep -F 'libvelc.a(identity-' own.map >/dev/null
 readelf -lW dyn | grep -F "Requesting program interpreter: $core/libc.so]" >/dev/null
 for name in ref own dyn; do timeout 8 env -i LC_ALL=C "./$name" >"$name.out"; done
 timeout 8 env -i LC_ALL=C "$MUSL_SO" ./dyn >hosted.out
 for name in own dyn hosted; do cmp ref.out "$name.out"; done
-ar p "$core/libvelc.a" identity.o >identity.o
+cp "$core/identity.o" identity.o
 ar p "$MUSL_PREFIX/lib/libc.a" cap.lo >reference.o
 for file in identity.o reference.o "$core/libc.so" "$MUSL_SO"; do
     flags=-Ws; if [[ $file == *.so ]]; then flags=--dyn-syms; fi

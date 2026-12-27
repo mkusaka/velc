@@ -28,7 +28,7 @@ readelf -lW owned | grep -F "Requesting program interpreter: $core/libc.so]" >/d
 test "$(readelf -dW owned | grep -c NEEDED)" = 1
 readelf -dW owned | grep -F 'Shared library: [libc.so]' >/dev/null
 test -z "$(nm -D --undefined-only "$core/libc.so")"
-grep -F 'libvelc.a(linux.o)' velc.map >/dev/null
+grep -F 'libvelc.a(linux-' velc.map >/dev/null
 for k in ref velc owned; do
  mkdir "$k-db"
  timeout 20 env -i LC_ALL=C TZ=UTC0 "./$k" "$out/$k-db/test.sqlite" >"$k.out" 2>"$k.err"
@@ -44,7 +44,7 @@ bash "$sdk" --velc-dynamic -std=c11 -O2 -Wall -Wextra -Werror -I "$src" -c "$roo
 bash "$sdk" -Wl,-Map=workload.map sqlite.o workload.o -o wnative
 "$m/bin/musl-gcc" -pie "-Wl,--dynamic-linker,$out/profile" sqlite.o workload.o -lm -o wpair
 test "$(readelf -dW wpair | sed -n 's/.*NEEDED.*\[\(.*\)\].*/\1/p')" = libc.so
-grep -Fq 'libvelc.a(allocator.o)' workload.map
+grep -Fq 'libvelc.a(allocator-' workload.map
 expected=$(python3 "$root/benches/sqlite/oracle.py");test "$expected" = f572b9d5fb1764a1
 pair_sha=$(sha256sum wpair)
 for k in wref wnative musl-pie owned-pie;do

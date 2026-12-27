@@ -45,7 +45,7 @@ done
 (cd "$d" && timeout 10 env -i PATH=/usr/bin:/bin LC_ALL=C ./aligned plugin)
 "$cc" -static -no-pie "$d/tls_init.o" "$d/print.o" -o "$d/musl-static"
 ld -static -z noexecstack -Map="$d/velc-static.map" "$candidate/crt1.o" "$d/tls_init.o" "$d/print.o" "$candidate/libvelc.a" -o "$d/velc-static"
-grep -q 'libvelc.a(thread.o)' "$d/velc-static.map"
+grep -q 'libvelc.a(thread-' "$d/velc-static.map"
 for x in musl-static velc-static; do
  [[ -z $(nm -u "$d/$x") ]]; ! readelf -lWd "$d/$x" | grep -Eq 'INTERP|NEEDED'
  timeout 10 env -i PATH=/usr/bin:/bin LC_ALL=C "$d/$x" >"$d/out" 2>"$d/err"

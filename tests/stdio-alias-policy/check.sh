@@ -12,7 +12,7 @@ bash "$sdk" --velc-dynamic -std=c11 -O2 -Wall -Wextra -Werror -c "$here/fixture.
 "$musl/bin/musl-gcc" -static -no-pie pair.o -o ref
 bash "$sdk" -Wl,-Map=own.map pair.o -o own
 bash "$sdk" --velc-dynamic pair.o -o dyn
-grep -F 'libvelc.a(stdio.o)' own.map >/dev/null
+grep -F 'libvelc.a(stdio-' own.map >/dev/null
 test -z "$(nm -u own)"
 readelf -lW dyn | grep -F "Requesting program interpreter: $core/libc.so]" >/dev/null
 timeout 8 env -i LC_ALL=C ./ref >ref.out
@@ -24,7 +24,7 @@ for k in own dyn; do
 done
 test "$(cat ref.out)" = "native stdio alias addresses and owned FILE effects passed"
 
-ar p "$core/libvelc.a" stdio.o >stdio.o
+cp "$core/stdio.o" stdio.o
 python3 - stdio.o "$core/libc.so" "$musl/lib/libc.so" <<'PY'
 import subprocess, sys
 files=sys.argv[1:]

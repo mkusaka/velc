@@ -6,7 +6,7 @@ core=$(realpath "${1:?usage: check.sh CORE [UNCHANGED-S91-THREAD-OBJECT]}")
 prior=
 if [[ $# == 2 ]]; then prior=$(realpath "$2"); elif [[ $# != 1 ]]; then exit 2; fi
 work=$(mktemp -d); trap 'rm -rf -- "$work"' EXIT
-ar p "$core/libvelc.a" thread.o >"$work/thread.o"
+cp "$core/thread.o" "$work/thread.o"
 for f in "$work/thread.o" "$MUSL_PREFIX/lib/libc.a"; do
     readelf -Ws "$f" | awk '
         $8=="__unmapself" && $7!="UND"{

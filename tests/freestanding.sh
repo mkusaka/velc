@@ -28,7 +28,7 @@ for lang in c cxx; do
     done
     ld -static -z noexecstack -Map="$out/$lang.map" -o "$out/$lang" \
         "$out/entry.o" "$out/$lang.o" "$dir/libvelc.a"
-    grep -Fq "$dir/libvelc.a(velc.o)" "$out/$lang.map"
+    grep -Fq "$dir/libvelc.a(velc-" "$out/$lang.map"
     if readelf -lW "$out/$lang" | grep -q 'INTERP'; then exit 1; fi
     test -z "$(nm -u "$out/$lang")"
     for sym in memcpy memmove memcmp memset; do

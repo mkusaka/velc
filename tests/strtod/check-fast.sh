@@ -14,7 +14,7 @@ flags=(--crate-name velc_strtod --edition 2024 --crate-type lib -Copt-level=3 -C
 verus --no-cheating --compile "${flags[@]}" "$fp/standalone.rs" -o verified.o
 rustc "${flags[@]}" "$fp/standalone.rs" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o normal.o
 cmp verified.o normal.o
-ar p "$elf/libvelc.a" strtod.o > archive.o
+cp "$elf/strtod.o" archive.o
 objs=(verified.o)
 if [[ ${VELC_FP_IN_ARCHIVE:-1} == 1 ]]; then cmp archive.o verified.o; objs=(); fi
 "$musl/bin/musl-gcc" -O2 -ffreestanding -fno-builtin -fno-pie -Werror -Wall -c "$here/exhaustive.c" -o tester.o
