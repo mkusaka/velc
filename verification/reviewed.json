@@ -2161,7 +2161,7 @@
       "words"
     ],
     "open_loops": 1,
-    "sha256": "fd3bb2ddb53a7f7c0219e79a8e2741c6db9502dc88d9a50c4b310e306ad45643",
+    "sha256": "886088a48b633b8f45f6f0c27b63d14ac1112f70991c550a9f69f8de607824a9",
     "termination_not_claimed": [
       "wait_for"
     ]
@@ -3453,7 +3453,7 @@
       "live",
       "pause"
     ],
-    "sha256": "ecb726aef3c9bd074997a4d9789e36d8bb4df2f0d93f316bc798217cd01bf0b8",
+    "sha256": "51a2edd1d5ead7f94f45f5edac414ecaf797ffbc3e0d35a4beb6b41876beba45",
     "termination_not_claimed": [
       "enter",
       "leave"
@@ -8518,8 +8518,9 @@
     "sha256": "64efa94d634bf01d73dd19f578959c08c5d1334b4d9c8716a826613eaef8adc0"
   },
   "verification/bounded/linux.rs": {
+    "erased_view_construction_sites": 1,
     "harness_conditions": 1,
-    "sha256": "a1fe860f9fd5fcdbb6c3938103a1f2912cc52b6cd381103853aeb841a1b5837d"
+    "sha256": "3eb9c87adea0d7341f98e50b00db3b0f0511b80e351f0b98b4ca63393f9b9807"
   },
   "verification/bounded/mb.rs": {
     "sha256": "6c41b54e6dbd163c71165d41fb7605eef5caca8c4debff925d253fb13c04d19e"
@@ -8601,7 +8602,7 @@
   },
   "verification/bounded/wait.rs": {
     "erased_view_construction_sites": 4,
-    "sha256": "30f83e71eec057f2e2aa202dc76b12581298b8fb6474a77d500823e6f1c6506f"
+    "sha256": "3796b2f2bac8f5e26b7a2387e4e50e73dbc8fb1623c72e258a8c8fc20d60b9bb"
   },
   "verification/bounded/wctype.rs": {
     "sha256": "b696b2a51791c5b4d6b51bfd46377a12e264b90201d56db894577fe7b73babac"
@@ -8643,7 +8644,7 @@
     "sha256": "c0e13703530777ad4a11354fb7ff10576f28b26a898ddeabc80535ce303fa561"
   },
   "verification/mutants.py": {
-    "sha256": "eb848652a108f12f2b13eb144a63cf57a3f0fce3bbce27af46d34d82008019bd"
+    "sha256": "8278fbb731342a3dcb97d9840cfdcc4657a2c66990f48b9eac7ef3dae3093ab8"
   },
   "verification/mutation-owners.tsv": {
     "sha256": "a5f534a4d34b1509088fa44060dae2ecda7e1e84fa85824820c1b0e009a4a847"
@@ -8688,7 +8689,7 @@
     "sha256": "725f211b36b2b2f328a372e812c8194f0d0e9a244897ea96aaf011b9237d1ddf"
   },
   "verification/static.py": {
-    "sha256": "7cacc8a81b8c6894573bb973b074749e38e7b7f958e8c7234b860dc757b5dd76"
+    "sha256": "69ed7c056f64416fc897b1205bf12dffe395d9d95ce8158960dfd3258d38e74d"
   },
   "verification/symbol_origins.py": {
     "sha256": "b3412a497fc531ced35992f8d1287185498c6ce22d68d03b7ae3978ac036b874"

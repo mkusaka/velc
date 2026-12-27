@@ -264,7 +264,7 @@ units = {
         "pool_logic": "slot_holds route range slot_of product resize_size bank_count bank_index trim_bank fork_coordinate stripe_lane hint_bank hint_word stripe_trim recycle_slot recycle_publish recycle_idle_extent SlotStack::reset_idle SlotStack::take SlotStack::put SlotStack::take_offset SlotStack::put_address",
     }),
     "sync": (73, {
-        "": "wait_in_crowd wake_crowd enter leave take expired count_waiter unlock", "state": "count attempt leave announce announcement_preserves_conflict choose sharing command deadline waited fresh_attribute configure shared_value pthread_rwlockattr_destroy pthread_rwlock_destroy",
+        "": "wait_in_crowd wake_crowd enter tell leave take expired count_waiter unlock", "state": "count attempt leave announce announcement_preserves_conflict choose sharing command deadline waited fresh_attribute configure shared_value pthread_rwlockattr_destroy pthread_rwlock_destroy",
     }),
     "getopt": (50, {
         "": ("required error_code next_index rotated_index mode selected reset_state short_position "

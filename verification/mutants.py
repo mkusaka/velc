@@ -409,11 +409,10 @@ ROWS = [
     ("wait", "normal.rs", "give_back", "exit_wakes(unlock_wakes(old), waiting)", "unlock_wakes(old)"),
     ("wait", "normal.rs", "give_back", "exit_wakes(unlock_wakes(old), waiting)", "waiting != 0"),
     ("sync", "standalone.rs", "enter", "word, observed, next,", "word, next, next,"),
-    ("sync", "standalone.rs", "leave", "if wake || more {", "if more {"),
+    ("sync", "standalone.rs", "tell", "if wake || more {", "if more {"),
     ("sync", "standalone.rs", "leave", "word, old, next,", "word, old, old,"),
-    ("sync", "standalone.rs", "leave", """                let Tracked(rest) = wake_crowd(at, command, Tracked(inv), Tracked(mine));
-                proof { mine = rest; }
-""", ""),
+    ("sync", "standalone.rs", "tell", "{ wake_crowd(at, command, Tracked(inv), Tracked(share)) }", "{ Tracked(share) }"),
+    ("sync", "standalone.rs", "leave", "tell(at, command, wake, more,", "tell(at, command, false, more,"),
     ("sync", "standalone.rs", "leave", "state::command(rw.shared, true)", "129"),
     ("sync", "standalone.rs", "enter", "state::command(shared, false)", "128"),
     ("sync", "standalone.rs", "enter", "inv.constant(), before, exclusive)", "inv.constant(), before, !exclusive)"),

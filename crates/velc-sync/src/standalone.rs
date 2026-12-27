@@ -270,6 +270,19 @@ fn enter(rw: &RwLock, exclusive: bool, blocking: bool, until: *const Deadline, T
     }
 }
 
+/// The wakeup that a release owes if it took the mark away (`wake`), or that is made
+/// to be sure (`more`).
+#[inline(always)]
+fn tell(at: *const AtomicU32, command: usize, wake: bool, more: bool, Tracked(inv): Tracked<&SharedCrowd>,
+    Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
+    requires
+        inv.constant().word == word_behind(at), command == inv.constant().flag + 1,
+        owns(share, inv, nothing()) || wake && owns(share, inv, owing_all()),
+    ensures r@.id() == share.id(), owns(r@, inv, nothing()),
+{
+    if wake || more { wake_crowd(at, command, Tracked(inv), Tracked(share)) } else { Tracked(share) }
+}
+
 /// Gives back the caller's part. False: the lock is free, and nothing happened.
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
@@ -306,12 +319,8 @@ fn leave(rw: &RwLock, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Track
             }
         });
         if done.is_ok() {
-            if wake || more {
-                let Tracked(rest) = wake_crowd(at, command, Tracked(inv), Tracked(mine));
-                proof { mine = rest; }
-            }
-            assert(owns(mine, inv, nothing()));
-            return (true, Tracked(mine));
+            let Tracked(rest) = tell(at, command, wake, more, Tracked(inv), Tracked(mine));
+            return (true, Tracked(rest));
         }
     }
 }
