@@ -437,13 +437,15 @@ unsafe fn no_tls(program: *const c_char, size: usize) -> ! {
     }
 }
 
-/// The program's start code arrives here through `__libc_start_main`.
+/// The program's start code arrives here through `__libc_start_main`. This never
+/// returns, but the empty function that a static program has in its place does, so
+/// the caller sees a function without a result.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_loader_start(
     main: Option<Main>,
     argc: c_int,
     argv: *mut *mut c_char,
-) -> ! {
+) {
     unsafe {
         match main {
             Some(main) => __velc_ld_main(main, argc, argv, APP.base),
