@@ -83,11 +83,13 @@ hexadecimal text are not.
 verifier must reject. `verification/mutation.py` makes others by rule and shows which
 of them neither the proof nor a test notices.
 
-[Every public function](porting/proof-map.tsv) has a category, made by
-`tools/aarch64/proof_map.py`: `proven` is itself verified code, `checked` is
-checked by Kani for all arguments within the stated bounds, `compared` gave the
-results of musl for every argument, `partial` uses verified functions of its
-unit, and `unproven` has none of these.
+[Every public function](porting/proof-map.tsv) has a row for each target, with
+three verdicts that `verification/proof_map.py` derives from the source, the
+ledger and the built libraries: safety, the result, and termination. Each says who
+proved it, Verus or a complete check by Kani, or what is missing. A check by Kani within
+limits is not a proof, and neither is `by form`, code without anything that could go on
+for ever. Tests count for none of them. `--check` fails if the table is out of
+date. [The counts](porting/proof-summary.md) also say what is missing alone.
 
 [Every unsafe or trusted place](porting/trust-ledger.tsv) in the source has a row
 with its operations, its written safety condition and its Verus status, for both

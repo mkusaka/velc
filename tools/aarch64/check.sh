@@ -52,6 +52,7 @@ for group; do
         suite sdk python3 tools/aarch64/sdk.py --objects "$work/objs" --prefix "$work/sdk"
         [[ ! -e $log/build.failed && ! -e $log/crates.failed && ! -e $log/sdk.failed ]] || exit 1
         suite linked python3 verification/contracts.py --archive "$lib/libc.a"
+        suite names python3 verification/entries.py aarch64 --check "$work"/objs/*.o
         sha256sum "$lib/libc.a" "$lib/libc.so" ;;
     verify)
         # Offline: refs.sh fetched the crates of its parser.
@@ -59,6 +60,7 @@ for group; do
         suite record python3 verification/record.py
         suite structure env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" python3 tools/structure/map.py check "$work/objs"
         suite entries env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 verification/contracts.py --check && python3 verification/contracts.py --wrong'
+        suite proof-map env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 verification/proof_map.py --check && python3 verification/proof_map.py --test'
         suite memory sh -c 'python3 verification/weak/litmus.py && python3 verification/weak/view/check.py --verus "$1"' memory "$verus"
         suite crates-proof python3 tools/crates.py --out "$work/crates-proof" --verus "$verus"
         suite crates-border python3 tests/crates/run.py "$work/crates-border" "$verus"

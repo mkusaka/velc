@@ -1,0 +1,727 @@
+#!/usr/bin/env python3
+"""Say of every public function, for each target, what is proven of it.
+
+usage: proof_map.py            write docs/porting/proof-map.tsv and proof-summary.md
+       proof_map.py --check    fail if it is out of date
+       proof_map.py --test     show that wrong inputs change the verdicts
+
+There are three questions, each with a verdict of its own. It says who gave the
+proof: `proven by Verus`, `checked completely by Kani`, or `by form`, which is
+no proof. Otherwise it is `checked within limits by Kani`, `partly` or `not proven`, with what is
+missing, or `not applicable`, with the reason.
+
+  safety       Everything that the function may call is code that Verus proves, or
+               a trusted place whose judgement in the ledger names an assumption
+               of docs/assumptions.md. Ordinary Rust is missing here even where it has
+               no `unsafe`: nobody checks there what a contract asks for.
+  result       Verus proves a contract that states the whole result (WHOLE). Or Kani
+               compares the function with the statement of musl, on AArch64 only: completely, or
+               within limits that the verdict names; bounded.py tells which. Its harnesses
+               replace the instructions of assembly, and the functions that they stub.
+  termination  Verus proves it if all code that the function reaches is verified, so that
+               every loop and recursion has a measure. `By form` is ordinary Rust or
+               assembly without a loop, a circle of calls, a function of the program or a system
+               call. If verified functions with loops take part, it says so: their measure
+               holds if the code that calls them keeps the contract, which nobody checks.
+               That a system call or a function of the program returns is nowhere
+               assumed, so a function that has one is `partly` at best.
+
+Kani gives nothing to safety and termination here.
+
+`partly` means that some verified function takes part. Tests, also those on
+every argument, property tests and fuzzing count for nothing here.
+
+The calls come from the source by name, too many rather than too few, and
+between units by symbol. A method counts for every type that has one of this name,
+so some functions seem to call each other in a circle that do not.
+Where nothing is found that could go on for ever, the instructions of the objects must have no
+system call and no call of a pointer either. What a symbol is comes from docs/porting/entries.tsv,
+which entries.py makes from the built libraries. That the proofs pass is the
+result of verify.py and build.sh, not of this script.
+"""
+import collections
+import csv
+import json
+import pathlib
+import re
+import sys
+
+sys.dont_write_bytecode = True
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "tools/ledger"), str(ROOT / "verification")]
+import bounded  # noqa: E402
+import contracts  # noqa: E402
+import ledger  # noqa: E402
+
+TABLE = "docs/porting/proof-map.tsv"
+SUMMARY = "docs/porting/proof-summary.md"
+ENTRIES = "docs/porting/entries.tsv"
+ASSUMPTIONS = "docs/assumptions.md"
+COLUMNS = ("function", "arch", "unit", "safety", "result", "termination", "assumptions")
+PROVEN, COMPLETE, FORM = "proven by Verus", "checked completely by Kani", "by form"
+LIMITS, PARTLY, NOT, NONE = "checked within limits by Kani", "partly", "not proven", "not applicable"
+VERDICTS = (PROVEN, COMPLETE, FORM, LIMITS, PARTLY, NOT, NONE)
+ENTRY, OTHER, TRUST, CODE = "the entry is ordinary Rust", "ordinary Rust", "trusted without a named assumption", "assembly of"
+# Functions whose contract was read and found to state everything that C says of the
+# result. The script only checks that the function is verified and has an `ensures`.
+WHOLE = set("""
+isalnum isalpha isascii isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit
+tolower toupper toascii
+__isalnum_l __isalpha_l __isblank_l __iscntrl_l __isdigit_l __isgraph_l __islower_l __isprint_l __ispunct_l
+__isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l
+abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll
+__libc_current_sigrtmin __libc_current_sigrtmax
+""".split())
+ID = re.compile(r"\b[A-Z]\d+\b")
+# No question of its own: the promise of a C caller is part of what is proven, and
+# an attribute that Verus does not check changes no code.
+PASSED = ("unsafe-fn", "unchecked-attribute", "no-decreases", "unsafe-extern")
+CALLBACK = re.compile(r"callback|function of the (?:call|program)|function that the (?:call|program)|comparison function")
+SYSTEM = re.compile(r"\b(?:svc|syscall)\b")
+LOOP = re.compile(r"\b(?:loop|while)\b|\bfor\s+[^<]")
+# A jump back to a local label, or a repeated string instruction; `v0.16b` is a register.
+LIBRARIES = {"core", "alloc", "std", "vstd", "usize", "isize", "f32", "f64", "f128", "char", "str", "bool", "Self",
+             *(f"{sign}{bits}" for sign in "ui" for bits in (8, 16, 32, 64, 128))}
+# Words before a bracket that call nothing, also of proofs.
+NO_CALLS = set("let in if for match return while loop by ghost tracked old final assert assume requires ensures".split())
+AGAIN = re.compile(r"(?<![.\w])\d+b\b|\brep[a-z]*\b")
+
+
+def named(texts, limit=3):
+    texts = sorted(set(texts))
+    return ", ".join(texts[:limit]) + (f" and {len(texts) - limit} more" if len(texts) > limit else "")
+
+
+def places(text):
+    """The numbers of the assumptions, and the functions that the document names as the place of each.
+
+    It writes "`f`, `g` in `path`", "`path` (`f`, `g`)", or "sem (`f`)" with a name of its first table.
+    """
+    known, found, listed = set(), collections.defaultdict(set), "((?:`[^`]+`(?:, | and )?)+)"
+    rows = [[c.strip() for c in line.strip("|").split("|")] for line in text.splitlines() if line.startswith("| ")]
+
+    def paths(cell, home=""):
+        """All paths of a cell; one without a directory is in that of the path before it, or of the first."""
+        full, first = {}, re.search(r"`(crates/[\w./-]+?/src)\b", cell)
+        home = first[1] if first else home
+        for path in re.findall(r"`((?:crates/|velc-)?[\w./-]+(?:\.rs|/src))`", cell):
+            if path.startswith("velc-"):
+                path = "crates/" + path
+            if path.startswith("crates/"):
+                home = path if path.endswith("/src") else path.rpartition("/")[0]
+            elif "/" not in path:
+                full[path] = f"{home}/{path}"
+                continue
+            full[path] = full[path.removeprefix("crates/")] = path
+        return full
+    proofs = {r[0]: set(paths(r[2]).values()) for r in rows if len(r) == 3 and re.fullmatch("[a-z]+", r[0])}
+    for number, _, where, *_ in (r for r in rows if len(r) > 2 and re.fullmatch(r"[A-Z]\d+", r[0])):
+        known.add(number)
+        proof = next((p for p in proofs if re.match(rf"{p}\b", where)), None)
+        full = paths(where, next((re.sub(r"/[^/]*\.rs$", "", p) for p in sorted(proofs.get(proof, ())) if p.startswith("crates/")), ""))
+        for names, path in re.findall(listed + r" in `([^`]+)`", where):
+            found[number] |= {(n, full[path]) for n in re.findall(r"`([^`]+)`", names) if path in full}
+        for path, names in re.findall(r"`([^`]+)` \(" + listed + r"\)", where):
+            found[number] |= {(n, full[path]) for n in re.findall(r"`([^`]+)`", names) if path in full}
+        for proof, names in re.findall(r"\b([a-z]+) \(" + listed, where):
+            found[number] |= {(n, p) for n in re.findall(r"`([^`]+)`", names) for p in proofs.get(proof, ())}
+    return known, found
+
+
+def closed(text, at):
+    """From the first bracket on, up to the one that closes it."""
+    depth = 0
+    for i in range(at, len(text)):
+        depth += (text[i] in "{([") - (text[i] in "})]")
+        if depth == 0 and text[i] in "})]":
+            return text[at:i + 1]
+    return text[at:]
+
+
+def asm_text(source, row):
+    return closed("\n".join(source.splitlines()[row["line"] - 1:])[row["column"] - 1:], 0)
+
+
+class Unit:
+    """The functions of one unit on one target, and the calls among them."""
+
+    def __init__(self, everything, name, arch):
+        self.all, self.name, self.arch = everything, name, arch
+        source = everything.source
+        self.files = sorted(p for p in source.names.members[name] if arch in source.shipped(p).get(name, ()))
+        by_name, self.made = source.index(self.files)
+
+        def there(key):
+            f = source.facts[key[0]]["functions"][key[1]]
+            if f["ghost"]:
+                return False
+            found = [ledger.contexts((*way, *f["cfg"])) for unit, arches, way in source.ways[key[0]] if unit == name and arch in arches]
+            # Without the build flags of a fixture or a probe.
+            return any(context == "shipped" and () in on.get(arch, ()) for context, on in found)
+        self.by_name = collections.defaultdict(list, {n: [k for k in keys if there(k)] for n, keys in by_name.items()})
+        self.there = {k for keys in self.by_name.values() for k in keys}
+        self.edges, self.guessed = {}, set()
+        # A macro makes the name of a function: the words that its uses have in that place, or all of their words.
+        self.macro = collections.defaultdict(set)
+        for (path, i) in (k for n, keys in self.by_name.items() if "$" in n for k in keys):
+            maker = source.facts[path]["functions"][i]["path"].split("!")[0].split("::")[-1]
+            words = everything.passed(path, maker, source.facts[path]["functions"][i]["name"])
+            for word in everything.given(path, maker) if words is None else words:
+                self.macro[word].add((path, i))
+        # `linked! { name }` declares a function of another unit.
+        self.linked = {word for path in self.files for word in everything.given(path, "linked")}
+        # Verified functions in a macro whose grammar the scanner does not know: their text up to the next one.
+        self.unread = collections.defaultdict(str)
+        for path in self.files:
+            names = {f["name"] for f in source.facts[path]["functions"]}
+            for text in (one for same in everything.macros[path].values() for one in same):
+                if "verus!" in text:
+                    for part in re.split(r"\bfn\s+(?=\w)", text)[1:]:
+                        if (name := re.match(r"\w+", part)[0]) not in names:
+                            self.unread[name] += part
+
+    def calls(self, key):
+        """Functions of the unit, and names of functions of others, that this function may call."""
+        if key not in self.edges:
+            source, (path, index) = self.all.source, key
+            text = self.all.body(key)
+            # An operator, or the end of a scope, needs a value of its type, which somebody has to name.
+            kinds = {k: re.findall(r"\w+", self.all.function(k)["path"].rpartition("::")[0].split(" as ")[0]) for k in self.made[path] if k in self.there}
+            found = {k for k, names in kinds.items() if "$" not in self.all.function(k)["name"] and any(re.search(rf"\b{n}\b", text) for n in names[-1:])}
+            macros = " ".join(self.expansions(key))
+            used = self.all.used(key, macros)
+            given = set()
+            whole = source.facts[path]["functions"][index]["path"]
+            params = set(re.findall(r"\$\w+(?=\s*\()", self.all.body(key, whole=False))) if "!" in whole else set()
+            # `$run(..)` is the function that the same use makes under this name,
+            made = {n: k for n in params for k in self.by_name[n] if k[0] == path and self.all.function(k)["path"].split("!")[0] == whole.split("!")[0]}
+            found.update(made.values())
+            if params - set(made):
+                # or any function that a use of the macro names.
+                maker = whole.split("!")[0].split("::")[-1]
+                places = [self.all.passed(path, maker, name) for name in params - set(made)]
+                given = self.all.given(path, maker) if None in places else set().union(*places)
+                used |= given
+            for word in {*source.facts[path]["functions"][index]["mentions"], *given, *re.findall(r"(?:\w+::|\.)?[A-Za-z_]\w*", macros)}:
+                short = re.split(r"\.|::", word)[-1]
+                if ("." if word.startswith(".") else "") + short in used:
+                    found.update(source.meant(self.by_name, path, word) or (self.macro.get(short, ()) if re.search(rf"(?<!\.)\b{short}\s*\(", text) else ()))
+            # `self.field.f()` in a method `f` is of the type of the field, which is not its own type.
+            f = self.all.function(key)
+            others = re.sub(rf"\bself\.\w+\.{f['name']}\(", "", text)
+            if key in found and "::" in f["path"] and not re.search(rf"(?:\.|::){f['name']}\s*(?:::<[^>()]*>)?\(", others):
+                found.discard(key)
+            # A path that leads nowhere may be any function of this name, unless it is one of a library.
+            for path_, short in re.findall(r"((?:\w+::)+)(\w+)\s*(?:::<[^()]*?>\s*)?(?=[(,);\]}]|as\b)", self.all.body(key, whole=False) + macros):
+                parts = path_.split("::")[:-1]
+                roots = {parts[0], *(full.split("::")[0] for alias, full in source.facts[path]["imports"] if alias == parts[0])}
+                if short in self.by_name and not roots & LIBRARIES and not source.meant(self.by_name, path, f"{parts[-1]}::{short}"):
+                    found.update(self.by_name[short])
+                    self.guessed.add((path, path_ + short))
+            # A name without a source here is that of another unit, if it is declared so.
+            far = {word for word in used if word in self.linked or word in given and (word, self.arch) in self.all.entries}
+            self.edges[key] = [*sorted(found), *sorted(word for word in far if not source.meant(self.by_name, path, word))]
+        return self.edges[key]
+
+    def expansions(self, key):
+        """What the macros of this unit that a function uses put there, and the functions that only a macro has."""
+        todo, seen = [self.all.body(key)], {}
+        while todo:
+            text = todo.pop()
+            for name in re.findall(r"(?<!\.)\b(\w+)\s*\(", text):
+                if name in self.unread and name + "()" not in seen:
+                    seen[name + "()"] = self.unread[name]
+                    todo.append(self.unread[name])
+            for name in re.findall(r"\b(\w+)!\s*[({\[]", text):
+                if name not in seen:
+                    seen[name] = "".join(one for p in self.files for one in self.all.macros[p].get(name, ()))
+                    todo.append(seen[name])
+        return [text for text in seen.values() if text]
+
+    def of_symbol(self, names):
+        """The functions behind the symbols of one place."""
+        found = []
+        for name in names:
+            *modules, short = name.split("::")
+            keys = [k for k in self.by_name[short] if not self.all.function(k)["symbol"]]
+            if modules:
+                homes = lambda k: {pathlib.PurePath(k[0]).stem, *self.all.source.names.mounted[k[0]], *self.all.function(k)["path"].split("::")[:-1]}
+                keys = [k for k in keys if len(modules) < 2 or modules[-1] in homes(k)] or keys
+            else:
+                keys = [k for k in [*keys, *self.macro.get(short, ())] if self.all.function(k)["exported"]]
+            found += keys
+        return sorted(set(found))
+
+
+class Everything:
+    def __init__(self, entries, whole=frozenset(WHOLE), changed=None, assumptions=None):
+        self.source = contracts.Source(ledger, changed)
+        rows = ledger.ledger(self.source.facts, self.source.units)
+        notes = (ROOT / ledger.NOTES).read_text().splitlines(keepends=True)
+        # A changed function has no judgement.
+        here = {(r["key"], r["_digest"]) for r in rows}
+        ledger.annotate(rows, "".join(n for n in notes if not changed or not n.startswith(tuple(changed)) or tuple(n.split("\t")[:2]) in here))
+        ledger.contracts(rows)
+        self.rows = collections.defaultdict(list)
+        for row in rows:
+            if row["context"] == "shipped" and row["_function"]:
+                self.rows[row["_function"]].append(row)
+        self.known, self.places = places((ROOT / ASSUMPTIONS).read_text() if assumptions is None else assumptions)
+        self.whole, self.units, self.bodies = whole, {}, {}
+        self.macros = {}
+        for path, text in self.source.text.items():
+            text = contracts.plain_text(text)
+            # The way that is taken is not known, so all ways of a macro count.
+            self.macros[path] = collections.defaultdict(list)
+            for m in re.finditer(r"macro_rules!\s*(\w+)\s*\{", text):
+                self.macros[path][m[1]].append(closed(text, m.end() - 1))
+        self.entries = {(r["function"], r["arch"]): r for r in entries}
+        self.left = {s: g["remaining"] for g in json.loads((ROOT / "verification/coverage.json").read_text()) for s in g["symbols"]}
+
+    def function(self, key):
+        return self.source.facts[key[0]]["functions"][key[1]]
+
+    def unit(self, name, arch):
+        if (name, arch) not in self.units:
+            self.units[name, arch] = Unit(self, name, arch)
+        return self.units[name, arch]
+
+    def body(self, key, whole=True):
+        """The text of a function without comments, or of its block."""
+        if (key, whole) not in self.bodies:
+            row, column, first, left, last, right = self.function(key)["place"]
+            lines = self.source.text[key[0]].splitlines()
+            if first == 0:
+                text = lines[row - 1][column:] if whole else ""
+            else:
+                row, column = (row, column) if whole else (first, left)
+                part = [*lines[row - 1:last - 1], lines[last - 1][:right]]
+                text = "\n".join([part[0][column:], *part[1:]])
+            self.bodies[key, whole] = contracts.plain_text(text)
+        return self.bodies[key, whole]
+
+    def given(self, path, macro):
+        """The words in all uses of a macro in a file."""
+        text = contracts.plain_text(self.source.text[path])
+        return {w for m in re.finditer(rf"(?<!\w){re.escape(macro)}!\s*[({{\[]", text) for w in re.findall(r"[A-Za-z_]\w*", closed(text, m.end() - 1))}
+
+    def passed(self, path, macro, name):
+        """The words that the uses of a macro in a file have in the place of one parameter, if its lists are simple."""
+        def split(text, mark):
+            parts, depth = [""], 0
+            for c in text:
+                depth += (c in "{([") - (c in "})]")
+                if c == mark and depth == 0:
+                    parts.append("")
+                else:
+                    parts[-1] += c
+            return [p.strip() for p in parts if p.strip()]
+        lists, found = [], set()
+        for text in self.macros[path].get(macro, []):
+            at = 1
+            while m := re.compile(r"\s*;?\s*(?=\()").match(text, at):
+                matcher = closed(text, m.end())
+                body = re.compile(r"\s*=>\s*").match(text, m.end() + len(matcher))
+                lists.append(matcher[1:-1].strip())
+                at = body.end() + len(closed(text, body.end()))
+        rows = []
+        for matcher in lists:
+            many = re.fullmatch(r"\$\((.*?);?\s*\)\s*;?\s*[*+]\s*(?:\$\(;\)\?)?", matcher, re.S)
+            inner = split(many[1] if many else matcher, ",")
+            if any(not re.fullmatch(r"\$\w+\s*:\s*\w+", part) for part in inner):
+                return None
+            rows.append((bool(many), [re.match(r"\$\w+", part)[0] for part in inner]))
+        text = contracts.plain_text(self.source.text[path])
+        for m in re.finditer(rf"(?<!\w){re.escape(macro)}!\s*[({{\[]", text):
+            use = closed(text, m.end() - 1)[1:-1]
+            fits = False
+            for many, names in rows:
+                parts = [split(row, ",") for row in (split(use, ";") if many else [use])]
+                if all(len(row) == len(names) for row in parts):
+                    fits = True
+                    values = [row[names.index(name)] for row in parts] if name in names else []
+                    if any("$" in v for v in values):
+                        return None
+                    found |= {w for v in values for w in re.findall(r"[A-Za-z_]\w*", v)}
+            if not fits:
+                return None
+        return found if rows else None
+
+    def used(self, key, more=""):
+        """The names that are called in a function, or stand where a value does: `f(`, `.f(`, `g(f)`, `[f, h]`."""
+        def names(text):
+            return {dot + name for dot, name in re.findall(r"(\.?)\b([A-Za-z_$]\w*)\s*(?:::\s*<[^()]*?>\s*)?(?=[(,);\]}]|as\b)", text)}
+        text = self.body(key, whole=False)
+        # A variable is no function: a name that is never called and that `let` introduces before any other use.
+        own = {m[1] for m in re.finditer(r"\blet\s+(?:mut\s+)?(\w+)\b([^;]*)", text)
+               if not re.search(rf"\b{m[1]}\b", text[:m.start()] + m[2]) and not re.search(rf"\b{m[1]}\s*(?:::|\()", text)}
+        return names(text) - own | names(more)
+
+    def start(self, symbol, arch, seen=()):
+        """Functions, assembly on the way, and symbols without a source behind a symbol."""
+        entry = self.entries.get((symbol, arch))
+        if entry is None or symbol in seen:
+            return set(), set(), {symbol} if entry is None else set()
+        unit = self.unit(entry["unit"], arch)
+        keys = unit.of_symbol([symbol, *entry["names of the place"].split()])
+        if keys:
+            return {(unit, k) for k in keys}, set(), set()
+        found, assembly, lost = set(), {symbol}, set()
+        for name in entry["code names"].split():
+            if name == "-":
+                continue
+            inside = unit.of_symbol([name])
+            if inside:
+                found |= {(unit, k) for k in inside}
+            elif self.entries.get((name, arch), {}).get("kind") != "data" and ((name, arch) in self.entries or "::" in name):
+                more = self.start(name, arch, (*seen, symbol)) if (name, arch) in self.entries else (set(), set(), {name})
+                found, assembly, lost = found | more[0], assembly | more[1], lost | more[2]
+        return found, assembly, lost
+
+    def marks(self, symbol, arch):
+        """The system calls and calls of pointers in the objects behind a symbol."""
+        todo, seen, found = [symbol], set(), set()
+        while todo:
+            if (name := todo.pop()) not in seen:
+                seen.add(name)
+                names = self.entries.get((name, arch), {}).get("code names", "").split()
+                found |= {n for n in names if n.startswith("!")}
+                todo += [n for n in names if (n, arch) in self.entries]
+        return found
+
+    def closure(self, symbol, arch):
+        """Everything that may run, and the calls among it."""
+        found, assembly, lost = self.start(symbol, arch)
+        own, todo, edges = set(found), list(found), {}
+        while todo:
+            node = todo.pop()
+            if node in edges:
+                continue
+            unit, key = node
+            edges[node] = set()
+            for other in unit.calls(key):
+                if isinstance(other, str):
+                    more = self.start(other, arch)
+                    edges[node] |= more[0]
+                    assembly, lost = assembly | more[1], lost | more[2]
+                    continue
+                f = self.function(other)
+                if "$" in f["symbol"] or f["symbol"].startswith("__test_"):
+                    continue
+                if f["symbol"]:
+                    more = self.start(f["symbol"], arch)
+                    edges[node] |= more[0]
+                    assembly, lost = assembly | more[1], lost | more[2]
+                else:
+                    edges[node].add((unit, other))
+            todo += edges[node]
+        return own, edges, assembly, lost
+
+    def verified(self, key):
+        f = self.function(key)
+        return f["verus"] and not f["trusted"]
+
+    def safety(self, nodes, arch):
+        """Ordinary functions, trusted places without a named assumption, and the assumptions."""
+        ordinary, bare, used = set(), set(), set()
+        for _, key in nodes:
+            f = self.function(key)
+            if not f["verus"]:
+                ordinary.add(f["path"])
+            for row in self.rows[key]:
+                if arch not in row["_arches"] or row["kind"] in PASSED or row["verus"] == ledger.PROVEN:
+                    continue
+                if self.registers(key, row):
+                    continue
+                names = {n for n in ID.findall(row["provable"] + " " + row["basis"]) if n in self.known} | self.named(key)
+                used |= names
+                if not names and f["verus"]:
+                    bare.add(f["path"])
+        return ordinary, bare, used
+
+    def named(self, key):
+        """The assumptions that name this function, or the type that it belongs to, as their place."""
+        path = self.function(key)["path"]
+        words = {path, path.rpartition("::")[2], path.partition("::")[0]}
+        return {n for n, where in self.places.items() if any(name in words and (key[0] == at or key[0].startswith(at + "/")) for name, at in where)}
+
+    def registers(self, key, row):
+        if "_registers" not in row:
+            row["_registers"] = row["kind"] in ("unsafe-block", "asm") and contracts.registers_only(self.source.text[key[0]], self.raw(key, row))
+        return row["_registers"]
+
+    @staticmethod
+    def raw(key, row):
+        return {"line": row["_place"][1], "column": row["_place"][2]}
+
+    def pointers(self, unit, key):
+        """The variables and fields with a function, no closure, that ordinary or trusted code calls."""
+        if self.verified(key):
+            return set()
+        text, inside, found = self.body(key), re.sub(r"\basm!\s*\(", "asm!(", self.body(key, whole=False)), set()
+        while (at := inside.find("asm!(")) >= 0:
+            inside = inside[:at] + inside[at + 4 + len(closed(inside, at + 4)):]
+        for name in set(re.findall(r"(?<![\w.:$!])([a-z_]\w*)\s*\(", inside)) - NO_CALLS:
+            if self.source.meant(unit.by_name, key[0], name):
+                continue
+            # What a parameter, `let` or a pattern says of this name.
+            for m in re.finditer(rf"\b{name}\s*:\s*([^,;=]*)|\blet\s+(?:mut\s+)?{name}\s*=\s*([^;]*)|\b(?:Some|Ok)\(\s*{name}\s*\)\s*=", text):
+                bound = (m[1] or m[2] or "").strip()
+                generic = re.fullmatch(r"&?\s*(?:mut\s+)?([A-Z]\w*)\)?", bound)
+                if not (re.match(r"(?:&\s*)?(?:mut\s+)?(?:impl\s+)?Fn|(?:move\s*)?(?:#\[.*?\]\s*)*\|", bound)
+                        or generic and re.search(rf"\b{generic[1]}\s*:\s*Fn", text)):
+                    found.add(name)
+        if re.search(r"\(\s*\*?\(?[\w.*]+\.[a-z_]\w*\)?\s*\)\s*\(", inside):
+            found.add("a field")
+        return found
+
+    def endings(self, nodes, edges, arch):
+        """What may keep a function from its end."""
+        endless, loops, system, callback, around = set(), set(), set(), set(), set()
+        for node in nodes:
+            key = node[1]
+            f = self.function(key)
+            macros = " ".join(node[0].expansions(key))
+            if SYSTEM.search(macros):
+                system.add(f["path"])
+            elif macros and not self.verified(key) and (LOOP.search(macros) or "asm!" in macros and AGAIN.search(macros)):
+                loops.add(f["path"])
+            if self.pointers(node[0], key):
+                callback.add(f["path"])
+            if not self.verified(key) and {"loop", "while", "for"} & set(f["mentions"]) and LOOP.search(self.body(key)):
+                loops.add(f["path"])
+            for row in self.rows[key]:
+                if arch not in row["_arches"]:
+                    continue
+                if row["kind"] == "no-decreases":
+                    endless.add(f["path"])
+                if CALLBACK.search(row["provable"] + " " + row["basis"]):
+                    callback.add(f["path"])
+                if row["kind"] == "asm":
+                    text = asm_text(self.source.text[key[0]], self.raw(key, row))
+                    if SYSTEM.search(text):
+                        system.add(f["path"])
+                    elif AGAIN.search(text):
+                        loops.add(f["path"])
+        # A circle of calls needs a measure; Verus asks for one if all of it is verified.
+        for circle in circles(edges):
+            if not all(self.verified(key) for _, key in circle):
+                around |= {self.function(key)["path"] for _, key in circle}
+        return endless, loops, system, callback, around
+
+    def verdicts(self, symbol, arch):
+        entry = self.entries.get((symbol, arch))
+        if entry is None:
+            return "-", *[f"{NONE}: not in the library of this target"] * 3, "-"
+        if entry["kind"] == "data":
+            return entry["unit"], *[f"{NONE}: an object, no function"] * 3, "-"
+        own, edges, assembly, lost = self.closure(symbol, arch)
+        nodes = set(edges)
+        helped = any(self.verified(key) for _, key in nodes)
+        ordinary, bare, used = self.safety(nodes, arch)
+        entries = {self.function(key)["path"] for _, key in own}
+        lacks = []
+        if assembly:
+            lacks.append(f"{CODE} {named(assembly)}")
+        if entries & ordinary:
+            lacks.append(ENTRY)
+        if ordinary - entries:
+            lacks.append(f"{OTHER}: {named(ordinary - entries)}")
+        if bare:
+            lacks.append(f"{TRUST}: {named(bare)}")
+        if lost:
+            lacks.append(f"no source found for {named(lost)}")
+        safety = self.verdict(lacks, helped)
+
+        stated = own and all(self.verified(key) and "ensures" in self.function(key)["mentions"] for _, key in own)
+        unit = next((p.split("/")[1].removeprefix("velc-") for n, p, _ in self.source.units if n == entry["unit"]), "")
+        checked = bounded.kinds(unit)
+        by_kani = [checked[n] for n in (symbol, *(n.rpartition("::")[2] for n in entry["names of the place"].split())) if n in checked]
+        if symbol in self.whole:
+            if not stated:
+                raise SystemExit(f"{symbol}: WHOLE names it, but it is not verified with an `ensures`")
+            result = self.verdict(lacks, True)
+        elif by_kani and arch != "aarch64":
+            result = f"{PARTLY}: Kani compares it with musl for AArch64 only"
+        elif by_kani:
+            result = f"{LIMITS}: {'; '.join(sorted(set(by_kani)))}" if any(by_kani) else COMPLETE
+        elif any(self.verified(key) and "ensures" in self.function(key)["mentions"] for _, key in nodes):
+            result = f"{PARTLY}: {self.left.get(symbol) or 'no contract states the whole result'}"
+        else:
+            result = f"{NOT}: no contract about it"
+
+        endless, loops, system, callback, around = self.endings(nodes, edges, arch)
+        if any(self.function(key)["types"][-1] == "!" for _, key in own):
+            ends = f"{NONE}: it does not return"
+        else:
+            lacks = []
+            for texts, what in ((assembly, "assembly of"), (endless, "may run for ever:"), (loops, "a loop without a measure:"),
+                                (around, "calls that may go round:"), (callback, "a function that it gets returns:"),
+                                (system, "a system call returns:"), (lost, "no source found for")):
+                if texts:
+                    lacks.append(f"{what} {named(texts)}")
+            ends = self.verdict(lacks, helped or not (assembly or loops or around or lost))
+            # The objects know better than a search for names.
+            if ends == PROVEN and (more := self.marks(symbol, arch)):
+                raise SystemExit(f"{symbol} on {arch}: its objects have {' and '.join(sorted(more))}, but no source of it was found")
+            if ends == PROVEN and not all(self.verified(key) for _, key in nodes):
+                measured = {self.function(key)["path"] for _, key in nodes
+                            if self.verified(key) and {"loop", "while", "for"} & set(self.function(key)["mentions"])}
+                ends = f"{FORM}, not by Verus" + (f"; by Verus only the loops of {named(measured)}" if measured else "")
+        return entry["unit"], safety, result, ends, " ".join(sorted(used, key=lambda n: (n[0], int(n[1:])))) or "-"
+
+    @staticmethod
+    def verdict(lacks, helped):
+        return PROVEN if not lacks else f"{PARTLY if helped else NOT}: {'; '.join(lacks)}"
+
+
+def circles(edges):
+    """The groups of functions that may call each other again (Tarjan)."""
+    number, low, stack, on, found = {}, {}, [], set(), []
+    for root in edges:
+        if root in number:
+            continue
+        todo = [(root, iter(edges[root]))]
+        number[root] = low[root] = len(number)
+        stack.append(root)
+        on.add(root)
+        while todo:
+            node, rest = todo[-1]
+            for other in rest:
+                if other not in number:
+                    number[other] = low[other] = len(number)
+                    stack.append(other)
+                    on.add(other)
+                    todo.append((other, iter(edges[other])))
+                    break
+                if other in on:
+                    low[node] = min(low[node], number[other])
+            else:
+                todo.pop()
+                if todo:
+                    low[todo[-1][0]] = min(low[todo[-1][0]], low[node])
+                if low[node] == number[node]:
+                    group = set()
+                    while node not in group:
+                        group.add(stack.pop())
+                    on -= group
+                    if len(group) > 1 or node in edges[node]:
+                        found.append(group)
+    return found
+
+
+def public():
+    return sorted({n for surface in ("static", "dynamic") for n in (ROOT / f"abi/musl/{surface}.txt").read_text().split()})
+
+
+def entries():
+    with open(ROOT / ENTRIES, newline="") as f:
+        return list(csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE))
+
+
+def table(everything):
+    return [(name, arch, *everything.verdicts(name, arch)) for name in public() for arch in ledger.ARCHES]
+
+
+def kind(verdict):
+    return next(v for v in VERDICTS if verdict.startswith(v))
+
+
+def summary(rows):
+    """The counts, and what is the only thing that safety lacks."""
+    lines = ["# Proof map: counts", "",
+             "Made by `verification/proof_map.py` from [the map](proof-map.tsv); do not edit.",
+             "The script says at its start what the words mean.",
+             "", f"There are {len(public())} names in the libraries of musl 1.2.6.", "",
+             "Only the first two columns are proofs. `By form` says that there is no loop, no circle of calls, no system call and no",
+             "function of the program; it is about termination only.", "",
+             "| target | question | " + " | ".join(VERDICTS) + " |", "| --- | --- |" + " ---: |" * len(VERDICTS)]
+    for arch in ledger.ARCHES:
+        for at, what in ((3, "safety"), (4, "result"), (5, "termination")):
+            count = collections.Counter(kind(r[at]) for r in rows if r[1] == arch)
+            lines.append(f"| {arch} | {what} | " + " | ".join(str(count[v]) for v in VERDICTS) + " |")
+    alone = ((ENTRY, "only its entry inside `verus!`"), (OTHER, "only other ordinary Rust inside `verus!`"),
+             (TRUST, "only a named assumption for trusted places"), (CODE, "only assembly"))
+    lines += ["", "## What is missing alone", "", "Functions whose safety lacks one thing only. An entry that is moved into `verus!` still needs its own proof.", "",
+              "| target | " + " | ".join(name for _, name in alone) + " |", "| --- |" + " ---: |" * len(alone)]
+    for arch in ledger.ARCHES:
+        single = [part for r in rows if r[1] == arch and kind(r[3]) in (PARTLY, NOT) for part in [r[3].partition(": ")[2]] if ";" not in part]
+        lines.append(f"| {arch} | " + " | ".join(str(sum(part.startswith(what) for part in single)) for what, _ in alone) + " |")
+    return "\n".join(lines) + "\n"
+
+
+def wrong():
+    """What makes a function lose a verdict, and nothing else may keep it."""
+    rows, integer = entries(), "crates/velc-integer/src/lib.rs"
+    source, doc = (ROOT / integer).read_text(), (ROOT / ASSUMPTIONS).read_text()
+
+    def edit(right, bad):
+        if source.count(right) != 1:
+            raise SystemExit(f"--test: {right!r} is not there once")
+        return {integer: source.replace(right, bad)}
+
+    def verdict(name, at, arch="aarch64", **change):
+        everything = Everything(change.pop("rows", rows), change.pop("whole", frozenset()), **change)
+        return kind(everything.verdicts(name, arch)[at])
+    right = Everything(rows)
+    for name, at, want in (("abs", 1, PROVEN), ("abs", 2, PROVEN), ("abs", 3, PROVEN), ("getpid", 2, COMPLETE), ("close", 2, LIMITS),
+                           ("__isalnum_l", 3, PROVEN), ("mbrtowc", 2, LIMITS), ("logb", 3, FORM), ("wait4", 3, PARTLY), ("quick_exit", 3, NONE), ("bsearch", 3, PARTLY),
+                           ("swab", 1, PROVEN), ("environ", 1, NONE), ("exit", 3, NONE)):
+        if kind(got := right.verdicts(name, "aarch64")[at]) != want:
+            raise SystemExit(f"--test: {name} should be {want}, not {got}")
+    # `linked!` and a macro whose grammar the scanner does not know hide these two.
+    for name, at, want in (("sem_init", 1, "errno_pointer"), ("sem_wait", 3, "a system call returns")):
+        if want not in (got := right.verdicts(name, "aarch64")[at]):
+            raise SystemExit(f"--test: {name} should name {want}: {got}")
+    head = re.search(r"^.*\bfn abs\(.*$", source, re.M)[0]
+    cases = [
+        ("a trusted entry", verdict("abs", 1, changed=edit(head, "#[verifier::external_body]\n" + head))),
+        ("a loop that may run for ever", verdict("abs", 3, changed=edit(head, "#[verifier::exec_allows_no_decreases_clause]\n" + head))),
+        ("a contract that nobody read", verdict("abs", 2)),
+        ("an assumption that is not in the document", verdict("swab", 1, assumptions=re.sub(r"(?m)^\| I1 \|.*\n", "", doc))),
+        ("a name that goes to other code", verdict("abs", 1, rows=[{**r, "names of the place": "-", "code names": "strlen"} if r["function"] == "abs" else r
+                                                                      for r in rows if r["function"] != "abs" or r["kind"] == "code"], changed=edit(head, head.replace("abs(", "abs_of(")))),
+    ]
+    for what, got in cases:
+        if got == PROVEN:
+            raise SystemExit(f"--test: still proven with {what}")
+
+    def refused(what, call):
+        try:
+            call()
+        except SystemExit:
+            return
+        raise SystemExit(f"--test: accepted {what}")
+    limited = {**bounded.COMPLETE, "rt": {"closing": "close"}}
+    absent = {**bounded.COMPLETE, "aio": {"answers": "aio_error aio_return aio_read"}}
+    saved = bounded.COMPLETE
+    for what, table_, unit in (("a harness with a limit as complete", limited, "rt"), ("a function that the harness does not name", absent, "aio")):
+        bounded.COMPLETE = table_
+        refused(what, lambda: bounded.kinds(unit))
+    bounded.COMPLETE = saved
+    marked = [{**r, "code names": "!system-call"} if r["function"] == "abs" else r for r in rows]
+    refused("an object with a system call that the source does not show", lambda: verdict("abs", 3, rows=marked))
+    print(f"{len(cases)} wrong inputs lose the verdict, 3 are refused")
+
+
+def main():
+    if sys.argv[1:] not in ([], ["--check"], ["--test"]):
+        raise SystemExit(__doc__)
+    if sys.argv[1:] == ["--test"]:
+        wrong()
+        return
+    rows = table(Everything(entries()))
+    texts = {TABLE: "".join("\t".join(row) + "\n" for row in (COLUMNS, *rows)), SUMMARY: summary(rows)}
+    for path, text in texts.items():
+        if sys.argv[1:] == ["--check"]:
+            old = (ROOT / path).read_text() if (ROOT / path).exists() else ""
+            if old != text:
+                changed = sorted(set(old.splitlines()) ^ set(text.splitlines()))
+                raise SystemExit("\n".join([f"{path} is out of date; run verification/proof_map.py", *changed[:12]]))
+        else:
+            (ROOT / path).write_text(text)
+    print(texts[SUMMARY])
+
+
+if __name__ == "__main__":
+    main()
