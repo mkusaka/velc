@@ -46,6 +46,7 @@ verus! {
 /// that `pthread_cond_init` or its static initializer made, and it lives until the
 /// right ends that `live` gives for this. Verified code cannot make one.
 #[verifier::external_body]
+#[allow(dead_code)]
 pub(super) tracked struct Promise { no_copy: NoCopy }
 
 impl Promise {
