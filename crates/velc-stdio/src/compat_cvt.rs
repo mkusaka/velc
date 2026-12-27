@@ -1,5 +1,7 @@
 //! GNU legacy decimal conversion adapters on the owned binary64 formatter.
 use super::caller::Room;
+#[cfg(verus_keep_ghost)]
+use super::caller::lendable;
 use core::{ffi::c_char, ptr::null_mut};
 use vstd::prelude::*;
 
@@ -196,7 +198,9 @@ fn leading(s:&[u8])->(r:i32)
 ///
 /// # Safety
 /// `dp` and `sign` are two integers, which nobody else uses.
-unsafe fn report(dp:*mut i32,sign:*mut i32,point:i32,negative:bool) {
+unsafe fn report(dp:*mut i32,sign:*mut i32,point:i32,negative:bool)
+    requires lendable(dp,1),lendable(sign,1),
+{
     let mut to=unsafe{Room::new(dp,1)};
     to.set(0,point);
     let mut to=unsafe{Room::new(sign,1)};
@@ -207,7 +211,7 @@ unsafe fn report(dp:*mut i32,sign:*mut i32,point:i32,negative:bool) {
 /// # Safety
 /// `out` has a place for them, which nobody else uses.
 unsafe fn give(out:*mut u8,text:&[u8])
-    requires text.len()<usize::MAX,
+    requires text.len()<usize::MAX,lendable(out,text.len()+1),
 {
     let mut to=unsafe{Room::new(out,text.len()+1)};
     to.copy(text);

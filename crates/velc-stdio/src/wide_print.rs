@@ -7,7 +7,7 @@
 )] // as the verifier reads them
 use super::super::caller::{Span, Text};
 #[cfg(verus_keep_ghost)]
-use super::super::caller::{based, place};
+use super::super::caller::{layouts, place, pointing};
 use super::super::format_grammar::{BIG_L, J, L, LL, T, Z};
 use super::super::output_bounds::decimal_step;
 use super::super::streams::wide_streams as ws;
@@ -368,6 +368,7 @@ impl<'a> Letters<'a> {
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn letters<'a>(at:*const u8,limit:usize)->(r:Tracked<Letters<'a>>)
+    requires pointing(at as *mut u8),
     ensures r@.is(at,limit as int,0,0),r@.state() is None,
 {
     let _=(at,limit);
@@ -481,7 +482,7 @@ const UNLIMITED:usize=0x7fff_ffff;
 /// # Safety
 /// `at` is a string, or as for `letters` with the precision as the limit.
 unsafe fn narrow_string(out:&mut Out<'_>,sp:&Spec,at:*const u8)->Res
-    requires sp.fits(),
+    requires sp.fits(),pointing(at as *mut u8),
 {
     let (lim,all)=match sp.prec {Some(p)=>(p,p),None=>(UNLIMITED,usize::MAX)};
     let Tracked(mut s)=unsafe{letters(at,all)};
@@ -568,7 +569,7 @@ unsafe fn span<'a>(at:*const i32,most:usize)->(r:Span<'a,i32>)
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn array(at:*const i32,most:usize)
-    ensures most==0 || based(at),
+    ensures most==0 || pointing(at as *mut i32),
 {let _=(at,most);}
 /// `btowc`.
 #[verifier::external_body]
@@ -672,6 +673,7 @@ unsafe fn convert(out:&mut Out<'_>,sp:&Spec,kind:Kind,index:u8,count:usize,args:
         }
         Kind::Bytes=>{
             let p=unsafe{args.pointer(index)}?;
+            proof {layouts();}
             unsafe{narrow_string(out,sp,if p.addr()==0 {null_text()} else {p})}?;
         }
         Kind::Empty=>unsafe{narrow_string(out,sp,error_text())}?,
@@ -685,7 +687,9 @@ unsafe fn convert(out:&mut Out<'_>,sp:&Spec,kind:Kind,index:u8,count:usize,args:
 /// What `%s` prints for a null pointer.
 #[verifier::external_body]
 #[inline(always)]
-fn null_text()->*const u8 {c"(null)".as_ptr().cast()}
+fn null_text()->(r:*const u8)
+    ensures pointing(r as *mut u8),
+{c"(null)".as_ptr().cast()}
 /// The output is all of `cap` characters at most, with its zero.
 ///
 /// # Safety

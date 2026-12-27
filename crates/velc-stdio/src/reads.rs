@@ -4,6 +4,8 @@ use super::buffer::{Buffer, Bytes, at, store, wanted};
 #[cfg(verus_keep_ghost)]
 use super::buffer::{Contents, part, there};
 use super::caller::Room;
+#[cfg(verus_keep_ghost)]
+use super::caller::lendable;
 use super::lines_math::{delimiter_span, fresh_equal, line_admits, line_growth};
 use super::output_bounds::buffer_of;
 use super::streams::{self, File};
@@ -233,7 +235,9 @@ pub(super) open spec fn before_end(bytes: Bytes, p: *mut u8, n: int, delim: i32)
 unsafe fn add_buffered(line: *mut *mut u8, cap: *mut usize, p: *mut u8, room: usize, i: usize, delim: i32,
     f: &mut Stream<'_>, Tracked(owner): Tracked<&mut Block>, Tracked(bytes): Tracked<Bytes>)
     -> (r: (Option<(*mut u8, usize, usize, bool)>, Tracked<Bytes>))
-    requires ready(*old(owner), bytes, p, i as int, room as int), before_end(bytes, p, i as int, delim),
+    requires
+        ready(*old(owner), bytes, p, i as int, room as int), before_end(bytes, p, i as int, delim),
+        lendable(line, 1), lendable(cap, 1),
     ensures r.0 matches Some((q, size, n, found)) ==> {
         &&& ready(*final(owner), r.1@, q, i + n, size as int) && i + n < size && (found ==> n > 0)
         &&& before_end(r.1@, q, i + n - (if found { 1int } else { 0 }), delim)
@@ -315,7 +319,7 @@ fn add_byte(p: *mut u8, Ghost(room): Ghost<int>, i: usize, c: u8, Tracked(bytes)
 #[inline(always)]
 pub(super) unsafe fn read_delimited(line: *mut *mut u8, cap: *mut usize, p: *mut u8, room: usize, delim: i32, f: &File)
     -> (r: (isize, Ghost<*mut u8>, Tracked<Bytes>))
-    requires p@.addr == 0 ==> room == 0, room <= isize::MAX,
+    requires p@.addr == 0 ==> room == 0, room <= isize::MAX, lendable(line, 1), lendable(cap, 1),
     ensures r.0 == -1 || {
         let (n, at, bytes) = (r.0, r.1@, r.2@);
         &&& 0 < n < isize::MAX && bytes.filled(at@.addr as int, at@.addr + n + 1)
@@ -330,7 +334,7 @@ pub(super) unsafe fn read_delimited(line: *mut *mut u8, cap: *mut usize, p: *mut
     let mut again = false;
     loop
         invariant_except_break before_end(bytes, p, i as int, delim),
-        invariant ready(owner, bytes, p, i as int, room as int),
+        invariant ready(owner, bytes, p, i as int, room as int), lendable(line, 1), lendable(cap, 1),
         ensures 0 < i < room, before_end(bytes, p, i - 1, delim),
         decreases isize::MAX - i, if again { 0int } else { 1int },
     {

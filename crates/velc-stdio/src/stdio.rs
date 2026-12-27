@@ -1,6 +1,8 @@
 #![allow(clippy::byte_char_slices, clippy::len_zero)] // as the verifier reads them
 #![allow(clippy::missing_safety_doc)]
-use super::caller::{head, tail};
+#[cfg(verus_keep_ghost)]
+use super::caller::layouts;
+use super::caller::{head, limited, tail};
 #[cfg(verus_keep_ghost)]
 use super::format_grammar::printed;
 use super::format_grammar::{
@@ -12,7 +14,7 @@ use super::streams::{__errno_location, File, OUTPUT, fail, formatted, locked};
 #[cfg(target_arch = "x86_64")]
 use super::vararg_verified::gp_slot;
 use super::vararg_verified::narrow;
-use arguments::{Args, error_text, message, save_count, string};
+use arguments::{Args, error_text, message, save_count};
 use core::{ffi::c_void, ptr};
 use vstd::prelude::*;
 #[path = "arguments.rs"]
@@ -551,12 +553,15 @@ fn address(p:*const u8)->(r:u64)
 /// The bytes that `%s` prints, at most `limit`.
 ///
 /// # Safety
-/// `p` is null or as for `string`.
+/// `p` is null or as for `caller::limited`.
 #[inline(always)]
 unsafe fn word<'a>(p:*const u8,limit:usize)->(r:&'a [u8])
     ensures r.len()<=limit,
 {
-    if p.addr()!=0 {return unsafe{string(p,limit)};}
+    if p.addr()!=0 {
+        proof {layouts();}
+        return unsafe{limited(p,limit)};
+    }
     let null:&[u8]=&[b'(',b'n',b'u',b'l',b'l',b')'];
     if limit<null.len() {head(null,limit)} else {null}
 }

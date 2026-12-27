@@ -754,6 +754,7 @@ ROWS = [
     ("stdio", "wide_scan.rs", "text", "let room=text_room(single,limit);", "let room=limit;"),
     ("stdio", "wide_scan.rs", "text", "slot.set(0,at);", "slot.set(1,at);"),
     ("stdio", "wide_scan.rs", "run", "if ch==0 {return Ok(());}", ""),
+    ("stdio", "wide_streams.rs", "read_wide_line", "requires n>0,lendable(dst,n as int),", "requires n>0,"),
     ("stdio", "wide_streams.rs", "read_wide_line", "while used<last\n", "while used<=last\n"),
     ("stdio", "wide_streams.rs", "read_wide_line", "line.set(used,0);", "line.set(used+1,0);"),
     ("stdio", "wide_streams.rs", "encode_piece", "src.skip();", ""),

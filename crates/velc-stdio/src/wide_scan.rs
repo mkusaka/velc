@@ -11,8 +11,10 @@ use super::super::caller::{Cells, Room, Text, copy, head, put};
 use super::super::caller::{holds, width};
 use super::super::format_grammar::{BIG_L, H, HH, L, PLAIN};
 use super::super::sink::Array;
+#[cfg(verus_keep_ghost)]
+use super::arguments::fits_pointer;
 use super::wide_print::Source;
-use super::{Args, VaList, c_void, save_count};
+use super::{Args, VaList, arguments::promised, c_void, save_count};
 use core::ptr::null_mut;
 use vstd::prelude::*;
 const ENOMEM: i32 = 12;
@@ -590,6 +592,9 @@ unsafe fn text(f:&Input,spec:&Spec,set:&Set<'_>,dst:*mut u8)->Result<usize,Fail>
             Place::OwnWide(s)=>s.publish() as *mut u8,
             _=>null_mut(),
         };
+        // The format asks for a pointer to a pointer.
+        unsafe{promised(dst as *const u8,L)};
+        proof {fits_pointer(dst as *const u8);}
         let mut slot=unsafe{Room::new(dst as *mut *mut u8,1)};
         slot.set(0,at);
     }

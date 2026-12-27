@@ -1,5 +1,7 @@
 //! Wide characters on streams, in the encoding that the first fwide fixed.
 #![allow(clippy::len_zero, clippy::manual_range_contains, clippy::question_mark)]
+#[cfg(verus_keep_ghost)]
+use super::super::caller::lendable;
 use super::super::caller::{Room, at, at_mut, head};
 use super::*;
 use vstd::prelude::*;
@@ -139,7 +141,7 @@ fn next(f:&File)->u32 {get(f)}
 /// # Safety
 /// `dst` is an aligned array of `n` characters, which nobody else uses.
 unsafe fn read_wide_line(dst:*mut i32,n:i32,f:&File)->(r:usize)
-    requires n>0,
+    requires n>0,lendable(dst,n as int),
     ensures r<n,
 {
     let mut line=unsafe{Room::new(dst,n as usize)};

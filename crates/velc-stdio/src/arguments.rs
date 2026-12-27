@@ -1,12 +1,11 @@
 //! The arguments of a printf, and what the program promises about them.
 #![allow(clippy::needless_lifetimes)] // as the verifier reads them
-use super::super::caller::{Cells, Room, length, prefix};
+use super::super::caller::{Room, limited};
 #[cfg(verus_keep_ghost)]
-use super::super::caller::{bounded, content, holds};
+use super::super::caller::{layouts, lendable, pointing};
 use super::super::format_grammar::{BIG_L, H, HH, J, L, LL, PLAIN, T, Z};
 use super::super::streams::__errno_location;
 use super::{EINVAL, Res, Significand, VaList};
-use core::slice;
 use vstd::prelude::*;
 
 unsafe extern "C" {
@@ -15,6 +14,9 @@ unsafe extern "C" {
 
 verus! {
 
+global layout u16 is size==2,align==2;
+global layout u32 is size==4,align==4;
+global layout u64 is size==8,align==8;
 /// The arguments that are not taken yet. A copy of the list that the program gave.
 #[verifier::external_body]
 pub(super) struct Args(VaList);
@@ -57,32 +59,12 @@ impl Args {
     }
 }
 
-/// `n` bytes that this call may read.
-#[verifier::external_body]
-#[inline(always)]
-fn view<'a>(at:*const u8,n:usize,Tracked(cells):Tracked<&'a Cells<u8>>)->(r:&'a [u8])
-    requires holds(*cells,at as *mut u8,n as int),forall |i:int| 0<=i<n ==> (#[trigger] cells.map[i]).is_init(),
-    ensures r@==content(*cells,n as int),
-{
-    // SAFETY: the precondition; an object has at most `isize::MAX` bytes.
-    unsafe{slice::from_raw_parts(at,n)}
-}
-/// The string of an argument, or its first `most` bytes.
-///
-/// # Safety
-/// As for `caller::prefix`.
-#[inline(always)]
-pub(super) unsafe fn string<'a>(at:*const u8,most:usize)->(r:&'a [u8])
-    ensures r.len()<=most,forall |i:int| 0<=i<r.len() ==> #[trigger] r@[i]!=0,
-{
-    let (n,cells)=unsafe{prefix(at,most)};
-    let len=length(at,most,n,cells);
-    view(at,len,cells)
-}
 /// The text for the error number of this thread.
 #[verifier::external_body]
 #[inline(always)]
-pub(super) fn error_text()->*const u8 {
+pub(super) fn error_text()->(r:*const u8)
+    ensures pointing(r as *mut u8),
+{
     // SAFETY: the runtime owns one slot for each thread.
     unsafe{strerror(*__errno_location())}
 }
@@ -92,15 +74,40 @@ pub(super) fn message<'a>(most:usize)->(r:&'a [u8])
     ensures r.len()<=most,
 {
     // SAFETY: a string that ends and does not change before the next `strerror`.
-    unsafe{string(error_text(),most)}
+    unsafe{limited(error_text(),most)}
 }
+/// The bytes of an integer for `%n`, and none if nothing is stored.
+spec fn extent(len:u8)->int {
+    if len==HH {1} else if len==H {2} else if len==PLAIN {4}
+    else if len==L || len==LL || len==J || len==Z || len==T {8} else {0}
+}
+/// An integer of the size that `len` names can be here.
+pub(super) closed spec fn fits(p:*const u8,len:u8)->bool {
+    extent(len)>0 ==> p@.addr!=0 && p@.addr as int%extent(len)==0 && p@.addr+extent(len)<=usize::MAX
+}
+/// A pointer has the size of a long integer.
+pub(super) proof fn fits_pointer(p:*const u8)
+    requires fits(p,L),
+    ensures lendable(p as *mut u8 as *mut *mut u8,1),
+{layouts();}
+/// What the program promises about an argument that leads to an object.
+///
+/// # Safety
+/// The program gave an object of the size that `len` names.
+#[verifier::external_body]
+#[inline(always)]
+pub(super) unsafe fn promised(p:*const u8,len:u8)
+    ensures fits(p,len),
+{let _=(p,len);}
 /// Stores what `%n` asks for.
 ///
 /// # Safety
-/// The program gave an object of the size that `len` names, and nobody else uses it.
+/// As for `promised`, and nobody else uses the object.
 pub(super) unsafe fn save_count(p:*const u8,len:u8,count:usize)->(r:Res)
     ensures r.is_err() ==> r==Err::<(),i32>(EINVAL),
 {
+    unsafe{promised(p,len)};
+    proof {layouts();}
     match len {
         HH=>{
             let mut to=unsafe{Room::new(p as *mut u8,1)};
