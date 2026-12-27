@@ -354,6 +354,7 @@ ROWS = [
     ("wait", "normal.rs", "count", "                own = on_sure(&mut c, own, inv.constant(), place);", """
                 let last = super::proof::word::log(c.waiters).len() - 1;
                 own = on_sure(&mut c, own, inv.constant(), last);"""),
+    ("wait", "normal.rs", "count", "if waiting == 0 {", "if waiting <= 1 {"),
     ("wait", "normal.rs", "attempt", "want, Acquire,", "want, Relaxed,"),
     ("wait", "normal.rs", "sleep", "expected, Release,", "expected, Relaxed,"),
     # One more than the word can hold.

@@ -223,6 +223,9 @@ fn count_in(m: &Mutex, Ghost(shared): Ghost<bool>, Tracked(inv): Tracked<&Shared
         r@.0.id() == share.id(), has(r@.0, inv, idle(1, awake)), r@.1.id() == inv.constant().places,
         final(eyes).sees(inv.constant().waiters) >= r@.1.value().at,
 {
+    // Not needed here, and they keep the prover busy.
+    hide(counted);
+    hide(super::proof::history::history);
     let tracked mut mine = share;
     let tracked mut who = who;
     let tracked mut seat = None;
@@ -356,6 +359,9 @@ fn count(m: &Mutex, Tracked(inv): Tracked<&Shared>, Tracked(own): Tracked<Owner>
     requires inv.constant().waiters == unsigned::id(&m.waiters), owns(own, inv.constant(), 0),
     ensures r.1@.share.id() == own.share.id(), owns(r.1@, inv.constant(), if r.0 == 0 { 1 } else { 0 }),
 {
+    // Not needed here, and they keep the prover busy.
+    hide(counted);
+    hide(super::proof::history::history);
     let tracked mut own = own;
     let waiting;
     open_atomic_invariant!(inv => c => {
