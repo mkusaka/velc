@@ -1,6 +1,7 @@
 //! Startup stages, from the kernel's entry to the program's.
 use super::object::*;
-use super::records::{assign, auxiliary};
+use super::mapping::NOWHERE;
+use super::records::{assign, auxiliary, size};
 use super::shelf::Shelf;
 use super::state::*;
 use super::{api, load, machine, reloc, relr, run};
@@ -110,6 +111,9 @@ unsafe extern "C" fn __velc_ld_run(stack: *mut usize) -> Jump {
         let argv = stack.add(1).cast::<*mut c_char>();
         __velc_ld_begin(argv, argv.add(stack.read() + 1), auxv);
         load::kernel_mapped(libc());
+        if !machine::record(&mut *libc()) {
+            _exit(127);
+        }
         let aux = Tags::<34>::read(Pairs::new(auxv));
         STATE.secure = !(at::UID..=at::EGID).all(|k| aux.has(k))
             || aux.get(at::UID) != aux.get(at::EUID)
@@ -158,7 +162,11 @@ unsafe extern "C" fn __velc_ld_run(stack: *mut usize) -> Jump {
         if aux.get(at::SYSINFO_EHDR) != 0 {
             kernel_object(aux.get(at::SYSINFO_EHDR), Shelf::over(none.add(1), 1));
         }
-        assign((*app).dynv, dt::DEBUG, (&raw mut DEBUG).expose_provenance());
+        // musl dies if the section is read-only.
+        let dynv = (*app).dynv;
+        if machine::writable(app, dynv.addr(), size(Pairs::new(dynv))) {
+            assign(dynv, dt::DEBUG, (&raw mut DEBUG).expose_provenance());
+        }
         STATE.main_queue = run::queue(app).unwrap_or(Shelf::none());
         // The program comes last: its copy relocations read data that the
         // relocations of the libraries initialize.
@@ -331,7 +339,10 @@ unsafe fn command(
             dprintf(2, c"%s: cannot load %s: %s\n".as_ptr(), own, path, why);
             _exit(1);
         }
-        let Some(entry) = load::map(fd, app) else {
+        // Only a list needs the path of the interpreter.
+        let mapped =
+            load::map(fd, app).filter(|(_, path)| !STATE.listing || app.phnum == 0 || *path != NOWHERE);
+        let Some((entry, interpreter)) = mapped else {
             dprintf(
                 2,
                 c"%s: %s: Not a valid dynamic program\n".as_ptr(),
@@ -344,11 +355,8 @@ unsafe fn command(
         LIBC.name = own;
         app.name = path;
         if STATE.listing {
-            let mut headers = Dso::headers(app);
-            while let Some(p) = headers.next() {
-                if p.kind == PT_INTERP {
-                    LIBC.name = app.at(p.vaddr);
-                }
+            if app.phnum != 0 && interpreter != 0 {
+                LIBC.name = ptr::with_exposed_provenance(interpreter);
             }
             dprintf(1, c"\t%s (%p)\n".as_ptr(), LIBC.name, LIBC.base);
         }
@@ -376,6 +384,9 @@ unsafe fn kernel_object(base: usize, no_deps: Shelf<*mut Dso>) {
             }
         }
         if d.dynv.is_null() {
+            return;
+        }
+        if !machine::record(d) {
             return;
         }
         d.name = c"".as_ptr();

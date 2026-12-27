@@ -1,7 +1,11 @@
 //! What the ABI of AArch64 decides: names, types of relocations, and where
 //! thread-local data is.
 use super::mapping::{Mapped, Survey};
-use super::object::Dso;
+use super::object::{Dso, PT_LOAD};
+use super::plan::within;
+#[cfg(verus_keep_ghost)]
+use super::records::Phdr;
+use super::records::Table;
 use vstd::prelude::*;
 
 /// Scripts recognize this C library family by the text below.
@@ -59,13 +63,23 @@ pub const TLS_START: usize = 16;
 
 pub const LARGEST: usize = usize::MAX;
 
-#[inline(always)]
-pub fn mappable(_fd: i32, _bytes: &[u8], _from: usize, _count: usize, _step: usize, _page: usize) -> bool {
+/// The segments are not remembered.
+pub type Spans = ();
+
+pub const fn no_spans() -> Spans {}
+
+/// Nothing is known about the segments.
+pub open spec fn arranged(_h: Seq<Phdr>, _size: int, _page: int) -> bool {
     true
 }
 
 #[inline(always)]
-pub fn reach(_bytes: &[u8], _from: usize, _count: usize, _step: usize, _at: usize, _low: usize, len: usize) -> (r: Option<usize>)
+pub fn mappable(_fd: i32, _table: &Table, _page: usize) -> Option<usize> {
+    Some(0)
+}
+
+#[inline(always)]
+pub fn reach(_table: &Table, _at: usize, _low: usize, len: usize) -> (r: Option<usize>)
     ensures r == Some(len),
 {
     Some(len)
@@ -74,8 +88,8 @@ pub fn reach(_bytes: &[u8], _from: usize, _count: usize, _step: usize, _at: usiz
 /// # Safety
 /// None; the other machines have a condition.
 #[inline(always)]
-pub unsafe fn admits(_bytes: &[u8], _from: usize, _count: usize, _step: usize, _m: &Mapped, _s: &Survey) -> bool {
-    true
+pub unsafe fn admits(_table: &Table, _size: usize, _page: usize, _m: &Mapped, _s: &Survey, _spans: &mut Spans) -> Option<bool> {
+    Some(true)
 }
 
 }
@@ -85,11 +99,17 @@ pub(crate) use super::plan::tls_place;
 /// The other machines look at a program and its entry, at the source of a copy and at
 /// the functions that an object gives to be called.
 #[inline(always)]
-pub(crate) unsafe fn program(_d: &Dso, _interpreter: usize) -> bool {
+pub(crate) unsafe fn program(_d: &mut Dso, _interpreter: usize) -> bool {
     true
 }
 #[inline(always)]
-pub(crate) unsafe fn copyable(_d: *mut Dso, _at: usize, _n: usize) -> bool {
+pub(crate) unsafe fn record(_d: &mut Dso) -> bool {
+    true
+}
+#[inline(always)]
+pub(crate) unsafe fn forget(_d: *mut Dso) {}
+#[inline(always)]
+pub(crate) unsafe fn copyable(_d: *const Dso, _at: usize, _n: usize) -> bool {
     true
 }
 #[inline(always)]
@@ -99,4 +119,33 @@ pub(crate) unsafe fn callable(_d: *mut Dso) -> bool {
 #[inline(always)]
 pub(crate) unsafe fn enters(_d: *const Dso, _at: usize) -> bool {
     true
+}
+
+/// Whether a segment of the object has this address.
+pub(crate) unsafe fn contains(d: *const Dso, at: usize) -> bool {
+    // SAFETY: the object is recorded.
+    unsafe {
+        let mut headers = Dso::headers(d);
+        while let Some(h) = headers.next() {
+            if h.kind == PT_LOAD && within(at, (*d).base.wrapping_add(h.vaddr), h.memsz) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Whether one segment says that these bytes of the object can be written.
+pub(crate) unsafe fn writable(d: *const Dso, at: usize, n: usize) -> bool {
+    // SAFETY: the object is recorded.
+    unsafe {
+        let mut headers = Dso::headers(d);
+        while let Some(h) = headers.next() {
+            let from = at.wrapping_sub((*d).base.wrapping_add(h.vaddr));
+            if h.kind == PT_LOAD && h.flags & 2 != 0 && from < h.memsz && n <= h.memsz - from {
+                return true;
+            }
+        }
+    }
+    false
 }

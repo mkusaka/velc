@@ -1,5 +1,7 @@
 //! Packed relative relocations.
 use super::memory::{Row, get};
+#[cfg(verus_keep_ghost)]
+use super::records::given;
 use super::records::words;
 use super::stores::RELATIVE;
 use core::ptr;
@@ -31,9 +33,12 @@ pub open spec fn relr_names(row: Row<usize>, base: usize, k: int, b: usize, at: 
 /// Add the base to every word that the table names.
 ///
 /// # Safety
-/// The table of `bytes` bytes is there and names words of the object, which
-/// may be written. musl trusts a file as much.
-pub unsafe fn packed(base: usize, table: *const usize, bytes: usize) {
+/// The precondition: the table of `bytes` bytes is there, from a multiple of
+/// eight on. It names words of the object, which may be written. musl trusts a
+/// file as much.
+pub unsafe fn packed(base: usize, table: *const usize, bytes: usize)
+    requires given(table, bytes),
+{
     let n = bytes / 8;
     let row = unsafe { words(table, bytes) };
     let mut place: usize = 0;
@@ -71,7 +76,9 @@ pub unsafe fn packed(base: usize, table: *const usize, bytes: usize) {
 /// # Safety
 /// As for `packed`.
 #[inline(always)]
-pub unsafe fn relative(base: usize, table: *const usize, bytes: usize) {
+pub unsafe fn relative(base: usize, table: *const usize, bytes: usize)
+    requires given(table, bytes),
+{
     let n = bytes / 24;
     let ghost cells = bytes as int / 8;
     let row = unsafe { words(table, bytes) };

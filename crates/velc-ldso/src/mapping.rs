@@ -8,7 +8,7 @@ use super::machine;
 use super::plan::{ceil, floor};
 #[cfg(verus_keep_ghost)]
 use super::records::headers_fit;
-use super::records::{HEADER, Headers, Phdr};
+use super::records::{HEADER, Headers, Phdr, Table};
 use super::state::errno;
 use core::ffi::{c_int, c_void};
 use core::ptr;
@@ -32,6 +32,7 @@ const ANONYMOUS: i32 = 0x20;
 
 pub const PT_LOAD: u32 = 1;
 pub const PT_DYNAMIC: u32 = 2;
+pub const PT_INTERP: u32 = 3;
 pub const PT_TLS: u32 = 7;
 pub const PT_GNU_STACK: u32 = 0x6474_e551;
 pub const PT_GNU_RELRO: u32 = 0x6474_e552;
@@ -109,17 +110,20 @@ pub struct Survey {
     pub relro: (usize, usize),
     /// The largest stack that is asked for.
     pub stack: usize,
+    /// The path of the interpreter, or zero.
+    pub interpreter: usize,
 }
 
 impl Survey {
     pub const NONE: Survey = Survey {
         low: usize::MAX, high: 0, flags: 0, offset: 0, loads: false, dynamic: 0,
-        tls: 0, tls_files: 0, tls_size: 0, tls_align: 0, relro: (0, 0), stack: 0,
+        tls: 0, tls_files: 0, tls_size: 0, tls_align: 0, relro: (0, 0), stack: 0, interpreter: 0,
     };
 
     fn note(&mut self, p: &Phdr, page: usize) {
         match p.kind {
             PT_DYNAMIC => { self.dynamic = p.vaddr; },
+            PT_INTERP => { self.interpreter = p.vaddr; },
             PT_TLS => {
                 self.tls = p.vaddr;
                 self.tls_align = p.align;
@@ -145,8 +149,21 @@ impl Survey {
     }
 }
 
-/// What these headers say.
-pub fn survey(mut headers: Headers, page: usize) -> Survey {
+/// What the headers of a file say.
+fn survey(table: &Table, page: usize) -> Survey {
+    let mut s = Survey::NONE;
+    let mut i: usize = 0;
+    while i < table.len()
+        decreases table.list().len() - i,
+    {
+        s.note(&table.header(i), page);
+        i += 1;
+    }
+    s
+}
+
+/// What these headers in memory say.
+pub fn survey_image(mut headers: Headers, page: usize) -> Survey {
     let mut s = Survey::NONE;
     while let Some(p) = headers.next()
         decreases headers.rest(),
@@ -186,7 +203,15 @@ pub struct Mapped {
     /// The program headers, if a segment has them.
     pub phdr: usize,
     pub dynv: usize,
+    /// All of it can be written, because relocations change the code.
+    #[allow(dead_code)] // Only a check of the file asks for it.
+    pub opened: bool,
+    /// The path of the interpreter: zero if there is none, and `NOWHERE` if it is
+    /// not a string of a segment.
+    pub interpreter: usize,
 }
+
+pub const NOWHERE: usize = usize::MAX;
 
 impl Mapped {
     /// What the linker reads later is in the range of the file: the start of
@@ -312,14 +337,14 @@ pub fn start(fd: i32, buf: &mut [u8; HEAD]) -> (r: Result<Start, i32>)
 
 /// Map a file. `separate` has the size of the program headers if `buf` has no
 /// room for them.
-/// After an error nothing stays mapped.
+/// After an error nothing stays mapped, but `spans` may have cells.
 ///
 /// # Safety
 /// `page` is the page size of the kernel, as AT_PAGESZ gives it, or zero, which
 /// is refused. The proof that no page outside the range is replaced starts
 /// from it, and nothing here can check it.
-pub unsafe fn map(fd: i32, start: &Start, buf: &mut [u8; HEAD], separate: Option<&mut [u8]>, page: usize, s: &mut Survey)
-    -> (r: Result<Mapped, i32>)
+pub unsafe fn map(fd: i32, start: &Start, buf: &mut [u8; HEAD], separate: Option<&mut [u8]>, page: usize, s: &mut Survey,
+    spans: &mut machine::Spans) -> (r: Result<Mapped, i32>)
     ensures r matches Ok(m) ==> m.holds(start.header, *final(s)),
 {
     let size = start.table_size();
@@ -330,25 +355,25 @@ pub unsafe fn map(fd: i32, start: &Start, buf: &mut [u8; HEAD], separate: Option
         let n = read_at(fd, table, 0, size, phoff);
         if n < 0 { return Err(last_error()); }
         if n as usize != size { return Err(ENOEXEC); }
-        return unsafe { place(fd, start, table, 0, page, s) };
+        return unsafe { place(fd, start, table, 0, page, s, spans) };
     }
-    if phoff <= start.got && size <= start.got - phoff { return unsafe { place(fd, start, buf, phoff, page, s) }; }
+    if phoff <= start.got && size <= start.got - phoff { return unsafe { place(fd, start, buf, phoff, page, s, spans) }; }
     let n = read_at(fd, buf, FILE, size, phoff);
     if n < 0 { return Err(last_error()); }
     if n as usize != size { return Err(ENOEXEC); }
-    unsafe { place(fd, start, buf, FILE, page, s) }
+    unsafe { place(fd, start, buf, FILE, page, s, spans) }
 }
 
 /// # Safety
 /// As for `map`.
 #[allow(clippy::absurd_extreme_comparisons)] // LARGEST may be every address.
-unsafe fn place(fd: i32, start: &Start, bytes: &[u8], from: usize, page: usize, s: &mut Survey)
-    -> (r: Result<Mapped, i32>)
+unsafe fn place(fd: i32, start: &Start, bytes: &[u8], from: usize, page: usize, s: &mut Survey,
+    spans: &mut machine::Spans) -> (r: Result<Mapped, i32>)
     ensures r matches Ok(m) ==> m.holds(start.header, *final(s)),
 {
     let (count, step) = (start.header.phnum as usize, start.header.phentsize as usize);
-    let Some(headers) = Headers::of_file(bytes, from, count, step) else { return Err(ENOEXEC); };
-    *s = survey(headers, page);
+    let Some(headers) = Table::new(bytes, from, count, step) else { return Err(ENOEXEC); };
+    *s = survey(&headers, page);
     if !s.loads || s.dynamic == 0 || page == 0 { return Err(ENOEXEC); }
     let low = floor(s.low, page);
     let Some(high) = ceil(s.high, page) else { return Err(ENOEXEC); };
@@ -358,14 +383,18 @@ unsafe fn place(fd: i32, start: &Start, bytes: &[u8], from: usize, page: usize, 
     let len = high.wrapping_sub(low).wrapping_add(offset);
     // No kernel has so much address space for a process.
     if len > machine::LARGEST { return Err(ENOMEM); }
-    if !machine::mappable(fd, bytes, from, count, step, page) { return Err(ENOEXEC); }
+    let Some(size) = machine::mappable(fd, &headers, page) else { return Err(ENOEXEC); };
     let (at, space) = unsafe { reserve(low, len, protection(s.flags), fd, offset, Ghost(page as int)) };
     if at == usize::MAX { return Err(last_error()); }
     let done = if start.header.kind != 3 && low != 0 && at != low {
         Err(EBUSY)
     } else {
-        match fill(fd, start, bytes, from, page, s, low, at, len, Tracked(space.borrow())) {
-            Ok(m) => if unsafe { machine::admits(bytes, from, count, step, &m, s) } { Ok(m) } else { Err(ENOEXEC) },
+        match fill(fd, start, &headers, page, s, low, at, len, Tracked(space.borrow())) {
+            Ok(m) => match unsafe { machine::admits(&headers, size, page, &m, s, spans) } {
+                Some(true) => Ok(m),
+                Some(false) => Ok(Mapped { interpreter: NOWHERE, ..m }),
+                None => Err(ENOEXEC),
+            },
             Err(code) => Err(code),
         }
     };
@@ -374,7 +403,7 @@ unsafe fn place(fd: i32, start: &Start, bytes: &[u8], from: usize, page: usize, 
 }
 
 #[allow(clippy::too_many_arguments)]
-fn fill(fd: i32, start: &Start, bytes: &[u8], from: usize, page: usize, s: &Survey, low: usize, at: usize, len: usize,
+fn fill(fd: i32, start: &Start, headers: &Table, page: usize, s: &Survey, low: usize, at: usize, len: usize,
     Tracked(space): Tracked<&Space>) -> (r: Result<Mapped, i32>)
     requires
         page > 0, low as int % page as int == 0, at as int % page as int == 0, at + len <= usize::MAX,
@@ -385,14 +414,16 @@ fn fill(fd: i32, start: &Start, bytes: &[u8], from: usize, page: usize, s: &Surv
     let size = start.table_size();
     let base = at.wrapping_sub(low);
     let mut phdr: usize = 0;
-    let Some(mut headers) = Headers::of_file(bytes, from, count, step) else { return Err(ENOEXEC); };
-    while let Some(p) = headers.next()
+    let mut i: usize = 0;
+    while i < headers.len()
         invariant
             page > 0, low as int % page as int == 0, at as int % page as int == 0, at + len <= usize::MAX,
             space.at() == at, space.len() == len, space.page() == page,
             phdr != 0 ==> at <= phdr && headers_fit(phdr as int, count as int, step as int, at + len),
-        decreases headers.rest(),
+        decreases headers.list().len() - i,
     {
+        let p = headers.header(i);
+        i += 1;
         if p.kind != PT_LOAD { continue; }
         if phdr == 0 && phoff >= p.offset && phoff.wrapping_add(size) <= p.offset.wrapping_add(p.filesz) {
             phdr = table(at, len, p.vaddr.wrapping_sub(low).wrapping_add(phoff - p.offset), count, step);
@@ -418,9 +449,10 @@ fn fill(fd: i32, start: &Start, bytes: &[u8], from: usize, page: usize, s: &Surv
         }
     }
     let there = s.dynamic.wrapping_sub(low);
-    let Some(room) = machine::reach(bytes, from, count, step, s.dynamic, low, len) else { return Err(ENOEXEC); };
+    let Some(room) = machine::reach(headers, s.dynamic, low, len) else { return Err(ENOEXEC); };
     let Some(textrel) = dynamic(at, room, there, Tracked(space)) else { return Err(ENOEXEC); };
-    if textrel && !unsafe { open_up(at, len, Tracked(space)) } {
+    let opened = textrel && unsafe { open_up(at, len, Tracked(space)) };
+    if textrel && !opened {
         let code = last_error();
         if code != ENOSYS { return Err(code); }
     }
@@ -431,7 +463,8 @@ fn fill(fd: i32, start: &Start, bytes: &[u8], from: usize, page: usize, s: &Surv
     {
         return Err(ENOEXEC);
     }
-    Ok(Mapped { at, len, base, phdr, dynv: base.wrapping_add(s.dynamic) })
+    let interpreter = if s.interpreter == 0 { 0 } else { base.wrapping_add(s.interpreter) };
+    Ok(Mapped { at, len, base, phdr, dynv: base.wrapping_add(s.dynamic), opened, interpreter })
 }
 
 fn inside(at: usize, n: usize, len: usize) -> (r: bool)

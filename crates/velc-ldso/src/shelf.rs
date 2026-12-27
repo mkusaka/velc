@@ -151,15 +151,15 @@ impl<T> Shelf<T> {
     /// errno tells why.
     ///
     /// # Safety
-    /// Zero bytes are a value of the type, and it needs no stricter alignment
-    /// than the allocator gives, which is 16 bytes.
-    #[verifier::external_body]
+    /// As for `cells`.
+    #[inline(always)]
     pub unsafe fn fresh(room: usize) -> (r: Self)
         ensures r.room() == room || r.room() == 0, r.list() == Seq::<T>::empty(),
     {
-        // SAFETY: new memory of this size, or null and then no cell.
-        let at = unsafe { zeroed::<T>(room) };
-        Self { at, room: if at.is_null() { 0 } else { room }, used: 0, row: Tracked::assume_new() }
+        let (at, row) = unsafe { cells::<T>(room) };
+        let r = if at.addr() == 0 { Self::none() } else { Self { at, room, used: 0, row } };
+        proof { assert(r.list() =~= Seq::<T>::empty()); }
+        r
     }
 
     /// An array over memory of the caller.
@@ -174,18 +174,6 @@ impl<T> Shelf<T> {
         Self { at, room, used: 0, row: Tracked::assume_new() }
     }
 
-    /// The items of the list from item `from` on.
-    #[allow(dead_code)] // Only the loader of x86-64 uses it.
-    #[verifier::external_body]
-    pub fn rest(&self, from: usize) -> (r: &[T])
-        ensures r@ == (if from <= self.list().len() { self.list().skip(from as int) } else { Seq::empty() }),
-    {
-        if from >= self.used { return &[]; }
-        // SAFETY: by the invariant these cells are there and have values, and
-        // they are borrowed with the array.
-        unsafe { core::slice::from_raw_parts(self.at.add(from), self.used - from) }
-    }
-
     /// Give up the array, but not its cells.
     pub fn take(&mut self) -> *mut T {
         proof { use_type_invariant(&*self); }
@@ -193,6 +181,20 @@ impl<T> Shelf<T> {
         *self = Self::none();
         at
     }
+}
+
+/// So many cells from the allocator, all zero, or null.
+///
+/// # Safety
+/// Zero bytes are a value of the type, and it needs no stricter alignment than the
+/// allocator gives, which is 16 bytes.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn cells<T>(room: usize) -> (r: (*mut T, Tracked<Row<T>>))
+    ensures r.0@.addr != 0 ==> r.1@.holds(r.0 as *const T, room as int),
+{
+    // SAFETY: the caller's.
+    (unsafe { zeroed::<T>(room) }, Tracked::assume_new())
 }
 
 }

@@ -6,7 +6,10 @@
 //! into a writable segment and into none of these tables. Verus proves that the
 //! checks read only bytes of readable segments, and that a file which passes them
 //! keeps what `Image::describes` says. That an address belongs to the memory of
-//! the file comes from `Memory` alone.
+//! the file comes from `Memory` alone, which knows the headers of this file.
+//!
+//! What is asked after the relocations, for instance whether a constructor is code,
+//! is answered from the segments that were found here, not from the headers again.
 #![allow(clippy::manual_is_multiple_of)] // Verus does not know the method.
 use super::machine::{COPY, DTPMOD, DTPREL, PC32, TLSDESC, TPREL};
 #[cfg(verus_keep_ghost)]
@@ -17,18 +20,23 @@ use super::memory::place;
 use super::memory::{Row, cell, get};
 use super::object::{Chain, Dso, dt, pointer};
 use super::plan::{ceil, floor};
-use super::records::{HEADER, Headers, Pairs, Phdr, Tags, Words, search};
+use super::records::{HEADER, Pairs, Phdr, Table, Tags, Words, search};
+#[cfg(verus_keep_ghost)]
+use super::records::{first, last};
 #[cfg(verus_keep_ghost)]
 use super::relr::{relr_names, relr_place};
-use super::state::STATE;
+use super::shelf::Shelf;
+use super::state::{STATE, release};
 use super::stores::{ABS64, GLOB_DAT, JUMP_SLOT, RELATIVE};
 #[cfg(verus_keep_ghost)]
 use super::stores::{Meaning, width};
 #[cfg(verus_keep_ghost)]
 use super::tables::{Image, buckets};
 use super::tables::{Sym, Tables};
-use core::ptr;
 use vstd::prelude::*;
+#[cfg(verus_keep_ghost)]
+use vstd::raw_ptr::IsExposed;
+use vstd::raw_ptr::with_exposed_provenance;
 
 /// Without the verifier the ghost state has no fields.
 #[cfg(not(verus_keep_ghost))]
@@ -40,11 +48,135 @@ verus! {
 
 const PT_PHDR: u32 = 6;
 
+/// A loaded segment of an object.
+#[derive(Clone, Copy)]
+pub struct Span {
+    pub lo: usize,
+    /// The end of the bytes that are there.
+    pub there: usize,
+    /// The end that the header says.
+    pub end: usize,
+    pub flags: u32,
+}
+
+/// The loaded segments of an object, in ascending order.
+pub type Spans = Shelf<Span>;
+
+pub const fn no_spans() -> Spans {
+    Shelf::none()
+}
+
+pub open spec fn describes(s: Span, base: usize, p: Phdr) -> bool {
+    &&& p.kind == PT_LOAD && s.lo == base.wrapping_add(p.vaddr) && s.lo > 0 && s.flags == p.flags
+    &&& s.there == s.lo + extent(p) && s.end == s.lo + p.memsz
+}
+
+/// Every span is one of the segments, and none reaches into a later one.
+pub open spec fn lists(all: Seq<Span>, base: usize, headers: Seq<Phdr>) -> bool {
+    &&& forall|k: int| 0 <= k < all.len() ==> exists|i: int| 0 <= i < headers.len() && describes(#[trigger] all[k], base, #[trigger] headers[i])
+    &&& ordered(all)
+}
+
+pub open spec fn ordered(all: Seq<Span>) -> bool {
+    &&& forall|k: int| 0 <= k < all.len() ==> (#[trigger] all[k]).lo <= all[k].end
+    &&& forall|k: int, l: int| 0 <= k < l < all.len() ==> (#[trigger] all[k]).end <= (#[trigger] all[l]).lo
+}
+
+/// Find the segments. False if they are not in ascending order, or without memory
+/// for the list.
+fn collect(base: usize, table: &Table, out: &mut Spans) -> (r: bool)
+    ensures r ==> lists(final(out).list(), base, table.list()),
+{
+    let mut n: usize = 0;
+    let mut i: usize = 0;
+    while i < table.len()
+        invariant n <= i <= table.list().len(),
+        decreases table.list().len() - i,
+    {
+        if table.header(i).kind == PT_LOAD { n += 1; }
+        i += 1;
+    }
+    // A span of zeros is one, and needs an alignment of eight.
+    *out = unsafe { Shelf::fresh(n) };
+    let mut least: usize = 1;
+    i = 0;
+    while i < table.len()
+        invariant
+            i <= table.list().len(), lists(out.list(), base, table.list()), least >= 1,
+            forall|k: int| 0 <= k < out.list().len() ==> (#[trigger] out.list()[k]).end <= least,
+        decreases table.list().len() - i,
+    {
+        let p = table.header(i);
+        i += 1;
+        if p.kind != PT_LOAD || p.memsz == 0 { continue; }
+        let lo = base.wrapping_add(p.vaddr);
+        if lo < least || p.memsz > usize::MAX - lo { return false; }
+        let s = Span { lo, there: lo + extent_of(&p), end: lo + p.memsz, flags: p.flags };
+        let ghost before = out.list();
+        if !out.push(s) { return false; }
+        least = s.end;
+        proof {
+            let all = out.list();
+            assert(all == before.push(s));
+            assert forall|k: int| 0 <= k < all.len() implies
+                exists|j: int| 0 <= j < table.list().len() && describes(#[trigger] all[k], base, #[trigger] table.list()[j]) by {
+                if k == before.len() { assert(describes(all[k], base, table.list()[i - 1])); } else { assert(all[k] == before[k]); }
+            }
+        }
+    }
+    true
+}
+
+/// The last span that starts at or before this address.
+fn locate(spans: &Spans, at: usize) -> (r: Option<Span>)
+    ensures
+        r matches Some(s) ==> s.lo <= at && exists|k: int| 0 <= k < spans.list().len() && s == #[trigger] spans.list()[k],
+        // If one has the address, it is this one.
+        ordered(spans.list()) ==> forall|k: int| 0 <= k < spans.list().len() && (#[trigger] spans.list()[k]).lo <= at < spans.list()[k].end
+            ==> r == Some(spans.list()[k]),
+{
+    let (mut lo, mut hi) = (0usize, spans.len());
+    while lo < hi
+        invariant
+            lo <= hi <= spans.list().len(),
+            lo > 0 ==> spans.list()[lo - 1].lo <= at,
+            hi < spans.list().len() ==> at < spans.list()[hi as int].lo,
+        decreases hi - lo,
+    {
+        let mid = lo + (hi - lo) / 2;
+        let Some(s) = spans.item(mid) else { return None; };
+        if s.lo <= at { lo = mid + 1; } else { hi = mid; }
+    }
+    proof {
+        let all = spans.list();
+        if ordered(all) {
+            assert forall|k: int| 0 <= k < all.len() && (#[trigger] all[k]).lo <= at < all[k].end implies k == lo - 1 by {
+                if k < lo - 1 { assert(all[k].end <= all[lo - 1].lo); }
+                if k > lo { assert(all[lo as int].end <= all[k].lo); }
+            }
+        }
+    }
+    if lo == 0 { None } else { spans.item(lo - 1) }
+}
+
+/// Whether one segment with these flags has these bytes.
+fn covers(spans: &Spans, at: usize, n: usize, flags: u32) -> (r: bool)
+    ensures r ==> exists|k: int| 0 <= k < spans.list().len() && {
+        let s = #[trigger] spans.list()[k];
+        s.lo <= at && at + n <= s.there && s.flags & flags == flags
+    },
+{
+    match locate(spans, at) {
+        Some(s) => s.flags & flags == flags && at <= s.there && n <= s.there - at,
+        None => false,
+    }
+}
+
 /// An object in memory, and the segment that was used last.
 #[allow(dead_code)] // The ghost fields.
 pub struct Object<'a> {
     base: usize,
-    table: Table<'a>,
+    spans: &'a Spans,
     /// All segments were made writable, because relocations change the code.
     opened: bool,
     lo: usize,
@@ -57,6 +189,8 @@ impl<'a> Object<'a> {
     pub closed spec fn valid(self) -> bool {
         &&& self.lo <= self.hi && self.memory@.readable(self.lo as int, self.hi - self.lo)
         &&& self.write ==> self.memory@.writable(self.lo as int, self.hi - self.lo)
+        &&& lists(self.spans.list(), self.base, self.memory@.headers())
+        &&& self.memory@.base() == self.base && self.memory@.opened() == self.opened
     }
 
     pub closed spec fn memory(self) -> Memory {
@@ -72,15 +206,12 @@ impl<'a> Object<'a> {
         self.valid() && self.memory() == before.memory() && self.base() == before.base()
     }
 
-    /// # Safety
-    /// An object is mapped at `base` as the table says, each byte of its
-    /// segments that a file has to give is in the file, and nobody else changes
-    /// them during the checks. All of it is writable if `opened`.
-    unsafe fn new(base: usize, table: Table<'a>, opened: bool) -> (r: Self)
-        ensures r.valid(), r.base() == base,
+    /// The object that this memory is of, with its segments.
+    fn new(base: usize, spans: &'a Spans, opened: bool, Tracked(memory): Tracked<&'a Memory>) -> (r: Self)
+        requires lists(spans.list(), base, memory.headers()), memory.base() == base, memory.opened() == opened,
+        ensures r.valid(), r.base() == base, r.memory() == *memory,
     {
-        let memory = unsafe { memory() };
-        Self { base, table, opened, lo: 0, hi: 0, write: false, memory }
+        Self { base, spans, opened, lo: 0, hi: 0, write: false, memory: Tracked(memory) }
     }
 
     /// Whether one readable segment has these bytes.
@@ -104,23 +235,22 @@ impl<'a> Object<'a> {
             final(self).follows(*old(self)),
             r ==> final(self).lo <= at && at + n <= final(self).hi,
     {
-        let Some(mut headers) = self.table.headers() else { return false; };
-        while let Some(p) = headers.next()
-            invariant self.follows(*old(self)),
-            decreases headers.rest(),
-        {
-            if p.kind != PT_LOAD || p.flags & 4 == 0 { continue; }
-            let lo = self.base.wrapping_add(p.vaddr);
-            let Some(hi) = lo.checked_add(extent_of(&p)) else { continue; };
-            if at >= lo && at <= hi && n <= hi - at {
-                unsafe { segment(self.base, &p, self.opened, lo, hi, Tracked(*self.memory.borrow())) };
-                self.lo = lo;
-                self.hi = hi;
-                self.write = self.opened || p.flags & 2 != 0;
-                return true;
+        let Some(s) = locate(self.spans, at) else { return false; };
+        if s.flags & 4 == 0 || at > s.there || n > s.there - at { return false; }
+        proof {
+            let memory = *self.memory@;
+            let k = choose|k: int| 0 <= k < self.spans.list().len() && s == #[trigger] self.spans.list()[k];
+            assert(s == self.spans.list()[k]);
+            let i = choose|i: int| 0 <= i < memory.headers().len() && describes(self.spans.list()[k], self.base, #[trigger] memory.headers()[i]);
+            assert forall|p: int| s.lo <= p < s.there implies #[trigger] memory.reads(p) by { assert(memory.covers(i, p)); }
+            if self.opened || s.flags & 2 != 0 {
+                assert forall|p: int| s.lo <= p < s.there implies #[trigger] memory.writes(p) by { assert(memory.covers(i, p)); }
             }
         }
-        false
+        self.lo = s.lo;
+        self.hi = s.there;
+        self.write = self.opened || s.flags & 2 != 0;
+        true
     }
 
     /// Whether these bytes can be written.
@@ -138,7 +268,7 @@ impl<'a> Object<'a> {
         requires old(self).valid(),
         ensures
             final(self).follows(*old(self)),
-            r matches Some(row) ==> row@.holds(p, n as int),
+            r matches Some(row) ==> row@.holds(p, n as int) && tied(final(self).memory(), *row@, p, n as int),
     {
         let bytes = n.checked_mul(size_of::<T>())?;
         let align = align_of::<T>();
@@ -158,19 +288,42 @@ impl Word for u64 {}
 impl Word for usize {}
 impl Word for Sym {}
 
-/// The segments of one object in memory.
+/// The memory of one object, whose headers are these.
 #[cfg(verus_keep_ghost)]
 #[verifier::external_body]
 pub tracked struct Memory {}
 
 #[cfg(verus_keep_ghost)]
 impl Memory {
+    /// What was added to the addresses of the file.
+    pub uninterp spec fn base(self) -> usize;
+
+    /// The program headers.
+    pub uninterp spec fn headers(self) -> Seq<Phdr>;
+
+    /// All segments can be written.
+    pub uninterp spec fn opened(self) -> bool;
+
+    /// What is at an address before the relocations.
+    pub uninterp spec fn value<T>(self, address: int) -> T;
+
+    /// Segment `i` can be read and has this byte.
+    pub open spec fn covers(self, i: int, p: int) -> bool {
+        let h = self.headers()[i];
+        let lo = self.base().wrapping_add(h.vaddr);
+        0 <= i < self.headers().len() && h.kind == PT_LOAD && h.flags & 4 != 0 && lo <= p < lo + extent(h)
+    }
+
     /// The byte can be read. Only the linker writes to it before the object is
-    /// used, and only where a relocation says so.
-    pub uninterp spec fn reads(self, p: int) -> bool;
+    /// used, and only where a relocation says so. Nothing is at address zero.
+    pub open spec fn reads(self, p: int) -> bool {
+        p > 0 && exists|i: int| #[trigger] self.covers(i, p)
+    }
 
     /// The byte can be written as well.
-    pub uninterp spec fn writes(self, p: int) -> bool;
+    pub open spec fn writes(self, p: int) -> bool {
+        p > 0 && exists|i: int| #[trigger] self.covers(i, p) && (self.opened() || self.headers()[i].flags & 2 != 0)
+    }
 
     pub open spec fn readable(self, at: int, n: int) -> bool {
         0 <= n && at + n <= usize::MAX && forall|p: int| at <= p < at + n ==> #[trigger] self.reads(p)
@@ -186,10 +339,15 @@ impl Memory {
         requires
             0 <= n, self.readable(p@.addr as int, n * vstd::layout::size_of::<T>()),
             p@.addr as int % vstd::layout::align_of::<T>() as int == 0,
-        ensures r.holds(p, n),
+        ensures r.holds(p, n), tied(*self, *r, p, n),
     {
         unimplemented!()
     }
+}
+
+/// The first `n` cells of the row have the values that are at `p`.
+pub open spec fn tied<T>(memory: Memory, row: Row<T>, p: *const T, n: int) -> bool {
+    forall|i: int| 0 <= i < n ==> #[trigger] row.at(i) == memory.value::<T>(p@.addr + i * vstd::layout::size_of::<T>())
 }
 
 /// How many bytes of a segment are there. Behind the bytes of the file only a
@@ -198,86 +356,83 @@ pub open spec fn extent(p: Phdr) -> usize {
     if p.flags & 2 != 0 || p.memsz < p.filesz { p.memsz } else { p.filesz }
 }
 
-/// Where a segment is.
-pub open spec fn covers(base: usize, p: Phdr, lo: usize, hi: usize) -> bool {
-    p.kind == PT_LOAD && p.flags & 4 != 0 && lo == base.wrapping_add(p.vaddr) && hi == lo + extent(p)
-}
-
 fn extent_of(p: &Phdr) -> (r: usize)
     ensures r == extent(*p),
 {
     if p.flags & 2 != 0 || p.memsz < p.filesz { p.memsz } else { p.filesz }
 }
 
-/// The program headers in bytes that nobody changes.
-#[derive(Clone, Copy)]
-pub struct Table<'a> {
-    pub bytes: &'a [u8],
-    pub from: usize,
-    pub count: usize,
-    pub step: usize,
+/// How many bytes the file has to give.
+pub open spec fn used(p: Phdr) -> int {
+    if p.memsz < p.filesz { p.memsz as int } else { p.filesz as int }
 }
 
-impl<'a> Table<'a> {
-    fn headers(&self) -> Option<Headers<'a>> {
-        Headers::of_file(self.bytes, self.from, self.count, self.step)
-    }
+/// The segments can be mapped from a file of `size` bytes, counted in whole pages,
+/// so that each of their bytes is there: a page of the file goes where the header
+/// has it, and no segment lies in a page of an earlier one.
+pub open spec fn arranged(h: Seq<Phdr>, size: int, page: int) -> bool {
+    &&& page > 0
+    &&& forall|i: int| 0 <= i < h.len() && (#[trigger] h[i]).kind == PT_LOAD ==> sits(h[i], size, page)
+    &&& forall|i: int, j: int| 0 <= i < j < h.len() && (#[trigger] h[i]).kind == PT_LOAD && (#[trigger] h[j]).kind == PT_LOAD
+        ==> precedes(h[i], h[j], page)
 }
 
-/// Whether the loaded segments of a file of `size` bytes can be mapped so that
-/// each of their bytes is there, and none lies in a page of another segment.
-fn fits(table: &Table, size: usize, page: usize) -> bool {
-    let Some(mut headers) = table.headers() else { return false; };
+pub open spec fn sits(p: Phdr, size: int, page: int) -> bool {
+    &&& p.vaddr + p.memsz <= usize::MAX
+    &&& used(p) != 0 ==> p.vaddr as int % page == p.offset as int % page && p.offset + used(p) <= size
+}
+
+pub open spec fn precedes(a: Phdr, b: Phdr, page: int) -> bool {
+    exists|m: int| #[trigger] (m % page) == 0 && a.vaddr + a.memsz <= m <= b.vaddr
+}
+
+/// Whether the loaded segments of a file of `size` bytes are `arranged`.
+fn fits(table: &Table, size: usize, page: usize) -> (r: bool)
+    ensures r ==> arranged(table.list(), size as int, page as int),
+{
     if page == 0 { return false; }
-    let Some(size) = ceil(size, page) else { return false; };
     let mut end: usize = 0;
-    while let Some(p) = headers.next()
-        invariant page > 0,
-        decreases headers.rest(),
+    let mut i: usize = 0;
+    while i < table.len()
+        invariant
+            i <= table.list().len(), page > 0,
+            forall|j: int| 0 <= j < i && (#[trigger] table.list()[j]).kind == PT_LOAD ==>
+                sits(table.list()[j], size as int, page as int) && table.list()[j].vaddr + table.list()[j].memsz <= end,
+            forall|j: int, k: int| 0 <= j < k < i && (#[trigger] table.list()[j]).kind == PT_LOAD
+                && (#[trigger] table.list()[k]).kind == PT_LOAD ==> precedes(table.list()[j], table.list()[k], page as int),
+        decreases table.list().len() - i,
     {
+        let p = table.header(i);
+        i += 1;
         if p.kind != PT_LOAD { continue; }
         let start = floor(p.vaddr, page);
         let Some(stop) = p.vaddr.checked_add(p.memsz) else { return false; };
         let Some(stop) = ceil(stop, page) else { return false; };
         if start < end { return false; }
+        proof {
+            assert forall|j: int| 0 <= j < i - 1 && (#[trigger] table.list()[j]).kind == PT_LOAD implies
+                precedes(table.list()[j], p, page as int) by { assert(start as int % page as int == 0); }
+        }
         end = stop;
         let used = if p.memsz < p.filesz { p.memsz } else { p.filesz };
-        let Some(last) = floor(p.offset, page).checked_add(p.vaddr - start) else { return false; };
-        if used != 0 && (last > size || used > size - last) { return false; }
+        if used != 0 && (p.vaddr % page != p.offset % page || p.offset > size || used > size - p.offset) { return false; }
     }
     true
 }
 
 /// The end of the readable segment that has the address `at` of the file.
 fn segment_end(table: &Table, at: usize) -> Option<usize> {
-    let mut headers = table.headers()?;
-    while let Some(p) = headers.next()
-        decreases headers.rest(),
+    let mut i: usize = 0;
+    while i < table.len()
+        decreases table.list().len() - i,
     {
+        let p = table.header(i);
+        i += 1;
         if p.kind == PT_LOAD && p.flags & 4 != 0 && at >= p.vaddr && at - p.vaddr < extent_of(&p) {
             return p.vaddr.checked_add(extent_of(&p));
         }
     }
     None
-}
-
-/// Whether an object has these bytes in a segment that can be read.
-///
-/// # Safety
-/// As for `Object::new`.
-unsafe fn has(base: usize, table: Table, at: usize, n: usize) -> bool {
-    let mut o = unsafe { Object::new(base, table, false) };
-    o.has(at, n)
-}
-
-/// Whether one of the executable segments has this address.
-fn executes(mut headers: Headers, base: usize, at: usize) -> bool {
-    while let Some(p) = headers.next()
-        decreases headers.rest(),
-    {
-        if p.kind == PT_LOAD && p.flags & 1 != 0 && at.wrapping_sub(base.wrapping_add(p.vaddr)) < extent_of(&p) { return true; }
-    }
-    false
 }
 
 /// Bytes that no relocation may change.
@@ -445,6 +600,7 @@ fn sysv(o: &mut Object, p: *const u32) -> (r: Option<Hash>)
         r matches Some(h) ==> {
             let (row, n, m) = (h.row@, h.row@.at(0) as int, h.row@.at(1) as int);
             &&& row.holds(p, h.cells as int) && 2 + buckets(row.at(0)) <= h.cells && 2 + n + m <= h.cells
+            &&& tied(final(o).memory(), row, p, h.cells as int)
             &&& m == h.count
             &&& forall|b: int| 2 <= b < 2 + buckets(row.at(0)) ==> #[trigger] row.at(b) == 0 || linked(row, n, m, row.at(b) as int)
         },
@@ -461,7 +617,8 @@ fn sysv(o: &mut Object, p: *const u32) -> (r: Option<Hash>)
     let mut b: usize = 0;
     while b < all
         invariant
-            o.follows(*old(o)), row@.holds(p, cells as int), n == row@.at(0), m == row@.at(1), all == buckets(row@.at(0)),
+            o.follows(*old(o)), row@.holds(p, cells as int), tied(o.memory(), *row@, p, cells as int),
+            n == row@.at(0), m == row@.at(1), all == buckets(row@.at(0)),
             2 + all <= cells, 2 + n + m <= cells, b <= all,
             forall|j: int| 2 <= j < 2 + b ==> #[trigger] row@.at(j) == 0
                 || linked(*row@, n as int, m as int, row@.at(j) as int),
@@ -483,6 +640,8 @@ fn gnu(o: &mut Object, p: *const u32) -> (r: Option<(Hash, Ghost<Row<u64>>)>)
         r matches Some((h, bloom)) ==> {
             let row = h.row@;
             let first = 4 + 2 * row.at(2);
+            &&& tied(final(o).memory(), row, p, h.cells as int)
+            &&& tied(final(o).memory(), bloom@, place(p, 4) as *const u64, row.at(2) as int)
             &&& row.holds(p, h.cells as int) && row.at(2) > 0 && bloom@.holds(place(p, 4) as *const u64, row.at(2) as int)
             &&& first + buckets(row.at(0)) <= h.cells
             &&& h.count <= 0x1_0000_0000
@@ -507,7 +666,7 @@ fn gnu(o: &mut Object, p: *const u32) -> (r: Option<(Hash, Ghost<Row<u64>>)>)
     let mut b: usize = 0;
     while b < n
         invariant
-            o.follows(*old(o)), row@.holds(p, all), all == cells, table + n <= cells, b <= n, n == row@.at(0), first == row@.at(1),
+            o.follows(*old(o)), row@.holds(p, all), tied(o.memory(), *row@, p, all), all == cells, table + n <= cells, b <= n, n == row@.at(0), first == row@.at(1),
             last == 0 || first <= last,
             forall|j: int| table <= j < table + b ==> #[trigger] row@.at(j) == 0 || first <= row@.at(j) <= last,
         decreases n - b,
@@ -525,7 +684,7 @@ fn gnu(o: &mut Object, p: *const u32) -> (r: Option<(Hash, Ghost<Row<u64>>)>)
     let hashes = table + n;
     loop
         invariant
-            o.follows(*old(o)), row@.holds(p, all), all == cells, first == row@.at(1), first <= most <= last, hashes <= 0x4_0000_0000,
+            o.follows(*old(o)), row@.holds(p, all), tied(o.memory(), *row@, p, all), all == cells, first == row@.at(1), first <= most <= last, hashes <= 0x4_0000_0000,
         ensures hashes + (last - first) < cells && row@.at(hashes + (last - first)) & 1 != 0,
         decreases u32::MAX - last,
     {
@@ -561,6 +720,10 @@ pub struct Section {
     /// The stages use them one after the other. Address, bytes, and whether the entries have an addend.
     pub relocations: [(usize, usize, bool); 3],
     pub packed: (usize, usize),
+    /// Address and bytes of the program headers in memory and of the path of the
+    /// interpreter.
+    pub headers: (usize, usize),
+    pub path: (usize, usize),
 }
 
 /// The largest symbol that a table of relocations names.
@@ -645,10 +808,16 @@ pub open spec fn all_apt(base: usize, row: Row<usize>, table: (usize, usize, boo
     }
 }
 
+/// The words at the address of the table.
+pub open spec fn words_at(memory: Memory, row: Row<usize>, at: usize, bytes: usize) -> bool {
+    exists|p: *const usize| p@.addr == at && #[trigger] tied(memory, row, p, bytes as int / 8)
+}
+
 /// Each relocation of a table names one of the symbols and writes where it may.
 pub open spec fn relocates(memory: Memory, guards: Guards, base: usize, table: (usize, usize, bool), syms: Row<Sym>, count: int) -> bool {
     &&& table.1 % (if table.2 { 24usize } else { 16 }) == 0
-    &&& exists|row: Row<usize>| names_up_to(row, table, count - 1) && all_apt(base, row, table, syms)
+    &&& exists|row: Row<usize>| words_at(memory, row, table.0, table.1) && names_up_to(row, table, count - 1)
+        && all_apt(base, row, table, syms)
         && #[trigger] all_admitted(memory, guards, base, row, table, syms)
 }
 
@@ -685,10 +854,12 @@ fn targets(o: &mut Object, table: (usize, usize, bool), syms: *const Sym, count:
     let base = o.base;
     let ghost cells = bytes as int / 8;
     let ghost memory = o.memory();
+    proof { assert(p@.addr == at && tied(memory, *row@, p, bytes as int / 8)); assert(words_at(memory, *row@, at, bytes)); }
     let mut k: usize = 0;
     while k < n
         invariant
             o.valid(), o.memory() == memory, o.base() == base, memory == old(o).memory(), base == old(o).base(),
+            words_at(memory, *row@, at, bytes), at == table.0, bytes == table.1,
             symbols.holds(syms, count as int), guards.valid(),
             row@.holds(p, cells), n * step <= cells <= usize::MAX, k <= n, step == if addends { 3int } else { 2 },
             forall|j: int| 0 <= j < k ==> (#[trigger] row@.at(j * step + 1)) as u64 >> 32 < count,
@@ -737,7 +908,7 @@ fn packed(o: &mut Object, table: (usize, usize), guards: &Guards) -> (r: bool)
     requires old(o).valid(), guards.valid(),
     ensures
         final(o).follows(*old(o)),
-        r ==> exists|row: Row<usize>| #[trigger] all_packed(final(o).memory(), *guards, final(o).base(), row, table.1 as int / 8),
+        r ==> packs(final(o).memory(), *guards, final(o).base(), table),
 {
     let (at, bytes) = table;
     let n = bytes / 8;
@@ -745,11 +916,13 @@ fn packed(o: &mut Object, table: (usize, usize), guards: &Guards) -> (r: bool)
     let Some(row) = o.cells(p, n) else { return false; };
     let base = o.base;
     let ghost memory = o.memory();
+    proof { assert(p@.addr == at && tied(memory, *row@, p, bytes as int / 8)); assert(words_at(memory, *row@, at, bytes)); }
     let mut place: usize = 0;
     let mut k: usize = 0;
     while k < n
         invariant
             o.valid(), o.memory() == memory, o.base() == base, memory == old(o).memory(), base == old(o).base(), guards.valid(),
+            words_at(memory, *row@, at, bytes), at == table.0, bytes == table.1, n == bytes / 8,
             row@.holds(p, n as int), k <= n, place == relr_place(*row@, base, k as int),
             forall|j: int, b: usize, to: usize| 0 <= j < k && #[trigger] relr_names(*row@, base, j, b, to) ==>
                 word_free(memory, *guards, to),
@@ -780,7 +953,7 @@ fn packed(o: &mut Object, table: (usize, usize), guards: &Guards) -> (r: bool)
         }
         k += 1;
     }
-    proof { assert(all_packed(o.memory(), *guards, o.base(), *row@, n as int)); }
+    proof { assert(all_packed(o.memory(), *guards, o.base(), *row@, table)); }
     true
 }
 
@@ -788,9 +961,25 @@ pub open spec fn word_free(memory: Memory, guards: Guards, at: usize) -> bool {
     memory.writable(at as int, 8) && guards.free(at as int, 8)
 }
 
-pub open spec fn all_packed(memory: Memory, guards: Guards, base: usize, row: Row<usize>, n: int) -> bool {
-    forall|j: int, b: usize, to: usize| 0 <= j < n && #[trigger] relr_names(row, base, j, b, to) ==>
+/// The row has the words of this table, and each place that they name may be written.
+pub open spec fn all_packed(memory: Memory, guards: Guards, base: usize, row: Row<usize>, table: (usize, usize)) -> bool {
+    &&& words_at(memory, row, table.0, table.1)
+    &&& forall|j: int, b: usize, to: usize| 0 <= j < table.1 as int / 8 && #[trigger] relr_names(row, base, j, b, to) ==>
         word_free(memory, guards, to)
+}
+
+/// The packed relocations write only where they may.
+pub open spec fn packs(memory: Memory, guards: Guards, base: usize, table: (usize, usize)) -> bool {
+    exists|row: Row<usize>| #[trigger] all_packed(memory, guards, base, row, table)
+}
+
+/// The rows of the image are the cells at the addresses of the tables.
+pub open spec fn found(memory: Memory, image: Image, t: Tables) -> bool {
+    &&& tied(memory, image.syms, t.syms, image.count) && tied(memory, image.strings, t.strings, image.bytes)
+    &&& t.hash@.addr != 0 ==> tied(memory, image.hash, t.hash, image.cells)
+    &&& t.ghash@.addr != 0 ==> tied(memory, image.ghash, t.ghash, image.gcells)
+        && tied(memory, image.bloom, place(t.ghash, 4) as *const u64, image.ghash.at(2) as int)
+    &&& t.versym@.addr != 0 ==> tied(memory, image.versym, t.versym, image.count)
 }
 
 /// What the tables of an object are after the checks.
@@ -810,6 +999,7 @@ fn tables<'a>(o: &mut Object<'a>, s: &Section, least: usize) -> (r: Option<Known
     ensures
         final(o).follows(*old(o)),
         r matches Some(k) ==> {
+            &&& found(final(o).memory(), k.image@, s.tables)
             &&& k.image@.describes(s.tables) && k.image@.count == k.count && k.image@.syms == *k.symbols@
             &&& k.image@.bytes == s.strings && k.count > least
             &&& s.tables.hash@.addr != 0 ==> k.hash == 4 * k.image@.cells
@@ -847,7 +1037,7 @@ fn tables<'a>(o: &mut Object<'a>, s: &Section, least: usize) -> (r: Option<Known
     let mut i: usize = 0;
     while i < count
         invariant
-            o.follows(*old(o)), symbols@.holds(t.syms, count as int), i <= count,
+            o.follows(*old(o)), symbols@.holds(t.syms, count as int), tied(o.memory(), *symbols@, t.syms, count as int), i <= count,
             forall|j: int| 0 <= j < i ==> (#[trigger] symbols@.at(j)).name < s.strings,
         decreases count - i,
     {
@@ -877,34 +1067,32 @@ fn tables<'a>(o: &mut Object<'a>, s: &Section, least: usize) -> (r: Option<Known
     Some(Known { count, hash, ghash, symbols, image: Ghost(image) })
 }
 
-/// Tags and values, and a tag of zero.
-pub open spec fn vector(row: Row<usize>, p: *const usize, n: int) -> bool {
-    row.holds(p, n) && n % 2 == 1 && row.at(n - 1) == 0
-}
-
-/// The dynamic section, if it ends where it can be read. The bytes of it.
-fn section(o: &mut Object, at: usize) -> (r: Option<usize>)
+/// The dynamic section, if it ends where it can be read: how many pairs there are
+/// before the tag of zero.
+fn section<'a>(o: &mut Object<'a>, p: *const usize) -> (r: Option<(usize, Tracked<&'a Row<usize>>)>)
     requires old(o).valid(),
     ensures
         final(o).follows(*old(o)),
-        r matches Some(n) ==> n % 8 == 0 && exists|row: Row<usize>, p: *const usize| p@.addr == at && #[trigger] vector(row, p, n as int / 8),
+        r matches Some((n, row)) ==> {
+            &&& 16 * n + 8 <= usize::MAX && row@.holds(p, 2 * n + 1) && row@.at(2 * n) == 0
+            &&& tied(final(o).memory(), *row@, p, 2 * n + 1)
+        },
 {
-    let p = exposed::<usize>(at);
-    let cells = o.rest(at)? / 8;
+    let cells = o.rest(p.addr())? / 8;
     let row = o.cells(p, cells)?;
     let mut i: usize = 0;
     while i < cells
-        invariant p@.addr == at, o.follows(*old(o)), row@.holds(p, cells as int), i % 2 == 0, cells <= usize::MAX / 8,
+        invariant
+            o.follows(*old(o)), row@.holds(p, cells as int), tied(o.memory(), *row@, p, cells as int),
+            i % 2 == 0, cells <= usize::MAX / 8,
         decreases cells - i,
     {
         if get(p, i, Ghost(cells as int), row) == 0 {
             proof {
                 fewer(*row@, p, cells as int, i + 1);
-                assert((i + 1) * 8 / 8 == i + 1 && ((i + 1) * 8) % 8 == 0);
-                assert(row@.at(i as int) == 0);
-                assert(vector(*row@, p, (i + 1) as int));
+                assert(2 * (i as int / 2) == i);
             }
-            return Some((i + 1) * 8);
+            return Some((i / 2, row));
         }
         if cells - i < 2 { return None; }
         i += 2;
@@ -924,7 +1112,7 @@ proof fn fewer<T>(row: Row<T>, p: *const T, n: int, k: int)
 /// What the checks establish: the tables keep what the searches need, and every
 /// relocation names a symbol and writes where nothing of all this is.
 pub open spec fn sound(memory: Memory, base: usize, s: Section, image: Image, guards: Guards) -> bool {
-    &&& image.describes(s.tables)
+    &&& image.describes(s.tables) && found(memory, image, s.tables)
     &&& guards.has(s.at as int, s.at + s.bytes)
     &&& guards.has(s.tables.syms@.addr as int, s.tables.syms@.addr + 24 * image.count)
     &&& guards.has(s.tables.strings@.addr as int, s.tables.strings@.addr + image.bytes)
@@ -937,7 +1125,9 @@ pub open spec fn sound(memory: Memory, base: usize, s: Section, image: Image, gu
         &&& relocates(memory, guards, base, table, image.syms, image.count)
     }
     &&& guards.has(s.packed.0 as int, s.packed.0 + s.packed.1)
-    &&& exists|row: Row<usize>| #[trigger] all_packed(memory, guards, base, row, s.packed.1 as int / 8)
+    &&& packs(memory, guards, base, s.packed)
+    &&& guards.has(s.headers.0 as int, s.headers.0 + s.headers.1)
+    &&& guards.has(s.path.0 as int, s.path.0 + s.path.1)
 }
 
 /// Guard a table that can be read.
@@ -982,6 +1172,7 @@ fn object(o: &mut Object, s: &Section) -> (r: bool)
         || !guard(o, &mut guards, s.relocations[1].0, s.relocations[1].1)
         || !guard(o, &mut guards, s.relocations[2].0, s.relocations[2].1)
         || !guard(o, &mut guards, s.packed.0, s.packed.1)
+        || !guard(o, &mut guards, s.headers.0, s.headers.1) || !guard(o, &mut guards, s.path.0, s.path.1)
     {
         return false;
     }
@@ -1013,6 +1204,7 @@ fn object(o: &mut Object, s: &Section) -> (r: bool)
 pub struct Rest {
     pub template: usize,
     pub files: usize,
+    pub size: usize,
     pub relro: usize,
     pub sealed: usize,
     pub headers: usize,
@@ -1036,7 +1228,6 @@ mod tag {
     pub const REL: usize = 17;
     pub const RELSZ: usize = 18;
     pub const PLTREL: usize = 20;
-    pub const TEXTREL: usize = 22;
     pub const JMPREL: usize = 23;
     pub const INIT_ARRAY: usize = 25;
     pub const FINI_ARRAY: usize = 26;
@@ -1051,8 +1242,55 @@ mod tag {
 
 type Values = Tags<37>;
 
+/// The value of a tag, or zero.
+pub open spec fn number(v: Option<usize>) -> usize {
+    match v { Some(v) => v, None => 0 }
+}
+
+/// Where the value of a tag points to, or null.
+pub open spec fn target(base: usize, v: Option<usize>) -> usize {
+    match v { Some(v) => base.wrapping_add(v), None => 0 }
+}
+
+pub open spec fn part_of(base: usize, at: Option<usize>, size: Option<usize>, none: usize) -> (usize, usize) {
+    (if number(size) == 0 { none } else { base.wrapping_add(number(at)) }, number(size))
+}
+
+/// The dynamic section at `at` has these `n` pairs and gives these numbers: of each
+/// tag the last pair counts, and of the two with large numbers the first one.
+pub open spec fn says(row: Row<usize>, n: int, base: usize, at: usize, s: Section) -> bool {
+    let tag = |key: usize| last(row, 0, n, key);
+    &&& s.at == at && s.bytes == 16 * n + 8 && row.at(2 * n) == 0
+    &&& s.tables.syms@.addr == base.wrapping_add(number(tag(tag::SYMTAB)))
+    &&& s.tables.strings@.addr == base.wrapping_add(number(tag(tag::STRTAB)))
+    &&& s.strings == number(tag(tag::STRSZ))
+    &&& s.tables.hash@.addr == target(base, tag(tag::HASH))
+    &&& s.tables.ghash@.addr == target(base, first(row, 0, n, tag::GNU_HASH))
+    &&& s.tables.versym@.addr == target(base, first(row, 0, n, tag::VERSYM))
+    &&& s.relocations[0].2 == (number(tag(tag::PLTREL)) == tag::RELA) && !s.relocations[1].2 && s.relocations[2].2
+    &&& (s.relocations[0].0, s.relocations[0].1) == part_of(base, tag(tag::JMPREL), tag(tag::PLTRELSZ), at)
+    &&& (s.relocations[1].0, s.relocations[1].1) == part_of(base, tag(tag::REL), tag(tag::RELSZ), at)
+    &&& (s.relocations[2].0, s.relocations[2].1) == part_of(base, tag(tag::RELA), tag(tag::RELASZ), at)
+    &&& s.packed == part_of(base, tag(tag::RELR), tag(tag::RELRSZ), at)
+}
+
+/// What is known about an object that can be used: its dynamic section is the one
+/// at `at` in this memory, and the tables that it gives are sound.
+pub open spec fn known(memory: Memory, at: usize, own: usize, row: Row<usize>, n: int, s: Section, image: Image, guards: Guards) -> bool {
+    &&& words_at(memory, row, at, (16 * n + 8) as usize) && says(row, n, memory.base(), at, s)
+    &&& sound(memory, memory.base(), s, image, guards)
+    // No relocation changes the headers in memory.
+    &&& own != 0 && memory.headers().len() != 0 ==> s.headers.0 == own && s.headers.1 >= HEADER
+}
+
+pub open spec fn settled(memory: Memory, at: usize, own: usize) -> bool {
+    exists|row: Row<usize>, n: int, s: Section, image: Image, guards: Guards| #[trigger] known(memory, at, own, row, n, s, image, guards)
+}
+
 /// Where a table is that a tag gives; one without bytes is at `none`.
-fn part(base: usize, values: &Values, at: usize, size: usize, none: usize) -> (usize, usize) {
+fn part(base: usize, values: &Values, at: usize, size: usize, none: usize) -> (r: (usize, usize))
+    ensures r == part_of(base, values.value(at), values.value(size), none),
+{
     let bytes = values.get(size);
     (if bytes == 0 { none } else { base.wrapping_add(values.get(at)) }, bytes)
 }
@@ -1064,30 +1302,28 @@ fn sized(v: &Values) -> bool {
         && (!v.has(tag::RELA) || v.has(tag::RELASZ))
 }
 
-/// Whether an object in memory can be used.
-///
-/// # Safety
-/// As for `Object::new`. Only a file that the kernel mapped keeps its code
-/// read-only although it wants relocations there.
-unsafe fn usable(base: usize, dynv: usize, table: Table, kernel: bool, x: &Rest) -> (r: bool)
-    ensures r ==> exists|memory: Memory, s: Section, image: Image, guards: Guards|
-        s.at == dynv && #[trigger] sound(memory, base, s, image, guards),
+/// Whether an object in memory can be used, and if so, whether the path of its
+/// interpreter is a string, if it has one. Its headers have `own` bytes.
+fn usable(o: &mut Object, dynv: usize, own: usize, x: &Rest) -> (r: Option<bool>)
+    requires old(o).valid(), own != 0 <==> old(o).memory().headers().len() != 0, own != 0 ==> own >= HEADER,
+    ensures final(o).follows(*old(o)), r is Some ==> settled(final(o).memory(), dynv, x.headers),
 {
-    let mut o = unsafe { Object::new(base, table, false) };
-    let Some(bytes) = section(&mut o, dynv) else { return false; };
+    let ghost memory = o.memory();
+    let base = o.base;
     let start = exposed::<usize>(dynv);
-    // It ends with a tag of zero, as `section` has shown.
-    let v = Values::read(unsafe { Pairs::new(start) });
-    if !sized(&v) { return false; }
-    if !kernel && v.has(tag::TEXTREL) { o = unsafe { Object::new(base, table, true) }; }
-    let ghash = search(unsafe { Pairs::new(start) }, tag::GNU_HASH);
-    let versym = search(unsafe { Pairs::new(start) }, tag::VERSYM);
+    let (pairs, row) = section(o, start)?;
+    let ghost n = pairs as int;
+    let v = Values::read(Pairs::of(start, Ghost(n), row));
+    if !sized(&v) { return None; }
+    let ghash = search(Pairs::of(start, Ghost(n), row), tag::GNU_HASH);
+    let versym = search(Pairs::of(start, Ghost(n), row), tag::VERSYM);
     let plt = part(base, &v, tag::JMPREL, tag::PLTRELSZ, dynv);
     let rel = part(base, &v, tag::REL, tag::RELSZ, dynv);
     let rela = part(base, &v, tag::RELA, tag::RELASZ, dynv);
+    let named = if x.interpreter == 0 { None } else { path(o, x.interpreter) };
     let s = Section {
         at: dynv,
-        bytes,
+        bytes: 16 * pairs + 8,
         tables: Tables {
             syms: exposed(base.wrapping_add(v.get(tag::SYMTAB))),
             strings: exposed(base.wrapping_add(v.get(tag::STRTAB))),
@@ -1098,201 +1334,227 @@ unsafe fn usable(base: usize, dynv: usize, table: Table, kernel: bool, x: &Rest)
         strings: v.get(tag::STRSZ),
         relocations: [(plt.0, plt.1, v.get(tag::PLTREL) == tag::RELA), (rel.0, rel.1, false), (rela.0, rela.1, true)],
         packed: part(base, &v, tag::RELR, tag::RELRSZ, dynv),
+        headers: if x.headers == 0 || own == 0 { (dynv, 0) } else { (x.headers, own) },
+        path: match named { Some(n) => (x.interpreter, n), None => (dynv, 0) },
     };
-    if !object(&mut o, &s) { return false; }
-    let ghost memory = o.memory();
+    if !object(o, &s) { return None; }
     proof {
         let (image, guards) = choose|image: Image, guards: Guards| #[trigger] sound(memory, base, s, image, guards);
         assert(sound(memory, base, s, image, guards));
+        assert((16 * n + 8) as usize as int / 8 == 2 * n + 1);
+        assert(tied(memory, *row@, start, 2 * n + 1));
+        assert(words_at(memory, *row@, dynv, (16 * n + 8) as usize));
+        assert(known(memory, dynv, x.headers, *row@, n, s, image, guards));
     }
-    let mut names = unsafe { Pairs::new(start) };
+    let mut names = Pairs::of(start, Ghost(n), row);
     while let Some((key, value)) = names.next()
-        invariant o.valid(),
+        invariant o.follows(*old(o)),
         decreases names.left(),
     {
-        if (key == tag::NEEDED || key == tag::RPATH || key == tag::RUNPATH) && value >= s.strings { return false; }
+        if (key == tag::NEEDED || key == tag::RPATH || key == tag::RUNPATH) && value >= s.strings { return None; }
     }
     let first = part(base, &v, tag::INIT_ARRAY, tag::INIT_ARRAYSZ, dynv);
     let last = part(base, &v, tag::FINI_ARRAY, tag::FINI_ARRAYSZ, dynv);
-    if first.0 % 8 != 0 || !o.has(first.0, first.1) || last.0 % 8 != 0 || !o.has(last.0, last.1) { return false; }
-    if x.files != 0 && !o.has(x.template, x.files) { return false; }
+    if first.0 % 8 != 0 || !o.has(first.0, first.1) || last.0 % 8 != 0 || !o.has(last.0, last.1) { return None; }
+    // The template is copied into memory of `size` bytes.
+    if x.files > x.size || x.files != 0 && !o.has(x.template, x.files) { return None; }
     if x.sealed != 0 {
         let from = x.relro.wrapping_sub(x.at);
-        if from > x.len || x.sealed > x.len - from { return false; }
+        if from > x.len || x.sealed > x.len - from { return None; }
     }
-    if x.headers != 0 && table.count != 0 {
-        let Some(size) = (table.count - 1).checked_mul(table.step) else { return false; };
-        let Some(size) = size.checked_add(HEADER) else { return false; };
-        if !o.has(x.headers, size) { return false; }
-    }
-    x.interpreter == 0 || path(&mut o, x.interpreter)
+    Some(x.interpreter == 0 || named.is_some())
 }
 
-/// Whether an object that was mapped from a file can be used.
+/// Whether an object that was mapped from a file can be used, and whether the path
+/// of its interpreter is a string.
 ///
 /// # Safety
-/// As for `Object::new`.
-#[allow(clippy::too_many_arguments)]
-pub unsafe fn admits(bytes: &[u8], from: usize, count: usize, step: usize, m: &Mapped, s: &Survey) -> bool {
+/// As for `memory`: it was mapped as `Mapped` says.
+pub unsafe fn admits(table: &Table, size: usize, page: usize, m: &Mapped, s: &Survey, spans: &mut Spans) -> (r: Option<bool>)
+    requires arranged(table.list(), size as int, page as int),
+    ensures r is Some ==> lists(final(spans).list(), m.base, table.list()) && exists|memory: Memory| {
+        &&& memory.base() == m.base && memory.headers() == table.list()
+        &&& #[trigger] settled(memory, m.dynv, m.phdr)
+    },
+{
+    let _ = (size, page);
     let (lo, hi) = s.relro;
     let x = Rest {
         template: m.base.wrapping_add(s.tls),
         files: if s.tls_size == 0 { 0 } else { s.tls_files },
+        size: s.tls_size,
         relro: m.base.wrapping_add(lo),
         sealed: hi.wrapping_sub(lo),
         headers: m.phdr,
-        interpreter: 0,
+        interpreter: m.interpreter,
         at: m.at,
         len: m.len,
     };
-    unsafe { usable(m.base, m.dynv, Table { bytes, from, count, step }, false, &x) }
+    if !collect(m.base, table, spans) { return None; }
+    let memory = unsafe { memory(m.base, table, m.opened, Ghost(size as int), Ghost(page as int)) };
+    let mut o = Object::new(m.base, spans, m.opened, memory);
+    usable(&mut o, m.dynv, table.span(), &x)
 }
 
 /// Whether an object that the kernel mapped can be used.
 ///
 /// # Safety
-/// As for `Object::new`.
-unsafe fn usable_program(table: Table, base: usize, dynv: usize, page: usize, x: &Rest) -> bool {
-    // The kernel does not mind segments that cover each other.
-    fits(&table, isize::MAX as usize, page) && table.placed(base, x.headers) && table.agrees() && unsafe { usable(base, dynv, table, true, x) }
-}
-
-impl<'a> Table<'a> {
-    /// Whether the headers at `at` belong to a segment of an object at `base`. The
-    /// base is wrong if a program that can lie anywhere has no entry for them.
-    fn placed(&self, base: usize, at: usize) -> bool {
-        let Some(mut headers) = self.headers() else { return false; };
-        while let Some(p) = headers.next()
-            decreases headers.rest(),
-        {
-            let from = at.wrapping_sub(base.wrapping_add(p.vaddr));
-            if p.kind == PT_LOAD && from < p.filesz && self.bytes.len() <= p.filesz - from { return true; }
-        }
-        false
-    }
-
-    /// Whether the entry for the headers themselves has the place that their
-    /// segment gives them. The base of a program comes from this entry.
-    fn agrees(&self) -> bool {
-        let Some(mut headers) = self.headers() else { return false; };
-        while let Some(own) = headers.next()
-            decreases headers.rest(),
-        {
-            if own.kind != PT_PHDR { continue; }
-            let Some(mut parts) = self.headers() else { return false; };
-            while let Some(p) = parts.next()
-                decreases parts.rest(),
-            {
-                if p.kind == PT_LOAD && own.vaddr >= p.vaddr && own.vaddr - p.vaddr < p.filesz {
-                    return own.vaddr - p.vaddr == own.offset.wrapping_sub(p.offset);
-                }
-            }
-            return false;
-        }
-        true
-    }
-}
-
-/// Whether the segments of a file can be mapped so that every byte is there.
-pub fn mappable(fd: i32, bytes: &[u8], from: usize, count: usize, step: usize, page: usize) -> bool {
-    match file_size(fd) {
-        Some(size) => fits(&Table { bytes, from, count, step }, size, page),
-        None => false,
-    }
-}
-
-/// How many bytes from the lowest address on can be read where `at` is.
-pub fn reach(bytes: &[u8], from: usize, count: usize, step: usize, at: usize, low: usize, len: usize) -> (r: Option<usize>)
-    ensures r matches Some(n) ==> n <= len,
+/// As for `memory`: the kernel mapped it.
+unsafe fn usable_program(table: &Table, base: usize, dynv: usize, page: usize, x: &Rest, spans: &mut Spans) -> (r: bool)
+    ensures r ==> lists(final(spans).list(), base, table.list()) && exists|memory: Memory| {
+        &&& memory.base() == base && memory.headers() == table.list()
+        &&& #[trigger] settled(memory, dynv, x.headers)
+    },
 {
-    let end = segment_end(&Table { bytes, from, count, step }, at)?;
-    if end < low { return None; }
-    if end - low < len { Some(end - low) } else { Some(len) }
+    // The kernel does not mind segments that cover each other. It has looked at
+    // the size of the file.
+    let size = isize::MAX as usize;
+    if !fits(table, size, page) || !placed(table, base, x.headers) || !agrees(table) || !collect(base, table, spans) { return false; }
+    let memory = unsafe { memory(base, table, false, Ghost(size as int), Ghost(page as int)) };
+    let mut o = Object::new(base, spans, false, memory);
+    match usable(&mut o, dynv, table.span(), x) { Some(named) => named, None => false }
 }
 
-/// Whether a string is there.
-fn path(o: &mut Object, at: usize) -> bool
-    requires old(o).valid(),
-{
-    let p = exposed::<u8>(at);
-    let Some(n) = o.rest(at) else { return false; };
-    let Some(row) = o.cells(p, n) else { return false; };
+/// Whether the headers at `at` belong to a segment of an object at `base`. The
+/// base is wrong if a program that can lie anywhere has no entry for them.
+fn placed(table: &Table, base: usize, at: usize) -> bool {
     let mut i: usize = 0;
-    while i < n
-        invariant row@.holds(p, n as int),
-        decreases n - i,
+    while i < table.len()
+        decreases table.list().len() - i,
     {
-        if get(p, i, Ghost(n as int), row) == 0 { return true; }
+        let p = table.header(i);
         i += 1;
+        let from = at.wrapping_sub(base.wrapping_add(p.vaddr));
+        if p.kind == PT_LOAD && from < p.filesz && table.span() <= p.filesz - from { return true; }
     }
     false
 }
 
+/// Whether the entry for the headers themselves has the place that their
+/// segment gives them. The base of a program comes from this entry.
+fn agrees(table: &Table) -> bool {
+    let mut i: usize = 0;
+    while i < table.len()
+        decreases table.list().len() - i,
+    {
+        let own = table.header(i);
+        i += 1;
+        if own.kind != PT_PHDR { continue; }
+        i = 0;
+        while i < table.len()
+            decreases table.list().len() - i,
+        {
+            let p = table.header(i);
+            i += 1;
+            if p.kind == PT_LOAD && own.vaddr >= p.vaddr && own.vaddr - p.vaddr < p.filesz {
+                return own.vaddr - p.vaddr == own.offset.wrapping_sub(p.offset);
+            }
+        }
+        return false;
+    }
+    true
+}
+
+/// The size of a file in whole pages, if its segments can be mapped so that every
+/// byte is there.
+pub fn mappable(fd: i32, table: &Table, page: usize) -> (r: Option<usize>)
+    ensures r matches Some(size) ==> arranged(table.list(), size as int, page as int),
+{
+    let size = ceil(file_size(fd)?, page)?;
+    if fits(table, size, page) { Some(size) } else { None }
+}
+
+/// How many bytes from the lowest address on can be read where `at` is.
+pub fn reach(table: &Table, at: usize, low: usize, len: usize) -> (r: Option<usize>)
+    ensures r matches Some(n) ==> n <= len,
+{
+    let end = segment_end(table, at)?;
+    if end < low { return None; }
+    if end - low < len { Some(end - low) } else { Some(len) }
+}
+
+/// How many bytes the string there has, with the zero byte.
+fn path(o: &mut Object, at: usize) -> (r: Option<usize>)
+    requires old(o).valid(),
+    ensures final(o).follows(*old(o)),
+{
+    let p = exposed::<u8>(at);
+    let n = o.rest(at)?;
+    let row = o.cells(p, n)?;
+    let mut i: usize = 0;
+    while i < n
+        invariant o.follows(*old(o)), row@.holds(p, n as int),
+        decreases n - i,
+    {
+        if get(p, i, Ghost(n as int), row) == 0 { return Some(i + 1); }
+        i += 1;
+    }
+    None
+}
+
+/// The memory of an object.
+///
 /// # Safety
-/// As for `Object::new`.
+/// The kernel has mapped an object with these headers at `base`, from a file that has
+/// `size` bytes, counted in whole pages, and all of it is writable if `opened`. The
+/// precondition says how the headers have to be for that. Nobody else changes the
+/// memory during the checks.
 #[verifier::external_body]
-unsafe fn memory<'a>() -> Tracked<&'a Memory> {
+unsafe fn memory<'a>(base: usize, table: &Table, opened: bool, size: Ghost<int>, page: Ghost<int>) -> (r: Tracked<&'a Memory>)
+    requires arranged(table.list(), size@, page@),
+    ensures r@.base() == base, r@.headers() == table.list(), r@.opened() == opened,
+{
+    let _ = (base, table, opened, size, page);
     Tracked::assume_new()
 }
 
-/// The segment that a program header describes.
-///
-/// # Safety
-/// It is one of the headers of the object that `memory` is for.
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn segment(base: usize, p: &Phdr, opened: bool, lo: usize, hi: usize, Tracked(memory): Tracked<&Memory>)
-    requires covers(base, *p, lo, hi),
-    ensures
-        memory.readable(lo as int, hi - lo),
-        opened || p.flags & 2 != 0 ==> memory.writable(lo as int, hi - lo),
-{
-    let _ = (base, p, opened, lo, hi);
-}
-
 /// A pointer to memory of the object, which the linker got as a number.
-#[verifier::external_body]
 #[inline(always)]
 fn exposed<T>(at: usize) -> (p: *const T)
     ensures p@.addr == at,
 {
-    ptr::with_exposed_provenance(at)
+    proof { broadcast use vstd::raw_ptr::group_raw_ptr_axioms; }
+    with_exposed_provenance::<T>(at, Tracked(IsExposed::null()))
 }
 
 }
 
-/// The headers in the memory of a recorded object.
-unsafe fn table(d: *const Dso) -> Table<'static> {
-    unsafe {
-        let (count, step) = ((*d).phnum, (*d).phentsize);
-        let len = if count == 0 || (*d).phdr.is_null() {
-            0
-        } else {
-            (count - 1) * step + HEADER
-        };
-        let at = if len == 0 {
-            ptr::dangling()
-        } else {
-            (*d).phdr.cast()
-        };
-        // SAFETY: the kernel gave them, or `usable` has found them in a segment
-        // that can be read.
-        let bytes = core::slice::from_raw_parts(at, len);
-        Table {
-            bytes,
-            from: 0,
-            count,
-            step,
-        }
+/// The headers in the memory of an object that the kernel mapped.
+unsafe fn table(d: &Dso) -> Option<Table<'static>> {
+    let (count, step) = (d.phnum, d.phentsize);
+    if count == 0 || d.phdr.is_null() {
+        return None;
     }
+    let len = (count - 1) * step + HEADER;
+    // SAFETY: the kernel says in AT_PHDR where they are. No relocation has been
+    // made yet, and `usable` refuses one that changes them.
+    let bytes = unsafe { core::slice::from_raw_parts(d.phdr.cast(), len) };
+    Table::new(bytes, 0, count, step)
+}
+
+/// Find the segments of the interpreter or of the kernel's object, about which
+/// nothing is checked.
+pub(crate) unsafe fn record(d: &mut Dso) -> bool {
+    // SAFETY: the kernel mapped it.
+    match unsafe { table(d) } {
+        Some(table) => collect(d.base, &table, &mut d.spans),
+        None => false,
+    }
+}
+
+/// Give the list of segments back.
+pub(crate) unsafe fn forget(d: *mut Dso) {
+    // SAFETY: the caller owns the object, and the list came from the allocator.
+    unsafe { release((*d).spans.take()) }
 }
 
 /// Whether the program that the kernel mapped can be used. The path of its
 /// interpreter is at `interpreter`.
-pub(crate) unsafe fn program(d: &Dso, interpreter: usize) -> bool {
+pub(crate) unsafe fn program(d: &mut Dso, interpreter: usize) -> bool {
     let x = Rest {
         template: d.tls.image,
         files: if d.tls.size == 0 { 0 } else { d.tls.files },
+        size: d.tls.size,
         relro: d.base.wrapping_add(d.relro.0),
         sealed: d.relro.1.wrapping_sub(d.relro.0),
         headers: d.phdr.addr(),
@@ -1301,19 +1563,36 @@ pub(crate) unsafe fn program(d: &Dso, interpreter: usize) -> bool {
         len: d.map_len,
     };
     // SAFETY: the kernel mapped it as its headers say.
-    unsafe { usable_program(table(d), d.base, d.dynv.addr(), STATE.page, &x) }
+    unsafe {
+        let Some(table) = table(d) else {
+            return false;
+        };
+        usable_program(&table, d.base, d.dynv.addr(), STATE.page, &x, &mut d.spans)
+    }
 }
 
 /// Whether the program can start at this address.
 pub(crate) unsafe fn enters(d: *const Dso, at: usize) -> bool {
     // SAFETY: the object is recorded.
-    unsafe { executes(Dso::headers(d), (*d).base, at) }
+    covers(unsafe { &(*d).spans }, at, 1, 1)
 }
 
-/// Whether the definition of a copied symbol has all of its bytes.
-pub(crate) unsafe fn copyable(d: *mut Dso, at: usize, n: usize) -> bool {
+/// Whether a segment of the object has this address.
+pub(crate) unsafe fn contains(d: *const Dso, at: usize) -> bool {
     // SAFETY: the object is recorded.
-    unsafe { has((*d).base, table(d), at, n) }
+    locate(unsafe { &(*d).spans }, at).is_some_and(|s| at < s.end)
+}
+
+/// Whether these bytes of the object can be read.
+pub(crate) unsafe fn copyable(d: *const Dso, at: usize, n: usize) -> bool {
+    // SAFETY: the object is recorded.
+    covers(unsafe { &(*d).spans }, at, n, 4)
+}
+
+/// Whether these bytes of the object can be read and written.
+pub(crate) unsafe fn writable(d: *const Dso, at: usize, n: usize) -> bool {
+    // SAFETY: the object is recorded.
+    covers(unsafe { &(*d).spans }, at, n, 6)
 }
 
 /// Whether the constructors and destructors of a relocated object are functions
@@ -1321,7 +1600,7 @@ pub(crate) unsafe fn copyable(d: *mut Dso, at: usize, n: usize) -> bool {
 pub(crate) unsafe fn callable(d: *mut Dso) -> bool {
     let function = |at: usize| {
         // SAFETY: the objects are recorded.
-        Chain(unsafe { STATE.head }).any(|q| unsafe { executes(Dso::headers(q), (*q).base, at) })
+        Chain(unsafe { STATE.head }).any(|q| unsafe { enters(q, at) })
     };
     // SAFETY: the object is recorded, and `usable` has looked at its arrays.
     unsafe {

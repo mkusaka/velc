@@ -8,6 +8,8 @@
 use super::memory::{Row, cell, get, load, load_half, put};
 #[cfg(verus_keep_ghost)]
 use super::memory::{half, word};
+#[cfg(verus_keep_ghost)]
+use super::mapping::{half_of, short_of, word_of};
 use vstd::prelude::*;
 
 verus! {
@@ -34,17 +36,168 @@ pub open spec fn written(p: Phdr, row: Row<u8>, i: int) -> bool {
 
 pub const HEADER: usize = 56;
 
+/// The header of a file with these numbers from byte `i` on.
+pub open spec fn header_at(b: Seq<u8>, i: int) -> Phdr {
+    Phdr {
+        kind: half_of(b, i), flags: half_of(b, i + 4), offset: word_of(b, i + 8), vaddr: word_of(b, i + 16),
+        paddr: word_of(b, i + 24), filesz: word_of(b, i + 32), memsz: word_of(b, i + 40), align: word_of(b, i + 48),
+    }
+}
+
+#[inline(always)]
+fn four(b: &[u8], i: usize) -> (r: u32)
+    requires i + 4 <= b@.len() <= usize::MAX,
+    ensures r == half_of(b@, i as int),
+{
+    ((b[i] as u16) | (b[i + 1] as u16) << 8) as u32 | (((b[i + 2] as u16) | (b[i + 3] as u16) << 8) as u32) << 16
+}
+
+#[inline(always)]
+fn eight(b: &[u8], i: usize) -> (r: usize)
+    requires i + 8 <= b@.len() <= usize::MAX,
+    ensures r == word_of(b@, i as int),
+{
+    (four(b, i) as usize) | (four(b, i + 4) as usize) << 32
+}
+
+/// The program headers of a file, in bytes that nobody changes.
+#[derive(Clone, Copy)]
+pub struct Table<'a> {
+    bytes: &'a [u8],
+    from: usize,
+    count: usize,
+    step: usize,
+}
+
+/// `count` headers from byte `from` on, `step` bytes from one to the next.
+pub open spec fn headers_of(b: Seq<u8>, from: int, count: nat, step: int) -> Seq<Phdr> {
+    Seq::new(count, |i: int| header_at(b, from + i * step))
+}
+
+impl<'a> Table<'a> {
+    #[verifier::type_invariant]
+    spec fn valid(self) -> bool {
+        &&& headers_fit(self.from as int, self.count as int, self.step as int, self.bytes@.len() as int)
+        &&& self.bytes@.len() <= usize::MAX
+    }
+
+    pub closed spec fn list(self) -> Seq<Phdr> {
+        headers_of(self.bytes@, self.from as int, self.count as nat, self.step as int)
+    }
+
+    /// The headers, if all of them are in these bytes. Nothing is taken for
+    /// granted about the bytes or the numbers.
+    pub fn new(bytes: &'a [u8], from: usize, count: usize, step: usize) -> (r: Option<Self>)
+        ensures
+            r is Some <==> headers_fit(from as int, count as int, step as int, bytes@.len() as int),
+            r matches Some(t) ==> t.list() == headers_of(bytes@, from as int, count as nat, step as int),
+    {
+        let len = bytes.len();
+        if count > 0 {
+            let before = (count - 1).checked_mul(step)?;
+            let last = before.checked_add(from)?;
+            if last > len || len - last < HEADER { return None; }
+        }
+        Some(Self { bytes, from, count, step })
+    }
+
+    #[inline(always)]
+    pub fn len(&self) -> (r: usize)
+        ensures r == self.list().len(),
+    {
+        self.count
+    }
+
+    /// Bytes from the first header to the end of the last one.
+    #[allow(dead_code)] // Used where files are checked.
+    pub fn span(&self) -> (r: usize)
+        ensures r == 0 <==> self.list().len() == 0, r != 0 ==> r >= HEADER,
+    {
+        proof { use_type_invariant(self); }
+        if self.count == 0 { return 0; }
+        assert(0 <= (self.count - 1) * self.step) by (nonlinear_arith) requires self.count >= 1, self.step >= 0;
+        (self.count - 1) * self.step + HEADER
+    }
+
+    #[inline(always)]
+    pub fn header(&self, i: usize) -> (r: Phdr)
+        requires i < self.list().len(),
+        ensures r == self.list()[i as int],
+    {
+        proof {
+            use_type_invariant(self);
+            assert(0 <= i * self.step <= (self.count - 1) * self.step) by (nonlinear_arith)
+                requires 0 <= i <= self.count - 1, self.step >= 0;
+        }
+        let at = self.from + i * self.step;
+        match self.bytes.get(at..at + HEADER) {
+            Some(part) => {
+                proof {
+                    let all = self.bytes@;
+                    assert(part@.len() == HEADER);
+                    assert forall|k: int| 0 <= k < HEADER implies #[trigger] part@[k] == all[at + k] by {}
+                    assert forall|k: int| 0 <= k <= HEADER - 4 implies #[trigger] half_of(part@, k) == half_of(all, at + k) by {
+                        assert(part@[k + 1] == all[at + k + 1] && part@[k + 2] == all[at + k + 2] && part@[k + 3] == all[at + k + 3]);
+                    }
+                    assert forall|k: int| 0 <= k <= HEADER - 8 implies #[trigger] word_of(part@, k) == word_of(all, at + k) by {
+                        assert(half_of(part@, k) == half_of(all, at + k) && half_of(part@, k + 4) == half_of(all, at + (k + 4)));
+                    }
+                }
+                Phdr {
+                    kind: four(part, 0), flags: four(part, 4), offset: eight(part, 8), vaddr: eight(part, 16),
+                    paddr: eight(part, 24), filesz: eight(part, 32), memsz: eight(part, 40), align: eight(part, 48),
+                }
+            },
+            None => {
+                assert(false);
+                Phdr { kind: 0, flags: 0, offset: 0, vaddr: 0, paddr: 0, filesz: 0, memsz: 0, align: 0 }
+            },
+        }
+    }
+}
+
+/// E4: a tag of zero ends the vector here, all before it is there, and its address
+/// is a multiple of eight. Nothing here can show it: the caller promises it.
+pub uninterp spec fn ended(at: *const usize) -> bool;
+
+/// E4: this too, and all of it may be written.
+pub uninterp spec fn lent(at: *mut usize) -> bool;
+
+/// E5: as many bytes are here, from a multiple of eight on.
+pub uninterp spec fn given(at: *const usize, bytes: usize) -> bool;
+
+/// The value of the last pair with this tag, from pair `i` to a tag of zero.
+pub open spec fn last(row: Row<usize>, i: int, n: int, key: usize) -> Option<usize>
+    decreases n - i,
+{
+    if i >= n || row.at(2 * i) == 0 { None } else {
+        match last(row, i + 1, n, key) {
+            Some(v) => Some(v),
+            None => if row.at(2 * i) == key { Some(row.at(2 * i + 1)) } else { None },
+        }
+    }
+}
+
+/// The value of the first pair with this tag, from pair `i` to a tag of zero.
+pub open spec fn first(row: Row<usize>, i: int, n: int, key: usize) -> Option<usize>
+    decreases n - i,
+{
+    if i >= n || row.at(2 * i) == 0 { None } else if row.at(2 * i) == key { Some(row.at(2 * i + 1)) } else {
+        first(row, i + 1, n, key)
+    }
+}
+
 /// Tag and value pairs before a tag of zero: a dynamic section, or the
 /// auxiliary vector of the kernel.
 #[allow(dead_code)] // The ghost fields.
-pub struct Pairs {
+pub struct Pairs<'a> {
     at: *const usize,
     i: usize,
     n: Ghost<int>,
-    row: Tracked<&'static Row<usize>>,
+    row: Tracked<&'a Row<usize>>,
 }
 
-impl Pairs {
+impl<'a> Pairs<'a> {
     #[verifier::type_invariant]
     spec fn valid(self) -> bool {
         &&& self.row@.holds(self.at, 2 * self.n@ + 1) && self.n@ <= usize::MAX / 16
@@ -57,18 +210,48 @@ impl Pairs {
         (self.n@ - self.i) as nat
     }
 
+    pub closed spec fn last(self, key: usize) -> Option<usize> {
+        last(*self.row@, self.i as int, self.n@, key)
+    }
+
+    pub closed spec fn first(self, key: usize) -> Option<usize> {
+        first(*self.row@, self.i as int, self.n@, key)
+    }
+
+    /// The pairs of a row that ends with a tag of zero.
+    #[allow(dead_code)] // Used where files are checked.
+    pub fn of(at: *const usize, Ghost(n): Ghost<int>, Tracked(row): Tracked<&'a Row<usize>>) -> (r: Self)
+        requires row.holds(at, 2 * n + 1), 0 <= n <= usize::MAX / 16, row.at(2 * n) == 0,
+        ensures forall|key: usize| #[trigger] r.last(key) == last(*row, 0, n, key),
+            forall|key: usize| #[trigger] r.first(key) == first(*row, 0, n, key),
+    {
+        Self { at, i: 0, n: Ghost(n), row: Tracked(row) }
+    }
+
     /// # Safety
-    /// A tag of zero ends the vector, and all before it is there. Nobody
-    /// changes it while the cursor is used.
+    /// The precondition: a tag of zero ends the vector, all before it is there,
+    /// and it is aligned. Nobody changes it while the cursor is used.
     #[inline(always)]
-    pub unsafe fn new(at: *const usize) -> Self {
+    pub unsafe fn new(at: *const usize) -> Self
+        requires ended(at),
+    {
         let (n, row) = unsafe { vector(at) };
         Self { at, i: 0, n, row }
     }
 
     #[inline(always)]
     pub fn next(&mut self) -> (r: Option<(usize, usize)>)
-        ensures r is Some ==> final(self).left() < old(self).left(),
+        ensures
+            r is Some ==> final(self).left() < old(self).left(),
+            r is None ==> forall|key: usize| (#[trigger] old(self).last(key)) is None,
+            r is None ==> forall|key: usize| (#[trigger] old(self).first(key)) is None,
+            r matches Some((k, v)) ==> forall|key: usize| #![trigger old(self).last(key)] #![trigger final(self).last(key)]
+                old(self).last(key) == match final(self).last(key) {
+                    Some(x) => Some(x),
+                    None => if k == key { Some(v) } else { None },
+                },
+            r matches Some((k, v)) ==> forall|key: usize| #![trigger old(self).first(key)] #![trigger final(self).first(key)]
+                old(self).first(key) == if k == key { Some(v) } else { final(self).first(key) },
     {
         proof { use_type_invariant(&*self); }
         let ghost cells = 2 * self.n@ + 1;
@@ -81,9 +264,14 @@ impl Pairs {
 }
 
 /// The value of the first pair with this tag.
-pub fn search(mut pairs: Pairs, key: usize) -> Option<usize> {
-    while let Some((k, value)) = pairs.next()
-        decreases pairs.left(),
+pub fn search(pairs: Pairs, key: usize) -> (r: Option<usize>)
+    ensures r == pairs.first(key),
+{
+    let mut rest = pairs;
+    while let Some((k, value)) = rest.next()
+        invariant_except_break rest.first(key) == pairs.first(key),
+        ensures pairs.first(key) is None,
+        decreases rest.left(),
     {
         if k == key { return Some(value); }
     }
@@ -104,11 +292,28 @@ pub fn count(mut pairs: Pairs, key: usize) -> usize {
     n
 }
 
+/// How many bytes the pairs have, with the tag of zero.
+pub fn size(mut pairs: Pairs) -> usize {
+    let mut n: usize = 0;
+    proof { use_type_invariant(&pairs); }
+    while let Some(_) = pairs.next()
+        invariant_except_break n + pairs.left() <= usize::MAX / 16,
+        ensures n <= usize::MAX / 16,
+        decreases pairs.left(),
+    {
+        n += 1;
+    }
+    16 * n + 8
+}
+
 /// Give every pair with this tag another value.
 ///
 /// # Safety
-/// As for `Pairs::new`, and nobody else uses the vector during the call.
-pub unsafe fn assign(at: *mut usize, key: usize, value: usize) {
+/// The precondition: as for `Pairs::new`, all of the vector may be written, and
+/// nobody else uses it during the call.
+pub unsafe fn assign(at: *mut usize, key: usize, value: usize)
+    requires lent(at),
+{
     let (Ghost(n), Tracked(row)) = unsafe { vector_mut(at) };
     let ghost cells = 2 * n + 1;
     let ghost before = *row;
@@ -155,30 +360,90 @@ pub struct Tags<const N: usize> {
     values: [usize; N],
 }
 
+/// Mark `a`: the other marks stay.
+proof fn marks(present: u64, a: u64, b: u64)
+    requires a < 64, b < 64,
+    ensures ((present | 1u64 << a) >> b) & 1 != 0 <==> a == b || (present >> b) & 1 != 0,
+{
+    assert(((present | 1u64 << a) >> b) & 1 != 0 <==> a == b || (present >> b) & 1 != 0) by (bit_vector)
+        requires a < 64, b < 64;
+}
+
+pub open spec fn marked(present: u64, key: usize) -> bool {
+    (present >> (key as u64 & 63)) & 1 != 0
+}
+
 impl<const N: usize> Tags<N> {
-    pub fn read(mut pairs: Pairs) -> Self {
+    #[verifier::type_invariant]
+    spec fn valid(self) -> bool {
+        forall|k: int| 0 <= k < N && !marked(self.present, k as usize) ==> #[trigger] self.values@[k] == 0
+    }
+
+    pub closed spec fn value(self, key: usize) -> Option<usize> {
+        if key < N && marked(self.present, key) { Some(self.values@[key as int]) } else { None }
+    }
+
+    pub fn read(mut pairs: Pairs) -> (r: Self)
+        ensures N <= 64 ==> forall|key: usize| key < N ==> #[trigger] r.value(key) == pairs.last(key),
+    {
         let mut present: u64 = 0;
         let mut values = [0usize; N];
+        let ghost all = pairs;
+        proof {
+            assert forall|k: usize| !#[trigger] marked(0, k) by {
+                let b = k as u64 & 63;
+                assert((0u64 >> b) & 1 == 0) by (bit_vector);
+            }
+        }
         while let Some((key, value)) = pairs.next()
+            invariant_except_break
+                N <= 64 ==> forall|k: usize| #![trigger all.last(k)] #![trigger pairs.last(k)] k < N ==> all.last(k) == match pairs.last(k) {
+                    Some(x) => Some(x),
+                    None => if marked(present, k) { Some(values@[k as int]) } else { None },
+                },
+            invariant
+                forall|k: int| 0 <= k < N && !marked(present, k as usize) ==> #[trigger] values@[k] == 0,
+            ensures
+                N <= 64 ==> forall|k: usize| #![trigger all.last(k)] k < N ==> all.last(k)
+                    == if marked(present, k) { Some(values@[k as int]) } else { None },
             decreases pairs.left(),
         {
+            let ghost before = present;
             if key < N {
                 values[key] = value;
                 let bit = key as u64 & 63;
                 assert(bit < 64) by (bit_vector) requires bit == key as u64 & 63;
                 present |= 1u64 << bit;
+                proof {
+                    assert forall|k: usize| #[trigger] marked(present, k) <==> (k as u64 & 63) == bit || marked(before, k) by {
+                        let b = k as u64 & 63;
+                        assert(b < 64) by (bit_vector) requires b == k as u64 & 63;
+                        marks(before, bit, b);
+                    }
+                    if N <= 64 {
+                        assert forall|k: usize| k < 64 implies #[trigger] (k as u64 & 63) == k by {
+                            let w = k as u64;
+                            assert(w & 63 == w) by (bit_vector) requires w < 64;
+                        }
+                    }
+                }
             }
         }
         Tags { present, values }
     }
 
     #[inline(always)]
-    pub fn get(&self, key: usize) -> usize {
+    pub fn get(&self, key: usize) -> (r: usize)
+        ensures r == (match self.value(key) { Some(v) => v, None => 0 }),
+    {
+        proof { use_type_invariant(self); }
         if key < N { self.values[key] } else { 0 }
     }
 
     #[inline(always)]
-    pub fn has(&self, key: usize) -> bool {
+    pub fn has(&self, key: usize) -> (r: bool)
+        ensures r == self.value(key) is Some,
+    {
         let bit = key as u64 & 63;
         assert(bit < 64) by (bit_vector) requires bit == key as u64 & 63;
         key < N && (self.present >> bit) & 1 != 0
@@ -206,10 +471,11 @@ impl Words {
     }
 
     /// # Safety
-    /// These `bytes` bytes are there, and nobody changes them while the cursor
-    /// is used.
+    /// The precondition: these `bytes` bytes are there, from a multiple of eight on,
+    /// and nobody changes them while the cursor is used.
     #[inline(always)]
     pub unsafe fn new(at: *const usize, bytes: usize) -> (r: Self)
+        requires given(at, bytes),
         ensures r.left() == bytes / 8,
     {
         let row = unsafe { words(at, bytes) };
@@ -264,10 +530,12 @@ impl Relocations {
     }
 
     /// # Safety
-    /// The table of `bytes` bytes is there, and none of its relocations
-    /// changes it.
+    /// The precondition, as for `Words::new`: none of its relocations changes the
+    /// table.
     #[inline(always)]
-    pub unsafe fn new(at: *const usize, bytes: usize, addends: bool) -> Self {
+    pub unsafe fn new(at: *const usize, bytes: usize, addends: bool) -> Self
+        requires given(at, bytes),
+    {
         Self { words: unsafe { Words::new(at, bytes) }, addends }
     }
 
@@ -284,7 +552,7 @@ impl Relocations {
     }
 }
 
-/// Program headers, `step` bytes from one to the next.
+/// Program headers in memory, `step` bytes from one to the next.
 #[allow(dead_code)] // The ghost fields.
 pub struct Headers<'a> {
     at: *const u8,
@@ -309,21 +577,6 @@ impl<'a> Headers<'a> {
 
     pub closed spec fn rest(self) -> nat {
         self.left as nat
-    }
-
-    /// The headers in bytes that were read from a file, if all of them are
-    /// there. Nothing is taken for granted about the bytes or the numbers.
-    pub fn of_file(bytes: &'a [u8], from: usize, count: usize, step: usize) -> (r: Option<Self>)
-        ensures r is Some <==> headers_fit(from as int, count as int, step as int, bytes@.len() as int),
-    {
-        let (at, row) = whole(bytes);
-
-        if count > 0 {
-            let before = (count - 1).checked_mul(step)?;
-            let last = before.checked_add(from)?;
-            if last > bytes.len() || bytes.len() - last < HEADER { return None; }
-        }
-        Some(Self { at, next: from, left: count, step, n: Ghost(bytes@.len() as int), row })
     }
 
     /// The headers of an object in memory.
@@ -360,6 +613,7 @@ impl<'a> Headers<'a> {
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn vector(at: *const usize) -> (r: (Ghost<int>, Tracked<&'static Row<usize>>))
+    requires ended(at),
     ensures
         0 <= r.0@ <= usize::MAX / 16, r.1@.holds(at, 2 * r.0@ + 1), r.1@.at(2 * r.0@) == 0,
 {
@@ -372,6 +626,7 @@ unsafe fn vector(at: *const usize) -> (r: (Ghost<int>, Tracked<&'static Row<usiz
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn vector_mut<'a>(at: *mut usize) -> (r: (Ghost<int>, Tracked<&'a mut Row<usize>>))
+    requires lent(at),
     ensures
         0 <= r.0@ <= usize::MAX / 16, r.1@.holds(at as *const usize, 2 * r.0@ + 1), r.1@.at(2 * r.0@) == 0,
 {
@@ -397,6 +652,7 @@ unsafe fn process(at: *const usize) -> (r: (Ghost<int>, Tracked<&'static Row<usi
 #[verifier::external_body]
 #[inline(always)]
 pub unsafe fn words(at: *const usize, bytes: usize) -> (r: Tracked<&'static Row<usize>>)
+    requires given(at, bytes),
     ensures r@.holds(at, bytes as int / 8),
 {
     let _ = (at, bytes);
@@ -412,15 +668,6 @@ unsafe fn headers<'a>(at: *const u8, count: usize, step: usize) -> (r: (Ghost<in
 {
     let _ = (at, count, step);
     (Ghost::assume_new(), Tracked::assume_new())
-}
-
-/// The bytes of a slice, which nobody can change while it is borrowed.
-#[verifier::external_body]
-#[inline(always)]
-fn whole(bytes: &[u8]) -> (r: (*const u8, Tracked<&Row<u8>>))
-    ensures r.1@.holds(r.0, bytes@.len() as int),
-{
-    (bytes.as_ptr(), Tracked::assume_new())
 }
 
 /// The eight integers of a program header, at any alignment.

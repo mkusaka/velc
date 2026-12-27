@@ -73,7 +73,7 @@ unsafe fn stack_request(size: usize) {
 pub(crate) unsafe fn kernel_mapped(d: *mut Dso) {
     unsafe {
         let d = &mut *d;
-        let s = mapping::survey(Dso::headers(d), STATE.page);
+        let s = mapping::survey_image(Dso::headers(d), STATE.page);
         if s.dynamic != 0 {
             d.dynv = d.at(s.dynamic);
         }
@@ -87,8 +87,9 @@ pub(crate) unsafe fn kernel_mapped(d: *mut Dso) {
     }
 }
 
-pub(crate) unsafe fn unmap(d: *const Dso) {
+pub(crate) unsafe fn unmap(d: *mut Dso) {
     unsafe {
+        machine::forget(d);
         if (*d).map != 0 && (*d).map_len != 0 {
             munmap((*d).map, (*d).map_len);
         }
@@ -96,17 +97,19 @@ pub(crate) unsafe fn unmap(d: *const Dso) {
 }
 
 /// Map the file into fresh address space. On failure errno tells why, and
-/// nothing stays mapped. Returns the entry point's run-time address.
-pub(crate) unsafe fn map(fd: c_int, d: &mut Dso) -> Option<usize> {
+/// nothing stays mapped. Returns the run-time addresses of the entry point and of the
+/// path of the interpreter, as `Mapped` has it.
+pub(crate) unsafe fn map(fd: c_int, d: &mut Dso) -> Option<(usize, usize)> {
     let mut survey = Survey::NONE;
     let mut separate = ptr::null_mut();
     unsafe {
-        let done = map_with(fd, &mut survey, &mut separate);
+        let done = map_with(fd, &mut survey, &mut separate, &mut d.spans);
         release(separate);
         stack_request(survey.stack);
         let (start, mapped) = match done {
             Ok(done) => done,
             Err(code) => {
+                machine::forget(d);
                 set_errno(code);
                 return None;
             }
@@ -127,13 +130,17 @@ pub(crate) unsafe fn map(fd: c_int, d: &mut Dso) -> Option<usize> {
         if d.tls.size != 0 {
             d.tls.image = d.base.wrapping_add(survey.tls);
         }
-        Some(d.base.wrapping_add(start.header.entry))
+        Some((
+            d.base.wrapping_add(start.header.entry),
+            mapped.interpreter,
+        ))
     }
 }
 unsafe fn map_with(
     fd: c_int,
     survey: &mut Survey,
     separate: &mut *mut u8,
+    spans: &mut machine::Spans,
 ) -> Result<(Start, Mapped), c_int> {
     let mut buf = [0; HEAD];
     let start = mapping::start(fd, &mut buf)?;
@@ -151,7 +158,7 @@ unsafe fn map_with(
     }
     // SAFETY: `STATE.page` is AT_PAGESZ. `__velc_ld_symbols` takes it from the
     // auxiliary vector before any file is mapped, and nobody changes it later.
-    let mapped = unsafe { mapping::map(fd, &start, &mut buf, table, STATE.page, survey) }?;
+    let mapped = unsafe { mapping::map(fd, &start, &mut buf, table, STATE.page, survey, spans) }?;
     Ok((start, mapped))
 }
 
@@ -423,7 +430,7 @@ pub(crate) unsafe fn library(name: *const c_char, needed_by: *mut Dso) -> *mut D
         let probe = &raw mut fresh;
         let has = |s: &CStr| Query::new(s.as_ptr(), true).one(probe).found();
         if has(c"__libc_start_main") && has(c"stdin") {
-            unmap(&fresh);
+            unmap(&raw mut fresh);
             return library(c"libc.so".as_ptr(), needed_by);
         }
         let len = strlen(path) + 1;
@@ -431,7 +438,7 @@ pub(crate) unsafe fn library(name: *const c_char, needed_by: *mut Dso) -> *mut D
         // The module id must not be taken for an object that is then dropped.
         if store.is_null() || (fresh.tls.image != 0 && place_tls(&mut fresh).is_none()) {
             release(store);
-            unmap(&fresh);
+            unmap(&raw mut fresh);
             set_errno(12);
             return NONE;
         }

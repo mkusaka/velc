@@ -1,5 +1,6 @@
 //! Loaded objects and the ELF records they are described by.
-pub(crate) use super::mapping::{Ehdr, PT_DYNAMIC, PT_LOAD, PT_TLS};
+pub(crate) use super::mapping::{Ehdr, PT_DYNAMIC, PT_INTERP, PT_LOAD, PT_TLS};
+use super::machine;
 use super::records;
 pub(crate) use super::records::{Headers, Pairs, Phdr, Tags};
 use super::shelf::Shelf;
@@ -9,7 +10,6 @@ use core::ffi::c_char;
 use core::ptr;
 
 const _: () = assert!(size_of::<Sym>() == 24);
-pub(crate) const PT_INTERP: u32 = 3;
 pub(crate) const PT_PHDR: u32 = 6;
 pub(crate) const STB_WEAK: u8 = 2;
 
@@ -115,6 +115,8 @@ pub(crate) struct Dso {
     pub descriptors: *mut Descriptor,
     pub fini_next: *mut Dso,
     pub shortname: *const c_char,
+    /// The loaded segments, on machines where files are checked.
+    pub spans: machine::Spans,
 }
 /// Argument of a dynamic TLS descriptor, in the order the resolver reads it.
 #[repr(C)]
@@ -173,6 +175,7 @@ impl Dso {
         descriptors: ptr::null_mut(),
         fini_next: ptr::null_mut(),
         shortname: ptr::null(),
+        spans: machine::no_spans(),
     };
 
     pub(crate) fn at<T>(&self, vaddr: usize) -> *mut T {

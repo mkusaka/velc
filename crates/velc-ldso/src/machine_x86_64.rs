@@ -58,5 +58,10 @@ pub const LARGEST: usize = 0x8000_0000_0000;
 
 }
 
-pub(crate) use super::audit::{admits, callable, copyable, enters, mappable, program, reach};
+#[cfg(verus_keep_ghost)]
+pub(crate) use super::audit::arranged;
+pub(crate) use super::audit::{
+    Spans, admits, callable, contains, copyable, enters, forget, mappable, no_spans, program,
+    reach, record, writable,
+};
 pub(crate) use super::plan::tls_below as tls_place;

@@ -30,6 +30,10 @@ on first use, through `__tls_get_addr` or a TLS descriptor.
 * A thread that cannot allocate the TLS image of a loaded module ends the
   process on first use. musl reserves the memory for all threads in `dlopen`.
 * Unused parts of writable pages are not given to the allocator.
+* A copy relocation without a definition, or with one that overlaps the copy, is an
+  error. musl ends with SIGSEGV or copies what it finds.
+* `DT_DEBUG` is not stored into a dynamic section that is read-only, and RELRO is opened
+  for an import that a later `dlopen` defines. musl ends with SIGSEGV in both cases.
 * These files are refused with `ENOEXEC`. musl reads or writes memory next to
   the file's own then, and mostly ends the process:
   * a segment whose addresses overflow or do not lie between the lowest and the
@@ -40,17 +44,21 @@ on first use, through `__tls_get_addr` or a TLS descriptor.
 * x86-64 also refuses these before anything of the file runs. musl reads or writes
   outside of the object then, or goes on by luck:
   * a file that ends before the bytes of a segment do, segments that share a page or
-    are not in order, and a segment larger than the address space (`ENOMEM`);
+    are not in order, a segment whose address and offset differ in the page, and one
+    larger than the address space (`ENOMEM`);
   * symbol, string, hash and version tables that are not in a readable segment, whose
     chains do not end, or whose names are no strings;
   * a relocation that names no symbol, or writes outside of the writable segments or
-    over the tables and the dynamic section;
+    over the tables, the dynamic section, the program headers and the path of the
+    interpreter;
   * a table of relocations without its size, or a part of a relocation;
   * a relocation of a local symbol without a definition, a copy that is not at its own
     symbol, and an import of a function or address with an addend;
   * a copied symbol whose definition is shorter than the copy;
-  * an entry point (unless the file is only listed), constructors and destructors that are not in an executable segment;
-  * a program without PT_PHDR that is not at its own addresses.
+  * an entry point, constructors and destructors that are not in an executable segment;
+  * a program without PT_PHDR that is not at its own addresses, or whose thread-local
+    template is longer than its memory;
+  * a program to list whose interpreter has no path in a segment.
 
   DT_SYMBOLIC is ignored, as in musl. AArch64 believes a mapped file as musl does.
 * `dl_iterate_phdr` gives no program headers if the file says that they are in
@@ -74,10 +82,13 @@ specified; and that dynamic sections, header tables, relocation tables and
 function arrays are read only up to their end.
 
 On x86-64 the check of a mapped file is proved: for every content it reads only memory
-of the object, and an object that passes keeps `Image::describes`, and each of its
-relocations names a symbol and writes only where the list above allows it. The checks of
-file size, header table, copies, constructors and strings outside of the tables are
-tested, not proved. No proof joins the check and the later use.
+of the object. For an object that passes, the dynamic section at its address gives tables
+that keep `Image::describes`, and each relocation at the address of its table names a
+symbol and writes only where the list above allows it (`settled`). That the headers can be
+mapped as they say is proved as well (`arranged`). The checks of copies, constructors and
+strings outside of the tables are tested, not proved. No proof joins the check and the
+later use: `reloc.rs` and `start.rs` give the promises that `stores.rs` and `records.rs`
+name (`named`, `defined`, `given`, `ended`, `lent`), and no proved function can.
 
 On AArch64 a mapped file is trusted, and musl trusts it in the same places. `tables.rs` states
 what its symbol, string, hash and version tables have to keep. Under these
@@ -111,4 +122,5 @@ object is listed.
 
 `tests/aarch64/dynamic` and the dynamic mode of `tests/aarch64/upstream` run the
 same ELF files under both interpreters, `damaged_headers` and `refused_headers`
-with wrong numbers.
+with wrong numbers. `tests/loader/crafted.py` makes the files that once passed the checks
+and ended the process, and runs them under both interpreters on both machines.

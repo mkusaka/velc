@@ -6,7 +6,7 @@ use super::run;
 use super::shelf::Shelf;
 use super::state::*;
 use super::tables::Readable;
-use super::{load, reloc};
+use super::{load, machine, reloc};
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 
@@ -191,11 +191,9 @@ unsafe extern "C" fn known(handle: usize) -> bool {
 unsafe fn owner(at: usize) -> *mut Dso {
     unsafe {
         for p in Chain(STATE.head) {
-            let mut headers = Dso::headers(p);
-            while let Some(h) = headers.next() {
-                if h.kind == PT_LOAD && within(at, (*p).base.wrapping_add(h.vaddr), h.memsz) {
-                    return p;
-                }
+            // As in musl, one without headers in memory is not found.
+            if (*p).phnum != 0 && machine::contains(p, at) {
+                return p;
             }
             if within(at, (*p).map, (*p).map_len) {
                 return ptr::null_mut();
