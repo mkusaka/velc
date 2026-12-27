@@ -44,6 +44,7 @@ ENDLESS = {
     # A signal can interrupt every read.
     "crates/velc-cat/src/standalone.rs": "read_into",
     "crates/velc-dirfd/src/scan.rs": "collect",
+    "crates/velc-ftw/src/standalone.rs": "next iterate",
     "crates/velc-glob/src/tree.rs": "search walk",
     "crates/velc-ldso/src/mapping.rs": "contents",
     "crates/velc-lock/src/lib.rs": "queue",

@@ -688,6 +688,30 @@ ROWS = [
     # The path of glob keeps its zero, and the pattern is read up to its end.
     # The path without room for the zero, a cut that stays, a frame that keeps its
     # old neighbour, is lost or freed twice, and a length of another frame.
+    ("ftw", "path.rs", "new", "        r.end(text.len());\n", ""),
+    ("ftw", "path.rs", "append", "self.end(sep + 1 + name.len());", ""),
+    ("ftw", "path.rs", "append", "self.end(sep + 1 + name.len());", "self.end(sep + 2 + name.len());"),
+    ("ftw", "path.rs", "append", "copy_at(sep + 1, name)", "copy_at(sep + 3, name)"),
+    ("ftw", "path.rs", "mend", "*at_mut(&mut self.bytes, i) = c;", ""),
+    ("ftw", "path.rs", "root_base", "while i > 0 && *at(b, i - 1) != 47", "while *at(b, i - 1) != 47"),
+    ("ftw", "path.rs", "is_dot", "b.len() == 2 && b[0] == 46", "b[0] == 46"),
+    ("ftw", "chain.rs", "push", "up: self.top,", "up: p,"),
+    ("ftw", "chain.rs", "push", "        if p.addr() == 0 {\n            return false;\n        }\n", ""),
+    ("ftw", "chain.rs", "pop", "self.top = frame.up;", ""),
+    ("ftw", "chain.rs", "pop", "unsafe { heap::release(p, ", "unsafe { heap::release(frame.up, "),
+    ("ftw", "chain.rs", "pop", "if self.empty() { None } else { Some(self.place().len) }", "Some(self.place().len)"),
+    ("ftw", "chain.rs", "pop", "            d.close();\n", "            d.close();\n            d.close();\n"),
+    ("ftw", "chain.rs", "seen", "            p = f.up;\n", ""),
+    ("ftw", "chain.rs", "single", ".up.addr() == 0", ".up.addr() != 0"),
+    ("ftw", "standalone.rs", "layout", "child>=4096-len{None}", "child>4096-len{None}"),
+    ("ftw", "standalone.rs", "enter_parent", "    path.mend(at, c, Ghost(before));\n", ""),
+    ("ftw", "standalone.rs", "next", "path.append(sep, name);", "path.append(len, name);"),
+    ("ftw", "standalone.rs", "next", "return Ok(Some((base, end)));", "return Ok(Some((base, end + 1)));"),
+    ("ftw", "standalone.rs", "leave", "        path.end(len);\n", ""),
+    ("ftw", "standalone.rs", "arrive", "let cycle = chain.seen(m.dev, m.ino);", "let cycle = chain.seen(m.dev, m.ino);\n    leave(path, chain);"),
+    ("ftw", "standalone.rs", "iterate", "chain.push(Place { len, base,", "chain.push(Place { len: base, base: len,"),
+    ("ftw", "standalone.rs", "unwind", "        leave(path, chain);\n", ""),
+    ("ftw", "standalone.rs", "walk", "    if input.len() > MAX {\n        return Err(36);\n    }\n", ""),
     # A name outside the span, a string without its end, a template that is not as
     # before, and random bytes for another place.
     ("temp", "entropy.rs", "gather", "EntropyStep::Failure(e)=>return Fill{errno:e,", "EntropyStep::Failure(e)=>return Fill{errno:0,"),

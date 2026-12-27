@@ -30,7 +30,10 @@ units = {
     "confquery": (33, {"": "path_value conf_kind conf_budget page_size table_limit answer"}),
     "postimer": (7, {"": "notification native_handle native_error status_policy", "callback": "pack unpack"}),
     "cpuclock": (6, {"": "cpu_ticks seconds_difference cpu_id raw_error cpu_error millis"}),
-    "ftw": (12, {"": "options route classify_error identity inspect_child child_budget in_mount layout next_level terminal_error visit_after"}),
+    "ftw": (124, {"": ("options route classify_error identity inspect_child child_budget in_mount layout next_level terminal_error "
+                      "visit_after metadata enter_parent call resume next child leave arrive iterate unwind walk"),
+                  "path": "Path::new Path::end Path::slash Path::append Path::cut Path::mend root_base is_dot",
+                  "chain": "Chain::new Chain::empty Chain::push Chain::place Chain::single Chain::state Chain::seen Chain::pop"}),
     "xattr": (5, {"": "number int_word errno_word"}),
     "glob": (128, {"": "layout fm keep descend clear slot wordfree_end wordfree_step wordfree_reset wordfree_range",
         "path": "fits char_of prefix suffix component user_end Path::new Path::first Path::put Path::end Path::write",
@@ -375,6 +378,8 @@ trust = {
     ("temp", "entropy"): {"kernel_fill"},
     # errno, the string of the C caller, open and mkdir.
     ("temp", "tempfile"): {"errno", "last_errno", "writable", "attempt"},
+    ("ftw", "system"): {"err", "seterr", "Dir", "open", "read", "status", "tell", "seek", "close", "look", "enter", "enter_root",
+                        "Here", "new", "go_back", "leave", "Callback", "visit"},
     ("jump", "standalone"): {"mask_address", "kernel_mask", "resume"},
     ("pie","standalone"): {"header", "program", "dynamic", "relocation", "packed", "adjust", "publish", "seal"},
     ("dup","standalone"): {"allocate"},

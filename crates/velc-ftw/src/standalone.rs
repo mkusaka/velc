@@ -1,93 +1,27 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
-use core::{
-    ffi::{CStr, c_char, c_void},
-    ptr,
-};
+//! `ftw` and `nftw`. A walk keeps the directories above a file in heap frames, not
+//! on the stack.
+use core::ffi::c_char;
 use vstd::prelude::*;
-const MAX: usize = 4096;
-const POSIX: bool = cfg!(velc_posix_ftw);
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
+mod chain;
+#[path = "../../velc-regex/src/heap.rs"]
+mod heap;
+mod path;
+mod system;
+use chain::{Chain, Place, Stat};
+use path::{MAX, Path, is_dot, root_base};
+use system::{Callback, Dir, Extended, Here, Kind, Plain, err, seterr};
+verus! {
+#[cfg(velc_posix_ftw)]
+const POSIX: bool = true;
+#[cfg(not(velc_posix_ftw))]
+const POSIX: bool = false;
 const D: i32 = 2;
 const DNR: i32 = 3;
 const DP: i32 = 6;
-#[cfg(target_arch = "x86_64")]
-const DIRECTORY: i32 = 65536;
-#[cfg(target_arch = "aarch64")]
-const DIRECTORY: i32 = 0x4000;
-#[cfg(target_arch = "x86_64")]
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct Stat {
-    dev: u64,
-    ino: u64,
-    nlink: u64,
-    mode: u32,
-    uid: u32,
-    gid: u32,
-    pad: u32,
-    remain: [u64; 13],
-}
-#[cfg(target_arch = "aarch64")]
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct Stat {
-    dev: u64,
-    ino: u64,
-    mode: u32,
-    nlink: u32,
-    uid: u32,
-    gid: u32,
-    pad: u64,
-    remain: [u64; 11],
-}
-#[cfg(target_arch = "aarch64")]
-const _: () = assert!(
-    size_of::<Stat>() == 128 && align_of::<Stat>() == 8 && core::mem::offset_of!(Stat, mode) == 16
-);
-#[cfg(target_arch = "x86_64")]
-const _: () = assert!(
-    size_of::<Stat>() == 144 && align_of::<Stat>() == 8 && core::mem::offset_of!(Stat, mode) == 24
-);
-#[repr(C)]
-pub struct Ftw {
-    base: i32,
-    level: i32,
-}
-#[repr(C)]
-struct Dirent {
-    ino: u64,
-    off: i64,
-    len: u16,
-    kind: u8,
-    name: [u8; 256],
-}
-const _: () = assert!(core::mem::offset_of!(Dirent, name) == 19);
-type Plain = unsafe extern "C" fn(*const c_char, *const c_void, i32) -> i32;
-type Extended = unsafe extern "C" fn(*const c_char, *const c_void, i32, *mut Ftw) -> i32;
-enum Callback {
-    Plain(Plain),
-    Extended(Extended),
-}
-unsafe extern "C" {
-    fn __errno_location() -> *mut i32;
-    fn pthread_setcancelstate(state: i32, old: *mut i32) -> i32;
-    fn stat(p: *const u8, s: *mut Stat) -> i32;
-    fn lstat(p: *const u8, s: *mut Stat) -> i32;
-    fn dirfd(d: *mut c_void) -> i32;
-    fn fstat(fd: i32, s: *mut Stat) -> i32;
-    fn opendir(p: *const u8) -> *mut c_void;
-    fn readdir(d: *mut c_void) -> *mut Dirent;
-    fn closedir(d: *mut c_void) -> i32;
-    fn telldir(d: *mut c_void) -> i64;
-    fn seekdir(d: *mut c_void, n: i64);
-    fn malloc(n: usize) -> *mut c_void;
-    fn free(p: *mut c_void);
-    fn open(p: *const c_char, f: i32, ...) -> i32;
-    fn close(fd: i32) -> i32;
-    fn chdir(p: *const u8) -> i32;
-    fn fchdir(fd: i32) -> i32;
-}
-verus! {
 #[derive(Clone,Copy)]
 struct Flags {phys:bool,mount:bool,cwd:bool,depth:bool}
 fn options(f:i32)->(r:Flags)
@@ -132,368 +66,328 @@ fn terminal_error(posix:bool,e:i32)->(r:bool)
 fn visit_after(depth:bool,cycle:bool)->(r:bool)
  ensures r==(depth && !cycle)
 {depth && !cycle}
-}
-struct Frame {
-    up: *mut Frame,
-    metadata: Stat,
-    len: usize,
-    base: usize,
-    level: i32,
-    budget: i32,
-    typ: i32,
-    entered: bool,
-    cookie: Option<i64>,
-    stream: *mut c_void,
-    pending: i32,
-}
-#[inline]
-fn err() -> i32 {
-    unsafe { __errno_location().read() }
-}
-#[inline]
-fn seterr(e: i32) {
-    unsafe {
-        __errno_location().write(e);
-    }
-}
-fn stat_init() -> Stat {
-    Stat {
-        dev: 0,
-        ino: 0,
-        nlink: 0,
-        mode: 0,
-        uid: 0,
-        gid: 0,
-        pad: 0,
-        #[cfg(target_arch = "x86_64")]
-        remain: [0; 13],
-        #[cfg(target_arch = "aarch64")]
-        remain: [0; 11],
-    }
-}
-fn root_base(b: &[u8]) -> usize {
-    let mut i = b.len();
-    while i > 0 && b.get(i - 1) == Some(&b'/') {
-        i -= 1;
-    }
-    while i > 0 && b.get(i - 1) != Some(&b'/') {
-        i -= 1;
-    }
-    i
-}
-fn metadata(p: *const u8, opt: Flags) -> Result<(Stat, i32), i32> {
-    let mut m = stat_init();
-    let r = unsafe {
-        if opt.phys {
-            lstat(p, &raw mut m)
-        } else {
-            stat(p, &raw mut m)
-        }
-    };
-    if r == 0 {
+
+/// The file at the path and its kind, or errno.
+fn metadata(path: &Path, opt: Flags) -> Result<(Stat, i32), i32>
+    requires path.wf(),
+{
+    let mut m = Stat::new();
+    if system::look(path, opt.phys, &mut m) {
         return Ok((m, route(m.mode, opt.phys, opt.depth)));
     }
     let e = err();
-    let link = !opt.phys && e == 2 && unsafe { lstat(p, &raw mut m) } == 0;
-    let e = if !opt.phys && e == 2 && !link {
-        err()
-    } else {
-        e
-    };
+    let link = !opt.phys && e == 2 && system::look(path, true, &mut m);
+    let e = if !opt.phys && e == 2 && !link { err() } else { e };
     match classify_error(e, opt.phys, link) {
         Some(t) => Ok((m, t)),
         None => Err(e),
     }
 }
-fn call(cb: &Callback, path: *mut u8, f: &Frame, saved: i32) -> Result<i32, i32> {
-    // Callback receives the original input-relative spelling. With FTW_CHDIR
-    // its immediate parent directory is selected only for its duration.
-    if saved >= 0 && f.base == 0 && unsafe { path.read() } == b'/' {
-        if unsafe { chdir(c"/".as_ptr().cast()) } != 0 {
-            return Err(err());
-        }
-    } else if saved >= 0 && f.base > 0 {
-        let off = if f.base == 1 { 1 } else { f.base - 1 };
-        let pos = unsafe { path.add(off) };
-        let old = unsafe { pos.read() };
-        let r = unsafe {
-            pos.write(0);
-            let r = chdir(path);
-            pos.write(old);
-            r
-        };
-        if r != 0 {
-            return Err(err());
-        }
+
+/// Goes to the directory of the file at the path, whose name begins at `base`.
+fn enter_parent(path: &mut Path, base: usize) -> (r: bool)
+    requires old(path).wf(), base <= MAX,
+    ensures final(path).wf(), final(path).len() == old(path).len(),
+{
+    if base == 0 {
+        return !path.slash(0) || system::enter_root();
     }
-    let mut data = Ftw {
-        base: f.base as i32,
-        level: f.level,
-    };
-    let m = (&raw const f.metadata).cast::<c_void>();
-    let r = unsafe {
-        match cb {
-            Callback::Plain(fun) => fun(path.cast(), m, f.typ),
-            Callback::Extended(fun) => fun(path.cast(), m, f.typ, &raw mut data),
-        }
-    };
+    let at = if base == 1 { 1 } else { base - 1 };
+    let ghost before = *path;
+    let c = path.cut(at);
+    let r = system::enter(path);
+    path.mend(at, c, Ghost(before));
+    r
+}
+
+/// Calls the function of the caller for the innermost file. It gets the path as it is
+/// seen from where the walk began. With FTW_CHDIR the directory of the file is the
+/// current one while it runs.
+fn call(cb: &Callback, path: &mut Path, chain: &mut Chain, saved: &Option<Here>) -> (r: Result<i32, i32>)
+    requires old(path).wf(), old(chain).wf(), old(chain).depth() > 0,
+    ensures
+        final(path).wf(), final(path).len() == old(path).len(),
+        final(chain).wf(), final(chain).depth() == old(chain).depth(), final(chain).last() == old(chain).last(),
+{
+    let place = chain.place();
+    if saved.is_some() && !enter_parent(path, place.base) {
+        return Err(err());
+    }
+    let state = chain.state();
+    let r = cb.visit(path, &state.metadata, state.typ, place.base as i32, place.level);
     let e = err();
-    if saved >= 0 && unsafe { fchdir(saved) } != 0 {
+    let back = match saved {
+        Some(here) => here.go_back(),
+        None => true,
+    };
+    if !back {
         return Err(err());
     }
     seterr(e);
     Ok(r)
 }
-fn release_dir(d: *mut c_void) {
-    unsafe {
-        closedir(d);
+
+/// Goes on in a stream that was opened again, where the last one was left.
+fn resume(d: &mut Dir, metadata: &Stat, cookie: Option<i64>) -> Result<(), i32> {
+    let mut seen = Stat::new();
+    if !d.status(&mut seen) {
+        return Err(err());
     }
-}
-fn is_dot(b: &[u8]) -> bool {
-    b == b"." || b == b".."
-}
-fn next(d: *mut c_void, path: *mut u8, f: &mut Frame) -> Result<Option<(usize, usize)>, i32> {
-    if POSIX {
-        let mut seen = stat_init();
-        if unsafe { fstat(dirfd(d), &raw mut seen) } != 0 {
-            return Err(err());
-        }
-        if !identity(f.metadata.dev, f.metadata.ino, seen.dev, seen.ino) {
-            return Err(116);
-        }
-        if let Some(c) = f.cookie {
-            seterr(0);
-            unsafe { seekdir(d, c) };
-            let e = err();
-            if e != 0 {
-                return Err(e);
-            }
+    if !identity(metadata.dev, metadata.ino, seen.dev, seen.ino) {
+        return Err(116);
+    }
+    if let Some(c) = cookie {
+        seterr(0);
+        d.seek(c);
+        let e = err();
+        if e != 0 {
+            return Err(e);
         }
     }
-    loop {
+    Ok(())
+}
+
+/// Puts the next name of the directory behind its path. Returns where the name begins
+/// and ends, or none at the end of the directory.
+#[verifier::exec_allows_no_decreases_clause]  // The file system says how often `.` is there.
+fn next(d: &mut Dir, path: &mut Path, len: usize) -> (r: Result<Option<(usize, usize)>, i32>)
+    requires old(path).wf(), len <= MAX,
+    ensures
+        final(path).wf(),
+        r matches Ok(Some((base, end))) ==> base <= end <= MAX && final(path).len() == end,
+        r matches Ok(None) ==> final(path).len() == old(path).len(),
+{
+    loop
+        invariant path.wf(), len <= MAX, path.len() == old(path).len(),
+    {
         if POSIX {
             seterr(0);
         }
-        let de = unsafe { readdir(d) };
-        if de.is_null() {
+        let Some(name) = d.read() else {
             let e = err();
-            return if terminal_error(POSIX, e) {
-                Err(e)
-            } else {
-                Ok(None)
-            };
-        }
-        let name = unsafe { CStr::from_ptr((&raw const (*de).name).cast()) }.to_bytes();
+            return if terminal_error(POSIX, e) { Err(e) } else { Ok(None) };
+        };
+        let name = name.slice();
         if is_dot(name) {
             continue;
         }
-        let slash = f.len > 0 && unsafe { path.add(f.len - 1).read() } == b'/';
-        let (sep, base, len) = layout(f.len, slash, name.len()).ok_or(36)?;
-        if POSIX {
-            seterr(0);
-            let offset = unsafe { telldir(d) };
-            if offset < 0 {
-                return Err(if err() == 0 { 5 } else { err() });
-            }
-            f.cookie = Some(offset);
-        }
-        unsafe {
-            path.add(sep).write(b'/');
-            ptr::copy_nonoverlapping(name.as_ptr(), path.add(base), name.len());
-            path.add(len).write(0);
-        }
-        return Ok(Some((base, len)));
-    }
-}
-fn frame(
-    up: *mut Frame,
-    len: usize,
-    base: usize,
-    level: i32,
-    budget: i32,
-) -> Result<*mut Frame, i32> {
-    let p = unsafe { malloc(size_of::<Frame>()) }.cast::<Frame>();
-    if p.is_null() {
-        return Err(12);
-    }
-    unsafe {
-        p.write(Frame {
-            up,
-            metadata: stat_init(),
-            len,
-            base,
-            level,
-            budget,
-            typ: 0,
-            entered: false,
-            cookie: None,
-            stream: ptr::null_mut(),
-            pending: 0,
-        });
-    }
-    Ok(p)
-}
-// Strict profile retains parent directory handles like the pinned reference.
-// Alternate restores directory cookies from one live handle. Both use heap frames.
-fn iterate(
-    path: *mut u8,
-    cb: &Callback,
-    opt: Flags,
-    saved: i32,
-    current: &mut *mut Frame,
-) -> Result<i32, i32> {
-    let mut root = 0u64;
-    while !current.is_null() {
-        let f = unsafe { &mut **current };
-        if !f.entered {
-            let (m, k) = metadata(path, opt)?;
-            f.metadata = m;
-            f.typ = k;
-            f.entered = true;
-            if f.up.is_null() {
-                root = m.dev;
-            }
-            if !in_mount(opt.mount, !f.up.is_null(), k, m.dev, root) {
-                pop(path, current);
-                continue;
-            }
-            let mut p = f.up;
-            let mut cycle = false;
-            while !p.is_null() {
-                let a = unsafe { &*p };
-                if identity(m.dev, m.ino, a.metadata.dev, a.metadata.ino) {
-                    cycle = true;
-                    break;
-                }
-                p = a.up;
-            }
-            if k == D || k == DP {
-                let d = unsafe { opendir(path) };
-                if d.is_null() {
-                    if err() == 13 {
-                        f.typ = DNR;
-                    } else {
-                        f.pending = err();
-                    }
-                } else if !POSIX && f.budget > 0 && !cycle {
-                    f.stream = d;
-                } else {
-                    release_dir(d);
-                }
-            }
-            let (pre, recurse) = inspect_child(opt.depth, f.typ, cycle, f.budget, POSIX);
-            if pre {
-                let r = call(cb, path, f, saved)?;
-                if r != 0 {
-                    return Ok(r);
-                }
-            }
-            if !recurse {
-                if visit_after(opt.depth, cycle) {
-                    let r = call(cb, path, f, saved)?;
-                    if r != 0 {
-                        return Ok(r);
-                    }
-                }
-                pop(path, current);
-                continue;
-            }
-        }
-        if f.pending != 0 {
-            return Err(f.pending);
-        }
-        let d = if POSIX {
-            unsafe { opendir(path) }
-        } else {
-            f.stream
+        let slash = len > 0 && path.slash(len - 1);
+        let Some((sep, base, end)) = layout(len, slash, name.len()) else {
+            return Err(36);
         };
-        if d.is_null() {
-            return Err(err());
+        path.append(sep, name);
+        return Ok(Some((base, end)));
+    }
+}
+
+/// The next name in the directory at the path, which is the innermost one.
+fn child(path: &mut Path, chain: &mut Chain) -> (r: Result<Option<(usize, usize)>, i32>)
+    requires old(path).wf(), old(chain).wf(), old(chain).depth() > 0,
+    ensures
+        final(path).wf(),
+        r matches Ok(Some((base, end))) ==> base <= end <= MAX && final(path).len() == end,
+        r matches Ok(None) ==> final(path).len() == old(path).len(),
+        final(chain).wf(), final(chain).depth() == old(chain).depth(), final(chain).last() == old(chain).last(),
+{
+    let len = chain.place().len;
+    let state = chain.state();
+    if !POSIX {
+        return match &mut state.stream {
+            Some(d) => next(d, path, len),
+            None => Err(err()),
+        };
+    }
+    let Some(mut d) = Dir::open(path) else {
+        return Err(err());
+    };
+    let r = match resume(&mut d, &state.metadata, state.cookie) {
+        Ok(()) => next(&mut d, path, len),
+        Err(e) => Err(e),
+    };
+    if let Ok(Some(_)) = r {
+        seterr(0);
+        let offset = d.tell();
+        if offset < 0 {
+            let e = err();
+            d.close();
+            return Err(if e == 0 { 5 } else { e });
         }
-        let child = next(d, path, f);
-        if POSIX {
-            release_dir(d);
+        state.cookie = Some(offset);
+    }
+    d.close();
+    r
+}
+
+/// Leaves the innermost file, and shortens the path to the one above it.
+fn leave(path: &mut Path, chain: &mut Chain)
+    requires old(path).wf(), old(chain).wf(), old(chain).depth() > 0,
+    ensures
+        final(path).wf(), final(chain).wf(), final(chain).depth() == old(chain).depth() - 1,
+        final(chain).depth() > 0 ==> final(path).len() == final(chain).last().len,
+{
+    if let Some(len) = chain.pop() {
+        path.end(len);
+    }
+}
+
+/// What to do after a step.
+enum Step {
+    /// The caller, or an error, ends the walk.
+    End(Result<i32, i32>),
+    /// The file is done.
+    Leave,
+    /// It is a directory whose files come next.
+    Inside,
+}
+
+/// The first look at the innermost file, which is at the path.
+fn arrive(path: &mut Path, cb: &Callback, opt: Flags, saved: &Option<Here>, chain: &mut Chain, root: &mut u64) -> (r: Step)
+    requires old(path).wf(), old(chain).wf(), old(chain).depth() > 0,
+    ensures
+        final(path).wf(), final(path).len() == old(path).len(),
+        final(chain).wf(), final(chain).depth() == old(chain).depth(), final(chain).last() == old(chain).last(),
+{
+    let (m, mut typ) = match metadata(path, opt) {
+        Ok(r) => r,
+        Err(e) => return Step::End(Err(e)),
+    };
+    let first = chain.single();
+    let budget = chain.place().budget;
+    if first {
+        *root = m.dev;
+    }
+    if !in_mount(opt.mount, !first, typ, m.dev, *root) {
+        return Step::Leave;
+    }
+    let cycle = chain.seen(m.dev, m.ino);
+    let state = chain.state();
+    state.metadata = m;
+    state.entered = true;
+    if typ == D || typ == DP {
+        match Dir::open(path) {
+            None => {
+                let e = err();
+                if e == 13 { typ = DNR; } else { state.pending = e; }
+            }
+            Some(d) => {
+                if !POSIX && budget > 0 && !cycle { state.stream = Some(d); } else { d.close(); }
+            }
         }
-        if let Some((base, len)) = child? {
-            let level = next_level(f.level).ok_or(36)?;
-            *current = frame(*current, len, base, level, child_budget(f.budget))?;
-        } else {
-            if opt.depth {
-                let r = call(cb, path, f, saved)?;
-                if r != 0 {
-                    return Ok(r);
+    }
+    state.typ = typ;
+    let (pre, recurse) = inspect_child(opt.depth, typ, cycle, budget, POSIX);
+    if pre || !recurse && visit_after(opt.depth, cycle) {
+        match call(cb, path, chain, saved) {
+            Ok(0) => {}
+            r => return Step::End(r),
+        }
+    }
+    if recurse { Step::Inside } else { Step::Leave }
+}
+
+/// Visits everything below the frame of the chain.
+#[verifier::exec_allows_no_decreases_clause]  // The file system says how many files there are.
+fn iterate(path: &mut Path, cb: &Callback, opt: Flags, saved: &Option<Here>, chain: &mut Chain) -> Result<i32, i32>
+    requires old(path).wf(), old(chain).wf(), old(chain).depth() > 0 ==> old(path).len() == old(chain).last().len,
+    ensures final(path).wf(), final(chain).wf(),
+{
+    let mut root = 0u64;
+    while !chain.empty()
+        invariant path.wf(), chain.wf(), chain.depth() > 0 ==> path.len() == chain.last().len,
+    {
+        if !chain.state().entered {
+            match arrive(path, cb, opt, saved, chain, &mut root) {
+                Step::End(r) => return r,
+                Step::Leave => {
+                    leave(path, chain);
+                    continue;
+                }
+                Step::Inside => {}
+            }
+        }
+        let pending = chain.state().pending;
+        if pending != 0 {
+            return Err(pending);
+        }
+        match child(path, chain) {
+            Err(e) => return Err(e),
+            Ok(Some((base, len))) => {
+                let above = chain.place();
+                let Some(level) = next_level(above.level) else {
+                    return Err(36);
+                };
+                if !chain.push(Place { len, base, level, budget: child_budget(above.budget) }) {
+                    return Err(12);
                 }
             }
-            pop(path, current);
+            Ok(None) => {
+                if opt.depth {
+                    match call(cb, path, chain, saved) {
+                        Ok(0) => {}
+                        r => return r,
+                    }
+                }
+                leave(path, chain);
+            }
         }
     }
     Ok(0)
 }
-fn pop(path: *mut u8, p: &mut *mut Frame) {
-    unsafe {
-        let prev = (**p).up;
-        let d = (**p).stream;
-        if !d.is_null() {
-            release_dir(d);
-        }
-        free((*p).cast());
-        *p = prev;
-        if !prev.is_null() {
-            path.add((*prev).len).write(0);
-        }
+
+/// Frees what a walk that ended early left.
+fn unwind(path: &mut Path, chain: &mut Chain)
+    requires old(path).wf(), old(chain).wf(),
+    ensures final(chain).wf(), final(chain).depth() == 0,
+{
+    while !chain.empty()
+        invariant path.wf(), chain.wf(),
+        decreases chain.depth(),
+    {
+        leave(path, chain);
     }
 }
-fn walk(raw: *const c_char, cb: Callback, n: i32, flags: i32) -> Result<i32, i32> {
-    if n <= 0 {
-        return Ok(0);
-    }
-    let input = unsafe { CStr::from_ptr(raw) }.to_bytes();
+
+fn walk(input: &[u8], cb: &Callback, n: i32, flags: i32) -> Result<i32, i32> {
     if input.len() > MAX {
         return Err(36);
     }
-    let mut p = [0u8; MAX + 1];
-    let q = p.as_mut_ptr();
-    unsafe {
-        ptr::copy_nonoverlapping(input.as_ptr(), q, input.len());
-    }
+    let mut path = Path::new(input);
     let opt = options(flags);
     let saved = if POSIX && opt.cwd {
-        let f = unsafe { open(c".".as_ptr().cast(), 524288 | DIRECTORY | 0x200000) };
-        if f < 0 {
-            return Err(err());
+        match Here::new() {
+            None => return Err(err()),
+            here => here,
         }
-        f
     } else {
-        -1
+        None
     };
-    let result = match frame(ptr::null_mut(), input.len(), root_base(input), 0, n) {
-        Ok(mut fr) => {
-            let out = iterate(q, &cb, opt, saved, &mut fr);
-            while !fr.is_null() {
-                pop(q, &mut fr);
-            }
-            out
-        }
-        Err(e) => Err(e),
+    let mut chain = Chain::new();
+    let result = if chain.push(Place { len: input.len(), base: root_base(input), level: 0, budget: n }) {
+        let r = iterate(&mut path, cb, opt, &saved, &mut chain);
+        unwind(&mut path, &mut chain);
+        r
+    } else {
+        Err(12)
     };
     let e = err();
-    if saved >= 0 {
-        unsafe {
-            close(saved);
-        }
+    if let Some(here) = saved {
+        here.leave();
     }
     seterr(e);
     result
 }
-fn finish(run: impl FnOnce() -> Result<i32, i32>) -> i32 {
-    // The walk holds descriptors, so it is no cancellation point. The callback
-    // runs with cancellation disabled too.
-    let mut state = 0;
-    // SAFETY: a live local word.
-    unsafe { pthread_setcancelstate(1, &raw mut state) };
-    let r = run();
-    // SAFETY: the state that the call above returned.
-    unsafe { pthread_setcancelstate(state, ptr::null_mut()) };
+}
+
+/// # Safety
+/// As for `nftw`.
+unsafe fn start(p: *const c_char, cb: Callback, n: i32, flags: i32) -> i32 {
+    let r = system::uncancelled(|| {
+        if n <= 0 {
+            return Ok(0);
+        }
+        // SAFETY: the string of the C caller, which does not change during the call.
+        walk(unsafe { caller::measured(p.cast()) }, &cb, n, flags)
+    });
     match r {
         Ok(v) => v,
         Err(e) => {
@@ -508,7 +402,8 @@ fn finish(run: impl FnOnce() -> Result<i32, i32>) -> i32 {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ftw(p: *const c_char, f: Plain, n: i32) -> i32 {
     // FTW_PHYS: links are reported and not followed.
-    finish(|| walk(p, Callback::Plain(f), n, 1))
+    // SAFETY: the contract.
+    unsafe { start(p, Callback(Kind::Plain(f)), n, 1) }
 }
 /// # Safety
 /// The path is a readable C string, callback obeys C ABI and does not unwind
@@ -516,5 +411,6 @@ pub unsafe extern "C" fn ftw(p: *const c_char, f: Plain, n: i32) -> i32 {
 /// of FTW_CHDIR against all other cwd-dependent threads/calls.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn nftw(p: *const c_char, f: Extended, n: i32, flags: i32) -> i32 {
-    finish(|| walk(p, Callback::Extended(f), n, flags))
+    // SAFETY: the contract.
+    unsafe { start(p, Callback(Kind::Extended(f)), n, flags) }
 }
