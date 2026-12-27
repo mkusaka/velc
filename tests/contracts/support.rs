@@ -19,7 +19,7 @@ unsafe extern "C" {
     static __stop_velc_pbt: [Check; 0];
 }
 
-const TAPE: usize = 96;
+const TAPE: usize = 480;
 pub const PAGE: usize = 4096;
 /// Bytes of an arena, between two pages that nobody can use.
 pub const ARENA: usize = 2 * PAGE;
@@ -371,45 +371,73 @@ unsafe fn child(check: &Check, d: &mut Draw, cases: u32) -> c_int {
     }
 }
 
+/// Makes the tape smaller as long as the case still fails: without some of its numbers, or with
+/// smaller ones. Returns the status of the last failure, or 0 if the first tape does not fail again.
 unsafe fn shrink(check: &Check, d: &mut Draw) -> c_int {
     // SAFETY: as in `child`.
     unsafe {
         d.replay = true;
         let mut best = (*d.shared).tape;
         let mut n = (*d.shared).used;
-        let mut last = child(check, d, 0);
-        if last == 0 {
+        let mut runs = 0;
+        let mut fails = |d: &mut Draw, tape: &[u64; TAPE]| {
+            runs += 1;
+            (*d.shared).tape = *tape;
+            runs < 10_000 && child(check, d, 0) != 0
+        };
+        if !fails(d, &best) {
             return 0;
         }
-        let mut runs = 0;
         loop {
-            let mut better = false;
-            for i in 0..n {
-                let mut step = best[i];
-                while step != 0 && runs < 3000 {
+            let before = best;
+            for cut in [16, 8, 4, 3, 2, 1] {
+                let mut i = 0;
+                while i + cut <= n {
                     let mut tape = best;
-                    tape[i] -= step;
-                    (*d.shared).tape = tape;
-                    runs += 1;
-                    let status = child(check, d, 0);
-                    if status != 0 {
-                        (best, last, better) = (tape, status, true);
-                        n = n.min((*d.shared).used);
-                        step = step.min(best[i]);
+                    tape.copy_within(i + cut.., i);
+                    tape[TAPE - cut..].fill(0);
+                    if tape != best && fails(d, &tape) {
+                        best = tape;
+                        n = (n - cut).min((*d.shared).used);
                     } else {
-                        step /= 2;
+                        i += 1;
                     }
                 }
             }
-            if !better || runs >= 3000 {
+            for i in 0..n {
+                let mut try_one = |d: &mut Draw, v: u64| {
+                    let mut tape = best;
+                    tape[i] = v;
+                    let smaller = v < best[i] && fails(d, &tape);
+                    if smaller {
+                        best = tape;
+                    }
+                    smaller
+                };
+                if (0..24).any(|v| try_one(d, v)) {
+                    continue;
+                }
+                let mut step = before[i];
+                while step != 0 {
+                    if !try_one(d, before[i].saturating_sub(step)) {
+                        step /= 2;
+                    } else {
+                        break;
+                    }
+                }
+            }
+            if best == before {
                 break;
             }
         }
         (*d.shared).tape = best;
-        let line = child(check, d, 0);
-        debug_assert!(line == last);
+        let status = child(check, d, 0);
+        n = (*d.shared).used;
+        while n > 0 && best[n - 1] == 0 {
+            n -= 1;
+        }
         (*d.shared).used = n;
-        line
+        status
     }
 }
 
@@ -455,7 +483,7 @@ unsafe extern "C" fn main(argc: c_int, argv: *const *const core::ffi::c_char) ->
                 for i in 0..(*shared).used {
                     let _ = write!(Out, " {:#x}", (*shared).tape[i]);
                 }
-                let _ = writeln!(Out);
+                let _ = writeln!(Out, " and zeros");
             } else {
                 let _ = writeln!(Out, "{} {} {good} cases, {skipped} skipped", if good > 0 { "ok" } else { "FAIL" }, check.name);
                 failed |= c_int::from(good == 0);
