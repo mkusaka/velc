@@ -3545,7 +3545,9 @@ fn numeric(mut a: Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
     }
     let mut en = e.max(f.emin);
     if q >= (2u64 << f.frac) {
-        q >>= 1;
+        // An odd value was rounded twice, away from zero. The reference
+        // rounds it once more to the wider step of the next exponent.
+        q = (q >> 1) | (q & 1);
         en += 1;
     }
     if en > f.emax {
