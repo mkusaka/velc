@@ -26,7 +26,7 @@ for name in mo weak dconly strong; do
 done
 for arm in pin velc;do
   if [[ $arm == pin ]];then so="$m/libc.so"; archive="$m/libc.a"; mo=__mo_lookup.lo; weak=dcngettext.lo; strong=textdomain.lo
-  else so="$core/libc.so"; archive="$core/libvelc.a"; mo=mo.o;weak=cat.o;strong=textdomain.o;fi
+  else so="$core/libc.so"; archive="$core/libvelc-units.a"; mo=mo.o;weak=cat.o;strong=textdomain.o;fi
   ar p "$archive" "$mo" >"$d/mo.o"; symbol "$d/mo.o" __mo_lookup GLOBAL DEFAULT
   ar p "$archive" "$weak" >"$d/weak.o"; symbol "$d/weak.o" __gettextdomain WEAK HIDDEN
   ar p "$archive" "$strong" >"$d/strong.o"; symbol "$d/strong.o" __gettextdomain GLOBAL DEFAULT

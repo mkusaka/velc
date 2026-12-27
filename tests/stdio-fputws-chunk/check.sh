@@ -16,7 +16,7 @@ link() {
     test ! -s "$w/$impl.err"
     test "$(wc -l < "$w/$impl.out")" = 480
 }
-link owned "$core/crt1.o" "$core/libvelc.a" stdio.o
+link owned "$core/crt1.o" "$core/libvelc.a" stdio-fputws.o
 link pinned "$m/crt1.o" "$m/libc.a" fputws.lo
 cmp "$w/owned.out" "$w/pinned.out"
 sha=$(sha256sum "$w/owned.out" | cut -d ' ' -f 1)

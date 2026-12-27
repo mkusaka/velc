@@ -16,7 +16,10 @@ names = {n for pair in groups for n in pair}
 for mode, path in zip(sys.argv[1::2], sys.argv[2::2], strict=True):
     options = "--dyn-syms" if mode == "dso" else "--syms"
     symbols = {}
+    member = ""  # section numbers and addresses start again in each member of an archive
     for row in subprocess.check_output(["readelf", options, "-W", path], text=True).splitlines():
+        if row.startswith("File: "):
+            member = row
         fields = row.split()
         if len(fields)!=8 or not fields[0].endswith(":") or fields[-1] not in names:
             continue
@@ -24,7 +27,7 @@ for mode, path in zip(sys.argv[1::2], sys.argv[2::2], strict=True):
         if ndx == "UND":
             continue
         assert name not in symbols and typ=="FUNC" and vis=="DEFAULT" and int(size)>0, row
-        symbols[name] = (ndx, value, bind)
+        symbols[name] = ((member, ndx), value, bind)
     assert set(symbols) == names, (path, set(symbols))
     for i, (a,b) in enumerate(groups):
         assert symbols[a][:2] == symbols[b][:2], (path,a,b)

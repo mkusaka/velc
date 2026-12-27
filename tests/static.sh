@@ -38,7 +38,7 @@ for module in $modules; do
         cc -c tests/jump/registers.S -o "$out/registers.o"
         inputs+=("$out/registers.o")
     fi
-    wraps=()
+    wraps=(); loads=()
     case "$module" in
         netdb) wraps=(--wrap=malloc --wrap=calloc) ;;
         search) wraps=(--wrap=calloc) ;;
@@ -48,13 +48,14 @@ for module in $modules; do
         temp) wraps=(--wrap=open --wrap=mkdir) ;;
         lines) wraps=(--wrap=realloc) ;;
         paths) wraps=(--wrap=malloc) ;;
-        locale) wraps=(--wrap=__velc_malloc --wrap=__velc_free) ;;
+        locale) wraps=(--wrap=__velc_malloc --wrap=__velc_free)
+            loads=(-u __velc_malloc -u __velc_free) ;;  # the fixture has only weak names of them
         dirlife) wraps=(--wrap=close --wrap=lseek --wrap=free) ;;
     esac
     wrappers=()
     for wrap in "${wraps[@]}"; do wrappers+=("-Wl,$wrap"); done
     "$musl" -static -no-pie "${wrappers[@]}" -o "$out/musl" "${inputs[@]}"
-    ld -static -z noexecstack "${wraps[@]}" -Map="$out/velc.map" -o "$out/velc" "$core/crt1.o" "${inputs[@]}" "$core/libvelc.a"
+    ld -static -z noexecstack "${wraps[@]}" "${loads[@]}" -Map="$out/velc.map" -o "$out/velc" "$core/crt1.o" "${inputs[@]}" "$core/libvelc.a"
     test -z "$(nm -u "$out/velc")"
     if readelf -lW "$out/velc" | grep -E 'INTERP|DYNAMIC'; then exit 1; fi
     readelf -h "$out/velc" | grep -Eq 'Type:.*EXEC'

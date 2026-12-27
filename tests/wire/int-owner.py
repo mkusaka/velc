@@ -57,7 +57,7 @@ with tempfile.TemporaryDirectory() as temp:
             fail(f"{member}: {name} does not occupy its exact positive-sized section")
         pattern = rf"^[ \t]+{re.escape(section)}[ \t\n]+(0x[0-9a-f]+)[ \t]+(0x[0-9a-f]+)[ \t]+([^\n]+)"
         owners = re.findall(pattern, mapping, re.M)
-        if len(owners) != 1 or owners[0][2].strip() != str(archive.resolve()) + "(net.o)" or (
+        if len(owners) != 1 or owners[0][2].strip() != str(archive.resolve()) + f"(net-{name}.o)" or (
                 int(owners[0][0], 16), int(owners[0][1], 16)) != (addr, size):
             fail(f"{mapfile}: wrong address/size or owner for {name}")
         dst = Path(temp) / name

@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(dir=out) as d:
     if meta["candidate"]["status"]:
         raise ValueError(f"original sort native link fails: {meta['candidate']}")
     owner=re.search(r"(?m)^LOAD .*libvelc.a$", (out/"velc.map").read_text())
-    if not owner or not re.search(r"(?m)^.*libvelc\.a\(strtod.o\)\n\s+.*\(atof\)$",(out/"velc.map").read_text()):
+    if not owner or not re.search(r"(?m)^.*libvelc\.a\(strtod-atof\.o\)\n\s+.*\(atof\)$",(out/"velc.map").read_text()):
         raise ValueError("atof was not pulled from native parser member")
     cases=[
         ("decimal-exponent", ["-n"], ("-2.125 lower","-0.125 negative","-1.25e-3 middle","0 almost",
@@ -53,4 +53,4 @@ with tempfile.TemporaryDirectory(dir=out) as d:
     meta["kind"]="paired original static link and native numerical sort behavior"
     meta["runtime_fixtures"]=[name for name,_,_ in cases]
     (out/"report.json").write_text(json.dumps(meta,indent=2)+"\n")
-print("Original BusyBox full sort: atof owned by velc strtod.o, 3 semantic fixtures")
+print("Original BusyBox full sort: atof owned by velc strtod-atof.o, 3 semantic fixtures")

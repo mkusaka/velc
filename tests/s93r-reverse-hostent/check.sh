@@ -10,7 +10,7 @@ cc -nostdinc -isystem abi/musl/include -std=c11 -fno-builtin -fno-pie -O2 -Wall 
     -c tests/s93r-reverse-hostent/fixture.c -o "$W/check.o"
 wrap=(--wrap=__velc_open_plain --wrap=__fopen_rb_ca --wrap=__res_send)
 ld -static -z noexecstack "${wrap[@]}" -u __fopen_rb_ca -o "$W/ref" "$M/crt1.o" "$W/check.o" "$M/libc.a"
-ld -static -z noexecstack "${wrap[@]}" -o "$W/velc" "$C/crt1.o" "$W/check.o" "$C/libvelc.a"
+ld -static -z noexecstack "${wrap[@]}" -u __velc_open_plain -o "$W/velc" "$C/crt1.o" "$W/check.o" "$C/libvelc.a"
 for t in ref velc; do
     env -i LC_ALL=C timeout 10 "$W/$t" "$W/hosts" >"$W/$t.out" 2>"$W/$t.err"
     test ! -s "$W/$t.err"; test "$(wc -l <"$W/$t.out")" = 96

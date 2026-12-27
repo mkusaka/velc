@@ -74,11 +74,11 @@ for label,(crt,archive) in inputs.items():
             "expected native static ET_EXEC")
     require("NEEDED" not in text("readelf","-dW",binary),"dependency present")
     if label=="velc":
-        required_members=["runtime.o","velc.o","allocator.o"]
+        required_members=["runtime-","velc-","allocator-"]
         if out.name=="process":
-            required_members.extend(("spawn.o","identity.o"))
+            required_members.extend(("spawn-","identity-"))
         for member in required_members:
-            require(f"{archive}({member})" in trace, "missing release member "+member)
+            require(f"{archive}({member}" in trace, "missing release member "+member)
         # The linker reports section input provenance before the symbol
         # lines. Check representative startup, allocation and memory bindings.
         owner=None
@@ -90,9 +90,9 @@ for label,(crt,archive) in inputs.items():
             symbol=re.match(r"^\s*0x[0-9a-f]+\s+(_start|memcpy|malloc|write|__errno_location)$",line)
             if symbol:
                 found[symbol.group(1)]=owner
-        for name,member in {"_start":str(crt),"memcpy":f"{archive}(velc.o)",
-                            "malloc":f"{archive}(allocator.o)","write":f"{archive}(runtime.o)",
-                            "__errno_location":f"{archive}(runtime.o)"}.items():
+        for name,member in {"_start":str(crt),"memcpy":f"{archive}(velc-memcpy.o)",
+                            "malloc":f"{archive}(allocator-malloc.o)","write":f"{archive}(runtime-write.o)",
+                            "__errno_location":f"{archive}(runtime-__errno_location.o)"}.items():
             require(found.get(name)==member,f"wrong ELF provider for {name}: {found.get(name)}")
 # A missing-runtime failure checks that rustc and the unwinder did not silently
 # provide a libc or CRT. This command intentionally does not use any -l flags.
@@ -110,6 +110,6 @@ report={"application_object_sha256":digest(app),
         "missing_runtime_control":True,"unresolved_symbols":[],
         "allowed_link_inputs":["crt1.o","Rust fat-LTO CGU","one explicit libc archive",
                                "Rust compiler_builtins","LLVM libunwind"],
-        "candidate_bindings":{"_start":"crt1.o","memcpy":"velc.o","malloc":"allocator.o",
-                              "__errno_location":"runtime.o","write":"runtime.o"}}
+        "candidate_bindings":{"_start":"crt1.o","memcpy":"velc-memcpy.o","malloc":"allocator-malloc.o",
+                              "__errno_location":"runtime-__errno_location.o","write":"runtime-write.o"}}
 (out/"link.json").write_text(json.dumps(report,indent=2)+"\n")

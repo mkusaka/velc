@@ -16,5 +16,5 @@ for path in (archive,native,hosted):
         assert "__velc_ascii_fnmatch" not in rows
         assert "(NEEDED)" not in subprocess.check_output(["readelf","-dW",path],text=True)
 members=subprocess.check_output(["nm","-A","-g","--defined-only",archive],text=True)
-assert re.search(r"(?m)^.*:wctype.o:[0-9a-f]+ T fnmatch$",members)
+assert re.search(r"(?m)^.*:wctype-fnmatch\.o:[0-9a-f]+ T fnmatch$",members)
 print("single native wctype fnmatch owner; hosted-only checked ASCII entry; no dependencies")

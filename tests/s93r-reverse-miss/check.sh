@@ -12,7 +12,7 @@ sha256sum "$w/hosts" > "$w/hosts.sha"
     -c "$here/fixture.c" -o "$w/same.o"
 wrap=(--wrap=__velc_open_plain --wrap=__fopen_rb_ca --wrap=__res_send)
 ld -static -z noexecstack "${wrap[@]}" -u __fopen_rb_ca -Map "$w/ref.map" -o "$w/ref" "$m/crt1.o" "$w/same.o" "$m/libc.a"
-ld -static -z noexecstack "${wrap[@]}" -Map "$w/new.map" -o "$w/new" "$core/crt1.o" "$w/same.o" "$core/libvelc.a"
+ld -static -z noexecstack "${wrap[@]}" -u __velc_open_plain -Map "$w/new.map" -o "$w/new" "$core/crt1.o" "$w/same.o" "$core/libvelc.a"
 modes=(ref new)
 grep -Fq 'libc.a(gethostbyaddr_r.lo)' "$w/ref.map"
 for mode in "${modes[@]}"; do
