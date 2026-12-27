@@ -1848,6 +1848,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "dirfd::directory::next",
       "dirfd::checks::fetch",
       "dirfd::checks::cursor_plan",
       "dirfd::checks::record",
@@ -1856,9 +1857,9 @@
       "dirfd::lifecycle::refill",
       "dirfd::lifecycle::advance"
     ],
-    "property": "Refill policy and validation of record length, aligned next cursor and name extent. Checked state window, malformed-record discard, refill and logical cursor advance.",
-    "trust": "Initial-thread Linux syscall ABI, errno write and raw descriptor ownership; not concurrency or cancellation. Kernel byte slice association, returned pointers and copy-out remain external.",
-    "remaining": "Verify adapter cursor writes and exact returned or copied record from kernel bytes."
+    "property": "Refill policy and validation of record length, aligned next cursor and name extent. All reads of the buffer are in it, and the record that is returned lies in it.",
+    "trust": "The stream of the C caller, which nobody else uses, getdents64 and errno.",
+    "remaining": "The exact content of the record from the bytes of the kernel."
   },
   {
     "symbols": [
@@ -7068,25 +7069,19 @@
       "scandir"
     ],
     "anchors": [
-      "dirfd::scan::grow",
-      "dirfd::scan::commit",
-      "dirfd::scan::pop",
-      "dirfd::scan::empty",
-      "dirfd::scan::allocation",
-      "dirfd::scan::reserve",
-      "dirfd::scan::pending_slot",
-      "dirfd::scan::push",
-      "dirfd::scan::undo",
-      "dirfd::scan::success_count",
+      "dirfd::scan::collect",
       "dirfd::scan::selected",
       "dirfd::scan::finish_error",
+      "dirfd::directory::next",
       "dirfd::checks::record",
+      "dirfd::names::Names::push",
+      "dirfd::names::Names::discard",
       "sort::bounds"
     ],
     "classification": "checked-logic",
-    "property": "Typed scan capacity/count transitions prove pointer-slot bounds and last-slot rollback, with checked nonzero callback admission, read/allocation error priority, representable result and reuse of the actual checked native record length.",
-    "trust": "Kernel output, C callback contracts, named objects and allocator/FFI ownership and raw pointer effects.",
-    "remaining": "Full memory-ownership and comparison callback refinement. For overflow beyond the INT_MAX public result range this profile returns EOVERFLOW."
+    "property": "All reads of the kernel buffer are in it, every record is copied with its checked length, and the array and each copy have one owner until they are given to the caller or freed once. Read and allocation errors have priority over the one of closedir.",
+    "trust": "Kernel output, malloc, realloc and free with the promises of the C allocator, and the two functions of the C caller.",
+    "remaining": "That every entry of the directory is in the result. For overflow beyond the INT_MAX public result range this profile returns EOVERFLOW."
   },
   {
     "symbols": [
@@ -7234,19 +7229,24 @@
     "classification": "checked-logic",
     "anchors": [
       "glob::layout",
-      "glob::fits",
-      "glob::storage",
       "glob::fm",
       "glob::keep",
-      "glob::advance",
-      "glob::suffix",
       "glob::descend",
-      "glob::pushed",
-      "glob::mark_name"
+      "glob::path::prefix",
+      "glob::path::component",
+      "glob::path::suffix",
+      "glob::lists::Matches::append",
+      "glob::lists::Matches::publish",
+      "glob::lists::Matches::discard",
+      "glob::lists::Stack::push",
+      "glob::lists::Stack::pop",
+      "glob::tree::visit",
+      "glob::tree::search",
+      "glob::tree::walk"
     ],
-    "property": "Executable vector and pathname size computations, escaped boundary, traversal filter, count and mark handling.",
-    "trust": "C string validity, heap and kernel directory lifetime, sorting callback, filesystem, locale and fnmatch behavior.",
-    "remaining": "No theorem for traversal completeness on changing filesystems, wildcards, raw graph ownership or C callback effects."
+    "property": "Every read of the pattern and every write of the path and of the result is in bounds, the path always ends, and each match and each open directory has one owner until it is given to the caller or freed once.",
+    "trust": "The string and the record of the C caller, its error function, malloc, realloc and free with the promises of the C allocator, directory streams, fnmatch, stat and qsort.",
+    "remaining": "No theorem for the completeness of the traversal, the meaning of wildcards or an end of a directory."
   },
   {
     "symbols": [

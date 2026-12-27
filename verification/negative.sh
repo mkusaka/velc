@@ -88,7 +88,7 @@ for unit in alloc rt stdio signal sync pie jump ldso ldso_tls dl rng mremap proc
             ;;
         glob)
             source_file=standalone.rs
-            sed -i 's/{n.checked_add(1)}/{n.checked_add(2)}/' "$work/$source_file"
+            sed -i 's/^{if i>=n{None}/{if i>n{None}/' "$work/$source_file"
             ;;
         atfork)
             source_file=atfork.rs
@@ -96,7 +96,7 @@ for unit in alloc rt stdio signal sync pie jump ldso ldso_tls dl rng mremap proc
             ;;
         scandir)
             source_file=scan.rs
-            sed -i 's/{if n>0 {Some(n-1)}else{None}}/{if n>0 {Some(n)}else{None}}/' "$work/$source_file"
+            sed -i 's/{ callback != 0 }/{ callback > 0 }/' "$work/$source_file"
             ;;
         namedsem)
             source_file=standalone.rs
