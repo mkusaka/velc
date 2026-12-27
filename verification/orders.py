@@ -48,9 +48,9 @@ ROWS = [
     (NORMAL, "held, 0, Release", "held, 0, Relaxed", ["mutex2"]),
     (SYNC, "word, observed, next, Ordering::Acquire", "word, observed, next, Ordering::Relaxed", ["shared2"]),
     (SYNC, "word, old, next, Ordering::Release", "word, old, next, Ordering::Relaxed", ["shared2"]),
-    (EXTRA, "exchange(a, 0, TAKEN, Acquire", "exchange(a, 0, TAKEN, Relaxed", ["spin2"]),
+    (EXTRA, "seen::exchange(a, 0, TAKEN, Acquire", "seen::exchange(a, 0, TAKEN, Relaxed", ["spin2"]),
     (EXTRA, "exchange_weak(a, 0, TAKEN, Acquire", "exchange_weak(a, 0, TAKEN, Relaxed", ["spin2"]),
-    (EXTRA, "unsigned::store(a, 0, Release", "unsigned::store(a, 0, Relaxed", ["spin2"]),
+    (EXTRA, "write(a, 0, Release", "write(a, 0, Relaxed", ["spin2"]),
     (EXTRA, "a, new, Release", "a, new, Relaxed", ["once2"]),
     (WORD, """p.past().contains(r as int),
                 opens_invariants none
@@ -292,7 +292,7 @@ mod seen;
 use seen::{Eyes, read, subtract_one, write};
 """ + block(unit, "mod ghosts {") + """use ghosts::*;
 const TAKEN: u32 = 16;
-""" + calls(unit) + replace(functions(unit, "spin_wait spin_give_back spin_try live_spin pthread_spin_lock pthread_spin_trylock"
+""" + calls(unit) + replace(functions(unit, "spin_wait spin_give_back spin_try told_spin live_spin pthread_spin_lock pthread_spin_trylock"
                                          " pthread_spin_unlock relax"), pause)
         + functions(unit, "once_state once_restore once_notify live_once look begin_once wake_waiters leave_once end_once"
                 " gate_handoff gate_waiting barrier_wake barrier_route registered next_phase"

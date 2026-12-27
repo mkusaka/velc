@@ -90,6 +90,24 @@ pub(crate) fn exchange(a: &AtomicU32, from: u32, to: u32, order: Ordering, Track
     a.compare_exchange(from, to, order, Relaxed)
 }
 
+/// This one may fail without a reason.
+#[verifier::external_body]
+#[verifier::atomic]
+#[inline(always)]
+pub(crate) fn exchange_weak(a: &AtomicU32, from: u32, to: u32, order: Ordering, Tracked(p): Tracked<&mut Permission>,
+    Tracked(eyes): Tracked<&mut Eyes>) -> (r: Result<u32, u32>)
+    requires old(p).id() == unsigned::id(a),
+    ensures
+        final(p).id() == old(p).id(), wider(*old(eyes), *final(eyes)),
+        r is Ok ==> old(p).value() == from && changed(*old(p), *final(p), to as int)
+            && passes(*old(p), *final(p), *old(eyes), *final(eyes), order),
+        r is Err ==> *final(p) == *old(p),
+    opens_invariants none
+    no_unwind
+{
+    a.compare_exchange_weak(from, to, order, Relaxed)
+}
+
 #[verifier::external_body]
 #[verifier::atomic]
 #[inline(always)]
@@ -153,8 +171,9 @@ pub(crate) fn read(a: &AtomicU32, order: Ordering, Tracked(p): Tracked<&Permissi
     (a.load(order), Ghost::assume_new())
 }
 
-/// The thread has seen all writes, and nobody else writes now. So this one is the
-/// next.
+/// The thread has seen the last write, so its own is a later one. That it is the next one
+/// follows if this holds in every order of the steps of all threads: a write that may be
+/// in between would be one that the thread need not have seen.
 #[verifier::external_body]
 #[verifier::atomic]
 #[inline(always)]

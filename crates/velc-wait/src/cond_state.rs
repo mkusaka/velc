@@ -15,7 +15,7 @@ use super::{
         history::*,
         ledger::*,
         shared::owing,
-        word::{Permission, changed, unsigned},
+        word::{Permission, changed, log, unsigned},
     },
     queue::{Edge, Links, Queue as List},
     seen::bare,
@@ -117,6 +117,8 @@ impl InvariantPredicate<BellNames, BellState> for BellRule {
             &&& m.ptr() == k.at && m.is_init() && unsigned::id(&m.value()) == k.word
             &&& t.up == left(k, s.word.value()) && s.word.value() >= 0
             &&& s.word.past().contains(open_value(k)) ==> s.word.value() == open_value(k)
+            // Nobody wrote to the word of a closed door.
+            &&& k.up && t.up != 0 ==> log(s.word).len() == 1
             &&& k.up && t.up == 0 ==> s.gift is Some && gift(s.gift->0, k.node)
         }
         &&& s.history.id() == k.history && history(s.history.all())
@@ -140,7 +142,7 @@ pub tracked struct Cell {
 pub open spec fn cell(c: Cell, a: &AtomicU32, at: *mut AtomicU32, value: int) -> bool {
     &&& c.room.ptr() == at && c.room.is_init() && c.room.value() == *a
     &&& c.word.id() == unsigned::id(a) && word_at(at as usize) == c.word.id()
-    &&& c.word.value() == value && c.word.past() == set![value]
+    &&& c.word.value() == value && c.word.past() == set![value] && log(c.word).len() == 1
     &&& c.queue@ == (Line { at: c.word.id(), flag: 128, asleep: 0, woken: 0 })
 }
 
@@ -214,6 +216,7 @@ pub proof fn on_use(tracked s: &mut BellState, tracked share: Share, k: BellName
     ensures BellRule::inv(k, *final(s)), out.id() == share.id(), out.has(k.book, held),
         final(s).room is Some, left(k, final(s).word.value()) > 0,
         !k.up ==> final(s).word.value() <= final(s).many@ + 1,
+        k.up ==> log(final(s).word).len() == 1,
         *final(s) == (BellState { book: final(s).book, ..*old(s) }),
 {
     let t = totals(s.book);

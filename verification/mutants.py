@@ -84,14 +84,9 @@ ROWS = [
     let key = a.acquire();
     b.release(key);
 }"""),
-    # A meaning of the word that no state of a lock has, and a store that panics.
+    # A meaning of the word that no state of a lock has.
     ("tsd", LOCK, None, "", """fn odd(a: &core::sync::atomic::AtomicU32) {
     let _ = live_unsigned(a, Ghost(|v: int| 7), Ghost(128));
-}"""),
-    ("tsd", LOCK, None, "", """fn late(a: &AtomicI32, Tracked(p): Tracked<&mut proof::word::Permission>)
-    requires old(p).id() == signed::id(a),
-{
-    signed::store(a, 0, Ordering::Acquire, Tracked(p));
 }"""),
     ("stdio", "stream_lock.rs", None, "", """fn twice(a: &Lock, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>)
     requires of_unsigned(&a.owner, inv, marked(), 128), has(share, inv, owner()),
@@ -111,7 +106,8 @@ ROWS = [
     ("thread_sync_extra", "standalone.rs", "give_back", "if gate_waiting(old)", "if !gate_waiting(old)"),
     ("thread_sync_extra", "standalone.rs", "give_back", "barrier_wake(op)", "129"),
     ("thread_sync_extra", "standalone.rs", "enter", "park(a, op,", "park(a, 128,"),
-    ("thread_sync_extra", "standalone.rs", "give_back", "unpark(a, barrier_wake(op), Tracked(inv), Tracked(share))", NOTHING_OWED),
+    ("thread_sync_extra", "standalone.rs", "give_back", "unpark(a, barrier_wake(op), Tracked(inv), Tracked(share))",
+     "Tracked(no_share(inv.constant().lock.book))"),
     ("thread_sync_extra", "standalone.rs", "meet", "gate_lock(&b.gate, op,", "gate_lock(&b.gate, 128,"),
     # A thread sleeps, or goes away, with the gate.
     ("thread_sync_extra", "standalone.rs", "meet", """        let Tracked(rest) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(held), Tracked(got), Tracked(&mut eyes));
@@ -156,6 +152,24 @@ ROWS = [
 {
     write(a, 1, Relaxed, Tracked(p), Tracked(eyes));
 }"""),
+    # The same with two words, as in x=1; y=2 beside y=1; x=2. And a store that panics.
+    ("thread_sync_extra", "standalone.rs", None, "", """fn crossed(x: &AtomicU32, y: &AtomicU32, Tracked(p): Tracked<&mut proof::word::Permission>,
+    Tracked(q): Tracked<&mut proof::word::Permission>, Tracked(eyes): Tracked<&mut Eyes>)
+    requires
+        old(p).id() == unsigned::id(x), old(q).id() == unsigned::id(y), old(p).id() != old(q).id(),
+        old(eyes).sees(old(p).id()) >= proof::word::log(*old(p)).len() - 1,
+{
+    write(x, 1, Relaxed, Tracked(p), Tracked(eyes));
+    write(y, 2, Relaxed, Tracked(q), Tracked(eyes));
+}"""),
+    ("thread_sync_extra", "standalone.rs", None, "", """fn late(a: &AtomicU32, Tracked(p): Tracked<&mut proof::word::Permission>, Tracked(eyes): Tracked<&mut Eyes>)
+    requires old(p).id() == unsigned::id(a), old(eyes).sees(old(p).id()) >= proof::word::log(*old(p)).len() - 1,
+{
+    write(a, 1, Acquire, Tracked(p), Tracked(eyes));
+}"""),
+    # The next round need not see that the last one wrote to `entering`.
+    ("thread_sync_extra", "standalone.rs", "count_left", "&b.leaving, Acquire,", "&b.leaving, Relaxed,"),
+    ("thread_sync_extra", "standalone.rs", "depart", "&b.leaving, AcqRel,", "&b.leaving, Acquire,"),
     # What a thread has seen goes to another one without a release and an acquire: by the
     # orders of the gate, or in an invariant.
     ("thread_sync_extra", "standalone.rs", "enter", "a, 0, want, Acquire", "a, 0, want, Relaxed"),
@@ -186,10 +200,11 @@ ROWS = [
 {
     give_up_once(a, Tracked(inv), arrive_in_crowd(Tracked(inv)));
 }"""),
-    ("thread_sync_extra", "standalone.rs", None, "", """fn open_spin(a: &AtomicU32, Tracked(inv): Tracked<&Shared>)
-    requires of_unsigned(a, inv, unmarked(), 0),
+    ("thread_sync_extra", "standalone.rs", None, "", """fn spin_twice(a: &AtomicU32, Tracked(inv): Tracked<&Spin>, Tracked(holder): Tracked<Holder>)
+    requires spins(a, inv), has_spin(holder, inv),
 {
-    let _ = spin_give_back(a, Tracked(inv), arrive(Tracked(inv)));
+    spin_give_back(a, Tracked(inv), Tracked(holder));
+    spin_give_back(a, Tracked(inv), Tracked(holder));
 }"""),
     # The function of the caller runs in a thread that was not chosen, or that has the
     # share of another control.
@@ -204,9 +219,12 @@ ROWS = [
     let _ = unsafe { call(q, init, Tracked(inv), Tracked(share)) };
 }"""),
     ("thread_sync_extra", "standalone.rs", "run_once", "Tracked(inv), Tracked(share));\n        proof { _mine = rest;", "Tracked(inv), arrive_in_crowd(Tracked(inv)));\n        proof { _mine = rest;"),
-    ("thread_sync_extra", "standalone.rs", "pthread_spin_lock", "spin_wait(a, Tracked(inv), Tracked(share));", "spin_try(a, Tracked(inv), Tracked(share)).1;"),
-    ("thread_sync_extra", "standalone.rs", "pthread_spin_trylock", "told(got,", "told(!got,"),
+    ("thread_sync_extra", "standalone.rs", "pthread_spin_lock", "let Tracked(_holder) = spin_wait(a, Tracked(inv));",
+     "let Tracked(got) = spin_try(a, Tracked(inv)).1; let tracked _holder = got.tracked_unwrap();"),
+    ("thread_sync_extra", "standalone.rs", "pthread_spin_trylock", "told_spin(got,", "told_spin(!got,"),
     ("thread_sync_extra", "standalone.rs", "spin_give_back", "a, 0, Release", "a, TAKEN, Release"),
+    # The owner gives back what it did not see itself take.
+    ("thread_sync_extra", "standalone.rs", "spin_wait", "place: place.tracked_unwrap(), eyes }", "place: place.tracked_unwrap(), eyes: my_eyes() }"),
     ("thread_sync_extra", "standalone.rs", "begin_once", "a, 0, 1, Acquire", "a, 1, 1, Acquire"),
     ("thread_sync_extra", "standalone.rs", "begin_once", "return (false, Tracked(mine),", "return (true, Tracked(mine),"),
     # It returns while another thread is still in the function.
@@ -252,6 +270,13 @@ ROWS = [
     ("wait", "cond.rs", "notify", "= if leaving {", "= if !leaving {"),
     ("wait", "cond.rs", "await_leavers", "word: left, done: 0,", "word: left, done: 1,"),
     ("wait", "cond.rs", "ring", "store_at(ready, 1,", "store_at(ready, 0,"),
+    # A second store may come before the first.
+    ("wait", "cond.rs", None, "", """fn again(p: *mut AtomicU32, Tracked(room): Tracked<&PointsTo<AtomicU32>>, Tracked(w): Tracked<&mut Permission>)
+    requires room.ptr() == p, room.is_init(), unsigned::id(&room.value()) == old(w).id(), log(*old(w)).len() == 1,
+{
+    store_at(p, 1, Tracked(room), Tracked(w));
+    store_at(p, 2, Tracked(room), Tracked(w));
+}"""),
     ("wait", "cond.rs", "ring", "wake(at, Tracked(inv), Tracked(share))", "Tracked(share)"),
     ("wait", "cond.rs", "wake", "kernel_wake(at, 129, 1,", "kernel_wake(at, 129, 0,"),
     ("wait", "cond.rs", "wake", "kernel_wake(at, 129, 1,", "kernel_wake(at, 1, 1,"),

@@ -38,7 +38,7 @@ use super::{
         ledger::*,
         open_atomic_invariant_in_proof,
         shared::{owing, owner},
-        word::changed,
+        word::{changed, log},
     },
     queue::apart,
 };
@@ -106,12 +106,13 @@ fn words(node: *mut Links) -> (r: (*mut AtomicU32, *mut AtomicU32))
     (node.with_addr(at.wrapping_add(24)) as *mut AtomicU32, node.with_addr(at.wrapping_add(28)) as *mut AtomicU32)
 }
 
-/// A store to a word that somebody else may take away as soon as it is done.
+/// A store to a word that somebody else may take away as soon as it is done. It is the first
+/// one after the word got its value, which is older for everybody who finds the word.
 #[verifier::external_body]
 #[verifier::atomic]
 #[inline(always)]
 fn store_at(p: *mut AtomicU32, new: u32, Tracked(_room): Tracked<&PointsTo<AtomicU32>>, Tracked(w): Tracked<&mut Permission>)
-    requires _room.ptr() == p, _room.is_init(), unsigned::id(&_room.value()) == old(w).id(),
+    requires _room.ptr() == p, _room.is_init(), unsigned::id(&_room.value()) == old(w).id(), log(*old(w)).len() == 1,
     ensures final(w).id() == old(w).id(), changed(*old(w), *final(w), new as int),
     opens_invariants none
     no_unwind

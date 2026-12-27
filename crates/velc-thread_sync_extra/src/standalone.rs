@@ -17,6 +17,8 @@ use proof::{word::unsigned, *};
 mod gate;
 #[cfg(verus_keep_ghost)]
 mod rounds;
+#[cfg(verus_keep_ghost)]
+mod spin;
 #[path = "../../velc-lock/src/seen.rs"]
 mod seen;
 #[path = "../../velc-lock/src/vm.rs"]
@@ -28,11 +30,15 @@ use rounds::*;
 use seen::{Eyes, read, subtract_one, write};
 #[cfg(verus_keep_ghost)]
 use seen::{my_eyes, wider};
+#[cfg(verus_keep_ghost)]
+use spin::*;
 /// Without the verifier the ghost state has no fields.
 #[cfg(not(verus_keep_ghost))]
 mod ghosts {
     pub struct Gate;
     pub struct Rounds;
+    pub struct Spin;
+    pub struct Holder;
     pub struct Desk;
     pub struct Place;
     pub struct Inner;
@@ -433,14 +439,11 @@ verus! {
 /// EBUSY, the value of a lock that is taken.
 const TAKEN: u32 = 16;
 
-/// No thread sleeps on a spin lock, so its word never has a mark.
-spec fn unmarked() -> spec_fn(int) -> int { |v: int| if v == 0 { free() } else { owned() } }
-
 /// The promise of the C caller: a live spin lock that `pthread_spin_init` made.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn live_spin<'a>(p: *mut AtomicU32) -> (r: (&'a AtomicU32, Tracked<&'a Shared>))
-    ensures of_unsigned(r.0, r.1@, unmarked(), 0),
+unsafe fn live_spin<'a>(p: *mut AtomicU32) -> (r: (&'a AtomicU32, Tracked<&'a Spin>))
+    ensures spins(r.0, r.1@),
 {
     // SAFETY: the same promise.
     (unsafe { &*p }, Tracked::assume_new())
@@ -448,67 +451,78 @@ unsafe fn live_spin<'a>(p: *mut AtomicU32) -> (r: (&'a AtomicU32, Tracked<&'a Sh
 
 /// Gets the free lock, or finds it taken.
 #[inline(always)]
-fn spin_try(a: &AtomicU32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>)
-    -> (r: (bool, Tracked<Share>))
-    requires of_unsigned(a, inv, unmarked(), 0), has(share, inv, nothing()),
-    ensures r.1@.id() == share.id(), has(r.1@, inv, if r.0 { owner() } else { nothing() }),
+fn spin_try(a: &AtomicU32, Tracked(inv): Tracked<&Spin>) -> (r: (bool, Tracked<Option<Holder>>))
+    requires spins(a, inv),
+    ensures r.0 ==> r.1@ is Some && has_spin(r.1@->0, inv),
 {
-    let tracked mut share = share;
+    let tracked mut eyes = my_eyes();
+    let tracked mut place = None;
     let got;
     open_atomic_invariant!(inv => c => {
         let ghost before = c;
-        got = unsigned::exchange(a, 0, TAKEN, Acquire, Tracked(&mut c.word));
+        got = seen::exchange(a, 0, TAKEN, Acquire, Tracked(&mut c.word), Tracked(&mut eyes));
         proof {
-            if got is Ok {
-                share = on_take(&mut c, share, inv.constant(), before);
-            }
+            if got is Ok { place = Some(on_got(&mut c, inv.constant(), before)); }
         }
     });
-    (got.is_ok(), Tracked(share))
+    if got.is_ok() {
+        (true, Tracked(Some(Holder { place: place.tracked_unwrap(), eyes })))
+    } else {
+        (false, Tracked(None))
+    }
 }
 
 /// Returns as the owner.
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
-fn spin_wait(a: &AtomicU32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
-    requires of_unsigned(a, inv, unmarked(), 0), has(share, inv, nothing()),
-    ensures r@.id() == share.id(), has(r@, inv, owner()),
+fn spin_wait(a: &AtomicU32, Tracked(inv): Tracked<&Spin>) -> (r: Tracked<Holder>)
+    requires spins(a, inv),
+    ensures has_spin(r@, inv),
 {
-    let tracked mut mine = share;
+    let tracked mut eyes = my_eyes();
     loop
-        invariant of_unsigned(a, inv, unmarked(), 0), mine.id() == share.id(), has(mine, inv, nothing()),
+        invariant spins(a, inv),
     {
         if unsigned::glance(a) == 0 {
+            let tracked mut place = None;
             let got;
             open_atomic_invariant!(inv => c => {
                 let ghost before = c;
-                got = unsigned::exchange_weak(a, 0, TAKEN, Acquire, Tracked(&mut c.word));
+                got = seen::exchange_weak(a, 0, TAKEN, Acquire, Tracked(&mut c.word), Tracked(&mut eyes));
                 proof {
-                    if got is Ok {
-                        mine = on_take(&mut c, mine, inv.constant(), before);
-                    }
+                    if got is Ok { place = Some(on_got(&mut c, inv.constant(), before)); }
                 }
             });
             if got.is_ok() {
-                return Tracked(mine);
+                return Tracked(Holder { place: place.tracked_unwrap(), eyes });
             }
         }
         relax();
     }
 }
 
+/// The answer to a caller who does not see the ghost state.
 #[inline(always)]
-fn spin_give_back(a: &AtomicU32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
-    requires of_unsigned(a, inv, unmarked(), 0), has(share, inv, owner()),
-    ensures r@.id() == share.id(), has(r@, inv, nothing()),
+fn told_spin(got: bool, Tracked(inv): Tracked<&Spin>, Tracked(holder): Tracked<&Option<Holder>>) -> (r: bool)
+    requires got ==> *holder is Some && has_spin(holder->0, inv),
+    ensures r ==> *holder is Some && has_spin(holder->0, inv), r == got,
 {
-    let tracked mut share = share;
+    got
+}
+
+/// The owner knows that no write came after its own, so a plain store is enough.
+#[inline(always)]
+fn spin_give_back(a: &AtomicU32, Tracked(inv): Tracked<&Spin>, Tracked(holder): Tracked<Holder>)
+    requires spins(a, inv), has_spin(holder, inv),
+{
+    let tracked Holder { place, eyes } = holder;
+    let tracked mut place = place;
+    let tracked mut eyes = eyes;
     open_atomic_invariant!(inv => c => {
-        let ghost before = c;
-        unsigned::store(a, 0, Release, Tracked(&mut c.word));
-        proof { share = on_release(&mut c, share, inv.constant(), before); }
+        proof { on_hold(&mut c, &mut place, inv.constant()); }
+        write(a, 0, Release, Tracked(&mut c.word), Tracked(&mut eyes));
+        proof { on_free(&mut c, place, inv.constant()); }
     });
-    Tracked(share)
 }
 
 #[verifier::external_body]
@@ -526,10 +540,8 @@ pub unsafe extern "C" fn pthread_spin_trylock(p: *mut AtomicU32) -> (r: i32)
 {
     // SAFETY: the caller's promise.
     let (a, Tracked(inv)) = unsafe { live_spin(p) };
-    let Tracked(share) = arrive(Tracked(inv));
-    let ghost me = share.id();
-    let (got, rest) = spin_try(a, Tracked(inv), Tracked(share));
-    if told(got, Ghost(me), Tracked(inv), rest) { 0 } else { TAKEN as i32 }
+    let (got, Tracked(holder)) = spin_try(a, Tracked(inv));
+    if told_spin(got, Tracked(inv), Tracked(&holder)) { 0 } else { TAKEN as i32 }
 }
 
 #[verifier::assume_unsupported_attributes]
@@ -541,10 +553,8 @@ pub unsafe extern "C" fn pthread_spin_lock(p: *mut AtomicU32) -> (r: i32)
 {
     // SAFETY: the caller's promise.
     let (a, Tracked(inv)) = unsafe { live_spin(p) };
-    let Tracked(share) = arrive(Tracked(inv));
-    let ghost me = share.id();
-    let Tracked(_share) = spin_wait(a, Tracked(inv), Tracked(share));
-    assert(_share.id() == me && has(_share, inv, owner()));
+    let Tracked(_holder) = spin_wait(a, Tracked(inv));
+    assert(has_spin(_holder, inv));
     0
 }
 
@@ -558,7 +568,7 @@ pub unsafe extern "C" fn pthread_spin_unlock(p: *mut AtomicU32) -> i32 {
     let (a, inv) = unsafe { live_spin(p) };
     // The caller owns the lock, from a call that got it. So this is the only place
     // that makes an owner, once for each unlock.
-    let _ = spin_give_back(a, inv, Tracked::assume_new());
+    spin_give_back(a, inv, Tracked::assume_new());
     0
 }
 
@@ -827,9 +837,10 @@ fn register(b: &Barrier, limit: u32, op: usize, phase: u32, Tracked(inv): Tracke
         });
         let turned = next_phase(phase);
         open_atomic_invariant!(rounds => s => {
-            let ghost before = s;
-            unsigned::store(&b.entering, leaving, Relaxed, Tracked(&mut s.entering));
-            proof { on_count(&mut s, &mut desk, k, before, seen_by(*eyes, k)); }
+            proof { settled(&s, &desk, k, seen_by(*eyes, k)); }
+            let ghost (before, saw) = (s, *eyes);
+            write(&b.entering, leaving, Relaxed, Tracked(&mut s.entering), Tracked(eyes));
+            proof { on_count(&mut s, &mut desk, k, before, seen_by(saw, k), seen_by(*eyes, k)); }
         });
         open_atomic_invariant!(rounds => s => {
             proof { settled(&s, &desk, k, seen_by(*eyes, k)); }
@@ -901,7 +912,7 @@ fn depart(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(rounds):
             rouse(name_of(&b.entering), barrier_wake(op));
         }
         loop
-            invariant op == 0,
+            invariant op == 0, eyes.sees(k.entering) >= ticket.value().at,
         {
             let n = unsigned::observe(&b.entering);
             if n == 0 {

@@ -3,9 +3,20 @@
 //! vstd has only sequentially consistent atomics. The operations here say less:
 //! a read-modify-write that succeeds acts on the latest value of its word,
 //! because all of them are in the one modification order of that word. A load
-//! and a failed exchange say nothing, because their value may be old. An
-//! invariant may therefore speak about a single word only, or has to argue the
-//! orders itself. Nothing is claimed about other memory; that a critical
+//! and a failed exchange say nothing, because their value may be old. There is no plain
+//! store: its place in that order is known only to a thread that has seen the last write
+//! (`write` in `seen.rs`).
+//!
+//! An invariant about more than one word takes for granted that the operations on all of
+//! them can be put in one order. A read-modify-write that does not acquire, and after it
+//! in the same thread a write to another of these words that does not release, may be
+//! seen the other way around: with relaxed swaps, x=1; y=2 beside y=1; x=2 may leave both
+//! words 1. The verifier cannot count the words of an invariant or see what a thread did
+//! before, so no contract here refuses this. Whoever writes such an invariant has to
+//! exclude that pair. Each of these has one word, but for the mutex, the barrier and the
+//! count of `vm.rs`; `docs/assumptions.md` (M8) says why it does not occur there.
+//!
+//! Nothing is claimed about other memory; that a critical
 //! section is seen by the next owner is the acquire and release pair, which is
 //! trusted.
 #![allow(dead_code)]
@@ -63,21 +74,6 @@ macro_rules! word {
                 no_unwind
             {
                 a.swap(new, order)
-            }
-
-            /// The owner of a lock gives it back. No other thread writes to
-            /// the word of an owned lock without a mark, so this is the next
-            /// write after the one that took it.
-            #[verifier::external_body]
-            #[verifier::atomic]
-            #[inline(always)]
-            pub fn store(a: &$atomic, new: $value, order: Ordering, Tracked(p): Tracked<&mut Permission>)
-                requires old(p).id() == id(a), order != Ordering::Acquire, order != Ordering::AcqRel,
-                ensures final(p).id() == old(p).id(), changed(*old(p), *final(p), new as int),
-                opens_invariants none
-                no_unwind
-            {
-                a.store(new, order)
             }
 
             /// Any value that the word had.
