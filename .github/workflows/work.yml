@@ -1,0 +1,134 @@
+# One part of the checks, for work in progress on a branch work/NAME, which ci.yml
+# leaves alone:
+#   gh workflow run work.yml --ref work/NAME -f arch=both -f task=verify -f names='wait lock'
+# tools/lab/work.sh describes the tasks. The tools come from a cache that ci.yml
+# writes on main; without it they are built. This is no evidence for a release:
+# ci.yml runs everything, with tools it made itself, before a change goes to main.
+name: work
+run-name: ${{ inputs.arch }} ${{ inputs.task }} ${{ inputs.names }}
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: Processor
+        type: choice
+        options: [aarch64, x86_64, both]
+        default: aarch64
+      task:
+        description: What to do
+        type: choice
+        options: [verify, mutants, bounded, orders, contracts, suites, script, command]
+        default: verify
+      names:
+        description: Units, harnesses, tests, groups or the command; nothing means all
+        type: string
+        default: ''
+      parts:
+        description: Split "mutants" over this many machines, as a JSON list such as ["0/2","1/2"]
+        type: string
+        default: '["0/1"]'
+permissions:
+  contents: read
+jobs:
+  aarch64:
+    if: inputs.arch != 'x86_64'
+    name: aarch64 ${{ matrix.part }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.parts) }}
+    env:
+      WORK: /home/runner/velc-aarch64
+      REFS: /home/runner/velc-aarch64/refs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: tools
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/tools.tar.zst
+          key: aarch64-tools-${{ hashFiles('tools/aarch64/verus.sh', 'tools/aarch64/refs.sh', 'tools/ledger/Cargo.lock') }}
+      - name: Unpack the tools
+        if: steps.tools.outputs.cache-hit == 'true'
+        run: |
+          tar -x -C "$HOME" -f "$RUNNER_TEMP/tools.tar.zst"
+          rm "$RUNNER_TEMP/tools.tar.zst"
+      - name: Build the tools
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt
+          mkdir -p "$WORK"
+          tools/aarch64/verus.sh "$WORK/verus" | tail -n 1 | tee "$WORK/verus.path"
+          tools/aarch64/refs.sh "$REFS"
+      - name: Prepare the machine
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo sysctl -w kernel.core_pattern=core
+      - name: Do the work
+        env:
+          TASK: ${{ inputs.task }}
+          NAMES: ${{ inputs.names }}
+          MUTANTS: ${{ matrix.part }}
+        run: |
+          VERUS=$(cat "$WORK/verus.path")
+          export VERUS
+          if [[ $TASK == script || $TASK == command ]]; then names=("$NAMES"); else read -r -a names <<<"$NAMES"; fi
+          tools/lab/work.sh "$TASK" "${names[@]}"
+      - name: Name for the logs
+        if: always()
+        id: log
+        run: echo "name=aarch64-${PART//\//-of-}" >>"$GITHUB_OUTPUT"
+        env:
+          PART: ${{ matrix.part }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ steps.log.outputs.name }}
+          if-no-files-found: ignore
+          retention-days: 3
+          path: |
+            ${{ env.WORK }}/run/log/
+            ${{ env.WORK }}/run/verify/*.log
+            ${{ env.WORK }}/run/verify/verify.json
+  x86_64:
+    if: inputs.arch != 'aarch64'
+    name: x86_64 ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.parts) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: tools
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/tools.tar.zst
+          key: x86_64-tools-${{ hashFiles('tools/bootstrap.sh', 'tools/reference.sh', 'tools/get-libc-test.sh', 'tools/lab/Dockerfile') }}
+      - name: Unpack the tools
+        if: steps.tools.outputs.cache-hit == 'true'
+        run: |
+          tar -x -f "$RUNNER_TEMP/tools.tar.zst"
+          rm "$RUNNER_TEMP/tools.tar.zst"
+      - name: Build the tools
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: tools/lab/ci-x86.sh make bootstrap refs libc-test-source
+      - name: Prepare the machine
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo sysctl -w kernel.core_pattern=core
+      - name: Do the work
+        env:
+          TASK: ${{ inputs.task }}
+          NAMES: ${{ inputs.names }}
+          MUTANTS: ${{ matrix.part }}
+          LIMIT: 3600
+        run: |
+          if [[ $TASK == script || $TASK == command ]]; then names=("$NAMES"); else read -r -a names <<<"$NAMES"; fi
+          tools/lab/ci-x86.sh tools/lab/work.sh "$TASK" "${names[@]}"
