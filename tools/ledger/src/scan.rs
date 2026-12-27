@@ -61,6 +61,9 @@ struct Function {
     mentions: Vec<String>,
     /// The types of the parameters, and of the result.
     types: Vec<String>,
+    /// Where `fn` is, and where the block begins and ends. No block is at 0.
+    from: Place,
+    block: [Place; 2],
 }
 
 #[derive(Default)]
@@ -603,6 +606,11 @@ impl Scan<'_> {
             cfg: self.cfg.clone(),
             mentions: identifiers(&whole),
             types: types(sig),
+            from: place(sig.fn_token.span),
+            block: block.map_or([(0, 0); 2], |b| {
+                let end = b.brace_token.span.close().end();
+                [place(b.brace_token.span.open()), (end.line, end.column)]
+            }),
         });
         let old = (
             self.function.replace(self.out.functions.len() - 1),
@@ -975,6 +983,8 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                             cfg: s.cfg.clone(),
                             mentions: vec![],
                             types: types(&f.sig),
+                            from: place(f.sig.fn_token.span),
+                            block: [(0, 0); 2],
                         });
                     });
                 }
@@ -1359,7 +1369,7 @@ impl Found {
         let functions = json::list(&self.functions, |f| {
             format!(
                 "{{\"path\":{},\"name\":{},\"unsafe\":{},\"exported\":{},\"symbol\":{},\"verus\":{},\"ghost\":{},\
-                 \"trusted\":{},\"requires\":{},\"raw\":{},\"plain\":{},\"condition\":{},\"digest\":{},\"contract\":{},\"cfg\":{},\"mentions\":{},\"types\":{}}}",
+                 \"trusted\":{},\"requires\":{},\"raw\":{},\"plain\":{},\"condition\":{},\"digest\":{},\"contract\":{},\"cfg\":{},\"mentions\":{},\"types\":{},\"place\":[{},{},{},{},{},{}]}}",
                 json::text(&f.path),
                 json::text(&f.name),
                 f.unsafe_,
@@ -1376,7 +1386,13 @@ impl Found {
                 json::text(&f.contract),
                 json::texts(&f.cfg),
                 json::texts(&f.mentions),
-                json::texts(&f.types)
+                json::texts(&f.types),
+                f.from.0,
+                f.from.1,
+                f.block[0].0,
+                f.block[0].1,
+                f.block[1].0,
+                f.block[1].1
             )
         });
         let modules = json::list(&self.modules, |(name, path, around, cfg)| {
