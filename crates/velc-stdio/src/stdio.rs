@@ -269,8 +269,9 @@ impl Spec {
         proof {assert(r@=~=sign_of(*self,given));}
         r
     }
-    /// Prints an integer, given as the two's complement of 64 bits.
-    pub(super) fn integer(&self,out:&mut Out<'_>,raw:u64)->(r:Res)
+    /// Prints an integer, given as the two's complement of 64 bits. The narrow printf counts
+    /// it first, the wide one behind it.
+    pub(super) fn integer(&self,out:&mut Out<'_>,raw:u64,first:bool)->(r:Res)
         requires self.fits(),
         ensures r.is_ok() ==> exists |digits:Seq<u8>,zeros:int| #[trigger] numeral(*self,raw,digits,zeros)
             && final(out).text()==old(out).text()+justified(self.flags&LEFT!=0,self.width as int,
@@ -293,7 +294,13 @@ impl Spec {
         let precision=effective_precision(wanted,precise,ptr,base==8&&self.flags&ALT!=0,n,raw!=0);
         let (pad,z)=int_padding(self.width,precision,n,prefix.len(),
             self.flags&(ZERO|LEFT)==ZERO && !precise);
-        out.admits(pad+prefix.len()+z+n)?;
+        let size=pad+prefix.len()+z+n;
+        let long=if first {
+            out.admits(size)?;
+            false
+        } else {
+            out.begin(size)?
+        };
         // Zeros up to the width, then those of the precision.
         let more=width_padding(precision,n);
         let inner=if more<z {more} else {z};
@@ -301,7 +308,8 @@ impl Spec {
             numbered(*self,given,digits@,z as int,raw,prefix@.len() as int,precision as int);
             assert(prefix@==sign_of(*self,given));
         }
-        self.field(out,prefix,z-inner,inner,digits,pad)
+        self.field(out,prefix,z-inner,inner,digits,pad)?;
+        if long {Err(EOVERFLOW)} else {Ok(())}
     }
     /// Prints the parts of an integer, and `pad` blanks on one side.
     #[inline(always)]
@@ -485,7 +493,7 @@ unsafe fn format(out:&mut Out<'_>,mut input:Input<'_>,args:&mut Args,Ghost(here)
                 PLAIN|H|HH=>unsafe{args.int()}? as u32 as u64,
                 _=>unsafe{args.word()}?,
             };
-            sp.integer(out,narrow(sp.len,v,signed))?;
+            sp.integer(out,narrow(sp.len,v,signed),true)?;
             continue;
         }
         if is_float(sp.conv) && (sp.len==PLAIN||sp.len==L) {
@@ -524,7 +532,7 @@ unsafe fn format(out:&mut Out<'_>,mut input:Input<'_>,args:&mut Args,Ghost(here)
         match conversion(sp.conv,sp.len) {
             POINTER=>{
                 let p=unsafe{args.pointer()}?;
-                sp.integer(out,address(p))?;
+                sp.integer(out,address(p),true)?;
             }
             CHARACTER=>{
                 let ch=unsafe{args.int()}? as u8;

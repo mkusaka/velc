@@ -522,12 +522,12 @@ pub(super) unsafe fn render(out:&mut Out<'_>,mut input:Input<'_>,args:&mut Args,
             Value::Word(v)=>{
                 if kind==1 {super::narrow_wide::character(&sp,out,v as i32,Ghost(here))?;}
                 else if d.conv==b'c' {sp.pad_word(out,&[v as u8])?;}
-                else {sp.integer(out,narrow(sp.len,v,matches!(sp.conv,b'd'|b'i')))?;}
+                else {sp.integer(out,narrow(sp.len,v,matches!(sp.conv,b'd'|b'i')),true)?;}
             }
             Value::Pointer(p)=>{
                 if kind==2 {unsafe{super::narrow_wide::string(&sp,out,p as *const i32,Ghost(here))}?;}
                 else if d.conv==b'n' {unsafe{save_count(p,d.len,len)}?;}
-                else if d.conv==b'p' {sp.integer(out,address(p))?;}
+                else if d.conv==b'p' {sp.integer(out,address(p),true)?;}
                 else {sp.pad_word(out,unsafe{word(p,limit)})?;}
             }
             Value::Float(v)=>double(&sp,out,v)?,

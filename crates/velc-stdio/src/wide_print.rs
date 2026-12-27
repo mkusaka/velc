@@ -307,7 +307,7 @@ fn piece(sp:&Spec,out:&mut Out<'_>,p:Piece)->Res
     requires sp.fits(),
 {
     match p {
-        Piece::Integer(v)=>sp.integer(out,v),
+        Piece::Integer(v)=>sp.integer(out,v,false),
         Piece::Double(bits)=>double(sp,out,bits),
         Piece::LongDouble(sig,se)=>long_double(sp,out,sig,se),
         Piece::Blanks(n)=>out.repeat(b' ',n),

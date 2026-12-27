@@ -608,6 +608,15 @@ impl<'a> Target<'a> {
         }
     }
 }
+/// Nothing counts as printed.
+fn clear(len:&mut usize,text:&mut Ghost<Seq<i32>>)
+    ensures *final(len)==0,final(text)@==Seq::<i32>::empty(),
+    opens_invariants none
+    no_unwind
+{
+    *len=0;
+    *text=Ghost(Seq::empty());
+}
 /// The output of a printf: where it goes, and how long it would be there.
 pub(super) struct Out<'a> {
     target:Target<'a>,
@@ -771,6 +780,25 @@ impl<'a> Out<'a> {
     {
         proof {use_type_invariant(self);}
         if append(self.len,n,0).is_none() {Err(EOVERFLOW)} else {Ok(())}
+    }
+    /// Before a field of `n` elements that the reference prints before it counts it. Whether it
+    /// makes the output too long: the caller fails behind the field. A stream gets all of the
+    /// field in any case, so its count starts again here.
+    #[inline(always)]
+    pub(super) fn begin(&mut self,n:usize)->(r:Result<bool,i32>)
+        ensures match r {
+            Ok(false)=>final(self).text()==old(self).text() && old(self).text().len()+n<=MAX,
+            Ok(true)=>n<=MAX && old(self).text().len()+n>MAX,
+            Err(e)=>e==EOVERFLOW && n>MAX && final(self).text()==old(self).text(),
+        },
+    {
+        if self.admits(n).is_ok() {return Ok(false);}
+        if n>0x7fff_ffff {return Err(EOVERFLOW);}
+        if self.target.is_stream() {
+            proof {use_type_invariant(&*self);}
+            clear(&mut self.len,&mut self.text);
+        }
+        Ok(true)
     }
     #[inline(always)]
     pub(super) fn failed(&self)->bool {

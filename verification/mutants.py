@@ -772,6 +772,9 @@ ROWS = [
     ("stdio", "sink.rs", "fill", "let Some((next,k))=append(self.len,n,self.target.room()) else {", "self.flood(b,Ghost(n as int));\n        let Some((next,k))=append(self.len,n,self.target.room()) else {"),
     ("stdio", "sink.rs", "terminate", "a.push(i,0);\n                    assert(a.all()==narrowed(", "a.push(len,0);\n                    assert(a.all()==narrowed("),
     ("stdio", "sink.rs", "admits", "append(self.len,n,0).is_none()", "append(0,n,0).is_none()"),
+    ("stdio", "sink.rs", "begin", "if self.admits(n).is_ok()", "if n<=0x7fff_ffff"),
+    ("stdio", "sink.rs", "begin", "if self.target.is_stream() {", "{"),
+    ("stdio", "stdio.rs", "integer", "if long {Err(EOVERFLOW)} else {Ok(())}", "if long {Ok(())} else {Ok(())}"),
     # The parts of an integer, and the sizes of a conversion.
     ("stdio", "stdio.rs", "read", "if left {flags|=LEFT;}\n            w", "given as usize"),
     ("stdio", "stdio.rs", "pad_word", "if self.flags&LEFT!=0 {out.repeat(b' ',padding)?;}", "if self.flags&LEFT==0 {out.repeat(b' ',padding)?;}"),

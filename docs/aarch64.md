@@ -140,8 +140,7 @@ Chosen differences:
   gigabytes of padding.
 - A field with a width near `INT_MAX` that does not fit the count fails with
   `EOVERFLOW` before it writes to a stream. musl writes the padding of a
-  floating conversion first. An array gets the same characters as with musl,
-  except that `swprintf` does not write an integer that does not fit.
+  floating conversion first. An array gets the same characters as with musl.
 - A timer with `SIGEV_THREAD` runs each call in a new thread, one after the
   other. musl uses one thread for all calls and resets its thread data.
 - `stdatomic.h` is part of the prefix, and headers that only redirect do not
