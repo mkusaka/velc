@@ -11,15 +11,11 @@ test "$(uname -sm)" = 'Linux x86_64'
 # this invocation only, never from an earlier build or a writable cache.
 selection=${1:-default}
 case "$selection" in
-    policies)
-        test "${VELC_ALLOCATOR:-pool}" = pool || { echo "policy pair requires pool allocator" >&2; exit 2; }; modes=(default getdelim-musl126) ;;
     matrix)
-        modes=(default sse2 avx2 getdelim-musl126)
+        modes=(default sse2 avx2)
         if [[ ${VELC_ALLOCATOR:-pool} != pool ]]; then
             echo 'matrix requires the normal default pool profile' >&2; exit 2
         fi ;;
-    getdelim-musl126)
-        test "${VELC_ALLOCATOR:-pool}" = pool || { echo "$selection requires pool allocator" >&2; exit 2; }; modes=("$selection") ;;
     default|sse2|avx2) modes=("$selection") ;;
     *) echo "unsupported mode: $selection" >&2; exit 2 ;;
 esac
@@ -53,7 +49,6 @@ for mode in "${modes[@]}"; do
             if [[ $selection == matrix ]]; then
                 VELC_ALLOCATOR=direct ./tools/static.sh "$stage" allocator-only
             fi ;;
-        getdelim-musl126) ./tools/static.sh "$stage" stdio-getdelim-musl126-only ;;
         avx2) cfg+=(--cfg velc_avx2_max) ;;
     esac
     opts=(--crate-name velc --crate-type=lib --emit=obj --edition 2021

@@ -56,11 +56,6 @@ with tempfile.TemporaryDirectory(prefix="velc sdk real ") as t:
     receipt="sdk-build-inputs.json";meta=json.loads((stage/receipt).read_text())
     for n in [*meta["runtime"],"SHA256SUMS","proof-ledger.json","stdio-verification.json",receipt]:
         shutil.copyfile(stage/n,fake/n)
-    # The alternate name is no longer just a string provided by the packager:
-    # resetting the receipt to the current source must not relabel a real binary.
-    wrong = "default" if meta["profile"] == "getdelim-musl126" else "getdelim-musl126"
-    denied([sys.executable,root/"tools/package_sdk.py","record",fake,wrong,meta["reviewed_build_inputs_sha256"]],
-           "selected delimiter policy disagrees with compiled proof inventory")
     before=(fake/receipt).read_bytes()
     denied([sys.executable,root/"tools/package_sdk.py","record",fake,meta["profile"],"0"*64],"reviewed inputs changed during build")
     assert (fake/receipt).read_bytes()==before

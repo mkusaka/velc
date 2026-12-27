@@ -37,22 +37,10 @@ def main():
     with tempfile.TemporaryDirectory() as t:
         d=Path(t);a=d/"a";b=d/"b";fake(a);fake(b)
         first=m.snapshot(a);m.compare(first,m.snapshot(b))
-        # Newer trees declare a separate delimiter policy. Build outputs, not
-        # labels, must agree, and absence of the entire policy is an error.
-        for tree in (a,b):
-            witness=tree/"tests/fgetln/profile-pair.py";witness.parent.mkdir(parents=True);witness.write_text("# synthetic")
-        fail(lambda:m.snapshot(a),"missing required profile: getdelim-musl126")
-        import shutil
-        for tree in (a,b):
-            shutil.copytree(tree/"target/velc",tree/"target/getdelim-musl126")
-        pol=m.snapshot(a);m.compare(pol,m.snapshot(b))
-        bad={k:v for k,v in pol.items() if k!="getdelim-musl126"}
-        fail(lambda:m.compare(pol,bad),"release profile set mismatch")
-        changed=m.snapshot(b)
-        changed["getdelim-musl126"]["compiled"]["normal.o"]="incorrect"
-        fail(lambda:m.compare(pol,changed),"getdelim-musl126/compiled mismatch")
-        for tree in (a,b):
-            (tree/"tests/fgetln/profile-pair.py").unlink()
+        bad={k:v for k,v in first.items() if k!="sse2"}
+        fail(lambda:m.compare(first,bad),"release profile set mismatch")
+        manifest=a/"target/avx2/SHA256SUMS";kept=manifest.read_text();manifest.unlink()
+        fail(lambda:m.snapshot(a),"missing required profile: avx2");manifest.write_text(kept)
         p=b/"target"/"velc"/"libvelc.a";p.write_bytes(b"wrong")
         fail(lambda:m.snapshot(b),"manifest mismatch");rehash(b,p.name)
         fail(lambda:m.compare(first,m.snapshot(b)),"compiled mismatch")

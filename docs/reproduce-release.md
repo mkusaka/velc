@@ -28,10 +28,6 @@ and entry source hashes for every global case. This checks the observed inputs
 and failure; it does not itself prove the full transitive dependency graph or
 apply to separate per-target negative scripts.
 
-For sources that include the S40+ delimiter-policy gate, a fourth artifact
-inventory, `getdelim-musl126`, is required in addition to the three CPU
-inventories. It is a stdio behavior profile, not a fourth ISA. Removing it
-from either output or changing just one of its objects fails the comparison.
 The public runner ignores ambient `VELC_*`, `MUSL_*`, Cargo and linker
 overrides; select prepared reference and tool directories with its explicit
 arguments. Compiler tools are still obtained from the prepared pins and local

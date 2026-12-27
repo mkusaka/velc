@@ -4,8 +4,6 @@ here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 root=$(cd -- "$here/../.." && pwd)
 core=$(realpath "${1:?candidate artifacts}")
 musl=$(realpath "${2:?pinned musl prefix}")
-profile=${3:-standard}
-case "$profile" in standard|musl-1.2.6) ;; *) exit 2;; esac
 out=$(mktemp -d); trap 'rm -rf -- "$out"' EXIT
 export VELC_OUT="$core"
 sdk="$root/tools/velc-cc"
@@ -19,10 +17,8 @@ grep -F 'libvelc.a(stdio.o)' own.map >/dev/null
 readelf -lW dyn | grep -F "Requesting program interpreter: $core/libc.so]" >/dev/null
 for k in ref own dyn; do timeout 10 env -i LC_ALL=C "./$k" >"$k.out"; done
 cmp own.out dyn.out
-python3 - "$profile" <<'PY'
+python3 - <<'PY'
 from pathlib import Path
-import sys
-compat = sys.argv[1] == "musl-1.2.6"
 
 def expected(ref, mode, byte):
     body = bytes((byte, byte ^ 0x55, byte, byte ^ 0xaa))
@@ -45,10 +41,7 @@ for name in ("ref", "own"):
     for mode in range(4):
         for byte in range(256):
             row = rows[256*mode+byte]
-            want = expected(name=="ref" or compat,mode,byte)
+            want = expected(name=="ref",mode,byte)
             assert row==want, (name, mode, byte, row, want)
-if compat:
-    print("PASS getdelim musl-1.2.6 profile: 1024 exact pinned rows in both native modes")
-else:
-    print("PASS getdelim unsigned delimiters: 1024 owned/static rows each; 640 exact pinned rows, 384 explicitly pinned signed-char differences")
+print("PASS getdelim unsigned delimiters: 1024 owned/static rows each; 640 exact pinned rows, 384 explicitly pinned signed-char differences")
 PY

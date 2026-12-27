@@ -20,15 +20,8 @@ lint:
 	source tools/env.sh; cargo clippy --all-targets --locked --offline -- -D warnings
 test:
 	source tools/env.sh; cargo nextest run --locked --offline --release --all-targets
-# Delimiter policy is independent of ISA. Never change the default user's build.
-.PHONY: getdelim-musl126
-getdelim-musl126:
-	./tools/build.sh getdelim-musl126
 standalone: build fallback
 	source tools/env.sh; bash tests/stdio-alias-policy/check.sh target/velc "$$MUSL_PREFIX"
-	python3 tests/fgetln/profile-pair.py target/velc target/getdelim-musl126
-	source tools/env.sh; bash tests/fgetln/legacy-check.sh target/getdelim-musl126 "$$MUSL_PREFIX"
-	python3 tests/sdk-package/check.py target/getdelim-musl126
 	python3 tests/sdk-package/check.py target/velc
 	python3 tests/release-replay/symbol_origins.py target/velc
 	bash tests/open-arguments/check.sh target/velc

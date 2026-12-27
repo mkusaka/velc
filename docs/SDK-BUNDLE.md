@@ -16,18 +16,9 @@ The driver needs Bash, GNU binutils and an x86-64 C compiler. No reference musl 
 The relative file manifest detects accidental damage, not malicious replacement or provenance from a trusted signer. Build inputs, exact five runtime file hashes, and the per-symbol proof ledger are in `evidence/`. A checked local property is not a complete proof of the C API. For source reproduction and the supported ABI, use the matching source archive. See `notices/` for third-party credits.
 
 
-The default SDK uses the POSIX unsigned-byte getdelim rule. To explicitly
-reproduce musl 1.2.6's high-byte delimiter behavior on x86-64, build with
-`make getdelim-musl126` and package `--stage target/getdelim-musl126`. Its
-`evidence/sdk-build-inputs.json` records this selection. Recompile/relink
-applications against that SDK; do not mix the archive and interpreter from
-different profiles. This targets getdelim, not global musl ABI conformance.
-
-At packaging time the declared delimiter policy is checked against the successful
-stdio verifier's actual function inventory. The packaged archive's stdio member
-must match both the ordinary and verified member digests in the build manifest.
-This detects mismatched or relabeled build products; it is not a signature
-against a party able to replace all inputs and receipts.
+At packaging time the archive's stdio member must match both the ordinary and the
+verified member digests in the build manifest. This detects mismatched build products;
+it is not a signature against a party able to replace all inputs and receipts.
 
 
 The normal pinned musl 1.2.6 x86-64 crt1.o and Scrt1.o are separately

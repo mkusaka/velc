@@ -19,7 +19,6 @@ COMMON = ["--target=x86_64-unknown-linux-gnu", "--crate-type=lib", "-Cpanic=abor
 VARIANTS = {
     "core": [("core", []), ("core-sse2", ["--cfg", "velc_sse2"]),
              ("core-avx2", ["--cfg", "velc_avx2_max"])],
-    "stdio": [("stdio", []), ("stdio-getdelim", ["--cfg", "velc_getdelim_musl126"])],
     "allocator": [("allocator", []), ("allocator-direct", ["--cfg", "velc_mmap_only"])],
 }
 

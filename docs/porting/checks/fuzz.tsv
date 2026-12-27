@@ -767,7 +767,6 @@ crates/velc-stdio/src/lines_math.rs:line_admits	fuzz	tests/fuzz stream	ok	aarch6
 crates/velc-stdio/src/lines_math.rs:line_growth	fuzz	tests/fuzz stream	ok	aarch64 4/7 regions
 crates/velc-stdio/src/lines_math.rs:line_window	fuzz	tests/fuzz stream	ok	aarch64 2/3 regions
 crates/velc-stdio/src/lines_math.rs:spread	fuzz	tests/fuzz stream	ok	aarch64 1/1 regions
-crates/velc-stdio/src/lines_math.rs:unsigned_equal	fuzz	tests/fuzz stream	ok	aarch64 1/1 regions
 crates/velc-stdio/src/memstream.rs:Fixed::load	fuzz	tests/fuzz scanf	ok	aarch64 2/2 regions
 crates/velc-stdio/src/memstream.rs:Fixed::load	fuzz	tests/fuzz stream	ok	aarch64 2/2 regions
 crates/velc-stdio/src/memstream.rs:Fixed::new	fuzz	tests/fuzz scanf	ok	aarch64 3/4 regions

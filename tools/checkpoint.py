@@ -818,17 +818,7 @@ def record():
         require("PASS "+tag+"\n" in log,"pinned original musl CRT/supplied main: "+tag)
     require("PASS incorrect conventional CRT envp stride rejected before object emission" in log, "ordinary CRT stride proof control")
     require("PASS ordinary CRT weak hooks:" in log, "real weak default and strong crti/crtn fragment override")
-    other_stage = targets/"getdelim-musl126"
-    require("PASS opt-in getdelim 1.2.6 profile: 16366 held-out rows" in log and
-            "384 explicitly pinned signed-char differences" in log and
-            "PASS getdelim policy pair:" in log, "separate getdelim policies must both execute")
-    subprocess.run([sys.executable,"tests/fgetln/profile-pair.py",targets/"velc",other_stage],check=True)
-    subprocess.run(["sha256sum","-c","--quiet","SHA256SUMS"],cwd=other_stage,check=True)
-    save(out/"getdelim-policy.json", {"feature":"getdelim (including weak __getdelim) x86_64 high-byte delimiters", "default":"POSIX unsigned-byte",
-        "default_fixture":{"reference_exact":640,"known_reference_differences":384},
-        "named_profile":"getdelim-musl126", "named_fixture":{"reference_exact":1024,"held_out_reference_exact":16366},
-        "getdelim_musl126_inputs":json.loads((other_stage/"sdk-build-inputs.json").read_text()),
-        "scope":"Two tested delimiter policies, not full libc compatibility or four ISAs."})
+    require("384 explicitly pinned signed-char differences" in log, "getdelim with every delimiter")
     require("3 synthetic network-number misses, 3 actual numeric fallbacks, 9 cache hits" in log, "original BusyBox numeric fallback with the reference-empty netdb disposition (not database resolution)")
     require("PASS memcmp/bcmp earliest mismatch lane: 85360 89c3280be19d4968" in log and
             "PASS reverse mismatch-lane priority rejected" in log, "proved 64-byte lane localization and native signed-position oracle")

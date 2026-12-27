@@ -1,4 +1,4 @@
-# Unsigned-byte getdelim compatibility profile
+# Delimiters of getdelim as unsigned bytes
 
 POSIX.1-2017, Open Group Base Specifications Issue 7, getdelim()'s
 [DESCRIPTION](https://pubs.opengroup.org/onlinepubs/9699919799/functions/getline.html)
@@ -39,56 +39,3 @@ second delimiter back into a one-byte buffered position; the preallocated
 variant makes that growth (and hence the buffered match) unnecessary.
 This evidence is for the pinned x86-64 signed-char build, not all musl
 versions or configurations.
-
-## Optional musl-1.2.6 build mode
-
-The standard profile above remains the default. The dedicated compiler
-configuration `velc_getdelim_musl126` selects a reference-style state
-machine only when the original int delimiter is 128 through 255.
-ASCII delimiters, getline, and all other arguments retain the standard
-implementation. No environment or per-stream runtime switch chooses this
-profile. The compatibility path uses the actual locked unread window
-rather than guessing about a new stream, reproduces the 1.2.6 growth
-and retry rules, and makes the freshly read byte eligible through signed
-char equality only when there is space to admit it. If the byte must
-be put back across growth, it becomes part of the next cache search.
-On allocation denial it commits the fitting cached prefix, preserves
-unreplaced storage, and sets the FILE error. Impossible capacity arithmetic
-is guarded by EOVERFLOW rather than generating unchecked pointer offsets.
-
-Run `bash tests/fgetln/legacy-check.sh OPTIONAL_ARTIFACTS MUSL_PREFIX`
-against the opt-in build, not the default output. It requires all 1,024
-initial rows to match pinned musl in native static and owned PIE. A
-separately generated corpus (90 buffer×file/pipe×capacity combinations,
-pre-read offsets, variable high-byte/repeated-delimiter input and an
-empty nonblocking pipe followed by a retry) additionally requires 16,366
-exact rows, alternating getdelim and its same-address weak __getdelim
-alias. It compares capacity, byte digest, position on seekable streams,
-return, errno, error and EOF. Two real wrapper-controlled low-memory paths
-validate equal-size duplicate realloc retry/failed cached commit and
-larger-retry failure followed by exact-size success. Only the latter fault
-probes are static; no claim of injected interposition into the owned DSO.
-
-Verus checks cache search and actual growth arithmetic, fresh admission
-and signed comparison, and the fitting cached prefix after allocation
-failure. Native FILE ownership/locks, callbacks, physical I/O and C
-allocation/pointer effects remain trust boundaries. Verus does not
-establish whole-library musl equivalence. Numerical output here is
-correctness evidence, not a performance comparison between profiles.
-
-### Build selection and distribution
-
-`make build` and the existing default SDK preserve POSIX unsigned-byte matching.
-On this defined input domain, that is not a claim of bit-for-bit musl compatibility.
-Use `make getdelim-musl126` to build the explicit pinned-musl behavior under
-`target/getdelim-musl126`. For example:
-
-    VELC_OUT="$PWD/target/getdelim-musl126" tools/velc-cc program.c -o program
-    python3 tools/package_sdk.py create --stage target/getdelim-musl126 --output velc-getdelim-musl126-sdk.tar.gz
-
-This is a separately named allocator/ISA-default build, not a CPU feature or a
-globally enabled switch. It uses the same ABI, other archive members and CRTs;
-only the verified stdio member differs. The SDK records its chosen policy.
-`make check` builds both and tests both from the actual static archive and owned
-interpreter. The named policy is scoped to delimiter values 128 through 255
-on the pinned x86-64 platform, not a claim about all other behavior of libc.

@@ -13,23 +13,6 @@ the x86-64 build unless it says otherwise.
 
 See [what has actually been compared](docs/compatibility-and-measurement.md) for release evidence, the allocator workload and the limits of the 115-applet count.
 
-## Choosing a stdio policy
-
-`make getdelim-musl126` builds a second library that differs in the delimiters
-of `getdelim` from 128 on.
-
-### High-byte delimiters
-
-The ordinary SDK keeps the existing POSIX unsigned-byte rule for `getdelim`.
-To target the observed musl 1.2.6 behavior for delimiter values 128–255 on
-x86-64, run `make getdelim-musl126` and select
-`VELC_OUT="$PWD/target/getdelim-musl126"` when using `tools/velc-cc`.
-The named build also covers the weak `__getdelim` alias; it does not claim
-whole-libc compatibility. The stored proof and verified archive-member hashes
-identify which stdio implementation an [SDK bundle](docs/SDK-BUNDLE.md) contains.
-[The four input/cache configurations](tests/fgetln/byte-delimiter.md) explain why
-the 384 known differences are not counted as musl matches in the default SDK.
-
 A source bundle containing `CURRENT-CHECKPOINT.json` is explicitly a scoped
 checkpoint. An independently reproduced release separately records the tested
 source identity, both full invocation log hashes, and compared object and proof

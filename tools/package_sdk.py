@@ -82,10 +82,7 @@ def stamp(stage, profile):
             "incomplete stdio verifier result")
     actual = {name.rsplit("::",1)[-1] for name in proof["func-details"]}
     shared = {"delimiter_span","line_growth","line_admits","fresh_equal"}
-    expect_compat = profile == "getdelim-musl126"
-    own, other = ("signed_equal","unsigned_equal") if expect_compat else ("unsigned_equal","signed_equal")
-    require(shared <= actual and own in actual and other not in actual,
-            "selected delimiter policy disagrees with compiled proof inventory")
+    require(shared <= actual, "the functions of getdelim are missing in the proof inventory")
     archive_member = subprocess.check_output(["ar","p",stage/"libvelc.a","stdio.o"])
     member_sha = sha(archive_member)
     require(sums.get("stdio.o")==sums.get("stdio-rustc.o")==member_sha,
@@ -99,7 +96,6 @@ def stamp(stage, profile):
             "a locking *_unlocked name has a body of its own in the archive or the shared object")
     return {"schema":5, "reviewed_build_inputs_sha256":sha(source), "profile":profile,
             "stdio_member_sha256":member_sha,
-            "getdelim_policy":"musl-1.2.6" if expect_compat else "posix-unsigned-byte",
             "runtime":hashes, "proof_ledger_sha256":sha(regular(stage/"proof-ledger.json"))}
 
 
@@ -107,7 +103,7 @@ def emit(stage, dest):
     data = regular(stage/RECORD)
     receipt = json.loads(data)
     profile = receipt["profile"]
-    require(profile in ("default","sse2","avx2","getdelim-musl126"), "unknown profile")
+    require(profile in ("default","sse2","avx2"), "unknown profile")
     require(receipt == stamp(stage,profile), "runtime receipt and source/build inputs differ")
     items = source_inputs()
     for name in RUNTIME:
@@ -143,7 +139,7 @@ def main():
     cli=argparse.ArgumentParser(description=__doc__)
     sub=cli.add_subparsers(dest="cmd",required=True)
     record=sub.add_parser("record",help="internal end-of-build packaging receipt; not a signature")
-    record.add_argument("stage", type=Path);record.add_argument("profile", choices=("default","sse2","avx2","getdelim-musl126"))
+    record.add_argument("stage", type=Path);record.add_argument("profile", choices=("default","sse2","avx2"))
     record.add_argument("review_start",help="sha256 of reviewed inputs as captured before this build")
     pkg=sub.add_parser("create",help="create new archive from a build of this source; refuses overwrite")
     pkg.add_argument("--stage",type=Path,default=Path("target/velc"));pkg.add_argument("--output",type=Path,required=True)

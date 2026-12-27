@@ -66,15 +66,9 @@ def inventory(root):
     return result
 
 
-def build_profiles(root):
-    # A profile introduced by operative sources must be present in BOTH builds;
-    # do not infer optionality from a missing output directory.
-    return (*ARCHES, "getdelim-musl126") if (root/"tests/fgetln/profile-pair.py").is_file() else ARCHES
-
-
 def snapshot(root):
     result = {}
-    for arch in build_profiles(root):
+    for arch in ARCHES:
         d = root / "target" / arch
         need((d/"SHA256SUMS").is_file(),"missing required profile: "+arch)
         files = {}

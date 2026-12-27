@@ -37,20 +37,6 @@ This is not 115 unrestricted passes or a claim of equivalence for all arguments,
 Use the repository's pinned reference and toolchain setup, then `make check applications`. Do not substitute a cached prior output for a missing current result. Preserve a negative verifier failure separately from a test that fails to compile, times out, or runs out of disk. The current Rust and ELF assumptions, unsupported APIs, locale restrictions and remaining performance losses apply even when all selected gates are green.
 
 
-### Exact high-byte delimiter policy, S42 paired measurement
-
-On the pinned CPU4 fixture, 16-byte records with the same 0xff delimiter
-results took median 1424 µs/MiB in the default build, 1822 in the explicit
-musl-1.2.6 profile, 1313 in musl, and 721 in glibc. The paired policy cost
-was +28.9% (IQR +26.6% to +34.2%; duplicate default A/A −3.3%).
-At 128 bytes the measured cost was +14.4%; most longer records or ASCII
-newline shapes do not clearly separate from noise. All five arms used the
-same fixture object and agreed on its semantic digest. This comparison is
-limited to placements which produce equal behavior in the two policies;
-it does not count their 384 known semantic differences as matches,
-and is not a platform-wide performance assessment. See
-[raw samples, scoped medians and portable replay instructions](../benches/getdelim/policy-s42/README.md).
-
 ### Reference-empty Ethernet ABI entries
 
 On pinned musl 1.2.6 (`9fa28ece75d8a2191de7c5bb53bed224c5947417`),
