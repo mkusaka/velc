@@ -162,6 +162,7 @@ unsafe fn read_wide_line(dst:*mut i32,n:i32,f:&File)->(r:usize)
 }
 }
 impl Keep for Buffer {
+    #[inline(always)]
     fn keep(&mut self, text: &[u8]) {
         self.extend(text);
     }
