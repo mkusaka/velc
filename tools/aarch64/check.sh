@@ -69,7 +69,8 @@ for group; do
         paired gaps & paired timezone & paired locale & paired process & paired regex & paired memstr & paired dns ;;
     threads)
         suite threads python3 $t/threads/run.py --musl "$musl" --velc "$lib" --out "$work/threads"
-        suite dynamic python3 $t/dynamic/run.py --musl "$musl" --velc "$lib" --out "$work/dynamic" ;;
+        suite dynamic python3 $t/dynamic/run.py --musl "$musl" --velc "$lib" --out "$work/dynamic"
+        suite crafted python3 -B tests/loader/crafted.py --cc "$musl/bin/musl-gcc" --musl "$musl/lib/libc.so" --velc "$lib/libc.so" ;;
     stdio)
         paired stdio
         paired scan

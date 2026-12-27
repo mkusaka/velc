@@ -292,9 +292,10 @@ def case_tlsdesc_registers(b):
 
 
 def case_modes(b):
+    # musl dies when it stores a late import behind RELRO; tests/loader/crafted.py looks at that.
     b.so("libneeds.so", "extern int supplied(void) __attribute__((weak)); int later(void); extern int datum;"
          "int call(void) { return later(); } int *data(void) { return &datum; } int plain(void) { return 1; }",
-         "-Wl,-z,lazy,--allow-shlib-undefined")
+         "-Wl,-z,lazy,-z,norelro,--allow-shlib-undefined")
     b.so("libneeds_now.so", "int later(void); int call(void) { return later(); } int plain(void) { return 2; }", "-Wl,-z,now")
     b.so("libgives.so", "int later(void) { return 77; } int datum = 5;")
     b.exe("""int main(int c, char **v) { void *g, *h; int (*f)(void);

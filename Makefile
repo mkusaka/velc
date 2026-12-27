@@ -117,6 +117,7 @@ interpreter: build fallback
 	bash tests/loader/startup-filter.sh target/velc
 	bash tests/loader/damaged.sh target/velc
 	bash tests/loader/packed.sh target/velc
+	bash tests/loader/crafted.sh target/velc
 	./tests/loader/check.sh target/sse2
 	./tests/loader/check.sh target/avx2
 	./tests/chain/check.sh target/velc
