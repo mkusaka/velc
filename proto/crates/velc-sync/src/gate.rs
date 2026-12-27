@@ -50,18 +50,22 @@ pub type Gate = AtomicInvariant<GateNames, GateState, GateRule>;
 proof fn for_all_threads() { everywhere::<Gate>(); }
 
 /// The gate `a` with the operations of this flag.
+#[inline(always)]
 pub open spec fn guards(a: &AtomicU32, inv: &Gate, flag: int) -> bool {
     let k = inv.constant().lock;
     k.word == unsigned::id(a) && k.view == plain() && k.flag == flag
 }
 
+#[inline(always)]
 pub open spec fn holds(share: Share, inv: &Gate, c: Counts) -> bool { share.has(inv.constant().lock.book, c) }
 
+#[inline(always)]
 pub open spec fn same_but_lock_word(a: GateState, b: GateState) -> bool {
     b.desk == a.desk && shared::same_but_word(a.lock, b.lock)
 }
 
 /// The thread got the free gate and the desk, and has seen what the last owner had.
+#[inline(always)]
 pub proof fn on_pass(tracked s: &mut GateState, tracked share: Share, k: GateNames, before: GateState, first: bool, a: Eyes, b: Eyes)
     -> (tracked out: (Share, Desk))
     requires
@@ -81,6 +85,7 @@ pub proof fn on_pass(tracked s: &mut GateState, tracked share: Share, k: GateNam
 }
 
 /// The thread left the mark in the gate that another one has.
+#[inline(always)]
 pub proof fn on_mark(tracked s: &mut GateState, tracked share: Share, k: GateNames, before: GateState) -> (tracked out: Share)
     requires
         GateRule::inv(k, before), same_but_lock_word(before, *old(s)), shared::duty(share, k.lock),
@@ -91,6 +96,7 @@ pub proof fn on_mark(tracked s: &mut GateState, tracked share: Share, k: GateNam
 }
 
 /// The owner gives the gate and the desk back.
+#[inline(always)]
 pub proof fn on_leave(tracked s: &mut GateState, tracked share: Share, tracked desk: Desk, k: GateNames, before: GateState, a: Eyes, b: Eyes)
     -> (tracked out: Share)
     requires
@@ -107,15 +113,21 @@ pub proof fn on_leave(tracked s: &mut GateState, tracked share: Share, tracked d
 }
 
 /// What `dozing` asks for.
+#[inline(always)]
 pub open spec fn place(k: GateNames) -> (int, u32) { (k.lock.word, k.lock.flag) }
+#[inline(always)]
 pub open spec fn sleeps_at(k: GateNames, value: int) -> bool { value == 2 }
+#[inline(always)]
 pub open spec fn awaits(share: Share, k: GateNames) -> bool { shared::duty(share, k.lock) }
+#[inline(always)]
 pub open spec fn dozes(share: Share, k: GateNames) -> bool { share.has(k.lock.book, nothing()) }
 
+#[inline(always)]
 pub open spec fn same_but_line(a: GateState, b: GateState) -> bool {
     b.desk == a.desk && shared::same_but_queue(a.lock, b.lock)
 }
 
+#[inline(always)]
 pub proof fn on_sleep(tracked s: &mut GateState, tracked share: Share, k: GateNames, before: GateState) -> (tracked out: Share)
     requires
         GateRule::inv(k, before), same_but_line(before, *old(s)), awaits(share, k),
@@ -126,6 +138,7 @@ pub proof fn on_sleep(tracked s: &mut GateState, tracked share: Share, k: GateNa
     shared::on_sleep(&mut s.lock, share, k.lock, before.lock)
 }
 
+#[inline(always)]
 pub proof fn on_return(tracked s: &mut GateState, tracked share: Share, k: GateNames, before: GateState, end: End)
     -> (tracked out: Share)
     requires
@@ -137,6 +150,7 @@ pub proof fn on_return(tracked s: &mut GateState, tracked share: Share, k: GateN
 }
 
 /// The kernel did the wakeup that the thread owes.
+#[inline(always)]
 pub proof fn on_wake(tracked s: &mut GateState, tracked share: Share, k: GateNames, before: GateState) -> (tracked out: Share)
     requires
         GateRule::inv(k, before), same_but_line(before, *old(s)), share.has(k.lock.book, shared::owing()),
@@ -147,6 +161,7 @@ pub proof fn on_wake(tracked s: &mut GateState, tracked share: Share, k: GateNam
 }
 
 /// The gate of a new barrier: nobody uses it.
+#[inline(always)]
 pub proof fn open_gate(tracked word: Permission, tracked queue: Queue, tracked desk: Desk, rounds: RoundNames) -> (tracked out: Gate)
     requires
         word.value() == 0, queue@ == (Line { at: word.id(), flag: queue@.flag, asleep: 0, woken: 0 }),

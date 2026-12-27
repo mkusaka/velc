@@ -21,6 +21,7 @@ pub ghost struct Meaning {
     pub done: bool,
 }
 
+#[inline(always)]
 pub open spec fn has_owner(m: Meaning) -> bool { m.held > 0 || m.sole > 0 }
 
 pub ghost struct Crowd {
@@ -31,6 +32,7 @@ pub ghost struct Crowd {
     pub all: nat,
 }
 
+#[inline(always)]
 pub open spec fn unused() -> Meaning { Meaning { held: 0, sole: 0, mark: false, done: false } }
 
 impl Model for Crowd {
@@ -44,6 +46,7 @@ impl Model for Crowd {
 /// Nobody shares the lock with a thread that has it alone, a mark has an owner
 /// who will remove it, and a sleeping thread is announced in the word or about
 /// to be woken.
+#[inline(always)]
 pub open spec fn calm(r: Crowd) -> bool {
     &&& r.now.sole <= 1
     &&& r.now.sole == 1 ==> r.now.held == 0
@@ -53,6 +56,7 @@ pub open spec fn calm(r: Crowd) -> bool {
 }
 
 /// A thread gets its part, a shared one or the whole lock.
+#[inline(always)]
 pub open spec fn enter_step(a: Crowd, b: Crowd, alone: bool) -> bool {
     &&& !a.now.done && a.now.sole == 0
     &&& alone ==> a.now.held == 0
@@ -61,6 +65,7 @@ pub open spec fn enter_step(a: Crowd, b: Crowd, alone: bool) -> bool {
 
 /// A thread gives its part back. The last one removes the mark and then owes a
 /// wakeup of all. `done` says that nobody needs the lock again.
+#[inline(always)]
 pub open spec fn leave_step(a: Crowd, b: Crowd, alone: bool, done: bool) -> bool {
     let left = if alone { 0nat } else { (a.now.held - 1) as nat };
     let mark = a.now.mark && left > 0;
@@ -70,27 +75,33 @@ pub open spec fn leave_step(a: Crowd, b: Crowd, alone: bool, done: bool) -> bool
 }
 
 /// A thread that is going to sleep announces it to the owners.
+#[inline(always)]
 pub open spec fn announce_step(a: Crowd, b: Crowd) -> bool {
     has_owner(a.now) && b == Crowd { now: Meaning { mark: true, ..a.now }, ..a }
 }
 
 /// The kernel compares the word and adds the thread to the queue in one step.
+#[inline(always)]
 pub open spec fn crowd_sleep_step(a: Crowd, b: Crowd) -> bool {
     a.now.mark && b == Crowd { asleep: a.asleep + 1, ..a }
 }
 
 /// A deadline or a signal ends the sleep.
+#[inline(always)]
 pub open spec fn crowd_leave_step(a: Crowd, b: Crowd) -> bool {
     a.asleep > 0 && b == Crowd { asleep: (a.asleep - 1) as nat, ..a }
 }
 
+#[inline(always)]
 pub open spec fn crowd_wake_step(a: Crowd, b: Crowd) -> bool {
     a.all > 0 && b == Crowd { all: (a.all - 1) as nat, asleep: 0, ..a }
 }
 
 /// A wakeup of all that nobody owes. It changes nothing for the lock.
+#[inline(always)]
 pub open spec fn crowd_stir_step(a: Crowd, b: Crowd) -> bool { b == Crowd { asleep: 0, ..a } }
 
+#[inline(always)]
 pub open spec fn crowd_step(a: Crowd, b: Crowd) -> bool {
     ||| a == b
     ||| enter_step(a, b, false)
@@ -105,6 +116,7 @@ pub open spec fn crowd_step(a: Crowd, b: Crowd) -> bool {
     ||| crowd_stir_step(a, b)
 }
 
+#[inline(always)]
 pub proof fn crowd_stays_calm(a: Crowd, b: Crowd)
     requires calm(a), crowd_step(a, b),
     ensures calm(b),
@@ -112,6 +124,7 @@ pub proof fn crowd_stays_calm(a: Crowd, b: Crowd)
 }
 
 /// Work that was done once stays done, and nobody begins it again.
+#[inline(always)]
 pub proof fn done_for_ever(h: Seq<Crowd>, i: int, j: int)
     requires history(h), 0 <= i <= j < h.len(), h[i].now.done, calm(h[i]),
     ensures h[j].now.done, h[j].now.sole == 0, calm(h[j]),

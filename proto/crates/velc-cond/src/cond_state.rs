@@ -31,26 +31,37 @@ use vstd::{
 verus! {
 
 /// The words of the waiter with these links.
+#[inline(always)]
 pub open spec fn ready_of(node: *mut Links) -> *mut AtomicU32 { word_in(node, 24) }
+#[inline(always)]
 pub open spec fn state_of(node: *mut Links) -> *mut AtomicU32 { word_in(node, 28) }
 
+#[inline(always)]
 pub open spec fn word_in(node: *mut Links, n: usize) -> *mut AtomicU32 {
     vstd::raw_ptr::ptr_mut_from_data(vstd::raw_ptr::PtrData {
         addr: vstd::wrapping::usize_specs::wrapping_add(node@.addr, n), provenance: node@.provenance, metadata: () })
 }
 
 /// One part of a door. Who has it did not do that part yet.
+#[inline(always)]
 pub open spec fn part() -> Counts { Counts { up: 1, ..nothing() } }
 /// The part of the thread that waits, which may let others take part: before and
 /// after it did so.
+#[inline(always)]
 pub open spec fn only() -> Counts { Counts { up: 1, sure: 1, ..nothing() } }
+#[inline(always)]
 pub open spec fn leading() -> Counts { Counts { up: 1, held: 1, ..nothing() } }
+#[inline(always)]
 pub open spec fn mine_of(alone: bool) -> Counts { if alone { only() } else { leading() } }
+#[inline(always)]
 pub open spec fn first(up: bool) -> Counts { if up { part() } else { only() } }
 /// The right to the memory of a door, before and after the thread did its own part.
 /// Only then may it sleep.
+#[inline(always)]
 pub open spec fn early() -> Counts { Counts { taken: 1, ..nothing() } }
+#[inline(always)]
 pub open spec fn waiter() -> Counts { Counts { sole: 1, ..nothing() } }
+#[inline(always)]
 pub open spec fn right(up: bool) -> Counts { if up { waiter() } else { early() } }
 
 pub ghost struct BellNames {
@@ -73,6 +84,7 @@ pub tracked struct Gift {
     pub who: Present,
 }
 
+#[inline(always)]
 pub open spec fn gift(g: Gift, node: *mut Links) -> bool {
     g.links.ptr() == node && g.state.ptr() == state_of(node) && present(g.who)
 }
@@ -91,10 +103,13 @@ pub tracked struct BellState {
     pub many: GhostVarAuth<nat>,
 }
 
+#[inline(always)]
 pub open spec fn open_value(k: BellNames) -> int { if k.up { 1 } else { 0 } }
 
+#[inline(always)]
 pub open spec fn left(k: BellNames, v: int) -> int { if k.up { 1 - v } else { v } }
 
+#[inline(always)]
 pub open spec fn door(s: BellState) -> Door {
     let t = totals(s.book);
     Door { left: t.up, asleep: s.queue@.asleep, one: t.one, over: s.room is None }
@@ -139,6 +154,7 @@ pub tracked struct Cell {
     pub queue: Queue,
 }
 
+#[inline(always)]
 pub open spec fn cell(c: Cell, a: &AtomicU32, at: *mut AtomicU32, value: int) -> bool {
     &&& c.room.ptr() == at && c.room.is_init() && c.room.value() == *a
     &&& c.word.id() == unsigned::id(a) && word_at(at as usize) == c.word.id()
@@ -154,6 +170,7 @@ pub tracked struct Memory {
     pub state_word: Permission,
 }
 
+#[inline(always)]
 pub open spec fn whole(m: Memory, node: *mut Links, ready: &AtomicU32, state: &AtomicU32) -> bool {
     &&& m.links.ptr() == node && m.state.ptr() == state_of(node) && m.state.is_init() && m.state.value() == *state
     &&& cell(m.ready, ready, ready_of(node), 0)
@@ -161,6 +178,7 @@ pub open spec fn whole(m: Memory, node: *mut Links, ready: &AtomicU32, state: &A
 }
 
 /// A new door, and both rights at it.
+#[inline(always)]
 pub proof fn open_bell(tracked c: Cell, a: &AtomicU32, at: *mut AtomicU32, up: bool, node: *mut Links)
     -> (tracked out: (&'static Bell, Share, Share, Tally))
     requires cell(c, a, at, if up { 0 } else { 1 }),
@@ -181,10 +199,12 @@ pub proof fn open_bell(tracked c: Cell, a: &AtomicU32, at: *mut AtomicU32, up: b
     (vstd::modes::tracked_static_ref(AtomicInvariant::new(k, s, 1)), mine, first, tally)
 }
 
+#[inline(always)]
 pub open spec fn same_but_word(a: BellState, b: BellState) -> bool {
     b == BellState { word: b.word, ..a } && b.word.id() == a.word.id()
 }
 
+#[inline(always)]
 pub open spec fn same_but_queue(a: BellState, b: BellState) -> bool {
     b == BellState { queue: b.queue, ..a } && b.queue@.at == a.queue@.at && b.queue@.flag == a.queue@.flag
 }
@@ -212,6 +232,7 @@ proof fn advance(tracked s: &mut BellState, tracked share: Share, k: BellNames, 
 }
 
 /// A thread whose part is not done can use the word.
+#[inline(always)]
 pub proof fn on_use(tracked s: &mut BellState, tracked share: Share, k: BellNames, held: Counts) -> (tracked out: Share)
     requires BellRule::inv(k, *old(s)), share.has(k.book, held), held.up == 1,
     ensures BellRule::inv(k, *final(s)), out.id() == share.id(), out.has(k.book, held),
@@ -225,6 +246,7 @@ pub proof fn on_use(tracked s: &mut BellState, tracked share: Share, k: BellName
 }
 
 /// The count got one more, for the thread that gets the second share.
+#[inline(always)]
 pub proof fn on_more(tracked s: &mut BellState, tracked share: Share, tracked tally: &mut Tally, k: BellNames,
     before: BellState, alone: bool) -> (tracked out: (Share, Share))
     requires
@@ -245,9 +267,11 @@ pub proof fn on_more(tracked s: &mut BellState, tracked share: Share, tracked ta
     (mine, new)
 }
 
+#[inline(always)]
 pub open spec fn debt(last: bool) -> Counts { if last { owing() } else { nothing() } }
 
 /// The thread did its part. The last one owes a wakeup.
+#[inline(always)]
 pub proof fn on_part(tracked s: &mut BellState, tracked share: Share, k: BellNames, before: BellState, tracked given: Option<Gift>)
     -> (tracked out: Share)
     requires
@@ -270,6 +294,7 @@ pub proof fn on_part(tracked s: &mut BellState, tracked share: Share, k: BellNam
 }
 
 /// The thread that waits did a part of its own.
+#[inline(always)]
 pub proof fn on_own(tracked s: &mut BellState, tracked mine: Share, tracked part_of: Share, k: BellNames, before: BellState)
     -> (tracked out: Share)
     requires
@@ -286,12 +311,17 @@ pub proof fn on_own(tracked s: &mut BellState, tracked mine: Share, tracked part
 }
 
 /// What `dozing` asks for.
+#[inline(always)]
 pub open spec fn place(k: BellNames) -> (int, u32) { (k.word, 128) }
+#[inline(always)]
 pub open spec fn sleeps_at(k: BellNames, value: int) -> bool { value != open_value(k) }
+#[inline(always)]
 pub open spec fn awaits(share: Share, k: BellNames) -> bool { share.has(k.book, waiter()) }
+#[inline(always)]
 pub open spec fn dozes(share: Share, k: BellNames) -> bool { share.has(k.book, nothing()) }
 
 /// The kernel compared the word and put the thread in the line.
+#[inline(always)]
 pub proof fn on_sleep(tracked s: &mut BellState, tracked share: Share, k: BellNames, before: BellState) -> (tracked out: Share)
     requires
         BellRule::inv(k, before), same_but_queue(before, *old(s)), share.has(k.book, waiter()),
@@ -306,6 +336,7 @@ pub proof fn on_sleep(tracked s: &mut BellState, tracked share: Share, k: BellNa
 }
 
 /// The call of a thread that slept is over.
+#[inline(always)]
 pub proof fn on_return(tracked s: &mut BellState, tracked share: Share, k: BellNames, before: BellState, end: End)
     -> (tracked out: Share)
     requires
@@ -320,6 +351,7 @@ pub proof fn on_return(tracked s: &mut BellState, tracked share: Share, k: BellN
 }
 
 /// The kernel did the wakeup that the thread owes.
+#[inline(always)]
 pub proof fn on_wake(tracked s: &mut BellState, tracked share: Share, k: BellNames, before: BellState) -> (tracked out: Share)
     requires
         BellRule::inv(k, before), same_but_queue(before, *old(s)), share.has(k.book, owing()),
@@ -333,6 +365,7 @@ pub proof fn on_wake(tracked s: &mut BellState, tracked share: Share, k: BellNam
 }
 
 /// The thread saw that the door is open and takes all memory back.
+#[inline(always)]
 pub proof fn on_open(tracked s: &mut BellState, tracked share: Share, k: BellNames) -> (tracked out: (PointsTo<AtomicU32>, Option<Gift>))
     requires BellRule::inv(k, *old(s)), share.has(k.book, waiter()), old(s).word.past().contains(open_value(k)),
     ensures
@@ -348,6 +381,7 @@ pub proof fn on_open(tracked s: &mut BellState, tracked share: Share, k: BellNam
 }
 
 /// Nobody else has a part, so the thread ends the door without looking.
+#[inline(always)]
 pub proof fn on_alone(tracked s: &mut BellState, tracked mine: Share, tracked part_of: Share, k: BellNames)
     -> (tracked out: PointsTo<AtomicU32>)
     requires
@@ -387,6 +421,7 @@ pub tracked struct ChoiceState {
 
 pub struct ChoiceRule;
 
+#[inline(always)]
 pub open spec fn prize(p: Prize, k: ChoiceNames) -> bool {
     p.member.id() == k.members && p.member@ == (k.node, k.bell) && p.part.has(k.bell.book, part())
 }
@@ -401,6 +436,7 @@ impl InvariantPredicate<ChoiceNames, ChoiceState> for ChoiceRule {
 
 pub type Choice = AtomicInvariant<ChoiceNames, ChoiceState, ChoiceRule>;
 
+#[inline(always)]
 pub proof fn open_choice(tracked word: Permission, members: Loc, node: *mut Links, tracked p: Prize, bell: BellNames)
     -> (tracked out: &'static Choice)
     requires
@@ -420,6 +456,7 @@ pub tracked struct Seat {
 }
 
 /// The rest of the memory of the node, and the words that belong to it.
+#[inline(always)]
 pub open spec fn seat(s: Seat, node: *mut Links, members: Loc, names: BellNames) -> bool {
     let k = s.choice.constant();
     &&& s.state.ptr() == state_of(node) && s.state.is_init() && unsigned::id(&s.state.value()) == k.word
@@ -436,6 +473,7 @@ pub tracked struct Gone {
     pub part: Share,
 }
 
+#[inline(always)]
 pub open spec fn gone(g: Gone, node: *mut Links) -> bool {
     let k = g.bell.constant();
     &&& gift(g.gift, node) && g.gift.links.is_init() && g.gift.links.value().left == k.at && k.at@.addr != 0
@@ -451,6 +489,7 @@ pub tracked struct Chosen {
     pub part: Share,
 }
 
+#[inline(always)]
 pub open spec fn chosen(c: Chosen, node: *mut Links) -> bool {
     let k = c.bell.constant();
     present(c.who) && c.state.ptr() == state_of(node) && k.up && k.node == node && k.at == ready_of(node) && c.part.has(k.book, part())
@@ -462,12 +501,14 @@ pub tracked struct Choices {
     pub all: Map<*mut Links, Chosen>,
 }
 
+#[inline(always)]
 pub open spec fn choices(c: Choices, first: Edge, last: Edge) -> bool {
     &&& c.list.wf(first, last)
     &&& forall|n: *mut Links| #[trigger] c.list.order.contains(n) ==> c.all.dom().contains(n) && chosen(c.all[n], n)
 }
 
 /// Evidence that the door of a waiter is open.
+#[inline(always)]
 pub open spec fn rung(e: Past<Door>, c: Chosen) -> bool {
     e.id() == c.bell.constant().history && e.state().left == 0
 }

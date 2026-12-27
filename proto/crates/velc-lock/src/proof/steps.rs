@@ -14,9 +14,12 @@ use vstd::prelude::*;
 
 verus! {
 
+#[inline(always)]
 pub open spec fn free() -> int { 0 }
+#[inline(always)]
 pub open spec fn owned() -> int { 1 }
 /// Owned, and some thread may sleep.
+#[inline(always)]
 pub open spec fn awaited() -> int { 2 }
 
 pub ghost struct Room {
@@ -44,6 +47,7 @@ impl Model for Room {
 
 /// The lock has at most one owner, and a sleeping thread is announced in the
 /// word, or somebody will still act for it.
+#[inline(always)]
 pub open spec fn sound(r: Room) -> bool {
     &&& r.held == if r.v == free() { 0nat } else { 1 }
     &&& r.v == free() || r.v == owned() || r.v == awaited()
@@ -51,12 +55,14 @@ pub open spec fn sound(r: Room) -> bool {
 }
 
 /// The first attempt.
+#[inline(always)]
 pub open spec fn take_step(a: Room, b: Room) -> bool {
     a.v == free() && b == Room { v: owned(), held: a.held + 1, taken: a.taken + 1, ..a }
 }
 
 /// A thread that is prepared to sleep, or that slept, leaves the mark: it gets
 /// the free lock, or marks the owned one.
+#[inline(always)]
 pub open spec fn claim_step(a: Room, b: Room, woken: bool) -> bool {
     &&& woken ==> a.awake > 0
     &&& b == Room { v: awaited(), awake: if woken { (a.awake - 1) as nat } else { a.awake },
@@ -64,12 +70,14 @@ pub open spec fn claim_step(a: Room, b: Room, woken: bool) -> bool {
         taken: a.taken + if a.v == free() { 1nat } else { 0 }, ..a }
 }
 
+#[inline(always)]
 pub open spec fn release_step(a: Room, b: Room) -> bool {
     a.held > 0 && b == Room { v: free(), held: (a.held - 1) as nat,
         one: a.one + if a.v == awaited() { 1nat } else { 0 }, ..a }
 }
 
 /// The kernel compares the word and adds the thread to the queue in one step.
+#[inline(always)]
 pub open spec fn sleep_step(a: Room, b: Room, woken: bool) -> bool {
     &&& a.v == awaited()
     &&& woken ==> a.awake > 0
@@ -77,10 +85,12 @@ pub open spec fn sleep_step(a: Room, b: Room, woken: bool) -> bool {
 }
 
 /// A signal ends the sleep.
+#[inline(always)]
 pub open spec fn leave_step(a: Room, b: Room) -> bool {
     a.asleep > 0 && b == Room { asleep: (a.asleep - 1) as nat, ..a }
 }
 
+#[inline(always)]
 pub open spec fn wake_step(a: Room, b: Room) -> bool {
     a.one > 0 && b == if a.asleep > 0 {
         Room { one: (a.one - 1) as nat, asleep: (a.asleep - 1) as nat, awake: a.awake + 1, ..a }
@@ -89,6 +99,7 @@ pub open spec fn wake_step(a: Room, b: Room) -> bool {
     }
 }
 
+#[inline(always)]
 pub open spec fn step(a: Room, b: Room) -> bool {
     ||| a == b
     ||| take_step(a, b)
@@ -101,6 +112,7 @@ pub open spec fn step(a: Room, b: Room) -> bool {
     ||| wake_step(a, b)
 }
 
+#[inline(always)]
 pub proof fn step_is_sound(a: Room, b: Room)
     requires sound(a), step(a, b),
     ensures sound(b),

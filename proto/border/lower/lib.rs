@@ -19,12 +19,15 @@ pub struct Even {
 }
 impl Even {
     #[verifier::type_invariant]
+    #[inline(always)]
     pub closed spec fn inv(self) -> bool {
         self.n % 2 == 0
     }
+    #[inline(always)]
     pub closed spec fn view(self) -> u32 {
         self.n
     }
+    #[inline(always)]
     pub proof fn known(tracked &self)
         ensures self.view() % 2 == 0,
     {
@@ -49,9 +52,11 @@ pub tracked struct Token {
     ghost id: int,
 }
 impl Token {
+    #[inline(always)]
     pub closed spec fn id(self) -> int {
         self.id
     }
+    #[inline(always)]
     pub proof fn new(id: int) -> (tracked t: Token)
         ensures t.id() == id,
     {
@@ -64,12 +69,15 @@ pub fn spend(Tracked(t): Tracked<Token>, Ghost(id): Ghost<int>)
 }
 
 // a broadcast lemma and a group
+#[inline(always)]
 pub open spec fn heavy(x: int) -> bool {
     twice(x) > 10
 }
+#[inline(always)]
 pub closed spec fn twice(x: int) -> int {
     2 * x
 }
+#[inline(always)]
 pub broadcast proof fn twice_is_even(x: int)
     ensures #[trigger] twice(x) % 2 == 0,
 {
@@ -80,6 +88,7 @@ pub broadcast group about_twice {
 
 // an opaque function
 #[verifier::opaque]
+#[inline(always)]
 pub open spec fn secret(x: int) -> bool {
     x == 7
 }
@@ -87,7 +96,7 @@ pub open spec fn secret(x: int) -> bool {
 // trusted: what Verus knows is the contract only
 #[verifier::external_body]
 pub fn clear(p: &mut u8)
-    ensures *p == 0,
+    ensures *final(p) == 0,
 {
     *p = 0;
 }

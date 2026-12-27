@@ -47,6 +47,7 @@ pub type Spin = AtomicInvariant<SpinNames, SpinState, SpinRule>;
 /// All threads find this, so nothing in it is knowledge of one thread.
 proof fn for_all_threads() { everywhere::<Spin>(); }
 
+#[inline(always)]
 pub open spec fn spins(a: &AtomicU32, inv: &Spin) -> bool { inv.constant().word == unsigned::id(a) }
 
 pub(crate) open spec fn has_spin(h: Holder, eyes: Eyes, inv: &Spin) -> bool {
@@ -54,6 +55,7 @@ pub(crate) open spec fn has_spin(h: Holder, eyes: Eyes, inv: &Spin) -> bool {
 }
 
 /// A new lock: nobody has it.
+#[inline(always)]
 pub proof fn open_spin(tracked word: Permission) -> (tracked out: Spin)
     requires word.value() == 0,
     ensures out.constant().word == word.id(),
@@ -64,6 +66,7 @@ pub proof fn open_spin(tracked word: Permission) -> (tracked out: Spin)
 }
 
 /// The thread got the free lock.
+#[inline(always)]
 pub proof fn on_got(tracked s: &mut SpinState, k: SpinNames, before: SpinState) -> (tracked out: GhostVar<int>)
     requires
         SpinRule::inv(k, before), *old(s) == (SpinState { word: old(s).word, ..before }), old(s).word.id() == k.word,
@@ -76,6 +79,7 @@ pub proof fn on_got(tracked s: &mut SpinState, k: SpinNames, before: SpinState) 
 }
 
 /// Its write is the last one.
+#[inline(always)]
 pub proof fn on_hold(tracked s: &mut SpinState, tracked place: &mut GhostVar<int>, k: SpinNames)
     requires SpinRule::inv(k, *old(s)), old(place).id() == k.place,
     ensures *final(s) == *old(s), *final(place) == *old(place), final(place)@ == log(final(s).word).len() - 1,
@@ -92,6 +96,7 @@ pub proof fn on_hold(tracked s: &mut SpinState, tracked place: &mut GhostVar<int
 }
 
 /// The holder made the lock free.
+#[inline(always)]
 pub proof fn on_free(tracked s: &mut SpinState, tracked place: GhostVar<int>, k: SpinNames)
     requires old(s).word.id() == k.word, old(s).place.id() == k.place, old(s).word.value() == 0, place.id() == k.place,
     ensures SpinRule::inv(k, *final(s)),

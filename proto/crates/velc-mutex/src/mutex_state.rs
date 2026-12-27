@@ -57,6 +57,7 @@ pub tracked struct Owner { pub share: Share, pub base: GhostVar<int> }
 /// What a caller from C has that owns the mutex.
 pub tracked struct Held { pub inv: &'static Shared, pub own: Owner }
 
+#[inline(always)]
 pub open spec fn owns(o: Owner, eyes: Eyes, k: Names, sure: nat) -> bool {
     o.share.has(k.book, owner(sure)) && o.base.id() == k.base && eyes.sees(k.waiters) >= o.base@
 }
@@ -79,10 +80,12 @@ pub tracked struct State {
 }
 
 /// From this write on the count was not 0.
+#[inline(always)]
 pub open spec fn above(log: Seq<int>, at: int) -> bool {
     forall|j: int| 0 <= j < log.len() && at <= j ==> #[trigger] log[j] >= 1
 }
 
+#[inline(always)]
 pub open spec fn lodged(s: State, id: int) -> bool {
     &&& s.bodies.dom().contains(id) && present(s.bodies[id]) && s.bodies[id].key() == id
     &&& above(log(s.waiters), s.places@[id].at)
@@ -90,6 +93,7 @@ pub open spec fn lodged(s: State, id: int) -> bool {
 }
 
 /// What the invariant says about the counted threads and what is seen of them.
+#[inline(always)]
 pub open spec fn counted(k: Names, s: State) -> bool {
     &&& s.places.id() == k.places && s.places@.dom().len() == s.waiters.value()
     &&& forall|id: int| #[trigger] s.places@.dom().contains(id) ==> lodged(s, id)
@@ -100,6 +104,7 @@ pub open spec fn counted(k: Names, s: State) -> bool {
 }
 
 /// `taken` is no more than a count of steps, so only the history has it.
+#[inline(always)]
 pub open spec fn state(s: State) -> Mutex {
     let t = totals(s.book);
     Mutex { owned: s.held.value() != 0, mark: s.held.value() >= 0x8000_0000, asleep: s.queue@.asleep, up: t.up,
@@ -132,13 +137,17 @@ pub type Shared = AtomicInvariant<Names, State, Rule>;
 
 /// Shares of threads that do not own the mutex: how many are counted, and how
 /// many were woken.
+#[inline(always)]
 pub open spec fn idle(up: nat, awake: nat) -> Counts { Counts { up, awake, ..nothing() } }
 
+#[inline(always)]
 pub open spec fn owner(sure: nat) -> Counts { Counts { sole: (1 - sure) as nat, sure, ..nothing() } }
 
+#[inline(always)]
 pub open spec fn owing(n: nat) -> Counts { Counts { one: n, ..nothing() } }
 
 /// A new mutex: nobody uses it and nobody sleeps.
+#[inline(always)]
 pub proof fn open_mutex(tracked held: Permission, tracked waiters: Permission, tracked queue: Queue) -> (tracked out: Shared)
     requires
         held.value() == 0, waiters.value() == 0,
@@ -160,16 +169,19 @@ pub proof fn open_mutex(tracked held: Permission, tracked waiters: Permission, t
 }
 
 /// Only the word with the owner may differ, as after an atomic operation on it.
+#[inline(always)]
 pub open spec fn same_but_held(a: State, b: State) -> bool {
     b == State { held: b.held, ..a } && b.held.id() == a.held.id()
 }
 
 /// Only the count may differ.
+#[inline(always)]
 pub open spec fn same_but_waiters(a: State, b: State) -> bool {
     b == State { waiters: b.waiters, ..a } && b.waiters.id() == a.waiters.id()
 }
 
 /// Only the kernel's line may differ, as after a futex call.
+#[inline(always)]
 pub open spec fn same_but_queue(a: State, b: State) -> bool {
     b == State { queue: b.queue, ..a } && b.queue@.at == a.queue@.at && b.queue@.flag == a.queue@.flag
 }
@@ -214,6 +226,7 @@ proof fn restock(tracked s: &mut State, k: Names, had: nat, gets: nat, total: Co
 }
 
 /// The thread got the free mutex. `awake` says whether it had been woken.
+#[inline(always)]
 pub proof fn on_take(tracked s: &mut State, tracked share: Share, k: Names, before: State, awake: nat)
     -> (tracked out: (Share, GhostVar<int>))
     requires
@@ -233,6 +246,7 @@ pub proof fn on_take(tracked s: &mut State, tracked share: Share, k: Names, befo
 }
 
 /// Every counted thread is another one, so there is room for one more.
+#[inline(always)]
 pub proof fn on_come(tracked s: &State, tracked who: &mut Present, k: Names)
     requires Rule::inv(k, *s), present(*old(who)),
     ensures
@@ -251,6 +265,7 @@ pub proof fn on_come(tracked s: &State, tracked who: &mut Present, k: Names)
 }
 
 /// The thread counted itself.
+#[inline(always)]
 pub proof fn on_count(tracked s: &mut State, tracked share: Share, tracked who: Present, k: Names, before: State, awake: nat)
     -> (tracked out: (Share, Seat))
     requires
@@ -278,6 +293,7 @@ pub proof fn on_count(tracked s: &mut State, tracked share: Share, tracked who: 
 }
 
 /// A thread that counted itself is in the count.
+#[inline(always)]
 pub proof fn on_counted(tracked s: &mut State, tracked share: Share, k: Names, awake: nat) -> (tracked out: Share)
     requires Rule::inv(k, *old(s)), share.has(k.book, idle(1, awake)),
     ensures
@@ -288,6 +304,7 @@ pub proof fn on_counted(tracked s: &mut State, tracked share: Share, k: Names, a
     settle(&mut s.book, share, k.book, idle(1, awake), t, idle(1, awake))
 }
 
+#[inline(always)]
 pub proof fn on_uncount(tracked s: &mut State, tracked share: Share, tracked seat: Seat, k: Names, before: State, awake: nat)
     -> (tracked out: (Share, Present))
     requires
@@ -316,6 +333,7 @@ pub proof fn on_uncount(tracked s: &mut State, tracked share: Share, tracked sea
 
 /// The thread left the mark in the mutex, which another one owns. The word now
 /// passes on that the thread is counted.
+#[inline(always)]
 pub proof fn on_mark(tracked s: &mut State, tracked share: Share, tracked seat: &mut Seat, k: Names, before: State, awake: nat)
     -> (tracked out: Share)
     requires
@@ -355,6 +373,7 @@ proof fn sleepers_left_the_mark(s: State, k: Names, read: int)
 /// The owner read the count 0, from a write that is not older than what it saw when it
 /// took the mutex.
 /// Others may be counted by now, but whoever sleeps left the mark.
+#[inline(always)]
 pub proof fn on_sure(tracked s: &mut State, tracked own: Owner, eyes: Eyes, k: Names, read: int) -> (tracked out: Owner)
     requires
         Rule::inv(k, *old(s)), owns(own, eyes, k, 0), own.base@ <= read, 0 <= read < log(old(s).waiters).len(),
@@ -373,6 +392,7 @@ pub proof fn on_sure(tracked s: &mut State, tracked own: Owner, eyes: Eyes, k: N
 
 /// The owner made the mutex free. It owes a wakeup if it removed the mark, or
 /// if it saw a counted thread.
+#[inline(always)]
 pub proof fn on_release(tracked s: &mut State, tracked share: Share, tracked base: GhostVar<int>, k: Names, before: State, sure: nat)
     -> (tracked out: Share)
     requires
@@ -392,6 +412,7 @@ pub proof fn on_release(tracked s: &mut State, tracked share: Share, tracked bas
 }
 
 /// The kernel compared the word and put the counted thread in the line.
+#[inline(always)]
 pub proof fn on_sleep(tracked s: &mut State, tracked share: Share, tracked seat: &Seat, k: Names, before: State)
     -> (tracked out: Share)
     requires
@@ -411,6 +432,7 @@ pub proof fn on_sleep(tracked s: &mut State, tracked share: Share, tracked seat:
 }
 
 /// The call of a thread that slept is over.
+#[inline(always)]
 pub proof fn on_return(tracked s: &mut State, tracked share: Share, k: Names, before: State, end: End) -> (tracked out: Share)
     requires
         Rule::inv(k, before), same_but_queue(before, *old(s)), share.has(k.book, nothing()),
@@ -432,6 +454,7 @@ pub proof fn on_return(tracked s: &mut State, tracked share: Share, k: Names, be
 }
 
 /// The kernel did the wakeup that the thread owes.
+#[inline(always)]
 pub proof fn on_wake(tracked s: &mut State, tracked share: Share, k: Names, before: State) -> (tracked out: Share)
     requires
         Rule::inv(k, before), same_but_queue(before, *old(s)), share.has(k.book, owing(1)),

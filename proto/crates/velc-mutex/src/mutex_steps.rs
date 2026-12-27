@@ -53,52 +53,63 @@ impl Model for Mutex {
     open spec fn step(self, next: Self) -> bool { step(self, next) }
 }
 
+#[inline(always)]
 pub open spec fn sound(m: Mutex) -> bool {
     &&& m.mark ==> m.owned
     &&& m.sure ==> m.owned
     &&& m.asleep > 0 ==> m.mark || m.one + m.awake > 0 || (m.owned && !m.sure)
 }
 
+#[inline(always)]
 pub open spec fn minus(n: nat, woken: bool) -> nat { if woken { (n - 1) as nat } else { n } }
 
+#[inline(always)]
 pub open spec fn take_step(a: Mutex, b: Mutex, woken: bool) -> bool {
     &&& !a.owned
     &&& woken ==> a.awake > 0
     &&& b == Mutex { owned: true, mark: false, sure: false, awake: minus(a.awake, woken), taken: a.taken + 1, ..a }
 }
 
+#[inline(always)]
 pub open spec fn mark_step(a: Mutex, b: Mutex, woken: bool) -> bool {
     &&& a.owned
     &&& woken ==> a.awake > 0
     &&& b == Mutex { mark: true, awake: minus(a.awake, woken), ..a }
 }
 
+#[inline(always)]
 pub open spec fn count_step(a: Mutex, b: Mutex) -> bool { b == Mutex { up: a.up + 1, ..a } }
 
+#[inline(always)]
 pub open spec fn uncount_step(a: Mutex, b: Mutex) -> bool {
     a.up > 0 && b == Mutex { up: (a.up - 1) as nat, ..a }
 }
 
 /// The owner reads that nobody is counted. Whoever sleeps then left the mark.
+#[inline(always)]
 pub open spec fn sure_step(a: Mutex, b: Mutex) -> bool {
     a.owned && (a.asleep > 0 ==> a.mark) && b == Mutex { sure: true, ..a }
 }
 
+#[inline(always)]
 pub open spec fn release_step(a: Mutex, b: Mutex) -> bool {
     a.owned && b == Mutex { owned: false, mark: false, sure: false,
         one: a.one + if a.mark || !a.sure { 1nat } else { 0 }, ..a }
 }
 
 /// The kernel compares the word and adds the thread to the queue in one step.
+#[inline(always)]
 pub open spec fn sleep_step(a: Mutex, b: Mutex) -> bool {
     a.mark && a.up > 0 && b == Mutex { asleep: a.asleep + 1, up: (a.up - 1) as nat, ..a }
 }
 
 /// A deadline or a signal ends the sleep.
+#[inline(always)]
 pub open spec fn leave_step(a: Mutex, b: Mutex) -> bool {
     a.asleep > 0 && b == Mutex { asleep: (a.asleep - 1) as nat, up: a.up + 1, ..a }
 }
 
+#[inline(always)]
 pub open spec fn wake_step(a: Mutex, b: Mutex) -> bool {
     a.one > 0 && b == if a.asleep > 0 {
         Mutex { one: (a.one - 1) as nat, asleep: (a.asleep - 1) as nat, up: a.up + 1, awake: a.awake + 1, ..a }
@@ -107,6 +118,7 @@ pub open spec fn wake_step(a: Mutex, b: Mutex) -> bool {
     }
 }
 
+#[inline(always)]
 pub open spec fn step(a: Mutex, b: Mutex) -> bool {
     ||| a == b
     ||| take_step(a, b, false)
@@ -122,6 +134,7 @@ pub open spec fn step(a: Mutex, b: Mutex) -> bool {
     ||| wake_step(a, b)
 }
 
+#[inline(always)]
 pub proof fn step_is_sound(a: Mutex, b: Mutex)
     requires sound(a), step(a, b),
     ensures sound(b),

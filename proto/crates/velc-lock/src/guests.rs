@@ -47,6 +47,7 @@ pub tracked struct State {
     pub resting: Map<int, Visitor>,
 }
 
+#[inline(always)]
 pub open spec fn body(s: State, id: int) -> bool {
     s.bodies.dom().contains(id) && calls(s.bodies[id]) && s.bodies[id].key() == id
 }
@@ -77,9 +78,11 @@ pub type Count = AtomicInvariant<Names, State, Rule>;
 /// All threads find this, so nothing in it is knowledge of one thread.
 proof fn for_all_threads() { everywhere::<Count>(); }
 
+#[inline(always)]
 pub open spec fn owing_all() -> Counts { Counts { all: 1, ..nothing() } }
 
 /// At the beginning nobody is there.
+#[inline(always)]
 pub proof fn open_count(tracked inside: Permission, tracked waiting: Permission, tracked queue: Queue) -> (tracked out: Count)
     requires
         inside.value() == 0, waiting.value() == 0, queue@ == (Line { at: inside.id(), flag: 128, asleep: 0, woken: 0 }),
@@ -94,6 +97,7 @@ pub proof fn open_count(tracked inside: Permission, tracked waiting: Permission,
 }
 
 /// Every thread that is counted is another one, so there is room for one more.
+#[inline(always)]
 pub proof fn on_come(tracked s: &State, tracked who: &mut Present, k: Names)
     requires Rule::inv(k, *s), calls(*old(who)),
     ensures
@@ -112,6 +116,7 @@ pub proof fn on_come(tracked s: &State, tracked who: &mut Present, k: Names)
 }
 
 /// The thread is inside.
+#[inline(always)]
 pub proof fn on_enter(tracked s: &mut State, tracked who: Present, k: Names, before: State) -> (tracked out: Guest)
     requires
         Rule::inv(k, before), *old(s) == (State { inside: old(s).inside, ..before }), old(s).inside.id() == k.inside,
@@ -130,6 +135,7 @@ pub proof fn on_enter(tracked s: &mut State, tracked who: Present, k: Names, bef
 }
 
 /// Who is inside is in the count.
+#[inline(always)]
 pub proof fn on_inside(tracked s: &State, tracked guest: &Guest, k: Names)
     requires Rule::inv(k, *s), guest.id() == k.guests,
     ensures s.inside.value() > 0, s.guests@.dom().contains(guest.key()),
@@ -139,6 +145,7 @@ pub proof fn on_inside(tracked s: &State, tracked guest: &Guest, k: Names)
 }
 
 /// The thread left. The last one owes a wakeup.
+#[inline(always)]
 pub proof fn on_leave(tracked s: &mut State, tracked guest: Guest, k: Names, before: State) -> (tracked out: (Present, Share))
     requires
         Rule::inv(k, before), *old(s) == (State { inside: old(s).inside, ..before }), old(s).inside.id() == k.inside,
@@ -165,6 +172,7 @@ pub proof fn on_leave(tracked s: &mut State, tracked guest: Guest, k: Names, bef
 }
 
 /// It found that nobody waits, so nobody sleeps and nothing is owed.
+#[inline(always)]
 pub proof fn on_nobody(tracked s: &mut State, tracked share: Share, k: Names, before: State) -> (tracked out: Share)
     requires
         Rule::inv(k, before), *old(s) == (State { waiting: old(s).waiting, ..before }), old(s).waiting.id() == k.waiting,
@@ -181,6 +189,7 @@ pub proof fn on_nobody(tracked s: &mut State, tracked share: Share, k: Names, be
 }
 
 /// The kernel did the wakeup that the thread owes.
+#[inline(always)]
 pub proof fn on_wake(tracked s: &mut State, tracked share: Share, k: Names, before: State) -> (tracked out: Share)
     requires
         Rule::inv(k, before), *old(s) == (State { queue: old(s).queue, ..before }), share.has(k.book, owing_all()),
@@ -193,6 +202,7 @@ pub proof fn on_wake(tracked s: &mut State, tracked share: Share, k: Names, befo
 }
 
 /// The thread says that it waits.
+#[inline(always)]
 pub proof fn on_count(tracked s: &mut State, tracked who: Present, k: Names, before: State) -> (tracked out: Visitor)
     requires
         Rule::inv(k, before), *old(s) == (State { waiting: old(s).waiting, ..before }), old(s).waiting.id() == k.waiting,
@@ -213,6 +223,7 @@ pub proof fn on_count(tracked s: &mut State, tracked who: Present, k: Names, bef
 }
 
 /// Who waits is in the count.
+#[inline(always)]
 pub proof fn on_counted(tracked s: &State, tracked visitor: &Visitor, k: Names)
     requires Rule::inv(k, *s), visitor.id() == k.visitors,
     ensures s.waiting.value() > 0,
@@ -222,6 +233,7 @@ pub proof fn on_counted(tracked s: &State, tracked visitor: &Visitor, k: Names)
 }
 
 /// It waits no longer.
+#[inline(always)]
 pub proof fn on_go(tracked s: &mut State, tracked visitor: Visitor, k: Names, before: State) -> (tracked out: Present)
     requires
         Rule::inv(k, before), *old(s) == (State { waiting: old(s).waiting, ..before }), old(s).waiting.id() == k.waiting,
@@ -245,6 +257,7 @@ pub proof fn on_go(tracked s: &mut State, tracked visitor: Visitor, k: Names, be
 }
 
 /// The kernel compared the word and put the thread in the line.
+#[inline(always)]
 pub proof fn on_rest(tracked s: &mut State, tracked visitor: Visitor, k: Names, before: State)
     requires
         Rule::inv(k, before), *old(s) == (State { queue: old(s).queue, ..before }), visitor.id() == k.visitors,
@@ -260,6 +273,7 @@ pub proof fn on_rest(tracked s: &mut State, tracked visitor: Visitor, k: Names, 
 }
 
 /// It is not in the line any more.
+#[inline(always)]
 pub proof fn on_rise(tracked s: &mut State, k: Names, before: State, end: End) -> (tracked out: Visitor)
     requires
         Rule::inv(k, before), *old(s) == (State { queue: old(s).queue, ..before }), ended(before.queue@, old(s).queue@, end),
@@ -276,9 +290,11 @@ pub proof fn on_rise(tracked s: &mut State, k: Names, before: State, end: End) -
 pub tracked struct Empty { ghost place: int }
 
 impl Empty {
+    #[inline(always)]
     pub closed spec fn place(self) -> int { self.place }
 }
 
+#[inline(always)]
 pub proof fn on_empty(tracked s: &State, k: Names, place: int) -> (tracked out: Empty)
     requires Rule::inv(k, *s), 0 <= place < log(s.inside).len(), log(s.inside)[place] == 0,
     ensures out.place() == place,

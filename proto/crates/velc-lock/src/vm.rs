@@ -61,6 +61,7 @@ futex::kernel_calls! {
 verus! {
 
 /// The names of the one count of this process.
+#[inline(always)]
 pub uninterp spec fn names() -> Names;
 
 /// A static of the runtime, which only this file uses. A fork makes a new count for the

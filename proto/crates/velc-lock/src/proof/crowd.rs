@@ -25,11 +25,13 @@ pub tracked struct CrowdState {
     pub history: History<Crowd>,
 }
 
+#[inline(always)]
 pub open spec fn crowd(k: CrowdNames, s: CrowdState) -> Crowd {
     Crowd { now: (k.view)(s.word.value()), asleep: s.queue@.asleep, all: totals(s.book).all }
 }
 
 /// Every value of the word was the state at some time.
+#[inline(always)]
 pub open spec fn recorded(k: CrowdNames, word: Permission, h: Seq<Crowd>) -> bool {
     forall|v: int| #[trigger] word.past().contains(v) ==> exists|i: int| 0 <= i < h.len() && (#[trigger] h[i]).now == (k.view)(v)
 }
@@ -55,17 +57,23 @@ impl InvariantPredicate<CrowdNames, CrowdState> for CrowdRule {
 
 pub type SharedCrowd = AtomicInvariant<CrowdNames, CrowdState, CrowdRule>;
 
+#[inline(always)]
 pub open spec fn reader() -> Counts { Counts { held: 1, ..nothing() } }
+#[inline(always)]
 pub open spec fn writer() -> Counts { Counts { sole: 1, ..nothing() } }
+#[inline(always)]
 pub open spec fn owing_all() -> Counts { Counts { all: 1, ..nothing() } }
+#[inline(always)]
 pub open spec fn part(alone: bool) -> Counts { if alone { writer() } else { reader() } }
 
 /// The lock was in the state of `past` at some time.
+#[inline(always)]
 pub open spec fn was(k: CrowdNames, past: Past<Crowd>, now: Meaning) -> bool {
     past.id() == k.history && past.state().now == now
 }
 
 /// A new lock: nobody uses it and nobody sleeps.
+#[inline(always)]
 pub proof fn open_crowd(tracked word: Permission, tracked queue: Queue, view: spec_fn(int) -> Meaning) -> (tracked out: SharedCrowd)
     requires
         view(word.value()) == unused(), word.past() == set![word.value()],
@@ -82,12 +90,14 @@ pub proof fn open_crowd(tracked word: Permission, tracked queue: Queue, view: sp
 }
 
 /// Only the word may differ, as after an atomic operation on it.
+#[inline(always)]
 pub open spec fn crowd_same_but_word(a: CrowdState, b: CrowdState) -> bool {
     b == CrowdState { word: b.word, ..a } && b.word.id() == a.word.id()
         && b.word.past() == a.word.past().insert(b.word.value())
 }
 
 /// Only the kernel's line may differ, as after a futex call.
+#[inline(always)]
 pub open spec fn crowd_same_but_queue(a: CrowdState, b: CrowdState) -> bool {
     b == CrowdState { queue: b.queue, ..a } && b.queue@.at == a.queue@.at && b.queue@.flag == a.queue@.flag
 }
@@ -127,6 +137,7 @@ proof fn follow_crowd(tracked s: &mut CrowdState, tracked share: Share, k: Crowd
 }
 
 /// The thread got its part of the lock.
+#[inline(always)]
 pub proof fn on_enter(tracked s: &mut CrowdState, tracked share: Share, k: CrowdNames, before: CrowdState, alone: bool)
     -> (tracked out: Share)
     requires
@@ -145,6 +156,7 @@ pub proof fn on_enter(tracked s: &mut CrowdState, tracked share: Share, k: Crowd
 }
 
 /// The thread gave its part back. It owes a wakeup of all if it removed the mark.
+#[inline(always)]
 pub proof fn on_exit(tracked s: &mut CrowdState, tracked share: Share, k: CrowdNames, before: CrowdState, alone: bool)
     -> (tracked out: Share)
     requires
@@ -172,6 +184,7 @@ pub proof fn on_exit(tracked s: &mut CrowdState, tracked share: Share, k: CrowdN
 }
 
 /// The thread announced that it is going to sleep, or found the mark there.
+#[inline(always)]
 pub proof fn on_announce(tracked s: &mut CrowdState, tracked share: Share, k: CrowdNames, before: CrowdState)
     -> (tracked out: Share)
     requires
@@ -189,6 +202,7 @@ pub proof fn on_announce(tracked s: &mut CrowdState, tracked share: Share, k: Cr
 }
 
 /// The kernel compared the word and put the thread in the line.
+#[inline(always)]
 pub proof fn on_crowd_sleep(tracked s: &mut CrowdState, k: CrowdNames, before: CrowdState)
     requires
         CrowdRule::inv(k, before), crowd_same_but_queue(before, *old(s)), (k.view)(before.word.value()).mark,
@@ -203,6 +217,7 @@ pub proof fn on_crowd_sleep(tracked s: &mut CrowdState, k: CrowdNames, before: C
 }
 
 /// The call of a thread that may have slept is over.
+#[inline(always)]
 pub proof fn on_crowd_return(tracked s: &mut CrowdState, k: CrowdNames, before: CrowdState, end: End)
     requires
         CrowdRule::inv(k, before), crowd_same_but_queue(before, *old(s)), ended(before.queue@, old(s).queue@, end),
@@ -218,6 +233,7 @@ pub proof fn on_crowd_return(tracked s: &mut CrowdState, k: CrowdNames, before: 
 }
 
 /// The kernel did a wakeup of all. The thread may owe one.
+#[inline(always)]
 pub proof fn on_crowd_wake(tracked s: &mut CrowdState, tracked share: Share, k: CrowdNames, before: CrowdState)
     -> (tracked out: Share)
     requires
@@ -237,6 +253,7 @@ pub proof fn on_crowd_wake(tracked s: &mut CrowdState, tracked share: Share, k: 
 }
 
 /// Evidence that the word meant this at some time.
+#[inline(always)]
 pub proof fn recall(tracked s: &CrowdState, k: CrowdNames, v: int) -> (tracked out: Past<Crowd>)
     requires CrowdRule::inv(k, *s), s.word.past().contains(v),
     ensures was(k, out, (k.view)(v)),

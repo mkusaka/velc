@@ -20,6 +20,7 @@ use vstd::{
 
 verus! {
 
+#[inline(always)]
 pub open spec fn last(p: Permission) -> int { log(p).last() }
 
 pub ghost struct RoundNames {
@@ -75,12 +76,14 @@ pub tracked struct Desk {
 /// How far somebody has seen the words of a barrier.
 pub ghost struct Marks { pub phase: int, pub arrived: int, pub leaving: int, pub entering: int }
 
+#[inline(always)]
 pub open spec fn seen_by(eyes: Eyes, k: RoundNames) -> Marks {
     Marks { phase: eyes.sees(k.phase), arrived: eyes.sees(k.arrived), leaving: eyes.sees(k.leaving),
         entering: eyes.sees(k.entering) }
 }
 
 /// What a word passes on.
+#[inline(always)]
 pub open spec fn passed_by(word: Permission, k: RoundNames) -> Marks {
     Marks { phase: carries(word, k.phase), arrived: carries(word, k.arrived), leaving: carries(word, k.leaving),
         entering: carries(word, k.entering) }
@@ -88,9 +91,11 @@ pub open spec fn passed_by(word: Permission, k: RoundNames) -> Marks {
 
 /// When the owner of the gate may write to `entering`. For a barrier of one process nobody
 /// else does; otherwise the threads of the last round did, which all have left.
+#[inline(always)]
 pub open spec fn alone(k: RoundNames, g: Stage) -> bool { !k.shared || g.clear || g.turning == 1 }
 
 /// Far enough for who has the desk.
+#[inline(always)]
 pub open spec fn desk(d: Desk, k: RoundNames, m: Marks) -> bool {
     let g = d.stage@;
     &&& d.stage.id() == k.stage && d.arrived.id() == k.arrived
@@ -100,11 +105,13 @@ pub open spec fn desk(d: Desk, k: RoundNames, m: Marks) -> bool {
 }
 
 /// The desk between two owners.
+#[inline(always)]
 pub open spec fn rests(d: Desk, k: RoundNames, m: Marks) -> bool {
     desk(d, k, m) && d.stage@.turning == 0 && d.stage@.came < k.all && last(d.arrived) == d.stage@.came
 }
 
 /// It stays enough when more is seen.
+#[inline(always)]
 pub proof fn farther(d: Desk, k: RoundNames, m: Marks, n: Marks)
     requires rests(d, k, m), n.phase >= m.phase, n.arrived >= m.arrived, n.leaving >= m.leaving, n.entering >= m.entering,
     ensures rests(d, k, n),
@@ -122,10 +129,12 @@ pub tracked struct State {
 }
 
 /// How many threads of the last round are still there.
+#[inline(always)]
 pub open spec fn left(s: State) -> int { s.stage@.full - (log(s.leaving).len() - 1 - s.stage@.base) }
 
 /// The last write to `entering` is known to all who see that the last thread has left.
 /// Until then a thread that is still there made it, or one will come.
+#[inline(always)]
 pub open spec fn handed_on(s: State) -> bool {
     let last = log(s.entering).len() - 1;
     ||| carries(s.leaving, s.entering.id()) >= last
@@ -134,11 +143,13 @@ pub open spec fn handed_on(s: State) -> bool {
 }
 
 /// A thread that is still there made the last write to `entering`.
+#[inline(always)]
 pub open spec fn wrote_last(s: State) -> bool {
     exists|i: int| #[trigger] s.stays@.contains_key(i) && s.stays@[i].entered && s.stays@[i].at == log(s.entering).len() - 1
 }
 
 /// The round of all who are there.
+#[inline(always)]
 pub open spec fn present(s: State) -> int {
     if left(s) > 0 && s.stage@.turning == 0 { s.stage@.round - 1 } else { s.stage@.round }
 }
@@ -177,6 +188,7 @@ impl InvariantPredicate<RoundNames, State> for Rule {
 pub type Rounds = AtomicInvariant<RoundNames, State, Rule>;
 
 /// A new barrier: nobody was there. `m` is what the gate of the barrier passes on.
+#[inline(always)]
 pub proof fn open_rounds(tracked phase: Permission, tracked arrived: Permission, tracked leaving: Permission,
     tracked entering: Permission, all: int, shared: bool, m: Marks) -> (tracked out: (Rounds, Desk))
     requires
@@ -204,6 +216,7 @@ pub proof fn open_rounds(tracked phase: Permission, tracked arrived: Permission,
 proof fn for_all_threads() { everywhere::<Rounds>(); }
 
 /// Its owner has seen the last writes.
+#[inline(always)]
 pub proof fn settled(tracked s: &State, tracked d: &Desk, k: RoundNames, m: Marks)
     requires Rule::inv(k, *s), desk(*d, k, m),
     ensures
@@ -216,6 +229,7 @@ pub proof fn settled(tracked s: &State, tracked d: &Desk, k: RoundNames, m: Mark
 }
 
 /// The owner read `leaving`, and has seen that write now. Nobody is left if it is 0.
+#[inline(always)]
 pub proof fn on_look(tracked s: &mut State, tracked d: &mut Desk, k: RoundNames, place: int, m: Marks, n: Marks)
     requires
         Rule::inv(k, *old(s)), rests(*old(d), k, m), m.leaving <= place < log(old(s).leaving).len(),
@@ -233,6 +247,7 @@ pub proof fn on_look(tracked s: &mut State, tracked d: &mut Desk, k: RoundNames,
 }
 
 /// The owner adds itself to the round.
+#[inline(always)]
 pub proof fn on_come(tracked s: &mut State, tracked d: &mut Desk, k: RoundNames, m: Marks) -> (tracked out: (Place, Inner))
     requires
         Rule::inv(k, *old(s)), desk(*old(d), k, m), old(d).stage@.clear, old(d).stage@.came < k.all,
@@ -256,6 +271,7 @@ pub proof fn on_come(tracked s: &mut State, tracked d: &mut Desk, k: RoundNames,
 }
 
 /// All came, and `leaving` says so. The owner has seen its write.
+#[inline(always)]
 pub proof fn on_full(tracked s: &mut State, tracked d: &mut Desk, k: RoundNames, before: State, m: Marks, n: Marks)
     requires
         Rule::inv(k, before), desk(*old(d), k, m), old(d).stage@.clear, old(d).stage@.came == k.all, k.all > 0,
@@ -273,6 +289,7 @@ pub proof fn on_full(tracked s: &mut State, tracked d: &mut Desk, k: RoundNames,
 }
 
 /// `entering` says so too. The owner has seen its write.
+#[inline(always)]
 pub proof fn on_count(tracked s: &mut State, tracked d: &mut Desk, k: RoundNames, before: State, m: Marks, n: Marks)
     requires
         Rule::inv(k, before), desk(*old(d), k, m), old(d).stage@.turning == 1,
@@ -290,6 +307,7 @@ pub proof fn on_count(tracked s: &mut State, tracked d: &mut Desk, k: RoundNames
 }
 
 /// Everybody can see it now, and the next round begins. The owner has seen its write.
+#[inline(always)]
 pub proof fn on_turn(tracked s: &mut State, tracked d: &mut Desk, tracked ticket: &mut Place, k: RoundNames, before: State,
     m: Marks, n: Marks)
     requires
@@ -328,6 +346,7 @@ proof fn mark(tracked s: &mut State, tracked ticket: &mut Place, new: Stay)
 }
 
 /// A thread read another phase than the one of its round, so the round is full.
+#[inline(always)]
 pub proof fn on_notice(tracked s: &mut State, tracked ticket: &mut Place, k: RoundNames, place: int)
     requires
         Rule::inv(k, *old(s)), old(ticket).id() == k.stays, old(ticket).value().round <= place < log(old(s).phase).len(),
@@ -346,6 +365,7 @@ pub proof fn on_notice(tracked s: &mut State, tracked ticket: &mut Place, k: Rou
 }
 
 /// Who may leave is still in the count, so that is not 0.
+#[inline(always)]
 pub proof fn counted(tracked s: &State, tracked ticket: &Place, k: RoundNames)
     requires Rule::inv(k, *s), ticket.id() == k.stays, ticket.value().go,
     ensures s.leaving.value() > 0, s.leaving.value() == left(*s),
@@ -354,6 +374,7 @@ pub proof fn counted(tracked s: &State, tracked ticket: &Place, k: RoundNames)
     assert(log(s.leaving)[log(s.leaving).len() - 1] == left(*s));
 }
 
+#[inline(always)]
 pub proof fn inside(tracked s: &State, tracked ticket: &Place, tracked inner: &Inner, k: RoundNames)
     requires Rule::inv(k, *s), ticket.id() == k.stays, inner.id() == k.inner, ticket.value().go, k.shared,
     ensures s.entering.value() > 0,
@@ -365,6 +386,7 @@ pub proof fn inside(tracked s: &State, tracked ticket: &Place, tracked inner: &I
 }
 
 /// The thread is not in `entering` any more. That word counts for a shared barrier only.
+#[inline(always)]
 pub proof fn on_inside(tracked s: &mut State, tracked ticket: &mut Place, tracked inner: Inner, k: RoundNames, before: State)
     requires
         Rule::inv(k, before), *old(s) == (State { entering: old(s).entering, ..before }), old(s).entering.id() == k.entering,
@@ -385,6 +407,7 @@ pub proof fn on_inside(tracked s: &mut State, tracked ticket: &mut Place, tracke
 }
 
 /// The thread left the round, and passed on that it wrote to `entering`.
+#[inline(always)]
 pub proof fn on_go(tracked s: &mut State, tracked ticket: Place, k: RoundNames, before: State)
     requires
         Rule::inv(k, before), *old(s) == (State { leaving: old(s).leaving, ..before }), old(s).leaving.id() == k.leaving,

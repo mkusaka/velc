@@ -142,6 +142,7 @@ tracked struct Opened { inv: &'static Shared, share: Share }
 pub struct Key(Tracked<Opened>);
 
 impl Key {
+    #[inline(always)]
     pub closed spec fn opens(self, lock: &Lock) -> bool {
         of_signed(&lock.0, self.0@.inv) && has(self.0@.share, self.0@.inv, owner())
     }

@@ -479,16 +479,19 @@ fn get(m: &Mutex, kind: u32, shared: bool, try_only: bool,
 
 /// The kind and the flag of a mutex that `mutex_kind` accepted, and that is neither
 /// robust nor inherits priorities.
+#[inline(always)]
 pub open spec fn plain(m: &Mutex) -> bool { (m.kind & !140u32) <= 2 && m.kind & 12 == 0 }
 
 /// `inv` holds the ghost state of this mutex, whose kind says who shares it.
 spec fn of_mutex(m: &Mutex, inv: &Shared) -> bool { of(&m.held, &m.waiters, inv, m.kind & 128 != 0) }
 
+#[inline(always)]
 pub closed spec fn holds(h: Held, eyes: Eyes, m: &Mutex) -> bool {
     of_mutex(m, h.inv) && owns(h.own, eyes, h.inv.constant(), 0)
 }
 
 /// It stays so while the thread sees more.
+#[inline(always)]
 pub proof fn holds_on(h: Held, a: Eyes, b: Eyes, m: &Mutex)
     requires holds(h, a, m), wider(a, b),
     ensures holds(h, b, m),

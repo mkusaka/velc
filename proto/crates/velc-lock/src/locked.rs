@@ -96,6 +96,7 @@ impl<T: Rule> Locked<T> {
 }
 
 impl<T> Held<'_, T> {
+    #[inline(always)]
     pub closed spec fn state(self) -> T { *self.state }
 
     /// The state, as long as the lock is not given back.

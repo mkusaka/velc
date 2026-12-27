@@ -33,14 +33,17 @@ pub ghost struct Counts {
     pub sure: nat,
 }
 
+#[inline(always)]
 pub open spec fn nothing() -> Counts { Counts { one: 0, all: 0, awake: 0, posted: 0, taken: 0, held: 0, sole: 0, up: 0, sure: 0 } }
 
+#[inline(always)]
 pub open spec fn sum(a: Counts, b: Counts) -> Counts {
     Counts { one: a.one + b.one, all: a.all + b.all, awake: a.awake + b.awake,
         posted: a.posted + b.posted, taken: a.taken + b.taken, held: a.held + b.held, sole: a.sole + b.sole,
         up: a.up + b.up, sure: a.sure + b.sure }
 }
 
+#[inline(always)]
 pub open spec fn within(a: Counts, b: Counts) -> bool {
     a.one <= b.one && a.all <= b.all && a.awake <= b.awake && a.posted <= b.posted && a.taken <= b.taken
         && a.held <= b.held && a.sole <= b.sole
@@ -90,11 +93,13 @@ impl PCM for Entry {
 pub type Book = Resource<Entry>;
 
 /// The book as an invariant keeps it.
+#[inline(always)]
 pub open spec fn kept(book: Book, at: Loc) -> bool {
     &&& book.loc() == at
     &&& book.value() matches Entry::Book(_, share) && share == nothing()
 }
 
+#[inline(always)]
 pub open spec fn totals(book: Book) -> Counts { book.value()->Book_0 }
 
 /// A part of the totals. It keeps its `id` while it changes, and outside of this
@@ -104,19 +109,23 @@ pub open spec fn totals(book: Book) -> Counts { book.value()->Book_0 }
 pub tracked struct Share { r: Resource<Entry>, ghost id: int }
 
 impl Share {
+    #[inline(always)]
     pub closed spec fn id(self) -> int { self.id }
 
+    #[inline(always)]
     pub closed spec fn has(self, at: Loc, c: Counts) -> bool {
         self.r.loc() == at && self.r.value() == Entry::Share(c)
     }
 }
 
+#[inline(always)]
 pub proof fn no_share(at: Loc) -> (tracked out: Share)
     ensures out.has(at, nothing()),
 {
     Share { r: Resource::create_unit(at), id: arbitrary() }
 }
 
+#[inline(always)]
 pub proof fn new_book() -> (tracked out: Book)
     ensures kept(out, out.loc()), totals(out) == nothing(),
 {
@@ -124,6 +133,7 @@ pub proof fn new_book() -> (tracked out: Book)
 }
 
 /// Changes the totals and a share by the same amount.
+#[inline(always)]
 pub proof fn settle(tracked book: &mut Book, tracked share: Share, at: Loc, held: Counts, total: Counts, new: Counts)
     -> (tracked out: Share)
     requires

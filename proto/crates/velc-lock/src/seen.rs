@@ -51,28 +51,35 @@ pub tracked struct Eyes {
 
 impl Eyes {
     /// The place in the `log` of this word. The first write has the number 0.
+    #[inline(always)]
     pub uninterp spec fn sees(self, word: int) -> int;
 
     /// The thread read this word without an acquire, so a later write to another one may
     /// come first. Only what the thread did since it has these `Eyes` is in here.
+    #[inline(always)]
     pub uninterp spec fn loose(self, word: int) -> bool;
 
     /// It is loose, and the thread made no write with a release since.
+    #[inline(always)]
     pub uninterp spec fn adrift(self, word: int) -> bool;
 }
 
 /// Only for a type whose values every thread may use. An invariant is one if its
 /// content may go from thread to thread.
+#[inline(always)]
 pub proof fn everywhere<T: Sync>() {}
 
 /// The same question for the content of an invariant that has raw pointers. These are
 /// not `Send` either, but every type is `Unpin` that has no `Eyes` in it.
+#[inline(always)]
 pub proof fn bare<T: Unpin>() {}
 
 /// Where the threads of the system are, by their number.
+#[inline(always)]
 pub uninterp spec fn threads() -> Loc;
 /// The same threads once more, for the count of `vm.rs`: a thread can be there while it
 /// is in the list of a condition.
+#[inline(always)]
 pub uninterp spec fn callers() -> Loc;
 
 /// A thread in a call of this library. Only `comer` and `comer_at_rest` make one; a
@@ -82,9 +89,11 @@ pub uninterp spec fn callers() -> Loc;
 pub type Present = GhostPointsTo<int, ()>;
 
 #[cfg(verus_keep_ghost)]
+#[inline(always)]
 pub open spec fn present(p: Present) -> bool { p.id() == threads() && 0 < p.key() < 0x4000_0000 }
 
 #[cfg(verus_keep_ghost)]
+#[inline(always)]
 pub open spec fn calls(p: Present) -> bool { p.id() == callers() && 0 < p.key() < 0x4000_0000 }
 
 /// What a thread needs in a call that waits for no other thread on an object. The first is
@@ -94,9 +103,11 @@ pub tracked struct Body { pub call: Option<Present>, pub eyes: Eyes }
 /// What a thread has when it comes from C.
 pub tracked struct Comer { pub who: Present, pub body: Body }
 
+#[inline(always)]
 pub open spec fn able(b: Body) -> bool {
     b.call is Some && calls(b.call->0) && moored(b.eyes)
 }
+#[inline(always)]
 pub open spec fn came(c: Comer) -> bool { present(c.who) && able(c.body) }
 
 /// The one source of `Present` and `Eyes`, for an entry from C.
@@ -131,43 +142,55 @@ pub unsafe fn comer_at_rest() -> (r: Tracked<Comer>)
 
 
 /// What a thread has seen of `word` once it got the present value with an acquire.
+#[inline(always)]
 pub uninterp spec fn carries(p: Permission, word: int) -> int;
 
+#[inline(always)]
 pub open spec fn wider(a: Eyes, b: Eyes) -> bool { forall|w: int| #[trigger] b.sees(w) >= a.sees(w) }
 
 /// No word is adrift.
+#[inline(always)]
 pub open spec fn moored(e: Eyes) -> bool { forall|w: int| !#[trigger] e.adrift(w) }
 /// None but this one. The steps on one word keep their order anyway.
+#[inline(always)]
 pub open spec fn moored_but(e: Eyes, word: int) -> bool { forall|w: int| #[trigger] e.adrift(w) ==> w == word }
 /// No word is loose.
+#[inline(always)]
 pub open spec fn calm(e: Eyes) -> bool { moored(e) && forall|w: int| !#[trigger] e.loose(w) }
 /// None but this one.
+#[inline(always)]
 pub open spec fn calm_but(e: Eyes, word: int) -> bool {
     moored_but(e, word) && forall|w: int| #[trigger] e.loose(w) ==> w == word
 }
 
 /// The thread may write to this word with this order. A release comes after all that the
 /// thread did, and an acquire after its last release.
+#[inline(always)]
 pub open spec fn ready(e: Eyes, word: int, order: Ordering) -> bool {
     gives(order) || gets(order) && moored_but(e, word) || calm_but(e, word)
 }
 
 /// No other word gets loose or adrift.
+#[inline(always)]
 pub open spec fn no_looser(a: Eyes, b: Eyes) -> bool {
     &&& forall|w: int| #[trigger] b.loose(w) ==> a.loose(w)
     &&& forall|w: int| #[trigger] b.adrift(w) ==> a.adrift(w)
 }
 
 /// Nothing gets lost by a read-modify-write.
+#[inline(always)]
 pub open spec fn richer(a: Permission, b: Permission) -> bool {
     forall|w: int| #[trigger] carries(b, w) >= carries(a, w)
 }
 
+#[inline(always)]
 pub open spec fn gives(order: Ordering) -> bool { order is Release || order is AcqRel || order is SeqCst }
+#[inline(always)]
 pub open spec fn gets(order: Ordering) -> bool { order is Acquire || order is AcqRel || order is SeqCst }
 
 /// What a read-modify-write with this order does to both. The thread has seen its own
 /// write.
+#[inline(always)]
 pub open spec fn passes(a: Permission, b: Permission, before: Eyes, after: Eyes, order: Ordering) -> bool {
     &&& richer(a, b) && wider(before, after) && after.sees(a.id()) >= log(a).len()
     &&& gives(order) ==> forall|w: int| #[trigger] carries(b, w) >= before.sees(w)

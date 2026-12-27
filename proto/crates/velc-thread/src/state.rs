@@ -31,6 +31,7 @@ pub fn clone_flags()->(r:usize)
 #[derive(Clone,Copy)]
 pub struct Plan {pub guard:usize,pub accessible:usize,pub size:usize,pub top:usize}
 impl Plan {
+    #[inline(always)]
     pub open spec fn valid(self)->bool {
         &&& self.accessible>=STACK_MIN
         &&& self.size==0 ==> self.guard==0 && self.top%16==0 && self.top>=self.accessible

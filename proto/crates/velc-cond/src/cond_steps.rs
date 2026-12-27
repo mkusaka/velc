@@ -36,6 +36,7 @@ impl Model for Door {
     open spec fn step(self, next: Self) -> bool { step(self, next) }
 }
 
+#[inline(always)]
 pub open spec fn sound(d: Door) -> bool {
     &&& d.asleep <= 1
     &&& d.asleep > 0 ==> !d.over && (d.left > 0 || d.one > 0)
@@ -43,37 +44,45 @@ pub open spec fn sound(d: Door) -> bool {
 }
 
 /// The thread that waits lets another one take part, before it did its own part.
+#[inline(always)]
 pub open spec fn more_step(a: Door, b: Door) -> bool { a.left > 0 && a.asleep == 0 && b == Door { left: a.left + 1, ..a } }
 
 /// A thread did its part, and the last one owes a wakeup.
+#[inline(always)]
 pub open spec fn part_step(a: Door, b: Door) -> bool {
     a.left > 0 && b == Door { left: (a.left - 1) as nat, one: a.one + if a.left == 1 { 1nat } else { 0 }, ..a }
 }
 
 /// The same by the thread that waits. It does not have to wake itself.
+#[inline(always)]
 pub open spec fn own_step(a: Door, b: Door) -> bool {
     a.left > 0 && a.asleep == 0 && b == Door { left: (a.left - 1) as nat, ..a }
 }
 
 /// The kernel compares the word and adds the thread to the queue in one step.
+#[inline(always)]
 pub open spec fn sleep_step(a: Door, b: Door) -> bool {
     a.left > 0 && a.asleep == 0 && b == Door { asleep: 1, ..a }
 }
 
 /// A deadline, a signal or a cancellation ends the sleep.
+#[inline(always)]
 pub open spec fn leave_step(a: Door, b: Door) -> bool {
     a.asleep > 0 && b == Door { asleep: (a.asleep - 1) as nat, ..a }
 }
 
+#[inline(always)]
 pub open spec fn wake_step(a: Door, b: Door) -> bool {
     a.one > 0 && b == Door { one: (a.one - 1) as nat, asleep: 0, ..a }
 }
 
 /// All did their part, or the only one that did not is the thread itself.
+#[inline(always)]
 pub open spec fn end_step(a: Door, b: Door) -> bool {
     !a.over && a.asleep == 0 && a.left <= 1 && b == Door { left: 0, over: true, ..a }
 }
 
+#[inline(always)]
 pub open spec fn step(a: Door, b: Door) -> bool {
     ||| a == b
     ||| more_step(a, b)
@@ -85,6 +94,7 @@ pub open spec fn step(a: Door, b: Door) -> bool {
     ||| end_step(a, b)
 }
 
+#[inline(always)]
 pub proof fn step_is_sound(a: Door, b: Door)
     requires sound(a), step(a, b),
     ensures sound(b),

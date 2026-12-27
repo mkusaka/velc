@@ -166,6 +166,7 @@ spec fn once_meaning() -> spec_fn(int) -> Meaning {
     |v: int| Meaning { held: 0, sole: if v == 1 || v == 3 { 1 } else { 0 }, mark: v == 3, done: v == 2 }
 }
 /// An object with this alignment can be here.
+#[inline(always)]
 pub open spec fn seated<T>(p: *mut T, align: int) -> bool {
     p@.addr != 0 && p@.addr as int % align == 0
 }

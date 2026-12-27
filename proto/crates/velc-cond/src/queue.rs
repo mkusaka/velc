@@ -32,6 +32,7 @@ pub type Edge = *mut *mut Links;
 pub struct Root(UnsafeCell<*mut Links>);
 
 impl Root {
+    #[inline(always)]
     pub uninterp spec fn place(self) -> Edge;
 }
 
@@ -44,17 +45,20 @@ pub tracked struct Queue {
 }
 
 /// The node at a place, or null outside of the list.
+#[inline(always)]
 pub open spec fn at(order: Seq<*mut Links>, i: int) -> *mut Links {
     if 0 <= i < order.len() { order[i] } else { core::ptr::null_mut() }
 }
 
 /// `p` owns the node at place `i`, whose links go to its neighbours.
+#[inline(always)]
 pub open spec fn linked(p: PointsTo<Links>, order: Seq<*mut Links>, i: int) -> bool {
     &&& p.ptr() == order[i] && order[i]@.addr != 0 && p.is_init()
     &&& p.value().prev == at(order, i - 1) && p.value().next == at(order, i + 1)
     &&& p.value().left == core::ptr::null_mut::<AtomicU32>()
 }
 
+#[inline(always)]
 pub open spec fn chain(nodes: Map<*mut Links, PointsTo<Links>>, order: Seq<*mut Links>) -> bool {
     &&& order.no_duplicates()
     &&& forall|i: int| 0 <= i < order.len() ==>
@@ -63,6 +67,7 @@ pub open spec fn chain(nodes: Map<*mut Links, PointsTo<Links>>, order: Seq<*mut 
 
 #[cfg(verus_keep_ghost)]
 impl Queue {
+    #[inline(always)]
     pub open spec fn wf(self, head: Edge, tail: Edge) -> bool {
         &&& self.head.ptr() == head && self.head.is_init()
         &&& self.tail.ptr() == tail && self.tail.is_init()
@@ -72,6 +77,7 @@ impl Queue {
     }
 
     /// A node that somebody else owns is not in the list.
+    #[inline(always)]
     pub proof fn fresh(tracked &self, tracked own: &mut PointsTo<Links>)
         requires chain(self.nodes, self.order),
         ensures !self.order.contains(old(own).ptr()), *final(own) == *old(own),
@@ -88,6 +94,7 @@ impl Queue {
 global layout Links is size == 24, align == 8;
 
 /// Two rights are never for the same node.
+#[inline(always)]
 pub proof fn apart(tracked a: &mut PointsTo<Links>, tracked b: &PointsTo<Links>)
     ensures old(a).ptr() != b.ptr(), *final(a) == *old(a),
 {

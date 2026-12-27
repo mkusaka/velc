@@ -26,6 +26,10 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+sys.dont_write_bytecode = True
+import compare
+
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 PIN = "c2ee7483d80a0141c54b29955b53c1b4f8774bf6"
@@ -175,8 +179,10 @@ def main():
                 bad.append(crate)
                 print(f"== verus {crate}\n{run.stderr[-int(os.environ.get('SHOWN', 9000)):]}\n{run.stdout[-300:]}")
             elif row["rustc"]:
-                row["same"] = (out / f"rustc/{crate}.o").read_bytes() == (out / f"verus/{crate}.o").read_bytes()
+                proved, plain = ((out / chain / f"{crate}.o").read_bytes() for chain in ("verus", "rustc"))
+                row["same"] = proved == plain
                 if not row["same"]:
+                    print(crate, {k: (len(v), v[:9]) for k, v in compare.differences(proved, plain).items()})
                     bad.append(crate)
         print(crate, row, flush=True)
     (out / "build.json").write_text(json.dumps(rows, indent=1) + "\n")

@@ -45,6 +45,7 @@ pub ghost struct GateNames {
 }
 
 impl Content {
+    #[inline(always)]
     pub open spec fn wf(self, k: GateNames) -> bool {
         &&& self.list.wf(k.head, k.tail)
         &&& self.members.id() == k.members
@@ -55,6 +56,7 @@ impl Content {
             self.members@.dom().contains(n) && !self.list.order.contains(n) && gone(self.gone[n], n)
     }
 
+    #[inline(always)]
     pub open spec fn sits(self, k: GateNames, n: *mut Links) -> bool {
         &&& self.members@.dom().contains(n) && self.seats.dom().contains(n)
         &&& seat(self.seats[n], n, k.members, self.members@[n])
@@ -79,12 +81,14 @@ impl InvariantPredicate<GateNames, GateState> for GateRule {
 pub type Gate = AtomicInvariant<GateNames, GateState, GateRule>;
 
 /// The gate `a` of the condition with these ends.
+#[inline(always)]
 pub open spec fn of(inv: &Gate, a: &AtomicU32, head: Edge, tail: Edge) -> bool {
     let k = inv.constant();
     &&& k.lock.word == unsigned::id(a) && k.lock.view == marked() && k.lock.flag == 128
     &&& k.head == head && k.tail == tail
 }
 
+#[inline(always)]
 pub open spec fn has(share: Share, inv: &Gate, c: Counts) -> bool { share.has(inv.constant().lock.book, c) }
 
 /// What a caller of C has: the condition lives during its call. For a wait this
@@ -92,6 +96,7 @@ pub open spec fn has(share: Share, inv: &Gate, c: Counts) -> bool { share.has(in
 pub tracked struct Visit { ghost members: Loc }
 
 impl Visit {
+    #[inline(always)]
     pub closed spec fn at(self) -> Loc { self.members }
 }
 
@@ -99,6 +104,7 @@ impl Visit {
 /// nobody who could end the condition was told that it does not wait any more.
 pub tracked enum Right { Visitor(Visit), Member(Member) }
 
+#[inline(always)]
 pub open spec fn may_use(r: Right, inv: &Gate) -> bool {
     match r {
         Right::Visitor(v) => v.at() == inv.constant().members,
@@ -108,14 +114,18 @@ pub open spec fn may_use(r: Right, inv: &Gate) -> bool {
 
 /// An owner sees the memory that the last one wrote only if it takes the lock
 /// with an acquire, and the last one released it.
+#[inline(always)]
 pub open spec fn acquires(order: Ordering) -> bool { order is Acquire || order is AcqRel || order is SeqCst }
+#[inline(always)]
 pub open spec fn releases(order: Ordering) -> bool { order is Release || order is AcqRel || order is SeqCst }
 
+#[inline(always)]
 pub open spec fn same_but_lock_word(a: GateState, b: GateState) -> bool {
     b.content == a.content && shared::same_but_word(a.lock, b.lock)
 }
 
 /// The thread got the free lock at its first attempt, and the content.
+#[inline(always)]
 pub proof fn on_enter(tracked s: &mut GateState, tracked share: Share, k: GateNames, before: GateState, first: bool, order: Ordering)
     -> (tracked out: (Share, Content))
     requires
@@ -132,6 +142,7 @@ pub proof fn on_enter(tracked s: &mut GateState, tracked share: Share, k: GateNa
 }
 
 /// The thread left the mark in a lock that another one owns.
+#[inline(always)]
 pub proof fn on_mark(tracked s: &mut GateState, tracked share: Share, k: GateNames, before: GateState) -> (tracked out: Share)
     requires
         GateRule::inv(k, before), same_but_lock_word(before, *old(s)), shared::duty(share, k.lock),
@@ -143,6 +154,7 @@ pub proof fn on_mark(tracked s: &mut GateState, tracked share: Share, k: GateNam
 }
 
 /// The owner gives the lock and the content back.
+#[inline(always)]
 pub proof fn on_exit(tracked s: &mut GateState, tracked share: Share, tracked content: Content, k: GateNames, before: GateState,
     order: Ordering) -> (tracked out: Share)
     requires
@@ -157,15 +169,21 @@ pub proof fn on_exit(tracked s: &mut GateState, tracked share: Share, tracked co
 }
 
 /// What `dozing` asks for.
+#[inline(always)]
 pub open spec fn place(k: GateNames) -> (int, u32) { (k.lock.word, k.lock.flag) }
+#[inline(always)]
 pub open spec fn sleeps_at(k: GateNames, value: int) -> bool { (k.lock.view)(value) == awaited() }
+#[inline(always)]
 pub open spec fn awaits(share: Share, k: GateNames) -> bool { shared::duty(share, k.lock) }
+#[inline(always)]
 pub open spec fn dozes(share: Share, k: GateNames) -> bool { share.has(k.lock.book, nothing()) }
 
+#[inline(always)]
 pub open spec fn same_but_line(a: GateState, b: GateState) -> bool {
     b.content == a.content && shared::same_but_queue(a.lock, b.lock)
 }
 
+#[inline(always)]
 pub proof fn on_sleep(tracked s: &mut GateState, tracked share: Share, k: GateNames, before: GateState) -> (tracked out: Share)
     requires
         GateRule::inv(k, before), same_but_line(before, *old(s)), awaits(share, k),
@@ -176,6 +194,7 @@ pub proof fn on_sleep(tracked s: &mut GateState, tracked share: Share, k: GateNa
     shared::on_sleep(&mut s.lock, share, k.lock, before.lock)
 }
 
+#[inline(always)]
 pub proof fn on_return(tracked s: &mut GateState, tracked share: Share, k: GateNames, before: GateState, end: End)
     -> (tracked out: Share)
     requires
@@ -187,6 +206,7 @@ pub proof fn on_return(tracked s: &mut GateState, tracked share: Share, k: GateN
 }
 
 /// The kernel did the wakeup that the thread owes.
+#[inline(always)]
 pub proof fn on_wake(tracked s: &mut GateState, tracked share: Share, k: GateNames, before: GateState) -> (tracked out: Share)
     requires
         GateRule::inv(k, before), same_but_line(before, *old(s)), share.has(k.lock.book, shared::owing()),
@@ -197,6 +217,7 @@ pub proof fn on_wake(tracked s: &mut GateState, tracked share: Share, k: GateNam
 }
 
 /// A new condition: nobody uses it and the list is empty.
+#[inline(always)]
 pub proof fn open_gate(tracked word: Permission, tracked queue: Queue, tracked head: PointsTo<*mut Links>, tracked tail: PointsTo<*mut Links>)
     -> (tracked out: Gate)
     requires

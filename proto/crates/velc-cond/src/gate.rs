@@ -52,6 +52,7 @@ verus! {
 pub(super) tracked struct Promise { no_copy: NoCopy }
 
 impl Promise {
+    #[inline(always)]
     pub uninterp spec fn names(self) -> Cond;
 }
 

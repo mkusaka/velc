@@ -21,6 +21,8 @@ UNITS = ("arch", "lock", "cancel", "tsd", "wait", "thread", "thread_sync_extra")
 def plain(text):
     text = re.sub(r"//[^\n]*", "", text)
     text = re.sub(r"#\[verifier::assume_unsupported_attributes\]|#\[unsafe\((no_mangle|link_section = \"[^\"]*\")\)\]|#\[macro_export\]", "", text)
+    # Ghost functions that other crates see are inline, so that Verus makes no object code for them.
+    text = re.sub(r"#\[inline\(always\)\]\s*(?=(pub\s*(\((crate|super)\))?\s*)?((open|closed)(\((crate|super)\))? |uninterp |broadcast |tracked )*(spec|proof|axiom)\b)", "", text)
     text = re.sub(r"\bpub\s*(\((crate|super)\))?|\bextern \"C\"(?= fn \w+\s*[(<])", "", text)
     text = re.sub(r"\bopen\s*(\((crate|super)\))?\s*(?=spec\b)", "", text)
     return re.sub(r"\s+", "", text)

@@ -29,6 +29,7 @@ macro_rules! word {
             use super::*;
             verus! {
 
+            #[inline(always)]
             pub uninterp spec fn id(a: &$atomic) -> int;
 
             #[verifier::external_body]
@@ -121,15 +122,20 @@ verus! {
 pub tracked struct Permission { no_copy: NoCopy }
 
 impl Permission {
+    #[inline(always)]
     pub uninterp spec fn id(self) -> int;
+    #[inline(always)]
     pub uninterp spec fn value(self) -> int;
     /// All values that the word had, with the present one.
+    #[inline(always)]
     pub uninterp spec fn past(self) -> Set<int>;
 }
 
 /// All values that were written to the word, in their order.
+#[inline(always)]
 pub uninterp spec fn log(p: Permission) -> Seq<int>;
 
+#[inline(always)]
 pub open spec fn changed(a: Permission, b: Permission, new: int) -> bool {
     b.value() == new && b.past() == a.past().insert(new) && log(b) == log(a).push(new)
 }
