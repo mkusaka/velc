@@ -23,6 +23,7 @@ work directory needs
 | `x86-run.sh DIR COMMAND` | run a command in the x86-64 container (`Dockerfile`), in `x86/DIR` |
 | `x86-quick.sh [MODE]` | build the last commit for x86-64 **without proofs**, to run its tests |
 | `ci-x86.sh COMMAND...` | run a command in the same container on an x86-64 machine, as the CI does |
+| `work.sh TASK [NAME...]` | one part of the checks on the processor of this machine; `.github/workflows/work.yml` runs it for branches `work/NAME` |
 | `commands.py TREE OUT JOBS [REGEX]` | run every command of `make check` by itself and keep the results as JSON; the CI runs it in shards |
 
 The x86-64 container runs under Rosetta on Apple silicon. It has no seccomp, so
