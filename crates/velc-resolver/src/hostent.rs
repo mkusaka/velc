@@ -15,7 +15,7 @@ use core::{
     ffi::{c_char, c_void},
     ptr,
 };
-use vstd::prelude::*;
+use vstd::{prelude::*, raw_ptr::PointsToRaw};
 
 core::arch::global_asm!(".hidden __velc_reverse_name");
 
@@ -31,7 +31,6 @@ pub struct Hostent {
 }
 const _: () = assert!(size_of::<Hostent>() == 32);
 unsafe extern "C" {
-    fn free(p: *mut c_void);
     fn gethostbyname2_r(
         name: *const c_char,
         family: i32,
@@ -228,31 +227,68 @@ enum Lookup {
     Address { address: *const u8, len: u32, family: i32 },
 }
 
-#[verifier::external_body]
-#[inline(always)]
-fn discard(block: *mut u8) {
-    // SAFETY: null, or the block of the last call, which nobody else frees. The
-    // caller does not use the result of that call any more.
-    unsafe { free(block.cast()) }
+/// The block of the last result, or null, and the right to it.
+struct Shared {
+    block: *mut u8,
+    size: Ghost<int>,
+    /// Read by proofs only.
+    #[allow(dead_code)]
+    right: Tracked<heap::Fresh<PointsToRaw>>,
 }
 
-/// The same room with any contents, because a function of C may write all of it.
-spec fn written(old: Room<'_, u8>, now: Room<'_, u8>) -> bool {
-    now.all().len() == old.all().len() && now.start() == old.start()
+impl Shared {
+    #[verifier::type_invariant]
+    spec fn valid(self) -> bool {
+        self.block@.addr != 0 ==> heap::owned(self.right@, self.block, self.size@)
+    }
+
+    const fn new() -> Self {
+        Self { block: ptr::null_mut(), size: Ghost(0), right: Tracked(None) }
+    }
+
+    /// Frees the block. The caller does not use the last result any more.
+    #[inline(always)]
+    fn clear(&mut self) {
+        proof { use_type_invariant(&*self); }
+        let block = self.block;
+        if block.addr() != 0 {
+            self.block = ptr::null_mut();
+            let tracked mut right = None;
+            proof { vstd::modes::tracked_swap(self.right.borrow_mut(), &mut right); }
+            // SAFETY: the right to the block was only here.
+            unsafe { heap::discard(block, self.size, Tracked(right)) }
+        }
+    }
+
+    /// Another block of `size` bytes in place of the last one, if there is one.
+    #[inline(always)]
+    fn renew(&mut self, size: usize) -> (r: bool)
+        requires 0 < size,
+        ensures r ==> final(self).block@.addr != 0 && final(self).block@.addr % 8 == 0 && final(self).size@ == size,
+    {
+        self.clear();
+        let (block, Tracked(right)) = heap::obtain::<u8>(size);
+        if block.addr() == 0 { return false; }
+        *self = Self { block, size: Ghost(size as int), right: Tracked(right) };
+        true
+    }
 }
 
-/// The reentrant lookup of a name. The room has the structure and the buffer.
+/// The reentrant lookup of a name. The block has the structure and then the buffer.
+/// A function of C may write all of it.
 ///
 /// # Safety
 /// `name` is a C string.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn by_name(name: *const u8, family: i32, head: &mut Room<'_, u8>, rest: &mut Room<'_, u8>, result: &mut *mut Hostent, code: &mut i32) -> i32
-    requires old(head).all().len() == 32, old(head).start() % 8 == 0,
-    ensures written(*old(head), *final(head)), written(*old(rest), *final(rest)),
+unsafe fn by_name(name: *const u8, family: i32, block: *mut u8, size: usize,
+    Tracked(right): Tracked<&mut heap::Fresh<PointsToRaw>>, result: &mut *mut Hostent, code: &mut i32) -> i32
+    requires heap::owned(*old(right), block, size as int), block@.addr % 8 == 0, 32 <= size,
+    ensures heap::owned(*final(right), block, size as int),
+    no_unwind
 {
     // SAFETY: the contract; the buffer has the size that is given.
-    unsafe { gethostbyname2_r(name.cast(), family, head.spot(0).cast(), rest.spot(0).cast(), rest.len(), result, code) }
+    unsafe { gethostbyname2_r(name.cast(), family, block.cast(), block.add(32).cast(), size - 32, result, code) }
 }
 
 /// The same for an address.
@@ -261,50 +297,44 @@ unsafe fn by_name(name: *const u8, family: i32, head: &mut Room<'_, u8>, rest: &
 /// `address` has `len` readable bytes.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn by_address(address: *const u8, len: u32, family: i32, head: &mut Room<'_, u8>, rest: &mut Room<'_, u8>, result: &mut *mut Hostent, code: &mut i32) -> i32
-    requires old(head).all().len() == 32, old(head).start() % 8 == 0,
-    ensures written(*old(head), *final(head)), written(*old(rest), *final(rest)),
+unsafe fn by_address(address: *const u8, len: u32, family: i32, block: *mut u8, size: usize,
+    Tracked(right): Tracked<&mut heap::Fresh<PointsToRaw>>, result: &mut *mut Hostent, code: &mut i32) -> i32
+    requires heap::owned(*old(right), block, size as int), block@.addr % 8 == 0, 32 <= size,
+    ensures heap::owned(*final(right), block, size as int),
+    no_unwind
 {
     // SAFETY: the contract; the buffer has the size that is given.
-    unsafe { gethostbyaddr_r(address.cast(), len, family, head.spot(0).cast(), rest.spot(0).cast(), rest.len(), result, code) }
+    unsafe { gethostbyaddr_r(address.cast(), len, family, block.cast(), block.add(32).cast(), size - 32, result, code) }
 }
 
 /// Look up with an allocation kept in `slot`, which doubles until the result fits.
 /// The size grows each time, so this ends whatever the sources answer.
 ///
 /// # Safety
-/// `slot` is null or an earlier allocation of this function, and `what` is as
-/// `by_name` or `by_address` say.
-unsafe fn growing(slot: &mut *mut u8, what: Lookup) -> *mut Hostent {
-    broadcast use {vstd::layout::layout_of_primitives, vstd::raw_ptr::group_raw_ptr_axioms};
-    heap::byte();
+/// `what` is as `by_name` or `by_address` say, and nobody uses the last result of `slot`
+/// any more.
+unsafe fn growing(slot: &mut Shared, what: Lookup) -> *mut Hostent {
     let mut size = 63usize;
     loop
-        invariant 63 <= size <= isize::MAX, heap::width::<u8>() == 1, heap::grain::<u8>() == 1,
+        invariant 63 <= size <= isize::MAX,
         decreases isize::MAX - size,
     {
-        discard(*slot);
         // No object is larger than the greatest size.
-        let memory = if size < isize::MAX as usize / 2 {
-            size = 2 * size + 1;
-            heap::array::<u8>(size)
-        } else {
-            None
-        };
-        let Some((block, memory)) = memory else {
-            *slot = ptr::null_mut();
+        let more = size < isize::MAX as usize / 2;
+        if more { size = 2 * size + 1; }
+        if !more || !slot.renew(size) {
+            slot.clear();
             set_h_errno(3);
             return ptr::null_mut();
-        };
-        *slot = block;
-        let (mut head, mut rest) = Room::of(block, size, memory).split(32);
+        }
+        proof { use_type_invariant(&*slot); }
         let mut result: *mut Hostent = ptr::null_mut();
         let mut code = -1;
         // SAFETY: the contract of this function.
         let r = match what {
-            Lookup::Name { name, family } => unsafe { by_name(name, family, &mut head, &mut rest, &mut result, &mut code) },
+            Lookup::Name { name, family } => unsafe { by_name(name, family, slot.block, size, Tracked(slot.right.borrow_mut()), &mut result, &mut code) },
             Lookup::Address { address, len, family } => unsafe {
-                by_address(address, len, family, &mut head, &mut rest, &mut result, &mut code)
+                by_address(address, len, family, slot.block, size, Tracked(slot.right.borrow_mut()), &mut result, &mut code)
             },
         };
         // Success and a short buffer leave h_errno alone.
@@ -318,7 +348,7 @@ unsafe fn growing(slot: &mut *mut u8, what: Lookup) -> *mut Hostent {
 /// `name` is a C string. The result is shared static storage.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gethostbyname2(name: *const c_char, family: i32) -> *mut Hostent {
-    static mut SHARED: *mut u8 = ptr::null_mut();
+    static mut SHARED: Shared = Shared::new();
     let slot = &raw mut SHARED;
     let name = name.cast();
     // SAFETY: caller contract. C callers serialize these functions, so nobody else
@@ -342,7 +372,7 @@ pub unsafe extern "C" fn gethostbyaddr(
     len: u32,
     family: i32,
 ) -> *mut Hostent {
-    static mut SHARED: *mut u8 = ptr::null_mut();
+    static mut SHARED: Shared = Shared::new();
     let slot = &raw mut SHARED;
     let address = address.cast();
     // SAFETY: as for `gethostbyname2`.

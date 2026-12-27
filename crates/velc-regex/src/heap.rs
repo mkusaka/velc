@@ -117,6 +117,25 @@ pub unsafe fn resize<T>(from: *mut T, size: usize, Ghost(cap): Ghost<int>, Track
 /// The memory of a new block, if there is one, and the right to free it.
 pub type Fresh<M> = Option<(M, Dealloc)>;
 
+/// This is all of the `size` bytes at `data`, and the right to free them.
+pub open spec fn owned(own: Fresh<PointsToRaw>, data: *mut u8, size: int) -> bool {
+    &&& own is Some && frees((own->0).1, data, size)
+    &&& (own->0).0.is_range(data@.addr as int, size)
+    &&& (own->0).0.provenance() == data@.provenance
+}
+
+/// Frees a block of bytes.
+#[inline(always)]
+pub unsafe fn discard(data: *mut u8, Ghost(size): Ghost<int>, Tracked(own): Tracked<Fresh<PointsToRaw>>)
+    requires owned(own, data, size),
+    opens_invariants none
+    no_unwind
+{
+    let tracked (bytes, right) = own.tracked_unwrap();
+    // SAFETY: the precondition is the right to the whole block.
+    unsafe { release(data, Ghost(size), Tracked(bytes), Tracked(right)) }
+}
+
 /// C `malloc` for one value. The result is null, or the address of a new block
 /// with the alignment of `malloc`, which has no value yet.
 #[verifier::external_body]

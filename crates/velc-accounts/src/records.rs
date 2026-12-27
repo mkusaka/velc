@@ -6,10 +6,10 @@
 use crate::{
     Ch, Gr, Pw, accum, after_colon,
     caller::{Room, at, at_mut},
-    copy_room, digit, free, group_room, heap, login_fits, membership_count, next_colon,
+    copy_room, digit, group_room, heap, login_fits, membership_count, next_colon,
 };
 use core::{ptr, slice};
-use vstd::prelude::*;
+use vstd::{prelude::*, raw_ptr::PointsToRaw};
 
 verus! {
 
@@ -21,12 +21,17 @@ pub struct Line {
     used: usize,
     /// The size that a buffer for this record must have.
     capacity: usize,
+    size: Ghost<int>,
+    /// Read by proofs only.
+    #[allow(dead_code)]
+    right: Tracked<heap::Fresh<PointsToRaw>>,
 }
 
 impl Line {
     #[verifier::type_invariant]
     spec fn valid(self) -> bool {
-        self.data@.addr + self.used <= usize::MAX
+        &&& self.data@.addr + self.used <= usize::MAX
+        &&& self.data@.addr != 0 ==> self.used <= self.size@ && heap::owned(self.right@, self.data, self.size@)
     }
 
     pub uninterp spec fn text(self) -> Seq<u8>;
@@ -38,12 +43,11 @@ impl Line {
     /// # Safety
     /// `data` is a block of the allocator that nobody else uses. Its first `used`
     /// bytes have values.
-    #[verifier::external_body]
     #[inline(always)]
-    pub unsafe fn new(data: *mut u8, used: usize, capacity: usize) -> Self
-        requires data@.addr + used <= usize::MAX,
-    {
-        Self { data, used, capacity }
+    pub unsafe fn new(data: *mut u8, used: usize, capacity: usize) -> Self {
+        // SAFETY: the same promise.
+        let (size, right) = unsafe { given(data, used) };
+        Self { data, used, capacity, size, right }
     }
 
     #[verifier::external_body]
@@ -72,15 +76,36 @@ impl Line {
 }
 
 impl Drop for Line {
-    #[verifier::external_body]
     #[inline(always)]
     fn drop(&mut self)
         opens_invariants none
         no_unwind
     {
-        // SAFETY: null, or the block that only this value has.
-        unsafe { free(self.data.cast()) }
+        proof { use_type_invariant(&*self); }
+        let data = self.data;
+        if data.addr() != 0 {
+            self.data = ptr::null_mut();
+            let tracked mut right = None;
+            proof { vstd::modes::tracked_swap(self.right.borrow_mut(), &mut right); }
+            // SAFETY: the right to the block was only here.
+            unsafe { heap::discard(data, self.size, Tracked(right)) }
+        }
     }
+}
+
+/// The right to a block that C code allocated and filled.
+///
+/// Trusted: the promise of `Line::new`.
+///
+/// # Safety
+/// As for `Line::new`.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn given(data: *mut u8, used: usize) -> (r: (Ghost<int>, Tracked<heap::Fresh<PointsToRaw>>))
+    ensures data@.addr + used <= usize::MAX, used <= r.0@, heap::owned(r.1@, data, r.0@),
+{
+    let _ = (data, used);
+    (Ghost::assume_new(), Tracked::assume_new())
 }
 
 /// Where `n` bytes are.
