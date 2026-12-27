@@ -191,10 +191,13 @@ const WRITE: c_int = 2;
 unsafe fn seal(p: *mut Dso, protection: c_int) -> Result<(), Stop> {
     unsafe {
         let (lo, hi) = (*p).relro;
-        if lo != hi
-            && mprotect((*p).base.wrapping_add(lo), hi.wrapping_sub(lo), protection) != 0
-            && errno() != 38
-        {
+        // As in musl, the message does not name the error of this call.
+        let before = errno();
+        let done = lo == hi
+            || mprotect((*p).base.wrapping_add(lo), hi.wrapping_sub(lo), protection) == 0
+            || errno() == 38;
+        set_errno(before);
+        if !done {
             stop!(
                 c"Error relocating %s: RELRO protection failed: %m",
                 (*p).name

@@ -1195,9 +1195,9 @@
       "runtime::startup_checks::phdr_shape",
       "runtime::startup_checks::tcb_place",
       "runtime::startup_checks::phdr_kind",
-      "ldso::records::Headers::of_file",
+      "ldso::records::Table::new",
       "ldso::audit::usable",
-      "ldso::audit::Table::agrees"
+      "ldso::audit::agrees"
     ],
     "property": "The program headers of an object are read inside of its memory. Startup of a static program has its own checked header and thread-local geometry.",
     "trust": "The list of objects and its lock. That the kernel maps what the program headers say, that nobody changes the file, and that memory of the object is where the table of headers puts it.",
@@ -3156,6 +3156,8 @@
     "anchors": [
       "pie::bootstrap",
       "ldso::audit::fits",
+      "ldso::audit::collect",
+      "ldso::audit::locate",
       "ldso::audit::section",
       "ldso::audit::tables",
       "ldso::audit::sysv",
@@ -3172,6 +3174,7 @@
       "ldso::relr::packed",
       "ldso::relr::relative",
       "ldso::stores::Relocation::fill",
+      "ldso::stores::Relocation::duplicate",
       "ldso::stores::Relocation::pair",
       "ldso::stores::stored",
       "ldso::stores::slot",
@@ -3571,6 +3574,8 @@
       "ldso::mapping::dynamic",
       "ldso::mapping::inside",
       "ldso::audit::fits",
+      "ldso::audit::collect",
+      "ldso::audit::locate",
       "ldso::audit::section",
       "ldso::audit::tables",
       "ldso::audit::sysv",
