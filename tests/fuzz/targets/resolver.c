@@ -112,7 +112,9 @@ void fuzz_one(void)
 	const unsigned char *h, *c;
 	size_t hn = upto(&h), cn = upto(&c);
 	if (undefined("resolver-wait", memmem(c, cn, "nameserver", 10) || memmem(c, cn, "timeout", 7) || memmem(c, cn, "attempts", 8))) return;
-	fill(hosts, h, hn, ""), fill(conf, c, cn, "\nnameserver 127.0.0.1\noptions timeout:1 attempts:1\n");
+	/* The server always answers. A short timeout would make a busy machine look like a difference: without
+	 * an answer the name of an address is its number. */
+	fill(hosts, h, hn, ""), fill(conf, c, cn, "\nnameserver 127.0.0.1\noptions timeout:5 attempts:1\n");
 	answer->size = left() < sizeof answer->bytes ? left() : sizeof answer->bytes, answer->flags = flags;
 	memcpy(answer->bytes, rest(), answer->size);
 	const char *name = what & 16 ? "host.test" : "alias";
