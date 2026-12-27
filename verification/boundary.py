@@ -97,7 +97,12 @@ OPAQUE_TYPES = {"crates/velc-sort/src/lib.rs": "tracked struct Answers",
                 "crates/velc-glob/src/system.rs": ("pub struct Dir", "pub struct Pattern", "pub struct Errno", "pub struct Handler"),
                 "crates/velc-scan/src/lib.rs": ("struct Args", "struct Stream"),
                 "crates/velc-scan/src/text.rs": ("tracked struct Block", "tracked struct Array"),
-                "crates/velc-strftime/src/standalone.rs": "struct Key"}
+                "crates/velc-strftime/src/standalone.rs": "struct Key",
+                "crates/velc-ftw/src/system.rs": ("pub struct Dir", "pub struct Here", "pub struct Callback"),
+                "crates/velc-avl/src/order.rs": ("pub struct Order", "pub struct Calls", "pub struct Heir"),
+                "crates/velc-spawn/src/child.rs": "pub struct Program",
+                "crates/velc-spawn/src/actions.rs": "pub struct Actions",
+                "crates/velc-search/src/array.rs": "pub struct Test"}
 # Constant C strings, whose number is all that is claimed.
 OPAQUE_TABLES = {"crates/velc-strftime/src/standalone.rs": "DAYS|MONTHS|HALVES|FORMATS"}
 # Types of ordinary Rust that a contract names, without a statement about them.
