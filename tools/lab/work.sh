@@ -30,6 +30,14 @@ if [[ $(uname -sm) == 'Linux aarch64' ]]; then
     build() { tools/aarch64/check.sh "$out" "$REFS" "$verus" build "$@"; }
     case $task in
     verify)
+        python3 - "$@" <<'P'
+import sys
+sys.path.insert(0, "tools/aarch64")
+import build
+unknown = set(sys.argv[1:]) - {u[0] for u in build.units(None)}
+if unknown:
+    sys.exit(f"no such units: {sorted(unknown)}; files of a crate that is no unit are proved in the units that include them")
+P
         code=0
         python3 tools/aarch64/build.py --lint --out "$out/lint" --verus "$verus" --jobs "$jobs" "$@" || code=$?
         python3 tools/aarch64/verify.py --out "$out/verify" --verus "$verus" --jobs "$jobs" "$@" || code=$?
