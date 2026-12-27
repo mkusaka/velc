@@ -3516,7 +3516,7 @@
       "next",
       "write_piece"
     ],
-    "sha256": "fc9048147e9d3723a0996050a3e7420841453ca03db1629e60837f97d4021e95"
+    "sha256": "78523da8c191f055606a88631bcf44c5105c6a8ef080e0421b1ad5cbd3c6897f"
   },
   "crates/velc-strftime/src/standalone.rs": {
     "external_bodies": [
