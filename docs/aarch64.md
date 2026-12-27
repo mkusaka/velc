@@ -127,10 +127,6 @@ Chosen differences:
   `ETIMEDOUT` there although the signal is used up.
 - The functions of the malloc family except `malloc` are weak, so that a static
   program can replace some of them.
-- `clearerr_unlocked`, `feof_unlocked`, `ferror_unlocked`, `fflush_unlocked`,
-  `fgets_unlocked`, `fileno_unlocked`, `fputs_unlocked`, `fread_unlocked` and
-  `fwrite_unlocked` do not lock. In musl they are the locking functions. The
-  configuration `velc_stdio_aliases_musl126` gives musl's behaviour.
 - `mkstemp` and its relatives take their names from the kernel's random source.
 - `fmal` is correctly rounded where musl's binary128 version is not.
 - `iconv` follows the standard for the four-byte characters of GB18030. musl

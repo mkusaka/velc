@@ -38,16 +38,6 @@ self-relocating rcrt1.o or imply a general ABI promise for arbitrary programs.
 The SDK still installs neither musl startup objects nor a system runtime.
 
 
-For the combined high-byte delimiter and nine-alias policy use
-`make stdio-musl126` then `--stage target/stdio-musl126`. The original
-`target/getdelim-musl126` remains the narrower policy, with independently
-callable unlocked extension bodies. The combined policy routes the nine
-weak extension names to the ordinary functions exactly as pinned musl does.
-The SDK receipt records the actual typed address relationship in both
-libc.so and the verifier-matched stdio.o in the archive. Relabeling either
-profile as the other is rejected, even though both contain the same
-high-byte delimiter policy. This is still the same baseline x86-64 ISA.
-
 With ordinary ELF startup the runtime now supplies the pinned weak `_init`
 and `_fini` fallback symbols. They are not public-header declarations and
 do not substitute for a program's constructors or destructors. The original

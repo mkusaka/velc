@@ -52,17 +52,6 @@ def main():
         changed["getdelim-musl126"]["compiled"]["normal.o"]="incorrect"
         fail(lambda:m.compare(pol,changed),"getdelim-musl126/compiled mismatch")
         for tree in (a,b):
-            w=tree/"tests/stdio-alias-policy/full-profile.py";w.parent.mkdir(parents=True);w.write_text("# synthetic")
-        fail(lambda:m.snapshot(a),"missing required profile: stdio-musl126")
-        for tree in (a,b):
-            shutil.copytree(tree/"target/velc",tree/"target/stdio-musl126")
-        full=m.snapshot(a);m.compare(full,m.snapshot(b))
-        bad=m.snapshot(b)
-        bad["stdio-musl126"]["compiled"]["normal.o"]="incorrect"
-        fail(lambda:m.compare(full,bad),"stdio-musl126/compiled mismatch")
-        for tree in (a,b):
-            (tree/"tests/stdio-alias-policy/full-profile.py").unlink()
-        for tree in (a,b):
             (tree/"tests/fgetln/profile-pair.py").unlink()
         p=b/"target"/"velc"/"libvelc.a";p.write_bytes(b"wrong")
         fail(lambda:m.snapshot(b),"manifest mismatch");rehash(b,p.name)

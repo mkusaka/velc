@@ -38,12 +38,6 @@ arguments. Compiler tools are still obtained from the prepared pins and local
 PATH; this is not a claim that the whole operating system is hermetic.
 
 
-From sources declaring `tests/stdio-alias-policy/full-profile.py` the runner
-also requires `stdio-musl126` from both builds. This fifth output inventory
-is a second stdio policy, not a fifth ISA. It differs from the named
-delimiter-only profile only in its verified stdio member and derived ELF
-outputs; the original three ISA inventories are unaffected.
-
 The child make environment also drops inherited Python options (including
 `PYTHONOPTIMIZE`, which could otherwise remove assertion-based test checks),
 preprocessor overrides and exported shell options/functions. The synthetic

@@ -829,12 +829,6 @@ def record():
         "named_profile":"getdelim-musl126", "named_fixture":{"reference_exact":1024,"held_out_reference_exact":16366},
         "getdelim_musl126_inputs":json.loads((other_stage/"sdk-build-inputs.json").read_text()),
         "scope":"Two tested delimiter policies, not full libc compatibility or four ISAs."})
-    stdio_stage = targets/"stdio-musl126"
-    require("PASS three distinct stdio policies:" in log, "combined stdio profile must really execute")
-    subprocess.run([sys.executable,"tests/stdio-alias-policy/full-profile.py",targets/"velc",other_stage,stdio_stage],check=True)
-    subprocess.run(["sha256sum","-c","--quiet","SHA256SUMS"],cwd=stdio_stage,check=True)
-    save(out/"stdio-alias-policy.json", {"named_profile":"stdio-musl126","limits":"High-byte delimiter plus nine unlocked aliases only; not exhaustive libc compatibility or a new ISA.",
-         "compiled_inputs":json.loads((stdio_stage/"sdk-build-inputs.json").read_text())})
     require("3 synthetic network-number misses, 3 actual numeric fallbacks, 9 cache hits" in log, "original BusyBox numeric fallback with the reference-empty netdb disposition (not database resolution)")
     require("PASS memcmp/bcmp earliest mismatch lane: 85360 89c3280be19d4968" in log and
             "PASS reverse mismatch-lane priority rejected" in log, "proved 64-byte lane localization and native signed-position oracle")

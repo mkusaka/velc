@@ -69,8 +69,6 @@ def inventory(root):
 def build_profiles(root):
     # A profile introduced by operative sources must be present in BOTH builds;
     # do not infer optionality from a missing output directory.
-    if (root/"tests/stdio-alias-policy/full-profile.py").is_file():
-        return (*ARCHES, "getdelim-musl126", "stdio-musl126")
     return (*ARCHES, "getdelim-musl126") if (root/"tests/fgetln/profile-pair.py").is_file() else ARCHES
 
 

@@ -102,7 +102,6 @@ def main():
     args.add_argument("paths", nargs="*", type=Path)
     args.add_argument("--self-test", action="store_true")
     args.add_argument("--reviewed-additions", type=Path, default=Path(__file__).resolve().parents[1]/"musl/coaddress-additional.txt")
-    args.add_argument("--no-reference-splits", action="store_true")
     args.add_argument("--require-exact", action="store_true")
     a = args.parse_args()
     if a.self_test:
@@ -112,7 +111,7 @@ def main():
         args.error("REFERENCE.so CANDIDATE.so EXPECTED-SPLITS OUTPUT.json required")
     ref, candidate, expected, output = a.paths
     result = compare(symbols(ref), symbols(candidate))
-    enforce(result, [] if a.no_reference_splits else read_expected(expected))
+    enforce(result, read_expected(expected))
     enforce_additional(result, read_expected(a.reviewed_additions))
     result.update(schema=1, reference_sha256=hashlib.sha256(ref.read_bytes()).hexdigest(),
                   candidate_sha256=hashlib.sha256(candidate.read_bytes()).hexdigest())

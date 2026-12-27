@@ -48,13 +48,6 @@ for mode in ('static','dynamic'):
 print("FULL_SYMBOL_SURFACE_PASS =",gaps['symbol_surface_pass'])
 PY
 coargs=()
-# Always validate a claimed complete required partition against the actual DSO.
-selected=$(python3 - "$dir/sdk-build-inputs.json" <<'PYPROFILE'
-import json,sys
-print(json.load(open(sys.argv[1]))["profile"])
-PYPROFILE
-)
-if [[ $selected == stdio-musl126 ]]; then coargs+=(--no-reference-splits); fi
 if [[ ${REQUIRE_FULL_ABI:-0} == 1 ]]; then coargs+=(--require-exact); fi
 python3 abi/tools/coaddress.py --self-test
 python3 abi/tools/coaddress.py "${coargs[@]}" "$MUSL_PREFIX/lib/libc.so" "$dir/libc.so" \

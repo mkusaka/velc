@@ -15,13 +15,8 @@ See [what has actually been compared](docs/compatibility-and-measurement.md) for
 
 ## Choosing a stdio policy
 
-The default build preserves the native unlocked implementations. The narrower
-`make getdelim-musl126` affects only the high-byte delimiter behavior.
-`make stdio-musl126` selects that delimiter behavior **and** the nine ordinary
-stdio functions to which musl's extension names are weak aliases. The three
-policies retain true unlocked character I/O. Neither named option claims full
-libc compatibility. Their archive and shared-library function addresses and
-different compiled owners are checked when packaging an SDK.
+`make getdelim-musl126` builds a second library that differs in the delimiters
+of `getdelim` from 128 on.
 
 ### High-byte delimiters
 

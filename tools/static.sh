@@ -10,12 +10,10 @@ flags=(--crate-type lib --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-
 list=$(python3 verification/components.py modules)
 read -r -a modules <<< "$list"
 line_policy=posix
-stdio_alias_policy=standard
 case "${2:-all}" in
     all) modules+=(ldso) ;;
     allocator-only) modules=(alloc) ;;
     pleval-only) modules=(pleval) ;;
-    stdio-musl126-only) modules=(stdio); line_policy=musl126; stdio_alias_policy=musl126 ;;
     stdio-getdelim-musl126-only) modules=(stdio); line_policy=musl126 ;;
     *) echo "unknown static selection" >&2; exit 2 ;;
 esac
@@ -30,7 +28,6 @@ build_one() {
     path="crates/velc-$module/src/standalone.rs"
     unit=$module
     cfg=()
-    if [[ $module == stdio && $stdio_alias_policy == musl126 ]]; then cfg+=(--cfg velc_stdio_aliases_musl126); fi
     if [[ $module == stdio && $line_policy == musl126 ]]; then cfg+=(--cfg velc_getdelim_musl126); fi
     if [[ $module == alloc ]]; then
         unit=allocator

@@ -1272,66 +1272,10 @@ pub unsafe extern "C" fn fsetpos(stream: *const c_void, pos: *const i64) -> i32 
     unsafe { __fseeko(stream, pos.read(), 0) }
 }
 
-#[cfg(not(velc_stdio_aliases_musl126))]
-core::arch::global_asm!(
-    ".hidden __velc_raw_clearerr",
-    ".weak clearerr_unlocked",
-    ".set clearerr_unlocked, __velc_raw_clearerr"
-);
-
-#[cfg(not(velc_stdio_aliases_musl126))]
-core::arch::global_asm!(
-    ".hidden __velc_raw_feof",
-    ".weak feof_unlocked",
-    ".set feof_unlocked, __velc_raw_feof"
-);
-
-#[cfg(not(velc_stdio_aliases_musl126))]
-core::arch::global_asm!(
-    ".hidden __velc_raw_ferror",
-    ".weak ferror_unlocked",
-    ".set ferror_unlocked, __velc_raw_ferror"
-);
-
-#[cfg(not(velc_stdio_aliases_musl126))]
-core::arch::global_asm!(
-    ".hidden __velc_raw_fgets",
-    ".weak fgets_unlocked",
-    ".set fgets_unlocked, __velc_raw_fgets"
-);
-
-#[cfg(not(velc_stdio_aliases_musl126))]
-core::arch::global_asm!(
-    ".hidden __velc_raw_fileno",
-    ".weak fileno_unlocked",
-    ".set fileno_unlocked, __velc_raw_fileno"
-);
-
 core::arch::global_asm!(
     ".hidden __velc_raw_fputc",
     ".weak fputc_unlocked",
     ".set fputc_unlocked, __velc_raw_fputc"
-);
-
-#[cfg(not(velc_stdio_aliases_musl126))]
-core::arch::global_asm!(
-    ".hidden __velc_raw_fputs",
-    ".weak fputs_unlocked",
-    ".set fputs_unlocked, __velc_raw_fputs"
-);
-
-#[cfg(not(velc_stdio_aliases_musl126))]
-core::arch::global_asm!(
-    ".hidden __velc_raw_fread",
-    ".weak fread_unlocked",
-    ".set fread_unlocked, __velc_raw_fread"
-);
-
-#[cfg(not(velc_stdio_aliases_musl126))]
-core::arch::global_asm!(
-    ".hidden __velc_raw_fwrite",
-    ".weak fwrite_unlocked",
-    ".set fwrite_unlocked, __velc_raw_fwrite"
 );
 
 core::arch::global_asm!(
@@ -1364,18 +1308,7 @@ core::arch::global_asm!(
     ".set putchar_unlocked, __velc_raw_putchar"
 );
 
-#[cfg(not(velc_stdio_aliases_musl126))]
-core::arch::global_asm!(
-    ".hidden __velc_raw_fflush",
-    ".weak fflush_unlocked",
-    ".set fflush_unlocked, __velc_raw_fflush"
-);
-
-// Optional musl 1.2.6 co-address profile for exactly nine non-character
-// functions. Each unlocked spelling points at the actual locked public
-// implementation in this mode. Character-level unlocked aliases below
-// keep their native raw targets in both modes.
-#[cfg(velc_stdio_aliases_musl126)]
+// As in musl, these nine names belong to the functions that lock.
 core::arch::global_asm!(
     ".hidden __velc_raw_clearerr, __velc_raw_feof, __velc_raw_ferror, __velc_raw_fgets, __velc_raw_fileno, __velc_raw_fputs, __velc_raw_fread, __velc_raw_fwrite, __velc_raw_fflush",
     ".weak clearerr_unlocked",
