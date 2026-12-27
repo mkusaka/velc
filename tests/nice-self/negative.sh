@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 source "$(dirname "$0")/../../tools/env.sh";cd "$ROOT"
+source "$ROOT/verification/stage_sources.sh"
 t=$(mktemp -d);trap 'rm -rf -- "$t"' EXIT
 for case in spill wrong_query wrong_eacces; do
- d="$t/$case";mkdir "$d";cp crates/velc-thread_meta/src/*.rs "$d/"
+ d=$(stage_verifier_sources "$t/$case" thread_meta)
  case $case in
   spill) sed -i 's/if n>19 {19}/if n>19 {20}/' "$d/nice.rs";;
   wrong_query) sed -i 's/{(-39\.\.=39)\.contains(\&inc)}/{(-40..=39).contains(\&inc)}/' "$d/nice.rs";;

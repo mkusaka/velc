@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 source "$(dirname "$0")/../../tools/env.sh"; cd "$ROOT"
+source "$ROOT/verification/stage_sources.sh"
 d=$(mktemp -d); trap 'rm -rf -- "$d"' EXIT
 for mutant in ordinal width; do
-    mkdir "$d/$mutant"
-    cp crates/velc-posix/src/*.rs "$d/$mutant/"
-    python3 - "$d/$mutant/checks.rs" "$mutant" <<'PY'
+    s=$(stage_verifier_sources "$d/$mutant" posix)
+    python3 - "$s/checks.rs" "$mutant" <<'PY'
 import pathlib, sys
 p = pathlib.Path(sys.argv[1])
 s = p.read_text()
@@ -19,7 +19,7 @@ PY
     rc=0
     verus --compile --crate-name velc_posix --crate-type lib --edition 2024 \
         -Cpanic=abort -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 --emit obj -D warnings \
-        "$d/$mutant/standalone.rs" -o "$d/$mutant/invalid.o" >"$d/$mutant/log" 2>&1 || rc=$?
+        "$s/standalone.rs" -o "$d/$mutant/invalid.o" >"$d/$mutant/log" 2>&1 || rc=$?
     test "$rc" = 1
     test ! -e "$d/$mutant/invalid.o"
     mapfile -t errors < <(grep '^error:' "$d/$mutant/log" |

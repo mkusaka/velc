@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 source "$(dirname "$0")/../../tools/env.sh";cd "$ROOT"
+source "$ROOT/verification/stage_sources.sh"
 r=$(realpath "${1:-target/velc}");m="$MUSL_PREFIX/bin/musl-gcc"
 d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
 "$m" -O2 -fPIE -Wall -Wextra -Werror -c tests/statx/smoke.c -o "$d/app.o"
@@ -29,11 +30,10 @@ for lang in c c++;do
  "$compiler" "${opts[@]}" -I"$MUSL_PREFIX/include" -o "$d/ref.o"
  cmp "$d/sdk.o" "$d/ref.o"
 done
-mkdir "$d/legacy"
-cp crates/velc-posix/src/*.rs "$d/legacy/"
+legacy=$(stage_verifier_sources "$d/legacy" posix)
 # Force ENOSYS only at the real statx syscall boundary in a private object,
 # preserving the entire original conversion and fstatat implementation.
-python3 - "$d/legacy/posix.rs" <<'PYFIX'
+python3 - "$legacy/posix.rs" <<'PYFIX'
 import re, sys
 from pathlib import Path
 p=Path(sys.argv[1]); a=p.read_text()
@@ -43,9 +43,9 @@ assert n==1 and b!=a
 p.write_text(b)
 PYFIX
 opts=(--crate-name velc_posix --crate-type lib --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 --emit obj -D warnings)
-verus --output-json --compile "${opts[@]}" -o "$d/legacy.o" "$d/legacy/standalone.rs" >"$d/legacy.json"
+verus --output-json --compile "${opts[@]}" -o "$d/legacy.o" "$legacy/standalone.rs" >"$d/legacy.json"
 python3 verification/static.py posix "$d/legacy.json"
-rustc "${opts[@]}" --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" -o "$d/legacy-rustc.o" "$d/legacy/standalone.rs"
+rustc "${opts[@]}" --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" -o "$d/legacy-rustc.o" "$legacy/standalone.rs"
 cmp "$d/legacy.o" "$d/legacy-rustc.o"
 "$m" -O2 -fPIE -Wall -Wextra -Werror -DVELC_TEST_LEGACY -c tests/statx/smoke.c -o "$d/legacy-fixture.o"
 ld -static -z noexecstack "$r/crt1.o" "$d/legacy-fixture.o" "$d/legacy.o" "$r/libvelc.a" -o "$d/legacy-velc"

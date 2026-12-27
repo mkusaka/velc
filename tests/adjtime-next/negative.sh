@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 source "$(dirname "$0")/../../tools/env.sh"; cd "$ROOT"
+source "$ROOT/verification/stage_sources.sh"
 d=$(mktemp -d); trap 'rm -rf -- "$d"' EXIT
 for m in input-limit negative-split; do
-    work="$d/$m"
-    mkdir "$work"
-    cp crates/velc-posix/src/*.rs "$work/"
+    work=$(stage_verifier_sources "$d/$m" posix)
     at=$(python3 - "$work/checks.rs" "$m" <<'PY'
 from pathlib import Path
 import sys
