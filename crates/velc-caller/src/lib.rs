@@ -905,11 +905,11 @@ pub(crate) unsafe fn bytes<'a>(data: *const u8, n: usize) -> (r: &'a [u8])
 /// a C caller need not have given them one, so they are unknown from here on.
 ///
 /// # Safety
-/// `n` is not zero, `data` has `n` bytes, which may be written, and nobody else
-/// uses them during `'a`.
+/// `data` has `n` bytes, which may be written, and nobody else uses them during `'a`.
 #[verifier::external_body]
 #[inline(always)]
 pub(crate) unsafe fn filled<'a>(data: *mut u8, n: usize) -> (r: &'a mut [u8])
+    requires n > 0,
     ensures r.len() == n,
 {
     // SAFETY: no instructions. For the compiler this may write the buffer, so
