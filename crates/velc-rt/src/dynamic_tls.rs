@@ -2,8 +2,9 @@
 //! thread's copy in a mapping of its own.
 use vstd::prelude::*;
 verus! {
-pub(super) const MAX_IMAGE:usize=536870912;
-pub(super) const MAX_ALIGN:usize=2097152;
+// Nothing larger has room in an address space of 48 bits.
+pub(super) const MAX_IMAGE:usize=usize::MAX/65536;
+pub(super) const MAX_ALIGN:usize=usize::MAX/65536;
 pub(super) const HEADER:usize=16;
 #[derive(Copy,Clone)]
 pub(super) struct Definition {
