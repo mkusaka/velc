@@ -247,14 +247,14 @@ unsafe fn fix_rpath(d: *mut Dso, buf: &mut [u8; 2 * NAME_MAX + 2]) -> bool {
         } else {
             text((*d).name)
         };
+        if STATE.secure && origin.first() != Some(&b'/') {
+            return true;
+        }
         // A program started through the interpreter may have a bare name.
         let origin = match paths::last_slash(origin) {
             Some(at) => origin.get(..at).unwrap_or(&[]),
             None => b".",
         };
-        if STATE.secure && origin.first() != Some(&b'/') {
-            return true;
-        }
         // The strings are in memory, so only their product can be too large.
         let size = tokens.saturating_mul(origin.len());
         let mut out = Shelf::<u8>::fresh(size.saturating_add(raw.len() + 1));
