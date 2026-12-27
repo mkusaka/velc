@@ -2,11 +2,13 @@
 //! type is signed on x86_64 and unsigned on AArch64, which decides the order.
 #![cfg_attr(test, allow(dead_code))]
 #![allow(clippy::too_many_arguments)] // Rights and ghost views are erased.
+#[cfg(verus_keep_ghost)]
+use crate::extent::width_of;
 use crate::extent::{load as read, store as write, Extent};
+#[cfg(all(verus_keep_ghost, target_arch = "aarch64"))]
+use crate::lanes::word_mark;
 #[cfg(target_arch = "aarch64")]
 use crate::lanes::{first_word, first_word_from};
-#[cfg(verus_keep_ghost)]
-use crate::{extent::width as width_of, lanes::word_mark};
 use vstd::prelude::*;
 verus! {
 pub open spec fn ceiling()->int {isize::MAX as int / 4}
@@ -24,7 +26,7 @@ proof fn inside_array(p:*const i32,i:usize,n:int)
     assert(width_of::<i32>()==4);
 }
 #[inline(always)]
-unsafe fn ptr(p:*const i32,i:usize)->(r:*mut i32)
+fn ptr(p:*const i32,i:usize)->(r:*mut i32)
     ensures r@.provenance == p@.provenance,
             p as usize as int + 4*i as int <= usize::MAX
               ==> r as usize as int == p as usize as int + 4*i as int
@@ -314,7 +316,7 @@ unsafe fn find<const REVERSE:bool>(p:*const i32,key:i32,Tracked(ma):Tracked<&Ext
     match unsafe{search::<REVERSE>(p,key,Tracked(ma),Ghost(a))}{
         Some(i)=>{
             proof{inside_array(p,i,ma.image().len() as int);}
-            let r=unsafe{ptr(p,i)};
+            let r=ptr(p,i);
             proof{assert(placed_at(p,r,Some(i)));}
             r
         },
@@ -420,7 +422,7 @@ unsafe fn copying_end<const PAD:bool>(d:*mut i32,p:*const i32,n:usize,Tracked(md
     proof{md.place_of();}
     let len=unsafe{copying::<PAD>(d,p,n,Tracked(&mut *md),Tracked(ma),Ghost(a))};
     proof{if md.image().len()>0&&len>0{inside_array(d,(len-1) as usize,md.image().len() as int);}}
-    let r=unsafe{ptr(d,len)};
+    let r=ptr(d,len);
     proof{assert(source_pos(d as *const i32,r,len as int));}
     r
 }
@@ -602,7 +604,7 @@ unsafe fn in_source(p:*const i32,i:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost
         ma.place_of();
         inside_array(p,i,ma.image().len() as int);
     }
-    unsafe{ptr(p,i)}
+    ptr(p,i)
 }
 #[inline(always)]
 unsafe fn substring(p:*const i32,q:*const i32,

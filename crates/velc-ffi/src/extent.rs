@@ -28,28 +28,28 @@ pub(crate) tracked struct Extent<T> {
     ghost n: nat,
 }
 
-pub(crate) open spec fn width<T>() -> int {
+pub(crate) open spec fn width_of<T>() -> int {
     vstd::layout::size_of::<T>() as int
 }
 
 /// The address of element `i`.
 pub(crate) open spec fn place<T>(base: *mut T, i: int) -> *mut T {
-    ptr_mut_from_data(PtrData { addr: (base@.addr + i * width::<T>()) as usize, ..base@ })
+    ptr_mut_from_data(PtrData { addr: (base@.addr + i * width_of::<T>()) as usize, ..base@ })
 }
 
 /// The address of an element does not wrap.
 proof fn inside<T>(start: int, i: int, n: int)
-    requires 0 <= i <= n, 0 <= start, start + n * width::<T>() <= usize::MAX,
-    ensures 0 <= i * width::<T>(), start + i * width::<T>() <= usize::MAX,
+    requires 0 <= i <= n, 0 <= start, start + n * width_of::<T>() <= usize::MAX,
+    ensures 0 <= i * width_of::<T>(), start + i * width_of::<T>() <= usize::MAX,
 {
-    vstd::arithmetic::mul::lemma_mul_inequality(i, n, width::<T>());
-    vstd::arithmetic::mul::lemma_mul_nonnegative(i, width::<T>());
+    vstd::arithmetic::mul::lemma_mul_inequality(i, n, width_of::<T>());
+    vstd::arithmetic::mul::lemma_mul_nonnegative(i, width_of::<T>());
 }
 
 impl<T> Extent<T> {
     #[verifier::type_invariant]
     spec fn valid(self) -> bool {
-        &&& self.base@.addr + self.n * width::<T>() <= usize::MAX
+        &&& self.base@.addr + self.n * width_of::<T>() <= usize::MAX
         &&& forall|i: int| #![trigger self.cells.dom().contains(i)] #![trigger self.cells[i]]
             0 <= i < self.n ==> self.cells.dom().contains(i) && self.cells[i].ptr() == place(self.base, i)
     }
@@ -77,7 +77,7 @@ impl<T> Extent<T> {
     /// Only an array without elements can be at address zero, or unaligned.
     pub(crate) proof fn place_of(tracked &self)
         ensures
-            self.start()@.addr + self.image().len() * width::<T>() <= usize::MAX,
+            self.start()@.addr + self.image().len() * width_of::<T>() <= usize::MAX,
             self.image().len() > 0 ==> self.start()@.addr != 0
                 && self.start()@.addr as nat % vstd::layout::align_of::<T>() == 0,
     {
@@ -86,7 +86,7 @@ impl<T> Extent<T> {
             let tracked first = self.cells.tracked_borrow(0);
             first.is_nonnull();
             first.is_aligned();
-            assert(0 * width::<T>() == 0) by (nonlinear_arith);
+            assert(0 * width_of::<T>() == 0) by (nonlinear_arith);
             assert(self.cells[0].ptr()@.addr == self.base@.addr);
         }
     }
@@ -109,13 +109,13 @@ impl<T> Extent<T> {
         let tracked back = self.cells.tracked_remove_keys(vstd::set_lib::set_int_range(k, n as int));
         let tracked cells = Map::tracked_map_keys(back,
             Map::new(vstd::set_lib::set_int_range(0, n - k), |i: int| i + k));
-        assert((n - k) * width::<T>() + k * width::<T>() == n * width::<T>()) by (nonlinear_arith);
+        assert((n - k) * width_of::<T>() + k * width_of::<T>() == n * width_of::<T>()) by (nonlinear_arith);
         assert forall|i: int| 0 <= i < n - k implies cells.dom().contains(i)
             && (#[trigger] cells[i]).ptr() == place(place(base, k), i) by {
             assert(all.dom().contains(i + k));
             assert(cells[i] == all[i + k]);
             inside::<T>(base@.addr as int, i + k, n as int);
-            assert((i + k) * width::<T>() == i * width::<T>() + k * width::<T>()) by (nonlinear_arith);
+            assert((i + k) * width_of::<T>() == i * width_of::<T>() + k * width_of::<T>()) by (nonlinear_arith);
         }
         let tracked tail = Extent { cells, base: place(base, k), n: (n - k) as nat };
         assert(self.image() =~= old(self).image().take(k));
@@ -126,7 +126,7 @@ impl<T> Extent<T> {
     /// Gives the elements behind the last one back.
     pub(crate) proof fn join(tracked &mut self, tracked tail: Self)
         requires tail.start() == place(old(self).start(), old(self).image().len() as int),
-            old(self).start()@.addr + (old(self).image().len() + tail.image().len()) * width::<T>() <= usize::MAX,
+            old(self).start()@.addr + (old(self).image().len() + tail.image().len()) * width_of::<T>() <= usize::MAX,
         ensures
             final(self).start() == old(self).start(),
             final(self).image() == old(self).image() + tail.image(),
@@ -151,7 +151,7 @@ impl<T> Extent<T> {
                 inside::<T>(base@.addr as int, k, k + m);
                 assert(cells.dom().contains(i - k));
                 assert(self.cells[i] == cells[i - k]);
-                assert((i - k) * width::<T>() + k * width::<T>() == i * width::<T>()) by (nonlinear_arith);
+                assert((i - k) * width_of::<T>() + k * width_of::<T>() == i * width_of::<T>()) by (nonlinear_arith);
             }
         }
         self.n = (k + m) as nat;
@@ -163,7 +163,7 @@ impl Extent<u8> {
     /// As `place_of`: the size of an element is one.
     pub(crate) proof fn bytes_of(tracked &self)
         ensures
-            width::<u8>() == 1,
+            width_of::<u8>() == 1,
             self.start()@.addr + self.image().len() <= usize::MAX,
             self.image().len() > 0 ==> self.start()@.addr != 0,
             forall|i: int| 0 <= i <= self.image().len() ==>
@@ -171,8 +171,8 @@ impl Extent<u8> {
     {
         broadcast use vstd::layout::layout_of_primitives;
         self.place_of();
-        assert(width::<u8>() == 1);
-        let w = width::<u8>();
+        assert(width_of::<u8>() == 1);
+        let w = width_of::<u8>();
         let n = self.image().len();
         assert(n * w == n) by (nonlinear_arith) requires w == 1;
     }
