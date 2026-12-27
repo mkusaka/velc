@@ -210,6 +210,7 @@ static-tests: build fallback libc-test-source
 	bash tests/uchar/check.sh target/velc
 	source tools/env.sh; bash tests/same-as-musl/check.sh target/velc "$$MUSL_PREFIX"
 	source tools/env.sh; python3 tests/aarch64/process/run.py --musl "$$MUSL_PREFIX" --velc target/velc
+	source tools/env.sh; python3 tests/aarch64/timezone/run.py --musl "$$MUSL_PREFIX" --velc target/velc
 	bash tests/alloc/burst.sh target/velc
 	bash tests/sort-adaptive/check.sh target/velc
 	bash tests/shared-wait/check.sh target/velc

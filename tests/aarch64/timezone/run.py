@@ -7,6 +7,7 @@ import json
 import pathlib
 import platform
 import random
+import struct
 import subprocess
 import tempfile
 
@@ -142,16 +143,30 @@ def zone_files(directory):
     (directory / "no-footer").write_bytes(good[:good.rindex(b"\n", 0, -1)] + b"\n\n")
     (directory / "other-footer").write_bytes(good[:good.rindex(b"\n", 0, -1)] + b"\nXST5XDT,M3.2.0,M11.1.0\n")
     (directory / "tail").write_bytes(good + b"more")
+    # Larger than 16 MiB: something behind the rule, and very many changes.
+    (directory / "long").write_bytes(good + bytes(17 << 20))
+    (directory / "long-rule").write_bytes(good[:-1] + b" " * (17 << 20) + b"\n")
+    n = 2_000_000
+    changes = b"".join(struct.pack(">q", -2_000_000_000 + 2000 * i) for i in range(n))
+    many = (b"TZif2" + bytes(15) + struct.pack(">6l", 0, 0, 0, n, 2, 8) + changes + bytes(i % 2 for i in range(n))
+            + struct.pack(">lBB", 3600, 0, 0) + struct.pack(">lBB", 7200, 1, 4) + b"ONE\0TWO\0")
+    first = b"TZif2" + bytes(15) + struct.pack(">6l", 0, 0, 0, 0, 1, 1) + bytes(7)
+    (directory / "many").write_bytes(first + many)
+    (directory / "many-rule").write_bytes(first + many + b"\nONE-1TWO,M3.5.0,M10.5.0\n")
+
+
+def archive(lib):
+    return next(p for p in (lib / "libc.a", lib / "libvelc.a") if p.exists())
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--musl", type=pathlib.Path, required=True, help="musl install prefix")
-    p.add_argument("--velc", type=pathlib.Path, required=True, help="lib directory made by sdk.py")
+    p.add_argument("--velc", type=pathlib.Path, required=True, help="directory with libc.a or libvelc.a, and crt1.o")
     p.add_argument("--out", type=pathlib.Path)
     a = p.parse_args()
-    if platform.machine() != "aarch64":
-        raise SystemExit("native aarch64 required")
+    if platform.machine() not in ("aarch64", "x86_64"):
+        raise SystemExit("native aarch64 or x86_64 required")
     with tempfile.TemporaryDirectory(prefix="velc-zones-") as work:
         work = pathlib.Path(work)
         zone_files(work / "files")
@@ -161,7 +176,7 @@ def main():
             subprocess.run(["gcc", "-O1", "-w", "-fno-builtin", "-nostdinc", "-isystem", a.musl / "include", "-static",
                             "-no-pie", "-nostdlib", "-o", work / side, lib / "crt1.o", HERE / "zones.c",
                             *([lib / "crti.o", lib / "crtn.o"] if side == "musl" else []),
-                            "-Wl,--start-group", lib / "libc.a", "-lgcc", "-Wl,--end-group"], check=True)
+                            "-Wl,--start-group", archive(lib), "-lgcc", "-Wl,--end-group"], check=True)
         # Independent runs over parts of the list, at the same time.
         size = len(lines) // 8 + 1
         parts = [lines[i:i + size] for i in range(0, len(lines), size)]
