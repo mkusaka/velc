@@ -1,6 +1,10 @@
 //! The items %c, %s and %[: bytes that a set admits, stored as they are or as
 //! wide characters. Width and membership concern the bytes.
-#![allow(clippy::collapsible_if, clippy::manual_unwrap_or_default)] // as the verifier reads them
+#![allow(
+    clippy::collapsible_if,
+    clippy::manual_unwrap_or,
+    clippy::manual_unwrap_or_default
+)] // as the verifier reads them
 use super::super::caller::{Cells, Room, put};
 #[cfg(verus_keep_ghost)]
 use super::super::caller::{holds, inside, place, width};

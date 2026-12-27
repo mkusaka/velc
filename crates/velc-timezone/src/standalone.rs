@@ -550,11 +550,15 @@ static NAMES: [[AtomicU8; 7]; 2] = [const { [const { AtomicU8::new(0) }; 7] }; 2
 static LOCK: sleeping::Lock = sleeping::Lock::new();
 static mut SAVED: Tm = Tm::NEW;
 
-struct Lock;
+/// The lock of this thread, given back at the end.
+struct Lock {
+    _held: sleeping::Guard<'static>,
+}
 impl Lock {
     fn take() -> Self {
-        LOCK.acquire();
-        Self
+        Self {
+            _held: LOCK.guard(),
+        }
     }
     /// What the lock protects.
     #[inline(always)]
@@ -571,12 +575,6 @@ fn public_names() -> [*const c_char; 2] {
         __tzname[0].load(Relaxed).cast_const(),
         __tzname[1].load(Relaxed).cast_const(),
     ]
-}
-impl Drop for Lock {
-    #[inline(always)]
-    fn drop(&mut self) {
-        LOCK.release();
-    }
 }
 /// Close the lock for fork (-1), then open it in the parent (0) or child (1).
 #[unsafe(no_mangle)]

@@ -176,14 +176,14 @@ pub unsafe extern "C" fn readdir_r(
     error.set(0);
     // SAFETY: the stream of the C caller, whose other members only the owner of the lock uses.
     let (lock, meta, bytes) = unsafe { (&(*d).lock, &raw mut (*d).meta, &raw mut (*d).bytes) };
-    lock.acquire();
+    let guard = lock.guard();
     // SAFETY: the same.
     let bytes = unsafe { &mut *bytes };
     // SAFETY: the same.
     let record = next(unsafe { &mut *meta }, bytes);
     let e = error.get();
     if e != 0 {
-        lock.release();
+        drop(guard);
         return e;
     }
     error.set(saved);
@@ -194,7 +194,7 @@ pub unsafe extern "C" fn readdir_r(
     } else {
         ptr::null_mut()
     };
-    lock.release();
+    drop(guard);
     // SAFETY: the object of the C caller.
     unsafe { result.write(output) };
     0
