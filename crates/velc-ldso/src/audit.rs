@@ -48,17 +48,6 @@ verus! {
 
 const PT_PHDR: u32 = 6;
 
-/// A loaded segment of an object.
-#[derive(Clone, Copy)]
-pub struct Span {
-    pub lo: usize,
-    /// The end of the bytes that are there.
-    pub there: usize,
-    /// The end that the header says.
-    pub end: usize,
-    pub flags: u32,
-}
-
 /// The loaded segments of an object, in ascending order.
 pub type Spans = Shelf<Span>;
 
@@ -708,6 +697,17 @@ impl<'a> Object<'a> {
         if !self.has(at, 1) || at > self.hi { return None; }
         Some(self.hi - at)
     }
+}
+
+/// A loaded segment of an object.
+#[derive(Clone, Copy)]
+pub struct Span {
+    pub lo: usize,
+    /// The end of the bytes that are there.
+    pub there: usize,
+    /// The end that the header says.
+    pub end: usize,
+    pub flags: u32,
 }
 
 /// The numbers of a dynamic section that lead to addresses of the object.

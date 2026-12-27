@@ -179,7 +179,7 @@ units = {
     "execpath": (42, {"variadic":"lane plan assemble", "": "linux_errno legacy file_name_length prefix_budget candidate step last_errno before walk"}),
     "pattr": (60, {"": "stack_ok guard_ok field_ok clock_ok scope_result pack table_bytes table_offset default_stack modular_add modular_sub kernel_error normal_default default_parts default_word merge_defaults init_thread init_word initialized_image read_int_attr set_int_attr set_guard set_stack encode_word word_admit update_word decode_mutex_type decode_mutex_robust decode_mutex_protocol decode_mutex_shared decode_cond_clock decode_cond_shared decode_barrier_shared"}),
     "dl": (6, {"": "publish consume close_status info_route symbol_route"}),
-    "ldso": (320, {
+    "ldso": (321, {
         "audit": ("Guards::add Guards::spares Memory::covers Memory::readable Memory::reads Memory::writable Memory::writes Object::cells "
                   "Object::has Object::new Object::rest Object::search Object::takes admits admitted agrees all_admitted all_packed "
                   "arranged chain collect covers describes ends extent_of falls fewer fits found gnu guard known largest linked lists "
