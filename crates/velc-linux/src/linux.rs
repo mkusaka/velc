@@ -1,4 +1,4 @@
-use crate::{checks, vm};
+use crate::{checks, errno::set_errno, vm};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::ffi::{c_int, c_void};
@@ -6,7 +6,6 @@ use core::ptr;
 use vstd::prelude::Tracked;
 
 unsafe extern "C" {
-    fn __errno_location() -> *mut c_int;
     fn __getauxval(tag: usize) -> usize;
     fn __velc_syscall_cp(
         op: usize,
@@ -55,7 +54,7 @@ pub(crate) fn call(n: usize, a: usize, b: usize, c: usize) -> usize {
 }
 #[inline(always)]
 pub(crate) fn errno(err: c_int) -> isize {
-    unsafe { __errno_location().write(err) };
+    set_errno(err);
     -1
 }
 #[inline(always)]

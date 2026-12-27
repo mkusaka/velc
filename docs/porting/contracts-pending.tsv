@@ -11,7 +11,6 @@ __errno_location	crates/velc-env/src/standalone.rs
 __errno_location	crates/velc-event/src/standalone.rs
 __errno_location	crates/velc-execpath/src/standalone.rs
 __errno_location	crates/velc-filexfer/src/standalone.rs
-__errno_location	crates/velc-fsmeta/src/fsmeta.rs
 __errno_location	crates/velc-fsstat/src/standalone.rs
 __errno_location	crates/velc-gate/src/lib.rs
 __errno_location	crates/velc-glob/src/system.rs
@@ -19,8 +18,6 @@ __errno_location	crates/velc-identity/src/standalone.rs
 __errno_location	crates/velc-intparse/src/standalone.rs
 __errno_location	crates/velc-ipc/src/standalone.rs
 __errno_location	crates/velc-ldso/src/state.rs
-__errno_location	crates/velc-linux/src/linux.rs
-__errno_location	crates/velc-linux/src/locks.rs
 __errno_location	crates/velc-makeshim/src/standalone.rs
 __errno_location	crates/velc-mb/src/lib.rs
 __errno_location	crates/velc-memadvice/src/standalone.rs
@@ -47,7 +44,6 @@ __errno_location	crates/velc-strptime/src/standalone.rs
 __errno_location	crates/velc-strtod/src/floatscan_aarch64.rs
 __errno_location	crates/velc-strtod/src/lib.rs
 __errno_location	crates/velc-temp/src/tempfile.rs
-__errno_location	crates/velc-termios/src/standalone.rs
 __errno_location	crates/velc-textdomain/src/standalone.rs
 __errno_location	crates/velc-thread_meta/src/nice.rs
 __errno_location	crates/velc-thread_meta/src/standalone.rs
@@ -80,7 +76,6 @@ malloc	crates/velc-alloc/src/allocator.rs
 malloc	crates/velc-dirfd/src/names.rs
 malloc	crates/velc-dup/src/standalone.rs
 malloc	crates/velc-glob/src/standalone.rs
-malloc	crates/velc-linux/src/path.rs
 malloc	crates/velc-regex/src/heap.rs
 malloc	crates/velc-scan/src/text.rs
 malloc	crates/velc-shadow/src/standalone.rs

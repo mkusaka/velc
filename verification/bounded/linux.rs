@@ -21,7 +21,7 @@ unsafe extern "C" fn vector(kind: usize) -> usize {
     assert!(kind == 6);
     unsafe { PAGE }
 }
-calls! { all, crate::arch::native_syscall, crate::linux::__errno_location, crate::linux::__velc_syscall_cp:
+calls! { all, crate::arch::native_syscall, crate::errno::__errno_location, crate::linux::__velc_syscall_cp:
     call __lsysinfo(p) => sysinfo [p];
     call personality(p) => personality [p];
     call __velc_prctl(o, a, b, c, d) => prctl [o, a, b, c, d];
@@ -32,7 +32,7 @@ calls! { all, crate::arch::native_syscall, crate::linux::__errno_location, crate
 #[kani::proof]
 #[kani::unwind(8)]
 #[kani::stub(crate::arch::native_syscall, calls::kernel)]
-#[kani::stub(crate::linux::__errno_location, calls::errno)]
+#[kani::stub(crate::errno::__errno_location, calls::errno)]
 #[kani::stub(crate::linux::__getauxval, vector)]
 fn protect() {
     match kani::any() {
@@ -59,7 +59,7 @@ fn protect_pages(size: usize) {
 #[kani::proof]
 #[kani::unwind(8)]
 #[kani::stub(crate::arch::native_syscall, calls::kernel)]
-#[kani::stub(crate::linux::__errno_location, calls::errno)]
+#[kani::stub(crate::errno::__errno_location, calls::errno)]
 #[kani::stub(crate::vm::wait, no_users)]
 fn unmap() {
     use calls::Argument;
@@ -75,7 +75,7 @@ fn unmap() {
 #[kani::proof]
 #[kani::unwind(8)]
 #[kani::stub(crate::arch::native_syscall, calls::kernel)]
-#[kani::stub(crate::linux::__errno_location, calls::errno)]
+#[kani::stub(crate::errno::__errno_location, calls::errno)]
 #[kani::stub(crate::vm::wait, no_users)]
 fn mappings() {
     use calls::Argument;
@@ -137,7 +137,7 @@ fn mappings() {
 #[kani::proof]
 #[kani::unwind(8)]
 #[kani::stub(crate::arch::native_syscall, calls::kernel)]
-#[kani::stub(crate::linux::__errno_location, calls::errno)]
+#[kani::stub(crate::errno::__errno_location, calls::errno)]
 #[kani::stub(crate::linux::__velc_syscall_cp, point)]
 fn control() {
     use calls::Argument;
@@ -170,7 +170,7 @@ unsafe fn waits(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: u
 #[kani::proof]
 #[kani::unwind(8)]
 #[kani::stub(crate::arch::native_syscall, waits)]
-#[kani::stub(crate::linux::__errno_location, calls::errno)]
+#[kani::stub(crate::errno::__errno_location, calls::errno)]
 #[kani::stub(crate::linux::__velc_syscall_cp, point)]
 fn polling() {
     use calls::Argument;
@@ -191,7 +191,7 @@ fn polling() {
     );
 }
 
-flows! { [crate::arch::native_syscall = calls::kernel, crate::linux::__errno_location = calls::errno]
+flows! { [crate::arch::native_syscall = calls::kernel, crate::errno::__errno_location = calls::errno]
     duplicate_closed_on_exec {
         let (fd, arg): (i32, usize) = (kani::any(), kani::any());
         calls::same(__velc_fcntl(fd, 1030, arg) as isize, |m| {
@@ -231,7 +231,7 @@ unsafe fn owners(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: 
         answer
     }
 }
-flows! { [crate::arch::native_syscall = owners, crate::linux::__errno_location = calls::errno]
+flows! { [crate::arch::native_syscall = owners, crate::errno::__errno_location = calls::errno]
     owner {
         let (fd, arg): (i32, usize) = (kani::any(), kani::any());
         calls::same(__velc_fcntl(fd, 9, arg) as isize, |m| {

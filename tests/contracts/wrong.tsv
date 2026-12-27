@@ -59,3 +59,13 @@ aio/list_operations	crates/velc-aio/src/list.rs	_ => true,	_ => false,	both
 aio/list_notices	crates/velc-aio/src/list.rs	event.notify == NOTIFY_SIGNAL	event.notify != 1	both
 aio/batch_threads	crates/velc-aio/src/list.rs	(!failed, Tracked::assume_new())	(true, Tracked::assume_new())	both
 setxid/group_list	crates/velc-setxid/src/standalone.rs	{ Err(count) } else { Ok(count) }	{ Err(count) } else { Ok(count + 1) }	both
+linux/path_buffers	crates/velc-linux/src/path.rs	ptr::copy(p.add(from), p.add(to), n)	ptr::copy_nonoverlapping(p.add(to), p.add(from), n)	both
+linux/path_buffers	crates/velc-linux/src/path.rs	ptr::copy_nonoverlapping(from.as_ptr(), at, from.len())	ptr::copy_nonoverlapping(from.as_ptr(), at, from.len() + 1)	both
+linux/path_names	crates/velc-linux/src/path.rs	strnlen(filename, PATH_MAX)	strnlen(filename, ROOM)	both
+linux/path_calls	crates/velc-linux/src/path.rs	call(79, room.spot(0).expose_provenance(), room.len(), 0)	call(79, room.spot(0).expose_provenance(), room.len() + 1, 0)	both
+linux/path_calls	crates/velc-linux/src/path.rs	to.as_mut_ptr().expose_provenance(), room)	to.as_mut_ptr().expose_provenance(), room + 1)	both
+termios/terminal_number	crates/velc-termios/src/standalone.rs	Err(e) } else { Ok(value) }	Err(e) } else { Ok(value + 1) }	both
+termios/terminal_number	crates/velc-termios/src/standalone.rs	from_raw_parts(name.as_ptr(), n)	from_raw_parts(name.as_ptr(), 20)	both
+tsd/own_slots	crates/velc-tsd/src/standalone.rs	const SLOTS_OFFSET: usize = 320;	const SLOTS_OFFSET: usize = 328;	both
+tsd/own_slots	crates/velc-tsd/src/standalone.rs	        (s.generation, s.value)	        (s.value.addr(), s.value)	both
+tsd/owners	crates/velc-tsd/src/standalone.rs	OWNERS[i].store(generation, Ordering::Relaxed);	OWNERS[i / 2].store(generation, Ordering::Relaxed);	both

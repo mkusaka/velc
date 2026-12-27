@@ -1,5 +1,6 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+#![allow(clippy::unnecessary_cast)] // `c_char` has a sign on x86-64 only.
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::{
@@ -9,6 +10,14 @@ use core::{
     ptr,
 };
 use vstd::prelude::*;
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
+#[path = "../../velc-contract/src/errno.rs"]
+mod errno;
+use caller::Room;
+#[cfg(verus_keep_ghost)]
+use caller::layouts;
+use errno::errno;
 
 #[repr(C)]
 pub struct Termios {
@@ -37,7 +46,6 @@ const _: () = assert!(
 unsafe extern "C" {
     #[link_name = "open"]
     fn open_point(path: *const c_char, flags: i32, ...) -> i32;
-    fn __errno_location() -> *mut i32;
     fn __velc_syscall_cp(
         op: usize,
         a: usize,
@@ -143,11 +151,8 @@ fn raw(n: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
 fn ioc(fd: i32, req: usize, arg: usize) -> usize {
     raw(16, fd as usize, req, arg, 0)
 }
-fn errno() -> i32 {
-    unsafe { __errno_location().read() }
-}
 fn fail(e: i32) -> i32 {
-    unsafe { __errno_location().write(e) };
+    errno::set_errno(e);
     -1
 }
 fn ret(r: usize) -> i32 {
@@ -239,10 +244,16 @@ pub extern "C" fn tcflow(fd: i32, a: i32) -> i32 {
 pub extern "C" fn tcflush(fd: i32, a: i32) -> i32 {
     ret(ioc(fd, 0x540b, a as usize))
 }
-fn get_ioc(fd: i32, op: usize) -> Result<i32, i32> {
+verus! {
+/// An ioctl that gives a number.
+#[verifier::external_body]
+fn get_ioc(fd: i32, op: usize) -> Result<i32, i32>
+    requires op == 0x5429 || op == 0x540f || op == 0x8004_5430,
+{
     let mut value = 0;
     let e = errno_from(ioc(fd, op, &raw mut value as usize));
     if e != 0 { Err(e) } else { Ok(value) }
+}
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn tcgetsid(fd: i32) -> i32 {
@@ -278,43 +289,157 @@ pub extern "C" fn unlockpt(fd: i32) -> i32 {
     let key = 0i32;
     ret(ioc(fd, 0x40045431, &raw const key as usize))
 }
-fn name_bytes(n: u32) -> ([u8; 20], usize) {
-    let mut out = *b"/dev/pts/0000000000\0";
-    let mut rev = [0u8; 10];
-    let mut n = n;
-    let mut i = 10;
-    loop {
-        let (next, byte) = digit(n);
-        i -= 1;
-        rev[i] = byte;
-        if next == 0 {
-            break;
-        }
-        n = next;
-    }
-    let len = 10 - i;
-    out[9..9 + len].copy_from_slice(&rev[i..]);
-    out[9 + len] = 0;
-    (out, 9 + len)
+verus! {
+
+spec fn power(i: int) -> int
+    decreases i,
+{
+    if i <= 0 { 1 } else { 10 * power(i - 1) }
 }
-#[unsafe(no_mangle)]
+
+/// The number that these digits say.
+spec fn decimal(digits: Seq<u8>) -> int
+    decreases digits.len(),
+{
+    if digits.len() == 0 { 0 } else { 10 * decimal(digits.drop_last()) + digits.last() - 48 }
+}
+
+proof fn positive(i: int)
+    ensures power(i) >= 1,
+    decreases i,
+{
+    if i > 0 { positive(i - 1); }
+}
+
+proof fn one_more(d: u8, digits: Seq<u8>)
+    ensures decimal(seq![d] + digits) == (d - 48) * power(digits.len() as int) + decimal(digits),
+    decreases digits.len(),
+{
+    let all = seq![d] + digits;
+    if digits.len() == 0 {
+        assert(all.drop_last() =~= Seq::empty());
+        reveal_with_fuel(decimal, 2);
+    } else {
+        assert(all.drop_last() =~= seq![d] + digits.drop_last());
+        one_more(d, digits.drop_last());
+        assert(10 * ((d - 48) * power(digits.len() - 1)) == (d - 48) * (10 * power(digits.len() - 1))) by (nonlinear_arith);
+    }
+}
+
+/// The name of terminal `n`, a zero, and where the zero is.
+fn name_bytes(n: u32) -> (r: ([u8; 20], usize))
+    ensures 10 <= r.1 <= 19, r.0@[r.1 as int] == 0,
+        r.0@.take(9) == seq![0x2fu8, 0x64, 0x65, 0x76, 0x2f, 0x70, 0x74, 0x73, 0x2f],
+        forall|i: int| 9 <= i < r.1 ==> 48 <= #[trigger] r.0@[i] <= 57,
+        decimal(r.0@.subrange(9, r.1 as int)) == n,
+{
+    let mut out = [
+        b'/', b'd', b'e', b'v', b'/', b'p', b't', b's', b'/', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0u8,
+    ];
+    let ghost first = out@;
+    let mut len = 10usize;
+    let mut rest = n / 10;
+    proof {
+        reveal_with_fuel(power, 11);
+        assert(power(9) == 1_000_000_000 && power(1) == 10) by (compute);
+    }
+    // The second condition always holds, and tells the compiler that `out` is long enough.
+    while rest != 0 && len < 20
+        invariant 10 <= len <= 19, rest < power(19 - len), n < (rest + 1) * power(len - 9), out@ == first,
+        decreases rest,
+    {
+        reveal_with_fuel(power, 2);
+        let ghost before = rest as int;
+        rest /= 10;
+        len += 1;
+        proof {
+            let p = power(len - 10);
+            positive(len - 10);
+            assert((before + 1) * p <= (rest + 1) * (10 * p)) by (nonlinear_arith)
+                requires before + 1 <= 10 * (rest + 1), p >= 0;
+        }
+    }
+    let mut left = n;
+    let mut i = len;
+    proof {
+        assert(out@.subrange(len as int, len as int) =~= Seq::empty());
+        assert(left * power(0) == left);
+    }
+    while i > 9
+        invariant 9 <= i <= len <= 19, out@[len as int] == 0, out@.take(9) == first.take(9),
+            forall|j: int| i <= j < len ==> 48 <= #[trigger] out@[j] <= 57,
+            left < power(i - 9), n == left * power(len - i) + decimal(out@.subrange(i as int, len as int)),
+        decreases i,
+    {
+        let (next, byte) = digit(left);
+        let ghost behind = out@.subrange(i as int, len as int);
+        i -= 1;
+        out[i] = byte;
+        proof {
+            assert(out@.take(9) =~= first.take(9));
+            assert(out@.subrange(i as int, len as int) =~= seq![byte] + behind);
+            one_more(byte, behind);
+            let p = power(len - i - 1);
+            assert(left * p == next * (10 * p) + (byte - 48) * p) by (nonlinear_arith)
+                requires left == 10 * next + (byte - 48);
+        }
+        left = next;
+    }
+    proof {
+        assert(left == 0);
+        assert(first.take(9) =~= seq![0x2fu8, 0x64, 0x65, 0x76, 0x2f, 0x70, 0x74, 0x73, 0x2f]);
+    }
+    (out, len)
+}
+
+/// The first `n` bytes.
+#[verifier::external_body]
+#[inline(always)]
+fn front(name: &[u8; 20], n: usize) -> (r: &[u8])
+    requires n <= 20,
+    ensures r@ == name@.take(n as int),
+{
+    // SAFETY: the precondition.
+    unsafe { core::slice::from_raw_parts(name.as_ptr(), n) }
+}
+
 /// # Safety
 /// Non-null output is writable for the indicated byte capacity.
-pub unsafe extern "C" fn __ptsname_r(fd: i32, p: *mut c_char, cap: usize) -> i32 {
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn __ptsname_r(fd: i32, p: *mut c_char, cap: usize) -> i32
+    requires p@.addr != 0 && cap <= 20 ==> p@.addr + cap <= usize::MAX,
+        p@.addr != 0 && cap > 20 ==> p@.addr + 20 <= usize::MAX,
+{
     let n = match get_ioc(fd, 0x80045430) {
         Ok(n) => n,
         Err(e) => return e,
     };
     let (name, len) = name_bytes(n as u32);
-    let cap = if p.is_null() { 0 } else { cap };
+    let cap = if p.addr() == 0 { 0 } else { cap };
     let (n, e) = name_copy(cap, len);
     if cap != 0 {
-        unsafe {
-            ptr::copy_nonoverlapping(name.as_ptr().cast(), p, n);
-            p.add(n).write(0);
-        }
+        proof { layouts(); }
+        // No more than the 20 bytes of a name are used.
+        let mut room = unsafe { Room::new(p as *mut u8, n + 1) };
+        room.copy(front(&name, n));
+        room.set(n, 0);
     }
     e
+}
+
+/// Stores a whole name for `openpty`.
+///
+/// # Safety
+/// `to` has 20 bytes that may be written.
+unsafe fn give(to: *mut c_char, name: &[u8; 20], len: usize)
+    requires to@.addr != 0, to@.addr + 20 <= usize::MAX, len < 20,
+{
+    proof { layouts(); }
+    let mut room = unsafe { Room::new(to as *mut u8, 20) };
+    room.copy(front(name, len + 1));
+}
+
 }
 static mut PTY_NAME: [c_char; 22] = [0; 22];
 #[unsafe(no_mangle)]
@@ -359,9 +484,8 @@ pub unsafe extern "C" fn openpty(
     };
     let (path, len) = name_bytes(n as u32);
     if !name.is_null() {
-        unsafe {
-            ptr::copy_nonoverlapping(path.as_ptr().cast(), name, len + 1);
-        }
+        // SAFETY: the 20 bytes of the caller.
+        unsafe { give(name, &path, len) };
     }
     let s = ret(open(path.as_ptr().cast(), 0x102));
     if s < 0 {

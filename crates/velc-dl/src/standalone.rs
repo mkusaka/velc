@@ -5,6 +5,9 @@
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 use vstd::prelude::*;
+#[path = "../../velc-lock/src/alone.rs"]
+mod alone;
+use alone::{Alone, Settled};
 
 verus! {
 #[repr(C)]
@@ -35,6 +38,14 @@ fn info_route(valid:bool, req:i32)->(r:i32)
 {
     if !valid {-1} else if req==2 {0} else {1}
 }
+#[allow(clippy::manual_range_contains)]
+/// The bytes for a text of `length` and its end. Zero if printf cannot make it.
+#[inline(always)]
+fn bytes(length:i32)->(r:usize)
+    ensures r==(if 0<=length<i32::MAX {length+1} else {0})
+{
+    if 0<=length && length<i32::MAX {length as usize+1} else {0}
+}
 #[inline(always)]
 fn symbol_route(dynamic:bool, handle:usize, valid:bool)->(r:i32)
     ensures
@@ -58,14 +69,14 @@ core::arch::global_asm!(".hidden __velc_malloc, __velc_free");
 /// the program may itself look up symbols.
 macro_rules! record {
     ($format:expr, $argument:expr) => {{
-        let size = snprintf(ptr::null_mut(), 0, $format, $argument).wrapping_add(1);
-        let text: *mut c_char = if size > 0 {
-            malloc(size as usize).cast()
+        let size = bytes(snprintf(ptr::null_mut(), 0, $format, $argument));
+        let text: *mut c_char = if size != 0 {
+            malloc(size).cast()
         } else {
             ptr::null_mut()
         };
         if !text.is_null() {
-            snprintf(text, size as usize, $format, $argument);
+            snprintf(text, size, $format, $argument);
         }
         __velc_dl_post(text);
     }};
@@ -73,8 +84,9 @@ macro_rules! record {
 
 type Check = unsafe extern "C" fn(usize) -> bool;
 type Find = unsafe extern "C" fn(usize, *const c_char, usize) -> usize;
-static mut CHECK: Option<Check> = None;
-static mut FIND: Option<Find> = None;
+// The interpreter registers both before it runs any code of the program.
+static CHECK: Settled<Option<Check>> = Settled::new(None);
+static FIND: Settled<Option<Find>> = Settled::new(None);
 const _: () = {
     assert!(core::mem::size_of::<ErrorState>() == 16);
     assert!(core::mem::offset_of!(ErrorState, allocated) == 0);
@@ -129,10 +141,10 @@ core::arch::global_asm!(
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_dl_register(check: Check, find: Find) {
-    unsafe {
-        CHECK = Some(check);
-        FIND = Some(find);
-    }
+    // SAFETY: the interpreter calls this while it is the only thread.
+    let mut alone = unsafe { Alone::claim() };
+    CHECK.set(&mut alone, Some(check));
+    FIND.set(&mut alone, Some(find));
 }
 
 // Rendering must finish before releasing the previous diagnostic: a caller
@@ -167,8 +179,9 @@ unsafe extern "C" fn __velc_dl_static(_file: *const c_char, _mode: c_int) -> usi
     0
 }
 
-unsafe fn valid(handle: usize) -> bool {
-    unsafe { CHECK.is_some_and(|test| test(handle)) }
+fn valid(handle: usize) -> bool {
+    // SAFETY: the interpreter's function takes any number.
+    CHECK.get().is_some_and(|test| unsafe { test(handle) })
 }
 
 unsafe fn invalid(handle: usize) {
@@ -184,7 +197,7 @@ unsafe fn invalid(handle: usize) {
 // validates the descriptor but does not retire any image or callback.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn dlclose(handle: usize) -> c_int {
-    let status = close_status(unsafe { valid(handle) });
+    let status = close_status(valid(handle));
     if status != 0 {
         unsafe {
             invalid(handle);
@@ -195,7 +208,7 @@ unsafe extern "C" fn dlclose(handle: usize) -> c_int {
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn dlinfo(handle: usize, req: c_int, out: *mut *mut c_void) -> c_int {
-    match info_route(unsafe { valid(handle) }, req) {
+    match info_route(valid(handle), req) {
         0 => {
             unsafe {
                 out.write(ptr::with_exposed_provenance_mut(handle));
@@ -217,8 +230,8 @@ unsafe extern "C" fn dlinfo(handle: usize, req: c_int, out: *mut *mut c_void) ->
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_dlsym(handle: usize, name: *const c_char, caller: usize) -> usize {
-    let find = unsafe { FIND };
-    let route = symbol_route(find.is_some(), handle, unsafe { valid(handle) });
+    let find = FIND.get();
+    let route = symbol_route(find.is_some(), handle, valid(handle));
     if route == 2 {
         unsafe {
             invalid(handle);

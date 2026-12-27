@@ -5,7 +5,6 @@ unsafe extern "C" {
     fn fcntl(fd: c_int, cmd: c_int, ...) -> c_int;
     fn getpid() -> c_int;
     fn close(fd: c_int) -> c_int;
-    fn __errno_location() -> *mut c_int;
 }
 
 verus! {
@@ -70,7 +69,7 @@ const _: () = assert!(
 );
 
 fn error(n: c_int) -> c_int {
-    unsafe { __errno_location().write(n) };
+    crate::errno::set_errno(n);
     -1
 }
 
