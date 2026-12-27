@@ -80,6 +80,7 @@ TESTS = {
     "locks": [*ROOT, "-pf", "--mount-proc"],
     "pages": [],
     "own": [],
+    "loader": [],
 }
 
 
