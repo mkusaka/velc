@@ -301,8 +301,8 @@ pub(crate) fn uncommented(line: &mut [u8], n: usize) -> (r: usize)
 }
 
 /// Search /etc/hosts. That the file ends is not proved. Not inlined, as `from_dns`.
-#[verifier::exec_allows_no_decreases_clause]
 #[inline(never)]
+#[verifier::exec_allows_no_decreases_clause]
 fn from_hosts(out: &mut Found, canon: &mut Canon, name: &[u8], family: i32) -> (r: Result<(), i32>)
     requires fits(*old(out)), old(canon)@[255] == 0,
     ensures fits(*final(out)), final(canon)@[255] == 0,
