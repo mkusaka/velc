@@ -28,8 +28,8 @@ pub tracked struct SpinState {
     pub spare: Option<GhostVar<int>>,
 }
 
-/// What the thread has that has the lock: it has seen its own write.
-pub tracked struct Holder { pub place: GhostVar<int>, pub eyes: Eyes }
+/// What the thread has that has the lock. Its eyes have seen its own write (`has_spin`).
+pub tracked struct Holder { pub place: GhostVar<int> }
 
 pub struct SpinRule;
 
@@ -49,8 +49,8 @@ proof fn for_all_threads() { everywhere::<Spin>(); }
 
 pub open spec fn spins(a: &AtomicU32, inv: &Spin) -> bool { inv.constant().word == unsigned::id(a) }
 
-pub open spec fn has_spin(h: Holder, inv: &Spin) -> bool {
-    h.place.id() == inv.constant().place && h.eyes.sees(inv.constant().word) >= h.place@
+pub(crate) open spec fn has_spin(h: Holder, eyes: Eyes, inv: &Spin) -> bool {
+    h.place.id() == inv.constant().place && eyes.sees(inv.constant().word) >= h.place@
 }
 
 /// A new lock: nobody has it.

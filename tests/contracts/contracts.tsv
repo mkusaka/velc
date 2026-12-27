@@ -156,18 +156,19 @@ crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wake	common	3be59bd7acae		it
 crates/velc-lock/src/lib.rs:pause	common	134a2eef9c95		a hint to the processor: no result and no contract
 crates/velc-lock/src/locked.rs:Locked::new	common	87ad5b21ff5f	random/locked_state	
 crates/velc-lock/src/locked.rs:Locked::open	common	28f8b9bc2e82	random/locked_state	
-crates/velc-lock/src/locked.rs:Locked::restart	common	74c4fad2c7f1	random/locked_state	
+crates/velc-lock/src/locked.rs:Locked::restart	common	570fa6b11314	random/locked_state	
 crates/velc-lock/src/proof.rs:live_signed	common	a59b7bbe8e91		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-lock/src/proof.rs:live_unsigned	common	d8a9e81767c8		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-lock/src/seen.rs:add_one	common	57e8927a653f	wait/seen_word	
-crates/velc-lock/src/seen.rs:exchange	common	aacfccc2c05f	wait/seen_word	
-crates/velc-lock/src/seen.rs:exchange_weak	common	7a23b8371af2	wait/seen_word	
-crates/velc-lock/src/seen.rs:latest	common	375ab88bf8c2	wait/seen_word	
-crates/velc-lock/src/seen.rs:my_eyes	common	f6b21c6ef21d		a proof function: there is no code
-crates/velc-lock/src/seen.rs:read	common	c8992efd92a5	wait/seen_word	
-crates/velc-lock/src/seen.rs:subtract_one	common	2a723851bfcb	wait/seen_word	
-crates/velc-lock/src/seen.rs:swap	common	1aec6b71c719	wait/seen_word	
-crates/velc-lock/src/seen.rs:write	common	eb42d3bf2835	wait/seen_word	
+crates/velc-lock/src/seen.rs:add_one	common	8500fc2e0d87	wait/seen_word	
+crates/velc-lock/src/seen.rs:comer	common	1b4b40d63ba9		only ghost state: there is no code
+crates/velc-lock/src/seen.rs:comer_at_rest	common	ea2478bb10a1		only ghost state: there is no code
+crates/velc-lock/src/seen.rs:exchange	common	4f8230994cca	wait/seen_word	
+crates/velc-lock/src/seen.rs:exchange_weak	common	d380927879e1	wait/seen_word	
+crates/velc-lock/src/seen.rs:latest	common	13b1e6dab022	wait/seen_word	
+crates/velc-lock/src/seen.rs:read	common	b6341d990a92	wait/seen_word	
+crates/velc-lock/src/seen.rs:subtract_one	common	81689335fc17	wait/seen_word	
+crates/velc-lock/src/seen.rs:swap	common	99d638972ede	wait/seen_word	
+crates/velc-lock/src/seen.rs:write	common	e218b7524742	wait/seen_word	
 crates/velc-lock/src/vm.rs:words	common	e269eb54bc74	wait/vm_words	
 crates/velc-lock/src/word.rs:word!::$module::exchange	common	95f57b896e17	allocator/signed_word allocator/unsigned_word	
 crates/velc-lock/src/word.rs:word!::$module::exchange_weak	common	b71275fa6216	allocator/signed_word allocator/unsigned_word	
@@ -448,7 +449,7 @@ crates/velc-termios/src/standalone.rs:front	common	b6a30067869f	termios/terminal
 crates/velc-termios/src/standalone.rs:get_ioc	common	25c92ff3344d	termios/terminal_number	
 crates/velc-thread_sync_extra/src/standalone.rs:call	common	30ad3baa06c4	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:doze	common	4412193e816d	thread_sync_extra/extra_objects thread_sync_extra/dozing_process	
-crates/velc-thread_sync_extra/src/standalone.rs:live_barrier	common	c870af423301	thread_sync_extra/extra_objects	
+crates/velc-thread_sync_extra/src/standalone.rs:live_barrier	common	7547a843998a	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:live_once	common	6596130e1512	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:live_spin	common	b46dc39090e5	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:name_of	common	23706cec99dd	thread_sync_extra/extra_objects	
@@ -472,7 +473,7 @@ crates/velc-wait/src/normal.rs:relax	common	9c76b4d296eb		a hint to the processo
 crates/velc-wait/src/normal.rs:thread	common	7a038a693c86	wait/mutex_word	
 crates/velc-wait/src/pi.rs:hand_over	common	995015cdf797	wait/pi_hand_over	
 crates/velc-wait/src/robust.rs:address	common	fdeae54ad09e	wait/robust_steps	
-crates/velc-wait/src/robust.rs:announce	common	3b9dcc1f84a3	wait/robust_steps	
+crates/velc-wait/src/robust.rs:announce	common	cc4e31861b43	wait/robust_steps	
 crates/velc-wait/src/robust.rs:call	common	4c4df37ab0c9	wait/robust_steps	
 crates/velc-wait/src/robust.rs:hand_over	common	86ea9bd127fb	wait/robust_hand_over wait/special_unlocks	
 crates/velc-wait/src/robust.rs:own_list	common	3ec0801dd59f	wait/robust_steps	

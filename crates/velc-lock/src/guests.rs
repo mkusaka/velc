@@ -12,7 +12,7 @@ use super::super::{
         ledger::*,
         word::{Permission, log},
     },
-    seen::{Present, everywhere, present},
+    seen::{Present, calls, everywhere},
 };
 use vstd::{
     invariant::{AtomicInvariant, InvariantPredicate},
@@ -48,7 +48,7 @@ pub tracked struct State {
 }
 
 pub open spec fn body(s: State, id: int) -> bool {
-    s.bodies.dom().contains(id) && present(s.bodies[id]) && s.bodies[id].key() == id
+    s.bodies.dom().contains(id) && calls(s.bodies[id]) && s.bodies[id].key() == id
 }
 
 pub struct Rule;
@@ -95,7 +95,7 @@ pub proof fn open_count(tracked inside: Permission, tracked waiting: Permission,
 
 /// Every thread that is counted is another one, so there is room for one more.
 pub proof fn on_come(tracked s: &State, tracked who: &mut Present, k: Names)
-    requires Rule::inv(k, *s), present(*old(who)),
+    requires Rule::inv(k, *s), calls(*old(who)),
     ensures
         final(who)@ == old(who)@, final(who).id() == old(who).id(), !s.bodies.dom().contains(final(who).key()),
         s.inside.value() < u32::MAX, s.waiting.value() < u32::MAX,
@@ -115,7 +115,7 @@ pub proof fn on_come(tracked s: &State, tracked who: &mut Present, k: Names)
 pub proof fn on_enter(tracked s: &mut State, tracked who: Present, k: Names, before: State) -> (tracked out: Guest)
     requires
         Rule::inv(k, before), *old(s) == (State { inside: old(s).inside, ..before }), old(s).inside.id() == k.inside,
-        old(s).inside.value() == before.inside.value() + 1, present(who), !before.bodies.dom().contains(who.key()),
+        old(s).inside.value() == before.inside.value() + 1, calls(who), !before.bodies.dom().contains(who.key()),
     ensures Rule::inv(k, *final(s)), out.id() == k.guests,
 {
     let id = who.key();
@@ -144,7 +144,7 @@ pub proof fn on_leave(tracked s: &mut State, tracked guest: Guest, k: Names, bef
         Rule::inv(k, before), *old(s) == (State { inside: old(s).inside, ..before }), old(s).inside.id() == k.inside,
         old(s).inside.value() == before.inside.value() - 1, guest.id() == k.guests,
     ensures
-        Rule::inv(k, *final(s)), present(out.0),
+        Rule::inv(k, *final(s)), calls(out.0),
         out.1.has(k.book, if before.inside.value() == 1 { owing_all() } else { nothing() }),
 {
     let id = guest.key();
@@ -196,7 +196,7 @@ pub proof fn on_wake(tracked s: &mut State, tracked share: Share, k: Names, befo
 pub proof fn on_count(tracked s: &mut State, tracked who: Present, k: Names, before: State) -> (tracked out: Visitor)
     requires
         Rule::inv(k, before), *old(s) == (State { waiting: old(s).waiting, ..before }), old(s).waiting.id() == k.waiting,
-        old(s).waiting.value() == before.waiting.value() + 1, present(who), !before.bodies.dom().contains(who.key()),
+        old(s).waiting.value() == before.waiting.value() + 1, calls(who), !before.bodies.dom().contains(who.key()),
     ensures Rule::inv(k, *final(s)), out.id() == k.visitors,
 {
     let id = who.key();
@@ -226,7 +226,7 @@ pub proof fn on_go(tracked s: &mut State, tracked visitor: Visitor, k: Names, be
     requires
         Rule::inv(k, before), *old(s) == (State { waiting: old(s).waiting, ..before }), old(s).waiting.id() == k.waiting,
         old(s).waiting.value() == before.waiting.value() - 1, visitor.id() == k.visitors,
-    ensures Rule::inv(k, *final(s)), present(out),
+    ensures Rule::inv(k, *final(s)), calls(out),
 {
     let id = visitor.key();
     let tracked mut visitor = visitor;

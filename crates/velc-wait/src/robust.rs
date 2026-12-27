@@ -3,11 +3,14 @@
 //! published to Linux before changing the owner. Lifetime/atomic/futex and
 //! kernel death processing are ABI boundaries, not a proof of their effects.
 use super::normal::thread;
+#[cfg(verus_keep_ghost)]
+use super::seen::{able, came, moored, wider};
 use super::{
     Mutex, Timespec, exit_wakes, futex_error, mark_and_wait, mutex_type, owned,
     pi::{kernel, wait_deadline},
-    raw, recurse_release, recurse_update, tid, timespec_error, unlock_wakes, vm, wait_retry,
-    wake_at,
+    raw, recurse_release, recurse_update,
+    seen::{self, Body, Comer},
+    tid, timespec_error, unlock_wakes, vm, wait_retry, wake_at,
 };
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
@@ -219,6 +222,13 @@ pub(super) fn lock(m: &Mutex, try_only: bool, ts: *const Timespec) -> i32 {
     }
 }
 verus! {
+/// A thread that keeps the mappings while it gives a mutex back.
+type Guest = Option<Tracked<vm::guests::Guest>>;
+
+spec fn stays(guest: Guest, shared: bool) -> bool {
+    shared == guest is Some && (shared ==> guest->0@.id() == vm::names().guests)
+}
+
 /// The list of this thread, which Linux reads if the thread dies.
 #[verifier::external_body]
 #[inline(always)]
@@ -231,20 +241,27 @@ fn own_list<'a>() -> &'a Head {
 /// owner did not repair the state that a dead one had left.
 spec fn left_word(old: u32) -> u32 { if old & 0x4000_0000u32 != 0 { 0x7fff_ffffu32 } else { 0 } }
 
+/// The next owner of a shared mutex can unmap it at once, so the mappings stay until the
+/// guest leaves.
+#[inline(always)]
+fn stay(shared: bool, Tracked(body): Tracked<&mut Body>) -> (r: Guest)
+    requires able(*old(body)),
+    ensures
+        stays(r, shared), moored(final(body).eyes), wider(old(body).eyes, final(body).eyes), r is None ==> able(*final(body)),
+{
+    if shared { Some(vm::enter(Tracked(body.call.tracked_take()), Tracked(&mut body.eyes))) } else { None }
+}
+
 /// The owner is about to give the mutex back: it is out of the list, and the pending
-/// one for Linux if the process ends now. The next owner of a shared one can unmap it
-/// at once, so the mappings stay until the guest leaves.
+/// one for Linux if the process ends now. A guest keeps the memory of a shared one.
 #[verifier::external_body]
 #[inline(always)]
-fn announce(h: &Head, m: &Mutex, shared: bool, _own: Ghost<bool>) -> (r: Option<Tracked<vm::guests::Guest>>)
-    requires _own@, shared == (m.kind & 128 != 0),
-    ensures shared == r is Some, shared ==> r->0@.id() == vm::names().guests,
+fn announce(h: &Head, m: &Mutex, _own: Ghost<bool>, _guest: &Guest)
+    requires _own@, stays(*_guest, m.kind & 128 != 0),
 {
-    let guest = shared.then(|| vm::enter(Tracked::assume_new()));
     h.pending
         .store((&m.next as *const AtomicUsize).expose_provenance(), SeqCst);
     unlink(h, m);
-    guest
 }
 
 /// Linux need not look at the mutex any more.
@@ -290,19 +307,43 @@ fn give(m: &Mutex, new: u32, _old: Ghost<u32>) -> u32
 
 /// The mappings may go now.
 #[inline(always)]
-fn depart(guest: Option<Tracked<vm::guests::Guest>>)
-    requires guest is Some ==> guest->0@.id() == vm::names().guests,
+fn depart(guest: Guest, Tracked(body): Tracked<&mut Body>)
+    requires stays(guest, guest is Some), moored(old(body).eyes), guest is None ==> able(*old(body)),
+    ensures able(*final(body)), wider(old(body).eyes, final(body).eyes),
 {
     if let Some(guest) = guest {
-        let _ = vm::leave(guest);
+        let Tracked(call) = vm::leave(guest, Tracked(&mut body.eyes));
+        proof { body.call = Some(call); }
     }
+}
+
+/// Both for a thread that ends: others can unmap the shared mutexes in its list as soon as
+/// they are free.
+#[inline(always)]
+fn come(shared: bool, Tracked(comer): Tracked<Comer>) -> (r: (Guest, Tracked<Body>))
+    requires came(comer),
+    ensures stays(r.0, shared), moored(r.1@.eyes), r.0 is None ==> able(r.1@),
+{
+    let tracked mut body = comer.body;
+    let guest = stay(shared, Tracked(&mut body));
+    (guest, Tracked(body))
+}
+
+#[inline(always)]
+fn go(guest: Guest, Tracked(body): Tracked<Body>)
+    requires stays(guest, guest is Some), moored(body.eyes), guest is None ==> able(body),
+{
+    let tracked mut body = body;
+    depart(guest, Tracked(&mut body));
+    assert(able(body));
 }
 
 /// Only the owner gives the mutex back, once it has given back each lock of a recursive
 /// one.
 #[inline(always)]
-pub(super) fn unlock(m: &Mutex) -> i32
-    requires (m.kind & !140u32) <= 2, m.kind & 12 == 4,
+pub(super) fn unlock(m: &Mutex, Tracked(body): Tracked<&mut Body>) -> i32
+    requires (m.kind & !140u32) <= 2, m.kind & 12 == 4, able(*old(body)),
+    ensures able(*final(body)), wider(old(body).eyes, final(body).eyes),
 {
     let (kind, shared) = mutex_type(m.kind);
     let old = m.held.load(SeqCst);
@@ -319,13 +360,14 @@ pub(super) fn unlock(m: &Mutex) -> i32
     let h = own_list();
     let target = address(m);
     let ghost own = old & 0x3fff_ffff == me && _known@ && depth == 0;
-    let guest = announce(h, m, shared, Ghost(own));
+    let guest = stay(shared, Tracked(body));
+    announce(h, m, Ghost(own), &guest);
     let waiting = m.waiters.load(SeqCst);
     let new = release_word(old);
     let was = give(m, new, Ghost(old));
     settle(h);
     let _ = tell(target, new, was, waiting, shared);
-    depart(guest);
+    depart(guest, Tracked(body));
     0
 }
 }
@@ -423,8 +465,9 @@ fn hand_over(m: &Mutex, shared: bool, _old: Ghost<u32>, _marked: Ghost<bool>)
 }
 
 /// The same as `unlock`. Linux has the queue, so if a thread waits, it hands the word on.
-pub(super) fn unlock_inheriting(m: &Mutex) -> i32
-    requires (m.kind & !140u32) <= 2, m.kind & 12 == 12,
+pub(super) fn unlock_inheriting(m: &Mutex, Tracked(body): Tracked<&mut Body>) -> i32
+    requires (m.kind & !140u32) <= 2, m.kind & 12 == 12, able(*old(body)),
+    ensures able(*final(body)), wider(old(body).eyes, final(body).eyes),
 {
     let (kind, shared) = mutex_type(m.kind);
     let old = m.held.load(SeqCst);
@@ -440,14 +483,15 @@ pub(super) fn unlock_inheriting(m: &Mutex) -> i32
     }
     let h = own_list();
     let ghost own = old & 0x3fff_ffff == me && _known@ && depth == 0;
-    let guest = announce(h, m, shared, Ghost(own));
+    let guest = stay(shared, Tracked(body));
+    announce(h, m, Ghost(own), &guest);
     let new = release_word(old);
     if unlock_wakes(old) || !leave_free(m, old, new) {
         let marked = if new != 0 { spoil(m) } else { Ghost(false) };
         hand_over(m, shared, Ghost(old), marked);
     }
     settle(h);
-    depart(guest);
+    depart(guest, Tracked(body));
     0
 }
 
@@ -488,11 +532,10 @@ unsafe extern "C" fn __velc_robust_cleanup() -> i32 {
     let h = unsafe { &*head() };
     let root = (&h.next as *const AtomicUsize).expose_provenance();
     let some = h.next.load(SeqCst) != root;
-    let guest = some.then(|| vm::enter(Tracked::assume_new()));
+    // SAFETY: once in this call from C.
+    let (guest, body) = come(some, unsafe { seen::comer() });
     let e = give_up_all(h, root);
-    if let Some(guest) = guest {
-        vm::leave(guest);
-    }
+    go(guest, body);
     if e != 0 {
         return e;
     }

@@ -24,7 +24,7 @@ check!(locked_state, 5000, |d| {
         core::mem::forget(one.enter());
         ensure!(one.taken());
     }
-    one.restart(&mut Alone::claim(), Pair(b, 7));
+    unsafe { one.restart(&mut Alone::claim(), Pair(b, 7)) };
     ensure!(!one.taken());
     let mut held = one.enter();
     ensure!(held.state_mut().0 == b && held.state_mut().1 == 7);

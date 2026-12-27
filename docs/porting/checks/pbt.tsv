@@ -191,10 +191,11 @@ crates/velc-lock/src/proof.rs:live_signed	pbt		not-executable	ghost: it returns 
 crates/velc-lock/src/proof.rs:live_unsigned	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-lock/src/seen.rs:Eyes	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-lock/src/seen.rs:add_one	pbt	wait/seen_word	ok	
+crates/velc-lock/src/seen.rs:comer	pbt		not-executable	only ghost state: there is no code
+crates/velc-lock/src/seen.rs:comer_at_rest	pbt		not-executable	only ghost state: there is no code
 crates/velc-lock/src/seen.rs:exchange	pbt	wait/seen_word	ok	
 crates/velc-lock/src/seen.rs:exchange_weak	pbt	wait/seen_word	ok	
 crates/velc-lock/src/seen.rs:latest	pbt	wait/seen_word	ok	
-crates/velc-lock/src/seen.rs:my_eyes	pbt		not-executable	a proof function: there is no code
 crates/velc-lock/src/seen.rs:read	pbt	wait/seen_word	ok	
 crates/velc-lock/src/seen.rs:subtract_one	pbt	wait/seen_word	ok	
 crates/velc-lock/src/seen.rs:swap	pbt	wait/seen_word	ok	
@@ -544,7 +545,7 @@ crates/velc-wait/src/normal.rs:thread	pbt	wait/mutex_word	ok
 crates/velc-wait/src/pi.rs:hand_over	pbt	wait/pi_hand_over	ok	no ensures; the check follows the words beside the function
 crates/velc-wait/src/queue.rs:Root	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-wait/src/robust.rs:address	pbt	wait/robust_steps	ok	no ensures; the check follows the words beside the function
-crates/velc-wait/src/robust.rs:announce	pbt	wait/robust_steps	ok	
+crates/velc-wait/src/robust.rs:announce	pbt	wait/robust_steps	ok	no ensures; the check follows the words beside the function
 crates/velc-wait/src/robust.rs:call	pbt	wait/robust_steps	ok	no ensures; the check follows the words beside the function
 crates/velc-wait/src/robust.rs:hand_over	pbt	wait/robust_hand_over	ok	no ensures; the check follows the words beside the function
 crates/velc-wait/src/robust.rs:hand_over	pbt	wait/special_unlocks	ok	no ensures; the check follows the words beside the function

@@ -18,7 +18,7 @@ use super::{
         shared::{owing, owner},
         word::{Permission, unsigned},
     },
-    seen::{calm, calm_but},
+    seen::{moored, wider},
 };
 use core::ptr;
 use core::sync::atomic::{AtomicU32, Ordering::*};
@@ -93,6 +93,9 @@ pub(super) struct Entrance<'a> {
     /// Here and not in `Kept`: with another type there rustc makes other code for a wait.
     #[allow(dead_code)] // Only the proof reads it.
     pub eyes: Tracked<&'a mut Eyes>,
+    /// What it had seen at the beginning.
+    #[allow(dead_code)]
+    pub start: Ghost<Eyes>,
 }
 
 impl Turns for Entrance<'_> {
@@ -100,23 +103,26 @@ impl Turns for Entrance<'_> {
     type Kept = (bool, Tracked<Share>);
     type Got = Tracked<(Share, Content)>;
     /// The last one says that `eyes` stays the same reference.
-    type Fixed = (GateNames, int, Eyes);
+    type Fixed = (GateNames, int, Eyes, Eyes);
 
     #[verifier::prophetic]
     #[inline(always)]
-    open(super) spec fn fixed(self) -> (GateNames, int, Eyes) { (self.inv@.constant(), self.id@, *final(self.eyes@)) }
+    open(super) spec fn fixed(self) -> (GateNames, int, Eyes, Eyes) {
+        (self.inv@.constant(), self.id@, self.start@, *final(self.eyes@))
+    }
 
     #[inline(always)]
     open(super) spec fn waits(self, kept: Self::Kept) -> bool {
         let k = self.inv@.constant();
         &&& of(self.inv@, self.gate, k.head, k.tail)
         &&& kept.1@.id() == self.id@ && awaits(kept.1@, k) && (!kept.0 ==> has(kept.1@, self.inv@, nothing()))
-        &&& calm_but(*self.eyes@, k.lock.word)
+        &&& moored(*self.eyes@) && wider(self.start@, *self.eyes@)
     }
 
     #[inline(always)]
     open(super) spec fn ends(self, got: Self::Got) -> bool {
-        got@.0.id() == self.id@ && has(got@.0, self.inv@, owner()) && got@.1.wf(self.inv@.constant()) && calm(*self.eyes@)
+        got@.0.id() == self.id@ && has(got@.0, self.inv@, owner()) && got@.1.wf(self.inv@.constant())
+            && moored(*self.eyes@) && wider(self.start@, *self.eyes@)
     }
 
     #[inline(always)]
@@ -171,10 +177,11 @@ pub(super) fn lock(gate: &AtomicU32, Tracked(inv): Tracked<&'static Gate>, Track
     Tracked(share): Tracked<Share>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: Tracked<(Share, Content)>)
     requires
         of(inv, gate, inv.constant().head, inv.constant().tail), may_use(*_right, inv), has(share, inv, nothing()),
-        calm_but(*old(eyes), inv.constant().lock.word),
-    ensures r@.0.id() == share.id(), has(r@.0, inv, owner()), r@.1.wf(inv.constant()), calm(*final(eyes)),
+        moored(*old(eyes)),
+    ensures r@.0.id() == share.id(), has(r@.0, inv, owner()), r@.1.wf(inv.constant()), moored(*final(eyes)),
+        wider(*old(eyes), *final(eyes)),
 {
-    let mut way = Entrance { gate, inv: Tracked(inv), id: Ghost(share.id()), eyes: Tracked(eyes) };
+    let mut way = Entrance { gate, inv: Tracked(inv), id: Ghost(share.id()), start: Ghost(*eyes), eyes: Tracked(eyes) };
     enter(&mut way, (false, Tracked(share)))
 }
 
@@ -197,8 +204,8 @@ fn unpark(gate: &AtomicU32, Tracked(inv): Tracked<&'static Gate>, Tracked(share)
 pub(super) fn unlock(gate: &AtomicU32, Tracked(inv): Tracked<&'static Gate>, Tracked(share): Tracked<Share>,
     Tracked(content): Tracked<Content>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: Tracked<Share>)
     requires
-        of(inv, gate, inv.constant().head, inv.constant().tail), has(share, inv, owner()), content.wf(inv.constant()), calm(*old(eyes)),
-    ensures r@.id() == share.id(), has(r@, inv, nothing()), calm_but(*final(eyes), inv.constant().lock.word),
+        of(inv, gate, inv.constant().head, inv.constant().tail), has(share, inv, owner()), content.wf(inv.constant()), moored(*old(eyes)),
+    ensures r@.id() == share.id(), has(r@, inv, nothing()), moored(*final(eyes)), wider(*old(eyes), *final(eyes)),
 {
     let tracked mut share = share;
     let order = Release;

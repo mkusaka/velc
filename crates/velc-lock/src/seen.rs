@@ -15,8 +15,10 @@
 //! The steps of all threads on words of one proof are taken in one order. The machine has
 //! it only if no thread writes to a second word while its last step on a first one was
 //! `loose`: a read-modify-write or a load of a new value, without an acquire, may come
-//! after a later write that is no release. Then the write asks for `ready`, which the
-//! verifier has to prove. `docs/weak-memory.md` says what this rests on.
+//! after a later write that is no release. It cannot come after an exchange with an acquire
+//! that follows a release of the same thread; without a release in between the word is
+//! also `adrift`. So a write asks for `ready`, which the verifier has to prove.
+//! `docs/weak-memory.md` says what this rests on.
 //!
 //! No operation promises that a load gives the latest value: another thread may have
 //! written since. `Eyes` are of one thread: they are not `Send`, so what has them is
@@ -54,13 +56,10 @@ impl Eyes {
     /// The thread read this word without an acquire, so a later write to another one may
     /// come first. Only what the thread did since it has these `Eyes` is in here.
     pub uninterp spec fn loose(self, word: int) -> bool;
-}
 
-/// Those of the thread that asks. Nothing is said about what it has seen.
-#[verifier::external_body]
-pub(crate) proof fn my_eyes() -> (tracked out: Eyes)
-    ensures calm(out),
-{ unimplemented!() }
+    /// It is loose, and the thread made no write with a release since.
+    pub uninterp spec fn adrift(self, word: int) -> bool;
+}
 
 /// Only for a type whose values every thread may use. An invariant is one if its
 /// content may go from thread to thread.
@@ -72,34 +71,92 @@ pub(crate) proof fn bare<T: Unpin>() {}
 
 /// Where the threads of the system are, by their number.
 pub uninterp spec fn threads() -> Loc;
+/// The same threads once more, for the count of `vm.rs`: a thread can be there while it
+/// is in the list of a condition.
+pub uninterp spec fn callers() -> Loc;
 
-/// A thread in a call of this library. Only the entries for C make one, once for
-/// each call; a handler that interrupts a call and makes another one counts as one more
-/// thread. Linux has less than 2^22 threads.
+/// A thread in a call of this library. Only `comer` and `comer_at_rest` make one; a
+/// handler that interrupts a call and makes another one counts as one more thread. Linux
+/// has less than 2^22 threads.
 #[cfg(verus_keep_ghost)]
 pub type Present = GhostPointsTo<int, ()>;
 
 #[cfg(verus_keep_ghost)]
 pub open spec fn present(p: Present) -> bool { p.id() == threads() && 0 < p.key() < 0x4000_0000 }
 
+#[cfg(verus_keep_ghost)]
+pub open spec fn calls(p: Present) -> bool { p.id() == callers() && 0 < p.key() < 0x4000_0000 }
+
+/// What a thread needs in a call that waits for no other thread on an object. The first is
+/// at the count of `vm.rs` while the thread is there.
+pub(crate) tracked struct Body { pub call: Option<Present>, pub eyes: Eyes }
+
 /// What a thread has when it comes from C.
-pub(crate) tracked struct Comer { pub who: Present, pub eyes: Eyes }
+pub(crate) tracked struct Comer { pub who: Present, pub body: Body }
+
+pub(crate) open spec fn able(b: Body) -> bool {
+    b.call is Some && calls(b.call->0) && moored(b.eyes)
+}
+pub(crate) open spec fn came(c: Comer) -> bool { present(c.who) && able(c.body) }
+
+/// The one source of `Present` and `Eyes`, for an entry from C.
+///
+/// Nothing is said about what the thread has seen. That no word is adrift is so because
+/// every call ends like that: the functions that take `Eyes` say so.
+///
+/// # Safety
+/// This runs in a call from C, and nothing of an earlier `Comer` of the thread is in use:
+/// so once in a call, or again when the last one was used up.
+#[verifier::external_body]
+#[inline(always)]
+#[allow(dead_code)]
+pub(crate) unsafe fn comer() -> (r: Tracked<Comer>)
+    ensures came(r@),
+{
+    Tracked::assume_new()
+}
+
+/// The same for an object whose calls leave no word of it loose.
+///
+/// # Safety
+/// As for `comer`, and each call on the object ends with `calm` eyes.
+#[verifier::external_body]
+#[inline(always)]
+#[allow(dead_code)]
+pub(crate) unsafe fn comer_at_rest() -> (r: Tracked<Comer>)
+    ensures came(r@), calm(r@.body.eyes),
+{
+    Tracked::assume_new()
+}
+
 
 /// What a thread has seen of `word` once it got the present value with an acquire.
 pub uninterp spec fn carries(p: Permission, word: int) -> int;
 
 pub open spec fn wider(a: Eyes, b: Eyes) -> bool { forall|w: int| #[trigger] b.sees(w) >= a.sees(w) }
 
+/// No word is adrift.
+pub open spec fn moored(e: Eyes) -> bool { forall|w: int| !#[trigger] e.adrift(w) }
+/// None but this one. The steps on one word keep their order anyway.
+pub open spec fn moored_but(e: Eyes, word: int) -> bool { forall|w: int| #[trigger] e.adrift(w) ==> w == word }
 /// No word is loose.
-pub open spec fn calm(e: Eyes) -> bool { forall|w: int| !#[trigger] e.loose(w) }
-/// None but this one. The writes to one word keep their order anyway.
-pub open spec fn calm_but(e: Eyes, word: int) -> bool { forall|w: int| #[trigger] e.loose(w) ==> w == word }
+pub open spec fn calm(e: Eyes) -> bool { moored(e) && forall|w: int| !#[trigger] e.loose(w) }
+/// None but this one.
+pub open spec fn calm_but(e: Eyes, word: int) -> bool {
+    moored_but(e, word) && forall|w: int| #[trigger] e.loose(w) ==> w == word
+}
 
-/// The thread may write to this word with this order.
-pub open spec fn ready(e: Eyes, word: int, order: Ordering) -> bool { gives(order) || calm_but(e, word) }
+/// The thread may write to this word with this order. A release comes after all that the
+/// thread did, and an acquire after its last release.
+pub open spec fn ready(e: Eyes, word: int, order: Ordering) -> bool {
+    gives(order) || gets(order) && moored_but(e, word) || calm_but(e, word)
+}
 
-/// No other word gets loose.
-pub open spec fn no_looser(a: Eyes, b: Eyes) -> bool { forall|w: int| #[trigger] b.loose(w) ==> a.loose(w) }
+/// No other word gets loose or adrift.
+pub open spec fn no_looser(a: Eyes, b: Eyes) -> bool {
+    &&& forall|w: int| #[trigger] b.loose(w) ==> a.loose(w)
+    &&& forall|w: int| #[trigger] b.adrift(w) ==> a.adrift(w)
+}
 
 /// Nothing gets lost by a read-modify-write.
 pub open spec fn richer(a: Permission, b: Permission) -> bool {
@@ -115,7 +172,10 @@ pub open spec fn passes(a: Permission, b: Permission, before: Eyes, after: Eyes,
     &&& richer(a, b) && wider(before, after) && after.sees(a.id()) >= log(a).len()
     &&& gives(order) ==> forall|w: int| #[trigger] carries(b, w) >= before.sees(w)
     &&& gets(order) ==> forall|w: int| #[trigger] after.sees(w) >= carries(b, w)
-    &&& forall|w: int| #[trigger] after.loose(w) ==> if w == a.id() { !gets(order) } else { before.loose(w) }
+    &&& forall|w: int| #[trigger] after.loose(w) ==>
+        if w == a.id() { !gets(order) } else { before.loose(w) && (gets(order) ==> before.adrift(w)) }
+    &&& forall|w: int| #[trigger] after.adrift(w) ==>
+        !gives(order) && if w == a.id() { !gets(order) } else { before.adrift(w) }
 }
 
 #[verifier::external_body]
@@ -228,6 +288,8 @@ pub(crate) fn read(a: &AtomicU32, order: Ordering, Tracked(p): Tracked<&Permissi
         gets(order) && r.1@ == log(*p).len() - 1 ==> forall|w: int| #[trigger] final(eyes).sees(w) >= carries(*p, w),
         forall|w: int| #[trigger] final(eyes).loose(w) ==>
             old(eyes).loose(w) || w == p.id() && order is Relaxed && r.1@ > old(eyes).sees(w),
+        forall|w: int| #[trigger] final(eyes).adrift(w) ==>
+            old(eyes).adrift(w) || w == p.id() && order is Relaxed && r.1@ > old(eyes).sees(w),
     opens_invariants none
     no_unwind
 {
@@ -247,7 +309,7 @@ pub(crate) fn write(a: &AtomicU32, new: u32, order: Ordering, Tracked(p): Tracke
     ensures
         final(p).id() == old(p).id(), changed(*old(p), *final(p), new as int),
         wider(*old(eyes), *final(eyes)), final(eyes).sees(old(p).id()) >= log(*old(p)).len(),
-        gives(order) ==> forall|w: int| #[trigger] carries(*final(p), w) >= old(eyes).sees(w),
+        gives(order) ==> moored(*final(eyes)) && forall|w: int| #[trigger] carries(*final(p), w) >= old(eyes).sees(w),
         no_looser(*old(eyes), *final(eyes)),
     opens_invariants none
     no_unwind

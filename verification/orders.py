@@ -70,7 +70,7 @@ ROWS = [
     (EXTRA, "if left == 0 {", "if left == 0 || op != 0 {", ["barrier2"]),
     # A thread returns from a shared barrier and unmaps it before the others are done.
     (EXTRA, "if n == 0 {\n                break;", "if n != 100 {\n                break;", ["unmap2"]),
-    (EXTRA, "vm::enter(Tracked(who))", "Tracked::<Present>::assume_new()", ["unmap2"]),
+    (EXTRA, "vm::enter(Tracked(call), Tracked(eyes))", "Tracked::<Present>::assume_new()", ["unmap2"]),
     (VM, "n = latest(waiting, Tracked(&mut c.waiting), Tracked(eyes));", "n = 0;", ["unmap2"]),
     # The process whose thread owes the wake has unmapped the lock.
     (SYNC, "if wake || more {", "if wake {", ["gone3"]),
@@ -205,6 +205,7 @@ mod gate;
 mod cond;
 use cond::Until;
 use queue::{Links, Root};
+use seen::{Body, Comer};
 use core::ptr;
 use loom::sync::atomic::Ordering::*;
 pub struct Timespec;
@@ -222,8 +223,8 @@ impl At for AtomicU32 { fn at(&self) -> usize { ptr::from_ref(self).addr() } }
 pub struct Mutex { kind: u32, held: AtomicU32, waiters: AtomicU32, recurse: AtomicU32 }
 fn new_mutex() -> Mutex { Mutex { kind: 0, held: AtomicU32::new(0), waiters: AtomicU32::new(0), recurse: AtomicU32::new(0) } }
 fn tid() -> u32 { unreachable!("only for other kinds") }
-fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec) -> i32 { normal::lock(m, try_only, ts, Tracked::assume_new()) }
-fn mutex_unlock(m: &Mutex, held: Tracked<normal::Held>) -> i32 { normal::keeps(m).unwrap_or_else(|| normal::unlock(m, held)) }
+fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec, comer: Tracked<Comer>) -> i32 { normal::lock(m, try_only, ts, comer) }
+fn mutex_unlock(m: &Mutex, held: Tracked<normal::Held>, body: Tracked<&mut Body>) -> i32 { normal::keeps(m).unwrap_or_else(|| normal::unlock(m, held, body)) }
 fn wait_point(a: &AtomicU32, value: u32, ts: *const Timespec, _: u32, _: bool) -> i32 {
     match crate::kernel::wait(a, value) { 4 if !ts.is_null() => 110, r => r }
 }
@@ -234,14 +235,14 @@ impl Pair {
         Self(new_mutex(), Cond { shared: 0, seq: zero(), waiters: zero(), clock: 0, gate: zero(),
             head: Root::new(), reserved: 0, tail: Root::new() })
     }
-    pub fn lock(&self) { assert_eq!(mutex_lock(&self.0, false, ptr::null()), 0); }
-    pub fn unlock(&self) { mutex_unlock(&self.0, Tracked::assume_new()); }
+    pub fn lock(&self) { assert_eq!(mutex_lock(&self.0, false, ptr::null(), unsafe { seen::comer() }), 0); }
+    pub fn unlock(&self) { mutex_unlock(&self.0, Tracked::assume_new(), Tracked::assume_new()); }
     /// The deadline passes if the kernel says so. True: it did.
     pub fn wait(&self, timed: bool) -> bool {
         let ts = if timed { ptr::dangling() } else { ptr::null() };
-        match private_cond_wait(&self.1, &self.0, ts, Tracked::assume_new()) { 0 => false, 110 if timed => true, e => panic!("assertion: {e}") }
+        match private_cond_wait(&self.1, &self.0, ts, Tracked::assume_new(), unsafe { seen::comer() }) { 0 => false, 110 if timed => true, e => panic!("assertion: {e}") }
     }
-    pub fn signal(&self, all: bool) { assert_eq!(signal(&self.1, all), 0); }
+    pub fn signal(&self, all: bool) { assert_eq!(signal(&self.1, all, unsafe { seen::comer() }), 0); }
     /// Who uses the condition now waits for ever.
     pub fn destroy(&self) { self.1.gate.store(1, Relaxed); }
 }
@@ -251,9 +252,9 @@ fn wake_at(address: usize, count: u32, _: bool) { crate::kernel::wake(address, c
 pub fn new() -> Mutex { new_mutex() }
 /// The second thread tries before it waits.
 pub fn with(m: &Mutex, id: u32, inside: &dyn Fn()) {
-    if id != 2 || mutex_lock(m, true, ptr::null()) != 0 { assert_eq!(mutex_lock(m, false, ptr::null()), 0); }
+    if id != 2 || mutex_lock(m, true, ptr::null(), unsafe { seen::comer() }) != 0 { assert_eq!(mutex_lock(m, false, ptr::null(), unsafe { seen::comer() }), 0); }
     inside();
-    mutex_unlock(m, Tracked::assume_new());
+    mutex_unlock(m, Tracked::assume_new(), Tracked::assume_new());
 }
 """)
     unit = read(SYNC)
@@ -289,7 +290,7 @@ use proof::{word::unsigned, *};
 mod vm;
 #[path = "seen.rs"]
 mod seen;
-use seen::{Eyes, Present, read, subtract_one, write};
+use seen::{Body, Comer, Eyes, Present, read, subtract_one, write};
 """ + block(unit, "mod ghosts {") + """use ghosts::*;
 const TAKEN: u32 = 16;
 """ + calls(unit) + replace(functions(unit, "spin_wait spin_give_back spin_try told_spin live_spin pthread_spin_lock pthread_spin_trylock"
@@ -333,7 +334,7 @@ pub fn destroy(b: &Barrier) {
 }
 /// The same after `munmap`, by any thread.
 pub fn unmap(b: &Barrier) {
-    vm::wait(Tracked::assume_new());
+    vm::wait(unsafe { seen::comer() });
     b.phase.store(0, Relaxed);
     b.entering.store(100, Relaxed);
     let left = b.leaving.swap(100, AcqRel);

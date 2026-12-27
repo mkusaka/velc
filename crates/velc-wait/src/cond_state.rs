@@ -148,13 +148,14 @@ pub open spec fn cell(c: Cell, a: &AtomicU32, at: *mut AtomicU32, value: int) ->
 
 /// The whole memory of a waiter, before others know it.
 pub tracked struct Memory {
-    pub gift: Gift,
+    pub links: PointsTo<Links>,
+    pub state: PointsTo<AtomicU32>,
     pub ready: Cell,
     pub state_word: Permission,
 }
 
 pub open spec fn whole(m: Memory, node: *mut Links, ready: &AtomicU32, state: &AtomicU32) -> bool {
-    &&& gift(m.gift, node) && m.gift.state.is_init() && m.gift.state.value() == *state
+    &&& m.links.ptr() == node && m.state.ptr() == state_of(node) && m.state.is_init() && m.state.value() == *state
     &&& cell(m.ready, ready, ready_of(node), 0)
     &&& m.state_word.id() == unsigned::id(state) && m.state_word.value() == 0
 }

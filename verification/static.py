@@ -367,9 +367,9 @@ units = {
 }
 # A permission may only appear from nothing where a trusted body says so.
 conjured = {
-    ("sem", "standalone"): 2, ("lock", "proof"): 2, ("lock", "lib"): 1, ("wait", "standalone"): 9, ("wait", "robust"): 2, ("lock", "vm"): 1, ("linux", "linux"): 3, ("thread", "standalone"): 2,
+    ("sem", "standalone"): 2, ("lock", "proof"): 2, ("lock", "lib"): 1, ("wait", "standalone"): 7, ("lock", "vm"): 1, ("lock", "seen"): 2,
     ("wait", "normal"): 1, ("wait", "gate"): 2, ("sync", "standalone"): 2,
-    ("stdio", "stream_lock"): 1, ("thread_sync_extra", "standalone"): 8,
+    ("stdio", "stream_lock"): 1, ("thread_sync_extra", "standalone"): 6,
     ("regex", "heap"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
     ("alloc", "allocator"): 3, ("iconv", "standalone"): 1, ("alloc", "block"): 1, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
     ("stdio", "buffer"): 2, ("caller", "lib"): 7, ("scan", "text"): 2, ("dup", "standalone"): 1,
@@ -405,7 +405,7 @@ trust = {
     ("wait", "normal"): {"live", "address", "relax", "thread", "forget"},
     # What one thread has seen, and atomic operations with what their orders pass on to
     # other threads.
-    ("lock", "seen"): {"Eyes", "my_eyes", "exchange", "exchange_weak", "swap", "add_one", "subtract_one", "latest", "read", "write"},
+    ("lock", "seen"): {"Eyes", "comer", "comer_at_rest", "exchange", "exchange_weak", "swap", "add_one", "subtract_one", "latest", "read", "write"},
     # The list of a thread, of which the kernel reads the pending entry, and its queue.
     ("wait", "robust"): {"own_list", "announce", "address", "call", "hand_over"},
     ("wait", "pi"): {"hand_over"},
@@ -559,6 +559,22 @@ trust = {
 }
 
 
+# `comer` of `seen.rs` promises that it runs once in a call from C. So each one is in an
+# entry, or in these functions, to which a call comes once and only with nothing in use.
+COMERS = {("thread", "release")}
+
+
+def check_comers(owner, path, source):
+    found = []
+    for use in re.finditer(r"\bcomer(?:_at_rest)?\(\)", source):
+        head = list(re.finditer(r"^[ \t]*([^\n]*)\bfn (\w+)", source[:use.start()], re.M))[-1]
+        if 'extern "C"' not in head[1] and (owner, head[2]) not in COMERS and (owner, path.stem) != ("lock", "seen"):
+            raise SystemExit(f"a thread comes from C in {head[2]}: {path}")
+        found.append(head.start())
+    if len(set(found)) != len(found):
+        raise SystemExit(f"a thread comes from C twice in one function: {path}")
+
+
 def check_report(prefix, file):
     report = json.loads(Path(file).read_text())
     s = report["verification-results"]
@@ -601,6 +617,7 @@ def check_source(prefix):
             raise SystemExit(f"review trust boundary {path}: {names}")
         if source.count("Tracked::assume_new") != conjured.get((owner, path.stem), 0):
             raise SystemExit(f"review ghost state from nothing: {path}")
+        check_comers(owner, path, source)
         marker = "verifier::assume_unsupported_attributes"
         if marker in source:
             # Exact syntax/profile constraints are also checked by boundary.py.

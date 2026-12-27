@@ -30,9 +30,9 @@ use gate::{
 };
 #[cfg(verus_keep_ghost)]
 use rounds::*;
-use seen::{Eyes, Present, read, subtract_one, write};
+use seen::{Comer, Eyes, Present, read, subtract_one, write};
 #[cfg(verus_keep_ghost)]
-use seen::{calm, calm_but, my_eyes, present, wider};
+use seen::{calls, calm, calm_but, came, moored, wider};
 #[cfg(verus_keep_ghost)]
 use spin::*;
 /// Without the verifier the ghost state has no fields.
@@ -465,22 +465,21 @@ unsafe fn live_spin<'a>(p: *mut AtomicU32) -> (r: (&'a AtomicU32, Tracked<&'a Sp
 
 /// Gets the free lock, or finds it taken.
 #[inline(always)]
-fn spin_try(a: &AtomicU32, Tracked(inv): Tracked<&Spin>) -> (r: (bool, Tracked<Option<Holder>>))
-    requires spins(a, inv),
-    ensures r.0 ==> r.1@ is Some && has_spin(r.1@->0, inv),
+fn spin_try(a: &AtomicU32, Tracked(inv): Tracked<&Spin>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: (bool, Tracked<Option<Holder>>))
+    requires spins(a, inv), moored(*old(eyes)),
+    ensures r.0 ==> r.1@ is Some && has_spin(r.1@->0, *final(eyes), inv), moored(*final(eyes)),
 {
-    let tracked mut eyes = my_eyes();
     let tracked mut place = None;
     let got;
     open_atomic_invariant!(inv => c => {
         let ghost before = c;
-        got = seen::exchange(a, 0, TAKEN, Acquire, Tracked(&mut c.word), Tracked(&mut eyes));
+        got = seen::exchange(a, 0, TAKEN, Acquire, Tracked(&mut c.word), Tracked(eyes));
         proof {
             if got is Ok { place = Some(on_got(&mut c, inv.constant(), before)); }
         }
     });
     if got.is_ok() {
-        (true, Tracked(Some(Holder { place: place.tracked_unwrap(), eyes })))
+        (true, Tracked(Some(Holder { place: place.tracked_unwrap() })))
     } else {
         (false, Tracked(None))
     }
@@ -489,26 +488,25 @@ fn spin_try(a: &AtomicU32, Tracked(inv): Tracked<&Spin>) -> (r: (bool, Tracked<O
 /// Returns as the owner.
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
-fn spin_wait(a: &AtomicU32, Tracked(inv): Tracked<&Spin>) -> (r: Tracked<Holder>)
-    requires spins(a, inv),
-    ensures has_spin(r@, inv),
+fn spin_wait(a: &AtomicU32, Tracked(inv): Tracked<&Spin>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: Tracked<Holder>)
+    requires spins(a, inv), moored(*old(eyes)),
+    ensures has_spin(r@, *final(eyes), inv), moored(*final(eyes)),
 {
-    let tracked mut eyes = my_eyes();
     loop
-        invariant spins(a, inv), calm(eyes),
+        invariant spins(a, inv), moored(*eyes),
     {
         if unsigned::glance(a) == 0 {
             let tracked mut place = None;
             let got;
             open_atomic_invariant!(inv => c => {
                 let ghost before = c;
-                got = seen::exchange_weak(a, 0, TAKEN, Acquire, Tracked(&mut c.word), Tracked(&mut eyes));
+                got = seen::exchange_weak(a, 0, TAKEN, Acquire, Tracked(&mut c.word), Tracked(eyes));
                 proof {
                     if got is Ok { place = Some(on_got(&mut c, inv.constant(), before)); }
                 }
             });
             if got.is_ok() {
-                return Tracked(Holder { place: place.tracked_unwrap(), eyes });
+                return Tracked(Holder { place: place.tracked_unwrap() });
             }
         }
         relax();
@@ -517,26 +515,27 @@ fn spin_wait(a: &AtomicU32, Tracked(inv): Tracked<&Spin>) -> (r: Tracked<Holder>
 
 /// The answer to a caller who does not see the ghost state.
 #[inline(always)]
-fn told_spin(got: bool, Tracked(inv): Tracked<&Spin>, Tracked(holder): Tracked<&Option<Holder>>) -> (r: bool)
-    requires got ==> *holder is Some && has_spin(holder->0, inv),
-    ensures r ==> *holder is Some && has_spin(holder->0, inv), r == got,
+fn told_spin(got: bool, Tracked(inv): Tracked<&Spin>, Tracked(holder): Tracked<&Option<Holder>>, Tracked(eyes): Tracked<&Eyes>) -> (r: bool)
+    requires got ==> *holder is Some && has_spin(holder->0, *eyes, inv),
+    ensures r ==> *holder is Some && has_spin(holder->0, *eyes, inv), r == got,
 {
     got
 }
 
 /// The owner knows that no write came after its own, so a plain store is enough.
 #[inline(always)]
-fn spin_give_back(a: &AtomicU32, Tracked(inv): Tracked<&Spin>, Tracked(holder): Tracked<Holder>)
-    requires spins(a, inv), has_spin(holder, inv),
+fn spin_give_back(a: &AtomicU32, Tracked(inv): Tracked<&Spin>, Tracked(holder): Tracked<Holder>, Tracked(comer): Tracked<Comer>)
+    requires spins(a, inv), has_spin(holder, comer.body.eyes, inv), came(comer),
 {
-    let tracked Holder { place, eyes } = holder;
+    let tracked Holder { place } = holder;
     let tracked mut place = place;
-    let tracked mut eyes = eyes;
+    let tracked mut eyes = comer.body.eyes;
     open_atomic_invariant!(inv => c => {
         proof { on_hold(&mut c, &mut place, inv.constant()); }
         write(a, 0, Release, Tracked(&mut c.word), Tracked(&mut eyes));
         proof { on_free(&mut c, place, inv.constant()); }
     });
+    assert(moored(eyes));
 }
 
 #[verifier::external_body]
@@ -555,8 +554,11 @@ pub unsafe extern "C" fn pthread_spin_trylock(p: *mut AtomicU32) -> (r: i32)
 {
     // SAFETY: the caller's promise.
     let (a, Tracked(inv)) = unsafe { live_spin(p) };
-    let (got, Tracked(holder)) = spin_try(a, Tracked(inv));
-    if told_spin(got, Tracked(inv), Tracked(&holder)) { 0 } else { TAKEN as i32 }
+    // SAFETY: once in this call from C.
+    let Tracked(comer) = unsafe { seen::comer() };
+    let tracked mut eyes = comer.body.eyes;
+    let (got, Tracked(holder)) = spin_try(a, Tracked(inv), Tracked(&mut eyes));
+    if told_spin(got, Tracked(inv), Tracked(&holder), Tracked(&eyes)) { 0 } else { TAKEN as i32 }
 }
 
 #[verifier::assume_unsupported_attributes]
@@ -569,8 +571,11 @@ pub unsafe extern "C" fn pthread_spin_lock(p: *mut AtomicU32) -> (r: i32)
 {
     // SAFETY: the caller's promise.
     let (a, Tracked(inv)) = unsafe { live_spin(p) };
-    let Tracked(_holder) = spin_wait(a, Tracked(inv));
-    assert(has_spin(_holder, inv));
+    // SAFETY: once in this call from C.
+    let Tracked(comer) = unsafe { seen::comer() };
+    let tracked mut eyes = comer.body.eyes;
+    let Tracked(_holder) = spin_wait(a, Tracked(inv), Tracked(&mut eyes));
+    assert(has_spin(_holder, eyes, inv) && moored(eyes));
     0
 }
 
@@ -580,11 +585,11 @@ pub unsafe extern "C" fn pthread_spin_lock(p: *mut AtomicU32) -> (r: i32)
 /// # Safety
 /// Pointer names a live native spinlock held by the caller.
 pub unsafe extern "C" fn pthread_spin_unlock(p: *mut AtomicU32) -> i32 {
-    // SAFETY: the caller's promise.
-    let (a, inv) = unsafe { live_spin(p) };
+    // SAFETY: the caller's promise, and once in this call from C.
+    let ((a, inv), comer) = unsafe { (live_spin(p), seen::comer()) };
     // The caller owns the lock, from a call that got it. So this is the only place
     // that makes an owner, once for each unlock.
-    spin_give_back(a, inv, Tracked::assume_new());
+    spin_give_back(a, inv, Tracked::assume_new(), comer);
     0
 }
 
@@ -663,7 +668,7 @@ fn give_back(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(sha
         rests(desk, inv.constant().rounds, seen_by(*old(eyes), inv.constant().rounds)), calm(*old(eyes)),
     ensures
         r@.id() == share.id(), holds(r@, inv, nothing()), wider(*old(eyes), *final(eyes)),
-        calm_but(*final(eyes), unsigned::id(a)),
+        calm_but(*final(eyes), unsigned::id(a)), moored(*final(eyes)),
 {
     let tracked mut share = share;
     let old;
@@ -694,7 +699,7 @@ fn gate_unlock(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(s
         rests(desk, inv.constant().rounds, seen_by(*old(eyes), inv.constant().rounds)), calm(*old(eyes)),
     ensures
         r@.id() == share.id(), holds(r@, inv, nothing()), wider(*old(eyes), *final(eyes)),
-        calm_but(*final(eyes), unsigned::id(a)),
+        calm_but(*final(eyes), unsigned::id(a)), moored(*final(eyes)),
 {
     give_back(a, op, Tracked(inv), Tracked(share), Tracked(desk), Tracked(eyes))
 }
@@ -739,7 +744,8 @@ pub unsafe extern "C" fn pthread_barrier_destroy(p: *mut Barrier) -> i32 {
         futex(&b.leaving, op, left);
     }
     if op == 0 {
-        vm::wait(Tracked::assume_new());
+        // SAFETY: once in this call from C.
+        vm::wait(unsafe { seen::comer() });
     }
     0
 }
@@ -759,16 +765,15 @@ spec fn turns(b: &Barrier, rounds: &Rounds, gate: &Gate) -> bool {
     &&& guards(&b.gate, gate, gate_flag(b.limit_minus_one)) && k == gate.constant().rounds
 }
 
-/// The promise of the C caller: a live barrier that `pthread_barrier_init` made. The
-/// caller is one thread more in this library.
+/// The promise of the C caller: a live barrier that `pthread_barrier_init` made.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn live_barrier<'a>(p: *mut Barrier) -> (r: (&'a Barrier, Tracked<&'a Gate>, Tracked<&'a Rounds>, Tracked<Present>))
+unsafe fn live_barrier<'a>(p: *mut Barrier) -> (r: (&'a Barrier, Tracked<&'a Gate>, Tracked<&'a Rounds>))
     requires seated(p, 8),
-    ensures turns(r.0, r.2@, r.1@), present(r.3@),
+    ensures turns(r.0, r.2@, r.1@),
 {
     // SAFETY: the same promise.
-    (unsafe { &*p }, Tracked::assume_new(), Tracked::assume_new(), Tracked::assume_new())
+    (unsafe { &*p }, Tracked::assume_new(), Tracked::assume_new())
 }
 
 /// Sleeps on another word of a barrier while it has the value. Nothing is
@@ -879,8 +884,9 @@ fn await_turn(b: &Barrier, op: usize, phase: u32, Tracked(rounds): Tracked<&Roun
     requires
         rounds.constant().phase == unsigned::id(&b.phase), ticket.id() == rounds.constant().stays,
         old(eyes).sees(rounds.constant().phase) >= ticket.value().round, ticket.value().round >= 0,
-        phase == ticket.value().round % 2,
+        phase == ticket.value().round % 2, moored(*old(eyes)),
     ensures
+        moored(*final(eyes)),
         r@.id() == ticket.id(), r@.key() == ticket.key(), r@.value() == (Stay { go: true, ..ticket.value() }),
 {
     let tracked mut mine = ticket;
@@ -889,6 +895,7 @@ fn await_turn(b: &Barrier, op: usize, phase: u32, Tracked(rounds): Tracked<&Roun
             rounds.constant().phase == unsigned::id(&b.phase), ticket.id() == rounds.constant().stays,
             eyes.sees(rounds.constant().phase) >= ticket.value().round, ticket.value().round >= 0,
             phase == ticket.value().round % 2, mine.id() == ticket.id(), mine@ == ticket@,
+            moored(*eyes),
     {
         let now;
         open_atomic_invariant!(rounds => s => {
@@ -911,16 +918,17 @@ fn await_turn(b: &Barrier, op: usize, phase: u32, Tracked(rounds): Tracked<&Roun
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
 fn depart(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rounds>, Tracked(stay): Tracked<(Place, Inner)>,
-    Tracked(who): Tracked<Present>, Tracked(eyes): Tracked<&mut Eyes>)
+    Tracked(call): Tracked<Present>, Tracked(eyes): Tracked<&mut Eyes>)
     requires
-        present(who),
+        calls(call), moored(*old(eyes)),
         turns(b, rounds, inv), op == gate_flag(b.limit_minus_one), stays(stay.0, stay.1, rounds.constant()), stay.0.value().go,
+    ensures calm(*final(eyes)),
 {
     let ghost k = rounds.constant();
     let tracked (mut ticket, inner) = stay;
     let tracked mut guest = None;
     if op == 0 {
-        let Tracked(mine) = vm::enter(Tracked(who));
+        let Tracked(mine) = vm::enter(Tracked(call), Tracked(eyes));
         proof { guest = Some(mine); }
         let old;
         open_atomic_invariant!(rounds => s => {
@@ -934,6 +942,7 @@ fn depart(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(rounds):
         }
         loop
             invariant op == 0, guest is Some, guest->0.id() == vm::names().guests, eyes.sees(k.entering) >= ticket.value().at,
+                moored(*eyes),
         {
             let n = unsigned::observe(&b.entering);
             if n == 0 {
@@ -963,7 +972,7 @@ fn depart(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(rounds):
         rouse(at, barrier_wake(op));
     }
     if op == 0 {
-        let Tracked(_who) = vm::leave(Tracked(guest.tracked_unwrap()));
+        let Tracked(_call) = vm::leave(Tracked(guest.tracked_unwrap()), Tracked(eyes));
     }
 }
 
@@ -971,9 +980,9 @@ fn depart(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(rounds):
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
 fn meet(b: &Barrier, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rounds>, Tracked(share): Tracked<Share>,
-    Tracked(who): Tracked<Present>) -> (r: (bool, Tracked<Share>))
-    requires turns(b, rounds, inv), holds(share, inv, nothing()), present(who),
-    ensures r.1@.id() == share.id(), holds(r.1@, inv, nothing()),
+    Tracked(call): Tracked<Present>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: (bool, Tracked<Share>))
+    requires turns(b, rounds, inv), holds(share, inv, nothing()), calls(call), calm(*old(eyes)),
+    ensures calm(*final(eyes)), r.1@.id() == share.id(), holds(r.1@, inv, nothing()),
 {
     // Before the route, so that both compilers make the same code.
     let word = b.limit_minus_one;
@@ -984,37 +993,36 @@ fn meet(b: &Barrier, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rou
     let ghost (k, me) = (rounds.constant(), share.id());
     let tracked mut mine = Some(share);
     let tracked mut desk = None;
-    let tracked mut eyes = my_eyes();
     loop
-        invariant_except_break mine is Some, mine->0.id() == me, holds(mine->0, inv, nothing()), calm_but(eyes, unsigned::id(&b.gate)),
+        invariant_except_break mine is Some, mine->0.id() == me, holds(mine->0, inv, nothing()), calm_but(*eyes, unsigned::id(&b.gate)),
         invariant op == gate_flag(b.limit_minus_one), op == 0 || op == 128, turns(b, rounds, inv), k == rounds.constant(),
         ensures
             mine is Some, mine->0.id() == me, holds(mine->0, inv, owner()),
-            desk is Some, rests(desk->0, k, seen_by(eyes, k)), desk->0.stage@.clear, calm(eyes),
+            desk is Some, rests(desk->0, k, seen_by(*eyes, k)), desk->0.stage@.clear, calm(*eyes),
     {
-        let Tracked(inside) = gate_lock(&b.gate, op, Tracked(inv), Tracked(mine.tracked_unwrap()), Tracked(&mut eyes));
+        let Tracked(inside) = gate_lock(&b.gate, op, Tracked(inv), Tracked(mine.tracked_unwrap()), Tracked(eyes));
         let tracked (held, mut got) = inside;
-        let n = count_left(b, Tracked(inv), Tracked(rounds), Tracked(&mut got), Tracked(&mut eyes));
+        let n = count_left(b, Tracked(inv), Tracked(rounds), Tracked(&mut got), Tracked(eyes));
         if n == 0 {
             proof { mine = Some(held); desk = Some(got); }
             break;
         }
-        let Tracked(rest) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(held), Tracked(got), Tracked(&mut eyes));
+        let Tracked(rest) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(held), Tracked(got), Tracked(eyes));
         proof { mine = Some(rest); }
         doze(&b.leaving, op, n);
     }
     // Admission is serialized. A following generation cannot pass the gate
     // while any participant still needs to observe the current phase toggle.
     let tracked desk = desk.tracked_unwrap();
-    let phase = current(b, Tracked(inv), Tracked(rounds), Tracked(&desk), Tracked(&mut eyes));
-    let (serial, Tracked(desk), Tracked(stay)) = register(b, (limit, op), phase, Tracked(inv), Tracked(rounds), Tracked(desk), Tracked(&mut eyes));
+    let phase = current(b, Tracked(inv), Tracked(rounds), Tracked(&desk), Tracked(eyes));
+    let (serial, Tracked(desk), Tracked(stay)) = register(b, (limit, op), phase, Tracked(inv), Tracked(rounds), Tracked(desk), Tracked(eyes));
     let tracked (mut ticket, inner) = stay;
-    let Tracked(mine) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(mine.tracked_unwrap()), Tracked(desk), Tracked(&mut eyes));
+    let Tracked(mine) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(mine.tracked_unwrap()), Tracked(desk), Tracked(eyes));
     if !serial {
-        let Tracked(told) = await_turn(b, op, phase, Tracked(rounds), Tracked(ticket), Tracked(&mut eyes));
+        let Tracked(told) = await_turn(b, op, phase, Tracked(rounds), Tracked(ticket), Tracked(eyes));
         proof { ticket = told; }
     }
-    depart(b, op, Tracked(inv), Tracked(rounds), Tracked((ticket, inner)), Tracked(who), Tracked(&mut eyes));
+    depart(b, op, Tracked(inv), Tracked(rounds), Tracked((ticket, inner)), Tracked(call), Tracked(eyes));
     (serial, Tracked(mine))
 }
 
@@ -1047,11 +1055,16 @@ pub unsafe extern "C" fn pthread_barrier_wait(p: *mut Barrier) -> (r: i32)
     ensures r == 0 || r == -1,
 {
     // SAFETY: the caller's promise.
-    let (b, Tracked(inv), Tracked(rounds), Tracked(who)) = unsafe { live_barrier(p) };
+    let (b, Tracked(inv), Tracked(rounds)) = unsafe { live_barrier(p) };
+    // SAFETY: once in this call from C. The last assertion here is that a call on a
+    // barrier ends with calm eyes.
+    let Tracked(comer) = unsafe { seen::comer_at_rest() };
+    let tracked call = comer.body.call.tracked_unwrap();
+    let tracked mut eyes = comer.body.eyes;
     let tracked share = no_share(inv.constant().lock.book);
     let ghost me = share.id();
-    let (serial, Tracked(_share)) = meet(b, Tracked(inv), Tracked(rounds), Tracked(share), Tracked(who));
-    assert(_share.id() == me && holds(_share, inv, nothing()));
+    let (serial, Tracked(_share)) = meet(b, Tracked(inv), Tracked(rounds), Tracked(share), Tracked(call), Tracked(&mut eyes));
+    assert(_share.id() == me && holds(_share, inv, nothing()) && calm(eyes));
     if serial { -1 } else { 0 }
 }
 }

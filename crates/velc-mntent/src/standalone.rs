@@ -246,8 +246,9 @@ static SCRATCH: Locked<Scratch> = Locked::new(unused());
 #[unsafe(no_mangle)]
 extern "C" fn __velc_mntent_fork_gate(phase: i32) {
     if phase > 0 && SCRATCH.taken() {
-        // SAFETY: fork calls this in the child before it returns there.
-        SCRATCH.restart(&mut unsafe { Alone::claim() }, unused());
+        // SAFETY: fork calls this in the child before it returns there. It was another
+        // thread that read an entry, as this one was in fork.
+        unsafe { SCRATCH.restart(&mut Alone::claim(), unused()) };
     }
 }
 core::arch::global_asm!(".hidden __velc_mntent_fork_gate");

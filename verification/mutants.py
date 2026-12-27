@@ -159,10 +159,10 @@ ROWS = [
      "Tracked(no_share(inv.constant().lock.book))"),
     ("thread_sync_extra", "standalone.rs", "meet", "gate_lock(&b.gate, op,", "gate_lock(&b.gate, 128,"),
     # A thread sleeps, or goes away, with the gate.
-    ("thread_sync_extra", "standalone.rs", "meet", """        let Tracked(rest) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(held), Tracked(got), Tracked(&mut eyes));
+    ("thread_sync_extra", "standalone.rs", "meet", """        let Tracked(rest) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(held), Tracked(got), Tracked(eyes));
         proof { mine = Some(rest); }
 """, ""),
-    ("thread_sync_extra", "standalone.rs", "meet", "let Tracked(mine) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(mine.tracked_unwrap()), Tracked(desk), Tracked(&mut eyes));",
+    ("thread_sync_extra", "standalone.rs", "meet", "let Tracked(mine) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(mine.tracked_unwrap()), Tracked(desk), Tracked(eyes));",
      "let tracked mine = mine.tracked_unwrap();"),
     # A round begins before all have left the last one, or with the wrong counts.
     ("thread_sync_extra", "standalone.rs", "meet", "if n == 0 {", "if n != 0 {"),
@@ -175,8 +175,8 @@ ROWS = [
     ("thread_sync_extra", "standalone.rs", "await_turn", "if now != phase {", "if now == phase {"),
     ("thread_sync_extra", "standalone.rs", "meet", "if !serial {", "if serial {"),
     ("thread_sync_extra", "standalone.rs", "depart", "if op == 0 {\n        let Tracked(mine)", "if op != 0 {\n        let Tracked(mine)"),
-    ("thread_sync_extra", "standalone.rs", "depart", "        let Tracked(_who) = vm::leave(Tracked(guest.tracked_unwrap()));\n",
-     "        let Tracked(_who) = vm::leave(Tracked(guest.tracked_unwrap()));\n" * 2),
+    ("thread_sync_extra", "standalone.rs", "depart", "        let Tracked(_call) = vm::leave(Tracked(guest.tracked_unwrap()), Tracked(eyes));\n",
+     "        let Tracked(_call) = vm::leave(Tracked(guest.tracked_unwrap()), Tracked(eyes));\n" * 2),
     # The count of the threads that use shared memory.
     ("linux", VM, "leave", "if old == 1 {", "if old == 2 {"),
     ("linux", VM, "tell", "if n != 0 {", "if n == 0 {"),
@@ -197,7 +197,7 @@ ROWS = [
     Tracked(stay): Tracked<(Place, Inner)>, Tracked(one): Tracked<Present>, Tracked(two): Tracked<Present>, Tracked(eyes): Tracked<&mut Eyes>)
     requires
         turns(b, rounds, inv), op == gate_flag(b.limit_minus_one), stays(stay.0, stay.1, rounds.constant()), stay.0.value().go,
-        present(one), present(two),
+        calls(one), calls(two), moored(*old(eyes)),
 {
     depart(b, op, Tracked(inv), Tracked(rounds), Tracked(stay), Tracked(one), Tracked(eyes));
     depart(b, op, Tracked(inv), Tracked(rounds), Tracked(stay), Tracked(two), Tracked(eyes));
@@ -252,6 +252,14 @@ ROWS = [
     let _ = read(x, Relaxed, Tracked(&*p), Tracked(eyes));
     let _ = seen::swap(y, 1, Acquire, Tracked(q), Tracked(eyes));
 }"""),
+    # A release is enough for a later acquire, and not for a write that does neither.
+    ("thread_sync_extra", "standalone.rs", None, "", """fn after_a_release(x: &AtomicU32, y: &AtomicU32, Tracked(p): Tracked<&mut proof::word::Permission>,
+    Tracked(q): Tracked<&mut proof::word::Permission>, Tracked(eyes): Tracked<&mut Eyes>)
+    requires old(p).id() == unsigned::id(x), old(q).id() == unsigned::id(y), old(p).id() != old(q).id(), calm(*old(eyes)),
+{
+    let _ = seen::swap(x, 1, Release, Tracked(p), Tracked(eyes));
+    let _ = seen::swap(y, 2, Relaxed, Tracked(q), Tracked(eyes));
+}"""),
     ("thread_sync_extra", "standalone.rs", "depart", "&b.entering, AcqRel,", "&b.entering, Acquire,"),
     ("wait", "normal.rs", "uncount", "&m.waiters, SeqCst,", "&m.waiters, Acquire,"),
     # The words of a condition: what comes before the next write to the gate, and the
@@ -273,11 +281,14 @@ ROWS = [
     ("wait", "normal.rs", None, "", EYES_IN_INVARIANT),
     ("wait", "normal.rs", None, "", EYES_BESIDE_POINTERS),
     ("wait", "robust.rs", None, "", FALSE["many_threads"]),
-    ("thread_sync_extra", "velc-lock/src/seen.rs", None, "", FALSE["load_buffering"].replace("// NEW EYES", "proof { eyes = my_eyes(); }")),
+    ("thread_sync_extra", "velc-lock/src/seen.rs", None, "", FALSE["load_buffering"].replace("// NEW EYES", "let Tracked(new) = comer(); proof { eyes = new.body.eyes; }")),
     ("thread_sync_extra", "velc-lock/src/seen.rs", None, "", FALSE["load_buffering"]),
     ("random", "velc-lock/src/locked.rs", None, "", FALSE["two_owners"]),
     # A desk of another time, and two desks for one gate.
-    ("thread_sync_extra", "standalone.rs", "meet", "Tracked(held), Tracked(got), Tracked(&mut eyes)", "Tracked(held), Tracked(got), Tracked(&mut my_eyes())"),
+    ("thread_sync_extra", "standalone.rs", "meet", "        let Tracked(rest) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(held), Tracked(got), Tracked(eyes));",
+     """        let Tracked(new) = unsafe { seen::comer_at_rest() };
+        let tracked mut new = new.body.eyes;
+        let Tracked(rest) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(held), Tracked(got), Tracked(&mut new));"""),
     ("thread_sync_extra", "standalone.rs", None, "", """fn both(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(share): Tracked<Share>, Tracked(desk): Tracked<Desk>,
     Tracked(eyes): Tracked<&mut Eyes>)
     requires
@@ -299,11 +310,13 @@ ROWS = [
 {
     give_up_once(a, Tracked(inv), arrive_in_crowd(Tracked(inv)));
 }"""),
-    ("thread_sync_extra", "standalone.rs", None, "", """fn spin_twice(a: &AtomicU32, Tracked(inv): Tracked<&Spin>, Tracked(holder): Tracked<Holder>)
-    requires spins(a, inv), has_spin(holder, inv),
+    ("thread_sync_extra", "standalone.rs", None, "", """fn spin_twice(a: &AtomicU32, Tracked(inv): Tracked<&Spin>, Tracked(holder): Tracked<Holder>,
+    one: Tracked<Comer>, two: Tracked<Comer>)
+    requires
+        spins(a, inv), has_spin(holder, one@.body.eyes, inv), has_spin(holder, two@.body.eyes, inv), came(one@), came(two@),
 {
-    spin_give_back(a, Tracked(inv), Tracked(holder));
-    spin_give_back(a, Tracked(inv), Tracked(holder));
+    spin_give_back(a, Tracked(inv), Tracked(holder), one);
+    spin_give_back(a, Tracked(inv), Tracked(holder), two);
 }"""),
     # The function of the caller runs in a thread that was not chosen, or that has the
     # share of another control.
@@ -324,12 +337,12 @@ ROWS = [
     ("thread_sync_extra", "standalone.rs", "pthread_spin_lock", "    requires seated(p, 4),\n", "    requires p@.addr != 0,\n"),
     ("thread_sync_extra", "standalone.rs", "pthread_barrier_wait", "    requires seated(p, 8),\n", "    requires seated(p, 4),\n"),
     ("thread_sync_extra", "standalone.rs", "run_once", "Tracked(inv), Tracked(share));\n        proof { _mine = rest;", "Tracked(inv), arrive_in_crowd(Tracked(inv)));\n        proof { _mine = rest;"),
-    ("thread_sync_extra", "standalone.rs", "pthread_spin_lock", "let Tracked(_holder) = spin_wait(a, Tracked(inv));",
-     "let Tracked(got) = spin_try(a, Tracked(inv)).1; let tracked _holder = got.tracked_unwrap();"),
+    ("thread_sync_extra", "standalone.rs", "pthread_spin_lock", "let Tracked(_holder) = spin_wait(a, Tracked(inv), Tracked(&mut eyes));",
+     "let Tracked(got) = spin_try(a, Tracked(inv), Tracked(&mut eyes)).1; let tracked _holder = got.tracked_unwrap();"),
     ("thread_sync_extra", "standalone.rs", "pthread_spin_trylock", "told_spin(got,", "told_spin(!got,"),
     ("thread_sync_extra", "standalone.rs", "spin_give_back", "a, 0, Release", "a, TAKEN, Release"),
     # The owner gives back what it did not see itself take.
-    ("thread_sync_extra", "standalone.rs", "spin_wait", "place: place.tracked_unwrap(), eyes }", "place: place.tracked_unwrap(), eyes: my_eyes() }"),
+    ("thread_sync_extra", "standalone.rs", "spin_wait", "            if got.is_ok() {", "            if got.is_ok() {\n let Tracked(new) = unsafe { seen::comer() }; proof { *eyes = new.body.eyes; }"),
     ("thread_sync_extra", "standalone.rs", "begin_once", "a, 0, 1, Acquire", "a, 1, 1, Acquire"),
     ("thread_sync_extra", "standalone.rs", "begin_once", "return (false, Tracked(mine),", "return (true, Tracked(mine),"),
     # It returns while another thread is still in the function.
@@ -359,7 +372,7 @@ ROWS = [
     # A waiter that was signaled uses the condition, or returns before its node is free.
     ("wait", "cond.rs", "wait_in_list", "state, WAITING, LEAVING, AcqRel", "state, SIGNALED, LEAVING, AcqRel"),
     ("wait", "cond.rs", "wait_in_list", "    if got.is_ok() {\n        let tracked Prize", "    if got.is_err() {\n        let tracked Prize"),
-    ("wait", "cond.rs", "wait_in_list", "let Tracked(given) = withdraw(gate, head, tail, node, Tracked(inv), Tracked(member), Tracked(eyes));",
+    ("wait", "cond.rs", "wait_in_list", "let Tracked(given) = withdraw(gate, head, tail, node, Tracked(inv), Tracked(member), Tracked(&mut eyes));",
      "let Tracked(given): Tracked<Gift> = Tracked(proof_from_false());"),
     ("wait", "cond.rs", "wait_in_list", "word: ready, done: 1, until: ptr::null()", "word: ready, done: 1, until"),
     ("wait", "cond.rs", "withdraw", "if left.addr() == 0 {", "if left.addr() != 0 {"),
@@ -418,12 +431,12 @@ ROWS = [
     ("wait", "normal.rs", "get", "Ok(_) => return (0,", "Ok(_) => return (16,"),
     ("wait", "normal.rs", "get", "return (16, Tracked(share)", "return (0, Tracked(share)"),
     ("wait", "normal.rs", "get", "return (35, Tracked(share)", "return (0, Tracked(share)"),
-    ("wait", "normal.rs", "unlock", "let Tracked(_share) = give_back(m, shared, Tracked(inv), Tracked(own));",
+    ("wait", "normal.rs", "unlock", "let Tracked(_share) = give_back(m, shared, Tracked(inv), Tracked(own), Tracked(&mut body.eyes));",
      "let Tracked(_share): Tracked<Share> = Tracked(own.share);"),
     # A caller gives the mutex back twice, or one that it does not own.
-    ("wait", "normal.rs", "unlock", "let Tracked(_share) = give_back(m, shared, Tracked(inv), Tracked(own));",
-     "give_back(m, shared, Tracked(inv), Tracked(own)); let Tracked(_share) = give_back(m, shared, Tracked(inv), Tracked(own));"),
-    ("wait", "standalone.rs", "mutex_unlock", "requires normal::plain(m) ==> normal::holds(held@, m),", ""),
+    ("wait", "normal.rs", "unlock", "let Tracked(_share) = give_back(m, shared, Tracked(inv), Tracked(own), Tracked(&mut body.eyes));",
+     "give_back(m, shared, Tracked(inv), Tracked(own), Tracked(&mut body.eyes)); let Tracked(_share) = give_back(m, shared, Tracked(inv), Tracked(own), Tracked(&mut body.eyes));"),
+    ("wait", "standalone.rs", "mutex_unlock", "requires normal::plain(m) ==> normal::holds(held@, old(body).eyes, m), able(*old(body)),", "requires able(*old(body)),"),
     ("wait", "standalone.rs", "unlock_answer", "if m.kind & 12 != 0 {", "if m.kind & 8 != 0 {"),
     ("wait", "standalone.rs", "unlock_special", "kind & 12 == 12", "kind & 12 == 4"),
     ("wait", "standalone.rs", "unlock_special", "kind & 8 != 0 {\n        pi", "kind & 4 != 0 {\n        pi"),
@@ -451,9 +464,9 @@ ROWS = [
 {
     read(a, SeqCst, Tracked(p), Tracked(eyes)).0
 }"""),
-    ("wait", "normal.rs", "count", "                own = on_sure(&mut c, own, inv.constant(), place);", """
+    ("wait", "normal.rs", "count", "                own = on_sure(&mut c, own, *eyes, inv.constant(), place);", """
                 let last = super::proof::word::log(c.waiters).len() - 1;
-                own = on_sure(&mut c, own, inv.constant(), last);"""),
+                own = on_sure(&mut c, own, *eyes, inv.constant(), last);"""),
     ("wait", "normal.rs", "count", "if waiting == 0 {", "if waiting <= 1 {"),
     ("wait", "normal.rs", "attempt", "want, Acquire,", "want, Relaxed,"),
     ("wait", "normal.rs", "sleep", "expected, Release,", "expected, Relaxed,"),
@@ -2527,8 +2540,8 @@ else:
 REJECTED = re.compile(r"^error: (postcondition|precondition|invariant|assertion|loop invariant|possible|"
                       r"unable to prove|could not prove termination|decreases|requires|`bit_vector` assertion|(?:constructed )?value may fail to meet|cannot show (?:invariant|atomic precondition) holds)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 
-# Used twice, or given to other threads.
-MOVED = re.compile(r"^error\[(?:E0382\]|E0277\]: `[^`\n]*` cannot be (?:(?:sent|shared) between threads|unpinned))[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
+# Used twice, given to other threads, or without the promise that it asks for.
+MOVED = re.compile(r"^error\[(?:E0382\]|E0133\]|E0277\]: `[^`\n]*` cannot be (?:(?:sent|shared) between threads|unpinned))[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 
 
 def body(text, name):
