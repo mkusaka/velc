@@ -55,14 +55,19 @@ pub(crate) open spec fn valued<T>(cells: Cells<T>, n: int) -> bool {
     forall|i: int| #![trigger cells.map[i]] 0 <= i < n ==> cells.map[i].is_init()
 }
 
-/// An element can be here.
-pub(crate) open spec fn pointing<T>(data: *mut T) -> bool {
+/// Not null, and at a multiple of the alignment.
+pub(crate) open spec fn aligned<T>(data: *mut T) -> bool {
     data@.addr != 0 && data@.addr as int % vstd::layout::align_of::<T>() as int == 0
 }
 
 /// A C caller can have `n` elements here.
 pub(crate) open spec fn lendable<T>(data: *mut T, n: int) -> bool {
-    n == 0 || pointing(data) && data@.addr + n * width::<T>() <= usize::MAX
+    n == 0 || aligned(data) && data@.addr + n * width::<T>() <= usize::MAX
+}
+
+/// An element can be here: it ends in front of the end of the address space, too.
+pub(crate) open spec fn pointing<T>(data: *mut T) -> bool {
+    lendable(data, 1)
 }
 
 /// The size of an array for which the C caller says `n`. A caller may say `SIZE_MAX` for
@@ -979,7 +984,7 @@ pub(crate) unsafe fn string<'a, T: End>(at: *const T) -> (r: (Ghost<int>, Tracke
 #[inline(always)]
 fn cells_of(s: &[u8]) -> (r: (*const u8, Tracked<&Cells<u8>>))
     ensures
-        pointing(r.0 as *mut u8), holds(*r.1@, r.0 as *mut u8, s.len() as int), valued(*r.1@, s.len() as int),
+        aligned(r.0 as *mut u8), holds(*r.1@, r.0 as *mut u8, s.len() as int), valued(*r.1@, s.len() as int),
         forall|i: int| 0 <= i < s.len() ==> (#[trigger] r.1@.map[i]).value() == s@[i],
 {
     (s.as_ptr(), Tracked::assume_new())
@@ -989,7 +994,7 @@ fn cells_of(s: &[u8]) -> (r: (*const u8, Tracked<&Cells<u8>>))
 #[verifier::external_body]
 #[inline(always)]
 fn slice_of(at: *const u8, n: usize, Tracked(cells): Tracked<&Cells<u8>>) -> (r: &[u8])
-    requires n <= isize::MAX, pointing(at as *mut u8), holds(*cells, at as *mut u8, n as int), valued(*cells, n as int),
+    requires n <= isize::MAX, aligned(at as *mut u8), holds(*cells, at as *mut u8, n as int), valued(*cells, n as int),
     ensures r.len() == n, forall|i: int| 0 <= i < n ==> #[trigger] r@[i] == cells.map[i].value(),
 {
     // SAFETY: the precondition.

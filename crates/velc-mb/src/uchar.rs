@@ -46,7 +46,7 @@ fn join_low(w:u32,c:u16)->(r:Option<u32>)
 /// but at most `n`, have a value and do not change.
 #[inline(always)]
 unsafe fn receive16(d:*mut u16,s:*const u8,n:usize,w:&mut u32,utf:bool)->usize
- requires d@.addr!=0 ==> d@.addr%2==0 && d@.addr+2<=usize::MAX,n!=0 ==> s@.addr!=0
+ requires d@.addr!=0 ==> d@.addr%2==0 && d@.addr+2<=usize::MAX,n!=0 ==> 0<s@.addr<usize::MAX
 {
  proof{layouts();}
  if pending_low(*w) {

@@ -689,7 +689,7 @@ fn lookup(list: &mut List, canon: &mut Canon, name: Option<&[u8]>, family: i32, 
 /// As for `__velc_lookup_name`.
 #[inline(always)]
 unsafe fn look_up(list: *mut Address, canon: *mut u8, name: *const u8, family: i32, flags: i32) -> i32
-    requires lendable(list, MAX_ADDRESSES as int), lendable(canon, 256),
+    requires lendable(list, MAX_ADDRESSES as int), lendable(canon, 256), name@.addr < usize::MAX,
 {
     proof { layouts(); }
     // SAFETY: caller contract.

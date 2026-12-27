@@ -125,7 +125,7 @@ impl Set {
 }
 
 /// A unit in memory has so many bytes.
-spec fn unit(wide:bool)->int {if wide{4}else{1}}
+pub(super) open spec fn unit(wide:bool)->int {if wide{4}else{1}}
 /// The right to the storage at `at`, which `malloc` or `realloc` gave.
 #[verifier::external_body]
 tracked struct Block {_p:core::marker::PhantomData<*mut u8>}
@@ -185,14 +185,22 @@ impl Array {
     uninterp spec fn unit(self)->int;
     uninterp spec fn next(self)->int;
 }
+/// The C caller has units of so many bytes at `at`, as many as the item needs with the zero
+/// behind it. Only `promised` says so.
+pub(super) uninterp spec fn enough(at:*mut u8,unit:int)->bool;
+/// A destination without storage of its own: null, or an aligned array that is long enough.
+/// Its first unit ends in front of the end of the address space.
+pub(super) open spec fn receives(at:*mut u8,unit:int)->bool {
+    at@.addr==0 || enough(at,unit) && at@.addr as int%unit==0 && at@.addr+unit<=usize::MAX
+}
 /// The array of the C caller.
 ///
 /// # Safety
-/// `at` is null or an array of `unit` bytes each, aligned, with a place for each unit of
-/// the item and for the zero behind it. Nobody else uses it.
+/// `receives` says what `at` is. Nobody else uses the array.
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn array(at:*mut u8,Ghost(unit):Ghost<int>)->(r:Tracked<Array>)
+    requires receives(at,unit)
     ensures r@.at()==at,r@.unit()==unit,r@.next()==0
 {
     let _=at;
@@ -358,11 +366,11 @@ fn complete(state:&[u32;2])->bool {
 /// array, or with `allocate` a slot for the storage.
 ///
 /// # Safety
-/// `dest` is as said, big enough for the item, and nobody else uses it.
+/// `dest` is as said, and nobody else uses it.
 #[verifier::exec_allows_no_decreases_clause]
 pub(super) unsafe fn field<S:Source>(c:&mut Item<S>,set:&Set,chars:Option<usize>,wide:bool,allocate:bool,dest:*mut u8)
     ->Result<(),Fail>
-    requires allocate ==> lendable(dest as *mut *mut u8,1)
+    requires if allocate {lendable(dest as *mut *mut u8,1)} else {receives(dest,unit(wide))}
 {
     let at=if allocate {null_mut()} else {dest};
     let array=unsafe {array(at,Ghost(unit(wide)))};

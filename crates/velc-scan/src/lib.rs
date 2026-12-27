@@ -553,10 +553,12 @@ unsafe fn scan<S:Source>(c:&mut Item<S>,f:&[u8],args:&mut Args,matches:&mut i32)
             let chars=if code==99 {Some(width)} else {None};
             let allocate=spec.allocate&&dest.addr()!=0;
             if allocate {
-                unsafe {promised(dest,Size::Long)};
-                proof {super::caller::layouts();}
+                unsafe {promised(dest,Ghost(Size::Long))};
+            } else {
+                unsafe {promised(dest,Ghost(if size is Long {Size::Int} else {Size::Byte}))};
             }
-            unsafe {text::field(c,&set,chars,size==Size::Long,allocate,dest)}?;
+            proof {super::caller::layouts();}
+            unsafe {text::field(c,&set,chars,matches!(size,Size::Long),allocate,dest)}?;
         } else if listed(code) {
             unsafe {converted(c,code,size,dest)}?;
         }
@@ -566,22 +568,23 @@ unsafe fn scan<S:Source>(c:&mut Item<S>,f:&[u8],args:&mut Args,matches:&mut i32)
     }
     Ok(())
 }
-/// The object that an argument points to.
+/// The object that an argument points to, or the array for the characters of an item.
 ///
 /// # Safety
-/// The caller gave an object of the size that the format names.
+/// The caller gave null or an object of the size that the format names, and for %c, %s
+/// and %[ as many of them as the item needs.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn promised(dest:*mut u8,size:Size)
-    ensures fits(dest,size)
-{let _=(dest,size);}
+unsafe fn promised(dest:*mut u8,Ghost(size):Ghost<Size>)
+    ensures fits(dest,size),dest@.addr!=0 ==> text::enough(dest,extent(size))
+{let _=dest;}
 /// %n.
 ///
 /// # Safety
 /// As for `promised`.
 #[inline(always)]
 unsafe fn number_read(dest:*mut u8,size:Size,read:usize) {
-    unsafe {promised(dest,size)};
+    unsafe {promised(dest,Ghost(size))};
     unsafe {store(dest,size,read as u64)};
 }
 /// A number of the format.
@@ -590,7 +593,7 @@ unsafe fn number_read(dest:*mut u8,size:Size,read:usize) {
 /// As for `promised`.
 #[inline(always)]
 unsafe fn converted<S:Source>(c:&mut Item<S>,code:u8,size:Size,dest:*mut u8)->Result<(),Fail> {
-    unsafe {promised(dest,if code==112 {Size::Long} else {size})};
+    unsafe {promised(dest,Ghost(if code==112 {Size::Long} else {size}))};
     unsafe {number(c,code,size,dest)}
 }
 }
