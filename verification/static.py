@@ -419,7 +419,7 @@ trust = {
     ("avl", "order"): {"Order", "compare", "Calls", "visit", "Heir", "take"},
     ("avl", "tree"): {"kept", "lent", "seen", "given"},
     # errno, a string, calloc, the object of the C caller and its table.
-    ("search", "table"): {"set_err", "key", "zeroed", "field", "kept"},
+    ("search", "table"): {"key", "zeroed", "field", "kept"},
     # The array of the C caller, and its function that compares.
     ("search", "array"): {"lend", "Test", "matches", "store"},
     # errno, directory streams, stat, chdir, a descriptor, and the function of the C caller.

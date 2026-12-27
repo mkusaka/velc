@@ -28,7 +28,7 @@ macro_rules! linked {
     ($($name:ident)+) => { $($name! { declare })+ };
 }
 macro_rules! defined {
-    ($($name:ident)+) => { $($name! { check })+ };
+    ($($name:ident)+) => { $($name! { compare })+ };
 }
 
 /// The caller's side of an entry.
@@ -70,7 +70,7 @@ macro_rules! declare {
 
 /// The side of the definition. Nothing calls the function that is made here, so it
 /// is in no object.
-macro_rules! check {
+macro_rules! compare {
     ($(#[$note:meta])* plain fn $name:ident($($p:ident: $t:ty),*) -> $u:ty) => {
         const _: extern "C" fn($($t),*) -> $u = $name;
     };

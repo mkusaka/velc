@@ -1,5 +1,5 @@
 //! The table of `hsearch`: its memory, and that a search meets the entry of a key.
-use super::{checked_span, hash_step, heap, index, probe_step, slots, threshold};
+use super::{checked_span, errno::set_errno, hash_step, heap, index, probe_step, slots, threshold};
 use core::{
     ffi::{CStr, c_char, c_void},
     ptr::null_mut,
@@ -18,7 +18,6 @@ pub struct Own;
 
 unsafe extern "C" {
     fn calloc(n: usize, width: usize) -> *mut c_void;
-    fn __errno_location() -> *mut i32;
 }
 
 verus! {
@@ -243,13 +242,6 @@ impl Own {
     pub closed spec fn slot(self, i: int) -> *mut Entry {
         heap::place(self.table.value().entries, i)
     }
-}
-
-#[verifier::external_body]
-#[inline(always)]
-pub(crate) fn set_err(e: i32) {
-    // SAFETY: errno of this thread.
-    unsafe { __errno_location().write(e) }
 }
 
 /// The bytes of a key.
@@ -493,7 +485,7 @@ fn create(request: usize) -> (r: (*mut Table, Tracked<Option<Own>>))
         && forall|i: int| 0 <= i < (r.1@->0).entries().len() ==> !full(#[trigger] (r.1@->0).entries()[i]),
 {
     let Some(len) = capacity(request) else {
-        set_err(12);
+        set_errno(12);
         return (null_mut(), Tracked(None));
     };
     let (t, Tracked(memory)) = heap::fresh::<Table>();
@@ -553,7 +545,7 @@ fn find(item: Entry, new: bool, t: *mut Table, Tracked(own): Tracked<&mut Own>) 
     let ghost (n, i) = place;
     if at.addr() == 0 {
         proof { absent(a, k@, len as int); }
-        set_err(12);
+        set_errno(12);
         return (at, Ghost(0));
     }
     broadcast use vstd::set_lib::range_set_properties;
@@ -597,7 +589,7 @@ fn grow(item: Entry, k: &[u8], hashed: usize, used: usize, t: *mut Table, Tracke
 {
     let ghost a = own.entries();
     let Some(new) = capacity(2 * used) else {
-        set_err(12);
+        set_errno(12);
         return (null_mut(), Ghost(0));
     };
     let (to, Tracked(block)) = zeroed(new);
@@ -615,7 +607,7 @@ fn grow(item: Entry, k: &[u8], hashed: usize, used: usize, t: *mut Table, Tracke
     };
     if at.addr() == 0 {
         discard(to, Ghost(new), Tracked(block));
-        set_err(12);
+        set_errno(12);
         return (null_mut(), Ghost(0));
     }
     let ghost (n, i) = place;
@@ -712,7 +704,7 @@ pub unsafe fn search(item: Entry, new: bool, h: *mut Hdata) -> *mut Entry
     let (at, Tracked(cell), Tracked(own)) = unsafe { kept(h) };
     let t = *ptr_ref(at, Tracked(&cell));
     if t.addr() == 0 {
-        set_err(22);
+        set_errno(22);
         return null_mut();
     }
     let tracked mut own = own.tracked_unwrap();

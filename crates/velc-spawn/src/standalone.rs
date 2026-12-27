@@ -12,6 +12,8 @@ mod actions;
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
 mod child;
+#[path = "../../velc-contract/src/errno.rs"]
+mod errno;
 #[path = "../../velc-regex/src/heap.rs"]
 mod heap;
 use actions::{Actions, Order, Walk};
@@ -38,7 +40,6 @@ const _: () = assert!(
 );
 
 unsafe extern "C" {
-    fn __errno_location() -> *mut i32;
     fn __velc_abort_fork_gate(before: bool);
     fn __velc_clone_raw(
         func: extern "C" fn(*mut c_void) -> i32,
@@ -434,13 +435,11 @@ unsafe fn spawn(
     // SAFETY: the array has room for two descriptors.
     let e = err(unsafe { raw(293, (&raw mut fds) as usize, 0x80000, 0, 0) });
     if e != 0 {
-        // SAFETY: the gate was closed above, errno of this thread, and a word of
-        // this frame.
-        unsafe {
-            __velc_abort_fork_gate(false);
-            __errno_location().write(e);
-            let _ = sigmask(2, &raw const old, ptr::null_mut());
-        }
+        // SAFETY: the gate was closed above.
+        unsafe { __velc_abort_fork_gate(false) };
+        errno::set_errno(e);
+        // SAFETY: a word of this frame.
+        let _ = unsafe { sigmask(2, &raw const old, ptr::null_mut()) };
         return e;
     }
     let mut start_info = Start {

@@ -5,9 +5,9 @@ crates/velc-alloc/src/allocator.rs:Drawer::empty	common	da89290c6565	allocator/d
 crates/velc-alloc/src/allocator.rs:Drawer::put	common	56eea5e95296	allocator/drawer	
 crates/velc-alloc/src/allocator.rs:Drawer::take	common	3ce0bf8c7d65	allocator/drawer	
 crates/velc-alloc/src/allocator.rs:set_errno	common	cbd3ab2adf95	allocator/allocator_errno	
-crates/velc-alloc/src/block.rs:remap	common	e6eefbb09896	allocator/remapped_block	
-crates/velc-alloc/src/guarded.rs:Guarded::new	common	c8c123f693f2	allocator/guarded_state	
-crates/velc-alloc/src/guarded.rs:Guarded::open	common	50729ce85696	allocator/guarded_state	
+crates/velc-alloc/src/block.rs:remap	common	ee8609fc100d	allocator/remapped_block	
+crates/velc-alloc/src/guarded.rs:Guarded::new	common	87657e7ff701	allocator/guarded_state	
+crates/velc-alloc/src/guarded.rs:Guarded::open	common	12c1d4bb8c82	allocator/guarded_state	
 crates/velc-alloc/src/memory.rs:copy	common	e3b2f7773d9e	allocator/zero_and_copy	
 crates/velc-alloc/src/memory.rs:map	common	2a8004b912d4	allocator/mapping	
 crates/velc-alloc/src/memory.rs:unmap	common	46390ebc92f5	allocator/mapping	
@@ -54,6 +54,8 @@ crates/velc-cat/src/standalone.rs:fill	common	553cc6f51e04	cat/cat_files
 crates/velc-cat/src/standalone.rs:open_file	common	7c93ba51e612	cat/cat_files	
 crates/velc-cat/src/standalone.rs:region	common	cfacd4c2408e	cat/cat_region	
 crates/velc-cat/src/standalone.rs:status	common	1dbfbc1fb1da	cat/cat_files	
+crates/velc-contract/src/errno.rs:load	common	b50aad098a5a	mntent/entry_errno	
+crates/velc-contract/src/errno.rs:store	common	1cd6c4a75f0d	mntent/entry_errno	
 crates/velc-dirfd/src/io.rs:Errno::get	common	700ebe23bb03	dirfd/dirfd_errno	
 crates/velc-dirfd/src/io.rs:Errno::new	common	70092665c5fe	dirfd/dirfd_errno	
 crates/velc-dirfd/src/io.rs:Errno::set	common	90042646664e	dirfd/dirfd_errno	
@@ -79,9 +81,7 @@ crates/velc-ftw/src/system.rs:Here::leave	common	878eaf245d25	ftw/current_direct
 crates/velc-ftw/src/system.rs:Here::new	common	390477370348	ftw/current_directory	
 crates/velc-ftw/src/system.rs:enter	common	92cf5d196825	ftw/current_directory	
 crates/velc-ftw/src/system.rs:enter_root	common	5033314d52e7	ftw/current_directory	
-crates/velc-ftw/src/system.rs:err	common	4ddb8128cbd6	ftw/error_word	
 crates/velc-ftw/src/system.rs:look	common	613200286122	ftw/file_facts	
-crates/velc-ftw/src/system.rs:seterr	common	70157d81662f	ftw/error_word	
 crates/velc-glob/src/standalone.rs:wordfree_release_slot	common	65d07984d3fe	glob/word_slot	
 crates/velc-glob/src/system.rs:Dir::close	common	12f43b23db58	glob/glob_directory	
 crates/velc-glob/src/system.rs:Dir::open	common	3f373ff66589	glob/glob_directory	
@@ -125,9 +125,16 @@ crates/velc-ldso/src/stores.rs:target	common	3505118c2a26	ldso/loader_places
 crates/velc-ldso/src/tables.rs:image	common	6d1238129d3a		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-ldso/src/tables.rs:image_with	common	c6ed633f29f6		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-ldso/src/tables.rs:string	common	8ba8350c24c7		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-lock/src/alone.rs:Alone::claim	common	1043c6193609	runtime/settled_value random/locked_state	
+crates/velc-lock/src/alone.rs:Settled::get	common	a1713327f340	runtime/settled_value	
+crates/velc-lock/src/alone.rs:Settled::new	common	6fec4051db4e	runtime/settled_value	
+crates/velc-lock/src/alone.rs:Settled::set	common	420d09c22bfb	runtime/settled_value	
 crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wait	common	e37cd239ac63		its contract is only about ghost steps: the order in which the word and the queue of the kernel change
 crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wake	common	3be59bd7acae		its contract is only about the ghost queue of the kernel
 crates/velc-lock/src/lib.rs:pause	common	134a2eef9c95		a hint to the processor: no result and no contract
+crates/velc-lock/src/locked.rs:Locked::new	common	87ad5b21ff5f	random/locked_state	
+crates/velc-lock/src/locked.rs:Locked::open	common	28f8b9bc2e82	random/locked_state	
+crates/velc-lock/src/locked.rs:Locked::restart	common	74c4fad2c7f1	random/locked_state	
 crates/velc-lock/src/proof.rs:live_signed	common	a59b7bbe8e91		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-lock/src/proof.rs:live_unsigned	common	d8a9e81767c8		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-lock/src/seen.rs:add_one	common	b8a14d3d4864	wait/seen_word	
@@ -211,6 +218,7 @@ crates/velc-procfd/src/standalone.rs:errno	common	b8c5408fa66e	procfd/descriptor
 crates/velc-procfd/src/standalone.rs:places	common	989f67e9aba4	procfd/descriptor_facts	
 crates/velc-procfd/src/standalone.rs:target	common	1aa8e7c09e20	procfd/descriptor_facts	
 crates/velc-procfd/src/standalone.rs:terminal	common	6a14376b942c	procfd/descriptor_facts	
+crates/velc-random/src/standalone.rs:first	common	e8e3b94db8df	random/first_ring	
 crates/velc-regex/src/chars.rs:class_of	common	c48b5bc3c10e	regex/regex_class	
 crates/velc-regex/src/chars.rs:string	common	4917482ea0c9	regex/regex_class	
 crates/velc-regex/src/heap.rs:obtain	common	ebd5d1ae9a4d	regex/regex_blocks	
@@ -256,6 +264,8 @@ crates/velc-rt/src/environment.rs:environ	common	14469c2ce207		ghost: it returns
 crates/velc-rt/src/environment.rs:read_byte	common	1c92bae13ac5	runtime/start_strings	
 crates/velc-rt/src/environment.rs:record	common	a07e1e0d1043	runtime/start_strings	
 crates/velc-rt/src/environment.rs:string	common	6150e02d386d		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-rt/src/lib.rs:errno_pointer	common	ee8ea824ef95	runtime/own_errno_word	
+crates/velc-rt/src/lib.rs:open_path	common	aff2c297b16b	runtime/open_named_file	
 crates/velc-scan/src/lib.rs:<&Stream as Source>::back	common	c88982ca5a89	scan/scan_stream	
 crates/velc-scan/src/lib.rs:<&Stream as Source>::read	common	9a18e13e1544	scan/scan_stream	
 crates/velc-scan/src/lib.rs:Args::again	common	469ae77cd24f	scan/scan_arguments	
@@ -279,7 +289,6 @@ crates/velc-search/src/array.rs:Test::store	common	ff67e1eb06e1	search/array_sto
 crates/velc-search/src/table.rs:field	common	976846424194	search/table_field	
 crates/velc-search/src/table.rs:kept	common	3ba04e065472	search/table_field	
 crates/velc-search/src/table.rs:key	common	adb7c3190a69	search/table_key	
-crates/velc-search/src/table.rs:set_err	common	aae77fe08fa6	search/table_errno	
 crates/velc-search/src/table.rs:zeroed	common	642747bfdfc7	search/table_slots	
 crates/velc-sem/src/standalone.rs:cancel_state	common	09205a71d609	sem/sem_cancel	
 crates/velc-sem/src/standalone.rs:cancellation_point	common	b1e42ccff4d1	sem/sem_cancel	

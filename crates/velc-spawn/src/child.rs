@@ -4,7 +4,7 @@ use super::{
     CHDIR, CLOSE, DUP, OPEN, RESETIDS, SETPGROUP, SETSID, SETSIGDEF, SETSIGMASK,
     actions::{Order, Step, Walk},
     caller::Text,
-    dup_kind, err, inherit_flags, mask_value, preserve_pipe, raw, set_has, sigmask, wants,
+    dup_kind, err, errno, inherit_flags, mask_value, preserve_pipe, raw, set_has, sigmask, wants,
 };
 use core::{
     ffi::c_char,
@@ -25,7 +25,6 @@ struct KernelSigaction {
 unsafe extern "C" {
     static __velc_handled_signals: AtomicU64;
     fn __execvpe(p: *const c_char, argv: Strings, env: Strings) -> i32;
-    fn __errno_location() -> *mut i32;
 }
 
 verus! {
@@ -121,16 +120,15 @@ pub struct Program {
 unsafe fn replace(p: &Program) -> i32 {
     // Like the program's own exec functions, a failure also sets errno. The
     // caller sees that, because the memory is shared.
-    // SAFETY: the contract, and errno of the thread that waits.
-    unsafe {
-        let errno = __errno_location();
-        if p.search {
-            __execvpe(p.file, p.argv, p.env);
-        } else {
-            errno.write(err(raw(59, p.file as usize, p.argv as usize, p.env as usize, 0)));
-        }
-        errno.read()
+    if p.search {
+        // SAFETY: the contract.
+        unsafe { __execvpe(p.file, p.argv, p.env) };
+    } else {
+        // SAFETY: the contract.
+        let result = unsafe { raw(59, p.file as usize, p.argv as usize, p.env as usize, 0) };
+        errno::set_errno(err(result));
     }
+    errno::errno()
 }
 
 #[inline(always)]

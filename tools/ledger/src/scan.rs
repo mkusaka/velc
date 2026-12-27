@@ -1359,7 +1359,7 @@ impl Found {
         let functions = json::list(&self.functions, |f| {
             format!(
                 "{{\"path\":{},\"name\":{},\"unsafe\":{},\"exported\":{},\"symbol\":{},\"verus\":{},\"ghost\":{},\
-                 \"trusted\":{},\"requires\":{},\"raw\":{},\"plain\":{},\"condition\":{},\"digest\":{},\"cfg\":{},\"mentions\":{},\"types\":{}}}",
+                 \"trusted\":{},\"requires\":{},\"raw\":{},\"plain\":{},\"condition\":{},\"digest\":{},\"contract\":{},\"cfg\":{},\"mentions\":{},\"types\":{}}}",
                 json::text(&f.path),
                 json::text(&f.name),
                 f.unsafe_,
@@ -1373,6 +1373,7 @@ impl Found {
                 f.plain,
                 json::text(&f.condition),
                 json::text(&f.digest),
+                json::text(&f.contract),
                 json::texts(&f.cfg),
                 json::texts(&f.mentions),
                 json::texts(&f.types)

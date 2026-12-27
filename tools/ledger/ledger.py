@@ -684,6 +684,70 @@ def contracts(rows):
             row["provable"] = ways.pop()
 
 
+def place_of(row):
+    return f"{row['_place'][0]}:{row['function']}"
+
+
+def checks(rows, facts, files):
+    """Joins what tests, fuzzing and mutation say about a function. None of it is a proof.
+
+    `files` is {name: text} of docs/porting/checks. Returns the lines as dicts.
+    """
+    known = {f"{path}:{f['path']}" for path, fact in facts.items() for f in fact["functions"]}
+    known.update(map(place_of, rows))
+    found, seen, errors = [], set(), []
+    for name, text in sorted(files.items()):
+        lines = [l.split("\t") for l in text.splitlines() if l and not l.startswith("#")]
+        if not lines or lines[0] != CHECK_COLUMNS:
+            raise Stop(f"{CHECKS}/{name}: the first line must be: {' '.join(CHECK_COLUMNS)}")
+        for line in lines[1:]:
+            if len(line) != len(CHECK_COLUMNS):
+                errors.append(f"{name}: {line[0]}: {len(line)} columns")
+                continue
+            check = dict(zip(CHECK_COLUMNS, line))
+            place = check["place"]
+            if place not in known:
+                errors.append(f"{name}: {place}: no such function")
+            if check["result"] not in RESULTS:
+                errors.append(f"{name}: {place}: result {check['result']!r}")
+            if not check["tool"] or not check["check"] and check["result"] != "not-executable":
+                errors.append(f"{name}: {place}: needs a tool and a check")
+            if check["result"] in ("found", "not-executable") and not check["note"]:
+                errors.append(f"{name}: {place}: {check['result']} needs a note")
+            if (same := tuple(line[:3])) in seen:
+                errors.append(f"{name}: {place}: {check['tool']} {check['check']} twice")
+            seen.add(same)
+            found.append(check)
+    if errors:
+        raise Stop(f"{CHECKS}:\n  " + "\n  ".join(errors))
+    by_place = collections.defaultdict(dict)
+    for check in found:
+        # What did not run has checked nothing.
+        if check["result"] != "not-executable":
+            by_place[check["place"]].setdefault((check["tool"], check["result"]), []).append(check["check"])
+    for row in rows:
+        parts = []
+        for (tool, result), names in sorted(by_place.get(place_of(row), {}).items()):
+            names = sorted(names)
+            more = f" and {len(names) - 3} more" if len(names) > 3 else ""
+            parts.append(f"{tool}: {', '.join(names[:3])}{more}" + ("" if result == "ok" else f" ({result})"))
+        row["checked by"] = "; ".join(parts)
+    return found
+
+
+def check_table(rows, found):
+    """Functions by tool and result; and the shipped rows in functions that a tool ran."""
+    body = []
+    for tool in sorted({c["tool"] for c in found}):
+        mine = [c for c in found if c["tool"] == tool]
+        ran = {c["place"] for c in mine if c["result"] != "not-executable"}
+        near = sum(r["context"] == "shipped" and place_of(r) in ran for r in rows)
+        body.append([tool, *(len({c["place"] for c in mine if c["result"] == v}) for v in RESULTS), len({c["place"] for c in mine}), near])
+    return ("\n## Checks at run time\n\nFunctions in `docs/porting/checks/`, by tool. A check is evidence and no proof: nothing here is counted above. "
+            "A function with several results counts under each.\n\n" +
+            grid(["tool", *RESULTS, "functions", "shipped rows in functions that ran"], body))
+
+
 def table(rows):
     return "\t".join(COLUMNS) + "\n" + "".join("\t".join(r[c] for c in COLUMNS) + "\n" for r in rows)
 

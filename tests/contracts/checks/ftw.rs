@@ -14,12 +14,6 @@ unsafe fn room<'a>(d: &mut Draw) -> &'a mut Stat {
     unsafe { &mut *at.cast() }
 }
 
-check!(error_word, 5000, |d| {
-    let e = d.number() as i32;
-    seterr(e);
-    ensure!(errno_now() == e && err() == e);
-});
-
 check!(file_facts, 500, |d| {
     let f = Folder::new();
     let n = d.size(0, 100_000);

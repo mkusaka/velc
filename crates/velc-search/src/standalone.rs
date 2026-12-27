@@ -3,6 +3,8 @@
 use core::{arch::global_asm, ffi::c_void, mem::offset_of, ptr};
 use vstd::prelude::*;
 mod array;
+#[path = "../../velc-contract/src/errno.rs"]
+mod errno;
 #[path = "../../velc-regex/src/heap.rs"]
 mod heap;
 mod table;

@@ -1,6 +1,6 @@
 //! The array of `lsearch` and `lfind`, which belongs to the program: only its own function
 //! reads an element, and the only write is that of a new one.
-use super::{checked_span, table::set_err};
+use super::{checked_span, errno::set_errno};
 use core::{ffi::c_void, ptr::null_mut};
 use vstd::prelude::*;
 
@@ -169,7 +169,7 @@ pub unsafe fn find(base: *mut u8, n: usize, width: usize, test: Test) -> *mut u8
     requires test.takes(base, width as int), n * width <= isize::MAX ==> lendable(base, n * width),
 {
     if checked_span(n, width).is_none() {
-        set_err(75);
+        set_errno(75);
         return null_mut();
     }
     first(&unsafe { Array::lend(base, width, n, Ghost(n as int)) }, n, &test).0
@@ -187,7 +187,7 @@ pub unsafe fn enter(base: *mut u8, n: usize, width: usize, test: Test) -> (r: (*
     ensures r.1 ==> n < usize::MAX,
 {
     if n == usize::MAX || checked_span(n + 1, width).is_none() {
-        set_err(75);
+        set_errno(75);
         return (null_mut(), false);
     }
     let mut a = unsafe { Array::lend(base, width, n + 1, Ghost(n as int)) };

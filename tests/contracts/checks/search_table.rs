@@ -2,12 +2,6 @@
 use super::*;
 use crate::pbt::*;
 
-check!(table_errno, 5000, |d| {
-    let e = d.number() as i32;
-    set_err(e);
-    ensure!(errno_now() == e);
-});
-
 check!(table_key, 20000, |d| {
     let (p, n) = some_string(d, 0, 300);
     let r = key(p.cast());
