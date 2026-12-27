@@ -4,13 +4,19 @@
 use core::arch::asm;
 use core::{
     ffi::{c_char, c_void},
-    mem::{MaybeUninit, align_of, offset_of, size_of},
+    mem::{MaybeUninit, offset_of},
     ptr,
-    sync::atomic::{AtomicU64, Ordering},
 };
 use vstd::prelude::*;
+mod actions;
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
+mod child;
+#[path = "../../velc-regex/src/heap.rs"]
+mod heap;
+use actions::{Actions, Order, Walk};
+use child::{Program, Strings, Wishes, close};
 
-type Strings = *const *const c_char;
 type Sigset = [u64; 16];
 #[repr(C)]
 pub struct Attr {
@@ -23,48 +29,15 @@ pub struct Attr {
     function: usize,
     rest: [u8; 56],
 }
-#[repr(C)]
-pub struct Actions {
-    opaque0: [MaybeUninit<i32>; 2],
-    head: *mut Action,
-    opaque: [MaybeUninit<i32>; 16],
-}
-#[repr(C)]
-struct Action {
-    next: *mut Action,
-    prev: *mut Action,
-    kind: u32,
-    fd: i32,
-    source: i32,
-    flags: i32,
-    mode: u32,
-}
-#[repr(C)]
-struct KernelSigaction {
-    handler: usize,
-    flags: usize,
-    restorer: usize,
-    mask: u64,
-}
 const _: () = assert!(
     size_of::<Attr>() == 336
         && align_of::<Attr>() == 8
         && offset_of!(Attr, defaults) == 8
         && offset_of!(Attr, mask) == 136
         && offset_of!(Attr, function) == 272
-        && size_of::<Actions>() == 80
-        && align_of::<Actions>() == 8
-        && offset_of!(Actions, head) == 8
 );
 
 unsafe extern "C" {
-    static __velc_handled_signals: AtomicU64;
-    // Its own memory, as in musl: a malloc of the program may call this unit.
-    #[link_name = "__velc_malloc"]
-    fn malloc(n: usize) -> *mut c_void;
-    #[link_name = "__velc_free"]
-    fn free(p: *mut c_void);
-    fn __execvpe(p: *const c_char, argv: Strings, env: Strings) -> i32;
     fn __errno_location() -> *mut i32;
     fn __velc_abort_fork_gate(before: bool);
     fn __velc_clone_raw(
@@ -77,19 +50,17 @@ unsafe extern "C" {
         child: *mut i32,
     ) -> isize;
 }
-core::arch::global_asm!(".hidden __velc_malloc, __velc_free");
+verus! {
 const RESETIDS: i32 = 1;
 const SETPGROUP: i32 = 2;
 const SETSIGDEF: i32 = 4;
 const SETSIGMASK: i32 = 8;
 const SETSID: i32 = 128;
-const CLOSE: u32 = 1;
-const DUP: u32 = 2;
-const OPEN: u32 = 3;
-const CHDIR: u32 = 4;
-const FCHDIR: u32 = 5;
-
-verus! {
+pub const CLOSE: u32 = 1;
+pub const DUP: u32 = 2;
+pub const OPEN: u32 = 3;
+pub const CHDIR: u32 = 4;
+pub const FCHDIR: u32 = 5;
 #[inline(always)]
 #[allow(clippy::manual_range_contains)]
 fn flags_valid(flags:i16)->(ok:bool)
@@ -263,67 +234,26 @@ pub extern "C" fn posix_spawnattr_setschedpolicy(_a: *mut Attr, _out: i32) -> i3
 /// # Safety
 /// The destination is a writable native action list.
 pub unsafe extern "C" fn posix_spawn_file_actions_init(a: *mut Actions) -> i32 {
-    unsafe { (&raw mut (*a).head).write(ptr::null_mut()) };
+    // SAFETY: the contract.
+    unsafe { actions::init(a) };
     0
 }
 #[unsafe(no_mangle)]
 /// # Safety
 /// The destination contains a live owned action list. Caller excludes concurrent access.
 pub unsafe extern "C" fn posix_spawn_file_actions_destroy(a: *mut Actions) -> i32 {
-    let mut head = unsafe { (*a).head };
-    while !head.is_null() {
-        let next = unsafe { (*head).next };
-        unsafe { free(head.cast()) };
-        head = next;
-    }
+    // SAFETY: the contract.
+    unsafe { actions::destroy(a) };
     0
 }
 
-unsafe fn add(
-    a: *mut Actions,
-    kind: u32,
-    fd: i32,
-    source: i32,
-    flags: i32,
-    mode: u32,
-    path: *const c_char,
-) -> i32 {
-    let mut n = 0usize;
-    if !path.is_null() {
-        // Valid C string provides a readable NUL and extent no longer than isize::MAX.
-        while unsafe { path.add(n).read() } != 0 {
-            n += 1;
-        }
-        n += 1;
-    }
-    let Some(bytes) = allocation(size_of::<Action>(), n) else {
-        return 12;
-    };
-    let node = unsafe { malloc(bytes) }.cast::<Action>();
-    if node.is_null() {
-        return 12;
-    }
-    unsafe {
-        let last = (*a).head;
-        node.write(Action {
-            next: last,
-            prev: ptr::null_mut(),
-            kind,
-            fd,
-            source,
-            flags,
-            mode,
-        });
-        if n != 0 {
-            ptr::copy_nonoverlapping(path, node.add(1).cast(), n);
-        }
-        if !last.is_null() {
-            (*last).prev = node;
-        }
-        (*a).head = node;
-    }
-    0
-}
+const NOTHING: Order = Order {
+    kind: 0,
+    fd: -1,
+    source: 0,
+    flags: 0,
+    mode: 0,
+};
 #[unsafe(no_mangle)]
 /// # Safety
 /// Initialized writable native action list.
@@ -331,7 +261,13 @@ pub unsafe extern "C" fn posix_spawn_file_actions_addclose(a: *mut Actions, fd: 
     if !valid_fd(fd) {
         return 9;
     }
-    unsafe { add(a, CLOSE, fd, 0, 0, 0, ptr::null()) }
+    let order = Order {
+        kind: CLOSE,
+        fd,
+        ..NOTHING
+    };
+    // SAFETY: the contract.
+    unsafe { actions::add(a, order, None) }
 }
 #[unsafe(no_mangle)]
 /// # Safety
@@ -340,7 +276,14 @@ pub unsafe extern "C" fn posix_spawn_file_actions_adddup2(a: *mut Actions, s: i3
     if !valid_fd(s) || !valid_fd(d) {
         return 9;
     }
-    unsafe { add(a, DUP, d, s, 0, 0, ptr::null()) }
+    let order = Order {
+        kind: DUP,
+        fd: d,
+        source: s,
+        ..NOTHING
+    };
+    // SAFETY: the contract.
+    unsafe { actions::add(a, order, None) }
 }
 #[unsafe(no_mangle)]
 /// # Safety
@@ -355,7 +298,15 @@ pub unsafe extern "C" fn posix_spawn_file_actions_addopen(
     if !valid_fd(fd) {
         return 9;
     }
-    unsafe { add(a, OPEN, fd, 0, flags, mode, path) }
+    let order = Order {
+        kind: OPEN,
+        fd,
+        flags,
+        mode,
+        ..NOTHING
+    };
+    // SAFETY: the contract.
+    unsafe { actions::add(a, order, Some(caller::measured(path.cast()))) }
 }
 #[unsafe(no_mangle)]
 /// # Safety
@@ -364,7 +315,12 @@ pub unsafe extern "C" fn posix_spawn_file_actions_addchdir_np(
     a: *mut Actions,
     path: *const c_char,
 ) -> i32 {
-    unsafe { add(a, CHDIR, -1, 0, 0, 0, path) }
+    let order = Order {
+        kind: CHDIR,
+        ..NOTHING
+    };
+    // SAFETY: the contract.
+    unsafe { actions::add(a, order, Some(caller::measured(path.cast()))) }
 }
 #[unsafe(no_mangle)]
 /// # Safety
@@ -373,11 +329,19 @@ pub unsafe extern "C" fn posix_spawn_file_actions_addfchdir_np(a: *mut Actions, 
     if !valid_fd(fd) {
         return 9;
     }
-    unsafe { add(a, FCHDIR, fd, 0, 0, 0, ptr::null()) }
+    let order = Order {
+        kind: FCHDIR,
+        fd,
+        ..NOTHING
+    };
+    // SAFETY: the contract.
+    unsafe { actions::add(a, order, None) }
 }
 
+/// # Safety
+/// The arguments are what the call `n` asks for.
 #[inline]
-fn raw(n: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
+unsafe fn raw(n: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
     let r;
     unsafe {
         #[cfg(target_arch = "x86_64")]
@@ -398,217 +362,67 @@ fn raw(n: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
     }
     r
 }
+/// # Safety
+/// Each address is zero or one of a word, and `prev` may be written.
 #[inline]
-fn close(fd: i32) {
-    let _ = raw(3, fd as usize, 0, 0, 0);
-}
-#[inline]
-fn sigmask(how: usize, set: *const u64, prev: *mut u64) -> i32 {
-    err(raw(14, how, set as usize, prev as usize, 8))
-}
-fn sig_defaults(flags: i32, defaults: u64) {
-    let mut reset = KernelSigaction {
-        handler: 0,
-        flags: 0,
-        restorer: 0,
-        mask: 0,
-    };
-    let mut current = MaybeUninit::<KernelSigaction>::uninit();
-    // The library installs handlers for its own three signals by itself.
-    // SAFETY: a static of the signal unit.
-    let handled = unsafe { &__velc_handled_signals }.load(Ordering::SeqCst) | 7 << 31;
-    for sig in 1..=64u32 {
-        let force = wants(flags, SETSIGDEF) && set_has(defaults, sig);
-        if force {
-            reset.handler = 0;
-        } else {
-            if !set_has(handled, sig) {
-                continue;
-            }
-            if err(raw(13, sig as usize, 0, current.as_mut_ptr() as usize, 8)) != 0 {
-                continue;
-            }
-            let state = unsafe { current.assume_init_ref() };
-            if state.handler <= 1 {
-                continue;
-            }
-            reset.handler = usize::from((32..=34).contains(&sig));
-        }
-        let _ = raw(13, sig as usize, &raw const reset as usize, 0, 8);
-    }
-}
-
-fn move_pipe(target: i32, write: &mut i32) -> i32 {
-    if !preserve_pipe(target, *write) {
-        return 0;
-    }
-    let next = raw(72, *write as usize, 1030, 0, 0); // F_DUPFD_CLOEXEC
-    let e = err(next);
-    if e != 0 {
-        return e;
-    }
-    close(*write);
-    *write = next as i32;
-    0
-}
-fn action_result(node: &Action, path: *const c_char, pipe: i32) -> i32 {
-    let dest = node.fd as usize;
-    match node.kind {
-        CLOSE => {
-            close(node.fd);
-            0
-        }
-        DUP => {
-            let src = node.source as usize;
-            match dup_kind(node.source, node.fd, pipe) {
-                0 => 9,
-                1 => {
-                    let flags = raw(72, src, 1, 0, 0);
-                    let e = err(flags);
-                    if e != 0 {
-                        e
-                    } else {
-                        err(raw(72, src, 2, inherit_flags(flags), 0))
-                    }
-                }
-                _ => err(raw(33, src, dest, 0, 0)),
-            }
-        }
-        OPEN => {
-            let r = raw(
-                257,
-                (-100isize) as usize,
-                path as usize,
-                node.flags as usize,
-                node.mode as usize,
-            );
-            let e = err(r);
-            if e != 0 {
-                return e;
-            }
-            if r == dest {
-                return 0;
-            }
-            let e = err(raw(33, r, dest, 0, 0));
-            close(r as i32);
-            e
-        }
-        CHDIR => err(raw(80, path as usize, 0, 0, 0)),
-        FCHDIR => err(raw(81, dest, 0, 0, 0)),
-        _ => 22,
-    }
+unsafe fn sigmask(how: usize, set: *const u64, prev: *mut u64) -> i32 {
+    // SAFETY: the contract.
+    err(unsafe { raw(14, how, set as usize, prev as usize, 8) })
 }
 fn child_fail(pipe: i32, e: i32) -> ! {
     let addr = &raw const e as usize;
     loop {
-        let r = raw(1, pipe as usize, addr, size_of::<i32>(), 0);
+        // SAFETY: a word of this frame.
+        let r = unsafe { raw(1, pipe as usize, addr, size_of::<i32>(), 0) };
         if err(r) != 4 {
             break;
         }
     }
-    let _ = raw(60, 127, 0, 0, 0);
+    // SAFETY: the end of the child.
+    let _ = unsafe { raw(60, 127, 0, 0, 0) };
     loop {
         core::hint::spin_loop();
     }
 }
 
-struct Spawn<'a> {
-    file: *const c_char,
-    actions: *const Actions,
-    attr: Option<&'a Attr>,
-    argv: Strings,
-    env: Strings,
-    search: bool,
-}
-fn child(s: &Spawn<'_>, mask: u64, flags: i32, mut write: i32, read: i32) -> ! {
-    close(read);
-    let defaults = s.attr.map_or(0, |a| a.defaults[0]);
-    sig_defaults(flags, defaults);
-    if wants(flags, SETSID) {
-        let e = err(raw(112, 0, 0, 0, 0));
-        if e != 0 {
-            child_fail(write, e);
-        }
-    }
-    if wants(flags, SETPGROUP) {
-        let pgroup = s.attr.map_or(0, |a| a.pgroup);
-        let e = err(raw(109, 0, pgroup as usize, 0, 0));
-        if e != 0 {
-            child_fail(write, e);
-        }
-    }
-    if wants(flags, RESETIDS) {
-        // Direct calls: the library functions would change every thread of the
-        // parent, whose memory this process shares.
-        for (get, set) in [(104, 106), (102, 105)] {
-            let e = err(raw(set, raw(get, 0, 0, 0, 0), 0, 0, 0));
-            if e != 0 {
-                child_fail(write, e);
-            }
-        }
-    }
-    if !s.actions.is_null() {
-        let mut node = unsafe { (*s.actions).head };
-        if !node.is_null() {
-            while !unsafe { (*node).next }.is_null() {
-                node = unsafe { (*node).next };
-            }
-            while !node.is_null() {
-                let action = unsafe { &*node };
-                let e = move_pipe(action.fd, &mut write);
-                if e != 0 {
-                    child_fail(write, e);
-                }
-                let e = action_result(action, unsafe { node.add(1).cast() }, write);
-                if e != 0 {
-                    child_fail(write, e);
-                }
-                node = action.prev;
-            }
-        }
-    }
-    let target_mask = mask_value(
-        wants(flags, SETSIGMASK),
-        mask,
-        s.attr.map_or(0, |a| a.mask[0]),
-    );
-    let e = sigmask(2, &raw const target_mask, ptr::null_mut());
-    if e != 0 {
-        child_fail(write, e);
-    }
-    // Like the program's own exec functions, a failure also sets errno. The
-    // caller sees that, because the memory is shared.
-    let errno = unsafe { __errno_location() };
-    if s.search {
-        unsafe { __execvpe(s.file, s.argv, s.env) };
-    } else {
-        let e = err(raw(59, s.file as usize, s.argv as usize, s.env as usize, 0));
-        unsafe { errno.write(e) };
-    }
-    child_fail(write, unsafe { errno.read() });
-}
-
 /// Everything that the child needs; the parent waits until the child is done.
-struct Start<'a> {
-    spawn: &'a Spawn<'a>,
-    mask: u64,
-    flags: i32,
+struct Start {
+    program: Program,
+    actions: *const Actions,
+    wishes: Wishes,
     pipe: [i32; 2],
 }
 extern "C" fn start(arg: *mut c_void) -> i32 {
-    // SAFETY: `spawn` passes its live, no longer changing Start object.
-    let s = unsafe { &*arg.cast::<Start<'_>>() };
-    child(s.spawn, s.mask, s.flags, s.pipe[1], s.pipe[0])
+    // SAFETY: `spawn` passes its live, no longer changing Start object. The caller of
+    // posix_spawn gave its strings and its list of actions, or null.
+    let (e, pipe) = unsafe {
+        let s = &*arg.cast::<Start>();
+        let actions = if s.actions.is_null() {
+            None
+        } else {
+            Some(Walk::new(s.actions))
+        };
+        child::run(&s.program, &s.wishes, actions, s.pipe)
+    };
+    child_fail(pipe, e)
 }
 /// Room for a complete path in __execvpe and for the frames above it.
 #[repr(C, align(16))]
 struct Stack([MaybeUninit<u8>; 5632]);
 const VM_VFORK_SIGCHLD: i32 = 0x100 | 0x4000 | 17;
 
-fn spawn(out: *mut i32, s: Spawn<'_>) -> i32 {
+/// # Safety
+/// As for `posix_spawn`.
+unsafe fn spawn(
+    out: *mut i32,
+    program: Program,
+    actions: *const Actions,
+    attr: Option<&Attr>,
+) -> i32 {
     let mut old = 0u64;
     let all = u64::MAX;
-    let e = sigmask(0, &raw const all, &raw mut old);
+    // SAFETY: two words of this frame.
+    let e = unsafe { sigmask(0, &raw const all, &raw mut old) };
     if e != 0 {
         return e;
     }
@@ -617,19 +431,28 @@ fn spawn(out: *mut i32, s: Spawn<'_>) -> i32 {
     // SAFETY: every signal is blocked until the release below.
     unsafe { __velc_abort_fork_gate(true) };
     let mut fds = [0i32; 2];
-    let e = err(raw(293, (&raw mut fds) as usize, 0x80000, 0, 0));
+    // SAFETY: the array has room for two descriptors.
+    let e = err(unsafe { raw(293, (&raw mut fds) as usize, 0x80000, 0, 0) });
     if e != 0 {
+        // SAFETY: the gate was closed above, errno of this thread, and a word of
+        // this frame.
         unsafe {
             __velc_abort_fork_gate(false);
             __errno_location().write(e);
+            let _ = sigmask(2, &raw const old, ptr::null_mut());
         }
-        let _ = sigmask(2, &raw const old, ptr::null_mut());
         return e;
     }
     let mut start_info = Start {
-        flags: s.attr.map_or(0, |a| a.flags),
-        spawn: &s,
-        mask: old,
+        program,
+        actions,
+        wishes: Wishes {
+            flags: attr.map_or(0, |a| a.flags),
+            pgroup: attr.map_or(0, |a| a.pgroup),
+            defaults: attr.map_or(0, |a| a.defaults[0]),
+            mask: attr.map_or(0, |a| a.mask[0]),
+            old,
+        },
         pipe: fds,
     };
     let mut stack = MaybeUninit::<Stack>::uninit();
@@ -647,25 +470,32 @@ fn spawn(out: *mut i32, s: Spawn<'_>) -> i32 {
         )
     } as usize;
     close(fds[1]);
+    // SAFETY: the gate was closed above.
     unsafe { __velc_abort_fork_gate(false) };
     let mut e = err(result);
     if e == 0 {
         let mut msg = 0i32;
-        let n = raw(
-            0,
-            fds[0] as usize,
-            &raw mut msg as usize,
-            size_of::<i32>(),
-            0,
-        );
+        // SAFETY: a word of this frame.
+        let n = unsafe {
+            raw(
+                0,
+                fds[0] as usize,
+                &raw mut msg as usize,
+                size_of::<i32>(),
+                0,
+            )
+        };
         e = read_result(n, msg);
         if n == size_of::<i32>() {
-            let _ = raw(61, result, 0, 0, 0);
+            // SAFETY: no address is passed.
+            let _ = unsafe { raw(61, result, 0, 0, 0) };
         }
     }
     close(fds[0]);
-    let _ = sigmask(2, &raw const old, ptr::null_mut());
+    // SAFETY: a word of this frame.
+    let _ = unsafe { sigmask(2, &raw const old, ptr::null_mut()) };
     if e == 0 && !out.is_null() {
+        // SAFETY: the output of the C caller.
         unsafe { out.write(result as i32) };
     }
     e
@@ -681,17 +511,15 @@ pub unsafe extern "C" fn posix_spawn(
     argv: Strings,
     env: Strings,
 ) -> i32 {
-    spawn(
-        out,
-        Spawn {
-            file,
-            actions,
-            attr: unsafe { attr.as_ref() },
-            argv,
-            env,
-            search: false,
-        },
-    )
+    let search = false;
+    let program = Program {
+        file,
+        search,
+        argv,
+        env,
+    };
+    // SAFETY: the contract.
+    unsafe { spawn(out, program, actions, attr.as_ref()) }
 }
 #[unsafe(no_mangle)]
 /// # Safety
@@ -705,17 +533,15 @@ pub unsafe extern "C" fn posix_spawnp(
     argv: Strings,
     env: Strings,
 ) -> i32 {
-    spawn(
-        out,
-        Spawn {
-            file,
-            actions,
-            attr: unsafe { attr.as_ref() },
-            argv,
-            env,
-            search: true,
-        },
-    )
+    let search = true;
+    let program = Program {
+        file,
+        search,
+        argv,
+        env,
+    };
+    // SAFETY: the contract.
+    unsafe { spawn(out, program, actions, attr.as_ref()) }
 }
 
 #[cfg(target_arch = "aarch64")]

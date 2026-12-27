@@ -163,8 +163,10 @@ units = {
     "rng": (16, {"": "initial advance advance_r output output_r pack48 unpack48 advance48 positive48 signed48 seed_words48 ieee48"}),
     "identity": (5, {"": "number outcome read_number capability_number"}),
     "thread_meta": (57, {"nice": "need_base plan_priority denied", "": "error aligned_top stack_step name_admission trace_end tail_count affinity_tail affinity_errno_word detach_state decimal_window sched_number sched_word set_affinity_plan schedule_request schedule_query count_byte count_step cpu_count thread_cpu_clock"}),
-    "spawn": (15, {"": "flags_valid wants valid_fd allocation err preserve_pipe dup_kind inherit_flags set_has mask_value read_result"}),
-    "thread": (129, {"cancel_lease":"issue eligible find retire_slot can_lock", "cancel_state": "start_fields exit_fields", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route pop_plan cleanup_route"}),
+    "spawn": (119, {"": "flags_valid wants valid_fd allocation err preserve_pipe dup_kind inherit_flags set_has mask_value read_result",
+                    "actions": "Held::whole plain init destroy block add Walk::new Walk::next Step::order Step::path",
+                    "child": "close sig_defaults move_pipe act prepare run"}),
+    "thread": (68, {"cancel_lease":"issue eligible find retire_slot can_lock", "cancel_state": "start_fields exit_fields", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route pop_plan cleanup_route"}),
     "tsd": (34, {"": "find_free bump usable current key_index slot_offset keep_round"}),
     "wait": (216, {"queue": "enqueue unlink set_left take_first", "gate": "arrive Entrance::turn lock unpark unlock", "cond": "Visitor::turn wake ring count_out end_alone join withdraw wait_in_list choose_waiters await_leavers ring_all notify", "cond_steps": "step_is_sound", "normal": "park unpark attempt count_in uncount sleep wait_for count let_go give_back get lock keeps unlock", "mutex_steps": "step_is_sound", "mutex_state": "on_come on_count on_uncount on_mark on_sleep on_sure on_release", "": "enter unlock_answer unlock_special mutex_unlock passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind time_left lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action", "robust": "decision claim release_word consistency consistent_word object_from_node boundary_offset", "c11": "flavor"}),
     "thread_sync_extra": (142, {"spin": "open_spin on_got on_hold on_free", "gate": "on_pass on_mark on_leave on_sleep on_return on_wake open_gate", "rounds": "open_rounds farther settled on_look on_come on_full on_count on_turn mark on_notice counted inside on_inside on_go", "": "spin_try spin_wait spin_give_back told_spin park unpark gate_lock gate_unlock count_left current register await_turn depart meet wait_in_crowd wake_crowd look begin_once wake_waiters leave_once end_once give_up_once run_once __pthread_once enter give_back once_state once_restore registered next_phase last_leaver barrier_limit barrier_route barrier_wake"}),
@@ -341,6 +343,7 @@ conjured = {
     ("stdio", "memstream"): 1, ("cat", "standalone"): 2, ("accounts", "records"): 1,
     ("ldso", "tables"): 3, ("ldso", "records"): 5, ("ldso", "shelf"): 2, ("ldso", "mapping"): 1,
     ("ldso", "stores"): 2, ("ldso", "audit"): 1,
+    ("spawn", "actions"): 4,
 }
 trust = {
     # The C caller's promise and its memory, one address, what the kernel does and
@@ -378,6 +381,11 @@ trust = {
     ("temp", "entropy"): {"kernel_fill"},
     # errno, the string of the C caller, open and mkdir.
     ("temp", "tempfile"): {"errno", "last_errno", "writable", "attempt"},
+    # errno, directory streams, stat, chdir, a descriptor, and the function of the C caller.
+    # The memory that malloc gives, the object of the C caller, and its list.
+    ("spawn", "actions"): {"Actions", "obtain", "release", "field", "kept", "lent"},
+    # System calls, and what execve takes. The child uses nothing else.
+    ("spawn", "child"): {"ask", "handled", "handler", "set_handler", "open", "chdir", "set_mask", "Program", "replace"},
     ("ftw", "system"): {"err", "seterr", "Dir", "open", "read", "status", "tell", "seek", "close", "look", "enter", "enter_root",
                         "Here", "new", "go_back", "leave", "Callback", "visit"},
     ("jump", "standalone"): {"mask_address", "kernel_mask", "resume"},
