@@ -71,6 +71,11 @@ fi
 
 [[ $(uname -sm) == 'Linux x86_64' ]] || { echo 'needs Linux' >&2; exit 2; }
 source tools/env.sh
+# The parser of tools/ledger, which no cache of this machine has; Cargo.lock has the hashes.
+parser() {
+    CARGO_NET_OFFLINE=false cargo fetch --quiet --locked --manifest-path tools/ledger/Cargo.toml ||
+        echo 'no crates for tools/ledger: ledger.py, contracts.py and proof_map.py cannot run here' >&2
+}
 build() {
     python3 tools/lab/quick.py
     bash tools/quick-build.sh "${MODE:-matrix}"
@@ -97,7 +102,7 @@ suites)
     build
     pattern=$(IFS='|'; echo "$*")
     python3 tools/lab/commands.py . "target/work.json" 2 "$pattern" ;;
-script) bash -euo pipefail -c "$*" ;;
-command) build; MUSL=$MUSL_PREFIX SDK=$ROOT/target/velc bash -euo pipefail -c "$*" ;;
+script) parser; bash -euo pipefail -c "$*" ;;
+command) parser; build; MUSL=$MUSL_PREFIX SDK=$ROOT/target/velc bash -euo pipefail -c "$*" ;;
 *) unknown ;;
 esac
