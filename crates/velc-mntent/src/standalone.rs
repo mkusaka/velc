@@ -5,17 +5,30 @@ use core::{
     ptr,
 };
 use vstd::prelude::*;
+#[path = "../../velc-lock/src/alone.rs"]
+mod alone;
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
+#[path = "../../velc-contract/src/errno.rs"]
+mod errno;
+#[path = "../../velc-lock/src/locked.rs"]
+mod locked;
+#[path = "../../velc-lock/src/lib.rs"]
+mod sleeping;
+use alone::{Alone, Raw};
 use caller::{at, at_mut, filled};
+use errno::set_errno;
+use locked::{Locked, Rule};
+verus! {
 #[repr(C)]
 pub struct Mnt {
-    fs: *mut c_char,
-    dir: *mut c_char,
-    kind: *mut c_char,
-    opts: *mut c_char,
+    fs: Raw<c_char>,
+    dir: Raw<c_char>,
+    kind: Raw<c_char>,
+    opts: Raw<c_char>,
     freq: i32,
     pass: i32,
+}
 }
 const _: () = assert!(
     size_of::<Mnt>() == 40 && align_of::<Mnt>() == 8 && core::mem::offset_of!(Mnt, freq) == 32
@@ -32,7 +45,6 @@ unsafe extern "C" {
     fn sscanf(p: *const c_char, fmt: *const c_char, ...) -> i32;
     fn fprintf(f: *mut c_void, fmt: *const c_char, ...) -> i32;
     fn fseek(f: *mut c_void, pos: i64, w: i32) -> i32;
-    fn __errno_location() -> *mut i32;
 }
 verus! {
 #[allow(clippy::manual_range_contains)]
@@ -200,45 +212,64 @@ fn locate(s:&[u8],key:&[u8])->(r:Option<usize>)
  }
 }
 }
-static mut INTERNAL: *mut c_char = ptr::null_mut();
-static mut CAP: usize = 0;
-static mut ONE: Mnt = Mnt {
-    fs: ptr::null_mut(),
-    dir: ptr::null_mut(),
-    kind: ptr::null_mut(),
-    opts: ptr::null_mut(),
-    freq: 0,
-    pass: 0,
-};
-static ACTIVE: Lock = Lock::new();
-/// A reader may hold ACTIVE for as long as its stream blocks, so fork does not
-/// wait for it. The child has no other reader and starts with it free.
+verus! {
+/// What `getmntent` uses again in each call.
+struct Scratch {
+    line: Raw<c_char>,
+    room: usize,
+    one: Mnt,
+}
+impl Rule for Scratch {
+    #[inline(always)]
+    closed spec fn good(self) -> bool { true }
+}
+}
+const fn unused() -> Scratch {
+    const NONE: Raw<c_char> = Raw(ptr::null_mut());
+    Scratch {
+        line: NONE,
+        room: 0,
+        one: Mnt {
+            fs: NONE,
+            dir: NONE,
+            kind: NONE,
+            opts: NONE,
+            freq: 0,
+            pass: 0,
+        },
+    }
+}
+static SCRATCH: Locked<Scratch> = Locked::new(unused());
+/// A reader may hold the lock for as long as its stream blocks, so fork does not
+/// wait for it. The child has no other reader. If there was one, `getline` may have
+/// released the line already, so the child begins with an empty one.
 #[unsafe(no_mangle)]
 extern "C" fn __velc_mntent_fork_gate(phase: i32) {
-    if phase > 0 {
-        ACTIVE.reset();
+    if phase > 0 && SCRATCH.taken() {
+        // SAFETY: fork calls this in the child before it returns there.
+        SCRATCH.restart(&mut unsafe { Alone::claim() }, unused());
     }
 }
 core::arch::global_asm!(".hidden __velc_mntent_fork_gate");
-#[inline]
-fn err(e: i32) {
-    unsafe {
-        __errno_location().write(e);
-    }
-}
-fn parse(f: *mut c_void, m: *mut Mnt, mut line: *mut c_char, n: i32, internal: bool) -> *mut Mnt {
+fn parse(
+    f: *mut c_void,
+    m: *mut Mnt,
+    mut line: *mut c_char,
+    n: i32,
+    mut own: Option<(&mut Raw<c_char>, &mut usize)>,
+) -> *mut Mnt {
     unsafe {
         (&raw mut (*m).freq).write(0);
         (&raw mut (*m).pass).write(0);
     }
-    if !internal && n <= 0 {
-        err(34);
+    if own.is_none() && n <= 0 {
+        set_errno(34);
         return ptr::null_mut();
     }
     loop {
-        let read_ok = if internal {
-            let ok = unsafe { getline(&raw mut INTERNAL, &raw mut CAP, f) } >= 0;
-            line = unsafe { INTERNAL };
+        let read_ok = if let Some((kept, room)) = &mut own {
+            let ok = unsafe { getline(&raw mut kept.0, &raw mut **room, f) } >= 0;
+            line = kept.0;
             ok
         } else {
             !unsafe { fgets(line, n, f) }.is_null()
@@ -251,7 +282,7 @@ fn parse(f: *mut c_void, m: *mut Mnt, mut line: *mut c_char, n: i32, internal: b
             unsafe {
                 fscanf(f, c"%*[^\n]%*[\n]".as_ptr());
             }
-            err(34);
+            set_errno(34);
             return ptr::null_mut();
         }
         if bytes.len() > i32::MAX as usize {
@@ -275,10 +306,10 @@ fn parse(f: *mut c_void, m: *mut Mnt, mut line: *mut c_char, n: i32, internal: b
         }
         unsafe {
             separate(filled(line.cast(), size), places);
-            (&raw mut (*m).fs).write(line.add(a));
-            (&raw mut (*m).dir).write(line.add(c));
-            (&raw mut (*m).kind).write(line.add(e));
-            (&raw mut (*m).opts).write(line.add(g));
+            (&raw mut (*m).fs).write(Raw(line.add(a)));
+            (&raw mut (*m).dir).write(Raw(line.add(c)));
+            (&raw mut (*m).kind).write(Raw(line.add(e)));
+            (&raw mut (*m).opts).write(Raw(line.add(g)));
         }
         return m;
     }
@@ -309,15 +340,18 @@ pub unsafe extern "C" fn getmntent_r(
     buf: *mut c_char,
     n: i32,
 ) -> *mut Mnt {
-    parse(f, m, buf, n, false)
+    parse(f, m, buf, n, None)
 }
 /// # Safety
 /// FILE is live. Results use process-global scratch storage and cannot
 /// be used across calls; callers serialize ownership of returned records.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn getmntent(f: *mut c_void) -> *mut Mnt {
-    let _guard = ACTIVE.guard();
-    parse(f, &raw mut ONE, ptr::null_mut(), 0, true)
+    let mut held = SCRATCH.enter();
+    let Scratch { line, room, one } = held.state_mut();
+    let m = parse(f, one, ptr::null_mut(), 0, Some((line, room)));
+    held.leave();
+    m
 }
 /// # Safety
 /// FILE and all four NUL-terminated entry strings are valid and live.
@@ -332,10 +366,10 @@ pub unsafe extern "C" fn addmntent(f: *mut c_void, m: *const Mnt) -> i32 {
             fprintf(
                 f,
                 c"%s\t%s\t%s\t%s\t%d\t%d\n".as_ptr(),
-                m.fs,
-                m.dir,
-                m.kind,
-                m.opts,
+                m.fs.0,
+                m.dir.0,
+                m.kind.0,
+                m.opts.0,
                 m.freq,
                 m.pass,
             )
@@ -346,7 +380,7 @@ pub unsafe extern "C" fn addmntent(f: *mut c_void, m: *const Mnt) -> i32 {
 /// Entry options and key are valid NUL-terminated C strings.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn hasmntopt(m: *const Mnt, key: *const c_char) -> *mut c_char {
-    let p = unsafe { (*m).opts };
+    let p = unsafe { (*m).opts }.0;
     let b = unsafe { CStr::from_ptr(p) }.to_bytes();
     let k = unsafe { CStr::from_ptr(key) }.to_bytes();
     match locate(b, k) {
@@ -354,7 +388,3 @@ pub unsafe extern "C" fn hasmntopt(m: *const Mnt, key: *const c_char) -> *mut c_
         None => ptr::null_mut(),
     }
 }
-
-#[path = "../../velc-lock/src/lib.rs"]
-mod sleeping;
-use sleeping::Lock;
