@@ -188,36 +188,38 @@ is never taken for granted. After that musl believes it.
 
 On x86-64 every mapped file, and the program that the kernel mapped, is checked once
 before it is used (`audit.rs`). Verus proves for every content that the checks read only
-memory of the object. The loops check the tables of the dynamic section, that this section
-ends, and that relocations name symbols of the table and write into writable segments and
-into none of these tables, but the proved result is weaker than that: it only says that
-some memory with this content exists, not that it is the one at the address of the table.
+memory of the object, and for an object that passes (`settled`): the dynamic section at
+its address ends, its tags give the tables, these keep `Image::describes`, and every
+relocation in the table at that address names a symbol and writes into a writable segment
+and into none of the tables, the dynamic section, the program headers and the path of the
+interpreter. Segments must lie where the file has them, page by page.
 
-The checks do not cover everything that is used later, so E3 to E6 are assumptions on
-x86-64 as well. An independent review built files that pass the checks and end the process
-with SIGSEGV: program headers that relocations change or that are not where the file has
-them, a copy relocation of a weak symbol without a definition or of the object's own
-symbol, lazy imports behind RELRO, `DT_DEBUG` in a section that is not writable, and the
-name of the interpreter when a file is listed. The size of the thread-local template of a
-program that the kernel mapped is not compared with its memory either. The interpreter
-itself and the vDSO are not checked.
+What is asked after the relocations (the bytes of a copied symbol, whether a function is
+code, whether `DT_DEBUG` can be stored, the owner of an address) is answered from the
+segments that the checks found. No proof joins the checks and this later use, because the
+objects are not proved, so E3 to E6 stay assumptions on x86-64 as well; the checks and
+`tests/loader/crafted.py` are the evidence. Nobody knows whether the definition of a copied
+symbol is the right one, only that its bytes can be read. The interpreter itself and the
+vDSO are not checked.
 
 On AArch64 the linker believes a mapped file as musl does. A file that breaks E3 to E6 can
-make it read or write anywhere.
+make it read or write anywhere. Two things are looked at on both machines: a copy
+relocation needs a definition that lies elsewhere, and `DT_DEBUG` is stored only into a
+segment that is writable.
 
 | | assumption | used by | test |
 |---|---|---|---|
 | E1 | `mmap` without a fixed place gives a range that nobody uses and that starts at a multiple of the page size of the kernel. The `page` given to `map` is that size (AT_PAGESZ); this is an obligation of the caller, and only zero is refused at run time. With a fixed place, `mprotect` and `munmap` change only the pages they are given. `read` and `pread` store no more than was asked and return how much | `map`, `reserve`, `replace`, `open_up`, `unmap`, `read_head`, `read_on`, `read_at` in `mapping.rs` | `dynamic/cases.py` |
 | E2 | The bytes that `mmap` shows can be read and, in a writable segment, written. If the file is too short for them the process ends with SIGBUS, as with musl | `clear`, `word` in `mapping.rs` | none |
 | E3 | The symbol, string, hash and version tables of a mapped object keep what `Image::describes` says: numbers in them name symbols of the table, chains end, names end. A relocation names a symbol of the table | `image`, `image_with` in `tables.rs` | none; undefined with musl too |
-| E4 | A dynamic section still ends after the relocations of the object; that it ends inside the range is checked when the file is mapped, but not of the program, the interpreter and the vDSO, which the kernel mapped | `vector`, `vector_mut` in `records.rs` | none |
-| E5 | The dynamic section gives the right place and size of relocation tables and function arrays, and relocations do not change them | `words` in `records.rs` | none |
-| E6 | The bytes that a relocation names, as many as its type needs, may be read and written, and nothing else uses them meanwhile. The definition of a copied symbol exists, has the size that the symbol has here, and lies elsewhere. That the numbers given to `Relocation` are those of the object and of the definition is only read in `reloc.rs` | `adjust`, `settle` in `relr.rs`, `target`, `source` in `stores.rs` | none; musl has the same assumption |
+| E4 | A dynamic section starts at a multiple of eight. It still ends after the relocations of the object, and it can be written where `DT_DEBUG` is stored, as the header of its segment says; that it ends inside the range is checked when the file is mapped, but not of the program, the interpreter and the vDSO, which the kernel mapped | `vector`, `vector_mut` (`ended`, `lent`) in `records.rs` | `loader/crafted.py` (read-only section) |
+| E5 | The dynamic section gives the right place and size of relocation tables and function arrays, each starts at a multiple of eight, and relocations do not change them. On x86-64 the check looks at all of this; AArch64 reads such a table with whole words, so an address that is no multiple of eight works there, but the proof does not speak about it | `words` (`given`) in `records.rs` | none |
+| E6 | The bytes that a relocation names, as many as its type needs, may be read and written, and nothing else uses them meanwhile; a type that nobody knows names none. For an import that a later load defines RELRO is opened again. The definition of a copied symbol has the size that the symbol has here; that it exists and lies elsewhere is checked. That the numbers given to `Relocation` are those of the object and of the definition is only read in `reloc.rs` | `adjust`, `settle` in `relr.rs`, `target`, `source` (`named`, `defined`) in `stores.rs` | `loader/crafted.py`; musl has the same assumption |
 | E7 | The auxiliary vector and the words below it on the first stack are as the kernel makes them, AT_PAGESZ is there and is the page size of the kernel, and AT_PHDR, AT_PHNUM and AT_PHENT describe the program headers. Those of a mapped file were checked | `process`, `vector`, `headers` in `records.rs` | every program |
-| E8 | Memory from the allocator has the size that was asked for, is aligned to 16 bytes and belongs to the caller; zero bytes are a value of the types stored there | `fresh`, `over` in `shelf.rs` | `gaps/blocks.c`; alloc proves the size and the alignment, but no proof joins the two units |
+| E8 | Memory from the allocator has the size that was asked for, is aligned to 16 bytes and belongs to the caller; zero bytes are a value of the types stored there | `cells`, `over` in `shelf.rs` | `gaps/blocks.c`; alloc proves the size and the alignment, but no proof joins the two units |
 | E9 | One thread at a time changes the list of objects and what belongs to them: startup has one thread, later the lock of `run.rs` is held, and a second one for `visitor` and `constructed`. As in musl, `dl_iterate_phdr` reads the number of loads, and `queue` the `visitor`, without the lock that their writers hold | the callers in `api.rs`, `load.rs`, `reloc.rs`, `run.rs`; no proof uses or shows it | `dynamic/cases.py` (threads, fork) |
-| E10 | A slice and a C string of a caller are what their types say | `whole` in `records.rs`, `string` in `tables.rs` | none |
-| E11 | x86-64: the kernel maps an object as its program headers say. The bytes of its segments that the file has to give are there, because the size of the file was checked (`mappable`), and without a write they stay as they are. All of it is writable while relocations of the code are applied (DT_TEXTREL). An address in it can be made from a number | `Memory`, `row`, `memory`, `segment`, `exposed` in `audit.rs`, `file_size` in `mapping.rs` | `tests/loader/damaged.sh` damages each word of the metadata of a component in turn |
+| E10 | A C string of a caller is what its type says | `string` in `tables.rs` | none |
+| E11 | x86-64: the kernel maps an object as its program headers say, if they are `arranged`: each address has the same place in its page as the offset has, the file has the bytes, and no segment reaches into a page of an earlier one. Then the bytes of a readable segment are there, except at address zero, and without a write they stay as they are. All of the object is writable while relocations of the code are applied, if `mprotect` said so (DT_TEXTREL). `fits` proves that the headers are `arranged`; for the program, that the file has the bytes was checked by the kernel | `Memory`, `row`, `memory` in `audit.rs`, `file_size` in `mapping.rs` | `loader/crafted.py`; `tests/loader/damaged.sh` damages each word of the metadata of a component in turn |
 | E12 | x86-64: nobody writes to a file or cuts it while it is mapped, and until its constructors run only the relocations of the linker change its memory. The words of a writable segment, for instance the functions to call, are read again after the relocations | the same | none; a page that is gone ends the process with SIGBUS, as with musl |
 
 ## What comes from C callers, files and the network
