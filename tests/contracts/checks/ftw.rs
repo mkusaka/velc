@@ -131,7 +131,7 @@ unsafe extern "C" fn extended(path: *const c_char, m: *const c_void, typ: i32, m
 check!(caller_function, 5000, |d| {
     let path = path_of(b"/some/name\0");
     let m = Stat::new();
-    let (typ, base, level) = (d.number() as i32, d.number() as i32, d.number() as i32);
+    let (typ, base, level) = (d.number() as i32, d.size(0, 10) as i32, d.number() as i32);
     ANSWER = d.number() as i32;
     SEEN = (0, 0, 0, 0, 0, 0);
     let (p, at) = (path.start() as usize, (&raw const m) as usize);

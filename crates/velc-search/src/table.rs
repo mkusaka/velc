@@ -189,9 +189,13 @@ proof fn inside(k: Seq<u8>, t: int, len: int)
     assert(h & mask <= mask) by (bit_vector);
 }
 
+/// The key is a string that the program keeps as it is while a table has it.
+pub uninterp spec fn lasting(p: Key) -> bool;
+
 /// These are all slots of a table.
 pub open spec fn whole(data: *mut Entry, len: usize, block: Block<Entry>) -> bool {
     &&& 8 <= len && data@.addr != 0 && block.owns(data, len as int) && block.filled(len as int)
+    &&& forall|i: int| 0 <= i < len && full((#[trigger] block.items[i]).value()) ==> lasting(block.items[i].value().key)
 }
 
 /// The address of a slot does not wrap.
@@ -251,14 +255,14 @@ pub(crate) fn set_err(e: i32) {
 /// The bytes of a key.
 ///
 /// # Safety
-/// `p` is a string, and nobody changes it during `'a` or while a table has it.
+/// `'a` ends before the program may change or free the key.
 #[verifier::external_body]
 #[inline(always)]
 pub(crate) unsafe fn key<'a>(p: Key) -> (r: &'a [u8])
-    requires p@.addr != 0,
+    requires p@.addr != 0, lasting(p),
     ensures r@ == text(p),
 {
-    // SAFETY: the contract.
+    // SAFETY: this is a string that nobody changes.
     unsafe { CStr::from_ptr(p).to_bytes() }
 }
 
@@ -367,7 +371,7 @@ fn locate(data: *mut Entry, len: usize, k: &[u8], hashed: usize, Tracked(block):
 fn enter(Ghost(data): Ghost<*mut Entry>, Ghost(len): Ghost<usize>, at: *mut Entry, e: Entry, Ghost(n): Ghost<int>, Ghost(i): Ghost<int>,
     Tracked(block): Tracked<&mut Block<Entry>>)
     requires
-        whole(data, len, *old(block)), sound(entries(*old(block), len)), full(e), 0 <= i < len,
+        whole(data, len, *old(block)), sound(entries(*old(block), len)), full(e), lasting(e.key), 0 <= i < len,
         at == heap::place(data, i), !full(entries(*old(block), len)[i]),
         meets(entries(*old(block), len), text(e.key), n, i),
     ensures
@@ -528,7 +532,7 @@ fn destroy(t: *mut Table, Tracked(own): Tracked<Own>)
 /// Finds the entry of a key, or enters a new one if the program asks for that. Null means
 /// that the key is not there and the table is as before.
 fn find(item: Entry, new: bool, t: *mut Table, Tracked(own): Tracked<&mut Own>) -> (r: (*mut Entry, Ghost<int>))
-    requires old(own).valid(t), full(item),
+    requires old(own).valid(t), full(item), lasting(item.key),
     ensures
         final(own).valid(t),
         r.0@.addr == 0 ==> final(own).entries() == old(own).entries() && !known(old(own).entries(), text(item.key)),
@@ -580,7 +584,7 @@ fn find(item: Entry, new: bool, t: *mut Table, Tracked(own): Tracked<&mut Own>) 
 fn grow(item: Entry, k: &[u8], hashed: usize, used: usize, t: *mut Table, Tracked(own): Tracked<&mut Own>)
     -> (r: (*mut Entry, Ghost<int>))
     requires
-        old(own).valid(t), full(item), k@ == text(item.key), hashed == hash_of(k@), !known(old(own).entries(), k@),
+        old(own).valid(t), full(item), lasting(item.key), k@ == text(item.key), hashed == hash_of(k@), !known(old(own).entries(), k@),
         2 * used <= usize::MAX,
     ensures
         final(own).valid(t),
@@ -632,6 +636,11 @@ fn grow(item: Entry, k: &[u8], hashed: usize, used: usize, t: *mut Table, Tracke
     (at, Ghost(i))
 }
 
+/// A `struct hsearch_data` can be here.
+pub open spec fn seated(h: *mut Hdata) -> bool {
+    h@.addr != 0 && h@.addr % 8 == 0 && h@.addr + 16 <= usize::MAX
+}
+
 /// The field for a table, whatever it has now.
 ///
 /// # Safety
@@ -639,7 +648,8 @@ fn grow(item: Entry, k: &[u8], hashed: usize, used: usize, t: *mut Table, Tracke
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn field(h: *mut Hdata) -> (r: (*mut *mut Table, Tracked<PointsTo<*mut Table>>))
-    ensures r.1@.ptr() == r.0,
+    requires seated(h),
+    ensures r.0 == h as *mut *mut Table, r.1@.ptr() == r.0,
 {
     // SAFETY: only the address of a field of a live object is made.
     (unsafe { &raw mut (*h).tab }, Tracked::assume_new())
@@ -653,8 +663,9 @@ unsafe fn field(h: *mut Hdata) -> (r: (*mut *mut Table, Tracked<PointsTo<*mut Ta
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn kept(h: *mut Hdata) -> (r: (*mut *mut Table, Tracked<PointsTo<*mut Table>>, Tracked<Option<Own>>))
+    requires seated(h),
     ensures
-        r.1@.ptr() == r.0, r.1@.is_init(),
+        r.0 == h as *mut *mut Table, r.1@.ptr() == r.0, r.1@.is_init(),
         r.1@.value()@.addr != 0 ==> r.2@ is Some && (r.2@->0).valid(r.1@.value()),
 {
     // SAFETY: only the address of a field of a live object is made.
@@ -665,7 +676,9 @@ unsafe fn kept(h: *mut Hdata) -> (r: (*mut *mut Table, Tracked<PointsTo<*mut Tab
 ///
 /// # Safety
 /// As for `field`.
-pub unsafe fn make(request: usize, h: *mut Hdata) -> i32 {
+pub unsafe fn make(request: usize, h: *mut Hdata) -> i32
+    requires seated(h),
+{
     let (at, Tracked(mut cell)) = unsafe { field(h) };
     let (t, Tracked(own)) = create(request);
     ptr_mut_write(at, Tracked(&mut cell), t);
@@ -678,7 +691,9 @@ pub unsafe fn make(request: usize, h: *mut Hdata) -> i32 {
 ///
 /// # Safety
 /// As for `kept`, and the program does not use the entries any more.
-pub unsafe fn free(h: *mut Hdata) {
+pub unsafe fn free(h: *mut Hdata)
+    requires seated(h),
+{
     let (at, Tracked(mut cell), Tracked(own)) = unsafe { kept(h) };
     let t = *ptr_ref(at, Tracked(&cell));
     if t.addr() != 0 {
@@ -690,9 +705,9 @@ pub unsafe fn free(h: *mut Hdata) {
 /// hsearch_r.
 ///
 /// # Safety
-/// As for `kept`. The key of the item is a string that the program keeps, too.
+/// As for `kept`.
 pub unsafe fn search(item: Entry, new: bool, h: *mut Hdata) -> *mut Entry
-    requires full(item),
+    requires seated(h), full(item), lasting(item.key),
 {
     let (at, Tracked(cell), Tracked(own)) = unsafe { kept(h) };
     let t = *ptr_ref(at, Tracked(&cell));

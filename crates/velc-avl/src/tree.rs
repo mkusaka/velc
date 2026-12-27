@@ -1,6 +1,9 @@
 //! The memory of a tree. Each node owns its two links, and the tree below each of
 //! them, so nothing is in a tree twice and no other tree has it.
-use super::{heap, order::Key};
+use super::{
+    heap,
+    order::{Heir, Key, Order},
+};
 use core::ptr::null_mut;
 use vstd::{
     prelude::*,
@@ -77,8 +80,13 @@ pub open spec fn near(a: int, b: int) -> bool {
 impl Cell {
     /// These are all words of the node at `x`, and each has a value.
     pub open spec fn valid(self, x: N) -> bool {
+        self.whole(x) && self.key.is_init()
+    }
+
+    /// The same, but the key may be gone.
+    pub open spec fn whole(self, x: N) -> bool {
         &&& self.at == x && x@.addr != 0 && x@.addr + NODE <= usize::MAX
-        &&& self.key.ptr() == key_of(x) && self.key.is_init()
+        &&& self.key.ptr() == key_of(x)
         &&& self.height.ptr() == height_of(x) && self.height.is_init()
         &&& self.links.dom().contains(0) && self.links.dom().contains(1)
         &&& self.links[0].ptr() == link_of(x, 0) && self.links[0].is_init()
@@ -201,6 +209,20 @@ impl Tree {
             self.items() == self.below(0).items() + seq![(self.cell().at, self.cell().key.value())]
                 + self.below(1).items(),
     {
+    }
+
+    /// Where the items of the parts are in the list.
+    pub proof fn spread(self)
+        requires self is Fork, self->Fork_below.dom().contains(0), self->Fork_below.dom().contains(1),
+        ensures
+            ({
+                let (s, l, r) = (self.items(), self.below(0).items(), self.below(1).items());
+                &&& s.len() == l.len() + 1 + r.len() && s[l.len() as int] == (self.cell().at, self.cell().key.value())
+                &&& forall|i: int| 0 <= i < l.len() ==> #[trigger] l[i] == s[i]
+                &&& forall|i: int| 0 <= i < r.len() ==> #[trigger] r[i] == s[l.len() + 1 + i]
+            }),
+    {
+        self.listed();
     }
 
     /// The parts of a node.
@@ -489,7 +511,7 @@ pub fn new(key: Key) -> (r: (N, Tracked<Option<Cell>>))
 /// Frees a node.
 #[inline(always)]
 pub fn discard(x: N, Tracked(cell): Tracked<Cell>)
-    requires cell.valid(x),
+    requires cell.whole(x),
 {
     broadcast use {
         vstd::raw_ptr::group_raw_ptr_axioms, range_set_properties, vstd::layout::layout_of_primitives,
@@ -512,17 +534,22 @@ pub fn discard(x: N, Tracked(cell): Tracked<Cell>)
     unsafe { heap::release(x, Ghost(NODE as int), Tracked(all), Tracked(right)) }
 }
 
+/// So many bytes of words can be here.
+pub open spec fn seated<T>(p: *mut T, size: int) -> bool {
+    p@.addr != 0 && p@.addr % 8 == 0 && p@.addr + size <= usize::MAX
+}
+
 /// The tree of a root, which the caller of a C entry lends to it.
 ///
 /// # Safety
 /// `slot` may be written. It has null, or what the last `tsearch` or `tdelete` for it
 /// left there. No other thread uses the tree meanwhile, and the program neither uses a
-/// copy of the root nor freed or changed a node.
+/// copy of the root nor freed or changed a node. `by` takes each key of the tree.
 #[verifier::external_body]
 #[inline(always)]
-pub unsafe fn kept(slot: Slot) -> (r: (Tracked<PointsTo<N>>, Tracked<Tree>))
-    requires slot@.addr != 0,
-    ensures r.0@.ptr() == slot, r.0@.is_init(), r.1@.wf(r.0@.value()),
+pub unsafe fn kept(slot: Slot, Ghost(by): Ghost<Order>) -> (r: (Tracked<PointsTo<N>>, Tracked<Tree>))
+    requires seated(slot, 8),
+    ensures r.0@.ptr() == slot, r.0@.is_init(), r.1@.wf(r.0@.value()), by.takes_all(r.1@.items()),
 {
     let _ = slot;
     (Tracked::assume_new(), Tracked::assume_new())
@@ -534,9 +561,9 @@ pub unsafe fn kept(slot: Slot) -> (r: (Tracked<PointsTo<N>>, Tracked<Tree>))
 /// As for `kept`, but the slot need not be writable, and others may read the tree.
 #[verifier::external_body]
 #[inline(always)]
-pub unsafe fn lent<'a>(slot: *const N) -> (r: (Tracked<&'a PointsTo<N>>, Tracked<&'a Tree>))
-    requires slot@.addr != 0,
-    ensures r.0@.ptr() == slot as *mut N, r.0@.is_init(), r.1@.wf(r.0@.value()),
+pub unsafe fn lent<'a>(slot: *const N, Ghost(by): Ghost<Order>) -> (r: (Tracked<&'a PointsTo<N>>, Tracked<&'a Tree>))
+    requires seated(slot as *mut N, 8),
+    ensures r.0@.ptr() == slot as *mut N, r.0@.is_init(), r.1@.wf(r.0@.value()), by.takes_all(r.1@.items()),
 {
     let _ = slot;
     (Tracked::assume_new(), Tracked::assume_new())
@@ -550,6 +577,7 @@ pub unsafe fn lent<'a>(slot: *const N) -> (r: (Tracked<&'a PointsTo<N>>, Tracked
 #[verifier::external_body]
 #[inline(always)]
 pub unsafe fn seen<'a>(root: N) -> (r: Tracked<&'a Tree>)
+    requires root@.addr == 0 || seated(root, NODE as int),
     ensures r@.wf(root),
 {
     let _ = root;
@@ -559,11 +587,13 @@ pub unsafe fn seen<'a>(root: N) -> (r: Tracked<&'a Tree>)
 /// The same tree, for good.
 ///
 /// # Safety
-/// `root` is null or such a root, and nobody uses the tree any more.
+/// `root` is null or such a root, and nobody uses the tree any more. `heir` takes each key
+/// of the tree.
 #[verifier::external_body]
 #[inline(always)]
-pub unsafe fn given(root: N) -> (r: Tracked<Tree>)
-    ensures r@.wf(root),
+pub unsafe fn given(root: N, Ghost(heir): Ghost<Heir>) -> (r: Tracked<Tree>)
+    requires root@.addr == 0 || seated(root, NODE as int),
+    ensures r@.wf(root), heir.takes_all(r@.items()),
 {
     let _ = root;
     Tracked::assume_new()

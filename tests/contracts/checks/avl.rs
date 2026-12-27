@@ -30,15 +30,15 @@ unsafe extern "C" fn taken(key: *mut c_void) {
 check!(caller_functions, 20000, |d| {
     // Whoever gets a key looks at it, this unit does not: any address will do.
     let (a, b) = (d.number() as usize, d.number() as usize);
-    let (when, depth) = (d.number() as i32, d.number() as i32);
+    let (when, depth) = (d.size(0, 3) as i32, d.size(0, 96) as i32);
     ANSWER = d.number() as i32;
     SEEN = (0, 0, 0, 0);
-    ensure!(Order(told).compare(a as Key, b as Key) == ANSWER && SEEN == (a, b, 0, 1));
-    Calls(shown).visit(a as N, when, depth);
+    ensure!(Order(told).compare(a as Key, b as Key, ghost(), tracked()) == ANSWER && SEEN == (a, b, 0, 1));
+    Calls(shown).visit(a as N, when, depth, tracked());
     ensure!(SEEN == (a, when as usize, depth, 2));
-    Heir(Some(taken)).take(b as Key);
+    Heir(Some(taken)).take(b as Key, tracked());
     ensure!(SEEN == (b, 0, 0, 3));
-    Heir(None).take(a as Key);
+    Heir(None).take(a as Key, tracked());
     ensure!(SEEN.3 == 3);
 });
 
@@ -46,6 +46,6 @@ check!(caller_order, 20000, |d| {
     // A total order, whose rank is the number that the key points to.
     let (a, b) = (d.number(), if d.bool() { d.number() } else { 0 });
     ANSWER = d.pick(&[-1, -2, -i32::MAX]);
-    let r = Order(by_number).compare((&raw const a).cast(), (&raw const b).cast());
+    let r = Order(by_number).compare((&raw const a).cast(), (&raw const b).cast(), ghost(), tracked());
     ensure!((r > 0) == (a > b) && (r == 0) == (a == b));
 });

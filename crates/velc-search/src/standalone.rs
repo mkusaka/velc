@@ -84,7 +84,7 @@ fn queue_plan(prev:bool,next:bool)->(r:(bool,bool))
 {(prev,next)}
 }
 /// # Safety
-/// The object may be written, and nobody else uses it meanwhile.
+/// The object is aligned, not null, and may be written, and nobody else uses it meanwhile.
 unsafe extern "C" fn create_r(request: usize, h: *mut Hdata) -> i32 {
     // SAFETY: the contract.
     unsafe { table::make(request, h) }
@@ -136,7 +136,8 @@ pub unsafe extern "C" fn hsearch(item: Entry, action: i32) -> *mut Entry {
 }
 #[unsafe(no_mangle)]
 /// # Safety
-/// All elements and count are live, with a valid comparator.
+/// The count is live, and `base` has so many elements, which are not at null unless they have
+/// no bytes. `cmp` takes the key with each element and does not unwind.
 pub unsafe extern "C" fn lfind(
     k: *const c_void,
     base: *const c_void,
@@ -157,7 +158,8 @@ pub unsafe extern "C" fn lfind(
 }
 #[unsafe(no_mangle)]
 /// # Safety
-/// Table has spare writable capacity for one extra element, and comparator is valid.
+/// As for `lfind`, there is room for one more element, which may be written, the key has
+/// `width` bytes, and nobody else uses the array.
 pub unsafe extern "C" fn lsearch(
     k: *const c_void,
     base: *mut c_void,

@@ -31,9 +31,11 @@ unsafe extern "C" {
 verus! {
 
 /// System calls whose arguments are numbers only: close, dup2, fcntl with F_GETFD, F_SETFD
-/// or F_DUPFD_CLOEXEC, fchdir, setpgid, setsid, and the ids of a user and a group.
+/// or F_DUPFD_CLOEXEC, fchdir, setpgid, setsid, and the ids of a user and a group. Call 103,
+/// between these, is syslog, which writes to an address.
 pub open spec fn numbers_only(n: usize, b: usize) -> bool {
-    n == 3 || n == 33 || (n == 72 && (b == 1 || b == 2 || b == 1030)) || n == 81 || n == 109 || n == 112 || 102 <= n <= 106
+    n == 3 || n == 33 || (n == 72 && (b == 1 || b == 2 || b == 1030)) || n == 81 || n == 109 || n == 112
+        || n == 102 || 104 <= n <= 106
 }
 
 /// One of these calls. The answer may be anything.

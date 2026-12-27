@@ -211,14 +211,25 @@ fn release(p: *mut Action, Ghost(size): Ghost<int>, Tracked(bytes): Tracked<Poin
     unsafe { free(p.cast()) }
 }
 
+/// An object of the C type can be here.
+pub open spec fn seated(a: *mut Actions) -> bool {
+    a@.addr != 0 && a@.addr % 8 == 0 && a@.addr + 80 <= usize::MAX
+}
+
+/// The place of its list.
+pub open spec fn head_of(a: *mut Actions) -> *mut *mut Action {
+    a.with_addr((a@.addr + 8) as usize) as *mut *mut Action
+}
+
 /// The field of an object that has no list yet.
 ///
 /// # Safety
-/// `a` is an object that may be written, and nobody else uses it meanwhile.
+/// `a` may be written, and nobody else uses it meanwhile.
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn field(a: *mut Actions) -> (r: (*mut *mut Action, Tracked<PointsTo<*mut Action>>))
-    ensures r.1@.ptr() == r.0,
+    requires seated(a),
+    ensures r.0 == head_of(a), r.1@.ptr() == r.0,
 {
     // SAFETY: only the address of a field of a live object is made.
     (unsafe { &raw mut (*a).head }, Tracked::assume_new())
@@ -232,7 +243,8 @@ unsafe fn field(a: *mut Actions) -> (r: (*mut *mut Action, Tracked<PointsTo<*mut
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn kept(a: *mut Actions) -> (r: (*mut *mut Action, Tracked<List>))
-    ensures r.1@.whole(r.0),
+    requires seated(a),
+    ensures r.0 == head_of(a), r.1@.whole(r.0),
 {
     // SAFETY: only the address of a field of a live object is made.
     (unsafe { &raw mut (*a).head }, Tracked::assume_new())
@@ -245,7 +257,8 @@ unsafe fn kept(a: *mut Actions) -> (r: (*mut *mut Action, Tracked<List>))
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn lent<'a>(a: *const Actions) -> (r: (*const *mut Action, Tracked<&'a List>))
-    ensures r.1@.whole(r.0 as *mut *mut Action),
+    requires seated(a as *mut Actions),
+    ensures r.0 as *mut *mut Action == head_of(a as *mut Actions), r.1@.whole(r.0 as *mut *mut Action),
 {
     // SAFETY: only the address of a field of a live object is made.
     (unsafe { &raw const (*a).head }, Tracked::assume_new())
@@ -256,7 +269,9 @@ unsafe fn lent<'a>(a: *const Actions) -> (r: (*const *mut Action, Tracked<&'a Li
 /// # Safety
 /// As for `field`.
 #[inline(always)]
-pub unsafe fn init(a: *mut Actions) {
+pub unsafe fn init(a: *mut Actions)
+    requires seated(a),
+{
     let (head, Tracked(mut cell)) = unsafe { field(a) };
     ptr_mut_write(head, Tracked(&mut cell), null_mut());
     proof {
@@ -269,7 +284,9 @@ pub unsafe fn init(a: *mut Actions) {
 ///
 /// # Safety
 /// As for `kept`. The object has no list afterwards.
-pub unsafe fn destroy(a: *mut Actions) {
+pub unsafe fn destroy(a: *mut Actions)
+    requires seated(a),
+{
     let (head, Tracked(list)) = unsafe { kept(a) };
     let ghost all = list;
     let mut p = *ptr_ref(head, Tracked(&list.head));
@@ -344,6 +361,7 @@ fn block(order: Order, path: Option<&[u8]>, next: *mut Action) -> (r: Option<(*m
 /// As for `kept`.
 pub(crate) unsafe fn add(a: *mut Actions, order: Order, path: Option<&[u8]>) -> (r: i32)
     requires
+        seated(a),
         known(order.kind), has_path(order.kind) ==> path is Some,
         path matches Some(s) ==> forall|i: int| 0 <= i < s.len() ==> #[trigger] s@[i] != 0,
     ensures r == 0 || r == 12,
@@ -401,7 +419,9 @@ impl<'a> Walk<'a> {
 
     /// # Safety
     /// As for `lent`.
-    pub unsafe fn new(a: *const Actions) -> Self {
+    pub unsafe fn new(a: *const Actions) -> Self
+        requires seated(a as *mut Actions),
+    {
         let (head, Tracked(list)) = unsafe { lent(a) };
         let ghost field = head as *mut *mut Action;
         let mut at = *ptr_ref(head, Tracked(&list.head));

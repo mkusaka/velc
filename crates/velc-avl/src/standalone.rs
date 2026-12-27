@@ -342,7 +342,7 @@ fn repair(slot: Slot, Tracked(cell): Tracked<&mut PointsTo<N>>, Tracked(tree): T
 /// tree is as before then.
 fn insert(key: Key, slot: Slot, by: Order, Tracked(cell): Tracked<&mut PointsTo<N>>, Tracked(tree): Tracked<&mut Tree>)
     -> (r: (N, bool, Ghost<int>))
-    requires placed(*old(cell), slot, *old(tree)),
+    requires placed(*old(cell), slot, *old(tree)), by.takes(key), by.takes_all(old(tree).items()),
     ensures
         placed(*final(cell), slot, *final(tree)),
         r.1 == (final(tree).height() != old(tree).height()),
@@ -372,7 +372,8 @@ fn insert(key: Key, slot: Slot, by: Order, Tracked(cell): Tracked<&mut PointsTo<
     }
     proof { tree::shallow(tree, x); }
     let tracked (mut xc, mut xb) = Tree::take(tree).open();
-    let c = by.compare(key, tree::key(x, Tracked(&xc)));
+    proof { before.spread(); }
+    let c = by.compare(key, tree::key(x, Tracked(&xc)), Ghost(x), Tracked(&xc));
     let ghost here = before.below(0).items().len() as int;
     if c == 0 {
         proof {
@@ -466,7 +467,7 @@ proof fn joined(by: Order, key: Key, a: Tree, b: Tree, p: N, right: bool, i: int
 
 /// The node with this key, or null.
 fn find(key: Key, root: N, by: Order, Tracked(tree): Tracked<&Tree>) -> (r: (N, Ghost<int>))
-    requires tree.wf(root),
+    requires tree.wf(root), by.takes(key), by.takes_all(tree.items()),
     ensures
         r.0@.addr != 0 ==> 0 <= r.1@ < tree.items().len() && tree.items()[r.1@].0 == r.0
             && (by.total() ==> by.rank(tree.items()[r.1@].1) == by.rank(key)),
@@ -480,7 +481,7 @@ fn find(key: Key, root: N, by: Order, Tracked(tree): Tracked<&Tree>) -> (r: (N, 
     while x.addr() != 0
         invariant
             here.wf(x), here.height() >= 0, 0 <= lo, lo + here.items().len() <= all.len(), all == tree.items(),
-            here.items() == all.subrange(lo, lo + here.items().len()),
+            here.items() == all.subrange(lo, lo + here.items().len()), by.takes(key), by.takes_all(all),
             by.total() && sorted(by, keys(all)) ==> {
                 &&& forall|j: int| 0 <= j < lo ==> by.rank(#[trigger] keys(all)[j]) < by.rank(key)
                 &&& forall|j: int| lo + here.items().len() <= j < all.len() ==> by.rank(#[trigger] keys(all)[j]) > by.rank(key)
@@ -488,11 +489,11 @@ fn find(key: Key, root: N, by: Order, Tracked(tree): Tracked<&Tree>) -> (r: (N, 
         decreases here.height(),
     {
         let tracked cell = here.cell_ref();
-        let c = by.compare(key, tree::key(x, Tracked(cell)));
         let ghost l = here.below(0).items().len();
         let ghost m = lo + l;
         assert(all[m] == here.items()[l as int]);
         assert(all[m] == (x, cell.key.value()));
+        let c = by.compare(key, tree::key(x, Tracked(cell)), Ghost(x), Tracked(cell));
         if c == 0 {
             return (x, Ghost(m));
         }
@@ -648,6 +649,7 @@ proof fn thinner(by: Order, s: Seq<Key>, i: int)
 fn erase(key: Key, slot: Slot, parent: N, by: Order, Tracked(cell): Tracked<&mut PointsTo<N>>,
     Tracked(tree): Tracked<&mut Tree>) -> (r: (N, bool, Ghost<int>))
     requires placed(*old(cell), slot, *old(tree)), *old(tree) is Fork ==> parent@.addr != 0,
+        by.takes(key), by.takes_all(old(tree).items()),
     ensures
         placed(*final(cell), slot, *final(tree)),
         r.1 == (final(tree).height() != old(tree).height()),
@@ -662,7 +664,8 @@ fn erase(key: Key, slot: Slot, parent: N, by: Order, Tracked(cell): Tracked<&mut
     }
     proof { tree::shallow(tree, x); }
     let tracked (mut xc, mut xb) = Tree::take(tree).open();
-    let c = by.compare(key, tree::key(x, Tracked(&xc)));
+    proof { before.spread(); }
+    let c = by.compare(key, tree::key(x, Tracked(&xc)), Ghost(x), Tracked(&xc));
     let ghost here = before.below(0).items().len() as int;
     let ghost m = seq![(x, xc.key.value())];
     let ghost l = before.below(0).items();
@@ -739,22 +742,22 @@ fn walk(x: N, act: Calls, d: usize, Tracked(tree): Tracked<&Tree>)
         tree.below(1).natural();
     }
     if tree::stored(x, Tracked(cell)) == 1 {
-        act.visit(x, 3, d as i32);
+        act.visit(x, 3, d as i32, Tracked(cell));
         return;
     }
     let Some(next) = depth(d) else {
         return;
     };
-    act.visit(x, 0, d as i32);
+    act.visit(x, 0, d as i32, Tracked(cell));
     walk(tree::child(x, 0, Tracked(cell)), act, next, Tracked(tree.below_ref(0)));
-    act.visit(x, 1, d as i32);
+    act.visit(x, 1, d as i32, Tracked(cell));
     walk(tree::child(x, 1, Tracked(cell)), act, next, Tracked(tree.below_ref(1)));
-    act.visit(x, 2, d as i32);
+    act.visit(x, 2, d as i32, Tracked(cell));
 }
 
 /// Frees all nodes.
 fn destroy(x: N, heir: Heir, Tracked(tree): Tracked<Tree>)
-    requires tree.wf(x),
+    requires tree.wf(x), heir.takes_all(tree.items()),
     decreases tree.height(),
 {
     if x.addr() == 0 {
@@ -763,33 +766,39 @@ fn destroy(x: N, heir: Heir, Tracked(tree): Tracked<Tree>)
     proof {
         tree.below(0).natural();
         tree.below(1).natural();
+        tree.spread();
     }
-    let tracked (cell, mut below) = tree.open();
+    let tracked (mut cell, mut below) = tree.open();
     destroy(tree::child(x, 0, Tracked(&cell)), heir, Tracked(below.tracked_remove(0)));
     destroy(tree::child(x, 1, Tracked(&cell)), heir, Tracked(below.tracked_remove(1)));
-    heir.take(tree::key(x, Tracked(&cell)));
+    let key = tree::key(x, Tracked(&cell));
+    heir.take(key, Tracked(&mut cell.key));
     tree::discard(x, Tracked(cell));
 }
 
 /// # Safety
 /// As for `tree::kept`; `slot` may be null.
 #[inline(always)]
-unsafe fn search(key: Key, slot: Slot, by: Order) -> N {
+unsafe fn search(key: Key, slot: Slot, by: Order) -> N
+    requires slot@.addr == 0 || tree::seated(slot, 8), by.takes(key),
+{
     if slot.addr() == 0 {
         return null_mut();
     }
-    let (Tracked(mut cell), Tracked(mut tree)) = unsafe { tree::kept(slot) };
+    let (Tracked(mut cell), Tracked(mut tree)) = unsafe { tree::kept(slot, Ghost(by)) };
     insert(key, slot, by, Tracked(&mut cell), Tracked(&mut tree)).0
 }
 
 /// # Safety
 /// As for `tree::kept`; `slot` may be null.
 #[inline(always)]
-unsafe fn delete(key: Key, slot: Slot, by: Order) -> N {
+unsafe fn delete(key: Key, slot: Slot, by: Order) -> N
+    requires slot@.addr == 0 || tree::seated(slot, 8), by.takes(key),
+{
     if slot.addr() == 0 {
         return null_mut();
     }
-    let (Tracked(mut cell), Tracked(mut tree)) = unsafe { tree::kept(slot) };
+    let (Tracked(mut cell), Tracked(mut tree)) = unsafe { tree::kept(slot, Ghost(by)) };
     let root = *ptr_ref(slot, Tracked(&cell));
     erase(key, slot, root, by, Tracked(&mut cell), Tracked(&mut tree)).0
 }
@@ -797,19 +806,40 @@ unsafe fn delete(key: Key, slot: Slot, by: Order) -> N {
 /// # Safety
 /// As for `tree::lent`; `slot` may be null.
 #[inline(always)]
-unsafe fn look(key: Key, slot: *const N, by: Order) -> N {
+unsafe fn look(key: Key, slot: *const N, by: Order) -> N
+    requires slot@.addr == 0 || tree::seated(slot as *mut N, 8), by.takes(key),
+{
     if slot.addr() == 0 {
         return null_mut();
     }
-    let (Tracked(cell), Tracked(tree)) = unsafe { tree::lent(slot) };
+    let (Tracked(cell), Tracked(tree)) = unsafe { tree::lent(slot, Ghost(by)) };
     find(key, *ptr_ref(slot, Tracked(cell)), by, Tracked(tree)).0
+}
+
+/// # Safety
+/// As for `tree::seen`.
+#[inline(always)]
+unsafe fn show(root: N, act: Calls)
+    requires root@.addr == 0 || tree::seated(root, tree::NODE as int),
+{
+    walk(root, act, 0, unsafe { tree::seen(root) })
+}
+
+/// # Safety
+/// As for `tree::given`.
+#[inline(always)]
+unsafe fn release(root: N, heir: Heir)
+    requires root@.addr == 0 || tree::seated(root, tree::NODE as int),
+{
+    destroy(root, heir, unsafe { tree::given(root, Ghost(heir)) })
 }
 
 }
 
 /// # Safety
-/// `slot` is null, or has null or the root that this family left there, and nobody
-/// else uses the tree during the call. `comp` takes the keys and does not unwind.
+/// `slot` is null, or aligned and has null or the root that this family left there, and
+/// nobody else uses the tree during the call. `comp` takes this key and each of the tree, and
+/// does not unwind.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn tsearch(key: *const c_void, slot: Slot, comp: Cmp) -> N {
     // SAFETY: the contract.
@@ -838,16 +868,16 @@ unsafe extern "C" fn tdelete(key: *const c_void, slot: Slot, comp: Cmp) -> N {
 #[unsafe(no_mangle)]
 unsafe extern "C" fn twalk(root: N, act: Visit) {
     // SAFETY: the contract.
-    walk(root, Calls(act), 0, unsafe { tree::seen(root) })
+    unsafe { show(root, Calls(act)) }
 }
 
 /// # Safety
-/// `root` is null or the root of a tree that nobody uses any more. `reclaim` takes the
-/// keys and does not unwind.
+/// `root` is null or the root of a tree that nobody uses any more. `reclaim` takes each key
+/// of the tree and does not unwind.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn tdestroy(root: N, reclaim: Option<Reclaim>) {
     // SAFETY: the contract.
-    destroy(root, Heir(reclaim), unsafe { tree::given(root) })
+    unsafe { release(root, Heir(reclaim)) }
 }
 
 #[cfg(kani)]

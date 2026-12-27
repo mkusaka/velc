@@ -45,7 +45,7 @@ units = {
                    "cells": "grid sjis_cell sjis_bytes shift_set kana half_kana big5_column hkscs_cell hangul gb_column gb_linear"}),
     "random": (140, {"locked": "Locked::enter Held::state_mut Held::leave", "": "load store ring save seed first srandom initstate setstate random degree pack unpack seed_origin advance64 upper_word first_odd seed_image saved_header lcg31 ring_update payload_at"}),
     "ipc": (12, {"": "error sem_uses_arg sem_count shm_size message_type key_bits"}),
-    "avl": (72, {"": ("side depth balanced node_height local_rotation rotate_plan turn twist regrouped measured "
+    "avl": (75, {"": ("side depth balanced node_height local_rotation rotate_plan turn twist regrouped measured "
                      "rotate repair insert joined find detach_max thinned thinner erase walk destroy search delete look"),
                 "tree": "lonely apart counted shallow link child set_child key set_key stored set_height ht new discard"}),
     "search": (64, {"": "index threshold checked_span slots hash_step probe_step queue_plan",

@@ -107,7 +107,7 @@ fn enter_parent(path: &mut Path, base: usize) -> (r: bool)
 /// seen from where the walk began. With FTW_CHDIR the directory of the file is the
 /// current one while it runs.
 fn call(cb: &Callback, path: &mut Path, chain: &mut Chain, saved: &Option<Here>) -> (r: Result<i32, i32>)
-    requires old(path).wf(), old(chain).wf(), old(chain).depth() > 0,
+    requires old(path).wf(), old(chain).wf(), old(chain).depth() > 0, old(path).len() == old(chain).last().len,
     ensures
         final(path).wf(), final(path).len() == old(path).len(),
         final(chain).wf(), final(chain).depth() == old(chain).depth(), final(chain).last() == old(chain).last(),
@@ -245,7 +245,7 @@ enum Step {
 
 /// The first look at the innermost file, which is at the path.
 fn arrive(path: &mut Path, cb: &Callback, opt: Flags, saved: &Option<Here>, chain: &mut Chain, root: &mut u64) -> (r: Step)
-    requires old(path).wf(), old(chain).wf(), old(chain).depth() > 0,
+    requires old(path).wf(), old(chain).wf(), old(chain).depth() > 0, old(path).len() == old(chain).last().len,
     ensures
         final(path).wf(), final(path).len() == old(path).len(),
         final(chain).wf(), final(chain).depth() == old(chain).depth(), final(chain).last() == old(chain).last(),

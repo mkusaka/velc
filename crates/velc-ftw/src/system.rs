@@ -170,11 +170,11 @@ impl Here {
 pub struct Callback(pub Kind);
 
 impl Callback {
-    /// What it says about this file. That may be anything.
+    /// What it says about this file, whose name begins at `base`. That may be anything.
     #[verifier::external_body]
     #[inline(always)]
     pub fn visit(&self, path: &Path, metadata: &Stat, typ: i32, base: i32, level: i32) -> i32
-        requires path.wf(),
+        requires path.wf(), 0 <= base <= path.len(),
     {
         let mut data = Ftw { base, level };
         let m = (&raw const *metadata).cast();
