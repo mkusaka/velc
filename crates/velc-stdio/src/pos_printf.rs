@@ -9,7 +9,7 @@ use super::{
 };
 #[cfg(verus_keep_ghost)]
 use super::{MAX, printed};
-use crate::format_grammar::{BIG_L, H, HH, J, L, ALT, LEFT, LL, PLAIN, T, Z};
+use crate::format_grammar::{ALT, BIG_L, H, HH, J, L, LEFT, LL, PLAIN, T, Z};
 #[cfg(verus_keep_ghost)]
 use crate::output_bounds::decimal_byte;
 use crate::vararg_verified::narrow;

@@ -686,10 +686,9 @@ impl<'a> Out<'a> {
     {
         proof {use_type_invariant(&*self);}
         let n=2147483647-self.len;
-        if !self.target.is_stream() {
-            if let Some((next,k))=append(self.len,n,self.target.room()) {
-                self.target.put_equal(&mut self.len,next,b,k,Ghost(n as int),&mut self.text);
-            }
+        if self.target.is_stream() {return;}
+        if let Some((next,k))=append(self.len,n,self.target.room()) {
+            self.target.put_equal(&mut self.len,next,b,k,Ghost(n as int),&mut self.text);
         }
     }
     fn fill(&mut self,b:u8,n:usize)->(r:Result<(),i32>)
