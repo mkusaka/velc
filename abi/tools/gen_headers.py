@@ -31,7 +31,7 @@ from inline_bodies import BODIES  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parents[1] / "musl"
 TREES = {"x86_64": ROOT / "include", "aarch64": ROOT / "aarch64/include"}
 # Written by hand and checked by the same comparison.
-HAND = {"features.h", "stdc-predef.h", "stdatomic.h", "bits/types.h"}
+HAND = {"features.h", "stdc-predef.h", "bits/types.h"}
 KERNEL = ("linux/kd.h", "linux/vt.h", "linux/soundcard.h")
 LANGS = {"c89": "-std=c89", "c99": "-std=c99", "c11": "-std=c11", "c23": "-std=c2x",
          "cxx98": "-std=c++98", "cxx11": "-std=c++11"}
@@ -403,7 +403,7 @@ def grouped(rows):
     return out
 
 
-def render(table, everything, clashing):
+def render(table, everything, clashing, warnings):
     short = ("include", "features.h") in table
     cond = {fact: condition(frozenset(where), everything, short) for fact, (_, where) in table.items()}
     order = sorted(table, key=lambda f: (table[f][0], str(f)))
@@ -438,7 +438,7 @@ def render(table, everything, clashing):
     parts.append(grouped(macros))
     if guard:
         parts.append(["#endif"])
-    return NOTE + "\n".join("\n".join(p) + "\n" for p in parts if p)
+    return NOTE + "".join(warnings) + "\n".join("\n".join(p) + "\n" for p in parts if p)
 
 
 def collect(task):
@@ -466,7 +466,9 @@ def outputs(tables, trees, headers):
         # Some headers give one name unrelated meanings. The later include wins.
         clashing = {n for n, texts in bodies.items() if len(set(map(frozenset, texts.values()))) > 1}
         for h in headers:
-            result[arch, h] = render(tables[arch, h], configurations(trees[arch], h), clashing)
+            # The preprocessed text has no trace of a #warning.
+            warnings = re.findall(r"^#warning .*\n", (trees[arch] / h).read_text(), re.M)
+            result[arch, h] = render(tables[arch, h], configurations(trees[arch], h), clashing, warnings)
     want = {TREES["x86_64"] / h: result["x86_64", h] for h in headers}
     return want | {TREES["aarch64"] / h: result["aarch64", h] for h in headers
                    if result["aarch64", h] != result["x86_64", h]}

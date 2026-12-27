@@ -49,7 +49,7 @@ socket pairs and IPv4/IPv6 loopback only; no public address is contacted.
 The headers in `include/` and `aarch64/include/` declare the complete public
 interface of musl 1.2.6 in every feature mode, including functions that velc
 does not implement. Those still fail at link time. Except for `features.h`,
-`stdc-predef.h`, `stdatomic.h` and `bits/types.h`, they are written by
+`stdc-predef.h` and `bits/types.h`, they are written by
 `abi/tools/gen_headers.py`; change the generator, not its output. It needs
 clang and one installed musl include directory per architecture:
 
@@ -62,3 +62,7 @@ compares the result with musl independently of the generator: natively with GCC
 on AArch64, or with clang through `--target x86_64-linux-musl`. As in musl,
 `sys/kd.h`, `sys/vt.h` and `sys/soundcard.h` need Linux kernel headers, and
 `aio.h` needs a POSIX feature macro in strict ISO C modes.
+
+velc has no `stdatomic.h`, as musl: `velc-cc` finds the one of the compiler. GCC's
+can ask libatomic for `atomic_is_lock_free`, which velc and musl do not have, so a
+program that calls it may not link.

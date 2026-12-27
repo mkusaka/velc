@@ -11,8 +11,6 @@ _Static_assert(ATOMIC_CHAR_LOCK_FREE==2 && ATOMIC_SHORT_LOCK_FREE==2 &&
 _Static_assert(sizeof(atomic_int)==4 && sizeof(atomic_uintptr_t)==8 &&
                sizeof(atomic_flag)==1, "native atomic widths");
 
-struct pair { uint64_t lo, hi; };
-static _Atomic(struct pair) unsupported;
 static atomic_uint_fast64_t count;
 static atomic_int ready, observed, maximum;
 static atomic_flag gate=ATOMIC_FLAG_INIT;
@@ -46,9 +44,10 @@ int main(void) {
     _Atomic(int *) pointer=&target;
     atomic_uint *windows[]={&thirtytwo};
     unsigned index=0;
-    if(!atomic_is_lock_free(&check)||!atomic_is_lock_free(&eight)||!atomic_is_lock_free(&sixteen)||
-       !atomic_is_lock_free(windows[index++])||index!=1||!atomic_is_lock_free(&sixtyfour)||
-       !atomic_is_lock_free(&pointer)||atomic_is_lock_free(&unsupported))return 1;
+    /* No atomic_is_lock_free: GCC may ask libatomic, also with musl. */
+    if(atomic_exchange(&check,1)||atomic_fetch_add(&eight,1)||atomic_fetch_add(&sixteen,1)||
+       atomic_fetch_add(windows[index++],1)||index!=1||atomic_fetch_add(&sixtyfour,1)||
+       atomic_load(&pointer)!=&target)return 1;
     atomic_init(&count,0);
     pthread_t handles[THREADS];
     int ids[THREADS];

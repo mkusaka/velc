@@ -46,16 +46,9 @@ for arg in "$@"; do
 done
 # Do not implicitly reintroduce host headers from the shell environment.
 unset LIBRARY_PATH CPATH C_INCLUDE_PATH CPLUS_INCLUDE_PATH OBJC_INCLUDE_PATH
-# C atomics use compiler intrinsics. Pass only their filename, not the
-# compiler include directory, to the otherwise SDK-only search path.
-if intrinsic_dir=$("$cc" -print-file-name=include 2>/dev/null) &&
-   [[ $intrinsic_dir == /* && -r $intrinsic_dir/stdatomic.h ]]; then
-    intrinsic=$(realpath -- "$intrinsic_dir/stdatomic.h")
-    case "$intrinsic" in
-      *\"*|*\\*|*$'\n'*|*$'\r'*) ;;
-      *) flags+=("-D__VELC_COMPILER_STDATOMIC_H=\"$intrinsic\"") ;;
-    esac
-fi
+# As with musl-gcc, what libc does not have (stdatomic.h, the headers of the
+# processor) comes from the compiler's own directory, searched last.
+flags+=(-isystem "$("$cc" -print-file-name=include)")
 if [[ $link == no ]]; then
     exec "$cc" "${flags[@]}" "${mode[@]}" "${args[@]}"
 fi

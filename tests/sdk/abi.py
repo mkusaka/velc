@@ -434,23 +434,19 @@ def main():
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     headers = sorted(p for p in a.include.rglob("*.h") if "bits" not in p.parts)
-    # The compiler-provided C atomics header is not in the pinned musl
-    # include tree. Its sole compiler dependency, declarations and runtime
-    # behavior are checked separately via tools/velc-cc in atomics.sh.
-    compiler_headers = [p for p in headers if p.relative_to(a.include).as_posix() == "stdatomic.h"]
     kernel_headers = [p for p in headers if p.relative_to(a.include).as_posix() in KERNEL_HEADERS]
     if len(kernel_headers) != len(KERNEL_HEADERS):
         raise ValueError("missing header that needs the kernel headers")
-    headers = [p for p in headers if p not in compiler_headers + kernel_headers]
+    headers = [p for p in headers if p not in kernel_headers]
     paths = [p.relative_to(a.include).as_posix() for p in headers]
-    lines = [f"#include <{name}>\n" for name in paths]
-    for line in lines:
-        for cxx in (False, True):
-            compile_source(a.include, line * 2, "-fsyntax-only", cxx=cxx)
     # Pinned headers such as sys/poll.h redirect with a deliberate warning.
     redirects = {name for name in paths if "#warning redirecting" in (a.reference / name).read_text()}
     if "sys/poll.h" not in redirects:
         raise ValueError("redirect headers not recognized")
+    for name in paths:
+        quiet = ["-Wno-cpp"] if name in redirects else []
+        for cxx in (False, True):
+            compile_source(a.include, f"#include <{name}>\n" * 2, "-fsyntax-only", *quiet, cxx=cxx)
     imports = "".join(f"#include <{name}>\n" for name in paths if name not in redirects)
     compile_source(a.include, imports, "-fsyntax-only", cxx=True)
     compile_source(a.include, imports, "-fsyntax-only")
@@ -508,7 +504,6 @@ def main():
     result = {
         "headers": paths, "checked_declarations": checked, "not_public_declarations": sorted(INTERNAL),
         "records": candidate,
-        "compiler_headers_checked_separately": [p.name for p in compiler_headers],
         "headers_that_need_kernel_headers": sorted(KERNEL_HEADERS),
         "redirect_headers_checked_alone": sorted(redirects),
         "notes": [

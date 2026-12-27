@@ -137,8 +137,6 @@ Chosen differences:
   `%C`. This is undefined in C. musl counts the padding but does not write it.
 - A timer with `SIGEV_THREAD` runs each call in a new thread, one after the
   other. musl uses one thread for all calls and resets its thread data.
-- `stdatomic.h` is part of the prefix, and headers that only redirect do not
-  print musl's warning.
 
 ## Known gaps
 

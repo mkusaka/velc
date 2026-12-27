@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # C compiler driver for one installed prefix (tools/aarch64/sdk.py) on native
 # Linux AArch64. Headers, start files and the C library come from the prefix
-# only. The host supplies the compiler, its stdatomic.h and libgcc.a.
+# only. The host supplies the compiler, its own headers and libgcc.a.
 #
 #   velc-cc [-static]        static program (default)
 #   velc-cc -static-pie      static position independent program
@@ -55,16 +55,9 @@ case $("$cc" -dumpmachine) in
     *) echo "velc-cc: $cc does not target AArch64 Linux" >&2; exit 2 ;;
 esac
 flags=(-nostdinc -isystem "$inc")
-# C atomics use compiler intrinsics. Pass only the name of the file, not the
-# include directory of the compiler, to the search path above.
-if intrinsic_dir=$("$cc" -print-file-name=include 2>/dev/null) &&
-   [[ $intrinsic_dir == /* && -r $intrinsic_dir/stdatomic.h ]]; then
-    intrinsic=$(realpath -- "$intrinsic_dir/stdatomic.h")
-    case "$intrinsic" in
-      *\"*|*\\*|*$'\n'*|*$'\r'*) ;;
-      *) flags+=("-D__VELC_COMPILER_STDATOMIC_H=\"$intrinsic\"") ;;
-    esac
-fi
+# As with musl-gcc, what libc does not have (stdatomic.h, the headers of the
+# processor) comes from the compiler's own directory, searched last.
+flags+=(-isystem "$("$cc" -print-file-name=include)")
 if [[ $link == no ]]; then
     exec "$cc" "${flags[@]}" "${mode[@]}" "${args[@]}"
 fi
