@@ -536,25 +536,15 @@ static mut NAMES: [[u8; 7]; 2] = [[0; 7]; 2];
 static LOCK: sleeping::Lock = sleeping::Lock::new();
 static mut SAVED: MaybeUninit<Tm> = MaybeUninit::uninit();
 
-struct Lock;
-impl Lock {
-    fn take() -> Self {
-        LOCK.acquire();
-        Self
-    }
-}
-impl Drop for Lock {
-    #[inline(always)]
-    fn drop(&mut self) {
-        LOCK.release();
-    }
-}
+type Locked = sleeping::Guard<'static>;
 /// Close the lock for fork (-1), then open it in the parent (0) or child (1).
 #[unsafe(no_mangle)]
 extern "C" fn __velc_timezone_fork_gate(phase: i32) {
-    let lock = if phase < 0 { Lock::take() } else { Lock };
     if phase < 0 {
-        core::mem::forget(lock);
+        LOCK.close();
+    } else {
+        // SAFETY: fork calls this in pairs.
+        unsafe { LOCK.reopen() };
     }
 }
 core::arch::global_asm!(".hidden __velc_timezone_fork_gate");
@@ -752,7 +742,7 @@ unsafe fn unchanged(zone: &Zone, raw: *const c_char) -> bool {
 }
 
 /// Follow a change of TZ.
-fn current(locked: &Lock) -> &Zone {
+fn current(locked: &Locked) -> &Zone {
     let raw = unsafe { getenv(c"TZ".as_ptr()) };
     // SAFETY: the lock serializes every use of the state.
     let zone = unsafe { &*addr_of!(ZONE) };
@@ -763,7 +753,7 @@ fn current(locked: &Lock) -> &Zone {
 }
 
 #[inline(never)]
-fn follow(_locked: &Lock, raw: *const c_char) -> &Zone {
+fn follow(_locked: &Locked, raw: *const c_char) -> &Zone {
     let mut text = if raw.is_null() {
         b"/etc/localtime"
     } else {
@@ -912,7 +902,7 @@ fn from_file(f: &ZoneFile, rule: &Tz, t: i64, local: bool) -> Result<ZoneChoice,
 }
 
 fn resolve(t: i64, local: bool) -> Result<ZoneChoice, c_int> {
-    let lock = Lock::take();
+    let lock = LOCK.guard();
     let zone = current(&lock);
     match &zone.file {
         Some(file) => from_file(file, &zone.rule, t, local),
@@ -922,7 +912,7 @@ fn resolve(t: i64, local: bool) -> Result<ZoneChoice, c_int> {
 
 #[inline(never)]
 extern "C" fn tzset_core() {
-    current(&Lock::take());
+    current(&LOCK.guard());
 }
 
 fn convert(t: i64, out: *mut Tm) -> Result<(), c_int> {
@@ -1039,7 +1029,7 @@ core::arch::global_asm!(".hidden __velc_current_zone_name");
 /// is never read.
 #[unsafe(no_mangle)]
 extern "C" fn __velc_current_zone_name(p: *const c_char) -> *const c_char {
-    let lock = Lock::take();
+    let lock = LOCK.guard();
     let zone = current(&lock);
     let names = unsafe { addr_of!(__tzname).read() };
     let own = zone.file.is_some_and(|f| {

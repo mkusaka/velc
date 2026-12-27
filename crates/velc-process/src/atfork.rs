@@ -57,21 +57,21 @@ proof fn inverse_positions(n:usize,i:usize)
          0<=((n as int)-1-(i as int))<n as int,
 {}
 }
-pub(super) fn lock() {
-    GATE.acquire();
+pub(super) fn close() {
+    GATE.close();
 }
-pub(super) fn unlock() {
-    GATE.release()
+/// # Safety
+/// The thread called `close` before, or it is the copy of one that did.
+pub(super) unsafe fn reopen() {
+    unsafe { GATE.reopen() }
 }
 pub(super) fn snapshot() -> Snapshot {
-    lock();
-    let s = Snapshot {
+    let _guard = GATE.guard();
+    Snapshot {
         first: FIRST.load(Ordering::Relaxed),
         last: LAST.load(Ordering::Relaxed),
         n: COUNT.load(Ordering::Relaxed),
-    };
-    unlock();
-    s
+    }
 }
 pub(super) fn run(s: Snapshot, phase: i32) {
     let how = selector(phase);
@@ -114,11 +114,11 @@ pub unsafe extern "C" fn pthread_atfork(pre: Handler, par: Handler, child: Handl
         if p.is_null() {
             return 12;
         }
-        lock();
+        let guard = GATE.guard();
         let old = COUNT.load(Ordering::Relaxed);
         let prior = LAST.load(Ordering::Relaxed);
         let Some(n) = register_count(old) else {
-            unlock();
+            drop(guard);
             free(p.cast());
             return 12;
         };
@@ -137,7 +137,7 @@ pub unsafe extern "C" fn pthread_atfork(pre: Handler, par: Handler, child: Handl
         }
         LAST.store(p, Ordering::Relaxed);
         COUNT.store(n, Ordering::Relaxed);
-        unlock();
+        drop(guard);
         0
     }
 }

@@ -316,10 +316,8 @@ pub unsafe extern "C" fn getmntent_r(
 /// be used across calls; callers serialize ownership of returned records.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn getmntent(f: *mut c_void) -> *mut Mnt {
-    ACTIVE.acquire();
-    let m = parse(f, &raw mut ONE, ptr::null_mut(), 0, true);
-    ACTIVE.release();
-    m
+    let _guard = ACTIVE.guard();
+    parse(f, &raw mut ONE, ptr::null_mut(), 0, true)
 }
 /// # Safety
 /// FILE and all four NUL-terminated entry strings are valid and live.

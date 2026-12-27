@@ -8,9 +8,11 @@
 //! the lock, and no thread sleeps unless the owner or a wakeup on its way will
 //! act for it (`steps.rs`). They do nothing to the lock but these steps, and a
 //! thread cannot forget what it owes (`shared.rs`). Trust boundary: the atomic
-//! word (`word.rs`), the futex system call (`futex.rs`), and that only the owner
-//! calls `release`. What the lock protects is not part of the proof.
+//! word (`word.rs`) and the futex system call (`futex.rs`). Whoever releases a lock
+//! has to show the `Key` that it got with it. What the lock protects is not part of
+//! the proof.
 #![allow(dead_code)]
+use core::mem::ManuallyDrop;
 use core::sync::atomic::{AtomicI32, Ordering};
 use vstd::{invariant::open_atomic_invariant, prelude::*};
 
@@ -135,6 +137,19 @@ fn give_back(a: &AtomicI32, Tracked(inv): Tracked<&Shared>, Tracked(share): Trac
 #[repr(transparent)]
 pub(crate) struct Lock(AtomicI32);
 
+tracked struct Opened { inv: &'static Shared, share: Share }
+
+/// What the owner of a lock has, and nobody else: it cannot be copied. It has no
+/// value at run time.
+#[must_use]
+pub(crate) struct Key(Tracked<Opened>);
+
+impl Key {
+    pub(crate) closed spec fn opens(self, lock: &Lock) -> bool {
+        of_signed(&lock.0, self.0@.inv) && has(self.0@.share, self.0@.inv, owner())
+    }
+}
+
 /// No method, since the two compilers would give its symbol different names.
 #[cold]
 #[inline(never)]
@@ -146,47 +161,84 @@ fn wait(a: &AtomicI32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<S
 }
 
 impl Lock {
-    #[inline(always)]
-    pub(crate) fn try_acquire(&self) -> bool {
-        let Tracked(inv) = live_signed(&self.0);
-        let Tracked(share) = arrive(Tracked(inv));
-        let ghost id = share.id();
-        let (got, rest) = attempt(&self.0, Tracked(inv), Tracked(share));
-        told(got, Ghost(id), Tracked(inv), rest)
+    pub(crate) const fn new() -> Self {
+        Self(AtomicI32::new(FREE))
     }
 
     #[inline(always)]
-    pub(crate) fn acquire(&self) {
+    pub(crate) fn try_acquire(&self) -> (r: Option<Key>)
+        ensures r matches Some(key) ==> key.opens(self),
+    {
+        let Tracked(inv) = live_signed(&self.0);
+        let Tracked(share) = arrive(Tracked(inv));
+        let ghost id = share.id();
+        let (got, Tracked(_rest)) = attempt(&self.0, Tracked(inv), Tracked(share));
+        if got {
+            Some(Key(Tracked(Opened { inv, share: _rest })))
+        } else {
+            assert(_rest.id() == id && has(_rest, inv, nothing()));
+            None
+        }
+    }
+
+    #[inline(always)]
+    pub(crate) fn acquire(&self) -> (r: Key)
+        ensures r.opens(self),
+    {
         let Tracked(inv) = live_signed(&self.0);
         let Tracked(share) = arrive(Tracked(inv));
         let ghost id = share.id();
         let (got, Tracked(rest)) = attempt(&self.0, Tracked(inv), Tracked(share));
         let Tracked(_share) = if got { Tracked(rest) } else { wait(&self.0, Tracked(inv), Tracked(rest)) };
         assert(_share.id() == id && has(_share, inv, owner()));
+        Key(Tracked(Opened { inv, share: _share }))
     }
 
     /// The owner releases the lock. Its memory may be gone before the wakeup,
     /// which uses only the address.
     #[inline(always)]
-    pub(crate) fn release(&self) {
-        let Tracked(inv) = live_signed(&self.0);
-        let Tracked(share) = owned_by_caller(Tracked(inv));
+    pub(crate) fn release(&self, key: Key)
+        requires key.opens(self),
+    {
+        let Key(Tracked(opened)) = key;
+        let tracked Opened { inv, share } = opened;
+        let ghost id = share.id();
         let Tracked(_share) = give_back(&self.0, Tracked(inv), Tracked(share));
-        assert(_share.id() == share.id() && has(_share, inv, nothing()));
+        assert(_share.id() == id && has(_share, inv, nothing()));
     }
 }
 
 }
 
 impl Lock {
-    pub(crate) const fn new() -> Self {
-        Self(AtomicI32::new(FREE))
-    }
     /// The lock in a word that several components know by its address.
     #[inline(always)]
     pub(crate) fn from_word(word: &AtomicI32) -> &Self {
         // SAFETY: the representation is transparent.
         unsafe { &*core::ptr::from_ref(word).cast::<Self>() }
+    }
+    /// Get the lock and keep it beyond this call, as before a fork.
+    #[inline(always)]
+    pub(crate) fn close(&self) {
+        let _ = ManuallyDrop::new(self.acquire());
+    }
+    /// Release what `close` got. Its key ended with that call, so this is the only
+    /// place that makes one.
+    ///
+    /// # Safety
+    /// The thread, or in the child of a fork its copy, called `close` on this lock
+    /// and did not open it since.
+    #[inline(always)]
+    pub(crate) unsafe fn reopen(&self) {
+        self.release(Key(Tracked::assume_new()));
+    }
+    /// Owns the lock until the guard goes out of scope.
+    #[inline(always)]
+    pub(crate) fn guard(&self) -> Guard<'_> {
+        Guard {
+            lock: self,
+            key: ManuallyDrop::new(self.acquire()),
+        }
     }
     pub(crate) fn held(&self) -> bool {
         self.0.load(Ordering::Relaxed) != FREE
@@ -195,6 +247,19 @@ impl Lock {
     #[inline(always)]
     pub(crate) fn reset(&self) {
         self.0.store(FREE, Ordering::Release);
+    }
+}
+
+pub(crate) struct Guard<'a> {
+    lock: &'a Lock,
+    key: ManuallyDrop<Key>,
+}
+impl Drop for Guard<'_> {
+    #[inline(always)]
+    fn drop(&mut self) {
+        // SAFETY: nothing uses the key afterwards.
+        self.lock
+            .release(unsafe { ManuallyDrop::take(&mut self.key) });
     }
 }
 

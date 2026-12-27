@@ -31,25 +31,20 @@ const CATEGORIES: [&[u8]; 6] = [
 #[unsafe(export_name = "__velc_gettext_lock")]
 static LOCK: Lock = Lock::new();
 core::arch::global_asm!(".hidden __velc_gettext_lock");
-struct Gate;
+struct Gate(#[allow(dead_code)] sleeping::Guard<'static>);
 impl Gate {
     fn lock() -> Self {
-        LOCK.acquire();
-        Self
-    }
-}
-impl Drop for Gate {
-    #[inline(always)]
-    fn drop(&mut self) {
-        LOCK.release();
+        Self(LOCK.guard())
     }
 }
 /// Close the lock for fork (-1), then open it in the parent (0) or child (1).
 #[unsafe(no_mangle)]
 extern "C" fn __velc_gettext_fork_gate(phase: i32) {
-    let gate = if phase < 0 { Gate::lock() } else { Gate };
     if phase < 0 {
-        core::mem::forget(gate);
+        LOCK.close();
+    } else {
+        // SAFETY: fork calls this in pairs.
+        unsafe { LOCK.reopen() };
     }
 }
 core::arch::global_asm!(".hidden __velc_gettext_fork_gate");

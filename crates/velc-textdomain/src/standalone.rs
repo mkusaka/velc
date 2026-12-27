@@ -19,19 +19,6 @@ unsafe extern "C" {
     ) -> *mut c_char;
 }
 static DOMAIN: AtomicPtr<c_char> = AtomicPtr::new(null_mut());
-struct Gate;
-impl Gate {
-    fn enter() -> Self {
-        unsafe { &__velc_gettext_lock }.acquire();
-        Self
-    }
-}
-impl Drop for Gate {
-    #[inline(always)]
-    fn drop(&mut self) {
-        unsafe { &__velc_gettext_lock }.release();
-    }
-}
 verus! {
 fn choose_domain<T:Copy>(published:Option<T>,fallback:T)->(r:T)
     ensures r==match published {Some(p)=>p,None=>fallback},
@@ -54,7 +41,7 @@ pub extern "C" fn __gettextdomain() -> *mut c_char {
 /// serialized; callers must synchronize access through returned raw pointers.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn textdomain(name: *const c_char) -> *mut c_char {
-    let _guard = Gate::enter();
+    let _guard = unsafe { &__velc_gettext_lock }.guard();
     if name.is_null() {
         return __gettextdomain();
     }

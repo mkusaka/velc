@@ -3,11 +3,10 @@
 //! A class owns its slab, except the slots that the program has. `State::valid`
 //! says so, and holds whenever the lock is free. That one thread at a time has
 //! the state, and that a published class is written before it is seen, is trusted
-//! (`Guarded`, `Berth`): the proofs of the lock and of the atomics do not give a
+//! (`guarded.rs`, `Berth`): the proofs of the lock and of the atomics do not give a
 //! right to other memory.
 #![allow(clippy::collapsible_if)] // Verus has no `let` in a condition.
 #![allow(clippy::question_mark)] // The branches stay in sight.
-use core::cell::UnsafeCell;
 use core::ptr;
 use core::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
 use vstd::prelude::*;
@@ -20,30 +19,14 @@ use vstd::resource::map::GhostPointsTo;
 use super::block::Block;
 #[cfg(verus_keep_ghost)]
 use super::block::{Origin, carve};
+use super::guarded::Guarded;
 #[cfg(verus_keep_ghost)]
 use super::memory::Bytes;
 use super::memory::{Header, Mapping, map, unmap};
 use super::pool_logic::{self, SlotStack};
 #[cfg(verus_keep_ghost)]
 use super::pool_logic::{capacity_for, slot_holds, slot_place};
-
-static PUBLISH: Lock = Lock::new();
-
-#[cold]
-#[inline(never)]
-fn contended(lock: &Lock, spread: Option<&AtomicUsize>) {
-    if let Some(s) = spread
-        && s.load(Ordering::Relaxed) < BANKS
-    {
-        s.fetch_or(BANKS, Ordering::Relaxed);
-    }
-    lock.acquire();
-}
-#[cfg(velc_allocator_fork_probe)]
-unsafe extern "C" {
-    fn __test_alloc_class_acquired();
-    fn __test_fork_class_blocked();
-}
+use super::sleeping::Lock;
 
 verus! {
 
@@ -280,53 +263,6 @@ impl State {
     }
 }
 
-/// The state of a class and the lock in front of it.
-#[verifier::external_body]
-struct Guarded {
-    locked: Lock,
-    state: UnsafeCell<State>,
-}
-
-impl Guarded {
-    uninterp spec fn shape(self) -> Shape;
-
-    #[verifier::external_body]
-    const fn new(state: State, Ghost(shape): Ghost<Shape>) -> (r: Self)
-        requires state.valid(shape),
-        ensures r.shape() == shape,
-    {
-        Self { locked: Lock::new(), state: UnsafeCell::new(state) }
-    }
-
-    /// Get the lock, and with it the state as the last owner left it.
-    #[verifier::external_body]
-    #[inline(always)]
-    #[allow(clippy::mut_from_ref)]
-    fn enter(&self, spread: Option<&AtomicUsize>) -> (r: &mut State)
-        ensures r.valid(self.shape()),
-    {
-        if !self.locked.try_acquire() {
-            contended(&self.locked, spread);
-        }
-        // SAFETY: the owner of the lock is the only one with a reference, and
-        // gives it to `leave`.
-        unsafe {
-            #[cfg(velc_allocator_fork_probe)]
-            __test_alloc_class_acquired();
-            &mut *self.state.get()
-        }
-    }
-
-    /// Release the lock. The next owner relies on the state.
-    #[verifier::external_body]
-    #[inline(always)]
-    fn leave(&self, _state: &mut State)
-        requires old(_state).valid(self.shape()),
-    {
-        self.locked.release();
-    }
-}
-
 pub(super) struct Class {
     guarded: Guarded,
     capacity: usize,
@@ -406,9 +342,9 @@ impl Class {
         ensures r matches Some(b) ==> self.gives(b.0, b.1@, size),
     {
         proof { use_type_invariant(self); }
-        let state = self.guarded.enter(Some(spread));
-        let r = state.take(self, size);
-        self.guarded.leave(state);
+        let mut hold = self.guarded.enter(Some(spread));
+        let r = hold.state_mut().take(self, size);
+        self.guarded.leave(hold);
         r
     }
 
@@ -417,9 +353,9 @@ impl Class {
         requires self.owns(block), block.valid(), block.at(data),
     {
         proof { use_type_invariant(self); }
-        let state = self.guarded.enter(None);
-        state.put(self, data, Tracked(block));
-        self.guarded.leave(state);
+        let mut hold = self.guarded.enter(None);
+        hold.state_mut().put(self, data, Tracked(block));
+        self.guarded.leave(hold);
     }
 }
 
@@ -451,7 +387,7 @@ exec static CLASSES: [Class; 9]
 // The primary class remains the same fast path and unchanging owner address.
 // Extra descriptors have process lifetime. A descriptor's anonymous payload can
 // be released under the individual class lock once the proved slot set is empty.
-const BANKS: usize = 128;
+pub(super) const BANKS: usize = 128;
 
 /// The place of a class that is made when it is needed, and then stays.
 #[verifier::external_body]
@@ -517,6 +453,8 @@ exec static TIERS: [Tier; 9]
     ]
 }
 
+exec static PUBLISH: Lock = Lock::new();
+
 #[inline(never)]
 fn fresh(t: &Tier, bank: usize, primary: &Class) -> (r: Option<&'static Class>)
     requires t.serves(primary.capacity()),
@@ -528,9 +466,10 @@ fn fresh(t: &Tier, bank: usize, primary: &Class) -> (r: Option<&'static Class>)
     // Only publication of a previously absent descriptor uses this gate. A fork
     // cannot see an in-progress descriptor mapping or a newly published owner
     // omitted from its lock inventory. Existing allocation/free never takes it.
-    gate().acquire();
+    let gate: &'static Lock = &PUBLISH;
+    let key = gate.acquire();
     let result = publish(cell, primary, bank, t.hot[0].load(Ordering::Relaxed) >= BANKS);
-    gate().release();
+    gate.release(key);
     result
 }
 
@@ -628,12 +567,6 @@ fn search(size: usize, class: &'static Class, tier: &Tier, tagged: usize) -> (r:
     Some(p)
 }
 
-#[verifier::external_body]
-#[inline(always)]
-fn gate() -> &'static Lock {
-    &PUBLISH
-}
-
 /// The id of this thread. Any number will do: different live tasks may
 /// collide, and no caller-visible state or free route depends on this hint.
 #[verifier::external_body]
@@ -655,9 +588,6 @@ fn task() -> u32 {
 
 }
 
-// SAFETY: the lock is the only way to the state.
-unsafe impl Sync for Guarded {}
-
 // No normal operation nests a Class lock inside another. Only fork holds the
 // publication lock and arbitrarily many classes. The child inherits those
 // locks owned by its sole surviving thread, with a complete stable inventory.
@@ -673,15 +603,10 @@ fn visit(class: usize, bank: usize, acquire: bool) {
     };
     if let Some(c) = c {
         if acquire {
-            #[cfg(velc_allocator_fork_probe)]
-            if c.guarded.locked.held() {
-                unsafe {
-                    __test_fork_class_blocked();
-                }
-            }
-            c.guarded.locked.acquire();
+            c.guarded.close();
         } else {
-            c.guarded.locked.release();
+            // SAFETY: fork calls the gate in pairs, and no class is made between.
+            unsafe { c.guarded.reopen() };
         }
     }
 }
@@ -691,7 +616,7 @@ pub extern "C" fn __velc_alloc_fork_gate(acquire: bool) {
         return;
     }
     if acquire {
-        PUBLISH.acquire();
+        PUBLISH.close();
     }
     let mut step = 0;
     while let Some((class, bank)) = pool_logic::fork_coordinate(step, acquire) {
@@ -699,14 +624,11 @@ pub extern "C" fn __velc_alloc_fork_gate(acquire: bool) {
         step += 1;
     }
     if !acquire {
-        PUBLISH.release();
+        // SAFETY: fork calls this in pairs.
+        unsafe { PUBLISH.reopen() };
     }
 }
 core::arch::global_asm!(".hidden __velc_alloc_fork_gate");
-
-#[path = "../../velc-lock/src/lib.rs"]
-mod sleeping;
-use sleeping::Lock;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/alloc.rs"]

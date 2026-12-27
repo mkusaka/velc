@@ -72,7 +72,7 @@ macro_rules! word {
             #[verifier::atomic]
             #[inline(always)]
             pub fn store(a: &$atomic, new: $value, order: Ordering, Tracked(p): Tracked<&mut Permission>)
-                requires old(p).id() == id(a),
+                requires old(p).id() == id(a), order != Ordering::Acquire, order != Ordering::AcqRel,
                 ensures final(p).id() == old(p).id(), changed(*old(p), *final(p), new as int),
                 opens_invariants none
                 no_unwind
@@ -81,7 +81,6 @@ macro_rules! word {
             }
 
             /// Any value that the word had.
-            #[verifier::external_body]
             #[inline(always)]
             pub fn glance(a: &$atomic) -> $value
                 no_unwind
@@ -105,7 +104,6 @@ macro_rules! word {
             }
 
             /// The same, and what was written before that value is visible.
-            #[verifier::external_body]
             #[inline(always)]
             pub fn observe(a: &$atomic) -> $value
                 no_unwind

@@ -537,9 +537,9 @@ unsafe extern "C" fn __pthread_exit(result: *mut c_void) -> ! {
         threads::lock();
         threads::remove(p.expose_provenance());
         threads::unlock();
-        Lock::from_word(&(*p).signal_lock).acquire();
+        let guard = Lock::from_word(&(*p).signal_lock).guard();
         (*p).tid.store(0, Ordering::Release);
-        Lock::from_word(&(*p).signal_lock).release();
+        drop(guard);
         let robust_cleanup = __velc_robust_cleanup();
         let previous = (*p).diagnostic[0];
         if previous != 0 {
@@ -698,15 +698,13 @@ unsafe fn send(target: *mut Thread, signal: usize) -> i32 {
         return e;
     }
     let status = unsafe {
-        Lock::from_word(&(*target).signal_lock).acquire();
+        let _guard = Lock::from_word(&(*target).signal_lock).guard();
         let tid = (*target).tid.load(Ordering::Acquire);
-        let code = if tid <= 0 {
+        if tid <= 0 {
             0
         } else {
             error(raw(200, [tid as usize, signal, 0, 0, 0, 0]))
-        };
-        Lock::from_word(&(*target).signal_lock).release();
-        code
+        }
     };
     restore(prior);
     status

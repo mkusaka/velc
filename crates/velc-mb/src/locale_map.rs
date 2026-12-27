@@ -50,29 +50,18 @@ core::arch::global_asm!(".hidden __velc_malloc");
 
 static LOCK: Lock = Lock::new();
 /// Serialises changes of the global locale and of the list of maps.
-pub(super) struct Guard(&'static Lock);
-impl Guard {
-    pub(super) fn take() -> Self {
-        LOCK.acquire();
-        Self(&LOCK)
-    }
-}
-impl Drop for Guard {
-    #[inline(always)]
-    fn drop(&mut self) {
-        self.0.release();
-    }
+pub(super) type Guard = sleeping::Guard<'static>;
+pub(super) fn lock() -> Guard {
+    LOCK.guard()
 }
 /// Close the lock for fork (-1), then open it in the parent (0) or child (1).
 #[cfg_attr(not(test), unsafe(no_mangle))]
 extern "C" fn __velc_locale_fork_gate(phase: i32) {
-    let guard = if phase < 0 {
-        Guard::take()
-    } else {
-        Guard(&LOCK)
-    };
     if phase < 0 {
-        core::mem::forget(guard);
+        LOCK.close();
+    } else {
+        // SAFETY: fork calls this in pairs.
+        unsafe { LOCK.reopen() };
     }
 }
 #[cfg(not(test))]

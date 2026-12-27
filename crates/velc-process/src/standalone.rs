@@ -162,7 +162,7 @@ pub extern "C" fn fork() -> i32 {
     // SAFETY: each gate is released exactly once below, in reverse order.
     unsafe {
         __velc_ldso_atfork(-1);
-        atfork::lock();
+        atfork::close();
         __pthread_key_atfork(-1);
         __velc_exit_fork_gate(true);
         __velc_gettext_fork_gate(-1);
@@ -190,7 +190,7 @@ pub extern "C" fn fork() -> i32 {
         __velc_gettext_fork_gate(phase);
         __velc_exit_fork_gate(false);
         __pthread_key_atfork(phase);
-        atfork::unlock();
+        atfork::reopen();
         __velc_ldso_atfork(phase);
     }
     restore(old);

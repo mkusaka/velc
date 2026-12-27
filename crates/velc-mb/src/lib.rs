@@ -620,7 +620,7 @@ pub unsafe extern "C" fn setlocale(category: i32, name: *const c_char) -> *mut c
     if !category_valid(category) {
         return core::ptr::null_mut();
     }
-    let lock = locale_map::Guard::take();
+    let lock = locale_map::lock();
     let name = (!name.is_null()).then(|| unsafe { CStr::from_ptr(name) }.to_bytes());
     if category != 6 {
         let category = category as usize;

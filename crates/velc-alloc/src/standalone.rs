@@ -3,11 +3,14 @@
 #![allow(clippy::missing_safety_doc)]
 mod allocator;
 mod block;
+mod guarded;
 mod memory;
 mod plan;
 mod pool;
 mod pool_logic;
 mod resize_tx;
+#[path = "../../velc-lock/src/lib.rs"]
+mod sleeping;
 mod usable;
 
 #[cfg(not(test))]

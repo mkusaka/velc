@@ -1,9 +1,12 @@
 //! What the locks of several components need for their proofs. A component
 //! includes this file by path; only `word` is executed.
 //!
-//! The ghost state of a lock is made from nothing in two places only: `live`,
-//! which is the promise that the word is a lock used as `steps.rs` says, and
-//! `owned_by_caller`, the promise of a caller who releases it. The functions
+//! The ghost state of a lock is made from nothing in one place only: `live`,
+//! which is the promise that the word is a lock used as `steps.rs` says. A share
+//! of an owner comes from the function that gets the lock. If a caller from C has
+//! the lock, its entry takes the share from the caller: ordinary Rust makes it
+//! there, once for each call, and hands it to a verified function whose contract
+//! says what was promised. Verified code cannot call such an entry. The functions
 //! that call the kernel are in the components.
 #![allow(dead_code)]
 use core::sync::atomic::{AtomicI32, AtomicU32};
@@ -70,24 +73,6 @@ pub fn arrive_in_crowd(Tracked(inv): Tracked<&SharedCrowd>) -> (r: Tracked<Share
     Tracked(no_share(inv.constant().book))
 }
 
-/// The promise of a caller that it has a part of the lock.
-#[verifier::external_body]
-#[inline(always)]
-pub fn part_of_caller(Tracked(inv): Tracked<&SharedCrowd>) -> (r: Tracked<Share>)
-    ensures owns(r@, inv, reader()) || owns(r@, inv, writer()),
-{
-    Tracked::assume_new()
-}
-
-/// The same for the thread that has the lock alone.
-#[verifier::external_body]
-#[inline(always)]
-pub fn whole_of_caller(Tracked(inv): Tracked<&SharedCrowd>) -> (r: Tracked<Share>)
-    ensures owns(r@, inv, writer()),
-{
-    Tracked::assume_new()
-}
-
 /// Words that are 0 or name an owner, and have the mark in the highest bit.
 pub open spec fn marked() -> spec_fn(int) -> int {
     |v: int| if v == 0 { free() } else if v >= 0x8000_0000 { awaited() } else { owned() }
@@ -127,7 +112,7 @@ pub fn told(got: bool, _id: Ghost<int>, Tracked(inv): Tracked<&Shared>, Tracked(
 
 #[verifier::external_body]
 #[inline(always)]
-pub fn live_signed(_a: &AtomicI32) -> (r: Tracked<&Shared>)
+pub fn live_signed(_a: &AtomicI32) -> (r: Tracked<&'static Shared>)
     ensures of_signed(_a, r@),
 {
     Tracked::assume_new()
@@ -151,16 +136,8 @@ pub fn live_marked(a: &AtomicU32) -> (r: Tracked<&Shared>)
 #[verifier::external_body]
 #[inline(always)]
 pub fn live_unsigned(_a: &AtomicU32, _view: Ghost<spec_fn(int) -> int>, _flag: Ghost<int>) -> (r: Tracked<&Shared>)
-    requires _flag@ == 0 || _flag@ == 128,
+    requires _flag@ == 0 || _flag@ == 128, _view@ == plain() || _view@ == marked(),
     ensures of_unsigned(_a, r@, _view@, _flag@),
-{
-    Tracked::assume_new()
-}
-
-#[verifier::external_body]
-#[inline(always)]
-pub fn owned_by_caller(Tracked(inv): Tracked<&Shared>) -> (r: Tracked<Share>)
-    ensures has(r@, inv, owner()),
 {
     Tracked::assume_new()
 }

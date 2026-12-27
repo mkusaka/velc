@@ -124,9 +124,9 @@ fn with_guard<T>(f: impl FnOnce(&mut Registry) -> T) -> Result<T, CannotLock> {
     if status != 0 {
         return Err(CannotLock::SignalMask(status));
     }
-    LOCK.acquire();
+    let guard = LOCK.guard();
     let value = f(unsafe { &mut *DATA.0.get() });
-    LOCK.release();
+    drop(guard);
     restore(old);
     Ok(value)
 }

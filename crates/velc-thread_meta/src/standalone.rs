@@ -319,10 +319,10 @@ unsafe fn with_locked_tid(
         return e;
     }
     let lock = Lock::from_word(unsafe { &(*target).signal_lock });
-    lock.acquire();
+    let key = lock.acquire();
     let tid = unsafe { (*target).tid.load(Ordering::Acquire) };
     let result = if tid > 0 { f(tid as usize) } else { missing };
-    lock.release();
+    lock.release(key);
     if raw(14, [2, (&raw const *old).expose_provenance(), 0, 8, 0, 0]) != 0 {
         unsafe { _Exit(127) }
     }

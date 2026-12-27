@@ -1,6 +1,6 @@
 //! Locale objects with an independent selector per native thread.
 #![cfg_attr(test, allow(dead_code))]
-use super::locale_map::{self, C_UTF8, CATEGORIES, Guard, Map};
+use super::locale_map::{self, C_UTF8, CATEGORIES, Map};
 use core::ffi::{CStr, c_char, c_void};
 use core::ptr::{null, null_mut};
 use core::sync::atomic::{AtomicPtr, Ordering};
@@ -227,7 +227,7 @@ pub unsafe extern "C" fn __newlocale(
     } else {
         unsafe { CStr::from_ptr(name) }.to_bytes()
     };
-    let lock = Guard::take();
+    let lock = locale_map::lock();
     let maps: Maps = core::array::from_fn(|i| match source(mask, i as u32, kind != 0) {
         0 => locale_map::find(i, name, &lock),
         1 => unsafe { map_of(old, i) },

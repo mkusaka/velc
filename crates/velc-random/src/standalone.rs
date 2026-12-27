@@ -158,12 +158,6 @@ fn payload_at(i:u32)->(r:usize)
  ensures r as int==4*(i as int+1),4<=r<=252
 {(4*(i+1)) as usize}
 }
-fn lock() {
-    LOCK.acquire();
-}
-fn unlock() {
-    LOCK.release();
-}
 fn publish(s: State) {
     unsafe { (&raw mut LIVE).write(s) }
 }
@@ -194,11 +188,11 @@ fn seed(s: &mut State, v: u32) {
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn srandom(v: u32) {
-    lock();
+    let guard = LOCK.guard();
     let mut s = current();
     seed(&mut s, v);
     publish(s);
-    unlock();
+    drop(guard);
 }
 #[unsafe(no_mangle)]
 /// # Safety
@@ -211,7 +205,7 @@ pub unsafe extern "C" fn initstate(v: u32, p: *mut c_char, bytes: usize) -> *mut
         invalid();
         return ptr::null_mut();
     }
-    lock();
+    let guard = LOCK.guard();
     let old = current();
     save(old);
     let mut new = State {
@@ -223,7 +217,7 @@ pub unsafe extern "C" fn initstate(v: u32, p: *mut c_char, bytes: usize) -> *mut
     seed(&mut new, v);
     save(new);
     publish(new);
-    unlock();
+    drop(guard);
     old.base.cast()
 }
 fn invalid() {
@@ -239,16 +233,16 @@ pub unsafe extern "C" fn setstate(p: *mut c_char) -> *mut c_char {
         invalid();
         return ptr::null_mut();
     }
-    lock();
+    let guard = LOCK.guard();
     let old = current();
     if p.cast::<u8>() == old.base {
         save(old);
-        unlock();
+        drop(guard);
         return p;
     }
     let h = unsafe { p.cast::<u32>().read_unaligned() };
     let Some((n, i, j)) = unpack(h) else {
-        unlock();
+        drop(guard);
         invalid();
         return ptr::null_mut();
     };
@@ -259,12 +253,12 @@ pub unsafe extern "C" fn setstate(p: *mut c_char) -> *mut c_char {
         i,
         j,
     });
-    unlock();
+    drop(guard);
     old.base.cast()
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn random() -> i64 {
-    lock();
+    let guard = LOCK.guard();
     let mut s = current();
     let k = if s.n == 0 {
         let p = word(s, 0);
@@ -287,14 +281,19 @@ pub extern "C" fn random() -> i64 {
         publish(s);
         k
     };
-    unlock();
+    drop(guard);
     k as i64
 }
 
 // Keep this private state consistent across normal fork, not the async-signal-safe _Fork path.
 #[unsafe(no_mangle)]
 pub extern "C" fn __velc_random_fork_gate(before: bool) {
-    if before { lock() } else { unlock() }
+    if before {
+        LOCK.close();
+    } else {
+        // SAFETY: fork calls this in pairs.
+        unsafe { LOCK.reopen() };
+    }
 }
 core::arch::global_asm!(".hidden __velc_random_fork_gate");
 

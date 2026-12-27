@@ -110,18 +110,9 @@ static STATE: State = State {
 /// a key to another thread also orders these relaxed accesses.
 static OWNERS: [AtomicUsize; KEYS] = [const { AtomicUsize::new(0) }; KEYS];
 
-fn lock() {
-    STATE.lock.acquire();
-}
-fn unlock() {
-    STATE.lock.release();
-}
-
 fn with_table<T>(f: impl FnOnce(&mut Table) -> T) -> T {
-    lock();
-    let result = f(unsafe { &mut *STATE.table.get() });
-    unlock();
-    result
+    let _guard = STATE.lock.guard();
+    f(unsafe { &mut *STATE.table.get() })
 }
 
 #[derive(Clone, Copy)]
@@ -272,9 +263,10 @@ pub unsafe extern "C" fn __velc_tsd_destructors() {
 #[unsafe(no_mangle)]
 pub extern "C" fn __pthread_key_atfork(who: i32) {
     if who < 0 {
-        lock();
+        STATE.lock.close();
     } else {
-        unlock();
+        // SAFETY: fork calls this in pairs.
+        unsafe { STATE.lock.reopen() };
     }
 }
 

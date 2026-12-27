@@ -151,14 +151,6 @@ const FREE: Entry = Entry {
 static mut TABLE: [Entry; N] = [FREE; N];
 static LOCK: Lock = Lock::new();
 static SERIAL: AtomicU64 = AtomicU64::new(0);
-#[inline(always)]
-fn lock() {
-    LOCK.acquire();
-}
-#[inline(always)]
-fn unlock() {
-    LOCK.release();
-}
 fn table() -> *mut Entry {
     (&raw mut TABLE).cast::<Entry>()
 }
@@ -290,10 +282,8 @@ fn obtain(p: &[u8], f: i32, m: u32, v: u32) -> Result<Entry, i32> {
 }
 fn run(name: *const c_char, f: i32, m: u32, v: u32) -> Result<usize, i32> {
     let p = path(name)?;
-    lock();
-    let result = run_locked(&p, f, m, v);
-    unlock();
-    result
+    let _guard = LOCK.guard();
+    run_locked(&p, f, m, v)
 }
 fn run_locked(p: &[u8], f: i32, m: u32, v: u32) -> Result<usize, i32> {
     let t = unsafe { &mut *table().cast::<[Entry; N]>() };
@@ -359,10 +349,8 @@ pub unsafe extern "C" fn sem_unlink(name: *const c_char) -> i32 {
 /// A successfully opened named semaphore with a live process-local reference.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn sem_close(p: *mut c_void) -> i32 {
-    lock();
-    let r = close_locked(p);
-    unlock();
-    r
+    let _guard = LOCK.guard();
+    close_locked(p)
 }
 fn close_locked(p: *mut c_void) -> i32 {
     for e in unsafe { &mut *table().cast::<[Entry; N]>() } {
@@ -385,7 +373,12 @@ fn close_locked(p: *mut c_void) -> i32 {
 // Keep this private state consistent across normal fork, not the async-signal-safe _Fork path.
 #[unsafe(no_mangle)]
 pub extern "C" fn __velc_namedsem_fork_gate(before: bool) {
-    if before { lock() } else { unlock() }
+    if before {
+        LOCK.close();
+    } else {
+        // SAFETY: fork calls this in pairs.
+        unsafe { LOCK.reopen() };
+    }
 }
 core::arch::global_asm!(".hidden __velc_namedsem_fork_gate");
 

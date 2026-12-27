@@ -172,12 +172,11 @@ pub unsafe extern "C" fn readdir_r(
     let ep = unsafe { __errno_location() };
     let saved = unsafe { ep.read() };
     unsafe { ep.write(0) };
-    let lock = unsafe { &(*d).lock };
-    lock.acquire();
+    let guard = unsafe { &(*d).lock }.guard();
     let rec = unsafe { next(d) };
     let error = unsafe { ep.read() };
     if error != 0 {
-        lock.release();
+        drop(guard);
         return error;
     }
     unsafe { ep.write(saved) };
@@ -187,7 +186,7 @@ pub unsafe extern "C" fn readdir_r(
     } else {
         ptr::null_mut()
     };
-    lock.release();
+    drop(guard);
     unsafe { result.write(output) };
     0
 }
@@ -216,13 +215,11 @@ pub unsafe extern "C" fn dirfd(d: *mut Dir) -> c_int {
 
 #[inline(always)]
 unsafe fn reposition(d: *mut Dir, op: Position) {
-    let lock = unsafe { &(*d).lock };
-    lock.acquire();
+    let _guard = unsafe { &(*d).lock }.guard();
     let meta = unsafe { &mut (*d).meta };
     let plan = state::seek_call(op);
     let t = unsafe { lseek(state::descriptor(meta), plan.offset, plan.whence) };
     state::seek_complete(meta, op, t);
-    lock.release();
 }
 
 /// # Safety

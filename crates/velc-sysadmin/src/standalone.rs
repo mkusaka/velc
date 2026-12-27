@@ -257,11 +257,10 @@ pub unsafe extern "C" fn pthread_setaffinity_np(
             return apply(0);
         }
         let old = gate::block(u64::MAX);
-        let lock = Lock::from_word(&*target.add(SIGNAL_LOCK).cast::<AtomicI32>());
-        lock.acquire();
+        let guard = Lock::from_word(&*target.add(SIGNAL_LOCK).cast::<AtomicI32>()).guard();
         let tid = (*target.add(TID).cast::<AtomicI32>()).load(Ordering::Acquire);
         let status = if tid > 0 { apply(tid) } else { 3 };
-        lock.release();
+        drop(guard);
         gate::restore(old);
         status
     }
