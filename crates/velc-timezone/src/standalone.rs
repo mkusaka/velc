@@ -500,6 +500,13 @@ fn transition_year(t:i64,y:i64)->(o:i64)
     if t==month_start(y,1)*86400 && guess<y {y-1}else{y}
 }
 
+/// The year whose rules are used. The reference hands it on as an int that counts from 1900,
+/// so the rules of the first year follow on those of the last one.
+fn rule_year(y:i64)->(o:i64)
+    requires -3_000_000_000<=y<=3_000_000_000,
+    ensures int_ok(o as int-1900), (y as int-o as int)%4294967296==0, int_ok(y as int-1900) ==> o==y,
+{ low32(y-1900)+1900 }
+
 fn legacy_timezone(east:i64)->(west:i64)
     requires int_ok(east as int),
     ensures 0<=west<4294967296,west as int==(-east as int)%4294967296,
@@ -876,7 +883,7 @@ fn from_rule(rule: &Tz, t: i64, local: bool) -> Result<ZoneChoice, c_int> {
             daylight: true,
             ..*rule
         };
-        selected(t, transition_year(t, year_of(t)), rule, local)
+        selected(t, rule_year(transition_year(t, year_of(t))), rule, local)
     } else {
         (false, -west)
     };

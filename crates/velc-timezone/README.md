@@ -25,6 +25,8 @@ fit a rule ends the part it is found in, and a zone that cannot be read is UTC.
 - A time whose year does not fit into an int gives EOVERFLOW. localtime_r and
   localtime then have stored tm_isdst, tm_gmtoff and tm_zone and nothing else,
   except for a time outside of 2^31 years of 366 days, which stores nothing.
+- A rule is read for a year that wraps as an int does. This shows only within a
+  day of the ends of the years that a struct tm can hold.
 
 Deliberate differences, all where musl reads outside its data: a file whose
 counts or indices do not fit its size, or whose times are not increasing, is
