@@ -838,6 +838,84 @@ ROWS = [
     let q = resize(p, Ghost(1), 2, Tracked(owner), Tracked(bytes));
     store(p, 0, Tracked(bytes));
 }"""),
+    # A right to a byte of a block that realloc or free took would be there twice when
+    # the allocator gives the same address again.
+    ("stdio", "reads.rs", None, "", """unsafe fn kept_over_resize(p: *mut u8, room: usize)
+    requires p@.addr != 0, 0 < room, p@.addr + room <= usize::MAX,
+{
+    let Tracked(mut owner) = unsafe { block(p) };
+    let Tracked(mut old) = unsafe { wanted(p, room) };
+    let tracked mut none = Bytes { at: Map::tracked_empty() };
+    let q = resize(p, Ghost(0), room, Tracked(&mut owner), Tracked(&mut none));
+    if q.addr() == p.addr() {
+        proof {
+            let a = p@.addr as int;
+            assert(old.at.dom().contains(a) && none.at.dom().contains(a));
+            let tracked mut one = old.at.tracked_remove(a);
+            super::caller::layouts();
+            one.is_disjoint(none.at.tracked_borrow(a));
+            assert(false);
+        }
+    }
+}"""),
+    ("stdio", "wide_scan.rs", None, "", """fn kept_over_enlarge() {
+    broadcast use vstd::layout::layout_of_primitives;
+    proof {units();}
+    let (mut at,mut cap)=(null_mut::<u8>(),0usize);
+    let tracked mut own:Option<Own<u8>>=None;
+    if !enlarge(&mut at,&mut cap,2,2,Tracked(&mut own)) {return;}
+    let old=at;
+    let tracked mut kept;
+    proof {
+        assert(own->0.cells.map.dom().contains(1));
+        let tracked mut o=own.tracked_take();
+        kept=o.cells.map.tracked_remove(1);
+        own=Some(o);
+    }
+    let mut less=1usize;
+    if !enlarge(&mut at,&mut less,2,2,Tracked(&mut own)) {return;}
+    if at.addr()==old.addr() {
+        proof {
+            assert(own->0.cells.map.dom().contains(1));
+            kept.is_disjoint(own.tracked_borrow().cells.map.tracked_borrow(1));
+            assert(false);
+        }
+    }
+}"""),
+    ("stdio", "wide_scan.rs", None, "", """fn kept_over_free() {
+    broadcast use vstd::layout::layout_of_primitives;
+    proof {units();}
+    let (mut at,mut cap)=(null_mut::<u8>(),0usize);
+    let tracked mut own:Option<Own<u8>>=None;
+    if !enlarge(&mut at,&mut cap,2,2,Tracked(&mut own)) {return;}
+    let old=at;
+    let tracked mut kept;
+    proof {
+        assert(own->0.cells.map.dom().contains(1));
+        let tracked mut o=own.tracked_take();
+        kept=o.cells.map.tracked_remove(1);
+        own=Some(o);
+    }
+    let mut less=1usize;
+    give_back(at,&mut less,Tracked(&mut own));
+    let (mut at,mut cap)=(null_mut::<u8>(),0usize);
+    if !enlarge(&mut at,&mut cap,2,2,Tracked(&mut own)) {return;}
+    if at.addr()==old.addr() {
+        proof {
+            assert(own->0.cells.map.dom().contains(1));
+            kept.is_disjoint(own.tracked_borrow().cells.map.tracked_borrow(1));
+            assert(false);
+        }
+    }
+}"""),
+    # A long double is stored where it fits and at a multiple of 16 only.
+    ("stdio", "wide_scan.rs", None, "", """fn long_double_at_one(f:&Input) {
+    let spec=Spec{position:None,discard:false,width:0,allocate:false,size:5,code:b'f'};
+    let mut count=0;
+    let dst=null_mut::<u8>().with_addr(1);
+    unsafe{promised(dst as *const u8,Ghost(BIG_L))};
+    let _=unsafe{f.number(&spec,dst,&mut count)};
+}"""),
     ("stdio", "reads.rs", "enlarge", "(grown, size)\n}", "(grown, wanted)\n}"),
     ("stdio", "reads.rs", "add_buffered", "buffer.take(to, room - i,", "buffer.take(to, room,"),
     ("stdio", "reads.rs", "add_buffered", "room = size;", "room = wanted;"),
