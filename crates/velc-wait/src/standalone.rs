@@ -363,24 +363,30 @@ verus! {
 trait Turns: Sized {
     type Kept;
     type Got;
+    /// What stays while the thread sees more.
+    type Fixed;
+    #[verifier::prophetic]
+    spec fn fixed(self) -> Self::Fixed;
     spec fn waits(self, kept: Self::Kept) -> bool;
     spec fn ends(self, got: Self::Got) -> bool;
-    fn turn(&self, kept: Self::Kept) -> (r: Result<Self::Got, Self::Kept>)
-        requires self.waits(kept),
-        ensures r matches Ok(got) ==> self.ends(got), r matches Err(kept) ==> self.waits(kept);
+    fn turn(&mut self, kept: Self::Kept) -> (r: Result<Self::Got, Self::Kept>)
+        requires old(self).waits(kept),
+        ensures
+            final(self).fixed() == old(self).fixed(),
+            r matches Ok(got) ==> final(self).ends(got), r matches Err(kept) ==> final(self).waits(kept);
 }
 
 /// Gets through the gate of a condition, or through the door that another thread
 /// opens. Nothing is claimed about how many turns this takes, as others decide it.
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
-fn enter<T: Turns>(way: &T, kept: T::Kept) -> (r: T::Got)
-    requires way.waits(kept),
-    ensures way.ends(r),
+fn enter<T: Turns>(way: &mut T, kept: T::Kept) -> (r: T::Got)
+    requires old(way).waits(kept),
+    ensures final(way).ends(r), final(way).fixed() == old(way).fixed(),
 {
     let mut kept = kept;
     loop
-        invariant way.waits(kept),
+        invariant way.waits(kept), way.fixed() == old(way).fixed(),
     {
         match way.turn(kept) {
             Ok(got) => return got,
@@ -607,7 +613,6 @@ fn signal(c: &Cond, all: bool) -> i32 {
         (&raw const left).cast_mut(),
         inv,
         right,
-        Tracked::assume_new(),
         Tracked::assume_new(),
         Tracked::assume_new(),
     );

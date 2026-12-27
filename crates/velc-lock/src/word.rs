@@ -12,9 +12,9 @@
 //! after it in the same thread a write to another of these words that does not release,
 //! may be seen the other way around: with relaxed swaps, x=1; y=2 beside y=1; x=2 may
 //! leave both words 1. The operations here do not know what the thread did before, so
-//! they do not refuse this; those of `seen.rs` do, and the mutex, the barrier and the
-//! count of `vm.rs` use them. Who ties words together with the operations here has to
-//! exclude that pair. Only the condition does: `docs/weak-memory.md`.
+//! they do not refuse this; those of `seen.rs` do, and all proofs with several words use
+//! them: the mutex, the barrier, the condition and the count of `vm.rs`. Who ties words
+//! together with the operations here has to exclude that pair: `docs/weak-memory.md`.
 //!
 //! Nothing is claimed about other memory; that a critical
 //! section is seen by the next owner is the acquire and release pair, which is

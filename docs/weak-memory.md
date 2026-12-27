@@ -66,24 +66,28 @@ its last owner had seen.
 
 `Eyes` of `velc-lock/src/seen.rs` got a second fact beside what a thread has seen: which
 words are `loose` for it. Each operation says what it does to that, and asks for `ready`
-if it writes. It is in the shipped sources of the mutex, the barrier, the spin lock and
-`vm.rs`.
+if it writes. It is in the shipped sources of the mutex, the barrier, the condition, the spin lock
+and `vm.rs`.
 
-- 25 of the 35 steps, and 6 of the 7 writes without a release, are now checked by Verus
-  and no longer by a reader. The rest is the condition variable.
-- Five wrong versions (`verification/mutants.py`) are refused now: two relaxed swaps, a
-  relaxed load before a write, and one weaker order each in the barrier, in the count of
-  the waiters and in the unlock of a mutex. Verus accepted every one of them before.
+- All 7 writes without a release are now checked by Verus and no longer by a reader. Of
+  the 35 steps 31 have `Eyes`. The other 4 are at the words of a waiter: a store that
+  has to release, two counts that have to release and acquire, which their contracts ask
+  for, and a load with an acquire. These cannot break the condition.
+- Ten wrong versions (`verification/mutants.py`) are refused now: two relaxed swaps, a
+  relaxed load before a write, and weaker orders in the barrier, in the count of
+  the waiters, in the unlock of a mutex, and at the words of a waiter of a condition.
+  Verus accepted every one of them before.
 - No axiom and no trusted function is new. The contracts of nine trusted ones say more,
   so the trust in them grew by the meaning of `loose`. What is left of M8 is one
   sentence about the machines, with a test of the models, and the begin of a call.
 
 | | before | after |
 |---|---:|---:|
-| trusted places in the ledger | 6861 | 6861 |
-| lines of the three sources | | +77, -30 |
+| trusted places in the ledger | 6861 | 6860 |
+| lines of the sources: `velc-lock` and its first users | | +77, -30 |
+| lines of the sources: the condition | | +103, -67 |
 | work of the prover, barrier unit (`rlimit`) | 5.32 M | 5.39 M |
-| work of the prover, mutex and condition unit | 17.42 M | 17.90 M |
+| work of the prover, mutex and condition unit | 17.42 M | 17.78 M |
 | object code (thread_sync_extra, wait, thread, linux on AArch64) | | the same bytes |
 
 ## Trial 2: rights that go with a view
@@ -106,7 +110,7 @@ to find the record as its parent wrote it.
 
 ## What follows
 
-- Trial 1 is worth keeping, and the condition variable should follow. It adds no trusted
+- Trial 1 is worth keeping, and is in all proofs with several words now. It adds no trusted
   item and costs under 3 % of the work of the prover.
 - Trial 2 stays a trial. In the library it could replace the part of `open` in
   `locked.rs` and `guarded.rs` (M10, A3), of `Drawer` and `Berth` (A4, A5), and of the

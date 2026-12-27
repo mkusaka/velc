@@ -3,8 +3,9 @@
 //! act for it. Only a thread with a right to use the condition may come to it.
 use super::{
     Cond, Turns, enter, lock_handoff, mark,
-    proof::{Queue, Share, dozing, kernel_calls, word::unsigned},
+    proof::{Queue, Share, dozing, kernel_calls},
     queue::Edge,
+    seen::{self, Eyes},
     unlock_wakes, wait_word, wake_at,
 };
 #[cfg(verus_keep_ghost)]
@@ -15,8 +16,9 @@ use super::{
         ledger::*,
         marked, open_atomic_invariant_in_proof,
         shared::{owing, owner},
-        word::Permission,
+        word::{Permission, unsigned},
     },
+    seen::{calm, calm_but},
 };
 use core::ptr;
 use core::sync::atomic::{AtomicU32, Ordering::*};
@@ -88,27 +90,37 @@ pub(super) struct Entrance<'a> {
     pub gate: &'a AtomicU32,
     pub inv: Tracked<&'static Gate>,
     pub id: Ghost<int>,
+    /// Here and not in `Kept`: with another type there rustc makes other code for a wait.
+    #[allow(dead_code)] // Only the proof reads it.
+    pub eyes: Tracked<&'a mut Eyes>,
 }
 
 impl Turns for Entrance<'_> {
     /// Whether the thread tried before, and its share.
     type Kept = (bool, Tracked<Share>);
     type Got = Tracked<(Share, Content)>;
+    /// The last one says that `eyes` stays the same reference.
+    type Fixed = (GateNames, int, Eyes);
+
+    #[verifier::prophetic]
+    #[inline(always)]
+    open(super) spec fn fixed(self) -> (GateNames, int, Eyes) { (self.inv@.constant(), self.id@, *final(self.eyes@)) }
 
     #[inline(always)]
-    open(super) spec fn waits(self, kept: (bool, Tracked<Share>)) -> bool {
+    open(super) spec fn waits(self, kept: Self::Kept) -> bool {
         let k = self.inv@.constant();
         &&& of(self.inv@, self.gate, k.head, k.tail)
         &&& kept.1@.id() == self.id@ && awaits(kept.1@, k) && (!kept.0 ==> has(kept.1@, self.inv@, nothing()))
+        &&& calm_but(*self.eyes@, k.lock.word)
     }
 
     #[inline(always)]
-    open(super) spec fn ends(self, got: Tracked<(Share, Content)>) -> bool {
-        got@.0.id() == self.id@ && has(got@.0, self.inv@, owner()) && got@.1.wf(self.inv@.constant())
+    open(super) spec fn ends(self, got: Self::Got) -> bool {
+        got@.0.id() == self.id@ && has(got@.0, self.inv@, owner()) && got@.1.wf(self.inv@.constant()) && calm(*self.eyes@)
     }
 
     #[inline(always)]
-    fn turn(&self, kept: (bool, Tracked<Share>)) -> (r: Result<Tracked<(Share, Content)>, (bool, Tracked<Share>)>) {
+    fn turn(&mut self, kept: Self::Kept) -> (r: Result<Self::Got, Self::Kept>) {
         let (resumed, Tracked(share)) = kept;
         let _id = self.id;
         let Tracked(inv) = self.inv;
@@ -121,7 +133,7 @@ impl Turns for Entrance<'_> {
         let got;
         open_atomic_invariant!(inv => c => {
             let ghost before = c;
-            got = unsigned::exchange(self.gate, 0, want, order, Tracked(&mut c.lock.word));
+            got = seen::exchange(self.gate, 0, want, order, Tracked(&mut c.lock.word), Tracked(&mut *self.eyes.borrow_mut()));
             proof {
                 if got is Ok {
                     let tracked (m, all) = on_enter(&mut c, mine.tracked_take(), inv.constant(), before, !resumed, order);
@@ -138,7 +150,7 @@ impl Turns for Entrance<'_> {
         let set;
         open_atomic_invariant!(inv => c => {
             let ghost before = c;
-            set = unsigned::exchange(self.gate, seen, expected, Release, Tracked(&mut c.lock.word));
+            set = seen::exchange(self.gate, seen, expected, Release, Tracked(&mut c.lock.word), Tracked(&mut *self.eyes.borrow_mut()));
             proof {
                 if set is Ok {
                     mine = Some(on_mark(&mut c, mine.tracked_take(), inv.constant(), before));
@@ -156,12 +168,14 @@ impl Turns for Entrance<'_> {
 
 /// Returns as the owner of the gate, and of what it protects.
 pub(super) fn lock(gate: &AtomicU32, Tracked(inv): Tracked<&'static Gate>, Tracked(_right): Tracked<&Right>,
-    Tracked(share): Tracked<Share>) -> (r: Tracked<(Share, Content)>)
+    Tracked(share): Tracked<Share>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: Tracked<(Share, Content)>)
     requires
         of(inv, gate, inv.constant().head, inv.constant().tail), may_use(*_right, inv), has(share, inv, nothing()),
-    ensures r@.0.id() == share.id(), has(r@.0, inv, owner()), r@.1.wf(inv.constant()),
+        calm_but(*old(eyes), inv.constant().lock.word),
+    ensures r@.0.id() == share.id(), has(r@.0, inv, owner()), r@.1.wf(inv.constant()), calm(*final(eyes)),
 {
-    enter(&Entrance { gate, inv: Tracked(inv), id: Ghost(share.id()) }, (false, Tracked(share)))
+    let mut way = Entrance { gate, inv: Tracked(inv), id: Ghost(share.id()), eyes: Tracked(eyes) };
+    enter(&mut way, (false, Tracked(share)))
 }
 
 /// Wakes one thread. The memory of the condition may be gone already.
@@ -181,17 +195,17 @@ fn unpark(gate: &AtomicU32, Tracked(inv): Tracked<&'static Gate>, Tracked(share)
 
 /// The owner leaves, with the list in order.
 pub(super) fn unlock(gate: &AtomicU32, Tracked(inv): Tracked<&'static Gate>, Tracked(share): Tracked<Share>,
-    Tracked(content): Tracked<Content>) -> (r: Tracked<Share>)
+    Tracked(content): Tracked<Content>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: Tracked<Share>)
     requires
-        of(inv, gate, inv.constant().head, inv.constant().tail), has(share, inv, owner()), content.wf(inv.constant()),
-    ensures r@.id() == share.id(), has(r@, inv, nothing()),
+        of(inv, gate, inv.constant().head, inv.constant().tail), has(share, inv, owner()), content.wf(inv.constant()), calm(*old(eyes)),
+    ensures r@.id() == share.id(), has(r@, inv, nothing()), calm_but(*final(eyes), inv.constant().lock.word),
 {
     let tracked mut share = share;
     let order = Release;
     let old;
     open_atomic_invariant!(inv => c => {
         let ghost before = c;
-        old = unsigned::swap(gate, 0, order, Tracked(&mut c.lock.word));
+        old = seen::swap(gate, 0, order, Tracked(&mut c.lock.word), Tracked(eyes));
         proof { share = on_exit(&mut c, share, content, inv.constant(), before, order); }
     });
     if unlock_wakes(old) { unpark(gate, Tracked(inv), Tracked(share)) } else { Tracked(share) }
