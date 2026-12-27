@@ -21,3 +21,15 @@ verified parser combinators and a compiler from a format language to them.
 The proof in `crates/velc-net/src/wire_names.rs` is short, needs none of this
 trust, and states the count of steps of musl. Look at Vest again for a format
 without references that needs both a parser and a serializer.
+
+## A `PCell` of vstd for the state behind a lock: works, not used yet
+
+`crates/velc-lock/src/locked.rs` trusts `Inside`, `Locked::new` and `Locked::open`. In a trial with
+`c2ee7483` the state was in a `PCell` of vstd and its `PointsTo` in the invariant of the lock.
+Then these three need no trust: 7 items verify, and the proof refused all 8 wrong versions
+of the trial. The trust does not vanish. It moves to two operations on the word with
+fixed orders, Acquire to take and Release to give. The general `exchange` of velc with any order is not enough,
+because the permission could pass through a relaxed one. Real use needs these two operations,
+the permission in `State` of `shared.rs`, and a lock whose ghost state starts in `const fn new`. The
+objects were not compared with those of the plain version: rustc alone does not compile the source of the trial,
+because the macro of vstd removes the ghost function of a trait implementation (E0046).
