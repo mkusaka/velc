@@ -1,0 +1,4 @@
+name	kind	musl	reason
+fnmatch-path-invalid	uncompared	src/regex/fnmatch.c:fnmatch	bug: with FNM_PATHNAME the search for the next slash does not move at a byte that is no UTF-8 character (pat_next gives the step 0), so the call never ends
+regex-size	undefined	src/regex/regcomp.c:regcomp	no difference is known: the product of the repeat counts bounds the time and memory of both libraries, and an input above the bound would only measure them
+regex-backtracking	undefined	src/regex/regexec.c:tre_tnfa_run_backtrack	no difference is known: matching with back references takes exponential time in both libraries, so the subject is short

@@ -1,0 +1,297 @@
+/* The part of a worker that is the same for every target. It is linked with the
+ * library under test, so it uses little of it, and never between two calls of a
+ * target: raw system calls, no locale, no allocation. */
+#define _GNU_SOURCE
+#include <limits.h>
+#include <linux/futex.h>
+#include <signal.h>
+#include <stdlib.h>
+#include <sys/mman.h>
+#include <sys/syscall.h>
+#include <time.h>
+#include <ucontext.h>
+#include <unistd.h>
+#include "fuzz.h"
+#include "shared.h"
+
+static struct shared *S;
+static unsigned side, now;
+static int begin;       /* buffers begin behind a guard instead of ending before one */
+
+/* Coverage. The sections exist only if a unit is instrumented. */
+extern unsigned char __start___sancov_cntrs[] __attribute__((weak, visibility("hidden")));
+extern unsigned char __stop___sancov_cntrs[] __attribute__((weak, visibility("hidden")));
+extern unsigned char __start___llvm_prf_cnts[] __attribute__((weak, visibility("hidden")));
+extern unsigned char __stop___llvm_prf_cnts[] __attribute__((weak, visibility("hidden")));
+int __llvm_profile_runtime;
+void __sanitizer_cov_8bit_counters_init(void *a, void *b) { (void)a, (void)b; }
+void __sanitizer_cov_pcs_init(void *a, void *b) { (void)a, (void)b; }
+/* Loops compare millions of times, so only some comparisons of an input are kept. */
+static int budget;
+static unsigned calls, sparse;
+static inline void operands(uint64_t a, uint64_t b, unsigned size)
+{
+	if (budget <= 0 || a == b || calls++ & sparse) return;
+	struct shared *s = S;
+	budget--;
+	unsigned i = s->ring_at++ % RING;
+	s->ring[i].a = a, s->ring[i].b = b, s->ring[i].size = size;
+}
+void __sanitizer_cov_trace_cmp1(uint8_t a, uint8_t b) { operands(a, b, 1); }
+void __sanitizer_cov_trace_cmp2(uint16_t a, uint16_t b) { operands(a, b, 2); }
+void __sanitizer_cov_trace_cmp4(uint32_t a, uint32_t b) { operands(a, b, 4); }
+void __sanitizer_cov_trace_cmp8(uint64_t a, uint64_t b) { operands(a, b, 8); }
+void __sanitizer_cov_trace_const_cmp1(uint8_t a, uint8_t b) { operands(b, a, 1); }
+void __sanitizer_cov_trace_const_cmp2(uint16_t a, uint16_t b) { operands(b, a, 2); }
+void __sanitizer_cov_trace_const_cmp4(uint32_t a, uint32_t b) { operands(b, a, 4); }
+void __sanitizer_cov_trace_const_cmp8(uint64_t a, uint64_t b) { operands(b, a, 8); }
+void __sanitizer_cov_trace_switch(uint64_t value, uint64_t *cases)
+{
+	static unsigned turn;
+	if (cases[0]) operands(value, cases[2 + turn++ % cases[0]], cases[1] / 8 ? cases[1] / 8 : 1);
+}
+
+/* Input */
+static unsigned char input[INPUT_MAX];
+static size_t input_size, input_at;
+unsigned byte(void) { return input_at < input_size ? input[input_at++] : 0; }
+size_t left(void) { return input_size - input_at; }
+const unsigned char *rest(void) { return input + input_at; }
+const unsigned char *part(size_t n)
+{
+	if (n > left()) return 0;
+	input_at += n;
+	return input + input_at - n;
+}
+
+/* Guarded buffers */
+enum { SLOTS = 24, SPAN = 1 << 18 };
+static unsigned char *slots;
+static size_t page;
+static struct { unsigned char *at, *was; size_t size; int output; } used[SLOTS];
+static unsigned char originals[SLOTS * 4 * INPUT_MAX];
+static size_t originals_at;
+static unsigned live;
+static void die(const char *why) { if (write(2, why, strlen(why)) < 0) {} _exit(99); }
+static unsigned char *place(size_t n)
+{
+	if (live == SLOTS || n > SPAN) die("fuzz: too many or too large buffers\n");
+	unsigned char *slot = slots + live * (SPAN + page);
+	return begin ? slot : slot + SPAN - n;
+}
+/* The bytes beside a buffer in its slot. */
+static void beside(size_t n, unsigned char *at, unsigned char **from, size_t *length)
+{
+	size_t most = SPAN - n < 64 ? SPAN - n : 64;
+	*from = begin ? at + n : at - most, *length = most;
+}
+void *copy(const void *bytes, size_t n)
+{
+	unsigned char *at = place(n);
+	if (originals_at + n > sizeof originals) die("fuzz: too much input\n");
+	used[live].at = at, used[live].size = n, used[live].output = 0;
+	used[live].was = originals + originals_at;
+	originals_at += n;
+	if (n) memcpy(at, bytes, n), memcpy(used[live].was, bytes, n);
+	live++;
+	return at;
+}
+char *text(const void *bytes, size_t n)
+{
+	static char buffer[INPUT_MAX + 1];
+	n = strnlen(bytes, n);
+	memcpy(buffer, bytes, n), buffer[n] = 0;
+	return copy(buffer, n + 1);
+}
+wchar_t *wide(const unsigned char *bytes, size_t n)
+{
+	static wchar_t buffer[INPUT_MAX + 1];
+	size_t k = 0;
+	for (size_t i = 0; i < n && bytes[i]; k++)
+		if (bytes[i] < 0x80 || i + 1 == n) buffer[k] = bytes[i++];
+		else buffer[k] = (bytes[i] & 0x7f) << 8 | bytes[i + 1], i += 2;
+	buffer[k] = 0;
+	return copy(buffer, (k + 1) * sizeof *buffer);
+}
+void *room(size_t n)
+{
+	unsigned char *at = place(n), *from;
+	size_t length;
+	memset(at, 0xa5, n);
+	beside(n, at, &from, &length);
+	memset(from, 0xa5, length);
+	used[live].at = at, used[live].size = n, used[live].output = 1;
+	live++;
+	return at;
+}
+static void check_buffers(void)
+{
+	for (unsigned i = 0; i < live; i++)
+		if (used[i].output) {
+			unsigned char *from;
+			size_t length, bad = 0;
+			beside(used[i].size, used[i].at, &from, &length);
+			for (size_t k = 0; k < length; k++) bad += from[k] != 0xa5;
+			if (bad) put_int("written beside an output", i);
+		} else if (used[i].size && memcmp(used[i].at, used[i].was, used[i].size)) put_int("changed an input", i);
+}
+
+/* Output: label, 0, length, bytes */
+static void raw(const void *bytes, size_t n)
+{
+	struct result *r = &S->result[side][now];
+	const unsigned char *b = bytes;
+	size_t kept = r->size < OUTPUT_MAX ? OUTPUT_MAX - r->size : 0;
+	if (kept > n) kept = n;
+	if (kept) memcpy(S->out[side][now] + r->size, b, kept);
+	for (size_t i = kept; i < n; i++) r->rest = (r->rest ^ b[i]) * 1099511628211u;
+	r->size += n;
+}
+void put(const char *label, const void *bytes, size_t n)
+{
+	uint32_t length = n;
+	raw(label, strlen(label) + 1), raw(&length, 4), raw(bytes, n);
+}
+void put_int(const char *label, long long value) { put(label, &value, sizeof value); }
+void put_text(const char *label, const char *s)
+{
+	if (s) put(label, s, strlen(s));
+	else put_int(label, -1);
+}
+void put_at(const char *label, const void *p, const void *base)
+{
+	put_int(label, p ? (const char *)p - (const char *)base : LLONG_MIN);
+}
+
+static void mark(const char *name)
+{
+	struct result *r = &S->result[side][now];
+	unsigned i;
+	r->flags |= UNCOMPARED;
+	if (side != VELC) return;
+	for (i = 0; i < NAMES - 1 && S->names[i][0] && strcmp(S->names[i], name); i++);
+	if (!S->names[i][0]) strncpy(S->names[i], name, sizeof S->names[i] - 1);
+	r->name = i;
+}
+int uncompared(const char *name, int condition)
+{
+	if (condition) mark(name);
+	return condition && side == MUSL;
+}
+int undefined(const char *name, int condition)
+{
+	if (condition) mark(name);
+	return condition;
+}
+
+static void wake(unsigned state)
+{
+	__atomic_store_n(&S->state[side], state, __ATOMIC_SEQ_CST);
+	syscall(SYS_futex, &S->state[side], FUTEX_WAKE, 1, 0, 0, 0);
+}
+static void crashed(int number, siginfo_t *info, void *context)
+{
+	struct result *r = &S->result[side][now];
+	ucontext_t *u = context;
+	r->flags |= DIED, r->signal = number, r->address = (uintptr_t)info->si_addr;
+#ifdef __aarch64__
+	r->pc = u->uc_mcontext.pc;
+#else
+	r->pc = u->uc_mcontext.gregs[16];
+#endif
+	wake(DEAD);
+	syscall(SYS_exit_group, 98);
+}
+
+static int count_class(unsigned n)
+{
+	return n < 4 ? 1 << (n - 1) : n < 8 ? 8 : n < 16 ? 16 : n < 32 ? 32 : n < 128 ? 64 : 128;
+}
+/* Time of the processor. */
+static uint64_t clock_now(void)
+{
+	struct timespec t;
+	syscall(SYS_clock_gettime, CLOCK_THREAD_CPUTIME_ID, &t);
+	return t.tv_sec * 1000000000ull + t.tv_nsec;
+}
+static void run(int guard)
+{
+	begin = guard, live = 0, originals_at = 0, input_at = 0;
+	uint64_t from = clock_now();
+	fuzz_one();
+	S->result[side][now].nanoseconds += clock_now() - from;
+	check_buffers();
+}
+
+int main(int argc, char **argv)
+{
+	static const int fatal[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGTRAP};
+	static unsigned char stack[1 << 16];
+	unsigned char *counters = __start___sancov_cntrs;
+	size_t edges = counters ? __stop___sancov_cntrs - counters : 0;
+
+	if (argc < 2) return 2;
+	side = argv[1][0] - '0';
+	struct shared *s = mmap(0, sizeof *S, PROT_READ | PROT_WRITE, MAP_SHARED, SHARED_FD, 0);
+	if (s == MAP_FAILED) return 2;
+	page = sysconf(_SC_PAGESIZE);
+	slots = mmap(0, SLOTS * (SPAN + page) + page, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+	if (slots == MAP_FAILED) return 2;
+	slots += page;
+	for (int i = 0; i < SLOTS; i++) if (mprotect(slots + i * (SPAN + page), SPAN, PROT_READ | PROT_WRITE)) return 2;
+	if (edges > EDGES_MAX) return 2;
+	if (side == VELC) {
+		size_t at = 0;
+		for (int i = 0; fuzz_words[i]; i++) {
+			size_t n = strlen(fuzz_words[i]);
+			if (at + n + 2 > WORDS || n > 255) return 2;
+			s->words[at++] = n, memcpy(s->words + at, fuzz_words[i], n), at += n;
+		}
+		s->words[at] = 0;
+		s->edges = edges, s->input_max = fuzz_max;
+	}
+	fuzz_setup();
+	sigaltstack(&(stack_t){.ss_sp = stack, .ss_size = sizeof stack}, 0);
+	struct sigaction act = {.sa_sigaction = crashed, .sa_flags = SA_SIGINFO | SA_ONSTACK};
+	for (unsigned i = 0; i < sizeof fatal / sizeof *fatal; i++) sigaction(fatal[i], &act, 0);
+	S = s;
+	for (;;) {
+		unsigned state;
+		while ((state = __atomic_load_n(&S->state[side], __ATOMIC_SEQ_CST)) == ASLEEP)
+			syscall(SYS_futex, &S->state[side], FUTEX_WAIT, ASLEEP, 0, 0, 0);
+		if (state == QUIT) break;
+		for (now = S->first[side]; now < S->count; now++) {
+			__atomic_store_n(&S->at[side], now, __ATOMIC_SEQ_CST);
+			S->result[side][now] = (struct result){0};
+			input_size = S->sizes[now];
+			memcpy(input, S->in[now], input_size);
+			uint32_t hash = 2166136261u;
+			for (size_t i = 0; i < input_size; i++) hash = (hash ^ input[i]) * 16777619u;
+			if (edges) memset(counters, 0, edges);
+			budget = 256, sparse = hash & 0x300 ? 0 : 63;
+			run(S->both ? 0 : hash >> 16 & 1);
+			if (S->both) run(1);
+			budget = 0;
+			for (size_t i = 0; i < edges; ) {
+				uint64_t word;
+				if (i + 8 <= edges && (memcpy(&word, counters + i, 8), !word)) { i += 8; continue; }
+				size_t end = i + 8 < edges ? i + 8 : edges;
+				for (; i < end; i++) if (counters[i]) {
+					int class = count_class(counters[i]);
+					if (!(S->seen[i] & class)) S->seen[i] |= class, S->result[side][now].flags |= FRESH;
+				}
+			}
+		}
+		wake(ASLEEP);
+	}
+	/* A build with -Cinstrument-coverage gives its counters to run.py. */
+	if (side == VELC && __start___llvm_prf_cnts) {
+		size_t n = __stop___llvm_prf_cnts - __start___llvm_prf_cnts;
+		for (size_t at = 0; at < n; ) {
+			ssize_t k = write(SHARED_FD + 1, __start___llvm_prf_cnts + at, n - at);
+			if (k <= 0) break;
+			at += k;
+		}
+	}
+	_exit(0);
+}

@@ -1,0 +1,319 @@
+#!/usr/bin/env python3
+"""Build and run the differential fuzzers (README.md).
+
+usage: run.py replay|fuzz|table|check [options] [TARGET...]
+replay  every saved input with both kinds of guard page, with the shipped
+        libc.a (--shipped) or with the instrumented units
+fuzz    look for new inputs and differences for --seconds with each target
+table   replay with source coverage and write the functions that were reached
+        to docs/porting/checks/fuzz.tsv
+check   the lists that need no compiler: exclusions, corpus, targets
+"""
+import argparse
+import concurrent.futures as futures
+import hashlib
+import json
+import os
+import pathlib
+import platform
+import re
+import struct
+import subprocess
+import sys
+
+sys.dont_write_bytecode = True
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+ARCH = platform.machine()
+TABLE = ROOT / "docs/porting/checks/fuzz.tsv"
+# Target: instrumented units, and the crates whose functions it is about.
+TARGETS = {
+    "strtod": (["strtod"], ["strtod"]),
+    "fnmatch": (["wctype"], ["wctype"]),
+    "regex": (["regex"], ["regex"]),
+}
+SANCOV = ["-Cpasses=sancov-module", "-Cllvm-args=-sanitizer-coverage-level=3 -sanitizer-coverage-inline-8bit-counters"
+          " -sanitizer-coverage-pc-table -sanitizer-coverage-trace-compares"]
+REGIONS = ["-Cinstrument-coverage"]
+
+
+def run(command, **options):
+    r = subprocess.run([str(c) for c in command], capture_output=True, text=True, errors="replace", **options)
+    if r.returncode:
+        raise SystemExit(f"{' '.join(str(c) for c in command)}\n{r.stdout}{r.stderr}")
+    return r.stdout
+
+
+def units():
+    """Unit: source, crate name, edition and flags, as the release build has them."""
+    if ARCH == "aarch64":
+        sys.path[:0] = [str(ROOT / "tools/aarch64")]
+        import build
+        return {u: (source, crate, edition, build.FLAGS) for u, source, crate, edition in build.units(None)}
+    sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "verification")]
+    import x86_objects
+    common = [f for f in x86_objects.COMMON if not f.startswith(("--target", "--emit"))]
+    return {u: (f"crates/velc-{crate}/src/{'lib' if crate == 'ffi' else 'standalone'}.rs", name,
+                "2021" if crate == "ffi" else "2024", common + flags)
+            for u, (crate, name, flags) in x86_objects.inventory(ROOT).items()}
+
+
+class Build:
+    def __init__(self, args):
+        self.args, self.work = args, args.work.resolve()
+        self.work.mkdir(parents=True, exist_ok=True)
+        self.engine = self.work / "engine"
+        run(["cc", "-O2", "-Wall", "-Wextra", "-Werror", "-std=gnu11", HERE / "engine.c", "-o", self.engine])
+        self.cc = ["gcc", "-std=gnu11", "-O2", "-g", "-fno-builtin", "-Wall", "-Werror", "-nostdinc", "-isystem", args.musl / "include"]
+        # The headers of the kernel, behind those of musl.
+        for path in ("/usr/include", f"/usr/include/{ARCH}-linux-gnu"):
+            self.cc += ["-isystem", path]
+        self.object("worker", HERE / "worker.c")
+
+    def object(self, name, source):
+        run([*self.cc, "-I", HERE, "-c", source, "-o", self.work / f"{name}.o"])
+
+    def instrumented(self, names, kind, flags):
+        """Compile units of velc again, from the same source with the same cfg."""
+        table = units()
+
+        def one(unit):
+            source, crate, edition, base = table[unit]
+            out = self.work / f"{unit}.{kind}.o"
+            base = [f for f in base if f != "-Dwarnings"]
+            run(["rustc", "--crate-name", crate, "--edition", edition, *base, "-Awarnings", "-g", *flags,
+                 "--extern", f"vstd={self.args.verus}/libvstd.rlib", "-L", f"dependency={self.args.verus}",
+                 "--emit=obj", "-o", out, source], cwd=ROOT)
+            return out
+        with futures.ThreadPoolExecutor(self.args.jobs) as pool:
+            return dict(zip(names, pool.map(one, names)))
+
+    def link(self, target, kind, objects):
+        """One worker. Objects of units come before the archive and replace its members."""
+        lib, exe = self.args.musl / "lib" if kind == "musl" else self.args.velc, self.work / f"{target}-{kind}"
+        ends = [lib / "crti.o", lib / "crtn.o"] if kind == "musl" else []
+        archive = next(p for p in (lib / "libc.a", lib / "libvelc.a") if p.exists())
+        run(["gcc", "-static", "-no-pie", "-nostdlib", "-o", exe, lib / "crt1.o", *ends[:1], self.work / "worker.o",
+             self.work / f"{target}.t.o", *objects, "-Wl,--start-group", archive, "-lgcc", "-lgcc_eh", "-Wl,--end-group", *ends[1:]])
+        return exe
+
+    def pair(self, target, kind, objects):
+        self.object(f"{target}.t", HERE / f"targets/{target}.c")
+        return self.link(target, kind, objects), self.link(target, "musl", [])
+
+    def start(self, mode, target, pair, out, seconds=0, files=()):
+        out.mkdir(parents=True, exist_ok=True)
+        r = subprocess.run([str(c) for c in (self.engine, mode, *pair, out, seconds, self.args.seed, self.args.limit, *files)],
+                           capture_output=True, text=True, errors="replace")
+        if r.returncode not in (0, 1):
+            raise SystemExit(f"{target}: exit {r.returncode}\n{r.stdout}{r.stderr}")
+        report = json.loads(r.stdout.splitlines()[-1])
+        found = (out / "findings.txt").read_text()
+        print(f"{target}: {report['executions']} executions in {report['seconds']} s, {report['reached']}/{report['edges']} edges"
+              f" (from {report['reached_at_start']}), corpus {report['given']} -> {report['corpus']}, excluded {report['excluded']},"
+              f" findings {report['findings']}", flush=True)
+        if found:
+            print("\n".join("  " + line[:400] for line in found.splitlines()[:60]), flush=True)
+        return report
+
+
+def saved(target):
+    """The corpus that the fuzzer grows, and the inputs of errors that were found, which stay as they are."""
+    return [p for p in (HERE / "corpus" / f"{target}.txt", HERE / "regress" / f"{target}.txt") if p.exists()]
+
+
+# Source coverage: which functions were reached
+
+
+def functions(obj):
+    """MD5 of the symbol: (file, name) for the functions of an object, from its debug information."""
+    folders, files = {}, {}
+    table = ""
+    for line in run(["readelf", "--debug-dump=line", obj]).splitlines():
+        if "Table (offset" in line:
+            table = line
+        m = re.match(r"\s+(\d+)\s+(.*)$", line)
+        if m and "Directory Table" in table:
+            folders[int(m[1])] = m[2]
+        m = re.match(r"\s+(\d+)\s+(\d+)\s+\d+\s+\d+\s+(.*)$", line)
+        if m and "File Name Table" in table:
+            files[int(m[1])] = f"{folders.get(int(m[2]), '')}/{m[3]}"
+        if "Line Number Statements" in line:
+            break
+    found, entry = {}, {}
+
+    def close():
+        if entry.get("linkage_name") and entry.get("decl_file"):
+            found[entry["linkage_name"]] = (files.get(int(entry["decl_file"]), ""), entry.get("name", ""))
+    for line in run(["readelf", "--debug-dump=info", obj]).splitlines():
+        if "Abbrev Number" in line:
+            close()
+            entry = {} if "DW_TAG_subprogram" in line else {"skip": 1}
+        elif "skip" not in entry:
+            m = re.match(r"\s*<[0-9a-f]+>\s+DW_AT_(\w+)\s*: (?:\(indirect string, offset: 0x[0-9a-f]+\): )?(.*)$", line)
+            if m:
+                entry[m[1]] = m[2].strip()
+    close()
+    names = list(found)
+    pretty = run(["c++filt"], input="\n".join(names)).splitlines()
+    result = {}
+    for symbol, text in zip(names, pretty):
+        file, own = found[symbol]
+        file = os.path.normpath(file)
+        if file.startswith("crates/"):
+            key = int.from_bytes(hashlib.md5(symbol.encode()).digest()[:8], "little")
+            result[key] = (file, own if text == symbol else short(text))
+    return result
+
+
+def short(text):
+    """velc_a::b::<impl c::D for e::F>::g::{closure#0} as the ledger writes it."""
+    text = re.sub(r"::\{closure.*$", "", text)
+
+    def last(path):
+        depth, cut = 0, 0
+        for i, c in enumerate(path):
+            depth += (c == "<") - (c == ">")
+            if depth == 0 and path.startswith("::", i) and path[i + 2:i + 3] != "<":
+                cut = i + 2
+        return re.sub(r"(::)?<.*$", "", path[cut:])
+    if not text.startswith("<"):
+        return last(text)
+    depth = 0
+    for end, c in enumerate(text):
+        depth += (c == "<") - (c == ">")
+        if not depth:
+            break
+    inner, method = text[1:end], last(text[end + 1:])
+    if " as " in inner:
+        a, b = inner.split(" as ", 1)
+        return f"<{last(a)} as {last(b)}>::{method}"
+    return f"{last(inner)}::{method}"
+
+
+def regions(exe, counters, names):
+    """(file, function): counters that are not zero, all counters."""
+    blob = exe.read_bytes()
+    section = {}
+    for line in run(["readelf", "-SW", exe]).splitlines():
+        m = re.match(r"\s*\[\s*\d+\]\s+(__llvm_prf_\w+)\s+\w+\s+([0-9a-f]+)\s+([0-9a-f]+)\s+([0-9a-f]+)", line)
+        if m:
+            section[m[1]] = tuple(int(x, 16) for x in m.groups()[1:])
+    address, offset, size = section["__llvm_prf_data"]
+    base = section["__llvm_prf_cnts"][0]
+    # name, hash, relative counters, 2 relative bitmaps, function, values, number of counters
+    record, count_at = (72, 56) if size % 72 == 0 else (64, 48)
+    result = {}
+    for at in range(0, size, record):
+        name, _, relative = struct.unpack_from("<QQq", blob, offset + at)
+        count = struct.unpack_from("<I", blob, offset + at + count_at)[0]
+        start = address + at + relative - base
+        if start < 0 or start + 8 * count > len(counters):
+            raise SystemExit("the layout of the coverage records is not known")
+        hit = sum(1 for (c,) in struct.iter_unpack("<Q", counters[start:start + 8 * count]) if c)
+        if name in names:
+            old = result.get(names[name], (0, 0))
+            result[names[name]] = (max(old[0], hit), max(old[1], count))
+    return result
+
+
+def write_table(target, result, crates):
+    """Replace what the table says about this target on this architecture."""
+    head = "place\ttool\tcheck\tresult\tnote"
+    lines = TABLE.read_text().splitlines()[1:] if TABLE.exists() else []
+    rows = {}
+    for line in lines:
+        place, _, check, verdict, note = line.split("\t")
+        parts = dict(p.split(" ", 1) for p in note.split("; "))
+        if check == f"tests/fuzz {target}":
+            parts.pop(ARCH, None)
+        if parts:
+            rows[place, check] = verdict, parts
+    for (file, name), (hit, count) in result.items():
+        if hit and file.split("/")[1] in {f"velc-{c}" for c in crates}:
+            rows.setdefault((f"{file}:{name}", f"tests/fuzz {target}"), ("ok", {}))[1][ARCH] = f"{hit}/{count} regions"
+    TABLE.parent.mkdir(parents=True, exist_ok=True)
+    TABLE.write_text("\n".join([head, *("\t".join([place, "fuzz", check, verdict, "; ".join(f"{a} {t}" for a, t in sorted(parts.items()))])
+                                        for (place, check), (verdict, parts) in sorted(rows.items()))]) + "\n")
+
+
+def check():
+    """What can be wrong without a compiler."""
+    wrong = []
+    listed = [line.split("\t") for line in (HERE / "exclusions.tsv").read_text().splitlines()[1:]]
+    names = {row[0]: row[1] for row in listed}
+    used = {}
+    for target in TARGETS:
+        source = (HERE / f"targets/{target}.c").read_text()
+        for how, name in re.findall(r'\b(uncompared|undefined)\("([^"]*)"', source):
+            used[name] = how
+        if not saved(target):
+            wrong.append(f"{target}: no corpus")
+    for path in sorted((HERE / "targets").glob("*.c")):
+        if path.stem not in TARGETS:
+            wrong.append(f"{path.name}: no target of run.py")
+    wrong += [f"exclusions.tsv: {n}: the targets do not use it as {names.get(n)}" for n in names if used.get(n) != names[n]]
+    wrong += [f"exclusions.tsv: {n} is missing" for n in used if n not in names]
+    wrong += [f"exclusions.tsv: {row[0]}: no reason" for row in listed if len(row) != 4 or not all(row)]
+    size = sum(p.stat().st_size for d in ("corpus", "regress") for p in (HERE / d).glob("*"))
+    if size > 600_000:
+        wrong.append(f"the corpus has {size} bytes")
+    print("\n".join(wrong) if wrong else f"{len(TARGETS)} targets, {len(names)} exclusions, {size} bytes of saved inputs")
+    return bool(wrong)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("command", choices=["replay", "fuzz", "table", "check"])
+    parser.add_argument("targets", nargs="*", metavar="TARGET")
+    parser.add_argument("--musl", type=pathlib.Path, help="musl install prefix")
+    parser.add_argument("--velc", type=pathlib.Path, help="directory with crt1.o and libc.a or libvelc.a")
+    parser.add_argument("--verus", type=pathlib.Path, help="directory with libvstd.rlib")
+    parser.add_argument("--work", type=pathlib.Path, help="directory for objects and results")
+    parser.add_argument("--shipped", action="store_true", help="replay: use only the shipped archive")
+    parser.add_argument("--seconds", type=float, default=10)
+    parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--limit", type=int, default=1000, help="milliseconds for one input")
+    parser.add_argument("--jobs", type=int, default=2, help="compilers at once")
+    parser.add_argument("--save", action="store_true", help="fuzz: put the new corpus into the tree")
+    args = parser.parse_args()
+    if args.command == "check":
+        return check()
+    chosen = args.targets or list(TARGETS)
+    if set(chosen) - set(TARGETS):
+        parser.error(f"targets are {' '.join(TARGETS)}")
+    for name in ("musl", "velc", "work") + (() if args.shipped else ("verus",)):
+        if not getattr(args, name):
+            parser.error(f"--{name} is missing")
+        setattr(args, name, getattr(args, name).resolve())
+    build = Build(args)
+    kind, flags = {"table": ("regions", REGIONS)}.get(args.command, ("edges", SANCOV))
+    needed = [] if args.shipped else sorted({u for t in chosen for u in TARGETS[t][0]})
+    objects = build.instrumented(needed, kind, flags)
+    reports = {}
+    for target in chosen:
+        out = args.work / "out" / target
+        pair = build.pair(target, "shipped" if args.shipped else kind, [] if args.shipped else [objects[u] for u in TARGETS[target][0]])
+        report = reports[target] = build.start("fuzz" if args.command == "fuzz" else "replay", target, pair, out, args.seconds, saved(target))
+        if args.command == "table":
+            names = {}
+            for unit in TARGETS[target][0]:
+                names.update(functions(objects[unit]))
+            result = regions(pair[0], (out / "counters").read_bytes(), names)
+            inside = {k: v for k, v in result.items() if k[0].split("/")[1] in {f"velc-{c}" for c in TARGETS[target][1]}}
+            report["functions"] = [sum(1 for h, _ in inside.values() if h), len(inside)]
+            report["regions"] = [sum(h for h, _ in inside.values()), sum(n for _, n in inside.values())]
+            report["not reached"] = sorted(f"{f}:{n}" for (f, n), (h, _) in inside.items() if not h)
+            print(f"  functions {report['functions']}, regions {report['regions']}; not reached: {' '.join(report['not reached'])}")
+            write_table(target, result, TARGETS[target][1])
+        if args.save and args.command == "fuzz":
+            (HERE / "corpus").mkdir(exist_ok=True)
+            (HERE / "corpus" / f"{target}.txt").write_text((out / "corpus.txt").read_text())
+    (args.work / f"{args.command}.json").write_text(json.dumps(reports, indent=1) + "\n")
+    bad = [t for t, r in reports.items() if r["findings"]]
+    print(f"findings in {' '.join(bad)}" if bad else f"{len(reports)} targets without findings")
+    return bool(bad)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
