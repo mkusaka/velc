@@ -56,7 +56,7 @@ pub struct Guarded { word: AtomicU32, data: PCell<u64>, inv: Tracked<LockGhost> 
 
 impl Guarded {
     #[verifier::type_invariant]
-    closed spec fn wf(self) -> bool {
+    spec fn wf(self) -> bool {
         self.inv@.constant() == (LockNames { word: unsigned::id(&self.word), cell: self.data.id() })
     }
 }

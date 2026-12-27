@@ -71,6 +71,8 @@ ENDLESS = {
     "crates/velc-thread_sync_extra/src/standalone.rs": "begin_once enter spin_wait meet await_turn depart",
     "crates/velc-wait/src/normal.rs": "wait_for",
     "crates/velc-wait/src/standalone.rs": "enter",
+    # A trial, no part of the library: a lock and a gate that wait for another thread.
+    "verification/weak/view/lib.rs": "add begin",
 }
 # Specifications the solver sees only where a proof reveals them. This trusts nothing.
 OPAQUE_SPECS = {"crates/velc-sort/src/lib.rs": ("permutation_rel", "tied"),
@@ -188,6 +190,7 @@ def files():
     selected.update(p.relative_to(ROOT).as_posix() for folder in ("tests/pthread-sched-set","tests/killpg") for p in (ROOT/folder).iterdir() if p.is_file())
     selected.update({"tests/start-needed/lifecycle-boundary.sh","tests/start-needed/lifecycle-boundary.c","tests/start-needed/runtime-ambiguous.sh","tests/start-needed/check.sh","tests/start-needed/README.md","tests/err/check.sh"})
     selected.add("tests/err/exec-with-argv0.c")
+    selected.update(p.relative_to(ROOT).as_posix() for p in (ROOT / "verification/weak").rglob("*") if p.suffix in (".py", ".rs"))
     selected.update(p.relative_to(ROOT).as_posix() for p in (ROOT/"tests/threadclock-sigqueue").iterdir() if p.is_file())
     selected.update(p.relative_to(ROOT).as_posix() for p in (ROOT/"tests/sort-adaptive").iterdir() if p.is_file())
     selected.update("crates/velc-netdb/SERVICE-NOTICE tests/ctypeloc/README.md tests/regutf/README.md tests/service/README.md tests/service/check.sh tests/service/sdk.c tests/service/table.txt tests/signalfd/README.md tests/signalfd/check.sh tests/signalfd/sdk.c".split())
