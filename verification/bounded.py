@@ -99,7 +99,7 @@ COMPLETE = {
                             "posix_spawnattr_getschedpolicy posix_spawnattr_setschedpolicy "
                             "posix_spawnattr_getschedparam posix_spawnattr_setschedparam"},
     "sysadmin": {"secure": "issetugid"},
-    "termios": {"attributes": "tcgetattr tcsetattr", "speeds": "cfgetospeed cfgetispeed cfmakeraw"},
+    "termios": {"attributes": "tcgetattr tcsetattr", "speeds": "cfsetospeed cfsetispeed cfsetspeed cfgetospeed cfgetispeed cfmakeraw"},
     "thread_meta": {"constants": "pthread_getconcurrency pthread_setconcurrency pthread_mutex_getprioceiling "
                                  "pthread_mutex_setprioceiling sched_getparam sched_getscheduler sched_setparam "
                                  "sched_setscheduler"},
@@ -130,7 +130,6 @@ LIMITED = {
                 "nexttowardl logbl nexttoward nexttowardf fmaxl fminl copysignl fabsl __fpclassifyl __signbitl".split()},
              **{n: f"no NaN; {BEHIND}" for n in ("lrintl", "llrintl", "llroundl")}, "lroundl": "no NaN", "nanl": "a null pointer"},
     "rt": {n: SHORT for n in ("close", "dup2", "pwrite")},
-    "termios": {n: "the `errno` of a refusal is not compared" for n in ("cfsetospeed", "cfsetispeed", "cfsetspeed")},
     "tmpfile": {"remove": SHORT},
     "vector": {n: SHORT for n in ("pwritev", "preadv2", "pwritev2")},
     "wctype": {f"__isw{n}_l": "the same as without a locale; only a test compares that with musl"
@@ -202,6 +201,7 @@ ROWS = [
      "umount2 = Umount -> i32, (dir: *const c_char, flags: i32), [dir.expose_provenance(), flags as u32 as usize]", "all"),
     ("termios", "standalone.rs", "add(6).write(1)", "add(5).write(1)", "speeds"),
     ("termios", "standalone.rs", "speeds!(cfgetospeed, cfsetospeed, false, 0);", "speeds!(cfgetospeed, cfsetospeed, false, 1);", "speeds"),
+    ("termios", "standalone.rs", "return fail(22);\n    };\n    unsafe { c.write(next) };", "return -1;\n    };\n    unsafe { c.write(next) };", "speeds"),
     ("vector", "vector.rs", "readv=19;writev=20;", "readv=20;writev=19;", "all"),
     ("wait", "queue.rs", "Links { prev: last, next", "Links { prev: core::ptr::null_mut(), next", "queue_keeps_the_order"),
     ("wait", "queue.rs", "set_prev(next, prev,", "set_prev(next, node,", "queue_keeps_the_order"),
@@ -357,7 +357,8 @@ def main():
     bad = 0
     with futures.ThreadPoolExecutor(args.jobs) as pool:
         checks = [pool.submit(good, n) for n in names]
-        checks += [] if args.harnesses or args.long else [pool.submit(wrong, i) for i in range(len(ROWS))]
+        # With names, the wrong versions of these harnesses.
+        checks += [pool.submit(wrong, i) for i, row in enumerate(ROWS) if not args.long and f"{row[0]}::{row[4]}" in names]
         for check in checks:
             what, problem = check.result()
             bad += bool(problem)

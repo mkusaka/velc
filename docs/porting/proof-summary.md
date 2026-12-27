@@ -11,7 +11,7 @@ function of the program; it is about termination only.
 | target | question | proven by Verus | checked completely by Kani | by form | checked within limits by Kani | partly | not proven | not applicable |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | aarch64 | safety | 68 | 0 | 0 | 0 | 1417 | 136 | 36 |
-| aarch64 | result | 43 | 262 | 0 | 93 | 1123 | 100 | 36 |
+| aarch64 | result | 43 | 265 | 0 | 90 | 1123 | 100 | 36 |
 | aarch64 | termination | 67 | 0 | 518 | 0 | 1006 | 13 | 53 |
 | x86_64 | safety | 69 | 0 | 0 | 0 | 1396 | 159 | 33 |
 | x86_64 | result | 43 | 0 | 0 | 0 | 1453 | 128 | 33 |

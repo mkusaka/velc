@@ -89,7 +89,9 @@ fn speeds() {
             3 => {
                 assert!(cfgetospeed(&t) == w[2] & CBAUD);
                 assert!(cfgetispeed(&t) == (w[2] & CIBAUD) / (CIBAUD / CBAUD));
-                if bad { -1 } else { return }
+                assert!(calls::ERRNO == before);
+                same(&t, &want);
+                return;
             }
             _ => {
                 want = make(
@@ -111,11 +113,12 @@ fn speeds() {
             }
         }
     };
-    if r == -1 && bad {
-        assert!(t.control == w[2]);
+    let errno = unsafe { calls::ERRNO };
+    if bad {
+        assert!(r == -1 && errno == 22);
         want.control = w[2];
     } else {
-        assert!(r == 0 && !bad && unsafe { calls::ERRNO } == before);
+        assert!(r == 0 && errno == before);
     }
     same(&t, &want);
 }
