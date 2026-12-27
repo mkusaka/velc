@@ -22,8 +22,10 @@ WRONG = [
     ("start", "word, 1, Release", "word, 1, Relaxed"),
     ("begin", "word, Acquire", "word, Relaxed"),
     # The right orders at the wrong moment, and the knowledge of nobody.
-    ("add", "At::new(right, &mut eyes)", "At::new(right, &mut my_eyes())"),
-    ("begin", ".open(&eyes)", ".open(&my_eyes())"),
+    ("add", "let tracked back = At::new(right, &mut eyes)",
+     "let Tracked(new) = unsafe { seen::comer() }; let tracked mut new = new.body.eyes; let tracked back = At::new(right, &mut new)"),
+    ("begin", "let tracked right = found.tracked_unwrap().open(&eyes)",
+     "let Tracked(new) = unsafe { seen::comer() }; let tracked right = found.tracked_unwrap().open(&new.body.eyes)"),
     # The gate is open before there is a record behind it.
     ("start", "s.record = Some(given);", ""),
     # Nothing above rests on a contradiction.
