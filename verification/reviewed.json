@@ -9,7 +9,7 @@
     "sha256": "5c497c9fe074fca1c14a458de95a60afdb0a221c6d88d9231be51d2b39624e3e"
   },
   "Makefile": {
-    "sha256": "8e115d05d144c6b5d5a863f8bc1a0b24cc224d3f046934967d45b79883f72a18"
+    "sha256": "643881a325c4c2ffced336c60ec87b85d4bfd296f996daeb01f18ba9e5977a2c"
   },
   "abi/musl/COMPAT-SDK-NOTICE": {
     "sha256": "5328eb669c7e719e728f5eb05fd4e11a6af48859e6440b805a7495b3cd42847b"
@@ -2651,7 +2651,7 @@
     "opaque_specs": [
       "chain"
     ],
-    "sha256": "2343189478771b8c96dd8da0dbab1fcfb0839db91b57d4bacfe653ed8b216bb0"
+    "sha256": "928ff47ba7bc7f52f265169880a7edaec3de78549d9b7b916cfb673c1991d92f"
   },
   "crates/velc-net/src/wire_names.rs": {
     "sha256": "248cf5541157ca850d896d987ae310edac3c46f21ed30fc43ba6055c98b36d02"
@@ -3038,7 +3038,7 @@
       "characters",
       "expand"
     ],
-    "sha256": "4cac364bc40901ff029c38b8c7001a6baac36da42d1ba1b76bb1d673db585637",
+    "sha256": "2b1883ec710dc213e3768c1264f752a529598758e2cec0270afc3b3c15df9c49",
     "termination_not_claimed": [
       "from_hosts"
     ]
@@ -8996,7 +8996,7 @@
     "sha256": "5883d90a73766d4fe3240143b914117dba670fedb9d962b3224d20bb8237b27f"
   },
   "verification/coverage.json": {
-    "sha256": "75c051e7f0026f7ae40ff7b0e1c0462080fdf5975755bc406055f1f33c56c04d"
+    "sha256": "d0b5a5f63a0de38df924a0bbac8c5907a9007e263213c4841ed1c03b7547765d"
   },
   "verification/coverage.py": {
     "sha256": "ed1af90ca56244f9f3da805af9b8f178566da739305baa0298c5daa85ad39c9d"
@@ -9026,7 +9026,7 @@
     "sha256": "c0e13703530777ad4a11354fb7ff10576f28b26a898ddeabc80535ce303fa561"
   },
   "verification/mutants.py": {
-    "sha256": "b0b0be9e4fbc6275a936a79930f285d13bdc56e6df5cb97564f3f62bc2c4e164"
+    "sha256": "b2fafe65dc9b56be97729de8b18ec627d387579b5093a382cd191d3e1a45244c"
   },
   "verification/mutation-owners.tsv": {
     "sha256": "a5f534a4d34b1509088fa44060dae2ecda7e1e84fa85824820c1b0e009a4a847"
@@ -9080,7 +9080,7 @@
     "sha256": "725f211b36b2b2f328a372e812c8194f0d0e9a244897ea96aaf011b9237d1ddf"
   },
   "verification/static.py": {
-    "sha256": "53b2d722064e2fe9406e4c44180c53ef1ccdcfd3bf3d999e1761ae7035aea562"
+    "sha256": "22174051d8b9c49a5f2ef728226829048feed88feae32bbda609957c41bd1be2"
   },
   "verification/symbol_origins.py": {
     "sha256": "b3412a497fc531ced35992f8d1287185498c6ce22d68d03b7ae3978ac036b874"
