@@ -31,7 +31,7 @@ check!(special_unlocks, 3000, |d| {
     };
     let give = |m: &Mutex| match way {
         4 => unlock(m, body()),
-        8 => crate::pi::unlock(m),
+        8 => crate::pi::unlock(m, body()),
         _ => unlock_inheriting(m, body()),
     };
     ensure!(give(&m) == 1 && m.held.load(Relaxed) == 0);
@@ -59,12 +59,12 @@ check!(robust_steps, 3000, |d| {
     ensure!(address(&m) == ptr::from_ref(&m.held).addr());
     ensure!(h.next.load(SeqCst) == node(if first { &other } else { &m }) && h.pending.load(SeqCst) == 0);
     let guest = stay(shared, body());
-    announce(h, &m, Ghost::assume_new(), &guest);
+    announce(h, &m, tracked(), &guest);
     ensure!(guest.is_some() == shared && h.pending.load(SeqCst) == node(&m));
     ensure!(h.next.load(SeqCst) == node(&other) && other.next.load(SeqCst) == ptr::from_ref(&h.next).addr());
     ensure!(owned(m.held.load(SeqCst), tid()));
     let count = d.pick(&[1, i32::MAX as u32]);
-    call(address(&m), count, shared, Ghost::assume_new()); // nobody sleeps there
+    call(address(&m), count, shared, tracked()); // nobody sleeps there
     ensure!(owned(m.held.load(SeqCst), tid()));
     m.held.store(0, SeqCst);
     settle(h);
@@ -81,8 +81,8 @@ check!(robust_hand_over, 3000, |d| {
     ensure!(r == 0);
     let h = own_list();
     let guest = stay(shared, body());
-    announce(h, &m, Ghost::assume_new(), &guest);
-    hand_over(&m, shared, Ghost::assume_new(), Ghost::assume_new());
+    announce(h, &m, tracked(), &guest);
+    hand_over(&m, shared, tracked());
     ensure!(m.held.load(SeqCst) == 0);
     settle(h);
     depart(guest, body());

@@ -15,10 +15,29 @@ linked! { __errno_location }
 
 verus! {
 
+/// The right of a thread to its own `errno`. The marker is the reason that it does not go
+/// to another thread. Only `place` makes one.
+#[verifier::external_body]
+tracked struct Mine { no_copy: NoCopy, thread: core::marker::PhantomData<*mut ()> }
+
+impl Mine {
+    uninterp spec fn at(self) -> *mut i32;
+}
+
+/// The `errno` of this thread, as the contract of `__errno_location` says, with the right to
+/// use it that this thread has.
 #[verifier::external_body]
 #[inline(always)]
-fn load(at: *mut i32) -> i32
-    requires own_errno(at),
+fn place() -> (r: (*mut i32, Tracked<Mine>))
+    ensures r.1@.at() == r.0,
+{
+    (__errno_location(), Tracked::assume_new())
+}
+
+#[verifier::external_body]
+#[inline(always)]
+fn load(at: *mut i32, Tracked(_mine): Tracked<&Mine>) -> i32
+    requires _mine.at() == at,
 {
     // SAFETY: the precondition.
     unsafe { at.read() }
@@ -26,8 +45,8 @@ fn load(at: *mut i32) -> i32
 
 #[verifier::external_body]
 #[inline(always)]
-fn store(at: *mut i32, code: i32)
-    requires own_errno(at),
+fn store(at: *mut i32, code: i32, Tracked(_mine): Tracked<&Mine>)
+    requires _mine.at() == at,
 {
     // SAFETY: the precondition.
     unsafe { at.write(code) }
@@ -35,40 +54,42 @@ fn store(at: *mut i32, code: i32)
 
 #[inline(always)]
 pub(crate) fn errno() -> i32 {
-    load(__errno_location())
+    let (at, Tracked(mine)) = place();
+    load(at, Tracked(&mine))
 }
 
 #[inline(always)]
 pub(crate) fn set_errno(code: i32) {
-    store(__errno_location(), code)
+    let (at, Tracked(mine)) = place();
+    store(at, code, Tracked(&mine))
 }
 
 /// The place of `errno`, for a function that uses it more than once. Every call of C may
-/// change the value. The pointer keeps this type on the thread.
-#[repr(transparent)]
-pub(crate) struct Errno(*mut i32);
+/// change the value.
+pub(crate) struct Errno(*mut i32, Tracked<Mine>);
 
 impl Errno {
     #[verifier::type_invariant]
     spec fn wf(self) -> bool {
-        own_errno(self.0)
+        self.1@.at() == self.0
     }
 
     #[inline(always)]
     pub(crate) fn new() -> Self {
-        Self(__errno_location())
+        let (at, mine) = place();
+        Self(at, mine)
     }
 
     #[inline(always)]
     pub(crate) fn get(&self) -> i32 {
         proof { use_type_invariant(self); }
-        load(self.0)
+        load(self.0, Tracked(self.1.borrow()))
     }
 
     #[inline(always)]
     pub(crate) fn set(&mut self, code: i32) {
         proof { use_type_invariant(&*self); }
-        store(self.0, code)
+        store(self.0, code, Tracked(self.1.borrow()))
     }
 }
 

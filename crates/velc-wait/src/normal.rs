@@ -11,7 +11,9 @@ pub(super) use super::mutex_state::Held;
 use super::seen::{able, came, moored, present, wider};
 use super::{
     Mutex, SPINS, Timespec, claim_word, exit_wakes, futex_op, futex_wait_op, mark, mutex_type,
-    owned, pause,
+    owned,
+    owner::{self, Look},
+    pause,
     proof::{Queue, Share, kernel_calls, word::unsigned},
     recurse_release, recurse_update, robust,
     seen::{self, Body, Eyes, add_one, read, subtract_one},
@@ -20,6 +22,7 @@ use super::{
 #[cfg(verus_keep_ghost)]
 use super::{
     mutex_state::*,
+    owner::{Found, Stage, became, may_go},
     proof::{futex::*, ledger::*, open_atomic_invariant_in_proof, word::Permission},
 };
 use core::sync::atomic::{AtomicU32, Ordering::*};
@@ -516,27 +519,36 @@ pub(super) fn lock(m: &Mutex, try_only: bool, until: *const Timespec, Tracked(co
 /// The mutex no longer is one that a dead thread has.
 #[verifier::external_body]
 #[inline(always)]
-fn forget(m: &Mutex) {
+pub(super) fn forget(m: &Mutex, Tracked(l): Tracked<&mut Look>)
+    requires may_go(*old(l), m),
+    ensures became(*old(l), *final(l), Found { stage: Stage::Out, ..old(l).found() }),
+{
     robust::forget(m);
 }
 
 /// The answer for a caller that does not own the mutex, or that still owns it as it
 /// locked it more than once. Otherwise the caller now has to give it back.
 #[inline(always)]
-pub(super) fn keeps(m: &Mutex) -> Option<i32>
-    requires plain(m),
+pub(super) fn keeps(m: &Mutex, Tracked(body): Tracked<&mut Body>) -> Option<i32>
+    requires plain(m), able(*old(body)),
+    ensures able(*final(body)), final(body).eyes == old(body).eyes,
 {
     let (kind, _) = mutex_type(m.kind);
     if kind != 0 {
-        if !owned(unsigned::glance(&m.held), thread()) {
+        let (old, Tracked(l)) = owner::look(m, Relaxed, Tracked(body.hand.tracked_take()));
+        let tracked mut l = l;
+        if !owned(old, owner::me(Tracked(&l))) {
+            proof { body.hand = Some(l.rest()); }
             return Some(1);
         }
-        let less = if kind == 1 { recurse_release(unsigned::glance(&m.recurse)) } else { None };
+        let less = if kind == 1 { recurse_release(owner::depth(m, Relaxed, Tracked(&mut l))) } else { None };
         if let Some(n) = less {
             set_depth(&m.recurse, n);
+            proof { body.hand = Some(l.rest()); }
             return Some(0);
         }
-        forget(m);
+        forget(m, Tracked(&mut l));
+        proof { body.hand = Some(l.rest()); }
     }
     None
 }

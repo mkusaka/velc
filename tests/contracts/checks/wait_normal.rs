@@ -18,7 +18,7 @@ check!(robust_list, 3000, |d| {
     const LIST: i64 = if cfg!(target_arch = "aarch64") { 100 } else { 274 };
     ensure!(c::syscall(LIST, 0usize, &raw mut head, &raw mut size) == 0);
     let gone = d.size(0, 2);
-    forget(&mutexes[gone]);
+    forget(&mutexes[gone], tracked());
     let mut at = head;
     for i in (0..3).rev().filter(|i| *i != gone) {
         at = *core::ptr::with_exposed_provenance::<usize>(at);

@@ -188,6 +188,7 @@ pub fn with(a: &Lock, id: u32, inside: &dyn Fn()) {
     cond = replace(read(COND), ("wrapping_add(24)", "wrapping_add(offset_of!(Waiter, ready))"),
                    ("wrapping_add(28)", "wrapping_add(offset_of!(Waiter, state))"))
     (tree / "cond.rs").write_text(re.sub(r"(?m)^const _: \(\) = assert!\(\n[^;]*offset_of[^;]*;\n", "", cond))
+    (tree / "owner.rs").write_text(read("velc-wait/src/owner.rs"))
     (tree / "wait.rs").write_text("""use loom::sync::atomic::AtomicU32;
 use vstd::prelude::*;
 #[path = "proof.rs"]
@@ -198,6 +199,8 @@ mod normal;
 mod seen;
 #[path = "queue.rs"]
 mod queue;
+#[path = "owner.rs"]
+mod owner;
 mod robust {
     pub fn forget(_: &super::Mutex) { unreachable!("only for other kinds") }
 }
@@ -227,7 +230,7 @@ pub struct Mutex { kind: u32, held: AtomicU32, waiters: AtomicU32, recurse: Atom
 fn new_mutex() -> Mutex { Mutex { kind: 0, held: AtomicU32::new(0), waiters: AtomicU32::new(0), recurse: AtomicU32::new(0) } }
 fn tid() -> u32 { unreachable!("only for other kinds") }
 fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec, comer: Tracked<Comer>) -> i32 { normal::lock(m, try_only, ts, comer) }
-fn mutex_unlock(m: &Mutex, held: Tracked<normal::Held>, body: Tracked<&mut Body>) -> i32 { normal::keeps(m).unwrap_or_else(|| normal::unlock(m, held, body)) }
+fn mutex_unlock(m: &Mutex, held: Tracked<normal::Held>, body: Tracked<&mut Body>) -> i32 { normal::keeps(m, Tracked::assume_new()).unwrap_or_else(|| normal::unlock(m, held, body)) }
 fn wait_point(a: &AtomicU32, value: u32, ts: *const Timespec, _: u32, _: bool) -> i32 {
     match crate::kernel::wait(a, value) { 4 if !ts.is_null() => 110, r => r }
 }

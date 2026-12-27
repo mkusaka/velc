@@ -456,7 +456,7 @@ pub(super) fn wait_in_list(gate: &AtomicU32, head: Edge, tail: Edge, node: *mut 
 {
     let tracked Memory { links, state: cell_of_state, ready: cell, state_word } = memory;
     let tracked Comer { who, body } = comer;
-    let tracked Body { call, eyes } = body;
+    let tracked Body { call, eyes, hand } = body;
     let ghost before = eyes;
     let tracked given = Gift { links, state: cell_of_state, who };
     let tracked (bell, mine, part, _) = open_bell(cell, ready, ready_of(node), true, node);
@@ -465,9 +465,9 @@ pub(super) fn wait_in_list(gate: &AtomicU32, head: Edge, tail: Edge, node: *mut 
     // Between here and the exchange the thread only loads, with an acquire.
     let tracked (choice, eyes) = joined;
     proof { if plain(m) { holds_on(held@, before, eyes, m); } }
-    let tracked mut body = Body { call, eyes };
+    let tracked mut body = Body { call, eyes, hand };
     let unlock = let_go(m, Tracked(right), held, Tracked(&mut body));
-    let tracked Body { call, eyes } = body;
+    let tracked Body { call, eyes, hand } = body;
     let tracked mut eyes = eyes;
     let tracked mut mine = mine;
     let mut wait = unlock;
@@ -478,7 +478,7 @@ pub(super) fn wait_in_list(gate: &AtomicU32, head: Edge, tail: Edge, node: *mut 
                 let tracked (room, rest) = memory;
                 let tracked Gift { links, state, who } = rest.tracked_unwrap();
                 return (Outcome { unlock, wait: 0, gave_up: false }, Tracked((room, links, state)),
-                    Tracked(Comer { who, body: Body { call, eyes } }));
+                    Tracked(Comer { who, body: Body { call, eyes, hand } }));
             }
             Seen::GaveUp(code, share) => {
                 let Tracked(share) = share;
@@ -505,14 +505,14 @@ pub(super) fn wait_in_list(gate: &AtomicU32, head: Edge, tail: Edge, node: *mut 
         let tracked Gift { links, state, who } = given;
         let Tracked(room) = end_alone(Tracked(bell), Tracked(mine), Tracked(part));
         return (Outcome { unlock, wait, gave_up: true }, Tracked((room, links, state)),
-            Tracked(Comer { who, body: Body { call, eyes } }));
+            Tracked(Comer { who, body: Body { call, eyes, hand } }));
     }
     match enter(&mut Visitor { word: ready, until: ptr::null(), inv: Tracked(bell) }, Tracked(mine)) {
         Seen::Open(memory) => {
             let Tracked(memory) = memory;
             let tracked (room, rest) = memory;
             let tracked Gift { links, state, who } = rest.tracked_unwrap();
-            (Outcome { unlock, wait, gave_up: false }, Tracked((room, links, state)), Tracked(Comer { who, body: Body { call, eyes } }))
+            (Outcome { unlock, wait, gave_up: false }, Tracked((room, links, state)), Tracked(Comer { who, body: Body { call, eyes, hand } }))
         }
         Seen::GaveUp(..) => (Outcome { unlock, wait, gave_up: false }, Tracked(proof_from_false()), Tracked(proof_from_false())),
     }

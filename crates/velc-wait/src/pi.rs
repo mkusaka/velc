@@ -1,10 +1,19 @@
 //! Non-robust priority-inheriting Linux mutexes: use the native PI kernel
 //! queue for contested locks, never an ordinary FUTEX_WAIT/WAKE on the PI
 //! word. Uncontested handoff uses the same owner word as the kernel and musl.
-use super::normal::thread;
 use super::{
-    Mutex, Timespec, futex_error, mutex_type, owned, raw, recurse_release, recurse_update, robust,
+    Mutex, Timespec, futex_error, mutex_type,
+    normal::forget,
+    owned,
+    owner::{self, Look},
+    raw, recurse_release, recurse_update,
+    seen::Body,
     tid, timespec_error, wait_retry, wait_word,
+};
+#[cfg(verus_keep_ghost)]
+use super::{
+    owner::{Found, Stage, became, owns},
+    seen::able,
 };
 use core::{
     ptr,
@@ -136,46 +145,40 @@ verus! {
 /// it is the owner for Linux too.
 #[verifier::external_body]
 #[inline(always)]
-fn hand_over(m: &Mutex, shared: bool, _own: Ghost<bool>) -> i32
-    requires _own@, shared == (m.kind & 128 != 0),
+fn hand_over(m: &Mutex, shared: bool, Tracked(l): Tracked<&mut Look>) -> i32
+    requires owns(*old(l), m), old(l).found().stage is Out, shared == (m.kind & 128 != 0),
+    ensures became(*old(l), *final(l), Found { stage: Stage::Given, ..old(l).found() }),
 {
     fence(Release);
     kernel(m, false, shared, ptr::null())
 }
 
-/// The mutex no longer is one that a dead thread has. Only its owner takes it out of
-/// the list, once.
-#[verifier::external_body]
-#[inline(always)]
-fn forget(m: &Mutex, _own: Ghost<bool>)
-    requires _own@,
-{
-    robust::forget(m);
-}
-
 /// Only the owner gives the mutex back, once it has given back each lock of a recursive
 /// one. If no thread waits, that needs no system call.
 #[inline(always)]
-pub(super) fn unlock(m: &Mutex) -> i32
-    requires (m.kind & !140u32) <= 2, m.kind & 12 == 8,
+pub(super) fn unlock(m: &Mutex, Tracked(body): Tracked<&mut Body>) -> i32
+    requires (m.kind & !140u32) <= 2, m.kind & 12 == 8, able(*old(body)),
+    ensures able(*final(body)), final(body).eyes == old(body).eyes,
 {
     let (kind, shared) = mutex_type(m.kind);
-    let me = thread();
-    let old = m.held.load(Relaxed);
+    let (old, Tracked(l)) = owner::look(m, Relaxed, Tracked(body.hand.tracked_take()));
+    let tracked mut l = l;
+    let me = owner::me(Tracked(&l));
     if !owned(old, me) {
+        proof { body.hand = Some(l.rest()); }
         return 1;
     }
-    let ghost once = kind != 1;
-    let (depth, _known): (u32, Ghost<bool>) = if kind == 1 { (m.recurse.load(Relaxed), Ghost(true)) } else { (0, Ghost(once)) };
+    let depth = if kind == 1 { owner::depth(m, Relaxed, Tracked(&mut l)) } else { 0 };
     if let Some(n) = recurse_release(depth) {
         m.recurse.store(n, Relaxed);
+        proof { body.hand = Some(l.rest()); }
         return 0;
     }
-    let ghost own = old & 0x3fff_ffff == me && _known@ && depth == 0;
-    forget(m, Ghost(own));
-    if m.held.compare_exchange(me, 0, Release, Relaxed).is_ok() {
-        return 0;
-    }
-    hand_over(m, shared, Ghost(own))
+    let ghost flags = m.kind;
+    assert(flags & 12 == 8 ==> flags & 4 == 0) by (bit_vector);
+    forget(m, Tracked(&mut l));
+    let r = if owner::leave_plain(m, me, Tracked(&mut l)) { 0 } else { hand_over(m, shared, Tracked(&mut l)) };
+    proof { body.hand = Some(l.rest()); }
+    r
 }
 }

@@ -92,19 +92,29 @@ pub open spec fn present(p: Present) -> bool { p.id() == threads() && 0 < p.key(
 #[cfg(verus_keep_ghost)]
 pub open spec fn calls(p: Present) -> bool { p.id() == callers() && 0 < p.key() < 0x4000_0000 }
 
+/// The right of one call of one thread to give back what the thread owns (`owner.rs` of
+/// `velc-wait`). The marker is the reason that it does not go to another thread.
+#[verifier::external_body]
+pub(crate) tracked struct Hand { no_copy: NoCopy, thread: core::marker::PhantomData<*mut ()> }
+
+impl Hand {
+    /// The number of the thread, as Linux gives it.
+    pub uninterp spec fn number(self) -> u32;
+}
+
 /// What a thread needs in a call that waits for no other thread on an object. The first is
-/// at the count of `vm.rs` while the thread is there.
-pub(crate) tracked struct Body { pub call: Option<Present>, pub eyes: Eyes }
+/// at the count of `vm.rs` while the thread is there, the last in a `Look` while the thread
+/// gives something back.
+pub(crate) tracked struct Body { pub call: Option<Present>, pub eyes: Eyes, pub hand: Option<Hand> }
 
 /// What a thread has when it comes from C.
 pub(crate) tracked struct Comer { pub who: Present, pub body: Body }
 
-pub(crate) open spec fn able(b: Body) -> bool {
-    b.call is Some && calls(b.call->0) && moored(b.eyes)
-}
+pub(crate) open spec fn fit(b: Body) -> bool { b.call is Some && calls(b.call->0) && moored(b.eyes) }
+pub(crate) open spec fn able(b: Body) -> bool { fit(b) && b.hand is Some }
 pub(crate) open spec fn came(c: Comer) -> bool { present(c.who) && able(c.body) }
 
-/// The one source of `Present` and `Eyes`, for an entry from C.
+/// The one source of `Present`, `Eyes` and `Hand`, for an entry from C.
 ///
 /// Nothing is said about what the thread has seen. That no word is adrift is so because
 /// every call ends like that: the functions that take `Eyes` say so.

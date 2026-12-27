@@ -8,7 +8,7 @@ fn too_many(body: Tracked<Body>)
 {
     let tracked mut all = Map::<int, seen::Present>::tracked_empty();
     proof { broadcast use vstd::set_lib::range_set_properties; }
-    let tracked Body { call, eyes } = body.get();
+    let tracked Body { call, eyes, .. } = body.get();
     let tracked (mut eyes, call) = (eyes, call.tracked_unwrap());
     let mut i = 0u32;
     while i < 0x4000_0000

@@ -98,7 +98,15 @@ ROWS = [
 {
     unsafe { free(p, Tracked(Some(own))) }
 }"""),
-    ("inotify", "velc-contract/src/errno.rs", None, "", "fn elsewhere(at: *mut i32) { store(at, 1) }"),
+    ("inotify", "velc-contract/src/errno.rs", None, "", "fn elsewhere(at: *mut i32, Tracked(mine): Tracked<&Mine>) { store(at, 1, Tracked(mine)) }"),
+    # The place is that of an errno, but of another thread, and the right to it goes there.
+    ("inotify", "velc-contract/src/errno.rs", None, "", """fn of_another(at: *mut i32)
+    requires words::own_errno(at),
+{
+    let (_, Tracked(mine)) = place();
+    store(at, 1, Tracked(&mine))
+}"""),
+    ("inotify", "velc-contract/src/errno.rs", None, "", "proof fn sent() { must_send::<Mine>(); }\nproof fn must_send<T: Send>() {}"),
     # The state behind a lock is left in a wrong condition, or used without the lock.
     ("random", "standalone.rs", "setstate", "Raw(p as *mut u8), n, i, j }", "Raw(p as *mut u8), n, i: 63, j }"),
     ("random", "standalone.rs", "ring", "payload_at(n - 1) + 4", "payload_at(n - 1) + 8"),
@@ -474,11 +482,40 @@ ROWS = [
     ("wait", "robust.rs", "unlock_inheriting", "if !owned(old, me) {", "if old == 0 {"),
     ("wait", "robust.rs", "unlock_inheriting", "if kind == 1 {", "if kind == 2 {"),
     ("wait", "pi.rs", "unlock", "if !owned(old, me) {", "if old == 0 {"),
-    ("wait", "pi.rs", "unlock", "        m.recurse.store(n, Relaxed);\n        return 0;\n", "        m.recurse.store(n, Relaxed);\n"),
     ("wait", "pi.rs", "unlock", "if kind == 1 {", "if kind == 2 {"),
+    ("wait", "pi.rs", "unlock", "        m.recurse.store(n, Relaxed);\n        proof { body.hand = Some(l.rest()); }\n        return 0;\n", "        m.recurse.store(n, Relaxed);\n"),
+    ("wait", "pi.rs", "unlock", "    forget(m, Tracked(&mut l));\n", ""),
     # Nobody repaired the state, and the next owner does not hear of it, or not all.
     ("wait", "robust.rs", "unlock", "let new = release_word(old);", "let new = 0;"),
-    ("wait", "robust.rs", "unlock_inheriting", "if new != 0 { spoil(m) } else { Ghost(false) }", "Ghost(false)"),
+    ("wait", "robust.rs", "unlock_inheriting", "if new != 0 {", "if new == 0 {"),
+    # A mutex that the thread does not own, one that it gave back before, and one of two.
+    ("wait", "robust.rs", None, "", """fn stranger(h: &Head, m: &Mutex, Tracked(hand): Tracked<seen::Hand>, guest: &Guest)
+    requires stays(*guest, m.kind & 128 != 0),
+{
+    let (_, Tracked(l)) = owner::look(m, SeqCst, Tracked(hand));
+    let tracked mut l = l;
+    announce(h, m, Tracked(&mut l), guest);
+}"""),
+    ("wait", "robust.rs", None, "", """fn twice(m: &Mutex, Tracked(l): Tracked<Look>)
+    requires owner::about(l, m), l.found().stage is Announced, l.found().old == 0,
+{
+    let tracked mut l = l;
+    let _ = owner::give(m, 0, Tracked(&mut l));
+    let _ = owner::give(m, 0, Tracked(&mut l));
+}"""),
+    ("wait", "robust.rs", None, "", """fn another(h: &Head, m: &Mutex, other: &Mutex, Tracked(l): Tracked<Look>, guest: &Guest)
+    requires owner::may_go(l, m), stays(*guest, other.kind & 128 != 0),
+{
+    let tracked mut l = l;
+    announce(h, other, Tracked(&mut l), guest);
+}"""),
+    # The evidence goes to another thread.
+    ("wait", "robust.rs", None, "", "proof fn sent() { must_send::<Look>(); }\nproof fn must_send<T: Send>() {}"),
+    ("wait", "robust.rs", "unlock", "    let was = owner::give(m, new, Tracked(&mut l));", "    let was = old;"),
+    ("wait", "robust.rs", "unlock", "if kind == 1 { owner::depth(m, SeqCst, Tracked(&mut l)) } else { 0 }", "0"),
+    ("wait", "pi.rs", "unlock", "if kind == 1 { owner::depth(m, Relaxed, Tracked(&mut l)) } else { 0 }", "0"),
+    ("wait", "normal.rs", "keeps", "if !owned(old, owner::me(Tracked(&l))) {", "if old == 0 {"),
+    ("wait", "robust.rs", "tell", "Tracked(l));\n    }", "Tracked(l));\n    } else {\n        call(target, 1, shared, Tracked(l));\n    }"),
     ("wait", "robust.rs", "tell", "if new == INVALID { i32::MAX as u32 } else { 1 }", "1"),
     ("wait", "robust.rs", "tell", "exit_wakes(unlock_wakes(was), waiting)", "unlock_wakes(was)"),
     ("wait", "robust.rs", "unlock_inheriting", "unlock_wakes(old) || ", ""),

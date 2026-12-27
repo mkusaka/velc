@@ -485,7 +485,7 @@ fn unlock_special(m: &Mutex, Tracked(body): Tracked<&mut Body>) -> i32
     if kind & 12 == 12 {
         robust::unlock_inheriting(m, Tracked(body))
     } else if kind & 8 != 0 {
-        pi::unlock(m)
+        pi::unlock(m, Tracked(body))
     } else {
         robust::unlock(m, Tracked(body))
     }
@@ -501,7 +501,7 @@ fn unlock_answer(m: &Mutex, Tracked(body): Tracked<&mut Body>) -> (r: Option<i32
     if status != 0 {
         return Some(status);
     }
-    if m.kind & 12 != 0 { Some(unlock_special(m, Tracked(body))) } else { normal::keeps(m) }
+    if m.kind & 12 != 0 { Some(unlock_special(m, Tracked(body))) } else { normal::keeps(m, Tracked(body)) }
 }
 
 /// The caller owns the mutex if it is a normal one. For the other kinds the word names the
@@ -846,6 +846,7 @@ mod mutex_state;
 #[cfg(verus_keep_ghost)]
 mod mutex_steps;
 mod normal;
+mod owner;
 mod queue;
 mod robust;
 #[path = "../../velc-lock/src/seen.rs"]
