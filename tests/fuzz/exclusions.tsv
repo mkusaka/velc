@@ -22,6 +22,7 @@ glob-outside	undefined	src/regex/glob.c:glob	the harness: the pattern leaves the
 glob-size	undefined	src/regex/glob.c:glob	no difference is known: the number of wildcards bounds the time
 wordexp-process	undefined	src/misc/wordexp.c:wordexp	the harness: the number of a process differs from run to run
 resolver-wait	undefined	src/network/res_msend.c:__res_msend_rc	the harness: another name server or time limit makes both libraries wait for seconds
+resolver-id	uncompared	src/network/dn_expand.c:__dn_expand	no difference is known: a pointer to byte 0 or 1 of the answer makes the identifier of the query a part of the name, and each library takes that number from the clock, so the same library gives another name in the next call
 tz-rule-end	uncompared	src/time/__tz.c:getrule	undefined: a rule such as ",M3" at the end of the string moves the pointer over the terminator, and what an earlier, longer TZ left there is read
 iconv-2022-escape	uncompared	src/locale/iconv.c:iconv	bug: the third byte of an escape sequence is added to 128 for "$", so ESC ( 0xC2 counts as ESC $ B; velc gives EILSEQ
 printf-zero-wide	uncompared	src/stdio/vfprintf.c:printf_core	undefined: the flag 0 with %ls, %S, %lc or %C (C 7.23.6.1p6); musl counts padding that it does not write, velc writes spaces

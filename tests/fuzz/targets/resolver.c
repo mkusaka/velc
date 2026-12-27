@@ -21,16 +21,54 @@
 const char *const fuzz_words[] = {"127.0.0.1 host.test\n", "::1 host.test alias\n", "1.2.3.4 other host.test\n", "fe80::1%lo host.test\n", "#", "\n", "\t", " ", "search a.test b.test\n", "domain c.test\n", "options ndots:2\n", "options ndots:99\n",
 	"nameserver ::1\n", "nameserver bad\n", "\xc0\x0c\0\1\0\1\0\0\0\1\0\4", "\xc0\x0c", "\0", 0};
 const size_t fuzz_max = 500;
-struct answer { unsigned char bytes[600]; unsigned size, flags; };
+struct answer { unsigned char bytes[600]; unsigned size, flags, id; };
 static struct answer *answer;
 static int hosts, conf;
 
+/* Whether the name at p of n bytes leads to the identifier of the answer, on the way of dn_expand. */
+static int name_has_id(const unsigned char *a, size_t n, size_t p)
+{
+	size_t room = 254;
+	for (size_t i = 0; i < n && p < n; i += 2) {
+		size_t length = a[p];
+		if (length & 0xc0) {
+			if (p + 1 == n) return 0;
+			if ((p = (length & 0x3f) << 8 | a[p + 1]) < 2) return 1;
+		} else {
+			if (room != 254) room--;
+			if (!length || length >= n - p - 1 || length >= room) return 0;
+			room -= length, p += 1 + length;
+		}
+	}
+	return 0;
+}
+/* Whether a name that the library takes from the answer has bytes of the identifier: any alias, or the last
+ * name of an address. The way is that of __dns_parse. */
+static int answer_has_id(const unsigned char *a, size_t n, size_t p)
+{
+	int id = 0;
+	if (a[3] & 15) return 0;
+	for (unsigned count = a[7]; count--;) {
+		while (p < n && a[p] - 1u < 127) p++;
+		if (p + 12 > n) break;
+		p += 1 + !!a[p];
+		size_t length = a[p + 8] * 256u + a[p + 9];
+		if (length + 10 > n - p) break;
+		if (a[p + 1] == 12) id = name_has_id(a, n, p + 10);
+		if (a[p + 1] == 5) id |= name_has_id(a, n, p + 10);
+		p += 10 + length;
+	}
+	return id;
+}
 static size_t reply(const unsigned char *q, size_t n, unsigned char *a)
 {
 	size_t size = answer->size;
 	/* Only an identifier, a code and the question that fit: any other answer is a second of waiting. */
 	memcpy(a, q, n), memcpy(a + n, answer->bytes, size);
 	a[2] = 0x81 | (answer->flags & 0x60 ? 0 : 2), a[3] = answer->flags & 1 ? 0x83 : 0x80, a[7] = answer->flags >> 1 & 7;
+	/* getnameinfo has room for 512 bytes. */
+	int address = q[n - 3] == 12;
+	answer->id |= answer_has_id(a, address && n + size > 512 ? 512 : n + size, n);
 	return n + size;
 }
 static void serve(int u, int t)
@@ -115,7 +153,7 @@ void fuzz_one(void)
 	/* The server always answers. A short timeout would make a busy machine look like a difference: without
 	 * an answer the name of an address is its number. */
 	fill(hosts, h, hn, ""), fill(conf, c, cn, "\nnameserver 127.0.0.1\noptions timeout:5 attempts:1\n");
-	answer->size = left() < sizeof answer->bytes ? left() : sizeof answer->bytes, answer->flags = flags;
+	answer->size = left() < sizeof answer->bytes ? left() : sizeof answer->bytes, answer->flags = flags, answer->id = 0;
 	memcpy(answer->bytes, rest(), answer->size);
 	const char *name = what & 16 ? "host.test" : "alias";
 	int family = what & 8 ? AF_INET6 : what & 4 ? AF_UNSPEC : AF_INET;
@@ -131,4 +169,6 @@ void fuzz_one(void)
 		h_errno = 55, show(gethostbyaddr(address, family == AF_INET6 ? 16 : 4, family == AF_INET6 ? AF_INET6 : AF_INET));
 		break; }
 	}
+	/* Only the server sees the answer. */
+	uncompared("resolver-id", answer->id);
 }
