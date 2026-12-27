@@ -12,7 +12,7 @@ Made by `tools/ledger/ledger.py` from [the ledger](trust-ledger.tsv); do not edi
 | external-body | 305 | 12 | 10 | 317 | 315 |
 | external-spec | 1 | 0 | 0 | 1 | 1 |
 | ghost-assume-new | 86 | 0 | 0 | 86 | 86 |
-| global-asm | 141 | 23 | 71 | 164 | 212 |
+| global-asm | 143 | 23 | 71 | 166 | 214 |
 | naked-asm | 0 | 1 | 0 | 1 | 0 |
 | no-decreases | 25 | 0 | 0 | 25 | 25 |
 | tracked-assume-new | 154 | 0 | 1 | 154 | 155 |
@@ -21,7 +21,7 @@ Made by `tools/ledger/ledger.py` from [the ledger](trust-ledger.tsv); do not edi
 | unsafe-extern | 178 | 11 | 8 | 189 | 186 |
 | unsafe-fn | 1472 | 108 | 70 | 1580 | 1542 |
 | unsafe-impl | 10 | 0 | 0 | 10 | 10 |
-| **all** | 5500 | 429 | 752 | 5929 | 6252 |
+| **all** | 5502 | 429 | 752 | 5931 | 6254 |
 
 | unsafe keyword only | common | only aarch64 | only x86_64 | aarch64 | x86_64 |
 | --- | ---: | ---: | ---: | ---: | ---: |
