@@ -292,7 +292,7 @@ units = {
     "signal": (27, {
         "": "supported_sig errno kernel_flags min_alt_stack userspace_flags stack_error mask_for_abort legacy_bit restart_edit mask_operation pause_word previous_hold",
     }),
-    "stdio": (650, {
+    "stdio": (700, {
         "sink": ("reach add_one add_bytes add_equal Array::new Array::cap Array::push Array::rest Array::store Array::store_equal "
                  "Array::widen Array::widen_equal Target::room Target::is_stream Target::put_bytes Target::put_unit Target::put_equal "
                  "Out::limit Out::new Out::len Out::bytes Out::piece Out::unit Out::repeat Out::fill Out::admits Out::release Out::terminate"),
@@ -303,7 +303,7 @@ units = {
         "fragments": "leading_group next_group zero_groups aligned_rest",
         "fmtmsg": "boundary word token merge parse route select severity_index failed status",
         "stdio::wide_scan": ("width_digit set_contains disposition count_length text_extent text_growth text_room text_low "
-                             "Source::accept Source::digit Spec::parse Set::parse Set::contains Input::solid Stock::new Stock::reserve "
+                             "Spec::parse Set::parse Set::contains Input::solid Stock::new Stock::reserve "
                              "Stock::publish Stock::write Stock::put Stock::drop clear release copy_own put_own Place::push Place::end text run"),
         "stdio::wide_print::wide_positional": ("Kind::code position_slot position_mode position_type_admits Plan::add Plan::add_spec Plan::complete "
                                                "sequential positions Access::new Access::argument Access::int Access::word Access::double_bits "
@@ -313,7 +313,7 @@ units = {
         "streams::wide_streams": ("decoder_width encode_count chunk_room wide_line_last encoded encode_piece Piece::add Piece::keep "
                                   "write_wide read_wide_line"),
         "stdio::wide_print": ("wide_byte wide_flag buffer_result rejected_pointer adjusted_count encoded_length takes_wchar extended_form "
-                              "Source::peek Source::advance Source::digit_run Source::digits Source::argument_index Source::field "
+                              "Source::accept Source::digit Source::peek Source::advance Source::digit_run Source::digits Source::argument_index Source::field "
                               "Source::directive Source::next_directive Directive::arg_kind Directive::resolve wchar piece number blanks "
                               "byte narrow_char long_char narrow_string wide_string span wide_format convert to_array"),
         "streams::memstream": ("position available storage quotient product enlarge allocate resize "
