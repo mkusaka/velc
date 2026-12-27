@@ -43,6 +43,8 @@ RLIMITS = {
 ENDLESS = {
     # A signal can interrupt every read.
     "crates/velc-cat/src/standalone.rs": "read_into",
+    "crates/velc-dirfd/src/scan.rs": "collect",
+    "crates/velc-glob/src/tree.rs": "search walk",
     "crates/velc-ldso/src/mapping.rs": "contents",
     "crates/velc-lock/src/lib.rs": "queue",
     # A file, a server or the clock decides.
@@ -51,6 +53,10 @@ ENDLESS = {
     "crates/velc-resolver/src/hostent.rs": "reverse_hosts",
     "crates/velc-resolver/src/name.rs": "from_hosts",
     "crates/velc-resolver/src/transport.rs": "receive_all run",
+    "crates/velc-scan/src/item.rs": "solid",
+    "crates/velc-scan/src/lib.rs": "integer",
+    "crates/velc-scan/src/real.rs": "exponent lex long zeros",
+    "crates/velc-scan/src/text.rs": "field",
     "crates/velc-sem/src/standalone.rs": "try_take post wait_for_token",
     "crates/velc-stdio/src/stream_lock.rs": "contend",
     "crates/velc-stdio/src/buffer.rs": "send",
@@ -78,6 +84,12 @@ OPAQUE_TYPES = {"crates/velc-alloc/src/allocator.rs": "struct Drawer",
                 "crates/velc-cat/src/standalone.rs": "tracked struct Mapping",
                 "crates/velc-rt/src/auxv.rs": ("pub(super) tracked struct Slots", "pub(super) tracked struct Pairs"),
                 "crates/velc-rt/src/environment.rs": ("pub(super) tracked struct Text", "pub(super) tracked struct Vector"),
+                "crates/velc-dirfd/src/io.rs": "pub(crate) struct Errno",
+                "crates/velc-dirfd/src/names.rs": "pub struct Copied",
+                "crates/velc-dirfd/src/scan.rs": "struct Choice",
+                "crates/velc-glob/src/system.rs": ("pub struct Dir", "pub struct Pattern", "pub struct Errno", "pub struct Report"),
+                "crates/velc-scan/src/lib.rs": ("struct Args", "struct Stream"),
+                "crates/velc-scan/src/text.rs": ("tracked struct Block", "tracked struct Array"),
                 "crates/velc-strftime/src/standalone.rs": "struct Key"}
 # Constant C strings, whose number is all that is claimed.
 OPAQUE_TABLES = {"crates/velc-strftime/src/standalone.rs": "DAYS|MONTHS|HALVES|FORMATS"}
