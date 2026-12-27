@@ -95,17 +95,15 @@ unsafe fn read_entry(f: *mut c_void) -> Option<*mut Spwd> {
     if len < 0 {
         return None;
     }
-    let p = unsafe { LINE };
-    let bytes = unsafe { core::slice::from_raw_parts(p.cast::<u8>(), len as usize) };
+    let bytes = unsafe { core::slice::from_raw_parts_mut(LINE.cast::<u8>(), len as usize) };
     let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
     let (a, b, n) = split(bytes.get(..end)?)?;
+    let (name, pass) = crate::records::shadow(bytes, a, b)?;
     let dst = &raw mut ENTRY;
     unsafe {
-        p.add(a).write(0);
-        p.add(b).write(0);
         dst.write(Spwd {
-            name: p,
-            pass: p.add(a + 1),
+            name,
+            pass,
             age: [n[0], n[1], n[2], n[3], n[4], n[5]],
             flag: n[6] as u64,
         });

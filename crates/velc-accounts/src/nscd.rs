@@ -4,6 +4,7 @@
 //! daemon. Nothing the daemon sends is trusted: lengths, terminators and the
 //! identity of the answer are checked before a record is returned.
 use super::*;
+use crate::buffer::Buf;
 
 const VERSION: i32 = 2;
 const LOGIN_NAME_MAX: usize = 256;
@@ -39,7 +40,7 @@ unsafe extern "C" {
     fn close(fd: i32) -> i32;
     fn fdopen(fd: i32, mode: *const c_char) -> *mut c_void;
     fn fread(out: *mut c_void, size: usize, count: usize, file: *mut c_void) -> usize;
-    fn calloc(count: usize, size: usize) -> *mut c_void;
+    fn malloc(n: usize) -> *mut c_void;
 }
 
 verus! {
@@ -127,6 +128,15 @@ impl<const N: usize> Reply<N> {
                 Err(EIO)
             }
         }
+    }
+    /// The next `bytes` as a line for a record.
+    fn line(&mut self, bytes: usize) -> Result<Line, i32> {
+        let mut block = Owned::new(bytes)?;
+        // SAFETY: the allocation has this size.
+        unsafe { self.read(block.0, bytes)? };
+        let data = core::mem::replace(&mut block.0, ptr::null_mut());
+        // SAFETY: the read wrote all bytes.
+        Ok(unsafe { Line::new(data.cast(), bytes, bytes) })
     }
     fn failed(&self) -> bool {
         // SAFETY: the stream is live.
@@ -288,9 +298,6 @@ impl Owned {
             Ok(Self(p))
         }
     }
-    fn take(mut self) -> *mut c_void {
-        core::mem::replace(&mut self.0, ptr::null_mut())
-    }
 }
 impl Drop for Owned {
     #[inline]
@@ -300,7 +307,12 @@ impl Drop for Owned {
     }
 }
 
-pub(super) fn passwd(q: &Query<'_>) -> Result<Option<(Pw, usize, usize)>, i32> {
+/// The string at the start of a line, if it ends there.
+fn first(text: &[u8]) -> Option<&[u8]> {
+    text.get(..text.iter().position(|&b| b == 0)?)
+}
+
+pub(super) fn passwd(q: &Query<'_>) -> Result<Option<Passwd>, i32> {
     let Some(reply) = keyed(q, |key, name| query::<9>(i32::from(!name), key)) else {
         return Ok(None);
     };
@@ -313,47 +325,26 @@ pub(super) fn passwd(q: &Query<'_>) -> Result<Option<(Pw, usize, usize)>, i32> {
         passwd_layout([name, password, gecos, dir, shell])?;
     let [password, gecos, dir, shell, total] =
         [password, gecos, dir, shell, total].map(|n| n as usize);
-    let line = Owned::new(total)?;
-    let start = line.0.cast::<u8>();
-    // SAFETY: the allocation has `total` bytes, all of them written by a
-    // successful read, and every offset is below `total`.
-    unsafe {
-        reply.read(line.0, total)?;
-        for end in [password, gecos, dir, total] {
-            if start.add(end - 1).read() != 0 {
-                return Err(EIO);
-            }
-        }
-        let name = CStr::from_ptr(start.cast()).to_bytes();
-        if !q.matches(name, uid as u32) {
-            return Err(EIO);
-        }
+    let line = reply.line(total)?;
+    let text = line.bytes();
+    if [password, gecos, dir, total]
+        .iter()
+        .any(|end| text.get(end - 1) != Some(&0))
+        || !first(text).is_some_and(|name| q.matches(name, uid as u32))
+    {
+        return Err(EIO);
     }
-    let p: Ch = line.take().cast();
-    // SAFETY: as above.
-    Ok(Some(unsafe {
-        (
-            Pw {
-                name: p,
-                password: p.add(password),
-                uid: uid as u32,
-                gid: gid as u32,
-                gecos: p.add(gecos),
-                dir: p.add(dir),
-                shell: p.add(shell),
-            },
-            total,
-            total,
-        )
-    }))
+    Ok(Passwd::new(
+        line,
+        [password, gecos, dir, shell],
+        uid as u32,
+        gid as u32,
+    ))
 }
 
 /// `members` is the member count of the last group in the local file: the
 /// reentrant functions require room for at least that many.
-pub(super) fn group(
-    q: &Query<'_>,
-    members: usize,
-) -> Result<Option<(Gr, usize, usize, usize)>, i32> {
+pub(super) fn group(q: &Query<'_>, members: usize) -> Result<Option<Group>, i32> {
     let Some(reply) = keyed(q, |key, name| query::<6>(3 - i32::from(name), key)) else {
         return Ok(None);
     };
@@ -374,93 +365,47 @@ pub(super) fn group(
     for _ in 0..count {
         total = total.checked_add(reply.word()? as usize).ok_or(ENOMEM)?;
     }
-    let line = Owned::new(total)?;
-    let start = line.0.cast::<u8>();
-    // SAFETY: the allocation has `total` bytes.
-    unsafe { reply.read(line.0, total)? };
-    let slots = Owned::new((count + 1) * core::mem::size_of::<Ch>())?;
-    let list = slots.0.cast::<Ch>();
-    // SAFETY: the read wrote all `total` bytes, `names <= total`, and only
-    // the slots 0 to `count` are written.
-    unsafe {
-        let mut used = 0;
-        if count != 0 {
-            list.write(start.add(names).cast());
-            for at in names..total {
-                if start.add(at).read() == 0 {
-                    if used == count {
-                        return Err(EIO);
-                    }
-                    used += 1;
-                    list.add(used).write(start.add(at + 1).cast());
-                }
-            }
-        }
-        if used != count {
-            return Err(EIO);
-        }
-        list.add(used).write(ptr::null_mut());
-        if start.add(length(name) - 1).read() != 0 || start.add(names - 1).read() != 0 {
-            return Err(EIO);
-        }
-        if !q.matches(CStr::from_ptr(start.cast()).to_bytes(), gid as u32) {
-            return Err(EIO);
-        }
+    let line = reply.line(total)?;
+    let text = line.bytes();
+    if text.get(length(name) - 1) != Some(&0)
+        || text.get(names - 1) != Some(&0)
+        || !first(text).is_some_and(|name| q.matches(name, gid as u32))
+    {
+        return Err(EIO);
     }
-    let p: Ch = line.take().cast();
-    Ok(Some((
-        Gr {
-            name: p,
-            // SAFETY: inside the allocation.
-            password: unsafe { p.add(length(name)) },
-            gid: gid as u32,
-            members: slots.take().cast(),
-        },
-        total,
-        total,
-        members.max(count + 1),
-    )))
+    let need = members.max(count + 1);
+    match Group::new(line, length(name), names, gid as u32, need) {
+        Some(g) if g.count() == count => Ok(Some(g)),
+        _ => Err(EIO),
+    }
 }
 
 /// The supplementary groups of one user according to the daemon.
-pub(super) struct Initial {
-    list: Owned,
-    count: usize,
-}
+pub(super) struct Initial(Buf<u32>);
 impl Initial {
     pub(super) fn query(user: &CStr) -> Result<Self, i32> {
         let mut reply = query::<3>(15, user)?;
         if reply.field(1) == 0 {
-            return Ok(Self {
-                list: Owned(ptr::null_mut()),
-                count: 0,
-            });
+            return Ok(Self(Buf::new()));
         }
         let count = length(reply.field(2));
-        // SAFETY: no requirement.
-        let list = Owned(unsafe { calloc(count, 4) });
-        let filled = if list.0.is_null() {
-            Err(errno())
-        } else if count != 0 {
-            // SAFETY: the allocation has this size.
-            unsafe { reply.read(list.0, 4 * count) }
-        } else {
-            Ok(())
+        let filled = Buf::filled(count, 0u32).and_then(|mut list| {
+            if count != 0 {
+                // SAFETY: the list has this size.
+                unsafe { reply.read(list.as_mut_ptr().cast(), 4 * count)? };
+            }
+            Ok(list)
+        });
+        let mut list = match filled {
+            Ok(list) => list,
+            Err(e) => return Err(reply.abandon(e)),
         };
-        if let Err(e) = filled {
-            return Err(reply.abandon(e));
-        }
-        let mut initial = Self { list, count };
-        for id in initial.ids() {
+        for id in list.iter_mut() {
             *id = ordered(*id, reply.swap);
         }
-        Ok(initial)
+        Ok(Self(list))
     }
     pub(super) fn ids(&mut self) -> &mut [u32] {
-        if self.count == 0 {
-            return &mut [];
-        }
-        // SAFETY: `calloc` made room for and initialized `count` words.
-        unsafe { slice::from_raw_parts_mut(self.list.0.cast(), self.count) }
+        &mut self.0
     }
 }

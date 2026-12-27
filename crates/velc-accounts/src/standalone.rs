@@ -1,5 +1,6 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+#![allow(unused_braces)] // `global` puts them there.
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::{
@@ -8,9 +9,27 @@ use core::{
 };
 use vstd::prelude::*;
 
+#[path = "../../velc-regex/src/block.rs"]
+mod block;
+#[path = "../../velc-regex/src/bounds.rs"]
+#[allow(dead_code)]
+mod bounds;
+#[path = "../../velc-regex/src/buffer.rs"]
+#[allow(dead_code)]
+mod buffer;
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
+#[path = "../../velc-regex/src/heap.rs"]
+mod heap;
 mod nscd;
+mod records;
 mod utmp;
+use caller::{Room, measured};
+use records::{Group, Groups, Line, Passwd, Team, User};
 
+verus! {
+/// ENOMEM, for `Buf`.
+pub const SPACE: i32 = 12;
 type Ch = *mut c_char;
 #[repr(C)]
 pub struct Pw {
@@ -29,6 +48,7 @@ pub struct Gr {
     gid: u32,
     members: *mut Ch,
 }
+}
 const _: () = assert!(core::mem::size_of::<Pw>() == 48 && core::mem::size_of::<Gr>() == 32);
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
@@ -39,7 +59,6 @@ unsafe extern "C" {
     fn getline(line: *mut Ch, size: *mut usize, file: *mut c_void) -> isize;
     fn ferror(file: *mut c_void) -> i32;
     fn free(p: *mut c_void);
-    fn malloc(n: usize) -> *mut c_void;
     fn pthread_setcancelstate(state: i32, old: *mut i32) -> i32;
 }
 /// No cancellation is acted upon while this lives, because the functions
@@ -199,13 +218,8 @@ pub unsafe extern "C" fn getlogin_r(out: Ch, cap: usize) -> i32 {
     if p.is_null() {
         return 6;
     }
-    let s = unsafe { CStr::from_ptr(p) };
-    if !login_fits(s.count_bytes(), cap) {
-        return 34;
-    }
-    let n = s.to_bytes_with_nul().len();
-    unsafe { ptr::copy_nonoverlapping(p, out, n) };
-    0
+    // SAFETY: a string of the environment, and the array of the caller.
+    unsafe { records::login(measured(p.cast()), Room::new(out.cast(), cap)) }
 }
 struct File {
     file: *mut c_void,
@@ -257,8 +271,12 @@ impl File {
         let len = s.iter().skip(1).position(|&b| b == 0).map_or(1, |i| i + 1);
         Ok(s.get_mut(..len))
     }
-    fn own_line(&mut self) -> Ch {
-        core::mem::replace(&mut self.line, ptr::null_mut())
+    /// The first `used` bytes of the last line, which it had with its terminator.
+    fn own_line(&mut self, used: usize) -> Line {
+        let line = core::mem::replace(&mut self.line, ptr::null_mut());
+        // SAFETY: `getline` allocated the line and wrote so many bytes. The next
+        // call finds no line and allocates another.
+        unsafe { Line::new(line.cast(), used, self.capacity) }
     }
 }
 impl Drop for File {
@@ -273,23 +291,6 @@ impl Drop for File {
     }
 }
 
-fn number(s: &[u8]) -> Option<u32> {
-    let mut n = 0;
-    for &b in s {
-        n = accum(n, digit(b)?);
-    }
-    Some(n)
-}
-/// The colons of a line. The first byte is none.
-fn fields_at<const N: usize>(s: &[u8]) -> Option<[usize; N]> {
-    let mut cuts = [0; N];
-    let mut next = 1;
-    for at in &mut cuts {
-        *at = next_colon(s, next)?;
-        next = after_colon(*at, s.len())?;
-    }
-    Some(cuts)
-}
 enum Query<'a> {
     Name(&'a [u8]),
     Id(u32),
@@ -325,7 +326,7 @@ static mut GR: Gr = Gr {
     members: ptr::null_mut(),
 };
 
-fn lookup_pw(q: Query<'_>) -> Result<Option<(Pw, usize, usize)>, i32> {
+fn lookup_pw(q: Query<'_>) -> Result<Option<Passwd>, i32> {
     let _guard = Uncancelled::new();
     // The file is closed before the daemon is asked.
     let found = next_pw(&mut File::open(c"/etc/passwd")?, &q);
@@ -334,51 +335,23 @@ fn lookup_pw(q: Query<'_>) -> Result<Option<(Pw, usize, usize)>, i32> {
         found => found,
     }
 }
-fn next_pw(f: &mut File, q: &Query<'_>) -> Result<Option<(Pw, usize, usize)>, i32> {
+fn next_pw(f: &mut File, q: &Query<'_>) -> Result<Option<Passwd>, i32> {
     while let Some(s) = f.line()? {
-        let Some([a, b, c, d, e, g]) = fields_at::<6>(s) else {
+        let Some(user) = User::read(s) else {
             continue;
         };
-        let (Some(uid), Some(gid)) = (
-            s.get(b + 1..c).and_then(number),
-            s.get(c + 1..d).and_then(number),
-        ) else {
+        if !q.matches(name_of(s, user.name()), user.uid) {
             continue;
-        };
-        if !q.matches(name_of(s, a), uid) {
-            continue;
-        }
-        for i in [a, b, c, d, e, g] {
-            if let Some(b) = s.get_mut(i) {
-                *b = 0;
-            }
         }
         let used = s.len() + 1;
-        let capacity = f.capacity;
-        let p = f.own_line();
-        return Ok(Some(unsafe {
-            (
-                Pw {
-                    name: p,
-                    password: p.add(a + 1),
-                    uid,
-                    gid,
-                    gecos: p.add(d + 1),
-                    dir: p.add(e + 1),
-                    shell: p.add(g + 1),
-                },
-                used,
-                capacity,
-            )
-        }));
+        let Some(places) = user.close(s) else {
+            continue;
+        };
+        return Ok(Passwd::new(f.own_line(used), places, user.uid, user.gid));
     }
     Ok(None)
 }
-fn split_group(s: &[u8]) -> Option<([usize; 3], u32)> {
-    let [a, b, c] = fields_at::<3>(s)?;
-    Some(([a, b, c], number(s.get(b + 1..c)?)?))
-}
-fn lookup_gr(q: Query<'_>) -> Result<Option<(Gr, usize, usize, usize)>, i32> {
+fn lookup_gr(q: Query<'_>) -> Result<Option<Group>, i32> {
     let _guard = Uncancelled::new();
     let (found, members) = {
         let mut f = File::open(c"/etc/group")?;
@@ -389,16 +362,20 @@ fn lookup_gr(q: Query<'_>) -> Result<Option<(Gr, usize, usize, usize)>, i32> {
         found => found,
     }
 }
-fn next_gr(f: &mut File, q: &Query<'_>) -> Result<Option<(Gr, usize, usize, usize)>, i32> {
+fn next_gr(f: &mut File, q: &Query<'_>) -> Result<Option<Group>, i32> {
     while let Some(s) = f.line()? {
-        let Some(([a, b, c], gid)) = split_group(s) else {
+        let Some(team) = Team::read(s) else {
             continue;
         };
-        let matches = q.matches(name_of(s, a), gid);
-        let Some(members) = s.get_mut(c + 1..) else {
+        let matches = q.matches(name_of(s, team.name()), team.gid);
+        let used = s.len() + 1;
+        let mut start = team.members();
+        let Some(members) = s.get_mut(start..) else {
             continue;
         };
         let n = if members.is_empty() {
+            // Not the empty string at the end of the line.
+            start = used;
             0
         } else {
             members.iter().filter(|&&b| b == b',').count() + 1
@@ -407,63 +384,26 @@ fn next_gr(f: &mut File, q: &Query<'_>) -> Result<Option<(Gr, usize, usize, usiz
             f.members = n;
             continue;
         }
-        let Some(bytes) = n
-            .checked_add(1)
-            .and_then(|n| n.checked_mul(core::mem::size_of::<Ch>()))
-        else {
-            return Err(12);
+        let mut skip = false;
+        for p in members {
+            let (sep, next) = comma_at(*p, skip);
+            skip = next;
+            if sep {
+                *p = 0;
+            }
+        }
+        let Some(password) = team.end(s) else {
+            continue;
         };
-        let out = unsafe { malloc(bytes) }.cast::<Ch>();
-        if out.is_null() {
-            return Err(12);
-        }
-        let start = members.as_mut_ptr().cast::<c_char>();
-        let mut actual = 0;
-        if n != 0 {
-            unsafe { out.write(start) };
-            let mut i = 1;
-            let mut skip = false;
-            for (j, p) in members.iter_mut().enumerate() {
-                let (sep, next) = comma_at(*p, skip);
-                skip = next;
-                if sep {
-                    *p = 0;
-                    unsafe { out.add(i).write(start.add(j + 1)) };
-                    i += 1;
-                }
-            }
-            actual = i;
-        }
-        unsafe { out.add(actual).write(ptr::null_mut()) };
-        for i in [a, b, c] {
-            if let Some(b) = s.get_mut(i) {
-                *b = 0;
-            }
-        }
-        let used = s.len() + 1;
-        let capacity = f.capacity;
-        let p = f.own_line();
-        return Ok(Some(unsafe {
-            (
-                Gr {
-                    name: p,
-                    password: p.add(a + 1),
-                    gid,
-                    members: out,
-                },
-                used,
-                capacity,
-                n,
-            )
-        }));
+        return Ok(Group::new(f.own_line(used), password, start, team.gid, n));
     }
     Ok(None)
 }
 fn pw(q: Query<'_>) -> *mut Pw {
     match lookup_pw(q) {
-        Ok(Some((p, _, _))) => unsafe {
+        Ok(Some(p)) => unsafe {
             free(PW.name.cast());
-            (&raw mut PW).write(p);
+            (&raw mut PW).write(p.give());
             &raw mut PW
         },
         Ok(None) => ptr::null_mut(),
@@ -474,8 +414,8 @@ fn pw(q: Query<'_>) -> *mut Pw {
     }
 }
 fn gr(q: Query<'_>) -> *mut Gr {
-    match lookup_gr(q) {
-        Ok(Some((g, _, _, _))) => unsafe {
+    match lookup_gr(q).and_then(given) {
+        Ok(Some(g)) => unsafe {
             free(GR.name.cast());
             free(GR.members.cast());
             (&raw mut GR).write(g);
@@ -487,6 +427,9 @@ fn gr(q: Query<'_>) -> *mut Gr {
             ptr::null_mut()
         }
     }
+}
+fn given(g: Option<Group>) -> Result<Option<Gr>, i32> {
+    g.map(|g| g.give().ok_or(12)).transpose()
 }
 #[unsafe(no_mangle)]
 /// # Safety
@@ -565,8 +508,8 @@ unsafe fn iterate_pw(f: *mut c_void, slot: *mut Pw) -> *mut Pw {
         let prior = (&raw mut (*slot).name).replace(ptr::null_mut());
         free(prior.cast());
         match r {
-            Ok(Some((p, _, _))) => {
-                slot.write(p);
+            Ok(Some(p)) => {
+                slot.write(p.give());
                 slot
             }
             Ok(None) => ptr::null_mut(),
@@ -580,7 +523,7 @@ unsafe fn iterate_pw(f: *mut c_void, slot: *mut Pw) -> *mut Pw {
 unsafe fn iterate_gr(f: *mut c_void, slot: *mut Gr) -> *mut Gr {
     let r = {
         let _guard = Uncancelled::new();
-        next_gr(&mut File::borrowed(f), &Query::Any)
+        next_gr(&mut File::borrowed(f), &Query::Any).and_then(given)
     };
     unsafe {
         let prior = (&raw mut (*slot).name).replace(ptr::null_mut());
@@ -588,7 +531,7 @@ unsafe fn iterate_gr(f: *mut c_void, slot: *mut Gr) -> *mut Gr {
         free(prior.cast());
         free(members.cast());
         match r {
-            Ok(Some((g, _, _, _))) => {
+            Ok(Some(g)) => {
                 slot.write(g);
                 slot
             }
@@ -676,93 +619,79 @@ pub unsafe extern "C" fn getgrouplist(
     groups: *mut u32,
     number: *mut i32,
 ) -> i32 {
+    // SAFETY: caller contract.
     let name = unsafe { CStr::from_ptr(user) };
-    let user = name.to_bytes();
+    // SAFETY: caller contract.
     let max = unsafe { number.read() };
-    let mut n = 1;
-    if max >= 1 {
-        unsafe { groups.write(gid) };
+    // SAFETY: caller contract.
+    let found = unsafe { Groups::new(groups, max, gid) };
+    match memberships(name, gid, found) {
+        Ok(found) => {
+            let n = found.count();
+            // SAFETY: caller contract.
+            unsafe { number.write(n) };
+            if n > max { -1 } else { n }
+        }
+        Err(e) => {
+            set_errno(e);
+            -1
+        }
     }
-    let mut add = |id: u32| {
-        let (next, write) = membership_count(n, max);
-        if write {
-            // SAFETY: `n` is below the capacity.
-            unsafe { groups.add(n as usize).write(id) };
-        }
-        n = next.ok_or(75)?;
-        Ok::<(), i32>(())
-    };
-    let result = (|| {
-        let mut cached = nscd::Initial::query(name)?;
-        match File::open(c"/etc/group") {
-            Ok(mut f) => loop {
-                let line = {
-                    let _guard = Uncancelled::new();
-                    f.line()
-                };
-                let Some(s) = line? else { break };
-                let Some(([_, _, c], id)) = split_group(s) else {
-                    continue;
-                };
-                // The daemon may read the same file. Report a group once.
-                for other in cached.ids() {
-                    if *other == id {
-                        *other = gid;
-                    }
+}
+/// The groups of a user besides `gid`.
+fn memberships<'a>(name: &CStr, gid: u32, mut found: Groups<'a>) -> Result<Groups<'a>, i32> {
+    let mut cached = nscd::Initial::query(name)?;
+    match File::open(c"/etc/group") {
+        Ok(mut f) => loop {
+            let line = {
+                let _guard = Uncancelled::new();
+                f.line()
+            };
+            let Some(s) = line? else { break };
+            let Some(team) = Team::read(s) else {
+                continue;
+            };
+            // The daemon may read the same file. Report a group once.
+            for other in cached.ids() {
+                if *other == team.gid {
+                    *other = gid;
                 }
-                if s.get(c + 1..)
-                    .is_some_and(|m| !m.is_empty() && contains_member(m, user))
-                {
-                    add(id)?;
-                }
-            },
-            Err(2 | 20) => {}
-            Err(e) => return Err(e),
-        }
-        for id in cached.ids() {
-            if *id != gid {
-                add(*id)?;
             }
-        }
-        Ok(())
-    })();
-    if let Err(e) = result {
-        set_errno(e);
-        return -1;
+            if s.get(team.members()..)
+                .is_some_and(|m| !m.is_empty() && contains_member(m, name.to_bytes()))
+            {
+                found = found.add(team.gid).ok_or(75)?;
+            }
+        },
+        Err(2 | 20) => {}
+        Err(e) => return Err(e),
     }
-    unsafe { number.write(n) };
-    if n > max { -1 } else { n }
+    for id in cached.ids() {
+        if *id != gid {
+            found = found.add(*id).ok_or(75)?;
+        }
+    }
+    Ok(found)
 }
 
-// All original pointers refer into the same getline allocation. The copied
-// payload includes every initialized field terminator and never reads spare
-// getline allocation bytes.
-unsafe fn relocated(base: Ch, p: Ch, dst: Ch) -> Ch {
-    unsafe { dst.add(p.offset_from(base) as usize) }
-}
 unsafe fn pw_r(q: Query<'_>, out: *mut Pw, buf: Ch, size: usize, res: *mut *mut Pw) -> i32 {
-    unsafe { res.write(ptr::null_mut()) };
+    // SAFETY: caller contract.
+    let room = unsafe {
+        res.write(ptr::null_mut());
+        Room::new(buf.cast(), size)
+    };
     let e = match lookup_pw(q) {
-        Ok(Some((mut p, used, capacity))) => {
-            let base = p.name;
-            let e = if copy_room(used, capacity, size) {
+        Ok(Some(p)) => match p.copy(room) {
+            Some(pw) => {
+                // SAFETY: caller contract.
                 unsafe {
-                    ptr::copy_nonoverlapping(base, buf, used);
-                    p.name = buf;
-                    p.password = relocated(base, p.password, buf);
-                    p.gecos = relocated(base, p.gecos, buf);
-                    p.dir = relocated(base, p.dir, buf);
-                    p.shell = relocated(base, p.shell, buf);
-                    out.write(p);
+                    out.write(pw);
                     res.write(out);
                 }
                 0
-            } else {
-                34
-            };
-            unsafe { free(base.cast()) };
-            e
-        }
+            }
+            None => 34,
+        },
         Ok(None) => 0,
         Err(e) => e,
     };
@@ -772,44 +701,23 @@ unsafe fn pw_r(q: Query<'_>, out: *mut Pw, buf: Ch, size: usize, res: *mut *mut 
     e
 }
 unsafe fn gr_r(q: Query<'_>, out: *mut Gr, buf: Ch, size: usize, res: *mut *mut Gr) -> i32 {
-    unsafe { res.write(ptr::null_mut()) };
+    // SAFETY: caller contract.
+    let room = unsafe {
+        res.write(ptr::null_mut());
+        Room::new(buf.cast(), size)
+    };
     let e = match lookup_gr(q) {
-        Ok(Some((mut g, used, capacity, count))) => {
-            let (base, list) = (g.name, g.members);
-            let e = if let Some((padding, bytes)) =
-                group_room(capacity, count, size, buf.addr() % 16)
-                && used <= capacity
-            {
+        Ok(Some(g)) => match g.copy(room) {
+            Some(gr) => {
+                // SAFETY: caller contract.
                 unsafe {
-                    let slots = buf.add(padding).cast::<Ch>();
-                    let dst = buf.add(padding + bytes);
-                    ptr::copy_nonoverlapping(base, dst, used);
-                    let mut i = 0;
-                    while i <= count {
-                        let p = list.add(i).read();
-                        if p.is_null() {
-                            slots.add(i).write(ptr::null_mut());
-                            break;
-                        }
-                        slots.add(i).write(relocated(base, p, dst));
-                        i += 1;
-                    }
-                    g.name = dst;
-                    g.password = relocated(base, g.password, dst);
-                    g.members = slots;
-                    out.write(g);
+                    out.write(gr);
                     res.write(out);
                 }
                 0
-            } else {
-                34
-            };
-            unsafe {
-                free(base.cast());
-                free(list.cast());
             }
-            e
-        }
+            None => 34,
+        },
         Ok(None) => 0,
         Err(e) => e,
     };
@@ -981,12 +889,16 @@ pub unsafe extern "C" fn getusershell() -> Ch {
         if p.is_null() {
             return ptr::null_mut();
         }
-        let (keep, strip) = unsafe { shell_line_route(p.read(), p.add(last).read()) };
+        // SAFETY: `getline` wrote so many bytes there.
+        let line = unsafe { slice::from_raw_parts_mut(p, last + 1) };
+        let [first, ..] = *line else { continue };
+        let Some(end) = line.last_mut() else { continue };
+        let (keep, strip) = shell_line_route(first, *end);
         if !keep {
             continue;
         }
         if strip {
-            unsafe { p.add(last).write(0) };
+            *end = 0;
         }
         return p.cast();
     }
