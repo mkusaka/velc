@@ -713,7 +713,7 @@ ROWS = [
     ("stdio", "pos_printf.rs", "mark", "self.top=high;", "self.top=high+1;"),
     ("stdio", "pos_printf.rs", "values", "while i<=MAX_POSITION\n", "while i<=MAX_POSITION+1\n"),
     ("stdio", "pos_printf.rs", "selected", "if i<=MAX_POSITION {Ok(values[i])} else {Err(EINVAL)}", "Ok(values[i])"),
-    ("stdio", "pos_printf.rs", "render", "if sp.conv!=b'n' && !width_fits(width,len) {return Err(EOVERFLOW);}", "let sp=Spec{width:width+1,..sp};"),
+    ("stdio", "pos_printf.rs", "render", "if sp.conv!=b'n' && !super::is_float(sp.conv) && !width_fits(width,len) {return Err(EOVERFLOW);}", "let sp=Spec{width:width+1,..sp};"),
     ("stdio", "pos_printf.rs", "plan", "        let b=input.pop();\n        if b==0 {break;}", "        let b=input.pop();\n        if b==0 {continue;}"),
     # The array of strfmon, piece by piece.
     ("stdio", "monetary.rs", "fill", "array=array.rest(1);", ""),

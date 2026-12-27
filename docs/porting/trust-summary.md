@@ -51,9 +51,9 @@ Whether a proof is possible, against what is proven:
 | provable | body proven | partly | model only | external_body trusted | assumption trusted | unverified | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | verus | 521 | 14 | 0 | 51 | 0 | 278 | 864 |
-| other | 1 | 4 | 4 | 93 | 0 | 708 | 810 |
+| other | 1 | 4 | 4 | 93 | 0 | 714 | 816 |
 | boundary | 274 | 182 | 2 | 298 | 0 | 2428 | 3184 |
-| unknown | 0 | 0 | 0 | 0 | 0 | 90 | 90 |
+| unknown | 0 | 0 | 0 | 0 | 0 | 84 | 84 |
 
 Provable with Verus and not proven: 343.
 
@@ -74,15 +74,15 @@ Whether a proof is possible, against what is proven:
 | provable | body proven | partly | model only | external_body trusted | assumption trusted | unverified | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | verus | 468 | 14 | 0 | 51 | 0 | 274 | 807 |
-| other | 1 | 5 | 4 | 93 | 0 | 726 | 829 |
+| other | 1 | 5 | 4 | 93 | 0 | 732 | 835 |
 | boundary | 274 | 184 | 2 | 283 | 0 | 2549 | 3292 |
-| unknown | 0 | 0 | 0 | 0 | 0 | 93 | 93 |
+| unknown | 0 | 0 | 0 | 0 | 0 | 87 | 87 |
 
 Provable with Verus and not proven: 339.
 
 ## Quality of the ledger
 
-Classes of shipped unsafe code: 1937 by machine (0 of them unknown), 3351 by reading, 50 after an attempted proof.
+Classes of shipped unsafe code: 1931 by machine (0 of them unknown), 3357 by reading, 50 after an attempted proof.
 
 No safety condition is written: unsafe-block 1127, unsafe-extern 197, unsafe-fn 423, unsafe-impl 4.
 
