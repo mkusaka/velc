@@ -165,6 +165,8 @@ static void points(void)
 	for (int i = 0; i < 128; i++) { ADD(D, vD(0x3fe6000000000000 + ((uint64_t)i << 45))); ADD(D, vD(0x3fe6955500000000 + ((uint64_t)i << 45))); }
 	for (int i = 0; i < 32; i++) ADD(F, vF(0x3f330000 + ((uint32_t)i << 18)));
 	// The arguments next to a multiple of pi/2, and an odd subnormal.
+	// Next to 3pi/2, where musl multiplies a constant by three in the current rounding mode.
+	ADD(D, vD(0x4012d979ebef514e)); ADD(D, vD(0x4012d99865d469ac));
 	ADD(D, 6381956970095103 * 0x1p797); ADD(F, 16367173 * 0x1p72f); ADD(D, 0x1.234567p-1040); ADD(F, 0x1.2344p-130f);
 #if MANT == 64
 	ADD(L, 0x1.19f53b995cd9e858p9L); ADD(L, 0x1.602e361c66f707d4p17L); ADD(L, 0x1.25d78aff0b2c7cc8p60L); ADD(L, 0x1.2c6c034bb8a59d9cp300L);
