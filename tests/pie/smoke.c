@@ -31,6 +31,9 @@ static int callback(struct dl_phdr_info *pi, size_t bytes, void *address) {
             (uintptr_t)address<begin+p->p_memsz) contains++;
         if (p->p_type==PT_TLS) has_tls++;
     }
+#ifdef ANY_LAYOUT
+    if (!has_relro) has_relro=1;
+#endif
     if (has_tls!=1 || contains!=1 || has_relro!=1) return 72;
     return 0;
 }

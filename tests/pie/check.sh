@@ -26,7 +26,7 @@ inspect() {
     local exe=$1
     readelf -h "$exe" | grep -Eq 'Type:.*DYN'
     if readelf -lWd "$exe" | grep -E 'INTERP|NEEDED|TEXTREL'; then exit 1; fi
-    test -z "$(nm -u "$exe")"
+    test -z "$(nm -u "$exe" 2>/dev/null)"
     local rc=0
     timeout 8 env -i PIE_PROBE=1 "$exe" normal >"$exe.stdout" 2>"$exe.stderr" || rc=$?
     test "$rc" = 39
@@ -36,6 +36,32 @@ inspect() {
 inspect "$out/musl"
 inspect "$out/velc"
 echo "PASS static PIE: native TLS, pointers, constructors/destructors, PHDR, errno, allocator, same app object"
+# musl starts what a linker makes with other options too.
+"$MUSL_PREFIX/bin/musl-gcc" "${ccflags[@]}" -DANY_LAYOUT -fPIE -c tests/pie/smoke.c -o "$out/any.o"
+layouts=("" "-z execstack" "-z norelro" "-z now" "-z lazy" "-z separate-code" "-z noseparate-code"
+    "-z pack-relative-relocs" "-z pack-relative-relocs -z norelro" "-z max-page-size=0x200000" "-Bsymbolic"
+    "--hash-style=sysv" "--hash-style=both" "--gc-sections" "-s")
+linkers=(ld)
+# Two writable segments.
+if command -v ld.lld >/dev/null; then linkers+=(ld.lld); fi
+set -E
+trap 'echo "static PIE from $linker ${layout:-default}: $side fails" >&2' ERR
+side=link
+for linker in "${linkers[@]}"; do
+    for layout in "${layouts[@]}"; do
+        if [[ $linker == ld.lld ]]; then layout=${layout/pack-relative-relocs/pack-relative-relocs --pack-dyn-relocs=relr}; fi
+        read -ra extra <<<"$layout"
+        "$linker" -static -pie --no-dynamic-linker "${extra[@]}" -o "$out/any-musl" "$MUSL_PREFIX/lib/rcrt1.o" "$out/any.o" "$MUSL_PREFIX/lib/libc.a"
+        "$linker" -static -pie --no-dynamic-linker "${extra[@]}" -o "$out/any-velc" "$core/rcrt1.o" "$out/any.o" "$core/libvelc.a"
+        for side in musl velc; do
+            inspect "$out/any-$side"
+        done
+        side=link
+    done
+done
+trap - ERR
+set +E
+echo "PASS static PIE layouts: ${#layouts[@]} option sets with ${linkers[*]}"
 if [[ $core == target/velc ]]; then
     python3 tests/pie/controls.py "$out/velc"
     VELC_OUT="$core" tools/velc-cc -static-pie "${ccflags[@]}" tests/pie/smoke.c -o "$out/sdk"
