@@ -7,7 +7,7 @@ use crate::{
 };
 use proc_macro2::{Delimiter, Span, TokenStream, TokenTree};
 use quote::ToTokens;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use verus_syn::{
     Abi, Attribute, Block, Expr, FnMode, Item, Meta, Signature, Stmt, Type, UnOp, spanned::Spanned,
     visit, visit::Visit,
@@ -57,6 +57,10 @@ struct Function {
     /// The signature with its whole contract of a trusted function; all of a specification.
     contract: String,
     cfg: Vec<String>,
+    /// Every name in it, so that nothing which it may call is missed.
+    mentions: Vec<String>,
+    /// The types of the parameters, and of the result.
+    types: Vec<String>,
 }
 
 #[derive(Default)]
@@ -199,8 +203,61 @@ fn imports(tree: &verus_syn::UseTree, before: String, out: &mut Vec<(String, Str
         UseTree::Name(n) => out.push((n.ident.to_string(), format!("{before}{}", n.ident))),
         UseTree::Rename(r) => out.push((r.rename.to_string(), format!("{before}{}", r.ident))),
         UseTree::Group(g) => g.items.iter().for_each(|t| imports(t, before.clone(), out)),
-        UseTree::Glob(_) => {}
+        UseTree::Glob(_) => out.push(("*".into(), format!("{before}*"))),
     }
+}
+
+/// Every name of the tokens: `f`, `.f` for a method and `m::f` with a path.
+fn identifiers(stream: &TokenStream) -> Vec<String> {
+    fn walk(stream: TokenStream, out: &mut BTreeSet<String>) {
+        let trees: Vec<_> = stream.into_iter().collect();
+        let is = |i: Option<usize>, c| matches!(i.and_then(|i| trees.get(i)), Some(TokenTree::Punct(p)) if p.as_char() == c);
+        for (i, tree) in trees.iter().enumerate() {
+            match tree {
+                TokenTree::Group(g) => walk(g.stream(), out),
+                TokenTree::Ident(name) => {
+                    let before = |n| i.checked_sub(n);
+                    out.insert(if is(before(1), ':') && is(before(2), ':') {
+                        match before(3).map(|k| &trees[k]) {
+                            Some(TokenTree::Ident(module)) => format!("{module}::{name}"),
+                            // `<T>::f`
+                            _ => format!(".{name}"),
+                        }
+                    } else if is(before(1), '.') && !is(before(2), '.') {
+                        format!(".{name}")
+                    } else {
+                        name.to_string()
+                    });
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut out = BTreeSet::new();
+    walk(stream.clone(), &mut out);
+    out.into_iter()
+        .map(|name| name.replace(DOLLAR, "$"))
+        .collect()
+}
+
+fn types(sig: &Signature) -> Vec<String> {
+    let text = |ty: &Type| squeeze(&ty.to_token_stream().to_string()).replace(DOLLAR, "$");
+    let mut out: Vec<_> = sig
+        .inputs
+        .iter()
+        .map(|p| match &p.kind {
+            verus_syn::FnArgKind::Typed(p) => text(&p.ty),
+            verus_syn::FnArgKind::Receiver(_) => "self".into(),
+        })
+        .collect();
+    if sig.variadic.is_some() {
+        out.push("...".into());
+    }
+    out.push(match &sig.output {
+        verus_syn::ReturnType::Type(_, _, _, ty) => text(ty),
+        verus_syn::ReturnType::Default => "()".into(),
+    });
+    out
 }
 
 /// The symbols of `#[no_mangle]` and `#[export_name]`.
@@ -528,6 +585,8 @@ impl Scan<'_> {
                 String::new()
             },
             cfg: self.cfg.clone(),
+            mentions: identifiers(&whole),
+            types: types(sig),
         });
         let old = (
             self.function.replace(self.out.functions.len() - 1),
@@ -898,6 +957,8 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                             digest: String::new(),
                             contract: String::new(),
                             cfg: s.cfg.clone(),
+                            mentions: vec![],
+                            types: types(&f.sig),
                         });
                     });
                 }
@@ -1282,7 +1343,7 @@ impl Found {
         let functions = json::list(&self.functions, |f| {
             format!(
                 "{{\"path\":{},\"name\":{},\"unsafe\":{},\"exported\":{},\"symbol\":{},\"verus\":{},\"ghost\":{},\
-                 \"trusted\":{},\"requires\":{},\"raw\":{},\"plain\":{},\"condition\":{},\"digest\":{},\"contract\":{},\"cfg\":{}}}",
+                 \"trusted\":{},\"requires\":{},\"raw\":{},\"plain\":{},\"condition\":{},\"digest\":{},\"cfg\":{},\"mentions\":{},\"types\":{}}}",
                 json::text(&f.path),
                 json::text(&f.name),
                 f.unsafe_,
@@ -1296,8 +1357,9 @@ impl Found {
                 f.plain,
                 json::text(&f.condition),
                 json::text(&f.digest),
-                json::text(&f.contract),
-                json::texts(&f.cfg)
+                json::texts(&f.cfg),
+                json::texts(&f.mentions),
+                json::texts(&f.types)
             )
         });
         let modules = json::list(&self.modules, |(name, path, around, cfg)| {

@@ -502,12 +502,18 @@ def short(text, limit=240):
     return text if len(text) <= limit else text[:limit - 3].rstrip() + "..."
 
 
+# crates/velc-contract: an entry is a macro that calls the macro whose name it is given.
+HANDED = {"linked": "declare", "defined": "check"}
+
+
 def expansions(facts):
     """Where each macro is used, under which conditions."""
     uses = collections.defaultdict(list)
     for path, fact in facts.items():
         for name, around, cfg in fact["uses"]:
             uses[name].append((path, around, cfg))
+            if name in HANDED:
+                uses[HANDED[name]].append((path, around, cfg))
     return uses
 
 
