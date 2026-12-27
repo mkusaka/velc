@@ -311,6 +311,25 @@ class Annotations(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "twice"):
             ledger.annotate(rows, note + note.splitlines()[1] + "\n")
 
+    def test_a_function_that_only_makes_a_system_call_is_the_boundary(self):
+        kernel = 'unsafe fn go(n: usize) { unsafe { core::arch::asm!("svc 0", in("x8") n) } }\n'
+        for body, expected in ((kernel, "D"), (kernel.replace("svc 0", "nop"), "unknown")):
+            rows = one(body + "fn user() { unsafe { go(1) } }")
+            self.assertEqual([r["class"] for r in rows if r["function"] == "user"], [expected])
+
+    def test_an_internal_contract_follows_its_judged_body(self):
+        def contract(rows):
+            ledger.contracts(rows)
+            return [(r["class"], r["confidence"]) for r in rows if r["kind"] == "unsafe-fn"]
+        text = "unsafe fn f(p: *mut u8) { unsafe { p.write(1) } }"
+        self.assertEqual(contract(one(text)), [("unknown", "-")])
+        rows = one(text)
+        block = next(r for r in rows if r["kind"] == "unsafe-block")
+        ledger.annotate(rows, self.note(block))
+        self.assertEqual(contract(rows), [(block["class"], "medium")])
+        # An empty body and a C entry say nothing of this kind.
+        self.assertEqual(contract(one("unsafe fn f() {}")), [("unknown", "-")])
+
     def test_equal_places_get_different_keys(self):
         rows = one("fn f(p: *mut u8) { unsafe { p.write(1) }; unsafe { p.write(1) }; }")
         self.assertEqual(rows[1]["key"], rows[0]["key"] + "~2")

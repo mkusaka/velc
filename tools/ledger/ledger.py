@@ -233,6 +233,9 @@ SPECIFIED = ("NonNull::new_unchecked", "get_unchecked", "get_unchecked_mut", "un
 INTRINSIC = re.compile(r"_mm\d*_\w+|_xgetbv|__cpuid\w*|_rdtsc|v[a-z]+q?_(?:lane_|laneq_|n_|high_)?[usfp](?:8|16|32|64|128)\w*")
 
 
+SYSCALL = re.compile(r"asm (?:syscall|svc)|C symbol __velc_syscall_cp\b")
+
+
 class Names:
     """The definitions that one file can mean, taken from the units it is in."""
 
@@ -255,6 +258,17 @@ class Names:
             for symbol in fact["symbols"]:
                 kinds[symbol] |= {g["unsafe"] or not g["plain"] for g in fact["functions"] if g["exported"] and g["name"] == symbol} or {None}
         self.safe = {symbol for symbol, found in kinds.items() if found == {False}}
+        # Unsafe functions that only make the system call which they are given.
+        self.kernel = set()
+        for path, fact in facts.items():
+            inside = collections.defaultdict(set)
+            for row in fact["rows"]:
+                if row["kind"] == "unsafe-block" and row["function"] is not None:
+                    inside[row["function"]] |= {t for t, *_ in operations(row, path, self)[0]}
+            for index, texts in inside.items():
+                g = fact["functions"][index]
+                if g["unsafe"] and not g["exported"] and texts and all(SYSCALL.match(t) for t in texts):
+                    self.kernel.add((path, g["path"]))
 
     def of(self, path):
         near = frozenset(p for unit, *_ in self.ways.get(path, ()) for p in self.members[unit]) or frozenset([path])
@@ -298,6 +312,7 @@ class Names:
         symbols = {g["symbol"] for _, g in found}
         return (None if len(kinds) != 1 else kinds.pop()), {
             "symbol": symbols.pop() if len(symbols) == 1 else "",
+            "kernel": all((p, g["path"]) in self.kernel for p, g in found),
             "requires": all(g["requires"] for _, g in found), "verus": all(g["verus"] for _, g in found)}
 
 
@@ -369,7 +384,7 @@ def operations(row, path, names):
                               ("B", "a safe function of velc; only its declaration makes the call unsafe") if symbol in names.safe else (None, ""))
                     sure.append((f"C symbol {symbol}" + (f" ({owner})" if owner else ""), *judged))
                 elif own:
-                    sure.append((f"unsafe fn {name}", None, ""))
+                    sure.append((f"unsafe fn {name}", *(("D", "system call") if definition["kernel"] else (None, ""))))
                 elif own is None:
                     weak.append((f"unsafe fn {name}", None, ""))
             elif short in FUNCTIONS:
@@ -444,6 +459,9 @@ def status(row, functions, assumed, path, names):
     return UNVERIFIED
 
 
+CALLERS = "contract of an internal function; its callers decide"
+
+
 def classify(row, function, ops, weak):
     """Class, reason and confidence. Nothing here looks at a proof result."""
     kind = row["kind"]
@@ -453,12 +471,14 @@ def classify(row, function, ops, weak):
         return "D", "declaration of C symbols", "high"
     if kind == "unsafe-impl":
         return "C1", "claims that a type may be shared", "high"
+    if kind == "unchecked-attribute":
+        return "D", "a name or a section for the linker, which Verus passes over", "high"
     if kind == "no-decreases":
         return "C2", "termination is not proven", "high"
     if kind == "unsafe-fn":
         if function["exported"]:
             return "D", "contract of the C caller", "high"
-        return "unknown", "contract of an internal function; its callers decide", "-"
+        return "unknown", CALLERS, "-"
     if kind in ("unsafe-block", "external-body") and ops and not weak:
         found = {c for _, c, _ in ops}
         reasons = "; ".join(dict.fromkeys(r for *_, r in ops if r))
@@ -483,6 +503,8 @@ def provable(row, function, state, kind_class, reasons):
         return "verus: proven here"
     if kind in ("asm", "global-asm", "naked-asm"):
         return "boundary: processor or kernel; assembly is outside Rust"
+    if kind == "unchecked-attribute":
+        return "boundary: linker"
     if kind == "unsafe-extern":
         return "other: comparison of the declaration with the definition"
     if kind in ("unsafe-block", "external-body"):
@@ -581,6 +603,7 @@ def ledger(facts, unit_list, root=ROOT):
                 "external input": "unknown", "verus": state, "class": kind_class, "provable": provable(row, function, state, kind_class, basis),
                 "basis": basis, "confidence": confidence, "decided by": "machine", "checked by": "",
                 "key": f"{path}:{row['path'] or '-'}:{row['kind']}:{row['digest']}", "_digest": function["digest"] if function else "-",
+                "_function": (path, row["function"]) if function else None,
                 "_arches": set(found), "_place": (path, row["line"], row["column"]), "_macro": row["macro"]})
     seen = collections.Counter()
     for row in rows:
@@ -644,68 +667,21 @@ def annotate(rows, text):
             row["external input"] = f"component: {reaches[row['component']]}"
 
 
-def place_of(row):
-    return f"{row['_place'][0]}:{row['function']}"
-
-
-def checks(rows, facts, files):
-    """Joins what tests, fuzzing and mutation say about a function. None of it is a proof.
-
-    `files` is {name: text} of docs/porting/checks. Returns the lines as dicts.
-    """
-    known = {f"{path}:{f['path']}" for path, fact in facts.items() for f in fact["functions"]}
-    known.update(map(place_of, rows))
-    found, seen, errors = [], set(), []
-    for name, text in sorted(files.items()):
-        lines = [l.split("\t") for l in text.splitlines() if l and not l.startswith("#")]
-        if not lines or lines[0] != CHECK_COLUMNS:
-            raise Stop(f"{CHECKS}/{name}: the first line must be: {' '.join(CHECK_COLUMNS)}")
-        for line in lines[1:]:
-            if len(line) != len(CHECK_COLUMNS):
-                errors.append(f"{name}: {line[0]}: {len(line)} columns")
-                continue
-            check = dict(zip(CHECK_COLUMNS, line))
-            place = check["place"]
-            if place not in known:
-                errors.append(f"{name}: {place}: no such function")
-            if check["result"] not in RESULTS:
-                errors.append(f"{name}: {place}: result {check['result']!r}")
-            if not check["tool"] or not check["check"] and check["result"] != "not-executable":
-                errors.append(f"{name}: {place}: needs a tool and a check")
-            if check["result"] in ("found", "not-executable") and not check["note"]:
-                errors.append(f"{name}: {place}: {check['result']} needs a note")
-            if (same := tuple(line[:3])) in seen:
-                errors.append(f"{name}: {place}: {check['tool']} {check['check']} twice")
-            seen.add(same)
-            found.append(check)
-    if errors:
-        raise Stop(f"{CHECKS}:\n  " + "\n  ".join(errors))
-    by_place = collections.defaultdict(dict)
-    for check in found:
-        # What did not run has checked nothing.
-        if check["result"] != "not-executable":
-            by_place[check["place"]].setdefault((check["tool"], check["result"]), []).append(check["check"])
+def contracts(rows):
+    """An internal unsafe function asks its callers for what its body needs."""
+    inside = collections.defaultdict(list)
     for row in rows:
-        parts = []
-        for (tool, result), names in sorted(by_place.get(place_of(row), {}).items()):
-            names = sorted(names)
-            more = f" and {len(names) - 3} more" if len(names) > 3 else ""
-            parts.append(f"{tool}: {', '.join(names[:3])}{more}" + ("" if result == "ok" else f" ({result})"))
-        row["checked by"] = "; ".join(parts)
-    return found
-
-
-def check_table(rows, found):
-    """Functions by tool and result; and the shipped rows in functions that a tool ran."""
-    body = []
-    for tool in sorted({c["tool"] for c in found}):
-        mine = [c for c in found if c["tool"] == tool]
-        ran = {c["place"] for c in mine if c["result"] != "not-executable"}
-        near = sum(r["context"] == "shipped" and place_of(r) in ran for r in rows)
-        body.append([tool, *(len({c["place"] for c in mine if c["result"] == v}) for v in RESULTS), len({c["place"] for c in mine}), near])
-    return ("\n## Checks at run time\n\nFunctions in `docs/porting/checks/`, by tool. A check is evidence and no proof: nothing here is counted above. "
-            "A function with several results counts under each.\n\n" +
-            grid(["tool", *RESULTS, "functions", "shipped rows in functions that ran"], body))
+        if row["kind"] in ("unsafe-block", "asm") and row["_function"]:
+            inside[row["_function"]].append(row)
+    for row in rows:
+        needs = inside[row["_function"]] if row["kind"] == "unsafe-fn" and row["basis"] == CALLERS else []
+        if not needs or any(r["class"] == "unknown" for r in needs):
+            continue
+        row["class"] = "+".join(sorted({c for r in needs for c in r["class"].split("+")}))
+        row["basis"], row["confidence"] = "what its body needs, whose places are all judged", "medium"
+        ways = {r["provable"] for r in needs}
+        if row["provable"] == "unknown" and len(ways) == 1:
+            row["provable"] = ways.pop()
 
 
 def table(rows):
@@ -803,6 +779,7 @@ def main():
                 print("\t".join([r["key"], r["_digest"], r["class"], "", "", r["confidence"], r["location"], r["operations"]]))
         return 0
     annotate(rows, (ROOT / NOTES).read_text())
+    contracts(rows)
     alone, every = separate_assembly(ROOT, facts)
     text = summary(rows, facts, reach(facts, unit_list, ROOT)[0])
     text += f"\nAssembly files: {every}. {every - len(alone)} are included by a `global_asm!` row. These are assembled alone and have no row: " + ", ".join(f"`{p}`" for p in alone) + ".\n"

@@ -52,6 +52,12 @@ and `unicode-ident` (MIT or Apache-2.0, and Unicode-3.0), pinned in
 `unknown` means that no rule fits. A class says nothing about whether the place
 is proven, and a failed proof is no reason for class D.
 
+Two rules look past the place itself. A call of an internal function whose
+unsafe code only makes a system call is class D, like the call it stands for;
+what the kernel is asked to do is still up to the caller. An internal
+`unsafe fn` asks its callers for what its body needs, so it has the classes of
+the places in its body once all of them are judged, with confidence `medium`.
+
 `verus` is about the function around the place, not about its component:
 
 - `body proven`: the function is in `verus!`, and every unsafe function that the

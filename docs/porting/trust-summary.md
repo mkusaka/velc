@@ -36,53 +36,53 @@ Not in a shipped object: ghost, external-body: 6; ghost, external-spec: 1; test,
 
 ## aarch64: unsafe blocks, functions, implementations and extern blocks
 
-| Verus | A | A+B | A+B+D | A+D | B | B+C1 | B+D | C1 | C1+D | D | unknown | all |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| body proven | 410 | 32 | 0 | 18 | 10 | 0 | 1 | 0 | 0 | 195 | 56 | 722 |
-| partly | 5 | 2 | 0 | 9 | 8 | 0 | 2 | 0 | 0 | 75 | 8 | 109 |
-| model only | 0 | 2 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 2 | 0 | 6 |
-| external_body trusted | 5 | 1 | 0 | 25 | 81 | 0 | 4 | 8 | 2 | 217 | 10 | 353 |
-| assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| unverified | 9 | 0 | 1 | 33 | 380 | 37 | 12 | 86 | 76 | 1982 | 1078 | 3694 |
-| **all** | 429 | 37 | 1 | 86 | 480 | 37 | 19 | 94 | 78 | 2471 | 1152 | 4884 |
+| Verus | A | A+B | A+B+D | A+D | B | B+C1 | B+C1+D | B+D | C1 | C1+D | D | unknown | all |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| body proven | 410 | 32 | 0 | 18 | 10 | 0 | 0 | 1 | 0 | 0 | 206 | 45 | 722 |
+| partly | 5 | 2 | 0 | 9 | 8 | 0 | 0 | 2 | 0 | 0 | 75 | 8 | 109 |
+| model only | 0 | 2 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 6 |
+| external_body trusted | 5 | 1 | 0 | 25 | 81 | 0 | 0 | 4 | 8 | 2 | 217 | 10 | 353 |
+| assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| unverified | 31 | 0 | 1 | 33 | 481 | 37 | 1 | 35 | 162 | 103 | 2256 | 554 | 3694 |
+| **all** | 451 | 37 | 1 | 86 | 581 | 37 | 1 | 42 | 170 | 105 | 2756 | 617 | 4884 |
 
 Whether a proof is possible, against what is proven:
 
 | provable | body proven | partly | model only | external_body trusted | assumption trusted | unverified | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| verus | 527 | 15 | 0 | 46 | 0 | 266 | 854 |
-| other | 0 | 4 | 4 | 77 | 0 | 412 | 497 |
-| boundary | 195 | 82 | 2 | 220 | 0 | 1912 | 2411 |
-| unknown | 0 | 8 | 0 | 10 | 0 | 1104 | 1122 |
+| verus | 523 | 15 | 0 | 46 | 0 | 301 | 885 |
+| other | 0 | 4 | 4 | 77 | 0 | 601 | 686 |
+| boundary | 199 | 82 | 2 | 220 | 0 | 2151 | 2654 |
+| unknown | 0 | 8 | 0 | 10 | 0 | 641 | 659 |
 
-Provable with Verus and not proven: 327.
+Provable with Verus and not proven: 362.
 
 ## x86_64: unsafe blocks, functions, implementations and extern blocks
 
-| Verus | A | A+B | A+B+D | A+D | B | B+C1 | B+D | C1 | C1+D | D | unknown | all |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| body proven | 358 | 32 | 0 | 18 | 10 | 0 | 1 | 0 | 0 | 195 | 55 | 669 |
-| partly | 5 | 2 | 0 | 9 | 9 | 0 | 2 | 0 | 0 | 77 | 8 | 112 |
-| model only | 0 | 2 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 2 | 0 | 6 |
-| external_body trusted | 5 | 1 | 0 | 25 | 81 | 0 | 4 | 8 | 2 | 204 | 8 | 338 |
-| assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| unverified | 10 | 0 | 1 | 34 | 406 | 37 | 12 | 86 | 76 | 2111 | 1059 | 3832 |
-| **all** | 378 | 37 | 1 | 87 | 507 | 37 | 19 | 94 | 78 | 2589 | 1130 | 4957 |
+| Verus | A | A+B | A+B+D | A+D | B | B+C1 | B+C1+D | B+D | C1 | C1+D | D | unknown | all |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| body proven | 358 | 32 | 0 | 18 | 10 | 0 | 0 | 1 | 0 | 0 | 205 | 45 | 669 |
+| partly | 5 | 2 | 0 | 9 | 9 | 0 | 0 | 2 | 0 | 0 | 77 | 8 | 112 |
+| model only | 0 | 2 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 6 |
+| external_body trusted | 5 | 1 | 0 | 25 | 81 | 0 | 0 | 4 | 8 | 2 | 204 | 8 | 338 |
+| assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| unverified | 32 | 0 | 1 | 34 | 501 | 37 | 1 | 35 | 162 | 103 | 2373 | 553 | 3832 |
+| **all** | 400 | 37 | 1 | 87 | 602 | 37 | 1 | 42 | 170 | 105 | 2861 | 614 | 4957 |
 
 Whether a proof is possible, against what is proven:
 
 | provable | body proven | partly | model only | external_body trusted | assumption trusted | unverified | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| verus | 474 | 15 | 0 | 46 | 0 | 267 | 802 |
-| other | 0 | 5 | 4 | 77 | 0 | 436 | 522 |
-| boundary | 195 | 84 | 2 | 207 | 0 | 2044 | 2532 |
-| unknown | 0 | 8 | 0 | 8 | 0 | 1085 | 1101 |
+| verus | 470 | 15 | 0 | 46 | 0 | 297 | 828 |
+| other | 0 | 5 | 4 | 77 | 0 | 624 | 710 |
+| boundary | 199 | 84 | 2 | 207 | 0 | 2268 | 2760 |
+| unknown | 0 | 8 | 0 | 8 | 0 | 643 | 659 |
 
-Provable with Verus and not proven: 328.
+Provable with Verus and not proven: 358.
 
 ## Quality of the ledger
 
-Classes of shipped unsafe code: 2970 by machine (1173 of them unknown), 2254 by reading, 50 after an attempted proof.
+Classes of shipped unsafe code: 2584 by machine (634 of them unknown), 2640 by reading, 50 after an attempted proof.
 
 No safety condition is written: unsafe-block 1320, unsafe-extern 195, unsafe-fn 438, unsafe-impl 4.
 
