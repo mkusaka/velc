@@ -20,8 +20,9 @@ These differences are allowed, and no others:
 * a place that another member reaches without a name of its own has one more symbol,
   __velc_UNIT_section_N or __velc_UNIT_section_N_PLACE, hidden. The linker must not merge the section
   of such a place, so it has lost the flags for that;
-* a function that the compiler gave several strong names, because they do the same, may be there
-  once for each of them. Each name is still defined once;
+* a function with public names and names that start with __velc_ may be there twice, once with all the
+  public ones and once with all the others. Each name is still defined once, and all public names have
+  one address as in the object;
 * a default, which is a weak function for another unit to override, may be there once more in each
   member that calls it. If a unit of the archive overrides it, it has to be there: an undefined name
   could load that unit.
@@ -262,14 +263,14 @@ def one_unit(unit, whole, parts, overridden, copies):
                     extra = 0
                 have[symbols] = extra
                 del want[symbols]
-        # Several strong names of one function, each with a copy.
+        # A function with a copy for its private names.
         for symbols, count in list(want.items()):
-            strong = [x for x in symbols if x[1] == GLOBAL]
-            pieces = [p for p in have.elements() if p < symbols and any(x[1] == GLOBAL for x in p)]
-            named = collections.Counter(x for p in pieces for x in p if x[1] != LOCAL)
-            if count == 1 and len(strong) > 1 and named == collections.Counter(x for x in symbols if x[1] != LOCAL) \
+            hidden = {x for x in symbols if x[1] != LOCAL and x[0].startswith("__velc_")}
+            shown = {x for x in symbols if x[1] != LOCAL} - hidden
+            pieces = [p for p in have if p < symbols and {x for x in p if x[1] != LOCAL} in (hidden, shown)]
+            if count == 1 and hidden and shown and len(pieces) == 2 and all(have[p] == 1 for p in pieces) \
                     and whole.sections[ours[0][1]].flags & EXEC:
-                copies["folded"] += len(pieces) - 1
+                copies["private"] += 1
                 have -= collections.Counter(pieces)
                 del want[symbols]
         name = whole.sections[ours[0][1]].name
@@ -337,7 +338,7 @@ def check(objects, archive):
     bad += [f"the archive defines {n} {k} times" for n, k in once.items() if k > 1]
     return bad, {"units": len(whole), "members": len(rows), "sections": sum(len(f.loaded) for f in whole.values()),
                  "relocations": sum(len(r) for f in whole.values() for i, r in f.relocations.items() if i in f.loaded),
-                 "copies for folded names": copies["folded"], "copies of weak functions": copies["weak"]}
+                 "copies for private names": copies["private"], "copies of weak functions": copies["weak"]}
 
 
 def main():

@@ -140,10 +140,9 @@ def unwind(o):
     return found
 
 
-def without(o, names, copy):
-    """The object without some names; a copy also leaves out weak aliases."""
-    kept = {n: s for n, s in enumerate(o.symbols) if n and s.name not in names
-            and not (copy and s.bind == WEAK and s.shndx != UNDEF)}
+def without(o, names):
+    """The object without some names."""
+    kept = {n: s for n, s in enumerate(o.symbols) if n and s.name not in names}
     sections = [i for i, s in enumerate(o.sections) if s.flags & ALLOC or s.name == ".note.GNU-stack"]
     number = {i: n + 1 for n, i in enumerate(sections)}
     symbols = {n: s if s.shndx == UNDEF else s._replace(shndx=number[s.shndx]) for n, s in kept.items()}
@@ -280,20 +279,22 @@ def split(unit, blob, hooks=frozenset(), serve=True):
         names = [s.name for i in own if owner[i] == key for s in defines[i]]
         name = min(names, key=lambda n: (n.startswith("_"), n), default=f"_section_{key}")
         result[f"{unit}-{name}.o"] = emit(o.machine, o.flags, sections, symbols)
-    # The compiler folds equal functions into one section. Each strong name but
-    # the first gets a copy of its own, as if it had not been folded.
+    # A function with a public name and one for the other units: a program with its own function of
+    # the public name would load both. The private names get a copy of the function. The public ones stay
+    # together, since a program can compare the addresses of getc_unlocked and fgetc_unlocked.
     for i in content:
-        strong = sorted(s.name for s in defines[i] if s.bind == GLOBAL)
-        if [k for k in members[owner[i]] if k not in fallback] != [i] or len(strong) < 2 or not o.sections[i].flags & EXEC:
+        private = [s.name for s in defines[i] if s.name.startswith("__velc_")]
+        public = [s for s in defines[i] if s.name not in private]
+        if [k for k in members[owner[i]] if k not in fallback] != [i] or not private or not any(s.bind == GLOBAL for s in public) \
+                or not o.sections[i].flags & EXEC:
             continue
         # An assembly block with several entries stays one member.
         if len({s.value for s in defines[i]}) > 1 or i in entry:
             continue
         chosen = f"{unit}-{min((s.name for s in defines[i]), key=lambda n: (n.startswith('_'), n))}.o"
         whole = Object(result.pop(chosen))
-        for name in strong:
-            drop = [n for n in strong if n != name]
-            result[f"{unit}-{name}.o"] = without(whole, drop, name != strong[0])
+        result[chosen] = without(whole, private)
+        result[f"{unit}-{min(private)}.o"] = without(whole, [s.name for s in public])
     if placed != set(content) or moved != sum(len(o.relas[i]) for i in content) or len(result) < len(members):
         raise ValueError(f"{unit}: incomplete split")
     return result

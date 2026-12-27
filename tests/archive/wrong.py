@@ -81,6 +81,16 @@ def moved(machine, kind):
     return unit, members, other
 
 
+def apart(rows, unit):
+    """getc_unlocked in one member and its aliases in another: a program would see two addresses."""
+    k = next(k for k, (name, _) in enumerate(rows) if name == "stdio-_IO_getc_unlocked.o" or name == "stdio-getc_unlocked.o" or name == "stdio-fgetc_unlocked.o")
+    name, blob = rows[k]
+    aliases = [s.name for s in check.Elf(blob, name).symbols if s.shndx and s.bind == check.WEAK]
+    assert "fgetc_unlocked" in aliases
+    whole = split_unit.Object(blob)
+    return [*rows[:k], (name, split_unit.without(whole, aliases)), ("stdio-alias.o", split_unit.without(whole, ["getc_unlocked"])), *rows[k + 1:]]
+
+
 def main():
     where, archive, *names = sys.argv[1:]
     where = pathlib.Path(where)
@@ -160,6 +170,7 @@ def main():
     attempt("a hook that is weak", change(state, lambda m: m.put("__velc_stdio_exit", 4, 0x22)))
     attempt("a public function that is hidden", change(puts, lambda m: m.put("puts", 5, 2)))
     attempt("a hidden hook that is public", change(state, lambda m: m.put("__velc_stdio_exit", 5, 0)))
+    attempt("two public names of a function in two members", apart(rows, objects["stdio"]))
     attempt("a symbol of another size", change(puts, lambda m: m.put("puts", 16, 1)))
     attempt("a symbol of another type", change(puts, lambda m: m.put("puts", 4, 0x11)))
     good = write(rows)
