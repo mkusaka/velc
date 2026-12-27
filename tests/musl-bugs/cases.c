@@ -1,0 +1,427 @@
+/* Errors of musl that docs/porting/musl-differences.tsv lists as bugs. Each case
+ * runs in its own process and returns 1 if the answer is right. A signal or no end within
+ * ten seconds is wrong too. */
+#define _GNU_SOURCE
+#include <aio.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <fnmatch.h>
+#include <limits.h>
+#include <locale.h>
+#include <malloc.h>
+#include <nl_types.h>
+#include <pthread.h>
+#include <regex.h>
+#include <resolv.h>
+#include <semaphore.h>
+#include <shadow.h>
+#include <signal.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdio_ext.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/resource.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/time.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+#include <wchar.h>
+#include <iconv.h>
+
+/* The last `n` bytes in front of a page without access. */
+static unsigned char *edge(size_t n)
+{
+	size_t room = (n + 65535 & -65536UL);
+	unsigned char *p = mmap(0, room + 65536, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+	mprotect(p + room, 65536, PROT_NONE);
+	return p + room - n;
+}
+
+static void put(const char *path, const void *s, size_t n)
+{
+	int fd = open(path, O_CREAT | O_TRUNC | O_WRONLY, 0600);
+	if (write(fd, s, n) != (ssize_t)n) _exit(9);
+	close(fd);
+}
+
+static int moved;
+static ssize_t six(void *c, char *b, size_t n) { memcpy(b, "abcdef", 6); return 6; }
+static int move(void *c, off_t *to, int whence) { moved = *to > 0; return 0; }
+static int M02(void)
+{
+	/* Five bytes are unread: the sum wraps to a large positive distance. */
+	FILE *f = fopencookie(0, "r", (cookie_io_functions_t){.read = six, .seek = move});
+	getc(f);
+	fseeko(f, LLONG_MIN, SEEK_CUR);
+	return !moved;
+}
+
+static ssize_t greedy(void *c, char *b, size_t n) { memset(b, 'x', n); return n + 100000; }
+static int M05(void)
+{
+	FILE *f = fopencookie(0, "r", (cookie_io_functions_t){.read = greedy});
+	for (int i = 0; i < 5000; i++) {
+		int c = getc(f);
+		if (c == EOF) return 1;
+		if (c != 'x') return 0;
+	}
+	return 0;
+}
+
+static int M06(void)
+{
+	unsigned char b[2] = {'k', 'k'};
+	FILE *f = fmemopen(b, 0, "w+");
+	return b[0] == 'k' && (!f || !fclose(f));
+}
+
+static long long written;
+static ssize_t sum(void *c, const char *b, size_t n) { written += n; return n; }
+static int M19(void)
+{
+	FILE *f = fopencookie(0, "w", (cookie_io_functions_t){.write = sum});
+	int r = fprintf(f, "%.2147483640e", 1.5);
+	return fflush(f) || r < 0 || r == written;
+}
+
+static int M22(void)
+{
+	FILE *f = fopen("/dev/full", "w");
+	setvbuf(f, 0, _IONBF, 0);
+	errno = 0;
+	return fwprintf(f, L"%dabc", 1) < 0 && errno == ENOSPC;
+}
+
+static int M23(void)
+{
+	char b[8] = "";
+	return sscanf("abc", "%4294967297s", b) == 1 && !strcmp(b, "abc");
+}
+
+static int M25(void)
+{
+	char *s = 0;
+	return swscanf(L"\x3042", L"%mc", &s) == 1 && !memcmp(s, "\xe3\x81\x82", 3) && malloc_usable_size(s) >= 3;
+}
+
+static int M26(void)
+{
+	int n = 0;
+	put("digits", "1a", 2);
+	FILE *f = fopen("digits", "r");
+	setvbuf(f, 0, _IONBF, 0);
+	return fwscanf(f, L"%d", &n) == 1 && n == 1 && fgetwc(f) == 'a';
+}
+
+static int M31(void)
+{
+	mbstate_t st = {0};
+	wchar_t w[4];
+	const char s[] = "xA", *p = s + 1;
+	mbrtowc(0, "\xe3", 1, &st);
+	return mbsrtowcs(w, &p, 4, &st) == (size_t)-1 && p >= s + 1;
+}
+
+static int M32(void)
+{
+	mbstate_t st = {0};
+	wchar_t w[64] = {0};
+	const char *p = "\x81\x82" "abcdefghijklmnop";
+	mbrtowc(0, "\xe3", 1, &st);
+	mbsrtowcs(w, &p, 0, &st);
+	for (int i = 0; i < 64; i++) if (w[i]) return 0;
+	return 1;
+}
+
+static int turn(const char *from, const char *s, size_t n, uint32_t *out)
+{
+	iconv_t cd = iconv_open("UTF-32LE", from);
+	char *in = (char *)s, *o = (char *)out;
+	size_t room = 16;
+	return iconv(cd, &in, &n, &o, &room) == (size_t)-1 ? -errno : (int)(16 - room) / 4;
+}
+static int M33(void)
+{
+	uint32_t w[4] = {0};
+	return turn("GB18030", "\x90\x30\x81\x30", 4, w) == 1 && w[0] == 0x10000;
+}
+static int M34(void)
+{
+	uint32_t w[4] = {0};
+	return turn("ISO-2022-JP", "\x1b(\xc2\x30\x21", 5, w) == -EILSEQ;
+}
+
+const char *dcngettext(const char *, const char *, const char *, unsigned long, int);
+char *bindtextdomain(const char *, const char *), *textdomain(const char *);
+/* A message file: `n` messages of which the first is "m" with one form. */
+static int translate(uint32_t n, size_t size)
+{
+	uint32_t w[32] = {0x950412de, 0, n, 28, 28 + 8 * 2, 0, 0};
+	char *t = (char *)w;
+	w[7] = 1; w[8] = 64; w[9] = 1; w[10] = 66;
+	w[11] = 3; w[12] = 68; w[13] = 5; w[14] = 72;
+	memcpy(t + 64, "m\0o\0one\0other", 14);
+	mkdir("xx", 0700); mkdir("xx/LC_MESSAGES", 0700);
+	put("xx/LC_MESSAGES/d.mo", w, size);
+	setenv("MUSL_LOCPATH", ".", 1);
+	setlocale(LC_ALL, "xx");
+	bindtextdomain("d", getcwd(0, 0));
+	textdomain("d");
+	return 0;
+}
+static int M36(void)
+{
+	translate(0, 128);
+	return !strcmp(dcngettext("d", "zz", 0, 1, LC_MESSAGES), "zz");
+}
+static int M38(void)
+{
+	/* One set whose messages lie 1 GiB behind the file. */
+	uint32_t w[] = {0xff88ff89, 1, 12, 0x40000000, 0x40000000, 1, 1, 0};
+	for (int i = 0; i < 8; i++) w[i] = __builtin_bswap32(w[i]);
+	put("./cat", w, 32);
+	nl_catd c = catopen("./cat", 0);
+	return c == (nl_catd)-1 || !strcmp(catgets(c, 1, 1, "none"), "none");
+}
+
+static int M41(void)
+{
+	regex_t r;
+	regmatch_t m;
+	const char *s = "aa\xc3\xa9" "a";
+	if (regcomp(&r, "\\(a\\)\\1*\xc3\xa9" "a", 0) || regexec(&r, s, 1, &m, 0)) return 0;
+	return m.rm_eo <= (regoff_t)strlen(s);
+}
+
+static int M43(void)
+{
+	return fnmatch("a\xff", "ab", FNM_PATHNAME) == FNM_NOMATCH;
+}
+
+static int zone(void)
+{
+	time_t t = 1700000000;
+	struct tm *tm = localtime(&t);
+	return tm && tm->tm_year == 123;
+}
+static int M47(void)
+{
+	/* A zone file that promises 0x10000000 changes and has none. */
+	unsigned char b[88 + 44] = "TZif2";
+	memcpy(b + 44, "TZif2", 5);
+	b[44 + 32] = 0x10;
+	b[44 + 39] = 1; b[44 + 43] = 4;
+	put("bad", b, sizeof b);
+	char tz[PATH_MAX + 8];
+	snprintf(tz, sizeof tz, ":%s/bad", getcwd(0, 0));
+	setenv("TZ", tz, 1);
+	return zone();
+}
+static int M49(void)
+{
+	setenv("TZ", "AAA0BBB,M2000000000.1.0,M10.1.0", 1);
+	return zone();
+}
+static int M51(void)
+{
+	char *s = (char *)edge(3);
+	struct tm tm = {0};
+	setenv("TZ", "AAA0BBB", 1);
+	tzset();
+	memcpy(s, "XY", 3);
+	char *e = strptime(s, "%Z", &tm);
+	return !e || e == s + 2;
+}
+
+static void *ask_date(void *unused)
+{
+	pthread_setcanceltype(PTHREAD_CANCEL_ASYNCHRONOUS, 0);
+	pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, 0);
+	getdate("2020");
+	return 0;
+}
+static int M52(void)
+{
+	/* The thread waits for the contents of the pipe when it is cancelled. */
+	pthread_t t;
+	void *r;
+	mkfifo("mask", 0600);
+	setenv("DATEMSK", "mask", 1);
+	int fd = open("mask", O_RDWR);
+	pthread_create(&t, 0, ask_date, 0);
+	usleep(300000);
+	pthread_cancel(t);
+	usleep(100000);
+	if (write(fd, "%Y\n", 3) != 3) return 0;
+	close(fd);
+	pthread_join(t, &r);
+	return r == 0;
+}
+
+static void tick(union sigval v) {}
+static int M54(void)
+{
+	struct sigevent e = {.sigev_notify = SIGEV_THREAD};
+	e.sigev_notify_function = tick;
+	timer_t t;
+	for (int i = 0; i < 20000; i++)
+		if (timer_create(12345, &e, &t) != -1) return 0;
+	return 1;
+}
+
+static int M55(void)
+{
+	/* The number of microseconds wraps to 0. */
+	return adjtime(&(struct timeval){LONG_MIN / 2, 0}, 0) == -1 && errno == EINVAL;
+}
+
+static int M56(void)
+{
+	int p[2];
+	char c;
+	if (pipe(p)) return 0;
+	struct aiocb a = {.aio_fildes = p[0], .aio_buf = &c, .aio_nbytes = 1};
+	const struct aiocb *l[] = {&a};
+	aio_read(&a);
+	return aio_suspend(l, 1, &(struct timespec){0, 2000000000}) == -1;
+}
+
+static int M57(void)
+{
+	pthread_attr_t big;
+	pthread_attr_init(&big);
+	pthread_attr_setstacksize(&big, SIZE_MAX / 8);
+	struct sigevent e = {.sigev_notify = SIGEV_THREAD};
+	e.sigev_notify_function = tick;
+	e.sigev_notify_attributes = &big;
+	struct aiocb *l[1] = {0};
+	sigset_t now;
+	int r = lio_listio(LIO_NOWAIT, l, 1, &e);
+	pthread_sigmask(SIG_BLOCK, 0, &now);
+	return r == -1 && !sigismember(&now, SIGUSR1);
+}
+
+static int M64(void)
+{
+	/* 2^30 + 2^19 wide characters of two columns, from one piece of memory. */
+	size_t piece = 1 << 21, count = 2049;
+	int fd = memfd_create("w", 0);
+	if (ftruncate(fd, piece)) return 0;
+	wchar_t *w = mmap(0, piece, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+	wmemset(w, 0x4e00, piece / sizeof *w);
+	char *all = mmap(0, piece * count, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+	for (size_t i = 0; i < count; i++)
+		if (mmap(all + i * piece, piece, PROT_READ, MAP_SHARED | MAP_FIXED, fd, 0) == MAP_FAILED) return 0;
+	return wcswidth((wchar_t *)all, piece / sizeof *w * count) == -1;
+}
+
+static int M65(void)
+{
+	/* The bytes behind the length of the last header are not zero. */
+	union { struct cmsghdr h; char b[CMSG_SPACE(sizeof(int)) + CMSG_LEN(0)]; } u;
+	int p[2];
+	socketpair(AF_UNIX, SOCK_DGRAM, 0, p);
+	memset(&u, 0x5a, sizeof u);
+	struct msghdr m = {.msg_iov = &(struct iovec){"x", 1}, .msg_iovlen = 1, .msg_control = &u, .msg_controllen = sizeof u};
+	struct cmsghdr *c = CMSG_FIRSTHDR(&m);
+	c->cmsg_len = CMSG_LEN(sizeof(int)); c->cmsg_level = SOL_SOCKET; c->cmsg_type = SCM_RIGHTS;
+	memcpy(CMSG_DATA(c), p, sizeof(int));
+	c = (void *)(u.b + CMSG_SPACE(sizeof(int)));
+	c->cmsg_len = CMSG_LEN(0); c->cmsg_level = SOL_SOCKET; c->cmsg_type = SCM_RIGHTS;
+	return sendmsg(p[0], &m, 0) == 1;
+}
+
+static int M67(void)
+{
+	/* The known name refers to itself. */
+	unsigned char b[64] = {0}, *l[4] = {b, b + 12, 0, 0}, *end = b + 20;
+	b[12] = 0xc0; b[13] = 12;
+	return dn_comp("a.b", end, 40, l, l + 4) == 5;
+}
+
+static int M72(void)
+{
+	char s[] = "u:x:99999999999999999999:0:0:0:0:0:0\n";
+	FILE *f = fmemopen(s, sizeof s - 1, "r");
+	struct spwd *p = fgetspent(f);
+	return !p || p->sp_lstchg == LONG_MAX;
+}
+
+static int M75(void)
+{
+	return pthread_join(pthread_self(), 0) == EDEADLK;
+}
+
+static void *lock(void *m) { return (void *)(intptr_t)pthread_mutex_timedlock(m, &(struct timespec){1, 2000000000}); }
+static int M77(void)
+{
+	pthread_mutexattr_t a;
+	pthread_mutex_t m;
+	pthread_t t;
+	void *r;
+	pthread_mutexattr_init(&a);
+	pthread_mutexattr_setprotocol(&a, PTHREAD_PRIO_INHERIT);
+	pthread_mutex_init(&m, &a);
+	pthread_mutex_lock(&m);
+	pthread_create(&t, 0, lock, &m);
+	pthread_join(t, &r);
+	return (intptr_t)r == EINVAL;
+}
+
+static int M79(void)
+{
+	char path[64];
+	snprintf(path, sizeof path, "/dev/shm/velc-short-%d", getpid());
+	put(path, "", 0);
+	sem_t *s = sem_open(path + 8, 0);
+	unlink(path);
+	return s == SEM_FAILED || !sem_trywait(s) || errno == EAGAIN;
+}
+
+static int M80(void)
+{
+	sem_t s;
+	sem_init(&s, 0, 0);
+	return sem_close(&s) == -1 && errno == EINVAL;
+}
+
+static int M93(void)
+{
+	setenv("K", "value-value-value-value", 1);
+	char *s = getenv("K") - 2;
+	putenv(s);
+	for (int i = 0; i < 64; i++) memset(malloc(26), '#', 26);
+	return getenv("K") && !strcmp(getenv("K"), "value-value-value-value");
+}
+
+static const struct { const char *name; int (*f)(void); } all[] = {
+#define C(n) {#n, n}
+	C(M02), C(M05), C(M06), C(M19), C(M22), C(M23), C(M25), C(M26), C(M31), C(M32), C(M33), C(M34),
+	C(M36), C(M38), C(M41), C(M43), C(M47), C(M49), C(M51), C(M52), C(M54), C(M55), C(M56),
+	C(M57), C(M64), C(M65), C(M67), C(M72), C(M75), C(M77), C(M79),
+	C(M80), C(M93),
+};
+
+int main(int argc, char **argv)
+{
+	setlocale(LC_ALL, "C.UTF-8");
+	for (size_t i = 0; i < sizeof all / sizeof *all; i++) {
+		if (argc > 1 && strcmp(argv[1], all[i].name)) continue;
+		int st;
+		pid_t p = fork();
+		if (!p) {
+			setrlimit(RLIMIT_CORE, &(struct rlimit){0, 0});
+			alarm(all[i].f == M64 || all[i].f == M19 ? 100 : 10);
+			_exit(all[i].f() == 1 ? 0 : 1);
+		}
+		waitpid(p, &st, 0);
+		printf("%s %s", all[i].name, st ? "wrong" : "right");
+		if (WIFSIGNALED(st)) printf(" signal %d", WTERMSIG(st));
+		putchar('\n');
+		fflush(stdout);
+	}
+}
