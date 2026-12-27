@@ -123,6 +123,7 @@ pub(super) unsafe fn promised(p:*const u8,Ghost(len):Ghost<u8>)
 /// As for `promised`, if `most` is not zero.
 #[inline(always)]
 pub(super) unsafe fn text_promised(p:*const u8,Ghost(most):Ghost<usize>)
+    requires most==0 || p@.addr!=0,
     ensures most==0 || pointing(p as *mut u8),
 {
     unsafe{promised(p,Ghost(if most==0 {BIG_L} else {HH}))};
