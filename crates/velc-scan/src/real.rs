@@ -1,11 +1,12 @@
 //! Floating input items. The item is read byte by byte and rewritten as
 //! digits and a scale in a buffer of fixed size; velc-strtod converts that.
+#![allow(clippy::assign_op_pattern, clippy::while_let_loop)] // as the verifier reads them
+use super::super::caller::Room;
 use super::item::{Item, Source};
-use super::{Fail, FloatValue, Size, decode, errno};
+use super::{EINVAL, Fail, FloatValue, Size, decode, errno};
 use core::mem::MaybeUninit;
 use vstd::prelude::*;
 
-const EINVAL: i32 = 22;
 unsafe extern "C" {
     fn __velc_scan_float80(s: *const u8, len: usize, out: *mut FloatValue) -> usize;
     fn __velc_scan_float(
@@ -24,16 +25,16 @@ unsafe extern "C" {
         out: *mut FloatValue,
     );
 }
+
+verus! {
 /// More significant digits than any number halfway between two values of
 /// binary64 has, which is 768. One digit stands for all others. Longer items
 /// for long double continue in limbs, like in musl.
-const DIGITS: usize = 800;
+const DIGITS:usize=800;
 /// Limbs of nine digits in the ring of the conversion.
-const LIMBS: usize = 2048;
+const LIMBS:usize=2048;
 /// Sign, radix prefix, the digit for the rest, and the scale.
-const EXTRA: usize = 16;
-
-verus! {
+const EXTRA:usize=16;
 const SCALE_LIMIT:i32=1000000;
 /// Next length if a significant digit still fits.
 #[inline(always)]
@@ -78,315 +79,368 @@ fn scale_text(e:i32)->(r:(u8,[u8;7]))
     (if e<0{45}else{43},[48+g as u8,48+(f%10) as u8,48+(d%10) as u8,48+(c%10) as u8,
         48+(b%10) as u8,48+(a%10) as u8,48+(v%10) as u8])
 }
-}
 
-/// The rewritten item. Every write stays below the digit limit plus EXTRA.
-struct Token {
-    p: *mut u8,
-    len: usize,
-}
-impl Token {
+spec fn ten(n:int)->int
+    decreases n
+{if n<=0{1}else{10*ten(n-1)}}
+/// Storage for the text of an item.
+struct Paper(MaybeUninit<[u8;DIGITS+EXTRA]>);
+impl Paper {
+    /// Its bytes, which have no value yet.
+    #[verifier::external_body]
     #[inline(always)]
-    fn push(&mut self, b: u8) {
-        unsafe { self.p.add(self.len).write(b) };
-        self.len += 1;
+    fn room(&mut self)->(r:Room<'_,u8>)
+        ensures r.all().len()==DIGITS+EXTRA
+    {
+        // SAFETY: the array, borrowed as long as the room.
+        unsafe {Room::new(self.0.as_mut_ptr().cast(),DIGITS+EXTRA)}
     }
-    fn text(&mut self, s: &[u8]) {
-        for &b in s {
-            self.push(b);
-        }
+}
+/// The rewritten item.
+struct Token<'a> {room:Room<'a,u8>,len:usize}
+impl<'a> Token<'a> {
+    /// All bytes so far have a value.
+    spec fn wf(self)->bool {
+        &&& self.room.all().len()==DIGITS+EXTRA && self.len<=DIGITS+EXTRA
+        &&& forall|i:int| 0<=i<self.len ==> (#[trigger] self.room.all()[i]).is_init()
+    }
+    #[inline(always)]
+    fn push(&mut self,b:u8)
+        requires old(self).wf(),old(self).len<DIGITS+EXTRA
+        ensures final(self).wf(),final(self).len==old(self).len+1
+    {
+        self.room.set(self.len,b);
+        self.len+=1;
+    }
+    /// A byte that `push` stored.
+    #[inline(always)]
+    fn stored(&self,i:usize)->u8
+        requires self.wf(),i<self.len
+    {
+        self.room.get(i)
     }
 }
 
 /// Take letters while they spell `word`, whatever their case. Returns their
 /// number. `b` is the next byte, or the last one after the whole word.
-fn spell<S: Source>(c: &mut Item<S>, b: &mut i32, word: &[u8]) -> usize {
-    let mut n = 0;
-    for &want in word {
-        if *b | 32 != i32::from(want) {
-            break;
-        }
-        n += 1;
-        if n < word.len() {
-            *b = c.get();
-        }
+fn spell<S:Source,const N:usize>(c:&mut Item<S>,b:&mut i32,word:[u8;N])->(r:usize)
+    ensures r<=N
+{
+    let mut n=0;
+    while n<N
+        invariant n<=N
+        decreases N-n
+    {
+        if *b|32!=word[n] as i32 {break;}
+        n+=1;
+        if n<N {*b=c.get();}
     }
     n
 }
+/// The value of a digit of the base.
 #[inline(always)]
-fn digit(b: i32, base: u64) -> Option<u8> {
-    (b >= 0 && decode(b as u8) < base).then_some(b as u8)
-}
-fn exponent<S: Source>(c: &mut Item<S>) -> Result<i64, Fail> {
-    let mut b = c.get();
-    let negative = b == i32::from(b'-');
-    if negative || b == i32::from(b'+') {
-        b = c.get();
-    }
-    if digit(b, 10).is_none() {
+fn digit(b:i32,base:u64)->(r:Option<u8>)
+    requires base<=36
+    ensures r.is_some()&&base==10 ==> 48<=r.unwrap()<=57
+{if b>=0&&decode(b as u8)<base {Some(b as u8)} else {None}}
+#[verifier::exec_allows_no_decreases_clause]
+fn exponent<S:Source>(c:&mut Item<S>)->(r:Result<i64,Fail>)
+{
+    let mut b=c.get();
+    let negative=b==45;
+    if negative||b==43 {b=c.get();}
+    if digit(b,10).is_none() {
         c.unget();
         return Err(Fail::Match);
     }
-    let mut e = 0;
-    while let Some(d) = digit(b, 10) {
-        e = exponent_step(e, d - b'0');
-        b = c.get();
+    let mut e:i64=0;
+    loop
+        invariant 0<=e<=1000000000000000009
+    {
+        let Some(d)=digit(b,10) else {break;};
+        e=exponent_step(e,d-48);
+        b=c.get();
     }
     c.unget();
-    Ok(if negative { -e } else { e })
+    Ok(if negative {-e} else {e})
 }
 /// The rest of a significand whose first digits are in the token.
 struct Rest {
     /// The next byte.
-    b: i32,
-    negative: bool,
+    b:i32,
+    negative:bool,
     /// The radix point was there, after `point` digits.
-    dot: bool,
-    point: i64,
+    dot:bool,
+    point:i64,
 }
-/// Convert an item with more digits than a token holds. Not inlined, so that
-/// other items do not need the stack of the ring.
-#[inline(never)]
-fn long<S: Source>(c: &mut Item<S>, digits: &[u8], rest: Rest) -> Result<FloatValue, Fail> {
-    let Rest {
-        mut b,
-        negative,
-        mut dot,
-        mut point,
-    } = rest;
-    let mut x = [0u32; LIMBS];
-    let (mut limbs, mut part) = (0, 0);
-    let mut push = |d: u8| {
-        let d = u32::from(d - b'0');
-        // As in musl, one digit stands for all that do not fit.
-        if limbs < LIMBS - 3 {
-            if let Some(limb) = x.get_mut(limbs) {
-                *limb = *limb * 10 + d;
-            }
-            part += 1;
-            if part == 9 {
-                limbs += 1;
-                part = 0;
-            }
-        } else if d != 0
-            && let Some(limb) = x.get_mut(LIMBS - 4)
-        {
-            *limb |= 1;
-        }
-    };
-    for &d in digits {
-        push(d);
+/// Digits in limbs of nine, the last one perhaps with fewer.
+struct Ring {x:[u32;LIMBS],limbs:usize,part:u32}
+impl Ring {
+    spec fn wf(self)->bool {
+        &&& self.limbs<=LIMBS-3 && self.part<9
+        &&& self.limbs<LIMBS-3 ==> self.x@[self.limbs as int]<ten(self.part as int)
+        &&& forall|i:int| self.limbs<i<LIMBS-3 ==> #[trigger] self.x@[i]==0
     }
-    let mut seen = digits.len() as i64;
-    loop {
-        if let Some(d) = digit(b, 10) {
-            push(d);
-            seen += 1;
-        } else if b == i32::from(b'.') && !dot {
-            dot = true;
-            point = seen;
+    #[inline(always)]
+    fn push(&mut self,d:u8)
+        requires old(self).wf(),48<=d<=57
+        ensures final(self).wf()
+    {
+        let d=(d-48) as u32;
+        // As in musl, one digit stands for all that do not fit.
+        if self.limbs<LIMBS-3 {
+            proof {reveal_with_fuel(ten,10);}
+            let k=self.limbs;
+            self.x[k]=self.x[k]*10+d;
+            self.part+=1;
+            if self.part==9 {
+                self.limbs+=1;
+                self.part=0;
+            }
+        } else if d!=0 {
+            self.x[LIMBS-4]=self.x[LIMBS-4]|1;
+        }
+    }
+}
+/// The long double of these limbs.
+#[verifier::external_body]
+#[inline(always)]
+fn joined(ring:&mut Ring,point:i64,negative:bool)->FloatValue
+    requires old(ring).wf()
+{
+    let mut value=FloatValue{mant:0,se:0};
+    // SAFETY: references; the contract, and the first digit is not zero, so the
+    // ring is not either.
+    unsafe {__velc_scan_limbs(&mut ring.x,ring.limbs,ring.part,point,negative,&mut value)};
+    value
+}
+/// The number of a whole text.
+#[verifier::external_body]
+#[inline(always)]
+fn convert_text(text:&Token<'_>,size:Size,assigned:bool)->FloatValue
+    requires text.wf()
+{
+    let mut value=FloatValue{mant:0,se:0};
+    let (at,n)=(text.room.spot(0).cast_const(),text.len);
+    // SAFETY: the token has so many bytes with a value.
+    unsafe {
+        if size==Size::Extended {
+            __velc_scan_float80(at,n,&mut value);
+        } else {
+            __velc_scan_float(at,n,size==Size::Long,assigned,&mut value.mant);
+        }
+    }
+    value
+}
+/// Convert an item with more digits than a token holds; the last `kept` bytes
+/// of `text` are the first ones. Not inlined, so that other items do not need the
+/// stack of the ring.
+#[inline(never)]
+#[verifier::exec_allows_no_decreases_clause]
+fn long<S:Source>(c:&mut Item<S>,text:&Token<'_>,kept:usize,rest:Rest)->Result<FloatValue,Fail>
+    requires text.wf(),kept<=text.len
+{
+    let negative=rest.negative;
+    let mut b=rest.b;
+    let mut dot=rest.dot;
+    let mut point=rest.point;
+    let mut ring=Ring{x:[0;LIMBS],limbs:0,part:0};
+    proof {reveal_with_fuel(ten,1);}
+    let mut i=text.len-kept;
+    while i<text.len
+        invariant text.wf(),i<=text.len,ring.wf()
+        decreases text.len-i
+    {
+        let d=text.stored(i);
+        if d>=48&&d<=57 {ring.push(d);}
+        i+=1;
+    }
+    let mut seen=kept as i64;
+    loop
+        invariant ring.wf()
+    {
+        if let Some(d)=digit(b,10) {
+            ring.push(d);
+            seen=seen.wrapping_add(1);
+        } else if b==46&&!dot {
+            dot=true;
+            point=seen;
         } else {
             break;
         }
-        b = c.get();
+        b=c.get();
     }
-    if !dot {
-        point = seen;
-    }
-    if b | 32 == i32::from(b'e') {
-        point += exponent(c)?;
+    if !dot {point=seen;}
+    if b|32==101 {
+        point=point.wrapping_add(exponent(c)?);
     } else {
         c.unget();
     }
-    let mut value = FloatValue { mant: 0, se: 0 };
-    // SAFETY: the first digit is not zero, so the ring is not either.
-    unsafe { __velc_scan_limbs(&mut x, limbs, part, point, negative, &mut value) };
-    Ok(value)
+    Ok(joined(&mut ring,point,negative))
 }
-/// Rewrite the open item with at most `limit` digits. As for an integer, there
-/// may be blanks in front. A long double with more digits is converted here.
-fn lex<S: Source>(
-    c: &mut Item<S>,
-    limit: usize,
-    extended: bool,
-    out: &mut Token,
-) -> Result<Option<FloatValue>, Fail> {
-    let refuse = |c: &mut Item<S>| {
-        c.unget();
-        errno(EINVAL);
-        Err(Fail::Match)
-    };
-    let mut b = c.solid();
-    let negative = b == i32::from(b'-');
-    if negative || b == i32::from(b'+') {
-        if negative {
-            out.push(b'-');
-        }
-        b = c.get();
+/// The item is no number.
+fn refuse<S:Source>(c:&mut Item<S>)->Result<Option<FloatValue>,Fail> {
+    c.unget();
+    errno(EINVAL);
+    Err(Fail::Match)
+}
+/// Go past zeros in front of the number, which move the radix point only.
+/// Returns their number.
+#[verifier::exec_allows_no_decreases_clause]
+fn zeros<S:Source>(c:&mut Item<S>,b:&mut i32,seen:&mut bool)->i64 {
+    let mut n:i64=0;
+    while *b==48 {
+        *seen=true;
+        n=n.wrapping_add(1);
+        *b=c.get();
     }
-    match spell(c, &mut b, b"infinity") {
-        0 => {}
-        n @ (3 | 8) => {
-            if n == 3 {
-                c.unget();
-            }
-            out.text(b"inf");
-            return Ok(None);
-        }
-        _ => return refuse(c),
+    n
+}
+/// Rewrite the open item. As for an integer, there may be blanks in front. A
+/// long double with more digits than fit is converted here.
+#[verifier::exec_allows_no_decreases_clause]
+fn lex<S:Source>(c:&mut Item<S>,extended:bool,out:&mut Token<'_>)->Result<Option<FloatValue>,Fail>
+    requires old(out).wf(),old(out).len==0
+    ensures final(out).wf()
+{
+    let mut b=c.solid();
+    let negative=b==45;
+    if negative||b==43 {
+        if negative {out.push(45);}
+        b=c.get();
     }
-    match spell(c, &mut b, b"nan") {
-        0 => {}
-        3 => {
-            if c.get() != i32::from(b'(') {
-                c.unget();
-            } else {
-                loop {
-                    b = c.get();
-                    if b == i32::from(b')') {
-                        break;
-                    }
-                    if digit(b, 36).is_none() && b != i32::from(b'_') {
-                        return refuse(c);
-                    }
-                }
-            }
-            out.text(b"nan");
-            return Ok(None);
+    let n=spell(c,&mut b,[105,110,102,105,110,105,116,121]);
+    if n!=0 {
+        if n==3 {
+            c.unget();
+        } else if n!=8 {
+            return refuse(c);
         }
-        _ => return refuse(c),
+        out.push(105);
+        out.push(110);
+        out.push(102);
+        return Ok(None);
     }
-    let mut hex = false;
-    let mut seen = false;
-    if b == i32::from(b'0') {
-        b = c.get();
-        hex = b | 32 == i32::from(b'x');
-        if hex {
-            b = c.get();
-            out.text(b"0x");
+    let n=spell(c,&mut b,[110,97,110]);
+    if n!=0 {
+        if n!=3 {return refuse(c);}
+        if c.get()!=40 {
+            c.unget();
         } else {
-            seen = true;
-        }
-    }
-    // Zeros in front of the number move the radix point only.
-    let zeros = |c: &mut Item<S>, b: &mut i32, seen: &mut bool| {
-        let mut n = 0;
-        while *b == i32::from(b'0') {
-            *seen = true;
-            n += 1;
-            *b = c.get();
-        }
-        n
-    };
-    zeros(c, &mut b, &mut seen);
-    let mut dot = b == i32::from(b'.');
-    let mut point = 0i64;
-    if dot {
-        b = c.get();
-        point -= zeros(c, &mut b, &mut seen);
-    }
-    let (mut count, mut kept, mut more) = (0i64, 0, false);
-    loop {
-        if let Some(d) = digit(b, if hex { 16 } else { 10 }) {
-            seen = true;
-            count += 1;
-            if let Some(n) = keep_digit(kept, limit) {
-                kept = n;
-                out.push(d);
-            } else if extended && !hex {
-                // SAFETY: the last `kept` bytes of the token are the digits.
-                let digits =
-                    unsafe { core::slice::from_raw_parts(out.p.add(out.len - kept), kept) };
-                let rest = Rest {
-                    b,
-                    negative,
-                    dot,
-                    point,
-                };
-                return long(c, digits, rest).map(Some);
-            } else {
-                more |= d != b'0';
+            loop
+                invariant out.wf(),out.len<=1
+            {
+                b=c.get();
+                if b==41 {break;}
+                if digit(b,36).is_none()&&b!=95 {return refuse(c);}
             }
-        } else if b == i32::from(b'.') && !dot {
-            dot = true;
-            point = count;
+        }
+        out.push(110);
+        out.push(97);
+        out.push(110);
+        return Ok(None);
+    }
+    let mut hex=false;
+    let mut seen=false;
+    if b==48 {
+        b=c.get();
+        hex=b|32==120;
+        if hex {
+            b=c.get();
+            out.push(48);
+            out.push(120);
+        } else {
+            seen=true;
+        }
+    }
+    zeros(c,&mut b,&mut seen);
+    let mut dot=b==46;
+    let mut point:i64=0;
+    if dot {
+        b=c.get();
+        point=0i64.wrapping_sub(zeros(c,&mut b,&mut seen));
+    }
+    let mut count:i64=0;
+    let mut kept:usize=0;
+    let mut more=false;
+    loop
+        invariant out.wf(),kept<=DIGITS,out.len<=3+kept,kept<=out.len
+    {
+        if let Some(d)=digit(b,if hex {16} else {10}) {
+            seen=true;
+            count=count.wrapping_add(1);
+            if let Some(n)=keep_digit(kept,DIGITS) {
+                kept=n;
+                out.push(d);
+            } else if extended&&!hex {
+                let rest=Rest{b,negative,dot,point};
+                let value=long(c,out,kept,rest)?;
+                return Ok(Some(value));
+            } else if d!=48 {
+                more=true;
+            }
+        } else if b==46&&!dot {
+            dot=true;
+            point=count;
         } else {
             break;
         }
-        b = c.get();
+        b=c.get();
     }
-    if !dot {
-        point = count;
-    }
+    if !dot {point=count;}
     if !seen {
-        if !hex {
-            return refuse(c);
-        }
+        if !hex {return refuse(c);}
         c.unget();
         return Err(Fail::Match);
     }
-    let mark = if hex { b'p' } else { b'e' };
-    let e = if b | 32 == i32::from(mark) {
+    let mark:u8=if hex {112} else {101};
+    let e=if b|32==mark as i32 {
         exponent(c)?
     } else {
         c.unget();
         0
     };
-    if kept == 0 {
-        out.push(b'0');
+    if kept==0 {
+        out.push(48);
         return Ok(None);
     }
     if more {
-        out.push(b'1');
-        kept += 1;
+        out.push(49);
+        kept+=1;
     }
-    let scale = scale(point, e, kept, hex);
-    if scale != 0 {
-        let (sign, digits) = scale_text(scale);
+    let scale=scale(point,e,kept,hex);
+    if scale!=0 {
+        let (sign,digits)=scale_text(scale);
         out.push(mark);
         out.push(sign);
-        for b in digits.into_iter().skip_while(|&b| b == b'0') {
-            out.push(b);
+        let mut i=0;
+        while i<7&&digits[i]==48
+            invariant i<=7
+            decreases 7-i
+        {i+=1;}
+        while i<7
+            invariant out.wf(),i<=7,out.len+7-i<=DIGITS+EXTRA
+            decreases 7-i
+        {
+            out.push(digits[i]);
+            i+=1;
         }
     }
     Ok(None)
 }
 /// Not inlined, so that other items do not need the stack of the digits.
 #[inline(never)]
-fn convert<S: Source>(c: &mut Item<S>, size: Size, assigned: bool) -> Result<FloatValue, Fail> {
-    let mut text = MaybeUninit::<[u8; DIGITS + EXTRA]>::uninit();
-    let mut token = Token {
-        p: text.as_mut_ptr().cast(),
-        len: 0,
-    };
-    if let Some(value) = lex(c, DIGITS, size == Size::Extended, &mut token)? {
-        return Ok(value);
-    }
-    let mut value = FloatValue { mant: 0, se: 0 };
-    // SAFETY: the token is initialized and valid.
-    unsafe {
-        if size == Size::Extended {
-            __velc_scan_float80(token.p, token.len, &mut value);
-        } else {
-            __velc_scan_float(
-                token.p,
-                token.len,
-                size == Size::Long,
-                assigned,
-                &mut value.mant,
-            );
-        }
-    }
-    Ok(value)
+fn convert<S:Source>(c:&mut Item<S>,size:Size,assigned:bool)->Result<FloatValue,Fail> {
+    let mut paper=Paper(MaybeUninit::uninit());
+    let mut token=Token{room:paper.room(),len:0};
+    if let Some(value)=lex(c,size==Size::Extended,&mut token)? {return Ok(value);}
+    Ok(convert_text(&token,size,assigned))
 }
 /// Read the open item. Integer sizes have no floating type.
-pub(super) fn value<S: Source>(
-    c: &mut Item<S>,
-    size: Size,
-    assigned: bool,
-) -> Result<FloatValue, Fail> {
+pub(super) fn value<S:Source>(c:&mut Item<S>,size:Size,assigned:bool)->Result<FloatValue,Fail> {
     match size {
-        Size::Int | Size::Long | Size::Extended => convert(c, size, assigned),
-        _ => Err(Fail::Match),
+        Size::Int|Size::Long|Size::Extended=>convert(c,size,assigned),
+        _=>Err(Fail::Match),
     }
+}
 }

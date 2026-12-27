@@ -2,14 +2,14 @@
 //! order of effects is that of musl: a directive reads, then allocates, then
 //! stores. Formats, arguments and destinations are the caller's obligation.
 #![allow(clippy::manual_range_contains)]
-use core::ffi::{CStr, c_char, c_void};
+use super::caller::{Room, Text};
+use core::ffi::{c_char, c_void};
+use core::ptr::null_mut;
 use vstd::prelude::*;
 mod item;
 mod real;
 mod text;
-use item::{Item, Source, Text};
-const EINVAL: i32 = 22;
-const ERANGE: i32 = 34;
+use item::{Chars, Item, Source};
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
     fn flockfile(f: *mut c_void);
@@ -56,6 +56,8 @@ impl VaList {
     }
 }
 verus! {
+const EINVAL:i32=22;
+const ERANGE:i32=34;
 /// Append a digit to a field width, which stops at the largest int.
 fn width_digit(old:usize,d:u8)->(r:usize)
     requires old<=i32::MAX,d<10
@@ -164,6 +166,7 @@ fn listed(c:u8)->(r:bool)
 fn modifier(first:u8,second:u8)->(r:Option<(Size,usize)>)
     ensures
         r.is_some() ==> r.unwrap().1<=2,
+        r.is_some() && r.unwrap().1==2 ==> second!=0,
         first==104 ==> r==Some(if second==104{(Size::Byte,2usize)}else{(Size::Short,1usize)}),
         first==108 ==> r==Some(if second==108{(Size::LongLong,2usize)}else{(Size::Long,1usize)}),
         first==106 ==> r==Some((Size::LongLong,1usize)),
@@ -225,273 +228,388 @@ fn alloc_extent(n:usize,wide:bool)->(r:Option<usize>)
     else if wide{Some(n*4)}else{Some(n)}
 }
 }
+verus! {
+/// Byte `k` of a string, which a zero ends.
 #[inline(always)]
-fn at(s: &[u8], k: usize) -> u8 {
-    s.get(k).copied().unwrap_or(0)
-}
-fn errno(e: i32) {
-    unsafe { __errno_location().write(e) };
+fn at(s:&[u8],k:usize)->(r:u8)
+    ensures k<s@.len() ==> r==s@[k as int],k>=s@.len() ==> r==0
+{if k<s.len() {s[k]} else {0}}
+#[verifier::external_body]
+fn errno(e:i32) {
+    // SAFETY: the runtime owns one slot for each thread.
+    unsafe {__errno_location().write(e)};
 }
 /// Why a scan stops: only the first one can make the result -1.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Fail {
-    Input,
-    Match,
+#[derive(Clone,Copy,PartialEq,Eq)]
+enum Fail {Input,Match}
+global layout u16 is size==2,align==2;
+global layout u32 is size==4,align==4;
+global layout u64 is size==8,align==8;
+/// The bytes of an object of this size.
+spec fn extent(size:Size)->int {
+    match size {Size::Byte=>1,Size::Short=>2,Size::Int=>4,Size::Long=>8,Size::LongLong=>8,Size::Extended=>16}
+}
+/// A destination can be null, or an object of this size is there.
+spec fn fits(d:*mut u8,size:Size)->bool {
+    d@.addr==0 || d@.addr as int%extent(size)==0 && d@.addr+extent(size)<=usize::MAX
 }
 /// Nothing is stored in a null destination or for `L`.
-unsafe fn store(d: *mut u8, size: Size, v: u64) {
-    if d.is_null() {
-        return;
-    }
+///
+/// # Safety
+/// `d` is null or an object of this size, which nobody else uses.
+unsafe fn store(d:*mut u8,size:Size,v:u64)
+    requires fits(d,size)
+{
+    if d.addr()==0 {return;}
     match size {
-        Size::Byte => unsafe { d.write(v as u8) },
-        Size::Short => unsafe { d.cast::<u16>().write(v as u16) },
-        Size::Int => unsafe { d.cast::<u32>().write(v as u32) },
-        Size::Long | Size::LongLong => unsafe { d.cast::<u64>().write(v) },
-        Size::Extended => {}
+        Size::Byte=>{
+            let mut to=unsafe {Room::new(d,1)};
+            to.set(0,v as u8);
+        }
+        Size::Short=>{
+            let mut to=unsafe {Room::new(d as *mut u16,1)};
+            to.set(0,v as u16);
+        }
+        Size::Int=>{
+            let mut to=unsafe {Room::new(d as *mut u32,1)};
+            to.set(0,v as u32);
+        }
+        Size::Long|Size::LongLong=>{
+            let mut to=unsafe {Room::new(d as *mut u64,1)};
+            to.set(0,v);
+        }
+        Size::Extended=>{}
     }
 }
 #[repr(C)]
-#[derive(Clone, Copy)]
-struct FloatValue {
-    mant: u64,
-    se: u64,
+#[derive(Clone,Copy)]
+struct FloatValue {mant:u64,se:u64}
+/// Store a long double.
+///
+/// # Safety
+/// `d` is an object of 16 bytes, which nobody else uses.
+#[cfg(target_arch = "aarch64")]
+unsafe fn store_extended(d:*mut u8,val:FloatValue)
+    requires d@.addr!=0,fits(d,Size::Extended)
+{
+    let mut to=unsafe {Room::new(d as *mut u64,2)};
+    to.set(0,val.mant);
+    to.set(1,val.se);
 }
-const _: () = assert!(core::mem::size_of::<FloatValue>() == 16);
-
-unsafe fn write_fp(dest: *mut u8, size: Size, val: FloatValue) {
-    if dest.is_null() {
-        return;
-    }
-    if size != Size::Extended {
-        return unsafe { store(dest, size, val.mant) };
-    }
-    #[cfg(target_arch = "aarch64")]
-    // SAFETY: the binary128 object is 16 writable, possibly unaligned bytes.
-    unsafe {
-        dest.cast::<[u64; 2]>().write_unaligned([val.mant, val.se]);
-    }
-    // The SysV object has an 80-bit payload. x87's tbyte store does
-    // not clobber the six ABI padding bytes or adjacent C objects.
-    #[cfg(target_arch = "x86_64")]
+/// Store a long double. The object has a payload of 80 bits; the store of x87
+/// leaves the six bytes behind them.
+///
+/// # Safety
+/// `d` is an object of 16 bytes, which nobody else uses.
+#[cfg(target_arch = "x86_64")]
+#[verifier::external_body]
+unsafe fn store_extended(d:*mut u8,val:FloatValue)
+    requires d@.addr!=0,fits(d,Size::Extended)
+{
+    // SAFETY: the contract.
     unsafe {
         core::arch::asm!("fld tbyte ptr [{src}]","fstp tbyte ptr [{dst}]",
-        src=in(reg)&val,dst=in(reg)dest,options(nostack,preserves_flags));
+        src=in(reg)&val,dst=in(reg)d,options(nostack,preserves_flags));
     }
 }
+/// # Safety
+/// As for `store`.
+unsafe fn write_fp(dest:*mut u8,size:Size,val:FloatValue)
+    requires fits(dest,size)
+{
+    if dest.addr()==0 {return;}
+    match size {
+        Size::Extended=>unsafe {store_extended(dest,val)},
+        _=>unsafe {store(dest,size,val.mant)},
+    }
+}
+/// The value of a digit, or 36.
+#[inline(always)]
+fn worth(b:i32)->(r:u64)
+    ensures r<=36
+{if b<0 {36} else {decode(b as u8)}}
 
 /// Read the open item as an integer. An unfinished `0x` leaves errno alone.
 /// Blanks can only be in front if reading failed while they were skipped.
-fn integer<S: Source>(c: &mut Item<S>, mut base: u64) -> Result<u64, Fail> {
-    let digit = |b: i32| if b < 0 { 36 } else { decode(b as u8) };
-    let mut b = c.solid();
-    let negative = b == i32::from(b'-');
-    if negative || b == i32::from(b'+') {
-        b = c.get();
-    }
-    if (base == 0 || base == 16) && b == i32::from(b'0') {
-        b = c.get();
-        if b | 32 == i32::from(b'x') {
-            b = c.get();
-            if digit(b) >= 16 {
+#[verifier::exec_allows_no_decreases_clause]
+fn integer<S:Source>(c:&mut Item<S>,base:u64)->Result<u64,Fail>
+    requires base==0 || 2<=base<=36
+{
+    let mut base=base;
+    let mut b=c.solid();
+    let negative=b==45;
+    if negative || b==43 {b=c.get();}
+    if (base==0 || base==16) && b==48 {
+        b=c.get();
+        if b|32==120 {
+            b=c.get();
+            if worth(b)>=16 {
                 c.unget();
                 return Err(Fail::Match);
             }
-            base = 16;
-        } else if base == 0 {
-            base = 8;
+            base=16;
+        } else if base==0 {
+            base=8;
         }
     } else {
-        if base == 0 {
-            base = 10;
-        }
-        if digit(b) >= base {
+        if base==0 {base=10;}
+        if worth(b)>=base {
             c.unget();
             errno(EINVAL);
             return Err(Fail::Match);
         }
     }
-    let mut sum = Sum::new(base);
-    loop {
-        let d = digit(b);
-        if d >= base {
-            break;
-        }
+    let mut sum=Sum::new(base);
+    loop
+        invariant sum.wf(),sum.base==base
+    {
+        let d=worth(b);
+        if d>=base {break;}
         sum.push(d);
-        b = c.get();
+        b=c.get();
     }
     c.unget();
-    if sum.over {
-        errno(ERANGE);
-    }
+    if sum.over {errno(ERANGE);}
     Ok(sum.signed(negative))
 }
 /// Read the open item as the number that `code` names and store it.
-unsafe fn number<S: Source>(
-    c: &mut Item<S>,
-    code: u8,
-    size: Size,
-    dest: *mut u8,
-) -> Result<(), Fail> {
-    let Some(base) = radix(code) else {
-        let value = real::value(c, size, !dest.is_null())?;
-        unsafe { write_fp(dest, size, value) };
+///
+/// # Safety
+/// As for `store`; a pointer has the size of `long`.
+unsafe fn number<S:Source>(c:&mut Item<S>,code:u8,size:Size,dest:*mut u8)->Result<(),Fail>
+    requires fits(dest,if code==112{Size::Long}else{size})
+{
+    let Some(base)=radix(code) else {
+        let value=real::value(c,size,dest.addr()!=0)?;
+        unsafe {write_fp(dest,size,value)};
         return Ok(());
     };
-    let size = if code == b'p' { Size::Long } else { size };
-    let value = integer(c, base)?;
-    unsafe { store(dest, size, value) };
+    let size=if code==112 {Size::Long} else {size};
+    let value=integer(c,base)?;
+    unsafe {store(dest,size,value)};
     Ok(())
 }
 
 struct Spec {
     /// An argument by number, counted from the next one, which stays next.
-    position: Option<u8>,
-    discard: bool,
-    width: usize,
-    allocate: bool,
-    size: Size,
-    code: u8,
+    position:Option<u8>,
+    discard:bool,
+    width:usize,
+    allocate:bool,
+    size:Size,
+    code:u8,
 }
-impl Spec {
-    /// Parse the text after a percent sign up to the position of its
-    /// conversion. That may be any character after a length modifier.
-    fn parse(f: &[u8], p: &mut usize) -> Option<Self> {
-        let discard = at(f, *p) == b'*';
-        let mut position = None;
-        if discard {
-            *p += 1;
-        } else if let d @ b'0'..=b'9' = at(f, *p)
-            && at(f, *p + 1) == b'$'
-        {
-            position = Some(d - b'0');
-            *p += 2;
+/// Parse the text after a percent sign up to the position of its conversion.
+/// That may be any character after a length modifier.
+fn directive(f:&[u8],p:&mut usize)->(r:Option<Spec>)
+    requires *old(p)<=f@.len()<usize::MAX,forall|i:int| 0<=i<f@.len() ==> #[trigger] f@[i]!=0
+    ensures *final(p)<=f@.len(),r.is_some() ==> (r.unwrap().code==0)==(*final(p)==f@.len())
+{
+    let discard=at(f,*p)==42;
+    let mut position=None;
+    let d=at(f,*p);
+    if discard {
+        *p+=1;
+    } else if d>=48&&d<=57&&at(f,*p+1)==36 {
+        position=Some(d-48);
+        *p+=2;
+    }
+    let mut width=0;
+    let mut c=at(f,*p);
+    while c>=48&&c<=57
+        invariant *p<=f@.len()<usize::MAX,width<=i32::MAX,
+            *p<f@.len() ==> c==f@[*p as int],*p==f@.len() ==> c==0
+        decreases f@.len()-*p
+    {
+        width=width_digit(width,c-48);
+        *p+=1;
+        c=at(f,*p);
+    }
+    let allocate=c==109;
+    if allocate {*p+=1;}
+    let first=at(f,*p);
+    let second=if *p<f.len() {at(f,*p+1)} else {0};
+    let (mut size,length)=modifier(first,second)?;
+    *p+=length;
+    let mut code=at(f,*p);
+    if code==83||code==67 {
+        code+=32;
+        size=Size::Long;
+    }
+    Some(Spec{position,discard,width,allocate,size,code})
+}
+
+/// The arguments of a call: a pointer for each conversion that stores.
+#[verifier::external_body]
+struct Args<'a>(&'a mut VaList);
+impl<'a> Args<'a> {
+    /// The next argument.
+    ///
+    /// # Safety
+    /// The caller gave another pointer.
+    #[verifier::external_body]
+    unsafe fn next(&mut self)->*mut u8 {
+        // SAFETY: the contract.
+        unsafe {self.0.take()}
+    }
+    /// The argument `position` places on, which must not be the last that is taken.
+    ///
+    /// # Safety
+    /// The caller gave as many more pointers.
+    #[verifier::external_body]
+    unsafe fn numbered(&self,position:u8)->*mut u8 {
+        let mut args=*self.0;
+        for _ in 1..position {
+            // SAFETY: the contract.
+            unsafe {args.take()};
         }
-        let mut width = 0;
-        while let c @ b'0'..=b'9' = at(f, *p) {
-            width = width_digit(width, c - b'0');
-            *p += 1;
-        }
-        let allocate = at(f, *p) == b'm';
-        if allocate {
-            *p += 1;
-        }
-        let (mut size, length) = modifier(at(f, *p), at(f, *p + 1))?;
-        *p += length;
-        let mut code = at(f, *p);
-        if matches!(code, b'S' | b'C') {
-            code |= 32;
-            size = Size::Long;
-        }
-        Some(Self {
-            position,
-            discard,
-            width,
-            allocate,
-            size,
-            code,
-        })
+        // SAFETY: the contract.
+        unsafe {args.take()}
     }
 }
 
-unsafe fn scan<S: Source>(
-    c: &mut Item<S>,
-    f: &[u8],
-    args: &mut VaList,
-    matches: &mut i32,
-) -> Result<(), Fail> {
-    let mut p = 0;
-    let mut read = 0;
-    while p < f.len() {
-        let b = at(f, p);
+/// Follow the format.
+///
+/// # Safety
+/// The arguments are pointers to what the format names, big enough for each
+/// item, and nobody else uses these objects.
+#[verifier::exec_allows_no_decreases_clause]
+unsafe fn scan<S:Source>(c:&mut Item<S>,f:&[u8],args:&mut Args<'_>,matches:&mut i32)->Result<(),Fail>
+    requires f@.len()<usize::MAX,forall|i:int| 0<=i<f@.len() ==> #[trigger] f@[i]!=0
+{
+    let mut p:usize=0;
+    let mut read:usize=0;
+    while p<f.len()
+        invariant p<=f@.len()<usize::MAX,forall|i:int| 0<=i<f@.len() ==> #[trigger] f@[i]!=0
+    {
+        let b=at(f,p);
         if space(b) {
-            while space(at(f, p)) {
-                p += 1;
-            }
-            read += c.skip();
+            while space(at(f,p))
+                invariant p<=f@.len()<usize::MAX
+                decreases f@.len()-p
+            {p+=1;}
+            read=read.wrapping_add(c.skip());
             continue;
         }
-        p += 1;
-        if b != b'%' || at(f, p) == b'%' {
+        p+=1;
+        if b!=37||at(f,p)==37 {
             c.open(0);
-            let got = if b == b'%' {
-                p += 1;
+            let got=if b==37 {
+                p+=1;
                 c.solid()
             } else {
                 c.get()
             };
-            if got != i32::from(b) {
+            if got!=b as i32 {
                 c.unget();
-                return Err(if got < 0 { Fail::Input } else { Fail::Match });
+                return Err(if got<0 {Fail::Input} else {Fail::Match});
             }
-            read += c.count;
+            read=read.wrapping_add(c.taken());
             continue;
         }
-        let Spec {
-            position,
-            discard,
-            mut width,
-            allocate,
-            size,
-            code,
-        } = Spec::parse(f, &mut p).ok_or(Fail::Input)?;
-        // SAFETY: the format promises these pointer arguments.
-        let dest = if discard {
-            core::ptr::null_mut()
-        } else if let Some(position) = position {
-            let mut args = *args;
-            for _ in 1..position {
-                unsafe { args.take() };
-            }
-            unsafe { args.take() }
+        let Some(spec)=directive(f,&mut p) else {return Err(Fail::Input);};
+        let size=spec.size;
+        let code=spec.code;
+        let mut width=spec.width;
+        let dest=if spec.discard {
+            null_mut()
+        } else if let Some(position)=spec.position {
+            unsafe {args.numbered(position)}
         } else {
-            unsafe { args.take() }
+            unsafe {args.next()}
         };
-        p += 1;
-        match code {
-            b'n' => {
-                unsafe { store(dest, size, read as u64) };
-                continue;
-            }
-            b'c' => width = width.max(1),
-            b'[' => {}
-            _ => read += c.skip(),
+        if p<f.len() {p+=1;}
+        if code==110 {
+            unsafe {number_read(dest,size,read)};
+            continue;
+        }
+        if code==99 {
+            if width==0 {width=1;}
+        } else if code!=91 {
+            read=read.wrapping_add(c.skip());
         }
         c.open(width);
-        if c.get() < 0 {
-            return Err(Fail::Input);
-        }
+        if c.get()<0 {return Err(Fail::Input);}
         c.unget();
-        if matches!(code, b'c' | b's' | b'[') {
-            let mut set = text::Set::all();
-            if code == b's' {
+        if code==99||code==115||code==91 {
+            let mut set=text::Set::all();
+            if code==115 {
                 set.drop_blanks();
-            } else if code == b'[' {
-                p = set.parse(f, p).ok_or(Fail::Input)? + 1;
+            } else if code==91 {
+                let Some(end)=set.parse(f,p) else {return Err(Fail::Input);};
+                p=end+1;
             }
-            let chars = (code == b'c').then_some(width);
-            let allocate = allocate && !dest.is_null();
-            text::field(c, &set, chars, size == Size::Long, allocate, dest)?;
+            let chars=if code==99 {Some(width)} else {None};
+            let allocate=spec.allocate&&dest.addr()!=0;
+            unsafe {text::field(c,&set,chars,size==Size::Long,allocate,dest)}?;
         } else if listed(code) {
-            unsafe { number(c, code, size, dest) }?;
+            unsafe {converted(c,code,size,dest)}?;
         }
         // Any other character reads nothing and counts as a match.
-        read += c.count;
-        if !dest.is_null() {
-            *matches = matches.wrapping_add(1);
-        }
+        read=read.wrapping_add(c.taken());
+        if dest.addr()!=0 {*matches=matches.wrapping_add(1);}
     }
     Ok(())
 }
+/// The object that an argument points to.
+///
+/// # Safety
+/// The caller gave an object of the size that the format names.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn promised(dest:*mut u8,size:Size)
+    ensures fits(dest,size)
+{let _=(dest,size);}
+/// %n.
+///
+/// # Safety
+/// As for `promised`.
+#[inline(always)]
+unsafe fn number_read(dest:*mut u8,size:Size,read:usize) {
+    unsafe {promised(dest,size)};
+    unsafe {store(dest,size,read as u64)};
+}
+/// A number of the format.
+///
+/// # Safety
+/// As for `promised`.
+#[inline(always)]
+unsafe fn converted<S:Source>(c:&mut Item<S>,code:u8,size:Size,dest:*mut u8)->Result<(),Fail> {
+    unsafe {promised(dest,if code==112 {Size::Long} else {size})};
+    unsafe {number(c,code,size,dest)}
+}
+}
+const _: () = assert!(core::mem::size_of::<FloatValue>() == 16);
+/// # Safety
+/// `f` is a string and `args` a list of what it names.
 unsafe fn run<S: Source>(source: S, f: *const c_char, args: *mut VaList) -> i32 {
-    let f = unsafe { CStr::from_ptr(f) }.to_bytes();
+    // SAFETY: the contract.
+    let (f, mut args) = unsafe { (Text::bytes(f.cast()).slice(), Args(&mut *args)) };
     let mut matches = 0;
-    let end = unsafe { scan(&mut Item::new(source), f, &mut *args, &mut matches) };
+    // SAFETY: the contract.
+    let end = unsafe { scan(&mut Item::new(source), f, &mut args, &mut matches) };
     fail(matches, end == Err(Fail::Input))
 }
 
+verus! {
 /// A FILE that stays locked.
+#[verifier::external_body]
 struct Stream(*mut c_void);
+impl Source for &Stream {
+    #[verifier::external_body]
+    #[inline(always)]
+    fn read(&mut self)->i32 {
+        // SAFETY: a live stream, whose lock this thread has.
+        unsafe {__velc_wscan_get(self.0)}
+    }
+    #[verifier::external_body]
+    #[inline(always)]
+    fn back(&mut self,b:u8) {
+        // SAFETY: as for `read`.
+        unsafe {__velc_wscan_unget(i32::from(b),self.0)};
+    }
+}
+}
 impl Stream {
     unsafe fn hold(f: *mut c_void) -> Self {
         unsafe { flockfile(f) };
@@ -508,23 +626,13 @@ impl Drop for Stream {
         unsafe { funlockfile(self.0) };
     }
 }
-impl Source for &Stream {
-    #[inline(always)]
-    fn read(&mut self) -> i32 {
-        unsafe { __velc_wscan_get(self.0) }
-    }
-    #[inline(always)]
-    fn back(&mut self, b: u8) {
-        unsafe { __velc_wscan_unget(i32::from(b), self.0) };
-    }
-}
 
 /// # Safety
 /// Valid C input/format, va_list, and pointed-to output objects matching
 /// the conversion and sized for the full field.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vsscanf(s: *const c_char, f: *const c_char, args: *mut VaList) -> i32 {
-    unsafe { run(Text(s.cast()), f, args) }
+    unsafe { run(Chars::new(Text::bytes(s.cast())), f, args) }
 }
 /// # Safety
 /// Live FILE, valid format, va_list and writable destination fields matching the format.
@@ -577,7 +685,7 @@ unsafe extern "C" fn __velc_scan_wide_number(
     c.unget();
     match unsafe { number(&mut c, code, size, dest) } {
         Ok(()) => {
-            unsafe { count.write(blanks + c.count) };
+            unsafe { count.write(blanks + c.taken()) };
             1
         }
         Err(_) => 0,

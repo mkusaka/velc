@@ -1,12 +1,16 @@
 //! The items %c, %s and %[: bytes that a set admits, stored as they are or as
 //! wide characters. Width and membership concern the bytes.
+#![allow(clippy::collapsible_if, clippy::manual_unwrap_or_default)] // as the verifier reads them
+use super::super::caller::{Cells, Room, put};
+#[cfg(verus_keep_ghost)]
+use super::super::caller::{holds, inside, place, width};
 use super::item::{Item, Source};
 use super::{Fail, alloc_extend, alloc_extent, alloc_initial, decode_outcome, errno, observed};
 use core::ffi::c_void;
-use core::ptr;
+use core::ptr::null_mut;
 use vstd::prelude::*;
+use vstd::raw_ptr::{PointsTo, ptr_mut_write};
 
-const ENOMEM: i32 = 12;
 unsafe extern "C" {
     fn malloc(n: usize) -> *mut c_void;
     fn realloc(p: *mut c_void, n: usize) -> *mut c_void;
@@ -16,6 +20,7 @@ unsafe extern "C" {
 }
 
 verus! {
+const ENOMEM:i32=12;
 /// Whether the set text in `at..end` names `c`. A dash between two characters
 /// is a range; the upper end belongs to the set even if the range is empty.
 pub open spec fn names(f:Seq<u8>,at:int,end:int,c:u8)->bool
@@ -114,119 +119,276 @@ impl Set {
         Some(end)
     }
 }
+
+/// A unit in memory has so many bytes.
+spec fn unit(wide:bool)->int {if wide{4}else{1}}
+/// The right to the storage at `at`, which `malloc` or `realloc` gave.
+#[verifier::external_body]
+tracked struct Block {_p:core::marker::PhantomData<*mut u8>}
+impl Block {
+    uninterp spec fn at(self)->*mut u8;
+}
+/// Storage as bytes or as wide characters.
+#[allow(dead_code)] // Only the proof reads the fields.
+tracked struct Storage {bytes:Cells<u8>,words:Cells<i32>,block:Block}
+impl Storage {
+    /// This is storage at `at` for `n` units.
+    spec fn is(self,at:*mut u8,n:int,wide:bool)->bool {
+        &&& self.block.at()==at
+        &&& if wide {holds(self.words,at as *mut i32,n)} else {holds(self.bytes,at,n)}
+    }
+}
+/// Storage for `n` units instead of that for `cap`, whose units stay. No change if there
+/// is no memory.
+#[verifier::external_body]
+#[inline(always)]
+fn enlarge(at:&mut *mut u8,cap:&mut usize,n:usize,bytes:usize,wide:bool,Tracked(own):Tracked<&mut Option<Storage>>)->(r:bool)
+    requires 0<n,bytes==n*unit(wide),*old(cap)<n,
+        *old(cap)==0 ==> old(at)@.addr==0,
+        *old(cap)!=0 ==> *old(own) is Some && old(own)->0.is(*old(at),*old(cap) as int,wide)
+    ensures !r ==> *final(own)==*old(own) && *final(at)==*old(at) && *final(cap)==*old(cap),
+        r ==> *final(cap)==n && final(at)@.addr!=0 && *final(own) is Some
+            && final(own)->0.is(*final(at),n as int,wide)
+    opens_invariants none
+    no_unwind
+{
+    let _=wide;
+    // SAFETY: null, or a block of the allocator that goes away.
+    let new=unsafe {if at.is_null() {malloc(bytes)} else {realloc(at.cast(),bytes)}};
+    if new.is_null() {return false;}
+    *at=new.cast();
+    *cap=n;
+    true
+}
+/// Give storage back.
+#[verifier::external_body]
+#[inline(always)]
+fn give_back(at:*mut u8,cap:&mut usize,Tracked(own):Tracked<&mut Option<Storage>>)
+    requires *old(cap)!=0,*old(own) is Some,old(own)->0.block.at()==at
+    ensures *final(cap)==0,*final(own) is None
+    opens_invariants none
+    no_unwind
+{
+    *cap=0;
+    // SAFETY: a block of the allocator that nobody uses any more.
+    unsafe {free(at.cast())}
+}
+/// The array of the C caller, whose units up to `next` are used.
+#[verifier::external_body]
+tracked struct Array {_p:core::marker::PhantomData<*mut u8>}
+impl Array {
+    uninterp spec fn at(self)->*mut u8;
+    uninterp spec fn next(self)->int;
+}
+/// The array of the C caller.
+///
+/// # Safety
+/// `at` is null or an array, aligned, with a place for each unit of the item and for
+/// the zero behind it. Nobody else uses it.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn array(at:*mut u8)->(r:Tracked<Array>)
+    ensures r@.at()==at,r@.next()==0
+{
+    let _=at;
+    Tracked::assume_new()
+}
+/// The place of the next unit of the item. How long an item gets is not known, so the
+/// caller promises it for each unit.
+#[verifier::external_body]
+#[inline(always)]
+fn claim<T>(at:*mut u8,used:&mut usize,Tracked(array):Tracked<&mut Array>)->(r:Tracked<PointsTo<T>>)
+    requires at@.addr!=0,old(array).at()==at,old(array).next()==*old(used)
+    ensures final(array).at()==at,final(array).next()==*final(used),*final(used)==*old(used)+1,
+        at@.addr+*final(used)*width::<T>()<=usize::MAX,r@.ptr()==place(at as *mut T,*old(used) as int)
+    opens_invariants none
+    no_unwind
+{
+    let _=at;
+    *used=used.wrapping_add(1);
+    Tracked::assume_new()
+}
+/// Store unit `k` of storage.
+#[inline(always)]
+fn keep(at:*mut u8,k:usize,unit:i32,wide:bool,Ghost(cap):Ghost<int>,Tracked(own):Tracked<&mut Option<Storage>>)
+    requires k<cap,*old(own) is Some,old(own)->0.is(at,cap,wide)
+    ensures *final(own) is Some,final(own)->0.is(at,cap,wide)
+    opens_invariants none
+    no_unwind
+{
+    let tracked own=own.tracked_borrow_mut();
+    if wide {
+        put(at as *mut i32,k,unit,Ghost(cap),Tracked(&mut own.words));
+    } else {
+        put(at,k,unit as u8,Ghost(cap),Tracked(&mut own.bytes));
+    }
+}
+/// Store one element of the caller's array.
+#[inline(always)]
+fn put_one<T>(at:*mut T,k:usize,v:T,Tracked(cell):Tracked<PointsTo<T>>)
+    requires cell.ptr()==place(at,k as int),at@.addr+(k+1)*width::<T>()<=usize::MAX
+{
+    proof {
+        inside::<T>(at@.addr as int,k as int,k+1);
+    }
+    let tracked mut cell=cell;
+    ptr_mut_write(at.with_addr(at.addr()+k*size_of::<T>()),Tracked(&mut cell),v);
 }
 
 /// Where the units go: nowhere (null), the caller's array, or storage of `cap`
 /// units that is freed unless it is published.
-struct Room {
-    p: *mut u8,
-    cap: usize,
-    used: usize,
-    wide: bool,
+#[allow(dead_code)] // Only the proof reads two of the fields.
+struct Store {
+    at:*mut u8,
+    cap:usize,
+    used:usize,
+    wide:bool,
+    own:Tracked<Option<Storage>>,
+    array:Tracked<Array>,
+    /// The program has the storage now.
+    done:Ghost<bool>,
 }
-impl Room {
+impl Store {
+    #[verifier::type_invariant]
+    spec fn valid(self)->bool {
+        &&& self.cap==0&&!self.done@ ==> self.array@.at()==self.at && self.array@.next()==self.used
+        &&& self.cap!=0 ==> self.at@.addr!=0 && self.used<=self.cap && self.own@ is Some
+            && self.own@->0.is(self.at,self.cap as int,self.wide)
+    }
+    /// There is a place for one more unit.
+    spec fn free(self)->bool {!self.done@ && (self.cap!=0 ==> self.used<self.cap)}
     /// Make the storage `cap` units long, which is more than before.
-    fn resize(&mut self, cap: Option<usize>) -> Result<(), Fail> {
-        let bytes = cap.and_then(|n| alloc_extent(n, self.wide)).unwrap_or(0);
-        let p = if bytes == 0 {
+    fn resize(&mut self,cap:Option<usize>)->(r:Result<(),Fail>)
+        requires !old(self).done@,old(self).cap==0 ==> old(self).at@.addr==0 && old(self).used==0,
+            cap.is_some() ==> cap.unwrap()>old(self).cap
+        ensures r.is_ok() ==> final(self).free() && final(self).cap!=0,final(self).wide==old(self).wide,
+            final(self).used==old(self).used
+    {
+        proof {use_type_invariant(&*self);}
+        let n=match cap {Some(n)=>n,None=>0};
+        let bytes=match alloc_extent(n,self.wide) {Some(k)=>k,None=>0};
+        if bytes==0 {
             errno(ENOMEM);
-            ptr::null_mut()
-        } else if self.p.is_null() {
-            unsafe { malloc(bytes) }
-        } else {
-            unsafe { realloc(self.p.cast(), bytes) }
-        };
-        if p.is_null() {
             return Err(Fail::Input);
         }
-        self.p = p.cast();
-        self.cap = cap.unwrap_or(0);
-        Ok(())
+        if enlarge(&mut self.at,&mut self.cap,n,bytes,self.wide,Tracked(self.own.borrow_mut())) {Ok(())}
+        else {Err(Fail::Input)}
     }
+    /// Store a unit as the next one.
     #[inline(always)]
-    fn write(&mut self, unit: i32) {
-        // SAFETY: the caller's array suits the item; `push` keeps one unit of
-        // allocated storage free.
-        unsafe {
+    fn write(&mut self,unit:i32)
+        requires old(self).at@.addr!=0,old(self).free()
+        ensures final(self).at==old(self).at,final(self).cap==old(self).cap,final(self).wide==old(self).wide,
+            final(self).used==old(self).used+1,!final(self).done@
+    {
+        proof {use_type_invariant(&*self);}
+        let at=self.at;
+        let k=self.used;
+        if self.cap==0 {
             if self.wide {
-                self.p.cast::<i32>().add(self.used).write(unit);
+                let Tracked(cell)=claim::<i32>(at,&mut self.used,Tracked(self.array.borrow_mut()));
+                put_one(at as *mut i32,k,unit,Tracked(cell));
             } else {
-                self.p.add(self.used).write(unit as u8);
+                let Tracked(cell)=claim::<u8>(at,&mut self.used,Tracked(self.array.borrow_mut()));
+                put_one(at,k,unit as u8,Tracked(cell));
             }
+            return;
         }
+        keep(at,k,unit,self.wide,Ghost(self.cap as int),Tracked(self.own.borrow_mut()));
+        self.used=k+1;
     }
     #[inline(always)]
-    fn push(&mut self, unit: i32) -> Result<(), Fail> {
-        if self.p.is_null() {
-            return Ok(());
-        }
+    fn push(&mut self,unit:i32)->(r:Result<(),Fail>)
+        requires old(self).free()
+        ensures r.is_ok() ==> final(self).free()
+    {
+        if self.at.addr()==0 {return Ok(());}
         self.write(unit);
-        self.used += 1;
-        if self.used == self.cap {
+        if self.used==self.cap {
             self.resize(alloc_extend(self.cap))?;
         }
         Ok(())
     }
 }
-impl Drop for Room {
+impl Store {
+    /// The storage, which is the program's from now on.
     #[inline(always)]
-    fn drop(&mut self) {
-        if self.cap != 0 {
-            unsafe { free(self.p.cast()) };
-        }
+    fn publish(&mut self)->*mut u8 {
+        proof {use_type_invariant(&*self);}
+        self.done=Ghost(true);
+        self.cap=0;
+        self.at
     }
+}
+impl Drop for Store {
+    #[inline(always)]
+    fn drop(&mut self)
+        opens_invariants none
+        no_unwind
+    {
+        proof {use_type_invariant(&*self);}
+        self.done=Ghost(true);
+        if self.cap!=0 {give_back(self.at,&mut self.cap,Tracked(self.own.borrow_mut()));}
+    }
+}
+/// The next character of a multibyte string, or why there is none.
+#[verifier::external_body]
+#[inline(always)]
+fn feed(b:u8,unit:&mut i32,state:&mut [u32;2])->usize {
+    // SAFETY: references to one byte, one character and a state.
+    unsafe {mbrtowc(unit,&b,1,state)}
+}
+/// Whether the last character is complete.
+#[verifier::external_body]
+#[inline(always)]
+fn complete(state:&[u32;2])->bool {
+    // SAFETY: a reference to a state.
+    unsafe {mbsinit(state)!=0}
 }
 
 /// Read the open item, which is `width` bytes for %c. `dest` is null, an
 /// array, or with `allocate` a slot for the storage.
-pub(super) fn field<S: Source>(
-    c: &mut Item<S>,
-    set: &Set,
-    chars: Option<usize>,
-    wide: bool,
-    allocate: bool,
-    dest: *mut u8,
-) -> Result<(), Fail> {
-    let mut room = Room {
-        p: dest,
-        cap: 0,
-        used: 0,
-        wide,
-    };
+///
+/// # Safety
+/// `dest` is as said, big enough for the item, and nobody else uses it.
+#[verifier::exec_allows_no_decreases_clause]
+pub(super) unsafe fn field<S:Source>(c:&mut Item<S>,set:&Set,chars:Option<usize>,wide:bool,allocate:bool,dest:*mut u8)
+    ->Result<(),Fail>
+{
+    let at=if allocate {null_mut()} else {dest};
+    let array=unsafe {array(at)};
+    let mut store=Store{at,cap:0,used:0,wide,own:Tracked(None),array,done:Ghost(false)};
     if allocate {
-        room.p = ptr::null_mut();
-        room.resize(alloc_initial(chars))?;
+        store.resize(alloc_initial(chars))?;
     }
-    let mut state = [0; 2];
-    loop {
-        let b = c.get();
-        if b < 0 || !set.contains(b as u8) {
-            break;
-        }
-        let mut unit = b;
+    let mut state=[0u32;2];
+    loop
+        invariant store.free()
+    {
+        let b=c.get();
+        if b<0 || !set.contains(b as u8) {break;}
+        let mut unit=b;
         if wide {
-            match decode_outcome(unsafe { mbrtowc(&mut unit, &(b as u8), 1, &mut state) }) {
-                0 => return Err(Fail::Input),
-                1 => continue,
-                _ => {}
-            }
+            let outcome=decode_outcome(feed(b as u8,&mut unit,&mut state));
+            if outcome==0 {return Err(Fail::Input);}
+            if outcome==1 {continue;}
         }
-        room.push(unit)?;
+        store.push(unit)?;
     }
     // The byte that ends the item inside of a character stays consumed.
-    if wide && unsafe { mbsinit(&state) } == 0 {
-        return Err(Fail::Input);
-    }
+    if wide && !complete(&state) {return Err(Fail::Input);}
     c.unget();
-    if c.count == 0 || chars.is_some_and(|n| n != c.count) {
-        return Err(Fail::Match);
+    if c.taken()==0 {return Err(Fail::Match);}
+    if let Some(n)=chars {
+        if n!=c.taken() {return Err(Fail::Match);}
     }
-    if chars.is_none() && !room.p.is_null() {
-        room.write(0);
+    if chars.is_none() && store.at.addr()!=0 {
+        store.write(0);
     }
     if allocate {
-        room.cap = 0;
-        unsafe { dest.cast::<*mut u8>().write(room.p) };
+        let mut slot=unsafe {Room::new(dest as *mut *mut u8,1)};
+        slot.set(0,store.publish());
     }
     Ok(())
+}
 }

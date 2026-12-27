@@ -12,9 +12,13 @@ results, errno, order of effects and stream position.
 - `lib.rs`: format grammar, integers, arguments and entry points. The wide
   scanner of velc-stdio reads its numbers through `__velc_scan_wide_number`.
 
-Verus proves the digit, width, scale, storage and set arithmetic and the
-modifier table. Pointers, argument lists, FILE access and the composition of
-the scan loop are trusted.
+Verus proves the whole engine from the format to the stores: every read of the
+format and of the input is in it, every store has the size that the format
+names, an allocated item has one owner until it is given to the caller or
+freed, and the loops over a string end. It does not prove which value comes
+out, except for the arithmetic of digits, widths and scales. Trusted are the
+argument list, the stream, `malloc`, `realloc`, `free`, `mbrtowc` and the calls
+of velc-strtod.
 
 Where musl has undefined behaviour:
 
