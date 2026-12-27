@@ -188,8 +188,27 @@ static void commands(void)
 	chdir("/"); char cmd[100]; snprintf(cmd, sizeof cmd, "/bin/rm -rf %s", dir); fflush(stdout); system(cmd);
 }
 
-int main(void)
+/* A last header without data, with garbage in its padding. CMSG_NXTHDR of musl
+   ends one header early there, so its padding goes to the kernel: EINVAL. */
+static void padding(void)
 {
+	int s[2]; socketpair(AF_UNIX, SOCK_DGRAM, 0, s);
+	for (int before = 0; before < 3; before++) {
+		union { struct cmsghdr h; char b[200]; } c; memset(&c, 0xff, sizeof c);
+		size_t at = 0;
+		for (int k = 0; k <= before; k++) {
+			struct cmsghdr *h = (void *)(c.b + at); int n = k < before ? 4 : 0;
+			h->cmsg_len = CMSG_LEN(n); h->cmsg_level = SOL_SOCKET; h->cmsg_type = SCM_RIGHTS;
+			memcpy(CMSG_DATA(h), &(int){ 1 }, n); at += CMSG_SPACE(n);
+		}
+		struct iovec v = { "x", 1 }; struct msghdr m = { .msg_iov = &v, .msg_iovlen = 1, .msg_control = c.b, .msg_controllen = at };
+		errno = 0; printf("after %d %zd %d\n", before, sendmsg(s[0], &m, MSG_DONTWAIT), errno);
+	}
+}
+
+int main(int argc, char **argv)
+{
+	if (argc > 1) { padding(); return 0; }
 	configuration(); wide(); messages(); addresses(); terminals(); commands();
 	return 0;
 }

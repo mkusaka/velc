@@ -41,6 +41,7 @@ TESTS = {
     "patterns": [],
     "catalogs": [],
     "bounds": [],
+    "bounds padding": [],
     "admin": [*NS, "-pf", "--mount-proc"],
     "ids": [*ROOT, "-pf", "--mount-proc"],
     "clone": [],
@@ -93,8 +94,9 @@ def circle(name, ends=()):
     return lines
 
 
-# What velc has to print where musl does not end. musl does not run these.
+# What velc has to print where musl does not end or is wrong. musl does not run these.
 FIXED = {
+    "bounds padding": ["after 0 1 0", "after 1 1 0", "after 2 1 0", "exit 0"],
     "translations circles": [
         *circle("circle0"), *circle("circle1"),
         *circle("circle2", {"<%X>": "<%X> 4 [<23>] 4 [<23>] 4"}), "exit 0"],
