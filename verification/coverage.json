@@ -3909,6 +3909,7 @@
     "anchors": [
       "thread_sync_extra::once_state",
       "thread_sync_extra::registered",
+      "thread_sync_extra::told",
       "thread_sync_extra::next_phase",
       "thread_sync_extra::barrier_limit",
       "thread_sync_extra::barrier_route",

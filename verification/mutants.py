@@ -173,6 +173,7 @@ ROWS = [
     # A round begins before all have left the last one, or with the wrong counts.
     ("thread_sync_extra", "standalone.rs", "meet", "if n == 0 {", "if n != 0 {"),
     ("thread_sync_extra", "standalone.rs", "register", "if serial {", "if !serial {"),
+    ("thread_sync_extra", "standalone.rs", "told", "{if op==0 {", "{if op!=0 {"),
     ("thread_sync_extra", "standalone.rs", "register", "&b.arrived, next,", "&b.arrived, leaving,"),
     ("thread_sync_extra", "standalone.rs", "register", "&b.leaving, leaving,", "&b.leaving, limit,"),
     ("thread_sync_extra", "standalone.rs", "register", "&b.entering, leaving,", "&b.entering, limit,"),

@@ -157,6 +157,13 @@ fn registered(arrived:u32,limit:u32)->(r:(bool,u32,u32))
  else { r.1 as int==arrived as int+1 && r.1<=limit && r.2==0 }
 {if arrived==limit {(true,0,limit+1)}else{(false,arrived+1,0)}}
 
+/// Whether the thread gets PTHREAD_BARRIER_SERIAL_THREAD. As in musl that is the first
+/// thread of a private barrier and the last of a shared one.
+#[inline(always)]
+fn told(arrived:u32,limit:u32,op:usize)->(r:bool)
+ ensures r==if op==0 {arrived==limit}else{arrived==0}
+{if op==0 {arrived==limit}else{arrived==0}}
+
 #[inline(always)]
 fn next_phase(s:u32)->(r:u32)
  requires s<=1
@@ -825,17 +832,17 @@ spec fn stays(ticket: Place, inner: Inner, k: RoundNames) -> bool {
 }
 
 /// Adds the thread to the round, and begins the next one if it is the last. It
-/// has the gate.
+/// has the gate. The second answer is the one of `told`.
 #[inline(always)]
 fn register(b: &Barrier, route: (u32, usize), phase: u32, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rounds>,
-    Tracked(desk): Tracked<Desk>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: (bool, Tracked<Desk>, Tracked<(Place, Inner)>))
+    Tracked(desk): Tracked<Desk>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: (bool, bool, Tracked<Desk>, Tracked<(Place, Inner)>))
     requires
         turns(b, rounds, inv), rests(desk, rounds.constant(), seen_by(*old(eyes), rounds.constant())), desk.stage@.clear, route.0 == b.limit_minus_one % 0x80000000,
         route.0 <= 0x7ffffffe, route.1 == 0 || route.1 == 128, phase == desk.stage@.round % 2, desk.stage@.round >= 0, calm(*old(eyes)),
     ensures
         calm(*final(eyes)),
-        rests(r.1@, rounds.constant(), seen_by(*final(eyes), rounds.constant())), wider(*old(eyes), *final(eyes)),
-        stays(r.2@.0, r.2@.1, rounds.constant()), r.2@.0.value().go == r.0, r.2@.0.value().round == desk.stage@.round,
+        rests(r.2@, rounds.constant(), seen_by(*final(eyes), rounds.constant())), wider(*old(eyes), *final(eyes)),
+        stays(r.3@.0, r.3@.1, rounds.constant()), r.3@.0.value().go == r.0, r.3@.0.value().round == desk.stage@.round,
 {
     let (limit, op) = route;
     let ghost k = rounds.constant();
@@ -873,7 +880,7 @@ fn register(b: &Barrier, route: (u32, usize), phase: u32, Tracked(inv): Tracked<
         });
         rouse(name_of(&b.phase), barrier_wake(op));
     }
-    (serial, Tracked(desk), Tracked((ticket, inner)))
+    (serial, told(arrived, limit, op), Tracked(desk), Tracked((ticket, inner)))
 }
 
 /// Waits until the round is full.
@@ -1015,15 +1022,15 @@ fn meet(b: &Barrier, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rou
     // while any participant still needs to observe the current phase toggle.
     let tracked desk = desk.tracked_unwrap();
     let phase = current(b, Tracked(inv), Tracked(rounds), Tracked(&desk), Tracked(eyes));
-    let (serial, Tracked(desk), Tracked(stay)) = register(b, (limit, op), phase, Tracked(inv), Tracked(rounds), Tracked(desk), Tracked(eyes));
+    let (serial, answer, Tracked(desk), Tracked(stay)) = register(b, (limit, op), phase, Tracked(inv), Tracked(rounds), Tracked(desk), Tracked(eyes));
     let tracked (mut ticket, inner) = stay;
     let Tracked(mine) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(mine.tracked_unwrap()), Tracked(desk), Tracked(eyes));
     if !serial {
-        let Tracked(told) = await_turn(b, op, phase, Tracked(rounds), Tracked(ticket), Tracked(eyes));
-        proof { ticket = told; }
+        let Tracked(turned) = await_turn(b, op, phase, Tracked(rounds), Tracked(ticket), Tracked(eyes));
+        proof { ticket = turned; }
     }
     depart(b, op, Tracked(inv), Tracked(rounds), Tracked((ticket, inner)), Tracked(call), Tracked(eyes));
-    (serial, Tracked(mine))
+    (answer, Tracked(mine))
 }
 
 /// The phase of the round that the owner of the gate comes to.
@@ -1063,9 +1070,9 @@ pub unsafe extern "C" fn pthread_barrier_wait(p: *mut Barrier) -> (r: i32)
     let tracked mut eyes = comer.body.eyes;
     let tracked share = no_share(inv.constant().lock.book);
     let ghost me = share.id();
-    let (serial, Tracked(_share)) = meet(b, Tracked(inv), Tracked(rounds), Tracked(share), Tracked(call), Tracked(&mut eyes));
+    let (answer, Tracked(_share)) = meet(b, Tracked(inv), Tracked(rounds), Tracked(share), Tracked(call), Tracked(&mut eyes));
     assert(_share.id() == me && holds(_share, inv, nothing()) && calm(eyes));
-    if serial { -1 } else { 0 }
+    if answer { -1 } else { 0 }
 }
 }
 

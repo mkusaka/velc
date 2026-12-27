@@ -296,7 +296,7 @@ const TAKEN: u32 = 16;
 """ + calls(unit) + replace(functions(unit, "spin_wait spin_give_back spin_try told_spin live_spin pthread_spin_lock pthread_spin_trylock"
                                          " pthread_spin_unlock relax"), pause)
         + functions(unit, "once_state once_restore once_notify live_once look begin_once wake_waiters leave_once end_once"
-                " gate_handoff gate_waiting barrier_wake barrier_route registered next_phase"
+                " gate_handoff gate_waiting barrier_wake barrier_route registered told next_phase"
                 " last_leaver enter unpark give_back gate_lock gate_unlock live_barrier doze rouse name_of"
                 " count_left current register await_turn depart meet")
           .replace("a: *const u32,", "a: *const AtomicU32,").replace("-> *const u32", "-> *const AtomicU32").replace("a.as_ptr()", "a")
