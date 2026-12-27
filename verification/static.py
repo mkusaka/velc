@@ -249,9 +249,9 @@ units = {
     "sync": (66, {
         "": "wait_in_crowd wake_crowd enter leave take __pthread_rwlock_unlock", "state": "count attempt leave announce announcement_preserves_conflict choose sharing command deadline waited fresh_attribute configure shared_value pthread_rwlockattr_destroy pthread_rwlock_destroy",
     }),
-    "getopt": (17, {
+    "getopt": (50, {
         "": ("required error_code next_index rotated_index mode selected reset_state short_position "
-             "consume_cluster add_match option_class token_width prefix_kind long_match token_size"),
+             "consume_cluster add_match option_class kind token_width prefix_kind occurs permute"),
     }),
     "linux": (50, {
         "locks": "plan unlocked owner",
@@ -364,7 +364,6 @@ trust = {
     ("pie","standalone"): {"header", "program", "dynamic", "relocation", "packed", "adjust", "publish", "seal"},
     ("dup","standalone"): {"allocate"},
     ("env","decisions"): {"environment", "enlarge"},  # what environ has, and realloc
-    ("getopt", "standalone"): {"view", "read_at"},
     ("posix", "vdso"): {"load"},  # one byte at a proven offset of the kernel's image; its contract promises nothing
     ("regex", "heap"): {"obtain", "resize", "release"},  # C malloc, realloc and free with the promises of the allocator
     ("regex", "object"): {"fields", "kept", "lent"},  # the regex_t of the C caller, before and after regcomp

@@ -8,6 +8,9 @@ use vstd::prelude::*;
 #[path = "../../velc-mb/src/translate.rs"]
 mod translate;
 use translate::{LC_MESSAGES, translated};
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
+use caller::{Text, at, at_mut};
 type S = *mut c_char;
 type Av = *const S;
 #[repr(C)]
@@ -107,97 +110,156 @@ fn option_class(first:u8,second:u8,third:u8)->(r:i32)
 { if first!=45 {0} else if second==0 {1} else if second==45 && third==0 {2} else {3} }
 
 
-uninterp spec fn bytes(p:S) -> Seq<u8>;
-spec fn terminates(v:Seq<u8>) -> bool {
-    0 < v.len() <= isize::MAX as int && v[v.len()-1] == 0
-    && forall |k:int| 0 <= k < v.len()-1 ==> #[trigger] v[k] != 0
+/// What an argument is: its first bytes decide, and none behind its end is read.
+#[inline(always)]
+fn kind(mut p:Text<'_,u8>)->(r:i32)
+    ensures 0<=r<=3, r!=0 <==> p.rest().len()>0 && p.rest()[0]==45,
+        r==1 ==> p.rest().len()==1, r==3 ==> p.rest().len()>1
+{
+    let first= *p.peek();
+    if first!=45 {return option_class(first,0,0);}
+    p.skip();
+    let second= *p.peek();
+    if second!=45 {return option_class(first,second,0);}
+    p.skip();
+    option_class(first,second,*p.peek())
 }
 
-#[verifier::external_body]
+/// A token and the length of the long name in it, which is all in front of `=`.
+///
+/// # Safety
+/// As for `Text::bytes`.
 #[inline(always)]
-unsafe fn view(_p:S) -> (r:Ghost<Seq<u8>>)
-    ensures r@ == bytes(_p), terminates(r@)
-{ Ghost(bytes(_p)) }
-
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn read_at(p:S,k:usize,Ghost(v):Ghost<Seq<u8>>) -> (r:u8)
-    requires v == bytes(p), k < v.len()
-    ensures r == v[k as int]
-{ unsafe { byte(p,k) } }
-
-#[inline(always)]
-unsafe fn token_width(p:S,Ghost(v):Ghost<Seq<u8>>) -> (r:usize)
-    requires v == bytes(p), terminates(v)
-    ensures r < v.len(), v[r as int] == 0 || v[r as int] == 61,
-        forall |k:int| 0 <= k < r ==> #[trigger] v[k] != 0 && v[k] != 61
+unsafe fn token_width<'a>(token:*const u8) -> (r:(Text<'a,u8>,usize))
+    ensures r.1 <= r.0.rest().len(), r.1 < r.0.rest().len() ==> r.0.rest()[r.1 as int] == 61,
+        forall |k:int| 0 <= k < r.1 ==> #[trigger] r.0.rest()[k] != 61
 {
+    // SAFETY: the contract.
+    let p=unsafe {Text::bytes(token)};
+    let mut left=p.again();
     let mut i=0;
     loop
-        invariant v == bytes(p), terminates(v), i < v.len(),
-            forall |k:int| 0 <= k < i ==> #[trigger] v[k] != 0 && v[k] != 61
-        decreases v.len()-i
+        invariant i <= p.rest().len() < usize::MAX, left.rest() == p.rest().skip(i as int),
+            forall |k:int| 0 <= k < i ==> #[trigger] p.rest()[k] != 61
+        decreases p.rest().len()-i
     {
-        let b=unsafe {read_at(p,i,Ghost(v))};
-        if b==0 || b==61 {return i;}
-        assert(i+1 < v.len());
+        let b= *left.peek();
+        if b==0 || b==61 {return (p,i);}
+        left.skip();
         i+=1;
+        proof {assert(left.rest()=~=p.rest().skip(i as int));}
     }
 }
 
+spec fn starts(a:Seq<u8>,n:int,b:Seq<u8>)->bool {
+    n <= a.len() && n <= b.len() && forall |k:int| 0 <= k < n ==> #[trigger] a[k] == b[k]
+}
+
+/// Whether the first `n` bytes of `p` start the name (1) or are all of it (2).
 #[inline(always)]
-unsafe fn prefix_kind(p:S,n:usize,name:S,Ghost(a):Ghost<Seq<u8>>,Ghost(b):Ghost<Seq<u8>>) -> (r:i32)
-    requires a == bytes(p), b == bytes(name), terminates(a), terminates(b), n < a.len(),
-             forall |k:int| 0 <= k < n ==> #[trigger] a[k] != 0
-    ensures (r != 0) == (n < b.len() && forall |k:int| 0 <= k < n ==> #[trigger] a[k] == b[k]),
-            (r == 2) == (r != 0 && b[n as int] == 0), 0 <= r <= 2
+fn prefix_kind(p:&Text<'_,u8>,n:usize,name:&Text<'_,u8>) -> (r:i32)
+    ensures (r != 0) == starts(p.rest(),n as int,name.rest()),
+            (r == 2) == (r != 0 && name.rest().len() == n), 0 <= r <= 2
 {
+    let ghost a=p.rest();
+    let ghost b=name.rest();
+    let mut left=p.again();
+    let mut right=name.again();
     let mut j=0;
     while j<n
-        invariant a == bytes(p), b == bytes(name), terminates(a), terminates(b),
-            j <= n < a.len(), j < b.len(),
-            forall |k:int| 0 <= k < n ==> #[trigger] a[k] != 0,
+        invariant a == p.rest(), b == name.rest(), j <= n, j <= a.len(), j <= b.len(), left.rest() == a.skip(j as int), right.rest() == b.skip(j as int),
             forall |k:int| 0 <= k < j ==> #[trigger] a[k] == b[k]
         decreases n-j
     {
-        if unsafe {read_at(p,j,Ghost(a))} != unsafe {read_at(name,j,Ghost(b))} {
-            assert(a[j as int] != b[j as int]);
+        let one= *left.peek();
+        if one==0 || one!= *right.peek() {
+            proof {
+                if j < a.len() && j < b.len() {
+                    assert(left.rest()[0]==a[j as int] && right.rest()[0]==b[j as int]);
+                    assert(a[j as int]!=b[j as int]);
+                }
+            }
             return 0;
         }
-        assert(a[j as int] != 0);
-        assert(b[j as int] != 0);
-        assert(j+1 < b.len());
+        left.skip();
+        right.skip();
         j+=1;
+        proof {assert(left.rest()=~=a.skip(j as int)); assert(right.rest()=~=b.skip(j as int));}
     }
-    if unsafe {read_at(name,j,Ghost(b))}==0 {2}else{1}
+    if *right.peek()==0 {2}else{1}
 }
 
-struct Token { p:S, n:usize, model:Ghost<Seq<u8>> }
-
-spec fn well_formed(t:Token)->bool {
-    t.model@ == bytes(t.p) && terminates(t.model@) && t.n < t.model@.len() &&
-    forall |k:int| 0 <= k < t.n ==> #[trigger] t.model@[k] != 0
-}
-
-#[inline(always)]
-unsafe fn long_match(t:&Token,name:S)->i32
-    requires well_formed(*t)
+/// Whether the first `n` bytes of `p` are somewhere in `s`.
+fn occurs(p:&Text<'_,u8>,n:usize,s:&Text<'_,u8>)->(r:bool)
+    ensures r ==> exists|k:int| 0<=k<s.rest().len() && starts(p.rest(),n as int,#[trigger] s.rest().skip(k)),
+        !r ==> forall|k:int| 0<=k<s.rest().len() ==> !starts(p.rest(),n as int,#[trigger] s.rest().skip(k)),
 {
-    let Ghost(b)=unsafe {view(name)};
-    unsafe { prefix_kind(t.p,t.n,name,t.model,Ghost(b)) }
+    let ghost all=s.rest();
+    let mut left=s.again();
+    let ghost mut i=0;
+    proof {assert(all.skip(0)=~=all);}
+    while *left.peek()!=0
+        invariant 0<=i<=all.len(), all==s.rest(), left.rest()==all.skip(i),
+            forall|k:int| 0<=k<i ==> !starts(p.rest(),n as int,#[trigger] all.skip(k)),
+        ensures i==all.len()
+        decreases left.rest().len()
+    {
+        if prefix_kind(p,n,&left)!=0 {
+            proof {assert(starts(p.rest(),n as int,all.skip(i)));}
+            return true;
+        }
+        left.skip();
+        proof {i=i+1; assert(left.rest()=~=all.skip(i));}
+    }
+    false
 }
 
-#[inline(always)]
-unsafe fn token_size(token:S)->(t:Token)
-    ensures well_formed(t)
+/// Moves the elements from `resume` on in front of those from `skipped` on.
+fn permute(list:&mut [S],skipped:usize,resume:usize)
+    requires skipped<=resume<=old(list).len()
+    ensures final(list)@==old(list)@.subrange(0,skipped as int)+old(list)@.skip(resume as int)
+        +old(list)@.subrange(skipped as int,resume as int)
 {
-    let Ghost(a)=unsafe {view(token)};
-    let n=unsafe { token_width(token,Ghost(a)) };
-    Token {p:token,n,model:Ghost(a)}
+    let n=list.len();
+    let ghost was=list@;
+    let mut done=resume;
+    while done<n
+        invariant skipped<=resume<=done<=n, n==list.len()==was.len(),
+            forall|k:int|0<=k<skipped ==> #[trigger] list@[k]==was[k],
+            forall|k:int|skipped<=k<skipped+(done-resume) ==> #[trigger] list@[k]==was[k-skipped+resume],
+            forall|k:int|skipped+(done-resume)<=k<done ==> #[trigger] list@[k]==was[k-(done-resume)],
+            forall|k:int|done<=k<n ==> #[trigger] list@[k]==was[k],
+        decreases n-done
+    {
+        let one= *at(list,done);
+        let to=skipped+(done-resume);
+        let ghost before=list@;
+        let mut i=done;
+        while i>to
+            invariant skipped<=to<=i<=done<n, n==list.len()==before.len(),
+                forall|k:int|0<=k<=i && k<n ==> #[trigger] list@[k]==before[k],
+                forall|k:int|i<k<=done ==> #[trigger] list@[k]==before[k-1],
+                forall|k:int|done<k<n ==> #[trigger] list@[k]==before[k],
+            decreases i
+        {
+            *at_mut(list,i)= *at(list,i-1);
+            i-=1;
+        }
+        *at_mut(list,to)=one;
+        done+=1;
+    }
+    assert(list@=~=was.subrange(0,skipped as int)+was.skip(resume as int)+was.subrange(skipped as int,resume as int));
 }
 
 }
 
+/// # Safety
+/// `p` is a string of the C caller, as `Text::bytes` says.
+#[inline(always)]
+unsafe fn text<'a>(p: S) -> Text<'a, u8> {
+    // SAFETY: the contract.
+    unsafe { Text::bytes(p.cast()) }
+}
 #[inline(always)]
 unsafe fn byte(p: S, i: usize) -> u8 {
     unsafe { *p.cast::<u8>().add(i) }
@@ -207,20 +269,12 @@ unsafe fn slot(a: Av, i: i32) -> S {
     unsafe { *a.add(i as usize) }
 }
 unsafe fn mode_ptr(s: S) -> i32 {
-    mode(unsafe { byte(s, 0) })
+    // SAFETY: the caller passes a string.
+    mode(*unsafe { text(s) }.peek())
 }
 unsafe fn reset() {
     unsafe {
         (optind, __optpos, __optreset) = reset_state(optind, __optpos, __optreset);
-    }
-}
-unsafe fn size(p: S) -> usize {
-    unsafe {
-        let mut i = 0;
-        while byte(p, i) != 0 {
-            i += 1;
-        }
-        i
     }
 }
 unsafe fn diagnostics(av: Av, what: &'static CStr, p: S, n: usize) {
@@ -261,10 +315,7 @@ unsafe fn short(argc: i32, av: Av, s: S) -> i32 {
             return -1;
         }
         let m = mode_ptr(s);
-        let first = byte(p, 0);
-        let second = if first == b'-' { byte(p, 1) } else { 0 };
-        let third = if second == b'-' { byte(p, 2) } else { 0 };
-        match option_class(first, second, third) {
+        match kind(text(p)) {
             0 => {
                 if m == 1 {
                     optarg = p;
@@ -351,14 +402,13 @@ unsafe fn core_long(
     unsafe {
         optarg = null_mut();
         let p = slot(av, optind);
-        if !options.is_null() && byte(p, 0) == b'-' && byte(p, 1) != 0 {
+        if !options.is_null() && kind(text(p)) > 1 {
             let dbl = byte(p, 1) == b'-';
             if (dbl && byte(p, 2) != 0) || (!dbl && only) {
                 let start = p.add(1);
                 let token = start.add(usize::from(dbl));
                 let colon = byte(s, usize::from(mode_ptr(s) != 0)) == b':';
-                let parsed = token_size(token);
-                let n = parsed.n;
+                let (parsed, n) = token_width(token.cast());
                 let mut count = 0u32;
                 let mut pick = 0usize;
                 let mut j = 0usize;
@@ -367,7 +417,7 @@ unsafe fn core_long(
                     if entry.name.is_null() {
                         break;
                     }
-                    let matching = long_match(&parsed, entry.name);
+                    let matching = prefix_kind(&parsed, n, &text(entry.name));
                     if matching != 0 {
                         pick = j;
                         count = add_match(count, matching);
@@ -384,18 +434,7 @@ unsafe fn core_long(
                     && only
                     && mbtowc(null_mut(), start, 4) == length.min(i32::MAX as usize) as i32
                 {
-                    let mut i = 0;
-                    while byte(s, i) != 0 {
-                        let mut k = 0;
-                        while k < length && byte(start, k) == byte(s, i + k) {
-                            k += 1;
-                        }
-                        if k == length {
-                            collision = true;
-                            break;
-                        }
-                        i += 1;
-                    }
+                    collision = occurs(&text(start), length, &text(s));
                 }
                 if selected(count, collision) {
                     let entry = &*options.add(pick);
@@ -404,7 +443,7 @@ unsafe fn core_long(
                         if entry.has_arg == 0 {
                             optopt = entry.val;
                             if !colon && opterr != 0 {
-                                diagnostics(av, EXTRA, entry.name, size(entry.name));
+                                diagnostics(av, EXTRA, entry.name, text(entry.name).slice().len());
                             }
                             return b'?' as i32;
                         }
@@ -414,7 +453,12 @@ unsafe fn core_long(
                         if optarg.is_null() {
                             optopt = entry.val;
                             if !colon && opterr != 0 {
-                                diagnostics(av, MISSING, entry.name, size(entry.name));
+                                diagnostics(
+                                    av,
+                                    MISSING,
+                                    entry.name,
+                                    text(entry.name).slice().len(),
+                                );
                             }
                             return error_code(colon, true);
                         }
@@ -436,7 +480,7 @@ unsafe fn core_long(
                             av,
                             if count != 0 { AMBIG } else { UNKNOWN },
                             token,
-                            size(token),
+                            text(token).slice().len(),
                         );
                     }
                     optind = next_index(optind, true);
@@ -472,7 +516,7 @@ unsafe fn long_impl(
                 if p.is_null() {
                     return -1;
                 }
-                if byte(p, 0) == b'-' && byte(p, 1) != 0 {
+                if kind(text(p)) > 1 {
                     break;
                 }
                 i = next_index(i, true);
@@ -482,17 +526,11 @@ unsafe fn long_impl(
         let resume = optind;
         let r = core_long(argc, av, s, options, idx, only);
         if resume > skipped {
-            let tail = optind - 1;
             // Missing short operand can set optind one beyond argc; argv[argc]
             // is then its documented NULL sentinel.
-            let out = av.cast_mut();
-            for _ in resume..optind {
-                let last = slot(av, tail);
-                for i in (skipped + 1..=tail).rev() {
-                    *out.add(i as usize) = slot(av, i - 1);
-                }
-                *out.add(skipped as usize) = last;
-            }
+            // SAFETY: the caller lets this function change the vector.
+            let list = core::slice::from_raw_parts_mut(av.cast_mut(), optind as usize);
+            permute(list, skipped as usize, resume as usize);
             optind = rotated_index(optind, skipped, resume);
         }
         r

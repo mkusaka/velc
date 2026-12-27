@@ -1346,7 +1346,8 @@
       "getopt::prefix_kind",
       "getopt::selected",
       "getopt::add_match",
-      "getopt::rotated_index"
+      "getopt::rotated_index",
+      "getopt::permute"
     ],
     "property": "Checked token span, prefix/exact classification, ambiguity updates and permutation index arithmetic.",
     "trust": "Raw argv and specification table, global mutation, locale/diagnostics and final physical permutation.",
