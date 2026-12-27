@@ -153,6 +153,16 @@ def wrong(number, row, args):
     return f"noticed {name}: {right} => {instead}\n    {done.stdout.strip()[:300]}"
 
 
+def summary(line, failures):
+    """The last lines: some logs keep only their end, so it repeats {name: message} and ends with the names."""
+    print(line)
+    for name, text in failures.items():
+        text = " | ".join(text.splitlines())
+        print(f"{name}: {text if len(text) <= 1500 else f'{text[:300]} ... {text[-1200:]}'}")
+    if failures:
+        print("failed:", *failures)
+
+
 def main():
     global UNITS, HOOKS, CORE, PANIC
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -177,23 +187,23 @@ def main():
         rows = [r for r in rows if r[4] in ("both", ARCH) and (not args.only or r[0] in args.only or r[0].split("/")[0] in args.only)]
         with futures.ThreadPoolExecutor(args.jobs) as pool:
             lines = [line for line in pool.map(lambda x: wrong(*x, args), enumerate(rows)) if print(line, flush=True) is None]
-        bad = sum(l.startswith("FAIL") for l in lines)
-        print(f"{len(rows)} wrong versions, {len(rows) - bad} noticed")
-        return bad > 0 or not rows
+        bad = {f"{r[0]}#{i}": l for i, (r, l) in enumerate(zip(rows, lines)) if l.startswith("FAIL")}
+        summary(f"{len(rows)} wrong versions, {len(rows) - len(bad)} noticed", bad)
+        return bool(bad) or not rows
     expected = collections.defaultdict(set)
     for (_, target), (_, check, _) in table.read().items():
         if target in ("common", ARCH):
             for name in check.split():
                 expected[name.split("/")[0]].add(name.split("/")[1])
     chosen = [u for u in HOOKS if not args.only or u in {n.split("/")[0] for n in args.only}]
-    bad = ran = 0
+    bad, ran = {}, 0
     with futures.ThreadPoolExecutor(args.jobs) as pool:
         for unit, lines, count in pool.map(lambda u: checks_of(u, expected, args), chosen):
             print("\n".join(f"{unit}: {l}" for l in lines), flush=True)
-            bad += sum(l.startswith("FAIL") for l in lines)
+            bad.update({f"{unit}/{l.split()[1].rstrip(':')}": l for l in lines if l.startswith("FAIL")})
             ran += count
-    print(f"{ran} checks of {len(chosen)} units, {bad} failures")
-    return bad > 0 or not ran
+    summary(f"{ran} checks of {len(chosen)} units, {len(bad)} failures", bad)
+    return bool(bad) or not ran
 
 
 if __name__ == "__main__":
