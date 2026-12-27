@@ -11,6 +11,9 @@ twice, the borrow checker has to refuse it in that function. A row whose text no
 exactly once in its function is an error, so the table cannot go stale
 unnoticed. This shows that a contract constrains the code at that point; it is
 not evidence for code that has no row.
+
+A row without a function and a correct text adds code to the file instead, which
+uses what is trusted for something that is false. Verus has to refuse that code.
 """
 import argparse
 import concurrent.futures as futures
@@ -52,10 +55,35 @@ ROWS = [
         proof { c.history.follow(Room { asleep: 0, ..c.history.now() }); }
         let ghost before = c;"""),
     # The caller hears that it owns the lock, although it does not.
-    ("tsd", LOCK, "try_acquire", "told(got,", "told(!got,"),
+    ("tsd", LOCK, "try_acquire", "if got {", "if !got {"),
     ("tsd", LOCK, "acquire", "if got { Tracked(rest) }", "if !got { Tracked(rest) }"),
     ("tsd", LOCK, "release", "let Tracked(_share) = give_back(&self.0, Tracked(inv), Tracked(share));",
      "let Tracked(_share): Tracked<Share> = Tracked(share);"),
+    # A thread releases the lock twice, or another one than it got.
+    ("tsd", LOCK, None, "", """fn twice(lock: &Lock) {
+    let key = lock.acquire();
+    lock.release(key);
+    lock.release(key);
+}"""),
+    ("tsd", LOCK, None, "", """fn other(a: &Lock, b: &Lock) {
+    let key = a.acquire();
+    b.release(key);
+}"""),
+    # A meaning of the word that no state of a lock has, and a store that panics.
+    ("tsd", LOCK, None, "", """fn odd(a: &core::sync::atomic::AtomicU32) {
+    let _ = live_unsigned(a, Ghost(|v: int| 7), Ghost(128));
+}"""),
+    ("tsd", LOCK, None, "", """fn late(a: &AtomicI32, Tracked(p): Tracked<&mut proof::word::Permission>)
+    requires old(p).id() == signed::id(a),
+{
+    signed::store(a, 0, Ordering::Acquire, Tracked(p));
+}"""),
+    ("stdio", "stream_lock.rs", None, "", """fn twice(a: &Lock, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>)
+    requires of_unsigned(&a.owner, inv, marked(), 128), has(share, inv, owner()),
+{
+    a.free(Tracked(inv), Tracked(share));
+    a.free(Tracked(inv), Tracked(share));
+}"""),
     ("stdio", "stream_lock.rs", "contend", "a, 0, pending,", "a, 0, id,"),
     ("stdio", "stream_lock.rs", "contend", "a, previous, wait,", "a, previous, id,"),
     ("stdio", "stream_lock.rs", "give_back", "if wake_needed(old)", "if !wake_needed(old)"),
@@ -71,10 +99,68 @@ ROWS = [
     ("thread_sync_extra", "standalone.rs", "give_back", "unpark(a, barrier_wake(op), Tracked(inv), Tracked(share))", NOTHING_OWED),
     ("thread_sync_extra", "standalone.rs", "meet", "gate_lock(&b.gate, op,", "gate_lock(&b.gate, 128,"),
     # A thread sleeps, or goes away, with the gate.
-    ("thread_sync_extra", "standalone.rs", "meet", """        let Tracked(rest) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(mine));
-        proof { mine = rest; }
+    ("thread_sync_extra", "standalone.rs", "meet", """        let Tracked(rest) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(held));
+        proof { mine = Some(rest); }
 """, ""),
-    ("thread_sync_extra", "standalone.rs", "meet", "let Tracked(mine) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(mine));", ""),
+    ("thread_sync_extra", "standalone.rs", "meet", "let Tracked(mine) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(held));",
+     "let tracked mine = held;"),
+    # A round begins before all have left the last one, or with the wrong counts.
+    ("thread_sync_extra", "standalone.rs", "meet", "if n == 0 {", "if n != 0 {"),
+    ("thread_sync_extra", "standalone.rs", "register", "if serial {", "if !serial {"),
+    ("thread_sync_extra", "standalone.rs", "register", "&b.arrived, next,", "&b.arrived, leaving,"),
+    ("thread_sync_extra", "standalone.rs", "register", "&b.leaving, leaving,", "&b.leaving, limit,"),
+    ("thread_sync_extra", "standalone.rs", "register", "&b.entering, leaving,", "&b.entering, limit,"),
+    ("thread_sync_extra", "standalone.rs", "register", "&b.phase, turned,", "&b.phase, phase,"),
+    # A thread leaves before the round is full, or twice.
+    ("thread_sync_extra", "standalone.rs", "await_turn", "if now != phase {", "if now == phase {"),
+    ("thread_sync_extra", "standalone.rs", "meet", "if !serial {", "if serial {"),
+    ("thread_sync_extra", "standalone.rs", "depart", "if op == 0 {\n        stay_mapped(true);", "if op != 0 {\n        stay_mapped(true);"),
+    ("thread_sync_extra", "standalone.rs", None, "", """fn go_twice(b: &Barrier, op: usize, Tracked(inv): Tracked<&Shared>, Tracked(rounds): Tracked<&Rounds>,
+    Tracked(ticket): Tracked<Place>, Tracked(inner): Tracked<Inner>)
+    requires turns(b, rounds, inv), op == gate_flag(b.limit_minus_one), stays(ticket, inner, rounds.constant()), ticket.value().go,
+{
+    depart(b, op, Tracked(inv), Tracked(rounds), Tracked(ticket), Tracked(inner));
+    depart(b, op, Tracked(inv), Tracked(rounds), Tracked(ticket), Tracked(inner));
+}"""),
+    ("thread_sync_extra", "standalone.rs", "barrier_limit", "init_limit(count) {Some(n+attr)}", "init_limit(count) {Some(attr)}"),
+    # A load need not be the latest value, and a count has to be more than 0.
+    ("thread_sync_extra", "standalone.rs", None, "", """fn latest(a: &AtomicU32, Tracked(p): Tracked<&proof::word::Permission>, Tracked(seen): Tracked<&Seen>) -> (r: u32)
+    requires p.id() == unsigned::id(a), seen.word() == p.id(),
+    ensures r == rounds::last(*p),
+{
+    let (r, _) = read(a, Acquire, Tracked(p), Tracked(seen));
+    r
+}"""),
+    ("thread_sync_extra", "standalone.rs", None, "", """fn below(a: &AtomicU32, Tracked(p): Tracked<&mut proof::word::Permission>)
+    requires old(p).id() == unsigned::id(a),
+{
+    subtract(a, Tracked(p));
+}"""),
+    # Two threads have the gate, and with it the desk.
+    ("thread_sync_extra", "standalone.rs", None, "", """fn both(Tracked(inv): Tracked<&Shared>, Tracked(rounds): Tracked<&Rounds>, Tracked(share): Tracked<Share>)
+    requires rounds.constant().gate == inv.constant(), inv.namespace() == 0, rounds.namespace() == 1, has(share, inv, owner()),
+{
+    let _ = take_desk(Tracked(inv), Tracked(rounds), Tracked(share));
+    let _ = take_desk(Tracked(inv), Tracked(rounds), Tracked(share));
+}"""),
+    # An owner comes back twice from C, or without a reason.
+    ("thread_sync_extra", "standalone.rs", None, "", """fn twice(a: &AtomicU32, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Tracked<Share>)
+    requires of_crowd(a, inv, once_meaning(), 128), owns(share, inv, writer()),
+{
+    give_up_once(a, Tracked(inv), Tracked(share));
+    give_up_once(a, Tracked(inv), Tracked(share));
+}"""),
+    ("thread_sync_extra", "standalone.rs", None, "", """fn stranger(a: &AtomicU32, Tracked(inv): Tracked<&SharedCrowd>)
+    requires of_crowd(a, inv, once_meaning(), 128),
+{
+    give_up_once(a, Tracked(inv), arrive_in_crowd(Tracked(inv)));
+}"""),
+    ("thread_sync_extra", "standalone.rs", None, "", """fn open_spin(a: &AtomicU32, Tracked(inv): Tracked<&Shared>)
+    requires of_unsigned(a, inv, unmarked(), 0),
+{
+    let _ = spin_give_back(a, Tracked(inv), arrive(Tracked(inv)));
+}"""),
+    ("thread_sync_extra", "standalone.rs", "run_once", "Tracked(inv), Tracked(share));\n        proof { _mine = rest;", "Tracked(inv), arrive_in_crowd(Tracked(inv)));\n        proof { _mine = rest;"),
     ("thread_sync_extra", "standalone.rs", "pthread_spin_lock", "spin_wait(a, Tracked(inv), Tracked(share));", "spin_try(a, Tracked(inv), Tracked(share)).1;"),
     ("thread_sync_extra", "standalone.rs", "pthread_spin_trylock", "told(got,", "told(!got,"),
     ("thread_sync_extra", "standalone.rs", "spin_give_back", "a, 0, Release", "a, TAKEN, Release"),
@@ -119,7 +205,7 @@ ROWS = [
     ("wait", "cond.rs", "choose_waiters", "            leaving = true;\n", ""),
     ("wait", "cond.rs", "choose_waiters", "word, WAITING, SIGNALED,", "word, LEAVING, SIGNALED,"),
     ("wait", "cond.rs", "choose_waiters", "            set_left(node, at, Tracked(&mut own));\n", ""),
-    ("wait", "cond.rs", "choose_waiters", "                add_one(left, Tracked(&mut c.word));\n", ""),
+    ("wait", "cond.rs", "choose_waiters", "                add_one(left, Tracked(&mut c.word), Tracked(&mut eyes));\n", ""),
     ("wait", "cond.rs", "notify", "= if leaving {", "= if !leaving {"),
     ("wait", "cond.rs", "await_leavers", "word: left, done: 0,", "word: left, done: 1,"),
     ("wait", "cond.rs", "ring", "store_at(ready, 1,", "store_at(ready, 0,"),
@@ -140,7 +226,7 @@ ROWS = [
     ("wait", "normal.rs", "wait_for", "if !wait_retry(code) {", "if code != 11 {"),
     # The thread sleeps on a word without the mark, or where no wakeup reaches it.
     ("wait", "normal.rs", "sleep", "park(&m.held, expected,", "park(&m.held, seen,"),
-    ("wait", "normal.rs", "sleep", "until, shared, Tracked(inv), Tracked(mine));", "until, !shared, Tracked(inv), Tracked(mine));"),
+    ("wait", "normal.rs", "sleep", "until, shared, Tracked(inv), Tracked(mine), Tracked(&seat));", "until, !shared, Tracked(inv), Tracked(mine), Tracked(&seat));"),
     ("wait", "normal.rs", "park", "futex_op(futex_wait_op(until.addr() != 0, 0), shared)", "futex_op(futex_wait_op(until.addr() != 0, 0), false)"),
     ("wait", "normal.rs", "park", "futex_op(futex_wait_op(until.addr() != 0, 0), shared)", "futex_op(futex_wait_op(true, 1), shared)"),
     # A clock that the kernel cannot wait for needs the time that is left.
@@ -155,12 +241,65 @@ ROWS = [
     ("wait", "normal.rs", "lock", "mutex_type(m.kind);", "(mutex_type(m.kind).0, false);"),
     ("wait", "normal.rs", "unlock", "mutex_type(m.kind);", "(mutex_type(m.kind).0, false);"),
     # The wait is over by a deadline, and C hears that it owns the mutex.
-    ("wait", "normal.rs", "wait_for", "return (code, Tracked(mine));", "return (0, Tracked(mine));"),
+    ("wait", "normal.rs", "wait_for", "return (code, Tracked(mine), Tracked(None));", "return (0, Tracked(mine), Tracked(None));"),
     ("wait", "normal.rs", "get", "Ok(_) => return (0,", "Ok(_) => return (16,"),
     ("wait", "normal.rs", "get", "return (16, Tracked(share)", "return (0, Tracked(share)"),
     ("wait", "normal.rs", "get", "return (35, Tracked(share)", "return (0, Tracked(share)"),
-    ("wait", "normal.rs", "unlock", "let Tracked(_share) = give_back(m, shared, Tracked(inv), Tracked(share));",
-     "let Tracked(_share): Tracked<Share> = Tracked(share);"),
+    ("wait", "normal.rs", "unlock", "let Tracked(_share) = give_back(m, shared, Tracked(inv), Tracked(own));",
+     "let Tracked(_share): Tracked<Share> = Tracked(own.share);"),
+    # A caller gives the mutex back twice, or one that it does not own.
+    ("wait", "normal.rs", "unlock", "let Tracked(_share) = give_back(m, shared, Tracked(inv), Tracked(own));",
+     "give_back(m, shared, Tracked(inv), Tracked(own)); let Tracked(_share) = give_back(m, shared, Tracked(inv), Tracked(own));"),
+    ("wait", "standalone.rs", "mutex_unlock", "requires normal::plain(m) ==> normal::holds(held@, m),", ""),
+    ("wait", "standalone.rs", "unlock_answer", "if m.kind & 12 != 0 {", "if m.kind & 8 != 0 {"),
+    ("wait", "standalone.rs", "unlock_answer", "if status != 0 {", "if status == 95 {"),
+    # What the owner reads need not be the latest count, and says something only with
+    # the orders of the code.
+    ("wait", "normal.rs", None, "", """fn latest(a: &AtomicU32, Tracked(p): Tracked<&Permission>, Tracked(eyes): Tracked<&Eyes>) -> (r: u32)
+    requires p.id() == unsigned::id(a),
+    ensures r == p.value(),
+{
+    read_count(a, Tracked(p), Tracked(eyes))
+}"""),
+    ("wait", "normal.rs", "count", "                own = on_sure(&mut c, own, inv.constant(), read);", """
+                let last = log(c.waiters).len() - 1;
+                own = on_sure(&mut c, own, inv.constant(), last);"""),
+    ("wait", "normal.rs", "attempt", "want, Acquire,", "want, Relaxed,"),
+    ("wait", "normal.rs", "sleep", "expected, Release,", "expected, Relaxed,"),
+    # One more than the word can hold.
+    ("wait", "normal.rs", None, "", """fn wrap(a: &AtomicU32, Tracked(p): Tracked<&mut Permission>, Tracked(eyes): Tracked<&mut Eyes>)
+    requires old(p).id() == unsigned::id(a),
+{
+    unsigned::swap(a, 0xffff_ffff, SeqCst, Tracked(p));
+    add_one(a, Tracked(p), Tracked(eyes));
+}"""),
+    ("wait", "normal.rs", "count_in", "        proof { on_come(&c, &mut who, inv.constant()); }\n", ""),
+    ("wait", "cond.rs", "choose_waiters", """            proof { few(leavers, content, &mut who); }
+            let tracked mut fee = None;
+            open_atomic_invariant!(bell => c => {
+                proof { part_of = on_use(&mut c, part_of, bell.constant(), mine_of(!leaving)); }
+                proof { c.many.agree(&tally); }
+                let ghost before = c;
+                add_one(left, Tracked(&mut c.word), Tracked(&mut eyes));
+""", """            let tracked mut fee = None;
+            open_atomic_invariant!(bell => c => {
+                proof { part_of = on_use(&mut c, part_of, bell.constant(), mine_of(!leaving)); }
+                proof { c.many.agree(&tally); }
+                let ghost before = c;
+                add_one(left, Tracked(&mut c.word), Tracked(&mut eyes));
+                proof { assume(false); }
+"""),
+    # A futex call for the other line of the kernel.
+    ("wait", "cond.rs", None, "", """fn wake_shared(at: usize, Tracked(line): Tracked<&mut Queue>)
+    requires old(line)@.at == word_at(at), old(line)@.flag == 0,
+    ensures final(line)@.asleep == 0,
+{
+    kernel_wake(at, 1, 0x7fff_ffff, Tracked(line));
+}"""),
+    # A list with one end.
+    ("wait", "gate.rs", None, "", """fn one_end(a: &AtomicU32, end: Edge) {
+    let _ = live(a, end, end);
+}"""),
     # The count is what tells a thread that took the mutex without the mark.
     ("wait", "normal.rs", "give_back", "exit_wakes(unlock_wakes(old), waiting)", "unlock_wakes(old)"),
     ("wait", "normal.rs", "give_back", "exit_wakes(unlock_wakes(old), waiting)", "waiting != 0"),
@@ -178,7 +317,20 @@ ROWS = [
     ("sync", "standalone.rs", "enter", "return (0, Tracked(mine));", "return (16, Tracked(mine));"),
     # The thread gets the other kind of part.
     ("sync", "standalone.rs", "take", "enter(rw, writer, blocking,", "enter(rw, !writer, blocking,"),
-    ("sync", "standalone.rs", "__pthread_rwlock_unlock", "if free { 0 } else { state::INVALID }", "if free { state::INVALID } else { 0 }"),
+    ("sync", "standalone.rs", "unlock", "if free { 0 } else { state::INVALID }", "if free { state::INVALID } else { 0 }"),
+    ("sync", "standalone.rs", "expired", "if until.addr() == 0 {", "if until.addr() == 8 {"),
+    # A part is given back twice, or by a thread that has none.
+    ("sync", "standalone.rs", None, "", """fn twice(rw: &RwLock, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Tracked<Share>)
+    requires of(rw, inv), owns(share, inv, writer()),
+{
+    unlock(rw, Tracked(inv), Tracked(share));
+    unlock(rw, Tracked(inv), Tracked(share));
+}"""),
+    ("sync", "standalone.rs", None, "", """fn stranger(rw: &RwLock, Tracked(inv): Tracked<&SharedCrowd>)
+    requires of(rw, inv),
+{
+    unlock(rw, Tracked(inv), arrive_in_crowd(Tracked(inv)));
+}"""),
     ("sem", "standalone.rs", "publish", "waiters!=0 || v>=0x80000000 {0x7fffffff}", "waiters!=0 {0x7fffffff}"),
     ("sem", "standalone.rs", "post", "if n != 0 {", "if n > 1 {"),
     ("sem", "standalone.rs", "post", "wake(at, flag, n,", "wake(at, flag, 1,"),
@@ -189,6 +341,13 @@ ROWS = [
     ("sem", "standalone.rs", "wait_for_token", "0, marker)", "1, marker)"),
     ("sem", "standalone.rs", "wait_for_token", "if taken {", "if !taken {"),
     # The result for C, and what sem_getvalue and sem_init say.
+    # The thread ends although it is counted, or could have a token.
+    ("sem", "standalone.rs", "allow_cancellation", "if e == 125 {", "if e == 0 {"),
+    ("sem", "standalone.rs", "wait_for_token", "        let mut e = malformed(time);\n", """        cancellation_point(Ghost(inv.constant()), Tracked(&mine));
+        let mut e = malformed(time);
+"""),
+    ("sem", "standalone.rs", "malformed", "if time.addr() == 0 {", "if time.addr() == 8 {"),
+    ("sem", "standalone.rs", "hold_cancellation", "if mode == 1 || mode == 2 {", "if mode != 0 {"),
     ("sem", "standalone.rs", "post_answer", "if done { 0 }", "if !done { 0 }"),
     ("sem", "standalone.rs", "try_answer", "if done { 0 }", "if !done { 0 }"),
     ("sem", "standalone.rs", "wait_answer", "if e == 0 { 0 }", "if e != 0 { 0 }"),
@@ -208,8 +367,8 @@ ROWS = [
     ("sem", "standalone.rs", "wait_for_token", "let Tracked(after) = leave(s, Tracked(inv), Tracked(mine));", "let Tracked(after): Tracked<Me> = Tracked(mine);"),
     ("sem", "standalone.rs", "leave", "c.waiters), 1)", "c.waiters), 2)"),
     ("sem", "standalone.rs", "park", """    let Tracked(me) = leave(s, Tracked(inv), Tracked(me));
-    allow_cancellation(mode, e, Ghost(inv.constant()), Tracked(&me));
-""", """    allow_cancellation(mode, e, Ghost(inv.constant()), Tracked(&me));
+    allow_cancellation(allowed, e, Ghost(inv.constant()), Tracked(&me));
+""", """    allow_cancellation(allowed, e, Ghost(inv.constant()), Tracked(&me));
     let Tracked(me) = leave(s, Tracked(inv), Tracked(me));
 """),
     # A thread that was woken gives up, and shows a debt that is not its own.
@@ -696,6 +855,39 @@ spec"""),
     ("alloc", "allocator.rs", "retire", "unmap(h.base, h.mapped_len,", "unmap(p, h.mapped_len,"),
     ("alloc", "allocator.rs", "retire", "unmap(h.base, h.mapped_len,", "unmap(h.base, h.requested,"),
     ("alloc", "allocator.rs", "release", "if p.addr() != 0 {", "if p.addr() != 1 {"),
+    ("alloc", "allocator.rs", "retire", "Ok(()) => return,", "Ok(()) => {},"),
+    # A block goes back twice, or without a promise.
+    ("alloc", "allocator.rs", None, "", """fn twice(p: *mut u8, Tracked(block): Tracked<Option<Block>>)
+    requires returned(p, block),
+{
+    release(p, Tracked(block));
+    release(p, Tracked(block));
+}"""),
+    ("alloc", "allocator.rs", None, "", """fn stranger(p: *mut u8)
+    requires p@.addr != 0,
+{
+    release(p, Tracked(None));
+}"""),
+    ("alloc", "usable.rs", None, "", """fn stranger(p: *mut u8) -> usize
+    requires p@.addr == 1,
+{
+    lookup(p, Tracked(None))
+}"""),
+    # The state of a class after its lock was released, or with the wrong lock.
+    ("alloc", "guarded.rs", None, "", """fn late(g: &Guarded) {
+    let mut hold = g.enter(None);
+    g.leave(hold);
+    let _ = hold.state_mut();
+}"""),
+    ("alloc", "guarded.rs", None, "", """fn other(a: &Guarded, b: &Guarded) {
+    let hold = a.enter(None);
+    b.leave(hold);
+}"""),
+    ("alloc", "guarded.rs", None, "", """fn any(g: &Guarded, state: State) {
+    let mut hold = g.enter(None);
+    *hold.state_mut() = state;
+    g.leave(hold);
+}"""),
     ("alloc", "block.rs", "header_of", "p.addr() - 24", "p.addr() - 32"),
     ("alloc", "pool.rs", "take", "base.addr() + place.data)", "base.addr() + place.data + 16)"),
     ("alloc", "pool.rs", "take", "base.addr() + place.head)", "base.addr())"),
@@ -709,7 +901,8 @@ spec"""),
     # A slab that is gone stays in the class.
     ("alloc", "pool.rs", None, "            self.base = ptr::null_mut();\n", ""),
     # A class does not know that a slot came back.
-    ("alloc", "pool.rs", None, "        state.put(self, data, Tracked(block));\n        self", "        state.ids.recycled = 0;\n        self"),
+    ("alloc", "pool.rs", None, "        hold.state_mut().put(self, data, Tracked(block));\n",
+     "        let state = hold.state_mut();\n        state.ids.recycled = 0;\n"),
     ("alloc", "pool.rs", "configured", "            slots,\n            slab,", "            slots: slots + 1,\n            slab,"),
     ("alloc", "pool.rs", None, "        Class::new(64, SMALL_SLAB),\n        Class::new(128, SMALL_SLAB),",
      "        Class::new(128, SMALL_SLAB),\n        Class::new(64, SMALL_SLAB),"),
@@ -1257,15 +1450,20 @@ def check(row, command):
         path = tree / (file if core or file.startswith("velc-") else f"velc-{unit}/src/{file}")
         root = tree / ("velc-ffi/src/lib.rs" if core else f"velc-{unit}/src/standalone.rs")
         text = path.read_text()
-        try:
-            start, end = body(text, name)
-        except ValueError as error:
-            return label, f"stale row: {error}"
-        if text[start:end].count(right) != 1:
-            return label, f"stale row: text occurs {text[start:end].count(right)} times"
-        at = text.index(right, start)
-        path.write_text(text[:at] + wrong + text[at + len(right):])
-        first, last = text.count("\n", 0, start) + 1, text.count("\n", 0, end) + 1
+        if name is None and not right:
+            path.write_text(text + "verus! {\n" + wrong + "\n}\n")
+            # The added lines, in which the refusal has to be.
+            name, first, last = "", text.count("\n") + 1, sys.maxsize
+        else:
+            try:
+                start, end = body(text, name)
+            except ValueError as error:
+                return label, f"stale row: {error}"
+            if text[start:end].count(right) != 1:
+                return label, f"stale row: text occurs {text[start:end].count(right)} times"
+            at = text.index(right, start)
+            path.write_text(text[:at] + wrong + text[at + len(right):])
+            first, last = text.count("\n", 0, start) + 1, text.count("\n", 0, end) + 1
         target = pathlib.Path(scratch) / "mutant.o"
         crate = {"rt": "velc_runtime", "core": "velc"}.get(unit, f"velc_{unit}")
         run = subprocess.run(

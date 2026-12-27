@@ -42,6 +42,8 @@ ROWS = [
     (STREAM, "a, 0, Ordering::Release", "a, 0, Ordering::Relaxed", ["stream2"]),
     (NORMAL, "held, 0, want, Acquire", "held, 0, want, Relaxed", ["mutex2"]),
     (NORMAL, "held, 0, Release", "held, 0, Relaxed", ["mutex2"]),
+    # The mark does not pass on that its thread is counted.
+    (NORMAL, "seen, expected, Release", "seen, expected, Relaxed", ["mutex3"]),
     (SYNC, "word, observed, next, Ordering::Acquire", "word, observed, next, Ordering::Relaxed", ["shared2"]),
     (SYNC, "word, old, next, Ordering::Release", "word, old, next, Ordering::Relaxed", ["shared2"]),
     (EXTRA, "exchange(a, 0, TAKEN, Acquire", "exchange(a, 0, TAKEN, Relaxed", ["spin2"]),
@@ -57,7 +59,7 @@ ROWS = [
                 no_unwind
             {
                 a.load(Ordering::Relaxed)""", ["once2"]),
-    (EXTRA, "b.phase.store(next_phase(phase), Release)", "b.phase.store(next_phase(phase), Relaxed)", ["barrier2"]),
+    (EXTRA, "&b.phase, turned, Release", "&b.phase, turned, Relaxed", ["barrier2"]),
     (ALLOC, "swap(ptr::null_mut(), Ordering::Acquire)", "swap(ptr::null_mut(), Ordering::Relaxed)", ["drawer2"]),
     (ALLOC, "base, Ordering::Release, Ordering::Relaxed", "base, Ordering::Relaxed, Ordering::Relaxed", ["drawer2"]),
     (POOL, "self.0.load(Ordering::Acquire)", "self.0.load(Ordering::Relaxed)", ["berth2"]),
@@ -66,7 +68,7 @@ ROWS = [
     (EXTRA, "if left == 0 {", "if left == 0 || op != 0 {", ["barrier2"]),
     # A thread returns from a shared barrier and unmaps it before the others are done.
     (EXTRA, "if n == 0 {\n                break;", "if n != 100 {\n                break;", ["unmap2"]),
-    (EXTRA, "        vm::enter();\n        if last", "        if last", ["unmap2"]),
+    (EXTRA, "        stay_mapped(true);\n", "", ["unmap2"]),
     (VM, "waiting.fetch_add(0, SeqCst) != 0", "false", ["unmap2"]),
     # The process whose thread owes the wake has unmapped the lock.
     (SYNC, "if wake || more {", "if wake {", ["gone3"]),
@@ -144,9 +146,9 @@ fn futex(a: &AtomicI32, _: usize, value: i32) { crate::kernel::wait_signed(a, va
 fn wake(a: *const AtomicI32) { crate::kernel::wake(a.addr(), 1); }
 pub fn new() -> Lock { Lock::new() }
 pub fn with(a: &Lock, _: u32, inside: &dyn Fn()) {
-    a.acquire();
+    let key = a.acquire();
     inside();
-    a.release();
+    a.release(key);
 }
 """)
     vm = read(VM)
@@ -169,23 +171,32 @@ pub fn new() -> Lock { Lock { owner: AtomicU32::new(0), depth: AtomicU32::new(0)
 pub fn with(a: &Lock, id: u32, inside: &dyn Fn()) {
     a.own(id, 0);
     inside();
-    a.free();
+    a.free(live_marked(&a.owner), Tracked::assume_new());
 }
 """)
     unit = read(WAIT)
     normal = replace(read(NORMAL), ("held.as_ptr().expose_provenance()", "core::ptr::from_ref(held).addr()"))
     (tree / "normal.rs").write_text(normal)
+    (tree / "seen.rs").write_text(read("velc-wait/src/seen.rs"))
     (tree / "queue.rs").write_text(read("velc-wait/src/queue.rs"))
     (tree / "gate.rs").write_text(replace(read(GATE), ("a.as_ptr().expose_provenance()", "core::ptr::from_ref(a).addr()")))
-    (tree / "cond.rs").write_text(read(COND))
+    # The atomics of loom are larger.
+    cond = replace(read(COND), ("wrapping_add(24)", "wrapping_add(offset_of!(Waiter, ready))"),
+                   ("wrapping_add(28)", "wrapping_add(offset_of!(Waiter, state))"))
+    (tree / "cond.rs").write_text(re.sub(r"(?m)^const _: \(\) = assert!\(\n[^;]*offset_of[^;]*;\n", "", cond))
     (tree / "wait.rs").write_text("""use loom::sync::atomic::AtomicU32;
 use vstd::prelude::*;
 #[path = "proof.rs"]
 mod proof;
 #[path = "normal.rs"]
 mod normal;
+#[path = "seen.rs"]
+mod seen;
 #[path = "queue.rs"]
 mod queue;
+mod robust {
+    pub fn forget(_: &super::Mutex) { unreachable!("only for other kinds") }
+}
 #[path = "gate.rs"]
 mod gate;
 #[path = "cond.rs"]
@@ -209,8 +220,8 @@ impl At for AtomicU32 { fn at(&self) -> usize { ptr::from_ref(self).addr() } }
 pub struct Mutex { kind: u32, held: AtomicU32, waiters: AtomicU32, recurse: AtomicU32 }
 fn new_mutex() -> Mutex { Mutex { kind: 0, held: AtomicU32::new(0), waiters: AtomicU32::new(0), recurse: AtomicU32::new(0) } }
 fn tid() -> u32 { unreachable!("only for other kinds") }
-fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec) -> i32 { normal::lock(m, try_only, ts) }
-fn mutex_unlock(m: &Mutex) -> i32 { normal::unlock(m) }
+fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec) -> i32 { normal::lock(m, try_only, ts, Tracked::assume_new()) }
+fn mutex_unlock(m: &Mutex, held: Tracked<normal::Held>) -> i32 { normal::keeps(m).unwrap_or_else(|| normal::unlock(m, held)) }
 fn wait_point(a: &AtomicU32, value: u32, ts: *const Timespec, _: u32, _: bool) -> i32 {
     match crate::kernel::wait(a, value) { 4 if !ts.is_null() => 110, r => r }
 }
@@ -222,11 +233,11 @@ impl Pair {
             head: UnsafeCell::new(ptr::null_mut()), reserved: 0, tail: UnsafeCell::new(ptr::null_mut()) })
     }
     pub fn lock(&self) { assert_eq!(mutex_lock(&self.0, false, ptr::null()), 0); }
-    pub fn unlock(&self) { mutex_unlock(&self.0); }
+    pub fn unlock(&self) { mutex_unlock(&self.0, Tracked::assume_new()); }
     /// The deadline passes if the kernel says so. True: it did.
     pub fn wait(&self, timed: bool) -> bool {
         let ts = if timed { ptr::dangling() } else { ptr::null() };
-        match private_cond_wait(&self.1, &self.0, ts) { 0 => false, 110 if timed => true, e => panic!("assertion: {e}") }
+        match private_cond_wait(&self.1, &self.0, ts, Tracked::assume_new()) { 0 => false, 110 if timed => true, e => panic!("assertion: {e}") }
     }
     pub fn signal(&self, all: bool) { assert_eq!(signal(&self.1, all), 0); }
     /// Who uses the condition now waits for ever.
@@ -240,7 +251,7 @@ pub fn new() -> Mutex { new_mutex() }
 pub fn with(m: &Mutex, id: u32, inside: &dyn Fn()) {
     if id != 2 || mutex_lock(m, true, ptr::null()) != 0 { assert_eq!(mutex_lock(m, false, ptr::null()), 0); }
     inside();
-    mutex_unlock(m);
+    mutex_unlock(m, Tracked::assume_new());
 }
 """)
     unit = read(SYNC)
@@ -255,7 +266,7 @@ mod state;
 use proof::{word::unsigned, *};
 pub struct Deadline { sec: i64, nsec: i64 }
 """ + replace(calls(unit) + "#[allow(dead_code)]\n" + structure(unit, "RwLock")
-              + functions(unit, "live address expired count_waiter pause enter leave take __pthread_rwlock_unlock"),
+              + functions(unit, "live address deadline_of expired count_waiter pause enter leave take unlock __pthread_rwlock_unlock"),
               pause, ("spins < 32", "spins < 1")) + """
 fn futex(a: *const AtomicU32, operation: usize, value: u32, _: *const Deadline) -> isize {
     if operation & 127 == 1 { crate::kernel::wake(a.addr(), value as usize); return 0; }
@@ -264,9 +275,10 @@ fn futex(a: *const AtomicU32, operation: usize, value: u32, _: *const Deadline) 
 }
 pub fn new(shared: u32) -> RwLock { RwLock { word: AtomicU32::new(0), waiters: AtomicU32::new(0), shared, reserved: [0; 11] } }
 pub fn lock(a: &RwLock, writer: bool) { assert_eq!(take((&raw const *a).cast_mut(), writer, true, ptr::null()), 0); }
-pub fn unlock(a: &RwLock) { assert_eq!(__pthread_rwlock_unlock((&raw const *a).cast_mut()), 0); }
+pub fn release(a: &RwLock) { assert_eq!(__pthread_rwlock_unlock((&raw const *a).cast_mut()), 0); }
 """)
     unit = read(EXTRA)
+    (tree / "log.rs").write_text(read("velc-thread_sync_extra/src/log.rs"))
     (tree / "extra.rs").write_text("""use loom::sync::atomic::{AtomicU32, Ordering::*};
 use vstd::{invariant::open_atomic_invariant, prelude::*};
 #[path = "proof.rs"]
@@ -274,13 +286,18 @@ mod proof;
 use proof::{word::unsigned, *};
 #[path = "vm.rs"]
 mod vm;
+#[path = "log.rs"]
+mod log;
+use log::{Seen, read, subtract, write};
+""" + block(unit, "mod ghosts {") + """use ghosts::*;
 const TAKEN: u32 = 16;
 """ + calls(unit) + replace(functions(unit, "spin_wait spin_give_back spin_try live_spin pthread_spin_lock pthread_spin_trylock"
                                          " pthread_spin_unlock relax"), pause)
         + functions(unit, "once_state once_restore once_notify live_once look begin_once wake_waiters leave_once end_once"
                 " gate_handoff gate_waiting barrier_wake barrier_route registered next_phase"
-                " last_leaver enter give_back gate_lock gate_unlock live_barrier doze register depart meet")
-          .replace("b.leaving.as_ptr()", "&raw const b.leaving")
+                " last_leaver enter give_back gate_lock gate_unlock live_barrier doze rouse name_of stay_mapped take_desk leave_desk"
+                " count_left current register await_turn depart meet")
+          .replace("a: *const u32,", "a: *const AtomicU32,").replace("-> *const u32", "-> *const AtomicU32").replace("a.as_ptr()", "a")
         + structure(unit, "Barrier")
         + functions(unit, "pthread_barrier_wait pthread_barrier_destroy") + """
 fn futex(a: &AtomicU32, operation: usize, value: u32) { futex_addr(a, operation, value) }

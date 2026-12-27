@@ -195,7 +195,7 @@ fn gone(s: &Guarded<sync::RwLock>, id: u32) {
         s.add();
         all = s.get() == 2;
     }
-    sync::unlock(&s.0);
+    sync::release(&s.0);
     if all {
         kernel::unmap();
     }
@@ -246,7 +246,7 @@ fn main() {
             |s, id| {
                 sync::lock(&s.0, id == 1);
                 if id == 1 { s.add() } else { s.get(); }
-                sync::unlock(&s.0);
+                sync::release(&s.0);
             },
             |s, _| counted(s, 1),
         ),
