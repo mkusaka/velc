@@ -5,6 +5,8 @@
 use core::arch::asm;
 use core::mem::{align_of, size_of};
 use vstd::prelude::*;
+#[path = "../../velc-contract/src/errno.rs"]
+mod errno;
 
 #[repr(C)]
 pub struct SigSet {
@@ -142,10 +144,6 @@ fn errno_code(raw: usize) -> (r: i32)
 }
 }
 
-unsafe extern "C" {
-    fn __errno_location() -> *mut i32;
-}
-
 #[inline(always)]
 unsafe fn sys(num: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
     let ret;
@@ -185,8 +183,7 @@ unsafe fn write_word(set: *mut SigSet, value: u64) {
 #[inline(always)]
 fn posix_result(err: i32) -> i32 {
     if err != 0 {
-        // SAFETY: startup owns and initialized the calling thread's errno.
-        unsafe { __errno_location().write(err) };
+        errno::set_errno(err);
     }
     status_code(err)
 }

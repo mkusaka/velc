@@ -59,7 +59,7 @@ units = {
     "fsstat": (5, {"": "convert error legacy_flags modern_path legacy_kernel"}),
     # Without the two calling-convention proofs that only AArch64 includes.
     "sysadmin": (30, {"": "micro_to_nano number peeks"}),
-    "setxid": (8, {"": "after_issue final_word first_step grow"}),
+    "setxid": (14, {"": "after_issue final_word first_step grow larger initgroups"}),
     "clone": (4, {"": "plan shares_memory"}),
     "tmpname": (6, {"": "joined letter"}),
     "legacy": (6, {"": "password_end secret_modes"}),
@@ -91,7 +91,8 @@ units = {
         "heap": "obtain elements byte array",
         "hostent": "growing put hex reverse_query same_bytes reverse_hosts reverse reverse_name",
         "caller": "Room::new Room::set Room::copy put Text::new Text::peek Text::skip at at_mut"}),
-    "aio": (6, {"": "clamped deadline operation waits_for_writes"}),
+    "aio": (104, {"": "clamped deadline operation waits_for_writes", "list": "finished gather discard wait attend submit",
+                  "heap": "elements bytes", "caller": "look put"}),
     "mqnotify": (3, {"": "message_arrived"}),
     "netdb": (140, {
         "": ("probed narrowed count allocation_size addrinfo_slot next_slot copyable release_count family_size host_error_code "
@@ -375,7 +376,7 @@ conjured = {
     ("cat", "standalone"): 2, ("accounts", "records"): 1,
     ("ldso", "tables"): 3, ("ldso", "records"): 5, ("ldso", "shelf"): 2, ("ldso", "mapping"): 1,
     ("ldso", "stores"): 2, ("ldso", "audit"): 1,
-    ("spawn", "actions"): 4, ("avl", "tree"): 6, ("search", "table"): 4,
+    ("aio", "list"): 4, ("setxid", "standalone"): 1, ("spawn", "actions"): 4, ("avl", "tree"): 6, ("search", "table"): 4,
 }
 trust = {
     # The memory at the address of `errno`, and what only the allocator knows of a block.
@@ -422,6 +423,11 @@ trust = {
     ("temp", "entropy"): {"kernel_fill"},
     # errno, the string of the C caller, open and mkdir.
     ("temp", "tempfile"): {"errno", "last_errno", "writable", "attempt"},
+    ("aio", "standalone"): {"Aiocb"},  # an opaque name for the control block of the C caller
+    # malloc and free, the control blocks and the function of the C caller, and the thread that gets a batch.
+    ("aio", "list"): {"obtain", "release", "listed", "outcome", "sleep", "begin", "delegate", "taken", "notify"},
+    # An array of the call, getgrouplist, and the change in every thread.
+    ("setxid", "standalone"): {"whole", "ask", "assign"},
     # The memory that malloc gives, the object of the C caller, and its list.
     ("spawn", "actions"): {"Actions", "obtain", "release", "field", "kept", "lent"},
     # System calls, and what execve takes. The child uses nothing else.
@@ -603,6 +609,7 @@ def check_source(prefix):
                 "wintparse": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
                 "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
                 "dup": "strdup strndup",
+                "setxid": "initgroups",
                 "cryptmd5": "__crypt_md5",
                 "cryptsha256": "__crypt_sha256",
                 "cryptsha512": "__crypt_sha512",

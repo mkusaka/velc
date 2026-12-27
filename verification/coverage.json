@@ -13063,9 +13063,7 @@
   },
   {
     "symbols": [
-      "aio_cancel",
-      "aio_suspend",
-      "lio_listio"
+      "aio_cancel"
     ],
     "classification": "checked-logic",
     "anchors": [
@@ -13075,6 +13073,36 @@
     "property": "Checked steps that this entry uses, directly or through others; each contract is stated at its definition.",
     "trust": "Pointers, memory, system calls, locks and the composition of the steps.",
     "remaining": "A contract for the whole function."
+  },
+  {
+    "symbols": [
+      "lio_listio"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "aio::list::submit",
+      "aio::list::gather",
+      "aio::list::wait",
+      "aio::list::discard",
+      "aio::list::attend"
+    ],
+    "property": "Only the entries of the list are read, for every count. The block that keeps them has room for each, no byte outside it is used, and it is freed at most once: by this call, or by the thread that it is given to.",
+    "trust": "The list and the control blocks of the C caller (I27), malloc and free, and the thread, which gets the right to the block once.",
+    "remaining": "The operations themselves: their queues are shared by threads, and a control block lives as long as the C caller promises."
+  },
+  {
+    "symbols": [
+      "aio_suspend"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "aio::clamped",
+      "aio::deadline",
+      "aio::list::finished"
+    ],
+    "property": "Only the entries of the list are read, for every count, and the deadline is the sum of the clock and the time limit.",
+    "trust": "The list and the control blocks of the C caller (I27), the clock and the futex call.",
+    "remaining": "That a completion wakes the wait is tested, not proved."
   },
   {
     "symbols": [
@@ -13182,12 +13210,14 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "setxid::final_word",
-      "setxid::grow"
+      "setxid::initgroups",
+      "setxid::larger",
+      "setxid::grow",
+      "setxid::final_word"
     ],
-    "property": "Checked steps that this entry uses, directly or through others; each contract is stated at its definition.",
-    "trust": "Pointers, memory, system calls, locks and the composition of the steps.",
-    "remaining": "A contract for the whole function."
+    "property": "The list of the groups grows until they fit, each block is used only within its size and freed once, and the search ends.",
+    "trust": "getgrouplist, malloc, free, the kernel, and the coordination between threads.",
+    "remaining": "Prove that every thread changes or none does."
   },
   {
     "symbols": [

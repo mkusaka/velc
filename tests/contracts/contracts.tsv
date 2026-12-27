@@ -1,6 +1,15 @@
 place	target	contract	check	why not
 crates/velc-accounts/src/records.rs:Line::bytes	common	e5ff35184979	accounts/line_bytes	
 crates/velc-accounts/src/records.rs:given	common	f183612d7375		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-aio/src/list.rs:begin	common	3932e5977b84	aio/list_operations	
+crates/velc-aio/src/list.rs:delegate	common	78468742a57a	aio/batch_threads	
+crates/velc-aio/src/list.rs:listed	common	f81df7a26246		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-aio/src/list.rs:notify	common	ef98fd120c8a	aio/list_notices	
+crates/velc-aio/src/list.rs:obtain	common	4e95fbbdecc9	aio/batch_blocks	
+crates/velc-aio/src/list.rs:outcome	common	6a26a8a3b3e4	aio/list_operations	
+crates/velc-aio/src/list.rs:release	common	9d288f4fccdf	aio/batch_blocks	
+crates/velc-aio/src/list.rs:sleep	common	efa9d2e7c906	aio/list_operations	
+crates/velc-aio/src/list.rs:taken	common	dce0efb1e4d3		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-alloc/src/allocator.rs:Drawer::empty	common	da89290c6565	allocator/drawer	
 crates/velc-alloc/src/allocator.rs:Drawer::put	common	56eea5e95296	allocator/drawer	
 crates/velc-alloc/src/allocator.rs:Drawer::take	common	3ce0bf8c7d65	allocator/drawer	
@@ -306,6 +315,9 @@ crates/velc-sem/src/standalone.rs:pause	common	134a2eef9c95		a hint to the proce
 crates/velc-sem/src/standalone.rs:place	common	c17358d687ee	sem/sem_objects	
 crates/velc-sem/src/standalone.rs:store	common	231df0d66c76	sem/sem_objects	
 crates/velc-sem/src/standalone.rs:word	common	03e16785cb6c	sem/sem_objects	
+crates/velc-setxid/src/standalone.rs:ask	common	43f6e1f1208d	setxid/group_list	
+crates/velc-setxid/src/standalone.rs:assign	common	8832006efeb5		it changes the identity of the process, which needs a right; gaps/ids.c runs it
+crates/velc-setxid/src/standalone.rs:whole	common	693706e17ed5	setxid/group_list	
 crates/velc-sort/src/lib.rs:answers	common	feedaead0045		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-sort/src/lib.rs:raw_compare	common	557c1b6989d6	core/sort_callback	
 crates/velc-sort/src/lib.rs:raw_search_compare	common	5d346beb645e	core/search_callback	

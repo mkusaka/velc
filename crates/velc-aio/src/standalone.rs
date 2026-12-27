@@ -18,22 +18,33 @@ use core::{
 };
 use vstd::prelude::*;
 
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
 #[path = "../../velc-gate/src/lib.rs"]
 mod gate;
+#[path = "../../velc-regex/src/heap.rs"]
+mod heap;
 mod list;
 use gate::{errno, error, point, raw, set_errno, word};
+use list::{finished, notify};
 
 pub(crate) type Attr = [u64; 7];
+
+verus! {
+
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct SigEvent {
-    value: *mut c_void,
+    value: *mut u8,
     signal: i32,
     notify: i32,
-    function: Option<unsafe extern "C" fn(*mut c_void)>,
+    /// Null, or a function that takes `value`.
+    function: *mut u8,
     attributes: *const Attr,
     pad: [u64; 4],
 }
+
+#[verifier::external_body]
 #[repr(C)]
 pub struct Aiocb {
     fd: i32,
@@ -48,6 +59,12 @@ pub struct Aiocb {
     result: isize,
     offset: i64,
     links: [usize; 4],
+}
+
+const EAGAIN: i32 = 11;
+const EINVAL: i32 = 22;
+const EINPROGRESS: i32 = 115;
+
 }
 const _: () = {
     use core::mem::offset_of;
@@ -91,10 +108,7 @@ const DSYNC: i32 = 0x1000;
 const SYNC: i32 = 0x101000;
 const EINTR: i32 = 4;
 const EBADF: i32 = 9;
-const EAGAIN: i32 = 11;
-const EINVAL: i32 = 22;
 const ETIMEDOUT: i32 = 110;
-const EINPROGRESS: i32 = 115;
 const ECANCELED: i32 = 125;
 const NOTIFY_SIGNAL: i32 = 0;
 const NOTIFY_THREAD: i32 = 2;
@@ -377,40 +391,46 @@ unsafe fn write_from(mut p: *const Op) -> bool {
 /// Run the transfer. Err carries the errno value.
 ///
 /// # Safety
-/// The control block and its buffer stay valid until completion.
-unsafe fn perform(op: &Op) -> Result<isize, i32> {
+/// The caller holds the operation, and the control block and its buffer stay valid until
+/// completion. The address is no reference, because others change the links meanwhile.
+unsafe fn perform(op: *const Op) -> Result<isize, i32> {
     // SAFETY: the queue is live while the operation is linked, and its mode
-    // fields do not change before the operation is done.
+    // fields do not change before the operation is done. The atomic fields may be
+    // shared, and `kind` and `cb` do not change.
     let (fd, seekable, append) = unsafe {
-        let q = op.queue;
+        let q = (*op).queue;
         ((*q).fd, (*q).seekable, (*q).append)
     };
-    if waits_for_writes(op.kind, append) {
+    let (kind, cancel, turns) = unsafe { ((*op).kind, &(*op).cancel, &(*op).turn) };
+    if waits_for_writes(kind, append) {
         let b = bucket(fd);
         loop {
             b.lock();
             // SAFETY: list links are stable under the lock.
-            let blocked = unsafe { write_from(op.older) };
-            let turn = op.turn.load(Relaxed);
+            let blocked = unsafe { write_from((*op).older) };
+            let turn = turns.load(Relaxed);
             b.unlock();
-            if op.cancel.load(Acquire) {
+            if cancel.load(Acquire) {
                 return Err(ECANCELED);
             }
             if !blocked {
                 break;
             }
-            futex_wait(&op.turn, turn, ptr::null());
+            futex_wait(turns, turn, ptr::null());
         }
     }
     // SAFETY: the submitter's contract.
-    let (buf, size, at) = unsafe { ((*op.cb).buf, (*op.cb).size, (*op.cb).offset) };
-    let number = operation(op.kind, seekable, append);
-    let args = match op.kind {
+    let (buf, size, at) = unsafe {
+        let cb = (*op).cb;
+        ((*cb).buf, (*cb).size, (*cb).offset)
+    };
+    let number = operation(kind, seekable, append);
+    let args = match kind {
         READ | WRITE => [word(fd), buf.expose_provenance(), size, at as usize, 0, 0],
         _ => [word(fd), 0, 0, 0, 0, 0],
     };
     loop {
-        if op.cancel.load(Acquire) {
+        if cancel.load(Acquire) {
             return Err(ECANCELED);
         }
         // SAFETY: as above; the kernel validates the buffer.
@@ -491,7 +511,7 @@ unsafe extern "C" fn worker(arg: *mut c_void) -> *mut c_void {
         (*op).tid.store(raw(186, [0; 6]) as i32, Release);
         let cb = (*op).cb;
         let event = (*cb).event;
-        let outcome = perform(&*op);
+        let outcome = perform(op);
         let (value, e) = match outcome {
             Ok(n) => (n, 0),
             Err(e) => (-1, e),
@@ -511,15 +531,7 @@ unsafe extern "C" fn worker(arg: *mut c_void) -> *mut c_void {
         unlink(b, op);
         release(op);
         b.unlock();
-        match event.notify {
-            NOTIFY_SIGNAL => queue_signal(&event),
-            NOTIFY_THREAD => {
-                if let Some(f) = event.function {
-                    f(event.value);
-                }
-            }
-            _ => {}
-        }
+        notify(&event);
     }
     ptr::null_mut()
 }
@@ -682,11 +694,17 @@ unsafe fn submit(cb: *mut Aiocb, kind: i32) -> i32 {
 }
 
 /// Cancel one held operation and wait for its result.
-fn stop(op: &Op) -> bool {
-    op.cancel.store(true, Release);
+///
+/// # Safety
+/// The caller holds the operation.
+unsafe fn stop(op: *const Op) -> bool {
+    // SAFETY: the atomic fields may be shared; others change the links meanwhile.
+    let (cancel, running) = unsafe { (&(*op).cancel, &(*op).running) };
+    let (turn, tid, error) = unsafe { (&(*op).turn, &(*op).tid, &(*op).error) };
+    cancel.store(true, Release);
     let mut pause = 50_000;
-    while op.running.load(Acquire) != 0 {
-        let tid = op.tid.load(Acquire);
+    while running.load(Acquire) != 0 {
+        let tid = tid.load(Acquire);
         if tid > 0 {
             // SAFETY: the worker cannot exit before it stores its result.
             unsafe {
@@ -694,17 +712,17 @@ fn stop(op: &Op) -> bool {
             }
         }
         // A worker that waits for its turn checks the flag when woken.
-        op.turn.fetch_add(1, Relaxed);
-        futex_wake(&op.turn);
+        turn.fetch_add(1, Relaxed);
+        futex_wake(turn);
         let mut until = Timespec { sec: 0, nsec: 0 };
         // SAFETY: valid output.
         unsafe { clock_gettime(1, &mut until) };
         let (sec, nsec) = deadline((until.sec, until.nsec.clamp(0, 999_999_999)), (0, pause));
         until = Timespec { sec, nsec };
-        futex_wait(&op.running, 1, &until);
+        futex_wait(running, 1, &until);
         pause = (pause * 2).min(20_000_000);
     }
-    op.error.load(Relaxed) == ECANCELED
+    error.load(Relaxed) == ECANCELED
 }
 
 /// # Safety
@@ -759,7 +777,7 @@ pub unsafe extern "C" fn aio_cancel(fd: i32, cb: *mut Aiocb) -> i32 {
         }
         // SAFETY: this function holds the operation until `release`.
         unsafe {
-            if stop(&*op) {
+            if stop(op) {
                 result = CANCELED;
             }
             b.lock();
@@ -848,12 +866,7 @@ pub unsafe extern "C" fn aio_suspend(
             set_errno(EINVAL);
             return -1;
         }
-        let finished = || {
-            (0..count as usize).any(|i| {
-                let cb = list.add(i).read();
-                !cb.is_null() && aio_error(cb) != EINPROGRESS
-            })
-        };
+        let finished = || finished(list.cast(), count as usize);
         if finished() {
             return 0;
         }

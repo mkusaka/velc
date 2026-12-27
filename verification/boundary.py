@@ -33,6 +33,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-crypt/src/des.rs": "__crypt_des setkey encrypt",
     "crates/velc-crypt/src/blowfish.rs": "__crypt_blowfish",
     "crates/velc-path/src/lib.rs": "basename dirname",
+    "crates/velc-setxid/src/standalone.rs": "initgroups",
     "crates/velc-dup/src/standalone.rs": "strdup strndup",
     "crates/velc-integer/src/lib.rs": "abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll swab",
     "crates/velc-ctype/src/lib.rs": "isalnum isalpha isascii isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper toascii __isalnum_l __isalpha_l __isblank_l __iscntrl_l __isdigit_l __isgraph_l __islower_l __isprint_l __ispunct_l __isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l",
@@ -50,6 +51,8 @@ RLIMITS = {
 # safety and their contracts are proved; verification/liveness has models of
 # when some of them end.
 ENDLESS = {
+    # The kernel or another thread ends the operations.
+    "crates/velc-aio/src/list.rs": "wait",
     # A signal can interrupt every read.
     "crates/velc-cat/src/standalone.rs": "read_into",
     "crates/velc-dirfd/src/scan.rs": "collect",
@@ -85,7 +88,8 @@ OPAQUE_SPECS = {"crates/velc-sort/src/lib.rs": ("permutation_rel", "tied"),
                 "crates/velc-net/src/wire_comp.rs": ("chain",),
                 "crates/velc-random/src/standalone.rs": ("lcg64_spec",)}
 # Types whose content only trusted bodies know: ghost ones, and a C function.
-OPAQUE_TYPES = {"crates/velc-contract/src/heap.rs": "pub tracked struct Rest",
+OPAQUE_TYPES = {"crates/velc-aio/src/standalone.rs": "pub struct Aiocb",
+                "crates/velc-contract/src/heap.rs": "pub tracked struct Rest",
                 "crates/velc-sort/src/lib.rs": "tracked struct Answers",
                 "crates/velc-alloc/src/allocator.rs": "struct Drawer",
                 "crates/velc-alloc/src/memory.rs": "pub(super) tracked struct Extent",

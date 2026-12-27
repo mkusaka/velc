@@ -33,13 +33,10 @@ __errno_location	crates/velc-pleval/src/standalone.rs
 __errno_location	crates/velc-posix/src/posix.rs
 __errno_location	crates/velc-posix/src/vdso.rs
 __errno_location	crates/velc-posixmq/src/standalone.rs
-__errno_location	crates/velc-postimer/src/standalone.rs
 __errno_location	crates/velc-process/src/standalone.rs
 __errno_location	crates/velc-procfd/src/standalone.rs
 __errno_location	crates/velc-scan/src/lib.rs
 __errno_location	crates/velc-sem/src/standalone.rs
-__errno_location	crates/velc-sigmask/src/standalone.rs
-__errno_location	crates/velc-signal/src/standalone.rs
 __errno_location	crates/velc-sigwait/src/standalone.rs
 __errno_location	crates/velc-stdio/src/compat_cvt.rs
 __errno_location	crates/velc-stdio/src/monetary.rs
@@ -74,7 +71,6 @@ free	crates/velc-ifaddr/src/standalone.rs
 free	crates/velc-netdb/src/standalone.rs
 free	crates/velc-regex/src/heap.rs
 free	crates/velc-scan/src/text.rs
-free	crates/velc-setxid/src/standalone.rs
 free	crates/velc-stdio/src/streams.rs
 free	crates/velc-stdio/src/wide_scan.rs
 free	crates/velc-wordexp/src/standalone.rs

@@ -54,3 +54,8 @@ runtime/open_named_file	crates/velc-rt/src/lib.rs	checks::open_args(None, path a
 strftime/wide_width	crates/velc-strftime/src/wide.rs	wcstoul(start,&mut next,10)	wcstoul(start,&mut next,8)	both
 ldso/loader_pages	crates/velc-ldso/src/mapping.rs	mprotect(at, n, 7) == 0	mprotect(at, n, 7) != 0	both
 scan/scanned_reals	crates/velc-scan/src/real.rs	text.len,double,assigned,&mut bits	text.len,double,true,&mut bits	both
+aio/list_operations	crates/velc-aio/src/list.rs	aio_error(cb)	(*cb).opcode	both
+aio/list_operations	crates/velc-aio/src/list.rs	_ => true,	_ => false,	both
+aio/list_notices	crates/velc-aio/src/list.rs	event.notify == NOTIFY_SIGNAL	event.notify != 1	both
+aio/batch_threads	crates/velc-aio/src/list.rs	(!failed, Tracked::assume_new())	(true, Tracked::assume_new())	both
+setxid/group_list	crates/velc-setxid/src/standalone.rs	{ Err(count) } else { Ok(count) }	{ Err(count) } else { Ok(count + 1) }	both
