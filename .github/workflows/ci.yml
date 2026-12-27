@@ -213,9 +213,42 @@ jobs:
           name: aarch64-${{ matrix.name }}
           if-no-files-found: error
           path: ${{ env.WORK }}/run/log/
+  aarch64-mutation:
+    # Wrong versions, made by rule, of the functions that this push changed. The
+    # whole set has a workflow of its own, mutation.yml.
+    name: aarch64 / mutation of changed functions
+    needs: aarch64-prepare
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env:
+      WORK: /home/runner/velc-aarch64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: aarch64-tools
+          path: ${{ runner.temp }}
+      - name: Unpack and prepare the machine
+        run: |
+          tar -x -C "$HOME" -f "$RUNNER_TEMP/tools.tar.zst"
+          rm "$RUNNER_TEMP/tools.tar.zst"
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo sysctl -w kernel.core_pattern=core
+      - name: Try the mutants for four minutes
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: tools/aarch64/mutation.sh "$WORK/run" "$WORK/refs" "$(cat "$WORK/verus.path")" --changed "$BEFORE" --budget 240 --sample 60
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: aarch64-mutation
+          path: ${{ env.WORK }}/run/mutation/
   passed:
     # The one result to look at. A job that was skipped did not pass.
-    needs: [x86_64-check, x86_64-applications, aarch64-check]
+    needs: [x86_64-check, x86_64-applications, aarch64-check, aarch64-mutation]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

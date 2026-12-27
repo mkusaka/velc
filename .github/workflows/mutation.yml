@@ -1,0 +1,159 @@
+# Wrong versions of the whole source, made by rule: who notices them? See
+# verification/mutation.py. A push only tries the functions that it changed, in
+# ci.yml. Here each run takes one of four parts, each week another one, or the
+# part that is asked for; 0/1 is everything, which may not end within the limits.
+# A run names what it had no time for. The job `table` joins the results to the
+# artifact mutation-table, from which docs/porting/checks/mutation.tsv is made.
+name: mutation
+on:
+  schedule:
+    - cron: '17 2 * * 6'
+  workflow_dispatch:
+    inputs:
+      part:
+        description: K/N, every Nth mutant from the Kth on; empty for the part of this week
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    outputs:
+      part: ${{ steps.part.outputs.part }}
+    env:
+      WORK: /home/runner/velc-aarch64
+      PART: ${{ inputs.part }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Choose the part
+        id: part
+        run: |
+          part=${PART:-$((10#$(date +%V) % 4))/4}
+          [[ $part =~ ^[0-9]+/[1-9][0-9]*$ ]]
+          echo "part=$part" | tee -a "$GITHUB_OUTPUT"
+      - name: Build the pinned Verus from source
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt
+          mkdir -p "$WORK"
+          tools/aarch64/verus.sh "$WORK/verus" | tail -n 1 | tee "$WORK/verus.path"
+      - name: Fetch and build the pinned references
+        run: tools/aarch64/refs.sh "$WORK/refs"
+      - name: List the functions that AArch64 compiles
+        run: VERUS_Z3_PATH="$(cat "$WORK/verus.path")/z3" python3 verification/mutation.py active --verus "$(cat "$WORK/verus.path")" --work "$WORK/active" --out "$RUNNER_TEMP/active.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: active
+          if-no-files-found: error
+          path: ${{ runner.temp }}/active.txt
+      - name: Pack
+        run: |
+          cd "$HOME"
+          tar -c --zstd -f "$RUNNER_TEMP/tools.tar.zst" --exclude=velc-aarch64/verus/verus/source/target \
+              velc-aarch64 .cargo/registry .rustup/toolchains
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aarch64-tools
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+          path: ${{ runner.temp }}/tools.tar.zst
+  aarch64:
+    name: aarch64 / ${{ matrix.group }}
+    needs: prepare
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 350
+    env:
+      WORK: /home/runner/velc-aarch64
+      PART: ${{ needs.prepare.outputs.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: aarch64-tools
+          path: ${{ runner.temp }}
+      - name: Unpack and prepare the machine
+        run: |
+          tar -x -C "$HOME" -f "$RUNNER_TEMP/tools.tar.zst"
+          rm "$RUNNER_TEMP/tools.tar.zst"
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo sysctl -w kernel.core_pattern=core
+      - name: Prove, then compare with musl
+        run: tools/aarch64/mutation.sh "$WORK/run" "$WORK/refs" "$(cat "$WORK/verus.path")" --budget 17000 --part "$PART" group ${{ matrix.group }}/10
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: result-aarch64-${{ matrix.group }}
+          if-no-files-found: error
+          path: ${{ env.WORK }}/run/mutation/
+  x86_64:
+    # Only the functions that AArch64 does not have. Their tests need the
+    # programs of make check, so that a mutant which the proof accepts stays
+    # undecided here.
+    name: x86_64 / ${{ matrix.group }}
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    env:
+      PART: ${{ needs.prepare.outputs.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [0, 1]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: active
+          path: target
+      - name: Install pinned local tooling
+        run: tools/lab/ci-x86.sh make bootstrap
+      - name: Fetch the parser
+        run: tools/lab/ci-x86.sh bash -c 'source tools/env.sh && CARGO_NET_OFFLINE=false cargo fetch --locked --manifest-path verification/mutation/Cargo.toml'
+      - name: Prove
+        run: |
+          tools/lab/ci-x86.sh bash -c 'source tools/env.sh && python3 verification/mutation.py run --verus "$VERUS_DIR" --work target/result \
+              --known target/active.txt --budget 17000 --jobs 4 --part "$1" group "$2"' - "$PART" ${{ matrix.group }}/2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: result-x86_64-${{ matrix.group }}
+          if-no-files-found: error
+          path: target/result/
+  table:
+    needs: [aarch64, x86_64]
+    if: always()
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: result-*
+          path: results
+      - name: Join the results
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          python3 verification/mutation.py report --work results --write --list survived,undecided > results/report.txt || echo 'some arguments are out of date'
+          grep -v '^survived\|^undecided' results/report.txt | tee -a "$GITHUB_STEP_SUMMARY"
+          cp docs/porting/checks/mutation.tsv results/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-table
+          if-no-files-found: error
+          path: results/
