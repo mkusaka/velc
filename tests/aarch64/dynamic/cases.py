@@ -2,7 +2,9 @@
 A run with a third item is for velc alone and says what it prints: musl's
 answer there depends on the memory next to its own.
 """
+import os
 import platform
+import shutil
 import struct
 
 X86 = platform.machine() == "x86_64"
@@ -613,3 +615,283 @@ def case_rollback(b):
       int n = 0; dl_iterate_phdr(cb, &n); say("maps %d objects %d", maps(), n);
       void *h = dlopen("libok.so", RTLD_NOW); int (*f)(void) = dlsym(h, "okf"); say("%d", f()); return 0; }""")
     return [(["./main"], {"LD_LIBRARY_PATH": "ROOT"})]
+
+
+def case_list_library(b):
+    # A library has no entry point, and still its libraries can be listed.
+    b.so("libleaf.so", "int leaf(void) { return 1; }")
+    b.so("libtop.so", "int leaf(void); int top(void) { return leaf(); }", "-Wl,-rpath,$ORIGIN", libs=["libleaf.so"])
+    b.so("libopen.so", "int nowhere(void); int leaf(void); int go(void) { return nowhere() + leaf(); }",
+         "-Wl,-rpath,$ORIGIN,-z,now,--allow-shlib-undefined", libs=["libleaf.so"])
+    b.so("libentry.so", "int leaf(void); int start(void) { return leaf(); }", "-Wl,-rpath,$ORIGIN,-e,start", libs=["libleaf.so"])
+    b.so("liblost.so", "int leaf(void); int go(void) { return leaf(); }", libs=["libleaf.so"])
+    (b.root / "ldd").symlink_to("interpreter")
+    names = ["leaf", "top", "open", "entry", "lost"]
+    return [([*how, f"./lib{n}.so"], {}) for n in names for how in (["./ldd"], ["./interpreter", "--list"])]
+
+
+OWN_MALLOC = """
+#include <malloc.h>
+static char pool[1 << 20] __attribute__((aligned(16))); static size_t used; static int calls, foreign;
+void *malloc(size_t n) { calls++; size_t *p = (void *)(pool + used); used += (n + 47) & -16; *p = n; memset(p + 2, 0xA5, n); return p + 2; }
+void free(void *p) { if (p && ((char *)p < pool || (char *)p >= pool + sizeof pool)) foreign++; }
+void *calloc(size_t n, size_t m) { void *p = malloc(n * m); memset(p, 0, n * m); return p; }
+void *realloc(void *p, size_t n) { void *q = malloc(n); if (p) { size_t o = ((size_t *)p)[-2]; memcpy(q, p, o < n ? o : n); } return q; }
+"""
+
+
+def case_malloc_replaced(b):
+    # The linker's own memory never comes from, or goes to, the program's malloc.
+    b.so("libt.so", "__thread int v = 3; int *get(void) { return &v; }", "-Wl,-rpath,$ORIGIN/${ORIGIN}:/none")
+    b.so("libbad.so", "int nowhere(void); extern int gone; int go(void) { return nowhere() + gone; }", "-Wl,--allow-shlib-undefined")
+    b.exe(OWN_MALLOC + """
+      static void at(const char *s) { static char l[600]; char *e = dlerror(); int c = calls; calls = 0;
+        snprintf(l, sizeof l, "%s: %s; calls %d foreign %d\\n", s, e ? e : "(none)", c, foreign); write(1, l, strlen(l)); calls = 0; }
+      static void *t(void *p) { dlsym(RTLD_DEFAULT, "absent_in_thread"); at("thread"); dlopen("./none2.so", 2); return 0; }
+      int main(void) { pthread_t a; char name[300]; at("start"); void *h = dlopen("./libt.so", RTLD_NOW); at("load");
+      int *(*f)(void) = dlsym(h, "get"); at("sym"); int v = *f(); at("tls");
+      dlopen("./none.so", RTLD_NOW); at("absent"); dlopen("./libbad.so", RTLD_NOW); at("symbols");
+      dlsym(h, "nothing"); at("dlsym"); dlsym(h, "one"); dlsym(h, "two"); at("twice"); dlclose(&a); at("close");
+      memset(name, 'x', 299); name[299] = 0; dlsym(h, name); at("long"); dlinfo(h, 99, 0); at("info");
+      dlopen("./libbad.so", RTLD_LAZY); at("lazy"); pthread_create(&a, 0, t, 0); pthread_join(a, 0); at("joined"); return v - 3; }""", "-rdynamic")
+    # malloc itself asks the linker for the next one.
+    b.so("libwrap.so", """static void *(*next)(size_t); static int in, deep; void *malloc(size_t n) { if (in) { deep++; return 0; }
+      if (!next) { in = 1; next = dlsym(RTLD_NEXT, "malloc"); dlsym(RTLD_NEXT, "no_such"); dlopen("./none.so", 2); in = 0; } return next(n); }
+      int depth(void) { return deep; }""")
+    b.exe('int depth(void); int main(void) { char *p = malloc(10); say("%d %d %s", p != 0, depth(), why()); return 0; }',
+          "-Wl,-rpath,$ORIGIN", name="wrapped", libs=["libwrap.so"])
+    return [(["./main"], {}), (["./wrapped"], {})]
+
+
+def case_vdso(b):
+    # No dladdr here: musl finds nothing where the kernel put this object
+    # between two segments of another one, which differs from run to run.
+    name = "__vdso_clock_gettime" if X86 else "__kernel_clock_gettime"
+    b.exe("""static int cb(struct dl_phdr_info *i, size_t n, void *d) { say("%s %d", i->dlpi_name, i->dlpi_phnum > 0); return 0; }
+      int main(void) { void *h = dlopen("linux-gate.so.1", 2), *f; say("%d %s", h != 0, why()); struct link_map *m;
+      say("default %d", dlsym(RTLD_DEFAULT, "NAME") != 0); dlerror(); dl_iterate_phdr(cb, 0); if (!h) return 0;
+      f = dlsym(h, "NAME"); say("%d %s", f != 0, why()); say("%d", dlsym(h, "printf") != 0); say("%s", why());
+      dlinfo(h, RTLD_DI_LINKMAP, &m); say("%s", m->l_name);
+      say("%d", dlclose(h)); return 0; }""".replace("NAME", name))
+    b.exe("int main(void) { return 0; }", name="listed")
+    return [(["./main"], {}), (["./interpreter", "./main"], {}), (["./interpreter", "--list", "./listed"], {})]
+
+
+def case_secure(b):
+    """A program with the right of another group does not trust its environment."""
+    groups = [g for g in os.getgroups() if g != os.getgid()]
+    for place in ("env", "good"):
+        b.so(f"{place}/libw.so", WHO % place)
+    b.so("pre.so", '__attribute__((constructor)) static void c(void) { say("preloaded"); }')
+    b.so("good/libdeep.so", "int deep(void) { return 6; }")
+    b.so("good/libmid.so", "int deep(void); int mid(void) { return deep(); }", "-Wl,-rpath,$ORIGIN", libs=["good/libdeep.so"])
+    more = """void *h = dlopen("libw.so", 2); say("bare %d %s", h != 0, why()); h = dlopen(getenv("AT"), 2);
+      say("mid %d %s", h != 0, why()); say("%d %d", getegid() != getgid(), getenv("LD_LIBRARY_PATH") != 0); return 0; }"""
+    b.exe('const char *who(void); int main(void) { say("%s", who());' + more, "-Wl,-rpath," + str(b.root / "good"), libs=["good/libw.so"])
+    b.exe('const char *who(void); int main(void) { say("%s", who());' + more, "-Wl,-rpath,$ORIGIN/good", name="origin", libs=["good/libw.so"])
+    runs = []
+    for name in ("main", "origin"):
+        file = b.root / name
+        plain = b.root / (name + "-plain")
+        plain.write_bytes(file.read_bytes())
+        plain.chmod(0o755)
+        if groups:
+            os.chown(file, -1, groups[0])
+            file.chmod(0o2755)
+        env = {"LD_LIBRARY_PATH": "ROOT/env", "LD_PRELOAD": "ROOT/pre.so", "AT": "ROOT/good/libmid.so"}
+        runs += [([f"./{name}{end}"], env) for end in ("", "-plain")]
+        runs += [([f"./{name}{end}"], {"AT": "good/libmid.so"}) for end in ("", "-plain")]
+    return runs
+
+
+def case_cycles(b):
+    # Two libraries that need each other, loaded late and with missing names.
+    b.so("libq.so", tagged("q", "int qf(void) { return 5; }"))
+    b.so("libp.so", tagged("p", "int qf(void); int pf(void) { return qf() + 1; }"), libs=["libq.so"])
+    b.so("libq.so", tagged("q", "int pf(void); int qf(void) { return 5; } int qp(void) { return pf(); }"), libs=["libp.so"])
+    b.so("stub/libself.so", "int stub;")
+    b.so("libself.so", tagged("self", "int self(void) { return 2; }"), "-Wl,--no-as-needed", libs=["stub/libself.so"])
+    b.exe("""int main(int c, char **v) { for (int i = 1; i < c; i++) { void *h = dlopen(v[i], RTLD_NOW); say("%s %d %s", v[i], h != 0, why());
+      int (*f)(void) = h ? dlsym(h, "qp") : 0; if (f) say("%d", f()); dlerror(); } struct link_map *m; dlinfo(dlopen(0, 1), 2, &m);
+      for (; m; m = m->l_next) say("[%s]", m->l_name); return 0; }""")
+    env = {"LD_LIBRARY_PATH": "ROOT"}
+    return [(["./main", "libp.so", "libself.so"], env), (["./main", "libself.so", "libq.so", "libp.so"], env)]
+
+
+def case_names(b):
+    good = b.so("libgood.so", "int good(void) { return 1; }").read_bytes()
+    for size in (254, 255):
+        (b.root / ("n" * size)).write_bytes(good + b"x" * (size == 254))
+    (b.root / "d/libgood.so").mkdir(parents=True)
+    (b.root / "closed").mkdir()
+    (b.root / "closed/libgood.so").write_bytes(good)
+    (b.root / "closed").chmod(0)
+    (b.root / "unread").mkdir()
+    (b.root / "unread/libgood.so").write_bytes(good)
+    (b.root / "unread/libgood.so").chmod(0)
+    (b.root / "loop").mkdir()
+    (b.root / "loop/libgood.so").symlink_to("libgood.so")
+    (b.root / "junk").mkdir()
+    (b.root / "junk/libgood.so").write_bytes(b"junk")
+    b.exe("""int main(int c, char **v) { char n[300]; for (int k = 254; k < 258; k++) { memset(n, 'n', k); n[k] = 0; errno = 0;
+      void *h = dlopen(n, 2); say("%d %d %d", k, h != 0, h != 0 && dlsym(h, "good") != 0); char *e = dlerror(); say("%s", e ? strrchr(e, ':') : "-"); }
+      for (int i = 1; i < c; i++) { errno = 0; void *h = dlopen(v[i], 2); say("%s %d %s", v[i], h != 0, why()); } return 0; }""")
+    names = ["libgood.so", "./d/libgood.so", "libc.so", "libc.so.6", "libm-1.so", "libm.", "libc", "libc.", "libpthread.so.0",
+             "libpthreads.so", "librt.so.1", "libdl.so.2", "libutil.so", "libcrypt.so.1", "libxnet.so", "libresolv.so.2", "lib", "libx.",
+             "/libc.so", "x/../libgood.so"]
+    paths = ["ROOT", "", "ROOT/d:ROOT", "ROOT/closed:ROOT", "ROOT/unread:ROOT", "ROOT/loop:ROOT", "ROOT/junk:ROOT", "ROOT/main/x:ROOT",
+             "\n:ROOT\n", "ROOT/" + "l" * 256 + ":ROOT", "ROOT" + "/." * 2100 + ":ROOT", ".", "./"]
+    runs = [(["./main", *(names if i == 0 else names[:1])], {"LD_LIBRARY_PATH": path}) for i, path in enumerate(paths)]
+    (b.root / "sys/lib").mkdir(parents=True)
+    (b.root / "sys/etc").mkdir()
+    (b.root / "sys/lib/libsys.so").write_bytes(good)
+    (b.root / f"sys/etc/ld-musl-{platform.machine()}.path").mkdir()
+    return runs + [(["ROOT/sys/lib/ld.so", "./main", "libsys.so", "libc.so"], {})]
+
+
+def case_symbol_kinds(b):
+    b.so("libk.so", """__asm__(".text\\n.balign 4\\n.globl u_obj,n_fun,z_fun,ifun,abs_one,abs_zero,comm\\n.weak w_fun\\n"
+      ".type u_obj,%gnu_unique_object\\n.size u_obj,4\\nu_obj: .long 7\\nn_fun: .long 8\\n.type z_fun,%function\\nz_fun: .long 9\\n"
+      ".type w_fun,%function\\nw_fun: .long 10\\n.size w_fun,4\\n.type ifun,%gnu_indirect_function\\nifun: .long 11\\n"
+      ".protected prot\\n.globl prot\\n.type prot,%object\\nprot: .long 12\\n.size prot,4\\n"
+      ".globl hid\\n.hidden hid\\nhid: .long 13\\nabs_one = 1\\nabs_zero = 0\\n"
+      ".section .tbss,\\"awT\\",%nobits\\n.globl tz\\n.type tz,%object\\ntz: .zero 4\\n.size tz,4\\n.globl tn\\n.type tn,%tls_object\\ntn: .zero 4\\n.size tn,4\\n.text\\n");""")
+    b.so("libstrong.so", "int w_fun_strong(void) { return 2; } int w_fun(void) { return 20; }")
+    b.exe("""int main(void) { void *h = dlopen("./libk.so", RTLD_NOW | RTLD_GLOBAL), *s = dlopen("./libstrong.so", RTLD_NOW | RTLD_GLOBAL); if (!h) say("%s", why());
+      const char *n[] = {"u_obj", "n_fun", "z_fun", "w_fun", "ifun", "prot", "hid", "abs_one", "abs_zero", "", "tz", "tn", "_DYNAMIC", "_end", 0};
+      for (int i = 0; n[i]; i++) for (int k = 0; k < 2; k++) { void *p = dlsym(k ? RTLD_DEFAULT : h, n[i]); Dl_info d = {0};
+        int r = p && dladdr(p, &d); say("%s %d %d %s %s", n[i], p != 0, r, r && d.dli_sname ? d.dli_sname : "-", why()); }
+      say("%d", dlsym(RTLD_DEFAULT, "w_fun") == dlsym(h, "w_fun")); return 0; }""")
+
+
+def case_interposition(b):
+    b.so("libone.so", """int common(void) { return 1; } int ask1(void) { return common(); } int data = 100, *at1 = &data; __attribute__((weak)) int soft(void) { return 1; }
+      __attribute__((visibility("protected"))) int mine(void) { return 1; } int askmine1(void) { return mine(); }""")
+    b.so("libtwo.so", """int common(void) { return 2; } int ask2(void) { return common(); } int data = 200, *at2 = &data; int soft(void) { return 2; }
+      __attribute__((visibility("protected"))) int mine(void) { return 2; } int askmine2(void) { return mine(); }
+      static int wrap(void) { int (*n)(void) = dlsym(RTLD_NEXT, "common"); return n ? n() : -1; } int next2(void) { return wrap(); }""")
+    b.so("liblate.so", """int common(void) { return 3; } int asklate(void) { return common(); } int only(void) { return 33; } extern int absent(void) __attribute__((weak));
+      int nextlate(void) { int (*n)(void) = dlsym(RTLD_NEXT, "common"); return n ? n() : -1; } int weakly(void) { return absent ? 1 : 0; }
+      int late_default(void) { return dlsym(RTLD_DEFAULT, "only") != 0; }""")
+    b.so("libuser.so", "extern int only(void) __attribute__((weak)); int user(void) { return only ? only() : -1; }")
+    b.exe("""int ask1(void), ask2(void), soft(void), askmine1(void), askmine2(void), mine(void), next2(void); extern int data, *at1, *at2;
+      static int call(void *h, const char *n) { int (*f)(void) = dlsym(h, n); dlerror(); return f ? f() : -9; }
+      int main(void) { say("%d %d %d %d %d %d %d", ask1(), ask2(), soft(), askmine1(), askmine2(), mine(), next2()); say("%d %d %d", data, at1 == &data, at2 == &data);
+      void *h = dlopen("./liblate.so", RTLD_NOW); say("%d %d %d %d", call(h, "asklate"), call(h, "nextlate"), call(h, "weakly"), call(h, "late_default"));
+      void *u = dlopen("./libuser.so", RTLD_NOW); say("%d", call(u, "user")); dlopen("./liblate.so", RTLD_NOLOAD | RTLD_GLOBAL);
+      say("%d %d %d", call(u, "user"), call(h, "late_default"), call(RTLD_DEFAULT, "common"));
+      say("%d %d", call(RTLD_NEXT, "ask1"), call(RTLD_NEXT, "main")); return 0; }""", "-Wl,-rpath,$ORIGIN", libs=["libone.so", "libtwo.so"])
+    b.exe("""extern int data, *at1, *at2; int soft(void); int main(void) { say("%d %d %d %d", data, at1 == &data, at2 == &data, soft()); return 0; }""",
+          "-fno-pie", "-no-pie", "-Wl,-rpath,$ORIGIN", name="copied", libs=["libtwo.so", "libone.so"])
+    return [(["./main"], {}), (["./copied"], {}), (["./copied"], {"LD_PRELOAD": "ROOT/libone.so"}), (["./main"], {"LD_PRELOAD": "ROOT/liblate.so"})]
+
+
+def case_debugger(b):
+    b.so("liba.so", "int a;")
+    b.so("libbad.so", "int nowhere(void); int go(void) { return nowhere(); }", "-Wl,-z,now,--allow-shlib-undefined")
+    b.exe("""extern ElfW(Dyn) _DYNAMIC[]; extern struct r_debug *_dl_debug_addr;
+      static void show(struct r_debug *r) { int n = 0; for (struct link_map *m = r->r_map, *q = 0; m; q = m, m = m->l_next) { say("[%s] %d %d", m->l_name, m->l_prev == q, m->l_ld != 0); n++; }
+        say("%d %d %d %d", n, r->r_version, r->r_state, r->r_brk != 0); }
+      int main(void) { struct r_debug *r = 0; for (ElfW(Dyn) *d = _DYNAMIC; d->d_tag; d++) if (d->d_tag == DT_DEBUG) r = (void *)d->d_un.d_ptr;
+      say("%d", r == _dl_debug_addr); show(r); dlopen("./liba.so", 2); show(r); dlopen("./libbad.so", 2); show(r); dlopen("./none.so", 2); show(r); return 0; }""")
+    return [(["./main"], {}), (["./interpreter", "./main"], {})]
+
+
+def case_early(b):
+    # What constructors and destructors may do before and after main.
+    b.so("libplug.so", tagged("plug", "__thread int pt = 4; int *pg(void) { return &pt; }"))
+    b.so("libe1.so", """__attribute__((constructor)) static void c(void) { void *h = dlopen("./libplug.so", RTLD_NOW); int *(*g)(void) = dlsym(h, "pg");
+      say("+e1 %d", *g()); pid_t p = fork(); int s; if (!p) { dlopen("./libplug.so", 2); _exit(3); } waitpid(p, &s, 0); say("child %d", WEXITSTATUS(s)); }
+      __attribute__((destructor)) static void d(void) { say("-e1"); }""")
+    b.so("libe2.so", """static void *t(void *p) { void *h = dlopen("./libplug.so", 2); say("t %d", h != 0); return 0; }
+      __attribute__((constructor)) static void c(void) { pthread_t a; pthread_create(&a, 0, t, 0); pthread_join(a, 0); say("+e2"); }
+      __attribute__((destructor)) static void d(void) { say("-e2"); if (getenv("AGAIN")) _exit(6); }""")
+    code = """static void gone(void) { say("atexit"); if (getenv("LATE")) dlopen("./libplug.so", 2); } int main(void) { atexit(gone); say("main"); if (getenv("THREAD")) pthread_exit(0); return 2; }
+      __attribute__((constructor)) static void c(void) { say("+main"); } __attribute__((destructor)) static void d(void) { say("-main"); }"""
+    b.exe(code, "-Wl,-rpath,$ORIGIN,--no-as-needed", libs=["libe1.so"])
+    b.exe(code, "-Wl,-rpath,$ORIGIN,--no-as-needed", name="two", libs=["libe2.so"])
+    b.exe(code, name="alone")
+    return [(["./main"], {}), (["./two"], {}), (["./two"], {"AGAIN": "1"}), (["./alone"], {"LATE": "1"}), (["./main"], {"THREAD": "1"})]
+
+
+def case_stack_sources(b):
+    # Which objects raise the size of new stacks.
+    code = """static void *t(void *p) { pthread_attr_t a; size_t n; pthread_getattr_np(pthread_self(), &a); pthread_attr_getstacksize(&a, &n); return (void *)n; }
+      int main(int c, char **v) { pthread_t a; pthread_attr_t d; size_t n; void *r; for (int i = 1; i < c; i++) dlopen(v[i], 2);
+      pthread_getattr_default_np(&d); pthread_attr_getstacksize(&d, &n); pthread_create(&a, 0, t, 0); pthread_join(a, &r); say("%zu %zu", n, (size_t)r >> 12); return 0; }"""
+    runs = []
+    sizes = (0, 1, 65536, 131071, 131072, 135168, 200000, 1 << 20, (8 << 20) - 1, 8 << 20, (8 << 20) + 1, 1 << 32)
+    for i, size in enumerate(sizes):
+        b.exe(code, name=f"x{i}")
+        elf = Elf((b.root / f"x{i}").read_bytes())
+        elf.change(0x6474e551, memsz=size)
+        (b.root / f"x{i}").write_bytes(bytes(elf.data))
+        b.so(f"l{i}.so", f"int v{i};")
+        elf = Elf((b.root / f"l{i}.so").read_bytes())
+        elf.change(0x6474e551, memsz=size)
+        (b.root / f"l{i}.so").write_bytes(bytes(elf.data))
+        runs += [([f"./x{i}"], {}), (["./x0"], {"LD_PRELOAD": f"ROOT/l{i}.so"}), (["./x0", f"./l{i}.so"], {})]
+    b.exe(code, "-Wl,-rpath,$ORIGIN,--no-as-needed", name="dep", libs=["l7.so", "l6.so"])
+    return [*runs, (["./dep"], {}), (["./x7"], {"LD_PRELOAD": "ROOT/l6.so"}), (["./x6"], {"LD_PRELOAD": "ROOT/l7.so"})]
+
+
+def case_huge_tls(b):
+    # More thread memory than there is: the program is named, not the linker.
+    b.exe("__thread char big[64]; int main(int c, char **v) { say(\"%d\", big[c]); return 0; }", "-ftls-model=initial-exec")
+    b.exe("__thread char big[64]; int nowhere(void); int main(int c, char **v) { return big[c] + nowhere(); }", "-Wl,--allow-shlib-undefined,--unresolved-symbols=ignore-all", name="open")
+    for name in ("main", "open"):
+        elf = Elf((b.root / name).read_bytes())
+        elf.change(PT_TLS, memsz=1 << 46)
+        (b.root / name).write_bytes(bytes(elf.data))
+    return [(["./main"], {}), (["./interpreter", "./main"], {}), (["./interpreter", "--argv0", "other", "./main"], {}), (["./open"], {}),
+            (["./interpreter", "--list", "./main"], {})]
+
+
+def case_large_tls(b):
+    for bits in (12, 16, 21, 22):
+        b.so(f"liba{bits}.so", f"__attribute__((aligned({1 << bits}))) __thread int v = {bits}; int get(void) {{ return (uintptr_t)&v % {1 << bits} == 0 ? v : -1; }}",
+             DESCRIPTORS)
+    b.so("libbig.so", "__thread char big[600u << 20]; int get(void) { return ++big[599u << 20]; }", DESCRIPTORS)
+    b.exe("""static int (*f)(void); static void *t(void *p) { say("%d", f()); return 0; } int main(int c, char **v) { pthread_t a;
+      for (int i = 1; i < c; i++) { void *h = dlopen(v[i], 2); say("%s %d %s", v[i], h != 0, why()); if (!h) continue; f = dlsym(h, "get"); t(0);
+        if (pthread_create(&a, 0, t, 0)) say("no thread"); else pthread_join(a, 0); } return 0; }""")
+    b.exe("""__attribute__((aligned(65536))) __thread int v = 3; __thread int w = 4; static void *t(void *p) { say("%d %d %d", (int)((uintptr_t)&v % 65536), v, w); return 0; }
+      int main(void) { pthread_t a; t(0); pthread_create(&a, 0, t, 0); pthread_join(a, 0); return 0; }""", name="aligned")
+    return [(["./aligned"], {}), *((["./main", f"./{n}.so"], {}) for n in ("liba12", "liba16", "liba21", "liba22", "libbig"))]
+
+
+def case_errors_in_threads(b):
+    b.exe("""static sem_t s1, s2; static void *t(void *p) { say("%s", why()); dlopen("./t.so", 2); sem_post(&s1); sem_wait(&s2); say("%s", why()); say("%s", why());
+      for (int i = 0; i < 50; i++) dlsym(RTLD_DEFAULT, "again"); return 0; }
+      int main(void) { pthread_t a; sem_init(&s1, 0, 0); sem_init(&s2, 0, 0); dlopen("./m.so", 2); for (int i = 0; i < 20; i++) { pthread_create(&a, 0, t, 0); sem_wait(&s1);
+      if (!i) say("%s", why()); sem_post(&s2); pthread_join(a, 0); if (i == 0) dlopen("./m2.so", 2); } char *e = dlerror(); say("%s %d", e, dlerror() == 0); say("%s", e);
+      errno = 7; dlsym(RTLD_DEFAULT, "printf"); say("%d %s", errno, why()); return 0; }""")
+
+
+def case_link_variants(b):
+    """Files as other linkers and tools lay them out."""
+    code = """#include <math.h>
+      extern int shared[]; int shared_sum(void); static int zero[70000], some[9] = {[8] = 6}; __thread int tv = 2;
+      int main(int c, char **v) { say("%d %d %d %d %s", zero[69999], some[8], tv, shared_sum() + shared[3], v[0]); return 0; }"""
+    lib = "int shared[5000] = {1, 2, 3, 4}; int zero[9000]; int shared_sum(void) { int s = 0; for (int i = 0; i < 9000; i++) s += zero[i] + (i < 5000 ? shared[i] : 0); return s; }"
+    layouts = {"none": [], "p4k": ["-Wl,-z,max-page-size=4096,-z,common-page-size=4096"], "p2m": ["-Wl,-z,max-page-size=2097152"],
+               "nosep": ["-Wl,-z,noseparate-code"], "sep": ["-Wl,-z,separate-code"], "norel": ["-Wl,-z,norelro"], "now": ["-Wl,-z,now"],
+               "strip": ["-s"], "text": ["-Wl,-Ttext-segment=0x7000000"], "sysv": ["-Wl,--hash-style=sysv"], "gc": ["-Wl,--gc-sections,-O2,--sort-common"],
+               "combreloc": ["-Wl,-z,nocombreloc"], "nodyn": ["-Wl,-z,nodelete,-z,initfirst,-z,origin,-z,nodlopen"], "bsym": ["-Wl,-Bsymbolic"], "group": ["-Wl,-Bgroup"],
+               "omag": ["-Wl,-z,noseparate-code,-z,max-page-size=65536,-z,common-page-size=65536"], "textrel": ["-Wl,-z,notext"], "global": ["-Wl,-z,global"]}
+    runs = []
+    for tool in ("bfd", "gold", "lld", "mold"):
+        if tool != "bfd" and not shutil.which("ld." + tool):
+            continue
+        for name, flags in layouts.items():
+            for kind, extra in (("pie", []), ("fixed", ["-fno-pie", "-no-pie"])):
+                if kind == "fixed" and name == "text":
+                    flags = ["-Wl,-Ttext-segment=0x800000"]
+                place = f"{tool}-{name}-{kind}"
+                try:
+                    b.so(f"{place}/libs.so", lib, "-fuse-ld=" + tool, *flags)
+                    b.exe(code, "-fuse-ld=" + tool, *flags, *extra, "-Wl,-rpath,$ORIGIN", name=f"{place}/main", libs=[f"{place}/libs.so"])
+                except RuntimeError:
+                    continue
+                runs += [([f"{place}/main"], {}), (["./interpreter", f"{place}/main"], {})]
+    return runs

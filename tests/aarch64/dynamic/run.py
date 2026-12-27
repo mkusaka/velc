@@ -76,7 +76,9 @@ def run(argv, cwd):
 def clean(text, root):
     text = text.replace(str(root), "ROOT")
     # Load addresses are random; everything else must be equal.
-    return re.sub(r"0x[0-9a-f]{6,}", "ADDR", text)
+    text = re.sub(r"0x[0-9a-f]{6,}", "ADDR", text)
+    # The thread records have different sizes.
+    return re.sub(r"[0-9]+ bytes thread-local", "SIZE bytes thread-local", text)
 
 
 def observe(root, provider, command, env):
