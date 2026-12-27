@@ -14,7 +14,7 @@ fn too_many(body: Tracked<Body>)
     while i < 0x4000_0000
         invariant
             i <= 0x4000_0000, all.dom().len() == i,
-            forall|k: int| #[trigger] all.dom().contains(k) ==> calls(all[k]) && all[k].key() == k,
+            forall|k: int| #[trigger] all.dom().contains(k) ==> seen::calls(all[k]) && all[k].key() == k,
         decreases 0x4000_0000 - i,
     {
         let guest = vm::enter(Tracked(call), Tracked(&mut eyes));
@@ -30,7 +30,7 @@ fn too_many(body: Tracked<Body>)
         broadcast use vstd::set_lib::range_set_properties;
         let range = vstd::set::Set::<int>::range(1, 0x4000_0000);
         assert forall|k: int| #[trigger] all.dom().contains(k) implies range.contains(k) by {
-            assert(calls(all[k]));
+            assert(seen::calls(all[k]));
         }
         vstd::set_lib::lemma_len_subset(all.dom(), range);
     }

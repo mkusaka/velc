@@ -154,7 +154,7 @@ ROWS = [
     ("thread_sync_extra", "standalone.rs", "enter", "gate_handoff(resumed)", "gate_handoff(false)"),
     ("thread_sync_extra", "standalone.rs", "give_back", "if gate_waiting(old)", "if !gate_waiting(old)"),
     ("thread_sync_extra", "standalone.rs", "give_back", "barrier_wake(op)", "129"),
-    ("thread_sync_extra", "standalone.rs", "enter", "park(a, op,", "park(a, 128,"),
+    ("thread_sync_extra", "standalone.rs", "enter", "park(a, op,", "park(a, op + 1,"),
     ("thread_sync_extra", "standalone.rs", "give_back", "unpark(a, barrier_wake(op), Tracked(inv), Tracked(share))",
      "Tracked(no_share(inv.constant().lock.book))"),
     ("thread_sync_extra", "standalone.rs", "meet", "gate_lock(&b.gate, op,", "gate_lock(&b.gate, 128,"),
@@ -410,7 +410,7 @@ ROWS = [
     ("wait", "normal.rs", "sleep", "held, seen, expected,", "held, seen, seen,"),
     ("wait", "normal.rs", "wait_for", "if !wait_retry(code) {", "if code != 11 {"),
     # The thread sleeps on a word without the mark, or where no wakeup reaches it.
-    ("wait", "normal.rs", "sleep", "park(&m.held, expected,", "park(&m.held, seen,"),
+    ("wait", "normal.rs", "sleep", "park(&m.held, expected,", "park(&m.held, expected ^ 1,"),
     ("wait", "normal.rs", "sleep", "until, shared, Tracked(inv), Tracked(mine), Tracked(&seat));", "until, !shared, Tracked(inv), Tracked(mine), Tracked(&seat));"),
     ("wait", "normal.rs", "park", "futex_op(futex_wait_op(until.addr() != 0, 0), shared)", "futex_op(futex_wait_op(until.addr() != 0, 0), false)"),
     ("wait", "normal.rs", "park", "futex_op(futex_wait_op(until.addr() != 0, 0), shared)", "futex_op(futex_wait_op(true, 1), shared)"),
