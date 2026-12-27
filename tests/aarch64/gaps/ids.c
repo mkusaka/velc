@@ -89,10 +89,21 @@ static void forking(void)
 }
 /* Limits: a set*id that fails with RLIMIT or privilege leaves all threads. */
 static void unprivileged(void) { start(); C(setgroups(0, 0)); C(setresgid(9, 9, 9)); C(setresuid(9, 9, 9)); C(setgroups(0, 0)); C(setresgid(8, 8, 8)); C(setregid(8, 9)); C(setreuid(9, 8)); C(seteuid(8)); C(setegid(8)); C(initgroups("root", 0)); finish(); }
+/* A child of vfork shares the memory, so also the list of the threads, which are not its own. */
+static void sharing(void)
+{
+	start();
+	for (int i = 0; i < 3; i++) {
+		pid_t p = vfork();
+		if (!p) _exit(setgid(77 + i) ? 1 : (int)getegid() != 77 + i ? 2 : setuid(1000) ? 3 : geteuid() != 1000 ? 4 : 0);
+		int s; waitpid(p, &s, 0); printf("vfork status %x\n", s); tasks("after vfork");
+	}
+	C(setgid(5)); finish();
+}
 
 int main(void)
 {
 	sem_init(&never, 0, 0);
-	in_child("single", calls); in_child("threaded", threaded); in_child("churn", churning); in_child("racing", racing); in_child("forking", forking); in_child("unprivileged", unprivileged);
+	in_child("single", calls); in_child("threaded", threaded); in_child("churn", churning); in_child("racing", racing); in_child("forking", forking); in_child("sharing", sharing); in_child("unprivileged", unprivileged);
 	tasks("parent");
 }

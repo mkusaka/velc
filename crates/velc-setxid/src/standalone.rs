@@ -15,10 +15,16 @@ use core::{
     sync::atomic::{AtomicI32, AtomicPtr, AtomicU32, Ordering::*},
 };
 use vstd::prelude::*;
+use vstd::raw_ptr::PointsToRaw;
 
 #[path = "../../velc-gate/src/lib.rs"]
 mod gate;
 use gate::{error, publish, raw, word};
+#[path = "../../velc-contract/src/heap.rs"]
+mod heap;
+#[cfg(verus_keep_ghost)]
+use heap::{Own, Place};
+use heap::{free, malloc};
 #[path = "../../velc-lock/src/threads.rs"]
 mod threads;
 
@@ -48,8 +54,6 @@ unsafe extern "C" {
     static __velc_xid_mode: AtomicU32;
     fn pthread_setcancelstate(state: i32, old: *mut i32) -> i32;
     fn getgrouplist(user: *const c_char, gid: u32, groups: *mut u32, count: *mut i32) -> i32;
-    fn calloc(n: usize, size: usize) -> *mut c_void;
-    fn free(p: *mut c_void);
     #[cfg(target_arch = "x86_64")]
     fn __velc_synccall_return();
 }
@@ -258,6 +262,23 @@ fn catch(tid: i32) -> Catch {
     Catch::Held
 }
 
+/// Is this task in the list? The caller has its lock. The child of `vfork` and a task
+/// of a plain `clone` are not: the threads there belong to another process.
+fn listed() -> bool {
+    let me = gettid();
+    let mut at = threads::first().load(Relaxed);
+    while at != 0 {
+        // SAFETY: a record in the list stays while it is locked.
+        unsafe {
+            if (*threads::link(at, threads::TID).cast::<AtomicI32>()).load(Relaxed) == me {
+                return true;
+            }
+            at = threads::link(at, threads::NEXT).read();
+        }
+    }
+    false
+}
+
 /// Catch every other thread, and count those that are held. The caller has the
 /// lock of the list, so none comes or goes.
 fn collect(held_count: &mut usize) -> Result<(), Catch> {
@@ -312,6 +333,13 @@ pub unsafe extern "C" fn __velc_synccall(call: Call, context: *mut c_void) {
     }
     gate::block(u64::MAX);
     threads::lock();
+    if !listed() {
+        // SAFETY: the caller's contract.
+        unsafe { call(context) };
+        threads::unlock();
+        gate::restore(old);
+        return;
+    }
     // The child of a fork can have words of a change in its parent.
     for word in [&TARGET, &CALLER, &RUN, &LEAVE] {
         word.store(0, Relaxed);
@@ -416,36 +444,111 @@ identities! {
     setegid(effective) = 119 [-1, effective, -1];
 }
 
+verus! {
+
+/// Room for `n` numbers of groups at `list`.
+#[cfg(verus_keep_ghost)]
+spec fn room(bytes: PointsToRaw, list: *mut u8, n: int) -> bool {
+    &&& list@.addr != 0 && list@.addr % 4 == 0 && list@.addr + n * 4 <= usize::MAX
+    &&& bytes.provenance() == list@.provenance && bytes.is_range(list@.addr as int, n * 4)
+}
+
+/// The bytes of an array of this call.
+///
+/// # Safety
+/// Once for an array, which is used only through the answer from then on.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn whole(local: &mut [u32; 32]) -> (r: (*mut u8, Tracked<PointsToRaw>))
+    ensures room(r.1@, r.0, 32),
+{
+    (local.as_mut_ptr().cast(), Tracked::assume_new())
+}
+
+/// The groups of `user` and `gid` go to `list`, and the answer is their number. If the
+/// room is too small it is the number that is needed, and after another failure one
+/// that is not above `n`.
+///
 /// # Safety
 /// `user` is a readable C string.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn initgroups(user: *const c_char, gid: u32) -> i32 {
-    let mut local = [0u32; 32];
-    let mut list = local.as_mut_ptr();
-    let mut previous = 32;
-    let mut count = previous;
-    // SAFETY: `list` always has room for `previous` entries.
-    unsafe {
-        while getgrouplist(user, gid, list, &raw mut count) < 0 {
-            if previous != 32 {
-                free(list.cast());
-            }
-            let Some(next) = grow(count, previous).filter(|n| *n <= 0x3fff_ffff) else {
-                return -1;
-            };
-            list = calloc(next as usize, 4).cast();
-            if list.is_null() {
-                return -1;
-            }
-            previous = next;
-            count = next;
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn ask(user: *const c_char, gid: u32, list: *mut u8, n: i32, Tracked(bytes): Tracked<&mut PointsToRaw>) -> (r: Result<i32, i32>)
+    requires user@.addr != 0, 0 < n, room(*old(bytes), list, n as int),
+    ensures room(*final(bytes), list, n as int), r matches Ok(count) ==> 0 <= count <= n,
+{
+    let mut count = n;
+    // SAFETY: the string of the C caller, and room for `n` groups.
+    if unsafe { getgrouplist(user, gid, list.cast(), &raw mut count) } < 0 { Err(count) } else { Ok(count) }
+}
+
+/// Gives every task the first `count` groups of `list`.
+#[verifier::external_body]
+#[inline(always)]
+fn assign(count: i32, list: *mut u8, Ghost(n): Ghost<int>, Tracked(bytes): Tracked<&PointsToRaw>) -> i32
+    requires 0 <= count <= n, room(*bytes, list, n),
+{
+    // SAFETY: the kernel only reads the groups, in every thread.
+    unsafe { __velc_setxid(116, count as usize, list.expose_provenance(), 0) }
+}
+
+/// The groups of `user` in a block that grows until they fit. `wanted` do not fit in
+/// `before`, or the search failed.
+///
+/// # Safety
+/// As for `ask`.
+unsafe fn larger(user: *const c_char, gid: u32, wanted: i32, before: i32) -> i32
+    requires user@.addr != 0, 32 <= before <= 0x3fff_ffff,
+{
+    let mut wanted = wanted;
+    let mut before = before;
+    loop
+        invariant user@.addr != 0, 32 <= before <= 0x3fff_ffff,
+        decreases 0x4000_0000 - before,
+    {
+        let next = match grow(wanted, before) {
+            Some(next) if next <= 0x3fff_ffff => next,
+            _ => return -1,
+        };
+        let tracked mut place = Place { own: None };
+        let list = malloc(next as usize * 4, Tracked(&mut place));
+        if list.addr() == 0 {
+            return -1;
         }
-        let r = __velc_setxid(116, count as usize, list.expose_provenance(), 0);
-        if previous != 32 {
-            free(list.cast());
+        let tracked Own { mut bytes, rest } = place.own.tracked_unwrap();
+        let answer = unsafe { ask(user, gid, list, next, Tracked(&mut bytes)) };
+        let done = match answer {
+            Ok(count) => assign(count, list, Ghost(next as int), Tracked(&bytes)),
+            Err(count) => {
+                wanted = count;
+                -1
+            }
+        };
+        // SAFETY: the whole block, which nobody uses any more.
+        unsafe { free(list, Tracked(Some(Own { bytes, rest }))) };
+        if answer.is_ok() {
+            return done;
         }
-        r
+        before = next;
     }
+}
+
+/// # Safety
+/// `user` is a readable C string.
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn initgroups(user: *const c_char, gid: u32) -> i32
+    requires user@.addr != 0,
+{
+    let mut local = [0u32; 32];
+    // SAFETY: the array is new, and nothing below names it.
+    let (list, Tracked(mut bytes)) = unsafe { whole(&mut local) };
+    match unsafe { ask(user, gid, list, 32, Tracked(&mut bytes)) } {
+        Ok(count) => assign(count, list, Ghost(32), Tracked(&bytes)),
+        Err(wanted) => unsafe { larger(user, gid, wanted, 32) },
+    }
+}
+
 }
 
 /// Emulates the private expedited command where the kernel refuses it, by

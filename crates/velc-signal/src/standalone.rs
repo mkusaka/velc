@@ -7,6 +7,8 @@ use core::mem::{MaybeUninit, align_of, offset_of, size_of};
 use core::ptr::{addr_of, addr_of_mut};
 use core::sync::atomic::{AtomicU32, Ordering::*};
 use vstd::prelude::*;
+#[path = "../../velc-contract/src/errno.rs"]
+mod errno;
 
 const KILL: usize = 9;
 const SETMASK: usize = 2;
@@ -203,7 +205,6 @@ fn previous_hold(old: u64, bit: u64) -> (r: bool)
 unsafe extern "C" {
     fn sigprocmask(how: i32, set: *const [u64; 16], old: *mut [u64; 16]) -> i32;
     fn sigsuspend(set: *const [u64; 16]) -> i32;
-    fn __errno_location() -> *mut i32;
     fn __getauxval(key: usize) -> usize;
     fn __velc_sigreturn();
     fn fprintf(file: *mut c_void, fmt: *const c_char, ...) -> i32;
@@ -311,10 +312,7 @@ fn block_all() -> u64 {
 }
 
 fn fail(code: i32) -> i32 {
-    // SAFETY: static CRT owns and initializes the calling thread's errno slot.
-    unsafe {
-        __errno_location().write(code);
-    }
+    errno::set_errno(code);
     -1
 }
 

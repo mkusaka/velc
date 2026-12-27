@@ -9,6 +9,9 @@ use core::{
 };
 use vstd::prelude::*;
 mod callback;
+#[path = "../../velc-contract/src/errno.rs"]
+mod errno;
+use errno::set_errno as errno;
 #[repr(C)]
 pub struct SigEvent {
     value: MaybeUninit<usize>,
@@ -42,9 +45,6 @@ const _: () = assert!(
         && size_of::<Times>() == 32
         && align_of::<Times>() == 8
 );
-unsafe extern "C" {
-    fn __errno_location() -> *mut i32;
-}
 verus! {
 fn notification(n:i32)->(r:Result<bool,i32>)
  ensures r==match n{0|1=>Ok(false),4=>Ok(true),_=>Err(22i32)}
@@ -84,12 +84,6 @@ fn syscall(n: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
         }
     }
     out
-}
-#[inline]
-fn errno(e: i32) {
-    unsafe {
-        __errno_location().write(e);
-    }
 }
 #[inline]
 fn finish(r: usize, raw: bool) -> i32 {
