@@ -540,6 +540,17 @@ ROWS = [
     ("scan", "text.rs", "push", "if self.at.addr()==0 {return Ok(());}", ""),
     ("scan", "text.rs", "field", "store.at.addr()!=0", "true"),
     ("scan", "text.rs", "field", "if allocate {null_mut()} else {dest}", "dest"),
+    # Places of two sizes in one array of the caller, which overlap.
+    ("scan", "text.rs", None, "", """fn mixed(at:*mut u8,Tracked(a):Tracked<&mut Array>)
+    requires at@.addr!=0,old(a).at()==at,old(a).unit()==4,old(a).next()==0
+{
+    broadcast use vstd::layout::layout_of_primitives;
+    let mut used:usize=0;
+    let Tracked(_wide)=claim::<i32>(at,&mut used,Tracked(a));
+    let Tracked(_narrow)=claim::<u8>(at,&mut used,Tracked(a));
+}"""),
+    ("scan", "text.rs", "write", "if self.wide {", "if !self.wide {"),
+    ("scan", "text.rs", "field", "Ghost(unit(wide))", "Ghost(1)"),
     ("scan", "text.rs", "publish", "        self.done=Ghost(true);\n", ""),
     ("scan", "text.rs", "resize", "enlarge(&mut self.at,&mut self.cap,n,bytes,", "enlarge(&mut self.at,&mut self.cap,n+1,bytes,"),
     ("scan", "real.rs", "push/1", "requires old(self).wf(),old(self).len<DIGITS+EXTRA", "requires old(self).wf()"),

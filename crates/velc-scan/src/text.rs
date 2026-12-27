@@ -177,33 +177,35 @@ fn give_back(at:*mut u8,cap:&mut usize,Tracked(own):Tracked<&mut Option<Storage>
     // SAFETY: a block of the allocator that nobody uses any more.
     unsafe {free(at.cast())}
 }
-/// The array of the C caller, whose units up to `next` are used.
+/// The array of the C caller, whose units of so many bytes up to `next` are used.
 #[verifier::external_body]
 tracked struct Array {_p:core::marker::PhantomData<*mut u8>}
 impl Array {
     uninterp spec fn at(self)->*mut u8;
+    uninterp spec fn unit(self)->int;
     uninterp spec fn next(self)->int;
 }
 /// The array of the C caller.
 ///
 /// # Safety
-/// `at` is null or an array, aligned, with a place for each unit of the item and for
-/// the zero behind it. Nobody else uses it.
+/// `at` is null or an array of `unit` bytes each, aligned, with a place for each unit of
+/// the item and for the zero behind it. Nobody else uses it.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn array(at:*mut u8)->(r:Tracked<Array>)
-    ensures r@.at()==at,r@.next()==0
+unsafe fn array(at:*mut u8,Ghost(unit):Ghost<int>)->(r:Tracked<Array>)
+    ensures r@.at()==at,r@.unit()==unit,r@.next()==0
 {
     let _=at;
     Tracked::assume_new()
 }
 /// The place of the next unit of the item. How long an item gets is not known, so the
-/// caller promises it for each unit.
+/// caller promises it for each unit. All units have the size that the array has, so that
+/// no two places overlap.
 #[verifier::external_body]
 #[inline(always)]
 fn claim<T>(at:*mut u8,used:&mut usize,Tracked(array):Tracked<&mut Array>)->(r:Tracked<PointsTo<T>>)
-    requires at@.addr!=0,old(array).at()==at,old(array).next()==*old(used)
-    ensures final(array).at()==at,final(array).next()==*final(used),*final(used)==*old(used)+1,
+    requires at@.addr!=0,old(array).at()==at,old(array).unit()==width::<T>(),old(array).next()==*old(used)
+    ensures final(array).at()==at,final(array).unit()==old(array).unit(),final(array).next()==*final(used),*final(used)==*old(used)+1,
         at@.addr+*final(used)*width::<T>()<=usize::MAX,r@.ptr()==place(at as *mut T,*old(used) as int)
     opens_invariants none
     no_unwind
@@ -255,7 +257,8 @@ struct Store {
 impl Store {
     #[verifier::type_invariant]
     spec fn valid(self) -> bool {
-        &&& self.cap==0&&!self.done@ ==> self.array@.at()==self.at && self.array@.next()==self.used
+        &&& self.cap==0&&!self.done@ ==> self.array@.at()==self.at
+            && self.array@.unit()==unit(self.wide) && self.array@.next()==self.used
         &&& self.cap!=0 ==> self.at@.addr!=0 && self.used<=self.cap && self.own@ is Some
             && self.own@->0.is(self.at,self.cap as int,self.wide)
     }
@@ -286,6 +289,7 @@ impl Store {
             final(self).used==old(self).used+1,!final(self).done@
     {
         proof {use_type_invariant(&*self);}
+        broadcast use vstd::layout::layout_of_primitives;
         let at=self.at;
         let k=self.used;
         if self.cap==0 {
@@ -360,7 +364,7 @@ pub(super) unsafe fn field<S:Source>(c:&mut Item<S>,set:&Set,chars:Option<usize>
     ->Result<(),Fail>
 {
     let at=if allocate {null_mut()} else {dest};
-    let array=unsafe {array(at)};
+    let array=unsafe {array(at,Ghost(unit(wide)))};
     let mut store=Store{at,cap:0,used:0,wide,own:Tracked(None),array,done:Ghost(false)};
     if allocate {
         store.resize(alloc_initial(chars))?;
