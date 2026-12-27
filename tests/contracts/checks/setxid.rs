@@ -15,11 +15,23 @@ check!(group_list, 300, |d| {
             // What is behind the groups stays, and one of them is that of the call.
             ensure!(d.kept(list, count as usize * 4));
             ensure!((0..count as usize).any(|i| list.cast::<u32>().add(i).read() == gid));
+            // All of them were written, whatever was there before, and an array gets the same.
+            let mut first = [0u32; 40];
+            for i in 0..n {
+                let at = list.cast::<u32>().add(i);
+                if i < count as usize {
+                    first[i] = at.read();
+                }
+                at.write(!first[i]);
+            }
+            ensure!(ask(user.as_ptr(), gid, list, n as i32, tracked()) == Ok(count));
+            ensure!((0..n).all(|i| list.cast::<u32>().add(i).read() == if i < count as usize { first[i] } else { !0 }));
+            let mut local = [!gid; 32];
+            match ask_array(user.as_ptr(), gid, &mut local) {
+                Ok(k) => ensure!(k == count && local[..k as usize] == first[..k as usize] && local[k as usize..].iter().all(|x| *x == !gid)),
+                Err(k) => ensure!(k > 32 && count > 32),
+            }
         }
         Err(count) => ensure!(d.kept(list, n * 4) && count >= 0),
     }
-    let mut local = [7u32; 32];
-    let (at, _) = unsafe { whole(&mut local) };
-    at.cast::<u32>().add(31).write(9);
-    ensure!(local[31] == 9 && local[0] == 7);
 });

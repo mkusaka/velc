@@ -1,7 +1,8 @@
 //! `lio_listio`: submit a list, then wait here or in a helper thread. The ghost state has
-//! the right to the block that keeps a copy of the list meanwhile.
+//! the right to the block that keeps a copy of the list meanwhile, one right for each
+//! operation, and one to tell the program once that all of them are over.
 #[cfg(verus_keep_ghost)]
-use super::caller::{holds, pointing, valued};
+use super::caller::{holds, valued};
 use super::{
     Aiocb, Attr, EAGAIN, EINPROGRESS, EINVAL, NOTIFY_SIGNAL, NOTIFY_THREAD, READ, SigEvent, WRITE,
     aio_error, aio_read, aio_suspend, aio_write, attributes,
@@ -19,6 +20,9 @@ use vstd::{
 /// Without the verifier the ghost state has no fields.
 #[cfg(not(verus_keep_ghost))]
 struct Held;
+/// The same.
+#[cfg(not(verus_keep_ghost))]
+pub(super) struct Rights;
 
 verus! {
 
@@ -32,24 +36,61 @@ struct Batch {
 global layout Batch is size == 80, align == 8;
 const HEADER: usize = 80;
 
-/// The C caller promised that a control block is here until its operation is over.
-uninterp spec fn live(cb: *mut Aiocb) -> bool;
+/// What the C caller gives with a control block: the only right to submit it, and after that
+/// the right to look at it until this code has seen the end of the operation.
+#[verifier::external_body]
+pub(super) tracked struct Operation {}
 
-/// Each of these entries is null or a control block of the caller.
-spec fn promised(cells: Cells<*mut Aiocb>, n: int) -> bool {
-    forall|i: int| #![trigger cells.map[i]] 0 <= i < n && cells.map[i].value()@.addr != 0 ==> live(cells.map[i].value())
+#[cfg(verus_keep_ghost)]
+impl Operation {
+    pub(super) uninterp spec fn control(self) -> *mut Aiocb;
+
+    /// Nobody submitted it yet.
+    pub(super) uninterp spec fn idle(self) -> bool;
+}
+
+/// What the C caller gives with an event: its function may be called with its value one time,
+/// and the attributes for the thread are null or have a value until then.
+#[verifier::external_body]
+pub(super) tracked struct Notice {}
+
+#[cfg(verus_keep_ghost)]
+impl Notice {
+    pub(super) uninterp spec fn told(self) -> SigEvent;
+}
+
+/// The operations of the entries of a list.
+#[cfg(verus_keep_ghost)]
+pub(super) tracked struct Rights {
+    pub(super) tracked map: Map<int, Operation>,
+}
+
+#[cfg(verus_keep_ghost)]
+impl Rights {
+    /// Each entry from `first` on is null or has its right.
+    pub(super) open spec fn cover(self, cells: Cells<*mut Aiocb>, first: int, end: int, idle: bool) -> bool {
+        forall|i: int| #![trigger cells.map[i]] #![trigger self.map[i]] first <= i < end && cells.map[i].value()@.addr != 0 ==>
+            self.map.dom().contains(i) && self.map[i].control() == cells.map[i].value() && self.map[i].idle() == idle
+    }
+}
+
+/// The first `n` entries are the same.
+spec fn copied(to: Cells<*mut Aiocb>, from: Cells<*mut Aiocb>, n: int) -> bool {
+    forall|i: int| #![trigger to.map[i]] #![trigger from.map[i]] 0 <= i < n ==> to.map[i].value() == from.map[i].value()
 }
 
 spec fn entries_of(at: *mut Batch) -> *mut *mut Aiocb {
     at.with_addr((at@.addr + HEADER) as usize) as *mut *mut Aiocb
 }
 
-/// The memory of a batch and the right to free it.
+/// The memory of a batch and the right to free it, and what the C caller gave with it.
 #[cfg(verus_keep_ghost)]
 tracked struct Held {
     tracked head: PointsTo<Batch>,
     tracked list: Cells<*mut Aiocb>,
     tracked right: Dealloc,
+    tracked rights: Rights,
+    tracked notice: Option<Notice>,
 }
 
 #[cfg(verus_keep_ghost)]
@@ -62,8 +103,17 @@ impl Held {
         &&& self.head.ptr() == at && self.head.is_init() && at@.addr != 0
         &&& at@.addr + HEADER + self.count() * 8 <= usize::MAX
         &&& holds(self.list, entries_of(at), self.count())
-        &&& valued(self.list, self.count()) && promised(self.list, self.count())
+        &&& valued(self.list, self.count())
         &&& heap::frees(self.right, at, HEADER + self.count() * 8)
+    }
+
+    /// Everything was submitted, and what is not cleared has its right.
+    spec fn submitted(self) -> bool {
+        self.rights.cover(self.list, 0, self.count(), false)
+    }
+
+    spec fn tells(self) -> bool {
+        self.head.value().event matches Some(e) ==> (self.notice matches Some(n) && n.told() == e)
     }
 }
 
@@ -95,58 +145,45 @@ fn release(at: *mut Batch, Ghost(size): Ghost<int>, Tracked(bytes): Tracked<Poin
     unsafe { free(at.cast()) }
 }
 
-/// The list of the C caller.
-///
-/// # Safety
-/// `list` has `count` entries, which nobody changes during `'a`. Each is null or a control
-/// block that stays valid until its operation is over.
+/// The error of an operation, or `EINPROGRESS`. Any other answer uses up the right: from then
+/// on the program may take the control block away.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn listed<'a>(list: *const *mut Aiocb, count: usize) -> (r: Tracked<&'a Cells<*mut Aiocb>>)
-    requires caller::lendable(list as *mut *mut Aiocb, count as int),
-    ensures
-        holds(*r@, list as *mut *mut Aiocb, count as int), valued(*r@, count as int),
-        promised(*r@, count as int),
-{
-    let _ = (list, count);
-    Tracked::assume_new()
-}
-
-/// The error of an operation, or `EINPROGRESS`.
-#[verifier::external_body]
-#[inline(always)]
-fn outcome(cb: *mut Aiocb) -> i32
-    requires cb@.addr != 0, live(cb),
+fn outcome(cb: *mut Aiocb, Tracked(right): Tracked<Operation>) -> (r: (i32, Tracked<Option<Operation>>))
+    requires cb@.addr != 0, right.control() == cb, !right.idle(),
+    ensures r.0 == EINPROGRESS ==> r.1@ == Some(right),
 {
     // SAFETY: the precondition.
-    unsafe { aio_error(cb) }
+    (unsafe { aio_error(cb) }, Tracked::assume_new())
 }
 
 /// Sleeps until this operation is over. False says that a signal came before.
 #[verifier::external_body]
 #[inline(always)]
-fn sleep(cb: &*mut Aiocb) -> bool
-    requires cb@.addr != 0, live(*cb),
+fn sleep(cb: &*mut Aiocb, Tracked(right): Tracked<&Operation>) -> bool
+    requires cb@.addr != 0, right.control() == *cb, !right.idle(),
 {
     // SAFETY: a list of one entry.
     unsafe { aio_suspend((&raw const *cb).cast(), 1, core::ptr::null()) == 0 }
 }
 
 /// Submits what the control block asks for. False is a failure. Other codes than those of
-/// a read and a write do nothing.
+/// a read and a write do nothing. The right to submit is used up.
 #[verifier::external_body]
 #[inline(always)]
-fn begin(cb: *mut Aiocb) -> bool
-    requires cb@.addr != 0, live(cb),
+fn begin(cb: *mut Aiocb, Tracked(right): Tracked<Operation>) -> (r: (bool, Tracked<Option<Operation>>))
+    requires cb@.addr != 0, right.control() == cb, right.idle(),
+    ensures r.0 ==> (r.1@ matches Some(now) && now.control() == cb && !now.idle()),
 {
     // SAFETY: the precondition.
-    unsafe {
+    let started = unsafe {
         match (*cb).opcode {
             READ => aio_read(cb) == 0,
             WRITE => aio_write(cb) == 0,
             _ => true,
         }
-    }
+    };
+    (started, Tracked::assume_new())
 }
 
 /// Starts the thread that waits for the batch and frees it. Without a thread the batch
@@ -154,7 +191,7 @@ fn begin(cb: *mut Aiocb) -> bool
 #[verifier::external_body]
 #[inline(always)]
 fn delegate(at: *mut Batch, event: &SigEvent, Tracked(held): Tracked<Held>) -> (r: (bool, Tracked<Option<Held>>))
-    requires held.whole(at),
+    requires held.whole(at), held.submitted(), held.tells(), held.head.value().event == Some(*event),
     ensures !r.0 ==> r.1@ == Some(held),
 {
     let a: Attr = attributes(Some(event));
@@ -166,26 +203,12 @@ fn delegate(at: *mut Batch, event: &SigEvent, Tracked(held): Tracked<Held>) -> (
     (!failed, Tracked::assume_new())
 }
 
-/// What `delegate` gave to this thread.
-///
-/// # Safety
-/// `at` is the batch that `delegate` was given, unchanged, and this is called once.
-/// The `requires` cannot say so and only asks for an address other than 0, but
-/// `whole(at)` also bounds the address: from any other `at`, false follows.
+/// Tells the program that an operation or a batch is over, as it asked for, one time.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn taken(at: *mut Batch) -> (r: Tracked<Held>)
-    requires at@.addr != 0,
-    ensures r@.whole(at),
+pub(super) fn notify(event: &SigEvent, Tracked(notice): Tracked<Notice>)
+    requires notice.told() == *event,
 {
-    let _ = at;
-    Tracked::assume_new()
-}
-
-/// Tells the program that an operation or a batch is over, as it asked for.
-#[verifier::external_body]
-#[inline(always)]
-pub(super) fn notify(event: &SigEvent) {
     if event.notify == NOTIFY_THREAD {
         // SAFETY: null, or the function of the C caller, with the value that it asked for.
         unsafe {
@@ -210,23 +233,28 @@ proof fn entry()
 /// Whether one of these operations is over.
 ///
 /// # Safety
-/// As for `listed`.
+/// The preconditions, for a caller that is not proved.
 #[inline(always)]
-pub(super) unsafe fn finished(list: *const *mut Aiocb, count: usize) -> bool
-    requires count > 0 ==> pointing(list as *mut *mut Aiocb) && list@.addr + count * 8 <= usize::MAX,
+pub(super) unsafe fn finished(list: *const *mut Aiocb, count: usize, Tracked(cells): Tracked<&Cells<*mut Aiocb>>, Tracked(rights): Tracked<Rights>)
+    -> bool
+    requires
+        holds(*cells, list as *mut *mut Aiocb, count as int), valued(*cells, count as int),
+        rights.cover(*cells, 0, count as int, false),
 {
-    proof { entry(); }
-    let Tracked(cells) = unsafe { listed(list, count) };
+    let tracked mut rights = rights;
     let mut i = 0;
     while i < count
         invariant
             i <= count, holds(*cells, list as *mut *mut Aiocb, count as int), valued(*cells, count as int),
-            promised(*cells, count as int),
+            rights.cover(*cells, i as int, count as int, false),
         decreases count - i,
     {
         let cb = *caller::look(list, i, Ghost(count as int), Tracked(cells));
-        if cb.addr() != 0 && outcome(cb) != EINPROGRESS {
-            return true;
+        if cb.addr() != 0 {
+            let tracked right = rights.map.tracked_remove(i as int);
+            if outcome(cb, Tracked(right)).0 != EINPROGRESS {
+                return true;
+            }
         }
         i += 1;
     }
@@ -239,8 +267,9 @@ fn gather(event: Option<SigEvent>, list: *const *mut Aiocb, count: usize, Tracke
     -> (r: Option<(*mut Batch, Tracked<Held>)>)
     requires
         count <= i32::MAX, holds(*from, list as *mut *mut Aiocb, count as int), valued(*from, count as int),
-        promised(*from, count as int),
-    ensures r matches Some((at, held)) ==> held@.whole(at) && held@.count() == count,
+    ensures
+        r matches Some((at, held)) ==> held@.whole(at) && held@.count() == count
+            && held@.head.value().event == event && copied(held@.list, *from, count as int),
 {
     broadcast use {vstd::raw_ptr::group_raw_ptr_axioms, vstd::set_lib::range_set_properties};
     let size = HEADER + count * 8;
@@ -263,20 +292,20 @@ fn gather(event: Option<SigEvent>, list: *const *mut Aiocb, count: usize, Tracke
     while i < count
         invariant
             i <= count, holds(*from, list as *mut *mut Aiocb, count as int), valued(*from, count as int),
-            promised(*from, count as int), holds(cells, to, count as int), valued(cells, i as int),
-            promised(cells, i as int),
+            holds(cells, to, count as int), valued(cells, i as int), copied(cells, *from, i as int),
         decreases count - i,
     {
         let cb = *caller::look(list, i, Ghost(count as int), Tracked(from));
         let ghost before = cells;
         caller::put(to, i, cb, Ghost(count as int), Tracked(&mut cells));
         assert forall|j: int| #![trigger cells.map[j]] 0 <= j <= i implies cells.map[j].is_init()
-            && (cells.map[j].value()@.addr != 0 ==> live(cells.map[j].value())) by {
+            && cells.map[j].value() == from.map[j].value() by {
             if j < i { assert(cells.map[j] == before.map[j]); }
         }
         i += 1;
     }
-    Some((at, Tracked(Held { head, list: cells, right })))
+    let tracked rights = Rights { map: Map::tracked_empty() };
+    Some((at, Tracked(Held { head, list: cells, right, rights, notice: None })))
 }
 
 /// Frees a batch.
@@ -287,7 +316,7 @@ fn discard(at: *mut Batch, Tracked(held): Tracked<Held>)
     let ghost n = held.count();
     let ghost size = HEADER + n * 8;
     let tracked bytes;
-    let tracked Held { mut head, list, right } = held;
+    let tracked Held { mut head, list, right, .. } = held;
     proof {
         broadcast use {vstd::raw_ptr::group_raw_ptr_axioms, vstd::set_lib::range_set_properties};
         entry();
@@ -314,8 +343,8 @@ fn discard(at: *mut Batch, Tracked(held): Tracked<Held>)
 /// with them.
 #[verifier::exec_allows_no_decreases_clause]
 fn wait(at: *mut Batch, Tracked(held): Tracked<&mut Held>) -> i32
-    requires old(held).whole(at),
-    ensures final(held).whole(at),
+    requires old(held).whole(at), old(held).submitted(),
+    ensures final(held).whole(at), final(held).head == old(held).head, final(held).notice == old(held).notice,
 {
     let count = ptr_ref(at, Tracked(&held.head)).count;
     let list = at.with_addr(at.addr() + HEADER) as *mut *mut Aiocb;
@@ -324,26 +353,30 @@ fn wait(at: *mut Batch, Tracked(held): Tracked<&mut Held>) -> i32
     proof { entry(); }
     loop
         invariant
-            held.whole(at), held.count() == count, list == entries_of(at), i <= count,
+            held.whole(at), held.submitted(), held.count() == count, list == entries_of(at), i <= count,
+            held.head == old(held).head, held.notice == old(held).notice,
     {
         while i < count
-            invariant_except_break held.whole(at), held.count() == count, list == entries_of(at), i <= count,
+            invariant
+                held.whole(at), held.submitted(), held.count() == count, list == entries_of(at), i <= count,
+                held.head == old(held).head, held.notice == old(held).notice,
             ensures
-                held.whole(at), held.count() == count, i <= count,
                 i < count ==> held.list.map[i as int].value()@.addr != 0,
             decreases count - i,
         {
             let cb = *caller::look(list, i, Ghost(count as int), Tracked(&held.list));
             if cb.addr() != 0 {
-                let e = outcome(cb);
+                let tracked right = held.rights.map.tracked_remove(i as int);
+                let (e, Tracked(right)) = outcome(cb, Tracked(right));
                 if e == EINPROGRESS {
+                    proof { held.rights.map.tracked_insert(i as int, right.tracked_unwrap()); }
                     break;
                 }
                 failed = failed || e != 0;
                 let ghost before = held.list;
                 caller::put(list, i, null_mut(), Ghost(count as int), Tracked(&mut held.list));
                 assert forall|j: int| #![trigger held.list.map[j]] 0 <= j < count implies held.list.map[j].is_init()
-                    && (held.list.map[j].value()@.addr != 0 ==> live(held.list.map[j].value())) by {
+                    && (held.list.map[j].value()@.addr != 0 ==> j != i && held.list.map[j] == before.map[j]) by {
                     if j != i { assert(held.list.map[j] == before.map[j]); }
                 }
             }
@@ -353,54 +386,64 @@ fn wait(at: *mut Batch, Tracked(held): Tracked<&mut Held>) -> i32
             break;
         }
         // Only the first unfinished entry matters for progress.
-        if !sleep(caller::look(list, i, Ghost(count as int), Tracked(&held.list))) {
+        let unfinished = caller::look(list, i, Ghost(count as int), Tracked(&held.list));
+        if !sleep(unfinished, Tracked(held.rights.map.tracked_borrow(i as int))) {
             return -1;
         }
     }
     if failed { EIO } else { 0 }
 }
 
-/// The work of the helper thread.
+/// The work of the helper thread, with what `delegate` was given.
 ///
 /// # Safety
-/// As for `taken`.
+/// The preconditions, for a caller that is not proved.
 #[inline(always)]
-unsafe fn attend(at: *mut Batch)
-    requires at@.addr != 0,
+unsafe fn attend(at: *mut Batch, Tracked(held): Tracked<Held>)
+    requires held.whole(at), held.submitted(), held.tells(),
 {
-    let Tracked(mut held) = unsafe { taken(at) };
+    let tracked mut held = held;
     wait(at, Tracked(&mut held));
     let event = ptr_ref(at, Tracked(&held.head)).event;
+    let tracked mut notice = None;
+    proof { vstd::modes::tracked_swap(&mut held.notice, &mut notice); }
     discard(at, Tracked(held));
     if let Some(event) = event {
-        notify(&event);
+        notify(&event, Tracked(notice.tracked_unwrap()));
     }
 }
 
 /// The result is 0, an error, or -1 with the error in `errno`.
 ///
 /// # Safety
-/// As for `lio_listio`.
+/// The preconditions, for a caller that is not proved.
 #[inline(always)]
-unsafe fn submit(mode: i32, list: *const *mut Aiocb, count: i32, event: *const SigEvent) -> i32
+unsafe fn submit(
+    mode: i32,
+    list: *const *mut Aiocb,
+    count: i32,
+    event: *const SigEvent,
+    Tracked(given): Tracked<&Cells<*mut Aiocb>>,
+    Tracked(asked): Tracked<&Cells<SigEvent>>,
+    Tracked(rights): Tracked<(Rights, Notice)>,
+) -> i32
     requires
-        count > 0 ==> list@.addr != 0 && list@.addr % 8 == 0 && list@.addr + count * 8 <= usize::MAX,
-        event@.addr != 0 ==> event@.addr as int % vstd::layout::align_of::<SigEvent>() as int == 0
-            && event@.addr + vstd::layout::size_of::<SigEvent>() <= usize::MAX,
+        count > 0 ==> holds(*given, list as *mut *mut Aiocb, count as int) && valued(*given, count as int)
+            && rights.0.cover(*given, 0, count as int, true),
+        event@.addr != 0 ==> holds(*asked, event as *mut SigEvent, 1) && valued(*asked, 1)
+            && rights.1.told() == asked.map[0].value(),
 {
     if count < 0 {
         return EINVAL;
     }
     let count = count as usize;
     proof { entry(); }
-    // SAFETY: the promise of the C caller.
-    let Tracked(given) = unsafe { listed(list, count) };
+    let tracked (mut rights, notice) = rights;
+    let tracked mut now = Rights { map: Map::tracked_empty() };
     // SIGEV_NONE is 1. Only waiting or notification needs the batch.
     let mut wanted = None;
     if event.addr() != 0 {
-        // SAFETY: as above.
-        let Tracked(one) = unsafe { caller::show(event, 1) };
-        let event = *caller::look(event, 0, Ghost(1), Tracked(one));
+        let event = *caller::look(event, 0, Ghost(1), Tracked(asked));
         if event.notify != 1 {
             wanted = Some(event);
         }
@@ -415,17 +458,24 @@ unsafe fn submit(mode: i32, list: *const *mut Aiocb, count: i32, event: *const S
     let mut i = 0;
     while i < count
         invariant
-            i <= count, holds(*given, list as *mut *mut Aiocb, count as int), valued(*given, count as int),
-            promised(*given, count as int), batch matches Some((at, held)) ==> held@.whole(at),
+            i <= count, count > 0 ==> holds(*given, list as *mut *mut Aiocb, count as int), valued(*given, count as int),
+            rights.cover(*given, i as int, count as int, true), now.cover(*given, 0, i as int, false),
+            batch matches Some((at, held)) ==> held@.whole(at) && held@.count() == count
+                && held@.head.value().event == wanted && copied(held@.list, *given, count as int),
             batch is None ==> mode != 0 && wanted is None,
         decreases count - i,
     {
         let cb = *caller::look(list, i, Ghost(count as int), Tracked(given));
-        if cb.addr() != 0 && !begin(cb) {
-            if let Some((at, held)) = batch {
-                discard(at, held);
+        if cb.addr() != 0 {
+            let tracked right = rights.map.tracked_remove(i as int);
+            let (started, Tracked(right)) = begin(cb, Tracked(right));
+            if !started {
+                if let Some((at, held)) = batch {
+                    discard(at, held);
+                }
+                return EAGAIN;
             }
-            return EAGAIN;
+            proof { now.map.tracked_insert(i as int, right.tracked_unwrap()); }
         }
         i += 1;
     }
@@ -433,6 +483,10 @@ unsafe fn submit(mode: i32, list: *const *mut Aiocb, count: i32, event: *const S
         return 0;
     };
     let Tracked(mut held) = held;
+    proof {
+        held.rights = now;
+        held.notice = Some(notice);
+    }
     if mode == 0 {
         let r = wait(at, Tracked(&mut held));
         discard(at, Tracked(held));
@@ -451,14 +505,14 @@ unsafe fn submit(mode: i32, list: *const *mut Aiocb, count: i32, event: *const S
 }
 
 unsafe extern "C" fn waiter(arg: *mut c_void) -> *mut c_void {
-    // SAFETY: `delegate` gave the batch to this thread.
-    unsafe { attend(arg.cast()) };
+    // SAFETY: `delegate` gave the batch to this thread alone, which runs once.
+    unsafe { attend(arg.cast(), Tracked::assume_new()) };
     null_mut()
 }
 
 /// # Safety
-/// `list` holds `count` null or valid control blocks that stay valid until
-/// completion; `event` is null or readable.
+/// `list` holds `count` null or valid control blocks, each once and with no operation in progress.
+/// They stay valid until completion, and with a notification until that; `event` is null or readable.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn lio_listio(
     mode: i32,
@@ -466,8 +520,18 @@ pub unsafe extern "C" fn lio_listio(
     count: i32,
     event: *const SigEvent,
 ) -> i32 {
-    // SAFETY: the promise of the C caller.
-    let e = unsafe { submit(mode, list, count, event) };
+    // SAFETY: the promise of the C caller, once for this call.
+    let e = unsafe {
+        submit(
+            mode,
+            list,
+            count,
+            event,
+            Tracked::assume_new(),
+            Tracked::assume_new(),
+            Tracked::assume_new(),
+        )
+    };
     if e > 0 {
         set_errno(e);
         return -1;

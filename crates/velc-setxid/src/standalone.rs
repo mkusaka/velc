@@ -453,17 +453,9 @@ spec fn room(bytes: PointsToRaw, list: *mut u8, n: int) -> bool {
     &&& bytes.provenance() == list@.provenance && bytes.is_range(list@.addr as int, n * 4)
 }
 
-/// The bytes of an array of this call.
-///
-/// # Safety
-/// Once for an array, which is used only through the answer from then on.
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn whole(local: &mut [u32; 32]) -> (r: (*mut u8, Tracked<PointsToRaw>))
-    ensures room(r.1@, r.0, 32),
-{
-    (local.as_mut_ptr().cast(), Tracked::assume_new())
-}
+/// The first `n` numbers in these bytes have a value. Only `ask` says so.
+#[cfg(verus_keep_ghost)]
+uninterp spec fn written(bytes: PointsToRaw, n: int) -> bool;
 
 /// The groups of `user` and `gid` go to `list`, and the answer is their number. If the
 /// room is too small it is the number that is needed, and after another failure one
@@ -475,7 +467,9 @@ unsafe fn whole(local: &mut [u32; 32]) -> (r: (*mut u8, Tracked<PointsToRaw>))
 #[inline(always)]
 unsafe fn ask(user: *const c_char, gid: u32, list: *mut u8, n: i32, Tracked(bytes): Tracked<&mut PointsToRaw>) -> (r: Result<i32, i32>)
     requires user@.addr != 0, 0 < n, room(*old(bytes), list, n as int),
-    ensures room(*final(bytes), list, n as int), r matches Ok(count) ==> 0 <= count <= n,
+    ensures
+        room(*final(bytes), list, n as int),
+        r matches Ok(count) ==> 0 <= count <= n && written(*final(bytes), count as int),
 {
     let mut count = n;
     // SAFETY: the string of the C caller, and room for `n` groups.
@@ -486,10 +480,35 @@ unsafe fn ask(user: *const c_char, gid: u32, list: *mut u8, n: i32, Tracked(byte
 #[verifier::external_body]
 #[inline(always)]
 fn assign(count: i32, list: *mut u8, Ghost(n): Ghost<int>, Tracked(bytes): Tracked<&PointsToRaw>) -> i32
-    requires 0 <= count <= n, room(*bytes, list, n),
+    requires 0 <= count <= n, room(*bytes, list, n), written(*bytes, count as int),
 {
     // SAFETY: the kernel only reads the groups, in every thread.
     unsafe { __velc_setxid(116, count as usize, list.expose_provenance(), 0) }
+}
+
+/// `ask` for an array of this call. Its type says that all of it has a value.
+///
+/// # Safety
+/// As for `ask`.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn ask_array(user: *const c_char, gid: u32, list: &mut [u32; 32]) -> (r: Result<i32, i32>)
+    requires user@.addr != 0,
+    ensures r matches Ok(count) ==> 0 <= count <= 32,
+{
+    let mut count = 32;
+    // SAFETY: the string of the C caller, and room for 32 groups.
+    if unsafe { getgrouplist(user, gid, list.as_mut_ptr(), &raw mut count) } < 0 { Err(count) } else { Ok(count) }
+}
+
+/// `assign` for an array of this call.
+#[verifier::external_body]
+#[inline(always)]
+fn assign_array(count: i32, list: &[u32; 32]) -> i32
+    requires 0 <= count <= 32,
+{
+    // SAFETY: the kernel only reads the groups, in every thread.
+    unsafe { __velc_setxid(116, count as usize, list.as_ptr().expose_provenance(), 0) }
 }
 
 /// The groups of `user` in a block that grows until they fit. `wanted` do not fit in
@@ -541,10 +560,8 @@ pub unsafe extern "C" fn initgroups(user: *const c_char, gid: u32) -> i32
     requires user@.addr != 0,
 {
     let mut local = [0u32; 32];
-    // SAFETY: the array is new, and nothing below names it.
-    let (list, Tracked(mut bytes)) = unsafe { whole(&mut local) };
-    match unsafe { ask(user, gid, list, 32, Tracked(&mut bytes)) } {
-        Ok(count) => assign(count, list, Ghost(32), Tracked(&bytes)),
+    match unsafe { ask_array(user, gid, &mut local) } {
+        Ok(count) => assign_array(count, &local),
         Err(wanted) => unsafe { larger(user, gid, wanted, 32) },
     }
 }

@@ -1,15 +1,15 @@
 place	tool	check	result	note
 crates/velc-accounts/src/records.rs:Line::bytes	pbt	accounts/line_bytes	ok	
 crates/velc-accounts/src/records.rs:given	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-aio/src/list.rs:begin	pbt	aio/list_operations	ok	no ensures; the check follows the words beside the function
+crates/velc-aio/src/list.rs:Notice	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-aio/src/list.rs:Operation	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-aio/src/list.rs:begin	pbt	aio/list_operations	ok	
 crates/velc-aio/src/list.rs:delegate	pbt	aio/batch_threads	ok	
-crates/velc-aio/src/list.rs:listed	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-aio/src/list.rs:notify	pbt	aio/list_notices	ok	no ensures; the check follows the words beside the function
 crates/velc-aio/src/list.rs:obtain	pbt	aio/batch_blocks	ok	
-crates/velc-aio/src/list.rs:outcome	pbt	aio/list_operations	ok	no ensures; the check follows the words beside the function
+crates/velc-aio/src/list.rs:outcome	pbt	aio/list_operations	ok	
 crates/velc-aio/src/list.rs:release	pbt	aio/batch_blocks	ok	no ensures; the check follows the words beside the function
 crates/velc-aio/src/list.rs:sleep	pbt	aio/list_operations	ok	no ensures; the check follows the words beside the function
-crates/velc-aio/src/list.rs:taken	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-aio/src/standalone.rs:Aiocb	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-alloc/src/allocator.rs:Drawer	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-alloc/src/allocator.rs:Drawer::empty	pbt	allocator/drawer	ok	
@@ -357,8 +357,9 @@ crates/velc-sem/src/standalone.rs:place	pbt	sem/sem_objects	ok	no ensures; the c
 crates/velc-sem/src/standalone.rs:store	pbt	sem/sem_objects	ok	no ensures; the check follows the words beside the function
 crates/velc-sem/src/standalone.rs:word	pbt	sem/sem_objects	ok	
 crates/velc-setxid/src/standalone.rs:ask	pbt	setxid/group_list	ok	
+crates/velc-setxid/src/standalone.rs:ask_array	pbt	setxid/group_list	ok	
 crates/velc-setxid/src/standalone.rs:assign	pbt		not-executable	it changes the identity of the process, which needs a right; gaps/ids.c runs it
-crates/velc-setxid/src/standalone.rs:whole	pbt	setxid/group_list	ok	
+crates/velc-setxid/src/standalone.rs:assign_array	pbt		not-executable	it changes the identity of the process, which needs a right; gaps/ids.c runs it
 crates/velc-sort/src/lib.rs:Answers	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-sort/src/lib.rs:answers	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-sort/src/lib.rs:raw_compare	pbt	core/sort_callback	ok	

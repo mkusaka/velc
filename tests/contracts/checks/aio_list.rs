@@ -78,15 +78,15 @@ check!(list_operations, 300, |d| {
     request(cb, if good { fd } else { -1 }, opcode, buf.as_mut_ptr(), n, at as i64);
     if opcode != 0 && opcode != 1 {
         d.remember();
-        ensure!(begin(cb) && d.kept(cb.cast(), 0) && outcome(cb) == 0);
+        ensure!(begin(cb, tracked()).0 && d.kept(cb.cast(), 0) && outcome(cb, tracked()).0 == 0);
     } else if !good {
-        ensure!(!begin(cb) && outcome(cb) == 9);
+        ensure!(!begin(cb, tracked()).0 && outcome(cb, tracked()).0 == 9);
     } else {
-        ensure!(begin(cb));
-        while outcome(cb) == EINPROGRESS {
-            ensure!(sleep(&cb) && outcome(cb) != EINPROGRESS);
+        ensure!(begin(cb, tracked()).0);
+        while outcome(cb, tracked()).0 == EINPROGRESS {
+            ensure!(sleep(&cb, tracked()) && outcome(cb, tracked()).0 != EINPROGRESS);
         }
-        ensure!(sleep(&cb) && outcome(cb) == 0);
+        ensure!(sleep(&cb, tracked()) && outcome(cb, tracked()).0 == 0);
         let mut now = [0u8; 20];
         ensure!(c::lseek(fd, 0, 0) == 0);
         let all = c::read(fd, now.as_mut_ptr(), 20) as usize;
@@ -106,7 +106,7 @@ check!(list_notices, 300, |d| {
     CALLS.store(0, SeqCst);
     SIGNALS.store(0, SeqCst);
     let (kind, value) = (d.pick(&[0, 1, 2, 3, -1]), d.size(0, 9));
-    notify(&event(kind, value));
+    notify(&event(kind, value), tracked());
     ensure!(CALLS.load(SeqCst) == if kind == 2 { value } else { 0 });
     ensure!(SIGNALS.load(SeqCst) == if kind == 0 { 10 } else { 0 });
 });
@@ -122,7 +122,7 @@ check!(batch_threads, 200, |d| {
         if d.bool() {
             list[i] = blocks[i].as_mut_ptr();
             request(list[i], fd, 0, buf.as_mut_ptr().add(i), 1, i as i64);
-            ensure!(begin(list[i]));
+            ensure!(begin(list[i], tracked()).0);
         }
     }
     let mut e = event(2, value);
@@ -147,5 +147,5 @@ check!(batch_threads, 200, |d| {
         }
         ensure!(CALLS.load(SeqCst) == value);
     }
-    ensure!((0..n).all(|i| list[i].is_null() || outcome(list[i]) == 0 && buf[i] == b'0' + i as u8));
+    ensure!((0..n).all(|i| list[i].is_null() || outcome(list[i], tracked()).0 == 0 && buf[i] == b'0' + i as u8));
 });

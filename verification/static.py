@@ -379,7 +379,7 @@ conjured = {
     ("cat", "standalone"): 2, ("accounts", "records"): 1,
     ("ldso", "tables"): 3, ("ldso", "records"): 5, ("ldso", "shelf"): 3, ("ldso", "mapping"): 1,
     ("ldso", "stores"): 2, ("ldso", "audit"): 1,
-    ("aio", "list"): 4, ("setxid", "standalone"): 1, ("spawn", "actions"): 4, ("avl", "tree"): 6, ("search", "table"): 4,
+    ("aio", "list"): 8, ("aio", "standalone"): 3, ("spawn", "actions"): 4, ("avl", "tree"): 6, ("search", "table"): 4,
 }
 trust = {
     # The memory at the address of `errno`, and what only the allocator knows of a block.
@@ -430,13 +430,13 @@ trust = {
     ("temp", "tempfile"): {"writable", "attempt"},
     ("aio", "standalone"): {"Aiocb"},  # an opaque name for the control block of the C caller
     # malloc and free, the control blocks and the function of the C caller, and the thread that gets a batch.
-    ("aio", "list"): {"obtain", "release", "listed", "outcome", "sleep", "begin", "delegate", "taken", "notify"},
+    ("aio", "list"): {"Operation", "Notice", "obtain", "release", "outcome", "sleep", "begin", "delegate", "notify"},
     # Bytes of a buffer or a new block, the path of the C caller, getcwd and readlink.
     ("linux", "path"): {"part", "put", "place", "shift", "named", "ask_directory", "read_link", "fill"},
     # An ioctl that gives a number, and the start of an array.
     ("termios", "standalone"): {"get_ioc", "front"},
     # An array of the call, getgrouplist, and the change in every thread.
-    ("setxid", "standalone"): {"whole", "ask", "assign"},
+    ("setxid", "standalone"): {"ask", "assign", "ask_array", "assign_array"},
     # The memory that malloc gives, the object of the C caller, and its list.
     ("spawn", "actions"): {"Actions", "obtain", "release", "field", "kept", "lent"},
     # System calls, and what execve takes. The child uses nothing else.

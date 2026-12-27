@@ -233,9 +233,10 @@ name crates/velc-strptime/src/standalone.rs:date_error	velc-misc	3	20		reads a f
 name crates/velc-strptime/src/standalone.rs:complete_match	velc-misc	3	20		reads a file; strptime itself needs no stream
 name crates/velc-strptime/src/standalone.rs:set_date_error	velc-misc	3	20		reads a file; strptime itself needs no stream
 name crates/velc-setxid/src/standalone.rs:initgroups	velc-misc	3	20		reads the database of groups
-name crates/velc-setxid/src/standalone.rs:whole	velc-misc	3	20		reads the database of groups
 name crates/velc-setxid/src/standalone.rs:ask	velc-misc	3	20		reads the database of groups
 name crates/velc-setxid/src/standalone.rs:assign	velc-misc	3	20		reads the database of groups
+name crates/velc-setxid/src/standalone.rs:ask_array	velc-misc	3	20		reads the database of groups
+name crates/velc-setxid/src/standalone.rs:assign_array	velc-misc	3	20		reads the database of groups
 name crates/velc-setxid/src/standalone.rs:larger	velc-misc	3	20		reads the database of groups
 name crates/velc-setxid/src/standalone.rs:grow	velc-misc	3	20		reads the database of groups
 hook __velc_stdio_exit	velc-stdio	3			exit writes the streams only if there are any

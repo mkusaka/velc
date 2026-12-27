@@ -1144,7 +1144,79 @@ ROWS = [
     ("aio", "list.rs", "gather", "caller::put(to, i, cb,", "caller::put(to, 0, cb,"),
     ("aio", "list.rs", "wait", "if cb.addr() != 0 {", "if i > 0 {"),
     ("aio", "list.rs", "wait", "        if i == count {\n            break;\n        }\n", ""),
-    ("aio", "list.rs", "submit", "if cb.addr() != 0 && !begin(cb)", "if !begin(cb)"),
+    ("aio", "list.rs", "submit", "        if cb.addr() != 0 {", "        {"),
+    ("aio", "list.rs", "submit", "held.rights = now;", ""),
+    ("aio", "list.rs", "submit", "held.notice = Some(notice);", ""),
+    ("aio", "list.rs", "wait", "caller::put(list, i, null_mut(), Ghost(count as int), Tracked(&mut held.list));", ""),
+    ("aio", "list.rs", "attend", "        notify(&event, Tracked(notice.tracked_unwrap()));\n",
+     "        notify(&event, Tracked(notice.tracked_unwrap()));\n        notify(&event, Tracked(notice.tracked_unwrap()));\n"),
+    # From a review: an operation that begins twice, or that is looked at after its end; a
+    # function that nobody gave; and a batch of nobody. The contracts before accepted them.
+    ("aio", "list.rs", None, "", """fn begins_twice(cb: *mut Aiocb, right: Tracked<Operation>)
+    requires cb@.addr != 0, right@.control() == cb, right@.idle(),
+{
+    let _ = begin(cb, right);
+    let _ = begin(cb, right);
+}"""),
+    ("aio", "list.rs", None, "", """fn begins_again(cb: *mut Aiocb, right: Tracked<Operation>)
+    requires cb@.addr != 0, right@.control() == cb, right@.idle(),
+{
+    let (started, Tracked(now)) = begin(cb, right);
+    if started {
+        let _ = begin(cb, Tracked(now.tracked_unwrap()));
+    }
+}"""),
+    ("aio", "list.rs", None, "", """fn begins_another(cb: *mut Aiocb, other: *mut Aiocb, right: Tracked<Operation>)
+    requires cb@.addr != 0, other@.addr != 0, right@.control() == cb, right@.idle(),
+{
+    let _ = begin(other, right);
+}"""),
+    ("aio", "list.rs", None, "", """fn before_the_begin(cb: *mut Aiocb, right: Tracked<Operation>)
+    requires cb@.addr != 0, right@.control() == cb, right@.idle(),
+{
+    let _ = outcome(cb, right);
+}"""),
+    ("aio", "list.rs", None, "", """fn after_the_end(cb: *mut Aiocb, right: Tracked<Operation>)
+    requires cb@.addr != 0, right@.control() == cb, !right@.idle(),
+{
+    let (e, Tracked(now)) = outcome(cb, right);
+    if e != EINPROGRESS {
+        let _ = outcome(cb, Tracked(now.tracked_unwrap()));
+    }
+}"""),
+    ("aio", "list.rs", None, "", """fn sleeps_after_the_end(cb: *mut Aiocb, right: Tracked<Operation>)
+    requires cb@.addr != 0, right@.control() == cb, !right@.idle(),
+{
+    let (e, Tracked(now)) = outcome(cb, right);
+    if e != EINPROGRESS {
+        let _ = sleep(&cb, Tracked(now.tracked_borrow()));
+    }
+}"""),
+    ("aio", "list.rs", None, "", """fn tells_any(event: &SigEvent, notice: Tracked<Notice>) {
+    notify(event, notice);
+}"""),
+    ("aio", "list.rs", None, "", """fn tells_twice(event: &SigEvent, notice: Tracked<Notice>)
+    requires notice@.told() == *event,
+{
+    notify(event, notice);
+    notify(event, notice);
+}"""),
+    ("aio", "list.rs", None, "", """fn other_event(at: *mut Batch, event: &SigEvent, held: Tracked<Held>)
+    requires held@.whole(at), held@.submitted(), held@.tells(),
+{
+    let _ = delegate(at, event, held);
+}"""),
+    ("aio", "list.rs", None, "", """fn not_submitted(at: *mut Batch, event: &SigEvent, held: Tracked<Held>)
+    requires held@.whole(at), held@.tells(), held@.head.value().event == Some(*event),
+{
+    let _ = delegate(at, event, held);
+}"""),
+    ("aio", "list.rs", None, "", """fn attended_twice(at: *mut Batch, held: Tracked<Held>)
+    requires held@.whole(at), held@.submitted(), held@.tells(),
+{
+    unsafe { attend(at, held) };
+    unsafe { attend(at, held) };
+}"""),
     ("aio", "list.rs", "submit", "    if count < 0 {\n        return EINVAL;\n    }\n", ""),
     ("aio", "list.rs", "submit", "if event.addr() != 0 {", "if mode != 0 {"),
     ("aio", "list.rs", "submit", "        discard(at, Tracked(held));\n        return r;", "        discard(at, Tracked(held));\n        discard(at, Tracked(held));\n        return r;"),
@@ -1154,7 +1226,38 @@ ROWS = [
     ("setxid", "standalone.rs", "larger", "Some(next) if next <= 0x3fff_ffff => next,", "Some(next) => next,"),
     ("setxid", "standalone.rs", "larger", "        before = next;\n", ""),
     ("setxid", "standalone.rs", "larger", "        if answer.is_ok() {\n", "        unsafe { free(list, Tracked(Some(Own { bytes, rest }))) };\n        if answer.is_ok() {\n"),
-    ("setxid", "standalone.rs", "initgroups", "ask(user, gid, list, 32,", "ask(user, gid, list, 33,"),
+    ("setxid", "standalone.rs", "larger", "assign(count, list,", "assign(next, list,"),
+    ("setxid", "standalone.rs", "initgroups", "larger(user, gid, wanted, 32)", "larger(user, gid, wanted, 31)"),
+    # From a review: groups that nobody wrote. The contracts before accepted it.
+    ("setxid", "standalone.rs", None, "", """fn never_written() {
+    let tracked mut place = Place { own: None };
+    let list = malloc(128, Tracked(&mut place));
+    if list.addr() != 0 {
+        let tracked Own { bytes, rest } = place.own.tracked_unwrap();
+        assign(32, list, Ghost(32), Tracked(&bytes));
+    }
+}"""),
+    ("setxid", "standalone.rs", None, "", """unsafe fn above_the_count(user: *const c_char, list: *mut u8, bytes: Tracked<PointsToRaw>)
+    requires user@.addr != 0, room(bytes@, list, 32),
+{
+    let Tracked(mut bytes) = bytes;
+    if let Ok(count) = unsafe { ask(user, 0, list, 32, Tracked(&mut bytes)) } {
+        if count < 32 {
+            assign(count + 1, list, Ghost(32), Tracked(&bytes));
+        }
+    }
+}"""),
+    ("setxid", "standalone.rs", None, "", """unsafe fn after_a_failure(user: *const c_char, list: *mut u8, bytes: Tracked<PointsToRaw>)
+    requires user@.addr != 0, room(bytes@, list, 32),
+{
+    let Tracked(mut bytes) = bytes;
+    if unsafe { ask(user, 0, list, 32, Tracked(&mut bytes)) }.is_err() {
+        assign(32, list, Ghost(32), Tracked(&bytes));
+    }
+}"""),
+    ("setxid", "standalone.rs", None, "", """fn too_many(list: &[u32; 32]) {
+    assign_array(33, list);
+}"""),
     ("aio", "standalone.rs", "deadline", "clamped(sec + 1)", "clamped(sec)"),
     ("cryptmd5", "legacy.rs", "padding_position", "slot >= 56", "slot > 56"),
     ("cryptmd5", "legacy.rs", "finish", "clear(&mut buf, slot + 1, 56);", "clear(&mut buf, slot + 2, 56);"),

@@ -59,7 +59,8 @@ aio/list_operations	crates/velc-aio/src/list.rs	aio_error(cb)	(*cb).opcode	both
 aio/list_operations	crates/velc-aio/src/list.rs	_ => true,	_ => false,	both
 aio/list_notices	crates/velc-aio/src/list.rs	event.notify == NOTIFY_SIGNAL	event.notify != 1	both
 aio/batch_threads	crates/velc-aio/src/list.rs	(!failed, Tracked::assume_new())	(true, Tracked::assume_new())	both
-setxid/group_list	crates/velc-setxid/src/standalone.rs	{ Err(count) } else { Ok(count) }	{ Err(count) } else { Ok(count + 1) }	both
+setxid/group_list	crates/velc-setxid/src/standalone.rs	list.cast(), &raw mut count) } < 0 { Err(count) } else { Ok(count) }	list.cast(), &raw mut count) } < 0 { Err(count) } else { Ok(count + 1) }	both
+setxid/group_list	crates/velc-setxid/src/standalone.rs	list.as_mut_ptr(), &raw mut count) } < 0 { Err(count) } else { Ok(count) }	list.as_mut_ptr(), &raw mut count) } < 0 { Err(count) } else { Ok(count + 1) }	both
 linux/path_buffers	crates/velc-linux/src/path.rs	ptr::copy(p.add(from), p.add(to), n)	ptr::copy_nonoverlapping(p.add(to), p.add(from), n)	both
 linux/path_buffers	crates/velc-linux/src/path.rs	ptr::copy_nonoverlapping(from.as_ptr(), at, from.len())	ptr::copy_nonoverlapping(from.as_ptr(), at, from.len() + 1)	both
 linux/path_names	crates/velc-linux/src/path.rs	strnlen(filename, PATH_MAX)	strnlen(filename, ROOM)	both

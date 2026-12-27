@@ -531,7 +531,8 @@ unsafe extern "C" fn worker(arg: *mut c_void) -> *mut c_void {
         unlink(b, op);
         release(op);
         b.unlock();
-        notify(&event);
+        // The event of the C caller; an operation ends once.
+        notify(&event, Tracked::assume_new());
     }
     ptr::null_mut()
 }
@@ -866,7 +867,15 @@ pub unsafe extern "C" fn aio_suspend(
             set_errno(EINVAL);
             return -1;
         }
-        let finished = || finished(list.cast(), count as usize);
+        // The operations were submitted, and the blocks stay during this call.
+        let finished = || {
+            finished(
+                list.cast(),
+                count as usize,
+                Tracked::assume_new(),
+                Tracked::assume_new(),
+            )
+        };
         if finished() {
             return 0;
         }
