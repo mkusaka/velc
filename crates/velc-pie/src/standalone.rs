@@ -3,10 +3,10 @@
 //! This is trusted *own executable input*, not a general ELF reader: while
 //! forming the early image view we trust the GNU linker, the kernel's mapping
 //! and the unchanged PHDR table. No environment, GOT, allocator, TLS or
-//! process-local callbacks are available yet. The loader accepts one writable
-//! PT_LOAD and symbol-free relative relocations only for a static executable.
-//! On AArch64 it accepts what a linker makes without special options, as musl
-//! does: headers in the text segment, no RELRO, lazy flags, RELR.
+//! process-local callbacks are available yet. A static executable may have only
+//! symbol-free relative relocations. Otherwise the loader accepts what a linker
+//! makes without special options, as musl does: headers in the text segment, two
+//! writable segments, no RELRO, lazy flags, RELR.
 //! When bootstrapping the owned interpreter, process only that RELATIVE
 //! prefix. Checked loader code handles the remaining data GOT and seal.
 #![no_std]
@@ -24,12 +24,6 @@ const RELATIVE: usize = 1027;
 const MACHINE: u16 = 62;
 #[cfg(target_arch = "aarch64")]
 const MACHINE: u16 = 183;
-
-/// Accept every ordinary static PIE instead of one linker profile.
-#[cfg(target_arch = "x86_64")]
-const ANY_PROFILE: bool = false;
-#[cfg(target_arch = "aarch64")]
-const ANY_PROFILE: bool = true;
 
 #[derive(Copy, Clone)]
 struct Window {
@@ -235,8 +229,7 @@ impl Image {
         &&& self.ro.valid()
         &&& self.ro.hi <= self.rw.lo
         &&& self.rw.contains(self.tags)
-        &&& self.more.is_some() ==> ANY_PROFILE && self.more.unwrap().valid() && self.rw.hi <= self.more.unwrap().lo
-        &&& self.locked.is_some() || ANY_PROFILE
+        &&& self.more.is_some() ==> self.more.unwrap().valid() && self.rw.hi <= self.more.unwrap().lo
         &&& self.locked.is_some() ==> {
             let locked=self.locked.unwrap();
             &&& self.rw.contains(locked)
@@ -279,7 +272,7 @@ unsafe fn image(base:usize, t:Window) -> (r:Option<Image>)
             t.lo <= at <= t.hi,
             t.lo as int == base as int + 64, base >= PAGE,
             rw.is_some() ==> rw.unwrap().valid(),
-            more.is_some() ==> ANY_PROFILE && more.unwrap().valid() && rw.is_some() && rw.unwrap().hi <= more.unwrap().lo,
+            more.is_some() ==> more.unwrap().valid() && rw.is_some() && rw.unwrap().hi <= more.unwrap().lo,
         decreases t.hi-at
     {
         if t.hi-at<56 { return None; }
@@ -292,13 +285,12 @@ unsafe fn image(base:usize, t:Window) -> (r:Option<Image>)
                 match rw {
                     None => {rw=Some(w);},
                     Some(first) => {
-                        if !ANY_PROFILE || more.is_some() || w.lo<first.hi {return None;}
+                        if more.is_some() || w.lo<first.hi {return None;}
                         more=Some(w);
                     },
                 }
             } else if p.vaddr==0 {
-                if p.offset!=0 || ro.is_some()
-                    || !(p.flags==4 || ANY_PROFILE && p.flags==5) {return None;}
+                if p.offset!=0 || ro.is_some() || !(p.flags==4 || p.flags==5) {return None;}
                 ro=map_at(base,p.vaddr,p.filesz);
                 if ro.is_none() {return None;}
             }
@@ -310,7 +302,7 @@ unsafe fn image(base:usize, t:Window) -> (r:Option<Image>)
             if locked.is_some() {return None;}
             locked=map_at(base,p.vaddr,p.memsz);
             if locked.is_none() {return None;}
-        } else if p.kind==3 || (!ANY_PROFILE && p.kind==0x6474e551 && p.flags&1!=0) {
+        } else if p.kind==3 {
             return None;
         }
         at+=56;
@@ -325,34 +317,27 @@ unsafe fn image(base:usize, t:Window) -> (r:Option<Image>)
     let locked=match locked {
         Some(l) if rw.covers(l) && l.covers(tags) && l.hi%PAGE==0 => Some(l),
         // Nothing to seal, or nothing that whole pages can seal.
-        _ if ANY_PROFILE => None,
-        _ => return None,
+        _ => None,
     };
     Some(Image{ro,rw,more,tags,locked})
 }
 
 // Only a self-contained, non-IFUNC image is supported. No DT_NEEDED, JMPREL,
-// REL, TEXTREL, or vector of external resolvers. One profile is also bound now
-// and has no RELR.
+// REL, TEXTREL, or vector of external resolvers.
 #[inline(always)]
 #[allow(clippy::manual_range_contains)]
-fn ordinary(tag:usize,value:usize,interpreter:bool) -> (r:bool)
+fn ordinary(tag:usize,value:usize) -> (r:bool)
     ensures
         r ==> tag!=1 && tag!=2 && tag!=17 && tag!=18 && tag!=19 && tag!=20
             && tag!=22 && tag!=23 && tag!=35 && tag!=36 && tag!=37,
-        r && tag==30 ==> ANY_PROFILE || value==8,
-        r ==> ANY_PROFILE || tag!=16,
-        r && tag==0x6ffffffb ==> ANY_PROFILE || value==if interpreter {1usize} else {0x08000001usize},
 {
-    // Flags 4 is TEXTREL. The processor tags only describe BTI, PAC and
-    // variant calls in a PLT.
-    ANY_PROFILE && (tag==16 || tag==0x6ffffffb || (tag==30 && value&4==0)
-        || tag==0x70000001 || tag==0x70000003 || tag==0x70000005) ||
-    tag==4 || tag==5 || tag==6 || (10<=tag && tag<=13)
+    // Flags 4 is TEXTREL. The processor tags only describe a PLT: BTI, PAC and
+    // variant calls, or its size and entry size on x86-64.
+    tag==16 || tag==0x6ffffffb || (tag==30 && value&4==0)
+        || tag==0x70000001 || tag==0x70000003 || tag==0x70000005
+        || tag==4 || tag==5 || tag==6 || (10<=tag && tag<=13)
         || tag==21 || tag==24 || (25<=tag && tag<=28) || tag==32 || tag==33
         || tag==0x6ffffef5
-        || (tag==30 && value==8)
-        || (tag==0x6ffffffb && value==if interpreter {1usize} else {0x08000001usize})
 }
 
 struct Tables {
@@ -366,7 +351,6 @@ impl Tables {
             && (self.rela.unwrap().hi-self.rela.unwrap().lo)%24==0
         &&& self.relr.is_some() ==> elf.ro.contains(self.relr.unwrap())
             && (self.relr.unwrap().hi-self.relr.unwrap().lo)%8==0
-        &&& self.rela.is_some() && self.relr.is_none() || ANY_PROFILE
     }
 }
 
@@ -385,7 +369,6 @@ unsafe fn table(base:usize, elf:&Image, interpreter:bool) -> (r:Option<Tables>)
     let mut count=None;
     while at < elf.tags.hi
         invariant elf.valid(base), base>=PAGE, elf.tags.lo<=at<=elf.tags.hi,
-            !ANY_PROFILE ==> words.is_none() && extent.is_none()
         decreases elf.tags.hi-at
     {
         if elf.tags.hi-at<16 {return None;}
@@ -400,7 +383,7 @@ unsafe fn table(base:usize, elf:&Image, interpreter:bool) -> (r:Option<Tables>)
                 },
                 _ => return None,
             };
-            if ANY_PROFILE && !interpreter {
+            if !interpreter {
                 let none=match size {None => rel.is_none(), Some(n) => n==0};
                 if none {return Some(Tables{rela:None,relr});}
             }
@@ -421,11 +404,11 @@ unsafe fn table(base:usize, elf:&Image, interpreter:bool) -> (r:Option<Tables>)
             }
             match count {Some(n) if n!=size/24 => return None, _ => {}}
             return Some(Tables{rela:Some(entries),relr});
-        } else if ANY_PROFILE && d.tag==36 && words.is_none() {
+        } else if d.tag==36 && words.is_none() {
             words=Some(d.value);
-        } else if ANY_PROFILE && d.tag==35 && extent.is_none() {
+        } else if d.tag==35 && extent.is_none() {
             extent=Some(d.value);
-        } else if ANY_PROFILE && d.tag==37 && d.value==8 {
+        } else if d.tag==37 && d.value==8 {
         } else if d.tag==7 && rel.is_none() {
             rel=Some(d.value);
         } else if d.tag==8 && size.is_none() {
@@ -434,7 +417,7 @@ unsafe fn table(base:usize, elf:&Image, interpreter:bool) -> (r:Option<Tables>)
             stride=true;
         } else if d.tag==0x6ffffff9 && count.is_none() {
             count=Some(d.value);
-        } else if !ordinary(d.tag,d.value,interpreter) {
+        } else if !ordinary(d.tag,d.value) {
             return None;
         }
         at+=16;
@@ -573,8 +556,8 @@ unsafe fn bootstrap(base:usize,interpreter:bool) -> bool {
     let Some(locked)=elf.locked else {return true;};
     let w=relro(locked);
     // A kernel with larger pages can refuse this protection.
-    let sealed=unsafe {seal(locked,w.lo,w.hi-w.lo)};
-    sealed || ANY_PROFILE
+    let _=unsafe {seal(locked,w.lo,w.hi-w.lo)};
+    true
 }
 }
 
