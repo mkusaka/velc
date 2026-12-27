@@ -88,8 +88,8 @@ def sources(low, up):
         path.write_text(text)
 
 
-def make(name):
-    row, run = build.verify(name, out / "sealed", tools, machine, tree)
+def make(name, extra=()):
+    row, run = build.verify(name, out / "sealed", tools, machine, tree, extra)
     return row["good"], row.get("refused", "") and f"rests on {row['refused']}, which is not proved" or run.stderr.strip().split("\n")[0][:90]
 
 
@@ -106,5 +106,10 @@ expect("build: upper after an edit below that is not proved yet", make("upper"),
 sources(LIE, FALSE)
 expect("build: the false lower crate", make("lower"), False)
 expect("build: what rests on it", make("upper"), False)
+expect("build: the false lower crate, not proved but only checked", make("lower", ["--no-verify"]), True)
+expect("build: a proof that rests on that", make("upper"), False)
+sources(lower, upper)
+expect("build: lower, proved again", make("lower"), True)
+expect("build: upper, proved again", make("upper"), True)
 print("bad:", bad)
 sys.exit(bool(bad))

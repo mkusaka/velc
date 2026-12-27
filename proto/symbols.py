@@ -96,6 +96,7 @@ def main():
         return not defined[name] or not any(n != name and not n.startswith("_") for n in defined)
     print("replaceable one by one with musl by the rule of the archive test:", sum(alone(musl, n) for n in every), "of", len(every), "common names;",
           "of ours:", sum(alone(musl, n) for n in names), "of", len(names))
+    print("the list:", *(n for n in every if alone(musl, n)))
     print("our functions that are not:", *(n for n in names if not alone(musl, n)))
     bad = 0
     for a in rest:

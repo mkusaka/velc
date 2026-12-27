@@ -12,8 +12,9 @@ What a crate may import is written in CRATES, and a crate gets no other library.
 
 Verus believes every .vir that it gets. So beside the outputs of a crate that is
 proved there is a seal: the digests of everything that went in (tools, flags, sources,
-the seals below) and of everything that came out. A crate may rest only on crates whose
-seals agree with the files as they are now.
+the seals below) and of everything that came out, and how it was proved. A crate may rest
+only on crates whose seals agree with the files as they are now. The experiments run without
+a proof or with another solver; what they make is good for the same experiment only.
 """
 import argparse
 import functools
@@ -95,8 +96,11 @@ def rustc(crate, out, vstd, machine, target=None, tree=HERE, extra=()):
 
 @functools.cache
 def tools(verus):
-    """The digests of what proves: the verifier, the solver and the library with its contracts."""
-    return {name: sha(pathlib.Path(verus) / name) for name in ("rust_verify", "z3", "libvstd.rlib", "vstd.vir")}
+    """The digests of what proves: the verifier, the solver, the library with its contracts, the compiler and core."""
+    lib = pathlib.Path(subprocess.run(["rustc", "--print", "sysroot"], check=True, text=True, capture_output=True).stdout.strip()) / "lib"
+    compiler = [*lib.glob("librustc_driver-*"), *lib.glob("rustlib/*/lib/libcore-*.rlib")]
+    assert len(compiler) >= 2, lib
+    return {name: sha(pathlib.Path(verus) / name) for name in ("verus", "rust_verify", "z3", "libvstd.rlib", "vstd.vir")} | {str(p.relative_to(lib)): sha(p) for p in compiler}
 
 
 def sha(path):
@@ -114,11 +118,11 @@ def inputs(crate, out, verus, machine, tree):
     return json.loads(json.dumps(row))
 
 
-def sealed(crate, out, verus, machine, tree):
-    """Whether the outputs are those of a proof of what is there now."""
+def sealed(crate, out, verus, machine, tree, how=()):
+    """Whether the outputs are those of a proof of what is there now, or of the experiment how."""
     try:
         seal = json.loads((out / f"{crate}.seal").read_text())
-        return seal["in"] == inputs(crate, out, verus, machine, tree) and seal["out"] == {n: sha(out / n) for n in outputs(crate)}
+        return seal["how"] in ([], list(how)) and seal["in"] == inputs(crate, out, verus, machine, tree) and seal["out"] == {n: sha(out / n) for n in outputs(crate)}
     except (OSError, ValueError, KeyError):
         return False
 
@@ -126,14 +130,16 @@ def sealed(crate, out, verus, machine, tree):
 def verify(crate, out, verus, machine, tree=HERE, extra=(), solver=None):
     """Prove and compile. What a crate exports is there only if all of it is proved."""
     out.mkdir(parents=True, exist_ok=True)
+    how = [*extra, *(["another solver"] if solver else [])]
     for name in below(crate):
-        if not sealed(name, out, verus, machine, tree):
+        if not sealed(name, out, verus, machine, tree, how):
             return {"good": False, "refused": name}, subprocess.CompletedProcess([], 1, "", f"{name} is not proved as it is now")
     made = [out / name for name in outputs(crate)]
     seal = out / f"{crate}.seal"
     for path in (*made, seal):
         path.unlink(missing_ok=True)
     new = out / f"{crate}.new"
+    before = inputs(crate, out, verus, machine, tree)
     start = time.monotonic()
     run = subprocess.run([f"{verus}/verus", "--output-json", "--time", "--compile", "--export", str(new), "--crate-name", crate, *flags(machine),
                           *imports(crate, out, True), f"--emit=obj={out}/{crate}.o,metadata={out}/lib{crate}.rmeta", *extra, source(crate, tree)],
@@ -147,10 +153,12 @@ def verify(crate, out, verus, machine, tree=HERE, extra=(), solver=None):
             and ("--no-verify" in extra or result.get("is-verifying-entire-crate", False))
     except (ValueError, KeyError):
         pass
+    # An edit during the run: nobody knows which text was proved.
+    row["good"] = row["good"] and before == inputs(crate, out, verus, machine, tree)
     if row["good"]:
         # The verifier writes this file before it proves anything.
         os.replace(new, made[0])
-        seal.write_text(json.dumps({"in": inputs(crate, out, verus, machine, tree), "out": {p.name: sha(p) for p in made}}, indent=1) + "\n")
+        seal.write_text(json.dumps({"in": before, "how": how, "out": {p.name: sha(p) for p in made}}, indent=1) + "\n")
     else:
         for path in (new, *made):
             path.unlink(missing_ok=True)
