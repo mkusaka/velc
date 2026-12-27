@@ -9,7 +9,7 @@
     "sha256": "5c497c9fe074fca1c14a458de95a60afdb0a221c6d88d9231be51d2b39624e3e"
   },
   "Makefile": {
-    "sha256": "23abfdd5ecc63897d91f34f5e480366f6bad172212ebb1ef8306adb8819a8ae7"
+    "sha256": "8e115d05d144c6b5d5a863f8bc1a0b24cc224d3f046934967d45b79883f72a18"
   },
   "abi/musl/COMPAT-SDK-NOTICE": {
     "sha256": "5328eb669c7e719e728f5eb05fd4e11a6af48859e6440b805a7495b3cd42847b"
@@ -1084,6 +1084,9 @@
       "seen"
     ],
     "sha256": "94336f68bd90c32a8436b888d0cabd97b44f86e77e637439a7e676e3d8a86034"
+  },
+  "crates/velc-base/src/lib.rs": {
+    "sha256": "ad80360ce7341cfa83a244d7d6c0923b0e09973bfb5da1bb5eaddc8f6e1bb1a3"
   },
   "crates/velc-bessel0/BESSEL0F-SOURCE.sha256": {
     "sha256": "9e9fc5d77d71d05d9d2a5bf4653b323c18712fc36cbf5e8b5ba676eabdaeaf65"
@@ -8790,7 +8793,7 @@
     "sha256": "b7348a2ade57e6e473ad3a4248262f2646ba20138495c7fa51a7965ae834d986"
   },
   "tools/build.sh": {
-    "sha256": "d444a493f6d5a6e98fd24242e41a9624bf74d05c5121fd74b12920d5be1b8a5c"
+    "sha256": "f7d0afdf915fa6251d458b27b5c896ad89a66a9101adfd1b08448dcfb7bac47e"
   },
   "tools/checkpoint.py": {
     "sha256": "c7788365e1f3d03596f5b0d09a1ce7367a68a72a1a2fd82436a6b0dd2578a851"
