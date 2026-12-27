@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run trusted functions of velc on generated inputs and compare what they do with their contracts.
 
-usage: run.py --verus DIR --lib DIR --out DIR [--jobs N] [--times N] [--most N] [--seed N] [UNIT | UNIT/CHECK ...]
+usage: run.py --verus DIR --lib DIR --out DIR [--tree DIR] [--jobs N] [--times N] [--most N] [--seed N] [UNIT | UNIT/CHECK ...]
        run.py ... --wrong    every wrong version in wrong.tsv must fail its check
 
 DIR of --verus has libvstd.rlib of the pinned release, that of --lib crt1.o and the
@@ -92,7 +92,7 @@ def compiled(unit, out, args):
 def make(unit, out, args, change=None):
     """Compile and link one unit with its checks. Returns the program or the messages."""
     shutil.rmtree(out, ignore_errors=True)
-    shutil.copytree(ROOT / "crates", out / "crates")
+    shutil.copytree(args.tree / "crates", out / "crates")
     shutil.copytree(HERE, out / "contracts")
     objects = [unit]
     if change:
@@ -159,6 +159,7 @@ def main():
     parser.add_argument("--verus", type=pathlib.Path, required=True)
     parser.add_argument("--lib", type=pathlib.Path, required=True)
     parser.add_argument("--out", type=pathlib.Path, required=True)
+    parser.add_argument("--tree", type=pathlib.Path, default=ROOT, help="take the crates from there, for verification/mutation.py")
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--times", type=int, default=1)
     parser.add_argument("--most", type=int, default=2**32 - 1, help="cases of a check at most, for a quick look")
@@ -166,7 +167,7 @@ def main():
     parser.add_argument("--wrong", action="store_true")
     parser.add_argument("only", nargs="*")
     args = parser.parse_args()
-    args.verus, args.lib, args.out = (p.resolve() for p in (args.verus, args.lib, args.out))
+    args.verus, args.lib, args.out, args.tree = (p.resolve() for p in (args.verus, args.lib, args.out, args.tree))
     args.out.mkdir(parents=True, exist_ok=True)
     shutil.copy(ROOT / "rust-toolchain.toml", args.out)  # units are compiled there, perhaps outside this tree
     UNITS, HOOKS, CORE, PANIC = units(), hooks(), core_library(), args.out / "panic.o"
