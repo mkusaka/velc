@@ -33,7 +33,7 @@ use vstd::{invariant::open_atomic_invariant, prelude::*};
 mod guests;
 /// Without the verifier the ghost state has no fields.
 #[cfg(not(verus_keep_ghost))]
-mod guests {
+pub(crate) mod guests {
     pub struct Count;
     pub struct Empty;
     pub struct Guest;

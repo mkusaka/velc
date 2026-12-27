@@ -9,11 +9,12 @@ mod numbers;
 point!(crate::arch::syscall);
 static mut WAITS: usize = 0;
 /// In place of the wait for the threads that use shared memory.
-fn no_users() {
+fn no_users(_: Tracked<crate::seen::Comer>) -> Tracked<crate::vm::guests::Empty> {
     unsafe {
         assert!(calls::COUNT == 0);
         WAITS += 1;
     }
+    Tracked::assume_new()
 }
 static mut PAGE: usize = 4096;
 unsafe extern "C" fn vector(kind: usize) -> usize {

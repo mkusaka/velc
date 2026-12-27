@@ -26,9 +26,9 @@ fn queue_keeps_the_order() {
         waiters: AtomicU32::new(0),
         clock: 0,
         gate: AtomicU32::new(0),
-        head: UnsafeCell::new(ptr::null_mut()),
+        head: Root::new(),
         reserved: 0,
-        tail: UnsafeCell::new(ptr::null_mut()),
+        tail: Root::new(),
     };
     let mut nodes = [waiter(), waiter(), waiter()];
     let base = nodes.as_mut_ptr();
