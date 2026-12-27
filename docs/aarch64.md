@@ -140,6 +140,10 @@ Chosen differences:
 - `printf` with `%ls`, `%S`, `%lc` or `%C` and a width near `INT_MAX` fails with
   `EOVERFLOW` before it writes. musl gives the same result and errno after two
   gigabytes of padding.
+- A field with a width near `INT_MAX` that does not fit the count fails with
+  `EOVERFLOW` before it writes to a stream. musl writes the padding of a
+  floating conversion first. An array gets the same characters as with musl,
+  except that `swprintf` does not write an integer that does not fit.
 - A timer with `SIGEV_THREAD` runs each call in a new thread, one after the
   other. musl uses one thread for all calls and resets its thread data.
 - `stdatomic.h` is part of the prefix, and headers that only redirect do not
@@ -149,6 +153,8 @@ Chosen differences:
 
 - Some mathematical functions may differ from the exact value as musl does. The
   suites compare with musl, not with exact values, except for `fmal`.
+- `strtof` and its relatives round a hexadecimal number twice, as musl does. With
+  `FE_UPWARD`, `0x1ffffff0f` becomes `0x1.000002p+33` instead of `0x1p+33`.
 - `sys/kd.h`, `sys/vt.h` and `sys/soundcard.h` need kernel headers, as in musl.
 - `pthread_setspecific` and `pthread_getspecific` check that the key was not
   deleted, which musl does not, and take a little longer.
