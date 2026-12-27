@@ -208,7 +208,7 @@ units = {
                                "proc_fd fd_exec_retry fd_exec_errno nano timeval_pair timeval_unchecked utime_pair time_plan flush_number")}),
     "vector": (26, {"checks": ("raw_errno i64_word count_word floor32 offset_words positional_write retry_old "
                                 "legacy_write_error dispatch2 normalize_select copy_timespec kernel_mask")}),
-    "pie": (25, {"": ("Window::from Window::covers Image::writable headers map_at image ordinary table destination shift apply_packed "
+    "pie": (24, {"": ("Window::from Window::covers Image::writable headers map_at image ordinary table destination shift apply_packed "
                       "relocate_value apply relro bootstrap")}),
     "env": (74, {
         "decisions": ("name matches keep retain allocation append_size load put place Vector::new Vector::get Vector::count "
