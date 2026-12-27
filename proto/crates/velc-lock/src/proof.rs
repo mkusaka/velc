@@ -41,6 +41,8 @@ pub mod shared {
 pub use futex::{crowd_parking, dozing, kernel_calls, parking};
 #[cfg(verus_keep_ghost)]
 use word::{signed, unsigned};
+// Two of these have steps of the same name, which nobody calls through here.
+#[allow(ambiguous_glob_reexports)]
 #[cfg(verus_keep_ghost)]
 pub use {
     crowd::*, crowd_steps::*, futex::*, history::*, ledger::*, shared::*, steps::*,
