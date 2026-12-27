@@ -112,7 +112,7 @@ def sealed(crate, out, verus, machine, tree):
         return False
 
 
-def verify(crate, out, verus, machine, tree=HERE, extra=()):
+def verify(crate, out, verus, machine, tree=HERE, extra=(), solver=None):
     """Prove and compile. What a crate exports is there only if all of it is proved."""
     out.mkdir(parents=True, exist_ok=True)
     for name in below(crate):
@@ -126,7 +126,7 @@ def verify(crate, out, verus, machine, tree=HERE, extra=()):
     start = time.monotonic()
     run = subprocess.run([f"{verus}/verus", "--output-json", "--time", "--compile", "--export", str(new), "--crate-name", crate, *flags(machine),
                           *imports(crate, out, True), f"--emit=obj={out}/{crate}.o,metadata={out}/lib{crate}.rmeta", *extra, source(crate, tree)],
-                         cwd=tree.parent, text=True, capture_output=True, env={**os.environ, "VERUS_Z3_PATH": f"{verus}/z3"})
+                         cwd=tree.parent, text=True, capture_output=True, env={**os.environ, "VERUS_Z3_PATH": f"{verus}/z3", **(solver or {})})
     row = {"seconds": round(time.monotonic() - start, 2), "verified": 0, "errors": 0, "good": False}
     try:
         report = json.loads(run.stdout)
