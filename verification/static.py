@@ -32,11 +32,11 @@ units = {
     "cpuclock": (6, {"": "cpu_ticks seconds_difference cpu_id raw_error cpu_error millis"}),
     "ftw": (12, {"": "options route classify_error identity inspect_child child_budget in_mount layout next_level terminal_error visit_after"}),
     "xattr": (5, {"": "number int_word errno_word"}),
-    "glob": (125, {"": "layout fm keep descend clear slot wordfree_end wordfree_step wordfree_reset wordfree_range",
+    "glob": (128, {"": "layout fm keep descend clear slot wordfree_end wordfree_step wordfree_reset wordfree_range",
         "path": "fits char_of prefix suffix component user_end Path::new Path::first Path::put Path::end Path::write",
         "lists": ("block plain Match::whole Matches::new Matches::append Matches::link Matches::discard Matches::publish "
                   "Stack::new Stack::empty Stack::push Stack::top Stack::pop"),
-        "tree": "visit search walk", "caller": "Room::new Room::over Room::copy_at Room::set head tail at at_mut"}),
+        "system": "Report::stop", "tree": "visit search walk", "caller": "Room::new Room::over Room::copy_at Room::set head tail at at_mut"}),
     "namedsem": (39, {"": "error flags mode_for initial span retry_publish retry_existing paired released shm_flags shm_result"}),
     "iconv": (42, {"": "scalar utf8_start continuation second decode_utf8 encode_u8 first_byte word16 pair split_pair budget substituted ucs_scalar page_slot bom16 bom32",
                    "cells": "grid sjis_cell sjis_bytes shift_set kana half_kana big5_column hkscs_cell hangul gb_column gb_linear"}),
@@ -172,9 +172,9 @@ units = {
         "shared": "open_shop on_take on_miss on_post on_mark on_list on_unlist on_sleep on_return on_wake"}),
     "process": (32, {"": "error pid_arg fork_result","atfork": "register_count expected step selector inverse_positions"}),
     "msg": (37, {"": "step cap_batch raw_error clear send_all clear_all"}),
-    "scan": (120, {"scanner": "at store write_fp worth integer number directive scan number_read converted space decode accum Sum::new Sum::push Sum::signed listed modifier radix fail observed width_digit admits decode_outcome alloc_initial alloc_extend alloc_extent", "scanner::text": "Set::contains Set::full Set::put Set::drop_blanks Set::name Set::all Set::parse keep put_one Store::resize Store::write Store::push Store::publish Store::drop field", "scanner::real": "keep_digit exponent_step scale scale_text Token::push Token::stored spell digit exponent Ring::push long refuse zeros lex convert value",
+    "scan": (155, {"scanner": "at store write_fp worth integer number directive Args::numbered scan number_read converted space decode accum Sum::new Sum::push Sum::signed listed modifier radix fail observed width_digit admits decode_outcome alloc_initial alloc_extend alloc_extent", "scanner::text": "Set::contains Set::full Set::put Set::drop_blanks Set::name Set::all Set::parse keep put_one Store::resize Store::write Store::push Store::publish Store::drop field", "scanner::real": "keep_digit exponent_step scale scale_text Token::push Token::stored spell digit exponent Ring::push long refuse zeros lex convert_text convert value",
         "scanner::item": "Item::new Item::open Item::taken Item::get Item::unget Item::solid Item::skip Chars::new Chars::read Chars::back", "caller": "Room::new Room::set Room::get Text::peek Text::skip Text::again put"}),
-    "mb": (130, {"multibyte::uchar": "receive16 send16 pending_low split16 save_high join_low", "multibyte::locale_ext": "handle_kind may_release source masked route key kind info_slot", "multibyte::locale_map": "name_ok builtin part_length path_fits", "caller": "Room::new Room::set Text::span Text::limits Span::new Span::item Span::address Span::advance Span::limits Span::room", "multibyte": "decode receive encode emit send narrow narrow_part widen widen_part start continuation push scalar utf_width unit ascii_back feed utf_bytes tag length_tag pack unpack initial mode_width category_valid"}),
+    "mb": (165, {"multibyte::uchar": "receive16 send16 pending_low split16 save_high join_low", "multibyte::locale_ext": "handle_kind may_release source masked route key kind info_slot", "multibyte::locale_map": "name_ok builtin part_length path_fits", "caller": "Room::new Room::set Text::span Text::limits Span::new Span::item Span::address Span::advance Span::limits Span::room", "multibyte": "decode receive encode emit send narrow narrow_part widen widen_part start continuation push scalar utf_width unit ascii_back feed utf_bytes tag length_tag pack unpack initial mode_width category_valid"}),
     "sigwait": (4, {"": "errno_code retry wait_result copy_signo"}),
     "execpath": (42, {"variadic":"lane plan assemble", "": "linux_errno legacy file_name_length prefix_budget candidate step last_errno before walk"}),
     "pattr": (60, {"": "stack_ok guard_ok field_ok clock_ok scope_result pack table_bytes table_offset default_stack modular_add modular_sub kernel_error normal_default default_parts default_word merge_defaults init_thread init_word initialized_image read_int_attr set_int_attr set_guard set_stack encode_word word_admit update_word decode_mutex_type decode_mutex_robust decode_mutex_protocol decode_mutex_shared decode_cond_clock decode_cond_shared decode_barrier_shared"}),
@@ -242,7 +242,7 @@ units = {
         "wire_comp": "ascii_label text_marks pointer wire_marks label_equal matching extent wire_ref wire_image append_hint remember compress",
         "wire_records": "flags choose_index advance header_len record_start next_record following_index get16 get32 skip header layout kind tail spot parse",
     }),
-    "dirfd": (170, {
+    "dirfd": (178, {
         "io": "break_query",
         "directory": "next", "names": "Names::new Names::count Names::enlarge Names::push Names::discard Names::give",
         "scan": "get_plan selected finish_error collect", "caller": "Room::new Room::copy head tail",
@@ -403,20 +403,20 @@ trust = {
     # a slice as a room, bytes as pointers, and the string at the start of a slice.
     ("caller", "lib"): {"lend", "over", "pointers", "string", "prefix", "bounds", "first", "ended", "slice", "measured", "limited", "bytes", "filled", "copy", "array"},
     # errno, the argument list, the objects it names, the stream, and the store of x87.
-    ("scan", "lib"): {"errno", "store_extended", "Args", "next", "numbered", "promised", "Stream", "read", "back"},
+    ("scan", "lib"): {"errno", "store_extended", "Args", "next", "again", "promised", "Stream", "read", "back"},
     # The storage of an item, the array of the C caller, and mbrtowc.
     ("scan", "text"): {"Block", "enlarge", "give_back", "Array", "array", "claim", "feed", "complete"},
-    ("scan", "real"): {"room", "joined", "convert_text"},  # storage without a value, and velc-strtod
+    ("scan", "real"): {"room", "joined", "long_double", "narrower"},  # storage without a value, and velc-strtod
     # Directory streams, fnmatch, a copied component, errno, the kind of a file, and the
     # function of the C caller.
     ("glob", "system"): {"Dir", "Pattern", "Errno", "open", "read", "close", "new", "matches", "free", "get", "set",
-                         "mode", "there", "Report", "stop"},
+                         "mode", "there", "Handler", "ask"},
     ("dirfd", "io"): {"errno", "Errno", "new", "get", "set", "entries"},  # errno and getdents64
     ("dirfd", "names"): {"Copied", "new", "free"},  # a copy of a record, from malloc to free
     ("dirfd", "scan"): {"Choice", "takes"},  # the function of the C caller
     # errno, and 16 bytes at once on AArch64.
     ("mb", "lib"): {"errno", "set_errno"},
-    ("mb", "wide16_aarch64"): {"ascii", "text", "widen", "widen_part"},
+    ("mb", "wide16_aarch64"): {"odd_marks", "zero_marks", "widen", "widen8", "widen4"},
     # Files and mappings of the kernel, errno, and the handle that a C caller has.
     ("cat", "standalone"): {"err", "e", "open_file", "close_file", "status", "fill", "Mapping", "region", "body", "protect",
                             "unmap", "given", "contents"},
