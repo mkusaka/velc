@@ -3692,7 +3692,7 @@
     "sha256": "20da2f7ee6283cd54ee951927de65c3e7714d9dca8705e9c04f44afe42a862d8"
   },
   "crates/velc-strtod/src/lib.rs": {
-    "sha256": "44214413cbc1d470498e4c1331d56d7f2d84f323ed09b858ffc39c4ede036b5b"
+    "sha256": "ec0e2fd46d7f70de2f2745e3c1cacd105cf6c74098d190d6e1b58d9c7da3ad2f"
   },
   "crates/velc-strtod/src/limbs.rs": {
     "sha256": "b5c28653119d285a5d82137b412e5e5faad47ac1a19d1e213cbb8d21cb683ba4"
@@ -7205,7 +7205,7 @@
     "sha256": "3e3316d5e2ac55c39f90d66135b002fab3cd87d005f929fa933049a2c9c2a062"
   },
   "tests/scan-float/differential.c": {
-    "sha256": "ac02c4b1fc385323d85ae5d38be018c706d8d269dca033d2d78add4e5ad36d10"
+    "sha256": "e5f7b1609fb3756488665dd521bea75ba0d3e5d3ea39bde2e3d4cdb0472b9ffe"
   },
   "tests/scan-float/portable-check.sh": {
     "sha256": "2d322e2e713ffee099910055f4e00a82cf083fc87c16101a879e8800bc129bd3"
