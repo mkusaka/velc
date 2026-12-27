@@ -2146,7 +2146,7 @@ crates/velc-resolver/src/kernel.rs:close_file:unsafe-block:addc8ab4bd	dcb753d6eb
 crates/velc-resolver/src/name.rs:look_up:unsafe-block:3976796893	821b9c9407	D	boundary: C caller	network, files, host names		high	reading	hands on the contract of the C entry: 48 addresses, 256 bytes and a string
 crates/velc-resolver/src/name.rs:look_up:unsafe-block:885a2fb4b7	821b9c9407	D	boundary: C caller	network, files, host names		high	reading	hands on the contract of the C entry: 48 addresses, 256 bytes and a string
 crates/velc-resolver/src/name.rs:__velc_lookup_name:unsafe-block:275c358abd	8a9e6c1ff7	D	boundary: C caller	network, files, host names		high	reading	hands on the contract of the C entry: 48 addresses, 256 bytes and a string
-crates/velc-resolver/src/name.rs:from_hosts:no-decreases:2e27bb606f	2e27bb606f	C2	boundary: the file, which may have no end	file		high	reading	each step reads on; that the file ends is up to whoever made it
+crates/velc-resolver/src/name.rs:from_hosts:no-decreases:47261e93fb	47261e93fb	C2	boundary: the file, which may have no end	file		high	reading	each step reads on; that the file ends is up to whoever made it
 crates/velc-resolver/src/query.rs:query_domain:unsafe-block:2cddc3d430	9000176e81	D	boundary: C caller	network		high	reading	hands on the contract of the C entry; the lengths are proven
 crates/velc-resolver/src/query.rs:query_domain:unsafe-block:8595462712	9000176e81	D	boundary: C caller	network		high	reading	hands on the contract of the C entry; the lengths are proven
 crates/velc-resolver/src/query.rs:__res_send:unsafe-block:2594927362	e7e1bd7ab0	D	boundary: C caller	network		high	reading	hands on the contract of the C entry; the lengths are proven

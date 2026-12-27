@@ -300,8 +300,9 @@ pub(crate) fn uncommented(line: &mut [u8], n: usize) -> (r: usize)
     i + 1
 }
 
-/// Search /etc/hosts. That the file ends is not proved.
+/// Search /etc/hosts. That the file ends is not proved. Not inlined, as `from_dns`.
 #[verifier::exec_allows_no_decreases_clause]
+#[inline(never)]
 fn from_hosts(out: &mut Found, canon: &mut Canon, name: &[u8], family: i32) -> (r: Result<(), i32>)
     requires fits(*old(out)), old(canon)@[255] == 0,
     ensures fits(*final(out)), final(canon)@[255] == 0,
@@ -382,13 +383,18 @@ fn read_answer(out: &mut Found, canon: &mut Canon, item: &Exchange, kind: u16)
     }
 }
 
-/// Query both families as needed. Ok with no result means a name error.
+/// Query both families as needed. Ok with no result means a name error. Not inlined, so
+/// that the stack has its buffers once, and not together with those of the hosts file.
+#[inline(never)]
 fn from_dns(out: &mut Found, canon: &mut Canon, name: &Canon, family: i32, conf: &Conf) -> (r: Result<(), i32>)
     requires fits(*old(out)), old(canon)@[255] == 0, name@[255] == 0,
     ensures fits(*final(out)), final(canon)@[255] == 0,
 {
-    let (mut q4, mut q6) = ([0u8; 280], [0u8; 280]);
-    let (mut a4, mut a6) = ([0u8; 4800], [0u8; 4800]);
+    // Not as pairs, of which the stack would have a second copy.
+    let mut q4 = [0u8; 280];
+    let mut q6 = [0u8; 280];
+    let mut a4 = [0u8; 4800];
+    let mut a6 = [0u8; 4800];
     let (four, six) = (family != AF_INET6, family != AF_INET);
     let (mut n4, mut n6) = (0usize, 0usize);
     if four {
