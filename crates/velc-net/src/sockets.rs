@@ -68,10 +68,12 @@ fn ret(r: usize) -> (c: isize)
     if e != 0 { set_errno(e); -1 } else { r as isize }
 }
 
-/// `fcntl` with a number.
+/// `fcntl` with a number: F_SETFD or F_SETFL. Other commands take a pointer.
 #[verifier::external_body]
 #[inline(always)]
-fn control(fd: usize, command: usize, value: usize) {
+fn control(fd: usize, command: usize, value: usize)
+    requires command == 2 || command == 4,
+{
     // SAFETY: no pointers.
     let _ = raw(72, fd, command, value, 0, 0, 0);
 }

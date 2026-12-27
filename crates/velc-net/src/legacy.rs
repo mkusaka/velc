@@ -58,10 +58,11 @@ fn class_join(n:u32,h:u32)->(r:u32)
  ensures r==h|(if n<256 {n<<24}else if n<65536 {n<<16}else{n<<8}),
  {h|(if n<256 {n<<24}else if n<65536 {n<<16}else{n<<8})}
 
-/// `strtoul`, and the address behind the number.
+/// `strtoul`, and the address behind the number. C stores none for a wrong base.
 #[verifier::external_body]
 #[inline(always)]
 pub(crate) fn unsigned(text:&Text<'_,u8>,base:i32)->(r:(u64,usize))
+ requires base==0 || base==10 || base==16,
  ensures text.start()<=r.1<=text.start()+text.rest().len(),
 {
  let mut end=ptr::null_mut();

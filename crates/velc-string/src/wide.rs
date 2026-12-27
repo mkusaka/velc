@@ -50,14 +50,15 @@ unsafe fn skip_words(p:*const i32,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghos
 }
 /// Which of the four words at `block` are zero.
 ///
-/// The aligned block may reach over both ends of the array. Nothing is said of the
-/// words outside; they can be loaded since the block lies in the page of an element.
+/// The aligned block may reach over both ends of the array, which is not empty. Nothing
+/// is said of the words outside; they can be loaded since the block lies in the page of
+/// an element.
 #[cfg(target_arch="aarch64")]
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn zero_marks(block:*const i32,Ghost(p):Ghost<*const i32>,Ghost(first):Ghost<int>,
         Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(mask:u64)
-    requires ma.shows(p,a),-4<first<a.len(),block@.addr%16==0,block@.addr==p@.addr+4*first,
+    requires ma.shows(p,a),0<a.len(),-4<first<a.len(),block@.addr%16==0,block@.addr==p@.addr+4*first,
         block@.provenance==p@.provenance
     ensures forall|j:int| 0<=j<4&&0<=first+j<a.len() ==> #[trigger] word_mark(mask,j)==(a[first+j]==0)
 {
@@ -710,16 +711,13 @@ unsafe fn transform(d:*mut i32,s:*const i32,cap:usize,Tracked(md):Tracked<&mut E
     len
 }
 
-/// wcscmp, called by its name.
-///
-/// Trusted: wcscmp does nothing but `compare` with the rights that its caller has.
-#[verifier::external_body]
+/// As wcscmp.
 #[inline(always)]
 unsafe fn ordered(p:*const i32,q:*const i32,
         Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:i32)
     requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),z(b,usize::MAX)
     ensures lex_answer(a,b,usize::MAX,r)
-{unsafe{wcscmp(p,q)}}
+{unsafe{compare(p,q,usize::MAX,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}}
 /// The C locale is the only one, so the order is the one of the characters.
 #[inline(always)]
 unsafe fn collate(p:*const i32,q:*const i32,

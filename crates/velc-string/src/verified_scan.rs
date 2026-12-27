@@ -103,11 +103,11 @@ pub(super) open spec fn quiet(view: Seq<u8>, c: u8, from: int, to: int) -> bool 
 }
 
 /// The machine loads 16 bytes at `at`, which is `first` bytes behind the start of the
-/// view or before it. One of them can be read and they are in one page, so all can be
-/// loaded. An aligned block is always in one page.
+/// view or before it. One of them is in the view, which is not empty, and they are in one
+/// page, so all can be loaded. An aligned block is always in one page.
 #[cfg(target_arch = "aarch64")]
 pub(super) open spec fn loadable(at: int, s: *const u8, first: int, view: Seq<u8>) -> bool {
-    -16 < first < view.len() && at == s@.addr + first && 0 <= at <= usize::MAX && in_page(at as usize)
+    0 < view.len() && -16 < first < view.len() && at == s@.addr + first && 0 <= at <= usize::MAX && in_page(at as usize)
 }
 
 /// Which of the 16 bytes that start `left` bytes before byte i are zero, or c if it is

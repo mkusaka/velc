@@ -113,10 +113,11 @@ unsafe fn skip_copy(d: *mut u8, s: *const u8, n: usize, Tracked(md): Tracked<&mu
     0
 }
 
-/// Whether two windows of w bytes, one at each end of k bytes, cover them all.
+/// Whether two windows of w bytes, one at each end of k bytes, cover them all. The
+/// machine has one window only for 16 bytes.
 #[cfg(target_arch = "aarch64")]
 spec fn cover(k: usize, w: usize) -> bool {
-    (w == 1 || w == 2 || w == 4 || w == 8 || w == 16) && w <= k <= 2 * w
+    w <= k <= 2 * w && (w == 1 || w == 2 || w == 4 || w == 8 || (w == 16 && k == 16))
 }
 
 /// Copy k bytes at index i.

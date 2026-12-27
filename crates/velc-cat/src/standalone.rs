@@ -216,6 +216,8 @@ tracked struct Mapping{}
 impl Mapping {
  uninterp spec fn at(self)->*mut u8;
  uninterp spec fn size(self)->int;
+ /// The bytes behind the length can be written.
+ uninterp spec fn open(self)->bool;
  /// `n` bytes follow the length.
  spec fn covers(self,start:*mut u8,n:int)->bool {
   self.at()==start && self.size()==n && start@.addr+PREFIX+n<=usize::MAX
@@ -244,7 +246,8 @@ fn region(n:usize)->(r:Option<Region>)
  }
 }
 impl Region {
- spec fn whole(self)->bool {self.right@.covers(self.start,self.n as int)}
+ spec fn mapped(self)->bool {self.right@.covers(self.start,self.n as int)}
+ spec fn whole(self)->bool {self.mapped() && self.right@.open()}
  /// The bytes behind the length.
  #[verifier::external_body]
  #[inline(always)]
@@ -255,12 +258,13 @@ impl Region {
   // SAFETY: the bytes of this mapping behind the length; a new mapping is zero.
   unsafe{slice::from_raw_parts_mut(self.start.add(PREFIX),self.n)}
  }
- /// Nobody can write the mapping any more, if the result is zero.
+ /// Nobody can write the mapping any more, if the result is zero. After an error it is
+ /// not known whether it can be written.
  #[verifier::external_body]
  #[inline(always)]
  fn protect(&mut self)->i32
   requires old(self).whole(),
-  ensures *final(self)==*old(self),
+  ensures final(self).mapped(),final(self).start==old(self).start,final(self).n==old(self).n,
  {
   // SAFETY: the whole mapping, which nobody else knows.
   unsafe{mprotect(self.start.cast(),self.n+PREFIX,1)}
@@ -278,7 +282,7 @@ impl Region {
  }
  #[verifier::external_body]
  fn unmap(self)
-  requires self.whole(),
+  requires self.mapped(),
  {
   // SAFETY: as in `seal`.
   unsafe{munmap(self.start.cast(),self.n+PREFIX);}
