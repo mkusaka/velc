@@ -204,7 +204,7 @@ static void points(void)
 		int e = edge[i]; PICK(F, (F)two(-149 + e)); PICK(F, (F)two(127 - e)); PICK(D, (D)two(-1074 + e * 5)); PICK(D, (D)two(1023 - e * 5));
 		PICK(L, two(-16381 - MANT + 1 + e)); PICK(L, two(16383 - e * 30));
 	}
-	PICK(F, FLT_MIN); PICK(F, FLT_MIN - 0x1p-149f); PICK(F, FLT_MAX); PICK(F, 1 - 0x1p-24f); PICK(F, INFINITY); PICK(F, 0x1.fffffep23f); PICK(F, 0x1p23f - 0.5f);
+	PICK(F, FLT_MIN); PICK(F, FLT_MIN - 0x1p-149f); PICK(F, FLT_MAX); PICK(F, 1 - 0x1p-24f); PICK(F, 1 + 0x1p-23f); PICK(F, 1 - 0x1p-23f); PICK(F, INFINITY); PICK(F, 0x1.fffffep23f); PICK(F, 0x1p23f - 0.5f);
 	PICK(D, DBL_MIN); PICK(D, DBL_MIN - 0x1p-1074); PICK(D, DBL_MAX); PICK(D, 1 - 0x1p-53); PICK(D, INFINITY); PICK(D, 0x1p53 - 1); PICK(D, 0x1p52 - 0.5);
 	PICK(L, LDBL_MIN); PICK(L, LDBL_MIN - two(-16381 - MANT + 1)); PICK(L, LDBL_MAX); PICK(L, 1 - LDBL_EPSILON / 2); PICK(L, INFINITY); PICK(L, 1 / LDBL_EPSILON - 1);
 }
@@ -272,8 +272,9 @@ static const int orders[] = { 0, 1, -1, 2, -2, 3, 4, 7, -3, 33, 34, -6, 100 };
 #define SC(T, n) static void t_##n(void) { ONE(T) T s = 7, c = 7; CALL(m, 1, 2, n(x, &s, &c), b##T(x), b##T(s), b##T(c)); } }
 #define G(T, n) static void t_##n(void) { ONE(T) T r; signgam = 7; CALL(m, 1, 2, r = n(x), b##T(x), b##T(r), (uint32_t)signgam); } }
 #define Q(T, n) static void t_##n(void) { TWO(T) T r; int q = 77; CALL(m, 2, 2, r = n(x, y, &q), b##T(x), b##T(y), b##T(r), (uint32_t)q); } }
-#define A(T, n) static void t_##n(void) { MODES for (size_t i = 0; i < q##T * q##T; i++) for (int k = 0; k < 6; k++) { T x = p##T[i / q##T], y = p##T[i % q##T], z, r; \
-	z = k < 2 ? step##T(-(x * y), k) : k == 2 ? x * y : p##T[(i * 7 + k) % q##T]; CALL(m, 3, 1, r = n(x, y, z), b##T(x), b##T(y), b##T(z), b##T(r)); } }
+// The last z makes the product half a unit of the sum, or next to it.
+#define A(T, n) static void t_##n(void) { MODES for (size_t i = 0; i < q##T * q##T; i++) for (int k = 0; k < 7; k++) { T x = p##T[i / q##T], y = p##T[i % q##T], z, r; \
+	z = k < 2 ? step##T(-(x * y), k) : k == 2 ? x * y : k == 6 ? x * y * (T)two(sizeof(T) == 4 ? 24 : sizeof(T) == 8 ? 53 : MANT) : p##T[(i * 7 + k) % q##T]; CALL(m, 3, 1, r = n(x, y, z), b##T(x), b##T(y), b##T(z), b##T(r)); } }
 #define W(T, n) static void t_##n(void) { MODES for (size_t i = 0; i < q##T * q##T * 5; i++) { L y = pL[i % qL]; T x = p##T[i / 5 % q##T], r; if (i % 3 == 0) y = x; \
 	if (i % 3 == 1) y = stepL(x, i % 2 ? 1 : -1); CALL(m, 2, 1, r = n(x, y), b##T(x), bL(y), b##T(r)); } }
 #define P(T, n) static void t_##n(void) { MODES for (size_t i = 0; i < 40000; i++) { C##T z, w, r; T v[4]; size_t h = i * 2654435761u >> 3; \
@@ -316,7 +317,7 @@ int main(int argc, char **argv)
 	// a NaN and invalid, as x87 does for such an operand (tests/math-trig80/README.md).
 	if (MANT == 64 && strstr("sinl cosl tanl sincosl", argv[1]))
 		for (size_t i = 0; i < nL; i++) if ((bL(xL[i]) & ~((bits)1 << 79)) == ((bits)0x7ffe << 64 | 1)) xL[i] = 1;
-	if (strstr(argv[1], "rint") || strstr(argv[1], "nearby")) modes = 8;
+	if (strstr(argv[1], "rint") || strstr(argv[1], "nearby") || !strcmp(argv[1], "fmaf")) modes = 8;
 	for (size_t i = 0; i < n; i++) if (!strcmp(tests[i].name, argv[1])) { tests[i].run(); return ferror(stdout) || fflush(stdout); }
 	return 2;
 }
