@@ -43,6 +43,30 @@ fn ascii_label(s:&[u8],start:usize)->(out:Option<Mark>)
     if len==0 || len>63 {None}else{Some(Mark{offset:start,len})}
 }
 
+/// The first `n` marks are labels of `s` from its start, one behind the other with a dot
+/// between them, and the last ends at `end`. It is opaque because each step of the
+/// chain leads the solver to the one before.
+#[verifier::opaque]
+spec fn chain(s:Seq<u8>,a:Seq<Mark>,n:int,end:int)->bool {
+    &&& 0<=n<=a.len()
+    &&& n==0 ==> end==-1
+    &&& n>0 ==> a[0].offset==0 && end==a[n-1].offset+a[n-1].len
+    &&& forall|i:int|0<=i<n ==> text_fits(s,#[trigger] a[i])
+    &&& forall|i:int|0<i<n ==> #[trigger] a[i].offset==a[i-1].offset+a[i-1].len+1
+}
+proof fn longer(s:Seq<u8>,a:Seq<Mark>,n:int,end:int,m:Mark)
+    requires chain(s,a,n,end),n<a.len(),text_fits(s,m),m.offset==end+1,
+    ensures chain(s,a.update(n,m),n+1,m.offset+m.len),
+{
+    reveal(chain);
+    let b=a.update(n,m);
+    assert forall|i:int|0<=i<n+1 implies text_fits(s,#[trigger] b[i]) by {if i<n {assert(b[i]==a[i]);}}
+    assert forall|i:int|0<i<n+1 implies #[trigger] b[i].offset==b[i-1].offset+b[i-1].len+1 by {
+        assert(b[i-1]==a[i-1]);
+        if i<n {assert(b[i]==a[i]);}
+    }
+}
+
 #[allow(clippy::question_mark)]
 fn text_marks(s:&[u8])->(out:Option<([Mark;127],usize)>)
     requires 0<s.len()<=253
@@ -58,25 +82,20 @@ fn text_marks(s:&[u8])->(out:Option<([Mark;127],usize)>)
     let mut out=[EMPTY;127];
     let mut n=0;
     let mut p=0;
+    proof {reveal(chain);}
     while n<127
-        invariant n<=127,p<=s.len()<=253,
-            n>0 ==> out[0].offset==0,
-            n==0 ==> p==0,
-            n>0 ==> p==out[n as int-1].offset as int+out[n as int-1].len+1,
-            forall|i:int|0<=i<n ==> text_fits(s@,#[trigger] out[i]),
-            forall|i:int|0<i<n ==> #[trigger] out[i].offset==out[i-1].offset as int+out[i-1].len+1,
+        invariant n<=127,p<=s.len()<=253,chain(s@,out@,n as int,p-1),
         decreases 127-n
     {
         let Some(m)=ascii_label(s,p) else {return None;};
-        let ghost prior=out;
+        proof {longer(s@,out@,n as int,p-1,m);}
         out[n]=m;
-        proof {
-            assert(out[n as int]==m);
-            assert forall|i:int|0<=i<n implies #[trigger] out[i]==prior[i] by {}
-        }
         n+=1;
         p+=m.len;
-        if p==s.len() {return Some((out,n));}
+        if p==s.len() {
+            proof {reveal(chain);}
+            return Some((out,n));
+        }
         p+=1;
     }
     None
@@ -291,7 +310,7 @@ unsafe fn remember(table:*mut *mut u8,slots:usize,used:usize,dst:*mut u8,Ghost(c
 #[inline(always)]
 fn distance(from:usize,to:usize)->(r:usize)
     ensures r==if to<from {0} else {to-from},
-{if to<from {0}else{to-from}}
+{to.saturating_sub(from)}
 
 /// What is written for a name: `written` bytes of the image.
 struct Best {keep:usize,cut:usize,reference:Option<usize>}
