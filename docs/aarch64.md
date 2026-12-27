@@ -59,6 +59,7 @@ apart from a match.
 | `stdio`, `scan` | random sequences of stream operations and of scanf calls |
 | `fmtfp` | printed floating-point numbers, with flags and errors |
 | `strtonum` | integers and floating-point numbers read from text, with end pointers, flags and errors |
+| `fuzz` (`tests/fuzz`) | parsers of foreign input on inputs found with coverage, also on x86-64 |
 | `math`, `quad` | results and exception flags in every rounding mode |
 | `edges` (`tests/math-edges`) | the same at every threshold of musl's C and next to it, also on x86-64 |
 | `every` | functions of one `float`, one wide character or four bytes of text on all 2^32 arguments; hours of processor time, so not part of `check.sh` |

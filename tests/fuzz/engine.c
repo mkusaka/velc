@@ -234,7 +234,11 @@ static void show(unsigned i)
 		if (r->flags & (DIED | LATE)) fprintf(findings, "#   %s: %s, signal %u, pc 0x%llx, address 0x%llx\n", w ? "musl" : "velc",
 			r->flags & LATE ? "stopped" : "died", r->signal, (unsigned long long)r->pc, (unsigned long long)r->address);
 	}
-	if ((S->result[0][i].flags | S->result[1][i].flags) & (DIED | LATE)) return;
+	if ((S->result[0][i].flags | S->result[1][i].flags) & (DIED | LATE)) {
+		/* What velc said last. */
+		for (int k = 0; k < 40 && next_record(VELC, i, &a, &x); k++) fprintf(findings, "#   velc %s = ", x.label), show_record(&x), putc('\n', findings);
+		return;
+	}
 	for (int shown = 0; shown < 12; ) {
 		int p = next_record(VELC, i, &a, &x), q = next_record(MUSL, i, &b, &y);
 		if (!p && !q) break;

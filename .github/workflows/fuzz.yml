@@ -26,8 +26,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        targets: &targets
-          - strtod fnmatch regex
+        targets:
+          - strtod fnmatch regex loader
           - dns mo cat iconv
           - printf scanf glob
           - tz tzif wordexp resolver
@@ -94,7 +94,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        targets: *targets
+        # Without loader: AArch64 trusts a mapped file.
+        targets:
+          - strtod fnmatch regex
+          - dns mo cat iconv
+          - printf scanf glob
+          - tz tzif wordexp resolver
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

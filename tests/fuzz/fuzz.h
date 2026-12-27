@@ -36,6 +36,9 @@ void put_at(const char *label, const void *p, const void *base);  /* an offset, 
 #define CALL(label, type, call) ({ errno = 7777; type value_ = (call); int error_ = errno; \
 	put_int(label, (long long)value_); put_int(label ".errno", error_); errno = error_; value_; })
 
+/* Run work in a process of its own. The result is the signal that ended it, or 0. */
+int in_child(void (*work)(void), unsigned long *pc, unsigned long *address);
+
 /* Exclusions; exclusions.tsv has the reason of each name.
  * uncompared: only velc runs the call, and nothing of the input is compared.
  * unspecified: one output is not shown; the rest of the input is compared.

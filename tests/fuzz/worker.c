@@ -7,7 +7,9 @@
 #include <signal.h>
 #include <stdlib.h>
 #include <sys/mman.h>
+#include <sys/resource.h>
 #include <sys/syscall.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <ucontext.h>
 #include <unistd.h>
@@ -15,41 +17,13 @@
 #include "shared.h"
 
 static struct shared *S;
+/* hooks.c */
+void fuzz_watch(struct shared *s, int most, unsigned mask);
+unsigned char *fuzz_counters(int kind, size_t *n);
+static unsigned char *counters, *regions;
+static size_t edges, region_bytes;
 static unsigned side, now;
 static int begin;       /* buffers begin behind a guard instead of ending before one */
-
-/* Coverage. The sections exist only if a unit is instrumented. */
-extern unsigned char __start___sancov_cntrs[] __attribute__((weak, visibility("hidden")));
-extern unsigned char __stop___sancov_cntrs[] __attribute__((weak, visibility("hidden")));
-extern unsigned char __start___llvm_prf_cnts[] __attribute__((weak, visibility("hidden")));
-extern unsigned char __stop___llvm_prf_cnts[] __attribute__((weak, visibility("hidden")));
-int __llvm_profile_runtime;
-void __sanitizer_cov_8bit_counters_init(void *a, void *b) { (void)a, (void)b; }
-void __sanitizer_cov_pcs_init(void *a, void *b) { (void)a, (void)b; }
-/* Loops compare millions of times, so only some comparisons of an input are kept. */
-static int budget;
-static unsigned calls, sparse;
-static inline void operands(uint64_t a, uint64_t b, unsigned size)
-{
-	if (budget <= 0 || a == b || calls++ & sparse) return;
-	struct shared *s = S;
-	budget--;
-	unsigned i = s->ring_at++ % RING;
-	s->ring[i].a = a, s->ring[i].b = b, s->ring[i].size = size;
-}
-void __sanitizer_cov_trace_cmp1(uint8_t a, uint8_t b) { operands(a, b, 1); }
-void __sanitizer_cov_trace_cmp2(uint16_t a, uint16_t b) { operands(a, b, 2); }
-void __sanitizer_cov_trace_cmp4(uint32_t a, uint32_t b) { operands(a, b, 4); }
-void __sanitizer_cov_trace_cmp8(uint64_t a, uint64_t b) { operands(a, b, 8); }
-void __sanitizer_cov_trace_const_cmp1(uint8_t a, uint8_t b) { operands(b, a, 1); }
-void __sanitizer_cov_trace_const_cmp2(uint16_t a, uint16_t b) { operands(b, a, 2); }
-void __sanitizer_cov_trace_const_cmp4(uint32_t a, uint32_t b) { operands(b, a, 4); }
-void __sanitizer_cov_trace_const_cmp8(uint64_t a, uint64_t b) { operands(b, a, 8); }
-void __sanitizer_cov_trace_switch(uint64_t value, uint64_t *cases)
-{
-	static unsigned turn;
-	if (cases[0]) operands(value, cases[2 + turn++ % cases[0]], cases[1] / 8 ? cases[1] / 8 : 1);
-}
 
 /* Input */
 static unsigned char input[INPUT_MAX];
@@ -203,6 +177,49 @@ static void crashed(int number, siginfo_t *info, void *context)
 	syscall(SYS_exit_group, 98);
 }
 
+/* A piece of work in a process of its own, whose coverage counts for this one. */
+static struct { int signal; uint64_t pc, address; unsigned char bytes[]; } *report;
+static void leave(int status)
+{
+	if (edges) memcpy(report->bytes, counters, edges);
+	if (region_bytes) memcpy(report->bytes + edges, regions, region_bytes);
+	syscall(SYS_exit_group, status);
+}
+static void child_crashed(int number, siginfo_t *info, void *context)
+{
+	ucontext_t *u = context;
+	report->signal = number, report->address = (uintptr_t)info->si_addr;
+#ifdef __aarch64__
+	report->pc = u->uc_mcontext.pc;
+#else
+	report->pc = u->uc_mcontext.gregs[16];
+#endif
+	leave(98);
+}
+int in_child(void (*work)(void), unsigned long *pc, unsigned long *address)
+{
+	size_t size = sizeof *report + edges + region_bytes;
+	int status;
+	if (!report && (report = mmap(0, size, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0)) == MAP_FAILED) die("fuzz: mmap\n");
+	memset(report, 0, size);
+	pid_t p = fork();
+	if (p < 0) die("fuzz: fork\n");
+	if (!p) {
+		static const int fatal[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGTRAP, SIGXCPU, SIGSYS};
+		struct sigaction act = {.sa_sigaction = child_crashed, .sa_flags = SA_SIGINFO | SA_ONSTACK};
+		for (unsigned i = 0; i < sizeof fatal / sizeof *fatal; i++) sigaction(fatal[i], &act, 0);
+		setrlimit(RLIMIT_CPU, &(struct rlimit){2, 4});
+		setrlimit(RLIMIT_AS, &(struct rlimit){1ul << 32, 1ul << 32});
+		work();
+		leave(0);
+	}
+	while (waitpid(p, &status, 0) != p);
+	if (edges) memcpy(counters, report->bytes, edges);
+	if (region_bytes) memcpy(regions, report->bytes + edges, region_bytes);
+	*pc = report->pc, *address = report->address;
+	return report->signal ? report->signal : WIFSIGNALED(status) ? WTERMSIG(status) : 0;
+}
+
 static int count_class(unsigned n)
 {
 	if (S->coarse) return n < 2 ? 1 : n < 16 ? 2 : 4;
@@ -228,8 +245,7 @@ int main(int argc, char **argv)
 {
 	static const int fatal[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGTRAP};
 	static unsigned char stack[1 << 16];
-	unsigned char *counters = __start___sancov_cntrs;
-	size_t edges = counters ? __stop___sancov_cntrs - counters : 0;
+	counters = fuzz_counters(0, &edges), regions = fuzz_counters(1, &region_bytes);
 
 	if (argc < 2) return 2;
 	side = argv[1][0] - '0';
@@ -269,10 +285,10 @@ int main(int argc, char **argv)
 			uint32_t hash = 2166136261u;
 			for (size_t i = 0; i < input_size; i++) hash = (hash ^ input[i]) * 16777619u;
 			if (edges) memset(counters, 0, edges);
-			budget = 256, sparse = hash & 0x300 ? 0 : 63;
+			fuzz_watch(S, 256, hash & 0x300 ? 0 : 63);
 			run(S->both ? 0 : hash >> 16 & 1);
 			if (S->both) run(1);
-			budget = 0;
+			fuzz_watch(S, 0, 0);
 			for (size_t i = 0; i < edges; ) {
 				uint64_t word;
 				if (i + 8 <= edges && (memcpy(&word, counters + i, 8), !word)) { i += 8; continue; }
@@ -286,11 +302,10 @@ int main(int argc, char **argv)
 		wake(ASLEEP);
 	}
 	/* A build with -Cinstrument-coverage gives its counters to run.py. */
-	if (side == VELC && __start___llvm_prf_cnts) {
-		size_t n = __stop___llvm_prf_cnts - __start___llvm_prf_cnts;
-		if (n > COUNTERS_MAX) die("fuzz: too many counters\n");
-		memcpy(S->counters, __start___llvm_prf_cnts, n);
-		S->counter_bytes = n;
+	if (side == VELC && region_bytes) {
+		if (region_bytes > COUNTERS_MAX) die("fuzz: too many counters\n");
+		memcpy(S->counters, regions, region_bytes);
+		S->counter_bytes = region_bytes;
 	}
 	_exit(0);
 }

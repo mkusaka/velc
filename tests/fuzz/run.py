@@ -28,7 +28,10 @@ ARCH = platform.machine()
 TABLE = ROOT / "docs/porting/checks/fuzz.tsv"
 # Target: instrumented units, the crates whose functions it is about, and whether
 # it needs a namespace: resolver for its own /etc and network, wordexp because
-# it starts a shell, which must not see other processes.
+# it starts a shell, which must not see other processes. The target loader is a
+# dynamic program, whose libc.so is linked again with the instrumented unit. It
+# runs on x86-64 only: velc checks a mapped file there. On AArch64 it trusts one,
+# as musl does (crates/velc-ldso/README.md, E2), so no death of it is an error.
 TARGETS = {
     "strtod": (["strtod"], ["strtod"], False),
     "fnmatch": (["wctype"], ["wctype"], False),
@@ -43,8 +46,10 @@ TARGETS = {
     "tzif": (["timezone", "civil"], ["timezone", "civil"], False),
     "glob": (["glob"], ["glob"], False),
     "wordexp": (["wordexp"], ["wordexp"], True),
+    "loader": (["ldso"], ["ldso"], False),
     "resolver": (["resolver", "netdb"], ["resolver", "netdb"], True),
 }
+HERE_TARGETS = [t for t in TARGETS if t != "loader" or ARCH == "x86_64"]
 SANCOV = ["-Cpasses=sancov-module", "-Cllvm-args=-sanitizer-coverage-level=3 -sanitizer-coverage-inline-8bit-counters"
           " -sanitizer-coverage-pc-table -sanitizer-coverage-trace-compares"]
 REGIONS = ["-Cinstrument-coverage"]
@@ -78,10 +83,13 @@ class Build:
         self.engine = self.work / "engine"
         run(["cc", "-O2", "-Wall", "-Wextra", "-Werror", "-std=gnu11", HERE / "engine.c", "-o", self.engine])
         self.cc = ["gcc", "-std=gnu11", "-O2", "-g", "-fno-builtin", "-Wall", "-Werror", "-nostdinc", "-isystem", args.musl / "include"]
+        if "loader" in args.targets:  # one object of the worker for both kinds of programs
+            self.cc.append("-fPIC")
         # The headers of the kernel, behind those of musl.
         for path in ("/usr/include", f"/usr/include/{ARCH}-linux-gnu"):
             self.cc += ["-isystem", path]
         self.object("worker", HERE / "worker.c")
+        self.object("hooks", HERE / "hooks.c")
 
     def archive(self):
         """velc as rustc alone builds it, for a machine where nobody ran the verifier (x86-64 only)."""
@@ -90,6 +98,7 @@ class Build:
         names = [u for u in units() if u != "ldso"]
         objects = self.instrumented(names, "plain", [], debug=False)
         run(["cc", "-c", ROOT / "crates/velc-rt/src/crt1.S", "-o", lib / "crt1.o"])
+        run(["cc", "-c", ROOT / "crates/velc-ldso/src/Scrt1_x86_64.S", "-o", lib / "Scrt1.o"])
         (lib / "libvelc.a").unlink(missing_ok=True)
         run(["ar", "crsD", lib / "libvelc.a", *objects.values()])
         self.args.velc = lib
@@ -119,12 +128,36 @@ class Build:
         archive = next(p for p in (lib / "libc.a", lib / "libvelc.a") if p.exists())
         # Without optimisation of the counters some panics stay, which no input may reach.
         loose = ["-Wl,--unresolved-symbols=ignore-in-object-files"] if kind == "regions" else []
-        run(["gcc", *loose, "-static", "-no-pie", "-nostdlib", "-o", exe, lib / "crt1.o", *ends[:1], self.work / "worker.o",
+        run(["gcc", *loose, "-static", "-no-pie", "-nostdlib", "-o", exe, lib / "crt1.o", *ends[:1], self.work / "worker.o", self.work / "hooks.o",
              self.work / f"{target}.t.o", *objects, "-Wl,--start-group", archive, "-lgcc", "-lgcc_eh", "-Wl,--end-group", *ends[1:]])
         return exe
 
-    def pair(self, target, kind, objects):
+    def dynamic(self, target, kind, objects, out):
+        """A worker of the target loader, with the interpreter that it tests."""
+        musl = kind == "musl"
+        lib, exe = self.args.musl / "lib" if musl else self.args.velc, self.work / f"{target}-{kind}"
+        library, hooks = lib / "libc.so", [self.work / "hooks.o"]
+        if objects:
+            library, script = self.work / "loader-libc.so", self.work / "private.map"
+            script.write_text("{ local: _R*; _ZN*; };\n")
+            archive = next(p for p in (lib / "libc.a", lib / "libvelc.a") if p.exists())
+            run(["ld", "-shared", "-e", "_dlstart", f"--dynamic-list={ROOT}/crates/velc-ldso/src/dynamic.list", f"--version-script={script}",
+                 "-soname", "libc.so", "-z", "now", "-z", "relro", "-z", "noexecstack", "--hash-style=both", "-o", library,
+                 *objects, *hooks, "--whole-archive", archive])
+            hooks = []
+        ends = [lib / "crti.o", lib / "crtn.o"] if musl else []
+        run(["gcc", "-pie", "-nostdlib", "-o", exe, lib / "Scrt1.o", *ends[:1], self.work / "worker.o", *hooks, self.work / f"{target}.t.o",
+             library, "-lgcc", f"-Wl,--dynamic-linker={library}", *ends[1:]])
+        out.mkdir(parents=True, exist_ok=True)
+        for hash_style in ("gnu", "both"):
+            run([*self.cc, "-shared", "-nostdlib", "-nostartfiles", ROOT / "tests/loader/damaged-lib.c", "-Wl,-z,relro,-z,now,-z,text,-z,noexecstack,-z,max-page-size=4096",
+                 f"-Wl,--hash-style={hash_style}", "-o", out / f"{hash_style}.so"])
+        return exe
+
+    def pair(self, target, kind, objects, out):
         self.object(f"{target}.t", HERE / f"targets/{target}.c")
+        if target == "loader":
+            return self.dynamic(target, kind, objects, out), self.dynamic(target, "musl", [], out)
         return self.link(target, kind, objects), self.link(target, "musl", [])
 
     def start(self, mode, target, pair, out, seconds=0, files=()):
@@ -307,9 +340,9 @@ def main():
     args = parser.parse_args()
     if args.command == "check":
         return check()
-    chosen = args.targets or list(TARGETS)
-    if set(chosen) - set(TARGETS):
-        parser.error(f"targets are {' '.join(TARGETS)}")
+    chosen = args.targets or HERE_TARGETS
+    if set(chosen) - set(HERE_TARGETS):
+        parser.error(f"targets on {ARCH} are {' '.join(HERE_TARGETS)}")
     for name in ("musl", "work") + (() if args.shipped else ("verus",)):
         if not getattr(args, name):
             parser.error(f"--{name} is missing")
@@ -318,6 +351,7 @@ def main():
     for name in ("musl", "velc", "verus", "work", "results"):
         if getattr(args, name):
             setattr(args, name, getattr(args, name).resolve())
+    args.targets = chosen
     build = Build(args)
     if not args.velc:
         build.archive()
@@ -327,7 +361,7 @@ def main():
     reports = {}
     for target in chosen:
         out = args.work / "out" / target
-        pair = build.pair(target, "shipped" if args.shipped else kind, [] if args.shipped else [objects[u] for u in TARGETS[target][0]])
+        pair = build.pair(target, "shipped" if args.shipped else kind, [] if args.shipped else [objects[u] for u in TARGETS[target][0]], out)
         report = reports[target] = build.start("fuzz" if args.command == "fuzz" else "replay", target, pair, out, args.seconds, saved(target))
         if args.command == "table":
             if report["restarts"]:
