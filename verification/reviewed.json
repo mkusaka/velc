@@ -2269,7 +2269,7 @@
       "swap"
     ],
     "external_type": "pub tracked struct Permission",
-    "sha256": "c2f543941aea872a449292167d8e927a48bdd5a63a217f74fcfc79dfd0114dd8"
+    "sha256": "1ee13a406aab2f7c4f8e344e0373341f1dfb6cf839f6e8c70e7ffbdc539a6c4e"
   },
   "crates/velc-log/LICENSE-MIT": {
     "sha256": "0f2cf229781932dc4e1e3532931185b76da8a9f92920cf018b4c7b4ed6e8eb6b"
@@ -3946,7 +3946,10 @@
       "store_at",
       "subtract_at"
     ],
-    "sha256": "313c1b2e3433392e9916dd57a7faa598515bd6781142f19862182be038f6b57c"
+    "prophetic": [
+      "fixed"
+    ],
+    "sha256": "c42e5970b1d1a3b361ab9b1aac2a34cc1e3b7804028052b19834d20c2fc9b323"
   },
   "crates/velc-wait/src/cond_state.rs": {
     "sha256": "ac5e6bd6cba0bdfa3c6e9c78680884a7c470b5b250ce918872908208a2b0f288"
@@ -3960,7 +3963,10 @@
       "live"
     ],
     "external_type": "pub(super) tracked struct Promise",
-    "sha256": "3e314eee881b96e7252971c391000fae214865b26947056208d174c2c019d698"
+    "prophetic": [
+      "fixed"
+    ],
+    "sha256": "3fa1af0a3a03b040e5a609b928d9104d579227ba99ec2e7c5dd603f100ac1dc6"
   },
   "crates/velc-wait/src/gate_state.rs": {
     "sha256": "89587fcec1adfabb4cea6717870c33b88d2c7e211ef082bde909a81b42ac05dc"
@@ -4008,8 +4014,11 @@
     "sha256": "627c183b8ce1e9c396bde337a5c1da691d4b9351204ebfe78dfa97245a0bd59c"
   },
   "crates/velc-wait/src/standalone.rs": {
-    "erased_view_construction_sites": 10,
-    "sha256": "d2a2c93a78a1c6f78a2f3bac68adb6eb93dd2c8cd02574b56939a744de36c8dc",
+    "erased_view_construction_sites": 9,
+    "prophetic": [
+      "fixed"
+    ],
+    "sha256": "1416ccf7278b18404786b198b63bee5f1f040e0dab48e4f77c8b13c2a6be4207",
     "termination_not_claimed": [
       "enter"
     ]
@@ -8739,7 +8748,7 @@
     "sha256": "276d82c9b395ecc88941b12f3550506b11965e154a18ee64dd0225c25feb1ebf"
   },
   "verification/boundary.py": {
-    "sha256": "24e28897f76c127dbc0b61f2506cbd9d0bffbde9ff69a924e9503a6ff99dc4ce"
+    "sha256": "2579d666747c6c3358e582227f8dd7f0f651ad8c12d09114298ac5f256cfc22b"
   },
   "verification/bounded.py": {
     "sha256": "214dd74054a8cc5aeeac93209fce3ee15fcd179f3d1a7ee2daa59417a84048f8"
@@ -8924,7 +8933,7 @@
     "sha256": "c0e13703530777ad4a11354fb7ff10576f28b26a898ddeabc80535ce303fa561"
   },
   "verification/mutants.py": {
-    "sha256": "984607fbaff5a64fe533d037164699a924ece0a8ec61d5841801c5c2183e4868"
+    "sha256": "c9f6ffa50265b5590dbd1e1a91acd043a65fee248a829feb7c1093652b4be499"
   },
   "verification/mutation-owners.tsv": {
     "sha256": "a5f534a4d34b1509088fa44060dae2ecda7e1e84fa85824820c1b0e009a4a847"
@@ -8972,7 +8981,7 @@
     "sha256": "725f211b36b2b2f328a372e812c8194f0d0e9a244897ea96aaf011b9237d1ddf"
   },
   "verification/static.py": {
-    "sha256": "82b75b4b80fe5f5464586c6ef0af450eb8663e2d2671f21a24ed3282bb02974e"
+    "sha256": "8ccd67122fec20f710afae0534f8063e277cca87c33e1fbdec10917088e7f713"
   },
   "verification/symbol_origins.py": {
     "sha256": "b3412a497fc531ced35992f8d1287185498c6ce22d68d03b7ae3978ac036b874"
