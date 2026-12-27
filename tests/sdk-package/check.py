@@ -54,7 +54,7 @@ with tempfile.TemporaryDirectory(prefix="velc sdk real ") as t:
     assert run([d/"relinked"],d,env)=="sdk 39\n"
     fake=d/"modified";fake.mkdir()
     receipt="sdk-build-inputs.json";meta=json.loads((stage/receipt).read_text())
-    for n in [*meta["runtime"],"SHA256SUMS","proof-ledger.json","stdio-verification.json",receipt]:
+    for n in [*meta["runtime"],"SHA256SUMS","proof-ledger.json","stdio-verification.json",receipt,*(p.name for p in stage.glob("*.o"))]:
         shutil.copyfile(stage/n,fake/n)
     before=(fake/receipt).read_bytes()
     denied([sys.executable,root/"tools/package_sdk.py","record",fake,meta["profile"],"0"*64],"reviewed inputs changed during build")
