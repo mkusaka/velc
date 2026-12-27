@@ -2,11 +2,11 @@
 """Check that a static program can replace each library function on its own.
 
 A linker loads whole archive members. When a program defines a name itself and
-needs another name of the same member, it gets two definitions, unless the
-library's one is weak. A name that
-shares no member with an independent function in musl's archive must not share
-one with velc either. The rule is computed from the symbol tables, and real
-links of a sample confirm it in both directions. Nothing is executed.
+uses all others, it gets two definitions if one of them loads the member of
+this name, unless the library's one is weak. A name that a program can replace
+with musl must be replaceable with velc too. The rule is computed from the
+symbol tables, and real links of a sample confirm it in both directions.
+Nothing is executed.
 """
 import argparse
 import concurrent.futures as futures
@@ -21,11 +21,37 @@ import tempfile
 NOTE = {"aarch64": b'.section .note.GNU-stack,"",%progbits\n', "x86_64": b'.section .note.GNU-stack,"",@progbits\n'}
 
 
-def members(archive):
-    """[{public function: whether the definition is strong}] of each member."""
-    text = subprocess.run(["nm", "--defined-only", "-g", archive], capture_output=True, text=True, check=True).stdout
-    return [{m[2]: m[1] == "T" for m in re.finditer(r"^[0-9a-f]+ ([TW]) (\S+)$", part, re.M) if not m[2].startswith("__")}
-            for part in text.split("\n\n")]
+class Archive:
+    def __init__(self, path):
+        text = subprocess.run(["nm", "-g", path], capture_output=True, text=True, check=True).stdout
+        self.functions, self.needs, self.home = [], [], {}
+        for part in text.split("\n\n"):
+            rows = re.findall(r"^[0-9a-f]* *([A-Za-z]) (\S+)$", part, re.M)
+            # {function: whether the definition is strong} and the undefined names of each member
+            self.functions.append({name: kind == "T" for kind, name in rows if kind in "TW"})
+            self.needs.append([name for kind, name in rows if kind == "U"])
+            for kind, name in rows:
+                if kind not in "Uwv":
+                    self.home.setdefault(name, len(self.needs) - 1)
+
+    def names(self):
+        return {n for part in self.functions for n in part if not n.startswith("__")}
+
+    def clash(self, own, names):
+        """Why a program with its own OWN that uses all NAMES has two definitions of it, or nothing."""
+        home = self.home.get(own)
+        if home is None or not self.functions[home].get(own):
+            return []
+        seen, todo = set(), [n for n in names if n != own]
+        for name in todo:
+            at = self.home.get(name)
+            if at is None or at in seen or name == own:
+                continue
+            if at == home:
+                return sorted((self.functions[home].keys() & names) - {own}) or [name]
+            seen.add(at)
+            todo += self.needs[at]
+        return []
 
 
 def main():
@@ -38,13 +64,9 @@ def main():
     note = NOTE[platform.machine()]
     sides = {"musl": a.musl / "lib", "velc": a.velc}
     archives = {side: next(q for q in (lib / "libc.a", lib / "libvelc.a") if q.exists()) for side, lib in sides.items()}
-    groups = {side: members(archive) for side, archive in archives.items()}
-    names = sorted(set().union(*groups["musl"]) & set().union(*groups["velc"]) - {"_start", "_init", "_fini"})
-    predicted = {}
-    for side, parts in groups.items():
-        for part in parts:
-            for name in part:
-                predicted[side, name] = sorted((part.keys() & set(names)) - {name}) if part[name] else []
+    libraries = {side: Archive(archive) for side, archive in archives.items()}
+    names = sorted(libraries["musl"].names() & libraries["velc"].names() - {"_start", "_init", "_fini"})
+    predicted = {(side, n): library.clash(n, set(names)) for side, library in libraries.items() for n in names}
     gcc = subprocess.run(["gcc", "-print-libgcc-file-name"], capture_output=True, text=True, check=True).stdout.strip()
     with tempfile.TemporaryDirectory(prefix="velc-archive-") as work:
         work = pathlib.Path(work)
