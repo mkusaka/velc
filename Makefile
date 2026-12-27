@@ -131,6 +131,7 @@ sdk: build
 leaves: build
 	./tests/leaves.sh
 static-tests: build fallback libc-test-source
+	bash tests/archive-split/check.sh
 	bash tests/integer/scalar.sh target/velc
 	bash tests/wcsstr-single/check.sh target/velc
 	bash tests/byteorder/check.sh target/velc

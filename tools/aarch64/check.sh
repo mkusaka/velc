@@ -77,6 +77,7 @@ for group; do
         suite headers python3 $t/abi/headers.py --musl "$musl/include" --velc "$work/sdk/include" --out "$log/headers.json" --jobs $((jobs / 2 + 1)) &
         suite dynsym python3 $t/abi/dynsym.py --musl "$musl/lib/libc.so" --velc "$lib/libc.so" &
         paired archive &
+        suite archive-split bash tests/archive-split/check.sh &
         suite driver bash $t/driver/check.sh "$work/sdk" ;;
     base)
         suite paths python3 $t/paths/run.py --musl "$musl" --velc "$lib" &
