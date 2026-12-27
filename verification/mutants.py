@@ -572,7 +572,7 @@ spec"""),
 }
 /// Trusted: the machine stores exactly the bytes of a range"""),
     ("core", STRING + "verified_copy.rs", "place_known", "put(dr, take, 0,", "put(d, take, 0,"),
-    ("core", STRING + "verified_copy.rs", "copy", "put_zeros(d, i + 1, n,", "put_zeros(d, i, n,"),
+    ("core", STRING + "verified_copy.rs", "copy", "put_zeros(d, i + 1, n,", "put_zeros(d, i + 1, n - 1,"),
     ("core", STRING + "verified_copy.rs", "token_slot", "store(raw_slot, 0, p.next.ptr,", "store(raw_slot, 0, p.token.ptr,"),
     ("core", STRING + "verified_copy.rs", "copy_return", "byte_position(d, end)", "byte_position(d, end + 1)"),
     ("core", STRING + "verified_find.rs", "critical",

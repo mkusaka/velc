@@ -16,7 +16,7 @@ from pathlib import Path
 p=Path(sys.argv[2])
 old,new={
     "total":("total+=k as u64;","total+=0;"),
-    "stop":("if n==0{return 0;}","if n==0{return 1;}"),
+    "stop":("return 0;\n    }\n    unsafe{span(","return 1;\n    }\n    unsafe{span("),
     "classify":("else if 0x20000<=x&&x<0x40000{2}","else if 0x20000<=x&&x<0x40000{1}"),
 }[sys.argv[1]]
 s=p.read_text();assert s.count(old)==1;p.write_text(s.replace(old,new))
