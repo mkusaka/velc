@@ -45,18 +45,6 @@ pub ghost struct Place { pub at: int, pub told: bool }
 pub type Seat = GhostPointsTo<int, Place>;
 pub type Base = GhostVar<int>;
 
-/// Where the threads of the system are, by their number.
-pub uninterp spec fn threads() -> Loc;
-
-/// A thread in a call of this library. Only the entries for C make one, once for
-/// each call. Linux has less than 2^22 threads.
-pub type Present = GhostPointsTo<int, ()>;
-
-pub open spec fn present(p: Present) -> bool { p.id() == threads() && 0 < p.key() < 0x4000_0000 }
-
-/// What a thread has when it comes from C.
-pub tracked struct Comer { pub who: Present, pub eyes: Eyes }
-
 /// What the owner of a mutex has: its share, and that it has seen what the word
 /// passed on when it took the mutex.
 pub tracked struct Owner { pub share: Share, pub base: GhostVar<int>, pub eyes: Eyes }

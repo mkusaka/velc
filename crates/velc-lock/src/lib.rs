@@ -18,7 +18,7 @@ use vstd::{invariant::open_atomic_invariant, prelude::*};
 
 // With a path, its modules are beside it wherever this file is included.
 #[path = "proof.rs"]
-mod proof;
+pub(crate) mod proof;
 use proof::{word::signed, *};
 
 kernel_calls! {

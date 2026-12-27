@@ -27,9 +27,9 @@ mod vm;
 use gate::{Gate, awaits, dozes, guards, holds, on_leave, on_mark, on_pass, on_return, on_sleep, on_wake, place, sleeps_at};
 #[cfg(verus_keep_ghost)]
 use rounds::*;
-use seen::{Eyes, read, subtract_one, write};
+use seen::{Eyes, Present, read, subtract_one, write};
 #[cfg(verus_keep_ghost)]
-use seen::{my_eyes, wider};
+use seen::{my_eyes, present, wider};
 #[cfg(verus_keep_ghost)]
 use spin::*;
 /// Without the verifier the ghost state has no fields.
@@ -719,7 +719,7 @@ pub unsafe extern "C" fn pthread_barrier_destroy(p: *mut Barrier) -> i32 {
         futex(&b.leaving, op, left);
     }
     if op == 0 {
-        vm::wait();
+        vm::wait(Tracked::assume_new());
     }
     0
 }
@@ -739,14 +739,15 @@ spec fn turns(b: &Barrier, rounds: &Rounds, gate: &Gate) -> bool {
     &&& guards(&b.gate, gate, gate_flag(b.limit_minus_one)) && k == gate.constant().rounds
 }
 
-/// The promise of the C caller: a live barrier that `pthread_barrier_init` made.
+/// The promise of the C caller: a live barrier that `pthread_barrier_init` made. The
+/// caller is one thread more in this library.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn live_barrier<'a>(p: *mut Barrier) -> (r: (&'a Barrier, Tracked<&'a Gate>, Tracked<&'a Rounds>))
-    ensures turns(r.0, r.2@, r.1@),
+unsafe fn live_barrier<'a>(p: *mut Barrier) -> (r: (&'a Barrier, Tracked<&'a Gate>, Tracked<&'a Rounds>, Tracked<Present>))
+    ensures turns(r.0, r.2@, r.1@), present(r.3@),
 {
     // SAFETY: the same promise.
-    (unsafe { &*p }, Tracked::assume_new(), Tracked::assume_new())
+    (unsafe { &*p }, Tracked::assume_new(), Tracked::assume_new(), Tracked::assume_new())
 }
 
 /// Sleeps on another word of a barrier while it has the value. Nothing is
@@ -769,13 +770,6 @@ fn rouse(a: *const u32, op: usize) {
 #[inline(always)]
 fn name_of(a: &AtomicU32) -> *const u32 {
     a.as_ptr()
-}
-
-/// The count of `vm.rs`, which keeps the memory from being unmapped.
-#[verifier::external_body]
-#[inline(always)]
-fn stay_mapped(begin: bool) {
-    if begin { vm::enter() } else { vm::leave() }
 }
 
 /// The threads of the last round that did not leave. The desk remembers a 0, which
@@ -893,14 +887,17 @@ fn await_turn(b: &Barrier, op: usize, phase: u32, Tracked(rounds): Tracked<&Roun
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
 fn depart(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rounds>, Tracked(ticket): Tracked<Place>,
-    Tracked(inner): Tracked<Inner>, Tracked(eyes): Tracked<&mut Eyes>)
+    Tracked(inner): Tracked<Inner>, Tracked(who): Tracked<Present>, Tracked(eyes): Tracked<&mut Eyes>)
     requires
+        present(who),
         turns(b, rounds, inv), op == gate_flag(b.limit_minus_one), stays(ticket, inner, rounds.constant()), ticket.value().go,
 {
     let ghost k = rounds.constant();
     let tracked mut ticket = ticket;
+    let tracked mut guest = None;
     if op == 0 {
-        stay_mapped(true);
+        let Tracked(mine) = vm::enter(Tracked(who));
+        proof { guest = Some(mine); }
         let old;
         open_atomic_invariant!(rounds => s => {
             let ghost before = s;
@@ -912,7 +909,7 @@ fn depart(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(rounds):
             rouse(name_of(&b.entering), barrier_wake(op));
         }
         loop
-            invariant op == 0, eyes.sees(k.entering) >= ticket.value().at,
+            invariant op == 0, guest is Some, guest->0.id() == vm::names().guests, eyes.sees(k.entering) >= ticket.value().at,
         {
             let n = unsigned::observe(&b.entering);
             if n == 0 {
@@ -942,22 +939,24 @@ fn depart(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(rounds):
         rouse(at, barrier_wake(op));
     }
     if op == 0 {
-        stay_mapped(false);
+        let Tracked(_who) = vm::leave(Tracked(guest.tracked_unwrap()));
     }
 }
 
 /// One round. True for one thread of it. The gate is free of the thread again.
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
-fn meet(b: &Barrier, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rounds>, Tracked(share): Tracked<Share>)
-    -> (r: (bool, Tracked<Share>))
-    requires turns(b, rounds, inv), holds(share, inv, nothing()),
+fn meet(b: &Barrier, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rounds>, Tracked(share): Tracked<Share>,
+    Tracked(who): Tracked<Present>) -> (r: (bool, Tracked<Share>))
+    requires turns(b, rounds, inv), holds(share, inv, nothing()), present(who),
     ensures r.1@.id() == share.id(), holds(r.1@, inv, nothing()),
 {
-    let (limit, op) = barrier_route(b.limit_minus_one);
-    if limit == 0 {
+    // Before the route, so that both compilers make the same code.
+    let word = b.limit_minus_one;
+    if word % 0x80000000 == 0 {
         return (true, Tracked(share));
     }
+    let (limit, op) = barrier_route(word);
     let ghost (k, me) = (rounds.constant(), share.id());
     let tracked mut mine = Some(share);
     let tracked mut desk = None;
@@ -991,7 +990,7 @@ fn meet(b: &Barrier, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rou
         let Tracked(told) = await_turn(b, op, phase, Tracked(rounds), Tracked(ticket), Tracked(&mut eyes));
         proof { ticket = told; }
     }
-    depart(b, op, Tracked(inv), Tracked(rounds), Tracked(ticket), Tracked(inner), Tracked(&mut eyes));
+    depart(b, op, Tracked(inv), Tracked(rounds), Tracked(ticket), Tracked(inner), Tracked(who), Tracked(&mut eyes));
     (serial, Tracked(mine))
 }
 
@@ -1022,10 +1021,10 @@ pub unsafe extern "C" fn pthread_barrier_wait(p: *mut Barrier) -> (r: i32)
     ensures r == 0 || r == -1,
 {
     // SAFETY: the caller's promise.
-    let (b, Tracked(inv), Tracked(rounds)) = unsafe { live_barrier(p) };
+    let (b, Tracked(inv), Tracked(rounds), Tracked(who)) = unsafe { live_barrier(p) };
     let tracked share = no_share(inv.constant().lock.book);
     let ghost me = share.id();
-    let (serial, Tracked(_share)) = meet(b, Tracked(inv), Tracked(rounds), Tracked(share));
+    let (serial, Tracked(_share)) = meet(b, Tracked(inv), Tracked(rounds), Tracked(share), Tracked(who));
     assert(_share.id() == me && holds(_share, inv, nothing()));
     if serial { -1 } else { 0 }
 }

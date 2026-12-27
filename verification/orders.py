@@ -70,8 +70,8 @@ ROWS = [
     (EXTRA, "if left == 0 {", "if left == 0 || op != 0 {", ["barrier2"]),
     # A thread returns from a shared barrier and unmaps it before the others are done.
     (EXTRA, "if n == 0 {\n                break;", "if n != 100 {\n                break;", ["unmap2"]),
-    (EXTRA, "        stay_mapped(true);\n", "", ["unmap2"]),
-    (VM, "waiting.fetch_add(0, SeqCst) != 0", "false", ["unmap2"]),
+    (EXTRA, "vm::enter(Tracked(who))", "Tracked::assume_new()", ["unmap2"]),
+    (VM, "n = latest(waiting, Tracked(&mut c.waiting), Tracked(eyes));", "n = 0;", ["unmap2"]),
     # The process whose thread owes the wake has unmapped the lock.
     (SYNC, "if wake || more {", "if wake {", ["gone3"]),
     (GATE, "let order = Acquire;", "let order = Relaxed;", ["timed3"]),
@@ -154,13 +154,13 @@ pub fn with(a: &Lock, _: u32, inside: &dyn Fn()) {
 }
 """)
     vm = read(VM)
-    vm = vm[:vm.index("#[inline(always)]\nfn futex(")]
+    vm = vm[:vm.index("#[inline(always)]\nfn call(")]
     (tree / "vm.rs").write_text(vm.replace(block(vm, "unsafe extern"), """loom::lazy_static! {
-    static ref __velc_vm_lock: [AtomicI32; 2] = [AtomicI32::new(0), AtomicI32::new(0)];
+    static ref __velc_vm_lock: [AtomicU32; 2] = [AtomicU32::new(0), AtomicU32::new(0)];
 }
-""").replace('core::arch::global_asm!(".hidden __velc_vm_lock");', "") + """
-fn futex(word: &AtomicI32, operation: usize, value: i32) {
-    if operation == 129 { crate::kernel::wake(core::ptr::from_ref(word).addr(), value as usize) } else { crate::kernel::wait_signed(word, value); }
+""").replace("unsafe { &__velc_vm_lock }", "&*__velc_vm_lock").replace('core::arch::global_asm!(".hidden __velc_vm_lock");', "") + """
+fn call(word: &AtomicU32, operation: usize, value: u32) {
+    if operation == 129 { crate::kernel::wake(core::ptr::from_ref(word).addr(), value as usize) } else { crate::kernel::wait(word, value); }
 }
 """)
     stream = read(STREAM)
@@ -289,14 +289,14 @@ use proof::{word::unsigned, *};
 mod vm;
 #[path = "seen.rs"]
 mod seen;
-use seen::{Eyes, read, subtract_one, write};
+use seen::{Eyes, Present, read, subtract_one, write};
 """ + block(unit, "mod ghosts {") + """use ghosts::*;
 const TAKEN: u32 = 16;
 """ + calls(unit) + replace(functions(unit, "spin_wait spin_give_back spin_try told_spin live_spin pthread_spin_lock pthread_spin_trylock"
                                          " pthread_spin_unlock relax"), pause)
         + functions(unit, "once_state once_restore once_notify live_once look begin_once wake_waiters leave_once end_once"
                 " gate_handoff gate_waiting barrier_wake barrier_route registered next_phase"
-                " last_leaver enter unpark give_back gate_lock gate_unlock live_barrier doze rouse name_of stay_mapped"
+                " last_leaver enter unpark give_back gate_lock gate_unlock live_barrier doze rouse name_of"
                 " count_left current register await_turn depart meet")
           .replace("a: *const u32,", "a: *const AtomicU32,").replace("-> *const u32", "-> *const AtomicU32").replace("a.as_ptr()", "a")
         + structure(unit, "Barrier")
@@ -333,7 +333,7 @@ pub fn destroy(b: &Barrier) {
 }
 /// The same after `munmap`, by any thread.
 pub fn unmap(b: &Barrier) {
-    vm::wait();
+    vm::wait(Tracked::assume_new());
     b.phase.store(0, Relaxed);
     b.entering.store(100, Relaxed);
     let left = b.leaving.swap(100, AcqRel);

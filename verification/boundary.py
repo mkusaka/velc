@@ -47,6 +47,7 @@ ENDLESS = {
     "crates/velc-glob/src/tree.rs": "search walk",
     "crates/velc-ldso/src/mapping.rs": "contents",
     "crates/velc-lock/src/lib.rs": "queue",
+    "crates/velc-lock/src/vm.rs": "wait_for",
     # A file, a server or the clock decides.
     "crates/velc-netdb/src/service.rs": "by_name by_port",
     "crates/velc-resolver/src/conf.rs": "skip_line load",
@@ -102,6 +103,7 @@ NAMED_TYPES = {
 # Loops whose proof sees the facts from before the loop. This takes nothing for
 # granted; the contract of an atomic update cannot be named in an invariant.
 OPEN_LOOPS = {"crates/velc-sem/src/standalone.rs": "wait_once", "crates/velc-lock/src/futex.rs": "park|wait_in_crowd",
+              "crates/velc-lock/src/vm.rs": "rest",
               "crates/velc-wait/src/normal.rs": "park"}
 DECL = re.compile(r"(?:(?:pub(?:\([^)]+\))?|const|unsafe|proof|extern\s*\"C\")\s+)*fn\s+(\w+)")
 UNREVIEWED = re.compile(

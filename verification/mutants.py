@@ -33,7 +33,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 # the module. A name that starts with velc- is one of another crate that the unit
 # includes.
 MEM, STRING, SORT, PATH = "velc-mem/src/", "velc-string/src/", "velc-sort/src/", "velc-path/src/"
-LOCK = "velc-lock/src/lib.rs"
+LOCK, VM = "velc-lock/src/lib.rs", "velc-lock/src/vm.rs"
 EXTENT, PUT = "velc-ffi/src/extent.rs", "#[inline(always)]\nfn put<T>("
 PUT16 = "/// Copy k bytes at index i, with windows of a constant width.\n"
 QUIET = "/// Pass over the bytes that are neither zero nor c, up to the end of the aligned block.\n"
@@ -125,7 +125,24 @@ ROWS = [
     # A thread leaves before the round is full, or twice.
     ("thread_sync_extra", "standalone.rs", "await_turn", "if now != phase {", "if now == phase {"),
     ("thread_sync_extra", "standalone.rs", "meet", "if !serial {", "if serial {"),
-    ("thread_sync_extra", "standalone.rs", "depart", "if op == 0 {\n        stay_mapped(true);", "if op != 0 {\n        stay_mapped(true);"),
+    ("thread_sync_extra", "standalone.rs", "depart", "if op == 0 {\n        let Tracked(mine)", "if op != 0 {\n        let Tracked(mine)"),
+    ("thread_sync_extra", "standalone.rs", "depart", "vm::leave(Tracked(guest.tracked_unwrap()))", "vm::leave(Tracked::assume_new())"),
+    # The count of the threads that use shared memory.
+    ("linux", VM, "leave", "if old == 1 {", "if old == 2 {"),
+    ("linux", VM, "tell", "if n != 0 {", "if n == 0 {"),
+    ("linux", VM, "tell", "i32::MAX as u32", "1"),
+    ("linux", VM, "tell", "kernel_wake(inside, 129,", "kernel_wake(inside, 1,"),
+    ("linux", VM, "wait", "if n != 0 {", "if n == 0 {"),
+    ("linux", VM, "wait_for", "if n == 0 {", "if n <= 1 {"),
+    ("linux", VM, "rest", "inside, 128, n,", "inside, 0, n,"),
+    ("linux", VM, "enter", "Tracked(&mut c.inside)", "Tracked(&mut c.waiting)"),
+    # Who left is not inside any more.
+    ("linux", VM, None, "", """fn twice(Tracked(guest): Tracked<Guest>)
+    requires guest.id() == names().guests,
+{
+    let _ = leave(Tracked(guest));
+    let _ = leave(Tracked(guest));
+}"""),
     ("thread_sync_extra", "standalone.rs", None, "", """fn go_twice(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rounds>,
     Tracked(ticket): Tracked<Place>, Tracked(inner): Tracked<Inner>, Tracked(eyes): Tracked<&mut Eyes>)
     requires turns(b, rounds, inv), op == gate_flag(b.limit_minus_one), stays(ticket, inner, rounds.constant()), ticket.value().go,
@@ -320,6 +337,8 @@ ROWS = [
      "give_back(m, shared, Tracked(inv), Tracked(own)); let Tracked(_share) = give_back(m, shared, Tracked(inv), Tracked(own));"),
     ("wait", "standalone.rs", "mutex_unlock", "requires normal::plain(m) ==> normal::holds(held@, m),", ""),
     ("wait", "standalone.rs", "unlock_answer", "if m.kind & 12 != 0 {", "if m.kind & 8 != 0 {"),
+    ("wait", "standalone.rs", "unlock_special", "kind & 12 == 12", "kind & 12 == 4"),
+    ("wait", "standalone.rs", "unlock_special", "kind & 8 != 0 {\n        unlock", "kind & 4 != 0 {\n        unlock"),
     ("wait", "standalone.rs", "unlock_answer", "if status != 0 {", "if status == 95 {"),
     # What the owner reads need not be the latest count, and says something only with
     # the orders of the code.

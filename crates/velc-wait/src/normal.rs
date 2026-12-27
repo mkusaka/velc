@@ -20,19 +20,21 @@ use super::{
     mutex_state::*,
     proof::{futex::*, ledger::*, open_atomic_invariant_in_proof, word::Permission},
 };
+#[cfg(verus_keep_ghost)]
+use super::seen::present;
 use core::sync::atomic::{AtomicU32, Ordering::*};
 #[cfg(not(verus_keep_ghost))]
 pub(super) use ghosts::*;
 use vstd::{invariant::open_atomic_invariant, prelude::*};
 
+pub(super) use super::seen::{Comer, Present};
+
 /// Without the verifier the ghost state has no fields.
 #[cfg(not(verus_keep_ghost))]
 mod ghosts {
     pub struct Base;
-    pub struct Comer;
     pub struct Held;
     pub struct Owner;
-    pub struct Present;
     pub struct Seat;
     pub struct Shared;
 }

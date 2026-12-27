@@ -4,6 +4,10 @@ mod checks;
 mod linux;
 mod locks;
 mod path;
+#[path = "../../velc-lock/src/proof.rs"]
+mod proof;
+#[path = "../../velc-lock/src/seen.rs"]
+mod seen;
 #[path = "../../velc-lock/src/vm.rs"]
 mod vm;
 

@@ -433,7 +433,7 @@ pub unsafe extern "C" fn pthread_mutex_destroy(p: *mut Mutex) -> i32 {
     // A thread that gave back a robust mutex can still have it as the pending
     // one of its list. Other data may come to the same memory now.
     if unsafe { (*p).kind } & 132 == 132 {
-        vm::wait();
+        vm::wait(Tracked::assume_new());
     }
     0
 }
@@ -459,22 +459,47 @@ fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec) -> i32 {
     }
     e
 }
-/// Unlocks a robust mutex or one that inherits priorities.
-#[inline(never)]
-fn unlock_special(m: &Mutex) -> i32 {
-    if m.kind & 12 == 12 {
-        robust::unlock_inheriting(m)
-    } else if m.kind & 8 != 0 {
-        pi::unlock(m)
-    } else {
-        robust::unlock(m)
-    }
-}
 verus! {
+/// Linux has the queue of these and looks for the owner that died, so their code is
+/// trusted. Each asks for its kind of mutex.
 #[verifier::external_body]
 #[inline(always)]
-fn other_unlock(m: &Mutex) -> i32 {
-    unlock_special(m)
+fn unlock_robust(m: &Mutex) -> i32
+    requires m.kind & 12 == 4,
+{
+    robust::unlock(m)
+}
+
+#[verifier::external_body]
+#[inline(always)]
+fn unlock_inheriting(m: &Mutex) -> i32
+    requires m.kind & 12 == 8,
+{
+    pi::unlock(m)
+}
+
+#[verifier::external_body]
+#[inline(always)]
+fn unlock_both(m: &Mutex) -> i32
+    requires m.kind & 12 == 12,
+{
+    robust::unlock_inheriting(m)
+}
+
+/// Unlocks a robust mutex or one that inherits priorities.
+#[inline(never)]
+fn unlock_special(m: &Mutex) -> i32
+    requires m.kind & 12 != 0,
+{
+    let kind = m.kind;
+    assert(kind & 12 != 0 && kind & 12 != 12 ==> kind & 12 == if kind & 8 != 0 { 8u32 } else { 4 }) by (bit_vector);
+    if kind & 12 == 12 {
+        unlock_both(m)
+    } else if kind & 8 != 0 {
+        unlock_inheriting(m)
+    } else {
+        unlock_robust(m)
+    }
 }
 
 /// The answer to a caller that need not give back a normal mutex.
@@ -486,7 +511,7 @@ fn unlock_answer(m: &Mutex) -> (r: Option<i32>)
     if status != 0 {
         return Some(status);
     }
-    if m.kind & 12 != 0 { Some(other_unlock(m)) } else { normal::keeps(m) }
+    if m.kind & 12 != 0 { Some(unlock_special(m)) } else { normal::keeps(m) }
 }
 
 /// For a caller in this library, with the promise of a caller from C that it owns

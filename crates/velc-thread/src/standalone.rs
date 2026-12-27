@@ -10,6 +10,7 @@ use core::ffi::c_void;
 use core::mem::{MaybeUninit, offset_of, size_of};
 use core::ptr;
 use core::sync::atomic::{AtomicI32, AtomicU32, Ordering};
+use vstd::prelude::Tracked;
 mod cancel_lease;
 mod cancel_modes;
 mod cancel_state;
@@ -264,7 +265,7 @@ unsafe fn unmap(base: usize, n: usize) {
 // handshake with no pending users. User stacks have mapping length zero.
 unsafe fn release(p: *mut Thread) {
     let (base, length) = unsafe { mapping(p) };
-    vm::wait();
+    vm::wait(Tracked::assume_new());
     // SAFETY: the one mapping of a thread that is gone.
     unsafe { unmap(base, length) };
 }
@@ -565,7 +566,7 @@ unsafe extern "C" fn __pthread_exit(result: *mut c_void) -> ! {
             2 => {
                 let (base, length) = mapping(p);
                 // As for `munmap`: a shared object can be in the stack.
-                vm::wait();
+                vm::wait(Tracked::assume_new());
                 // The stack is part of that mapping.
                 __velc_unmap_exit(base, length, 0, 0)
             }
@@ -824,7 +825,9 @@ mod arch;
 
 #[path = "../../velc-lock/src/lib.rs"]
 mod sleeping;
-use sleeping::Lock;
+use sleeping::{Lock, proof};
+#[path = "../../velc-lock/src/seen.rs"]
+mod seen;
 #[path = "../../velc-lock/src/threads.rs"]
 mod threads;
 #[path = "../../velc-lock/src/vm.rs"]

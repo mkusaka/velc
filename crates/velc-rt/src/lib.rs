@@ -435,8 +435,8 @@ static mut TLS_TEMPLATE: Option<Template> = None;
 static __velc_live_threads: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(1);
 /// The words of `velc-lock/src/vm.rs`.
 #[unsafe(no_mangle)]
-static __velc_vm_lock: [core::sync::atomic::AtomicI32; 2] =
-    [const { core::sync::atomic::AtomicI32::new(0) }; 2];
+static __velc_vm_lock: [core::sync::atomic::AtomicU32; 2] =
+    [const { core::sync::atomic::AtomicU32::new(0) }; 2];
 /// The lock and the list of `velc-lock/src/threads.rs`.
 #[unsafe(no_mangle)]
 static __velc_threads_lock: core::sync::atomic::AtomicI32 = core::sync::atomic::AtomicI32::new(0);

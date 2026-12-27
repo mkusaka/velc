@@ -23,6 +23,12 @@ use super::proof::word::Permission;
 use super::proof::word::{changed, log, unsigned};
 use core::sync::atomic::{AtomicU32, Ordering, Ordering::*};
 use vstd::prelude::*;
+#[cfg(verus_keep_ghost)]
+use vstd::resource::{Loc, map::GhostPointsTo};
+
+/// Without the verifier the ghost state has no fields.
+#[cfg(not(verus_keep_ghost))]
+pub struct Present;
 
 verus! {
 
@@ -51,6 +57,21 @@ pub(crate) proof fn everywhere<T: Sync>() {}
 /// The same question for the content of an invariant that has raw pointers. These are
 /// not `Send` either, but every type is `Unpin` that has no `Eyes` in it.
 pub(crate) proof fn bare<T: Unpin>() {}
+
+/// Where the threads of the system are, by their number.
+pub uninterp spec fn threads() -> Loc;
+
+/// A thread in a call of this library. Only the entries for C make one, once for
+/// each call; a handler that interrupts a call and makes another one counts as one more
+/// thread. Linux has less than 2^22 threads.
+#[cfg(verus_keep_ghost)]
+pub type Present = GhostPointsTo<int, ()>;
+
+#[cfg(verus_keep_ghost)]
+pub open spec fn present(p: Present) -> bool { p.id() == threads() && 0 < p.key() < 0x4000_0000 }
+
+/// What a thread has when it comes from C.
+pub(crate) tracked struct Comer { pub who: Present, pub eyes: Eyes }
 
 /// What a thread has seen of `word` once it got the present value with an acquire.
 pub uninterp spec fn carries(p: Permission, word: int) -> int;
@@ -151,6 +172,22 @@ pub(crate) fn subtract_one(a: &AtomicU32, order: Ordering, Tracked(p): Tracked<&
     no_unwind
 {
     a.fetch_sub(1, order)
+}
+
+/// The value, by a change to the same one: in the one order of the changes nothing is
+/// between, and the thread gets and gives as with any other change.
+#[verifier::external_body]
+#[verifier::atomic]
+#[inline(always)]
+pub(crate) fn latest(a: &AtomicU32, Tracked(p): Tracked<&mut Permission>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: u32)
+    requires old(p).id() == unsigned::id(a),
+    ensures
+        r == old(p).value(), final(p).id() == old(p).id(), changed(*old(p), *final(p), r as int),
+        passes(*old(p), *final(p), *old(eyes), *final(eyes), SeqCst),
+    opens_invariants none
+    no_unwind
+{
+    a.fetch_add(0, SeqCst)
 }
 
 /// Some value that is not older than what the thread has seen, and its place in the

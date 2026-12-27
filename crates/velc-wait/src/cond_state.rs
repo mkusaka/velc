@@ -8,7 +8,7 @@
 //! node back. The count of a signal is a `Bell` too. Nothing here is executed.
 use super::{
     cond_steps::*,
-    mutex_state::{Present, present},
+    seen::{Present, present},
     proof::{
         End,
         futex::{Line, Queue, ended, understood, woke, word_at},

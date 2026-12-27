@@ -3,6 +3,7 @@ use crate::{checks, vm};
 use core::arch::asm;
 use core::ffi::{c_int, c_void};
 use core::ptr;
+use vstd::prelude::Tracked;
 
 unsafe extern "C" {
     fn __errno_location() -> *mut c_int;
@@ -85,7 +86,7 @@ pub unsafe extern "C" fn __mmap(
         return ptr::with_exposed_provenance_mut(errno(check) as usize);
     }
     if flags & 0x10 != 0 {
-        vm::wait();
+        vm::wait(Tracked::assume_new());
     }
     let r = raw(
         9,
@@ -118,7 +119,7 @@ extern "C" fn __velc_mremap(
         Err(e) => return ptr::with_exposed_provenance_mut(errno(e) as usize),
     };
     if flags & 2 != 0 {
-        vm::wait();
+        vm::wait(Tracked::assume_new());
     }
     ptr::with_exposed_provenance_mut(
         ret(raw(25, old, old_len, new_len, flags as usize, dst, 0)) as usize
@@ -138,7 +139,7 @@ pub unsafe extern "C" fn __mprotect(addr: *mut c_void, n: usize, prot: c_int) ->
 /// The mapping is owned by the caller and no live aliases survive unmapping.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn __munmap(addr: *mut c_void, n: usize) -> c_int {
-    vm::wait();
+    vm::wait(Tracked::assume_new());
     ret(call(11, addr as usize, n, 0)) as c_int
 }
 

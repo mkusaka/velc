@@ -31,7 +31,7 @@ use super::{
     cond_state::*,
     cond_steps::Door,
     gate_state::{Content, Gate, GateNames, Right, has, may_use, of},
-    mutex_state::{Present, present},
+    seen::{Present, present},
     normal::{holds, plain},
     proof::{
         futex::*,
