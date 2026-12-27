@@ -32,6 +32,10 @@ def cc(*argv):
         raise SystemExit(done.stderr[-2000:])
 
 
+def archive(lib):
+    return next(p for p in (lib / "libc.a", lib / "libvelc.a") if p.exists())
+
+
 def build(work, musl, velc):
     """{(kind, side): command prefix}"""
     out = {}
@@ -42,7 +46,7 @@ def build(work, musl, velc):
         for side, lib in (("musl", musl / "lib"), ("velc", velc)):
             # musl's crti.o and crtn.o define _init and _fini themselves.
             ends = ([lib / "crti.o"], [lib / "crtn.o"]) if side == "musl" and not variant else ([], [])
-            group = ["-Wl,--start-group", lib / "libc.a", "-lgcc", "-lgcc_eh", "-Wl,--end-group"]
+            group = ["-Wl,--start-group", archive(lib), "-lgcc", "-lgcc_eh", "-Wl,--end-group"]
             for kind, start, mode in (("static", "crt1.o", ["-static", "-no-pie"]),
                                       ("static-pie", "rcrt1.o", ["-static-pie", "-Wl,-z,text"])):
                 exe = work / f"{kind}-{tag}-{side}" / "exit"
@@ -86,7 +90,7 @@ def layouts(work, musl, velc):
                 ends = ([lib / "crti.o"], [lib / "crtn.o"]) if side == "musl" else ([], [])
                 exe = work / "layout"
                 cc("gcc", *mode, *linker(option), "-nostdlib", "-o", exe, lib / start, *ends[0],
-                   work / "plain.o", "-Wl,--start-group", lib / "libc.a", "-lgcc", "-lgcc_eh", "-Wl,--end-group", *ends[1])
+                   work / "plain.o", "-Wl,--start-group", archive(lib), "-lgcc", "-lgcc_eh", "-Wl,--end-group", *ends[1])
                 rows.setdefault(f"layout {kind} {option or 'default'}", {})[side] = run([exe], "print", work)
     return rows
 
@@ -98,7 +102,7 @@ def aborts(work, musl, velc):
     for side, lib in (("musl", musl / "lib"), ("velc", velc)):
         exe = work / f"abort-{side}"
         cc("gcc", "-static", "-no-pie", "-nostdlib", "-o", exe, lib / "crt1.o", work / "abort.o",
-           "-Wl,--start-group", lib / "libc.a", "-lgcc", "-lgcc_eh", "-Wl,--end-group")
+           "-Wl,--start-group", archive(lib), "-lgcc", "-lgcc_eh", "-Wl,--end-group")
         row[side] = run([exe], "", work, 90)
     return {"abort races": row}
 
@@ -121,7 +125,7 @@ def secure(work, musl, velc):
     rows = {}
     for side, lib in (("musl", musl / "lib"), ("velc", velc)):
         ends = ([lib / "crti.o"], [lib / "crtn.o"]) if side == "musl" else ([], [])
-        group_of = ["-Wl,--start-group", lib / "libc.a", "-lgcc", "-lgcc_eh", "-Wl,--end-group"]
+        group_of = ["-Wl,--start-group", archive(lib), "-lgcc", "-lgcc_eh", "-Wl,--end-group"]
         for kind, start, mode, libs in (
                 ("static", "crt1.o", ["-static", "-no-pie"], group_of),
                 ("static-pie", "rcrt1.o", ["-static-pie"], group_of),
@@ -158,11 +162,11 @@ def run(command, ending, work, limit=5):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--musl", type=pathlib.Path, required=True, help="musl install prefix")
-    p.add_argument("--velc", type=pathlib.Path, required=True, help="lib directory made by sdk.py")
+    p.add_argument("--velc", type=pathlib.Path, required=True, help="directory with libc.a or libvelc.a, and crt1.o")
     p.add_argument("--out", type=pathlib.Path)
     a = p.parse_args()
-    if platform.machine() != "aarch64":
-        raise SystemExit("native aarch64 required")
+    if platform.machine() not in ("aarch64", "x86_64"):
+        raise SystemExit("native aarch64 or x86_64 required")
     rows, bad = {}, 0
     with tempfile.TemporaryDirectory(prefix="velc-exit-") as work:
         work = pathlib.Path(work)
