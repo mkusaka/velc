@@ -205,6 +205,7 @@ static void crashed(int number, siginfo_t *info, void *context)
 
 static int count_class(unsigned n)
 {
+	if (S->coarse) return n < 2 ? 1 : n < 16 ? 2 : 4;
 	return n < 4 ? 1 << (n - 1) : n < 8 ? 8 : n < 16 ? 16 : n < 32 ? 32 : n < 128 ? 64 : 128;
 }
 /* Time of the processor. */
@@ -287,11 +288,9 @@ int main(int argc, char **argv)
 	/* A build with -Cinstrument-coverage gives its counters to run.py. */
 	if (side == VELC && __start___llvm_prf_cnts) {
 		size_t n = __stop___llvm_prf_cnts - __start___llvm_prf_cnts;
-		for (size_t at = 0; at < n; ) {
-			ssize_t k = write(SHARED_FD + 1, __start___llvm_prf_cnts + at, n - at);
-			if (k <= 0) break;
-			at += k;
-		}
+		if (n > COUNTERS_MAX) die("fuzz: too many counters\n");
+		memcpy(S->counters, __start___llvm_prf_cnts, n);
+		S->counter_bytes = n;
 	}
 	_exit(0);
 }

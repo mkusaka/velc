@@ -1,0 +1,124 @@
+# The long search of tests/fuzz: by hand and once a week. ci.yml replays the saved
+# inputs for each commit. New inputs and findings are artifacts; nobody commits
+# them from here. A finding fails its job.
+name: fuzz
+on:
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Seconds for each target
+        type: number
+        default: 3600
+  schedule:
+    - cron: '17 3 * * 6'
+permissions:
+  contents: read
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  SECONDS_EACH: ${{ inputs.seconds || 3600 }}
+jobs:
+  x86_64:
+    name: x86_64 / ${{ matrix.targets }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        targets: &targets
+          - strtod fnmatch regex
+          - dns mo cat iconv
+          - printf scanf glob
+          - tz tzif wordexp resolver
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned tools and build musl
+        run: tools/lab/ci-x86.sh make bootstrap refs
+      - name: Prepare the machine
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Search
+        # The run number is the seed, so that each run searches elsewhere.
+        env:
+          TARGETS: ${{ matrix.targets }}
+          SEED: ${{ github.run_number }}
+        run: |
+          read -r -a targets <<< "$TARGETS"
+          tools/lab/ci-x86.sh bash tests/fuzz/x86.sh fuzz "${targets[@]}" --seconds "$SECONDS_EACH" --seed "$SEED" --jobs 4 --results fuzz-results
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: fuzz-x86_64-${{ strategy.job-index }}
+          if-no-files-found: error
+          path: fuzz-results/
+  aarch64-prepare:
+    name: aarch64 / prepare
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    env:
+      WORK: /home/runner/velc-aarch64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the pinned Verus, whose library velc needs
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt
+          mkdir -p "$WORK"
+          tools/aarch64/verus.sh "$WORK/verus" | tail -n 1 | tee "$WORK/verus.path"
+      - name: Build musl and velc
+        run: |
+          tools/aarch64/refs.sh "$WORK/refs"
+          tools/aarch64/check.sh "$WORK/run" "$WORK/refs" "$(cat "$WORK/verus.path")" build
+      - name: Pack
+        run: |
+          cd "$HOME"
+          tar -c --zstd -f "$RUNNER_TEMP/built.tar.zst" velc-aarch64/verus.path velc-aarch64/refs/musl-prefix \
+              velc-aarch64/run/sdk "$(realpath --relative-to="$HOME" "$(cat "$WORK/verus.path")")" .rustup/toolchains
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aarch64-built
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+          path: ${{ runner.temp }}/built.tar.zst
+  aarch64:
+    name: aarch64 / ${{ matrix.targets }}
+    needs: aarch64-prepare
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 350
+    env:
+      WORK: /home/runner/velc-aarch64
+    strategy:
+      fail-fast: false
+      matrix:
+        targets: *targets
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: aarch64-built
+          path: ${{ runner.temp }}
+      - name: Unpack and prepare the machine
+        run: |
+          tar -x -C "$HOME" -f "$RUNNER_TEMP/built.tar.zst"
+          rm "$RUNNER_TEMP/built.tar.zst"
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Search
+        env:
+          TARGETS: ${{ matrix.targets }}
+          SEED: ${{ github.run_number }}
+        run: |
+          read -r -a targets <<< "$TARGETS"
+          python3 tests/fuzz/run.py fuzz "${targets[@]}" --seconds "$SECONDS_EACH" --seed "$SEED" --jobs 4 --results fuzz-results \
+              --musl "$WORK/refs/musl-prefix" --velc "$WORK/run/sdk/lib" --verus "$(cat "$WORK/verus.path")" --work "$RUNNER_TEMP/fuzz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: fuzz-aarch64-${{ strategy.job-index }}
+          if-no-files-found: error
+          path: fuzz-results/

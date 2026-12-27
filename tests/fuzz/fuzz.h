@@ -38,9 +38,11 @@ void put_at(const char *label, const void *p, const void *base);  /* an offset, 
 
 /* Exclusions; exclusions.tsv has the reason of each name.
  * uncompared: only velc runs the call, and nothing of the input is compared.
+ * unspecified: one output is not shown; the rest of the input is compared.
  * undefined: the caller breaks the contract of C; nobody runs the call. */
 int uncompared(const char *name, int condition);
 int undefined(const char *name, int condition);
+static inline int unspecified(const char *name, int condition) { (void)name; return condition; }
 
 /* The length of the UTF-8 character at s, or 0 if there is none. */
 static inline size_t character(const unsigned char *s, size_t n)

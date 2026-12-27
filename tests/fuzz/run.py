@@ -26,11 +26,24 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 ARCH = platform.machine()
 TABLE = ROOT / "docs/porting/checks/fuzz.tsv"
-# Target: instrumented units, and the crates whose functions it is about.
+# Target: instrumented units, the crates whose functions it is about, and whether
+# it needs a namespace: resolver for its own /etc and network, wordexp because
+# it starts a shell, which must not see other processes.
 TARGETS = {
-    "strtod": (["strtod"], ["strtod"]),
-    "fnmatch": (["wctype"], ["wctype"]),
-    "regex": (["regex"], ["regex"]),
+    "strtod": (["strtod"], ["strtod"], False),
+    "fnmatch": (["wctype"], ["wctype"], False),
+    "regex": (["regex"], ["regex"], False),
+    "dns": (["net", "protocol"], ["net"], False),
+    "mo": (["mo", "pleval"], ["mo", "pleval"], False),
+    "cat": (["cat"], ["cat"], False),
+    "iconv": (["iconv"], ["iconv"], False),
+    "printf": (["stdio"], ["stdio"], False),
+    "scanf": (["scan", "stdio"], ["scan", "stdio"], False),
+    "tz": (["timezone", "civil"], ["timezone", "civil"], False),
+    "tzif": (["timezone", "civil"], ["timezone", "civil"], False),
+    "glob": (["glob"], ["glob"], False),
+    "wordexp": (["wordexp"], ["wordexp"], True),
+    "resolver": (["resolver", "netdb"], ["resolver", "netdb"], True),
 }
 SANCOV = ["-Cpasses=sancov-module", "-Cllvm-args=-sanitizer-coverage-level=3 -sanitizer-coverage-inline-8bit-counters"
           " -sanitizer-coverage-pc-table -sanitizer-coverage-trace-compares"]
@@ -70,10 +83,21 @@ class Build:
             self.cc += ["-isystem", path]
         self.object("worker", HERE / "worker.c")
 
+    def archive(self):
+        """velc as rustc alone builds it, for a machine where nobody ran the verifier (x86-64 only)."""
+        lib = self.work / "lib"
+        lib.mkdir(exist_ok=True)
+        names = [u for u in units() if u != "ldso"]
+        objects = self.instrumented(names, "plain", [], debug=False)
+        run(["cc", "-c", ROOT / "crates/velc-rt/src/crt1.S", "-o", lib / "crt1.o"])
+        (lib / "libvelc.a").unlink(missing_ok=True)
+        run(["ar", "crsD", lib / "libvelc.a", *objects.values()])
+        self.args.velc = lib
+
     def object(self, name, source):
         run([*self.cc, "-I", HERE, "-c", source, "-o", self.work / f"{name}.o"])
 
-    def instrumented(self, names, kind, flags):
+    def instrumented(self, names, kind, flags, debug=True):
         """Compile units of velc again, from the same source with the same cfg."""
         table = units()
 
@@ -81,7 +105,7 @@ class Build:
             source, crate, edition, base = table[unit]
             out = self.work / f"{unit}.{kind}.o"
             base = [f for f in base if f != "-Dwarnings"]
-            run(["rustc", "--crate-name", crate, "--edition", edition, *base, "-Awarnings", "-g", *flags,
+            run(["rustc", "--crate-name", crate, "--edition", edition, *base, "-Awarnings", *(["-g"] if debug else []), *flags,
                  "--extern", f"vstd={self.args.verus}/libvstd.rlib", "-L", f"dependency={self.args.verus}",
                  "--emit=obj", "-o", out, source], cwd=ROOT)
             return out
@@ -93,7 +117,9 @@ class Build:
         lib, exe = self.args.musl / "lib" if kind == "musl" else self.args.velc, self.work / f"{target}-{kind}"
         ends = [lib / "crti.o", lib / "crtn.o"] if kind == "musl" else []
         archive = next(p for p in (lib / "libc.a", lib / "libvelc.a") if p.exists())
-        run(["gcc", "-static", "-no-pie", "-nostdlib", "-o", exe, lib / "crt1.o", *ends[:1], self.work / "worker.o",
+        # Without optimisation of the counters some panics stay, which no input may reach.
+        loose = ["-Wl,--unresolved-symbols=ignore-in-object-files"] if kind == "regions" else []
+        run(["gcc", *loose, "-static", "-no-pie", "-nostdlib", "-o", exe, lib / "crt1.o", *ends[:1], self.work / "worker.o",
              self.work / f"{target}.t.o", *objects, "-Wl,--start-group", archive, "-lgcc", "-lgcc_eh", "-Wl,--end-group", *ends[1:]])
         return exe
 
@@ -103,7 +129,8 @@ class Build:
 
     def start(self, mode, target, pair, out, seconds=0, files=()):
         out.mkdir(parents=True, exist_ok=True)
-        r = subprocess.run([str(c) for c in (self.engine, mode, *pair, out, seconds, self.args.seed, self.args.limit, *files)],
+        apart = ["unshare", "-Urpfm", "--kill-child"] if TARGETS[target][2] else []
+        r = subprocess.run([str(c) for c in (*apart, self.engine, mode, *pair, out, seconds, self.args.seed, self.args.limit, *files)],
                            capture_output=True, text=True, errors="replace")
         if r.returncode not in (0, 1):
             raise SystemExit(f"{target}: exit {r.returncode}\n{r.stdout}{r.stderr}")
@@ -201,8 +228,8 @@ def regions(exe, counters, names):
             section[m[1]] = tuple(int(x, 16) for x in m.groups()[1:])
     address, offset, size = section["__llvm_prf_data"]
     base = section["__llvm_prf_cnts"][0]
-    # name, hash, relative counters, 2 relative bitmaps, function, values, number of counters
-    record, count_at = (72, 56) if size % 72 == 0 else (64, 48)
+    # LLVM 23: name, hash, relative counters, ..., number of counters at 56
+    record, count_at = 72, 56
     result = {}
     for at in range(0, size, record):
         name, _, relative = struct.unpack_from("<QQq", blob, offset + at)
@@ -245,7 +272,7 @@ def check():
     used = {}
     for target in TARGETS:
         source = (HERE / f"targets/{target}.c").read_text()
-        for how, name in re.findall(r'\b(uncompared|undefined)\("([^"]*)"', source):
+        for how, name in re.findall(r'\b(uncompared|undefined|unspecified)\("([^"]*)"', source):
             used[name] = how
         if not saved(target):
             wrong.append(f"{target}: no corpus")
@@ -267,7 +294,7 @@ def main():
     parser.add_argument("command", choices=["replay", "fuzz", "table", "check"])
     parser.add_argument("targets", nargs="*", metavar="TARGET")
     parser.add_argument("--musl", type=pathlib.Path, help="musl install prefix")
-    parser.add_argument("--velc", type=pathlib.Path, help="directory with crt1.o and libc.a or libvelc.a")
+    parser.add_argument("--velc", type=pathlib.Path, help="directory with crt1.o and libc.a or libvelc.a; without it velc is built, but not verified (x86-64 only)")
     parser.add_argument("--verus", type=pathlib.Path, help="directory with libvstd.rlib")
     parser.add_argument("--work", type=pathlib.Path, help="directory for objects and results")
     parser.add_argument("--shipped", action="store_true", help="replay: use only the shipped archive")
@@ -275,6 +302,7 @@ def main():
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--limit", type=int, default=1000, help="milliseconds for one input")
     parser.add_argument("--jobs", type=int, default=2, help="compilers at once")
+    parser.add_argument("--results", type=pathlib.Path, help="fuzz: put findings and new corpora there as well")
     parser.add_argument("--save", action="store_true", help="fuzz: put the new corpus into the tree")
     args = parser.parse_args()
     if args.command == "check":
@@ -282,11 +310,17 @@ def main():
     chosen = args.targets or list(TARGETS)
     if set(chosen) - set(TARGETS):
         parser.error(f"targets are {' '.join(TARGETS)}")
-    for name in ("musl", "velc", "work") + (() if args.shipped else ("verus",)):
+    for name in ("musl", "work") + (() if args.shipped else ("verus",)):
         if not getattr(args, name):
             parser.error(f"--{name} is missing")
-        setattr(args, name, getattr(args, name).resolve())
+    if not args.velc and (args.shipped or ARCH != "x86_64"):
+        parser.error("--velc is missing")
+    for name in ("musl", "velc", "verus", "work", "results"):
+        if getattr(args, name):
+            setattr(args, name, getattr(args, name).resolve())
     build = Build(args)
+    if not args.velc:
+        build.archive()
     kind, flags = {"table": ("regions", REGIONS)}.get(args.command, ("edges", SANCOV))
     needed = [] if args.shipped else sorted({u for t in chosen for u in TARGETS[t][0]})
     objects = build.instrumented(needed, kind, flags)
@@ -296,6 +330,8 @@ def main():
         pair = build.pair(target, "shipped" if args.shipped else kind, [] if args.shipped else [objects[u] for u in TARGETS[target][0]])
         report = reports[target] = build.start("fuzz" if args.command == "fuzz" else "replay", target, pair, out, args.seconds, saved(target))
         if args.command == "table":
+            if report["restarts"]:
+                raise SystemExit(f"{target}: a worker ended early and its counters are lost; use a larger --limit")
             names = {}
             for unit in TARGETS[target][0]:
                 names.update(functions(objects[unit]))
@@ -306,6 +342,11 @@ def main():
             report["not reached"] = sorted(f"{f}:{n}" for (f, n), (h, _) in inside.items() if not h)
             print(f"  functions {report['functions']}, regions {report['regions']}; not reached: {' '.join(report['not reached'])}")
             write_table(target, result, TARGETS[target][1])
+        if args.results:
+            args.results.mkdir(parents=True, exist_ok=True)
+            for name in ("findings", "corpus", "slowest"):
+                if (out / f"{name}.txt").exists() and (out / f"{name}.txt").stat().st_size:
+                    (args.results / f"{target}-{name}.txt").write_bytes((out / f"{name}.txt").read_bytes())
         if args.save and args.command == "fuzz":
             (HERE / "corpus").mkdir(exist_ok=True)
             (HERE / "corpus" / f"{target}.txt").write_text((out / "corpus.txt").read_text())

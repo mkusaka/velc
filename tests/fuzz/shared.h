@@ -9,6 +9,7 @@ enum {
 	INPUT_MAX = 8192,
 	OUTPUT_MAX = 1 << 15,       /* bytes kept for one input; the rest is only hashed */
 	EDGES_MAX = 1 << 17,
+	COUNTERS_MAX = 1 << 20,
 	RING = 4096,                /* a power of two */
 	NAMES = 64,
 	WORDS = 1 << 14,
@@ -29,6 +30,7 @@ struct shared {
 	uint32_t at[2];             /* the input in work, for the time limit */
 	uint32_t first[2], count;
 	uint32_t both;              /* run each input with both kinds of guard */
+	uint32_t coarse;            /* three classes of counts, for a small saved corpus */
 	uint32_t edges, input_max;
 	uint32_t ring_at;
 	uint32_t sizes[BATCH];
@@ -38,6 +40,8 @@ struct shared {
 	struct { uint64_t a, b; uint32_t size; } ring[RING];    /* unequal operands */
 	char names[NAMES][48];      /* exclusions, as the worker of velc met them */
 	unsigned char words[WORDS]; /* dictionary: length, bytes, ..., 0 */
+	uint32_t counter_bytes;     /* of a build with -Cinstrument-coverage, when its worker ends */
+	unsigned char counters[COUNTERS_MAX];
 	unsigned char out[2][BATCH][OUTPUT_MAX];
 };
 enum { SHARED_FD = 100 };

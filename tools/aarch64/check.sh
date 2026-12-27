@@ -4,8 +4,7 @@
 # WORK   new or earlier work directory: objs, sdk and one log per suite
 # REFS   directory made by refs.sh
 # VERUS  directory with verus, z3 and libvstd.rlib of the pinned release
-# Groups: build verify mutants bounded contracts abi base threads stdio upstream math project apps.
-# CONTRACTS has more options for the group contracts, such as "--times 20 --seed 7".
+# Groups: build verify mutants bounded abi base threads stdio fuzz upstream math project apps.
 # Suites of one group run together, groups one after the other, because some
 # suites have time limits. The last lines name every failed suite.
 set -uo pipefail
@@ -14,7 +13,7 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." || exit 2
 mkdir -p "$1" || exit 2
 work=$(realpath -- "$1") refs=$(realpath -- "$2") verus=$(realpath -- "$3")
 shift 3
-(($#)) || set -- build verify mutants bounded contracts abi base threads stdio upstream math project apps
+(($#)) || set -- build verify mutants bounded abi base threads stdio fuzz upstream math project apps
 export PYTHONDONTWRITEBYTECODE=1 VERUS_Z3_PATH=$verus/z3
 musl=$refs/musl-prefix lib=$work/sdk/lib t=tests/aarch64 jobs=${JOBS:-$(nproc)}
 log=$work/log
@@ -80,6 +79,12 @@ for group; do
         paired scan
         suite fmtfp python3 $t/fmtfp/run.py --musl "$musl" --velc "$work/sdk" --out "$log/fmtfp.json"
         suite strtonum python3 $t/strtonum/run.py --musl "$musl" --velc "$work/sdk" --out "$log/strtonum.json" ;;
+    fuzz)
+        # The saved inputs with the library as it is, then a short search with coverage.
+        suite fuzz-lists python3 tests/fuzz/run.py check
+        fuzz=(--musl "$musl" --velc "$lib" --verus "$verus" --work "$work/fuzz")
+        suite fuzz-replay python3 tests/fuzz/run.py replay --shipped "${fuzz[@]}"
+        suite fuzz-search python3 tests/fuzz/run.py fuzz --seconds 8 --jobs "$jobs" --results "$log/fuzz" "${fuzz[@]}" ;;
     upstream) upstream static; upstream dynamic ;;
     math)
         suite quad env VERUS="$verus" sh $t/quad/run.sh "$musl" "$work/objs" "$work/quad" &

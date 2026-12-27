@@ -1,0 +1,85 @@
+/* One conversion between two texts. The harness builds the format, so that the
+ * argument always has the type that the format names.
+ * what, size, stars, value (8 bytes), flags and digits up to 0, text before, 0, text behind */
+#include <float.h>
+#include <locale.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <wchar.h>
+#include "fuzz.h"
+
+const char *const fuzz_words[] = {"-", "+", " ", "#", "0", "'", ".", ".0", "*", "20", "300", "1100", "2147483647", "2147483648", "99999999999", "\xc3\xa9", "%%", "%", "%y", "%h", 0};
+const size_t fuzz_max = 300;
+void fuzz_setup(void) { setlocale(LC_ALL, "C.UTF-8"); }
+
+/* A number of the format that is neither small nor refused only costs time (1);
+ * one near INT_MAX or above is refused (2). */
+static int costly(const char *s)
+{
+	int refused = 0;
+	for (; *s; s++) {
+		unsigned long v = 0;
+		for (; *s >= '0' && *s <= '9'; s++) v = v < 1ul << 40 ? v * 10 + *s - '0' : v;
+		if (v > 5000 && v < 2147483500) return 1;
+		if (v > 5000) refused = 2;
+		if (!*s) break;
+	}
+	return refused;
+}
+#define PRINT(value) (stars == 0 ? snprintf(out, size, text_at, value) : stars == 1 ? snprintf(out, size, text_at, x, value) : snprintf(out, size, text_at, x, y, value))
+void fuzz_one(void)
+{
+	static const char *const kinds[] = {"d", "i", "u", "x", "X", "o", "hhd", "hhu", "hd", "hx", "c", "ld", "lu", "lx", "lld", "llo", "jd", "ju", "zu", "zx", "td",
+		"f", "F", "e", "E", "g", "G", "a", "A", "Lf", "Le", "Lg", "La", "LA", "s", "ls", "S", "lc", "C", "p", "m", "lf", "n"};
+	unsigned kind = byte() % (sizeof kinds / sizeof *kinds), size = byte(), stars = byte();
+	int x = (signed char)byte() * 3, y = (signed char)byte();
+	union { unsigned char b[16]; long i; double d; long double l; } v = {{0}};
+	char format[400], flags[320], *f = format, *text_at;
+	for (int i = 0; i < 8; i++) v.b[i] = byte();
+	/* A long double is made of a double; its last bits come from the same bytes. */
+	double d = v.d;
+	long i = v.i;
+	long double l = d;
+	if (size & 1 && d == d && d - d == 0) l += (long double)d * i / 0x1p100L;
+	size_t n = strnlen((const char *)rest(), left()), k = 0;
+	const unsigned char *given = part(n);
+	if (left()) byte();
+	stars %= 3;
+	for (size_t j = 0; j < n && k < 100; j++)
+		if (strchr("-+ #0'123456789.", given[j])) flags[k++] = given[j];
+	flags[k] = 0;
+	/* Stars as width and precision, in the only places where they are allowed. */
+	if (stars) {
+		k = strspn(flags, "-+ #0'");
+		strcpy(flags + k, stars == 1 ? "*" : "*.*");
+	}
+	if (undefined("printf-large", costly(flags) == 1)) return;
+	if (uncompared("printf-zero-wide", strchr("sScC", kinds[kind][strlen(kinds[kind]) - 1]) && kinds[kind][0] != 's' && strcmp(kinds[kind], "c") && strchr(flags, '0'))) return;
+	if (uncompared("printf-wide-overflow", strchr("SC", kinds[kind][strlen(kinds[kind]) - 1]) ? costly(flags) > 1 : kinds[kind][0] == 'l' && strchr("sc", kinds[kind][1]) && costly(flags) > 1)) return;
+	n = strnlen((const char *)rest(), left());
+	for (const unsigned char *p = part(n); n--; p++) if (*p != '%') *f++ = *p;
+	if (left()) byte();
+	*f++ = '%', strcpy(f, flags), f += strlen(f), strcpy(f, kinds[kind]), f += strlen(f);
+	n = left() < 60 ? left() : 60;
+	for (const unsigned char *p = rest(); n-- && *p; p++) if (*p != '%') *f++ = *p;
+	*f = 0;
+	text_at = text(format, f - format);
+	char *out = room(size);
+	int r;
+	const char *c = kinds[kind];
+	errno = 7777;
+	if (strchr("sS", c[strlen(c) - 1])) {
+		/* The text is what the input has left, without a 0 if a precision bounds it. */
+		size_t length = left() < 100 ? left() : 100;
+		if (*c == 's') r = PRINT(text(rest(), length)); else r = PRINT(wide(rest(), length));
+	} else if (*c == 'n') { int *to = room(sizeof *to); r = PRINT(to); put("n", to, sizeof *to); }
+	else if (*c == 'p') r = PRINT((void *)i);
+	else if (*c == 'm') { errno = i & 127; r = stars == 0 ? snprintf(out, size, text_at) : stars == 1 ? snprintf(out, size, text_at, x) : snprintf(out, size, text_at, x, y); }
+	else if (*c == 'L') r = PRINT(l);
+	else if (strchr("fFeEgGaA", c[strlen(c) - 1])) r = PRINT(d);
+	else if (!strcmp(c, "lc") || *c == 'C') r = PRINT((wint_t)(i & 0x1fffff));
+	else if (*c == 'l' || *c == 'j' || *c == 'z' || *c == 't') r = PRINT(i);
+	else r = PRINT((int)i);
+	int error = errno;
+	put_int("result", r), put_int("errno", error), put("output", out, size);
+}

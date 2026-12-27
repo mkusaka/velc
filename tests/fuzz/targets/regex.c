@@ -25,6 +25,9 @@ static unsigned long copies(const unsigned char *p, size_t n)
 		product *= most;
 		if (product > 1u << 20) return product;
 	}
+	/* x+ is x x*, so each further operator on the same thing can double it. */
+	for (size_t i = 1; i < n; i++)
+		if ((p[i] == '+' || p[i] == '*' || p[i] == '?') && memchr("+*?\\)}", p[i - 1], 6) && product <= 1u << 20) product *= 2;
 	return product * n;
 }
 

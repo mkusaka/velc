@@ -33,8 +33,8 @@
 static struct shared *S;
 static const char *program[2], *out_dir;
 static pid_t child[2];
-static int shared_fd, counters_fd;
-static unsigned limit_ms;
+static int shared_fd;
+static unsigned limit_ms, restarts;
 
 static void fail(const char *what) { fprintf(stderr, "engine: %s: %s\n", what, strerror(errno)); exit(2); }
 static double seconds(void)
@@ -74,7 +74,9 @@ static void start(int w)
 	if (getppid() != parent) _exit(1);
 	/* The worker leads a group, so that its own children end with it. */
 	setpgid(0, 0);
-	if (dup2(shared_fd, SHARED_FD) < 0 || dup2(counters_fd, SHARED_FD + 1) < 0) _exit(1);
+	if (dup2(shared_fd, SHARED_FD) < 0) _exit(1);
+	/* A target may make files there. */
+	if (chdir(out_dir)) _exit(1);
 	char *const environment[] = {"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "HOME=/root", "V=value of v", "EMPTY=", 0};
 	execle(program[w], program[w], w == VELC ? "0" : "1", (char *)0, environment);
 	_exit(1);
@@ -123,7 +125,7 @@ static void run_batch(unsigned count, unsigned limit)
 		if (gone) child[w] = 0;
 		stop(w);
 		start(w);
-		at[w] = -1u;
+		at[w] = -1u, restarts++;
 		S->first[w] = i + 1, S->at[w] = i + 1;
 		if (i + 1 >= count) w++; else set_state(w, WORK);
 	}
@@ -211,6 +213,7 @@ static void load(struct set *s, const char *path)
 static void give(unsigned i, const unsigned char *b, size_t n) { memcpy(S->in[i], b, n); S->sizes[i] = n; }
 
 /* Findings */
+static unsigned long executions, died, late, excluded[NAMES];
 static struct { char key[128]; unsigned long count; unsigned kept; } keys[256];
 static unsigned key_count;
 static FILE *findings;
@@ -286,6 +289,30 @@ static void minimise(unsigned char *b, size_t *n, const char *key)
 		if (count) still(count, key, b, n);
 	}
 }
+/* Does the last of these inputs have the key, in new processes? */
+static int in_turn(const struct input *b, unsigned count, const char *want)
+{
+	char key[128];
+	stop(VELC), stop(MUSL);
+	for (unsigned i = 0; i < count; i++) give(i, b[i].bytes, b[i].size);
+	run_batch(count, limit_ms);
+	return verdict(count - 1, key) && !strcmp(key, want);
+}
+/* Leave out inputs before the last one as long as it keeps the key. */
+static unsigned shorten(struct input *b, unsigned count, const char *key)
+{
+	static struct input less[BATCH];
+	double end = seconds() + 20;
+	if (!in_turn(b, count, key)) return 0;
+	for (unsigned piece = count / 2 ? count / 2 : 1; piece && count > 1; piece /= 2)
+		for (unsigned from = 0; from < count - 1 && seconds() < end; ) {
+			unsigned cut = piece < count - 1 - from ? piece : count - 1 - from;
+			memcpy(less, b, from * sizeof *b), memcpy(less + from, b + from + cut, (count - from - cut) * sizeof *b);
+			if (in_turn(less, count - cut, key)) memcpy(b, less, (count -= cut) * sizeof *b); else from += piece;
+		}
+	in_turn(b, count, key);
+	return count;
+}
 /* Input i of the batch in work has this key. The batch is lost afterwards. */
 static void found(const struct input *batch, unsigned i, const char *key)
 {
@@ -308,15 +335,23 @@ static void found(const struct input *batch, unsigned i, const char *key)
 		fprintf(findings, "# %s\n", key);
 		show(0);
 		save_bytes(findings, b, n), putc('\n', findings);
+	} else if (strstr(key, "does not end") && !((S->result[VELC][0].flags | S->result[MUSL][0].flags) & LATE)) {
+		/* It is slow and ends within five times the limit. */
+		late++, keys[k].kept--;
+		if (!--keys[k].count) keys[k] = keys[--key_count];
 	} else {
 		/* It needs what earlier inputs left in the process, or time. */
-		fprintf(findings, "# only behind the inputs before it: %s\n", key);
-		for (unsigned j = 0; j <= i; j++) save_bytes(findings, batch[j].bytes, batch[j].size), putc('\n', findings);
+		static struct input before[BATCH];
+		memcpy(before, batch, (i + 1) * sizeof *before);
+		unsigned count = shorten(before, i + 1, key);
+		if (!count) memcpy(before, batch, (i + 1) * sizeof *before);
+		fprintf(findings, "# only behind the inputs before it%s: %s\n", count ? "" : ", and not again", key);
+		if (count) show(count - 1); else count = i + 1;
+		for (unsigned j = 0; j < count; j++) save_bytes(findings, before[j].bytes, before[j].size), putc('\n', findings);
 	}
 	fflush(findings);
 }
 
-static unsigned long executions, died, late, excluded[NAMES];
 /* The input for which velc takes the largest multiple of the time of musl, and at least 0.2 ms.
  * Only a hint: the instrumented units are slower, and other work of the machine counts too. */
 static double slowest;
@@ -476,7 +511,6 @@ int main(int argc, char **argv)
 	if ((shared_fd = memfd_create("fuzz", 0)) < 0 || ftruncate(shared_fd, sizeof *S)) fail("memfd");
 	S = mmap(0, sizeof *S, PROT_READ | PROT_WRITE, MAP_SHARED, shared_fd, 0);
 	if (S == MAP_FAILED) fail("mmap");
-	counters_fd = fileno(open_out("counters"));
 	findings = open_out("findings.txt");
 	S->both = !fuzz;
 	for (int i = 8; i < argc; i++) load(&corpus, argv[i]);
@@ -503,6 +537,11 @@ int main(int argc, char **argv)
 	double spent = seconds() - begun;
 	size_t grown = corpus.count;
 	if (fuzz) {
+		S->coarse = 1;
+		/* Slow inputs do not go into the saved corpus. */
+		size_t quick = 0;
+		for (size_t i = 0; i < corpus.count; i++) if (corpus.at[i].cost < 50000000) corpus.at[quick++] = corpus.at[i];
+		corpus.count = quick;
 		/* Small inputs first; then the same in the opposite order drops what later ones cover too. */
 		qsort(corpus.at, corpus.count, sizeof *corpus.at, by_size);
 		sift(&corpus);
@@ -527,9 +566,12 @@ int main(int argc, char **argv)
 	f = open_out("edges");
 	fwrite(S->seen, 1, S->edges, f);
 	if (fclose(f)) fail("edges");
+	f = open_out("counters");
+	fwrite(S->counters, 1, S->counter_bytes, f);
+	if (fclose(f)) fail("counters");
 	fclose(findings);
 	printf("{\"executions\": %lu, \"seconds\": %.1f, \"edges\": %u, \"reached\": %u, \"reached_at_start\": %u, \"given\": %zu, \"grown\": %zu, \"corpus\": %zu, "
-		"\"velc_died\": %lu, \"both_late\": %lu, \"excluded\": {", executions, spent, S->edges, reached(), at_start, given, grown, corpus.count, died, late);
+		"\"velc_died\": %lu, \"late\": %lu, \"restarts\": %u, \"excluded\": {", executions, spent, S->edges, reached(), at_start, given, grown, corpus.count, died, late, restarts);
 	for (int i = 0; i < NAMES && S->names[i][0]; i++) printf("%s\"%s\": %lu", i ? ", " : "", S->names[i], excluded[i]);
 	printf("}, \"findings\": {");
 	for (unsigned i = 0; i < key_count; i++) printf("%s\"%s\": %lu", i ? ", " : "", keys[i].key, keys[i].count);
