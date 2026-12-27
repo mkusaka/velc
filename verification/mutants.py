@@ -540,6 +540,17 @@ ROWS = [
     ("scan", "text.rs", "push", "if self.at.addr()==0 {return Ok(());}", ""),
     ("scan", "text.rs", "field", "store.at.addr()!=0", "true"),
     ("scan", "text.rs", "field", "if allocate {null_mut()} else {dest}", "dest"),
+    # A conversion of the digits of nothing, and a first digit that may be zero.
+    ("scan", "real.rs", None, "", """fn nothing()->FloatValue {
+    let mut ring=Ring{x:[0;LIMBS],limbs:0,part:0};
+    proof {reveal_with_fuel(ten,1);}
+    joined(&mut ring,0,false)
+}"""),
+    ("scan", "real.rs", "lex", "    let mut dot=b==46;", "    b=48;\n    let mut dot=b==46;"),
+    ("scan", "real.rs", "zeros", "*b as u8==48", "*b as u8==49"),
+    ("scan", "real.rs", "long", "let mut i=text.len-kept;", "let mut i=text.len;"),
+    ("scan", "real.rs", "push/2", "self.x[k]*10+d", "self.x[k]*10"),
+    ("scan", "real.rs", "push/2", "self.x[LIMBS-4]=last|1;", "self.x[LIMBS-4]=0;"),
     # Places of two sizes in one array of the caller, which overlap.
     ("scan", "text.rs", None, "", """fn mixed(at:*mut u8,Tracked(a):Tracked<&mut Array>)
     requires at@.addr!=0,old(a).at()==at,old(a).unit()==4,old(a).next()==0
@@ -556,7 +567,7 @@ ROWS = [
     ("scan", "real.rs", "push/1", "requires old(self).wf(),old(self).len<DIGITS+EXTRA", "requires old(self).wf()"),
     ("scan", "real.rs", "push/2", "if self.limbs<LIMBS-3 {", "if self.limbs<LIMBS-2 {"),
     ("scan", "real.rs", "push/2", "if self.part==9 {", "if self.part==10 {"),
-    ("scan", "real.rs", "long", "text.len-kept", "text.len-kept-1"),
+    ("scan", "real.rs", "long", "let mut i=text.len-kept;", "let mut i=text.len-kept-1;"),
     ("scan", "real.rs", "lex", "keep_digit(kept,DIGITS)", "keep_digit(kept,DIGITS+4)"),
     ("scan", "real.rs", "lex", "while i<7&&digits[i]==48", "while digits[i]==48"),
     ("scan", "real.rs", "spell", "if n<N {*b=c.get();}", "if n<=N {*b=c.get();n+=1;}"),

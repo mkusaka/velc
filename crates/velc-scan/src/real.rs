@@ -104,18 +104,22 @@ impl<'a> Token<'a> {
         &&& self.room.all().len()==DIGITS+EXTRA && self.len<=DIGITS+EXTRA
         &&& forall|i:int| 0<=i<self.len ==> (#[trigger] self.room.all()[i]).is_init()
     }
+    /// Byte `i`.
+    spec fn byte(self,i:int)->u8 {self.room.all()[i].value()}
     #[inline(always)]
     fn push(&mut self,b:u8)
         requires old(self).wf(),old(self).len<DIGITS+EXTRA
-        ensures final(self).wf(),final(self).len==old(self).len+1
+        ensures final(self).wf(),final(self).len==old(self).len+1,final(self).byte(old(self).len as int)==b,
+            forall|i:int| 0<=i<old(self).len ==> #[trigger] final(self).byte(i)==old(self).byte(i)
     {
         self.room.set(self.len,b);
         self.len+=1;
     }
     /// A byte that `push` stored.
     #[inline(always)]
-    fn stored(&self,i:usize)->u8
+    fn stored(&self,i:usize)->(r:u8)
         requires self.wf(),i<self.len
+        ensures r==self.byte(i as int)
     {
         self.room.get(i)
     }
@@ -141,7 +145,7 @@ fn spell<S:Source,const N:usize>(c:&mut Item<S>,b:&mut i32,word:[u8;N])->(r:usiz
 #[inline(always)]
 fn digit(b:i32,base:u64)->(r:Option<u8>)
     requires base<=36
-    ensures r.is_some()&&base==10 ==> 48<=r.unwrap()<=57
+    ensures r.is_some() ==> r.unwrap()==b as u8,r.is_some()&&base==10 ==> 48<=r.unwrap()<=57
 {if b>=0&&decode(b as u8)<base {Some(b as u8)} else {None}}
 #[verifier::exec_allows_no_decreases_clause]
 fn exponent<S:Source>(c:&mut Item<S>)->(r:Result<i64,Fail>)
@@ -178,27 +182,42 @@ struct Ring {x:[u32;LIMBS],limbs:usize,part:u32}
 impl Ring {
     spec fn wf(self)->bool {
         &&& self.limbs<=LIMBS-3 && self.part<9
+        &&& forall|i:int| 0<=i<self.limbs ==> #[trigger] self.x@[i]<1000000000
         &&& self.limbs<LIMBS-3 ==> self.x@[self.limbs as int]<ten(self.part as int)
         &&& forall|i:int| self.limbs<i<LIMBS-3 ==> #[trigger] self.x@[i]==0
     }
+    /// The number is not zero.
+    spec fn some(self)->bool {exists|i:int| 0<=i<LIMBS-3 && #[trigger] self.x@[i]!=0}
     #[inline(always)]
     fn push(&mut self,d:u8)
         requires old(self).wf(),48<=d<=57
-        ensures final(self).wf()
+        ensures final(self).wf(),old(self).some() || d!=48 ==> final(self).some()
     {
+        let ghost first=d;
+        let ghost before=self.x@;
         let d=(d-48) as u32;
         // As in musl, one digit stands for all that do not fit.
         if self.limbs<LIMBS-3 {
             proof {reveal_with_fuel(ten,10);}
             let k=self.limbs;
             self.x[k]=self.x[k]*10+d;
+            assert(first!=48 ==> self.x@[k as int]!=0);
             self.part+=1;
             if self.part==9 {
                 self.limbs+=1;
                 self.part=0;
             }
         } else if d!=0 {
-            self.x[LIMBS-4]=self.x[LIMBS-4]|1;
+            let last=self.x[LIMBS-4];
+            assert(last|1!=0 && (last<1000000000 ==> last|1<1000000000)) by(bit_vector);
+            self.x[LIMBS-4]=last|1;
+            assert(self.x@[LIMBS-4]!=0);
+        }
+        proof {
+            if exists|i:int| 0<=i<LIMBS-3 && #[trigger] before[i]!=0 {
+                let i=choose|i:int| 0<=i<LIMBS-3 && #[trigger] before[i]!=0;
+                assert(self.x@[i]!=0);
+            }
         }
     }
 }
@@ -206,11 +225,10 @@ impl Ring {
 #[verifier::external_body]
 #[inline(always)]
 fn joined(ring:&mut Ring,point:i64,negative:bool)->FloatValue
-    requires old(ring).wf()
+    requires old(ring).wf(),old(ring).some()
 {
     let mut value=FloatValue{mant:0,se:0};
-    // SAFETY: references; the contract, and the first digit is not zero, so the
-    // ring is not either.
+    // SAFETY: references; the ring is as `push` fills it and not zero.
     unsafe {__velc_scan_limbs(&mut ring.x,ring.limbs,ring.part,point,negative,&mut value)};
     value
 }
@@ -233,12 +251,12 @@ fn convert_text(text:&Token<'_>,size:Size,assigned:bool)->FloatValue
     value
 }
 /// Convert an item with more digits than a token holds; the last `kept` bytes
-/// of `text` are the first ones. Not inlined, so that other items do not need the
+/// of `text` are the first ones, and the very first is not zero. Not inlined, so that other items do not need the
 /// stack of the ring.
 #[inline(never)]
 #[verifier::exec_allows_no_decreases_clause]
 fn long<S:Source>(c:&mut Item<S>,text:&Token<'_>,kept:usize,rest:Rest)->Result<FloatValue,Fail>
-    requires text.wf(),kept<=text.len
+    requires text.wf(),0<kept<=text.len,49<=text.byte(text.len-kept)<=57
 {
     let negative=rest.negative;
     let mut b=rest.b;
@@ -248,7 +266,8 @@ fn long<S:Source>(c:&mut Item<S>,text:&Token<'_>,kept:usize,rest:Rest)->Result<F
     proof {reveal_with_fuel(ten,1);}
     let mut i=text.len-kept;
     while i<text.len
-        invariant text.wf(),i<=text.len,ring.wf()
+        invariant text.wf(),0<kept<=text.len,text.len-kept<=i<=text.len,ring.wf(),
+            49<=text.byte(text.len-kept)<=57,i>text.len-kept ==> ring.some()
         decreases text.len-i
     {
         let d=text.stored(i);
@@ -257,7 +276,7 @@ fn long<S:Source>(c:&mut Item<S>,text:&Token<'_>,kept:usize,rest:Rest)->Result<F
     }
     let mut seen=kept as i64;
     loop
-        invariant ring.wf()
+        invariant ring.wf(),ring.some()
     {
         if let Some(d)=digit(b,10) {
             ring.push(d);
@@ -287,9 +306,11 @@ fn refuse<S:Source>(c:&mut Item<S>)->Result<Option<FloatValue>,Fail> {
 /// Go past zeros in front of the number, which move the radix point only.
 /// Returns their number.
 #[verifier::exec_allows_no_decreases_clause]
-fn zeros<S:Source>(c:&mut Item<S>,b:&mut i32,seen:&mut bool)->i64 {
+fn zeros<S:Source>(c:&mut Item<S>,b:&mut i32,seen:&mut bool)->i64
+    ensures *final(b) as u8!=48
+{
     let mut n:i64=0;
-    while *b==48 {
+    while *b as u8==48 {
         *seen=true;
         n=n.wrapping_add(1);
         *b=c.get();
@@ -364,7 +385,10 @@ fn lex<S:Source>(c:&mut Item<S>,extended:bool,out:&mut Token<'_>)->Result<Option
     let mut kept:usize=0;
     let mut more=false;
     loop
-        invariant out.wf(),kept<=DIGITS,out.len<=3+kept,kept<=out.len
+        invariant out.wf(),kept<=DIGITS,out.len<=3+kept,kept<=out.len,
+            // The zeros in front are gone, so the first digit that is kept is another one.
+            kept==0 ==> b as u8!=48 && (b==46 ==> dot),
+            kept>0 && !hex ==> 49<=out.byte(out.len-kept)<=57
     {
         if let Some(d)=digit(b,if hex {16} else {10}) {
             seen=true;
