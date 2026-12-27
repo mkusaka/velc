@@ -10,7 +10,7 @@ use proof::{word::unsigned, *};
 
 kernel_calls! {
     unsigned, AtomicU32, u32;
-    wait(a, op, value, _time) {
+    wait(a, op, value, _time) if true => {
         futex(a, op as i32, value);
         0
     }

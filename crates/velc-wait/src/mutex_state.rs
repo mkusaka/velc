@@ -4,14 +4,26 @@
 //! line of sleeping threads and the history of `mutex_steps.rs`, so every change
 //! of them is a `step`. A thread that goes to sleep leaves its part of the count
 //! with the line, and gets it back when the call ends. Nothing here is executed.
+//!
+//! The owner does not read the latest count, only one that is not older than what it
+//! has seen (`seen.rs`). So each counted thread has a `Place`: the write by which it
+//! counted itself. Since then the count was never 0. When the thread left the mark,
+//! the word with the owner passes on that this write was seen, and does so for
+//! ever, as only read-modify-writes change that word. An owner that finds no mark
+//! got all that was passed on when it took the mutex (`base`), hence a thread that
+//! sleeps is in every count that it can read.
+//!
+//! A counted thread also leaves its `Present` here. No thread is in two calls at
+//! once, so the count is no more than the number of threads.
 use super::{
     mutex_steps::*,
     proof::{futex::*, history::*, ledger::*, word::Permission},
+    seen::*,
 };
 use vstd::{
     invariant::{AtomicInvariant, InvariantPredicate},
     prelude::*,
-    resource::Loc,
+    resource::{Loc, ghost_var::*, map::*},
 };
 
 verus! {
@@ -23,6 +35,37 @@ pub ghost struct Names {
     pub flag: u32,
     pub book: Loc,
     pub history: int,
+    pub places: Loc,
+    pub base: Loc,
+}
+
+/// The write of a counted thread to the count, and whether it left the mark since.
+pub ghost struct Place { pub at: int, pub told: bool }
+
+pub type Seat = GhostPointsTo<int, Place>;
+pub type Base = GhostVar<int>;
+
+/// Where the threads of the system are, by their number.
+pub uninterp spec fn threads() -> Loc;
+
+/// A thread in a call of this library. Only the entries for C make one, once for
+/// each call. Linux has less than 2^22 threads.
+pub type Present = GhostPointsTo<int, ()>;
+
+pub open spec fn present(p: Present) -> bool { p.id() == threads() && 0 < p.key() < 0x4000_0000 }
+
+/// What a thread has when it comes from C.
+pub tracked struct Comer { pub who: Present, pub eyes: Eyes }
+
+/// What the owner of a mutex has: its share, and that it has seen what the word
+/// passed on when it took the mutex.
+pub tracked struct Owner { pub share: Share, pub base: GhostVar<int>, pub eyes: Eyes }
+
+/// What a caller from C has that owns the mutex.
+pub tracked struct Held { pub inv: &'static Shared, pub own: Owner }
+
+pub open spec fn owns(o: Owner, k: Names, sure: nat) -> bool {
+    o.share.has(k.book, owner(sure)) && o.base.id() == k.base && o.eyes.sees(k.waiters) >= o.base@
 }
 
 pub tracked struct State {
@@ -33,6 +76,34 @@ pub tracked struct State {
     pub pool: Share,
     pub book: Book,
     pub history: History<Mutex>,
+    /// The counted threads, by their number.
+    pub places: GhostMapAuth<int, Place>,
+    pub bodies: Map<int, Present>,
+    /// What the word passed on when the owner took the mutex.
+    pub base: GhostVarAuth<int>,
+    /// The other half, while nobody owns the mutex.
+    pub spare: Option<GhostVar<int>>,
+}
+
+/// From this write on the count was not 0.
+pub open spec fn above(log: Seq<int>, at: int) -> bool {
+    forall|j: int| 0 <= j < log.len() && at <= j ==> #[trigger] log[j] >= 1
+}
+
+pub open spec fn lodged(s: State, id: int) -> bool {
+    &&& s.bodies.dom().contains(id) && present(s.bodies[id]) && s.bodies[id].key() == id
+    &&& above(log(s.waiters), s.places@[id].at)
+    &&& s.places@[id].told ==> s.places@[id].at <= carries(s.held, s.waiters.id())
+}
+
+/// What the invariant says about the counted threads and what is seen of them.
+pub open spec fn counted(k: Names, s: State) -> bool {
+    &&& s.places.id() == k.places && s.places@.dom().len() == s.waiters.value()
+    &&& forall|id: int| #[trigger] s.places@.dom().contains(id) ==> lodged(s, id)
+    &&& s.queue@.asleep > 0 ==> above(log(s.waiters), carries(s.held, k.waiters))
+    &&& s.base.id() == k.base
+    &&& s.held.value() != 0 && s.held.value() < 0x8000_0000 ==> carries(s.held, k.waiters) <= s.base@
+    &&& s.held.value() == 0 ==> s.spare is Some && s.spare->0.id() == k.base
 }
 
 /// `taken` is no more than a count of steps, so only the history has it.
@@ -60,6 +131,7 @@ impl InvariantPredicate<Names, State> for Rule {
         &&& sound(state(s))
         // A kernel without private futexes puts nobody to sleep.
         &&& !understood(k.flag) ==> s.queue@.asleep == 0
+        &&& counted(k, s)
     }
 }
 
@@ -85,8 +157,12 @@ pub proof fn open_mutex(tracked held: Permission, tracked waiters: Permission, t
     let tracked pool = no_share(book.loc());
     let tracked history = History::begin(
         Mutex { owned: false, mark: false, asleep: 0, up: 0, sure: false, one: 0, awake: 0, taken: 0 });
-    let k = Names { held: held.id(), waiters: waiters.id(), flag: queue@.flag, book: book.loc(), history: history.id() };
-    let tracked s = State { held, waiters, queue, pool, book, history };
+    let tracked (places, _) = GhostMapAuth::new(Map::empty());
+    let tracked (base, spare) = GhostVarAuth::new(0int);
+    let k = Names { held: held.id(), waiters: waiters.id(), flag: queue@.flag, book: book.loc(), history: history.id(),
+        places: places.id(), base: base.id() };
+    let tracked s = State { held, waiters, queue, pool, book, history, places, bodies: Map::tracked_empty(), base,
+        spare: Some(spare) };
     AtomicInvariant::new(k, s, 0)
 }
 
@@ -145,29 +221,67 @@ proof fn restock(tracked s: &mut State, k: Names, had: nat, gets: nat, total: Co
 }
 
 /// The thread got the free mutex. `awake` says whether it had been woken.
-pub proof fn on_take(tracked s: &mut State, tracked share: Share, k: Names, before: State, awake: nat) -> (tracked out: Share)
+pub proof fn on_take(tracked s: &mut State, tracked share: Share, k: Names, before: State, awake: nat)
+    -> (tracked out: (Share, GhostVar<int>))
     requires
+        richer(before.held, old(s).held),
         Rule::inv(k, before), same_but_held(before, *old(s)), awake <= 1, share.has(k.book, idle(0, awake)),
         before.held.value() == 0, 0 < old(s).held.value() < 0x8000_0000,
-    ensures Rule::inv(k, *final(s)), out.id() == share.id(), out.has(k.book, owner(0)),
+    ensures
+        Rule::inv(k, *final(s)), out.0.id() == share.id(), out.0.has(k.book, owner(0)),
+        out.1.id() == k.base, out.1@ == carries(old(s).held, k.waiters),
 {
+    let tracked mut base = s.spare.tracked_take();
+    s.base.update(&mut base, carries(s.held, k.waiters));
     let (t, a) = (totals(s.book), s.history.now());
     let next = Mutex { owned: true, awake: (a.awake - awake) as nat, taken: a.taken + 1, ..a };
     assert(within(idle(0, awake), t) ==> take_step(a, next, awake == 1));
-    advance(s, share, k, idle(0, awake), owner(0), Counts { sole: 1, awake: next.awake, ..t }, next)
+    (advance(s, share, k, idle(0, awake), owner(0), Counts { sole: 1, awake: next.awake, ..t }, next), base)
+}
+
+/// Every counted thread is another one, so there is room for one more.
+pub proof fn on_come(tracked s: &State, tracked who: &mut Present, k: Names)
+    requires Rule::inv(k, *s), present(*old(who)),
+    ensures
+        final(who)@ == old(who)@, final(who).id() == old(who).id(), !s.places@.dom().contains(final(who).key()),
+        s.waiters.value() < u32::MAX,
+{
+    broadcast use vstd::set_lib::range_set_properties;
+    let all = Set::<int>::range(1, 0x4000_0000);
+    let ids = s.places@.dom();
+    assert forall|id: int| #[trigger] ids.contains(id) implies all.contains(id) by { assert(lodged(*s, id)); }
+    vstd::set_lib::lemma_len_subset(ids, all);
+    if ids.contains(who.key()) {
+        assert(lodged(*s, who.key()));
+        who.disjoint(s.bodies.tracked_borrow(who.key()));
+    }
 }
 
 /// The thread counted itself.
-pub proof fn on_count(tracked s: &mut State, tracked share: Share, k: Names, before: State, awake: nat) -> (tracked out: Share)
+pub proof fn on_count(tracked s: &mut State, tracked share: Share, tracked who: Present, k: Names, before: State, awake: nat)
+    -> (tracked out: (Share, Seat))
     requires
         Rule::inv(k, before), same_but_waiters(before, *old(s)), share.has(k.book, idle(0, awake)),
         old(s).waiters.value() == before.waiters.value() + 1,
-    ensures Rule::inv(k, *final(s)), out.id() == share.id(), out.has(k.book, idle(1, awake)),
+        log(old(s).waiters) == log(before.waiters).push(before.waiters.value() + 1),
+        present(who), !before.places@.dom().contains(who.key()),
+    ensures
+        Rule::inv(k, *final(s)), out.0.id() == share.id(), out.0.has(k.book, idle(1, awake)),
+        out.1.id() == k.places, out.1.value() == (Place { at: log(before.waiters).len() as int, told: false }),
+        out.1.key() == who.key(),
 {
     let (t, a) = (totals(s.book), s.history.now());
     let next = Mutex { up: a.up + 1, ..a };
     assert(count_step(a, next));
-    advance(s, share, k, idle(0, awake), idle(1, awake), Counts { up: t.up + 1, ..t }, next)
+    let id = who.key();
+    let tracked seat = s.places.insert(id, Place { at: log(before.waiters).len() as int, told: false });
+    seat.lemma_view();
+    s.bodies.tracked_insert(id, who);
+    let tracked out = advance(s, share, k, idle(0, awake), idle(1, awake), Counts { up: t.up + 1, ..t }, next);
+    assert forall|i: int| #[trigger] s.places@.dom().contains(i) implies lodged(*s, i) by {
+        if i != id { assert(lodged(before, i)); }
+    }
+    (out, seat)
 }
 
 /// A thread that counted itself is in the count.
@@ -181,46 +295,94 @@ pub proof fn on_counted(tracked s: &mut State, tracked share: Share, k: Names, a
     settle(&mut s.book, share, k.book, idle(1, awake), t, idle(1, awake))
 }
 
-pub proof fn on_uncount(tracked s: &mut State, tracked share: Share, k: Names, before: State, awake: nat) -> (tracked out: Share)
+pub proof fn on_uncount(tracked s: &mut State, tracked share: Share, tracked seat: Seat, k: Names, before: State, awake: nat)
+    -> (tracked out: (Share, Present))
     requires
-        Rule::inv(k, before), same_but_waiters(before, *old(s)), share.has(k.book, idle(1, awake)),
+        Rule::inv(k, before), same_but_waiters(before, *old(s)), share.has(k.book, idle(1, awake)), seat.id() == k.places,
         old(s).waiters.value() == before.waiters.value() - 1,
-    ensures Rule::inv(k, *final(s)), out.id() == share.id(), out.has(k.book, idle(0, awake)),
+        log(old(s).waiters) == log(before.waiters).push(before.waiters.value() - 1),
+    ensures
+        Rule::inv(k, *final(s)), out.0.id() == share.id(), out.0.has(k.book, idle(0, awake)),
+        present(out.1), out.1.key() == seat.key(),
 {
     let (t, a) = (totals(s.book), s.history.now());
     let next = Mutex { up: (a.up - 1) as nat, ..a };
     assert(within(idle(1, awake), t) ==> uncount_step(a, next));
-    advance(s, share, k, idle(1, awake), idle(0, awake), Counts { up: next.up, ..t }, next)
+    let id = seat.key();
+    seat.agree(&s.places);
+    assert(s.places@.dom().contains(id) && lodged(before, id));
+    s.places.delete_points_to(seat);
+    let tracked who = s.bodies.tracked_remove(id);
+    let tracked out = advance(s, share, k, idle(1, awake), idle(0, awake), Counts { up: next.up, ..t }, next);
+    assert forall|i: int| #[trigger] s.places@.dom().contains(i) implies lodged(*s, i) by {
+        assert(lodged(before, i));
+        assert(s.places@.dom().len() > 0);
+    }
+    (out, who)
 }
 
-/// The thread left the mark in the mutex, which another one owns.
-pub proof fn on_mark(tracked s: &mut State, tracked share: Share, k: Names, before: State, awake: nat) -> (tracked out: Share)
+/// The thread left the mark in the mutex, which another one owns. The word now
+/// passes on that the thread is counted.
+pub proof fn on_mark(tracked s: &mut State, tracked share: Share, tracked seat: &mut Seat, k: Names, before: State, awake: nat)
+    -> (tracked out: Share)
     requires
+        old(seat).id() == k.places, richer(before.held, old(s).held),
+        old(seat).value().at <= carries(old(s).held, k.waiters),
         Rule::inv(k, before), same_but_held(before, *old(s)), awake <= 1, share.has(k.book, idle(1, awake)),
         before.held.value() != 0, old(s).held.value() >= 0x8000_0000,
-    ensures Rule::inv(k, *final(s)), out.id() == share.id(), out.has(k.book, idle(1, 0)),
+    ensures
+        Rule::inv(k, *final(s)), out.id() == share.id(), out.has(k.book, idle(1, 0)),
+        final(seat).id() == k.places, final(seat).value().told, final(seat).key() == old(seat).key(),
 {
     let (t, a) = (totals(s.book), s.history.now());
     let next = Mutex { mark: true, awake: (a.awake - awake) as nat, ..a };
     assert(within(idle(1, awake), t) ==> mark_step(a, next, awake == 1));
-    advance(s, share, k, idle(1, awake), idle(1, 0), Counts { awake: next.awake, ..t }, next)
+    seat.lemma_view();
+    seat.agree(&s.places);
+    let id = seat.key();
+    let now = Place { told: true, ..seat.value() };
+    seat.update(&mut s.places, now);
+    seat.lemma_view();
+    assert(s.places@.dom() =~= before.places@.dom());
+    let tracked out = advance(s, share, k, idle(1, awake), idle(1, 0), Counts { awake: next.awake, ..t }, next);
+    assert forall|i: int| #[trigger] s.places@.dom().contains(i) implies lodged(*s, i) by {
+        assert(lodged(before, i));
+    }
+    out
 }
 
-/// The owner read that nobody is counted.
-pub proof fn on_sure(tracked s: &mut State, tracked share: Share, k: Names) -> (tracked out: Share)
-    requires Rule::inv(k, *old(s)), share.has(k.book, owner(0)), old(s).waiters.value() == 0,
-    ensures Rule::inv(k, *final(s)), out.id() == share.id(), out.has(k.book, owner(1)),
+/// The owner has seen all that the word passed on before somebody left the mark.
+proof fn sleepers_left_the_mark(s: State, k: Names, read: int)
+    requires
+        counted(k, s), s.held.value() != 0, 0 <= read < log(s.waiters).len(), s.base@ <= read, log(s.waiters)[read] == 0,
+    ensures s.queue@.asleep > 0 ==> s.held.value() >= 0x8000_0000,
+{
+}
+
+/// The owner read the count 0, from a write that is not older than what it has seen.
+/// Others may be counted by now, but whoever sleeps left the mark.
+pub proof fn on_sure(tracked s: &mut State, tracked own: Owner, k: Names, read: int) -> (tracked out: Owner)
+    requires
+        Rule::inv(k, *old(s)), owns(own, k, 0), own.eyes.sees(k.waiters) <= read, 0 <= read < log(old(s).waiters).len(),
+        log(old(s).waiters)[read] == 0,
+    ensures Rule::inv(k, *final(s)), out.share.id() == own.share.id(), owns(out, k, 1),
 {
     let (t, a) = (totals(s.book), s.history.now());
     let next = Mutex { sure: true, ..a };
+    let tracked Owner { share, base, eyes } = own;
+    s.base.agree(&base);
+    if s.held.value() != 0 { sleepers_left_the_mark(*s, k, read); }
     assert(within(owner(0), t) ==> sure_step(a, next));
-    advance(s, share, k, owner(0), owner(1), Counts { sole: 0, sure: 1, ..t }, next)
+    let tracked share = advance(s, share, k, owner(0), owner(1), Counts { sole: 0, sure: 1, ..t }, next);
+    Owner { share, base, eyes }
 }
 
 /// The owner made the mutex free. It owes a wakeup if it removed the mark, or
 /// if it saw a counted thread.
-pub proof fn on_release(tracked s: &mut State, tracked share: Share, k: Names, before: State, sure: nat) -> (tracked out: Share)
+pub proof fn on_release(tracked s: &mut State, tracked share: Share, tracked base: GhostVar<int>, k: Names, before: State, sure: nat)
+    -> (tracked out: Share)
     requires
+        base.id() == k.base, richer(before.held, old(s).held),
         Rule::inv(k, before), same_but_held(before, *old(s)), sure <= 1, share.has(k.book, owner(sure)),
         old(s).held.value() == 0,
     ensures
@@ -231,12 +393,15 @@ pub proof fn on_release(tracked s: &mut State, tracked share: Share, k: Names, b
     let debt = if before.held.value() >= 0x8000_0000 || sure == 0 { 1nat } else { 0 };
     let next = Mutex { owned: false, mark: false, sure: false, one: a.one + debt, ..a };
     assert(within(owner(sure), t) ==> release_step(a, next));
+    s.spare = Some(base);
     advance(s, share, k, owner(sure), owing(debt), Counts { sole: 0, sure: 0, one: next.one, ..t }, next)
 }
 
 /// The kernel compared the word and put the counted thread in the line.
-pub proof fn on_sleep(tracked s: &mut State, tracked share: Share, k: Names, before: State) -> (tracked out: Share)
+pub proof fn on_sleep(tracked s: &mut State, tracked share: Share, tracked seat: &Seat, k: Names, before: State)
+    -> (tracked out: Share)
     requires
+        seat.id() == k.places, seat.value().told,
         Rule::inv(k, before), same_but_queue(before, *old(s)), share.has(k.book, idle(1, 0)),
         before.held.value() >= 0x8000_0000, understood(k.flag),
         old(s).queue@ == (Line { asleep: before.queue@.asleep + 1, ..before.queue@ }),
@@ -245,6 +410,9 @@ pub proof fn on_sleep(tracked s: &mut State, tracked share: Share, k: Names, bef
     let (t, a) = (totals(s.book), s.history.now());
     let next = Mutex { asleep: a.asleep + 1, up: (a.up - 1) as nat, ..a };
     assert(within(idle(1, 0), t) ==> sleep_step(a, next));
+    seat.lemma_view();
+    seat.agree(&s.places);
+    assert(s.places@.dom().contains(seat.key()) && lodged(before, seat.key()));
     advance(s, share, k, idle(1, 0), nothing(), Counts { up: next.up, ..t }, next)
 }
 

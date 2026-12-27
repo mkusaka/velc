@@ -47,7 +47,7 @@ global_asm!(
 );
 kernel_calls! {
     unsigned, AtomicU32, u32;
-    wait(a, op, value, _time) {
+    wait(a, op, value, _time) if true => {
         futex(a, op, value);
         0
     }

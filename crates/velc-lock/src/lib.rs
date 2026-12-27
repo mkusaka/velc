@@ -21,7 +21,7 @@ use proof::{word::signed, *};
 
 kernel_calls! {
     signed, AtomicI32, i32;
-    wait(a, op, value, _time) {
+    wait(a, op, value, _time) if true => {
         futex(a, op, value);
         0
     }

@@ -8,6 +8,7 @@
 //! node back. The count of a signal is a `Bell` too. Nothing here is executed.
 use super::{
     cond_steps::*,
+    mutex_state::{Present, present},
     proof::{
         End,
         futex::{Line, Queue, ended, understood, woke, word_at},
@@ -23,14 +24,19 @@ use vstd::{
     invariant::{AtomicInvariant, InvariantPredicate},
     prelude::*,
     raw_ptr::PointsTo,
-    resource::{Loc, map::*},
+    resource::{Loc, ghost_var::*, map::*},
 };
 
 verus! {
 
 /// The words of the waiter with these links.
-pub uninterp spec fn ready_of(node: *mut Links) -> *mut AtomicU32;
-pub uninterp spec fn state_of(node: *mut Links) -> *mut AtomicU32;
+pub open spec fn ready_of(node: *mut Links) -> *mut AtomicU32 { word_in(node, 24) }
+pub open spec fn state_of(node: *mut Links) -> *mut AtomicU32 { word_in(node, 28) }
+
+pub open spec fn word_in(node: *mut Links, n: usize) -> *mut AtomicU32 {
+    vstd::raw_ptr::ptr_mut_from_data(vstd::raw_ptr::PtrData {
+        addr: vstd::wrapping::usize_specs::wrapping_add(node@.addr, n), provenance: node@.provenance, metadata: () })
+}
 
 /// One part of a door. Who has it did not do that part yet.
 pub open spec fn part() -> Counts { Counts { up: 1, ..nothing() } }
@@ -55,17 +61,23 @@ pub ghost struct BellNames {
     pub node: *mut Links,
     pub book: Loc,
     pub history: int,
+    pub many: Loc,
 }
 
-/// The rest of the memory of a waiter.
+/// The rest of the memory of a waiter, and the thread itself, which is in no other
+/// call as long as it waits.
 pub tracked struct Gift {
     pub links: PointsTo<Links>,
     pub state: PointsTo<AtomicU32>,
+    pub who: Present,
 }
 
 pub open spec fn gift(g: Gift, node: *mut Links) -> bool {
-    g.links.ptr() == node && g.state.ptr() == state_of(node)
+    g.links.ptr() == node && g.state.ptr() == state_of(node) && present(g.who)
 }
+
+/// How many threads a signal found leaving.
+pub type Tally = GhostVar<nat>;
 
 pub tracked struct BellState {
     pub word: Permission,
@@ -75,6 +87,7 @@ pub tracked struct BellState {
     pub queue: Queue,
     pub book: Book,
     pub history: History<Door>,
+    pub many: GhostVarAuth<nat>,
 }
 
 pub open spec fn open_value(k: BellNames) -> int { if k.up { 1 } else { 0 } }
@@ -109,6 +122,8 @@ impl InvariantPredicate<BellNames, BellState> for BellRule {
         &&& s.history.now() == door(s) && sound(door(s))
         // A kernel without private futexes puts nobody to sleep.
         &&& !understood(128) ==> s.queue@.asleep == 0
+        // Only the thread that waits lets others take part.
+        &&& s.many.id() == k.many && t.up <= s.many@ + 1
     }
 }
 
@@ -143,11 +158,12 @@ pub open spec fn whole(m: Memory, node: *mut Links, ready: &AtomicU32, state: &A
 
 /// A new door, and both rights at it.
 pub proof fn open_bell(tracked c: Cell, a: &AtomicU32, at: *mut AtomicU32, up: bool, node: *mut Links)
-    -> (tracked out: (&'static Bell, Share, Share))
+    -> (tracked out: (&'static Bell, Share, Share, Tally))
     requires cell(c, a, at, if up { 0 } else { 1 }),
     ensures
         out.1.has(out.0.constant().book, right(up)), out.2.has(out.0.constant().book, first(up)),
         out.0.constant() == (BellNames { word: unsigned::id(a), at, up, node, ..out.0.constant() }),
+        out.3.id() == out.0.constant().many, out.3@ == 0,
 {
     let tracked mut book = new_book();
     let at_book = book.loc();
@@ -155,9 +171,10 @@ pub proof fn open_bell(tracked c: Cell, a: &AtomicU32, at: *mut AtomicU32, up: b
     let ghost total = sum(right(up), first(up));
     let tracked first = settle(&mut book, no_share(at_book), at_book, nothing(), total, first(up));
     let tracked history = History::begin(Door { left: 1, asleep: 0, one: 0, over: false });
-    let k = BellNames { word: unsigned::id(a), at, up, node, book: at_book, history: history.id() };
-    let tracked s = BellState { word: c.word, room: Some(c.room), gift: None, queue: c.queue, book, history };
-    (vstd::modes::tracked_static_ref(AtomicInvariant::new(k, s, 1)), mine, first)
+    let tracked (many, tally) = GhostVarAuth::new(0nat);
+    let k = BellNames { word: unsigned::id(a), at, up, node, book: at_book, history: history.id(), many: many.id() };
+    let tracked s = BellState { word: c.word, room: Some(c.room), gift: None, queue: c.queue, book, history, many };
+    (vstd::modes::tracked_static_ref(AtomicInvariant::new(k, s, 1)), mine, first, tally)
 }
 
 pub open spec fn same_but_word(a: BellState, b: BellState) -> bool {
@@ -195,20 +212,25 @@ pub proof fn on_use(tracked s: &mut BellState, tracked share: Share, k: BellName
     requires BellRule::inv(k, *old(s)), share.has(k.book, held), held.up == 1,
     ensures BellRule::inv(k, *final(s)), out.id() == share.id(), out.has(k.book, held),
         final(s).room is Some, left(k, final(s).word.value()) > 0,
+        !k.up ==> final(s).word.value() <= final(s).many@ + 1,
+        *final(s) == (BellState { book: final(s).book, ..*old(s) }),
 {
     let t = totals(s.book);
     settle(&mut s.book, share, k.book, held, t, held)
 }
 
 /// The count got one more, for the thread that gets the second share.
-pub proof fn on_more(tracked s: &mut BellState, tracked share: Share, k: BellNames, before: BellState, alone: bool)
-    -> (tracked out: (Share, Share))
+pub proof fn on_more(tracked s: &mut BellState, tracked share: Share, tracked tally: &mut Tally, k: BellNames,
+    before: BellState, alone: bool) -> (tracked out: (Share, Share))
     requires
+        old(tally).id() == k.many,
         BellRule::inv(k, before), same_but_word(before, *old(s)), share.has(k.book, mine_of(alone)), !k.up,
         changed(before.word, old(s).word, before.word.value() + 1),
     ensures
         BellRule::inv(k, *final(s)), out.0.id() == share.id(), out.0.has(k.book, leading()), out.1.has(k.book, part()),
+        final(tally).id() == k.many, final(tally)@ == old(tally)@ + 1,
 {
+    s.many.update(tally, tally@ + 1);
     let t = totals(s.book);
     let t = Counts { sure: 0, held: 1, ..t };
     let tracked mine = settle(&mut s.book, share, k.book, mine_of(alone), t, leading());
@@ -387,6 +409,7 @@ pub proof fn open_choice(tracked word: Permission, members: Loc, node: *mut Link
 /// What the list has of a waiter besides its links.
 pub tracked struct Seat {
     pub state: PointsTo<AtomicU32>,
+    pub who: Present,
     pub choice: &'static Choice,
     pub bell: &'static Bell,
 }
@@ -395,6 +418,7 @@ pub tracked struct Seat {
 pub open spec fn seat(s: Seat, node: *mut Links, members: Loc, names: BellNames) -> bool {
     let k = s.choice.constant();
     &&& s.state.ptr() == state_of(node) && s.state.is_init() && unsigned::id(&s.state.value()) == k.word
+    &&& present(s.who)
     &&& k == (ChoiceNames { word: k.word, members, node, bell: names })
     &&& s.bell.constant() == names && names.up && names.node == node && names.at == ready_of(node)
 }
@@ -417,13 +441,14 @@ pub open spec fn gone(g: Gone, node: *mut Links) -> bool {
 /// What a signal has of a waiter that it chose.
 pub tracked struct Chosen {
     pub state: PointsTo<AtomicU32>,
+    pub who: Present,
     pub bell: &'static Bell,
     pub part: Share,
 }
 
 pub open spec fn chosen(c: Chosen, node: *mut Links) -> bool {
     let k = c.bell.constant();
-    c.state.ptr() == state_of(node) && k.up && k.node == node && k.at == ready_of(node) && c.part.has(k.book, part())
+    present(c.who) && c.state.ptr() == state_of(node) && k.up && k.node == node && k.at == ready_of(node) && c.part.has(k.book, part())
 }
 
 /// The waiters that a signal chose: a list of its own, whose ends are on its stack.

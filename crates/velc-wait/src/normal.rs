@@ -3,33 +3,45 @@
 //! Every exchange and futex call is verified for all interleavings: a mutex has
 //! at most one owner, no thread sleeps on it unless the owner or a wakeup on its
 //! way will act for it, and `lock` returns 0 only as the owner. Trusted are the
-//! atomic words, the kernel's part of the futex calls, that only the owner
-//! releases the mutex, and that there are fewer than 2^32 threads.
+//! atomic words (`seen.rs` says what their orders pass on), the kernel's part of
+//! the futex calls, and what a caller from C has: `Comer` and `Owner`.
+#[cfg(verus_keep_ghost)]
+pub(super) use super::mutex_state::Held;
 use super::{
     Mutex, SPINS, Timespec, claim_word, exit_wakes, futex_op, futex_wait_op, mark, mutex_type,
     owned, pause,
-    proof::{
-        Queue, Share, kernel_calls,
-        word::{Permission, unsigned},
-    },
-    recurse_release, recurse_update, tid, unlock_wakes, wait_retry, wait_word, wake_at,
+    proof::{Queue, Share, kernel_calls, word::unsigned},
+    recurse_release, recurse_update, robust,
+    seen::{self, Eyes, add_one, read_count, subtract_one},
+    tid, unlock_wakes, wait_retry, wait_word, wake_at,
 };
 #[cfg(verus_keep_ghost)]
 use super::{
     mutex_state::*,
-    proof::{futex::*, ledger::*, open_atomic_invariant_in_proof, word::changed},
+    proof::{futex::*, ledger::*, open_atomic_invariant_in_proof, word::Permission},
+    seen::log,
 };
 use core::sync::atomic::{AtomicU32, Ordering::*};
+#[cfg(not(verus_keep_ghost))]
+pub(super) use ghosts::*;
 use vstd::{invariant::open_atomic_invariant, prelude::*};
 
 /// Without the verifier the ghost state has no fields.
 #[cfg(not(verus_keep_ghost))]
-pub(super) struct Shared;
+mod ghosts {
+    pub struct Base;
+    pub struct Comer;
+    pub struct Held;
+    pub struct Owner;
+    pub struct Present;
+    pub struct Seat;
+    pub struct Shared;
+}
 
 kernel_calls! {
     unsigned, AtomicU32, u32;
     // `wait_word` makes the operation again from the deadline and the flag.
-    wait(a, op, value, time) { wait_word(a, value, time.cast(), 0, op & 128 == 0) }
+    wait(a, op, value, time) if true => { wait_word(a, value, time.cast(), 0, op & 128 == 0) }
     wake(at: usize => word_at, op, n) if true => { wake_at(at, n, op & 128 == 0) }
 }
 
@@ -42,6 +54,11 @@ spec fn of(held: &AtomicU32, waiters: &AtomicU32, inv: &Shared, shared: bool) ->
 }
 
 spec fn has(share: Share, inv: &Shared, c: Counts) -> bool { share.has(inv.constant().book, c) }
+
+/// The thread got the mutex and has what makes an `Owner`.
+spec fn got(share: Share, base: Option<Base>, eyes: Eyes, inv: &Shared) -> bool {
+    base is Some && owns(Owner { share, base: base->0, eyes }, inv.constant(), 0)
+}
 
 /// The promise of the C caller: a live normal mutex that `pthread_mutex_init`
 /// or its static initializer made.
@@ -61,60 +78,14 @@ fn arrive(Tracked(inv): Tracked<&Shared>) -> (r: Tracked<Share>)
     Tracked(no_share(inv.constant().book))
 }
 
-/// The promise of the C caller of unlock.
-#[verifier::external_body]
-#[inline(always)]
-fn owned_by_caller(Tracked(inv): Tracked<&Shared>) -> (r: Tracked<Share>)
-    ensures has(r@, inv, owner(0)),
-{
-    Tracked::assume_new()
-}
-
-/// Counts the thread. There are fewer threads than values.
-#[verifier::external_body]
-#[verifier::atomic]
-#[inline(always)]
-pub(super) fn add_one(a: &AtomicU32, Tracked(p): Tracked<&mut Permission>)
-    requires old(p).id() == unsigned::id(a),
-    ensures final(p).id() == old(p).id(), changed(*old(p), *final(p), old(p).value() + 1),
-    opens_invariants none
-    no_unwind
-{
-    a.fetch_add(1, SeqCst);
-}
-
-#[verifier::external_body]
-#[verifier::atomic]
-#[inline(always)]
-fn subtract_one(a: &AtomicU32, Tracked(p): Tracked<&mut Permission>)
-    requires old(p).id() == unsigned::id(a), old(p).value() > 0,
-    ensures final(p).id() == old(p).id(), final(p).value() == old(p).value() - 1,
-    opens_invariants none
-    no_unwind
-{
-    a.fetch_sub(1, SeqCst);
-}
-
-/// The latest value; `mutex_steps.rs` says why that is so where it is used.
-#[verifier::external_body]
-#[verifier::atomic]
-#[inline(always)]
-fn read_count(a: &AtomicU32, Tracked(p): Tracked<&Permission>) -> (r: u32)
-    requires p.id() == unsigned::id(a),
-    ensures r == p.value(),
-    opens_invariants none
-    no_unwind
-{
-    a.load(SeqCst)
-}
-
 /// Sleeps while the word is `value`. Only after the results 0, EINTR and EAGAIN
 /// the thread may have been woken.
 #[inline(always)]
 #[verifier::loop_isolation(false)]
 fn park(held: &AtomicU32, value: u32, until: *const Timespec, shared: bool, Tracked(inv): Tracked<&Shared>,
-    Tracked(share): Tracked<Share>) -> (r: (i32, Tracked<Share>))
+    Tracked(share): Tracked<Share>, Tracked(counted): Tracked<&Seat>) -> (r: (i32, Tracked<Share>))
     requires
+        counted.id() == inv.constant().places, counted.value().told,
         value >= 0x8000_0000, unsigned::id(held) == inv.constant().held,
         inv.constant().flag == if shared { 0u32 } else { 128 }, has(share, inv, idle(1, 0)),
     ensures
@@ -148,7 +119,7 @@ fn park(held: &AtomicU32, value: u32, until: *const Timespec, shared: bool, Trac
                     c.held = held;
                     c.queue = queue;
                     place = Some(ticket);
-                    mine = Some(on_sleep(&mut c, m, inv.constant(), before));
+                    mine = Some(on_sleep(&mut c, m, counted, inv.constant(), before));
                     more = Some(another);
                 }
             }
@@ -171,6 +142,7 @@ fn unpark(at: usize, shared: bool, Tracked(inv): Tracked<&Shared>, Tracked(share
 {
     let tracked mut share = share;
     let op = futex_op(129, shared);
+    assert(op == inv.constant().flag + 1);
     open_atomic_invariant!(inv => c => {
         let ghost before = c;
         kernel_wake(at, op, 1, Tracked(&mut c.queue));
@@ -204,7 +176,6 @@ fn thread() -> (r: u32)
 
 /// How often the owner locked a recursive mutex again. Only the owner uses it,
 /// and nothing here depends on the value.
-#[verifier::external_body]
 #[inline(always)]
 fn set_depth(depth: &AtomicU32, n: u32) {
     depth.store(n, Relaxed);
@@ -213,135 +184,165 @@ fn set_depth(depth: &AtomicU32, n: u32) {
 /// Tries to get the free mutex. `awake` says whether the thread was woken.
 #[inline(always)]
 fn attempt(held: &AtomicU32, want: u32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>,
-    Ghost(awake): Ghost<nat>) -> (r: (Result<u32, u32>, Tracked<Share>))
+    Tracked(eyes): Tracked<&mut Eyes>, Ghost(awake): Ghost<nat>)
+    -> (r: (Result<u32, u32>, Tracked<Share>, Tracked<Option<Base>>))
     requires inv.constant().held == unsigned::id(held), 0 < want < 0x8000_0000, awake <= 1, has(share, inv, idle(0, awake)),
     ensures
         r.1@.id() == share.id(),
-        r.0 is Ok ==> has(r.1@, inv, owner(0)),
+        r.0 is Ok ==> got(r.1@, r.2@, *final(eyes), inv),
         r.0 is Err ==> has(r.1@, inv, idle(0, awake)) && r.0->Err_0 != 0,
 {
+    // Not needed here, and it keeps the prover busy.
+    hide(counted);
     let tracked mut share = share;
+    let tracked mut base = None;
     let got;
     open_atomic_invariant!(inv => c => {
         let ghost before = c;
-        got = unsigned::exchange(held, 0, want, Acquire, Tracked(&mut c.held));
+        got = seen::exchange(held, 0, want, Acquire, Tracked(&mut c.held), Tracked(eyes));
         proof {
             if got is Ok {
-                share = on_take(&mut c, share, inv.constant(), before, awake);
+                assert(before.held.value() == 0);
+                let tracked (s, b) = on_take(&mut c, share, inv.constant(), before, awake);
+                share = s;
+                base = Some(b);
             }
         }
     });
-    (got, Tracked(share))
+    (got, Tracked(share), Tracked(base))
 }
 
 /// The thread is counted among those that wait.
 #[inline(always)]
 fn count_in(m: &Mutex, Ghost(shared): Ghost<bool>, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>,
-    Ghost(awake): Ghost<nat>) -> (r: Tracked<Share>)
-    requires of(&m.held, &m.waiters, inv, shared), awake <= 1, has(share, inv, idle(0, awake)),
-    ensures r@.id() == share.id(), has(r@, inv, idle(1, awake)),
+    Tracked(who): Tracked<Present>, Tracked(eyes): Tracked<&mut Eyes>, Ghost(awake): Ghost<nat>) -> (r: Tracked<(Share, Seat)>)
+    requires of(&m.held, &m.waiters, inv, shared), awake <= 1, has(share, inv, idle(0, awake)), present(who),
+    ensures
+        r@.0.id() == share.id(), has(r@.0, inv, idle(1, awake)), r@.1.id() == inv.constant().places,
+        final(eyes).sees(inv.constant().waiters) >= r@.1.value().at,
 {
     let tracked mut mine = share;
+    let tracked mut who = who;
+    let tracked mut seat = None;
     open_atomic_invariant!(inv => c => {
+        proof { on_come(&c, &mut who, inv.constant()); }
         let ghost before = c;
-        add_one(&m.waiters, Tracked(&mut c.waiters));
-        proof { mine = on_count(&mut c, mine, inv.constant(), before, awake); }
+        add_one(&m.waiters, Tracked(&mut c.waiters), Tracked(eyes));
+        proof {
+            let tracked (s, place) = on_count(&mut c, mine, who, inv.constant(), before, awake);
+            mine = s;
+            seat = Some(place);
+        }
     });
-    Tracked(mine)
+    Tracked((mine, seat.tracked_unwrap()))
 }
 
 /// The thread no longer sleeps, and is not counted.
 #[inline(always)]
 fn uncount(m: &Mutex, Ghost(shared): Ghost<bool>, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>,
-    Ghost(awake): Ghost<nat>) -> (r: Tracked<Share>)
-    requires of(&m.held, &m.waiters, inv, shared), awake <= 1, has(share, inv, idle(1, awake)),
-    ensures r@.id() == share.id(), has(r@, inv, idle(0, awake)),
+    Tracked(seat): Tracked<Seat>, Ghost(awake): Ghost<nat>) -> (r: Tracked<(Share, Present)>)
+    requires
+        of(&m.held, &m.waiters, inv, shared), awake <= 1, has(share, inv, idle(1, awake)), seat.id() == inv.constant().places,
+    ensures r@.0.id() == share.id(), has(r@.0, inv, idle(0, awake)), present(r@.1),
 {
     let tracked mut mine = share;
+    let tracked mut who = None;
     open_atomic_invariant!(inv => c => {
         proof { mine = on_counted(&mut c, mine, inv.constant(), awake); }
         let ghost before = c;
         subtract_one(&m.waiters, Tracked(&mut c.waiters));
-        proof { mine = on_uncount(&mut c, mine, inv.constant(), before, awake); }
+        proof {
+            let tracked (s, w) = on_uncount(&mut c, mine, seat, inv.constant(), before, awake);
+            mine = s;
+            who = Some(w);
+        }
     });
-    Tracked(mine)
+    Tracked((mine, who.tracked_unwrap()))
 }
 
 /// Counts the thread, leaves the mark in a mutex that still has the value `seen`,
 /// and sleeps while the mark is there. `r.2` says whether the thread was woken.
+#[allow(clippy::too_many_arguments)]
 #[inline(always)]
-fn sleep(m: &Mutex, seen: u32, until: *const Timespec, shared: bool,
-    Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>, Ghost(awake): Ghost<nat>)
-    -> (r: (i32, Tracked<Share>, Ghost<nat>))
-    requires of(&m.held, &m.waiters, inv, shared), seen != 0, awake <= 1, has(share, inv, idle(0, awake)),
+fn sleep(m: &Mutex, seen: u32, until: *const Timespec, shared: bool, Tracked(inv): Tracked<&Shared>,
+    Tracked(share): Tracked<Share>, Tracked(who): Tracked<Present>, Tracked(eyes): Tracked<&mut Eyes>, Ghost(awake): Ghost<nat>)
+    -> (r: (i32, Tracked<(Share, Present)>, Ghost<nat>))
+    requires
+        of(&m.held, &m.waiters, inv, shared), seen != 0, awake <= 1, has(share, inv, idle(0, awake)), present(who),
     ensures
-        r.1@.id() == share.id(), r.2@ <= 1, has(r.1@, inv, idle(0, r.2@)),
+        r.1@.0.id() == share.id(), r.2@ <= 1, has(r.1@.0, inv, idle(0, r.2@)), present(r.1@.1),
         r.0 != 0 && r.0 != 4 && r.0 != 11 ==> r.2@ == 0,
 {
     let ghost mut awake = awake;
-    let Tracked(mine) = count_in(m, Ghost(shared), Tracked(inv), Tracked(share), Ghost(awake));
-    let tracked mut mine = mine;
+    let Tracked(counted) = count_in(m, Ghost(shared), Tracked(inv), Tracked(share), Tracked(who), Tracked(eyes), Ghost(awake));
+    let tracked (mut mine, mut seat) = counted;
     let expected = mark(seen);
     let set;
     open_atomic_invariant!(inv => c => {
         let ghost before = c;
-        set = unsigned::exchange(&m.held, seen, expected, Release, Tracked(&mut c.held));
+        set = seen::exchange(&m.held, seen, expected, Release, Tracked(&mut c.held), Tracked(eyes));
         proof {
             if set is Ok {
-                mine = on_mark(&mut c, mine, inv.constant(), before, awake);
+                mine = on_mark(&mut c, mine, &mut seat, inv.constant(), before, awake);
                 awake = 0;
             }
         }
     });
     let mut code = 11;
     if set.is_ok() {
-        let (e, Tracked(rest)) = park(&m.held, expected, until, shared, Tracked(inv), Tracked(mine));
+        let (e, Tracked(rest)) = park(&m.held, expected, until, shared, Tracked(inv), Tracked(mine), Tracked(&seat));
         code = e;
         proof {
             mine = rest;
             awake = if has(mine, inv, idle(1, 0)) { 0 } else { 1 };
         }
     }
-    let Tracked(mine) = uncount(m, Ghost(shared), Tracked(inv), Tracked(mine), Ghost(awake));
-    (code, Tracked(mine), Ghost(awake))
+    (code, uncount(m, Ghost(shared), Tracked(inv), Tracked(mine), Tracked(seat), Ghost(awake)), Ghost(awake))
 }
 
 /// After a first attempt found `seen` there: waits until the thread owns the
 /// mutex (0) or a deadline ends the wait.
+#[allow(clippy::too_many_arguments)]
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
 fn wait_for(m: &Mutex, want: u32, seen: u32, until: *const Timespec, shared: bool,
-    Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: (i32, Tracked<Share>))
-    requires of(&m.held, &m.waiters, inv, shared), 0 < want < 0x8000_0000, seen != 0, has(share, inv, nothing()),
-    ensures r.1@.id() == share.id(), has(r.1@, inv, if r.0 == 0 { owner(0) } else { nothing() }),
+    Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>, Tracked(who): Tracked<Present>, Tracked(eyes): Tracked<&mut Eyes>)
+    -> (r: (i32, Tracked<Share>, Tracked<Option<Base>>))
+    requires
+        of(&m.held, &m.waiters, inv, shared), 0 < want < 0x8000_0000, seen != 0, has(share, inv, nothing()), present(who),
+    ensures
+        r.1@.id() == share.id(), if r.0 == 0 { got(r.1@, r.2@, *final(eyes), inv) } else { has(r.1@, inv, nothing()) },
 {
     let mut seen = seen;
     let mut spins = SPINS;
     let tracked mut mine = share;
+    let tracked mut who = who;
     let ghost mut awake: nat = 0;
     loop
         invariant
             of(&m.held, &m.waiters, inv, shared), 0 < want < 0x8000_0000, awake <= 1, seen != 0,
-            mine.id() == share.id(), has(mine, inv, idle(0, awake)),
+            mine.id() == share.id(), has(mine, inv, idle(0, awake)), present(who),
     {
         if spins != 0 && unsigned::glance(&m.waiters) == 0 {
             spins -= 1;
             relax();
         } else {
             let (code, Tracked(rest), Ghost(woken)) =
-                sleep(m, seen, until, shared, Tracked(inv), Tracked(mine), Ghost(awake));
+                sleep(m, seen, until, shared, Tracked(inv), Tracked(mine), Tracked(who), Tracked(eyes), Ghost(awake));
             proof {
-                mine = rest;
+                let tracked (s, w) = rest;
+                mine = s;
+                who = w;
                 awake = woken;
             }
             if !wait_retry(code) {
-                return (code, Tracked(mine));
+                return (code, Tracked(mine), Tracked(None));
             }
         }
-        let (got, Tracked(rest)) = attempt(&m.held, want, Tracked(inv), Tracked(mine), Ghost(awake));
+        let (got, Tracked(rest), base) = attempt(&m.held, want, Tracked(inv), Tracked(mine), Tracked(eyes), Ghost(awake));
         proof { mine = rest; }
         match got {
-            Ok(_) => return (0, Tracked(mine)),
+            Ok(_) => return (0, Tracked(mine), base),
             Err(v) => seen = v,
         }
     }
@@ -349,52 +350,56 @@ fn wait_for(m: &Mutex, want: u32, seen: u32, until: *const Timespec, shared: boo
 
 /// The owner looks how many threads are counted.
 #[inline(always)]
-fn count(m: &Mutex, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: (u32, Tracked<Share>))
-    requires inv.constant().waiters == unsigned::id(&m.waiters), has(share, inv, owner(0)),
-    ensures r.1@.id() == share.id(), has(r.1@, inv, owner(if r.0 == 0 { 1 } else { 0 })),
+fn count(m: &Mutex, Tracked(inv): Tracked<&Shared>, Tracked(own): Tracked<Owner>) -> (r: (u32, Tracked<Owner>))
+    requires inv.constant().waiters == unsigned::id(&m.waiters), owns(own, inv.constant(), 0),
+    ensures r.1@.share.id() == own.share.id(), owns(r.1@, inv.constant(), if r.0 == 0 { 1 } else { 0 }),
 {
-    let tracked mut share = share;
+    let tracked mut own = own;
     let waiting;
     open_atomic_invariant!(inv => c => {
-        waiting = read_count(&m.waiters, Tracked(&c.waiters));
+        waiting = read_count(&m.waiters, Tracked(&c.waiters), Tracked(&own.eyes));
         proof {
             if waiting == 0 {
-                share = on_sure(&mut c, share, inv.constant());
+                let read = choose|j: int| own.eyes.sees(c.waiters.id()) <= j < log(c.waiters).len() && 0 <= j
+                    && waiting == #[trigger] log(c.waiters)[j];
+                own = on_sure(&mut c, own, inv.constant(), read);
             }
         }
     });
-    (waiting, Tracked(share))
+    (waiting, Tracked(own))
 }
 
 /// The owner makes the mutex free, and gets the value that it had.
 #[inline(always)]
-fn let_go(m: &Mutex, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>, Ghost(sure): Ghost<nat>)
+fn let_go(m: &Mutex, Tracked(inv): Tracked<&Shared>, Tracked(own): Tracked<Owner>, Ghost(sure): Ghost<nat>)
     -> (r: (u32, Tracked<Share>))
-    requires inv.constant().held == unsigned::id(&m.held), sure <= 1, has(share, inv, owner(sure)),
+    requires inv.constant().held == unsigned::id(&m.held), sure <= 1, owns(own, inv.constant(), sure),
     ensures
-        r.1@.id() == share.id(), has(r.1@, inv, owing(if r.0 >= 0x8000_0000 || sure == 0 { 1 } else { 0 })),
+        r.1@.id() == own.share.id(), has(r.1@, inv, owing(if r.0 >= 0x8000_0000 || sure == 0 { 1 } else { 0 })),
 {
+    let tracked Owner { share, base, eyes } = own;
     let tracked mut share = share;
+    let tracked mut eyes = eyes;
     let old;
     open_atomic_invariant!(inv => c => {
         let ghost before = c;
-        old = unsigned::swap(&m.held, 0, Release, Tracked(&mut c.held));
-        proof { share = on_release(&mut c, share, inv.constant(), before, sure); }
+        old = seen::swap(&m.held, 0, Release, Tracked(&mut c.held), Tracked(&mut eyes));
+        proof { share = on_release(&mut c, share, base, inv.constant(), before, sure); }
     });
     (old, Tracked(share))
 }
 
 /// The owner gives the mutex back.
 #[inline(always)]
-fn give_back(m: &Mutex, shared: bool, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>)
+fn give_back(m: &Mutex, shared: bool, Tracked(inv): Tracked<&Shared>, Tracked(own): Tracked<Owner>)
     -> (r: Tracked<Share>)
-    requires of(&m.held, &m.waiters, inv, shared), has(share, inv, owner(0)),
-    ensures r@.id() == share.id(), has(r@, inv, nothing()),
+    requires of(&m.held, &m.waiters, inv, shared), owns(own, inv.constant(), 0),
+    ensures r@.id() == own.share.id(), has(r@, inv, nothing()),
 {
     let at = address(&m.held);
-    let (waiting, Tracked(share)) = count(m, Tracked(inv), Tracked(share));
+    let (waiting, Tracked(own)) = count(m, Tracked(inv), Tracked(own));
     let ghost sure: nat = if waiting == 0 { 1 } else { 0 };
-    let (old, Tracked(share)) = let_go(m, Tracked(inv), Tracked(share), Ghost(sure));
+    let (old, Tracked(share)) = let_go(m, Tracked(inv), Tracked(own), Ghost(sure));
     if exit_wakes(unlock_wakes(old), waiting) {
         unpark(at, shared, Tracked(inv), Tracked(share))
     } else {
@@ -404,84 +409,111 @@ fn give_back(m: &Mutex, shared: bool, Tracked(inv): Tracked<&Shared>, Tracked(sh
 
 /// Locks a mutex of kind 0 (normal), 1 (recursive) or 2 (error-checking). After 0
 /// the thread owns it, or (`r.2`) it did so before and only the depth changed.
+#[allow(clippy::too_many_arguments)]
 #[inline(always)]
 fn get(m: &Mutex, kind: u32, shared: bool, try_only: bool,
-    until: *const Timespec, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>)
-    -> (r: (i32, Tracked<Share>, Ghost<bool>))
-    requires of(&m.held, &m.waiters, inv, shared), kind <= 2, has(share, inv, nothing()),
+    until: *const Timespec, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>,
+    Tracked(body): Tracked<Present>, Tracked(eyes): Tracked<&mut Eyes>)
+    -> (r: (i32, Tracked<Share>, Tracked<Option<Base>>, Ghost<bool>))
+    requires of(&m.held, &m.waiters, inv, shared), kind <= 2, has(share, inv, nothing()), present(body),
     ensures
-        r.1@.id() == share.id(), has(r.1@, inv, if r.0 == 0 && !r.2@ { owner(0) } else { nothing() }),
-        r.2@ ==> kind == 1 && r.0 == 0,
+        r.1@.id() == share.id(),
+        if r.0 == 0 && !r.3@ { got(r.1@, r.2@, *final(eyes), inv) } else { has(r.1@, inv, nothing()) },
+        r.3@ ==> kind == 1 && r.0 == 0,
 {
     let mut who = 0;
     if kind != 0 {
         who = thread();
     }
     let want = claim_word(kind, who);
-    let (got, Tracked(share)) = attempt(&m.held, want, Tracked(inv), Tracked(share), Ghost(0));
+    let (got, Tracked(share), base) = attempt(&m.held, want, Tracked(inv), Tracked(share), Tracked(eyes), Ghost(0));
     let seen = match got {
-        Ok(_) => return (0, Tracked(share), Ghost(false)),
+        Ok(_) => return (0, Tracked(share), base, Ghost(false)),
         Err(seen) => seen,
     };
     if kind != 0 && owned(seen, who) {
         if kind == 1 {
             let Some(n) = recurse_update(unsigned::glance(&m.recurse)) else {
-                return (11, Tracked(share), Ghost(false));
+                return (11, Tracked(share), Tracked(None), Ghost(false));
             };
             set_depth(&m.recurse, n);
-            return (0, Tracked(share), Ghost(true));
+            return (0, Tracked(share), Tracked(None), Ghost(true));
         }
         if !try_only {
-            return (35, Tracked(share), Ghost(false));
+            return (35, Tracked(share), Tracked(None), Ghost(false));
         }
     }
     if try_only {
-        return (16, Tracked(share), Ghost(false));
+        return (16, Tracked(share), Tracked(None), Ghost(false));
     }
-    let (code, Tracked(share)) = wait_for(m, want, seen, until, shared, Tracked(inv), Tracked(share));
-    (code, Tracked(share), Ghost(false))
+    let (code, share, base) = wait_for(m, want, seen, until, shared, Tracked(inv), Tracked(share), Tracked(body), Tracked(eyes));
+    (code, share, base, Ghost(false))
 }
 
-/// The kind and the flag of a mutex that `mutex_kind` accepted.
-pub(super) open spec fn plain(m: &Mutex) -> bool { (m.kind & !140u32) <= 2 }
+/// The kind and the flag of a mutex that `mutex_kind` accepted, and that is neither
+/// robust nor inherits priorities.
+pub(super) open spec fn plain(m: &Mutex) -> bool { (m.kind & !140u32) <= 2 && m.kind & 12 == 0 }
 
 /// `inv` holds the ghost state of this mutex, whose kind says who shares it.
 spec fn of_mutex(m: &Mutex, inv: &Shared) -> bool { of(&m.held, &m.waiters, inv, m.kind & 128 != 0) }
 
+pub(super) closed spec fn holds(h: Held, m: &Mutex) -> bool { of_mutex(m, h.inv) && owns(h.own, h.inv.constant(), 0) }
+
 /// The result for C.
 #[inline(always)]
-pub(super) fn lock(m: &Mutex, try_only: bool, until: *const Timespec) -> i32
-    requires plain(m),
+pub(super) fn lock(m: &Mutex, try_only: bool, until: *const Timespec, Tracked(comer): Tracked<Comer>) -> i32
+    requires plain(m), present(comer.who),
 {
     let (kind, shared) = mutex_type(m.kind);
     let Tracked(inv) = live(m);
     let Tracked(share) = arrive(Tracked(inv));
     let ghost me = share.id();
-    let (r, Tracked(_share), _again) = get(m, kind, shared, try_only, until, Tracked(inv), Tracked(share));
-    assert(_share.id() == me && has(_share, inv, if r == 0 && !_again@ { owner(0) } else { nothing() }));
+    let tracked Comer { who, eyes } = comer;
+    let tracked mut eyes = eyes;
+    let (r, Tracked(_share), _base, _again) =
+        get(m, kind, shared, try_only, until, Tracked(inv), Tracked(share), Tracked(who), Tracked(&mut eyes));
+    assert(_share.id() == me && if r == 0 && !_again@ { got(_share, _base@, eyes, inv) } else { has(_share, inv, nothing()) });
     r
 }
 
-/// The result for C. An owner that locked a recursive mutex again still has it.
+/// The mutex no longer is one that a dead thread has.
+#[verifier::external_body]
 #[inline(always)]
-pub(super) fn unlock(m: &Mutex) -> i32
+fn forget(m: &Mutex) {
+    robust::forget(m);
+}
+
+/// The answer for a caller that does not own the mutex, or that still owns it as it
+/// locked it more than once. Otherwise the caller now has to give it back.
+#[inline(always)]
+pub(super) fn keeps(m: &Mutex) -> Option<i32>
     requires plain(m),
 {
-    let (kind, shared) = mutex_type(m.kind);
+    let (kind, _) = mutex_type(m.kind);
     if kind != 0 {
         if !owned(unsigned::glance(&m.held), thread()) {
-            return 1;
+            return Some(1);
         }
         let less = if kind == 1 { recurse_release(unsigned::glance(&m.recurse)) } else { None };
         if let Some(n) = less {
             set_depth(&m.recurse, n);
-            return 0;
+            return Some(0);
         }
+        forget(m);
     }
-    let Tracked(inv) = live(m);
-    let Tracked(share) = owned_by_caller(Tracked(inv));
-    let Tracked(_share) = give_back(m, shared, Tracked(inv), Tracked(share));
-    assert(_share.id() == share.id() && has(_share, inv, nothing()));
+    None
+}
+
+/// The result for C.
+#[inline(always)]
+pub(super) fn unlock(m: &Mutex, Tracked(held): Tracked<Held>) -> i32
+    requires plain(m), holds(held, m),
+{
+    let (_, shared) = mutex_type(m.kind);
+    let tracked Held { inv, own } = held;
+    let ghost me = own.share.id();
+    let Tracked(_share) = give_back(m, shared, Tracked(inv), Tracked(own));
+    assert(_share.id() == me && has(_share, inv, nothing()));
     0
 }
 

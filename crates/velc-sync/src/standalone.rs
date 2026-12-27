@@ -107,7 +107,7 @@ fn futex(word: *const AtomicU32, op: usize, arg: u32, until: *const Deadline) ->
 
 kernel_calls! {
     unsigned, AtomicU32, u32;
-    wait(a, op, value, time) { state::waited(futex(a, op, value, time.cast())) }
+    wait(a, op, value, time) if true => { state::waited(futex(a, op, value, time.cast())) }
     wake(at: *const AtomicU32 => word_behind, op, n) if true => { futex(at, op, n, ptr::null()); }
 }
 crowd_parking! { unsigned, AtomicU32, u32; wake(at: *const AtomicU32 => word_behind) }

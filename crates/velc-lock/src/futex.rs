@@ -101,12 +101,15 @@ pub uninterp spec fn word_at(address: usize) -> int;
 /// `kernel_wake` is FUTEX_WAKE. The kernel uses the address as a name only: the
 /// memory may be gone already. There are never more threads than `n` can count.
 ///
+/// A component whose system call does not take every operation says after `if` which
+/// ones it takes.
+///
 /// The ordinary compiler gets a function without the contract, because the macro
 /// `verus` cannot erase `atomically`. Both objects must be equal, so the two
 /// cannot differ in what they do.
 macro_rules! kernel_calls {
     ($module:ident, $atomic:ident, $value:ident;
-     wait($a:ident, $op:ident, $seen:ident, $time:ident) $wait:block
+     wait($a:ident, $op:ident, $seen:ident, $time:ident) if $can:expr => $wait:block
      wake($at:ident: $place:ty => $id:path, $act:ident, $n:ident) if $given:expr => $wake:block) => {
         #[cfg(not(verus_keep_ghost))]
         #[inline(always)]
@@ -123,7 +126,7 @@ macro_rules! kernel_calls {
                     (Permission, Queue, Ghost<End>), (Permission, Queue, Ticket, vstd::invariant::OpenInvariantCredit)>),
                 requires
                     now.0.id() == $module::id($a), now.1@.at == now.0.id(), now.2.id() == _ticket@,
-                    $op == now.1@.flag + 265 || ($op == now.1@.flag && $time@.addr == 0),
+                    $op == now.1@.flag + 265 || ($op == now.1@.flag && $time@.addr == 0), $can,
                 ensures
                     match next {
                         Err((p, q, t, _)) => p == now.0 && p.value() == $seen && understood(now.1@.flag)

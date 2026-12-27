@@ -35,7 +35,7 @@ pub(super) use ghosts::*;
 
 kernel_calls! {
     unsigned, AtomicU32, u32;
-    wait(a, op, value, _time) { wait_word(a, value, ptr::null(), 0, op == 0) }
+    wait(a, _op, value, _time) if _op == 128 || _op == 393 => { wait_word(a, value, ptr::null(), 0, false) }
     wake(a: &AtomicU32 => unsigned::id, op, n) if true => { wake_at(a.as_ptr().expose_provenance(), n, op == 1) }
 }
 dozing! { unsigned, AtomicU32, u32; Gate; c => c.lock.word, c.lock.queue }
@@ -48,6 +48,7 @@ verus! {
 #[verifier::external_body]
 #[inline(always)]
 pub(super) fn live(_a: &AtomicU32, _head: Edge, _tail: Edge) -> (r: (Tracked<&'static Gate>, Tracked<Right>))
+    requires _head != _tail,
     ensures of(r.0@, _a, _head, _tail), may_use(r.1@, r.0@),
 {
     (Tracked::assume_new(), Tracked::assume_new())

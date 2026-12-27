@@ -12,16 +12,16 @@
 //! so the owner has to look at the count before it releases the mutex, and the
 //! release wakes a thread if either word asks for it.
 //!
-//! The words are treated as if each read gave the latest value. For the read
-//! of the count that needs an argument, because `held` is only changed with
-//! acquire and release. A thread that sleeps counted itself before it marked
-//! `held` with a release exchange. If that mark is still there, the swap of
-//! the owner sees it. Otherwise a swap removed it, and the exchange by which
-//! the owner got the mutex reads that swap or a later one: only exchanges
-//! changed the word since the mark, so they belong to its release sequence, and
-//! the owner's acquire makes the count visible to its later read.
-//! `verification/orders.py` searches the executions of few threads for a
-//! counterexample.
+//! The count that the owner reads may be old: threads may have counted themselves
+//! since. What holds is that a thread that sleeps left the mark, or is in every
+//! count that the owner can read. A thread that sleeps counted itself before it
+//! marked `held` with a release exchange. If that mark is still there, the swap of
+//! the owner sees it. Otherwise a swap removed it, and the exchange by which the
+//! owner got the mutex reads that swap or a later one: only exchanges changed the
+//! word since the mark, so they belong to its release sequence, and the owner's
+//! acquire makes the count visible to its later read. `mutex_state.rs` proves this
+//! from the operations of `seen.rs`, and `verification/orders.py` searches the
+//! executions of few threads for a counterexample.
 use super::history::Model;
 use vstd::prelude::*;
 
@@ -33,7 +33,7 @@ pub ghost struct Mutex {
     /// The threads that are counted: in the kernel, and on their way there or back.
     pub asleep: nat,
     pub up: nat,
-    /// The owner saw that nobody was counted.
+    /// The owner read the count 0 and will not wake a thread for it.
     pub sure: bool,
     /// Releases that still have to wake a thread.
     pub one: nat,
@@ -79,9 +79,9 @@ pub open spec fn uncount_step(a: Mutex, b: Mutex) -> bool {
     a.up > 0 && b == Mutex { up: (a.up - 1) as nat, ..a }
 }
 
-/// The owner reads that nobody is counted.
+/// The owner reads that nobody is counted. Whoever sleeps then left the mark.
 pub open spec fn sure_step(a: Mutex, b: Mutex) -> bool {
-    a.owned && a.asleep + a.up == 0 && b == Mutex { sure: true, ..a }
+    a.owned && (a.asleep > 0 ==> a.mark) && b == Mutex { sure: true, ..a }
 }
 
 pub open spec fn release_step(a: Mutex, b: Mutex) -> bool {
