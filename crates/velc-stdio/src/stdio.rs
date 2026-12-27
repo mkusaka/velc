@@ -458,7 +458,9 @@ pub(super) fn plain(dst: &mut [u8], conv: u8, prec: usize, bits: u64) -> Option<
     (len < cap).then_some(len)
 }
 verus! {
-/// Floating output is unverified code, without unsafe parts of its own.
+/// Floating output is code without a proof. It prints only through `out`. Its unsafe parts
+/// are the asm of `float_fmt.rs`, which reads the rounding and the masks of the floating
+/// point unit and records exceptions. It touches no memory but variables of its own.
 #[verifier::external_body]
 #[inline(always)]
 fn double(sp:&Spec,out:&mut Out<'_>,bits:u64)->Res
