@@ -1,15 +1,22 @@
+#![allow(clippy::byte_char_slices, clippy::len_zero)] // as the verifier reads them
 #![allow(clippy::missing_safety_doc)]
+use super::caller::{head, tail};
+#[cfg(verus_keep_ghost)]
+use super::format_grammar::printed;
 use super::format_grammar::{
-    ALT, CHARACTER, H, HH, INTEGER, Input, LEFT, PLAIN, PLUS, POINTER, SPACE, STRING, ZERO,
-    conversion,
+    ALT, BIG_L, CHARACTER, H, HH, INTEGER, Input, L, LEFT, PLAIN, PLUS, POINTER, SPACE, STRING,
+    ZERO, conversion,
 };
 use super::fragments;
-use super::output_bounds::{render_digits, str_len};
-use super::streams::{__errno_location, File, OUTPUT, fail, formatted, locked, output};
+use super::streams::{__errno_location, File, OUTPUT, fail, formatted, locked};
 #[cfg(target_arch = "x86_64")]
 use super::vararg_verified::gp_slot;
 use super::vararg_verified::narrow;
+use arguments::{Args, error_text, message, save_count, string};
 use core::{ffi::c_void, ptr};
+use vstd::prelude::*;
+#[path = "arguments.rs"]
+mod arguments;
 #[path = "narrow_wide.rs"]
 mod narrow_wide;
 #[path = "pos_printf.rs"]
@@ -18,130 +25,15 @@ mod pos_printf;
 mod wide_print;
 #[path = "wide_scan.rs"]
 mod wide_scan;
-const EINVAL: i32 = 22;
-const EOVERFLOW: i32 = 75;
+#[cfg(verus_keep_ghost)]
+use super::output_bounds::{MAX, decoded, eval};
 use super::output_bounds::{
-    append, effective_precision, int_padding, nul_at, signed_magnitude, star_width, width_padding,
+    effective_precision, int_padding, render_digits, signed_magnitude, star_width, width_padding,
 };
+use super::sink::{Array, Out, Target};
+#[cfg(verus_keep_ghost)]
+use super::sink::{spread, wide};
 type Res = Result<(), i32>;
-pub(super) enum Target<'a> {
-    Buffer(*mut u8, usize),
-    Wide(*mut i32, usize),
-    Stream(&'a File),
-}
-pub(super) struct Out<'a> {
-    target: Target<'a>,
-    len: usize,
-}
-impl Out<'_> {
-    #[inline(always)]
-    fn part(&mut self, p: *const u8, n: usize) -> Res {
-        // An empty piece can only start the writing of a stream.
-        if n == 0 && !matches!(self.target, Target::Stream(f) if !f.writes()) {
-            return Ok(());
-        }
-        self.piece(p, n)
-    }
-    #[inline(always)]
-    fn piece(&mut self, p: *const u8, n: usize) -> Res {
-        let cap = match self.target {
-            Target::Buffer(_, cap) | Target::Wide(_, cap) => cap,
-            _ => 0,
-        };
-        let (next, copy) = append(self.len, n, cap).ok_or(EOVERFLOW)?;
-        match self.target {
-            Target::Buffer(dst, _) => {
-                if copy != 0 {
-                    unsafe { ptr::copy_nonoverlapping(p, dst.add(self.len), copy) }
-                }
-            }
-            Target::Wide(dst, _) => {
-                // Numeric renderers only pass ASCII bytes. Source windows and
-                // destination capacity are established before this widening.
-                for i in 0..copy {
-                    unsafe { dst.add(self.len + i).write(i32::from(p.add(i).read())) }
-                }
-            }
-            Target::Stream(f) => {
-                // Later output is dropped once a write failed.
-                if !f.failed() {
-                    output(f, p, n);
-                }
-            }
-        }
-        self.len = next;
-        Ok(())
-    }
-    pub(super) fn bytes(&mut self, s: &[u8]) -> Res {
-        self.part(s.as_ptr(), s.len())
-    }
-    #[inline(always)]
-    pub(super) fn repeat(&mut self, b: u8, n: usize) -> Res {
-        if n == 0 { Ok(()) } else { self.fill(b, n) }
-    }
-    fn fill(&mut self, b: u8, n: usize) -> Res {
-        let cap = match self.target {
-            Target::Buffer(_, cap) | Target::Wide(_, cap) => cap,
-            _ => 0,
-        };
-        let (next, fill) = append(self.len, n, cap).ok_or(EOVERFLOW)?;
-        if let Target::Buffer(dst, _) = self.target {
-            if fill != 0 {
-                unsafe { ptr::write_bytes(dst.add(self.len), b, fill) }
-            }
-            self.len = next;
-            return Ok(());
-        }
-        if let Target::Wide(dst, _) = self.target {
-            for i in 0..fill {
-                unsafe { dst.add(self.len + i).write(i32::from(b)) };
-            }
-            self.len = next;
-            return Ok(());
-        }
-        let chunk = [b; 256];
-        let mut remaining = n;
-        while remaining != 0 {
-            let k = remaining.min(chunk.len());
-            self.bytes(&chunk[..k])?;
-            remaining -= k;
-        }
-        Ok(())
-    }
-    /// Where a piece ends matters only to a stream.
-    pub(super) fn is_stream(&self) -> bool {
-        matches!(self.target, Target::Stream(_))
-    }
-    /// A conversion whose length does not fit writes nothing.
-    fn admits(&self, n: usize) -> Res {
-        append(self.len, n, 0).ok_or(EOVERFLOW).map(|_| ())
-    }
-    fn failed(&self) -> bool {
-        matches!(self.target, Target::Stream(f) if f.failed())
-    }
-    /// No directive starts after an output error.
-    fn check(&self) -> Res {
-        if self.failed() {
-            return Err(unsafe { *__errno_location() });
-        }
-        Ok(())
-    }
-    fn terminate(&mut self) {
-        match self.target {
-            Target::Buffer(p, n) => {
-                if let Some(i) = nul_at(self.len, n) {
-                    unsafe { p.add(i).write(0) }
-                }
-            }
-            Target::Wide(p, n) => {
-                if let Some(i) = nul_at(self.len, n) {
-                    unsafe { p.add(i).write(0) }
-                }
-            }
-            Target::Stream(_) => {}
-        }
-    }
-}
 /// Significand of long double with its explicit integer bit: 64 bits for the
 /// x86_64 binary80 format and 113 bits for the AArch64 binary128 format.
 #[cfg(target_arch = "x86_64")]
@@ -235,67 +127,221 @@ core::arch::global_asm!(
 use super::float_fmt::render80_into as render_extended;
 #[cfg(target_arch = "aarch64")]
 use super::float128::render128_into as render_extended;
+verus! {
+pub(super) const EINVAL:i32=22;
+pub(super) const EOVERFLOW:i32=75;
+
 pub(super) struct Spec {
-    pub(super) flags: u8,
-    pub(super) width: usize,
-    pub(super) prec: Option<usize>,
-    len: u8,
-    pub(super) conv: u8,
+    pub(super) flags:u8,
+    pub(super) width:usize,
+    pub(super) prec:Option<usize>,
+    pub(super) len:u8,
+    pub(super) conv:u8,
+}
+/// `body` in a field of `width` characters.
+pub(super) open spec fn justified(left:bool,width:int,body:Seq<i32>)->Seq<i32> {
+    if width<=body.len() {body}
+    else if left {body+spread(b' ',width-body.len())}
+    else {spread(b' ',width-body.len())+body}
+}
+/// What stands in front of the digits of an integer.
+pub(super) open spec fn sign_of(sp:Spec,raw:u64)->Seq<u8> {
+    if sp.signed() {
+        if raw>=0x8000_0000_0000_0000 {seq![b'-']}
+        else if sp.flags&PLUS!=0 {seq![b'+']}
+        else if sp.flags&SPACE!=0 {seq![b' ']}
+        else {seq![]}
+    } else if raw!=0 && (sp.conv==b'p' || sp.flags&ALT!=0 && (sp.conv==b'x'||sp.conv==b'X')) {
+        if sp.conv==b'X' {seq![b'0',b'X']} else {seq![b'0',b'x']}
+    } else {seq![]}
+}
+/// `digits` are those of the integer, with none for a zero that a precision of
+/// zero asks for, and `zeros` more stand in front of them.
+pub(super) open spec fn numeral(sp:Spec,raw:u64,digits:Seq<u8>,zeros:int)->bool {
+    let size=if sp.signed() && raw>=0x8000_0000_0000_0000 {0x1_0000_0000_0000_0000-raw} else {raw as int};
+    let sign=sign_of(sp,raw).len();
+    &&& eval(digits,sp.base() as int)==size
+    &&& forall |i:int| 0<=i<digits.len() ==> 0<=decoded(#[trigger] digits[i])<sp.base()
+            && (b'0'<=digits[i]<=b'9' || (if sp.conv==b'X' {b'A'<=digits[i]<=b'F'} else {b'a'<=digits[i]<=b'f'}))
+    &&& digits.len()==0 <==> size==0 && sp.prec==Some(0usize) && sp.conv!=b'p'
+    &&& zeros>=0
+    &&& sp.prec matches Some(p) ==> digits.len()+zeros>=p
+    &&& sp.conv==b'o' && sp.flags&ALT!=0 && size!=0 ==> zeros>0
+    &&& sp.prec is None && sp.flags&(ZERO|LEFT)==ZERO ==> sign+zeros+digits.len()>=sp.width
+    // No zero without a reason: the precision, 16 digits of a pointer, the zero in
+    // front of an octal number, or the flag.
+    &&& zeros>0 ==> {
+        ||| sp.prec==Some((zeros+digits.len()) as usize)
+        ||| sp.conv==b'p' && sp.prec is Some && zeros+digits.len()==16
+        ||| sp.conv==b'o' && sp.flags&ALT!=0 && zeros==1
+        ||| sp.prec is None && sp.flags&(ZERO|LEFT)==ZERO && sign+zeros+digits.len()==sp.width
+    }
 }
 impl Spec {
-    fn read(input: &mut Input<'_>, args: &mut VaList) -> Result<Self, i32> {
-        let mut flags = input.flags();
-        let width = if input.peek() == b'*' {
+    pub(super) open spec fn signed(self)->bool {self.conv==b'd'||self.conv==b'i'}
+    pub(super) open spec fn base(self)->u64 {
+        if self.conv==b'o' {8} else if self.conv==b'x'||self.conv==b'X'||self.conv==b'p' {16} else {10}
+    }
+    /// The sizes of a conversion are never above `INT_MAX`.
+    pub(super) open spec fn fits(self)->bool {
+        self.width<=MAX && (self.prec matches Some(p) ==> p<=MAX)
+    }
+    /// Reads a conversion and the arguments for its sizes.
+    ///
+    /// # Safety
+    /// As for `Args`.
+    unsafe fn read(input:&mut Input<'_>,args:&mut Args)->(r:Result<Self,i32>)
+        ensures
+            final(input).rest().len()<=old(input).rest().len(),
+            r matches Ok(sp) ==> sp.fits(),
+    {
+        let mut flags=input.flags();
+        let width=if input.peek()==b'*' {
             input.pop();
-            let (w, left) = star_width(args.int()?).ok_or(EOVERFLOW)?;
-            if left {
-                flags |= LEFT;
-            }
+            let given=unsafe{args.int()}?;
+            let Some((w,left))=star_width(given) else {return Err(EOVERFLOW);};
+            if left {flags|=LEFT;}
             w
         } else {
-            input.number().ok_or(EOVERFLOW)?
+            match input.number() {Some(w)=>w,None=>return Err(EOVERFLOW)}
         };
-        let mut overflow = false;
-        let prec = if input.peek() == b'.' {
+        let mut overflow=false;
+        let mut prec=None;
+        if input.peek()==b'.' {
             input.pop();
-            if input.peek() == b'*' {
+            if input.peek()==b'*' {
                 input.pop();
-                usize::try_from(args.int()?).ok()
+                prec=given_precision(unsafe{args.int()}?);
             } else {
-                let n = input.number();
-                overflow = n.is_none();
-                n
+                prec=input.number();
+                overflow=prec.is_none();
             }
-        } else {
-            None
-        };
-        if overflow {
-            input.digits();
         }
-        let len = input.length();
-        if overflow && !pos_printf::ignores_overflow(input.peek()) {
-            return Err(EOVERFLOW);
-        }
-        Ok(Self {
-            flags,
-            width,
-            prec,
-            len,
-            conv: input.pop(),
-        })
+        if overflow {input.digits();}
+        let len=input.length();
+        if overflow && !pos_printf::ignores_overflow(input.peek()) {return Err(EOVERFLOW);}
+        let conv=input.pop();
+        Ok(Self{flags,width,prec,len,conv})
     }
-    fn pad_word(&self, out: &mut Out<'_>, p: *const u8, n: usize) -> Res {
-        let padding = width_padding(self.width, n);
-        out.admits(padding.saturating_add(n))?;
-        if self.flags & LEFT == 0 {
-            out.repeat(b' ', padding)?
-        }
-        out.part(p, n)?;
-        if self.flags & LEFT != 0 {
-            out.repeat(b' ', padding)?
+    /// Prints `s` in the field.
+    pub(super) fn pad_word(&self,out:&mut Out<'_>,s:&[u8])->(r:Res)
+        ensures r.is_ok() ==>
+            final(out).text()==old(out).text()+justified(self.flags&LEFT!=0,self.width as int,wide(s@)),
+    {
+        let padding=width_padding(self.width,s.len());
+        out.admits(padding.saturating_add(s.len()))?;
+        if self.flags&LEFT==0 {out.repeat(b' ',padding)?;}
+        out.bytes(s)?;
+        if self.flags&LEFT!=0 {out.repeat(b' ',padding)?;}
+        proof {
+            assert(out.text()=~=old(out).text()+justified(self.flags&LEFT!=0,self.width as int,wide(s@)));
         }
         Ok(())
     }
+    /// What stands in front of an integer with the magnitude `raw`.
+    #[inline(always)]
+    fn sign(&self,Ghost(given):Ghost<u64>,raw:u64,negative:bool)->(r:&'static [u8])
+        requires
+            negative==(self.signed() && given>=0x8000_0000_0000_0000),
+            raw==0 <==> given==0,
+        ensures r@==sign_of(*self,given),r.len()<=2,
+    {
+        let r:&'static [u8]=if self.conv==b'd'||self.conv==b'i' {
+            if negative {&[b'-']}
+            else if self.flags&PLUS!=0 {&[b'+']}
+            else if self.flags&SPACE!=0 {&[b' ']}
+            else {&[]}
+        } else if raw==0 {&[]}
+        else if self.conv==b'X' && self.flags&ALT!=0 {&[b'0',b'X']}
+        else if self.conv==b'p' || self.conv==b'x' && self.flags&ALT!=0 {&[b'0',b'x']}
+        else {&[]};
+        proof {assert(r@=~=sign_of(*self,given));}
+        r
+    }
+    /// Prints an integer, given as the two's complement of 64 bits.
+    pub(super) fn integer(&self,out:&mut Out<'_>,raw:u64)->(r:Res)
+        requires self.fits(),
+        ensures r.is_ok() ==> exists |digits:Seq<u8>,zeros:int| #[trigger] numeral(*self,raw,digits,zeros)
+            && final(out).text()==old(out).text()+justified(self.flags&LEFT!=0,self.width as int,
+                wide(sign_of(*self,raw))+spread(b'0',zeros)+wide(digits)),
+    {
+        let signed=self.conv==b'd'||self.conv==b'i';
+        let ptr=self.conv==b'p';
+        let base=match self.conv {
+            b'o'=>8,
+            b'x'|b'X'|b'p'=>16,
+            _=>10,
+        };
+        let ghost given=raw;
+        let (raw,negative)=signed_magnitude(raw,signed);
+        let prefix=self.sign(Ghost(given),raw,negative);
+        let (precise,wanted)=match self.prec {Some(p)=>(true,p),None=>(false,0)};
+        let (digits,start)=render_digits(raw,base,self.conv==b'X',!precise||wanted!=0||ptr);
+        let digits=tail(&digits,start);
+        let n=digits.len();
+        let precision=effective_precision(wanted,precise,ptr,base==8&&self.flags&ALT!=0,n,raw!=0);
+        let (pad,z)=int_padding(self.width,precision,n,prefix.len(),
+            self.flags&(ZERO|LEFT)==ZERO && !precise);
+        out.admits(pad+prefix.len()+z+n)?;
+        // Zeros up to the width, then those of the precision.
+        let more=width_padding(precision,n);
+        let inner=if more<z {more} else {z};
+        proof {
+            numbered(*self,given,digits@,z as int,raw,prefix@.len() as int,precision as int);
+            assert(prefix@==sign_of(*self,given));
+        }
+        self.field(out,prefix,z-inner,inner,digits,pad)
+    }
+    /// Prints the parts of an integer, and `pad` blanks on one side.
+    #[inline(always)]
+    fn field(&self,out:&mut Out<'_>,prefix:&[u8],fill:usize,zeros:usize,digits:&[u8],pad:usize)->(r:Res)
+        requires
+            pad==if self.width>prefix.len()+fill+zeros+digits.len() {self.width-prefix.len()-fill-zeros-digits.len()} else {0},
+        ensures r.is_ok() ==>
+            final(out).text()==old(out).text()+justified(self.flags&LEFT!=0,self.width as int,
+                wide(prefix@)+spread(b'0',fill+zeros)+wide(digits@)),
+    {
+        if self.flags&LEFT==0 {out.repeat(b' ',pad)?;}
+        out.bytes(prefix)?;
+        out.repeat(b'0',fill)?;
+        out.repeat(b'0',zeros)?;
+        out.bytes(digits)?;
+        if self.flags&LEFT!=0 {out.repeat(b' ',pad)?;}
+        proof {
+            let body=wide(prefix@)+spread(b'0',fill+zeros)+wide(digits@);
+            assert(body=~=wide(prefix@)+spread(b'0',fill as int)+spread(b'0',zeros as int)+wide(digits@));
+            assert(out.text()=~=old(out).text()+justified(self.flags&LEFT!=0,self.width as int,body));
+        }
+        Ok(())
+    }
+}
+/// The numbers of `integer` say what `numeral` asks for.
+proof fn numbered(sp:Spec,raw:u64,digits:Seq<u8>,zeros:int,size:u64,sign:int,precision:int)
+    requires
+        sp.fits(),
+        size==if sp.signed() && raw>=0x8000_0000_0000_0000 {0x1_0000_0000_0000_0000-raw} else {raw as int},
+        sign==sign_of(sp,raw).len(),
+        eval(digits,sp.base() as int)==size,
+        digits.len()==0 <==> size==0 && sp.prec==Some(0usize) && sp.conv!=b'p',
+        forall |i:int| 0<=i<digits.len() ==> 0<=decoded(#[trigger] digits[i])<sp.base()
+            && (b'0'<=digits[i]<=b'9' || (if sp.conv==b'X' {b'A'<=digits[i]<=b'F'} else {b'a'<=digits[i]<=b'f'})),
+        zeros>=0,digits.len()+zeros>=precision,
+        sp.prec matches Some(p) ==> precision>=p,
+        sp.conv==b'o' && sp.flags&ALT!=0 && size!=0 ==> precision>digits.len(),
+        precision==digits.len()+1 && sp.conv==b'o' && sp.flags&ALT!=0
+            || precision==(match sp.prec {Some(p)=>if sp.conv==b'p' && p<16 {16} else {p as int},None=>0}),
+        if sp.prec is None && sp.flags&(ZERO|LEFT)==ZERO {
+            sign+zeros+digits.len()==if sp.width>sign+precision && sp.width>sign+digits.len() {sp.width as int}
+                else if precision>digits.len() {sign+precision} else {sign+digits.len()}
+        } else {zeros==if precision>digits.len() {precision-digits.len()} else {0}},
+    ensures numeral(sp,raw,digits,zeros),
+{}
+/// A negative argument is no precision.
+fn given_precision(p:i32)->(r:Option<usize>)
+    ensures r==if p<0 {None} else {Some(p as usize)},
+{if p<0 {None} else {Some(p as usize)}}
+}
+impl Spec {
     // The reference raises status flags for every caller, so the last argument
     // of the positional and wide callers makes no difference.
     fn floating(&self, out: &mut Out<'_>, bits: u64, _flags: bool) -> Res {
@@ -384,60 +430,6 @@ impl Spec {
         }
         Ok(())
     }
-    fn integer(&self, out: &mut Out<'_>, raw: u64) -> Res {
-        let signed = matches!(self.conv, b'd' | b'i');
-        let ptr = self.conv == b'p';
-        let base = match self.conv {
-            b'o' => 8,
-            b'x' | b'X' | b'p' => 16,
-            _ => 10,
-        };
-        let upper = self.conv == b'X';
-        let (raw, negative) = signed_magnitude(raw, signed);
-        let mut prefix: &[u8] = b"";
-        if signed {
-            if negative {
-                prefix = b"-";
-            } else if self.flags & PLUS != 0 {
-                prefix = b"+"
-            } else if self.flags & SPACE != 0 {
-                prefix = b" "
-            }
-        } else if raw != 0 && (self.flags & ALT != 0 || ptr) && base == 16 {
-            prefix = if self.conv == b'X' { b"0X" } else { b"0x" }
-        }
-        let (digits, start) = render_digits(raw, base, upper, self.prec != Some(0) || ptr);
-        let n = digits.len() - start;
-        let precision = effective_precision(
-            self.prec.unwrap_or(0),
-            self.prec.is_some(),
-            ptr,
-            base == 8 && self.flags & ALT != 0,
-            n,
-            raw != 0,
-        );
-        let (pad, z) = int_padding(
-            self.width,
-            precision,
-            n,
-            prefix.len(),
-            self.flags & (ZERO | LEFT) == ZERO && self.prec.is_none(),
-        );
-        out.admits(pad + prefix.len() + z + n)?;
-        if self.flags & LEFT == 0 {
-            out.repeat(b' ', pad)?
-        }
-        out.bytes(prefix)?;
-        // Zeros up to the width, then those of the precision.
-        let inner = precision.saturating_sub(n).min(z);
-        out.repeat(b'0', z - inner)?;
-        out.repeat(b'0', inner)?;
-        out.bytes(digits.get(start..).ok_or(EOVERFLOW)?)?;
-        if self.flags & LEFT != 0 {
-            out.repeat(b' ', pad)?
-        }
-        Ok(())
-    }
 }
 /// One conversion of a double without flags or width, terminated. The length,
 /// or nothing if it does not fit.
@@ -449,131 +441,167 @@ pub(super) fn plain(dst: &mut [u8], conv: u8, prec: usize, bits: u64) -> Option<
         len: 0,
         conv,
     };
-    let mut out = Out {
-        target: Target::Buffer(dst.as_mut_ptr(), dst.len()),
-        len: 0,
-    };
+    let cap = dst.len();
+    let mut out = Out::new(Target::Buffer(Array::over(dst)));
     sp.floating(&mut out, bits, true).ok()?;
-    out.terminate();
-    (out.len < dst.len()).then_some(out.len)
+    let len = out.terminate();
+    (len < cap).then_some(len)
 }
-fn format(out: &mut Out<'_>, mut input: Input<'_>, args: &mut VaList) -> Res {
-    loop {
-        let (text, delimiter) = input.literal();
+verus! {
+/// Floating output is unverified code, without unsafe parts of its own.
+#[verifier::external_body]
+#[inline(always)]
+fn double(sp:&Spec,out:&mut Out<'_>,bits:u64)->Res {sp.floating(out,bits,true)}
+#[verifier::external_body]
+#[inline(always)]
+fn long_double(sp:&Spec,out:&mut Out<'_>,sig:Significand,se:u16)->Res {sp.floating80(out,sig,se)}
+
+/// The conversion prints a floating number.
+fn is_float(conv:u8)->(r:bool)
+    ensures r==matches!(conv,b'a'|b'A'|b'e'|b'E'|b'f'|b'F'|b'g'|b'G'),
+{matches!(conv,b'f'|b'F'|b'e'|b'E'|b'g'|b'G'|b'a'|b'A')}
+
+/// Follows a format without positions.
+///
+/// # Safety
+/// The arguments are of the kinds that the format names, and those that are
+/// pointers lead to the strings and objects that it names.
+unsafe fn format(out:&mut Out<'_>,mut input:Input<'_>,args:&mut Args)->Res {
+    loop
+        decreases input.rest().len(),
+    {
+        let ghost before=input.rest();
+        let (text,delimiter)=input.literal();
+        proof {
+            let (n,pairs)=choose |n:int,pairs:int| printed(before,input.rest(),n,pairs,text@,delimiter);
+            assert(text.len()==n+pairs && input.rest().len()==before.len()-n-2*pairs);
+        }
         out.bytes(text)?;
-        if delimiter == 0 {
-            break;
-        }
-        if !text.is_empty() {
-            continue;
-        }
+        if delimiter==0 {break;}
+        if text.len()!=0 {continue;}
         input.pop();
-        let sp = Spec::read(&mut input, args)?;
+        let sp=unsafe{Spec::read(&mut input,args)}?;
         out.check()?;
-        if conversion(sp.conv, sp.len) == INTEGER && sp.len != super::format_grammar::BIG_L {
-            let signed = matches!(sp.conv, b'd' | b'i');
-            let v = match sp.len {
-                PLAIN | H | HH => args.int()? as u32 as u64,
-                _ => args.word()?,
+        if sp.len!=BIG_L && conversion(sp.conv,sp.len)==INTEGER {
+            let signed=matches!(sp.conv,b'd'|b'i');
+            let v=match sp.len {
+                PLAIN|H|HH=>unsafe{args.int()}? as u32 as u64,
+                _=>unsafe{args.word()}?,
             };
-            sp.integer(out, narrow(sp.len, v, signed))?;
+            sp.integer(out,narrow(sp.len,v,signed))?;
             continue;
         }
-        if matches!(
-            sp.conv,
-            b'f' | b'F' | b'e' | b'E' | b'g' | b'G' | b'a' | b'A'
-        ) && matches!(sp.len, PLAIN | super::format_grammar::L)
-        {
-            sp.floating(out, args.double_bits()?, true)?;
+        if is_float(sp.conv) && (sp.len==PLAIN||sp.len==L) {
+            let bits=unsafe{args.double_bits()}?;
+            double(&sp,out,bits)?;
             continue;
         }
-        if sp.len == super::format_grammar::BIG_L && sp.conv != b'n' {
-            if matches!(
-                sp.conv,
-                b'f' | b'F' | b'e' | b'E' | b'g' | b'G' | b'a' | b'A'
-            ) {
-                let (sig, se) = args.long_double_bits();
-                sp.floating80(out, sig, se)?;
-                continue;
-            }
-            return Err(EINVAL);
-        }
-        match narrow_wide::route(sp.conv, sp.len) {
-            1 => {
-                narrow_wide::character(&sp, out, args.int()?)?;
-                continue;
-            }
-            2 => {
-                narrow_wide::string(&sp, out, args.pointer()?.cast())?;
-                continue;
-            }
-            _ => {}
-        }
-        if pos_printf::takes_errno(sp.conv, sp.len) {
-            let text = pos_printf::message();
-            let n = unsafe { str_len(text, sp.prec.unwrap_or(usize::MAX)) };
-            sp.pad_word(out, text, n)?;
+        if sp.len==BIG_L && sp.conv!=b'n' {
+            if !is_float(sp.conv) {return Err(EINVAL);}
+            let (sig,se)=unsafe{args.long_double_bits()};
+            long_double(&sp,out,sig,se)?;
             continue;
         }
-        if sp.conv == b'n' {
-            if !pos_printf::stores_count(sp.len) {
-                return Err(EINVAL);
-            }
-            pos_printf::save_count(args.pointer()?, sp.len, out.len)?;
+        let limit=match sp.prec {Some(p)=>p,None=>usize::MAX};
+        let kind=narrow_wide::route(sp.conv,sp.len);
+        if kind==1 {
+            let wc=unsafe{args.int()}?;
+            narrow_wide::character(&sp,out,wc)?;
             continue;
         }
-        match conversion(sp.conv, sp.len) {
-            POINTER => sp.integer(out, args.pointer()?.expose_provenance() as u64)?,
-            CHARACTER => {
-                let ch = args.int()? as u8;
-                sp.pad_word(out, &ch, 1)?;
+        if kind==2 {
+            let p=unsafe{args.pointer()}?;
+            unsafe{narrow_wide::string(&sp,out,p as *const i32)}?;
+            continue;
+        }
+        if pos_printf::takes_errno(sp.conv,sp.len) {
+            sp.pad_word(out,message(limit))?;
+            continue;
+        }
+        if sp.conv==b'n' {
+            if !pos_printf::stores_count(sp.len) {return Err(EINVAL);}
+            let p=unsafe{args.pointer()}?;
+            unsafe{save_count(p,sp.len,out.len())}?;
+            continue;
+        }
+        match conversion(sp.conv,sp.len) {
+            POINTER=>{
+                let p=unsafe{args.pointer()}?;
+                sp.integer(out,address(p))?;
             }
-            STRING => {
-                let mut s = args.pointer()?;
-                if s.is_null() {
-                    s = c"(null)".as_ptr().cast()
-                }
-                let n = unsafe { str_len(s, sp.prec.unwrap_or(usize::MAX)) };
-                sp.pad_word(out, s, n)?;
+            CHARACTER=>{
+                let ch=unsafe{args.int()}? as u8;
+                sp.pad_word(out,&[ch])?;
             }
-            _ => return Err(EINVAL),
+            STRING=>{
+                let p=unsafe{args.pointer()}?;
+                sp.pad_word(out,unsafe{word(p,limit)})?;
+            }
+            _=>return Err(EINVAL),
         }
     }
     Ok(())
 }
-type Plan = Result<Option<pos_printf::Plan>, i32>;
+/// The number that `%p` prints.
+#[verifier::external_body]
+#[inline(always)]
+fn address(p:*const u8)->(r:u64)
+    ensures r==p@.addr,
+{p.expose_provenance() as u64}
+/// The bytes that `%s` prints, at most `limit`.
+///
+/// # Safety
+/// `p` is null or as for `string`.
+#[inline(always)]
+unsafe fn word<'a>(p:*const u8,limit:usize)->(r:&'a [u8])
+    ensures r.len()<=limit,
+{
+    if p.addr()!=0 {return unsafe{string(p,limit)};}
+    let null:&[u8]=&[b'(',b'n',b'u',b'l',b'l',b')'];
+    if limit<null.len() {head(null,limit)} else {null}
+}
 /// Positional formats are checked before anything is written, others up to the
 /// first argument.
-fn plan(fmt: &Input<'_>) -> Plan {
-    let plan = if pos_printf::has_dollar(fmt) {
-        pos_printf::plan(fmt.again())?
-    } else {
-        None
-    };
-    if plan.is_none() {
-        pos_printf::preflight(fmt.again())?;
-    }
+fn plan(fmt:&Input<'_>)->Plan {
+    let plan=if pos_printf::has_dollar(fmt) {pos_printf::plan(fmt.again())?} else {None};
+    if plan.is_none() {pos_printf::preflight(fmt.again())?;}
     Ok(plan)
 }
-fn render(target: Target<'_>, fmt: Input<'_>, mut args: VaList, plan: Plan) -> i32 {
-    let mut out = Out { target, len: 0 };
-    let result = match plan {
-        Ok(Some(plan)) => pos_printf::render(&mut out, fmt, &mut args, plan),
-        Ok(None) => format(&mut out, fmt, &mut args),
-        Err(error) => Err(error),
+/// Prints, and tells how much that is, or the error.
+///
+/// # Safety
+/// As for `format`.
+unsafe fn write<'a>(target:Target<'a>,fmt:Input<'_>,args:&mut Args,plan:Plan)->(r:Result<usize,i32>)
+    requires target.empty(),
+    ensures r matches Ok(n) ==> n<=MAX,
+{
+    let mut out=Out::new(target);
+    let result=match plan {
+        Ok(Some(plan))=>unsafe{pos_printf::render(&mut out,fmt,args,plan)},
+        Ok(None)=>unsafe{format(&mut out,fmt,args)},
+        Err(e)=>Err(e),
     };
-    out.terminate();
-    match result {
-        Ok(()) => out.len as i32,
+    let len=out.terminate();
+    match result {Ok(_)=>Ok(len),Err(e)=>Err(e)}
+}
+}
+type Plan = Result<Option<pos_printf::Plan>, i32>;
+/// # Safety
+/// As for `format`.
+unsafe fn render(target: Target<'_>, fmt: Input<'_>, mut args: Args, plan: Plan) -> i32 {
+    match unsafe { write(target, fmt, &mut args, plan) } {
+        Ok(n) => n as i32,
         Err(e) => fail(e, -1),
     }
 }
-fn print(f: &File, fmt: Input<'_>, args: VaList) -> i32 {
+/// # Safety
+/// As for `format`.
+unsafe fn print(f: &File, fmt: Input<'_>, args: Args) -> i32 {
     let plan = plan(&fmt);
     if let Err(e) = plan {
         return fail(e, -1);
     }
-    formatted(f, || render(Target::Stream(f), fmt, args, plan))
+    formatted(f, || unsafe { render(Target::Stream(f), fmt, args, plan) })
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn vsnprintf(
@@ -584,15 +612,16 @@ unsafe extern "C" fn vsnprintf(
 ) -> i32 {
     // SAFETY: the C caller gives a format that ends and stays during the call.
     let fmt = unsafe { Input::new(fmt) };
-    let args = unsafe { args.read() };
+    let args = unsafe { Args::new(args) };
     let plan = plan(&fmt);
-    render(Target::Buffer(dst, cap), fmt, args, plan)
+    // SAFETY: the array of the C caller, and its arguments.
+    unsafe { render(Target::Buffer(Array::new(dst, cap)), fmt, args, plan) }
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn vfprintf(stream: *const c_void, fmt: *const u8, args: *const VaList) -> i32 {
     let (f, _guard) = unsafe { locked(stream) };
     // SAFETY: as in `vsnprintf`.
-    print(f, unsafe { Input::new(fmt) }, unsafe { args.read() })
+    unsafe { print(f, Input::new(fmt), Args::new(args)) }
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn vprintf(fmt: *const u8, args: *const VaList) -> i32 {
@@ -609,7 +638,7 @@ unsafe extern "C" fn vsprintf(dst: *mut u8, fmt: *const u8, args: *const VaList)
 unsafe extern "C" fn vdprintf(fd: i32, fmt: *const u8, args: *const VaList) -> i32 {
     // SAFETY: as in `vsnprintf`.
     let fmt = unsafe { Input::new(fmt) };
-    File::borrowed(fd, |f| print(f, fmt, unsafe { args.read() }))
+    File::borrowed(fd, |f| unsafe { print(f, fmt, Args::new(args)) })
 }
 
 #[unsafe(no_mangle)]

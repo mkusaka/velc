@@ -1,9 +1,21 @@
 //! Positional conversions for the narrow printf family. Planning performs
 //! zero va_arg reads and writes no bytes until the argument map is complete.
-use super::{EINVAL, EOVERFLOW, Input, Out, Res, Spec, VaList, star_width, str_len};
+#![allow(clippy::collapsible_if, clippy::len_zero)] // as the verifier reads them
+use super::{
+    Args, EINVAL, EOVERFLOW, Input, Out, Res, Significand, Spec, address, double, given_precision,
+    long_double, message, save_count, star_width, word,
+};
+#[cfg(verus_keep_ghost)]
+use super::{MAX, printed};
 use crate::format_grammar::{BIG_L, H, HH, J, L, LEFT, LL, PLAIN, T, Z};
+#[cfg(verus_keep_ghost)]
+use crate::output_bounds::decimal_byte;
 use crate::vararg_verified::narrow;
 use vstd::prelude::*;
+
+unsafe extern "C" {
+    fn strchr(p: *const u8, c: i32) -> *const u8;
+}
 
 verus! {
 
@@ -176,334 +188,338 @@ fn format_kind(c:u8,len:u8)->(r:u8)
     }
 }
 
-}
 
-#[derive(Clone, Copy)]
+#[derive(Clone,Copy)]
 enum Field {
     Literal(usize),
     Star(Option<usize>),
     Overflow,
 }
-
-struct Directive {
-    pos: Option<usize>,
-    flags: u8,
-    width: Field,
-    prec: Option<Field>,
-    len: u8,
-    conv: u8,
+impl Field {
+    /// No size is above `INT_MAX`, and no position above the largest.
+    spec fn fits(self)->bool {
+        match self {
+            Field::Literal(n)=>n<=MAX,
+            Field::Star(Some(i))=>1<=i<=9,
+            _=>true,
+        }
+    }
 }
 
-pub(super) type Plan = [u8; MAX_POSITION + 1];
+struct Directive {
+    pos:Option<usize>,
+    flags:u8,
+    width:Field,
+    prec:Option<Field>,
+    len:u8,
+    conv:u8,
+}
+impl Directive {
+    spec fn fits(self)->bool {
+        &&& self.width.fits()
+        &&& self.prec matches Some(f) ==> f.fits()
+        &&& self.pos matches Some(i) ==> 1<=i<=9
+    }
+}
 
-#[derive(Clone, Copy)]
+pub(super) type Plan=[u8;MAX_POSITION+1];
+
+/// The argument at a position.
+#[derive(Clone,Copy)]
 enum Value {
     Unused,
     Word(u64),
     Pointer(*const u8),
     Float(u64),
-    Extended(super::Significand, u16),
+    Extended(Significand,u16),
 }
 
-pub(super) fn has_dollar(fmt: &Input<'_>) -> bool {
-    // Use the same terminating-string contract as the existing renderer.
-    unsafe extern "C" {
-        fn strchr(p: *const u8, c: i32) -> *const u8;
-    }
-    !unsafe { strchr(fmt.place(), i32::from(b'$')) }.is_null()
+/// Only such a format can have positions.
+#[verifier::external_body]
+pub(super) fn has_dollar(fmt:&Input<'_>)->bool {
+    // SAFETY: a string that ends.
+    !unsafe{strchr(fmt.place(),i32::from(b'$'))}.is_null()
 }
 
-fn position(input: &mut Input<'_>, saw: &mut bool) -> Result<Option<usize>, i32> {
-    let mut look = input.again();
-    let first = look.peek();
-    if !first.is_ascii_digit() {
-        return Ok(None);
-    }
+#[allow(clippy::manual_range_contains)]
+fn is_digit(b:u8)->(r:bool)
+    ensures r==decimal_byte(b),
+{b'0'<=b && b<=b'9'}
+
+/// A position with its dollar sign, if there is one.
+fn position(input:&mut Input<'_>,saw:&mut bool)->(r:Result<Option<usize>,i32>)
+    ensures final(input).rest().len()<=old(input).rest().len(),
+        r matches Ok(Some(i)) ==> 1<=i<=9,
+{
+    let mut look=input.again();
+    let first=look.peek();
+    if !is_digit(first) {return Ok(None);}
     look.pop();
-    let single = !look.peek().is_ascii_digit();
-    if !single {
-        while look.peek().is_ascii_digit() {
-            look.pop();
-        }
-    }
-    if look.peek() != b'$' {
-        return Ok(None);
-    }
-    *saw = true;
-    if !single {
-        return Err(EINVAL);
-    }
-    let i = digit_pos(first).ok_or(EINVAL)?;
+    let single=!is_digit(look.peek());
+    if !single {look.digits();}
+    if look.peek()!=b'$' {return Ok(None);}
+    *saw=true;
+    if !single {return Err(EINVAL);}
+    let Some(i)=digit_pos(first) else {return Err(EINVAL);};
     look.pop();
-    *input = look;
+    *input=look;
     Ok(Some(i))
 }
 
-fn field(input: &mut Input<'_>, saw: &mut bool, precision: bool) -> Result<Field, i32> {
-    if input.peek() == b'*' {
+/// A width, or with `precision` a precision, which may be too large.
+fn field(input:&mut Input<'_>,saw:&mut bool,precision:bool)->(r:Result<Field,i32>)
+    ensures final(input).rest().len()<=old(input).rest().len(),
+        r matches Ok(f) ==> f.fits(),
+{
+    if input.peek()==b'*' {
         input.pop();
-        Ok(Field::Star(position(input, saw)?))
-    } else {
-        match input.number() {
-            Some(v) => Ok(Field::Literal(v)),
-            None if precision => {
-                input.digits();
-                Ok(Field::Overflow)
-            }
-            None => Err(EOVERFLOW),
+        return Ok(Field::Star(position(input,saw)?));
+    }
+    match input.number() {
+        Some(v)=>Ok(Field::Literal(v)),
+        None=>{
+            if !precision {return Err(EOVERFLOW);}
+            input.digits();
+            Ok(Field::Overflow)
         }
     }
 }
 
-fn directive(input: &mut Input<'_>, saw: &mut bool) -> Result<Directive, i32> {
-    let pos = position(input, saw)?;
-    let flags = input.flags();
-    let width = field(input, saw, false)?;
-    let prec = if input.peek() == b'.' {
+fn directive(input:&mut Input<'_>,saw:&mut bool)->(r:Result<Directive,i32>)
+    ensures final(input).rest().len()<=old(input).rest().len(),
+        r matches Ok(d) ==> d.fits(),
+{
+    let pos=position(input,saw)?;
+    let flags=input.flags();
+    let width=field(input,saw,false)?;
+    let mut prec=None;
+    if input.peek()==b'.' {
         input.pop();
-        Some(field(input, saw, true)?)
-    } else {
-        None
-    };
-    let len = input.length();
-    Ok(Directive {
-        pos,
-        flags,
-        width,
-        prec,
-        len,
-        conv: input.pop(),
-    })
+        prec=Some(field(input,saw,true)?);
+    }
+    let len=input.length();
+    let conv=input.pop();
+    Ok(Directive{pos,flags,width,prec,len,conv})
 }
 
 /// Checks a format up to the first conversion that takes an argument, which
 /// the reference does before it writes anything.
-pub(super) fn preflight(mut input: Input<'_>) -> Res {
-    loop {
-        match input.pop() {
-            0 => return Ok(()),
-            b'%' if input.peek() == b'%' => {
-                input.pop();
-            }
-            b'%' => {
-                let d = directive(&mut input, &mut false)?;
-                match format_kind(d.conv, d.len) {
-                    UNUSED => return Err(EINVAL),
-                    MESSAGE => {}
-                    _ => return Ok(()),
-                }
-            }
-            _ => {}
+pub(super) fn preflight(mut input:Input<'_>)->Res {
+    loop
+        decreases input.rest().len(),
+    {
+        let b=input.pop();
+        if b==0 {return Ok(());}
+        if b!=b'%' {continue;}
+        if input.peek()==b'%' {
+            input.pop();
+            continue;
+        }
+        let mut saw=false;
+        let d=directive(&mut input,&mut saw)?;
+        match format_kind(d.conv,d.len) {
+            UNUSED=>return Err(EINVAL),
+            MESSAGE=>{}
+            _=>return Ok(()),
         }
     }
 }
 
 /// Whether the conversion takes a precision that is too large as none at all.
-pub(super) fn ignores_overflow(conv: u8) -> bool {
-    matches!(conv, b'c' | b'C' | b's' | b'S' | b'm' | b'n')
-}
+pub(super) fn ignores_overflow(conv:u8)->(r:bool)
+    ensures r==matches!(conv,b'c'|b'C'|b's'|b'S'|b'm'|b'n'),
+{matches!(conv,b'c'|b'C'|b's'|b'S'|b'm'|b'n')}
 
-fn mark(kinds: &mut Plan, mask: &mut u16, top: &mut usize, i: Option<usize>, kind: u8) -> Res {
-    let i = i.ok_or(EINVAL)?;
-    let (bits, high) = register(kinds, *mask, *top, i, kind).ok_or(EINVAL)?;
-    *mask = bits;
-    *top = high;
-    Ok(())
+/// The arguments that the conversions so far take.
+struct Marks {
+    kinds:Plan,
+    mask:u16,
+    top:usize,
 }
-
-pub(super) fn plan(mut input: Input<'_>) -> Result<Option<Plan>, i32> {
-    let mut saw = false;
-    let mut top = 0;
-    let mut mask = 0;
-    let mut kinds = [UNUSED; MAX_POSITION + 1];
-    let mut err = None;
-    while input.peek() != 0 {
-        if input.pop() != b'%' {
-            continue;
+impl Marks {
+    fn mark(&mut self,i:Option<usize>,kind:u8)->(r:Res)
+        requires 0<kind<MESSAGE,old(self).top<=9,i matches Some(i) ==> 1<=i<=9,
+        ensures final(self).top<=9,
+    {
+        let Some(i)=i else {return Err(EINVAL);};
+        let Some((bits,high))=register(&mut self.kinds,self.mask,self.top,i,kind) else {return Err(EINVAL);};
+        self.mask=bits;
+        self.top=high;
+        Ok(())
+    }
+    /// The width or the precision is an argument.
+    fn size(&mut self,f:Field)->(r:Res)
+        requires old(self).top<=9,f.fits(),
+        ensures final(self).top<=9,
+    {
+        match f {
+            Field::Star(pos)=>self.mark(pos,INT),
+            _=>Ok(()),
         }
-        if input.peek() == b'%' {
+    }
+    fn add(&mut self,d:&Directive)->(r:Res)
+        requires old(self).top<=9,d.fits(),
+        ensures final(self).top<=9,
+    {
+        let kind=format_kind(d.conv,d.len);
+        if kind==UNUSED {return Err(EINVAL);}
+        self.size(d.width)?;
+        if let Some(f)=d.prec {self.size(f)?;}
+        if kind==MESSAGE {
+            return if d.pos.is_some() {Err(EINVAL)} else {Ok(())};
+        }
+        self.mark(d.pos,kind)
+    }
+}
+
+/// How each argument is read, if the format has positions.
+pub(super) fn plan(mut input:Input<'_>)->Result<Option<Plan>,i32> {
+    let mut saw=false;
+    let mut marks=Marks{kinds:[UNUSED;MAX_POSITION+1],mask:0,top:0};
+    let mut err=None;
+    loop
+        invariant marks.top<=9,
+        decreases input.rest().len(),
+    {
+        let b=input.pop();
+        if b==0 {break;}
+        if b!=b'%' {continue;}
+        if input.peek()==b'%' {
             input.pop();
             continue;
         }
-        let ds = match directive(&mut input, &mut saw) {
-            Ok(d) => d,
-            Err(e) => return if saw { Err(err.unwrap_or(e)) } else { Ok(None) },
+        let d=match directive(&mut input,&mut saw) {
+            Ok(d)=>d,
+            Err(e)=>{
+                if !saw {return Ok(None);}
+                return Err(match err {Some(first)=>first,None=>e});
+            }
         };
-        let r = (|| {
-            let kind = format_kind(ds.conv, ds.len);
-            if kind == UNUSED {
-                return Err(EINVAL);
-            }
-            for f in [Some(ds.width), ds.prec] {
-                if let Some(Field::Star(pos)) = f {
-                    mark(&mut kinds, &mut mask, &mut top, pos, INT)?;
-                }
-            }
-            if kind == MESSAGE {
-                if ds.pos.is_some() {
-                    Err(EINVAL)
-                } else {
-                    Ok(())
-                }
-            } else {
-                mark(&mut kinds, &mut mask, &mut top, ds.pos, kind)
-            }
-        })();
+        let r=marks.add(&d);
         if err.is_none() {
-            err = r.err();
+            if let Err(e)=r {err=Some(e);}
         }
     }
-    if !saw {
-        return Ok(None);
-    }
-    if let Some(e) = err {
-        return Err(e);
-    }
-    if top == 0 || !exact_prefix(mask, top) || !complete(&kinds, top) {
+    if !saw {return Ok(None);}
+    if let Some(e)=err {return Err(e);}
+    if marks.top==0 || !exact_prefix(marks.mask,marks.top) || !complete(&marks.kinds,marks.top) {
         return Err(EINVAL);
     }
-    Ok(Some(kinds))
+    Ok(Some(marks.kinds))
 }
 
-fn values(args: &mut VaList, plan: Plan) -> Result<[Value; MAX_POSITION + 1], i32> {
-    let mut out = [Value::Unused; MAX_POSITION + 1];
-    for (&kind, slot) in plan.iter().zip(out.iter_mut()).skip(1) {
-        *slot = match lane(kind) {
-            0 if kind == UNUSED => break,
-            1 => Value::Word(args.int()? as u32 as u64),
-            2 => Value::Word(args.word()?),
-            3 => Value::Pointer(args.pointer()?),
-            4 => Value::Float(args.double_bits()?),
-            5 => {
-                let (sig, se) = args.long_double_bits();
-                Value::Extended(sig, se)
+type Values=[Value;MAX_POSITION+1];
+
+/// Reads the arguments in their order.
+///
+/// # Safety
+/// The plan has the kinds of the arguments that the program gave.
+unsafe fn values(args:&mut Args,plan:&Plan)->Result<Values,i32> {
+    let mut out=[Value::Unused;MAX_POSITION+1];
+    let mut i=1;
+    while i<=MAX_POSITION
+        invariant 1<=i<=MAX_POSITION+1,
+        decreases MAX_POSITION+1-i,
+    {
+        let kind=plan[i];
+        out[i]=match lane(kind) {
+            1=>Value::Word(unsafe{args.int()}? as u32 as u64),
+            2=>Value::Word(unsafe{args.word()}?),
+            3=>Value::Pointer(unsafe{args.pointer()}?),
+            4=>Value::Float(unsafe{args.double_bits()}?),
+            5=>{
+                let (sig,se)=unsafe{args.long_double_bits()};
+                Value::Extended(sig,se)
             }
-            _ => return Err(EINVAL),
+            _=>if kind==UNUSED {break} else {return Err(EINVAL)},
         };
+        i+=1;
     }
     Ok(out)
 }
 
-fn selected(values: &[Value; MAX_POSITION + 1], pos: Option<usize>) -> Result<Value, i32> {
-    values.get(pos.ok_or(EINVAL)?).copied().ok_or(EINVAL)
+fn selected(values:&Values,pos:Option<usize>)->Result<Value,i32> {
+    match pos {
+        Some(i)=>if i<=MAX_POSITION {Ok(values[i])} else {Err(EINVAL)},
+        None=>Err(EINVAL),
+    }
 }
 
-fn width_precision(values: &[Value; MAX_POSITION + 1], f: Field) -> Result<i32, i32> {
+fn width_precision(values:&Values,f:Field)->Result<i32,i32>
+    requires f.fits(),
+{
     match f {
-        Field::Literal(v) => i32::try_from(v).map_err(|_| EOVERFLOW),
-        Field::Overflow => Err(EOVERFLOW),
-        Field::Star(p) => match selected(values, p)? {
-            Value::Word(v) => Ok(v as i32),
-            _ => Err(EINVAL),
+        Field::Literal(v)=>Ok(v as i32),
+        Field::Overflow=>Err(EOVERFLOW),
+        Field::Star(p)=>match selected(values,p)? {
+            Value::Word(v)=>Ok(v as i32),
+            _=>Err(EINVAL),
         },
     }
 }
 
-pub(super) fn save_count(ptr: *const u8, len: u8, count: usize) -> Res {
-    // A correctly typed, writable C %n argument is a precondition.
-    // Stage-one classification rejects reusing the same index with a
-    // different pointer type. Never dereference on preflight failure.
-    unsafe {
-        match len {
-            HH => ptr.cast_mut().write(count as u8),
-            H => ptr.cast_mut().cast::<u16>().write(count as u16),
-            PLAIN => ptr.cast_mut().cast::<i32>().write(count as i32),
-            L | LL | J | Z | T => ptr.cast_mut().cast::<u64>().write(count as u64),
-            // The reference takes the pointer and stores nothing.
-            BIG_L => {}
-            _ => return Err(EINVAL),
+/// A precision of these conversions is a number of characters to print.
+fn counts_precision(conv:u8)->bool {
+    matches!(conv,b'd'|b'i'|b'o'|b'u'|b'x'|b'X'|b'p'|b'f'|b'F'|b'e'|b'E'|b'a'|b'A')
+}
+
+/// Follows a format with positions.
+///
+/// # Safety
+/// As for `values`, and the arguments that are pointers lead to the strings and
+/// objects that the format names.
+pub(super) unsafe fn render(out:&mut Out<'_>,mut input:Input<'_>,args:&mut Args,plan:Plan)->Res {
+    let values=unsafe{values(args,&plan)}?;
+    loop
+        decreases input.rest().len(),
+    {
+        let ghost before=input.rest();
+        let (text,delimiter)=input.literal();
+        proof {
+            let (n,pairs)=choose |n:int,pairs:int| printed(before,input.rest(),n,pairs,text@,delimiter);
+            assert(text.len()==n+pairs && input.rest().len()==before.len()-n-2*pairs);
         }
-    }
-    Ok(())
-}
-
-pub(super) fn message() -> *const u8 {
-    unsafe extern "C" {
-        fn strerror(e: i32) -> *const u8;
-    }
-    unsafe { strerror(*super::__errno_location()) }
-}
-
-pub(super) fn render(
-    out: &mut Out<'_>,
-    mut input: Input<'_>,
-    args: &mut VaList,
-    plan: Plan,
-) -> Res {
-    let values = values(args, plan)?;
-    loop {
-        let (text, delimiter) = input.literal();
         out.bytes(text)?;
-        if delimiter == 0 {
-            return Ok(());
+        if delimiter==0 {return Ok(());}
+        if text.len()!=0 {continue;}
+        input.pop();
+        let mut saw=true;
+        let d=directive(&mut input,&mut saw)?;
+        out.check()?;
+        let Some((width,left))=star_width(width_precision(&values,d.width)?) else {return Err(EOVERFLOW);};
+        let prec=match d.prec {
+            None=>None,
+            Some(f)=>if matches!(f,Field::Overflow) && ignores_overflow(d.conv) {None}
+                else {given_precision(width_precision(&values,f)?)},
+        };
+        let len=out.len();
+        if let Some(p)=prec {
+            if counts_precision(d.conv) && !width_fits(p,len) {return Err(EOVERFLOW);}
         }
-        if !text.is_empty() {
+        let sp=Spec{flags:if left {d.flags|LEFT} else {d.flags},width,prec,len:d.len,conv:d.conv};
+        if sp.conv!=b'n' && !width_fits(width,len) {return Err(EOVERFLOW);}
+        let limit=match prec {Some(p)=>p,None=>usize::MAX};
+        if d.conv==b'm' {
+            sp.pad_word(out,message(limit))?;
             continue;
         }
-        input.pop();
-        let d = directive(&mut input, &mut true)?;
-        out.check()?;
-        let (width, left) = star_width(width_precision(&values, d.width)?).ok_or(EOVERFLOW)?;
-        let prec = match d.prec {
-            Some(Field::Overflow) if ignores_overflow(d.conv) => None,
-            Some(f) => usize::try_from(width_precision(&values, f)?).ok(),
-            None => None,
-        };
-        if let Some(p) = prec
-            && matches!(
-                d.conv,
-                b'd' | b'i'
-                    | b'o'
-                    | b'u'
-                    | b'x'
-                    | b'X'
-                    | b'p'
-                    | b'f'
-                    | b'F'
-                    | b'e'
-                    | b'E'
-                    | b'a'
-                    | b'A'
-            )
-            && !width_fits(p, out.len)
-        {
-            return Err(EOVERFLOW);
-        }
-        let sp = Spec {
-            flags: d.flags | if left { LEFT } else { 0 },
-            width,
-            prec,
-            len: d.len,
-            conv: d.conv,
-        };
-        if sp.conv != b'n' && !width_fits(width, out.len) {
-            return Err(EOVERFLOW);
-        }
-        let arg = if d.conv == b'm' {
-            Value::Pointer(message())
-        } else {
-            selected(&values, d.pos)?
-        };
-        let wide = super::narrow_wide::route(sp.conv, sp.len);
-        match arg {
-            Value::Word(v) if wide == 1 => super::narrow_wide::character(&sp, out, v as i32)?,
-            Value::Pointer(p) if wide == 2 => super::narrow_wide::string(&sp, out, p.cast())?,
-            Value::Word(v) if d.conv == b'c' => sp.pad_word(out, &(v as u8), 1)?,
-            Value::Word(v) => sp.integer(out, narrow(sp.len, v, matches!(sp.conv, b'd' | b'i')))?,
-            Value::Pointer(p) if d.conv == b'n' => save_count(p, d.len, out.len)?,
-            Value::Pointer(p) if d.conv == b'p' => sp.integer(out, p.expose_provenance() as u64)?,
-            Value::Pointer(p) => {
-                let s = if p.is_null() {
-                    c"(null)".as_ptr().cast()
-                } else {
-                    p
-                };
-                let n = unsafe { str_len(s, sp.prec.unwrap_or(usize::MAX)) };
-                sp.pad_word(out, s, n)?;
+        let kind=super::narrow_wide::route(sp.conv,sp.len);
+        match selected(&values,d.pos)? {
+            Value::Word(v)=>{
+                if kind==1 {super::narrow_wide::character(&sp,out,v as i32)?;}
+                else if d.conv==b'c' {sp.pad_word(out,&[v as u8])?;}
+                else {sp.integer(out,narrow(sp.len,v,matches!(sp.conv,b'd'|b'i')))?;}
             }
-            Value::Float(v) => sp.floating(out, v, true)?,
-            Value::Extended(sig, se) => sp.floating80(out, sig, se)?,
-            Value::Unused => return Err(EINVAL),
+            Value::Pointer(p)=>{
+                if kind==2 {unsafe{super::narrow_wide::string(&sp,out,p as *const i32)}?;}
+                else if d.conv==b'n' {unsafe{save_count(p,d.len,len)}?;}
+                else if d.conv==b'p' {sp.integer(out,address(p))?;}
+                else {sp.pad_word(out,unsafe{word(p,limit)})?;}
+            }
+            Value::Float(v)=>double(&sp,out,v)?,
+            Value::Extended(sig,se)=>long_double(&sp,out,sig,se)?,
+            Value::Unused=>return Err(EINVAL),
         }
     }
+}
 }

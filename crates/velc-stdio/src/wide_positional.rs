@@ -1,13 +1,16 @@
 //! Bounded POSIX wide positional argument planning. Plan validation completes
 //! before the format can write any output or consume caller argument storage.
-#![allow(clippy::manual_range_contains)]
+#![allow(clippy::collapsible_if, clippy::manual_range_contains)]
+use super::super::super::caller::{at, at_mut};
 use super::*;
-use vstd::prelude::*;
-const NL_ARGMAX: usize = 9;
-#[derive(Clone, Copy, PartialEq, Eq)]
-#[repr(u8)]
+unsafe extern "C" {
+    fn wcschr(s: *const i32, c: i32) -> *const i32;
+}
+verus! {
+const NL_ARGMAX:usize=9;
+#[derive(Clone,Copy)]
 pub(super) enum Kind {
-    Empty = 0,
+    Empty,
     Int,
     Word,
     Double,
@@ -20,16 +23,37 @@ pub(super) enum Kind {
     Count32,
     Count64,
 }
-#[derive(Clone, Copy)]
+impl Kind {
+    /// The kinds that are pointers come last.
+    #[inline(always)]
+    pub(super) fn code(self)->(r:u8)
+        ensures r==0 <==> self is Empty,
+    {
+        match self {
+            Kind::Empty=>0,
+            Kind::Int=>1,
+            Kind::Word=>2,
+            Kind::Double=>3,
+            Kind::Extended=>4,
+            Kind::Pointer=>5,
+            Kind::Bytes=>6,
+            Kind::Wide=>7,
+            Kind::Count8=>8,
+            Kind::Count16=>9,
+            Kind::Count32=>10,
+            Kind::Count64=>11,
+        }
+    }
+}
+#[derive(Clone,Copy)]
 enum Value {
     Empty,
     Int(i32),
     Word(u64),
     Double(u64),
-    Extended(super::Significand, u16),
+    Extended(Significand,u16),
     Pointer(*const u8),
 }
-verus! {
 fn position_slot(n:u8)->(r:Option<usize>)
  ensures r.is_some()==(1<=n<=9),
    r.is_some() ==> r.unwrap() as int==n as int-1 && r.unwrap()<9
@@ -43,168 +67,183 @@ fn position_mode(old:u8,index:u8)->(r:Option<u8>)
 fn position_type_admits(old:u8,new:u8)->(r:bool)
  ensures r==(old==0||old==new||(old>=5&&new>=5))
 {old==0||old==new||(old>=5&&new>=5)}
-}
-pub(super) struct Plan {
-    kinds: [Kind; NL_ARGMAX],
-    high: usize,
-    mode: u8,
+
+struct Plan {
+    kinds:[Kind;NL_ARGMAX],
+    high:usize,
+    mode:u8,
 }
 impl Plan {
-    fn add(&mut self, pos: u8, kind: Kind) -> Res {
-        self.mode = position_mode(self.mode, pos).ok_or(EINVAL)?;
-        if pos != 0 {
-            let i = position_slot(pos).ok_or(EINVAL)?;
-            let old = self.kinds.get_mut(i).ok_or(EINVAL)?;
-            if !position_type_admits(*old as u8, kind as u8) {
-                return Err(EINVAL);
-            }
-            *old = kind;
-            self.high = self.high.max(i + 1);
-        }
+    spec fn fits(self)->bool {self.high<=NL_ARGMAX && self.mode<=2}
+    fn add(&mut self,pos:u8,kind:Kind)->(r:Res)
+        requires old(self).fits(),
+        ensures final(self).fits(),
+    {
+        self.mode=match position_mode(self.mode,pos) {Some(m)=>m,None=>return Err(EINVAL)};
+        if pos==0 {return Ok(());}
+        let Some(i)=position_slot(pos) else {return Err(EINVAL);};
+        if !position_type_admits(self.kinds[i].code(),kind.code()) {return Err(EINVAL);}
+        self.kinds[i]=kind;
+        if self.high<i+1 {self.high=i+1;}
         Ok(())
     }
-    fn add_spec(&mut self, s: &Directive) -> Res {
-        if let Field::Star(i) = s.width {
-            self.add(i, Kind::Int)?;
+    fn add_spec(&mut self,s:&Directive)->(r:Res)
+        requires old(self).fits(),
+        ensures final(self).fits(),
+    {
+        if let Field::Star(i)=s.width {self.add(i,Kind::Int)?;}
+        if let Some(Field::Star(i))=s.prec {self.add(i,Kind::Int)?;}
+        let ty=s.arg_kind()?;
+        if ty.code()==0 {
+            return if s.index!=0 {Err(EINVAL)} else {Ok(())};
         }
-        if let Some(Field::Star(i)) = s.prec {
-            self.add(i, Kind::Int)?;
+        self.add(s.index,ty)
+    }
+    /// Every argument up to the last one has a kind.
+    fn complete(&self)->(r:bool)
+        requires self.fits(),
+        ensures r==forall |i:int| 0<=i<self.high ==> !(#[trigger] self.kinds[i] is Empty),
+    {
+        let mut i=0;
+        while i<self.high
+            invariant i<=self.high<=NL_ARGMAX,forall |j:int| 0<=j<i ==> !(#[trigger] self.kinds[j] is Empty),
+            decreases self.high-i,
+        {
+            if at(&self.kinds,i).code()==0 {return false;}
+            i+=1;
         }
-        let ty = s.arg_kind()?;
-        if ty == Kind::Empty {
-            if s.index != 0 {
-                return Err(EINVAL);
-            }
-        } else {
-            self.add(s.index, ty)?;
-        }
-        Ok(())
+        true
     }
 }
+/// The arguments, in their order or by position.
 pub(super) struct Access<'a> {
-    seq: &'a mut VaList,
-    stored: Option<[Value; NL_ARGMAX]>,
+    seq:&'a mut Args,
+    stored:Option<[Value;NL_ARGMAX]>,
 }
-impl<'a> Access<'a> {
-    /// The reference checks a format up to the first conversion that takes an
-    /// argument before it writes anything.
-    fn sequential(fmt: *const i32, seq: &'a mut VaList) -> Result<Self, i32> {
-        let mut s = Source(fmt);
-        while let Some(d) = s.next_directive()? {
-            if d.arg_kind()? != Kind::Empty {
+/// Only such a format can have positions.
+#[verifier::external_body]
+fn has_dollar(fmt:&Text<'_,i32>)->bool {
+    // SAFETY: a string that ends.
+    !unsafe{wcschr(fmt.place(),i32::from(b'$'))}.is_null()
+}
+/// The reference checks a format up to the first conversion that takes an
+/// argument before it writes anything.
+fn sequential(fmt:&Text<'_,i32>)->Res {
+    let mut s=Source(fmt.again());
+    loop
+        decreases s.left(),
+    {
+        let Some(d)=s.next_directive()? else {return Ok(());};
+        if d.arg_kind()?.code()!=0 {return Ok(());}
+        if d.index!=0 {return Err(EINVAL);}
+    }
+}
+/// The kinds of the arguments, or none if the format has no positions.
+fn positions(fmt:&Text<'_,i32>)->(r:Result<Option<Plan>,i32>)
+    ensures r matches Ok(Some(plan)) ==> plan.fits(),
+{
+    let mut plan=Plan{kinds:[Kind::Empty;NL_ARGMAX],high:0,mode:0};
+    let mut s=Source(fmt.again());
+    // Avoid a preflight error changing normal sequential formatting merely
+    // because its literal text happened to contain a dollar sign.
+    let mut seen=false;
+    loop
+        invariant plan.fits(),
+        decreases s.left(),
+    {
+        let d=match s.next_directive() {
+            Ok(Some(d))=>d,
+            Ok(None)=>break,
+            Err(e)=>{
+                if seen {return Err(e);}
                 break;
             }
-            if d.index != 0 {
-                return Err(EINVAL);
-            }
-        }
-        Ok(Self { seq, stored: None })
-    }
-    pub(super) fn new(fmt: *const i32, seq: &'a mut VaList) -> Result<Self, i32> {
-        if unsafe { wcschr(fmt, i32::from(b'$')) }.is_null() {
-            return Self::sequential(fmt, seq);
-        }
-        let mut plan = Plan {
-            kinds: [Kind::Empty; NL_ARGMAX],
-            high: 0,
-            mode: 0,
         };
-        let mut s = Source(fmt);
-        // Avoid a preflight error changing normal sequential formatting merely
-        // because its literal text happened to contain a dollar sign.
-        let mut seen_pos = false;
-        loop {
-            let d = match s.next_directive() {
-                Ok(Some(d)) => d,
-                Ok(None) => break,
-                Err(e) if seen_pos => return Err(e),
-                Err(_) => break,
-            };
-            seen_pos |=
-                d.index != 0 || d.width.is_indexed() || d.prec.is_some_and(Field::is_indexed);
-            if let Err(e) = plan.add_spec(&d) {
-                if seen_pos {
-                    return Err(e);
-                }
-                break;
-            }
+        if d.index!=0 || d.width.is_indexed() {seen=true;}
+        if let Some(f)=d.prec {
+            if f.is_indexed() {seen=true;}
         }
-        if !seen_pos {
-            return Self::sequential(fmt, seq);
+        if let Err(e)=plan.add_spec(&d) {
+            if seen {return Err(e);}
+            break;
         }
-        let mut a = Self { seq, stored: None };
-        let used = plan.kinds.get(..plan.high).ok_or(EINVAL)?;
-        if plan.mode != 2 || used.contains(&Kind::Empty) {
-            return Err(EINVAL);
-        }
-        let mut values = [Value::Empty; NL_ARGMAX];
-        for (slot, &k) in values.iter_mut().zip(used) {
-            *slot = match k {
-                Kind::Int => Value::Int(a.seq.int()?),
-                Kind::Word => Value::Word(a.seq.word()?),
-                Kind::Double => Value::Double(a.seq.double_bits()?),
-                Kind::Extended => {
-                    let (sig, se) = a.seq.long_double_bits();
-                    Value::Extended(sig, se)
-                }
-                Kind::Pointer
-                | Kind::Bytes
-                | Kind::Wide
-                | Kind::Count8
-                | Kind::Count16
-                | Kind::Count32
-                | Kind::Count64 => Value::Pointer(a.seq.pointer()?),
-                Kind::Empty => return Err(EINVAL),
-            };
-        }
-        a.stored = Some(values);
-        Ok(a)
     }
-    fn argument(&self, index: u8) -> Result<Option<Value>, i32> {
+    if !seen {return Ok(None);}
+    if plan.mode!=2 || !plan.complete() {return Err(EINVAL);}
+    Ok(Some(plan))
+}
+/// # Safety
+/// The format names the kinds of the arguments that the program gave.
+impl<'a> Access<'a> {
+    pub(super) unsafe fn new(fmt:&Text<'_,i32>,seq:&'a mut Args)->Result<Self,i32> {
+        let plan=if has_dollar(fmt) {positions(fmt)?} else {None};
+        let Some(plan)=plan else {
+            sequential(fmt)?;
+            return Ok(Self{seq,stored:None});
+        };
+        let mut values=[Value::Empty;NL_ARGMAX];
+        let mut i=0;
+        while i<plan.high
+            invariant plan.fits(),
+            decreases plan.high-i,
+        {
+            let value=match *at(&plan.kinds,i) {
+                Kind::Int=>Value::Int(unsafe{seq.int()}?),
+                Kind::Word=>Value::Word(unsafe{seq.word()}?),
+                Kind::Double=>Value::Double(unsafe{seq.double_bits()}?),
+                Kind::Extended=>{
+                    let (sig,se)=unsafe{seq.long_double_bits()};
+                    Value::Extended(sig,se)
+                }
+                Kind::Empty=>return Err(EINVAL),
+                _=>Value::Pointer(unsafe{seq.pointer()}?),
+            };
+            *at_mut(&mut values,i)=value;
+            i+=1;
+        }
+        Ok(Self{seq,stored:Some(values)})
+    }
+    /// The argument at a position, or none if they are taken in their order.
+    fn argument(&self,index:u8)->Result<Option<Value>,i32> {
         match &self.stored {
-            None if index == 0 => Ok(None),
-            Some(v) => Ok(Some(
-                *v.get(position_slot(index).ok_or(EINVAL)?).ok_or(EINVAL)?,
-            )),
-            _ => Err(EINVAL),
+            None=>if index==0 {Ok(None)} else {Err(EINVAL)},
+            Some(v)=>match position_slot(index) {Some(i)=>Ok(Some(v[i])),None=>Err(EINVAL)},
         }
     }
-    pub(super) fn int(&mut self, pos: u8) -> Result<i32, i32> {
+    pub(super) unsafe fn int(&mut self,pos:u8)->Result<i32,i32> {
         match self.argument(pos)? {
-            None => self.seq.int(),
-            Some(Value::Int(v)) => Ok(v),
-            _ => Err(EINVAL),
+            None=>unsafe{self.seq.int()},
+            Some(Value::Int(v))=>Ok(v),
+            _=>Err(EINVAL),
         }
     }
-    pub(super) fn word(&mut self, pos: u8) -> Result<u64, i32> {
+    pub(super) unsafe fn word(&mut self,pos:u8)->Result<u64,i32> {
         match self.argument(pos)? {
-            None => self.seq.word(),
-            Some(Value::Word(v)) => Ok(v),
-            _ => Err(EINVAL),
+            None=>unsafe{self.seq.word()},
+            Some(Value::Word(v))=>Ok(v),
+            _=>Err(EINVAL),
         }
     }
-    pub(super) fn double_bits(&mut self, pos: u8) -> Result<u64, i32> {
+    pub(super) unsafe fn double_bits(&mut self,pos:u8)->Result<u64,i32> {
         match self.argument(pos)? {
-            None => self.seq.double_bits(),
-            Some(Value::Double(v)) => Ok(v),
-            _ => Err(EINVAL),
+            None=>unsafe{self.seq.double_bits()},
+            Some(Value::Double(v))=>Ok(v),
+            _=>Err(EINVAL),
         }
     }
-    pub(super) fn long_double_bits(&mut self, pos: u8) -> Result<(super::Significand, u16), i32> {
+    pub(super) unsafe fn long_double_bits(&mut self,pos:u8)->Result<(Significand,u16),i32> {
         match self.argument(pos)? {
-            None => Ok(self.seq.long_double_bits()),
-            Some(Value::Extended(sig, se)) => Ok((sig, se)),
-            _ => Err(EINVAL),
+            None=>Ok(unsafe{self.seq.long_double_bits()}),
+            Some(Value::Extended(sig,se))=>Ok((sig,se)),
+            _=>Err(EINVAL),
         }
     }
-    pub(super) fn pointer(&mut self, pos: u8) -> Result<*const u8, i32> {
+    pub(super) unsafe fn pointer(&mut self,pos:u8)->Result<*const u8,i32> {
         match self.argument(pos)? {
-            None => self.seq.pointer(),
-            Some(Value::Pointer(v)) => Ok(v),
-            _ => Err(EINVAL),
+            None=>unsafe{self.seq.pointer()},
+            Some(Value::Pointer(v))=>Ok(v),
+            _=>Err(EINVAL),
         }
     }
 }
-unsafe extern "C" {
-    fn wcschr(s: *const i32, c: i32) -> *const i32;
 }

@@ -606,6 +606,103 @@ ROWS = [
     ("stdio", "wide_scan.rs", "set_contains", "||c==hi", ""),
     ("stdio", "wide_scan.rs", "text_extent", "Some(n*4)", "Some(n*2)"),
     ("stdio", "wide_scan.rs", "text_low", "used>cap-4", "used>=cap-4"),
+    # The array of a printf: each place once, and the zero.
+    ("stdio", "sink.rs", None, "", """fn twice(at: *mut u8, Tracked(grant): Tracked<&mut Grant>, Tracked(cells): Tracked<&mut Cells<u8>>)
+    requires old(grant).at::<u8>() == at, old(grant).next::<u8>() == 1, old(grant).cap::<u8>() == 1, stored(*old(cells), at, 1),
+{
+    let more = claim::<u8>(Ghost(1), Tracked(grant));
+}"""),
+    ("stdio", "sink.rs", None, "", """fn again<'a>(array: Array<'a, u8>)
+    requires array.all().len() == 1, array.most() == 1,
+{
+    let mut array = array;
+    array.push(1, 0);
+}"""),
+    ("stdio", "sink.rs", "reach", "claim::<T>(Ghost(n),", "claim::<T>(Ghost(n-1),"),
+    ("stdio", "sink.rs", "add_one", "put(at,k,v,", "put(at,0,v,"),
+    ("stdio", "sink.rs", "add_bytes", "copy(from,at,k,", "copy(from,at,0,"),
+    ("stdio", "sink.rs", "add_equal", "set_bytes(at,k,b,n,", "set_bytes(at,k,b,n-1,"),
+    ("stdio", "sink.rs", "rest", "cap:self.cap-k,", "cap:self.cap,"),
+    ("stdio", "sink.rs", "rest", "self.at.addr()+k)", "self.at.addr()+k-1)"),
+    ("stdio", "sink.rs", "widen", "self.push(k+i,from[i] as i32);", "self.push(k+i,from[0] as i32);"),
+    ("stdio", "sink.rs", "put_bytes", "if part.len()!=0 {a.store(at,part);}", "a.store(at,s);"),
+    ("stdio", "sink.rs", "put_unit", "if fits {a.push(at,c);}", "a.push(at,c);"),
+    ("stdio", "sink.rs", "put_equal", "if k!=0 {a.widen_equal(at,b,k);}", ""),
+    ("stdio", "sink.rs", "piece", "head(s,n)", "s"),
+    ("stdio", "sink.rs", "fill", "left-=k;", "left-=k-1;"),
+    ("stdio", "sink.rs", "terminate", "a.push(i,0);\n                    assert(a.all()==narrowed(", "a.push(len,0);\n                    assert(a.all()==narrowed("),
+    ("stdio", "sink.rs", "admits", "append(self.len,n,0).is_none()", "append(0,n,0).is_none()"),
+    # The parts of an integer, and the sizes of a conversion.
+    ("stdio", "stdio.rs", "read", "if left {flags|=LEFT;}\n            w", "given as usize"),
+    ("stdio", "stdio.rs", "pad_word", "if self.flags&LEFT!=0 {out.repeat(b' ',padding)?;}", "if self.flags&LEFT==0 {out.repeat(b' ',padding)?;}"),
+    ("stdio", "stdio.rs", "sign", "if negative {&[b'-']}", "if negative {&[b'+']}"),
+    ("stdio", "stdio.rs", "sign", "self.conv==b'x' && self.flags&ALT!=0", "self.conv==b'x'"),
+    ("stdio", "stdio.rs", "integer", "b'o'=>8,", "b'o'=>10,"),
+    ("stdio", "stdio.rs", "integer", "!precise||wanted!=0||ptr);", "true);"),
+    ("stdio", "stdio.rs", "integer", "self.flags&(ZERO|LEFT)==ZERO && !precise", "self.flags&(ZERO|LEFT)==ZERO"),
+    ("stdio", "stdio.rs", "integer", "base==8&&self.flags&ALT!=0", "false"),
+    ("stdio", "stdio.rs", "integer", "z-inner,inner,digits", "z,inner,digits"),
+    ("stdio", "stdio.rs", "field", "        out.bytes(prefix)?;\n        out.repeat(b'0',fill)?;", "        out.repeat(b'0',fill)?;\n        out.bytes(prefix)?;"),
+    ("stdio", "stdio.rs", "given_precision", "if p<0 {None} else {Some(p as usize)},\n{if p<0 {None}", "if p<0 {None} else {Some(p as usize)},\n{if p<=0 {None}"),
+    ("stdio", "stdio.rs", "word/1", "if limit<null.len() {head(null,limit)} else {null}", "null"),
+    # Strings and counts of the program.
+    ("stdio", "arguments.rs", "string", "view(at,len,cells)", "view(at,len+1,cells)"),
+    ("stdio", "arguments.rs", "save_count", "p as *mut u16,1)}", "p as *mut u16,0)}"),
+    ("stdio", "arguments.rs", "save_count", "to.set(0,count as u8);", "to.set(1,count as u8);"),
+    ("stdio", "narrow_wide.rs", "item", "at.addr()+i*4", "at.addr()+i"),
+    ("stdio", "narrow_wide.rs", "item", "at.addr()+i*4", "at.addr()+i*4+4"),
+    ("stdio", "narrow_wide.rs", "string", "while can_read(bytes,limit)", "while can_read(bytes,limit.saturating_add(1))"),
+    ("stdio", "narrow_wide.rs", "string", "if c==0 {break;}", ""),
+    ("stdio", "narrow_wide.rs", "string", "Projection::Stop=>break,", "Projection::Stop=>{count+=1;continue;}"),
+    ("stdio", "narrow_wide.rs", "encoded", "return Ok(([b,0,0,0],1));", "return Ok(([b,0,0,0],2));"),
+    ("stdio", "pos_printf.rs", "position", "    Ok(Some(i))\n", "    Ok(Some(i-1))\n"),
+    ("stdio", "pos_printf.rs", "position", "if !single {return Err(EINVAL);}\n    let Some(i)=digit_pos(first) else {return Err(EINVAL);};",
+     "let i=(first-b'0') as usize;"),
+    ("stdio", "pos_printf.rs", "mark", "self.top=high;", "self.top=high+1;"),
+    ("stdio", "pos_printf.rs", "values", "while i<=MAX_POSITION\n", "while i<=MAX_POSITION+1\n"),
+    ("stdio", "pos_printf.rs", "selected", "if i<=MAX_POSITION {Ok(values[i])} else {Err(EINVAL)}", "Ok(values[i])"),
+    ("stdio", "pos_printf.rs", "render", "if sp.conv!=b'n' && !width_fits(width,len) {return Err(EOVERFLOW);}", "let sp=Spec{width:width+1,..sp};"),
+    ("stdio", "pos_printf.rs", "plan", "        let b=input.pop();\n        if b==0 {break;}", "        let b=input.pop();\n        if b==0 {continue;}"),
+    # The array of strfmon, piece by piece.
+    ("stdio", "monetary.rs", "fill", "array=array.rest(1);", ""),
+    ("stdio", "monetary.rs", "fill", "if array.cap()==0 {break;}", ""),
+    ("stdio", "monetary.rs", "fill", "printed.is_err() || len>=cap", "printed.is_err()"),
+    ("stdio", "monetary.rs", "fill", "all.push(if len<cap {len} else {cap-1},0);", "all.push(cap-1,0);"),
+    ("stdio", "monetary.rs", "flags", "_=>return Ok(left),", "_=>{}"),
+    ("stdio", "monetary.rs", "directive", "Some(x)=>Ok(x)", "Some(x)=>Ok((x.0,-1))"),
+    # The wide formats, and the strings that they print.
+    ("stdio", "wide_print.rs", None, "", """fn beyond(at: *const u8, Tracked(s): Tracked<&mut Letters<'_>>)
+    requires old(s).is(at, 1, 0, 0),
+{
+    let first = byte(at, 0, Tracked(s));
+    let second = byte(at, 1, Tracked(s));
+}"""),
+    ("stdio", "wide_print.rs", None, "", """fn behind(at: *const u8, Tracked(s): Tracked<&mut Letters<'_>>)
+    requires old(s).is(at, 9, 0, 0), old(s).state() is None,
+{
+    let first = byte(at, 0, Tracked(s));
+    if single(first, Tracked(s)) { let second = byte(at, 1, Tracked(s)); }
+}"""),
+    ("stdio", "wide_print.rs", "advance", "if c!=0 {self.0.skip();}", "self.0.skip();"),
+    ("stdio", "wide_print.rs", "digit_run", "            self.advance();\n", ""),
+    ("stdio", "wide_print.rs", "argument_index", "c<b'0' || c>b'9' || ", ""),
+    ("stdio", "wide_print.rs", "wchar", "out.unit(c)", "out.unit(c&127)"),
+    ("stdio", "wide_print.rs", "byte", "at.addr()+i)", "at.addr()+i+1)"),
+    ("stdio", "wide_print.rs", "narrow_char", "if first==0 {return Ok(None);}", ""),
+    ("stdio", "wide_print.rs", "narrow_char", "Some((first as i32,i+1))", "Some((first as i32,i))"),
+    ("stdio", "wide_print.rs", "long_char", "if b==0 {return Err(EILSEQ);}", ""),
+    ("stdio", "wide_print.rs", "long_char", "k!=usize::MAX-1 || p-i==3", "p-i==3"),
+    ("stdio", "wide_print.rs", "long_char", "let mut state=[0u32;2];", "let mut state=[1u32;2];"),
+    ("stdio", "wide_print.rs", "narrow_string", "while chars<lim\n", "while chars<=lim\n"),
+    ("stdio", "wide_print.rs", "narrow_string", "if open && sp.prec.is_none() && byte", "if open && byte"),
+    ("stdio", "wide_print.rs", "wide_string", "if s.item(n)==0 {break;}", ""),
+    ("stdio", "wide_print.rs", "wide_string", "if sp.prec.is_none() && n==lim", "if n==lim"),
+    ("stdio", "wide_print.rs", "wide_format", "if debit>len {return Err(EINVAL);}", ""),
+    ("stdio", "wide_print.rs", "to_array", "Some(count)", "Some(count+1)"),
+    ("stdio", "wide_positional.rs", "add", "if self.high<i+1 {self.high=i+1;}", "self.high=self.high+1;"),
+    ("stdio", "wide_positional.rs", "complete", "self.kinds,i).code()==0 {return false;}", "self.kinds,i).code()==1 {return false;}"),
+    ("stdio", "wide_positional.rs", "complete", "while i<self.high\n", "while i+1<self.high\n"),
+    ("stdio", "wide_positional.rs", "new", "while i<plan.high\n", "while i<=plan.high\n"),
     ("strtod", "limbs.rs", "divide_step", "(limb/power+carry,", "(limb/power,"),
     ("strtod", "limbs.rs", "double_step", "+carry as u64;", ";"),
     ("strtod", "limbs.rs", "double_step", "if v>1000000000{", "if v>1000000001{"),

@@ -1,0 +1,712 @@
+//! Where the printf family puts its text: the array of a C caller, or a stream.
+//!
+//! A C caller of `sprintf` does not say how long its array is, and one of
+//! `snprintf` may give a size that no object has. What it promises is a place for
+//! each element of the output and for the zero behind it, but not more than the
+//! size it gave. `Grant` is this promise. It gives each element once.
+#![allow(
+    clippy::extra_unused_type_parameters,
+    clippy::len_zero,
+    clippy::match_like_matches_macro
+)] // as the verifier reads them
+use super::caller::{Cells, copy, head, put};
+#[cfg(verus_keep_ghost)]
+use super::caller::{holds, inside, place, width};
+#[cfg(verus_keep_ghost)]
+use super::output_bounds::MAX;
+use super::output_bounds::{append, nul_at};
+use super::streams::{__errno_location, File, output, wide_streams};
+use core::{marker::PhantomData, ptr};
+use vstd::prelude::*;
+#[cfg(verus_keep_ghost)]
+use vstd::raw_ptr::MemContents;
+
+verus! {
+
+pub(super) const EOVERFLOW:i32=75;
+
+/// The elements of the array at `at` from `next` on, of which there are `cap`
+/// with those before, or as many as the output and its zero need.
+#[verifier::external_body]
+pub(super) tracked struct Grant {}
+/// Nothing is known for another type than that of the elements.
+impl Grant {
+    uninterp spec fn at<T>(self)->*mut T;
+    uninterp spec fn cap<T>(self)->int;
+    uninterp spec fn next<T>(self)->int;
+}
+/// The array of a C caller.
+///
+/// # Safety
+/// `at` is an array, aligned, with a place for each element of the output and for
+/// the zero behind it, but at most `cap`. They need not have a value, and nobody
+/// else uses them. If `cap` is zero, `at` is not used.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn grant<T>(at:*mut T,cap:usize)->(r:Tracked<Grant>)
+    ensures r@.at::<T>()==at,r@.cap::<T>()==cap,r@.next::<T>()==0,
+{
+    let _=(at,cap);
+    Tracked::assume_new()
+}
+/// The places of the next `n` elements of the output, or of the zero behind it. How
+/// long an output gets is not known, so the caller promises it for each piece.
+#[verifier::external_body]
+#[inline(always)]
+fn claim<T>(Ghost(n):Ghost<int>,Tracked(grant):Tracked<&mut Grant>)->(r:Tracked<Cells<T>>)
+    requires 0<=n,old(grant).next::<T>()+n<=old(grant).cap::<T>(),
+    ensures
+        final(grant).at::<T>()==old(grant).at::<T>(),final(grant).cap::<T>()==old(grant).cap::<T>(),
+        final(grant).next::<T>()==old(grant).next::<T>()+n,
+        n>0 ==> old(grant).at::<T>()@.addr+final(grant).next::<T>()*width::<T>()<=usize::MAX,
+        r@.map.dom()==vstd::set_lib::set_int_range(old(grant).next::<T>(),final(grant).next::<T>()),
+        forall |i:int| old(grant).next::<T>()<=i<final(grant).next::<T>() ==>
+            (#[trigger] r@.map[i]).ptr()==place(old(grant).at::<T>(),i),
+    opens_invariants none
+    no_unwind
+{
+    Tracked::assume_new()
+}
+
+/// The elements that are not given yet, as an array of their own.
+#[verifier::external_body]
+#[inline(always)]
+fn others<T>(Tracked(grant):Tracked<Grant>)->(r:Tracked<Grant>)
+    requires 0<grant.next::<T>()<=grant.cap::<T>(),
+    ensures
+        r@.at::<T>()==place(grant.at::<T>(),grant.next::<T>()),r@.cap::<T>()==grant.cap::<T>()-grant.next::<T>(),r@.next::<T>()==0,
+{
+    Tracked::assume_new()
+}
+
+/// The array that gets the output. The elements so far have a value.
+pub(super) struct Array<'a,T> {
+    at:*mut T,
+    cap:usize,
+    grant:Tracked<Grant>,
+    #[allow(dead_code)] // Only the proof reads it.
+    cells:Tracked<Cells<T>>,
+    life:PhantomData<&'a mut T>,
+}
+/// The first `n` elements at `at` are here and have a value.
+spec fn stored<T>(cells:Cells<T>,at:*mut T,n:int)->bool {
+    &&& n>0 ==> holds(cells,at,n)
+    &&& forall |i:int| 0<=i<n ==> (#[trigger] cells.map[i]).is_init()
+}
+/// They have these values.
+spec fn values<T>(cells:Cells<T>,n:int)->Seq<T> {Seq::new(n as nat,|i:int| cells.map[i].value())}
+
+/// The right to `n` more elements.
+#[inline(always)]
+fn reach<T>(Ghost(at):Ghost<*mut T>,Ghost(n):Ghost<int>,Tracked(grant):Tracked<&mut Grant>,
+    Tracked(cells):Tracked<&mut Cells<T>>)
+    requires
+        0<n,old(grant).next::<T>()+n<=old(grant).cap::<T>(),old(grant).at::<T>()==at,
+        0<=old(grant).next::<T>(),stored(*old(cells),at,old(grant).next::<T>()),
+    ensures
+        final(grant).at::<T>()==at,final(grant).cap::<T>()==old(grant).cap::<T>(),
+        final(grant).next::<T>()==old(grant).next::<T>()+n,
+        holds(*final(cells),at,final(grant).next::<T>()),
+        forall |i:int| 0<=i<old(grant).next::<T>() ==> #[trigger] final(cells).map[i]==old(cells).map[i],
+    opens_invariants none
+    no_unwind
+{
+    let ghost used=grant.next::<T>();
+    let Tracked(more)=claim::<T>(Ghost(n),Tracked(grant));
+    proof {
+        let tracked Cells{map}=more;
+        cells.map.tracked_union_prefer_right(map);
+        assert forall |i:int| 0<=i<used+n implies
+            #[trigger] cells.map.dom().contains(i) && cells.map[i].ptr()==place(at,i) by {}
+    }
+}
+/// `memset` of `n` bytes from element `k` on.
+#[verifier::external_body]
+#[inline(always)]
+fn set_bytes(at:*mut u8,k:usize,b:u8,n:usize,Tracked(cells):Tracked<&mut Cells<u8>>)
+    requires holds(*old(cells),at,k+n),
+    ensures
+        holds(*final(cells),at,k+n),
+        forall |i:int| 0<=i<k+n ==> (#[trigger] final(cells).map[i]).opt_value()
+            ==if k<=i {MemContents::Init(b)} else {old(cells).map[i].opt_value()},
+    opens_invariants none
+    no_unwind
+{
+    // SAFETY: the precondition.
+    unsafe{ptr::write_bytes(at.add(k),b,n)}
+}
+
+/// Element `k` gets a value.
+#[inline(always)]
+fn add_one<T>(at:*mut T,k:usize,v:T,Tracked(grant):Tracked<&mut Grant>,Tracked(cells):Tracked<&mut Cells<T>>)
+    requires
+        0<1,old(grant).at::<T>()==at,old(grant).next::<T>()==k,k+1<=old(grant).cap::<T>(),stored(*old(cells),at,k as int),
+    ensures
+        final(grant).at::<T>()==at,final(grant).cap::<T>()==old(grant).cap::<T>(),final(grant).next::<T>()==k+1,
+        stored(*final(cells),at,k+1),
+        values(*final(cells),k+1)==values(*old(cells),k as int).push(v),
+    opens_invariants none
+    no_unwind
+{
+    let ghost before=*cells;
+    reach::<T>(Ghost(at),Ghost(1),Tracked(grant),Tracked(cells));
+    put(at,k,v,Ghost(k+1),Tracked(cells));
+    proof {assert(values(*cells,k+1)=~=values(before,k as int).push(v));}
+}
+/// These bytes are the elements from `k` on.
+#[inline(always)]
+fn add_bytes(at:*mut u8,k:usize,from:&[u8],Tracked(grant):Tracked<&mut Grant>,Tracked(cells):Tracked<&mut Cells<u8>>)
+    requires
+        0<from.len(),old(grant).at::<u8>()==at,old(grant).next::<u8>()==k,k+from.len()<=old(grant).cap::<u8>(),stored(*old(cells),at,k as int),
+    ensures
+        final(grant).at::<u8>()==at,final(grant).cap::<u8>()==old(grant).cap::<u8>(),final(grant).next::<u8>()==k+from.len(),
+        stored(*final(cells),at,k+from.len()),
+        values(*final(cells),k+from.len())==values(*old(cells),k as int)+from@,
+    opens_invariants none
+    no_unwind
+{
+    let ghost before=*cells;
+    reach::<u8>(Ghost(at),Ghost(from.len() as int),Tracked(grant),Tracked(cells));
+    copy(from,at,k,Ghost(k+from.len()),Tracked(cells));
+    proof {assert(values(*cells,k+from.len())=~=values(before,k as int)+from@);}
+}
+/// `n` equal bytes are the elements from `k` on.
+#[inline(always)]
+fn add_equal(at:*mut u8,k:usize,b:u8,n:usize,Tracked(grant):Tracked<&mut Grant>,Tracked(cells):Tracked<&mut Cells<u8>>)
+    requires
+        0<n,old(grant).at::<u8>()==at,old(grant).next::<u8>()==k,k+n<=old(grant).cap::<u8>(),stored(*old(cells),at,k as int),
+    ensures
+        final(grant).at::<u8>()==at,final(grant).cap::<u8>()==old(grant).cap::<u8>(),final(grant).next::<u8>()==k+n,
+        stored(*final(cells),at,k+n),
+        values(*final(cells),k+n)==values(*old(cells),k as int)+Seq::new(n as nat,|i:int| b),
+    opens_invariants none
+    no_unwind
+{
+    let ghost before=*cells;
+    reach::<u8>(Ghost(at),Ghost(n as int),Tracked(grant),Tracked(cells));
+    set_bytes(at,k,b,n,Tracked(cells));
+    proof {assert(values(*cells,k+n)=~=values(before,k as int)+Seq::new(n as nat,|i:int| b));}
+}
+
+impl<'a,T> Array<'a,T> {
+    #[verifier::type_invariant]
+    spec fn valid(self) -> bool {
+        &&& self.grant@.at::<T>()==self.at
+        &&& self.grant@.cap::<T>()==self.cap
+        &&& 0<=self.grant@.next::<T>()<=self.cap
+        &&& stored(self.cells@,self.at,self.grant@.next::<T>())
+    }
+    /// What was put here.
+    pub(super) closed spec fn all(self)->Seq<T> {values(self.cells@,self.grant@.next::<T>())}
+    /// How many elements there can be.
+    pub(super) closed spec fn most(self)->int {self.cap as int}
+
+    /// # Safety
+    /// As for `grant`.
+    #[inline(always)]
+    pub(super) unsafe fn new(at:*mut T,cap:usize)->(r:Self)
+        ensures r.most()==cap,r.all()==Seq::<T>::empty(),
+    {
+        let grant=unsafe{grant::<T>(at,cap)};
+        let ghost start=grant@;
+        let Tracked(mut grant)=grant;
+        let cells=claim::<T>(Ghost(0),Tracked(&mut grant));
+        let r=Self{at,cap,grant:Tracked(grant),cells,life:PhantomData};
+        proof {assert(r.all()=~=Seq::<T>::empty());}
+        r
+    }
+    /// All of a slice.
+    #[verifier::external_body]
+    #[inline(always)]
+    pub(super) fn over(data:&'a mut [T])->(r:Self)
+        ensures r.most()==old(data).len(),r.all()==Seq::<T>::empty(),
+    {
+        // SAFETY: nobody else uses the slice during `'a`.
+        unsafe{Self::new(data.as_mut_ptr(),data.len())}
+    }
+    #[inline(always)]
+    pub(super) fn cap(&self)->(r:usize)
+        ensures r==self.most(),
+        opens_invariants none
+        no_unwind
+    {self.cap}
+    /// Stores the next element.
+    #[inline(always)]
+    pub(super) fn push(&mut self,k:usize,v:T)
+        requires k==old(self).all().len(),k<old(self).most(),
+        ensures final(self).all()==old(self).all().push(v),final(self).most()==old(self).most(),
+        opens_invariants none
+        no_unwind
+    {
+        proof {use_type_invariant(&*self);}
+        add_one::<T>(self.at,k,v,Tracked(self.grant.borrow_mut()),Tracked(self.cells.borrow_mut()));
+    }
+}
+impl<'a> Array<'a,u8> {
+    /// What is behind the first `k` elements, which are done.
+    #[inline(always)]
+    pub(super) fn rest(self,k:usize)->(r:Self)
+        requires k==self.all().len(),
+        ensures r.most()==self.most()-k,r.all()==Seq::<u8>::empty(),
+    {
+        broadcast use vstd::layout::layout_of_primitives;
+        proof {use_type_invariant(&self);}
+        if k==0 {
+            proof {assert(self.all()=~=Seq::<u8>::empty());}
+            return self;
+        }
+        proof {
+            assert(holds(self.cells@,self.at,k as int));
+            assert(k*width::<u8>()==k) by(nonlinear_arith) requires width::<u8>()==1;
+        }
+        let grant=others::<u8>(self.grant);
+        let ghost start=grant@;
+        let Tracked(mut grant)=grant;
+        let cells=claim::<u8>(Ghost(0),Tracked(&mut grant));
+        let at=self.at.with_addr(self.at.addr()+k);
+        assert(at==place(self.at,k as int));
+        let r=Self{at,cap:self.cap-k,grant:Tracked(grant),cells,life:PhantomData};
+        proof {assert(r.all()=~=Seq::<u8>::empty());}
+        r
+    }
+    /// Stores the next elements.
+    #[inline(always)]
+    fn store(&mut self,k:usize,from:&[u8])
+        requires k==old(self).all().len(),k+from.len()<=old(self).most(),
+        ensures final(self).all()==old(self).all()+from@,final(self).most()==old(self).most(),
+        opens_invariants none
+        no_unwind
+    {
+        proof {use_type_invariant(&*self);}
+        if from.len()==0 {
+            proof {assert(self.all()=~=old(self).all()+from@);}
+            return;
+        }
+        add_bytes(self.at,k,from,Tracked(self.grant.borrow_mut()),Tracked(self.cells.borrow_mut()));
+    }
+    /// Stores the same byte `n` times.
+    #[inline(always)]
+    fn store_equal(&mut self,k:usize,b:u8,n:usize)
+        requires k==old(self).all().len(),k+n<=old(self).most(),
+        ensures final(self).all()==old(self).all()+Seq::new(n as nat,|i:int| b),final(self).most()==old(self).most(),
+        opens_invariants none
+        no_unwind
+    {
+        proof {use_type_invariant(&*self);}
+        if n==0 {
+            proof {assert(self.all()=~=old(self).all()+Seq::new(n as nat,|i:int| b));}
+            return;
+        }
+        add_equal(self.at,k,b,n,Tracked(self.grant.borrow_mut()),Tracked(self.cells.borrow_mut()));
+    }
+}
+/// Each byte as a wide character.
+pub(super) open spec fn wide(s:Seq<u8>)->Seq<i32> {Seq::new(s.len(),|i:int| s[i] as i32)}
+/// The same character `n` times.
+pub(super) open spec fn spread(b:u8,n:int)->Seq<i32> {Seq::new(n as nat,|i:int| b as i32)}
+/// Each character as a byte.
+pub(super) open spec fn narrowed(s:Seq<i32>)->Seq<u8> {Seq::new(s.len(),|i:int| s[i] as u8)}
+
+impl<'a> Array<'a,i32> {
+    /// Stores ASCII characters as the next elements.
+    #[inline(always)]
+    fn widen(&mut self,k:usize,from:&[u8])
+        requires k==old(self).all().len(),k+from.len()<=old(self).most(),
+        ensures final(self).all()==old(self).all()+wide(from@),final(self).most()==old(self).most(),
+        opens_invariants none
+        no_unwind
+    {
+        let n=from.len();
+        let mut i=0;
+        while i<n
+            invariant
+                n==from.len(),i<=n,k==old(self).all().len(),k+n<=self.most(),self.most()==old(self).most(),
+                self.all()==old(self).all()+wide(from@.take(i as int)),
+            decreases n-i,
+        {
+            let ghost before=self.all();
+            self.push(k+i,from[i] as i32);
+            proof {assert(self.all()=~=old(self).all()+wide(from@.take(i+1)));}
+            i+=1;
+        }
+        proof {
+            assert(from@.take(n as int)=~=from@);
+            assert(self.all()=~=old(self).all()+wide(from@));
+        }
+    }
+    /// Stores the same character `n` times.
+    #[inline(always)]
+    fn widen_equal(&mut self,k:usize,b:u8,n:usize)
+        requires k==old(self).all().len(),k+n<=old(self).most(),
+        ensures final(self).all()==old(self).all()+spread(b,n as int),final(self).most()==old(self).most(),
+        opens_invariants none
+        no_unwind
+    {
+        let mut i=0;
+        proof {assert(self.all()=~=old(self).all()+spread(b,0));}
+        while i<n
+            invariant
+                i<=n,k==old(self).all().len(),k+n<=self.most(),self.most()==old(self).most(),
+                self.all()==old(self).all()+spread(b,i as int),
+            decreases n-i,
+        {
+            self.push(k+i,b as i32);
+            proof {assert(self.all()=~=old(self).all()+spread(b,i+1));}
+            i+=1;
+        }
+    }
+}
+
+/// The bytes go to a stream, whose lock this thread has.
+#[verifier::external_body]
+#[inline(always)]
+fn send(f:&File,s:&[u8])
+    opens_invariants none
+    no_unwind
+{
+    output(f,s.as_ptr(),s.len());
+}
+/// A character, in the encoding of the stream.
+#[verifier::external_body]
+#[inline(always)]
+fn send_wide(f:&File,c:i32)
+    opens_invariants none
+    no_unwind
+{
+    wide_streams::put(f,c);
+}
+/// Whether a write failed.
+#[verifier::external_body]
+#[inline(always)]
+fn broken(f:&File)->bool
+    opens_invariants none
+    no_unwind
+{f.failed()}
+/// Whether the stream has a buffer that it writes to.
+#[verifier::external_body]
+#[inline(always)]
+fn started(f:&File)->bool {f.writes()}
+/// The error number of this thread.
+#[verifier::external_body]
+#[inline(always)]
+fn last_error()->i32 {
+    // SAFETY: the runtime owns one slot for each thread.
+    unsafe{*__errno_location()}
+}
+
+pub(super) enum Target<'a> {
+    Buffer(Array<'a,u8>),
+    Wide(Array<'a,i32>),
+    Stream(&'a File),
+}
+/// How much of an output with `len` elements an array of `cap` gets, without the zero.
+pub(super) open spec fn kept(len:int,cap:int)->int {
+    if cap<=0 {0} else if len<cap {len} else {cap-1}
+}
+impl<'a> Target<'a> {
+    /// Nothing was printed there.
+    pub(super) open spec fn empty(self)->bool {
+        match self {
+            Target::Buffer(a)=>a.all().len()==0,
+            Target::Wide(a)=>a.all().len()==0,
+            Target::Stream(_)=>true,
+        }
+    }
+    /// This is there after `text` was printed.
+    spec fn has(self,text:Seq<i32>)->bool {
+        match self {
+            Target::Buffer(a)=>a.all()==narrowed(text.take(kept(text.len() as int,a.most()))),
+            Target::Wide(a)=>a.all()==text.take(kept(text.len() as int,a.most())),
+            Target::Stream(_)=>true,
+        }
+    }
+    /// So many elements fit, with the zero.
+    spec fn most(self)->int {
+        match self {Target::Buffer(a)=>a.most(),Target::Wide(a)=>a.most(),Target::Stream(_)=>0}
+    }
+    #[inline(always)]
+    fn room(&self)->(r:usize)
+        ensures r==self.most(),
+    {match self {Target::Buffer(a)=>a.cap(),Target::Wide(a)=>a.cap(),Target::Stream(_)=>0}}
+    #[inline(always)]
+    fn is_stream(&self)->(r:bool)
+        ensures r==(self is Stream),
+    {match self {Target::Stream(_)=>true,_=>false}}
+    /// Prints `s`, of which `part` fits into an array.
+    #[inline(always)]
+    fn put_bytes(&mut self,len:&mut usize,next:usize,s:&[u8],part:&[u8],text:&mut Ghost<Seq<i32>>)
+        requires
+            old(self).has(old(text)@),*old(len)==old(text)@.len(),next==*old(len)+s.len(),next<=MAX,part.len()<=s.len(),part@==s@.take(part.len() as int),
+            kept(*old(len) as int,old(self).most())+part.len()==kept(next as int,old(self).most()),
+            part.len()>0 ==> kept(*old(len) as int,old(self).most())==*old(len),
+        ensures final(self).has(final(text)@),final(text)@==old(text)@+wide(s@),*final(len)==next,
+        opens_invariants none
+        no_unwind
+    {
+        let at= *len;
+        let ghost all=text@+wide(s@);
+        *text=Ghost(all);
+        *len=next;
+        match self {
+            Target::Buffer(a)=>{
+                if part.len()!=0 {a.store(at,part);}
+                proof {assert(a.all()=~=narrowed(all.take(kept(all.len() as int,a.most()))));}
+            }
+            Target::Wide(a)=>{
+                if part.len()!=0 {a.widen(at,part);}
+                proof {assert(a.all()=~=all.take(kept(all.len() as int,a.most())));}
+            }
+            Target::Stream(f)=>{
+                // Later output is dropped once a write failed.
+                if !broken(f) {send(f,s);}
+            }
+        }
+    }
+    /// Prints one character, which an array of bytes would get as a byte.
+    #[inline(always)]
+    fn put_unit(&mut self,len:&mut usize,next:usize,c:i32,fits:bool,text:&mut Ghost<Seq<i32>>)
+        requires
+            old(self).has(old(text)@),*old(len)==old(text)@.len(),next==*old(len)+1,next<=MAX,
+            kept(*old(len) as int,old(self).most())+(if fits {1int} else {0})==kept(next as int,old(self).most()),
+            fits ==> kept(*old(len) as int,old(self).most())==*old(len),
+        ensures final(self).has(final(text)@),final(text)@==old(text)@.push(c),*final(len)==next,
+        opens_invariants none
+        no_unwind
+    {
+        let at= *len;
+        let ghost all=text@.push(c);
+        *text=Ghost(all);
+        *len=next;
+        match self {
+            Target::Buffer(a)=>{
+                if fits {a.push(at,c as u8);}
+                proof {assert(a.all()=~=narrowed(all.take(kept(all.len() as int,a.most()))));}
+            }
+            Target::Wide(a)=>{
+                if fits {a.push(at,c);}
+                proof {assert(a.all()=~=all.take(kept(all.len() as int,a.most())));}
+            }
+            Target::Stream(f)=>{
+                if !broken(f) {send_wide(f,c);}
+            }
+        }
+    }
+    /// Stores `n` equal characters, of which `k` fit.
+    #[inline(always)]
+    fn put_equal(&mut self,len:&mut usize,next:usize,b:u8,k:usize,Ghost(n):Ghost<int>,text:&mut Ghost<Seq<i32>>)
+        requires
+            !(*old(self) is Stream),old(self).has(old(text)@),*old(len)==old(text)@.len(),next==*old(len)+n,next<=MAX,0<=k<=n,
+            kept(*old(len) as int,old(self).most())+k==kept(next as int,old(self).most()),
+            k>0 ==> kept(*old(len) as int,old(self).most())==*old(len),
+        ensures final(self).has(final(text)@),final(text)@==old(text)@+spread(b,n),*final(len)==next,
+        opens_invariants none
+        no_unwind
+    {
+        let at= *len;
+        let ghost all=text@+spread(b,n);
+        *text=Ghost(all);
+        *len=next;
+        match self {
+            Target::Buffer(a)=>{
+                if k!=0 {a.store_equal(at,b,k);}
+                proof {assert(a.all()=~=narrowed(all.take(kept(all.len() as int,a.most()))));}
+            }
+            Target::Wide(a)=>{
+                if k!=0 {a.widen_equal(at,b,k);}
+                proof {assert(a.all()=~=all.take(kept(all.len() as int,a.most())));}
+            }
+            Target::Stream(_)=>{}
+        }
+    }
+}
+/// The output of a printf: where it goes, and how long it would be there.
+pub(super) struct Out<'a> {
+    target:Target<'a>,
+    len:usize,
+    /// All of it, also what an array has no place for.
+    text:Ghost<Seq<i32>>,
+}
+impl<'a> Out<'a> {
+    #[verifier::type_invariant]
+    spec fn valid(self) -> bool {
+        &&& self.len<=MAX && self.text@.len()==self.len
+        &&& self.target.has(self.text@)
+    }
+    /// What was printed.
+    pub(super) closed spec fn text(self)->Seq<i32> {self.text@}
+    /// It counts as an `int`.
+    pub(super) proof fn limit(tracked &self)
+        ensures self.text().len()<=MAX,
+    {use_type_invariant(self);}
+
+    #[inline(always)]
+    pub(super) fn new(target:Target<'a>)->(r:Self)
+        requires target.empty(),
+        ensures r.text()==Seq::<i32>::empty(),
+    {
+        let ghost text=Seq::<i32>::empty();
+        let ghost to=target;
+        proof {
+            match to {
+                Target::Buffer(a)=>{assert(a.all()=~=narrowed(text.take(0)));}
+                Target::Wide(a)=>{assert(a.all()=~=text.take(0));}
+                Target::Stream(_)=>{}
+            }
+        }
+        Self{target,len:0,text:Ghost(text)}
+    }
+    #[inline(always)]
+    pub(super) fn len(&self)->(r:usize)
+        ensures r==self.text().len(),r<=MAX,
+    {
+        proof {use_type_invariant(self);}
+        self.len
+    }
+    #[inline(always)]
+    pub(super) fn bytes(&mut self,s:&[u8])->(r:Result<(),i32>)
+        ensures match r {
+            Ok(_)=>final(self).text()==old(self).text()+wide(s@),
+            Err(e)=>e==EOVERFLOW && final(self).text()==old(self).text() && old(self).text().len()+s.len()>MAX,
+        },
+    {
+        // An empty piece can only start the writing of a stream.
+        if s.len()==0 {
+            let start=match &self.target {Target::Stream(f)=>!started(f),_=>false};
+            if !start {
+                proof {assert(self.text()=~=old(self).text()+wide(s@));use_type_invariant(&*self);}
+                return Ok(());
+            }
+        }
+        self.piece(s)
+    }
+    #[inline(always)]
+    fn piece(&mut self,s:&[u8])->(r:Result<(),i32>)
+        ensures match r {
+            Ok(_)=>final(self).text()==old(self).text()+wide(s@),
+            Err(e)=>e==EOVERFLOW && final(self).text()==old(self).text() && old(self).text().len()+s.len()>MAX,
+        },
+    {
+        proof {use_type_invariant(&*self);}
+        let Some((next,n))=append(self.len,s.len(),self.target.room()) else {return Err(EOVERFLOW);};
+        self.target.put_bytes(&mut self.len,next,s,head(s,n),&mut self.text);
+        Ok(())
+    }
+    /// Prints one wide character.
+    #[inline(always)]
+    pub(super) fn unit(&mut self,c:i32)->(r:Result<(),i32>)
+        ensures match r {
+            Ok(_)=>final(self).text()==old(self).text().push(c),
+            Err(e)=>e==EOVERFLOW && final(self).text()==old(self).text() && old(self).text().len()+1>MAX,
+        },
+    {
+        proof {use_type_invariant(&*self);}
+        let Some((next,k))=append(self.len,1,self.target.room()) else {return Err(EOVERFLOW);};
+        self.target.put_unit(&mut self.len,next,c,k!=0,&mut self.text);
+        Ok(())
+    }
+    /// The stream that gets the output.
+    #[inline(always)]
+    pub(super) fn stream(&self)->Option<&'a File> {
+        match &self.target {Target::Stream(f)=>Some(*f),_=>None}
+    }
+    #[inline(always)]
+    pub(super) fn repeat(&mut self,b:u8,n:usize)->(r:Result<(),i32>)
+        ensures match r {
+            Ok(_)=>final(self).text()==old(self).text()+spread(b,n as int),
+            Err(e)=>e==EOVERFLOW && old(self).text().len()+n>MAX,
+        },
+    {
+        if n==0 {
+            proof {assert(self.text()=~=old(self).text()+spread(b,0));}
+            Ok(())
+        } else {
+            self.fill(b,n)
+        }
+    }
+    fn fill(&mut self,b:u8,n:usize)->(r:Result<(),i32>)
+        ensures match r {
+            Ok(_)=>final(self).text()==old(self).text()+spread(b,n as int),
+            Err(e)=>e==EOVERFLOW && old(self).text().len()+n>MAX,
+        },
+    {
+        proof {use_type_invariant(&*self);}
+        let Some((next,k))=append(self.len,n,self.target.room()) else {return Err(EOVERFLOW);};
+        if !self.target.is_stream() {
+            self.target.put_equal(&mut self.len,next,b,k,Ghost(n as int),&mut self.text);
+            return Ok(());
+        }
+        let chunk=[b;256];
+        let mut left=n;
+        proof {assert(self.text()=~=old(self).text()+spread(b,0));}
+        while left!=0
+            invariant
+                left<=n,forall |i:int| 0<=i<256 ==> chunk@[i]==b,
+                self.text()==old(self).text()+spread(b,n-left),
+                old(self).text().len()+n<=MAX,
+            decreases left,
+        {
+            let k=if left<256 {left} else {256};
+            let piece=head(&chunk,k);
+            let ghost done=n-left;
+            self.bytes(piece)?;
+            proof {assert(self.text()=~=old(self).text()+spread(b,done+k));}
+            left-=k;
+        }
+        Ok(())
+    }
+    /// Where a piece ends matters only to a stream.
+    #[inline(always)]
+    pub(super) fn is_stream(&self)->bool {self.target.is_stream()}
+    /// A conversion whose length does not fit writes nothing.
+    #[inline(always)]
+    pub(super) fn admits(&self,n:usize)->(r:Result<(),i32>)
+        ensures match r {Ok(_)=>self.text().len()+n<=MAX,Err(e)=>e==EOVERFLOW && self.text().len()+n>MAX},
+    {
+        proof {use_type_invariant(self);}
+        if append(self.len,n,0).is_none() {Err(EOVERFLOW)} else {Ok(())}
+    }
+    #[inline(always)]
+    pub(super) fn failed(&self)->bool {
+        match &self.target {Target::Stream(f)=>broken(f),_=>false}
+    }
+    /// No directive starts after an output error.
+    #[inline(always)]
+    pub(super) fn check(&self)->Result<(),i32> {
+        if self.failed() {Err(last_error())} else {Ok(())}
+    }
+    /// The array with what fits, and how long the output is.
+    #[inline(always)]
+    pub(super) fn release(self)->(r:Option<(Array<'a,u8>,usize)>)
+        ensures r matches Some((a,len)) ==> len==self.text().len() && a.all().len()==kept(len as int,a.most()),
+    {
+        proof {use_type_invariant(&self);}
+        let len=self.len;
+        match self.target {Target::Buffer(a)=>Some((a,len)),_=>None}
+    }
+    /// Puts the zero behind the output, or behind the part of it that fits.
+    #[inline(always)]
+    pub(super) fn terminate(self)->(r:usize)
+        ensures r==self.text().len(),r<=MAX,
+    {
+        proof {use_type_invariant(&self);}
+        let len=self.len;
+        let ghost text=self.text@;
+        match self.target {
+            Target::Buffer(mut a)=>{
+                if let Some(i)=nul_at(len,a.cap()) {
+                    a.push(i,0);
+                    assert(a.all()==narrowed(text.take(kept(len as int,a.most()))).push(0u8));
+                }
+            }
+            Target::Wide(mut a)=>{
+                if let Some(i)=nul_at(len,a.cap()) {
+                    a.push(i,0);
+                    assert(a.all()==text.take(kept(len as int,a.most())).push(0i32));
+                }
+            }
+            Target::Stream(_)=>{}
+        }
+        len
+    }
+}
+}

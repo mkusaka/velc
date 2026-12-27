@@ -16,6 +16,7 @@ mod lines_math;
 mod output_bounds;
 mod print_owned;
 mod seek_math;
+mod sink;
 mod stdio;
 mod stream_lock;
 mod streams;

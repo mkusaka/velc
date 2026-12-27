@@ -292,15 +292,26 @@ units = {
     "signal": (27, {
         "": "supported_sig errno kernel_flags min_alt_stack userspace_flags stack_error mask_for_abort legacy_bit restart_edit mask_operation pause_word previous_hold",
     }),
-    "stdio": (390, {
+    "stdio": (650, {
+        "sink": ("reach add_one add_bytes add_equal Array::new Array::cap Array::push Array::rest Array::store Array::store_equal "
+                 "Array::widen Array::widen_equal Target::room Target::is_stream Target::put_bytes Target::put_unit Target::put_equal "
+                 "Out::limit Out::new Out::len Out::bytes Out::piece Out::unit Out::repeat Out::fill Out::admits Out::release Out::terminate"),
+        "stdio": ("Spec::read Spec::pad_word Spec::sign Spec::integer Spec::field numbered given_precision is_float format word plan write"),
+        "stdio::arguments": "string message save_count",
+        "stdio::monetary": "mon_width dim flags directive fill",
         "fragments": "leading_group next_group zero_groups aligned_rest",
         "fmtmsg": "boundary word token merge parse route select severity_index failed status",
         "stdio::wide_scan": "width_digit set_contains disposition count_lane text_extent text_growth text_room text_low",
-        "stdio::wide_print::wide_positional": "position_slot position_mode position_type_admits",
+        "stdio::wide_print::wide_positional": ("Kind::code position_slot position_mode position_type_admits Plan::add Plan::add_spec Plan::complete "
+                                               "sequential positions Access::new Access::argument Access::int Access::word Access::double_bits "
+                                               "Access::long_double_bits Access::pointer"),
         "streams::perror": "first next sep",
         "streams::err": "next_action signal_prefix signal_errno",
         "streams::wide_streams": "decoder_width encode_count chunk_room wide_line_last",
-        "stdio::wide_print": "wide_byte wide_flag buffer_result rejected_pointer adjusted_count encoded_length takes_wchar extended_form",
+        "stdio::wide_print": ("wide_byte wide_flag buffer_result rejected_pointer adjusted_count encoded_length takes_wchar extended_form "
+                              "Source::peek Source::advance Source::digit_run Source::digits Source::argument_index Source::field "
+                              "Source::directive Source::next_directive Directive::arg_kind Directive::resolve wchar piece number blanks "
+                              "byte narrow_char long_char narrow_string wide_string span wide_format convert to_array"),
         "streams::memstream": ("position available storage quotient product enlarge allocate resize "
                                "Fixed::new Fixed::seek Fixed::read Fixed::load Fixed::write Fixed::end "
                                "Growing::new Growing::seek Growing::reserve Growing::advance Growing::write Growing::put Growing::byte"),
@@ -322,8 +333,10 @@ units = {
         "format_grammar": ("scan_flags scan_literal scan_length conversion Input::new Input::again Input::peek Input::pop "
                            "Input::number Input::digits Input::flags Input::length Input::literal"),
         "vararg_verified": "gp_slot narrow",
-        "stdio::narrow_wide": "route project ascii_byte fits length can_read",
-        "stdio::pos_printf": "digit_pos mask_slot complete kind_match exact_prefix register lane width_fits stores_count format_kind",
+        "stdio::narrow_wide": "route project ascii_byte fits length can_read item encoded character string",
+        "stdio::pos_printf": ("digit_pos mask_slot complete kind_match exact_prefix register lane width_fits stores_count takes_errno format_kind "
+                              "is_digit position field directive preflight ignores_overflow Marks::mark Marks::size Marks::add plan values "
+                              "selected width_precision counts_precision render"),
         "output_bounds": ("append nul_at decimal_step star_width width_padding int_padding "
                           "signed_magnitude effective_precision render_digits digits_in decimal_scan str_len io_count mode_scan raw_mode_flags cached_line read_line"),
     }),
@@ -344,9 +357,9 @@ conjured = {
     ("stdio", "stream_lock"): 1, ("thread_sync_extra", "standalone"): 8,
     ("regex", "heap"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
     ("alloc", "allocator"): 4, ("alloc", "block"): 1, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
-    ("stdio", "buffer"): 2, ("caller", "lib"): 7, ("scan", "text"): 2, ("dup", "standalone"): 1,
-    ("stdio", "memstream"): 1, ("cat", "standalone"): 2, ("accounts", "records"): 1,
-    ("ldso", "tables"): 3, ("ldso", "records"): 5, ("ldso", "shelf"): 2, ("ldso", "mapping"): 1,
+    ("stdio", "buffer"): 2, ("caller", "lib"): 6, ("scan", "text"): 2,
+    ("stdio", "memstream"): 1, ("stdio", "sink"): 3, ("stdio", "narrow_wide"): 2, ("stdio", "wide_print"): 2, ("cat", "standalone"): 2,
+    ("ldso", "tables"): 3, ("ldso", "records"): 6, ("ldso", "shelf"): 2, ("ldso", "mapping"): 1,
     ("ldso", "stores"): 2, ("ldso", "audit"): 1,
     ("spawn", "actions"): 4, ("avl", "tree"): 6, ("search", "table"): 4,
 }
@@ -468,6 +481,19 @@ trust = {
     ("stdio", "buffer"): {"lend", "given", "valued", "copy", "copy_within", "zero", "kernel_read", "kernel_readv",
                           "kernel_writev", "Reader", "call", "lent"},
     ("stdio", "memstream"): {"allocate", "resize"},
+    # The array of a printf, memset, the stream behind it, and errno.
+    ("stdio", "sink"): {"Grant", "grant", "claim", "others", "over", "set_bytes", "send", "send_wide", "broken", "started", "last_error"},
+    ("stdio", "stdio"): {"double", "long_double", "address"},  # floating output, and the number of an address
+    # The argument list, strerror, and bytes that have a value as a slice.
+    ("stdio", "arguments"): {"Args", "int", "word", "pointer", "double_bits", "long_double_bits", "view", "error_text"},
+    # The wide string of %ls and the multibyte one of %s, each while the precision asks
+    # for more; wctomb, mbrtowc, wcrtomb, btowc, strchr and wcschr; errno; and
+    # numbers on their way to a stream.
+    ("stdio", "narrow_wide"): {"Letters", "letters", "letter", "write_char", "last_error"},
+    ("stdio", "pos_printf"): {"has_dollar"},
+    ("stdio", "wide_print"): {"Letters", "letters", "letter", "single", "decode", "encodable", "widened", "array", "collected",
+                              "no_pointer", "null_text"},
+    ("stdio", "wide_positional"): {"has_dollar"},
     ("stdio", "output_bounds"): {"ExFile", "buffer_of", "read_char"},
     ("wintparse", "standalone"): {"store_errno"},
     ("intparse", "standalone"): {"store_errno"},

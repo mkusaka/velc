@@ -4,7 +4,7 @@
 //! together with the buffer, so the boundaries decide where the system calls
 //! divide the output. The reference converts nine decimal digits at a time,
 //! counted from the radix point, and pads after the last nonzero group.
-use super::stdio::Out;
+use super::sink::Out;
 use vstd::prelude::*;
 
 verus! {

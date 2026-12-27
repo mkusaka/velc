@@ -6,7 +6,8 @@
 //! algorithm of musl's `fmt_fp`.
 use super::float_fmt::{raise_hex_flags_masked, round_up, rounding};
 use super::format_grammar::{ALT, LEFT, PLUS, SPACE, ZERO};
-use super::stdio::{Out, Significand, Spec};
+use super::sink::Out;
+use super::stdio::{Significand, Spec};
 use core::cell::Cell;
 use vstd::prelude::*;
 

@@ -1,9 +1,20 @@
 //! Format a wide C argument as multibyte bytes into narrow printf sinks.
-use super::{__errno_location, EINVAL, EOVERFLOW, Out, Res, Spec};
+#![allow(clippy::implicit_saturating_sub)] // as the verifier reads them
+use super::{__errno_location, EINVAL, EOVERFLOW, Out, Res, Spec, head};
+#[cfg(verus_keep_ghost)]
+use crate::caller::place;
 use crate::format_grammar::{L, LEFT, PLAIN};
+use core::marker::PhantomData;
 use vstd::prelude::*;
+use vstd::raw_ptr::{PointsTo, ptr_ref};
+
+unsafe extern "C" {
+    fn wctomb(dst: *mut u8, wc: i32) -> i32;
+}
 
 verus! {
+
+const EILSEQ:i32=84;
 pub(super) fn route(conv:u8,len:u8)->(r:u8)
     ensures r<=2,
         (r==1)==(conv==b'c'&&len==L||conv==b'C'&&len==PLAIN),
@@ -61,74 +72,145 @@ fn length(n:i32)->(r:Option<usize>)
 fn can_read(bytes:usize,limit:usize)->(r:bool)
     ensures r==(bytes<limit),
 {bytes<limit}
+
+/// The bytes of a character that is not ASCII, in the locale of this thread.
+uninterp spec fn encoding(c:i32)->int;
+/// The bytes of a character.
+spec fn size_of_char(c:i32)->int {if 0<=c<128 {1} else {encoding(c)}}
+/// The bytes of all these characters.
+spec fn size_of_text(s:Seq<i32>)->int
+    decreases s.len(),
+{if s.len()==0 {0} else {size_of_text(s.drop_last())+size_of_char(s.last())}}
+
+/// The wide string of an argument. It need not end if its characters have `limit`
+/// bytes before: an element is there as long as those in front of it have fewer
+/// bytes and none of them is zero.
+#[verifier::external_body]
+tracked struct Letters<'a> {_p:PhantomData<&'a i32>}
+impl<'a> Letters<'a> {
+    uninterp spec fn at(self)->*const i32;
+    uninterp spec fn limit(self)->int;
+    /// The elements in front of the zero.
+    uninterp spec fn text(self)->Seq<i32>;
+    spec fn there(self,i:int)->bool {
+        0<=i<=self.text().len() && size_of_text(self.text().take(i))<self.limit()
+    }
+}
+/// # Safety
+/// `at` is such a string, aligned, and nobody changes it during `'a`.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn letters<'a>(at:*const i32,limit:usize)->(r:Tracked<Letters<'a>>)
+    ensures r@.at()==at,r@.limit()==limit,
+{
+    let _=(at,limit);
+    Tracked::assume_new()
+}
+/// Element `i`, or the zero.
+#[verifier::external_body]
+#[inline(always)]
+fn letter<'a>(Ghost(i):Ghost<int>,Tracked(s):Tracked<&Letters<'a>>)->(r:Tracked<&'a PointsTo<i32>>)
+    requires s.there(i),
+    ensures
+        r@.ptr()==place(s.at() as *mut i32,i),r@.is_init(),s.at()@.addr+(i+1)*4<=usize::MAX,
+        i==s.text().len() ==> r@.value()==0,
+        i<s.text().len() ==> r@.value()==s.text()[i] && r@.value()!=0,
+{
+    Tracked::assume_new()
+}
+#[inline(always)]
+fn item(at:*const i32,i:usize,Tracked(s):Tracked<&Letters<'_>>)->(r:i32)
+    requires s.there(i as int),s.at()==at,
+    ensures i==s.text().len() ==> r==0,i<s.text().len() ==> r==s.text()[i as int] && r!=0,
+{
+    broadcast use vstd::layout::layout_of_primitives;
+    let Tracked(one)=letter(Ghost(i as int),Tracked(s));
+    assert(crate::caller::width::<i32>()==4);
+    *ptr_ref(at.with_addr(at.addr()+i*4),Tracked(one))
 }
 
-unsafe extern "C" {
-    fn wctomb(dst: *mut u8, wc: i32) -> i32;
+/// `wctomb`.
+#[verifier::external_body]
+#[inline(always)]
+fn write_char(to:&mut [u8;4],wc:i32)->(r:i32)
+    requires !(0<=wc<128),
+    ensures r>=0 ==> r==encoding(wc),
+{
+    // SAFETY: no character has more bytes than this array.
+    unsafe{wctomb(to.as_mut_ptr(),wc)}
 }
-
-const EILSEQ: i32 = 84;
-fn encoded(wc: i32) -> Result<([u8; 4], usize), i32> {
-    if let Some(b) = ascii_byte(wc) {
-        return Ok(([b, 0, 0, 0], 1));
-    }
-    let mut data = [0u8; 4];
-    let n = unsafe { wctomb(data.as_mut_ptr(), wc) };
-    if n < 0 {
-        return Err(unsafe { *__errno_location() });
-    }
-    Ok((data, length(n).ok_or(EILSEQ)?))
+#[verifier::external_body]
+#[inline(always)]
+fn last_error()->i32 {
+    // SAFETY: the runtime owns one slot for each thread.
+    unsafe{*__errno_location()}
 }
-
-pub(super) fn character(sp: &Spec, out: &mut Out<'_>, wc: i32) -> Res {
-    let (data, n) = encoded(wc)?;
-    if !fits(sp.width, n, out.len) {
-        return Err(EOVERFLOW);
-    }
+/// The bytes of a character.
+fn encoded(wc:i32)->(r:Result<([u8;4],usize),i32>)
+    ensures r matches Ok(x) ==> 1<=x.1<=4 && x.1==size_of_char(wc),
+{
+    if let Some(b)=ascii_byte(wc) {return Ok(([b,0,0,0],1));}
+    let mut data=[0u8;4];
+    let n=write_char(&mut data,wc);
+    if n<0 {return Err(last_error());}
+    match length(n) {Some(n)=>Ok((data,n)),None=>Err(EILSEQ)}
+}
+pub(super) fn character(sp:&Spec,out:&mut Out<'_>,wc:i32)->Res {
+    let (data,n)=encoded(wc)?;
+    if !fits(sp.width,n,out.len()) {return Err(EOVERFLOW);}
     // %lc of a zero wchar emits one NUL byte, not an empty string.
-    sp.pad_word(out, data.as_ptr(), n)
+    sp.pad_word(out,head(&data,n))
 }
 
-pub(super) fn string(sp: &Spec, out: &mut Out<'_>, mut s: *const i32) -> Res {
-    let limit = sp.prec.unwrap_or(usize::MAX);
-    if s.is_null() && limit != 0 {
-        return Err(EINVAL);
-    }
-    let mut bytes = 0;
-    let mut count = 0;
+/// # Safety
+/// `s` is null or as for `letters`, with the precision as the limit.
+pub(super) unsafe fn string(sp:&Spec,out:&mut Out<'_>,s:*const i32)->Res {
+    let limit=match sp.prec {Some(p)=>p,None=>usize::MAX};
+    if s.addr()==0 && limit!=0 {return Err(EINVAL);}
+    let Tracked(all)=unsafe{letters(s,limit)};
+    let mut bytes:usize=0;
+    let mut count:usize=0;
+    proof {assert(all.text().take(0)=~=Seq::<i32>::empty());}
     // Measure the whole accepted field before writing padding or bytes.
     // A precision ending exactly at a codepoint boundary must not touch
     // a subsequent scalar (or even require it to be mapped).
-    while can_read(bytes, limit) {
-        let c = unsafe { s.add(count).read() };
-        if c == 0 {
-            break;
-        }
-        let (_, n) = encoded(c)?;
-        match project(bytes, count, n, limit) {
-            Projection::Stop => break,
-            Projection::Overflow => return Err(EOVERFLOW),
-            Projection::Next(next, chars) => {
-                bytes = next;
-                count = chars;
+    while can_read(bytes,limit)
+        invariant
+            all.at()==s,all.limit()==limit,count<=bytes<=2147483647,bytes<=limit,count<=all.text().len(),
+            size_of_text(all.text().take(count as int))==bytes,
+            forall |i:int| 0<=i<count ==> all.there(i),
+        decreases 2147483647-bytes,
+    {
+        let c=item(s,count,Tracked(&all));
+        if c==0 {break;}
+        let (_,n)=encoded(c)?;
+        match project(bytes,count,n,limit) {
+            Projection::Stop=>break,
+            Projection::Overflow=>return Err(EOVERFLOW),
+            Projection::Next(next,chars)=>{
+                proof {
+                    let now=all.text().take(count+1);
+                    assert(now.drop_last()=~=all.text().take(count as int));
+                }
+                bytes=next;
+                count=chars;
             }
         }
     }
-    if !fits(sp.width, bytes, out.len) {
-        return Err(EOVERFLOW);
+    if !fits(sp.width,bytes,out.len()) {return Err(EOVERFLOW);}
+    let pad=if sp.width>bytes {sp.width-bytes} else {0};
+    if sp.flags&LEFT==0 {out.repeat(b' ',pad)?;}
+    let mut i=0;
+    while i<count
+        invariant all.at()==s,i<=count,forall |i:int| 0<=i<count ==> all.there(i),
+        decreases count-i,
+    {
+        let c=item(s,i,Tracked(&all));
+        let (data,n)=encoded(c)?;
+        out.bytes(head(&data,n))?;
+        i+=1;
     }
-    let pad = sp.width.saturating_sub(bytes);
-    if sp.flags & LEFT == 0 {
-        out.repeat(b' ', pad)?;
-    }
-    for _ in 0..count {
-        let c = unsafe { s.read() };
-        let (data, n) = encoded(c)?;
-        out.part(data.as_ptr(), n)?;
-        s = unsafe { s.add(1) };
-    }
-    if sp.flags & LEFT != 0 {
-        out.repeat(b' ', pad)?;
-    }
+    if sp.flags&LEFT!=0 {out.repeat(b' ',pad)?;}
     Ok(())
+}
 }
