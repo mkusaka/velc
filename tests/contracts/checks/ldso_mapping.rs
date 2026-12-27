@@ -53,12 +53,23 @@ check!(loader_pages, 2000, |d| {
     ensure!((0..len / 4096).all(|i| gone(p.add(4096 * i), 4096)) && !open_up(at, len, tracked()));
     c::close(fd);
     ensure!(reserve(0, len, 3, fd, 0, ghost()).0 == usize::MAX);
-    // Pages that nobody may write, until they are opened.
+    // Pages of a file that nobody may write, until they are opened. The kernel refuses that where
+    // /dev is mounted without the right to execute, and then the answer has to say so.
     let (at, _) = reserve(0, len, 1, zeros(), 0, ghost());
-    ensure!(at != usize::MAX);
-    ensure!(open_up(at, len, tracked()));
-    ptr::with_exposed_provenance_mut::<u8>(at).write(1);
+    let (other, _) = reserve(0, len, 1, zeros(), 0, ghost());
+    ensure!(at != usize::MAX && other != usize::MAX);
+    let allowed = mprotect(other, len, 7) == 0;
+    ensure!(open_up(at, len, tracked()) == allowed && (allowed || last_error() == 13));
+    if allowed {
+        ptr::with_exposed_provenance_mut::<u8>(at).write(1);
+    }
+    // Pages without a file can be opened everywhere.
+    ensure!(replace(at, len, 1, 0x32, -1, 0, tracked()) && open_up(at, len, tracked()));
+    for i in 0..len / 4096 {
+        ptr::with_exposed_provenance_mut::<u8>(at + 4096 * i).write(1);
+    }
     unmap(at, len, tracked());
+    unmap(other, len, tracked());
 });
 
 /// A file that has zeros without an end, opened once.
