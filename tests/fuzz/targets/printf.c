@@ -2,6 +2,7 @@
  * argument always has the type that the format names.
  * what, size, stars, value (8 bytes), flags and digits up to 0, text before, 0, text behind */
 #include <float.h>
+#include <limits.h>
 #include <locale.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,6 +26,17 @@ static int costly(const char *s)
 		if (!*s) break;
 	}
 	return refused;
+}
+/* Whether musl counts the digits behind the first one of a small number above INT_MAX. */
+static int digits_wrap(const char *flags, const char *kind, long double value)
+{
+	const char *dot = strchr(flags, '.');
+	char t[100], last = kind[strlen(kind) - 1] | 32;
+	if (!dot || (last != 'e' && last != 'g') || value == 0 || value - value != 0) return 0;
+	long precision = 0;
+	for (dot++; *dot >= '0' && *dot <= '9'; dot++) if ((precision = precision * 10 + *dot - '0') > INT_MAX) return 0;
+	snprintf(t, sizeof t, "%.60Le", value);
+	return !*dot && precision - atoi(strchr(t, 'e') + 1) - (last == 'g') > INT_MAX;
 }
 #define PRINT(value) (stars == 0 ? snprintf(out, size, text_at, value) : stars == 1 ? snprintf(out, size, text_at, x, value) : snprintf(out, size, text_at, x, y, value))
 void fuzz_one(void)
@@ -56,6 +68,7 @@ void fuzz_one(void)
 	if (undefined("printf-large", costly(flags) == 1)) return;
 	if (uncompared("printf-zero-wide", strchr("sScC", kinds[kind][strlen(kinds[kind]) - 1]) && kinds[kind][0] != 's' && strcmp(kinds[kind], "c") && strchr(flags, '0'))) return;
 	if (uncompared("printf-wide-overflow", strchr("SC", kinds[kind][strlen(kinds[kind]) - 1]) ? costly(flags) > 1 : kinds[kind][0] == 'l' && strchr("sc", kinds[kind][1]) && costly(flags) > 1)) return;
+	if (uncompared("printf-digits-wrap", digits_wrap(flags, kinds[kind], kinds[kind][0] == 'L' ? l : d))) return;
 	n = strnlen((const char *)rest(), left());
 	for (const unsigned char *p = part(n); n--; p++) if (*p != '%') *f++ = *p;
 	if (left()) byte();
