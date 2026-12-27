@@ -17,17 +17,32 @@ pub struct Shelf<T> {
     used: usize,
     /// The cells are from the allocator, and they are given back with the array.
     own: bool,
+    /// All `room` cells, each with a value.
     row: Tracked<Row<T>>,
+    block: Tracked<Option<Block>>,
 }
 
-/// The allocator gave this block, and nobody has given it back.
-pub uninterp spec fn allocated<T>(at: *mut T) -> bool;
+/// The right to give one block of the allocator back, which is used up by that.
+#[verifier::external_body]
+pub tracked struct Block {}
+
+impl Block {
+    pub uninterp spec fn origin(self) -> *mut u8;
+
+    /// So many bytes were asked for.
+    pub uninterp spec fn requested(self) -> int;
+
+    /// The block has just these cells.
+    pub open spec fn is_of<T>(self, at: *mut T, room: int) -> bool {
+        self.origin() == at as *mut u8 && self.requested() == room * vstd::layout::size_of::<T>()
+    }
+}
 
 impl<T> Shelf<T> {
     #[verifier::type_invariant]
     spec fn valid(self) -> bool {
         self.row@.holds(self.at as *const T, self.room as int) && self.used <= self.room
-            && (self.own ==> allocated(self.at))
+            && (self.own ==> (self.block@ matches Some(b) && b.is_of(self.at, self.room as int)))
     }
 
     pub closed spec fn room(self) -> int { self.room as int }
@@ -40,7 +55,7 @@ impl<T> Shelf<T> {
     pub const fn none() -> (r: Self)
         ensures r.room() == 0, r.list().len() == 0,
     {
-        Self { at: ptr::null_mut(), room: 0, used: 0, own: false, row: Tracked(Row::nothing()) }
+        Self { at: ptr::null_mut(), room: 0, used: 0, own: false, row: Tracked(Row::nothing()), block: Tracked(None) }
     }
 
     /// Whether there is an array, which may be empty.
@@ -162,25 +177,22 @@ impl<T> Shelf<T> {
     pub unsafe fn fresh(room: usize) -> (r: Self)
         ensures r.room() == room || r.room() == 0, r.list() == Seq::<T>::empty(),
     {
-        let (at, row) = unsafe { cells::<T>(room) };
-        let r = if at.addr() == 0 { Self::none() } else { Self { at, room, used: 0, own: true, row } };
+        let (at, row, Tracked(block)) = unsafe { cells::<T>(room) };
+        let r = if at.addr() == 0 { Self::none() } else {
+            Self { at, room, used: 0, own: true, row, block: Tracked(Some(block)) }
+        };
         proof { assert(r.list() =~= Seq::<T>::empty()); }
         r
     }
 
-    /// An array over memory of the caller.
-    ///
-    /// # Safety
-    /// The `room` cells are there and aligned, have values, and only this array
-    /// uses them.
+    /// An array over memory of the caller, who gives it away. The type of the
+    /// argument says that the cells are there, that each has a value, and that nobody
+    /// else uses them.
     #[verifier::external_body]
-    pub unsafe fn over(at: *mut T, room: usize) -> (r: Self)
-        requires
-            room == 0 || at@.addr != 0 && at@.addr as int % vstd::layout::align_of::<T>() as int == 0,
-            at@.addr + room * vstd::layout::size_of::<T>() <= usize::MAX,
-        ensures r.room() == room, r.list() == Seq::<T>::empty(),
+    pub fn over(cells: &'static mut [T]) -> (r: Self)
+        ensures r.room() == old(cells)@.len(), r.list() == Seq::<T>::empty(),
     {
-        Self { at, room, used: 0, own: false, row: Tracked::assume_new() }
+        Self { at: cells.as_mut_ptr(), room: cells.len(), used: 0, own: false, row: Tracked::assume_new(), block: Tracked(None) }
     }
 
     /// Give up the array, but not its cells.
@@ -194,7 +206,9 @@ impl<T> Shelf<T> {
     /// Give up the array, and its cells if they are from the allocator.
     pub fn free(self) {
         proof { use_type_invariant(&self); }
-        if self.own { give(self.at, self.row); }
+        if self.own {
+            give(self.at, Ghost(self.room as int), self.row, Tracked(self.block.get().tracked_unwrap()));
+        }
     }
 }
 
@@ -216,7 +230,8 @@ impl Shelf<u8> {
             final(self).list().len() == old(self).list().len(),
     {
         if self.room == 0 { return &mut []; }
-        // SAFETY: the array owns so many cells, all with a value, and it is borrowed.
+        // SAFETY: the type invariant says that these are so many cells and that each has
+        // a value, also behind the list, and the array is borrowed.
         unsafe { slice::from_raw_parts_mut(self.at, self.room) }
     }
 }
@@ -228,20 +243,20 @@ impl Shelf<u8> {
 /// allocator gives, which is 16 bytes.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn cells<T>(room: usize) -> (r: (*mut T, Tracked<Row<T>>))
-    ensures r.0@.addr != 0 ==> r.1@.holds(r.0 as *const T, room as int) && allocated(r.0),
+unsafe fn cells<T>(room: usize) -> (r: (*mut T, Tracked<Row<T>>, Tracked<Block>))
+    ensures r.0@.addr != 0 ==> r.1@.holds(r.0 as *const T, room as int) && r.2@.is_of(r.0, room as int),
 {
     // SAFETY: the caller's.
-    (unsafe { zeroed::<T>(room) }, Tracked::assume_new())
+    (unsafe { zeroed::<T>(room) }, Tracked::assume_new(), Tracked::assume_new())
 }
 
-/// Give a block back to the allocator. It takes the cells, so nothing of it is used
-/// afterwards.
+/// Give a block back to the allocator. It takes the right to do so and all cells, so
+/// nothing of the block is used afterwards.
 #[verifier::external_body]
-fn give<T>(at: *mut T, Tracked(row): Tracked<Row<T>>)
-    requires allocated(at),
+fn give<T>(at: *mut T, Ghost(room): Ghost<int>, Tracked(row): Tracked<Row<T>>, Tracked(block): Tracked<Block>)
+    requires block.is_of(at, room), row.holds(at as *const T, room),
 {
-    // SAFETY: the precondition.
+    // SAFETY: the precondition: a live block, of which nobody else has a cell.
     unsafe { release(at) }
 }
 

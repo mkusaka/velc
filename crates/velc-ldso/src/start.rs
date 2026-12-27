@@ -7,7 +7,7 @@ use super::shelf::Shelf;
 use super::state::*;
 use super::{api, load, machine, reloc, relr, run};
 use core::ffi::{CStr, c_char, c_int};
-use core::ptr;
+use core::{ptr, slice};
 
 #[cfg(target_arch = "aarch64")]
 core::arch::global_asm!(include_str!("start_aarch64.S"));
@@ -148,8 +148,9 @@ unsafe extern "C" fn __velc_ld_run(stack: *mut usize) -> Jump {
         STATE.syms_tail = app;
         // One empty list each for the interpreter and the kernel's object.
         static mut NONE: [*mut Dso; 2] = [ptr::null_mut(); 2];
-        let none = (&raw mut NONE).cast::<*mut Dso>();
-        LIBC.deps = Shelf::over(none, 1);
+        let none = &raw mut NONE;
+        let [first, second] = &mut *none;
+        LIBC.deps = Shelf::over(slice::from_mut(first));
         // The interpreter's own first binding never counts as relocated.
         LIBC.relocated = false;
         if !preload.is_null() {
@@ -160,7 +161,10 @@ unsafe extern "C" fn __velc_ld_run(stack: *mut usize) -> Jump {
             api::add_symbols(p);
         }
         if aux.get(at::SYSINFO_EHDR) != 0 {
-            kernel_object(aux.get(at::SYSINFO_EHDR), Shelf::over(none.add(1), 1));
+            kernel_object(
+                aux.get(at::SYSINFO_EHDR),
+                Shelf::over(slice::from_mut(second)),
+            );
         }
         // musl dies if the section is read-only.
         let dynv = (*app).dynv;

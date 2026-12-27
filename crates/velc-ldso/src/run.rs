@@ -74,7 +74,8 @@ pub(crate) unsafe fn queue(p: *mut Dso) -> Result<Shelf<*mut Dso>, Stop> {
         let count = Chain(STATE.head).count() + 1;
         // A program without dependencies of its own cannot fail here.
         let mut queue = if p == STATE.head && count <= 4 {
-            Shelf::over((&raw mut BUILTIN).cast(), 4)
+            let all = &raw mut BUILTIN;
+            Shelf::over(&mut *all)
         } else {
             Shelf::fresh(count)
         };

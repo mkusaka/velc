@@ -1507,10 +1507,50 @@ ROWS = [
     assert(n * vstd::layout::size_of::<u8>() == n) by (nonlinear_arith)
         requires vstd::layout::size_of::<u8>() == 1;
 }"""),
-    ("ldso", "shelf.rs", None, "", """fn null_shelf(at: *mut u8)
-    requires at@.addr == 0,
+    # A block that is given back twice, with cells of another one or with none, and one
+    # that is said to be longer or shorter.
+    ("ldso", "shelf.rs", None, "", """fn twice(at: *mut u64, Ghost(n): Ghost<int>, row: Tracked<Row<u64>>, other: Tracked<Row<u64>>, block: Tracked<Block>)
+    requires block@.is_of(at, n), row@.holds(at as *const u64, n), other@.holds(at as *const u64, n),
 {
-    let _ = unsafe { Shelf::over(at, 1) };
+    give(at, Ghost(n), row, block);
+    give(at, Ghost(n), other, block);
+}"""),
+    ("ldso", "shelf.rs", None, "", """fn same_cells(at: *mut u64, Ghost(n): Ghost<int>, row: Tracked<Row<u64>>, one: Tracked<Block>, two: Tracked<Block>)
+    requires one@.is_of(at, n), two@.is_of(at, n), row@.holds(at as *const u64, n),
+{
+    give(at, Ghost(n), row, one);
+    give(at, Ghost(n), row, two);
+}"""),
+    ("ldso", "shelf.rs", None, "", """fn others(at: *mut u64, to: *mut u64, Ghost(n): Ghost<int>, row: Tracked<Row<u64>>, block: Tracked<Block>)
+    requires block@.is_of(at, n), 0 < n, row@.holds(to as *const u64, n), to@.addr != at@.addr,
+{
+    give(at, Ghost(n), row, block);
+}"""),
+    ("ldso", "shelf.rs", None, "", """fn right_of_another(at: *mut u64, to: *mut u64, Ghost(n): Ghost<int>, row: Tracked<Row<u64>>, block: Tracked<Block>)
+    requires block@.is_of(at, n), 0 < n, row@.holds(to as *const u64, n), to@.addr != at@.addr,
+{
+    give(to, Ghost(n), row, block);
+}"""),
+    ("ldso", "shelf.rs", None, "", """fn without_cells(at: *mut u64, Ghost(n): Ghost<int>, block: Tracked<Block>)
+    requires block@.is_of(at, n), 0 < n,
+{
+    give(at, Ghost(n), Tracked(Row::nothing()), block);
+}"""),
+    ("ldso", "shelf.rs", None, "", """fn as_empty(at: *mut u64, Ghost(n): Ghost<int>, block: Tracked<Block>)
+    requires block@.is_of(at, n), 0 < n,
+{
+    broadcast use vstd::layout::layout_of_primitives;
+    give(at, Ghost(0), Tracked(Row::nothing()), block);
+}"""),
+    ("ldso", "shelf.rs", None, "&& r.2@.is_of(r.0, room as int)", ""),
+    # An array with a cell that nobody gave a value.
+    ("ldso", "shelf.rs", None, "", """fn unset(at: *mut u8, row: Tracked<Row<u8>>)
+    requires
+        at@.addr + 1 <= usize::MAX, row@.cells.dom().contains(0),
+        row@.cells[0].ptr() == super::memory::place(at as *const u8, 0),
+{
+    let mut s = Shelf { at, room: 1, used: 0, own: false, row, block: Tracked(None) };
+    let _ = s.all();
 }"""),
     ("ldso", "tables.rs", None, "", """fn high_symbol(t: &Tables)
     requires placed(*t),
@@ -2353,7 +2393,7 @@ spec"""),
     ("ldso", "paths.rs", "join", "copy(out, dir.len(), &slash);", "copy(out, from, &slash);"),
     ("ldso", "paths.rs", "copy", "out[at + i] = from[i];", "out[i] = from[i];"),
     ("ldso", "paths.rs", "new", " && bytes[n] == 0", ""),
-    ("ldso", "shelf.rs", "free", "if self.own { give(self.at, self.row); }", "give(self.at, self.row);"),
+    ("ldso", "shelf.rs", "free", "if self.own {", "if self.room != 0 {"),
     ("ldso", "mapping.rs", "foreign", "own: false", "own: true"),
     ("ldso", "mapping.rs", "give_back", "unmap(now.at, now.len,", "unmap(now.at, now.len + 1,"),
     ("ldso", "mapping.rs", "place", "Ok(m) => Ok((m, Range { at, len,", "Ok(m) => Ok((m, Range { at: low, len,"),

@@ -487,7 +487,8 @@ unsafe fn direct(p: *mut Dso) -> Result<(), Stop> {
         let mut count = if first { Chain((*p).next).count() } else { 0 };
         count += records::count(Pairs::new((*p).dynv), dt::NEEDED);
         (*p).deps = if first && count < 2 {
-            Shelf::over((&raw mut BUILTIN).cast(), 2)
+            let all = &raw mut BUILTIN;
+            Shelf::over(&mut *all)
         } else {
             Shelf::fresh(count + 1)
         };

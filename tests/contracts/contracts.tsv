@@ -126,9 +126,9 @@ crates/velc-ldso/src/records.rs:words	common	7f39f9e44425		ghost: it returns onl
 crates/velc-ldso/src/relr.rs:adjust	common	588fb4d76787	ldso/loader_words	
 crates/velc-ldso/src/relr.rs:settle	common	ec5a2445af44	ldso/loader_words	
 crates/velc-ldso/src/shelf.rs:Shelf::all	common	26648f3719e9	ldso/loader_shelf	
-crates/velc-ldso/src/shelf.rs:Shelf::over	common	922378164619	ldso/loader_shelf	
-crates/velc-ldso/src/shelf.rs:cells	common	eebe754cab25	ldso/loader_shelf	
-crates/velc-ldso/src/shelf.rs:give	common	7263b4c1e25a	ldso/loader_shelf	
+crates/velc-ldso/src/shelf.rs:Shelf::over	common	1559eed9fd46	ldso/loader_shelf	
+crates/velc-ldso/src/shelf.rs:cells	common	b4010a1052b6	ldso/loader_shelf	
+crates/velc-ldso/src/shelf.rs:give	common	2338b474b1f6	ldso/loader_shelf	
 crates/velc-ldso/src/stores.rs:source	common	6ed1e4228360	ldso/loader_places	
 crates/velc-ldso/src/stores.rs:target	common	3505118c2a26	ldso/loader_places	
 crates/velc-ldso/src/tables.rs:image	common	1c95325161d1		ghost: it returns only the permission that stands for the promise of the caller; no value to compare

@@ -377,7 +377,7 @@ conjured = {
     ("stdio", "buffer"): 2, ("caller", "lib"): 7, ("scan", "text"): 2, ("dup", "standalone"): 1,
     ("stdio", "memstream"): 1, ("stdio", "sink"): 2, ("stdio", "reads"): 1, ("stdio", "narrow_wide"): 1, ("stdio", "wide_print"): 2,
     ("cat", "standalone"): 2, ("accounts", "records"): 1,
-    ("ldso", "tables"): 3, ("ldso", "records"): 5, ("ldso", "shelf"): 2, ("ldso", "mapping"): 1,
+    ("ldso", "tables"): 3, ("ldso", "records"): 5, ("ldso", "shelf"): 3, ("ldso", "mapping"): 1,
     ("ldso", "stores"): 2, ("ldso", "audit"): 1,
     ("aio", "list"): 4, ("setxid", "standalone"): 1, ("spawn", "actions"): 4, ("avl", "tree"): 6, ("search", "table"): 4,
 }
@@ -550,7 +550,7 @@ trust = {
     ("ldso", "records"): {"vector", "vector_mut", "process", "words", "headers"},
     ("ldso", "relr"): {"adjust", "settle"},
     ("ldso", "stores"): {"target", "source"},
-    ("ldso", "shelf"): {"cells", "over", "all", "give"},  # the allocator, or cells that the caller gives away
+    ("ldso", "shelf"): {"Block", "cells", "over", "all", "give"},  # the allocator, or cells that the caller gives away
     # The kernel: read, pread, mmap, munmap, mprotect, each at a proven place.
     ("ldso", "mapping"): {"Space", "last_error", "read_head", "read_on", "read_at", "reserve", "replace",
                           "clear", "word", "open_up", "unmap", "file_size", "open", "program_path"},
