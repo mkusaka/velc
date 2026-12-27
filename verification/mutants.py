@@ -836,6 +836,7 @@ ROWS = [
     ("dirfd", "scan.rs", "collect", "Ghost(n as int)", "Ghost(n + 8)"),
     ("dirfd", "checks.rs", "record", "|| cursor % 8 != 0 ", ""),
     ("timezone", "standalone.rs", "unchanged", "if new==0 {return i>0;}", ""),
+    ("timezone", "tzif.rs", "layout", "second.is_none() && h.version==0", "second.is_none()"),
     ("timezone", "standalone.rs", "unchanged", "while i<key.len()", "while i<=key.len()"),
     # A character behind the terminator.
     ("mb", "velc-caller/src/lib.rs", "char_at", "requires i <= self.rest().len(),", "requires i <= self.rest().len() + 1,"),

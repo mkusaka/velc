@@ -89,7 +89,8 @@ fn byte(b:&[u8],i:usize)->(v:u8)
 
 fn block(b:&[u8],p:usize,w:usize)->(o:Option<Layout>)
     requires b.len()<=MAX_BYTES, w==4||w==8,
-    ensures match o {Some(l)=> layout_at(b,l) && l.width==w && l.time0 as int==p as int+44,
+    ensures match o {Some(l)=> layout_at(b,l) && l.width==w && l.time0 as int==p as int+44
+        && l.version==b@[p as int+4],
       None=>true},
 {
     if p>b.len() || b.len()-p<44 {return None;}
@@ -116,7 +117,9 @@ fn block(b:&[u8],p:usize,w:usize)->(o:Option<Layout>)
 }
 pub fn layout(b:&[u8])->(o:Option<Layout>)
     requires b.len()<=MAX_BYTES,
-    ensures match o {Some(l)=>layout_at(b,l),None=>true},
+    // The first part of a newer file is never an answer, also if the second is damaged.
+    ensures match o {Some(l)=>layout_at(b,l)
+        && (l.width==4 ==> l.time0==44 && (b@[4]==49 || b@[4]==0)),None=>true},
 {
     let Some(h)=block(b,0,4) else {return None;};
     if h.version==49 {return Some(h);}
