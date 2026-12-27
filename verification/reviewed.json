@@ -1009,7 +1009,7 @@
     "sha256": "a5780605de9f17f475638264617b94b12d88ca9ad35838ca110374bdef0f5c44"
   },
   "crates/velc-arch/src/fp.rs": {
-    "sha256": "6554d40504b599a0cee3215cc3d0cd283f8631ecc2ec6cf779f8fe9a9d45ab78"
+    "sha256": "b3c6d3dcb5fe893ef8baf1638b33285b6c8d2d66dba40b3961f52e855bc524a5"
   },
   "crates/velc-arch/src/lib.rs": {
     "sha256": "09447ed5778b272343f361cedf219533820f551e7e9fe366ffbe34367894ef66"
@@ -2658,10 +2658,10 @@
     "sha256": "15dab63c4509446f892b83cd6917d2287dc18f0c0825aea2e1ba870c2214b213"
   },
   "crates/velc-quad/src/reduce.rs": {
-    "sha256": "aa3cb6dfb8444ed22b7f361cdd27efb236e5e7320672d1a8de93b77e3e181b33"
+    "sha256": "060e76af068d77015673f293ea416ca8fdc2975a04c480dd4438683fc8b2f0db"
   },
   "crates/velc-quad/src/soft.rs": {
-    "sha256": "738b566fd7ef7a66d20411e7548ce2d8a15e18c72400f96cadabfd430d03d0da"
+    "sha256": "57a1b6f4abe5ce976923d8e78c62eb20981b198340e8b022ba0bd5d9d1bd20fd"
   },
   "crates/velc-quad/src/standalone.rs": {
     "sha256": "0b7c125a4054dcccbd568d8757c66773cadad8f2ecd934b5c3e2b59dc2904217"
