@@ -27,8 +27,9 @@ on first use, through `__tls_get_addr` or a TLS descriptor.
 
 ## Differences from musl
 
-* A thread that cannot allocate the TLS image of a loaded module ends the
-  process on first use. musl reserves the memory for all threads in `dlopen`.
+* `dlopen` reserves the memory for the thread-local data of all threads, as in
+  musl. Only a thread that this library did not create can find none left at its
+  first use, and then the process ends.
 * Unused parts of writable pages are not given to the allocator.
 * A copy relocation without a definition, or with one that overlaps the copy, is an
   error. musl ends with SIGSEGV or copies what it finds.

@@ -163,13 +163,13 @@ src/mman/madvise.c:madvise	velc-memadvice/src/standalone.rs:madvise	0	same	tests
 src/mman/mincore.c:mincore	velc-memadvice/src/standalone.rs:mincore	0	same	tests/memadvice/sdk.c	
 src/mman/mlock.c:mlock	velc-memadvice/src/standalone.rs:mlock	0	same	tests/memadvice/sdk.c	
 src/mman/mlockall.c:mlockall	velc-memadvice/src/standalone.rs:mlockall	0	same	tests/vmlock-all/fixture.c	
-src/mman/mmap.c:mmap	velc-linux/src/linux.rs:mmap	7	open: MAP_FIXED does not wait for a robust or shared unlock that is under way (__vm_wait)	tests/aarch64/gaps/forks.c	belongs to the comparison of the threads
+src/mman/mmap.c:mmap	velc-linux/src/linux.rs:mmap	7	fixed fix(linux): wait for the users of shared memory before a mapping ends	tests/aarch64/gaps/forks.c	
 src/mman/mprotect.c:mprotect	velc-linux/src/linux.rs:mprotect	0	same	tests/net/smoke.c	
-src/mman/mremap.c:mremap	velc-linux/src/linux.rs:mremap	2	open: MREMAP_FIXED does not wait for a shared unlock that is under way (__vm_wait)	tests/mremap/fixture.c	belongs to the comparison of the threads
+src/mman/mremap.c:mremap	velc-linux/src/linux.rs:mremap	2	fixed fix(linux): wait for the users of shared memory before a mapping ends	tests/mremap/fixture.c	
 src/mman/msync.c:msync	velc-memadvice/src/standalone.rs:msync	0	same	tests/aarch64/gaps/points.c	
 src/mman/munlock.c:munlock	velc-memadvice/src/standalone.rs:munlock	0	same	tests/memadvice/sdk.c	
 src/mman/munlockall.c:munlockall	velc-memadvice/src/standalone.rs:munlockall	0	same	tests/vmlock-all/fixture.c	
-src/mman/munmap.c:munmap	velc-linux/src/linux.rs:munmap	0	open: does not wait for a shared unlock that is under way (__vm_wait)	tests/aarch64/gaps/points.c	belongs to the comparison of the threads
+src/mman/munmap.c:munmap	velc-linux/src/linux.rs:munmap	0	fixed fix(linux): wait for the users of shared memory before a mapping ends	tests/aarch64/gaps/points.c	
 src/mman/posix_madvise.c:posix_madvise	velc-memadvice/src/standalone.rs:posix_madvise	1	same	tests/memadvice/sdk.c	
 src/mman/shm_open.c:shm_open	velc-namedsem/src/standalone.rs:shm_open	1	same	tests/aarch64/gaps/points.c	
 src/mman/shm_open.c:shm_unlink	velc-namedsem/src/standalone.rs:shm_unlink	1	same	tests/aarch64/gaps/points.c	

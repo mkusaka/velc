@@ -326,4 +326,4 @@ legacy/utmpx.c:getutxline	crates/velc-accounts/src/utmp.rs:getutxline	0	same	tes
 legacy/utmpx.c:pututxline	crates/velc-accounts/src/utmp.rs:pututxline	0	same	tests/utmp/fixture.c	
 legacy/utmpx.c:updwtmpx	crates/velc-accounts/src/utmp.rs:updwtmpx	0	same	tests/utmp/fixture.c	
 legacy/utmpx.c:__utmpxname	crates/velc-accounts/src/utmp.rs:__velc_utmpxname	0	same	tests/utmp/fixture.c	
-legacy/valloc.c:valloc	crates/velc-alloc/src/allocator.rs:valloc	0	open: aligns to 4096 where the C takes the page size of the kernel	none: needs an AArch64 kernel with larger pages	
+legacy/valloc.c:valloc	crates/velc-alloc/src/allocator.rs:valloc	0	fixed fix(alloc): align valloc to the page of the kernel	none: needs an AArch64 kernel with larger pages	

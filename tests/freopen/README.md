@@ -13,9 +13,7 @@ On failure the lock guard is released before disposing of the FILE, so an
 owned fd or descriptorless cookie is closed once and a memory stream's
 published allocation remains caller-owned. The fixture uses the same
 native client object in pinned musl and three velc linkage profiles, plus
-an injected ENOSPC control on actual pending FILE output. Output flush
-failure is intentionally reported by velc and does not attempt mode
-reset; this retains velc's previous fail-closed output policy rather than
-musl's ignored fflush result. Concurrent lifetime destruction is not
+an injected ENOSPC control on actual pending FILE output. A flush that
+fails is ignored, as in musl and as POSIX asks. Concurrent lifetime destruction is not
 defined; the synchronization fixture covers successful reopen while a
 different thread temporarily owns the ordinary stream lock.

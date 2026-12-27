@@ -21,9 +21,7 @@ libc-test driver directly exercises fopencookie.
 The cookie mode scanner shares the verified first-NUL traversal with the
 internal mode-flags helper, but projects only read/write access. It accepts
 r, w, or a first and tolerates suffix bytes; plus enables both directions.
-The existing velc empty-mode rejection is retained. Pinned musl accepts
-NUL as a leading byte via strchr; that case is outside the valid mode
-grammar and excluded from parity. Ordinary fopen parsing is unchanged.
+An empty mode is accepted, as in musl. Ordinary fopen parsing is unchanged.
 The new same-object fixture exercises callback access and invalid nonzero
 leads with read-only page guards, including long suffixes.
 At ordinary process exit, a cookie with pending output now gets the
