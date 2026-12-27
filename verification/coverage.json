@@ -3126,11 +3126,13 @@
       "temp::checks::name_letters",
       "temp::checks::replace",
       "temp::checks::open_flags",
-      "temp::checks::retry"
+      "temp::checks::retry",
+      "temp::tempfile::fill",
+      "temp::tempfile::temporary"
     ],
-    "property": "Six-place marker location, generated alphabet, unchanged prefix/suffix, flag normalization, EEXIST retry bound.",
-    "trust": "Kernel entropy and exclusive open, C memory and filesystem behavior. No fallback to a predictable name.",
-    "remaining": "Prove physical template restoration, descriptor ownership and all failure paths in a single transaction."
+    "property": "Only the six marks before the suffix change, and they come back if the call fails; generated alphabet, flag normalization, EEXIST retry bound.",
+    "trust": "The template is a string that may be written (I21); kernel entropy and exclusive open. No fallback to a predictable name.",
+    "remaining": "The descriptor against a model of the file system."
   },
   {
     "symbols": [
@@ -3142,11 +3144,13 @@
       "temp::checks::placeholders",
       "temp::checks::name_letters",
       "temp::checks::replace",
-      "temp::checks::retry"
+      "temp::checks::retry",
+      "temp::tempfile::fill",
+      "temp::tempfile::temporary"
     ],
-    "property": "Template range, name replacement/frame and collision retry bound.",
-    "trust": "Kernel entropy and exclusive mkdir, raw C buffer ownership.",
-    "remaining": "Prove concrete creation/rollback effects and errno ordering."
+    "property": "Only the six marks change, and they come back if the call fails; collision retry bound.",
+    "trust": "The template is a string that may be written (I21); kernel entropy and exclusive mkdir.",
+    "remaining": "The directory against a model of the file system."
   },
   {
     "symbols": [
@@ -4096,11 +4100,16 @@
       "spawn::allocation",
       "spawn::valid_fd",
       "spawn::dup_kind",
-      "spawn::read_result"
+      "spawn::read_result",
+      "spawn::actions::block",
+      "spawn::actions::add",
+      "spawn::child::act",
+      "spawn::child::prepare",
+      "spawn::child::run"
     ],
-    "property": "Bounds of allocated file actions, child descriptor routing, exec/error handoff numeric state.",
-    "trust": "Raw child execution, CPU scheduling, signals, kernel fd state, no general concurrent fork-without-exec transaction guarantee.",
-    "remaining": "Prove ordered whole action list effects and pipe/exec protocol against a process model."
+    "property": "Memory, order and freeing of the list of file actions, and the numeric state of the steps of the child and of the exec/error handoff.",
+    "trust": "The object was made by its init and only these functions changed it (I22); raw child execution, signals and system calls.",
+    "remaining": "The effect of the actions on a model of the descriptors."
   },
   {
     "symbols": [
@@ -6456,11 +6465,13 @@
     "classification": "checked-logic",
     "anchors": [
       "search::slots",
-      "search::checked_span"
+      "search::checked_span",
+      "search::table::create",
+      "search::table::make"
     ],
-    "property": "Genuine checked power-of-two capacity and object-size envelope.",
-    "trust": "Live C buffers, valid comparator, caller-serialized table/list, checked allocator, and raw pointer effects.",
-    "remaining": "Prove permutation completeness and full transactional heap ownership."
+    "property": "The memory of the table and of its growth is owned and freed once. A key that is in the table is found, a new one is entered only if the program asks for it and the key is absent, and a call that fails leaves the table as it was.",
+    "trust": "The table is as the last call left it, one thread uses it at a time, and keys are strings that do not change while the table has them (I24); calloc and free.",
+    "remaining": "A full round of probes visits every slot, and `used` is the number of full slots."
   },
   {
     "symbols": [
@@ -6469,11 +6480,13 @@
     "classification": "checked-logic",
     "anchors": [
       "search::slots",
-      "search::checked_span"
+      "search::checked_span",
+      "search::table::create",
+      "search::table::make"
     ],
-    "property": "Genuine checked power-of-two capacity and object-size envelope.",
-    "trust": "Live C buffers, valid comparator, caller-serialized table/list, checked allocator, and raw pointer effects.",
-    "remaining": "Prove permutation completeness and full transactional heap ownership."
+    "property": "The memory of the table and of its growth is owned and freed once. A key that is in the table is found, a new one is entered only if the program asks for it and the key is absent, and a call that fails leaves the table as it was.",
+    "trust": "The table is as the last call left it, one thread uses it at a time, and keys are strings that do not change while the table has them (I24); calloc and free.",
+    "remaining": "A full round of probes visits every slot, and `used` is the number of full slots."
   },
   {
     "symbols": [
@@ -6506,11 +6519,13 @@
       "search::slots",
       "search::hash_step",
       "search::probe_step",
-      "search::action_insert"
+      "search::table::find",
+      "search::table::grow",
+      "search::table::search"
     ],
-    "property": "Bounded physical index, cumulative triangular step, LP64 wrap and growth threshold.",
-    "trust": "Live C buffers, valid comparator, caller-serialized table/list, checked allocator, and raw pointer effects.",
-    "remaining": "Prove permutation completeness and full transactional heap ownership."
+    "property": "The memory of the table and of its growth is owned and freed once. A key that is in the table is found, a new one is entered only if the program asks for it and the key is absent, and a call that fails leaves the table as it was.",
+    "trust": "The table is as the last call left it, one thread uses it at a time, and keys are strings that do not change while the table has them (I24); calloc and free.",
+    "remaining": "A full round of probes visits every slot, and `used` is the number of full slots."
   },
   {
     "symbols": [
@@ -6523,11 +6538,13 @@
       "search::slots",
       "search::hash_step",
       "search::probe_step",
-      "search::action_insert"
+      "search::table::find",
+      "search::table::grow",
+      "search::table::search"
     ],
-    "property": "Bounded physical index, cumulative triangular step, LP64 wrap and growth threshold.",
-    "trust": "Live C buffers, valid comparator, caller-serialized table/list, checked allocator, and raw pointer effects.",
-    "remaining": "Prove permutation completeness and full transactional heap ownership."
+    "property": "The memory of the table and of its growth is owned and freed once. A key that is in the table is found, a new one is entered only if the program asks for it and the key is absent, and a call that fails leaves the table as it was.",
+    "trust": "The table is as the last call left it, one thread uses it at a time, and keys are strings that do not change while the table has them (I24); calloc and free.",
+    "remaining": "A full round of probes visits every slot, and `used` is the number of full slots."
   },
   {
     "symbols": [
@@ -6547,11 +6564,12 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "search::checked_span"
+      "search::checked_span",
+      "search::array::find"
     ],
-    "property": "Checked element-count/width arithmetic before native memory use.",
-    "trust": "Live C buffers, valid comparator, caller-serialized table/list, checked allocator, and raw pointer effects.",
-    "remaining": "Machine-check pointer and callback frame."
+    "property": "Every element that is compared is inside the array of the caller.",
+    "trust": "The array has as many elements as the call says (I25); the comparison of the program.",
+    "remaining": "None for the bounds."
   },
   {
     "symbols": [
@@ -6559,11 +6577,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "search::checked_span"
+      "search::checked_span",
+      "search::array::find",
+      "search::array::enter"
     ],
-    "property": "Checked element-count/width arithmetic before native memory use.",
-    "trust": "Live C buffers, valid comparator, caller-serialized table/list, checked allocator, and raw pointer effects.",
-    "remaining": "Machine-check pointer and callback frame."
+    "property": "Every element that is compared or written is inside the room of the caller.",
+    "trust": "The array has room for one more element (I25); the comparison of the program.",
+    "remaining": "None for the bounds."
   },
   {
     "symbols": [
@@ -6587,11 +6607,16 @@
       "avl::rotate_plan",
       "avl::local_rotation",
       "avl::balanced",
-      "avl::depth"
+      "avl::depth",
+      "avl::repair",
+      "avl::insert",
+      "avl::erase",
+      "avl::search",
+      "avl::delete"
     ],
-    "property": "The concrete rotation decision, node heights and traversal bound; valid child heights give balanced replacement subtrees of the stated heights.",
-    "trust": "Valid readable tree, allocator ownership, stable ordering and well-behaved C callbacks.",
-    "remaining": "C pointer topology, preservation of the complete in-order key multiset and inductive refinement."
+    "property": "Memory, key order, balance and heights of every tree, also if memory runs out.",
+    "trust": "The root is null or what these functions left there last, and nobody else uses the tree (I23); that the comparison is an order, for the statements about keys.",
+    "remaining": "None for the tree."
   },
   {
     "symbols": [
@@ -6599,11 +6624,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "avl::side"
+      "avl::side",
+      "avl::find",
+      "avl::look"
     ],
-    "property": "Exactly positive comparison selects the right child.",
-    "trust": "Valid readable tree, allocator ownership, stable ordering and well-behaved C callbacks.",
-    "remaining": "Global search refinement and pointer ordering."
+    "property": "Every node that is read belongs to the tree. Null means that the key is not there, if the comparison is an order.",
+    "trust": "As for tsearch (I23).",
+    "remaining": "None for the tree."
   },
   {
     "symbols": [
@@ -6611,11 +6638,12 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "avl::depth"
+      "avl::depth",
+      "avl::walk"
     ],
-    "property": "Depth advances once and stays within the tree bound.",
-    "trust": "Valid readable tree, allocator ownership, stable ordering and well-behaved C callbacks.",
-    "remaining": "Complete visitor event sequence and allocation lifetimes."
+    "property": "Depth advances once and stays within the bound; the nodes that are read belong to the tree.",
+    "trust": "The root is one of a tree that nobody changes (I23); the function of the program.",
+    "remaining": "The order of the calls."
   },
   {
     "symbols": [
@@ -7374,11 +7402,17 @@
       "ftw::layout",
       "ftw::next_level",
       "ftw::terminal_error",
-      "ftw::visit_after"
+      "ftw::visit_after",
+      "ftw::path::Path::append",
+      "ftw::path::Path::mend",
+      "ftw::chain::Chain::push",
+      "ftw::chain::Chain::pop",
+      "ftw::iterate",
+      "ftw::walk"
     ],
-    "property": "Verified native callback type routing, stat-error classification, inode and mount comparisons, parent-depth budget and flags, bounded pathname writes, and preorder/after-child decisions.",
-    "trust": "Linux directory cookies, stat/dirent memory ABI, user callback and C pointers, heap-frame ownership and native POSIX file/dir operations.",
-    "remaining": "No mutated tree traversal or callback/FS end-to-end proof; default preserves pinned CHDIR no-op and low-budget truncation, alternate POSIX explicit cfg is separate."
+    "property": "The path buffer, the list of directories and who owns and frees them, the flags, the budget and the choice of the report.",
+    "trust": "Directory streams, stat and chdir, and the function of the program (I3).",
+    "remaining": "The traversal against a model of the file system. That the loops over directories end is not claimed (I5)."
   },
   {
     "symbols": [
