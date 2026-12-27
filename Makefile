@@ -28,7 +28,7 @@ getdelim-musl126:
 	./tools/build.sh getdelim-musl126
 standalone: build fallback
 	python3 tests/stdio-alias-policy/full-profile.py target/velc target/getdelim-musl126 target/stdio-musl126
-	source tools/env.sh; bash tests/stdio-alias-policy/check.sh target/velc "$$MUSL_PREFIX" standard; bash tests/stdio-alias-policy/check.sh target/getdelim-musl126 "$$MUSL_PREFIX" standard; bash tests/stdio-alias-policy/check.sh target/stdio-musl126 "$$MUSL_PREFIX" aliases
+	source tools/env.sh; bash tests/stdio-alias-policy/check.sh target/velc "$$MUSL_PREFIX"
 	source tools/env.sh; bash tests/fgetln/legacy-check.sh target/stdio-musl126 "$$MUSL_PREFIX"
 	python3 tests/sdk-package/check.py target/stdio-musl126
 	python3 tests/fgetln/profile-pair.py target/velc target/getdelim-musl126

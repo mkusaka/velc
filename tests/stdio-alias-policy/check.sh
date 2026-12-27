@@ -4,8 +4,6 @@ here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 root=$(cd -- "$here/../.." && pwd)
 core=$(realpath "${1:?velc artifacts}")
 musl=$(realpath "${2:?pinned musl prefix}")
-expected=${3:?standard or aliases}
-case "$expected" in standard|aliases) ;; *) exit 2;; esac
 export VELC_OUT=$core
 out=$(mktemp -d); trap 'rm -rf -- "$out"' EXIT
 cd "$out"
@@ -17,19 +15,19 @@ bash "$sdk" --velc-dynamic pair.o -o dyn
 grep -F 'libvelc.a(stdio.o)' own.map >/dev/null
 test -z "$(nm -u own)"
 readelf -lW dyn | grep -F "Requesting program interpreter: $core/libc.so]" >/dev/null
-timeout 8 env -i LC_ALL=C ./ref aliases >ref.out
-timeout 8 env -i LC_ALL=C "$musl/lib/libc.so" ./dyn aliases >hosted.out
+timeout 8 env -i LC_ALL=C ./ref >ref.out
+timeout 8 env -i LC_ALL=C "$musl/lib/libc.so" ./dyn >hosted.out
 cmp ref.out hosted.out
 for k in own dyn; do
-    timeout 8 env -i LC_ALL=C "./$k" "$expected" >"$k.out"
+    timeout 8 env -i LC_ALL=C "./$k" >"$k.out"
     cmp ref.out "$k.out"
 done
 test "$(cat ref.out)" = "native stdio alias addresses and owned FILE effects passed"
 
 ar p "$core/libvelc.a" stdio.o >stdio.o
-python3 - "$expected" stdio.o "$core/libc.so" "$musl/lib/libc.so" <<'PY'
+python3 - stdio.o "$core/libc.so" "$musl/lib/libc.so" <<'PY'
 import subprocess, sys
-policy, *files=sys.argv[1:]
+files=sys.argv[1:]
 targets="clearerr feof ferror fflush fgets fileno fputs fread fwrite".split()
 pairs={x+"_unlocked":x for x in targets}
 legacy={"_IO_getc":"getc","_IO_putc":"putc","_IO_getc_unlocked":"getc_unlocked",
@@ -45,9 +43,8 @@ for index,file in enumerate(files):
     for alias,target in (pairs|legacy).items():
         row=symbols[alias]; orig=symbols[target]
         assert row[3:6]==["FUNC","WEAK","DEFAULT"] and orig[3:6]==["FUNC","GLOBAL","DEFAULT"], (file,row,orig)
-        wanted=alias in legacy or index==2 or policy=="aliases"
-        assert (key(row)==key(orig))==wanted, (file,alias,target,wanted)
+        assert key(row)==key(orig), (file,alias,target)
     for name in ("getc","putc","getchar","putchar"):
         assert key(symbols[name])!=key(symbols[name+"_unlocked"]), (file,name)
 PY
-echo "PASS stdio alias policy ($expected): GNU ELF bindings/addresses, unchanged raw character calls, four ownership modes"
+echo "PASS nine locking names as in musl: GNU ELF bindings/addresses, unchanged raw character calls, four ownership modes"

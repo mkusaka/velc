@@ -1,14 +1,1 @@
-# Reviewed x86-64 v1.2.6 differences among common section-backed dynsym names.
-# These native unlocked entries deliberately use an unlocked implementation rather
-# than making them the same address as the ordinary entry. They are not matches.
-_IO_feof_unlocked feof_unlocked
-_IO_ferror_unlocked ferror_unlocked
-clearerr clearerr_unlocked
-feof feof_unlocked
-ferror ferror_unlocked
-fflush fflush_unlocked
-fgets fgets_unlocked
-fileno fileno_unlocked
-fputs fputs_unlocked
-fread fread_unlocked
-fwrite fwrite_unlocked
+# Pairs of public names with one address in musl 1.2.6 and with two in velc: none.

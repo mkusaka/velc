@@ -1,4 +1,6 @@
 #define _GNU_SOURCE
+#include <pthread.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -17,23 +19,62 @@ extern int _IO_ferror_unlocked(FILE *);
     CHECK((a==b)==(want));                                                    \
 } while(0)
 
-int main(int argc, char **argv)
+/* musl gives these nine names to the functions that lock. */
+static FILE *shared;
+static atomic_int number, started, ended;
+static char bytes[8];
+static void *use(void *p)
 {
-    CHECK(argc==2);
-    const int coaddr=argv[1][0]=='a';
-    PAIR(clearerr,clearerr_unlocked,coaddr);
-    PAIR(feof,feof_unlocked,coaddr);
-    PAIR(ferror,ferror_unlocked,coaddr);
-    PAIR(fflush,fflush_unlocked,coaddr);
-    PAIR(fgets,fgets_unlocked,coaddr);
-    PAIR(fileno,fileno_unlocked,coaddr);
-    PAIR(fputs,fputs_unlocked,coaddr);
-    PAIR(fread,fread_unlocked,coaddr);
-    PAIR(fwrite,fwrite_unlocked,coaddr);
+    (void)p;
+    started=1;
+    switch (number) {
+    case 0: clearerr_unlocked(shared); break;
+    case 1: feof_unlocked(shared); break;
+    case 2: ferror_unlocked(shared); break;
+    case 3: fflush_unlocked(shared); break;
+    case 4: fgets_unlocked(bytes,2,shared); break;
+    case 5: fileno_unlocked(shared); break;
+    case 6: fputs_unlocked("x",shared); break;
+    case 7: if (fread_unlocked(bytes,1,1,shared)>1) return p; break;
+    case 8: if (fwrite_unlocked("x",1,1,shared)>1) return p; break;
+    }
+    ended=1;
+    return 0;
+}
+static int waits(void)
+{
+    CHECK((shared=tmpfile()));
+    for (number=0; number<9; number++) {
+        pthread_t t;
+        started=ended=0;
+        flockfile(shared);
+        CHECK(!pthread_create(&t,0,use,0));
+        while (!started) usleep(100);
+        usleep(20000);
+        CHECK(!ended);
+        funlockfile(shared);
+        CHECK(!pthread_join(t,0) && ended);
+        rewind(shared);
+    }
+    CHECK(!fclose(shared));
+    return 0;
+}
+
+int main(void)
+{
+    PAIR(clearerr,clearerr_unlocked,1);
+    PAIR(feof,feof_unlocked,1);
+    PAIR(ferror,ferror_unlocked,1);
+    PAIR(fflush,fflush_unlocked,1);
+    PAIR(fgets,fgets_unlocked,1);
+    PAIR(fileno,fileno_unlocked,1);
+    PAIR(fputs,fputs_unlocked,1);
+    PAIR(fread,fread_unlocked,1);
+    PAIR(fwrite,fwrite_unlocked,1);
     PAIR(_IO_feof_unlocked,feof,1);
     PAIR(_IO_ferror_unlocked,ferror,1);
-    PAIR(_IO_feof_unlocked,feof_unlocked,coaddr);
-    PAIR(_IO_ferror_unlocked,ferror_unlocked,coaddr);
+    PAIR(_IO_feof_unlocked,feof_unlocked,1);
+    PAIR(_IO_ferror_unlocked,ferror_unlocked,1);
     PAIR(_IO_getc,getc,1);
     PAIR(_IO_putc,putc,1);
     PAIR(_IO_getc_unlocked,getc_unlocked,1);
@@ -47,8 +88,7 @@ int main(int argc, char **argv)
 
     FILE *f=tmpfile();
     CHECK(f);
-    /* A single owning thread covers recursion on live FILE values; no
-       cross-thread wait or call dependent on lock timeout. */
+    /* The owner of the lock can use all of them. */
     flockfile(f);
     CHECK(fileno_unlocked(f)>=0);
     CHECK(fputs_unlocked("line\n",f)==0);
@@ -75,6 +115,7 @@ int main(int argc, char **argv)
     CHECK(!ferror_unlocked(f));
     funlockfile(f);
     CHECK(fclose(f)==0);
+    CHECK(waits()==0);
     puts("native stdio alias addresses and owned FILE effects passed");
     return 0;
 }

@@ -21,10 +21,6 @@ EXPECTED = {
         "aligned_alloc", "calloc", "free", "malloc_usable_size", "memalign",
         "posix_memalign", "realloc", "reallocarray", "valloc")},
 }
-# In musl these are the locking functions. See docs/aarch64.md.
-UNLOCKED = "clearerr feof ferror fflush fgets fileno fputs fread fwrite".split()
-SPLIT = {*((n, f"{n}_unlocked") for n in UNLOCKED),
-         *((f"_IO_{n}_unlocked", f"{n}_unlocked") for n in ("feof", "ferror"))}
 Row = collections.namedtuple("Row", "type binding visibility size")
 
 
@@ -73,9 +69,9 @@ def main():
           f"{len(found) - len(wrong)} expected differences, {len(wrong)} others, {len(stale)} stale expectations")
     names = musl.keys() & velc.keys()
     want, have = shared(args.musl, names), shared(args.velc, names)
-    split, joined = sorted((want - have) ^ SPLIT), sorted(have - want)
-    print(f"{len(want)} pairs with one address: {len(want & have)} match, {len(SPLIT)} expected differences, "
-          f"{len(split)} others, {len(joined)} only in velc")
+    split, joined = sorted(want - have), sorted(have - want)
+    print(f"{len(want)} pairs with one address: {len(want & have)} match, {len(split)} only in musl, "
+          f"{len(joined)} only in velc")
     for pair in split + joined:
         print("   ", *pair)
     for name, kind in wrong.items():

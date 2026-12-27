@@ -49,7 +49,6 @@ RUNS = {
 EXCLUDED = {
     "tests/printf80/decimal-test.c": "builds binary80 patterns, which leave 48 bits of a binary128 value unset",
     "tests/printf80/test.c": "builds binary80 patterns, which leave 48 bits of a binary128 value unset",
-    "tests/stdio-alias-policy/fixture.c": "checks which unlocked functions are aliases, a difference that docs/aarch64.md states",
     "tests/host-error/fixture.c": "two threads race for the order of their messages",
 }
 VARIANTS = (["-std=c11"], ["-std=c11", "-D_GNU_SOURCE"], ["-std=gnu11"], ["-std=c11", "-frounding-math", "-D_GNU_SOURCE"])
