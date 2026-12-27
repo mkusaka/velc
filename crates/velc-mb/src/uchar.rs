@@ -3,8 +3,8 @@
 use super::super::caller::{Room, Span};
 #[cfg(verus_keep_ghost)]
 use super::layouts;
-use super::{State, decode, err, mode, receive, send, wcrtomb};
-use core::sync::atomic::{AtomicU32, Ordering};
+use super::{State, decode, err, mode, receive, send, wcrtomb, with_state};
+use core::sync::atomic::AtomicU32;
 use vstd::prelude::*;
 static IN16: AtomicU32 = AtomicU32::new(0);
 static IN32: AtomicU32 = AtomicU32::new(0);
@@ -91,19 +91,6 @@ unsafe fn send16(d:*mut u8,c:u16,w:&mut u32,utf:bool)->usize
   None=>err(),
  }
 }
-}
-/// # Safety
-/// `st` is null or a live state that nobody else uses during the call.
-#[inline(always)]
-unsafe fn with_state<R>(st: *mut State, fallback: &AtomicU32, f: impl FnOnce(&mut u32) -> R) -> R {
-    // SAFETY: the contract.
-    if let Some(st) = unsafe { st.as_mut() } {
-        return f(&mut st.word);
-    }
-    let mut w = fallback.load(Ordering::Relaxed);
-    let r = f(&mut w);
-    fallback.store(w, Ordering::Relaxed);
-    r
 }
 /// # Safety
 /// Valid live explicit state and C byte/output pointers. Serialize implicit-state sequences.

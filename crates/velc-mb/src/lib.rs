@@ -4,6 +4,7 @@
 use super::caller::{Room, Span, Text, extent};
 use super::errno::{errno, set_errno};
 use core::ptr::{null, null_mut};
+use core::sync::atomic::{AtomicU32, Ordering};
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::MemContents;
@@ -13,10 +14,20 @@ pub struct State {
     reserved: u32,
 }
 const _: () = assert!(core::mem::size_of::<State>() == 8);
-/// The state that the calling thread keeps for a function.
+/// `f` with the state of the caller, or with the one of the function, which all threads share.
+///
+/// # Safety
+/// `st` is null or a live state that nobody else uses during the call.
 #[inline(always)]
-fn implicit(offset: usize) -> *mut State {
-    locale_ext::record(offset).cast()
+unsafe fn with_state<R>(st: *mut State, own: &AtomicU32, f: impl FnOnce(&mut u32) -> R) -> R {
+    // SAFETY: the contract.
+    if let Some(st) = unsafe { st.as_mut() } {
+        return f(&mut st.word);
+    }
+    let mut w = own.load(Ordering::Relaxed);
+    let r = f(&mut w);
+    own.store(w, Ordering::Relaxed);
+    r
 }
 verus! {
 const ERR:usize=usize::MAX;
@@ -632,17 +643,17 @@ fn widen_part<const COUNTING:bool>(mut to:Room<'_,i32>,src:Span<'_,u8>,bytes:usi
 /// C mbrtowc pointers, initialized conversion state, and serialization of implicit state.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn mbrtowc(d: *mut i32, s: *const u8, n: usize, st: *mut State) -> usize {
-    let state = if st.is_null() { implicit(200) } else { st };
+    static OWN: AtomicU32 = AtomicU32::new(0);
     // SAFETY: the contract.
-    unsafe { receive(d, s, n, &mut (*state).word, mode()) }
+    unsafe { with_state(st, &OWN, |w| receive(d, s, n, w, mode())) }
 }
 /// # Safety
 /// See mbrtowc.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn mbrlen(s: *const u8, n: usize, st: *mut State) -> usize {
-    let state = if st.is_null() { implicit(208) } else { st };
+    static OWN: AtomicU32 = AtomicU32::new(0);
     // SAFETY: the contract.
-    unsafe { mbrtowc(null_mut(), s, n, state) }
+    unsafe { with_state(st, &OWN, |w| receive(null_mut(), s, n, w, mode())) }
 }
 /// # Safety
 /// A non-null pointer refers to initialized mbstate_t storage.
@@ -822,7 +833,7 @@ pub unsafe extern "C" fn setlocale(category: i32, name: *const c_char) -> *mut c
 }
 /// # Safety
 /// Source pointer, conversion state, destination and extents follow C
-/// mbsnrtowcs; implicit states use per-thread storage.
+/// mbsnrtowcs; use of the implicit state is serialized.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn mbsnrtowcs(
     d: *mut i32,
@@ -831,19 +842,23 @@ pub unsafe extern "C" fn mbsnrtowcs(
     wide: usize,
     st: *mut State,
 ) -> usize {
-    let state = if st.is_null() { implicit(296) } else { st };
+    static OWN: AtomicU32 = AtomicU32::new(0);
     let wide = extent(wide);
     // SAFETY: the contract.
-    let (to, next, state) = unsafe { (target(d, wide), &mut *src, &mut (*state).word) };
+    let (to, next) = unsafe { (target(d, wide), &mut *src) };
     if next.is_null() {
         return 0;
     }
     // SAFETY: the contract.
     let from = unsafe { Span::new(*next, bytes) };
-    if d.is_null() {
-        return widen_part::<true>(to, from, bytes, wide, state, mode(), next);
-    }
-    widen_part::<false>(to, from, bytes, wide, state, mode(), next)
+    let read = |state: &mut u32| {
+        if d.is_null() {
+            return widen_part::<true>(to, from, bytes, wide, state, mode(), next);
+        }
+        widen_part::<false>(to, from, bytes, wide, state, mode(), next)
+    };
+    // SAFETY: the contract.
+    unsafe { with_state(st, &OWN, read) }
 }
 /// # Safety
 /// Source pointer, conversion state, destination and extents follow C wcsnrtombs.

@@ -76,7 +76,7 @@ fn current<'a>() -> &'a Locale {
 }
 /// An address in the record of the calling thread.
 #[inline(always)]
-pub(super) fn record(offset: usize) -> *mut u8 {
+fn record(offset: usize) -> *mut u8 {
     let tp: *mut u8;
     // SAFETY: the runtime set the register before anything runs.
     unsafe {
