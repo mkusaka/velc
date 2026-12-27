@@ -7,10 +7,7 @@ use super::{
     files::__velc_open_plain,
     gate::{errno, error, point, raw, set_errno, word},
 };
-use core::{
-    ffi::c_void,
-    ptr,
-};
+use core::{ffi::c_void, ptr};
 use vstd::prelude::*;
 
 #[repr(C)]
