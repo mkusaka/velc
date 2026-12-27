@@ -620,6 +620,9 @@ pub(crate) fn length(at: *const u8, most: usize, Ghost(n): Ghost<int>, Tracked(c
         proof {
             if i < n { assert(cells.map[i as int].value() != 0); }
             assert(cells.map.dom().contains(i as int));
+            let there = if n < most { n + 1 } else { n };
+            assert(i * width::<u8>() == i && there * width::<u8>() == there) by (nonlinear_arith)
+                requires width::<u8>() == 1;
             assert(place(at as *mut u8, i as int)@.addr == at@.addr + i);
         }
         if *ptr_ref(at.with_addr(at.addr() + i), Tracked(cells.map.tracked_borrow(i as int))) == 0 {

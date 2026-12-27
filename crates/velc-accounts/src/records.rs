@@ -40,7 +40,9 @@ impl Line {
     /// bytes have values.
     #[verifier::external_body]
     #[inline(always)]
-    pub unsafe fn new(data: *mut u8, used: usize, capacity: usize) -> Self {
+    pub unsafe fn new(data: *mut u8, used: usize, capacity: usize) -> Self
+        requires data@.addr + used <= usize::MAX,
+    {
         Self { data, used, capacity }
     }
 
