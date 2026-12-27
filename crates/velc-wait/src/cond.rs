@@ -31,7 +31,6 @@ use super::{
     cond_state::*,
     cond_steps::Door,
     gate_state::{Content, Gate, GateNames, Right, has, may_use, of},
-    seen::{Present, present},
     normal::{holds, plain},
     proof::{
         futex::*,
@@ -41,6 +40,7 @@ use super::{
         word::{changed, log},
     },
     queue::apart,
+    seen::{Present, present},
 };
 use core::sync::atomic::{AtomicU32, Ordering::*};
 use core::{mem::offset_of, ptr};

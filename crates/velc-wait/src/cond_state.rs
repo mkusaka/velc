@@ -8,7 +8,6 @@
 //! node back. The count of a signal is a `Bell` too. Nothing here is executed.
 use super::{
     cond_steps::*,
-    seen::{Present, present},
     proof::{
         End,
         futex::{Line, Queue, ended, understood, woke, word_at},
@@ -19,6 +18,7 @@ use super::{
     },
     queue::{Edge, Links, Queue as List},
     seen::bare,
+    seen::{Present, present},
 };
 use core::sync::atomic::AtomicU32;
 use vstd::{

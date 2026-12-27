@@ -17,7 +17,12 @@
 //! once, so the count is no more than the number of threads.
 use super::{
     mutex_steps::*,
-    proof::{futex::*, history::*, ledger::*, word::{Permission, log}},
+    proof::{
+        futex::*,
+        history::*,
+        ledger::*,
+        word::{Permission, log},
+    },
     seen::*,
 };
 use vstd::{

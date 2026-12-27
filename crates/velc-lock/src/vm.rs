@@ -15,7 +15,12 @@ use super::{
 };
 #[cfg(verus_keep_ghost)]
 use super::{
-    proof::{futex::*, ledger::nothing, open_atomic_invariant_in_proof, word::{Permission, log, unsigned}},
+    proof::{
+        futex::*,
+        ledger::nothing,
+        open_atomic_invariant_in_proof,
+        word::{Permission, log, unsigned},
+    },
     seen::{my_eyes, present, wider},
 };
 use core::sync::atomic::{AtomicU32, Ordering::SeqCst};

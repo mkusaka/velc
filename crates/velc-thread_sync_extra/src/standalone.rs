@@ -17,14 +17,17 @@ use proof::{word::unsigned, *};
 mod gate;
 #[cfg(verus_keep_ghost)]
 mod rounds;
-#[cfg(verus_keep_ghost)]
-mod spin;
 #[path = "../../velc-lock/src/seen.rs"]
 mod seen;
+#[cfg(verus_keep_ghost)]
+mod spin;
 #[path = "../../velc-lock/src/vm.rs"]
 mod vm;
 #[cfg(verus_keep_ghost)]
-use gate::{Gate, awaits, dozes, guards, holds, on_leave, on_mark, on_pass, on_return, on_sleep, on_wake, place, sleeps_at};
+use gate::{
+    Gate, awaits, dozes, guards, holds, on_leave, on_mark, on_pass, on_return, on_sleep, on_wake,
+    place, sleeps_at,
+};
 #[cfg(verus_keep_ghost)]
 use rounds::*;
 use seen::{Eyes, Present, read, subtract_one, write};
@@ -886,14 +889,14 @@ fn await_turn(b: &Barrier, op: usize, phase: u32, Tracked(rounds): Tracked<&Roun
 /// here. So all threads get into the count of `vm.rs` before the first one returns.
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
-fn depart(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rounds>, Tracked(ticket): Tracked<Place>,
-    Tracked(inner): Tracked<Inner>, Tracked(who): Tracked<Present>, Tracked(eyes): Tracked<&mut Eyes>)
+fn depart(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rounds>, Tracked(stay): Tracked<(Place, Inner)>,
+    Tracked(who): Tracked<Present>, Tracked(eyes): Tracked<&mut Eyes>)
     requires
         present(who),
-        turns(b, rounds, inv), op == gate_flag(b.limit_minus_one), stays(ticket, inner, rounds.constant()), ticket.value().go,
+        turns(b, rounds, inv), op == gate_flag(b.limit_minus_one), stays(stay.0, stay.1, rounds.constant()), stay.0.value().go,
 {
     let ghost k = rounds.constant();
-    let tracked mut ticket = ticket;
+    let tracked (mut ticket, inner) = stay;
     let tracked mut guest = None;
     if op == 0 {
         let Tracked(mine) = vm::enter(Tracked(who));
@@ -990,7 +993,7 @@ fn meet(b: &Barrier, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rou
         let Tracked(told) = await_turn(b, op, phase, Tracked(rounds), Tracked(ticket), Tracked(&mut eyes));
         proof { ticket = told; }
     }
-    depart(b, op, Tracked(inv), Tracked(rounds), Tracked(ticket), Tracked(inner), Tracked(who), Tracked(&mut eyes));
+    depart(b, op, Tracked(inv), Tracked(rounds), Tracked((ticket, inner)), Tracked(who), Tracked(&mut eyes));
     (serial, Tracked(mine))
 }
 

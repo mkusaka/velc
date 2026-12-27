@@ -144,11 +144,13 @@ ROWS = [
     let _ = leave(Tracked(guest));
 }"""),
     ("thread_sync_extra", "standalone.rs", None, "", """fn go_twice(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rounds>,
-    Tracked(ticket): Tracked<Place>, Tracked(inner): Tracked<Inner>, Tracked(eyes): Tracked<&mut Eyes>)
-    requires turns(b, rounds, inv), op == gate_flag(b.limit_minus_one), stays(ticket, inner, rounds.constant()), ticket.value().go,
+    Tracked(stay): Tracked<(Place, Inner)>, Tracked(one): Tracked<Present>, Tracked(two): Tracked<Present>, Tracked(eyes): Tracked<&mut Eyes>)
+    requires
+        turns(b, rounds, inv), op == gate_flag(b.limit_minus_one), stays(stay.0, stay.1, rounds.constant()), stay.0.value().go,
+        present(one), present(two),
 {
-    depart(b, op, Tracked(inv), Tracked(rounds), Tracked(ticket), Tracked(inner), Tracked(eyes));
-    depart(b, op, Tracked(inv), Tracked(rounds), Tracked(ticket), Tracked(inner), Tracked(eyes));
+    depart(b, op, Tracked(inv), Tracked(rounds), Tracked(stay), Tracked(one), Tracked(eyes));
+    depart(b, op, Tracked(inv), Tracked(rounds), Tracked(stay), Tracked(two), Tracked(eyes));
 }"""),
     ("thread_sync_extra", "standalone.rs", "barrier_limit", "init_limit(count) {Some(n+attr)}", "init_limit(count) {Some(attr)}"),
     # A load need not be the latest value, and a count has to be more than 0.

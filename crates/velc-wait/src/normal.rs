@@ -7,6 +7,8 @@
 //! the futex calls, and what a caller from C has: `Comer` and `Owner`.
 #[cfg(verus_keep_ghost)]
 pub(super) use super::mutex_state::Held;
+#[cfg(verus_keep_ghost)]
+use super::seen::present;
 use super::{
     Mutex, SPINS, Timespec, claim_word, exit_wakes, futex_op, futex_wait_op, mark, mutex_type,
     owned, pause,
@@ -20,8 +22,6 @@ use super::{
     mutex_state::*,
     proof::{futex::*, ledger::*, open_atomic_invariant_in_proof, word::Permission},
 };
-#[cfg(verus_keep_ghost)]
-use super::seen::present;
 use core::sync::atomic::{AtomicU32, Ordering::*};
 #[cfg(not(verus_keep_ghost))]
 pub(super) use ghosts::*;
