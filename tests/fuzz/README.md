@@ -38,6 +38,6 @@ The CI replays the corpus and searches for some seconds per target. `fuzz.yml`
 searches for hours, once a week or by hand. Its artifacts have `TARGET-findings.txt` and
 `TARGET-corpus.txt`; to take a corpus over, copy it to `corpus/`.
 
-Not reached by any target: wide `printf` and `scanf`, `dn_comp`, `strptime`, the files of
+Not reached by any target: `swprintf`, `dn_comp`, `strptime`, the files of
 passwd, group, shadow and mounts, and the bodies of functions that are missing in
 `docs/porting/checks/fuzz.tsv`. A row there says that some region of the function ran, not that it is right.
