@@ -12,8 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # A review tripwire, not a proof that unannotated code is verified. In
 # particular the raw instruction wrappers (except the proved mask composers) and C adapters are outside the verus! regions.
 TRUST = {
-    "extent": {"element", "load"},
-    "wide": {"ordered"},
+    "extent": {"element"},
     "verified_scan": {"observe"},
     "verified_find": {"observe"},
     "sort": {"raw_search_compare", "raw_compare", "swap_word"},
@@ -24,7 +23,7 @@ TRUST = {
     "verified_copy": {"put", "put_zeros"},
     "transfer": {"pair", "disjoint_rep", "fixed"},
     "fill": {"pair", "fill_rep"},
-    "compare": {"both", "odd2", "odd4", "odd8", "observed", "equal_group"},
+    "compare": {"odd2", "odd4", "odd8", "observed", "equal_group"},
 }
 # Bodies that only the AArch64 build compiles.
 AARCH64 = {

@@ -35,6 +35,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 MEM, STRING, SORT, PATH = "velc-mem/src/", "velc-string/src/", "velc-sort/src/", "velc-path/src/"
 LOCK = "velc-lock/src/lib.rs"
 EXTENT, PUT = "velc-ffi/src/extent.rs", "#[inline(always)]\nfn put<T>("
+PUT16 = "/// Copy k bytes at index i, with windows of a constant width.\n"
+QUIET = "/// Pass over the bytes that are neither zero nor c, up to the end of the aligned block.\n"
+WORDS = "/// Pass over words up to the end of the 16-byte block of index i.\n"
 # An empty share instead of the one with a debt.
 NOTHING_OWED = "Tracked(no_share(inv.constant().book))"
 ROWS = [
@@ -439,6 +442,9 @@ ROWS = [
     ("stdio", "output_bounds.rs", "read_line", "if b==10 {break}", ""),
     # The bytes of a stream: past the end of a window, without a value, or not
     # the right ones.
+    ("stdio", "buffer.rs", "peek", "if n == 0 { &[] } else { lent(self.c.rpos, n, Tracked(self.bytes.borrow())) }",
+     "lent(self.c.rpos, n, Tracked(self.bytes.borrow()))"),
+    ("stdio", "buffer.rs", "peek", "lent(self.c.rpos, n,", "lent(self.c.rpos, n + 1,"),
     ("stdio", "buffer.rs", "next", "if from.addr() == self.c.rend.addr() {", "if from.addr() > self.c.rend.addr() {"),
     ("stdio", "buffer.rs", "next", "let rpos = at(from, 1);", "let rpos = from;"),
     ("stdio", "buffer.rs", "skip", "if n < left { n } else { left }", "n"),
@@ -630,6 +636,16 @@ ROWS = [
     ("getopt", "standalone.rs", "permute", "while done<n\n", "while done<=n\n"),
     ("getopt", "standalone.rs", "permute", "*at_mut(list,to)=one;", "*at_mut(list,done)=one;"),
     ("accounts", "records.rs", "fields", "next = behind;", "next = cut;"),
+    # A line is freed once.
+    ("accounts", "records.rs", "drop", "            self.data = ptr::null_mut();\n", ""),
+    ("accounts", "records.rs", "drop", "unsafe { heap::discard(data, self.size, Tracked(right)) }",
+     "unsafe { heap::discard(data, self.size, Tracked(right)); heap::discard(data, self.size, Tracked(right)) }"),
+    ("accounts", "records.rs", "drop", "if data.addr() != 0 {", "if true {"),
+    # A sealed mapping is not written, and no command of fcntl takes a pointer.
+    ("cat", "standalone.rs", "seal", "  Some(Handle{", "  let _=own.body();\n  Some(Handle{"),
+    ("cat", "standalone.rs", "seal", "   own.unmap();", "   let _=own.body();\n   own.unmap();"),
+    ("net", "sockets.rs", "install_flags", "control(fd, 2, 1);", "control(fd, 5, 1);"),
+    ("net", "legacy.rs", "read_dots", "unsigned(&text,0)", "unsigned(&text,1)"),
     ("accounts", "records.rs", "inside", "cut <= last || ", ""),
     ("accounts", "records.rs", "inside", " || cut >= n ", " "),
     ("accounts", "records.rs", "end", "if !inside(&cuts, s.len()) { return None; }", ""),
@@ -1232,15 +1248,21 @@ spec"""),
     ("resolver", "kernel.rs", "send_parts", "tail(body, skip)", "tail(body, skip + 1)"),
     ("resolver", "kernel.rs", "receive_parts", "tail_mut(prefix, head)", "tail_mut(prefix, head + 1)"),
     ("resolver", "kernel.rs", "source", "let mut size = len as u32;", "let mut size = len as u32 + 1;"),
-    ("resolver", "hostent.rs", "growing", "Room::of(block, size,", "Room::of(block, size + 1,"),
+    ("resolver", "hostent.rs", "renew", "heap::obtain::<u8>(size)", "heap::obtain::<u8>(size + 1)"),
+    ("resolver", "hostent.rs", "renew", "        if block.addr() == 0 { return false; }\n", ""),
+    ("resolver", "hostent.rs", "growing", "if !more || !slot.renew(size) {", "if more && !slot.renew(size) {"),
+    # The last block is freed once, and only by the one who has the right to it.
+    ("resolver", "hostent.rs", "clear", "            self.block = ptr::null_mut();\n", ""),
+    ("resolver", "hostent.rs", "clear", "unsafe { heap::discard(block, self.size, Tracked(right)) }",
+     "unsafe { heap::discard(block, self.size, Tracked(right)); heap::discard(block, self.size, Tracked(right)) }"),
+    ("resolver", "hostent.rs", "clear", "unsafe { heap::discard(block,", "unsafe { heap::discard(block.with_addr(16),"),
     ("resolver", "velc-regex/src/heap.rs", "array", "if at.addr() == 0 || at", "if at"),
     ("resolver", "velc-regex/src/heap.rs", "array", "obtain::<T>(size)", "obtain::<T>(n)"),
-    ("resolver", "hostent.rs", "growing", ".split(32)", ".split(31)"),
     # What the C function wrote is not what was there before.
-    ("resolver", "hostent.rs", "growing", "unsafe { by_name(name, family, &mut head, &mut rest, &mut result, &mut code) },",
-     "{ let ghost was = head.all(); let r = unsafe { by_name(name, family, &mut head, &mut rest, &mut result, &mut code) }; assert(head.all() == was); r },"),
-    ("resolver", "hostent.rs", "growing", "by_address(address, len, family, &mut head, &mut rest, &mut result, &mut code)\n",
-     "{ let ghost was = rest.all(); let r = by_address(address, len, family, &mut head, &mut rest, &mut result, &mut code); assert(rest.all() == was); r }\n"),
+    ("resolver", "hostent.rs", "growing", "unsafe { by_name(name, family, slot.block, size, Tracked(slot.right.borrow_mut()), &mut result, &mut code) },",
+     "{ let ghost was = slot.right@; let r = unsafe { by_name(name, family, slot.block, size, Tracked(slot.right.borrow_mut()), &mut result, &mut code) }; assert(slot.right@ == was); r },"),
+    ("resolver", "hostent.rs", "growing", "by_address(address, len, family, slot.block, size, Tracked(slot.right.borrow_mut()), &mut result, &mut code)\n",
+     "{ let ghost was = slot.right@; let r = by_address(address, len, family, slot.block, size, Tracked(slot.right.borrow_mut()), &mut result, &mut code); assert(slot.right@ == was); r }\n"),
     ("resolver", "velc-caller/src/lib.rs", "set", "        requires i < old(self).all().len(),\n", "        requires i <= old(self).all().len(),\n"),
     ("resolver", "velc-caller/src/lib.rs", "skip", "        requires old(self).rest().len() > 0,\n", ""),
     ("resolver", "velc-caller/src/lib.rs", "at", "requires i < s.len(),", "requires i <= s.len(),"),
@@ -1432,21 +1454,46 @@ X86_64_ROWS = [
 ]
 # Code that only exists on AArch64.
 AARCH64_ROWS = [
-    # Behind the terminator nothing is read, and no more is given back than was read.
-    ("strtod", "numeral.rs", "get", "self.pos+=1;", "self.pos+=2;"),
-    ("strtod", "numeral.rs", "get", "let c=self.source.at(self.pos);", "let c=self.source.at(self.pos+1);"),
-    ("strtod", "numeral.rs", "unget", "requires 1<=old(self).pos<=", "requires old(self).pos<="),
-    ("strtod", "numeral.rs", "next", "if c!=0 {self.at+=1;}", "self.at+=1;"),
-    ("strtod", "numeral.rs", "same", "requires letter!=32", "requires true"),
-    ("strtod", "numeral.rs", "exponent", "if y<i64::MAX/100 {", "if y<i64::MAX/9 {"),
-    ("strtod", "numeral.rs", "exponent", "let Some(d)=dec(c) else {break;};", "let d=(c&7) as u32;"),
-    ("strtod", "numeral.rs", "decimal", "used<2*WORD_DIGITS {", "used<2*WORD_DIGITS+1 {"),
-    ("strtod", "numeral.rs", "decimal", "        f.reject();\n        return Number::Invalid;", "        f.unget();\n        f.unget();\n        return Number::Invalid;"),
-    ("strtod", "numeral.rs", "hexadecimal", "if gotrad {f.unget();}", "f.unget();f.unget();"),
-    ("strtod", "numeral.rs", "hex", "(c-87) as u32", "(c-86) as u32"),
-    ("strtod", "numeral.rs", "spell", "if i==N {return N;}", ""),
-    ("strtod", "numeral.rs", "read", "while i>3\n", "while i>0\n"),
-    ("strtod", "numeral.rs", "read", "let mut length=1usize;", "let mut length=4usize;"),
+    # Two windows of the machine do not copy more than 16 bytes, and a group is only
+    # loaded near an element of the array: an array without elements says of no address
+    # that it can be loaded.
+    ("core", STRING + "verified_copy.rs", None, PUT16, """#[cfg(target_arch = "aarch64")]
+unsafe fn twenty(to: *mut u8, from: *const u8, Tracked(md): Tracked<&mut Extent<u8>>, Tracked(ms): Tracked<&Extent<u8>>, Ghost(bytes): Ghost<Seq<u8>>)
+    requires old(md).start() == to, ms.shows(from, bytes), bytes.len() == 20, old(md).image().len() == 20
+{
+    proof { md.bytes_of(); ms.bytes_of(); assert(place(to, 0) == to); assert(place(from as *mut u8, 0) == from as *mut u8); }
+    unsafe { put_windows(to, from as *mut u8, 20, 16, Ghost(0), Ghost(to), Ghost(from), Tracked(md), Tracked(ms), Ghost(bytes)) };
+}
+
+""" + PUT16),
+    ("core", STRING + "verified_scan.rs", None, QUIET, """#[cfg(target_arch = "aarch64")]
+unsafe fn nowhere(s: *const u8, Tracked(mv): Tracked<&Extent<u8>>)
+    requires mv.start() == s as *mut u8, mv.image().len() == 0, s@.addr == 0x100010
+{
+    let ghost none = Seq::<u8>::empty();
+    proof { mv.bytes_of(); assert(place(s as *mut u8, 0) == s as *mut u8); assert(in_page(0x100001usize)); }
+    let _ = unsafe { quiet_marks::<false>(s, 15, 0, Ghost(s), Ghost(0), Tracked(mv), Ghost(none)) };
+}
+
+""" + QUIET),
+    ("core", STRING + "verified_scan.rs", None, QUIET, """#[cfg(target_arch = "aarch64")]
+unsafe fn nowhere(s: *const u8, Tracked(mv): Tracked<&Extent<u8>>)
+    requires mv.start() == s as *mut u8, mv.image().len() == 0, s@.addr == 0x100010
+{
+    let ghost none = Seq::<u8>::empty();
+    proof { assert(in_page(0x100001usize)); }
+    let p = s.with_addr(0x100001);
+    let _ = unsafe { stop_marks(p, p, Ghost(s), Ghost(s), Ghost(-15), Tracked(mv), Ghost(none), Tracked(mv), Ghost(none)) };
+}
+
+""" + QUIET),
+    ("core", STRING + "wide.rs", None, WORDS, """#[cfg(target_arch="aarch64")]
+unsafe fn nowhere(s: *const i32, Tracked(mv): Tracked<&Extent<i32>>)
+    requires mv.start() == s as *mut i32, mv.image().len() == 0, s@.addr == 0x100004
+{
+    let _ = unsafe { zero_marks(s.with_addr(0x100000), Ghost(s), Ghost(-1), Tracked(mv), Ghost(Seq::<i32>::empty())) };
+}
+""" + WORDS),
     ("core", MEM + "compare.rs", "compare_ends", "let p = c.n - w;", "let p = c.n - w + 1;"),
     ("core", MEM + "compare.rs", "compare_ends", "return difference(c, p + i);", "return difference(c, i);"),
     ("core", MEM + "compare.rs", "compare_short", "c.n >= 8 { return compare_ends(c, 8)",

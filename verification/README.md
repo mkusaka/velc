@@ -120,8 +120,9 @@ substitute for current proofs.
   an accepted length fits the buffer or was announced by a TCP answer, and socket
   addresses have exactly the bytes of their server. That the loops over files and
   datagrams end is not claimed. Trusted are the functions of `kernel.rs` and seven
-  calls of C. `gethostbyname`, `gethostbyname2` and `gethostbyaddr`, which
-  keep their result in memory of their own, have no proof.
+  calls of C. The block in which `gethostbyname`, `gethostbyname2` and `gethostbyaddr`
+  keep their result is freed once, with the right to it; that the program does not use
+  the last result any more is its promise.
 * Path leaf checks cover basename/dirname scans and bounded duplication
   decisions, subject to the C storage and allocation contracts. A guard-page
   test separately checks bounded strndup on input without a terminator.

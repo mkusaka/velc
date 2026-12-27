@@ -115,7 +115,7 @@ units = {
     }),
     "strtod": (234, {"limbs": "divide_step double_step halve_step", "float_parse": "space digit limb append_split append_words divide_word_five divide_words_five tight_words divide_and_trim_five up exponent_digits zero_negative exception_policy split_round half_carry_policy guard_shape nearest_split cut_words observed lower prefix strict_exp strict_infinity scan_flags fifth_digit plain_end fast_start small_decimal scale_exact norm_int small_bits hex_early_underflow lexer_fraction_digit lexer_keep_digit lexer_drop_digit lexer_first_nonzero lexer_generic_keep", "float_parse::binary80": "sign_exp round_carry infinity80 hex_shape dec_shape pow5_word decimal_capacity compact_ok exponent80 fast_fields floor_dec80_admitted floor_dec80_image early_dec80_underflow masked_hex80_pc_word masked_dec80_underflow_pc_word", "float_parse::binary80::workspace": "cell_product origin midpoint", "float_parse::wide_source": "project unit wide_prefix wide_exp project_end"}),
     "event": (8, {"":"decode legacy valid_size word_status ctl_id signed_word fd_signal_args fd_signal_options"}),
-    "accounts": (150, {"records":"Line::area Line::leave Area::of Area::at number fields cut inside User::read User::close passwd Passwd::new Passwd::give Passwd::copy Team::read Team::end more list Group::new Group::give Group::copy Groups::new Groups::add login shadow","":"digit accum membership_count login_fits err group_room copy_room colon_at comma_at record_match next_colon after_colon name_extent output_status member_separator shell_transition shell_line_extent shell_line_route","nscd":"length passwd_layout ordered"}),
+    "accounts": (150, {"records":"Line::new Line::drop Line::area Line::leave Area::of Area::at number fields cut inside User::read User::close passwd Passwd::new Passwd::give Passwd::copy Team::read Team::end more list Group::new Group::give Group::copy Groups::new Groups::add login shadow","":"digit accum membership_count login_fits err group_room copy_room colon_at comma_at record_match next_colon after_colon name_extent output_status member_separator shell_transition shell_line_extent shell_line_route","nscd":"length passwd_layout ordered"}),
     "sqrt": (4, {"":"unchanged32 unchanged64"}),
     "trig32": (14, {"":"route split_large grow sincosf_div sincosf_quadrant sincosf_phase", "tanf":"odd_quadrant shortcut"}),
     "float32": (22, {"":"exp_scale exp_usual exp_route log_usual log_route log_split exp2f_class", "powf":"log_split_pow parity special pow_exponent scale_key"}),
@@ -301,7 +301,7 @@ units = {
                    "Buffer::stop_reading Buffer::stop_writing Buffer::start_reading Buffer::start_writing Buffer::window "
                    "Buffer::next Buffer::skip Buffer::take Buffer::push_one Buffer::push_back Buffer::put Buffer::append "
                    "Buffer::receive Buffer::send Buffer::receive_from Buffer::load Buffer::clear Buffer::add_one "
-                   "Buffer::extend Buffer::is_a_slice"),
+                   "Buffer::extend Buffer::peek"),
         "buffer_math": "read_front read_split write_step buffer_plan byte_orientation choose_orientation",
         "print_owned": "reserve_count finish",
         "format_grammar": ("scan_flags scan_literal scan_length conversion Input::new Input::again Input::peek Input::pop "
@@ -328,9 +328,9 @@ conjured = {
     ("wait", "normal"): 1, ("wait", "gate"): 2, ("sync", "standalone"): 2,
     ("stdio", "stream_lock"): 1, ("thread_sync_extra", "standalone"): 6, ("thread_sync_extra", "log"): 1,
     ("regex", "heap"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
-    ("alloc", "allocator"): 4, ("alloc", "block"): 1, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
-    ("stdio", "buffer"): 2, ("caller", "lib"): 6, ("scan", "text"): 2,
-    ("stdio", "memstream"): 1, ("cat", "standalone"): 2,
+    ("alloc", "allocator"): 2, ("alloc", "block"): 4, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
+    ("stdio", "buffer"): 2, ("caller", "lib"): 5,
+    ("stdio", "memstream"): 1, ("cat", "standalone"): 2, ("accounts", "records"): 1,
     ("ldso", "tables"): 3, ("ldso", "records"): 6, ("ldso", "shelf"): 2, ("ldso", "mapping"): 1,
     ("ldso", "stores"): 2, ("ldso", "audit"): 1,
 }
@@ -380,8 +380,8 @@ trust = {
     # slot of h_errno.
     ("resolver", "conf"): {"read_ipv4", "read_ipv6", "index_of"},
     ("resolver", "query"): {"set_h_errno", "encode"},
-    ("accounts", "records"): {"new", "bytes", "drop"},  # the block of a line
-    ("resolver", "hostent"): {"discard", "by_name", "by_address"},  # free and the reentrant lookups
+    ("accounts", "records"): {"given", "bytes"},  # the block of a line
+    ("resolver", "hostent"): {"by_name", "by_address"},  # the reentrant lookups
     ("resolver", "transport"): {"guarded"},  # run, between the push and the pop of the cancellation cleanup
     ("resolver", "kernel"): {"cancelability", "last_error", "set_error", "clock", "new_socket", "give_up", "set_option",
                              "bind_to", "connect_to", "send_to", "receive_from", "send_two", "receive_two", "own_address",
@@ -432,7 +432,7 @@ trust = {
     ("glob", "standalone"): {"wordfree_release_slot"},  # one C slot load + native free; allocation/lifetime is caller-owned
     # The promises of a C caller about its memory, C functions and the kernel.
     ("stdio", "buffer"): {"lend", "given", "valued", "copy", "copy_within", "zero", "kernel_read", "kernel_readv",
-                          "kernel_writev", "Reader", "call", "peek"},
+                          "kernel_writev", "Reader", "call", "lent"},
     ("stdio", "memstream"): {"allocate", "resize"},
     ("stdio", "output_bounds"): {"ExFile", "buffer_of", "read_char"},
     ("intparse", "scanner"): {"observe"},

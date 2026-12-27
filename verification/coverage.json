@@ -11869,8 +11869,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "stdio::buffer::Buffer::is_a_slice",
       "stdio::buffer::Buffer::next",
+      "stdio::buffer::Buffer::peek",
       "stdio::buffer::Buffer::push_back",
       "stdio::buffer::Buffer::push_one",
       "stdio::buffer::Buffer::receive",
@@ -12420,8 +12420,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "stdio::buffer::Buffer::is_a_slice",
       "stdio::buffer::Buffer::next",
+      "stdio::buffer::Buffer::peek",
       "stdio::buffer::Buffer::receive",
       "stdio::buffer::Buffer::receive_from",
       "stdio::buffer::Buffer::skip",
