@@ -35,6 +35,16 @@
 		W(L"" f, __VA_ARGS__);                                         \
 	} while (0)
 
+/* The whole array after a length above INT_MAX, without a file: musl would write
+   two gigabytes to it. */
+#define FULL(...)                                                              \
+	do {                                                                   \
+		char b[40];                                                    \
+		memset(b, '~', sizeof b);                                      \
+		errno = 0;                                                     \
+		int r = snprintf(b, 32, __VA_ARGS__), e = errno;               \
+		printf("full %d errno %d %zu [%.40s]\n", r, e, strnlen(b, 40), b); \
+	} while (0)
 int main(void)
 {
 	static const char *bad[] = {"abc%k", "a%m%k", "abc%", "ab%l", "a%-+ #0'", "a%5.3", "a%hhs", "a%lld%k", "a%d%k",
@@ -79,6 +89,16 @@ int main(void)
 	N("ab%.2147483647d", -3);
 	N("ab%1$2147483646d", 333);
 	N("ab%1$.2147483647d", -3);
+	/* A floating conversion is printed before it is counted. */
+	FULL("ab%2147483647f", 1.5);
+	FULL("ab%-2147483647f", 1.5);
+	FULL("ab%02147483647f", -1.5);
+	FULL("ab%2147483646Lg", 1.5L);
+	FULL("ab%2147483647a", 1.5);
+	FULL("ab%.2147483640f", 1.5);
+	FULL("ab%2147483647e", 1.0 / 0);
+	FULL("ab%1$2147483647f", 1.5);
+	FULL("ab%2147483647d", 3);
 	BOTH("%1$d %1$x %1$o %1$u %1$c|", 65);
 	BOTH("%1$hhd %1$hd %1$d|", 65);
 	BOTH("%1$*1$d|%1$.*1$x", 4);
