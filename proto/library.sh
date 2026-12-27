@@ -18,7 +18,8 @@ python3 proto/inline.py "$OUT/inlined"
 python3 proto/build.py --out "$OUT/inline" --vstd "$TOOLS" --tree "$OUT/inlined"
 INLINE=$OUT/inline/rustc python3 proto/library.py "$units" "$OUT/plain/rustc" "$OUT/meta/rustc" "$lib" "$crt" $names
 code=0
-part() { echo "=== $1"; shift; "$@" || { code=1; echo "FAILED: $*"; }; }
+# ONLY=symbols runs only the parts of that name.
+part() { [[ -z ${ONLY:-} || $1 == "$ONLY"* ]] || return 0; echo "=== $1"; shift; "$@" || { code=1; echo "FAILED: $*"; }; }
 native() { python3 -c 'import platform, runpy, sys; platform.machine = lambda: "aarch64"; sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name="__main__")' "$@"; }
 ls -l "$lib"/*/libc.*
 part symbols python3 proto/symbols.py "$MUSL_LIB/lib" "$lib/present" "$lib/proto" "$lib/fine"
@@ -26,7 +27,7 @@ part programs python3 proto/programs.py "$OUT/programs" "$MUSL_LIB" "$lib"/{pres
 # On x86-64 "present" fails in "stack" too: that test is for AArch64 there.
 for side in present proto fine allfine; do
     part "threads $side" native tests/aarch64/threads/run.py --musl "$MUSL_LIB" --velc "$lib/$side" --out "$OUT/threads-$side" >"$OUT/threads.log" 2>&1
-    grep -E "^(===|FAILED)|exit musl|aio_reuse|different [a-z_]*:[1-3]$" "$OUT/threads.log" || true
+    [[ -n ${ONLY:-} ]] || grep -E "^(===|FAILED)|exit musl|aio_reuse|different [a-z_]*:[1-3]$" "$OUT/threads.log" || true
 done
 part speed native benches/aarch64/run.py --musl "$MUSL_LIB" --velc "$lib/fine" --before "$lib/present" --glibc --work "$OUT/bench" --rounds "${ROUNDS:-9}" \
     sync/mutex sync/contended sync/cond sync/create sync/once sync/tsd
