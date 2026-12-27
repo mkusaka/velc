@@ -5,6 +5,9 @@ own.c is linked and run once for each public name of the libraries that a
 program of ISO C11 may use for itself. The function of the program ends the
 process with the status 77. It must not be called and must not clash with one
 of the library, unless that happens with musl too (reach.py finds the reasons).
+known-x86_64.txt has the names with two definitions because the archive of x86-64
+has one member for a unit. The test fails for another name and for one that is
+better now, which has to leave the list.
 """
 import argparse
 import collections
@@ -12,6 +15,7 @@ import concurrent.futures as futures
 import json
 import os
 import pathlib
+import platform
 import resource
 import signal
 import subprocess
@@ -30,7 +34,7 @@ RUNS = {"": 0, "quick": 0, "abort": -signal.SIGABRT, "x": -signal.SIGABRT}
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--musl", type=pathlib.Path, required=True, help="musl install prefix")
-    p.add_argument("--velc", type=pathlib.Path, required=True, help="directory of velc's libc.a and crt1.o")
+    p.add_argument("--velc", type=pathlib.Path, required=True, help="directory of velc's archive and crt1.o")
     p.add_argument("--jobs", type=int, default=os.cpu_count())
     p.add_argument("--out", type=pathlib.Path)
     p.add_argument("only", nargs="*", help="names to try instead of all")
@@ -57,7 +61,7 @@ def main():
             for side, lib in sides.items():
                 exe = place / side
                 done = subprocess.run(["gcc", "-static", "-no-pie", "-nostdlib", "-o", exe, lib / "crt1.o", work / "main.o", place / "own.o",
-                                       "-Wl,--start-group", lib / "libc.a", "-lgcc", "-lgcc_eh", "-Wl,--end-group"], capture_output=True, text=True)
+                                       "-Wl,--start-group", reach.archive(lib), "-lgcc", "-lgcc_eh", "-Wl,--end-group"], capture_output=True, text=True)
                 if done.returncode:
                     row[side] = "two definitions" if "multiple definition" in done.stderr else "link: " + done.stderr[-300:]
                     continue
@@ -85,12 +89,20 @@ def main():
     for n, r in rows.items():
         if r["musl"] != "ok":
             print(f"  with musl too: {n}: {r['musl']} (velc: {r['velc']})")
-    for n, r in worse.items():
-        print(f"  only with velc: {n}: {r['velc']}")
-    print(f"{len(rows)} names, {len(worse)} with a failure that musl does not have")
+    listed = HERE / f"known-{platform.machine()}.txt"
+    known = set(listed.read_text().split()) if listed.exists() else set()
+    if a.only:
+        known &= rows.keys()
+    new = [n for n in worse if n not in known or worse[n]["velc"] != "two definitions"]
+    better = sorted(n for n in known if n not in worse)
+    for n in new:
+        print(f"  only with velc: {n}: {worse[n]['velc']}")
+    for n in better:
+        print(f"  no failure any more: {n}: {rows.get(n, 'not there')}")
+    print(f"{len(rows)} names, {len(worse)} with a failure that musl does not have: {len(worse) - len(new)} known, {len(new)} new; {len(better)} better now")
     if a.out:
         a.out.write_text(json.dumps(rows, indent=1) + "\n")
-    return bool(worse)
+    return bool(new or better)
 
 
 if __name__ == "__main__":

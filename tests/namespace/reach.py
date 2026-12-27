@@ -68,9 +68,14 @@ def objects(path):
     return out
 
 
+def archive(lib):
+    """The build directory of x86-64 calls it libvelc.a."""
+    return next(p for p in (lib / "libc.a", lib / "libvelc.a") if p.exists())
+
+
 class Library:
     def __init__(self, lib):
-        self.objects = objects(lib / "libc.a")
+        self.objects = objects(archive(lib))
         self.index = {}
         for m, (_, o) in enumerate(self.objects):
             for s in o.symbols:
