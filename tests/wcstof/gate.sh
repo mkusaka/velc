@@ -11,7 +11,7 @@ out=${VELC_TEST_OUT:-$(mktemp -d)}
 mkdir -p "$out"; cd "$out"
 cc=${CC:-cc}
 v=$(dirname "$(realpath "$(command -v verus)")")
-f=(--edition 2024 --crate-name velc_strtod --crate-type lib -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 --emit=obj "$src/standalone.rs")
+f=(--edition 2024 --crate-name velc_strtod --crate-type lib -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 -Cmetadata=velc --emit=obj "$src/standalone.rs")
 for p in compat exact; do
     x=()
     if [[ $p == exact ]];then x=(--cfg velc_fp_exact_ieee);fi

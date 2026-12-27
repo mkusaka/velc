@@ -20,8 +20,10 @@ sys.dont_write_bytecode = True
 import components  # noqa: E402
 
 # Outlined atomics would call libgcc helpers and a host getauxval.
+# -Cmetadata goes into the mangled names: a crate of a program that has the name of one of ours, such
+# as velc_mem, would otherwise make the same names. The options are the same in tools/static.sh.
 FLAGS = ["-Ctarget-feature=-outline-atomics", "--crate-type=lib", "-Cpanic=abort", "-Copt-level=3",
-         "-Crelocation-model=pic", "-Ccodegen-units=1", "-Dwarnings",
+         "-Crelocation-model=pic", "-Ccodegen-units=1", "-Cmetadata=velc", "-Dwarnings",
          "-Cforce-unwind-tables=no", "--error-format=short"]
 
 

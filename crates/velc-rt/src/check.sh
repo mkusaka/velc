@@ -9,7 +9,7 @@ trap 'rm -rf -- "$build"' EXIT
 rustfmt --check --edition 2024 lib.rs standalone.rs startup_checks.rs exit_plan.rs auxv.rs environment.rs
 verus_dir="$(dirname "$(realpath "$(command -v verus)")")"
 deps=(--extern "vstd=$verus_dir/libvstd.rlib" -L "dependency=$verus_dir")
-rust_inputs=(--crate-name velc_runtime --crate-type lib --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 --emit obj -D warnings)
+rust_inputs=(--crate-name velc_runtime --crate-type lib --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 -Cmetadata=velc --emit obj -D warnings)
 clippy-driver "${rust_inputs[@]}" "${deps[@]}" -o "$build/lint.o" standalone.rs
 verus --output-json --compile "${rust_inputs[@]}" -o "$build/runtime.o" standalone.rs > "$build/runtime-verification.json"
 python3 verification_check.py "$build/runtime-verification.json"

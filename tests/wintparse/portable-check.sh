@@ -14,7 +14,7 @@ out=${VELC_TEST_OUT:-$(mktemp -d)}
 mkdir -p "$out"; cd "$out"
 for tuple in "wintparse:$wide" "intparse:$narrow"; do
     name=${tuple%%:*}; src=${tuple#*:}
-    flags=(--crate-name "velc_$name" --edition 2024 --crate-type lib -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 --emit=obj "$src/standalone.rs")
+    flags=(--crate-name "velc_$name" --edition 2024 --crate-type lib -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 -Cmetadata=velc --emit=obj "$src/standalone.rs")
     verus --output-json --compile "${flags[@]}" -o "$name.o" >"$name.json"
     rustc "${flags[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o "$name-rustc.o"
     cmp "$name.o" "$name-rustc.o"

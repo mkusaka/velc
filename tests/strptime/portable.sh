@@ -12,7 +12,7 @@ cc=$musl/bin/musl-gcc
 v=$(dirname "$(realpath "$(command -v verus)")")
 out=${VELC_TEST_OUT:-$(mktemp -d)}
 mkdir -p "$out";cd "$out"
-f=(--edition 2024 --crate-name velc_strptime --crate-type lib -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 --emit=obj "$src/standalone.rs")
+f=(--edition 2024 --crate-name velc_strptime --crate-type lib -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 -Cmetadata=velc --emit=obj "$src/standalone.rs")
 verus --no-cheating --output-json --compile "${f[@]}" -o strptime.o >strptime.json
 rustc "${f[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o normal.o
 cmp strptime.o normal.o

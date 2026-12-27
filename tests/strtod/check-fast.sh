@@ -10,7 +10,7 @@ out=$(mktemp -d)
 trap 'rm -rf -- "$out"' EXIT
 cd "$out"
 v=$(dirname "$(realpath "$(command -v verus)")")
-flags=(--crate-name velc_strtod --edition 2024 --crate-type lib -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 --emit=obj)
+flags=(--crate-name velc_strtod --edition 2024 --crate-type lib -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 -Cmetadata=velc --emit=obj)
 verus --no-cheating --compile "${flags[@]}" "$fp/standalone.rs" -o verified.o
 rustc "${flags[@]}" "$fp/standalone.rs" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o normal.o
 cmp verified.o normal.o

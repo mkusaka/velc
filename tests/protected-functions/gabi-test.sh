@@ -2,7 +2,7 @@
 set -euo pipefail
 source "$(dirname "$0")/../../tools/env.sh";cd "$ROOT"
 core=$(realpath "${1:-target/velc}");d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
-opts=(--cfg velc_protected_local --crate-name velc_ldso --crate-type lib --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 --emit obj -Dwarnings crates/velc-ldso/src/standalone.rs)
+opts=(--cfg velc_protected_local --crate-name velc_ldso --crate-type lib --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 -Cmetadata=velc --emit obj -Dwarnings crates/velc-ldso/src/standalone.rs)
 verus --output-json --compile "${opts[@]}" -o "$d/ldso.o" >"$d/proof"
 python3 verification/static.py ldso "$d/proof"
 extern=(--extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR")

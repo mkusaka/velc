@@ -14,7 +14,7 @@ elf=$(realpath "${VELC_ELF_DIR:-$root/target/velc}")
 dest=${VELC_TEST_OUT:-$(mktemp -d)}
 mkdir -p "$dest";cd "$dest"
 export LC_ALL=C
-o=(--crate-name velc_strtod --edition 2024 --crate-type lib -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 --emit=obj "$source_dir/standalone.rs")
+o=(--crate-name velc_strtod --edition 2024 --crate-type lib -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 -Cmetadata=velc --emit=obj "$source_dir/standalone.rs")
 verus --output-json --compile "${o[@]}" -o fp-musl.o > default-verus.json
 rustc "${o[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o fp-musl-rustc.o
 cmp fp-musl{,-rustc}.o

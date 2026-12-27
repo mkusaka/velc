@@ -27,7 +27,7 @@ mkdir "$stage"
 # The startup/TLS runtime is deliberately separated from the verified
 # memory object. It must never acquire FS ownership inside another libc.
 runtime=(--crate-name velc_runtime --crate-type lib --edition 2024 -Cpanic=abort
-         -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 --emit obj
+         -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 -Cmetadata=velc --emit obj
          -D warnings crates/velc-rt/src/standalone.rs)
 verus --output-json --compile "${runtime[@]}" -o "$stage/runtime.o" >"$stage/runtime-verification.json"
 python3 crates/velc-rt/src/verification_check.py "$stage/runtime-verification.json"
@@ -49,7 +49,7 @@ for mode in "${modes[@]}"; do
         avx2) cfg+=(--cfg velc_avx2_max) ;;
     esac
     opts=(--crate-name velc --crate-type=lib --emit=obj --edition 2021
-          -C codegen-units=1 -C opt-level=3 -C panic=abort -C relocation-model=pic
+          -C codegen-units=1 -C metadata=velc -C opt-level=3 -C panic=abort -C relocation-model=pic
           -C target-cpu=x86-64 -C force-unwind-tables=no
           "${cfg[@]}" crates/velc-ffi/src/lib.rs)
     verus --output-json --compile "${opts[@]}" -o "$stage/verified.o" > "$stage/verification.json"

@@ -13,7 +13,7 @@ mkdir -p "$out"; cd "$out"
 v=$(dirname "$(realpath "$(command -v verus)")")
 build() {
     local kind=$1 body=$2
-    local -a flags=(--crate-name "velc_$kind" --edition 2024 --crate-type lib -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 --emit=obj "$body/standalone.rs")
+    local -a flags=(--crate-name "velc_$kind" --edition 2024 --crate-type lib -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 -Cmetadata=velc --emit=obj "$body/standalone.rs")
     # The bodies that scan trusts are named in static.py, which allows no other.
     strict=(--no-cheating); if [[ $kind == scan ]]; then strict=(); fi
     verus "${strict[@]}" --output-json --compile "${flags[@]}" -o "$kind.o" >"$kind.json"

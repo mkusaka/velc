@@ -13,7 +13,7 @@ below has no INTERP, DYNAMIC, DT_NEEDED, or undefined ELF symbols.
 
    ```
    opts=(--crate-name velc_runtime --crate-type lib --edition 2024
-     -Cpanic=abort -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1
+     -Cpanic=abort -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 -Cmetadata=velc
      --emit obj -D warnings)
    verus --output-json --compile "${opts[@]}" -o runtime.o standalone.rs > runtime-verification.json
    python3 verification_check.py runtime-verification.json

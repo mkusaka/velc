@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 COMMON = ["--target=x86_64-unknown-linux-gnu", "--crate-type=lib", "-Cpanic=abort", "-Copt-level=3", "-Crelocation-model=pic",
-          "-Ccodegen-units=1", "--emit=obj", "-Dwarnings", "--error-format=short"]
+          "-Ccodegen-units=1", "-Cmetadata=velc", "--emit=obj", "-Dwarnings", "--error-format=short"]
 VARIANTS = {
     "core": [("core", []), ("core-sse2", ["--cfg", "velc_sse2"]),
              ("core-avx2", ["--cfg", "velc_avx2_max"])],

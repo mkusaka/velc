@@ -12,7 +12,7 @@ v=$(dirname "$(realpath "$(command -v verus)")")
 cc=$musl/bin/musl-gcc
 out=${VELC_TEST_OUT:-$(mktemp -d)}
 mkdir -p "$out";cd "$out"
-flags=(--crate-name velc_strtod --edition 2024 --crate-type lib -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 --emit=obj "$input/standalone.rs")
+flags=(--crate-name velc_strtod --edition 2024 --crate-type lib -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 -Cmetadata=velc --emit=obj "$input/standalone.rs")
 for name in musl ieee; do
     cfg=()
     if [[ $name == ieee ]]; then cfg+=(--cfg velc_fp_exact_ieee); fi

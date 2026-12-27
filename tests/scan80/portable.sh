@@ -13,7 +13,7 @@ for name in scan strtod strtod-ieee; do
     module=$name; cfg=()
     if [[ $name == strtod-ieee ]]; then module=strtod;cfg+=(--cfg velc_fp_exact_ieee);fi
     source="$root/crates/velc-$module/src/standalone.rs"
-    flags=(--crate-name "velc_$module" --edition 2024 --crate-type lib -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 --emit=obj "$source")
+    flags=(--crate-name "velc_$module" --edition 2024 --crate-type lib -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 -Cmetadata=velc --emit=obj "$source")
     # The bodies that scan trusts are named in static.py, which allows no other.
     strict=(--no-cheating); if [[ $name == scan ]]; then strict=(); fi
     verus "${strict[@]}" --output-json --compile "${cfg[@]}" "${flags[@]}" -o "$name.o" >"$name.json"
