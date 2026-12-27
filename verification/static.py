@@ -310,9 +310,6 @@ conjured = {
     ("wait", "normal"): 2, ("wait", "gate"): 2, ("sync", "standalone"): 1, ("thread_sync_extra", "standalone"): 3,
     ("regex", "heap"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
     ("alloc", "allocator"): 2, ("alloc", "block"): 4, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
-    ("stdio", "buffer"): 2, ("caller", "lib"): 4,
-    ("regex", "block"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
-    ("alloc", "allocator"): 2, ("alloc", "block"): 4, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 2,
     ("stdio", "buffer"): 2, ("caller", "lib"): 5,
     ("stdio", "memstream"): 1, ("cat", "standalone"): 2,
     ("ldso", "tables"): 3, ("ldso", "records"): 6, ("ldso", "shelf"): 2, ("ldso", "mapping"): 1,
@@ -386,15 +383,6 @@ trust = {
                               "cancelability", "connect_to", "discard"},
     ("netdb", "service"): {"unsigned", "signed"},  # strtoul and strtol
     ("netdb", "local"): {"open_file", "fill", "close_file"},  # /etc/services
-    # The struct tm of the C caller, errno, timegm, and the texts of locales and time zones.
-    ("strftime", "standalone"): {"get", "offset", "zone", "seconds", "too_wide", "day", "month", "half", "format_of"},
-    ("resolver", "kernel"): {"mask", "unmask", "last_error", "set_error", "now", "socket", "close", "set_option", "bind",
-                             "connect", "send", "receive", "send_parts", "receive_parts", "wait", "source", "open", "read",
-                             "close_file"},
-    # malloc, inet_ntop and if_indextoname, and the lookups of the resolver unit.
-    ("netdb", "standalone"): {"look_up", "reverse_name", "write_address", "interface", "allocate"},
-    ("netdb", "service"): {"decimal", "is_number"},  # strtoul and strtol
-    ("netdb", "local"): {"open_services", "fill", "close_services"},  # /etc/services
     # The struct tm of the C caller, errno, timegm, constant C strings, and the texts of
     # locales and time zones.
     ("strftime", "standalone"): {"get", "offset", "zone", "seconds_of", "too_wide", "Key", "DAYS", "MONTHS", "HALVES",

@@ -7,10 +7,10 @@
 #![allow(dead_code)]
 use core::{arch::asm, ffi::CStr, marker::PhantomData, ptr, slice};
 #[cfg(verus_keep_ghost)]
-use vstd::raw_ptr::{MemContents, PointsTo, PtrData, ptr_mut_from_data};
+use vstd::raw_ptr::{MemContents, PtrData, ptr_mut_from_data};
 use vstd::{
     prelude::*,
-    raw_ptr::{ptr_mut_write, ptr_ref},
+    raw_ptr::{PointsTo, ptr_mut_write, ptr_ref},
 };
 
 /// Without the verifier the ghost state has no fields.
@@ -73,6 +73,18 @@ impl<'a, T> Room<'a, T> {
     {
         let cells = unsafe { lend(data, n) };
         Self { data, n, cells, life: PhantomData }
+    }
+
+    /// Memory whose permission the caller has.
+    #[inline(always)]
+    pub(crate) fn of(data: *mut T, n: usize, Tracked(map): Tracked<Map<int, PointsTo<T>>>) -> (r: Self)
+        requires
+            data@.addr + n * width::<T>() <= usize::MAX,
+            forall|i: int| 0 <= i < n ==> map.dom().contains(i) && (#[trigger] map[i]).ptr() == place(data, i),
+        ensures r.all().len() == n, r.start() == data@.addr,
+    {
+        let tracked cells = Cells { map };
+        Self { data, n, cells: Tracked(cells), life: PhantomData }
     }
 
     /// A slice. What is stored here can be read from the slice afterwards; the
@@ -166,6 +178,22 @@ impl<'a, T> Room<'a, T> {
         // SAFETY: the room has the right to `N` elements with values for `'a`, and
         // ends here.
         unsafe { &mut *self.data.cast() }
+    }
+
+    /// Element `i`, which has a value.
+    #[inline(always)]
+    pub(crate) fn get(&self, i: usize) -> (r: T)
+        where T: Copy
+        requires i < self.all().len(), self.all()[i as int].is_init(),
+        ensures r == self.all()[i as int].value(),
+    {
+        proof {
+            use_type_invariant(self);
+            inside::<T>(self.data@.addr as int, i as int, self.n as int);
+            assert(self.cells@.map.dom().contains(i as int));
+        }
+        let p = self.data.with_addr(self.data.addr() + i * size_of::<T>());
+        *ptr_ref(p as *const T, Tracked(self.cells.borrow().map.tracked_borrow(i as int)))
     }
 
     /// Stores into element `i`.
@@ -321,6 +349,11 @@ pub(crate) open spec fn ends<T: End>(cells: Cells<T>, n: int) -> bool {
         cells.map[i].is_init() && (cells.map[i].value().end() <==> i == n)
 }
 
+/// The first `n` elements.
+pub(crate) open spec fn content<T>(cells: Cells<T>, n: int) -> Seq<T> {
+    Seq::new(n as nat, |i: int| cells.map[i].value())
+}
+
 impl<'a> Text<'a, u8> {
     /// # Safety
     /// As for `string`.
@@ -341,6 +374,26 @@ impl<'a> Text<'a, u8> {
     {
         // SAFETY: the string ends, and nobody changes it during `'a`.
         unsafe { CStr::from_ptr(self.at.cast()).to_bytes() }
+    }
+
+    /// The string from the address `to` on, which a function of C found in it.
+    #[inline(always)]
+    pub(crate) fn beyond(&self, to: usize) -> (r: Self)
+        requires self.start() <= to <= self.start() + self.rest().len(),
+        ensures r.start() == to, r.rest() == self.rest().skip(to - self.start()),
+    {
+        proof { use_type_invariant(self); }
+        broadcast use vstd::layout::layout_of_primitives;
+        let ghost k = to - self.at@.addr;
+        proof {
+            assert(width::<u8>() == 1);
+            inside::<u8>(self.base@@.addr as int, self.from@, self.n@ + 1);
+            inside::<u8>(self.base@@.addr as int, self.from@ + k, self.n@ + 1);
+        }
+        let at = self.at.with_addr(to);
+        let r = Self { at, n: self.n, cells: self.cells, from: Ghost(self.from@ + k), base: self.base };
+        proof { assert(r.rest() =~= self.rest().skip(k)); }
+        r
     }
 }
 impl<'a> Text<'a, u8> {
@@ -428,6 +481,11 @@ impl<'a, T: End> Text<'a, T> {
         Seq::new((self.n@ - self.from@) as nat, |i: int| self.cells@.map[self.from@ + i].value())
     }
 
+    /// The address of the next character.
+    pub(crate) closed spec fn start(self) -> int {
+        self.at@.addr as int
+    }
+
     /// # Safety
     /// As for `string`.
     #[inline(always)]
@@ -440,6 +498,28 @@ impl<'a, T: End> Text<'a, T> {
         proof { inside::<T>(at@.addr as int, n@, n@ + 1); }
         assert(width::<T>() > 0 ==> n@ + 1 <= (n@ + 1) * width::<T>()) by (nonlinear_arith) requires n@ >= 0;
         Self { at, n, cells, from: Ghost(0), base: Ghost(base) }
+    }
+
+    /// The string of `n` characters at `at`, whose permission the caller has.
+    #[inline(always)]
+    pub(crate) fn known(at: *const T, Ghost(n): Ghost<int>, Tracked(cells): Tracked<&'a Cells<T>>) -> (r: Self)
+        requires holds(*cells, at as *mut T, n + 1), ends(*cells, n),
+        ensures r.rest() == content(*cells, n),
+    {
+        let ghost base = at as *mut T;
+        assert(place(base, 0) == base);
+        let r = Self { at, n: Ghost(n), cells: Tracked(cells), from: Ghost(0), base: Ghost(base) };
+        proof { assert(r.rest() =~= content(*cells, n)); }
+        r
+    }
+
+    /// The same string, to go through it once more.
+    #[inline(always)]
+    pub(crate) fn again(&self) -> (r: Self)
+        ensures r.rest() == self.rest(),
+    {
+        proof { use_type_invariant(self); }
+        Self { at: self.at, n: self.n, cells: self.cells, from: self.from, base: self.base }
     }
 
     /// The next character, or the one at the end.
@@ -458,13 +538,12 @@ impl<'a, T: End> Text<'a, T> {
         self.at
     }
 
-    /// Another reader at the same character.
+    /// `place`, for a function of C whose result `beyond` gets.
     #[inline(always)]
-    pub(crate) fn again(&self) -> (r: Self)
-        ensures r.rest() == self.rest(),
+    pub(crate) fn pointer(&self) -> (r: *const T)
+        ensures r@.addr == self.start(),
     {
-        proof { use_type_invariant(self); }
-        Self { at: self.at, n: self.n, cells: self.cells, from: self.from, base: self.base }
+        self.at
     }
 
     /// Goes past the next character.
