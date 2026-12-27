@@ -103,17 +103,25 @@ pub fn little_i64(b: &[u8], at: usize) -> i64
     (low | high << 32) as i64
 }
 
+/// The buffer of a stream. An entry is a `struct dirent` in place, so it is aligned.
+#[repr(C, align(8))]
+pub struct Buffer(pub [u8; DIR_CAP]);
+
+/// The `n` bytes at `at` are an entry: a `struct dirent` at a multiple of its alignment, which
+/// has its own length and a name of some characters that ends in it.
+pub open spec fn entry(buf: Seq<u8>, at: int, n: int) -> bool {
+    &&& 0 <= at && at % 8 == 0 && HEADER < n && n % 8 == 0 && at + n <= buf.len()
+    &&& n == buf[at + 16] as int + 256 * buf[at + 17] as int
+    &&& buf[at + HEADER] != 0
+    &&& exists|i: int| at + HEADER < i < at + n && #[trigger] buf[i] == 0
+}
+
 #[allow(clippy::manual_is_multiple_of)] // Keep mathematical alignment expressions visible to Verus.
 pub fn record(buf: &[u8], cursor: usize, filled: usize) -> (r: Option<Record>)
     ensures match r {
-        Some(p) => filled <= buf.len() && cursor % 8 == 0 && (cursor as int + 17) < filled as int
-            && p.len as int == buf[cursor as int + 16] as int + 256 * buf[cursor as int + 17] as int
-            && HEADER < p.len <= DIR_CAP && p.len % 8 == 0
+        Some(p) => filled <= buf.len() && entry(buf@, cursor as int, p.len as int) && p.len <= DIR_CAP
             && p.off_at as int == cursor as int + 8 && p.off_at as int + 8 <= p.next as int
-            && p.next as int == cursor as int + p.len as int && p.next <= filled && p.next % 8 == 0
-            // The name has a character and ends in the record.
-            && buf[cursor as int + HEADER] != 0
-            && exists|i:int| cursor + HEADER < i < p.next && #[trigger] buf[i] == 0,
+            && p.next as int == cursor as int + p.len as int && p.next <= filled && p.next % 8 == 0,
         None => true,
     },
 {

@@ -603,7 +603,14 @@ ROWS = [
     ("dirfd", "names.rs", "push", "if self.len==LIMIT {return 75;}", ""),
     ("dirfd", "names.rs", "discard", "            list.len-=1;\n", ""),
     ("dirfd", "names.rs", "discard", "&mut list.cap", "&mut list.len"),
-    ("dirfd", "scan.rs", "collect", "let record = head(tail(bytes.as_slice(), at), n);", "let record = head(tail(bytes.as_slice(), at), n + 1);"),
+    ("dirfd", "scan.rs", "collect", "head(tail(bytes.0.as_slice(), at), n)", "head(tail(bytes.0.as_slice(), at), n + 1)"),
+    # Bytes without an end for the function of the C caller, and an entry that is not aligned.
+    ("dirfd", "scan.rs", None, "", """fn no_entry(choice: &Choice) -> bool {
+    let bytes = Buffer([1u8; crate::checks::DIR_CAP]);
+    choice.takes(&bytes, 0, Ghost(257))
+}"""),
+    ("dirfd", "scan.rs", "collect", "Ghost(n as int)", "Ghost(n + 8)"),
+    ("dirfd", "checks.rs", "record", "|| cursor % 8 != 0 ", ""),
     ("timezone", "standalone.rs", "unchanged", "if new==0 {return i>0;}", ""),
     ("timezone", "standalone.rs", "unchanged", "while i<key.len()", "while i<=key.len()"),
     # A character behind the terminator.

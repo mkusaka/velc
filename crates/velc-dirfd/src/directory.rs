@@ -35,7 +35,7 @@ pub struct Dirent {
 #[repr(C)]
 pub struct Dir {
     pub(super) meta: DirMeta,
-    pub(super) bytes: [u8; checks::DIR_CAP],
+    pub(super) bytes: checks::Buffer,
     /// Of readdir_r, rewinddir and seekdir.
     lock: Lock,
 }
@@ -114,8 +114,8 @@ verus! {
 /// The place and the length of the next record in the buffer. At the end there is none, and
 /// after an error there is none and errno is set.
 #[inline]
-pub(super) fn next(meta: &mut DirMeta, bytes: &mut [u8; checks::DIR_CAP]) -> (r: Option<(usize, usize)>)
-    ensures r matches Some((at, n)) ==> at + n <= checks::DIR_CAP && checks::HEADER < n && at % 8 == 0,
+pub(super) fn next(meta: &mut DirMeta, bytes: &mut checks::Buffer) -> (r: Option<(usize, usize)>)
+    ensures r matches Some((at, n)) ==> checks::entry(final(bytes).0@, at as int, n as int),
 {
     let (pos, filled) = match state::state(meta) {
         Cursor::Use(b) => (b.cursor, b.filled),
@@ -124,7 +124,7 @@ pub(super) fn next(meta: &mut DirMeta, bytes: &mut [u8; checks::DIR_CAP]) -> (r:
             errno(checks::EIO);
             return None;
         }
-        Cursor::Refill => match checks::fetch(entries(state::descriptor(meta), bytes)) {
+        Cursor::Refill => match checks::fetch(entries(state::descriptor(meta), &mut bytes.0)) {
             Fetch::Eof => return None,
             Fetch::Error(e) => {
                 errno(e);
@@ -136,7 +136,7 @@ pub(super) fn next(meta: &mut DirMeta, bytes: &mut [u8; checks::DIR_CAP]) -> (r:
             }
         },
     };
-    let bytes = bytes.as_slice();
+    let bytes = bytes.0.as_slice();
     let Some(record) = checks::record(bytes, pos, filled) else {
         // Kernel records should always satisfy the checked shape. Fail closed
         // rather than use an invalid header, length or name.
@@ -189,7 +189,7 @@ pub unsafe extern "C" fn readdir_r(
     error.set(saved);
     let output = if let Some((at, n)) = record {
         // SAFETY: the C caller gives room for the longest record.
-        unsafe { Room::new(buf.cast(), n) }.copy(head(tail(bytes, at), n));
+        unsafe { Room::new(buf.cast(), n) }.copy(head(tail(&bytes.0, at), n));
         buf
     } else {
         ptr::null_mut()

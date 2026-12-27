@@ -1,6 +1,8 @@
 //! Owned POSIX directory listings, with separate ownership of every dirent.
 use crate::caller::{head, tail};
-use crate::checks::DIR_CAP;
+use crate::checks::Buffer;
+#[cfg(verus_keep_ghost)]
+use crate::checks::entry;
 use crate::directory::{Dirent, closedir, next, opendir};
 use crate::io::{Errno, errno, raw, ret};
 use crate::lifecycle::DirMeta;
@@ -25,14 +27,15 @@ fn selected(callback: c_int) -> (r: bool)
 #[verifier::external_body]
 struct Choice(Option<Select>);
 impl Choice {
-    /// Whether it wants this record.
+    /// Whether it wants the entry at `at`.
     #[verifier::external_body]
     #[inline(always)]
-    fn takes(&self, record: &[u8]) -> bool
-        requires record.len() > crate::checks::HEADER,
+    fn takes(&self, bytes: &Buffer, at: usize, Ghost(n): Ghost<int>) -> bool
+        requires entry(bytes.0@, at as int, n),
     {
-        // SAFETY: the C caller gave a function that takes a record and does not keep it.
-        self.0.is_none_or(|f| selected(unsafe { f(record.as_ptr().cast()) }))
+        // SAFETY: the C caller gave a function that takes an entry, reads what its length and
+        // the end of its name allow, and does not keep it.
+        self.0.is_none_or(|f| selected(unsafe { f(bytes.0.as_ptr().add(at).cast()) }))
     }
 }
 
@@ -40,7 +43,7 @@ impl Choice {
 /// have an end.
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
-fn collect(meta: &mut DirMeta, bytes: &mut [u8; DIR_CAP], choice: &Choice, error: &mut Errno, names: &mut Names) -> i32
+fn collect(meta: &mut DirMeta, bytes: &mut Buffer, choice: &Choice, error: &mut Errno, names: &mut Names) -> i32
     requires old(names).wf(),
     ensures final(names).wf(),
 {
@@ -49,9 +52,8 @@ fn collect(meta: &mut DirMeta, bytes: &mut [u8; DIR_CAP], choice: &Choice, error
     {
         error.set(0);
         let Some((at, n)) = next(meta, bytes) else { return error.get(); };
-        let record = head(tail(bytes.as_slice(), at), n);
-        if !choice.takes(record) { continue; }
-        let e = names.push(record);
+        if !choice.takes(bytes, at, Ghost(n as int)) { continue; }
+        let e = names.push(head(tail(bytes.0.as_slice(), at), n));
         if e != 0 { return e; }
     }
 }
