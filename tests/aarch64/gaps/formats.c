@@ -67,6 +67,12 @@ int main(void)
 	BOTH("ab%.99999999999d|", 3);
 	BOTH("ab%.99999999999x|", 3);
 	BOTH("ab%.99999999999p|", (void *)16);
+	BOTH("ab%#.99999999999x|", 3);
+	/* The flag # raises the precision to the digits and one more, whatever it was. */
+	BOTH("ab%#.99999999999o|", 8);
+	BOTH("ab%#.99999999999o|", 0);
+	BOTH("ab%#09.2170000000lo|", 8l);
+	BOTH("ab%1$#-9.99999999999o|", 8);
 	BOTH("ab%.99999999999f|", 3.0);
 	BOTH("ab%.99999999999n|", &n);
 	printf("stored %lld\n", n);
