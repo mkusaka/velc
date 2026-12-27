@@ -261,6 +261,7 @@ unsafe fn store(d:*mut u8,size:Size,v:u64)
     requires fits(d,size)
 {
     if d.addr()==0 {return;}
+    proof {super::caller::layouts();}
     match size {
         Size::Byte=>{
             let mut to=unsafe {Room::new(d,1)};
@@ -551,6 +552,10 @@ unsafe fn scan<S:Source>(c:&mut Item<S>,f:&[u8],args:&mut Args,matches:&mut i32)
             }
             let chars=if code==99 {Some(width)} else {None};
             let allocate=spec.allocate&&dest.addr()!=0;
+            if allocate {
+                unsafe {promised(dest,Size::Long)};
+                proof {super::caller::layouts();}
+            }
             unsafe {text::field(c,&set,chars,size==Size::Long,allocate,dest)}?;
         } else if listed(code) {
             unsafe {converted(c,code,size,dest)}?;

@@ -801,6 +801,139 @@ pub(crate) fn length(at: *const u8, most: usize, Ghost(n): Ghost<int>, Tracked(c
     i
 }
 
+/// An array that may end early, like the bytes that `mbrtowc` gets.
+pub(crate) struct Span<'a, T: End> {
+    at: *const T,
+    most: Ghost<int>,
+    n: Ghost<int>,
+    cells: Tracked<&'a Cells<T>>,
+    from: Ghost<int>,
+    base: Ghost<*mut T>,
+}
+
+impl<'a, T: End> Span<'a, T> {
+    #[verifier::type_invariant]
+    spec fn valid(self) -> bool {
+        &&& bounded(*self.cells@, self.base@ as *const T, self.most@, self.n@)
+        &&& 0 <= self.from@ <= self.n@
+        &&& self.at as *mut T == place(self.base@, self.from@)
+    }
+
+    /// The elements that are left, without the one that ends them.
+    pub(crate) closed spec fn rest(self) -> Seq<T> {
+        Seq::new((self.n@ - self.from@) as nat, |i: int| self.cells@.map[self.from@ + i].value())
+    }
+
+    /// How many elements are left of those that the caller allowed.
+    pub(crate) closed spec fn left(self) -> int {
+        self.most@ - self.from@
+    }
+
+    /// The address of the next element.
+    pub(crate) closed spec fn start(self) -> int {
+        self.at@.addr as int
+    }
+
+    /// # Safety
+    /// As for `prefix`.
+    #[inline(always)]
+    pub(crate) unsafe fn new(at: *const T, most: usize) -> (r: Self)
+        requires most == 0 || pointing(at as *mut T),
+        ensures r.left() == most, r.rest().len() <= most, r.start() == at@.addr,
+    {
+        let (n, cells) = unsafe { prefix(at, most) };
+        let ghost base = at as *mut T;
+        assert(0 * width::<T>() == 0);
+        assert(place(base, 0)@ == base@);
+        assert(place(base, 0) == base);
+        Self { at, most: Ghost(most as int), n, cells, from: Ghost(0), base: Ghost(base) }
+    }
+
+    /// Never more elements than were allowed, and one behind them if there are fewer.
+    pub(crate) proof fn limits(tracked &self)
+        ensures 0 <= self.rest().len() <= self.left(),
+    {
+        use_type_invariant(self);
+    }
+
+    /// None of the elements that are left ends them.
+    pub(crate) proof fn apart(tracked &self)
+        ensures forall|i: int| 0 <= i < self.rest().len() ==> !(#[trigger] self.rest()[i]).end(),
+    {
+        use_type_invariant(self);
+    }
+
+    /// The element `i` places on, or the one that ends them.
+    #[inline(always)]
+    pub(crate) fn item(&self, i: usize) -> (r: T)
+        where T: Copy
+        requires i <= self.rest().len(), i < self.left(),
+        ensures r.end() <==> i == self.rest().len(), i < self.rest().len() ==> r == self.rest()[i as int],
+    {
+        proof {
+            use_type_invariant(self);
+            let base = self.base@;
+            let there = seen(self.most@, self.n@);
+            inside::<T>(base@.addr as int, self.from@ + i, there);
+            inside::<T>(base@.addr as int, self.from@, there);
+            assert((self.from@ + i) * width::<T>() == self.from@ * width::<T>() + i * width::<T>()) by (nonlinear_arith);
+            assert(self.cells@.map.dom().contains(self.from@ + i));
+        }
+        let Tracked(cells) = self.cells;
+        *ptr_ref(self.at.with_addr(self.at.addr() + i * size_of::<T>()), Tracked(cells.map.tracked_borrow(self.from@ + i)))
+    }
+
+    /// Where element `i` is.
+    #[inline(always)]
+    pub(crate) fn address(&self, i: usize) -> (r: *const T)
+        requires i <= self.rest().len(),
+        ensures r@.addr == self.start() + i * width::<T>(),
+    {
+        proof {
+            use_type_invariant(self);
+            let base = self.base@;
+            let there = seen(self.most@, self.n@);
+            inside::<T>(base@.addr as int, self.from@ + i, there);
+            inside::<T>(base@.addr as int, self.from@, there);
+            assert((self.from@ + i) * width::<T>() == self.from@ * width::<T>() + i * width::<T>()) by (nonlinear_arith);
+        }
+        self.at.with_addr(self.at.addr() + i * size_of::<T>())
+    }
+
+    /// Goes past `k` elements.
+    #[inline(always)]
+    pub(crate) fn advance(&mut self, k: usize)
+        requires k <= old(self).rest().len(),
+        ensures
+            final(self).rest() == old(self).rest().skip(k as int), final(self).left() == old(self).left() - k,
+            final(self).start() == old(self).start() + k * width::<T>(),
+    {
+        proof {
+            use_type_invariant(&*self);
+            let base = self.base@;
+            let there = seen(self.most@, self.n@);
+            inside::<T>(base@.addr as int, self.from@, there);
+            inside::<T>(base@.addr as int, self.from@ + k, there);
+            assert((self.from@ + k) * width::<T>() == self.from@ * width::<T>() + k * width::<T>()) by (nonlinear_arith);
+        }
+        let at = self.at.with_addr(self.at.addr() + k * size_of::<T>());
+        *self = Self { at, most: self.most, n: self.n, cells: self.cells, from: Ghost(self.from@ + k), base: self.base };
+        proof { assert(self.rest() =~= old(self).rest().skip(k as int)); }
+    }
+}
+
+impl<'a> Span<'a, i32> {
+    /// The characters are in memory, so four times as many still are a number.
+    pub(crate) proof fn room(tracked &self)
+        ensures 4 * self.rest().len() <= usize::MAX,
+    {
+        broadcast use vstd::layout::layout_of_primitives;
+        use_type_invariant(self);
+        assert(width::<i32>() == 4);
+        inside::<i32>(self.base@@.addr as int, self.n@, seen(self.most@, self.n@));
+    }
+}
+
 /// The string of a C caller that this call may write.
 ///
 /// # Safety

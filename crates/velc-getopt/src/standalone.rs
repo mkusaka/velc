@@ -5,16 +5,13 @@ use core::{
     ptr::{null, null_mut},
 };
 use vstd::prelude::*;
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
 #[path = "../../velc-mb/src/translate.rs"]
 mod translate;
-use caller::{Cells, look, string};
-#[cfg(verus_keep_ghost)]
-use caller::{ends, holds, pointing};
 use translate::{LC_MESSAGES, translated};
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
+#[cfg(verus_keep_ghost)]
+use caller::pointing;
 use caller::{Text, at, at_mut};
 type S = *mut c_char;
 type Av = *const S;
@@ -115,30 +112,43 @@ fn option_class(first:u8,second:u8,third:u8)->(r:i32)
 { if first!=45 {0} else if second==0 {1} else if second==45 && third==0 {2} else {3} }
 
 
-/// The rights to a string with `n` characters before its end.
-spec fn reads(c:Cells<u8>,p:S,n:int) -> bool {
-    holds(c,p as *mut u8,n+1) && ends(c,n) && n<isize::MAX
-}
-/// Character `k`.
-spec fn char_at(c:Cells<u8>,k:int) -> u8 { c.map[k].value() }
-
+/// What an argument is: its first bytes decide, and none behind its end is read.
 #[inline(always)]
-fn token_width(p:S,Ghost(len):Ghost<int>,Tracked(c):Tracked<&Cells<u8>>) -> (r:usize)
-    requires reads(*c,p,len)
-    ensures r <= len, char_at(*c,r as int) == 0 || char_at(*c,r as int) == 61,
-        forall |k:int| 0 <= k < r ==> #[trigger] char_at(*c,k) != 0 && char_at(*c,k) != 61
+fn kind(mut p:Text<'_,u8>)->(r:i32)
+    ensures 0<=r<=3, r!=0 <==> p.rest().len()>0 && p.rest()[0]==45,
+        r==1 ==> p.rest().len()==1, r==3 ==> p.rest().len()>1
+{
+    let first= *p.peek();
+    if first!=45 {return option_class(first,0,0);}
+    p.skip();
+    let second= *p.peek();
+    if second!=45 {return option_class(first,second,0);}
+    p.skip();
+    option_class(first,second,*p.peek())
+}
+
+/// A token and the length of the long name in it, which is all in front of `=`.
+///
+/// # Safety
+/// As for `Text::bytes`.
+#[inline(always)]
+unsafe fn token_width<'a>(token:*const u8) -> (r:(Text<'a,u8>,usize))
+    requires pointing(token as *mut u8),
+    ensures r.1 <= r.0.rest().len(), r.1 < r.0.rest().len() ==> r.0.rest()[r.1 as int] == 61,
+        forall |k:int| 0 <= k < r.1 ==> #[trigger] r.0.rest()[k] != 61
 {
     // SAFETY: the contract.
     let p=unsafe {Text::bytes(token)};
     let mut left=p.again();
     let mut i=0;
     loop
-        invariant reads(*c,p,len), i <= len,
-            forall |k:int| 0 <= k < i ==> #[trigger] char_at(*c,k) != 0 && char_at(*c,k) != 61
-        decreases len-i
+        invariant i <= p.rest().len() < usize::MAX, left.rest() == p.rest().skip(i as int),
+            forall |k:int| 0 <= k < i ==> #[trigger] p.rest()[k] != 61
+        decreases p.rest().len()-i
     {
-        let b=*look(p as *const u8,i,Ghost(len+1),Tracked(c));
-        if b==0 || b==61 {return i;}
+        let b= *left.peek();
+        if b==0 || b==61 {return (p,i);}
+        left.skip();
         i+=1;
         proof {assert(left.rest()=~=p.rest().skip(i as int));}
     }
@@ -150,11 +160,9 @@ spec fn starts(a:Seq<u8>,n:int,b:Seq<u8>)->bool {
 
 /// Whether the first `n` bytes of `p` start the name (1) or are all of it (2).
 #[inline(always)]
-fn prefix_kind(p:S,n:usize,name:S,Ghost(la):Ghost<int>,Ghost(lb):Ghost<int>,
-    Tracked(a):Tracked<&Cells<u8>>,Tracked(b):Tracked<&Cells<u8>>) -> (r:i32)
-    requires reads(*a,p,la), reads(*b,name,lb), n <= la,
-    ensures (r != 0) == (n <= lb && forall |k:int| 0 <= k < n ==> #[trigger] char_at(*a,k) == char_at(*b,k)),
-            (r == 2) == (r != 0 && char_at(*b,n as int) == 0), 0 <= r <= 2
+fn prefix_kind(p:&Text<'_,u8>,n:usize,name:&Text<'_,u8>) -> (r:i32)
+    ensures (r != 0) == starts(p.rest(),n as int,name.rest()),
+            (r == 2) == (r != 0 && name.rest().len() == n), 0 <= r <= 2
 {
     let ghost a=p.rest();
     let ghost b=name.rest();
@@ -162,49 +170,88 @@ fn prefix_kind(p:S,n:usize,name:S,Ghost(la):Ghost<int>,Ghost(lb):Ghost<int>,
     let mut right=name.again();
     let mut j=0;
     while j<n
-        invariant reads(*a,p,la), reads(*b,name,lb), j <= n <= la, j <= lb,
-            forall |k:int| 0 <= k < j ==> #[trigger] char_at(*a,k) == char_at(*b,k)
+        invariant a == p.rest(), b == name.rest(), j <= n, j <= a.len(), j <= b.len(), left.rest() == a.skip(j as int), right.rest() == b.skip(j as int),
+            forall |k:int| 0 <= k < j ==> #[trigger] a[k] == b[k]
         decreases n-j
     {
-        if *look(p as *const u8,j,Ghost(la+1),Tracked(a)) != *look(name as *const u8,j,Ghost(lb+1),Tracked(b)) {
-            assert(char_at(*a,j as int) != char_at(*b,j as int));
+        let one= *left.peek();
+        if one==0 || one!= *right.peek() {
+            proof {
+                if j < a.len() && j < b.len() {
+                    assert(left.rest()[0]==a[j as int] && right.rest()[0]==b[j as int]);
+                    assert(a[j as int]!=b[j as int]);
+                }
+            }
             return 0;
         }
-        assert(char_at(*a,j as int) != 0);
+        left.skip();
+        right.skip();
         j+=1;
         proof {assert(left.rest()=~=a.skip(j as int)); assert(right.rest()=~=b.skip(j as int));}
     }
-    if *look(name as *const u8,j,Ghost(lb+1),Tracked(b))==0 {2}else{1}
+    if *right.peek()==0 {2}else{1}
 }
 
-struct Token<'a> { p:S, n:usize, len:Ghost<int>, cells:Tracked<&'a Cells<u8>> }
-
-spec fn well_formed(t:Token<'_>)->bool {
-    reads(*t.cells@,t.p,t.len@) && t.n <= t.len@
-}
-
-/// # Safety
-/// `name` is a string.
-#[inline(always)]
-unsafe fn long_match(t:&Token<'_>,name:S)->i32
-    requires well_formed(*t), pointing(name as *mut u8),
+/// Whether the first `n` bytes of `p` are somewhere in `s`.
+fn occurs(p:&Text<'_,u8>,n:usize,s:&Text<'_,u8>)->(r:bool)
+    ensures r ==> exists|k:int| 0<=k<s.rest().len() && starts(p.rest(),n as int,#[trigger] s.rest().skip(k)),
+        !r ==> forall|k:int| 0<=k<s.rest().len() ==> !starts(p.rest(),n as int,#[trigger] s.rest().skip(k)),
 {
-    // SAFETY: the contract.
-    let (len,cells)=unsafe {string(name as *const u8)};
-    prefix_kind(t.p,t.n,name,t.len,len,t.cells,cells)
+    let ghost all=s.rest();
+    let mut left=s.again();
+    let ghost mut i=0;
+    proof {assert(all.skip(0)=~=all);}
+    while *left.peek()!=0
+        invariant 0<=i<=all.len(), all==s.rest(), left.rest()==all.skip(i),
+            forall|k:int| 0<=k<i ==> !starts(p.rest(),n as int,#[trigger] all.skip(k)),
+        ensures i==all.len()
+        decreases left.rest().len()
+    {
+        if prefix_kind(p,n,&left)!=0 {
+            proof {assert(starts(p.rest(),n as int,all.skip(i)));}
+            return true;
+        }
+        left.skip();
+        proof {i=i+1; assert(left.rest()=~=all.skip(i));}
+    }
+    false
 }
 
-/// # Safety
-/// `token` is a string that nobody changes during `'a`.
-#[inline(always)]
-unsafe fn token_size<'a>(token:S)->(t:Token<'a>)
-    requires pointing(token as *mut u8),
-    ensures well_formed(t)
+/// Moves the elements from `resume` on in front of those from `skipped` on.
+fn permute(list:&mut [S],skipped:usize,resume:usize)
+    requires skipped<=resume<=old(list).len()
+    ensures final(list)@==old(list)@.subrange(0,skipped as int)+old(list)@.skip(resume as int)
+        +old(list)@.subrange(skipped as int,resume as int)
 {
-    // SAFETY: the contract.
-    let (len,cells)=unsafe {string(token as *const u8)};
-    let n=token_width(token,len,cells);
-    Token {p:token,n,len,cells}
+    let n=list.len();
+    let ghost was=list@;
+    let mut done=resume;
+    while done<n
+        invariant skipped<=resume<=done<=n, n==list.len()==was.len(),
+            forall|k:int|0<=k<skipped ==> #[trigger] list@[k]==was[k],
+            forall|k:int|skipped<=k<skipped+(done-resume) ==> #[trigger] list@[k]==was[k-skipped+resume],
+            forall|k:int|skipped+(done-resume)<=k<done ==> #[trigger] list@[k]==was[k-(done-resume)],
+            forall|k:int|done<=k<n ==> #[trigger] list@[k]==was[k],
+        decreases n-done
+    {
+        let one= *at(list,done);
+        let to=skipped+(done-resume);
+        let ghost before=list@;
+        let mut i=done;
+        while i>to
+            invariant skipped<=to<=i<=done<n, n==list.len()==before.len(),
+                forall|k:int|0<=k<=i && k<n ==> #[trigger] list@[k]==before[k],
+                forall|k:int|i<k<=done ==> #[trigger] list@[k]==before[k-1],
+                forall|k:int|done<k<n ==> #[trigger] list@[k]==before[k],
+            decreases i
+        {
+            *at_mut(list,i)= *at(list,i-1);
+            i-=1;
+        }
+        *at_mut(list,to)=one;
+        done+=1;
+    }
+    assert(list@=~=was.subrange(0,skipped as int)+was.skip(resume as int)+was.subrange(skipped as int,resume as int));
 }
 
 }

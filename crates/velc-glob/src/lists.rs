@@ -212,7 +212,7 @@ proof fn plain(tracked cells:Cells<u8>,data:*mut u8,n:int)->(tracked r:PointsToR
     requires caller::holds(cells,data,n),0<=n
     ensures r.is_range(data@.addr as int,n),r.provenance()==data@.provenance
 {
-    broadcast use vstd::layout::layout_of_primitives;
+    caller::layouts();
     let tracked mut map=cells.map;
     let ghost keys=Set::<int>::range(0,n);
     assert forall|i:int| 0<=i<n implies map.dom().contains(i) by {assert(cells.map[i].ptr()==caller::place(data,i));}

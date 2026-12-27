@@ -3,6 +3,8 @@
 //!
 //! A record keeps places in its line. Pointers are made only at the end, into the
 //! line itself or into the copy for a reentrant function.
+#[cfg(verus_keep_ghost)]
+use crate::caller::lendable;
 use crate::{
     Ch, Gr, Pw, accum, after_colon,
     caller::{Room, at, at_mut},
@@ -12,8 +14,6 @@ use core::{ptr, slice};
 use vstd::{prelude::*, raw_ptr::PointsToRaw};
 
 verus! {
-
-global size_of usize == 8;
 
 /// A block of the allocator that starts with `used` bytes which nobody changes.
 pub struct Line {
@@ -524,7 +524,9 @@ impl<'a> Groups<'a> {
 
     /// # Safety
     /// `groups` has room for `most` numbers, unless that is not positive.
-    pub unsafe fn new(groups: *mut u32, most: i32, first: u32) -> Self {
+    pub(crate) unsafe fn new(groups: *mut u32, most: i32, first: u32) -> Self
+        requires lendable(groups, if most > 0 { most as int } else { 0 }),
+    {
         // SAFETY: the contract.
         let mut room = unsafe { Room::new(groups, if most > 0 { most as usize } else { 0 }) };
         if most > 0 { room.set(0, first); }

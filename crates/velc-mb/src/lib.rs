@@ -1,7 +1,7 @@
 //! Native C/C.UTF-8 byte and wide-character conversion.
 #![cfg_attr(test, allow(dead_code))]
 #![allow(clippy::manual_range_contains)]
-use super::caller::{Room, Span, Text};
+use super::caller::{Room, Span, Text, extent};
 use core::ptr::{null, null_mut};
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
@@ -426,6 +426,7 @@ unsafe fn send(d:*mut u8,c:i32,utf:bool)->usize
     if n==0 {
         return err();
     }
+    proof {super::caller::layouts();}
     let mut to=unsafe {Room::new(d,n)};
     emit(&mut to,0,out,n);
     n
@@ -708,7 +709,8 @@ pub unsafe extern "C" fn wctomb(d: *mut u8, c: i32) -> i32 {
 /// The room of a destination that may be null.
 ///
 /// # Safety
-/// `d` is null or has `n` elements, which nobody else uses during `'a`.
+/// `d` is null, or aligned with `n` elements in front of the end of the address space, which
+/// nobody else uses during `'a`. That is `lendable`, which `Room::new` asks for.
 #[inline(always)]
 unsafe fn target<'a, T>(d: *mut T, n: usize) -> Room<'a, T> {
     // SAFETY: the contract; a room of no elements does not use the pointer.
@@ -723,6 +725,8 @@ pub unsafe extern "C" fn wcsrtombs(
     n: usize,
     _st: *mut State,
 ) -> usize {
+    // `SIZE_MAX` for "large enough" is more than an array has.
+    let n = extent(n);
     // SAFETY: the contract.
     let (to, next) = unsafe { (target(d, n), &mut *src) };
     // SAFETY: the contract.
@@ -746,6 +750,7 @@ pub unsafe extern "C" fn mbsrtowcs(
     n: usize,
     st: *mut State,
 ) -> usize {
+    let n = extent(n);
     // SAFETY: the contract.
     let (to, next, kept) = unsafe { (target(d, n), &mut *src, st.as_mut()) };
     // SAFETY: the contract.
@@ -841,6 +846,7 @@ pub unsafe extern "C" fn mbsnrtowcs(
     st: *mut State,
 ) -> usize {
     let state = if st.is_null() { implicit(296) } else { st };
+    let wide = extent(wide);
     // SAFETY: the contract.
     let (to, next, state) = unsafe { (target(d, wide), &mut *src, &mut (*state).word) };
     if next.is_null() {
@@ -863,6 +869,7 @@ pub unsafe extern "C" fn wcsnrtombs(
     bytes: usize,
     _st: *mut State,
 ) -> usize {
+    let bytes = extent(bytes);
     // SAFETY: the contract.
     let (to, next) = unsafe { (target(d, bytes), &mut *src) };
     if next.is_null() {

@@ -621,9 +621,6 @@ ROWS = [
     ("wintparse", "standalone.rs", "characters", "characters(view,i,k+1)", "characters(view,i+1,k+1)"),
     ("wintparse", "standalone.rs", "associate_projected", "s.addr()+i*size_of::<CodeUnit>()", "s.addr()+i"),
     ("wintparse", "standalone.rs", "store_end", "Room::new(d,1)", "Room::new(d,2)"),
-    ("getopt", "standalone.rs", "token_width", "if b==0 || b==61 {return i;}", "if b==61 {return i;}"),
-    ("getopt", "standalone.rs", "prefix_kind", "        assert(char_at(*a,j as int) != 0);\n        j+=1;", "        j+=2;"),
-    ("getopt", "standalone.rs", "prefix_kind", " n <= la,\n    ensures (r", "\n    ensures (r"),
     ("jump", "standalone.rs", "mask_address", "wrapping_add(offset)\n}", "wrapping_sub(offset)\n}"),
     ("scan", "lib.rs", "admits", "count<width}", "count<=width}"),
     ("scan", "lib.rs", "width_digit", "x as usize}", "(x+1) as usize}"),
@@ -654,6 +651,8 @@ ROWS = [
     ("scan", "text.rs", "push", "if self.at.addr()==0 {return Ok(());}", ""),
     ("scan", "text.rs", "field", "store.at.addr()!=0", "true"),
     ("scan", "text.rs", "field", "if allocate {null_mut()} else {dest}", "dest"),
+    ("scan", "text.rs", "field", "    requires allocate ==> lendable(dest as *mut *mut u8,1)\n", ""),
+    ("scan", "lib.rs", "scan", "unsafe {promised(dest,Size::Long)};", ""),
     # A conversion of the digits of nothing, and a first digit that may be zero.
     ("scan", "real.rs", None, "", """fn nothing()->FloatValue {
     let mut ring=Ring{x:[0;LIMBS],limbs:0,part:0};

@@ -4,8 +4,11 @@
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <grp.h>
+#include <locale.h>
 #include <netdb.h>
 #include <pty.h>
+#include <pwd.h>
 #include <resolv.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -117,8 +120,28 @@ static void terminals(void)
 		l = wcsftime(w, most[k], L"%F %a", day); printf(" wcsftime %zu %ls", l, w);
 		struct hostent h, *e = 0; int code = 0; _Alignas(8) char room[600];
 		r = gethostbyname_r("10.1.2.3", &h, room, most[k], &e, &code);
-		printf(" gethostbyname_r %d %d %s\n", r, !!e, e ? e->h_name : "");
+		printf(" gethostbyname_r %d %d %s", r, !!e, e ? e->h_name : "");
+		struct passwd p, *pe = 0; r = getpwuid_r(0, &p, room, most[k], &pe);
+		printf(" getpwuid_r %d %s", r, pe ? pe->pw_dir : "");
+		struct group g, *ge = 0; r = getgrgid_r(0, &g, room, most[k], &ge);
+		printf(" getgrgid_r %d %s", r, ge ? ge->gr_name : "");
+		setenv("LOGNAME", "somebody", 1); r = getlogin_r(b, most[k]);
+		printf(" getlogin_r %d %s\n", r, b);
 	}
+	for (int utf = 0; utf < 2; utf++) for (int k = 0; k < 5; k++) for (int cut = 0; cut < 3; cut++) {
+		setlocale(LC_CTYPE, utf ? "C.UTF-8" : "C");
+		static const char text[] = "a\xc3\xa9\xe3\x81\x82z"; static const wchar_t units[] = L"a\u00e9\u3042z";
+		char b[40]; wchar_t w[40]; memset(b, '~', sizeof b); memset(w, 0x5a, sizeof w);
+		const char *p = text; const wchar_t *q = units; mbstate_t m = { 0 };
+		size_t l = mbsnrtowcs(w, &p, cut == 1 ? 3 : most[k], cut == 2 ? 2 : most[k], &m);
+		printf("largest %d %d %d mbsnrtowcs %zu %d ", utf, k, cut, l, p ? (int)(p - text) : -1); hex(w, sizeof w);
+		l = wcsnrtombs(b, &q, cut == 1 ? 3 : most[k], cut == 2 ? 2 : most[k], 0);
+		printf(" wcsnrtombs %zu %d ", l, q ? (int)(q - units) : -1); hex(b, sizeof b);
+		memset(b, '~', sizeof b); memset(w, 0x5a, sizeof w);
+		l = mbstowcs(w, text, most[k]); printf(" mbstowcs %zu ", l); hex(w, sizeof w);
+		l = wcstombs(b, units, most[k]); printf(" wcstombs %zu ", l); hex(b, sizeof b); printf("\n");
+	}
+	setlocale(LC_CTYPE, "C");
 	errno = 0; printf("ttyname_r pipe %d bad %d\n", (pipe((int[2]){ 0 }), ttyname_r(open("/dev/null", 0), full, 100)), ttyname_r(-1, full, 100));
 }
 

@@ -24,7 +24,7 @@ mod heap;
 mod nscd;
 mod records;
 mod utmp;
-use caller::{Room, measured};
+use caller::{Room, extent, measured};
 use records::{Group, Groups, Line, Passwd, Team, User};
 
 verus! {
@@ -219,7 +219,7 @@ pub unsafe extern "C" fn getlogin_r(out: Ch, cap: usize) -> i32 {
         return 6;
     }
     // SAFETY: a string of the environment, and the array of the caller.
-    unsafe { records::login(measured(p.cast()), Room::new(out.cast(), cap)) }
+    unsafe { records::login(measured(p.cast()), Room::new(out.cast(), extent(cap))) }
 }
 struct File {
     file: *mut c_void,
@@ -678,7 +678,7 @@ unsafe fn pw_r(q: Query<'_>, out: *mut Pw, buf: Ch, size: usize, res: *mut *mut 
     // SAFETY: caller contract.
     let room = unsafe {
         res.write(ptr::null_mut());
-        Room::new(buf.cast(), size)
+        Room::new(buf.cast(), extent(size))
     };
     let e = match lookup_pw(q) {
         Ok(Some(p)) => match p.copy(room) {
@@ -704,7 +704,7 @@ unsafe fn gr_r(q: Query<'_>, out: *mut Gr, buf: Ch, size: usize, res: *mut *mut 
     // SAFETY: caller contract.
     let room = unsafe {
         res.write(ptr::null_mut());
-        Room::new(buf.cast(), size)
+        Room::new(buf.cast(), extent(size))
     };
     let e = match lookup_gr(q) {
         Ok(Some(g)) => match g.copy(room) {

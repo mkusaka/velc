@@ -321,7 +321,6 @@ pub struct NameIndex {
     pub name: *mut c_char,
 }
 global layout NameIndex is size == 16, align == 8;
-global size_of usize == 8;
 
 impl Named {
     spec fn extent(self) -> int {

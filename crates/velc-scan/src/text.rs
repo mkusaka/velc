@@ -7,7 +7,7 @@
 )] // as the verifier reads them
 use super::super::caller::{Cells, Room, put};
 #[cfg(verus_keep_ghost)]
-use super::super::caller::{holds, inside, place, width};
+use super::super::caller::{holds, inside, lendable, place, width};
 use super::item::{Item, Source};
 use super::{Fail, alloc_extend, alloc_extent, alloc_initial, decode_outcome, errno, observed};
 use core::ffi::c_void;
@@ -362,6 +362,7 @@ fn complete(state:&[u32;2])->bool {
 #[verifier::exec_allows_no_decreases_clause]
 pub(super) unsafe fn field<S:Source>(c:&mut Item<S>,set:&Set,chars:Option<usize>,wide:bool,allocate:bool,dest:*mut u8)
     ->Result<(),Fail>
+    requires allocate ==> lendable(dest as *mut *mut u8,1)
 {
     let at=if allocate {null_mut()} else {dest};
     let array=unsafe {array(at,Ghost(unit(wide)))};

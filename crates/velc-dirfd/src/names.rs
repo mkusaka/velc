@@ -16,8 +16,6 @@ unsafe extern "C" {
 }
 
 verus! {
-global size_of usize==8;
-
 /// More entries have no number in the result of scandir.
 pub const LIMIT:usize=0x7fffffff;
 

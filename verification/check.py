@@ -20,8 +20,8 @@ TRUST = {
                "over", "slice", "first", "filled", "copy", "array"},
     "fnmatch": set(),
     "path": {"literal"},
-    "verified_copy": {"observe", "put", "put_zeros", "pointer_slot_get", "pointer_slot_put"},
-    "extra": {"store_barrier"},
+    "verified_copy": {"put", "put_zeros"},
+    "mem": {"Memory"},  # the right to the memory of a call
     "transfer": {"pair", "disjoint_rep", "fixed"},
     "fill": {"pair", "fill_rep"},
     "compare": {"odd2", "odd4", "odd8", "observed", "equal_group"},
@@ -51,15 +51,13 @@ def scan():
         no_line_comments = re.sub(r"//[^\n]*", "", code)
         if re.search(r"\b(?:admit|assume|assume_specification|axiom)\s*[(<\[]", no_line_comments):
             raise SystemExit(f"unexpected axiom or assumption in {path}")
-        trusted = re.findall(r"""(#\[cfg\(target_arch\s*=\s*"aarch64"\)\]\s*)?#\[verifier::external_body\]\s*(?:#\[[^\]]+\]\s*)*"""
+        trusted = re.findall(r"""(?:#\[cfg\((?:all\()?target_arch\s*=\s*"(\w+)"[^\]]*\)\]\s*)?#\[verifier::external_body\]\s*(?:#\[[^\]]+\]\s*)*"""
                              r"(?:pub(?:\([^)]*\))?\s+)?(?:unsafe\s+)?(?:fn|tracked struct)\s+(\w+)", code)
         stem = path.parent.parent.name.removeprefix("velc-") if path.stem == "lib" else path.stem
         expected = {("", name) for name in TRUST.get(stem, ())} | {("aarch64", name) for name in AARCH64.get(stem, ())} \
             | {("x86_64", name) for name in X86_64.get(stem, ())}
         found = set(trusted)
-        # The right to the memory of a call, whose content only trusted bodies know.
-        opaque = len(re.findall(r"#\[verifier::external_body\]\s*#\[allow\(dead_code\)\]\s*tracked struct Memory\b", code))
-        if found != expected or opaque != (stem == "mem") or len(trusted) + opaque != code.count("verifier::external_body"):
+        if found != expected or len(trusted) != code.count("verifier::external_body"):
             raise SystemExit(f"review trusted operations in {path}: {sorted(found ^ expected)}")
 
 
@@ -102,9 +100,9 @@ for module, items in {
     "extent": "store Extent::split_off Extent::join Extent::place_of",
     "ctype": "isalnum isalpha isascii isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper toascii __isalnum_l __isalpha_l __isblank_l __iscntrl_l __isdigit_l __isgraph_l __islower_l __isprint_l __ispunct_l __isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l",
     "path": "basename dirname basename_of dirname_of base_nonempty dir_nonempty",
-    "strings::wide": "width length order cmp search find copying window first_substring suffix_until_nul first_short substring wcslen wcsnlen wcscmp wcsncmp wcschr wcsrchr wcscpy wcsncpy wcpcpy wcpncpy wcsstr wcswcs key_plan transform",
-    "strings::wide::wide_ops": "c_extent append_at concatenate has span span_entry pbrk plan materialize apply_token token_entry token",
-    "strings::wide::column_width": "classify narrowing span wcwidth wcswidth",
+    "strings::wide": "width length order cmp search copying window first_substring suffix_until_nul first_short substring compare find copying_end key_plan transform collate",
+    "strings::wide::wide_ops": "c_extent append_at concatenate has span span_entry pbrk plan materialize apply_token token",
+    "strings::wide::column_width": "classify narrowing span wcwidth columns",
     "ctype::table": "mask case_slot masks cases bias",
     "math::fenv": "read_flags add_flags clear_flags mode replace_mode",
     "math::adjacent80": "nan80 step80 rank_after80 plan80",
