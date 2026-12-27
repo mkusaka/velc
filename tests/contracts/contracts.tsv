@@ -427,8 +427,8 @@ crates/velc-thread_sync_extra/src/standalone.rs:live_spin	common	b46dc39090e5	th
 crates/velc-thread_sync_extra/src/standalone.rs:name_of	common	23706cec99dd	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:relax	common	9c76b4d296eb		a hint to the processor: no result and no contract
 crates/velc-thread_sync_extra/src/standalone.rs:rouse	common	4e9b5251295d	thread_sync_extra/extra_objects thread_sync_extra/dozing_process	
-crates/velc-wait/src/cond.rs:store_at	common	74bfa01d60b8	wait/words_of_a_waiter	
-crates/velc-wait/src/cond.rs:subtract_at	common	bb75a7f9f2c4	wait/words_of_a_waiter	
+crates/velc-wait/src/cond.rs:store_at	common	3ad4c52c4468	wait/words_of_a_waiter	
+crates/velc-wait/src/cond.rs:subtract_at	common	0f3c7720f228	wait/words_of_a_waiter	
 crates/velc-wait/src/gate.rs:live	common	29d7cfcfd463	wait/condition_edges	
 crates/velc-wait/src/normal.rs:address	common	b6a38c47ff7c	wait/mutex_word	
 crates/velc-wait/src/normal.rs:forget	common	9626232e8114	wait/robust_list	
