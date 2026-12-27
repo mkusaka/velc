@@ -70,7 +70,7 @@ ROWS = [
     (EXTRA, "if left == 0 {", "if left == 0 || op != 0 {", ["barrier2"]),
     # A thread returns from a shared barrier and unmaps it before the others are done.
     (EXTRA, "if n == 0 {\n                break;", "if n != 100 {\n                break;", ["unmap2"]),
-    (EXTRA, "vm::enter(Tracked(who))", "Tracked::assume_new()", ["unmap2"]),
+    (EXTRA, "vm::enter(Tracked(who))", "Tracked::<Present>::assume_new()", ["unmap2"]),
     (VM, "n = latest(waiting, Tracked(&mut c.waiting), Tracked(eyes));", "n = 0;", ["unmap2"]),
     # The process whose thread owes the wake has unmapped the lock.
     (SYNC, "if wake || more {", "if wake {", ["gone3"]),
