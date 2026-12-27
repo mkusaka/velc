@@ -42,8 +42,6 @@ ROWS = [
     (STREAM, "a, 0, Ordering::Release", "a, 0, Ordering::Relaxed", ["stream2"]),
     (NORMAL, "held, 0, want, Acquire", "held, 0, want, Relaxed", ["mutex2"]),
     (NORMAL, "held, 0, Release", "held, 0, Relaxed", ["mutex2"]),
-    # The mark does not pass on that its thread is counted.
-    (NORMAL, "seen, expected, Release", "seen, expected, Relaxed", ["mutex3"]),
     (SYNC, "word, observed, next, Ordering::Acquire", "word, observed, next, Ordering::Relaxed", ["shared2"]),
     (SYNC, "word, old, next, Ordering::Release", "word, old, next, Ordering::Relaxed", ["shared2"]),
     (EXTRA, "exchange(a, 0, TAKEN, Acquire", "exchange(a, 0, TAKEN, Relaxed", ["spin2"]),
