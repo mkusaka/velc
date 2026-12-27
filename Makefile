@@ -42,6 +42,7 @@ standalone: build fallback
 	./tests/freestanding.sh
 	./tests/freestanding.sh target/sse2
 	./tests/freestanding.sh target/avx2
+	bash tests/build-profiles/check.sh target
 differential: build fallback
 	for m in velc sse2 avx2; do bash tests/two-way-budget/check.sh "target/$$m" || exit 1; done
 	for m in velc sse2 avx2; do bash tests/mem-copy-through/check.sh "target/$$m" || exit 1; done
