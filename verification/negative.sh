@@ -231,7 +231,7 @@ for unit in alloc rt stdio signal sync pie jump ldso ldso_tls dl rng mremap proc
             ;;
         ldso)
             source_file=stores.rs
-            sed -i 's/self.base.wrapping_add(self.addend)/self.base/' "$work/$source_file"
+            sed -i 's/store(at, 0, self.base.wrapping_add(self.addend)/store(at, 0, self.base/' "$work/$source_file"
             ;;
         ldso_tls)
             source_file=plan.rs
