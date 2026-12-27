@@ -19,7 +19,7 @@ units = {
                          "common": "encode Line::push Line::append Line::digits Line::close Line::groups Line::number", "digest": "clear"}),
     "protocol": (8, {"": "take same find_id find_name plan"}),
     "posixmq": (8, {"": "number name_skip word open_args io_args error result"}),
-    "makeshim": (4, {"":"index cap"}),
+    "makeshim": (68, {"":"index cap give"}),
     "subopt": (6, {"":"first cursor prefix match_key"}),
     "inotify": (7, {"": "number word mask_bits err retry result"}),
     "memadvice": (8, {"": "number signed_word advise_kernel lock_route native_error policy remap_words"}),
@@ -177,7 +177,7 @@ units = {
     "procfd": (41, {"": "error priority path_result same width ascii_at proc_path name_terminal"}),
     "rng": (16, {"": "initial advance advance_r output output_r pack48 unpack48 advance48 positive48 signed48 seed_words48 ieee48"}),
     "identity": (5, {"": "number outcome read_number capability_number"}),
-    "thread_meta": (57, {"nice": "need_base plan_priority denied", "": "error aligned_top stack_step name_admission trace_end tail_count affinity_tail affinity_errno_word detach_state decimal_window sched_number sched_word set_affinity_plan schedule_request schedule_query count_byte count_step cpu_count thread_cpu_clock"}),
+    "thread_meta": (155, {"nice": "need_base plan_priority denied", "": "short error aligned_top stack_step name_admission trace_end tail_count affinity_tail affinity_errno_word detach_state decimal_window sched_number sched_word set_affinity_plan schedule_request schedule_query count_byte count_step cpu_count thread_cpu_clock"}),
     "spawn": (128, {"": "flags_valid wants valid_fd allocation err preserve_pipe dup_kind inherit_flags set_has mask_value read_result",
                     "actions": "Held::whole plain init destroy block add Walk::new Walk::next Step::order Step::path",
                     "child": "close sig_defaults move_pipe act prepare run"}),
@@ -357,7 +357,7 @@ units = {
         "output_bounds": ("append nul_at decimal_step star_width width_padding int_padding "
                           "signed_magnitude effective_precision render_digits digits_in decimal_scan str_len io_count mode_scan raw_mode_flags cached_line read_line"),
     }),
-    "posix": (40, {"posix": "normalize_stat", "vdso": "get same gnu_count version find",
+    "posix": (120, {"posix": "normalize_stat hand_over", "vdso": "get same gnu_count version find",
         "checks": ("rename_plan same_directory raw_errno error_raw stat_route statx_legacy statx_device statx_mask sleep_route readlink_len readlink_result "
                    "micros nanos_from_micros normal_ns current_times valid_or_special subsecond remainder previous_alarm utc_result bounded_field materialize timex_route adjtime_plan adjtime_split"),
     }),

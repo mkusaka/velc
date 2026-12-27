@@ -184,6 +184,14 @@ pub fn previous_alarm(sec:i64,us:i64,fine:bool) -> (r:u32)
     if sec<0 || us<0 {return 0;}
     if us>=1000000 {return 0;}
     let low=sec%4294967296;
+    proof {
+        use vstd::arithmetic::div_mod::{lemma_fundamental_div_mod,lemma_mod_multiples_vanish};
+        let q=sec as int/4294967296;
+        lemma_fundamental_div_mod(sec as int,4294967296);
+        lemma_mod_multiples_vanish(q*1000000,low*1000000+us,4294967296);
+        lemma_mod_multiples_vanish(q,if us==0 {low as int} else {low+1},4294967296);
+        assert(sec*1000000+us==4294967296*(q*1000000)+(low*1000000+us));
+    }
     let total=if fine {low*1000000+us} else if us==0 {low} else {low+1};
     (total%4294967296) as u32
 }

@@ -10,6 +10,11 @@ use core::{
     sync::atomic::{AtomicI32, Ordering},
 };
 use vstd::prelude::*;
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
+#[cfg(verus_keep_ghost)]
+use caller::End;
+use caller::Span;
 mod nice;
 mod reference_disposition;
 mod sched_reference;
@@ -156,6 +161,23 @@ fn detach_state(phase:i32)->(r:i32)
 fn name_unchecked_len(a:usize)->(r:bool)
     ensures r <==> a <= 15
 {a<=15}
+
+/// The length of a name, or 16 if it is longer.
+#[inline(always)]
+fn short(name:&Span<'_,u8>)->(n:usize)
+    requires name.left()==16
+    ensures n==name.rest().len(), n<=16
+{
+    let mut n=0usize;
+    proof { name.limits(); name.apart(); }
+    while n<16 && name.item(n)!=0
+        invariant n<=name.rest().len()<=16, name.left()==16,
+            forall|i:int| 0<=i<name.rest().len() ==> !(#[trigger] name.rest()[i]).end(),
+        ensures n==name.rest().len(),
+        decreases 16-n
+    { n+=1; }
+    n
+}
 
 fn digit(v:u32)->(b:u8)
  ensures b >= 48 && b <= 57, b as int == 48 + (v%10) as int
@@ -471,10 +493,8 @@ pub unsafe extern "C" fn pthread_getname_np(target: *mut Thread, name: *mut u8, 
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn pthread_setname_np(target: *mut Thread, name: *const u8) -> i32 {
-    let mut len = 0;
-    while len < 16 && unsafe { name.add(len).read() } != 0 {
-        len += 1;
-    }
+    // SAFETY: the string of the caller, of which 16 bytes are read at most.
+    let len = short(&unsafe { Span::new(name, 16) });
     if !name_unchecked_len(len) {
         return 34;
     }
@@ -612,7 +632,7 @@ pub unsafe extern "C" fn __sched_cpucount(size: usize, set: *const u8) -> i32 {
         return 0;
     }
     // A valid allocated C byte range on this ABI is at most isize::MAX.
-    let bytes = unsafe { core::slice::from_raw_parts(set, size) };
+    let bytes = unsafe { caller::bytes(set, size) };
     cpu_count(bytes) as i32
 }
 

@@ -2199,11 +2199,12 @@
     "classification": "checked-logic",
     "anchors": [
       "posix::checks::bounded_field",
-      "posix::checks::materialize"
+      "posix::checks::materialize",
+      "posix::posix::hand_over"
     ],
-    "property": "Bounded first NUL, exact preserved prefix, hostname truncation, domain rejection and output terminator.",
+    "property": "Bounded first NUL, exact preserved prefix, hostname truncation, domain rejection and output terminator. No byte outside of the caller's array is written.",
     "trust": "Linux syscall effects, mapping user storage to C objects and thread-local errno.",
-    "remaining": "Verify UTS field selection and final C pointer transfer."
+    "remaining": "Verify UTS field selection."
   },
   {
     "symbols": [
@@ -4068,9 +4069,10 @@
     "anchors": [
       "thread_meta::aligned_top",
       "thread_meta::trace_end",
+      "thread_meta::short",
       "thread_meta::error"
     ],
-    "property": "Executable stack-window, name termination and status decisions.",
+    "property": "Executable stack-window, length of a new name without reading behind its zero, name termination and status decisions.",
     "trust": "Live handles, procfs, mincore and native scheduler observations; layout may differ from reference implementation internals.",
     "remaining": "Prove read/write refinements and concurrent descriptor lifetime."
   },
@@ -8614,9 +8616,10 @@
     "classification": "checked-logic",
     "anchors": [
       "makeshim::index",
-      "makeshim::cap"
+      "makeshim::cap",
+      "makeshim::give"
     ],
-    "property": "Proved bounded signal index and Linux load result cap.",
+    "property": "Proved bounded signal index and Linux load result cap; as many loads as asked for go to the caller's array, each to its place.",
     "trust": "Pinned x86-64 signal text, C pointer lifetime and read-only Linux sysinfo ABI.",
     "remaining": "No non-C translation scope or kernel accounting proof."
   },

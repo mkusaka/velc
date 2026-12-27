@@ -4,6 +4,11 @@
 use core::arch::asm;
 use core::{ffi::c_char, ptr};
 use vstd::prelude::*;
+#[cfg(verus_keep_ghost)]
+use vstd::raw_ptr::MemContents;
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
+use caller::Room;
 include!("signals.rs");
 #[path = "../../velc-mb/src/translate.rs"]
 mod translate;
@@ -20,6 +25,24 @@ fn index(n:i32)->(i:usize)
 fn cap(n:i32)->(r:i32)
  ensures r==if n<0{-1i32}else if n>3{3i32}else{n}
 {if n<0{-1}else if n>3{3}else{n}}
+/// The first loads, as many as the array of the caller has.
+#[inline(always)]
+fn give(out:&mut Room<'_,f64>,loads:&[f64;3])
+ requires old(out).all().len()<=3
+ ensures final(out).all().len()==old(out).all().len(),
+  forall|j:int| 0<=j<old(out).all().len() ==> #[trigger] final(out).all()[j]==MemContents::Init(loads[j])
+{
+ let n=out.len();
+ let mut i=0;
+ while i<n
+  invariant i<=n<=3,out.all().len()==n==old(out).all().len(),
+   forall|j:int| 0<=j<i ==> #[trigger] out.all()[j]==MemContents::Init(loads[j])
+  decreases n-i
+ {
+  out.set(i,loads[i]);
+  i+=1;
+ }
+}
 const CTERMID_BYTES: [u8;9] = [47,100,101,118,47,116,116,121,0];
 #[inline(always)]
 fn ctermid_bytes()->(p:[u8;9])
@@ -61,11 +84,9 @@ pub extern "C" fn getlogin() -> *mut c_char {
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn strsignal(n: i32) -> *mut c_char {
-    // index proves the slot belongs to this concrete 65-element table.
-    unsafe {
-        let text = SIGNALS.get_unchecked(index(n));
-        translate::translated(text, translate::LC_MESSAGES, ptr::null()).cast_mut()
-    }
+    let text = SIGNALS[index(n)];
+    // SAFETY: without a locale object the one of the thread counts.
+    unsafe { translate::translated(text, translate::LC_MESSAGES, ptr::null()).cast_mut() }
 }
 /// # Safety
 /// For a positive request, out points to min(request,3) writable doubles.
@@ -98,11 +119,9 @@ pub unsafe extern "C" fn getloadavg(out: *mut f64, n: i32) -> i32 {
         unsafe { __errno_location().write(-rc as i32) };
         return -1;
     }
-    for (i, &load) in info.iter().skip(1).take(r as usize).enumerate() {
-        unsafe {
-            out.add(i).write(load as f64 / 65536.0);
-        }
-    }
+    let loads = [info[1], info[2], info[3]].map(|load| load as f64 / 65536.0);
+    // SAFETY: the contract.
+    give(&mut unsafe { Room::new(out, r as usize) }, &loads);
     r
 }
 

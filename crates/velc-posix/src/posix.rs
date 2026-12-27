@@ -1,4 +1,5 @@
 //! Linux x86-64 static POSIX subset. Keep out of mixed-libc processes.
+use crate::caller::{Room, head};
 use crate::checks::{self, SleepRoute, StatRoute};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
@@ -18,6 +19,14 @@ pub struct Timeval {
 
 use vstd::prelude::*;
 verus! {
+/// The name for the array of the caller.
+#[inline(always)]
+fn hand_over(mut out: Room<'_, u8>, name: &checks::Name)
+    requires name.count <= 65, out.all().len() == name.count,
+{
+    out.copy(head(&name.bytes, name.count));
+}
+#[derive(Default)]
 #[repr(C)]
 pub struct Timespec {
     sec: i64,
@@ -27,6 +36,7 @@ pub struct Timespec {
 // agree on all data fields. The libc result explicitly normalizes reserved
 // words rather than promising to preserve bytes returned by the kernel.
 #[cfg(target_arch = "x86_64")]
+#[derive(Default)]
 #[repr(C)]
 pub struct Stat {
     dev: u64,
@@ -47,6 +57,7 @@ pub struct Stat {
 }
 
 #[cfg(target_arch = "aarch64")]
+#[derive(Default)]
 #[repr(C)]
 pub struct Stat {
     dev: u64,
@@ -255,7 +266,8 @@ pub unsafe extern "C" fn utimensat(
 ) -> c_int {
     let mut effective = times;
     if !times.is_null() {
-        let (first, second) = unsafe { (&*times, &*times.add(1)) };
+        // SAFETY: the contract; an array of the caller.
+        let [first, second] = unsafe { &*times.cast::<[Timespec; 2]>() };
         if checks::current_times(first.nsec, second.nsec) {
             effective = ptr::null();
         }
@@ -476,12 +488,12 @@ pub unsafe extern "C" fn statx(
         return ret(raw) as c_int;
     }
     // Exactly the pinned musl policy: same flags, no request-mask synthesis.
-    let mut legacy = MaybeUninit::<Stat>::uninit();
-    let r = unsafe { __fstatat(fd, path, legacy.as_mut_ptr(), flags) };
+    let mut st = Stat::default();
+    // SAFETY: the path of the caller, and a live structure.
+    let r = unsafe { __fstatat(fd, path, &raw mut st, flags) };
     if r != 0 {
         return r;
     }
-    let st = unsafe { legacy.assume_init() };
     let (rdev_major, rdev_minor) = checks::statx_device(st.rdev);
     let (dev_major, dev_minor) = checks::statx_device(st.dev);
     unsafe {
@@ -735,7 +747,7 @@ unsafe fn name_copy(out: *mut c_char, cap: usize, domain: bool) -> c_int {
     let mut kernel = Uts {
         fields: [[0; 65]; 6],
     };
-    if unsafe { uname(&raw mut kernel) } != 0 {
+    if ret(sys4(63, &raw mut kernel as usize, 0, 0, 0)) != 0 {
         return -1;
     }
     let field = if domain {
@@ -746,9 +758,8 @@ unsafe fn name_copy(out: *mut c_char, cap: usize, domain: bool) -> c_int {
     match checks::materialize(field, cap, domain) {
         Some(data) => {
             if data.count != 0 {
-                // SAFETY: caller grants cap bytes; checked count is within
-                // cap and field width. Stack storage is always disjoint.
-                unsafe { ptr::copy_nonoverlapping(data.bytes.as_ptr(), out.cast(), data.count) }
+                // SAFETY: the caller grants `cap` bytes, and the count is not more.
+                hand_over(unsafe { Room::new(out.cast(), data.count) }, &data);
             }
             0
         }

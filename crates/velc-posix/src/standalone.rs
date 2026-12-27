@@ -1,5 +1,7 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
 mod checks;
 mod posix;
 mod vdso;
