@@ -1306,7 +1306,6 @@ spec"""),
     ("ldso", "mapping.rs", "fill", "p.vaddr.wrapping_sub(low).wrapping_add(phoff - p.offset), count,",
      "p.vaddr.wrapping_sub(low).wrapping_add(phoff - p.offset), 1,"),
     ("ldso", "mapping.rs", "place", "unmap(at, len, space)", "unmap(low, len, space)"),
-    ("ldso", "mapping.rs", "place", " || page == 0", ""),
     ("ldso", "mapping.rs", "inside", "at <= len && n <= len - at", "n <= len"),
     ("ldso", "mapping.rs", None, "(count - 1) * step + HEADER", "(count - 1) * step"),
     ("ldso", "mapping.rs", "dynamic", "while inside(i, 8, len)", "while inside(i, 0, len)"),
@@ -1383,6 +1382,8 @@ spec"""),
 ]
 # Code that only exists on x86-64.
 X86_64_ROWS = [
+    # The check of the segments refuses pages of no size, before anything is mapped.
+    ("ldso", "audit.rs", "fits", "    if page == 0 { return false; }\n", ""),
     ("strtod", "lib.rs", "strict_exp", "{strict&&marker==next}", "{false}"),
     ("strtod", "lib.rs", "strict_exp", "{strict&&marker==next}", "{marker==next}"),
     ("core", MEM + "compare.rs", "read_mask64/2", "let r = !((lo as u64) | ((hi as u64) << 32));",
@@ -1483,6 +1484,8 @@ X86_64_ROWS = [
 ]
 # Code that only exists on AArch64.
 AARCH64_ROWS = [
+    # Here nothing else refuses pages of no size.
+    ("ldso", "mapping.rs", "place", " || page == 0", ""),
     # Behind the terminator nothing is read, and no more is given back than was read.
     ("strtod", "numeral.rs", "get", "self.pos+=1;", "self.pos+=2;"),
     ("strtod", "numeral.rs", "get", "let c=self.source.at(self.pos);", "let c=self.source.at(self.pos+1);"),
