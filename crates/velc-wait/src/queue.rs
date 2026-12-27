@@ -4,7 +4,8 @@
 //! from the first to the last. So the proof holds for any number of waiters;
 //! it needs the gate of the condition only for the promise of the caller that
 //! nobody else uses the list during a call.
-use core::{cell::UnsafeCell, sync::atomic::AtomicU32};
+use core::cell::UnsafeCell;
+use core::sync::atomic::AtomicU32;
 use vstd::prelude::*;
 use vstd::raw_ptr::{PointsTo, ptr_mut_write, ptr_ref};
 
