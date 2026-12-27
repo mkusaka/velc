@@ -20,7 +20,13 @@ check!(special_unlocks, 3000, |d| {
     let m = mutex(kind | way | shared);
     let take = |m: &Mutex| match way {
         4 => lock(m, false, ptr::null()),
-        8 => crate::pi::lock(m, false, ptr::null()),
+        8 => {
+            let r = crate::pi::lock(m, false, ptr::null());
+            if r == 0 && m.recurse.load(Relaxed) == 0 {
+                note(m);
+            }
+            r
+        }
         _ => lock_inheriting(m, false, ptr::null()),
     };
     let give = |m: &Mutex| match way {

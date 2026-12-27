@@ -453,6 +453,7 @@ ROWS = [
     ("wait", "robust.rs", "unlock_inheriting", "if kind == 1 {", "if kind == 2 {"),
     ("wait", "pi.rs", "unlock", "if !owned(old, me) {", "if old == 0 {"),
     ("wait", "pi.rs", "unlock", "        m.recurse.store(n, Relaxed);\n        return 0;\n", "        m.recurse.store(n, Relaxed);\n"),
+    ("wait", "pi.rs", "unlock", "if kind == 1 {", "if kind == 2 {"),
     # Nobody repaired the state, and the next owner does not hear of it, or not all.
     ("wait", "robust.rs", "unlock", "let new = release_word(old);", "let new = 0;"),
     ("wait", "robust.rs", "unlock_inheriting", "if new != 0 { spoil(m) } else { Ghost(false) }", "Ghost(false)"),

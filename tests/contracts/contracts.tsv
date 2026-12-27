@@ -465,6 +465,7 @@ crates/velc-wait/src/normal.rs:forget	common	9626232e8114	wait/robust_list
 crates/velc-wait/src/normal.rs:live	common	00e888bbe6a7		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-wait/src/normal.rs:relax	common	9c76b4d296eb		a hint to the processor: no result and no contract
 crates/velc-wait/src/normal.rs:thread	common	7a038a693c86	wait/mutex_word	
+crates/velc-wait/src/pi.rs:forget	common	7a5eb6ea655d	wait/pi_forget	
 crates/velc-wait/src/pi.rs:hand_over	common	995015cdf797	wait/pi_hand_over	
 crates/velc-wait/src/robust.rs:address	common	fdeae54ad09e	wait/robust_steps	
 crates/velc-wait/src/robust.rs:announce	common	cc4e31861b43	wait/robust_steps	

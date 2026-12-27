@@ -10,7 +10,7 @@ Made by `tools/ledger/ledger.py` from [the ledger](trust-ledger.tsv); do not edi
 | --- | ---: | ---: | ---: | ---: | ---: |
 | asm | 5 | 63 | 275 | 68 | 280 |
 | assume-specification | 3 | 0 | 0 | 3 | 3 |
-| external-body | 492 | 20 | 12 | 512 | 504 |
+| external-body | 493 | 20 | 12 | 513 | 505 |
 | external-spec | 1 | 0 | 0 | 1 | 1 |
 | ghost-assume-new | 87 | 0 | 0 | 87 | 87 |
 | global-asm | 134 | 23 | 71 | 157 | 205 |
@@ -22,7 +22,7 @@ Made by `tools/ledger/ledger.py` from [the ledger](trust-ledger.tsv); do not edi
 | unsafe-extern | 172 | 11 | 8 | 183 | 180 |
 | unsafe-fn | 1523 | 109 | 71 | 1632 | 1594 |
 | unsafe-impl | 10 | 0 | 0 | 10 | 10 |
-| **all** | 5648 | 423 | 747 | 6071 | 6395 |
+| **all** | 5649 | 423 | 747 | 6072 | 6396 |
 
 | unsafe keyword only | common | only aarch64 | only x86_64 | aarch64 | x86_64 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -100,4 +100,4 @@ Functions in `docs/porting/checks/`, by tool. A check is evidence and no proof: 
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | fuzz | 1086 | 0 | 0 | 0 | 0 | 0 | 1086 | 647 |
 | mutation | 41 | 0 | 9 | 6 | 1 | 0 | 57 | 22 |
-| pbt | 409 | 0 | 0 | 0 | 0 | 117 | 526 | 932 |
+| pbt | 410 | 0 | 0 | 0 | 0 | 117 | 527 | 933 |

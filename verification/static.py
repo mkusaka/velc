@@ -410,7 +410,7 @@ trust = {
     ("lock", "seen"): {"Eyes", "comer", "comer_at_rest", "exchange", "exchange_weak", "swap", "add_one", "subtract_one", "latest", "read", "write"},
     # The list of a thread, of which the kernel reads the pending entry, and its queue.
     ("wait", "robust"): {"own_list", "announce", "address", "call", "hand_over"},
-    ("wait", "pi"): {"hand_over"},
+    ("wait", "pi"): {"hand_over", "forget"},
     # The kernel, a copy, one address, and
     # what the orders of the atomics give to the thread that finds something:
     # the state in `guarded.rs` behind its lock, `Drawer` and `Berth`.

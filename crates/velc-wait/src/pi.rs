@@ -3,8 +3,8 @@
 //! word. Uncontested handoff uses the same owner word as the kernel and musl.
 use super::normal::thread;
 use super::{
-    Mutex, Timespec, futex_error, mutex_type, owned, raw, recurse_release, recurse_update, tid,
-    timespec_error, wait_retry, wait_word,
+    Mutex, Timespec, futex_error, mutex_type, owned, raw, recurse_release, recurse_update, robust,
+    tid, timespec_error, wait_retry, wait_word,
 };
 use core::{
     ptr,
@@ -143,6 +143,16 @@ fn hand_over(m: &Mutex, shared: bool, _own: Ghost<bool>) -> i32
     kernel(m, false, shared, ptr::null())
 }
 
+/// The mutex no longer is one that a dead thread has. Only its owner takes it out of
+/// the list, once.
+#[verifier::external_body]
+#[inline(always)]
+fn forget(m: &Mutex, _own: Ghost<bool>)
+    requires _own@,
+{
+    robust::forget(m);
+}
+
 /// Only the owner gives the mutex back, once it has given back each lock of a recursive
 /// one. If no thread waits, that needs no system call.
 #[inline(always)]
@@ -161,10 +171,11 @@ pub(super) fn unlock(m: &Mutex) -> i32
         m.recurse.store(n, Relaxed);
         return 0;
     }
+    let ghost own = old & 0x3fff_ffff == me && _known@ && depth == 0;
+    forget(m, Ghost(own));
     if m.held.compare_exchange(me, 0, Release, Relaxed).is_ok() {
         return 0;
     }
-    let ghost own = old & 0x3fff_ffff == me && _known@ && depth == 0;
     hand_over(m, shared, Ghost(own))
 }
 }

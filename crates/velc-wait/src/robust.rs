@@ -153,7 +153,8 @@ fn unlink(h: &Head, m: &Mutex) {
         }
     }
 }
-/// A recursive or error-checking mutex that is not robust gets into the list too.
+/// A recursive, error-checking or priority-inheriting mutex that is not robust gets into
+/// the list too.
 /// If the thread ends first, the mutex stays locked for ever, and `give_up_all`
 /// removes the number of the thread, which a later one can have.
 #[inline(always)]

@@ -458,14 +458,15 @@ fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec, comer: Tracked<Com
     if kind & 12 == 12 {
         return robust::lock_inheriting(m, try_only, ts);
     }
-    if kind & 8 != 0 {
-        return pi::lock(m, try_only, ts);
-    }
     if kind & 4 != 0 {
         return robust::lock(m, try_only, ts);
     }
-    let e = normal::lock(m, try_only, ts, comer);
-    if kind & 3 != 0 && e == 0 && m.recurse.load(Relaxed) == 0 {
+    let e = if kind & 8 != 0 {
+        pi::lock(m, try_only, ts)
+    } else {
+        normal::lock(m, try_only, ts, comer)
+    };
+    if kind & 11 != 0 && e == 0 && m.recurse.load(Relaxed) == 0 {
         robust::note(m);
     }
     e
