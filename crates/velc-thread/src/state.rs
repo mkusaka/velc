@@ -110,6 +110,11 @@ pub fn placement(p:Plan,base:usize)->(r:Option<(usize,usize)>)
     }
 {
     if base==0 || base%PAGE!=0 || base>usize::MAX-p.size {return None;}
+    proof {
+        assert((base as int+p.guard)%4096==0 && (base as int+p.size)%16==0) by(nonlinear_arith)
+            requires base as int%4096==0,p.guard as int%4096==0,p.accessible as int%4096==0,
+                p.size as int==p.guard as int+p.accessible as int;
+    }
     Some((base+p.guard,base+p.size))
 }
 
