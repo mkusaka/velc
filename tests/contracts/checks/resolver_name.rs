@@ -37,35 +37,35 @@ check!(expanded_name, 60000, |d| {
     d.remember();
     let r = expand(packet, at, &mut *to.cast::<Canon>());
     ensure!(d.kept(to, 256) && (at < n || !r));
-    // The name again, by a slow reading of RFC 1035.
-    if plain {
-        let (mut j, mut out, mut k, mut hops, mut good) = (at, [0u8; 512], 0, 0, false);
-        while j < n && k < 254 {
-            let b = packet[j] as usize;
-            if b >= 0xc0 && j + 1 < n {
-                j = (b & 63) << 8 | packet[j + 1] as usize;
-                hops += 1;
-                if hops > n / 2 {
-                    break;
-                }
-            } else if b == 0 {
-                good = true;
-                break;
-            } else if b < 64 && j + b < n {
-                if k > 0 {
-                    out[k] = b'.';
-                    k += 1;
-                }
-                out[k..k + b].copy_from_slice(&packet[j + 1..j + 1 + b]);
-                k += b;
-                j += 1 + b;
-            } else {
+    // The name again, as dn_expand of musl 1.2.6 reads it. Its guard against loops allows one step,
+    // a label, a pointer or the end, for two bytes of the packet, so that it also refuses a few names
+    // without a loop: c0 01 00 00 is one, whose pointer leads to a label inside the pointer.
+    let (mut j, mut out, mut k, mut good) = (at, [0u8; 254], 0, false);
+    for _ in 0..n.div_ceil(2) {
+        if j >= n {
+            break;
+        }
+        let b = packet[j] as usize;
+        if b >= 64 {
+            if j + 1 == n {
                 break;
             }
-        }
-        // Only names that are not long, where every reading agrees.
-        if k < 200 && hops <= n / 2 {
-            ensure!(r == good && (!r || (0..k).all(|i| *to.add(i) == out[i]) && *to.add(k) == 0));
+            j = (b & 63) << 8 | packet[j + 1] as usize;
+        } else if b == 0 {
+            good = true;
+            break;
+        } else {
+            if k > 0 {
+                out[k] = b'.';
+                k += 1;
+            }
+            if b >= n - j - 1 || b >= 254 - k {
+                break;
+            }
+            out[k..k + b].copy_from_slice(&packet[j + 1..j + 1 + b]);
+            k += b;
+            j += 1 + b;
         }
     }
+    ensure!(r == good && (!r || (0..k).all(|i| *to.add(i) == out[i]) && *to.add(k) == 0));
 });
