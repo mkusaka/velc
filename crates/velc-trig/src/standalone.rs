@@ -261,7 +261,8 @@ fn medium(x: f64, ix: u32) -> (i32, f64, f64) {
         let (p, t) = match quick {
             1 => (PIO2_1, PIO2_1T),
             2 => (2.0 * PIO2_1, 2.0 * PIO2_1T),
-            3 => (3.0 * PIO2_1, 3.0 * PIO2_1T),
+            // This product is not exact: musl rounds it in the current mode.
+            3 => (3.0 * PIO2_1, mul(3.0, PIO2_1T)),
             _ => (4.0 * PIO2_1, 4.0 * PIO2_1T),
         };
         let z = if pos { sub(x, p) } else { add(x, p) };
