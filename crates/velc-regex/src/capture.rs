@@ -40,13 +40,6 @@ fn extent(s:Span,n:usize)->(r:Option<(usize,usize)>)
     if s.so<0||s.eo<s.so||s.eo as usize>n{return None;}
     Some((s.so as usize,s.eo as usize))
 }
-pub fn window(p:usize,k:usize,n:usize)->(r:Option<usize>)
-    ensures r.is_some()==(p as int+k as int<=n),
-        r.is_some() ==> p<=r.unwrap()<=n&&r.unwrap()==p+k,
-{
-    if p>n||k>n-p{return None;}
-    Some(p+k)
-}
 fn at_boundary(t:&[u8],utf:bool,i:usize)->(r:bool)
     ensures r==boundary(t@,utf,i as int),
 {

@@ -20,6 +20,18 @@ pub fn grown(cap: usize, need: usize, limit: usize) -> (r: Option<usize>)
     Some(if new < need { need } else { new })
 }
 
+/// The end of the `k` elements from `p` on, if they lie in `n`.
+pub fn window(p: usize, k: usize, n: usize) -> (r: Option<usize>)
+    ensures
+        r.is_some() == (p + k <= n),
+        r.is_some() ==> p <= r.unwrap() <= n && r.unwrap() == p + k,
+{
+    if p > n || k > n - p {
+        return None;
+    }
+    Some(p + k)
+}
+
 /// The end of a character of `w` bytes at `p`.
 pub fn char_advance(p: usize, cap: usize, w: i32) -> (r: Option<usize>)
     requires p <= cap,

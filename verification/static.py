@@ -100,8 +100,8 @@ units = {
         "block": "grow",
         "buffer": ("Buf::new Buf::filled Buf::reserve Buf::push Buf::extend Buf::pop Buf::truncate Buf::is_a_slice Buf::drop "
                    "Range::between Range::of Stack::rebase Stack::push Stack::pop"),
-        "bounds": "grown char_advance regex_range accum take_result_len gap child wins",
-        "capture": "begin finish extent window at_boundary checked slot publish",
+        "bounds": "grown window char_advance regex_range accum take_result_len gap child wins",
+        "capture": "begin finish extent at_boundary checked slot publish",
         "chars": "class_named Subject::new Subject::byte Subject::load Subject::len Subject::is_a_slice",
         "object": "Blank::new Blank::count Blank::fill Owned::take Owned::is_a_value Owned::free value",
         "room": "Room::new Room::set put inside copy cut",

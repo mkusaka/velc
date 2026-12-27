@@ -8,7 +8,7 @@ use crate::block::{few, grain, place, width};
 use crate::{
     SPACE,
     block::{ALIGNMENT, Block, give_back, grow, read, write},
-    capture::window,
+    bounds::window,
 };
 use core::{
     mem::size_of,

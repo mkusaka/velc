@@ -12244,7 +12244,7 @@
       "regex::bounds::grown",
       "regex::bounds::regex_range",
       "regex::bounds::wins",
-      "regex::capture::window",
+      "regex::bounds::window",
       "regex::chars::class_named",
       "regex::object::Blank::count",
       "regex::object::Blank::fill",
@@ -12273,7 +12273,7 @@
       "regex::capture::finish",
       "regex::capture::publish",
       "regex::capture::slot",
-      "regex::capture::window",
+      "regex::bounds::window",
       "regex::chars::Subject::byte",
       "regex::object::value",
       "regex::room::Room::set"
