@@ -509,6 +509,7 @@
       "alloc::pool_logic::hint_word",
       "alloc::pool_logic::stripe_trim",
       "alloc::plan::requested_alignment",
+      "alloc::allocator::malloc",
       "alloc::allocator::allocate",
       "alloc::allocator::block_for",
       "alloc::allocator::aligned_block",
@@ -530,7 +531,7 @@
       "alloc::pool_logic::SlotStack::put",
       "alloc::pool_logic::SlotStack::put_address",
       "alloc::pool_logic::SlotStack::reset_idle",
-      "alloc::allocator::release",
+      "alloc::allocator::free",
       "alloc::allocator::retire",
       "alloc::pool::State::put",
       "alloc::block::Block::whole"
