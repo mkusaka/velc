@@ -90,3 +90,10 @@ Every `unsafe` keyword in `crates/`: attribute 1564, function type 55, unsafe-bl
 Rust files in no unit: none.
 
 Assembly files: 67. 63 are included by a `global_asm!` row. These are assembled alone and have no row: `crates/velc-ldso/src/Scrt1_aarch64.S`, `crates/velc-ldso/src/Scrt1_x86_64.S`, `crates/velc-rt/src/crt1.S`, `crates/velc-rt/src/crt1_aarch64.S`.
+
+## Checks at run time
+
+Functions in `docs/porting/checks/`, by tool. A check is evidence and no proof: nothing here is counted above. A function with several results counts under each.
+
+| tool | ok | found | survived | equal | undecided | not-executable | functions | shipped rows in functions that ran |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

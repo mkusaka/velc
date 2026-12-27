@@ -47,6 +47,7 @@ and `unicode-ident` (MIT or Apache-2.0, and Unicode-3.0), pinned in
 | `class` | what kind of argument the place needs: A index, length or capacity; B provable after restructuring; C1 safety between threads; C2 progress; D trust boundary (assembly, system call, C callback, pointer of the C caller). `A+D` needs both |
 | `provable` | whether a proof is possible at all, and why; see below |
 | `basis`, `confidence`, `decided by` | why; `machine`, `reading` or `proof attempt` |
+| `checked by` | tests, fuzzing and mutation that ran the function around the place; see below |
 
 `unknown` means that no rule fits. A class says nothing about whether the place
 is proven, and a failed proof is no reason for class D.
@@ -79,6 +80,17 @@ have it for each target.
 
 These are read from the source. That the proofs pass is the result of
 `tools/aarch64/verify.py` and `tools/build.sh`.
+
+## Checks at run time
+
+Each tool that runs the code writes one file `docs/porting/checks/TOOL.tsv` with
+the columns `place`, `tool`, `check`, `result`, `note`. `place` is
+`crates/velc-X/src/F.rs:function`, with the function as in this ledger; it need
+not have a row here, but an unknown one is an error. `result` is `ok`, `found`
+(the note says what), `not-executable` (the note says why), `survived`, `equal`
+or `undecided`. The column `checked by` lists the checks by tool, with every
+result but `ok` in brackets and without `not-executable`. It is evidence for the
+function and no proof: no other column and no count of proofs depends on it.
 
 ## Annotations
 

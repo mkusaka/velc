@@ -26,12 +26,15 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 LEDGER = "docs/porting/trust-ledger.tsv"
 SUMMARY = "docs/porting/trust-summary.md"
 NOTES = "docs/porting/trust-annotations.tsv"
+CHECKS = "docs/porting/checks"
 ARCHES = ("aarch64", "x86_64")
 COLUMNS = ("location", "function", "component", "units", "arch", "context", "flags", "kind", "operations",
            "required safety condition", "stated in", "external input", "verus", "class", "provable", "basis", "confidence",
-           "decided by", "key")
+           "decided by", "checked by", "key")
 NOTE_COLUMNS = ["key", "function digest", "class", "provable", "external input", "verus", "confidence", "decided by", "basis"]
 CLASSES = ("A", "B", "C1", "C2", "D")
+CHECK_COLUMNS = ["place", "tool", "check", "result", "note"]
+RESULTS = ("ok", "found", "survived", "equal", "undecided", "not-executable")
 PROVEN, PARTLY, MODEL, UNVERIFIED = "body proven", "partly", "model only", "unverified"
 PROVABLE = ("verus", "other", "boundary", "unknown")
 BODY, ASSUMED = "external_body trusted", "assumption trusted"
@@ -570,7 +573,7 @@ def ledger(facts, unit_list, root=ROOT):
                 "units": " ".join(shown) or "-", "arch": arch, "context": context, "flags": flags, "kind": row["kind"],
                 "operations": short(text), "required safety condition": short(condition), "stated in": source,
                 "external input": "unknown", "verus": state, "class": kind_class, "provable": provable(row, function, state, kind_class, basis),
-                "basis": basis, "confidence": confidence, "decided by": "machine",
+                "basis": basis, "confidence": confidence, "decided by": "machine", "checked by": "",
                 "key": f"{path}:{row['path'] or '-'}:{row['kind']}:{row['digest']}", "_digest": function["digest"] if function else "-",
                 "_arches": set(found), "_place": (path, row["line"], row["column"]), "_macro": row["macro"]})
     seen = collections.Counter()
@@ -633,6 +636,70 @@ def annotate(rows, text):
     for row in rows:
         if row["external input"] == "unknown" and row["component"] in reaches:
             row["external input"] = f"component: {reaches[row['component']]}"
+
+
+def place_of(row):
+    return f"{row['_place'][0]}:{row['function']}"
+
+
+def checks(rows, facts, files):
+    """Joins what tests, fuzzing and mutation say about a function. None of it is a proof.
+
+    `files` is {name: text} of docs/porting/checks. Returns the lines as dicts.
+    """
+    known = {f"{path}:{f['path']}" for path, fact in facts.items() for f in fact["functions"]}
+    known.update(map(place_of, rows))
+    found, seen, errors = [], set(), []
+    for name, text in sorted(files.items()):
+        lines = [l.split("\t") for l in text.splitlines() if l and not l.startswith("#")]
+        if not lines or lines[0] != CHECK_COLUMNS:
+            raise Stop(f"{CHECKS}/{name}: the first line must be: {' '.join(CHECK_COLUMNS)}")
+        for line in lines[1:]:
+            if len(line) != len(CHECK_COLUMNS):
+                errors.append(f"{name}: {line[0]}: {len(line)} columns")
+                continue
+            check = dict(zip(CHECK_COLUMNS, line))
+            place = check["place"]
+            if place not in known:
+                errors.append(f"{name}: {place}: no such function")
+            if check["result"] not in RESULTS:
+                errors.append(f"{name}: {place}: result {check['result']!r}")
+            if not check["tool"] or not check["check"] and check["result"] != "not-executable":
+                errors.append(f"{name}: {place}: needs a tool and a check")
+            if check["result"] in ("found", "not-executable") and not check["note"]:
+                errors.append(f"{name}: {place}: {check['result']} needs a note")
+            if (same := tuple(line[:3])) in seen:
+                errors.append(f"{name}: {place}: {check['tool']} {check['check']} twice")
+            seen.add(same)
+            found.append(check)
+    if errors:
+        raise Stop(f"{CHECKS}:\n  " + "\n  ".join(errors))
+    by_place = collections.defaultdict(dict)
+    for check in found:
+        # What did not run has checked nothing.
+        if check["result"] != "not-executable":
+            by_place[check["place"]].setdefault((check["tool"], check["result"]), []).append(check["check"])
+    for row in rows:
+        parts = []
+        for (tool, result), names in sorted(by_place.get(place_of(row), {}).items()):
+            names = sorted(names)
+            more = f" and {len(names) - 3} more" if len(names) > 3 else ""
+            parts.append(f"{tool}: {', '.join(names[:3])}{more}" + ("" if result == "ok" else f" ({result})"))
+        row["checked by"] = "; ".join(parts)
+    return found
+
+
+def check_table(rows, found):
+    """Functions by tool and result; and the shipped rows in functions that a tool ran."""
+    body = []
+    for tool in sorted({c["tool"] for c in found}):
+        mine = [c for c in found if c["tool"] == tool]
+        ran = {c["place"] for c in mine if c["result"] != "not-executable"}
+        near = sum(r["context"] == "shipped" and place_of(r) in ran for r in rows)
+        body.append([tool, *(len({c["place"] for c in mine if c["result"] == v}) for v in RESULTS), len({c["place"] for c in mine}), near])
+    return ("\n## Checks at run time\n\nFunctions in `docs/porting/checks/`, by tool. A check is evidence and no proof: nothing here is counted above. "
+            "A function with several results counts under each.\n\n" +
+            grid(["tool", *RESULTS, "functions", "shipped rows in functions that ran"], body))
 
 
 def table(rows):
@@ -733,6 +800,8 @@ def main():
     alone, every = separate_assembly(ROOT, facts)
     text = summary(rows, facts, reach(facts, unit_list, ROOT)[0])
     text += f"\nAssembly files: {every}. {every - len(alone)} are included by a `global_asm!` row. These are assembled alone and have no row: " + ", ".join(f"`{p}`" for p in alone) + ".\n"
+    files = {p.name: p.read_text() for p in (ROOT / CHECKS).glob("*.tsv")}
+    text += check_table(rows, checks(rows, facts, files))
     if args.json:
         args.json.write_text(json.dumps([{**{c: r[c] for c in COLUMNS}, "arches": sorted(r["_arches"]), "place": r["_place"], "macro": r["_macro"]} for r in rows]))
     stale = []

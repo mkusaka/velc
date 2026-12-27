@@ -350,5 +350,37 @@ MANY = {
 UNITS = [("one", "crates/velc-one/src/standalone.rs", BOTH), ("two", "crates/velc-two/src/standalone.rs", BOTH)]
 
 
+class Checks(unittest.TestCase):
+    HEAD = "\t".join(ledger.CHECK_COLUMNS) + "\n"
+    FILE = "crates/velc-one/src/standalone.rs"
+    TEXT = "fn safe() {}\nfn f(p: *const u8) -> u8 { unsafe { *p } }\n"
+
+    def join(self, *lines):
+        with tempfile.TemporaryDirectory() as root:
+            root = pathlib.Path(root)
+            (root / self.FILE).parent.mkdir(parents=True)
+            (root / self.FILE).write_text(self.TEXT)
+            facts = ledger.scan(root, [self.FILE])
+            rows = ledger.ledger(facts, [("one", self.FILE, BOTH)], root)
+        return rows, ledger.checks(rows, facts, {"t.tsv": self.HEAD + "".join(f"{self.FILE}:" + "\t".join(l) + "\n" for l in lines)})
+
+    def test_join(self):
+        rows, found = self.join(("f", "pbt", "b", "ok", ""), ("f", "pbt", "a", "ok", ""), ("f", "fuzz", "x", "found", "crash"),
+                                ("safe", "mutation", "m", "survived", ""))
+        self.assertEqual(brief(rows, "checked by", "verus"), [("fuzz: x (found); pbt: a, b", "unverified")])
+        self.assertIn("| pbt | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |", ledger.check_table(rows, found))
+        self.assertIn("| mutation | 0 | 0 | 1 | 0 | 0 | 0 | 1 | 0 |", ledger.check_table(rows, found))
+
+    def test_what_did_not_run_checks_nothing(self):
+        self.assertEqual(brief(self.join(("f", "pbt", "", "not-executable", "ghost only"))[0], "checked by"), [("",)])
+
+    def test_wrong_lines(self):
+        for line in (("gone", "pbt", "a", "ok", ""), ("f", "pbt", "a", "fine", ""), ("f", "pbt", "", "ok", ""),
+                     ("f", "pbt", "", "not-executable", ""), ("f", "pbt", "a", "ok")):
+            with self.subTest(line), self.assertRaises(SystemExit):
+                self.join(line)
+        with self.assertRaises(SystemExit):
+            self.join(("f", "pbt", "a", "ok", ""), ("f", "pbt", "a", "ok", ""))
+
 if __name__ == "__main__":
     unittest.main()
