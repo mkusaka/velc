@@ -282,7 +282,7 @@ jobs:
           path: ${{ env.WORK }}/run/mutation/
   passed:
     # The one result to look at. A job that was skipped did not pass.
-    needs: [x86_64-check, x86_64-applications, x86_64-fuzz, aarch64-check]
+    needs: [x86_64-check, x86_64-applications, x86_64-fuzz, aarch64-check, aarch64-mutation]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

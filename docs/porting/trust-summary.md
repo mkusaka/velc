@@ -97,5 +97,6 @@ Functions in `docs/porting/checks/`, by tool. A check is evidence and no proof: 
 
 | tool | ok | found | survived | equal | undecided | not-executable | functions | shipped rows in functions that ran |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| fuzz | 1102 | 0 | 0 | 0 | 0 | 0 | 1102 | 660 |
 | mutation | 41 | 0 | 9 | 6 | 1 | 0 | 57 | 22 |
 | pbt | 374 | 0 | 0 | 0 | 0 | 112 | 486 | 854 |

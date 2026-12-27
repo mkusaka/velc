@@ -28,7 +28,8 @@ same `--work`, nor two `table` at all.
 
 `uncompared` still runs velc, which must not die; `undefined` runs neither.
 A class of inputs gets a predicate only for an error or undefined behaviour in
-musl that somebody has read there, never because the results differ.
+musl that somebody has read there, or for a difference that docs/aarch64.md names,
+never because the results differ.
 
 `loader` runs on x86-64 only. velc checks a mapped file there. On AArch64 it trusts
 one, as musl does.

@@ -11,6 +11,7 @@ check   the lists that need no compiler: exclusions, corpus, targets
 """
 import argparse
 import concurrent.futures as futures
+import functools
 import hashlib
 import json
 import os
@@ -41,6 +42,7 @@ TARGETS = {
     "cat": (["cat"], ["cat"], False),
     "iconv": (["iconv"], ["iconv"], False),
     "printf": (["stdio"], ["stdio"], False),
+    "stream": (["stdio"], ["stdio"], False),
     "scanf": (["scan", "stdio"], ["scan", "stdio"], False),
     "tz": (["timezone", "civil"], ["timezone", "civil"], False),
     "tzif": (["timezone", "civil"], ["timezone", "civil"], False),
@@ -222,11 +224,31 @@ def functions(obj):
         file = os.path.normpath(file)
         if file.startswith("crates/"):
             key = int.from_bytes(hashlib.md5(symbol.encode()).digest()[:8], "little")
-            result[key] = (file, own if text == symbol else short(text))
+            name = exported(file, own) if text == symbol else short(text, file)
+            # A closure of a static has no function around it.
+            if not name.isupper():
+                result[key] = (file, name)
     return result
 
 
-def short(text):
+@functools.cache
+def modules(crate):
+    return {m for p in (ROOT / "crates" / crate).rglob("*.rs") for m in re.findall(r"\bmod (\w+)", p.read_text())}
+
+
+def exported(file, name):
+    """A function with a C name; its symbol does not say that it is a method."""
+    owner = ""
+    for line in (ROOT / file).read_text().splitlines():
+        if re.match(r"\S", line):
+            m = re.match(r"(?:unsafe )?impl(?:<[^>]*>)? (\w+)[^ ]* \{", line)
+            owner = m[1] + "::" if m else ""
+        elif owner and re.search(rf"\bfn {name}\b", line):
+            return owner + name
+    return name
+
+
+def short(text, file):
     """velc_a::b::<impl c::D for e::F>::g::{closure#0} as the ledger writes it."""
     text = re.sub(r"::\{closure.*$", "", text)
 
@@ -238,7 +260,12 @@ def short(text):
                 cut = i + 2
         return re.sub(r"(::)?<.*$", "", path[cut:])
     if not text.startswith("<"):
-        return last(text)
+        # Functions around it belong to the name, crate and modules do not.
+        if "<" in text:
+            return last(text)
+        crate, *outer, name = text.split("::")
+        inside = modules(crate.replace("_", "-", 1)) | modules(file.split("/")[1])
+        return "::".join([p for p in outer if p not in inside] + [name])
     depth = 0
     for end, c in enumerate(text):
         depth += (c == "<") - (c == ">")
@@ -247,7 +274,7 @@ def short(text):
     inner, method = text[1:end], last(text[end + 1:])
     if " as " in inner:
         a, b = inner.split(" as ", 1)
-        return f"<{last(a)} as {last(b)}>::{method}"
+        return f"<{'&' * a.startswith('&')}{last(a)} as {last(b)}>::{method}"
     return f"{last(inner)}::{method}"
 
 
