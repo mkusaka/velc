@@ -161,7 +161,24 @@ class Program:
         return all(ops_b[0] == "R" or ops_a[1] == ops_b[1] or ops_a[0] != "X" or ops_a[2] in GETS or ops_b[2] in GIVES
                    for ops_a, ops_b in ((self.ops[a], self.ops[b]) for a, b in self.po))
 
-    def calm(self, clears=True):
+    def knew(self, r, rf, place):
+        """Had the thread seen this write, or a later one of the word, before the load?
+        So `sees` of seen.rs: by itself, or by a release and an acquire from a thread that had."""
+        if rf[r] == START:
+            return True
+        hb, order = self.hb(rf), place[self.ops[r][1]]
+        late = order[order.index(rf[r]):]
+        return any((e in late or rf.get(e) in late) and hb[e] >> r & 1 for e in range(self.n))
+
+    def calm_run(self, rf, place):
+        """The condition for one execution."""
+        return self.calm(lambda r: not self.knew(r, rf, place))
+
+    def maybe_calm(self):
+        """Some execution may keep the condition."""
+        return self.calm(lambda r: False)
+
+    def calm(self, loose_load=lambda r: True):
         """What the contracts of seen.rs ask for: loads count too, and an exchange that
         acquires makes up for the earlier ones of its word."""
         for t in set(self.thread):
@@ -170,17 +187,18 @@ class Program:
                 kind, word, order = self.ops[i]
                 if kind in "WX" and order not in GIVES and loose - {word}:
                     return False
-                if kind in "RX" and order not in GETS:
+                if kind == "X" and order not in GETS or kind == "R" and order not in GETS and loose_load(i):
                     loose.add(word)
-                elif kind == "X" and clears:
+                elif kind == "X" and order in GETS:
                     loose.discard(word)
         return True
 
 
-def broken(program, model):
+def broken(program, model, also=None):
     """An execution that the model allows and that no single order explains."""
     for rf, place in program.executions():
-        if not program.one_order(rf, place) and program.seen(rf, place) and program.allowed(model, rf, place):
+        if not program.one_order(rf, place) and program.seen(rf, place) and program.allowed(model, rf, place) \
+                and (also is None or also(program, rf, place)):
             return rf, place
     return None
 
@@ -237,13 +255,13 @@ def bodies(length, words, kinds, rule):
         rule(Program(b[:i] + ((k, w, o),) + b[i + 1:])) for i, (k, w, was) in enumerate(b) for o in WEAKER[was])]
 
 
-def search(threads, length, words, kinds, rule):
+def search(threads, length, words, kinds, rule, also=None):
     """Programs that keep the rule, and the first with an execution on AArch64 that no
     single order explains."""
     count = 0
     for program in itertools.combinations_with_replacement(bodies(length, words, kinds, rule), threads):
         count += 1
-        if broken(Program(*program), "arm"):
+        if broken(Program(*program), "arm", also):
             return count, program
     return count, None
 
@@ -261,15 +279,15 @@ def main():
         print("ok  " if got == right else "FAIL", "no single order:", name, dict(zip(models, got)))
     shapes = [(2, 2, "xy", "RWX"), (2, 3, "xy", "RX"), (2, 3, "xyz", "X"), (3, 2, "xyz", "RX")]
     shapes += [(2, 3, "xy", "RWX"), (3, 2, "xyz", "RWX"), (4, 2, "xyz", "RX"), (2, 4, "xy", "X")] if "--long" in sys.argv else []
-    rules = [("calm", Program.calm, False), ("the old wording", Program.pairs, True)]
-    found = {name: False for name, _, _ in rules}
+    rules = [("calm", Program.maybe_calm, Program.calm_run, False), ("the old wording", Program.pairs, None, True)]
+    found = {name: False for name, *_ in rules}
     for shape in shapes:
-        for name, rule, _ in rules:
-            count, example = search(*shape, rule)
+        for name, rule, also, _ in rules:
+            count, example = search(*shape, rule, also)
             found[name] |= example is not None
             print("%d threads, %d operations %s on %s, %s: %d programs, %s" % (*shape, name, count, example or "one order in each"),
                   flush=True)
-    for name, _, right in rules:
+    for name, _, _, right in rules:
         failed += found[name] != right
         print("ok  " if found[name] == right else "FAIL", name, "is not enough" if found[name] else "is enough for these")
     return 1 if failed else 0
