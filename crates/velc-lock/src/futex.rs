@@ -67,7 +67,15 @@ pub open spec fn ended(a: Line, b: Line, end: End) -> bool {
     }
 }
 
-/// Whether one call of a thread has put it into the line.
+/// The kernel compared the word and put the thread in the line.
+pub open spec fn enters(a: Line, b: Line, value: int, seen: int) -> bool {
+    value == seen && understood(a.flag) && b == Line { asleep: a.asleep + 1, ..a }
+}
+
+/// A signal took the thread out of the line, and its call goes on.
+pub open spec fn leaves(a: Line, b: Line) -> bool { ended(a, b, End::Left) }
+
+/// Whether a call of a thread has it in the line now.
 pub tracked struct Ticket {
     ghost inside: bool,
     ghost id: int,
@@ -92,10 +100,13 @@ pub uninterp spec fn word_at(address: usize) -> int;
 }
 
 /// `kernel_wait` is FUTEX_WAIT, which sleeps while the word has the value.
-/// The kernel changes its line at two moments: it compares the word and adds
-/// the thread in one step (`Err`), if it does so at all, and takes the thread out
-/// at the end (`Ok`). The result is an error or 0; only 0, EINTR and EAGAIN may
-/// follow a wakeup. The function is generic so that no erased part of its contract
+/// The kernel compares the word and adds the thread to its line in one step, if it does
+/// so at all. A signal may take the thread out again before a wakeup does: if its
+/// handler was set with SA_RESTART, or there is none, the same call begins once more,
+/// compares the word again, and may add the thread again. These steps, any number of
+/// them, are the `Err`: `enters` and `leaves` in turn. At the end (`Ok`) the thread leaves
+/// the line if it is there. A wakeup always ends the call. The result is an error or
+/// 0; only 0, EINTR and EAGAIN may follow a wakeup. The function is generic so that no erased part of its contract
 /// gets into the object.
 ///
 /// `kernel_wake` is FUTEX_WAKE. The kernel uses the address as a name only: the
@@ -129,9 +140,8 @@ macro_rules! kernel_calls {
                     $op == now.1@.flag + 265 || ($op == now.1@.flag && $time@.addr == 0), $can,
                 ensures
                     match next {
-                        Err((p, q, t, _)) => p == now.0 && p.value() == $seen && understood(now.1@.flag)
-                            && !now.2.inside() && t.inside() && t.id() == now.2.id()
-                            && q@ == (Line { asleep: now.1@.asleep + 1, ..now.1@ }),
+                        Err((p, q, t, _)) => p == now.0 && t.id() == now.2.id() && t.inside() != now.2.inside()
+                            && if t.inside() { enters(now.1@, q@, p.value(), $seen as int) } else { leaves(now.1@, q@) },
                         Ok((p, q, end)) => p == now.0 && ended(now.1@, q@, end@) && (end@ is Out) == !now.2.inside(),
                     },
                 outer_mask any,
@@ -204,7 +214,8 @@ macro_rules! parking {
                             c.word = word;
                             c.queue = queue;
                             place = Some(ticket);
-                            mine = Some(on_sleep(&mut c, m, inv.constant(), before));
+                            mine = Some(if place->0.inside() { on_sleep(&mut c, m, inv.constant(), before) }
+                                else { on_return(&mut c, m, inv.constant(), before, End::Left) });
                             more = Some(another);
                         }
                     }
@@ -273,7 +284,8 @@ macro_rules! crowd_parking {
                             c.word = word;
                             c.queue = queue;
                             place = Some(ticket);
-                            on_crowd_sleep(&mut c, inv.constant(), before);
+                            if place->0.inside() { on_crowd_sleep(&mut c, inv.constant(), before) }
+                            else { on_crowd_return(&mut c, inv.constant(), before, End::Left) }
                             more = Some(another);
                         }
                     }
@@ -351,7 +363,8 @@ macro_rules! dozing {
                             $word = word;
                             $queue = queue;
                             ticket_ = Some(ticket);
-                            mine = Some(on_sleep(&mut $c, m, inv.constant(), before));
+                            mine = Some(if ticket_->0.inside() { on_sleep(&mut $c, m, inv.constant(), before) }
+                                else { on_return(&mut $c, m, inv.constant(), before, End::Left) });
                             more = Some(another);
                         }
                     }

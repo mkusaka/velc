@@ -20,7 +20,17 @@ mod kernel {
         /// The process of the test has no mapping of the lock any more.
         static ref GONE: AtomicU32 = AtomicU32::new(0);
     }
+    /// Whether the handler of the signal has SA_RESTART: the call begins again.
+    pub static AGAIN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     fn sleep(address: usize, same: impl Fn() -> bool) -> i32 {
+        loop {
+            match once(address, &same) {
+                4 if AGAIN.load(std::sync::atomic::Ordering::Relaxed) => {}
+                r => return r,
+            }
+        }
+    }
+    fn once(address: usize, same: impl Fn() -> bool) -> i32 {
         let me = Arc::new(Notify::new());
         {
             let mut queue = QUEUE.lock().unwrap();
@@ -234,6 +244,8 @@ fn publish(b: &alloc::Berth, id: u32) {
 fn main() {
     let name = std::env::args().nth(1).expect("a test");
     let (name, threads) = name.split_at(name.len() - 1);
+    let (name, again) = name.strip_prefix("again_").map_or((name, false), |n| (n, true));
+    kernel::AGAIN.store(again, std::sync::atomic::Ordering::Relaxed);
     let threads = threads.parse().unwrap();
     match name {
         "lock" => check(threads, || Guarded::new(lock::new()), |s, id| lock::with(&s.0, id, &|| s.add()), counted),

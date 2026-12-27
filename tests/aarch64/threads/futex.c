@@ -29,6 +29,21 @@ static void *sleeper(void *arg) {
     ADD(over, 1);
     return 0;
 }
+/* A handler with SA_RESTART takes the thread out of the queue. A wakeup that comes
+   meanwhile finds nobody, and the same call sleeps again if the word is the same. */
+static volatile int inside, leave;
+static long result;
+static void linger(int s) {
+    (void)s;
+    inside = 1;
+    while (!leave) nanosleep(&(struct timespec){0, 1000000}, 0);
+}
+static void *restarted(void *arg) {
+    (void)arg;
+    result = futex(&word, WAIT | PRIVATE, 0, 0) ? errno : 0;
+    ADD(over, 1);
+    return 0;
+}
 static int same;
 static void *hold(void *arg) { return (void *)futex(&word, *(int *)arg, 0, 0); }
 static void settle(void) { nanosleep(&(struct timespec){0, 50000000}, 0); }
@@ -66,4 +81,21 @@ int main(void) {
     printf("private to shared: %d\n", same);
     printf("shared to shared: %ld\n", futex(&word, WAKE, INT_MAX, 0));
     pthread_join(t[0], 0);
+
+    sigaction(SIGUSR2, &(struct sigaction){.sa_handler = linger, .sa_flags = SA_RESTART}, 0);
+    for (int change = 0; change < 2; change++) {
+        over = inside = leave = 0;
+        pthread_create(t, 0, restarted, 0);
+        settle();
+        pthread_kill(t[0], SIGUSR2);
+        while (!inside) settle();
+        printf("wakeup during the handler: %ld\n", futex(&word, WAKE | PRIVATE, 1, 0));
+        ADD(word, change);
+        leave = 1;
+        settle();
+        printf("the call is over: %ld\n", ADD(over, 0));
+        printf("another wakeup: %ld\n", futex(&word, WAKE | PRIVATE, 1, 0));
+        pthread_join(t[0], 0);
+        printf("result: %d\n", result == EAGAIN ? 1 : result ? 2 : 0);
+    }
 }

@@ -231,9 +231,9 @@ fn kernel_wait(
 #[cfg(verus_keep_ghost)]
 verus! {
 /// FUTEX_WAIT, as a cancellation point. The kernel changes its line of
-/// sleeping threads at two moments: it compares the word and adds the thread in
-/// one step (`Err`), if it does so at all, and takes the thread out at the end
-/// (`Ok`). A call that returns an error did not use up a wakeup. It is generic so
+/// sleeping threads in steps: it compares the word and adds the thread in one step,
+/// if it does so at all, and a signal may take the thread out and let the same call
+/// begin again (`Err`, any number of times). At the end (`Ok`) it takes the thread out. A call that returns an error did not use up a wakeup. It is generic so
 /// that no erased part of its contract gets into the object.
 #[verifier::external_body]
 #[inline(always)]
@@ -246,8 +246,8 @@ fn kernel_wait<T>(at: *mut u32, op: usize, value: u32, time: *const T) -> (r: i3
             reaches(op, if time@.addr != 0 { 265 } else { 0 }, now.1@.flag),
         ensures
             match next {
-                Err((p, q, _)) => p == now.0 && p@.value == value
-                    && q@ == (Line { asleep: now.1@.asleep + 1, ..now.1@ }),
+                Err((p, q, _)) => p == now.0 && (leaves(now.1@, q@)
+                    || p@.value == value && q@ == (Line { asleep: now.1@.asleep + 1, ..now.1@ })),
                 Ok((p, q, end)) => p == now.0 && ended(now.1@, q@, end@),
             },
         outer_mask any,
@@ -494,7 +494,12 @@ fn wait_once(s: &Sem, op: usize, time: *const Timespec, Tracked(inv): Tracked<&S
                 Err((value, queue, another)) => {
                     c.value = value;
                     c.queue = queue;
-                    on_sleep(&mut c, inv.constant(), before);
+                    if leaves(before.queue@, c.queue@) {
+                        let tracked m = mine.tracked_take();
+                        mine = Some(on_return(&mut c, m, inv.constant(), before, End::Left));
+                    } else {
+                        on_sleep(&mut c, inv.constant(), before);
+                    }
                     more = Some(another);
                 }
             }

@@ -53,6 +53,13 @@ ROWS = [
     ("tsd", LOCK, "give_back", "unpark(a, 129,", "unpark(a, 1,"),
     ("tsd", LOCK, "queue", "park(a, 128,", "park(a, 0,"),
     ("tsd", LOCK, "queue", "128, AWAITED,", "128, HELD,"),
+    # A signal took the thread out of the line of the kernel, and its call goes on:
+    # nobody counts that.
+    ("tsd", "velc-lock/src/futex.rs", "park/1", "else { on_return(&mut c, m, inv.constant(), before, End::Left) });", "else { m });"),
+    ("sync", "velc-lock/src/futex.rs", "wait_in_crowd", "else { on_crowd_return(&mut c, inv.constant(), before, End::Left) }", "else {}"),
+    ("wait", "velc-lock/src/futex.rs", "park/2", "else { on_return(&mut $c, m, inv.constant(), before, End::Left) });", "else { m });"),
+    ("wait", "normal.rs", "park", "else { on_return(&mut c, m, inv.constant(), before, End::Left) });", "else { m });"),
+    ("sem", "standalone.rs", "wait_once", "if leaves(before.queue@, c.queue@) {", "if false {"),
     # No thread sleeps any more, says a thread that gets the lock.
     ("tsd", "velc-lock/src/shared.rs", "on_take", "taken: a.taken + 1, ..a };", "taken: a.taken + 1, asleep: 0, ..a };"),
     # The caller hears that it owns the lock, although it does not.

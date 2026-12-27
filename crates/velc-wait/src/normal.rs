@@ -119,7 +119,8 @@ fn park(held: &AtomicU32, value: u32, until: *const Timespec, shared: bool, Trac
                     c.held = held;
                     c.queue = queue;
                     place = Some(ticket);
-                    mine = Some(on_sleep(&mut c, m, counted, inv.constant(), before));
+                    mine = Some(if place->0.inside() { on_sleep(&mut c, m, counted, inv.constant(), before) }
+                        else { on_return(&mut c, m, inv.constant(), before, End::Left) });
                     more = Some(another);
                 }
             }
