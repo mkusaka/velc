@@ -10,7 +10,7 @@
 //! Trusted here: mapping contents, the loader's table, and the kernel.
 use super::dynamic::{self, Definition};
 use super::{
-    __environ, __stack_chk_guard, _Exit, AUXV, IMAGE_BASE, Main, TLS_TEMPLATE, Template, checks,
+    Alone, Raw, Settled, __environ, __stack_chk_guard, _Exit, AUXV, IMAGE_BASE, Main, TLS_TEMPLATE, Template, checks,
     copy_template, current_tp, enter_secure, failed, populate, program_name, release_image,
     reset_thread_after_fork_or_start, syscall3, syscall6, take_record,
 };
@@ -43,7 +43,7 @@ pub(super) struct Module {
 const TP: usize = checks::TCB_BYTES;
 #[cfg(target_arch = "x86_64")]
 const TP: usize = 0;
-static mut TABLE: *const Module = ptr::null();
+static TABLE: Settled<Raw<Module>> = Settled::new(Raw(ptr::null_mut()));
 static STARTUP: AtomicUsize = AtomicUsize::new(0);
 static ACTIVE: AtomicUsize = AtomicUsize::new(0);
 static DYNAMIC: AtomicUsize = AtomicUsize::new(0);
@@ -112,7 +112,8 @@ fn opens_block(index: usize) -> bool {
 }
 
 fn page_size() -> usize {
-    match unsafe { super::initial::lookup(AUXV, 6, super::initial::pairs(AUXV)) }.0 {
+    let auxv = AUXV.get().0;
+    match unsafe { super::initial::lookup(auxv, 6, super::initial::pairs(auxv)) }.0 {
         0 => 4096,
         n => n,
     }
@@ -422,7 +423,7 @@ unsafe extern "C" fn __velc_tls_address(id: usize, offset: usize) -> usize {
     }
     if id <= startup {
         let tp = current_tp().addr() + TP;
-        return unsafe { tp.wrapping_add((*TABLE.add(id - 1)).offset) }.wrapping_add(offset);
+        return unsafe { tp.wrapping_add((*TABLE.get().0.add(id - 1)).offset) }.wrapping_add(offset);
     }
     unsafe { image(id - startup - 1) }.wrapping_add(offset)
 }
@@ -432,7 +433,7 @@ unsafe extern "C" fn __velc_tls_address(id: usize, offset: usize) -> usize {
 pub(super) unsafe fn startup_images(record: usize) -> usize {
     let mut first = 0;
     for i in 0..STARTUP.load(Relaxed) {
-        let m = unsafe { *TABLE.add(i) };
+        let m = unsafe { *TABLE.get().0.add(i) };
         let to = (record + TP).wrapping_add(m.offset);
         unsafe { copy_template(m.source, to, m.files) };
         if i == 0 {
@@ -470,13 +471,13 @@ pub(super) unsafe fn drop_images(record: *mut u8) {
 }
 
 /// Leaves everything as it was without the memory for the record.
-unsafe fn enter(template: Template) -> bool {
+unsafe fn enter(alone: &mut Alone, template: Template) -> bool {
     let record = unsafe { populate(&template) };
     if record == 0 {
         return false;
     }
+    TLS_TEMPLATE.set(alone, Some(template));
     unsafe {
-        TLS_TEMPLATE = Some(template);
         take_record(record);
         reset_thread_after_fork_or_start();
     }
@@ -490,8 +491,10 @@ unsafe extern "C" fn __velc_ld_begin(
     envp: *mut *mut c_char,
     auxv: *const usize,
 ) {
+    // SAFETY: the interpreter calls this first, before it loads anything.
+    let mut alone = unsafe { Alone::claim() };
+    AUXV.set(&mut alone, Raw(auxv.cast_mut()));
     unsafe {
-        AUXV = auxv;
         __environ = envp;
         let (random, _) = super::initial::lookup(auxv, 25, super::initial::pairs(auxv));
         let entropy = if random == 0 {
@@ -511,7 +514,7 @@ unsafe extern "C" fn __velc_ld_begin(
         let Some(envelope) = checks::tcb_envelope(offset, checks::MIN_TP_ALIGN) else {
             _Exit(127)
         };
-        let made = enter(Template {
+        let made = enter(&mut alone, Template {
             source: 0,
             initialized: 0,
             bytes: 0,
@@ -537,7 +540,7 @@ unsafe extern "C" fn __velc_ld_static(
     span: usize,
     align: usize,
 ) -> bool {
-    let Some(mut template) = (unsafe { TLS_TEMPLATE }) else {
+    let Some(mut template) = TLS_TEMPLATE.get() else {
         return false;
     };
     if span < template.offset || align < checks::MIN_TP_ALIGN {
@@ -553,7 +556,9 @@ unsafe extern "C" fn __velc_ld_static(
     }
     template.align = align;
     template.envelope = envelope;
-    unsafe { TABLE = table };
+    // SAFETY: the interpreter calls this before any code of the program runs.
+    let mut alone = unsafe { Alone::claim() };
+    TABLE.set(&mut alone, Raw(table.cast_mut()));
     STARTUP.store(count, Relaxed);
     let old = current_tp();
     unsafe {
@@ -561,7 +566,7 @@ unsafe extern "C" fn __velc_ld_static(
             old.add(216).cast::<usize>().read(),
             old.add(224).cast::<usize>().read(),
         );
-        if !enter(template) {
+        if !enter(&mut alone, template) {
             return false;
         }
         let _ = syscall3(11, map, len, 0);
@@ -636,7 +641,7 @@ unsafe extern "C" fn __velc_ld_publish(last: usize) {
 /// The loader found that the program is privileged. No program code has run.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_ld_secure() {
-    unsafe { enter_secure() };
+    unsafe { enter_secure(&mut Alone::claim()) };
 }
 
 /// Run the program after the interpreter has prepared it.
@@ -647,12 +652,14 @@ unsafe extern "C" fn __velc_ld_main(
     argv: *mut *mut c_char,
     base: usize,
 ) -> ! {
+    // SAFETY: the interpreter calls this last, before any code of the program runs.
+    let mut alone = unsafe { Alone::claim() };
+    IMAGE_BASE.set(&mut alone, base);
     unsafe {
         let envp = argv.add(argc as usize + 1);
         __environ = envp;
-        IMAGE_BASE = base;
-        program_name::initialize(argv.read(), AUXV);
-        super::invoke_main(main, argc, argv, envp)
+        program_name::initialize(argv.read(), AUXV.get().0);
+        super::invoke_main(alone, main, argc, argv, envp)
     }
 }
 

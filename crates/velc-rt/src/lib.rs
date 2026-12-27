@@ -357,7 +357,7 @@ pub static mut __environ: *mut *mut c_char = ptr::null_mut();
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub static mut __stack_chk_guard: usize = 0;
-static mut AUXV: *const usize = ptr::null();
+static AUXV: Settled<Raw<usize>> = Settled::new(Raw(ptr::null_mut()));
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn __stack_chk_fail() -> ! {
@@ -377,9 +377,10 @@ pub extern "C" fn __stack_chk_fail() -> ! {
 pub extern "C" fn __getauxval(key: usize) -> usize {
     // AUXV is the kernel's terminated vector retained at initial startup.
     if key == 23 {
-        return usize::from(unsafe { SECURE });
+        return usize::from(SECURE.get());
     }
-    let (value, error) = unsafe { initial::lookup(AUXV, key, initial::pairs(AUXV)) };
+    let auxv = AUXV.get().0;
+    let (value, error) = unsafe { initial::lookup(auxv, key, initial::pairs(auxv)) };
     if error != 0 {
         unsafe { errno_pointer().write(error) };
     }
@@ -447,7 +448,7 @@ struct Template {
     present: bool,
     canary: usize,
 }
-static mut TLS_TEMPLATE: Option<Template> = None;
+static TLS_TEMPLATE: Settled<Option<Template>> = Settled::new(None);
 #[unsafe(no_mangle)]
 static __velc_live_threads: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(1);
 /// The words of `velc-lock/src/vm.rs`.
@@ -463,6 +464,9 @@ static __velc_threads_first: core::sync::atomic::AtomicUsize =
 
 #[path = "loaded.rs"]
 mod loaded;
+#[path = "../../velc-lock/src/alone.rs"]
+mod alone;
+use alone::{Alone, Raw, Settled};
 
 // Single-thread identity changes are serialized with native thread creation.
 #[unsafe(no_mangle)]
@@ -471,7 +475,7 @@ static __velc_xid_mode: core::sync::atomic::AtomicU32 = core::sync::atomic::Atom
 extern "C" fn __velc_initial_auxv() -> *const usize {
     // It is initialized before calling C main and never changed afterwards;
     // unlike environ, this always denotes the original initial vector.
-    unsafe { AUXV }
+    AUXV.get().0
 }
 
 core::arch::global_asm!(
@@ -607,7 +611,7 @@ unsafe fn populate_at(map: usize, template: &Template) -> usize {
 /// them cannot be accessed.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_thread_allocate(room: usize, guard: usize) -> usize {
-    let Some(template) = (unsafe { TLS_TEMPLATE }) else {
+    let Some(template) = TLS_TEMPLATE.get() else {
         return 0;
     };
     let Some(whole) = room.checked_add(template.envelope) else {
@@ -739,7 +743,13 @@ unsafe extern "C" fn __tls_get_addr(request: *const usize) -> *mut c_void {
 }
 
 #[inline(never)]
-unsafe fn init_tls(phdr: *const Phdr, num: usize, random: *const usize, bias: usize) {
+unsafe fn init_tls(
+    alone: &mut Alone,
+    phdr: *const Phdr,
+    num: usize,
+    random: *const usize,
+    bias: usize,
+) {
     let mut image: *const u8 = ptr::null();
     let mut seen = false;
     let mut filesz = 0usize;
@@ -809,13 +819,11 @@ unsafe fn init_tls(phdr: *const Phdr, num: usize, random: *const usize, bias: us
     if tp == 0 {
         _Exit(127);
     }
-    unsafe {
-        TLS_TEMPLATE = Some(template);
-        __stack_chk_guard = canary;
-        IMAGE_BASE = bias;
-        IMAGE_PHDR = phdr;
-        IMAGE_COUNT = num;
-    }
+    TLS_TEMPLATE.set(alone, Some(template));
+    unsafe { __stack_chk_guard = canary };
+    IMAGE_BASE.set(alone, bias);
+    IMAGE_PHDR.set(alone, Raw(phdr.cast_mut()));
+    IMAGE_COUNT.set(alone, num);
     // All code before this point is audited to avoid loads from the record.
     unsafe {
         take_record(tp);
@@ -857,8 +865,8 @@ core::arch::global_asm!(
     ".popsection",
 );
 
-static mut LEGACY_INIT: Option<Hook> = None;
-static mut LEGACY_FINI: Option<Hook> = None;
+static LEGACY_INIT: Settled<Option<Hook>> = Settled::new(None);
+static LEGACY_FINI: Settled<Option<Hook>> = Settled::new(None);
 
 // Weak hidden static defaults. The existing CRT and interpreter install
 // their original strong hooks. No undefined weak lifecycle names reach DT_SYMTAB.
@@ -897,13 +905,13 @@ unsafe extern "C" {
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_legacy_init() {
-    if let Some(hook) = unsafe { LEGACY_INIT } {
+    if let Some(hook) = LEGACY_INIT.get() {
         unsafe { hook() };
     }
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_legacy_fini() {
-    if let Some(hook) = unsafe { LEGACY_FINI } {
+    if let Some(hook) = LEGACY_FINI.get() {
         unsafe { hook() };
     }
 }
@@ -931,15 +939,17 @@ pub unsafe extern "C" fn __libc_start_main(
     let Some(env_offset) = checks::legacy_argv_offset(argc, argv.addr()) else {
         _Exit(127);
     };
-    if unsafe { !AUXV.is_null() || !argv.add(env_offset - 1).read().is_null() } {
+    if !AUXV.get().0.is_null() || !unsafe { argv.add(env_offset - 1).read() }.is_null() {
         _Exit(127)
     }
     let envp = unsafe { argv.add(env_offset) };
+    // SAFETY: the CRT calls this once and first.
+    let mut alone = unsafe { Alone::claim() };
+    LEGACY_INIT.set(&mut alone, init);
+    LEGACY_FINI.set(&mut alone, fini);
     unsafe {
-        LEGACY_INIT = init;
-        LEGACY_FINI = fini;
-        setup_context_from_args(argv, envp, 0);
-        invoke_main(main, argc, argv, envp)
+        setup_context_from_args(&mut alone, argv, envp, 0);
+        invoke_main(alone, main, argc, argv, envp)
     }
 }
 
@@ -966,6 +976,7 @@ pub unsafe extern "C" fn __velc_start_pie(stack: *mut usize, base: usize, main: 
 }
 
 unsafe fn setup_context(
+    alone: &mut Alone,
     stack: *mut usize,
     bias: usize,
 ) -> (c_int, *mut *mut c_char, *mut *mut c_char) {
@@ -975,13 +986,13 @@ unsafe fn setup_context(
     };
     let argv = unsafe { stack.add(1) }.cast::<*mut c_char>();
     let envp = unsafe { argv.add(env_offset) };
-    unsafe { setup_context_from_args(argv, envp, bias) };
+    unsafe { setup_context_from_args(alone, argv, envp, bias) };
     (argc as c_int, argv, envp)
 }
 // Set before any program code runs and constant afterwards.
-static mut SECURE: bool = false;
+static SECURE: Settled<bool> = Settled::new(false);
 /// Privileged programs start with descriptors 0 to 2 open, as in musl.
-unsafe fn enter_secure() {
+unsafe fn enter_secure(alone: &mut Alone) {
     #[repr(C)]
     struct Poll {
         fd: c_int,
@@ -1004,9 +1015,14 @@ unsafe fn enter_secure() {
             __stack_chk_fail();
         }
     }
-    unsafe { SECURE = true };
+    SECURE.set(alone, true);
 }
-unsafe fn setup_context_from_args(argv: *mut *mut c_char, envp: *mut *mut c_char, bias: usize) {
+unsafe fn setup_context_from_args(
+    alone: &mut Alone,
+    argv: *mut *mut c_char,
+    envp: *mut *mut c_char,
+    bias: usize,
+) {
     // The initial Linux stack supplies the two finite, terminated views.
     // Their provenance, mapping and immutability during the scan are trusted.
     let count = unsafe { initial::environment_words(envp, initial::slots(envp)) };
@@ -1025,31 +1041,37 @@ unsafe fn setup_context_from_args(argv: *mut *mut c_char, envp: *mut *mut c_char
             _Exit(127);
         }
         init_tls(
+            alone,
             ptr::with_exposed_provenance(fields.phdr),
             fields.phnum,
             ptr::with_exposed_provenance(fields.random),
             bias,
         );
-        AUXV = auxv;
+        AUXV.set(alone, Raw(auxv));
         __environ = envp;
         program_name::initialize(argv.read(), auxv);
         if secure {
-            enter_secure();
+            enter_secure(alone);
         }
     }
 }
 unsafe fn start(stack: *mut usize, bias: usize, main: Main) -> ! {
     unsafe {
-        let (argc, argv, envp) = setup_context(stack, bias);
-        invoke_main(main, argc, argv, envp)
+        // The entry of the process: nothing else has run.
+        let mut alone = Alone::claim();
+        let (argc, argv, envp) = setup_context(&mut alone, stack, bias);
+        invoke_main(alone, main, argc, argv, envp)
     }
 }
+/// The code of the program begins here, so the right ends.
 unsafe fn invoke_main(
+    alone: Alone,
     main: Main,
     argc: c_int,
     argv: *mut *mut c_char,
     envp: *mut *mut c_char,
 ) -> ! {
+    let _ = alone;
     unsafe {
         __velc_init_optional();
         let mut init = &raw const __init_array_start;
@@ -1468,11 +1490,10 @@ unsafe fn run_exit_hooks() {
     }
 }
 
-// The static loader has one image. These values become read-only after
-// __velc_start publishes them and before any constructors or user code run.
-static mut IMAGE_BASE: usize = 0;
-static mut IMAGE_PHDR: *const Phdr = ptr::null();
-static mut IMAGE_COUNT: usize = 0;
+// The static loader has one image.
+static IMAGE_BASE: Settled<usize> = Settled::new(0);
+static IMAGE_PHDR: Settled<Raw<Phdr>> = Settled::new(Raw(ptr::null_mut()));
+static IMAGE_COUNT: Settled<usize> = Settled::new(0);
 
 #[repr(C)]
 pub struct PhdrInfo {
@@ -1503,8 +1524,8 @@ pub unsafe extern "C" fn __velc_iterate_static(
 ) -> c_int {
     let (phdr, count, tls) = unsafe {
         (
-            IMAGE_PHDR,
-            IMAGE_COUNT,
+            IMAGE_PHDR.get().0,
+            IMAGE_COUNT.get(),
             if current_tp().add(304).cast::<usize>().read() == 0 {
                 ptr::null_mut()
             } else {
@@ -1517,7 +1538,7 @@ pub unsafe extern "C" fn __velc_iterate_static(
         return -1;
     };
     let mut info = PhdrInfo {
-        address: unsafe { IMAGE_BASE },
+        address: IMAGE_BASE.get(),
         name: c"/proc/self/exe".as_ptr(),
         phdr,
         count,
@@ -1565,7 +1586,7 @@ pub unsafe extern "C" fn getenv(name: *const c_char) -> *mut c_char {
 #[cfg_attr(not(test), unsafe(no_mangle))]
 #[unsafe(link_section = ".text.velc.secure_getenv")]
 pub unsafe extern "C" fn secure_getenv(name: *const c_char) -> *mut c_char {
-    if unsafe { SECURE } {
+    if SECURE.get() {
         return ptr::null_mut();
     }
     unsafe { getenv(name) }
