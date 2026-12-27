@@ -1,0 +1,58 @@
+place	tool	check	result	note
+crates/velc-env/src/decisions.rs:Vector::append	mutation	env on aarch64	survived	code a=2 b=1 c=0 d=1 e=0; ensures a=0 b=0 c=1 d=0 e=0; requires a=1 b=0 c=0 d=0 e=0
+crates/velc-env/src/decisions.rs:Vector::compact	mutation	env on aarch64	ok	requires a=3 b=0 c=0 d=0 e=0
+crates/velc-env/src/decisions.rs:Vector::count	mutation	env on aarch64	ok	code a=1 b=0 c=0 d=0 e=0; requires a=1 b=0 c=0 d=0 e=0
+crates/velc-env/src/decisions.rs:Vector::first	mutation	env on aarch64	survived	code a=2 b=0 c=0 d=0 e=0; ensures a=0 b=0 c=1 d=0 e=0; requires a=1 b=0 c=0 d=0 e=0
+crates/velc-env/src/decisions.rs:Vector::get	mutation	env on aarch64	ok	requires a=2 b=0 c=0 d=0 e=0
+crates/velc-env/src/decisions.rs:Vector::new	mutation	env on aarch64	survived	code a=0 b=0 c=0 d=2 e=0; ensures a=0 b=0 c=1 d=0 e=0
+crates/velc-env/src/decisions.rs:Vector::replace	mutation	env on aarch64	ok	code a=1 b=0 c=0 d=0 e=0; requires a=1 b=0 c=0 d=0 e=0
+crates/velc-env/src/decisions.rs:allocation	mutation	env on aarch64	ok	ensures a=1 b=0 c=0 d=0 e=0
+crates/velc-env/src/decisions.rs:append_size	mutation	env on aarch64	ok	code a=2 b=0 c=0 d=0 e=0; ensures a=1 b=0 c=0 d=0 e=0
+crates/velc-env/src/decisions.rs:assemble	mutation	env on aarch64	ok	code a=1 b=0 c=0 d=0 e=0
+crates/velc-env/src/decisions.rs:keep	mutation	env on aarch64	ok	code a=2 b=0 c=0 d=0 e=0
+crates/velc-env/src/decisions.rs:load	mutation	env on aarch64	ok	ensures a=1 b=0 c=0 d=0 e=0; requires a=1 b=0 c=0 d=0 e=0
+crates/velc-env/src/decisions.rs:matches	mutation	env on aarch64	ok	code a=1 b=0 c=0 d=0 e=0; requires a=1 b=0 c=0 d=0 e=0
+crates/velc-env/src/decisions.rs:name	mutation	env on aarch64	ok	code a=3 b=0 c=0 d=0 e=0
+crates/velc-env/src/decisions.rs:put	mutation	env on aarch64	ok	code a=1 b=0 c=0 d=0 e=0; requires a=1 b=0 c=0 d=0 e=0
+crates/velc-env/src/decisions.rs:retain	mutation	env on aarch64	ok	code a=2 b=0 c=0 d=0 e=0
+crates/velc-env/src/standalone.rs:install	mutation	env on aarch64	ok	code a=0 b=1 c=0 d=0 e=0
+crates/velc-env/src/standalone.rs:remove	mutation	env on aarch64	ok	code a=0 b=1 c=0 d=0 e=0
+crates/velc-env/src/standalone.rs:setenv	mutation	env on aarch64	ok	code a=0 b=1 c=0 d=0 e=0
+crates/velc-timezone/src/standalone.rs:add_offset	mutation	timezone on aarch64	survived	ensures a=0 b=0 c=1 d=0 e=0
+crates/velc-timezone/src/standalone.rs:alpha	mutation	timezone on aarch64	ok	code a=1 b=0 c=0 d=0 e=0
+crates/velc-timezone/src/standalone.rs:compat_weekday	mutation	timezone on aarch64	ok	code a=2 b=0 c=0 d=0 e=0
+crates/velc-timezone/src/standalone.rs:designation	mutation	timezone on aarch64	undecided	code a=0 b=0 c=0 d=0 e=1
+crates/velc-timezone/src/standalone.rs:digit	mutation	timezone on aarch64	ok	ensures a=1 b=0 c=0 d=0 e=0
+crates/velc-timezone/src/standalone.rs:floor_pair	mutation	timezone on aarch64	survived	requires a=0 b=0 c=1 d=0 e=0
+crates/velc-timezone/src/standalone.rs:leap	mutation	timezone on aarch64	ok	code a=1 b=0 c=0 d=0 e=0
+crates/velc-timezone/src/standalone.rs:legacy_timezone	mutation	timezone on aarch64	ok	code a=1 b=0 c=0 d=0 e=0
+crates/velc-timezone/src/standalone.rs:low32	mutation	timezone on aarch64	ok	code a=1 b=0 c=0 d=0 e=0
+crates/velc-timezone/src/standalone.rs:month_length	mutation	timezone on aarch64	ok	code a=1 b=0 c=0 d=0 e=0
+crates/velc-timezone/src/standalone.rs:month_start	mutation	timezone on aarch64	ok	code a=1 b=0 c=0 d=0 e=0
+crates/velc-timezone/src/standalone.rs:number	mutation	timezone on aarch64	ok	code a=0 b=1 c=0 d=0 e=0
+crates/velc-timezone/src/standalone.rs:off	mutation	timezone on aarch64	ok	code a=0 b=1 c=0 d=0 e=0
+crates/velc-timezone/src/standalone.rs:parse	mutation	timezone on aarch64	ok	requires a=1 b=0 c=0 d=0 e=0
+crates/velc-timezone/src/standalone.rs:parse_rule	mutation	timezone on aarch64	survived	ensures a=0 b=0 c=1 d=0 e=0
+crates/velc-timezone/src/standalone.rs:peek	mutation	timezone on aarch64	ok	code a=0 b=1 c=0 d=0 e=0
+crates/velc-timezone/src/standalone.rs:rule_local	mutation	timezone on aarch64	ok	code a=1 b=0 c=0 d=0 e=0
+crates/velc-timezone/src/standalone.rs:rule_text	mutation	timezone on aarch64	ok	code a=0 b=1 c=0 d=0 e=0
+crates/velc-timezone/src/standalone.rs:same_tz	mutation	timezone on aarch64	ok	code a=1 b=0 c=0 d=0 e=0
+crates/velc-timezone/src/standalone.rs:selected	mutation	timezone on aarch64	ok	code a=1 b=0 c=0 d=0 e=0
+crates/velc-timezone/src/standalone.rs:skip	mutation	timezone on aarch64	ok	requires a=1 b=0 c=0 d=0 e=0
+crates/velc-timezone/src/standalone.rs:target_month_day	mutation	timezone on aarch64	ok	requires a=1 b=0 c=0 d=0 e=0
+crates/velc-timezone/src/standalone.rs:transition_year	mutation	timezone on aarch64	equal	code a=0 b=0 c=0 d=1 e=0
+crates/velc-timezone/src/standalone.rs:unchanged	mutation	timezone on aarch64	ok	code a=0 b=1 c=0 d=0 e=0
+crates/velc-timezone/src/standalone.rs:wall_to_utc	mutation	timezone on aarch64	survived	code a=1 b=0 c=0 d=0 e=0; requires a=0 b=0 c=1 d=0 e=0
+crates/velc-timezone/src/standalone.rs:year_of	mutation	timezone on aarch64	ok	code a=1 b=0 c=0 d=0 e=0
+crates/velc-timezone/src/tzif.rs:block	mutation	timezone on aarch64	ok	code a=1 b=0 c=0 d=0 e=0
+crates/velc-timezone/src/tzif.rs:byte	mutation	timezone on aarch64	ok	code a=1 b=0 c=0 d=0 e=0
+crates/velc-timezone/src/tzif.rs:capacity	mutation	timezone on aarch64	equal	code a=0 b=0 c=0 d=1 e=0
+crates/velc-timezone/src/tzif.rs:event_kind	mutation	timezone on aarch64	equal	code a=0 b=0 c=0 d=1 e=0
+crates/velc-timezone/src/tzif.rs:historical_wall_band	mutation	timezone on aarch64	survived	ensures a=0 b=0 c=1 d=0 e=0
+crates/velc-timezone/src/tzif.rs:kind	mutation	timezone on aarch64	equal	code a=0 b=0 c=0 d=1 e=0
+crates/velc-timezone/src/tzif.rs:layout	mutation	timezone on aarch64	ok	code a=1 b=0 c=0 d=0 e=0
+crates/velc-timezone/src/tzif.rs:r_guard	mutation	timezone on aarch64	equal	code a=0 b=0 c=0 d=1 e=0
+crates/velc-timezone/src/tzif.rs:read_be	mutation	timezone on aarch64	ok	code a=1 b=0 c=0 d=0 e=0
+crates/velc-timezone/src/tzif.rs:time_at	mutation	timezone on aarch64	equal	code a=0 b=0 c=0 d=1 e=0
+crates/velc-timezone/src/tzif.rs:upper_bound	mutation	timezone on aarch64	survived	ensures a=0 b=0 c=1 d=0 e=0
+crates/velc-timezone/src/tzif.rs:validate_events	mutation	timezone on aarch64	ok	code a=1 b=0 c=0 d=0 e=0
