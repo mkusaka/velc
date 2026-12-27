@@ -3417,7 +3417,7 @@
       "word"
     ],
     "external_type": "pub(super) struct Args",
-    "sha256": "ac8537c5a498def0ddf7dd0024b85b714a0056d150af460aeff4479930d46e65"
+    "sha256": "b2ce00c91db610de2beed669803b48bd4521f96fc051c7093686d828a5d81098"
   },
   "crates/velc-stdio/src/buffer.rs": {
     "erased_view_construction_sites": 4,
@@ -3535,7 +3535,7 @@
       "underflow"
     ],
     "external_type": "tracked struct Block, pub(super) struct Stream",
-    "sha256": "bb7341b00d4e0e256cee3139cf78adbe9379417af51bdbd871c1f8a62116bdf9"
+    "sha256": "158ed7b22d362d8d97c7d0bab496328446109ba4cb8a350a2fb384322004376c"
   },
   "crates/velc-stdio/src/seek_math.rs": {
     "sha256": "de696962142d35569c30d5c9638fd4b67d69167cf84b3503455f2c3598cd1cd7"
@@ -3636,7 +3636,7 @@
       "unget"
     ],
     "external_type": "struct Input, tracked struct Block",
-    "sha256": "b0f4f2836ec5b99632d8db91d1e00bfefdc372ab38ccc754500fdb87dfb222b5",
+    "sha256": "ce165e7de6fcdc280fa00eb85a5e8c342f81497bffbc8349a61de470d542f970",
     "termination_not_claimed": [
       "solid",
       "text"
@@ -9019,7 +9019,7 @@
     "sha256": "c0e13703530777ad4a11354fb7ff10576f28b26a898ddeabc80535ce303fa561"
   },
   "verification/mutants.py": {
-    "sha256": "c8706c8c437e01e3cb053313b0ba74f310b25c5f0f5cd408c5ae85e767cbe6db"
+    "sha256": "99f9aa92f81ade5cf85619fc9a6dcaa04577864232b91ce44312294bd1c8e606"
   },
   "verification/mutation-owners.tsv": {
     "sha256": "a5f534a4d34b1509088fa44060dae2ecda7e1e84fa85824820c1b0e009a4a847"
