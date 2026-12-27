@@ -116,11 +116,11 @@ unsafe extern "C" {
     pub(crate) fn __velc_malloc(size: usize) -> *mut c_void;
     pub(crate) fn __velc_free(p: *mut c_void);
     pub(crate) fn dprintf(fd: c_int, format: *const c_char, ...) -> c_int;
-    pub(crate) fn asprintf(out: *mut *mut c_char, format: *const c_char, ...) -> c_int;
-    pub(crate) fn __velc_dl_error(format: *const c_char, argument: *const c_char);
+    pub(crate) fn snprintf(to: *mut c_char, size: usize, format: *const c_char, ...) -> c_int;
+    pub(crate) fn __velc_dl_post(text: *mut c_char);
     pub(crate) fn __errno_location() -> *mut c_int;
 }
-core::arch::global_asm!(".hidden __velc_malloc, __velc_free, __velc_dl_error");
+core::arch::global_asm!(".hidden __velc_malloc, __velc_free, __velc_dl_post");
 
 pub(crate) fn errno() -> c_int {
     unsafe { __errno_location().read() }
@@ -162,21 +162,18 @@ macro_rules! report {
     ($format:literal $(, $argument:expr)* $(,)?) => {{
         #[allow(unused_unsafe)]
         unsafe {
-            use $crate::state::{STATE, __velc_dl_error, asprintf, dprintf, release};
+            use $crate::state::{STATE, __velc_dl_post, __velc_malloc, dprintf, snprintf};
             if STATE.runtime {
-                let mut text = core::ptr::null_mut();
-                if asprintf(&raw mut text, $format.as_ptr() $(, $argument)*) < 0 {
-                    text = core::ptr::null_mut();
-                }
-                if text.is_null() {
-                    __velc_dl_error(
-                        c"Dynamic linker failed to allocate memory for error message".as_ptr(),
-                        core::ptr::null(),
-                    );
+                let size = snprintf(core::ptr::null_mut(), 0, $format.as_ptr() $(, $argument)*).wrapping_add(1);
+                let text: *mut core::ffi::c_char = if size > 0 {
+                    __velc_malloc(size as usize).cast()
                 } else {
-                    __velc_dl_error(c"%s".as_ptr(), text);
-                    release(text);
+                    core::ptr::null_mut()
+                };
+                if !text.is_null() {
+                    snprintf(text, size as usize, $format.as_ptr() $(, $argument)*);
                 }
+                __velc_dl_post(text);
             } else {
                 dprintf(2, $format.as_ptr() $(, $argument)*);
                 dprintf(2, c"\n".as_ptr());

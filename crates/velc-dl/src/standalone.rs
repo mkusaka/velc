@@ -47,8 +47,28 @@ fn symbol_route(dynamic:bool, handle:usize, valid:bool)->(r:i32)
 }
 
 unsafe extern "C" {
-    fn asprintf(slot: *mut *mut c_char, fmt: *const c_char, ...) -> c_int;
+    fn snprintf(to: *mut c_char, size: usize, fmt: *const c_char, ...) -> c_int;
+    #[link_name = "__velc_malloc"]
+    fn malloc(size: usize) -> *mut c_void;
+    #[link_name = "__velc_free"]
     fn free(ptr: *mut c_void);
+}
+core::arch::global_asm!(".hidden __velc_malloc, __velc_free");
+/// Record a message. Its memory is the library's own, as in musl: a malloc of
+/// the program may itself look up symbols.
+macro_rules! record {
+    ($format:expr, $argument:expr) => {{
+        let size = snprintf(ptr::null_mut(), 0, $format, $argument).wrapping_add(1);
+        let text: *mut c_char = if size > 0 {
+            malloc(size as usize).cast()
+        } else {
+            ptr::null_mut()
+        };
+        if !text.is_null() {
+            snprintf(text, size as usize, $format, $argument);
+        }
+        __velc_dl_post(text);
+    }};
 }
 
 type Check = unsafe extern "C" fn(usize) -> bool;
@@ -78,7 +98,7 @@ core::arch::global_asm!(
     ".weak dlopen",
     ".set dlopen, __velc_dl_static",
     ".hidden __velc_dl_register",
-    ".hidden __velc_dl_error",
+    ".hidden __velc_dl_post",
     ".hidden __velc_dlsym",
     ".pushsection .text.dlsym,\"ax\",@progbits",
     ".globl dlsym",
@@ -95,7 +115,7 @@ core::arch::global_asm!(
     ".weak dlopen",
     ".set dlopen, __velc_dl_static",
     ".hidden __velc_dl_register",
-    ".hidden __velc_dl_error",
+    ".hidden __velc_dl_post",
     ".hidden __velc_dlsym",
     ".pushsection .text.dlsym,\"ax\",%progbits",
     ".globl dlsym",
@@ -117,24 +137,15 @@ unsafe extern "C" fn __velc_dl_register(check: Check, find: Find) {
 
 // Rendering must finish before releasing the previous diagnostic: a caller
 // may pass an old error string as the next file or symbol argument.
-unsafe fn post(p: *mut c_char) {
+// The text belongs to the thread now; null stands for the lack of memory.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_dl_post(p: *mut c_char) {
     unsafe {
         let (next, old) = publish(diagnostic().read(), p.expose_provenance());
         diagnostic().write(next);
         if old != 0 {
             free(ptr::with_exposed_provenance_mut(old));
         }
-    }
-}
-
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_dl_error(format: *const c_char, arg: *const c_char) {
-    let mut text = ptr::null_mut();
-    unsafe {
-        if asprintf(&raw mut text, format, arg) < 0 {
-            text = ptr::null_mut();
-        }
-        post(text);
     }
 }
 
@@ -151,7 +162,7 @@ unsafe extern "C" fn dlerror() -> *mut c_char {
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_dl_static(_file: *const c_char, _mode: c_int) -> usize {
     unsafe {
-        __velc_dl_error(c"Dynamic loading not supported".as_ptr(), ptr::null());
+        record!(c"Dynamic loading not supported".as_ptr(), 0);
     }
     0
 }
@@ -161,17 +172,11 @@ unsafe fn valid(handle: usize) -> bool {
 }
 
 unsafe fn invalid(handle: usize) {
-    let mut text = ptr::null_mut();
     unsafe {
-        if asprintf(
-            &raw mut text,
+        record!(
             c"Invalid library handle %p".as_ptr(),
-            ptr::with_exposed_provenance::<c_void>(handle),
-        ) < 0
-        {
-            text = ptr::null_mut();
-        }
-        post(text);
+            ptr::with_exposed_provenance::<c_void>(handle)
+        );
     }
 }
 
@@ -204,13 +209,7 @@ unsafe extern "C" fn dlinfo(handle: usize, req: c_int, out: *mut *mut c_void) ->
             -1
         }
         _ => {
-            let mut text = ptr::null_mut();
-            unsafe {
-                if asprintf(&raw mut text, c"Unsupported request %d".as_ptr(), req) < 0 {
-                    text = ptr::null_mut();
-                }
-                post(text);
-            }
+            unsafe { record!(c"Unsupported request %d".as_ptr(), req) }
             -1
         }
     }
@@ -233,7 +232,7 @@ unsafe extern "C" fn __velc_dlsym(handle: usize, name: *const c_char, caller: us
         }
     }
     unsafe {
-        __velc_dl_error(c"Symbol not found: %s".as_ptr(), name);
+        record!(c"Symbol not found: %s".as_ptr(), name);
     }
     0
 }

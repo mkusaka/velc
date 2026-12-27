@@ -125,7 +125,8 @@ unsafe extern "C" {
     fn __velc_tsd_destructors();
     fn __velc_tls_drop();
     fn __velc_robust_cleanup() -> i32;
-    fn free(p: *mut c_void);
+    // The text of `dlerror` is the library's own.
+    fn __velc_free(p: *mut c_void);
     fn pthread_attr_init(attr: *mut Attr) -> i32;
     static __velc_live_threads: AtomicU32;
     static __velc_xid_mode: AtomicU32;
@@ -142,6 +143,7 @@ unsafe extern "C" {
     fn exit(status: i32) -> !;
     fn _Exit(status: i32) -> !;
 }
+core::arch::global_asm!(".hidden __velc_free");
 
 #[inline(always)]
 fn raw(sys: usize, args: [usize; 6]) -> usize {
@@ -541,7 +543,7 @@ unsafe extern "C" fn __pthread_exit(result: *mut c_void) -> ! {
         let robust_cleanup = __velc_robust_cleanup();
         let previous = (*p).diagnostic[0];
         if previous != 0 {
-            free(ptr::with_exposed_provenance_mut(previous));
+            __velc_free(ptr::with_exposed_provenance_mut(previous));
         }
         __velc_tls_drop();
         (*p).result = result.expose_provenance();
