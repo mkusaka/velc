@@ -3264,6 +3264,20 @@
   "crates/velc-sqrt/src/standalone.rs": {
     "sha256": "4ae70083ab09d6a301e61f9878820ee2818e2050fb158bef3ef927bfc77d93ac"
   },
+  "crates/velc-stdio/src/arguments.rs": {
+    "external_bodies": [
+      "again",
+      "double_bits",
+      "error_text",
+      "int",
+      "long_double_bits",
+      "pointer",
+      "promised",
+      "word"
+    ],
+    "external_type": "pub(super) struct Args",
+    "sha256": "ac21abc0aa01c6742156a5f32e51d5e1b64b2cfd1575884c34bb175e2d4cca10"
+  },
   "crates/velc-stdio/src/buffer.rs": {
     "erased_view_construction_sites": 4,
     "external_bodies": [
@@ -3280,7 +3294,7 @@
       "zero"
     ],
     "external_type": "pub struct Reader",
-    "sha256": "5c5f9c98ecfeb0d72a941878f28b9930705cfdc37fbcfdaf087603dd61ce1b3c",
+    "sha256": "4bed1f9a5c2e4d47f523808d453a38085854e4a23aef0424cbcf3af29a072aee",
     "termination_not_claimed": [
       "send"
     ],
@@ -3292,7 +3306,7 @@
     "sha256": "416053454474eb072e8c8eba5d99ddc0229d8be7c59c22abc941a8db4dce816c"
   },
   "crates/velc-stdio/src/compat_cvt.rs": {
-    "sha256": "b5037ca6e6dd616eba3819f7754a5d718ac53b031a4a917918fe0a35573b9763"
+    "sha256": "0276fdddcf32ee252305ff9d96a8b2e0249489b5f4ecc8864bdff1f5545dc9ce"
   },
   "crates/velc-stdio/src/cookie.rs": {
     "sha256": "343243fbe91091422595379d97accd83ca9fac2e0221bee5fa05d0c337503472"
@@ -3304,19 +3318,19 @@
     "sha256": "dc59bb407e1aefba321af607ff9d6bd82b36171fd57a086bb999b0d99181f5a8"
   },
   "crates/velc-stdio/src/float80_decimal.rs": {
-    "sha256": "37c62527e58867a39092ee0a4ec39edf30d78825f144ed51e64a7b2835dcfde8"
+    "sha256": "d146d0041025fb1c96c0bd16424073a8fb116f3a4cb8f13c627209cc1a501c70"
   },
   "crates/velc-stdio/src/float_fmt.rs": {
-    "sha256": "af755bb1cdd357507dd2d62c7d86d904483052d4465ddda2a4e978715c3f85f3"
+    "sha256": "560ff8eed16d01f5dc2244f9c8af97607981e99c0eccf70383a482c7e3e587af"
   },
   "crates/velc-stdio/src/fmtmsg.rs": {
-    "sha256": "daf67bb3bc36f8c7e6243cc42f9189d2de70c235188bf1bc4823228a716b279f"
+    "sha256": "59bebe533ee82aafed9acb2187327c51235c7c08c161a287eee8980e3b5bc834"
   },
   "crates/velc-stdio/src/format_grammar.rs": {
     "sha256": "c53acc93b918f8441de4b3b2c2e9caafbd8af9758194c73b706491811c8c555b"
   },
   "crates/velc-stdio/src/fragments.rs": {
-    "sha256": "37423c22c02e724177bd9f434741c9e07e5ca92e241754c1051b5fc9d584595e"
+    "sha256": "1964e61224ba3a59d10f1cfe8ea5aa4f16b0a6fc242d34b698ecda4401b10956"
   },
   "crates/velc-stdio/src/lines_math.rs": {
     "sha256": "2b4f6297ce3404dada1a5fc7e4cf27d4f8589d7e3862c0518544a34afb73cc01"
@@ -3327,17 +3341,25 @@
       "allocate",
       "resize"
     ],
-    "sha256": "6db4a26a22763c70592facb22ea2a3fbdaa75160ccbce60fc0751e6831289399",
+    "sha256": "c80dee8ab40479aaa5bd22df47905461974353da33017dafd8a5918c881720f0",
     "type_invariants": [
       "valid",
       "valid"
     ]
   },
   "crates/velc-stdio/src/monetary.rs": {
-    "sha256": "76674580cc4b76afc48419b29a5756120bdcc3aeb8e72130614721bbe6064e32"
+    "sha256": "a4e697efec672cf85e88dcc396fb6c24bc1e281c52b7bcfe1cf028a8f29fcdae"
   },
   "crates/velc-stdio/src/narrow_wide.rs": {
-    "sha256": "8378746a8c032927155eed9e910037f2517c13c97b2c72db1919e9904a7a6fc5"
+    "erased_view_construction_sites": 2,
+    "external_bodies": [
+      "last_error",
+      "letter",
+      "letters",
+      "write_char"
+    ],
+    "external_type": "tracked struct Letters",
+    "sha256": "ce1cc3f1566df9bc36abd8c7702e003b0fd130b7087bff74dae0a95851568f4d"
   },
   "crates/velc-stdio/src/output_bounds.rs": {
     "external_bodies": [
@@ -3345,7 +3367,7 @@
       "read_char"
     ],
     "external_type": "ExFile",
-    "sha256": "7ff30fe0fb1b81fad362c2881220782aac5f2f28c68f0fa9c80cdb602ba226d9"
+    "sha256": "4d0ab9234587b4acf755655b759f094190008ddf9343c4167386a9ddf415f18a"
   },
   "crates/velc-stdio/src/perror.rs": {
     "sha256": "4ae6ee9c168f419c382486dfee86c58aba0ae9da074fe5e224e7f8254a5d1d20"
@@ -3354,22 +3376,66 @@
     "sha256": "e8e318388e251998d7e5ceeace054ce98123781d726f2365df7a1d16b9d07e75"
   },
   "crates/velc-stdio/src/pos_printf.rs": {
-    "sha256": "0b9ce29c2b96f2df2da284d16e7d54dfca6b04f8649edb277cd409d56b3f71ad"
+    "external_bodies": [
+      "has_dollar"
+    ],
+    "sha256": "f0dfca607d667afe74fddeaac71979564e9202d04e78adb74683615f48edcfdb"
   },
   "crates/velc-stdio/src/print_owned.rs": {
     "sha256": "4491197eed0f0edd42a19f8f37a9941b892770d940991079c3ae38e76682310a"
   },
+  "crates/velc-stdio/src/reads.rs": {
+    "erased_view_construction_sites": 1,
+    "external_bodies": [
+      "block",
+      "buffer",
+      "new",
+      "pull",
+      "refuse",
+      "resize",
+      "to_read",
+      "underflow"
+    ],
+    "external_type": "tracked struct Block, struct Stream",
+    "sha256": "5cbf1d8c9a84e5b281985831e819aa7f1082862da31ca1acc9dd527257f0baca"
+  },
   "crates/velc-stdio/src/seek_math.rs": {
     "sha256": "de696962142d35569c30d5c9638fd4b67d69167cf84b3503455f2c3598cd1cd7"
   },
+  "crates/velc-stdio/src/sink.rs": {
+    "erased_view_construction_sites": 3,
+    "external_bodies": [
+      "broken",
+      "claim",
+      "grant",
+      "last_error",
+      "others",
+      "over",
+      "send",
+      "send_wide",
+      "set_bytes",
+      "started"
+    ],
+    "external_type": "pub(super) tracked struct Grant",
+    "sha256": "e8abc2ba5b2cb5e84dacce614490e529ef69ea3f3e1e45edb81d6970a471aa98",
+    "type_invariants": [
+      "valid",
+      "valid"
+    ]
+  },
   "crates/velc-stdio/src/standalone.rs": {
-    "sha256": "c4cef910a6ff963390b75f804d86f789b73022386cb403c2ab4c9adbe4616055"
+    "sha256": "0eb31bbe749f87ed84dd45cc79eb099197ced2b6ba90da0e1973261d26bc6b65"
   },
   "crates/velc-stdio/src/stdio.rs": {
-    "sha256": "6b215a4538923431328ff595566d0d56631416a0af64fec16bfa0269155117a5"
+    "external_bodies": [
+      "address",
+      "double",
+      "long_double"
+    ],
+    "sha256": "a1c91a52e8fd2fd9c744617df0229ef2129c0507c94665c851f4a300dc83f9da"
   },
   "crates/velc-stdio/src/stdio_ext.rs": {
-    "sha256": "c45d3f831cfb0baa2cbc734cd9f86d453d0a50ed68ed09d3fddd07a51dcdb7c4"
+    "sha256": "fac30d1c9cc1694a8adb9138d44e4bdd5bb077b102de80909a6a948eeef9d1a1"
   },
   "crates/velc-stdio/src/stream_lock.rs": {
     "erased_view_construction_sites": 1,
@@ -3382,10 +3448,10 @@
     ]
   },
   "crates/velc-stdio/src/streams.rs": {
-    "sha256": "18ca8f69197131bececfef3615c70cd74d749180d2522af03ddcf8f4e8fba9af"
+    "sha256": "92ae6a5806e5aa18d8b8e56d4f25c8d6e6de8f429a5998ff1215fab26dbaff27"
   },
   "crates/velc-stdio/src/syslog.rs": {
-    "sha256": "1625554d9f33c225a4aa34de3505ff9ca7ad51f7c8433cd30db6f7991b0b88fd"
+    "sha256": "b84fb53d43aef678f213711f1c7d535cddb59d63897609029a4cb1945246b21d"
   },
   "crates/velc-stdio/src/va_entry.S": {
     "sha256": "3dd68360a0a59693edde6e2fe15b55339c0b586a8faa093e8e828e1aed62382c"
@@ -3397,19 +3463,60 @@
     "sha256": "2a5a9822167c1bd148cb588f93ca9294c1a33e2f58894075b3547fab722333cb"
   },
   "crates/velc-stdio/src/wide_positional.rs": {
-    "sha256": "b76c8f75f2ae641ef34c30a08a1a7ac84bc9ab9cfb425b4c8c3b17bdaba107df"
+    "external_bodies": [
+      "has_dollar"
+    ],
+    "sha256": "64efbed5828f768e9bb0518bc87bbcac2816328aead37a75a9c7278fffb171c2"
   },
   "crates/velc-stdio/src/wide_print.rs": {
-    "sha256": "5da268fcab6b36727088ccf5203e54120bb8b3112358665949f872a47dbd2c48"
+    "erased_view_construction_sites": 2,
+    "external_bodies": [
+      "array",
+      "collected",
+      "decode",
+      "encodable",
+      "letter",
+      "letters",
+      "no_pointer",
+      "null_text",
+      "single",
+      "widened"
+    ],
+    "external_type": "tracked struct Letters",
+    "sha256": "ece822d7890d489010bbdc081ffd6bf57274a83306b56831d7ecf07c8b3593cc"
   },
   "crates/velc-stdio/src/wide_scan.rs": {
-    "sha256": "68928fe8d24393ae47f15572c89cf5023726c9c1d6a6cf1460eec7cb9e8a2fe2"
+    "external_bodies": [
+      "encode",
+      "enlarge",
+      "get",
+      "give_back",
+      "no_memory",
+      "number",
+      "space",
+      "unget"
+    ],
+    "external_type": "struct Input, tracked struct Block",
+    "sha256": "7f91b6e78c4ced01927e37bf5b1dd0fb55bb25320c2c7316adc6ed6f8cccf9ad",
+    "termination_not_claimed": [
+      "solid",
+      "text"
+    ],
+    "type_invariants": [
+      "valid"
+    ]
   },
   "crates/velc-stdio/src/wide_stream_printf.rs": {
-    "sha256": "94764859d95dcc8da952ca3e6679e61169bfae5b114cad2c3a9a97238ffcd803"
+    "sha256": "c66f1960511613f06770b7487b5b2740a27edbe31988fff73462f216de858de6"
   },
   "crates/velc-stdio/src/wide_streams.rs": {
-    "sha256": "d17e69adf87ecb6644cd4c6bc88839625c4a09c48b5c271d91ba741c35669c68"
+    "external_bodies": [
+      "encode",
+      "is_utf",
+      "next",
+      "write_piece"
+    ],
+    "sha256": "fc9048147e9d3723a0996050a3e7420841453ca03db1629e60837f97d4021e95"
   },
   "crates/velc-strftime/src/standalone.rs": {
     "external_bodies": [
@@ -8562,7 +8669,7 @@
     "sha256": "276d82c9b395ecc88941b12f3550506b11965e154a18ee64dd0225c25feb1ebf"
   },
   "verification/boundary.py": {
-    "sha256": "22d7bc639222c555b939bcf06b4fd23c955e77b9212ee4ee4757b1f513e455d3"
+    "sha256": "38049d279ab1fd83e875a1adffa3660f661cfb83db5f8ee3edffa2c51e7c2f28"
   },
   "verification/bounded.py": {
     "sha256": "214dd74054a8cc5aeeac93209fce3ee15fcd179f3d1a7ee2daa59417a84048f8"
@@ -8717,7 +8824,7 @@
     "sha256": "94d6e1b68e9648dbc96dffbeefc38db684014e25048fe048cfa22396b8a0999e"
   },
   "verification/coverage.json": {
-    "sha256": "d0b49e63b67866768d81c073ea041ae983aa7abf0415f62b93a76f94617166e2"
+    "sha256": "8957cbee1cc494a4ba62d9e3c9812bb06cfdcc59782921f64256b2793979356d"
   },
   "verification/coverage.py": {
     "sha256": "22442f6cb49348b8a3ce49b91db79176ef1f39c5d6f12c5ff0a15c4ab1e5078c"
@@ -8744,7 +8851,7 @@
     "sha256": "c0e13703530777ad4a11354fb7ff10576f28b26a898ddeabc80535ce303fa561"
   },
   "verification/mutants.py": {
-    "sha256": "1987e15484424d70ef4c12e3877b84974ac1b3c0f21051ede2401bd9467c0dd3"
+    "sha256": "a7cfdbf429ddafce34453796d6b9e9af56f9401f588c7bead6696817d9f29a94"
   },
   "verification/mutation-owners.tsv": {
     "sha256": "a5f534a4d34b1509088fa44060dae2ecda7e1e84fa85824820c1b0e009a4a847"
@@ -8792,7 +8899,7 @@
     "sha256": "725f211b36b2b2f328a372e812c8194f0d0e9a244897ea96aaf011b9237d1ddf"
   },
   "verification/static.py": {
-    "sha256": "ccc461d448aa970973c47dacbcf2585f98e2fd41a8c677e62e25470f09acea3f"
+    "sha256": "f7899f8230b191d33a08e2fc6decc297387c77ec2e7412e22c2e544df044f9b8"
   },
   "verification/symbol_origins.py": {
     "sha256": "b3412a497fc531ced35992f8d1287185498c6ce22d68d03b7ae3978ac036b874"
