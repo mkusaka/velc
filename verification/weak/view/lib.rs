@@ -26,7 +26,7 @@ use proof::word::{Permission, log, unsigned};
 mod seen;
 mod at;
 use at::At;
-use seen::{calm, carries, everywhere, exchange_weak, my_eyes, read, swap};
+use seen::{carries, comer, everywhere, exchange_weak, moored, read, swap};
 
 verus! {
 
@@ -65,10 +65,12 @@ impl Guarded {
 #[verifier::exec_allows_no_decreases_clause]
 pub fn add(g: &Guarded, n: u64) -> u64 {
     proof { use_type_invariant(g); }
-    let tracked mut eyes = my_eyes();
+    // SAFETY: a thread comes from outside.
+    let Tracked(comer) = unsafe { comer() };
+    let tracked mut eyes = comer.body.eyes;
     let tracked mut found: Option<At<PointsTo<u64>>> = None;
     loop
-        invariant_except_break calm(eyes),
+        invariant_except_break moored(eyes),
         invariant g.wf(),
         ensures found is Some, found->0.right().id() == g.data.id(), eyes.sees(found->0.stamp()) >= 1,
     {
@@ -132,7 +134,9 @@ pub fn start(word: &AtomicU32, record: &PCell<u64>, value: u64, Tracked(inv): Tr
 {
     let tracked mut right = right;
     let tracked mut parent = parent;
-    let tracked mut eyes = my_eyes();
+    // SAFETY: a thread comes from outside.
+    let Tracked(comer) = unsafe { comer() };
+    let tracked mut eyes = comer.body.eyes;
     record.write(Tracked(&mut right), value);
     let tracked given = At::new(right, &mut eyes);
     open_atomic_invariant!(inv => s => {
@@ -154,7 +158,9 @@ pub fn begin(word: &AtomicU32, record: &PCell<u64>, Tracked(inv): Tracked<&GateG
     ensures r == inv.constant().value,
 {
     let tracked mut child = child;
-    let tracked mut eyes = my_eyes();
+    // SAFETY: a thread comes from outside.
+    let Tracked(comer) = unsafe { comer() };
+    let tracked mut eyes = comer.body.eyes;
     let tracked mut found: Option<At<PointsTo<u64>>> = None;
     loop
         invariant_except_break !child@,

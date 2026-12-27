@@ -50,12 +50,21 @@ The condition `calm`: an operation that reads a word without an acquire leaves t
 a release. An exchange with an acquire on the word ends this. A load that finds a write
 which the thread had seen before leaves nothing loose.
 
+There is one more way: a word that is loose, but after which the thread made a write with a
+release, no longer stops an exchange with an acquire on another word. The release comes after
+the step on the loose word, and the acquire after the release. A word without such a release
+is *adrift*. A thread needs this as soon as its calls and the parts of a call share
+one pair of `Eyes`: it gives a mutex back with a release and takes the next one with an
+acquire. For an exchange that does not acquire the release is not enough; `litmus.py` finds
+the example.
+
 ## What a library of views can take over
 
 | part of M8 | by views |
 |---|---|
 | each thread keeps the condition: at 7 writes without a release in 4 objects, read from the source until now | yes: what a thread left loose is a part of what `Eyes` say about it, and a requires clause asks for it |
-| the condition holds from one call to the next, where a thread gets new `Eyes` | no, still read from the source |
+| a call keeps it as a whole, also where one part of it calls another | yes: `Eyes` come once in a call and go through all of it |
+| the condition holds from one call to the next | in part: that a call ends without a word adrift, on a barrier with none loose, is in the contracts. That the next one may begin so is a promise of the entry (`comer`, `comer_at_rest`) |
 | if all threads keep it there is one order | no: this stays an assumption about the machines. Views only restate it |
 
 Beside M8, a view can also carry the right to plain memory from a release to an acquire
@@ -80,6 +89,25 @@ and `vm.rs`.
 - No axiom and no trusted function is new. The contracts of nine trusted ones say more,
   so the trust in them grew by the meaning of `loose`. What is left of M8 is one
   sentence about the machines, with a test of the models, and the begin of a call.
+
+This was wrong until a review: `my_eyes` gave new `Eyes`, with nothing loose, to
+any proof at any moment. So the clause could be passed by with one line, and a program with
+load buffering was proved never to do what AArch64 does
+(`verification/counterexamples/load_buffering.rs`). In the shipped code new eyes came in the
+middle of a call at the count of `vm.rs`, and at the mutex that a waiter gives back and
+takes again. All writes there release or acquire, so no proof was false. Now:
+
+- The only source of `Eyes` is `comer`, which is `unsafe`: once in a call from C, together
+  with the token that says that the thread is one (`Present`). `static.py` refuses a use
+  anywhere but in an entry, and a second one in a function. `comer` says that no word is adrift, and not
+  that none is loose, as the unlock of a mutex leaves its word loose.
+- The barrier marks its gate with a relaxed exchange, so it needs calm eyes at the begin.
+  It gets them from `comer_at_rest`, and its entry proves that a call ends with calm
+  eyes.
+- Not proved: that the code between two calls leaves nothing adrift on words of a proof
+  (all of these are changed only by functions with `Eyes`), and a handler of a signal that
+  interrupts a call and makes another one, which begins as if the first one had ended.
+  Of the functions above POSIX lets a handler call none.
 
 | | before | after |
 |---|---:|---:|

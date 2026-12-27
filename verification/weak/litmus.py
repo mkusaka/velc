@@ -178,20 +178,33 @@ class Program:
         """Some execution may keep the condition."""
         return self.calm(lambda r: False)
 
-    def calm(self, loose_load=lambda r: True):
-        """What the contracts of seen.rs ask for: loads count too, and an exchange that
-        acquires makes up for the earlier ones of its word."""
+    def calm(self, loose_load=lambda r: True, excused=lambda order: order in GETS):
+        """What the contracts of seen.rs ask for: loads count too, an exchange that
+        acquires makes up for the earlier ones of its word, and after a release it may
+        come although another word is still loose."""
         for t in set(self.thread):
-            loose = set()
+            loose, adrift = set(), set()
             for i in (i for i in range(self.n) if self.thread[i] == t):
                 kind, word, order = self.ops[i]
-                if kind in "WX" and order not in GIVES and loose - {word}:
+                before = adrift if kind == "X" and excused(order) else loose
+                if kind in "WX" and order not in GIVES and before - {word}:
                     return False
-                if kind == "X" and order not in GETS or kind == "R" and order not in GETS and loose_load(i):
+                if kind == "X" and order in GETS:
+                    loose = adrift - {word}
+                elif kind == "X" or kind == "R" and order not in GETS and loose_load(i):
                     loose.add(word)
-                elif kind == "X" and order in GETS:
-                    loose.discard(word)
+                    adrift.add(word)
+                if kind in "WX" and order in GIVES:
+                    adrift = set()
+                adrift &= loose
         return True
+
+    def too_lax(self):
+        """As if a release made up for a later exchange that does not acquire."""
+        return self.calm(lambda r: False, lambda order: True)
+
+    def too_lax_run(self, rf, place):
+        return self.calm(lambda r: not self.knew(r, rf, place), lambda order: True)
 
 
 def broken(program, model, also=None):
@@ -279,7 +292,8 @@ def main():
         print("ok  " if got == right else "FAIL", "no single order:", name, dict(zip(models, got)))
     shapes = [(2, 2, "xy", "RWX"), (2, 3, "xy", "RX"), (2, 3, "xyz", "X"), (3, 2, "xyz", "RX")]
     shapes += [(2, 3, "xy", "RWX"), (3, 2, "xyz", "RWX"), (4, 2, "xyz", "RX"), (2, 4, "xy", "X")] if "--long" in sys.argv else []
-    rules = [("calm", Program.maybe_calm, Program.calm_run, False), ("the old wording", Program.pairs, None, True)]
+    rules = [("calm", Program.maybe_calm, Program.calm_run, False), ("the old wording", Program.pairs, None, True),
+             ("a release before any exchange", Program.too_lax, Program.too_lax_run, True)]
     found = {name: False for name, *_ in rules}
     for shape in shapes:
         for name, rule, also, _ in rules:
