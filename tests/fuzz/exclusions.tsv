@@ -15,7 +15,6 @@ scanf-width	uncompared	src/stdio/vfscanf.c:vfscanf	undefined: a width above INT_
 scanf-end	uncompared	src/stdio/vfscanf.c:vfscanf	undefined: a format of a narrow function that ends after a length modifier is read behind its end (crates/velc-scan/README.md)
 scanf-wide-bytes	undefined	src/stdio/vfwscanf.c:vfwscanf	the harness: wide() joins bytes above 0x7f, so the judged format is another one
 tz-path	undefined	src/time/__tz.c:do_tzset	the harness: a path would open a file of the machine; target tzif has files
-tz-number	uncompared	src/time/__tz.c:getint	undefined: a number of many digits overflows an int, alone or as seconds
 tz-month	uncompared	src/time/__tz.c:rule_to_secs	undefined: a month outside 1 to 12, or without digits, which counts as 0 ("M 1"), is an index outside the table of __month_to_secs
 tzif-malformed	uncompared	src/time/__tz.c:do_tzset	undefined: counts, indexes and the last line of a file are used without a check; velc uses UTC (docs/porting/branches/text.tsv)
 glob-outside	undefined	src/regex/glob.c:glob	the harness: the pattern leaves the tree of the test for files of the machine

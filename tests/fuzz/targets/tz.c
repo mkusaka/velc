@@ -13,24 +13,21 @@ static void show(const struct tm *t)
 	const int parts[] = {t->tm_sec, t->tm_min, t->tm_hour, t->tm_mday, t->tm_mon, t->tm_year, t->tm_wday, t->tm_yday, t->tm_isdst};
 	put("tm", parts, sizeof parts), put_int("gmtoff", t->tm_gmtoff), put_text("zone", t->tm_zone);
 }
-/* 0: fine, 1: a number that does not fit, 2: a month that does not exist, 3: the string ends inside of a rule */
+/* 0: fine, 1: a month that does not exist, 2: the string ends inside of a rule */
 static int digits_of(const char **s) { int n = 0; while (**s >= '0' && **s <= '9') (*s)++, n++; return n; }
 static int judge(const char *s)
 {
-	int digits = 0, commas = 0;
+	int commas = 0;
 	for (; *s; s++) {
-		digits = *s >= '0' && *s <= '9' ? digits + 1 : 0;
 		commas += *s == ',';
-		/* 24 * 60 * 60 times seven digits is above INT_MAX already. */
-		if (digits > 4) return 1;
 		if (commas && *s == 'M') {
 			const char *p = s + 1;
 			/* Digits only, as getint reads them: "M 1" is month 0. */
-			int m = 0;
-			for (const char *q = p; *q >= '0' && *q <= '9' && m < 100; q++) m = m * 10 + *q - '0';
-			if (m < 1 || m > 12) return 2;
-			if (digits_of(&p), !*p++) return 3;
-			if (digits_of(&p), !*p++) return 3;
+			unsigned m = 0;
+			for (const char *q = p; *q >= '0' && *q <= '9'; q++) m = m * 10 + *q - '0';
+			if (m < 1 || m > 12) return 1;
+			if (digits_of(&p), !*p++) return 2;
+			if (digits_of(&p), !*p++) return 2;
 		}
 	}
 	return 0;
@@ -42,7 +39,7 @@ void fuzz_one(void)
 	char *s = text(rest(), left());
 	int bad = judge(s);
 	if (undefined("tz-path", !!strchr(s, '/') && (*s == ':' || *s == '/' || *s == '.'))) return;
-	if (uncompared("tz-number", bad == 1) || uncompared("tz-month", bad == 2) || uncompared("tz-rule-end", bad == 3)) return;
+	if (uncompared("tz-month", bad == 1) || uncompared("tz-rule-end", bad == 2)) return;
 	/* The zone of the input before this one must not be remembered. */
 	setenv("TZ", "RESET0", 1), tzset(), setenv("TZ", s, 1), tzset();
 	put_text("tzname[0]", tzname[0]), put_text("tzname[1]", tzname[1]), put_int("timezone", timezone), put_int("daylight", daylight);
