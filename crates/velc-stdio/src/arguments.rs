@@ -64,7 +64,7 @@ impl Args {
 #[verifier::external_body]
 #[inline(always)]
 pub(super) fn error_text()->(r:*const u8)
-    ensures pointing(r as *mut u8),
+    ensures lendable(r as *mut u8,1),
 {
     // SAFETY: the runtime owns one slot for each thread.
     unsafe{strerror(*__errno_location())}
@@ -94,7 +94,12 @@ pub(super) proof fn fits_pointer(p:*const u8)
 /// A character of a wide string has the size of an `int`.
 pub(super) proof fn fits_wide(p:*const u8)
     requires fits(p,PLAIN),
-    ensures pointing(p as *mut u8 as *mut i32),vstd::layout::align_of::<i32>()==4,
+    ensures lendable(p as *mut u8 as *mut i32,1),vstd::layout::align_of::<i32>()==4,
+{layouts();}
+/// The first byte of a string.
+pub(super) proof fn fits_byte(p:*const u8)
+    requires fits(p,HH),
+    ensures lendable(p as *mut u8,1),
 {layouts();}
 /// The units that a wide scan stores need no more alignment than `malloc` gives.
 pub(super) proof fn units()
@@ -104,7 +109,8 @@ pub(super) proof fn units()
 ///
 /// # Safety
 /// The program gave an object of the size that `len` names. That of a wide string is the
-/// size of an `int`.
+/// size of an `int`, and that of a string is one byte. Nothing here can show that of a
+/// variable argument, so it stays an assumption: where it does not hold, false follows.
 #[verifier::external_body]
 #[inline(always)]
 pub(super) unsafe fn promised(p:*const u8,Ghost(len):Ghost<u8>)

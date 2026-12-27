@@ -669,7 +669,11 @@ ROWS = [
 {
     let more = claim::<u8>(Ghost(2), Tracked(grant));
 }"""),
-    ("stdio", "sink.rs", "reach", "proof {if grant.size::<T>()<used+n {printed::<T>(grant,*cells,n);}}", ""),
+    ("stdio", "sink.rs", "reach", "unsafe{printed(&piece,Ghost(*cells),Tracked(grant))};", ""),
+    # The promise is for what is stored next, and not for more.
+    ("stdio", "sink.rs", "reach", "claim::<T>(Ghost(n),", "claim::<T>(Ghost(n+1),"),
+    ("stdio", "sink.rs", "add_one", "Piece::Same(&v,1)", "Piece::Same(&v,2)"),
+    ("stdio", "sink.rs", "add_equal", "Piece::Same(&b,n)", "Piece::Same(&b,n+1)"),
     ("stdio", "sink.rs", "new/1", "requires cap==0 || pointing(at),", ""),
     ("stdio", "sink.rs", "reach", "claim::<T>(Ghost(n),", "claim::<T>(Ghost(n-1),"),
     ("stdio", "sink.rs", "add_one", "put(at,k,v,", "put(at,0,v,"),
@@ -709,9 +713,13 @@ ROWS = [
     ("stdio", "wide_scan.rs", "run", "unsafe{promised(dst as *const u8,Ghost(if dst@.addr==0 {BIG_L} else {number_length(spec.code,spec.size)}))};", ""),
     ("stdio", "wide_scan.rs", "reserve", ",vstd::layout::align_of::<T>()<=16,", ","),
     ("stdio", "wide_print.rs", "piece", "requires sp.fits(),", ""),
+    # No byte is at the last address.
+    ("stdio", "wide_print.rs", "narrow_string", "sp.prec==Some(0usize) || lendable(at as *mut u8,1),", "sp.prec==Some(0usize) || pointing(at as *mut u8),"),
+    ("stdio", "wide_print.rs", "convert", "proof {if !empty {fits_byte(p);}}", ""),
     ("stdio", "stdio.rs", None, "", """unsafe fn anywhere(sp: &Spec, out: &mut Out<'_>, s: *const i32) -> Res { unsafe { narrow_wide::string(sp, out, s, Ghost(0)) } }"""),
     ("stdio", "narrow_wide.rs", "encoded", "requires lasts(here),", ""),
     ("stdio", "narrow_wide.rs", "string", "proof {if limit!=0 {fits_wide(s as *const u8);}}", ""),
+    ("stdio", "buffer.rs", "replace", ", old(self).joins(buf, size as int),", ","),
     ("stdio", "buffer.rs", "new/2", "requires reachable(buf, UNGET as int, size as int),", ""),
     ("stdio", "arguments.rs", "save_count", "p as *mut u16,1)}", "p as *mut u16,0)}"),
     ("stdio", "arguments.rs", "save_count", "to.set(0,count as u8);", "to.set(1,count as u8);"),

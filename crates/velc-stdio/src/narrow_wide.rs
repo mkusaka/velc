@@ -5,7 +5,7 @@ use super::arguments::fits_wide;
 use super::arguments::promised;
 use super::{__errno_location, EINVAL, EOVERFLOW, Out, Res, Spec, head};
 #[cfg(verus_keep_ghost)]
-use crate::caller::{place, pointing};
+use crate::caller::{lendable, place};
 #[cfg(verus_keep_ghost)]
 use crate::format_grammar::BIG_L;
 use crate::format_grammar::{L, LEFT, PLAIN};
@@ -120,7 +120,7 @@ impl<'a> Letters<'a> {
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn letters<'a>(at:*const i32,limit:usize,Ghost(here):Ghost<int>)->(r:Tracked<Letters<'a>>)
-    requires lasts(here),limit==0 || pointing(at as *mut i32),
+    requires lasts(here),limit==0 || lendable(at as *mut i32,1),
     ensures r@.at()==at,r@.limit()==limit,r@.locale()==here,
 {
     let _=(at,limit);

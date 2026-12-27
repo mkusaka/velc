@@ -635,6 +635,7 @@ pub(super) unsafe fn read_line(dst:*mut u8,cap:usize,f:Stream<'_>)->(r:(Option<u
 {
     broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
     let mut f=f;
+    proof {crate::caller::layouts();}
     // SAFETY: the array of the caller.
     let Tracked(mut line)=unsafe{wanted(dst,cap)};
     let mut i=0;

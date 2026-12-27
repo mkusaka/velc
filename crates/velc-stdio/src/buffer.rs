@@ -202,14 +202,19 @@ proof fn grown(c: Cursors, bytes: Bytes, wpos: *mut u8)
     broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
 }
 
+/// This address is in a window or in the memory of the next one.
+spec fn used(c: Cursors, a: int) -> bool {
+    c.rpos@.addr != 0 && c.floor@.addr <= a < c.rend@.addr
+        || c.wbase@.addr != 0 && c.wbase@.addr <= a < c.wend@.addr
+        || c.buf@.addr - UNGET <= a < c.buf@.addr + c.size
+}
+
 /// The held bytes which are not of a window and not of the next one.
 proof fn older(c: Cursors, bytes: Bytes) -> (r: Set<int>)
     requires c.valid(bytes),
-    ensures r.subset_of(bytes.at.dom()), c.valid(Bytes { at: bytes.at.remove_keys(r) }),
+    ensures r == bytes.at.dom().filter(|a: int| !used(c, a)), r.subset_of(bytes.at.dom()), c.valid(Bytes { at: bytes.at.remove_keys(r) }),
 {
-    let r = bytes.at.dom().filter(|a: int| !(c.rpos@.addr != 0 && c.floor@.addr <= a < c.rend@.addr
-        || c.wbase@.addr != 0 && c.wbase@.addr <= a < c.wend@.addr
-        || c.buf@.addr - UNGET <= a < c.buf@.addr + c.size));
+    let r = bytes.at.dom().filter(|a: int| !used(c, a));
     let rest = Bytes { at: bytes.at.remove_keys(r) };
     assert forall|a: int| #![trigger rest.at.dom().contains(a)] #![trigger rest.at[a]]
         bytes.at.dom().contains(a) && !r.contains(a) implies rest.at.dom().contains(a) && rest.at[a] == bytes.at[a] by {}
@@ -285,18 +290,22 @@ pub open spec fn reachable(p: *mut u8, reserve: int, n: int) -> bool {
     reserve + n > 0 ==> p@.addr > reserve && p@.addr + n <= usize::MAX
 }
 
+/// What is held at these addresses is of the object that `p` points to.
+spec fn agrees(held: Bytes, p: *mut u8, from: int, to: int) -> bool {
+    forall|a: int| from <= a < to && #[trigger] held.at.dom().contains(a) ==> held.at[a].ptr() == there(p, a)
+}
+
 /// Memory that a C caller, the allocator or the owner of an array hands over:
 /// `reserve` bytes in front of `p` and `n` from there. What was held before
 /// stays as it is, also if it is the same memory.
 ///
 /// # Safety
 /// This is memory of one live object, which nobody else uses until the holder
-/// is done with it. What is held already is of the same object where the two
-/// are the same addresses.
+/// is done with it.
 #[verifier::external_body]
 #[inline(always)]
 const unsafe fn lend(p: *mut u8, reserve: usize, n: usize, Tracked(held): Tracked<&mut Bytes>)
-    requires reachable(p, reserve as int, n as int),
+    requires reachable(p, reserve as int, n as int), agrees(*old(held), p, p@.addr - reserve, p@.addr + n),
     ensures
         final(held).holds(p, p@.addr - reserve, p@.addr + n),
         forall|a: int| #![trigger final(held).at.dom().contains(a)] #![trigger final(held).at[a]]
@@ -612,13 +621,19 @@ impl Buffer {
         Self { c: Cursors { rpos: no, rend: no, floor: no, wpos: no, wbase: no, wend: no, buf, size }, bytes: Tracked(bytes) }
     }
 
+    /// Where this memory overlaps what is in use, it is of the same object.
+    pub closed spec fn joins(self, buf: *mut u8, size: int) -> bool {
+        forall|a: int| buf@.addr - UNGET <= a < buf@.addr + size && #[trigger] self.bytes@.at.dom().contains(a)
+            && used(self.c, a) ==> self.bytes@.at[a].ptr() == there(buf, a)
+    }
+
     /// Memory for the next window, as setvbuf gives it. The one in use stays.
     ///
     /// # Safety
     /// As for `new`. If a window is in use, its memory and the last one given
-    /// are still there, and `buf` is of the same object where it overlaps them.
+    /// are still there.
     pub unsafe fn replace(&mut self, buf: *mut u8, size: usize)
-        requires reachable(buf, UNGET as int, size as int),
+        requires reachable(buf, UNGET as int, size as int), old(self).joins(buf, size as int),
         ensures final(self)@ == (Contents { capacity: size as int, ..old(self)@ }),
         no_unwind
     {
