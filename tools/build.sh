@@ -72,6 +72,8 @@ for mode in "${modes[@]}"; do
     (cd "$stage"; ar crsD libvelc.a "${members[@]}")
     # Calls between members reach the definition that was checked against their entry.
     python3 verification/contracts.py --archive "$stage/libvelc.a"
+    # The crates that the units will be: docs/structure.md. The profiles have the same names.
+    [[ $mode != "${modes[0]}" ]] || python3 tools/structure/map.py check "$stage"
     # Every member must close over the other members without a host runtime.
     echo 'int main(void) { return 0; }' | "${CC:-cc}" -c -x c -ffreestanding -fno-pie -o "$stage/closure-main.o" -
     ld -static -z noexecstack -o "$stage/closure" "$stage/crt1.o" "$stage/closure-main.o" --whole-archive "$stage/libvelc.a" --no-whole-archive

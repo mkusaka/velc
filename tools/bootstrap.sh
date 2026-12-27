@@ -36,5 +36,7 @@ tar -xzf nextest.tar.gz -C "$CARGO_HOME/bin" cargo-nextest
 ./verus-x86-linux/verus --version
 cd "$root"
 cargo nextest --version
+# The parser of tools/ledger; Cargo.lock has the hashes.
+cargo fetch --quiet --locked --manifest-path tools/ledger/Cargo.toml
 rustc -vV
 

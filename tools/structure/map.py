@@ -1,0 +1,617 @@
+#!/usr/bin/env python3
+"""What each unit has, what it takes from others, and the cycles between units.
+
+usage: map.py check DIR      check assignment.tsv and crates.tsv against the source and the unit objects in DIR
+                             (Linux, readelf), and that the check refuses tables with planted errors
+       map.py objects DIR    print the symbols of those objects, packed into one line
+       map.py unpack LOG     find that line in LOG and write target/structure/symbols-ARCH.json
+       map.py check          the same check with those files of both targets
+       map.py                write units.tsv, edges.tsv, cycles.tsv and sizes.tsv from those files
+
+The names, the calls and the state are those of the linked objects; the included files, the
+declared names, the assembly and the lines are those of the source. Nothing here is a decision.
+"""
+import base64
+import collections
+import csv
+import functools
+import itertools
+import json
+import lzma
+import pathlib
+import platform
+import re
+import subprocess
+import sys
+
+sys.dont_write_bytecode = True
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+OUT = ROOT / "docs/porting/structure"
+SYMBOLS = ROOT / "target/structure"
+sys.path.insert(0, str(ROOT / "tools/ledger"))
+MARK = "velc-structure-symbols"
+ARCHES = ("aarch64", "x86_64")
+HEAP = "malloc calloc realloc reallocarray free aligned_alloc memalign posix_memalign valloc malloc_usable_size".split()
+HEAP += [f"__velc_{n}" for n in HEAP]
+# The linker makes these.
+LINKER = re.compile(r"__(?:preinit|init|fini)_array_(?:start|end)|_GLOBAL_OFFSET_TABLE_|_DYNAMIC|__ehdr_start")
+# What rustc and LLVM call without a call in the source.
+IMPLIED = {"memcpy", "memmove", "memset", "memcmp", "bcmp", "strlen"}
+
+
+def objects(where):
+    """{unit: [[name, binding, visibility, type, size, section or None, writable]]} of this target; local names only if writable."""
+    import ledger
+    arch, found = platform.machine(), {}
+    for unit, _, arches in ledger.units():
+        if arch not in arches:
+            continue
+        path = next((p for p in (where / f"{unit}.o", where / f"{ {'core': 'velc'}.get(unit, unit)}.o") if p.exists()), None)
+        if path is None:
+            raise SystemExit(f"no object of {unit} in {where}")
+        read = lambda *flags: subprocess.run(["readelf", *flags, path], check=True, text=True, capture_output=True).stdout
+        sections = {}
+        for m in re.finditer(r"^\s*\[\s*(\d+)\] (\S+)\s+\S+\s+\S+ \S+ \S+ \S+ +([A-Za-z]*) ", read("-SW"), re.M):
+            sections[m[1]] = (m[2], "W" in m[3])
+        rows = []
+        for line in read("-Ws").splitlines():
+            m = re.match(r"\s*\d+: \S+\s+(\S+)\s+(\w+)\s+(\w+)\s+(\w+)\s+(?:\[.*\]\s+)?(\w+)\s+(\S+)", line)
+            if not m:
+                continue
+            size, kind, binding, visibility, index, name = int(m[1], 0), *m.groups()[1:]
+            section, writable = sections.get(index, (None, False))
+            if binding == "LOCAL" and not (writable and kind in ("OBJECT", "TLS") and not section.startswith(".data.rel.ro")):
+                continue
+            rows.append([name, binding, visibility, kind, size, section if index != "UND" else None,
+                         writable and not section.startswith(".data.rel.ro")])
+        found[unit] = rows
+    return {arch: found}
+
+
+def pack(where):
+    (arch, found), = objects(where).items()
+    text = json.dumps({"arch": arch, "units": found}, separators=(",", ":")).encode()
+    print(MARK, base64.b64encode(lzma.compress(text)).decode())
+
+
+def saved():
+    return {a: json.loads((SYMBOLS / f"symbols-{a}.json").read_text()) for a in ARCHES}
+
+
+def unpack(log):
+    text = re.search(MARK + r" (\S+)", log.read_text(errors="replace"))[1]
+    data = json.loads(lzma.decompress(base64.b64decode(text)))
+    SYMBOLS.mkdir(parents=True, exist_ok=True)
+    (SYMBOLS / f"symbols-{data['arch']}.json").write_text(json.dumps(data["units"], separators=(",", ":")) + "\n")
+
+
+def path_of(symbol):
+    """The path in the crate, of a name that rustc made; or the name itself."""
+    at = re.match(r"_R[A-Za-z]*?C(?:s[0-9A-Za-z]*_)?(?=\d)", symbol)
+    if not at:
+        return symbol
+    rest, parts = symbol[at.end():], []
+    while m := re.match(r"(?:s[0-9A-Za-z]*_)?(\d+)_?", rest):
+        n = int(m[1])
+        parts.append(rest[m.end():m.end() + n])
+        rest = rest[m.end() + n:]
+    return "::".join(parts[1:])
+
+
+def write(name, head, rows):
+    OUT.mkdir(parents=True, exist_ok=True)
+    text = "\n".join("\t".join(str(c) for c in row) for row in [head, *rows]) + "\n"
+    (OUT / name).write_text(text)
+
+
+def sources():
+    """Of each unit: files, declared C names and assembly, from the source."""
+    import ledger
+    files = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "crates").rglob("*.rs"))
+    facts = ledger.scan(ROOT, files)
+    units = ledger.units()
+    ways, _ = ledger.reach(facts, units, ROOT)
+    arches, home, member = collections.defaultdict(set), {}, collections.defaultdict(set)
+    for unit, source, on in units:
+        arches[unit] |= on
+        home[unit] = source.split("/")[1]
+    for path, all_ways in ways.items():
+        for unit, *_ in all_ways:
+            member[unit].add(path)
+    declared, assembly = collections.defaultdict(set), collections.defaultdict(int)
+    for unit, paths in member.items():
+        for path in paths:
+            for row in facts[path]["rows"]:
+                if row["kind"] == "unsafe-extern":
+                    declared[unit] |= {op[1] for op in row["ops"] if op[0] == "declares"}
+                if row["kind"] in ("global-asm", "naked-asm"):
+                    assembly[unit] += 1
+            for inside in re.findall(r"\blinked!\s*\{([^}]*)\}", (ROOT / path).read_text()):
+                declared[unit] |= set(re.findall(r"\w+", inside))
+    return arches, home, member, declared, assembly
+
+
+def components(graph):
+    """The strongly connected sets with more than one member (Tarjan)."""
+    index, low, stack, on, found = {}, {}, [], set(), []
+
+    def visit(v):
+        index[v] = low[v] = len(index)
+        stack.append(v)
+        on.add(v)
+        for w in sorted(graph.get(v, ())):
+            if w not in index:
+                visit(w)
+                low[v] = min(low[v], low[w])
+            elif w in on:
+                low[v] = min(low[v], index[w])
+        if low[v] == index[v]:
+            part = set()
+            while True:
+                w = stack.pop()
+                on.discard(w)
+                part.add(w)
+                if w == v:
+                    break
+            if len(part) > 1:
+                found.append(part)
+
+    sys.setrecursionlimit(10000)
+    for v in sorted(graph):
+        if v not in index:
+            visit(v)
+    return found
+
+
+def shortest_cycle(graph, nodes):
+    """One of the shortest cycles in these nodes, or None."""
+    best = None
+    for start in sorted(nodes):
+        before, line = {start: None}, collections.deque([start])
+        while line:
+            v = line.popleft()
+            for w in sorted(graph.get(v, set()) & nodes):
+                if w == start:
+                    path = [v]
+                    while before[path[-1]] is not None:
+                        path.append(before[path[-1]])
+                    if best is None or len(path) < len(best):
+                        best = path[::-1]
+                    line.clear()
+                    break
+                if w not in before:
+                    before[w] = v
+                    line.append(w)
+    return best
+
+
+def apart(graph, nodes):
+    """Short cycles that share no edge. As many edges at least have to move."""
+    left, found = {v: graph.get(v, set()) & nodes for v in nodes}, []
+    while (cycle := shortest_cycle(left, nodes)):
+        for a, b in zip(cycle, cycle[1:] + cycle[:1]):
+            left[a] = left[a] - {b}
+        found.append(cycle)
+    return found
+
+
+def breaking(graph, nodes):
+    """The fewest edges without which these nodes have no cycle, by search over the shortest cycles."""
+    def without(gone):
+        return {v: {w for w in graph.get(v, ()) if w in nodes and (v, w) not in gone} for v in nodes}
+
+    def disjoint(gone):
+        return len(apart(without(gone), nodes))
+
+    def search(gone, kept, room):
+        cycle = shortest_cycle(without(gone), nodes)
+        if cycle is None:
+            return gone
+        if room == 0 or disjoint(gone) > room:
+            return None
+        kept = set(kept)
+        for edge in zip(cycle, cycle[1:] + cycle[:1]):
+            if edge in kept:
+                continue
+            found = search(gone | {edge}, kept, room - 1)
+            if found is not None:
+                return found
+            kept.add(edge)
+        return None
+
+    least = disjoint(set())
+    for room in itertools.count(least):
+        found = search(frozenset(), set(), room)
+        if found is not None:
+            return sorted(found)
+
+
+def linked(symbols, source):
+    """The edges between units, and of each unit and target the names and the state that it has."""
+    arches, home, member, declared, _ = source
+    link, private, public, hidden, state, open_ends, heap = ({} for _ in range(7))
+    for arch in symbols:
+        where = collections.defaultdict(list)
+        for unit, rows in symbols[arch].items():
+            seen = {r[0]: r for r in rows if r[1] != "LOCAL" and r[5]}
+            # Rust exports names of its own between crates.
+            public[unit, arch] = sorted(n for n, r in seen.items() if r[2] == "DEFAULT" and not re.match(r"_R|_ZN", n))
+            hidden[unit, arch] = sorted(n for n, r in seen.items() if r[2] != "DEFAULT")
+            state[unit, arch] = sorted((r[0] or "?", r[4], r[3]) for r in rows if r[6] and r[3] in ("OBJECT", "TLS"))
+            for n, r in seen.items():
+                where[n].append((unit, r[1]))
+        for unit, rows in symbols[arch].items():
+            own = set(public[unit, arch]) | set(hidden[unit, arch])
+            for name, binding, *_ in (r for r in rows if r[5] is None and r[0]):
+                there = [u for u, _ in where[name] if u != unit and (u != "ldso" or len(where[name]) == 1)]
+                if name in own or LINKER.fullmatch(name):
+                    continue
+                if not there:
+                    open_ends.setdefault((unit, name, binding), set()).add(arch)
+                for other in there:
+                    link.setdefault((unit, other), {}).setdefault(name, set()).add(arch)
+            heap[unit, arch] = sorted({r[0] for r in rows if r[5] is None and r[0] in HEAP})
+    crate_unit = {crate: unit for unit, crate in home.items()}
+    for unit, paths in member.items():
+        for path in paths:
+            crate = path.split("/")[1]
+            if crate != home[unit]:
+                private.setdefault((unit, crate), set()).add(path.split("/src/")[1])
+    edges = []
+    for (unit, other), names in sorted(link.items()):
+        for name, on in sorted(names.items()):
+            how = "declared" if name in declared[unit] else "compiler" if name in IMPLIED else "assembly or macro"
+            edges.append([unit, other, "call", name, "+".join(sorted(on)), how])
+    for (unit, crate), found in sorted(private.items()):
+        for f in sorted(found):
+            edges.append([unit, crate_unit.get(crate, crate.removeprefix("velc-") + " (no unit)"), "include", f, "+".join(sorted(arches[unit])), "#[path]"])
+    for (unit, name, binding), on in sorted(open_ends.items()):
+        edges.append([unit, "-", "open", name, "+".join(sorted(on)), binding.lower()])
+    return edges, link, private, public, hidden, state, heap
+
+
+def tables(symbols, source):
+    arches, home, member, _, assembly = source
+    edges, link, private, public, hidden, state, heap = linked(symbols, source)
+    lines = {p: (ROOT / p).read_text().count("\n") for paths in member.values() for p in paths}
+    both = lambda table, unit: ";".join(f"{a}: {' '.join(v)}" for a in ARCHES if (v := table.get((unit, a)))) if \
+        table.get((unit, ARCHES[0])) != table.get((unit, ARCHES[1])) else " ".join(table.get((unit, ARCHES[0])) or [])
+    calls = collections.defaultdict(lambda: collections.defaultdict(list))
+    for (unit, other), names in sorted(link.items()):
+        for arch in ARCHES:
+            n = [x for x, on in names.items() if arch in on]
+            if n:
+                calls[unit][arch].append(f"{other}({len(n)})")
+    rows = []
+    for unit in sorted(arches):
+        own = [p for p in member[unit] if p.split("/")[1] == home[unit]]
+        shown = {a: [f"{path_of(n)}[{size}]" for n, size, _ in state.get((unit, a), ())] for a in ARCHES}
+        shown = {(unit, a): v for a, v in shown.items()}
+        rows.append([
+            unit, home[unit], "+".join(sorted(arches[unit])), len(own), sum(lines[p] for p in own), sum(lines[p] for p in member[unit]),
+            *(len(public.get((unit, a), ())) for a in ARCHES), both(public, unit), both(hidden, unit),
+            " ".join(f"{c.removeprefix('velc-')}({' '.join(sorted(f))})" for (u, c), f in sorted(private.items()) if u == unit),
+            *(" ".join(calls[unit][a]) for a in ARCHES), both(heap, unit), both(shown, unit), assembly[unit]])
+    write("units.tsv", ["unit", "crate", "targets", "own files", "own lines", "lines with included files", "public aarch64",
+                        "public x86_64", "public names", "hidden names", "includes files of", "calls aarch64", "calls x86_64",
+                        "malloc family", "shared state [bytes]", "global_asm"], rows)
+    write("edges.tsv", ["from", "to", "kind", "name", "targets", "how"], edges)
+    names_of = {}
+    for a, b, kind, name, on, how in edges:
+        if kind != "open":
+            names_of.setdefault((a, b), []).append((kind, name, on, how))
+    out = []
+    for title, kinds in (("calls", {"call"}), ("calls and includes", {"call", "include"})):
+        graph = collections.defaultdict(set)
+        for (a, b), what in names_of.items():
+            # Every unit needs the core for copies that the compiler makes; that is no choice of the source.
+            if any(k in kinds and h != "compiler" for k, _, _, h in what):
+                graph[a].add(b)
+        for part in sorted(components(graph), key=lambda p: (-len(p), sorted(p))):
+            cut = breaking(graph, part)
+            inner = sum(len(graph[v] & part) for v in part)
+            text = "; ".join(f"{a} -> {b}: " + " ".join(sorted({n for k, n, _, h in names_of[a, b] if k in kinds and h != "compiler"})) for a, b in cut)
+            pairs = sorted((a, b) for a in part for b in graph[a] & part if a < b and a in graph[b])
+            out.append([title, len(part), inner, " ".join(sorted(part)), " ".join(f"{a}<->{b}" for a, b in pairs),
+                        "; ".join(" -> ".join([*c, c[0]]) for c in apart(graph, part)), len(cut), text])
+    write("cycles.tsv", ["graph", "units", "edges inside", "members", "pairs that need each other", "cycles without a common edge",
+                         "fewest edges", "one such set, with the names"], out)
+    print(len(rows), "units", len(edges), "edges", len(out), "cyclic sets")
+
+
+@functools.cache
+def code(path):
+    """The source without comments and without the names that it only hides."""
+    text = (ROOT / path).read_text()
+    text = re.sub(r"/\*.*?\*/", lambda m: re.sub(r"[^\n]", " ", m[0]), text, flags=re.S)
+    text = re.sub(r"(?m)(^|[\s;{},)])//.*$", r"\1", text)
+    return re.sub(r"\.hidden[^\n\"]*", "", text)
+
+
+@functools.cache
+def owners(path):
+    """[(where it starts, function)] of the functions with a body, and None where a foreign block starts."""
+    text, found = code(path), []
+    for m in re.finditer(r"(?m)^[ \t]*(?:pub(?:\([^)]*\))? )?(?:const |unsafe |safe |extern \"C\" |proof |spec |open |closed |uninterp )*fn (\w+)|extern \"C\"\s*\{", text):
+        found.append((m.start(), m[1]))
+    return found
+
+
+@functools.cache
+def words(path):
+    """Where each word of the source is."""
+    found = collections.defaultdict(list)
+    for m in re.finditer(r"\w+", code(path)):
+        found[m[0]].append(m.start())
+    return found
+
+
+@functools.cache
+def sayers(path, name, called):
+    """The functions in this file that say the name, or only those that call it; None is outside of all."""
+    text, found = code(path), set()
+    for at in words(path).get(name, ()):
+        line, end = text[text.rfind("\n", 0, at) + 1:at], at + len(name)
+        if re.search(r"\bfn $|\bstatic (mut )?$", line):
+            continue
+        if line.endswith(".") or called and (line.endswith("::") or text[end:end + 1] != "("):
+            continue
+        found.add(next((n for start, n in reversed(owners(path)) if start <= at), None))
+    return found
+
+
+def sizes(crates, files, starts, text, place, row_of, defined, member, above, symbols):
+    """What each crate would have if the parts moved as they are."""
+    import ledger
+    trusted = {"external-body", "assume-specification", "external-spec", "ghost-assume-new", "tracked-assume-new", "unchecked-attribute"}
+    count = collections.defaultdict(collections.Counter)
+    for (kind, what), crate in place.items():
+        if kind == "unit":
+            count[crate]["units"] += 1
+    for path in files:
+        lines = text[path].count("\n")
+        for (at, name), (end, _) in zip(starts[path], [*starts[path][1:], (len(text[path]), None)]):
+            if other := place.get(("name", f"{path}:{name}")):
+                n = text[path].count("\n", at, end)
+                count[other]["lines"] += n
+                lines -= n
+        count[place[row_of(path)]]["lines"] += lines
+    with (ROOT / "docs/porting/trust-ledger.tsv").open() as rows:
+        for row in csv.DictReader(rows, delimiter="\t", quoting=csv.QUOTE_NONE):
+            path = row["location"].rpartition(":")[0]
+            if row["context"] == "shipped":
+                crate = place[row_of(path, row["function"].split("::")[-1])]
+                count[crate]["trusted"] += row["kind"] in trusted
+                count[crate]["unsafe"] += row["kind"].startswith("unsafe-")
+                count[crate]["assembly"] += row["kind"] in ("asm", "global-asm", "naked-asm")
+    state, public = collections.defaultdict(dict), collections.defaultdict(set)
+    for arch in ARCHES:
+        for unit, there in symbols[arch].items():
+            if ("unit", unit) not in place:
+                continue
+            for name, binding, visibility, sort, size, section, writable in there:
+                if section and writable and sort in ("OBJECT", "TLS"):
+                    parts = path_of(name or "?").split("::")
+                    where = {place[row_of(p, parts[-1])] for p in member[unit] if re.search(rf"\bstatic (?:mut )?{re.escape(parts[-1])}\b", text[p])}
+                    crate = where.pop() if len(where) == 1 else place[defined(unit, parts[-1])]
+                    state[crate][unit, parts[-1]] = size
+                elif section and binding != "LOCAL" and visibility == "DEFAULT" and sort == "FUNC" and not re.match(r"_R|_ZN", name):
+                    public[place[defined(unit, name)]].add(name)
+    rows = []
+    for c in (c["crate"] for c in crates):
+        n = count[c]
+        most = sorted(state[c].items(), key=lambda x: (-x[1], x[0]))
+        again = sum(count[d]["lines"] for d in above[c] | {c})
+        rows.append([c, n["units"], n["lines"], again, len(public[c]), n["trusted"], n["unsafe"], n["assembly"], len(most), sum(z for _, z in most),
+                     " ".join(f"{u}:{s}[{z}]" for (u, s), z in most)])
+    write("sizes.tsv", ["crate", "units", "lines", "lines to prove after a change", "public functions", "trusted items", "unsafe", "assembly", "static objects", "bytes", "objects"], rows)
+
+
+def table(name):
+    return list(csv.DictReader((OUT / name).open(), delimiter="\t", quoting=csv.QUOTE_NONE))
+
+
+def assignment(symbols, source, links, crates, rows, measure=False):
+    """Every unit, shared crate and moved part has one crate, and nothing needs a crate that its own may not use.
+    The answer is what is wrong, and the uses that nothing needs now."""
+    wrong = []
+    order = {c["crate"]: i for i, c in enumerate(crates)}
+    uses = {c["crate"]: set(c["uses"].split()) for c in crates}
+    layer = {c["crate"]: int(c["layer"]) for c in crates}
+    # The parts of a crate that is not divided, each of which may only use the ones before it.
+    modules = {c["crate"]: {m: i for i, m in enumerate(c["modules"].split())} for c in crates}
+    for c in crates:
+        for used in uses[c["crate"]]:
+            if order[used] >= order[c["crate"]] or layer[used] > layer[c["crate"]]:
+                wrong.append(f"{c['crate']} uses {used}, which is not below it")
+    place, step, module = {}, {}, {}
+    for row in rows:
+        if None in row or None in row.values():
+            raise SystemExit(f"assignment.tsv: not six columns: {row['what']}")
+        kind, _, what = row["what"].partition(" ")
+        if (kind, what) in place:
+            wrong.append(f"twice: {row['what']}")
+        if row["crate"] not in layer or int(row["layer"]) != layer[row["crate"]]:
+            wrong.append(f"no such crate and layer: {row['what']}")
+        place[kind, what] = row["crate"]
+        step[kind, what] = int(row["step"] or 0)
+        module[kind, what] = row["module"]
+        if kind != "hook" and bool(row["module"]) != bool(modules.get(row["crate"])) or row["module"] and row["module"] not in modules[row["crate"]]:
+            wrong.append(f"no such module of {row['crate']}: {row['what']} {row['module']}")
+        # It must not become the place for whatever is left.
+        if row["crate"] == "velc-misc" and not row["reason"]:
+            wrong.append(f"velc-misc needs a reason: {row['what']}")
+
+    _, home, member, _, _ = source
+    unit_of = {crate.removeprefix("velc-"): unit for unit, crate in home.items()}
+    files = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "crates").rglob("*") if p.suffix in (".rs", ".S"))
+    folders = {f.split("/")[1].removeprefix("velc-") for f in files}
+    expected = {("unit", u) for u in home} | {("shared", f) for f in folders if f not in unit_of}
+    listed = {k for k in place if k[0] in ("unit", "shared")}
+    wrong += [f"not assigned: {' '.join(k)}" for k in sorted(expected - listed)]
+    wrong += [f"does not exist: {' '.join(k)}" for k in sorted(listed - expected)]
+    wrong += [f"does not exist: file {w}" for k, w in place if k == "file" and w not in files]
+
+    def of_file(path):
+        folder = path.split("/")[1].removeprefix("velc-")
+        whole = ("unit", unit_of[folder]) if folder in unit_of else ("shared", folder)
+        return next((k for k in (("file", path), whole) if k in place), None)
+
+    def row_of(path, *names):
+        """The row that says where this function or static goes: one of its names, its file, or the unit."""
+        return next((k for k in (("name", f"{path}:{n}") for n in names) if k in place), None) or of_file(path)
+
+    text = {f: code(f) for f in files}
+    starts = {f: owners(f) for f in files}
+    for (kind, what) in place:
+        if kind == "name":
+            path, _, name = what.rpartition(":")
+            if path not in files or not re.search(rf"\b(?:fn|static mut|static) {name}\b", text[path]):
+                wrong.append(f"does not exist: name {what}")
+
+    def homes(path, name, called=False):
+        """The rows of the functions in this file that say the name, or only of those that call it."""
+        return {row_of(path, inside) for inside in sayers(path, name, called)}
+
+    def foreign(path, name):
+        """A shared file declares the name itself; otherwise the word is something else there."""
+        return any(re.search(rf"\b{re.escape(name)}\b", text[path][m.end():text[path].find("\n}", m.end())])
+                   for m in re.finditer(r"extern \"C\"\s*\{|linked!\s*\{", text[path]))
+
+    # The names that a file defines, and what each is another name of.
+    made = {f: {n: None for n in re.findall(r"\b(?:fn|static mut|static) (\w+)|\.globa?l (\w+)|^ +(\w+) = (?:raw|point) ", text[f], re.M) for n in n if n}
+            | dict(re.findall(r"\.set (\w+)\s*,\s*(\w+)", text[f])) for f in files}
+
+    @functools.cache
+    def defined(unit, name):
+        """Where the unit has the name."""
+        folders = {p.split("/")[1] for p in member[unit]}
+        mine = sorted(member[unit]) + [f for f in files if f.endswith(".S") and f.split("/")[1] in folders]
+        for path in mine:
+            if name in made[path]:
+                target = made[path][name]
+                return row_of(path, name, target)
+        # A macro makes it: the shared file that has the word, if there is one.
+        return next((of_file(p) for p in mine if p.split("/")[1] != home[unit] and re.search(rf"\b{re.escape(name)}", text[p])), ("unit", unit))
+
+    several = collections.defaultdict(set)
+    for arch in symbols:
+        for unit, there in symbols[arch].items():
+            for r in there:
+                if r[1] != "LOCAL" and r[5]:
+                    several[r[0], arch].add(unit)
+    hooks = {w for k, w in place if k == "hook"}
+    double = {n for (n, _), u in several.items() if len({place[defined(x, n)] for x in u if ("unit", x) in place}) > 1} if not wrong else hooks
+    wrong += [f"two crates define it: {n}" for n in sorted(double - hooks)] + [f"is no hook: {n}" for n in sorted(hooks - double)]
+    needs = collections.defaultdict(set)
+    for unit, other, kind, name, _, how in links:
+        if kind == "call" and how != "compiler" and name not in hooks:
+            if name in HEAP and not name.startswith("__velc_"):
+                continue
+            to = defined(other, name)
+            said = [p for p in member[unit] if name in words(p)]
+            seen = set().union(*(homes(p, name) for p in said if p.split("/")[1] == home[unit] or foreign(p, name)))
+            if not seen and any(re.search(rf"\b{re.escape(name)}\b", (ROOT / p).read_text()) for p in files if p.split("/")[1] == home[unit]):
+                continue  # Only hidden there.
+            for mine in seen or {("unit", unit)}:
+                needs[mine, to].add(f"{unit} -> {other}: {name}")
+    for path in files:
+        for target in re.findall(r'#\[path = "(?:\.\./)+(velc-[^"]+\.rs)"\]', text[path]):
+            if (there := "crates/" + target) in files:
+                needs[of_file(path), of_file(there)].add(f"{path} includes {target}")
+    # Inside a folder that is divided, from each function to the functions and statics of the others.
+    divided = {w.split(":")[0].split("/")[1] for k, w in place if k in ("file", "name")}
+    for folder in sorted(divided):
+        inside, at = [f for f in files if f.split("/")[1] == folder and f.endswith(".rs")], collections.defaultdict(set)
+        for f in inside:
+            # What is private in a file without modules of its own is seen by that file only.
+            inner = bool(re.search(r"\bmod \w+;", text[f]))
+            for before, sort, name in re.findall(r"(?m)^((?:[\w()\"]+ )*)(fn|static mut|static) (\w+)", text[f]):
+                at[name, sort].add((None if inner or before.startswith("pub") else f, row_of(f, name)))
+        for f in inside:
+            if not re.search(r"\b(?:super|crate)::|\bmod \w+;", text[f]):
+                continue  # It names nothing outside itself.
+            for (name, sort), there in at.items():
+                there = {row for only, row in there if only in (None, f)}
+                if len(there) == 1 and name not in hooks:
+                    for mine in homes(f, name, sort == "fn"):
+                        needs[mine, next(iter(there))].add(f"{f}: {name}")
+    needs = {k: v for k, v in needs.items() if None not in k and all(x in place for x in k)}  # Not assigned, which is said above.
+    up = collections.defaultdict(set)
+    for (a, b), why in sorted(needs.items()):
+        if place[a] != place[b] and place[b] not in uses[place[a]]:
+            up[f"{place[a]} may not use {place[b]}"] |= why
+        elif place[a] == place[b] and (order_in := modules[place[a]]) and order_in.get(module[a], 0) < order_in.get(module[b], 0):
+            up[f"in {place[a]}, {module[a]} may not use {module[b]}"] |= why
+        elif step[a] < step[b]:
+            up[f"step {step[a]} needs something of step {step[b]}"] |= why
+    wrong += [f"{k}: " + "; ".join(sorted(v)) for k, v in sorted(up.items())]
+    needs = {(place[a], place[b]) for a, b in needs}
+    if not wrong:
+        # What has to be proved again after a change.
+        above, last = {c: {d for d in uses if c in uses[d]} for c in uses}, None
+        while above != last:
+            last, above = above, {c: v.union(*(above[d] for d in v)) for c, v in above.items()}
+    if measure and not wrong:
+        sizes(crates, files, starts, text, place, row_of, defined, member, above, symbols)
+    spare = [f"{a} -> {b}" for a in uses for b in sorted(uses[a]) if (a, b) not in needs]
+    return wrong, spare
+
+
+def check(symbols, source, measure=False):
+    wrong, spare = assignment(symbols, source, linked(symbols, source)[0], table("crates.tsv"), table("assignment.tsv"), measure)
+    print("\n".join(wrong) or "every part has one crate, and every edge goes down")
+    print("uses without an edge now:", "; ".join(spare) or "none")
+    return bool(wrong)
+
+
+def planted(symbols, source):
+    """The check refuses tables with one error each, and says which it is."""
+    def change(key, **values):
+        return lambda crates, rows: next(r for r in [*crates, *rows] if key == r.get("what", r["crate"])).update(values)
+
+    def without(what):
+        return lambda crates, rows: rows.remove(next(r for r in rows if r["what"] == what))
+
+    cases = (
+        ("not assigned: unit sem", without("unit sem")),
+        ("does not exist: unit nothing", change("unit sem", what="unit nothing")),
+        ("twice: unit sem", lambda crates, rows: rows.append(next(r for r in rows if r["what"] == "unit sem"))),
+        ("no such crate and layer: unit sem", change("unit sem", layer="1")),
+        ("velc-os uses velc-stdio, which is not below it", change("velc-os", uses="velc-base velc-lock velc-bytes velc-alloc velc-thread velc-stdio")),
+        ("velc-stdio may not use velc-text", change("velc-stdio", uses="velc-base velc-lock velc-bytes velc-thread velc-os")),
+        ("velc-base may not use velc-os", change("name crates/velc-rt/src/lib.rs:set_errno", crate="velc-os", layer="2")),
+        ("step 2 needs something of step 5", change("name crates/velc-rt/src/lib.rs:__velc_vm_lock", step="5")),
+        ("in velc-thread, thread may not use rwlock", change("unit wait", module="rwlock")),
+        ("no such module of velc-thread: unit wait", change("unit wait", module="")),
+        ("velc-misc needs a reason: unit regex", change("unit regex", reason="")),
+        ("two crates define it: dlopen", without("hook dlopen")),
+        ("is no hook: strlen", lambda crates, rows: rows.append({**next(r for r in rows if r["what"] == "hook dlopen"), "what": "hook strlen"})),
+    )
+    failed, links = 0, linked(symbols, source)[0]
+    for says, plant in cases:
+        crates, rows = table("crates.tsv"), table("assignment.tsv")
+        plant(crates, rows)
+        wrong, _ = assignment(symbols, source, links, crates, rows)
+        if not any(w.startswith(says) for w in wrong):
+            failed += 1
+            print(f"planted, but not refused: {says}; got {wrong}"[:1000])
+    print(f"{len(cases) - failed} of {len(cases)} wrong tables refused")
+    return bool(failed)
+
+
+if __name__ == "__main__":
+    command, where = (sys.argv[1:] + [None, None])[:2]
+    if len(sys.argv) == 3 and command == "objects":
+        pack(pathlib.Path(where))
+    elif len(sys.argv) == 3 and command == "unpack":
+        unpack(pathlib.Path(where))
+    elif len(sys.argv) in (2, 3) and command == "check":
+        found, there = sources(), objects(pathlib.Path(where)) if where else saved()
+        sys.exit(check(there, found) or planted(there, found))
+    elif len(sys.argv) == 1:
+        found = sources()
+        tables(saved(), found)
+        sys.exit(check(saved(), found, measure=True))
+    else:
+        raise SystemExit(__doc__)

@@ -22,6 +22,7 @@ for old, new in (
         (r"\./tools/static\.sh", "bash tools/quick-static.sh"),
         (r"    python3 verification/coverage\.py.*\n", ""),
         (r".*package_sdk\.py.*\n", ""),
+        (r".*structure/map\.py check.*\n", ""),
         (r"Verus-emitted core equals rustc", "NOT PROVED, built by rustc alone"),
         # There are no reports of the verifier.
         (r'    \(cd "\$stage"; sha256sum',

@@ -1,0 +1,1756 @@
+from	to	kind	name	targets	how
+accounts	allocator	call	free	aarch64+x86_64	declared
+accounts	allocator	call	malloc	aarch64+x86_64	declared
+accounts	core	call	bcmp	aarch64+x86_64	compiler
+accounts	core	call	memcpy	aarch64+x86_64	compiler
+accounts	core	call	memset	aarch64+x86_64	compiler
+accounts	core	call	strlen	aarch64+x86_64	compiler
+accounts	msg	call	sendmsg	aarch64+x86_64	declared
+accounts	net	call	connect	aarch64+x86_64	declared
+accounts	net	call	socket	aarch64+x86_64	declared
+accounts	runtime	call	__errno_location	aarch64+x86_64	declared
+accounts	runtime	call	close	aarch64+x86_64	declared
+accounts	runtime	call	getenv	aarch64+x86_64	declared
+accounts	stdio	call	fclose	aarch64+x86_64	declared
+accounts	stdio	call	fdopen	aarch64+x86_64	declared
+accounts	stdio	call	ferror	aarch64+x86_64	declared
+accounts	stdio	call	flockfile	aarch64+x86_64	declared
+accounts	stdio	call	fmemopen	aarch64+x86_64	declared
+accounts	stdio	call	fopen	aarch64+x86_64	declared
+accounts	stdio	call	fprintf	aarch64+x86_64	declared
+accounts	stdio	call	fputc	aarch64+x86_64	declared
+accounts	stdio	call	fread	aarch64+x86_64	declared
+accounts	stdio	call	funlockfile	aarch64+x86_64	declared
+accounts	stdio	call	getline	aarch64+x86_64	declared
+accounts	thread	call	__velc_cancel_mode_metadata	aarch64+x86_64	declared
+accounts	thread	call	pthread_setcancelstate	aarch64+x86_64	declared
+aio	allocator	call	__velc_free	aarch64+x86_64	declared
+aio	allocator	call	__velc_malloc	aarch64+x86_64	declared
+aio	cancel	call	__velc_syscall_cp	aarch64+x86_64	declared
+aio	pattr	call	pthread_attr_init	aarch64+x86_64	declared
+aio	pattr	call	pthread_attr_setdetachstate	aarch64+x86_64	declared
+aio	pattr	call	pthread_attr_setguardsize	aarch64+x86_64	declared
+aio	pattr	call	pthread_attr_setstacksize	aarch64+x86_64	declared
+aio	posix	call	clock_gettime	aarch64+x86_64	declared
+aio	runtime	call	__errno_location	aarch64+x86_64	declared
+aio	runtime	call	getauxval	aarch64+x86_64	declared
+aio	signal	call	__velc_interrupts	aarch64+x86_64	declared
+aio	thread	call	pthread_create	aarch64+x86_64	declared
+aio	thread	call	pthread_testcancel	aarch64+x86_64	declared
+allocator	core	call	memcpy	aarch64+x86_64	compiler
+allocator	core	call	memset	aarch64+x86_64	compiler
+allocator	runtime	call	__errno_location	aarch64+x86_64	declared
+allocator	runtime	call	__getauxval	aarch64+x86_64	assembly or macro
+avl	allocator	call	free	aarch64+x86_64	declared
+avl	allocator	call	malloc	aarch64+x86_64	declared
+bessel0	core	call	fabs	x86_64	assembly or macro
+bessel0	core	call	fabsf	x86_64	assembly or macro
+bessel0	float32	call	logf	aarch64+x86_64	declared
+bessel0	log	call	log	aarch64+x86_64	declared
+bessel0	sqrt	call	sqrt	aarch64+x86_64	declared
+bessel0	sqrt	call	sqrtf	aarch64+x86_64	declared
+bessel0	trig	call	cos	aarch64+x86_64	declared
+bessel0	trig	call	sin	aarch64+x86_64	declared
+bessel0	trig32	call	cosf	aarch64+x86_64	declared
+bessel0	trig32	call	sinf	aarch64+x86_64	declared
+besseln	bessel0	call	j0	aarch64+x86_64	declared
+besseln	bessel0	call	j0f	aarch64+x86_64	declared
+besseln	bessel0	call	j1	aarch64+x86_64	declared
+besseln	bessel0	call	j1f	aarch64+x86_64	declared
+besseln	bessel0	call	y0	aarch64+x86_64	declared
+besseln	bessel0	call	y0f	aarch64+x86_64	declared
+besseln	bessel0	call	y1	aarch64+x86_64	declared
+besseln	bessel0	call	y1f	aarch64+x86_64	declared
+besseln	core	call	fabs	x86_64	assembly or macro
+besseln	core	call	fabsf	x86_64	assembly or macro
+besseln	float32	call	logf	aarch64+x86_64	declared
+besseln	log	call	log	aarch64+x86_64	declared
+besseln	sqrt	call	sqrt	aarch64+x86_64	declared
+besseln	trig	call	cos	aarch64+x86_64	declared
+besseln	trig	call	sin	aarch64+x86_64	declared
+cat	allocator	call	__velc_free	aarch64+x86_64	declared
+cat	allocator	call	__velc_malloc	aarch64+x86_64	declared
+cat	core	call	bcmp	aarch64+x86_64	compiler
+cat	core	call	memcpy	aarch64+x86_64	compiler
+cat	core	call	memset	aarch64+x86_64	compiler
+cat	core	call	strlen	aarch64+x86_64	compiler
+cat	linux	call	mmap	aarch64+x86_64	declared
+cat	linux	call	mprotect	aarch64+x86_64	declared
+cat	linux	call	munmap	aarch64+x86_64	declared
+cat	mb	call	__velc_locale_name	aarch64+x86_64	declared
+cat	mb	call	nl_langinfo	aarch64+x86_64	declared
+cat	mo	call	__velc_mo_translation	aarch64+x86_64	declared
+cat	posix	call	fstat	aarch64+x86_64	declared
+cat	runtime	call	__errno_location	aarch64+x86_64	declared
+cat	runtime	call	__getauxval	aarch64+x86_64	declared
+cat	runtime	call	__velc_close_plain	aarch64+x86_64	declared
+cat	runtime	call	__velc_open_plain	aarch64+x86_64	declared
+cat	runtime	call	__velc_read_plain	aarch64+x86_64	declared
+cat	runtime	call	getenv	aarch64+x86_64	declared
+cexp	atan	call	atan2	aarch64+x86_64	declared
+cexp	atan	call	atan2f	aarch64+x86_64	declared
+cexp	complex	call	clog	aarch64+x86_64	declared
+cexp	complex	call	clogf	aarch64+x86_64	declared
+cexp	csqrt	call	csqrt	aarch64+x86_64	declared
+cexp	csqrt	call	csqrtf	aarch64+x86_64	declared
+cexp	exp	call	exp	aarch64+x86_64	declared
+cexp	float32	call	expf	aarch64+x86_64	declared
+cexp	float32	call	logf	aarch64+x86_64	declared
+cexp	hyper	call	cosh	aarch64+x86_64	declared
+cexp	hyper	call	coshf	aarch64+x86_64	declared
+cexp	hyper	call	sinh	aarch64+x86_64	declared
+cexp	hyper	call	sinhf	aarch64+x86_64	declared
+cexp	log	call	log	aarch64+x86_64	declared
+cexp	sqrt	call	sqrt	aarch64+x86_64	declared
+cexp	sqrt	call	sqrtf	aarch64+x86_64	declared
+cexp	trig	call	cos	aarch64+x86_64	declared
+cexp	trig	call	sin	aarch64+x86_64	declared
+cexp	trig	call	tan	aarch64+x86_64	declared
+cexp	trig32	call	cosf	aarch64+x86_64	declared
+cexp	trig32	call	sinf	aarch64+x86_64	declared
+cexp	trig32	call	tanf	aarch64+x86_64	declared
+civil	runtime	call	__errno_location	aarch64+x86_64	declared
+clone	process	call	__velc_abort_fork_gate	aarch64+x86_64	declared
+clone	runtime	call	__errno_location	aarch64+x86_64	declared
+clone	runtime	call	__velc_after_fork	aarch64+x86_64	declared
+clone	signal	call	__velc_abort_fork_gate	aarch64+x86_64	declared
+complex	atan	call	atan2	aarch64+x86_64	declared
+complex	atan	call	atan2f	aarch64+x86_64	declared
+complex	core	call	hypot	aarch64+x86_64	declared
+complex	core	call	hypotf	aarch64+x86_64	declared
+complex	float32	call	logf	aarch64+x86_64	declared
+complex	log	call	log	aarch64+x86_64	declared
+confquery	core	call	memcpy	aarch64+x86_64	compiler
+confquery	execpath	call	getrlimit	aarch64+x86_64	declared
+confquery	runtime	call	__errno_location	aarch64+x86_64	declared
+confquery	runtime	call	__getauxval	aarch64+x86_64	declared
+cpow	cexp	call	cexp	aarch64+x86_64	declared
+cpow	cexp	call	cexpf	aarch64+x86_64	declared
+cpow	complex	call	clog	aarch64+x86_64	declared
+cpow	complex	call	clogf	aarch64+x86_64	declared
+cpuclock	posix	call	clock_gettime	aarch64+x86_64	declared
+cpuclock	runtime	call	__errno_location	aarch64+x86_64	declared
+crypt	core	call	memcpy	aarch64+x86_64	compiler
+crypt	cryptmd5	call	__crypt_md5	aarch64+x86_64	declared
+crypt	cryptsha256	call	__crypt_sha256	aarch64+x86_64	declared
+crypt	cryptsha512	call	__crypt_sha512	aarch64+x86_64	declared
+cryptmd5	core	call	memcpy	aarch64+x86_64	compiler
+cryptmd5	core	call	memset	aarch64+x86_64	compiler
+cryptsha256	core	call	memcpy	aarch64+x86_64	compiler
+cryptsha256	core	call	memset	aarch64+x86_64	compiler
+cryptsha256	runtime	call	__errno_location	aarch64+x86_64	declared
+cryptsha512	core	call	memcpy	aarch64+x86_64	compiler
+cryptsha512	core	call	memset	aarch64+x86_64	compiler
+cryptsha512	runtime	call	__errno_location	aarch64+x86_64	declared
+csqrt	core	call	hypot	aarch64+x86_64	declared
+csqrt	sqrt	call	sqrt	aarch64+x86_64	declared
+dirfd	allocator	call	calloc	aarch64+x86_64	declared
+dirfd	allocator	call	free	aarch64+x86_64	declared
+dirfd	allocator	call	malloc	aarch64+x86_64	declared
+dirfd	allocator	call	realloc	aarch64+x86_64	declared
+dirfd	core	call	memcpy	aarch64+x86_64	compiler
+dirfd	core	call	qsort	aarch64+x86_64	declared
+dirfd	core	call	strcoll	aarch64+x86_64	declared
+dirfd	core	call	strverscmp	aarch64+x86_64	declared
+dirfd	posix	call	fstat	aarch64+x86_64	declared
+dirfd	posix	call	fstatat	aarch64+x86_64	declared
+dirfd	posix	call	stat	aarch64+x86_64	declared
+dirfd	procfd	call	__procfdname	aarch64+x86_64	declared
+dirfd	runtime	call	__errno_location	aarch64+x86_64	declared
+dirfd	runtime	call	close	aarch64+x86_64	declared
+dirfd	runtime	call	lseek	aarch64+x86_64	declared
+dirfd	runtime	call	open	aarch64+x86_64	declared
+dl	allocator	call	__velc_free	aarch64+x86_64	declared
+dl	allocator	call	__velc_malloc	aarch64+x86_64	declared
+dl	stdio	call	snprintf	aarch64+x86_64	declared
+dup	allocator	call	malloc	aarch64+x86_64	declared
+dup	core	call	memcpy	aarch64+x86_64	compiler
+dup	core	call	wcslen	aarch64+x86_64	declared
+dup	runtime	call	__errno_location	aarch64+x86_64	declared
+dup	wmem	call	wmemcpy	aarch64+x86_64	declared
+env	allocator	call	free	aarch64+x86_64	declared
+env	allocator	call	malloc	aarch64+x86_64	declared
+env	allocator	call	realloc	aarch64+x86_64	declared
+env	core	call	memcpy	aarch64+x86_64	compiler
+env	core	call	strlen	aarch64+x86_64	compiler
+env	runtime	call	__environ	aarch64+x86_64	declared
+env	runtime	call	__errno_location	aarch64+x86_64	declared
+erf	exp	call	exp	aarch64+x86_64	declared
+erf	exp80	call	expl	x86_64	assembly or macro
+erf	float32	call	expf	aarch64+x86_64	declared
+erf	x87round	call	fabsl	x86_64	assembly or macro
+event	cancel	call	__velc_syscall_cp	aarch64+x86_64	declared
+event	runtime	call	__errno_location	aarch64+x86_64	declared
+event	runtime	call	read	aarch64+x86_64	declared
+event	runtime	call	write	aarch64+x86_64	declared
+execpath	core	call	memcpy	aarch64+x86_64	compiler
+execpath	core	call	strlen	aarch64+x86_64	compiler
+execpath	process	call	execve	aarch64+x86_64	declared
+execpath	runtime	call	__environ	aarch64+x86_64	declared
+execpath	runtime	call	__errno_location	aarch64+x86_64	declared
+execpath	runtime	call	getenv	aarch64+x86_64	declared
+exp10	core	call	modf	aarch64+x86_64	declared
+exp10	core	call	modff	aarch64+x86_64	declared
+exp10	decomp80	call	modfl	x86_64	assembly or macro
+exp10	exp	call	exp2	aarch64+x86_64	declared
+exp10	exp80	call	exp2l	x86_64	assembly or macro
+exp10	float32	call	exp2f	aarch64+x86_64	declared
+exp10	pow	call	pow	aarch64+x86_64	declared
+exp10	pow80	call	powl	x86_64	assembly or macro
+filexfer	runtime	call	__errno_location	aarch64+x86_64	declared
+fma64	scale	call	scalbn	x86_64	declared
+fma80	core	call	feclearexcept	x86_64	assembly or macro
+fma80	core	call	fegetround	x86_64	assembly or macro
+fma80	core	call	feraiseexcept	x86_64	assembly or macro
+fma80	core	call	fesetround	x86_64	assembly or macro
+fma80	core	call	fetestexcept	x86_64	assembly or macro
+fma80	core	call	nextafterl	x86_64	assembly or macro
+fma80	decomp80	call	frexpl	x86_64	assembly or macro
+fma80	logb80	call	ilogbl	x86_64	assembly or macro
+fma80	scale	call	__fpclassifyl	x86_64	assembly or macro
+fma80	scale	call	copysignl	x86_64	assembly or macro
+fma80	scale	call	scalbnl	x86_64	assembly or macro
+fmaf	core	call	feclearexcept	x86_64	declared
+fmaf	core	call	fegetround	x86_64	declared
+fmaf	core	call	feraiseexcept	x86_64	declared
+fmaf	core	call	fetestexcept	x86_64	declared
+fsmeta	cancel	call	__velc_syscall_cp	aarch64+x86_64	declared
+fsmeta	posix	call	utimensat	aarch64+x86_64	declared
+fsmeta	runtime	call	__errno_location	aarch64+x86_64	declared
+fsstat	runtime	call	__errno_location	aarch64+x86_64	declared
+ftw	allocator	call	free	aarch64+x86_64	declared
+ftw	allocator	call	malloc	aarch64+x86_64	declared
+ftw	core	call	memcpy	aarch64+x86_64	compiler
+ftw	core	call	memset	aarch64+x86_64	compiler
+ftw	core	call	strlen	aarch64+x86_64	compiler
+ftw	dirfd	call	closedir	aarch64+x86_64	declared
+ftw	dirfd	call	opendir	aarch64+x86_64	declared
+ftw	dirfd	call	readdir	aarch64+x86_64	declared
+ftw	posix	call	lstat	aarch64+x86_64	declared
+ftw	posix	call	stat	aarch64+x86_64	declared
+ftw	runtime	call	__errno_location	aarch64+x86_64	declared
+ftw	thread	call	pthread_setcancelstate	aarch64+x86_64	declared
+gamma	core	call	floor	x86_64	declared
+gamma	exp	call	exp	aarch64+x86_64	declared
+gamma	pow	call	pow	aarch64+x86_64	declared
+gamma	trig	call	__velc_gamma_cos	aarch64+x86_64	declared
+gamma	trig	call	__velc_gamma_sin	aarch64+x86_64	declared
+gamma80	exp80	call	expl	x86_64	assembly or macro
+gamma80	pow80	call	powl	x86_64	assembly or macro
+gamma80	scale	call	__fpclassifyl	x86_64	assembly or macro
+gamma80	trig80	call	sinl	x86_64	assembly or macro
+gamma80	x87round	call	fabsl	x86_64	assembly or macro
+gamma80	x87round	call	floorl	x86_64	assembly or macro
+getopt	core	call	strlen	aarch64+x86_64	compiler
+getopt	mb	call	mbtowc	aarch64+x86_64	declared
+getopt	stdio	call	flockfile	aarch64+x86_64	declared
+getopt	stdio	call	fputs	aarch64+x86_64	declared
+getopt	stdio	call	funlockfile	aarch64+x86_64	declared
+getopt	stdio	call	fwrite	aarch64+x86_64	declared
+getopt	stdio	call	putc	aarch64+x86_64	declared
+getopt	stdio	call	stderr	aarch64+x86_64	declared
+glob	accounts	call	getpwnam_r	aarch64+x86_64	declared
+glob	accounts	call	getpwuid_r	aarch64+x86_64	declared
+glob	allocator	call	free	aarch64+x86_64	declared
+glob	allocator	call	malloc	aarch64+x86_64	declared
+glob	allocator	call	realloc	aarch64+x86_64	declared
+glob	core	call	memcpy	aarch64+x86_64	compiler
+glob	core	call	memset	aarch64+x86_64	compiler
+glob	core	call	qsort	aarch64+x86_64	declared
+glob	core	call	strcmp	aarch64+x86_64	declared
+glob	core	call	strlen	aarch64+x86_64	compiler
+glob	dirfd	call	closedir	aarch64+x86_64	declared
+glob	dirfd	call	getuid	aarch64+x86_64	declared
+glob	dirfd	call	opendir	aarch64+x86_64	declared
+glob	dirfd	call	readdir	aarch64+x86_64	declared
+glob	dup	call	strndup	aarch64+x86_64	declared
+glob	posix	call	lstat	aarch64+x86_64	declared
+glob	posix	call	stat	aarch64+x86_64	declared
+glob	runtime	call	__errno_location	aarch64+x86_64	declared
+glob	runtime	call	getenv	aarch64+x86_64	declared
+glob	wctype	call	fnmatch	aarch64+x86_64	declared
+hyper	core	call	expm1	aarch64+x86_64	declared
+hyper	core	call	expm1f	aarch64+x86_64	declared
+hyper	exp	call	exp	aarch64+x86_64	declared
+hyper	float32	call	expf	aarch64+x86_64	declared
+hyper80	exp80	call	expl	x86_64	assembly or macro
+hyper80	exp80	call	expm1l	x86_64	assembly or macro
+hypot80	scale	call	__fpclassifyl	x86_64	assembly or macro
+hypot80	x87round	call	sqrtl	x86_64	assembly or macro
+iconv	allocator	call	free	aarch64+x86_64	declared
+iconv	allocator	call	malloc	aarch64+x86_64	declared
+iconv	core	call	memcpy	aarch64+x86_64	compiler
+iconv	core	call	strlen	aarch64+x86_64	compiler
+iconv	runtime	call	__errno_location	aarch64+x86_64	declared
+identity	runtime	call	__errno_location	aarch64+x86_64	declared
+identity	setxid	call	__velc_setxid	aarch64+x86_64	declared
+ifaddr	allocator	call	free	aarch64+x86_64	declared
+ifaddr	allocator	call	malloc	aarch64+x86_64	declared
+ifaddr	allocator	call	realloc	aarch64+x86_64	declared
+ifaddr	cancel	call	__velc_syscall_cp	aarch64+x86_64	declared
+ifaddr	core	call	memcpy	aarch64+x86_64	compiler
+ifaddr	core	call	memset	aarch64+x86_64	compiler
+ifaddr	runtime	call	__errno_location	aarch64+x86_64	declared
+ifaddr	thread	call	pthread_setcancelstate	aarch64+x86_64	declared
+inotify	runtime	call	__errno_location	aarch64+x86_64	declared
+intparse	runtime	call	__errno_location	aarch64+x86_64	declared
+invhyper	core	call	log1p	aarch64+x86_64	declared
+invhyper	core	call	log1pf	aarch64+x86_64	declared
+invhyper	float32	call	logf	aarch64+x86_64	declared
+invhyper	log	call	log	aarch64+x86_64	declared
+invhyper	sqrt	call	sqrt	aarch64+x86_64	declared
+invhyper	sqrt	call	sqrtf	aarch64+x86_64	declared
+invhyper80	log80	call	log1pl	x86_64	assembly or macro
+invhyper80	log80	call	logl	x86_64	assembly or macro
+invhyper80	x87round	call	sqrtl	x86_64	assembly or macro
+ipc	cancel	call	__velc_syscall_cp	aarch64+x86_64	declared
+ipc	posix	call	stat	aarch64+x86_64	declared
+ipc	runtime	call	__errno_location	aarch64+x86_64	declared
+ldso	allocator	call	__velc_free	aarch64+x86_64	declared
+ldso	allocator	call	__velc_malloc	aarch64+x86_64	declared
+ldso	cat	call	__gettextdomain	x86_64	assembly or macro
+ldso	civil	call	__month_to_secs	aarch64+x86_64	assembly or macro
+ldso	civil	call	__year_to_secs	aarch64+x86_64	assembly or macro
+ldso	core	call	memcpy	aarch64+x86_64	compiler
+ldso	core	call	memmove	aarch64+x86_64	compiler
+ldso	core	call	memset	aarch64+x86_64	compiler
+ldso	core	call	strerror	aarch64+x86_64	declared
+ldso	core	call	strlen	aarch64+x86_64	declared
+ldso	cryptmd5	call	__crypt_md5	x86_64	assembly or macro
+ldso	cryptsha256	call	__crypt_sha256	x86_64	assembly or macro
+ldso	cryptsha512	call	__crypt_sha512	x86_64	assembly or macro
+ldso	dl	call	__velc_dl_post	aarch64+x86_64	declared
+ldso	dl	call	__velc_dl_register	aarch64+x86_64	declared
+ldso	linux	call	mmap	aarch64+x86_64	declared
+ldso	linux	call	mprotect	aarch64+x86_64	declared
+ldso	linux	call	munmap	aarch64+x86_64	declared
+ldso	mo	call	__mo_lookup	aarch64+x86_64	assembly or macro
+ldso	pattr	call	pthread_getattr_default_np	aarch64+x86_64	declared
+ldso	pattr	call	pthread_setattr_default_np	aarch64+x86_64	declared
+ldso	posix	call	fstat	aarch64+x86_64	declared
+ldso	posix	call	readlink	aarch64+x86_64	declared
+ldso	runtime	call	__errno_location	aarch64+x86_64	declared
+ldso	runtime	call	__velc_close_plain	aarch64+x86_64	declared
+ldso	runtime	call	__velc_ld_abandon	aarch64+x86_64	declared
+ldso	runtime	call	__velc_ld_begin	aarch64+x86_64	declared
+ldso	runtime	call	__velc_ld_hold	aarch64+x86_64	declared
+ldso	runtime	call	__velc_ld_main	aarch64+x86_64	declared
+ldso	runtime	call	__velc_ld_module	aarch64+x86_64	declared
+ldso	runtime	call	__velc_ld_publish	aarch64+x86_64	declared
+ldso	runtime	call	__velc_ld_resume	aarch64+x86_64	declared
+ldso	runtime	call	__velc_ld_secure	aarch64+x86_64	declared
+ldso	runtime	call	__velc_ld_static	aarch64+x86_64	declared
+ldso	runtime	call	__velc_open_plain	aarch64+x86_64	declared
+ldso	runtime	call	__velc_read_plain	aarch64+x86_64	declared
+ldso	runtime	call	__velc_tls_address	aarch64+x86_64	declared
+ldso	runtime	call	__velc_tlsdesc_create	aarch64+x86_64	assembly or macro
+ldso	runtime	call	_exit	aarch64+x86_64	declared
+ldso	runtime	call	getenv	aarch64+x86_64	declared
+ldso	runtime	call	pread	aarch64+x86_64	declared
+ldso	stdio	call	__fmodeflags	aarch64+x86_64	assembly or macro
+ldso	stdio	call	dprintf	aarch64+x86_64	declared
+ldso	stdio	call	snprintf	aarch64+x86_64	declared
+ldso	sync	call	pthread_rwlock_rdlock	aarch64+x86_64	declared
+ldso	sync	call	pthread_rwlock_unlock	aarch64+x86_64	declared
+ldso	sync	call	pthread_rwlock_wrlock	aarch64+x86_64	declared
+ldso	textdomain	call	__gettextdomain	x86_64	assembly or macro
+ldso	thread	call	__unmapself	aarch64+x86_64	assembly or macro
+ldso	thread	call	pthread_self	aarch64+x86_64	declared
+ldso	thread	call	pthread_setcancelstate	aarch64+x86_64	declared
+ldso	wait	call	pthread_cond_broadcast	aarch64+x86_64	declared
+ldso	wait	call	pthread_cond_wait	aarch64+x86_64	declared
+ldso	wait	call	pthread_mutex_lock	aarch64+x86_64	declared
+ldso	wait	call	pthread_mutex_unlock	aarch64+x86_64	declared
+legacy	accounts	call	getpwuid_r	aarch64+x86_64	declared
+legacy	core	call	memcpy	aarch64+x86_64	compiler
+legacy	core	call	memset	aarch64+x86_64	compiler
+legacy	dirfd	call	setsid	aarch64+x86_64	declared
+legacy	posix	call	chdir	aarch64+x86_64	declared
+legacy	process	call	fork	aarch64+x86_64	declared
+legacy	runtime	call	_exit	aarch64+x86_64	declared
+legacy	runtime	call	close	aarch64+x86_64	declared
+legacy	runtime	call	dup2	aarch64+x86_64	declared
+legacy	runtime	call	open	aarch64+x86_64	declared
+legacy	runtime	call	read	aarch64+x86_64	declared
+legacy	stdio	call	dprintf	aarch64+x86_64	declared
+legacy	stdio	call	feof	aarch64+x86_64	declared
+legacy	stdio	call	flockfile	aarch64+x86_64	declared
+legacy	stdio	call	funlockfile	aarch64+x86_64	declared
+legacy	stdio	call	getc_unlocked	aarch64+x86_64	declared
+legacy	stdio	call	stdin	aarch64+x86_64	declared
+legacy	termios	call	tcdrain	aarch64+x86_64	declared
+legacy	termios	call	tcgetattr	aarch64+x86_64	declared
+legacy	termios	call	tcsetattr	aarch64+x86_64	declared
+lgammal	lgammar	call	__signgam	x86_64	assembly or macro
+lgammal	log80	call	logl	x86_64	assembly or macro
+lgammal	trig80	call	__velc_lgammal_cos	x86_64	assembly or macro
+lgammal	trig80	call	__velc_lgammal_sin	x86_64	assembly or macro
+lgammal	x87round	call	floorl	x86_64	assembly or macro
+lgammar	core	call	floor	x86_64	assembly or macro
+lgammar	core	call	floorf	x86_64	assembly or macro
+lgammar	float32	call	logf	aarch64+x86_64	declared
+lgammar	log	call	log	aarch64+x86_64	declared
+lgammar	trig	call	__velc_gamma_cos	aarch64+x86_64	declared
+lgammar	trig	call	__velc_gamma_sin	aarch64+x86_64	declared
+lgammar	trig32	call	__velc_lgamma_cosdf	aarch64+x86_64	declared
+lgammar	trig32	call	__velc_lgamma_sindf	aarch64+x86_64	declared
+linux	allocator	call	malloc	aarch64+x86_64	declared
+linux	cancel	call	__velc_syscall_cp	aarch64+x86_64	declared
+linux	core	call	memcpy	aarch64+x86_64	compiler
+linux	core	call	memmove	aarch64+x86_64	compiler
+linux	core	call	memset	aarch64+x86_64	compiler
+linux	core	call	strnlen	aarch64+x86_64	declared
+linux	runtime	call	__errno_location	aarch64+x86_64	declared
+linux	runtime	call	__getauxval	aarch64+x86_64	declared
+linux	runtime	call	__velc_vm_lock	aarch64+x86_64	declared
+linux	runtime	call	close	aarch64+x86_64	declared
+linux	runtime	call	getpid	aarch64+x86_64	declared
+logb80	scale	call	__fpclassifyl	x86_64	assembly or macro
+makeshim	procfd	call	ttyname_r	aarch64+x86_64	declared
+makeshim	runtime	call	__errno_location	aarch64+x86_64	declared
+makeshim	runtime	call	getenv	aarch64+x86_64	declared
+mb	allocator	call	__velc_free	aarch64+x86_64	declared
+mb	allocator	call	__velc_malloc	aarch64+x86_64	declared
+mb	core	call	strlen	aarch64+x86_64	compiler
+mb	mo	call	__mo_lookup	aarch64+x86_64	declared
+mb	runtime	call	__errno_location	aarch64+x86_64	declared
+mb	runtime	call	__getauxval	aarch64+x86_64	declared
+mb	runtime	call	getenv	aarch64+x86_64	declared
+memadvice	cancel	call	__velc_syscall_cp	aarch64+x86_64	declared
+memadvice	runtime	call	__errno_location	aarch64+x86_64	declared
+mntent	allocator	call	free	aarch64+x86_64	declared
+mntent	core	call	strchr	aarch64+x86_64	declared
+mntent	core	call	strlen	aarch64+x86_64	compiler
+mntent	runtime	call	__errno_location	aarch64+x86_64	declared
+mntent	scan	call	fscanf	aarch64+x86_64	declared
+mntent	scan	call	sscanf	aarch64+x86_64	declared
+mntent	stdio	call	fclose	aarch64+x86_64	declared
+mntent	stdio	call	feof	aarch64+x86_64	declared
+mntent	stdio	call	ferror	aarch64+x86_64	declared
+mntent	stdio	call	fgets	aarch64+x86_64	declared
+mntent	stdio	call	fopen	aarch64+x86_64	declared
+mntent	stdio	call	fprintf	aarch64+x86_64	declared
+mntent	stdio	call	fseek	aarch64+x86_64	declared
+mntent	stdio	call	getline	aarch64+x86_64	declared
+mo	core	call	memcmp	aarch64+x86_64	compiler
+mo	core	call	strlen	aarch64+x86_64	compiler
+mqnotify	net	call	recv	aarch64+x86_64	declared
+mqnotify	pattr	call	pthread_attr_init	aarch64+x86_64	declared
+mqnotify	pattr	call	pthread_attr_setdetachstate	aarch64+x86_64	declared
+mqnotify	runtime	call	__errno_location	aarch64+x86_64	declared
+mqnotify	runtime	call	close	aarch64+x86_64	declared
+mqnotify	thread	call	pthread_create	aarch64+x86_64	declared
+mqnotify	thread	call	pthread_detach	aarch64+x86_64	declared
+mqnotify	thread	call	pthread_join	aarch64+x86_64	declared
+mqnotify	thread	call	pthread_self	aarch64+x86_64	declared
+mqnotify	thread	call	pthread_setcancelstate	aarch64+x86_64	declared
+msg	cancel	call	__velc_syscall_cp	aarch64+x86_64	declared
+msg	core	call	memcpy	aarch64+x86_64	compiler
+msg	core	call	memset	aarch64+x86_64	compiler
+msg	runtime	call	__errno_location	aarch64+x86_64	declared
+namedsem	core	call	memcpy	aarch64+x86_64	compiler
+namedsem	core	call	strlen	aarch64+x86_64	compiler
+namedsem	runtime	call	__errno_location	aarch64+x86_64	declared
+net	cancel	call	__velc_syscall_cp	aarch64+x86_64	declared
+net	core	call	memcpy	aarch64+x86_64	compiler
+net	core	call	memset	aarch64+x86_64	compiler
+net	core	call	strnlen	aarch64+x86_64	declared
+net	dirfd	call	ioctl	aarch64+x86_64	declared
+net	intparse	call	strtoul	aarch64+x86_64	declared
+net	posix	call	clock_gettime	aarch64+x86_64	declared
+net	runtime	call	__errno_location	aarch64+x86_64	declared
+netdb	allocator	call	free	aarch64+x86_64	declared
+netdb	allocator	call	malloc	aarch64+x86_64	declared
+netdb	core	call	memcpy	aarch64+x86_64	compiler
+netdb	core	call	memmove	aarch64+x86_64	compiler
+netdb	core	call	memset	aarch64+x86_64	compiler
+netdb	core	call	strlen	aarch64+x86_64	compiler
+netdb	ifaddr	call	if_indextoname	aarch64+x86_64	declared
+netdb	intparse	call	strtol	aarch64+x86_64	declared
+netdb	intparse	call	strtoul	aarch64+x86_64	declared
+netdb	net	call	connect	aarch64+x86_64	declared
+netdb	net	call	inet_ntop	aarch64+x86_64	declared
+netdb	net	call	socket	aarch64+x86_64	declared
+netdb	resolver	call	__velc_lookup_name	aarch64+x86_64	declared
+netdb	resolver	call	__velc_reverse_name	aarch64+x86_64	declared
+netdb	runtime	call	__errno_location	aarch64+x86_64	declared
+netdb	runtime	call	__velc_close_plain	aarch64+x86_64	declared
+netdb	runtime	call	__velc_open_plain	aarch64+x86_64	declared
+netdb	runtime	call	__velc_read_plain	aarch64+x86_64	declared
+netdb	runtime	call	close	aarch64+x86_64	declared
+netdb	thread	call	pthread_setcancelstate	aarch64+x86_64	declared
+pattr	runtime	call	__errno_location	aarch64+x86_64	declared
+pattr	runtime	call	__getauxval	aarch64+x86_64	declared
+pleval	runtime	call	__errno_location	aarch64+x86_64	declared
+posix	cancel	call	__velc_syscall_cp	aarch64+x86_64	declared
+posix	core	call	memcpy	aarch64+x86_64	compiler
+posix	core	call	memset	x86_64	compiler
+posix	dup	call	strdup	aarch64+x86_64	declared
+posix	linux	call	getcwd	aarch64+x86_64	declared
+posix	runtime	call	__errno_location	aarch64+x86_64	declared
+posix	runtime	call	__getauxval	aarch64+x86_64	declared
+posix	runtime	call	getenv	aarch64+x86_64	declared
+posixmq	cancel	call	__velc_syscall_cp	aarch64+x86_64	declared
+posixmq	runtime	call	__errno_location	aarch64+x86_64	declared
+postimer	pattr	call	pthread_attr_init	aarch64+x86_64	declared
+postimer	pattr	call	pthread_attr_setdetachstate	aarch64+x86_64	declared
+postimer	runtime	call	__errno_location	aarch64+x86_64	declared
+postimer	thread	call	pthread_create	aarch64+x86_64	declared
+postimer	thread	call	pthread_join	aarch64+x86_64	declared
+pow80	decomp80	call	frexpl	x86_64	assembly or macro
+pow80	scale	call	__fpclassifyl	x86_64	assembly or macro
+pow80	scale	call	__signbitl	x86_64	assembly or macro
+pow80	scale	call	scalbnl	x86_64	assembly or macro
+pow80	x87round	call	fabsl	x86_64	assembly or macro
+pow80	x87round	call	floorl	x86_64	assembly or macro
+process	allocator	call	__velc_alloc_fork_gate	aarch64+x86_64	declared
+process	allocator	call	__velc_free	aarch64+x86_64	declared
+process	allocator	call	__velc_malloc	aarch64+x86_64	declared
+process	cancel	call	__velc_syscall_cp	aarch64+x86_64	declared
+process	namedsem	call	__velc_namedsem_fork_gate	aarch64+x86_64	declared
+process	random	call	__velc_random_fork_gate	aarch64+x86_64	declared
+process	runtime	call	__environ	aarch64+x86_64	declared
+process	runtime	call	__errno_location	aarch64+x86_64	declared
+process	runtime	call	__velc_after_fork	aarch64+x86_64	declared
+process	runtime	call	__velc_exit_fork_gate	aarch64+x86_64	declared
+process	tsd	call	__pthread_key_atfork	aarch64+x86_64	declared
+procfd	core	call	memcpy	aarch64+x86_64	compiler
+procfd	dirfd	call	isatty	aarch64+x86_64	declared
+procfd	execpath	call	getrlimit	aarch64+x86_64	declared
+procfd	execpath	call	setrlimit	aarch64+x86_64	declared
+procfd	posix	call	fstat	aarch64+x86_64	declared
+procfd	posix	call	readlink	aarch64+x86_64	declared
+procfd	posix	call	stat	aarch64+x86_64	declared
+procfd	process	call	wait4	aarch64+x86_64	declared
+procfd	runtime	call	__errno_location	aarch64+x86_64	declared
+protocol	core	call	strlen	aarch64+x86_64	compiler
+quad	cexp	call	ccosh	aarch64	assembly or macro
+quad	cexp	call	cexp	aarch64	assembly or macro
+quad	cexp	call	csinh	aarch64	assembly or macro
+quad	cexp	call	ctanh	aarch64	assembly or macro
+quad	core	call	expm1	aarch64	assembly or macro
+quad	core	call	log10	aarch64	assembly or macro
+quad	core	call	log1p	aarch64	assembly or macro
+quad	core	call	log2	aarch64	assembly or macro
+quad	csqrt	call	csqrt	aarch64	assembly or macro
+quad	erf	call	erf	aarch64	assembly or macro
+quad	erf	call	erfc	aarch64	assembly or macro
+quad	exp	call	exp	aarch64	assembly or macro
+quad	gamma	call	tgamma	aarch64	assembly or macro
+quad	hyper	call	cosh	aarch64	assembly or macro
+quad	hyper	call	sinh	aarch64	assembly or macro
+quad	hyper	call	tanh	aarch64	assembly or macro
+quad	invhyper	call	acosh	aarch64	assembly or macro
+quad	invhyper	call	asinh	aarch64	assembly or macro
+quad	lgammar	call	lgamma	aarch64	assembly or macro
+quad	lgammar	call	lgamma_r	aarch64	declared
+quad	log	call	log	aarch64	assembly or macro
+quad	pow	call	pow	aarch64	declared
+random	core	call	memcpy	aarch64+x86_64	compiler
+random	runtime	call	__errno_location	aarch64+x86_64	declared
+regex	allocator	call	free	aarch64+x86_64	declared
+regex	allocator	call	malloc	aarch64+x86_64	declared
+regex	allocator	call	realloc	aarch64+x86_64	declared
+regex	core	call	memcpy	aarch64+x86_64	compiler
+regex	core	call	memset	aarch64+x86_64	compiler
+regex	core	call	strlen	aarch64+x86_64	compiler
+regex	mb	call	__ctype_get_mb_cur_max	aarch64+x86_64	declared
+regex	mb	call	mbtowc	aarch64+x86_64	declared
+regex	wctype	call	iswalnum	aarch64+x86_64	declared
+regex	wctype	call	iswctype	aarch64+x86_64	declared
+regex	wctype	call	iswlower	aarch64+x86_64	declared
+regex	wctype	call	iswupper	aarch64+x86_64	declared
+regex	wctype	call	towlower	aarch64+x86_64	declared
+regex	wctype	call	towupper	aarch64+x86_64	declared
+regex	wctype	call	wctype	aarch64+x86_64	declared
+resolver	allocator	call	free	aarch64+x86_64	declared
+resolver	allocator	call	malloc	aarch64+x86_64	declared
+resolver	cancel	call	__velc_syscall_cp	aarch64+x86_64	declared
+resolver	core	call	memcpy	aarch64+x86_64	compiler
+resolver	core	call	memset	aarch64+x86_64	compiler
+resolver	core	call	strlen	aarch64+x86_64	compiler
+resolver	ifaddr	call	if_nametoindex	aarch64+x86_64	declared
+resolver	linux	call	poll	aarch64+x86_64	declared
+resolver	mb	call	mbstowcs	aarch64+x86_64	declared
+resolver	net	call	dn_expand	aarch64+x86_64	declared
+resolver	net	call	inet_aton	aarch64+x86_64	declared
+resolver	net	call	inet_pton	aarch64+x86_64	declared
+resolver	net	call	res_mkquery	aarch64+x86_64	declared
+resolver	netdb	call	gethostbyaddr_r	aarch64+x86_64	declared
+resolver	netdb	call	gethostbyname2_r	aarch64+x86_64	declared
+resolver	posix	call	clock_gettime	aarch64+x86_64	declared
+resolver	runtime	call	__errno_location	aarch64+x86_64	declared
+resolver	runtime	call	__h_errno_location	aarch64+x86_64	declared
+resolver	runtime	call	__velc_close_plain	aarch64+x86_64	declared
+resolver	runtime	call	__velc_open_plain	aarch64+x86_64	declared
+resolver	runtime	call	__velc_read_plain	aarch64+x86_64	declared
+resolver	thread	call	_pthread_cleanup_pop	aarch64+x86_64	declared
+resolver	thread	call	_pthread_cleanup_push	aarch64+x86_64	declared
+resolver	thread	call	pthread_setcancelstate	aarch64+x86_64	declared
+round80	core	call	feclearexcept	x86_64	assembly or macro
+round80	x87round	call	rintl	x86_64	assembly or macro
+runtime	cancel	call	__velc_syscall_cp	aarch64+x86_64	declared
+runtime	core	call	memcpy	aarch64	compiler
+runtime	core	call	strlen	aarch64+x86_64	compiler
+scalb	core	call	rint	x86_64	declared
+scalb	core	call	rintf	aarch64+x86_64	declared
+scalb	scale	call	scalbn	aarch64+x86_64	declared
+scalb	scale	call	scalbnf	aarch64+x86_64	declared
+scan	allocator	call	free	aarch64+x86_64	declared
+scan	allocator	call	malloc	aarch64+x86_64	declared
+scan	allocator	call	realloc	aarch64+x86_64	declared
+scan	core	call	memcpy	aarch64+x86_64	compiler
+scan	core	call	memset	aarch64+x86_64	compiler
+scan	core	call	strlen	aarch64+x86_64	compiler
+scan	mb	call	mbrtowc	aarch64+x86_64	declared
+scan	mb	call	mbsinit	aarch64+x86_64	declared
+scan	runtime	call	__errno_location	aarch64+x86_64	declared
+scan	stdio	call	__velc_wscan_get	aarch64+x86_64	declared
+scan	stdio	call	__velc_wscan_start	aarch64+x86_64	declared
+scan	stdio	call	__velc_wscan_unget	aarch64+x86_64	declared
+scan	stdio	call	flockfile	aarch64+x86_64	declared
+scan	stdio	call	funlockfile	aarch64+x86_64	declared
+scan	stdio	call	stdin	aarch64+x86_64	declared
+scan	strtod	call	__velc_scan_float	aarch64+x86_64	declared
+scan	strtod	call	__velc_scan_float80	aarch64+x86_64	declared
+scan	strtod	call	__velc_scan_limbs	aarch64+x86_64	declared
+search	allocator	call	calloc	aarch64+x86_64	declared
+search	allocator	call	free	aarch64+x86_64	declared
+search	allocator	call	malloc	aarch64+x86_64	declared
+search	core	call	bcmp	aarch64+x86_64	compiler
+search	core	call	memmove	aarch64+x86_64	compiler
+search	core	call	strlen	aarch64+x86_64	compiler
+search	runtime	call	__errno_location	aarch64+x86_64	declared
+sem	cancel	call	__velc_syscall_cp	aarch64+x86_64	declared
+sem	runtime	call	__errno_location	aarch64+x86_64	declared
+sem	signal	call	__velc_interrupts	aarch64+x86_64	declared
+sem	thread	call	pthread_setcancelstate	aarch64+x86_64	declared
+sem	thread	call	pthread_testcancel	aarch64+x86_64	declared
+setxid	accounts	call	getgrouplist	aarch64+x86_64	declared
+setxid	allocator	call	free	aarch64+x86_64	declared
+setxid	allocator	call	malloc	aarch64+x86_64	declared
+setxid	runtime	call	__errno_location	aarch64+x86_64	declared
+setxid	runtime	call	__velc_threads_first	aarch64+x86_64	declared
+setxid	runtime	call	__velc_threads_lock	aarch64+x86_64	declared
+setxid	runtime	call	__velc_xid_mode	aarch64+x86_64	declared
+setxid	thread	call	pthread_setcancelstate	aarch64+x86_64	declared
+shadow	allocator	call	malloc	aarch64+x86_64	declared
+shadow	cancel	call	__velc_syscall_cp	aarch64+x86_64	declared
+shadow	core	call	bcmp	aarch64+x86_64	compiler
+shadow	core	call	memset	x86_64	compiler
+shadow	core	call	strlen	aarch64+x86_64	compiler
+shadow	runtime	call	__errno_location	aarch64+x86_64	declared
+shadow	stdio	call	fclose	aarch64+x86_64	declared
+shadow	stdio	call	fdopen	aarch64+x86_64	declared
+shadow	stdio	call	fgets	aarch64+x86_64	declared
+shadow	stdio	call	fopen	aarch64+x86_64	declared
+shadow	thread	call	_pthread_cleanup_pop	aarch64+x86_64	declared
+shadow	thread	call	_pthread_cleanup_push	aarch64+x86_64	declared
+sigmask	runtime	call	__errno_location	aarch64+x86_64	declared
+signal	runtime	call	__errno_location	aarch64+x86_64	declared
+signal	runtime	call	__getauxval	aarch64+x86_64	declared
+signal	runtime	call	__velc_xid_mode	aarch64+x86_64	declared
+signal	sigmask	call	sigprocmask	aarch64+x86_64	declared
+signal	sigwait	call	sigsuspend	aarch64+x86_64	declared
+signal	stdio	call	fprintf	aarch64+x86_64	declared
+signal	stdio	call	stderr	aarch64+x86_64	declared
+significand	core	call	ilogb	aarch64+x86_64	declared
+significand	core	call	ilogbf	aarch64+x86_64	declared
+significand	scale	call	scalbn	aarch64+x86_64	declared
+significand	scale	call	scalbnf	aarch64+x86_64	declared
+sigwait	cancel	call	__velc_syscall_cp	aarch64+x86_64	declared
+sigwait	runtime	call	__errno_location	aarch64+x86_64	declared
+spawn	allocator	call	__velc_free	aarch64+x86_64	declared
+spawn	allocator	call	__velc_malloc	aarch64+x86_64	declared
+spawn	clone	call	__velc_clone_raw	aarch64+x86_64	declared
+spawn	core	call	memcpy	aarch64+x86_64	compiler
+spawn	core	call	memset	x86_64	compiler
+spawn	core	call	strlen	aarch64+x86_64	compiler
+spawn	execpath	call	__execvpe	aarch64+x86_64	declared
+spawn	process	call	__velc_abort_fork_gate	aarch64+x86_64	declared
+spawn	runtime	call	__errno_location	aarch64+x86_64	declared
+spawn	signal	call	__velc_abort_fork_gate	aarch64+x86_64	declared
+spawn	signal	call	__velc_handled_signals	aarch64+x86_64	declared
+stdio	allocator	call	free	aarch64+x86_64	declared
+stdio	allocator	call	malloc	aarch64+x86_64	declared
+stdio	allocator	call	realloc	aarch64+x86_64	declared
+stdio	civil	call	__asctime_r	aarch64+x86_64	declared
+stdio	civil	call	gmtime_r	aarch64+x86_64	declared
+stdio	core	call	memcpy	aarch64+x86_64	compiler
+stdio	core	call	memmove	aarch64+x86_64	compiler
+stdio	core	call	memset	aarch64+x86_64	compiler
+stdio	core	call	strchr	aarch64+x86_64	declared
+stdio	core	call	strerror	aarch64+x86_64	declared
+stdio	core	call	strlen	aarch64+x86_64	compiler
+stdio	core	call	wcschr	aarch64+x86_64	declared
+stdio	makeshim	call	strsignal	aarch64+x86_64	declared
+stdio	mb	call	__ctype_get_mb_cur_max	aarch64+x86_64	declared
+stdio	mb	call	__velc_stream_mb_decode	aarch64+x86_64	declared
+stdio	mb	call	__velc_stream_mb_encode	aarch64+x86_64	declared
+stdio	mb	call	mbrtowc	aarch64+x86_64	declared
+stdio	mb	call	wcrtomb	aarch64+x86_64	declared
+stdio	mb	call	wctomb	aarch64+x86_64	declared
+stdio	net	call	connect	aarch64+x86_64	declared
+stdio	net	call	send	aarch64+x86_64	declared
+stdio	net	call	socket	aarch64+x86_64	declared
+stdio	netdb	call	hstrerror	aarch64+x86_64	declared
+stdio	posix	call	time	aarch64+x86_64	declared
+stdio	process	call	waitpid	aarch64+x86_64	declared
+stdio	runtime	call	__environ	aarch64+x86_64	declared
+stdio	runtime	call	__errno_location	aarch64+x86_64	declared
+stdio	runtime	call	__h_errno_location	aarch64+x86_64	declared
+stdio	runtime	call	__progname	aarch64+x86_64	declared
+stdio	runtime	call	__velc_close_plain	aarch64+x86_64	declared
+stdio	runtime	call	__velc_open_plain	aarch64+x86_64	declared
+stdio	runtime	call	__velc_read_plain	aarch64+x86_64	declared
+stdio	runtime	call	__velc_xid_mode	aarch64+x86_64	declared
+stdio	runtime	call	close	aarch64+x86_64	declared
+stdio	runtime	call	exit	aarch64+x86_64	declared
+stdio	runtime	call	getenv	aarch64+x86_64	declared
+stdio	runtime	call	getpid	aarch64+x86_64	declared
+stdio	runtime	call	lseek	aarch64+x86_64	declared
+stdio	runtime	call	open	aarch64+x86_64	declared
+stdio	runtime	call	pipe2	aarch64+x86_64	declared
+stdio	scan	call	__velc_scan_wide_number	aarch64+x86_64	declared
+stdio	sigmask	call	sigprocmask	aarch64+x86_64	declared
+stdio	signal	call	sigaction	aarch64+x86_64	declared
+stdio	spawn	call	posix_spawn	aarch64+x86_64	declared
+stdio	spawn	call	posix_spawn_file_actions_addclose	aarch64+x86_64	declared
+stdio	spawn	call	posix_spawn_file_actions_adddup2	aarch64+x86_64	declared
+stdio	spawn	call	posix_spawn_file_actions_destroy	aarch64+x86_64	declared
+stdio	spawn	call	posix_spawn_file_actions_init	aarch64+x86_64	declared
+stdio	spawn	call	posix_spawnattr_destroy	aarch64+x86_64	declared
+stdio	spawn	call	posix_spawnattr_init	aarch64+x86_64	declared
+stdio	spawn	call	posix_spawnattr_setflags	aarch64+x86_64	declared
+stdio	spawn	call	posix_spawnattr_setsigdefault	aarch64+x86_64	declared
+stdio	spawn	call	posix_spawnattr_setsigmask	aarch64+x86_64	declared
+stdio	thread	call	__velc_cancel_mode_metadata	aarch64+x86_64	declared
+stdio	thread	call	pthread_testcancel	aarch64+x86_64	declared
+stdio	vector	call	__velc_readv_plain	aarch64+x86_64	declared
+stdio	vector	call	__velc_writev_plain	aarch64+x86_64	declared
+stdio	wctype	call	btowc	aarch64+x86_64	declared
+stdio	wctype	call	iswspace	aarch64+x86_64	declared
+strftime	civil	call	__velc_tm_seconds	aarch64+x86_64	declared
+strftime	core	call	memset	x86_64	compiler
+strftime	mb	call	mbstowcs	aarch64+x86_64	declared
+strftime	runtime	call	__errno_location	aarch64+x86_64	declared
+strftime	timezone	call	__velc_current_zone_name	aarch64+x86_64	declared
+strftime	wintparse	call	wcstoul	aarch64+x86_64	declared
+strptime	core	call	memcpy	aarch64+x86_64	compiler
+strptime	core	call	strlen	aarch64+x86_64	compiler
+strptime	mb	call	nl_langinfo	aarch64+x86_64	declared
+strptime	runtime	call	__errno_location	aarch64+x86_64	declared
+strptime	runtime	call	getenv	aarch64+x86_64	declared
+strptime	stdio	call	fclose	aarch64+x86_64	declared
+strptime	stdio	call	ferror	aarch64+x86_64	declared
+strptime	stdio	call	fgets	aarch64+x86_64	declared
+strptime	stdio	call	fopen	aarch64+x86_64	declared
+strptime	timezone	call	tzname	aarch64+x86_64	declared
+strtod	core	call	feraiseexcept	x86_64	declared
+strtod	core	call	memcpy	x86_64	compiler
+strtod	core	call	memmove	x86_64	compiler
+strtod	core	call	memset	aarch64+x86_64	compiler
+strtod	core	call	strlen	x86_64	compiler
+strtod	core	call	wcslen	x86_64	declared
+strtod	runtime	call	__errno_location	aarch64+x86_64	declared
+strtod	scale	call	scalbnl	x86_64	assembly or macro
+strtod	wctype	call	iswspace	aarch64+x86_64	declared
+subopt	core	call	strlen	aarch64+x86_64	compiler
+sysadmin	posix	call	clock_settime	aarch64+x86_64	declared
+sysadmin	runtime	call	__errno_location	aarch64+x86_64	declared
+sysadmin	runtime	call	getauxval	aarch64+x86_64	declared
+sysadmin	thread	call	__velc_self	aarch64+x86_64	declared
+temp	cancel	call	__velc_syscall_cp	aarch64+x86_64	declared
+temp	core	call	strlen	aarch64+x86_64	declared
+temp	posix	call	mkdir	aarch64+x86_64	declared
+temp	runtime	call	__errno_location	aarch64+x86_64	declared
+temp	runtime	call	open	aarch64+x86_64	declared
+termios	cancel	call	__velc_syscall_cp	aarch64+x86_64	declared
+termios	core	call	memcpy	aarch64+x86_64	compiler
+termios	process	call	fork	aarch64+x86_64	declared
+termios	runtime	call	__errno_location	aarch64+x86_64	declared
+termios	runtime	call	open	aarch64+x86_64	declared
+textdomain	allocator	call	malloc	aarch64+x86_64	declared
+textdomain	cat	call	__velc_gettext_lock	aarch64+x86_64	declared
+textdomain	cat	call	dgettext	aarch64+x86_64	declared
+textdomain	cat	call	dngettext	aarch64+x86_64	declared
+textdomain	core	call	memcpy	aarch64+x86_64	compiler
+textdomain	core	call	memmove	aarch64+x86_64	compiler
+textdomain	core	call	strlen	aarch64+x86_64	compiler
+textdomain	runtime	call	__errno_location	aarch64+x86_64	declared
+thread	allocator	call	__velc_free	aarch64+x86_64	declared
+thread	cancel	call	__velc_cancel	aarch64+x86_64	declared
+thread	cancel	call	__velc_cancel_exit	aarch64+x86_64	declared
+thread	cancel	call	__velc_cp_begin	aarch64+x86_64	declared
+thread	cancel	call	__velc_cp_cancel	aarch64+x86_64	declared
+thread	cancel	call	__velc_cp_end	aarch64+x86_64	declared
+thread	cancel	call	__velc_syscall_cp	aarch64+x86_64	declared
+thread	pattr	call	pthread_attr_init	aarch64+x86_64	declared
+thread	runtime	call	_Exit	aarch64+x86_64	declared
+thread	runtime	call	__getauxval	aarch64+x86_64	declared
+thread	runtime	call	__velc_cancel_lease_fork_child	aarch64+x86_64	declared
+thread	runtime	call	__velc_live_threads	aarch64+x86_64	declared
+thread	runtime	call	__velc_thread_abandon	aarch64+x86_64	declared
+thread	runtime	call	__velc_thread_allocate	aarch64+x86_64	declared
+thread	runtime	call	__velc_threads_enter	aarch64+x86_64	declared
+thread	runtime	call	__velc_threads_first	aarch64+x86_64	declared
+thread	runtime	call	__velc_threads_leave	aarch64+x86_64	declared
+thread	runtime	call	__velc_threads_lock	aarch64+x86_64	declared
+thread	runtime	call	__velc_tls_drop	aarch64+x86_64	declared
+thread	runtime	call	__velc_vm_lock	aarch64+x86_64	declared
+thread	runtime	call	__velc_xid_mode	aarch64+x86_64	declared
+thread	runtime	call	exit	aarch64+x86_64	declared
+thread	tsd	call	__velc_tsd_destructors	aarch64+x86_64	declared
+thread	wait	call	__velc_robust_cleanup	aarch64+x86_64	declared
+thread_meta	core	call	memset	aarch64+x86_64	compiler
+thread_meta	procfd	call	getpriority	aarch64+x86_64	declared
+thread_meta	procfd	call	setpriority	aarch64+x86_64	declared
+thread_meta	runtime	call	_Exit	aarch64+x86_64	declared
+thread_meta	runtime	call	__errno_location	aarch64+x86_64	declared
+thread_meta	runtime	call	__getauxval	aarch64+x86_64	declared
+thread_meta	runtime	call	__velc_initial_auxv	aarch64+x86_64	declared
+thread_meta	thread	call	__velc_self	aarch64+x86_64	declared
+thread_sync_extra	runtime	call	__velc_vm_lock	aarch64+x86_64	declared
+thread_sync_extra	thread	call	_pthread_cleanup_pop	aarch64+x86_64	declared
+thread_sync_extra	thread	call	_pthread_cleanup_push	aarch64+x86_64	declared
+timezone	civil	call	__asctime_r	aarch64+x86_64	declared
+timezone	civil	call	__gmtime_r	aarch64+x86_64	declared
+timezone	civil	call	__velc_civil_utc_name	aarch64+x86_64	declared
+timezone	civil	call	__velc_tm_seconds	aarch64+x86_64	declared
+timezone	civil	call	asctime	aarch64+x86_64	declared
+timezone	core	call	memcpy	aarch64+x86_64	compiler
+timezone	core	call	memset	aarch64+x86_64	compiler
+timezone	core	call	strlen	aarch64+x86_64	compiler
+timezone	linux	call	__mmap	aarch64+x86_64	declared
+timezone	linux	call	__munmap	aarch64+x86_64	declared
+timezone	posix	call	fstat	aarch64+x86_64	declared
+timezone	runtime	call	__errno_location	aarch64+x86_64	declared
+timezone	runtime	call	__getauxval	aarch64+x86_64	declared
+timezone	runtime	call	__velc_close_plain	aarch64+x86_64	declared
+timezone	runtime	call	__velc_open_plain	aarch64+x86_64	declared
+timezone	runtime	call	getenv	aarch64+x86_64	declared
+tmpfile	procfd	call	__procfdname	aarch64+x86_64	declared
+tmpfile	runtime	call	__errno_location	aarch64+x86_64	declared
+tmpfile	runtime	call	open	aarch64+x86_64	declared
+tmpfile	stdio	call	fdopen	aarch64+x86_64	declared
+tmpfile	tmpname	call	__velc_temp_letters	aarch64+x86_64	declared
+tmpname	core	call	memcpy	aarch64+x86_64	compiler
+tmpname	core	call	memset	aarch64+x86_64	compiler
+tmpname	core	call	strlen	aarch64+x86_64	compiler
+tmpname	dup	call	strdup	aarch64+x86_64	declared
+tmpname	posix	call	clock_gettime	aarch64+x86_64	declared
+tmpname	runtime	call	__errno_location	aarch64+x86_64	declared
+vector	cancel	call	__velc_syscall_cp	aarch64+x86_64	declared
+vector	runtime	call	__errno_location	aarch64+x86_64	declared
+wait	cancel	call	__velc_syscall_cp	aarch64+x86_64	declared
+wait	posix	call	clock_gettime	aarch64+x86_64	declared
+wait	runtime	call	__velc_vm_lock	aarch64+x86_64	declared
+wait	thread	call	__pthread_setcancelstate	aarch64+x86_64	declared
+wait	thread	call	__pthread_testcancel	aarch64+x86_64	declared
+wait	thread_sync_extra	call	__pthread_once	aarch64+x86_64	declared
+wctype	core	call	memcpy	aarch64+x86_64	compiler
+wctype	core	call	strlen	aarch64+x86_64	compiler
+wctype	mb	call	__ctype_get_mb_cur_max	aarch64+x86_64	declared
+wctype	mb	call	mbtowc	aarch64+x86_64	declared
+wintparse	runtime	call	__errno_location	aarch64+x86_64	declared
+wmem	core	call	memcpy	aarch64+x86_64	declared
+wmem	core	call	memmove	aarch64+x86_64	declared
+wmem	core	call	memset	aarch64+x86_64	declared
+wordexp	allocator	call	calloc	aarch64+x86_64	declared
+wordexp	allocator	call	free	aarch64+x86_64	declared
+wordexp	allocator	call	realloc	aarch64+x86_64	declared
+wordexp	core	call	memset	aarch64+x86_64	compiler
+wordexp	core	call	strlen	aarch64+x86_64	compiler
+wordexp	glob	call	wordfree	aarch64+x86_64	declared
+wordexp	process	call	execv	aarch64+x86_64	declared
+wordexp	process	call	fork	aarch64+x86_64	declared
+wordexp	runtime	call	__errno_location	aarch64+x86_64	declared
+wordexp	runtime	call	_exit	aarch64+x86_64	declared
+wordexp	stdio	call	fclose	aarch64+x86_64	declared
+wordexp	stdio	call	fdopen	aarch64+x86_64	declared
+wordexp	stdio	call	feof	aarch64+x86_64	declared
+wordexp	stdio	call	getdelim	aarch64+x86_64	declared
+wordexp	thread	call	pthread_setcancelstate	aarch64+x86_64	declared
+x87round	cexp	call	ccosh	x86_64	assembly or macro
+x87round	cexp	call	cexp	x86_64	assembly or macro
+x87round	cexp	call	csinh	x86_64	assembly or macro
+x87round	cexp	call	ctanh	x86_64	assembly or macro
+x87round	csqrt	call	csqrt	x86_64	assembly or macro
+x87round	hypot80	call	cabsl	x86_64	assembly or macro
+x87round	log80	call	logl	x86_64	assembly or macro
+x87round	scale	call	__signbitl	x86_64	assembly or macro
+xattr	runtime	call	__errno_location	aarch64+x86_64	declared
+accounts	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+accounts	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+accounts	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+accounts	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+accounts	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+accounts	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+accounts	regex	include	block.rs	aarch64+x86_64	#[path]
+accounts	regex	include	bounds.rs	aarch64+x86_64	#[path]
+accounts	regex	include	buffer.rs	aarch64+x86_64	#[path]
+accounts	regex	include	heap.rs	aarch64+x86_64	#[path]
+aio	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+aio	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+aio	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+aio	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+aio	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+aio	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+aio	gate (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+aio	regex	include	heap.rs	aarch64+x86_64	#[path]
+allocator	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+allocator	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+allocator	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+allocator	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+allocator	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+allocator	contract (no unit)	include	blocks.rs	aarch64+x86_64	#[path]
+allocator	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+allocator	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+allocator	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+allocator	lock (no unit)	include	crowd.rs	aarch64+x86_64	#[path]
+allocator	lock (no unit)	include	crowd_steps.rs	aarch64+x86_64	#[path]
+allocator	lock (no unit)	include	futex.rs	aarch64+x86_64	#[path]
+allocator	lock (no unit)	include	history.rs	aarch64+x86_64	#[path]
+allocator	lock (no unit)	include	ledger.rs	aarch64+x86_64	#[path]
+allocator	lock (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+allocator	lock (no unit)	include	proof.rs	aarch64+x86_64	#[path]
+allocator	lock (no unit)	include	shared.rs	aarch64+x86_64	#[path]
+allocator	lock (no unit)	include	steps.rs	aarch64+x86_64	#[path]
+allocator	lock (no unit)	include	word.rs	aarch64+x86_64	#[path]
+atan	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+atan	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+atan	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+atan	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+atan	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+avl	regex	include	heap.rs	aarch64+x86_64	#[path]
+bessel0	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+bessel0	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+bessel0	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+bessel0	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+bessel0	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+besseln	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+besseln	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+besseln	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+besseln	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+besseln	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+cancel	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+cancel	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+cancel	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+cancel	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+cancel	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+cat	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+cat	contract (no unit)	include	files.rs	aarch64+x86_64	#[path]
+cat	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+cat	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+cat	lock (no unit)	include	crowd.rs	aarch64+x86_64	#[path]
+cat	lock (no unit)	include	crowd_steps.rs	aarch64+x86_64	#[path]
+cat	lock (no unit)	include	futex.rs	aarch64+x86_64	#[path]
+cat	lock (no unit)	include	history.rs	aarch64+x86_64	#[path]
+cat	lock (no unit)	include	ledger.rs	aarch64+x86_64	#[path]
+cat	lock (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+cat	lock (no unit)	include	proof.rs	aarch64+x86_64	#[path]
+cat	lock (no unit)	include	shared.rs	aarch64+x86_64	#[path]
+cat	lock (no unit)	include	steps.rs	aarch64+x86_64	#[path]
+cat	lock (no unit)	include	word.rs	aarch64+x86_64	#[path]
+cat	pleval	include	grammar.rs	aarch64+x86_64	#[path]
+cat	pleval	include	value.rs	aarch64+x86_64	#[path]
+cexp	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+cexp	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+cexp	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+cexp	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+cexp	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+clone	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+clone	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+clone	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+clone	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+clone	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+clone	gate (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+confquery	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+core	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+core	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+core	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+core	ctype (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+core	ctype (no unit)	include	table.rs	aarch64+x86_64	#[path]
+core	fnmatch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+core	integer (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+core	math (no unit)	include	adjacent80.rs	aarch64+x86_64	#[path]
+core	math (no unit)	include	cbrt.rs	aarch64+x86_64	#[path]
+core	math (no unit)	include	decomp.rs	aarch64+x86_64	#[path]
+core	math (no unit)	include	fenv.rs	aarch64+x86_64	#[path]
+core	math (no unit)	include	fenv_aarch64.rs	aarch64+x86_64	#[path]
+core	math (no unit)	include	hypot.rs	aarch64+x86_64	#[path]
+core	math (no unit)	include	inverse.rs	aarch64+x86_64	#[path]
+core	math (no unit)	include	inverse32.rs	aarch64+x86_64	#[path]
+core	math (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+core	math (no unit)	include	logbase.rs	aarch64+x86_64	#[path]
+core	math (no unit)	include	logbase/table.rs	aarch64+x86_64	#[path]
+core	math (no unit)	include	near.rs	aarch64+x86_64	#[path]
+core	math (no unit)	include	rounding.rs	aarch64+x86_64	#[path]
+core	math (no unit)	include	rounding_aarch64.rs	aarch64+x86_64	#[path]
+core	math (no unit)	include	selection.rs	aarch64+x86_64	#[path]
+core	math (no unit)	include	selection_aarch64.rs	aarch64+x86_64	#[path]
+core	math (no unit)	include	toward.rs	aarch64+x86_64	#[path]
+core	mb	include	translate.rs	aarch64+x86_64	#[path]
+core	mem (no unit)	include	compare.rs	aarch64+x86_64	#[path]
+core	mem (no unit)	include	extra.rs	aarch64+x86_64	#[path]
+core	mem (no unit)	include	fill.rs	aarch64+x86_64	#[path]
+core	mem (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+core	mem (no unit)	include	raw.rs	aarch64+x86_64	#[path]
+core	mem (no unit)	include	raw_aarch64.rs	aarch64+x86_64	#[path]
+core	mem (no unit)	include	tests.rs	aarch64+x86_64	#[path]
+core	mem (no unit)	include	transfer.rs	aarch64+x86_64	#[path]
+core	path (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+core	path (no unit)	include	scans.rs	aarch64+x86_64	#[path]
+core	sort (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+core	string (no unit)	include	block_aarch64.rs	aarch64+x86_64	#[path]
+core	string (no unit)	include	compatibility.rs	aarch64+x86_64	#[path]
+core	string (no unit)	include	error_text.rs	aarch64+x86_64	#[path]
+core	string (no unit)	include	errors.rs	aarch64+x86_64	#[path]
+core	string (no unit)	include	extended.rs	aarch64+x86_64	#[path]
+core	string (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+core	string (no unit)	include	verified_copy.rs	aarch64+x86_64	#[path]
+core	string (no unit)	include	verified_find.rs	aarch64+x86_64	#[path]
+core	string (no unit)	include	verified_scan.rs	aarch64+x86_64	#[path]
+core	string (no unit)	include	wide.rs	aarch64+x86_64	#[path]
+core	string (no unit)	include	wide_ops.rs	aarch64+x86_64	#[path]
+core	string (no unit)	include	width.rs	aarch64+x86_64	#[path]
+core	string (no unit)	include	width_cells.rs	aarch64+x86_64	#[path]
+cpow	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+cpow	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+cpow	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+cpow	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+cpow	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+cpuclock	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+cpuclock	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+cpuclock	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+cpuclock	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+cpuclock	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+crypt	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+cryptmd5	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+cryptmd5	crypt	include	common.rs	aarch64+x86_64	#[path]
+cryptmd5	crypt	include	digest.rs	aarch64+x86_64	#[path]
+cryptsha256	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+cryptsha256	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+cryptsha256	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+cryptsha256	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+cryptsha256	crypt	include	common.rs	aarch64+x86_64	#[path]
+cryptsha256	crypt	include	digest.rs	aarch64+x86_64	#[path]
+cryptsha256	crypt	include	sha.rs	aarch64+x86_64	#[path]
+cryptsha512	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+cryptsha512	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+cryptsha512	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+cryptsha512	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+cryptsha512	crypt	include	common.rs	aarch64+x86_64	#[path]
+cryptsha512	crypt	include	digest.rs	aarch64+x86_64	#[path]
+cryptsha512	crypt	include	sha.rs	aarch64+x86_64	#[path]
+csqrt	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+csqrt	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+csqrt	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+csqrt	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+csqrt	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+csqrt	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+dirfd	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+dirfd	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+dirfd	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+dirfd	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+dirfd	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+dirfd	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+dirfd	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+dirfd	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+dirfd	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+dirfd	lock (no unit)	include	crowd.rs	aarch64+x86_64	#[path]
+dirfd	lock (no unit)	include	crowd_steps.rs	aarch64+x86_64	#[path]
+dirfd	lock (no unit)	include	futex.rs	aarch64+x86_64	#[path]
+dirfd	lock (no unit)	include	history.rs	aarch64+x86_64	#[path]
+dirfd	lock (no unit)	include	ledger.rs	aarch64+x86_64	#[path]
+dirfd	lock (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+dirfd	lock (no unit)	include	proof.rs	aarch64+x86_64	#[path]
+dirfd	lock (no unit)	include	shared.rs	aarch64+x86_64	#[path]
+dirfd	lock (no unit)	include	steps.rs	aarch64+x86_64	#[path]
+dirfd	lock (no unit)	include	word.rs	aarch64+x86_64	#[path]
+dirfd	regex	include	heap.rs	aarch64+x86_64	#[path]
+dl	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+dl	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+dl	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+dl	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+dl	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+dl	lock (no unit)	include	alone.rs	aarch64+x86_64	#[path]
+dup	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+dup	path (no unit)	include	scans.rs	aarch64+x86_64	#[path]
+env	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+env	regex	include	heap.rs	aarch64+x86_64	#[path]
+erf	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+erf	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+erf	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+erf	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+erf	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+event	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+event	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+event	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+event	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+event	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+execpath	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+execpath	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+execpath	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+execpath	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+execpath	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+execpath	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+execpath	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+execpath	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+execpath	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+exp	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+exp	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+exp	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+exp	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+exp	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+exp	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+exp10	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+exp10	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+exp10	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+exp10	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+exp10	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+filexfer	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+filexfer	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+filexfer	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+filexfer	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+filexfer	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+float32	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+float32	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+float32	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+float32	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+float32	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+float32	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+fma64	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+fma64	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+fma64	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+fma64	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+fma64	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+fmaf	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+fmaf	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+fmaf	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+fmaf	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+fmaf	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+fmod	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+fmod	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+fmod	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+fmod	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+fmod	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+fsmeta	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+fsmeta	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+fsmeta	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+fsmeta	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+fsmeta	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+fsmeta	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+fsmeta	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+fsmeta	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+fsstat	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+fsstat	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+fsstat	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+fsstat	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+fsstat	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+ftw	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+ftw	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+ftw	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+ftw	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+ftw	regex	include	heap.rs	aarch64+x86_64	#[path]
+gamma	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+gamma	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+gamma	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+gamma	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+gamma	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+getopt	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+getopt	mb	include	translate.rs	aarch64+x86_64	#[path]
+glob	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+glob	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+glob	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+glob	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+glob	regex	include	heap.rs	aarch64+x86_64	#[path]
+hyper	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+hyper	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+hyper	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+hyper	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+hyper	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+hyper	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+iconv	contract (no unit)	include	blocks.rs	aarch64+x86_64	#[path]
+iconv	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+iconv	contract (no unit)	include	heap.rs	aarch64+x86_64	#[path]
+iconv	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+iconv	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+identity	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+identity	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+identity	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+identity	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+identity	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+ifaddr	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+ifaddr	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+ifaddr	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+ifaddr	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+ifaddr	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+ifaddr	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+ifaddr	gate (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+ifaddr	regex	include	block.rs	aarch64+x86_64	#[path]
+ifaddr	regex	include	bounds.rs	aarch64+x86_64	#[path]
+ifaddr	regex	include	buffer.rs	aarch64+x86_64	#[path]
+ifaddr	regex	include	heap.rs	aarch64+x86_64	#[path]
+inotify	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+inotify	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+inotify	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+inotify	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+inotify	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+inotify	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+inotify	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+inotify	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+intparse	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+intparse	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+intparse	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+intparse	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+invhyper	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+invhyper	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+invhyper	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+invhyper	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+invhyper	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+ipc	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+ipc	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+ipc	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+ipc	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+ipc	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+jump	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+jump	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+jump	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+jump	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+jump	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+ldso	contract (no unit)	include	files.rs	aarch64+x86_64	#[path]
+ldso	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+ldso	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+legacy	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+legacy	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+legacy	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+legacy	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+legacy	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+legacy	gate (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+lgammar	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+lgammar	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+lgammar	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+lgammar	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+lgammar	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+linux	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+linux	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+linux	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+linux	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+linux	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+linux	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+linux	contract (no unit)	include	blocks.rs	aarch64+x86_64	#[path]
+linux	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+linux	contract (no unit)	include	heap.rs	aarch64+x86_64	#[path]
+linux	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+linux	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+linux	lock (no unit)	include	crowd.rs	aarch64+x86_64	#[path]
+linux	lock (no unit)	include	crowd_steps.rs	aarch64+x86_64	#[path]
+linux	lock (no unit)	include	futex.rs	aarch64+x86_64	#[path]
+linux	lock (no unit)	include	guests.rs	aarch64+x86_64	#[path]
+linux	lock (no unit)	include	history.rs	aarch64+x86_64	#[path]
+linux	lock (no unit)	include	ledger.rs	aarch64+x86_64	#[path]
+linux	lock (no unit)	include	proof.rs	aarch64+x86_64	#[path]
+linux	lock (no unit)	include	seen.rs	aarch64+x86_64	#[path]
+linux	lock (no unit)	include	shared.rs	aarch64+x86_64	#[path]
+linux	lock (no unit)	include	steps.rs	aarch64+x86_64	#[path]
+linux	lock (no unit)	include	vm.rs	aarch64+x86_64	#[path]
+linux	lock (no unit)	include	word.rs	aarch64+x86_64	#[path]
+log	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+log	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+log	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+log	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+log	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+makeshim	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+makeshim	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+makeshim	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+makeshim	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+makeshim	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+makeshim	mb	include	translate.rs	aarch64+x86_64	#[path]
+mb	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+mb	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+mb	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+mb	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+mb	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+mb	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+mb	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+mb	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+mb	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+mb	core	include	lanes.rs	aarch64+x86_64	#[path]
+mb	lock (no unit)	include	crowd.rs	aarch64+x86_64	#[path]
+mb	lock (no unit)	include	crowd_steps.rs	aarch64+x86_64	#[path]
+mb	lock (no unit)	include	futex.rs	aarch64+x86_64	#[path]
+mb	lock (no unit)	include	history.rs	aarch64+x86_64	#[path]
+mb	lock (no unit)	include	ledger.rs	aarch64+x86_64	#[path]
+mb	lock (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+mb	lock (no unit)	include	proof.rs	aarch64+x86_64	#[path]
+mb	lock (no unit)	include	shared.rs	aarch64+x86_64	#[path]
+mb	lock (no unit)	include	steps.rs	aarch64+x86_64	#[path]
+mb	lock (no unit)	include	word.rs	aarch64+x86_64	#[path]
+memadvice	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+memadvice	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+memadvice	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+memadvice	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+memadvice	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+mntent	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+mntent	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+mntent	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+mntent	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+mntent	lock (no unit)	include	alone.rs	aarch64+x86_64	#[path]
+mntent	lock (no unit)	include	crowd.rs	aarch64+x86_64	#[path]
+mntent	lock (no unit)	include	crowd_steps.rs	aarch64+x86_64	#[path]
+mntent	lock (no unit)	include	futex.rs	aarch64+x86_64	#[path]
+mntent	lock (no unit)	include	history.rs	aarch64+x86_64	#[path]
+mntent	lock (no unit)	include	ledger.rs	aarch64+x86_64	#[path]
+mntent	lock (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+mntent	lock (no unit)	include	locked.rs	aarch64+x86_64	#[path]
+mntent	lock (no unit)	include	proof.rs	aarch64+x86_64	#[path]
+mntent	lock (no unit)	include	shared.rs	aarch64+x86_64	#[path]
+mntent	lock (no unit)	include	steps.rs	aarch64+x86_64	#[path]
+mntent	lock (no unit)	include	word.rs	aarch64+x86_64	#[path]
+mqnotify	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+mqnotify	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+mqnotify	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+mqnotify	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+mqnotify	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+mqnotify	gate (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+msg	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+namedsem	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+namedsem	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+namedsem	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+namedsem	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+namedsem	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+namedsem	lock (no unit)	include	crowd.rs	aarch64+x86_64	#[path]
+namedsem	lock (no unit)	include	crowd_steps.rs	aarch64+x86_64	#[path]
+namedsem	lock (no unit)	include	futex.rs	aarch64+x86_64	#[path]
+namedsem	lock (no unit)	include	history.rs	aarch64+x86_64	#[path]
+namedsem	lock (no unit)	include	ledger.rs	aarch64+x86_64	#[path]
+namedsem	lock (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+namedsem	lock (no unit)	include	proof.rs	aarch64+x86_64	#[path]
+namedsem	lock (no unit)	include	shared.rs	aarch64+x86_64	#[path]
+namedsem	lock (no unit)	include	steps.rs	aarch64+x86_64	#[path]
+namedsem	lock (no unit)	include	word.rs	aarch64+x86_64	#[path]
+net	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+net	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+net	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+net	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+net	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+net	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+net	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+net	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+net	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+netdb	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+netdb	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+netdb	contract (no unit)	include	files.rs	aarch64+x86_64	#[path]
+netdb	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+netdb	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+netdb	mb	include	translate.rs	aarch64+x86_64	#[path]
+netdb	regex	include	heap.rs	aarch64+x86_64	#[path]
+pattr	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+pattr	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+pattr	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+pattr	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+pattr	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+pie	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+pie	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+pie	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+pie	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+pie	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+posix	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+posix	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+posix	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+posix	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+posix	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+posixmq	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+posixmq	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+posixmq	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+posixmq	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+posixmq	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+postimer	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+postimer	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+postimer	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+postimer	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+postimer	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+postimer	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+postimer	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+postimer	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+pow	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+pow	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+pow	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+pow	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+pow	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+process	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+process	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+process	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+process	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+process	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+process	lock (no unit)	include	crowd.rs	aarch64+x86_64	#[path]
+process	lock (no unit)	include	crowd_steps.rs	aarch64+x86_64	#[path]
+process	lock (no unit)	include	futex.rs	aarch64+x86_64	#[path]
+process	lock (no unit)	include	history.rs	aarch64+x86_64	#[path]
+process	lock (no unit)	include	ledger.rs	aarch64+x86_64	#[path]
+process	lock (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+process	lock (no unit)	include	proof.rs	aarch64+x86_64	#[path]
+process	lock (no unit)	include	shared.rs	aarch64+x86_64	#[path]
+process	lock (no unit)	include	steps.rs	aarch64+x86_64	#[path]
+process	lock (no unit)	include	word.rs	aarch64+x86_64	#[path]
+procfd	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+procfd	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+procfd	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+procfd	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+procfd	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+procfd	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+procfd	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+procfd	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+procfd	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+random	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+random	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+random	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+random	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+random	lock (no unit)	include	alone.rs	aarch64+x86_64	#[path]
+random	lock (no unit)	include	crowd.rs	aarch64+x86_64	#[path]
+random	lock (no unit)	include	crowd_steps.rs	aarch64+x86_64	#[path]
+random	lock (no unit)	include	futex.rs	aarch64+x86_64	#[path]
+random	lock (no unit)	include	history.rs	aarch64+x86_64	#[path]
+random	lock (no unit)	include	ledger.rs	aarch64+x86_64	#[path]
+random	lock (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+random	lock (no unit)	include	locked.rs	aarch64+x86_64	#[path]
+random	lock (no unit)	include	proof.rs	aarch64+x86_64	#[path]
+random	lock (no unit)	include	shared.rs	aarch64+x86_64	#[path]
+random	lock (no unit)	include	steps.rs	aarch64+x86_64	#[path]
+random	lock (no unit)	include	word.rs	aarch64+x86_64	#[path]
+regex	mb	include	translate.rs	aarch64+x86_64	#[path]
+remquo	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+remquo	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+remquo	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+remquo	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+remquo	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+resolver	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+resolver	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+resolver	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+resolver	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+resolver	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+resolver	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+resolver	contract (no unit)	include	files.rs	aarch64+x86_64	#[path]
+resolver	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+resolver	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+resolver	gate (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+resolver	regex	include	heap.rs	aarch64+x86_64	#[path]
+rng	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+rng	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+rng	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+rng	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+rng	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+runtime	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+runtime	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+runtime	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+runtime	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+runtime	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+runtime	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+runtime	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+runtime	lock (no unit)	include	alone.rs	aarch64+x86_64	#[path]
+runtime	thread	include	cancel_state.rs	aarch64+x86_64	#[path]
+scalb	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+scalb	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+scalb	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+scalb	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+scalb	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+scale	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+scale	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+scale	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+scale	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+scale	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+scan	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+scan	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+scan	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+scan	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+scan	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+scan	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+search	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+search	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+search	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+search	regex	include	heap.rs	aarch64+x86_64	#[path]
+sem	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+sem	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+sem	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+sem	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+sem	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+sem	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+sem	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+sem	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+sem	lock (no unit)	include	futex.rs	aarch64+x86_64	#[path]
+sem	lock (no unit)	include	ledger.rs	aarch64+x86_64	#[path]
+setxid	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+setxid	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+setxid	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+setxid	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+setxid	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+setxid	contract (no unit)	include	blocks.rs	aarch64+x86_64	#[path]
+setxid	contract (no unit)	include	heap.rs	aarch64+x86_64	#[path]
+setxid	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+setxid	gate (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+setxid	lock (no unit)	include	threads.rs	aarch64+x86_64	#[path]
+shadow	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+shadow	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+shadow	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+shadow	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+shadow	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+shadow	gate (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+sigmask	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+sigmask	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+sigmask	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+sigmask	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+sigmask	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+sigmask	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+sigmask	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+sigmask	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+signal	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+signal	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+signal	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+signal	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+signal	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+signal	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+signal	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+signal	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+spawn	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+spawn	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+spawn	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+spawn	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+spawn	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+spawn	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+spawn	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+spawn	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+spawn	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+spawn	regex	include	heap.rs	aarch64+x86_64	#[path]
+sqrt	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+sqrt	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+sqrt	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+sqrt	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+sqrt	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+sqrt	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+stdio	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+stdio	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+stdio	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+stdio	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+stdio	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+stdio	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+stdio	contract (no unit)	include	files.rs	aarch64+x86_64	#[path]
+stdio	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+stdio	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+stdio	lock (no unit)	include	crowd.rs	aarch64+x86_64	#[path]
+stdio	lock (no unit)	include	crowd_steps.rs	aarch64+x86_64	#[path]
+stdio	lock (no unit)	include	futex.rs	aarch64+x86_64	#[path]
+stdio	lock (no unit)	include	history.rs	aarch64+x86_64	#[path]
+stdio	lock (no unit)	include	ledger.rs	aarch64+x86_64	#[path]
+stdio	lock (no unit)	include	proof.rs	aarch64+x86_64	#[path]
+stdio	lock (no unit)	include	shared.rs	aarch64+x86_64	#[path]
+stdio	lock (no unit)	include	steps.rs	aarch64+x86_64	#[path]
+stdio	lock (no unit)	include	word.rs	aarch64+x86_64	#[path]
+strftime	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+strftime	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+strftime	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+strftime	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+strftime	mb	include	translate.rs	aarch64+x86_64	#[path]
+strtod	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+strtod	quad	include	exact.rs	aarch64+x86_64	#[path]
+strtod	quad	include	soft.rs	aarch64+x86_64	#[path]
+sync	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+sync	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+sync	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+sync	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+sync	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+sync	lock (no unit)	include	crowd.rs	aarch64+x86_64	#[path]
+sync	lock (no unit)	include	crowd_steps.rs	aarch64+x86_64	#[path]
+sync	lock (no unit)	include	futex.rs	aarch64+x86_64	#[path]
+sync	lock (no unit)	include	history.rs	aarch64+x86_64	#[path]
+sync	lock (no unit)	include	ledger.rs	aarch64+x86_64	#[path]
+sync	lock (no unit)	include	proof.rs	aarch64+x86_64	#[path]
+sync	lock (no unit)	include	shared.rs	aarch64+x86_64	#[path]
+sync	lock (no unit)	include	steps.rs	aarch64+x86_64	#[path]
+sync	lock (no unit)	include	word.rs	aarch64+x86_64	#[path]
+sysadmin	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+sysadmin	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+sysadmin	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+sysadmin	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+sysadmin	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+sysadmin	gate (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+sysadmin	lock (no unit)	include	crowd.rs	aarch64+x86_64	#[path]
+sysadmin	lock (no unit)	include	crowd_steps.rs	aarch64+x86_64	#[path]
+sysadmin	lock (no unit)	include	futex.rs	aarch64+x86_64	#[path]
+sysadmin	lock (no unit)	include	history.rs	aarch64+x86_64	#[path]
+sysadmin	lock (no unit)	include	ledger.rs	aarch64+x86_64	#[path]
+sysadmin	lock (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+sysadmin	lock (no unit)	include	proof.rs	aarch64+x86_64	#[path]
+sysadmin	lock (no unit)	include	shared.rs	aarch64+x86_64	#[path]
+sysadmin	lock (no unit)	include	steps.rs	aarch64+x86_64	#[path]
+sysadmin	lock (no unit)	include	word.rs	aarch64+x86_64	#[path]
+temp	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+temp	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+temp	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+temp	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+temp	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+temp	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+temp	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+temp	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+temp	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+termios	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+termios	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+termios	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+termios	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+termios	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+termios	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+termios	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+termios	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+termios	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+textdomain	lock (no unit)	include	crowd.rs	aarch64+x86_64	#[path]
+textdomain	lock (no unit)	include	crowd_steps.rs	aarch64+x86_64	#[path]
+textdomain	lock (no unit)	include	futex.rs	aarch64+x86_64	#[path]
+textdomain	lock (no unit)	include	history.rs	aarch64+x86_64	#[path]
+textdomain	lock (no unit)	include	ledger.rs	aarch64+x86_64	#[path]
+textdomain	lock (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+textdomain	lock (no unit)	include	proof.rs	aarch64+x86_64	#[path]
+textdomain	lock (no unit)	include	shared.rs	aarch64+x86_64	#[path]
+textdomain	lock (no unit)	include	steps.rs	aarch64+x86_64	#[path]
+textdomain	lock (no unit)	include	word.rs	aarch64+x86_64	#[path]
+thread	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+thread	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+thread	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+thread	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+thread	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+thread	lock (no unit)	include	crowd.rs	aarch64+x86_64	#[path]
+thread	lock (no unit)	include	crowd_steps.rs	aarch64+x86_64	#[path]
+thread	lock (no unit)	include	futex.rs	aarch64+x86_64	#[path]
+thread	lock (no unit)	include	guests.rs	aarch64+x86_64	#[path]
+thread	lock (no unit)	include	history.rs	aarch64+x86_64	#[path]
+thread	lock (no unit)	include	ledger.rs	aarch64+x86_64	#[path]
+thread	lock (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+thread	lock (no unit)	include	proof.rs	aarch64+x86_64	#[path]
+thread	lock (no unit)	include	seen.rs	aarch64+x86_64	#[path]
+thread	lock (no unit)	include	shared.rs	aarch64+x86_64	#[path]
+thread	lock (no unit)	include	steps.rs	aarch64+x86_64	#[path]
+thread	lock (no unit)	include	threads.rs	aarch64+x86_64	#[path]
+thread	lock (no unit)	include	vm.rs	aarch64+x86_64	#[path]
+thread	lock (no unit)	include	word.rs	aarch64+x86_64	#[path]
+thread_meta	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+thread_meta	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+thread_meta	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+thread_meta	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+thread_meta	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+thread_meta	lock (no unit)	include	crowd.rs	aarch64+x86_64	#[path]
+thread_meta	lock (no unit)	include	crowd_steps.rs	aarch64+x86_64	#[path]
+thread_meta	lock (no unit)	include	futex.rs	aarch64+x86_64	#[path]
+thread_meta	lock (no unit)	include	history.rs	aarch64+x86_64	#[path]
+thread_meta	lock (no unit)	include	ledger.rs	aarch64+x86_64	#[path]
+thread_meta	lock (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+thread_meta	lock (no unit)	include	proof.rs	aarch64+x86_64	#[path]
+thread_meta	lock (no unit)	include	shared.rs	aarch64+x86_64	#[path]
+thread_meta	lock (no unit)	include	steps.rs	aarch64+x86_64	#[path]
+thread_meta	lock (no unit)	include	word.rs	aarch64+x86_64	#[path]
+thread_sync_extra	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+thread_sync_extra	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+thread_sync_extra	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+thread_sync_extra	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+thread_sync_extra	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+thread_sync_extra	lock (no unit)	include	crowd.rs	aarch64+x86_64	#[path]
+thread_sync_extra	lock (no unit)	include	crowd_steps.rs	aarch64+x86_64	#[path]
+thread_sync_extra	lock (no unit)	include	futex.rs	aarch64+x86_64	#[path]
+thread_sync_extra	lock (no unit)	include	guests.rs	aarch64+x86_64	#[path]
+thread_sync_extra	lock (no unit)	include	history.rs	aarch64+x86_64	#[path]
+thread_sync_extra	lock (no unit)	include	ledger.rs	aarch64+x86_64	#[path]
+thread_sync_extra	lock (no unit)	include	proof.rs	aarch64+x86_64	#[path]
+thread_sync_extra	lock (no unit)	include	seen.rs	aarch64+x86_64	#[path]
+thread_sync_extra	lock (no unit)	include	shared.rs	aarch64+x86_64	#[path]
+thread_sync_extra	lock (no unit)	include	steps.rs	aarch64+x86_64	#[path]
+thread_sync_extra	lock (no unit)	include	vm.rs	aarch64+x86_64	#[path]
+thread_sync_extra	lock (no unit)	include	word.rs	aarch64+x86_64	#[path]
+timezone	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+timezone	contract (no unit)	include	files.rs	aarch64+x86_64	#[path]
+timezone	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+timezone	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+timezone	lock (no unit)	include	crowd.rs	aarch64+x86_64	#[path]
+timezone	lock (no unit)	include	crowd_steps.rs	aarch64+x86_64	#[path]
+timezone	lock (no unit)	include	futex.rs	aarch64+x86_64	#[path]
+timezone	lock (no unit)	include	history.rs	aarch64+x86_64	#[path]
+timezone	lock (no unit)	include	ledger.rs	aarch64+x86_64	#[path]
+timezone	lock (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+timezone	lock (no unit)	include	proof.rs	aarch64+x86_64	#[path]
+timezone	lock (no unit)	include	shared.rs	aarch64+x86_64	#[path]
+timezone	lock (no unit)	include	steps.rs	aarch64+x86_64	#[path]
+timezone	lock (no unit)	include	word.rs	aarch64+x86_64	#[path]
+tmpfile	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+tmpfile	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+tmpfile	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+tmpfile	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+tmpfile	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+tmpname	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+tmpname	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+tmpname	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+tmpname	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+tmpname	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+tmpname	gate (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+trig	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+trig	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+trig	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+trig	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+trig	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+trig32	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+trig32	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+trig32	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+trig32	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+trig32	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+tsd	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+tsd	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+tsd	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+tsd	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+tsd	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+tsd	lock (no unit)	include	alone.rs	aarch64+x86_64	#[path]
+tsd	lock (no unit)	include	crowd.rs	aarch64+x86_64	#[path]
+tsd	lock (no unit)	include	crowd_steps.rs	aarch64+x86_64	#[path]
+tsd	lock (no unit)	include	futex.rs	aarch64+x86_64	#[path]
+tsd	lock (no unit)	include	history.rs	aarch64+x86_64	#[path]
+tsd	lock (no unit)	include	ledger.rs	aarch64+x86_64	#[path]
+tsd	lock (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+tsd	lock (no unit)	include	locked.rs	aarch64+x86_64	#[path]
+tsd	lock (no unit)	include	proof.rs	aarch64+x86_64	#[path]
+tsd	lock (no unit)	include	shared.rs	aarch64+x86_64	#[path]
+tsd	lock (no unit)	include	steps.rs	aarch64+x86_64	#[path]
+tsd	lock (no unit)	include	word.rs	aarch64+x86_64	#[path]
+vector	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+vector	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+vector	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+vector	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+vector	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+wait	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+wait	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+wait	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+wait	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+wait	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+wait	lock (no unit)	include	crowd.rs	aarch64+x86_64	#[path]
+wait	lock (no unit)	include	crowd_steps.rs	aarch64+x86_64	#[path]
+wait	lock (no unit)	include	futex.rs	aarch64+x86_64	#[path]
+wait	lock (no unit)	include	guests.rs	aarch64+x86_64	#[path]
+wait	lock (no unit)	include	history.rs	aarch64+x86_64	#[path]
+wait	lock (no unit)	include	ledger.rs	aarch64+x86_64	#[path]
+wait	lock (no unit)	include	proof.rs	aarch64+x86_64	#[path]
+wait	lock (no unit)	include	seen.rs	aarch64+x86_64	#[path]
+wait	lock (no unit)	include	shared.rs	aarch64+x86_64	#[path]
+wait	lock (no unit)	include	steps.rs	aarch64+x86_64	#[path]
+wait	lock (no unit)	include	vm.rs	aarch64+x86_64	#[path]
+wait	lock (no unit)	include	word.rs	aarch64+x86_64	#[path]
+wintparse	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+wintparse	contract (no unit)	include	errno.rs	aarch64+x86_64	#[path]
+wintparse	contract (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+wintparse	contract (no unit)	include	words.rs	aarch64+x86_64	#[path]
+wintparse	intparse	include	scanner.rs	aarch64+x86_64	#[path]
+wmem	caller (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+wordexp	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+wordexp	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+wordexp	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+wordexp	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+wordexp	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]
+wordexp	gate (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+xattr	arch (no unit)	include	aarch64_numbers.rs	aarch64+x86_64	#[path]
+xattr	arch (no unit)	include	fp.rs	aarch64+x86_64	#[path]
+xattr	arch (no unit)	include	lib.rs	aarch64+x86_64	#[path]
+xattr	arch (no unit)	include	syscall.rs	aarch64+x86_64	#[path]
+xattr	arch (no unit)	include	valist.rs	aarch64+x86_64	#[path]

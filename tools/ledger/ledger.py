@@ -152,7 +152,7 @@ def scan(root, files, binary=None):
     if binary is None:
         manifest = pathlib.Path(__file__).with_name("Cargo.toml")
         # The settings of velc itself (.cargo, RUSTFLAGS) do not apply here.
-        env = {k: v for k, v in os.environ.items() if k not in ("RUSTFLAGS", "RUSTC_BOOTSTRAP")}
+        env = {k: v for k, v in os.environ.items() if k not in ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "RUSTC_BOOTSTRAP")}
         env.setdefault("CARGO_TARGET_DIR", str(ROOT / "target/ledger"))
         run = subprocess.run(["cargo", "build", "--quiet", "--locked", "--manifest-path", str(manifest)], env=env, cwd=ROOT)
         if run.returncode:

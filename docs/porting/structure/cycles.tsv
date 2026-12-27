@@ -1,0 +1,12 @@
+graph	units	edges inside	members	pairs that need each other	cycles without a common edge	fewest edges	one such set, with the names
+calls	5	8	clone scan signal spawn stdio	scan<->stdio signal<->stdio	scan -> stdio -> scan; signal -> stdio -> signal	2	scan -> stdio: __velc_wscan_get __velc_wscan_start __velc_wscan_unget flockfile funlockfile stdin; signal -> stdio: fprintf stderr
+calls	3	4	thread thread_sync_extra wait	thread<->wait	thread -> wait -> thread	1	thread -> wait: __velc_robust_cleanup
+calls	2	2	dirfd procfd	dirfd<->procfd	dirfd -> procfd -> dirfd	1	dirfd -> procfd: __procfdname
+calls	2	2	hypot80 x87round	hypot80<->x87round	hypot80 -> x87round -> hypot80	1	hypot80 -> x87round: sqrtl
+calls	2	2	netdb resolver	netdb<->resolver	netdb -> resolver -> netdb	1	netdb -> resolver: __velc_lookup_name __velc_reverse_name
+calls and includes	12	28	allocator core dup linux mb pattr posix runtime thread thread_sync_extra wait wmem	core<->mb runtime<->thread thread<->wait	core -> mb -> core; runtime -> thread -> runtime; thread -> wait -> thread	3	core -> mb: translate.rs; runtime -> thread: cancel_state.rs; thread -> wait: __velc_robust_cleanup
+calls and includes	5	8	clone scan signal spawn stdio	scan<->stdio signal<->stdio	scan -> stdio -> scan; signal -> stdio -> signal	2	scan -> stdio: __velc_wscan_get __velc_wscan_start __velc_wscan_unget flockfile funlockfile stdin; signal -> stdio: fprintf stderr
+calls and includes	4	6	crypt cryptmd5 cryptsha256 cryptsha512	crypt<->cryptmd5 crypt<->cryptsha256 crypt<->cryptsha512	crypt -> cryptmd5 -> crypt; crypt -> cryptsha256 -> crypt; crypt -> cryptsha512 -> crypt	3	crypt -> cryptmd5: __crypt_md5; crypt -> cryptsha256: __crypt_sha256; crypt -> cryptsha512: __crypt_sha512
+calls and includes	2	2	dirfd procfd	dirfd<->procfd	dirfd -> procfd -> dirfd	1	dirfd -> procfd: __procfdname
+calls and includes	2	2	hypot80 x87round	hypot80<->x87round	hypot80 -> x87round -> hypot80	1	hypot80 -> x87round: sqrtl
+calls and includes	2	2	netdb resolver	netdb<->resolver	netdb -> resolver -> netdb	1	netdb -> resolver: __velc_lookup_name __velc_reverse_name

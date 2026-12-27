@@ -1,0 +1,233 @@
+# The structure of velc
+
+The 139 units and 13 shared folders of `crates/` become 14 crates on four layers. This page is
+the decision; the moves follow it step by step. The tables are in
+[porting/structure](porting/structure):
+
+* `assignment.tsv` has one row for each unit and shared folder, and one for each file, function or static
+  that goes elsewhere than its unit;
+* `crates.tsv` says which crates each crate may use, and the order of the modules of `velc-thread`.
+
+`tools/structure/map.py check DIR` reads both, the source, and the unit objects in `DIR`. Every build for
+x86-64 (`tools/build.sh`) and the group `verify` for AArch64 (`tools/aarch64/check.sh`) run it. It fails if
+
+* something has no crate or two, or a row names something that does not exist;
+* an edge goes to a crate that is not allowed, or in `velc-thread` to a later module;
+* a step needs a later one;
+* two crates define the same name and it is no hook, or a hook has only one definition;
+* a row puts something into `velc-misc` without a reason.
+
+It also has to refuse 13 tables with one planted error each. So a new unit needs a row before it can be integrated.
+
+**[P]** marks what was measured with a prototype of five units (cancel, tsd, wait, thread_sync_extra and
+thread as ten crates); other units may differ.
+
+## Rules
+
+1. Dependencies go down. An `import` in Rust connects crates, never a C name; `extern "C"` is only in
+   `velc-c`, with the exceptions below.
+2. One object for each crate, and a member of the archive for each section. The bytes stay those that Verus
+   emitted, and rustc has to emit the same for every crate.
+3. All crates get `-Cmetadata=velc`. Without it a crate of the same name in a program can replace ours without
+   an error **[P]**.
+4. The narrowest visibility. Public `spec` and `proof` functions are `#[inline(always)]` and public ghost
+   enums generic with a default, or the two objects differ **[P]**.
+5. Verus believes the `.vir` of a lower crate without a check, so the build seals each crate.
+6. After a change the crate and all above it are proved again. Nothing decides that less is enough: a changed
+   macro is not in the `.vir` **[P]**.
+7. A move changes no behaviour, no contract and no way in which a trusted place is written.
+
+## Crates
+
+| Layer | Crate | Holds | Uses | Lines | Proved again | Trusted | State |
+|---|---|---|---|---:|---:|---:|---|
+| 1 | `velc-base` | system calls, errno, the clock, memory of a C caller, blocks of `malloc` as values, auxiliary vector, `environ` | - | 4,998 | 167,346 | 56 | process data, 85 bytes |
+| 1 | `velc-lock` | lock protocols with their proofs | base | 3,113 | 115,016 | 37 | the locks on memory maps and the list of threads |
+| 1 | `velc-bytes` | memory, strings, `ctype`, sorting, integers, taking numbers apart | base | 13,155 | 140,451 | 253 | `strtok`, one CPU level |
+| 1 | `velc-boot` | what runs before relocation, `crt1.o` | base, inline only | 784 | 784 | 8 | none |
+| 2 | `velc-alloc` | the allocator | base lock | 2,565 | 111,903 | 27 | its classes, 59 KB |
+| 2 | `velc-thread` | mutexes, threads, TLS, conditions, cancellation, signals, start and exit | base lock alloc | 15,435 | 109,338 | 74 | thread, key, exit and signal state |
+| 2 | `velc-os` | calls of the kernel, processes, directories, sockets, aio | base lock bytes alloc thread | 18,557 | 93,903 | 94 | named semaphores, aio, fork handlers, `random` |
+| 3 | `velc-text` | locale, wide characters, number parsing, time | base lock bytes alloc os | 20,323 | 75,346 | 55 | locale and time zone |
+| 3 | `velc-stdio` | streams, printf, scanf, syslog | base lock bytes thread os text | 15,621 | 55,023 | 120 | streams |
+| 3 | `velc-net` | addresses, resolver, network databases | base bytes thread os text stdio | 8,860 | 8,908 | 44 | static results |
+| 3 | `velc-misc` | users, trees, `glob`, regex, iconv, options, hashes, `dlerror` | base lock bytes alloc thread os text stdio | 22,501 | 30,542 | 96 | static results, `optind` |
+| 3 | `velc-math` | functions of numbers | base bytes | 33,393 | 33,441 | 0 | `signgam` |
+| 3 | `velc-ldso` | interpreter and `dlopen`, only in `libc.so` | base bytes alloc thread os stdio misc | 7,993 | 7,993 | 46 | list of objects |
+| 4 | `velc-c` | the C names | all but boot and ldso | grows | itself | - | none |
+
+"Proved again" is the lines of the crate and of all above it. "Trusted" counts `external_body`, assumed
+specifications and assumed ghost values in the ledger. `unsafe` and assembly are apart in `sizes.tsv`;
+`velc-math` has 0 here but 345 `unsafe` and 214 places of assembly. A crate may use one of its own layer only
+if that stands above it in this table. The numbers are of the commit that added this page and are not checked.
+
+The 17 units for x86-64 only and `quad` for AArch64 only are all long double. They go into `velc-math` behind
+`cfg`: nobody uses them alone, and an own crate would be empty on the other machine.
+
+A change means to prove the crate and all above it **[P]**, so nothing stands below others without need:
+
+* `velc-math` is below the entries only. Reading numbers needs a few parts of it (`fenv.rs`, `scale`, the
+  software binary128); they go to `velc-bytes`.
+* `iconv` and `regex`, 11,000 lines, go to `velc-misc`, because no other unit uses them.
+* What stands lowest changed less: of the 341 commits to `crates/` so far, 37 touch the shared folders of
+  `velc-base`, 24 those of `velc-lock` and 19 the units of `velc-bytes`, but 87 those of `velc-thread` and 64
+  those of `velc-stdio`.
+* `velc-lock` and `velc-bytes` are apart, so a change of one does not prove the other again.
+
+### Modules of `velc-thread`
+
+The size does not depend on the number of crates **[P]**, so the threads are one crate. Then the compiler no
+longer refuses a call from the mutex up to the thread. `map.py` does: each module may only use the ones before
+it.
+
+record, cancel, process, mask, sigwait, signal, attributes, keys, mutex, thread, once, condition, rwlock,
+scheduling, jump
+
+The unit `wait` is divided: its mutexes stand below the thread and its conditions above.
+
+### What goes into `velc-misc`
+
+It must not become the place for whatever is left. A unit goes there only with a reason in `assignment.tsv`, which
+`map.py` asks for. Everything there now is used by programs only, or reads files through streams.
+
+## C names
+
+`extern "C"` is in `velc-c`, with these exceptions:
+
+1. **malloc family.** Called by its public name, joined by the contract in `velc-base`.
+2. **Copies that the compiler makes** (`memcpy`, `memset`, ...). A program's own `memcpy` is used by libc, as
+   in musl.
+3. **17 hooks**, the `hook` rows. 14 are private: a lower crate has an empty weak function and a higher one
+   the real one, such as `exit` and the flush of streams. An import would load stdio into every program. musl
+   does the same. No other hook may be added without a row. The other three, `dlopen`, `dladdr` and
+   `dl_iterate_phdr`, have a small version in `libc.a`.
+4. **33 public data names** (`stdin`, `environ`, `optind`, ...). They stand with their state, because an alias
+   cannot point into another object.
+5. **Names between assembly and Rust**, and the entries of `velc-ldso`, which is not in `libc.a`.
+
+### Entries
+
+* One crate `velc-c`, one file for each C header, one function for each name.
+* Of 1,657 names in the proof map, 1,483 have their entry outside `verus!` on AArch64 and 1,435 on x86-64. The
+  way in is used already, for instance in `velc-wmem`: `#[verifier::assume_unsupported_attributes]` lets Verus
+  take `#[unsafe(no_mangle)]`, and the function has `requires` about the pointers of the C caller. The entry
+  then only lends them (`Room`, `Text`) and calls the proven function.
+* So an entry moves in two commits: first as ordinary Rust with the move, then into `verus!` with its
+  contract. The second needs that the Rust function has a contract; for the others the entry stays outside,
+  and the proof map shows it.
+* rustc gives each function its own section and the cutter makes a member of each section **[P]**; `verus!`
+  changes nothing of that. Aliases (`.weak`, `.set`) stay in `global_asm!` beside the entry, outside `verus!`;
+  they need the same object, so an alias is never in another crate than its target.
+* An entry must not call another entry, or replacing one would need both.
+* Variadic functions keep their few lines of assembly in `velc-c`, in front of a proven function with a `va_list`.
+* Functions that are only assembly, mostly long double on x86-64, get an entry like all others. Where the jump
+  can be measured, as perhaps for `sqrt`, `fabs` and `lrint`, their assembly stands in the entry itself; they
+  never keep a public name in `velc-math`.
+
+The cost is one jump for each call **[P]**.
+
+## The eleven edges of the cycles
+
+| Edge | Solution | Reason |
+|---|---|---|
+| `scan` -> `stdio` | same crate | a scan reads the buffer of the stream |
+| `signal` -> `stdio` | move `__assert_fail` to `velc-stdio` | it prints; nothing else in `signal` does |
+| `thread` -> `wait` | divide `wait`: the mutex below the thread, the condition above; all are modules of `velc-thread` | the end of a thread frees its robust mutexes, and a wait can be cancelled **[P]** |
+| `dirfd` -> `procfd` | same crate | both are plain calls |
+| `hypot80` -> `x87round` | same crate | both are long double |
+| `netdb` -> `resolver` | same crate | one lookup in two files |
+| `core` -> `mb` | move `translate.rs` to `velc-base` | it is only the caller's side of a hook |
+| `runtime` -> `thread` | `cancel_state.rs` moves down, before the unit; same crate | it is data of the thread record without behaviour **[P]** |
+| `crypt` -> `cryptmd5`, `cryptsha256`, `cryptsha512` | same crate | one function chooses among them |
+
+The layers need more moves than the cycles, because other edges went upwards too. All are rows; the larger ones:
+
+| What | To | Reason |
+|---|---|---|
+| errno, plain `read`/`open`/`close`, `getenv`, auxiliary vector | `velc-base` | used below the threads |
+| `vdso.rs`, `__clock_gettime` | `velc-base` | timed waits |
+| words of the locks on maps and threads | `velc-lock` | a word stands with its protocol |
+| `read`, `write`, `close`, `dup`, ... of `runtime` | `velc-os` | start code does not need them |
+| `sockets.rs` | `velc-os` | `syslog` and `mq_notify` need sockets, not the resolver |
+| `getdate`, `initgroups` | `velc-misc` | they read files |
+| `herror` | `velc-net` | needs the texts of the resolver |
+| `fenv.rs`, `scale`, software binary128 | `velc-bytes` | reading numbers needs them |
+
+## Before relocation, and before thread data
+
+| Stage | Has | May use |
+|---|---|---|
+| own relocation: `velc-boot`, stage 1 of `velc-ldso` | nothing | itself and inline functions of `velc-base`: no table of addresses, no static with an address |
+| stage 2 of `velc-ldso` | own addresses | `velc-ldso` and system calls of `velc-base` that return the kernel's number: errno is thread data |
+| after `__velc_ld_begin` or `__libc_start_main` made the first thread | all | what `crates.tsv` allows |
+
+* `velc-boot` is a crate of its own because of this: its object must have no address to relocate and no
+  undefined name except the start function, which is a simple check of one object.
+* `velc-ldso` is one because it is only in `libc.so`. Its stage 1 cannot be checked by crate. A check has to follow
+  the calls from `__velc_ld_relative`; it does not exist yet.
+* The start of the process is not a crate. It makes the first thread with the code that makes the others.
+
+## Inlining
+
+By default an entry jumps, and nothing is `#[inline]` for speed without a measurement: for the unlock of a
+mutex it was worse **[P]**.
+
+| Path | Inline |
+|---|---|
+| all | system call, errno, address of the own thread record: always, they are a few instructions |
+| `memcpy`, `memset`, `strlen` and the like | the body goes into the entry; Rust callers import the function |
+| `malloc`, `free` | the first steps of the class lock from `velc-lock` into `velc-alloc`, and the fast path into the entry; measure |
+| `getc`, `putc`, small `fread`/`fwrite` | test for "one thread only" and the stream lock from `velc-lock` |
+| mutex, `once`, thread keys | function by function; `once` and `pthread_getspecific` gained **[P]** |
+
+## Order
+
+Before the first crate two things are on main:
+
+* the finer cut of the archive for the present units, on both machines, with a check that the cutter lost no
+  section, and the hook rule (state that a hook reaches is in the member of the hook). It gives most of the
+  size without any crate **[P]**. Without it, a hidden name that a remaining unit still needs loads a whole
+  crate. All suites have to pass with it: an early version lost output silently;
+* the build that seals each crate, for both machines.
+
+Each step can be tested and integrated alone, and needs only itself and earlier steps. Units that have not
+moved call what has moved through hidden names in `velc-c`, which go when their last caller moves. No step
+changes behaviour.
+
+| Step | Moves |
+|---:|---|
+| 1 | `velc-base`: shared folders first, then the process data of `runtime` as a second commit |
+| 2 | `velc-lock` |
+| 3 | `velc-bytes` with wmem, dup, scale, and the first entries |
+| 4 | `velc-boot`, `velc-alloc` |
+| 5 | `cancel_state.rs` cancel tsd pattr runtime signal sigmask sigwait jump |
+| 6 | wait (mutex) thread thread_sync_extra wait (condition) thread_meta sync |
+| 7 | process clone random namedsem env rng execpath spawn |
+| 8 | posix linux fsmeta fsstat filexfer xattr vector event inotify memadvice |
+| 9 | dirfd procfd termios makeshim temp tmpname tmpfile ipc msg cpuclock, `sockets.rs` |
+| 10 | identity setxid sysadmin posixmq postimer mqnotify aio sem confquery |
+| 11-15 | `velc-math` in five parts; possible any time after step 3 |
+| 16 | mb mo wctype fnmatch intparse wintparse strtod, rest of `core` |
+| 17 | civil timezone strftime strptime cat textdomain pleval |
+| 18 | stdio scan |
+| 19 | net netdb resolver ifaddr protocol |
+| 20 | accounts shadow mntent glob ftw wordexp legacy getopt |
+| 21 | search avl crypt cryptmd5 cryptsha256 cryptsha512 subopt dl iconv regex |
+| 22 | ldso |
+
+The seven long double names that are in `velc-bytes` on x86-64 and in `velc-math` on AArch64 (`scalbnl`,
+`copysignl`, ...) are joined after the moves, because that changes code. Until then their entries have a
+`cfg`.
+
+## Open until measured
+
+| Question | Now | Measure | Then |
+|---|---|---|---|
+| Is one crate of entries too slow to prove? It is proved again after every change, and nobody has tried 1,600 entries. | one, `velc-c` | its time after steps 3 and 10 | divide by families of headers only if it is the slowest job |
+| Are `velc-math` and `velc-misc` too long? Their units are proved side by side today. | whole | their time after steps 15 and 21 | long double out of `velc-math`; `iconv` and `regex` out of `velc-misc` |
+| Can the jump to a short assembly function be seen? | an entry with a jump | `sqrt`, `fabs`, `lrint` and the like, first in step 11 | the assembly stands in the entry |
+
+## What the check does not see
+
+It reads names, not types: a type or constant that moved code uses from its old unit appears only at the move.
+Methods with the same name in one folder are not followed.
