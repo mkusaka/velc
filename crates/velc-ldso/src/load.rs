@@ -144,6 +144,7 @@ unsafe fn map_with(
     let size = start.table_size();
     let mut table = None;
     if size > HEAD - size_of::<Ehdr>() {
+        mapping::has_table(fd, &start)?;
         unsafe {
             *separate = zeroed(size);
             if separate.is_null() {

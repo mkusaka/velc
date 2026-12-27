@@ -41,6 +41,7 @@ const EINTR: i32 = 4;
 const ENOEXEC: i32 = 8;
 const ENOMEM: i32 = 12;
 const EBUSY: i32 = 16;
+const EINVAL: i32 = 22;
 const ENOSYS: i32 = 38;
 
 /// Bytes of the first read, and of the file header in it.
@@ -333,6 +334,20 @@ pub fn start(fd: i32, buf: &mut [u8; HEAD]) -> (r: Result<Start, i32>)
     let header = file_header(buf);
     if (got as usize) < FILE || (header.kind != 3 && header.kind != 2) { return Err(ENOEXEC); }
     Ok(Start { header, got: got as usize })
+}
+
+/// Whether the file has the last byte of the program headers. Two numbers of a
+/// damaged file can ask for gigabytes, so this comes before any memory for them.
+/// The errors are those of a read of all headers.
+pub fn has_table(fd: i32, start: &Start) -> (r: Result<(), i32>) {
+    let size = start.table_size();
+    if size == 0 { return Ok(()); }
+    let Some(last) = start.header.phoff.checked_add(size - 1) else { return Err(EINVAL); };
+    let mut byte = [0u8; 1];
+    let n = read_at(fd, &mut byte, 0, 1, last);
+    if n < 0 { return Err(last_error()); }
+    if n == 0 { return Err(ENOEXEC); }
+    Ok(())
 }
 
 /// Map a file. `separate` has the size of the program headers if `buf` has no
