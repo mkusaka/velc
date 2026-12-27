@@ -1162,12 +1162,15 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "linux::path::getcwd",
+      "linux::path::directory",
+      "linux::path::saved",
       "linux::checks::cwd_size",
       "linux::checks::cwd_result"
     ],
-    "property": "Requested storage size and returned byte count checks.",
-    "trust": "Live writable buffer, allocation and kernel cwd string.",
-    "remaining": "Verify the entire string, terminator, ownership and failure publication."
+    "property": "Every use of the array of the caller, of the local one and of the new block stays inside; the length of the kernel is compared with the size first.",
+    "trust": "The caller's promise about the array, malloc, and that the kernel writes as many bytes as it says.",
+    "remaining": "Prove that the text ends where the kernel says."
   },
   {
     "symbols": [
@@ -1175,6 +1178,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "linux::path::realpath",
+      "linux::path::resolve",
+      "linux::path::saved",
       "linux::checks::extent",
       "linux::checks::component_end",
       "linux::checks::skip_slashes",
@@ -1183,9 +1189,9 @@
       "linux::checks::splice",
       "linux::checks::symlink_step"
     ],
-    "property": "Bounded component, separator, parent and root scans; symlink expansion count and splice windows.",
-    "trust": "OS object identity, permissions, symlink lookup races, physical moves and buffer lifetime.",
-    "remaining": "Compose the helper bounds into a complete canonical-file resolution theorem."
+    "property": "Every use of the three buffers stays inside for every path, link and working directory, the result ends with a zero, and the search ends, after at most 39 links.",
+    "trust": "The string and the array of the caller, malloc, readlink and getcwd of the kernel.",
+    "remaining": "Prove that the result names the same file; tests/aarch64/paths compares it with musl."
   },
   {
     "symbols": [
@@ -3653,7 +3659,8 @@
     "classification": "checked-logic",
     "anchors": [
       "dl::publish",
-      "dl::consume"
+      "dl::consume",
+      "dl::bytes"
     ],
     "property": "Single pending diagnostic, one-shot retrieval, preserved underlying allocation and fallback selection.",
     "trust": "Raw formatted allocation, physical pointer validity and initial-thread exclusivity.",
@@ -3804,11 +3811,16 @@
     "anchors": [
       "tsd::key_index",
       "tsd::find_free",
+      "tsd::make",
+      "tsd::retire",
+      "tsd::look",
+      "tsd::keep",
+      "tsd::take",
       "tsd::keep_round"
     ],
-    "property": "Key index, generation selection and destructor round bound",
-    "trust": "C lifetime, slot storage, atomics, thread exit path",
-    "remaining": "Verify drop ownership across actual atomic interleavings."
+    "property": "Key index, generation selection and destructor round bound. The table of keys is used under its lock only, and every place in it and in the slots is inside.",
+    "trust": "The place of the slots in the record of the thread, the order of the atomics, the destructors of the C caller and the exit path of a thread.",
+    "remaining": "That a slot, the table and the generations agree in every interleaving with a signal handler is shown by reading."
   },
   {
     "symbols": [
@@ -6073,12 +6085,14 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "termios::give",
+      "termios::name_bytes",
       "termios::digit",
       "termios::errno_from"
     ],
-    "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
-    "trust": "Raw C object lifetime, actual memory writes, native Linux ioctl and PTY identity, scheduling and fork effects.",
-    "remaining": "Machine-check raw ABI pointer and fd ownership effects; no cancellation theorem."
+    "property": "The name says the number of the kernel and ends with a zero, and the bytes stored in the array of the caller are inside of it.",
+    "trust": "The caller's promise about its array, the Linux ioctl and PTY identity, scheduling and fork effects.",
+    "remaining": "The ownership of descriptors; no cancellation theorem."
   },
   {
     "symbols": [
@@ -6099,13 +6113,15 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "termios::__ptsname_r",
       "termios::name_copy",
+      "termios::name_bytes",
       "termios::digit",
       "termios::errno_from"
     ],
-    "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
-    "trust": "Raw C object lifetime, actual memory writes, native Linux ioctl and PTY identity, scheduling and fork effects.",
-    "remaining": "Machine-check raw ABI pointer and fd ownership effects; no cancellation theorem."
+    "property": "The name says the number of the kernel and ends with a zero, and the bytes stored in the array of the caller are inside of it.",
+    "trust": "The caller's promise about its array, the Linux ioctl and PTY identity, scheduling and fork effects.",
+    "remaining": "The ownership of descriptors; no cancellation theorem."
   },
   {
     "symbols": [
@@ -6113,13 +6129,15 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "termios::__ptsname_r",
       "termios::name_copy",
+      "termios::name_bytes",
       "termios::digit",
       "termios::errno_from"
     ],
-    "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
-    "trust": "Raw C object lifetime, actual memory writes, native Linux ioctl and PTY identity, scheduling and fork effects. The native archive also retains a GLOBAL HIDDEN internal implementation at the same address; this is not a public ELF-name credit.",
-    "remaining": "Machine-check raw ABI pointer and fd ownership effects; no cancellation theorem."
+    "property": "The name says the number of the kernel and ends with a zero, and the bytes stored in the array of the caller are inside of it.",
+    "trust": "The caller's promise about its array, the Linux ioctl and PTY identity, scheduling and fork effects. The native archive also retains a GLOBAL HIDDEN internal implementation at the same address; this is not a public ELF-name credit.",
+    "remaining": "The ownership of descriptors; no cancellation theorem."
   },
   {
     "symbols": [

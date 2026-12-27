@@ -105,7 +105,7 @@ units = {
                     "put_string put_addresses pack reverse_pack reverse_store"),
         "local": "services Table::next Table::close",
         "caller": "Room::new Room::set Room::split Room::spot Room::copy put at at_mut"}),
-    "termios": (15, {"": "errno_from speed_get patch speed_set raw_flags attr_req pty_open_error digit name_copy child_message"}),
+    "termios": (91, {"": "errno_from speed_get patch speed_set raw_flags attr_req pty_open_error digit name_copy child_message name_bytes __ptsname_r give"}),
     "scale": (22, {"": "narrow plan classify80 packed sign80 copy_sign80 encode_scale80 prefix_bounds plan32 scale32_word quiet32 quiet64 quiet80"}),
     "log": (7, {"": "domain near reduce"}),
     "pow80": (1, {"":"pow80_split"}),
@@ -182,7 +182,7 @@ units = {
                     "actions": "Held::whole plain init destroy block add Walk::new Walk::next Step::order Step::path",
                     "child": "close sig_defaults move_pipe act prepare run"}),
     "thread": (129, {"cancel_lease":"issue eligible find retire_slot can_lock", "cancel_state": "start_fields exit_fields", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route pop_plan cleanup_route"}),
-    "tsd": (34, {"": "find_free bump usable current key_index slot_offset keep_round"}),
+    "tsd": (78, {"locked": "Locked::enter Held::state_mut Held::leave", "": "find_free bump usable current key_index slot_offset keep_round make retire look keep take"}),
     "wait": (216, {"queue": "enqueue unlink set_left take_first", "gate": "arrive Entrance::turn lock unpark unlock", "cond": "Visitor::turn wake ring count_out end_alone join withdraw wait_in_list choose_waiters await_leavers ring_all notify", "cond_steps": "step_is_sound", "normal": "park unpark attempt count_in uncount sleep wait_for count let_go give_back get lock keeps unlock", "mutex_steps": "step_is_sound", "mutex_state": "on_come on_count on_uncount on_mark on_sleep on_sure on_release", "": "enter unlock_answer unlock_special mutex_unlock passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind time_left lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action unlock", "robust": "decision claim release_word consistency consistent_word object_from_node boundary_offset settle tell give depart unlock spoil unlock_inheriting leave_free", "c11": "flavor"}),
     "thread_sync_extra": (142, {"spin": "open_spin on_got on_hold on_free", "gate": "on_pass on_mark on_leave on_sleep on_return on_wake open_gate", "rounds": "open_rounds farther settled on_look on_come on_full on_count on_turn mark on_notice counted inside on_inside on_go", "": "spin_try spin_wait spin_give_back told_spin park unpark gate_lock gate_unlock count_left current register await_turn depart meet wait_in_crowd wake_crowd look begin_once wake_waiters leave_once end_once give_up_once run_once __pthread_once enter give_back once_state once_restore registered next_phase last_leaver barrier_limit barrier_route barrier_wake"}),
     "sem": (83, {"": ("initial count take publish wait_op deadline_error retry make try_take post wait_for_token wait_once park wake leave read hold_cancellation allow_cancellation malformed "
@@ -198,7 +198,7 @@ units = {
     "sigwait": (4, {"": "errno_code retry wait_result copy_signo"}),
     "execpath": (42, {"variadic":"lane plan assemble", "": "linux_errno legacy file_name_length prefix_budget candidate step last_errno before walk"}),
     "pattr": (60, {"": "stack_ok guard_ok field_ok clock_ok scope_result pack table_bytes table_offset default_stack modular_add modular_sub kernel_error normal_default default_parts default_word merge_defaults init_thread init_word initialized_image read_int_attr set_int_attr set_guard set_stack encode_word word_admit update_word decode_mutex_type decode_mutex_robust decode_mutex_protocol decode_mutex_shared decode_cond_clock decode_cond_shared decode_barrier_shared"}),
-    "dl": (6, {"": "publish consume close_status info_route symbol_route"}),
+    "dl": (8, {"": "publish consume close_status info_route symbol_route bytes"}),
     "ldso": (321, {
         "audit": ("Guards::add Guards::spares Memory::covers Memory::readable Memory::reads Memory::writable Memory::writes Object::cells "
                   "Object::has Object::new Object::rest Object::search Object::takes admits admitted agrees all_admitted all_packed "
@@ -231,7 +231,7 @@ units = {
     "civil": (26, {"": ("floor_pair split_day clock_fields weekday month_parts weekday_index month_index "
                         "two_digits in_tm_year normalized_secs write_year epoch_day month_of_ordinal "
                         "date_at decompose encode_fields fits_int32 legacy_year legacy_month")}),
-    "fsmeta": (25, {"checks": ("raw_errno chown_number owner_arg needs_probe probe_success digit same_decimal "
+    "fsmeta": (28, {"checks": ("raw_errno chown_number owner_arg needs_probe probe_success digit same_decimal "
                                "proc_fd fd_exec_retry fd_exec_errno nano timeval_pair timeval_unchecked utime_pair time_plan flush_number")}),
     "vector": (26, {"checks": ("raw_errno i64_word count_word floor32 offset_words positional_write retry_old "
                                 "legacy_write_error dispatch2 normalize_select copy_timespec kernel_mask")}),
@@ -291,7 +291,8 @@ units = {
         "": ("required error_code next_index rotated_index mode selected reset_state short_position "
              "consume_cluster add_match option_class kind token_width prefix_kind occurs permute"),
     }),
-    "linux": (119, {
+    "linux": (196, {
+        "path": "saved directory getcwd Pending::left Pending::skip_slashes resolve realpath",
         "vm": "enter leave tell look wait wait_for rest",
         "vm::guests": "open_count on_come on_enter on_inside on_leave on_nobody on_wake on_count on_counted on_go on_rest on_rise on_empty",
         "locks": "plan unlocked owner",
@@ -397,6 +398,8 @@ trust = {
     ("lock", "alone"): {"Alone", "claim", "Settled", "new", "get", "set"},
     ("lock", "locked"): {"Inside", "new", "open", "restart"},
     ("random", "standalone"): {"first"},  # the address of a static object
+    # Two arrays with an index: atomics, and the slots in the record of the thread.
+    ("tsd", "standalone"): {"owner", "set_owner", "Place", "place", "generation", "value", "set_generation", "set_value", "empty"},
     ("thread_sync_extra", "standalone"): {"live_once", "Init", "call", "relax", "live_spin", "live_barrier", "doze", "rouse", "name_of"},
     ("sync", "standalone"): {"live", "address", "deadline_of", "pause"},
     ("wait", "normal"): {"live", "address", "relax", "thread", "forget"},
@@ -426,6 +429,10 @@ trust = {
     ("aio", "standalone"): {"Aiocb"},  # an opaque name for the control block of the C caller
     # malloc and free, the control blocks and the function of the C caller, and the thread that gets a batch.
     ("aio", "list"): {"obtain", "release", "listed", "outcome", "sleep", "begin", "delegate", "taken", "notify"},
+    # Bytes of a buffer or a new block, the path of the C caller, getcwd and readlink.
+    ("linux", "path"): {"part", "put", "place", "shift", "named", "ask_directory", "read_link", "fill"},
+    # An ioctl that gives a number, and the start of an array.
+    ("termios", "standalone"): {"get_ioc", "front"},
     # An array of the call, getgrouplist, and the change in every thread.
     ("setxid", "standalone"): {"whole", "ask", "assign"},
     # The memory that malloc gives, the object of the C caller, and its list.
@@ -610,6 +617,8 @@ def check_source(prefix):
                 "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
                 "dup": "strdup strndup",
                 "setxid": "initgroups",
+                "termios": "__ptsname_r",
+                "linux": "getcwd realpath",
                 "cryptmd5": "__crypt_md5",
                 "cryptsha256": "__crypt_sha256",
                 "cryptsha512": "__crypt_sha512",

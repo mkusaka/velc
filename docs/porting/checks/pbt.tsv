@@ -164,6 +164,14 @@ crates/velc-ldso/src/stores.rs:target	pbt	ldso/loader_places	ok
 crates/velc-ldso/src/tables.rs:image	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-ldso/src/tables.rs:image_with	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-ldso/src/tables.rs:string	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-linux/src/path.rs:ask_directory	pbt	linux/path_calls	ok	
+crates/velc-linux/src/path.rs:fill	pbt	linux/path_buffers	ok	no ensures; the check follows the words beside the function
+crates/velc-linux/src/path.rs:named	pbt	linux/path_names	ok	
+crates/velc-linux/src/path.rs:part	pbt	linux/path_buffers	ok	
+crates/velc-linux/src/path.rs:place	pbt	linux/path_buffers	ok	
+crates/velc-linux/src/path.rs:put	pbt	linux/path_buffers	ok	
+crates/velc-linux/src/path.rs:read_link	pbt	linux/path_calls	ok	
+crates/velc-linux/src/path.rs:shift	pbt	linux/path_buffers	ok	
 crates/velc-lock/src/alone.rs:Alone	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-lock/src/alone.rs:Alone::claim	pbt	random/locked_state	ok	no ensures; the check follows the words beside the function
 crates/velc-lock/src/alone.rs:Alone::claim	pbt	runtime/settled_value	ok	no ensures; the check follows the words beside the function
@@ -502,6 +510,8 @@ crates/velc-temp/src/tempfile.rs:attempt	pbt	temp/temp_attempt	ok	no ensures; th
 crates/velc-temp/src/tempfile.rs:errno	pbt	temp/temp_errno	ok	
 crates/velc-temp/src/tempfile.rs:last_errno	pbt	temp/temp_errno	ok	no ensures; the check follows the words beside the function
 crates/velc-temp/src/tempfile.rs:writable	pbt	temp/temp_template	ok	
+crates/velc-termios/src/standalone.rs:front	pbt	termios/terminal_number	ok	
+crates/velc-termios/src/standalone.rs:get_ioc	pbt	termios/terminal_number	ok	no ensures; the check follows the words beside the function
 crates/velc-thread_sync_extra/src/standalone.rs:Init	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-thread_sync_extra/src/standalone.rs:call	pbt	thread_sync_extra/extra_objects	ok	
 crates/velc-thread_sync_extra/src/standalone.rs:doze	pbt	thread_sync_extra/dozing_process	ok	no ensures; the check follows the words beside the function
@@ -513,6 +523,15 @@ crates/velc-thread_sync_extra/src/standalone.rs:name_of	pbt	thread_sync_extra/ex
 crates/velc-thread_sync_extra/src/standalone.rs:relax	pbt		not-executable	a hint to the processor: no result and no contract
 crates/velc-thread_sync_extra/src/standalone.rs:rouse	pbt	thread_sync_extra/dozing_process	ok	no ensures; the check follows the words beside the function
 crates/velc-thread_sync_extra/src/standalone.rs:rouse	pbt	thread_sync_extra/extra_objects	ok	no ensures; the check follows the words beside the function
+crates/velc-tsd/src/standalone.rs:Place	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-tsd/src/standalone.rs:Place::empty	pbt	tsd/own_slots	ok	no ensures; the check follows the words beside the function
+crates/velc-tsd/src/standalone.rs:Place::generation	pbt	tsd/own_slots	ok	no ensures; the check follows the words beside the function
+crates/velc-tsd/src/standalone.rs:Place::set_generation	pbt	tsd/own_slots	ok	no ensures; the check follows the words beside the function
+crates/velc-tsd/src/standalone.rs:Place::set_value	pbt	tsd/own_slots	ok	no ensures; the check follows the words beside the function
+crates/velc-tsd/src/standalone.rs:Place::value	pbt	tsd/own_slots	ok	no ensures; the check follows the words beside the function
+crates/velc-tsd/src/standalone.rs:owner	pbt	tsd/owners	ok	no ensures; the check follows the words beside the function
+crates/velc-tsd/src/standalone.rs:place	pbt	tsd/own_slots	ok	no ensures; the check follows the words beside the function
+crates/velc-tsd/src/standalone.rs:set_owner	pbt	tsd/owners	ok	no ensures; the check follows the words beside the function
 crates/velc-wait/src/cond.rs:store_at	pbt	wait/words_of_a_waiter	ok	
 crates/velc-wait/src/cond.rs:subtract_at	pbt	wait/words_of_a_waiter	ok	
 crates/velc-wait/src/gate.rs:Promise	pbt		not-executable	a type: it has no body and no contract of its own

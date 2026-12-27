@@ -1,11 +1,11 @@
 use crate::checks::{self, ChownCall, TimeRoute, Timespec, Timeval, Utimbuf, Writeback};
+use crate::errno::set_errno;
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::ffi::{c_char, c_int};
 use core::ptr;
 
 unsafe extern "C" {
-    fn __errno_location() -> *mut c_int;
     fn __velc_syscall_cp(
         op: usize,
         a: usize,
@@ -52,7 +52,7 @@ fn raw(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize) -> usize {
 }
 #[inline(always)]
 fn errno(e: c_int) -> c_int {
-    unsafe { __errno_location().write(e) };
+    set_errno(e);
     -1
 }
 #[inline(always)]

@@ -139,6 +139,14 @@ crates/velc-ldso/src/stores.rs:target	common	3505118c2a26	ldso/loader_places
 crates/velc-ldso/src/tables.rs:image	common	1c95325161d1		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-ldso/src/tables.rs:image_with	common	3227605a87a5		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-ldso/src/tables.rs:string	common	1dddffb84848		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-linux/src/path.rs:ask_directory	common	da87ba063b75	linux/path_calls	
+crates/velc-linux/src/path.rs:fill	common	6cc0f3f1a845	linux/path_buffers	
+crates/velc-linux/src/path.rs:named	common	0f988f2de3d2	linux/path_names	
+crates/velc-linux/src/path.rs:part	common	54ea3c4c28f8	linux/path_buffers	
+crates/velc-linux/src/path.rs:place	common	d3d0c8dadb0b	linux/path_buffers	
+crates/velc-linux/src/path.rs:put	common	454cdb831574	linux/path_buffers	
+crates/velc-linux/src/path.rs:read_link	common	ca7a77f30f56	linux/path_calls	
+crates/velc-linux/src/path.rs:shift	common	586f72a2d19f	linux/path_buffers	
 crates/velc-lock/src/alone.rs:Alone::claim	common	1043c6193609	runtime/settled_value random/locked_state	
 crates/velc-lock/src/alone.rs:Settled::get	common	a1713327f340	runtime/settled_value	
 crates/velc-lock/src/alone.rs:Settled::new	common	6fec4051db4e	runtime/settled_value	
@@ -436,6 +444,8 @@ crates/velc-temp/src/tempfile.rs:attempt	common	13c9c4985671	temp/temp_attempt
 crates/velc-temp/src/tempfile.rs:errno	common	aab773d62b0b	temp/temp_errno	
 crates/velc-temp/src/tempfile.rs:last_errno	common	ac7fc114425f	temp/temp_errno	
 crates/velc-temp/src/tempfile.rs:writable	common	9aca13452932	temp/temp_template	
+crates/velc-termios/src/standalone.rs:front	common	b6a30067869f	termios/terminal_number	
+crates/velc-termios/src/standalone.rs:get_ioc	common	25c92ff3344d	termios/terminal_number	
 crates/velc-thread_sync_extra/src/standalone.rs:call	common	30ad3baa06c4	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:doze	common	4412193e816d	thread_sync_extra/extra_objects thread_sync_extra/dozing_process	
 crates/velc-thread_sync_extra/src/standalone.rs:live_barrier	common	c870af423301	thread_sync_extra/extra_objects	
@@ -444,6 +454,14 @@ crates/velc-thread_sync_extra/src/standalone.rs:live_spin	common	b46dc39090e5	th
 crates/velc-thread_sync_extra/src/standalone.rs:name_of	common	23706cec99dd	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:relax	common	9c76b4d296eb		a hint to the processor: no result and no contract
 crates/velc-thread_sync_extra/src/standalone.rs:rouse	common	4e9b5251295d	thread_sync_extra/extra_objects thread_sync_extra/dozing_process	
+crates/velc-tsd/src/standalone.rs:Place::empty	common	4a215dcb5674	tsd/own_slots	
+crates/velc-tsd/src/standalone.rs:Place::generation	common	8af042642e0d	tsd/own_slots	
+crates/velc-tsd/src/standalone.rs:Place::set_generation	common	8ecbe1250cf6	tsd/own_slots	
+crates/velc-tsd/src/standalone.rs:Place::set_value	common	50a6927c8fd9	tsd/own_slots	
+crates/velc-tsd/src/standalone.rs:Place::value	common	ef3a5de8ce32	tsd/own_slots	
+crates/velc-tsd/src/standalone.rs:owner	common	8068cdeae560	tsd/owners	
+crates/velc-tsd/src/standalone.rs:place	common	1e4cbf0c3300	tsd/own_slots	
+crates/velc-tsd/src/standalone.rs:set_owner	common	909a353046e3	tsd/owners	
 crates/velc-wait/src/cond.rs:store_at	common	3ad4c52c4468	wait/words_of_a_waiter	
 crates/velc-wait/src/cond.rs:subtract_at	common	0f3c7720f228	wait/words_of_a_waiter	
 crates/velc-wait/src/gate.rs:live	common	29d7cfcfd463	wait/condition_edges	

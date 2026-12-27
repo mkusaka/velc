@@ -2,25 +2,32 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![allow(clippy::missing_safety_doc)]
 use core::{
-    cell::UnsafeCell,
     ffi::c_void,
     mem, ptr,
     sync::atomic::{AtomicUsize, Ordering},
 };
 use vstd::prelude::*;
 
+#[path = "../../velc-lock/src/alone.rs"]
+mod alone;
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]
 mod arch;
+#[path = "../../velc-lock/src/locked.rs"]
+mod locked;
+#[path = "../../velc-lock/src/lib.rs"]
+mod sleeping;
+use locked::{Locked, Rule};
 
 type Key = u32;
-type Dtor = Option<unsafe extern "C" fn(*mut c_void)>;
+type Dtor = unsafe extern "C" fn(*mut c_void);
 const KEYS: usize = 128;
 const ROUNDS: usize = 4;
-const EINVAL: i32 = 22;
 const EAGAIN: i32 = 11;
 
 verus! {
+const EINVAL: i32 = 22;
+
 fn find_free(live: &[bool; 128], generations: &[usize; 128], first: usize) -> (r: Option<usize>)
     requires first < 128
     ensures
@@ -82,44 +89,199 @@ fn slot_offset(index: usize) -> (r: usize)
 fn keep_round(round: usize, made_call: bool) -> (r: bool)
     ensures r <==> round < 4 && made_call
 { round < 4 && made_call }
+
+/// The keys of the process. `D` is the function that a key has for its values.
+struct Table<D> {
+    next: usize,
+    generations: [usize; 128],
+    live: [bool; 128],
+    dtors: [Option<D>; 128],
 }
 
-struct Table {
-    next: usize,
-    generations: [usize; KEYS],
-    live: [bool; KEYS],
-    dtors: [Dtor; KEYS],
+impl<D: Send> Rule for Table<D> {
+    #[inline(always)]
+    closed spec fn good(self) -> bool { self.next < 128 }
 }
-struct State {
-    lock: Lock,
-    table: UnsafeCell<Table>,
+
+/// The generation of a live key, else zero.
+#[verifier::external_body]
+#[inline(always)]
+fn owner(i: usize) -> usize
+    requires i < 128,
+{
+    OWNERS[i].load(Ordering::Relaxed)
 }
-// Every runtime reference to the table is scoped by with_table and the single atomic lock.
-unsafe impl Sync for State {}
-static STATE: State = State {
-    lock: Lock::new(),
-    table: UnsafeCell::new(Table {
-        next: 0,
-        generations: [0; KEYS],
-        live: [false; KEYS],
-        dtors: [None; KEYS],
-    }),
-};
+
+#[verifier::external_body]
+#[inline(always)]
+fn set_owner(i: usize, generation: usize)
+    requires i < 128,
+{
+    OWNERS[i].store(generation, Ordering::Relaxed);
+}
+
+/// A slot of the calling thread. Only this thread and its signal handlers use it.
+#[verifier::external_body]
+struct Place(*mut Slot);
+
+#[verifier::external_body]
+#[inline(always)]
+fn place(i: usize) -> Place
+    requires i < 128,
+{
+    // SAFETY: the record of the thread has 128 slots there.
+    Place(unsafe { slots().cast::<u8>().add(slot_offset(i)).cast() })
+}
+
+impl Place {
+    #[verifier::external_body]
+    #[inline(always)]
+    fn generation(&self) -> usize {
+        // SAFETY: `place` made the address, and the slot lives as long as the thread.
+        unsafe { (&raw const (*self.0).generation).read_volatile() }
+    }
+
+    #[verifier::external_body]
+    #[inline(always)]
+    fn value(&self) -> *mut u8 {
+        // SAFETY: as above.
+        unsafe { (&raw const (*self.0).value).read_volatile() }
+    }
+
+    #[verifier::external_body]
+    #[inline(always)]
+    fn set_generation(&self, generation: usize) {
+        // SAFETY: as above.
+        unsafe { (&raw mut (*self.0).generation).write_volatile(generation) }
+    }
+
+    #[verifier::external_body]
+    #[inline(always)]
+    fn set_value(&self, value: *mut u8) {
+        // SAFETY: as above.
+        unsafe { (&raw mut (*self.0).value).write_volatile(value) }
+    }
+
+    /// Take what is in the slot.
+    #[verifier::external_body]
+    #[inline(always)]
+    fn empty(&self) -> (usize, *mut u8) {
+        // SAFETY: as above.
+        let s = unsafe { self.0.replace(EMPTY) };
+        (s.generation, s.value)
+    }
+}
+
+/// A new key, or none if all are in use.
+#[allow(clippy::collapsible_if)]
+#[inline(always)]
+fn make<D: Send>(state: &Locked<Table<D>>, dtor: Option<D>) -> (r: Option<Key>)
+    ensures r matches Some(key) ==> key < 128,
+{
+    let mut held = state.enter();
+    let table = held.state_mut();
+    let mut made = None;
+    if let Some(i) = find_free(&table.live, &table.generations, table.next) {
+        if let Some(generation) = bump(table.generations[i]) {
+            table.generations[i] = generation;
+            table.live[i] = true;
+            table.dtors[i] = dtor;
+            table.next = i;
+            set_owner(i, generation);
+            made = Some(i as Key);
+        }
+    }
+    held.leave();
+    made
+}
+
+#[inline(always)]
+fn retire<D: Send>(state: &Locked<Table<D>>, key: Key) -> (r: i32)
+    ensures key >= 128 ==> r == EINVAL,
+{
+    let Some(i) = key_index(key) else {
+        return EINVAL;
+    };
+    let mut held = state.enter();
+    let table = held.state_mut();
+    let live = table.live[i];
+    if live {
+        set_owner(i, 0);
+        table.live[i] = false;
+        table.dtors[i] = None;
+    }
+    held.leave();
+    if live { 0 } else { EINVAL }
+}
+
+#[inline(always)]
+fn look(key: Key) -> *mut u8 {
+    let Some(i) = key_index(key) else {
+        return ptr::null_mut();
+    };
+    let place = place(i);
+    let owner = owner(i);
+    if current(place.generation(), owner) { place.value() } else { ptr::null_mut() }
+}
+
+#[inline(always)]
+fn keep(key: Key, value: *mut u8) -> (r: i32)
+    ensures key >= 128 ==> r == EINVAL,
+{
+    let Some(i) = key_index(key) else {
+        return EINVAL;
+    };
+    let owner = owner(i);
+    if owner == 0 {
+        return EINVAL;
+    }
+    let place = place(i);
+    if place.generation() == owner {
+        place.set_value(value);
+    } else {
+        // A handler that runs between the writes sees no value instead of one of an
+        // older key.
+        place.set_generation(0);
+        place.set_value(value);
+        place.set_generation(owner);
+    }
+    0
+}
+
+/// Empty a slot of this thread. What it had is for the function of its key.
+#[allow(clippy::manual_map)]
+#[inline(always)]
+fn take<D: Send + Copy>(state: &Locked<Table<D>>, i: usize) -> Option<(D, *mut u8)>
+    requires i < 128,
+{
+    let mut held = state.enter();
+    let table = held.state_mut();
+    let (generation, value) = place(i).empty();
+    let dtor = if current(generation, owner(i)) && value.addr() != 0 { table.dtors[i] } else { None };
+    held.leave();
+    match dtor {
+        Some(dtor) => Some((dtor, value)),
+        None => None,
+    }
+}
+}
+
+static STATE: Locked<Table<Dtor>> = Locked::new(Table {
+    next: 0,
+    generations: [0; KEYS],
+    live: [false; KEYS],
+    dtors: [None; KEYS],
+});
 /// The generation of each live key, else zero. Written under the lock and read
 /// without it, so that a signal handler can use a key at any time. Whatever hands
 /// a key to another thread also orders these relaxed accesses.
 static OWNERS: [AtomicUsize; KEYS] = [const { AtomicUsize::new(0) }; KEYS];
 
-fn with_table<T>(f: impl FnOnce(&mut Table) -> T) -> T {
-    let _guard = STATE.lock.guard();
-    f(unsafe { &mut *STATE.table.get() })
-}
-
 #[derive(Clone, Copy)]
 #[repr(C)]
 struct Slot {
     generation: usize,
-    value: *mut c_void,
+    value: *mut u8,
 }
 const EMPTY: Slot = Slot {
     generation: 0,
@@ -127,11 +289,7 @@ const EMPTY: Slot = Slot {
 };
 const _: () = assert!(mem::size_of::<Slot>() == 16 && mem::align_of::<Slot>() == 8);
 
-unsafe extern "C" {
-    fn __velc_tsd_slots() -> *mut c_void;
-}
-
-/// The value of `key_table` in velc-rt, which `__velc_tsd_slots` returns.
+/// The value of `key_table` in velc-rt.
 const SLOTS_OFFSET: usize = 320;
 
 /// The slots of this thread, without a call.
@@ -149,24 +307,11 @@ unsafe fn slots() -> *mut c_void {
     unsafe { record.add(SLOTS_OFFSET).cast() }
 }
 
-unsafe fn slot(base: *mut c_void, idx: usize) -> *mut Slot {
-    unsafe { base.cast::<u8>().add(slot_offset(idx)).cast::<Slot>() }
-}
-
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn __pthread_key_create(out: *mut Key, dtor: Dtor) -> i32 {
-    let key = with_table(|table| {
-        let i = find_free(&table.live, &table.generations, table.next)?;
-        let generation = bump(*table.generations.get(i)?)?;
-        *table.generations.get_mut(i)? = generation;
-        *table.live.get_mut(i)? = true;
-        *table.dtors.get_mut(i)? = dtor;
-        table.next = i;
-        OWNERS.get(i)?.store(generation, Ordering::Relaxed);
-        Some(i as Key)
-    });
-    match key {
+pub unsafe extern "C" fn __pthread_key_create(out: *mut Key, dtor: Option<Dtor>) -> i32 {
+    match make(&STATE, dtor) {
         Some(key) => {
+            // SAFETY: the promise of the C caller.
             unsafe { out.write(key) };
             0
         }
@@ -176,82 +321,29 @@ pub unsafe extern "C" fn __pthread_key_create(out: *mut Key, dtor: Dtor) -> i32 
 
 #[unsafe(no_mangle)]
 pub extern "C" fn __pthread_key_delete(key: Key) -> i32 {
-    let Some(i) = key_index(key) else {
-        return EINVAL;
-    };
-    with_table(|table| {
-        if !table.live[i] {
-            return EINVAL;
-        }
-        OWNERS[i].store(0, Ordering::Relaxed);
-        table.live[i] = false;
-        table.dtors[i] = None;
-        0
-    })
+    retire(&STATE, key)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn __velc_tsd_get(key: Key) -> *mut c_void {
-    let Some(i) = key_index(key) else {
-        return ptr::null_mut();
-    };
-    let s = unsafe { slot(slots(), i) };
-    let owner = OWNERS[i].load(Ordering::Relaxed);
-    if current(
-        unsafe { (&raw const (*s).generation).read_volatile() },
-        owner,
-    ) {
-        unsafe { (&raw const (*s).value).read_volatile() }
-    } else {
-        ptr::null_mut()
-    }
+pub extern "C" fn __velc_tsd_get(key: Key) -> *mut c_void {
+    look(key).cast()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn pthread_setspecific(key: Key, value: *const c_void) -> i32 {
-    let Some(i) = key_index(key) else {
-        return EINVAL;
-    };
-    let owner = OWNERS[i].load(Ordering::Relaxed);
-    if owner == 0 {
-        return EINVAL;
-    }
-    // Only this thread and its signal handlers use the slot. A handler that
-    // runs between the writes sees no value instead of one of an older key.
-    unsafe {
-        let s = slot(slots(), i);
-        let generation = &raw mut (*s).generation;
-        let place = &raw mut (*s).value;
-        if generation.read_volatile() == owner {
-            place.write_volatile(value.cast_mut());
-        } else {
-            generation.write_volatile(0);
-            place.write_volatile(value.cast_mut());
-            generation.write_volatile(owner);
-        }
-    }
-    0
+pub extern "C" fn pthread_setspecific(key: Key, value: *const c_void) -> i32 {
+    keep(key, value.cast_mut().cast())
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn __velc_tsd_destructors() {
-    let base = unsafe { __velc_tsd_slots() };
+pub extern "C" fn __velc_tsd_destructors() {
     for round in 1..=ROUNDS {
         let mut called = false;
         for i in 0..KEYS {
-            let job = with_table(|table| {
-                let p = unsafe { slot(base, i) };
-                let s = unsafe { p.replace(EMPTY) };
-                if current(s.generation, OWNERS[i].load(Ordering::Relaxed)) && !s.value.is_null() {
-                    table.dtors[i].map(|d| (d, s.value))
-                } else {
-                    None
-                }
-            });
-            if let Some((dtor, value)) = job {
+            if let Some((dtor, value)) = take(&STATE, i) {
                 called = true;
-                // Callback may reenter TSD; no table reference or lock escapes.
-                unsafe { dtor(value) };
+                // SAFETY: the C caller gave the function for the values of this key. It
+                // may use keys again, since the lock is free.
+                unsafe { dtor(value.cast()) };
             }
         }
         if !keep_round(round, called) {
@@ -263,15 +355,16 @@ pub unsafe extern "C" fn __velc_tsd_destructors() {
 #[unsafe(no_mangle)]
 pub extern "C" fn __pthread_key_atfork(who: i32) {
     if who < 0 {
-        STATE.lock.close();
+        STATE.close();
     } else {
         // SAFETY: fork calls this in pairs.
-        unsafe { STATE.lock.reopen() };
+        unsafe { STATE.reopen() };
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn tss_create(out: *mut Key, dtor: Dtor) -> i32 {
+pub unsafe extern "C" fn tss_create(out: *mut Key, dtor: Option<Dtor>) -> i32 {
+    // SAFETY: the promise of the C caller.
     if unsafe { __pthread_key_create(out, dtor) } == 0 {
         0
     } else {
@@ -283,8 +376,8 @@ pub extern "C" fn tss_delete(key: Key) {
     __pthread_key_delete(key);
 }
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn tss_set(key: Key, value: *mut c_void) -> i32 {
-    if unsafe { pthread_setspecific(key, value) } == 0 {
+pub extern "C" fn tss_set(key: Key, value: *mut c_void) -> i32 {
+    if pthread_setspecific(key, value) == 0 {
         0
     } else {
         2
@@ -308,7 +401,3 @@ core::arch::global_asm!(
     .set tss_get, __velc_tsd_get
 "#
 );
-
-#[path = "../../velc-lock/src/lib.rs"]
-mod sleeping;
-use sleeping::Lock;
