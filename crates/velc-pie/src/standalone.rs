@@ -143,7 +143,7 @@ unsafe fn packed(at:usize) -> usize
 #[inline(always)]
 unsafe fn adjust(base:usize, elf:&Image, at:usize)
     requires
-        elf.valid(base), elf.rw.lo <= at, at as int + 8 <= elf.rw.hi,
+        elf.valid(base), elf.holds(at, 8),
         at as int + 8 <= elf.tags.lo || at >= elf.tags.hi,
 {
     let _=elf;
@@ -157,7 +157,7 @@ unsafe fn publish(base:usize, elf:&Image, data:&Rela, at:usize, value:usize)
     requires
         at > 0, at as int + 8 <= usize::MAX,
         elf.valid(base), data.info == RELATIVE, at as int == base as int + data.offset,
-        elf.rw.lo <= at, at as int + 8 <= elf.rw.hi,
+        elf.holds(at, 8),
         at as int + 8 <= elf.tags.lo || at >= elf.tags.hi,
         base as int + data.addend <= usize::MAX ==> value as int == base as int + data.addend,
         base as int + data.addend > usize::MAX ==> value as int + usize::MAX as int + 1 == base as int + data.addend,
@@ -222,6 +222,9 @@ fn map_at(base:usize,offset:usize,size:usize) -> (r:Option<Window>)
 struct Image {
     ro: Window,
     rw: Window,
+    /// The rest of the data, where the linker gave what is sealed later a
+    /// segment of its own.
+    more: Option<Window>,
     tags: Window,
     locked: Option<Window>,
 }
@@ -232,6 +235,7 @@ impl Image {
         &&& self.ro.valid()
         &&& self.ro.hi <= self.rw.lo
         &&& self.rw.contains(self.tags)
+        &&& self.more.is_some() ==> ANY_PROFILE && self.more.unwrap().valid() && self.rw.hi <= self.more.unwrap().lo
         &&& self.locked.is_some() || ANY_PROFILE
         &&& self.locked.is_some() ==> {
             let locked=self.locked.unwrap();
@@ -240,6 +244,20 @@ impl Image {
             &&& locked.hi % PAGE == 0
         }
         &&& (self.tags.hi - self.tags.lo) % 16 == 0
+    }
+    /// These bytes are in one of the writable segments.
+    spec fn holds(self, at:usize, n:int) -> bool {
+        ||| self.rw.lo <= at && at as int + n <= self.rw.hi
+        ||| self.more.is_some() && self.more.unwrap().lo <= at && at as int + n <= self.more.unwrap().hi
+    }
+    #[inline(always)]
+    fn writable(&self, w:Window) -> (r:bool)
+        ensures r ==> w.valid() && self.holds(w.lo, w.hi-w.lo)
+    {
+        self.rw.covers(w) || match self.more {
+            Some(more) => more.covers(w),
+            None => false,
+        }
     }
 }
 
@@ -252,13 +270,16 @@ unsafe fn image(base:usize, t:Window) -> (r:Option<Image>)
 {
     let mut at=t.lo;
     let mut ro=None;
-    let mut rw=None;
+    let mut rw:Option<Window>=None;
+    let mut more=None;
     let mut tags=None;
     let mut locked=None;
     while at < t.hi
         invariant
             t.lo <= at <= t.hi,
-            t.lo as int == base as int + 64, base >= PAGE
+            t.lo as int == base as int + 64, base >= PAGE,
+            rw.is_some() ==> rw.unwrap().valid(),
+            more.is_some() ==> ANY_PROFILE && more.unwrap().valid() && rw.is_some() && rw.unwrap().hi <= more.unwrap().lo,
         decreases t.hi-at
     {
         if t.hi-at<56 { return None; }
@@ -266,9 +287,15 @@ unsafe fn image(base:usize, t:Window) -> (r:Option<Image>)
         if p.kind==1 {
             if p.filesz>p.memsz {return None;}
             if p.flags & 2 != 0 {
-                if rw.is_some() || p.flags & 1 != 0 {return None;}
-                rw=map_at(base,p.vaddr,p.memsz);
-                if rw.is_none() {return None;}
+                if p.flags & 1 != 0 {return None;}
+                let Some(w)=map_at(base,p.vaddr,p.memsz) else {return None;};
+                match rw {
+                    None => {rw=Some(w);},
+                    Some(first) => {
+                        if !ANY_PROFILE || more.is_some() || w.lo<first.hi {return None;}
+                        more=Some(w);
+                    },
+                }
             } else if p.vaddr==0 {
                 if p.offset!=0 || ro.is_some()
                     || !(p.flags==4 || ANY_PROFILE && p.flags==5) {return None;}
@@ -301,7 +328,7 @@ unsafe fn image(base:usize, t:Window) -> (r:Option<Image>)
         _ if ANY_PROFILE => None,
         _ => return None,
     };
-    Some(Image{ro,rw,tags,locked})
+    Some(Image{ro,rw,more,tags,locked})
 }
 
 // Only a self-contained, non-IFUNC image is supported. No DT_NEEDED, JMPREL,
@@ -423,12 +450,12 @@ fn destination(base:usize, elf:&Image, data:&Rela) -> (r:Option<Window>)
         &&& d.lo as int == base as int + data.offset
         &&& d.hi as int == d.lo as int + 8
         &&& data.info==RELATIVE
-        &&& elf.rw.contains(d)
+        &&& d.valid() && elf.holds(d.lo, 8)
         &&& d.hi<=elf.tags.lo || d.lo>=elf.tags.hi
     }
 {
     let Some(d)=map_at(base,data.offset,8) else {return None;};
-    if data.info!=RELATIVE || !elf.rw.covers(d)
+    if data.info!=RELATIVE || !elf.writable(d)
         || d.hi>elf.tags.lo && d.lo<elf.tags.hi {
         return None;
     }
@@ -473,7 +500,7 @@ unsafe fn shift(base:usize, elf:&Image, at:usize) -> (r:bool)
     requires elf.valid(base)
 {
     let Some(d)=Window::from(at,8) else {return false;};
-    if !elf.rw.covers(d) || d.hi>elf.tags.lo && d.lo<elf.tags.hi {return false;}
+    if !elf.writable(d) || d.hi>elf.tags.lo && d.lo<elf.tags.hi {return false;}
     unsafe {adjust(base,elf,at)};
     true
 }

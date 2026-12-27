@@ -28,6 +28,7 @@ to execute untrusted images or install it as a system loader.
 
 musl starts every static PIE that a linker makes without special options, and
 so does this unit on AArch64: headers inside the text segment, no RELRO, no
-BIND_NOW, an executable stack, and RELR tables. Symbolic relocations, IFUNC and
-text relocations are still refused. `tests/aarch64/process/run.py` starts
-programs linked with 15 option sets under both libraries.
+BIND_NOW, an executable stack, RELR tables, and the two writable segments of
+lld. Symbolic relocations, IFUNC and text relocations are still refused.
+`tests/aarch64/process/run.py` starts programs linked with 21 option sets under
+both libraries.
