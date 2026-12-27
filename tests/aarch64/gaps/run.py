@@ -55,6 +55,7 @@ TESTS = {
     "points": [*NS, *ETC],
     "forks": [],
     "mounts": [],
+    "cookies": [],
     "blocks": [],
     "addrinfo": None,
     "accounts": [*NS, *RUN],
