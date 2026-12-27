@@ -8,6 +8,8 @@ mod allocator;
 mod block;
 #[path = "../../velc-contract/src/blocks.rs"]
 mod blocks;
+#[path = "../../velc-contract/src/errno.rs"]
+mod errno;
 #[cfg(verus_keep_ghost)]
 use block::Rest;
 mod guarded;

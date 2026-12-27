@@ -2,10 +2,11 @@
 //! that moves has its bytes before the old one goes.
 #[cfg(verus_keep_ghost)]
 use super::allocator::allocated;
-use super::allocator::{BASE_ALIGN, ENOMEM, allocate, retire, set_errno};
+use super::allocator::{BASE_ALIGN, ENOMEM, allocate, retire};
 use super::block::{Block, describe, hand_out, header_of, owner, remap};
 #[cfg(verus_keep_ghost)]
 use super::block::{Origin, carve};
+use super::errno::set_errno;
 #[cfg(verus_keep_ghost)]
 use super::memory::Mapping;
 use super::memory::{Header, copy};

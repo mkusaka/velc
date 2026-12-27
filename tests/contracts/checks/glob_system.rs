@@ -8,15 +8,6 @@ fn path(text: &[u8]) -> Path {
     p
 }
 
-check!(glob_errno, 5000, |d| {
-    let (x, y) = (d.number() as i32, d.number() as i32);
-    put_errno(x);
-    let mut e = Errno::new();
-    ensure!(e.get() == x);
-    e.set(y);
-    ensure!(e.get() == y && errno_now() == y);
-});
-
 check!(glob_directory, 500, |d| {
     ensure!(Dir::open(&path(b"/proc/self/nothing"), false).is_none() && errno_now() == 2);
     // The second argument asks for the present directory, whatever the path is.

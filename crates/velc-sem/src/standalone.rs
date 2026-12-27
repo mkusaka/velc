@@ -7,12 +7,15 @@ use core::{
     ptr,
     sync::atomic::{AtomicU32, Ordering::Relaxed},
 };
+use errno::set_errno;
 use vstd::{
     atomic::{PAtomicU32, PermissionU32},
     invariant::open_atomic_invariant,
     prelude::*,
 };
 
+#[path = "../../velc-contract/src/errno.rs"]
+mod errno;
 #[cfg(verus_keep_ghost)]
 #[path = "../../velc-lock/src/futex.rs"]
 mod futex;
@@ -77,7 +80,6 @@ unsafe extern "C" {
         e: usize,
         f: usize,
     ) -> usize;
-    fn __errno_location() -> *mut i32;
     /// Whether a handler without SA_RESTART was ever installed.
     static __velc_interrupts: AtomicU32;
 }
@@ -329,13 +331,11 @@ unsafe fn store(out: *mut i32, value: i32) {
 }
 
 /// Sets `errno`.
-#[verifier::external_body]
 fn fail(e: i32) -> (r: i32)
     requires e > 0,
     ensures r == -1,
 {
-    // SAFETY: the address is the calling thread's own errno.
-    unsafe { __errno_location().write(e) };
+    set_errno(e);
     -1
 }
 

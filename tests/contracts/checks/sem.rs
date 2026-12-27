@@ -19,7 +19,6 @@ check!(sem_objects, 10000, |d| {
     let n = d.pick(&[1, 0x7fff_ffff]);
     ensure!(kernel_wake(p.cast(), if flag == 0 { 1 } else { 129 }, n, tracked()) == 0 && d.kept(p.cast(), 0));
     let e = d.size(1, i32::MAX as usize) as i32;
-    ensure!(fail(e) == -1 && errno_now() == e);
     let out = d.place(1, 4, 4).cast::<i32>();
     d.remember();
     store(out, e);

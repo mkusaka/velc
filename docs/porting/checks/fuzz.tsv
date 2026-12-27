@@ -90,9 +90,6 @@ crates/velc-glob/src/standalone.rs:slot	fuzz	tests/fuzz glob	ok	aarch64 1/2 regi
 crates/velc-glob/src/system.rs:Dir::close	fuzz	tests/fuzz glob	ok	aarch64 1/1 regions
 crates/velc-glob/src/system.rs:Dir::open	fuzz	tests/fuzz glob	ok	aarch64 3/3 regions
 crates/velc-glob/src/system.rs:Dir::read	fuzz	tests/fuzz glob	ok	aarch64 2/2 regions
-crates/velc-glob/src/system.rs:Errno::get	fuzz	tests/fuzz glob	ok	aarch64 1/1 regions
-crates/velc-glob/src/system.rs:Errno::new	fuzz	tests/fuzz glob	ok	aarch64 1/1 regions
-crates/velc-glob/src/system.rs:Errno::set	fuzz	tests/fuzz glob	ok	aarch64 1/1 regions
 crates/velc-glob/src/system.rs:Handler::ask	fuzz	tests/fuzz glob	ok	aarch64 1/1 regions
 crates/velc-glob/src/system.rs:Pattern::free	fuzz	tests/fuzz glob	ok	aarch64 1/1 regions
 crates/velc-glob/src/system.rs:Pattern::matches	fuzz	tests/fuzz glob	ok	aarch64 1/1 regions
@@ -162,7 +159,6 @@ crates/velc-mo/src/standalone.rs:search_mid	fuzz	tests/fuzz mo	ok	aarch64 1/1 re
 crates/velc-mo/src/standalone.rs:step_search	fuzz	tests/fuzz mo	ok	aarch64 3/3 regions
 crates/velc-mo/src/standalone.rs:table_room	fuzz	tests/fuzz mo	ok	aarch64 2/2 regions
 crates/velc-net/src/sockets.rs:errno	fuzz	tests/fuzz dns	ok	aarch64 1/1 regions
-crates/velc-net/src/sockets.rs:set_errno	fuzz	tests/fuzz dns	ok	aarch64 1/1 regions
 crates/velc-net/src/wire.rs:decode16	fuzz	tests/fuzz dns	ok	aarch64 1/1 regions
 crates/velc-net/src/wire_names.rs:dn_skipname	fuzz	tests/fuzz dns	ok	aarch64 1/1 regions
 crates/velc-net/src/wire_names.rs:expand	fuzz	tests/fuzz dns	ok	aarch64 12/14 regions
@@ -204,7 +200,6 @@ crates/velc-netdb/src/standalone.rs:allocate	fuzz	tests/fuzz resolver	ok	aarch64
 crates/velc-netdb/src/standalone.rs:allocation_size	fuzz	tests/fuzz resolver	ok	aarch64 1/1 regions
 crates/velc-netdb/src/standalone.rs:build_sock	fuzz	tests/fuzz resolver	ok	aarch64 3/3 regions
 crates/velc-netdb/src/standalone.rs:count	fuzz	tests/fuzz resolver	ok	aarch64 1/1 regions
-crates/velc-netdb/src/standalone.rs:errno	fuzz	tests/fuzz resolver	ok	aarch64 1/1 regions
 crates/velc-netdb/src/standalone.rs:family_size	fuzz	tests/fuzz resolver	ok	aarch64 3/3 regions
 crates/velc-netdb/src/standalone.rs:fill	fuzz	tests/fuzz resolver	ok	aarch64 4/5 regions
 crates/velc-netdb/src/standalone.rs:freeaddrinfo	fuzz	tests/fuzz resolver	ok	aarch64 1/1 regions

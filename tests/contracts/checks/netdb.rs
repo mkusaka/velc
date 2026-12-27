@@ -2,14 +2,6 @@
 use super::*;
 use crate::pbt::*;
 
-check!(netdb_errno, 5000, |d| {
-    let (x, y) = (d.number() as i32, d.number() as i32);
-    put_errno(x);
-    ensure!(super::errno() == x);
-    super::set_errno(y);
-    ensure!(errno_now() == y);
-});
-
 /// The decimal text of an IPv4 address with a zero behind it.
 fn dotted(ip: [u8; 4]) -> ([u8; 16], usize) {
     let (mut text, mut n) = ([0; 16], 0);

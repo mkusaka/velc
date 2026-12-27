@@ -13,6 +13,8 @@
 //! supplies names from literals, /etc/hosts and DNS; there is no NSS.
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
+#[path = "../../velc-contract/src/errno.rs"]
+mod errno;
 #[path = "../../velc-contract/src/files.rs"]
 mod files;
 #[path = "../../velc-regex/src/heap.rs"]
@@ -32,6 +34,7 @@ use core::{
     ptr,
     sync::atomic::{AtomicUsize, Ordering},
 };
+use errno::{errno, set_errno};
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::MemContents;
@@ -64,7 +67,6 @@ unsafe extern "C" {
     fn connect(fd: i32, to: *const c_void, len: u32) -> i32;
     fn close(fd: i32) -> i32;
     fn pthread_setcancelstate(state: i32, old: *mut i32) -> i32;
-    fn __errno_location() -> *mut i32;
     /// The number of addresses, at least one, or a negative EAI code. `canon`
     /// receives the canonical name, empty for a null name.
     fn __velc_lookup_name(
@@ -191,16 +193,6 @@ impl Addr {
     };
 }
 verus! {
-#[verifier::external_body]
-fn errno()->i32 {
-    // SAFETY: the runtime owns an errno slot for every thread.
-    unsafe {__errno_location().read()}
-}
-#[verifier::external_body]
-fn set_errno(e:i32) {
-    // SAFETY: as for `errno`.
-    unsafe {__errno_location().write(e)}
-}
 /// The text before the terminator of a fixed buffer.
 fn terminated(b:&[u8])->(r:&[u8])
     ensures b.len()>0 ==> r.len()<b.len(),

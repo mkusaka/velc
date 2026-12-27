@@ -8,6 +8,7 @@ use core::{
     ffi::c_char,
     mem::{MaybeUninit, size_of},
 };
+use errno::{errno, set_errno};
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::MemContents;
@@ -26,7 +27,6 @@ pub struct Rusage {
 const _: () = assert!(size_of::<Rlimit>() == 16 && size_of::<Rusage>() == 272);
 
 unsafe extern "C" {
-    fn __errno_location() -> *mut i32;
     static mut __environ: Strings;
     fn getenv(name: *const c_char) -> *const c_char;
     fn execve(file: *const c_char, argv: Strings, env: Strings) -> i32;
@@ -107,7 +107,7 @@ fn ret(raw: usize) -> i32 {
     if e == 0 {
         raw as i32
     } else {
-        unsafe { __errno_location().write(e) };
+        set_errno(e);
         -1
     }
 }
@@ -171,19 +171,28 @@ verus! {
 spec fn string_in(room:Seq<MemContents<u8>>,n:int)->bool {
     0<n<=room.len() && room[n-1]==MemContents::Init(0u8) && forall|i:int|0<=i<n ==> (#[trigger] room[i]).is_init()
 }
-/// `execve` returns only if it fails. The result is errno.
+/// `execve` returns only if it fails.
 ///
 /// # Safety
 /// The arrays are vectors for `execve`.
 #[verifier::external_body]
-unsafe fn attempt(room:&Room<'_,u8>,Ghost(n):Ghost<int>,argv:Strings,env:Strings)->i32
+#[inline(always)]
+unsafe fn start(room:&Room<'_,u8>,Ghost(n):Ghost<int>,argv:Strings,env:Strings)
     requires string_in(room.all(),n),
 {
     // SAFETY: the precondition, and the contract.
-    unsafe {
-        execve(room.spot(0).cast(),argv,env);
-        __errno_location().read()
-    }
+    unsafe { execve(room.spot(0).cast(),argv,env); }
+}
+/// The result is errno, for `start` returned.
+///
+/// # Safety
+/// As for `start`.
+unsafe fn attempt(room:&Room<'_,u8>,Ghost(n):Ghost<int>,argv:Strings,env:Strings)->i32
+    requires string_in(room.all(),n),
+{
+    // SAFETY: the contract.
+    unsafe {start(room,Ghost(n),argv,env)};
+    errno()
 }
 /// How many bytes are before the next `c`.
 fn before(s:&[u8],from:usize,c:u8)->(r:usize)
@@ -241,7 +250,7 @@ pub unsafe extern "C" fn __execvpe(file: *const c_char, argv: Strings, env: Stri
     unsafe {
         let name = measured(file.cast());
         if before(name, 0, b'/') < name.len() {
-            __errno_location().write(2);
+            set_errno(2);
             return execve(file, argv, env);
         }
         let error = if name.is_empty() {
@@ -262,7 +271,7 @@ pub unsafe extern "C" fn __execvpe(file: *const c_char, argv: Strings, env: Stri
                 search::<4352>(path, name, limit, argv, env)
             }
         };
-        __errno_location().write(error);
+        set_errno(error);
     }
     -1
 }
@@ -296,6 +305,8 @@ pub unsafe extern "C" fn execvp(file: *const c_char, argv: Strings) -> i32 {
 
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
+#[path = "../../velc-contract/src/errno.rs"]
+mod errno;
 mod variadic;
 
 #[cfg(target_arch = "aarch64")]

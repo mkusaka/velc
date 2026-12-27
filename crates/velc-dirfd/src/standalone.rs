@@ -4,6 +4,8 @@
 mod caller;
 mod checks;
 mod directory;
+#[path = "../../velc-contract/src/errno.rs"]
+mod errno;
 #[path = "../../velc-regex/src/heap.rs"]
 mod heap;
 mod io;

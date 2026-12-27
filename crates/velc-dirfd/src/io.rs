@@ -1,4 +1,5 @@
 use crate::checks::{self, DupRoute};
+use crate::errno::set_errno;
 use crate::lifecycle::{self as state, Identity};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
@@ -6,7 +7,6 @@ use core::ffi::{c_char, c_int, c_void};
 use vstd::prelude::*;
 
 unsafe extern "C" {
-    pub(crate) fn __errno_location() -> *mut c_int;
     fn stat(path: *const c_char, output: *mut c_void) -> c_int;
     fn fstatat(fd: c_int, path: *const c_char, output: *mut c_void, flags: c_int) -> c_int;
 }
@@ -35,38 +35,12 @@ pub(crate) fn raw(n: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
 }
 verus! {
 /// Store errno. The result is -1.
-#[verifier::external_body]
 #[inline(always)]
 pub(crate) fn errno(e: i32) -> (r: isize)
     ensures r == -1,
 {
-    // SAFETY: errno of this thread.
-    unsafe { __errno_location().write(e) };
+    set_errno(e);
     -1
-}
-/// errno of this thread. Every call of C may change it.
-#[repr(transparent)]
-#[verifier::external_body]
-pub(crate) struct Errno(*mut i32);
-impl Errno {
-    #[verifier::external_body]
-    #[inline(always)]
-    pub(crate) fn new() -> Self {
-        // SAFETY: it has no precondition.
-        Self(unsafe { __errno_location() })
-    }
-    #[verifier::external_body]
-    #[inline(always)]
-    pub(crate) fn get(&self) -> i32 {
-        // SAFETY: errno of this thread.
-        unsafe { self.0.read() }
-    }
-    #[verifier::external_body]
-    #[inline(always)]
-    pub(crate) fn set(&mut self, e: i32) {
-        // SAFETY: errno of this thread.
-        unsafe { self.0.write(e) }
-    }
 }
 /// getdents64. The kernel writes only in the array. The result is a length or an error.
 #[verifier::external_body]

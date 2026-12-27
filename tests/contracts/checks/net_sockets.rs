@@ -2,12 +2,6 @@
 use super::*;
 use crate::pbt::*;
 
-check!(net_errno, 5000, |d| {
-    let e = d.number() as i32;
-    super::set_errno(e);
-    ensure!(errno_now() == e);
-});
-
 check!(pair_of_sockets, 1000, |d| {
     let place = d.place(0, 8, 4).cast::<i32>();
     d.remember();

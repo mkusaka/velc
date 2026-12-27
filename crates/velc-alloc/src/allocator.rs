@@ -16,13 +16,13 @@ use super::block::{Origin, carve};
 #[cfg(verus_keep_ghost)]
 use super::blocks::owns;
 use super::blocks::{Own, Place};
+use super::errno::{errno, set_errno};
 use super::memory::{Header, Mapping, map, unmap, zero};
 #[cfg(verus_keep_ghost)]
 use super::pool_logic::recycle_extent;
 use super::resize_tx::MUSL_SIZE_LIMIT;
 
 unsafe extern "C" {
-    fn __errno_location() -> *mut c_int;
     #[cfg_attr(test, link_name = "getauxval")]
     fn __getauxval(kind: usize) -> usize;
 }
@@ -34,12 +34,6 @@ broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
 pub(super) const ENOMEM: c_int = 12;
 const EINVAL: c_int = 22;
 pub(super) const BASE_ALIGN: usize = 16;
-
-#[verifier::external_body]
-pub(super) fn set_errno(code: c_int) {
-    // SAFETY: the native static startup initializes thread-local errno.
-    unsafe { __errno_location().write(code) };
-}
 
 /// A place for one unused mapping of one length.
 #[verifier::external_body]
@@ -363,7 +357,7 @@ pub unsafe extern "C" fn posix_memalign(out: *mut *mut c_void, align: usize, siz
     }
     let p = unsafe { public::aligned_alloc(align, size) };
     if p.is_null() {
-        return unsafe { __errno_location().read() };
+        return errno();
     }
     unsafe { out.write(p) };
     0

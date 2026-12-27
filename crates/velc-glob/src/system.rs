@@ -22,7 +22,6 @@ unsafe extern "C" {
     fn lstat(p: *const u8, s: *mut Status) -> i32;
     fn strndup(p: *const c_char, n: usize) -> *mut c_char;
     fn free(p: *mut c_void);
-    safe fn __errno_location() -> *mut i32;
 }
 #[cfg(target_arch = "x86_64")]
 const STAT_MODE: usize = 6;
@@ -41,11 +40,6 @@ pub struct Dir(*mut c_void);
 #[repr(transparent)]
 #[verifier::external_body]
 pub struct Pattern(*mut c_char);
-/// errno of this thread. A thread has one of these at a time only by convention; a value
-/// that was stored may change at every call of C.
-#[repr(transparent)]
-#[verifier::external_body]
-pub struct Errno(*mut i32);
 impl Dir {
     /// The directory at the path, or the current one.
     #[verifier::external_body]
@@ -99,25 +93,6 @@ impl Pattern {
     {
         // SAFETY: the copy is a block of the allocator, and this was its only owner.
         unsafe {free(self.0.cast())}
-    }
-}
-impl Errno {
-    #[verifier::external_body]
-    #[inline(always)]
-    pub fn new()->Self {Self(__errno_location())}
-    #[verifier::external_body]
-    #[inline(always)]
-    pub fn get(&self)->i32
-    {
-        // SAFETY: errno of this thread.
-        unsafe {*self.0}
-    }
-    #[verifier::external_body]
-    #[inline(always)]
-    pub fn set(&mut self,e:i32)
-    {
-        // SAFETY: errno of this thread.
-        unsafe {*self.0=e}
     }
 }
 /// The mode of the file at the path, behind symbolic links.

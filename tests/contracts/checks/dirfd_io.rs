@@ -2,15 +2,6 @@
 use super::*;
 use crate::pbt::*;
 
-check!(dirfd_errno, 5000, |d| {
-    let (x, y) = (d.number() as i32, d.number() as i32);
-    ensure!(super::errno(x) == -1 && errno_now() == x);
-    let mut e = Errno::new();
-    ensure!(e.get() == x);
-    e.set(y);
-    ensure!(e.get() == y && errno_now() == y);
-});
-
 check!(dirfd_entries, 1000, |d| {
     d.fill(0);
     let p = d.place(0, checks::DIR_CAP, 1);

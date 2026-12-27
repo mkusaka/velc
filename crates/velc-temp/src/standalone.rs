@@ -4,6 +4,8 @@
 mod caller;
 mod checks;
 mod entropy;
+#[path = "../../velc-contract/src/errno.rs"]
+mod errno;
 mod tempfile;
 
 #[cfg(target_arch = "aarch64")]

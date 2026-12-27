@@ -8,3 +8,6 @@ mod arch;
 
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
+
+#[path = "../../velc-contract/src/errno.rs"]
+mod errno;

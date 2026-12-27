@@ -16,9 +16,6 @@ fn link(fd: i32) -> [u8; 25] {
 }
 
 check!(descriptor_facts, 1000, |d| {
-    let e = d.number() as i32;
-    put_errno(e);
-    ensure!(super::errno() == e);
     let fd = c::open(c"/proc/self".as_ptr().cast(), 0x80000);
     let other = c::open(c"/".as_ptr().cast(), 0x80000);
     ensure!(!terminal(fd) && !terminal(-1));

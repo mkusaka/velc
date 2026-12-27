@@ -10,6 +10,8 @@ use core::{
 use vstd::prelude::*;
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
+#[path = "../../velc-contract/src/errno.rs"]
+mod errno;
 #[path = "../../velc-regex/src/heap.rs"]
 mod heap;
 mod lists;

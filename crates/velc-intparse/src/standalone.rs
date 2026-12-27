@@ -4,18 +4,17 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 //! C integer conversion on Linux x86_64 LP64.
 use core::ffi::{c_char, c_int, c_long, c_longlong, c_ulong, c_ulonglong};
+use errno::set_errno;
 use vstd::prelude::*;
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
+#[path = "../../velc-contract/src/errno.rs"]
+mod errno;
 mod scanner;
 use caller::{Room, string};
 #[cfg(verus_keep_ghost)]
 use caller::{lendable, place, pointing};
 type CodeUnit = u8;
-
-unsafe extern "C" {
-    fn __errno_location() -> *mut c_int;
-}
 
 verus! {
 spec fn byte_value(c: CodeUnit) -> int { c as int }
@@ -160,13 +159,6 @@ unsafe fn store_end(s:*const c_char, end:*mut *mut c_char, offset:usize)
     unsafe { Room::new(end,1) }.set(0,(s as *mut c_char).with_addr(s.addr().wrapping_add(offset)));
 }
 
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn store_errno(err:i32) {
-    // SAFETY: velc's CRT owns and initialized this thread-local cell.
-    unsafe { __errno_location().write(err) };
-}
-
 #[inline(never)]
 #[allow(clippy::cmp_null)] // Verus supports raw equality, not is_null here.
 unsafe fn convert<const SIGNED:bool>(s: *const c_char,end: *mut *mut c_char,base: c_int)->u64
@@ -186,7 +178,7 @@ unsafe fn convert<const SIGNED:bool>(s: *const c_char,end: *mut *mut c_char,base
 #[cold]
 #[inline(never)]
 unsafe fn report(err:i32,value:u64)->(r:u64) ensures r==value {
-    unsafe { store_errno(err) };
+    set_errno(err);
     value
 }
 

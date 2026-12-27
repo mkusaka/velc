@@ -386,7 +386,7 @@ trust = {
     # The C caller's promise and its memory, one address, what the kernel does and
     # cancellation.
     ("sem", "standalone"): {"live", "fresh", "place", "store", "deadline", "word", "kernel_wait", "kernel_wake",
-                            "cancel_state", "cancellation_point", "fail", "pause"},
+                            "cancel_state", "cancellation_point", "pause"},
     # The same for the locks. `Permission` is the right to change one word, and
     # `Queue` is the kernel's list of the threads that sleep on it.
     ("lock", "futex"): {"Queue", "kernel_wait", "kernel_wake"},
@@ -412,7 +412,7 @@ trust = {
     # The kernel, a copy, one address, and
     # what the orders of the atomics give to the thread that finds something:
     # the state in `guarded.rs` behind its lock, `Drawer` and `Berth`.
-    ("alloc", "allocator"): {"set_errno", "Drawer", "empty", "take", "put"},
+    ("alloc", "allocator"): {"Drawer", "empty", "take", "put"},
     ("alloc", "block"): {"remap"},
     ("alloc", "guarded"): {"Cell", "new", "open"},
     ("alloc", "memory"): {"Extent", "map", "unmap", "zero", "copy"},
@@ -425,7 +425,7 @@ trust = {
     # Images as the kernel mapped them, address space that nobody else has, and C strings.
     ("temp", "entropy"): {"kernel_fill"},
     # errno, the string of the C caller, open and mkdir.
-    ("temp", "tempfile"): {"errno", "last_errno", "writable", "attempt"},
+    ("temp", "tempfile"): {"writable", "attempt"},
     ("aio", "standalone"): {"Aiocb"},  # an opaque name for the control block of the C caller
     # malloc and free, the control blocks and the function of the C caller, and the thread that gets a batch.
     ("aio", "list"): {"obtain", "release", "listed", "outcome", "sleep", "begin", "delegate", "taken", "notify"},
@@ -469,15 +469,15 @@ trust = {
     ("resolver", "kernel"): {"cancelability", "last_error", "set_error", "clock", "new_socket", "give_up", "set_option",
                              "bind_to", "connect_to", "send_to", "receive_from", "send_two", "receive_two", "own_address",
                              "wait", "open", "read", "close_file"},
-    # errno, inet_ntop and if_indextoname, the lookups of the resolver unit, and the
+    # inet_ntop and if_indextoname, the lookups of the resolver unit, and the
     # calls that ask the kernel for a way to an address.
-    ("netdb", "standalone"): {"errno", "set_errno", "look_up", "reverse_name", "write_address", "interface", "datagrams",
+    ("netdb", "standalone"): {"look_up", "reverse_name", "write_address", "interface", "datagrams",
                               "cancelability", "connect_to", "discard"},
     ("netdb", "service"): {"unsigned", "signed"},  # strtoul and strtol
     ("netdb", "local"): {"open_file", "fill", "close_file"},  # /etc/services
-    # The struct tm of the C caller, errno, timegm, constant C strings, and the texts of
+    # The struct tm of the C caller, timegm, constant C strings, and the texts of
     # locales and time zones.
-    ("strftime", "standalone"): {"get", "offset", "zone", "seconds_of", "too_wide", "Key", "DAYS", "MONTHS", "HALVES",
+    ("strftime", "standalone"): {"get", "offset", "zone", "seconds_of", "Key", "DAYS", "MONTHS", "HALVES",
                                  "FORMATS", "words", "own_format"},
     ("strftime", "wide"): {"parse", "widen"},  # wcstoul and mbstowcs
     # Arrays and strings of the C caller, memcpy, an array that is known to have values,
@@ -488,30 +488,28 @@ trust = {
     # The storage of an item, the array of the C caller, and mbrtowc.
     ("scan", "text"): {"Block", "enlarge", "give_back", "Array", "array", "claim", "feed", "complete"},
     ("scan", "real"): {"room", "joined", "long_double", "narrower"},  # storage without a value, and velc-strtod
-    # Directory streams, fnmatch, a copied component, errno, the kind of a file, and the
+    # Directory streams, fnmatch, a copied component, the kind of a file, and the
     # function of the C caller.
-    ("glob", "system"): {"Dir", "Pattern", "Errno", "open", "read", "close", "new", "matches", "free", "get", "set",
-                         "mode", "there", "Handler", "ask"},
-    ("dirfd", "io"): {"errno", "Errno", "new", "get", "set", "entries"},  # errno and getdents64
+    ("glob", "system"): {"Dir", "Pattern", "open", "read", "close", "new", "matches", "free", "mode", "there", "Handler", "ask"},
+    ("dirfd", "io"): {"entries"},  # getdents64
     ("dirfd", "names"): {"Copied", "new", "free"},  # a copy of a record, from malloc to free
     ("dirfd", "scan"): {"Choice", "takes"},  # the function of the C caller
-    # errno, and 16 bytes at once on AArch64.
-    ("mb", "lib"): {"errno", "set_errno"},
+    # 16 bytes at once on AArch64.
     ("mb", "wide16_aarch64"): {"odd_marks", "zero_marks", "widen", "widen8", "widen4"},
     # Files and mappings of the kernel, errno, and the handle that a C caller has.
     ("cat", "standalone"): {"err", "e", "open_file", "close_file", "status", "fill", "Mapping", "region", "body", "protect",
                             "unmap", "given", "contents"},
     # The unit mo, and malloc and free with the only right to a block.
     ("cat", "gettext"): {"translation", "Block", "bytes", "bytes_mut", "block", "discard"},
-    ("execpath", "standalone"): {"attempt"},  # execve and errno
-    ("procfd", "standalone"): {"errno", "terminal", "target", "places"},  # errno, isatty, readlink, stat and fstat
+    ("execpath", "standalone"): {"start"},  # execve
+    ("procfd", "standalone"): {"terminal", "target", "places"},  # isatty, readlink, stat and fstat
     ("msg", "standalone"): {"send_one", "clear_pads"},  # one element of the array of the C caller
     ("net", "query"): {"clock"},  # clock_gettime
     ("net", "ether"): {"octet_at"},  # an octet of the C caller
     ("net", "legacy"): {"unsigned"},  # strtoul
     ("net", "sockmark"): {"ask"},  # ioctl
-    # errno, fcntl with a number, and socketpair.
-    ("net", "sockets"): {"set_errno", "control", "new_pair"},
+    # fcntl with a number, and socketpair.
+    ("net", "sockets"): {"control", "new_pair"},
     ("glob", "standalone"): {"wordfree_release_slot"},  # one C slot load + native free; allocation/lifetime is caller-owned
     # The promises of a C caller about its memory, C functions and the kernel.
     ("stdio", "buffer"): {"lend", "given", "valued", "copy", "copy_within", "zero", "kernel_read", "kernel_readv",
@@ -538,12 +536,10 @@ trust = {
                               "no_pointer", "null_text"},
     ("stdio", "wide_positional"): {"has_dollar"},
     ("stdio", "output_bounds"): {"ExFile"},
-    ("wintparse", "standalone"): {"store_errno"},
     # A literal, errno, the statics of functions that C calls not reentrant, and the units of the other methods.
     ("crypt", "common"): {"failed"},
     ("crypt", "des"): {"stored", "store"},
     ("crypt", "standalone"): {"shared", "elsewhere"},
-    ("intparse", "standalone"): {"store_errno"},
     # What musl takes for granted as well: the tables of a mapped object, records
     # that the kernel or the static linker made, C strings.
     ("ldso", "tables"): {"image", "image_with", "string"},

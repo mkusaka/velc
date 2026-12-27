@@ -11,6 +11,8 @@
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
 mod checks;
+#[path = "../../velc-contract/src/errno.rs"]
+mod errno;
 mod ether;
 mod ether_checked;
 mod ip;

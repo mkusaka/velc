@@ -4,7 +4,8 @@ use crate::checks::Buffer;
 #[cfg(verus_keep_ghost)]
 use crate::checks::entry;
 use crate::directory::{Dirent, closedir, next, opendir};
-use crate::io::{Errno, errno, raw, ret};
+use crate::errno::Errno;
+use crate::io::{errno, raw, ret};
 use crate::lifecycle::DirMeta;
 use crate::names::{LIMIT, Names};
 use core::ffi::{c_char, c_int, c_void};

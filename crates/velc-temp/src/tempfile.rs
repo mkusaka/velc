@@ -1,6 +1,10 @@
 #[cfg(verus_keep_ghost)]
 use crate::checks::Span;
-use crate::{caller::Room, checks};
+use crate::{
+    caller::Room,
+    checks,
+    errno::{errno as last_errno, set_errno},
+};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::ffi::{c_char, c_int, c_void};
@@ -8,7 +12,6 @@ use core::ptr;
 use vstd::prelude::*;
 
 unsafe extern "C" {
-    fn __errno_location() -> *mut c_int;
     fn __velc_syscall_cp(
         op: usize,
         a: usize,
@@ -74,22 +77,12 @@ pub unsafe extern "C" fn getrandom(buf: *mut c_void, n: usize, flags: u32) -> is
 
 verus! {
 
-#[verifier::external_body]
 #[inline(always)]
 fn errno(e: c_int) -> (r: c_int)
     ensures r == -1,
 {
-    // SAFETY: errno of this thread.
-    unsafe { __errno_location().write(e) };
+    set_errno(e);
     -1
-}
-
-/// errno of this thread. Nothing is claimed about its value.
-#[verifier::external_body]
-#[inline(always)]
-fn last_errno() -> c_int {
-    // SAFETY: errno of this thread.
-    unsafe { __errno_location().read() }
 }
 
 /// Fills the room with random bytes, or returns -1 and sets errno.

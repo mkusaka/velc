@@ -2,10 +2,12 @@
 #[cfg(verus_keep_ghost)]
 use super::path::MAX;
 use super::{
-    ABORT, MARK, NOESC, NOSPACE, descend, fm, keep,
+    ABORT, MARK, NOESC, NOSPACE, descend,
+    errno::Errno,
+    fm, keep,
     lists::{Frame, Matches, Stack},
     path::{Path, component, prefix},
-    system::{Dir, Errno, Pattern, Report, mode, there},
+    system::{Dir, Pattern, Report, mode, there},
 };
 use vstd::prelude::*;
 

@@ -2,12 +2,6 @@
 use super::*;
 use crate::pbt::*;
 
-check!(allocator_errno, 5000, |d| {
-    let e = d.number() as i32;
-    super::set_errno(e);
-    ensure!(errno_now() == e);
-});
-
 // One mapping at most lies in a drawer, and it comes out once.
 check!(drawer, 20000, |d| {
     let drawer = Drawer::empty(ghost());

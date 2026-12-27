@@ -1,6 +1,6 @@
 //! SysV x86-64 variadic argument vectors. For asynchronous callers, the
 //! uncommon large-vector path talks directly to the kernel, never malloc.
-use super::{__environ, __errno_location, Strings, execve, execvp, linux_errno, raw};
+use super::{__environ, Strings, execve, execvp, linux_errno, raw, set_errno};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::{arch::global_asm, ffi::c_char, ptr};
@@ -184,13 +184,13 @@ unsafe extern "C" fn __velc_exec_list(
     let mut n = 0usize;
     while !unsafe { arg(regs, stack, n) }.is_null() {
         if n >= 2147483646 {
-            unsafe { __errno_location().write(7) };
+            set_errno(7);
             return -1;
         }
         n += 1;
     }
     let Some((len, bytes, local)) = plan(n) else {
-        unsafe { __errno_location().write(7) };
+        set_errno(7);
         return -1;
     };
     let mut small = [ptr::null::<c_char>(); 16];
@@ -200,7 +200,7 @@ unsafe extern "C" fn __velc_exec_list(
         let addr = region(bytes as usize);
         let e = linux_errno(addr);
         if e != 0 {
-            unsafe { __errno_location().write(e) };
+            set_errno(e);
             return -1;
         }
         ptr::with_exposed_provenance_mut::<*const c_char>(addr)

@@ -16,12 +16,13 @@ check!(exec_attempt, 300, |d| {
     // This program, asked for a check that it does not have: it ends well at once.
     let argv = [c"x".as_ptr(), c"no-such-check".as_ptr(), core::ptr::null()];
     if wanted != 0 {
-        ensure!(attempt(&room, ghost(), argv.as_ptr(), argv.as_ptr().add(2)) == wanted);
+        start(&room, ghost(), argv.as_ptr(), argv.as_ptr().add(2));
+        ensure!(errno_now() == wanted);
         return Outcome::Good;
     }
     let pid = c::fork();
     if pid == 0 {
-        attempt(&room, ghost(), argv.as_ptr(), argv.as_ptr().add(2));
+        start(&room, ghost(), argv.as_ptr(), argv.as_ptr().add(2));
         c::_exit(9);
     }
     let mut status = -1;

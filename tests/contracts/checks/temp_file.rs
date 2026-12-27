@@ -2,11 +2,6 @@
 use super::*;
 use crate::pbt::*;
 
-check!(temp_errno, 5000, |d| {
-    let e = d.number() as i32;
-    ensure!(super::errno(e) == -1 && errno_now() == e && last_errno() == e);
-});
-
 check!(temp_template, 20000, |d| {
     let (p, n) = some_string(d, 0, 300);
     d.remember();

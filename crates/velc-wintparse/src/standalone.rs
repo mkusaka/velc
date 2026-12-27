@@ -2,9 +2,12 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 //! Native wchar_t integer conversions (both pinned built-in locales).
 use core::ffi::{c_int, c_long, c_longlong, c_ulong, c_ulonglong};
+use errno::set_errno;
 use vstd::prelude::*;
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
+#[path = "../../velc-contract/src/errno.rs"]
+mod errno;
 #[path = "../../velc-intparse/src/scanner.rs"]
 mod scanner;
 use caller::{Cells, Room, look, string};
@@ -12,9 +15,6 @@ use caller::{Cells, Room, look, string};
 use caller::{holds, inside, lendable, pointing, valued};
 
 type CodeUnit = i32;
-unsafe extern "C" {
-    fn __errno_location() -> *mut c_int;
-}
 
 verus! {
 /// What the C caller promises about the string and the place for its end, as far as it
@@ -156,11 +156,6 @@ unsafe fn store_end(s:*const CodeUnit,d:*mut *mut CodeUnit,i:usize)
     unsafe{Room::new(d,1)}.set(0,(s as *mut CodeUnit).with_addr(end));
 }
 
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn store_errno(e:c_int)
-{unsafe{__errno_location().write(e)}}
-
 #[inline(never)]
 #[allow(clippy::cmp_null)]
 unsafe fn convert<const SIGNED:bool>(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int)->u64
@@ -175,7 +170,7 @@ unsafe fn convert<const SIGNED:bool>(s:*const CodeUnit,end:*mut *mut CodeUnit,ba
         let offset=finish(start,Ghost(raw.len() as int),parsed.end);
         unsafe{store_end(s,end,offset)};
     }
-    if parsed.err!=0 {unsafe{store_errno(parsed.err)};}
+    if parsed.err!=0 {set_errno(parsed.err);}
     parsed.value
 }
 

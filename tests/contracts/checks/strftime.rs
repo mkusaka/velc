@@ -21,8 +21,6 @@ check!(date_members, 10000, |d| {
     tzset();
     (*p).zone = tzname[0];
     ensure!(date.zone().place() == tzname[0]);
-    too_wide();
-    ensure!(errno_now() == 34);
 });
 
 check!(date_seconds, 20000, |d| {

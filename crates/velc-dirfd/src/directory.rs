@@ -1,6 +1,7 @@
 use crate::caller::{Room, head, tail};
 use crate::checks::{self, Cursor, Fetch};
-use crate::io::{Errno, entries, errno, raw, ret, stat_mode};
+use crate::errno::Errno;
+use crate::io::{entries, errno, raw, ret, stat_mode};
 use crate::lifecycle::{self as state, DirMeta, Position};
 use crate::lock::Lock;
 use core::ffi::{c_char, c_int, c_void};

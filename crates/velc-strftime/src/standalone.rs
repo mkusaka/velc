@@ -11,11 +11,14 @@
 use core::ffi::{CStr, c_char, c_void};
 use core::marker::PhantomData;
 use core::ptr::null;
+use errno::set_errno;
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::MemContents;
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
+#[path = "../../velc-contract/src/errno.rs"]
+mod errno;
 use caller::{Room, Text, at, extent};
 #[path = "../../velc-mb/src/translate.rs"]
 mod translate;
@@ -42,7 +45,6 @@ const _: () = assert!(core::mem::offset_of!(Tm, dst) == 32 && core::mem::offset_
 unsafe extern "C" {
     fn __velc_current_zone_name(p: *const c_char) -> *const c_char;
     fn __velc_tm_seconds(tm: *const Tm) -> i64;
-    fn __errno_location() -> *mut i32;
 }
 verus! {
 fn slot(used:usize,n:usize)->(r:Option<usize>)
@@ -357,11 +359,9 @@ fn seconds_of(t:&Tm)->i64 {
 }
 
 /// Sets errno to ERANGE.
-#[verifier::external_body]
 #[inline(always)]
 fn too_wide() {
-    // SAFETY: the runtime owns an errno slot for every thread.
-    unsafe {__errno_location().write(34)}
+    set_errno(34)
 }
 
 /// The translation of a name in a locale, or the name.

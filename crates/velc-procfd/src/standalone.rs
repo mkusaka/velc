@@ -7,6 +7,7 @@ use core::{
     ffi::{c_char, c_void},
     mem::MaybeUninit,
 };
+use errno::{errno, set_errno};
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::MemContents;
@@ -18,7 +19,6 @@ struct Stat {
     tail: [MaybeUninit<u64>; 16],
 }
 unsafe extern "C" {
-    fn __errno_location() -> *mut i32;
     fn wait4(pid: i32, status: *mut i32, options: i32, usage: *mut c_void) -> i32;
     fn isatty(fd: i32) -> i32;
     fn stat(name: *const c_char, out: *mut Stat) -> i32;
@@ -104,11 +104,6 @@ spec fn string_in(room:Seq<MemContents<u8>>,n:int)->bool {
     0<=n<room.len() && room[n]==MemContents::Init(0u8) && forall|i:int|0<=i<n ==> (#[trigger] room[i]).is_init()
 }
 #[verifier::external_body]
-fn errno()->i32 {
-    // SAFETY: the runtime owns an errno slot for every thread.
-    unsafe {__errno_location().read()}
-}
-#[verifier::external_body]
 fn terminal(fd:i32)->bool {
     // SAFETY: no memory.
     unsafe {isatty(fd)!=0}
@@ -187,7 +182,7 @@ fn raw(n: usize, a: usize, b: usize, c: usize) -> usize {
     out
 }
 fn fail(e: i32) -> i32 {
-    unsafe { __errno_location().write(e) };
+    set_errno(e);
     -1
 }
 fn ret(r: usize) -> i32 {
@@ -277,6 +272,8 @@ mod arch;
 
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
+#[path = "../../velc-contract/src/errno.rs"]
+mod errno;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/procfd.rs"]

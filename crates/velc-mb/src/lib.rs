@@ -2,13 +2,11 @@
 #![cfg_attr(test, allow(dead_code))]
 #![allow(clippy::manual_range_contains)]
 use super::caller::{Room, Span, Text, extent};
+use super::errno::{errno, set_errno};
 use core::ptr::{null, null_mut};
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::MemContents;
-unsafe extern "C" {
-    fn __errno_location() -> *mut i32;
-}
 #[repr(C)]
 pub struct State {
     word: u32,
@@ -175,18 +173,6 @@ fn mode() -> bool {
     __ctype_get_mb_cur_max() > 1
 }
 verus! {
-#[verifier::external_body]
-#[inline(always)]
-fn errno()->i32 {
-    // SAFETY: the runtime owns an errno slot for every thread.
-    unsafe {__errno_location().read()}
-}
-#[verifier::external_body]
-#[inline(always)]
-fn set_errno(e:i32) {
-    // SAFETY: as in errno.
-    unsafe {__errno_location().write(e)}
-}
 #[inline(always)]
 fn err()->(r:usize)
     ensures r==ERR

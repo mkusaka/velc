@@ -2,12 +2,12 @@ use crate::caller::Room;
 #[cfg(verus_keep_ghost)]
 use crate::caller::lendable;
 use crate::checks;
+use crate::errno::set_errno;
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::ffi::{c_int, c_void};
 use vstd::prelude::*;
 unsafe extern "C" {
-    pub(crate) fn __errno_location() -> *mut c_int;
     fn __velc_syscall_cp(
         op: usize,
         a: usize,
@@ -53,14 +53,6 @@ pub(crate) fn errno(e: c_int) -> isize {
     -1
 }
 verus! {
-/// The one place of this unit that stores an error.
-#[verifier::external_body]
-#[inline(always)]
-fn set_errno(e: i32) {
-    // SAFETY: the runtime owns an errno slot for every thread.
-    unsafe { __errno_location().write(e) }
-}
-
 /// The C result of a raw one.
 #[inline(always)]
 fn ret(r: usize) -> (c: isize)

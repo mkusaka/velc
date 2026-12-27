@@ -12,7 +12,7 @@ for kind in ws offset overflow; do
     sp="$home/velc-intparse/src/scanner.rs"
     sed 's|../narrow/scanner.rs|../../velc-intparse/src/scanner.rs|' "$wide/standalone.rs" >"$fp"
     cp "$narrow/scanner.rs" "$sp"
-    ln -s "$root/crates/velc-caller" "$home/velc-caller"
+    ln -s "$root"/crates/velc-{caller,contract} "$home/"
     case "$kind" in
         ws) target=$fp; old='||c==0x85||'; new='||c==0x84||';;
         offset) target=$fp; old='if end==0{0}else{start+end}'; new='if end==0{start}else{start+end}';;
