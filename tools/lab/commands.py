@@ -32,16 +32,21 @@ def run(c):
         r = subprocess.run(["bash", "-euo", "pipefail", "-c", c], cwd=tree, capture_output=True, text=True, errors="replace",
                            stdin=subprocess.DEVNULL, timeout=float(os.environ.get("LIMIT", 600)))
         code, tail = r.returncode, (r.stdout[-1500:] + r.stderr[-2500:])
+        same = [x for x in r.stdout.splitlines() if x.startswith("same failure as musl:")]
     except subprocess.TimeoutExpired:
-        code, tail = "timeout", ""
+        code, tail, same = "timeout", "", []
     with lock:
-        done[c] = {"code": code, "seconds": round(time.time() - t, 1), "tail": tail if code else ""}
+        done[c] = {"code": code, "seconds": round(time.time() - t, 1), "tail": tail if code else "", "same failure as musl": same}
         print(code, done[c]["seconds"], c.replace("\n", " ")[:150], flush=True)
         json.dump(done, open(f"{out}.{os.getpid()}", "w"), indent=1); os.replace(f"{out}.{os.getpid()}", out)
 with cf.ThreadPoolExecutor(workers) as pool:
     list(pool.map(run, todo))
 bad = [c for c in todo if done[c]["code"] != 0]
-print(f"{len(todo)} commands, {len(todo) - len(bad)} pass, {len(bad)} fail")
+# Neither passed nor failed: the machine makes musl fail in the same way (tests/upstream/check.py).
+same = [c for c in todo if done[c]["code"] == 0 and done[c].get("same failure as musl")]
+print(f"{len(todo)} commands, {len(todo) - len(bad) - len(same)} pass, {len(bad)} fail" + (f", {len(same)} with the same failure as musl" if same else ""))
+for c in same:
+    print("\n".join(done[c]["same failure as musl"]))
 for c in bad:
     print(f"\n== {done[c]['code']} after {done[c]['seconds']} s: {c}\n{done[c]['tail']}")
 sys.exit(bool(bad) or not todo)

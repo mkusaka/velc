@@ -81,6 +81,63 @@ def diagnostic_verdict(report):
          for side in ("musl","velc"))
        for row in rows.values()))
 
+# The test gives its handler a stack of SIGSTKSZ. Where the processor has more
+# state to save, as AT_MINSIGSTKSZ tells, the kernel refuses this stack, so musl
+# fails as well. That is no pass: the report keeps "ok": false and names the
+# cases, and commands.py counts them apart. Every other result stays a failure.
+TEST_STACK = 8192
+AT_MINSIGSTKSZ = 51
+SMALL_STACK_LINES = (
+ "42: sigaltstack(&ss, 0) failed: Out of memory",
+ "24: signal handler was not invoked on the altstack",
+ "28: ss_flags is not SS_ONSTACK in the signal handler",
+)
+SAME_FAILURE = "same failure as musl:"
+def smallest_signal_stack():
+ words=memoryview(pathlib.Path("/proc/self/auxv").read_bytes()).cast("N")
+ return dict(zip(words[::2],words[1::2])).get(AT_MINSIGSTKSZ,0)
+def same_failures(report):
+ """The cases that fail as in musl on such a processor, or none if anything else is wrong."""
+ rows=report.get("cases",{})
+ same=[n for n in PLAN if n in ("sigaltstack:static","sigaltstack:dynamic") and report.get("suite")=="isolated-abi"
+     and report.get("smallest_signal_stack",0)>TEST_STACK and n in rows and set(rows[n])=={"musl","velc"}
+     and all(set(rows[n][v])==set(PHASES) and all(rows[n][v][p].get("ok") is True for p in ("compile","link","ownership"))
+       and rows[n][v]["run"].get("ok") is False and rows[n][v]["run"].get("returncode")==1
+       and rows[n][v]["run"].get("stderr")=="" and rows[n][v]["run"].get("stdout")==report.get("small_stack_output")
+       for v in ("musl","velc"))]
+ passed={"cases":{n:({v:{p:({"ok":True,"returncode":0,"stdout":"","stderr":""} if p=="run" else {"ok":True}) for p in PHASES} for v in ("musl","velc")} if n in same else row) for n,row in rows.items()}}
+ return same if verdict(passed) else []
+def same_failure_self_test():
+ import copy
+ text="".join(f"/x/src/regression/sigaltstack.c:{line}\n" for line in SMALL_STACK_LINES)
+ right={"ok":True,"returncode":0,"stdout":"","stderr":""}
+ good={"suite":"isolated-abi","smallest_signal_stack":11952,"small_stack_output":text,"cases":{n:{s:{p:(dict(right) if p=="run" else {"ok":True}) for p in PHASES} for s in ("musl","velc")} for n in PLAN}}
+ assert verdict(good) and same_failures(good)==[]
+ both=("sigaltstack:static","sigaltstack:dynamic")
+ for n in both:
+  for s in ("musl","velc"): good["cases"][n][s]["run"]={"ok":False,"returncode":1,"stdout":text,"stderr":""}
+ assert not verdict(good) and same_failures(good)==list(both)
+ other=next(n for n in PLAN if n not in both)
+ def small(r): r["smallest_signal_stack"]=TEST_STACK
+ def unknown(r): del r["smallest_signal_stack"]
+ def only_velc(r): r["cases"][both[0]]["musl"]["run"]=dict(right)
+ def only_musl(r): r["cases"][both[0]]["velc"]["run"]=dict(right)
+ def other_line(r): r["cases"][both[0]]["velc"]["run"]["stdout"]=text.replace(":28:",":29:")
+ def other_text(r):
+  for v in ("musl","velc"): r["cases"][both[0]][v]["run"]["stdout"]=text+"more\n"
+ def on_stderr(r): r["cases"][both[0]]["velc"]["run"]["stderr"]="more"
+ def code(r): r["cases"][both[0]]["velc"]["run"]["returncode"]=2
+ def timeout(r): r["cases"][both[0]]["velc"]["run"]={"ok":False,"error":"timeout"}
+ def not_owned(r): r["cases"][both[0]]["velc"]["ownership"]["ok"]=False
+ def omitted(r): del r["cases"][both[0]]
+ def another(r):
+  for v in ("musl","velc"): r["cases"][other][v]["run"]={"ok":False,"returncode":1,"stdout":text,"stderr":""}
+ changes=(small,unknown,only_velc,only_musl,other_line,other_text,on_stderr,code,timeout,not_owned,omitted,another)
+ for change in changes:
+  bad=copy.deepcopy(good); change(bad)
+  assert same_failures(bad)==[] and not verdict(bad),change.__name__
+ print(f"same failure as musl, negative controls: {len(changes)}/{len(changes)} rejected")
+
 def diagnostic_self_test():
  import copy
  good={"suite":"runtime-edge-diagnostic","cases":{
@@ -198,7 +255,7 @@ def main():
  check_known_diagnostics = a.suite=="runtime-edge-diagnostic"
  report_predicate = diagnostic_verdict if check_known_diagnostics else verdict
  if a.self_test:
-  (diagnostic_self_test if check_known_diagnostics else gate_self_test)();return 0
+  (diagnostic_self_test if check_known_diagnostics else same_failure_self_test if a.suite=="isolated-abi" else gate_self_test)();return 0
  if a.verify_report:return 0 if report_predicate(json.loads(a.verify_report.read_text())) else 1
  if not all(getattr(a,k) for k in ("src","musl","candidate","out")):p.error("need --src --musl --candidate --out")
  s,b,c,d=[getattr(a,k).resolve() for k in ("src","musl","candidate","out")]
@@ -217,6 +274,9 @@ def main():
  for k,(n,plugin) in PLAN.items(): report["cases"][k]=run_case(k,n,plugin,b,snap,s,d,a.negative_run)
  if ref!={name:sha(b/"lib"/name) for name in ref}:raise SystemExit("reference artifacts changed during replay")
  report["ok"]=verdict(report)
+ report["smallest_signal_stack"]=smallest_signal_stack()
+ report["small_stack_output"]="".join(f"{s/source('sigaltstack')}:{line}\n" for line in SMALL_STACK_LINES)
+ report["same_failure_as_musl"]=same=same_failures(report)
  if check_known_diagnostics: report["exact_expected_diagnostics"]=diagnostic_verdict(report)
  (d/"report.json").write_text(json.dumps(report,indent=2))
  for k,r in report["cases"].items():print(k,*(side+":"+"/".join(p for p,info in row.items() if not info["ok"]) for side,row in r.items()))
@@ -226,5 +286,8 @@ def main():
     if not info["ok"] and (info.get("stdout") or info.get("stderr")):print(f"{k} {side} {p}: exit {info.get('returncode')}\n{info['stdout']}{info['stderr']}".rstrip())
  if check_known_diagnostics and report["exact_expected_diagnostics"]:
   print("strptime: two known diagnostic roles matched; both runtime sides returned 1")
- return 0 if report_predicate(report) else 1
+ for n in same: print(SAME_FAILURE,n,f"(AT_MINSIGSTKSZ {report['smallest_signal_stack']}, stack of the test {TEST_STACK})")
+ passed=report_predicate(report)
+ if passed and not check_known_diagnostics: print(f"PASS upstream strict {a.suite} {c.name}")
+ return 0 if passed or same else 1
 if __name__=="__main__":raise SystemExit(main())
