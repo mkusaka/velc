@@ -25,8 +25,8 @@ check!(stream_underflow, 2000, |d| {
     let from = core::slice::from_raw_parts(d.place(0, n, 1), n);
     let p = reader(from, d.pick(&[0, 2]));
     let f = &*p.cast::<File>();
-    ensure!(to_read(f));
     let mut s = Stream::new(f);
+    ensure!(to_read(&mut s));
     ensure!(core::ptr::eq(s.buffer(), f.buffer()));
     for b in from {
         let c = match s.buffer().next() {
@@ -40,13 +40,13 @@ check!(stream_underflow, 2000, |d| {
     }
     ensure!(s.buffer().peek().is_empty() && s.underflow() == (-1, true) && !f.failed());
     // At its end the stream gives no more, and that is no error.
-    ensure!(!to_read(f) && !f.failed());
+    ensure!(!to_read(&mut s) && !f.failed());
     let e = d.number() as i32;
     ensure!(s.refuse(e) == -1 && errno_now() == e && f.failed());
     fclose(p);
     let (p, fd) = writer(0);
     let f = &*p.cast::<File>();
-    ensure!(if d.bool() { !to_read(f) } else { Stream::new(f).underflow() == (-1, false) });
+    ensure!(if d.bool() { !to_read(&mut Stream::new(f)) } else { Stream::new(f).underflow() == (-1, false) });
     ensure!(f.failed());
     fclose(p);
     c::close(fd);
@@ -65,7 +65,7 @@ check!(stream_pull, 2000, |d| {
     let n = d.size(0, 100);
     let from = core::slice::from_raw_parts(d.place(0, n, 1), n);
     let p = reader(from, d.pick(&[0, 2]));
-    let f = &*p.cast::<File>();
+    let f = &mut Stream::new(&*p.cast());
     ensure!(to_read(f));
     let most = d.size(1, 120);
     let to = d.place(1, most, 1);
@@ -76,7 +76,7 @@ check!(stream_pull, 2000, |d| {
     // The function of the program may claim more bytes than it was asked for, or an error.
     CLAIM = d.pick(&[-1, 0, 1, 2, 1000, isize::MIN, isize::MAX / 2]);
     let p = fopencookie(core::ptr::null_mut(), c"r".as_ptr().cast(), Functions { read: Some(liar), write: None, seek: None, close: None });
-    let f = &*p.cast::<File>();
+    let f = &mut Stream::new(&*p.cast());
     ensure!(to_read(f));
     d.remember();
     let r = pull(f, to, most, tracked());

@@ -68,7 +68,7 @@ check!(wide_collected, 5000, |d| {
         _ => Piece::Double(f64::to_bits(d.size(0, 1 << 50) as f64)),
     };
     let sp = if matches!(one, Piece::Double(_)) { Spec { conv: b'f', prec: Some(0), ..sp } } else { sp };
-    let mut out = Out::new(Target::Stream(&*p.cast::<File>()));
+    let mut out = Out::new(Target::Stream(Stream::new(&*p.cast())));
     ensure!(collected(&sp, &mut out, one) == Ok(()));
     // The same piece in an array, by functions that are proven but for the double.
     let mut room = [0xaa_u8; 400];

@@ -27,7 +27,7 @@ check!(scan_input, 2000, |d| {
     locale(utf);
     let (wide, n, all, len) = some_text(d, utf);
     let p = reader(&all[..len], d.pick(&[0, 2]));
-    let f = Input(p);
+    let f = Input::new(p.cast());
     for c in &wide[..n] {
         ensure!(f.get() == *c as u32);
         if d.bool() {
@@ -70,15 +70,15 @@ check!(scan_number, 5000, |d| {
     for dst in [to, null_mut()] {
         let p = reader(from, d.pick(&[0, 2]));
         let mut count = usize::MAX;
-        ensure!(Input(p).number(&spec, dst, &mut count) == 1 && count == used && Input(p).get() == u32::from(b'x'));
-        ensure!(Input(p).number(&spec, dst, &mut count) == -1 && count == used);
+        ensure!(Input::new(p.cast()).number(&spec, dst, &mut count) == 1 && count == used && Input::new(p.cast()).get() == u32::from(b'x'));
+        ensure!(Input::new(p.cast()).number(&spec, dst, &mut count) == -1 && count == used);
         fclose(p);
     }
     ensure!((0..bytes).all(|i| *to.add(i) == value.to_le_bytes()[i]) && d.kept(to, bytes));
     let p = reader(b" y", 0);
     let mut count = 77;
     d.remember();
-    ensure!(Input(p).number(&spec, to, &mut count) == 0 && count == 77 && d.kept(to, 0));
+    ensure!(Input::new(p.cast()).number(&spec, to, &mut count) == 0 && count == 77 && d.kept(to, 0));
     fclose(p);
 });
 

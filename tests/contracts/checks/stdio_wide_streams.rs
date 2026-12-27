@@ -22,13 +22,13 @@ check!(stream_character, 20000, |d| {
 check!(stream_piece, 2000, |d| {
     d.fill(0);
     let (p, fd) = writer(d.pick(&[0, 1, 2]));
-    let f = &*p.cast::<File>();
+    let f = &mut Stream::new(&*p.cast());
     let (n, m) = (d.size(0, 1024), d.size(0, 200));
     let text = core::slice::from_raw_parts(d.place(0, n + m, 1), n + m);
     ensure!(write_piece(f, &text[..n]) && write_piece(f, &text[n..]));
     ensure!(wrote(p, fd, text));
     let p = full();
-    ensure!(!write_piece(&*p.cast::<File>(), b"x"));
+    ensure!(!write_piece(&mut Stream::new(&*p.cast()), b"x"));
     fclose(p);
 });
 
@@ -37,21 +37,21 @@ check!(stream_next, 2000, |d| {
     locale(utf);
     let (wide, n, all, len) = some_text(d, utf);
     let p = reader(&all[..len], d.pick(&[0, 2]));
-    let f = &*p.cast::<File>();
+    let f = &mut Stream::new(&*p.cast());
     ensure!(!is_utf(f));
     for c in &wide[..n] {
         ensure!(next(f) == *c as u32 && is_utf(f) == utf);
         // The first use fixes the encoding.
         locale(!utf);
     }
-    ensure!(next(f) == WEOF && next(f) == WEOF && !f.failed());
+    ensure!(next(f) == WEOF && next(f) == WEOF && !f.file().failed());
     fclose(p);
     locale(utf);
     // What is no character: as in musl, only one that began well is an error of the stream,
     // and the byte that ends it stays.
     let p = reader(b"\xff\xc3x", 0);
-    let f = &*p.cast::<File>();
-    ensure!(next(f) == if utf { WEOF } else { 0xdfff } && !f.failed());
-    ensure!(next(f) == if utf { WEOF } else { 0xdfc3 } && f.failed() == utf && next(f) == 0x78);
+    let f = &mut Stream::new(&*p.cast());
+    ensure!(next(f) == if utf { WEOF } else { 0xdfff } && !f.file().failed());
+    ensure!(next(f) == if utf { WEOF } else { 0xdfc3 } && f.file().failed() == utf && next(f) == 0x78);
     fclose(p);
 });

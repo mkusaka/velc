@@ -326,50 +326,49 @@ crates/velc-stdio/src/arguments.rs:Args::long_double_bits	common	f5c8819fbe19	st
 crates/velc-stdio/src/arguments.rs:Args::pointer	common	b59571a31f99	stdio/argument_list	
 crates/velc-stdio/src/arguments.rs:Args::word	common	51f12a79ee08	stdio/argument_list	
 crates/velc-stdio/src/arguments.rs:error_text	common	8c3e26494e40	stdio/argument_error_text	
-crates/velc-stdio/src/arguments.rs:promised	common	6ea3fa026e29		proof only: the body does nothing, and the ensures repeats what the caller promised
+crates/velc-stdio/src/arguments.rs:promised	common	625ae354aa9b		proof only: the body does nothing, and the ensures repeats what the caller promised
 crates/velc-stdio/src/buffer.rs:Reader::call	common	117040b4fe40	stdio/stdio_reader	
 crates/velc-stdio/src/buffer.rs:copy	common	122b9957506d	stdio/stdio_copies	
 crates/velc-stdio/src/buffer.rs:copy_within	common	bfe1785e2180	stdio/stdio_copies	
-crates/velc-stdio/src/buffer.rs:given	common	d5a01baca079		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-stdio/src/buffer.rs:given	common	25da635ba2c3		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-stdio/src/buffer.rs:kernel_read	common	b9d4dfc1a7c4	stdio/stdio_kernel	
 crates/velc-stdio/src/buffer.rs:kernel_readv	common	b809a8177ba1	stdio/stdio_kernel	
 crates/velc-stdio/src/buffer.rs:kernel_writev	common	9f588b04b53b	stdio/stdio_kernel	
-crates/velc-stdio/src/buffer.rs:lend	common	9bc0f573ae5f		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-stdio/src/buffer.rs:lend	common	922a1957554e		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-stdio/src/buffer.rs:lent	common	57fb6422afb6	stdio/stdio_copies	
-crates/velc-stdio/src/buffer.rs:valued	common	e37981ba1953	stdio/stdio_copies	
+crates/velc-stdio/src/buffer.rs:valued	common	1a76fc02f225	stdio/stdio_copies	
 crates/velc-stdio/src/buffer.rs:zero	common	8831b66a621a	stdio/stdio_copies	
-crates/velc-stdio/src/memstream.rs:allocate	common	f98bd9e73cc0	stdio/memstream_blocks	
-crates/velc-stdio/src/memstream.rs:resize	common	0f3d3d088d10	stdio/memstream_blocks	
+crates/velc-stdio/src/memstream.rs:allocate	common	f52e1b716ef4	stdio/memstream_blocks	
+crates/velc-stdio/src/memstream.rs:resize	common	b5596c4368b2	stdio/memstream_blocks	
 crates/velc-stdio/src/narrow_wide.rs:last_error	common	2d1046d110f0	stdio/narrow_character	
-crates/velc-stdio/src/narrow_wide.rs:letter	common	d966c4013090		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-stdio/src/narrow_wide.rs:letters	common	8fb988948b4e		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-stdio/src/narrow_wide.rs:write_char	common	0a35bc2ed2dc	stdio/narrow_character	
-crates/velc-stdio/src/output_bounds.rs:buffer_of	common	c12a743a3cf0	stdio/stdio_character	
-crates/velc-stdio/src/output_bounds.rs:read_char	common	6addf440216a	stdio/stdio_character	
+crates/velc-stdio/src/narrow_wide.rs:letter	common	413df6996b57		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-stdio/src/narrow_wide.rs:letters	common	a8d6136990e4		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-stdio/src/narrow_wide.rs:locale	common	ff94270ff4a9		proof only: the promise that the locale stays; no value to compare
+crates/velc-stdio/src/narrow_wide.rs:write_char	common	483639bc7037	stdio/narrow_character	
 crates/velc-stdio/src/pos_printf.rs:has_dollar	common	e0d3113fb00d	stdio/narrow_dollar	
 crates/velc-stdio/src/reads.rs:Stream::buffer	common	91172c659048	stdio/stream_underflow	
 crates/velc-stdio/src/reads.rs:Stream::new	common	a4bd20be4462	stdio/stream_underflow	
 crates/velc-stdio/src/reads.rs:Stream::refuse	common	f4181b2493c0	stdio/stream_underflow	
 crates/velc-stdio/src/reads.rs:Stream::underflow	common	99b9bef8745c	stdio/stream_underflow	
 crates/velc-stdio/src/reads.rs:block	common	95c1611015ca		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-stdio/src/reads.rs:pull	common	1c52a0792243	stdio/stream_pull	
+crates/velc-stdio/src/reads.rs:pull	common	71ba0e2db203	stdio/stream_pull	
 crates/velc-stdio/src/reads.rs:resize	common	f72a88ba3b78	stdio/line_block	
-crates/velc-stdio/src/reads.rs:to_read	common	a78be0f017cd	stdio/stream_underflow stdio/stream_pull	
-crates/velc-stdio/src/sink.rs:Array::over	common	b73a1aeca32e	stdio/sink_over	
-crates/velc-stdio/src/sink.rs:broken	common	662361a8af85	stdio/sink_stream	
-crates/velc-stdio/src/sink.rs:claim	common	d273bcfb4ee6		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-stdio/src/sink.rs:grant	common	cf000f01f76b		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-stdio/src/reads.rs:to_read	common	4eecfd2fa7ab	stdio/stream_underflow stdio/stream_pull	
+crates/velc-stdio/src/sink.rs:broken	common	e16c31ec0394	stdio/sink_stream	
+crates/velc-stdio/src/sink.rs:claim	common	21fe898ff5a1		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-stdio/src/sink.rs:grant	common	a3252b13a44c		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-stdio/src/sink.rs:last_error	common	2d1046d110f0	stdio/sink_stream	
-crates/velc-stdio/src/sink.rs:others	common	3c1b61f98005		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-stdio/src/sink.rs:send	common	8dc17c002895	stdio/sink_stream	
-crates/velc-stdio/src/sink.rs:send_wide	common	fec36d6560ff	stdio/sink_stream	
+crates/velc-stdio/src/sink.rs:others	common	f24e30ec8cc3		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-stdio/src/sink.rs:printed	common	0397540b87a5		proof only: the promise of the C caller that its array has a place for the output; no body
+crates/velc-stdio/src/sink.rs:send	common	09921887a30d	stdio/sink_stream	
+crates/velc-stdio/src/sink.rs:send_wide	common	9ae7708575c6	stdio/sink_stream	
 crates/velc-stdio/src/sink.rs:set_bytes	common	dc0561281870	stdio/sink_set_bytes	
-crates/velc-stdio/src/sink.rs:started	common	867c481bee42	stdio/sink_stream	
+crates/velc-stdio/src/sink.rs:started	common	6d522ba8ae40	stdio/sink_stream	
+crates/velc-stdio/src/sink.rs:whole	common	6d246e3cbcc4	stdio/sink_over	
 crates/velc-stdio/src/stdio.rs:address	common	9cc3f25ae143	stdio/printed_address	
-crates/velc-stdio/src/stdio.rs:double	common	480f58d7b23d	stdio/printed_float	
-crates/velc-stdio/src/stdio.rs:long_double	common	292863df9219	stdio/printed_float	
+crates/velc-stdio/src/stdio.rs:double	common	cfb2316af405	stdio/printed_float	
+crates/velc-stdio/src/stdio.rs:long_double	common	b147334e6843	stdio/printed_float	
 crates/velc-stdio/src/wide_positional.rs:has_dollar	common	0d570dba1f1a	stdio/wide_dollar	
-crates/velc-stdio/src/wide_print.rs:array	common	d6a0fc6f0481		proof only: the body does nothing, and the ensures repeats what the caller promised
 crates/velc-stdio/src/wide_print.rs:collected	common	e14eeb4758cf	stdio/wide_collected	
 crates/velc-stdio/src/wide_print.rs:decode	common	1e8d4fc56c73	stdio/wide_decode	
 crates/velc-stdio/src/wide_print.rs:encodable	common	5c0dfe12f049	stdio/wide_encodable	
@@ -380,17 +379,18 @@ crates/velc-stdio/src/wide_print.rs:null_text	common	6a156aa77446	stdio/wide_con
 crates/velc-stdio/src/wide_print.rs:single	common	04f2291f7bbe	stdio/wide_decode	
 crates/velc-stdio/src/wide_print.rs:widened	common	965f837047a1	stdio/wide_encodable	
 crates/velc-stdio/src/wide_scan.rs:Input::get	common	2523466bcfea	stdio/scan_input	
-crates/velc-stdio/src/wide_scan.rs:Input::number	common	41941342a0db	stdio/scan_number	
+crates/velc-stdio/src/wide_scan.rs:Input::new	common	f8997ea1f83a	stdio/scan_input	
+crates/velc-stdio/src/wide_scan.rs:Input::number	common	51582b07511c	stdio/scan_number	
 crates/velc-stdio/src/wide_scan.rs:Input::unget	common	772be3f81cd8	stdio/scan_input	
 crates/velc-stdio/src/wide_scan.rs:encode	common	8c9fde7648ee	stdio/scan_characters	
-crates/velc-stdio/src/wide_scan.rs:enlarge	common	e278e5cdebdd	stdio/scan_storage	
+crates/velc-stdio/src/wide_scan.rs:enlarge	common	2fc55b663c34	stdio/scan_storage	
 crates/velc-stdio/src/wide_scan.rs:give_back	common	62026861e404	stdio/scan_storage	
 crates/velc-stdio/src/wide_scan.rs:no_memory	common	1b9bf14b30dc	stdio/scan_characters	
 crates/velc-stdio/src/wide_scan.rs:space	common	a26855f8e63d	stdio/scan_characters	
 crates/velc-stdio/src/wide_streams.rs:encode	common	4aefd0377f78	stdio/stream_character	
-crates/velc-stdio/src/wide_streams.rs:is_utf	common	5a75757c459b	stdio/stream_next	
-crates/velc-stdio/src/wide_streams.rs:next	common	1d881c4ddad1	stdio/stream_next	
-crates/velc-stdio/src/wide_streams.rs:write_piece	common	8262e8fb5390	stdio/stream_piece	
+crates/velc-stdio/src/wide_streams.rs:is_utf	common	300ae6b2121e	stdio/stream_next	
+crates/velc-stdio/src/wide_streams.rs:next	common	a28d9d047097	stdio/stream_next	
+crates/velc-stdio/src/wide_streams.rs:write_piece	common	6c962f67d03d	stdio/stream_piece	
 crates/velc-strftime/src/standalone.rs:Date::get	common	b70e2b247537	strftime/date_members	
 crates/velc-strftime/src/standalone.rs:Date::offset	common	340ef7e1f9cb	strftime/date_members	
 crates/velc-strftime/src/standalone.rs:Date::zone	common	99411eb8dcf8	strftime/date_members	

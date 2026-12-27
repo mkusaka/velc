@@ -18,10 +18,8 @@ check!(sink_over, 5000, |d| {
     d.fill(0);
     let at = d.place(0, 4 * n, 4);
     d.remember();
-    let a = Array::over(core::slice::from_raw_parts_mut(at.cast::<i32>(), n));
-    ensure!(a.at == at.cast() && a.cap() == n);
-    let a = Array::over(core::slice::from_raw_parts_mut(at, 4 * n));
-    ensure!(a.at == at && a.cap() == 4 * n && d.kept(at, 0));
+    ensure!(whole(core::slice::from_raw_parts_mut(at.cast::<i32>(), n)).0 == at.cast());
+    ensure!(whole(core::slice::from_raw_parts_mut(at, 4 * n)).0 == at && d.kept(at, 0));
 });
 
 check!(sink_stream, 2000, |d| {
@@ -33,7 +31,8 @@ check!(sink_stream, 2000, |d| {
     d.fill(0);
     let mode = d.pick(&[0, 1, 2]);
     let (p, fd) = writer(mode);
-    let f = &*p.cast::<File>();
+    let mut stream = Stream::new(&*p.cast());
+    let f = &mut stream;
     ensure!(!broken(f) && !started(f));
     let (mut want, mut n) = ([0; 1200], 0);
     for _ in 0..d.size(0, 6) {
@@ -58,7 +57,7 @@ check!(sink_stream, 2000, |d| {
     }
     ensure!(wrote(p, fd, &want[..n]));
     let p = full();
-    let f = &*p.cast::<File>();
+    let f = &mut Stream::new(&*p.cast());
     if d.bool() { send(f, b"x") } else { send_wide(f, 0x78) }
     ensure!(broken(f));
     fclose(p);

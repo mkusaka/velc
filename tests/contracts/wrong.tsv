@@ -37,7 +37,7 @@ temp/temp_attempt	crates/velc-temp/src/tempfile.rs	mkdir(name, checks::DIR_MODE)
 temp/temp_template	crates/velc-temp/src/tempfile.rs	strlen(at) + 1	strlen(at)	both
 stdio/sink_set_bytes	crates/velc-stdio/src/sink.rs	ptr::write_bytes(at.add(k),b,n)	ptr::write_bytes(at.add(k),b,n+1)	both
 stdio/argument_list	crates/velc-stdio/src/arguments.rs	{self.0.word()}	{self.0.double_bits()}	both
-stdio/stream_pull	crates/velc-stdio/src/reads.rs	f.pull(to, n)	f.pull(to, n + 1)	both
+stdio/stream_pull	crates/velc-stdio/src/reads.rs	f.0.pull(to, n)	f.0.pull(to, n + 1)	both
 stdio/wide_decode	crates/velc-stdio/src/wide_print.rs	{b<128}	{b<=128}	both
 stdio/scan_storage	crates/velc-stdio/src/wide_scan.rs	*cap=n;	*cap=n-1;	both
 stdio/printed_float	crates/velc-stdio/src/stdio.rs	sp.floating(out,bits,true)	sp.floating(out,bits^1,true)	both
