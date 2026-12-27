@@ -11,9 +11,10 @@ Functions that Rust exports from one crate to another keep a mangled name with
 default visibility. They are private to velc, so every member hides them.
 
 Section contents are copied unchanged. A relocation against a local symbol of
-another member goes through a hidden symbol at the start of that section. The
-split is a trusted build step: `split` checks that each section is placed and
-that no relocation is lost, and the archive tests exercise the result.
+another member goes through a hidden symbol at the same place, and keeps its
+addend: in the global offset table an addend counts from the slot, not from the
+symbol. The split is a trusted build step: `split` checks that each section is
+placed and that no relocation is lost, and the archive tests exercise the result.
 """
 import collections
 import struct
@@ -179,12 +180,12 @@ def split(unit, blob, keep=frozenset()):
     for i in content:
         members[owner[i]].append(i)
     placed, moved, result = set(), 0, {}
-    entry = {}  # sections that other members reach through a hidden symbol
+    entry = collections.defaultdict(dict)  # {section: {offset: hidden symbol}} that other members reach
     for i in content:
         for r in o.relas[i]:
             s = o.symbols[r.symbol]
             if s.bind == LOCAL and s.shndx != UNDEF and owner[s.shndx] != owner[i]:
-                entry[s.shndx] = f"__velc_{unit}_section_{s.shndx}"
+                entry[s.shndx][s.value] = f"__velc_{unit}_section_{s.shndx}" + (f"_{s.value:x}" if s.value else "")
     for key, own in members.items():
         own = list(own)
         if key:
@@ -196,7 +197,8 @@ def split(unit, blob, keep=frozenset()):
                 symbols[n] = s._replace(shndx=number[s.shndx])
         for i in own:
             if i in entry and owner[i] == key:
-                symbols["entry", i] = Symbol(entry[i], GLOBAL, T_NOTYPE, HIDDEN, number[i], 0, 0)
+                for value, name in entry[i].items():
+                    symbols["entry", i, value] = Symbol(name, GLOBAL, T_NOTYPE, HIDDEN, number[i], value, 0)
 
         def translate(relas):
             out = []
@@ -210,9 +212,9 @@ def split(unit, blob, keep=frozenset()):
                     symbols[r.symbol] = Symbol(s.name, bind, T_NOTYPE, s.other, UNDEF, 0, 0)
                     out.append(r)
                 else:
-                    name = entry[s.shndx]
-                    symbols["far", s.shndx] = Symbol(name, GLOBAL, T_NOTYPE, HIDDEN, UNDEF, 0, 0)
-                    out.append(r._replace(symbol=("far", s.shndx), addend=r.addend + s.value))
+                    far = "far", s.shndx, s.value
+                    symbols[far] = Symbol(entry[s.shndx][s.value], GLOBAL, T_NOTYPE, HIDDEN, UNDEF, 0, 0)
+                    out.append(r._replace(symbol=far))
             return out
         for i in own:
             s = o.sections[i]
