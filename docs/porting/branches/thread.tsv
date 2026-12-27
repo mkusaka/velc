@@ -18,9 +18,9 @@ src/thread/clone.c:__clone	velc-clone/src/standalone.rs:clone	0	same	tests/aarch
 src/thread/aarch64/clone.s:__clone	velc-clone/src/standalone.rs:clone	0	same	tests/aarch64/gaps/clone.c	pthread_create has a copy of its own in clone_aarch64.S
 src/thread/x86_64/clone.s:__clone	velc-clone/src/standalone.rs:clone	0	same	tests/aarch64/gaps/clone.c	run by CI only
 src/thread/default_attr.c:__default_stacksize	velc-pattr/src/standalone.rs:default_stack	0	same	tests/aarch64/dynamic/cases.py stack_sources	the program, its libraries, LD_PRELOAD and dlopen raise it alike
-src/thread/lock_ptc.c:__inhibit_ptc	velc-rt/src/loaded.rs:__velc_threads_enter	0	same	tests/aarch64/dynamic/cases.py	AArch64; x86-64 has the start of velc-loader
-src/thread/lock_ptc.c:__acquire_ptc	velc-rt/src/loaded.rs:__velc_threads_enter	0	same	tests/aarch64/dynamic/cases.py	AArch64; x86-64 has the start of velc-loader
-src/thread/lock_ptc.c:__release_ptc	velc-rt/src/loaded.rs:__velc_threads_leave	0	same	tests/aarch64/dynamic/cases.py	AArch64; x86-64 has the start of velc-loader
+src/thread/lock_ptc.c:__inhibit_ptc	velc-rt/src/loaded.rs:__velc_threads_enter	0	same	tests/aarch64/dynamic/cases.py	both targets use velc-ldso
+src/thread/lock_ptc.c:__acquire_ptc	velc-rt/src/loaded.rs:__velc_threads_enter	0	same	tests/aarch64/dynamic/cases.py	both targets use velc-ldso
+src/thread/lock_ptc.c:__release_ptc	velc-rt/src/loaded.rs:__velc_threads_leave	0	same	tests/aarch64/dynamic/cases.py	both targets use velc-ldso
 src/thread/call_once.c:call_once	velc-wait/src/c11.rs:call_once	0	same	tests/thread/c11.c	
 src/thread/cnd_broadcast.c:cnd_broadcast	velc-wait/src/c11.rs:cnd_broadcast	0	same	tests/thread/c11.c	
 src/thread/cnd_destroy.c:cnd_destroy	velc-wait/src/c11.rs:cnd_destroy	0	same	tests/thread/c11.c	
