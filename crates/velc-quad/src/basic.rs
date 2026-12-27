@@ -63,10 +63,17 @@ fn current(x: Q, inexact: u32) -> Q {
         _ => false,
     })
 }
+/// musl compares with zero first here, which is invalid for a signaling NaN.
+fn compared(x: Q) -> Q {
+    let _ = x == Q::ZERO;
+    x
+}
 pub fn ceil(x: Q) -> Q {
+    let x = compared(x);
     integral(x, INEXACT, |_, _, _| !x.sign())
 }
 pub fn floor(x: Q) -> Q {
+    let x = compared(x);
     integral(x, INEXACT, |_, _, _| x.sign())
 }
 pub fn trunc(x: Q) -> Q {

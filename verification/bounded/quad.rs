@@ -174,11 +174,22 @@ fn directed(mode: u32, x: Q) -> To {
     }
 }
 fn integral(f: fn(Q) -> Q, to: fn(u32, Q) -> To, signals: bool) {
+    integral_or(f, to, signals, 0);
+}
+/// `nan` is raised for a signaling NaN.
+fn integral_or(f: fn(Q) -> Q, to: fn(u32, Q) -> To, signals: bool, nan: u32) {
     // A NaN comes back as it is.
     let (mode, x) = (any_mode(), Q(kani::any()));
     let (r, (want, inexact)) = (f(x), integer(x, to(mode, x)));
     assert!(r.0 == want);
-    assert!(unsafe { FLAGS } == if inexact && signals { soft::INEXACT } else { 0 });
+    let flags = if inexact && signals {
+        soft::INEXACT
+    } else if x.is_nan() && x.0 & 1 << 111 == 0 {
+        nan
+    } else {
+        0
+    };
+    assert!(unsafe { FLAGS } == flags);
 }
 macro_rules! exact {
     ($($name:ident $body:block)*) => {$(
@@ -193,8 +204,8 @@ macro_rules! exact {
 }
 // Every value in every rounding mode, with the exceptions of numbers.
 exact! {
-    floor { integral(basic::floor, |_, x| if x.sign() { To::Away } else { To::Zero }, true); }
-    ceil { integral(basic::ceil, |_, x| if x.sign() { To::Zero } else { To::Away }, true); }
+    floor { integral_or(basic::floor, |_, x| if x.sign() { To::Away } else { To::Zero }, true, soft::INVALID); }
+    ceil { integral_or(basic::ceil, |_, x| if x.sign() { To::Zero } else { To::Away }, true, soft::INVALID); }
     trunc { integral(basic::trunc, |_, _| To::Zero, true); }
     round { integral(basic::round, |_, _| To::Half, true); }
     rint { integral(basic::rint, directed, true); }
