@@ -216,6 +216,7 @@ static-tests: build fallback libc-test-source
 	bash tests/atfork/check.sh target/velc
 	bash tests/perror/check.sh target/velc
 	bash tests/uchar/check.sh target/velc
+	source tools/env.sh; bash tests/same-as-musl/check.sh target/velc "$$MUSL_PREFIX"
 	bash tests/alloc/burst.sh target/velc
 	bash tests/sort-adaptive/check.sh target/velc
 	bash tests/shared-wait/check.sh target/velc
