@@ -4,28 +4,42 @@
 
 use core::ffi::{c_char, c_int, c_long, c_void};
 use core::mem::MaybeUninit;
-use core::ptr::{addr_of, addr_of_mut, null, null_mut};
+use core::ptr::{null, null_mut};
+use core::sync::atomic::{AtomicI32, AtomicI64, AtomicPtr, AtomicU8, Ordering::Relaxed};
 use vstd::prelude::*;
+#[path = "../../velc-caller/src/lib.rs"]
+mod caller;
 mod tzif;
+use caller::{Text, measured};
 
+/// The `struct tm` of the caller, whose members need not have a value.
 #[repr(C)]
 struct Tm {
-    sec: c_int,
-    min: c_int,
-    hour: c_int,
-    mday: c_int,
-    mon: c_int,
-    year: c_int,
-    wday: c_int,
-    yday: c_int,
-    isdst: c_int,
-    gmtoff: c_long,
-    zone: *const c_char,
+    /// Second, minute, hour, day, month, year, day of the week and of the year.
+    date: [MaybeUninit<c_int>; 8],
+    isdst: MaybeUninit<c_int>,
+    gmtoff: MaybeUninit<c_long>,
+    zone: MaybeUninit<*const c_char>,
 }
+impl Tm {
+    const NEW: Self = Self {
+        date: [MaybeUninit::uninit(); 8],
+        isdst: MaybeUninit::uninit(),
+        gmtoff: MaybeUninit::uninit(),
+        zone: MaybeUninit::uninit(),
+    };
+}
+const _: () = assert!(
+    core::mem::size_of::<Tm>() == 56
+        && core::mem::align_of::<Tm>() == 8
+        && core::mem::offset_of!(Tm, isdst) == 32
+        && core::mem::offset_of!(Tm, gmtoff) == 40
+        && core::mem::offset_of!(Tm, zone) == 48
+);
 
 unsafe extern "C" {
     fn getenv(name: *const c_char) -> *mut c_char;
-    fn __getauxval(key: usize) -> usize;
+    safe fn __getauxval(key: usize) -> usize;
     fn __errno_location() -> *mut c_int;
     fn __gmtime_r(time: *const c_long, out: *mut Tm) -> *mut Tm;
     fn __asctime_r(tm: *const Tm, buf: *mut c_char) -> *mut c_char;
@@ -526,17 +540,44 @@ fn add_offset(t:i64,east:i64)->(o:i64)
 // tzname and the zone of a tm point at these names or into the mapped file,
 // as in the reference, so an old tm follows a later change of TZ.
 #[unsafe(no_mangle)]
-static mut __tzname: [*const c_char; 2] = [null(); 2];
+static __tzname: [AtomicPtr<c_char>; 2] = [const { AtomicPtr::new(null_mut()) }; 2];
 #[unsafe(no_mangle)]
-static mut __timezone: c_long = 0;
+static __timezone: AtomicI64 = AtomicI64::new(0);
 #[unsafe(no_mangle)]
-static mut __daylight: c_int = 0;
-static mut NAMES: [[u8; 7]; 2] = [[0; 7]; 2];
+static __daylight: AtomicI32 = AtomicI32::new(0);
+static NAMES: [[AtomicU8; 7]; 2] = [const { [const { AtomicU8::new(0) }; 7] }; 2];
 #[unsafe(export_name = "__velc_timezone_lock")]
 static LOCK: sleeping::Lock = sleeping::Lock::new();
-static mut SAVED: MaybeUninit<Tm> = MaybeUninit::uninit();
+static mut SAVED: Tm = Tm::NEW;
 
-type Locked = sleeping::Guard<'static>;
+struct Lock;
+impl Lock {
+    fn take() -> Self {
+        LOCK.acquire();
+        Self
+    }
+    /// What the lock protects.
+    #[inline(always)]
+    fn zone(&mut self) -> &mut Zone {
+        let zone = &raw mut ZONE;
+        // SAFETY: only here, by the owner of the lock, and this borrows it.
+        unsafe { &mut *zone }
+    }
+}
+/// The names of the zone, which the program may change.
+#[inline(always)]
+fn public_names() -> [*const c_char; 2] {
+    [
+        __tzname[0].load(Relaxed).cast_const(),
+        __tzname[1].load(Relaxed).cast_const(),
+    ]
+}
+impl Drop for Lock {
+    #[inline(always)]
+    fn drop(&mut self) {
+        LOCK.release();
+    }
+}
 /// Close the lock for fork (-1), then open it in the parent (0) or child (1).
 #[unsafe(no_mangle)]
 extern "C" fn __velc_timezone_fork_gate(phase: i32) {
@@ -550,9 +591,8 @@ extern "C" fn __velc_timezone_fork_gate(phase: i32) {
 core::arch::global_asm!(".hidden __velc_timezone_fork_gate");
 
 fn set_errno(e: c_int) {
-    unsafe {
-        __errno_location().write(e);
-    }
+    // SAFETY: the runtime owns one slot for each thread.
+    unsafe { __errno_location().write(e) };
 }
 
 /// One mapped zone file. The bytes stay valid until TZ changes.
@@ -598,11 +638,6 @@ struct ZoneChoice {
     opposite: i64,
 }
 
-fn text_of<'a>(p: *const c_char) -> &'a [u8] {
-    // SAFETY: getenv gives null or live terminated storage.
-    unsafe { core::ffi::CStr::from_ptr(p) }.to_bytes()
-}
-
 /// Map a whole file. Failures leave their errno, as in the reference.
 fn map_file(path: &[&[u8]]) -> Option<&'static [u8]> {
     const FLAGS: c_int = 0x80000 | 0x800; // O_CLOEXEC | O_NONBLOCK | O_RDONLY
@@ -616,27 +651,42 @@ fn map_file(path: &[&[u8]]) -> Option<&'static [u8]> {
     if used >= name.len() {
         return None;
     }
-    // SAFETY: the terminated name and the local stat buffer are live.
-    unsafe {
-        let fd = open(name.as_ptr().cast(), FLAGS);
-        if fd < 0 {
-            return None;
-        }
-        // struct stat is 144 bytes on x86_64 and 128 on AArch64; st_size is
-        // the seventh word on both.
-        let mut stat = [0u64; 18];
-        let mut found = None;
-        if fstat(fd, stat.as_mut_ptr()) == 0 {
-            let [_, _, _, _, _, _, size, ..] = stat;
-            let size = size as usize;
-            let at = mmap(null_mut(), size, 1, 1, fd, 0);
-            if at.addr() != usize::MAX {
-                found = Some(core::slice::from_raw_parts(at.cast_const().cast(), size));
-            }
-        }
-        close(fd);
-        found
+    let fd = open_file(&name, FLAGS)?;
+    let found = size_of_file(fd).and_then(|size| map(fd, size));
+    // SAFETY: this function opened the descriptor.
+    unsafe { close(fd) };
+    found
+}
+fn open_file(name: &[u8; TEXT + 32], flags: c_int) -> Option<c_int> {
+    // SAFETY: `map_file` leaves a zero at the end of the name.
+    let fd = unsafe { open(name.as_ptr().cast(), flags) };
+    (fd >= 0).then_some(fd)
+}
+fn size_of_file(fd: c_int) -> Option<usize> {
+    // struct stat is 144 bytes on x86_64 and 128 on AArch64; st_size is the
+    // seventh word on both.
+    let mut stat = [0u64; 18];
+    // SAFETY: the array has room for a struct stat.
+    let r = unsafe { fstat(fd, stat.as_mut_ptr()) };
+    let [_, _, _, _, _, _, size, ..] = stat;
+    (r == 0).then_some(size as usize)
+}
+fn map(fd: c_int, size: usize) -> Option<&'static [u8]> {
+    // SAFETY: a new mapping, at a place that the kernel chooses.
+    let at = unsafe { mmap(null_mut(), size, 1, 1, fd, 0) };
+    if at.addr() == usize::MAX {
+        return None;
     }
+    // SAFETY: the kernel mapped so many bytes, and only `unmap` takes them away.
+    Some(unsafe { core::slice::from_raw_parts(at.cast_const().cast(), size) })
+}
+/// Give a mapping back. Old names of a tm may point there, as in the reference.
+///
+/// # Safety
+/// `bytes` came from `map`, and no reference to them is used any more.
+unsafe fn unmap(bytes: &'static [u8]) {
+    // SAFETY: the contract.
+    unsafe { munmap(bytes.as_ptr().cast_mut().cast(), bytes.len()) };
 }
 
 /// The file that a TZ value names. Only the standard places are searched for
@@ -644,7 +694,7 @@ fn map_file(path: &[&[u8]]) -> Option<&'static [u8]> {
 fn find_file(name: &[u8]) -> Option<&'static [u8]> {
     match name.first() {
         Some(b'/' | b'.') => {
-            if unsafe { __getauxval(23) } != 0 && name != b"/etc/localtime" {
+            if __getauxval(23) != 0 && name != b"/etc/localtime" {
                 return None;
             }
             map_file(&[name])
@@ -708,7 +758,7 @@ fn read_file(bytes: &'static [u8]) -> Option<(ZoneFile, Tz, [*const c_char; 2])>
     };
     let first = name(standard)
         .or(name(summer))
-        .unwrap_or(unsafe { __velc_civil_utc_name() });
+        .unwrap_or(__velc_civil_utc_name());
     let rule = Tz {
         std: [0; 7],
         dst: [0; 7],
@@ -721,108 +771,110 @@ fn read_file(bytes: &'static [u8]) -> Option<(ZoneFile, Tz, [*const c_char; 2])>
     Some((file, rule, [first, name(summer).unwrap_or(first)]))
 }
 
-/// Whether the TZ value is still the one that the zone was made from.
+verus! {
+/// Whether the TZ value is still the one that the zone was made from. An empty
+/// value means UTC and is never a key.
 #[inline(always)]
-unsafe fn unchanged(zone: &Zone, raw: *const c_char) -> bool {
-    if !zone.known || raw.is_null() {
-        return false;
-    }
-    for (i, &old) in zone.key.iter().enumerate() {
-        // SAFETY: every byte before this one was equal and not the last.
-        let new = unsafe { raw.cast::<u8>().add(i).read() };
-        if new != old {
-            return false;
-        }
-        if new == 0 {
-            // An empty value means UTC and is never a key.
-            return i > 0;
-        }
+fn unchanged(key:&[u8],value:Text<'_,u8>)->bool
+{
+    let mut value=value;
+    let mut i=0;
+    while i<key.len()
+        invariant i<=key.len()
+        decreases key.len()-i
+    {
+        let new=*value.peek();
+        if new!=key[i] {return false;}
+        if new==0 {return i>0;}
+        value.skip();
+        i+=1;
     }
     false
 }
+}
 
 /// Follow a change of TZ.
-fn current(locked: &Locked) -> &Zone {
-    let raw = unsafe { getenv(c"TZ".as_ptr()) };
-    // SAFETY: the lock serializes every use of the state.
-    let zone = unsafe { &*addr_of!(ZONE) };
-    if unsafe { unchanged(zone, raw) } {
-        return zone;
+fn current(locked: &mut Lock) -> &Zone {
+    // SAFETY: the name is a string.
+    let raw = unsafe { getenv(c"TZ".as_ptr()) }.cast_const();
+    let zone = locked.zone();
+    // SAFETY: the environment has strings, which stay during the call.
+    if !zone.known || raw.is_null() || !unchanged(&zone.key, unsafe { Text::bytes(raw.cast()) }) {
+        follow(zone, raw);
     }
-    follow(locked, raw)
+    zone
 }
 
 #[inline(never)]
-fn follow(_locked: &Locked, raw: *const c_char) -> &Zone {
+fn follow(zone: &mut Zone, raw: *const c_char) {
     let mut text = if raw.is_null() {
         b"/etc/localtime"
     } else {
-        text_of(raw)
+        // SAFETY: as in `current`.
+        unsafe { measured(raw.cast()) }
     };
     if text.is_empty() {
         text = b"UTC";
     }
-    // SAFETY: the lock serializes every use of the state and the names.
-    unsafe {
-        let zone = &mut *addr_of_mut!(ZONE);
-        if zone.known
-            && zone
-                .key
-                .get(..text.len())
-                .is_some_and(|key| same_tz(key, text))
-            && zone.key.get(text.len()) == Some(&0)
-        {
-            return zone;
-        }
-        if text.len() > TEXT {
-            text = b"UTC";
-        }
-        if let Some(old) = zone.file.take() {
-            munmap(old.bytes.as_ptr().cast_mut().cast(), old.bytes.len());
-        }
-        zone.key.fill(0);
-        if let Some(key) = zone.key.get_mut(..text.len()) {
-            key.copy_from_slice(text);
-        }
-        zone.known = true;
-        let mut names = [null(); 2];
-        if rule_text(text) {
-            zone.rule = parse(text);
-        } else {
-            let name = text.strip_prefix(b":").unwrap_or(text);
-            zone.rule = parse(b"UTC");
-            if let Some(bytes) = find_file(name) {
-                if let Some((file, rule, labels)) = read_file(bytes) {
-                    zone.file = Some(file);
-                    zone.rule = rule;
-                    names = labels;
-                } else {
-                    munmap(bytes.as_ptr().cast_mut().cast(), bytes.len());
-                }
+    if zone.known
+        && zone
+            .key
+            .get(..text.len())
+            .is_some_and(|key| same_tz(key, text))
+        && zone.key.get(text.len()) == Some(&0)
+    {
+        return;
+    }
+    if text.len() > TEXT {
+        text = b"UTC";
+    }
+    if let Some(old) = zone.file.take() {
+        // SAFETY: the zone had the only reference.
+        unsafe { unmap(old.bytes) };
+    }
+    zone.key.fill(0);
+    if let Some(key) = zone.key.get_mut(..text.len()) {
+        key.copy_from_slice(text);
+    }
+    zone.known = true;
+    let mut names = [null(); 2];
+    if rule_text(text) {
+        zone.rule = parse(text);
+    } else {
+        let name = text.strip_prefix(b":").unwrap_or(text);
+        zone.rule = parse(b"UTC");
+        if let Some(bytes) = find_file(name) {
+            if let Some((file, rule, labels)) = read_file(bytes) {
+                zone.file = Some(file);
+                zone.rule = rule;
+                names = labels;
+            } else {
+                // SAFETY: nothing of it was kept.
+                unsafe { unmap(bytes) };
             }
         }
-        if names[0].is_null() {
-            addr_of_mut!(NAMES).write([zone.rule.std, zone.rule.dst]);
-            let first = addr_of!(NAMES).cast::<[u8; 7]>();
-            names = [first.cast(), first.add(1).cast()];
-        }
-        addr_of_mut!(__tzname).write(names);
-        addr_of_mut!(__timezone).write(zone.rule.west);
-        addr_of_mut!(__daylight).write(c_int::from(zone.rule.daylight));
-        zone
     }
+    if names[0].is_null() {
+        for (to, from) in NAMES.iter().zip([&zone.rule.std, &zone.rule.dst]) {
+            for (to, from) in to.iter().zip(from) {
+                to.store(*from, Relaxed);
+            }
+        }
+        names = NAMES.each_ref().map(|name| name.as_ptr().cast());
+    }
+    for (to, name) in __tzname.iter().zip(names) {
+        to.store(name.cast_mut(), Relaxed);
+    }
+    __timezone.store(zone.rule.west, Relaxed);
+    __daylight.store(c_int::from(zone.rule.daylight), Relaxed);
 }
 
 /// The reference takes the offsets and names from the public variables here,
 /// so a program that stores to them changes the result.
 fn from_rule(rule: &Tz, t: i64, local: bool) -> Result<ZoneChoice, c_int> {
-    let (west, daylight, names) = unsafe {
-        (
-            addr_of!(__timezone).read(),
-            addr_of!(__daylight).read(),
-            addr_of!(__tzname).read(),
-        )
-    };
+    let daylight = __daylight.load(Relaxed);
+    let names = public_names();
+    let west = __timezone.load(Relaxed);
     let west = west.clamp(-WEST_LIMIT, WEST_LIMIT);
     let (dst, east) = if daylight != 0 {
         let rule = Tz {
@@ -902,8 +954,8 @@ fn from_file(f: &ZoneFile, rule: &Tz, t: i64, local: bool) -> Result<ZoneChoice,
 }
 
 fn resolve(t: i64, local: bool) -> Result<ZoneChoice, c_int> {
-    let lock = LOCK.guard();
-    let zone = current(&lock);
+    let mut lock = Lock::take();
+    let zone = current(&mut lock);
     match &zone.file {
         Some(file) => from_file(file, &zone.rule, t, local),
         None => from_rule(&zone.rule, t, local),
@@ -912,23 +964,22 @@ fn resolve(t: i64, local: bool) -> Result<ZoneChoice, c_int> {
 
 #[inline(never)]
 extern "C" fn tzset_core() {
-    current(&LOCK.guard());
+    current(&mut Lock::take());
 }
 
-fn convert(t: i64, out: *mut Tm) -> Result<(), c_int> {
+fn convert(t: i64, out: &mut Tm) -> Result<(), c_int> {
     if !(i32::MIN as i64 * 31622400..=i32::MAX as i64 * 31622400).contains(&t) {
         return Err(75);
     }
     let choice = resolve(t, false)?.now;
     let adjusted = add_offset(t, choice.east);
+    // SAFETY: references to a number and a struct tm.
     if unsafe { __gmtime_r(&adjusted, out) }.is_null() {
         return Err(75);
     }
-    unsafe {
-        (*out).isdst = c_int::from(choice.dst);
-        (*out).gmtoff = choice.east;
-        (*out).zone = choice.name;
-    }
+    out.isdst.write(c_int::from(choice.dst));
+    out.gmtoff.write(choice.east);
+    out.zone.write(choice.name);
     Ok(())
 }
 
@@ -936,7 +987,8 @@ fn convert(t: i64, out: *mut Tm) -> Result<(), c_int> {
 /// Input points at readable time_t; output at one writable disjoint LP64 tm.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __localtime_r(time: *const c_long, out: *mut Tm) -> *mut Tm {
-    match convert(unsafe { time.read() }, out) {
+    // SAFETY: the contract.
+    match convert(unsafe { time.read() }, unsafe { &mut *out }) {
         Ok(()) => out,
         Err(e) => {
             set_errno(e);
@@ -949,15 +1001,18 @@ unsafe extern "C" fn __localtime_r(time: *const c_long, out: *mut Tm) -> *mut Tm
 /// Input valid writable tm with initialized C clock, calendar and DST fields.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn mktime(tm: *mut Tm) -> c_long {
+    // SAFETY: the runtime owns one slot for each thread.
     let saved = unsafe { __errno_location().read() };
-    let isdst = unsafe { (*tm).isdst };
-    let naive = unsafe { __velc_tm_seconds(tm) };
+    // SAFETY: the contract.
+    let tm = unsafe { &mut *tm };
+    // SAFETY: the contract.
+    let (isdst, naive) = unsafe { (tm.isdst.assume_init_read(), __velc_tm_seconds(tm)) };
     // No offset brings such a time back into the years of struct tm.
     if naive.unsigned_abs() > 70_000_000_000_000_000 {
         set_errno(75);
         return -1;
     }
-    let mut temp = MaybeUninit::<Tm>::uninit();
+    let mut temp = Tm::NEW;
     let rule = match resolve(naive, true) {
         Ok(r) => r,
         Err(e) => {
@@ -966,11 +1021,9 @@ unsafe extern "C" fn mktime(tm: *mut Tm) -> c_long {
         }
     };
     let t = wall_to_utc(naive, isdst, rule.now.dst, rule.now.east, rule.opposite);
-    match convert(t, temp.as_mut_ptr()) {
+    match convert(t, &mut temp) {
         Ok(()) => {
-            unsafe {
-                tm.write(temp.assume_init());
-            }
+            *tm = temp;
             set_errno(saved);
             t
         }
@@ -985,15 +1038,17 @@ unsafe extern "C" fn mktime(tm: *mut Tm) -> c_long {
 /// Input is readable and use of the shared buffer is serialized.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn localtime(time: *const c_long) -> *mut Tm {
-    unsafe { __localtime_r(time, addr_of_mut!(SAVED).cast()) }
+    // SAFETY: the contract.
+    unsafe { __localtime_r(time, &raw mut SAVED) }
 }
 
 /// # Safety
 /// Input is readable and output writable for 26 disjoint bytes.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn ctime_r(time: *const c_long, buf: *mut c_char) -> *mut c_char {
-    let mut tm = MaybeUninit::<Tm>::uninit();
-    let tm = unsafe { __localtime_r(time, tm.as_mut_ptr()) };
+    let mut tm = Tm::NEW;
+    // SAFETY: the contract.
+    let tm = unsafe { __localtime_r(time, &mut tm) };
     if tm.is_null() {
         return null_mut();
     }
@@ -1022,22 +1077,22 @@ core::arch::global_asm!(
 );
 
 unsafe extern "C" {
-    fn __velc_civil_utc_name() -> *const c_char;
+    safe fn __velc_civil_utc_name() -> *const c_char;
 }
 core::arch::global_asm!(".hidden __velc_current_zone_name");
 /// Accept only the abbreviations of the active zone or UTC. Another pointer
 /// is never read.
 #[unsafe(no_mangle)]
 extern "C" fn __velc_current_zone_name(p: *const c_char) -> *const c_char {
-    let lock = LOCK.guard();
-    let zone = current(&lock);
-    let names = unsafe { addr_of!(__tzname).read() };
+    let mut lock = Lock::take();
+    let zone = current(&mut lock);
+    let names = public_names();
     let own = zone.file.is_some_and(|f| {
         p.addr()
             .wrapping_sub(abbreviation(f.bytes, f.layout, 0).addr())
             < f.layout.chars
     });
-    if own || names.contains(&p) || p == unsafe { __velc_civil_utc_name() } {
+    if own || names.contains(&p) || p == __velc_civil_utc_name() {
         p
     } else {
         c"".as_ptr()
