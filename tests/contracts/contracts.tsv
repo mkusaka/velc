@@ -114,7 +114,7 @@ crates/velc-ldso/src/mapping.rs:read_at	common	60b4dfe8d53f	ldso/loader_reads
 crates/velc-ldso/src/mapping.rs:read_head	common	a1671ae5bef9	ldso/loader_reads	
 crates/velc-ldso/src/mapping.rs:read_on	common	edec23abbdc7	ldso/loader_reads	
 crates/velc-ldso/src/mapping.rs:replace	common	6c35dc4da007	ldso/loader_pages	
-crates/velc-ldso/src/mapping.rs:reserve	common	1d5168c6c831	ldso/loader_pages	
+crates/velc-ldso/src/mapping.rs:reserve	common	a43bacf54a63	ldso/loader_pages	
 crates/velc-ldso/src/mapping.rs:unmap	common	91c88663edae	ldso/loader_pages	
 crates/velc-ldso/src/mapping.rs:word	common	90de9615d8bb	ldso/loader_pages	
 crates/velc-ldso/src/records.rs:headers	common	6a0bf26a90c3		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
@@ -128,7 +128,7 @@ crates/velc-ldso/src/shelf.rs:Shelf::all	common	26648f3719e9	ldso/loader_shelf
 crates/velc-ldso/src/shelf.rs:Shelf::over	common	1559eed9fd46	ldso/loader_shelf	
 crates/velc-ldso/src/shelf.rs:cells	common	b4010a1052b6	ldso/loader_shelf	
 crates/velc-ldso/src/shelf.rs:give	common	2338b474b1f6	ldso/loader_shelf	
-crates/velc-ldso/src/stores.rs:source	common	6ed1e4228360	ldso/loader_places	
+crates/velc-ldso/src/stores.rs:source	common	f97b689c3d4d	ldso/loader_places	
 crates/velc-ldso/src/stores.rs:target	common	3505118c2a26	ldso/loader_places	
 crates/velc-ldso/src/tables.rs:image	common	1c95325161d1		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-ldso/src/tables.rs:image_with	common	3227605a87a5		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
@@ -150,8 +150,8 @@ crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wake	common	3be59bd7acae		it
 crates/velc-lock/src/lib.rs:pause	common	134a2eef9c95		a hint to the processor: no result and no contract
 crates/velc-lock/src/locked.rs:Locked::new	common	87ad5b21ff5f	random/locked_state	
 crates/velc-lock/src/locked.rs:Locked::open	common	28f8b9bc2e82	random/locked_state	
+crates/velc-lock/src/proof.rs:live_marked	common	3e7fbe57076b		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-lock/src/proof.rs:live_signed	common	a59b7bbe8e91		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-lock/src/proof.rs:live_unsigned	common	d8a9e81767c8		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-lock/src/seen.rs:add_one	common	5af72bdd6b5e	wait/seen_word	
 crates/velc-lock/src/seen.rs:comer	common	a23b8d094e75		only ghost state: there is no code
 crates/velc-lock/src/seen.rs:exchange	common	f02e46d8a359	wait/seen_word	

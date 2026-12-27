@@ -181,8 +181,8 @@ crates/velc-lock/src/lib.rs:pause	pbt		not-executable	a hint to the processor: n
 crates/velc-lock/src/locked.rs:Inside	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-lock/src/locked.rs:Locked::new	pbt	random/locked_state	ok	no ensures; the check follows the words beside the function
 crates/velc-lock/src/locked.rs:Locked::open	pbt	random/locked_state	ok	
+crates/velc-lock/src/proof.rs:live_marked	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-lock/src/proof.rs:live_signed	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-lock/src/proof.rs:live_unsigned	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-lock/src/seen.rs:Eyes	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-lock/src/seen.rs:Hand	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-lock/src/seen.rs:add_one	pbt	wait/seen_word	ok	

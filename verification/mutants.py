@@ -161,9 +161,15 @@ ROWS = [
     let key = a.acquire();
     b.release(key);
 }"""),
-    # A meaning of the word that no state of a lock has.
-    ("tsd", LOCK, None, "", """fn odd(a: &core::sync::atomic::AtomicU32) {
-    let _ = live_unsigned(a, Ghost(|v: int| 7), Ghost(128));
+    # A copy to bytes that nobody gave.
+    ("ldso", "stores.rs", "apply", "source(self.address, n, Ghost(at), Tracked(&*row))", "source(self.address, n, Ghost(core::ptr::null_mut()), Tracked(&*row))"),
+    # A range of pages that have another size than those of the kernel.
+    ("ldso", "mapping.rs", "place", "offset, Ghost(page as int))", "offset, Ghost(2 * page as int))"),
+    # Another meaning of the word than the one that its type has.
+    ("tsd", LOCK, None, "", """fn odd(a: &core::sync::atomic::AtomicU32) -> (r: Tracked<&Shared>)
+    ensures of_unsigned(a, r@, plain(), 128),
+{
+    live_marked(a)
 }"""),
     ("stdio", "stream_lock.rs", None, "", """fn twice(a: &Lock, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>)
     requires of_unsigned(&a.owner, inv, marked(), 128), has(share, inv, owner()),

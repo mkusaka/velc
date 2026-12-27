@@ -176,7 +176,7 @@ impl Relocation {
             let to = self.base.wrapping_add(self.offset);
             if n == 0 || self.address == to { return Left::Nothing; }
             if self.address == 0 || !apart(self.address, to, n) { return Left::Source; }
-            let (from, origin) = unsafe { source(self.address, n, Ghost(to)) };
+            let (from, origin) = unsafe { source(self.address, n, Ghost(at), Tracked(&*row)) };
             self.duplicate(from, origin, at, n, Tracked(row));
             return Left::Nothing;
         }
@@ -352,11 +352,13 @@ unsafe fn target<'a>(kind: u32, base: usize, offset: usize, size: Option<usize>)
 ///
 /// # Safety
 /// The precondition: there is a definition, it has as many bytes as the symbol
-/// here, and none of them is one of those at `to`, which the copy gets.
+/// here, and none of them is one of those at `to`, which the copy gets. The rights show
+/// that these are the bytes of the copy.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn source<'a>(address: usize, n: usize, Ghost(to): Ghost<usize>) -> (r: (*const u8, Tracked<&'a Row<u8>>))
-    requires address != 0, defined(address, n), distinct(address, to, n),
+unsafe fn source<'a>(address: usize, n: usize, Ghost(to): Ghost<*mut u8>, Tracked(there): Tracked<&Row<u8>>)
+    -> (r: (*const u8, Tracked<&'a Row<u8>>))
+    requires address != 0, defined(address, n), there.holds(to as *const u8, n as int), distinct(address, to@.addr, n),
     ensures r.0@.addr == address, r.1@.holds(r.0, n as int),
 {
     let _ = n;

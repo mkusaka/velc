@@ -23,14 +23,14 @@ units = {
     "subopt": (6, {"":"first cursor prefix match_key"}),
     "inotify": (7, {"": "number word mask_bits err retry result"}),
     "memadvice": (8, {"": "number signed_word advise_kernel lock_route native_error policy remap_words"}),
-    "mntent": (100, {"locked": "Locked::enter Held::state_mut Held::leave", "": "space stop token fields octal oct_step escaped advance unescape separate option_delim prefix locate"}),
+    "mntent": (98, {"locked": "Locked::enter Held::state_mut Held::leave", "": "space stop token fields octal oct_step escaped advance unescape separate option_delim prefix locate"}),
     "filexfer": (15, {"": "number off_word fd_word copy_args send_args adv_args alloc_args read_args sync_args splice_args tee_args vmsplice_args native_error policy"}),
     "mo": (6, {"":"extent table_room index_offset search_mid step_search pin_room"}),
-    "textdomain": (26, {"":"choose_domain domain_count"}),
+    "textdomain": (24, {"":"choose_domain domain_count"}),
     "pleval": (19, {"": "span_at",
         "value": "binary decimal_step finish_literal",
         "grammar": "skip take decimal precedence operator primary bin select expr evaluate"}),
-    "cat": (131, {"": "secure_policy room path_room header_size word records bound find nul entry read_into snapshot snapshot_fd byte_pos Region::seal Handle::start Handle::bytes cut expand search message", "gettext": "delivery_category singular index_ok fallback_name translation position open_catalog read_file load prefix trim number plural_forms rule choice lookup"}),
+    "cat": (129, {"": "secure_policy room path_room header_size word records bound find nul entry read_into snapshot snapshot_fd byte_pos Region::seal Handle::start Handle::bytes cut expand search message", "gettext": "delivery_category singular index_ok fallback_name translation position open_catalog read_file load prefix trim number plural_forms rule choice lookup"}),
     "confquery": (33, {"": "path_value conf_kind conf_budget page_size table_limit answer"}),
     "postimer": (7, {"": "notification native_handle native_error status_policy", "callback": "pack unpack"}),
     "cpuclock": (6, {"": "cpu_ticks seconds_difference cpu_id raw_error cpu_error millis"}),
@@ -44,10 +44,10 @@ units = {
         "lists": ("block plain Match::whole Matches::new Matches::append Matches::link Matches::discard Matches::publish "
                   "Stack::new Stack::empty Stack::push Stack::top Stack::pop"),
         "system": "Report::stop", "tree": "visit search walk", "caller": "Room::new Room::over Room::copy_at Room::set head tail at at_mut"}),
-    "namedsem": (137, {"": "error flags mode_for initial span shared retry_publish retry_existing paired released shm_flags shm_result"}),
+    "namedsem": (135, {"": "error flags mode_for initial span shared retry_publish retry_existing paired released shm_flags shm_result"}),
     "iconv": (42, {"": "scalar utf8_start continuation second decode_utf8 encode_u8 first_byte word16 pair split_pair budget substituted ucs_scalar page_slot bom16 bom32",
                    "cells": "grid sjis_cell sjis_bytes shift_set kana half_kana big5_column hkscs_cell hangul gb_column gb_linear"}),
-    "random": (140, {"locked": "Locked::enter Held::state_mut Held::leave", "": "load store ring save seed first srandom initstate setstate random degree pack unpack seed_origin advance64 upper_word first_odd seed_image saved_header lcg31 ring_update payload_at"}),
+    "random": (138, {"locked": "Locked::enter Held::state_mut Held::leave", "": "load store ring save seed first srandom initstate setstate random degree pack unpack seed_origin advance64 upper_word first_odd seed_image saved_header lcg31 ring_update payload_at"}),
     "ipc": (12, {"": "error sem_uses_arg sem_count shm_size message_type key_bits"}),
     "avl": (75, {"": ("side depth balanced node_height local_rotation rotate_plan turn twist regrouped measured "
                      "rotate repair insert joined find detach_max thinned thinner erase walk destroy search delete look"),
@@ -58,7 +58,7 @@ units = {
                     "array": "Array::at first find enter"}),
     "fsstat": (5, {"": "convert error legacy_flags modern_path legacy_kernel"}),
     # Without the two calling-convention proofs that only AArch64 includes.
-    "sysadmin": (30, {"": "micro_to_nano number peeks"}),
+    "sysadmin": (28, {"": "micro_to_nano number peeks"}),
     "setxid": (14, {"": "after_issue final_word first_step grow larger initgroups"}),
     "clone": (4, {"": "plan shares_memory"}),
     "tmpname": (6, {"": "joined letter"}),
@@ -177,24 +177,24 @@ units = {
     "procfd": (41, {"": "error priority path_result same width ascii_at proc_path name_terminal"}),
     "rng": (16, {"": "initial advance advance_r output output_r pack48 unpack48 advance48 positive48 signed48 seed_words48 ieee48"}),
     "identity": (5, {"": "number outcome read_number capability_number"}),
-    "thread_meta": (155, {"nice": "need_base plan_priority denied", "": "short error aligned_top stack_step name_admission trace_end tail_count affinity_tail affinity_errno_word detach_state decimal_window sched_number sched_word set_affinity_plan schedule_request schedule_query count_byte count_step cpu_count thread_cpu_clock"}),
+    "thread_meta": (153, {"nice": "need_base plan_priority denied", "": "short error aligned_top stack_step name_admission trace_end tail_count affinity_tail affinity_errno_word detach_state decimal_window sched_number sched_word set_affinity_plan schedule_request schedule_query count_byte count_step cpu_count thread_cpu_clock"}),
     "spawn": (128, {"": "flags_valid wants valid_fd allocation err preserve_pipe dup_kind inherit_flags set_has mask_value read_result",
                     "actions": "Held::whole plain init destroy block add Walk::new Walk::next Step::order Step::path",
                     "child": "close sig_defaults move_pipe act prepare run"}),
-    "thread": (129, {"cancel_lease":"issue eligible find retire_slot can_lock", "cancel_state": "start_fields exit_fields", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route pop_plan cleanup_route"}),
-    "tsd": (78, {"locked": "Locked::enter Held::state_mut Held::leave", "": "find_free bump usable current key_index slot_offset keep_round make retire look keep take"}),
+    "thread": (127, {"cancel_lease":"issue eligible find retire_slot can_lock", "cancel_state": "start_fields exit_fields", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route pop_plan cleanup_route"}),
+    "tsd": (76, {"locked": "Locked::enter Held::state_mut Held::leave", "": "find_free bump usable current key_index slot_offset keep_round make retire look keep take"}),
     "wait": (234, {"queue": "enqueue unlink set_left take_first", "gate": "arrive Entrance::turn lock unpark unlock", "cond": "Visitor::turn wake ring count_out end_alone join withdraw wait_in_list choose_waiters await_leavers ring_all notify", "cond_steps": "step_is_sound", "normal": "park unpark attempt count_in uncount sleep wait_for count let_go give_back get lock keeps unlock", "mutex_steps": "step_is_sound", "mutex_state": "on_come on_count on_uncount on_mark on_sleep on_sure on_release", "": "enter unlock_answer unlock_special mutex_unlock passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind time_left lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action unlock", "robust": "decision claim release_word consistency consistent_word object_from_node boundary_offset settle tell depart unlock unlock_inheriting", "owner": "give leave_free leave_plain spoil", "c11": "flavor"}),
-    "thread_sync_extra": (143, {"spin": "open_spin on_got on_hold on_free", "gate": "on_pass on_mark on_leave on_sleep on_return on_wake open_gate", "rounds": "open_rounds farther settled on_look on_come on_full on_count on_turn mark on_notice counted inside on_inside on_go", "": "spin_try spin_wait spin_give_back told_spin park unpark gate_lock gate_unlock count_left current register await_turn depart meet wait_in_crowd wake_crowd look begin_once wake_waiters leave_once end_once give_up_once run_once __pthread_once enter give_back once_state once_restore registered told next_phase last_leaver barrier_limit barrier_route barrier_wake"}),
+    "thread_sync_extra": (141, {"spin": "open_spin on_got on_hold on_free", "gate": "on_pass on_mark on_leave on_sleep on_return on_wake open_gate", "rounds": "open_rounds farther settled on_look on_come on_full on_count on_turn mark on_notice counted inside on_inside on_go", "": "spin_try spin_wait spin_give_back told_spin park unpark gate_lock gate_unlock count_left current register await_turn depart meet wait_in_crowd wake_crowd look begin_once wake_waiters leave_once end_once give_up_once run_once __pthread_once enter give_back once_state once_restore registered told next_phase last_leaver barrier_limit barrier_route barrier_wake"}),
     "sem": (83, {"": ("initial count take publish wait_op deadline_error retry make try_take post wait_for_token wait_once park wake leave read hold_cancellation allow_cancellation malformed "
                       "marked post_answer try_answer wait_answer tokens_now sem_init sem_destroy sem_post sem_trywait sem_getvalue "
                       "sem_timedwait sem_wait"),
         "steps": "step_is_sound", "ledger": "settle",
         "shared": "open_shop on_take on_miss on_post on_mark on_list on_unlist on_sleep on_return on_wake"}),
-    "process": (32, {"": "error pid_arg fork_result","atfork": "register_count expected step selector inverse_positions"}),
+    "process": (30, {"": "error pid_arg fork_result","atfork": "register_count expected step selector inverse_positions"}),
     "msg": (45, {"": "step cap_batch raw_error clear send_all clear_all"}),
     "scan": (155, {"scanner": "at store write_fp worth integer number directive Args::numbered scan number_read converted space decode accum Sum::new Sum::push Sum::signed listed modifier radix fail observed width_digit admits decode_outcome alloc_initial alloc_extend alloc_extent", "scanner::text": "Set::contains Set::full Set::put Set::drop_blanks Set::name Set::all Set::parse keep put_one Store::resize Store::write Store::push Store::publish Store::drop field", "scanner::real": "keep_digit exponent_step scale scale_text Token::push Token::stored spell digit exponent Ring::push long refuse zeros lex convert_text convert value",
         "scanner::item": "Item::new Item::open Item::taken Item::get Item::unget Item::solid Item::skip Chars::new Chars::read Chars::back", "caller": "Room::new Room::set Room::get Text::peek Text::skip Text::again put"}),
-    "mb": (165, {"multibyte::uchar": "receive16 send16 pending_low split16 save_high join_low", "multibyte::locale_ext": "handle_kind may_release source masked route key kind info_slot", "multibyte::locale_map": "name_ok builtin part_length path_fits", "caller": "Room::new Room::set Text::span Text::limits Span::new Span::item Span::address Span::advance Span::limits Span::room", "multibyte": "decode receive encode emit send narrow narrow_part widen widen_part start continuation push scalar utf_width unit ascii_back feed utf_bytes tag length_tag pack unpack initial mode_width category_valid"}),
+    "mb": (163, {"multibyte::uchar": "receive16 send16 pending_low split16 save_high join_low", "multibyte::locale_ext": "handle_kind may_release source masked route key kind info_slot", "multibyte::locale_map": "name_ok builtin part_length path_fits", "caller": "Room::new Room::set Text::span Text::limits Span::new Span::item Span::address Span::advance Span::limits Span::room", "multibyte": "decode receive encode emit send narrow narrow_part widen widen_part start continuation push scalar utf_width unit ascii_back feed utf_bytes tag length_tag pack unpack initial mode_width category_valid"}),
     "sigwait": (4, {"": "errno_code retry wait_result copy_signo"}),
     "execpath": (42, {"variadic":"lane plan assemble", "": "linux_errno legacy file_name_length prefix_budget candidate step last_errno before walk"}),
     "pattr": (60, {"": "stack_ok guard_ok field_ok clock_ok scope_result pack table_bytes table_offset default_stack modular_add modular_sub kernel_error normal_default default_parts default_word merge_defaults init_thread init_word initialized_image read_int_attr set_int_attr set_guard set_stack encode_word word_admit update_word decode_mutex_type decode_mutex_robust decode_mutex_protocol decode_mutex_shared decode_cond_clock decode_cond_shared decode_barrier_shared"}),
@@ -223,7 +223,7 @@ units = {
     }),
     "temp": (100, {"tempfile": "fill temporary", "entropy": "gather", "checks": ("raw_errno allow_entropy window entropy_step template_span placeholders "
                               "letter name_letters replace open_flags retry")}),
-    "timezone": (84, {"tzif": ("capacity read_be r_guard byte block layout time_at event_kind kind "
+    "timezone": (82, {"tzif": ("capacity read_be r_guard byte block layout time_at event_kind kind "
                                   "validate_events upper_bound historical_wall_band"), "": ("wall_to_utc peek digit low32 next_digit number skip off alpha designation parse_rule parse rule_text "
                           "floor_pair month_start leap month_length compat_weekday target_month_day "
                           "rule_local selected year_of transition_year same_tz add_offset unchanged answer rule_year summer_east"), "caller": "Text::peek Text::skip Text::new"}),
@@ -263,7 +263,7 @@ units = {
         "wire_comp": "ascii_label text_marks pointer wire_marks label_equal matching extent wire_ref wire_image append_hint remember improved compress",
         "wire_records": "flags choose_index advance header_len record_start next_record following_index get16 get32 skip header layout kind tail spot parse",
     }),
-    "dirfd": (178, {
+    "dirfd": (176, {
         "io": "break_query",
         "directory": "next", "names": "Names::new Names::count Names::enlarge Names::push Names::discard Names::give",
         "scan": "get_plan selected finish_error collect", "caller": "Room::new Room::copy head tail",
@@ -284,7 +284,7 @@ units = {
         "plan": "mapping_len padding place requested_alignment power_of_two multiple",
         "pool_logic": "slot_holds route range slot_of product resize_size bank_count bank_index trim_bank fork_coordinate stripe_lane hint_bank hint_word stripe_trim recycle_slot recycle_publish recycle_idle_extent SlotStack::reset_idle SlotStack::take SlotStack::put SlotStack::take_offset SlotStack::put_address",
     }),
-    "sync": (73, {
+    "sync": (72, {
         "": "wait_in_crowd wake_crowd enter tell leave take expired count_waiter unlock", "state": "count attempt leave announce announcement_preserves_conflict choose sharing command deadline waited fresh_attribute configure shared_value pthread_rwlockattr_destroy pthread_rwlock_destroy",
     }),
     "getopt": (50, {
@@ -394,7 +394,7 @@ trust = {
     # `Queue` is the kernel's list of the threads that sleep on it.
     ("lock", "futex"): {"Queue", "kernel_wait", "kernel_wake"},
     ("lock", "word"): {"exchange", "exchange_weak", "swap", "recalled", "Permission"},
-    ("lock", "proof"): {"live_signed", "live_unsigned"},
+    ("lock", "proof"): {"live_signed", "live_marked"},
     ("lock", "lib"): {"pause"},
     ("lock", "vm"): {"words"},
     # Memory that is written by the only thread, or by the owner of the lock beside it.

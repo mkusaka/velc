@@ -431,6 +431,7 @@ pub fn has_table(fd: i32, start: &Start) -> (r: Result<(), i32>) {
 /// from it, and nothing here can check it.
 pub unsafe fn map(fd: i32, start: &Start, buf: &mut [u8; HEAD], separate: Option<&mut [u8]>, page: usize, s: &mut Survey,
     spans: &mut machine::Spans) -> (r: Result<(Mapped, Range), i32>)
+    requires page != 0 ==> kernel_page(page as int),
     ensures r matches Ok(m) ==> m.0.holds(start.header, *final(s)) && extent(m.1) == (m.0.at as int, m.0.len as int),
 {
     let size = start.table_size();
@@ -455,6 +456,7 @@ pub unsafe fn map(fd: i32, start: &Start, buf: &mut [u8; HEAD], separate: Option
 #[allow(clippy::absurd_extreme_comparisons)] // LARGEST may be every address.
 unsafe fn place(fd: i32, start: &Start, bytes: &[u8], from: usize, page: usize, s: &mut Survey,
     spans: &mut machine::Spans) -> (r: Result<(Mapped, Range), i32>)
+    requires page != 0 ==> kernel_page(page as int),
     ensures r matches Ok(m) ==> m.0.holds(start.header, *final(s)) && extent(m.1) == (m.0.at as int, m.0.len as int),
 {
     let (count, step) = (start.header.phnum as usize, start.header.phentsize as usize);
@@ -729,14 +731,17 @@ fn file_header(b: &[u8; HEAD]) -> (r: Ehdr)
     }
 }
 
+/// The kernel maps whole pages of this size: it is AT_PAGESZ.
+pub uninterp spec fn kernel_page(n: int) -> bool;
+
 /// `mmap` without `MAP_FIXED`: the kernel takes a range that nobody uses.
 ///
 /// # Safety
-/// `page` is the page size of the kernel. The range starts at a multiple of
-/// that size, which is all that the postcondition says about `page`.
+/// The precondition. The range starts at a multiple of the page size.
 #[verifier::external_body]
 unsafe fn reserve(low: usize, len: usize, prot: i32, fd: i32, offset: usize, Ghost(page): Ghost<int>)
     -> (r: (usize, Tracked<Space>))
+    requires kernel_page(page),
     ensures r.0 != usize::MAX ==> {
         &&& r.0 + len <= usize::MAX && r.0 as int % page == 0
         &&& r.1@.at() == r.0 && r.1@.len() == len && r.1@.page() == page

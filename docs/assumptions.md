@@ -126,7 +126,7 @@ a proof possible.
 
 | | assumption | used by | test |
 |---|---|---|---|
-| C1 | The object is live, was made by its init function or initializer, and only these functions change it. All calls on it share one ghost state | `live` in sem and mutex, `live_signed`, `live_unsigned`, `live_spin`, `live_barrier` in lock, `live` of `velc-sync` and `live_once` in crowd, `live` of `gate.rs` in cond, which takes the condition itself and uses up a `Promise` of the C entry. They also say which flag all calls use | none; otherwise the behaviour is undefined |
+| C1 | The object is live, was made by its init function or initializer, and only these functions change it. All calls on it share one ghost state | `live` in sem and mutex, `live_signed`, `live_marked`, `live_spin`, `live_barrier` in lock, `live` of `velc-sync` and `live_once` in crowd, `live` of `gate.rs` in cond, which takes the condition itself and uses up a `Promise` of the C entry. They also say which flag all calls use | none; otherwise the behaviour is undefined |
 | C2 | Nobody uses or sleeps on memory that is given to `sem_init` | sem (`fresh`, `place`) | none |
 | C3 | Only an owner unlocks, once for each lock. The C entry makes the right of the owner from this promise and gives it to a verified function that asks for it. Verified code cannot call an entry, so it never gets a second owner | the entries `__pthread_mutex_unlock`, `__pthread_cond_timedwait`, `__pthread_rwlock_unlock`, `pthread_spin_unlock`, and `release_current` for the lock of a `FILE` | none |
 | C9 | What closes a lock for a fork opens it once afterwards, in the parent and in the child | lock (`reopen`) | `tests/aarch64/gaps/forks.c` |

@@ -118,26 +118,12 @@ pub fn live_signed(_a: &AtomicI32) -> (r: Tracked<&'static Shared>)
     Tracked::assume_new()
 }
 
-#[inline(always)]
-pub fn live_plain(a: &AtomicU32, _op: usize) -> (r: Tracked<&Shared>)
-    requires _op == 0 || _op == 128,
-    ensures of_unsigned(a, r@, plain(), _op as int),
-{
-    live_unsigned(a, Ghost(plain()), Ghost(_op as int))
-}
-
-#[inline(always)]
-pub fn live_marked(a: &AtomicU32) -> (r: Tracked<&Shared>)
-    ensures of_unsigned(a, r@, marked(), 128),
-{
-    live_unsigned(a, Ghost(marked()), Ghost(128))
-}
-
+/// There is one meaning for the words of this type, so two threads that come to the same
+/// one share one state.
 #[verifier::external_body]
 #[inline(always)]
-pub fn live_unsigned(_a: &AtomicU32, _view: Ghost<spec_fn(int) -> int>, _flag: Ghost<int>) -> (r: Tracked<&Shared>)
-    requires _flag@ == 0 || _flag@ == 128, _view@ == plain() || _view@ == marked(),
-    ensures of_unsigned(_a, r@, _view@, _flag@),
+pub fn live_marked(_a: &AtomicU32) -> (r: Tracked<&Shared>)
+    ensures of_unsigned(_a, r@, marked(), 128),
 {
     Tracked::assume_new()
 }
