@@ -3,7 +3,8 @@
 #![allow(clippy::manual_range_contains)]
 //! Native LP64 C-locale strptime.
 use core::ffi::{CStr, c_char, c_long};
-use core::ptr::{addr_of, addr_of_mut};
+use core::mem::MaybeUninit;
+use core::ptr::addr_of;
 use vstd::prelude::*;
 const ERANGE: i32 = 34;
 const ABDAY_1: i32 = 0x20000;
@@ -14,31 +15,19 @@ const D_T_FMT: i32 = 0x20028;
 const D_FMT: i32 = 0x20029;
 const T_FMT: i32 = 0x2002a;
 const T_FMT_AMPM: i32 = 0x2002b;
+/// The `struct tm` of the caller, whose members need not have a value.
 #[repr(C)]
 pub struct Tm {
-    sec: i32,
-    min: i32,
-    hour: i32,
-    mday: i32,
-    mon: i32,
-    year: i32,
-    wday: i32,
-    yday: i32,
-    isdst: i32,
-    gmtoff: c_long,
-    zone: *const c_char,
+    /// Second, minute, hour, day, month, year, day of the week and of the year, and
+    /// whether it is summer time.
+    ints: [MaybeUninit<i32>; 9],
+    gmtoff: MaybeUninit<c_long>,
+    zone: MaybeUninit<*const c_char>,
 }
 const _: () = assert!(
     core::mem::size_of::<Tm>() == 56
-        && core::mem::offset_of!(Tm, sec) == 0
-        && core::mem::offset_of!(Tm, min) == 4
-        && core::mem::offset_of!(Tm, hour) == 8
-        && core::mem::offset_of!(Tm, mday) == 12
-        && core::mem::offset_of!(Tm, mon) == 16
-        && core::mem::offset_of!(Tm, year) == 20
-        && core::mem::offset_of!(Tm, wday) == 24
-        && core::mem::offset_of!(Tm, yday) == 28
-        && core::mem::offset_of!(Tm, isdst) == 32
+        && core::mem::align_of::<Tm>() == 8
+        && core::mem::offset_of!(Tm, ints) == 0
         && core::mem::offset_of!(Tm, gmtoff) == 40
         && core::mem::offset_of!(Tm, zone) == 48
 );
@@ -304,13 +293,14 @@ fn range(t: u8) -> Option<Range> {
     };
     Some(Range { lo, len, adj })
 }
-unsafe fn put(t: *mut Tm, what: u8, v: i32) {
-    if let Some(slot) = field_slot(what) {
-        // The nine contiguous C int members precede gmtoff and zone.
-        unsafe {
-            t.cast::<i32>().add(slot).write(v);
-        }
+fn put(t: &mut Tm, what: u8, v: i32) {
+    if let Some(slot) = field_slot(what).and_then(|slot| t.ints.get_mut(slot)) {
+        slot.write(v);
     }
+}
+fn set_errno(e: i32) {
+    // SAFETY: the runtime owns one slot for each thread.
+    unsafe { __errno_location().write(e) };
 }
 #[inline]
 fn locale(code: i32) -> &'static [u8] {
@@ -341,7 +331,9 @@ fn compound(t: u8) -> Option<&'static [u8]> {
         _ => return None,
     })
 }
-unsafe fn whole_date(s: &[u8], mut p: usize, width: usize, tm: *mut Tm, d: u8) -> Option<usize> {
+/// # Safety
+/// As for `run`.
+unsafe fn whole_date(s: &[u8], mut p: usize, width: usize, tm: &mut Tm, d: u8) -> Option<usize> {
     let mut temp = [0u8; 19];
     let mut n = 0;
     let b = get(s, p);
@@ -362,7 +354,9 @@ unsafe fn whole_date(s: &[u8], mut p: usize, width: usize, tm: *mut Tm, d: u8) -
     date_window(p, n, used)
 }
 
-unsafe fn run(s: &[u8], f: &[u8], tm: *mut Tm, depth: u8) -> Option<usize> {
+/// # Safety
+/// If the format has %p without an hour in front, the hour has a value.
+unsafe fn run(s: &[u8], f: &[u8], tm: &mut Tm, depth: u8) -> Option<usize> {
     // A locale's formats may name each other, even in a circle.
     if depth > 15 {
         return None;
@@ -390,9 +384,7 @@ unsafe fn run(s: &[u8], f: &[u8], tm: *mut Tm, depth: u8) -> Option<usize> {
         if decimal(get(f, j)) {
             let (value, end, over) = lane(f, j, usize::MAX);
             if over {
-                unsafe {
-                    __errno_location().write(ERANGE);
-                }
+                set_errno(ERANGE);
             }
             width = value as i32;
             j = end;
@@ -401,9 +393,7 @@ unsafe fn run(s: &[u8], f: &[u8], tm: *mut Tm, depth: u8) -> Option<usize> {
         j += 1;
         if let Some(r) = range(field) {
             let (value, ok, end) = read_range(s, p, r.lo, r.len, r.adj)?;
-            unsafe {
-                put(tm, field, value);
-            }
+            put(tm, field, value);
             if !ok {
                 return None;
             }
@@ -426,9 +416,7 @@ unsafe fn run(s: &[u8], f: &[u8], tm: *mut Tm, depth: u8) -> Option<usize> {
                 } else {
                     symbolic(s, p, ABMON_1, 12)?
                 };
-                unsafe {
-                    put(tm, if day { b'a' } else { b'b' }, v);
-                }
+                put(tm, if day { b'a' } else { b'b' }, v);
                 p = e;
             }
             b'C' | b'g' | b'G' | b'Y' | b'y' => {
@@ -447,9 +435,7 @@ unsafe fn run(s: &[u8], f: &[u8], tm: *mut Tm, depth: u8) -> Option<usize> {
                 match field {
                     b'C' => century = out,
                     b'y' => relyear = out,
-                    b'Y' => unsafe {
-                        put(tm, b'Y', out);
-                    },
+                    b'Y' => put(tm, b'Y', out),
                     _ => {}
                 }
                 p = end;
@@ -466,10 +452,9 @@ unsafe fn run(s: &[u8], f: &[u8], tm: *mut Tm, depth: u8) -> Option<usize> {
                 } else {
                     (match_bytes(s, p, locale(PM_STR), true)?, true)
                 };
-                let hour = unsafe { addr_of!((*tm).hour).read() };
-                unsafe {
-                    put(tm, b'p', meridiem(hour, pm));
-                }
+                // SAFETY: the contract, or an hour of this call.
+                let hour = unsafe { tm.ints[2].assume_init_read() };
+                put(tm, b'p', meridiem(hour, pm));
                 p = end;
             }
             b's' => {
@@ -493,9 +478,7 @@ unsafe fn run(s: &[u8], f: &[u8], tm: *mut Tm, depth: u8) -> Option<usize> {
                 if !decimal(a) || !decimal(b) || !decimal(c) || !decimal(d) {
                     return None;
                 }
-                unsafe {
-                    addr_of_mut!((*tm).gmtoff).write(zone_digits(a, b, c, d, sign == b'-'));
-                }
+                tm.gmtoff.write(zone_digits(a, b, c, d, sign == b'-'));
                 p += 5;
             }
             b'Z' => {
@@ -507,9 +490,7 @@ unsafe fn run(s: &[u8], f: &[u8], tm: *mut Tm, depth: u8) -> Option<usize> {
                     }
                     let zone = unsafe { CStr::from_ptr(ptr) }.to_bytes();
                     if let Some(e) = match_bytes(s, p, zone, false) {
-                        unsafe {
-                            put(tm, b'Z', i as i32);
-                        }
+                        put(tm, b'Z', i as i32);
                         p = e;
                         got = true;
                         break;
@@ -531,9 +512,7 @@ unsafe fn run(s: &[u8], f: &[u8], tm: *mut Tm, depth: u8) -> Option<usize> {
         }
     }
     if let Some(year) = date_year(pending, century, relyear) {
-        unsafe {
-            put(tm, b'Y', year);
-        }
+        put(tm, b'Y', year);
     }
     Some(p)
 }
@@ -543,10 +522,13 @@ unsafe fn run(s: &[u8], f: &[u8], tm: *mut Tm, depth: u8) -> Option<usize> {
 /// A standalone percent-p expects that its incoming hour is initialized.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn strptime(s: *const c_char, f: *const c_char, tm: *mut Tm) -> *mut c_char {
+    // SAFETY: the contract.
     let bytes = unsafe { CStr::from_ptr(s) }.to_bytes();
+    // SAFETY: the contract.
     let format = unsafe { CStr::from_ptr(f) }.to_bytes();
-    match unsafe { run(bytes, format, tm, 0) } {
-        Some(n) if n <= bytes.len() => unsafe { s.add(n).cast_mut() },
+    // SAFETY: the contract.
+    match unsafe { run(bytes, format, &mut *tm, 0) } {
+        Some(n) if n <= bytes.len() => s.wrapping_add(n).cast_mut(),
         _ => core::ptr::null_mut(),
     }
 }
@@ -554,17 +536,9 @@ pub unsafe extern "C" fn strptime(s: *const c_char, f: *const c_char, tm: *mut T
 // getdate intentionally shares one persistent result object with all callers,
 // including partial mutations left by an unsuccessful template.
 static mut DATE: Tm = Tm {
-    sec: 0,
-    min: 0,
-    hour: 0,
-    mday: 0,
-    mon: 0,
-    year: 0,
-    wday: 0,
-    yday: 0,
-    isdst: 0,
-    gmtoff: 0,
-    zone: core::ptr::null(),
+    ints: [MaybeUninit::new(0); 9],
+    gmtoff: MaybeUninit::new(0),
+    zone: MaybeUninit::new(core::ptr::null()),
 };
 
 #[unsafe(no_mangle)]
@@ -616,6 +590,8 @@ pub unsafe extern "C" fn getdate(input: *const c_char) -> *mut Tm {
     }
     let bytes = unsafe { CStr::from_ptr(input) }.to_bytes();
     let result = &raw mut DATE;
+    // SAFETY: the contract; the reference ends before the caller gets the pointer.
+    let result = unsafe { &mut *result };
     let mut line = [0; 100];
     let (found, failed) = loop {
         if unsafe { fgets(line.as_mut_ptr(), 100, stream) }.is_null() {
