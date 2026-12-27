@@ -10,9 +10,13 @@ import re
 import sys
 units = {
     "cancel": (3, {"": "bypass interrupted terminates"}),
-    "cryptmd5": (2, {"legacy": "padding_position encoded_positions"}),
-    "cryptsha256": (6, {"": "pad_plan schedule_indices rounds_plan key_count output_step salt_slot"}),
-    "cryptsha512": (3, {"": "padding_plan schedule_slots", "legacy": "explicit_rounds"}),
+    "cryptmd5": (107, {"legacy": "padding_position step crypt formatted value healthy __crypt_md5", "common": "encode Line::push Line::append Line::digits Line::close", "digest": "clear Line::groups"}),
+    "cryptsha256": (135, {"": "pad_plan schedule_indices compress last Sha::update Sha::finish __crypt_sha256",
+                         "sha": "begins digits salt parse repeat hash formatted crypt healthy answer Line::number",
+                         "common": "encode Line::push Line::append Line::digits Line::close", "digest": "clear Line::groups"}),
+    "cryptsha512": (135, {"": "pad_plan schedule_indices compress last Sha::update Sha::finish __crypt_sha512",
+                         "sha": "begins digits salt parse repeat hash formatted crypt healthy answer Line::number",
+                         "common": "encode Line::push Line::append Line::digits Line::close", "digest": "clear Line::groups"}),
     "protocol": (8, {"": "take same find_id find_name plan"}),
     "posixmq": (8, {"": "number name_skip word open_args io_args error result"}),
     "makeshim": (4, {"":"index cap"}),
@@ -61,7 +65,12 @@ units = {
     "legacy": (6, {"": "password_end secret_modes"}),
     "shadow": (5, {"": "missing regular roomy"}),
     "wordexp": (4, {"": "grown offset_fits"}),
-    "crypt": (8, {"": "select", "des": "salt_bits unsafe_salt", "blowfish": "cost subtype value"}),
+    "crypt": (164, {"": "select __crypt_r crypt",
+                   "des": ("salt_bits unsafe_salt salt_mask nibble part schedule cipher field parse take hash digits_of healthy "
+                           "__crypt_des gather setkey encrypt"),
+                   "blowfish": ("cost subtype value character State::round State::encrypt State::rekey expand salt_words digest "
+                                "hash healthy __crypt_blowfish"),
+                   "common": "encode Line::push Line::append Line::digits Line::close"}),
     "ifaddr": (114, {
         "": "aligned extent mask_byte",
         "lists": "fit part Last::tie Chain::append Named::text grows table cut give",
@@ -517,6 +526,10 @@ trust = {
     ("stdio", "wide_positional"): {"has_dollar"},
     ("stdio", "output_bounds"): {"ExFile"},
     ("wintparse", "standalone"): {"store_errno"},
+    # A literal, errno, the statics of functions that C calls not reentrant, and the units of the other methods.
+    ("crypt", "common"): {"failed"},
+    ("crypt", "des"): {"stored", "store"},
+    ("crypt", "standalone"): {"shared", "elsewhere"},
     ("intparse", "standalone"): {"store_errno"},
     # What musl takes for granted as well: the tables of a mapped object, records
     # that the kernel or the static linker made, C strings.
@@ -557,6 +570,8 @@ def check_source(prefix):
     for part in ("lock", "caller", "contract"):
         if any(f"velc-{part}/src" in path.read_text() for _, path in files):
             files += [(part, path) for path in sorted((crates / f"velc-{part}/src").glob("*.rs"))]
+    if prefix != "crypt" and any("velc-crypt/src" in path.read_text() for _, path in files):
+        files += [("crypt", crates / f"velc-crypt/src/{part}.rs") for part in ("common", "digest", "sha")]
     # So do the users of blocks of the C allocator.
     if any("velc-regex/src/heap.rs" in path.read_text() for _, path in files):
         files.append(("regex", crates / "velc-regex/src/heap.rs"))
@@ -588,6 +603,11 @@ def check_source(prefix):
                 "wintparse": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
                 "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
                 "dup": "strdup strndup",
+                "cryptmd5": "__crypt_md5",
+                "cryptsha256": "__crypt_sha256",
+                "cryptsha512": "__crypt_sha512",
+                "crypt": {"standalone": "__crypt_r crypt", "des": "__crypt_des setkey encrypt",
+                          "blowfish": "__crypt_blowfish"}.get(path.stem, ""),
                 "sigmask": "__libc_current_sigrtmin __libc_current_sigrtmax",
                 "jump": "__sigsetjmp_tail longjmp",
                 "sync": "pthread_rwlockattr_destroy pthread_rwlock_destroy",

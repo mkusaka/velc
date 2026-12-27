@@ -13,7 +13,7 @@ src/crypt/crypt_des.c:__crypt_des	velc-crypt/src/des.rs:-	33	same	tests/aarch64/
 src/crypt/crypt_md5.c:__crypt_md5	velc-cryptmd5/src/legacy.rs:__crypt_md5	28	same	tests/aarch64/gaps/crypt.c	
 src/crypt/crypt_r.c:crypt_r	velc-crypt/src/standalone.rs:crypt_r	11	same	tests/aarch64/gaps/crypt.c	
 src/crypt/crypt_sha256.c:__crypt_sha256	velc-cryptsha256/src/standalone.rs:__crypt_sha256	35	same	tests/aarch64/gaps/crypt.c	
-src/crypt/crypt_sha512.c:__crypt_sha512	velc-cryptsha512/src/legacy.rs:__crypt_sha512	38	same	tests/aarch64/gaps/crypt.c	
+src/crypt/crypt_sha512.c:__crypt_sha512	velc-cryptsha512/src/standalone.rs:__crypt_sha512	38	same	tests/aarch64/gaps/crypt.c	
 src/crypt/encrypt.c:encrypt	velc-crypt/src/des.rs:encrypt	6	same	tests/aarch64/gaps/crypt.c	
 src/crypt/encrypt.c:setkey	velc-crypt/src/des.rs:setkey	2	same	tests/aarch64/gaps/crypt.c	
 src/errno/__errno_location.c:__errno_location	velc-rt/src/lib.rs:__errno_location	0	same	none: no branch to reach	

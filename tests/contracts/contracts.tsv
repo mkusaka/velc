@@ -56,6 +56,11 @@ crates/velc-cat/src/standalone.rs:region	common	cfacd4c2408e	cat/cat_region
 crates/velc-cat/src/standalone.rs:status	common	1dbfbc1fb1da	cat/cat_files	
 crates/velc-contract/src/errno.rs:load	common	b50aad098a5a	mntent/entry_errno	
 crates/velc-contract/src/errno.rs:store	common	1cd6c4a75f0d	mntent/entry_errno	
+crates/velc-crypt/src/common.rs:failed	common	254efa50007e	crypt/crypt_answers	
+crates/velc-crypt/src/des.rs:store	common	e916ca85be16	crypt/crypt_block_key	
+crates/velc-crypt/src/des.rs:stored	common	35b908062b99	crypt/crypt_block_key	
+crates/velc-crypt/src/standalone.rs:elsewhere	common	66c1097f52fa	crypt/crypt_elsewhere	
+crates/velc-crypt/src/standalone.rs:shared	common	544191f1b698	crypt/crypt_shared	
 crates/velc-dirfd/src/io.rs:Errno::get	common	700ebe23bb03	dirfd/dirfd_errno	
 crates/velc-dirfd/src/io.rs:Errno::new	common	70092665c5fe	dirfd/dirfd_errno	
 crates/velc-dirfd/src/io.rs:Errno::set	common	90042646664e	dirfd/dirfd_errno	

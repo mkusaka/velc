@@ -20,9 +20,44 @@ static unsigned long long hash(const void *p, size_t n)
 	return h;
 }
 
+/* The bounds of the settings and the keys, with errno: strtoul reads the rounds. */
+static void bounds(void)
+{
+	static const char *rounds[] = {"", "0", "999", "1000", "1001", "0000000000000000000000001000", "+1000", "-1", " 1000", "1000 ", "0x400",
+		"9999999999", "10000000", "18446744073709551615", "18446744073709551616", "99999999999999999999999999", 0};
+	static const char *ends[] = {"$", "", "$$", "$salt", "$sa:lt", "$sa\nlt$", "$0123456789abcdef", "$0123456789abcde:", "$0123456789abcdef:", ":", "x$salt$", 0};
+	static const size_t lengths[] = {7, 8, 9, 55, 63, 64, 65, 127, 128, 129, 255, 256, 257, 300, 29999, 30000, 30001, 40000};
+	static const char *kinds[] = {"$1$salt$", "$5$rounds=1000$salt$", "$6$rounds=1000$salt$", "_J9..CCCC", "ab", "$2b$04$abcdefghijklmnopqrstuu"};
+	static char key[40001], buf[256], label[300];
+	struct crypt_data data;
+	for (int m = 0; m < 2; m++)
+		for (int r = 0; rounds[r]; r++)
+			for (int e = 0; ends[e]; e++) {
+				snprintf(buf, sizeof buf, "$%c$rounds=%s%s", "56"[m], rounds[r], ends[e]);
+				memset(&data, 'u', sizeof data);
+				errno = 0;
+				char *p = crypt_r("key", buf, &data);
+				snprintf(label, sizeof label, "rounds %d %d %d errno %d kept %d", m, r, e, errno, *(char *)&data == 'u');
+				S(label, p);
+			}
+	for (size_t k = 0; k < sizeof lengths / sizeof *lengths; k++)
+		for (int i = 0; i < 6; i++) {
+			memset(key, 'a' + i, lengths[k]);
+			key[lengths[k]] = 0;
+			/* The setting is where the result goes, as in crypt(key, crypt(key, salt)). */
+			strcpy((char *)&data, kinds[i]);
+			char *p = crypt_r(key, (char *)&data, &data);
+			snprintf(label, sizeof label, "length %zu %d", lengths[k], i);
+			S(label, p);
+			if (p == (char *)&data)
+				S("again", crypt_r(key, p, &data));
+		}
+}
+
 int main(void)
 {
 	char label[300];
+	bounds();
 	for (int i = 0; settings[i]; i++)
 		for (int k = 0; keys[k]; k++) {
 			snprintf(label, sizeof label, "crypt %d %d", i, k);

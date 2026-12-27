@@ -57,6 +57,8 @@ def file_for(name):
         project = {"velc_runtime": "rt"}.get(crate, crate.removeprefix("velc_"))
     if crate=="velc_mb" and len(path)>2 and path[0]=="multibyte" and path[1] in {"locale_ext","uchar"}: path.pop(0)
     if crate=="velc_mb" and path[0]=="multibyte": path[0]="lib"
+    if project in {"cryptmd5", "cryptsha256", "cryptsha512"} and path[0] in {"common", "digest", "sha"}:
+        return f"crates/velc-crypt/src/{path[0]}.rs"
     if crate=="velc_wintparse" and path[0]=="scanner":
         return "crates/velc-intparse/src/scanner.rs"
     if crate=="velc_scan" and path[:2]==["scanner","wide_bytes"]: path.pop(0)

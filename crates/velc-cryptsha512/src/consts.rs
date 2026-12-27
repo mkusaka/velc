@@ -1,4 +1,8 @@
 // Round constants from pinned musl crypt_sha512.c (public domain).
+use vstd::prelude::*;
+
+verus! {
+
 pub const K: [u64; 80] = [
     0x428a2f98d728ae22,
     0x7137449123ef65cd,
@@ -81,3 +85,5 @@ pub const K: [u64; 80] = [
     0x5fcb6fab3ad6faec,
     0x6c44198c4a475817,
 ];
+
+}
