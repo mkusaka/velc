@@ -95,10 +95,11 @@ const TEXT: usize = 4097;
 spec fn int_ok(n:int)->bool { -2147483648<=n<=2147483647 }
 spec fn west_ok(n:int)->bool { -4294967296<=n<=4294967296 }
 
+spec fn wrapped(n:int)->int { if n%4294967296>2147483647 {n%4294967296-4294967296} else {n%4294967296} }
 /// The int that C arithmetic modulo 2^32 gives.
 fn low32(n:i64)->(o:i64)
     requires -0x4000_0000_0000_0000<=n<=0x4000_0000_0000_0000,
-    ensures int_ok(o as int), (n as int-o as int)%4294967296==0,
+    ensures o==wrapped(n as int), int_ok(o as int), (n as int-o as int)%4294967296==0,
         int_ok(n as int) ==> o==n,
 {
     let (_,r)=floor_pair(n,4294967296);
@@ -382,25 +383,32 @@ fn compat_weekday(day:i64)->(w:i64)
     if d<0&&rem!=0 {rem-7} else {rem}
 }
 spec fn month_day(first:int,w:int,n:int,len:int)->int {
-    let ahead=w-first;
+    let ahead=wrapped(w-first);
     let lead=if ahead<0 {ahead+7} else {ahead};
-    let cand=lead+7*(n-1);
+    let cand=wrapped(lead+7*(n-1));
     if n==5 && cand>=len {cand-7} else {cand}
 }
 fn target_month_day(first:i64, w:i64, n:i64, len:i64)->(o:i64)
     requires -6<=first<=6,int_ok(w as int),int_ok(n as int),28<=len<=31,
     ensures -20_000_000_000<=o<=20_000_000_000,
       0<=w<7 && 1<=n<=5 ==> 0<=o<=34,o==month_day(first as int,w as int,n as int,len as int),
-      0<=w<7 ==> (first as int+o as int)%7==w,
+      // Outside of these weeks the day wraps, and with it the day of the week.
+      0<=w<7 && -306_783_377<=n<=306_783_377 ==> (first as int+o as int)%7==w,
       0<=first && 0<=w<7 && 1<=n<5 ==> 7*(n as int-1)<=o<7*n as int,
       0<=first && 0<=w<7 && n==5 ==> o<len && o as int+7>=len,
 {
-    let ahead=w-first;
+    let ahead=low32(w-first);
     let lead=if ahead<0 {ahead+7} else {ahead};
-    let candidate=lead+7*(n-1);
+    let candidate=low32(lead+7*(n-1));
     let o=if n==5 && candidate>=len {candidate-7} else {candidate};
-    proof{ if 0<=w<7 { vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(first as int+o as int,7,
-        ((first as int+o as int-w as int)/7),w as int); } }
+    proof {
+        if 0<=w<7 && -306_783_377<=n<=306_783_377 {
+            assert(ahead==w-first && candidate==lead+7*(n-1));
+            let weeks=n as int-1+if lead==ahead {0int} else {1int}-if o==candidate {0int} else {1int};
+            assert(first as int+o as int==7*weeks+w as int);
+            vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(first as int+o as int,7,weeks,w as int);
+        }
+    }
     o
 }
 
@@ -408,18 +416,19 @@ spec fn days_in(m:int,l:bool)->int {
     if m==2 {if l {29int} else {28int}} else if m==4||m==6||m==9||m==11 {30int} else {31int}
 }
 // The reference reads outside a table for other months; no result is right.
+// It counts the seconds of the days in an int, which wraps.
 spec fn rule_month(m:int)->int { if 1<=m<=12 {m} else {1} }
 spec fn local_transition(y:int,r:Rule)->int {
     let l=gregorian_leap(y);
-    let d=if r.kind==2 {
+    let (first,days)=if r.kind==2 {
         let m=rule_month(r.first as int);
         let first=month_first(y,m);
-        first+month_day(weekday_for_rule(first),r.weekday as int,r.nth as int,days_in(m,l))
+        (first,month_day(weekday_for_rule(first),r.weekday as int,r.nth as int,days_in(m,l)))
     } else {
         let ordinal=if r.kind==1 && (!l || r.first<60) {r.first as int-1} else {r.first as int};
-        month_first(y,1)+ordinal
+        (month_first(y,1),ordinal)
     };
-    d*86400+r.seconds as int
+    first*86400+wrapped(days*86400)+r.seconds as int
 }
 fn rule_local(y:i64,r:Rule)->(o:i64)
     requires -3_000_000_000<=y<=3_000_000_000,rule_ok(r),
@@ -427,26 +436,32 @@ fn rule_local(y:i64,r:Rule)->(o:i64)
         -140_000_000_000_000_000<=o<=140_000_000_000_000_000,
 {
     let l=leap(y);
-    let day=if r.kind==2 {
+    let (first,days)=if r.kind==2 {
         let m=if (1..=12).contains(&r.first) {r.first} else {1};
         let first=month_start(y,m);
         let w=compat_weekday(first);
-        first+target_month_day(w,r.weekday,r.nth,month_length(m,l))
+        (first,target_month_day(w,r.weekday,r.nth,month_length(m,l)))
     }else{
         let n=if r.kind==1 && (!l || r.first<60) {r.first-1} else {r.first};
-        month_start(y,1)+n
+        (month_start(y,1),n)
     };
-    day*86400+r.seconds
+    first*86400+low32(days*86400)+r.seconds
 }
 
 spec fn dst_at(t:int,a:int,b:int)->bool {
     if a<b {a<=t<b} else {t<b||t>=a}
 }
+/// The offset of daylight time. The reference negates an int, and the lowest one stays as it is.
+fn summer_east(west:i64)->(east:i64)
+    requires west_ok(west as int),
+    ensures int_ok(east as int), east==wrapped(-west), int_ok(-west) ==> east==-west,
+{ low32(-west) }
+
 fn selected(t:i64,y:i64,z:Tz,local:bool)->(o:(bool,i64))
     requires -3_000_000_000<=y<=3_000_000_000,tz_ok(z),
     ensures o.0 == (z.daylight && dst_at(t as int,local_transition(y as int,z.start)+(if local {0int}else{z.west as int}),
         local_transition(y as int,z.end)+(if local {0int}else{z.dst_west as int}))),
-        o.0 ==> z.daylight && o.1==-z.dst_west,
+        o.0 ==> z.daylight && o.1==wrapped(-z.dst_west),
         !o.0 ==> o.1==-z.west,
         west_ok(o.1 as int),
 {
@@ -455,7 +470,7 @@ fn selected(t:i64,y:i64,z:Tz,local:bool)->(o:(bool,i64))
     let end=rule_local(y,z.end)+if local {0}else{z.dst_west};
     let d=if start<end {start<=t && t<end} else {t<end||t>=start};
     assert(d==dst_at(t as int,start as int,end as int));
-    (d,if d {-z.dst_west} else {-z.west})
+    (d,if d {summer_east(z.dst_west)} else {-z.west})
 }
 
 /// The year that contains a second, found as in the reference from the mean
@@ -894,7 +909,11 @@ fn from_rule(rule: &Tz, t: i64, local: bool) -> Result<ZoneChoice, c_int> {
             east,
             name: names[usize::from(dst)],
         },
-        opposite: if dst { -west } else { -rule.dst_west },
+        opposite: if dst {
+            -west
+        } else {
+            summer_east(rule.dst_west)
+        },
     })
 }
 

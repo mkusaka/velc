@@ -1258,6 +1258,10 @@ ROWS = [
     ("regex", "chars.rs", "load", "self.base.addr() + i", "self.base.addr() + i + 1"),
     ("regex", "chars.rs", "class_named", "i < CLASS_NAME_MAX &&", "i <= CLASS_NAME_MAX &&"),
     ("regex", "chars.rs", "class_named", " && i < name.len()", ""),
+    ("timezone", "standalone.rs", "rule_local", "low32(days*86400)", "low32(days)"),
+    ("timezone", "standalone.rs", "target_month_day", "low32(w-first)", "w-first"),
+    ("timezone", "standalone.rs", "target_month_day", "low32(lead+7*(n-1))", "lead+7*(n-1)"),
+    ("timezone", "standalone.rs", "summer_east", "low32(-west)", "-west"),
     ("timezone", "standalone.rs", "rule_year", "low32(y-1900)", "(y-1900)"),
     # The zone is left alone when the date does not fit.
     ("timezone", "standalone.rs", "answer", "out.isdst=", "if !dated {return Err(75);}\n    out.isdst="),

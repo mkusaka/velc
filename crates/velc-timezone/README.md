@@ -27,6 +27,9 @@ fit a rule ends the part it is found in, and a zone that cannot be read is UTC.
   except for a time outside of 2^31 years of 366 days, which stores nothing.
 - A rule is read for a year that wraps as an int does. This shows only within a
   day of the ends of the years that a struct tm can hold.
+- The seconds from the start of the year or month to the day of a rule are an
+  int, which wraps, as the reference is compiled: from day 24856 or about week
+  3552 on.
 
 Deliberate differences, all where musl reads outside its data: a file whose
 counts or indices do not fit its size, or whose times are not increasing, is
