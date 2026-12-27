@@ -87,7 +87,7 @@ OPAQUE_TYPES = {"crates/velc-alloc/src/allocator.rs": "struct Drawer",
                 "crates/velc-dirfd/src/io.rs": "pub(crate) struct Errno",
                 "crates/velc-dirfd/src/names.rs": "pub struct Copied",
                 "crates/velc-dirfd/src/scan.rs": "struct Choice",
-                "crates/velc-glob/src/system.rs": ("pub struct Dir", "pub struct Pattern", "pub struct Errno", "pub struct Report"),
+                "crates/velc-glob/src/system.rs": ("pub struct Dir", "pub struct Pattern", "pub struct Errno", "pub struct Handler"),
                 "crates/velc-scan/src/lib.rs": ("struct Args", "struct Stream"),
                 "crates/velc-scan/src/text.rs": ("tracked struct Block", "tracked struct Array"),
                 "crates/velc-strftime/src/standalone.rs": "struct Key"}
