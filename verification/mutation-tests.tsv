@@ -1,0 +1,105 @@
+# The quickest tests of each unit for mutation.py, in the order in which they run.
+# unit, kind, command. {musl} and {refs} are the references, {sdk} and {velc} the
+# prefix and its lib directory with the changed object, {out} an empty directory.
+# A `test` gets changed code. A `contract` gets a changed contract: {tree} has the
+# crates with it, {file} and {function} say where. Each fails if it notices. A test may
+# use {tree} too, with {verus} and {unit}; it is asked only if the proof accepts the mutant.
+# Math functions share one run over thresholds. A unit without a row runs tests/UNIT/.
+allocator	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/alloc/ tests/alloc-align/ tests/alloc-fork/ tests/allocator-map-reuse/ tests/realloc-pages/ tests/alloc-contention/
+allocator	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/alloc-surge/
+allocator	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 regression/malloc-0 regression/malloc-brk-fail regression/malloc-oom regression/setenv-oom
+regex	test	python3 tests/aarch64/regex/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 --patterns 3000
+resolver	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 resolver addrinfo points
+resolver	test	python3 tests/aarch64/dns/run.py --musl {musl} --velc {velc} --out {out}/r.json --answers 600
+net	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 addrinfo bounds ids
+net	test	python3 tests/aarch64/dns/run.py --musl {musl} --velc {velc} --out {out}/r.json packets
+net	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/wire tests/ether tests/legacyip tests/sockmark tests/byteorder
+net	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 functional/inet_pton functional/socket regression/inet_ntop-v4mapped regression/inet_pton-empty-last-field regression/dn_expand-empty regression/dn_expand-ptr-0
+timezone	test	python3 tests/aarch64/timezone/run.py --musl {musl} --velc {velc} --out {out}/r.json
+timezone	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/tzif/ tests/timezone/ tests/civil/
+accounts	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 accounts shadow
+accounts	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/account tests/utmp tests/usershell
+accounts	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 regression/getpwnam_r-crash regression/getpwnam_r-errno
+strtod	test	python3 tests/aarch64/strtonum/run.py --musl {musl} --velc {sdk} --jobs 2 --scale 0.05 --out {out}/r.json
+strtod	test	python3 tests/aarch64/scan/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 --count 20000 --long 400
+strtod	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 functional/strtod functional/strtod_long functional/strtod_simple functional/strtof functional/strtold
+core	test	python3 tests/aarch64/memstr/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2
+core	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 functional/string functional/string_memcpy functional/string_memmem functional/string_memset functional/string_strchr functional/string_strcspn functional/string_strstr functional/wcsstr regression/memmem-oob regression/memmem-oob-read regression/wcsncpy-read-overflow regression/wcsstr-false-negative regression/strverscmp
+env	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json environ
+env	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/env
+env	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 functional/env regression/putenv-doublefree regression/setenv-oom
+getopt	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json options
+getopt	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/getopt
+wait	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/shared-wait tests/robust tests/pshared-barrier tests/sync tests/cancel-wait-entry tests/thread/
+wait	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 functional/pthread_cond functional/pthread_mutex functional/pthread_mutex_pi functional/pthread_robust regression/pthread-robust-detach regression/pthread_cond-smasher regression/pthread_rwlock-ebusy
+stdio	test	python3 tests/aarch64/stdio/run.py --musl {musl} --velc {velc} --jobs 2 --count 1000
+stdio	test	python3 tests/aarch64/fmtfp/run.py --musl {musl} --velc {sdk} --jobs 2 --scale 0.05
+stdio	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 formats streams multibyte
+scan	test	python3 tests/aarch64/scan/run.py --musl {musl} --velc {velc} --jobs 2 --count 20000 --long 400
+iconv	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 charsets translations
+mb	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 multibyte characters
+wctype	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 characters multibyte
+cat	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 catalogs translations
+mo	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 catalogs translations
+pleval	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 catalogs translations
+textdomain	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 catalogs translations
+glob	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 globs
+dirfd	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 dirs globs
+ftw	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 dirs
+civil	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 calendar
+strftime	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 calendar
+strptime	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 calendar
+civil	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/civil/ tests/legacy-civil/ tests/timezone/
+strftime	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/strftime tests/wcsftime
+strptime	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/strptime
+confquery	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 queries
+crypt	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 crypt
+cryptmd5	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 crypt
+cryptsha256	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 crypt
+cryptsha512	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 crypt
+ifaddr	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 ifaddr
+shadow	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 shadow
+wordexp	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 wordexp
+spawn	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 spawn
+postimer	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 timers
+cpuclock	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 clocks
+aio	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 aio
+clone	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 clone
+setxid	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 ids
+netdb	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 addrinfo resolver points
+netdb	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/service tests/hostent-local/ tests/byteorder/
+intparse	test	python3 tests/aarch64/strtonum/run.py --musl {musl} --velc {sdk} --jobs 2 --scale 0.05
+wintparse	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/wintparse/ tests/wide/
+thread	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/thread/ tests/pthread tests/tls-
+tsd	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/tsd tests/pthread
+thread_sync_extra	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/pshared-barrier/ tests/sync/ tests/vmlock-all/
+sem	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/sem tests/pthread-paired/
+ldso	test	python3 tests/aarch64/dynamic/run.py --musl {musl} --velc {velc} --out {out} --jobs 2
+runtime	test	python3 tests/aarch64/process/run.py --musl {musl} --velc {velc}
+sqrt	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+trig32	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+float32	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+pow	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+log	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+trig	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+atan	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+scale	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+exp	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+fma64	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+fmaf	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+complex	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+csqrt	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+erf	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+hyper	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+remquo	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+cpow	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+significand	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+scalb	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+exp10	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+gamma	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+lgammar	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+bessel0	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+besseln	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+cexp	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+invhyper	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+fmod	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2

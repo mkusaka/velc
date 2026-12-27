@@ -236,6 +236,29 @@ rounding and their integer steps are proved with Verus in
 `crates/velc-quad/src/exact.rs`,
 and `tests/aarch64/quad` compares samples.
 
+## Wrong versions made by rule
+
+`mutants.py` has chosen wrong versions, each of which the verifier must refuse.
+`mutation.py` makes them by rule, for code and for contracts, and asks who notices:
+the proof, a test of the unit against musl (`mutation-tests.tsv`), or nobody. Its head
+explains the classes. It proves nothing and is not counted as a proof. A push tries
+the functions that it changed for four minutes and reports; survivors do not fail the
+job. `.github/workflows/mutation.yml` takes a quarter of all mutants each week. Its
+artifact `mutation-table` holds the raw results; several of them in one directory make
+the table:
+
+```sh
+python3 verification/mutation.py report --work RESULTS --write    # docs/porting/checks/mutation.tsv
+python3 verification/mutation.py report --work RESULTS --list survived,undecided
+```
+
+A survivor in code asks for a stronger `ensures`, a test case, or, if nobody can see
+the difference, a row with the reason in `mutation-equal.tsv`. A survivor in a contract
+is a clause that no proof of its unit needs. For a proven body that is harmless. For a
+trusted body it is a claim, or a promise of the caller, that only a property test can
+check. Units that include a shared file are not asked about its contracts, private
+predicates (`spec fn`) and loop invariants are not changed, and one change is made at a time.
+
 ## Review discipline
 
 The review gate pins **whole input files**, including all trusted

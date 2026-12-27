@@ -79,7 +79,8 @@ That `strtod` reads nothing behind the end of the text is proven too. The square
 root, addition, the mathematical functions and the value of decimal and
 hexadecimal text are not.
 `verification/mutants.py` holds wrong versions of proven functions that the
-verifier must reject.
+verifier must reject. `verification/mutation.py` makes others by rule and shows which
+of them neither the proof nor a test notices.
 
 [Every public function](porting/proof-map.tsv) has a category, made by
 `tools/aarch64/proof_map.py`: `proven` is itself verified code, `checked` is

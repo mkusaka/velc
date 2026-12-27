@@ -1,0 +1,8 @@
+# Mutants that change the object but nothing that a caller can see, by reading.
+# place, rule, change, which of several, digest of the function and change, reason
+# `mutation.py report --rows` prints new ones to judge.
+crates/velc-timezone/src/tzif.rs:r_guard	exec guard	if a>bound {return 0;} ->	1	611e4666797bbb01	`requires` has a<=bound; the check only lets the compiler drop `capacity`
+crates/velc-timezone/src/tzif.rs:kind	exec guard	if p+5>=b.len() {return None;} ->	1	031c45c4f579e042	`layout_at` has the six bytes of each kind inside the file
+crates/velc-timezone/src/tzif.rs:event_kind	exec const+1	0 -> 1	1	844b8e8799129be1	the other branch cannot be reached: `layout_at` has the index inside the file
+crates/velc-timezone/src/standalone.rs:transition_year	exec compare	< -> <=	1	3e0f5440d1e54231	zero is the only number that takes the other branch, and its negative is zero
+crates/velc-timezone/src/standalone.rs:transition_year	exec compare	< -> <=	2	5cd3a3621f29aad7	zero is the only number that takes the other branch, and its negative is zero
