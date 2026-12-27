@@ -91,11 +91,6 @@ fn text_low(cap:usize,used:usize)->(r:bool)
  ensures r==(cap>=4 && used+4>cap)
 {cap>=4 && used>cap-4}
 
-/// Why a scan stops: only the first one can make the result -1.
-enum Fail {
-    Input,
-    Match,
-}
 /// `iswspace`.
 #[verifier::external_body]
 #[inline(always)]
@@ -192,13 +187,6 @@ impl Spec {
         }
         Some(Self{position,discard,width,allocate,size,code})
     }
-}
-/// What a text item admits.
-enum Set<'a> {
-    All,
-    Solid,
-    /// The text of a set, and whether it is inverted.
-    Listed(Source<'a>,bool),
 }
 impl<'a> Set<'a> {
     /// Take the text of a set, whose first character never ends it.
@@ -448,15 +436,6 @@ fn release<T>(place:&mut *mut T,cap:&mut usize,at:*mut T,Tracked(own):Tracked<&m
     *place=null_mut();
 }
 
-/// Where the units of an item go: nowhere, to the array of the C caller, or to
-/// storage.
-enum Place<'a> {
-    Nowhere,
-    Bytes(Array<'a,u8>),
-    Wide(Array<'a,i32>),
-    OwnBytes(Stock<u8>),
-    OwnWide(Stock<i32>),
-}
 impl<'a> Place<'a> {
     /// `n` units are there.
     spec fn has(self,n:int)->bool {
@@ -533,6 +512,28 @@ impl<'a> Place<'a> {
         }
         Ok(())
     }
+}
+// The verifier adds an impl to each enum. Behind the others it changes no symbol.
+/// Why a scan stops: only the first one can make the result -1.
+enum Fail {
+    Input,
+    Match,
+}
+/// What a text item admits.
+enum Set<'a> {
+    All,
+    Solid,
+    /// The text of a set, and whether it is inverted.
+    Listed(Source<'a>,bool),
+}
+/// Where the units of an item go: nowhere, to the array of the C caller, or to
+/// storage.
+enum Place<'a> {
+    Nowhere,
+    Bytes(Array<'a,u8>),
+    Wide(Array<'a,i32>),
+    OwnBytes(Stock<u8>),
+    OwnWide(Stock<i32>),
 }
 /// Reads an item. `dst` is null, an array, or for `m` a slot for the storage.
 ///

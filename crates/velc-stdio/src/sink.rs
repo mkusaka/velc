@@ -394,11 +394,6 @@ fn last_error()->i32 {
     unsafe{*__errno_location()}
 }
 
-pub(super) enum Target<'a> {
-    Buffer(Array<'a,u8>),
-    Wide(Array<'a,i32>),
-    Stream(&'a File),
-}
 /// How much of an output with `len` elements an array of `cap` gets, without the zero.
 pub(super) open spec fn kept(len:int,cap:int)->int {
     if cap<=0 {0} else if len<cap {len} else {cap-1}
@@ -708,5 +703,11 @@ impl<'a> Out<'a> {
         }
         len
     }
+}
+// The verifier adds an impl to each enum. Behind the others it changes no symbol.
+pub(super) enum Target<'a> {
+    Buffer(Array<'a,u8>),
+    Wide(Array<'a,i32>),
+    Stream(&'a File),
 }
 }

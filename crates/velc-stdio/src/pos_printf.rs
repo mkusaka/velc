@@ -189,12 +189,6 @@ fn format_kind(c:u8,len:u8)->(r:u8)
 }
 
 
-#[derive(Clone,Copy)]
-enum Field {
-    Literal(usize),
-    Star(Option<usize>),
-    Overflow,
-}
 impl Field {
     /// No size is above `INT_MAX`, and no position above the largest.
     spec fn fits(self)->bool {
@@ -224,15 +218,6 @@ impl Directive {
 
 pub(super) type Plan=[u8;MAX_POSITION+1];
 
-/// The argument at a position.
-#[derive(Clone,Copy)]
-enum Value {
-    Unused,
-    Word(u64),
-    Pointer(*const u8),
-    Float(u64),
-    Extended(Significand,u16),
-}
 
 /// Only such a format can have positions.
 #[verifier::external_body]
@@ -370,6 +355,22 @@ impl Marks {
         }
         self.mark(d.pos,kind)
     }
+}
+// The verifier adds an impl to each enum. Behind the others it changes no symbol.
+#[derive(Clone,Copy)]
+enum Field {
+    Literal(usize),
+    Star(Option<usize>),
+    Overflow,
+}
+/// The argument at a position.
+#[derive(Clone,Copy)]
+enum Value {
+    Unused,
+    Word(u64),
+    Pointer(*const u8),
+    Float(u64),
+    Extended(Significand,u16),
 }
 
 /// How each argument is read, if the format has positions.

@@ -192,12 +192,6 @@ impl<'a> Source<'a> {
         }
     }
 }
-#[derive(Clone,Copy)]
-enum Field {
-    Number(usize),
-    Star(u8),
-    Overflow,
-}
 impl Field {
     spec fn fits(self)->bool {self matches Field::Number(n) ==> n<=MAX}
     fn is_indexed(self)->bool {
@@ -272,6 +266,13 @@ impl Directive {
         };
         Ok(Spec{flags,width,prec,len:self.len,conv:self.conv})
     }
+}
+// The verifier adds an impl to each enum. Behind the others it changes no symbol.
+#[derive(Clone,Copy)]
+enum Field {
+    Number(usize),
+    Star(u8),
+    Overflow,
 }
 /// Whether the locale of this thread has the character.
 #[verifier::external_body]

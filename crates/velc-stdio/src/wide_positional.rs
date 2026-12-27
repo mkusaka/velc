@@ -8,21 +8,6 @@ unsafe extern "C" {
 }
 verus! {
 const NL_ARGMAX:usize=9;
-#[derive(Clone,Copy)]
-pub(super) enum Kind {
-    Empty,
-    Int,
-    Word,
-    Double,
-    Extended,
-    Pointer,
-    Bytes,
-    Wide,
-    Count8,
-    Count16,
-    Count32,
-    Count64,
-}
 impl Kind {
     /// The kinds that are pointers come last.
     #[inline(always)]
@@ -44,15 +29,6 @@ impl Kind {
             Kind::Count64=>11,
         }
     }
-}
-#[derive(Clone,Copy)]
-enum Value {
-    Empty,
-    Int(i32),
-    Word(u64),
-    Double(u64),
-    Extended(Significand,u16),
-    Pointer(*const u8),
 }
 fn position_slot(n:u8)->(r:Option<usize>)
  ensures r.is_some()==(1<=n<=9),
@@ -245,5 +221,30 @@ impl<'a> Access<'a> {
             _=>Err(EINVAL),
         }
     }
+}
+// The verifier adds an impl to each enum. Behind the others it changes no symbol.
+#[derive(Clone,Copy)]
+pub(super) enum Kind {
+    Empty,
+    Int,
+    Word,
+    Double,
+    Extended,
+    Pointer,
+    Bytes,
+    Wide,
+    Count8,
+    Count16,
+    Count32,
+    Count64,
+}
+#[derive(Clone,Copy)]
+enum Value {
+    Empty,
+    Int(i32),
+    Word(u64),
+    Double(u64),
+    Extended(Significand,u16),
+    Pointer(*const u8),
 }
 }
