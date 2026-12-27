@@ -1,5 +1,6 @@
 //! The queues and the hash table of `<search.h>`.
 use super::*;
+use core::ffi::c_char;
 
 const ITEMS: usize = 3;
 const NONE: usize = ITEMS;
@@ -55,14 +56,10 @@ fn queue_links() {
     }
 }
 
-static mut ERROR: i32 = 0;
+fn no_error(_: i32) {}
 
-unsafe extern "C" fn error() -> *mut i32 {
-    &raw mut ERROR
-}
-
-/// `key` without the `strlen` of the C library, which Kani does not have.
-fn bytes_of(p: *const c_char) -> &'static [u8] {
+/// `table::key` without the `strlen` of the C library, which Kani does not have.
+unsafe fn bytes_of<'a>(p: *mut c_char) -> &'a [u8] {
     let mut n = 0;
     // SAFETY: a string of the harness.
     unsafe {
@@ -73,8 +70,13 @@ fn bytes_of(p: *const c_char) -> &'static [u8] {
     }
 }
 
-/// A table of 8 slots, or none if there is no memory.
-fn table(h: &mut Hdata) -> bool {
+/// `heap::at` without a sum of numbers, which the solver needs far more time for.
+fn slot<T>(data: *mut T, i: usize) -> *mut T {
+    data.wrapping_add(i)
+}
+
+/// An object with 8 slots, or none if there is no memory.
+fn made(h: &mut Hdata) -> bool {
     // SAFETY: a new table.
     unsafe { create_r(8, h) == 1 }
 }
@@ -82,8 +84,9 @@ fn table(h: &mut Hdata) -> bool {
 /// A key of one byte, a key of up to one byte, then a search for a third one.
 /// The first key is fixed, so that the others may meet it, follow it or not.
 #[kani::proof]
-#[kani::stub(__errno_location, error)]
-#[kani::stub(key, bytes_of)]
+#[kani::stub(table::set_err, no_error)]
+#[kani::stub(table::key, bytes_of)]
+#[kani::stub(heap::at, slot)]
 #[kani::unwind(10)]
 fn table_of_any_keys() {
     let keys: [[u8; 2]; 3] = [*b"A\0", [kani::any(), 0], [kani::any(), 0]];
@@ -91,7 +94,7 @@ fn table_of_any_keys() {
         tab: ptr::null_mut(),
         unused: [0; 2],
     };
-    if !table(&mut h) {
+    if !made(&mut h) {
         return;
     }
     let mut out = ptr::null_mut();
@@ -120,8 +123,9 @@ fn table_of_any_keys() {
 /// then found with its own data, and an absent key is not. The allocator may
 /// fail at each step.
 #[kani::proof]
-#[kani::stub(__errno_location, error)]
-#[kani::stub(key, bytes_of)]
+#[kani::stub(table::set_err, no_error)]
+#[kani::stub(table::key, bytes_of)]
+#[kani::stub(heap::at, slot)]
 #[kani::unwind(18)]
 fn table_grows() {
     let keys = [
@@ -131,7 +135,7 @@ fn table_grows() {
         tab: ptr::null_mut(),
         unused: [0; 2],
     };
-    if !table(&mut h) {
+    if !made(&mut h) {
         return;
     }
     let mut out = ptr::null_mut();
@@ -162,7 +166,7 @@ unsafe extern "C" fn bytes(a: *const c_void, b: *const c_void) -> i32 {
 
 /// `lsearch` and `lfind` for any table of up to 4 elements of 2 bytes.
 #[kani::proof]
-#[kani::stub(__errno_location, error)]
+#[kani::stub(table::set_err, no_error)]
 #[kani::unwind(8)]
 fn linear_search() {
     let mut table: [[u8; 2]; 5] = kani::any();
