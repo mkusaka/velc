@@ -1,8 +1,10 @@
 //! A block of the program, and the right to it.
 //!
 //! The allocator makes a `Block` when it hands a block out and drops it with
-//! the pointer. `given_back` and `lent` bring it back; their only reason is the
-//! promise of the C caller that the pointer is one of these.
+//! the pointer. The C entries bring it back, once for each call, as an argument of
+//! verified functions that ask for it (`returned`). Their only reason is the promise
+//! of the C caller that the pointer is one of these. Verified code cannot call an
+//! entry, so it never gets a second right to a block.
 use super::memory::{Bytes, Extent, Header, Mapping};
 use super::pool::Class;
 use core::ptr;
@@ -199,36 +201,16 @@ pub(super) fn remap(base: *mut u8, old: usize, new: usize, Tracked(block): Track
         }
     }
     if ret >= usize::MAX - 4094 {
-        return Err(Tracked::assume_new());
+        return Err(Tracked(block));
     }
     Ok((ptr::with_exposed_provenance_mut(ret), Tracked::assume_new()))
 }
 
-/// The C caller gives up a block.
-///
-/// # Safety
-/// The pointer came from this allocator, was not given back yet, and nobody
-/// uses the block or has written in front of it.
-#[verifier::external_body]
-#[inline(always)]
-pub(super) unsafe fn given_back(_p: *mut u8) -> (r: Tracked<Block>)
-    requires _p@.addr != 0,
-    ensures r@.valid(), r@.at(_p),
-{
-    Tracked::assume_new()
-}
-
-/// The same, but the C caller keeps the block.
-///
-/// # Safety
-/// As for `given_back`, but others may use the block, not its header.
-#[verifier::external_body]
-#[inline(always)]
-pub(super) unsafe fn lent<'a>(_p: *mut u8) -> (r: Tracked<&'a Block>)
-    requires _p@.addr != 0,
-    ensures r@.valid(), r@.at(_p),
-{
-    Tracked::assume_new()
+/// What the C caller of `free` and its like promises: null, or a block that this
+/// allocator handed out and that was not given back since. Nobody uses it any more,
+/// or has written in front of it.
+pub(super) open spec fn returned(p: *mut u8, block: Option<Block>) -> bool {
+    p@.addr != 0 ==> block is Some && block->0.valid() && block->0.at(p)
 }
 
 /// Hand a block to the C caller, who promises to give back only these.

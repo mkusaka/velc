@@ -10,9 +10,9 @@ use core::sync::atomic::{AtomicPtr, Ordering};
 use vstd::prelude::*;
 use vstd::raw_ptr::ptr_mut_write;
 
-use super::block::{Block, describe, given_back, hand_out, owner};
+use super::block::{Block, describe, hand_out, owner};
 #[cfg(verus_keep_ghost)]
-use super::block::{Origin, carve};
+use super::block::{Origin, carve, returned};
 use super::memory::{Header, Mapping, map, unmap, zero};
 #[cfg(verus_keep_ghost)]
 use super::pool_logic::recycle_extent;
@@ -70,7 +70,7 @@ impl Drawer {
     {
         match self.0.compare_exchange(ptr::null_mut(), base, Ordering::Release, Ordering::Relaxed) {
             Ok(_) => Ok(()),
-            Err(_) => Err(Tracked::assume_new()),
+            Err(_) => Err(Tracked(mapping)),
         }
     }
 }
@@ -235,14 +235,12 @@ fn aligned_block(align: usize, size: usize, foreign: bool) -> *mut u8 {
     }
 }
 
-/// # Safety
-/// As for `given_back`, or null.
+/// free.
 #[inline(always)]
-unsafe fn release(p: *mut u8) {
-    if p.addr() != 0 {
-        let block = unsafe { given_back(p) };
-        retire(p, block);
-    }
+fn release(p: *mut u8, Tracked(block): Tracked<Option<Block>>)
+    requires returned(p, block),
+{
+    if p.addr() != 0 { retire(p, Tracked(block.tracked_unwrap())); }
 }
 
 }
@@ -274,8 +272,9 @@ pub unsafe extern "C" fn malloc(size: usize) -> *mut c_void {
 
 #[cfg_attr(not(test), unsafe(export_name = "__velc_free"))]
 pub unsafe extern "C" fn free(p: *mut c_void) {
-    // SAFETY: the promise of the C caller.
-    unsafe { release(p.cast()) };
+    // The promise of the C caller: null, or a block that this allocator handed out
+    // and that is given back only once. So one right is made here for each call.
+    release(p.cast(), Tracked::assume_new());
 }
 
 #[cfg_attr(not(test), unsafe(export_name = "__velc_calloc"))]
@@ -308,7 +307,8 @@ pub unsafe extern "C" fn realloc(p: *mut c_void, size: usize) -> *mut c_void {
     if p.is_null() {
         return block_for(size).cast();
     }
-    unsafe { super::resize_tx::reallocate_live(p.cast(), size).cast() }
+    // As for `free`. If the result is null the caller keeps the block.
+    super::resize_tx::reallocate_live(p.cast(), size, Tracked::assume_new()).cast()
 }
 
 #[cfg_attr(not(test), unsafe(export_name = "__velc_reallocarray"))]
@@ -357,5 +357,6 @@ pub unsafe extern "C" fn posix_memalign(out: *mut *mut c_void, align: usize, siz
 
 #[cfg_attr(not(test), unsafe(export_name = "__velc_malloc_usable_size"))]
 pub unsafe extern "C" fn malloc_usable_size(p: *mut c_void) -> usize {
-    unsafe { super::usable::lookup(p.cast()) }
+    // The promise of the C caller: null, or a block that it has.
+    super::usable::lookup(p.cast(), Tracked::assume_new())
 }

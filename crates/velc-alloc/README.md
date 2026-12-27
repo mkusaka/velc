@@ -60,7 +60,7 @@ exists at run time.
 - `calloc` gives zeros, also in a slot or a mapping that was used before.
 
 Not proven: the lock proves that it has one owner, but does not give the right
-to the state behind it, so `Guarded` states that; the same holds for the two
+to the state behind it, so `open` in `guarded.rs` states that, for who has the key of the lock; the same holds for the two
 places that hand a mapping or a class to another thread (`Drawer`, `Berth`), of
 which `verification/orders.py` searches the orders. The walk over all locks
 for fork, `calloc` with the `malloc` of the program, and the functions with a

@@ -3,7 +3,7 @@
 #[cfg(verus_keep_ghost)]
 use super::allocator::allocated;
 use super::allocator::{BASE_ALIGN, ENOMEM, allocate, retire, set_errno};
-use super::block::{Block, describe, given_back, hand_out, header_of, owner, remap};
+use super::block::{Block, describe, hand_out, header_of, owner, remap};
 #[cfg(verus_keep_ghost)]
 use super::block::{Origin, carve};
 #[cfg(verus_keep_ghost)]
@@ -132,15 +132,11 @@ fn execute(p: *mut u8, size: usize, Tracked(block): Tracked<Block>) -> (r: (*mut
     (next, Tracked(new))
 }
 
-/// realloc of a block.
-///
-/// # Safety
-/// As for `given_back`. If the result is null the caller keeps the block.
-pub(super) unsafe fn reallocate_live(p: *mut u8, size: usize) -> *mut u8
-    requires p@.addr != 0,
+/// realloc of a block. If the result is null the caller keeps the block.
+pub(super) fn reallocate_live(p: *mut u8, size: usize, Tracked(block): Tracked<Block>) -> *mut u8
+    requires block.valid(), block.at(p),
 {
-    let block = unsafe { given_back(p) };
-    let (next, Tracked(block)) = execute(p, size, block);
+    let (next, Tracked(block)) = execute(p, size, Tracked(block));
     if next.addr() == 0 { hand_out(p, Tracked(Some(block))); return next; }
     hand_out(next, Tracked(Some(block)))
 }
