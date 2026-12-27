@@ -138,7 +138,7 @@ crates/velc-linux/src/path.rs:place	common	d3d0c8dadb0b	linux/path_buffers
 crates/velc-linux/src/path.rs:put	common	454cdb831574	linux/path_buffers	
 crates/velc-linux/src/path.rs:read_link	common	ca7a77f30f56	linux/path_calls	
 crates/velc-linux/src/path.rs:shift	common	586f72a2d19f	linux/path_buffers	
-crates/velc-lock/src/alone.rs:Alone::claim	common	1043c6193609	runtime/settled_value random/locked_state	
+crates/velc-lock/src/alone.rs:Alone::claim	common	1043c6193609	runtime/settled_value	
 crates/velc-lock/src/alone.rs:Settled::get	common	a1713327f340	runtime/settled_value	
 crates/velc-lock/src/alone.rs:Settled::new	common	6fec4051db4e	runtime/settled_value	
 crates/velc-lock/src/alone.rs:Settled::set	common	420d09c22bfb	runtime/settled_value	
@@ -147,7 +147,6 @@ crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wake	common	3be59bd7acae		it
 crates/velc-lock/src/lib.rs:pause	common	134a2eef9c95		a hint to the processor: no result and no contract
 crates/velc-lock/src/locked.rs:Locked::new	common	87ad5b21ff5f	random/locked_state	
 crates/velc-lock/src/locked.rs:Locked::open	common	28f8b9bc2e82	random/locked_state	
-crates/velc-lock/src/locked.rs:Locked::restart	common	570fa6b11314	random/locked_state	
 crates/velc-lock/src/proof.rs:live_signed	common	a59b7bbe8e91		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-lock/src/proof.rs:live_unsigned	common	d8a9e81767c8		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-lock/src/seen.rs:add_one	common	8500fc2e0d87	wait/seen_word	

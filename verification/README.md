@@ -236,9 +236,7 @@ the memory to a right that safe code cannot make or copy, so its use is safe cod
   the only way to the state, and `leave` takes it back. In verified code `leave` asks for
   the condition (`Rule::good`) which the next owner gets from `enter`.
 - `Settled<T>` (`alone.rs`) is written with the right of the only thread, `Alone`, and
-  read by everybody afterwards. `Alone` is claimed where the process starts and in the
-  child of a fork. `Locked::restart` needs it too: the thread that had the lock is not
-  in the child, so the state is made new and not only the lock.
+  read by everybody afterwards. `Alone` is claimed where the process starts.
 
 Both rights have no size, and rustc checks their use also outside `verus!`. M9 and M10 of
 [the assumptions](../docs/assumptions.md#memory) are what stays trusted. State that the

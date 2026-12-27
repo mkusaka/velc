@@ -2,7 +2,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 use core::{
     ffi::{CStr, c_char, c_void},
-    ptr,
+    mem, ptr,
 };
 use vstd::prelude::*;
 #[path = "../../velc-lock/src/alone.rs"]
@@ -15,7 +15,7 @@ mod errno;
 mod locked;
 #[path = "../../velc-lock/src/lib.rs"]
 mod sleeping;
-use alone::{Alone, Raw};
+use alone::Raw;
 use caller::{at, at_mut, filled};
 use errno::set_errno;
 use locked::{Locked, Rule};
@@ -34,6 +34,7 @@ const _: () = assert!(
     size_of::<Mnt>() == 40 && align_of::<Mnt>() == 8 && core::mem::offset_of!(Mnt, freq) == 32
 );
 unsafe extern "C" {
+    fn free(p: *mut c_void);
     fn strchr(p: *const c_char, c: i32) -> *mut c_char;
     fn fopen(p: *const c_char, mode: *const c_char) -> *mut c_void;
     fn fclose(f: *mut c_void) -> i32;
@@ -213,10 +214,14 @@ fn locate(s:&[u8],key:&[u8])->(r:Option<usize>)
 }
 }
 verus! {
+/// What `getline` keeps: a block of `room` bytes, or none.
+struct Line {
+    text: Raw<c_char>,
+    room: usize,
+}
 /// What `getmntent` uses again in each call.
 struct Scratch {
-    line: Raw<c_char>,
-    room: usize,
+    line: Line,
     one: Mnt,
 }
 impl Rule for Scratch {
@@ -224,31 +229,32 @@ impl Rule for Scratch {
     closed spec fn good(self) -> bool { true }
 }
 }
-const fn unused() -> Scratch {
-    const NONE: Raw<c_char> = Raw(ptr::null_mut());
-    Scratch {
-        line: NONE,
-        room: 0,
-        one: Mnt {
-            fs: NONE,
-            dir: NONE,
-            kind: NONE,
-            opts: NONE,
-            freq: 0,
-            pass: 0,
-        },
-    }
-}
-static SCRATCH: Locked<Scratch> = Locked::new(unused());
-/// A reader may hold the lock for as long as its stream blocks, so fork does not
-/// wait for it. The child has no other reader. If there was one, `getline` may have
-/// released the line already, so the child begins with an empty one.
+const NONE: Raw<c_char> = Raw(ptr::null_mut());
+const NO_LINE: Line = Line {
+    text: NONE,
+    room: 0,
+};
+const NO_ENTRY: Mnt = Mnt {
+    fs: NONE,
+    dir: NONE,
+    kind: NONE,
+    opts: NONE,
+    freq: 0,
+    pass: 0,
+};
+/// The lock is held only for a moment and never while a stream is read, which may
+/// block, and may call the program, which may call `getmntent` or `fork`.
+static SCRATCH: Locked<Scratch> = Locked::new(Scratch {
+    line: NO_LINE,
+    one: NO_ENTRY,
+});
 #[unsafe(no_mangle)]
 extern "C" fn __velc_mntent_fork_gate(phase: i32) {
-    if phase > 0 && SCRATCH.taken() {
-        // SAFETY: fork calls this in the child before it returns there. It was another
-        // thread that read an entry, as this one was in fork.
-        unsafe { SCRATCH.restart(&mut Alone::claim(), unused()) };
+    if phase < 0 {
+        SCRATCH.close();
+    } else {
+        // SAFETY: fork calls this in pairs.
+        unsafe { SCRATCH.reopen() };
     }
 }
 core::arch::global_asm!(".hidden __velc_mntent_fork_gate");
@@ -349,10 +355,30 @@ pub unsafe extern "C" fn getmntent_r(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn getmntent(f: *mut c_void) -> *mut Mnt {
     let mut held = SCRATCH.enter();
-    let Scratch { line, room, one } = held.state_mut();
-    let m = parse(f, one, ptr::null_mut(), 0, Some((line, room)));
+    let mut line = mem::replace(&mut held.state_mut().line, NO_LINE);
     held.leave();
-    m
+    let mut entry = NO_ENTRY;
+    let own = Some((&mut line.text, &mut line.room));
+    let found = !parse(f, &raw mut entry, ptr::null_mut(), 0, own).is_null();
+    let mut held = SCRATCH.enter();
+    let Scratch { line: kept, one } = held.state_mut();
+    let other = mem::replace(kept, line);
+    // Without an entry the strings of the last one stay, as in musl.
+    one.freq = entry.freq;
+    one.pass = entry.pass;
+    let result = if found {
+        *one = entry;
+        &raw mut *one
+    } else {
+        ptr::null_mut()
+    };
+    held.leave();
+    // Another call ended meanwhile and left its line.
+    if !other.text.0.is_null() {
+        // SAFETY: a block of `getline`, which the scratch no longer names.
+        unsafe { free(other.text.0.cast()) };
+    }
+    result
 }
 /// # Safety
 /// FILE and all four NUL-terminated entry strings are valid and live.

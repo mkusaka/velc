@@ -53,7 +53,7 @@ impl vstd::invariant::InvariantPredicate<int, Option<Eyes>> for Any {
 proof fn found() { seen::everywhere::<vstd::invariant::AtomicInvariant<int, Option<Eyes>, Any>>(); }"""
 # From a review: programs that proved something false with what is trusted.
 FALSE = {name: (ROOT / f"verification/counterexamples/{name}.rs").read_text()
-         for name in ("many_threads", "load_buffering", "two_owners")}
+         for name in ("many_threads", "load_buffering")}
 EYES_BESIDE_POINTERS = "tracked struct Kept { at: *mut u8, eyes: Eyes }\nproof fn kept() { seen::bare::<Kept>(); }"
 ROWS = [
     # An entry says more than the definition does, or the definition less.
@@ -288,7 +288,6 @@ ROWS = [
     ("wait", "robust.rs", None, "", FALSE["many_threads"]),
     ("thread_sync_extra", "velc-lock/src/seen.rs", None, "", FALSE["load_buffering"].replace("// NEW EYES", "let Tracked(new) = comer(); proof { eyes = new.body.eyes; }")),
     ("thread_sync_extra", "velc-lock/src/seen.rs", None, "", FALSE["load_buffering"]),
-    ("random", "velc-lock/src/locked.rs", None, "", FALSE["two_owners"]),
     # A desk of another time, and two desks for one gate.
     ("thread_sync_extra", "standalone.rs", "meet", "        let Tracked(rest) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(held), Tracked(got), Tracked(eyes));",
      """        let Tracked(new) = unsafe { seen::comer_at_rest() };

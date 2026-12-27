@@ -18,7 +18,7 @@ impl Alone {
     /// # Safety
     /// The calling thread is the only one of the process until the value ends, and
     /// there is no other value of this type. That is so before any code of the
-    /// program runs, and in the child of a fork until the fork returns.
+    /// program runs.
     #[verifier::external_body]
     #[inline(always)]
     pub(crate) unsafe fn claim() -> Self {

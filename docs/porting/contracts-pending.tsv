@@ -51,6 +51,7 @@ free	crates/velc-env/src/standalone.rs
 free	crates/velc-glob/src/standalone.rs
 free	crates/velc-glob/src/system.rs
 free	crates/velc-ifaddr/src/standalone.rs
+free	crates/velc-mntent/src/standalone.rs
 free	crates/velc-netdb/src/standalone.rs
 free	crates/velc-regex/src/heap.rs
 free	crates/velc-scan/src/text.rs

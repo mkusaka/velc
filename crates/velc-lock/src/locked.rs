@@ -2,9 +2,8 @@
 //! memory which others can reach. Who has the lock gets it as a `Held`, which has
 //! the key too, so the use of the state ends with the lock.
 //!
-//! The unit has `velc-lock` as `sleeping` and `alone.rs` as `alone` beside this.
+//! The unit has `velc-lock` as `sleeping` beside this.
 #![allow(dead_code)]
-use super::alone::Alone;
 use super::sleeping::{Key, Lock};
 use core::cell::UnsafeCell;
 use vstd::prelude::*;
@@ -74,25 +73,6 @@ impl<T: Rule> Locked<T> {
         let key = self.lock.acquire();
         self.open(key)
     }
-
-    /// In the child of a fork: a new state and a free lock. The thread that had the
-    /// lock does not exist here, and may have left the old state half changed, so
-    /// nothing is done with that.
-    ///
-    /// # Safety
-    /// The thread that calls this does not have the lock: no `Held` of it is used any more.
-    /// `Alone` says so of all other threads.
-    #[verifier::external_body]
-    #[inline(always)]
-    pub(crate) unsafe fn restart(&self, alone: &mut Alone, state: T)
-        requires state.good(),
-    {
-        let _ = alone;
-        // SAFETY: nobody else runs, who had the lock never comes back, and by the promise of
-        // the caller it was not this thread.
-        unsafe { self.inside.0.get().write(state) };
-        self.lock.reset();
-    }
 }
 
 impl<T> Held<'_, T> {
@@ -125,11 +105,6 @@ impl<T: Rule> Held<'_, T> {
 unsafe impl<T: Send> Sync for Locked<T> {}
 
 impl<T> Locked<T> {
-    /// Is the lock taken? The answer may be old.
-    #[inline(always)]
-    pub(crate) fn taken(&self) -> bool {
-        self.lock.held()
-    }
     /// Get the lock before a fork and keep it.
     #[inline(always)]
     pub(crate) fn close(&self) {

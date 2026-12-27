@@ -396,7 +396,7 @@ trust = {
     ("lock", "vm"): {"words"},
     # Memory that is written by the only thread, or by the owner of the lock beside it.
     ("lock", "alone"): {"Alone", "claim", "Settled", "new", "get", "set"},
-    ("lock", "locked"): {"Inside", "new", "open", "restart"},
+    ("lock", "locked"): {"Inside", "new", "open"},
     ("random", "standalone"): {"first"},  # the address of a static object
     # Two arrays with an index: atomics, and the slots in the record of the thread.
     ("tsd", "standalone"): {"owner", "set_owner", "Place", "place", "generation", "value", "set_generation", "set_value", "empty"},
