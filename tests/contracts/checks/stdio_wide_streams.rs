@@ -1,7 +1,7 @@
 //! hooks: stdio crates/velc-stdio/src/wide_streams.rs
 use super::*;
 use crate::pbt::*;
-use crate::stdio_streams::{encoded, fclose, full, locale, reader, some_char, some_text, writer, wrote};
+use crate::stdio_streams::{encoded, fclose, locale, reader, some_char, some_text};
 
 check!(stream_character, 20000, |d| {
     // The encoding is that of the stream, whatever the locale is now.
@@ -17,19 +17,6 @@ check!(stream_character, 20000, |d| {
         Some((bytes, n)) => ensure!(r == n && (0..n).all(|i| *to.add(i) == bytes[i])),
         None => ensure!(r == usize::MAX),
     }
-});
-
-check!(stream_piece, 2000, |d| {
-    d.fill(0);
-    let (p, fd) = writer(d.pick(&[0, 1, 2]));
-    let f = &mut Stream::new(&*p.cast());
-    let (n, m) = (d.size(0, 1024), d.size(0, 200));
-    let text = core::slice::from_raw_parts(d.place(0, n + m, 1), n + m);
-    ensure!(write_piece(f, &text[..n]) && write_piece(f, &text[n..]));
-    ensure!(wrote(p, fd, text));
-    let p = full();
-    ensure!(!write_piece(&mut Stream::new(&*p.cast()), b"x"));
-    fclose(p);
 });
 
 check!(stream_next, 2000, |d| {

@@ -19,7 +19,7 @@ use super::caller::{holds, inside, place, pointing, width};
 use super::output_bounds::MAX;
 use super::output_bounds::{append, nul_at};
 use super::reads::Stream;
-use super::streams::{__errno_location, output, wide_streams};
+use super::streams::{__errno_location, wide_streams};
 use core::{marker::PhantomData, ptr};
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
@@ -453,13 +453,12 @@ impl<'a> Array<'a,i32> {
 }
 
 /// The bytes go to the stream.
-#[verifier::external_body]
 #[inline(always)]
 fn send(f:&mut Stream<'_>,s:&[u8])
     opens_invariants none
     no_unwind
 {
-    output(f.file(),s.as_ptr(),s.len());
+    f.text(s);
 }
 /// A character, in the encoding of the stream.
 #[verifier::external_body]

@@ -1,12 +1,12 @@
 //! `getdelim` and `fread`: from a stream to memory of the program.
 #![allow(clippy::question_mark, clippy::type_complexity)] // as the verifier reads them
-use super::buffer::{Buffer, Bytes, at, store, wanted};
+use super::buffer::{Buffer, Bytes, at, given, lent, store, wanted};
 #[cfg(verus_keep_ghost)]
-use super::buffer::{Contents, part, there};
-use super::caller::Room;
+use super::buffer::{Contents, part, reachable, there};
+use super::caller::{Room, cells_of};
 #[cfg(verus_keep_ghost)]
-use super::caller::{layouts, lendable};
-use super::lines_math::{delimiter_span, fresh_equal, line_admits, line_growth};
+use super::caller::{layouts, lendable, width};
+use super::lines_math::{delimiter_span, fresh_equal, line_admits, line_growth, whole_lines};
 use super::streams::{self, File};
 use vstd::prelude::*;
 
@@ -171,6 +171,8 @@ impl Stream<'_> {
     #[inline(always)]
     pub(super) fn buffer(&mut self) -> (r: &mut Buffer)
         ensures r@ == old(self)@, final(self)@ == final(r)@,
+        opens_invariants none
+        no_unwind
     {
         // SAFETY: the promise of `new`, and nothing here leads to the buffer meanwhile.
         unsafe { self.0.buffer() }
@@ -206,6 +208,97 @@ impl Stream<'_> {
         let text = [c];
         self.buffer().push_back(&text);
         proof { assert(text@ =~= seq![c]); }
+    }
+
+    /// Starts to write. False if the stream does not write.
+    #[verifier::external_body]
+    #[inline(always)]
+    fn start(&mut self) -> bool
+        opens_invariants none
+        no_unwind
+    { streams::to_write(self.0) }
+
+    /// Whether the end of a line sends what is in the buffer.
+    #[verifier::external_body]
+    #[inline(always)]
+    fn by_lines(&self) -> bool
+        opens_invariants none
+        no_unwind
+    { self.0.by_lines() }
+
+    /// Sends the pending bytes and then these. Tells how many of these were taken.
+    #[verifier::external_body]
+    #[inline(always)]
+    fn send(&mut self, p: *const u8, n: usize, Tracked(bytes): Tracked<&Bytes>) -> usize
+        requires bytes.holds(p as *mut u8, p@.addr as int, p@.addr + n), bytes.filled(p@.addr as int, p@.addr + n),
+        opens_invariants none
+        no_unwind
+    { self.0.write(p, n) }
+
+    /// Writes `n` bytes. Tells how many of them were taken.
+    #[inline(always)]
+    pub(super) fn output(&mut self, p: *const u8, n: usize, Tracked(bytes): Tracked<&Bytes>) -> usize
+        requires
+            reachable(p as *mut u8, 0, n as int), bytes.holds(p as *mut u8, p@.addr as int, p@.addr + n),
+            bytes.filled(p@.addr as int, p@.addr + n),
+        opens_invariants none
+        no_unwind
+    {
+        // Without a buffer, as before the first write, there is no room.
+        // SAFETY: the right to the bytes.
+        if n != 0 && !self.by_lines() && unsafe { self.buffer().append(p, n, Tracked(bytes)) } {
+            return n;
+        }
+        self.output_any(p, n, Tracked(bytes))
+    }
+    #[inline(never)]
+    fn output_any(&mut self, p: *const u8, n: usize, Tracked(bytes): Tracked<&Bytes>) -> usize
+        requires
+            reachable(p as *mut u8, 0, n as int), bytes.holds(p as *mut u8, p@.addr as int, p@.addr + n),
+            bytes.filled(p@.addr as int, p@.addr + n),
+        opens_invariants none
+        no_unwind
+    {
+        if !self.buffer().writing() && !self.start() {
+            return 0;
+        }
+        if n > self.buffer().room() {
+            return self.send(p, n, Tracked(bytes));
+        }
+        let mut lines = 0;
+        if n != 0 && self.by_lines() {
+            lines = whole_lines(lent(p, n, Tracked(bytes)));
+            if lines != 0 {
+                let sent = self.send(p, lines, Tracked(bytes));
+                if sent < lines {
+                    return sent;
+                }
+            }
+        }
+        let rest = at(p as *mut u8, lines) as *const u8;
+        let left = n - lines;
+        // SAFETY: the right to the bytes.
+        if unsafe { self.buffer().append(rest, left, Tracked(bytes)) } {
+            n
+        } else {
+            // setvbuf may have replaced the buffer by a smaller one.
+            lines.wrapping_add(self.send(rest, left, Tracked(bytes)))
+        }
+    }
+    /// Writes a slice. Tells how many bytes were taken.
+    #[inline(always)]
+    pub(super) fn text(&mut self, s: &[u8]) -> usize
+        opens_invariants none
+        no_unwind
+    {
+        let (p, Tracked(cells)) = cells_of(s);
+        proof {
+            layouts();
+            assert(s.len() * width::<u8>() == s.len()) by (nonlinear_arith) requires width::<u8>() == 1;
+        }
+        // SAFETY: the bytes of the slice. No slice leads to the buffer that changes here.
+        let Tracked(bytes) = unsafe { given(p, s.len()) };
+        self.output(p, s.len(), Tracked(bytes))
     }
 
     /// Leaves an error in the stream and in errno.

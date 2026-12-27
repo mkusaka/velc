@@ -950,6 +950,10 @@ ROWS = [
     unsafe{promised(dst as *const u8,Ghost(BIG_L))};
     let _=unsafe{f.number(&spec,dst,&mut count)};
 }"""),
+    ("stdio", "reads.rs", "output_any", "let left = n - lines;", "let left = n;"),
+    ("stdio", "reads.rs", "output_any", "return self.send(p, n, Tracked(bytes));", "return self.send(p, n + 1, Tracked(bytes));"),
+    ("stdio", "reads.rs", "output_any", "if n != 0 && self.by_lines()", "if self.by_lines()"),
+    ("stdio", "reads.rs", "text", "given(p, s.len())", "given(p, s.len() + 1)"),
     ("stdio", "reads.rs", "enlarge", "(grown, size)\n}", "(grown, wanted)\n}"),
     ("stdio", "reads.rs", "add_buffered", "buffer.take(to, room - i,", "buffer.take(to, room,"),
     ("stdio", "reads.rs", "add_buffered", "room = size;", "room = wanted;"),

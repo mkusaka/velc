@@ -572,12 +572,14 @@ impl Reader {
 /// `isize::MAX`. The right is borrowed, so nobody changes the bytes meanwhile.
 #[verifier::external_body]
 #[inline(always)]
-fn lent(p: *const u8, n: usize, Tracked(bytes): Tracked<&Bytes>) -> (r: &[u8])
+pub fn lent(p: *const u8, n: usize, Tracked(bytes): Tracked<&Bytes>) -> (r: &[u8])
     requires
         p@.addr != 0,
         bytes.holds(p as *mut u8, p@.addr as int, p@.addr + n),
         bytes.filled(p@.addr as int, p@.addr + n),
     ensures r@ == bytes.text(p@.addr as int, p@.addr + n),
+    opens_invariants none
+    no_unwind
 {
     // SAFETY: the precondition.
     unsafe { slice::from_raw_parts(p, n) }
@@ -687,6 +689,7 @@ impl Buffer {
     #[inline(always)]
     pub fn writing(&self) -> (r: bool)
         ensures r == self@.writing,
+        opens_invariants none
         no_unwind
     {
         proof { use_type_invariant(self); }
@@ -714,6 +717,7 @@ impl Buffer {
     #[inline(always)]
     pub fn room(&self) -> (r: usize)
         ensures r == self@.room,
+        opens_invariants none
         no_unwind
     {
         proof { use_type_invariant(self); }
@@ -1009,6 +1013,7 @@ impl Buffer {
             !r ==> final(self)@ == old(self)@,
             r ==> final(self)@ == (Contents { pending: old(self)@.pending + from.text(p@.addr as int, p@.addr + n),
                 room: old(self)@.room - n, ..old(self)@ }),
+        opens_invariants none
         no_unwind
     {
         broadcast use vstd::raw_ptr::group_raw_ptr_axioms;

@@ -83,3 +83,27 @@ check!(stream_pull, 2000, |d| {
     ensure!(r <= most && d.kept(to, most) && (0..r).all(|i| *to.add(i) == 7) && (CLAIM > 0 || r == 0));
     fclose(p);
 });
+
+check!(stream_output, 2000, |d| {
+    d.fill(0);
+    let mode = d.pick(&[0, 1, 2]);
+    let (p, fd) = writer(mode);
+    let mut f = Stream::new(&*p.cast::<File>());
+    ensure!(f.by_lines() == (mode == 1));
+    let (n, m) = (d.size(0, 1200), d.size(0, 300));
+    let text = core::slice::from_raw_parts(d.place(0, n + m, 1), n + m);
+    if d.bool() {
+        ensure!(f.start() && (mode == 2 || f.buffer().writing()));
+    }
+    ensure!(f.text(&text[..n]) == n);
+    ensure!(f.send(text[n..].as_ptr(), m, tracked()) == m);
+    ensure!(wrote(p, fd, text));
+    let p = full();
+    ensure!(Stream::new(&*p.cast::<File>()).text(b"x") == 0);
+    fclose(p);
+    // One that only reads.
+    let p = reader(b"x", 0);
+    let f = &*p.cast::<File>();
+    ensure!(!Stream::new(f).start() && f.failed());
+    fclose(p);
+});

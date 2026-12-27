@@ -305,11 +305,11 @@ units = {
     }),
     "stdio": (700, {
         "sink": ("claim others none reach add_one add_bytes add_equal Array::new Array::over Array::cap Array::push Array::rest Array::store Array::store_equal "
-                 "Array::widen Array::widen_equal Target::room Target::is_stream Target::put_bytes Target::put_unit Target::put_equal "
+                 "Array::widen Array::widen_equal send Target::room Target::is_stream Target::put_bytes Target::put_unit Target::put_equal "
                  "Out::limit Out::new Out::len Out::bytes Out::piece Out::unit Out::repeat Out::flood Out::fill Out::admits Out::release Out::terminate"),
         "stdio": ("Spec::read Spec::pad_word Spec::sign Spec::integer Spec::field numbered given_precision is_float address format word plan write"),
         "stdio::arguments": "Args::distant fits_pointer fits_wide fits_byte units message save_count",
-        "reads": "wider longer moved enlarge take Stream::next Stream::unread add_buffered add_byte read_delimited read_block",
+        "reads": "wider longer moved enlarge take Stream::next Stream::unread Stream::output Stream::output_any Stream::text add_buffered add_byte read_delimited read_block",
         "stdio::monetary": "mon_width dim flags directive fill",
         "fragments": "leading_group next_group zero_groups aligned_rest",
         "fmtmsg": "boundary word token merge parse route select severity_index failed status",
@@ -321,7 +321,7 @@ units = {
                                                "Access::long_double_bits Access::pointer"),
         "streams::perror": "first next sep",
         "streams::err": "next_action signal_prefix signal_errno",
-        "streams::wide_streams": ("decoder_width encode_count chunk_room wide_line_last encoded encode_piece Piece::add Piece::keep "
+        "streams::wide_streams": ("decoder_width encode_count chunk_room wide_line_last encoded encode_piece Piece::add Piece::keep write_piece "
                                   "write_wide read_wide_line"),
         "stdio::wide_print": ("wide_byte wide_flag buffer_result rejected_pointer adjusted_count encoded_length takes_wchar extended_form "
                               "Source::accept Source::digit Source::peek Source::advance Source::digit_run Source::digits Source::argument_index Source::field "
@@ -516,7 +516,7 @@ trust = {
                           "kernel_writev", "Reader", "call", "lent"},
     ("stdio", "memstream"): {"allocate", "resize"},
     # The array of a printf, memset, the stream behind it, and errno.
-    ("stdio", "sink"): {"Grant", "grant", "whole", "printed", "set_bytes", "send", "send_wide", "broken", "started", "last_error"},
+    ("stdio", "sink"): {"Grant", "grant", "whole", "printed", "set_bytes", "send_wide", "broken", "started", "last_error"},
     ("stdio", "stdio"): {"double", "long_double"},  # floating output
     # The argument list, strerror, and bytes that have a value as a slice.
     ("stdio", "arguments"): {"Args", "again", "int", "word", "pointer", "double_bits", "long_double_bits", "error_text", "promised"},
@@ -525,12 +525,12 @@ trust = {
     # numbers on their way to a stream.
     ("stdio", "narrow_wide"): {"locale", "letters", "write_char", "last_error"},
     # The block of a line, realloc, and the stream: ungetc, flags and errno, the backend.
-    ("stdio", "reads"): {"Block", "block", "resize", "Stream", "new", "buffer", "underflow", "refuse", "to_read", "pull"},
+    ("stdio", "reads"): {"Block", "block", "resize", "Stream", "new", "buffer", "underflow", "start", "by_lines", "send", "refuse", "to_read", "pull"},
     # iswspace, wctomb and errno; the stream or string of a wide scanf and the scanner of
     # numbers; the blocks of its %m.
     ("stdio", "wide_scan"): {"space", "encode", "no_memory", "Input", "new", "get", "back_byte", "back_wide", "number", "Block", "enlarge", "give_back"},
     # wctomb, and the locked stream.
-    ("stdio", "wide_streams"): {"encode", "write_piece", "is_utf", "next"},
+    ("stdio", "wide_streams"): {"encode", "is_utf", "next"},
     ("stdio", "pos_printf"): {"has_dollar"},
     ("stdio", "wide_print"): {"Letters", "letters", "letter", "single", "decode", "encodable", "widened", "collected",
                               "no_pointer"},

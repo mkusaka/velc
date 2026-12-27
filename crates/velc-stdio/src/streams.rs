@@ -6,7 +6,6 @@ use super::buffer::{Buffer, Received, given, wanted};
 use super::buffer_math::{UNGET, buffer_plan, byte_orientation, choose_orientation};
 use super::caller::Text;
 use super::files::__velc_open_plain;
-use super::lines_math::whole_lines;
 use super::output_bounds::{O_APPEND, RD, WR, io_count, mode_scan, read_line, str_len};
 use super::reads::{Stream, read_block, read_delimited};
 use super::seek_math::{logical_position, relative, reopen_status, seek_origin, tell_origin};
@@ -217,6 +216,9 @@ impl File {
     pub(super) fn failed(&self) -> bool {
         self.has(F_ERR)
     }
+    pub(super) fn by_lines(&self) -> bool {
+        self.line_byte.get() >= 0
+    }
     pub(super) fn writes(&self) -> bool {
         // SAFETY: the reference is gone at the return.
         unsafe { self.buffer() }.writing()
@@ -299,15 +301,6 @@ impl File {
         // SAFETY: the caller's promise. The reference is gone at the return.
         unsafe { self.buffer().take(dst, n, wanted(dst, n)) }.0
     }
-    /// Add `n` bytes to the pending ones if there is room for all of them.
-    ///
-    /// # Safety
-    /// They are readable, have a value and are not in the buffer.
-    #[inline(always)]
-    unsafe fn append(&self, p: *const u8, n: usize) -> bool {
-        // SAFETY: the caller's promise. The reference is gone at the return.
-        unsafe { self.buffer().append(p, n, given(p, n)) }
-    }
     /// Keep what a read says about the file.
     fn note(&self, state: Received) {
         match state {
@@ -321,7 +314,7 @@ impl File {
     pub(super) fn pull(&self, dst: *mut u8, n: usize) -> usize {
         (self.backend.get().read)(self, dst, n)
     }
-    fn write(&self, p: *const u8, n: usize) -> usize {
+    pub(super) fn write(&self, p: *const u8, n: usize) -> usize {
         (self.backend.get().write)(self, p, n)
     }
     fn write_pending(&self) {
@@ -392,7 +385,7 @@ pub(super) fn to_read(f: &File) -> bool {
     !f.has(F_EOF)
 }
 /// Start writing. False if the stream does not write.
-fn to_write(f: &File) -> bool {
+pub(super) fn to_write(f: &File) -> bool {
     f.mode.set(byte_orientation(f.mode.get()));
     if f.has(F_NOWR) {
         f.raise(F_ERR);
@@ -452,40 +445,9 @@ pub(super) fn push_back(f: &File, text: &[u8]) -> bool {
 /// Write `n` bytes. Returns how many of them were taken.
 #[inline(always)]
 pub(super) fn output(f: &File, p: *const u8, n: usize) -> usize {
-    // Without a buffer, as before the first write, there is no room.
-    // SAFETY: the bytes of the C caller, which are not in the buffer.
-    if n != 0 && f.line_byte.get() < 0 && unsafe { f.append(p, n) } {
-        return n;
-    }
-    output_any(f, p, n)
-}
-#[inline(never)]
-fn output_any(f: &File, mut p: *const u8, mut n: usize) -> usize {
-    if !f.writes() && !to_write(f) {
-        return 0;
-    }
-    if n > f.room() {
-        return f.write(p, n);
-    }
-    let mut lines = 0;
-    if f.line_byte.get() >= 0 {
-        lines = whole_lines(unsafe { bytes(p, n) });
-        if lines != 0 {
-            let sent = f.write(p, lines);
-            if sent < lines {
-                return sent;
-            }
-            p = p.wrapping_add(lines);
-            n -= lines;
-        }
-    }
-    // SAFETY: as in `output`.
-    if unsafe { f.append(p, n) } {
-        lines + n
-    } else {
-        // setvbuf may have replaced the buffer by a smaller one.
-        lines + f.write(p, n)
-    }
+    // SAFETY: the bytes of the C caller, which are not in the buffer, and the stream of
+    // this thread.
+    unsafe { Stream::new(f).output(p, n, given(p, n)) }
 }
 fn flush(f: &File) -> c_int {
     if f.pending() != 0 {
@@ -768,6 +730,17 @@ fn items(done: usize, n: usize, size: usize, count: usize) -> usize {
 fn partial(done: usize, size: usize) -> usize {
     done.checked_div(size).unwrap_or(0)
 }
+/// Inlined into both entries of `fwrite`.
+///
+/// # Safety
+/// As `fwrite`, with the lock of the stream.
+#[inline(always)]
+unsafe fn write_items(p: *const c_void, size: usize, count: usize, stream: *const c_void) -> usize {
+    let Some(n) = io_count(size, count) else {
+        return fail(EOVERFLOW, 0);
+    };
+    items(output(unsafe { file(stream) }, p.cast(), n), n, size, count)
+}
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_raw_fwrite(
     p: *const c_void,
@@ -775,10 +748,7 @@ unsafe extern "C" fn __velc_raw_fwrite(
     count: usize,
     stream: *const c_void,
 ) -> usize {
-    let Some(n) = io_count(size, count) else {
-        return fail(EOVERFLOW, 0);
-    };
-    items(output(unsafe { file(stream) }, p.cast(), n), n, size, count)
+    unsafe { write_items(p, size, count, stream) }
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fwrite(
@@ -789,12 +759,7 @@ pub unsafe extern "C" fn fwrite(
 ) -> usize {
     with_lock!(
         stream,
-        __velc_raw_fwrite(
-            p: *const c_void,
-            size: usize,
-            count: usize,
-            stream: *const c_void,
-        ) -> usize
+        write_items(p: *const c_void, size: usize, count: usize, stream: *const c_void) -> usize
     )
 }
 

@@ -112,9 +112,8 @@ impl Piece {
     }
 }
 /// Writes all of these bytes, or tells that it failed.
-#[verifier::external_body]
 #[inline(always)]
-fn write_piece(f:&mut Stream<'_>,text:&[u8])->bool {output(f.file(),text.as_ptr(),text.len())>=text.len()}
+fn write_piece(f:&mut Stream<'_>,text:&[u8])->bool {f.text(text)>=text.len()}
 #[verifier::external_body]
 #[inline(always)]
 fn is_utf(f:&Stream<'_>)->bool {f.file().utf()}

@@ -153,6 +153,8 @@ pub fn delimiter_span(bytes:&[u8], delim:u8)->(r:(usize,bool))
 pub fn whole_lines(bytes:&[u8])->(r:usize)
  ensures r<=bytes.len(), r>0 ==> bytes[r-1]==10u8,
          forall |j:int| r<=j<bytes.len() ==> bytes[j]!=10u8
+ opens_invariants none
+ no_unwind
 {
     let mut i=bytes.len();
     while i>0

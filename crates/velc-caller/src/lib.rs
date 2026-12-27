@@ -986,6 +986,8 @@ pub(crate) fn cells_of(s: &[u8]) -> (r: (*const u8, Tracked<&Cells<u8>>))
     ensures
         aligned(r.0 as *mut u8), holds(*r.1@, r.0 as *mut u8, s.len() as int), valued(*r.1@, s.len() as int),
         forall|i: int| 0 <= i < s.len() ==> (#[trigger] r.1@.map[i]).value() == s@[i],
+    opens_invariants none
+    no_unwind
 {
     (s.as_ptr(), Tracked::assume_new())
 }
