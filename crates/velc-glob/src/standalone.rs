@@ -19,7 +19,7 @@ mod tree;
 use caller::{Room, Text};
 use lists::Matches;
 use path::{MAX, Path};
-use system::{ErrFn, Report};
+use system::{ErrFn, Handler, Report};
 verus! {
 const MARK: i32 = 2;
 const NOSORT: i32 = 4;
@@ -184,7 +184,12 @@ unsafe fn result(g: &mut Glob, off: usize, append: bool, sort: bool, found: Matc
 /// # Safety
 /// The C string, optional callback and initialized APPEND state must satisfy glob(3).
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn glob(p: *const u8, flags: c_int, cb: ErrFn, g: *mut Glob) -> c_int {
+pub unsafe extern "C" fn glob(
+    p: *const u8,
+    flags: c_int,
+    cb: Option<ErrFn>,
+    g: *mut Glob,
+) -> c_int {
     let append = flags & APPEND != 0;
     // SAFETY: the C caller gives a record that nobody else uses. The offset has a value with
     // GLOB_DOOFFS, and all members have one with GLOB_APPEND or after these stores.
@@ -209,7 +214,7 @@ pub unsafe extern "C" fn glob(p: *const u8, flags: c_int, cb: ErrFn, g: *mut Glo
             Ok((0, 0))
         };
         let report = Report {
-            call: cb,
+            call: cb.map(Handler),
             always: flags & 1 != 0,
         };
         res = match start {

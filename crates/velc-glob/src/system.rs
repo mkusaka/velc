@@ -4,7 +4,7 @@ use super::{caller::Text, path::Path};
 use core::ffi::{c_char, c_void};
 use vstd::prelude::*;
 
-pub type ErrFn = Option<unsafe extern "C" fn(*const u8, i32) -> i32>;
+pub type ErrFn = unsafe extern "C" fn(*const u8, i32) -> i32;
 #[repr(C)]
 struct Entry {
     ino: u64,
@@ -140,18 +140,32 @@ pub fn there(path:&Path)->bool
     // SAFETY: a string, and an object of the size of struct stat.
     unsafe {lstat(path.start(),&mut s)==0}
 }
-/// The function of the C caller, and whether every error ends the call.
+/// The function of the C caller for errors.
+#[repr(transparent)]
 #[verifier::external_body]
-pub struct Report {pub call:ErrFn,pub always:bool}
-impl Report {
-    /// Whether this error of the path ends the call.
+pub struct Handler(pub ErrFn);
+impl Handler {
+    /// What it says about this error of the path. That may be anything.
     #[verifier::external_body]
     #[inline(always)]
-    pub fn stop(&self,path:&Path,e:i32)->bool
+    fn ask(&self,path:&Path,e:i32)->i32
         requires path.wf()
     {
         // SAFETY: the caller of glob gave a function that takes a string and a number.
-        self.call.is_some_and(|f| unsafe {f(path.start(),e)}!=0)||self.always
+        unsafe {(self.0)(path.start(),e)}
+    }
+}
+/// The function of the C caller, if there is one, and whether every error ends the call.
+pub struct Report {pub call:Option<Handler>,pub always:bool}
+impl Report {
+    /// Whether this error of the path ends the call. The function hears of it in any case.
+    #[inline(always)]
+    pub fn stop(&self,path:&Path,e:i32)->(r:bool)
+        requires path.wf()
+        ensures self.always ==> r,self.call is None ==> r==self.always
+    {
+        let wanted=match &self.call {Some(f)=>f.ask(path,e)!=0,None=>false};
+        wanted||self.always
     }
 }
 }
