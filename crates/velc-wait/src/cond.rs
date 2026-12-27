@@ -444,7 +444,7 @@ pub(super) struct Outcome {
 
 /// Waits until a signal, or until `until` ends the wait. The memory of the node is
 /// lent for the call only, and the result has all of it.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 #[inline(always)]
 pub(super) fn wait_in_list(gate: &AtomicU32, head: Edge, tail: Edge, node: *mut Links, ready: &AtomicU32, state: &AtomicU32,
     until: *const Until, m: &Mutex, held: Tracked<Held>, Tracked(inv): Tracked<&'static Gate>, Tracked(right): Tracked<Right>, Tracked(memory): Tracked<Memory>,
