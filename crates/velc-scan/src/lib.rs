@@ -297,24 +297,19 @@ unsafe fn store_extended(d:*mut u8,val:FloatValue)
     to.set(0,val.mant);
     to.set(1,val.se);
 }
-/// Store a long double. The object has a payload of 80 bits; the store of x87
-/// leaves the six bytes behind them.
+/// Store a long double: 80 bits. The six bytes behind them stay, as with x87.
 ///
 /// # Safety
 /// `d` is an object of 16 bytes, which nobody else uses.
 #[cfg(target_arch = "x86_64")]
-#[verifier::external_body]
 unsafe fn store_extended(d:*mut u8,val:FloatValue)
     requires d@.addr!=0,fits(d,Size::Extended)
 {
-    // SAFETY: the contract.
-    unsafe {
-        core::arch::asm!("fld tbyte ptr [{src}]","fstp tbyte ptr [{dst}]",
-        src=in(reg)&val,dst=in(reg)d,
-        out("st(0)") _, out("st(1)") _, out("st(2)") _, out("st(3)") _,
-        out("st(4)") _, out("st(5)") _, out("st(6)") _, out("st(7)") _,
-        options(nostack));
-    }
+    proof {super::caller::layouts();}
+    let mut low=unsafe {Room::new(d as *mut u64,1)};
+    low.set(0,val.mant);
+    let mut high=unsafe {Room::new(d.with_addr(d.addr()+8) as *mut u16,1)};
+    high.set(0,val.se as u16);
 }
 /// # Safety
 /// As for `store`.
@@ -572,7 +567,9 @@ unsafe fn scan<S:Source>(c:&mut Item<S>,f:&[u8],args:&mut Args,matches:&mut i32)
 ///
 /// # Safety
 /// The caller gave null or an object of the size that the format names, and for %c, %s
-/// and %[ as many of them as the item needs.
+/// and %[ as many of them as the item needs. So the address is a multiple of the
+/// alignment of its type. The pointer comes out of the argument list, so nothing here can
+/// show that: if the program breaks it, the contract is false and proves anything.
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn promised(dest:*mut u8,Ghost(size):Ghost<Size>)

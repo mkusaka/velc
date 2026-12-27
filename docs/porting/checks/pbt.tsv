@@ -314,7 +314,6 @@ crates/velc-scan/src/lib.rs:Args::next	pbt	scan/scan_arguments	ok	no ensures; th
 crates/velc-scan/src/lib.rs:Stream	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-scan/src/lib.rs:errno	pbt	scan/scan_errno	ok	no ensures; the check follows the words beside the function
 crates/velc-scan/src/lib.rs:promised	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-scan/src/lib.rs:store_extended	pbt	scan/stored_extended	ok	no ensures; the check follows the words beside the function
 crates/velc-scan/src/real.rs:Paper::room	pbt	scan/scanned_reals	ok	
 crates/velc-scan/src/real.rs:joined	pbt	scan/scanned_reals	ok	no ensures; the check follows the words beside the function
 crates/velc-scan/src/real.rs:long_double	pbt	scan/scanned_reals	ok	no ensures; the check follows the words beside the function
@@ -505,8 +504,12 @@ crates/velc-wait/src/normal.rs:forget	pbt	wait/robust_list	ok	no ensures; the ch
 crates/velc-wait/src/normal.rs:live	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-wait/src/normal.rs:relax	pbt		not-executable	a hint to the processor: no result and no contract
 crates/velc-wait/src/normal.rs:thread	pbt	wait/mutex_word	ok	
+crates/velc-wait/src/pi.rs:hand_over	pbt	wait/pi_hand_over	ok	no ensures; the check follows the words beside the function
 crates/velc-wait/src/queue.rs:Root	pbt		not-executable	a type: it has no body and no contract of its own
-crates/velc-wait/src/standalone.rs:unlock_both	pbt	wait/special_unlocks	ok	no ensures; the check follows the words beside the function
-crates/velc-wait/src/standalone.rs:unlock_inheriting	pbt	wait/special_unlocks	ok	no ensures; the check follows the words beside the function
-crates/velc-wait/src/standalone.rs:unlock_robust	pbt	wait/special_unlocks	ok	no ensures; the check follows the words beside the function
+crates/velc-wait/src/robust.rs:address	pbt	wait/robust_steps	ok	no ensures; the check follows the words beside the function
+crates/velc-wait/src/robust.rs:announce	pbt	wait/robust_steps	ok	
+crates/velc-wait/src/robust.rs:call	pbt	wait/robust_steps	ok	no ensures; the check follows the words beside the function
+crates/velc-wait/src/robust.rs:hand_over	pbt	wait/robust_hand_over	ok	no ensures; the check follows the words beside the function
+crates/velc-wait/src/robust.rs:hand_over	pbt	wait/special_unlocks	ok	no ensures; the check follows the words beside the function
+crates/velc-wait/src/robust.rs:own_list	pbt	wait/robust_steps	ok	no ensures; the check follows the words beside the function
 crates/velc-wintparse/src/standalone.rs:store_errno	pbt	wintparse/wintparse_errno	ok	no ensures; the check follows the words beside the function

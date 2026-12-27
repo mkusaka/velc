@@ -202,6 +202,11 @@ spec fn once_meaning() -> spec_fn(int) -> Meaning {
     |v: int| Meaning { held: 0, sole: if v == 1 || v == 3 { 1 } else { 0 }, mark: v == 3, done: v == 2 }
 }
 
+/// An object with this alignment can be here.
+pub open spec fn seated<T>(p: *mut T, align: int) -> bool {
+    p@.addr != 0 && p@.addr as int % align == 0
+}
+
 /// `inv` holds the ghost state of the control at this address.
 spec fn controls(p: *mut AtomicU32, inv: &SharedCrowd) -> bool {
     let k = inv.constant();
@@ -212,6 +217,7 @@ spec fn controls(p: *mut AtomicU32, inv: &SharedCrowd) -> bool {
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn live_once<'a>(p: *mut AtomicU32) -> (r: (&'a AtomicU32, Tracked<&'a SharedCrowd>))
+    requires seated(p, 4),
     ensures of_crowd(r.0, r.1@, once_meaning(), 128), controls(p, r.1@),
 {
     // SAFETY: the same promise.
@@ -381,7 +387,9 @@ fn give_up_once(a: &AtomicU32, Tracked(inv): Tracked<&SharedCrowd>, Tracked(shar
 /// Returns when somebody has done the work, maybe this thread.
 #[cold]
 #[inline(never)]
-unsafe fn run_once(p: *mut AtomicU32, init: Init) -> i32 {
+unsafe fn run_once(p: *mut AtomicU32, init: Init) -> i32
+    requires seated(p, 4),
+{
     // SAFETY: the promise of the caller of `pthread_once`.
     let (once, Tracked(inv)) = unsafe { live_once(p) };
     let Tracked(share) = arrive_in_crowd(Tracked(inv));
@@ -403,7 +411,9 @@ unsafe fn run_once(p: *mut AtomicU32, init: Init) -> i32 {
 #[unsafe(no_mangle)]
 /// # Safety
 /// Pointer names a native live once control. Init is callable from the current velc thread.
-pub unsafe extern "C" fn __pthread_once(p: *mut AtomicU32, init: Init) -> i32 {
+pub unsafe extern "C" fn __pthread_once(p: *mut AtomicU32, init: Init) -> i32
+    requires seated(p, 4),
+{
     // SAFETY: the caller's promise.
     let (once, Tracked(inv)) = unsafe { live_once(p) };
     let (s, Tracked(_past)) = look(once, Tracked(inv));
@@ -446,6 +456,7 @@ const TAKEN: u32 = 16;
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn live_spin<'a>(p: *mut AtomicU32) -> (r: (&'a AtomicU32, Tracked<&'a Spin>))
+    requires seated(p, 4),
     ensures spins(r.0, r.1@),
 {
     // SAFETY: the same promise.
@@ -539,6 +550,7 @@ fn relax() {
 /// # Safety
 /// Pointer names a live native spinlock.
 pub unsafe extern "C" fn pthread_spin_trylock(p: *mut AtomicU32) -> (r: i32)
+    requires seated(p, 4),
     ensures r == 0 || r == 16,
 {
     // SAFETY: the caller's promise.
@@ -552,6 +564,7 @@ pub unsafe extern "C" fn pthread_spin_trylock(p: *mut AtomicU32) -> (r: i32)
 /// # Safety
 /// Pointer names a live native spinlock.
 pub unsafe extern "C" fn pthread_spin_lock(p: *mut AtomicU32) -> (r: i32)
+    requires seated(p, 4),
     ensures r == 0,
 {
     // SAFETY: the caller's promise.
@@ -751,6 +764,7 @@ spec fn turns(b: &Barrier, rounds: &Rounds, gate: &Gate) -> bool {
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn live_barrier<'a>(p: *mut Barrier) -> (r: (&'a Barrier, Tracked<&'a Gate>, Tracked<&'a Rounds>, Tracked<Present>))
+    requires seated(p, 8),
     ensures turns(r.0, r.2@, r.1@), present(r.3@),
 {
     // SAFETY: the same promise.
@@ -1029,6 +1043,7 @@ fn current(b: &Barrier, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&
 /// Pointer names a live native barrier. Process-shared users must share the
 /// backing storage; no new arrivals may start during destruction.
 pub unsafe extern "C" fn pthread_barrier_wait(p: *mut Barrier) -> (r: i32)
+    requires seated(p, 8),
     ensures r == 0 || r == -1,
 {
     // SAFETY: the caller's promise.

@@ -169,6 +169,9 @@ impl<T> Shelf<T> {
     /// uses them.
     #[verifier::external_body]
     pub unsafe fn over(at: *mut T, room: usize) -> (r: Self)
+        requires
+            room == 0 || at@.addr != 0 && at@.addr as int % vstd::layout::align_of::<T>() as int == 0,
+            at@.addr + room * vstd::layout::size_of::<T>() <= usize::MAX,
         ensures r.room() == room, r.list() == Seq::<T>::empty(),
     {
         Self { at, room, used: 0, row: Tracked::assume_new() }

@@ -16,7 +16,6 @@ core/bulk_copy	crates/velc-mem/src/raw_aarch64.rs	"ldr q0, [{s}]", "and {t}, {d}
 mb/marks_of_odd_bytes	crates/velc-mb/src/wide16_aarch64.rs	cmle v0.16b, v0.16b, #0	cmlt v0.16b, v0.16b, #0	aarch64
 mb/widen_16	crates/velc-mb/src/wide16_aarch64.rs	sshll2 v2.8h, v0.16b, #0	ushll2 v2.8h, v0.16b, #0	aarch64
 core/processor_answers	crates/velc-mem/src/lib.rs	unsafe { raw::xcr0() }	unsafe { raw::xcr0() | 8 }	x86_64
-scan/stored_extended	crates/velc-scan/src/lib.rs	fstp tbyte ptr [{dst}]	fstp qword ptr [{dst}]	x86_64
 mb/widen_16	mb_wide16.rs	if b < 128 { b as i32 }	if b <= 128 { b as i32 }	aarch64
 allocator/mapping	alloc_memory.rs	ensure!(len <= 40000 && !p.is_null()	ensure!(len < 40000 && !p.is_null()	both
 strftime/date_seconds	strftime.rs	- y.div_euclid(100)	- y.div_euclid(200)	both

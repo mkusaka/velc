@@ -170,7 +170,7 @@ fn relax() {
 /// The id of this thread. Linux gives no more than 2^22.
 #[verifier::external_body]
 #[inline(always)]
-fn thread() -> (r: u32)
+pub(super) fn thread() -> (r: u32)
     ensures 0 < r < 0x4000_0000,
 {
     tid()

@@ -2,7 +2,7 @@
 use crate::room::Room;
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
-use vstd::raw_ptr::MemContents;
+use {crate::room::lendable, vstd::raw_ptr::MemContents};
 verus! {
 #[derive(Clone,Copy)]
 #[repr(C)]
@@ -66,6 +66,7 @@ fn slot(cap:&[Span],j:usize)->(r:Span)
 /// # Safety
 /// `p` has `n` elements that nobody else uses meanwhile.
 pub unsafe fn publish(cap:&[Span],t:&[u8],n:usize,p:*mut Span,utf:bool)->(r:Option<Room<Span>>)
+    requires lendable(p,n as int),
     ensures r matches Some(out) ==> out.all().len()==n && forall|j:int|0<=j<n ==>
         valid_on((#[trigger] out.all()[j])->Init_0,t@,utf) &&
             out.all()[j]==MemContents::Init(if j<cap.len(){cap@[j]}else{ABSENT}),

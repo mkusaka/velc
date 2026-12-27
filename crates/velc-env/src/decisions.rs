@@ -3,7 +3,7 @@
 //! `environment` and `enlarge` are trusted. Everything that is read or written
 //! after them is read or written with the permission for its place.
 #[cfg(verus_keep_ghost)]
-use crate::caller::{End, content, ends, holds};
+use crate::caller::{End, content, ends, holds, pointing};
 use crate::{
     caller::{Cells, Room, Text},
     heap::{self, at},
@@ -142,7 +142,7 @@ type Environment<'a>=(Ghost<Records>,Tracked<Cells<*mut u8>>,Tracked<Map<int,&'a
 #[inline(always)]
 unsafe fn environment<'a>(e:*mut *mut u8)
     ->(r:Environment<'a>)
-    requires e@.addr!=0
+    requires pointing(e)
     ensures listed(r.1@,e,r.0@),strings(r.2@,r.0@)
 {
     let _=e;
@@ -219,6 +219,7 @@ impl<'a> Vector<'a> {
     /// # Safety
     /// `e` is null, or as `environment` says.
     pub(crate) unsafe fn new(e:*mut *mut u8)->(r:Self)
+        requires e@.addr==0 || pointing(e)
         ensures r.sound()
     {
         broadcast use {vstd::layout::layout_of_primitives,vstd::layout::layout_of_references_and_pointers_for_sized_types};

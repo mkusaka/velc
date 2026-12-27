@@ -1035,7 +1035,7 @@ pub(crate) unsafe fn measured<'a>(at: *const u8) -> (r: &'a [u8])
 /// As for `prefix`.
 #[inline(always)]
 pub(crate) unsafe fn limited<'a>(at: *const u8, most: usize) -> (r: &'a [u8])
-    requires pointing(at as *mut u8),
+    requires aligned(at as *mut u8), most == 0 || pointing(at as *mut u8),
     ensures r.len() <= most, forall|i: int| 0 <= i < r.len() ==> #[trigger] r@[i] != 0,
 {
     // SAFETY: the contract.

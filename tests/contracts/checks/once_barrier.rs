@@ -9,7 +9,7 @@ unsafe extern "C" fn count() {
 
 check!(extra_objects, 5000, |d| {
     d.fill(0);
-    let p = d.place(0, size_of::<Barrier>(), 4);
+    let p = d.place(0, size_of::<Barrier>(), 8);
     d.remember();
     ensure!(core::ptr::from_ref(live_once(p.cast()).0) == p.cast_const().cast());
     ensure!(core::ptr::from_ref(live_spin(p.cast()).0) == p.cast_const().cast());

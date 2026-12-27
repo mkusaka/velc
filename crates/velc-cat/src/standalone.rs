@@ -309,6 +309,7 @@ impl Handle {
  #[verifier::external_body]
  #[inline(always)]
  unsafe fn given(start:*mut u8)->(r:Self)
+  requires start@.addr+PREFIX<=usize::MAX,
   ensures r.place()==start@.addr,
  {
   Handle{start,n:Ghost::assume_new(),right:Tracked::assume_new()}

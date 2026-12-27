@@ -1,5 +1,7 @@
 #![allow(clippy::byte_char_slices, clippy::len_zero)] // as the verifier reads them
 #![allow(clippy::missing_safety_doc)]
+#[cfg(verus_keep_ghost)]
+use super::caller::layouts;
 use super::caller::{head, limited, tail};
 #[cfg(verus_keep_ghost)]
 use super::format_grammar::printed;
@@ -571,7 +573,8 @@ unsafe fn word<'a>(p:*const u8,limit:usize)->(r:&'a [u8])
     ensures r.len()<=limit,
 {
     if p.addr()!=0 {
-        unsafe{text_promised(p)};
+        unsafe{text_promised(p,Ghost(limit))};
+        proof {layouts();}
         return unsafe{limited(p,limit)};
     }
     let null:&[u8]=&[b'(',b'n',b'u',b'l',b'l',b')'];

@@ -292,7 +292,9 @@ ROWS = [
 }"""),
     # The function of the caller runs in a thread that was not chosen, or that has the
     # share of another control.
-    ("thread_sync_extra", "standalone.rs", None, "", """fn not_chosen(p: *mut AtomicU32, init: Init) {
+    ("thread_sync_extra", "standalone.rs", None, "", """fn not_chosen(p: *mut AtomicU32, init: Init)
+    requires seated(p, 4),
+{
     let (once, Tracked(inv)) = unsafe { live_once(p) };
     let Tracked(share) = arrive_in_crowd(Tracked(inv));
     let _ = unsafe { call(p, init, Tracked(inv), Tracked(share)) };
@@ -302,6 +304,10 @@ ROWS = [
 {
     let _ = unsafe { call(q, init, Tracked(inv), Tracked(share)) };
 }"""),
+    # A control, a lock or a barrier at null or at an odd place.
+    ("thread_sync_extra", "standalone.rs", "__pthread_once", "    requires seated(p, 4),\n", ""),
+    ("thread_sync_extra", "standalone.rs", "pthread_spin_lock", "    requires seated(p, 4),\n", "    requires p@.addr != 0,\n"),
+    ("thread_sync_extra", "standalone.rs", "pthread_barrier_wait", "    requires seated(p, 8),\n", "    requires seated(p, 4),\n"),
     ("thread_sync_extra", "standalone.rs", "run_once", "Tracked(inv), Tracked(share));\n        proof { _mine = rest;", "Tracked(inv), arrive_in_crowd(Tracked(inv)));\n        proof { _mine = rest;"),
     ("thread_sync_extra", "standalone.rs", "pthread_spin_lock", "let Tracked(_holder) = spin_wait(a, Tracked(inv));",
      "let Tracked(got) = spin_try(a, Tracked(inv)).1; let tracked _holder = got.tracked_unwrap();"),
@@ -405,8 +411,23 @@ ROWS = [
     ("wait", "standalone.rs", "mutex_unlock", "requires normal::plain(m) ==> normal::holds(held@, m),", ""),
     ("wait", "standalone.rs", "unlock_answer", "if m.kind & 12 != 0 {", "if m.kind & 8 != 0 {"),
     ("wait", "standalone.rs", "unlock_special", "kind & 12 == 12", "kind & 12 == 4"),
-    ("wait", "standalone.rs", "unlock_special", "kind & 8 != 0 {\n        unlock", "kind & 4 != 0 {\n        unlock"),
+    ("wait", "standalone.rs", "unlock_special", "kind & 8 != 0 {\n        pi", "kind & 4 != 0 {\n        pi"),
     ("wait", "standalone.rs", "unlock_answer", "if status != 0 {", "if status == 95 {"),
+    # A thread that is not the owner, or that has one more lock of a recursive mutex.
+    ("wait", "robust.rs", "unlock", "if !owned(old, me) {", "if old == 0 {"),
+    ("wait", "robust.rs", "unlock", "        return 0;\n", ""),
+    ("wait", "robust.rs", "unlock_inheriting", "if !owned(old, me) {", "if old == 0 {"),
+    ("wait", "robust.rs", "unlock_inheriting", "if kind == 1 {", "if kind == 2 {"),
+    ("wait", "pi.rs", "unlock", "if !owned(old, me) {", "if old == 0 {"),
+    ("wait", "pi.rs", "unlock", "        m.recurse.store(n, Relaxed);\n        return 0;\n", "        m.recurse.store(n, Relaxed);\n"),
+    # Nobody repaired the state, and the next owner does not hear of it, or not all.
+    ("wait", "robust.rs", "unlock", "let new = release_word(old);", "let new = 0;"),
+    ("wait", "robust.rs", "unlock_inheriting", "if new != 0 { spoil(m) } else { Ghost(false) }", "Ghost(false)"),
+    ("wait", "robust.rs", "tell", "if new == INVALID { i32::MAX as u32 } else { 1 }", "1"),
+    ("wait", "robust.rs", "tell", "exit_wakes(unlock_wakes(was), waiting)", "unlock_wakes(was)"),
+    ("wait", "robust.rs", "unlock_inheriting", "unlock_wakes(old) || ", ""),
+    # The mappings go, or stay for ever.
+    ("wait", "robust.rs", "unlock", "let (kind, shared) = mutex_type(m.kind);", "let (kind, _) = mutex_type(m.kind); let shared = false;"),
     # What the owner reads need not be the latest count, and says something only with
     # the orders of the code.
     ("wait", "normal.rs", None, "", """fn latest(a: &AtomicU32, Tracked(p): Tracked<&Permission>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: u32)
@@ -729,9 +750,22 @@ ROWS = [
     ("stdio", "arguments.rs", "distant", "i+=1;", ""),
     ("stdio", "arguments.rs", "save_count", "unsafe{promised(p,Ghost(len))};", ""),
     ("stdio", "stdio.rs", "word/1", "if p.addr()!=0 {", "if limit!=0 {"),
-    ("stdio", "stdio.rs", "word/1", "unsafe{text_promised(p)};", ""),
-    ("stdio", "wide_print.rs", "convert", "if p.addr()==0 {null_text()} else {\n                unsafe{text_promised(p)};\n                p\n            }", "p"),
-    ("stdio", "wide_scan.rs", "text", "unsafe{promised(dst as *const u8,L)};", ""),
+    ("stdio", "stdio.rs", "word/1", "unsafe{text_promised(p,Ghost(limit))};", ""),
+    ("stdio", "wide_print.rs", "convert", "if p.addr()==0 {null_text()} else {p}", "p"),
+    ("stdio", "wide_scan.rs", "text", "unsafe{promised(dst as *const u8,Ghost(L))};", ""),
+    ("stdio", "wide_scan.rs", "text", "unsafe{text_promised(dst,Ghost(1))};", ""),
+    ("stdio", "velc-caller/src/lib.rs", "limited", "most == 0 || pointing(at as *mut u8),", "most == 0 || aligned(at as *mut u8),"),
+    ("stdio", "wide_scan.rs", "run", "unsafe{promised(dst as *const u8,Ghost(if dst@.addr==0 {BIG_L} else {number_length(spec.code,spec.size)}))};", ""),
+    ("stdio", "wide_scan.rs", "reserve", ",vstd::layout::align_of::<T>()<=16,", ","),
+    ("stdio", "wide_print.rs", "piece", "requires sp.fits(),", ""),
+    # No byte is at the last address.
+    ("stdio", "wide_print.rs", "narrow_string", "sp.prec==Some(0usize) || lendable(at as *mut u8,1),", "sp.prec==Some(0usize) || super::super::caller::aligned(at as *mut u8),"),
+    ("stdio", "wide_print.rs", "convert", "unsafe{text_promised(p,Ghost(most))};", ""),
+    ("stdio", "stdio.rs", None, "", """unsafe fn anywhere(sp: &Spec, out: &mut Out<'_>, s: *const i32) -> Res { unsafe { narrow_wide::string(sp, out, s, Ghost(0)) } }"""),
+    ("stdio", "narrow_wide.rs", "encoded", "requires lasts(here),", ""),
+    ("stdio", "narrow_wide.rs", "string", "proof {if limit!=0 {fits_wide(s as *const u8);}}", ""),
+    ("stdio", "buffer.rs", "replace", ", old(self).joins(buf, size as int),", ","),
+    ("stdio", "buffer.rs", "new/2", "requires reachable(buf, UNGET as int, size as int),", ""),
     ("stdio", "arguments.rs", "save_count", "p as *mut u16,1)}", "p as *mut u16,0)}"),
     ("stdio", "arguments.rs", "save_count", "to.set(0,count as u8);", "to.set(1,count as u8);"),
     ("stdio", "narrow_wide.rs", "item", "at.addr()+i*4", "at.addr()+i"),
@@ -1189,6 +1223,85 @@ ROWS = [
     ("mntent", "standalone.rs", "unescape", " *at_mut(line,j)=0;\n", ""),
     ("mntent", "standalone.rs", "separate", "*at_mut(line,f[7])=0;", "*at_mut(line,f[7]+1)=0;"),
     ("mntent", "standalone.rs", "separate", "unescape(line,f[2],f[3])", "unescape(line,f[3],f[2])"),
+    # Arrays and strings that would wrap, or be at null, where a function takes the word of its caller.
+    ("cat", "standalone.rs", None, "", """fn last_handle(at: *mut u8)
+    requires at@.addr == usize::MAX,
+    ensures false,
+{
+    let _ = unsafe { Handle::given(at) }.bytes();
+}"""),
+    ("env", "decisions.rs", None, "", """fn last_environment(e: *mut *mut u8)
+    requires e@.addr == usize::MAX,
+    ensures false,
+{
+    broadcast use {vstd::layout::layout_of_primitives, vstd::layout::layout_of_references_and_pointers_for_sized_types};
+    let (v, _, _) = unsafe { environment(e) };
+    assert((v@.len() + 1) * crate::caller::width::<*mut u8>() >= 8) by (nonlinear_arith)
+        requires crate::caller::width::<*mut u8>() == 8;
+}"""),
+    ("regex", "chars.rs", None, "", """fn null_string(p: *const c_char)
+    requires p@.addr == 0,
+    ensures false,
+{
+    broadcast use vstd::layout::layout_of_primitives;
+    let (_, _, Tracked(text)) = unsafe { string(p) };
+    proof { text.bytes.tracked_borrow(0).is_nonnull(); }
+}"""),
+    ("regex", "room.rs", None, "", """fn last_room(data: *mut u8)
+    requires data@.addr == usize::MAX,
+    ensures false,
+{
+    broadcast use vstd::layout::layout_of_primitives;
+    let _ = unsafe { lend(data, 2) };
+    assert(2 * width::<u8>() == 2);
+}"""),
+    ("ldso", "records.rs", None, "", """fn last_stack(at: *const usize)
+    requires at@.addr == usize::MAX,
+    ensures false,
+{
+    broadcast use vstd::layout::layout_of_primitives;
+    let (n, _) = unsafe { process(at) };
+    assert(n@ * vstd::layout::size_of::<usize>() >= 8) by (nonlinear_arith)
+        requires n@ >= 1, vstd::layout::size_of::<usize>() == 8;
+}"""),
+    ("ldso", "records.rs", None, "", """fn last_headers(at: *const u8)
+    requires at@.addr == usize::MAX,
+    ensures false,
+{
+    broadcast use vstd::layout::layout_of_primitives;
+    let (n, _) = unsafe { headers(at, 1, 56) };
+    assert(n@ * vstd::layout::size_of::<u8>() == n@) by (nonlinear_arith)
+        requires vstd::layout::size_of::<u8>() == 1;
+}"""),
+    ("ldso", "tables.rs", None, "", """fn last_text(p: *const u8)
+    requires p@.addr == usize::MAX,
+    ensures false,
+{
+    broadcast use vstd::layout::layout_of_primitives;
+    let (n, _) = unsafe { string(p) };
+    assert(n@ * vstd::layout::size_of::<u8>() == n@) by (nonlinear_arith)
+        requires vstd::layout::size_of::<u8>() == 1;
+}"""),
+    ("ldso", "tables.rs", None, "", """fn last_table(t: &Tables)
+    requires t.strings@.addr == usize::MAX,
+    ensures false,
+{
+    broadcast use vstd::layout::layout_of_primitives;
+    let i = unsafe { image(t) };
+    let ghost n = i@.bytes;
+    assert(n * vstd::layout::size_of::<u8>() == n) by (nonlinear_arith)
+        requires vstd::layout::size_of::<u8>() == 1;
+}"""),
+    ("ldso", "shelf.rs", None, "", """fn null_shelf(at: *mut u8)
+    requires at@.addr == 0,
+{
+    let _ = unsafe { Shelf::over(at, 1) };
+}"""),
+    ("ldso", "tables.rs", None, "", """fn high_symbol(t: &Tables)
+    requires placed(*t),
+{
+    let _ = unsafe { image_with(t, 0x1_0000_0000) };
+}"""),
     ("env", "decisions.rs", "name", "b==b'=' || b==0{return", "b==b'='{return"),
     ("env", "decisions.rs", "matches", "if i==n{return c==b'=';}", "if i==n{return true;}"),
     ("env", "decisions.rs", "matches", "        b.skip();\n", ""),

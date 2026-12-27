@@ -30,7 +30,7 @@ use vstd::{invariant::open_atomic_invariant, prelude::*};
 
 #[cfg(verus_keep_ghost)]
 #[path = "guests.rs"]
-mod guests;
+pub(crate) mod guests;
 /// Without the verifier the ghost state has no fields.
 #[cfg(not(verus_keep_ghost))]
 pub(crate) mod guests {

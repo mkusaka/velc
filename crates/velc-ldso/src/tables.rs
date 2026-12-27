@@ -92,6 +92,15 @@ pub struct Tables {
     pub versym: *const i16,
 }
 
+/// The least that `Image::describes` speaks of can be here: a zero in the string
+/// table, the counts and one bucket of the System V table, and the head of the GNU
+/// table with one word of its filter and one bucket.
+pub open spec fn placed(t: Tables) -> bool {
+    &&& 0 < t.strings@.addr < usize::MAX
+    &&& t.hash@.addr != 0 ==> t.hash@.addr % 4 == 0 && t.hash@.addr + 12 <= usize::MAX
+    &&& t.ghash@.addr != 0 ==> t.ghash@.addr % 8 == 0 && t.ghash@.addr + 28 <= usize::MAX
+}
+
 /// The right to read the tables of an object, and how large they are.
 #[cfg(verus_keep_ghost)]
 pub tracked struct Image {
@@ -357,6 +366,7 @@ impl<'a> Readable<'a> {
     /// tables.
     #[inline(always)]
     pub unsafe fn new(t: &'a Tables) -> (r: Self)
+        requires placed(*t),
         ensures r.tables() == *t,
     {
         let image = unsafe { image(t) };
@@ -443,13 +453,22 @@ impl Tables {
     }
 }
 
+/// Besides, symbol `i` can be here.
+pub open spec fn reaches(t: Tables, i: int) -> bool {
+    &&& placed(t) && 0 <= i < 0x1_0000_0000
+    &&& t.syms@.addr != 0 && t.syms@.addr as int % vstd::layout::align_of::<Sym>() as int == 0
+    &&& t.syms@.addr + (i + 1) * vstd::layout::size_of::<Sym>() <= usize::MAX
+}
+
 /// Symbol `i`, where it is, and its name.
 ///
 /// # Safety
 /// As for `Readable::new`, and a relocation of the file names the symbol: musl takes
 /// for granted that the symbol table has it.
 #[inline(always)]
-pub unsafe fn symbol(t: &Tables, i: usize) -> (*const Sym, Sym, *const c_char) {
+pub unsafe fn symbol(t: &Tables, i: usize) -> (*const Sym, Sym, *const c_char)
+    requires reaches(*t, i as int),
+{
     let Tracked(image) = unsafe { image_with(t, i) };
     let at = cell(t.syms, i, Ghost(image.count), Tracked(&image.syms));
     let s = get(t.syms, i, Ghost(image.count), Tracked(&image.syms));
@@ -462,6 +481,7 @@ pub unsafe fn symbol(t: &Tables, i: usize) -> (*const Sym, Sym, *const c_char) {
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn image_with<'a>(t: &Tables, i: usize) -> (r: Tracked<&'a Image>)
+    requires reaches(*t, i as int),
     ensures r@.describes(*t), i < r@.count,
 {
     let _ = (t, i);
@@ -498,7 +518,9 @@ impl<'a> Text<'a> {
     /// It is a C string, and nobody changes it while this is used.
     #[inline(always)]
     #[allow(clippy::unnecessary_cast)] // The sign of c_char differs.
-    pub unsafe fn new(at: *const c_char) -> Self {
+    pub unsafe fn new(at: *const c_char) -> Self
+        requires 0 < at@.addr < usize::MAX,
+    {
         let at = at as *const u8;
         let (n, row) = unsafe { string(at) };
         Self { at, n, row }
@@ -653,6 +675,7 @@ pub fn without64(list: &[u8], string: &Text) -> (r: Option<usize>)
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn image<'a>(t: &Tables) -> (r: Tracked<&'a Image>)
+    requires placed(*t),
     ensures r@.describes(*t),
 {
     let _ = t;
@@ -666,6 +689,7 @@ unsafe fn image<'a>(t: &Tables) -> (r: Tracked<&'a Image>)
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn string<'a>(p: *const u8) -> (r: (Ghost<int>, Tracked<&'a Row<u8>>))
+    requires 0 < p@.addr < usize::MAX,
     ensures r.1@.text(p, r.0@),
 {
     let _ = p;
