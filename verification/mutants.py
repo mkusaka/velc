@@ -721,6 +721,28 @@ ROWS = [
     ("stdio", "reads.rs", "read_delimited", "Ghost(room as int), i, 0,", "Ghost(room as int), i - 1, 0,"),
     ("stdio", "reads.rs", "read_block", "n - used, Tracked(", "n, Tracked("),
     ("stdio", "reads.rs", "read_block", "if got == 0 { break; }", ""),
+    # The storage of an item of a wide scanf.
+    ("stdio", "wide_scan.rs", None, "", """fn gone(s: Stock<u8>)
+    requires s.cap > 0,
+{
+    let mut s = s;
+    let at = s.publish();
+    s.write(0, &[0]);
+}"""),
+    ("stdio", "wide_scan.rs", "text_growth", "2*cap+1>=need {2*cap+1}", "2*cap+1>=need {2*cap}"),
+    ("stdio", "wide_scan.rs", "text_growth", "else {need}", "else {cap}"),
+    ("stdio", "wide_scan.rs", "text_extent", "if n>max/4 {None}", "if n>max {None}"),
+    ("stdio", "wide_scan.rs", "reserve", "size_of::<T>()==4)", "false)"),
+    ("stdio", "wide_scan.rs", "push", "s.reserve(k+n)?;", ""),
+    ("stdio", "wide_scan.rs", "push", "if k+1==s.cap {s.reserve(k+2)?;}", ""),
+    ("stdio", "wide_scan.rs", "push", "a.store(k,", "a.store(k+1,"),
+    ("stdio", "wide_scan.rs", "end", "s.reserve(used+1)?;", ""),
+    ("stdio", "wide_scan.rs", "parse/1", "            f.advance();\n        }\n        let allocate", "        }\n        let allocate"),
+    ("stdio", "wide_scan.rs", "parse/2", "if c==0 {return None;}", ""),
+    ("stdio", "wide_scan.rs", "contains", " && f.peek()!=0", ""),
+    ("stdio", "wide_scan.rs", "text", "let room=text_room(single,limit);", "let room=limit;"),
+    ("stdio", "wide_scan.rs", "text", "slot.set(0,at);", "slot.set(1,at);"),
+    ("stdio", "wide_scan.rs", "run", "if ch==0 {return Ok(());}", ""),
     ("strtod", "limbs.rs", "divide_step", "(limb/power+carry,", "(limb/power,"),
     ("strtod", "limbs.rs", "double_step", "+carry as u64;", ";"),
     ("strtod", "limbs.rs", "double_step", "if v>1000000000{", "if v>1000000001{"),

@@ -62,6 +62,7 @@ ENDLESS = {
     "crates/velc-sem/src/standalone.rs": "try_take post wait_for_token",
     "crates/velc-stdio/src/stream_lock.rs": "contend",
     "crates/velc-stdio/src/buffer.rs": "send",
+    "crates/velc-stdio/src/wide_scan.rs": "solid text",
     "crates/velc-sync/src/standalone.rs": "enter leave",
     "crates/velc-temp/src/entropy.rs": "gather",
     "crates/velc-thread_sync_extra/src/standalone.rs": "begin_once enter spin_wait meet await_turn depart",

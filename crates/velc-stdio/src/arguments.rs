@@ -38,6 +38,14 @@ impl Args {
     #[verifier::external_body]
     #[inline(always)]
     pub(super) unsafe fn long_double_bits(&mut self)->(Significand,u16) {self.0.long_double_bits()}
+    /// Argument `position`, counted from the next one, which stays the next one. All
+    /// up to it are pointers.
+    #[verifier::external_body]
+    pub(super) unsafe fn distant(&self,position:u8)->Result<*const u8,i32> {
+        let mut args=self.0;
+        for _ in 1..position {let _=args.pointer();}
+        args.pointer()
+    }
 }
 
 /// `n` bytes that this call may read.

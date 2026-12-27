@@ -57,17 +57,17 @@ fn takes_wchar(len:u8,c:u8)->(r:bool)
 {(len==PLAIN&&(c==b'C'||c==b'S'))||(len==L&&(c==b'c'||c==b's'))}
 
 /// The rest of a wide format.
-struct Source<'a>(Text<'a,i32>);
+pub(super) struct Source<'a>(pub(super) Text<'a,i32>);
 impl<'a> Source<'a> {
-    spec fn left(self)->nat {self.0.rest().len()}
+    pub(super) closed spec fn left(self)->nat {self.0.rest().len()}
     /// The next character, zero at the end.
     #[inline(always)]
-    fn peek(&self)->(r:i32)
+    pub(super) fn peek(&self)->(r:i32)
         ensures r!=0 <==> self.left()>0,
     {*self.0.peek()}
     /// The next character, and goes past it unless it is the end.
     #[inline(always)]
-    fn advance(&mut self)->(r:i32)
+    pub(super) fn advance(&mut self)->(r:i32)
         ensures r!=0 <==> old(self).left()>0,
             final(self).left()==if r==0 {0} else {old(self).left()-1},
     {
@@ -75,6 +75,10 @@ impl<'a> Source<'a> {
         if c!=0 {self.0.skip();}
         c
     }
+    /// The same place once more.
+    pub(super) fn again(&self)->(r:Self)
+        ensures r.left()==self.left(),
+    {Self(self.0.again())}
     /// Goes past the digits here. None if their value is above `INT_MAX`.
     fn digit_run(&mut self)->(r:Option<usize>)
         ensures final(self).left()<=old(self).left(),r matches Some(n) ==> n<=MAX,

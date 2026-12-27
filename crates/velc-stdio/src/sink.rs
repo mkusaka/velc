@@ -271,7 +271,7 @@ impl<'a> Array<'a,u8> {
     }
     /// Stores the next elements.
     #[inline(always)]
-    fn store(&mut self,k:usize,from:&[u8])
+    pub(super) fn store(&mut self,k:usize,from:&[u8])
         requires k==old(self).all().len(),k+from.len()<=old(self).most(),
         ensures final(self).all()==old(self).all()+from@,final(self).most()==old(self).most(),
         opens_invariants none
