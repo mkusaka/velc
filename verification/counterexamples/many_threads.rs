@@ -6,7 +6,7 @@ fn too_many(body: Tracked<Body>)
     requires able(body@),
     ensures false,
 {
-    let tracked mut all = Map::<int, Present>::tracked_empty();
+    let tracked mut all = Map::<int, seen::Present>::tracked_empty();
     proof { broadcast use vstd::set_lib::range_set_properties; }
     let tracked Body { call, eyes } = body.get();
     let tracked (mut eyes, call) = (eyes, call.tracked_unwrap());

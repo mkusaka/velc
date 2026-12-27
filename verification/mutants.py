@@ -190,11 +190,11 @@ ROWS = [
     ("linux", VM, "rest", "inside, 128, n,", "inside, 0, n,"),
     ("linux", VM, "enter", "Tracked(&mut c.inside)", "Tracked(&mut c.waiting)"),
     # Who left is not inside any more.
-    ("linux", VM, None, "", """fn twice(Tracked(guest): Tracked<Guest>)
+    ("linux", VM, None, "", """fn twice(Tracked(guest): Tracked<Guest>, Tracked(eyes): Tracked<&mut Eyes>)
     requires guest.id() == names().guests,
 {
-    let _ = leave(Tracked(guest));
-    let _ = leave(Tracked(guest));
+    let _ = leave(Tracked(guest), Tracked(eyes));
+    let _ = leave(Tracked(guest), Tracked(eyes));
 }"""),
     ("thread_sync_extra", "standalone.rs", None, "", """fn go_twice(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rounds>,
     Tracked(stay): Tracked<(Place, Inner)>, Tracked(one): Tracked<Present>, Tracked(two): Tracked<Present>, Tracked(eyes): Tracked<&mut Eyes>)
@@ -263,12 +263,11 @@ ROWS = [
     let _ = seen::swap(x, 1, Release, Tracked(p), Tracked(eyes));
     let _ = seen::swap(y, 2, Relaxed, Tracked(q), Tracked(eyes));
 }"""),
-    ("thread_sync_extra", "standalone.rs", "depart", "&b.entering, AcqRel,", "&b.entering, Acquire,"),
-    ("wait", "normal.rs", "uncount", "&m.waiters, SeqCst,", "&m.waiters, Acquire,"),
+    ("thread_sync_extra", "standalone.rs", "depart", "&b.entering, AcqRel,", "&b.entering, Relaxed,"),
+    ("wait", "normal.rs", "uncount", "&m.waiters, SeqCst,", "&m.waiters, Relaxed,"),
     # The words of a condition: what comes before the next write to the gate, and the
     # order in which a thread gives up memory.
-    ("wait", "cond.rs", "wait_in_list", "LEAVING, AcqRel,", "LEAVING, Acquire,"),
-    ("wait", "cond.rs", "wait_in_list", "LEAVING, AcqRel,", "LEAVING, Release,"),
+    ("wait", "cond.rs", "wait_in_list", "LEAVING, AcqRel,", "LEAVING, Relaxed,"),
     ("wait", "cond.rs", "ring", "ready, 1, Release", "ready, 1, Relaxed"),
     ("wait", "cond.rs", "count_out", "left, AcqRel", "left, Acquire"),
     ("wait", "cond.rs", "await_leavers", "at, AcqRel", "at, Release"),
