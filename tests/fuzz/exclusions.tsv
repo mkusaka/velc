@@ -1,7 +1,7 @@
 name	kind	musl	reason
 fnmatch-path-invalid	uncompared	src/regex/fnmatch.c:fnmatch	bug: with FNM_PATHNAME the search for the next slash does not move at a byte that is no UTF-8 character (pat_next gives the step 0), so the call never ends
 regex-size	undefined	src/regex/regcomp.c:regcomp	no difference is known: the product of the repeat counts bounds the time and memory of both libraries, and an input above the bound would only measure them
-regex-backtracking	undefined	src/regex/regexec.c:tre_tnfa_run_backtrack	no difference is known: matching with back references takes exponential time in both libraries, so the subject is short
+regex-backtracking	undefined	src/regex/regexec.c:tre_tnfa_run_backtrack	no difference is known: matching with back references takes exponential time in both libraries, so the subject is short, and shorter still if the pattern repeats a repeat
 mo-short	uncompared	src/locale/__mo_lookup.c:__mo_lookup	undefined: the header is read without a look at the size, so a file below 20 bytes is read behind its end
 mo-empty	uncompared	src/locale/__mo_lookup.c:__mo_lookup	bug: with no messages the search range stays 0 and the loop does not end
 mo-table	uncompared	src/locale/__mo_lookup.c:__mo_lookup	undefined: the check of the two tables counts 4 bytes for an entry that has 8, so an entry behind the file is read
@@ -9,6 +9,7 @@ cat-outside	uncompared	src/locale/catgets.c:catgets	undefined: counts and offset
 cat-unsorted	uncompared	src/locale/catgets.c:catgets	undefined: bsearch needs a sorted table (C 7.24.5.1)
 iconv-gb18030-four	uncompared	src/locale/iconv.c:iconv	bug: other characters after U+D7FF for the four-byte codes (docs/aarch64.md, chosen differences)
 printf-large	undefined	src/stdio/vfprintf.c:pad	no difference is known: a width or precision between 5000 and INT_MAX only makes both libraries write that many bytes
+printf-digits-wrap	uncompared	src/stdio/vfprintf.c:fmt_fp	undefined: with %e or %g, a precision near INT_MAX and a value below 1 the count of the digits overflows an int and musl reads outside its buffer (docs/porting/branches/text.tsv); velc prints the number
 scanf-arguments	undefined	src/stdio/vfscanf.c:vfscanf	the harness passes nine pointers; a format that asks for more, or for argument 0, is an error of the caller; the number in %n$ counts from the next argument, so %c%9$n asks for the tenth
 scanf-allocation	undefined	src/stdio/vfscanf.c:vfscanf	the harness: %m stores addresses, which differ (%*m stores none and is compared); tests/aarch64/scan covers it
 scanf-width	uncompared	src/stdio/vfscanf.c:vfscanf	undefined: a width above INT_MAX overflows an int (crates/velc-scan/README.md)
