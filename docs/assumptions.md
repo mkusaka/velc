@@ -184,11 +184,20 @@ is never taken for granted. After that musl believes it.
 
 On x86-64 every mapped file, and the program that the kernel mapped, is checked once
 before it is used (`audit.rs`). Verus proves for every content that the checks read only
-memory of the object, and that an object which passes them has tables as `Image::describes`
-asks for, a dynamic section that ends, and relocations that name symbols of the table and
-write into writable segments and into none of these tables. So E3 to E6 follow from E11
-and E12 there, except for the interpreter itself and the vDSO, which are not checked. No
-proof joins the check and the later use: that both speak of the same object is only read.
+memory of the object. The loops check the tables of the dynamic section, that this section
+ends, and that relocations name symbols of the table and write into writable segments and
+into none of these tables, but the proved result is weaker than that: it only says that
+some memory with this content exists, not that it is the one at the address of the table.
+
+The checks do not cover everything that is used later, so E3 to E6 are assumptions on
+x86-64 as well. An independent review built files that pass the checks and end the process
+with SIGSEGV: program headers that relocations change or that are not where the file has
+them, a copy relocation of a weak symbol without a definition or of the object's own
+symbol, lazy imports behind RELRO, `DT_DEBUG` in a section that is not writable, and the
+name of the interpreter when a file is listed. The size of the thread-local template of a
+program that the kernel mapped is not compared with its memory either. The interpreter
+itself and the vDSO are not checked.
+
 On AArch64 the linker believes a mapped file as musl does. A file that breaks E3 to E6 can
 make it read or write anywhere.
 
