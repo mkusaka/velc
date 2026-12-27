@@ -682,17 +682,17 @@ fn source_read(f: &File, dst: *mut u8, n: usize) -> usize {
     if src.is_null() {
         return 0;
     }
-    // SAFETY: only `keep` uses it, and not after `encode_piece`.
+    // SAFETY: nothing else uses it until the end of `encode_piece`.
     let buffer = unsafe { f.buffer() };
     buffer.clear();
     let room = buffer.capacity();
-    let keep = |text: &[u8]| {
-        buffer.extend(text);
-    };
-    let Some(got) = wide_streams::encode_piece(&mut src, room, f.encoding.get(), keep) else {
+    // SAFETY: the rest of the string of the C caller.
+    let mut text = unsafe { Text::wide(src) };
+    let Some((got, ended)) = wide_streams::encode_piece(&mut text, room, f.utf(), buffer) else {
         f.stop_reading();
         return 0;
     };
+    src = if ended { ptr::null() } else { text.place() };
     unsafe { at.write(src) };
     if n == 0 || got == 0 {
         return 0;

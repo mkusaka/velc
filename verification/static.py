@@ -310,7 +310,8 @@ units = {
                                                "Access::long_double_bits Access::pointer"),
         "streams::perror": "first next sep",
         "streams::err": "next_action signal_prefix signal_errno",
-        "streams::wide_streams": "decoder_width encode_count chunk_room wide_line_last",
+        "streams::wide_streams": ("decoder_width encode_count chunk_room wide_line_last encoded encode_piece Piece::add Piece::keep "
+                                  "write_wide read_wide_line"),
         "stdio::wide_print": ("wide_byte wide_flag buffer_result rejected_pointer adjusted_count encoded_length takes_wchar extended_form "
                               "Source::peek Source::advance Source::digit_run Source::digits Source::argument_index Source::field "
                               "Source::directive Source::next_directive Directive::arg_kind Directive::resolve wchar piece number blanks "
@@ -498,6 +499,8 @@ trust = {
     # iswspace, wctomb and errno; the stream or string of a wide scanf and the scanner of
     # numbers; the blocks of its %m.
     ("stdio", "wide_scan"): {"space", "encode", "no_memory", "Input", "get", "unget", "number", "Block", "enlarge", "give_back"},
+    # wctomb, and the locked stream.
+    ("stdio", "wide_streams"): {"encode", "write_piece", "is_utf", "next"},
     ("stdio", "pos_printf"): {"has_dollar"},
     ("stdio", "wide_print"): {"Letters", "letters", "letter", "single", "decode", "encodable", "widened", "array", "collected",
                               "no_pointer", "null_text"},

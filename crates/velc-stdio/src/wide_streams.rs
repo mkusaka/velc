@@ -1,9 +1,8 @@
 //! Wide characters on streams, in the encoding that the first fwide fixed.
-#![allow(clippy::manual_range_contains)]
+#![allow(clippy::manual_range_contains, clippy::question_mark)]
+use super::super::caller::{Room, head};
 use super::*;
 use vstd::prelude::*;
-const WEOF: u32 = u32::MAX;
-const EILSEQ: i32 = 84;
 unsafe extern "C" {
     fn __ctype_get_mb_cur_max() -> usize;
     fn __velc_stream_mb_decode(
@@ -36,6 +35,132 @@ fn wide_line_last(n:i32)->(last:usize)
     requires n>0
     ensures last as int+1==n
 {(n-1) as usize}
+
+const EILSEQ:i32=84;
+const WEOF:u32=u32::MAX;
+/// The encoder of the stream.
+#[verifier::external_body]
+#[inline(always)]
+fn encode(to:&mut [u8;4],wc:i32,utf:bool)->usize {
+    // SAFETY: no character has more bytes than this array.
+    unsafe{__velc_stream_mb_encode(to.as_mut_ptr(),wc,utf)}
+}
+/// The bytes of a character, if it has any.
+fn encoded(wc:i32,utf:bool)->(r:Option<([u8;4],usize)>)
+    ensures r matches Some(x) ==> 1<=x.1<=4,
+{
+    let mut text=[0;4];
+    let n=encode(&mut text,wc,utf);
+    if encode_count(n) {Some((text,n))} else {None}
+}
+/// What gets the bytes of a wide string.
+pub(super) trait Keep {
+    fn keep(&mut self,text:&[u8]);
+}
+/// Encode as much of a wide string as fits in `room` bytes, like wcsrtombs, and
+/// give it to `to`. Tells how much that is, and whether the end was read, which does
+/// not happen if the text before it fills the room. None if a character has no
+/// encoding.
+pub(super) fn encode_piece<K:Keep>(src:&mut Text<'_,i32>,room:usize,utf:bool,to:&mut K)->(r:Option<(usize,bool)>)
+    ensures
+        final(src).rest().len()<=old(src).rest().len(),
+        r matches Some((used,ended)) ==> used<=room && (used>0 ==> final(src).rest().len()<old(src).rest().len()),
+{
+    let mut used=0;
+    loop
+        invariant
+            used<=room,src.rest().len()<=old(src).rest().len(),
+            used>0 ==> src.rest().len()<old(src).rest().len(),
+        decreases src.rest().len(),
+    {
+        if used==room {return Some((used,false));}
+        let wc= *src.peek();
+        if wc==0 {return Some((used,true));}
+        let (text,n)=match encoded(wc,utf) {Some(x)=>x,None=>return None};
+        let next=match chunk_room(used,n,room) {Some(next)=>next,None=>return Some((used,false))};
+        to.keep(head(&text,n));
+        used=next;
+        src.skip();
+    }
+}
+/// A part of a wide string for a stream.
+struct Piece {
+    bytes:[u8;1024],
+    used:usize,
+}
+impl Keep for Piece {
+    #[inline(always)]
+    fn keep(&mut self,text:&[u8]) {self.add(text);}
+}
+impl Piece {
+    #[inline(always)]
+    fn add(&mut self,text:&[u8]) {
+        if self.used>=1024 || text.len()>1024-self.used {return;}
+        let mut i=0;
+        while i<text.len()
+            invariant i<=text.len(),self.used+text.len()<=1024,self.used==old(self).used,
+            decreases text.len()-i,
+        {
+            self.bytes[self.used+i]=text[i];
+            i+=1;
+        }
+        self.used+=text.len();
+    }
+}
+/// Writes all of these bytes, or tells that it failed.
+#[verifier::external_body]
+#[inline(always)]
+fn write_piece(f:&File,text:&[u8])->bool {output(f,text.as_ptr(),text.len())>=text.len()}
+#[verifier::external_body]
+#[inline(always)]
+fn is_utf(f:&File)->bool {f.utf()}
+/// Writes a wide string. The result is the length of the last piece, or -1.
+fn write_wide(f:&File,mut s:Text<'_,i32>)->i32 {
+    let mut piece=Piece{bytes:[0;1024],used:0};
+    loop
+        decreases s.rest().len(),
+    {
+        piece.used=0;
+        let (n,ended)=match encode_piece(&mut s,1024,is_utf(f),&mut piece) {Some(x)=>x,None=>return -1};
+        if n==0 {return 0;}
+        if !write_piece(f,head(&piece.bytes,n)) {return -1;}
+        if ended {return n as i32;}
+    }
+}
+/// The next character of the stream, or `WEOF`.
+#[verifier::external_body]
+#[inline(always)]
+fn next(f:&File)->u32 {get(f)}
+/// Reads a line of at most `n-1` characters and puts a zero behind it. Tells how
+/// many there are.
+///
+/// # Safety
+/// `dst` is an aligned array of `n` characters, which nobody else uses.
+unsafe fn read_wide_line(dst:*mut i32,n:i32,f:&File)->(r:usize)
+    requires n>0,
+    ensures r<n,
+{
+    let mut line=unsafe{Room::new(dst,n as usize)};
+    let last=wide_line_last(n);
+    let mut used=0;
+    while used<last
+        invariant used<=last,last+1==n,line.all().len()==n,
+        decreases last-used,
+    {
+        let wc=next(f);
+        if wc==WEOF {break;}
+        line.set(used,wc as i32);
+        used+=1;
+        if wc==10 {break;}
+    }
+    line.set(used,0);
+    used
+}
+}
+impl Keep for Buffer {
+    fn keep(&mut self, text: &[u8]) {
+        self.extend(text);
+    }
 }
 impl File {
     pub(super) fn orient(&self, mode: i32) -> i32 {
@@ -47,14 +172,9 @@ impl File {
         self.mode.set(choose_orientation(self.mode.get(), mode));
         self.mode.get()
     }
-    fn utf(&self) -> bool {
+    pub(super) fn utf(&self) -> bool {
         self.encoding.get() == Encoding::Utf8
     }
-}
-fn encoded(wc: i32, utf: bool) -> Option<([u8; 4], usize)> {
-    let mut text = [0; 4];
-    let n = unsafe { __velc_stream_mb_encode(text.as_mut_ptr(), wc, utf) };
-    encode_count(n).then_some((text, n))
 }
 pub(super) enum Decoded {
     Bad,
@@ -122,34 +242,6 @@ pub(crate) fn put(f: &File, wc: i32) -> u32 {
     }
     f.raise(F_ERR);
     WEOF
-}
-/// Encode as much of a wide string as fits in `room` bytes, like wcsrtombs, and
-/// give it to `keep`: the source becomes null when its end is read, not when
-/// the text before it fills the room. None if a character has no encoding.
-pub(super) fn encode_piece(
-    src: &mut *const i32,
-    room: usize,
-    encoding: Encoding,
-    mut keep: impl FnMut(&[u8]),
-) -> Option<usize> {
-    let mut used = 0;
-    loop {
-        if used == room {
-            return Some(used);
-        }
-        let wc = unsafe { src.read() };
-        if wc == 0 {
-            *src = ptr::null();
-            return Some(used);
-        }
-        let (text, n) = encoded(wc, encoding == Encoding::Utf8)?;
-        let Some(next) = chunk_room(used, n, room) else {
-            return Some(used);
-        };
-        keep(text.get(..n)?);
-        used = next;
-        *src = src.wrapping_add(1);
-    }
 }
 /// Formatted wide output, which reports only its own errors.
 pub(crate) fn formatted_wide(f: &File, run: impl FnOnce() -> i32) -> i32 {
@@ -250,19 +342,8 @@ pub unsafe extern "C" fn fgetws(dst: *mut i32, n: i32, p: *const c_void) -> *mut
         return fail(EINVAL, ptr::null_mut());
     }
     let (f, _guard) = unsafe { locked(p) };
-    let mut used = 0;
-    while used < wide_line_last(n) {
-        let wc = get(f);
-        if wc == WEOF {
-            break;
-        }
-        unsafe { dst.add(used).write(wc as i32) };
-        used += 1;
-        if wc == NEWLINE as u32 {
-            break;
-        }
-    }
-    unsafe { dst.add(used).write(0) };
+    // SAFETY: the array of the C caller.
+    let used = unsafe { read_wide_line(dst, n, f) };
     if used == 0 || f.failed() {
         ptr::null_mut()
     } else {
@@ -274,31 +355,11 @@ pub unsafe extern "C" fn fgetws(dst: *mut i32, n: i32, p: *const c_void) -> *mut
 /// # Safety
 /// A live FILE and a terminated wide string.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn fputws(mut s: *const i32, p: *const c_void) -> i32 {
+pub unsafe extern "C" fn fputws(s: *const i32, p: *const c_void) -> i32 {
     let (f, _guard) = unsafe { locked(p) };
     f.orient(1);
-    let mut piece = [0; BUFSIZ];
-    let mut n = 0;
-    while !s.is_null() {
-        let mut used = 0;
-        let keep = |text: &[u8]| {
-            for (to, from) in piece.iter_mut().skip(used).zip(text) {
-                *to = *from;
-            }
-            used += text.len();
-        };
-        let Some(got) = encode_piece(&mut s, BUFSIZ, f.encoding.get(), keep) else {
-            return -1;
-        };
-        n = got;
-        if n == 0 {
-            break;
-        }
-        if output(f, piece.as_ptr(), n) < n {
-            return -1;
-        }
-    }
-    n as i32
+    // SAFETY: the string of the C caller.
+    write_wide(f, unsafe { Text::wide(s) })
 }
 core::arch::global_asm!(
     ".weak fgetwc_unlocked,getwc_unlocked,fputwc_unlocked,putwc_unlocked",
