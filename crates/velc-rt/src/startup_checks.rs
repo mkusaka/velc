@@ -155,13 +155,13 @@ pub(super) fn guard_from_entropy(entropy: u64) -> (r: u64)
 }
 
 #[allow(clippy::manual_is_multiple_of)] // Verus models unsigned remainder.
-pub(super) fn phdr_shape(addr: usize, count: usize, ent: usize, secure: bool) -> (r: bool)
-    ensures r <==> !secure && addr != 0 && addr % PHDR_ALIGN == 0 && 0 < count <= 65535
+pub(super) fn phdr_shape(addr: usize, count: usize, ent: usize) -> (r: bool)
+    ensures r <==> addr != 0 && addr % PHDR_ALIGN == 0 && 0 < count <= 65535
         && ent == PHDR_BYTES
         && count as int * PHDR_BYTES as int <= isize::MAX as int
         && addr as int + count as int * PHDR_BYTES as int <= usize::MAX as int
 {
-    if secure || addr == 0 || addr % PHDR_ALIGN != 0
+    if addr == 0 || addr % PHDR_ALIGN != 0
         || count == 0 || count > 65535 || ent != PHDR_BYTES
         || count > (isize::MAX as usize) / PHDR_BYTES
     {

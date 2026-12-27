@@ -179,7 +179,7 @@ env/__init_tls.c:__copy_tls	crates/velc-rt/src/lib.rs:copy_template	2	same	tests
 env/__init_tls.c:static_init_tls	crates/velc-rt/src/lib.rs:init_tls	12	same	tests/aarch64/dynamic	
 env/__libc_start_main.c:dummy	-	0	intended: empty default of a weak symbol	none: does nothing	
 env/__libc_start_main.c:dummy1	-	0	intended: empty default of a weak symbol	none: does nothing	
-env/__libc_start_main.c:__init_libc	crates/velc-rt/src/lib.rs:setup_context	15	intended: on x86-64 velc refuses to run with raised rights (exit 127, a comment in the source); the rest is the same	tests/aarch64/process/secure.c	
+env/__libc_start_main.c:__init_libc	crates/velc-rt/src/lib.rs:setup_context	15	same	tests/aarch64/process/secure.c	
 env/__libc_start_main.c:libc_start_init	crates/velc-rt/src/lib.rs:invoke_main	1	same	tests/aarch64/process/exit.c	
 env/__libc_start_main.c:__libc_start_main	crates/velc-rt/src/lib.rs:__libc_start_main	0	same	tests/aarch64/process/exit.c	
 env/__libc_start_main.c:libc_start_main_stage2	crates/velc-rt/src/lib.rs:__libc_start_main	0	same	tests/aarch64/process/exit.c	

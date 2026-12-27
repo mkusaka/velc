@@ -1080,15 +1080,9 @@ unsafe fn setup_context_from_args(
     let auxv = unsafe { envp.add(count) }.cast::<usize>();
     let fields = unsafe { initial::startup(auxv, initial::pairs(auxv)) };
     unsafe {
-        // Refuse malformed startup metadata. x86-64 also refuses secure
-        // execution, whose policies have been checked on AArch64 only.
+        // Refuse malformed startup metadata.
         let secure = checks::privileged_image(&fields);
-        if !checks::phdr_shape(
-            fields.phdr,
-            fields.phnum,
-            fields.phent,
-            secure && cfg!(target_arch = "x86_64"),
-        ) {
+        if !checks::phdr_shape(fields.phdr, fields.phnum, fields.phent) {
             _Exit(127);
         }
         init_tls(
