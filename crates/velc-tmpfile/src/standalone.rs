@@ -15,6 +15,7 @@ unsafe extern "C" {
     fn open(p: *const c_char, flags: i32, ...) -> i32;
     fn __velc_temp_letters(name: *mut u8);
     fn __procfdname(buf: *mut c_char, fd: u32);
+    #[cfg_attr(not(test), link_name = "__fdopen")]
     fn fdopen(fd: i32, mode: *const c_char) -> File;
 }
 verus! {

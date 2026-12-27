@@ -40,6 +40,7 @@ const EOVERFLOW: i32 = 75;
 unsafe extern "C" {
     #[cfg_attr(not(test), link_name = "__velc_close_plain")]
     fn close(fd: i32) -> i32;
+    #[cfg_attr(not(test), link_name = "__lseek")]
     fn lseek(fd: i32, offset: i64, whence: i32) -> i64;
     pub(super) fn malloc(n: usize) -> *mut c_void;
     pub(super) fn realloc(p: *mut c_void, n: usize) -> *mut c_void;
@@ -642,7 +643,18 @@ pub unsafe extern "C" fn ungetc(c: i32, stream: *const c_void) -> i32 {
     unsafe { __velc_raw_ungetc(c, stream) }
 }
 // The scanners read bytes below the orientation.
-core::arch::global_asm!(".hidden __velc_wscan_start, __velc_wscan_get, __velc_wscan_unget");
+core::arch::global_asm!(
+    ".hidden __velc_wscan_lock, __velc_wscan_unlock, __velc_wscan_start, __velc_wscan_get, __velc_wscan_unget"
+);
+/// `flockfile` and `funlockfile`, which a program of ISO C may define itself.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_wscan_lock(p: *const c_void) {
+    unsafe { file(p) }.lock.manual();
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_wscan_unlock(p: *const c_void) {
+    unsafe { file(p) }.lock.release();
+}
 /// Prepare to read. Zero if the stream cannot, but not at its end.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_wscan_start(p: *const c_void) -> i32 {
@@ -1281,12 +1293,6 @@ core::arch::global_asm!(
     ".set ferror_unlocked, __velc_raw_ferror"
 );
 
-core::arch::global_asm!(
-    ".hidden __velc_raw_fgetc",
-    ".weak fgetc_unlocked",
-    ".set fgetc_unlocked, __velc_raw_fgetc"
-);
-
 #[cfg(not(velc_stdio_aliases_musl126))]
 core::arch::global_asm!(
     ".hidden __velc_raw_fgets",
@@ -1329,10 +1335,16 @@ core::arch::global_asm!(
 );
 
 core::arch::global_asm!(
-    ".hidden __velc_raw_getc",
-    ".globl getc_unlocked",
-    ".set getc_unlocked, __velc_raw_fgetc"
+    ".hidden __velc_raw_fgetc, __velc_raw_getc",
+    ".weak fgetc_unlocked",
+    ".set fgetc_unlocked, getc_unlocked"
 );
+// Apart from the function that the scanners use, for the same reason.
+#[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.getc_unlocked")]
+unsafe extern "C" fn getc_unlocked(stream: *const c_void) -> c_int {
+    get_byte(unsafe { file(stream) })
+}
 
 core::arch::global_asm!(
     ".hidden __velc_raw_getchar",
@@ -1386,7 +1398,9 @@ core::arch::global_asm!(
     ".set fflush_unlocked, fflush",
 );
 
+// Sections of their own: the compiler would merge them with the functions of the scanners.
 #[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.flockfile")]
 pub unsafe extern "C" fn flockfile(p: *const c_void) {
     unsafe { file(p) }.lock.manual();
 }
@@ -1395,6 +1409,7 @@ pub unsafe extern "C" fn ftrylockfile(p: *const c_void) -> i32 {
     c_int::from(unsafe { file(p) }.lock.try_manual()) - 1
 }
 #[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.funlockfile")]
 pub unsafe extern "C" fn funlockfile(p: *const c_void) {
     unsafe { file(p) }.lock.release();
 }
@@ -1403,7 +1418,7 @@ core::arch::global_asm!(
     ".weak _IO_getc, _IO_putc, _IO_getc_unlocked, _IO_putc_unlocked, _IO_feof_unlocked, _IO_ferror_unlocked",
     ".set _IO_getc,getc",
     ".set _IO_putc,putc",
-    ".set _IO_getc_unlocked,__velc_raw_fgetc",
+    ".set _IO_getc_unlocked,getc_unlocked",
     ".set _IO_putc_unlocked,__velc_raw_fputc",
     ".set _IO_feof_unlocked,feof",
     ".set _IO_ferror_unlocked,ferror",

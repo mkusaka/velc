@@ -61,6 +61,7 @@ unsafe extern "C" {
     ) -> *mut c_void;
     #[link_name = "__munmap"]
     fn munmap(at: *mut c_void, n: usize) -> c_int;
+    #[cfg_attr(not(test), link_name = "__fstat")]
     fn fstat(fd: c_int, out: *mut u64) -> c_int;
     #[cfg_attr(not(test), link_name = "__velc_close_plain")]
     fn close(fd: c_int) -> c_int;

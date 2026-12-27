@@ -20,6 +20,7 @@ struct Time {
     nsec: i64,
 }
 unsafe extern "C" {
+    #[cfg_attr(not(test), link_name = "__clock_gettime")]
     fn clock_gettime(id: i32, time: *mut Time) -> i32;
     fn strdup(s: *const c_char) -> *mut c_char;
 }

@@ -12,8 +12,8 @@ mod text;
 use item::{Chars, Item, Source};
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
-    fn flockfile(f: *mut c_void);
-    fn funlockfile(f: *mut c_void);
+    fn __velc_wscan_lock(f: *mut c_void);
+    fn __velc_wscan_unlock(f: *mut c_void);
     /// Let the stream read. Zero if it cannot.
     fn __velc_wscan_start(f: *mut c_void) -> i32;
     fn __velc_wscan_get(f: *mut c_void) -> i32;
@@ -627,7 +627,7 @@ impl Source for &Stream {
 }
 impl Stream {
     unsafe fn hold(f: *mut c_void) -> Self {
-        unsafe { flockfile(f) };
+        unsafe { __velc_wscan_lock(f) };
         Self(f)
     }
     /// Whether the stream can read at all.
@@ -638,7 +638,7 @@ impl Stream {
 impl Drop for Stream {
     #[inline(always)]
     fn drop(&mut self) {
-        unsafe { funlockfile(self.0) };
+        unsafe { __velc_wscan_unlock(self.0) };
     }
 }
 

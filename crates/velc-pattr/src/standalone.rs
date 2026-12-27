@@ -482,6 +482,15 @@ pub unsafe extern "C" fn pthread_attr_init(a: *mut ThreadAttr) -> i32 {
     unsafe { a.write(live_defaults()) };
     0
 }
+/// `pthread_attr_init` for `thrd_create`: a program of ISO C may have a function of that name.
+/// # Safety
+/// Input names a writable native attribute object.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_attr_init(a: *mut ThreadAttr) -> i32 {
+    unsafe { a.write(live_defaults()) };
+    0
+}
+core::arch::global_asm!(".hidden __velc_attr_init");
 /// # Safety
 /// Input names a writable native attribute object.
 #[unsafe(no_mangle)]

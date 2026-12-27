@@ -136,6 +136,7 @@ unsafe extern "C" {
     fn __velc_robust_cleanup() -> i32;
     // The text of `dlerror` is the library's own.
     fn __velc_free(p: *mut c_void);
+    #[cfg_attr(not(test), link_name = "__velc_attr_init")]
     fn pthread_attr_init(attr: *mut Attr) -> i32;
     static __velc_live_threads: AtomicU32;
     static __velc_xid_mode: AtomicU32;

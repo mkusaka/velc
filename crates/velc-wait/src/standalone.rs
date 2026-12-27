@@ -83,6 +83,7 @@ const _: () = assert!(
 );
 
 unsafe extern "C" {
+    #[cfg_attr(not(test), link_name = "__clock_gettime")]
     fn clock_gettime(clock: i32, now: *mut Timespec) -> i32;
     fn __pthread_testcancel();
     fn __pthread_setcancelstate(state: i32, old: *mut i32) -> i32;
