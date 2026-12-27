@@ -16,7 +16,7 @@ use velc_tsd::__velc_tsd_destructors;
 
 pub mod cancel_lease;
 pub mod cancel_modes;
-pub mod state;
+mod state;
 use sleeping::Lock;
 use state::*;
 

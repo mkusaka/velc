@@ -14,11 +14,11 @@ use velc_lock::{proof, seen, vm};
 use velc_record::{Cleanup, _pthread_cleanup_pop, _pthread_cleanup_push};
 use proof::{word::unsigned, *};
 #[cfg(verus_keep_ghost)]
-pub mod gate;
+mod gate;
 #[cfg(verus_keep_ghost)]
-pub mod rounds;
+mod rounds;
 #[cfg(verus_keep_ghost)]
-pub mod spin;
+mod spin;
 #[cfg(verus_keep_ghost)]
 use gate::{
     Gate, awaits, dozes, guards, holds, on_leave, on_mark, on_pass, on_return, on_sleep, on_wake,

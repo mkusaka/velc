@@ -49,7 +49,7 @@ proof fn for_all_threads() { everywhere::<Spin>(); }
 
 pub open spec fn spins(a: &AtomicU32, inv: &Spin) -> bool { inv.constant().word == unsigned::id(a) }
 
-pub open spec fn has_spin(h: Holder, eyes: Eyes, inv: &Spin) -> bool {
+pub(crate) open spec fn has_spin(h: Holder, eyes: Eyes, inv: &Spin) -> bool {
     h.place.id() == inv.constant().place && eyes.sees(inv.constant().word) >= h.place@
 }
 

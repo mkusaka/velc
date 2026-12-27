@@ -33,7 +33,7 @@ mod ghosts {
     pub struct Right;
 }
 #[cfg(not(verus_keep_ghost))]
-pub use ghosts::*;
+pub(super) use ghosts::*;
 
 kernel_calls! {
     unsigned, AtomicU32, u32;
@@ -49,7 +49,7 @@ verus! {
 /// right ends that `live` gives for this. Verified code cannot make one.
 #[verifier::external_body]
 #[allow(dead_code)]
-pub tracked struct Promise { no_copy: NoCopy }
+pub(super) tracked struct Promise { no_copy: NoCopy }
 
 impl Promise {
     pub uninterp spec fn names(self) -> Cond;
@@ -62,7 +62,7 @@ impl Promise {
 /// The promise is true.
 #[verifier::external_body]
 #[inline(always)]
-pub unsafe fn live(c: &Cond, _promise: Tracked<Promise>) -> (r: (Edge, Edge, Tracked<&'static Gate>, Tracked<Right>))
+pub(super) unsafe fn live(c: &Cond, _promise: Tracked<Promise>) -> (r: (Edge, Edge, Tracked<&'static Gate>, Tracked<Right>))
     requires _promise@.names() == *c, c.shared == 0,
     ensures
         r.0 == c.head.place(), r.1 == c.tail.place(), of(r.2@, &c.gate, r.0, r.1), may_use(r.3@, r.2@),
@@ -73,7 +73,7 @@ pub unsafe fn live(c: &Cond, _promise: Tracked<Promise>) -> (r: (Edge, Edge, Tra
 
 /// A thread that comes to the gate has and owes nothing.
 #[inline(always)]
-pub fn arrive(Tracked(inv): Tracked<&'static Gate>) -> (r: Tracked<Share>)
+pub(super) fn arrive(Tracked(inv): Tracked<&'static Gate>) -> (r: Tracked<Share>)
     ensures has(r@, inv, nothing()),
 {
     Tracked(no_share(inv.constant().lock.book))
@@ -86,7 +86,7 @@ proof fn small(want: u32)
     assert(want & 0x7fffffff == 1 ==> want == 1 || want == 0x80000001) by (bit_vector);
 }
 
-pub struct Entrance<'a> {
+pub(super) struct Entrance<'a> {
     pub gate: &'a AtomicU32,
     pub inv: Tracked<&'static Gate>,
     pub id: Ghost<int>,
@@ -107,12 +107,12 @@ impl Turns for Entrance<'_> {
 
     #[verifier::prophetic]
     #[inline(always)]
-    open spec fn fixed(self) -> (GateNames, int, Eyes, Eyes) {
+    open(super) spec fn fixed(self) -> (GateNames, int, Eyes, Eyes) {
         (self.inv@.constant(), self.id@, self.start@, *final(self.eyes@))
     }
 
     #[inline(always)]
-    open spec fn waits(self, kept: Self::Kept) -> bool {
+    open(super) spec fn waits(self, kept: Self::Kept) -> bool {
         let k = self.inv@.constant();
         &&& of(self.inv@, self.gate, k.head, k.tail)
         &&& kept.1@.id() == self.id@ && awaits(kept.1@, k) && (!kept.0 ==> has(kept.1@, self.inv@, nothing()))
@@ -120,7 +120,7 @@ impl Turns for Entrance<'_> {
     }
 
     #[inline(always)]
-    open spec fn ends(self, got: Self::Got) -> bool {
+    open(super) spec fn ends(self, got: Self::Got) -> bool {
         got@.0.id() == self.id@ && has(got@.0, self.inv@, owner()) && got@.1.wf(self.inv@.constant())
             && moored(*self.eyes@) && wider(self.start@, *self.eyes@)
     }
@@ -173,7 +173,7 @@ impl Turns for Entrance<'_> {
 }
 
 /// Returns as the owner of the gate, and of what it protects.
-pub fn lock(gate: &AtomicU32, Tracked(inv): Tracked<&'static Gate>, Tracked(_right): Tracked<&Right>,
+pub(super) fn lock(gate: &AtomicU32, Tracked(inv): Tracked<&'static Gate>, Tracked(_right): Tracked<&Right>,
     Tracked(share): Tracked<Share>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: Tracked<(Share, Content)>)
     requires
         of(inv, gate, inv.constant().head, inv.constant().tail), may_use(*_right, inv), has(share, inv, nothing()),
@@ -201,7 +201,7 @@ fn unpark(gate: &AtomicU32, Tracked(inv): Tracked<&'static Gate>, Tracked(share)
 }
 
 /// The owner leaves, with the list in order.
-pub fn unlock(gate: &AtomicU32, Tracked(inv): Tracked<&'static Gate>, Tracked(share): Tracked<Share>,
+pub(super) fn unlock(gate: &AtomicU32, Tracked(inv): Tracked<&'static Gate>, Tracked(share): Tracked<Share>,
     Tracked(content): Tracked<Content>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: Tracked<Share>)
     requires
         of(inv, gate, inv.constant().head, inv.constant().tail), has(share, inv, owner()), content.wf(inv.constant()), moored(*old(eyes)),

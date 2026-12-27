@@ -174,7 +174,7 @@ extern "C" fn finish_cancelled(result: usize) -> ! {
     unsafe { crate::__pthread_exit(ptr::with_exposed_provenance_mut(result)) }
 }
 /// Every path that can post a request makes the exit reachable first.
-pub fn arm_exit() {
+pub(super) fn arm_exit() {
     __velc_cancel_exit.store(finish_cancelled as *const () as usize, Ordering::Release);
 }
 /// # Safety
@@ -265,7 +265,7 @@ pub unsafe fn pthread_setcanceltype(request: i32, old: *mut i32) -> i32 {
 /// Runs `wait` with cancellation reported as ECANCELED instead of acted on,
 /// so that `undo` can restore shared state before the thread goes away. A
 /// caller that is not enabled, even one that is masked, waits undisturbed.
-pub fn masked(wait: impl FnOnce() -> i32, undo: impl FnOnce()) -> i32 {
+pub(super) fn masked(wait: impl FnOnce() -> i32, undo: impl FnOnce()) -> i32 {
     let state = unsafe { &*self_state() };
     let before = state.disable.load(Ordering::Relaxed);
     let enabled = before == 0;

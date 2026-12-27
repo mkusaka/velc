@@ -31,6 +31,8 @@ ROOT = HERE.parent
 PIN = "c2ee7483d80a0141c54b29955b53c1b4f8774bf6"
 # LOOSE=1 is for finding all errors of a new crate at once.
 LINTS = "-Awarnings" if os.environ.get("LOOSE") else "-Dwarnings"
+# META=x adds -Cmetadata=x, which goes into every mangled name.
+META = [f"-Cmetadata={os.environ['META']}"] if os.environ.get("META") else []
 # Every crate with the crates that it imports, each one after those.
 CRATES = {
     "velc_arch": [],
@@ -50,7 +52,7 @@ def flags(machine):
     # As tools/aarch64/build.py and tools/static.sh.
     own = ["-Ctarget-feature=-outline-atomics", "-Cforce-unwind-tables=no"] if machine == "aarch64" else []
     return ["--crate-type=lib", "--edition=2024", "-Cpanic=abort", "-Copt-level=3", "-Crelocation-model=pic",
-            "-Ccodegen-units=1", LINTS, *own]
+            "-Ccodegen-units=1", LINTS, *own, *META]
 
 
 def below(crate):

@@ -230,10 +230,10 @@ pub unsafe fn take_first(head: Edge, tail: Edge, Tracked(q): Tracked<&mut Queue>
 
 impl Root {
     /// The end of an empty list.
-    pub fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self(UnsafeCell::new(core::ptr::null_mut()))
     }
-    pub fn get(&self) -> Edge {
+    pub(super) fn get(&self) -> Edge {
         self.0.get()
     }
 }

@@ -67,11 +67,11 @@ mod ghosts {
 #[cfg(not(verus_keep_ghost))]
 use super::gate::{Content, Gate, GateNames, Right};
 #[cfg(not(verus_keep_ghost))]
-pub use ghosts::*;
+pub(super) use ghosts::*;
 
 verus! {
 /// How long a waiter waits.
-pub struct Until {
+pub(super) struct Until {
     pub time: *const Timespec,
     pub clock: u32,
 }
@@ -150,14 +150,14 @@ fn let_go(m: &Mutex, _right: Tracked<Right>, held: Tracked<Held>, Tracked(body):
 }
 
 /// What a thread finds that waits at a door.
-pub enum Seen {
+pub(super) enum Seen {
     /// It is open. The thread has its memory again.
     Open(Tracked<(PointsTo<AtomicU32>, Option<Gift>)>),
     /// A deadline or a cancellation came first.
     GaveUp(i32, Tracked<Share>),
 }
 
-pub struct Visitor<'a> {
+pub(super) struct Visitor<'a> {
     pub word: &'a AtomicU32,
     /// The value of an open door.
     pub done: u32,
@@ -173,16 +173,16 @@ impl Turns for Visitor<'_> {
 
     #[verifier::prophetic]
     #[inline(always)]
-    open spec fn fixed(self) -> (BellNames, bool) { (self.inv@.constant(), self.until@.addr != 0) }
+    open(super) spec fn fixed(self) -> (BellNames, bool) { (self.inv@.constant(), self.until@.addr != 0) }
 
     #[inline(always)]
-    open spec fn waits(self, kept: Tracked<Share>) -> bool {
+    open(super) spec fn waits(self, kept: Tracked<Share>) -> bool {
         let k = self.inv@.constant();
         k.word == unsigned::id(self.word) && self.done == open_value(k) && awaits(kept@, k)
     }
 
     #[inline(always)]
-    open spec fn ends(self, got: Seen) -> bool {
+    open(super) spec fn ends(self, got: Seen) -> bool {
         let k = self.inv@.constant();
         match got {
             Seen::Open(m) => m@.0.ptr() == k.at && (k.up ==> m@.1 is Some && gift(m@.1->0, k.node)),
@@ -436,7 +436,7 @@ fn withdraw(gate: &AtomicU32, head: Edge, tail: Edge, node: *mut Links, Tracked(
 
 /// How a wait on a private condition ended: the error of the unlock, the last
 /// result of the wait, and whether the waiter gave up before it was signaled.
-pub struct Outcome {
+pub(super) struct Outcome {
     pub unlock: i32,
     pub wait: i32,
     pub gave_up: bool,
@@ -446,7 +446,7 @@ pub struct Outcome {
 /// lent for the call only, and the result has all of it.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 #[inline(always)]
-pub fn wait_in_list(gate: &AtomicU32, head: Edge, tail: Edge, node: *mut Links, ready: &AtomicU32, state: &AtomicU32,
+pub(super) fn wait_in_list(gate: &AtomicU32, head: Edge, tail: Edge, node: *mut Links, ready: &AtomicU32, state: &AtomicU32,
     until: *const Until, m: &Mutex, held: Tracked<Held>, Tracked(inv): Tracked<&'static Gate>, Tracked(right): Tracked<Right>, Tracked(memory): Tracked<Memory>,
     Tracked(comer): Tracked<Comer>) -> (r: (Outcome, Tracked<(PointsTo<AtomicU32>, PointsTo<Links>, PointsTo<AtomicU32>)>, Tracked<Comer>))
     requires of(inv, gate, head, tail), may_use(right, inv), whole(memory, node, ready, state), until@.addr != 0,
@@ -726,7 +726,7 @@ fn ring_all(first: Edge, last: Edge, Tracked(mine): Tracked<Choices>) -> (r: (Tr
 /// call only: the ends of a list, and a count that is 1.
 #[allow(clippy::too_many_arguments)]
 #[inline(always)]
-pub fn notify(gate: &AtomicU32, head: Edge, tail: Edge, n: u32, first: Edge, last: Edge, left: &AtomicU32, at: *mut AtomicU32,
+pub(super) fn notify(gate: &AtomicU32, head: Edge, tail: Edge, n: u32, first: Edge, last: Edge, left: &AtomicU32, at: *mut AtomicU32,
     Tracked(inv): Tracked<&'static Gate>, Tracked(right): Tracked<Right>, Tracked(ends): Tracked<(PointsTo<*mut Links>, PointsTo<*mut Links>)>, Tracked(cell_of): Tracked<Cell>,
     Tracked(comer): Tracked<Comer>) -> (r: Tracked<(PointsTo<*mut Links>, PointsTo<*mut Links>, PointsTo<AtomicU32>)>)
     requires

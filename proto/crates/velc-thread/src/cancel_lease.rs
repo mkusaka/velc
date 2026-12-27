@@ -173,7 +173,7 @@ pub fn __velc_cancel_request_ticket(ticket: u64) -> i32 {
         CannotLock::SignalMask(status) => -status,
     })
 }
-pub fn retire_self() {
+pub(super) fn retire_self() {
     let worker = current();
     // SAFETY: current TCB; gate is no longer used by the startup handshake
     // after the thread enters the user callback. Close before user cleanup.
