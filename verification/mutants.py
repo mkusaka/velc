@@ -4,11 +4,12 @@
 usage: mutants.py [--verus DIR] [--jobs N] [UNIT ...]
 
 Each row names one executable expression in one function and a wrong
-replacement. The whole crate is then verified as it is for a release. The row
-passes only if the source compiles, Verus reports a failed proof inside the
-mutated function and no object is written. Where the wrong version uses an owner
-twice, the borrow checker has to refuse it in that function. A row whose text no longer occurs
-exactly once in its function is an error, so the table cannot go stale
+replacement. The row passes only if the source compiles and Verus reports a failed
+proof inside the mutated function. Where the wrong version uses an owner twice, the
+borrow checker has to refuse it in that function. The function is tried alone first;
+anything but a refusal there is followed by the whole crate as it is verified for a
+release, which must refuse it in the same place and write no object. A row whose text
+no longer occurs exactly once in its function is an error, so the table cannot go stale
 unnoticed. This shows that a contract constrains the code at that point; it is
 not evidence for code that has no row.
 
@@ -2341,6 +2342,11 @@ REJECTED = re.compile(r"^error: (postcondition|precondition|invariant|assertion|
 MOVED = re.compile(r"^error\[(?:E0382\]|E0277\]: `[^`\n]*` cannot be (?:(?:sent|shared) between threads|unpinned))[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 
 
+# With MUTANTS_WHOLE=1 every wrong version is tried on its whole unit.
+WHOLE = os.environ.get("MUTANTS_WHOLE") == "1"
+WHOLES = []
+
+
 def body(text, name):
     """Offsets of a function, from its header to the next one at the same depth.
 
@@ -2365,6 +2371,44 @@ def body(text, name):
         if opened and depth == 0 and re.match(r"[ \t]*\n(\s*\n)*\s*(#\[|//|pub|fn|spec|proof|const|\}|$)", rest):
             return start, end
     raise ValueError(f"no end of {name}")
+
+
+def module(root, path):
+    """The module that the file is in, as Verus names it; None if it is in no or in several places."""
+    found = []
+
+    def visit(file, name, beside):
+        if file == path:
+            found.append(name)
+        if len(name) > 6 or not file.exists():
+            return
+        # Only what stands at the begin of a line: a module inside braces is not looked for.
+        for place, child in re.findall(r'^(?:#\[path ?= ?"([^"]+)"\]\n)?(?:#\[[^\n]*\]\n)*(?:pub(?:\([^)]*\))? )?mod (\w+);',
+                                       file.read_text(), re.M):
+            if place:
+                visit((file.parent / place).resolve(), [*name, child], file.parent)
+            else:
+                here = beside if file == root or beside == file.parent else file.parent / file.stem
+                own = here / f"{child}.rs"
+                visit(own if own.exists() else here / child / "mod.rs", [*name, child], own.parent)
+
+    visit(root, [], root.parent)
+    places = {tuple(f) for f in found}
+    return "::".join(places.pop()) if len(places) == 1 else None
+
+
+def refused(run, path, name, first, last):
+    """The verifier refuses the function: a failed proof, or a right used twice."""
+    moved = [(pathlib.Path(p).name, int(n)) for p, n in MOVED.findall(run.stderr)]
+    if any(p == path.name and first <= n <= last for p, n in moved) and run.returncode:
+        return True
+    try:
+        result = json.loads(run.stdout)["verification-results"]
+    except (ValueError, KeyError):
+        return False
+    places = [(pathlib.Path(p).name, int(n)) for _, p, n in REJECTED.findall(run.stderr)]
+    return bool(run.returncode and not result.get("success") and result.get("errors")
+                and any(p == path.name and first <= n <= last for p, n in places))
 
 
 def check(row, command):
@@ -2393,6 +2437,17 @@ def check(row, command):
             first, last = text.count("\n", 0, start) + 1, text.count("\n", 0, end) + 1
         target = pathlib.Path(scratch) / "mutant.o"
         crate = {"rt": "velc_runtime", "core": "velc"}.get(unit, f"velc_{unit}")
+        # First the changed function alone, which is the same question to the solver as in
+        # the whole unit and takes a fraction of the time. Only a refusal in the right place
+        # counts; after anything else the whole unit decides.
+        if name and name != "const" and not WHOLE and (inside := module(root.resolve(), path.resolve())) is not None:
+            alone = subprocess.run(
+                [*command, "--output-json", "--crate-name", crate, "--crate-type", "lib", "--edition", "2021" if core else "2024",
+                 "-Cpanic=abort", *(["--verify-only-module", inside] if inside else ["--verify-root"]),
+                 "--verify-function", "*" + name.partition("/")[0], str(root)], text=True, capture_output=True, cwd=scratch)
+            if refused(alone, path, name, first, last):
+                return label, None
+        WHOLES.append(label)
         run = subprocess.run(
             [*command, "--output-json", "--compile", "--crate-name", crate, "--crate-type", "lib",
              "--edition", "2021" if core else "2024", "-Cpanic=abort", "-Copt-level=3", "-Crelocation-model=pic",
@@ -2435,6 +2490,7 @@ def main():
             if problem:
                 failed += 1
                 print(f"FAIL {label}\n     {problem}")
+    print(f"{len(WHOLES)} of them took the whole unit")
     print(f"{len(rows) - failed} of {len(rows)} wrong versions rejected in the changed function")
     return bool(failed) or not rows
 
