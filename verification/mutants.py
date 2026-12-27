@@ -1156,6 +1156,9 @@ ROWS = [
     ("regex", "chars.rs", "load", "self.base.addr() + i", "self.base.addr() + i + 1"),
     ("regex", "chars.rs", "class_named", "i < CLASS_NAME_MAX &&", "i <= CLASS_NAME_MAX &&"),
     ("regex", "chars.rs", "class_named", " && i < name.len()", ""),
+    # The zone is left alone when the date does not fit.
+    ("timezone", "standalone.rs", "answer", "out.isdst=", "if !dated {return Err(75);}\n    out.isdst="),
+    ("timezone", "standalone.rs", "answer", "out.gmtoff=MaybeUninit::new(now.east);", ""),
     ("timezone", "standalone.rs", "year_of", "month_start(y,1)*86400>t\n", "month_start(y,1)*86400>t+1\n"),
     ("timezone", "standalone.rs", "year_of", "month_start(y+1,1)*86400<=t", "month_start(y+1,1)*86400<t"),
     ("float32", "standalone.rs", "log_usual", " && x!=0x3f800000", ""),

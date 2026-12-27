@@ -50,7 +50,6 @@ void fuzz_one(void)
 		errno = 7777;
 		int done = !!localtime_r(times + i, &t);
 		put_int("localtime", done), put_int("errno", errno);
-		if (unspecified("tz-failed-tm", !done)) memset(&t, 0, sizeof t);
 		show(&t);
 		t.tm_isdst = i % 3 - 1, t.tm_min += (int)(when & 255);
 		CALL("mktime", long long, mktime(&t));

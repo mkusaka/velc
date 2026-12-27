@@ -305,7 +305,7 @@ def check():
     used = {}
     for target in TARGETS:
         source = (HERE / f"targets/{target}.c").read_text()
-        for how, name in re.findall(r'\b(uncompared|undefined|unspecified)\("([^"]*)"', source):
+        for how, name in re.findall(r'\b(uncompared|undefined)\("([^"]*)"', source):
             used[name] = how
         if not saved(target):
             wrong.append(f"{target}: no corpus")

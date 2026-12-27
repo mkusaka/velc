@@ -12,6 +12,7 @@ mod caller;
 mod tzif;
 use caller::{Text, measured};
 
+verus! {
 /// The `struct tm` of the caller, whose members need not have a value.
 #[repr(C)]
 struct Tm {
@@ -20,6 +21,7 @@ struct Tm {
     isdst: MaybeUninit<c_int>,
     gmtoff: MaybeUninit<c_long>,
     zone: MaybeUninit<*const c_char>,
+}
 }
 impl Tm {
     const NEW: Self = Self {
@@ -625,12 +627,6 @@ static mut ZONE: Zone = Zone {
 };
 
 #[derive(Clone, Copy)]
-struct Choice {
-    dst: bool,
-    east: i64,
-    name: *const c_char,
-}
-#[derive(Clone, Copy)]
 struct ZoneChoice {
     now: Choice,
     opposite: i64,
@@ -965,6 +961,30 @@ extern "C" fn tzset_core() {
     current(&mut Lock::take());
 }
 
+verus! {
+#[derive(Clone, Copy)]
+struct Choice {
+    dst: bool,
+    east: i64,
+    name: *const c_char,
+}
+/// Stores the zone. As in musl this happens also when the date does not fit into the
+/// structure, which then keeps the old one; `dated` says that a date was stored.
+fn answer(out:&mut Tm,dated:bool,now:Choice)->(r:Result<(),c_int>)
+    ensures
+        final(out).date==old(out).date,
+        final(out).isdst.as_option()==Some(if now.dst {1 as c_int} else {0}),
+        final(out).gmtoff.as_option()==Some(now.east),
+        final(out).zone.as_option()==Some(now.name),
+        r==(if dated {Ok::<(),c_int>(())} else {Err(75)}),
+{
+    out.isdst=MaybeUninit::new(if now.dst {1} else {0});
+    out.gmtoff=MaybeUninit::new(now.east);
+    out.zone=MaybeUninit::new(now.name);
+    if dated {Ok(())} else {Err(75)}
+}
+}
+
 fn convert(t: i64, out: &mut Tm) -> Result<(), c_int> {
     if !(i32::MIN as i64 * 31622400..=i32::MAX as i64 * 31622400).contains(&t) {
         return Err(75);
@@ -972,13 +992,8 @@ fn convert(t: i64, out: &mut Tm) -> Result<(), c_int> {
     let choice = resolve(t, false)?.now;
     let adjusted = add_offset(t, choice.east);
     // SAFETY: references to a number and a struct tm.
-    if unsafe { __gmtime_r(&adjusted, out) }.is_null() {
-        return Err(75);
-    }
-    out.isdst.write(c_int::from(choice.dst));
-    out.gmtoff.write(choice.east);
-    out.zone.write(choice.name);
-    Ok(())
+    let dated = !unsafe { __gmtime_r(&adjusted, out) }.is_null();
+    answer(out, dated, choice)
 }
 
 /// # Safety

@@ -22,6 +22,10 @@ fit a rule ends the part it is found in, and a zone that cannot be read is UTC.
 - tm_zone and tzname point at two static names or into the mapped file, so
   they follow a later change of TZ as in musl.
 
+- A time whose year does not fit into an int gives EOVERFLOW. localtime_r and
+  localtime then have stored tm_isdst, tm_gmtoff and tm_zone and nothing else,
+  except for a time outside of 2^31 years of 366 days, which stores nothing.
+
 Deliberate differences, all where musl reads outside its data: a file whose
 counts or indices do not fit its size, or whose times are not increasing, is
 not used; a version 1 file with the version byte zero is read as RFC 9636

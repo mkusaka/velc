@@ -125,7 +125,6 @@ void fuzz_one(void)
 		if (!k) {
 			int done = !!localtime_r(times + i, &t);
 			put_int("localtime", done);
-			if (unspecified("tz-failed-tm", !done)) memset(&t, 0, sizeof t);
 		}
 		else gmtime_r(times + i, &t), t.tm_isdst = i % 3 - 1, put_int("mktime", mktime(&t));
 		const int parts[] = {t.tm_sec, t.tm_min, t.tm_hour, t.tm_mday, t.tm_mon, t.tm_year, t.tm_wday, t.tm_yday, t.tm_isdst};

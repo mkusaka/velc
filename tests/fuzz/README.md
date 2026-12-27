@@ -26,10 +26,9 @@ same `--work`, nor two `table` at all.
 | `regress/TARGET.txt` | inputs of errors that were found and mended; they stay |
 | `exclusions.tsv` | every predicate that takes an input out of the comparison, the place in musl and the reason |
 
-`uncompared` still runs velc, which must not die; `undefined` runs neither, and
-`unspecified` leaves out one value. A class of inputs gets a predicate only for an
-error or undefined behaviour in musl that somebody has read there, never because
-the results differ.
+`uncompared` still runs velc, which must not die; `undefined` runs neither.
+A class of inputs gets a predicate only for an error or undefined behaviour in
+musl that somebody has read there, never because the results differ.
 
 `loader` runs on x86-64 only. velc checks a mapped file there. On AArch64 it trusts
 one, as musl does.
