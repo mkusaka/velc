@@ -66,51 +66,75 @@ HARNESSES = {
 }
 # These need 2 to 20 minutes each and run only if they are named.
 LONG = {"quad": "add_far add_apart add_near scale"}
-# Exported functions that these harnesses and the rows of `calls!` check as a
-# whole, for all arguments; tools/aarch64/proof_map.py lists them.
-WHOLE = {
-    "aio": "aio_error aio_return",
-    "complex": "crealf cimagf conjf cprojf creal cimag conj cproj",
-    "event": "epoll_create",
-    "fsstat": "statfs fstatfs",
-    "linux": "__munmap __mprotect __mmap __velc_mremap __velc_fcntl poll",
-    "mb": "mbrtowc wcrtomb mbrtoc16 c16rtomb",
-    "memadvice": "posix_madvise mlock2",
-    "pattr": "pthread_attr_setdetachstate pthread_attr_setinheritsched pthread_attr_setschedpolicy "
-             "pthread_attr_setschedparam pthread_attr_setscope pthread_attr_setguardsize pthread_attr_setstacksize "
-             "pthread_attr_setstack pthread_attr_getdetachstate pthread_attr_getinheritsched "
-             "pthread_attr_getschedpolicy pthread_attr_getschedparam pthread_attr_getscope pthread_attr_getguardsize "
-             "pthread_attr_getstacksize pthread_attr_getstack pthread_mutexattr_settype pthread_mutexattr_setpshared "
-             "pthread_mutexattr_setrobust pthread_mutexattr_setprotocol pthread_mutexattr_init pthread_mutexattr_gettype "
-             "pthread_mutexattr_getrobust pthread_mutexattr_getprotocol pthread_mutexattr_getpshared "
-             "pthread_condattr_setpshared pthread_condattr_setclock pthread_condattr_init pthread_condattr_getclock "
-             "pthread_condattr_getpshared pthread_barrierattr_setpshared pthread_barrierattr_init "
-             "pthread_barrierattr_getpshared",
-    "posix": "__clock_nanosleep nanosleep utimensat renameat2 clock_adjtime",
-    "quad": "floorl ceill truncl modfl roundl rintl nearbyintl lrintl llrintl frexpl ilogbl scalbnl ldexpl nextafterl "
-            "nexttowardl lroundl llroundl logbl creall cimagl conjl cprojl nanl "
-            "nexttoward nexttowardf fmaxl fminl copysignl fabsl __fpclassifyl __signbitl",
-    "spawn": "posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_setflags posix_spawnattr_getflags "
-             "posix_spawnattr_setpgroup posix_spawnattr_getpgroup posix_spawnattr_setsigdefault "
-             "posix_spawnattr_getsigdefault posix_spawnattr_setsigmask posix_spawnattr_getsigmask "
-             "posix_spawnattr_getschedpolicy posix_spawnattr_setschedpolicy "
-             "posix_spawnattr_getschedparam posix_spawnattr_setschedparam",
-    "sysadmin": "issetugid",
-    "termios": "tcgetattr tcsetattr cfsetospeed cfsetispeed cfsetspeed cfgetospeed cfgetispeed cfmakeraw",
-    "thread_meta": "pthread_getconcurrency pthread_setconcurrency pthread_mutex_getprioceiling "
-                   "pthread_mutex_setprioceiling sched_getparam sched_getscheduler sched_setparam sched_setscheduler",
-    # The others say nothing of what another thread does.
-    "thread_sync_extra": "pthread_spin_init pthread_spin_destroy",
-    "wctype": "__iswalnum_l __iswalpha_l __iswblank_l __iswcntrl_l __iswdigit_l __iswgraph_l __iswlower_l "
-              "__iswprint_l __iswpunct_l __iswspace_l __iswupper_l __iswxdigit_l",
-    "rt": "close dup2 pwrite",
-    "tmpfile": "remove",
-    "procfd": "getpriority",
-    "ipc": "semget",
-    "net": "socket accept4",
-    "vector": "pwritev preadv2 pwritev2",
-    "dirfd": "__dup3",
-    "rng": "rand srand rand_r srand48 seed48 lcong48 erand48 drand48 nrand48 lrand48 jrand48 mrand48",
+# Exported functions that a harness checks with every value of their arguments and of what they
+# read, and with every answer of the kernel: no assumption, size or loop leaves a value out. A row
+# of `calls!` is one too. That there are no other cases is not taken from here: see `kinds`.
+COMPLETE = {
+    "aio": {"answers": "aio_error aio_return"},
+    "complex": {"float_parts": "crealf cimagf conjf cprojf", "double_parts": "creal cimag conj cproj"},
+    "event": {"size": "epoll_create"},
+    "fsstat": {"native": "stat_native fstat_native"},
+    "linux": {"linux::unmap": "__munmap", "linux::protect": "__mprotect", "linux::mappings": "__mmap __velc_mremap",
+              "linux::polling": "poll"},
+    "pattr": {
+        "thread_setters": "pthread_attr_setdetachstate pthread_attr_setinheritsched pthread_attr_setschedpolicy "
+                          "pthread_attr_setschedparam pthread_attr_setscope pthread_attr_setguardsize "
+                          "pthread_attr_setstacksize pthread_attr_setstack",
+        "thread_getters": "pthread_attr_getdetachstate pthread_attr_getinheritsched pthread_attr_getschedpolicy "
+                          "pthread_attr_getschedparam pthread_attr_getscope pthread_attr_getguardsize "
+                          "pthread_attr_getstacksize pthread_attr_getstack",
+        "word_attributes": "pthread_mutexattr_settype pthread_mutexattr_setpshared pthread_condattr_setpshared "
+                           "pthread_barrierattr_setpshared pthread_condattr_setclock pthread_mutexattr_init "
+                           "pthread_condattr_init pthread_barrierattr_init",
+        "word_getters": "pthread_mutexattr_gettype pthread_mutexattr_getrobust pthread_mutexattr_getprotocol "
+                        "pthread_mutexattr_getpshared pthread_condattr_getclock pthread_condattr_getpshared "
+                        "pthread_barrierattr_getpshared"},
+    "posix": {"rename_with_flags": "renameat2", "adjusted_clock": "clock_adjtime"},
+    "quad": {"parts": "creall cimagl conjl cprojl"},
+    "rng": {"seeds": "srand48 seed48 lcong48", "numbers": "rand srand rand_r",
+            "numbers48": "erand48 drand48 nrand48 lrand48 jrand48 mrand48"},
+    "spawn": {"attributes": "posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_setflags posix_spawnattr_getflags "
+                            "posix_spawnattr_setpgroup posix_spawnattr_getpgroup posix_spawnattr_setsigdefault "
+                            "posix_spawnattr_getsigdefault posix_spawnattr_setsigmask posix_spawnattr_getsigmask "
+                            "posix_spawnattr_getschedpolicy posix_spawnattr_setschedpolicy "
+                            "posix_spawnattr_getschedparam posix_spawnattr_setschedparam"},
+    "sysadmin": {"secure": "issetugid"},
+    "termios": {"attributes": "tcgetattr tcsetattr", "speeds": "cfgetospeed cfgetispeed cfmakeraw"},
+    "thread_meta": {"constants": "pthread_getconcurrency pthread_setconcurrency pthread_mutex_getprioceiling "
+                                 "pthread_mutex_setprioceiling sched_getparam sched_getscheduler sched_setparam "
+                                 "sched_setscheduler"},
+    "thread_sync_extra": {"spin": "pthread_spin_init pthread_spin_destroy"},
+}
+# Assumptions of these harnesses that leave out nothing for the functions of COMPLETE.
+HARMLESS = {
+    ("pattr", "word_attributes"): "about the answer of the kernel, which only setrobust and setprotocol ask for",
+    ("rng", "numbers48"): "what Verus proves of `advance48`",
+    ("thread_sync_extra", "spin"): "about trylock and lock only",
+}
+SHORT = "the kernel answers an int or an error, and at most four calls"
+BEHIND = "the function behind the entry, not the entry itself"
+# Exported functions that harnesses check with a limit, and the limit.
+LIMITED = {
+    "dirfd": {"__dup3": f"different descriptors; {SHORT}"},
+    "ipc": {"semget": SHORT},
+    "linux": {"__velc_fcntl": SHORT},
+    "mb": {"mbrtowc": "at most five bytes and the states that the start of a character leaves",
+           "mbrtoc16": "at most five bytes and the states that the start of a character leaves",
+           "wcrtomb": "no null pointer", "c16rtomb": "the states that a call leaves"},
+    "memadvice": {n: "the kernel answers zero or an error" for n in ("posix_madvise", "mlock2")},
+    "net": {n: SHORT for n in ("socket", "accept4")},
+    "pattr": {n: "the kernel answers zero or an error" for n in ("pthread_mutexattr_setrobust", "pthread_mutexattr_setprotocol")},
+    "posix": {n: SHORT for n in ("__clock_nanosleep", "nanosleep", "utimensat")},
+    "procfd": {"getpriority": "the kernel answers 1 to 40 or an error"},
+    "quad": {**{n: BEHIND for n in "floorl ceill truncl modfl roundl rintl nearbyintl frexpl ilogbl scalbnl ldexpl nextafterl "
+                "nexttowardl logbl nexttoward nexttowardf fmaxl fminl copysignl fabsl __fpclassifyl __signbitl".split()},
+             **{n: f"no NaN; {BEHIND}" for n in ("lrintl", "llrintl", "llroundl")}, "lroundl": "no NaN", "nanl": "a null pointer"},
+    "rt": {n: SHORT for n in ("close", "dup2", "pwrite")},
+    "termios": {n: "the `errno` of a refusal is not compared" for n in ("cfsetospeed", "cfsetispeed", "cfsetspeed")},
+    "tmpfile": {"remove": SHORT},
+    "vector": {n: SHORT for n in ("pwritev", "preadv2", "pwritev2")},
+    "wctype": {f"__isw{n}_l": "the same as without a locale; only a test compares that with musl"
+               for n in "alnum alpha blank cntrl digit graph lower print punct space upper xdigit".split()},
 }
 # Unit, file, right, wrong, harness that must fail.
 ROWS = [
@@ -195,11 +219,72 @@ ROWS = [
 ]
 
 
-def whole(unit):
-    """Exported functions of a unit that a harness checks for all arguments."""
+def closed(text, at):
+    """From the first bracket on, up to the one that closes it."""
+    depth = 0
+    for i in range(at, len(text)):
+        depth += (text[i] in "{([") - (text[i] in "})]")
+        if depth == 0 and text[i] in "})]":
+            return text[at:i + 1]
+    return text[at:]
+
+
+def body(text, name):
+    """The text of a harness, or of a function beside it, however a macro writes it."""
+    if m := re.search(rf"^(?:pub )?(?:unsafe )?(?:extern \"C\" )?fn {name}\b[^{{;]*\{{", text, re.M) or re.search(rf"^    {name} \{{", text, re.M):
+        return closed(text, m.end() - 1)
+    if m := re.search(rf"^(\w+)!\({name},[^;]*;", text, re.M):
+        made = re.search(rf"macro_rules! {m[1]} \{{", text)
+        return m[0] + closed(text, made.end() - 1)
+    return ""
+
+
+def used(name, text):
+    """The text of a harness, of its stubs and of the functions of its file that it uses."""
+    todo, seen = [name], {}
+    # Its stubs are named above it.
+    head = re.search(rf"((?:^ *#\[.*\]\n)+)^ *fn {name}\(", text, re.M)
+    todo += re.findall(r"\w+(?=\)\])", head[1]) if head else []
+    while todo:
+        if (one := todo.pop()) in seen:
+            continue
+        seen[one] = body(text, one)
+        todo += {w for w in re.findall(r"\b[a-z_]\w*\b", seen[one]) if w not in seen and re.search(rf"\bfn {w}\b", text)}
+    return "\n".join(seen.values()) if seen[name] else ""
+
+
+def limits(whole):
+    """What in the text of a harness may leave a value out."""
+    found = [m for m in re.findall(r"kani::assume\((.*)\);", whole)
+             # Which of all words is compared, and a field of two bits.
+             if not re.fullmatch(r"at < (?:\d+|\w+\.len\(\))|mode < 4", m)]
+    # `calls::same` is for `flows!`, where the answers of the kernel and their number have limits.
+    return found + re.findall(r"any_where\(.*|calls::(?:same|start)\b|\"(?:status|status_point|error)\"", whole)
+
+
+def kinds(unit):
+    """Of every exported function that harnesses check: an empty text if they do for all inputs, else the limit.
+
+    A function counts as checked for all inputs only if COMPLETE names it, its harness names it and
+    runs every time, and nothing in the harness leaves a value out. Kani itself fails if a loop goes on
+    after its bound, unless an option says no, and `command` has none.
+    """
     path = ROOT / f"verification/bounded/{unit}.rs"
-    rows = re.findall(r"^    (?:call|point|plain|status|status_point|error) (\w+)\(", path.read_text(), re.M) if path.exists() else []
-    return {*rows, *WHOLE.get(unit, "").split()}
+    if not path.exists():
+        return {}
+    text = re.sub(r"//.*", "", path.read_text())
+    found = {name: "" if kind in ("call", "point", "plain") else "the kernel answers zero or an error"
+             for kind, name in re.findall(r"^    (call|point|plain|status|status_point|error) (\w+)\(", text, re.M)}
+    for harness, names in COMPLETE.get(unit, {}).items():
+        whole = used(harness.rpartition("::")[2], text)
+        cut = [] if (unit, harness) in HARMLESS else limits(whole)
+        if harness not in HARNESSES.get(unit, "").split():
+            cut.append("it does not run every time")
+        cut += [f"it does not name {n}" for n in names.split() if not re.search(rf"\b{n}\b", whole)]
+        if cut:
+            raise SystemExit(f"COMPLETE names {unit}::{harness}, but: {'; '.join(cut)}")
+        found |= dict.fromkeys(names.split(), "")
+    return found | LIMITED.get(unit, {})
 
 
 def command(kani, tree, target, harness):
