@@ -1,6 +1,7 @@
 //! Non-robust priority-inheriting Linux mutexes: use the native PI kernel
 //! queue for contested locks, never an ordinary FUTEX_WAIT/WAKE on the PI
 //! word. Uncontested handoff uses the same owner word as the kernel and musl.
+use super::normal::thread;
 use super::{
     Mutex, Timespec, futex_error, mutex_type, owned, raw, recurse_release, recurse_update, tid,
     timespec_error, wait_retry, wait_word,
@@ -130,22 +131,40 @@ pub(super) fn lock(m: &Mutex, immediate: bool, ts: *const Timespec) -> i32 {
         }
     }
 }
+verus! {
+/// Linux hands the word to the next owner, or frees it. The word names this thread, so
+/// it is the owner for Linux too.
+#[verifier::external_body]
 #[inline(always)]
-pub(super) fn unlock(m: &Mutex) -> i32 {
+fn hand_over(m: &Mutex, shared: bool, _own: Ghost<bool>) -> i32
+    requires _own@, shared == (m.kind & 128 != 0),
+{
+    fence(Release);
+    kernel(m, false, shared, ptr::null())
+}
+
+/// Only the owner gives the mutex back, once it has given back each lock of a recursive
+/// one. If no thread waits, that needs no system call.
+#[inline(always)]
+pub(super) fn unlock(m: &Mutex) -> i32
+    requires (m.kind & !140u32) <= 2, m.kind & 12 == 8,
+{
     let (kind, shared) = mutex_type(m.kind);
-    let me = tid();
-    if !owned(m.held.load(Relaxed), me) {
+    let me = thread();
+    let old = m.held.load(Relaxed);
+    if !owned(old, me) {
         return 1;
     }
-    if kind == 1
-        && let Some(n) = recurse_release(m.recurse.load(Relaxed))
-    {
+    let ghost once = kind != 1;
+    let (depth, _known): (u32, Ghost<bool>) = if kind == 1 { (m.recurse.load(Relaxed), Ghost(true)) } else { (0, Ghost(once)) };
+    if let Some(n) = recurse_release(depth) {
         m.recurse.store(n, Relaxed);
         return 0;
     }
     if m.held.compare_exchange(me, 0, Release, Relaxed).is_ok() {
         return 0;
     }
-    fence(Release);
-    kernel(m, false, shared, ptr::null())
+    let ghost own = old & 0x3fff_ffff == me && _known@ && depth == 0;
+    hand_over(m, shared, Ghost(own))
+}
 }

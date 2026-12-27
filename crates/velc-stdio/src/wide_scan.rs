@@ -14,7 +14,11 @@ use super::super::sink::Array;
 #[cfg(verus_keep_ghost)]
 use super::arguments::{fits, fits_pointer, fits_wide, units};
 use super::wide_print::Source;
-use super::{Args, VaList, arguments::promised, c_void, save_count};
+use super::{
+    Args, VaList,
+    arguments::{promised, text_promised},
+    c_void, save_count,
+};
 use core::ptr::null_mut;
 use vstd::prelude::*;
 const ENOMEM: i32 = 12;
@@ -582,6 +586,7 @@ unsafe fn text(f:&Input,spec:&Spec,set:&Set<'_>,dst:*mut u8)->Result<usize,Fail>
         proof {fits_wide(dst as *const u8);}
         Place::Wide(unsafe{Array::new(dst as *mut i32,usize::MAX)})
     } else {
+        unsafe{text_promised(dst,Ghost(1))};
         Place::Bytes(unsafe{Array::new(dst,usize::MAX)})
     };
     let mut used=0;

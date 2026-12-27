@@ -343,7 +343,9 @@ pub unsafe fn assign(at: *mut usize, key: usize, value: usize)
 ///
 /// # Safety
 /// This is the stack as the kernel made it.
-pub unsafe fn auxiliary(stack: *const usize) -> *const usize {
+pub unsafe fn auxiliary(stack: *const usize) -> *const usize
+    requires stacked(stack),
+{
     let (Ghost(n), Tracked(row)) = unsafe { process(stack) };
     let mut i = get(stack, 0, Ghost(n), Tracked(row)) + 2;
     while get(stack, i, Ghost(n), Tracked(row)) != 0
@@ -569,6 +571,11 @@ pub open spec fn headers_fit(from: int, count: int, step: int, n: int) -> bool {
     count > 0 ==> from + (count - 1) * step + HEADER <= n
 }
 
+/// So many headers can be here, `step` bytes apart.
+pub open spec fn headed(at: usize, count: usize, step: usize) -> bool {
+    count > 0 ==> at != 0 && at + (count - 1) * step + HEADER <= usize::MAX
+}
+
 impl<'a> Headers<'a> {
     #[verifier::type_invariant]
     spec fn valid(self) -> bool {
@@ -585,7 +592,9 @@ impl<'a> Headers<'a> {
     /// # Safety
     /// They are there, and nobody changes them while the cursor is used.
     #[inline(always)]
-    pub unsafe fn of_image(at: *const Phdr, count: usize, step: usize) -> Self {
+    pub unsafe fn of_image(at: *const Phdr, count: usize, step: usize) -> Self
+        requires headed(at@.addr, count, step),
+    {
         let (n, row) = unsafe { headers(at as *const u8, count, step) };
         Self { at: at as *const u8, next: 0, left: count, step, n, row }
     }
@@ -635,6 +644,11 @@ unsafe fn vector_mut<'a>(at: *mut usize) -> (r: (Ghost<int>, Tracked<&'a mut Row
     (Ghost::assume_new(), Tracked::assume_new())
 }
 
+/// A count of zero, the two nulls and a first tag can be here.
+pub open spec fn stacked(at: *const usize) -> bool {
+    at@.addr != 0 && at@.addr % 8 == 0 && at@.addr + 32 <= usize::MAX
+}
+
 /// The stack up to the first word of the auxiliary vector.
 ///
 /// # Safety
@@ -642,6 +656,7 @@ unsafe fn vector_mut<'a>(at: *mut usize) -> (r: (Ghost<int>, Tracked<&'a mut Row
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn process(at: *const usize) -> (r: (Ghost<int>, Tracked<&'static Row<usize>>))
+    requires stacked(at),
     ensures r.1@.holds(at, r.0@), r.1@.at(0) + 2 < r.0@ - 1, r.0@ <= usize::MAX, r.1@.at(r.0@ - 2) == 0,
 {
     let _ = at;
@@ -665,6 +680,7 @@ pub unsafe fn words(at: *const usize, bytes: usize) -> (r: Tracked<&'static Row<
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn headers<'a>(at: *const u8, count: usize, step: usize) -> (r: (Ghost<int>, Tracked<&'a Row<u8>>))
+    requires headed(at@.addr, count, step),
     ensures r.1@.holds(at, r.0@), headers_fit(0, count as int, step as int, r.0@),
 {
     let _ = (at, count, step);

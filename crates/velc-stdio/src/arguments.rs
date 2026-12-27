@@ -109,23 +109,24 @@ pub(super) proof fn units()
 ///
 /// # Safety
 /// The program gave an object of the size that `len` names. That of a wide string is the
-/// size of an `int`, and that of a string is one byte. Nothing here can show that of a
-/// variable argument, so it stays an assumption: where it does not hold, false follows.
+/// size of an `int`, and that of a string is one byte. So the address is not null and a
+/// multiple of the alignment of its type. Nothing here can show that of a variable
+/// argument, so it stays an assumption: where it does not hold, false follows.
 #[verifier::external_body]
 #[inline(always)]
 pub(super) unsafe fn promised(p:*const u8,Ghost(len):Ghost<u8>)
     ensures fits(p,len),
-{let _=(p,len);}
-/// A string of the program has a first byte.
+{let _=p;}
+/// A string of the program has a first byte, unless nobody reads one.
 ///
 /// # Safety
-/// As for `promised`.
+/// As for `promised`, if `most` is not zero.
 #[inline(always)]
-pub(super) unsafe fn text_promised(p:*const u8)
-    ensures pointing(p as *mut u8),
+pub(super) unsafe fn text_promised(p:*const u8,Ghost(most):Ghost<usize>)
+    ensures most==0 || pointing(p as *mut u8),
 {
-    unsafe{promised(p,HH)};
-    proof {layouts();}
+    unsafe{promised(p,Ghost(if most==0 {BIG_L} else {HH}))};
+    proof {if most!=0 {fits_byte(p);}}
 }
 /// Stores what `%n` asks for.
 ///

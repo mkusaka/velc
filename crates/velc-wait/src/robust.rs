@@ -2,6 +2,7 @@
 //! only the owning thread mutates its list, and every in-flight transfer is
 //! published to Linux before changing the owner. Lifetime/atomic/futex and
 //! kernel death processing are ABI boundaries, not a proof of their effects.
+use super::normal::thread;
 use super::{
     Mutex, Timespec, exit_wakes, futex_error, mark_and_wait, mutex_type, owned,
     pi::{kernel, wait_deadline},
@@ -20,11 +21,13 @@ use core::{
     },
 };
 use vstd::prelude::*;
+verus! {
 #[repr(C)]
 struct Head {
     next: AtomicUsize,
     offset: AtomicIsize,
     pending: AtomicUsize,
+}
 }
 const _: () = assert!(
     size_of::<Head>() == 24
@@ -34,7 +37,9 @@ const _: () = assert!(
         && offset_of!(Mutex, held) == 4
 );
 const DIED: u32 = 0x40000000;
+verus! {
 const INVALID: u32 = 0x7fffffff;
+}
 global_asm!(".hidden __velc_robust_cleanup");
 verus! {
 #[inline(always)]
@@ -213,42 +218,116 @@ pub(super) fn lock(m: &Mutex, try_only: bool, ts: *const Timespec) -> i32 {
         }
     }
 }
+verus! {
+/// The list of this thread, which Linux reads if the thread dies.
+#[verifier::external_body]
 #[inline(always)]
-pub(super) fn unlock(m: &Mutex) -> i32 {
-    let (kind, shared) = mutex_type(m.kind);
-    let old = m.held.load(SeqCst);
-    if !owned(old, tid()) {
-        return 1;
-    }
-    if kind == 1
-        && let Some(n) = recurse_release(m.recurse.load(SeqCst))
-    {
-        m.recurse.store(n, SeqCst);
-        return 0;
-    }
-    let h = unsafe { &*head() };
-    // The kernel looks at the pending mutex if the process ends now. The next
-    // owner can unmap it at once.
+fn own_list<'a>() -> &'a Head {
+    // SAFETY: it is part of the record of the thread.
+    unsafe { &*head() }
+}
+
+/// The word that a robust mutex gets from its owner: free, or free for ever if the
+/// owner did not repair the state that a dead one had left.
+spec fn left_word(old: u32) -> u32 { if old & 0x4000_0000u32 != 0 { 0x7fff_ffffu32 } else { 0 } }
+
+/// The owner is about to give the mutex back: it is out of the list, and the pending
+/// one for Linux if the process ends now. The next owner of a shared one can unmap it
+/// at once, so the mappings stay until the guest leaves.
+#[verifier::external_body]
+#[inline(always)]
+fn announce(h: &Head, m: &Mutex, shared: bool, _own: Ghost<bool>) -> (r: Option<Tracked<vm::guests::Guest>>)
+    requires _own@, shared == (m.kind & 128 != 0),
+    ensures shared == r is Some, shared ==> r->0@.id() == vm::names().guests,
+{
     let guest = shared.then(|| vm::enter(Tracked::assume_new()));
-    let target = m.held.as_ptr().expose_provenance();
     h.pending
         .store((&m.next as *const AtomicUsize).expose_provenance(), SeqCst);
     unlink(h, m);
+    guest
+}
+
+/// Linux need not look at the mutex any more.
+#[inline(always)]
+fn settle(h: &Head) {
+    h.pending.store(0, SeqCst);
+}
+
+#[verifier::external_body]
+#[inline(always)]
+fn address(m: &Mutex) -> usize {
+    m.held.as_ptr().expose_provenance()
+}
+
+/// Wakes the next owner, or all if nobody can get the mutex any more.
+#[verifier::external_body]
+#[inline(always)]
+fn call(target: usize, count: u32, shared: bool, _new: Ghost<u32>)
+    requires count == if _new@ == 0x7fff_ffffu32 { 0x7fff_ffffu32 } else { 1 },
+{
+    wake_at(target, count, shared);
+}
+
+/// Whether it woke somebody: so if the word had the mark or a thread was counted.
+#[inline(always)]
+fn tell(target: usize, new: u32, was: u32, waiting: u32, shared: bool) -> (r: Ghost<bool>)
+    ensures r@ == (was >= 0x8000_0000 || waiting != 0),
+{
+    if exit_wakes(unlock_wakes(was), waiting) {
+        call(target, if new == INVALID { i32::MAX as u32 } else { 1 }, shared, Ghost(new));
+        return Ghost(true);
+    }
+    Ghost(false)
+}
+
+/// The word that the owner leaves.
+#[inline(always)]
+fn give(m: &Mutex, new: u32, _old: Ghost<u32>) -> u32
+    requires new == left_word(_old@),
+{
+    m.held.swap(new, SeqCst)
+}
+
+/// The mappings may go now.
+#[inline(always)]
+fn depart(guest: Option<Tracked<vm::guests::Guest>>)
+    requires guest is Some ==> guest->0@.id() == vm::names().guests,
+{
+    if let Some(guest) = guest {
+        let _ = vm::leave(guest);
+    }
+}
+
+/// Only the owner gives the mutex back, once it has given back each lock of a recursive
+/// one.
+#[inline(always)]
+pub(super) fn unlock(m: &Mutex) -> i32
+    requires (m.kind & !140u32) <= 2, m.kind & 12 == 4,
+{
+    let (kind, shared) = mutex_type(m.kind);
+    let old = m.held.load(SeqCst);
+    let me = thread();
+    if !owned(old, me) {
+        return 1;
+    }
+    let ghost once = kind != 1;
+    let (depth, _known): (u32, Ghost<bool>) = if kind == 1 { (m.recurse.load(SeqCst), Ghost(true)) } else { (0, Ghost(once)) };
+    if let Some(n) = recurse_release(depth) {
+        m.recurse.store(n, SeqCst);
+        return 0;
+    }
+    let h = own_list();
+    let target = address(m);
+    let ghost own = old & 0x3fff_ffff == me && _known@ && depth == 0;
+    let guest = announce(h, m, shared, Ghost(own));
     let waiting = m.waiters.load(SeqCst);
     let new = release_word(old);
-    let was = m.held.swap(new, SeqCst);
-    h.pending.store(0, SeqCst);
-    if exit_wakes(unlock_wakes(was), waiting) {
-        wake_at(
-            target,
-            if new == INVALID { i32::MAX as u32 } else { 1 },
-            shared,
-        );
-    }
-    if let Some(guest) = guest {
-        vm::leave(guest);
-    }
+    let was = give(m, new, Ghost(old));
+    settle(h);
+    let _ = tell(target, new, was, waiting, shared);
+    depart(guest);
     0
+}
 }
 /// Robust and priority-inheriting: Linux owns the queue and hands the word to
 /// the next owner with the died bit intact. A nonzero waiter count is the
@@ -324,35 +403,61 @@ pub(super) fn lock_inheriting(m: &Mutex, try_only: bool, ts: *const Timespec) ->
     }
     e
 }
-pub(super) fn unlock_inheriting(m: &Mutex) -> i32 {
+verus! {
+/// Nobody can get the mutex any more.
+#[inline(always)]
+fn spoil(m: &Mutex) -> (r: Ghost<bool>)
+    ensures r@,
+{
+    m.waiters.store(u32::MAX, SeqCst);
+    Ghost(true)
+}
+
+/// Linux hands the word to the next owner, who finds the marker if the state is lost.
+#[verifier::external_body]
+#[inline(always)]
+fn hand_over(m: &Mutex, shared: bool, _old: Ghost<u32>, _marked: Ghost<bool>)
+    requires left_word(_old@) != 0 ==> _marked@, shared == (m.kind & 128 != 0),
+{
+    let _ = kernel(m, false, shared, ptr::null());
+}
+
+/// The same as `unlock`. Linux has the queue, so if a thread waits, it hands the word on.
+pub(super) fn unlock_inheriting(m: &Mutex) -> i32
+    requires (m.kind & !140u32) <= 2, m.kind & 12 == 12,
+{
     let (kind, shared) = mutex_type(m.kind);
     let old = m.held.load(SeqCst);
-    if !owned(old, tid()) {
+    let me = thread();
+    if !owned(old, me) {
         return 1;
     }
-    if kind == 1
-        && let Some(n) = recurse_release(m.recurse.load(SeqCst))
-    {
+    let ghost once = kind != 1;
+    let (depth, _known): (u32, Ghost<bool>) = if kind == 1 { (m.recurse.load(SeqCst), Ghost(true)) } else { (0, Ghost(once)) };
+    if let Some(n) = recurse_release(depth) {
         m.recurse.store(n, SeqCst);
         return 0;
     }
-    let h = unsafe { &*head() };
-    let guest = shared.then(|| vm::enter(Tracked::assume_new()));
-    h.pending
-        .store((&m.next as *const AtomicUsize).expose_provenance(), SeqCst);
-    unlink(h, m);
+    let h = own_list();
+    let ghost own = old & 0x3fff_ffff == me && _known@ && depth == 0;
+    let guest = announce(h, m, shared, Ghost(own));
     let new = release_word(old);
-    if unlock_wakes(old) || m.held.compare_exchange(old, new, SeqCst, SeqCst).is_err() {
-        if new != 0 {
-            m.waiters.store(u32::MAX, SeqCst);
-        }
-        let _ = kernel(m, false, shared, ptr::null());
+    if unlock_wakes(old) || !leave_free(m, old, new) {
+        let marked = if new != 0 { spoil(m) } else { Ghost(false) };
+        hand_over(m, shared, Ghost(old), marked);
     }
-    h.pending.store(0, SeqCst);
-    if let Some(guest) = guest {
-        vm::leave(guest);
-    }
+    settle(h);
+    depart(guest);
     0
+}
+
+/// Without a system call, if no thread waits.
+#[inline(always)]
+fn leave_free(m: &Mutex, old: u32, new: u32) -> bool
+    requires new == left_word(old), old < 0x8000_0000,
+{
+    m.held.compare_exchange(old, new, SeqCst, SeqCst).is_ok()
+}
 }
 #[unsafe(no_mangle)]
 /// # Safety

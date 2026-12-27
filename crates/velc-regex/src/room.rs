@@ -28,6 +28,12 @@ impl<T> Cells<T> {
     }
 }
 
+/// So many elements can be here.
+pub open spec fn lendable<T>(data: *mut T, n: int) -> bool {
+    &&& data@.addr + n * width::<T>() <= usize::MAX
+    &&& n == 0 || data@.addr != 0 && data@.addr as int % vstd::layout::align_of::<T>() as int == 0
+}
+
 /// An array with `n` elements, which may have no value.
 #[allow(dead_code)] // The ghost field.
 pub struct Room<T> {
@@ -51,6 +57,7 @@ impl<T> Room<T> {
     /// As for `lend`.
     #[inline(always)]
     pub unsafe fn new(data: *mut T, n: usize) -> (r: Self)
+        requires lendable(data, n as int),
         ensures r.all().len() == n,
     {
         let cells = unsafe { lend(data, n) };
@@ -112,6 +119,7 @@ pub open spec fn terminated(out: Seq<MemContents<u8>>, text: Seq<u8>) -> bool {
 /// If `n` is not zero, `data` has `n` bytes that nobody else uses meanwhile.
 #[inline(always)]
 pub unsafe fn cut(text: &[u8], data: *mut u8, n: usize) -> (r: Option<Room<u8>>)
+    requires lendable(data, n as int),
     ensures match r {
         Some(out) => out.all().len() == n && n > 0 && terminated(out.all(), text@),
         None => n == 0,
@@ -133,6 +141,7 @@ pub unsafe fn cut(text: &[u8], data: *mut u8, n: usize) -> (r: Option<Room<u8>>)
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn lend<T>(data: *mut T, n: usize) -> (r: Tracked<Cells<T>>)
+    requires lendable(data, n as int),
     ensures r@.holds(data, n as int),
 {
     let _ = (data, n);

@@ -12,7 +12,7 @@ check!(mutex_word, 5000, |d| {
 
 // The list of robust mutexes of this thread, from the kernel's record of its place.
 check!(robust_list, 3000, |d| {
-    let mutexes = [crate::wait_mutex::mutex(4), crate::wait_mutex::mutex(4 | 128), crate::wait_mutex::mutex(4)];
+    let mutexes = [crate::robust::wait_robust::mutex(4), crate::robust::wait_robust::mutex(4 | 128), crate::robust::wait_robust::mutex(4)];
     ensure!(mutexes.iter().all(|m| robust::lock(m, false, core::ptr::null()) == 0));
     let (mut head, mut size) = (0usize, 0usize);
     const LIST: i64 = if cfg!(target_arch = "aarch64") { 100 } else { 274 };

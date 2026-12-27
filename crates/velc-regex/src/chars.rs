@@ -162,7 +162,9 @@ impl<'a> Subject<'a> {
     /// # Safety
     /// `text` is a NUL-terminated string that does not change during `'a`.
     #[inline(always)]
-    pub unsafe fn new(text: *const c_char) -> Self {
+    pub unsafe fn new(text: *const c_char) -> Self
+        requires text@.addr != 0,
+    {
         let (base, n, text) = unsafe { string(text) };
         Self { base, known: 0, ended: false, n, text }
     }
@@ -244,6 +246,7 @@ impl<'a> Subject<'a> {
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn string<'a>(p: *const c_char) -> (r: (*const u8, Ghost<int>, Tracked<&'a Text>))
+    requires p@.addr != 0,
     ensures r.0@.addr == p@.addr, r.2@.string(r.0, r.1@),
 {
     (p.cast(), Ghost::assume_new(), Tracked::assume_new())
