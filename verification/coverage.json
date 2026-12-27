@@ -13084,7 +13084,6 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "setxid::digit",
       "setxid::final_word",
       "setxid::grow"
     ],
@@ -13096,13 +13095,11 @@
     "symbols": [
       "membarrier"
     ],
-    "classification": "checked-logic",
-    "anchors": [
-      "setxid::digit"
-    ],
-    "property": "Checked steps that this entry uses, directly or through others; each contract is stated at its definition.",
-    "trust": "Pointers, memory, system calls, locks and the composition of the steps.",
-    "remaining": "A contract for the whole function."
+    "classification": "unverified",
+    "anchors": [],
+    "property": "Ordinary implementation; one system call, and the call of an empty function in every thread where the kernel refuses the command.",
+    "trust": "The system call, signals, and the list of threads.",
+    "remaining": "State what every other thread has seen after the call."
   },
   {
     "symbols": [
