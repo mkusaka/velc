@@ -9,7 +9,7 @@
     "sha256": "5c497c9fe074fca1c14a458de95a60afdb0a221c6d88d9231be51d2b39624e3e"
   },
   "Makefile": {
-    "sha256": "4459d0723d8eeb257bbcccd3ef3cbde8052fdbc1e026d2c5d715f21473e4eca7"
+    "sha256": "23abfdd5ecc63897d91f34f5e480366f6bad172212ebb1ef8306adb8819a8ae7"
   },
   "abi/musl/COMPAT-SDK-NOTICE": {
     "sha256": "5328eb669c7e719e728f5eb05fd4e11a6af48859e6440b805a7495b3cd42847b"
@@ -2477,10 +2477,10 @@
     "sha256": "ef9d0619793978523ff1ae24f4cb772ebfc6cd124b64f68934bbaea184045215"
   },
   "crates/velc-mb/src/lib.rs": {
-    "sha256": "31020d61f0bb8831704781c6a71664947d6bd0b3bfeb1972610669233a87f29a"
+    "sha256": "0c9be90543fc0c067d9cc1197e86cc29b98ad978b224415ba65f3036d64bfabc"
   },
   "crates/velc-mb/src/locale_ext.rs": {
-    "sha256": "d8c4c67a84ac948f4ec7e6624298843cf3de3007bae51d53b729a545f8fe84f6"
+    "sha256": "59a58478cbf6734f722f341ccd4e248efd2c05e4d20d68eb4e469f05ebf8977a"
   },
   "crates/velc-mb/src/locale_map.rs": {
     "sha256": "f01dc83108c2b34705541ddb96be9150b8235f0c9999b0a0eeddb5440ab931b7"
@@ -2492,7 +2492,7 @@
     "sha256": "82755d7e65ad085c51107e0dda1dabcb00f9a0f5ca6e81a2d1c018b185eec303"
   },
   "crates/velc-mb/src/uchar.rs": {
-    "sha256": "6ef6af5211c68deecf7ac3b66c2b2d091c8537e3675e49d8b80da4d79fbfcc7e"
+    "sha256": "42ce83e324947f3b55f0cbf6c3e84221ea2018f732ee767d2c69afe6fce5351c"
   },
   "crates/velc-mb/src/wide16_aarch64.rs": {
     "external_bodies": [
@@ -3858,7 +3858,7 @@
     "sha256": "569faa5bdc0977d578837fd0d52b7c4ab32f47cddd846fe37809eef2d722e2a2"
   },
   "crates/velc-thread/src/standalone.rs": {
-    "sha256": "6b139a16ff9bc207ae816d57179b343c5dc509bbc3f89d33a82a9e6bd64657b7"
+    "sha256": "068b3ba91e28e16ee2b2ea0a2d3e809c09ae539e8d86cd0500ecb9aad9a297f2"
   },
   "crates/velc-thread/src/state.rs": {
     "sha256": "1d3133f8a44267e2331785500d1feabaf5362eabdd040c349da45f51433c97e0"
@@ -9051,6 +9051,9 @@
   },
   "verification/real-math/tanf-real.py": {
     "sha256": "12095ad066cfce402842b5386495f6faf19d30364e603c8b97a541a6f73b6e74"
+  },
+  "verification/record.py": {
+    "sha256": "9d8987d49b9980779cc780be36eeee047a3101aec4b8158ab66520034bb164ed"
   },
   "verification/stage_sources.sh": {
     "sha256": "725f211b36b2b2f328a372e812c8194f0d0e9a244897ea96aaf011b9237d1ddf"
