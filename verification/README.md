@@ -221,8 +221,8 @@ with `cfg(kani)` alone; the shipped objects do not change.
 | `thread_sync_extra`: spin locks | one call in one thread, from a free or a taken lock; not what other threads do | the statements of musl 1.2.6 |
 | `regex`, the array of the engine, with the slices that its Verus proof leaves out | one operation from any valid state of up to 9 elements, with an allocator that may fail | a plain array, and the count of live blocks |
 | `mb`, one character of `mbrtowc`, `wcrtomb`, `mbrtoc16` and `c16rtomb` | all bytes, lengths, characters, both locales, and every state that musl can leave; this is the whole domain | the algorithms of musl 1.2.6, with the state and `errno` |
-| `avl`, the rotation of `tsearch` and `tdelete` | subtrees of any height up to 90, so not bounded by the size of the tree | the order of the keys, balance, heights and the reported change |
-| `avl`, insertion and deletion | any key in any tree of up to two levels, with an allocator that may fail | a set of keys and the same rules for the tree |
+| `avl`, the rotation of `tsearch` and `tdelete` | subtrees of any height up to 90, so not bounded by the size of the tree; Verus proves it with the memory of the nodes | the order of the keys, balance, heights and the reported change |
+| `avl`, insertion and deletion | any key in any tree of up to two levels, with an allocator that may fail; Verus proves all trees | a set of keys and the same rules for the tree |
 | `wait`, the queue of a condition | sequences of 6 arrivals and departures of 3 threads; Verus proves it for any number | a list of numbers |
 | `rng` | every state, seed and parameter of `rand`, `srand`, `rand_r` and the `rand48` family; Verus proves the multiplications, which give any number here | the operands, the new state, the result and the saved seed are those of musl 1.2.6 |
 | `search` | 4 calls of `insque` and `remque` on 3 items; tables of up to 4 elements for `lsearch`; two keys of up to one byte, and seven fixed keys that make the hash table grow, with an allocator that may fail | lists, and the data stored with each key |
@@ -323,9 +323,10 @@ buffer and malformed lengths without exporting it in a production object.
   creation and a bounded collision loop. The one explicit
   `exec_allows_no_decreases_clause` marker is restricted to
   `velc-temp/src/entropy.rs::gather`: the kernel may interrupt indefinitely.
-  Verified byte-window and success-count contracts remain mandatory. Raw
-  writes, entropy quality, kernel guarantees, provenance and eventual
-  progress are not machine-verified. No predictable seed is used on denial.
+  Verified byte-window and success-count contracts remain mandatory. Of the
+  template only the six marks before the suffix change, and they come back if
+  the call fails. Entropy quality, kernel guarantees and eventual progress are
+  not machine-verified. No predictable seed is used on denial.
 
 ### Dynamic application assurance
 

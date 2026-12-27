@@ -429,6 +429,7 @@ fn refill(from: *mut Entry, len: usize, to: *mut Entry, new: usize, Tracked(have
                 }
             }
             enter(Ghost(to), Ghost(new), at, e, Ghost(n), Ghost(i), Tracked(&mut *block));
+            assert(entries(*block, new) == b.update(i, e));
             proof { shifted(a, idx as int, b, i, e); }
         }
         idx += 1;

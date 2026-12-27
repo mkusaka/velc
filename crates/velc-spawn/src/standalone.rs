@@ -287,7 +287,7 @@ pub unsafe extern "C" fn posix_spawn_file_actions_adddup2(a: *mut Actions, s: i3
 }
 #[unsafe(no_mangle)]
 /// # Safety
-/// Initialized writable native action list; path names a readable C string.
+/// Initialized writable native action list; path is not null and names a readable C string.
 pub unsafe extern "C" fn posix_spawn_file_actions_addopen(
     a: *mut Actions,
     fd: i32,
@@ -310,7 +310,7 @@ pub unsafe extern "C" fn posix_spawn_file_actions_addopen(
 }
 #[unsafe(no_mangle)]
 /// # Safety
-/// Initialized writable native action list; path names a readable C string.
+/// Initialized writable native action list; path is not null and names a readable C string.
 pub unsafe extern "C" fn posix_spawn_file_actions_addchdir_np(
     a: *mut Actions,
     path: *const c_char,

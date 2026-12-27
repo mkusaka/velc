@@ -385,7 +385,7 @@ unsafe fn start(p: *const c_char, cb: Callback, n: i32, flags: i32) -> i32 {
         if n <= 0 {
             return Ok(0);
         }
-        // SAFETY: the string of the C caller, which does not change during the call.
+        // SAFETY: the string of the C caller is not null and does not change during the call.
         walk(unsafe { caller::measured(p.cast()) }, &cb, n, flags)
     });
     match r {
@@ -397,7 +397,7 @@ unsafe fn start(p: *const c_char, cb: Callback, n: i32, flags: i32) -> i32 {
     }
 }
 /// # Safety
-/// The path is a readable C string and the callback obeys its C ABI and
+/// The path is not null and a readable C string and the callback obeys its C ABI and
 /// does not unwind. It must not retain or mutate the supplied pointers.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ftw(p: *const c_char, f: Plain, n: i32) -> i32 {
@@ -406,7 +406,7 @@ pub unsafe extern "C" fn ftw(p: *const c_char, f: Plain, n: i32) -> i32 {
     unsafe { start(p, Callback(Kind::Plain(f)), n, 1) }
 }
 /// # Safety
-/// The path is a readable C string, callback obeys C ABI and does not unwind
+/// The path is not null and a readable C string, callback obeys C ABI and does not unwind
 /// or mutate/retain callback pointers. Caller serializes process cwd effects
 /// of FTW_CHDIR against all other cwd-dependent threads/calls.
 #[unsafe(no_mangle)]
