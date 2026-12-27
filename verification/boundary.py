@@ -67,6 +67,9 @@ ENDLESS = {
     "crates/velc-wait/src/normal.rs": "wait_for",
     "crates/velc-wait/src/standalone.rs": "enter",
 }
+# Specifications the solver sees only where a proof reveals them. This trusts nothing.
+OPAQUE_SPECS = {"crates/velc-sort/src/lib.rs": ("permutation_rel", "tied"),
+                "crates/velc-net/src/wire_comp.rs": ("chain",)}
 # Types whose content only trusted bodies know: ghost ones, and a C function.
 OPAQUE_TYPES = {"crates/velc-sort/src/lib.rs": "tracked struct Answers",
                 "crates/velc-alloc/src/allocator.rs": "struct Drawer",
@@ -316,8 +319,8 @@ def inspect(path, data):
             atomic.append(declaration[1])
             continue
         if kind == "opaque":
-            declaration = re.match(r"spec fn (permutation_rel|tied)\(", tail)
-            if path != "crates/velc-sort/src/lib.rs" or declaration is None:
+            declaration = re.match(r"spec fn (\w+)\(", tail)
+            if declaration is None or declaration[1] not in OPAQUE_SPECS.get(path, ()):
                 raise ValueError(f"unreviewed opaque specification in {path}")
             result.setdefault("opaque_specs", []).append(declaration[1])
             continue
