@@ -6,7 +6,8 @@ cd "$ROOT"
 source "$ROOT/verification/stage_sources.sh"
 python3 verification/boundary.py --negative
 mkdir -p target
-temp=$(mktemp -d target/control-XXXXXXXX)
+# Two levels below target/copies, where env.sh links the shared crates.
+temp=$(mktemp -d target/copies/control-XXXXXXXX)
 trap 'rm -rf -- "$temp"' EXIT
 # Keep known file/line failure checks below. A separate receipt records the
 # compiler entry, changed source bytes and actual machine-readable verdict.
@@ -15,6 +16,11 @@ mkdir "$temp/receipts"
 verus() { python3 verification/mutation_receipts.py run "$temp" "$real_verus" "$@"; }
 mkdir "$temp/crates"
 cp -R crates/velc-{ffi,mem,string,ctype,sort,integer,path,math,fnmatch,mb,lock,arch,caller,contract} "$temp/crates/"
+# A unit of one source file that uses the entries of velc-contract.
+shared_contracts_stub() {
+    printf '#![no_std]\n#[macro_use]\n#[path = "../crates/velc-contract/src/lib.rs"]\nmod contracts;\nmod %s;\n' "$1" \
+        >"$temp/$1/standalone.rs"
+}
 for fixture in search transfer sort; do
     python3 - "$temp" "$fixture" <<'PY'
 from pathlib import Path
@@ -405,7 +411,7 @@ echo 'PASS adjacent80 intentional proof failure, no emitted object'
 # Mutate the native binary64 infinity-versus-NaN route.
 mkdir -p "$temp/hypot"
 cp crates/velc-math/src/hypot.rs "$temp/hypot/"
-printf '#![no_std]\nmod hypot;\n' >"$temp/hypot/standalone.rs"
+shared_contracts_stub hypot
 sed -i 's/if ey==2047 {return (0,0);}/if ey==2047 {return (1,0);}/' "$temp/hypot/hypot.rs"
 ! cmp -s crates/velc-math/src/hypot.rs "$temp/hypot/hypot.rs"
 if verus --output-json --compile --crate-name velc_hypot --crate-type lib \
@@ -479,7 +485,7 @@ echo 'PASS cbrt intentional proof failure, no emitted object'
 # Alter the executable near-one mantissa reduction, not the specification.
 mkdir -p "$temp/near"
 cp crates/velc-math/src/near.rs "$temp/near/"
-printf '#![no_std]\nmod near;\n' >"$temp/near/standalone.rs"
+shared_contracts_stub near
 sed -i 's/(t\&0xfffff)+0x3fe6a09e/(t\&0xeffff)+0x3fe6a09e/' "$temp/near/near.rs"
 ! cmp -s crates/velc-math/src/near.rs "$temp/near/near.rs"
 if verus --output-json --compile --crate-name velc_near --crate-type lib \
