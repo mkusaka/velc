@@ -250,6 +250,13 @@ ROWS = [
 }"""),
     ("thread_sync_extra", "standalone.rs", "depart", "&b.entering, AcqRel,", "&b.entering, Acquire,"),
     ("wait", "normal.rs", "uncount", "&m.waiters, SeqCst,", "&m.waiters, Acquire,"),
+    # The words of a condition: what comes before the next write to the gate, and the
+    # order in which a thread gives up memory.
+    ("wait", "cond.rs", "wait_in_list", "LEAVING, AcqRel,", "LEAVING, Acquire,"),
+    ("wait", "cond.rs", "wait_in_list", "LEAVING, AcqRel,", "LEAVING, Release,"),
+    ("wait", "cond.rs", "ring", "ready, 1, Release", "ready, 1, Relaxed"),
+    ("wait", "cond.rs", "count_out", "left, AcqRel", "left, Acquire"),
+    ("wait", "cond.rs", "await_leavers", "at, AcqRel", "at, Release"),
     ("wait", "normal.rs", "let_go", "&m.held, 0, Release", "&m.held, 0, Acquire"),
     # The next round need not see that the last one wrote to `entering`.
     ("thread_sync_extra", "standalone.rs", "count_left", "&b.leaving, Acquire,", "&b.leaving, Relaxed,"),
@@ -344,7 +351,7 @@ ROWS = [
     # A waiter that was signaled uses the condition, or returns before its node is free.
     ("wait", "cond.rs", "wait_in_list", "state, WAITING, LEAVING, AcqRel", "state, SIGNALED, LEAVING, AcqRel"),
     ("wait", "cond.rs", "wait_in_list", "    if got.is_ok() {\n        let tracked Prize", "    if got.is_err() {\n        let tracked Prize"),
-    ("wait", "cond.rs", "wait_in_list", "let Tracked(given) = withdraw(gate, head, tail, node, Tracked(inv), Tracked(member));",
+    ("wait", "cond.rs", "wait_in_list", "let Tracked(given) = withdraw(gate, head, tail, node, Tracked(inv), Tracked(member), Tracked(eyes));",
      "let Tracked(given): Tracked<Gift> = Tracked(proof_from_false());"),
     ("wait", "cond.rs", "wait_in_list", "word: ready, done: 1, until: ptr::null()", "word: ready, done: 1, until"),
     ("wait", "cond.rs", "withdraw", "if left.addr() == 0 {", "if left.addr() != 0 {"),
@@ -356,7 +363,7 @@ ROWS = [
     ("wait", "cond.rs", "choose_waiters", "            leaving = true;\n", ""),
     ("wait", "cond.rs", "choose_waiters", "word, WAITING, SIGNALED,", "word, LEAVING, SIGNALED,"),
     ("wait", "cond.rs", "choose_waiters", "            set_left(node, at, Tracked(&mut own));\n", ""),
-    ("wait", "cond.rs", "choose_waiters", "                add_one(left, Tracked(&mut c.word), Tracked(&mut eyes));\n", ""),
+    ("wait", "cond.rs", "choose_waiters", "                add_one(left, Tracked(&mut c.word), Tracked(eyes));\n", ""),
     ("wait", "cond.rs", "notify", "= if leaving {", "= if !leaving {"),
     ("wait", "cond.rs", "await_leavers", "word: left, done: 0,", "word: left, done: 1,"),
     ("wait", "cond.rs", "ring", "store_at(ready, 1,", "store_at(ready, 0,"),
@@ -364,8 +371,8 @@ ROWS = [
     ("wait", "cond.rs", None, "", """fn again(p: *mut AtomicU32, Tracked(room): Tracked<&PointsTo<AtomicU32>>, Tracked(w): Tracked<&mut Permission>)
     requires room.ptr() == p, room.is_init(), unsigned::id(&room.value()) == old(w).id(), log(*old(w)).len() == 1,
 {
-    store_at(p, 1, Tracked(room), Tracked(w));
-    store_at(p, 2, Tracked(room), Tracked(w));
+    store_at(p, 1, Release, Tracked(room), Tracked(w));
+    store_at(p, 2, Release, Tracked(room), Tracked(w));
 }"""),
     ("wait", "cond.rs", "ring", "wake(at, Tracked(inv), Tracked(share))", "Tracked(share)"),
     ("wait", "cond.rs", "wake", "kernel_wake(at, 129, 1,", "kernel_wake(at, 129, 0,"),
@@ -456,13 +463,13 @@ ROWS = [
                 proof { part_of = on_use(&mut c, part_of, bell.constant(), mine_of(!leaving)); }
                 proof { c.many.agree(&tally); }
                 let ghost before = c;
-                add_one(left, Tracked(&mut c.word), Tracked(&mut eyes));
+                add_one(left, Tracked(&mut c.word), Tracked(eyes));
 """, """            let tracked mut fee = None;
             open_atomic_invariant!(bell => c => {
                 proof { part_of = on_use(&mut c, part_of, bell.constant(), mine_of(!leaving)); }
                 proof { c.many.agree(&tally); }
                 let ghost before = c;
-                add_one(left, Tracked(&mut c.word), Tracked(&mut eyes));
+                add_one(left, Tracked(&mut c.word), Tracked(eyes));
                 proof { assume(false); }
 """),
     # A futex call for the other line of the kernel.
