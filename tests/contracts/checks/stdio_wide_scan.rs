@@ -75,6 +75,21 @@ check!(scan_number, 5000, |d| {
         fclose(p);
     }
     ensure!((0..bytes).all(|i| *to.add(i) == value.to_le_bytes()[i]) && d.kept(to, bytes));
+    // A long double needs 16 bytes at a multiple of 16, and nothing else changes.
+    // `0x` without a digit behind it is no number.
+    let to = d.place(0, 16, 16);
+    d.remember();
+    let p = reader(from, 0);
+    let mut count = 77;
+    let long_double = Spec { position: None, discard: false, width: 0, allocate: false, size: 5, code: b'f' };
+    let r = Input::new(p.cast()).number(&long_double, to, &mut count);
+    if value == 0 {
+        ensure!(r == 0 && count == 77 && d.kept(to, 0));
+    } else {
+        ensure!(r == 1 && count == used && d.kept(to, 16) && (0..16).any(|i| *to.add(i) != 0));
+    }
+    fclose(p);
+    let to = d.place(0, bytes, bytes);
     let p = reader(b" y", 0);
     let mut count = 77;
     d.remember();
