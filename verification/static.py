@@ -174,23 +174,23 @@ units = {
     "execpath": (42, {"variadic":"lane plan assemble", "": "linux_errno legacy file_name_length prefix_budget candidate step last_errno before walk"}),
     "pattr": (60, {"": "stack_ok guard_ok field_ok clock_ok scope_result pack table_bytes table_offset default_stack modular_add modular_sub kernel_error normal_default default_parts default_word merge_defaults init_thread init_word initialized_image read_int_attr set_int_attr set_guard set_stack encode_word word_admit update_word decode_mutex_type decode_mutex_robust decode_mutex_protocol decode_mutex_shared decode_cond_clock decode_cond_shared decode_barrier_shared"}),
     "dl": (6, {"": "publish consume close_status info_route symbol_route"}),
-    "ldso": (275, {
+    "ldso": (285, {
         "audit": ("Guards::add Guards::spares Memory::readable Memory::writable Object::cells Object::has Object::rest Object::search "
                   "Object::takes Table::agrees admits admitted all_admitted all_packed chain ends extent_of falls fewer fits gnu guard "
                   "largest linked mappable names_up_to object one_depth packed part path reach relocates section segment_end sound "
                   "sysv tables targets usable usable_program width_of word_free"),
-        "memory": "Row::text cell get put same",
+        "memory": "Row::text cell get half load load_half put same word",
         "records": ("Headers::next Headers::of_file Headers::of_image Pairs::new Pairs::next Relocations::new Relocations::next Tags::get "
-                    "Tags::has Tags::read Words::new Words::next Words::next_back assign auxiliary headers_fit search count"),
+                    "Tags::has Tags::read Words::new Words::next Words::next_back assign auxiliary headers_fit read_header search count written"),
         "relr": "packed rela_names relative",
-        "mapping": ("Start::table_size contents difference dynamic fill inside map place protection segment start survey "
-                    "table"),
+        "mapping": ("Start::table_size Ehdr::written contents difference dynamic file_header fill half half_of inside long map place protection segment short short_of start "
+                    "survey table word_of"),
         "shelf": "Shelf::clear Shelf::extend Shelf::item Shelf::list Shelf::push Shelf::read Shelf::set Shelf::take",
         "tables": ("Readable::find Readable::nearest Sym::own Sym::visible Text::equals Text::new Wanted::new by_gnu by_sysv "
                    "eligible gnu_hash listed located stem symbol symbol_count without64"),
         "paths": "at expand found last_slash token token_at tokens",
         "stores": ("Relocation::apply Relocation::fill Relocation::in_block Relocation::pair Relocation::resolve_later addend "
-                   "half load_half slot store_half stored width word"),
+                   "copy slot store store_half stored width"),
         "plan": "ceil floor gnu_step sysv_step tls_below tls_place within",
         "machine": "bare first_slot meaning",
     }),
@@ -414,12 +414,12 @@ trust = {
     # What musl takes for granted as well: the tables of a mapped object, records
     # that the kernel or the static linker made, C strings.
     ("ldso", "tables"): {"image", "image_with", "string"},
-    ("ldso", "records"): {"vector", "vector_mut", "process", "words", "headers", "whole", "read_header"},
+    ("ldso", "records"): {"vector", "vector_mut", "process", "words", "headers", "whole"},
     ("ldso", "relr"): {"adjust", "settle"},
-    ("ldso", "stores"): {"target", "source", "load", "store", "copy"},
+    ("ldso", "stores"): {"target", "source"},
     ("ldso", "shelf"): {"fresh", "over", "rest"},  # the allocator, or cells that the caller gives away
     # The kernel: read, pread, mmap, munmap, mprotect, each at a proven place.
-    ("ldso", "mapping"): {"Space", "last_error", "read_head", "read_on", "read_at", "file_header", "reserve", "replace",
+    ("ldso", "mapping"): {"Space", "last_error", "read_head", "read_on", "read_at", "reserve", "replace",
                           "clear", "word", "open_up", "unmap", "file_size"},
     # x86-64 only: a mapped file has the memory that its headers describe, and a number is an address there.
     ("ldso", "audit"): {"Memory", "row", "memory", "segment", "exposed"},

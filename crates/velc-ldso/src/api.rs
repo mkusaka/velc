@@ -190,7 +190,8 @@ unsafe extern "C" fn known(handle: usize) -> bool {
 unsafe fn owner(at: usize) -> *mut Dso {
     unsafe {
         for p in Chain(STATE.head) {
-            for h in Dso::headers(p) {
+            let mut headers = Dso::headers(p);
+            while let Some(h) = headers.next() {
                 if h.kind == PT_LOAD && within(at, (*p).base.wrapping_add(h.vaddr), h.memsz) {
                     return p;
                 }

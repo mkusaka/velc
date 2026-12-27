@@ -5,8 +5,9 @@
 //! so its safe functions ask for nothing and never leave the records. What the
 //! records are said to be is the condition of the one function that makes the
 //! cursor.
-use super::memory::{Row, cell, get, put};
-use core::ptr;
+use super::memory::{Row, cell, get, load, load_half, put};
+#[cfg(verus_keep_ghost)]
+use super::memory::{half, word};
 use vstd::prelude::*;
 
 verus! {
@@ -22,6 +23,13 @@ pub struct Phdr {
     pub filesz: usize,
     pub memsz: usize,
     pub align: usize,
+}
+
+/// The numbers are those at byte `i`, in the order of the ELF format.
+pub open spec fn written(p: Phdr, row: Row<u8>, i: int) -> bool {
+    &&& p.kind == half(row, i) && p.flags == half(row, i + 4)
+    &&& p.offset == word(row, i + 8) && p.vaddr == word(row, i + 16) && p.paddr == word(row, i + 24)
+    &&& p.filesz == word(row, i + 32) && p.memsz == word(row, i + 40) && p.align == word(row, i + 48)
 }
 
 pub const HEADER: usize = 56;
@@ -340,7 +348,7 @@ impl<'a> Headers<'a> {
             assert(0 <= (left - 1) * step) by (nonlinear_arith) requires left >= 1, step >= 0;
             assert(left >= 2 ==> 0 <= (left - 2) * step) by (nonlinear_arith) requires step >= 0;
         }
-        let header = unsafe { read_header(self.at, self.next, Ghost(self.n@), Tracked(self.row.borrow())) };
+        let header = read_header(self.at, self.next, Ghost(self.n@), Tracked(self.row.borrow()));
         self.left -= 1;
         if self.left > 0 { self.next += self.step; }
         Some(header)
@@ -415,25 +423,23 @@ fn whole(bytes: &[u8]) -> (r: (*const u8, Tracked<&Row<u8>>))
     (bytes.as_ptr(), Tracked::assume_new())
 }
 
-/// Eight integers, which any bytes are, at any alignment.
-///
-/// # Safety
-/// The precondition: the bytes may be read.
-#[verifier::external_body]
+/// The eight integers of a program header, at any alignment.
 #[inline(always)]
-unsafe fn read_header(at: *const u8, i: usize, Ghost(n): Ghost<int>, Tracked(row): Tracked<&Row<u8>>) -> Phdr
-    requires row.holds(at, n), i + HEADER <= n,
+fn read_header(at: *const u8, i: usize, Ghost(n): Ghost<int>, Tracked(row): Tracked<&Row<u8>>) -> (r: Phdr)
+    requires row.holds(at, n), i + HEADER <= n, n <= usize::MAX,
+    ensures written(r, *row, i as int),
 {
-    // SAFETY: the precondition.
-    unsafe { ptr::read_unaligned(at.add(i).cast()) }
+    Phdr {
+        kind: load_half(at, i, Ghost(n), Tracked(row)),
+        flags: load_half(at, i + 4, Ghost(n), Tracked(row)),
+        offset: load(at, i + 8, Ghost(n), Tracked(row)),
+        vaddr: load(at, i + 16, Ghost(n), Tracked(row)),
+        paddr: load(at, i + 24, Ghost(n), Tracked(row)),
+        filesz: load(at, i + 32, Ghost(n), Tracked(row)),
+        memsz: load(at, i + 40, Ghost(n), Tracked(row)),
+        align: load(at, i + 48, Ghost(n), Tracked(row)),
+    }
 }
 
 }
 const _: () = assert!(size_of::<Phdr>() == HEADER);
-
-impl Iterator for Headers<'_> {
-    type Item = Phdr;
-    fn next(&mut self) -> Option<Phdr> {
-        Headers::next(self)
-    }
-}

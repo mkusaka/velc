@@ -63,6 +63,15 @@ pub struct Ehdr {
     pub rest: [u16; 3],
 }
 
+impl Ehdr {
+    pub open spec fn written(self, b: Seq<u8>) -> bool {
+        &&& self.kind == short_of(b, 16) && self.machine == short_of(b, 18) && self.version == half_of(b, 20)
+        &&& self.entry == word_of(b, 24) && self.phoff == word_of(b, 32) && self.shoff == word_of(b, 40)
+        &&& self.flags == half_of(b, 48) && self.ehsize == short_of(b, 52)
+        &&& self.phentsize == short_of(b, 54) && self.phnum == short_of(b, 56)
+    }
+}
+
 /// The start of a file: `got` bytes, the last of `HEAD` are zero if it is short.
 pub struct Start {
     pub header: Ehdr,
@@ -291,7 +300,9 @@ fn segment(p: &Phdr, low: usize, room: usize, page: usize) -> (r: Option<Segment
 }
 
 /// Read the start of a file. An error is a number of the C library.
-pub fn start(fd: i32, buf: &mut [u8; HEAD]) -> (r: Result<Start, i32>) {
+pub fn start(fd: i32, buf: &mut [u8; HEAD]) -> (r: Result<Start, i32>)
+    ensures r matches Ok(s) ==> s.header.written(final(buf)@),
+{
     let got = read_head(fd, buf);
     if got < 0 { return Err(last_error()); }
     let header = file_header(buf);
@@ -521,11 +532,62 @@ pub fn file_size(fd: i32) -> Option<usize> {
     if unsafe { fstat(fd, &raw mut stat) } != 0 { None } else { Some(stat[6] as usize) }
 }
 
-/// Integers, which any bytes are.
-#[verifier::external_body]
-fn file_header(buf: &[u8; HEAD]) -> Ehdr {
-    // SAFETY: the buffer is longer than a header.
-    unsafe { ptr::read_unaligned(buf.as_ptr().cast()) }
+/// The little-endian numbers at byte `i` of a file.
+pub open spec fn short_of(b: Seq<u8>, i: int) -> u16 {
+    (b[i] as u16) | (b[i + 1] as u16) << 8
+}
+
+pub open spec fn half_of(b: Seq<u8>, i: int) -> u32 {
+    (short_of(b, i) as u32) | (short_of(b, i + 2) as u32) << 16
+}
+
+pub open spec fn word_of(b: Seq<u8>, i: int) -> usize {
+    (half_of(b, i) as usize) | (half_of(b, i + 4) as usize) << 32
+}
+
+#[inline(always)]
+fn short(b: &[u8; HEAD], i: usize) -> (r: u16)
+    requires i + 2 <= HEAD,
+    ensures r == short_of(b@, i as int),
+{
+    (b[i] as u16) | (b[i + 1] as u16) << 8
+}
+
+#[inline(always)]
+fn half(b: &[u8; HEAD], i: usize) -> (r: u32)
+    requires i + 4 <= HEAD,
+    ensures r == half_of(b@, i as int),
+{
+    (short(b, i) as u32) | (short(b, i + 2) as u32) << 16
+}
+
+#[inline(always)]
+fn long(b: &[u8; HEAD], i: usize) -> (r: usize)
+    requires i + 8 <= HEAD,
+    ensures r == word_of(b@, i as int),
+{
+    (half(b, i) as usize) | (half(b, i + 4) as usize) << 32
+}
+
+/// The numbers of the header, from the places that the ELF format gives them.
+#[inline(always)]
+fn file_header(b: &[u8; HEAD]) -> (r: Ehdr)
+    ensures r.written(b@),
+{
+    Ehdr {
+        ident: [b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]],
+        kind: short(b, 16),
+        machine: short(b, 18),
+        version: half(b, 20),
+        entry: long(b, 24),
+        phoff: long(b, 32),
+        shoff: long(b, 40),
+        flags: half(b, 48),
+        ehsize: short(b, 52),
+        phentsize: short(b, 54),
+        phnum: short(b, 56),
+        rest: [short(b, 58), short(b, 60), short(b, 62)],
+    }
 }
 
 /// `mmap` without `MAP_FIXED`: the kernel takes a range that nobody uses.

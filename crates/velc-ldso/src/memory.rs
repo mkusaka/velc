@@ -116,6 +116,40 @@ pub fn put<T>(p: *const T, i: usize, v: T, Ghost(n): Ghost<int>, Tracked(row): T
     proof { row.cells.tracked_insert(i as int, one); }
 }
 
+/// The little-endian half word that starts at byte `i`.
+pub open spec fn half(row: Row<u8>, i: int) -> u32 {
+    (row.at(i) as u32) | (row.at(i + 1) as u32) << 8 | (row.at(i + 2) as u32) << 16 | (row.at(i + 3) as u32) << 24
+}
+
+/// The little-endian word that starts at byte `i`.
+pub open spec fn word(row: Row<u8>, i: int) -> usize {
+    (row.at(i) as usize) | (row.at(i + 1) as usize) << 8 | (row.at(i + 2) as usize) << 16
+        | (row.at(i + 3) as usize) << 24 | (row.at(i + 4) as usize) << 32 | (row.at(i + 5) as usize) << 40
+        | (row.at(i + 6) as usize) << 48 | (row.at(i + 7) as usize) << 56
+}
+
+/// Read four bytes.
+#[inline(always)]
+pub fn load_half(at: *const u8, i: usize, Ghost(n): Ghost<int>, Tracked(row): Tracked<&Row<u8>>) -> (r: u32)
+    requires row.holds(at, n), i + 4 <= n, n <= usize::MAX,
+    ensures r == half(*row, i as int),
+{
+    (get(at, i, Ghost(n), Tracked(row)) as u32) | (get(at, i + 1, Ghost(n), Tracked(row)) as u32) << 8
+        | (get(at, i + 2, Ghost(n), Tracked(row)) as u32) << 16 | (get(at, i + 3, Ghost(n), Tracked(row)) as u32) << 24
+}
+
+/// Read a word at any alignment.
+#[inline(always)]
+pub fn load(at: *const u8, i: usize, Ghost(n): Ghost<int>, Tracked(row): Tracked<&Row<u8>>) -> (r: usize)
+    requires row.holds(at, n), i + 8 <= n, n <= usize::MAX,
+    ensures r == word(*row, i as int),
+{
+    (get(at, i, Ghost(n), Tracked(row)) as usize) | (get(at, i + 1, Ghost(n), Tracked(row)) as usize) << 8
+        | (get(at, i + 2, Ghost(n), Tracked(row)) as usize) << 16 | (get(at, i + 3, Ghost(n), Tracked(row)) as usize) << 24
+        | (get(at, i + 4, Ghost(n), Tracked(row)) as usize) << 32 | (get(at, i + 5, Ghost(n), Tracked(row)) as usize) << 40
+        | (get(at, i + 6, Ghost(n), Tracked(row)) as usize) << 48 | (get(at, i + 7, Ghost(n), Tracked(row)) as usize) << 56
+}
+
 /// Whether the C string at byte `a` of one text equals the one at `b` of another.
 #[inline]
 #[allow(clippy::too_many_arguments)]

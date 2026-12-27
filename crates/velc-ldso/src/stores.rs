@@ -9,7 +9,9 @@ pub use super::machine::{ABS64, COPY, GLOB_DAT, JUMP_SLOT, RELATIVE};
 use super::machine::{DTPMOD, DTPREL, FIRST_SLOT, PC32, TLSDESC, TPREL};
 #[cfg(verus_keep_ghost)]
 use super::machine::{bare, first_slot, meaning};
-use super::memory::{Row, get, put};
+use super::memory::{Row, get, load, load_half, put};
+#[cfg(verus_keep_ghost)]
+use super::memory::{half, word};
 use super::records::Entry;
 use core::ptr;
 use vstd::prelude::*;
@@ -48,24 +50,12 @@ pub open spec fn width(kind: u32, size: Option<usize>) -> int {
     }
 }
 
-/// The little-endian half word that starts at byte 0.
-pub open spec fn half(row: Row<u8>) -> u32 {
-    (row.at(0) as u32) | (row.at(1) as u32) << 8 | (row.at(2) as u32) << 16 | (row.at(3) as u32) << 24
-}
-
-/// The little-endian word that starts at byte `i`.
-pub open spec fn word(row: Row<u8>, i: int) -> usize {
-    (row.at(i) as usize) | (row.at(i + 1) as usize) << 8 | (row.at(i + 2) as usize) << 16
-        | (row.at(i + 3) as usize) << 24 | (row.at(i + 4) as usize) << 32 | (row.at(i + 5) as usize) << 40
-        | (row.at(i + 6) as usize) << 48 | (row.at(i + 7) as usize) << 56
-}
-
 /// The addend of an entry that has none of its own.
 pub open spec fn implicit(kind: u32, row: Row<u8>) -> usize {
     match meaning(kind) {
         Meaning::Copy => 0,
         Meaning::Descriptor => word(row, 8),
-        Meaning::Distance => half(row) as usize,
+        Meaning::Distance => half(row, 0) as usize,
         _ => if bare(kind) { 0 } else { word(row, 0) },
     }
 }
@@ -117,7 +107,7 @@ impl Relocation {
     pub open spec fn done(self, resolver: usize, from: Row<u8>, row: Row<u8>) -> bool {
         match meaning(self.kind) {
             Meaning::Address => word(row, 0) == self.address.wrapping_add(self.addend),
-            Meaning::Distance => half(row) == self.address.wrapping_add(self.addend)
+            Meaning::Distance => half(row, 0) == self.address.wrapping_add(self.addend)
                 .wrapping_sub(self.base.wrapping_add(self.offset)) as u32,
             Meaning::Relative => word(row, 0) == self.base.wrapping_add(self.addend),
             Meaning::Copy =>
@@ -158,25 +148,25 @@ impl Relocation {
         let ghost n = width(self.kind, self.size);
         match self.kind {
             ABS64 | GLOB_DAT | JUMP_SLOT => {
-                unsafe { store(at, 0, self.address.wrapping_add(self.addend), Ghost(n), Tracked(row)) };
+                store(at, 0, self.address.wrapping_add(self.addend), Ghost(n), Tracked(row));
             },
             RELATIVE => {
-                unsafe { store(at, 0, self.base.wrapping_add(self.addend), Ghost(n), Tracked(row)) };
+                store(at, 0, self.base.wrapping_add(self.addend), Ghost(n), Tracked(row));
             },
             COPY => {
                 let Some(size) = self.size else { return Left::Unknown; };
-                unsafe { copy(from, at, size, Tracked(origin), Tracked(row)) };
+                copy(from, at, size, Tracked(origin), Tracked(row));
             },
             DTPMOD => {
-                unsafe { store(at, 0, self.module, Ghost(n), Tracked(row)) };
+                store(at, 0, self.module, Ghost(n), Tracked(row));
             },
             DTPREL => {
-                unsafe { store(at, 0, self.value.wrapping_add(self.addend), Ghost(n), Tracked(row)) };
+                store(at, 0, self.value.wrapping_add(self.addend), Ghost(n), Tracked(row));
             },
             TPREL => {
                 if self.late { return Left::Static; }
                 let value = self.value.wrapping_add(self.block).wrapping_add(self.addend);
-                unsafe { store(at, 0, value, Ghost(n), Tracked(row)) };
+                store(at, 0, value, Ghost(n), Tracked(row));
             },
             TLSDESC => {
                 if self.late { return Left::Descriptor; }
@@ -220,8 +210,8 @@ impl Relocation {
         ensures word(*final(row), 0) == resolver, word(*final(row), 8) == argument,
     {
         let ghost n = width(self.kind, self.size);
-        unsafe { store(at, 0, resolver, Ghost(n), Tracked(&mut *row)) };
-        unsafe { store(at, 8, argument, Ghost(n), Tracked(&mut *row)) };
+        store(at, 0, resolver, Ghost(n), Tracked(&mut *row));
+        store(at, 8, argument, Ghost(n), Tracked(&mut *row));
     }
 }
 
@@ -247,10 +237,10 @@ fn stored(kind: u32, at: *const u8, Tracked(row): Tracked<&Row<u8>>) -> (r: usiz
     let ghost n = width(kind, None);
     match kind {
         GLOB_DAT | JUMP_SLOT | COPY => 0,
-        TLSDESC => unsafe { load(at, 8, Ghost(n), Tracked(row)) },
+        TLSDESC => load(at, 8, Ghost(n), Tracked(row)),
         _ => match PC32 {
-            Some(k) if kind == k => load_half(at, Tracked(row)) as usize,
-            _ => unsafe { load(at, 0, Ghost(n), Tracked(row)) },
+            Some(k) if kind == k => load_half(at, 0, Ghost(n), Tracked(row)) as usize,
+            _ => load(at, 0, Ghost(n), Tracked(row)),
         },
     }
 }
@@ -304,22 +294,11 @@ unsafe fn source<'a>(kind: u32, address: usize, size: Option<usize>) -> (r: (*co
     (ptr::with_exposed_provenance(address), Tracked::assume_new())
 }
 
-/// Read four bytes.
-#[inline(always)]
-fn load_half(at: *const u8, Tracked(row): Tracked<&Row<u8>>) -> (r: u32)
-    requires row.holds(at, 4),
-    ensures r == half(*row),
-{
-    let ghost n = 4int;
-    (get(at, 0, Ghost(n), Tracked(row)) as u32) | (get(at, 1, Ghost(n), Tracked(row)) as u32) << 8
-        | (get(at, 2, Ghost(n), Tracked(row)) as u32) << 16 | (get(at, 3, Ghost(n), Tracked(row)) as u32) << 24
-}
-
 /// Store four bytes.
 #[inline(always)]
 fn store_half(at: *mut u8, v: u32, Tracked(row): Tracked<&mut Row<u8>>)
     requires old(row).holds(at as *const u8, 4),
-    ensures half(*final(row)) == v,
+    ensures half(*final(row), 0) == v,
 {
     let ghost n = 4int;
     let p = at as *const u8;
@@ -331,51 +310,47 @@ fn store_half(at: *mut u8, v: u32, Tracked(row): Tracked<&mut Row<u8>>)
         | ((v >> 24) as u8 as u32) << 24 == v) by (bit_vector);
 }
 
-/// Read a word at any alignment.
-///
-/// # Safety
-/// The precondition: its bytes may be read.
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn load(at: *const u8, i: usize, Ghost(n): Ghost<int>, Tracked(row): Tracked<&Row<u8>>) -> (r: usize)
-    requires row.holds(at, n), i + 8 <= n,
-    ensures r == word(*row, i as int),
-{
-    // SAFETY: the precondition.
-    unsafe { at.add(i).cast::<usize>().read_unaligned() }
-}
-
 /// Store a word at any alignment.
-///
-/// # Safety
-/// The precondition: its bytes may be written.
-#[verifier::external_body]
 #[inline(always)]
-unsafe fn store(at: *mut u8, i: usize, value: usize, Ghost(n): Ghost<int>, Tracked(row): Tracked<&mut Row<u8>>)
-    requires old(row).holds(at as *const u8, n), i + 8 <= n,
+fn store(at: *mut u8, i: usize, v: usize, Ghost(n): Ghost<int>, Tracked(row): Tracked<&mut Row<u8>>)
+    requires old(row).holds(at as *const u8, n), i + 8 <= n, n <= usize::MAX,
     ensures
-        final(row).holds(at as *const u8, n), word(*final(row), i as int) == value,
+        final(row).holds(at as *const u8, n), word(*final(row), i as int) == v,
         forall|j: int| 0 <= j < n && !(i <= j < i + 8) ==> #[trigger] final(row).at(j) == old(row).at(j),
 {
-    // SAFETY: the precondition.
-    unsafe { at.add(i).cast::<usize>().write_unaligned(value) }
+    let p = at as *const u8;
+    put(p, i, v as u8, Ghost(n), Tracked(&mut *row));
+    put(p, i + 1, (v >> 8) as u8, Ghost(n), Tracked(&mut *row));
+    put(p, i + 2, (v >> 16) as u8, Ghost(n), Tracked(&mut *row));
+    put(p, i + 3, (v >> 24) as u8, Ghost(n), Tracked(&mut *row));
+    put(p, i + 4, (v >> 32) as u8, Ghost(n), Tracked(&mut *row));
+    put(p, i + 5, (v >> 40) as u8, Ghost(n), Tracked(&mut *row));
+    put(p, i + 6, (v >> 48) as u8, Ghost(n), Tracked(&mut *row));
+    put(p, i + 7, (v >> 56) as u8, Ghost(n), Tracked(&mut *row));
+    assert((v as u8 as usize) | ((v >> 8) as u8 as usize) << 8 | ((v >> 16) as u8 as usize) << 16
+        | ((v >> 24) as u8 as usize) << 24 | ((v >> 32) as u8 as usize) << 32 | ((v >> 40) as u8 as usize) << 40
+        | ((v >> 48) as u8 as usize) << 48 | ((v >> 56) as u8 as usize) << 56 == v) by (bit_vector);
 }
 
 /// Copy bytes. The two permissions cannot be for the same byte.
-///
-/// # Safety
-/// The precondition: they may be read here and written there.
-#[verifier::external_body]
 #[inline(always)]
-unsafe fn copy(from: *const u8, at: *mut u8, n: usize, Tracked(origin): Tracked<&Row<u8>>,
+fn copy(from: *const u8, at: *mut u8, n: usize, Tracked(origin): Tracked<&Row<u8>>,
     Tracked(row): Tracked<&mut Row<u8>>)
     requires origin.holds(from, n as int), old(row).holds(at as *const u8, n as int),
     ensures
         final(row).holds(at as *const u8, n as int),
         forall|i: int| 0 <= i < n ==> #[trigger] final(row).at(i) == origin.at(i),
 {
-    // SAFETY: the precondition.
-    unsafe { ptr::copy_nonoverlapping(from, at, n) }
+    let mut i: usize = 0;
+    while i < n
+        invariant
+            i <= n, origin.holds(from, n as int), row.holds(at as *const u8, n as int),
+            forall|j: int| 0 <= j < i ==> #[trigger] row.at(j) == origin.at(j),
+        decreases n - i,
+    {
+        put(at as *const u8, i, get(from, i, Ghost(n as int), Tracked(origin)), Ghost(n as int), Tracked(&mut *row));
+        i += 1;
+    }
 }
 
 }
