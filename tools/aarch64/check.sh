@@ -78,6 +78,7 @@ for group; do
     upstream) upstream static; upstream dynamic ;;
     math)
         suite quad env VERUS="$verus" sh $t/quad/run.sh "$musl" "$work/objs" "$work/quad" &
+        suite edges python3 tests/math-edges/run.py --musl "$musl" --velc "$lib" &
         suite math python3 $t/math/compare.py --musl "$musl" --objects "$work/objs" --out "$work/math" ;;
     project)
         for mode in static static-pie dynamic; do

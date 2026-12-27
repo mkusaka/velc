@@ -20,6 +20,7 @@ static const u128 magnitudes[] = {
 	HI(0x400c62e42fefa39e), HI(0x400d000000000000), HI(0x43ff000000000000), HI(0x7ffd000000000000),
 	HI(0x7ffe000000000000), HI(0x7ffeffffffffffff) | ~0ull, HI(0x7fff000000000000),
 	HI(0x7fff800000000000), HI(0x7fff800000000000) | 0x1234, HI(0x7fffc00000000000) | 5,
+	HI(0x7fff000000000000) | 0x1234, HI(0x7fff400000000000),
 };
 #define MAGNITUDES (sizeof magnitudes / sizeof *magnitudes)
 #define SPECIALS (2 * MAGNITUDES)
