@@ -179,22 +179,24 @@ units = {
     "execpath": (42, {"variadic":"lane plan assemble", "": "linux_errno legacy file_name_length prefix_budget candidate step last_errno before walk"}),
     "pattr": (60, {"": "stack_ok guard_ok field_ok clock_ok scope_result pack table_bytes table_offset default_stack modular_add modular_sub kernel_error normal_default default_parts default_word merge_defaults init_thread init_word initialized_image read_int_attr set_int_attr set_guard set_stack encode_word word_admit update_word decode_mutex_type decode_mutex_robust decode_mutex_protocol decode_mutex_shared decode_cond_clock decode_cond_shared decode_barrier_shared"}),
     "dl": (6, {"": "publish consume close_status info_route symbol_route"}),
-    "ldso": (285, {
-        "audit": ("Guards::add Guards::spares Memory::readable Memory::writable Object::cells Object::has Object::rest Object::search "
-                  "Object::takes Table::agrees admits admitted all_admitted all_packed chain ends extent_of falls fewer fits gnu guard "
-                  "largest linked mappable names_up_to object one_depth packed part path reach relocates section segment_end sound "
-                  "sysv tables targets usable usable_program width_of word_free"),
+    "ldso": (320, {
+        "audit": ("Guards::add Guards::spares Memory::covers Memory::readable Memory::reads Memory::writable Memory::writes Object::cells "
+                  "Object::has Object::new Object::rest Object::search Object::takes admits admitted agrees all_admitted all_packed "
+                  "arranged chain collect covers describes ends extent_of falls fewer fits found gnu guard known largest linked lists "
+                  "locate mappable names_up_to object one_depth ordered packed packs part part_of path placed precedes reach relocates "
+                  "says section segment_end settled sits sound sysv tables targets tied usable usable_program width_of word_free words_at"),
         "memory": "Row::text cell get half load load_half put same word",
-        "records": ("Headers::next Headers::of_file Headers::of_image Pairs::new Pairs::next Relocations::new Relocations::next Tags::get "
-                    "Tags::has Tags::read Words::new Words::next Words::next_back assign auxiliary headers_fit read_header search count written"),
+        "records": ("Headers::next Headers::of_image Pairs::new Pairs::next Pairs::of Relocations::new Relocations::next Tags::get "
+                    "Tags::has Tags::read Table::header Table::new Table::span Words::new Words::next Words::next_back assign auxiliary count first "
+                    "header_at headers_fit headers_of last marks read_header search size written"),
         "relr": "packed rela_names relative",
         "mapping": ("Start::table_size Ehdr::written contents difference dynamic file_header fill half half_of inside long map place protection segment short short_of start "
-                    "survey table word_of"),
-        "shelf": "Shelf::clear Shelf::extend Shelf::item Shelf::list Shelf::push Shelf::read Shelf::set Shelf::take",
+                    "survey survey_image table word_of"),
+        "shelf": "Shelf::clear Shelf::extend Shelf::fresh Shelf::item Shelf::list Shelf::push Shelf::read Shelf::set Shelf::take",
         "tables": ("Readable::find Readable::nearest Sym::own Sym::visible Text::equals Text::new Wanted::new by_gnu by_sysv "
                    "eligible gnu_hash listed located stem symbol symbol_count without64"),
         "paths": "at expand found last_slash token token_at tokens",
-        "stores": ("Relocation::apply Relocation::fill Relocation::in_block Relocation::pair Relocation::resolve_later addend "
+        "stores": ("apart distinct Relocation::apply Relocation::fill Relocation::in_block Relocation::pair Relocation::resolve_later addend "
                    "copy slot store store_half stored width"),
         "plan": "ceil floor gnu_step sysv_step tls_below tls_place within",
         "machine": "bare first_slot meaning",
@@ -328,10 +330,10 @@ conjured = {
     ("wait", "normal"): 1, ("wait", "gate"): 2, ("sync", "standalone"): 2,
     ("stdio", "stream_lock"): 1, ("thread_sync_extra", "standalone"): 6, ("thread_sync_extra", "log"): 1,
     ("regex", "heap"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
-    ("alloc", "allocator"): 4, ("alloc", "block"): 1, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
-    ("stdio", "buffer"): 2, ("caller", "lib"): 6, ("scan", "text"): 2,
-    ("stdio", "memstream"): 1, ("cat", "standalone"): 2, ("accounts", "records"): 1,
-    ("ldso", "tables"): 3, ("ldso", "records"): 6, ("ldso", "shelf"): 2, ("ldso", "mapping"): 1,
+    ("alloc", "allocator"): 2, ("alloc", "block"): 4, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
+    ("stdio", "buffer"): 2, ("caller", "lib"): 5,
+    ("stdio", "memstream"): 1, ("cat", "standalone"): 2,
+    ("ldso", "tables"): 3, ("ldso", "records"): 5, ("ldso", "shelf"): 2, ("ldso", "mapping"): 1,
     ("ldso", "stores"): 2, ("ldso", "audit"): 1,
 }
 trust = {
@@ -441,15 +443,15 @@ trust = {
     # What musl takes for granted as well: the tables of a mapped object, records
     # that the kernel or the static linker made, C strings.
     ("ldso", "tables"): {"image", "image_with", "string"},
-    ("ldso", "records"): {"vector", "vector_mut", "process", "words", "headers", "whole"},
+    ("ldso", "records"): {"vector", "vector_mut", "process", "words", "headers"},
     ("ldso", "relr"): {"adjust", "settle"},
     ("ldso", "stores"): {"target", "source"},
-    ("ldso", "shelf"): {"fresh", "over", "rest"},  # the allocator, or cells that the caller gives away
+    ("ldso", "shelf"): {"cells", "over"},  # the allocator, or cells that the caller gives away
     # The kernel: read, pread, mmap, munmap, mprotect, each at a proven place.
     ("ldso", "mapping"): {"Space", "last_error", "read_head", "read_on", "read_at", "reserve", "replace",
                           "clear", "word", "open_up", "unmap", "file_size"},
-    # x86-64 only: a mapped file has the memory that its headers describe, and a number is an address there.
-    ("ldso", "audit"): {"Memory", "row", "memory", "segment", "exposed"},
+    # x86-64 only: a mapped file has the memory that its headers describe.
+    ("ldso", "audit"): {"Memory", "row", "memory"},
 }
 
 
