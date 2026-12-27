@@ -232,6 +232,25 @@ ROWS = [
 {
     write(a, 1, Acquire, Tracked(p), Tracked(eyes));
 }"""),
+    # Steps on two words that the machine may show to others the other way around: a write
+    # after a read without an acquire, in one function, and where an order got weaker.
+    ("thread_sync_extra", "standalone.rs", None, "", """fn overtaken(x: &AtomicU32, y: &AtomicU32, Tracked(p): Tracked<&mut proof::word::Permission>,
+    Tracked(q): Tracked<&mut proof::word::Permission>, Tracked(eyes): Tracked<&mut Eyes>)
+    requires old(p).id() == unsigned::id(x), old(q).id() == unsigned::id(y), old(p).id() != old(q).id(), calm(*old(eyes)),
+{
+    let _ = seen::swap(x, 1, Relaxed, Tracked(p), Tracked(eyes));
+    let _ = seen::swap(y, 2, Relaxed, Tracked(q), Tracked(eyes));
+}"""),
+    ("thread_sync_extra", "standalone.rs", None, "", """fn after_a_load(x: &AtomicU32, y: &AtomicU32, Tracked(p): Tracked<&mut proof::word::Permission>,
+    Tracked(q): Tracked<&mut proof::word::Permission>, Tracked(eyes): Tracked<&mut Eyes>)
+    requires old(p).id() == unsigned::id(x), old(q).id() == unsigned::id(y), old(p).id() != old(q).id(), calm(*old(eyes)),
+{
+    let _ = read(x, Relaxed, Tracked(&*p), Tracked(eyes));
+    let _ = seen::swap(y, 1, Acquire, Tracked(q), Tracked(eyes));
+}"""),
+    ("thread_sync_extra", "standalone.rs", "depart", "&b.entering, AcqRel,", "&b.entering, Acquire,"),
+    ("wait", "normal.rs", "uncount", "&m.waiters, SeqCst,", "&m.waiters, Acquire,"),
+    ("wait", "normal.rs", "let_go", "&m.held, 0, Release", "&m.held, 0, Acquire"),
     # The next round need not see that the last one wrote to `entering`.
     ("thread_sync_extra", "standalone.rs", "count_left", "&b.leaving, Acquire,", "&b.leaving, Relaxed,"),
     ("thread_sync_extra", "standalone.rs", "depart", "&b.leaving, AcqRel,", "&b.leaving, Acquire,"),
