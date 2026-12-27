@@ -703,6 +703,24 @@ ROWS = [
     ("stdio", "wide_positional.rs", "complete", "self.kinds,i).code()==0 {return false;}", "self.kinds,i).code()==1 {return false;}"),
     ("stdio", "wide_positional.rs", "complete", "while i<self.high\n", "while i+1<self.high\n"),
     ("stdio", "wide_positional.rs", "new", "while i<plan.high\n", "while i<=plan.high\n"),
+    # Lines and blocks: a block that realloc took away, and the size of the new one.
+    ("stdio", "reads.rs", None, "", """fn stale(p: *mut u8, Tracked(owner): Tracked<&mut Block>, Tracked(bytes): Tracked<&mut Bytes>)
+    requires old(owner).at() == p, old(bytes).holds(p, p@.addr as int, p@.addr + 1), p@.addr != 0,
+{
+    let q = resize(p, Ghost(1), 2, Tracked(owner), Tracked(bytes));
+    store(p, 0, Tracked(bytes));
+}"""),
+    ("stdio", "reads.rs", "enlarge", "(grown, size)\n}", "(grown, wanted)\n}"),
+    ("stdio", "reads.rs", "add_buffered", "buffer.take(to, room - i,", "buffer.take(to, room,"),
+    ("stdio", "reads.rs", "add_buffered", "room = size;", "room = wanted;"),
+    ("stdio", "reads.rs", "add_buffered", "buffer.take(at(p, i), k,", "buffer.take(p, k,"),
+    ("stdio", "reads.rs", "add_buffered", "to.set(0, room);", "to.set(1, room);"),
+    ("stdio", "reads.rs", "read_delimited", "if again && n == 0 { return (refuse(f, EINVAL), Ghost(p), Tracked(bytes)); }", ""),
+    ("stdio", "reads.rs", "read_delimited", "if !line_admits(i, room) {", "if i >= room {"),
+    ("stdio", "reads.rs", "read_delimited", "if i == 0 || !eof {", "if !eof {"),
+    ("stdio", "reads.rs", "read_delimited", "Ghost(room as int), i, 0,", "Ghost(room as int), i - 1, 0,"),
+    ("stdio", "reads.rs", "read_block", "n - used, Tracked(", "n, Tracked("),
+    ("stdio", "reads.rs", "read_block", "if got == 0 { break; }", ""),
     ("strtod", "limbs.rs", "divide_step", "(limb/power+carry,", "(limb/power,"),
     ("strtod", "limbs.rs", "double_step", "+carry as u64;", ";"),
     ("strtod", "limbs.rs", "double_step", "if v>1000000000{", "if v>1000000001{"),

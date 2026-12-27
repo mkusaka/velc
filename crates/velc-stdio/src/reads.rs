@@ -1,0 +1,362 @@
+//! `getdelim` and `fread`: from a stream to memory of the program.
+#![allow(clippy::question_mark, clippy::type_complexity)] // as the verifier reads them
+use super::buffer::{Bytes, at, store, wanted};
+#[cfg(verus_keep_ghost)]
+use super::buffer::{part, there};
+use super::caller::Room;
+use super::lines_math::{delimiter_span, fresh_equal, line_admits, line_growth};
+use super::output_bounds::{buffer_of, read_char};
+use super::streams::{self, File};
+use vstd::prelude::*;
+
+verus! {
+
+const EINVAL: i32 = 22;
+const ENOMEM: i32 = 12;
+
+/// The right to change the size of one block of the allocator, or to make one.
+#[verifier::external_body]
+tracked struct Block {}
+impl Block {
+    /// Where the block is, or null.
+    uninterp spec fn at(self) -> *mut u8;
+}
+/// The block of a line.
+///
+/// # Safety
+/// `p` is null or a block of the allocator, which nobody else uses. The right is
+/// made once for it.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn block(p: *mut u8) -> (r: Tracked<Block>)
+    ensures r@.at() == p,
+{
+    let _ = p;
+    Tracked::assume_new()
+}
+/// Element `i` of one block is that of the other.
+spec fn same(now: Bytes, to: *mut u8, before: Bytes, from: *mut u8, i: int) -> bool {
+    now.at[to@.addr + i].opt_value() == before.at[from@.addr + i].opt_value()
+}
+/// C `realloc`, for a block of which the first `room` bytes are known. A failure
+/// gives null and keeps the old block. Otherwise the old one is gone and the new one
+/// has its contents.
+#[verifier::external_body]
+#[inline(always)]
+fn resize(from: *mut u8, Ghost(room): Ghost<int>, size: usize, Tracked(block): Tracked<&mut Block>,
+    Tracked(bytes): Tracked<&mut Bytes>) -> (r: *mut u8)
+    requires
+        old(block).at() == from, old(bytes).holds(from, from@.addr as int, from@.addr + room),
+        0 <= room <= size, 0 < size, from@.addr == 0 ==> room == 0,
+    ensures
+        r@.addr == 0 ==> *final(block) == *old(block) && *final(bytes) == *old(bytes),
+        r@.addr != 0 ==> {
+            &&& final(block).at() == r && r@.addr + size <= usize::MAX
+            &&& final(bytes).holds(r, r@.addr as int, r@.addr + size)
+            &&& forall|i: int| 0 <= i < room ==> #[trigger] same(*final(bytes), r, *old(bytes), from, i)
+        },
+{
+    // SAFETY: the block may be larger than `room`, but is not used any more.
+    unsafe { streams::realloc(from.cast(), size) }.cast()
+}
+
+/// A line of `i` bytes in a block with `room`.
+spec fn line_at(bytes: Bytes, p: *mut u8, i: int, room: int) -> bool {
+    &&& p@.addr + room <= usize::MAX
+    &&& bytes.holds(p, p@.addr as int, p@.addr + room)
+    &&& bytes.filled(p@.addr as int, p@.addr + i)
+}
+/// None of its first `n` bytes is `d`.
+pub(super) open spec fn without(bytes: Bytes, p: *mut u8, n: int, d: int) -> bool {
+    forall|a: int| p@.addr <= a < p@.addr + n ==> (#[trigger] bytes.at[a]).value() != d
+}
+/// What was stored in a part was stored in more.
+proof fn wider(old: Bytes, new: Bytes, from: int, to: int, end: int)
+    requires new.stored(old, from, to), to <= end,
+    ensures new.stored(old, from, end),
+{}
+/// Bytes from `i` to `j` were added, and those behind them may have changed.
+proof fn longer(old: Bytes, new: Bytes, p: *mut u8, i: int, j: int, room: int)
+    requires
+        line_at(old, p, i, room), 0 <= i <= j <= room,
+        new.stored(old, p@.addr + i, p@.addr + room), new.filled(p@.addr + i, p@.addr + j),
+    ensures
+        line_at(new, p, j, room),
+        forall|n: int, d: int| n <= i && #[trigger] without(old, p, n, d) ==> without(new, p, n, d),
+{
+    let low = p@.addr as int;
+    assert forall|a: int| low <= a < low + room implies
+        #[trigger] new.at.dom().contains(a) && new.at[a].ptr() == there(p, a) by {
+        assert(old.at.dom().contains(a));
+    }
+    assert forall|a: int| low <= a < low + i implies (#[trigger] new.at[a]) == old.at[a] by {
+        assert(old.at.dom().contains(a));
+        assert(new.at.dom().contains(a));
+    }
+    assert forall|a: int| low <= a < low + j implies (#[trigger] new.at[a]).is_init() by {
+        if a < low + i { assert(old.at[a].is_init()); }
+    }
+}
+/// The line is at another place.
+proof fn moved(old: Bytes, new: Bytes, from: *mut u8, to: *mut u8, i: int, room: int, size: int)
+    requires
+        line_at(old, from, i, room), 0 <= i <= room <= size, to@.addr + size <= usize::MAX,
+        new.holds(to, to@.addr as int, to@.addr + size),
+        forall|k: int| 0 <= k < room ==> #[trigger] same(new, to, old, from, k),
+    ensures line_at(new, to, i, size), forall|d: int| #[trigger] without(old, from, i, d) ==> without(new, to, i, d),
+{
+    assert forall|a: int| to@.addr <= a < to@.addr + i implies
+        (#[trigger] new.at[a]).opt_value() == old.at[a - to@.addr + from@.addr].opt_value() by {
+        assert(same(new, to, old, from, a - to@.addr));
+        assert(old.at.dom().contains(a - to@.addr + from@.addr));
+    }
+}
+
+/// Makes room for `wanted` bytes, or at least for `min`. Null and the line as it was if
+/// there is no memory.
+#[inline(always)]
+fn enlarge(p: *mut u8, Ghost(i): Ghost<int>, Ghost(room): Ghost<int>, min: usize, wanted: usize,
+    Tracked(owner): Tracked<&mut Block>, Tracked(bytes): Tracked<&mut Bytes>) -> (r: (*mut u8, usize))
+    requires
+        old(owner).at() == p, line_at(*old(bytes), p, i, room), 0 <= i <= room <= min <= wanted, 0 < min,
+        p@.addr == 0 ==> room == 0,
+    ensures
+        r.0@.addr == 0 ==> *final(owner) == *old(owner) && *final(bytes) == *old(bytes),
+        r.0@.addr != 0 ==> {
+            &&& r.1 == min || r.1 == wanted
+            &&& final(owner).at() == r.0 && line_at(*final(bytes), r.0, i, r.1 as int)
+            &&& forall|d: int| #[trigger] without(*old(bytes), p, i, d) ==> without(*final(bytes), r.0, i, d)
+        },
+{
+    let mut size = wanted;
+    let mut grown = resize(p, Ghost(room), size, Tracked(owner), Tracked(bytes));
+    if grown.addr() == 0 {
+        size = min;
+        grown = resize(p, Ghost(room), size, Tracked(owner), Tracked(bytes));
+    }
+    proof { if grown@.addr != 0 { moved(*old(bytes), *bytes, p, grown, i, room, size as int); } }
+    (grown, size)
+}
+
+/// Moves at most `n` unread bytes to `to`.
+///
+/// # Safety
+/// The caller has the stream.
+#[inline(always)]
+unsafe fn take(f: &File, to: *mut u8, n: usize, Tracked(bytes): Tracked<Bytes>) -> (r: (usize, Tracked<Bytes>))
+    requires bytes.holds(to, to@.addr as int, to@.addr + n),
+    ensures
+        r.0 <= n, r.1@.stored(bytes, to@.addr as int, to@.addr + r.0),
+        r.1@.filled(to@.addr as int, to@.addr + r.0),
+{
+    // SAFETY: the bytes are not in the buffer, and the reference ends here.
+    unsafe { buffer_of(f).take(to, n, Tracked(bytes)) }
+}
+/// Puts a byte back, which there is room for after it was read.
+#[verifier::external_body]
+#[inline(always)]
+fn unread(f: &File, c: u8) {
+    streams::push_back(f, &[c]);
+}
+
+/// The block of the line and what is in it.
+spec fn ready(owner: Block, bytes: Bytes, p: *mut u8, i: int, room: int) -> bool {
+    &&& owner.at() == p && (p@.addr == 0 ==> room == 0)
+    &&& line_at(bytes, p, i, room) && 0 <= i && (i < room || i == 0) && room <= isize::MAX
+}
+/// None of the first `n` bytes is the delimiter. One that is a negative `char` may be
+/// missed, as in the reference.
+pub(super) open spec fn before_end(bytes: Bytes, p: *mut u8, n: int, delim: i32) -> bool {
+    0 <= delim < 128 ==> without(bytes, p, n, delim as int)
+}
+/// Adds the bytes of the buffer, through the delimiter. None if there is no memory for
+/// them; then the buffer lost what there was room for.
+///
+/// # Safety
+/// As for `read_delimited`.
+#[allow(clippy::too_many_arguments)]
+#[inline(always)]
+unsafe fn add_buffered(line: *mut *mut u8, cap: *mut usize, p: *mut u8, room: usize, i: usize, delim: i32, f: &File,
+    Tracked(owner): Tracked<&mut Block>, Tracked(bytes): Tracked<Bytes>)
+    -> (r: (Option<(*mut u8, usize, usize, bool)>, Tracked<Bytes>))
+    requires ready(*old(owner), bytes, p, i as int, room as int), before_end(bytes, p, i as int, delim),
+    ensures r.0 matches Some((q, size, n, found)) ==> {
+        &&& ready(*final(owner), r.1@, q, i + n, size as int) && i + n < size && (found ==> n > 0)
+        &&& before_end(r.1@, q, i + n - (if found { 1int } else { 0 }), delim)
+    },
+{
+    broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+    let (mut p, mut room) = (p, room);
+    let tracked mut bytes = bytes;
+    // SAFETY: nothing else uses the buffer until `take`.
+    let buffer = unsafe { buffer_of(f) };
+    let window = buffer.peek();
+    let ghost all = window@;
+    let (k, found) = delimiter_span(window, delim as u8);
+    let (min, wanted) = match line_growth(i, k, room, found) { Some(x) => x, None => return (None, Tracked(bytes)) };
+    if min != 0 {
+        let (grown, size) = enlarge(p, Ghost(i as int), Ghost(room as int), min, wanted,
+            Tracked(owner), Tracked(&mut bytes));
+        if grown.addr() == 0 {
+            // As much as fits leaves the buffer.
+            let to = p.with_addr(p.addr() + i);
+            proof { part(bytes, p, p@.addr as int, p@.addr + room, p@.addr + i, room - i); }
+            // SAFETY: the right to these bytes.
+            let (_, now) = unsafe { buffer.take(to, room - i, Tracked(bytes)) };
+            return (None, now);
+        }
+        p = grown;
+        room = size;
+        // SAFETY: the variables of the caller.
+        let mut to = unsafe { Room::new(line, 1) };
+        to.set(0, p);
+        let mut to = unsafe { Room::new(cap, 1) };
+        to.set(0, room);
+    }
+    let ghost before = bytes;
+    proof { part(bytes, p, p@.addr as int, p@.addr + room, p@.addr + i, k as int); }
+    // SAFETY: the right to these bytes.
+    let (n, Tracked(now)) = unsafe { buffer.take(at(p, i), k, Tracked(bytes)) };
+    proof {
+        let low = p@.addr + i;
+        wider(before, now, low, low + n, p@.addr + room);
+        longer(before, now, p, i as int, i + n, room as int);
+        assert forall|a: int| low <= a < low + n implies (#[trigger] now.at[a]).value() == all[a - low] by {
+            assert(now.text(low, low + n)[a - low] == all.take(n as int)[a - low]);
+        }
+        let end = i + n - (if found { 1int } else { 0 });
+        if 0 <= delim < 128 {
+            assert(without(now, p, i as int, delim as int));
+            assert forall|a: int| p@.addr <= a < p@.addr + end implies (#[trigger] now.at[a]).value() != delim by {
+                if a >= low { assert(all[a - low] != delim as u8); }
+            }
+        }
+    }
+    (Some((p, room, n, found)), Tracked(now))
+}
+/// Stores the byte behind `i` others.
+#[inline(always)]
+fn add_byte(p: *mut u8, Ghost(room): Ghost<int>, i: usize, c: u8, Tracked(bytes): Tracked<&mut Bytes>)
+    requires line_at(*old(bytes), p, i as int, room), i < room,
+    ensures
+        line_at(*final(bytes), p, i + 1, room), final(bytes).at[p@.addr + i].value() == c,
+        forall|n: int, d: int| n <= i && #[trigger] without(*old(bytes), p, n, d) ==> without(*final(bytes), p, n, d),
+{
+    broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+    let ghost before = *bytes;
+    proof { part(*bytes, p, p@.addr as int, p@.addr + room, p@.addr + i, 1); }
+    store(at(p, i), c, Tracked(bytes));
+    proof {
+        wider(before, *bytes, p@.addr + i, p@.addr + i + 1, p@.addr + room);
+        longer(before, *bytes, p, i as int, i + 1, room);
+    }
+}
+
+/// Leaves an error in the stream and in errno.
+#[verifier::external_body]
+fn refuse(f: &File, e: i32) -> (r: isize)
+    ensures r == -1,
+{ streams::refuse(f, e) }
+/// Reads through the first `delim` and puts a zero behind it. `line` gets the block
+/// of the line and `cap` its size whenever they change. Returns the number of bytes in
+/// front of the zero, or -1.
+///
+/// # Safety
+/// The caller has the stream. `p` is null, or a block of at least `room` bytes that
+/// nobody else uses, which are at most `isize::MAX`. `line` and `cap` are two variables.
+#[inline(always)]
+pub(super) unsafe fn read_delimited(line: *mut *mut u8, cap: *mut usize, p: *mut u8, room: usize, delim: i32, f: &File)
+    -> (r: (isize, Ghost<*mut u8>, Tracked<Bytes>))
+    requires p@.addr == 0 ==> room == 0, room <= isize::MAX,
+    ensures r.0 == -1 || {
+        let (n, at, bytes) = (r.0, r.1@, r.2@);
+        &&& 0 < n < isize::MAX && bytes.filled(at@.addr as int, at@.addr + n + 1)
+        &&& bytes.at[at@.addr + n].value() == 0 && before_end(bytes, at, n - 1, delim)
+    },
+{
+    let (mut p, mut room) = (p, room);
+    let Tracked(mut owner) = unsafe { block(p) };
+    let Tracked(mut bytes) = unsafe { wanted(p, room) };
+    let mut i = 0;
+    let mut again = false;
+    loop
+        invariant_except_break before_end(bytes, p, i as int, delim),
+        invariant ready(owner, bytes, p, i as int, room as int),
+        ensures 0 < i < room, before_end(bytes, p, i - 1, delim),
+        decreases isize::MAX - i, if again { 0int } else { 1int },
+    {
+        let (step, Tracked(now)) = unsafe {
+            add_buffered(line, cap, p, room, i, delim, f, Tracked(&mut owner), Tracked(bytes))
+        };
+        proof { bytes = now; }
+        let (q, size, n, found) = match step { Some(x) => x, None => return (refuse(f, ENOMEM), Ghost(p), Tracked(bytes)) };
+        p = q;
+        room = size;
+        i += n;
+        if found { break; }
+        if again && n == 0 { return (refuse(f, EINVAL), Ghost(p), Tracked(bytes)); }
+        let (c, eof) = read_char(f);
+        if c < 0 {
+            if i == 0 || !eof { return (-1, Ghost(p), Tracked(bytes)); }
+            break;
+        }
+        if !line_admits(i, room) {
+            // The next round makes room for it.
+            unread(f, c as u8);
+            again = true;
+        } else {
+            add_byte(p, Ghost(room as int), i, c as u8, Tracked(&mut bytes));
+            proof { assert(before_end(bytes, p, i as int, delim)); }
+            i += 1;
+            again = false;
+            if fresh_equal(c as u8, delim) { break; }
+        }
+    }
+    add_byte(p, Ghost(room as int), i, 0, Tracked(&mut bytes));
+    (i as isize, Ghost(p), Tracked(bytes))
+}
+
+/// Starts reading. False if the stream cannot give more bytes.
+#[verifier::external_body]
+#[inline(always)]
+fn to_read(f: &File) -> bool { streams::to_read(f) }
+/// The read function of the stream: some of `n` bytes, which it stores at `to`, or
+/// none.
+#[verifier::external_body]
+#[inline(always)]
+fn pull(f: &File, to: *mut u8, n: usize, Tracked(bytes): Tracked<&mut Bytes>) -> (r: usize)
+    requires old(bytes).holds(to, to@.addr as int, to@.addr + n), 0 < n,
+    ensures
+        r <= n, final(bytes).stored(*old(bytes), to@.addr as int, to@.addr + n),
+        final(bytes).filled(to@.addr as int, to@.addr + r),
+{
+    f.pull(to, n)
+}
+/// Reads `n` bytes, or as many as there are. The first ones have a value then.
+///
+/// # Safety
+/// The caller has the stream, and `n` bytes at `dst` that nobody else uses.
+#[inline(always)]
+pub(super) unsafe fn read_block(dst: *mut u8, n: usize, f: &File) -> (r: (usize, Tracked<Bytes>))
+    ensures r.0 <= n, r.1@.filled(dst@.addr as int, dst@.addr + r.0),
+{
+    broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+    let bytes = unsafe { wanted(dst, n) };
+    let ghost first = bytes@;
+    let (mut used, Tracked(mut bytes)) = unsafe { take(f, dst, n, bytes) };
+    proof { if n > 0 { wider(first, bytes, dst@.addr as int, dst@.addr + used, dst@.addr + n); longer(first, bytes, dst, 0, used as int, n as int); } }
+    while used < n
+        invariant used <= n, n > 0 ==> line_at(bytes, dst, used as int, n as int),
+        decreases n - used,
+    {
+        if !to_read(f) { break; }
+        let ghost before = bytes;
+        proof { part(bytes, dst, dst@.addr as int, dst@.addr + n, dst@.addr + used, n - used); }
+        let got = pull(f, at(dst, used), n - used, Tracked(&mut bytes));
+        proof { longer(before, bytes, dst, used as int, used + got, n as int); }
+        if got == 0 { break; }
+        used += got;
+    }
+    (used, Tracked(bytes))
+}
+}

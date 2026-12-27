@@ -89,7 +89,7 @@ unsafe extern "C" fn fgetln(stream: *const c_void, len: *mut usize) -> *mut u8 {
     unsafe { __velc_raw_ungetc(get_byte(f), stream) };
     let start = f.front();
     // SAFETY: the bytes are not used after this.
-    let line = delimiter_span(unsafe { f.buffer() }.peek(), b'\n');
+    let line = crate::lines_math::delimiter_span(unsafe { f.buffer() }.peek(), b'\n');
     if let (n, true) = line {
         f.skip(n);
         unsafe { len.write(n) };

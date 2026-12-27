@@ -15,6 +15,7 @@ mod fragments;
 mod lines_math;
 mod output_bounds;
 mod print_owned;
+mod reads;
 mod seek_math;
 mod sink;
 mod stdio;

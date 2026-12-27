@@ -298,6 +298,7 @@ units = {
                  "Out::limit Out::new Out::len Out::bytes Out::piece Out::unit Out::repeat Out::fill Out::admits Out::release Out::terminate"),
         "stdio": ("Spec::read Spec::pad_word Spec::sign Spec::integer Spec::field numbered given_precision is_float format word plan write"),
         "stdio::arguments": "string message save_count",
+        "reads": "wider longer moved enlarge take add_buffered add_byte read_delimited read_block",
         "stdio::monetary": "mon_width dim flags directive fill",
         "fragments": "leading_group next_group zero_groups aligned_rest",
         "fmtmsg": "boundary word token merge parse route select severity_index failed status",
@@ -358,7 +359,7 @@ conjured = {
     ("regex", "heap"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
     ("alloc", "allocator"): 4, ("alloc", "block"): 1, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
     ("stdio", "buffer"): 2, ("caller", "lib"): 6, ("scan", "text"): 2,
-    ("stdio", "memstream"): 1, ("stdio", "sink"): 3, ("stdio", "narrow_wide"): 2, ("stdio", "wide_print"): 2, ("cat", "standalone"): 2,
+    ("stdio", "memstream"): 1, ("stdio", "sink"): 3, ("stdio", "reads"): 1, ("stdio", "narrow_wide"): 2, ("stdio", "wide_print"): 2, ("cat", "standalone"): 2,
     ("ldso", "tables"): 3, ("ldso", "records"): 6, ("ldso", "shelf"): 2, ("ldso", "mapping"): 1,
     ("ldso", "stores"): 2, ("ldso", "audit"): 1,
     ("spawn", "actions"): 4, ("avl", "tree"): 6, ("search", "table"): 4,
@@ -490,6 +491,8 @@ trust = {
     # for more; wctomb, mbrtowc, wcrtomb, btowc, strchr and wcschr; errno; and
     # numbers on their way to a stream.
     ("stdio", "narrow_wide"): {"Letters", "letters", "letter", "write_char", "last_error"},
+    # The block of a line, realloc, and the stream: ungetc, flags and errno, the backend.
+    ("stdio", "reads"): {"Block", "block", "resize", "unread", "refuse", "to_read", "pull"},
     ("stdio", "pos_printf"): {"has_dollar"},
     ("stdio", "wide_print"): {"Letters", "letters", "letter", "single", "decode", "encodable", "widened", "array", "collected",
                               "no_pointer", "null_text"},

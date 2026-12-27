@@ -5,8 +5,9 @@
 use super::buffer::{Buffer, Received, given, wanted};
 use super::buffer_math::{UNGET, buffer_plan, byte_orientation, choose_orientation};
 use super::caller::Text;
-use super::lines_math::{delimiter_span, fresh_equal, line_admits, line_growth, whole_lines};
+use super::lines_math::whole_lines;
 use super::output_bounds::{O_APPEND, RD, WR, io_count, mode_scan, read_line, str_len};
+use super::reads::{read_block, read_delimited};
 use super::seek_math::{logical_position, relative, reopen_status, seek_origin, tell_origin};
 use super::stream_lock::{Guard, Lock, alone};
 #[path = "cookie.rs"]
@@ -43,7 +44,7 @@ unsafe extern "C" {
     fn close(fd: i32) -> i32;
     fn lseek(fd: i32, offset: i64, whence: i32) -> i64;
     pub(super) fn malloc(n: usize) -> *mut c_void;
-    fn realloc(p: *mut c_void, n: usize) -> *mut c_void;
+    pub(super) fn realloc(p: *mut c_void, n: usize) -> *mut c_void;
     pub(super) fn free(p: *mut c_void);
     pub(super) fn __errno_location() -> *mut i32;
 }
@@ -316,6 +317,11 @@ impl File {
             Received::Failure => self.raise(F_ERR),
         }
     }
+    /// Read some of `n` bytes to `dst`, or none.
+    #[inline(always)]
+    pub(super) fn pull(&self, dst: *mut u8, n: usize) -> usize {
+        (self.backend.get().read)(self, dst, n)
+    }
     fn write(&self, p: *const u8, n: usize) -> usize {
         (self.backend.get().write)(self, p, n)
     }
@@ -373,7 +379,7 @@ macro_rules! with_lock {
 }
 
 /// Start reading. False if the stream cannot give more bytes.
-fn to_read(f: &File) -> bool {
+pub(super) fn to_read(f: &File) -> bool {
     f.mode.set(byte_orientation(f.mode.get()));
     if f.pending() != 0 {
         f.write_pending();
@@ -436,7 +442,7 @@ fn put_byte(f: &File, c: u8) -> i32 {
     i32::from(c)
 }
 /// Put bytes back in front of the read window: all of them or none.
-fn push_back(f: &File, text: &[u8]) -> bool {
+pub(super) fn push_back(f: &File, text: &[u8]) -> bool {
     // SAFETY: the reference is gone after this.
     let pushed = unsafe { f.buffer() }.push_back(text);
     if pushed {
@@ -703,70 +709,23 @@ unsafe extern "C" fn __velc_raw_getdelim(
     stream: *const c_void,
 ) -> isize {
     let f = unsafe { file(stream) };
-    let refuse = |e| {
-        f.mode.set(byte_orientation(f.mode.get()));
-        f.raise(F_ERR);
-        fail(e, -1)
-    };
     if line.is_null() || cap.is_null() {
-        return refuse(EINVAL);
+        return refuse(f, EINVAL);
     }
-    let (mut p, mut room) = unsafe { (*line, *cap) };
+    let (p, mut room) = unsafe { (*line, *cap) };
     if p.is_null() {
         room = 0;
         unsafe { *cap = 0 };
     }
-    let mut i = 0;
-    loop {
-        // SAFETY: the bytes are not used after this.
-        let (k, found) = delimiter_span(unsafe { f.buffer() }.peek(), delim as u8);
-        let Some((min, wanted)) = line_growth(i, k, room, found) else {
-            return refuse(ENOMEM);
-        };
-        if min != 0 {
-            let mut size = wanted;
-            let mut grown = unsafe { realloc(p.cast(), size) };
-            if grown.is_null() {
-                size = min;
-                grown = unsafe { realloc(p.cast(), size) };
-            }
-            if grown.is_null() {
-                // As much as fits leaves the buffer. There, i <= room <= i + k.
-                unsafe { f.take(p.wrapping_add(i), room - i) };
-                return refuse(ENOMEM);
-            }
-            p = grown.cast();
-            room = size;
-            unsafe {
-                *line = p;
-                *cap = room;
-            }
-        }
-        unsafe { f.take(p.add(i), k) };
-        i += k;
-        if found {
-            break;
-        }
-        let c = get_byte(f);
-        if c < 0 {
-            if i == 0 || !f.has(F_EOF) {
-                return -1;
-            }
-            break;
-        }
-        if !line_admits(i, room) {
-            // The next round makes room for it.
-            push_back(f, &[c as u8]);
-        } else {
-            unsafe { p.add(i).write(c as u8) };
-            i += 1;
-            if fresh_equal(c as u8, delim) {
-                break;
-            }
-        }
-    }
-    unsafe { p.add(i).write(0) };
-    i as isize
+    // SAFETY: the C caller gives a block of the allocator, or null, two variables
+    // and the stream.
+    unsafe { read_delimited(line, cap, p, room, delim, f) }.0
+}
+/// The error of a stream that did not fail itself.
+pub(super) fn refuse(f: &File, e: i32) -> isize {
+    f.mode.set(byte_orientation(f.mode.get()));
+    f.raise(F_ERR);
+    fail(e, -1)
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn getdelim(
@@ -852,18 +811,8 @@ unsafe extern "C" fn __velc_raw_fread(
     };
     let f = unsafe { file(stream) };
     f.mode.set(byte_orientation(f.mode.get()));
-    let p = p.cast::<u8>();
-    let mut used = unsafe { f.take(p, n) };
-    while used < n {
-        if !to_read(f) {
-            break;
-        }
-        let got = (f.backend.get().read)(f, p.wrapping_add(used), n - used);
-        if got == 0 {
-            break;
-        }
-        used += got;
-    }
+    // SAFETY: the array and the stream of the C caller.
+    let used = unsafe { read_block(p.cast(), n, f) }.0;
     items(used, n, size, count)
 }
 #[unsafe(no_mangle)]

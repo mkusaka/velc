@@ -564,7 +564,7 @@ pub(super) struct ExFile(File);
 #[verifier::external_body]
 #[inline(always)]
 #[allow(clippy::mut_from_ref)]
-unsafe fn buffer_of(f:&File)->(r:&mut Buffer) {
+pub(super) unsafe fn buffer_of(f:&File)->(r:&mut Buffer) {
     // SAFETY: the same contract.
     unsafe{f.buffer()}
 }
@@ -572,7 +572,7 @@ unsafe fn buffer_of(f:&File)->(r:&mut Buffer) {
 /// The next byte, or -1 and whether that is the end of the file.
 #[verifier::external_body]
 #[inline(always)]
-fn read_char(f:&File) -> (r:(i32,bool))
+pub(super) fn read_char(f:&File) -> (r:(i32,bool))
     ensures -1<=r.0<=255
 {
     super::streams::read_char_and_eof(f)
