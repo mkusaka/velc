@@ -54,6 +54,7 @@ TESTS = {
     "cancel": [*NS, *ETC],
     "points": [*NS, *ETC],
     "forks": [],
+    "mounts": [],
     "blocks": [],
     "addrinfo": None,
     "accounts": [*NS, *RUN],
@@ -100,6 +101,14 @@ FIXED = {
     "translations circles": [
         *circle("circle0"), *circle("circle1"),
         *circle("circle2", {"<%X>": "<%X> 4 [<23>] 4 [<23>] 4"}), "exit 0"],
+    # The child of musl writes to a line that the parent's getline has released.
+    "mounts": [
+        "alone: first /1 t o 1 2",
+        "idle: a /a t o 5 6", "idle: b c /b t o 7 8", "idle: exit 0 signal 0",
+        "released: a /a t o 5 6", "released: b c /b t o 7 8", "released: exit 0 signal 0",
+        "grown: xxxxxxxxxxxx /2 t o 3 4",
+        "waiting: a /a t o 5 6", "waiting: b c /b t o 7 8", "waiting: exit 0 signal 0",
+        "late: half /h t o 1 1", "after: a /a t o 5 6", "exit 0"],
 }
 
 
