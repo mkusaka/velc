@@ -145,7 +145,7 @@ jobs:
           if-no-files-found: error
           path: result-applications.json
   x86_64-fuzz:
-    # The saved inputs with the shipped library, then a short search; fuzz.yml searches for hours.
+    # Only the saved inputs, so that a commit has the same result each time. fuzz.yml searches for new ones.
     name: x86_64 / fuzz
     needs: x86_64-verify
     runs-on: ubuntu-24.04
@@ -165,14 +165,8 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Replay with the shipped library
         run: tools/lab/ci-x86.sh bash tests/fuzz/x86.sh replay --shipped --velc target/velc
-      - name: Search for a short time
-        run: tools/lab/ci-x86.sh bash tests/fuzz/x86.sh fuzz --seconds 8 --jobs 4 --velc target/velc --results fuzz-results
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: x86_64-fuzz
-          if-no-files-found: ignore
-          path: fuzz-results/
+      - name: Replay with the instrumented units
+        run: tools/lab/ci-x86.sh bash tests/fuzz/x86.sh replay --jobs 4 --velc target/velc
   aarch64-prepare:
     name: aarch64 / prepare
     runs-on: ubuntu-24.04-arm

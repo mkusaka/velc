@@ -34,8 +34,8 @@ never because the results differ.
 `loader` runs on x86-64 only. velc checks a mapped file there. On AArch64 it trusts
 one, as musl does.
 
-The CI replays the corpus and searches for some seconds per target. `fuzz.yml`
-searches for hours, once a week or by hand. Its artifacts have `TARGET-findings.txt` and
+`ci.yml` only replays the saved inputs, so a commit has the same result each time. `fuzz.yml`
+searches for new ones for hours, once a week or by hand, with another seed in each run. Its artifacts have `TARGET-findings.txt` and
 `TARGET-corpus.txt`; to take a corpus over, copy it to `corpus/`.
 
 Not reached by any target: `swprintf`, `dn_comp`, `strptime`, the files of

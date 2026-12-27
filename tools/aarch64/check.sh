@@ -84,11 +84,11 @@ for group; do
         suite fmtfp python3 $t/fmtfp/run.py --musl "$musl" --velc "$work/sdk" --out "$log/fmtfp.json"
         suite strtonum python3 $t/strtonum/run.py --musl "$musl" --velc "$work/sdk" --out "$log/strtonum.json" ;;
     fuzz)
-        # The saved inputs with the library as it is, then a short search with coverage.
+        # The saved inputs, with the library as it is and with the instrumented units.
         suite fuzz-lists python3 tests/fuzz/run.py check
         fuzz=(--musl "$musl" --velc "$lib" --verus "$verus" --work "$work/fuzz")
         suite fuzz-replay python3 tests/fuzz/run.py replay --shipped "${fuzz[@]}"
-        suite fuzz-search python3 tests/fuzz/run.py fuzz --seconds 8 --jobs "$jobs" --results "$log/fuzz" "${fuzz[@]}" ;;
+        suite fuzz-instrumented python3 tests/fuzz/run.py replay --jobs "$jobs" "${fuzz[@]}" ;;
     upstream) upstream static; upstream dynamic ;;
     math)
         suite quad env VERUS="$verus" sh $t/quad/run.sh "$musl" "$work/objs" "$work/quad" &
