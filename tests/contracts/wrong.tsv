@@ -51,3 +51,4 @@ runtime/own_errno_word	crates/velc-rt/src/lib.rs	tc.wrapping_add(checks::ERRNO_O
 runtime/open_named_file	crates/velc-rt/src/lib.rs	checks::open_args(None, path as usize, flags, mode);\n    opened(syscall3(call.nr, call.a, call.b, call.c), flags)	checks::open_args(None, path as usize, flags, mode);\n    opened(syscall3(call.nr, call.a, call.b, 0), flags)	both
 strftime/wide_width	crates/velc-strftime/src/wide.rs	wcstoul(start,&mut next,10)	wcstoul(start,&mut next,8)	both
 ldso/loader_pages	crates/velc-ldso/src/mapping.rs	mprotect(at, n, 7) == 0	mprotect(at, n, 7) != 0	both
+scan/scanned_reals	crates/velc-scan/src/real.rs	text.len,double,assigned,&mut bits	text.len,double,true,&mut bits	both
