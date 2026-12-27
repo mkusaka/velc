@@ -1,0 +1,303 @@
+#!/usr/bin/env python3
+"""Check that calls between units rest on the entries of crates/velc-contract.
+
+usage: contracts.py            write docs/porting/contracts.tsv
+       contracts.py --check    fail if it is out of date
+       contracts.py --wrong    show that the check finds what it is for
+       contracts.py --archive libc.a [--nm NM]    compare with the linked objects
+
+What the compilers check is not repeated here: `defined!` makes rustc compare the
+type, the ABI and the safety with the definition on each target, and makes Verus
+prove the contract. This script finds what they cannot see, because each unit is
+compiled alone: a declaration that is not from the entry, an entry without
+`defined!` or with it in another unit, a function that is called safe although
+something which it reaches is not, and a symbol that another object defines.
+"""
+import argparse
+import collections
+import pathlib
+import re
+import subprocess
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools/ledger"))
+PLACE = "crates/velc-contract/src/lib.rs"
+TABLE = "docs/porting/contracts.tsv"
+PENDING = "docs/porting/contracts-pending.tsv"
+HIDDEN = ("add sub mul div rem neg not bitand bitor bitxor shl shr eq ne partial_cmp cmp lt le gt ge index index_mut "
+          "deref deref_mut drop from into next add_assign sub_assign mul_assign").split()
+COLUMNS = ("function", "kind", "defined in", "linked in", "rests on")
+
+
+def plain_text(text):
+    return re.sub(r"//[^\n]*", "", text)
+
+
+def entries(text):
+    """Name and kind of every entry. Each one has to be the macro of its name."""
+    text, found = plain_text(text), {}
+    for block in re.findall(r"^plain! \{\n(.*?)^\}", text, re.S | re.M):
+        for name in re.findall(r"^\s*(\w+)\(", block, re.M):
+            found[name] = "plain" if name not in found else "twice"
+    for macro, kind, name in re.findall(r"macro_rules! (\w+) \{\s*\(\$side:ident\) => \{ \$side! \{\s*(safe |plain )?fn (\w+)\(", text):
+        if macro != name or name in found:
+            raise SystemExit(f"{PLACE}: the entry {macro} is for {name}")
+        found[name] = kind.strip() or "unsafe"
+    if not found or "twice" in found.values():
+        raise SystemExit(f"{PLACE}: the entries were not understood")
+    return found
+
+
+def named(text, macro):
+    return [name for group in re.findall(rf"^{macro}! \{{([^}}]*)\}}", plain_text(text), re.M) for name in group.split()]
+
+
+def registers_only(source, row):
+    """An `asm!` that touches no memory, by its own options."""
+    lines = source.splitlines()[row["line"] - 1:]
+    text = "\n".join(lines)
+    depth = 0
+    for at in range(row["column"] - 1, len(text)):
+        depth += (text[at] in "{(") - (text[at] in "})")
+        if depth == 0 and text[at] in "})":
+            break
+    body = text[row["column"] - 1:at + 1]
+    calls = re.findall(r"\basm!\s*[({](.*?)options\(([^)]*)\)", body, re.S)
+    return bool(calls) and len(calls) == len(re.findall(r"\basm!", body)) and all("nomem" in options for _, options in calls)
+
+
+class Source:
+    def __init__(self, ledger, changed=None):
+        self.ledger = ledger
+        files = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "crates").rglob("*.rs"))
+        self.text = {path: (ROOT / path).read_text() for path in files}
+        self.facts = ledger.scan(ROOT, files)
+        if changed:
+            with tempfile.TemporaryDirectory() as scratch:
+                for path, text in changed.items():
+                    (pathlib.Path(scratch) / path).parent.mkdir(parents=True, exist_ok=True)
+                    (pathlib.Path(scratch) / path).write_text(text)
+                self.facts.update(ledger.scan(pathlib.Path(scratch), sorted(changed)))
+            self.text.update(changed)
+        self.units = ledger.units()
+        self.ways, mounted = ledger.reach(self.facts, self.units, ROOT)
+        self.names = ledger.Names(self.facts, self.ways, mounted)
+
+    def shipped(self, path, cfg=()):
+        """Units and targets in which this is compiled."""
+        found = collections.defaultdict(set)
+        for unit, arches, way in self.ways.get(path, ()):
+            context, on = self.ledger.contexts((*way, *cfg))
+            if context == "shipped":
+                found[unit] |= set(on) & set(arches)
+        return found
+
+    def reached(self, path, name):
+        """Every function that this one may call in its unit, by name: too many rather than too few."""
+        near = frozenset(p for unit in self.shipped(path) for p in self.names.members[unit])
+        by_name, made = collections.defaultdict(list), collections.defaultdict(list)
+        for p in near:
+            for i, f in enumerate(self.facts[p]["functions"]):
+                by_name[f["name"]].append((p, i))
+                # What a macro names and what an operator or the end of a scope calls.
+                if "$" in f["name"] or f["name"] in HIDDEN and "::" in f["path"]:
+                    made[p].append((p, i))
+
+        def meant(p, word):
+            module, _, short = word.rpartition("::")
+            if word.startswith("."):
+                return [k for k in by_name[word[1:]] if "::" in self.facts[k[0]]["functions"][k[1]]["path"]]
+            around = ("self", "super", "crate", "Self")
+            ways = [(full.split("::")[-2:-1] or [""], full.split("::")[-1]) for alias, full in self.facts[p]["imports"] if alias in (short, "*")]
+            ways = [(home[0], last) for home, last in ways] + ([(module, short)] if module else [])
+            found = []
+            for q, i in {k for k in [*by_name[short], *(k for _, last in ways for k in by_name[last])]}:
+                f = self.facts[q]["functions"][i]
+                homes = {pathlib.PurePath(q).stem, pathlib.PurePath(q).parent.name, *self.names.mounted[q], *f["path"].split("::")[:-1]}
+                near_by = pathlib.PurePath(q).parent == pathlib.PurePath(p).parent
+                if q == p or any((last == f["name"] or last == "*" and f["name"] == short)
+                                 and (home in homes or home in around and (near_by or pathlib.PurePath(q).name in ("standalone.rs", "lib.rs"))) for home, last in ways):
+                    found.append((q, i))
+            return found
+        todo, seen, files = [k for k in by_name[name] if k[0] == path], set(), set()
+        while todo:
+            key = todo.pop()
+            if key in seen:
+                continue
+            seen.add(key)
+            if key[0] not in files:
+                files.add(key[0])
+                todo += made[key[0]]
+            for word in self.facts[key[0]]["functions"][key[1]]["mentions"]:
+                todo += meant(key[0], word)
+        return seen
+
+    def trusted(self, path, name, kinds):
+        """What the function rests on that nobody proved."""
+        found = set()
+        for p, i in self.reached(path, name):
+            fact = self.facts[p]
+            f = fact["functions"][i]
+            if "$" in f["symbol"]:
+                continue  # The macro of an entry; what it declares is an entry too.
+            if f["symbol"]:
+                if f["symbol"].startswith("__test_"):
+                    continue  # Of a build for tests only.
+                if kinds.get(f["symbol"]) not in ("safe", "plain"):
+                    found.add(f"C symbol {f['symbol']}")
+                continue
+            assumed = {r["function"] for r in fact["rows"] if r["function"] is not None
+                       and r["kind"] in ("assume", "admit", "tracked-assume-new", "assume-new")}
+            for row in fact["rows"]:
+                if row["function"] != i or not self.shipped(p, row["cfg"]):
+                    continue
+                if row["kind"] in ("unsafe-fn", "asm", "unchecked-attribute") or \
+                        row["kind"] == "unsafe-block" and registers_only(self.text[p], row):
+                    continue
+                state = self.ledger.status(row, fact["functions"], assumed, p, self.names)
+                if state != self.ledger.PROVEN:
+                    found.add(f"{p.removeprefix('crates/')}:{f['path']}")
+        return found
+
+
+def table(changed=None):
+    import ledger
+    source, errors, rows = Source(ledger, changed), [], []
+    kinds = entries(source.text[PLACE])
+    defined, linked, others = (collections.defaultdict(set) for _ in range(3))
+    for path, text in source.text.items():
+        if path == PLACE:
+            continue
+        for macro, into in (("defined", defined), ("linked", linked)):
+            for name in named(text, macro):
+                if name not in kinds:
+                    errors.append(f"{path}: {macro}! {{ {name} }} has no entry")
+                into[name].add(path)
+        for f in source.facts[path]["functions"]:
+            if f["symbol"] in kinds:
+                others[f["symbol"]].add(path)
+    pending = {tuple(line.split("\t")) for line in (ROOT / PENDING).read_text().splitlines()[1:]}
+    left = {(name, path) for name, paths in others.items() for path in paths}
+    errors += [f"{path}: declares {name}, which has an entry in {PLACE}" for name, path in sorted(left - pending)]
+    errors += [f"{PENDING}: {name} in {path} is done, remove the line" for name, path in sorted(pending - left)]
+    for name, kind in sorted(kinds.items()):
+        owners = {p for p, fact in source.facts.items() if name in fact["symbols"] and source.shipped(p)}
+        places = defined[name]
+        if len(places) != 1:
+            errors.append(f"{name}: `defined!` in {len(places)} places")
+            continue
+        place = next(iter(places))
+        uses = [cfg for macro, around, cfg in source.facts[place]["uses"] if macro == "defined" and not around]
+        everywhere = collections.defaultdict(set)
+        for cfg in uses:
+            for unit, arches in source.shipped(place, cfg).items():
+                everywhere[unit] |= arches
+        needed = {arch for unit in everywhere for u, _, arches in source.units if u == unit for arch in arches}
+        if not everywhere or any(arches != needed for arches in everywhere.values()):
+            errors.append(f"{place}: `defined!` for {name} is not compiled in every build")
+        if not any(set(source.shipped(p)) & set(everywhere) for p in owners):
+            errors.append(f"{name}: `defined!` in {place}, but the symbol is made in {sorted(owners)}")
+        rests = source.trusted(place, name, kinds)
+        if kind == "plain" and rests:
+            errors.append(f"{name}: called plain, but it may reach {', '.join(sorted(rests))}")
+        users = {unit for path in linked[name] for unit in source.shipped(path)}
+        rows.append((name, kind, place.removeprefix("crates/"), " ".join(sorted(users)) or "-", " ".join(sorted(rests)) or "-"))
+    if errors:
+        raise SystemExit("\n".join(errors))
+    declared = {f["symbol"] for fact in source.facts.values() for f in fact["functions"] if f["symbol"]}
+    inside = {n for n in declared if n in source.names.owner} | set(kinds)
+    return "".join("\t".join(row) + "\n" for row in (COLUMNS, *rows)), \
+        f"{len(kinds)} of {len(inside)} functions between units have an entry; {len(pending)} other declarations of them are left"
+
+
+def archive(path, nm):
+    """The object that defines each name is the only one, and the callers leave it undefined."""
+    kinds = entries((ROOT / PLACE).read_text())
+    run = subprocess.run([nm, "-A", path], text=True, capture_output=True, check=True)
+    strong, weak = collections.defaultdict(set), collections.defaultdict(set)
+    for line in run.stdout.splitlines():
+        fields = line.rsplit(":", 1)
+        parts = fields[1].split()
+        kind, symbol = parts[-2:]
+        if symbol in kinds and kind != "U":
+            {"T": strong, "W": weak}.get(kind, collections.defaultdict(set))[symbol].add(fields[0])
+            if kind not in "TW":
+                raise SystemExit(f"{fields[0]}: {symbol} is no function ({kind})")
+    for name in kinds:
+        if len(strong[name] | weak[name]) != 1:
+            raise SystemExit(f"{name}: defined by {sorted(strong[name] | weak[name])}")
+    print(f"{len(kinds)} functions have one definition each in {path}; "
+          f"a program may replace {', '.join(sorted(n for n in kinds if weak[n])) or 'none'}")
+
+
+# File, correct text, wrong text, what the check has to say.
+WRONG = [
+    ("crates/velc-hyper/src/standalone.rs", "linked! { exp expf expm1 expm1f }",
+     'linked! { expf expm1 expm1f }\nunsafe extern "C" { fn exp(x: f64) -> f64; }', "declares exp, which has an entry"),
+    ("crates/velc-hyper/src/standalone.rs", "linked! { exp expf expm1 expm1f }",
+     'linked! { expf expm1 expm1f }\nunsafe extern "C" { #[link_name = "exp"] fn other(x: f64) -> f64; }', "declares exp, which has an entry"),
+    ("crates/velc-hyper/src/standalone.rs", "linked! { exp ", "linked! { cbrt ", "linked! { cbrt } has no entry"),
+    ("crates/velc-exp/src/standalone.rs", "defined! { exp }", "", "exp: `defined!` in 0 places"),
+    ("crates/velc-exp/src/standalone.rs", "defined! { exp }", '#[cfg(target_arch = "x86_64")]\ndefined! { exp }', "is not compiled in every build"),
+    ("crates/velc-hyper/src/standalone.rs", "linked! { exp ", "defined! { exp }\nlinked! { ", "exp: `defined!` in 2 places"),
+    # The function is safe for rustc, but something that it calls is not proven.
+    ("crates/velc-sqrt/src/standalone.rs", "    if unchanged64(x.to_bits()) {",
+     "    if unsafe { (&raw const x).read() } == 1.0 {", "sqrt: called plain, but it may reach velc-sqrt/src/standalone.rs:sqrt"),
+]
+# A definition that rustc has to refuse beside its entry: type, ABI, safety.
+REFUSED = [
+    'pub extern "C" fn sqrt(x: f64) -> f64 { x }',
+    'pub extern "C" fn sqrt(x: f32) -> f64 { x as f64 }',
+    "pub fn sqrt(x: f64) -> f64 { x }",
+    'pub unsafe extern "C" fn sqrt(x: f64) -> f64 { x }',
+]
+
+
+def wrong():
+    for path, right, other, expected in WRONG:
+        text = (ROOT / path).read_text()
+        if text.count(right) != 1:
+            raise SystemExit(f"{path}: {right!r} is stale")
+        try:
+            table({path: text.replace(right, other)})
+        except SystemExit as error:
+            if expected in str(error):
+                continue
+            raise SystemExit(f"{path}: {other!r} was refused for another reason: {error}")
+        raise SystemExit(f"{path}: {other!r} was accepted")
+    with tempfile.TemporaryDirectory() as scratch:
+        for definition in REFUSED:
+            file = pathlib.Path(scratch) / "one.rs"
+            file.write_text(f'#![no_std]\n#[macro_use]\n#[path = "{ROOT / PLACE}"]\nmod contracts;\n{definition}\ndefined! {{ sqrt }}\n')
+            run = subprocess.run(["rustc", "--crate-type", "lib", "--edition", "2024", "--emit", "metadata", "-o", f"{scratch}/one", str(file)],
+                                 cwd=ROOT, text=True, capture_output=True)
+            if (run.returncode == 0) != (definition is REFUSED[0]) or run.returncode and "E0308" not in run.stderr:
+                raise SystemExit(f"rustc on {definition!r}: {run.stderr or 'accepted'}")
+    print(f"{len(WRONG) + len(REFUSED) - 1} wrong versions were refused")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--wrong", action="store_true")
+    parser.add_argument("--archive")
+    parser.add_argument("--nm", default="nm")
+    args = parser.parse_args()
+    if args.archive:
+        return archive(args.archive, args.nm)
+    if args.wrong:
+        return wrong()
+    text, summary = table()
+    if args.check:
+        if (ROOT / TABLE).read_text() != text:
+            raise SystemExit(f"{TABLE} is out of date; run verification/contracts.py")
+    else:
+        (ROOT / TABLE).write_text(text)
+    print(summary)
+
+
+if __name__ == "__main__":
+    main()

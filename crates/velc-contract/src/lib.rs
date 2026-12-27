@@ -9,16 +9,19 @@
 //! - `defined! { name }` in the unit that has the function makes rustc compare the
 //!   type, the ABI and the safety, and makes Verus prove the contract for it.
 //!
-//! An entry that says `safe fn` has no `requires`. `plain fn` is a safe function that
-//! has no contract, mostly arithmetic outside `verus!`: the script finds that nothing
-//! which it may call is unsafe, except instructions that use registers only. `verification/contracts.py`
+//! An entry with `requires` is an `unsafe fn` on both sides, and one that says
+//! `safe fn` has none. `plain fn` is a safe function without a contract, mostly
+//! arithmetic outside `verus!`: `verification/contracts.py` finds that nothing which
+//! it may call is unsafe, except instructions that use registers only.
+//!
 //! A ghost argument stands behind `;`. It has the size zero, so neither side passes
 //! it, and a caller in C does not know it: what the entry asks for there is the
-//! promise of that caller. `verification/contracts.py`
-//! refuses other declarations of these names, an entry without `defined!`, and
-//! objects in which another symbol would be taken. What stays trusted is that the
-//! linker takes that definition, and that the words of `words.rs` mean the same in
-//! two units that include them.
+//! promise of that caller.
+//!
+//! `verification/contracts.py` refuses other declarations of these names, an entry
+//! without `defined!`, and objects in which another symbol would be taken. What
+//! stays trusted is that the linker takes that definition, and that the words of
+//! `words.rs` and `blocks.rs` mean the same in two units that include them.
 #![allow(unused_macros)]
 
 macro_rules! linked {
@@ -50,7 +53,7 @@ macro_rules! declare {
             ensures $($e)*;
         }
     };
-    ($(#[$note:meta])* unsafe fn $name:ident($($p:ident: $t:ty),* $(; Tracked($g:ident): $gt:ty)?) -> ($r:ident: $u:ty)
+    ($(#[$note:meta])* fn $name:ident($($p:ident: $t:ty),* $(; Tracked($g:ident): $gt:ty)?) -> ($r:ident: $u:ty)
         requires { $($q:tt)* } ensures { $($e:tt)* }) => {
         #[allow(improper_ctypes, invalid_runtime_symbol_definitions)] // The ghost argument.
         unsafe extern "C" {
@@ -86,7 +89,7 @@ macro_rules! check {
             }
         }
     };
-    ($(#[$note:meta])* unsafe fn $name:ident($($p:ident: $t:ty),* $(; Tracked($g:ident): $gt:ty)?) -> ($r:ident: $u:ty)
+    ($(#[$note:meta])* fn $name:ident($($p:ident: $t:ty),* $(; Tracked($g:ident): $gt:ty)?) -> ($r:ident: $u:ty)
         requires { $($q:tt)* } ensures { $($e:tt)* }) => {
         #[allow(improper_ctypes_definitions)]
         const _: unsafe extern "C" fn($($t,)* $($gt)?) -> $u = $name;
@@ -141,7 +144,7 @@ macro_rules! free {
     ($side:ident) => { $side! {
         /// Null, or a block that nobody can use any more, since all of its bytes
         /// come with it.
-        unsafe fn free(at: *mut u8; Tracked(own): Tracked<Option<Own>>) -> (nothing: ())
+        fn free(at: *mut u8; Tracked(own): Tracked<Option<Own>>) -> (nothing: ())
             requires { at@.addr != 0 ==> own is Some && owns(own, at, own->0.size()) }
             ensures { true }
     } };

@@ -70,6 +70,8 @@ for mode in "${modes[@]}"; do
     list=$(python3 verification/components.py members)
     read -r -a members <<< "$list"
     (cd "$stage"; ar crsD libvelc.a "${members[@]}")
+    # Calls between members reach the definition that was checked against their entry.
+    python3 verification/contracts.py --archive "$stage/libvelc.a"
     # Every member must close over the other members without a host runtime.
     echo 'int main(void) { return 0; }' | "${CC:-cc}" -c -x c -ffreestanding -fno-pie -o "$stage/closure-main.o" -
     ld -static -z noexecstack -o "$stage/closure" "$stage/crt1.o" "$stage/closure-main.o" --whole-archive "$stage/libvelc.a" --no-whole-archive

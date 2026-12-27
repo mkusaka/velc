@@ -202,9 +202,9 @@ pub(super) fn retire(p: *mut u8, Tracked(block): Tracked<Block>)
     unmap(h.base, h.mapped_len, Tracked(mapping));
 }
 
+#[allow(improper_ctypes_definitions)] // The last argument has no size.
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(export_name = "__velc_malloc"))]
-#[allow(improper_ctypes_definitions)] // The last argument has no size.
 pub extern "C" fn malloc(size: usize, Tracked(given): Tracked<&mut Place>) -> (at: *mut u8)
     ensures at@.addr != 0 ==> owns(final(given).own, at, size as int) && at@.addr % 16 == 0,
 {
@@ -215,6 +215,13 @@ pub extern "C" fn malloc(size: usize, Tracked(given): Tracked<&mut Place>) -> (a
         }
     }
     p
+}
+
+/// malloc, for a caller in C.
+#[inline(always)]
+fn block_for(size: usize) -> *mut u8 {
+    let tracked mut place = Place { own: None };
+    malloc(size, Tracked(&mut place))
 }
 
 /// calloc, of the product.
@@ -251,9 +258,9 @@ fn aligned_block(align: usize, size: usize, foreign: bool) -> *mut u8 {
 ///
 /// # Safety
 /// The same.
+#[allow(improper_ctypes_definitions)] // The last argument has no size.
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(export_name = "__velc_free"))]
-#[allow(improper_ctypes_definitions)] // The last argument has no size.
 pub unsafe extern "C" fn free(at: *mut u8, Tracked(own): Tracked<Option<Own>>)
     requires at@.addr != 0 ==> own is Some && owns(own, at, own->0.size()),
 {
@@ -312,7 +319,7 @@ pub unsafe extern "C" fn calloc(count: usize, size: usize) -> *mut c_void {
 #[cfg_attr(not(test), unsafe(export_name = "__velc_realloc"))]
 pub unsafe extern "C" fn realloc(p: *mut c_void, size: usize) -> *mut c_void {
     if p.is_null() {
-        return malloc(size, Tracked::assume_new()).cast();
+        return block_for(size).cast();
     }
     // As for `free`. If the result is null the caller keeps the block.
     super::resize_tx::reallocate_live(p.cast(), size, Tracked::assume_new()).cast()
