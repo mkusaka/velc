@@ -369,6 +369,9 @@ src/stdlib/qsort.c:qsort_r	velc-sort/src/lib.rs:qsort_r	30	intended: another alg
 src/stdlib/qsort_nr.c:qsort	velc-sort/src/lib.rs:qsort	0	intended: another algorithm	tests/aarch64/gaps/globs.c	order of equal elements and calls of the comparison differ; C leaves both open
 src/string/aarch64/memcpy.s:memcpy	velc-mem/src/lib.rs:memcpy	10	same	tests/aarch64/gaps/globs.c	
 src/string/aarch64/memset.s:memset	velc-mem/src/lib.rs:memset	12	same	tests/aarch64/gaps/aio.c	
+src/string/x86_64/memcpy.s:memcpy	velc-mem/src/lib.rs:memcpy	5	same	tests/diff/diff.c	run by CI only; velc also allows overlap
+src/string/x86_64/memmove.s:memmove	velc-mem/src/lib.rs:memmove	3	same	tests/diff/diff.c	run by CI only
+src/string/x86_64/memset.s:memset	velc-mem/src/lib.rs:memset	9	same	tests/diff/diff.c	run by CI only; only the low byte of the value counts on both sides
 src/string/bcmp.c:bcmp	velc-mem/src/extra.rs:bcmp	0	same	tests/diff/extra.c	
 src/string/bcopy.c:bcopy	velc-mem/src/extra.rs:bcopy	0	same	tests/diff/extra.c	
 src/string/bzero.c:bzero	velc-mem/src/extra.rs:bzero	0	same	tests/diff/extra.c	

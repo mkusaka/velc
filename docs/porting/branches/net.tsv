@@ -109,9 +109,7 @@ network/proto.c:getprotobyname	crates/velc-protocol/src/standalone.rs:getprotoby
 network/proto.c:getprotobynumber	crates/velc-protocol/src/standalone.rs:getprotobynumber	2	same	tests/aarch64/gaps/texts.c	
 network/recv.c:recv	crates/velc-net/src/sockets.rs:recv	0	same	tests/aarch64/gaps/points.c	
 network/recvfrom.c:recvfrom	crates/velc-net/src/sockets.rs:recvfrom	0	same	tests/aarch64/gaps/points.c	
-network/recvmmsg.c:recvmmsg	crates/velc-msg/src/standalone.rs:recvmmsg	10	same	tests/msg/smoke.c	
 network/recvmsg.c:__convert_scm_timestamps	-	11	intended: only for 32-bit time_t; it returns at once here	none: no counterpart	
-network/recvmsg.c:recvmsg	crates/velc-msg/src/standalone.rs:recvmsg	3	same	tests/msg/smoke.c	
 network/res_init.c:res_init	crates/velc-netdb/src/res_state.rs:res_init	0	same	tests/res-state/fixture.c	
 network/res_mkquery.c:__res_mkquery	crates/velc-net/src/query.rs:__res_mkquery	13	same	tests/aarch64/dns/packets.c tests/aarch64/gaps/bounds.c	
 network/res_msend.c:cleanup	crates/velc-resolver/src/transport.rs:guarded	2	same	tests/aarch64/dns/answers.c tests/aarch64/gaps/resolver.c	
@@ -126,8 +124,6 @@ network/res_send.c:__res_send	crates/velc-resolver/src/query.rs:__res_send	5	sam
 network/res_state.c:__res_state	crates/velc-netdb/src/res_state.rs:__res_state	0	same	tests/res-state/fixture.c	
 network/resolvconf.c:__get_resolv_conf	crates/velc-resolver/src/conf.rs:load	40	same	tests/aarch64/gaps/resolver.c	
 network/send.c:send	crates/velc-net/src/sockets.rs:send	0	same	tests/aarch64/gaps/points.c	
-network/sendmmsg.c:sendmmsg	crates/velc-msg/src/standalone.rs:sendmmsg	5	same	tests/aarch64/gaps/bounds.c	
-network/sendmsg.c:sendmsg	crates/velc-msg/src/standalone.rs:sendmsg	4	same	tests/msg/smoke.c	the C reads past control data whose last header has no space behind it, and crashes for a null pointer with a length (velc: EFAULT)
 network/sendto.c:sendto	crates/velc-net/src/sockets.rs:sendto	0	same	tests/aarch64/gaps/points.c	
 network/serv.c:endservent	crates/velc-netdb/src/reference_empty.rs:endservent	0	same	tests/aarch64/gaps/texts.c	
 network/serv.c:setservent	crates/velc-netdb/src/reference_empty.rs:setservent	0	same	tests/aarch64/gaps/texts.c	

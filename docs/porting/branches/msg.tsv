@@ -1,0 +1,8 @@
+musl	velc	branches	result	test	notes
+network/recvmmsg.c:recvmmsg	crates/velc-msg/src/standalone.rs:recvmmsg	4	same	tests/msg/smoke.c tests/aarch64/gaps/bounds.c	SYS_recvmmsg_time64 does not exist on either target
+network/recvmsg.c:recvmsg	crates/velc-msg/src/standalone.rs:recvmsg	3	same	tests/msg/smoke.c tests/aarch64/gaps/bounds.c	a null message is read by the C and crashes (velc: EFAULT of the kernel)
+network/recvmsg.c:__convert_scm_timestamps	crates/velc-msg/src/standalone.rs:recvmsg	1	same	none: empty	returns at once, because time_t has one size on both targets
+network/sendmmsg.c:sendmmsg	crates/velc-msg/src/standalone.rs:sendmmsg	5	same	tests/aarch64/gaps/bounds.c	
+network/sendmsg.c:sendmsg	crates/velc-msg/src/standalone.rs:sendmsg	6	intended: the padding of a last control header without data is cleared too	tests/aarch64/gaps/bounds.c padding	CMSG_NXTHDR of musl compares with >= and ends one header early, so sendmsg fails with EINVAL if that padding is not zero; a null control pointer with a length crashes the C (velc: EFAULT)
+ipc/msgsnd.c:msgsnd	crates/velc-ipc/src/standalone.rs:msgsnd	0	same	tests/sysvipc/smoke.c	a cancellation point
+ipc/msgrcv.c:msgrcv	crates/velc-ipc/src/standalone.rs:msgrcv	0	same	tests/sysvipc/smoke.c	a cancellation point
