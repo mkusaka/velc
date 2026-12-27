@@ -133,6 +133,13 @@ Chosen differences:
 - `fmal` is correctly rounded where musl's binary128 version is not.
 - `iconv` follows the standard for the four-byte characters of GB18030. musl
   gives other characters after U+D7FF, for example U+3404C for U+10000.
+- `iconv` refuses an unknown escape in ISO-2022-JP with `EILSEQ`. musl adds the
+  second and the third byte, so that `ESC ( 0xC2` counts as `ESC $ B`.
+- `printf` with the flag `0` and a width writes spaces before `%ls`, `%S`, `%lc` and
+  `%C`. This is undefined in C. musl counts the padding but does not write it.
+- `printf` with `%ls`, `%S`, `%lc` or `%C` and a width near `INT_MAX` fails with
+  `EOVERFLOW` before it writes. musl gives the same result and errno after two
+  gigabytes of padding.
 - A timer with `SIGEV_THREAD` runs each call in a new thread, one after the
   other. musl uses one thread for all calls and resets its thread data.
 - `stdatomic.h` is part of the prefix, and headers that only redirect do not
