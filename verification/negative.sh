@@ -38,10 +38,10 @@ for name in ("velc-string/src/verified_find.rs", "velc-mem/src/lib.rs", "velc-so
         assert matcher.count(text)==1
         body=body[:start]+matcher.replace(text,text.replace("Some(pos)", "None"),1)+body[end:]
     if name.startswith("velc-mem") and sys.argv[2]=="transfer":
-        a=body.index('fn memcpy(')
-        b=body.index('fn memmove(',a)
+        a=body.index('fn moving(')
+        b=body.index('fn setting(',a)
         segment=body[a:b]
-        marker="\n    dst\n}"
+        marker="\n    c.dst as *mut c_void\n}"
         assert segment.count(marker)==1
         body=body[:a]+segment.replace(marker, "\n    core::ptr::null_mut()\n}")+body[b:]
     (work/"crates"/name).write_text(body)

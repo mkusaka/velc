@@ -1,6 +1,5 @@
 //! AArch64 machine accessors with the same contracts as raw.rs. Advanced SIMD
-//! is part of the Linux AArch64 base ABI, so level() has a single value and no
-//! feature probe is needed. Caller memory is never converted to references.
+//! is part of the Linux AArch64 base ABI, so no feature probe is needed. Caller memory is never converted to references.
 //!
 //! Vector loads use LDR and never LDP of two Q registers. The pair form is ten
 //! times slower on some Apple cores, and no core loses by two single loads.
@@ -190,13 +189,13 @@ pub(super) unsafe fn byte(p: *const u8) -> u8 {
     value as u8
 }
 
-/// Return the first unequal index, or the block width if all lanes match.
-#[inline(always)]
-pub(super) unsafe fn first(a: *const u8, b: *const u8, width: usize) -> usize {
-    macro_rules! word {
-        ($load:literal, $r:literal, $ty:ty) => {{
+macro_rules! odd {
+    ($name:ident, $load:literal, $r:literal, $ty:ty) => {
+        /// The bytes of two words combined with XOR, the first one in the lowest bits.
+        #[inline(always)]
+        pub(super) unsafe fn $name(a: *const u8, b: *const u8) -> $ty {
             let bits: $ty;
-            // SAFETY: little-endian ordering puts earlier bytes at lower bits.
+            // SAFETY: the caller has checked both words.
             unsafe {
                 asm!(concat!($load, " {x:", $r, "}, [{a}]"),
                      concat!($load, " {y:", $r, "}, [{b}]"),
@@ -204,36 +203,27 @@ pub(super) unsafe fn first(a: *const u8, b: *const u8, width: usize) -> usize {
                      x = out(reg) bits, y = out(reg) _, a = in(reg) a, b = in(reg) b,
                      options(nostack, readonly, preserves_flags));
             }
-            (bits.trailing_zeros() / 8) as usize
-        }};
-    }
-    match width {
-        // SAFETY: width bounds all pointer computations in this function.
-        1 => unsafe { usize::from(byte(a) == byte(b)) },
-        2 => word!("ldrh", "w", u16),
-        4 => word!("ldr", "w", u32),
-        8 => word!("ldr", "x", u64),
-        16 => {
-            let equal: u64;
-            // SAFETY: both 16-byte blocks are complete. Narrowing by four
-            // leaves one nibble per lane in ascending address order.
-            unsafe {
-                asm!("ldr q0, [{a}]", "ldr q1, [{b}]", "cmeq v0.16b, v0.16b, v1.16b",
-                     "shrn v0.8b, v0.8h, #4", "fmov {e}, d0",
-                     a = in(reg) a, b = in(reg) b, e = lateout(reg) equal,
-                     out("v0") _, out("v1") _, options(nostack, readonly, preserves_flags));
-            }
-            ((!equal).trailing_zeros() / 4) as usize
+            bits
         }
-        // SAFETY: width is 64 here. No read outside the block.
-        _ => unsafe { mismatch64(a, b, 0).trailing_zeros() as usize },
-    }
+    };
 }
+odd!(odd2, "ldrh", "w", u16);
+odd!(odd4, "ldr", "w", u32);
+odd!(odd8, "ldr", "x", u64);
 
-/// Advanced SIMD is mandatory, so one level describes every supported CPU.
+/// Four bits for each of 16 bytes, set where they differ, the first in the lowest bits.
 #[inline(always)]
-pub(super) fn level() -> u8 {
-    0
+pub(super) unsafe fn odd16(a: *const u8, b: *const u8) -> u64 {
+    let equal: u64;
+    // SAFETY: both 16-byte blocks are complete. Narrowing by four
+    // leaves one nibble per lane in ascending address order.
+    unsafe {
+        asm!("ldr q0, [{a}]", "ldr q1, [{b}]", "cmeq v0.16b, v0.16b, v1.16b",
+             "shrn v0.8b, v0.8h, #4", "fmov {e}, d0",
+             a = in(reg) a, b = in(reg) b, e = lateout(reg) equal,
+             out("v0") _, out("v1") _, options(nostack, readonly, preserves_flags));
+    }
+    !equal
 }
 
 /// Read all 128 bytes before any store, regardless of direction.
@@ -245,7 +235,7 @@ pub(super) unsafe fn copy128(dst: *mut u8, src: *const u8, _isa: u8) {
 
 /// The least significant set bit identifies the earliest unequal byte.
 #[inline(always)]
-pub(super) unsafe fn mismatch64(a: *const u8, b: *const u8, _isa: u8) -> u64 {
+pub(super) unsafe fn odd64(a: *const u8, b: *const u8) -> u64 {
     let equal: u64;
     // SAFETY: both 64-byte windows are readable. Each lane keeps its own bit
     // of 1,2,4,..,128; three pairwise additions pack them in address order.

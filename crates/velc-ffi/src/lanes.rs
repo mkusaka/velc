@@ -27,6 +27,19 @@ pub(crate) fn first_byte(mask: u64) -> (r: usize)
     r
 }
 
+/// The same for loops that go on from the result, whatever it is.
+#[inline(always)]
+pub(crate) fn first_or_end(mask: u64) -> (r: usize)
+    ensures
+        r <= 16, r < 16 ==> byte_mark(mask, r as int),
+        forall|j: int| 0 <= j < r ==> !#[trigger] byte_mark(mask, j),
+{
+    broadcast use vstd::std_specs::bits::axiom_u64_trailing_zeros;
+    let r = (mask.trailing_zeros() / 4) as usize;
+    proof { byte_marks(mask, r as int); }
+    r
+}
+
 /// As `first_byte` for a block whose first `left` bytes do not count.
 #[inline(always)]
 pub(crate) fn first_byte_from(mask: u64, left: usize) -> (r: usize)

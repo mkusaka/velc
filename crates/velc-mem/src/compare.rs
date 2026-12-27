@@ -2,11 +2,15 @@
 #[cfg(verus_keep_ghost)]
 use super::supported;
 use super::{platform, raw, Span};
+#[cfg(all(verus_keep_ghost, target_arch = "aarch64"))]
+use crate::lanes::byte_mark;
+#[cfg(target_arch = "aarch64")]
+use crate::lanes::{first_byte as first_lane, first_byte_from, first_or_end};
 use vstd::prelude::*;
 
 verus! {
 pub(super) open spec fn eq(c: &Span, i: int) -> bool {
-    (c.mem@)(c.d()+i).bits == (c.mem@)(c.s()+i).bits
+    (c.image())(c.d()+i).bits == (c.image())(c.s()+i).bits
 }
 
 pub(super) open spec fn prefix(c: &Span, n: int) -> bool {
@@ -16,43 +20,332 @@ pub(super) open spec fn prefix(c: &Span, n: int) -> bool {
 pub(super) open spec fn result(c: &Span, r: i32) -> bool {
     (r == 0 && prefix(c, c.n as int)) ||
     (exists |i: int| 0 <= i < c.n && prefix(c, i) && !eq(c, i) &&
-         r == (c.mem@)(c.d()+i).bits as int - (c.mem@)(c.s()+i).bits as int)
+         r == (c.image())(c.d()+i).bits as int - (c.image())(c.s()+i).bits as int)
+}
+
+/// Byte p of each range. Trusted: two loads.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn both(c: &Span, p: usize) -> (r: (u8, u8))
+    requires c.compares(), p < c.n
+    ensures r.0 == (c.image())(c.d() + p).bits, r.1 == (c.image())(c.s() + p).bits
+{
+    // SAFETY: both bytes are readable.
+    unsafe {
+        let (a, b) = (c.dst.add(p), c.src.add(p));
+        (raw::byte(a), raw::byte(b))
+    }
+}
+
+/// Two bytes of each range, combined so that equal bytes give zero.
+///
+/// Trusted, as are the two below: the loads, and that the first byte is the lowest one.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn odd2(c: &Span, p: usize) -> (x: u16)
+    requires c.compares(), p + 2 <= c.n
+    ensures forall |j: u16| j < 2 ==> (#[trigger] eq(c, p + j) == ((x >> (8 * j)) & 0xff == 0))
+{
+    // SAFETY: both windows are readable.
+    unsafe { raw::odd2(c.dst.add(p), c.src.add(p)) }
 }
 
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn block(c: &Span, p: usize, w: usize) -> (r: usize)
-    requires
-        p + w <= c.n, w == 1 || w == 2 || w == 4 || w == 8 || w == 16 || w == 64,
-    ensures
-        r <= w,
-        forall |i:int| p <= i < p + r ==> #[trigger] eq(c, i),
-        r < w ==> !eq(c, p + r),
+unsafe fn odd4(c: &Span, p: usize) -> (x: u32)
+    requires c.compares(), p + 4 <= c.n
+    ensures forall |j: u32| j < 4 ==> (#[trigger] eq(c, p + j) == ((x >> (8 * j)) & 0xff == 0))
 {
-    // SAFETY: both checked windows are valid for w bytes, reads only.
-    unsafe { raw::first(c.dst.add(p), c.src.add(p), w) }
+    // SAFETY: both windows are readable.
+    unsafe { raw::odd4(c.dst.add(p), c.src.add(p)) }
 }
 
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn odd8(c: &Span, p: usize) -> (x: u64)
+    requires c.compares(), p + 8 <= c.n
+    ensures forall |j: u64| j < 8 ==> (#[trigger] eq(c, p + j) == ((x >> (8 * j)) & 0xff == 0))
+{
+    // SAFETY: both windows are readable.
+    unsafe { raw::odd8(c.dst.add(p), c.src.add(p)) }
+}
+
+/// Which of 16 bytes differ.
+///
+/// Trusted: the mask of the machine, with four bits for each byte.
+#[cfg(target_arch = "aarch64")]
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn odd16(c: &Span, p: usize) -> (x: u64)
+    requires c.compares(), p + 16 <= c.n
+    ensures forall |j: int| 0 <= j < 16 ==> (#[trigger] eq(c, p + j) == !byte_mark(x, j))
+{
+    // SAFETY: both windows are readable.
+    unsafe { raw::odd16(c.dst.add(p), c.src.add(p)) }
+}
+
+/// Which of 16 bytes differ.
+///
+/// Trusted: the mask of the machine, with one bit for each byte.
+#[cfg(target_arch = "x86_64")]
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn odd16(c: &Span, p: usize) -> (x: u16)
+    requires c.compares(), p + 16 <= c.n
+    ensures forall |j: u16| j < 16 ==> (#[trigger] eq(c, p + j) == ((x >> j) & 1 == 0))
+{
+    // SAFETY: both windows are readable.
+    unsafe { raw::odd16(c.dst.add(p), c.src.add(p)) }
+}
+
+/// The first of w bytes that differs, or w.
+spec fn earliest(c: &Span, p: int, w: int, r: int) -> bool {
+    0 <= r <= w && (forall |i: int| p <= i < p + r ==> #[trigger] eq(c, i)) && (r < w ==> !eq(c, p + r))
+}
+
+#[inline(always)]
+unsafe fn block2(c: &Span, p: usize) -> (r: usize)
+    requires c.compares(), p + 2 <= c.n
+    ensures earliest(c, p as int, 2, r as int)
+{
+    broadcast use vstd::std_specs::bits::axiom_u16_trailing_zeros;
+    let x = unsafe { odd2(c, p) };
+    let r = (x.trailing_zeros() / 8) as usize;
+    proof {
+        let t = x.trailing_zeros() as u16;
+        assert(eq(c, p + 0u16) == ((x >> (8 * 0u16)) & 0xff == 0));
+        assert forall |i: int| p <= i < p + r implies #[trigger] eq(c, i) by {
+            let j = (i - p) as u16;
+            assert(eq(c, p + j) == ((x >> (8 * j)) & 0xff == 0));
+            assert((x >> (8 * j)) & 0xff == 0) by (bit_vector) requires 8 * j + 8 <= t, t <= 16, x << sub(16, t) == 0;
+        }
+        if r < 2 {
+            assert((x >> (8 * (t / 8))) & 0xff != 0) by (bit_vector) requires t < 16, (x >> t) & 1 == 1;
+            assert(eq(c, p + (t / 8)) == ((x >> (8 * (t / 8))) & 0xff == 0));
+        }
+    }
+    r
+}
+
+#[inline(always)]
+unsafe fn block4(c: &Span, p: usize) -> (r: usize)
+    requires c.compares(), p + 4 <= c.n
+    ensures earliest(c, p as int, 4, r as int)
+{
+    broadcast use vstd::std_specs::bits::axiom_u32_trailing_zeros;
+    let x = unsafe { odd4(c, p) };
+    let r = (x.trailing_zeros() / 8) as usize;
+    proof {
+        let t = x.trailing_zeros();
+        assert forall |i: int| p <= i < p + r implies #[trigger] eq(c, i) by {
+            let j = (i - p) as u32;
+            assert(eq(c, p + j) == ((x >> (8 * j)) & 0xff == 0));
+            assert((x >> (8 * j)) & 0xff == 0) by (bit_vector) requires 8 * j + 8 <= t, t <= 32, x << sub(32, t) == 0;
+        }
+        if r < 4 {
+            assert((x >> (8 * (t / 8))) & 0xff != 0) by (bit_vector) requires t < 32, (x >> t) & 1 == 1;
+            assert(eq(c, p + (t / 8)) == ((x >> (8 * (t / 8))) & 0xff == 0));
+        }
+    }
+    r
+}
+
+#[inline(always)]
+unsafe fn block8(c: &Span, p: usize) -> (r: usize)
+    requires c.compares(), p + 8 <= c.n
+    ensures earliest(c, p as int, 8, r as int)
+{
+    broadcast use vstd::std_specs::bits::axiom_u64_trailing_zeros;
+    let x = unsafe { odd8(c, p) };
+    let r = (x.trailing_zeros() / 8) as usize;
+    proof {
+        let t = x.trailing_zeros() as u64;
+        assert forall |i: int| p <= i < p + r implies #[trigger] eq(c, i) by {
+            let j = (i - p) as u64;
+            assert(eq(c, p + j) == ((x >> (8 * j)) & 0xff == 0));
+            assert((x >> (8 * j)) & 0xff == 0) by (bit_vector) requires 8 * j + 8 <= t, t <= 64, x << sub(64, t) == 0;
+        }
+        if r < 8 {
+            assert((x >> (8 * (t / 8))) & 0xff != 0) by (bit_vector) requires t < 64, (x >> t) & 1 == 1;
+            assert(eq(c, p + (t / 8)) == ((x >> (8 * (t / 8))) & 0xff == 0));
+        }
+    }
+    r
+}
+
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+unsafe fn block16(c: &Span, p: usize) -> (r: usize)
+    requires c.compares(), p + 16 <= c.n
+    ensures earliest(c, p as int, 16, r as int)
+{
+    let x = unsafe { odd16(c, p) };
+    let r = first_or_end(x);
+    proof {
+        assert forall |i: int| p <= i < p + r implies #[trigger] eq(c, i) by {
+            assert(!byte_mark(x, i - p));
+            assert(eq(c, p + (i - p)));
+        }
+        if r < 16 { assert(eq(c, p + r) == !byte_mark(x, r as int)); }
+    }
+    r
+}
+
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+unsafe fn block16(c: &Span, p: usize) -> (r: usize)
+    requires c.compares(), p + 16 <= c.n
+    ensures earliest(c, p as int, 16, r as int)
+{
+    broadcast use vstd::std_specs::bits::axiom_u16_trailing_zeros;
+    let x = unsafe { odd16(c, p) };
+    let t = x.trailing_zeros();
+    proof {
+        assert forall |i: int| p <= i < p + t implies #[trigger] eq(c, i) by {
+            let j = (i - p) as u16;
+            assert((x >> j) & 1 == 0);
+            assert(eq(c, p + j));
+        }
+        if t < 16 { assert(eq(c, p + (t as u16)) == ((x >> (t as u16)) & 1 == 0)); }
+    }
+    t as usize
+}
+
+/// The first of w bytes that differs, or w.
+#[inline(always)]
+unsafe fn block(c: &Span, p: usize, w: usize) -> (r: usize)
+    requires c.compares(), p + w <= c.n, w == 1 || w == 2 || w == 4 || w == 8 || w == 16,
+    ensures earliest(c, p as int, w as int, r as int)
+{
+    // SAFETY: the same windows.
+    unsafe {
+        if w == 1 {
+            let (x, y) = both(c, p);
+            if x == y { 1 } else { 0 }
+        } else if w == 2 { block2(c, p) }
+        else if w == 4 { block4(c, p) }
+        else if w == 8 { block8(c, p) }
+        else { block16(c, p) }
+    }
+}
+
+/// One byte of one of the ranges, whatever the C caller has in it.
+///
+/// Trusted: one load.
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn observed(c: &Span, p: usize, left: bool) -> (v: u8)
-    requires p < c.n,
-    ensures v == (c.mem@)((if left { c.d() } else { c.s() }) + p).bits,
+    requires p < c.n, (c.mem@.readable())((if left { c.d() } else { c.s() }) + p),
+        (if left { c.d() } else { c.s() }) + p <= usize::MAX,
+    ensures v == (c.image())((if left { c.d() } else { c.s() }) + p).bits,
 {
     let a = if left { c.dst.cast_const() } else { c.src };
-    // SAFETY: the address is a checked observed byte inside the span.
+    // SAFETY: the byte is readable.
     unsafe { raw::byte(a.add(p)) }
 }
 
-// The hardware observation trusts only one lane-mask bit per loaded
-// byte pair. Index selection, including the 64 sentinel, is verified below.
+/// The mask has one bit for each of 64 bytes, set if they differ.
+spec fn odd_bits(c: &Span, p: int, bits: u64) -> bool {
+    forall |j: u32| j < 64 ==> (#[trigger] eq(c, p + j) == (((bits >> j) & 1u64) == 0))
+}
+
+/// Trusted: the mask of the machine.
+#[cfg(target_arch = "aarch64")]
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn read_mask64(c: &Span, p: usize, isa: u8) -> (bits:u64)
-    requires p + 64 <= c.n, isa <= 2, supported(isa),
-    ensures forall |j:u32| j < 64 ==> (#[trigger] eq(c, p + j) == (((bits >> j) & 1u64) == 0)),
+unsafe fn read_mask64(c: &Span, p: usize, _isa: u8) -> (bits: u64)
+    requires c.compares(), p + 64 <= c.n
+    ensures odd_bits(c, p as int, bits)
 {
-    unsafe { raw::mismatch64(c.dst.add(p), c.src.add(p), isa) }
+    // SAFETY: both windows are readable.
+    unsafe { raw::odd64(c.dst.add(p), c.src.add(p)) }
+}
+
+/// Trusted: the mask of AVX-512.
+#[cfg(target_arch = "x86_64")]
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn zmm_mask(c: &Span, p: usize) -> (bits: u64)
+    requires c.compares(), p + 64 <= c.n, supported(2)
+    ensures odd_bits(c, p as int, bits)
+{
+    // SAFETY: both windows are readable, and the processor has the instructions.
+    unsafe { raw::zmm_odd64(c.dst.add(p), c.src.add(p)) }
+}
+
+/// Trusted: two masks of AVX2, whose bits are set where the bytes are equal.
+#[cfg(target_arch = "x86_64")]
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn ymm_masks(c: &Span, p: usize) -> (r: (u32, u32))
+    requires c.compares(), p + 64 <= c.n, supported(1)
+    ensures forall |j: u32| j < 32 ==> (#[trigger] eq(c, p + j) == ((r.0 >> j) & 1 == 1)),
+        forall |j: u32| j < 32 ==> (#[trigger] eq(c, p + 32 + j) == ((r.1 >> j) & 1 == 1)),
+{
+    // SAFETY: both windows are readable, and the processor has the instructions.
+    unsafe { raw::ymm_same64(c.dst.add(p), c.src.add(p)) }
+}
+
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+unsafe fn read_mask64(c: &Span, p: usize, isa: u8) -> (bits: u64)
+    requires c.compares(), p + 64 <= c.n, isa <= 2, supported(isa)
+    ensures odd_bits(c, p as int, bits)
+{
+    if isa == 2 {
+        unsafe { zmm_mask(c, p) }
+    } else if isa == 1 {
+        let (lo, hi) = unsafe { ymm_masks(c, p) };
+        let r = !((lo as u64) | ((hi as u64) << 32));
+        proof {
+            assert forall |j: u32| j < 64 implies (#[trigger] eq(c, p + j) == (((r >> j) & 1u64) == 0)) by {
+                if j < 32 {
+                    assert(((r >> j) & 1u64 == 0) == ((lo >> j) & 1 == 1)) by (bit_vector)
+                        requires j < 32, r == !((lo as u64) | ((hi as u64) << 32));
+                } else {
+                    let k = (j - 32) as u32;
+                    assert(((r >> j) & 1u64 == 0) == ((hi >> k) & 1 == 1)) by (bit_vector)
+                        requires 32 <= j < 64, k == sub(j, 32), r == !((lo as u64) | ((hi as u64) << 32));
+                    assert(eq(c, p + 32 + k) == ((hi >> k) & 1 == 1));
+                }
+            }
+        }
+        r
+    } else {
+        // SAFETY: four groups of the window.
+        let a = unsafe { odd16(c, p) };
+        let m0 = a as u64;
+        let b = unsafe { odd16(c, p + 16) };
+        let m1 = b as u64;
+        let d = unsafe { odd16(c, p + 32) };
+        let m2 = d as u64;
+        let e = unsafe { odd16(c, p + 48) };
+        let m3 = e as u64;
+        let r = joined(m0, m1, m2, m3);
+        proof {
+            assert forall |j: u32| j < 64 implies (#[trigger] eq(c, p + j) == (((r >> j) & 1u64) == 0)) by {
+                let k = (j % 16) as u16;
+                let part = if j < 16 { a } else if j < 32 { b } else if j < 48 { d } else { e };
+                let first = p + (j / 16) * 16;
+                assert(first + k == p + j);
+                assert(eq(c, first + k) == ((part >> k) & 1 == 0));
+                assert(((r >> j) & 1u64 == 0) == ((part >> k) & 1 == 0)) by (bit_vector)
+                    requires j < 64, k == j % 16,
+                        part == if j < 16 { a } else if j < 32 { b } else if j < 48 { d } else { e },
+                        r == a as u64 | ((b as u64) << 16) | ((d as u64) << 32) | ((e as u64) << 48);
+            }
+        }
+        r
+    }
+}
+
+/// Four masks of 16 bytes in the order of the bytes.
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn joined(m0: u64, m1: u64, m2: u64, m3: u64) -> (r: u64)
+    ensures r == m0 | (m1 << 16) | (m2 << 32) | (m3 << 48)
+{
+    m0 | (m1 << 16) | (m2 << 32) | (m3 << 48)
 }
 
 #[inline(always)]
@@ -82,7 +375,7 @@ fn decoded(c: &Span, p: usize, bits:u64) -> (r: usize)
 
 #[inline(always)]
 unsafe fn scan64(c: &Span, p:usize, isa:u8)->(r:usize)
-    requires p+64<=c.n,isa<=2,supported(isa),
+    requires c.compares(), p+64<=c.n,isa<=2,supported(isa),
     ensures r<=64,forall |i:int| p<=i<p+r ==> #[trigger] eq(c,i),
             r<64 ==> !eq(c,p+r),
 {
@@ -98,10 +391,11 @@ unsafe fn scan64(c: &Span, p:usize, isa:u8)->(r:usize)
     }
 }
 
+/// Trusted: the machine loads both groups and combines all their differences.
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn equal_group(c: &Span, p: usize, isa: u8) -> (r: bool)
-    requires p + 128 <= c.n, isa <= 2, supported(isa),
+    requires c.compares(), p + 128 <= c.n, isa <= 2, supported(isa),
     ensures r ==> forall |i:int| p <= i < p + 128 ==> #[trigger] eq(c, i),
 {
     // SAFETY: ISA selection is checked by the verified caller.
@@ -110,7 +404,7 @@ unsafe fn equal_group(c: &Span, p: usize, isa: u8) -> (r: bool)
 
 #[inline(always)]
 unsafe fn difference(c: &Span, p: usize) -> (r: i32)
-    requires p < c.n, prefix(c, p as int), !eq(c, p as int),
+    requires c.compares(), p < c.n, prefix(c, p as int), !eq(c, p as int),
     ensures result(c, r),
 {
     // SAFETY: the first unequal byte lies strictly inside both windows.
@@ -125,7 +419,7 @@ unsafe fn difference(c: &Span, p: usize) -> (r: i32)
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
 unsafe fn compare_ends(c: &Span, w: usize) -> (r: i32)
-    requires w == 4 || w == 8, w <= c.n <= 2 * w,
+    requires c.compares(), w == 4 || w == 8, w <= c.n <= 2 * w,
     ensures result(c, r),
 {
     // SAFETY: both blocks fit, and an index below w is inside the span.
@@ -145,7 +439,7 @@ unsafe fn compare_ends(c: &Span, w: usize) -> (r: i32)
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
 unsafe fn compare_short(c: &Span) -> (r: i32)
-    requires c.n < 16,
+    requires c.compares(), c.n < 16,
     ensures result(c, r),
 {
     if c.n == 0 { return 0; }
@@ -156,7 +450,7 @@ unsafe fn compare_short(c: &Span) -> (r: i32)
     }
     let mut p = 0usize;
     while p < c.n
-        invariant p <= c.n, prefix(c, p as int),
+        invariant c.compares(), p <= c.n, prefix(c, p as int),
         decreases c.n - p,
     {
         // SAFETY: byte p is inside both windows.
@@ -170,6 +464,7 @@ unsafe fn compare_short(c: &Span) -> (r: i32)
 
 #[inline(always)]
 pub(super) unsafe fn compare_bytes(c: &Span) -> (r: i32)
+    requires c.compares()
     ensures result(c, r),
 {
     #[cfg(target_arch = "aarch64")]
@@ -181,7 +476,7 @@ pub(super) unsafe fn compare_bytes(c: &Span) -> (r: i32)
     if c.n >= 64 {
         let isa = platform();
         while c.n - p >= 128
-            invariant p <= c.n, prefix(c, p as int), isa <= 2, supported(isa),
+            invariant c.compares(), p <= c.n, prefix(c, p as int), isa <= 2, supported(isa),
             decreases c.n - p,
         {
             // SAFETY: inspect only complete 128-byte groups. A negative
@@ -192,7 +487,7 @@ pub(super) unsafe fn compare_bytes(c: &Span) -> (r: i32)
             p += 128;
         }
         while c.n - p >= 64
-            invariant p <= c.n, prefix(c, p as int), isa <= 2, supported(isa),
+            invariant c.compares(), p <= c.n, prefix(c, p as int), isa <= 2, supported(isa),
             decreases c.n - p,
         {
             // SAFETY: 64 bytes remain in each window and CPU supports isa.
@@ -206,7 +501,7 @@ pub(super) unsafe fn compare_bytes(c: &Span) -> (r: i32)
         }
     }
     while c.n - p >= 16
-        invariant p <= c.n, prefix(c, p as int),
+        invariant c.compares(), p <= c.n, prefix(c, p as int),
         decreases c.n - p,
     {
         // SAFETY: complete 16-byte block.
@@ -219,7 +514,7 @@ pub(super) unsafe fn compare_bytes(c: &Span) -> (r: i32)
         }
     }
     while p < c.n
-        invariant p <= c.n, prefix(c, p as int),
+        invariant c.compares(), p <= c.n, prefix(c, p as int),
         decreases c.n - p,
     {
         let left = c.n - p;
@@ -241,11 +536,23 @@ pub(super) unsafe fn compare_bytes(c: &Span) -> (r: i32)
 
 verus! {
 pub(super) open spec fn hit(c: &Span, pos: int, byte: u8) -> bool {
-    (c.mem@)(c.s() + pos).bits == byte
+    (c.image())(c.s() + pos).bits == byte
 }
 
 pub(super) open spec fn absent(c: &Span, from: int, end: int, byte: u8) -> bool {
     forall |i:int| from <= i < end ==> #[trigger] hit(c, i, byte) == false
+}
+
+/// Every byte before index i, which is in the range, is another one.
+pub(super) open spec fn sought(c: &Span, i: int, byte: u8) -> bool {
+    0 <= i < c.n && absent(c, 0, i, byte)
+}
+
+/// What a search needs: the range can be read up to the first such byte. As in C, the
+/// caller need not have more, so it may give a size that is too large.
+pub(super) open spec fn searches(c: &Span, byte: u8) -> bool {
+    forall |i: int| #[trigger] sought(c, i, byte) ==>
+        0 < c.s() + i < usize::MAX && (c.mem@.readable())(c.s() + i)
 }
 
 /// Skip bytes that are not the wanted one, without a claim about the byte at the
@@ -253,6 +560,7 @@ pub(super) open spec fn absent(c: &Span, from: int, end: int, byte: u8) -> bool 
 #[cfg(not(target_arch = "aarch64"))]
 #[inline(always)]
 unsafe fn skip_absent(c: &Span, byte: u8) -> (r: usize)
+    requires searches(c, byte)
     ensures r <= c.n, absent(c, 0, r as int, byte),
 {
     let _ = (c, byte);
@@ -263,38 +571,75 @@ unsafe fn skip_absent(c: &Span, byte: u8) -> (r: usize)
 #[cfg(target_arch = "aarch64")]
 spec fn room(address: int) -> int { 16 - address % 16 }
 
-/// Observe the rest of the aligned block that holds p. The bytes of the block
-/// outside the span are loaded but do not influence the result.
+/// Which bytes of the aligned block that starts `left` bytes before byte p are the wanted one.
 ///
-/// Trusted: the mask of the machine gives the earliest equal byte, and an
-/// aligned block with one readable byte is readable, because it is in one page.
+/// Trusted: the mask of the machine. Byte p is readable and the block is in one page,
+/// so it can be loaded. Nothing is said of the bytes that the caller did not
+/// promise; they may belong to anybody.
 #[cfg(target_arch = "aarch64")]
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn absent_in_block(c: &Span, p: usize, byte: u8) -> (r: usize)
-    requires p < c.n,
-    ensures r <= room(c.s() + p), p + r <= c.n, absent(c, p as int, p + r, byte),
+unsafe fn key_marks(c: &Span, p: usize, left: usize, byte: u8) -> (mask: u64)
+    requires left < 16, (c.s() + p - left) % 16 == 0, (c.mem@.readable())(c.s() + p),
+        c.s() + p <= usize::MAX,
+    ensures forall |j: int| 0 <= j < 16 && (c.mem@.readable())(c.s() + (p - left) + j) ==>
+        #[trigger] byte_mark(mask, j) == hit(c, p - left + j, byte)
 {
-    let left = (c.src as usize).wrapping_add(p) % 16;
-    // SAFETY: p is readable, so the block is. A wrapping offset is used since
-    // the block may start before the object.
-    let mask = unsafe { raw::equal_mask16(c.src.wrapping_add(p).wrapping_sub(left), byte) } >> (4 * left);
-    let r = if mask == 0 { 16 - left } else { (mask.trailing_zeros() / 4) as usize };
-    if r < c.n - p { r } else { c.n - p }
+    // SAFETY: an aligned block with a readable byte. A wrapping offset is used since it
+    // may start before the object.
+    unsafe { raw::equal_mask16(c.src.wrapping_add(p).wrapping_sub(left), byte) }
+}
+
+/// The bytes are looked at in order, and one that is not the wanted one lets the next
+/// one be read.
+#[cfg(target_arch = "aarch64")]
+proof fn absent_marks(c: &Span, byte: u8, mask: u64, first: int, from: int, to: int)
+    requires searches(c, byte), 0 <= from, first <= from <= to <= first + 16, to <= c.n,
+        absent(c, 0, from, byte),
+        forall |j: int| 0 <= j < 16 && (c.mem@.readable())(c.s() + first + j) ==>
+            #[trigger] byte_mark(mask, j) == hit(c, first + j, byte),
+        forall |j: int| from - first <= j < to - first ==> !#[trigger] byte_mark(mask, j),
+    ensures absent(c, 0, to, byte)
+    decreases to - from
+{
+    if from < to {
+        assert(sought(c, from, byte));
+        assert(!byte_mark(mask, from - first));
+        absent_marks(c, byte, mask, first, from + 1, to);
+    }
+}
+
+/// Pass over the rest of the aligned block that holds p.
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+unsafe fn absent_in_block(c: &Span, p: usize, byte: u8) -> (r: usize)
+    requires searches(c, byte), p < c.n, absent(c, 0, p as int, byte),
+    ensures r <= room(c.s() + p), p + r <= c.n, absent(c, 0, p + r, byte),
+{
+    proof { assert(sought(c, p as int, byte)); }
+    let left = (c.src.addr() + p) % 16;
+    let ghost first = p - left;
+    // SAFETY: the block holds byte p.
+    let mask = unsafe { key_marks(c, p, left, byte) };
+    let r = first_byte_from(mask, left);
+    let r = if r < c.n - p { r } else { c.n - p };
+    proof { absent_marks(c, byte, mask, first, p as int, p + r); }
+    r
 }
 
 /// As absent_in_block for a whole block inside the span.
 #[cfg(target_arch = "aarch64")]
-#[verifier::external_body]
 #[inline(always)]
 unsafe fn absent16(c: &Span, p: usize, byte: u8) -> (r: usize)
-    requires p + 16 <= c.n, (c.s() + p) % 16 == 0,
-    ensures r <= 16, absent(c, p as int, p + r, byte),
+    requires searches(c, byte), p + 16 <= c.n, (c.s() + p) % 16 == 0, absent(c, 0, p as int, byte),
+    ensures r <= 16, absent(c, 0, p + r, byte),
 {
-    // SAFETY: the block is aligned. Bytes after the first equal byte may be
-    // unreadable for the C caller, but they are in the same page as byte p.
-    let mask = unsafe { raw::equal_mask16(c.src.wrapping_add(p), byte) };
-    if mask == 0 { 16 } else { (mask.trailing_zeros() / 4) as usize }
+    proof { assert(sought(c, p as int, byte)); }
+    // SAFETY: the block starts with byte p.
+    let mask = unsafe { key_marks(c, p, 0, byte) };
+    let r = first_lane(mask);
+    proof { absent_marks(c, byte, mask, p as int, p as int, p + r); }
+    r
 }
 
 /// The blocks are read in order and none after the first equal byte, so that a
@@ -302,6 +647,7 @@ unsafe fn absent16(c: &Span, p: usize, byte: u8) -> (r: usize)
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
 unsafe fn skip_absent(c: &Span, byte: u8) -> (r: usize)
+    requires searches(c, byte)
     ensures r <= c.n, absent(c, 0, r as int, byte),
 {
     if c.n == 0 { return 0; }
@@ -310,7 +656,7 @@ unsafe fn skip_absent(c: &Span, byte: u8) -> (r: usize)
     let mut p = unsafe { absent_in_block(c, 0, byte) };
     if p < whole { return p; }
     while c.n - p >= 16
-        invariant p <= c.n, (c.s() + p) % 16 == 0, absent(c, 0, p as int, byte),
+        invariant searches(c, byte), p <= c.n, (c.s() + p) % 16 == 0, absent(c, 0, p as int, byte),
         decreases c.n - p,
     {
         // SAFETY: a whole aligned block remains and no byte before p is equal.
@@ -333,15 +679,17 @@ unsafe fn skip_absent(c: &Span, byte: u8) -> (r: usize)
 /// On a hit no observation is made beyond the first matching byte.
 #[inline(always)]
 pub(super) unsafe fn first_byte(c: &Span, byte: u8) -> (r: usize)
+    requires searches(c, byte)
     ensures r <= c.n, absent(c, 0, r as int, byte),
             r < c.n ==> hit(c, r as int, byte)
 {
     // SAFETY: the same span; nothing after the first equal byte is needed.
     let mut i = unsafe { skip_absent(c, byte) };
     while i < c.n
-        invariant i <= c.n, absent(c, 0, i as int, byte),
+        invariant searches(c, byte), i <= c.n, absent(c, 0, i as int, byte),
         decreases c.n - i,
     {
+        proof { assert(sought(c, i as int, byte)); }
         let b = unsafe { observed(c, i, false) };
         if b == byte { return i; }
         proof { assert(absent(c, 0, i + 1, byte)); }
@@ -353,6 +701,7 @@ pub(super) unsafe fn first_byte(c: &Span, byte: u8) -> (r: usize)
 #[cfg(not(target_arch = "aarch64"))]
 #[inline(always)]
 unsafe fn skip_absent_back(c: &Span, byte: u8) -> (r: usize)
+    requires c.reads(c.s())
     ensures r <= c.n, absent(c, r as int, c.n as int, byte),
 {
     let _ = byte;
@@ -365,8 +714,8 @@ unsafe fn skip_absent_back(c: &Span, byte: u8) -> (r: usize)
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn group_absent(c: &Span, p: usize, byte: u8) -> (r: bool)
-    requires p + 16 <= c.n,
-    ensures r ==> absent(c, p as int, p + 16, byte),
+    requires c.reads(c.s()), p + 16 <= c.n,
+    ensures r == absent(c, p as int, p + 16, byte),
 {
     // SAFETY: the whole span is readable for the functions that scan it backward.
     unsafe { raw::equal_mask16(c.src.add(p), byte) == 0 }
@@ -376,11 +725,12 @@ unsafe fn group_absent(c: &Span, p: usize, byte: u8) -> (r: bool)
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
 unsafe fn skip_absent_back(c: &Span, byte: u8) -> (r: usize)
+    requires c.reads(c.s())
     ensures r <= c.n, absent(c, r as int, c.n as int, byte),
 {
     let mut i = c.n;
     while i >= 16
-        invariant i <= c.n, absent(c, i as int, c.n as int, byte),
+        invariant c.reads(c.s()), i <= c.n, absent(c, i as int, c.n as int, byte),
         decreases i,
     {
         // SAFETY: 16 bytes remain before i.
@@ -392,6 +742,7 @@ unsafe fn skip_absent_back(c: &Span, byte: u8) -> (r: usize)
 
 #[inline(always)]
 pub(super) unsafe fn last_byte(c: &Span, byte: u8) -> (r: usize)
+    requires c.reads(c.s())
     ensures r <= c.n,
         r == c.n ==> absent(c, 0, c.n as int, byte),
         r < c.n ==> hit(c, r as int, byte) && absent(c, r + 1, c.n as int, byte),
@@ -399,7 +750,7 @@ pub(super) unsafe fn last_byte(c: &Span, byte: u8) -> (r: usize)
     // SAFETY: the same span.
     let mut i = unsafe { skip_absent_back(c, byte) };
     while i > 0
-        invariant i <= c.n, absent(c, i as int, c.n as int, byte),
+        invariant c.reads(c.s()), i <= c.n, absent(c, i as int, c.n as int, byte),
         decreases i,
     {
         i -= 1;

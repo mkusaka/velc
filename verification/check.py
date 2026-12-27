@@ -12,7 +12,6 @@ ROOT = Path(__file__).resolve().parents[1]
 # A review tripwire, not a proof that unannotated code is verified. In
 # particular the raw instruction wrappers (except the proved mask composers) and C adapters are outside the verus! regions.
 TRUST = {
-    "mem": {"platform", "associate"},
     "extent": {"element", "load"},
     "wide": {"ordered"},
     "verified_scan": {"observe"},
@@ -23,19 +22,23 @@ TRUST = {
     "path": {"literal"},
     "scans": {"model", "read", "fill_byte"},
     "verified_copy": {"put", "put_zeros"},
-    "extra": {"store_barrier"},
     "transfer": {"pair", "disjoint_rep", "fixed"},
     "fill": {"pair", "fill_rep"},
-    "compare": {"read_mask64", "block", "observed", "equal_group"},
+    "compare": {"both", "odd2", "odd4", "odd8", "observed", "equal_group"},
 }
 # Bodies that only the AArch64 build compiles.
 AARCH64 = {
     "mem": {"unlikely"},
-    "compare": {"absent_in_block", "absent16", "group_absent"},
+    "compare": {"odd16", "read_mask64", "key_marks", "group_absent"},
     "verified_copy": {"put_windows"},
     "verified_find": {"both_marks"},
     "verified_scan": {"quiet_marks", "stop_marks", "group_lacks"},
     "wide": {"zero_marks", "move4"},
+}
+# The same for x86-64.
+X86_64 = {
+    "mem": {"identify", "saved_state", "remembered", "remember"},
+    "compare": {"odd16", "zmm_mask", "ymm_masks"},
 }
 
 
@@ -48,12 +51,15 @@ def scan():
         no_line_comments = re.sub(r"//[^\n]*", "", code)
         if re.search(r"\b(?:admit|assume|assume_specification|axiom)\s*[(<\[]", no_line_comments):
             raise SystemExit(f"unexpected axiom or assumption in {path}")
-        trusted = re.findall(r"""(#\[cfg\(target_arch\s*=\s*"aarch64"\)\]\s*)?#\[verifier::external_body\]\s*(?:#\[[^\]]+\]\s*)*"""
+        trusted = re.findall(r"""(?:#\[cfg\((?:all\()?target_arch\s*=\s*"(\w+)"[^\]]*\)\]\s*)?#\[verifier::external_body\]\s*(?:#\[[^\]]+\]\s*)*"""
                              r"(?:pub(?:\([^)]*\))?\s+)?(?:unsafe\s+)?fn\s+(\w+)", code)
         stem = path.parent.parent.name.removeprefix("velc-") if path.stem == "lib" else path.stem
-        expected = {("", name) for name in TRUST.get(stem, ())} | {("aarch64", name) for name in AARCH64.get(stem, ())}
-        found = {("aarch64" if only else "", name) for only, name in trusted}
-        if found != expected or len(trusted) != code.count("verifier::external_body"):
+        expected = {("", name) for name in TRUST.get(stem, ())} | {("aarch64", name) for name in AARCH64.get(stem, ())} \
+            | {("x86_64", name) for name in X86_64.get(stem, ())}
+        found = set(trusted)
+        # The right to the memory of a call, whose content only trusted bodies know.
+        opaque = len(re.findall(r"#\[verifier::external_body\]\s*#\[allow\(dead_code\)\]\s*tracked struct Memory\b", code))
+        if found != expected or opaque != (stem == "mem") or len(trusted) + opaque != code.count("verifier::external_body"):
             raise SystemExit(f"review trusted operations in {path}: {sorted(found ^ expected)}")
 
 
@@ -70,17 +76,17 @@ if data["verus"]["commit"] != "c2ee7483d80a0141c54b29955b53c1b4f8774bf6":
     raise SystemExit(f"unreviewed verifier version: {data['verus']}")
 required = ("transfer::move_bytes", "transfer::forward", "transfer::backward",
             "transfer::window", "fill::set_bytes", "compare::compare_bytes", "compare::difference", "compare::scan64", "compare::decoded",
-            "compare::first_byte", "compare::last_byte", "raw::sse_mask", "raw::avx_mask")
+            "compare::block", "compare::read_mask64", "compare::first_byte", "compare::last_byte")
 missing = ["velc::memory::" + name for name in required
            if "velc::memory::" + name not in data["func-details"]]
 missing.extend("velc::strings::verified_scan::"+name for name in ("length","compare","find_first","find_last","scan_set","compare_versions")
                if "velc::strings::verified_scan::"+name not in data["func-details"])
 missing.extend("velc::strings::verified_copy::"+name for name in ("copy","copy_fit","cat_fit","cat_bound","place_known","mark_token")
                if "velc::strings::verified_copy::"+name not in data["func-details"])
-missing.extend("velc::memory::"+name for name in ("memcpy","memmove","memset","memcmp")
+missing.extend("velc::memory::"+name for name in ("platform","moving","setting","comparing")
                if "velc::memory::"+name not in data["func-details"])
 missing.extend("velc::memory::extra::"+name for name in
-               ("memchr","memrchr","memccpy","mempcpy","bcmp","bcopy","bzero","explicit_bzero")
+               ("searching",)
                if "velc::memory::extra::"+name not in data["func-details"])
 for mod, funcs in {
     "errors": "text_index render",
@@ -127,5 +133,5 @@ missing.extend("velc::"+fullname for fullname in (
 if missing:
     raise SystemExit(f"missing verifier items: {missing}")
 print(f"Verus {data['verus']['version']} verified={summary['verified']} errors=0; "
-      f"checked core present, {sum(map(len, TRUST.values()))} explicit trusted operations")
+      f"checked core present, {sum(map(len, TRUST.values()))} common explicit trusted operations")
 

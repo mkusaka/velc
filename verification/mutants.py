@@ -521,8 +521,47 @@ ROWS = [
     ("posix", "checks.rs", "rename_plan", "if flags==0{264}", "if flags!=0{264}"),
     ("posix", "checks.rs", "rename_plan", "newfd as usize,new,flags as usize)", "newfd as usize,old,flags as usize)"),
     ("core", MEM + "extra.rs", "byte_position", "p.with_addr(", "core::ptr::null_mut::<c_void>().with_addr("),
-    ("core", MEM + "extra.rs", "copy_through", "transfer_prefix(c.dst,c.src,count,",
-     "transfer_prefix(c.dst,c.src,count.saturating_sub(1),"),
+    ("core", MEM + "extra.rs", "copy_through", "transfer_prefix(dst, src, count,",
+     "transfer_prefix(dst, src, count.saturating_sub(1),"),
+    # memccpy may not touch either array behind the byte that it looks for.
+    ("core", MEM + "extra.rs", "copy_through", "transfer_prefix(dst, src, count,", "transfer_prefix(dst, src, n,"),
+    # One right to all the memory of a call: a store changes what a later load gives, and
+    # nothing is loaded or stored that the caller did not promise.
+    ("core", MEM + "compare.rs", None, "/// The first of w bytes that differs, or w.\nspec", """unsafe fn stale(c: &mut Span) -> (r: u8)
+    requires old(c).copies(), old(c).compares(), old(c).n == 1
+    ensures r == (old(c).image())(old(c).d()).bits
+{
+    unsafe { super::transfer::move_bytes(c); observed(&*c, 0, true) }
+}
+/// The first of w bytes that differs, or w.
+spec"""),
+    ("core", MEM + "compare.rs", None, "/// The first of w bytes that differs, or w.\nspec", """unsafe fn stale(c: &mut Span) -> (r: u8)
+    requires old(c).copies(), old(c).compares(), old(c).n == 1
+    ensures r == (old(c).image())(old(c).d()).bits
+{
+    unsafe { super::fill::set_bytes(c, 7); observed(&*c, 0, true) }
+}
+/// The first of w bytes that differs, or w.
+spec"""),
+    ("core", MEM + "compare.rs", None, "/// The first of w bytes that differs, or w.\nspec", """unsafe fn unpromised(c: &Span) -> (r: u8)
+    requires c.n == 1
+{
+    unsafe { observed(c, 0, false) }
+}
+/// The first of w bytes that differs, or w.
+spec"""),
+    ("core", MEM + "fill.rs", None, "/// Smallest fill that goes", """unsafe fn unpromised(c: &mut Span)
+    requires old(c).n == 1, old(c).reads(old(c).d())
+{
+    unsafe { pair(c, 0, 1, 1, 0) }
+}
+/// Smallest fill that goes"""),
+    ("core", MEM + "transfer.rs", "move_bytes", "n >= BULK && (d >= s || s - d >= n)", "n >= BULK && (d >= s || s - d >= 1)"),
+    ("core", MEM + "compare.rs", "first_byte", "if b == byte { return i; }", ""),
+    ("core", MEM + "compare.rs", "block2", "x.trailing_zeros() / 8", "x.trailing_zeros() / 4"),
+    ("core", MEM + "compare.rs", "block4", "x.trailing_zeros() / 8", "x.leading_zeros() / 8"),
+    ("core", MEM + "compare.rs", "block8", "x.trailing_zeros() / 8", "x.trailing_zeros() / 16"),
+    ("core", MEM + "lib.rs", "moving", "c.dst as *mut c_void", "c.src as *mut c_void"),
     ("core", MEM + "compare.rs", "decoded", "bits.trailing_zeros()", "bits.leading_zeros()"),
     ("core", STRING + "verified_copy.rs", None, "/// Trusted: the machine stores exactly the bytes of a range",
      """unsafe fn stale(p: *mut u8, Tracked(m): Tracked<&mut Extent<u8>>, Ghost(v): Ghost<Seq<u8>>) -> (b: u8)
@@ -986,8 +1025,14 @@ ROWS = [
 X86_64_ROWS = [
     ("strtod", "lib.rs", "strict_exp", "{strict&&marker==next}", "{false}"),
     ("strtod", "lib.rs", "strict_exp", "{strict&&marker==next}", "{marker==next}"),
-    ("core", MEM + "raw.rs", "avx_mask", "let r=!((lo as u64)|((hi as u64)<<32));",
-     "let r=!((hi as u64)|((lo as u64)<<32));"),
+    ("core", MEM + "compare.rs", "read_mask64/2", "let r = !((lo as u64) | ((hi as u64) << 32));",
+     "let r = !((hi as u64) | ((lo as u64) << 32));"),
+    ("core", MEM + "compare.rs", "read_mask64/2", "joined(m0, m1, m2, m3)", "joined(m1, m0, m2, m3)"),
+    # An instruction that the processor or the kernel does not have.
+    ("core", MEM + "lib.rs", "detect", "identify(0).0 >= 7 && ", ""),
+    ("core", MEM + "lib.rs", "detect", " && identify(1).2 & 0x1c00_0000 == 0x1c00_0000", ""),
+    ("core", MEM + "lib.rs", "detect", "xcr0 & 6 == 6 && ", ""),
+    ("core", MEM + "lib.rs", "detect", "flags & 0x4001_0000 == 0x4001_0000", "flags & 0x4001_0000 != 0"),
     ("execpath", "variadic.rs", "lane/1", "(false,n-4)", "(false,n-3)"),
     ("posix", "posix.rs", "normalize_stat/2", "reserved:[0;3],..s", "reserved:[0;3],ino:0,..s"),
     ("rt", "startup_checks.rs", "refresh_window", "tp-image!=offset", "tp-image==offset"),
@@ -1000,6 +1045,12 @@ AARCH64_ROWS = [
     ("core", MEM + "compare.rs", "compare_short", "c.n >= 8 { return compare_ends(c, 8)",
      "c.n >= 8 { return compare_ends(c, 4)"),
     ("core", MEM + "compare.rs", "skip_absent/2", "p += 16;", "p += 32;"),
+    # A block behind the first equal byte may belong to nobody.
+    ("core", MEM + "compare.rs", "skip_absent/2", "if p < whole { return p; }", ""),
+    ("core", MEM + "compare.rs", "absent_in_block", "if r < c.n - p { r } else { c.n - p }", "r"),
+    ("core", MEM + "compare.rs", "absent_in_block", "first_byte_from(mask, left)", "first_lane(mask)"),
+    ("core", MEM + "compare.rs", "absent16", "key_marks(c, p, 0, byte)", "key_marks(c, p + 1, 0, byte)"),
+    ("core", "velc-ffi/src/lanes.rs", "first_or_end", "/ 4", "/ 8"),
     ("core", MEM + "compare.rs", "skip_absent/2", "if r < 16 { return p + r; }", ""),
     ("core", MEM + "compare.rs", "skip_absent_back/2", "return i; }", "return i - 16; }"),
     ("core", MEM + "transfer.rs", "small", "n <= 64 { pair(c, 0, n, 32)", "n <= 65 { pair(c, 0, n, 32)"),

@@ -127,7 +127,7 @@ pub(super) unsafe fn byte(p: *const u8) -> u8 {
 }
 
 #[inline(always)]
-unsafe fn mismatch16(a: *const u8, b: *const u8) -> u16 {
+pub(super) unsafe fn odd16(a: *const u8, b: *const u8) -> u16 {
     let equal: u32;
     // SAFETY: both ranges contain a complete unaligned 16-byte block.
     unsafe {
@@ -141,115 +141,45 @@ unsafe fn mismatch16(a: *const u8, b: *const u8) -> u16 {
     !equal as u16
 }
 
-use vstd::prelude::*;
-verus! {
-// Preserve the exact low-to-high byte order of four independent SSE2 masks.
-#[inline(always)]
-fn sse_mask(m0:u64,m1:u64,m2:u64,m3:u64)->(r:u64)
- requires m0<=0xffff,m1<=0xffff,m2<=0xffff,m3<=0xffff,
- ensures r&0xffff==m0, (r>>16)&0xffff==m1,
-         (r>>32)&0xffff==m2, r>>48==m3,
-{
- let r=m0|(m1<<16)|(m2<<32)|(m3<<48);
- assert(r&0xffff==m0 && (r>>16)&0xffff==m1 &&
-        (r>>32)&0xffff==m2 && r>>48==m3) by(bit_vector)
-   requires m0<=0xffff,m1<=0xffff,m2<=0xffff,m3<=0xffff,
-     r==m0|(m1<<16)|(m2<<32)|(m3<<48);
- r
-}
-// Invert the equality masks without exchanging the two AVX2 vectors.
-#[inline(always)]
-fn avx_mask(lo:u32,hi:u32)->(r:u64)
- ensures r as u32==!lo, (r>>32) as u32==!hi,
-{
- let r=!((lo as u64)|((hi as u64)<<32));
- assert(r as u32==!lo && (r>>32) as u32==!hi) by(bit_vector)
-    requires r==!((lo as u64)|((hi as u64)<<32));
- r
-}
-}
-
-/// Return the first unequal index, or the block width if all lanes match.
-#[inline(always)]
-pub(super) unsafe fn first(a: *const u8, b: *const u8, width: usize) -> usize {
-    macro_rules! word {
-        ($r:literal, $ty:ty) => {{
+macro_rules! odd {
+    ($name:ident, $r:literal, $ty:ty) => {
+        /// The bytes of two words combined with XOR, the first one in the lowest bits.
+        #[inline(always)]
+        pub(super) unsafe fn $name(a: *const u8, b: *const u8) -> $ty {
             let bits: $ty;
-            // SAFETY: little-endian ordering puts earlier bytes at lower bits.
+            // SAFETY: the caller has checked both words.
             unsafe {
                 asm!(concat!("mov {x:", $r, "}, [{a}]"),
                      concat!("xor {x:", $r, "}, [{b}]"),
                      x = out(reg) bits, a = in(reg) a, b = in(reg) b,
                      options(nostack, readonly));
             }
-            (bits.trailing_zeros() / 8) as usize
-        }};
-    }
-    match width {
-        // SAFETY: width bounds all pointer computations in this function.
-        1 => unsafe { usize::from(byte(a) == byte(b)) },
-        2 => word!("x", u16),
-        4 => word!("e", u32),
-        8 => word!("r", u64),
-        // SAFETY: width is 16 or 64 here.
-        16 => unsafe { mismatch16(a, b).trailing_zeros() as usize },
-        // SAFETY: four complete 16-byte groups. No read outside the block.
-        _ => unsafe { sse_mismatch64(a, b).trailing_zeros() as usize },
-    }
-}
-
-#[inline(always)]
-unsafe fn sse_mismatch64(a: *const u8, b: *const u8) -> u64 {
-    unsafe {
-        let m0 = u64::from(mismatch16(a, b));
-        let m1 = u64::from(mismatch16(a.add(16), b.add(16)));
-        let m2 = u64::from(mismatch16(a.add(32), b.add(32)));
-        let m3 = u64::from(mismatch16(a.add(48), b.add(48)));
-        sse_mask(m0, m1, m2, m3)
-    }
-}
-
-/// Return a *capability level* rather than assuming the build host ISA.
-/// 0: SSE2; 1: AVX2 with XMM/YMM state; 2: also AVX-512F+BW with masks/ZMM.
-/// The process's visible CPU features must be uniform and stable. A racing
-/// first caller may repeat CPUID; no shared mutable data is published.
-#[inline(always)]
-pub(super) fn level() -> u8 {
-    #[cfg(velc_sse2)]
-    {
-        0
-    }
-    #[cfg(not(velc_sse2))]
-    {
-        use core::sync::atomic::{AtomicU8, Ordering};
-        static STATE: AtomicU8 = AtomicU8::new(255);
-        match STATE.load(Ordering::Relaxed) {
-            255 => detect(&STATE),
-            n => n,
+            bits
         }
-    }
+    };
 }
+odd!(odd2, "x", u16);
+odd!(odd4, "e", u32);
+odd!(odd8, "r", u64);
 
-#[cold]
+/// The level that was found, or 255. No shared mutable data is published with it.
 #[cfg(not(velc_sse2))]
-fn detect(state: &core::sync::atomic::AtomicU8) -> u8 {
-    use core::arch::x86_64::{__cpuid, __cpuid_count, _xgetbv};
-    const XSAVE: u32 = (1 << 26) | (1 << 27) | (1 << 28);
-    const F_BW: u32 = (1 << 16) | (1 << 30);
-    let mut selected = 0;
-    if __cpuid(0).eax >= 7 && __cpuid(1).ecx & XSAVE == XSAVE {
-        // SAFETY: XGETBV requires XSAVE and OSXSAVE, tested before use.
-        let xcr0 = unsafe { _xgetbv(0) };
-        let flags = __cpuid_count(7, 0).ebx;
-        if xcr0 & 6 == 6 && flags & (1 << 5) != 0 {
-            selected = 1;
-            if !cfg!(velc_avx2_max) && xcr0 & 0xe6 == 0xe6 && flags & F_BW == F_BW {
-                selected = 2;
-            }
-        }
-    }
-    state.store(selected, core::sync::atomic::Ordering::Relaxed);
-    selected
+pub(super) static LEVEL: core::sync::atomic::AtomicU8 = core::sync::atomic::AtomicU8::new(255);
+
+/// EAX, EBX and ECX.
+#[cfg(not(velc_sse2))]
+#[inline(always)]
+pub(super) fn cpuid(leaf: u32) -> (u32, u32, u32) {
+    let r = core::arch::x86_64::__cpuid_count(leaf, 0);
+    (r.eax, r.ebx, r.ecx)
+}
+
+/// # Safety
+/// The processor has XGETBV, and the kernel uses it.
+#[cfg(not(velc_sse2))]
+#[inline(always)]
+pub(super) unsafe fn xcr0() -> u64 {
+    unsafe { core::arch::x86_64::_xgetbv(0) }
 }
 
 /// Read the first and second half before any store, regardless of direction.
@@ -283,44 +213,42 @@ pub(super) unsafe fn copy128(dst: *mut u8, src: *const u8, isa: u8) {
     }
 }
 
-/// The least significant set bit identifies the earliest unequal byte.
-/// No overread or conditional masked fault suppression is needed.
+/// One bit for each of 64 bytes, set where they differ, the first in the lowest bit.
 #[inline(always)]
-pub(super) unsafe fn mismatch64(a: *const u8, b: *const u8, isa: u8) -> u64 {
-    if isa == 2 {
-        let neq: u64;
-        // SAFETY: 64-byte windows; AVX-512F, AVX-512BW and OS state checked.
-        unsafe {
-            asm!(
-                "vmovdqu64 zmm16, [{a}]", "vpcmpneqb k1, zmm16, [{b}]",
-                "kmovq {neq}, k1",
-                a=in(reg) a, b=in(reg) b, neq=lateout(reg) neq,
-                out("zmm16") _, out("k1") _, options(nostack, readonly, preserves_flags)
-            );
-        }
-        neq
-    } else if isa == 1 {
-        let lo: u32;
-        let hi: u32;
-        // SAFETY: two bounded AVX2 lanes, XCR0 contains both XMM and YMM.
-        unsafe {
-            asm!(
-                "vmovdqu ymm0, [{a}]", "vmovdqu ymm1, [{a}+32]",
-                "vpcmpeqb ymm0, ymm0, [{b}]", "vpcmpeqb ymm1, ymm1, [{b}+32]",
-                "vpmovmskb {lo:e}, ymm0", "vpmovmskb {hi:e}, ymm1", "vzeroupper",
-                a=in(reg) a, b=in(reg) b, lo=lateout(reg) lo, hi=lateout(reg) hi,
-                out("ymm0") _, out("ymm1") _, out("ymm2") _, out("ymm3") _,
-                out("ymm4") _, out("ymm5") _, out("ymm6") _, out("ymm7") _,
-                out("ymm8") _, out("ymm9") _, out("ymm10") _, out("ymm11") _,
-                out("ymm12") _, out("ymm13") _, out("ymm14") _, out("ymm15") _,
-                options(nostack, readonly, preserves_flags)
-            );
-        }
-        avx_mask(lo, hi)
-    } else {
-        // SAFETY: caller has checked both 64-byte windows.
-        unsafe { sse_mismatch64(a, b) }
+pub(super) unsafe fn zmm_odd64(a: *const u8, b: *const u8) -> u64 {
+    let neq: u64;
+    // SAFETY: 64-byte windows; AVX-512F, AVX-512BW and OS state checked.
+    unsafe {
+        asm!(
+            "vmovdqu64 zmm16, [{a}]", "vpcmpneqb k1, zmm16, [{b}]",
+            "kmovq {neq}, k1",
+            a=in(reg) a, b=in(reg) b, neq=lateout(reg) neq,
+            out("zmm16") _, out("k1") _, options(nostack, readonly, preserves_flags)
+        );
     }
+    neq
+}
+
+/// The same with AVX2, but in two halves and with the bits set where the bytes are equal.
+#[inline(always)]
+pub(super) unsafe fn ymm_same64(a: *const u8, b: *const u8) -> (u32, u32) {
+    let lo: u32;
+    let hi: u32;
+    // SAFETY: two bounded AVX2 lanes, XCR0 contains both XMM and YMM.
+    unsafe {
+        asm!(
+            "vmovdqu ymm0, [{a}]", "vmovdqu ymm1, [{a}+32]",
+            "vpcmpeqb ymm0, ymm0, [{b}]", "vpcmpeqb ymm1, ymm1, [{b}+32]",
+            "vpmovmskb {lo:e}, ymm0", "vpmovmskb {hi:e}, ymm1", "vzeroupper",
+            a=in(reg) a, b=in(reg) b, lo=lateout(reg) lo, hi=lateout(reg) hi,
+            out("ymm0") _, out("ymm1") _, out("ymm2") _, out("ymm3") _,
+            out("ymm4") _, out("ymm5") _, out("ymm6") _, out("ymm7") _,
+            out("ymm8") _, out("ymm9") _, out("ymm10") _, out("ymm11") _,
+            out("ymm12") _, out("ymm13") _, out("ymm14") _, out("ymm15") _,
+            options(nostack, readonly, preserves_flags)
+        );
+    }
+    (lo, hi)
 }
 
 /// Aggregate equality, localizing only if the entire group wasn't equal.
@@ -367,7 +295,7 @@ pub(super) unsafe fn equal128(a: *const u8, b: *const u8, isa: u8) -> bool {
             let mut bad = 0u16;
             let mut i = 0usize;
             while i < 128 {
-                bad |= mismatch16(a.add(i), b.add(i));
+                bad |= odd16(a.add(i), b.add(i));
                 i += 16;
             }
             bad == 0

@@ -28,8 +28,6 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-dup/src/standalone.rs": "strdup strndup",
     "crates/velc-integer/src/lib.rs": "abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll swab",
     "crates/velc-ctype/src/lib.rs": "isalnum isalpha isascii isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper toascii __isalnum_l __isalpha_l __isblank_l __iscntrl_l __isdigit_l __isgraph_l __islower_l __isprint_l __ispunct_l __isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l",
-    "crates/velc-mem/src/lib.rs": "memcpy memmove memset memcmp",
-    "crates/velc-mem/src/extra.rs": "memchr memrchr memccpy mempcpy bzero bcopy bcmp explicit_bzero",
     "crates/velc-wintparse/src/standalone.rs": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
     "crates/velc-intparse/src/standalone.rs": "atoi atol atoll strtol strtoll strtoul strtoull strtoimax strtoumax",
 }
@@ -68,6 +66,7 @@ OPAQUE_TYPES = {"crates/velc-alloc/src/allocator.rs": "struct Drawer",
                 "crates/velc-alloc/src/memory.rs": "pub(super) tracked struct Extent",
                 "crates/velc-alloc/src/pool.rs": ("struct Guarded", "struct Berth"),
                 "crates/velc-lock/src/word.rs": "pub tracked struct Permission",
+                "crates/velc-mem/src/lib.rs": "tracked struct Memory",
                 "crates/velc-ldso/src/mapping.rs": "pub tracked struct Space",
                 "crates/velc-loader/src/space.rs": "pub tracked struct Space",
                 "crates/velc-loader/src/mapping.rs": ("pub tracked struct Reserve", "pub tracked struct Lease"),
@@ -332,7 +331,6 @@ def inspect(path, data):
             first, tail = tail.split("\n", 1)
             if first.strip() not in {
                 "#[unsafe(no_mangle)]", "#[cfg_attr(not(test), unsafe(no_mangle))]",
-                '#[cfg_attr(not(test), unsafe(export_name = "__memrchr"))]',
                 '#[unsafe(export_name = "__velc_stream_contended")]',
             }:
                 raise ValueError(f"unexpected linker attribute in {path}: {first}")
@@ -353,13 +351,6 @@ def inspect(path, data):
                     raise ValueError(f"unexpected scalar integer entry section/name in {path}")
                 if m:
                     tail=tail[m.end():]
-            if path == "crates/velc-mem/src/lib.rs":
-                m = re.match(r'\s*#\[unsafe\(link_section = "\.text\.velc\.memcpy"\)\]\s*', tail)
-                decl = DECL.match(tail[m.end():] if m else tail.lstrip())
-                if not decl or (decl[1] == "memcpy") != bool(m):
-                    raise ValueError("unexpected memcpy entry section/name")
-                if m:
-                    tail = tail[m.end():]
             destination = linked
         elif kind == "external_body":
             tail = re.sub(r"^(?:#\[[^\]]+\]\s*)+", "", tail)
@@ -431,7 +422,7 @@ def changes(current, pinned):
 def negative(data, pinned):
     point = "crates/velc-mem/src/lib.rs"
     trials = [
-        (point, b"ensures r <= 2, supported(r)", b"ensures r == 0, supported(r)"),
+        (point, b"requires level <= 2, supported(level)", b"requires level <= 2"),
         (point, b"verus! {", b"verus! {\n#[verifier::external]\nfn unchecked_fixture() {}"),
         (point, b"verus! {", b"verus! {\n#[verifier::exec_allows_no_decreases_clause]\npub unsafe fn gather() {}"),
         ("crates/velc-lock/src/word.rs", b"#[verifier::external_body]\n            #[verifier::atomic]",

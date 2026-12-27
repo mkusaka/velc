@@ -45,11 +45,11 @@ const BULK: usize = 129;
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn pair(c: &mut Span, off: usize, k: usize, w: usize)
-    requires
+    requires old(c).copies(),
         off + k <= old(c).n, allowed(w), w <= k <= 2*w,
     ensures
         final(c).same(*old(c)),
-        final(c).mem@ == moved(old(c).mem@,old(c).d(),old(c).s(),off as int,off + k),
+        final(c).image() == moved(old(c).image(),old(c).d(),old(c).s(),off as int,off + k),
 {
     // SAFETY: offset and complete endpoint windows lie in the ABI spans.
     unsafe { raw::copy_pair(c.dst.add(off), c.src.add(off), k, w) };
@@ -60,10 +60,10 @@ unsafe fn pair(c: &mut Span, off: usize, k: usize, w: usize)
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
 unsafe fn small(c: &mut Span)
-    requires old(c).n <= 128,
+    requires old(c).copies(), old(c).n <= 128,
     ensures
         final(c).same(*old(c)),
-        final(c).mem@ == moved(old(c).mem@,old(c).d(),old(c).s(),0,old(c).n as int),
+        final(c).image() == moved(old(c).image(),old(c).d(),old(c).s(),0,old(c).n as int),
 {
     let n = c.n;
     // SAFETY: in each branch two windows of the width cover exactly n bytes.
@@ -78,7 +78,7 @@ unsafe fn small(c: &mut Span)
         } else {
             unlikely();
             if n == 0 {
-                proof { assert(c.mem@ =~= moved(old(c).mem@, c.d(), c.s(), 0, 0)); }
+                proof { assert(c.image() =~= moved(old(c).image(), c.d(), c.s(), 0, 0)); }
                 return;
             }
             if n >= 8 { pair(c, 0, n, 8) }
@@ -92,12 +92,12 @@ unsafe fn small(c: &mut Span)
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn disjoint_rep(c: &mut Span)
-    requires
+    requires old(c).copies(),
         old(c).n > 128,
         old(c).d() + old(c).n <= old(c).s() || old(c).s() + old(c).n <= old(c).d(),
     ensures
         final(c).same(*old(c)),
-        final(c).mem@ == moved(old(c).mem@,old(c).d(),old(c).s(),0,old(c).n as int),
+        final(c).image() == moved(old(c).image(),old(c).d(),old(c).s(),0,old(c).n as int),
 {
     // SAFETY: non-overlap checked by the caller, both windows valid.
     unsafe { raw::copy_rep(c.dst, c.src, c.n) };
@@ -106,10 +106,10 @@ unsafe fn disjoint_rep(c: &mut Span)
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn fixed(c: &mut Span, off: usize, isa: u8)
-    requires off + 128 <= old(c).n, isa <= 2, supported(isa),
+    requires old(c).copies(), off + 128 <= old(c).n, isa <= 2, supported(isa),
     ensures
         final(c).same(*old(c)),
-        final(c).mem@ == moved(old(c).mem@,old(c).d(),old(c).s(),off as int,off + 128)
+        final(c).image() == moved(old(c).image(),old(c).d(),old(c).s(),off as int,off + 128)
 {
     // SAFETY: entire fixed group fits and the selected ISA is supported.
     unsafe { raw::copy128(c.dst.add(off), c.src.add(off), isa) }
@@ -117,66 +117,66 @@ unsafe fn fixed(c: &mut Span, off: usize, isa: u8)
 
 #[inline(always)]
 unsafe fn forward(c: &mut Span)
-    requires old(c).d() <= old(c).s() || old(c).s() + old(c).n <= old(c).d(),
+    requires old(c).copies(), old(c).d() <= old(c).s() || old(c).s() + old(c).n <= old(c).d(),
     ensures
         final(c).same(*old(c)),
-        final(c).mem@ == moved(old(c).mem@,old(c).d(),old(c).s(),0,old(c).n as int),
+        final(c).image() == moved(old(c).image(),old(c).d(),old(c).s(),0,old(c).n as int),
 {
     let isa = platform();
     let mut p = 0usize;
-    proof { assert(c.mem@ =~= moved(old(c).mem@, c.d(), c.s(), 0, 0)); }
+    proof { assert(c.image() =~= moved(old(c).image(), c.d(), c.s(), 0, 0)); }
     while c.n - p > 128
         invariant
-            isa <= 2, supported(isa), p <= c.n, c.same(*old(c)), c.d() <= c.s() || c.s() + c.n <= c.d(),
-            c.mem@ == moved(old(c).mem@, c.d(), c.s(), 0, p as int),
+            isa <= 2, supported(isa), p <= c.n, c.same(*old(c)), c.copies(), c.d() <= c.s() || c.s() + c.n <= c.d(),
+            c.image() == moved(old(c).image(), c.d(), c.s(), 0, p as int),
         decreases c.n - p,
     {
         // SAFETY: at least 129 bytes remain; all input loads precede stores.
         unsafe { fixed(c, p, isa); }
         p += 128;
-        proof { assert(c.mem@ =~= moved(old(c).mem@, c.d(), c.s(), 0, p as int)); }
+        proof { assert(c.image() =~= moved(old(c).image(), c.d(), c.s(), 0, p as int)); }
     }
     if p != c.n {
         let k = c.n - p;
         // SAFETY: the last two bounded windows cover the remaining suffix.
         unsafe { pair(c, p, k, window(k)); }
-        proof { assert(c.mem@ =~= moved(old(c).mem@, c.d(), c.s(), 0, c.n as int)); }
+        proof { assert(c.image() =~= moved(old(c).image(), c.d(), c.s(), 0, c.n as int)); }
     }
 }
 
 #[inline(always)]
 unsafe fn backward(c: &mut Span)
-    requires old(c).s() <= old(c).d(),
+    requires old(c).copies(), old(c).s() <= old(c).d(),
     ensures
         final(c).same(*old(c)),
-        final(c).mem@ == moved(old(c).mem@,old(c).d(),old(c).s(),0,old(c).n as int),
+        final(c).image() == moved(old(c).image(),old(c).d(),old(c).s(),0,old(c).n as int),
 {
     let isa = platform();
     let mut p = c.n;
-    proof { assert(c.mem@ =~= moved(old(c).mem@, c.d(), c.s(), p as int, c.n as int)); }
+    proof { assert(c.image() =~= moved(old(c).image(), c.d(), c.s(), p as int, c.n as int)); }
     if isa == 2 && p >= 2048 {
         let tail = ((c.dst as usize % 64) + (p % 64)) % 64;
         if tail > 0 {
             p -= tail;
             unsafe { pair(c, p, tail, window(tail)); }
-            proof { assert(c.mem@ =~= moved(old(c).mem@, c.d(), c.s(), p as int, c.n as int)); }
+            proof { assert(c.image() =~= moved(old(c).image(), c.d(), c.s(), p as int, c.n as int)); }
         }
     }
     while p > 128
         invariant
-            isa <= 2, supported(isa), p <= c.n, c.same(*old(c)), c.s() <= c.d(),
-            c.mem@ == moved(old(c).mem@, c.d(), c.s(), p as int, c.n as int),
+            isa <= 2, supported(isa), p <= c.n, c.same(*old(c)), c.copies(), c.s() <= c.d(),
+            c.image() == moved(old(c).image(), c.d(), c.s(), p as int, c.n as int),
         decreases p,
     {
         p -= 128;
         // SAFETY: advance toward lower addresses only after the suffix snapshot.
         unsafe { fixed(c, p, isa); }
-        proof { assert(c.mem@ =~= moved(old(c).mem@, c.d(), c.s(), p as int, c.n as int)); }
+        proof { assert(c.image() =~= moved(old(c).image(), c.d(), c.s(), p as int, c.n as int)); }
     }
     if p > 0 {
         // SAFETY: p is the untouched prefix length.
         unsafe { pair(c, 0, p, window(p)); }
-        proof { assert(c.mem@ =~= moved(old(c).mem@, c.d(), c.s(), 0, c.n as int)); }
+        proof { assert(c.image() =~= moved(old(c).image(), c.d(), c.s(), 0, c.n as int)); }
     }
 }
 
@@ -185,9 +185,10 @@ unsafe fn backward(c: &mut Span)
 /// used for the overlap test, so it cannot overflow a machine address.
 #[inline(always)]
 pub(super) unsafe fn move_bytes(c: &mut Span)
+    requires old(c).copies(),
     ensures
         final(c).same(*old(c)),
-        final(c).mem@ == moved(old(c).mem@,old(c).d(),old(c).s(),0,old(c).n as int),
+        final(c).image() == moved(old(c).image(),old(c).d(),old(c).s(),0,old(c).n as int),
 {
     let n = c.n;
     if n <= 128 {
@@ -199,14 +200,14 @@ pub(super) unsafe fn move_bytes(c: &mut Span)
             // SAFETY: both endpoint windows are contained in the initial spans.
             unsafe { pair(c, 0, n, window(n)); }
         } else {
-            proof { assert(c.mem@ =~= moved(old(c).mem@, c.d(), c.s(), 0, 0)); }
+            proof { assert(c.image() =~= moved(old(c).image(), c.d(), c.s(), 0, 0)); }
         }
         return;
     }
     let d = c.dst as usize;
     let s = c.src as usize;
     if d == s {
-        proof { assert(c.mem@ =~= moved(old(c).mem@, c.d(), c.s(), 0, c.n as int)); }
+        proof { assert(c.image() =~= moved(old(c).image(), c.d(), c.s(), 0, c.n as int)); }
     } else if d > s && d - s < n {
         // SAFETY: a right shift into the input must read from the end first.
         unsafe { backward(c); }

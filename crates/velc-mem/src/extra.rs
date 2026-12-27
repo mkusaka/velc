@@ -1,5 +1,5 @@
 #![allow(clippy::cmp_null)] // Verus uses the raw pointer comparison.
-use super::{associate, compare, memcmp, memcpy, memmove, memset, Image, Span};
+use super::{compare, lent, memcmp, memcpy, memmove, memset, Memory, Span};
 use core::ffi::{c_int, c_void};
 use core::ptr::null_mut;
 use vstd::prelude::*;
@@ -7,6 +7,7 @@ use vstd::prelude::*;
 verus! {
 #[inline(always)]
 unsafe fn offset(c: &Span, value: c_int, reverse: bool) -> (i: usize)
+    requires reverse ==> c.reads(c.s()), !reverse ==> compare::searches(c, value as u8)
     ensures i <= c.n, i < c.n ==> compare::hit(c, i as int, value as u8),
         !reverse ==> compare::absent(c, 0, i as int, value as u8),
         reverse && i == c.n ==> compare::absent(c, 0, c.n as int, value as u8),
@@ -41,169 +42,159 @@ fn found(s: *const c_void, i: usize, n: usize) -> (r: *mut c_void)
     }
 }
 
-/// # Safety
-/// Bytes through the first occurrence or n, whichever comes first, are readable.
-#[verifier::assume_unsupported_attributes]
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn memchr(s: *const c_void, x: c_int, n: usize) -> (r: *mut c_void)
-    ensures n==0 ==> r as usize==0,
-            r as usize!=0 ==> r@.provenance==s@.provenance,
-            r as usize!=0 && s as usize as int + n <= usize::MAX ==>
-              (s as usize as int) <= (r as usize as int) < (s as usize as int) + n,
-{
-    let c = unsafe { associate(null_mut(), s as *const u8, n) };
-    let i = unsafe { offset(&c, x, false) };
-    let r = found(s, i, n);
-    proof {
-        assert(c.s() == s as usize as int);
-        assert(compare::absent(&c, 0, i as int, x as u8));
-        assert(i < n ==> compare::hit(&c, i as int, x as u8));
-    }
-    r
+/// The address of the first or of the last byte x is that of index i, or it is null and i is n.
+spec fn answer(c: &Span, x: u8, reverse: bool, i: usize, r: *mut c_void) -> bool {
+    &&& i <= c.n && (i < c.n ==> compare::hit(c, i as int, x))
+    &&& r as usize == if i < c.n { (c.src as usize).wrapping_add(i) } else { 0 }
+    &&& !reverse || i == c.n ==> compare::absent(c, 0, i as int, x)
+    &&& reverse && i < c.n ==> compare::absent(c, i + 1, c.n as int, x)
 }
 
-/// # Safety
-/// The n-byte span starting at s must be readable.
-#[verifier::assume_unsupported_attributes]
-#[cfg_attr(not(test), unsafe(export_name = "__memrchr"))]
-pub unsafe extern "C" fn memrchr(s: *const c_void, x: c_int, n: usize) -> (r: *mut c_void)
-    ensures n==0 ==> r as usize==0,
-            r as usize!=0 ==> r@.provenance==s@.provenance,
-            r as usize!=0 && s as usize as int + n <= usize::MAX ==>
-              (s as usize as int) <= (r as usize as int) < (s as usize as int) + n,
+/// The address of the first or of the last such byte, or null.
+#[inline(always)]
+unsafe fn searching(c: &Span, x: c_int, reverse: bool) -> (r: *mut c_void)
+    requires reverse ==> c.reads(c.s()), !reverse ==> compare::searches(c, x as u8)
+    ensures r as usize != 0 ==> r@.provenance == c.src@.provenance,
+        exists |i: usize| #[trigger] answer(c, x as u8, reverse, i, r),
+        r as usize != 0 && c.s() + c.n <= usize::MAX ==> c.s() <= (r as usize as int) < c.s() + c.n,
 {
-    let c = unsafe { associate(null_mut(), s as *const u8, n) };
-    let i = unsafe { offset(&c, x, true) };
-    let r = found(s, i, n);
-    proof {
-        assert(c.s() == s as usize as int);
-        assert(i == n ==> compare::absent(&c, 0, n as int, x as u8));
-        assert(i < n ==> compare::hit(&c, i as int, x as u8)
-                       && compare::absent(&c, i + 1, n as int, x as u8));
-    }
+    let i = unsafe { offset(c, x, reverse) };
+    let r = found(c.src as *const c_void, i, c.n);
+    proof { assert(answer(c, x as u8, reverse, i, r)); }
     r
 }
 
 // Keep the sizable mover out of the search body while threading its exact model.
 // Only the three ordinary arguments remain in the native call.
 #[inline(never)]
-unsafe fn transfer_prefix(d: *mut u8, s: *const u8, n: usize, Ghost(before): Ghost<Image>)
-    -> (after: Ghost<Image>)
-    ensures after@ == super::transfer::moved(before,d as usize as int,s as usize as int,0,n as int)
+unsafe fn transfer_prefix(d: *mut u8, s: *const u8, n: usize, Tracked(mem): Tracked<Memory>)
+    -> (after: Tracked<Memory>)
+    requires (Span { dst: d, src: s, n, mem: Tracked(mem) }).copies()
+    ensures after@.image() == super::transfer::moved(mem.image(),d as usize as int,s as usize as int,0,n as int)
 {
-    let mut view = Span { dst: d, src: s, n, mem: Ghost(before) };
+    let mut view = Span { dst: d, src: s, n, mem: Tracked(mem) };
     unsafe { super::transfer::move_bytes(&mut view); }
     view.mem
 }
 
-// Use one call image for both the pre-copy search and the prefix transfer.
-// A second independently modeled memcpy call would not establish this relation.
+/// What memccpy needs: both ranges up to the first such byte.
+spec fn copies_through(c: Span, x: u8) -> bool {
+    &&& compare::searches(&c, x)
+    &&& forall |i: int| #[trigger] compare::sought(&c, i, x) ==>
+        c.d() + i < usize::MAX && (c.mem@.writable())(c.d() + i)
+}
+
+#[allow(dead_code)] // The memory is erased.
+struct Through {
+    end: *mut c_void,
+    mem: Tracked<Memory>,
+}
+
+// Use one right for both the search and the prefix transfer. A second one for memcpy
+// would not establish this relation.
 #[inline(always)]
-unsafe fn copy_through(c:&mut Span,x:c_int)->(r:*mut c_void)
-    ensures final(c).same(*old(c)),
-        exists |i:int| 0<=i<=old(c).n &&
-            #[trigger] compare::absent(old(c),0,i,x as u8) &&
-            (i<old(c).n ==> compare::hit(old(c),i,x as u8)) &&
-            {let count=if i<old(c).n{i+1}else{i};
-             final(c).mem@==super::transfer::moved(old(c).mem@,old(c).d(),old(c).s(),0,count) &&
-             (if i<old(c).n {r as usize==(old(c).dst as usize).wrapping_add(count as usize) &&
-                          r@.provenance==old(c).dst@.provenance} else {r as usize==0})},
-        old(c).n==0 ==> r as usize==0,
-        r as usize!=0 ==> r@.provenance==old(c).dst@.provenance,
-        r as usize!=0 && old(c).d() + old(c).n <=usize::MAX ==>
-            old(c).d() < (r as usize as int) <= old(c).d()+old(c).n,
+unsafe fn copy_through(c: Span, x: c_int) -> (r: Through)
+    requires copies_through(c, x as u8)
+    ensures
+        exists |i: int| 0 <= i <= c.n &&
+            #[trigger] compare::absent(&c, 0, i, x as u8) &&
+            (i < c.n ==> compare::hit(&c, i, x as u8)) && {
+                let count = if i < c.n { i + 1 } else { i };
+                r.mem@.image() == super::transfer::moved(c.image(), c.d(), c.s(), 0, count) &&
+                if i < c.n { r.end as usize == (c.dst as usize).wrapping_add(count as usize) } else { r.end as usize == 0 }
+            },
+        r.end as usize != 0 ==> r.end@.provenance == c.dst@.provenance,
+        r.end as usize != 0 && c.d() + c.n <= usize::MAX ==> c.d() < (r.end as usize as int) <= c.d() + c.n,
 {
-    let n=c.n;let i=unsafe{offset(c,x,false)};
-    let count=if i<n{i+1}else{n};
-    proof{
-        assert(compare::absent(old(c),0,i as int,x as u8));
-        assert(i<n ==> compare::hit(old(c),i as int,x as u8));
+    let n = c.n;
+    let i = unsafe { offset(&c, x, false) };
+    let count = if i < n { i + 1 } else { n };
+    let (dst, src, mem) = (c.dst, c.src, c.mem);
+    proof {
+        assert(compare::absent(&c, 0, i as int, x as u8));
+        assert(i < n ==> compare::hit(&c, i as int, x as u8));
+        assert forall |k: int| 0 <= k < count implies #[trigger] compare::sought(&c, k, x as u8) by {}
+        if count > 0 { assert(compare::sought(&c, count - 1, x as u8)); }
+        assert forall |a: int| c.s() <= a < c.s() + count implies #[trigger] (mem@.readable())(a) by {
+            assert(compare::sought(&c, a - c.s(), x as u8));
+        }
+        assert forall |a: int| c.d() <= a < c.d() + count implies #[trigger] (mem@.writable())(a) by {
+            assert(compare::sought(&c, a - c.d(), x as u8));
+        }
     }
-    let _out=unsafe{transfer_prefix(c.dst,c.src,count,Ghost(c.mem@))};
-    proof { c.mem= _out; }
-    if i<n{
-        byte_position(c.dst as *mut c_void,count)
-    }else{null_mut()}
+    let mem = unsafe { transfer_prefix(dst, src, count, mem) };
+    let end = if i < n { byte_position(dst as *mut c_void, count) } else { null_mut() };
+    Through { end, mem }
+}
+}
+
+/// # Safety
+/// Bytes through the first occurrence or n, whichever comes first, are readable, and
+/// nobody changes them during the call.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn memchr(s: *const c_void, x: c_int, n: usize) -> *mut c_void {
+    unsafe { searching(&lent(null_mut(), s.cast(), n), x, false) }
+}
+
+/// # Safety
+/// The n-byte span starting at s must be readable, and nobody changes it during the call.
+#[cfg_attr(not(test), unsafe(export_name = "__memrchr"))]
+pub unsafe extern "C" fn memrchr(s: *const c_void, x: c_int, n: usize) -> *mut c_void {
+    unsafe { searching(&lent(null_mut(), s.cast(), n), x, true) }
 }
 
 /// # Safety
 /// Source and destination are disjoint and readable/writable through the
 /// first matching byte or n, whichever comes first.
-#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn memccpy(d:*mut c_void,s:*const c_void,x:c_int,n:usize)->(r:*mut c_void)
-    ensures n==0 ==> r as usize==0,
-        r as usize!=0 ==> r@.provenance==d@.provenance,
-        r as usize!=0 && d as usize as int+n<=usize::MAX ==> (d as usize as int) < (r as usize as int) <= (d as usize as int)+n,
-{
-    let mut c=unsafe{associate(d as *mut u8,s as *const u8,n)};
-    unsafe{copy_through(&mut c,x)}
+pub unsafe extern "C" fn memccpy(
+    d: *mut c_void,
+    s: *const c_void,
+    x: c_int,
+    n: usize,
+) -> *mut c_void {
+    unsafe { copy_through(lent(d.cast(), s.cast(), n), x).end }
 }
 
 /// # Safety
 /// As for memcpy, including its disjointness requirement.
-#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn mempcpy(d: *mut c_void, s: *const c_void, n: usize) -> (r: *mut c_void)
-    ensures r as usize == (d as usize).wrapping_add(n), r@.provenance == d@.provenance,
-{
-    unsafe {
-        memcpy(d, s, n);
-    }
+pub unsafe extern "C" fn mempcpy(d: *mut c_void, s: *const c_void, n: usize) -> *mut c_void {
+    unsafe { memcpy(d, s, n) };
     byte_position(d, n)
 }
 
 /// # Safety
 /// As for memcmp. Return the exact first unsigned byte difference.
-#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn bcmp(a: *const c_void, b: *const c_void, n: usize) -> (r: c_int)
-    ensures -255 <= r <= 255, (n == 0 || a == b) ==> r == 0,
-{
+pub unsafe extern "C" fn bcmp(a: *const c_void, b: *const c_void, n: usize) -> c_int {
     unsafe { memcmp(a, b, n) }
 }
 
 /// # Safety
 /// Source precedes destination in this API; the spans may overlap.
-#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn bcopy(s: *const c_void, d: *mut c_void, n: usize) {
-    unsafe {
-        memmove(d, s, n);
-    }
+    unsafe { memmove(d, s, n) };
 }
 
 /// # Safety
 /// Destination is writable for n bytes.
-#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn bzero(d: *mut c_void, n: usize) {
-    unsafe {
-        memset(d, 0, n);
-    }
-}
-
-// No assertion about the compiler is inserted into the memory model here.
-// This opaque side effect is the compiler-level erasure boundary.
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn store_barrier(d: *mut c_void) {
-    unsafe {
-        core::arch::asm!("/* {p} */", p = in(reg) d, options(nostack, preserves_flags));
-    }
+    unsafe { memset(d, 0, n) };
 }
 
 /// # Safety
 /// Destination is writable for n bytes. This clears that exact region;
 /// it does not address copies of the data held elsewhere.
-#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn explicit_bzero(d: *mut c_void, n: usize) {
     unsafe {
         memset(d, 0, n);
-        store_barrier(d);
+        // The compiler has to keep the stores for an instruction that it cannot read.
+        core::arch::asm!("/* {p} */", p = in(reg) d, options(nostack, preserves_flags));
     }
-}
 }
 
 #[cfg(not(test))]

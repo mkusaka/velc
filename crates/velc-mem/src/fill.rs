@@ -16,10 +16,10 @@ pub(super) open spec fn painted(m: Image, d: int, start: int, end: int, b: u8) -
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn pair(c: &mut Span, off: usize, k: usize, w: usize, b: u8)
-    requires off + k <= old(c).n, allowed(w), w <= k <= 2*w,
+    requires old(c).writes(old(c).d()), off + k <= old(c).n, allowed(w), w <= k <= 2*w,
     ensures
         final(c).same(*old(c)),
-        final(c).mem@ == painted(old(c).mem@, old(c).d(), off as int, off + k, b),
+        final(c).image() == painted(old(c).image(), old(c).d(), off as int, off + k, b),
 {
     // SAFETY: both writes fit inside the caller-provided destination.
     unsafe { raw::set_pair(c.dst.add(off), k, w, b) }
@@ -34,10 +34,10 @@ const BULK: usize = 129;
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn fill_rep(c: &mut Span, b: u8)
-    requires old(c).n > 128,
+    requires old(c).writes(old(c).d()), old(c).n > 128,
     ensures
         final(c).same(*old(c)),
-        final(c).mem@ == painted(old(c).mem@, old(c).d(), 0, old(c).n as int, b),
+        final(c).image() == painted(old(c).image(), old(c).d(), 0, old(c).n as int, b),
 {
     // SAFETY: caller-provided destination is writable for exactly n bytes.
     unsafe { raw::set_rep(c.dst, c.n, b) }
@@ -47,15 +47,15 @@ unsafe fn fill_rep(c: &mut Span, b: u8)
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
 unsafe fn small(c: &mut Span, b: u8)
-    requires old(c).n <= 128,
+    requires old(c).writes(old(c).d()), old(c).n <= 128,
     ensures
         final(c).same(*old(c)),
-        final(c).mem@ == painted(old(c).mem@, old(c).d(), 0, old(c).n as int, b),
+        final(c).image() == painted(old(c).image(), old(c).d(), 0, old(c).n as int, b),
 {
     let n = c.n;
     if n == 0 {
         unlikely();
-        proof { assert(c.mem@ =~= painted(old(c).mem@, c.d(), 0, 0, b)); }
+        proof { assert(c.image() =~= painted(old(c).image(), c.d(), 0, 0, b)); }
         return;
     }
     // SAFETY: in each branch two windows of the width cover exactly n bytes.
@@ -74,9 +74,10 @@ unsafe fn small(c: &mut Span, b: u8)
 
 #[inline(always)]
 pub(super) unsafe fn set_bytes(c: &mut Span, b: u8)
+    requires old(c).writes(old(c).d()),
     ensures
         final(c).same(*old(c)),
-        final(c).mem@ == painted(old(c).mem@, old(c).d(), 0, old(c).n as int, b),
+        final(c).image() == painted(old(c).image(), old(c).d(), 0, old(c).n as int, b),
 {
     #[cfg(target_arch = "aarch64")]
     if c.n <= 128 {
@@ -90,23 +91,23 @@ pub(super) unsafe fn set_bytes(c: &mut Span, b: u8)
         return;
     }
     let mut p = 0usize;
-    proof { assert(c.mem@ =~= painted(old(c).mem@, c.d(), 0, 0, b)); }
+    proof { assert(c.image() =~= painted(old(c).image(), c.d(), 0, 0, b)); }
     while c.n - p > 128
         invariant
-            p <= c.n, c.same(*old(c)),
-            c.mem@ == painted(old(c).mem@, c.d(), 0, p as int, b),
+            p <= c.n, c.same(*old(c)), c.writes(c.d()),
+            c.image() == painted(old(c).image(), c.d(), 0, p as int, b),
         decreases c.n - p,
     {
         // SAFETY: at least 129 bytes remain.
         unsafe { pair(c, p, 128, 64, b); }
         p += 128;
-        proof { assert(c.mem@ =~= painted(old(c).mem@, c.d(), 0, p as int, b)); }
+        proof { assert(c.image() =~= painted(old(c).image(), c.d(), 0, p as int, b)); }
     }
     if p < c.n {
         let k = c.n - p;
         // SAFETY: the endpoint pair covers only the remaining suffix.
         unsafe { pair(c, p, k, window(k), b); }
-        proof { assert(c.mem@ =~= painted(old(c).mem@, c.d(), 0, c.n as int, b)); }
+        proof { assert(c.image() =~= painted(old(c).image(), c.d(), 0, c.n as int, b)); }
     }
 }
 }
