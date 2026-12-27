@@ -1,5 +1,10 @@
 #![no_std]
 mod auxv;
+#[macro_use]
+#[path = "../../velc-contract/src/lib.rs"]
+mod contracts;
+#[path = "../../velc-contract/src/words.rs"]
+mod words;
 #[path = "../../velc-thread/src/cancel_state.rs"]
 mod cancel_state;
 mod dynamic_tls;

@@ -5,6 +5,10 @@ use crate::arch::fp::{sqrt32, sqrt64};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
+#[macro_use]
+#[path = "../../velc-contract/src/lib.rs"]
+mod contracts;
+defined! { sqrt }
 
 verus! {
 #[inline(always)]

@@ -555,3 +555,4 @@ pub extern "C" fn expm1f(mut x: f32) -> f32 {
         m(a(s(x, a(e, inv)), 1.0), scale)
     }
 }
+defined! { expm1 expm1f }

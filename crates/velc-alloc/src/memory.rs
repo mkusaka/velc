@@ -88,6 +88,25 @@ impl Bytes {
         }
     }
 
+    /// The permission for all of them, without their values.
+    pub(super) proof fn plain(tracked self, start: int, n: int) -> (tracked r: PointsToRaw)
+        requires 0 <= n, self.is(start, n, self.provenance()),
+        ensures r.is_range(start, n), r.provenance() == self.provenance(),
+    {
+        assert forall|a: int| self.raw.dom().contains(a) <==> start <= a < start + n by {
+            assert(self.has(a) <==> start <= a < start + n);
+        }
+        self.raw
+    }
+
+    pub(super) proof fn unknown(tracked raw: PointsToRaw) -> (tracked r: Bytes)
+        ensures
+            r.provenance() == raw.provenance(),
+            forall|a: int| #[trigger] r.has(a) <==> raw.dom().contains(a),
+    {
+        Bytes { raw, holds: |a: int| None }
+    }
+
     pub(super) proof fn into_header(tracked self, start: usize) -> (tracked r: PointsTo<Header>)
         requires self.is(start as int, 24, self.provenance()), start % 8 == 0,
         ensures r.ptr()@.addr == start, r.ptr()@.provenance == self.provenance(), r.is_uninit(),

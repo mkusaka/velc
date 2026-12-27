@@ -10,16 +10,10 @@ use crate::arch::fp::{
 use core::arch::asm;
 use vstd::prelude::*;
 
-unsafe extern "C" {
-    #[link_name = "exp"]
-    fn owned_exp(x: f64) -> f64;
-    #[link_name = "expf"]
-    fn owned_expf(x: f32) -> f32;
-    #[link_name = "expm1"]
-    fn owned_expm1(x: f64) -> f64;
-    #[link_name = "expm1f"]
-    fn owned_expm1f(x: f32) -> f32;
-}
+#[macro_use]
+#[path = "../../velc-contract/src/lib.rs"]
+mod contracts;
+linked! { exp expf expm1 expm1f }
 
 verus! {
 #[inline(always)]
@@ -119,7 +113,7 @@ fn bits64(x: f64) -> u64 {
 fn large64(x: f64, negative: bool) -> f64 {
     let k = f64::from_bits(0x40962066151add8b);
     let p = f64::from_bits(power64());
-    let ep = unsafe { owned_exp(sub64(x, k)) };
+    let ep = exp(sub64(x, k));
     mul64(mul64(ep, if negative { -p } else { p }), p)
 }
 #[unsafe(no_mangle)]
@@ -132,7 +126,7 @@ pub extern "C" fn sinh(x: f64) -> f64 {
     if r == 3 {
         return large64(xx, neg);
     }
-    let y = unsafe { owned_expm1(xx) };
+    let y = expm1(xx);
     match r {
         0 => {
             #[cfg(target_arch = "x86_64")]
@@ -159,11 +153,11 @@ pub extern "C" fn cosh(x: f64) -> f64 {
             1.0
         }
         1 => {
-            let y = unsafe { owned_expm1(x) };
+            let y = expm1(x);
             a(1.0, d(m(y, y), m(2.0, a(1.0, y))))
         }
         2 => {
-            let y = unsafe { owned_exp(x) };
+            let y = exp(x);
             m(0.5, a(y, d(1.0, y)))
         }
         _ => large64(x, false),
@@ -185,15 +179,15 @@ pub extern "C" fn tanh(x: f64) -> f64 {
             x
         }
         1 => {
-            let t = unsafe { owned_expm1(m(-2.0, x)) };
+            let t = expm1(m(-2.0, x));
             d(-t, a(t, 2.0))
         }
         2 => {
-            let t = unsafe { owned_expm1(m(2.0, x)) };
+            let t = expm1(m(2.0, x));
             d(t, a(t, 2.0))
         }
         3 => {
-            let t = unsafe { owned_expm1(m(2.0, x)) };
+            let t = expm1(m(2.0, x));
             s(1.0, d(2.0, a(t, 2.0)))
         }
         _ => s(1.0, d(0.0, x)),
@@ -222,7 +216,7 @@ fn bits32(x: f32) -> u32 {
 fn large32(x: f32, negative: bool) -> f32 {
     let k = f32::from_bits(0x4322e3bc);
     let p = f32::from_bits(power32());
-    let ep = unsafe { owned_expf(sub32(x, k)) };
+    let ep = expf(sub32(x, k));
     mul32(mul32(ep, if negative { -p } else { p }), p)
 }
 #[unsafe(no_mangle)]
@@ -235,7 +229,7 @@ pub extern "C" fn sinhf(x: f32) -> f32 {
     if r == 3 {
         return large32(xx, neg);
     }
-    let y = unsafe { owned_expm1f(xx) };
+    let y = expm1f(xx);
     match r {
         0 => {
             #[cfg(target_arch = "x86_64")]
@@ -262,11 +256,11 @@ pub extern "C" fn coshf(x: f32) -> f32 {
             1.0
         }
         1 => {
-            let y = unsafe { owned_expm1f(x) };
+            let y = expm1f(x);
             a(1.0, d(m(y, y), m(2.0, a(1.0, y))))
         }
         2 => {
-            let y = unsafe { owned_expf(x) };
+            let y = expf(x);
             m(0.5, a(y, d(1.0, y)))
         }
         _ => large32(x, false),
@@ -283,15 +277,15 @@ pub extern "C" fn tanhf(x: f32) -> f32 {
             x
         }
         1 => {
-            let t = unsafe { owned_expm1f(m(-2.0, x)) };
+            let t = expm1f(m(-2.0, x));
             d(-t, a(t, 2.0))
         }
         2 => {
-            let t = unsafe { owned_expm1f(m(2.0, x)) };
+            let t = expm1f(m(2.0, x));
             d(t, a(t, 2.0))
         }
         3 => {
-            let t = unsafe { owned_expm1f(m(2.0, x)) };
+            let t = expm1f(m(2.0, x));
             s(1.0, d(2.0, a(t, 2.0)))
         }
         _ => a(1.0, d(0.0, x)),

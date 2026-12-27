@@ -10,10 +10,10 @@ use crate::arch::fp::{
 use core::arch::asm;
 use vstd::prelude::*;
 
-unsafe extern "C" {
-    fn hypot(a: f64, b: f64) -> f64;
-    fn sqrt(a: f64) -> f64;
-}
+#[macro_use]
+#[path = "../../velc-contract/src/lib.rs"]
+mod contracts;
+linked! { hypot sqrt }
 
 verus! {
 #[inline(always)]
@@ -224,9 +224,9 @@ pub extern "C" fn csqrt(z: Pair64) -> Pair64 {
                     b = mul(0.25, b);
                 }
                 let positive = ge(a, 0.0);
-                let h = unsafe { hypot(a, b) };
+                let h = hypot(a, b);
                 let sum = if positive { add(h, a) } else { sub(h, a) };
-                let t = unsafe { sqrt(mul(sum, 0.5)) };
+                let t = sqrt(mul(sum, 0.5));
                 let denom = add(t, t);
                 let (r, i) = if positive {
                     (t, div(b, denom))
@@ -266,8 +266,8 @@ pub extern "C" fn csqrtf(z: f64) -> f64 {
                 let wide_b = widen(b);
                 let wide_a = widen(a);
                 let mag_a = if positive { wide_a } else { widen(-a) };
-                let h = unsafe { hypot(wide_a, wide_b) };
-                let t = unsafe { sqrt(mul(add(h, mag_a), 0.5)) };
+                let h = hypot(wide_a, wide_b);
+                let t = sqrt(mul(add(h, mag_a), 0.5));
                 let denom = add(t, t);
                 if positive {
                     (narrow(t), narrow(div(wide_b, denom)))

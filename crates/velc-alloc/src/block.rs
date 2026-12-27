@@ -7,6 +7,8 @@
 //! entry, so it never gets a second right to a block.
 use super::memory::{Bytes, Extent, Header, Mapping};
 use super::pool::Class;
+#[cfg(verus_keep_ghost)]
+use super::blocks::{Own, owns};
 use core::ptr;
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
@@ -60,9 +62,14 @@ impl Block {
     pub(super) open spec fn byte(self, i: int) -> Option<u8> { self.room.byte(self.start() + i) }
 
     pub(super) open spec fn valid(self) -> bool {
+        &&& self.sound()
+        &&& self.room.is(self.start(), self.capacity(), self.from())
+    }
+
+    /// All but the room itself.
+    pub(super) open spec fn sound(self) -> bool {
         &&& self.head.is_init() && self.start() % 16 == 0 && self.start() + self.capacity() <= usize::MAX
         &&& self.size() <= self.capacity()
-        &&& self.room.is(self.start(), self.capacity(), self.from())
         &&& match self.origin {
             Origin::Slot { class, deed } => {
                 &&& class.is_init() && self.header().base == class.ptr() as *mut u8 && self.header().mapped_len == 0
@@ -103,6 +110,50 @@ impl Block {
         };
         let tracked bytes = front.join(Bytes::of_header(head)).join(room);
         Mapping { bytes, extent }
+    }
+}
+
+/// What belongs to a block besides the bytes that the program asked for.
+#[cfg(verus_keep_ghost)]
+pub tracked struct Rest {
+    head: PointsTo<Header>,
+    front: Bytes,
+    /// From the end of these bytes to the end of the room.
+    slack: Bytes,
+    origin: Origin,
+}
+
+#[cfg(verus_keep_ghost)]
+impl Rest {
+    pub closed spec fn size(self) -> int { self.head.value().requested as int }
+
+    /// With its bytes this is the block at `at`.
+    pub closed spec fn frees(self, at: *mut u8) -> bool {
+        let block = Block { head: self.head, front: self.front, room: self.slack, origin: self.origin };
+        &&& block.sound() && block.at(at)
+        &&& self.slack.is(block.start() + block.size(), block.capacity() - block.size(), block.from())
+    }
+}
+
+impl Block {
+    /// The block as another unit, or the program, gets it.
+    pub(super) proof fn give(tracked self, at: *mut u8) -> (tracked r: Own)
+        requires self.valid(), self.at(at),
+        ensures owns(Some(r), at, self.size()),
+    {
+        let ghost (start, size) = (self.start(), self.size());
+        let tracked Block { head, front, room, origin } = self;
+        let tracked (asked, slack) = room.split(start, size);
+        Own { bytes: asked.plain(start, size), rest: Rest { head, front, slack, origin } }
+    }
+
+    /// The block that comes back. Nothing is known about its bytes.
+    pub(super) proof fn back(tracked own: Own, at: *mut u8) -> (tracked r: Block)
+        requires owns(Some(own), at, own.size()),
+        ensures r.valid(), r.at(at), r.size() == own.size(),
+    {
+        let tracked Own { bytes, rest: Rest { head, front, slack, origin } } = own;
+        Block { head, front, room: Bytes::unknown(bytes).join(slack), origin }
     }
 }
 

@@ -5,9 +5,6 @@
 use core::arch::asm;
 use core::ffi::c_char;
 use vstd::prelude::*;
-unsafe extern "C" {
-    fn __errno_location() -> *mut i32;
-}
 #[cfg(velc_inotify_fixture)]
 unsafe extern "C" {
     fn __velc_inotify_fixture_sys(n: u64, a: u64, b: u64, c: u64) -> u64;
@@ -67,9 +64,7 @@ fn raw(o: Op, a: u64, b: u64, c: u64) -> u64 {
 fn finish(r: u64) -> i32 {
     let (v, e) = result(r);
     if e != 0 {
-        unsafe {
-            __errno_location().write(e);
-        }
+        errno::set_errno(e);
     }
     v
 }
@@ -97,6 +92,9 @@ pub unsafe extern "C" fn inotify_add_watch(fd: i32, p: *const c_char, mask: u32)
 pub extern "C" fn inotify_rm_watch(fd: i32, wd: i32) -> i32 {
     finish(raw(Op::Remove, word(fd), word(wd), 0))
 }
+
+#[path = "../../velc-contract/src/errno.rs"]
+mod errno;
 
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]

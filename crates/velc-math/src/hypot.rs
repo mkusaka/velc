@@ -267,3 +267,4 @@ pub extern "C" fn hypotf(x: f32, y: f32) -> f32 {
     let r = norm_squares32(x, y);
     mul32(r, f32::from_bits(factor32(-s)))
 }
+defined! { hypot }

@@ -6,6 +6,10 @@ use core::{
 };
 use vstd::prelude::*;
 mod cells;
+#[path = "../../velc-contract/src/errno.rs"]
+mod errno;
+#[path = "../../velc-contract/src/heap.rs"]
+mod heap;
 mod name_proof;
 mod pages;
 use cells::*;
@@ -33,19 +37,28 @@ const GB2312: u8 = 19;
 const BIG5: u8 = 20;
 const EUCKR: u8 = 21;
 const BAD: usize = usize::MAX;
-unsafe extern "C" {
-    fn __errno_location() -> *mut i32;
-    fn malloc(n: usize) -> *mut c_void;
-    fn free(p: *mut c_void);
-}
+verus! {
 #[repr(C)]
 struct State {
     packed: usize,
     /// The byte order once it is known, or the set that ISO-2022-JP is in.
     fixed: u8,
 }
+global layout State is size==16, align==8;
 
-verus! {
+/// A descriptor in memory of its own, or null.
+#[inline(always)]
+fn descriptor(code: usize)->(r: *mut State)
+{
+    let (at,Tracked(_one))=heap::boxed(State{packed:code,fixed:0});
+    at
+}
+#[inline(always)]
+fn closed(cd: *mut State, Tracked(one): Tracked<heap::One<State>>)
+    requires cd@.addr!=0, one.at(cd),
+{
+    heap::unboxed(cd,Tracked(one));
+}
 spec fn scalar_spec(c:u32)->bool { c<0x110000 && !(0xd800<=c<=0xdfff) }
 #[allow(clippy::manual_range_contains)]
 fn scalar(c:u32)->(b:bool)
@@ -182,7 +195,7 @@ fn bom32(c:u32)->(r:(u8,usize))
 }
 
 fn errs(e: i32) -> usize {
-    unsafe { __errno_location().write(e) };
+    errno::set_errno(e);
     BAD
 }
 fn kind(name: &[u8]) -> Option<u8> {
@@ -233,16 +246,10 @@ pub unsafe extern "C" fn iconv_open(to: *const c_char, from: *const c_char) -> *
     if !generic(from) && from != ISO2022JP {
         return ptr::without_provenance_mut(code);
     }
-    let s = unsafe { malloc(core::mem::size_of::<State>()) }.cast::<State>();
+    let s = descriptor(code);
     if s.is_null() {
         return ptr::without_provenance_mut(BAD);
     }
-    unsafe {
-        s.write(State {
-            packed: code,
-            fixed: 0,
-        })
-    };
     s.cast()
 }
 #[unsafe(no_mangle)]
@@ -254,7 +261,8 @@ pub unsafe extern "C" fn iconv_close(cd: *mut c_void) -> i32 {
             errs(9);
             return -1;
         }
-        1 => unsafe { free(cd) },
+        // The promise of the C caller: a descriptor of `iconv_open` that is closed once.
+        1 => closed(cd.cast(), Tracked::assume_new()),
         _ => {}
     }
     0

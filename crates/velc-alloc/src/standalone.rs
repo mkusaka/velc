@@ -1,8 +1,15 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![allow(clippy::missing_safety_doc)]
+#[macro_use]
+#[path = "../../velc-contract/src/lib.rs"]
+mod contracts;
 mod allocator;
 mod block;
+#[path = "../../velc-contract/src/blocks.rs"]
+mod blocks;
+#[cfg(verus_keep_ghost)]
+use block::Rest;
 mod guarded;
 mod memory;
 mod plan;

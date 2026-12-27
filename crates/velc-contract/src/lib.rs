@@ -1,0 +1,148 @@
+//! What one unit of velc may take for granted about a function of another one.
+//!
+//! Every function here has one entry: its type, whether it is safe, and its
+//! contract. The entry is a macro, because each unit is compiled alone and both
+//! sides need the same text:
+//!
+//! - `linked! { name }` in a unit that calls the function declares the C symbol and
+//!   gives Verus the contract as an assumption;
+//! - `defined! { name }` in the unit that has the function makes rustc compare the
+//!   type, the ABI and the safety, and makes Verus prove the contract for it.
+//!
+//! An entry that says `safe fn` has no `requires`. `plain fn` is a safe function that
+//! has no contract, mostly arithmetic outside `verus!`: the script finds that nothing
+//! which it may call is unsafe, except instructions that use registers only. `verification/contracts.py`
+//! A ghost argument stands behind `;`. It has the size zero, so neither side passes
+//! it, and a caller in C does not know it: what the entry asks for there is the
+//! promise of that caller. `verification/contracts.py`
+//! refuses other declarations of these names, an entry without `defined!`, and
+//! objects in which another symbol would be taken. What stays trusted is that the
+//! linker takes that definition, and that the words of `words.rs` mean the same in
+//! two units that include them.
+#![allow(unused_macros)]
+
+macro_rules! linked {
+    ($($name:ident)+) => { $($name! { declare })+ };
+}
+macro_rules! defined {
+    ($($name:ident)+) => { $($name! { check })+ };
+}
+
+/// The caller's side of an entry.
+macro_rules! declare {
+    ($(#[$note:meta])* plain fn $name:ident($($p:ident: $t:ty),*) -> $u:ty) => {
+        unsafe extern "C" {
+            $(#[$note])*
+            pub(crate) safe fn $name($($p: $t),*) -> $u;
+        }
+        ::vstd::prelude::verus! {
+        pub assume_specification[ $name ]($($p: $t),*) -> $u;
+        }
+    };
+    ($(#[$note:meta])* safe fn $name:ident($($p:ident: $t:ty),* $(; Tracked($g:ident): $gt:ty)?) -> ($r:ident: $u:ty) ensures { $($e:tt)* }) => {
+        #[allow(improper_ctypes, invalid_runtime_symbol_definitions)] // The ghost argument.
+        unsafe extern "C" {
+            $(#[$note])*
+            pub(crate) safe fn $name($($p: $t,)* $($g: $gt)?) -> $u;
+        }
+        ::vstd::prelude::verus! {
+        pub assume_specification[ $name ]($($p: $t,)* $(Tracked($g): $gt)?) -> ($r: $u)
+            ensures $($e)*;
+        }
+    };
+    ($(#[$note:meta])* unsafe fn $name:ident($($p:ident: $t:ty),* $(; Tracked($g:ident): $gt:ty)?) -> ($r:ident: $u:ty)
+        requires { $($q:tt)* } ensures { $($e:tt)* }) => {
+        #[allow(improper_ctypes, invalid_runtime_symbol_definitions)] // The ghost argument.
+        unsafe extern "C" {
+            $(#[$note])*
+            pub(crate) fn $name($($p: $t,)* $($g: $gt)?) -> $u;
+        }
+        ::vstd::prelude::verus! {
+        pub assume_specification[ $name ]($($p: $t,)* $(Tracked($g): $gt)?) -> ($r: $u)
+            requires $($q)*
+            ensures $($e)*;
+        }
+    };
+}
+
+/// The side of the definition. Nothing calls the function that is made here, so it
+/// is in no object.
+macro_rules! check {
+    ($(#[$note:meta])* plain fn $name:ident($($p:ident: $t:ty),*) -> $u:ty) => {
+        const _: extern "C" fn($($t),*) -> $u = $name;
+    };
+    ($(#[$note:meta])* safe fn $name:ident($($p:ident: $t:ty),* $(; Tracked($g:ident): $gt:ty)?) -> ($r:ident: $u:ty) ensures { $($e:tt)* }) => {
+        #[allow(improper_ctypes_definitions)]
+        const _: extern "C" fn($($t,)* $($gt)?) -> $u = $name;
+        #[allow(non_snake_case, dead_code, unused_imports)]
+        mod $name {
+            use super::*;
+            ::vstd::prelude::verus! {
+            fn as_agreed($($p: $t,)* $(Tracked($g): $gt)?) -> ($r: $u)
+                ensures $($e)*
+            {
+                super::$name($($p,)* $(Tracked($g))?)
+            }
+            }
+        }
+    };
+    ($(#[$note:meta])* unsafe fn $name:ident($($p:ident: $t:ty),* $(; Tracked($g:ident): $gt:ty)?) -> ($r:ident: $u:ty)
+        requires { $($q:tt)* } ensures { $($e:tt)* }) => {
+        #[allow(improper_ctypes_definitions)]
+        const _: unsafe extern "C" fn($($t,)* $($gt)?) -> $u = $name;
+        #[allow(non_snake_case, dead_code, unused_imports)]
+        mod $name {
+            use super::*;
+            ::vstd::prelude::verus! {
+            unsafe fn as_agreed($($p: $t,)* $(Tracked($g): $gt)?) -> ($r: $u)
+                requires $($q)*
+                ensures $($e)*
+            {
+                // SAFETY: the contract, which is the one of the entry.
+                unsafe { super::$name($($p,)* $(Tracked($g))?) }
+            }
+            }
+        }
+    };
+}
+
+macro_rules! plain {
+    ($($name:ident($($p:ident: $t:ty),*) -> $u:ty;)*) => { $(
+        macro_rules! $name {
+            ($side:ident) => { $side! { plain fn $name($($p: $t),*) -> $u } };
+        }
+    )* };
+}
+plain! {
+    exp(x: f64) -> f64;
+    expf(x: f32) -> f32;
+    expm1(x: f64) -> f64;
+    expm1f(x: f32) -> f32;
+    hypot(x: f64, y: f64) -> f64;
+    sqrt(x: f64) -> f64;
+}
+
+macro_rules! __errno_location {
+    ($side:ident) => { $side! {
+        /// Where the calling thread has its `errno`.
+        safe fn __errno_location() -> (at: *mut i32)
+            ensures { own_errno(at) }
+    } };
+}
+
+macro_rules! malloc {
+    ($side:ident) => { $side! {
+        /// Null, or a new block with its bytes and the right to free it.
+        safe fn malloc(size: usize; Tracked(given): Tracked<&mut Place>) -> (at: *mut u8)
+            ensures { at@.addr != 0 ==> owns(final(given).own, at, size as int) && at@.addr % 16 == 0 }
+    } };
+}
+macro_rules! free {
+    ($side:ident) => { $side! {
+        /// Null, or a block that nobody can use any more, since all of its bytes
+        /// come with it.
+        unsafe fn free(at: *mut u8; Tracked(own): Tracked<Option<Own>>) -> (nothing: ())
+            requires { at@.addr != 0 ==> own is Some && owns(own, at, own->0.size()) }
+            ensures { true }
+    } };
+}

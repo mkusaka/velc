@@ -8,6 +8,9 @@ use crate::startup_checks::{self as checks, PhdrKind};
 use core::arch::asm;
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
+use vstd::prelude::*;
+#[cfg(verus_keep_ghost)]
+use crate::words::own_errno;
 
 const EBUSY: usize = 16;
 const EINVAL: usize = 22;
@@ -61,8 +64,15 @@ fn point(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -
     // SAFETY: the caller of the public entry owns every buffer named here.
     unsafe { __velc_syscall_cp(n, a, b, c, d, e, f) }
 }
+verus! {
+/// The thread register gives the record of the calling thread, which has its `errno`.
+#[verifier::external_body]
 #[inline(always)]
-fn errno_pointer() -> *mut c_int {
+fn errno_pointer() -> (at: *mut c_int)
+    ensures own_errno(at),
+    opens_invariants none
+    no_unwind
+{
     let tc: *mut u8;
     unsafe {
         #[cfg(target_arch = "x86_64")]
@@ -74,6 +84,18 @@ fn errno_pointer() -> *mut c_int {
     }
     tc.wrapping_add(checks::ERRNO_OFFSET).cast()
 }
+
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub extern "C" fn __errno_location() -> (at: *mut c_int)
+    ensures own_errno(at),
+    opens_invariants none
+    no_unwind
+{
+    errno_pointer()
+}
+}
+defined! { __errno_location }
 #[inline(always)]
 fn failed(result: usize) -> bool {
     checks::errno_from_raw(result) != 0
@@ -85,11 +107,6 @@ fn wrap(result: usize) -> isize {
         unsafe { errno_pointer().write(error) };
     }
     value
-}
-
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn __errno_location() -> *mut c_int {
-    errno_pointer()
 }
 
 // The library's own file access is never a cancellation point, so buffers,

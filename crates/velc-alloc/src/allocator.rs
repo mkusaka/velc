@@ -12,7 +12,10 @@ use vstd::raw_ptr::ptr_mut_write;
 
 use super::block::{Block, describe, hand_out, owner};
 #[cfg(verus_keep_ghost)]
-use super::block::{Origin, carve, returned};
+use super::block::{Origin, carve};
+#[cfg(verus_keep_ghost)]
+use super::blocks::owns;
+use super::blocks::{Own, Place};
 use super::memory::{Header, Mapping, map, unmap, zero};
 #[cfg(verus_keep_ghost)]
 use super::pool_logic::recycle_extent;
@@ -199,11 +202,19 @@ pub(super) fn retire(p: *mut u8, Tracked(block): Tracked<Block>)
     unmap(h.base, h.mapped_len, Tracked(mapping));
 }
 
-/// malloc.
-#[inline(always)]
-fn block_for(size: usize) -> *mut u8 {
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(export_name = "__velc_malloc"))]
+#[allow(improper_ctypes_definitions)] // The last argument has no size.
+pub extern "C" fn malloc(size: usize, Tracked(given): Tracked<&mut Place>) -> (at: *mut u8)
+    ensures at@.addr != 0 ==> owns(final(given).own, at, size as int) && at@.addr % 16 == 0,
+{
     let (p, Tracked(block)) = allocate(size, BASE_ALIGN, true);
-    hand_out(p, Tracked(block))
+    proof {
+        if p@.addr != 0 {
+            given.own = Some(block.tracked_unwrap().give(p));
+        }
+    }
+    p
 }
 
 /// calloc, of the product.
@@ -235,12 +246,18 @@ fn aligned_block(align: usize, size: usize, foreign: bool) -> *mut u8 {
     }
 }
 
-/// free.
-#[inline(always)]
-fn release(p: *mut u8, Tracked(block): Tracked<Option<Block>>)
-    requires returned(p, block),
+/// The precondition is the promise of a caller in C: null, or a block that this
+/// allocator handed out and that is given back only once.
+///
+/// # Safety
+/// The same.
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(export_name = "__velc_free"))]
+#[allow(improper_ctypes_definitions)] // The last argument has no size.
+pub unsafe extern "C" fn free(at: *mut u8, Tracked(own): Tracked<Option<Own>>)
+    requires at@.addr != 0 ==> own is Some && owns(own, at, own->0.size()),
 {
-    if p.addr() != 0 { retire(p, Tracked(block.tracked_unwrap())); }
+    if at.addr() != 0 { retire(at, Tracked(Block::back(own.tracked_unwrap(), at))); }
 }
 
 }
@@ -265,17 +282,7 @@ fn replaced() -> bool {
     core::hint::black_box(public::malloc as *const () as usize) != malloc as *const () as usize
 }
 
-#[cfg_attr(not(test), unsafe(export_name = "__velc_malloc"))]
-pub unsafe extern "C" fn malloc(size: usize) -> *mut c_void {
-    block_for(size).cast()
-}
-
-#[cfg_attr(not(test), unsafe(export_name = "__velc_free"))]
-pub unsafe extern "C" fn free(p: *mut c_void) {
-    // The promise of the C caller: null, or a block that this allocator handed out
-    // and that is given back only once. So one right is made here for each call.
-    release(p.cast(), Tracked::assume_new());
-}
+defined! { malloc free }
 
 #[cfg_attr(not(test), unsafe(export_name = "__velc_calloc"))]
 pub unsafe extern "C" fn calloc(count: usize, size: usize) -> *mut c_void {
@@ -305,7 +312,7 @@ pub unsafe extern "C" fn calloc(count: usize, size: usize) -> *mut c_void {
 #[cfg_attr(not(test), unsafe(export_name = "__velc_realloc"))]
 pub unsafe extern "C" fn realloc(p: *mut c_void, size: usize) -> *mut c_void {
     if p.is_null() {
-        return block_for(size).cast();
+        return malloc(size, Tracked::assume_new()).cast();
     }
     // As for `free`. If the result is null the caller keeps the block.
     super::resize_tx::reallocate_live(p.cast(), size, Tracked::assume_new()).cast()

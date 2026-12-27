@@ -8,6 +8,10 @@ use crate::arch::fp::{add64 as add, mul64 as mul, sub64 as sub, together};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
+#[macro_use]
+#[path = "../../velc-contract/src/lib.rs"]
+mod contracts;
+defined! { exp }
 
 verus! {
 const TABLE: [u64; 256] = [
