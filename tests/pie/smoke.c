@@ -47,11 +47,15 @@ __attribute__((constructor)) static void ctor(void) {
 __attribute__((destructor)) static void dtor(void) {
     if (write(1,"dtor\n",5)!=5) _Exit(74);
 }
+/* No one defines it. The linker makes a PLT, and a tag for its table, for the call that
+ * never happens, as for __cxa_finalize in the crtbeginS.o of GCC. */
+extern void nobody(void) __attribute__((weak));
 static int execute(int x) {return x+34;}
 static int (*volatile op)(int)=execute;
 int main(int argc, char **argv) {
     if (!started || initialized!=77 || zero[2]!=14 || !rwptr || op(8)!=42 ||
         !argv || !argv[0] || argc<2 || !getenv("PIE_PROBE")) return 75;
+    if (nobody) nobody();
     int result=dl_iterate_phdr(callback,&datum);
     if(result || seen!=1) return result?result:76;
     void *allocation=malloc(511);

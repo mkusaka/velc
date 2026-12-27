@@ -26,13 +26,14 @@ inspect() {
     local exe=$1
     readelf -h "$exe" | grep -Eq 'Type:.*DYN'
     if readelf -lWd "$exe" | grep -E 'INTERP|NEEDED|TEXTREL'; then exit 1; fi
-    test -z "$(nm -u "$exe" 2>/dev/null)"
+    test -z "$(nm -u "$exe" 2>/dev/null | grep -v ' w nobody$')"
     local rc=0
     timeout 8 env -i PIE_PROBE=1 "$exe" normal >"$exe.stdout" 2>"$exe.stderr" || rc=$?
     test "$rc" = 39
     test ! -s "$exe.stderr"
     printf 'static PIE\ndtor\n' | cmp - "$exe.stdout"
 }
+test -n "$(readelf -dW "$out/velc" | grep PLTGOT)"  # what the call of nobody is there for
 inspect "$out/musl"
 inspect "$out/velc"
 echo "PASS static PIE: native TLS, pointers, constructors/destructors, PHDR, errno, allocator, same app object"

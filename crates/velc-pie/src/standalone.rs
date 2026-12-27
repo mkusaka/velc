@@ -332,8 +332,10 @@ fn ordinary(tag:usize,value:usize) -> (r:bool)
             && tag!=22 && tag!=23 && tag!=35 && tag!=36 && tag!=37,
 {
     // Flags 4 is TEXTREL. The processor tags only describe a PLT: BTI, PAC and
-    // variant calls, or its size and entry size on x86-64.
-    tag==16 || tag==0x6ffffffb || (tag==30 && value&4==0)
+    // variant calls, or its size and entry size on x86-64. Tag 3 is the place of
+    // the GOT of the PLT, which a call of an undefined weak function makes; such a
+    // call needs no relocation, and nothing here reads that table.
+    tag==3 || tag==16 || tag==0x6ffffffb || (tag==30 && value&4==0)
         || tag==0x70000001 || tag==0x70000003 || tag==0x70000005
         || tag==4 || tag==5 || tag==6 || (10<=tag && tag<=13)
         || tag==21 || tag==24 || (25<=tag && tag<=28) || tag==32 || tag==33
