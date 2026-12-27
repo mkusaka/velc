@@ -1,6 +1,7 @@
 /* Reading from a stream: kind, size of the buffer, length of the contents, contents,
  * then operations of two bytes each. */
 #define _GNU_SOURCE
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/mman.h>
@@ -62,7 +63,15 @@ void fuzz_one(void)
 		rooms += what == 2 || what == 3;
 		errno = 7777;
 		if (what < 2) {
+			/* musl compares the byte that it reads itself as a char, which is never above 127 here. */
+			int unlike = CHAR_MIN < 0 && what && x > CHAR_MAX && memchr(data, x, size);
+			if (uncompared("stream-high-delimiter", unlike)) break;
 			long r = getdelim(&line, &length, what ? x : '\n', f);
+			if (unlike) {
+				/* velc ends the line at the first delimiter. */
+				if (r > 0 && memchr(line, x, r - 1)) abort();
+				break;
+			}
 			put_int("getdelim", r), put_int("length", length);
 			if (r >= 0) put("line", line, r + 1);
 		} else if (what == 2) {

@@ -25,7 +25,9 @@ static int judge(const char *s)
 		if (digits > 4) return 1;
 		if (commas && *s == 'M') {
 			const char *p = s + 1;
-			int m = atoi(p);
+			/* Digits only, as getint reads them: "M 1" is month 0. */
+			int m = 0;
+			for (const char *q = p; *q >= '0' && *q <= '9' && m < 100; q++) m = m * 10 + *q - '0';
 			if (m < 1 || m > 12) return 2;
 			if (digits_of(&p), !*p++) return 3;
 			if (digits_of(&p), !*p++) return 3;

@@ -12,30 +12,44 @@ void fuzz_setup(void) { setlocale(LC_ALL, "C.UTF-8"); }
 
 enum { ARGS = 9, SIZE = 1040 };
 static int digit(int c) { return c >= '0' && c <= '9'; }
-/* 0: fine, 1: too many arguments, 2: %m, 3: a width above INT_MAX, 4: the end behind a length */
-static int judge(const unsigned char *p)
+enum { FINE, ARGUMENTS, ALLOCATION, WIDTH, END };
+/* Reads a format as musl does, up to the first conversion that it refuses. The worst thing decides:
+ * nobody may run a format that asks for more pointers, whatever else is wrong with it. */
+static int judge(const unsigned char *p, int is_wide)
 {
-	int next = 0;
+	int next = 0, allocation = 0, wide_field = 0;
 	for (; *p; p++) {
 		if (*p != '%') continue;
 		if (*++p == '%') continue;
-		if (*p == '*') p++;
-		else if (digit(*p) && p[1] == '$') { if (*p == '0') return 1; p += 2; }
-		else if (++next > ARGS) return 1;
+		int stores = *p != '*';
+		if (!stores) p++;
+		else if (digit(*p) && p[1] == '$') {
+			/* The number counts from the next argument, not from the first one. */
+			if (*p == '0' || next + (*p - '0') > ARGS) return ARGUMENTS;
+			p += 2;
+		} else if (++next > ARGS) return ARGUMENTS;
 		unsigned long width = 0;
-		for (; digit(*p); p++) if ((width = width * 10 + *p - '0') > INT_MAX) return 3;
-		if (*p == 'm') return 2;
-		if (*p && strchr("hljztL", *p)) { if (!*++p) return 4; if ((*p == 'h' || *p == 'l') && !*++p) return 4; }
-		if (!*p) return 0;
+		for (; digit(*p); p++) if ((width = width * 10 + *p - '0') > INT_MAX) wide_field = 1, width = INT_MAX;
+		if (*p == 'm') allocation |= stores, p++;
+		int length = *p && strchr("hljztL", *p);
+		if (length) {
+			p++;
+			if ((p[-1] == 'h' || p[-1] == 'l') && *p == p[-1]) p++;
+		}
+		if (!*p || !strchr("diouxaefgAEFGXsc[SCpn", *p)) {
+			/* The narrow functions take any character behind a length, also the end. */
+			if (is_wide || !length) break;
+			if (!*p) return allocation ? ALLOCATION : wide_field ? WIDTH : END;
+		}
 		if (*p == '[') {
 			p++;
 			if (*p == '^') p++;
 			if (*p == ']') p++;
 			while (*p && *p != ']') p++;
-			if (!*p) return 0;
+			if (!*p) break;
 		}
 	}
-	return 0;
+	return allocation ? ALLOCATION : wide_field ? WIDTH : FINE;
 }
 void fuzz_one(void)
 {
@@ -43,9 +57,9 @@ void fuzz_one(void)
 	size_t n = strnlen((const char *)rest(), left());
 	char *format = text(part(n), n);
 	if (left()) byte();
-	int bad = judge((const void *)format);
-	if (undefined("scanf-arguments", bad == 1) || undefined("scanf-allocation", bad == 2)
-		|| uncompared("scanf-width", bad == 3) || uncompared("scanf-end", bad == 4)) return;
+	int bad = judge((const void *)format, how == 2);
+	if (undefined("scanf-arguments", bad == ARGUMENTS) || undefined("scanf-allocation", bad == ALLOCATION)
+		|| uncompared("scanf-width", bad == WIDTH) || uncompared("scanf-end", bad == END)) return;
 	char *input = text(rest(), left());
 	void *a[ARGS];
 	for (int i = 0; i < ARGS; i++) a[i] = room(SIZE);

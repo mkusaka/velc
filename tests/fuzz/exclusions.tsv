@@ -9,14 +9,14 @@ cat-outside	uncompared	src/locale/catgets.c:catgets	undefined: counts and offset
 cat-unsorted	uncompared	src/locale/catgets.c:catgets	undefined: bsearch needs a sorted table (C 7.24.5.1)
 iconv-gb18030-four	uncompared	src/locale/iconv.c:iconv	bug: other characters after U+D7FF for the four-byte codes (docs/aarch64.md, chosen differences)
 printf-large	undefined	src/stdio/vfprintf.c:pad	no difference is known: a width or precision between 5000 and INT_MAX only makes both libraries write that many bytes
-scanf-arguments	undefined	src/stdio/vfscanf.c:vfscanf	the harness passes nine pointers; a format that asks for more, or for argument 0, is an error of the caller
-scanf-allocation	undefined	src/stdio/vfscanf.c:vfscanf	the harness: %m stores addresses, which differ; tests/aarch64/scan covers it
+scanf-arguments	undefined	src/stdio/vfscanf.c:vfscanf	the harness passes nine pointers; a format that asks for more, or for argument 0, is an error of the caller; the number in %n$ counts from the next argument, so %c%9$n asks for the tenth
+scanf-allocation	undefined	src/stdio/vfscanf.c:vfscanf	the harness: %m stores addresses, which differ (%*m stores none and is compared); tests/aarch64/scan covers it
 scanf-width	uncompared	src/stdio/vfscanf.c:vfscanf	undefined: a width above INT_MAX overflows an int (crates/velc-scan/README.md)
-scanf-end	uncompared	src/stdio/vfscanf.c:vfscanf	undefined: a format that ends after a length modifier is read behind its end (crates/velc-scan/README.md)
+scanf-end	uncompared	src/stdio/vfscanf.c:vfscanf	undefined: a format of a narrow function that ends after a length modifier is read behind its end (crates/velc-scan/README.md)
 scanf-wide-bytes	undefined	src/stdio/vfwscanf.c:vfwscanf	the harness: wide() joins bytes above 0x7f, so the judged format is another one
 tz-path	undefined	src/time/__tz.c:do_tzset	the harness: a path would open a file of the machine; target tzif has files
 tz-number	uncompared	src/time/__tz.c:getint	undefined: a number of many digits overflows an int, alone or as seconds
-tz-month	uncompared	src/time/__tz.c:rule_to_secs	undefined: a month outside 1 to 12 is an index outside the table of __month_to_secs
+tz-month	uncompared	src/time/__tz.c:rule_to_secs	undefined: a month outside 1 to 12, or without digits, which counts as 0 ("M 1"), is an index outside the table of __month_to_secs
 tzif-malformed	uncompared	src/time/__tz.c:do_tzset	undefined: counts, indexes and the last line of a file are used without a check; velc uses UTC (docs/porting/branches/text.tsv)
 glob-outside	undefined	src/regex/glob.c:glob	the harness: the pattern leaves the tree of the test for files of the machine
 glob-size	undefined	src/regex/glob.c:glob	no difference is known: the number of wildcards bounds the time
@@ -27,3 +27,4 @@ iconv-2022-escape	uncompared	src/locale/iconv.c:iconv	bug: the third byte of an 
 printf-zero-wide	uncompared	src/stdio/vfprintf.c:printf_core	undefined: the flag 0 with %ls, %S, %lc or %C (C 7.23.6.1p6); musl counts padding that it does not write, velc writes spaces
 printf-wide-overflow	uncompared	src/stdio/vfprintf.c:printf_core	unspecified: with %ls, %S, %lc or %C and a width near INT_MAX musl writes two gigabytes of padding and then fails with EOVERFLOW; velc fails first, with the same result and errno, and another buffer
 loader-damaged	uncompared	ldso/dynlink.c:load_library	undefined: musl trusts the headers, tables and relocations of an object and may die of a damaged one; on x86-64 velc has to refuse it or to load it, so a death inside of its libc.so is still an error; on AArch64 velc trusts a mapped file as well (docs/assumptions.md, E2) and the target does not run
+stream-high-delimiter	uncompared	src/stdio/getdelim.c:getdelim	bug: where char is signed (x86-64), a delimiter above 127 is not recognised in a byte that getdelim reads itself, only in the buffer; velc ends the line at the first one, which the target checks (tests/fgetln/byte-delimiter.md)
