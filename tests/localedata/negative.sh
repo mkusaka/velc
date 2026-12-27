@@ -4,8 +4,8 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 if [[ -n ${VELC_ENV:-} ]];then source "$VELC_ENV";else source "$root/tools/env.sh";fi
 d=$(mktemp -d)
 trap 'rm -rf -- "$d"' EXIT
-cp -a "$root/crates/velc-mb/src" "$d/"
-cd "$d"
+cp -a "$root"/crates/velc-{arch,caller,lock,mb} "$d/"
+cd "$d/velc-mb"
 p=src/locale_ext.rs
 for t in time message; do
     cp "$root/crates/velc-mb/src/locale_ext.rs" "$p"

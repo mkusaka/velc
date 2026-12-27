@@ -5,38 +5,55 @@
 //! that name even when no locale file exists. A file found through
 //! MUSL_LOCPATH supplies translations of the library's own messages. Maps are
 //! interned by name and never released, so pointers to them stay valid.
-use super::__errno_location;
+use super::super::caller::measured;
+use super::{errno, set_errno};
 use core::ffi::{CStr, c_char, c_void};
-use core::ptr::null;
+use core::ptr::{null, null_mut};
+use core::sync::atomic::{AtomicPtr, Ordering};
 use vstd::prelude::*;
 
 pub(super) const CATEGORIES: usize = 6;
 const NAME_ROOM: usize = 24;
-const PATH_ROOM: usize = 256;
 /// Six names of at most 23 bytes, each followed by a separator.
 pub(super) const JOINED: usize = CATEGORIES * NAME_ROOM;
+const PATH_ROOM: usize = 256;
 
 #[repr(C)]
 pub(super) struct Map {
-    data: *const c_void,
+    /// Where the file is, as a number that was exposed; zero without a file.
+    data: usize,
     size: usize,
     name: [u8; NAME_ROOM],
-    next: *const Map,
+    next: Option<&'static Map>,
 }
-// Maps are immutable once published, and publication happens under the lock.
-unsafe impl Sync for Map {}
 impl Map {
     pub(super) fn name(&self) -> *const c_char {
         self.name.as_ptr().cast()
     }
 }
 pub(super) static C_UTF8: Map = Map {
-    data: null(),
+    data: 0,
     size: 0,
     name: *b"C.UTF-8\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0",
-    next: null(),
+    next: None,
 };
-static mut NAMED: *const Map = null();
+/// The last map that was made. It changes under the lock.
+static NAMED: AtomicPtr<Map> = AtomicPtr::new(null_mut());
+
+/// The map in a place where only maps that stay for ever are stored.
+#[inline(always)]
+pub(super) fn published(place: &AtomicPtr<Map>) -> Option<&'static Map> {
+    // SAFETY: a map is complete before it is stored and does not change. Whoever
+    // finds its address reads through it.
+    unsafe { place.load(Ordering::Relaxed).as_ref() }
+}
+pub(super) fn pointer(map: Option<&'static Map>) -> *const Map {
+    map.map_or(null(), |map| &raw const *map)
+}
+/// Whether both are the same map or the C locale.
+pub(super) fn same(a: Option<&'static Map>, b: Option<&'static Map>) -> bool {
+    core::ptr::eq(pointer(a), pointer(b))
+}
 
 unsafe extern "C" {
     fn getenv(name: *const c_char) -> *mut c_char;
@@ -120,13 +137,21 @@ fn path_fits(directory:usize, name:usize)->(r:bool)
     requires name<=23
     ensures r==(directory as int+name as int+2 < 256)
 { directory<256-name-2 }
-/// The next write position of the joined name of all categories.
-pub(super) fn joined_next(i:usize, at:usize, len:usize)->(r:usize)
-    requires i<6, at<=24*i, len<=23
-    ensures r==at+len+1, r<=24*(i+1), r<=144
-{ let _=i; at+len+1 }
 }
 
+/// The names of all categories, each with a semicolon and the last with a zero
+/// behind it.
+pub(super) fn join(out: &mut [u8; JOINED], names: &[[u8; NAME_ROOM]; CATEGORIES]) {
+    let mut to = out.iter_mut();
+    for (i, name) in names.iter().enumerate() {
+        let end = if i == CATEGORIES - 1 { 0 } else { b';' };
+        let text = name.iter().take_while(|c| **c != 0);
+        // The text comes first: zip takes from there before it takes a place.
+        for (c, to) in text.chain(&[end]).zip(to.by_ref()) {
+            *to = *c;
+        }
+    }
+}
 /// Copy at most 23 name bytes into a zeroed, hence terminated, field.
 pub(super) fn field(name: &[u8]) -> [u8; NAME_ROOM] {
     let mut out = [0; NAME_ROOM];
@@ -152,13 +177,13 @@ fn raw(op: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) ->
 }
 fn failed(r: isize) -> bool {
     if (-4095..0).contains(&r) {
-        unsafe { __errno_location().write(-r as i32) };
+        set_errno(-r as i32);
         return true;
     }
     false
 }
 /// Map a whole file read-only. The mapping is never removed.
-fn map_file(path: &[u8; PATH_ROOM]) -> Option<(*const c_void, usize)> {
+fn map_file(path: &[u8; PATH_ROOM]) -> Option<(usize, usize)> {
     // openat(AT_FDCWD, path, O_CLOEXEC | O_NONBLOCK)
     let fd = raw(
         257,
@@ -190,7 +215,7 @@ fn map_file(path: &[u8; PATH_ROOM]) -> Option<(*const c_void, usize)> {
         // mmap(NULL, size, PROT_READ, MAP_SHARED, fd, 0)
         let at = raw(9, 0, size, 1, 1, fd as usize, 0);
         if !failed(at) {
-            mapped = Some((core::ptr::with_exposed_provenance(at as usize), size));
+            mapped = Some((at as usize, size));
         }
     }
     raw(3, fd as usize, 0, 0, 0, 0, 0);
@@ -206,25 +231,27 @@ const VARIABLES: [&CStr; CATEGORIES] = [
     c"LC_MESSAGES",
 ];
 fn variable(name: &CStr) -> Option<&'static [u8]> {
-    // The environment string is read before the caller regains control.
+    // SAFETY: a name that ends, and nothing is changed.
     let p = unsafe { getenv(name.as_ptr()) };
     if p.is_null() {
         return None;
     }
-    let s = unsafe { CStr::from_ptr(p) }.to_bytes();
+    // SAFETY: a string of the environment. It is read before the caller regains
+    // control.
+    let s = unsafe { measured(p.cast()) };
     (!s.is_empty()).then_some(s)
 }
 fn secure() -> bool {
     // Every Linux process has AT_SECURE; a missing entry is treated as set.
-    let errno = unsafe { __errno_location() };
-    let before = unsafe { errno.read() };
-    unsafe { errno.write(0) };
+    let before = errno();
+    set_errno(0);
+    // SAFETY: only numbers.
     let flag = unsafe { __getauxval(23) };
-    let missing = unsafe { errno.read() } != 0;
-    unsafe { errno.write(before) };
+    let missing = errno() != 0;
+    set_errno(before);
     flag != 0 || missing
 }
-fn locale_file(name: &[u8]) -> Option<(*const c_void, usize)> {
+fn locale_file(name: &[u8]) -> Option<(usize, usize)> {
     let mut rest = if secure() {
         return None;
     } else {
@@ -250,7 +277,7 @@ fn locale_file(name: &[u8]) -> Option<(*const c_void, usize)> {
 }
 
 /// The map for `name` in `category`; an empty name reads the environment.
-pub(super) fn find(category: usize, name: &[u8], _locked: &Guard) -> *const Map {
+pub(super) fn find(category: usize, name: &[u8], _locked: &Guard) -> Option<&'static Map> {
     let utf8: &[u8] = b"C.UTF-8";
     let mut name = name;
     if name.is_empty() {
@@ -265,63 +292,74 @@ pub(super) fn find(category: usize, name: &[u8], _locked: &Guard) -> *const Map 
     }
     match builtin(name) {
         0 => {}
-        2 if category == 0 => return &raw const C_UTF8,
-        _ => return null(),
+        2 if category == 0 => return Some(&C_UTF8),
+        _ => return None,
     }
     let label = field(name);
-    // SAFETY: the list is only extended under the lock, by immutable maps.
+    let first = published(&NAMED);
+    let mut p = first;
+    while let Some(map) = p {
+        if map.name == label {
+            return p;
+        }
+        p = map.next;
+    }
+    // Without a file the map only records the name.
+    let (data, size) = locale_file(name).unwrap_or((0, 0));
+    let new = keep(Map {
+        data,
+        size,
+        name: label,
+        next: first,
+    });
+    if new.is_null() {
+        if data != 0 {
+            raw(11, data, size, 0, 0, 0, 0);
+        }
+        // Only the C locale has a null character type category.
+        return (category == 0).then_some(&C_UTF8);
+    }
+    NAMED.store(new, Ordering::Relaxed);
+    published(&NAMED)
+}
+/// The value in a new block, or null.
+pub(super) fn keep<T>(value: T) -> *mut T {
+    const { assert!(align_of::<T>() <= 16) };
+    // SAFETY: a new block has the size that was asked for, is aligned to 16
+    // bytes and belongs to this call.
     unsafe {
-        let mut p = NAMED;
-        while !p.is_null() {
-            if (*p).name == label {
-                return p;
-            }
-            p = (*p).next;
+        let new = malloc(size_of::<T>()).cast::<T>();
+        if !new.is_null() {
+            new.write(value);
         }
-        // Without a file the map only records the name.
-        let (data, size) = locale_file(name).unwrap_or((null(), 0));
-        let new = malloc(size_of::<Map>()).cast::<Map>();
-        if new.is_null() {
-            if !data.is_null() {
-                raw(11, data.expose_provenance(), size, 0, 0, 0, 0);
-            }
-            // Only the C locale has a null character type category.
-            return if category == 0 {
-                &raw const C_UTF8
-            } else {
-                null()
-            };
-        }
-        new.write(Map {
-            data,
-            size,
-            name: label,
-            next: NAMED,
-        });
-        NAMED = new;
         new
     }
 }
 
 /// The translation of `message` in a map, or the message itself.
-///
-/// # Safety
-/// The map is null or published; the message is a C string.
-pub(super) unsafe fn translate(message: *const c_char, map: *const Map) -> *const c_char {
-    let Some(map) = (unsafe { map.as_ref() }) else {
-        return message;
-    };
-    if map.data.is_null() {
+pub(super) fn translate(message: &CStr, map: &Map) -> *const c_char {
+    let message = message.as_ptr();
+    if map.data == 0 {
         return message;
     }
-    let found = unsafe { __mo_lookup(map.data, map.size, message) };
+    // SAFETY: the file stays mapped, and the message is a string.
+    let found = unsafe {
+        __mo_lookup(
+            core::ptr::with_exposed_provenance(map.data),
+            map.size,
+            message,
+        )
+    };
     if found.is_null() { message } else { found }
 }
 
 /// Text of a map's name; the C locale has no map.
-pub(super) fn label(map: *const Map) -> *const c_char {
-    // SAFETY: maps are never released.
-    unsafe { map.as_ref() }.map_or(c"C".as_ptr(), Map::name)
+pub(super) fn label(map: Option<&'static Map>) -> *const c_char {
+    map.map_or(c"C".as_ptr(), Map::name)
+}
+/// The same as an array with zeros behind the name.
+pub(super) fn title(map: Option<&'static Map>) -> [u8; NAME_ROOM] {
+    map.map_or_else(|| field(b"C"), |map| map.name)
 }
 
 #[path = "../../velc-lock/src/lib.rs"]

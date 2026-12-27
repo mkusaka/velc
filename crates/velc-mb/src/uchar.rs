@@ -1,6 +1,9 @@
 //! C11 multibyte frontend. Native x86_64 mbstate_t leaves the second word
 //! untouched; high-bit partial UTF-8 and low-surrogate states are disjoint.
-use super::{State, decode, err, mode, wcrtomb};
+use super::super::caller::{Room, Span};
+#[cfg(verus_keep_ghost)]
+use super::layouts;
+use super::{State, decode, err, mode, receive, send, wcrtomb};
 use core::sync::atomic::{AtomicU32, Ordering};
 use vstd::prelude::*;
 static IN16: AtomicU32 = AtomicU32::new(0);
@@ -36,11 +39,66 @@ fn join_low(w:u32,c:u16)->(r:Option<u32>)
 {
  if w>=0x10000 && w<=0x10fc00 && c>=0xdc00 && c<0xe000 {Some(w+(c as u32-0xdc00))}else{None}
 }
+/// mbrtoc16 with a string.
+///
+/// # Safety
+/// `d` is null or has room for one unit. The bytes at `s` up to the first zero,
+/// but at most `n`, have a value and do not change.
+#[inline(always)]
+unsafe fn receive16(d:*mut u16,s:*const u8,n:usize,w:&mut u32,utf:bool)->usize
+ requires d@.addr!=0 ==> d@.addr%2==0 && d@.addr+2<=usize::MAX,n!=0 ==> s@.addr!=0
+{
+ proof{layouts();}
+ if pending_low(*w) {
+  if d.addr()!=0 {
+   let mut to=unsafe {Room::new(d,1)};
+   to.set(0,*w as u16);
+  }
+  *w=0;
+  return usize::MAX-2;
+ }
+ let src=unsafe {Span::new(s,n)};
+ let (r,c)=decode(&src,n,w,utf);
+ if r<=4 && c<=0x10ffff {
+  let (hi,lo)=split16(c);
+  *w=lo;
+  if d.addr()!=0 {
+   let mut to=unsafe {Room::new(d,1)};
+   to.set(0,hi);
+  }
+ }
+ r
 }
+/// c16rtomb with a destination.
+///
+/// # Safety
+/// `d` has room for the bytes of the character.
+#[inline(always)]
+unsafe fn send16(d:*mut u8,c:u16,w:&mut u32,utf:bool)->usize
+ requires d@.addr!=0,d@.addr+4<=usize::MAX
+{
+ if *w==0 {
+  if let Some(v)=save_high(c) {
+   *w=v;
+   return 0;
+  }
+  return unsafe {send(d,c as i32,utf)};
+ }
+ let v=join_low(*w,c);
+ *w=0;
+ match v {
+  Some(x)=>unsafe {send(d,x as i32,utf)},
+  None=>err(),
+ }
+}
+}
+/// # Safety
+/// `st` is null or a live state that nobody else uses during the call.
 #[inline(always)]
 unsafe fn with_state<R>(st: *mut State, fallback: &AtomicU32, f: impl FnOnce(&mut u32) -> R) -> R {
-    if !st.is_null() {
-        return f(unsafe { &mut (*st).word });
+    // SAFETY: the contract.
+    if let Some(st) = unsafe { st.as_mut() } {
+        return f(&mut st.word);
     }
     let mut w = fallback.load(Ordering::Relaxed);
     let r = f(&mut w);
@@ -61,27 +119,8 @@ pub unsafe extern "C" fn mbrtoc16(
     } else {
         (dst, src, n)
     };
-    unsafe {
-        with_state(st, &IN16, |w| {
-            if pending_low(*w) {
-                if !d.is_null() {
-                    d.write(*w as u16);
-                }
-                *w = 0;
-                return usize::MAX - 2;
-            }
-            let mut c = 0;
-            let r = decode(&mut c, s, n, w, mode());
-            if r <= 4 && c >= 0 && c <= 0x10ffff {
-                let (hi, lo) = split16(c as u32);
-                *w = lo;
-                if !d.is_null() {
-                    d.write(hi);
-                }
-            }
-            r
-        })
-    }
+    // SAFETY: the contract, or the one byte of a constant.
+    unsafe { with_state(st, &IN16, |w| receive16(d, s, n, w, mode())) }
 }
 /// # Safety
 /// Same pointer requirements as mbrtoc16, with a char32_t destination.
@@ -97,40 +136,31 @@ pub unsafe extern "C" fn mbrtoc32(
     } else {
         (dst, src, n)
     };
-    unsafe { with_state(st, &IN32, |w| decode(d.cast(), s, n, w, mode())) }
+    // SAFETY: the contract, or the one byte of a constant.
+    unsafe { with_state(st, &IN32, |w| receive(d.cast(), s, n, w, mode())) }
 }
 /// # Safety
 /// Live explicit state, enough writable bytes, and serialized implicit-state use.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn c16rtomb(d: *mut u8, c: u16, st: *mut State) -> usize {
-    unsafe {
-        with_state(st, &OUT16, |w| {
-            if d.is_null() {
-                if *w != 0 {
-                    *w = 0;
-                    return err();
-                }
-                return 1;
+    let write = |w: &mut u32| {
+        if d.is_null() {
+            if *w != 0 {
+                *w = 0;
+                return err();
             }
-            if *w == 0 {
-                if let Some(v) = save_high(c) {
-                    *w = v;
-                    return 0;
-                }
-                return wcrtomb(d, i32::from(c), core::ptr::null_mut());
-            }
-            let v = join_low(*w, c);
-            *w = 0;
-            match v {
-                Some(x) => wcrtomb(d, x as i32, core::ptr::null_mut()),
-                None => err(),
-            }
-        })
-    }
+            return 1;
+        }
+        // SAFETY: the contract.
+        unsafe { send16(d, c, w, mode()) }
+    };
+    // SAFETY: the contract.
+    unsafe { with_state(st, &OUT16, write) }
 }
 /// # Safety
 /// A non-null destination can hold a complete converted character.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn c32rtomb(d: *mut u8, c: u32, st: *mut State) -> usize {
+    // SAFETY: the contract.
     unsafe { wcrtomb(d, c as i32, st) }
 }

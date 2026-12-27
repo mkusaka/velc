@@ -28,17 +28,14 @@ Run `make check` to exercise 9,892,625 multibyte observations and
 the same C object against the candidate and pinned musl. The state
 layout and declarations are also checked in `make sdk`.
 
-Machine-checked parts include the actual legal UTF-8 start and
-continuation range decisions, decoded scalar/accumulator arithmetic,
-partial-state step and bit packing, and encoder output byte equations; C code-unit
-conversion substitutions are also verified. Lifetime and raw pointer
-loads/stores, surrounding loops, TLS errno ownership
-and locale orchestration are tested or trusted, not covered by a
-complete C API proof. Continuations are counted for the current call.
-
-For the verified C11 unit this includes explicit supplementary split/join and
-32-bit UTF-8 state masks. The raw pointer loop and FFI are not whole-program
-proofs. The release fixture compares every one of the 1,112,064 legal Unicode
+Verus proves the conversions from the C entry on: every place that is read or
+written is in the arrays that the caller promises, no byte behind the first
+zero or the bound is read, the loops end, and a byte or character that is
+decoded or encoded has the value of the standard. The pointers of the caller
+become arrays in the shared file `velc-caller`. Not proved are the vector
+instructions of AArch64 (their contracts are in `wide16_aarch64.rs`), the slot
+of errno, and the locale objects, which are safe Rust as far as they do not
+come from the C caller. The release fixture compares every one of the 1,112,064 legal Unicode
 scalars at every input byte split, full possible two-byte inputs, null/empty
 input, pending surrogates, initial errno and untouched reserved state bytes.
 Both c16rtomb and mbrtoc16 maintain independent implicit states.

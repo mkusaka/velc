@@ -1,10 +1,11 @@
 //! Native C/C.UTF-8 byte and wide-character conversion.
 #![cfg_attr(test, allow(dead_code))]
 #![allow(clippy::manual_range_contains)]
-use core::ptr::null;
+use super::caller::{Room, Span, Text};
+use core::ptr::{null, null_mut};
 use vstd::prelude::*;
-const ERR: usize = usize::MAX;
-const MORE: usize = usize::MAX - 1;
+#[cfg(verus_keep_ghost)]
+use vstd::raw_ptr::MemContents;
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
 }
@@ -14,20 +15,14 @@ pub struct State {
     reserved: u32,
 }
 const _: () = assert!(core::mem::size_of::<State>() == 8);
+/// The state that the calling thread keeps for a function.
 #[inline(always)]
 fn implicit(offset: usize) -> *mut State {
-    let tp: *mut u8;
-    unsafe {
-        #[cfg(target_arch = "x86_64")]
-        core::arch::asm!("mov {}, fs:[0]",out(reg)tp,options(nostack,readonly,preserves_flags));
-        #[cfg(target_arch = "aarch64")]
-        {
-            tp = crate::arch::thread_record();
-        }
-        tp.add(offset).cast()
-    }
+    locale_ext::record(offset).cast()
 }
 verus! {
+const ERR:usize=usize::MAX;
+const MORE:usize=usize::MAX-1;
 #[derive(Clone,Copy)]
 struct Pending{v:u32,left:u8,class:u8}
 #[inline(always)]
@@ -53,9 +48,9 @@ fn continuation(c:u8,class:u8)->(r:bool)
 {c>=128&&c<=191 && (class!=1||c>=160)&&(class!=2||c<=159)&&(class!=3||c>=144)&&(class!=4||c<=143)}
 #[inline(always)]
 fn push(v:u32,c:u8)->(r:u32)
-    requires v<=0x1f_ffff,128<=c<=191
-    ensures r==64*v as int+c-128,r<=0x7ff_ffff
-{v*64+(c-128) as u32}
+    requires 128<=c<=191
+    ensures v<=0x1f_ffff ==> r==64*v as int+c-128
+{v.wrapping_mul(64).wrapping_add((c-128) as u32)}
 #[inline(always)]
 fn scalar(c:u32)->(r:bool)
     ensures r==(c<=0x10ffff && !(0xd800<=c<=0xdfff))
@@ -68,6 +63,9 @@ fn utf_width(c:u32)->(r:usize)
 {
     if c<128{1}else if c<2048{2}else if !scalar(c){0}else if c<=0xffff{3}else{4}
 }
+/// The character of a byte in the C locale.
+#[cfg(target_arch = "aarch64")]
+pub(super) open spec fn unit_of(c:u8)->i32 {if c<128 {c as i32} else {(0xdf00+c) as i32}}
 #[inline(always)]
 fn unit(c:u8)->(r:u32)
     ensures r==if c<128 {c as int}else {0xdf00int+c as int}
@@ -78,13 +76,13 @@ fn ascii_back(c:u32)->(r:Option<u8>)
 {if c<128{Some(c as u8)}else if c>=0xdf80&&c<=0xdfff{Some((c-0xdf00) as u8)}else{None}}
 #[inline(always)]
 fn feed(p:Pending,c:u8)->(r:Option<Pending>)
-    requires p.v<=0x1f_ffff,0<p.left<=3
+    requires 0<p.left<=3
     ensures match r {
         None => !(128<=c<=191 && (p.class!=1 || c>=160) && (p.class!=2 || c<=159)
               && (p.class!=3 || c>=144) && (p.class!=4 || c<=143)),
         Some(q) => 128<=c<=191 && (p.class!=1 || c>=160) && (p.class!=2 || c<=159)
               && (p.class!=3 || c>=144) && (p.class!=4 || c<=143)
-              && q.v==64*p.v as int+c-128 && q.class==0 && q.left+1==p.left
+              && (p.v<=0x1f_ffff ==> q.v==64*p.v as int+c-128) && q.class==0 && q.left+1==p.left
     }
 {
     if !continuation(c,p.class){None}
@@ -92,7 +90,7 @@ fn feed(p:Pending,c:u8)->(r:Option<Pending>)
 }
 #[inline(always)]
 fn utf_bytes(c:u32)->(r:([u8;4],usize))
-    ensures r.1<=4, (r.1==0)==(c>0x10ffff || 0xd800<=c<=0xdfff),
+    ensures r.1<=4, (r.1==0)==(c>0x10ffff || 0xd800<=c<=0xdfff), c<128 ==> r.1==1,
     r.1==1 ==> r.0@[0]==c && c<128,
     r.1==2 ==> r.0@[0]==192+c/64 && r.0@[1]==128+c%64,
     r.1==3 ==> r.0@[0]==224+c/4096 && r.0@[1]==128+(c/64)%64 && r.0@[2]==128+c%64,
@@ -176,237 +174,495 @@ fn pack(p:Pending)->(r:u32)
 fn mode() -> bool {
     __ctype_get_mb_cur_max() > 1
 }
+verus! {
+#[verifier::external_body]
 #[inline(always)]
-fn err() -> usize {
-    unsafe {
-        __errno_location().write(84);
-    }
-    ERR
+fn errno()->i32 {
+    // SAFETY: the runtime owns an errno slot for every thread.
+    unsafe {__errno_location().read()}
 }
-unsafe fn decode(dst: *mut i32, src: *const u8, n: usize, word: &mut u32, utf: bool) -> usize {
-    if src.is_null() {
-        if *word != 0 {
-            *word = 0;
+#[verifier::external_body]
+#[inline(always)]
+fn set_errno(e:i32) {
+    // SAFETY: as in errno.
+    unsafe {__errno_location().write(e)}
+}
+#[inline(always)]
+fn err()->(r:usize)
+    ensures r==ERR
+{set_errno(84);ERR}
+
+/// At most n bytes are looked at, or the string ends before.
+spec fn reaches(src:Span<'_,u8>,n:usize)->bool {
+    src.rest().len()<src.left() || n<=src.left()
+}
+/// What the result r says about the bytes: an error, all n are a part of a
+/// character, or the length of a character, where 0 is the one of the zero.
+spec fn converted(rest:Seq<u8>,n:usize,r:usize)->bool {
+    r==ERR || (r==MORE && n<=rest.len())
+        || (r<=4 && r<=n && r<=rest.len() && (r==0 ==> rest.len()==0))
+}
+/// One character of at most n bytes, and what the caller gets as its result.
+fn decode(src:&Span<'_,u8>,n:usize,word:&mut u32,utf:bool)->(r:(usize,u32))
+    requires reaches(*src,n),
+    ensures converted(src.rest(),n,r.0),
+{
+    proof {src.limits();}
+    if n==0 {
+        return (MORE,0);
+    }
+    let mut i=0;
+    let mut p=unpack(*word);
+    if p.left==0 {
+        let c=src.item(0);
+        if c<128||!utf {
+            return (if c!=0 {1} else {0},unit(c));
+        }
+        p=start(c);
+        if p.left==0 {
+            *word=0;
+            return (err(),0);
+        }
+        i=1;
+    }
+    while i<n&&p.left!=0
+        invariant reaches(*src,n),src.rest().len()<=src.left(),i<=n,i<=src.rest().len(),i+p.left<=4,p.left<=3,p.class<=4,
+            p.left==0 ==> i>0,
+        decreases n-i,
+    {
+        let c=src.item(i);
+        match feed(p,c) {
+            Some(q)=>p=q,
+            None=>{
+                *word=0;
+                return (err(),0);
+            }
+        }
+        i+=1;
+    }
+    if p.left!=0 {
+        if p.v>32767||p.left>3||p.class>4 {
+            *word=0;
+            return (err(),0);
+        }
+        *word=pack(p);
+        return (MORE,0);
+    }
+    *word=0;
+    (i,p.v)
+}
+global layout i32 is size==4,align==4;
+global layout u16 is size==2,align==2;
+proof fn layouts()
+    ensures vstd::layout::align_of::<u16>()==2,vstd::layout::size_of::<u16>()==2,
+        vstd::layout::align_of::<u8>()==1,vstd::layout::align_of::<i32>()==4,
+        vstd::layout::size_of::<i32>()==4,
+{
+    broadcast use {vstd::layout::layout_of_primitives,vstd::layout::align_of_u8};
+}
+/// # Safety
+/// `d` is null or has room for one character. `s` is null, or the bytes up to the
+/// first zero, but at most `n`, have a value and do not change.
+#[inline(always)]
+unsafe fn receive(d:*mut i32,s:*const u8,n:usize,word:&mut u32,utf:bool)->usize
+    requires d@.addr!=0 ==> d@.addr%4==0 && d@.addr+4<=usize::MAX,
+{
+    proof {layouts();}
+    if s.addr()==0 {
+        if *word!=0 {
+            *word=0;
             return err();
         }
         return 0;
     }
-    if n == 0 {
-        return MORE;
+    let src=unsafe {Span::new(s,n)};
+    let (r,c)=decode(&src,n,word,utf);
+    if r<=4&&d.addr()!=0 {
+        let mut to=unsafe {Room::new(d,1)};
+        to.set(0,c as i32);
     }
-    let mut i = 0;
-    let mut p = unpack(*word);
-    if p.left == 0 {
-        let c = unsafe { src.read() };
-        if c < 128 || !utf {
-            if !dst.is_null() {
-                unsafe {
-                    dst.write(unit(c) as i32);
-                }
-            }
-            return usize::from(c != 0);
-        }
-        p = start(c);
-        if p.left == 0 {
-            *word = 0;
-            return err();
-        }
-        i = 1;
-    }
-    while i < n && p.left != 0 {
-        let c = unsafe { src.add(i).read() };
-        match feed(p, c) {
-            Some(q) => p = q,
-            None => {
-                *word = 0;
-                return err();
-            }
-        }
-        i += 1;
-    }
-    if p.left != 0 {
-        if p.v > 32767 || p.left > 3 || p.class > 4 {
-            *word = 0;
-            return err();
-        }
-        *word = pack(p);
-        return MORE;
-    }
-    *word = 0;
-    if !dst.is_null() {
-        unsafe {
-            dst.write(p.v as i32);
-        }
-    }
-    i
+    r
+}
+
+/// The n characters from place `at` on have a value, and no others changed.
+spec fn filled(now:Seq<MemContents<i32>>,old:Seq<MemContents<i32>>,at:int,n:int)->bool {
+    now.len()==old.len() && forall|i:int| 0<=i<now.len() ==>
+        if at<=i<at+n {(#[trigger] now[i]).is_init()} else {now[i]==old[i]}
 }
 /// Convert complete characters from the initial state on. Return the bytes read
-/// and the characters written, or only counted if the destination is null.
+/// and the characters written, or only counted.
 /// The run ends before a zero byte, before anything that is not a complete and
 /// valid character within the bytes, and when room is used up; the caller
 /// passes that position to decode, which alone sets errors and states.
-///
-/// # Safety
-/// As decode for the bytes up to a zero byte or the bound; dst is null or has
-/// room for the given number of characters.
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
-unsafe fn run(
-    dst: *mut i32,
-    src: *const u8,
-    bytes: usize,
-    room: usize,
-    utf: bool,
-) -> (usize, usize) {
-    let (mut used, mut made) = (0, 0);
-    let put = |at: usize, c: u32| {
-        if !dst.is_null() {
-            // SAFETY: at is below room.
-            unsafe { dst.add(at).write(c as i32) }
-        }
-    };
-    while used < bytes && made < room {
-        // SAFETY: no byte before this one is zero.
-        let p = unsafe { src.add(used) };
-        // SAFETY: as above.
-        let c = unsafe { p.read() };
-        if c == 0 {
+fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,bytes:usize,room:usize,utf:bool)->(r:(usize,usize))
+    requires reaches(*src,bytes),!COUNTING ==> from+room<=old(to).all().len(),
+    ensures r.0<=bytes,r.0<=src.rest().len(),r.1<=room,r.1<=r.0,
+        filled(final(to).all(),old(to).all(),from as int,if COUNTING {0} else {r.1 as int}),
+{
+    proof {src.limits();}
+    proof {to.fits();}
+    let ghost first=to.all();
+    let (mut used,mut made)=(0,0);
+    while used<bytes&&made<room
+        invariant reaches(*src,bytes),src.rest().len()<=src.left(),used<=bytes,used<=src.rest().len(),made<=room,made<=used,first==old(to).all(),
+            !COUNTING ==> from+room<=to.all().len()<=usize::MAX,filled(to.all(),first,from as int,if COUNTING {0} else {made as int}),
+        decreases bytes-used,
+    {
+        let c=src.item(used);
+        if c==0 {
             break;
         }
-        if c < 128 || !utf {
-            let mut plain = 1;
-            if bytes - used >= 16 && room - made >= 16 && p as usize % 4096 <= 4080 {
-                // SAFETY: the group starts at a readable byte and stays in its
-                // page. All of it is part of the string before it is written.
-                unsafe {
-                    plain = if utf {
-                        wide16::ascii(p)
-                    } else {
-                        wide16::text(p)
-                    };
-                    if plain == 16 {
-                        if !dst.is_null() {
-                            wide16::widen(dst.add(made), p);
-                        }
-                        used += 16;
-                        made += 16;
-                        continue;
+        if c<128||!utf {
+            let mut plain=1;
+            if bytes-used>=16&&room-made>=16&&src.address(used).addr()%4096<=4080 {
+                plain=if utf {wide16::ascii(src,used)} else {wide16::text(src,used)};
+                if plain==16 {
+                    if !COUNTING {
+                        wide16::widen(to,from+made,src,used);
                     }
+                    used+=16;
+                    made+=16;
+                    continue;
                 }
             }
-            if plain >= 4 {
-                if !dst.is_null() {
-                    // SAFETY: both extents hold this many characters.
-                    unsafe { wide16::widen_part(dst.add(made), p, plain) }
+            if plain>=4 {
+                if !COUNTING {
+                    wide16::widen_part(to,from+made,src,used,plain);
                 }
-                used += plain;
-                made += plain;
+                used+=plain;
+                made+=plain;
                 continue;
             }
-            for i in 0..plain {
-                // SAFETY: the leading bytes of the group are not zero.
-                put(made + i, unit(unsafe { p.add(i).read_volatile() }));
+            if !COUNTING {
+                let place=from+made;
+                to.set(place,unit(c) as i32);
+                if plain>1 {to.set(place+1,unit(src.item(used+1)) as i32);}
+                if plain>2 {to.set(place+2,unit(src.item(used+2)) as i32);}
             }
-            used += plain;
-            made += plain;
+            used+=plain;
+            made+=plain;
             continue;
         }
-        if bytes - used >= 3 && c >= 194 && c < 240 {
-            // SAFETY: a byte is only read if the one before it is not zero.
-            unsafe {
-                let b = p.add(1).read();
-                if c < 224 {
-                    let Some(v) = two(c, b) else { break };
-                    put(made, v);
-                    used += 2;
-                } else {
-                    if b < 128 {
-                        break;
-                    }
-                    let Some(v) = three(c, b, p.add(2).read()) else {
-                        break;
-                    };
-                    put(made, v);
-                    used += 3;
+        if bytes-used>=3&&c>=194&&c<240 {
+            let b=src.item(used+1);
+            let v;
+            if c<224 {
+                let Some(two)=two(c,b) else {break};
+                v=two;
+                used+=2;
+            } else {
+                if b<128 {
+                    break;
                 }
+                let Some(three)=three(c,b,src.item(used+2)) else {break};
+                v=three;
+                used+=3;
             }
-            made += 1;
+            if !COUNTING {
+                to.set(from+made,v as i32);
+            }
+            made+=1;
             continue;
         }
-        let mut q = start(c);
-        if q.left == 0 || bytes - used <= usize::from(q.left) {
+        let mut q=start(c);
+        if q.left==0||bytes-used<=q.left as usize {
             break;
         }
-        let mut at = 1;
-        while q.left != 0 {
-            // SAFETY: each earlier byte was accepted, so it was not zero.
-            match feed(q, unsafe { p.add(at).read() }) {
-                Some(next) => q = next,
-                None => return (used, made),
+        let mut at=1;
+        while q.left!=0
+            invariant reaches(*src,bytes),src.rest().len()<=src.left(),1<=at,at+q.left<=4,used+at+q.left<=bytes,used+at<=src.rest().len(),
+                made<=room,made<=used,first==old(to).all(),filled(to.all(),first,from as int,if COUNTING {0} else {made as int}),
+            decreases q.left,
+        {
+            match feed(q,src.item(used+at)) {
+                Some(next)=>q=next,
+                None=>return (used,made),
             }
-            at += 1;
+            at+=1;
         }
-        put(made, q.v);
-        used += at;
-        made += 1;
+        if !COUNTING {
+            to.set(from+made,q.v as i32);
+        }
+        used+=at;
+        made+=1;
     }
-    (used, made)
+    (used,made)
 }
-fn encode(c: u32, utf: bool) -> ([u8; 4], usize) {
+#[inline(always)]
+fn encode(c:u32,utf:bool)->(r:([u8;4],usize))
+    ensures r.1<=4,c==0 ==> r.1==1,
+{
     if !utf {
         return match ascii_back(c) {
-            Some(b) => ([b, 0, 0, 0], 1),
-            None => ([0; 4], 0),
+            Some(b)=>([b,0,0,0],1),
+            None=>([0;4],0),
         };
     }
     utf_bytes(c)
 }
-unsafe fn emit(dst: *mut u8, out: [u8; 4], n: usize) {
-    if n > 0 {
-        unsafe {
-            dst.write(out[0]);
-        }
+/// Stores the n bytes of a character.
+#[inline(always)]
+fn emit(to:&mut Room<'_,u8>,from:usize,out:[u8;4],n:usize)
+    requires from+n<=old(to).all().len(),n<=4,
+    ensures final(to).all().len()==old(to).all().len(),
+        forall|i:int| 0<=i<old(to).all().len() ==> #[trigger] final(to).all()[i]==
+            if from<=i<from+n {MemContents::Init(out@[i-from])} else {old(to).all()[i]},
+{
+    proof {to.fits();}
+    if n>0 {to.set(from,out[0]);}
+    if n>1 {to.set(from+1,out[1]);}
+    if n>2 {to.set(from+2,out[2]);}
+    if n>3 {to.set(from+3,out[3]);}
+}
+/// # Safety
+/// `d` has room for the bytes of the character.
+#[inline(always)]
+unsafe fn send(d:*mut u8,c:i32,utf:bool)->usize
+    requires d@.addr!=0,d@.addr+4<=usize::MAX,
+{
+    let (out,n)=encode(c as u32,utf);
+    if n==0 {
+        return err();
     }
-    if n > 1 {
-        unsafe {
-            dst.add(1).write(out[1]);
+    let mut to=unsafe {Room::new(d,n)};
+    emit(&mut to,0,out,n);
+    n
+}
+
+/// The first n bytes have a value.
+spec fn written<T>(all:Seq<MemContents<T>>,n:int)->bool {
+    n<=all.len() && forall|i:int| 0<=i<n ==> (#[trigger] all[i]).is_init()
+}
+/// A string of characters as bytes. `next` becomes the place of the first one
+/// that is not converted, or null behind the last.
+#[inline(always)]
+fn narrow(mut to:Room<'_,u8>,counting:bool,src:Text<'_,i32>,n:usize,utf:bool,next:&mut *const i32)->(r:usize)
+    requires !counting ==> to.all().len()==n,
+    ensures counting ==> *final(next)==*old(next),!counting ==> r==ERR || r<=n,
+{
+    let mut src=src;
+    let mut i=0;
+    proof {src.limits();}
+    let ghost most=src.rest().len();
+    while counting||i<n
+        invariant !counting ==> to.all().len()==n && i<=n && written(to.all(),i as int),
+            i<=4*(most-src.rest().len()),4*(most+1)<=usize::MAX,counting ==> *next==*old(next),
+        decreases src.rest().len(),
+    {
+        let c=*src.peek();
+        if c==0 {
+            if !counting {
+                to.set(i,0);
+                *next=null();
+                assert(written(to.all(),i+1));
+            }
+            return i;
         }
-    }
-    if n > 2 {
-        unsafe {
-            dst.add(2).write(out[2]);
+        let (out,k)=encode(c as u32,utf);
+        if k==0 {
+            if !counting {
+                *next=src.place();
+            }
+            return err();
         }
-    }
-    if n > 3 {
-        unsafe {
-            dst.add(3).write(out[3]);
+        if !counting {
+            if k>n-i {
+                *next=src.place();
+                return i;
+            }
+            emit(&mut to,i,out,k);
         }
+        i+=k;
+        src.skip();
     }
+    *next=src.place();
+    i
+}
+/// Characters up to a zero or the bound as bytes. `next` as in narrow.
+#[inline(always)]
+fn narrow_part(mut to:Room<'_,u8>,counting:bool,src:Span<'_,i32>,wide:usize,bytes:usize,utf:bool,next:&mut *const i32)->(r:usize)
+    requires !counting ==> to.all().len()==bytes,src.left()==wide,
+    ensures counting ==> *final(next)==*old(next),!counting ==> r==ERR || r<=bytes,
+{
+    let mut src=src;
+    let mut wide=wide;
+    let mut i=0;
+    proof {src.limits();src.room();}
+    let ghost most=src.rest().len();
+    while wide!=0
+        invariant !counting ==> to.all().len()==bytes && i<=bytes && written(to.all(),i as int),
+            src.left()==wide,src.rest().len()<=wide,
+            i<=4*(most-src.rest().len()),4*most<=usize::MAX,counting ==> *next==*old(next),
+        decreases wide,
+    {
+        let c=src.item(0);
+        let (out,n)=encode(c as u32,utf);
+        if n==0 {
+            if !counting {
+                *next=src.address(0);
+            }
+            return err();
+        }
+        if !counting {
+            if n>bytes-i {
+                break;
+            }
+            emit(&mut to,i,out,n);
+        }
+        if c==0 {
+            if !counting {
+                *next=null();
+            }
+            return i;
+        }
+        i+=n;
+        src.advance(1);
+        wide-=1;
+    }
+    if !counting {
+        *next=src.address(0);
+    }
+    i
+}
+/// A string of bytes as characters. `next` as in narrow. The state stays as it
+/// was if the characters are only counted.
+#[inline(always)]
+fn widen<const COUNTING:bool>(mut to:Room<'_,i32>,src:Text<'_,u8>,n:usize,state:&mut u32,utf:bool,next:&mut *const u8)->(r:usize)
+    requires !COUNTING ==> to.all().len()==n,src.rest().len()<usize::MAX,
+    ensures COUNTING ==> *final(next)==*old(next),!COUNTING ==> r==ERR || r<=n,
+{
+    let mut p=src.span();
+    let ghost most=p.rest().len();
+    let mut i=0;
+    while COUNTING||i<n
+        invariant !COUNTING ==> to.all().len()==n && i<=n && written(to.all(),i as int),
+            i<=most-p.rest().len(),most<usize::MAX,p.rest().len()<p.left(),COUNTING ==> *next==*old(next),
+        decreases p.rest().len(),
+    {
+        #[cfg(target_arch = "aarch64")]
+        if *state==0 {
+            let (used,made)=run::<COUNTING>(&mut to,i,&p,usize::MAX,if COUNTING {usize::MAX} else {n-i},utf);
+            p.advance(used);
+            i+=made;
+            if !COUNTING&&i==n {
+                break;
+            }
+            // The run stopped inside the string. The state is initial.
+            if p.item(0)==0 {
+                if !COUNTING {
+                    to.set(i,0);
+                    *next=null();
+                }
+                return i;
+            }
+        }
+        // decode stops on the first invalid (including embedded terminator
+        // during a pending sequence); no read can cross the terminating NUL.
+        let (k,c)=decode(&p,4,state,utf);
+        if k==ERR||k==MORE {
+            if !COUNTING {
+                *next=p.address(0);
+                *state=0;
+            }
+            return if k==MORE {err()} else {k};
+        }
+        if !COUNTING {
+            to.set(i,c as i32);
+        }
+        if k==0 {
+            if !COUNTING {
+                *next=null();
+            }
+            return i;
+        }
+        i+=1;
+        p.advance(k);
+    }
+    if !COUNTING {
+        *next=p.address(0);
+    }
+    i
+}
+/// Bytes up to a zero or the bound as characters. `next` as in narrow.
+#[inline(always)]
+fn widen_part<const COUNTING:bool>(mut to:Room<'_,i32>,src:Span<'_,u8>,bytes:usize,wide:usize,state:&mut u32,utf:bool,next:&mut *const u8)->(r:usize)
+    requires !COUNTING ==> to.all().len()==wide,src.left()==bytes,
+    ensures COUNTING ==> *final(next)==*old(next),!COUNTING ==> r==ERR || r<=wide,
+{
+    let mut p=src;
+    let mut bytes=bytes;
+    let ghost most=bytes;
+    let mut i=0;
+    while bytes!=0&&(COUNTING||i<wide)
+        invariant_except_break p.left()==bytes,
+        invariant !COUNTING ==> to.all().len()==wide && i<=wide && written(to.all(),i as int),
+            i<=most-bytes,COUNTING ==> *next==*old(next),
+        decreases bytes,
+    {
+        #[cfg(target_arch = "aarch64")]
+        if *state==0 {
+            let (used,made)=run::<COUNTING>(&mut to,i,&p,bytes,if COUNTING {usize::MAX} else {wide-i},utf);
+            p.advance(used);
+            bytes-=used;
+            i+=made;
+            if bytes==0||!COUNTING&&i==wide {
+                break;
+            }
+        }
+        let (k,c)=decode(&p,bytes,state,utf);
+        if k==ERR {
+            if !COUNTING {
+                *next=p.address(0);
+            }
+            return ERR;
+        }
+        if k==MORE {
+            p.advance(bytes);
+            break;
+        }
+        if !COUNTING {
+            to.set(i,c as i32);
+        }
+        if k==0 {
+            if !COUNTING {
+                *next=null();
+            }
+            return i;
+        }
+        i+=1;
+        p.advance(k);
+        bytes-=k;
+    }
+    if !COUNTING {
+        *next=p.address(0);
+    }
+    i
+}
 }
 /// # Safety
 /// C mbrtowc pointers, initialized conversion state, and serialization of implicit state.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn mbrtowc(d: *mut i32, s: *const u8, n: usize, st: *mut State) -> usize {
     let state = if st.is_null() { implicit(200) } else { st };
-    unsafe { decode(d, s, n, &mut (*state).word, mode()) }
+    // SAFETY: the contract.
+    unsafe { receive(d, s, n, &mut (*state).word, mode()) }
 }
 /// # Safety
 /// See mbrtowc.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn mbrlen(s: *const u8, n: usize, st: *mut State) -> usize {
     let state = if st.is_null() { implicit(208) } else { st };
-    unsafe { mbrtowc(core::ptr::null_mut(), s, n, state) }
+    // SAFETY: the contract.
+    unsafe { mbrtowc(null_mut(), s, n, state) }
 }
 /// # Safety
 /// A non-null pointer refers to initialized mbstate_t storage.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn mbsinit(st: *const State) -> i32 {
-    let w = if st.is_null() {
-        None
-    } else {
-        Some(unsafe { (*st).word })
-    };
-    initial(w)
+    // SAFETY: the contract.
+    initial(unsafe { st.as_ref() }.map(|st| st.word))
 }
 /// # Safety
 /// Valid C mbtowc arguments.
@@ -415,7 +671,8 @@ pub unsafe extern "C" fn mbtowc(d: *mut i32, s: *const u8, n: usize) -> i32 {
     if s.is_null() {
         return 0;
     }
-    let r = unsafe { decode(d, s, n, &mut 0, mode()) };
+    // SAFETY: the contract.
+    let r = unsafe { receive(d, s, n, &mut 0, mode()) };
     if r == MORE {
         return err() as i32;
     }
@@ -425,7 +682,8 @@ pub unsafe extern "C" fn mbtowc(d: *mut i32, s: *const u8, n: usize) -> i32 {
 /// Valid C mblen arguments.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn mblen(s: *const u8, n: usize) -> i32 {
-    unsafe { mbtowc(core::ptr::null_mut(), s, n) }
+    // SAFETY: the contract.
+    unsafe { mbtowc(null_mut(), s, n) }
 }
 /// # Safety
 /// Non-null destination has capacity for the selected locale's maximum character length.
@@ -434,14 +692,8 @@ pub unsafe extern "C" fn wcrtomb(d: *mut u8, c: i32, _st: *mut State) -> usize {
     if d.is_null() {
         return 1;
     }
-    let (out, n) = encode(c as u32, mode());
-    if n == 0 {
-        return err();
-    }
-    unsafe {
-        emit(d, out, n);
-    }
-    n
+    // SAFETY: the contract.
+    unsafe { send(d, c, mode()) }
 }
 /// # Safety
 /// See wcrtomb.
@@ -450,7 +702,17 @@ pub unsafe extern "C" fn wctomb(d: *mut u8, c: i32) -> i32 {
     if d.is_null() {
         return 0;
     }
-    unsafe { wcrtomb(d, c, core::ptr::null_mut()) as i32 }
+    // SAFETY: the contract.
+    unsafe { wcrtomb(d, c, null_mut()) as i32 }
+}
+/// The room of a destination that may be null.
+///
+/// # Safety
+/// `d` is null or has `n` elements, which nobody else uses during `'a`.
+#[inline(always)]
+unsafe fn target<'a, T>(d: *mut T, n: usize) -> Room<'a, T> {
+    // SAFETY: the contract; a room of no elements does not use the pointer.
+    unsafe { Room::new(d, if d.is_null() { 0 } else { n }) }
 }
 /// # Safety
 /// Input is valid C wide string, source pointer and output have C restrict extents.
@@ -461,49 +723,19 @@ pub unsafe extern "C" fn wcsrtombs(
     n: usize,
     _st: *mut State,
 ) -> usize {
-    let mut p = unsafe { src.read() };
-    let counting = d.is_null();
-    let utf = mode();
-    let mut i = 0;
-    while counting || i < n {
-        let c = unsafe { p.read() };
-        if c == 0 {
-            if !counting {
-                unsafe {
-                    d.add(i).write(0);
-                    src.write(null());
-                }
-            }
-            return i;
-        }
-        let (out, k) = encode(c as u32, utf);
-        if k == 0 {
-            return err();
-        }
-        if !counting {
-            if k > n - i {
-                return i;
-            }
-            unsafe {
-                emit(d.add(i), out, k);
-            }
-        }
-        i += k;
-        p = unsafe { p.add(1) };
-        if !counting {
-            unsafe {
-                src.write(p);
-            }
-        }
-    }
-    i
+    // SAFETY: the contract.
+    let (to, next) = unsafe { (target(d, n), &mut *src) };
+    // SAFETY: the contract.
+    let from = unsafe { Text::wide(*next) };
+    narrow(to, d.is_null(), from, n, mode(), next)
 }
 /// # Safety
 /// Input is valid C wide string, output storage has C restrict extent.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn wcstombs(d: *mut u8, src: *const i32, n: usize) -> usize {
     let mut p = src;
-    unsafe { wcsrtombs(d, &mut p, n, core::ptr::null_mut()) }
+    // SAFETY: the contract.
+    unsafe { wcsrtombs(d, &mut p, n, null_mut()) }
 }
 /// # Safety
 /// Input is valid C byte string, pointers and state follow C caller requirements.
@@ -514,94 +746,27 @@ pub unsafe extern "C" fn mbsrtowcs(
     n: usize,
     st: *mut State,
 ) -> usize {
-    let mut p = unsafe { src.read() };
-    let counting = d.is_null();
-    let utf = mode();
-    let mut state = if st.is_null() {
-        0
-    } else {
-        unsafe { (*st).word }
-    };
-    let mut i = 0;
-    while counting || i < n {
-        #[cfg(target_arch = "aarch64")]
-        if state == 0 {
-            // SAFETY: the C contract gives the string and room for n characters.
-            let (used, made) = unsafe {
-                if counting {
-                    run(d, p, usize::MAX, usize::MAX, utf)
-                } else {
-                    run(d.add(i), p, usize::MAX, n - i, utf)
-                }
-            };
-            // SAFETY: the bytes used are part of the string.
-            p = unsafe { p.add(used) };
-            i += made;
-            if !counting && i == n {
-                break;
-            }
-            // SAFETY: the run stopped inside the string. The state is initial.
-            if unsafe { p.read() } == 0 {
-                if !counting {
-                    // SAFETY: i < n, so there is room for the terminator.
-                    unsafe {
-                        d.add(i).write(0);
-                        src.write(null());
-                    }
-                }
-                return i;
-            }
-        }
-        let mut c = 0;
-        // decode stops on the first invalid (including embedded terminator
-        // during a pending sequence); no read can cross the terminating NUL.
-        let k = unsafe { decode(&mut c, p, 4, &mut state, utf) };
-        if k == ERR || k == MORE {
-            if !counting {
-                unsafe {
-                    src.write(p);
-                    if !st.is_null() {
-                        (*st).word = 0;
-                    }
-                }
-            }
-            return if k == MORE { err() } else { k };
-        }
-        if !counting && !st.is_null() {
-            unsafe {
-                (*st).word = state;
-            }
-        }
-        if k == 0 {
-            if !counting {
-                unsafe {
-                    d.add(i).write(0);
-                    src.write(null());
-                }
-            }
-            return i;
-        }
-        if !counting {
-            unsafe {
-                d.add(i).write(c);
-            }
-        }
-        i += 1;
-        p = unsafe { p.add(k) };
+    // SAFETY: the contract.
+    let (to, next, kept) = unsafe { (target(d, n), &mut *src, st.as_mut()) };
+    // SAFETY: the contract.
+    let from = unsafe { Text::bytes(*next) };
+    let mut state = kept.as_ref().map_or(0, |st| st.word);
+    if d.is_null() {
+        return widen::<true>(to, from, n, &mut state, mode(), next);
     }
-    if !counting {
-        unsafe {
-            src.write(p);
-        }
+    let r = widen::<false>(to, from, n, &mut state, mode(), next);
+    if let Some(st) = kept {
+        st.word = state;
     }
-    i
+    r
 }
 /// # Safety
 /// Valid C input and destination for mbstowcs.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn mbstowcs(d: *mut i32, src: *const u8, n: usize) -> usize {
     let mut p = src;
-    unsafe { mbsrtowcs(d, &mut p, n, core::ptr::null_mut()) }
+    // SAFETY: the contract.
+    unsafe { mbsrtowcs(d, &mut p, n, null_mut()) }
 }
 
 use core::ffi::{CStr, c_char};
@@ -618,9 +783,10 @@ static mut JOINED: [u8; locale_map::JOINED] = [0; locale_map::JOINED];
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn setlocale(category: i32, name: *const c_char) -> *mut c_char {
     if !category_valid(category) {
-        return core::ptr::null_mut();
+        return null_mut();
     }
-    let lock = locale_map::lock();
+    let lock = locale_map::Guard::take();
+    // SAFETY: the contract.
     let name = (!name.is_null()).then(|| unsafe { CStr::from_ptr(name) }.to_bytes());
     if category != 6 {
         let category = category as usize;
@@ -633,7 +799,7 @@ pub unsafe extern "C" fn setlocale(category: i32, name: *const c_char) -> *mut c
         // Parts name the categories in order and the last one repeats. An
         // overlong part is skipped in favour of the preceding name.
         let mut part = locale_map::field(b"C.UTF-8");
-        let mut chosen = [null(); locale_map::CATEGORIES];
+        let mut chosen = [None; locale_map::CATEGORIES];
         for (category, map) in chosen.iter_mut().enumerate() {
             let end = locale_map::part_length(rest, b';');
             if let Some(text) = rest.get(..end)
@@ -651,23 +817,17 @@ pub unsafe extern "C" fn setlocale(category: i32, name: *const c_char) -> *mut c
             locale_ext::set_global(category, map);
         }
     }
-    let first = locale_ext::global_map(0);
-    if (1..locale_map::CATEGORIES).all(|i| core::ptr::eq(locale_ext::global_map(i), first)) {
+    let maps: [_; locale_map::CATEGORIES] = core::array::from_fn(locale_ext::global_map);
+    let [first, ..] = maps;
+    if maps.iter().all(|map| locale_map::same(*map, first)) {
         return locale_map::label(first).cast_mut();
     }
-    let out = (&raw mut JOINED).cast::<u8>();
-    let mut at = 0;
-    for i in 0..locale_map::CATEGORIES {
-        // SAFETY: names have at most 23 bytes, so joined_next bounds every
-        // write; the lock excludes other writers.
-        unsafe {
-            let text = CStr::from_ptr(locale_map::label(locale_ext::global_map(i))).to_bytes();
-            core::ptr::copy_nonoverlapping(text.as_ptr(), out.add(at), text.len());
-            at = locale_map::joined_next(i, at, text.len());
-            out.add(at - 1).write(if i == 5 { 0 } else { b';' });
-        }
-    }
-    out.cast()
+    let out = &raw mut JOINED;
+    // SAFETY: the lock excludes other writers, and C forbids to use the last
+    // result from here on.
+    let out = unsafe { &mut *out };
+    locale_map::join(out, &maps.map(locale_map::title));
+    out.as_mut_ptr().cast()
 }
 /// # Safety
 /// Source pointer, conversion state, destination and extents follow C
@@ -676,76 +836,22 @@ pub unsafe extern "C" fn setlocale(category: i32, name: *const c_char) -> *mut c
 pub unsafe extern "C" fn mbsnrtowcs(
     d: *mut i32,
     src: *mut *const u8,
-    mut bytes: usize,
+    bytes: usize,
     wide: usize,
     st: *mut State,
 ) -> usize {
-    let mut p = unsafe { src.read() };
     let state = if st.is_null() { implicit(296) } else { st };
-    let utf = mode();
-    let counting = d.is_null();
-    let mut i = 0;
-    while !p.is_null() && bytes != 0 && (counting || i < wide) {
-        #[cfg(target_arch = "aarch64")]
-        if unsafe { (*state).word } == 0 {
-            // SAFETY: the C contract gives the bytes and room for wide characters.
-            let (used, made) = unsafe {
-                if counting {
-                    run(d, p, bytes, usize::MAX, utf)
-                } else {
-                    run(d.add(i), p, bytes, wide - i, utf)
-                }
-            };
-            // SAFETY: the bytes used are part of the string.
-            p = unsafe { p.add(used) };
-            bytes -= used;
-            i += made;
-            if bytes == 0 || !counting && i == wide {
-                break;
-            }
-        }
-        let mut c = 0;
-        let r = unsafe { decode(&mut c, p, bytes, &mut (*state).word, utf) };
-        match r {
-            ERR => {
-                if !counting {
-                    unsafe {
-                        src.write(p);
-                    }
-                }
-                return ERR;
-            }
-            MORE => {
-                p = unsafe { p.add(bytes) };
-                break;
-            }
-            0 => {
-                if !counting {
-                    unsafe {
-                        d.add(i).write(0);
-                    }
-                }
-                p = null();
-                break;
-            }
-            n => {
-                if !counting {
-                    unsafe {
-                        d.add(i).write(c);
-                    }
-                }
-                i += 1;
-                p = unsafe { p.add(n) };
-                bytes -= n;
-            }
-        }
+    // SAFETY: the contract.
+    let (to, next, state) = unsafe { (target(d, wide), &mut *src, &mut (*state).word) };
+    if next.is_null() {
+        return 0;
     }
-    if !counting {
-        unsafe {
-            src.write(p);
-        }
+    // SAFETY: the contract.
+    let from = unsafe { Span::new(*next, bytes) };
+    if d.is_null() {
+        return widen_part::<true>(to, from, bytes, wide, state, mode(), next);
     }
-    i
+    widen_part::<false>(to, from, bytes, wide, state, mode(), next)
 }
 /// # Safety
 /// Source pointer, conversion state, destination and extents follow C wcsnrtombs.
@@ -753,47 +859,18 @@ pub unsafe extern "C" fn mbsnrtowcs(
 pub unsafe extern "C" fn wcsnrtombs(
     d: *mut u8,
     src: *mut *const i32,
-    mut wide: usize,
+    wide: usize,
     bytes: usize,
     _st: *mut State,
 ) -> usize {
-    let mut p = unsafe { src.read() };
-    let utf = mode();
-    let counting = d.is_null();
-    let mut i = 0;
-    while !p.is_null() && wide != 0 {
-        let c = unsafe { p.read() };
-        let (out, n) = encode(c as u32, utf);
-        if n == 0 {
-            if !counting {
-                unsafe {
-                    src.write(p);
-                }
-            }
-            return err();
-        }
-        if !counting {
-            if n > bytes - i {
-                break;
-            }
-            unsafe {
-                emit(d.add(i), out, n);
-            }
-        }
-        if c == 0 {
-            p = null();
-            break;
-        }
-        i += n;
-        p = unsafe { p.add(1) };
-        wide -= 1;
+    // SAFETY: the contract.
+    let (to, next) = unsafe { (target(d, bytes), &mut *src) };
+    if next.is_null() {
+        return 0;
     }
-    if !counting {
-        unsafe {
-            src.write(p);
-        }
-    }
-    i
+    // SAFETY: the contract.
+    let from = unsafe { Span::new(*next, wide) };
+    narrow_part(to, d.is_null(), from, wide, bytes, mode(), next)
 }
 
 verus! {
@@ -836,20 +913,15 @@ pub unsafe extern "C" fn __velc_stream_mb_decode(
     state: *mut u32,
     utf: bool,
 ) -> usize {
-    unsafe { decode(dst, src, n, &mut *state, utf) }
+    // SAFETY: the contract.
+    unsafe { receive(dst, src, n, &mut *state, utf) }
 }
 /// # Safety
 /// dst has at least four initialized writable byte slots.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn __velc_stream_mb_encode(dst: *mut u8, wc: i32, utf: bool) -> usize {
-    let (bytes, n) = encode(wc as u32, utf);
-    if n == 0 {
-        return err();
-    }
-    unsafe {
-        emit(dst, bytes, n);
-    }
-    n
+    // SAFETY: the contract.
+    unsafe { send(dst, wc, utf) }
 }
 
 #[path = "uchar.rs"]

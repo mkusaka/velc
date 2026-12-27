@@ -1,61 +1,84 @@
 //! Locale objects with an independent selector per native thread.
 #![cfg_attr(test, allow(dead_code))]
-use super::locale_map::{self, C_UTF8, CATEGORIES, Map};
+use super::locale_map::{self, C_UTF8, CATEGORIES, Guard, Map};
+use super::set_errno;
 use core::ffi::{CStr, c_char, c_void};
 use core::ptr::{null, null_mut};
-use core::sync::atomic::{AtomicPtr, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicPtr, Ordering};
 use vstd::prelude::*;
 
-/// One map per category; null is the C locale.
+/// The map of each category; none is the C locale.
+type Maps = [Option<&'static Map>; CATEGORIES];
+/// One map per category; null is the C locale. Only `set` and `new` store here,
+/// and maps stay for ever. Built-in objects do not change, the others change
+/// under the lock; Relaxed atomics keep a concurrent setlocale defined.
 #[repr(C)]
 pub struct Locale {
-    maps: [*const Map; CATEGORIES],
+    maps: [AtomicPtr<Map>; CATEGORIES],
 }
-// Built-in objects are immutable; the others change only under the lock.
-unsafe impl Sync for Locale {}
-const C_ONLY: Locale = Locale {
-    maps: [null(); CATEGORIES],
-};
-static POSIX: Locale = C_ONLY;
-static UTF8: Locale = Locale {
-    maps: [&raw const C_UTF8, null(), null(), null(), null(), null()],
-};
-static mut GLOBAL: Locale = C_ONLY;
+impl Locale {
+    const fn first(map: *const Map) -> Self {
+        Self {
+            maps: [
+                AtomicPtr::new(map.cast_mut()),
+                AtomicPtr::new(null_mut()),
+                AtomicPtr::new(null_mut()),
+                AtomicPtr::new(null_mut()),
+                AtomicPtr::new(null_mut()),
+                AtomicPtr::new(null_mut()),
+            ],
+        }
+    }
+    fn new(maps: Maps) -> Self {
+        Self {
+            maps: maps.map(|map| AtomicPtr::new(locale_map::pointer(map).cast_mut())),
+        }
+    }
+    #[inline(always)]
+    fn map(&self, category: usize) -> Option<&'static Map> {
+        locale_map::published(self.maps.get(category)?)
+    }
+    fn set(&self, category: usize, map: Option<&'static Map>) {
+        if let Some(slot) = self.maps.get(category) {
+            slot.store(locale_map::pointer(map).cast_mut(), Ordering::Relaxed);
+        }
+    }
+    fn all(&self) -> Maps {
+        core::array::from_fn(|i| self.map(i))
+    }
+    fn replace(&self, maps: Maps) {
+        for (i, map) in maps.into_iter().enumerate() {
+            self.set(i, map);
+        }
+    }
+}
+static POSIX: Locale = Locale::first(null());
+static UTF8: Locale = Locale::first(&raw const C_UTF8);
+static GLOBAL: Locale = Locale::first(null());
 /// The environment's locale at the first use, and the C locale with its
 /// character type. They let newlocale succeed without an allocation.
-static mut DEFAULT: Locale = C_ONLY;
-static mut DEFAULT_CTYPE: Locale = C_ONLY;
-static mut DEFAULTS_READY: bool = false;
+static DEFAULT: Locale = Locale::first(null());
+static DEFAULT_CTYPE: Locale = Locale::first(null());
+static DEFAULTS_READY: AtomicBool = AtomicBool::new(false);
 
-/// Read one category. Relaxed atomics keep a concurrent setlocale defined.
-///
-/// # Safety
-/// The locale object is live and the category is below six.
+pub(super) fn global_map(category: usize) -> Option<&'static Map> {
+    GLOBAL.map(category.min(CATEGORIES - 1))
+}
+pub(super) fn set_global(category: usize, map: Option<&'static Map>) {
+    GLOBAL.set(category.min(CATEGORIES - 1), map);
+}
+/// The locale that the calling thread selected, or the global one.
 #[inline(always)]
-unsafe fn map_of(p: *const Locale, category: usize) -> *const Map {
-    unsafe {
-        let slot = (&raw const (*p).maps).cast::<*mut Map>().add(category);
-        AtomicPtr::from_ptr(slot.cast_mut()).load(Ordering::Relaxed)
-    }
+fn current<'a>() -> &'a Locale {
+    let p = selected().load(Ordering::Relaxed);
+    // SAFETY: who selects a locale keeps it alive as long as it is selected.
+    unsafe { p.as_ref() }.unwrap_or(&GLOBAL)
 }
-pub(super) fn global_map(category: usize) -> *const Map {
-    unsafe { map_of(&raw const GLOBAL, category.min(CATEGORIES - 1)) }
-}
-pub(super) fn set_global(category: usize, map: *const Map) {
-    let category = category.min(CATEGORIES - 1);
-    unsafe {
-        let slot = (&raw mut GLOBAL.maps).cast::<*mut Map>().add(category);
-        AtomicPtr::from_ptr(slot).store(map.cast_mut(), Ordering::Relaxed);
-    }
-}
-fn current() -> *const Locale {
-    let p = selection(None);
-    if p.is_null() { &raw const GLOBAL } else { p }
-}
-// The caller guarantees lifetime of a non-global selected locale.
-// Each newly created thread starts with the process default (null).
-fn selection(next: Option<*mut Locale>) -> *mut Locale {
+/// An address in the record of the calling thread.
+#[inline(always)]
+pub(super) fn record(offset: usize) -> *mut u8 {
     let tp: *mut u8;
+    // SAFETY: the runtime set the register before anything runs.
     unsafe {
         #[cfg(target_arch = "x86_64")]
         core::arch::asm!("mov {}, fs:[0]",out(reg)tp,options(nostack,readonly,preserves_flags));
@@ -63,42 +86,39 @@ fn selection(next: Option<*mut Locale>) -> *mut Locale {
         {
             tp = crate::arch::thread_record();
         }
-        let slot = &*tp.add(168).cast::<AtomicPtr<Locale>>();
-        match next {
-            None => slot.load(Ordering::Relaxed),
-            Some(p) => slot.swap(p, Ordering::Relaxed),
-        }
     }
+    tp.wrapping_add(offset)
+}
+/// Each newly created thread starts with the process default (null).
+#[inline(always)]
+fn selected<'a>() -> &'a AtomicPtr<Locale> {
+    // SAFETY: the word of the record that only this file uses.
+    unsafe { &*record(168).cast() }
 }
 unsafe extern "C" {
-    // Its own memory, as in musl: a malloc of the program may call this unit.
-    #[link_name = "__velc_malloc"]
-    fn malloc(n: usize) -> *mut c_void;
     #[link_name = "__velc_free"]
     fn free(p: *mut c_void);
 }
-core::arch::global_asm!(".hidden __velc_malloc, __velc_free");
+core::arch::global_asm!(".hidden __velc_free");
 fn global() -> *mut Locale {
     core::ptr::without_provenance_mut(usize::MAX)
 }
 fn classify(p: *mut Locale) -> u8 {
+    let builtin = [&POSIX, &UTF8, &DEFAULT, &DEFAULT_CTYPE];
     handle_kind(
         p.is_null(),
         p == global(),
-        [&raw const POSIX, &raw const UTF8].contains(&p.cast_const())
-            || p == &raw mut DEFAULT
-            || p == &raw mut DEFAULT_CTYPE,
+        builtin.iter().any(|fixed| core::ptr::eq(*fixed, p)),
     )
 }
 fn bad() -> *mut Locale {
-    unsafe {
-        super::__errno_location().write(22);
-    }
+    set_errno(22);
     null_mut()
 }
 #[inline(always)]
 pub(super) fn effective_utf() -> bool {
-    !unsafe { map_of(current(), 0) }.is_null()
+    let [ctype, ..] = &current().maps;
+    !ctype.load(Ordering::Relaxed).is_null()
 }
 
 verus! {
@@ -191,23 +211,8 @@ fn info_slot(item:i32,utf:bool)->(r:InfoSlot)
 }
 
 }
-type Maps = [*const Map; CATEGORIES];
-/// # Safety
-/// The locale object is live.
-unsafe fn snapshot(p: *const Locale) -> Maps {
-    core::array::from_fn(|i| unsafe { map_of(p, i) })
-}
 fn same(a: &Maps, b: &Maps) -> bool {
-    a.iter().zip(b).all(|(x, y)| core::ptr::eq(*x, *y))
-}
-fn allocated(maps: Maps) -> *mut Locale {
-    let q = unsafe { malloc(core::mem::size_of::<Locale>()) }.cast::<Locale>();
-    if !q.is_null() {
-        unsafe {
-            q.write(Locale { maps });
-        }
-    }
-    q
+    a.iter().zip(b).all(|(x, y)| locale_map::same(*x, *y))
 }
 /// # Safety
 /// A nonnull name points to a C string; nonnull base is a live locale object
@@ -225,41 +230,43 @@ pub unsafe extern "C" fn __newlocale(
     let name = if name.is_null() {
         &[]
     } else {
+        // SAFETY: the contract.
         unsafe { CStr::from_ptr(name) }.to_bytes()
     };
-    let lock = locale_map::lock();
-    let maps: Maps = core::array::from_fn(|i| match source(mask, i as u32, kind != 0) {
-        0 => locale_map::find(i, name, &lock),
-        1 => unsafe { map_of(old, i) },
+    // SAFETY: the contract.
+    let base = unsafe { old.as_ref() };
+    let lock = Guard::take();
+    let maps: Maps = core::array::from_fn(|i| match (source(mask, i as u32, kind != 0), base) {
+        (0, _) => locale_map::find(i, name, &lock),
+        (1, Some(base)) => base.map(i),
         _ => locale_map::find(i, b"", &lock),
     });
-    if may_release(kind) {
-        unsafe {
-            old.write(Locale { maps });
-        }
+    if may_release(kind)
+        && let Some(base) = base
+    {
+        base.replace(maps);
         return old;
     }
-    for fixed in [&POSIX, &UTF8] {
-        if same(&maps, &fixed.maps) {
-            return (&raw const *fixed).cast_mut();
-        }
+    if let Some(fixed) = [&POSIX, &UTF8]
+        .into_iter()
+        .find(|fixed| same(&maps, &fixed.all()))
+    {
+        return (&raw const *fixed).cast_mut();
     }
-    // SAFETY: the lock is held, and both objects are immutable once ready.
-    unsafe {
-        if !DEFAULTS_READY {
-            let all: Maps = core::array::from_fn(|i| locale_map::find(i, b"", &lock));
-            DEFAULT.maps = all;
-            let [first, ..] = all;
-            DEFAULT_CTYPE.maps = [first, null(), null(), null(), null(), null()];
-            DEFAULTS_READY = true;
-        }
-        for fixed in [&raw mut DEFAULT, &raw mut DEFAULT_CTYPE] {
-            if same(&maps, &snapshot(fixed)) {
-                return fixed;
-            }
-        }
+    if !DEFAULTS_READY.load(Ordering::Relaxed) {
+        let all: Maps = core::array::from_fn(|i| locale_map::find(i, b"", &lock));
+        DEFAULT.replace(all);
+        let [first, ..] = all;
+        DEFAULT_CTYPE.set(0, first);
+        DEFAULTS_READY.store(true, Ordering::Relaxed);
     }
-    allocated(maps)
+    if let Some(fixed) = [&DEFAULT, &DEFAULT_CTYPE]
+        .into_iter()
+        .find(|fixed| same(&maps, &fixed.all()))
+    {
+        return (&raw const *fixed).cast_mut();
+    }
+    locale_map::keep(Locale::new(maps))
 }
 /// # Safety
 /// Input is a live owned locale object or LC_GLOBAL_LOCALE.
@@ -267,19 +274,19 @@ pub unsafe extern "C" fn __newlocale(
 pub unsafe extern "C" fn __duplocale(p: *mut Locale) -> *mut Locale {
     let from = match route(p.is_null(), p == global()) {
         0 => return bad(),
-        1 => &raw const GLOBAL,
-        _ => p,
+        1 => &GLOBAL,
+        // SAFETY: the contract.
+        _ => unsafe { &*p },
     };
-    allocated(unsafe { snapshot(from) })
+    locale_map::keep(Locale::new(from.all()))
 }
 /// # Safety
 /// Non-null input is a live locale object not currently selected.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn freelocale(p: *mut Locale) {
     if may_release(classify(p)) {
-        unsafe {
-            free(p.cast());
-        }
+        // SAFETY: the contract; the object came from `keep`.
+        unsafe { free(p.cast()) }
     }
 }
 /// # Safety
@@ -288,9 +295,9 @@ pub unsafe extern "C" fn freelocale(p: *mut Locale) {
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn __uselocale(p: *mut Locale) -> *mut Locale {
     let old = match route(p.is_null(), p == global()) {
-        0 => selection(None),
-        1 => selection(Some(null_mut())),
-        _ => selection(Some(p)),
+        0 => selected().load(Ordering::Relaxed),
+        1 => selected().swap(null_mut(), Ordering::Relaxed),
+        _ => selected().swap(p, Ordering::Relaxed),
     };
     if old.is_null() { global() } else { old }
 }
@@ -299,26 +306,31 @@ pub unsafe extern "C" fn __uselocale(p: *mut Locale) -> *mut Locale {
 // followed by fourteen scalar chars and C layout tail padding.
 #[repr(C)]
 pub struct LConv {
-    p: [*const c_char; 10],
+    p: [&'static u8; 10],
     flags: [c_char; 14],
 }
 const _: () = assert!(core::mem::size_of::<LConv>() == 96);
 const _: () = assert!(core::mem::offset_of!(LConv, flags) == 80);
-// Immutable descriptor and read-only static, terminated field strings.
-unsafe impl Sync for LConv {}
+/// The first byte of a constant string.
+const fn start(s: &'static CStr) -> &'static u8 {
+    let [first, ..] = s.to_bytes_with_nul() else {
+        panic!()
+    };
+    first
+}
 const EMPTY: &CStr = c"";
 static CCONV: LConv = LConv {
     p: [
-        c".".as_ptr(),
-        EMPTY.as_ptr(),
-        EMPTY.as_ptr(),
-        EMPTY.as_ptr(),
-        EMPTY.as_ptr(),
-        EMPTY.as_ptr(),
-        EMPTY.as_ptr(),
-        EMPTY.as_ptr(),
-        EMPTY.as_ptr(),
-        EMPTY.as_ptr(),
+        start(c"."),
+        start(EMPTY),
+        start(EMPTY),
+        start(EMPTY),
+        start(EMPTY),
+        start(EMPTY),
+        start(EMPTY),
+        start(EMPTY),
+        start(EMPTY),
+        start(EMPTY),
     ],
     flags: C_POSIX_FLAGS,
 };
@@ -381,30 +393,29 @@ const TIME: [&CStr; 50] = [
 ];
 const ANSWER: [&CStr; 4] = [c"^[yY]", c"^[nN]", c"yes", c"no"];
 const COMMON: [&CStr; 6] = [c"ASCII", c"UTF-8", c"C", c"C.UTF-8", c".", EMPTY];
-/// # Safety
-/// The locale object is live.
-unsafe fn lookup(item: i32, loc: *const Locale) -> *mut c_char {
-    let slot = info_slot(item, !unsafe { map_of(loc, 0) }.is_null());
+fn lookup(item: i32, loc: &Locale) -> *mut c_char {
+    let slot = info_slot(item, loc.map(0).is_some());
     let category = (item >> 16) as usize;
     let s = match slot.table {
         // The verified plan bounds the category of a locale name request.
         1 if slot.at == 2 || slot.at == 3 => {
-            return locale_map::label(unsafe { map_of(loc, category) }).cast_mut();
+            return locale_map::label(loc.map(category)).cast_mut();
         }
         1 => COMMON.get(slot.at).copied(),
         2 => TIME.get(slot.at).copied(),
         3 => ANSWER.get(slot.at).copied(),
         _ => None,
     };
-    let s = s.unwrap_or(EMPTY).as_ptr();
-    if slot.table < 2 || unsafe { s.read() } == 0 {
-        return s.cast_mut();
+    let s = s.unwrap_or(EMPTY);
+    match loc.map(category) {
+        Some(map) if slot.table >= 2 && !s.is_empty() => locale_map::translate(s, map),
+        _ => s.as_ptr(),
     }
-    unsafe { locale_map::translate(s, map_of(loc, category)) }.cast_mut()
+    .cast_mut()
 }
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn __nl_langinfo(item: i32) -> *mut c_char {
-    unsafe { lookup(item, current()) }
+    lookup(item, current())
 }
 /// # Safety
 /// Locale is a live explicit locale object; null/global sentinels are not valid POSIX inputs.
@@ -413,7 +424,8 @@ pub unsafe extern "C" fn __nl_langinfo_l(item: i32, loc: *mut Locale) -> *mut c_
     if loc.is_null() || loc == global() {
         return EMPTY.as_ptr().cast_mut();
     }
-    unsafe { lookup(item, loc) }
+    // SAFETY: the contract.
+    lookup(item, unsafe { &*loc })
 }
 
 /// Translate library text for one category; null is the calling thread's
@@ -430,23 +442,23 @@ unsafe extern "C" fn __velc_lctrans(
     let loc = if loc.is_null() || core::ptr::eq(loc, global()) {
         current()
     } else {
-        loc
+        // SAFETY: the contract.
+        unsafe { &*loc }
     };
-    match usize::try_from(category) {
-        Ok(i) if i < CATEGORIES => unsafe { locale_map::translate(message, map_of(loc, i)) },
-        _ => message,
+    match usize::try_from(category).ok().and_then(|i| loc.map(i)) {
+        // SAFETY: the contract.
+        Some(map) => locale_map::translate(unsafe { CStr::from_ptr(message) }, map),
+        None => message,
     }
 }
 /// The name of one category of the calling thread's locale, or null when it
 /// is the C locale. The pointer identifies the locale for the whole process.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 extern "C" fn __velc_locale_name(category: i32) -> *const c_char {
-    match usize::try_from(category) {
-        Ok(i) if i < CATEGORIES => {
-            unsafe { map_of(current(), i).as_ref() }.map_or(null(), Map::name)
-        }
-        _ => null(),
-    }
+    usize::try_from(category)
+        .ok()
+        .and_then(|i| current().map(i))
+        .map_or(null(), Map::name)
 }
 #[cfg(not(test))]
 core::arch::global_asm!(".hidden __velc_lctrans, __velc_locale_name");
