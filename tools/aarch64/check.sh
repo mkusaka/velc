@@ -56,6 +56,7 @@ for group; do
         suite archive-same python3 tools/archive_check.py "$work/objs" "$lib/libc.a"
         suite archive-wrong python3 tests/archive/wrong.py "$work/objs" "$lib/libc.a"
         suite hooks sh -c 'python3 tests/archive/hooks.py "$@" && python3 tests/archive/hooks.py --wrong "$@"' hooks "$work/objs" "$lib"
+        suite size python3 tests/archive/size.py "$musl" "$lib"
         sha256sum "$lib/libc.a" "$lib/libc.so" ;;
     verify)
         # Offline: refs.sh fetched the crates of its parser.

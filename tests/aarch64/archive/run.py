@@ -18,6 +18,9 @@ import subprocess
 import tempfile
 
 
+NOTE = {"aarch64": b'.section .note.GNU-stack,"",%progbits\n', "x86_64": b'.section .note.GNU-stack,"",@progbits\n'}
+
+
 def members(archive):
     """[{public function: whether the definition is strong}] of each member."""
     text = subprocess.run(["nm", "--defined-only", "-g", archive], capture_output=True, text=True, check=True).stdout
@@ -32,10 +35,10 @@ def main():
     p.add_argument("--jobs", type=int, default=6)
     p.add_argument("--out", type=pathlib.Path)
     a = p.parse_args()
-    if platform.machine() != "aarch64":
-        raise SystemExit("native aarch64 required")
+    note = NOTE[platform.machine()]
     sides = {"musl": a.musl / "lib", "velc": a.velc}
-    groups = {side: members(lib / "libc.a") for side, lib in sides.items()}
+    archives = {side: next(q for q in (lib / "libc.a", lib / "libvelc.a") if q.exists()) for side, lib in sides.items()}
+    groups = {side: members(archive) for side, archive in archives.items()}
     names = sorted(set().union(*groups["musl"]) & set().union(*groups["velc"]) - {"_start", "_init", "_fini"})
     predicted = {}
     for side, parts in groups.items():
@@ -46,15 +49,15 @@ def main():
     with tempfile.TemporaryDirectory(prefix="velc-archive-") as work:
         work = pathlib.Path(work)
         (work / "all").write_text("".join(f"-u {n}\n" for n in names))
-        subprocess.run(["as", "-o", work / "main.o"], input=b".globl main\nmain: ret\n", check=True)
+        subprocess.run(["as", "-o", work / "main.o"], input=b".globl main\nmain: ret\n" + note, check=True)
 
         def replace(name):
             own = work / f"{name}.o"
-            subprocess.run(["as", "-o", own], input=f".globl {name}\n{name}: ret\n".encode(), check=True)
+            subprocess.run(["as", "-o", own], input=f".globl {name}\n{name}: ret\n".encode() + note, check=True)
             row = {}
             for side, lib in sides.items():
                 done = subprocess.run(["ld", "-static", "-o", "/dev/null", lib / "crt1.o", work / "main.o", own,
-                                       f"@{work / 'all'}", "--start-group", lib / "libc.a", gcc, "--end-group"],
+                                       f"@{work / 'all'}", "--start-group", archives[side], gcc, "--end-group"],
                                       capture_output=True, text=True)
                 row[side] = sorted(set(re.findall(r"multiple definition of `([^']+)'", done.stderr))) or (
                     ["error: " + done.stderr[-300:]] if done.returncode else [])
