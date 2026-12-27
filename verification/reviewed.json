@@ -1,6 +1,6 @@
 {
   ".github/workflows/ci.yml": {
-    "sha256": "b6f96fc60cda9e18b180f43b6e638271311321cbe1c39777c2e927421caea067"
+    "sha256": "3836a7b2d9251e8184bad160e4ef37d89c229f5ec812af0385a8acbb30931784"
   },
   "Cargo.lock": {
     "sha256": "109c9af1631da92c1f4124f1de939a49b8147d30dca2cbbf128c978bafb899ed"
@@ -9,7 +9,7 @@
     "sha256": "5c497c9fe074fca1c14a458de95a60afdb0a221c6d88d9231be51d2b39624e3e"
   },
   "Makefile": {
-    "sha256": "b5ec47ef96557300250b660e0d1a3040aebe34b0862abd880ed0224dcb2e1180"
+    "sha256": "77e143ec2187dc1628209367443a0a50c3b0cdc54b2017624f35cdfa4c3eb34b"
   },
   "abi/musl/COMPAT-SDK-NOTICE": {
     "sha256": "5328eb669c7e719e728f5eb05fd4e11a6af48859e6440b805a7495b3cd42847b"
@@ -1950,7 +1950,7 @@
     "sha256": "ce82eb48450da6d1d232026bad5586114fcb429fa7260aff6d41786b077c7d11"
   },
   "crates/velc-ldso/src/load.rs": {
-    "sha256": "67756da4ceaa2771a15d0f790449bc0d96395221e8c121414b3e360c2036567e"
+    "sha256": "83d8cd6f4ec5d928b2de8a0b2c370dde65e97e38fee98a993d91753dc201ea69"
   },
   "crates/velc-ldso/src/lookup.rs": {
     "sha256": "630551c1f8dbe9dff3f5a3618985c01d2667662614a20fdfccb8441534b992f3"
@@ -1977,7 +1977,7 @@
       "word"
     ],
     "external_type": "pub tracked struct Space",
-    "sha256": "5dab8aa35029499245a446f66f04be9d005586ca55f25619f9c7b9e5206e09cc",
+    "sha256": "ca07b5727c8e17ecb2dcfcca1b023680ff735fad87aed5e025bc7e00b0c64722",
     "termination_not_claimed": [
       "contents"
     ]
@@ -5288,10 +5288,10 @@
     "sha256": "87f484c3895932bd930d017639efbe1ca7b1d525f9ee5285502d2f373b000980"
   },
   "tests/loader/crafted.c": {
-    "sha256": "56eca097c9af87752c8a43fc90f763256899531b35ebdc6dd4084fea0248bd82"
+    "sha256": "5f9921832253a50d8a432a7738f8181e7b371ed1208bbbbaa6351d9a774805d7"
   },
   "tests/loader/crafted.py": {
-    "sha256": "df7dcbe3f276a092d7891556b0e5463d97c72e99d586c9f43fc5468984ed2961"
+    "sha256": "26943dedad472f0c6c76d9f507850c5a9e425be0c35ed8cc8a62de109ca4b920"
   },
   "tests/loader/crafted.sh": {
     "sha256": "38a6e38b88812d70136f0ad390e9708ae27d7735d85f72f1b473761550bcdcfa"
@@ -8333,7 +8333,7 @@
     "sha256": "9bae397c73e8d1515bca644747c3d38f91f417648a6a60642ad04f108409650d"
   },
   "tests/upstream/check.py": {
-    "sha256": "72806cab9ad6f1ae7ae7c50a592ba2f2984209cbb969ab18d92d9c586ceb3385"
+    "sha256": "ec4d99d51c746fd53bcca3cd3f1a77d57c0af6fb37aadaac2038034fb88c47d8"
   },
   "tests/upstream/source-lock-expanded.json": {
     "sha256": "c0be363de31832dad78b4a46038b0d8d963306a4c5394583e96fb3c082c509bf"
