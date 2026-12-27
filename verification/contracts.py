@@ -239,6 +239,8 @@ WRONG = [
      'linked! { expf expm1 expm1f }\nunsafe extern "C" { fn exp(x: f64) -> f64; }', "declares exp, which has an entry"),
     ("crates/velc-hyper/src/standalone.rs", "linked! { exp expf expm1 expm1f }",
      'linked! { expf expm1 expm1f }\nunsafe extern "C" { #[link_name = "exp"] fn other(x: f64) -> f64; }', "declares exp, which has an entry"),
+    ("crates/velc-hyper/src/standalone.rs", "linked! { exp expf expm1 expm1f }",
+     'linked! { expf expm1 expm1f }\nunsafe extern "C" { pub safe fn exp(x: f64) -> f64; }', "declares exp, which has an entry"),
     ("crates/velc-hyper/src/standalone.rs", "linked! { exp ", "linked! { cbrt ", "linked! { cbrt } has no entry"),
     ("crates/velc-exp/src/standalone.rs", "defined! { exp }", "", "exp: `defined!` in 0 places"),
     ("crates/velc-exp/src/standalone.rs", "defined! { exp }", '#[cfg(target_arch = "x86_64")]\ndefined! { exp }', "is not compiled in every build"),

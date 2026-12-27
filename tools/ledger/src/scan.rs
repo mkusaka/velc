@@ -321,6 +321,22 @@ fn attributes(e: &Expr) -> &[Attribute] {
         Unary Unsafe While Yield)
 }
 
+/// The parser leaves `safe fn` in an extern block as text. Read it without the word.
+fn declaration(item: &verus_syn::ForeignItem) -> (verus_syn::ForeignItem, bool) {
+    if let verus_syn::ForeignItem::Verbatim(text) = item {
+        let mut found = false;
+        let rest = text.clone().into_iter().filter(|t| {
+            let word = !found && matches!(t, TokenTree::Ident(i) if i == "safe");
+            found |= word;
+            !word
+        });
+        if let Ok(read) = verus_syn::parse2(rest.collect()) {
+            return (read, found);
+        }
+    }
+    (item.clone(), false)
+}
+
 /// Attributes before a statement end up at its leftmost expression.
 fn leading<'e>(mut e: &'e Expr, out: &mut Vec<&'e Attribute>) {
     loop {
@@ -922,7 +938,8 @@ impl<'ast> Visit<'ast> for Scan<'_> {
         let mut names = vec![];
         for item in &i.items {
             use verus_syn::ForeignItem as F;
-            match item {
+            let (item, safe) = declaration(item);
+            match &item {
                 F::Fn(f) => {
                     let link = f.attrs.iter().find_map(|a| {
                         let mut text = String::new();
@@ -943,8 +960,7 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                         s.out.functions.push(Function {
                             path: [s.path.as_slice(), std::slice::from_ref(&name)].concat().join("::"),
                             name,
-                            // `safe fn` is a word of the grammar that ends up here too.
-                            unsafe_: true,
+                            unsafe_: !safe,
                             exported: false,
                             symbol,
                             verus: s.verus,
@@ -970,7 +986,7 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                         self.out.externs.push(x.ident.to_string());
                     }
                 }
-                _ => {}
+                _ => self.error(item.span(), "a declaration that cannot be read"),
             }
         }
         if let Some(token) = &i.unsafety {

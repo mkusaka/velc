@@ -423,7 +423,7 @@ trust = {
     # The array of the C caller, and its function that compares.
     ("search", "array"): {"lend", "Test", "matches", "store"},
     # errno, directory streams, stat, chdir, a descriptor, and the function of the C caller.
-    ("ftw", "system"): {"err", "seterr", "Dir", "open", "read", "status", "tell", "seek", "close", "look", "enter", "enter_root",
+    ("ftw", "system"): {"Dir", "open", "read", "status", "tell", "seek", "close", "look", "enter", "enter_root",
                         "Here", "new", "go_back", "leave", "Callback", "visit"},
     ("jump", "standalone"): {"kernel_mask", "resume"},
     ("pie","standalone"): {"header", "program", "dynamic", "relocation", "packed", "adjust", "publish", "seal"},

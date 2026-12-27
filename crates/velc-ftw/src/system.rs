@@ -32,7 +32,6 @@ pub enum Kind {
     Extended(Extended),
 }
 unsafe extern "C" {
-    safe fn __errno_location() -> *mut i32;
     fn stat(p: *const u8, s: *mut Stat) -> i32;
     fn lstat(p: *const u8, s: *mut Stat) -> i32;
     fn dirfd(d: *mut c_void) -> i32;
@@ -49,21 +48,6 @@ unsafe extern "C" {
 }
 
 verus! {
-
-/// errno of this thread. Nothing is claimed about its value.
-#[verifier::external_body]
-#[inline]
-pub fn err() -> i32 {
-    // SAFETY: errno of this thread.
-    unsafe { __errno_location().read() }
-}
-
-#[verifier::external_body]
-#[inline]
-pub fn seterr(e: i32) {
-    // SAFETY: errno of this thread.
-    unsafe { __errno_location().write(e) }
-}
 
 /// A directory stream that only its owner has.
 #[repr(transparent)]

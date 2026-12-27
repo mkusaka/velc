@@ -269,6 +269,14 @@ fn f(p: *const u8) {
 '''}, UNITS)
         self.assertEqual([r["class"] for r in rows if r["function"] == "f"], ["B", "unknown", "unknown", "unknown", "B", "unknown"])
 
+    def test_safe_declarations_of_c_symbols(self):
+        text = 'unsafe extern "C" { %sfn log(x: f64) -> f64; %sstatic TABLE: u8; } fn f() { unsafe { log(1.0) }; }'
+        plain, safe = (rows_of({"velc-one/src/standalone.rs": text % (w, w)}) for w in ("", "safe "))
+        declared = [brief([r for r in rows if r["kind"] == "unsafe-extern"], "operations") for rows in (plain, safe)]
+        self.assertEqual(declared[0], declared[1])
+        self.assertIn("log", declared[0][0][0])
+        self.assertIn("TABLE", declared[0][0][0])
+
     def test_contracts_of_vstd(self):
         rows = one("verus! { fn f(p: *mut u8) { unsafe { NonNull::new_unchecked(p) }; unsafe { hint::unreachable_unchecked() } } }")
         self.assertEqual(brief(rows, "verus"), [(ledger.PROVEN,), (ledger.PARTLY,)])

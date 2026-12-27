@@ -7,13 +7,16 @@ use vstd::prelude::*;
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
 mod chain;
+#[path = "../../velc-contract/src/errno.rs"]
+mod errno;
 #[path = "../../velc-regex/src/heap.rs"]
 mod heap;
 mod path;
 mod system;
 use chain::{Chain, Place, Stat};
+use errno::{errno as err, set_errno as seterr};
 use path::{MAX, Path, is_dot, root_base};
-use system::{Callback, Dir, Extended, Here, Kind, Plain, err, seterr};
+use system::{Callback, Dir, Extended, Here, Kind, Plain};
 verus! {
 #[cfg(velc_posix_ftw)]
 const POSIX: bool = true;

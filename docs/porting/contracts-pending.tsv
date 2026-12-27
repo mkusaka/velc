@@ -16,6 +16,7 @@ __errno_location	crates/velc-fsmeta/src/fsmeta.rs
 __errno_location	crates/velc-fsstat/src/standalone.rs
 __errno_location	crates/velc-ftw/src/standalone.rs
 __errno_location	crates/velc-gate/src/lib.rs
+__errno_location	crates/velc-glob/src/system.rs
 __errno_location	crates/velc-identity/src/standalone.rs
 __errno_location	crates/velc-intparse/src/standalone.rs
 __errno_location	crates/velc-ipc/src/standalone.rs
