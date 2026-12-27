@@ -3344,6 +3344,23 @@ fn exact_overflow(a: &Num, precision: u32) -> bool {
     }
     significand.significant() <= precision
 }
+// For scanf without a destination. musl gives a whole number of at most eight
+// digits and at most nine places back as it is, not rounded to the 24 bits of
+// float; the zeros at the end are no digits. For double it is exact anyway.
+fn whole_and_short(a: &Num) -> bool {
+    let places = a.scale.saturating_add(a.digits as i64);
+    if a.hex || a.sticky || !(1..=9).contains(&places) {
+        return false;
+    }
+    // Ten divides it as often as two and five do.
+    let fraction = (-a.scale).max(0);
+    let mut n = a.n.clone();
+    let twos = i64::from(n.bits()) - i64::from(n.significant());
+    if twos < fraction || (0..fraction).any(|_| n.divide_five() != 0) {
+        return false;
+    }
+    places < 9 || a.scale > 0 || twos > fraction && n.divide_five() == 0
+}
 fn wide_result(
     f: F,
     mode: u32,
@@ -3445,6 +3462,7 @@ fn numeric(mut a: Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
             );
         }
     }
+    let unrounded = MUSL_COMPAT && !narrow && f.frac == 23 && whole_and_short(&a);
     let exact = !narrow
         && (a.hex || dpos > if f.frac == 23 { 38 } else { 308 })
         && exact_overflow(&a, f.frac + 1);
@@ -3600,7 +3618,7 @@ fn numeric(mut a: Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
     (
         sign | (exponent << f.frac) | (q - mant),
         0,
-        exception_policy(inexact, false, false),
+        exception_policy(inexact && !unrounded, false, false),
     )
 }
 fn conversion(bytes: &(impl Units + ?Sized), f: F, strict: bool, narrow: bool) -> (u64, usize) {
