@@ -47,6 +47,7 @@ pub fn cleared() -> (r: u8)
 #[derive(Clone, Copy)]
 pub struct Bytes(pub usize);
 impl Size for Bytes {
+    #[inline(always)]
     open spec fn size(&self) -> nat {
         self.0 as nat
     }

@@ -18,7 +18,7 @@ def sections(blob):
     found = {}
     for i, s in enumerate(o.sections):
         if s.flags & split_unit.ALLOC:
-            names = tuple(sorted(x.name for x in o.symbols if x.shndx == i and x.type != split_unit.T_SECTION))
+            names = tuple(sorted(x.name for x in o.symbols if x.shndx == i and x.type != split_unit.T_SECTION and x.name[:1] != "$"))
             relas = tuple((r.offset, r.type, r.addend, o.symbols[r.symbol].name or o.sections[o.symbols[r.symbol].shndx].name) for r in o.relas[i])
             found.setdefault((s.name, names), []).append((s.data, s.flags, s.align, relas))
     return found

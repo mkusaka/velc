@@ -50,6 +50,9 @@ CRATES = {
     "velc_cond": ["velc_arch", "velc_lock", "velc_point", "velc_mutex", "velc_thread"],
     "velc_entry": ["velc_lock", "velc_point", "velc_record", "velc_tsd", "velc_mutex", "velc_sync", "velc_thread", "velc_cond"],
 }
+if os.uname().machine == "x86_64" and "--target" not in sys.argv:
+    # Nothing is in it for this machine.
+    CRATES = {name: [x for x in uses if x != "velc_arch"] for name, uses in CRATES.items() if name != "velc_arch"}
 
 
 def flags(machine):

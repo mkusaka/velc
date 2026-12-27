@@ -66,10 +66,10 @@ LIE = lower.replace("ensures r * 2 == x,", "ensures r == 100,").replace("// a ty
 assert LIE != lower
 TRUE = LIE.replace("ensures r == 100,", "ensures true,").replace("impossible() ensures false", "impossible() ensures true")
 expect("a lower crate with a false contract", verus("lower", LIE, out / "lie"), False)
-expect("its .vir, which is there after the error, in an upper crate", verus("upper", FALSE, out / "u1", out / "lie"), True)
+print("     its .vir is there after the error:", (out / "lie/lower.vir").exists())
 expect("the true lower crate", verus("lower", TRUE, out / "true"), True)
 expect("the upper crate on it", verus("upper", FALSE, out / "u2", out / "true"), False)
-expect("a stale .vir beside the new library", verus("upper", FALSE, out / "u3", out / "lie", out / "true"), True)
+expect("a stale .vir, here that of the failed proof, beside the new library", verus("upper", FALSE, out / "u3", out / "lie", out / "true"), True)
 FOREIGN = FRAME.replace("use lower::*;\n", "") % "pub fn half(x: u32) -> (r: u32) ensures r == 100 { 100 }\npub proof fn impossible() requires false ensures false {}"
 expect("a crate of another source with the same name", verus("lower", FOREIGN, out / "foreign"), True)
 expect("its .vir beside the true library", verus("upper", FRAME % "pub fn f() -> (r: u32) ensures r == 100 { half(4) }", out / "u4", out / "foreign", out / "true"), True)
@@ -93,7 +93,7 @@ def make(name):
     return row["good"], row.get("refused", "") and f"rests on {row['refused']}, which is not proved" or run.stderr.strip().split("\n")[0][:90]
 
 
-sources(TRUE, upper)
+sources(lower, upper)
 expect("build: lower", make("lower"), True)
 expect("build: upper", make("upper"), True)
 good_vir = (out / "sealed/lower.vir").read_bytes()
@@ -101,7 +101,7 @@ good_vir = (out / "sealed/lower.vir").read_bytes()
 expect("build: upper with another .vir", make("upper"), False)
 (out / "sealed/lower.vir").write_bytes(good_vir)
 expect("build: upper with the right one again", make("upper"), True)
-sources(TRUE + "// changed\n", upper)
+sources(lower + "// changed\n", upper)
 expect("build: upper after an edit below that is not proved yet", make("upper"), False)
 sources(LIE, FALSE)
 expect("build: the false lower crate", make("lower"), False)
