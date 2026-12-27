@@ -176,23 +176,33 @@ impl Relocation {
             let to = self.base.wrapping_add(self.offset);
             if n == 0 || self.address == to { return Left::Nothing; }
             if self.address == 0 || !apart(self.address, to, n) { return Left::Source; }
-            let (from, Tracked(origin)) = unsafe { source(self.address, n, Ghost(to)) };
-            return self.fill(resolver, from, Tracked(origin), at, Tracked(row));
+            let (from, origin) = unsafe { source(self.address, n, Ghost(to)) };
+            self.duplicate(from, origin, at, n, Tracked(row));
+            return Left::Nothing;
         }
-        let tracked none = Row::nothing();
-        self.fill(resolver, ptr::null(), Tracked(&none), at, Tracked(row))
+        self.fill(resolver, at, Tracked(row))
     }
 
+    /// Copy the definition.
     #[inline(always)]
-    fn fill(&self, resolver: usize, from: *const u8, Tracked(origin): Tracked<&Row<u8>>,
-        at: *mut u8, Tracked(row): Tracked<&mut Row<u8>>) -> (r: Left)
+    fn duplicate(&self, from: *const u8, Tracked(origin): Tracked<&Row<u8>>, at: *mut u8, n: usize, Tracked(row): Tracked<&mut Row<u8>>)
+        requires
+            meaning(self.kind) is Copy, self.size == Some(n), origin.holds(from, n as int),
+            old(row).holds(at as *const u8, width(self.kind, self.size)),
+        ensures forall|resolver: usize| #[trigger] self.done(resolver, *origin, *final(row)),
+    {
+        copy(from, at, n, Tracked(origin), Tracked(row));
+    }
+
+    /// Store what the type says, for all types but the copy.
+    #[inline(always)]
+    fn fill(&self, resolver: usize, at: *mut u8, Tracked(row): Tracked<&mut Row<u8>>) -> (r: Left)
         requires
             old(row).holds(at as *const u8, width(self.kind, self.size)),
-            meaning(self.kind) is Copy ==> (self.size matches Some(n) ==> origin.holds(from, n as int))
-                && !(self.left() is Source),
+            !(meaning(self.kind) is Copy),
         ensures
             r == self.left(),
-            r is Nothing ==> self.done(resolver, *origin, *final(row)),
+            r is Nothing ==> forall|origin: Row<u8>| #[trigger] self.done(resolver, origin, *final(row)),
             !(r is Nothing) ==> *final(row) == *old(row),
     {
         let ghost n = width(self.kind, self.size);
@@ -202,10 +212,6 @@ impl Relocation {
             },
             RELATIVE => {
                 store(at, 0, self.base.wrapping_add(self.addend), Ghost(n), Tracked(row));
-            },
-            COPY => {
-                let Some(size) = self.size else { return Left::Unknown; };
-                copy(from, at, size, Tracked(origin), Tracked(row));
             },
             DTPMOD => {
                 store(at, 0, self.module, Ghost(n), Tracked(row));
@@ -277,10 +283,21 @@ pub unsafe fn addend(kind: u32, base: usize, entry: &Entry) -> (r: usize)
     requires entry.addend is None ==> named(kind, base, entry.offset, None),
     ensures entry.addend matches Some(a) ==> r == a,
 {
-    if let Some(a) = entry.addend { return a; }
-    let (at, Tracked(row)) = unsafe { target(kind, base, entry.offset, None) };
-    stored(kind, at as *const u8, Tracked(&*row))
+    match entry.addend {
+        None => {
+            rare();
+            let (at, Tracked(row)) = unsafe { target(kind, base, entry.offset, None) };
+            stored(kind, at as *const u8, Tracked(&*row))
+        },
+        Some(a) => a,
+    }
 }
+
+/// Tables on these machines nearly always have addends of their own. This
+/// keeps the other case out of the way.
+#[cold]
+#[inline]
+fn rare() {}
 
 #[inline(always)]
 fn stored(kind: u32, at: *const u8, Tracked(row): Tracked<&Row<u8>>) -> (r: usize)

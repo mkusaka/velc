@@ -142,7 +142,7 @@ unsafe fn apply(dso: *mut Dso, entry: Entry) -> Result<(), Stop> {
                 relocation.resolve_later(resolver(__velc_tlsdesc_dynamic), t.expose_provenance());
             }
             Left::Source => stop!(
-                c"Error relocating %s: %s: there is nothing to copy",
+                c"Error relocating %s: %s: the definition cannot be copied",
                 (*dso).name,
                 name
             ),
