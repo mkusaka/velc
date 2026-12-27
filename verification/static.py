@@ -52,7 +52,7 @@ units = {
     "avl": (75, {"": ("side depth balanced node_height local_rotation rotate_plan turn twist regrouped measured "
                      "rotate repair insert joined find detach_max thinned thinner erase walk destroy search delete look"),
                 "tree": "lonely apart counted shallow link child set_child key set_key stored set_height ht new discard"}),
-    "search": (64, {"": "index threshold checked_span slots hash_step probe_step queue_plan",
+    "search": (68, {"": "index threshold checked_span slots hash_step probe_step queue_plan",
                     "table": ("single absent put inside there discard same hash capacity locate enter refill shifted added "
                               "create destroy find grow make free search"),
                     "array": "Array::at first find enter"}),
@@ -178,7 +178,7 @@ units = {
     "rng": (16, {"": "initial advance advance_r output output_r pack48 unpack48 advance48 positive48 signed48 seed_words48 ieee48"}),
     "identity": (5, {"": "number outcome read_number capability_number"}),
     "thread_meta": (57, {"nice": "need_base plan_priority denied", "": "error aligned_top stack_step name_admission trace_end tail_count affinity_tail affinity_errno_word detach_state decimal_window sched_number sched_word set_affinity_plan schedule_request schedule_query count_byte count_step cpu_count thread_cpu_clock"}),
-    "spawn": (125, {"": "flags_valid wants valid_fd allocation err preserve_pipe dup_kind inherit_flags set_has mask_value read_result",
+    "spawn": (128, {"": "flags_valid wants valid_fd allocation err preserve_pipe dup_kind inherit_flags set_has mask_value read_result",
                     "actions": "Held::whole plain init destroy block add Walk::new Walk::next Step::order Step::path",
                     "child": "close sig_defaults move_pipe act prepare run"}),
     "thread": (129, {"cancel_lease":"issue eligible find retire_slot can_lock", "cancel_state": "start_fields exit_fields", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route pop_plan cleanup_route"}),
@@ -440,14 +440,14 @@ trust = {
     # The memory that malloc gives, the object of the C caller, and its list.
     ("spawn", "actions"): {"Actions", "obtain", "release", "field", "kept", "lent"},
     # System calls, and what execve takes. The child uses nothing else.
-    ("spawn", "child"): {"ask", "handled", "handler", "set_handler", "open", "chdir", "set_mask", "Program", "replace"},
+    ("spawn", "child"): {"ask", "handled", "handler", "set_handler", "open", "chdir", "set_mask", "search", "execute"},
     # The functions of the C caller, and its tree.
     ("avl", "order"): {"Order", "compare", "Calls", "visit", "Heir", "take"},
     ("avl", "tree"): {"kept", "lent", "seen", "given"},
     # errno, a string, calloc, the object of the C caller and its table.
     ("search", "table"): {"key", "zeroed", "field", "kept"},
     # The array of the C caller, and its function that compares.
-    ("search", "array"): {"lend", "Test", "matches", "store"},
+    ("search", "array"): {"Test", "matches", "store"},
     # errno, directory streams, stat, chdir, a descriptor, and the function of the C caller.
     ("ftw", "system"): {"Dir", "open", "read", "status", "tell", "seek", "close", "look", "enter", "enter_root",
                         "Here", "new", "go_back", "leave", "Callback", "visit"},

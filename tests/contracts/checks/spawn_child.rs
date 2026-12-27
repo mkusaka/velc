@@ -137,6 +137,12 @@ check!(program_start, 100, |d| {
     let want = i32::from(digit[0] - b'0') * 10 + i32::from(var[2] - b'0');
     ensure!(start(if search { c"sh".as_ptr() } else { c"/bin/sh".as_ptr() }) == want << 8);
     ensure!(start(c"/nothing/here".as_ptr()) == 102 << 8);
+    // One that cannot start comes back, and the first of the two calls sets errno itself.
+    let missing = Program { file: c"/nothing/here".as_ptr(), search, argv: argv.as_ptr(), env: env.as_ptr() };
+    ensure!(err(execute(&missing)) == 2);
+    put_errno(0);
+    super::search(&missing);
+    ensure!(errno_now() == 2);
     ensure!(start(if search { c"velc-no-such-program".as_ptr() } else { c"".as_ptr() }) == 102 << 8);
     ensure!(start(c"/etc".as_ptr()) == 113 << 8);
 });

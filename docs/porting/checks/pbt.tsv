@@ -333,8 +333,6 @@ crates/velc-scan/src/text.rs:complete	pbt	scan/scan_characters	ok	no ensures; th
 crates/velc-scan/src/text.rs:enlarge	pbt	scan/scan_storage	ok	
 crates/velc-scan/src/text.rs:feed	pbt	scan/scan_characters	ok	no ensures; the check follows the words beside the function
 crates/velc-scan/src/text.rs:give_back	pbt	scan/scan_storage	ok	
-crates/velc-search/src/array.rs:Array::lend	pbt	search/array_elements	ok	
-crates/velc-search/src/array.rs:Array::lend	pbt	search/array_store	ok	
 crates/velc-search/src/array.rs:Test	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-search/src/array.rs:Test::matches	pbt	search/array_elements	ok	
 crates/velc-search/src/array.rs:Test::store	pbt	search/array_store	ok	
@@ -367,13 +365,13 @@ crates/velc-spawn/src/actions.rs:kept	pbt	spawn/action_field	ok
 crates/velc-spawn/src/actions.rs:lent	pbt	spawn/action_field	ok	
 crates/velc-spawn/src/actions.rs:obtain	pbt	spawn/action_blocks	ok	
 crates/velc-spawn/src/actions.rs:release	pbt	spawn/action_blocks	ok	no ensures; the check follows the words beside the function
-crates/velc-spawn/src/child.rs:Program	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-spawn/src/child.rs:ask	pbt	spawn/number_calls	ok	no ensures; the check follows the words beside the function
 crates/velc-spawn/src/child.rs:chdir	pbt	spawn/child_files	ok	no ensures; the check follows the words beside the function
+crates/velc-spawn/src/child.rs:execute	pbt	spawn/program_start	ok	no ensures; the check follows the words beside the function
 crates/velc-spawn/src/child.rs:handled	pbt	spawn/signal_actions	ok	no ensures; the check follows the words beside the function
 crates/velc-spawn/src/child.rs:handler	pbt	spawn/signal_actions	ok	no ensures; the check follows the words beside the function
 crates/velc-spawn/src/child.rs:open	pbt	spawn/child_files	ok	no ensures; the check follows the words beside the function
-crates/velc-spawn/src/child.rs:replace	pbt	spawn/program_start	ok	no ensures; the check follows the words beside the function
+crates/velc-spawn/src/child.rs:search	pbt	spawn/program_start	ok	no ensures; the check follows the words beside the function
 crates/velc-spawn/src/child.rs:set_handler	pbt	spawn/signal_actions	ok	no ensures; the check follows the words beside the function
 crates/velc-spawn/src/child.rs:set_mask	pbt	spawn/signal_mask	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/arguments.rs:Args	pbt		not-executable	a type: it has no body and no contract of its own

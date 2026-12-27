@@ -291,7 +291,6 @@ crates/velc-scan/src/text.rs:complete	common	7f697c83248a	scan/scan_characters
 crates/velc-scan/src/text.rs:enlarge	common	c8eef8a61ced	scan/scan_storage	
 crates/velc-scan/src/text.rs:feed	common	1aa6795599c2	scan/scan_characters	
 crates/velc-scan/src/text.rs:give_back	common	8b4c16489671	scan/scan_storage	
-crates/velc-search/src/array.rs:Array::lend	common	dad85678e599	search/array_elements search/array_store	
 crates/velc-search/src/array.rs:Test::matches	common	f274f2b2b631	search/array_elements	
 crates/velc-search/src/array.rs:Test::store	common	ff67e1eb06e1	search/array_store	
 crates/velc-search/src/table.rs:field	common	976846424194	search/table_field	
@@ -323,10 +322,11 @@ crates/velc-spawn/src/actions.rs:obtain	common	b51aeafce93b	spawn/action_blocks
 crates/velc-spawn/src/actions.rs:release	common	b85f022da513	spawn/action_blocks	
 crates/velc-spawn/src/child.rs:ask	common	bf4ac84e48d4	spawn/number_calls	
 crates/velc-spawn/src/child.rs:chdir	common	5f9ed737e543	spawn/child_files	
+crates/velc-spawn/src/child.rs:execute	common	83a5601613d4	spawn/program_start	
 crates/velc-spawn/src/child.rs:handled	common	360efa42099f	spawn/signal_actions	
 crates/velc-spawn/src/child.rs:handler	common	f291048a069d	spawn/signal_actions	
 crates/velc-spawn/src/child.rs:open	common	48f17bfca890	spawn/child_files	
-crates/velc-spawn/src/child.rs:replace	common	2ae71ab10b4c	spawn/program_start	
+crates/velc-spawn/src/child.rs:search	common	85dfb7c41be6	spawn/program_start	
 crates/velc-spawn/src/child.rs:set_handler	common	eedb06430268	spawn/signal_actions	
 crates/velc-spawn/src/child.rs:set_mask	common	9e616db1b473	spawn/signal_mask	
 crates/velc-stdio/src/arguments.rs:Args::again	common	469ae77cd24f	stdio/argument_list	

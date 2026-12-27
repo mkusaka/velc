@@ -70,3 +70,4 @@ termios/terminal_number	crates/velc-termios/src/standalone.rs	from_raw_parts(nam
 tsd/own_slots	crates/velc-tsd/src/standalone.rs	const SLOTS_OFFSET: usize = 320;	const SLOTS_OFFSET: usize = 328;	both
 tsd/own_slots	crates/velc-tsd/src/standalone.rs	        (s.generation, s.value)	        (s.value.addr(), s.value)	both
 tsd/owners	crates/velc-tsd/src/standalone.rs	OWNERS[i].store(generation, Ordering::Relaxed);	OWNERS[i / 2].store(generation, Ordering::Relaxed);	both
+spawn/program_start	crates/velc-spawn/src/child.rs	raw(59, p.file as usize, p.argv as usize, p.env as usize, 0)	raw(59, p.file as usize, p.argv as usize, p.argv as usize, 0)	both

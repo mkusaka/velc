@@ -103,7 +103,6 @@ fn set_mask(mask: u64) -> i32 {
 }
 
 /// The program to start: its name, whether PATH is searched for it, and its vectors.
-#[verifier::external_body]
 pub struct Program {
     pub file: *const c_char,
     pub search: bool,
@@ -111,22 +110,42 @@ pub struct Program {
     pub env: Strings,
 }
 
-/// Starts the program. Returns the error if that fails.
+/// Starts the program from a directory of PATH. If that fails, `errno` says why.
 ///
 /// # Safety
 /// The name is a string, and both vectors are arrays of strings that end with null.
 #[verifier::external_body]
+#[inline(always)]
+unsafe fn search(p: &Program) {
+    // SAFETY: the contract.
+    unsafe { __execvpe(p.file, p.argv, p.env) };
+}
+
+/// Starts the program with the kernel's answer if that fails.
+///
+/// # Safety
+/// As for `search`.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn execute(p: &Program) -> usize {
+    // SAFETY: the contract.
+    unsafe { raw(59, p.file as usize, p.argv as usize, p.env as usize, 0) }
+}
+
+/// Starts the program. Returns the error if that fails.
+///
+/// # Safety
+/// As for `search`.
 #[inline(always)]
 unsafe fn replace(p: &Program) -> i32 {
     // Like the program's own exec functions, a failure also sets errno. The
     // caller sees that, because the memory is shared.
     if p.search {
         // SAFETY: the contract.
-        unsafe { __execvpe(p.file, p.argv, p.env) };
+        unsafe { search(p) };
     } else {
         // SAFETY: the contract.
-        let result = unsafe { raw(59, p.file as usize, p.argv as usize, p.env as usize, 0) };
-        errno::set_errno(err(result));
+        errno::set_errno(err(unsafe { execute(p) }));
     }
     errno::errno()
 }

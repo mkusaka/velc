@@ -1280,6 +1280,8 @@ ROWS = [
     ("search", "table.rs", "find", "unsafe { key(item.key) }", "unsafe { key(item.data as Key) }"),
     ("search", "table.rs", "free", "unsafe { kept(h) }", "unsafe { kept(null_mut()) }"),
     ("search", "table.rs", "search", "    if t.addr() == 0 {\n        set_errno(22);\n        return null_mut();\n    }\n", ""),
+    ("search", "array.rs", "lend", "room: Ghost(room as int)", "room: Ghost(n)"),
+    ("search", "array.rs", "lend", "Seq::new(n as nat,", "Seq::new(room as nat,"),
     ("search", "array.rs", "enter", "checked_span(n + 1, width)", "checked_span(n, width)"),
     ("search", "array.rs", "enter", "let at = a.at(n);", "let at = a.at(n + 1);"),
     ("search", "array.rs", "enter", "    if n == usize::MAX || ", "    if "),

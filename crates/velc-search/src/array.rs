@@ -57,14 +57,13 @@ impl Array {
     /// # Safety
     /// `base` has room for so many elements, of which the first `n` are there, and nobody else
     /// changes them meanwhile. If `n` is less than `room`, the others may be written.
-    #[verifier::external_body]
     #[inline(always)]
     unsafe fn lend(base: *mut u8, width: usize, room: usize, Ghost(n): Ghost<int>) -> (r: Self)
         requires 0 <= n <= room, lendable(base, room * width),
         ensures r.room() == room, r.items().len() == n, r.base() == base, r.width() == width,
     {
         let _ = room;
-        Self { base, width, room: Ghost::assume_new(), items: Ghost::assume_new() }
+        Self { base, width, room: Ghost(room as int), items: Ghost(Seq::new(n as nat, |i: int| arbitrary())) }
     }
 
     #[inline(always)]
