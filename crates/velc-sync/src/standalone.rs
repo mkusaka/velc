@@ -161,19 +161,29 @@ fn address(word: &AtomicU32) -> (r: *const AtomicU32)
     word
 }
 
+/// The promise of the C caller: a deadline that is not null can be read.
 #[verifier::external_body]
 #[inline(always)]
-fn expired(until: *const Deadline) -> i32 {
-    if until.is_null() {
+fn deadline_of<'a>(until: *const Deadline) -> &'a Deadline
+    requires until@.addr != 0,
+{
+    // SAFETY: the same promise.
+    unsafe { &*until }
+}
+
+/// Whether the thread must not wait for this deadline at all.
+#[inline(always)]
+fn expired(until: *const Deadline) -> (r: i32)
+    ensures r == 0 || r == state::INVALID || r == state::TIMED_OUT, until@.addr == 0 ==> r == 0,
+{
+    if until.addr() == 0 {
         return 0;
     }
-    // SAFETY: the caller gave a readable deadline.
-    let t = unsafe { &*until };
+    let t = deadline_of(until);
     state::deadline(t.sec, t.nsec)
 }
 
 /// The number of threads about to sleep. It only ends the spinning early.
-#[verifier::external_body]
 #[inline(always)]
 fn count_waiter(waiters: &AtomicU32, more: bool) {
     if more {
@@ -300,6 +310,7 @@ fn leave(rw: &RwLock, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Track
                 let Tracked(rest) = wake_crowd(at, command, Tracked(inv), Tracked(mine));
                 proof { mine = rest; }
             }
+            assert(owns(mine, inv, nothing()));
             return (true, Tracked(mine));
         }
     }
@@ -317,20 +328,27 @@ unsafe fn take(ptr: *mut RwLock, writer: bool, blocking: bool, until: *const Dea
     r
 }
 
-#[verifier::assume_unsupported_attributes]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn __pthread_rwlock_unlock(ptr: *mut RwLock) -> (r: i32)
+/// The thread has a part of the lock and gives it back.
+#[inline(always)]
+fn unlock(rw: &RwLock, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Tracked<Share>) -> (r: i32)
+    requires of(rw, inv), owns(share, inv, reader()) || owns(share, inv, writer()),
     ensures r == 0 || r == 22,
 {
-    // SAFETY: the caller's lock.
-    let (rw, Tracked(inv)) = unsafe { live(ptr) };
-    let Tracked(share) = part_of_caller(Tracked(inv));
     let ghost alone = owns(share, inv, writer());
     let (free, Tracked(_share)) = leave(rw, Tracked(inv), Tracked(share), Ghost(alone));
     let r = if free { 0 } else { state::INVALID };
     assert(_share.id() == share.id() && owns(_share, inv, if r == 0 { nothing() } else { part(alone) }));
     r
 }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn __pthread_rwlock_unlock(ptr: *mut RwLock) -> i32 {
+    // SAFETY: the caller's lock.
+    let (rw, inv) = unsafe { live(ptr) };
+    // The caller has a part of the lock, from a call that got it. So this is the
+    // only place that makes one, once for each unlock.
+    unlock(rw, inv, Tracked::assume_new())
 }
 
 macro_rules! basic {
