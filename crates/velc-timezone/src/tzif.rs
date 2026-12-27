@@ -2,7 +2,8 @@
 use vstd::prelude::*;
 
 verus! {
-pub const MAX_BYTES:usize=16777216;
+/// No mapping is larger.
+pub const MAX_BYTES:usize=0x7fff_ffff_ffff_ffff;
 #[derive(Clone,Copy)]
 pub struct Layout {
     pub events:usize,
@@ -22,9 +23,10 @@ pub struct TypeInfo {pub east:i64,pub dst:bool,pub abbr:usize}
 pub open spec fn layout_at(b:&[u8], l:Layout)->bool {
     &&& b.len()<=MAX_BYTES
     &&& (l.width==4||l.width==8)
-    &&& l.events<=MAX_BYTES
+    // A count of the header has 32 bits.
+    &&& l.events<=0xffff_ffff
     &&& 1<=l.kinds<=256
-    &&& 1<=l.chars<=MAX_BYTES
+    &&& 1<=l.chars<=0xffff_ffff
     &&& l.time0 as int+l.events as int*l.width as int==l.ids0
     &&& l.ids0<=b.len()
     &&& l.ids0 as int+l.events as int==l.type0
@@ -102,8 +104,7 @@ fn block(b:&[u8],p:usize,w:usize)->(o:Option<Layout>)
     let cnt=read_be(b,p+32,4) as usize;
     let kinds=read_be(b,p+36,4) as usize;
     let chars=read_be(b,p+40,4) as usize;
-    if leaps>MAX_BYTES || !(1..=256).contains(&kinds) || !(1..=MAX_BYTES).contains(&chars)
-        || cnt>MAX_BYTES || ut>MAX_BYTES || std>MAX_BYTES {return None;}
+    if !(1..=256).contains(&kinds) || chars==0 {return None;}
     let time0=p+44;
     let ids0=time0+cnt*w;
     let type0=ids0+cnt;

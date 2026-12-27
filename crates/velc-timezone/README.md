@@ -34,8 +34,7 @@ fit a rule ends the part it is found in, and a zone that cannot be read is UTC.
 Deliberate differences, all where musl reads outside its data: a file whose
 counts or indices do not fit its size, or whose times are not increasing, is
 not used; a version 1 file with the version byte zero is read as RFC 9636
-defines it; a month outside 1 to 12 in a rule counts as January. Files above
-16 MiB are not used.
+defines it; a month outside 1 to 12 in a rule counts as January.
 
 mktime normalizes clock, month and day fields through the civil module, picks
 the offset for the local time, and applies tm_isdst before it computes the UTC
