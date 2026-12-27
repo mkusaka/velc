@@ -17,19 +17,19 @@ Made by `tools/ledger/ledger.py` from [the ledger](trust-ledger.tsv); do not edi
 | no-decreases | 39 | 0 | 0 | 39 | 39 |
 | tracked-assume-new | 171 | 0 | 1 | 171 | 172 |
 | unchecked-attribute | 86 | 0 | 0 | 86 | 86 |
-| unsafe-block | 3045 | 195 | 315 | 3240 | 3360 |
+| unsafe-block | 3046 | 195 | 315 | 3241 | 3361 |
 | unsafe-extern | 180 | 11 | 8 | 191 | 188 |
-| unsafe-fn | 1511 | 105 | 71 | 1616 | 1582 |
+| unsafe-fn | 1513 | 105 | 71 | 1618 | 1584 |
 | unsafe-impl | 7 | 0 | 0 | 7 | 7 |
-| **all** | 5686 | 414 | 753 | 6100 | 6439 |
+| **all** | 5689 | 414 | 753 | 6103 | 6442 |
 
 | unsafe keyword only | common | only aarch64 | only x86_64 | aarch64 | x86_64 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| unsafe-block | 3045 | 195 | 315 | 3240 | 3360 |
+| unsafe-block | 3046 | 195 | 315 | 3241 | 3361 |
 | unsafe-extern | 180 | 11 | 8 | 191 | 188 |
-| unsafe-fn | 1511 | 105 | 71 | 1616 | 1582 |
+| unsafe-fn | 1513 | 105 | 71 | 1618 | 1584 |
 | unsafe-impl | 7 | 0 | 0 | 7 | 7 |
-| **all** | 4743 | 311 | 394 | 5054 | 5137 |
+| **all** | 4746 | 311 | 394 | 5057 | 5140 |
 
 Not in a shipped object: ghost, external-body: 6; ghost, external-spec: 1; test, unsafe-block: 8.
 
@@ -37,55 +37,55 @@ Not in a shipped object: ghost, external-body: 6; ghost, external-spec: 1; test,
 
 | Verus | A | A+B | A+B+D | A+C1+D | A+D | B | B+C1 | B+D | C1 | C1+D | C2 | D | unknown | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| body proven | 318 | 32 | 0 | 0 | 18 | 5 | 0 | 1 | 0 | 0 | 0 | 35 | 223 | 632 |
-| partly | 0 | 2 | 0 | 0 | 9 | 1 | 0 | 2 | 0 | 0 | 0 | 281 | 43 | 338 |
+| body proven | 318 | 32 | 0 | 0 | 18 | 5 | 0 | 1 | 0 | 0 | 0 | 36 | 223 | 633 |
+| partly | 0 | 2 | 0 | 0 | 9 | 1 | 0 | 2 | 0 | 0 | 0 | 285 | 43 | 342 |
 | model only | 0 | 2 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 6 |
 | external_body trusted | 5 | 1 | 0 | 0 | 18 | 93 | 0 | 4 | 2 | 2 | 0 | 229 | 66 | 420 |
 | assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| unverified | 9 | 0 | 1 | 1 | 31 | 430 | 37 | 12 | 90 | 76 | 2 | 2009 | 960 | 3658 |
-| **all** | 332 | 37 | 1 | 1 | 77 | 530 | 37 | 19 | 92 | 78 | 2 | 2556 | 1292 | 5054 |
+| unverified | 9 | 0 | 1 | 1 | 25 | 430 | 37 | 12 | 90 | 78 | 2 | 2011 | 960 | 3656 |
+| **all** | 332 | 37 | 1 | 1 | 71 | 530 | 37 | 19 | 92 | 80 | 2 | 2563 | 1292 | 5057 |
 
 Whether a proof is possible, against what is proven:
 
 | provable | body proven | partly | model only | external_body trusted | assumption trusted | unverified | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| verus | 597 | 6 | 0 | 48 | 0 | 276 | 927 |
+| verus | 597 | 6 | 0 | 48 | 0 | 268 | 919 |
 | other | 0 | 1 | 4 | 81 | 0 | 430 | 516 |
-| boundary | 35 | 288 | 2 | 225 | 0 | 1954 | 2504 |
+| boundary | 36 | 292 | 2 | 225 | 0 | 1960 | 2515 |
 | unknown | 0 | 43 | 0 | 66 | 0 | 998 | 1107 |
 
-Provable with Verus and not proven: 330.
+Provable with Verus and not proven: 322.
 
 ## x86_64: unsafe blocks, functions, implementations and extern blocks
 
 | Verus | A | A+B | A+B+D | A+C1+D | A+D | B | B+C1 | B+D | C1 | C1+D | C2 | D | unknown | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| body proven | 266 | 32 | 0 | 0 | 18 | 5 | 0 | 1 | 0 | 0 | 0 | 35 | 223 | 580 |
-| partly | 0 | 2 | 0 | 0 | 9 | 1 | 0 | 2 | 0 | 0 | 0 | 294 | 43 | 351 |
+| body proven | 266 | 32 | 0 | 0 | 18 | 5 | 0 | 1 | 0 | 0 | 0 | 36 | 223 | 581 |
+| partly | 0 | 2 | 0 | 0 | 9 | 1 | 0 | 2 | 0 | 0 | 0 | 298 | 43 | 355 |
 | model only | 0 | 2 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 6 |
 | external_body trusted | 5 | 1 | 0 | 0 | 18 | 93 | 0 | 4 | 2 | 2 | 0 | 215 | 66 | 406 |
 | assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| unverified | 10 | 0 | 1 | 1 | 32 | 447 | 37 | 12 | 91 | 76 | 2 | 2145 | 940 | 3794 |
-| **all** | 281 | 37 | 1 | 1 | 78 | 547 | 37 | 19 | 93 | 78 | 2 | 2691 | 1272 | 5137 |
+| unverified | 10 | 0 | 1 | 1 | 26 | 447 | 37 | 12 | 91 | 78 | 2 | 2147 | 940 | 3792 |
+| **all** | 281 | 37 | 1 | 1 | 72 | 547 | 37 | 19 | 93 | 80 | 2 | 2698 | 1272 | 5140 |
 
 Whether a proof is possible, against what is proven:
 
 | provable | body proven | partly | model only | external_body trusted | assumption trusted | unverified | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| verus | 545 | 6 | 0 | 48 | 0 | 277 | 876 |
+| verus | 545 | 6 | 0 | 48 | 0 | 269 | 868 |
 | other | 0 | 1 | 4 | 81 | 0 | 445 | 531 |
-| boundary | 35 | 301 | 2 | 211 | 0 | 2093 | 2642 |
+| boundary | 36 | 305 | 2 | 211 | 0 | 2099 | 2653 |
 | unknown | 0 | 43 | 0 | 66 | 0 | 979 | 1088 |
 
-Provable with Verus and not proven: 331.
+Provable with Verus and not proven: 323.
 
 ## Quality of the ledger
 
-Classes of shipped unsafe code: 3171 by machine (1310 of them unknown), 2231 by reading, 46 after an attempted proof.
+Classes of shipped unsafe code: 3171 by machine (1310 of them unknown), 2234 by reading, 46 after an attempted proof.
 
-No safety condition is written: unsafe-block 1318, unsafe-extern 197, unsafe-fn 454, unsafe-impl 4.
+No safety condition is written: unsafe-block 1317, unsafe-extern 197, unsafe-fn 454, unsafe-impl 4.
 
-Every `unsafe` keyword in `crates/`: attribute 1564, function type 55, unsafe-block 3563, unsafe-extern 199, unsafe-fn 1687, unsafe-impl 7; 7075 in all.
+Every `unsafe` keyword in `crates/`: attribute 1564, function type 55, unsafe-block 3564, unsafe-extern 199, unsafe-fn 1689, unsafe-impl 7; 7078 in all.
 
 Rust files in no unit: none.
 

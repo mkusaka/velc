@@ -1,4 +1,5 @@
 //! GNU legacy decimal conversion adapters on the owned binary64 formatter.
+use super::caller::Room;
 use core::{ffi::c_char, ptr::null_mut};
 use vstd::prelude::*;
 
@@ -191,6 +192,28 @@ fn leading(s:&[u8])->(r:i32)
     }
 }
 
+/// Stores the exponent and the sign of a number.
+///
+/// # Safety
+/// `dp` and `sign` are two integers, which nobody else uses.
+unsafe fn report(dp:*mut i32,sign:*mut i32,point:i32,negative:bool) {
+    let mut to=unsafe{Room::new(dp,1)};
+    to.set(0,point);
+    let mut to=unsafe{Room::new(sign,1)};
+    to.set(0,if negative {1} else {0});
+}
+/// Stores `text` and a zero.
+///
+/// # Safety
+/// `out` has a place for them, which nobody else uses.
+unsafe fn give(out:*mut u8,text:&[u8])
+    requires text.len()<usize::MAX,
+{
+    let mut to=unsafe{Room::new(out,text.len()+1)};
+    to.copy(text);
+    to.set(text.len(),0);
+}
+
 }
 
 fn invalid() -> *mut c_char {
@@ -211,9 +234,9 @@ unsafe fn scientific(x: f64, n: i32, dp: *mut i32, sign: *mut i32) -> *mut c_cha
         return invalid();
     };
     let _size = out.size;
+    // SAFETY: the integers of the C caller, and the digits that C lets one thread use.
     unsafe {
-        dp.write(out.pt);
-        sign.write(i32::from(out.negative));
+        report(dp, sign, out.pt, out.negative);
         (&raw mut DIGITS).write(out.digits);
     }
     (&raw mut DIGITS).cast()
@@ -244,11 +267,12 @@ pub unsafe extern "C" fn fcvt(x: f64, n: i32, dp: *mut i32, sign: *mut i32) -> *
     };
     let z = leading(s);
     if p <= z {
-        unsafe {
-            dp.write(1);
-            sign.write(i32::from(s.first() == Some(&b'-')));
-            ZEROS.as_ptr().add(zero_start(p)).cast_mut().cast()
-        }
+        let Some(zeros) = ZEROS.get(zero_start(p)..) else {
+            return invalid();
+        };
+        // SAFETY: the integers of the C caller.
+        unsafe { report(dp, sign, 1, s.first() == Some(&b'-')) };
+        zeros.as_ptr().cast_mut().cast()
     } else {
         unsafe { scientific(x, p - z, dp, sign) }
     }
@@ -266,9 +290,7 @@ pub unsafe extern "C" fn gcvt(x: f64, n: i32, out: *mut c_char) -> *mut c_char {
     else {
         return invalid();
     };
-    unsafe {
-        core::ptr::copy_nonoverlapping(s.as_ptr(), out.cast(), s.len());
-        out.add(s.len()).write(0);
-    }
+    // SAFETY: the array of the C caller.
+    unsafe { give(out.cast(), s) };
     out
 }

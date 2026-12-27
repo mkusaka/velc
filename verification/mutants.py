@@ -749,6 +749,8 @@ ROWS = [
     ("stdio", "wide_streams.rs", "encode_piece", "if wc==0 {return Some((used,true));}", ""),
     ("stdio", "wide_streams.rs", "write_wide", "if n==0 {return 0;}", ""),
     ("stdio", "wide_streams.rs", "add", " || text.len()>1024-self.used", ""),
+    ("stdio", "compat_cvt.rs", "give", "text.len()+1)}", "text.len())}"),
+    ("stdio", "compat_cvt.rs", "report", "to.set(0,point);", "to.set(1,point);"),
     ("strtod", "limbs.rs", "divide_step", "(limb/power+carry,", "(limb/power,"),
     ("strtod", "limbs.rs", "double_step", "+carry as u64;", ";"),
     ("strtod", "limbs.rs", "double_step", "if v>1000000000{", "if v>1000000001{"),

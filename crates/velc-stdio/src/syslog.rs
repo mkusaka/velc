@@ -1,5 +1,6 @@
 //! Native musl 1.2.6 wire profile. /dev/log and optional console are used
 //! only by the normal production call; tests interpose all transport.
+use super::caller::limited;
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::{
@@ -61,7 +62,6 @@ unsafe extern "C" {
     fn gmtime_r(t: *const c_long, out: *mut Tm) -> *mut Tm;
     fn __asctime_r(t: *const Tm, out: *mut c_char) -> *mut c_char;
     fn getpid() -> i32;
-    fn strnlen(name: *const c_char, limit: usize) -> usize;
     fn snprintf(out: *mut c_char, len: usize, format: *const c_char, ...) -> i32;
     fn vsnprintf(out: *mut c_char, len: usize, format: *const c_char, args: *const c_void) -> i32;
     fn dprintf(fd: i32, format: *const c_char, ...) -> i32;
@@ -206,19 +206,14 @@ extern "C" fn closelog() {
 #[unsafe(no_mangle)]
 unsafe extern "C" fn openlog(ident: *const c_char, opt: i32, facility: i32) {
     uncancelled(|s| {
-        let n = if ident.is_null() {
-            0
+        let name = if ident.is_null() {
+            &[]
         } else {
-            unsafe { strnlen(ident, 31) }
+            // SAFETY: the string of the C caller.
+            unsafe { limited(ident.cast(), 31) }
         };
-        let Some(dest) = s.ident.get_mut(..=n) else {
-            return;
-        };
-        if n != 0 {
-            unsafe { ptr::copy_nonoverlapping(ident.cast(), dest.as_mut_ptr(), n) }
-        }
-        if let Some(last) = dest.last_mut() {
-            *last = 0;
+        for (to, from) in s.ident.iter_mut().zip(name.iter().chain(&[0])) {
+            *to = *from;
         }
         s.opt = opt;
         s.facility = facility;

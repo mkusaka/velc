@@ -121,7 +121,6 @@ fn status(console_bad: bool, print_bad: bool) -> (r: i32)
 
 unsafe extern "C" {
     fn getenv(s: *const c_char) -> *mut c_char;
-    fn strlen(s: *const c_char) -> usize;
     fn open(s: *const c_char, flags: c_int, ...) -> c_int;
     fn dprintf(fd: c_int, f: *const c_char, ...) -> c_int;
     fn close(fd: c_int) -> c_int;
@@ -216,8 +215,8 @@ pub unsafe extern "C" fn fmtmsg(
         let mask = if verb.is_null() {
             255
         } else {
-            let n = unsafe { strlen(verb) };
-            parse(unsafe { core::slice::from_raw_parts(verb.cast::<u8>(), n) })
+            // SAFETY: a string of the environment, which nobody changes meanwhile.
+            parse(unsafe { super::caller::measured(verb.cast()) })
         };
         print(2, &m, mask)
     } else {
