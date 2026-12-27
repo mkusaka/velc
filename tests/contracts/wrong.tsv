@@ -50,7 +50,7 @@ random/locked_state	crates/velc-lock/src/locked.rs	unsafe { self.inside.0.get().
 runtime/settled_value	crates/velc-lock/src/alone.rs	unsafe { *self.0.get() = value }	drop(value)	both
 random/first_ring	crates/velc-random/src/standalone.rs	n: 31, i: 3, j: 0 }	n: 31, i: 31, j: 0 }	both
 runtime/own_errno_word	crates/velc-rt/src/lib.rs	tc.wrapping_add(checks::ERRNO_OFFSET).cast()	{ static mut ONE: c_int = 0; let _ = tc; &raw mut ONE }	both
-runtime/open_named_file	crates/velc-rt/src/lib.rs	syscall3(call.nr, call.a, call.b, call.c)	syscall3(call.nr, call.a, call.b, 0)	both
+runtime/open_named_file	crates/velc-rt/src/lib.rs	syscall3(call.nr, path as usize, call.b, call.c)	syscall3(call.nr, path as usize, call.b, 0)	both
 runtime/open_named_file	crates/velc-rt/src/lib.rs	let _ = syscall3(72, fd, 2, 1);	let _ = syscall3(72, fd, 2, 0);	both
 runtime/own_errno_word	crates/velc-rt/src/lib.rs	unsafe { errno_pointer().write(error) };\n}\n#[inline(always)]\nfn failed	unsafe { errno_pointer().write(error | 1) };\n}\n#[inline(always)]\nfn failed	both
 strftime/wide_width	crates/velc-strftime/src/wide.rs	wcstoul(start,&mut next,10)	wcstoul(start,&mut next,8)	both

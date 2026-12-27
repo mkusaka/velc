@@ -152,9 +152,9 @@ verus! {
 #[verifier::external_body]
 #[inline(always)]
 fn open_call(path: *const c_char, call: &checks::OpenArgs) -> usize
-    requires terminated(path), call.nr == 2, call.a == path as usize,
+    requires terminated(path), call.nr == 2,
 {
-    syscall3(call.nr, call.a, call.b, call.c)
+    syscall3(call.nr, path as usize, call.b, call.c)
 }
 /// `fcntl` with `F_SETFD` and `FD_CLOEXEC`, which uses no memory of this process.
 #[verifier::external_body]
