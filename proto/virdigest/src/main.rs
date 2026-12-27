@@ -1,4 +1,4 @@
-//! virdigest [--items] FILE.vir...: a digest of what Verus reads from the file, without
+//! virdigest [--items | --show=NAME] FILE.vir...: a digest of what Verus reads from the file, without
 //! the places in the source.
 //!
 //! The file holds places (`Span`) in nearly every node, so its own digest changes with
@@ -24,10 +24,14 @@ impl ser::Error for Error {
 }
 type Res = Result<(), Error>;
 
-struct Sum(Sha256);
+/// The parts are printed too if the second field is set.
+struct Sum(Sha256, bool);
 impl Sum {
     /// Every part has a tag and its length, so that no two values give the same bytes.
     fn put(&mut self, tag: u8, bytes: &[u8]) -> Res {
+        if self.1 {
+            println!("{} {}", tag as char, bytes.escape_ascii());
+        }
         self.0.update([tag]);
         self.0.update((bytes.len() as u64).to_le_bytes());
         self.0.update(bytes);
@@ -159,16 +163,21 @@ impl ser::SerializeMap for Parts<'_> {
 }
 
 fn digest<T: Serialize>(v: &T) -> String {
-    let mut s = Sum(Sha256::new());
+    let mut s = Sum(Sha256::new(), false);
     v.serialize(&mut s).expect("digest");
     s.0.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 
 fn main() {
     let mut items = false;
+    let mut show = None;
     for name in std::env::args().skip(1) {
         if name == "--items" {
             items = true;
+            continue;
+        }
+        if let Some(text) = name.strip_prefix("--show=") {
+            show = Some(text.to_string());
             continue;
         }
         let mut file = std::io::BufReader::new(std::fs::File::open(&name).expect("open"));
@@ -177,6 +186,9 @@ fn main() {
         let mut krate = (*krate).clone();
         krate.path_as_rust_names.clear();
         println!("{} {name}", digest(&krate));
+        for f in krate.functions.iter().filter(|f| show.as_ref().is_some_and(|n| format!("{:?}", f.x.name).ends_with(n))) {
+            f.serialize(&mut Sum(Sha256::new(), true)).expect("show");
+        }
         if items {
             for f in &krate.functions {
                 println!("  {} fn {:?}", &digest(f)[..16], f.x.name);

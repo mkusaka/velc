@@ -8,6 +8,7 @@ with a full one. Then each edit is made in a copy, and the crate and those above
 proved in three ways: in full, with the memory, and with --no-verify, which checks
 types, modes and borrows but asks the solver nothing.
 """
+import difflib
 import json
 import os
 import pathlib
@@ -32,7 +33,7 @@ EDITS = [
     ("the body of an executable function", "velc_lock", LOCK, "    ensures r == got,\n{\n    got\n}", "    ensures r == got,\n{\n    let same = got;\n    same\n}"),
     ("a new private function", "velc_lock", STEPS, "pub proof fn step_is_sound", "proof fn nothing_new() {}\npub proof fn step_is_sound"),
     ("a contract", "velc_lock", STEPS, "    ensures sound(b),\n{", "    ensures sound(b), sound(a),\n{"),
-    ("an open spec function", "velc_lock", STEPS, "awaited() -> int { 2 }", "awaited() -> int { 1 + 1 }"),
+    ("an open spec function", "velc_lock", STEPS, "awaited() -> int { 2 }", "awaited() -> int { 1int + 1 }"),
     ("a wrong macro, used above only", "velc_lock", FUTEX, "            ensures r.1@.id() == share.id(), awaits(r.1@, inv.constant()),\n        {\n            let ghost id = share.id();\n            // An option",
      "            ensures r.1@.id() == share.id(), awaits(r.1@, inv.constant()), false,\n        {\n            let ghost id = share.id();\n            // An option"),
     ("the body of a function of the mutex", "velc_mutex", "velc-mutex/src/lib.rs", "pub fn mutex_type(", "// One more line.\npub fn mutex_type("),
@@ -119,7 +120,11 @@ for title, crate, path, old, new in EDITS:
             print("   .vir changed:", *(n for n in f if r[n] != raw.get(n)), "| digest without places changed:", *(n for n in f if f[n] != free.get(n)) or ["none"])
             lower = f"{crate}.vir"
             if lower in f and f[lower] != free[lower]:
-                for line in sorted(items(out, crate) ^ items(base, crate))[:8]:
-                    print("      ", line)
+                changed = sorted({line.split(None, 1)[1] for line in items(out, crate) ^ items(base, crate)})
+                print("      ", len(changed), "items:", *changed[:6])
+                for name in [c for c in changed if c.startswith("fn ")][:1]:
+                    end = "--show=" + name[-40:]
+                    texts = [subprocess.run([tool, end, f"{crate}.vir"], cwd=d, check=True, text=True, capture_output=True).stdout.splitlines()[1:] for d in (base, out)]
+                    print("       in the first:", *list(difflib.unified_diff(*texts, lineterm="", n=2))[2:14], sep="\n         ")
     summary.append(row)
 print(json.dumps(summary, indent=1))

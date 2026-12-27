@@ -51,7 +51,10 @@ pub open spec fn within(a: Counts, b: Counts) -> bool {
 }
 
 /// `Book` has the totals, in one place only, and `Share` a part of them.
-pub ghost enum Entry { Share(Counts), Book(Counts, Counts), Clash }
+///
+/// It is generic because Verus makes a function for each field of a public enum. Only a
+/// generic one leaves nothing in the object.
+pub ghost enum Entry<C = Counts> { Share(C), Book(C, C), Clash }
 
 // Erased methods of traits are marked inline: a compiler would otherwise emit
 // them, although nothing can call them.
