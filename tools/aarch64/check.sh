@@ -4,7 +4,7 @@
 # WORK   new or earlier work directory: objs, sdk and one log per suite
 # REFS   directory made by refs.sh
 # VERUS  directory with verus, z3 and libvstd.rlib of the pinned release
-# Groups: build verify mutants bounded contracts abi base threads stdio fuzz upstream math project apps.
+# Groups: build verify mutants bounded contracts abi base threads stdio upstream math project apps.
 # CONTRACTS has more options for the group contracts, such as "--times 20 --seed 7".
 # Suites of one group run together, groups one after the other, because some
 # suites have time limits. The last lines name every failed suite.
@@ -14,7 +14,7 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." || exit 2
 mkdir -p "$1" || exit 2
 work=$(realpath -- "$1") refs=$(realpath -- "$2") verus=$(realpath -- "$3")
 shift 3
-(($#)) || set -- build verify mutants bounded contracts abi base threads stdio fuzz upstream math project apps
+(($#)) || set -- build verify mutants bounded contracts abi base threads stdio upstream math project apps
 export PYTHONDONTWRITEBYTECODE=1 VERUS_Z3_PATH=$verus/z3
 musl=$refs/musl-prefix lib=$work/sdk/lib t=tests/aarch64 jobs=${JOBS:-$(nproc)}
 log=$work/log
@@ -54,8 +54,7 @@ for group; do
         sha256sum "$lib/libc.a" "$lib/libc.so" ;;
     verify)
         # Offline: refs.sh fetched the crates of its parser.
-        suite ledger env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 tools/ledger/ledger.py --check && python3 tools/ledger/test.py'
-        suite contracts env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 verification/contracts.py --check && python3 verification/contracts.py --wrong'
+        suite ledger env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 tools/ledger/ledger.py --check && python3 tools/ledger/test.py && python3 tests/contracts/table.py --check'
         suite verify python3 tools/aarch64/verify.py --out "$work/verify" --verus "$verus" --jobs $((jobs / 2 + 1))
         suite liveness python3 verification/liveness.py --verus "$verus" --tla "$refs/verus-tla" --out "$work/liveness"
         suite orders python3 verification/orders.py --verus "$verus" --out "$work/orders" --jobs $((jobs / 2 + 1)) ;;

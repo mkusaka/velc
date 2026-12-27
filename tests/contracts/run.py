@@ -71,7 +71,7 @@ def run(command, **more):
 
 def core_library():
     """libcore, for the checks only, and the name under which it calls a panic handler."""
-    root = pathlib.Path(run(["rustc", "--print", "sysroot"]).stdout.strip())
+    root = pathlib.Path(run(["rustc", "--print", "sysroot"], cwd=ROOT).stdout.strip())
     lib = root / f"lib/rustlib/{ARCH}-unknown-linux-gnu/lib"
     core, = lib.glob("libcore-*.rlib")
     builtins, = lib.glob("libcompiler_builtins-*.rlib")
@@ -168,6 +168,7 @@ def main():
     args = parser.parse_args()
     args.verus, args.lib, args.out = (p.resolve() for p in (args.verus, args.lib, args.out))
     args.out.mkdir(parents=True, exist_ok=True)
+    shutil.copy(ROOT / "rust-toolchain.toml", args.out)  # units are compiled there, perhaps outside this tree
     UNITS, HOOKS, CORE, PANIC = units(), hooks(), core_library(), args.out / "panic.o"
     subprocess.run([os.environ.get("CC", "cc"), "-O1", "-ffreestanding", "-fno-stack-protector", "-c", str(HERE / "panic.c"), "-o", str(PANIC)], check=True)
     if args.wrong:
