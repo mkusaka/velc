@@ -3842,7 +3842,7 @@
     ]
   },
   "crates/velc-timezone/src/standalone.rs": {
-    "sha256": "ee5b79e9cc0e9130b24a004d0a3277728a6bdd875b9efcb1ef8e8f0c0ffcc88d"
+    "sha256": "28628eab796b1aea7077c256ebce17f6b736c79385a04dcfd7e3f50bb19d4c9e"
   },
   "crates/velc-timezone/src/tzif.rs": {
     "sha256": "1fe8d92657fb2fdfcae71dfaad49e9f831ac55d86acc1fbc8df2133c9ab28eb7"
@@ -8917,7 +8917,7 @@
     "sha256": "c0e13703530777ad4a11354fb7ff10576f28b26a898ddeabc80535ce303fa561"
   },
   "verification/mutants.py": {
-    "sha256": "1016bd6335eab41e6568407f6d384380e7faa8750520fa0e33e5c48912a9a839"
+    "sha256": "884ea29eae66a933d112e506e4876d128f3a3b33f1768de9b0c04160fb77f340"
   },
   "verification/mutation-owners.tsv": {
     "sha256": "a5f534a4d34b1509088fa44060dae2ecda7e1e84fa85824820c1b0e009a4a847"
@@ -8965,7 +8965,7 @@
     "sha256": "725f211b36b2b2f328a372e812c8194f0d0e9a244897ea96aaf011b9237d1ddf"
   },
   "verification/static.py": {
-    "sha256": "e3d10bc87763a036a2a067b827e4579f618cdeacf8154b62e612c877f4caa0a7"
+    "sha256": "0087187efef07abc401016d1b1ebbf7a3c037ce479366df0a47b910d018614b0"
   },
   "verification/symbol_origins.py": {
     "sha256": "b3412a497fc531ced35992f8d1287185498c6ce22d68d03b7ae3978ac036b874"
