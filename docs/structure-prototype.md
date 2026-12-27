@@ -301,14 +301,18 @@ every variant.
 ## Tests of behaviour
 
 The thread tests of `tests/aarch64/threads` give the output of musl with present, crates, fine and all fine on
-AArch64. On x86-64 all pass but `stack`, which crashes in `sscanf`. It crashes in the same way
-with the present velc of the base commit, so it is older than the prototype. It was not looked into further.
+AArch64. On x86-64 all pass but `stack`, which crashes in `sscanf`. The cause
+is the cutter, `tools/split_unit.py`, and not the library. "Present" in this document means the present units after this
+cut; the x86-64 archive that velc ships is not cut, and passes the test. For a private symbol in the middle of an assembler section
+the cutter wrote "start of the section + offset". In a reference through the global offset table the addend counts from the slot, so
+`sscanf` with `%Lf` called what it read behind the slot. This was missed here because every library that was compared had been cut. On AArch64
+no reference of this kind exists in the units. The repaired cutter and a check that finds the mistake are on the branch `fine-cut`.
 
 **Two of the runs quoted here are red**, both in the x86-64 job:
 
 | run | what failed |
 |---|---|
-| 52170854253 | only `stack` on x86-64, with every library: present, crates, fine and all fine |
+| 52170854253 | only `stack` on x86-64, with every library: present, crates, fine and all fine; all four were cut with the mistake described above |
 | 52167441190 | `stack` on x86-64 with every library that was tested, and the first, wrong cut of all units, which lost the output of nearly every test on **both** machines (question 3) |
 
 In 52167441190 the AArch64 job is green although that cut failed there: the script
@@ -376,7 +380,7 @@ at once and needs no crates. Then unit by unit from below.
   8.6 KB. The rest is in units that were not moved, and was not analysed.
 * On x86-64 the lock was 1 ns slower than the present one in one of two runs, with the same number of instructions for lock and one more for unlock.
 * The remedies for ghost items depend on what this version of Verus emits. The comparison of objects finds a change.
-* `stack` on x86-64 is an open defect of the present library.
+* The cutter of this branch still has the mistake that makes `stack` crash on x86-64. Use the one of `fine-cut`.
 
 ## How to run it
 
