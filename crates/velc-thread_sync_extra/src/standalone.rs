@@ -672,10 +672,10 @@ fn give_back(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(sha
     Tracked(eyes): Tracked<&mut Eyes>) -> (r: Tracked<Share>)
     requires
         guards(a, inv, op as int), holds(share, inv, owner()), op == 0 || op == 128,
-        rests(desk, inv.constant().rounds, seen_by(*old(eyes), inv.constant().rounds)), calm(*old(eyes)),
+        rests(desk, inv.constant().rounds, seen_by(*old(eyes), inv.constant().rounds)),
     ensures
         r@.id() == share.id(), holds(r@, inv, nothing()), wider(*old(eyes), *final(eyes)),
-        calm_but(*final(eyes), unsigned::id(a)), moored(*final(eyes)),
+        moored(*final(eyes)), calm_but(*old(eyes), unsigned::id(a)) ==> calm_but(*final(eyes), unsigned::id(a)),
 {
     let tracked mut share = share;
     let old;
@@ -703,10 +703,10 @@ fn gate_unlock(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(s
     Tracked(eyes): Tracked<&mut Eyes>) -> (r: Tracked<Share>)
     requires
         guards(a, inv, op as int), holds(share, inv, owner()), op == 0 || op == 128,
-        rests(desk, inv.constant().rounds, seen_by(*old(eyes), inv.constant().rounds)), calm(*old(eyes)),
+        rests(desk, inv.constant().rounds, seen_by(*old(eyes), inv.constant().rounds)),
     ensures
         r@.id() == share.id(), holds(r@, inv, nothing()), wider(*old(eyes), *final(eyes)),
-        calm_but(*final(eyes), unsigned::id(a)), moored(*final(eyes)),
+        moored(*final(eyes)), calm_but(*old(eyes), unsigned::id(a)) ==> calm_but(*final(eyes), unsigned::id(a)),
 {
     give_back(a, op, Tracked(inv), Tracked(share), Tracked(desk), Tracked(eyes))
 }
@@ -838,9 +838,8 @@ fn register(b: &Barrier, route: (u32, usize), phase: u32, Tracked(inv): Tracked<
     Tracked(desk): Tracked<Desk>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: (bool, bool, Tracked<Desk>, Tracked<(Place, Inner)>))
     requires
         turns(b, rounds, inv), rests(desk, rounds.constant(), seen_by(*old(eyes), rounds.constant())), desk.stage@.clear, route.0 == b.limit_minus_one % 0x80000000,
-        route.0 <= 0x7ffffffe, route.1 == 0 || route.1 == 128, phase == desk.stage@.round % 2, desk.stage@.round >= 0, calm(*old(eyes)),
+        route.0 <= 0x7ffffffe, route.1 == 0 || route.1 == 128, phase == desk.stage@.round % 2, desk.stage@.round >= 0,
     ensures
-        calm(*final(eyes)),
         rests(r.2@, rounds.constant(), seen_by(*final(eyes), rounds.constant())), wider(*old(eyes), *final(eyes)),
         stays(r.3@.0, r.3@.1, rounds.constant()), r.3@.0.value().go == r.0, r.3@.0.value().round == desk.stage@.round,
 {
@@ -1037,9 +1036,8 @@ fn meet(b: &Barrier, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rou
 #[inline(always)]
 fn current(b: &Barrier, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rounds>, Tracked(desk): Tracked<&Desk>,
     Tracked(eyes): Tracked<&mut Eyes>) -> (r: u32)
-    requires turns(b, rounds, inv), rests(*desk, rounds.constant(), seen_by(*old(eyes), rounds.constant())), calm(*old(eyes)),
+    requires turns(b, rounds, inv), rests(*desk, rounds.constant(), seen_by(*old(eyes), rounds.constant())),
     ensures
-        calm(*final(eyes)),
         wider(*old(eyes), *final(eyes)), final(eyes).sees(rounds.constant().phase) >= desk.stage@.round,
         r == desk.stage@.round % 2, desk.stage@.round >= 0,
 {

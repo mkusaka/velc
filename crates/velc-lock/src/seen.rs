@@ -14,10 +14,13 @@
 //!
 //! The steps of all threads on words of one proof are taken in one order. The machine has
 //! it only if no thread writes to a second word while its last step on a first one was
-//! `loose`: a read-modify-write or a load of a new value, without an acquire, may come
+//! `loose`: a store, or a read-modify-write or a load without an acquire, may come
 //! after a later write that is no release. It cannot come after an exchange with an acquire
 //! that follows a release of the same thread; without a release in between the word is
-//! also `adrift`. So a write asks for `ready`, which the verifier has to prove.
+//! also `adrift`. So a write asks for `ready`, which the verifier has to prove, and a
+//! plain store has to release. What a thread knows of a value makes no difference: it may
+//! know it before the load is done. An exchange that fails says nothing about the other
+//! threads, so it can be anywhere in the order.
 //! `docs/weak-memory.md` says what this rests on.
 //!
 //! No operation promises that a load gives the latest value: another thread may have
@@ -53,8 +56,9 @@ impl Eyes {
     /// The place in the `log` of this word. The first write has the number 0.
     pub uninterp spec fn sees(self, word: int) -> int;
 
-    /// The thread read this word without an acquire, so a later write to another one may
-    /// come first. Only what the thread did since it has these `Eyes` is in here.
+    /// The thread read this word without an acquire, or stored to it, so a later write to
+    /// another one may come first. Only what the thread did since it has these `Eyes` is
+    /// in here.
     pub uninterp spec fn loose(self, word: int) -> bool;
 
     /// It is loose, and the thread made no write with a release since.
@@ -116,7 +120,8 @@ pub(crate) unsafe fn comer() -> (r: Tracked<Comer>)
     Tracked::assume_new()
 }
 
-/// The same for an object whose calls leave no word of it loose.
+/// The same for an object whose calls leave no word of it loose. Words of other objects may
+/// be loose: no proof ties them to those of this one.
 ///
 /// # Safety
 /// As for `comer`, and each call on the object ends with `calm` eyes.
@@ -287,30 +292,33 @@ pub(crate) fn read(a: &AtomicU32, order: Ordering, Tracked(p): Tracked<&Permissi
         wider(*old(eyes), *final(eyes)), final(eyes).sees(p.id()) >= r.1@,
         gets(order) && r.1@ == log(*p).len() - 1 ==> forall|w: int| #[trigger] final(eyes).sees(w) >= carries(*p, w),
         forall|w: int| #[trigger] final(eyes).loose(w) ==>
-            old(eyes).loose(w) || w == p.id() && order is Relaxed && r.1@ > old(eyes).sees(w),
+            old(eyes).loose(w) || w == p.id() && order is Relaxed,
         forall|w: int| #[trigger] final(eyes).adrift(w) ==>
-            old(eyes).adrift(w) || w == p.id() && order is Relaxed && r.1@ > old(eyes).sees(w),
+            old(eyes).adrift(w) || w == p.id() && order is Relaxed,
     opens_invariants none
     no_unwind
 {
     (a.load(order), Ghost::assume_new())
 }
 
-/// The thread has seen the last write, so its own is a later one. That it is the next one
-/// follows if this holds in every order of the steps of all threads: a write that may be
-/// in between would be one that the thread need not have seen.
+/// The thread has seen the last write. That its own is the next one is so in an order of
+/// the steps of all threads that has the writes to each word in their order. There is one
+/// if all threads keep to `ready`, and only then: that the thread has seen the last write
+/// is proved for such an order and no reason for it. The word is loose after this,
+/// since others may see the store late. It has to release: an acquire of
+/// the same word would not make up for a relaxed one.
 #[verifier::external_body]
 #[verifier::atomic]
 #[inline(always)]
 pub(crate) fn write(a: &AtomicU32, new: u32, order: Ordering, Tracked(p): Tracked<&mut Permission>, Tracked(eyes): Tracked<&mut Eyes>)
     requires
         old(p).id() == unsigned::id(a), old(eyes).sees(old(p).id()) >= log(*old(p)).len() - 1,
-        order is Relaxed || order is Release, ready(*old(eyes), unsigned::id(a), order),
+        order is Release,
     ensures
         final(p).id() == old(p).id(), changed(*old(p), *final(p), new as int),
         wider(*old(eyes), *final(eyes)), final(eyes).sees(old(p).id()) >= log(*old(p)).len(),
-        gives(order) ==> moored(*final(eyes)) && forall|w: int| #[trigger] carries(*final(p), w) >= old(eyes).sees(w),
-        no_looser(*old(eyes), *final(eyes)),
+        moored(*final(eyes)), forall|w: int| #[trigger] carries(*final(p), w) >= old(eyes).sees(w),
+        forall|w: int| #[trigger] final(eyes).loose(w) ==> old(eyes).loose(w) || w == old(p).id(),
     opens_invariants none
     no_unwind
 {

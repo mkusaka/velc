@@ -40,7 +40,7 @@ check!(seen_word, 30000, |d| {
             5 => ensure!(latest(&a, tracked(), tracked()) == now),
             6 => ensure!(read(&a, d.pick(&[Relaxed, Acquire, SeqCst]), tracked(), tracked()).0 == now),
             _ => {
-                write(&a, new, d.pick(&[Relaxed, Release]), tracked(), tracked());
+                write(&a, new, Release, tracked(), tracked());
                 now = new;
             }
         }

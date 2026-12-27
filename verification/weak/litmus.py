@@ -19,12 +19,21 @@ operations that are SeqCst, which here are AcqRel:
   c11    the same without the last rule. ISO C has only a recommendation in its
          place, and neither rustc nor AArch64 keeps it for relaxed operations.
   arm    herdtools7 herd/libdir/aarch64.cat with aarch64hwreqs.cat: rfe, coe, fre and
-         the parts of bob and aob for acquire, release and exchanges.
+         the parts of bob and aob for acquire, release and exchanges. An exchange is
+         a pair LDAXR and STLXR here, which orders less than one CASAL or SWPAL.
+  ldapr  the same with LDAPR for each load with an acquire.
+  early  the same, and an exchange with an acquire may come before an earlier release
+         of its thread. So it is with LDAPR in place of LDAXR, and ISO C allows it.
 x86-64 orders everything here but a store before a later load, as arm does with
 each load an acquire and each store a release.
 
 An operation is (kind, word, order): R loads, W stores, X exchanges. The value of a
 write is its own name, so no two writes are taken for each other.
+
+No execution is left out because a contract of seen.rs would not hold in it. What
+these require is proved for steps that are in one order, so it is no reason for one. Until
+a review `broken` left out the executions in which a plain store follows a write that its
+thread had not seen, and those in which a load that leaves its word loose was no news.
 """
 import itertools
 import sys
@@ -103,8 +112,8 @@ class Program:
 
     def allowed(self, model, rf, place):
         reads, mo, fr = self.relations(rf, place)
-        if model == "arm":
-            return self.arm(reads, mo, fr)
+        if model in ("arm", "ldapr", "early"):
+            return self.arm(reads, mo, fr, model)
         hb = self.hb(rf)
         if any(row >> i & 1 for i, row in enumerate(hb)):
             return False
@@ -113,7 +122,7 @@ class Program:
             return False
         return model == "c11" or not cyclic(self.po + reads, self.n)
 
-    def arm(self, reads, mo, fr):
+    def arm(self, reads, mo, fr, model="arm"):
         ops, thread = self.ops, self.thread
         inner = [(a, b) for a, b in self.po if ops[a][1] == ops[b][1]]
         if cyclic(inner + reads + mo + fr, self.n):
@@ -126,11 +135,10 @@ class Program:
             after = [f(b) for f, k in ((load, "RX"), (store, "WX")) if kb in k]
             if ka in "RX" and oa in GETS:
                 ob += [(load(a), e) for e in after]
-            if ka == "X" and oa == "sc":
-                ob += [(store(a), e) for e in after]
             if kb in "WX" and ob_ in GIVES:
                 ob += [(f(a), store(b)) for f, k in ((load, "RX"), (store, "WX")) if ka in k]
-            if ka in "WX" and oa in GIVES and kb in "RX" and ob_ in GETS:
+            waits = model == "arm" or model == "ldapr" and kb == "X"
+            if waits and ka in "WX" and oa in GIVES and kb in "RX" and ob_ in GETS:
                 ob.append((store(a), load(b)))
         outer = [(store(a), load(b)) for a, b in reads if thread[a] != thread[b]]
         outer += [(store(a), load(b)) for a, b in reads
@@ -143,55 +151,29 @@ class Program:
         reads, mo, _ = self.relations(rf, place)
         return not cyclic(self.po + reads + mo, self.n)
 
-    def seen(self, rf, place):
-        """`write` of seen.rs: a plain store comes after a write that its thread has seen."""
-        hb = self.hb(rf)
-        for w, (kind, word, _) in enumerate(self.ops):
-            if kind != "W":
-                continue
-            before = place[word][:place[word].index(w)]
-            if before and not (hb[before[-1]] >> w & 1 or any(
-                    a in rf and rf[a] == before[-1] for a, b in self.po if b == w)):
-                return False
-        return True
-
     def pairs(self):
         """The old wording of M8: after an exchange that does not acquire no write to
         another word without a release."""
         return all(ops_b[0] == "R" or ops_a[1] == ops_b[1] or ops_a[0] != "X" or ops_a[2] in GETS or ops_b[2] in GIVES
                    for ops_a, ops_b in ((self.ops[a], self.ops[b]) for a, b in self.po))
 
-    def knew(self, r, rf, place):
-        """Had the thread seen this write, or a later one of the word, before the load?
-        So `sees` of seen.rs: by itself, or by a release and an acquire from a thread that had."""
-        if rf[r] == START:
-            return True
-        hb, order = self.hb(rf), place[self.ops[r][1]]
-        late = order[order.index(rf[r]):]
-        return any((e in late or rf.get(e) in late) and hb[e] >> r & 1 for e in range(self.n))
-
-    def calm_run(self, rf, place):
-        """The condition for one execution."""
-        return self.calm(lambda r: not self.knew(r, rf, place))
-
-    def maybe_calm(self):
-        """Some execution may keep the condition."""
-        return self.calm(lambda r: False)
-
-    def calm(self, loose_load=lambda r: True, excused=lambda order: order in GETS):
-        """What the contracts of seen.rs ask for: loads count too, an exchange that
-        acquires makes up for the earlier ones of its word, and after a release it may
-        come although another word is still loose."""
+    def calm(self, loads=True, stores=True, plain=("rel",), excused=lambda order: order in GETS):
+        """What the contracts of seen.rs ask for. A store has a release. It and each load
+        without an acquire leave the word loose. An exchange that acquires makes up for
+        the earlier steps on its word, and after a release it may come although another
+        word is still loose."""
         for t in set(self.thread):
             loose, adrift = set(), set()
             for i in (i for i in range(self.n) if self.thread[i] == t):
                 kind, word, order = self.ops[i]
+                if kind == "W" and order not in plain:
+                    return False
                 before = adrift if kind == "X" and excused(order) else loose
                 if kind in "WX" and order not in GIVES and before - {word}:
                     return False
                 if kind == "X" and order in GETS:
                     loose = adrift - {word}
-                elif kind == "X" or kind == "R" and order not in GETS and loose_load(i):
+                elif kind == "X" or kind == "W" and stores or kind == "R" and loads and order not in GETS:
                     loose.add(word)
                     adrift.add(word)
                 if kind in "WX" and order in GIVES:
@@ -199,19 +181,28 @@ class Program:
                 adrift &= loose
         return True
 
+    def no_loads(self):
+        """As if a load of something that the thread knew left nothing loose."""
+        return self.calm(loads=False)
+
+    def no_stores(self):
+        """As if a store left nothing loose, whatever its order."""
+        return self.calm(stores=False, plain=("rlx", "rel"))
+
+    def plain_stores(self):
+        """As if a relaxed store were like a relaxed exchange. A later exchange of the word
+        with an acquire may take the value from the store while no other thread has it."""
+        return self.calm(plain=("rlx", "rel"))
+
     def too_lax(self):
         """As if a release made up for a later exchange that does not acquire."""
-        return self.calm(lambda r: False, lambda order: True)
-
-    def too_lax_run(self, rf, place):
-        return self.calm(lambda r: not self.knew(r, rf, place), lambda order: True)
+        return self.calm(excused=lambda order: True)
 
 
-def broken(program, model, also=None):
+def broken(program, model):
     """An execution that the model allows and that no single order explains."""
     for rf, place in program.executions():
-        if not program.one_order(rf, place) and program.seen(rf, place) and program.allowed(model, rf, place) \
-                and (also is None or also(program, rf, place)):
+        if not program.one_order(rf, place) and program.allowed(model, rf, place):
             return rf, place
     return None
 
@@ -252,29 +243,40 @@ ORDER = [
 ]
 
 
+# A thread stores to x and then tells it by y. Another one takes that and exchanges x.
+# Name, the two steps of the first thread, and whether the exchange may find the old value
+# on AArch64. `calm` lets the first thread do none of those that may.
+HANDED = [("x %s, y %s %s" % (first, {"X": "exchange", "W": "store"}[kind], second), [W("x", first), (kind, "y", second)], old)
+          for first, kind, second, old in (
+              ("rlx", "X", "rlx", 1), ("rlx", "X", "acq", 1), ("rlx", "W", "rlx", 1), ("rlx", "X", "rel", 0), ("rlx", "W", "rel", 0),
+              ("rel", "X", "rlx", 1), ("rel", "X", "acq", 0), ("rel", "W", "rlx", 1), ("rel", "X", "rel", 0), ("rel", "W", "rel", 0))]
+# The first load finds the old value, so the thread knows it. The second one finds a store
+# that comes after the exchange of this thread.
+KNOWN = ([R("x", "acq"), R("x"), X("y")], [R("y", "acq"), W("x", "rel")])
+# The exchange of y with an acquire takes the store before it, which the others see late.
+BUFFERED = ([W("y"), X("y", "acq"), X("x")], [R("x", "acq"), W("y", "rel")])
+
+
 WEAKER = {"rlx": (), "acq": ("rlx",), "rel": ("rlx",), "sc": ("acq", "rel")}
 
 
 def bodies(length, words, kinds, rule):
-    """What one thread may do by this rule. Without plain stores only the weakest: a
-    stronger order never allows an execution that a weaker one forbids. (A plain store
-    is different, since `seen` asks what its thread has seen.)"""
+    """What one thread may do by this rule. Only the weakest: a stronger order never
+    allows an execution that a weaker one forbids."""
     ops = [(k, w, o) for k in kinds for w in words for o in WEAKER
            if not (k == "R" and o in ("rel", "sc")) and not (k == "W" and o in ("acq", "sc"))]
-    good = [b for b in itertools.product(ops, repeat=length) if rule(Program(b))]
-    if "W" in kinds:
-        return good
+    good = {b: None for b in itertools.product(ops, repeat=length) if rule(Program(b))}
     return [b for b in good if not any(
-        rule(Program(b[:i] + ((k, w, o),) + b[i + 1:])) for i, (k, w, was) in enumerate(b) for o in WEAKER[was])]
+        b[:i] + ((k, w, o),) + b[i + 1:] in good for i, (k, w, was) in enumerate(b) for o in WEAKER[was])]
 
 
-def search(threads, length, words, kinds, rule, also=None):
-    """Programs that keep the rule, and the first with an execution on AArch64 that no
-    single order explains."""
+def search(threads, length, words, kinds, rule, model):
+    """Programs that keep the rule, and the first with an execution that no single
+    order explains."""
     count = 0
     for program in itertools.combinations_with_replacement(bodies(length, words, kinds, rule), threads):
         count += 1
-        if broken(Program(*program), "arm", also):
+        if broken(Program(*program), model):
             return count, program
     return count, None
 
@@ -290,20 +292,38 @@ def main():
         got = tuple(int(broken(Program(*threads), m) is not None) for m in models)
         failed += got != right
         print("ok  " if got == right else "FAIL", "no single order:", name, dict(zip(models, got)))
-    shapes = [(2, 2, "xy", "RWX"), (2, 3, "xy", "RX"), (2, 3, "xyz", "X"), (3, 2, "xyz", "RX")]
+    taker = [X("y", "acq"), X("x", "sc")]
+    for name, giver, old in HANDED:
+        program = Program(giver, taker)
+        got, calm = int(outcome(program, "arm", {2: 1, 3: START})), int(Program(giver).calm())
+        good = got == old and not (old and calm) and (calm or old or giver[0][2] == "rlx")
+        failed += not good
+        print("ok  " if good else "FAIL", "handed over by", name, {"old value": got, "calm": calm})
+    got = [broken(Program(*KNOWN), "arm") is not None, Program(*KNOWN).no_loads(), Program(*KNOWN).calm()]
+    failed += got != [True, True, False]
+    print("ok  " if got == [True, True, False] else "FAIL", "a load of a known value is late", got)
+    got = [broken(Program(*BUFFERED), "arm") is not None, Program(*BUFFERED).plain_stores(), Program(*BUFFERED).calm()]
+    failed += got != [True, True, False]
+    print("ok  " if got == [True, True, False] else "FAIL", "an acquire of an own store", got)
+
+    shapes = [(2, 2, "xy", "RWX"), (2, 3, "xyz", "X"), (3, 2, "xyz", "RX")]
     shapes += [(2, 3, "xy", "RWX"), (3, 2, "xyz", "RWX"), (4, 2, "xyz", "RX"), (2, 4, "xy", "X")] if "--long" in sys.argv else []
-    rules = [("calm", Program.maybe_calm, Program.calm_run, False), ("the old wording", Program.pairs, None, True),
-             ("a release before any exchange", Program.too_lax, Program.too_lax_run, True)]
-    found = {name: False for name, *_ in rules}
+    rules = [("calm", Program.calm, "arm", False), ("calm", Program.calm, "ldapr", False), ("calm", Program.calm, "early", True),
+             ("the old wording", Program.pairs, "arm", True), ("loads of known values left out", Program.no_loads, "arm", True),
+             ("stores left out", Program.no_stores, "arm", True), ("a release before any exchange", Program.too_lax, "arm", True)]
+    found = {(name, model): False for name, _, model, _ in rules}
     for shape in shapes:
-        for name, rule, also, _ in rules:
-            count, example = search(*shape, rule, also)
-            found[name] |= example is not None
-            print("%d threads, %d operations %s on %s, %s: %d programs, %s" % (*shape, name, count, example or "one order in each"),
-                  flush=True)
-    for name, _, _, right in rules:
-        failed += found[name] != right
-        print("ok  " if found[name] == right else "FAIL", name, "is not enough" if found[name] else "is enough for these")
+        for name, rule, model, bad in rules:
+            if found[name, model] and bad:
+                continue
+            count, example = search(*shape, rule, model)
+            found[name, model] |= example is not None
+            print("%d threads, %d operations %s on %s, %s, %s: %d programs, %s" % (
+                *shape, name, model, count, example or "one order in each"), flush=True)
+    for name, _, model, right in rules:
+        failed += found[name, model] != right
+        print("ok  " if found[name, model] == right else "FAIL", name, "on", model,
+              "is not enough" if found[name, model] else "is enough for these")
     return 1 if failed else 0
 
 

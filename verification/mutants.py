@@ -57,8 +57,23 @@ impl vstd::invariant::InvariantPredicate<int, Option<Eyes>> for Any {
 proof fn found() { seen::everywhere::<vstd::invariant::AtomicInvariant<int, Option<Eyes>, Any>>(); }"""
 # From a review: programs that proved something false with what is trusted.
 FALSE = {name: (ROOT / f"verification/counterexamples/{name}.rs").read_text()
-         for name in ("many_threads", "load_buffering")}
+         for name in ("many_threads", "load_buffering", "plain_store", "late_load")}
 EYES_BESIDE_POINTERS = "tracked struct Kept { at: *mut u8, eyes: Eyes }\nproof fn kept() { seen::bare::<Kept>(); }"
+TWO_WORDS = """(x: &AtomicU32, y: &AtomicU32, Tracked(p): Tracked<&mut proof::word::Permission>,
+    Tracked(q): Tracked<&mut proof::word::Permission>, Tracked(eyes): Tracked<&mut Eyes>)
+    requires
+        old(p).id() == unsigned::id(x), old(q).id() == unsigned::id(y), old(p).id() != old(q).id(), calm(*old(eyes)),
+        old(eyes).sees(old(p).id()) >= proof::word::log(*old(p)).len() - 1, old(eyes).sees(old(q).id()) >= proof::word::log(*old(q)).len() - 1,
+"""
+STORED_TWICE = "fn stored_twice" + TWO_WORDS + """{
+    write(x, 1, FIRST, Tracked(p), Tracked(eyes));
+    write(y, 1, Relaxed, Tracked(q), Tracked(eyes));
+}"""
+FROM_THE_BUFFER = "fn from_the_buffer" + TWO_WORDS + """{
+    write(x, 1, Relaxed, Tracked(p), Tracked(eyes));
+    let _ = seen::swap(x, 2, Acquire, Tracked(p), Tracked(eyes));
+    let _ = seen::swap(y, 1, Relaxed, Tracked(q), Tracked(eyes));
+}"""
 ROWS = [
     # An entry says more than the definition does, or the definition less.
     ("alloc", ENTRY, None, "at@.addr % 16 == 0", "at@.addr % 32 == 0"),
@@ -294,6 +309,17 @@ ROWS = [
     ("wait", "robust.rs", None, "", FALSE["many_threads"]),
     ("thread_sync_extra", "velc-lock/src/seen.rs", None, "", FALSE["load_buffering"].replace("// NEW EYES", "let Tracked(new) = comer(); proof { eyes = new.body.eyes; }")),
     ("thread_sync_extra", "velc-lock/src/seen.rs", None, "", FALSE["load_buffering"]),
+    # A store that others see late, with each pair of orders for which AArch64 does that.
+    *(("thread_sync_extra", "velc-lock/src/seen.rs", None, "", FALSE["plain_store"].replace("FIRST", first).replace("SECOND", second))
+      for first, second in (("Relaxed", "Relaxed"), ("Relaxed", "Acquire"), ("Release", "Relaxed"))),
+    *(("thread_sync_extra", "standalone.rs", None, "", STORED_TWICE.replace("FIRST", first)) for first in ("Relaxed", "Release")),
+    # The same for what a store leaves to an exchange of its own word.
+    ("thread_sync_extra", "standalone.rs", None, "", FROM_THE_BUFFER),
+    # A load whose value the thread knew before is late all the same.
+    ("thread_sync_extra", "velc-lock/src/seen.rs", None, "", FALSE["late_load"]),
+    ("thread_sync_extra", "standalone.rs", "register", "&b.arrived, next, Release", "&b.arrived, next, Relaxed"),
+    ("thread_sync_extra", "standalone.rs", "register", "&b.leaving, leaving, Release", "&b.leaving, leaving, Relaxed"),
+    ("thread_sync_extra", "standalone.rs", "register", "&b.entering, leaving, Release", "&b.entering, leaving, Relaxed"),
     # A desk of another time, and two desks for one gate.
     ("thread_sync_extra", "standalone.rs", "meet", "        let Tracked(rest) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(held), Tracked(got), Tracked(eyes));",
      """        let Tracked(new) = unsafe { seen::comer_at_rest() };
@@ -399,17 +425,17 @@ ROWS = [
     ("wait", "cond.rs", "await_leavers", "word: left, done: 0,", "word: left, done: 1,"),
     ("wait", "cond.rs", "ring", "store_at(ready, 1,", "store_at(ready, 0,"),
     # A second store may come before the first.
-    ("wait", "cond.rs", None, "", """fn again(p: *mut AtomicU32, Tracked(room): Tracked<&PointsTo<AtomicU32>>, Tracked(w): Tracked<&mut Permission>)
+    ("wait", "cond.rs", None, "", """fn again(p: *mut AtomicU32, Tracked(room): Tracked<&PointsTo<AtomicU32>>, Tracked(w): Tracked<&mut Permission>, Tracked(eyes): Tracked<&mut Eyes>)
     requires room.ptr() == p, room.is_init(), unsigned::id(&room.value()) == old(w).id(), log(*old(w)).len() == 1,
 {
-    store_at(p, 1, Release, Tracked(room), Tracked(w));
-    store_at(p, 2, Release, Tracked(room), Tracked(w));
+    store_at(p, 1, Release, Tracked(room), Tracked(w), Tracked(eyes));
+    store_at(p, 2, Release, Tracked(room), Tracked(w), Tracked(eyes));
 }"""),
     ("wait", "cond.rs", "ring", "wake(at, Tracked(inv), Tracked(share))", "Tracked(share)"),
     ("wait", "cond.rs", "wake", "kernel_wake(at, 129, 1,", "kernel_wake(at, 129, 0,"),
     ("wait", "cond.rs", "wake", "kernel_wake(at, 129, 1,", "kernel_wake(at, 1, 1,"),
     ("wait", "cond.rs", "ring_all", "        if node.addr() == 0 {\n            break;\n        }\n", "        if node.addr() != 0 {\n            break;\n        }\n"),
-    ("wait", "cond.rs", "ring_all", "let (Tracked(_part), Tracked(open)) = ring(ready, Tracked(bell), Tracked(part), Tracked(given));",
+    ("wait", "cond.rs", "ring_all", "let (Tracked(_part), Tracked(open)) = ring(ready, Tracked(bell), Tracked(part), Tracked(given), Tracked(eyes));",
      "let (Tracked(_part), Tracked(open)): (Tracked<Share>, Tracked<Past<Door>>) = (Tracked(part), Tracked(proof_from_false()));"),
     ("wait", "queue.rs", "set_left", "Links { prev, next, left }", "Links { prev, next, left: core::ptr::null_mut() }"),
     ("wait", "queue.rs", "enqueue", "Links { prev: last, next", "Links { prev: core::ptr::null_mut(), next"),

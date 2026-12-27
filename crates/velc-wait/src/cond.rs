@@ -109,15 +109,17 @@ fn words(node: *mut Links) -> (r: (*mut AtomicU32, *mut AtomicU32))
 
 /// A store to a word that somebody else may take away as soon as it is done. It is the first
 /// one after the word got its value, which is older for everybody who finds the word.
-/// These two need no `Eyes`: they release, so nothing the thread did before comes later,
-/// and leave nothing loose.
+/// It releases, so nothing the thread did before comes later. It leaves its word loose.
 #[verifier::external_body]
 #[verifier::atomic]
 #[inline(always)]
-fn store_at(p: *mut AtomicU32, new: u32, order: Ordering, Tracked(_room): Tracked<&PointsTo<AtomicU32>>, Tracked(w): Tracked<&mut Permission>)
+fn store_at(p: *mut AtomicU32, new: u32, order: Ordering, Tracked(_room): Tracked<&PointsTo<AtomicU32>>, Tracked(w): Tracked<&mut Permission>,
+    Tracked(_eyes): Tracked<&mut Eyes>)
     requires _room.ptr() == p, _room.is_init(), unsigned::id(&_room.value()) == old(w).id(), log(*old(w)).len() == 1,
         order is Release,
-    ensures final(w).id() == old(w).id(), changed(*old(w), *final(w), new as int),
+    ensures
+        final(w).id() == old(w).id(), changed(*old(w), *final(w), new as int), wider(*old(_eyes), *final(_eyes)), moored(*final(_eyes)),
+        forall|x: int| #[trigger] final(_eyes).loose(x) ==> old(_eyes).loose(x) || x == old(w).id(),
     opens_invariants none
     no_unwind
 {
@@ -125,7 +127,8 @@ fn store_at(p: *mut AtomicU32, new: u32, order: Ordering, Tracked(_room): Tracke
     unsafe { (*p).store(new, order) }
 }
 
-/// The same for a count that gets one less.
+/// The same for a count that gets one less. It needs no `Eyes`: it releases and acquires, so
+/// nothing comes later that was before it, and nothing earlier that is after it.
 #[verifier::external_body]
 #[verifier::atomic]
 #[inline(always)]
@@ -232,14 +235,14 @@ fn wake(at: usize, Tracked(inv): Tracked<&'static Bell>, Tracked(share): Tracked
 
 /// Opens the door of a waiter, gives its memory back and wakes it.
 #[inline(always)]
-fn ring(ready: *mut AtomicU32, Tracked(inv): Tracked<&'static Bell>, Tracked(share): Tracked<Share>, Tracked(given): Tracked<Gift>)
-    -> (r: (Tracked<Share>, Tracked<Past<Door>>))
+fn ring(ready: *mut AtomicU32, Tracked(inv): Tracked<&'static Bell>, Tracked(share): Tracked<Share>, Tracked(given): Tracked<Gift>,
+    Tracked(eyes): Tracked<&mut Eyes>) -> (r: (Tracked<Share>, Tracked<Past<Door>>))
     requires
         ready == inv.constant().at, inv.constant().up, share.has(inv.constant().book, part()),
         gift(given, inv.constant().node),
     ensures
         r.0@.id() == share.id(), r.0@.has(inv.constant().book, nothing()),
-        r.1@.id() == inv.constant().history, r.1@.state().left == 0,
+        r.1@.id() == inv.constant().history, r.1@.state().left == 0, moored(*final(eyes)),
 {
     let at = ready.addr();
     let tracked mut share = share;
@@ -247,7 +250,7 @@ fn ring(ready: *mut AtomicU32, Tracked(inv): Tracked<&'static Bell>, Tracked(sha
     open_atomic_invariant!(inv => c => {
         proof { share = on_use(&mut c, share, inv.constant(), part()); }
         let ghost before = c;
-        store_at(ready, 1, Release, Tracked(c.room.tracked_borrow()), Tracked(&mut c.word));
+        store_at(ready, 1, Release, Tracked(c.room.tracked_borrow()), Tracked(&mut c.word), Tracked(eyes));
         proof {
             share = on_part(&mut c, share, inv.constant(), before, Some(given));
             open = Some(c.history.remember(c.history.all().len() - 1));
@@ -685,9 +688,11 @@ fn await_leavers(left: &AtomicU32, at: *mut AtomicU32, Tracked(bell): Tracked<&'
 
 /// Lets the chosen waiters go, and shows that it has forgotten none.
 #[inline(always)]
-fn ring_all(first: Edge, last: Edge, Tracked(mine): Tracked<Choices>) -> (r: (Tracked<Map<*mut Links, Past<Door>>>, Tracked<List>))
-    requires choices(mine, first, last),
+fn ring_all(first: Edge, last: Edge, Tracked(mine): Tracked<Choices>, Tracked(eyes): Tracked<&mut Eyes>)
+    -> (r: (Tracked<Map<*mut Links, Past<Door>>>, Tracked<List>))
+    requires choices(mine, first, last), moored(*old(eyes)),
     ensures
+        moored(*final(eyes)),
         forall|n: *mut Links| #[trigger] mine.list.order.contains(n) ==> r.0@.dom().contains(n) && rung(r.0@[n], mine.all[n]),
         r.1@.wf(first, last), r.1@.order.len() == 0,
 {
@@ -696,7 +701,7 @@ fn ring_all(first: Edge, last: Edge, Tracked(mine): Tracked<Choices>) -> (r: (Tr
     let tracked mut evidence = Map::<*mut Links, Past<Door>>::tracked_empty();
     loop
         invariant
-            choices(mine, first, last),
+            choices(mine, first, last), moored(*eyes),
             forall|n: *mut Links| #[trigger] mine.list.order.contains(n) ==> mine.all[n] == start.all[n],
             forall|n: *mut Links| #[trigger] start.list.order.contains(n) ==>
                 mine.list.order.contains(n) || evidence.dom().contains(n) && rung(evidence[n], start.all[n]),
@@ -715,7 +720,7 @@ fn ring_all(first: Edge, last: Edge, Tracked(mine): Tracked<Choices>) -> (r: (Tr
         let (ready, _) = words(node);
         let tracked Chosen { state, who, bell, part } = mine.all.tracked_remove(node);
         let tracked given = Gift { links: own.tracked_unwrap(), state, who };
-        let (Tracked(_part), Tracked(open)) = ring(ready, Tracked(bell), Tracked(part), Tracked(given));
+        let (Tracked(_part), Tracked(open)) = ring(ready, Tracked(bell), Tracked(part), Tracked(given), Tracked(eyes));
         assert(_part.id() == part.id() && _part.has(bell.constant().book, nothing()));
         proof { evidence.tracked_insert(node, open); }
     }
@@ -758,7 +763,8 @@ pub(super) fn notify(gate: &AtomicU32, head: Edge, tail: Edge, n: u32, first: Ed
         end_alone(Tracked(bell), Tracked(waiting), Tracked(part_of))
     };
     let ghost picked = mine;
-    let (Tracked(_open), Tracked(list)) = ring_all(first, last, Tracked(mine));
+    let (Tracked(_open), Tracked(list)) = ring_all(first, last, Tracked(mine), Tracked(&mut eyes));
+    assert(moored(eyes));
     assert(forall|x: *mut Links| #[trigger] picked.list.order.contains(x) ==> rung(_open[x], picked.all[x]));
     let tracked List { head: h, tail: t, .. } = list;
     Tracked((h, t, room))

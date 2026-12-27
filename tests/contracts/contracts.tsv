@@ -157,10 +157,10 @@ crates/velc-lock/src/seen.rs:comer_at_rest	common	ea2478bb10a1		only ghost state
 crates/velc-lock/src/seen.rs:exchange	common	4f8230994cca	wait/seen_word	
 crates/velc-lock/src/seen.rs:exchange_weak	common	d380927879e1	wait/seen_word	
 crates/velc-lock/src/seen.rs:latest	common	13b1e6dab022	wait/seen_word	
-crates/velc-lock/src/seen.rs:read	common	b6341d990a92	wait/seen_word	
+crates/velc-lock/src/seen.rs:read	common	990ff0293431	wait/seen_word	
 crates/velc-lock/src/seen.rs:subtract_one	common	81689335fc17	wait/seen_word	
 crates/velc-lock/src/seen.rs:swap	common	99d638972ede	wait/seen_word	
-crates/velc-lock/src/seen.rs:write	common	e218b7524742	wait/seen_word	
+crates/velc-lock/src/seen.rs:write	common	0295b3299d14	wait/seen_word	
 crates/velc-lock/src/vm.rs:words	common	e269eb54bc74	wait/vm_words	
 crates/velc-lock/src/word.rs:word!::$module::exchange	common	95f57b896e17	allocator/signed_word allocator/unsigned_word	
 crates/velc-lock/src/word.rs:word!::$module::exchange_weak	common	b71275fa6216	allocator/signed_word allocator/unsigned_word	
@@ -456,7 +456,7 @@ crates/velc-tsd/src/standalone.rs:Place::value	common	ef3a5de8ce32	tsd/own_slots
 crates/velc-tsd/src/standalone.rs:owner	common	8068cdeae560	tsd/owners	
 crates/velc-tsd/src/standalone.rs:place	common	1e4cbf0c3300	tsd/own_slots	
 crates/velc-tsd/src/standalone.rs:set_owner	common	909a353046e3	tsd/owners	
-crates/velc-wait/src/cond.rs:store_at	common	3ad4c52c4468	wait/words_of_a_waiter	
+crates/velc-wait/src/cond.rs:store_at	common	e76f2570045e	wait/words_of_a_waiter	
 crates/velc-wait/src/cond.rs:subtract_at	common	0f3c7720f228	wait/words_of_a_waiter	
 crates/velc-wait/src/gate.rs:live	common	29d7cfcfd463	wait/condition_edges	
 crates/velc-wait/src/normal.rs:address	common	b6a38c47ff7c	wait/mutex_word	

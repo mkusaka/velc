@@ -59,6 +59,7 @@ for group; do
         suite foreign python3 tests/archive/foreign.py "$lib"
         suite relink bash tests/archive/relink.sh "$musl" "$lib"
         suite size python3 tests/archive/size.py "$musl" "$lib"
+        suite acquires sh -c 'python3 verification/acquires.py --test && python3 verification/acquires.py --archive "$1"' acquires "$lib/libc.a"
         sha256sum "$lib/libc.a" "$lib/libc.so" ;;
     verify)
         # Offline: refs.sh fetched the crates of its parser.

@@ -17,7 +17,7 @@ invariant, and also if ghost state goes from one invariant to another.
 | object | words | tied by | atomic steps in proofs | writes without a release |
 |---|---|---|---:|---:|
 | mutex | `held`, `waiters` | one invariant | 6 | 1 |
-| barrier | `gate`, `arrived`, `phase`, `leaving`, `entering` | one invariant for three, the desk for the others | 13 | 5 |
+| barrier | `gate`, `arrived`, `phase`, `leaving`, `entering` | one invariant for three, the desk for the others | 13 | 2 |
 | `vm.rs` | `inside`, `waiting` | one invariant | 6 | 0 |
 | condition | `gate`, and the words of each waiter and signal | the content of the gate and the shares, which go between three kinds of invariants | 10 | 1 |
 
@@ -40,15 +40,20 @@ one word each. The semaphore has two words and uses `SeqCst` only (M1).
 - C11 without that rule gives the order only if all operations acquire and release.
 - AArch64 and x86-64 give it if each thread keeps a condition, `calm` below. So the
   condition comes from the machines and not from the language, and it also needs the
-  compiler not to move operations over an acquire or a release, which C11 forbids.
+  compiler not to move operations over an acquire or a release. C11 forbids most of that,
+  but not that an acquire comes before an earlier release of its thread to another word.
+  AArch64 keeps these two in order for LDAR, LDAXR, CASA and SWPA, and not for LDAPR:
+  `litmus.py` finds a program that breaks with it (`early`). rustc makes the exchanges from
+  the first kind, and LLVM moves no atomic operation over another one that is ordered.
+  `verification/acquires.py` looks for the other kind in the library that is built.
 
 M8 stated the condition for exchanges only until now. That was too weak: a relaxed load before a
 store to another word is enough to lose the order. `litmus.py` finds the example.
 
 The condition `calm`: an operation that reads a word without an acquire leaves this word
-*loose* for the thread. While a word is loose, the thread writes to other words only with
-a release. An exchange with an acquire on the word ends this. A load that finds a write
-which the thread had seen before leaves nothing loose.
+*loose* for the thread, and so does each plain store, which has to release. While a word is
+loose, the thread writes to other words only with a release. An exchange with an acquire on
+the word ends this.
 
 There is one more way: a word that is loose, but after which the thread made a write with a
 release, no longer stops an exchange with an acquire on another word. The release comes after
@@ -57,6 +62,53 @@ is *adrift*. A thread needs this as soon as its calls and the parts of a call sh
 one pair of `Eyes`: it gives a mutex back with a release and takes the next one with an
 acquire. For an exchange that does not acquire the release is not enough; `litmus.py` finds
 the example.
+
+### Why this is enough on AArch64
+
+Take a cycle in the order of each thread, the order of the writes to each word, and from
+each write to its reads. It goes from thread to thread by writes that another thread reads
+or writes over. So it is made of pieces in one thread that begin with a step `a`, which
+reads a write of another thread or comes after it, and end with a write `b`. If in each
+piece the store of `b` is ordered after that write in "ordered-before" of the architecture,
+the whole cycle is in there, which the architecture excludes.
+
+- `b` releases: it is after all steps of its thread, `a` among them.
+- `b` is on the word of `a`: it comes later in the order of the writes to that word.
+- `b` is an exchange on another word, with an acquire. If `a` is an acquire, `b` is after
+  it. If not, `a` left its word loose, and as that is not adrift, there is a write with a
+  release at `a` or after it. `b` is after that one (this is where LDAPR would not do).
+- `b` is an exchange on another word, without an acquire. Then nothing is loose but its own
+  word, so there is an exchange `c` with an acquire in between that ended it, or `a` is an
+  acquire. `b` is after `c`. If `c` was allowed by a release, `c` is after `a` as above.
+  If `c` is on the word of `a`, it reads a write of another thread that is not older than
+  the one of `a`, or one of its own thread, which is an exchange or a store with a release.
+  An acquire is after both of these, and they are after the write of the other thread.
+- `a` is an exchange that comes after a write of another thread and reads a later one of its
+  own thread. Then the piece begins at that one.
+
+The last two do not hold for a store without a release: an acquire of the same word may
+take the value from it while no other thread has it. So `write` asks for a release.
+This is an argument on paper about the model, and `litmus.py` is a test of it.
+
+### What the test left out until a review
+
+`litmus.py` did not look at executions in which a plain store came after a write that its
+thread had not seen, because `write` asks for that, nor at those in which a load
+had left its word loose, because the contracts forbid what comes then. But the contracts are proved for
+steps that are in one order, so this took for granted what was to be shown. It hid three
+things that AArch64 does:
+
+- A thread stores to `x` and then writes to `y` without a release (or with only an
+  acquire after a relaxed store). Another one takes `y` and exchanges `x`, and gets the old value.
+  `write` left nothing loose (`verification/counterexamples/plain_store.rs`).
+- A thread knows the value of `x`, loads it once more without an acquire, and writes to
+  `y`. The load may still find what somebody wrote who had seen `y`. `read` left nothing
+  loose if the value was no news (`late_load.rs`).
+- An exchange with an acquire made up for an earlier relaxed store to its word, as above.
+
+Verus accepted a false statement for each. No shipped proof was false by this: the words of the
+barrier with such stores are read only by threads that come after a later release. But no
+proof said so. Now the test leaves out nothing, and the three stores of a barrier release.
 
 ## What a library of views can take over
 
@@ -78,9 +130,9 @@ words are `loose` for it. Each operation says what it does to that, and asks for
 if it writes. It is in the shipped sources of the mutex, the barrier, the condition, the spin lock
 and `vm.rs`.
 
-- All 7 writes without a release are now checked by Verus and no longer by a reader. Of
-  the 35 steps 31 have `Eyes`. The other 4 are at the words of a waiter: a store that
-  has to release, two counts that have to release and acquire, which their contracts ask
+- All writes without a release (7 then, 4 now) are checked by Verus and no longer by a
+  reader. Of the 35 steps 32 have `Eyes`. The other 3 are at the words of a waiter: two
+  counts that have to release and acquire, which their contracts ask
   for, and a load with an acquire. These cannot break the condition.
 - Ten wrong versions (`verification/mutants.py`) are refused now: two relaxed swaps, a
   relaxed load before a write, and weaker orders in the barrier, in the count of
