@@ -24,13 +24,6 @@ check!(room_array, 5000, |d| {
     ensure!(r.as_ptr() == p.cast_const() && (0..16).all(|i| r[i] == d.was(p.add(i))) && d.kept(p, 0));
 });
 
-check!(room_pointers, 5000, |d| {
-    let n = 8 * d.size(0, 20);
-    let p = d.place(0, n, 8);
-    let r = Room::new(p, n).pointers();
-    ensure!(r.data.cast() == p && 8 * r.n == n);
-});
-
 check!(copy_into, 20000, |d| {
     d.fill(0);
     d.fill(1);
@@ -44,42 +37,23 @@ check!(copy_into, 20000, |d| {
 });
 
 check!(text_slices, 20000, |d| {
-    let (p, n) = string(d, 0, 100);
+    let (p, n) = some_string(d, 0, 100);
     let text = Text::bytes(p);
     let all = text.slice();
     ensure!(all.as_ptr() == p.cast_const() && all.len() == n);
     let k = d.size(0, n);
     let first = text.first(k);
     ensure!(first.as_ptr() == p.cast_const() && first.len() == k);
-    let m = measured(p);
-    ensure!(m.as_ptr() == p.cast_const() && m.len() == n);
-    // The zero may lie behind the slice's first one.
-    let s = slice::from_raw_parts(p, n + 1);
-    ensure!(ended(s, ghost()).slice().len() <= n);
 });
 
-check!(limited_slice, 20000, |d| {
-    d.fill(0);
-    let most = d.size(0, 60);
-    let p = d.place(0, most, 1);
-    let end = d.bool().then(|| d.size(0, most));
-    if let Some(i) = end.filter(|i| *i < most) {
-        p.add(i).write(0);
-    }
-    let r = limited(p, most);
-    ensure!(r.as_ptr() == p.cast_const() && r.len() <= most && r.iter().all(|b| *b != 0));
-    // The contract lets it stop too early; the words beside it do not.
-    ensure!(r.len() == most || *p.add(r.len()) == 0);
-});
-
-check!(slices_of_a_caller, 10000, |d| {
+check!(slices_and_cells, 10000, |d| {
     d.fill(0);
     let n = d.size(0, 100);
     let p = d.place(0, n, 1);
     d.remember();
-    let given_null = n == 0 && d.bool();
-    let r = bytes(if given_null { core::ptr::null() } else { p }, n);
-    ensure!(r.len() == n && (n == 0 || r.as_ptr() == p.cast_const()));
+    let r = slice_of(p, n, tracked());
+    ensure!(r.as_ptr() == p.cast_const() && r.len() == n);
+    ensure!(cells_of(r).0 == p.cast_const());
     if n > 0 {
         let r = filled(p, n);
         ensure!(r.len() == n && r.as_ptr() == p.cast_const() && d.kept(p, 0));

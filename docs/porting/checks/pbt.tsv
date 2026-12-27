@@ -1,0 +1,374 @@
+place	tool	check	result	note
+crates/velc-accounts/src/records.rs:Line::bytes	pbt	accounts/line_bytes	ok	
+crates/velc-accounts/src/records.rs:given	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-alloc/src/allocator.rs:Drawer	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-alloc/src/allocator.rs:Drawer::empty	pbt	allocator/drawer	ok	
+crates/velc-alloc/src/allocator.rs:Drawer::put	pbt	allocator/drawer	ok	
+crates/velc-alloc/src/allocator.rs:Drawer::take	pbt	allocator/drawer	ok	
+crates/velc-alloc/src/allocator.rs:set_errno	pbt	allocator/allocator_errno	ok	no ensures; the check follows the words beside the function
+crates/velc-alloc/src/block.rs:remap	pbt	allocator/remapped_block	ok	
+crates/velc-alloc/src/guarded.rs:Cell	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-alloc/src/guarded.rs:Guarded::new	pbt	allocator/guarded_state	ok	
+crates/velc-alloc/src/guarded.rs:Guarded::open	pbt	allocator/guarded_state	ok	
+crates/velc-alloc/src/memory.rs:Extent	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-alloc/src/memory.rs:copy	pbt	allocator/zero_and_copy	ok	
+crates/velc-alloc/src/memory.rs:map	pbt	allocator/mapping	ok	
+crates/velc-alloc/src/memory.rs:unmap	pbt	allocator/mapping	ok	no ensures; the check follows the words beside the function
+crates/velc-alloc/src/memory.rs:zero	pbt	allocator/zero_and_copy	ok	
+crates/velc-alloc/src/pool.rs:Berth	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-alloc/src/pool.rs:Berth::fill	pbt	allocator/berths	ok	no ensures; the check follows the words beside the function
+crates/velc-alloc/src/pool.rs:Berth::look	pbt	allocator/berths	ok	
+crates/velc-alloc/src/pool.rs:Tier::new	pbt	allocator/berths	ok	
+crates/velc-alloc/src/pool.rs:address	pbt	allocator/class_address	ok	
+crates/velc-alloc/src/pool.rs:task	pbt	allocator/kernel_task	ok	no ensures; the check follows the words beside the function
+crates/velc-caller/src/lib.rs:Room::array	pbt	accounts/room_array	ok	
+crates/velc-caller/src/lib.rs:Room::over	pbt	accounts/room_over	ok	
+crates/velc-caller/src/lib.rs:Text::first	pbt	accounts/text_slices	ok	
+crates/velc-caller/src/lib.rs:Text::slice	pbt	accounts/text_slices	ok	
+crates/velc-caller/src/lib.rs:cells_of	pbt	accounts/slices_and_cells	ok	
+crates/velc-caller/src/lib.rs:copy	pbt	accounts/copy_into	ok	
+crates/velc-caller/src/lib.rs:filled	pbt	accounts/slices_and_cells	ok	
+crates/velc-caller/src/lib.rs:lend	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-caller/src/lib.rs:lend_valued	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-caller/src/lib.rs:own_string	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-caller/src/lib.rs:prefix	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-caller/src/lib.rs:show	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-caller/src/lib.rs:slice_of	pbt	accounts/slices_and_cells	ok	
+crates/velc-cat/src/gettext.rs:Block	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-cat/src/gettext.rs:Block::bytes	pbt	cat/owned_block	ok	
+crates/velc-cat/src/gettext.rs:Block::bytes_mut	pbt	cat/owned_block	ok	
+crates/velc-cat/src/gettext.rs:block	pbt	cat/owned_block	ok	
+crates/velc-cat/src/gettext.rs:discard	pbt	cat/owned_block	ok	no ensures; the check follows the words beside the function
+crates/velc-cat/src/gettext.rs:translation	pbt	cat/translation_is_found	ok	
+crates/velc-cat/src/gettext.rs:translation	pbt	cat/translation_is_inside	ok	
+crates/velc-cat/src/standalone.rs:Handle::given	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-cat/src/standalone.rs:Mapping	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-cat/src/standalone.rs:Region::body	pbt	cat/cat_region	ok	
+crates/velc-cat/src/standalone.rs:Region::protect	pbt	cat/cat_region	ok	
+crates/velc-cat/src/standalone.rs:Region::unmap	pbt	cat/cat_region	ok	no ensures; the check follows the words beside the function
+crates/velc-cat/src/standalone.rs:close_file	pbt	cat/cat_files	ok	no ensures; the check follows the words beside the function
+crates/velc-cat/src/standalone.rs:contents	pbt	cat/cat_region	ok	
+crates/velc-cat/src/standalone.rs:e	pbt	cat/cat_errno	ok	no ensures; the check follows the words beside the function
+crates/velc-cat/src/standalone.rs:err	pbt	cat/cat_errno	ok	no ensures; the check follows the words beside the function
+crates/velc-cat/src/standalone.rs:fill	pbt	cat/cat_files	ok	no ensures; the check follows the words beside the function
+crates/velc-cat/src/standalone.rs:open_file	pbt	cat/cat_files	ok	no ensures; the check follows the words beside the function
+crates/velc-cat/src/standalone.rs:region	pbt	cat/cat_region	ok	
+crates/velc-cat/src/standalone.rs:status	pbt	cat/cat_files	ok	no ensures; the check follows the words beside the function
+crates/velc-dirfd/src/io.rs:Errno	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-dirfd/src/io.rs:Errno::get	pbt	dirfd/dirfd_errno	ok	no ensures; the check follows the words beside the function
+crates/velc-dirfd/src/io.rs:Errno::new	pbt	dirfd/dirfd_errno	ok	no ensures; the check follows the words beside the function
+crates/velc-dirfd/src/io.rs:Errno::set	pbt	dirfd/dirfd_errno	ok	no ensures; the check follows the words beside the function
+crates/velc-dirfd/src/io.rs:entries	pbt	dirfd/dirfd_entries	ok	no ensures; the check follows the words beside the function
+crates/velc-dirfd/src/io.rs:errno	pbt	dirfd/dirfd_errno	ok	
+crates/velc-dirfd/src/names.rs:Copied	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-dirfd/src/names.rs:Copied::free	pbt	dirfd/copied_record	ok	no ensures; the check follows the words beside the function
+crates/velc-dirfd/src/names.rs:Copied::new	pbt	dirfd/copied_record	ok	no ensures; the check follows the words beside the function
+crates/velc-dirfd/src/scan.rs:Choice	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-dirfd/src/scan.rs:Choice::takes	pbt	dirfd/scandir_choice	ok	no ensures; the check follows the words beside the function
+crates/velc-dup/src/standalone.rs:allocate	pbt	dup/dup_allocate	ok	
+crates/velc-env/src/decisions.rs:enlarge	pbt	env/environment_grows	ok	
+crates/velc-env/src/decisions.rs:environment	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-execpath/src/standalone.rs:attempt	pbt	execpath/exec_attempt	ok	no ensures; the check follows the words beside the function
+crates/velc-ffi/src/extent.rs:element	pbt	core/address_of_element	ok	
+crates/velc-glob/src/standalone.rs:wordfree_release_slot	pbt	glob/word_slot	ok	
+crates/velc-glob/src/system.rs:Dir	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-glob/src/system.rs:Dir::close	pbt	glob/glob_directory	ok	no ensures; the check follows the words beside the function
+crates/velc-glob/src/system.rs:Dir::open	pbt	glob/glob_directory	ok	no ensures; the check follows the words beside the function
+crates/velc-glob/src/system.rs:Dir::read	pbt	glob/glob_directory	ok	no ensures; the check follows the words beside the function
+crates/velc-glob/src/system.rs:Errno	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-glob/src/system.rs:Errno::get	pbt	glob/glob_errno	ok	no ensures; the check follows the words beside the function
+crates/velc-glob/src/system.rs:Errno::new	pbt	glob/glob_errno	ok	no ensures; the check follows the words beside the function
+crates/velc-glob/src/system.rs:Errno::set	pbt	glob/glob_errno	ok	no ensures; the check follows the words beside the function
+crates/velc-glob/src/system.rs:Handler	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-glob/src/system.rs:Handler::ask	pbt	glob/glob_handler	ok	no ensures; the check follows the words beside the function
+crates/velc-glob/src/system.rs:Pattern	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-glob/src/system.rs:Pattern::free	pbt	glob/glob_pattern	ok	no ensures; the check follows the words beside the function
+crates/velc-glob/src/system.rs:Pattern::matches	pbt	glob/glob_pattern	ok	no ensures; the check follows the words beside the function
+crates/velc-glob/src/system.rs:Pattern::new	pbt	glob/glob_pattern	ok	no ensures; the check follows the words beside the function
+crates/velc-glob/src/system.rs:mode	pbt	glob/glob_status	ok	no ensures; the check follows the words beside the function
+crates/velc-glob/src/system.rs:there	pbt	glob/glob_status	ok	no ensures; the check follows the words beside the function
+crates/velc-intparse/src/standalone.rs:store_errno	pbt	intparse/intparse_errno	ok	no ensures; the check follows the words beside the function
+crates/velc-jump/src/standalone.rs:kernel_mask	pbt	jump/jump_mask	ok	no ensures; the check follows the words beside the function
+crates/velc-jump/src/standalone.rs:resume	pbt		not-executable	it never returns; tests/ calls it through longjmp
+crates/velc-ldso/src/audit.rs:Memory	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-ldso/src/audit.rs:Memory::row	pbt		not-executable	a proof function: there is no code
+crates/velc-ldso/src/audit.rs:memory	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-ldso/src/mapping.rs:Space	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-ldso/src/mapping.rs:clear	pbt	ldso/loader_pages	ok	no ensures; the check follows the words beside the function
+crates/velc-ldso/src/mapping.rs:file_size	pbt	ldso/loader_reads	ok	no ensures; the check follows the words beside the function
+crates/velc-ldso/src/mapping.rs:last_error	pbt	ldso/loader_reads	ok	no ensures; the check follows the words beside the function
+crates/velc-ldso/src/mapping.rs:open_up	pbt	ldso/loader_pages	ok	no ensures; the check follows the words beside the function
+crates/velc-ldso/src/mapping.rs:read_at	pbt	ldso/loader_reads	ok	
+crates/velc-ldso/src/mapping.rs:read_head	pbt	ldso/loader_reads	ok	
+crates/velc-ldso/src/mapping.rs:read_on	pbt	ldso/loader_reads	ok	
+crates/velc-ldso/src/mapping.rs:replace	pbt	ldso/loader_pages	ok	no ensures; the check follows the words beside the function
+crates/velc-ldso/src/mapping.rs:reserve	pbt	ldso/loader_pages	ok	
+crates/velc-ldso/src/mapping.rs:unmap	pbt	ldso/loader_pages	ok	no ensures; the check follows the words beside the function
+crates/velc-ldso/src/mapping.rs:word	pbt	ldso/loader_pages	ok	no ensures; the check follows the words beside the function
+crates/velc-ldso/src/records.rs:headers	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-ldso/src/records.rs:process	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-ldso/src/records.rs:vector	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-ldso/src/records.rs:vector_mut	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-ldso/src/records.rs:words	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-ldso/src/relr.rs:adjust	pbt	ldso/loader_words	ok	no ensures; the check follows the words beside the function
+crates/velc-ldso/src/relr.rs:settle	pbt	ldso/loader_words	ok	no ensures; the check follows the words beside the function
+crates/velc-ldso/src/shelf.rs:Shelf::over	pbt	ldso/loader_shelf	ok	
+crates/velc-ldso/src/shelf.rs:cells	pbt	ldso/loader_shelf	ok	
+crates/velc-ldso/src/stores.rs:source	pbt	ldso/loader_places	ok	
+crates/velc-ldso/src/stores.rs:target	pbt	ldso/loader_places	ok	
+crates/velc-ldso/src/tables.rs:image	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-ldso/src/tables.rs:image_with	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-ldso/src/tables.rs:string	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-lock/src/futex.rs:Queue	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wait	pbt		not-executable	its contract is only about ghost steps: the order in which the word and the queue of the kernel change
+crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wake	pbt		not-executable	its contract is only about the ghost queue of the kernel
+crates/velc-lock/src/lib.rs:pause	pbt		not-executable	a hint to the processor: no result and no contract
+crates/velc-lock/src/proof.rs:live_signed	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-lock/src/proof.rs:live_unsigned	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-lock/src/seen.rs:Eyes	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-lock/src/seen.rs:add_one	pbt	wait/seen_word	ok	
+crates/velc-lock/src/seen.rs:exchange	pbt	wait/seen_word	ok	
+crates/velc-lock/src/seen.rs:exchange_weak	pbt	wait/seen_word	ok	
+crates/velc-lock/src/seen.rs:latest	pbt	wait/seen_word	ok	
+crates/velc-lock/src/seen.rs:my_eyes	pbt		not-executable	a proof function: there is no code
+crates/velc-lock/src/seen.rs:read	pbt	wait/seen_word	ok	
+crates/velc-lock/src/seen.rs:subtract_one	pbt	wait/seen_word	ok	
+crates/velc-lock/src/seen.rs:swap	pbt	wait/seen_word	ok	
+crates/velc-lock/src/seen.rs:write	pbt	wait/seen_word	ok	
+crates/velc-lock/src/vm.rs:words	pbt	wait/vm_words	ok	
+crates/velc-lock/src/word.rs:Permission	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-lock/src/word.rs:word!::$module::exchange	pbt	allocator/signed_word	ok	
+crates/velc-lock/src/word.rs:word!::$module::exchange	pbt	allocator/unsigned_word	ok	
+crates/velc-lock/src/word.rs:word!::$module::exchange_weak	pbt	allocator/signed_word	ok	
+crates/velc-lock/src/word.rs:word!::$module::exchange_weak	pbt	allocator/unsigned_word	ok	
+crates/velc-lock/src/word.rs:word!::$module::recalled	pbt	allocator/signed_word	ok	
+crates/velc-lock/src/word.rs:word!::$module::recalled	pbt	allocator/unsigned_word	ok	
+crates/velc-lock/src/word.rs:word!::$module::swap	pbt	allocator/signed_word	ok	
+crates/velc-lock/src/word.rs:word!::$module::swap	pbt	allocator/unsigned_word	ok	
+crates/velc-mb/src/lib.rs:errno	pbt	mb/mb_errno	ok	no ensures; the check follows the words beside the function
+crates/velc-mb/src/lib.rs:set_errno	pbt	mb/mb_errno	ok	no ensures; the check follows the words beside the function
+crates/velc-mb/src/wide16_aarch64.rs:odd_marks	pbt	mb/marks_of_odd_bytes	ok	
+crates/velc-mb/src/wide16_aarch64.rs:widen	pbt	mb/widen_16	ok	
+crates/velc-mb/src/wide16_aarch64.rs:widen4	pbt	mb/widen_two_4	ok	
+crates/velc-mb/src/wide16_aarch64.rs:widen8	pbt	mb/widen_two_8	ok	
+crates/velc-mb/src/wide16_aarch64.rs:zero_marks	pbt	mb/marks_of_zeros	ok	
+crates/velc-mem/src/compare.rs:equal_group	pbt	core/group128	ok	
+crates/velc-mem/src/compare.rs:group_absent	pbt	core/group_without	ok	
+crates/velc-mem/src/compare.rs:key_marks	pbt	core/aligned_key	ok	
+crates/velc-mem/src/compare.rs:observed	pbt	core/one_byte	ok	
+crates/velc-mem/src/compare.rs:odd16	pbt	core/odd16_marks	ok	
+crates/velc-mem/src/compare.rs:odd2	pbt	core/odd2_4_8	ok	
+crates/velc-mem/src/compare.rs:odd4	pbt	core/odd2_4_8	ok	
+crates/velc-mem/src/compare.rs:odd8	pbt	core/odd2_4_8	ok	
+crates/velc-mem/src/compare.rs:read_mask64	pbt	core/mask64	ok	
+crates/velc-mem/src/compare.rs:ymm_masks	pbt	core/mask64	ok	
+crates/velc-mem/src/compare.rs:zmm_mask	pbt	core/mask64	ok	
+crates/velc-mem/src/fill.rs:fill_rep	pbt	core/bulk_fill	ok	
+crates/velc-mem/src/fill.rs:fill_rep	pbt	core/line_fill	ok	
+crates/velc-mem/src/fill.rs:pair	pbt	core/endpoint_fill	ok	
+crates/velc-mem/src/lib.rs:Memory	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-mem/src/lib.rs:identify	pbt	core/processor_answers	ok	
+crates/velc-mem/src/lib.rs:remember	pbt	core/level_is_kept	ok	no ensures; the check follows the words beside the function
+crates/velc-mem/src/lib.rs:remembered	pbt	core/level_is_kept	ok	
+crates/velc-mem/src/lib.rs:saved_state	pbt	core/processor_answers	ok	
+crates/velc-mem/src/lib.rs:unlikely	pbt		not-executable	a hint for the compiler: no result and no contract
+crates/velc-mem/src/transfer.rs:disjoint_rep	pbt	core/bulk_copy	ok	
+crates/velc-mem/src/transfer.rs:fixed	pbt	core/fixed_group	ok	
+crates/velc-mem/src/transfer.rs:pair	pbt	core/endpoint_windows	ok	
+crates/velc-msg/src/standalone.rs:clear_pads	pbt	msg/message_padding	ok	
+crates/velc-msg/src/standalone.rs:send_one	pbt	msg/one_message	ok	
+crates/velc-net/src/ether.rs:octet_at	pbt	net/address_octet	ok	no ensures; the check follows the words beside the function
+crates/velc-net/src/legacy.rs:unsigned	pbt	net/net_unsigned	ok	
+crates/velc-net/src/query.rs:clock	pbt	net/wall_clock	ok	no ensures; the check follows the words beside the function
+crates/velc-net/src/sockets.rs:control	pbt	net/pair_of_sockets	ok	no ensures; the check follows the words beside the function
+crates/velc-net/src/sockets.rs:new_pair	pbt	net/pair_of_sockets	ok	
+crates/velc-net/src/sockets.rs:set_errno	pbt	net/net_errno	ok	no ensures; the check follows the words beside the function
+crates/velc-net/src/sockmark.rs:ask	pbt	net/urgent_mark	ok	no ensures; the check follows the words beside the function
+crates/velc-netdb/src/local.rs:close_file	pbt	netdb/services_file	ok	no ensures; the check follows the words beside the function
+crates/velc-netdb/src/local.rs:fill	pbt	netdb/services_file	ok	
+crates/velc-netdb/src/local.rs:open_file	pbt	netdb/services_file	ok	no ensures; the check follows the words beside the function
+crates/velc-netdb/src/service.rs:signed	pbt	netdb/service_numbers	ok	no ensures; the check follows the words beside the function
+crates/velc-netdb/src/service.rs:unsigned	pbt	netdb/service_numbers	ok	
+crates/velc-netdb/src/standalone.rs:cancelability	pbt	netdb/netdb_sockets	ok	no ensures; the check follows the words beside the function
+crates/velc-netdb/src/standalone.rs:connect_to	pbt	netdb/netdb_sockets	ok	no ensures; the check follows the words beside the function
+crates/velc-netdb/src/standalone.rs:datagrams	pbt	netdb/netdb_sockets	ok	no ensures; the check follows the words beside the function
+crates/velc-netdb/src/standalone.rs:discard	pbt	netdb/netdb_sockets	ok	no ensures; the check follows the words beside the function
+crates/velc-netdb/src/standalone.rs:errno	pbt	netdb/netdb_errno	ok	no ensures; the check follows the words beside the function
+crates/velc-netdb/src/standalone.rs:interface	pbt	netdb/interface_name	ok	no ensures; the check follows the words beside the function
+crates/velc-netdb/src/standalone.rs:look_up	pbt	netdb/numeric_address	ok	no ensures; the check follows the words beside the function
+crates/velc-netdb/src/standalone.rs:reverse_name	pbt	netdb/loopback_name	ok	no ensures; the check follows the words beside the function
+crates/velc-netdb/src/standalone.rs:set_errno	pbt	netdb/netdb_errno	ok	no ensures; the check follows the words beside the function
+crates/velc-netdb/src/standalone.rs:write_address	pbt	netdb/numeric_address	ok	no ensures; the check follows the words beside the function
+crates/velc-path/src/lib.rs:literal	pbt	core/literals	ok	
+crates/velc-pie/src/standalone.rs:adjust	pbt	pie/pie_stores	ok	no ensures; the check follows the words beside the function
+crates/velc-pie/src/standalone.rs:dynamic	pbt	pie/pie_loads	ok	no ensures; the check follows the words beside the function
+crates/velc-pie/src/standalone.rs:header	pbt	pie/pie_loads	ok	no ensures; the check follows the words beside the function
+crates/velc-pie/src/standalone.rs:packed	pbt	pie/pie_loads	ok	no ensures; the check follows the words beside the function
+crates/velc-pie/src/standalone.rs:program	pbt	pie/pie_loads	ok	no ensures; the check follows the words beside the function
+crates/velc-pie/src/standalone.rs:publish	pbt	pie/pie_stores	ok	no ensures; the check follows the words beside the function
+crates/velc-pie/src/standalone.rs:relocation	pbt	pie/pie_loads	ok	no ensures; the check follows the words beside the function
+crates/velc-pie/src/standalone.rs:seal	pbt	pie/pie_seal	ok	no ensures; the check follows the words beside the function
+crates/velc-posix/src/vdso.rs:load	pbt	posix/vdso_byte	ok	no ensures; the check follows the words beside the function
+crates/velc-procfd/src/standalone.rs:errno	pbt	procfd/descriptor_facts	ok	no ensures; the check follows the words beside the function
+crates/velc-procfd/src/standalone.rs:places	pbt	procfd/descriptor_facts	ok	no ensures; the check follows the words beside the function
+crates/velc-procfd/src/standalone.rs:target	pbt	procfd/descriptor_facts	ok	
+crates/velc-procfd/src/standalone.rs:terminal	pbt	procfd/descriptor_facts	ok	no ensures; the check follows the words beside the function
+crates/velc-regex/src/chars.rs:class_of	pbt	regex/regex_class	ok	no ensures; the check follows the words beside the function
+crates/velc-regex/src/chars.rs:string	pbt	regex/regex_class	ok	
+crates/velc-regex/src/heap.rs:obtain	pbt	regex/regex_blocks	ok	
+crates/velc-regex/src/heap.rs:release	pbt	regex/regex_blocks	ok	no ensures; the check follows the words beside the function
+crates/velc-regex/src/heap.rs:resize	pbt	regex/regex_blocks	ok	
+crates/velc-regex/src/object.rs:fields	pbt	regex/regex_fields	ok	
+crates/velc-regex/src/object.rs:kept	pbt	regex/regex_fields	ok	
+crates/velc-regex/src/object.rs:lent	pbt	regex/regex_fields	ok	
+crates/velc-regex/src/room.rs:lend	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-resolver/src/conf.rs:index_of	pbt	resolver/literal_addresses	ok	no ensures; the check follows the words beside the function
+crates/velc-resolver/src/conf.rs:read_ipv4	pbt	resolver/literal_addresses	ok	no ensures; the check follows the words beside the function
+crates/velc-resolver/src/conf.rs:read_ipv6	pbt	resolver/literal_addresses	ok	no ensures; the check follows the words beside the function
+crates/velc-resolver/src/hostent.rs:by_address	pbt	resolver/host_of_loopback	ok	
+crates/velc-resolver/src/hostent.rs:by_name	pbt	resolver/host_buffers	ok	
+crates/velc-resolver/src/kernel.rs:bind_to	pbt	resolver/resolver_sockets	ok	no ensures; the check follows the words beside the function
+crates/velc-resolver/src/kernel.rs:cancelability	pbt	resolver/resolver_errno	ok	no ensures; the check follows the words beside the function
+crates/velc-resolver/src/kernel.rs:clock	pbt	resolver/resolver_errno	ok	no ensures; the check follows the words beside the function
+crates/velc-resolver/src/kernel.rs:close_file	pbt	resolver/resolver_files	ok	no ensures; the check follows the words beside the function
+crates/velc-resolver/src/kernel.rs:connect_to	pbt	resolver/resolver_sockets	ok	no ensures; the check follows the words beside the function
+crates/velc-resolver/src/kernel.rs:give_up	pbt	resolver/resolver_sockets	ok	no ensures; the check follows the words beside the function
+crates/velc-resolver/src/kernel.rs:last_error	pbt	resolver/resolver_errno	ok	no ensures; the check follows the words beside the function
+crates/velc-resolver/src/kernel.rs:new_socket	pbt	resolver/resolver_sockets	ok	no ensures; the check follows the words beside the function
+crates/velc-resolver/src/kernel.rs:open	pbt	resolver/resolver_files	ok	no ensures; the check follows the words beside the function
+crates/velc-resolver/src/kernel.rs:own_address	pbt	resolver/resolver_sockets	ok	no ensures; the check follows the words beside the function
+crates/velc-resolver/src/kernel.rs:read	pbt	resolver/resolver_files	ok	no ensures; the check follows the words beside the function
+crates/velc-resolver/src/kernel.rs:receive_from	pbt	resolver/resolver_sockets	ok	
+crates/velc-resolver/src/kernel.rs:receive_two	pbt	resolver/resolver_sockets	ok	
+crates/velc-resolver/src/kernel.rs:send_to	pbt	resolver/resolver_sockets	ok	no ensures; the check follows the words beside the function
+crates/velc-resolver/src/kernel.rs:send_two	pbt	resolver/resolver_sockets	ok	no ensures; the check follows the words beside the function
+crates/velc-resolver/src/kernel.rs:set_error	pbt	resolver/resolver_errno	ok	no ensures; the check follows the words beside the function
+crates/velc-resolver/src/kernel.rs:set_option	pbt	resolver/resolver_sockets	ok	no ensures; the check follows the words beside the function
+crates/velc-resolver/src/kernel.rs:wait	pbt	resolver/resolver_sockets	ok	no ensures; the check follows the words beside the function
+crates/velc-resolver/src/name.rs:characters	pbt	resolver/name_length	ok	no ensures; the check follows the words beside the function
+crates/velc-resolver/src/name.rs:expand	pbt	resolver/expanded_name	ok	no ensures; the check follows the words beside the function
+crates/velc-resolver/src/query.rs:encode	pbt	resolver/encoded_query	ok	no ensures; the check follows the words beside the function
+crates/velc-resolver/src/query.rs:set_h_errno	pbt	resolver/encoded_query	ok	no ensures; the check follows the words beside the function
+crates/velc-resolver/src/transport.rs:guarded	pbt		not-executable	it needs a DNS server; its contract only repeats the lengths of the slices
+crates/velc-rt/src/auxv.rs:Pairs	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-rt/src/auxv.rs:Slots	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-rt/src/auxv.rs:pairs	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-rt/src/auxv.rs:present	pbt	runtime/start_vectors	ok	
+crates/velc-rt/src/auxv.rs:read_pair	pbt	runtime/start_vectors	ok	
+crates/velc-rt/src/auxv.rs:slots	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-rt/src/environment.rs:Text	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-rt/src/environment.rs:Vector	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-rt/src/environment.rs:environ	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-rt/src/environment.rs:read_byte	pbt	runtime/start_strings	ok	
+crates/velc-rt/src/environment.rs:record	pbt	runtime/start_strings	ok	
+crates/velc-rt/src/environment.rs:string	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-scan/src/lib.rs:<&Stream as Source>::back	pbt	scan/scan_stream	ok	no ensures; the check follows the words beside the function
+crates/velc-scan/src/lib.rs:<&Stream as Source>::read	pbt	scan/scan_stream	ok	no ensures; the check follows the words beside the function
+crates/velc-scan/src/lib.rs:Args	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-scan/src/lib.rs:Args::again	pbt	scan/scan_arguments	ok	no ensures; the check follows the words beside the function
+crates/velc-scan/src/lib.rs:Args::next	pbt	scan/scan_arguments	ok	no ensures; the check follows the words beside the function
+crates/velc-scan/src/lib.rs:Stream	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-scan/src/lib.rs:errno	pbt	scan/scan_errno	ok	no ensures; the check follows the words beside the function
+crates/velc-scan/src/lib.rs:promised	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-scan/src/lib.rs:store_extended	pbt	scan/stored_extended	ok	no ensures; the check follows the words beside the function
+crates/velc-scan/src/real.rs:Paper::room	pbt	scan/scanned_reals	ok	
+crates/velc-scan/src/real.rs:joined	pbt	scan/scanned_reals	ok	no ensures; the check follows the words beside the function
+crates/velc-scan/src/real.rs:long_double	pbt	scan/scanned_reals	ok	no ensures; the check follows the words beside the function
+crates/velc-scan/src/real.rs:narrower	pbt	scan/scanned_reals	ok	no ensures; the check follows the words beside the function
+crates/velc-scan/src/text.rs:Array	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-scan/src/text.rs:Block	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-scan/src/text.rs:array	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-scan/src/text.rs:claim	pbt	scan/scan_storage	ok	
+crates/velc-scan/src/text.rs:complete	pbt	scan/scan_characters	ok	no ensures; the check follows the words beside the function
+crates/velc-scan/src/text.rs:enlarge	pbt	scan/scan_storage	ok	
+crates/velc-scan/src/text.rs:feed	pbt	scan/scan_characters	ok	no ensures; the check follows the words beside the function
+crates/velc-scan/src/text.rs:give_back	pbt	scan/scan_storage	ok	
+crates/velc-sem/src/standalone.rs:cancel_state	pbt	sem/sem_cancel	ok	no ensures; the check follows the words beside the function
+crates/velc-sem/src/standalone.rs:cancellation_point	pbt	sem/sem_cancel	ok	no ensures; the check follows the words beside the function
+crates/velc-sem/src/standalone.rs:deadline	pbt	sem/sem_objects	ok	no ensures; the check follows the words beside the function
+crates/velc-sem/src/standalone.rs:fail	pbt	sem/sem_objects	ok	
+crates/velc-sem/src/standalone.rs:fresh	pbt	sem/sem_objects	ok	
+crates/velc-sem/src/standalone.rs:kernel_wait	pbt		not-executable	its contract is only about ghost steps: the order in which the word and the queue of the kernel change
+crates/velc-sem/src/standalone.rs:kernel_wake	pbt	sem/sem_objects	ok	
+crates/velc-sem/src/standalone.rs:live	pbt	sem/sem_objects	ok	
+crates/velc-sem/src/standalone.rs:pause	pbt		not-executable	a hint to the processor: no result and no contract
+crates/velc-sem/src/standalone.rs:place	pbt	sem/sem_objects	ok	no ensures; the check follows the words beside the function
+crates/velc-sem/src/standalone.rs:store	pbt	sem/sem_objects	ok	no ensures; the check follows the words beside the function
+crates/velc-sem/src/standalone.rs:word	pbt	sem/sem_objects	ok	
+crates/velc-sort/src/lib.rs:Answers	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-sort/src/lib.rs:answers	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-sort/src/lib.rs:raw_compare	pbt	core/sort_callback	ok	
+crates/velc-sort/src/lib.rs:raw_search_compare	pbt	core/search_callback	ok	
+crates/velc-sort/src/lib.rs:swap_bytes	pbt	core/swap_window	ok	
+crates/velc-stdio/src/buffer.rs:Reader	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-stdio/src/buffer.rs:Reader::call	pbt	stdio/stdio_reader	ok	
+crates/velc-stdio/src/buffer.rs:copy	pbt	stdio/stdio_copies	ok	
+crates/velc-stdio/src/buffer.rs:copy_within	pbt	stdio/stdio_copies	ok	
+crates/velc-stdio/src/buffer.rs:given	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-stdio/src/buffer.rs:kernel_read	pbt	stdio/stdio_kernel	ok	
+crates/velc-stdio/src/buffer.rs:kernel_readv	pbt	stdio/stdio_kernel	ok	
+crates/velc-stdio/src/buffer.rs:kernel_writev	pbt	stdio/stdio_kernel	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/buffer.rs:lend	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-stdio/src/buffer.rs:lent	pbt	stdio/stdio_copies	ok	
+crates/velc-stdio/src/buffer.rs:valued	pbt	stdio/stdio_copies	ok	
+crates/velc-stdio/src/buffer.rs:zero	pbt	stdio/stdio_copies	ok	
+crates/velc-stdio/src/memstream.rs:allocate	pbt	stdio/memstream_blocks	ok	
+crates/velc-stdio/src/memstream.rs:resize	pbt	stdio/memstream_blocks	ok	
+crates/velc-stdio/src/output_bounds.rs:ExFile	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-stdio/src/output_bounds.rs:buffer_of	pbt	stdio/stdio_character	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/output_bounds.rs:read_char	pbt	stdio/stdio_character	ok	
+crates/velc-strftime/src/standalone.rs:DAYS	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-strftime/src/standalone.rs:Date::get	pbt	strftime/date_members	ok	no ensures; the check follows the words beside the function
+crates/velc-strftime/src/standalone.rs:Date::offset	pbt	strftime/date_members	ok	no ensures; the check follows the words beside the function
+crates/velc-strftime/src/standalone.rs:Date::zone	pbt	strftime/date_members	ok	no ensures; the check follows the words beside the function
+crates/velc-strftime/src/standalone.rs:FORMATS	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-strftime/src/standalone.rs:HALVES	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-strftime/src/standalone.rs:Key	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-strftime/src/standalone.rs:MONTHS	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-strftime/src/standalone.rs:own_format	pbt	strftime/date_words	ok	no ensures; the check follows the words beside the function
+crates/velc-strftime/src/standalone.rs:seconds_of	pbt	strftime/date_seconds	ok	no ensures; the check follows the words beside the function
+crates/velc-strftime/src/standalone.rs:too_wide	pbt	strftime/date_members	ok	no ensures; the check follows the words beside the function
+crates/velc-strftime/src/standalone.rs:words	pbt	strftime/date_words	ok	no ensures; the check follows the words beside the function
+crates/velc-strftime/src/wide.rs:parse	pbt	strftime/wide_width	ok	
+crates/velc-strftime/src/wide.rs:widen	pbt	strftime/wide_words	ok	
+crates/velc-string/src/verified_copy.rs:put	pbt	core/one_store	ok	
+crates/velc-string/src/verified_copy.rs:put_windows	pbt	core/copy_windows	ok	
+crates/velc-string/src/verified_copy.rs:put_zeros	pbt	core/zero_tail	ok	
+crates/velc-string/src/verified_find.rs:both_marks	pbt	core/first_and_last	ok	
+crates/velc-string/src/verified_find.rs:observe	pbt	core/sampled_byte	ok	
+crates/velc-string/src/verified_scan.rs:group_lacks	pbt	core/lacks	ok	
+crates/velc-string/src/verified_scan.rs:observe	pbt	core/loaded_byte	ok	
+crates/velc-string/src/verified_scan.rs:quiet_marks	pbt	core/zero_or_key	ok	
+crates/velc-string/src/verified_scan.rs:stop_marks	pbt	core/stop	ok	
+crates/velc-string/src/wide.rs:move4	pbt	core/four_words	ok	
+crates/velc-string/src/wide.rs:zero_marks	pbt	core/zero_words	ok	
+crates/velc-sync/src/standalone.rs:address	pbt	sync/rwlock_objects	ok	
+crates/velc-sync/src/standalone.rs:deadline_of	pbt	sync/rwlock_objects	ok	no ensures; the check follows the words beside the function
+crates/velc-sync/src/standalone.rs:live	pbt	sync/rwlock_objects	ok	
+crates/velc-sync/src/standalone.rs:pause	pbt		not-executable	a hint to the processor: no result and no contract
+crates/velc-temp/src/entropy.rs:kernel_fill	pbt	temp/kernel_entropy	ok	no ensures; the check follows the words beside the function
+crates/velc-thread_sync_extra/src/standalone.rs:Init	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-thread_sync_extra/src/standalone.rs:call	pbt	thread_sync_extra/extra_objects	ok	
+crates/velc-thread_sync_extra/src/standalone.rs:doze	pbt	thread_sync_extra/dozing_process	ok	no ensures; the check follows the words beside the function
+crates/velc-thread_sync_extra/src/standalone.rs:doze	pbt	thread_sync_extra/extra_objects	ok	no ensures; the check follows the words beside the function
+crates/velc-thread_sync_extra/src/standalone.rs:live_barrier	pbt	thread_sync_extra/extra_objects	ok	
+crates/velc-thread_sync_extra/src/standalone.rs:live_once	pbt	thread_sync_extra/extra_objects	ok	
+crates/velc-thread_sync_extra/src/standalone.rs:live_spin	pbt	thread_sync_extra/extra_objects	ok	
+crates/velc-thread_sync_extra/src/standalone.rs:name_of	pbt	thread_sync_extra/extra_objects	ok	no ensures; the check follows the words beside the function
+crates/velc-thread_sync_extra/src/standalone.rs:relax	pbt		not-executable	a hint to the processor: no result and no contract
+crates/velc-thread_sync_extra/src/standalone.rs:rouse	pbt	thread_sync_extra/dozing_process	ok	no ensures; the check follows the words beside the function
+crates/velc-thread_sync_extra/src/standalone.rs:rouse	pbt	thread_sync_extra/extra_objects	ok	no ensures; the check follows the words beside the function
+crates/velc-wait/src/cond.rs:store_at	pbt	wait/words_of_a_waiter	ok	
+crates/velc-wait/src/cond.rs:subtract_at	pbt	wait/words_of_a_waiter	ok	
+crates/velc-wait/src/gate.rs:Promise	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-wait/src/gate.rs:live	pbt	wait/condition_edges	ok	
+crates/velc-wait/src/normal.rs:address	pbt	wait/mutex_word	ok	
+crates/velc-wait/src/normal.rs:forget	pbt	wait/robust_list	ok	no ensures; the check follows the words beside the function
+crates/velc-wait/src/normal.rs:live	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-wait/src/normal.rs:relax	pbt		not-executable	a hint to the processor: no result and no contract
+crates/velc-wait/src/normal.rs:thread	pbt	wait/mutex_word	ok	
+crates/velc-wait/src/queue.rs:Root	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-wait/src/standalone.rs:unlock_both	pbt	wait/special_unlocks	ok	no ensures; the check follows the words beside the function
+crates/velc-wait/src/standalone.rs:unlock_inheriting	pbt	wait/special_unlocks	ok	no ensures; the check follows the words beside the function
+crates/velc-wait/src/standalone.rs:unlock_robust	pbt	wait/special_unlocks	ok	no ensures; the check follows the words beside the function
+crates/velc-wintparse/src/standalone.rs:store_errno	pbt	wintparse/wintparse_errno	ok	no ensures; the check follows the words beside the function

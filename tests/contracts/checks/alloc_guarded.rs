@@ -1,9 +1,10 @@
 //! hooks: allocator crates/velc-alloc/src/guarded.rs
 use super::*;
 use crate::pbt::*;
+use core::ptr;
 
 check!(guarded_state, 2000, |d| {
-    let g = Guarded::new(State::empty(ghost(), tracked()), ghost());
+    let g = Guarded::new(crate::pool::alloc_pool::nothing(), ghost());
     for _ in 0..d.size(1, 3) {
         let Some(key) = g.locked.try_acquire() else { return Outcome::Bad(line!()) };
         ensure!(g.locked.try_acquire().is_none());

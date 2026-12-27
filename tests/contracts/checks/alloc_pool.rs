@@ -2,6 +2,10 @@
 use super::*;
 use crate::pbt::*;
 
+pub fn nothing() -> State {
+    State::empty(ghost(), tracked())
+}
+
 static ONE: Class = Class::new(64, 4096);
 static TWO: Class = Class::new(4096, 65536);
 

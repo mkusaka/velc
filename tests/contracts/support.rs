@@ -273,7 +273,7 @@ pub mod c {
     unsafe extern "C" {
         pub fn __errno_location() -> *mut c_int;
         pub fn malloc(n: usize) -> *mut u8;
-        pub fn free(p: *mut u8);
+        fn free(p: *mut u8);
         pub fn msync(at: *mut c_void, n: usize, flags: c_int) -> c_int;
         pub fn munmap(at: *mut c_void, n: usize) -> c_int;
         pub fn open(path: *const u8, flags: c_int, ...) -> c_int;
@@ -289,19 +289,25 @@ pub mod c {
         pub fn _exit(code: c_int) -> !;
         pub fn syscall(number: i64, ...) -> i64;
     }
+    /// The compiler must not leave out a block that is only made and freed, because then it
+    /// takes for granted that there was memory.
+    pub unsafe fn release(p: *mut u8) {
+        // SAFETY: the caller's.
+        unsafe { free(core::hint::black_box(p)) }
+    }
 }
-pub fn errno() -> c_int {
+pub fn errno_now() -> c_int {
     // SAFETY: errno of this thread.
     unsafe { *c::__errno_location() }
 }
-pub fn set_errno(e: c_int) {
+pub fn put_errno(e: c_int) {
     // SAFETY: errno of this thread.
     unsafe { *c::__errno_location() = e }
 }
 /// Whether some page of [p, p + n) is not mapped.
 pub fn gone(p: *mut u8, n: usize) -> bool {
     // SAFETY: MS_ASYNC changes nothing.
-    unsafe { c::msync(p.cast(), n, 1) == -1 && errno() == 12 }
+    unsafe { c::msync(p.cast(), n, 1) == -1 && errno_now() == 12 }
 }
 /// A file without a name that has these bytes; it stands at its start.
 pub fn file(from: &[u8]) -> c_int {
@@ -313,7 +319,7 @@ pub fn file(from: &[u8]) -> c_int {
     }
 }
 /// A string of at most `most` bytes in arena k; now and then the zero is the last byte that is there.
-pub fn string(d: &mut Draw, k: usize, most: usize) -> (*mut u8, usize) {
+pub fn some_string(d: &mut Draw, k: usize, most: usize) -> (*mut u8, usize) {
     d.fill(k);
     let n = d.size(0, most);
     let p = d.place(k, n + 1, 1);
@@ -342,6 +348,12 @@ unsafe fn child(check: &Check, d: &mut Draw, cases: u32) -> c_int {
             alarm(if cases == 0 { 5 } else { 60 });
             for _ in 0..cases.max(1) {
                 d.at = 0;
+                // Nothing may depend on the case before.
+                for k in 0..ARENAS {
+                    for i in 0..ARENA / 8 {
+                        d.arena(k).cast::<u64>().add(i).write_volatile(0);
+                    }
+                }
                 match (check.run)(d) {
                     Outcome::Good => (*d.shared).good += 1,
                     Outcome::Skipped => (*d.shared).skipped += 1,
@@ -432,10 +444,11 @@ unsafe extern "C" fn main(argc: c_int, argv: *const *const core::ffi::c_char) ->
             let (good, skipped, seen) = ((*shared).good, (*shared).skipped, status);
             if status != 0 {
                 failed = 1;
+                let line = (*shared).line;
                 status = shrink(check, &mut d);
                 let _ = write!(Out, "FAIL {} after {good} cases: status {seen:#x}, ", check.name);
                 if status == 0 {
-                    let _ = writeln!(Out, "not found again");
+                    let _ = writeln!(Out, "line {line}, not found again");
                     continue;
                 }
                 let _ = write!(Out, "smallest: status {status:#x}, line {}, tape", (*shared).line);

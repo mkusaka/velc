@@ -21,7 +21,8 @@ fn text(d: &mut Draw) -> (*const u8, usize, usize, usize) {
 fn marks(d: &mut Draw, f: impl Fn(&Span<'_, u8>, usize) -> u64, plain: bool) -> Outcome {
     let (p, n, most, i) = text(d);
     given!(i < n && (p as usize + i) % 4096 <= 4080 && (n < most || i + 16 <= most));
-    let mask = f(unsafe { &Span::new(p, most) }, i);
+    let span = unsafe { Span::new(p, most) };
+    let mask = f(&span, i);
     let mark = |k: usize| mask >> (4 * k) & 15 != 0;
     for k in 0..16 {
         if i + k < n {
@@ -54,7 +55,8 @@ fn windows(d: &mut Draw, n: usize, twice: bool, f: impl Fn(&mut Room<'_, i32>, u
     let q = d.place(1, 4 * to, 4).cast::<i32>();
     d.remember();
     let mut room = unsafe { Room::new(q, to) };
-    f(&mut room, at, unsafe { &Span::new(p, from) }, i, t);
+    let span = unsafe { Span::new(p, from) };
+    f(&mut room, at, &span, i, t);
     for k in 0..to {
         let inside = (at..at + n).contains(&k) || (at + t..at + t + n).contains(&k);
         for b in 0..4 {

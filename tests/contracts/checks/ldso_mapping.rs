@@ -1,0 +1,73 @@
+//! hooks: ldso crates/velc-ldso/src/mapping.rs
+use super::*;
+use crate::pbt::*;
+use core::slice;
+
+check!(loader_reads, 3000, |d| {
+    d.fill(0);
+    let size = d.size(0, 2000);
+    let text = slice::from_raw_parts(d.place(0, size, 1), size);
+    let fd = file(text);
+    ensure!(file_size(fd) == Some(size));
+    let head = d.place(1, HEAD, 1);
+    d.remember();
+    let r = read_head(fd, &mut *head.cast::<[u8; HEAD]>());
+    ensure!(r == size.min(HEAD) as isize && (0..r as usize).all(|i| *head.add(i) == text[i]) && d.kept(head, r as usize));
+    let len = d.size(0, 500);
+    let from = d.size(0, len);
+    let to = d.place(1, len, 1);
+    let left = size - r as usize;
+    d.remember();
+    let r2 = read_on(fd, slice::from_raw_parts_mut(to, len), from);
+    ensure!(r2 == left.min(len - from) as isize && d.kept(to.add(from), r2 as usize));
+    ensure!((0..r2 as usize).all(|i| *to.add(from + i) == text[r as usize + i]));
+    let (n, place) = (d.size(0, len - from), d.size(0, 2100));
+    d.remember();
+    let r3 = read_at(fd, slice::from_raw_parts_mut(to, len), from, n, place);
+    ensure!(r3 == size.saturating_sub(place).min(n) as isize && d.kept(to.add(from), r3 as usize));
+    ensure!((0..r3 as usize).all(|i| *to.add(from + i) == text[place + i]));
+    c::close(fd);
+    ensure!(file_size(fd).is_none() && last_error() == 9 && read_on(fd, slice::from_raw_parts_mut(to, len), 0) == -1);
+});
+
+check!(loader_pages, 2000, |d| {
+    let text = [7u8; 5000];
+    let fd = file(&text);
+    let len = 4096 * d.size(1, 5);
+    let (at, _) = reserve(0, len, 3, fd, 0, ghost());
+    ensure!(at != usize::MAX && at % 4096 == 0 && at.checked_add(len).is_some());
+    let p = ptr::with_exposed_provenance_mut::<u8>(at);
+    ensure!((0..4096).all(|i| *p.add(i) == 7) && !gone(p, len));
+    // Its last page becomes another one, with zeros.
+    let last = at + len - 4096;
+    ensure!(replace(last, 4096, 3, 0x32, -1, 0, tracked()) && word(last, tracked()) == 0);
+    let i = d.size(0, 4088);
+    let q = p.add(len - 4096 + i);
+    q.cast::<usize>().write_unaligned(0x0102_0304_0506_0708);
+    ensure!(word(q.addr(), tracked()) == 0x0102_0304_0506_0708);
+    let n = d.size(0, 8);
+    clear(q.addr(), n, tracked());
+    ensure!((0..8).all(|k| *q.add(k) == if k < n { 0 } else { 8 - k as u8 }));
+    ensure!(!replace(last + 1, 4096, 3, 0x32, -1, 0, tracked()));
+    unmap(at, len, tracked());
+    ensure!((0..len / 4096).all(|i| gone(p.add(4096 * i), 4096)) && !open_up(at, len, tracked()));
+    c::close(fd);
+    ensure!(reserve(0, len, 3, fd, 0, ghost()).0 == usize::MAX);
+    // Pages that nobody may write, until they are opened.
+    let (at, _) = reserve(0, len, 1, zeros(), 0, ghost());
+    ensure!(at != usize::MAX);
+    ensure!(open_up(at, len, tracked()));
+    ptr::with_exposed_provenance_mut::<u8>(at).write(1);
+    unmap(at, len, tracked());
+});
+
+/// A file that has zeros without an end, opened once.
+fn zeros() -> i32 {
+    static mut FD: i32 = -1;
+    unsafe {
+        if FD < 0 {
+            FD = c::open(c"/dev/zero".as_ptr().cast(), 0);
+        }
+        FD
+    }
+}
