@@ -140,7 +140,7 @@ unsafe fn view<'a>(p: *const i32) -> &'a [i32] {
 unsafe fn set_end(base: *const i32, end: *mut *mut i32, len: usize, skip: usize, used: usize) {
     if !end.is_null() {
         unsafe {
-            end.write(base.add(project_end(skip, used, len)).cast_mut());
+            end.write(base.wrapping_add(project_end(skip, used, len)).cast_mut());
         }
     }
 }

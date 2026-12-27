@@ -1168,7 +1168,7 @@ pub unsafe extern "C" fn __velc_strtold80(s: *const c_char, end: *mut *mut c_cha
     }
     if !end.is_null() {
         unsafe {
-            end.write(s.add(k).cast_mut());
+            end.write(s.wrapping_add(k).cast_mut());
         }
     }
     r

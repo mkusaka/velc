@@ -3634,7 +3634,7 @@ unsafe fn convert(s: *const c_char, end: *mut *mut c_char, f: F) -> u64 {
     if let Some((bits, used)) = fast(bytes, f) {
         if !end.is_null() {
             unsafe {
-                end.write(s.add(used).cast_mut());
+                end.write(s.wrapping_add(used).cast_mut());
             }
         }
         return bits;
@@ -3642,7 +3642,7 @@ unsafe fn convert(s: *const c_char, end: *mut *mut c_char, f: F) -> u64 {
     let (bits, used) = conversion(bytes, f, false, true);
     if !end.is_null() {
         unsafe {
-            end.write(s.add(used).cast_mut());
+            end.write(s.wrapping_add(used).cast_mut());
         }
     }
     bits

@@ -75,8 +75,9 @@ state machines. Pointers, system calls, assembly and the composition of whole
 functions are trusted, as in [the x86-64 scope](../verification/README.md).
 In `quad` (binary128) and `strtod` (conversion of text) only the integer steps
 of the arithmetic are proven: products, quotients, lost bits and the rounding.
-The square root, addition, the mathematical functions and the reading of
-decimal and hexadecimal text are not.
+That `strtod` reads nothing behind the end of the text is proven too. The square
+root, addition, the mathematical functions and the value of decimal and
+hexadecimal text are not.
 `verification/mutants.py` holds wrong versions of proven functions that the
 verifier must reject.
 
