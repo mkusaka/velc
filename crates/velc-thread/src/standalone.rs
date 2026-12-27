@@ -107,6 +107,15 @@ const _: () = {
     assert!(offset_of!(Thread, next) == threads::NEXT && offset_of!(Thread, back) == threads::BACK);
     assert!(offset_of!(Thread, tid) == threads::TID);
     assert!(offset_of!(Thread, diagnostic) == 272 && offset_of!(Thread, tls_size) == 304);
+    // The rest of verification/thread-record.tsv.
+    assert!(offset_of!(Thread, stack_length) == 80 && offset_of!(Thread, stack_size) == 96);
+    assert!(offset_of!(Thread, guard) == 104 && offset_of!(Thread, timer) == 164);
+    assert!(offset_of!(Thread, dlerror) == 184 && offset_of!(Thread, stdio) == 192);
+    assert!(offset_of!(Thread, gate) == 236 && offset_of!(Thread, entry) == 240);
+    assert!(offset_of!(Thread, arg) == 248 && offset_of!(Thread, mask) == 256);
+    assert!(offset_of!(Thread, claimed) == 264 && offset_of!(Thread, c11) == 268);
+    assert!(offset_of!(Thread, policy) == 288 && offset_of!(Thread, priority) == 292);
+    assert!(offset_of!(Thread, next) == 296 && offset_of!(Thread, back) == 312);
 };
 
 unsafe extern "C" {

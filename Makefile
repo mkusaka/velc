@@ -16,6 +16,7 @@ build:
 fallback: build
 lint:
 	source tools/env.sh; cargo fmt --all -- --check
+	python3 verification/record.py
 	source tools/env.sh; cargo clippy --all-targets --locked --offline -- -D warnings
 test:
 	source tools/env.sh; cargo nextest run --locked --offline --release --all-targets
