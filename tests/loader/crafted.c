@@ -3,6 +3,7 @@
 #include <signal.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/resource.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -17,7 +18,11 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "refused")) {
         if (dlopen(argv[2], RTLD_NOW)) return fail("loaded");
         const char *why = dlerror();
-        return !why || !strstr(why, argv[3]) ? (puts(why ? why : "no error"), 1) : 0;
+        if (!why || !strstr(why, argv[3])) return puts(why ? why : "no error"), 1;
+        // The files are small, whatever their headers say.
+        struct rusage use;
+        if (getrusage(RUSAGE_SELF, &use)) return 9;
+        return use.ru_maxrss > 65536 ? (printf("%ld KiB of memory\n", use.ru_maxrss), 1) : 0;
     }
     void *p = dlopen(argv[2], RTLD_LAZY);
     if (!p) return fail("not loaded");

@@ -149,6 +149,12 @@ def cases(f, driver, checked):
     f.make("unknown.so", [whole], [rela(-16 & (1 << 64) - 1, m["unknown"], 0)])
     yield "an unknown relocation", [driver, "refused", f.place / "unknown.so", "unsupported relocation type"], 0, True
 
+    # A file without these headers must not cost the memory for all of them.
+    vast = bytearray((f.place / good).read_bytes())
+    vast[54:58] = struct.pack("<HH", 0x8000, 0x8000)
+    (f.place / "vast.so").write_bytes(vast)
+    yield "a gigabyte of program headers", [driver, "refused", f.place / "vast.so", "Exec format error"], 0, True
+
     # Nothing asks a file to have its program headers in a segment.
     f.make("apart.so", [symbol(1, GLOBAL | FUNCTION, 1, CODE + 32, 4)], [rela(DATA + 0x310, m["glob"], 1)], table=3 * PAGE,
            size=4 * PAGE, tags=[(25, DATA + 0x310), (27, 8)])
