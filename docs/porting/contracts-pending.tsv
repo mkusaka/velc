@@ -25,7 +25,6 @@ __errno_location	crates/velc-linux/src/locks.rs
 __errno_location	crates/velc-makeshim/src/standalone.rs
 __errno_location	crates/velc-mb/src/lib.rs
 __errno_location	crates/velc-memadvice/src/standalone.rs
-__errno_location	crates/velc-mntent/src/standalone.rs
 __errno_location	crates/velc-msg/src/standalone.rs
 __errno_location	crates/velc-namedsem/src/standalone.rs
 __errno_location	crates/velc-net/src/sockets.rs
@@ -38,7 +37,6 @@ __errno_location	crates/velc-posixmq/src/standalone.rs
 __errno_location	crates/velc-postimer/src/standalone.rs
 __errno_location	crates/velc-process/src/standalone.rs
 __errno_location	crates/velc-procfd/src/standalone.rs
-__errno_location	crates/velc-random/src/standalone.rs
 __errno_location	crates/velc-scan/src/lib.rs
 __errno_location	crates/velc-search/src/standalone.rs
 __errno_location	crates/velc-sem/src/standalone.rs

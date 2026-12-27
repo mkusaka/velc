@@ -69,6 +69,24 @@ ROWS = [
     unsafe { free(p, Tracked(Some(own))) }
 }"""),
     ("inotify", "velc-contract/src/errno.rs", None, "", "fn elsewhere(at: *mut i32) { store(at, 1) }"),
+    # The state behind a lock is left in a wrong condition, or used without the lock.
+    ("random", "standalone.rs", "setstate", "Raw(p as *mut u8), n, i, j }", "Raw(p as *mut u8), n, i: 63, j }"),
+    ("random", "standalone.rs", "ring", "payload_at(n - 1) + 4", "payload_at(n - 1) + 8"),
+    ("random", "standalone.rs", None, "", "fn careless(held: locked::Held<'_, State>) { held.leave() }"),
+    ("random", "standalone.rs", None, "", """fn late(held: locked::Held<'_, State>)
+    requires held.state().good(),
+{
+    let mut held = held;
+    held.leave();
+    let _ = held.state_mut();
+}"""),
+    # The right of the only thread is used twice.
+    ("mntent", "velc-lock/src/alone.rs", None, "", """fn twice(alone: Alone, to: &Settled<u32>) {
+    let mut one = alone;
+    let mut two = alone;
+    to.set(&mut one, 1);
+    to.set(&mut two, 2);
+}"""),
     ("tsd", LOCK, "queue", "a, AWAITED, Ordering", "a, HELD, Ordering"),
     ("tsd", LOCK, "queue", "if old == FREE {", "if old != AWAITED {"),
     ("tsd", LOCK, "give_back", "if old == AWAITED {", "if old == HELD {"),
@@ -1400,19 +1418,19 @@ spec"""),
     ("alloc", "allocator.rs", "retire", "RECYCLED[i].put(h.base,", "RECYCLED[2 - i].put(h.base,"),
     ("alloc", "allocator.rs", "retire", "unmap(h.base, h.mapped_len,", "unmap(p, h.mapped_len,"),
     ("alloc", "allocator.rs", "retire", "unmap(h.base, h.mapped_len,", "unmap(h.base, h.requested,"),
-    ("alloc", "allocator.rs", "release", "if p.addr() != 0 {", "if p.addr() != 1 {"),
+    ("alloc", "allocator.rs", "free", "if at.addr() != 0 {", "if at.addr() != 1 {"),
     ("alloc", "allocator.rs", "retire", "Ok(()) => return,", "Ok(()) => {},"),
     # A block goes back twice, or without a promise.
-    ("alloc", "allocator.rs", None, "", """fn twice(p: *mut u8, Tracked(block): Tracked<Option<Block>>)
-    requires returned(p, block),
+    ("alloc", "allocator.rs", None, "", """fn twice(p: *mut u8, Tracked(own): Tracked<Option<Own>>)
+    requires p@.addr != 0, own is Some, owns(own, p, own->0.size()),
 {
-    release(p, Tracked(block));
-    release(p, Tracked(block));
+    unsafe { free(p, Tracked(own)) };
+    unsafe { free(p, Tracked(own)) };
 }"""),
     ("alloc", "allocator.rs", None, "", """fn stranger(p: *mut u8)
     requires p@.addr != 0,
 {
-    release(p, Tracked(None));
+    unsafe { free(p, Tracked(None)) };
 }"""),
     ("alloc", "usable.rs", None, "", """fn stranger(p: *mut u8) -> usize
     requires p@.addr == 1,

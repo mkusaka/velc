@@ -200,6 +200,51 @@ and shares no byte with another one, for every order of calls. That the lock of 
 class gives the right to its state is stated, not proved
 ([details](../crates/velc-alloc/README.md#memory)).
 
+## Calls between units
+
+Each unit is an object of its own, so neither rustc nor Verus sees that a declaration
+in one unit fits the definition in another. `crates/velc-contract/src/lib.rs` has one
+entry for a function, with its type, whether it is safe, and its contract:
+
+| in the unit | what it does |
+|---|---|
+| `linked! { free }` | declares the C symbol and gives Verus the contract as an assumption |
+| `defined! { free }` | rustc compares type, ABI and safety with the definition, Verus proves the contract for it; no code comes from this |
+
+An entry with `requires` is unsafe on both sides. `Tracked` arguments carry the right to
+a block or a word along. They have no size, so the machine code and the C ABI stay as
+they were, and a C caller owes what the entry asks for as his promise.
+`verification/contracts.py` finds what the compilers cannot see: another declaration of
+a function that has an entry, an entry that no unit or the wrong one is compared with, a
+safe function that reaches unproven code, and a name with two definitions in the
+archive. `--wrong` shows on ten wrong versions that this is refused. What still
+rests on nothing but reading is in `docs/porting/contracts-pending.tsv`, which may only
+get shorter, and what is taken for granted in U1 to U4 of
+[the assumptions](../docs/assumptions.md#calls-between-units).
+
+To move a function: write the entry, add `defined!` beside the definition, replace the
+declarations with `linked!`, remove the lines from the pending table and run
+`contracts.py`. `errno.rs` and `heap.rs` are the safe interface for `errno` and for a
+single object from `malloc`.
+
+## State that threads share
+
+A `static mut` says nothing about who may use it. Two types in `crates/velc-lock/src` tie
+the memory to a right that safe code cannot make or copy, so its use is safe code:
+
+- `Locked<T>` (`locked.rs`) is a lock with the state behind it. `enter` gives a `Held`,
+  the only way to the state, and `leave` takes it back. In verified code `leave` asks for
+  the condition (`Rule::good`) which the next owner gets from `enter`.
+- `Settled<T>` (`alone.rs`) is written with the right of the only thread, `Alone`, and
+  read by everybody afterwards. `Alone` is claimed where the process starts and in the
+  child of a fork. `Locked::restart` needs it too: the thread that had the lock is not
+  in the child, so the state is made new and not only the lock.
+
+Both rights have no size, and rustc checks their use also outside `verus!`. M9 and M10 of
+[the assumptions](../docs/assumptions.md#memory) are what stays trusted. State that the
+program can change by its C name (`__environ`), and state behind a protocol of
+atomics, do not fit.
+
 ## Bounded checks
 
 `verification/bounded.py` runs [Kani](https://github.com/model-checking/kani)

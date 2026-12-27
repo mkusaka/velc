@@ -1,5 +1,5 @@
 function	kind	defined in	linked in	rests on
-__errno_location	safe	velc-rt/src/lib.rs	iconv inotify	velc-rt/src/lib.rs:errno_pointer velc-rt/src/lib.rs:syscall6
+__errno_location	safe	velc-rt/src/lib.rs	iconv inotify mntent random	velc-rt/src/lib.rs:errno_pointer velc-rt/src/lib.rs:syscall6
 exp	plain	velc-exp/src/standalone.rs	hyper	-
 expf	plain	velc-float32/src/standalone.rs	hyper	-
 expm1	plain	velc-math/src/near.rs	hyper	-

@@ -16,6 +16,7 @@ PIN = ROOT / "verification/reviewed.json"
 EXPECTED_LINKER_ATTRS = {
     "crates/velc-alloc/src/allocator.rs": "malloc free",
     "crates/velc-rt/src/lib.rs": "__errno_location",
+    "crates/velc-random/src/standalone.rs": "initstate random setstate srandom",
     "crates/velc-string/src/width.rs": "wcwidth",
     "crates/velc-pattr/src/standalone.rs": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy",
     "crates/velc-wait/src/c11.rs": "mtx_destroy cnd_destroy",
@@ -81,6 +82,8 @@ OPAQUE_TYPES = {"crates/velc-contract/src/heap.rs": "pub tracked struct Rest",
                 "crates/velc-alloc/src/memory.rs": "pub(super) tracked struct Extent",
                 "crates/velc-alloc/src/pool.rs": "struct Berth",
                 "crates/velc-alloc/src/guarded.rs": "struct Cell",
+                "crates/velc-lock/src/alone.rs": ("pub(crate) struct Alone", "pub(crate) struct Settled"),
+                "crates/velc-lock/src/locked.rs": "struct Inside",
                 "crates/velc-lock/src/word.rs": "pub tracked struct Permission",
                 "crates/velc-lock/src/seen.rs": "pub(crate) tracked struct Eyes",
                 "crates/velc-wait/src/gate.rs": "pub(super) tracked struct Promise",
@@ -305,6 +308,8 @@ def inspect(path, data):
     source, loops = re.subn(r"#\[verifier::loop_isolation\(false\)\]\s*(?=fn (?:" + OPEN_LOOPS.get(path, "(?!)") + r")[<(])", "", source)
     if loops:
         result["open_loops"] = loops
+    # The strict choice for a type parameter, which trusts nothing.
+    source = re.sub(r"#\[verifier::reject_recursive_types\(\w+\)\]\s*", "", source)
     linked = []
     bodies = []
     markers = list(ATTR.finditer(source))

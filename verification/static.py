@@ -19,7 +19,7 @@ units = {
     "subopt": (6, {"":"first cursor prefix match_key"}),
     "inotify": (7, {"": "number word mask_bits err retry result"}),
     "memadvice": (8, {"": "number signed_word advise_kernel lock_route native_error policy remap_words"}),
-    "mntent": (100, {"": "space stop token fields octal oct_step escaped advance unescape separate option_delim prefix locate"}),
+    "mntent": (100, {"locked": "Locked::enter Held::state_mut Held::leave", "": "space stop token fields octal oct_step escaped advance unescape separate option_delim prefix locate"}),
     "filexfer": (15, {"": "number off_word fd_word copy_args send_args adv_args alloc_args read_args sync_args splice_args tee_args vmsplice_args native_error policy"}),
     "mo": (6, {"":"extent table_room index_offset search_mid step_search pin_room"}),
     "textdomain": (26, {"":"choose_domain domain_count"}),
@@ -43,7 +43,7 @@ units = {
     "namedsem": (39, {"": "error flags mode_for initial span retry_publish retry_existing paired released shm_flags shm_result"}),
     "iconv": (42, {"": "scalar utf8_start continuation second decode_utf8 encode_u8 first_byte word16 pair split_pair budget substituted ucs_scalar page_slot bom16 bom32",
                    "cells": "grid sjis_cell sjis_bytes shift_set kana half_kana big5_column hkscs_cell hangul gb_column gb_linear"}),
-    "random": (43, {"": "degree pack unpack seed_origin advance64 upper_word first_odd seed_image saved_header lcg31 ring_update payload_at"}),
+    "random": (140, {"locked": "Locked::enter Held::state_mut Held::leave", "": "load store ring save seed first srandom initstate setstate random degree pack unpack seed_origin advance64 upper_word first_odd seed_image saved_header lcg31 ring_update payload_at"}),
     "ipc": (12, {"": "error sem_uses_arg sem_count shm_size message_type key_bits"}),
     "avl": (72, {"": ("side depth balanced node_height local_rotation rotate_plan turn twist regrouped measured "
                      "rotate repair insert joined find detach_max thinned thinner erase walk destroy search delete look"),
@@ -267,7 +267,7 @@ units = {
         "usable": "lookup",
         "memory": "Bytes::split Bytes::join Bytes::apart Bytes::into_header Bytes::of_header Bytes::into_value",
         "block": "Block::class Block::whole apart header_of describe owner carve hand_out",
-        "allocator": "obtain allocate allocate_zeroed retire block_for zeros aligned_block release",
+        "allocator": "obtain allocate allocate_zeroed retire block_for zeros aligned_block malloc free",
         "pool": ("Right::lend Right::knows Right::accept slot_fits State::empty State::take State::put Class::new "
                  "Class::configured Class::acquire Class::release fresh publish save_hint acquire search"),
         "resize_tx": "capacity keep_in_place grown_extent grow retire_moved execute reallocate_live",
@@ -383,6 +383,10 @@ trust = {
     ("lock", "proof"): {"live_signed", "live_unsigned"},
     ("lock", "lib"): {"pause"},
     ("lock", "vm"): {"words"},
+    # Memory that is written by the only thread, or by the owner of the lock beside it.
+    ("lock", "alone"): {"Alone", "claim", "Settled", "new", "get", "set"},
+    ("lock", "locked"): {"Inside", "new", "open", "restart"},
+    ("random", "standalone"): {"first"},  # the address of a static object
     ("thread_sync_extra", "standalone"): {"live_once", "Init", "call", "relax", "live_spin", "live_barrier", "doze", "rouse", "name_of"},
     ("sync", "standalone"): {"live", "address", "deadline_of", "pause"},
     ("wait", "normal"): {"live", "address", "relax", "thread", "forget"},
@@ -578,6 +582,7 @@ def check_source(prefix):
                 funcs = [name for _, name in pairs]
             exports = {
                 "alloc": "malloc free",
+                "random": "srandom initstate setstate random",
                 "wintparse": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
                 "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
                 "dup": "strdup strndup",
