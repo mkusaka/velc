@@ -160,7 +160,9 @@ fn unlink(p: &[u8]) -> usize {
 fn close(fd: usize) {
     let _ = raw(3, fd, 0, 0, 0, 0, 0);
 }
-fn unmap(p: usize) {
+/// # Safety
+/// `p` is the address of an entry, and nobody uses the semaphore any more.
+unsafe fn unmap(p: usize) {
     let _ = raw(11, p, SIZE, 0, 0, 0, 0);
 }
 fn open(p: &[u8], f: usize, m: usize) -> usize {
@@ -248,7 +250,8 @@ fn publish(p: &[u8], m: u32, v: u32, exclusive: bool) -> Result<Entry, i32> {
                     0,
                 ));
                 if e != 0 {
-                    unmap(entry.addr);
+                    // SAFETY: nobody knows the new mapping.
+                    unsafe { unmap(entry.addr) };
                     Err(e)
                 } else {
                     Ok(entry)
@@ -302,7 +305,8 @@ fn run_locked(p: &[u8], f: i32, m: u32, v: u32) -> Result<usize, i32> {
     let entry = obtain(p, f, m, v)?;
     for e in &mut *t {
         if e.n != 0 && e.dev == entry.dev && e.ino == entry.ino {
-            unmap(entry.addr);
+            // SAFETY: nobody knows the new mapping; the program gets the old one.
+            unsafe { unmap(entry.addr) };
             e.n = paired(e.n).ok_or(24)?;
             return Ok(e.addr);
         }
@@ -358,7 +362,8 @@ fn close_locked(p: *mut c_void) -> i32 {
             && let Some(n) = released(e.n)
         {
             if n == 0 {
-                unmap(e.addr);
+                // SAFETY: the last reference is closed.
+                unsafe { unmap(e.addr) };
                 *e = FREE;
             } else {
                 e.n = n;

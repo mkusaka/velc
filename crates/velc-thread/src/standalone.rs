@@ -253,7 +253,9 @@ fn wait_kernel(live: &AtomicI32, deadline: *const Timespec, point: bool) -> i32 
     0
 }
 
-fn unmap(base: usize, n: usize) {
+/// # Safety
+/// Nobody uses the `n` bytes at `base` any more.
+unsafe fn unmap(base: usize, n: usize) {
     if n != 0 {
         raw(11, [base, n, 0, 0, 0, 0]);
     }
@@ -263,7 +265,8 @@ fn unmap(base: usize, n: usize) {
 unsafe fn release(p: *mut Thread) {
     let (base, length) = unsafe { mapping(p) };
     vm::wait();
-    unmap(base, length);
+    // SAFETY: the one mapping of a thread that is gone.
+    unsafe { unmap(base, length) };
 }
 /// The one mapping of a thread: its own stack, if it has one, and its record.
 unsafe fn mapping(p: *mut Thread) -> (usize, usize) {
