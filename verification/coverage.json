@@ -8420,6 +8420,7 @@
       "net::wire_comp::wire_ref",
       "net::wire_comp::wire_image",
       "net::wire_comp::append_hint",
+      "net::wire_comp::improved",
       "net::wire_comp::compress",
       "net::wire_comp::remember"
     ],

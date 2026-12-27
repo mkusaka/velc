@@ -246,7 +246,7 @@ units = {
     "sigmask": (24, {"": "__libc_current_sigrtmin __libc_current_sigrtmax empty_word app_signals status_signal mutable_signal signal_index insert remove contains public_word valid_how unite intersect is_empty status_code errno_code queue_head queue_word queue_args group_target"}),
     "dup": (50, {"": "write_duplicate duplicate strdup strndup wide_request", "scans": "given read width fill_byte",
         "caller": "extent loose regroup Room::pointers look put first_end string ended measured limited bytes"}),
-    "net": (199, {
+    "net": (200, {
         "ether": "parse read_address write_address",
         "sockets": "ret install_flags connected",
         "ip": "read_address write_text write4 write6",
@@ -260,7 +260,7 @@ units = {
                    "decimal ipv4 hex_number group_slot expand_plan expand_slot expand_groups overlay_ipv4 "
                    "ipv6 zero_len compression append_at hex_ascii octet_dec text_put dotted_text "
                    "serialize4 serialize6 output_plan"),
-        "wire_comp": "ascii_label text_marks pointer wire_marks label_equal matching extent wire_ref wire_image append_hint remember compress",
+        "wire_comp": "ascii_label text_marks pointer wire_marks label_equal matching extent wire_ref wire_image append_hint remember improved compress",
         "wire_records": "flags choose_index advance header_len record_start next_record following_index get16 get32 skip header layout kind tail spot parse",
     }),
     "dirfd": (178, {
