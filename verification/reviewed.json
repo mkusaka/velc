@@ -1890,7 +1890,7 @@
     ]
   },
   "crates/velc-ldso/src/reloc.rs": {
-    "sha256": "323401d861ab1d3ea501a22e10f53bdd80bfcfd983b7c1e59978232e1a265b67"
+    "sha256": "1be06ed059ff3c9665b2801c6bdfce6270751269000face2f92ecfd51c7c7a8c"
   },
   "crates/velc-ldso/src/relr.rs": {
     "external_bodies": [

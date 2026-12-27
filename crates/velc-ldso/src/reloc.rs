@@ -193,10 +193,13 @@ pub(crate) unsafe fn all(first: *mut Dso) -> Result<(), Stop> {
                 );
             }
             let (lo, hi) = (*p).relro;
-            if lo != hi
-                && mprotect((*p).base.wrapping_add(lo), hi.wrapping_sub(lo), 1) != 0
-                && errno() != 38
-            {
+            // As in musl, the message does not name the error of this call.
+            let before = errno();
+            let sealed = lo == hi
+                || mprotect((*p).base.wrapping_add(lo), hi.wrapping_sub(lo), 1) == 0
+                || errno() == 38;
+            set_errno(before);
+            if !sealed {
                 stop!(
                     c"Error relocating %s: RELRO protection failed: %m",
                     (*p).name
