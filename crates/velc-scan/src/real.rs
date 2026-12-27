@@ -232,23 +232,35 @@ fn joined(ring:&mut Ring,point:i64,negative:bool)->FloatValue
     unsafe {__velc_scan_limbs(&mut ring.x,ring.limbs,ring.part,point,negative,&mut value)};
     value
 }
-/// The number of a whole text.
+/// The long double of a whole text.
 #[verifier::external_body]
+#[inline(always)]
+fn long_double(text:&Token<'_>)->FloatValue
+    requires text.wf()
+{
+    let mut value=FloatValue{mant:0,se:0};
+    // SAFETY: the token has so many bytes with a value.
+    unsafe {__velc_scan_float80(text.room.spot(0).cast_const(),text.len,&mut value)};
+    value
+}
+/// The double or float of a whole text.
+#[verifier::external_body]
+#[inline(always)]
+fn narrower(text:&Token<'_>,double:bool,assigned:bool)->u64
+    requires text.wf()
+{
+    let mut bits=0;
+    // SAFETY: the token has so many bytes with a value.
+    unsafe {__velc_scan_float(text.room.spot(0).cast_const(),text.len,double,assigned,&mut bits)};
+    bits
+}
+/// The number of a whole text.
 #[inline(always)]
 fn convert_text(text:&Token<'_>,size:Size,assigned:bool)->FloatValue
     requires text.wf()
 {
-    let mut value=FloatValue{mant:0,se:0};
-    let (at,n)=(text.room.spot(0).cast_const(),text.len);
-    // SAFETY: the token has so many bytes with a value.
-    unsafe {
-        if size==Size::Extended {
-            __velc_scan_float80(at,n,&mut value);
-        } else {
-            __velc_scan_float(at,n,size==Size::Long,assigned,&mut value.mant);
-        }
-    }
-    value
+    if size==Size::Extended {long_double(text)}
+    else {FloatValue{mant:narrower(text,size==Size::Long,assigned),se:0}}
 }
 /// Convert an item with more digits than a token holds; the last `kept` bytes
 /// of `text` are the first ones, and the very first is not zero. Not inlined, so that other items do not need the

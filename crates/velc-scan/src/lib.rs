@@ -440,9 +440,10 @@ fn directive(f:&[u8],p:&mut usize)->(r:Option<Spec>)
 }
 
 /// The arguments of a call: a pointer for each conversion that stores.
+#[repr(transparent)]
 #[verifier::external_body]
-struct Args<'a>(&'a mut VaList);
-impl<'a> Args<'a> {
+struct Args(VaList);
+impl Args {
     /// The next argument.
     ///
     /// # Safety
@@ -452,19 +453,24 @@ impl<'a> Args<'a> {
         // SAFETY: the contract.
         unsafe {self.0.take()}
     }
-    /// The argument `position` places on, which must not be the last that is taken.
+    /// The same arguments from the next one on.
+    #[verifier::external_body]
+    #[inline(always)]
+    fn again(&self)->Self {Self(self.0)}
+    /// The argument `position` places on, where zero is one. The next one stays next.
     ///
     /// # Safety
     /// The caller gave as many more pointers.
-    #[verifier::external_body]
     unsafe fn numbered(&self,position:u8)->*mut u8 {
-        let mut args=*self.0;
-        for _ in 1..position {
-            // SAFETY: the contract.
-            unsafe {args.take()};
+        let mut args=self.again();
+        let mut i=1;
+        while i<position
+            decreases position-i
+        {
+            unsafe {args.next()};
+            i+=1;
         }
-        // SAFETY: the contract.
-        unsafe {args.take()}
+        unsafe {args.next()}
     }
 }
 
@@ -473,7 +479,7 @@ impl<'a> Args<'a> {
 /// # Safety
 /// The arguments are pointers to what the format names, big enough for each
 /// item, and nobody else uses these objects.
-unsafe fn scan<S:Source>(c:&mut Item<S>,f:&[u8],args:&mut Args<'_>,matches:&mut i32)->Result<(),Fail>
+unsafe fn scan<S:Source>(c:&mut Item<S>,f:&[u8],args:&mut Args,matches:&mut i32)->Result<(),Fail>
     requires f@.len()<usize::MAX,forall|i:int| 0<=i<f@.len() ==> #[trigger] f@[i]!=0
 {
     let mut p:usize=0;
@@ -585,10 +591,10 @@ const _: () = assert!(core::mem::size_of::<FloatValue>() == 16);
 /// `f` is a string and `args` a list of what it names.
 unsafe fn run<S: Source>(source: S, f: *const c_char, args: *mut VaList) -> i32 {
     // SAFETY: the contract.
-    let (f, mut args) = unsafe { (Text::bytes(f.cast()).slice(), Args(&mut *args)) };
+    let (f, args) = unsafe { (Text::bytes(f.cast()).slice(), &mut *args.cast::<Args>()) };
     let mut matches = 0;
     // SAFETY: the contract.
-    let end = unsafe { scan(&mut Item::new(source), f, &mut args, &mut matches) };
+    let end = unsafe { scan(&mut Item::new(source), f, args, &mut matches) };
     fail(matches, end == Err(Fail::Input))
 }
 
