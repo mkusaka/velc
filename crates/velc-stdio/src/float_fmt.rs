@@ -172,7 +172,7 @@ pub(super) fn raise_hex_flags_masked(denormal: bool, fraction: bool) {
     }
     let mut control = 0u16;
     unsafe {
-        core::arch::asm!("fnstcw [{}]",in(reg) &mut control, options(nostack,preserves_flags));
+        core::arch::asm!("fnstcw [{}]",in(reg) &mut control, options(nostack));
     }
     let (load_denormal, raise_precision) = masked_flags(control, denormal, fraction);
     if load_denormal {
@@ -181,7 +181,9 @@ pub(super) fn raise_hex_flags_masked(denormal: bool, fraction: bool) {
         // masked operand status without underflowing or changing controls.
         unsafe {
             core::arch::asm!("fld qword ptr [{}]","fstp st(0)",in(reg) &tiny,
-          options(nostack,preserves_flags));
+            out("st(0)") _, out("st(1)") _, out("st(2)") _, out("st(3)") _,
+            out("st(4)") _, out("st(5)") _, out("st(6)") _, out("st(7)") _,
+            options(nostack));
         }
     }
     if !raise_precision {
@@ -197,7 +199,9 @@ pub(super) fn raise_hex_flags_masked(denormal: bool, fraction: bool) {
             "faddp st(1), st(0)",
             "fstp st(0)",
             tiny=in(reg) &tiny,
-            options(nostack,preserves_flags),
+            out("st(0)") _, out("st(1)") _, out("st(2)") _, out("st(3)") _,
+            out("st(4)") _, out("st(5)") _, out("st(6)") _, out("st(7)") _,
+            options(nostack),
         );
     }
 }
@@ -219,7 +223,7 @@ pub(super) fn raise_hex_flags_masked(_denormal: bool, fraction: bool) {
 pub(super) fn rounding() -> u16 {
     let mut x = 0u16;
     // SysV x87 control word is the rounding source for long-double arithmetic.
-    unsafe { core::arch::asm!("fnstcw [{}]",in(reg) &mut x,options(nostack,preserves_flags)) }
+    unsafe { core::arch::asm!("fnstcw [{}]",in(reg) &mut x,options(nostack)) }
     (x >> 10) & 3
 }
 /// Current rounding in the shared encoding: 0 nearest, 1 down, 2 up, 3 zero.
@@ -234,7 +238,7 @@ pub(super) fn rounding() -> u16 {
 fn wide_signaling_load(bits: u64) {
     let mut control = 0u16;
     unsafe {
-        core::arch::asm!("fnstcw [{}]",in(reg) &mut control,options(nostack,preserves_flags));
+        core::arch::asm!("fnstcw [{}]",in(reg) &mut control,options(nostack));
     }
     if control & 1 == 0 {
         return;
@@ -242,7 +246,10 @@ fn wide_signaling_load(bits: u64) {
     // Only a previously identified binary64 sNaN in the usual masked
     // environment. Don't mutate the control word or MXCSR.
     unsafe {
-        core::arch::asm!("fld qword ptr [{}]","fstp st(0)",in(reg) &bits,options(nostack,preserves_flags));
+        core::arch::asm!("fld qword ptr [{}]","fstp st(0)",in(reg) &bits,
+            out("st(0)") _, out("st(1)") _, out("st(2)") _, out("st(3)") _,
+            out("st(4)") _, out("st(5)") _, out("st(6)") _, out("st(7)") _,
+            options(nostack));
     }
 }
 #[cfg(target_arch = "aarch64")]
@@ -421,14 +428,16 @@ impl Repr {
 fn raise80_invalid() {
     let mut cw = 0u16;
     unsafe {
-        core::arch::asm!("fnstcw [{}]",in(reg) &mut cw,options(nostack,preserves_flags));
+        core::arch::asm!("fnstcw [{}]",in(reg) &mut cw,options(nostack));
         if cw & 1 != 0 {
             core::arch::asm!(
                 "fldz",
                 "fldz",
                 "fdivp st(1), st(0)",
                 "fstp st(0)",
-                options(nostack, preserves_flags)
+                out("st(0)") _, out("st(1)") _, out("st(2)") _, out("st(3)") _,
+                out("st(4)") _, out("st(5)") _, out("st(6)") _, out("st(7)") _,
+                options(nostack)
             );
         }
     }
