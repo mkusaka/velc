@@ -38,51 +38,51 @@ Not in a shipped object: ghost, external-body: 6; ghost, external-spec: 1; test,
 
 | Verus | A | A+B | A+B+D | A+D | B | B+C1 | B+C1+D | B+D | C1 | C1+D | C2 | D | unknown | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| body proven | 409 | 32 | 0 | 18 | 15 | 0 | 0 | 25 | 0 | 0 | 0 | 252 | 45 | 796 |
-| partly | 5 | 2 | 0 | 9 | 7 | 0 | 0 | 2 | 0 | 0 | 0 | 169 | 6 | 200 |
+| body proven | 409 | 32 | 0 | 18 | 29 | 0 | 0 | 25 | 0 | 0 | 0 | 253 | 30 | 796 |
+| partly | 5 | 2 | 0 | 9 | 7 | 0 | 0 | 2 | 0 | 0 | 0 | 175 | 0 | 200 |
 | model only | 0 | 2 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 6 |
-| external_body trusted | 5 | 1 | 0 | 24 | 101 | 0 | 0 | 4 | 8 | 2 | 0 | 289 | 8 | 442 |
+| external_body trusted | 5 | 1 | 0 | 24 | 101 | 0 | 0 | 4 | 8 | 2 | 0 | 294 | 3 | 442 |
 | assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| unverified | 31 | 0 | 1 | 26 | 534 | 37 | 2 | 35 | 178 | 116 | 2 | 2407 | 135 | 3504 |
-| **all** | 450 | 37 | 1 | 78 | 658 | 37 | 2 | 66 | 186 | 118 | 2 | 3119 | 194 | 4948 |
+| unverified | 31 | 0 | 1 | 26 | 536 | 37 | 2 | 35 | 178 | 116 | 2 | 2437 | 103 | 3504 |
+| **all** | 450 | 37 | 1 | 78 | 674 | 37 | 2 | 66 | 186 | 118 | 2 | 3161 | 136 | 4948 |
 
 Whether a proof is possible, against what is proven:
 
 | provable | body proven | partly | model only | external_body trusted | assumption trusted | unverified | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| verus | 526 | 14 | 0 | 50 | 0 | 274 | 864 |
+| verus | 525 | 14 | 0 | 50 | 0 | 276 | 865 |
 | other | 1 | 4 | 4 | 93 | 0 | 678 | 780 |
-| boundary | 269 | 176 | 2 | 291 | 0 | 2327 | 3065 |
-| unknown | 0 | 6 | 0 | 8 | 0 | 225 | 239 |
+| boundary | 270 | 182 | 2 | 296 | 0 | 2357 | 3107 |
+| unknown | 0 | 0 | 0 | 3 | 0 | 193 | 196 |
 
-Provable with Verus and not proven: 338.
+Provable with Verus and not proven: 340.
 
 ## x86_64: unsafe blocks, functions, implementations and extern blocks
 
 | Verus | A | A+B | A+B+D | A+D | B | B+C1 | B+C1+D | B+D | C1 | C1+D | C2 | D | unknown | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| body proven | 357 | 32 | 0 | 18 | 15 | 0 | 0 | 25 | 0 | 0 | 0 | 251 | 45 | 743 |
-| partly | 5 | 2 | 0 | 9 | 8 | 0 | 0 | 2 | 0 | 0 | 0 | 171 | 6 | 203 |
+| body proven | 357 | 32 | 0 | 18 | 29 | 0 | 0 | 25 | 0 | 0 | 0 | 252 | 30 | 743 |
+| partly | 5 | 2 | 0 | 9 | 8 | 0 | 0 | 2 | 0 | 0 | 0 | 177 | 0 | 203 |
 | model only | 0 | 2 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 6 |
-| external_body trusted | 5 | 1 | 0 | 24 | 101 | 0 | 0 | 4 | 8 | 2 | 0 | 276 | 6 | 427 |
+| external_body trusted | 5 | 1 | 0 | 24 | 101 | 0 | 0 | 4 | 8 | 2 | 0 | 281 | 1 | 427 |
 | assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| unverified | 32 | 0 | 1 | 27 | 554 | 37 | 2 | 35 | 178 | 116 | 2 | 2525 | 133 | 3642 |
-| **all** | 399 | 37 | 1 | 79 | 679 | 37 | 2 | 66 | 186 | 118 | 2 | 3225 | 190 | 5021 |
+| unverified | 32 | 0 | 1 | 27 | 556 | 37 | 2 | 35 | 178 | 116 | 2 | 2555 | 101 | 3642 |
+| **all** | 399 | 37 | 1 | 79 | 695 | 37 | 2 | 66 | 186 | 118 | 2 | 3267 | 132 | 5021 |
 
 Whether a proof is possible, against what is proven:
 
 | provable | body proven | partly | model only | external_body trusted | assumption trusted | unverified | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| verus | 473 | 14 | 0 | 50 | 0 | 270 | 807 |
+| verus | 472 | 14 | 0 | 50 | 0 | 272 | 808 |
 | other | 1 | 5 | 4 | 93 | 0 | 701 | 804 |
-| boundary | 269 | 178 | 2 | 278 | 0 | 2445 | 3172 |
-| unknown | 0 | 6 | 0 | 6 | 0 | 226 | 238 |
+| boundary | 270 | 184 | 2 | 283 | 0 | 2475 | 3214 |
+| unknown | 0 | 0 | 0 | 1 | 0 | 194 | 195 |
 
-Provable with Verus and not proven: 334.
+Provable with Verus and not proven: 336.
 
 ## Quality of the ledger
 
-Classes of shipped unsafe code: 2138 by machine (207 of them unknown), 3150 by reading, 50 after an attempted proof.
+Classes of shipped unsafe code: 2080 by machine (149 of them unknown), 3208 by reading, 50 after an attempted proof.
 
 No safety condition is written: unsafe-block 1127, unsafe-extern 197, unsafe-fn 423, unsafe-impl 4.
 
