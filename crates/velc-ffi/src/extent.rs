@@ -11,7 +11,7 @@ use core::marker::PhantomData;
 use vstd::raw_ptr::{ptr_mut_from_data, MemContents, PtrData};
 use vstd::{
     prelude::*,
-    raw_ptr::{ptr_mut_write, PointsTo},
+    raw_ptr::{ptr_mut_write, ptr_ref, PointsTo},
 };
 
 /// Without the verifier the ghost state has no fields.
@@ -180,8 +180,9 @@ impl Extent<u8> {
 
 /// The address of element `i`.
 ///
-/// Trusted: `add` computes it. The array is one object, and the address is inside. The
-/// pinned Verus knows `with_addr` only, which gives slower loops.
+/// Trusted: `add` computes it. The array is one object, and the address is inside. It can
+/// be proven with `with_addr`, the only one that the pinned Verus knows, but then `load`
+/// is slower: the loop of wcsrchr has 8 instructions for an element on AArch64 and not 7.
 #[verifier::external_body]
 #[inline(always)]
 pub(crate) fn element<T>(p: *mut T, i: usize, Tracked(mem): Tracked<&Extent<T>>) -> (r: *mut T)
@@ -195,18 +196,15 @@ pub(crate) fn element<T>(p: *mut T, i: usize, Tracked(mem): Tracked<&Extent<T>>)
 }
 
 /// Element `i`.
-///
-/// Trusted: one plain load. `ptr_ref` of vstd says the same, but it makes a reference,
-/// and the compiler then orders some loops of wcspbrk and wcsstr differently.
-#[verifier::external_body]
 #[inline(always)]
 pub(crate) fn load<T: Copy>(p: *const T, i: usize, Tracked(mem): Tracked<&Extent<T>>,
     Ghost(view): Ghost<Seq<T>>) -> (v: T)
     requires mem.shows(p, view), i < view.len(),
     ensures v == view[i as int],
 {
-    // SAFETY: the precondition.
-    unsafe { p.add(i).read() }
+    proof { use_type_invariant(mem); assert(mem.image()[i as int] == Some(view[i as int])); }
+    let q = element(p as *mut T, i, Tracked(mem));
+    *ptr_ref(q as *const T, Tracked(mem.cells.tracked_borrow(i as int)))
 }
 
 /// Stores into element `i`. Nothing that was known of it before is true of `final(mem)`.

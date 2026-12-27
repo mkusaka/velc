@@ -6,12 +6,7 @@
 //! memory, `memcpy`, `memmove`, `memset`, three system calls, and the read
 //! function of a program.
 use crate::buffer_math::{UNGET, read_front, read_split, write_step};
-use core::{
-    arch::asm,
-    ffi::c_void,
-    ptr::{self, NonNull},
-    slice,
-};
+use core::{arch::asm, ffi::c_void, ptr, slice};
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::{MemContents, PointsTo, PtrData, ptr_mut_from_data};
 use vstd::{
@@ -559,6 +554,23 @@ impl Reader {
     }
 }
 
+/// Bytes that have a value, as a slice.
+///
+/// Trusted: the pinned vstd has nothing for `from_raw_parts`. No object is larger than
+/// `isize::MAX`. The right is borrowed, so nobody changes the bytes meanwhile.
+#[verifier::external_body]
+#[inline(always)]
+fn lent(p: *const u8, n: usize, Tracked(bytes): Tracked<&Bytes>) -> (r: &[u8])
+    requires
+        p@.addr != 0,
+        bytes.holds(p as *mut u8, p@.addr as int, p@.addr + n),
+        bytes.filled(p@.addr as int, p@.addr + n),
+    ensures r@ == bytes.text(p@.addr as int, p@.addr + n),
+{
+    // SAFETY: the precondition.
+    unsafe { slice::from_raw_parts(p, n) }
+}
+
 impl Buffer {
     /// Holds for every buffer between two calls.
     #[verifier::type_invariant]
@@ -577,30 +589,6 @@ impl Buffer {
             pending: bytes.text(c.wbase@.addr as int, c.wpos@.addr as int),
             room: c.wend@.addr - c.wpos@.addr,
             capacity: c.size as int,
-        }
-    }
-
-    /// What `slice::from_raw_parts` asks for: values one after the other in
-    /// memory of the buffer, at an address that is not null.
-    proof fn is_a_slice(tracked &self)
-        ensures
-            self.c.rpos@.addr != self.c.rend@.addr ==> {
-                &&& self.c.rpos@.addr != 0 && self.c.rpos@.addr + self@.unread.len() == self.c.rend@.addr
-                &&& forall|i: int| 0 <= i < self@.unread.len() ==> {
-                    let one = #[trigger] self.bytes@.at[self.c.rpos@.addr + i];
-                    &&& self.bytes@.at.dom().contains(self.c.rpos@.addr + i)
-                    &&& one.ptr() == there(self.c.rpos, self.c.rpos@.addr + i)
-                    &&& one.is_init() && one.value() == self@.unread[i]
-                }
-            },
-    {
-        use_type_invariant(self);
-        if self.c.rpos@.addr != self.c.rend@.addr {
-            assert forall|i: int| 0 <= i < self@.unread.len() implies
-                self.bytes@.at.dom().contains(self.c.rpos@.addr + i)
-                && (#[trigger] self.bytes@.at[self.c.rpos@.addr + i]).ptr() == there(self.c.rpos, self.c.rpos@.addr + i) by {
-                assert(self.bytes@.at.dom().contains(self.c.rpos@.addr + i));
-            }
         }
     }
 
@@ -1326,21 +1314,16 @@ impl Buffer {
     }
 
     /// The unread bytes.
-    #[verifier::external_body]
     #[inline(always)]
     pub fn peek(&self) -> (r: &[u8])
         ensures r@ == self@.unread,
     {
+        proof { use_type_invariant(self); }
         let n = self.c.rend.addr() - self.c.rpos.addr();
-        let start = if n == 0 {
-            NonNull::dangling().as_ptr()
-        } else {
-            self.c.rpos
-        };
-        // SAFETY: `is_a_slice` proves that the bytes are there and have a value.
-        // No object is larger than `isize::MAX`. The result borrows the buffer,
-        // so nothing changes the bytes meanwhile.
-        unsafe { slice::from_raw_parts(start, n) }
+        // A window that is not in use is null, which no slice may be.
+        let r: &[u8] = if n == 0 { &[] } else { lent(self.c.rpos, n, Tracked(self.bytes.borrow())) };
+        proof { assert(r@ =~= self@.unread); }
+        r
     }
 }
 

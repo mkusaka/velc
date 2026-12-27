@@ -23,18 +23,14 @@ pub(super) open spec fn result(c: &Span, r: i32) -> bool {
          r == (c.image())(c.d()+i).bits as int - (c.image())(c.s()+i).bits as int)
 }
 
-/// Byte p of each range. Trusted: two loads.
-#[verifier::external_body]
+/// Byte p of each range.
 #[inline(always)]
 unsafe fn both(c: &Span, p: usize) -> (r: (u8, u8))
     requires c.compares(), p < c.n
     ensures r.0 == (c.image())(c.d() + p).bits, r.1 == (c.image())(c.s() + p).bits
 {
     // SAFETY: both bytes are readable.
-    unsafe {
-        let (a, b) = (c.dst.add(p), c.src.add(p));
-        (raw::byte(a), raw::byte(b))
-    }
+    unsafe { (observed(c, p, true), observed(c, p, false)) }
 }
 
 /// Two bytes of each range, combined so that equal bytes give zero.
