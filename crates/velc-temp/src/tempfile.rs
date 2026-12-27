@@ -1,8 +1,11 @@
-use crate::checks::{self, Span};
+#[cfg(verus_keep_ghost)]
+use crate::checks::Span;
+use crate::{caller::Room, checks};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
+use vstd::prelude::*;
 
 unsafe extern "C" {
     fn __errno_location() -> *mut c_int;
@@ -20,9 +23,12 @@ unsafe extern "C" {
     fn mkdir(path: *const c_char, mode: u32) -> c_int;
 }
 
+/// # Safety
+/// `buf` is writable for `n` bytes.
 #[inline(always)]
-pub(crate) fn raw_random(buf: *mut u8, n: usize, flags: u32) -> usize {
+pub(crate) unsafe fn raw_random(buf: *mut u8, n: usize, flags: u32) -> usize {
     let r;
+    // SAFETY: the kernel writes to these bytes only.
     unsafe {
         #[cfg(target_arch = "x86_64")]
         asm!("syscall",inlateout("rax") checks::SYS_GETRANDOM=>r,in("rdi") buf,
@@ -42,16 +48,6 @@ pub(crate) fn raw_random(buf: *mut u8, n: usize, flags: u32) -> usize {
     }
     r
 }
-#[inline(always)]
-fn errno(e: c_int) -> c_int {
-    unsafe { __errno_location().write(e) };
-    -1
-}
-#[inline(always)]
-fn last_errno() -> c_int {
-    unsafe { __errno_location().read() }
-}
-
 /// # Safety
 /// buf is writable for n bytes if the call requests nonzero output.
 #[cfg_attr(not(test), unsafe(no_mangle))]
@@ -76,10 +72,33 @@ pub unsafe extern "C" fn getrandom(buf: *mut c_void, n: usize, flags: u32) -> is
     }
 }
 
+verus! {
+
+#[verifier::external_body]
+#[inline(always)]
+fn errno(e: c_int) -> (r: c_int)
+    ensures r == -1,
+{
+    // SAFETY: errno of this thread.
+    unsafe { __errno_location().write(e) };
+    -1
+}
+
+/// errno of this thread. Nothing is claimed about its value.
+#[verifier::external_body]
+#[inline(always)]
+fn last_errno() -> c_int {
+    // SAFETY: errno of this thread.
+    unsafe { __errno_location().read() }
+}
+
+/// Fills the room with random bytes, or returns -1 and sets errno.
 #[inline]
-unsafe fn fill(buf: *mut u8, n: usize) -> c_int {
-    let gathered = unsafe { crate::entropy::gather(buf, n) };
-    let _accepted = gathered.done;
+fn fill(mut room: Room<'_, u8>) -> (r: c_int)
+    requires room.all().len() <= checks::ENTROPY_CAP,
+    ensures r == 0 || r == -1,
+{
+    let gathered = crate::entropy::gather(&mut room);
     if gathered.errno != 0 {
         return errno(gathered.errno);
     }
@@ -89,77 +108,117 @@ unsafe fn fill(buf: *mut u8, n: usize) -> c_int {
     0
 }
 
+/// The last byte is a zero, so it is a string for C.
+pub open spec fn text(t: Seq<u8>) -> bool {
+    t.len() > 0 && t.last() == 0
+}
+
+/// The string of a C caller with the zero at its end.
+///
+/// # Safety
+/// `at` is a string that may be written, and nobody else uses it during `'a`.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn writable<'a>(at: *mut c_char) -> (r: &'a mut [u8])
+    requires at@.addr != 0,
+    ensures text(r@),
+{
+    // SAFETY: the contract.
+    unsafe { core::slice::from_raw_parts_mut(at.cast(), strlen(at) + 1) }
+}
+
+/// What a call makes, with flags of open for a file.
+pub enum Create {
+    File(c_int),
+    Dir,
+}
+
+/// Makes the file or directory with this name. The result may be anything.
+#[verifier::external_body]
+#[inline(always)]
+fn attempt(name: &[u8], kind: &Create) -> c_int
+    requires text(name@),
+{
+    let name = name.as_ptr().cast();
+    // SAFETY: the name is a string.
+    match *kind {
+        Create::File(flags) => unsafe { open(name, flags, checks::FILE_MODE) },
+        Create::Dir => unsafe { mkdir(name, checks::DIR_MODE) },
+    }
+}
+
+/// These are the same bytes except in the span.
+pub open spec fn around(a: Seq<u8>, b: Seq<u8>, span: Span) -> bool {
+    a.len() == b.len() && forall|i: int| 0 <= i < a.len() && !(span.start <= i < span.end) ==> #[trigger] a[i] == b[i]
+}
+
+/// Puts names into the template until one is new. After a failure the template is as it was.
+fn temporary(template: &mut [u8], suffix: c_int, kind: Create) -> (r: c_int)
+    requires text(old(template)@),
+    ensures
+        text(final(template)@),
+        r < 0 ==> final(template)@ == old(template)@,
+        r >= 0 ==> exists|span: Span| #![trigger checks::marked(old(template)@, span)] {
+            &&& checks::marked(old(template)@, span) && around(final(template)@, old(template)@, span)
+            &&& span.start + checks::WIDTH == span.end && span.end + suffix + 1 == old(template)@.len()
+        },
+{
+    let ghost before = template@;
+    let span = match checks::template_span(template.len() - 1, suffix) {
+        Some(span) if checks::placeholders(template, &span) => span,
+        _ => return errno(checks::EINVAL),
+    };
+    let mut attempts = checks::ATTEMPT_MAX;
+    loop
+        invariant
+            text(template@), text(before), around(template@, before, span), checks::marked(before, span),
+            before == old(template)@,
+            span.start + checks::WIDTH == span.end, suffix >= 0, span.end + suffix + 1 == before.len(),
+            1 <= attempts <= checks::ATTEMPT_MAX,
+        decreases attempts,
+    {
+        let mut seed = [0u8; checks::WIDTH];
+        if fill(Room::over(&mut seed)) == 0 {
+            let name = checks::name_letters(&seed);
+            checks::replace(template, &span, &name);
+            let r = attempt(template, &kind);
+            if r >= 0 {
+                return r;
+            }
+            if let Some(left) = checks::retry(attempts, last_errno()) {
+                attempts = left;
+                continue;
+            }
+        }
+        checks::replace(template, &span, &checks::MARKS);
+        assert(template@ =~= before);
+        return -1;
+    }
+}
+
+}
+
+/// # Safety
+/// template is null or a writable string that nobody else uses during the call.
+#[inline]
+unsafe fn create(template: *mut c_char, suffix: c_int, kind: Create) -> c_int {
+    if template.is_null() {
+        return errno(checks::EINVAL);
+    }
+    // SAFETY: the contract.
+    temporary(unsafe { writable(template) }, suffix, kind)
+}
+
 /// # Safety
 /// buf is writable for n bytes on a valid-size successful call. A zero
 /// length is a no-op and does not dereference buf.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn getentropy(buf: *mut c_void, n: usize) -> c_int {
-    unsafe { fill(buf.cast(), n) }
-}
-
-#[inline]
-unsafe fn slot(template: *mut c_char, suffix: c_int) -> Option<(usize, Span)> {
-    if template.is_null() {
-        return None;
+    if !checks::allow_entropy(n) {
+        return errno(checks::EIO);
     }
-    let n = unsafe { strlen(template) };
-    let span = checks::template_span(n, suffix)?;
-    let scratch = unsafe {
-        template
-            .cast::<u8>()
-            .add(span.start)
-            .cast::<[u8; checks::WIDTH]>()
-            .read()
-    };
-    if !checks::placeholders(&scratch) {
-        return None;
-    }
-    Some((n, span))
-}
-
-#[inline]
-unsafe fn overwrite(template: *mut c_char, n: usize, span: &Span, name: &[u8; checks::WIDTH]) {
-    // C caller owns a writable NUL-terminated template. The verified span
-    // lies strictly inside its non-NUL prefix and precedes the exact suffix.
-    let bytes = unsafe { core::slice::from_raw_parts_mut(template.cast::<u8>(), n) };
-    checks::replace(bytes, span, name);
-}
-
-enum Create {
-    File(c_int),
-    Dir,
-}
-
-fn attempt(template: *const c_char, kind: &Create) -> c_int {
-    match *kind {
-        Create::File(flags) => unsafe { open(template, flags, checks::FILE_MODE) },
-        Create::Dir => unsafe { mkdir(template, checks::DIR_MODE) },
-    }
-}
-
-unsafe fn temporary(template: *mut c_char, suffix: c_int, kind: Create) -> c_int {
-    let Some((n, span)) = (unsafe { slot(template, suffix) }) else {
-        return errno(checks::EINVAL);
-    };
-    let mut attempts = checks::ATTEMPT_MAX;
-    loop {
-        let mut seed = [0u8; checks::WIDTH];
-        if unsafe { fill(seed.as_mut_ptr(), seed.len()) } != 0 {
-            unsafe { overwrite(template, n, &span, b"XXXXXX") };
-            return -1;
-        }
-        let name = checks::name_letters(&seed);
-        unsafe { overwrite(template, n, &span, &name) };
-        let r = attempt(template, &kind);
-        if r >= 0 {
-            return r;
-        }
-        let Some(left) = checks::retry(attempts, last_errno()) else {
-            unsafe { overwrite(template, n, &span, b"XXXXXX") };
-            return -1;
-        };
-        attempts = left;
-    }
+    // SAFETY: the contract.
+    fill(unsafe { Room::new(buf.cast(), n) })
 }
 
 /// # Safety
@@ -170,7 +229,7 @@ pub unsafe extern "C" fn __mkostemps(template: *mut c_char, suffix: c_int, flags
     let Some(flags) = checks::open_flags(flags) else {
         return errno(checks::EINVAL);
     };
-    unsafe { temporary(template, suffix, Create::File(flags)) }
+    unsafe { create(template, suffix, Create::File(flags)) }
 }
 /// # Safety
 /// template is a writable NUL-terminated string.
@@ -194,7 +253,7 @@ pub unsafe extern "C" fn mkstemps(template: *mut c_char, suffix: c_int) -> c_int
 /// template is a writable NUL-terminated string.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn mkdtemp(template: *mut c_char) -> *mut c_char {
-    if unsafe { temporary(template, 0, Create::Dir) } == 0 {
+    if unsafe { create(template, 0, Create::Dir) } == 0 {
         template
     } else {
         ptr::null_mut()

@@ -201,7 +201,7 @@ units = {
         "plan": "ceil floor gnu_step sysv_step tls_below tls_place within",
         "machine": "bare first_slot meaning",
     }),
-    "temp": (34, {"entropy": "gather", "checks": ("raw_errno allow_entropy window entropy_step template_span placeholders "
+    "temp": (92, {"tempfile": "fill temporary", "entropy": "gather", "checks": ("raw_errno allow_entropy window entropy_step template_span placeholders "
                               "letter name_letters replace open_flags retry")}),
     "timezone": (82, {"tzif": ("capacity read_be r_guard byte block layout time_at event_kind kind "
                                   "validate_events upper_bound historical_wall_band"), "": ("wall_to_utc peek digit low32 next_digit number skip off alpha designation parse_rule parse rule_text "
@@ -373,7 +373,9 @@ trust = {
     ("wait", "cond"): {"store_at", "subtract_at"},
     # Images as the kernel mapped them, address space that nobody else has, and C strings.
     ("temp", "entropy"): {"kernel_fill"},
-    ("jump", "standalone"): {"kernel_mask", "resume"},
+    # errno, the string of the C caller, open and mkdir.
+    ("temp", "tempfile"): {"errno", "last_errno", "writable", "attempt"},
+    ("jump", "standalone"): {"mask_address", "kernel_mask", "resume"},
     ("pie","standalone"): {"header", "program", "dynamic", "relocation", "packed", "adjust", "publish", "seal"},
     ("dup","standalone"): {"allocate"},
     ("env","decisions"): {"environment", "enlarge"},  # what environ has, and realloc

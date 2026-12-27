@@ -1,3 +1,4 @@
+use crate::caller::at;
 use vstd::prelude::*;
 
 verus! {
@@ -9,6 +10,9 @@ pub const EIO:i32=5;
 pub const EINTR:i32=4;
 pub const EEXIST:i32=17;
 pub const EINVAL:i32=22;
+/// What a template has where the name comes.
+#[allow(clippy::byte_char_slices)] // Verus does not know the bytes of a literal.
+pub const MARKS:[u8;WIDTH]=[b'X',b'X',b'X',b'X',b'X',b'X'];
 pub const O_ACCMODE:i32=0x200003; // musl 03|O_PATH
 pub const O_RDWR:i32=2;
 pub const O_CREAT:i32=64;
@@ -87,11 +91,21 @@ pub fn template_span(n:usize,suffix:i32)->(r:Option<Span>)
     }
 }
 
+/// The six bytes of the span are all `X`.
+pub open spec fn marked(t:Seq<u8>,span:Span)->bool {
+    forall|i:int| span.start<=i<span.end ==> #[trigger] t[i]==b'X'
+}
+
 #[inline(always)]
-pub fn placeholders(t:&[u8;WIDTH])->(r:bool)
-    ensures r <==> (forall|i:int| 0<=i<WIDTH ==> #[trigger] t@[i]==b'X'),
+pub fn placeholders(t:&[u8],span:&Span)->(r:bool)
+    requires span.start as int+WIDTH as int==span.end as int, span.end<=t.len(),
+    ensures r <==> marked(t@,*span),
 {
-    t[0]==b'X' && t[1]==b'X' && t[2]==b'X' && t[3]==b'X' && t[4]==b'X' && t[5]==b'X'
+    let p=span.start;
+    let t:[u8;WIDTH]=[*at(t,p),*at(t,p+1),*at(t,p+2),*at(t,p+3),*at(t,p+4),*at(t,p+5)];
+    let ok=t[0]==b'X' && t[1]==b'X' && t[2]==b'X' && t[3]==b'X' && t[4]==b'X' && t[5]==b'X';
+    assert(ok ==> forall|j:int| 0<=j<WIDTH ==> #[trigger] t@[j]==b'X');
+    ok
 }
 
 #[inline(always)]
