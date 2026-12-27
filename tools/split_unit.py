@@ -15,10 +15,11 @@ default visibility. They are private to velc, so every member hides them.
 usage: split_unit.py ARCHIVE OBJECT...   makes the archive with ar; the units are the names of the objects
 
 Section contents are copied unchanged. A relocation against a local symbol of
-another member goes through a hidden symbol at the start of that section. The
-split is a trusted build step: `split` checks that each section is placed and
-that no relocation is lost, archive_check.py compares the result with the objects,
-and the archive tests exercise it.
+another member goes through a hidden symbol at the same place, and keeps its
+addend: in the global offset table an addend counts from the slot, not from the
+symbol. The split is a trusted build step: `split` checks that each section is
+placed and that no relocation is lost, archive_check.py compares the result with
+the objects, and the archive tests exercise it.
 """
 import collections
 import pathlib
@@ -217,13 +218,13 @@ def split(unit, blob, hooks=frozenset(), serve=True):
         while more := set().union(*(targets[i] for i in own)) & fallback - set(own):
             own += sorted(more)
     placed, moved, result = set(), 0, {}
-    entry = {}  # sections that other members reach through a hidden symbol
+    entry = collections.defaultdict(dict)  # {section: {place: hidden symbol}} that other members reach
     for own in members.values():
         for i in own:
             for r in o.relas[i]:
                 s = o.symbols[r.symbol]
                 if s.bind == LOCAL and s.shndx != UNDEF and s.shndx not in own:
-                    entry[s.shndx] = f"__velc_{unit}_section_{s.shndx}"
+                    entry[s.shndx][s.value] = f"__velc_{unit}_section_{s.shndx}" + (f"_{s.value:x}" if s.value else "")
     for key, own in members.items():
         number = {i: n + 1 for n, i in enumerate(own)}
         symbols, sections = {}, []
@@ -232,7 +233,8 @@ def split(unit, blob, hooks=frozenset(), serve=True):
                 symbols[n] = s._replace(shndx=number[s.shndx])
         for i in own:
             if i in entry and owner[i] == key:
-                symbols["entry", i] = Symbol(entry[i], GLOBAL, T_NOTYPE, HIDDEN, number[i], 0, 0)
+                for value, name in entry[i].items():
+                    symbols["entry", i, value] = Symbol(name, GLOBAL, T_NOTYPE, HIDDEN, number[i], value, 0)
 
         def translate(relas):
             out = []
@@ -246,9 +248,9 @@ def split(unit, blob, hooks=frozenset(), serve=True):
                     symbols[r.symbol] = Symbol(s.name, bind, T_NOTYPE, s.other, UNDEF, 0, 0)
                     out.append(r)
                 else:
-                    name = entry[s.shndx]
-                    symbols["far", s.shndx] = Symbol(name, GLOBAL, T_NOTYPE, HIDDEN, UNDEF, 0, 0)
-                    out.append(r._replace(symbol=("far", s.shndx), addend=r.addend + s.value))
+                    far = "far", s.shndx, s.value
+                    symbols[far] = Symbol(entry[s.shndx][s.value], GLOBAL, T_NOTYPE, HIDDEN, UNDEF, 0, 0)
+                    out.append(r._replace(symbol=far))
             return out
         for i in own:
             s = o.sections[i]
