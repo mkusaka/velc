@@ -2376,12 +2376,12 @@
     "classification": "checked-logic",
     "anchors": [
       "env::decisions::name",
-      "env::decisions::length",
       "env::decisions::matches",
       "env::decisions::append_size",
-      "env::decisions::first",
-      "env::decisions::replace_entry",
-      "env::decisions::prepare_append"
+      "env::decisions::Vector::first",
+      "env::decisions::Vector::replace",
+      "env::decisions::Vector::append",
+      "env::decisions::assemble"
     ],
     "property": "Key boundaries, first matching slot, allocation arithmetic, exact slot replacement and append with retained prefix and NUL.",
     "trust": "Readable external vectors and strings, raw byte and slot accesses, allocator operations, publication of environ; initial thread only.",
@@ -2395,7 +2395,7 @@
     "anchors": [
       "env::decisions::name",
       "env::decisions::matches",
-      "env::decisions::compact"
+      "env::decisions::Vector::compact"
     ],
     "property": "Stable compaction across all matching keys, exact terminator and unread tail preservation.",
     "trust": "Readable external vectors and strings, raw byte and slot accesses, allocator operations, publication of environ; initial thread only.",
@@ -2407,7 +2407,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "env::decisions::vector_len"
+      "env::decisions::Vector::count"
     ],
     "property": "Number of entries that are given back, not the release itself.",
     "trust": "Readable external vectors and strings, raw byte and slot accesses, allocator operations, publication of environ; initial thread only.",
@@ -4677,7 +4677,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "regex::block::give_back",
+      "regex::heap::give_back",
       "regex::object::Owned::free",
       "regex::object::Owned::take"
     ],
@@ -12235,8 +12235,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "regex::block::fresh",
-      "regex::block::give_back",
+      "regex::heap::fresh",
+      "regex::heap::give_back",
       "regex::block::grow",
       "regex::bounds::accum",
       "regex::bounds::char_advance",
@@ -12260,7 +12260,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "regex::block::give_back",
+      "regex::heap::give_back",
       "regex::block::grow",
       "regex::bounds::char_advance",
       "regex::bounds::grown",
