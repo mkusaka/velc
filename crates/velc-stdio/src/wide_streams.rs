@@ -1,6 +1,6 @@
 //! Wide characters on streams, in the encoding that the first fwide fixed.
 #![allow(clippy::manual_range_contains, clippy::question_mark)]
-use super::super::caller::{Room, head};
+use super::super::caller::{Room, at, at_mut, head};
 use super::*;
 use vstd::prelude::*;
 unsafe extern "C" {
@@ -101,7 +101,7 @@ impl Piece {
             invariant i<=text.len(),self.used+text.len()<=1024,self.used==old(self).used,
             decreases text.len()-i,
         {
-            self.bytes[self.used+i]=text[i];
+            *at_mut(&mut self.bytes,self.used+i)=*at(text,i);
             i+=1;
         }
         self.used+=text.len();
