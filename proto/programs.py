@@ -59,7 +59,7 @@ for side, lib in sides.items():
 print("== instructions of the processor in user mode")
 compile("count")
 rows = {}
-for side in sides:
+for side in [s for s in ("musl", "present", "proto", "inline") if s in sides]:
     exe, done = link("count", side)
     if done.returncode:
         sys.exit(done.stderr)
@@ -76,13 +76,15 @@ for case, row in rows.items():
 print("== another crate with the name velc_mutex and a function mutex_lock")
 flags = ["-Cpanic=abort", "-Copt-level=3", "-Ccodegen-units=1", "--edition=2024"]
 for what, more in (("without -Cmetadata", []), ("with -Cmetadata", ["-Cmetadata=other"])):
-    done = run("rustc", "--crate-name", "velc_mutex", "--crate-type=staticlib", *flags, *more, "-o", work / "foreign.a", HERE / "foreign.rs")
-    if done.returncode:
-        sys.exit(done.stderr)
+    for line in (["--crate-name", "velc_mutex", "--crate-type=lib", *more, "-o", work / "libvelc_mutex.rlib", HERE / "foreign_lib.rs"],
+                 ["--crate-name", "foreign", "--crate-type=staticlib", "--extern", f"velc_mutex={work / 'libvelc_mutex.rlib'}", "-o", work / "foreign.a", HERE / "foreign.rs"]):
+        done = run("rustc", *flags, *line)
+        if done.returncode:
+            sys.exit(done.stderr)
     compile("foreign")
     names = [line.split()[-1] for line in run("nm", "-g", "--defined-only", work / "foreign.a").stdout.splitlines() if "mutex_lock" in line]
     print(what, names)
-    for side in sides:
+    for side in ("musl", "present", "proto", "renamed", "meta"):
         for order in ("before", "after"):
             lib = sides[side]
             parts = [work / "foreign.a", lib / "libc.a"] if order == "before" else [lib / "libc.a", work / "foreign.a", lib / "libc.a"]
@@ -97,20 +99,24 @@ target = f"{os.uname().machine}-unknown-linux-musl"
 if run("rustup", "target", "add", target).returncode:
     print("no std for", target)
 else:
+    # The unwinder that Rust brings for musl; the one of this gcc needs glibc.
+    root = pathlib.Path(run("rustc", "--print", "sysroot").stdout.strip()) / "lib/rustlib" / target / "lib/self-contained"
+    unwind = root / "libunwind.a"
+    print("   from Rust:", *(p.name for p in root.glob("*")))
     for side, lib in sides.items():
         ends = ([lib / "crti.o"], [lib / "crtn.o"]) if (lib / "crti.o").exists() else ([], [])
         script = work / "cc"
         # The linker of rustc gets the objects, and our C library in the place of its own.
         script.write_text("#!/usr/bin/env python3\nimport subprocess, sys\n"
                           "args = [a for a in sys.argv[1:] if a not in ('-lc', '-lgcc_eh', '-lgcc', '-static-pie', '-lunwind')]\n"
-                          f"line = ['gcc', '-static', '-no-pie', '-nostdlib', {str(lib / 'crt1.o')!r}, *{[str(e) for e in ends[0]]!r}, *args, '-Wl,--start-group', {str(lib / 'libc.a')!r}, '-lgcc', '-lgcc_eh', '-Wl,--end-group', *{[str(e) for e in ends[1]]!r}]\n"
+                          f"line = ['gcc', '-static', '-no-pie', '-nostdlib', {str(lib / 'crt1.o')!r}, *{[str(e) for e in ends[0]]!r}, *args, '-Wl,--start-group', {str(lib / 'libc.a')!r}, '-lgcc', {str(unwind)!r}, '-Wl,--end-group', *{[str(e) for e in ends[1]]!r}]\n"
                           "sys.exit(subprocess.run(line).returncode)\n")
         script.chmod(0o755)
         exe = work / f"std-{side}"
         done = run("rustc", f"--target={target}", "--edition=2024", "-Copt-level=2", "-Crelocation-model=static", "-Clink-self-contained=no", "-Ctarget-feature=+crt-static",
                    f"-Clinker={script}", "-o", exe, HERE / "std.rs")
         if done.returncode:
-            print("  ", side, "no link:", done.stderr[-700:])
+            print("  ", side, "no link:", [line for line in done.stderr.splitlines() if "undefined" in line or "multiple" in line][:6])
         else:
             got = run("timeout", "20", exe)
             print("  ", side, "exit", got.returncode, got.stdout.strip(), got.stderr[-200:])

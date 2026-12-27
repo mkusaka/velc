@@ -44,7 +44,10 @@ def read(archive):
             long = data
         elif name != "/":
             name = long[int(name[1:]):].split(b"/\n")[0].decode() if name[0] == "/" else name.rstrip("/")
-            o = split_unit.Object(data)
+            try:
+                o = split_unit.Object(data)
+            except StopIteration:  # an object without symbols
+                continue
             real = [s for s in o.symbols if s.bind != split_unit.LOCAL]
             out.append((name, {s.name: s.bind == split_unit.GLOBAL for s in real if s.shndx}, {s.name: s.bind == split_unit.GLOBAL for s in real if not s.shndx}))
     return out
@@ -116,6 +119,10 @@ def main():
             if set(calls[0]) != set(calls[1]):
                 used.append((own, *(sorted(set(p) - set(q)) for p, q in (calls, calls[::-1]))))
         print("   the library calls the public name, not the same as with musl:", len(used))
+        if a is not rest[0]:
+            print("   these are not those of the first:", [u for u, w in zip(used, first) if (u[0], u[2]) != (w[0], w[2])], len(first))
+            continue
+        first = used
         for own, m, v in used:
             print("     ", own, "| with musl only from", len(m), *m[:6], "| with velc only from", len(v), *v[:6])
     # Real links of the pairs inside.
