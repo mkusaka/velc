@@ -22,7 +22,7 @@ Made by `tools/ledger/ledger.py` from [the ledger](trust-ledger.tsv); do not edi
 | unsafe-extern | 180 | 11 | 8 | 191 | 188 |
 | unsafe-fn | 1525 | 109 | 71 | 1634 | 1596 |
 | unsafe-impl | 11 | 0 | 0 | 11 | 11 |
-| **all** | 5675 | 421 | 747 | 6096 | 6422 |
+| **all** | 5689 | 421 | 746 | 6110 | 6435 |
 
 | unsafe keyword only | common | only aarch64 | only x86_64 | aarch64 | x86_64 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -38,8 +38,8 @@ Not in a shipped object: ghost, external-body: 6; ghost, external-spec: 1; test,
 
 | Verus | A | A+B | A+B+D | A+C1+D | A+D | B | B+C1 | B+C1+D | B+D | C1 | C1+D | C2 | D | unknown | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| body proven | 411 | 32 | 0 | 0 | 24 | 50 | 0 | 0 | 28 | 0 | 0 | 0 | 308 | 0 | 853 |
-| partly | 5 | 2 | 0 | 0 | 2 | 6 | 0 | 0 | 2 | 0 | 0 | 0 | 135 | 1 | 153 |
+| body proven | 411 | 32 | 0 | 0 | 24 | 50 | 0 | 0 | 28 | 0 | 0 | 0 | 311 | 1 | 857 |
+| partly | 5 | 2 | 0 | 0 | 2 | 6 | 0 | 0 | 2 | 0 | 0 | 0 | 132 | 0 | 149 |
 | model only | 0 | 2 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 6 |
 | external_body trusted | 6 | 1 | 0 | 0 | 24 | 101 | 0 | 0 | 4 | 8 | 0 | 0 | 299 | 0 | 443 |
 | assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -50,10 +50,10 @@ Whether a proof is possible, against what is proven:
 
 | provable | body proven | partly | model only | external_body trusted | assumption trusted | unverified | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| verus | 521 | 11 | 0 | 51 | 0 | 278 | 861 |
+| verus | 522 | 11 | 0 | 51 | 0 | 278 | 862 |
 | other | 3 | 3 | 4 | 93 | 0 | 714 | 817 |
-| boundary | 329 | 138 | 2 | 299 | 0 | 2427 | 3195 |
-| unknown | 0 | 1 | 0 | 0 | 0 | 84 | 85 |
+| boundary | 332 | 135 | 2 | 299 | 0 | 2427 | 3195 |
+| unknown | 0 | 0 | 0 | 0 | 0 | 84 | 84 |
 
 Provable with Verus and not proven: 340.
 
@@ -61,8 +61,8 @@ Provable with Verus and not proven: 340.
 
 | Verus | A | A+B | A+B+D | A+C1+D | A+D | B | B+C1 | B+C1+D | B+D | C1 | C1+D | C2 | D | unknown | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| body proven | 359 | 32 | 0 | 0 | 24 | 50 | 0 | 0 | 28 | 0 | 0 | 0 | 308 | 2 | 803 |
-| partly | 5 | 2 | 0 | 0 | 2 | 7 | 0 | 0 | 2 | 0 | 0 | 0 | 137 | 1 | 156 |
+| body proven | 359 | 32 | 0 | 0 | 24 | 50 | 0 | 0 | 28 | 0 | 0 | 0 | 311 | 3 | 807 |
+| partly | 5 | 2 | 0 | 0 | 2 | 7 | 0 | 0 | 2 | 0 | 0 | 0 | 134 | 0 | 152 |
 | model only | 0 | 2 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 6 |
 | external_body trusted | 6 | 1 | 0 | 0 | 24 | 101 | 0 | 0 | 4 | 8 | 0 | 0 | 282 | 0 | 426 |
 | assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -73,10 +73,10 @@ Whether a proof is possible, against what is proven:
 
 | provable | body proven | partly | model only | external_body trusted | assumption trusted | unverified | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| verus | 470 | 11 | 0 | 51 | 0 | 274 | 806 |
+| verus | 471 | 11 | 0 | 51 | 0 | 274 | 807 |
 | other | 3 | 4 | 4 | 93 | 0 | 732 | 836 |
-| boundary | 330 | 140 | 2 | 282 | 0 | 2548 | 3302 |
-| unknown | 0 | 1 | 0 | 0 | 0 | 87 | 88 |
+| boundary | 333 | 137 | 2 | 282 | 0 | 2548 | 3302 |
+| unknown | 0 | 0 | 0 | 0 | 0 | 87 | 87 |
 
 Provable with Verus and not proven: 336.
 
