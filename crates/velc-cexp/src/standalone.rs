@@ -37,13 +37,17 @@ fn route64(x:u64,y:u64)->(r:u32)
  }else {let h=x>>32;if h<0x40862e42 {return 6;}
  if h>0x4096b8e4 {6}else{5}}
 }
+/// Biased exponents of two factors whose product is `2^(e+k-2*bias)`, which is
+/// `2^-1` for the smallest arguments of csinh and ccosh that come here.
 fn scale(e:u32,bias:u32,k:u32)->(r:(u32,u32))
- requires e+k>=2*bias,e+k<=4*bias, bias>=2,bias<=1023,k<=1799,e<=2046,
- ensures r.0+r.1==e+k, bias<=r.0<=r.1<=2*bias, r.1-r.0<=1,
+ requires e+k+1>=2*bias,e+k<=4*bias, bias>=2,bias<=1023,k<=1799,e<=2046,
+ ensures r.0+r.1==e+k, bias-1<=r.0<=r.1<=2*bias, r.1-r.0<=1,
+     e+k>=2*bias ==> bias<=r.0,
 {
- let t=e+k-2*bias;
+ let _=bias;
+ let t=e+k;
  let h=t/2;
- (bias+h,bias+t-h)
+ (h,t-h)
 }
 }
 #[cfg(target_arch = "x86_64")]
