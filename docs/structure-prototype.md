@@ -303,6 +303,17 @@ every variant.
 The thread tests of `tests/aarch64/threads` give the output of musl with present, crates, fine and all fine on
 AArch64. On x86-64 all pass but `stack`, which crashes in `sscanf`. It crashes in the same way
 with the present velc of the base commit, so it is older than the prototype. It was not looked into further.
+
+**Two of the runs quoted here are red**, both in the x86-64 job:
+
+| run | what failed |
+|---|---|
+| 52170854253 | only `stack` on x86-64, with every library: present, crates, fine and all fine |
+| 52167441190 | `stack` on x86-64 with every library that was tested, and the first, wrong cut of all units, which lost the output of nearly every test on **both** machines (question 3) |
+
+In 52167441190 the AArch64 job is green although that cut failed there: the script
+sent the test through a pipe, and the shell lost the failure. The next version of `proto/library.sh` has no such pipe. The sizes of "all fine" and "present fine" above are of the later run, with the repaired cut.
+
 The other suites, the qualification and libc-test were not run with the new library.
 
 ## Was it only moved?
@@ -379,5 +390,5 @@ On a runner, through the light workflow (`tools/lab/work.sh`):
 | `python3 proto/moved.py` | what changed against the shipped source (any machine) |
 
 `proto/build.py --out DIR --vstd DIR [--verus DIR] [--target T] [CRATE...]` is the build itself; without `--verus` it only compiles.
-The final runs are 52173830043 (proofs, border, changes) and 52173907536 (symbols). Runs 52167441190 and 52170854253 (sizes, speed, tests)
+The final runs are 52173830043 (proofs, border, changes) and 52173907536 (symbols). Runs 52167441190 and 52170854253 (sizes, speed, tests; both red, see "Tests of behaviour")
 are of earlier commits; after them only the seal, the experiments, the `Entry` type and the printing of the list changed.
