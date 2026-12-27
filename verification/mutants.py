@@ -779,7 +779,7 @@ ROWS = [
     ("stdio", "stdio.rs", "integer", "if long {Err(EOVERFLOW)} else {Ok(())}", "if long {Ok(())} else {Ok(())}"),
     # The parts of an integer, and the sizes of a conversion.
     ("stdio", "stdio.rs", "read", "if left {flags|=LEFT;}\n            w", "given as usize"),
-    ("stdio", "stdio.rs", "pad_word", "if self.flags&LEFT!=0 {out.repeat(b' ',padding)?;}", "if self.flags&LEFT==0 {out.repeat(b' ',padding)?;}"),
+    ("stdio", "stdio.rs", "placed", "if self.flags&LEFT!=0 {out.repeat(b' ',padding)?;}", "if self.flags&LEFT==0 {out.repeat(b' ',padding)?;}"),
     ("stdio", "stdio.rs", "sign", "if negative {&[b'-']}", "if negative {&[b'+']}"),
     ("stdio", "stdio.rs", "sign", "self.conv==b'x' && self.flags&ALT!=0", "self.conv==b'x'"),
     ("stdio", "stdio.rs", "integer", "b'o'=>8,", "b'o'=>10,"),
@@ -828,7 +828,7 @@ ROWS = [
     ("stdio", "pos_printf.rs", "mark", "self.top=high;", "self.top=high+1;"),
     ("stdio", "pos_printf.rs", "values", "while i<=MAX_POSITION\n", "while i<=MAX_POSITION+1\n"),
     ("stdio", "pos_printf.rs", "selected", "if i<=MAX_POSITION {Ok(values[i])} else {Err(EINVAL)}", "Ok(values[i])"),
-    ("stdio", "pos_printf.rs", "render", "if sp.conv!=b'n' && !super::is_float(sp.conv) && !width_fits(width,len) {return Err(EOVERFLOW);}", "let sp=Spec{width:width+1,..sp};"),
+    ("stdio", "pos_printf.rs", "render", "if kind==0 && sp.conv!=b'n' && !super::is_float(sp.conv) && !width_fits(width,len) {return Err(EOVERFLOW);}", "let sp=Spec{width:width+1,..sp};"),
     ("stdio", "pos_printf.rs", "plan", "        let b=input.pop();\n        if b==0 {break;}", "        let b=input.pop();\n        if b==0 {continue;}"),
     # The array of strfmon, piece by piece.
     ("stdio", "monetary.rs", "fill", "array=array.rest(1);", ""),
@@ -1350,13 +1350,11 @@ ROWS = [
     ("stdio", "float_fmt.rs", "render_hex", "out.places(precision,13)", "out.places(precision,17)"),
     ("stdio", "float_fmt.rs", "render_hex", "(digit&15) as u8", "digit as u8"),
     ("stdio", "float_fmt.rs", "render_into", "out.ordinary=raw!=0x7ff;", "out.ordinary=true;"),
-    ("stdio", "float128.rs", "render128_into", "    let sig=sig&0x1_ffff_ffff_ffff_ffff_ffff_ffff_ffff;\n", ""),
-    ("stdio", "float128.rs", "render128_into", "digits=rounded(digits,shift,out.negative)<<shift;", "digits=rounded(digits,shift,out.negative);"),
     ("stdio", "fragments.rs", "hexadecimal", "end-used+zeros", "end-used"),
     ("stdio", "fragments.rs", "hexadecimal", "while used>0 && *at(all,used-1)==b'0'", "while *at(all,used-1)==b'0'"),
     ("stdio", "stdio.rs", "float_parts", "if sign.len()!=0 {", "{"),
     ("stdio", "stdio.rs", "float_parts", "let rest=tail(text,2);", "let rest=tail(text,3);"),
-    ("stdio", "stdio.rs", "float_parts", "if content>0x7fff_ffff {return Err(EOVERFLOW);}", ""),
+    ("stdio", "stdio.rs", "float_parts", "let long=out.begin(pad+content)?;", "let long=false;"),
     ("stdio", "stdio.rs", "float_parts", "!rep.ordinary ==> rep.zeros==0,", ""),
     ("stdio", "stdio.rs", "double_parts", "requires sp.fits(),", ""),
     ("stdio", "float80_decimal.rs", "shifted_limb", "+c as u64", ""),
@@ -2518,6 +2516,8 @@ X86_64_ROWS = [
 ]
 # Code that only exists on AArch64.
 AARCH64_ROWS = [
+    ("stdio", "float128.rs", "render128_into", "    let sig=sig&0x1_ffff_ffff_ffff_ffff_ffff_ffff_ffff;\n", ""),
+    ("stdio", "float128.rs", "render128_into", "digits=rounded(digits,shift,out.negative)<<shift;", "digits=rounded(digits,shift,out.negative);"),
     # Here nothing else refuses pages of no size.
     ("ldso", "mapping.rs", "place", " || page == 0", ""),
     # Behind the terminator nothing is read, and no more is given back than was read.
