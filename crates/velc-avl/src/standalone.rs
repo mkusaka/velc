@@ -1,43 +1,17 @@
 #![no_std]
+#![deny(unsafe_op_in_unsafe_fn)]
 //! Native x86-64 musl-compatible tsearch family; see LICENSE-MIT and README.
-use core::{
-    ffi::{c_int, c_void},
-    ptr,
-};
+use core::{ffi::c_void, ptr::null_mut};
 use vstd::prelude::*;
-type Key = *const c_void;
-type Cmp = unsafe extern "C" fn(Key, Key) -> c_int;
-type Visit = unsafe extern "C" fn(Key, c_int, c_int);
-type Reclaim = unsafe extern "C" fn(*mut c_void);
-#[repr(C)]
-struct Node {
-    key: Key,
-    child: [*mut Node; 2],
-    height: i32,
-}
-type N = *mut Node;
-type Slot = *mut N;
-unsafe extern "C" {
-    fn malloc(n: usize) -> *mut c_void;
-    fn free(p: *mut c_void);
-}
-const _: () = {
-    assert!(core::mem::size_of::<Node>() == 32);
-    assert!(core::mem::offset_of!(Node, key) == 0);
-};
-// Fibonacci lower bound for valid AVL height. N(0)=0,N(1)=1;
-// N(h)=1+N(h-1)+N(h-2), so no tree with 96 levels fits LP64 memory.
-const fn min_nodes(h: u32) -> u128 {
-    let (mut a, mut b, mut i) = (0, 1, 0);
-    while i < h {
-        let n = 1 + a + b;
-        a = b;
-        b = n;
-        i += 1;
-    }
-    a
-}
-const _: () = assert!(min_nodes(96) > u64::MAX as u128);
+#[path = "../../velc-regex/src/heap.rs"]
+mod heap;
+mod order;
+mod tree;
+use order::{Calls, Cmp, Heir, Key, Order, Reclaim, Visit};
+use tree::{Cell, N, Slot, Tree};
+#[cfg(verus_keep_ghost)]
+use tree::{higher, near};
+use vstd::raw_ptr::{PointsTo, ptr_mut_write, ptr_ref};
 verus! {
 #[inline(always)]
 fn side(c:i32)->(r:usize) ensures r==if c>0{1int}else{0int}
@@ -48,12 +22,11 @@ fn depth(d:usize)->(r:Option<usize>)
 fn balanced(l:i32,r:i32)->(p:bool)
     ensures p==(l as int<=r as int+1 && r as int<=l as int+1)
 {(l as i64)-(r as i64)>=-1 && (l as i64)-(r as i64)<=1}
-fn node_height(l:i32,r:i32)->(v:Option<i32>)
-    ensures v.is_some()==(0<=l<96 && 0<=r<96),
-            v.is_some() ==> v.unwrap() as int==1+if l>=r{l as int}else{r as int}
-{if l<0||r<0||l>=96||r>=96{None}else{Some(if l>=r{l+1}else{r+1})}}
+fn node_height(l:i32,r:i32)->(v:i32)
+    requires 0<=l<96, 0<=r<96
+    ensures v as int==1+if l>=r{l as int}else{r as int}
+{if l>=r{l+1}else{r+1}}
 spec fn hh(a:int,b:int)->int { 1+if a>=b{a}else{b} }
-spec fn near(a:int,b:int)->bool {a<=b+1 && b<=a+1}
 spec fn valid_children(m:int,o:int,short:int,a:int,b:int)->bool {
     &&& 0<=m && 0<=o && 0<=short && near(m,o)
     &&& hh(m,o)==short+2
@@ -105,204 +78,776 @@ fn rotate_plan(m:i32,o:i32)->(p:Option<(bool,i32,i32,i32)>)
                       m as int,o as int,short,a,b) by {local_rotation(m as int,o as int,short,a,b);}
  }
  if m<0||m>94||o<0||o>94{None}else if m>o{Some((true,m,m,m+1))}else{Some((false,m+1,m+2,m+2))}}
+
+#[cfg(verus_keep_ghost)]
+type Pairs = Seq<(N, Key)>;
+
+spec fn keys(s: Pairs) -> Seq<Key> {
+    Seq::new(s.len(), |i: int| s[i].1)
 }
+
+/// The keys go up from the left to the right, and none is there twice.
+spec fn sorted(by: Order, s: Seq<Key>) -> bool {
+    forall|i: int, j: int| 0 <= i < j < s.len() ==> by.rank(#[trigger] s[i]) < by.rank(#[trigger] s[j])
+}
+
+/// The first `i` keys come before this one, and the others after it.
+spec fn parts(by: Order, s: Seq<Key>, i: int, key: Key) -> bool {
+    &&& 0 <= i <= s.len()
+    &&& forall|j: int| 0 <= j < i ==> by.rank(#[trigger] s[j]) < by.rank(key)
+    &&& forall|j: int| i <= j < s.len() ==> by.rank(#[trigger] s[j]) > by.rank(key)
+}
+
+/// The slot names the root of the tree.
+spec fn placed(cell: PointsTo<N>, slot: Slot, tree: Tree) -> bool {
+    cell.ptr() == slot && cell.is_init() && tree.wf(cell.value())
+}
+
+/// The heights of the two trees below the root.
+spec fn raw(t: Tree) -> int {
+    1 + higher(t.below(0).height(), t.below(1).height())
+}
+
+/// The nodes of a tree, where `far` is the tree on side `d`.
+spec fn line(d: int, near: Pairs, m: (N, Key), far: Pairs) -> Pairs {
+    if d == 1 { near + seq![m] + far } else { far + seq![m] + near }
+}
+
+/// This is the height over two trees that are in balance.
+spec fn over(h: i32, a: int, b: int) -> bool {
+    near(a, b) && h == 1 + higher(a, b)
+}
+
+/// The single rotation: `y`, which is on side `d` of `x`, comes above it, and `mid`, which
+/// was between them, below `x`.
 #[inline(always)]
-unsafe fn ht(x: N) -> i32 {
-    if x.is_null() {
-        0
-    } else {
-        unsafe { (*x).height }
+#[allow(clippy::too_many_arguments)]
+fn turn(x: N, y: N, z: N, d: usize, nx: i32, ny: i32, Tracked(xc): Tracked<Cell>, Tracked(xb): Tracked<Map<int, Tree>>,
+    Tracked(yc): Tracked<Cell>, Tracked(yb): Tracked<Map<int, Tree>>, Tracked(mid): Tracked<Tree>) -> (r: Tracked<Tree>)
+    requires
+        d <= 1, xc.valid(x), yc.valid(y), mid.wf(z), xb.dom().contains(1 - d), yb.dom().contains(d as int),
+        xb[1 - d].wf(xc.link(1 - d)), yb[d as int].wf(yc.link(d as int)),
+        over(nx, xb[1 - d].height(), mid.height()), over(ny, nx as int, yb[d as int].height()),
+    ensures
+        r@.wf(y), r@.height() == ny,
+        r@.items() == line(d as int, line(d as int, xb[1 - d].items(), (x, xc.key.value()), mid.items()), (y, yc.key.value()),
+            yb[d as int].items()),
+{
+    let o = 1 - d;
+    let ghost (dd, oo) = (d as int, 1 - d as int);
+    let ghost inner = line(dd, xb[oo].items(), (x, xc.key.value()), mid.items());
+    let ghost f = yb[dd];
+    let tracked (mut xc, mut yc, mut xb, mut yb) = (xc, yc, xb, yb);
+    tree::set_child(x, d, z, Tracked(&mut xc));
+    tree::set_child(y, o, x, Tracked(&mut yc));
+    tree::set_height(x, nx, Tracked(&mut xc));
+    tree::set_height(y, ny, Tracked(&mut yc));
+    let tracked t;
+    proof {
+        xb.tracked_insert(dd, mid);
+        let tracked xt = Tree::Fork { cell: xc, below: xb };
+        assert(xt.wf(x));
+        assert(xt.items() == inner) by { xt.listed(); }
+        yb.tracked_insert(oo, xt);
+        t = Tree::Fork { cell: yc, below: yb };
+        assert(t.wf(y));
+        assert(t.below(dd) == f);
+        t.listed();
     }
+    Tracked(t)
 }
+
+/// The double rotation: `z`, which was between `x` and `y`, comes above both.
 #[inline(always)]
-unsafe fn link(x: N, k: usize) -> Slot {
-    unsafe { ptr::addr_of_mut!((*x).child).cast::<N>().add(k) }
+#[allow(clippy::too_many_arguments)]
+fn twist(x: N, y: N, z: N, d: usize, nx: i32, ny: i32, nz: i32, Tracked(xc): Tracked<Cell>,
+    Tracked(xb): Tracked<Map<int, Tree>>, Tracked(yc): Tracked<Cell>, Tracked(yb): Tracked<Map<int, Tree>>,
+    Tracked(mid): Tracked<Tree>) -> (r: Tracked<Tree>)
+    requires
+        d <= 1, xc.valid(x), yc.valid(y), mid is Fork, mid.wf(z), xb.dom().contains(1 - d), yb.dom().contains(d as int),
+        xb[1 - d].wf(xc.link(1 - d)), yb[d as int].wf(yc.link(d as int)),
+        over(nx, xb[1 - d].height(), mid.below(1 - d).height()), over(ny, mid.below(d as int).height(), yb[d as int].height()),
+        over(nz, nx as int, ny as int),
+    ensures
+        r@.wf(z), r@.height() == nz,
+        r@.items() == line(d as int, line(d as int, xb[1 - d].items(), (x, xc.key.value()), mid.below(1 - d).items()),
+            (z, mid.cell().key.value()),
+            line(d as int, mid.below(d as int).items(), (y, yc.key.value()), yb[d as int].items())),
+{
+    let o = 1 - d;
+    let ghost (dd, oo) = (d as int, 1 - d as int);
+    let ghost left = line(dd, xb[oo].items(), (x, xc.key.value()), mid.below(oo).items());
+    let ghost right = line(dd, mid.below(dd).items(), (y, yc.key.value()), yb[dd].items());
+    proof { mid.parted(z); }
+    let tracked (mut xc, mut yc, mut xb, mut yb) = (xc, yc, xb, yb);
+    let tracked (mut zc, mut zb) = mid.open();
+    let tracked inner = zb.tracked_remove(oo);
+    let tracked outer = zb.tracked_remove(dd);
+    tree::set_child(x, d, tree::child(z, o, Tracked(&zc)), Tracked(&mut xc));
+    tree::set_child(y, o, tree::child(z, d, Tracked(&zc)), Tracked(&mut yc));
+    tree::set_child(z, o, x, Tracked(&mut zc));
+    tree::set_child(z, d, y, Tracked(&mut zc));
+    tree::set_height(z, nz, Tracked(&mut zc));
+    tree::set_height(x, nx, Tracked(&mut xc));
+    tree::set_height(y, ny, Tracked(&mut yc));
+    let tracked t;
+    proof {
+        xb.tracked_insert(dd, inner);
+        yb.tracked_insert(oo, outer);
+        let tracked xt = Tree::Fork { cell: xc, below: xb };
+        let tracked yt = Tree::Fork { cell: yc, below: yb };
+        assert(xt.wf(x));
+        assert(yt.wf(y));
+        assert(xt.items() == left) by { xt.listed(); }
+        assert(yt.items() == right) by { yt.listed(); }
+        zb.tracked_insert(oo, xt);
+        zb.tracked_insert(dd, yt);
+        t = Tree::Fork { cell: zc, below: zb };
+        assert(t.wf(z));
+        t.listed();
+    }
+    Tracked(t)
 }
-unsafe fn repair(root: Slot) -> bool {
-    let x = unsafe { *root };
-    let l = unsafe { ht(*link(x, 0)) };
-    let r = unsafe { ht(*link(x, 1)) };
-    let prior = unsafe { (*x).height };
-    if balanced(l, r) {
-        let Some(h) = node_height(l, r) else {
-            return false;
-        };
-        unsafe { (*x).height = h };
-        return h != prior;
+
+/// The two ways to put a rotation back in one line.
+proof fn regrouped(d: int, low: Pairs, x: (N, Key), a: Pairs, z: (N, Key), b: Pairs, y: (N, Key), f: Pairs)
+    ensures
+        line(d, line(d, low, x, a), y, f) == line(d, low, x, line(d, a, y, f)),
+        line(d, line(d, low, x, a), z, line(d, b, y, f)) == line(d, low, x, line(d, line(d, a, z, b), y, f)),
+{
+    assert(line(d, line(d, low, x, a), y, f) =~= line(d, low, x, line(d, a, y, f)));
+    assert(line(d, line(d, low, x, a), z, line(d, b, y, f)) =~= line(d, low, x, line(d, line(d, a, z, b), y, f)));
+}
+
+/// What `rotate_plan` needs to know of the higher tree.
+proof fn measured(high: Tree, y: N, d: int, short: int)
+    requires high.wf(y), high is Fork, d == 0 || d == 1, high.height() == short + 2, 0 <= short,
+    ensures
+        high.below(1 - d).wf(high.cell().link(1 - d)), high.below(d).wf(high.cell().link(d)),
+        high.below(1 - d).height() >= 0, high.below(d).height() >= 0,
+        high.below(1 - d) is Leaf ==> high.below(1 - d).height() == 0,
+        ({
+            let mid = high.below(1 - d);
+            let (a, b) = if mid is Fork { (mid.below(1 - d).height(), mid.below(d).height()) } else { (0, 0) };
+            valid_children(mid.height(), high.below(d).height(), short, a, b)
+        }),
+{
+    high.parted(y);
+    let mid = high.below(1 - d);
+    mid.natural();
+    high.below(d).natural();
+    if mid is Fork {
+        mid.parted(high.cell().link(1 - d));
+        mid.below(0).natural();
+        mid.below(1).natural();
+        assert(near(mid.below(0).height(), mid.below(1).height()));
+        assert(mid.height() == 1 + higher(mid.below(0).height(), mid.below(1).height()));
     }
-    let d = usize::from(r > l);
-    let o = 1 ^ d;
-    let y = unsafe { *link(x, d) };
-    if y.is_null() {
-        return false;
+}
+
+/// Rotates a node whose tree on side `d` is higher by two than the other.
+#[inline(always)]
+fn rotate(slot: Slot, x: N, d: usize, prior: i32, Tracked(cell): Tracked<&mut PointsTo<N>>, Tracked(tree): Tracked<&mut Tree>)
+    -> (r: bool)
+    requires
+        old(cell).ptr() == slot, old(cell).is_init(), old(tree).loose(x), d <= 1,
+        old(tree).below(d as int).height() == old(tree).below(1 - d).height() + 2, old(tree).below(d as int).height() <= 93,
+    ensures
+        placed(*final(cell), slot, *final(tree)), final(tree).items() == old(tree).items(),
+        r == (final(tree).height() != prior), raw(*old(tree)) - 1 <= final(tree).height() <= raw(*old(tree)),
+{
+    let ghost before = *tree;
+    let o = 1 - d;
+    let ghost (dd, oo) = (d as int, 1 - d as int);
+    let tracked (mut xc, mut xb) = Tree::take(tree).open();
+    let y = tree::child(x, d, Tracked(&xc));
+    let ghost low = xb[oo];
+    let tracked high = xb.tracked_remove(dd);
+    let ghost was_high = high;
+    proof {
+        low.natural();
+        before.below(dd).natural();
+        assert(high.wf(y));
+        measured(high, y, dd, low.height());
     }
-    let z = unsafe { *link(y, o) };
-    let hz = unsafe { ht(z) };
-    let Some((twice, nx, ny, nr)) = rotate_plan(hz, unsafe { ht(*link(y, d)) }) else {
+    let tracked (mut yc, mut yb) = high.open();
+    let z = tree::child(y, o, Tracked(&yc));
+    let hf = tree::ht(tree::child(y, d, Tracked(&yc)), Tracked(yb.tracked_borrow(dd)));
+    let tracked mid = yb.tracked_remove(oo);
+    let hz = tree::ht(z, Tracked(&mid));
+    let Some((twice, nx, ny, nr)) = rotate_plan(hz, hf) else {
+        assert(false);
         return false;
     };
-    unsafe {
-        if twice {
-            if z.is_null() {
-                return false;
-            }
-            *link(x, d) = *link(z, o);
-            *link(y, o) = *link(z, d);
-            *link(z, o) = x;
-            *link(z, d) = y;
-            (*z).height = nr;
-            *root = z;
-        } else {
-            *link(x, d) = z;
-            *link(y, o) = x;
-            *root = y;
-        }
-        (*x).height = nx;
-        (*y).height = ny;
+    let ghost f = yb[dd];
+    let ghost (a, b) = (mid.below(oo).items(), mid.below(dd).items());
+    let ghost (mx, my, mz) = ((x, xc.key.value()), (y, yc.key.value()), (z, mid.cell().key.value()));
+    proof {
+        before.listed();
+        was_high.listed();
+        regrouped(dd, low.items(), mx, mid.items(), mz, b, my, f.items());
+        regrouped(dd, low.items(), mx, a, mz, b, my, f.items());
+    }
+    assert(before.items() == line(dd, low.items(), mx, line(dd, mid.items(), my, f.items())));
+    if twice {
+        proof { mid.listed(); }
+        let Tracked(done) = twist(x, y, z, d, nx, ny, nr, Tracked(xc), Tracked(xb), Tracked(yc), Tracked(yb), Tracked(mid));
+        ptr_mut_write(slot, Tracked(&mut *cell), z);
+        proof { *tree = done; }
+    } else {
+        let Tracked(done) = turn(x, y, z, d, nx, ny, Tracked(xc), Tracked(xb), Tracked(yc), Tracked(yb), Tracked(mid));
+        ptr_mut_write(slot, Tracked(&mut *cell), y);
+        proof { *tree = done; }
     }
     nr != prior
 }
-unsafe fn insert(key: Key, slot: Slot, comp: Cmp, d: usize) -> (N, bool) {
-    let x = unsafe { *slot };
-    if x.is_null() {
-        let p = unsafe { malloc(core::mem::size_of::<Node>()) }.cast::<Node>();
-        if p.is_null() {
-            return (p, false);
-        }
-        unsafe {
-            p.write(Node {
-                key,
-                child: [ptr::null_mut(); 2],
-                height: 1,
-            });
-            *slot = p;
-        }
-        return (p, true);
+
+/// Balances a node after a tree below it got higher or lower by one, and sets its height.
+/// Returns whether that differs from the old one. The nodes and their order stay.
+#[inline(never)]
+fn repair(slot: Slot, Tracked(cell): Tracked<&mut PointsTo<N>>, Tracked(tree): Tracked<&mut Tree>) -> (r: bool)
+    requires
+        old(cell).ptr() == slot, old(cell).is_init(), old(tree).loose(old(cell).value()),
+        old(tree).below(0).height() <= 93, old(tree).below(1).height() <= 93,
+    ensures
+        placed(*final(cell), slot, *final(tree)), final(tree).items() == old(tree).items(),
+        r == (final(tree).height() != old(tree).cell().height.value()),
+        raw(*old(tree)) - 1 <= final(tree).height() <= raw(*old(tree)),
+        near(old(tree).below(0).height(), old(tree).below(1).height()) ==> final(tree).height() == raw(*old(tree)),
+{
+    let ghost before = *tree;
+    let x = *ptr_ref(slot, Tracked(&*cell));
+    let tracked (mut xc, mut xb) = Tree::take(tree).open();
+    let l = tree::ht(tree::child(x, 0, Tracked(&xc)), Tracked(xb.tracked_borrow(0)));
+    let r = tree::ht(tree::child(x, 1, Tracked(&xc)), Tracked(xb.tracked_borrow(1)));
+    let prior = tree::stored(x, Tracked(&xc));
+    proof {
+        before.below(0).natural();
+        before.below(1).natural();
+        assert(before.below(0).wf(before.cell().link(0)) && before.below(1).wf(before.cell().link(1)));
     }
-    let c = unsafe { comp(key, (*x).key) };
+    if balanced(l, r) {
+        let h = node_height(l, r);
+        tree::set_height(x, h, Tracked(&mut xc));
+        proof { *tree = Tree::Fork { cell: xc, below: xb }; }
+        return h != prior;
+    }
+    let d = if r > l { 1usize } else { 0usize };
+    proof { *tree = Tree::Fork { cell: xc, below: xb }; }
+    rotate(slot, x, d, prior, Tracked(cell), Tracked(tree))
+}
+
+/// Finds the key, or puts a new node with it into the tree. Returns the node, whether the
+/// tree got higher, and the place of the node. Null means that there is no memory; the
+/// tree is as before then.
+fn insert(key: Key, slot: Slot, by: Order, Tracked(cell): Tracked<&mut PointsTo<N>>, Tracked(tree): Tracked<&mut Tree>)
+    -> (r: (N, bool, Ghost<int>))
+    requires placed(*old(cell), slot, *old(tree)),
+    ensures
+        placed(*final(cell), slot, *final(tree)),
+        r.1 == (final(tree).height() != old(tree).height()),
+        old(tree).height() <= final(tree).height() <= old(tree).height() + 1,
+        inserted(by, key, old(tree).items(), final(tree).items(), r.0, r.2@),
+    decreases old(tree).height(),
+{
+    let ghost before = *tree;
+    let x = *ptr_ref(slot, Tracked(&*cell));
+    if x.addr() == 0 {
+        let (p, Tracked(one)) = tree::new(key);
+        if p.addr() != 0 {
+            ptr_mut_write(slot, Tracked(&mut *cell), p);
+            proof {
+                let tracked mut below = Map::tracked_empty();
+                below.tracked_insert(0, Tree::Leaf);
+                below.tracked_insert(1, Tree::Leaf);
+                *tree = Tree::Fork { cell: one.tracked_unwrap(), below };
+                let (l, r) = (tree.below(0), tree.below(1));
+                assert(l is Leaf && r is Leaf && l.height() == 0 && r.height() == 0);
+                assert(l.wf(tree.cell().link(0)) && r.wf(tree.cell().link(1)));
+                assert(tree.wf(p));
+                assert(tree.items() =~= before.items().insert(0, (p, key)));
+            }
+        }
+        return (p, p.addr() != 0, Ghost(0));
+    }
+    proof { tree::shallow(tree, x); }
+    let tracked (mut xc, mut xb) = Tree::take(tree).open();
+    let c = by.compare(key, tree::key(x, Tracked(&xc)));
+    let ghost here = before.below(0).items().len() as int;
     if c == 0 {
-        return (x, false);
-    }
-    let Some(next) = depth(d) else {
-        return (ptr::null_mut(), false);
-    };
-    let (p, changed) = unsafe { insert(key, link(x, side(c)), comp, next) };
-    (p, changed && unsafe { repair(slot) })
-}
-#[unsafe(no_mangle)]
-unsafe extern "C" fn tsearch(key: Key, slot: Slot, comp: Cmp) -> N {
-    if slot.is_null() {
-        ptr::null_mut()
-    } else {
-        unsafe { insert(key, slot, comp, 0) }.0
-    }
-}
-#[unsafe(no_mangle)]
-unsafe extern "C" fn tfind(key: Key, slot: *const N, comp: Cmp) -> N {
-    if slot.is_null() {
-        return ptr::null_mut();
-    }
-    let mut x = unsafe { *slot };
-    while !x.is_null() {
-        let c = unsafe { comp(key, (*x).key) };
-        if c == 0 {
-            break;
+        proof {
+            *tree = Tree::Fork { cell: xc, below: xb };
+            assert(before.items()[here] == (x, xc.key.value()));
         }
-        x = unsafe { *link(x, side(c)) };
+        return (x, false, Ghost(here));
     }
-    x
+    let k = side(c);
+    let ghost kk = k as int;
+    let tracked mut under = xb.tracked_remove(kk);
+    let tracked mut link = xc.links.tracked_remove(kk);
+    proof {
+        before.below(0).natural();
+        before.below(1).natural();
+    }
+    let (p, changed, Ghost(i)) = insert(key, tree::link(x, k), by, Tracked(&mut link), Tracked(&mut under));
+    proof {
+        xc.links.tracked_insert(kk, link);
+        xb.tracked_insert(kk, under);
+        *tree = Tree::Fork { cell: xc, below: xb };
+        joined(by, key, before, *tree, p, k == 1, i);
+    }
+    let changed = changed && repair(slot, Tracked(&mut *cell), Tracked(&mut *tree));
+    (p, changed, Ghost(if k == 1 { here + 1 + i } else { i }))
 }
-unsafe fn detach_max(slot: Slot, d: usize) -> Option<(Key, bool)> {
-    let x = unsafe { *slot };
-    let right = unsafe { link(x, 1) };
-    if unsafe { *right }.is_null() {
-        let k = unsafe { (*x).key };
-        unsafe {
-            *slot = *link(x, 0);
-            free(x.cast())
-        };
-        return Some((k, true));
-    }
-    let (k, changed) = unsafe { detach_max(right, depth(d)?) }?;
-    Some((k, changed && unsafe { repair(slot) }))
-}
-unsafe fn erase(key: Key, slot: Slot, parent: N, comp: Cmp, d: usize) -> (N, bool) {
-    let x = unsafe { *slot };
-    if x.is_null() {
-        return (x, false);
-    }
-    let c = unsafe { comp(key, (*x).key) };
-    if c != 0 {
-        let Some(next) = depth(d) else {
-            return (ptr::null_mut(), false);
-        };
-        let (p, changed) = unsafe { erase(key, link(x, side(c)), x, comp, next) };
-        return (p, changed && unsafe { repair(slot) });
-    }
-    let left = unsafe { link(x, 0) };
-    if unsafe { *left }.is_null() {
-        unsafe {
-            *slot = *link(x, 1);
-            free(x.cast())
-        };
-        return (parent, true);
-    }
-    let Some(next) = depth(d) else {
-        return (ptr::null_mut(), false);
-    };
-    let Some((k, changed)) = (unsafe { detach_max(left, next) }) else {
-        return (ptr::null_mut(), false);
-    };
-    unsafe {
-        (*x).key = k;
-    }
-    (parent, changed && unsafe { repair(slot) })
-}
-#[unsafe(no_mangle)]
-unsafe extern "C" fn tdelete(key: Key, slot: Slot, comp: Cmp) -> N {
-    if slot.is_null() {
-        ptr::null_mut()
+
+/// What `insert` did: a node `p` with an equal key was at `i`, or a new one is there now.
+spec fn inserted(by: Order, key: Key, a: Pairs, b: Pairs, p: N, i: int) -> bool {
+    if p@.addr == 0 {
+        b == a
+    } else if b.len() == a.len() {
+        b == a && 0 <= i < a.len() && a[i].0 == p && (by.total() ==> by.rank(a[i].1) == by.rank(key))
     } else {
-        unsafe { erase(key, slot, *slot, comp, 0) }.0
+        &&& 0 <= i <= a.len() && b == a.insert(i, (p, key))
+        &&& by.total() && sorted(by, keys(a)) ==> parts(by, keys(a), i, key) && sorted(by, keys(b))
     }
 }
-unsafe fn walk(x: N, act: Visit, d: usize) {
-    if x.is_null() {
+
+/// From a tree below a node to the node.
+proof fn joined(by: Order, key: Key, a: Tree, b: Tree, p: N, right: bool, i: int)
+    requires
+        a is Fork, b is Fork, a->Fork_below.dom().contains(0), a->Fork_below.dom().contains(1),
+        b->Fork_below.dom().contains(0), b->Fork_below.dom().contains(1),
+        b.cell().at == a.cell().at, b.cell().key == a.cell().key,
+        right ==> b.below(0) == a.below(0) && inserted(by, key, a.below(1).items(), b.below(1).items(), p, i),
+        !right ==> b.below(1) == a.below(1) && inserted(by, key, a.below(0).items(), b.below(0).items(), p, i),
+        by.total() ==> by.rank(key) != by.rank(a.cell().key.value())
+            && (right <==> by.rank(key) > by.rank(a.cell().key.value())),
+    ensures
+        inserted(by, key, a.items(), b.items(), p, if right { a.below(0).items().len() + 1 + i } else { i }),
+{
+    let l = a.below(0).items();
+    let m = (a.cell().at, a.cell().key.value());
+    let r = a.below(1).items();
+    let s = a.items();
+    let at = if right { l.len() + 1 + i } else { i };
+    assert(s == l + seq![m] + r);
+    assert(keys(s) =~= keys(l) + seq![m.1] + keys(r));
+    if p@.addr != 0 && b.items().len() != s.len() {
+        assert(b.items() =~= s.insert(at, (p, key)));
+        if by.total() && sorted(by, keys(s)) {
+            assert(keys(s)[l.len() as int] == m.1);
+            assert forall|x: int, y: int| 0 <= x < y < l.len() implies by.rank(#[trigger] keys(l)[x]) < by.rank(#[trigger] keys(l)[y]) by {
+                assert(keys(s)[x] == keys(l)[x] && keys(s)[y] == keys(l)[y]);
+            }
+            assert forall|x: int, y: int| 0 <= x < y < r.len() implies by.rank(#[trigger] keys(r)[x]) < by.rank(#[trigger] keys(r)[y]) by {
+                assert(keys(s)[l.len() + 1 + x] == keys(r)[x] && keys(s)[l.len() + 1 + y] == keys(r)[y]);
+            }
+            assert forall|j: int| 0 <= j < at implies by.rank(#[trigger] keys(s)[j]) < by.rank(key) by {
+                if right {
+                    if j > l.len() { assert(keys(s)[j] == keys(r)[j - l.len() - 1]); }
+                } else { assert(keys(s)[j] == keys(l)[j]); }
+            }
+            assert forall|j: int| at <= j < s.len() implies by.rank(#[trigger] keys(s)[j]) > by.rank(key) by {
+                if right { assert(keys(s)[j] == keys(r)[j - l.len() - 1]); }
+                else if j < l.len() { assert(keys(s)[j] == keys(l)[j]); }
+            }
+            assert forall|x: int, y: int| 0 <= x < y < b.items().len() implies
+                by.rank(#[trigger] keys(b.items())[x]) < by.rank(#[trigger] keys(b.items())[y]) by {
+                let old = |n: int| if n < at { n } else { n - 1 };
+                if x != at { assert(keys(b.items())[x] == keys(s)[old(x)]); }
+                if y != at { assert(keys(b.items())[y] == keys(s)[old(y)]); }
+            }
+        }
+    } else if p@.addr != 0 {
+        assert(s[at].0 == p);
+        assert(b.items() =~= s);
+    }
+}
+
+/// The node with this key, or null.
+fn find(key: Key, root: N, by: Order, Tracked(tree): Tracked<&Tree>) -> (r: (N, Ghost<int>))
+    requires tree.wf(root),
+    ensures
+        r.0@.addr != 0 ==> 0 <= r.1@ < tree.items().len() && tree.items()[r.1@].0 == r.0
+            && (by.total() ==> by.rank(tree.items()[r.1@].1) == by.rank(key)),
+        r.0@.addr == 0 && by.total() && sorted(by, keys(tree.items())) ==> parts(by, keys(tree.items()), r.1@, key),
+{
+    let mut x = root;
+    let tracked mut here = tree;
+    let ghost mut lo = 0int;
+    let ghost all = tree.items();
+    proof { tree.natural(); }
+    while x.addr() != 0
+        invariant
+            here.wf(x), here.height() >= 0, 0 <= lo, lo + here.items().len() <= all.len(), all == tree.items(),
+            here.items() == all.subrange(lo, lo + here.items().len()),
+            by.total() && sorted(by, keys(all)) ==> {
+                &&& forall|j: int| 0 <= j < lo ==> by.rank(#[trigger] keys(all)[j]) < by.rank(key)
+                &&& forall|j: int| lo + here.items().len() <= j < all.len() ==> by.rank(#[trigger] keys(all)[j]) > by.rank(key)
+            },
+        decreases here.height(),
+    {
+        let tracked cell = here.cell_ref();
+        let c = by.compare(key, tree::key(x, Tracked(cell)));
+        let ghost l = here.below(0).items().len();
+        let ghost m = lo + l;
+        assert(all[m] == here.items()[l as int]);
+        assert(all[m] == (x, cell.key.value()));
+        if c == 0 {
+            return (x, Ghost(m));
+        }
+        let k = side(c);
+        x = tree::child(x, k, Tracked(cell));
+        proof {
+            here.below(0).natural();
+            here.below(1).natural();
+            let whole = here.items();
+            here = here.below_ref(k as int);
+            assert(keys(all)[m] == all[m].1);
+            if k == 1 { lo = m + 1; }
+            assert(here.items() =~= all.subrange(lo, lo + here.items().len())) by {
+                let from = if k == 1 { l + 1 } else { 0 };
+                assert forall|j: int| 0 <= j < here.items().len() implies here.items()[j] == all[lo + j] by {
+                    assert(here.items()[j] == whole[from + j]);
+                }
+            }
+        }
+    }
+    (x, Ghost(lo))
+}
+
+/// Takes the last node out of the tree. Returns its key, and whether the tree got lower.
+fn detach_max(slot: Slot, Tracked(cell): Tracked<&mut PointsTo<N>>, Tracked(tree): Tracked<&mut Tree>) -> (r: (Key, bool))
+    requires placed(*old(cell), slot, *old(tree)), *old(tree) is Fork,
+    ensures
+        placed(*final(cell), slot, *final(tree)),
+        r.1 == (final(tree).height() != old(tree).height()),
+        old(tree).height() - 1 <= final(tree).height() <= old(tree).height(),
+        old(tree).items().len() > 0, r.0 == old(tree).items().last().1,
+        keys(final(tree).items()) == keys(old(tree).items()).drop_last(),
+    decreases old(tree).height(),
+{
+    let ghost before = *tree;
+    let x = *ptr_ref(slot, Tracked(&*cell));
+    proof { tree::shallow(tree, x); }
+    let tracked (mut xc, mut xb) = Tree::take(tree).open();
+    let ghost m = seq![(x, xc.key.value())];
+    proof {
+        before.parted(x);
+        before.listed();
+        before.below(0).natural();
+        before.below(1).natural();
+    }
+    if tree::child(x, 1, Tracked(&xc)).addr() == 0 {
+        let k = tree::key(x, Tracked(&xc));
+        ptr_mut_write(slot, Tracked(&mut *cell), tree::child(x, 0, Tracked(&xc)));
+        proof {
+            *tree = xb.tracked_remove(0);
+            assert(before.items() =~= tree.items() + m);
+            assert(keys(tree.items()) =~= keys(before.items()).drop_last());
+        }
+        tree::discard(x, Tracked(xc));
+        return (k, true);
+    }
+    let tracked mut under = xb.tracked_remove(1);
+    let tracked mut link = xc.links.tracked_remove(1);
+    let (k, changed) = detach_max(tree::link(x, 1), Tracked(&mut link), Tracked(&mut under));
+    proof {
+        xc.links.tracked_insert(1, link);
+        let ghost now = under.items();
+        xb.tracked_insert(1, under);
+        *tree = Tree::Fork { cell: xc, below: xb };
+        let l = before.below(0).items();
+        let r = before.below(1).items();
+        assert(before.items() == l + m + r);
+        assert(tree.items() == l + m + now);
+        assert(keys(now).len() == now.len() && keys(r).len() == r.len());
+        assert(keys(now).len() == r.len() - 1);
+        assert forall|j: int| 0 <= j < now.len() implies (#[trigger] now[j]).1 == r[j].1 by {
+            assert(keys(now)[j] == keys(r).drop_last()[j]);
+            assert(keys(now)[j] == now[j].1 && keys(r)[j] == r[j].1);
+        }
+        assert(keys(tree.items()) =~= keys(before.items()).drop_last());
+    }
+    (k, changed && repair(slot, Tracked(&mut *cell), Tracked(&mut *tree)))
+}
+
+/// What `erase` did: the key at `i` is gone, or it was not there and the result is null.
+spec fn erased(by: Order, key: Key, a: Seq<Key>, b: Seq<Key>, p: N, i: int) -> bool {
+    if p@.addr == 0 {
+        b == a && (by.total() && sorted(by, a) ==> parts(by, a, i, key))
+    } else {
+        &&& 0 <= i < a.len() && b == a.remove(i)
+        &&& by.total() ==> by.rank(a[i]) == by.rank(key)
+        &&& sorted(by, a) ==> sorted(by, b)
+    }
+}
+
+/// From a tree below a node to the node.
+proof fn thinned(by: Order, key: Key, a: Tree, b: Tree, p: N, right: bool, i: int)
+    requires
+        a is Fork, b is Fork, a->Fork_below.dom().contains(0), a->Fork_below.dom().contains(1),
+        b->Fork_below.dom().contains(0), b->Fork_below.dom().contains(1),
+        b.cell().at == a.cell().at, b.cell().key == a.cell().key,
+        right ==> b.below(0) == a.below(0) && erased(by, key, keys(a.below(1).items()), keys(b.below(1).items()), p, i),
+        !right ==> b.below(1) == a.below(1) && erased(by, key, keys(a.below(0).items()), keys(b.below(0).items()), p, i),
+        by.total() ==> by.rank(key) != by.rank(a.cell().key.value())
+            && (right <==> by.rank(key) > by.rank(a.cell().key.value())),
+    ensures
+        erased(by, key, keys(a.items()), keys(b.items()), p, if right { a.below(0).items().len() + 1 + i } else { i }),
+{
+    let l = keys(a.below(0).items());
+    let m = a.cell().key.value();
+    let r = keys(a.below(1).items());
+    let s = keys(a.items());
+    let t = keys(b.items());
+    let at = if right { l.len() + 1 + i } else { i };
+    assert(s =~= l + seq![m] + r);
+    assert(t =~= keys(b.below(0).items()) + seq![m] + keys(b.below(1).items()));
+    if p@.addr != 0 {
+        assert(t =~= s.remove(at));
+        thinner(by, s, at);
+    } else {
+        assert(t =~= s);
+        if by.total() && sorted(by, s) {
+            assert(s[l.len() as int] == m);
+            assert forall|x: int, y: int| 0 <= x < y < l.len() implies by.rank(#[trigger] l[x]) < by.rank(#[trigger] l[y]) by {
+                assert(s[x] == l[x] && s[y] == l[y]);
+            }
+            assert forall|x: int, y: int| 0 <= x < y < r.len() implies by.rank(#[trigger] r[x]) < by.rank(#[trigger] r[y]) by {
+                assert(s[l.len() + 1 + x] == r[x] && s[l.len() + 1 + y] == r[y]);
+            }
+            assert forall|j: int| 0 <= j < at implies by.rank(#[trigger] s[j]) < by.rank(key) by {
+                if right {
+                    if j > l.len() { assert(s[j] == r[j - l.len() - 1]); }
+                } else { assert(s[j] == l[j]); }
+            }
+            assert forall|j: int| at <= j < s.len() implies by.rank(#[trigger] s[j]) > by.rank(key) by {
+                if right { assert(s[j] == r[j - l.len() - 1]); }
+                else if j < l.len() { assert(s[j] == l[j]); }
+            }
+        }
+    }
+}
+
+proof fn thinner(by: Order, s: Seq<Key>, i: int)
+    requires 0 <= i < s.len(),
+    ensures sorted(by, s) ==> sorted(by, s.remove(i)),
+{
+    let old = |n: int| if n < i { n } else { n + 1 };
+    if sorted(by, s) {
+        assert forall|x: int, y: int| 0 <= x < y < s.remove(i).len() implies
+            by.rank(#[trigger] s.remove(i)[x]) < by.rank(#[trigger] s.remove(i)[y]) by {
+            assert(s.remove(i)[x] == s[old(x)] && s.remove(i)[y] == s[old(y)]);
+        }
+    }
+}
+
+/// Takes the key out of the tree. Returns the node above it, whether the tree got lower,
+/// and the place of the key. Null means that it was not there.
+fn erase(key: Key, slot: Slot, parent: N, by: Order, Tracked(cell): Tracked<&mut PointsTo<N>>,
+    Tracked(tree): Tracked<&mut Tree>) -> (r: (N, bool, Ghost<int>))
+    requires placed(*old(cell), slot, *old(tree)), *old(tree) is Fork ==> parent@.addr != 0,
+    ensures
+        placed(*final(cell), slot, *final(tree)),
+        r.1 == (final(tree).height() != old(tree).height()),
+        old(tree).height() - 1 <= final(tree).height() <= old(tree).height(),
+        erased(by, key, keys(old(tree).items()), keys(final(tree).items()), r.0, r.2@),
+    decreases old(tree).height(),
+{
+    let ghost before = *tree;
+    let x = *ptr_ref(slot, Tracked(&*cell));
+    if x.addr() == 0 {
+        return (x, false, Ghost(0));
+    }
+    proof { tree::shallow(tree, x); }
+    let tracked (mut xc, mut xb) = Tree::take(tree).open();
+    let c = by.compare(key, tree::key(x, Tracked(&xc)));
+    let ghost here = before.below(0).items().len() as int;
+    let ghost m = seq![(x, xc.key.value())];
+    let ghost l = before.below(0).items();
+    let ghost r = before.below(1).items();
+    proof {
+        before.parted(x);
+        before.listed();
+        before.below(0).natural();
+        before.below(1).natural();
+        assert(before.items() == l + m + r);
+    }
+    if c != 0 {
+        let k = side(c);
+        let ghost kk = k as int;
+        let tracked mut under = xb.tracked_remove(kk);
+        let tracked mut link = xc.links.tracked_remove(kk);
+        let (p, changed, Ghost(i)) = erase(key, tree::link(x, k), x, by, Tracked(&mut link), Tracked(&mut under));
+        proof {
+            xc.links.tracked_insert(kk, link);
+            xb.tracked_insert(kk, under);
+            *tree = Tree::Fork { cell: xc, below: xb };
+            thinned(by, key, before, *tree, p, k == 1, i);
+        }
+        let changed = changed && repair(slot, Tracked(&mut *cell), Tracked(&mut *tree));
+        return (p, changed, Ghost(if k == 1 { here + 1 + i } else { i }));
+    }
+    assert(keys(before.items())[here] == xc.key.value());
+    proof { thinner(by, keys(before.items()), here); }
+    if tree::child(x, 0, Tracked(&xc)).addr() == 0 {
+        ptr_mut_write(slot, Tracked(&mut *cell), tree::child(x, 1, Tracked(&xc)));
+        proof {
+            *tree = xb.tracked_remove(1);
+            assert(tree.items() == r && l.len() == 0);
+            assert(keys(tree.items()) =~= keys(before.items()).remove(here));
+        }
+        tree::discard(x, Tracked(xc));
+        return (parent, true, Ghost(here));
+    }
+    // The node of the last key on the left goes, and its key comes here.
+    let tracked mut under = xb.tracked_remove(0);
+    let tracked mut link = xc.links.tracked_remove(0);
+    assert(under.wf(link.value()) && under is Fork);
+    let (k, changed) = detach_max(tree::link(x, 0), Tracked(&mut link), Tracked(&mut under));
+    proof { xc.links.tracked_insert(0, link); }
+    tree::set_key(x, k, Tracked(&mut xc));
+    proof {
+        let ghost now = under.items();
+        xb.tracked_insert(0, under);
+        *tree = Tree::Fork { cell: xc, below: xb };
+        assert(tree.items() == now + seq![(x, k)] + r);
+        assert(keys(now).len() == now.len() && keys(l).len() == l.len());
+        assert(keys(now).len() == l.len() - 1);
+        assert forall|j: int| 0 <= j < now.len() implies (#[trigger] now[j]).1 == l[j].1 by {
+            assert(keys(now)[j] == keys(l).drop_last()[j]);
+            assert(keys(now)[j] == now[j].1 && keys(l)[j] == l[j].1);
+        }
+        assert(keys(tree.items()) =~= keys(before.items()).remove(here));
+    }
+    (parent, changed && repair(slot, Tracked(&mut *cell), Tracked(&mut *tree)), Ghost(here))
+}
+
+/// Shows the caller each node: once if there is nothing below it, and otherwise before,
+/// between and after the trees below it.
+fn walk(x: N, act: Calls, d: usize, Tracked(tree): Tracked<&Tree>)
+    requires tree.wf(x), d <= 96,
+    decreases tree.height(),
+{
+    if x.addr() == 0 {
         return;
     }
-    let n = x.cast_const().cast();
-    if unsafe { (*x).height } == 1 {
-        unsafe { act(n, 3, d as i32) };
+    let tracked cell = tree.cell_ref();
+    proof {
+        tree.below(0).natural();
+        tree.below(1).natural();
+    }
+    if tree::stored(x, Tracked(cell)) == 1 {
+        act.visit(x, 3, d as i32);
         return;
     }
     let Some(next) = depth(d) else {
         return;
     };
-    unsafe {
-        act(n, 0, d as i32);
-        walk(*link(x, 0), act, next);
-        act(n, 1, d as i32);
-        walk(*link(x, 1), act, next);
-        act(n, 2, d as i32);
-    }
+    act.visit(x, 0, d as i32);
+    walk(tree::child(x, 0, Tracked(cell)), act, next, Tracked(tree.below_ref(0)));
+    act.visit(x, 1, d as i32);
+    walk(tree::child(x, 1, Tracked(cell)), act, next, Tracked(tree.below_ref(1)));
+    act.visit(x, 2, d as i32);
 }
+
+/// Frees all nodes.
+fn destroy(x: N, heir: Heir, Tracked(tree): Tracked<Tree>)
+    requires tree.wf(x),
+    decreases tree.height(),
+{
+    if x.addr() == 0 {
+        return;
+    }
+    proof {
+        tree.below(0).natural();
+        tree.below(1).natural();
+    }
+    let tracked (cell, mut below) = tree.open();
+    destroy(tree::child(x, 0, Tracked(&cell)), heir, Tracked(below.tracked_remove(0)));
+    destroy(tree::child(x, 1, Tracked(&cell)), heir, Tracked(below.tracked_remove(1)));
+    heir.take(tree::key(x, Tracked(&cell)));
+    tree::discard(x, Tracked(cell));
+}
+
+/// # Safety
+/// As for `tree::kept`; `slot` may be null.
+#[inline(always)]
+unsafe fn search(key: Key, slot: Slot, by: Order) -> N {
+    if slot.addr() == 0 {
+        return null_mut();
+    }
+    let (Tracked(mut cell), Tracked(mut tree)) = unsafe { tree::kept(slot) };
+    insert(key, slot, by, Tracked(&mut cell), Tracked(&mut tree)).0
+}
+
+/// # Safety
+/// As for `tree::kept`; `slot` may be null.
+#[inline(always)]
+unsafe fn delete(key: Key, slot: Slot, by: Order) -> N {
+    if slot.addr() == 0 {
+        return null_mut();
+    }
+    let (Tracked(mut cell), Tracked(mut tree)) = unsafe { tree::kept(slot) };
+    let root = *ptr_ref(slot, Tracked(&cell));
+    erase(key, slot, root, by, Tracked(&mut cell), Tracked(&mut tree)).0
+}
+
+/// # Safety
+/// As for `tree::lent`; `slot` may be null.
+#[inline(always)]
+unsafe fn look(key: Key, slot: *const N, by: Order) -> N {
+    if slot.addr() == 0 {
+        return null_mut();
+    }
+    let (Tracked(cell), Tracked(tree)) = unsafe { tree::lent(slot) };
+    find(key, *ptr_ref(slot, Tracked(cell)), by, Tracked(tree)).0
+}
+
+}
+
+/// # Safety
+/// `slot` is null, or has null or the root that this family left there, and nobody
+/// else uses the tree during the call. `comp` takes the keys and does not unwind.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn tsearch(key: *const c_void, slot: Slot, comp: Cmp) -> N {
+    // SAFETY: the contract.
+    unsafe { search(key.cast(), slot, Order(comp)) }
+}
+
+/// # Safety
+/// As for `tsearch`, but others may read the tree too.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn tfind(key: *const c_void, slot: *const N, comp: Cmp) -> N {
+    // SAFETY: the contract.
+    unsafe { look(key.cast(), slot, Order(comp)) }
+}
+
+/// # Safety
+/// As for `tsearch`.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn tdelete(key: *const c_void, slot: Slot, comp: Cmp) -> N {
+    // SAFETY: the contract.
+    unsafe { delete(key.cast(), slot, Order(comp)) }
+}
+
+/// # Safety
+/// `root` is null or a node of a tree that nobody changes during the call. `act` takes
+/// a node and does not unwind.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn twalk(root: N, act: Visit) {
-    unsafe { walk(root, act, 0) }
+    // SAFETY: the contract.
+    walk(root, Calls(act), 0, unsafe { tree::seen(root) })
 }
+
+/// # Safety
+/// `root` is null or the root of a tree that nobody uses any more. `reclaim` takes the
+/// keys and does not unwind.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn tdestroy(root: N, reclaim: Option<Reclaim>) {
-    if root.is_null() {
-        return;
-    }
-    unsafe {
-        tdestroy(*link(root, 0), reclaim);
-        tdestroy(*link(root, 1), reclaim);
-        if let Some(f) = reclaim {
-            f((*root).key.cast_mut());
-        }
-        free(root.cast());
-    }
+    // SAFETY: the contract.
+    destroy(root, Heir(reclaim), unsafe { tree::given(root) })
 }
 
 #[cfg(kani)]

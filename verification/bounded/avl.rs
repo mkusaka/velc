@@ -1,23 +1,59 @@
 //! `tsearch`, `tfind` and `tdelete`. `repair`, the step that they repeat on the
 //! way to the root, is checked on subtrees of any height, so that result does
-//! not depend on a bound. The descent is checked on small trees only.
+//! not depend on a bound. The descent is checked on small trees only. Verus proves both
+//! for all trees; here the code runs without that proof.
 use super::*;
+use crate::tree::{Cell, Node};
+use core::{ffi::c_int, ptr};
 
 unsafe extern "C" {
     #[link_name = "malloc"]
     fn block(n: usize) -> *mut c_void;
 }
 
-unsafe extern "C" fn malloc_or_not(n: usize) -> *mut c_void {
+/// `tree::new` with an allocator that may fail.
+fn new_or_not(key: Key) -> (N, Tracked<Option<Cell>>) {
     if kani::any() {
-        return ptr::null_mut();
+        return (ptr::null_mut(), Tracked::assume_new());
     }
-    // SAFETY: `n` is the size of a node.
-    unsafe { block(n) }
+    let child = [ptr::null_mut(); 2];
+    // SAFETY: a new node.
+    unsafe {
+        let x = block(size_of::<Node>()).cast::<Node>();
+        x.write(Node {
+            key,
+            child,
+            height: 1,
+        });
+        (x, Tracked::assume_new())
+    }
+}
+
+/// The addresses of `tree.rs` as places of the struct, which the solver needs far less
+/// time for than for sums of numbers.
+fn link_place(x: N, k: usize) -> Slot {
+    // SAFETY: a node of the harness.
+    unsafe { (&raw mut (*x).child).cast::<N>().add(k) }
+}
+fn stored_place(x: N, _: Tracked<&Cell>) -> i32 {
+    // SAFETY: a node of the harness.
+    unsafe { (*x).height }
+}
+fn set_height_place(x: N, v: i32, _: Tracked<&mut Cell>) {
+    // SAFETY: a node of the harness.
+    unsafe { (*x).height = v }
+}
+
+fn ht(x: N) -> i32 {
+    if x.is_null() {
+        return 0;
+    }
+    // SAFETY: a node of the harness.
+    unsafe { (*x).height }
 }
 
 /// Keys are numbers in the place of pointers.
-unsafe extern "C" fn order(a: Key, b: Key) -> c_int {
+unsafe extern "C" fn order(a: *const c_void, b: *const c_void) -> c_int {
     a.addr() as c_int - b.addr() as c_int
 }
 
@@ -64,6 +100,9 @@ unsafe fn any_tree(low: usize, high: usize, levels: u32) -> N {
 
 /// Every key of every tree of up to two levels.
 #[kani::proof]
+#[kani::stub(crate::tree::link, link_place)]
+#[kani::stub(crate::tree::stored, stored_place)]
+#[kani::stub(crate::tree::set_height, set_height_place)]
 #[kani::unwind(4)]
 fn delete_from_any_tree() {
     // SAFETY: a tree of these functions.
@@ -80,7 +119,10 @@ fn delete_from_any_tree() {
 /// A new key at any place of every tree of up to two levels, and a known key,
 /// with an allocator that may fail.
 #[kani::proof]
-#[kani::stub(malloc, malloc_or_not)]
+#[kani::stub(crate::tree::link, link_place)]
+#[kani::stub(crate::tree::stored, stored_place)]
+#[kani::stub(crate::tree::set_height, set_height_place)]
+#[kani::stub(crate::tree::new, new_or_not)]
 #[kani::unwind(4)]
 fn insert_into_any_tree() {
     // SAFETY: a tree of these functions.
@@ -102,7 +144,7 @@ fn insert_into_any_tree() {
         if node.is_null() {
             assert!(!known && check(root, 0, 7, 2).1 == set);
         } else {
-            assert!((*node).key == key && (!known || node == found));
+            assert!((*node).key == key.cast() && (!known || node == found));
             assert!(check(root, 0, 7, 3).1 == set | 1 << k);
         }
     }
@@ -131,6 +173,9 @@ fn opaque(name: usize, height: i32) -> Node {
 /// keys and of the subtrees, balances all three nodes, sets their heights, and
 /// says whether the height of the place changed.
 #[kani::proof]
+#[kani::stub(crate::tree::link, link_place)]
+#[kani::stub(crate::tree::stored, stored_place)]
+#[kani::stub(crate::tree::set_height, set_height_place)]
 fn repair_any_node() {
     // In the order of the keys: a X b Z c Y d, where the higher child of X is
     // on side `d` and mirrored if that is the left one.
@@ -174,7 +219,7 @@ fn repair_any_node() {
         x.child = pair(tree(0), &raw mut y);
         let mut root = &raw mut x;
 
-        let changed = repair(&mut root);
+        let changed = repair(&mut root, Tracked::assume_new(), Tracked::assume_new());
 
         // The names from the left to the right, down to the subtrees.
         let expected = [

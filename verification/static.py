@@ -45,7 +45,9 @@ units = {
                    "cells": "grid sjis_cell sjis_bytes shift_set kana half_kana big5_column hkscs_cell hangul gb_column gb_linear"}),
     "random": (43, {"": "degree pack unpack seed_origin advance64 upper_word first_odd seed_image saved_header lcg31 ring_update payload_at"}),
     "ipc": (12, {"": "error sem_uses_arg sem_count shm_size message_type key_bits"}),
-    "avl": (6, {"": "side depth balanced node_height local_rotation rotate_plan"}),
+    "avl": (72, {"": ("side depth balanced node_height local_rotation rotate_plan turn twist regrouped measured "
+                     "rotate repair insert joined find detach_max thinned thinner erase walk destroy search delete look"),
+                "tree": "lonely apart counted shallow link child set_child key set_key stored set_height ht new discard"}),
     "search": (64, {"": "index threshold checked_span slots hash_step probe_step queue_plan",
                     "table": ("single absent put inside there discard same hash capacity locate enter refill shifted added "
                               "create destroy find grow make free search"),
@@ -346,7 +348,7 @@ conjured = {
     ("stdio", "memstream"): 1, ("cat", "standalone"): 2, ("accounts", "records"): 1,
     ("ldso", "tables"): 3, ("ldso", "records"): 5, ("ldso", "shelf"): 2, ("ldso", "mapping"): 1,
     ("ldso", "stores"): 2, ("ldso", "audit"): 1,
-    ("spawn", "actions"): 4, ("search", "table"): 4,
+    ("spawn", "actions"): 4, ("avl", "tree"): 6, ("search", "table"): 4,
 }
 trust = {
     # The C caller's promise and its memory, one address, what the kernel does and
@@ -389,6 +391,9 @@ trust = {
     ("spawn", "actions"): {"Actions", "obtain", "release", "field", "kept", "lent"},
     # System calls, and what execve takes. The child uses nothing else.
     ("spawn", "child"): {"ask", "handled", "handler", "set_handler", "open", "chdir", "set_mask", "Program", "replace"},
+    # The functions of the C caller, and its tree.
+    ("avl", "order"): {"Order", "compare", "Calls", "visit", "Heir", "take"},
+    ("avl", "tree"): {"kept", "lent", "seen", "given"},
     # errno, a string, calloc, the object of the C caller and its table.
     ("search", "table"): {"set_err", "key", "zeroed", "field", "kept"},
     # The array of the C caller, and its function that compares.
