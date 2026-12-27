@@ -244,8 +244,8 @@ unsafe fn copy(from: *const u8, to: *mut u8, n: usize) {
     }
 }
 
-pub struct Out;
-impl Write for Out {
+struct Console;
+impl Write for Console {
     fn write_str(&mut self, s: &str) -> core::fmt::Result {
         // SAFETY: the string is readable.
         unsafe { write(1, s.as_ptr().cast(), s.len()) };
@@ -549,18 +549,18 @@ unsafe extern "C" fn main(argc: c_int, argv: *const *const core::ffi::c_char) ->
                 failed = 1;
                 let line = (*shared).line;
                 status = shrink(check, &mut d);
-                let _ = write!(Out, "FAIL {} after {good} cases: status {seen:#x}, ", check.name);
+                let _ = write!(Console, "FAIL {} after {good} cases: status {seen:#x}, ", check.name);
                 if status == 0 {
-                    let _ = writeln!(Out, "line {line}, not found again");
+                    let _ = writeln!(Console, "line {line}, not found again");
                     continue;
                 }
-                let _ = write!(Out, "smallest: status {status:#x}, line {}, tape", (*shared).line);
+                let _ = write!(Console, "smallest: status {status:#x}, line {}, tape", (*shared).line);
                 for i in 0..(*shared).used {
-                    let _ = write!(Out, " {:#x}", (*shared).tape[i]);
+                    let _ = write!(Console, " {:#x}", (*shared).tape[i]);
                 }
-                let _ = writeln!(Out, " and zeros");
+                let _ = writeln!(Console, " and zeros");
             } else {
-                let _ = writeln!(Out, "{} {} {good} cases, {skipped} skipped", if good > 0 { "ok" } else { "FAIL" }, check.name);
+                let _ = writeln!(Console, "{} {} {good} cases, {skipped} skipped", if good > 0 { "ok" } else { "FAIL" }, check.name);
                 failed |= c_int::from(good == 0);
             }
         }
