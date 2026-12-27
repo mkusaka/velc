@@ -33,6 +33,10 @@ ARCH = platform.machine()
 FLAGS = {"aarch64": ["-Ctarget-feature=-outline-atomics"], "x86_64": []}[ARCH]
 
 
+# The dynamic loader has a start code of its own, which does not run here, and names of crt1.o.
+LINK = {"ldso": ["-Wl,--allow-multiple-definition", "-Wl,--defsym=_DYNAMIC=0"]}
+
+
 def units():
     """{unit: (root source, crate name, edition, flags)} as the release has them."""
     if ARCH == "aarch64":
@@ -84,7 +88,7 @@ def make(unit, out, args, change=None):
             return None, f"{path.name}: {right!r} is there {text.count(right)} times"
         path.write_text(text.replace(right, wrong))
     mounted = [(source, out / "contracts/support.rs", "pub mod pbt")]
-    mounted += [(file, out / "contracts/checks" / path.name, f"mod {path.stem}") for file, path in HOOKS[unit]]
+    mounted += [(file, out / "contracts/checks" / path.name, f"pub mod {path.stem}") for file, path in HOOKS[unit]]
     for file, path, name in mounted:
         with open(out / file, "a") as f:
             f.write(f'\n#[path = "{path}"]\n{name};\n')
@@ -96,7 +100,7 @@ def make(unit, out, args, change=None):
         return None, done.stdout
     core, builtins, names = CORE
     archive = next(p for p in (args.lib / "libc.a", args.lib / "libvelc.a") if p.exists())
-    done = run([os.environ.get("CC", "cc"), "-nostdlib", "-static", "-no-pie", "-o", str(out / "program"), str(args.lib / "crt1.o"), str(out / "unit.o"),
+    done = run([os.environ.get("CC", "cc"), "-nostdlib", "-static", "-no-pie", *LINK.get(unit, []), "-o", str(out / "program"), str(args.lib / "crt1.o"), str(out / "unit.o"),
                 str(PANIC), *(f"-Wl,--defsym={n}=velc_pbt_panic" for n in names), "-Wl,--start-group", str(archive), str(core), str(builtins),
                 "-Wl,--end-group"])
     shutil.rmtree(out / "crates")

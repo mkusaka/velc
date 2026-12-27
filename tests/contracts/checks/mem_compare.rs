@@ -90,7 +90,8 @@ check!(group128, 20000, |d| {
     let (c, p) = window(d, 128);
     let isa = d.size(0, super::platform() as usize) as u8;
     let r = equal_group(&c, p, isa);
-    ensure!(!r || (p..p + 128).all(|i| same(&c, i)));
+    // The contract is content with half of this: a wrong "not equal" costs only time.
+    ensure!(r == (p..p + 128).all(|i| same(&c, i)));
 });
 
 #[cfg(target_arch = "aarch64")]

@@ -20,5 +20,5 @@ check!(environment_grows, 5000, |d| {
             new.add(i).write(value(i));
         }
     }
-    c::free(now.cast());
+    c::release(now.cast());
 });

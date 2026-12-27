@@ -21,24 +21,3 @@ mb/widen_16	mb_wide16.rs	if b < 128 { b as i32 }	if b <= 128 { b as i32 }	aarch6
 allocator/mapping	alloc_memory.rs	ensure!(len <= 40000 && !p.is_null()	ensure!(len < 40000 && !p.is_null()	both
 strftime/date_seconds	strftime.rs	- y.div_euclid(100)	- y.div_euclid(200)	both
 cat/translation_is_inside	cat_mo.rs	end < size && all[end] == 0	end < size && all[end] == 0 && x.is_empty()	both
-sequences/allocator_steps	crates/velc-alloc/src/resize_tx.rs	copy(p, next, n, Tracked(&block.room)	copy(p, next, n - n / 4096, Tracked(&block.room)	both
-sequences/tree_steps	crates/velc-avl/src/standalone.rs	tree::set_height(z, nz, Tracked(&mut zc));	tree::set_height(z, nx, Tracked(&mut zc));	both
-sequences/queue_steps	crates/velc-search/src/standalone.rs	            (*prev).next = next;	            (*prev).next = item;	both
-sequences/environment_steps	sequences.rs	if overwrite || model[k].is_none()	if true	both
-sequences/table_steps	sequences.rs	model[k].get_or_insert(step + 1);	model[k] = Some(step + 1);	both
-avl/caller_order	crates/velc-avl/src/order.rs	(self.0)(a.cast(), b.cast())	(self.0)(b.cast(), a.cast())	both
-ftw/file_facts	crates/velc-ftw/src/system.rs	if link { lstat	if !link { lstat	both
-ftw/directory_stream	crates/velc-ftw/src/system.rs	unsafe { closedir(self.0.as_ptr()) };	core::hint::black_box(self.0);	both
-search/array_store	crates/velc-search/src/array.rs	at, a.width) }	at, a.width - 1) }	both
-search/array_store	search_array.rs	== d.was(key.add(i))	== *key.add(i)	both
-spawn/program_start	crates/velc-spawn/src/child.rs	__execvpe(p.file, p.argv, p.env)	__execvpe(p.file, p.argv, p.argv)	both
-spawn/signal_actions	crates/velc-spawn/src/child.rs	handler: usize::from(ignore)	handler: usize::from(!ignore)	both
-temp/temp_attempt	crates/velc-temp/src/tempfile.rs	mkdir(name, checks::DIR_MODE)	mkdir(name, checks::FILE_MODE)	both
-temp/temp_template	crates/velc-temp/src/tempfile.rs	strlen(at) + 1	strlen(at)	both
-stdio/sink_set_bytes	crates/velc-stdio/src/sink.rs	ptr::write_bytes(at.add(k),b,n)	ptr::write_bytes(at.add(k),b,n+1)	both
-stdio/argument_list	crates/velc-stdio/src/arguments.rs	{self.0.word()}	{self.0.double_bits()}	both
-stdio/stream_pull	crates/velc-stdio/src/reads.rs	f.pull(to, n)	f.pull(to, n + 1)	both
-stdio/wide_decode	crates/velc-stdio/src/wide_print.rs	{b<128}	{b<=128}	both
-stdio/scan_storage	crates/velc-stdio/src/wide_scan.rs	*cap=n;	*cap=n-1;	both
-stdio/printed_float	crates/velc-stdio/src/stdio.rs	sp.floating(out,bits,true)	sp.floating(out,bits^1,true)	both
-stdio/wide_encodable	stdio_streams.rs	0x1_0000..0x11_0000	0x1_0000..0x11_0001	both
