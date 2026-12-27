@@ -1,0 +1,102 @@
+musl	velc	branches	result	test	notes
+ldso/dynlink.c:dl_strcmp	velc-ldso/src/tables.rs:equals	2	same	tests/aarch64/dynamic/cases.py handles	
+ldso/dynlink.c:laddr	velc-ldso/src/object.rs:Dso::at	2	same	tests/aarch64/dynamic/cases.py link_formats	only the version without function descriptors
+ldso/dynlink.c:laddr_pg	velc-ldso/src/object.rs:Dso::at	3	intended: neither target has function descriptors	none: not built	
+ldso/dynlink.c:fpaddr	velc-ldso/src/object.rs:Dso::at	0	intended: neither target has function descriptors	none: not built	a macro here
+ldso/dynlink.c:decode_vec	velc-ldso/src/records.rs:Tags::read	4	same	tests/aarch64/dynamic/cases.py library_formats	
+ldso/dynlink.c:search_vec	velc-ldso/src/records.rs:search	2	same	tests/aarch64/dynamic/cases.py command_line	
+ldso/dynlink.c:sysv_hash	velc-ldso/src/tables.rs:sysv_hash	1	same	tests/aarch64/dynamic/cases.py library_formats	
+ldso/dynlink.c:gnu_hash	velc-ldso/src/tables.rs:gnu_hash	1	same	tests/aarch64/dynamic/cases.py library_formats	
+ldso/dynlink.c:sysv_lookup	velc-ldso/src/tables.rs:by_sysv	4	same	tests/aarch64/dynamic/cases.py versions, symbol_kinds	
+ldso/dynlink.c:gnu_lookup	velc-ldso/src/tables.rs:by_gnu	7	same	tests/aarch64/dynamic/cases.py versions, symbol_kinds	
+ldso/dynlink.c:gnu_lookup_filtered	velc-ldso/src/tables.rs:by_gnu	2	same	tests/aarch64/dynamic/cases.py interposition	
+ldso/dynlink.c:find_sym2	velc-ldso/src/tables.rs:find	14	same	tests/aarch64/dynamic/cases.py interposition, symbol_kinds	STT_GNU_IFUNC is never found in either
+ldso/dynlink.c:find_sym	velc-ldso/src/tables.rs:find	0	same	tests/aarch64/dynamic/cases.py interposition	
+ldso/dynlink.c:get_lfs64	velc-ldso/src/tables.rs:without64	9	same	tests/aarch64/dynamic/cases.py legacy_names	
+ldso/dynlink.c:do_relocs	velc-ldso/src/reloc.rs:apply	55	same	tests/aarch64/dynamic/cases.py loaded_tls, startup_tls, interposition, link_variants	x86-64 refuses damaged tables before it uses them (README)
+ldso/dynlink.c:do_relr_relocs	velc-ldso/src/relr.rs:packed	5	same	tests/aarch64/dynamic/cases.py link_formats, library_formats	
+ldso/dynlink.c:redo_lazy_relocs	velc-ldso/src/reloc.rs:retry_lazy	2	same	tests/aarch64/dynamic/cases.py modes	musl prepares an object twice when RTLD_LAZY meets a cycle of libraries that lack symbols, and its list never ends; velc does not copy that
+ldso/dynlink.c:reclaim	velc-ldso/src/mapping.rs:fill	5	intended: the unused ends of pages are not given to malloc (README)	none: not visible but as memory use	
+ldso/dynlink.c:reclaim_gaps	velc-ldso/src/mapping.rs:fill	4	intended: the unused ends of pages are not given to malloc (README)	none: not visible but as memory use	
+ldso/dynlink.c:read_loop	velc-ldso/src/mapping.rs:contents	4	same	tests/aarch64/dynamic/cases.py damaged_headers	
+ldso/dynlink.c:mmap_fixed	velc-ldso/src/mapping.rs:replace	11	same	tests/aarch64/dynamic/cases.py link_variants	the fallbacks are for targets without mmap
+ldso/dynlink.c:unmap_library	velc-ldso/src/load.rs:unmap	5	same	tests/aarch64/dynamic/cases.py rollback	
+ldso/dynlink.c:map_library	velc-ldso/src/mapping.rs:map	64	same	tests/aarch64/dynamic/cases.py link_variants, damaged_headers, bad_files, stack_sources	headers that lead out of the file are refused with ENOEXEC (README)
+ldso/dynlink.c:path_open	velc-ldso/src/load.rs:along	8	same	tests/aarch64/dynamic/cases.py names, search_order	
+ldso/dynlink.c:fixup_rpath	velc-ldso/src/load.rs:fix_rpath	19	fixed fix(ldso): judge the whole name of a library before its ORIGIN in secure mode	tests/aarch64/dynamic/cases.py origin, secure	the fixed input, a library in the root directory with $ORIGIN in a privileged program, was compared by hand below chroot on AArch64: it needs a file in /
+ldso/dynlink.c:decode_dyn	velc-ldso/src/object.rs:Dso::decode	6	same	tests/aarch64/dynamic/cases.py origin, library_formats	
+ldso/dynlink.c:count_syms	velc-ldso/src/tables.rs:symbol_count	5	same	tests/aarch64/dynamic/cases.py addresses	
+ldso/dynlink.c:dl_mmap	velc-ldso/src/load.rs:map	1	intended: neither target has function descriptors	none: not built	
+ldso/dynlink.c:makefuncdescs	velc-ldso/src/object.rs:Dso::decode	6	intended: neither target has function descriptors	none: not built	
+ldso/dynlink.c:load_library	velc-ldso/src/load.rs:library	57	same	tests/aarch64/dynamic/cases.py names, handles, other_libc, search_order	
+ldso/dynlink.c:load_direct_deps	velc-ldso/src/load.rs:direct	15	same	tests/aarch64/dynamic/cases.py order, preload, startup_errors	
+ldso/dynlink.c:load_deps	velc-ldso/src/load.rs:dependencies	2	same	tests/aarch64/dynamic/cases.py order	
+ldso/dynlink.c:extend_bfs_deps	velc-ldso/src/load.rs:breadth_first	14	same	tests/aarch64/dynamic/cases.py handles, cycles	
+ldso/dynlink.c:load_preload	velc-ldso/src/load.rs:preload	7	same	tests/aarch64/dynamic/cases.py preload	
+ldso/dynlink.c:add_syms	velc-ldso/src/api.rs:add_symbols	2	same	tests/aarch64/dynamic/cases.py interposition	
+ldso/dynlink.c:revert_syms	velc-ldso/src/api.rs:revert_symbols	1	same	tests/aarch64/dynamic/cases.py rollback	
+ldso/dynlink.c:do_mips_relocs	velc-ldso/src/reloc.rs:one	3	intended: other targets only	none: not built	
+ldso/dynlink.c:reloc_all	velc-ldso/src/reloc.rs:all	9	same	tests/aarch64/dynamic/cases.py link_variants, startup_errors	
+ldso/dynlink.c:kernel_mapped_dso	velc-ldso/src/load.rs:kernel_mapped	10	same	tests/aarch64/dynamic/cases.py link_formats, stack_sources	
+ldso/dynlink.c:__libc_exit_fini	velc-ldso/src/run.rs:__velc_fini_optional	8	same	tests/aarch64/dynamic/cases.py order, early	
+ldso/dynlink.c:__ldso_atfork	velc-ldso/src/run.rs:__velc_ldso_atfork	1	same	tests/aarch64/dynamic/cases.py fork, early	
+ldso/dynlink.c:queue_ctors	velc-ldso/src/run.rs:queue	16	same	tests/aarch64/dynamic/cases.py order, cycles	
+ldso/dynlink.c:do_init_fini	velc-ldso/src/run.rs:constructors	11	same	tests/aarch64/dynamic/cases.py order, threads, constructor_effects	
+ldso/dynlink.c:__libc_start_init	velc-ldso/src/run.rs:__velc_init_optional	2	same	tests/aarch64/dynamic/cases.py order	
+ldso/dynlink.c:dl_debug_state	velc-ldso/src/state.rs:_dl_debug_state	0	same	tests/aarch64/dynamic/cases.py debugger	
+ldso/dynlink.c:__init_tls	velc-ldso/src/start.rs:static_tls	0	same	tests/aarch64/dynamic/cases.py startup_tls	empty in the C
+ldso/dynlink.c:update_tls_size	velc-rt/src/loaded.rs:__velc_ld_static	0	same	tests/aarch64/dynamic/cases.py startup_tls, large_tls	the block has another size: the thread record differs
+ldso/dynlink.c:install_new_tls	velc-rt/src/loaded.rs:__velc_ld_publish	8	fixed fix(rt): load libraries with thread-local data of any size and alignment	tests/aarch64/dynamic/cases.py large_tls, reserved_tls, many_tls	velc makes the image of a thread at its first use from memory reserved by dlopen (README)
+ldso/dynlink.c:__dls2	velc-ldso/src/start.rs:__velc_ld_symbols	12	same	tests/aarch64/dynamic/cases.py link_formats	
+ldso/dynlink.c:__dls2b	velc-rt/src/loaded.rs:__velc_ld_begin	2	same	tests/aarch64/dynamic/cases.py link_formats	
+ldso/dynlink.c:__dls3	velc-ldso/src/start.rs:__velc_ld_run	68	fixed fix(ldso): list the libraries of a library without an entry point	tests/aarch64/dynamic/cases.py command_line, list_library, huge_tls, secure, vdso	also fixed: fix(ldso): name the program that has no memory for its thread-local data. When symbols are missing too, velc prints them before that message. A program whose entry point is not code is refused on x86-64 (README)
+ldso/dynlink.c:prepare_lazy	velc-ldso/src/reloc.rs:prepare_lazy	5	same	tests/aarch64/dynamic/cases.py modes	
+ldso/dynlink.c:dlopen	velc-ldso/src/api.rs:dlopen	23	fixed fix(ldso): end the list at the C library when a load is undone	tests/aarch64/dynamic/cases.py modes, handles, rollback, cycles	the fixed state needs a program that reaches dlopen without a dependency on the C library; read, not run. musl frees its own static object there
+ldso/dynlink.c:__dl_invalid_handle	velc-ldso/src/api.rs:known	2	same	tests/aarch64/dynamic/cases.py handles	
+ldso/dynlink.c:addr2dso	velc-ldso/src/api.rs:owner	12	same	tests/aarch64/dynamic/cases.py addresses	neither finds the object of the kernel where it lies between two segments of another object; that varies from run to run
+ldso/dynlink.c:do_dlsym	velc-ldso/src/api.rs:find	9	same	tests/aarch64/dynamic/cases.py interposition, preload, symbol_kinds, vdso	
+ldso/dynlink.c:dladdr	velc-ldso/src/api.rs:dladdr	17	same	tests/aarch64/dynamic/cases.py addresses, symbol_kinds	
+ldso/dynlink.c:__dlsym	velc-dl/src/standalone.rs:__velc_dlsym	0	same	tests/aarch64/dynamic/cases.py handles	
+ldso/dynlink.c:__dlsym_redir_time64	velc-dl/src/standalone.rs:__velc_dlsym	7	intended: only targets with a 32-bit time_t have it	none: not built	
+ldso/dynlink.c:dl_iterate_phdr	velc-ldso/src/api.rs:dl_iterate_phdr	3	same	tests/aarch64/dynamic/cases.py addresses, vdso	
+ldso/dynlink.c:error_impl	velc-ldso/src/state.rs:report	1	fixed fix(dl): keep the text of dlerror in the library's own memory	tests/aarch64/dynamic/cases.py malloc_replaced, startup_errors	
+ldso/dynlink.c:error_noop	velc-ldso/src/state.rs:report	0	same	tests/aarch64/dynamic/cases.py command_line	a mode of --list in both
+ldso/dlstart.c:_dlstart_c	velc-ldso/src/start.rs:__velc_ld_relative	37	same	tests/aarch64/dynamic/cases.py link_formats	
+src/ldso/__dlsym.c:stub_dlsym	velc-dl/src/standalone.rs:__velc_dlsym	0	same	tests/aarch64/gaps/loader.c	
+src/ldso/dl_iterate_phdr.c:static_dl_iterate_phdr	velc-rt/src/lib.rs:__velc_iterate_static	8	same	tests/aarch64/gaps/loader.c	
+src/ldso/dladdr.c:stub_dladdr	velc-rt/src/lib.rs:__velc_static_dladdr	0	same	tests/aarch64/gaps/loader.c	
+src/ldso/dlclose.c:dlclose	velc-dl/src/standalone.rs:dlclose	0	same	tests/aarch64/gaps/loader.c	
+src/ldso/dlerror.c:dlerror	velc-dl/src/standalone.rs:dlerror	2	same	tests/aarch64/dynamic/cases.py errors_in_threads; tests/aarch64/gaps/loader.c	
+src/ldso/dlerror.c:__dl_thread_cleanup	velc-thread/src/standalone.rs:pthread_exit	3	fixed fix(dl): keep the text of dlerror in the library's own memory	tests/aarch64/dynamic/cases.py errors_in_threads, malloc_replaced	freed at once by the thread; musl leaves it to the next caller
+src/ldso/dlerror.c:__dl_vseterr	velc-dl/src/standalone.rs:record	6	fixed fix(dl): keep the text of dlerror in the library's own memory	tests/aarch64/dynamic/cases.py malloc_replaced	
+src/ldso/dlerror.c:__dl_seterr	velc-dl/src/standalone.rs:record	0	fixed fix(dl): keep the text of dlerror in the library's own memory	tests/aarch64/dynamic/cases.py malloc_replaced	
+src/ldso/dlerror.c:stub_invalid_handle	velc-dl/src/standalone.rs:invalid	0	same	tests/aarch64/gaps/loader.c	
+src/ldso/dlinfo.c:dlinfo	velc-dl/src/standalone.rs:dlinfo	2	same	tests/aarch64/dynamic/cases.py handles; tests/aarch64/gaps/loader.c	
+src/ldso/dlopen.c:stub_dlopen	velc-dl/src/standalone.rs:__velc_dl_static	0	same	tests/aarch64/gaps/loader.c	
+src/ldso/dlsym.c:dlsym	velc-dl/src/standalone.rs:dlsym	0	same	tests/aarch64/dynamic/cases.py handles	the C is only for targets without assembly
+src/ldso/aarch64/dlsym.s:dlsym	velc-dl/src/standalone.rs:dlsym	0	same	tests/aarch64/dynamic/cases.py interposition	
+src/ldso/x86_64/dlsym.s:dlsym	velc-dl/src/standalone.rs:dlsym	0	same	tests/aarch64/dynamic/cases.py interposition	
+src/ldso/tlsdesc.c:__tlsdesc_static	velc-ldso/src/tlsdesc_aarch64.S:__velc_tlsdesc_static	0	intended: a crash for targets without descriptors	none: not built	
+src/ldso/aarch64/tlsdesc.s:__tlsdesc_static	velc-ldso/src/tlsdesc_aarch64.S:__velc_tlsdesc_static	0	same	tests/aarch64/dynamic/cases.py tlsdesc_registers, startup_tls	
+src/ldso/aarch64/tlsdesc.s:__tlsdesc_dynamic	velc-ldso/src/tlsdesc_aarch64.S:__velc_tlsdesc_dynamic	0	same	tests/aarch64/dynamic/cases.py tlsdesc_registers, loaded_tls	
+src/ldso/x86_64/tlsdesc.s:__tlsdesc_static	velc-ldso/src/tlsdesc_x86_64.S:__velc_tlsdesc_static	0	same	tests/aarch64/dynamic/cases.py tlsdesc_registers, startup_tls	
+src/ldso/x86_64/tlsdesc.s:__tlsdesc_dynamic	velc-ldso/src/tlsdesc_x86_64.S:__velc_tlsdesc_dynamic	0	same	tests/aarch64/dynamic/cases.py tlsdesc_registers, loaded_tls	
+crt/crt1.c:_start_c	velc-rt/src/crt1_aarch64.S:_start	0	same	tests/aarch64/process/run.py	both with the crt1 of either in tests/musl-crt
+crt/Scrt1.c:_start_c	velc-ldso/src/Scrt1_aarch64.S:_start	0	same	tests/musl-crt/main.c	it includes crt1.c
+crt/rcrt1.c:__dls2	velc-pie/src/standalone.rs:bootstrap	0	fixed fix(pie): start static programs with two writable segments on AArch64	tests/aarch64/process/run.py	relocates as _dlstart_c does. x86-64 starts only what velc-cc links (velc-pie/README.md)
+crt/aarch64/crti.s:_init	velc-rt/src/lib.rs:_init	0	same	tests/musl-crt/main.c	
+crt/aarch64/crti.s:_fini	velc-rt/src/lib.rs:_fini	0	same	tests/musl-crt/main.c	
+crt/x86_64/crti.s:_init	velc-rt/src/lib.rs:_init	0	same	tests/musl-crt/main.c	
+crt/x86_64/crti.s:_fini	velc-rt/src/lib.rs:_fini	0	same	tests/musl-crt/main.c	
+crt/aarch64/crtn.s:_init	velc-rt/src/lib.rs:_init	0	same	tests/musl-crt/main.c	
+crt/aarch64/crtn.s:_fini	velc-rt/src/lib.rs:_fini	0	same	tests/musl-crt/main.c	
+crt/x86_64/crtn.s:_init	velc-rt/src/lib.rs:_init	0	same	tests/musl-crt/main.c	
+crt/x86_64/crtn.s:_fini	velc-rt/src/lib.rs:_fini	0	same	tests/musl-crt/main.c	
+arch/aarch64/crt_arch.h:_start	velc-rt/src/crt1_aarch64.S:_start	0	same	tests/musl-crt/main.c	
+arch/aarch64/reloc.h:REL_*	velc-ldso/src/machine_aarch64.rs:meaning	0	same	tests/aarch64/dynamic/cases.py link_variants, tlsdesc_registers	the numbers, read one by one
+arch/x86_64/crt_arch.h:_start	velc-rt/src/crt1.S:_start	0	same	tests/musl-crt/main.c	
+arch/x86_64/reloc.h:REL_*	velc-ldso/src/machine_x86_64.rs:meaning	0	same	tests/aarch64/dynamic/cases.py link_variants, tlsdesc_registers	the numbers, read one by one
+src/env/__init_tls.c:__init_tp	velc-rt/src/loaded.rs:enter	2	same	tests/aarch64/dynamic/cases.py startup_tls	of the linker; thread.tsv has static programs
+src/env/__init_tls.c:__copy_tls	velc-rt/src/loaded.rs:startup_images	2	same	tests/aarch64/dynamic/cases.py startup_tls, large_tls	of the linker; thread.tsv has static programs
+src/thread/__tls_get_addr.c:__tls_get_addr	velc-rt/src/loaded.rs:image	0	same	tests/aarch64/dynamic/cases.py loaded_tls, many_tls	of the linker; thread.tsv has static programs
+src/env/__reset_tls.c:__reset_tls	-	2	intended: only the timer threads of musl use it; velc starts a new thread for each call	none: no counterpart	
