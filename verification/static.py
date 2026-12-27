@@ -159,9 +159,9 @@ units = {
     "spawn": (15, {"": "flags_valid wants valid_fd allocation err preserve_pipe dup_kind inherit_flags set_has mask_value read_result"}),
     "thread": (68, {"cancel_lease":"issue eligible find retire_slot can_lock", "cancel_state": "start_fields exit_fields", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route pop_plan cleanup_route"}),
     "tsd": (34, {"": "find_free bump usable current key_index slot_offset keep_round"}),
-    "wait": (170, {"queue": "enqueue unlink set_left take_first", "gate": "arrive Entrance::turn lock unpark unlock", "cond": "Visitor::turn wake ring count_out end_alone join withdraw wait_in_list choose_waiters await_leavers ring_all notify", "cond_steps": "step_is_sound", "normal": "park unpark attempt count_in uncount sleep wait_for count let_go give_back get lock unlock", "mutex_steps": "step_is_sound", "": "enter passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind time_left lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action", "robust": "decision claim release_word consistency consistent_word object_from_node boundary_offset", "c11": "flavor"}),
-    "thread_sync_extra": (76, {"": "wait_in_crowd wake_crowd look begin_once wake_waiters leave_once end_once give_up_once run_once __pthread_once enter give_back once_state once_restore registered next_phase last_leaver barrier_limit barrier_route barrier_wake"}),
-    "sem": (78, {"": ("initial count take publish wait_op deadline_error retry make try_take post wait_for_token wait_once park wake leave read "
+    "wait": (187, {"queue": "enqueue unlink set_left take_first", "gate": "arrive Entrance::turn lock unpark unlock", "cond": "Visitor::turn wake ring count_out end_alone join withdraw wait_in_list choose_waiters await_leavers ring_all notify", "cond_steps": "step_is_sound", "normal": "park unpark attempt count_in uncount sleep wait_for count let_go give_back get lock keeps unlock", "mutex_steps": "step_is_sound", "mutex_state": "on_come on_count on_uncount on_mark on_sleep on_sure on_release", "": "enter unlock_answer mutex_unlock passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind time_left lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action", "robust": "decision claim release_word consistency consistent_word object_from_node boundary_offset", "c11": "flavor"}),
+    "thread_sync_extra": (107, {"rounds": "open_rounds on_desk on_leave_desk absent settled on_look on_come on_full on_count on_turn mark on_notice counted inside on_inside on_go", "": "take_desk leave_desk count_left current register await_turn depart meet wait_in_crowd wake_crowd look begin_once wake_waiters leave_once end_once give_up_once run_once __pthread_once enter give_back once_state once_restore registered next_phase last_leaver barrier_limit barrier_route barrier_wake"}),
+    "sem": (83, {"": ("initial count take publish wait_op deadline_error retry make try_take post wait_for_token wait_once park wake leave read hold_cancellation allow_cancellation malformed "
                       "marked post_answer try_answer wait_answer tokens_now sem_init sem_destroy sem_post sem_trywait sem_getvalue "
                       "sem_timedwait sem_wait"),
         "steps": "step_is_sound", "ledger": "settle",
@@ -243,7 +243,8 @@ units = {
         "checks": ("raw_errno clamp_dent_size dup_route dup_legacy_flags mode_is_dir mode_is_link "
                    "fifo_mode fetch little_u16 record cursor_plan"),
     }),
-    "alloc": (160, {
+    "alloc": (177, {
+        "guarded": "Hold::state_mut Guarded::enter Guarded::leave contended",
         "usable": "lookup",
         "memory": "Bytes::split Bytes::join Bytes::apart Bytes::into_header Bytes::of_header Bytes::into_value",
         "block": "Block::class Block::whole apart header_of describe owner carve hand_out",
@@ -254,8 +255,8 @@ units = {
         "plan": "mapping_len padding place requested_alignment power_of_two multiple",
         "pool_logic": "slot_holds route range slot_of product resize_size bank_count bank_index trim_bank fork_coordinate stripe_lane hint_bank hint_word stripe_trim recycle_slot recycle_publish recycle_idle_extent SlotStack::reset_idle SlotStack::take SlotStack::put SlotStack::take_offset SlotStack::put_address",
     }),
-    "sync": (66, {
-        "": "wait_in_crowd wake_crowd enter leave take __pthread_rwlock_unlock", "state": "count attempt leave announce announcement_preserves_conflict choose sharing command deadline waited fresh_attribute configure shared_value pthread_rwlockattr_destroy pthread_rwlock_destroy",
+    "sync": (73, {
+        "": "wait_in_crowd wake_crowd enter leave take expired count_waiter unlock", "state": "count attempt leave announce announcement_preserves_conflict choose sharing command deadline waited fresh_attribute configure shared_value pthread_rwlockattr_destroy pthread_rwlock_destroy",
     }),
     "getopt": (50, {
         "": ("required error_code next_index rotated_index mode selected reset_state short_position "
@@ -317,10 +318,11 @@ units = {
 }
 # A permission may only appear from nothing where a trusted body says so.
 conjured = {
-    ("sem", "standalone"): 2, ("lock", "proof"): 5, ("wait", "standalone"): 3,
-    ("wait", "normal"): 2, ("wait", "gate"): 2, ("sync", "standalone"): 1, ("thread_sync_extra", "standalone"): 3,
+    ("sem", "standalone"): 2, ("lock", "proof"): 2, ("lock", "lib"): 1, ("wait", "standalone"): 7,
+    ("wait", "normal"): 1, ("wait", "gate"): 2, ("sync", "standalone"): 2,
+    ("stdio", "stream_lock"): 1, ("thread_sync_extra", "standalone"): 6, ("thread_sync_extra", "log"): 1,
     ("regex", "heap"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
-    ("alloc", "allocator"): 2, ("alloc", "block"): 4, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
+    ("alloc", "allocator"): 4, ("alloc", "block"): 1, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
     ("stdio", "buffer"): 2, ("caller", "lib"): 5,
     ("stdio", "memstream"): 1, ("cat", "standalone"): 2,
     ("ldso", "tables"): 3, ("ldso", "records"): 6, ("ldso", "shelf"): 2, ("ldso", "mapping"): 1,
@@ -329,29 +331,33 @@ conjured = {
 trust = {
     # The C caller's promise and its memory, one address, what the kernel does and
     # cancellation.
-    ("sem", "standalone"): {"live", "fresh", "place", "store", "malformed", "word", "kernel_wait", "kernel_wake",
-                            "hold_cancellation", "allow_cancellation", "cancellation_point", "fail", "pause"},
+    ("sem", "standalone"): {"live", "fresh", "place", "store", "deadline", "word", "kernel_wait", "kernel_wake",
+                            "cancel_state", "cancellation_point", "fail", "pause"},
     # The same for the locks. `Permission` is the right to change one word, and
     # `Queue` is the kernel's list of the threads that sleep on it.
     ("lock", "futex"): {"Queue", "kernel_wait", "kernel_wake"},
-    ("lock", "word"): {"exchange", "exchange_weak", "swap", "store", "glance", "recalled", "observe", "Permission"},
-    ("lock", "proof"): {"live_signed", "live_unsigned", "owned_by_caller", "part_of_caller", "whole_of_caller"},
+    ("lock", "word"): {"exchange", "exchange_weak", "swap", "store", "recalled", "Permission"},
+    ("lock", "proof"): {"live_signed", "live_unsigned"},
     ("lock", "lib"): {"pause"},
-    ("thread_sync_extra", "standalone"): {"live_once", "Init", "call", "relax", "live_spin", "live_barrier", "doze", "register", "depart"},
-    ("sync", "standalone"): {"live", "address", "expired", "count_waiter", "pause"},
-    ("wait", "normal"): {"live", "owned_by_caller", "add_one", "subtract_one", "read_count",
-                         "address", "relax", "thread", "set_depth"},
-    # The kernel, a copy, the C caller who gives a block back, one address, and
+    ("thread_sync_extra", "standalone"): {"live_once", "Init", "call", "relax", "live_spin", "live_barrier", "doze", "rouse", "name_of", "stay_mapped"},
+    # Loads and stores of the words of a barrier, and how far a thread has seen them.
+    ("thread_sync_extra", "log"): {"Seen", "read", "write", "subtract"},
+    ("sync", "standalone"): {"live", "address", "deadline_of", "pause"},
+    ("wait", "normal"): {"live", "address", "relax", "thread", "forget"},
+    # Atomic operations with what their orders pass on to other threads.
+    ("wait", "seen"): {"Eyes", "exchange", "swap", "add_one", "subtract_one", "read_count"},
+    ("wait", "standalone"): {"other_unlock"},  # robust mutexes and those that inherit priorities
+    # The kernel, a copy, one address, and
     # what the orders of the atomics give to the thread that finds something:
-    # `Guarded` behind its lock, `Drawer` and `Berth`.
+    # the state in `guarded.rs` behind its lock, `Drawer` and `Berth`.
     ("alloc", "allocator"): {"set_errno", "Drawer", "empty", "take", "put"},
-    ("alloc", "block"): {"remap", "given_back", "lent"},
+    ("alloc", "block"): {"remap"},
+    ("alloc", "guarded"): {"Cell", "new", "open"},
     ("alloc", "memory"): {"Extent", "map", "unmap", "zero", "copy"},
-    ("alloc", "pool"): {"Guarded", "new", "enter", "leave", "address", "Berth", "look", "fill", "gate", "task"},
+    ("alloc", "pool"): {"new", "address", "Berth", "look", "fill", "task"},
     ("wait", "gate"): {"live"},  # a live condition of the C caller, and the right to use it until the wait lets the mutex go
-    # The places of the words of a waiter, two operations on memory that others may
-    # take away afterwards, and the unlock at which the right to use the condition ends.
-    ("wait", "cond"): {"words", "store_at", "subtract_at", "let_go"},
+    # Two operations on memory that others may take away afterwards.
+    ("wait", "cond"): {"store_at", "subtract_at"},
     # Images as the kernel mapped them, address space that nobody else has, and C strings.
     ("temp", "entropy"): {"kernel_fill"},
     ("jump", "standalone"): {"mask_address", "kernel_mask", "resume"},
@@ -467,7 +473,7 @@ def check_source(prefix):
         if marker in source:
             # Exact syntax/profile constraints are also checked by boundary.py.
             funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[[^\]]+\]\s*(?:pub (?:unsafe )?extern "C" )?fn (\w+)', source)
-            if owner in ("intparse", "wintparse", "pattr", "sync", "wait") and (owner, path.stem) != ("sync", "standalone"):
+            if owner in ("intparse", "wintparse", "pattr", "sync", "wait"):
                 pairs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*pub (?:unsafe )?extern "C" fn (\w+)', source)
                 if any(label != name for label, name in pairs):
                     raise SystemExit(f"entry section/name mismatch: {path}")
@@ -482,11 +488,9 @@ def check_source(prefix):
                 "pattr": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy",
                 "wait": "mtx_destroy cnd_destroy",
                 "stdio": "contended",
-                "thread_sync_extra": "__pthread_once pthread_barrier_wait pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
+                "thread_sync_extra": "__pthread_once pthread_barrier_wait pthread_spin_lock pthread_spin_trylock",
                 "sem": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
             }.get(prefix, "").split()
-            if (owner, path.stem) == ("sync", "standalone"):
-                exports = ["__pthread_rwlock_unlock"]
             if not exports or sorted(funcs) != sorted(exports) or len(funcs) != source.count(marker):
                 raise SystemExit(f"review linker-only attributes in {path}")
 
