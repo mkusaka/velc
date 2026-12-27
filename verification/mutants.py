@@ -51,9 +51,7 @@ ROWS = [
     ("tsd", LOCK, "queue", "park(a, 128,", "park(a, 0,"),
     ("tsd", LOCK, "queue", "128, AWAITED,", "128, HELD,"),
     # No thread sleeps any more, says a thread that gets the lock.
-    ("tsd", LOCK, "attempt", "        let ghost before = c;", """
-        proof { c.history.follow(Room { asleep: 0, ..c.history.now() }); }
-        let ghost before = c;"""),
+    ("tsd", "velc-lock/src/shared.rs", "on_take", "taken: a.taken + 1, ..a };", "taken: a.taken + 1, asleep: 0, ..a };"),
     # The caller hears that it owns the lock, although it does not.
     ("tsd", LOCK, "try_acquire", "if got {", "if !got {"),
     ("tsd", LOCK, "acquire", "if got { Tracked(rest) }", "if !got { Tracked(rest) }"),
