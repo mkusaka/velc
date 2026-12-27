@@ -95,9 +95,8 @@ class Source:
                 found[unit] |= set(on) & set(arches)
         return found
 
-    def reached(self, path, name):
-        """Every function that this one may call in its unit, by name: too many rather than too few."""
-        near = frozenset(p for unit in self.shipped(path) for p in self.names.members[unit])
+    def index(self, near):
+        """The functions of these files by name, and those of each file that no name shows."""
         by_name, made = collections.defaultdict(list), collections.defaultdict(list)
         for p in near:
             for i, f in enumerate(self.facts[p]["functions"]):
@@ -105,23 +104,52 @@ class Source:
                 # What a macro names and what an operator or the end of a scope calls.
                 if "$" in f["name"] or f["name"] in HIDDEN and "::" in f["path"]:
                     made[p].append((p, i))
+        return by_name, made
 
-        def meant(p, word):
-            module, _, short = word.rpartition("::")
-            if word.startswith("."):
-                return [k for k in by_name[word[1:]] if "::" in self.facts[k[0]]["functions"][k[1]]["path"]]
-            around = ("self", "super", "crate", "Self")
-            ways = [(full.split("::")[-2:-1] or [""], full.split("::")[-1]) for alias, full in self.facts[p]["imports"] if alias in (short, "*")]
-            ways = [(home[0], last) for home, last in ways] + ([(module, short)] if module else [])
-            found = []
-            for q, i in {k for k in [*by_name[short], *(k for _, last in ways for k in by_name[last])]}:
-                f = self.facts[q]["functions"][i]
-                homes = {pathlib.PurePath(q).stem, pathlib.PurePath(q).parent.name, *self.names.mounted[q], *f["path"].split("::")[:-1]}
-                near_by = pathlib.PurePath(q).parent == pathlib.PurePath(p).parent
-                if q == p or any((last == f["name"] or last == "*" and f["name"] == short)
-                                 and (home in homes or home in around and (near_by or pathlib.PurePath(q).name in ("standalone.rs", "lib.rs"))) for home, last in ways):
-                    found.append((q, i))
-            return found
+    def meant(self, by_name, p, word):
+        """Every function that a word of the file may name."""
+        module, _, short = word.rpartition("::")
+        if word.startswith("."):
+            return [k for k in by_name[word[1:]] if "::" in self.facts[k[0]]["functions"][k[1]]["path"]]
+        around = ("self", "super", "crate", "Self")
+        ways = [(full.split("::")[-2:-1] or [""], full.split("::")[-1]) for alias, full in self.facts[p]["imports"] if alias in (short, "*")]
+        ways = [(home[0], last) for home, last in ways] + ([(module, short)] if module else [])
+        ways = self.passed_on(ways)
+        found = []
+        for q, i in {k for k in [*by_name[short], *(k for _, last in ways for k in by_name[last])]}:
+            f = self.facts[q]["functions"][i]
+            homes = {pathlib.PurePath(q).stem, pathlib.PurePath(q).parent.name, *self.names.mounted[q], *f["path"].split("::")[:-1]}
+            near_by = pathlib.PurePath(q).parent == pathlib.PurePath(p).parent
+            if q == p or any((last == f["name"] or last == "*" and f["name"] == short)
+                             and (home in homes or home in around and (near_by or pathlib.PurePath(q).name in ("standalone.rs", "lib.rs"))) for home, last in ways):
+                found.append((q, i))
+        return found
+
+    def passed_on(self, ways):
+        """With what the modules of these names import themselves: `arch::syscall` is `arch::syscall::syscall`."""
+        ways, at = list(ways), 0
+        while at < len(ways):
+            home, last = ways[at]
+            at += 1
+            for alias, full in self.imports_of(home) if home and last != "*" else ():
+                if alias in (last, "*"):
+                    *rest, name = full.split("::")
+                    way = (rest[-1] if rest else "", last if name == "*" else name)
+                    if way[0] and way not in ways:
+                        ways.append(way)
+        return ways
+
+    def imports_of(self, module):
+        if not hasattr(self, "_imports"):
+            self._imports = collections.defaultdict(list)
+            for p, fact in self.facts.items():
+                for name in {pathlib.PurePath(p).stem, *self.names.mounted[p]}:
+                    self._imports[name] += fact["imports"]
+        return self._imports[module]
+
+    def reached(self, path, name):
+        """Every function that this one may call in its unit, by name: too many rather than too few."""
+        by_name, made = self.index(frozenset(p for unit in self.shipped(path) for p in self.names.members[unit]))
         todo, seen, files = [k for k in by_name[name] if k[0] == path], set(), set()
         while todo:
             key = todo.pop()
@@ -132,7 +160,7 @@ class Source:
                 files.add(key[0])
                 todo += made[key[0]]
             for word in self.facts[key[0]]["functions"][key[1]]["mentions"]:
-                todo += meant(key[0], word)
+                todo += self.meant(by_name, key[0], word)
         return seen
 
     def trusted(self, path, name, kinds):
