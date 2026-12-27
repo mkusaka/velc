@@ -38,22 +38,22 @@ Not in a shipped object: ghost, external-body: 6; ghost, external-spec: 1; test,
 
 | Verus | A | A+B | A+B+D | A+C1+D | A+D | B | B+C1 | B+C1+D | B+D | C1 | C1+D | C2 | D | unknown | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| body proven | 411 | 32 | 0 | 0 | 29 | 50 | 0 | 0 | 28 | 2 | 2 | 5 | 340 | 0 | 899 |
-| partly | 5 | 2 | 0 | 0 | 2 | 6 | 0 | 0 | 2 | 0 | 2 | 2 | 135 | 1 | 157 |
+| body proven | 411 | 32 | 0 | 0 | 24 | 50 | 0 | 0 | 28 | 0 | 0 | 0 | 308 | 0 | 853 |
+| partly | 5 | 2 | 0 | 0 | 2 | 6 | 0 | 0 | 2 | 0 | 0 | 0 | 136 | 0 | 153 |
 | model only | 0 | 2 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 6 |
 | external_body trusted | 6 | 1 | 0 | 0 | 30 | 101 | 0 | 0 | 6 | 12 | 2 | 7 | 311 | 0 | 476 |
 | assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| unverified | 11 | 0 | 1 | 1 | 36 | 543 | 38 | 2 | 32 | 183 | 116 | 2 | 2407 | 0 | 3372 |
-| **all** | 433 | 37 | 1 | 1 | 98 | 701 | 38 | 2 | 68 | 197 | 122 | 16 | 3195 | 1 | 4910 |
+| unverified | 33 | 0 | 1 | 1 | 37 | 561 | 38 | 2 | 35 | 182 | 123 | 2 | 2488 | 0 | 3503 |
+| **all** | 455 | 37 | 1 | 1 | 88 | 719 | 38 | 2 | 69 | 190 | 123 | 2 | 3233 | 0 | 4958 |
 
 Whether a proof is possible, against what is proven:
 
 | provable | body proven | partly | model only | external_body trusted | assumption trusted | unverified | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| verus | 526 | 13 | 0 | 58 | 0 | 244 | 841 |
-| other | 3 | 3 | 4 | 93 | 0 | 702 | 805 |
-| boundary | 370 | 140 | 2 | 325 | 0 | 2395 | 3232 |
-| unknown | 0 | 1 | 0 | 0 | 0 | 31 | 32 |
+| verus | 521 | 11 | 0 | 51 | 0 | 278 | 861 |
+| other | 3 | 3 | 4 | 93 | 0 | 714 | 817 |
+| boundary | 329 | 139 | 2 | 299 | 0 | 2427 | 3196 |
+| unknown | 0 | 0 | 0 | 0 | 0 | 84 | 84 |
 
 Provable with Verus and not proven: 315.
 
@@ -61,28 +61,28 @@ Provable with Verus and not proven: 315.
 
 | Verus | A | A+B | A+B+D | A+C1+D | A+D | B | B+C1 | B+C1+D | B+D | C1 | C1+D | C2 | D | unknown | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| body proven | 359 | 32 | 0 | 0 | 29 | 50 | 0 | 0 | 28 | 2 | 2 | 5 | 340 | 2 | 849 |
-| partly | 5 | 2 | 0 | 0 | 2 | 7 | 0 | 0 | 2 | 0 | 2 | 2 | 137 | 1 | 160 |
+| body proven | 359 | 32 | 0 | 0 | 24 | 50 | 0 | 0 | 28 | 0 | 0 | 0 | 308 | 2 | 803 |
+| partly | 5 | 2 | 0 | 0 | 2 | 7 | 0 | 0 | 2 | 0 | 0 | 0 | 138 | 0 | 156 |
 | model only | 0 | 2 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 6 |
 | external_body trusted | 6 | 1 | 0 | 0 | 30 | 101 | 0 | 0 | 6 | 12 | 2 | 7 | 294 | 0 | 459 |
 | assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| unverified | 12 | 0 | 1 | 1 | 42 | 558 | 38 | 2 | 32 | 183 | 116 | 2 | 2523 | 0 | 3510 |
-| **all** | 382 | 37 | 1 | 1 | 104 | 717 | 38 | 2 | 68 | 197 | 122 | 16 | 3296 | 3 | 4984 |
+| unverified | 34 | 0 | 1 | 1 | 43 | 576 | 38 | 2 | 35 | 182 | 123 | 2 | 2604 | 0 | 3641 |
+| **all** | 404 | 37 | 1 | 1 | 94 | 735 | 38 | 2 | 69 | 190 | 123 | 2 | 3334 | 2 | 5032 |
 
 Whether a proof is possible, against what is proven:
 
 | provable | body proven | partly | model only | external_body trusted | assumption trusted | unverified | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| verus | 475 | 13 | 0 | 58 | 0 | 240 | 786 |
-| other | 3 | 4 | 4 | 93 | 0 | 720 | 824 |
-| boundary | 371 | 142 | 2 | 308 | 0 | 2516 | 3339 |
-| unknown | 0 | 1 | 0 | 0 | 0 | 34 | 35 |
+| verus | 470 | 11 | 0 | 51 | 0 | 274 | 806 |
+| other | 3 | 4 | 4 | 93 | 0 | 732 | 836 |
+| boundary | 330 | 141 | 2 | 282 | 0 | 2548 | 3303 |
+| unknown | 0 | 0 | 0 | 0 | 0 | 87 | 87 |
 
 Provable with Verus and not proven: 311.
 
 ## Quality of the ledger
 
-Classes of shipped unsafe code: 1818 by machine (3 of them unknown), 3433 by reading, 50 after an attempted proof.
+Classes of shipped unsafe code: 1933 by machine (2 of them unknown), 3366 by reading, 50 after an attempted proof.
 
 No safety condition is written: unsafe-block 1065, unsafe-extern 192, unsafe-fn 402, unsafe-impl 3.
 

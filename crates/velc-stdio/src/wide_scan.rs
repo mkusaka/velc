@@ -12,7 +12,7 @@ use super::super::caller::{holds, width};
 use super::super::format_grammar::{BIG_L, H, HH, L, PLAIN};
 use super::super::sink::Array;
 #[cfg(verus_keep_ghost)]
-use super::arguments::{fits, fits_pointer, fits_wide, units};
+use super::arguments::{LONG_DOUBLE, fits, fits_pointer, fits_wide, units};
 use super::wide_print::Source;
 use super::{
     Args, VaList,
@@ -64,10 +64,10 @@ fn disposition(matches:i32,input_failure:bool)->(r:i32)
 fn count_length(size:u8)->(r:u8)
     ensures r==if size==1{HH}else if size==2{H}else if size==0{PLAIN}else if size==5{BIG_L}else{L}
 {if size==1 {HH} else if size==2 {H} else if size==0 {PLAIN} else if size==5 {BIG_L} else {L}}
-/// The same for a number: a pointer has the size of a long, and that of a long double
-/// (`BIG_L`) says nothing.
+/// The same for a number: a pointer has the size of a long, and `L` names a long double.
+/// The scanner of numbers asks for one also at a conversion for which C does not define `L`.
 spec fn number_length(code:u8,size:u8)->u8 {
-    if code==b'p' {L} else if size==1 {HH} else if size==2 {H} else if size==0 {PLAIN} else if size==5 {BIG_L} else {L}
+    if code==b'p' {L} else if size==1 {HH} else if size==2 {H} else if size==0 {PLAIN} else if size==5 {LONG_DOUBLE} else {L}
 }
 /// The bytes of `n` units.
 fn text_extent(n:usize,wide:bool)->(r:Option<usize>)

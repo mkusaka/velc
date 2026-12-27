@@ -350,7 +350,7 @@ crates/velc-stdio/src/arguments.rs:Args::long_double_bits	common	f5c8819fbe19	st
 crates/velc-stdio/src/arguments.rs:Args::pointer	common	b59571a31f99	stdio/argument_list	
 crates/velc-stdio/src/arguments.rs:Args::word	common	51f12a79ee08	stdio/argument_list	
 crates/velc-stdio/src/arguments.rs:error_text	common	6ce66ad4a700	stdio/argument_error_text	
-crates/velc-stdio/src/arguments.rs:promised	common	625ae354aa9b		proof only: the body does nothing, and the ensures repeats what the caller promised
+crates/velc-stdio/src/arguments.rs:promised	common	5f73f15c035a		proof only: the body does nothing, and the ensures repeats what the caller promised
 crates/velc-stdio/src/buffer.rs:Reader::call	common	117040b4fe40	stdio/stdio_reader	
 crates/velc-stdio/src/buffer.rs:copy	common	122b9957506d	stdio/stdio_copies	
 crates/velc-stdio/src/buffer.rs:copy_within	common	bfe1785e2180	stdio/stdio_copies	
@@ -404,7 +404,7 @@ crates/velc-stdio/src/wide_print.rs:single	common	04f2291f7bbe	stdio/wide_decode
 crates/velc-stdio/src/wide_print.rs:widened	common	965f837047a1	stdio/wide_encodable	
 crates/velc-stdio/src/wide_scan.rs:Input::get	common	2523466bcfea	stdio/scan_input	
 crates/velc-stdio/src/wide_scan.rs:Input::new	common	f8997ea1f83a	stdio/scan_input	
-crates/velc-stdio/src/wide_scan.rs:Input::number	common	51582b07511c	stdio/scan_number	
+crates/velc-stdio/src/wide_scan.rs:Input::number	common	73862c14e38e	stdio/scan_number	
 crates/velc-stdio/src/wide_scan.rs:Input::unget	common	772be3f81cd8	stdio/scan_input	
 crates/velc-stdio/src/wide_scan.rs:encode	common	8c9fde7648ee	stdio/scan_characters	
 crates/velc-stdio/src/wide_scan.rs:enlarge	common	2fc55b663c34	stdio/scan_storage	

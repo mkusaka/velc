@@ -77,10 +77,12 @@ pub(super) fn message<'a>(most:usize)->(r:&'a [u8])
     // SAFETY: a string that ends and does not change before the next `strerror`.
     unsafe{limited(error_text(),most)}
 }
+/// The object of a long double, for `fits`. No format has this length.
+pub(super) spec const LONG_DOUBLE:u8=255;
 /// The bytes of an integer for `%n`, and none if nothing is stored.
 spec fn extent(len:u8)->int {
     if len==HH {1} else if len==H {2} else if len==PLAIN {4}
-    else if len==L || len==LL || len==J || len==Z || len==T {8} else {0}
+    else if len==L || len==LL || len==J || len==Z || len==T {8} else if len==LONG_DOUBLE {16} else {0}
 }
 /// An integer of the size that `len` names can be here.
 pub(super) closed spec fn fits(p:*const u8,len:u8)->bool {
