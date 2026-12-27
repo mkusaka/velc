@@ -197,7 +197,7 @@ call once, the caller assumes it and the definition is proved against the same t
 | | assumption | used by | test |
 |---|---|---|---|
 | U1 | The linker takes the definition that was compared. A program may bring its own `malloc` and `free`, which then have to do what C says | every `linked!` | `contracts.py --archive` finds one definition for each name |
-| U2 | A word that Verus does not look into means the same in two units: `own_errno` is the `errno` of the calling thread, `Rest` is what the allocator knows about a block | `words.rs`, `heap.rs` | none; both units include the same file |
+| U2 | A word that Verus does not look into means the same in two units: `own_errno` is the `errno` of the calling thread, `Rest` is what the allocator knows about a block, `terminated` is a string that can be read up to its zero | `words.rs`, `heap.rs` | none; both units include the same file |
 | U3 | An argument of size zero is not passed, so an `extern "C"` function with a ghost argument is the function that C knows | `malloc`, `free` | the object of the allocator is the same with and without them |
 | U4 | A `plain fn` has no contract. It is called safe because nothing that it names is unproven or unsafe, apart from instructions that use registers only. The check goes by names and does not follow a pointer to a function | the functions of `math` | `contracts.py --wrong` |
 

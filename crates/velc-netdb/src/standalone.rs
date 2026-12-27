@@ -13,6 +13,8 @@
 //! supplies names from literals, /etc/hosts and DNS; there is no NSS.
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
+#[path = "../../velc-contract/src/files.rs"]
+mod files;
 #[path = "../../velc-regex/src/heap.rs"]
 mod heap;
 mod hostent;

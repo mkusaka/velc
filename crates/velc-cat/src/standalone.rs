@@ -8,6 +8,7 @@
 )]
 #![deny(unsafe_op_in_unsafe_fn)]
 use caller::{Room, Text, at, at_mut, ended, head, measured, tail, tail_mut};
+use files::__velc_open_plain;
 use core::{
     ffi::{c_char, c_void},
     ptr, slice,
@@ -47,8 +48,6 @@ const _: () = assert!(size_of::<Stat>() == 144 && core::mem::offset_of!(Stat, le
 #[cfg(target_arch = "aarch64")]
 const _: () = assert!(size_of::<Stat>() == 128 && core::mem::offset_of!(Stat, len) == 48);
 unsafe extern "C" {
-    #[cfg_attr(not(test), link_name = "__velc_open_plain")]
-    fn open(p: *const c_char, flags: i32, ...) -> i32;
     #[cfg_attr(not(test), link_name = "__velc_close_plain")]
     fn close(fd: i32) -> i32;
     fn fstat(fd: i32, st: *mut Stat) -> i32;
@@ -165,7 +164,7 @@ fn e(v:i32) {
 #[verifier::external_body]
 fn open_file(path:&Text<'_,u8>)->Option<i32> {
  // SAFETY: a `Text` ends with a zero.
- let fd=unsafe{open(path.place().cast(),0x80800)};
+ let fd=unsafe{__velc_open_plain(path.place().cast(),0x80800,0)};
  if fd<0{None}else{Some(fd)}
 }
 /// Closes a descriptor that came from `open_file`.
@@ -593,4 +592,6 @@ pub unsafe extern "C" fn catclose(d: *mut c_void) -> i32 {
 
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
+#[path = "../../velc-contract/src/files.rs"]
+mod files;
 mod gettext;

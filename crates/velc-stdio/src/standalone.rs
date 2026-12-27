@@ -5,6 +5,8 @@ mod buffer_math;
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
 mod compat_cvt;
+#[path = "../../velc-contract/src/files.rs"]
+mod files;
 #[cfg(target_arch = "aarch64")]
 mod float128;
 mod float80_decimal;

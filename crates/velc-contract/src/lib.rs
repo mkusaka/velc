@@ -135,6 +135,17 @@ macro_rules! __errno_location {
     };
 }
 
+macro_rules! __velc_open_plain {
+    ($side:ident) => {
+        $side! {
+            /// A descriptor, or -1 with `errno`. The mode counts for a new file only.
+            fn __velc_open_plain(path: *const core::ffi::c_char, flags: i32, mode: u32) -> (fd: i32)
+                requires { terminated(path) }
+                ensures { true }
+        }
+    };
+}
+
 macro_rules! malloc {
     ($side:ident) => { $side! {
         /// Null, or a new block with its bytes and the right to free it.

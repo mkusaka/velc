@@ -7,4 +7,8 @@ verus! {
 /// thread uses it as long as the thread runs.
 pub uninterp spec fn own_errno(at: *mut i32) -> bool;
 
+/// A string that ends with a zero: every byte up to the zero can be read, and nobody
+/// writes to one of them during the call.
+pub uninterp spec fn terminated(text: *const core::ffi::c_char) -> bool;
+
 }

@@ -1,15 +1,15 @@
 //! The services database reader shared by every service lookup.
 use super::{
     caller::{at, at_mut},
-    errno, set_errno,
+    errno,
+    files::__velc_open_plain,
+    set_errno,
 };
-use core::ffi::{CStr, c_char, c_void};
+use core::ffi::{CStr, c_void};
 use vstd::prelude::*;
 
 const SERVICES: &CStr = c"/etc/services";
 unsafe extern "C" {
-    #[cfg_attr(not(test), link_name = "__velc_open_plain")]
-    fn open(path: *const c_char, flags: i32, ...) -> i32;
     #[cfg_attr(not(test), link_name = "__velc_read_plain")]
     fn read(fd: i32, buf: *mut c_void, n: usize) -> isize;
     #[cfg_attr(not(test), link_name = "__velc_close_plain")]
@@ -22,7 +22,7 @@ verus! {
 #[inline(always)]
 fn open_file()->i32 {
     // SAFETY: a constant path.
-    unsafe {open(SERVICES.as_ptr(),0o2000000)}
+    unsafe {__velc_open_plain(SERVICES.as_ptr(),0o2000000,0)}
 }
 
 /// Reads the next bytes of the file. The result is zero at its end and negative

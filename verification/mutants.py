@@ -55,6 +55,12 @@ ROWS = [
      "requires { at@.addr != 0 ==> own is Some }"),
     ("alloc", "block.rs", "give", "room.split(start, size)", "room.split(start, size + 1)"),
     ("rt", "lib.rs", None, "    ensures own_errno(at),\n    opens_invariants none\n    no_unwind\n{\n    errno_pointer()", "    ensures true,\n    opens_invariants none\n    no_unwind\n{\n    errno_pointer()"),
+    # A path of which nobody knows that it ends.
+    ("rt", ENTRY, None, "requires { terminated(path) }", "requires { true }"),
+    ("rt", "lib.rs", None, "", "fn anywhere(path: *const c_char) -> c_int { open_path(path, 0, 0) }"),
+    ("netdb", "local.rs", None, "", """fn anywhere(path: *const core::ffi::c_char) -> i32 {
+    unsafe { __velc_open_plain(path, 0, 0) }
+}"""),
     # A caller uses a block that it did not get, for more bytes, or after it is gone.
     ("iconv", HEAP, "boxed", "if block.addr() == 0 {", "if false {"),
     ("iconv", HEAP, "boxed", "malloc(size_of::<T>(),", "malloc(1,"),

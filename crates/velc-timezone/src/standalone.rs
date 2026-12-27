@@ -9,8 +9,11 @@ use core::sync::atomic::{AtomicI32, AtomicI64, AtomicPtr, AtomicU8, Ordering::Re
 use vstd::prelude::*;
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
+#[path = "../../velc-contract/src/files.rs"]
+mod files;
 mod tzif;
 use caller::{Text, measured};
+use files::__velc_open_plain;
 
 verus! {
 /// The `struct tm` of the caller, whose members need not have a value.
@@ -47,8 +50,6 @@ unsafe extern "C" {
     fn __asctime_r(tm: *const Tm, buf: *mut c_char) -> *mut c_char;
     fn asctime(tm: *const Tm) -> *mut c_char;
     fn __velc_tm_seconds(tm: *const Tm) -> c_long;
-    #[cfg_attr(not(test), link_name = "__velc_open_plain")]
-    fn open(name: *const c_char, flags: c_int, ...) -> c_int;
     #[link_name = "__mmap"]
     fn mmap(
         at: *mut c_void,
@@ -660,7 +661,7 @@ fn map_file(path: &[&[u8]]) -> Option<&'static [u8]> {
 }
 fn open_file(name: &[u8; TEXT + 32], flags: c_int) -> Option<c_int> {
     // SAFETY: `map_file` leaves a zero at the end of the name.
-    let fd = unsafe { open(name.as_ptr().cast(), flags) };
+    let fd = unsafe { __velc_open_plain(name.as_ptr().cast(), flags, 0) };
     (fd >= 0).then_some(fd)
 }
 fn size_of_file(fd: c_int) -> Option<usize> {

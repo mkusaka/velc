@@ -26,6 +26,8 @@ mod transport;
 
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
+#[path = "../../velc-contract/src/files.rs"]
+mod files;
 #[path = "../../velc-gate/src/lib.rs"]
 mod gate;
 #[path = "../../velc-regex/src/heap.rs"]

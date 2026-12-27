@@ -6,7 +6,7 @@ use crate::auxv as initial;
 use crate::exit_plan::{self as hooks, Drain, Phase, Register};
 use crate::startup_checks::{self as checks, PhdrKind};
 #[cfg(verus_keep_ghost)]
-use crate::words::own_errno;
+use crate::words::{own_errno, terminated};
 use core::arch::asm;
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
@@ -131,12 +131,26 @@ unsafe extern "C" fn __velc_write_plain(fd: c_int, buf: *const c_void, len: usiz
 unsafe extern "C" fn __velc_close_plain(fd: c_int) -> c_int {
     closed(syscall3(3, fd as usize, 0, 0))
 }
-#[cfg(not(test))]
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_open_plain(path: *const c_char, flags: c_int, mode: u32) -> c_int {
+verus! {
+/// The kernel reads the path up to its zero and nothing else of this process.
+#[verifier::external_body]
+#[inline(always)]
+fn open_path(path: *const c_char, flags: c_int, mode: u32) -> c_int
+    requires terminated(path),
+{
     let call = checks::open_args(None, path as usize, flags, mode);
     opened(syscall3(call.nr, call.a, call.b, call.c), flags)
 }
+
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+unsafe extern "C" fn __velc_open_plain(path: *const c_char, flags: c_int, mode: u32) -> c_int
+    requires terminated(path),
+{
+    open_path(path, flags, mode)
+}
+}
+defined! { __velc_open_plain }
 
 /// # Safety
 /// If the kernel reads bytes from fd, buf must be valid for exclusive writes of len bytes.

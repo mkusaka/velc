@@ -1,4 +1,5 @@
 //! Finding, mapping and recording objects and their dependencies.
+use super::files::__velc_open_plain;
 use super::lookup::{Query, same};
 use super::machine;
 use super::mapping::{self, HEAD, Mapped, Start, Survey};
@@ -21,7 +22,6 @@ const EINVAL: c_int = 22;
 const ENAMETOOLONG: c_int = 36;
 
 unsafe extern "C" {
-    fn __velc_open_plain(path: *const c_char, flags: c_int, mode: u32) -> c_int;
     fn __velc_close_plain(fd: c_int) -> c_int;
     fn munmap(at: usize, len: usize) -> c_int;
     fn fstat(fd: c_int, out: *mut Stat) -> c_int;

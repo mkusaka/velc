@@ -4,10 +4,11 @@
 use super::{
     AF_INET6,
     caller::{tail, tail_mut},
+    files::__velc_open_plain,
     gate::{errno, error, point, raw, set_errno, word},
 };
 use core::{
-    ffi::{c_char, c_void},
+    ffi::c_void,
     ptr,
 };
 use vstd::prelude::*;
@@ -30,8 +31,6 @@ struct Header {
 #[repr(C)]
 struct Cleanup([usize; 3]);
 unsafe extern "C" {
-    #[cfg_attr(not(test), link_name = "__velc_open_plain")]
-    fn open_plain(path: *const c_char, flags: i32, ...) -> i32;
     #[cfg_attr(not(test), link_name = "__velc_read_plain")]
     fn read_plain(fd: i32, buf: *mut c_void, n: usize) -> isize;
     #[cfg_attr(not(test), link_name = "__velc_close_plain")]
@@ -398,7 +397,7 @@ pub(super) const BLOCK: usize = 1024;
 pub(super) fn open(source: Source) -> i32 {
     let path = match source { Source::Conf => c"/etc/resolv.conf", Source::Hosts => c"/etc/hosts" };
     // SAFETY: the path is terminated.
-    unsafe { open_plain(path.as_ptr(), CLOEXEC) }
+    unsafe { __velc_open_plain(path.as_ptr(), CLOEXEC, 0) }
 }
 
 #[verifier::external_body]

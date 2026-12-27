@@ -1,4 +1,5 @@
 //! Startup stages, from the kernel's entry to the program's.
+use super::files::__velc_open_plain;
 use super::mapping::NOWHERE;
 use super::object::*;
 use super::records::{assign, auxiliary, size};
@@ -32,7 +33,6 @@ unsafe extern "C" {
     fn __velc_ld_static(table: *const Module, count: usize, span: usize, align: usize) -> bool;
     fn __velc_ld_secure();
     fn __velc_ld_main(main: Main, argc: c_int, argv: *mut *mut c_char, base: usize) -> !;
-    fn __velc_open_plain(path: *const c_char, flags: c_int, mode: u32) -> c_int;
     fn __velc_close_plain(fd: c_int) -> c_int;
     fn _exit(status: c_int) -> !;
     fn getenv(name: *const c_char) -> *mut c_char;

@@ -5,6 +5,7 @@
 use super::buffer::{Buffer, Received, given, wanted};
 use super::buffer_math::{UNGET, buffer_plan, byte_orientation, choose_orientation};
 use super::caller::Text;
+use super::files::__velc_open_plain;
 use super::lines_math::whole_lines;
 use super::output_bounds::{O_APPEND, RD, WR, io_count, mode_scan, read_line, str_len};
 use super::reads::{read_block, read_delimited};
@@ -38,8 +39,6 @@ const EBADF: i32 = 9;
 const EOVERFLOW: i32 = 75;
 
 unsafe extern "C" {
-    #[cfg_attr(not(test), link_name = "__velc_open_plain")]
-    fn open(path: *const core::ffi::c_char, flags: i32, ...) -> i32;
     #[cfg_attr(not(test), link_name = "__velc_close_plain")]
     fn close(fd: i32) -> i32;
     fn lseek(fd: i32, offset: i64, whence: i32) -> i64;
@@ -1116,7 +1115,7 @@ pub unsafe extern "C" fn fopen(path: *const u8, mode: *const u8) -> *mut c_void 
     let Some(m) = (unsafe { mode_scan(&Text::bytes(mode)) }) else {
         return fail(EINVAL, ptr::null_mut());
     };
-    let fd = unsafe { open(path.cast(), m.flags, 0o666i32) };
+    let fd = unsafe { __velc_open_plain(path.cast(), m.flags, 0o666) };
     if fd < 0 {
         return ptr::null_mut();
     }

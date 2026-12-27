@@ -217,7 +217,7 @@ they were, and a C caller owes what the entry asks for as his promise.
 `verification/contracts.py` finds what the compilers cannot see: another declaration of
 a function that has an entry, an entry that no unit or the wrong one is compared with, a
 safe function that reaches unproven code, and a name with two definitions in the
-archive. `--wrong` shows on ten wrong versions that this is refused. What still
+archive. `--wrong` shows on eleven wrong versions that this is refused. What still
 rests on nothing but reading is in `docs/porting/contracts-pending.tsv`, which may only
 get shorter, and what is taken for granted in U1 to U4 of
 [the assumptions](../docs/assumptions.md#calls-between-units).
@@ -225,7 +225,7 @@ get shorter, and what is taken for granted in U1 to U4 of
 To move a function: write the entry, add `defined!` beside the definition, replace the
 declarations with `linked!`, remove the lines from the pending table and run
 `contracts.py`. `errno.rs` and `heap.rs` are the safe interface for `errno` and for a
-single object from `malloc`.
+single object from `malloc`; `files.rs` declares the runtime's own `open`.
 
 ## State that threads share
 
