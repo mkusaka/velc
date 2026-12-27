@@ -1,5 +1,6 @@
 //! `errno` for a unit that does not define it.
 #![allow(dead_code)]
+#[allow(clippy::duplicate_mod)] // Macros only, for each file that needs them.
 #[macro_use]
 #[path = "lib.rs"]
 mod contracts;

@@ -5,12 +5,12 @@
 use crate::auxv as initial;
 use crate::exit_plan::{self as hooks, Drain, Phase, Register};
 use crate::startup_checks::{self as checks, PhdrKind};
+#[cfg(verus_keep_ghost)]
+use crate::words::own_errno;
 use core::arch::asm;
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 use vstd::prelude::*;
-#[cfg(verus_keep_ghost)]
-use crate::words::own_errno;
 
 const EBUSY: usize = 16;
 const EINVAL: usize = 22;
@@ -462,10 +462,10 @@ static __velc_threads_lock: core::sync::atomic::AtomicI32 = core::sync::atomic::
 static __velc_threads_first: core::sync::atomic::AtomicUsize =
     core::sync::atomic::AtomicUsize::new(0);
 
-#[path = "loaded.rs"]
-mod loaded;
 #[path = "../../velc-lock/src/alone.rs"]
 mod alone;
+#[path = "loaded.rs"]
+mod loaded;
 use alone::{Alone, Raw, Settled};
 
 // Single-thread identity changes are serialized with native thread creation.

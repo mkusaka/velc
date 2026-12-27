@@ -1,5 +1,6 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+#![allow(clippy::unnecessary_cast)] // `c_char` has a sign on x86-64 only.
 // Deterministic legacy random state format, matching pinned musl v1.2.6.
 // This is not a cryptographic random source.
 use core::{ffi::c_char, ptr};

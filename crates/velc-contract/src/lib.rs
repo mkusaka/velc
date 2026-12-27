@@ -126,11 +126,13 @@ plain! {
 }
 
 macro_rules! __errno_location {
-    ($side:ident) => { $side! {
-        /// Where the calling thread has its `errno`.
-        safe fn __errno_location() -> (at: *mut i32)
-            ensures { own_errno(at) }
-    } };
+    ($side:ident) => {
+        $side! {
+            /// Where the calling thread has its `errno`.
+            safe fn __errno_location() -> (at: *mut i32)
+                ensures { own_errno(at) }
+        }
+    };
 }
 
 macro_rules! malloc {
@@ -141,11 +143,13 @@ macro_rules! malloc {
     } };
 }
 macro_rules! free {
-    ($side:ident) => { $side! {
-        /// Null, or a block that nobody can use any more, since all of its bytes
-        /// come with it.
-        fn free(at: *mut u8; Tracked(own): Tracked<Option<Own>>) -> (nothing: ())
-            requires { at@.addr != 0 ==> own is Some && owns(own, at, own->0.size()) }
-            ensures { true }
-    } };
+    ($side:ident) => {
+        $side! {
+            /// Null, or a block that nobody can use any more, since all of its bytes
+            /// come with it.
+            fn free(at: *mut u8; Tracked(own): Tracked<Option<Own>>) -> (nothing: ())
+                requires { at@.addr != 0 ==> own is Some && owns(own, at, own->0.size()) }
+                ensures { true }
+        }
+    };
 }

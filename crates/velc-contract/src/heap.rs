@@ -2,12 +2,13 @@
 #![allow(dead_code)]
 #[path = "blocks.rs"]
 mod blocks;
+#[allow(clippy::duplicate_mod)] // Macros only, for each file that needs them.
 #[macro_use]
 #[path = "lib.rs"]
 mod contracts;
-pub(crate) use blocks::{Own, Place};
 #[cfg(verus_keep_ghost)]
 pub(crate) use blocks::owns;
+pub(crate) use blocks::{Own, Place};
 use core::ptr::null_mut;
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]

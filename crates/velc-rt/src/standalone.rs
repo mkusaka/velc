@@ -3,8 +3,6 @@ mod auxv;
 #[macro_use]
 #[path = "../../velc-contract/src/lib.rs"]
 mod contracts;
-#[path = "../../velc-contract/src/words.rs"]
-mod words;
 #[path = "../../velc-thread/src/cancel_state.rs"]
 mod cancel_state;
 mod dynamic_tls;
@@ -14,6 +12,8 @@ mod exit_plan;
 mod runtime;
 mod startup_checks;
 mod tls_above;
+#[path = "../../velc-contract/src/words.rs"]
+mod words;
 
 #[cfg(target_arch = "aarch64")]
 #[path = "../../velc-arch/src/lib.rs"]

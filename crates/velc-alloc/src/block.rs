@@ -5,10 +5,10 @@
 //! verified functions that ask for it (`returned`). Their only reason is the promise
 //! of the C caller that the pointer is one of these. Verified code cannot call an
 //! entry, so it never gets a second right to a block.
-use super::memory::{Bytes, Extent, Header, Mapping};
-use super::pool::Class;
 #[cfg(verus_keep_ghost)]
 use super::blocks::{Own, owns};
+use super::memory::{Bytes, Extent, Header, Mapping};
+use super::pool::Class;
 use core::ptr;
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]

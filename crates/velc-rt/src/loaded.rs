@@ -10,9 +10,9 @@
 //! Trusted here: mapping contents, the loader's table, and the kernel.
 use super::dynamic::{self, Definition};
 use super::{
-    Alone, Raw, Settled, __environ, __stack_chk_guard, _Exit, AUXV, IMAGE_BASE, Main, TLS_TEMPLATE, Template, checks,
-    copy_template, current_tp, enter_secure, failed, populate, program_name, release_image,
-    reset_thread_after_fork_or_start, syscall3, syscall6, take_record,
+    __environ, __stack_chk_guard, _Exit, AUXV, Alone, IMAGE_BASE, Main, Raw, Settled, TLS_TEMPLATE,
+    Template, checks, copy_template, current_tp, enter_secure, failed, populate, program_name,
+    release_image, reset_thread_after_fork_or_start, syscall3, syscall6, take_record,
 };
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
@@ -423,7 +423,8 @@ unsafe extern "C" fn __velc_tls_address(id: usize, offset: usize) -> usize {
     }
     if id <= startup {
         let tp = current_tp().addr() + TP;
-        return unsafe { tp.wrapping_add((*TABLE.get().0.add(id - 1)).offset) }.wrapping_add(offset);
+        return unsafe { tp.wrapping_add((*TABLE.get().0.add(id - 1)).offset) }
+            .wrapping_add(offset);
     }
     unsafe { image(id - startup - 1) }.wrapping_add(offset)
 }
@@ -514,16 +515,19 @@ unsafe extern "C" fn __velc_ld_begin(
         let Some(envelope) = checks::tcb_envelope(offset, checks::MIN_TP_ALIGN) else {
             _Exit(127)
         };
-        let made = enter(&mut alone, Template {
-            source: 0,
-            initialized: 0,
-            bytes: 0,
-            offset,
-            align: checks::MIN_TP_ALIGN,
-            envelope,
-            present: false,
-            canary,
-        });
+        let made = enter(
+            &mut alone,
+            Template {
+                source: 0,
+                initialized: 0,
+                bytes: 0,
+                offset,
+                align: checks::MIN_TP_ALIGN,
+                envelope,
+                present: false,
+                canary,
+            },
+        );
         if !made {
             _Exit(127);
         }

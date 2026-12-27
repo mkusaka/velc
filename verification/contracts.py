@@ -42,7 +42,7 @@ def entries(text):
     for block in re.findall(r"^plain! \{\n(.*?)^\}", text, re.S | re.M):
         for name in re.findall(r"^\s*(\w+)\(", block, re.M):
             found[name] = "plain" if name not in found else "twice"
-    for macro, kind, name in re.findall(r"macro_rules! (\w+) \{\s*\(\$side:ident\) => \{ \$side! \{\s*(safe |plain )?fn (\w+)\(", text):
+    for macro, kind, name in re.findall(r"macro_rules! (\w+) \{\s*\(\$side:ident\) => \{\s*\$side! \{\s*(safe |plain )?fn (\w+)\(", text):
         if macro != name or name in found:
             raise SystemExit(f"{PLACE}: the entry {macro} is for {name}")
         found[name] = kind.strip() or "unsafe"
