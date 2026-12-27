@@ -39,6 +39,7 @@ rustc "${runtime[@]}" --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VE
 cmp "$stage/runtime.o" "$stage/runtime-rustc.o"
 "${CC:-cc}" -c crates/velc-rt/src/crt1.S -o "$stage/crt1.o"
 "${CC:-cc}" -DVELC_STATIC_PIE -c crates/velc-rt/src/crt1.S -o "$stage/rcrt1.o"
+python3 tools/crates.py --out "$tmp/crates" --verus "$VERUS_DIR"
 ./tools/static.sh "$stage"
 "${CC:-cc}" -c crates/velc-ldso/src/Scrt1_x86_64.S -o "$stage/Scrt1.o"
 for mode in "${modes[@]}"; do

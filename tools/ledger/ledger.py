@@ -133,10 +133,11 @@ def contexts(predicates):
 # Units
 
 def units():
-    """Name, source and targets of everything that is compiled."""
-    sys.path[:0] = [str(ROOT / "tools/aarch64"), str(ROOT / "verification")]
+    """Name, source and targets of everything that is compiled. The name of a crate that others import is that of its folder."""
+    sys.path[:0] = [str(ROOT / "tools/aarch64"), str(ROOT / "verification"), str(ROOT / "tools")]
     import build
     import components
+    import crates
     found = collections.defaultdict(set)
     for name, source, *_ in build.units(None):
         found[name, source].add("aarch64")
@@ -145,6 +146,8 @@ def units():
     for crate, name in components.STATIC.items():
         found[name, f"crates/velc-{crate}/src/standalone.rs"].add("x86_64")
     found["ldso", "crates/velc-ldso/src/standalone.rs"].add("x86_64")
+    for crate in crates.graph():
+        found[crate, f"crates/{crate}/src/lib.rs"] = set(ARCHES)
     return [(name, source, arches) for (name, source), arches in found.items()]
 
 

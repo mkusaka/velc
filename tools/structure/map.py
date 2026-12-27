@@ -39,11 +39,17 @@ LINKER = re.compile(r"__(?:preinit|init|fini)_array_(?:start|end)|_GLOBAL_OFFSET
 IMPLIED = {"memcpy", "memmove", "memset", "memcmp", "bcmp", "strlen"}
 
 
+def units():
+    """All that still is a unit: not the crates that import each other."""
+    import ledger
+    return [u for u in ledger.units() if not u[0].startswith("velc-")]
+
+
 def objects(where):
     """{unit: [[name, binding, visibility, type, size, section or None, writable]]} of this target; local names only if writable."""
     import ledger
     arch, found = platform.machine(), {}
-    for unit, _, arches in ledger.units():
+    for unit, _, arches in units():
         if arch not in arches:
             continue
         path = next((p for p in (where / f"{unit}.o", where / f"{ {'core': 'velc'}.get(unit, unit)}.o") if p.exists()), None)
@@ -109,10 +115,10 @@ def sources():
     import ledger
     files = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "crates").rglob("*.rs"))
     facts = ledger.scan(ROOT, files)
-    units = ledger.units()
-    ways, _ = ledger.reach(facts, units, ROOT)
+    here = units()
+    ways, _ = ledger.reach(facts, here, ROOT)
     arches, home, member = collections.defaultdict(set), {}, collections.defaultdict(set)
-    for unit, source, on in units:
+    for unit, source, on in here:
         arches[unit] |= on
         home[unit] = source.split("/")[1]
     for path, all_ways in ways.items():
@@ -444,7 +450,10 @@ def assignment(symbols, source, links, crates, rows, measure=False):
 
     _, home, member, _, _ = source
     unit_of = {crate.removeprefix("velc-"): unit for unit, crate in home.items()}
+    # The compiler checks what is in a crate already.
+    built = {c["crate"] for c in crates if c["built"]}
     files = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "crates").rglob("*") if p.suffix in (".rs", ".S"))
+    files = [f for f in files if f.split("/")[1] not in built]
     folders = {f.split("/")[1].removeprefix("velc-") for f in files}
     expected = {("unit", u) for u in home} | {("shared", f) for f in folders if f not in unit_of}
     listed = {k for k in place if k[0] in ("unit", "shared")}

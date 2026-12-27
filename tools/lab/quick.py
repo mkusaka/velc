@@ -19,6 +19,7 @@ for old, new in (
         (r'-o "\$stage/runtime-rustc\.o"\ncmp "\$stage/runtime\.o" "\$stage/runtime-rustc\.o"', '-o "$stage/runtime.o"'),
         (r"    verus --output-json.*\n    python3 verification/check\.py.*\n", ""),
         (r'    cmp "\$stage/normal\.o" "\$stage/verified\.o"\n    cp "\$stage/verified\.o"', '    cp "$stage/normal.o"'),
+        (r"(tools/crates\.py) --out", r"\1 --plain --out"),
         (r"\./tools/static\.sh", "bash tools/quick-static.sh"),
         (r"    python3 verification/coverage\.py.*\n", ""),
         (r".*package_sdk\.py.*\n", ""),

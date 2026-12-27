@@ -5,7 +5,7 @@ Two tables say where everything goes; [structure.md](../../structure.md) explain
 
 | File | One line for each |
 |---|---|
-| `crates.tsv` | crate: its layer, what it may use, the order of its modules, what it holds |
+| `crates.tsv` | crate: its layer, whether it is there already, what it may use, the order of its modules, what it holds |
 | `assignment.tsv` | unit, shared folder, and file, function or static that goes elsewhere: crate, layer, step, module, reason |
 
 The others are an inventory of the 139 units before the first move, at the commit that added them. Nothing checks them, and

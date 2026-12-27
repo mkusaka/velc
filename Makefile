@@ -63,6 +63,7 @@ differential: build fallback
 	source tools/env.sh; tests/diff/run.sh "$$MUSL_SO" target/sse2/libvelc.so target/tests/diff-sse2
 	source tools/env.sh; tests/diff/run.sh "$$MUSL_SO" target/avx2/libvelc.so target/tests/diff-avx2
 negatives:
+	source tools/env.sh; python3 tests/crates/run.py target/crates-border "$$VERUS_DIR"
 	bash tests/s92r-linux/negative.sh
 	bash tests/s92r-timex/negative.sh
 	bash tests/adjtime-next/negative.sh

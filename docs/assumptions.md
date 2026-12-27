@@ -201,6 +201,12 @@ call once, the caller assumes it and the definition is proved against the same t
 | U3 | An argument of size zero is not passed, so an `extern "C"` function with a ghost argument is the function that C knows | `malloc`, `free` | the object of the allocator is the same with and without them |
 | U4 | A `plain fn` has no contract. It is called safe because nothing that it names is unproven or unsafe, apart from instructions that use registers only. The check goes by names and does not follow a pointer to a function | the functions of `math` | `contracts.py --wrong` |
 
+## Crates that import each other
+
+| | assumption | used by | test |
+|---|---|---|---|
+| R1 | Verus believes what the file `.vir` of a lower crate says about its contracts, without looking whether that was proved or belongs to the library beside it. `tools/crates.py` stands for that. Before a crate is proved, the seal of each crate below has to agree with the files as they are: `verus`, `rust_verify`, Z3, vstd, the driver library of rustc, `libcore`, the flags, every file of the crate, the seals below it, and the `.vir`, the object and the metadata that came out. A seal is written only if Verus was the pinned version, ended without an error and proved the whole crate, if the compiler read no file from outside of the crate but the libraries, and if no file changed meanwhile; otherwise nothing of the crate stays. The environment is cut down to the paths of the tools. **Not checked**: the rest of the toolchain (LLVM, the launcher of rustup, Clippy), the system below it, and somebody who writes a seal himself or changes a file between two checks. It finds mistakes and stale files, not an attack | every crate of `crates.tsv` that is built | `tests/crates/run.py`: false and exchanged files are refused; a build of all crates starts from an empty directory |
+
 ## ELF files and the start of a process
 
 Used by the dynamic linker (`crates/velc-ldso/src`). What a file says before it is mapped
