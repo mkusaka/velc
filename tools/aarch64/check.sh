@@ -75,6 +75,7 @@ for group; do
         suite contracts-wrong python3 tests/contracts/run.py --wrong --verus "$verus" --lib "$lib" --out "$work/contracts-wrong" --jobs "$jobs" ;;
     abi)
         suite headers python3 $t/abi/headers.py --musl "$musl/include" --velc "$work/sdk/include" --out "$log/headers.json" --jobs $((jobs / 2 + 1)) &
+        suite header-list bash tests/sdk/header-list.sh "$musl/include" "$work/sdk/include" &
         suite dynsym python3 $t/abi/dynsym.py --musl "$musl/lib/libc.so" --velc "$lib/libc.so" &
         paired archive &
         suite archive-split bash tests/archive-split/check.sh &

@@ -5,6 +5,7 @@ cd "$ROOT"
 out=target/tests/sdk
 mkdir -p "$out"
 unset VELC_OUT VELC_INCLUDE VELC_CC CPATH C_INCLUDE_PATH CPLUS_INCLUDE_PATH OBJC_INCLUDE_PATH
+bash tests/sdk/header-list.sh "$MUSL_PREFIX/include" abi/musl/include
 python3 tests/sdk/abi.py abi/musl/include "$MUSL_PREFIX/include" abi/musl/static.txt "$out"
 python3 tests/sdk/required-constants-negative.py abi/musl/include "$MUSL_PREFIX/include"
 LC_ALL=C python3 tests/sdk/s92-scope-negative.py
