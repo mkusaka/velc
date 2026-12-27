@@ -192,11 +192,11 @@ impl Lock {
         contend(&self.owner, id, Tracked(inv), Tracked(share))
     }
 
-    /// The caller owns the lock and gives it back.
+    /// The owner gives the lock back.
     #[inline(always)]
-    fn free(&self) {
-        let Tracked(inv) = live_marked(&self.owner);
-        let Tracked(share) = owned_by_caller(Tracked(inv));
+    fn free(&self, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>)
+        requires of_unsigned(&self.owner, inv, marked(), 128), has(share, inv, owner()),
+    {
         let Tracked(_share) = give_back(&self.owner, Tracked(inv), Tracked(share));
         assert(_share.id() == share.id() && has(_share, inv, nothing()));
     }
@@ -302,7 +302,10 @@ impl Lock {
         let left = remaining_depth(depth);
         self.depth.store(left, Ordering::Relaxed);
         if left == 0 {
-            self.free();
+            // Only the thread whose number is in the word gets here, with the last
+            // of its uses. What it got in `own` stayed in the word since, because
+            // a C caller may keep the lock from one call to the next.
+            self.free(live_marked(&self.owner), Tracked::assume_new());
         }
     }
     #[inline(never)]
