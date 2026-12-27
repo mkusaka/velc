@@ -314,7 +314,7 @@ units = {
         "fragments": "leading_group next_group zero_groups aligned_rest",
         "fmtmsg": "boundary word token merge parse route select severity_index failed status",
         "stdio::wide_scan": ("width_digit set_contains disposition count_length text_extent text_growth text_room text_low "
-                             "Spec::parse Set::parse Set::contains Input::solid Stock::new Stock::reserve "
+                             "Spec::parse Set::parse Set::contains Input::unget Input::solid Stock::new Stock::reserve "
                              "Stock::publish Stock::write Stock::put Stock::drop clear release copy_own put_own Place::push Place::end text run"),
         "stdio::wide_print::wide_positional": ("Kind::code position_slot position_mode position_type_admits Plan::add Plan::add_spec Plan::complete "
                                                "sequential positions Access::new Access::argument Access::int Access::word Access::double_bits "
@@ -528,7 +528,7 @@ trust = {
     ("stdio", "reads"): {"Block", "block", "resize", "Stream", "new", "buffer", "underflow", "refuse", "to_read", "pull"},
     # iswspace, wctomb and errno; the stream or string of a wide scanf and the scanner of
     # numbers; the blocks of its %m.
-    ("stdio", "wide_scan"): {"space", "encode", "no_memory", "Input", "new", "get", "unget", "number", "Block", "enlarge", "give_back"},
+    ("stdio", "wide_scan"): {"space", "encode", "no_memory", "Input", "new", "get", "back_byte", "back_wide", "number", "Block", "enlarge", "give_back"},
     # wctomb, and the locked stream.
     ("stdio", "wide_streams"): {"encode", "write_piece", "is_utf", "next"},
     ("stdio", "pos_printf"): {"has_dollar"},

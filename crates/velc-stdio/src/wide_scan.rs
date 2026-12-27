@@ -256,13 +256,21 @@ impl Input {
     }
     /// Return the character of the last `get`. For ASCII musl moves its cursor
     /// back, which keeps the status of the stream.
-    #[verifier::external_body]
     fn unget(&self,c:u32) {
+        if c<128 {self.back_byte(c as i32);}
+        else if c!=WEOF {self.back_wide(c);}
+    }
+    #[verifier::external_body]
+    #[inline(always)]
+    fn back_byte(&self,c:i32) {
         // SAFETY: a live stream.
-        unsafe {
-            if c<128 {__velc_wscan_unget(c as i32,self.0);}
-            else if c!=WEOF {ungetwc(c,self.0);}
-        }
+        unsafe{__velc_wscan_unget(c,self.0);}
+    }
+    #[verifier::external_body]
+    #[inline(always)]
+    fn back_wide(&self,c:u32) {
+        // SAFETY: a live stream.
+        unsafe{ungetwc(c,self.0);}
     }
     /// A number, which goes to `dst` unless that is null.
     ///

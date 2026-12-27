@@ -383,10 +383,11 @@ crates/velc-stdio/src/wide_print.rs:letters	common	61766d5ae472		ghost: it retur
 crates/velc-stdio/src/wide_print.rs:no_pointer	common	bfd043130b25	stdio/wide_constants	
 crates/velc-stdio/src/wide_print.rs:single	common	04f2291f7bbe	stdio/wide_decode	
 crates/velc-stdio/src/wide_print.rs:widened	common	965f837047a1	stdio/wide_encodable	
+crates/velc-stdio/src/wide_scan.rs:Input::back_byte	common	f86202c6d2d0	stdio/scan_input	
+crates/velc-stdio/src/wide_scan.rs:Input::back_wide	common	353bae3bc043	stdio/scan_input	
 crates/velc-stdio/src/wide_scan.rs:Input::get	common	2523466bcfea	stdio/scan_input	
 crates/velc-stdio/src/wide_scan.rs:Input::new	common	f8997ea1f83a	stdio/scan_input	
 crates/velc-stdio/src/wide_scan.rs:Input::number	common	73862c14e38e	stdio/scan_number	
-crates/velc-stdio/src/wide_scan.rs:Input::unget	common	772be3f81cd8	stdio/scan_input	
 crates/velc-stdio/src/wide_scan.rs:encode	common	8c9fde7648ee	stdio/scan_characters	
 crates/velc-stdio/src/wide_scan.rs:enlarge	common	6f953d9cec0b	stdio/scan_storage	
 crates/velc-stdio/src/wide_scan.rs:give_back	common	f4a76236b54c	stdio/scan_storage	

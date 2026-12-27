@@ -440,10 +440,11 @@ crates/velc-stdio/src/wide_print.rs:single	pbt	stdio/wide_decode	ok
 crates/velc-stdio/src/wide_print.rs:widened	pbt	stdio/wide_encodable	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/wide_scan.rs:Block	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-stdio/src/wide_scan.rs:Input	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-stdio/src/wide_scan.rs:Input::back_byte	pbt	stdio/scan_input	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/wide_scan.rs:Input::back_wide	pbt	stdio/scan_input	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/wide_scan.rs:Input::get	pbt	stdio/scan_input	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/wide_scan.rs:Input::new	pbt	stdio/scan_input	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/wide_scan.rs:Input::number	pbt	stdio/scan_number	ok	no ensures; the check follows the words beside the function
-crates/velc-stdio/src/wide_scan.rs:Input::unget	pbt	stdio/scan_input	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/wide_scan.rs:encode	pbt	stdio/scan_characters	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/wide_scan.rs:enlarge	pbt	stdio/scan_storage	ok	
 crates/velc-stdio/src/wide_scan.rs:give_back	pbt	stdio/scan_storage	ok	

@@ -34,6 +34,12 @@ check!(scan_input, 2000, |d| {
             f.unget(*c as u32);
             ensure!(f.get() == *c as u32);
         }
+        if *c < 128 {
+            f.back_byte(*c as i32);
+        } else {
+            f.back_wide(*c as u32);
+        }
+        ensure!(f.get() == *c as u32);
     }
     ensure!(f.get() == WEOF);
     f.unget(WEOF);
