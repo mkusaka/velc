@@ -618,6 +618,20 @@ impl<'a> Out<'a> {
             self.fill(b,n)
         }
     }
+    /// Prints `b` to an array for as long as the length can be counted. The reference counts a
+    /// field that it prints in pieces only behind it, so an array is full after the error.
+    #[cold]
+    fn flood(&mut self,b:u8)
+        ensures final(self).target is Stream || final(self).text()==old(self).text()+spread(b,MAX-old(self).text().len()),
+    {
+        proof {use_type_invariant(&*self);}
+        let n=2147483647-self.len;
+        if !self.target.is_stream() {
+            if let Some((next,k))=append(self.len,n,self.target.room()) {
+                self.target.put_equal(&mut self.len,next,b,k,Ghost(n as int),&mut self.text);
+            }
+        }
+    }
     fn fill(&mut self,b:u8,n:usize)->(r:Result<(),i32>)
         ensures match r {
             Ok(_)=>final(self).text()==old(self).text()+spread(b,n as int),
@@ -625,7 +639,10 @@ impl<'a> Out<'a> {
         },
     {
         proof {use_type_invariant(&*self);}
-        let Some((next,k))=append(self.len,n,self.target.room()) else {return Err(EOVERFLOW);};
+        let Some((next,k))=append(self.len,n,self.target.room()) else {
+            self.flood(b);
+            return Err(EOVERFLOW);
+        };
         if !self.target.is_stream() {
             self.target.put_equal(&mut self.len,next,b,k,Ghost(n as int),&mut self.text);
             return Ok(());

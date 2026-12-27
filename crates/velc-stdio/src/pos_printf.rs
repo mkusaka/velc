@@ -498,7 +498,8 @@ pub(super) unsafe fn render(out:&mut Out<'_>,mut input:Input<'_>,args:&mut Args,
             if counts_precision(d.conv) && !width_fits(p,len) {return Err(EOVERFLOW);}
         }
         let sp=Spec{flags:if left {d.flags|LEFT} else {d.flags},width,prec,len:d.len,conv:d.conv};
-        if sp.conv!=b'n' && !width_fits(width,len) {return Err(EOVERFLOW);}
+        // The reference counts a floating number behind its output.
+        if sp.conv!=b'n' && !super::is_float(sp.conv) && !width_fits(width,len) {return Err(EOVERFLOW);}
         let limit=match prec {Some(p)=>p,None=>usize::MAX};
         if d.conv==b'm' {
             sp.pad_word(out,message(limit))?;

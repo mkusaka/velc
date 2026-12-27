@@ -675,6 +675,7 @@ ROWS = [
     ("stdio", "sink.rs", "put_equal", "if k!=0 {a.widen_equal(at,b,k);}", ""),
     ("stdio", "sink.rs", "piece", "head(s,n)", "s"),
     ("stdio", "sink.rs", "fill", "left-=k;", "left-=k-1;"),
+    ("stdio", "sink.rs", "flood", "let n=2147483647-self.len;", "let n=2147483646-self.len;"),
     ("stdio", "sink.rs", "terminate", "a.push(i,0);\n                    assert(a.all()==narrowed(", "a.push(len,0);\n                    assert(a.all()==narrowed("),
     ("stdio", "sink.rs", "admits", "append(self.len,n,0).is_none()", "append(0,n,0).is_none()"),
     # The parts of an integer, and the sizes of a conversion.

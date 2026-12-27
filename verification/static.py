@@ -295,7 +295,7 @@ units = {
     "stdio": (700, {
         "sink": ("reach add_one add_bytes add_equal Array::new Array::cap Array::push Array::rest Array::store Array::store_equal "
                  "Array::widen Array::widen_equal Target::room Target::is_stream Target::put_bytes Target::put_unit Target::put_equal "
-                 "Out::limit Out::new Out::len Out::bytes Out::piece Out::unit Out::repeat Out::fill Out::admits Out::release Out::terminate"),
+                 "Out::limit Out::new Out::len Out::bytes Out::piece Out::unit Out::repeat Out::flood Out::fill Out::admits Out::release Out::terminate"),
         "stdio": ("Spec::read Spec::pad_word Spec::sign Spec::integer Spec::field numbered given_precision is_float format word plan write"),
         "stdio::arguments": "Args::distant fits_pointer message save_count",
         "reads": "wider longer moved enlarge take Stream::next Stream::unread add_buffered add_byte read_delimited read_block",
