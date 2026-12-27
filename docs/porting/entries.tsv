@@ -2503,8 +2503,8 @@ pause	aarch64	linux	code	-	__errno_location __velc_syscall_cp
 pause	x86_64	linux	code	-	__errno_location __velc_syscall_cp
 pclose	aarch64	stdio	code	-	__errno_location __velc_cancel_mode_metadata fclose waitpid
 pclose	x86_64	stdio	code	-	__errno_location __velc_cancel_mode_metadata fclose waitpid
-perror	aarch64	stdio	code	-	__errno_location __velc_stderr_data __velc_stream_enter __velc_stream_leave __velc_xid_mode memcpy strerror strlen
-perror	x86_64	stdio	code	-	__errno_location __velc_stderr_data __velc_stream_enter __velc_stream_leave __velc_xid_mode memcpy strerror strlen
+perror	aarch64	stdio	code	-	__errno_location __velc_raw_fwrite __velc_stderr_data __velc_stream_enter __velc_stream_leave __velc_xid_mode strerror strlen
+perror	x86_64	stdio	code	-	__errno_location __velc_raw_fwrite __velc_stderr_data __velc_stream_enter __velc_stream_leave __velc_xid_mode strerror strlen
 personality	aarch64	linux	code	-	!system-call __errno_location
 personality	x86_64	linux	code	-	!system-call __errno_location
 pipe	aarch64	runtime	code	-	!system-call
