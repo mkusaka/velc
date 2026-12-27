@@ -1,4 +1,4 @@
-.text
+.section .text.sscanf,"ax",@progbits
 .p2align 4
 .globl sscanf
 .type sscanf,@function
@@ -26,7 +26,7 @@ sscanf:
 .set __isoc99_sscanf, sscanf
 .section .note.GNU-stack,"",@progbits
 
-.text
+.section .text.fscanf,"ax",@progbits
 .p2align 4
 .globl fscanf
 .type fscanf,@function
@@ -51,6 +51,7 @@ fscanf:
 .cfi_endproc
 .size fscanf, .-fscanf
 
+.section .text.scanf,"ax",@progbits
 .p2align 4
 .globl scanf
 .type scanf,@function

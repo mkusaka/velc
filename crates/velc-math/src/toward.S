@@ -1,6 +1,7 @@
 .text
 .hidden __velc_next_toward64, __velc_next_toward32
 .macro toward name, internal
+.section .text.\name,"ax",@progbits
 .globl \name
 .type \name,@function
 \name:

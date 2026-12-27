@@ -5,6 +5,7 @@
 # exact log2e*x calculation depends on nearest rounding mode
 # using the exact multiplication method of Dekker and Veltkamp
 
+.section .text.expl,"ax",@progbits
 .global expl
 .type expl,@function
 expl:
@@ -101,6 +102,7 @@ expl:
 
 .size expl,.-expl
 
+.section .text.expm1l,"ax",@progbits
 .global expm1l
 .type expm1l,@function
 expm1l:
@@ -130,6 +132,9 @@ expm1l:
 	fsubrp
 	ret
 
+.size expm1l,.-expm1l
+
+.section .text.exp2l,"ax",@progbits
 .global exp2l
 .type exp2l,@function
 exp2l:
@@ -188,5 +193,4 @@ exp2l:
 	ret
 
 .size exp2l,.-exp2l
-.size expm1l,exp2l-expm1l
 .section .note.GNU-stack,"",@progbits

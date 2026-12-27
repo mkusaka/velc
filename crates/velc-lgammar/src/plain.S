@@ -1,6 +1,6 @@
 // Match musl's preemptible strong/weak data aliases. The caller's COPY or
 // GLOB_DAT and the provider's GLOB_DAT must agree on the physical object.
-.text
+.section .text.lgamma,"ax",@progbits
 .globl lgamma
 .type lgamma,@function
 lgamma:
@@ -8,6 +8,7 @@ lgamma:
     jmp __lgamma_r
 .size lgamma, .-lgamma
 
+.section .text.lgammaf,"ax",@progbits
 .globl lgammaf
 .type lgammaf,@function
 lgammaf:

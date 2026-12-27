@@ -1,5 +1,6 @@
 .text
 .macro selector name, mode
+.section .text.\name,"ax",@progbits
 .p2align 4
 .globl \name
 .type \name,@function

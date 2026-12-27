@@ -3,7 +3,7 @@
 .Lr80toint: .long 0x5f000000
 .Lr80half: .long 0x3f000000
 .Lr80nhalf: .long 0xbf000000
-.text
+.section .text.roundl,"ax",@progbits
 .globl roundl
 .type roundl,@function
 roundl:
@@ -65,6 +65,7 @@ roundl:
 .cfi_endproc
 .size roundl,.-roundl
 .macro int_round name
+.section .text.\name,"ax",@progbits
 .globl \name
 .type \name,@function
 \name:
@@ -92,6 +93,7 @@ roundl:
 .endm
 int_round lroundl
 int_round llroundl
+.section .text.nearbyintl,"ax",@progbits
 .globl nearbyintl
 .type nearbyintl,@function
 nearbyintl:

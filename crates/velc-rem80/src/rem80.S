@@ -3,6 +3,7 @@
 .text
 
 .macro native_remainder name, step
+.section .text.\name,"ax",@progbits
 .p2align 4
 .globl \name
 .type \name,@function
@@ -22,6 +23,7 @@
 native_remainder fmodl, fprem
 native_remainder remainderl, fprem1
 
+.section .text.remquol,"ax",@progbits
 .p2align 4
 .globl remquol
 .type remquol,@function

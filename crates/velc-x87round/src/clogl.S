@@ -1,7 +1,7 @@
 // Native binary80 C99 layout and arithmetic for pinned clogl.
 // Outgoing SysV binary80 objects at rsp+0 and rsp+16; the caller's
 // originals at rsp+80/+96 remain unchanged for both calls.
-.text
+.section .text.clogl,"ax",@progbits
 .p2align 4
 .globl clogl
 .type clogl,@function

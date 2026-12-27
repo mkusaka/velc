@@ -1,4 +1,4 @@
-.text
+.section .text.ilogbl,"ax",@progbits
 .globl ilogbl
 .type ilogbl,@function
 ilogbl:
@@ -6,6 +6,7 @@ ilogbl:
     movzx esi,word ptr [rsp+16]
     jmp {ilogb_raw}
 .size ilogbl,.-ilogbl
+.section .text.logbl,"ax",@progbits
 .globl logbl
 .type logbl,@function
 logbl:

@@ -9,23 +9,26 @@ use vstd::prelude::*;
 #[cfg(target_arch = "x86_64")]
 global_asm!(
     r#"
-.section .text.velc_exec_list,"ax",@progbits
 .global execl,execle,execlp
 .type execl,@function
 .type execle,@function
 .type execlp,@function
+.section .text.execl,"ax",@progbits
 execl:
 xor eax,eax
 jmp .Lvelc_exec_args
 .size execl,.-execl
+.section .text.execle,"ax",@progbits
 execle:
 mov eax,1
 jmp .Lvelc_exec_args
 .size execle,.-execle
+.section .text.execlp,"ax",@progbits
 execlp:
 mov eax,2
 jmp .Lvelc_exec_args
 .size execlp,.-execlp
+.section .text.velc_exec_list,"ax",@progbits
 .Lvelc_exec_args:
 .cfi_startproc
 sub rsp,40

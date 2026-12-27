@@ -3,6 +3,7 @@
  * Constants and FYL2X/FYL2XP1 are native x87 operations, not libm calls.
  * The FYL2XP1 cutoff is selected by the separately verified Rust predicate.
  */
+.section .text.logl,"ax",@progbits
 .p2align 4
 .globl logl
 .type logl,@function
@@ -13,6 +14,7 @@ logl:
     ret
 .size logl,.-logl
 
+.section .text.log2l,"ax",@progbits
 .p2align 4
 .globl log2l
 .type log2l,@function
@@ -23,6 +25,7 @@ log2l:
     ret
 .size log2l,.-log2l
 
+.section .text.log10l,"ax",@progbits
 .p2align 4
 .globl log10l
 .type log10l,@function
@@ -33,6 +36,7 @@ log10l:
     ret
 .size log10l,.-log10l
 
+.section .text.log1pl,"ax",@progbits
 .p2align 4
 .globl log1pl
 .type log1pl,@function

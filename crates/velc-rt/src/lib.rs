@@ -1187,7 +1187,7 @@ core::arch::global_asm!(
 // optional mode is never read by Rust logic or passed to Linux.
 #[cfg(all(not(test), target_arch = "x86_64"))]
 core::arch::global_asm!(
-    ".text",
+    ".section .text.open,\"ax\",@progbits",
     ".globl open",
     ".type open,@function",
     "open:",
@@ -1200,6 +1200,7 @@ core::arch::global_asm!(
     "xor edx, edx",
     "2: jmp __velc_open",
     ".size open, .-open",
+    ".section .text.openat,\"ax\",@progbits",
     ".globl openat",
     ".type openat,@function",
     "openat:",

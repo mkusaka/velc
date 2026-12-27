@@ -1,6 +1,7 @@
 .text
 .hidden __velc_stdin_data, __velc_stdout_data, __velc_stderr_data
 .macro entry name, vname, offset, argreg
+.section .text.\name,"ax",@progbits
 .p2align 4
 .globl \name
 .type \name,@function

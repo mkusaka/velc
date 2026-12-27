@@ -2,7 +2,7 @@
 .p2align 2
 .Lp120: .long 0x7b800000
 .Lp63: .long 0x5f000000
-.text
+.section .text.frexpl,"ax",@progbits
 .globl frexpl
 .type frexpl,@function
 frexpl:
@@ -60,6 +60,7 @@ frexpl:
 .cfi_endproc
 .size frexpl,.-frexpl
 
+.section .text.modfl,"ax",@progbits
 .globl modfl
 .type modfl,@function
 modfl:

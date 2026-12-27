@@ -2,6 +2,7 @@
 // Incoming x at +8; the saved RBX and 64-byte frame align all nested
 // calls and leave an outgoing 16-byte binary80 slot at the frame base.
 .macro begin name, route
+.section .text.\name,"ax",@progbits
 .p2align 4
 .globl \name
 .type \name,@function

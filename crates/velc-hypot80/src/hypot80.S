@@ -1,12 +1,14 @@
 .text
 // System V x86-64: two 16-byte stack slots, with exactly 10 significant bytes
 // each. Complex long double has exactly this same argument layout. Return ST0.
+.section .text.cabsl,"ax",@progbits
 .globl cabsl
 .type cabsl,@function
 cabsl:
     jmp hypotl
 .size cabsl,.-cabsl
 
+.section .text.hypotl,"ax",@progbits
 .globl hypotl
 .type hypotl,@function
 hypotl:

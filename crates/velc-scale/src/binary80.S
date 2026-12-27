@@ -2,6 +2,7 @@
 .hidden __velc_scale80_plan, __velc_classify80, __velc_sign80, __velc_copy_sign80
 // SysV x86_64: binary80 memory args at rsp+8 and rsp+24. Return via ST0.
 .macro entry name
+.section .text.\name,"ax",@progbits
 .globl \name
 .type \name,@function
 \name:

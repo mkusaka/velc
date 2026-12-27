@@ -1,19 +1,21 @@
 .section .rodata
 .p2align 2
 .Lcxinf: .long 0x7f800000
-.text
+.section .text.creall,"ax",@progbits
 .globl creall
 .type creall,@function
 creall:
     fld tbyte ptr [rsp+8]
     ret
 .size creall,.-creall
+.section .text.cimagl,"ax",@progbits
 .globl cimagl
 .type cimagl,@function
 cimagl:
     fld tbyte ptr [rsp+24]
     ret
 .size cimagl,.-cimagl
+.section .text.conjl,"ax",@progbits
 .globl conjl
 .type conjl,@function
 conjl:
@@ -22,6 +24,7 @@ conjl:
     fld tbyte ptr [rsp+8]
     ret
 .size conjl,.-conjl
+.section .text.cprojl,"ax",@progbits
 .globl cprojl
 .type cprojl,@function
 cprojl:

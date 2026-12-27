@@ -1,5 +1,6 @@
 .text
 .macro unary name, ins
+.section .text.\name,"ax",@progbits
 .globl \name
 .type \name,@function
 \name:
@@ -14,6 +15,7 @@ unary fabsl, fabs
 unary sqrtl, fsqrt
 unary rintl, frndint
 .macro integer name
+.section .text.\name,"ax",@progbits
 .globl \name
 .type \name,@function
 \name:
@@ -28,6 +30,7 @@ unary rintl, frndint
 integer lrintl
 integer llrintl
 .macro controlled name, mode
+.section .text.\name,"ax",@progbits
 .globl \name
 .type \name,@function
 \name:

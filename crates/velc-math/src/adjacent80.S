@@ -1,4 +1,4 @@
-.text
+.section .text.nextafterl,"ax",@progbits
 .hidden __velc_adjacent80_nan, __velc_adjacent80_plan
 .globl nextafterl
 .type nextafterl,@function
@@ -64,6 +64,7 @@ nextafterl:
 .cfi_endproc
 .size nextafterl,.-nextafterl
 
+.section .text.nexttowardl,"ax",@progbits
 .globl nexttowardl
 .type nexttowardl,@function
 nexttowardl:

@@ -1,4 +1,4 @@
-.text
+.section .text.strtold,"ax",@progbits
 .hidden __velc_strtold80
 .globl strtold, strtold_l
 .type strtold,@function
@@ -17,6 +17,7 @@ strtold:
     ret
 .cfi_endproc
 .size strtold, .-strtold
+.section .text.strtold_l,"ax",@progbits
 .type strtold_l,@function
 strtold_l:
 .cfi_startproc
@@ -27,7 +28,7 @@ strtold_l:
 .weak __strtold_l
 .set __strtold_l,strtold_l
 .section .note.GNU-stack,"",@progbits
-.text
+.section .text.__velc_hex80_stage,"ax",@progbits
 .hidden __velc_hex80_stage
 .type __velc_hex80_stage,@function
 __velc_hex80_stage:
@@ -87,7 +88,7 @@ __velc_hex80_stage:
 .cfi_endproc
 .size __velc_hex80_stage, .-__velc_hex80_stage
 .section .note.GNU-stack,"",@progbits
-.text
+.section .text.__velc_dec80_stage,"ax",@progbits
 .hidden __velc_dec80_stage
 .type __velc_dec80_stage,@function
 __velc_dec80_stage:
@@ -168,7 +169,7 @@ __velc_dec80_stage:
 .cfi_endproc
 .size __velc_dec80_stage, .-__velc_dec80_stage
 .section .note.GNU-stack,"",@progbits
-.text
+.section .text.wcstold,"ax",@progbits
 .hidden __velc_wcstold80
 .globl wcstold
 .type wcstold,@function
@@ -186,7 +187,7 @@ wcstold:
 .cfi_endproc
 .size wcstold,.-wcstold
 .section .note.GNU-stack,"",@progbits
-.text
+.section .text.__velc_dec80_radix_seed,"ax",@progbits
 .hidden __velc_dec80_radix_seed
 .type __velc_dec80_radix_seed,@function
 __velc_dec80_radix_seed:
@@ -217,6 +218,7 @@ __velc_dec80_radix_seed:
 .cfi_endproc
 .size __velc_dec80_radix_seed,.-__velc_dec80_radix_seed
 
+.section .text.__velc_dec80_short,"ax",@progbits
 .hidden __velc_dec80_short
 .type __velc_dec80_short,@function
 __velc_dec80_short:
@@ -254,6 +256,7 @@ __velc_dec80_short:
 // control environment: (sign * operand) * operand, with LDBL_MAX
 // for overflow or LDBL_MIN for underflow. Result80 is a
 // 10-byte image in a 16-byte record, returned in RAX/RDX.
+.section .text.__velc_dec80_early_overflow,"ax",@progbits
 .hidden __velc_dec80_early_overflow
 .type __velc_dec80_early_overflow,@function
 __velc_dec80_early_overflow:
@@ -276,6 +279,7 @@ __velc_dec80_early_overflow:
 // Pre-bias split for admitted one-bit chop only. Native FPREM computes
 // fmod(seed, 2), then ambient-PC subtraction produces seed - remainder.
 // Both tbyte slots share Dec80Stage's compile-time checked layout.
+.section .text.__velc_dec80_near_min_split,"ax",@progbits
 .hidden __velc_dec80_near_min_split
 .type __velc_dec80_near_min_split,@function
 __velc_dec80_near_min_split:
@@ -300,6 +304,7 @@ __velc_dec80_near_min_split:
 .size __velc_dec80_near_min_split,.-__velc_dec80_near_min_split
 // A checked small positive integer power of two from the exact chop.
 // FILD is exact and the shared FPREM/subtract body preserves PC and RC.
+.section .text.__velc_dec80_deeper_split,"ax",@progbits
 .hidden __velc_dec80_deeper_split
 .type __velc_dec80_deeper_split,@function
 __velc_dec80_deeper_split:
@@ -310,6 +315,7 @@ __velc_dec80_deeper_split:
 .cfi_endproc
 .size __velc_dec80_deeper_split,.-__velc_dec80_deeper_split
 // Positive, verified 2^63 or 2^64 operand, transported as binary80.
+.section .text.__velc_dec80_floor_split,"ax",@progbits
 .hidden __velc_dec80_floor_split
 .type __velc_dec80_floor_split,@function
 __velc_dec80_floor_split:

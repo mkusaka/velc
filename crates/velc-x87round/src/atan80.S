@@ -1,5 +1,5 @@
 // Scalar x87 implementations preserve the pinned musl hardware order.
-.text
+.section .text.atanl,"ax",@progbits
 .p2align 4
 .globl atanl
 .type atanl,@function
@@ -10,6 +10,7 @@ atanl:
     ret
 .size atanl,.-atanl
 
+.section .text.atan2l,"ax",@progbits
 .p2align 4
 .globl atan2l
 .type atan2l,@function
@@ -20,6 +21,7 @@ atan2l:
     ret
 .size atan2l,.-atan2l
 
+.section .text.cargl,"ax",@progbits
 .p2align 4
 .globl cargl
 .type cargl,@function

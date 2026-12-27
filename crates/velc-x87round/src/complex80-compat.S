@@ -3,6 +3,7 @@
 // This deliberately does not claim binary80 complex numerical precision.
 .text
 .macro compat name, owner
+.section .text.\name,"ax",@progbits
 .p2align 4
 .globl \name
 .type \name,@function
@@ -30,6 +31,7 @@ compat csinhl,csinh
 compat ccoshl,ccosh
 
 // ccosl(z) = ccoshl(i*z), *before* narrowing.
+.section .text.ccosl,"ax",@progbits
 .globl ccosl
 .type ccosl,@function
 ccosl:
@@ -43,6 +45,7 @@ ccosl:
 
 // csinl(z) = -i*csinhl(i*z). Preserve the original real stack slot,
 // and negate the eventual imaginary result in x87 after widening.
+.section .text.csinl,"ax",@progbits
 .globl csinl
 .type csinl,@function
 csinl:
@@ -62,6 +65,7 @@ csinl:
 compat ctanhl,ctanh
 
 // ctanl(z) = -i*ctanhl(i*z), rotating in x87 both before narrowing and after widening.
+.section .text.ctanl,"ax",@progbits
 .globl ctanl
 .type ctanl,@function
 ctanl:

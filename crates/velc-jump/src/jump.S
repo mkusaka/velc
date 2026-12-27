@@ -14,6 +14,7 @@
     leaq 8(%rsp), %rcx
     movq %rcx, 48(%rdi)
 .endm
+.section .text.setjmp,"ax",@progbits
 .p2align 4
 export setjmp
 export _setjmp
@@ -28,6 +29,7 @@ __setjmp:
     subl %eax, %eax
     ret
 
+.section .text.__velc_jump_resume,"ax",@progbits
 .p2align 4
 export _longjmp
 .set _longjmp, longjmp
@@ -45,11 +47,13 @@ __velc_jump_resume:
     movq 48(%rdi), %rsp
     jmp *%r10
 
+.section .text.siglongjmp,"ax",@progbits
 export siglongjmp
 siglongjmp:
     jmp longjmp
 .size siglongjmp, .-siglongjmp
 
+.section .text.sigsetjmp,"ax",@progbits
 .p2align 4
 export sigsetjmp
 export __sigsetjmp

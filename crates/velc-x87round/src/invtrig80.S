@@ -4,6 +4,7 @@
  * Neither FSQRT nor FPATAN is a machine-checked arithmetic operation. */
 .text
 .macro inv_angle name, complement
+.section .text.\name,"ax",@progbits
 .globl \name
 .type \name,@function
 \name:

@@ -1,4 +1,4 @@
-.text
+.section .text.asinhl,"ax",@progbits
 .p2align 4
 .globl asinhl
 .type asinhl,@function
@@ -80,6 +80,7 @@ asinhl:
     ret
 .size asinhl,.-asinhl
 
+.section .text.atanhl,"ax",@progbits
 .p2align 4
 .globl atanhl
 .type atanhl,@function
@@ -145,7 +146,7 @@ atanhl:
     .long 0x3f000000
 .section .note.GNU-stack,"",@progbits
 
-.text
+.section .text.acoshl,"ax",@progbits
 .p2align 4
 .globl acoshl
 .type acoshl,@function

@@ -25,6 +25,7 @@
     mov qword ptr [rsp+8],rax
 .endm
 .macro batch name, kind
+.section .text.\name,"ax",@progbits
 .globl \name
 .type \name,@function
 \name:
