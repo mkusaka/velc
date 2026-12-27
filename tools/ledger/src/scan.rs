@@ -54,6 +54,8 @@ struct Function {
     plain: bool,
     condition: String,
     digest: String,
+    /// The signature with its whole contract of a trusted function; all of a specification.
+    contract: String,
     cfg: Vec<String>,
 }
 
@@ -518,6 +520,13 @@ impl Scan<'_> {
             plain: plain(sig),
             condition: condition.clone(),
             digest: digest(&whole),
+            contract: if verifier(attrs, "external_body").is_some() {
+                squeeze(&sig.to_token_stream().to_string())
+            } else if matches!(sig.mode, FnMode::Spec(_) | FnMode::SpecChecked(_)) {
+                squeeze(&whole.to_string())
+            } else {
+                String::new()
+            },
             cfg: self.cfg.clone(),
         });
         let old = (
@@ -887,6 +896,7 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                             plain: false,
                             condition: String::new(),
                             digest: String::new(),
+                            contract: String::new(),
                             cfg: s.cfg.clone(),
                         });
                     });
@@ -1272,7 +1282,7 @@ impl Found {
         let functions = json::list(&self.functions, |f| {
             format!(
                 "{{\"path\":{},\"name\":{},\"unsafe\":{},\"exported\":{},\"symbol\":{},\"verus\":{},\"ghost\":{},\
-                 \"trusted\":{},\"requires\":{},\"raw\":{},\"plain\":{},\"condition\":{},\"digest\":{},\"cfg\":{}}}",
+                 \"trusted\":{},\"requires\":{},\"raw\":{},\"plain\":{},\"condition\":{},\"digest\":{},\"contract\":{},\"cfg\":{}}}",
                 json::text(&f.path),
                 json::text(&f.name),
                 f.unsafe_,
@@ -1286,6 +1296,7 @@ impl Found {
                 f.plain,
                 json::text(&f.condition),
                 json::text(&f.digest),
+                json::text(&f.contract),
                 json::texts(&f.cfg)
             )
         });
