@@ -544,10 +544,19 @@ unsafe fn populate_at(map: usize, template: &Template) -> usize {
     if template.initialized != 0 {
         unsafe { copy_template(template.source, r.image, template.initialized) }
     }
-    unsafe { loaded::startup_images(r.tp) };
+    let first = unsafe { loaded::startup_images(r.tp) };
     unsafe {
         tp.cast::<usize>().write(r.tp);
-        tp.add(8).cast::<usize>().write(r.dtv);
+        // As in musl, a count and the first image. The words of a static
+        // program are the slots of loaded modules in a dynamic one.
+        if first == 0 {
+            tp.add(8).cast::<usize>().write(r.dtv);
+        } else {
+            let vector = tp.add(200).cast::<usize>();
+            vector.write(1);
+            vector.add(1).write(first);
+            tp.add(8).cast::<usize>().write(vector.expose_provenance());
+        }
         tp.add(16).cast::<usize>().write(r.tp);
         tp.add(24).cast::<usize>().write(r.tp);
         tp.add(checks::CANARY_OFFSET)

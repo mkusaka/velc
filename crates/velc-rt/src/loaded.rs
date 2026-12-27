@@ -427,13 +427,19 @@ unsafe extern "C" fn __velc_tls_address(id: usize, offset: usize) -> usize {
     unsafe { image(id - startup - 1) }.wrapping_add(offset)
 }
 
-/// Copy the startup images into a new, zero-filled record.
-pub(super) unsafe fn startup_images(record: usize) {
+/// Copy the startup images into a new, zero-filled record. The result is the
+/// image of the first, or zero without one.
+pub(super) unsafe fn startup_images(record: usize) -> usize {
+    let mut first = 0;
     for i in 0..STARTUP.load(Relaxed) {
         let m = unsafe { *TABLE.add(i) };
         let to = (record + TP).wrapping_add(m.offset);
         unsafe { copy_template(m.source, to, m.files) };
+        if i == 0 {
+            first = to;
+        }
     }
+    first
 }
 
 /// Release the images of a thread that ends, with all signals blocked, or of
