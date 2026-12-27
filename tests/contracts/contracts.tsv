@@ -137,15 +137,15 @@ crates/velc-lock/src/locked.rs:Locked::open	common	28f8b9bc2e82	random/locked_st
 crates/velc-lock/src/locked.rs:Locked::restart	common	74c4fad2c7f1	random/locked_state	
 crates/velc-lock/src/proof.rs:live_signed	common	a59b7bbe8e91		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-lock/src/proof.rs:live_unsigned	common	d8a9e81767c8		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-lock/src/seen.rs:add_one	common	b8a14d3d4864	wait/seen_word	
-crates/velc-lock/src/seen.rs:exchange	common	cc7b4a14074e	wait/seen_word	
-crates/velc-lock/src/seen.rs:exchange_weak	common	5e24a7590e3c	wait/seen_word	
-crates/velc-lock/src/seen.rs:latest	common	fa0283e3a889	wait/seen_word	
-crates/velc-lock/src/seen.rs:my_eyes	common	1ea51955724a		a proof function: there is no code
-crates/velc-lock/src/seen.rs:read	common	0433e67f5fdf	wait/seen_word	
-crates/velc-lock/src/seen.rs:subtract_one	common	912fc01ad6b2	wait/seen_word	
-crates/velc-lock/src/seen.rs:swap	common	dca905771ec5	wait/seen_word	
-crates/velc-lock/src/seen.rs:write	common	aa07475c8919	wait/seen_word	
+crates/velc-lock/src/seen.rs:add_one	common	57e8927a653f	wait/seen_word	
+crates/velc-lock/src/seen.rs:exchange	common	aacfccc2c05f	wait/seen_word	
+crates/velc-lock/src/seen.rs:exchange_weak	common	7a23b8371af2	wait/seen_word	
+crates/velc-lock/src/seen.rs:latest	common	375ab88bf8c2	wait/seen_word	
+crates/velc-lock/src/seen.rs:my_eyes	common	f6b21c6ef21d		a proof function: there is no code
+crates/velc-lock/src/seen.rs:read	common	c8992efd92a5	wait/seen_word	
+crates/velc-lock/src/seen.rs:subtract_one	common	2a723851bfcb	wait/seen_word	
+crates/velc-lock/src/seen.rs:swap	common	1aec6b71c719	wait/seen_word	
+crates/velc-lock/src/seen.rs:write	common	eb42d3bf2835	wait/seen_word	
 crates/velc-lock/src/vm.rs:words	common	e269eb54bc74	wait/vm_words	
 crates/velc-lock/src/word.rs:word!::$module::exchange	common	95f57b896e17	allocator/signed_word allocator/unsigned_word	
 crates/velc-lock/src/word.rs:word!::$module::exchange_weak	common	b71275fa6216	allocator/signed_word allocator/unsigned_word	

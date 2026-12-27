@@ -21,7 +21,7 @@ invariant, and also if ghost state goes from one invariant to another.
 | `vm.rs` | `inside`, `waiting` | one invariant | 6 | 0 |
 | condition | `gate`, and the words of each waiter and signal | the content of the gate and the shares, which go between three kinds of invariants | 10 | 1 |
 
-The first three were named by M8. The condition was not, since each of its invariants has
+The first three were named by M8 before. The condition was not, since each of its invariants has
 one word. The other objects (lock, stream lock, reader-writer lock, once, spin lock) have
 one word each. The semaphore has two words and uses `SeqCst` only (M1).
 
@@ -42,7 +42,7 @@ one word each. The semaphore has two words and uses `SeqCst` only (M1).
   condition comes from the machines and not from the language, and it also needs the
   compiler not to move operations over an acquire or a release, which C11 forbids.
 
-M8 stated the condition for exchanges only. That was too weak: a relaxed load before a
+M8 stated the condition for exchanges only until now. That was too weak: a relaxed load before a
 store to another word is enough to lose the order. `litmus.py` finds the example.
 
 The condition `calm`: an operation that reads a word without an acquire leaves this word
@@ -61,3 +61,59 @@ which the thread had seen before leaves nothing loose.
 Beside M8, a view can also carry the right to plain memory from a release to an acquire
 (M3, and with it M10, A3 to A5): the right is usable only for a thread that has seen what
 its last owner had seen.
+
+## Trial 1: the condition as a requires clause
+
+`Eyes` of `velc-lock/src/seen.rs` got a second fact beside what a thread has seen: which
+words are `loose` for it. Each operation says what it does to that, and asks for `ready`
+if it writes. It is in the shipped sources of the mutex, the barrier, the spin lock and
+`vm.rs`.
+
+- 25 of the 35 steps, and 6 of the 7 writes without a release, are now checked by Verus
+  and no longer by a reader. The rest is the condition variable.
+- Five wrong versions (`verification/mutants.py`) are refused now: two relaxed swaps, a
+  relaxed load before a write, and one weaker order each in the barrier, in the count of
+  the waiters and in the unlock of a mutex. Verus accepted every one of them before.
+- No axiom and no trusted function is new. The contracts of nine trusted ones say more,
+  so the trust in them grew by the meaning of `loose`. What is left of M8 is one
+  sentence about the machines, with a test of the models, and the begin of a call.
+
+| | before | after |
+|---|---:|---:|
+| trusted places in the ledger | 6861 | 6861 |
+| lines of the three sources | | +77, -30 |
+| work of the prover, barrier unit (`rlimit`) | 5.32 M | 5.39 M |
+| work of the prover, mutex and condition unit | 17.42 M | 17.90 M |
+| object code (thread_sync_extra, wait, thread, linux on AArch64) | | the same bytes |
+
+## Trial 2: rights that go with a view
+
+`verification/weak/view` is a crate of its own and no part of the library. `At<T>` is a
+right with a mark of what its last user had done. Only a thread that has seen the mark
+opens it, and that takes a release and an acquire on the way. Two examples: a plain lock
+word with data behind it, and the start gate of a thread, for which the child is proved
+to find the record as its parent wrote it.
+
+- One axiom is new, `mark`: a write to a word that no program has. It means "happens
+  before" of C11 (5.1.2.4 of the standard), and the test "message passing" of `litmus.py` refutes it for relaxed
+  orders. All else follows from what `seen.rs` says already (M4).
+- `check.py` has the refused versions: a relaxed order in place of each release and of
+  each acquire, the knowledge of another thread, and an open gate without a record.
+- 166 lines without comments, 52 items with those of the included files.
+- Limit: Verus lets a thread put a bare `PointsTo` into an invariant, without `At`. So the
+  proof holds only as far as a reader checks that every right goes in as an `At`. A type
+  of our own for rights could close this, but it would be one more trusted thing.
+
+## What follows
+
+- Trial 1 is worth keeping, and the condition variable should follow. It adds no trusted
+  item and costs under 3 % of the work of the prover.
+- Trial 2 stays a trial. In the library it could replace the part of `open` in
+  `locked.rs` and `guarded.rs` (M10, A3), of `Drawer` and `Berth` (A4, A5), and of the
+  memory of waiters (M3) that speaks about orders. For that the proof of the lock has to
+  take `Eyes` along, in the 14 units that include it, to replace a
+  statement that `orders.py` already tests by an axiom of the same kind. That is little
+  gain for the work. It pays for new code with plain memory behind a word.
+- A full view library with an invariant for each word (as in iRC11) is not worth it. Its
+  rules rest on RC11, which AArch64 and rustc do not keep for relaxed operations, so one
+  order would again be an axiom, and a false one.

@@ -680,8 +680,10 @@ impl<'a> Out<'a> {
     }
     /// Prints `b` to an array for as long as the length can be counted. The reference counts a
     /// field that it prints in pieces only behind it, so an array is full after the error.
+    /// These are the first of the `asked` characters of that field, so they are output.
     #[cold]
-    fn flood(&mut self,b:u8)
+    fn flood(&mut self,b:u8,Ghost(asked):Ghost<int>)
+        requires old(self).text().len()+asked>MAX,
         ensures final(self).target is Stream || final(self).text()==old(self).text()+spread(b,MAX-old(self).text().len()),
     {
         proof {use_type_invariant(&*self);}
@@ -699,7 +701,7 @@ impl<'a> Out<'a> {
     {
         proof {use_type_invariant(&*self);}
         let Some((next,k))=append(self.len,n,self.target.room()) else {
-            self.flood(b);
+            self.flood(b,Ghost(n as int));
             return Err(EOVERFLOW);
         };
         if !self.target.is_stream() {

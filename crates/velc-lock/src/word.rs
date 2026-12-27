@@ -7,14 +7,14 @@
 //! store: its place in that order is known only to a thread that has seen the last write
 //! (`write` in `seen.rs`).
 //!
-//! An invariant about more than one word takes for granted that the operations on all of
-//! them can be put in one order. A read-modify-write that does not acquire, and after it
-//! in the same thread a write to another of these words that does not release, may be
-//! seen the other way around: with relaxed swaps, x=1; y=2 beside y=1; x=2 may leave both
-//! words 1. The verifier cannot count the words of an invariant or see what a thread did
-//! before, so no contract here refuses this. Whoever writes such an invariant has to
-//! exclude that pair. Each of these has one word, but for the mutex, the barrier and the
-//! count of `vm.rs`; `docs/assumptions.md` (M8) says why it does not occur there.
+//! A proof about more than one word takes for granted that the operations on all of them
+//! can be put in one order. A read-modify-write or a load that does not acquire, and
+//! after it in the same thread a write to another of these words that does not release,
+//! may be seen the other way around: with relaxed swaps, x=1; y=2 beside y=1; x=2 may
+//! leave both words 1. The operations here do not know what the thread did before, so
+//! they do not refuse this; those of `seen.rs` do, and the mutex, the barrier and the
+//! count of `vm.rs` use them. Who ties words together with the operations here has to
+//! exclude that pair. Only the condition does: `docs/weak-memory.md`.
 //!
 //! Nothing is claimed about other memory; that a critical
 //! section is seen by the next owner is the acquire and release pair, which is
