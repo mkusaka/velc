@@ -179,7 +179,7 @@ pub fn with(a: &Lock, id: u32, inside: &dyn Fn()) {
     unit = read(WAIT)
     normal = replace(read(NORMAL), ("held.as_ptr().expose_provenance()", "core::ptr::from_ref(held).addr()"))
     (tree / "normal.rs").write_text(normal)
-    (tree / "seen.rs").write_text(read("velc-wait/src/seen.rs"))
+    (tree / "seen.rs").write_text(read("velc-lock/src/seen.rs"))
     (tree / "queue.rs").write_text(read("velc-wait/src/queue.rs"))
     (tree / "gate.rs").write_text(replace(read(GATE), ("a.as_ptr().expose_provenance()", "core::ptr::from_ref(a).addr()")))
     # The atomics of loom are larger.
@@ -280,7 +280,6 @@ pub fn lock(a: &RwLock, writer: bool) { assert_eq!(take((&raw const *a).cast_mut
 pub fn release(a: &RwLock) { assert_eq!(__pthread_rwlock_unlock((&raw const *a).cast_mut()), 0); }
 """)
     unit = read(EXTRA)
-    (tree / "log.rs").write_text(read("velc-thread_sync_extra/src/log.rs"))
     (tree / "extra.rs").write_text("""use loom::sync::atomic::{AtomicU32, Ordering::*};
 use vstd::{invariant::open_atomic_invariant, prelude::*};
 #[path = "proof.rs"]
@@ -288,16 +287,16 @@ mod proof;
 use proof::{word::unsigned, *};
 #[path = "vm.rs"]
 mod vm;
-#[path = "log.rs"]
-mod log;
-use log::{Seen, read, subtract, write};
+#[path = "seen.rs"]
+mod seen;
+use seen::{Eyes, read, subtract_one, write};
 """ + block(unit, "mod ghosts {") + """use ghosts::*;
 const TAKEN: u32 = 16;
 """ + calls(unit) + replace(functions(unit, "spin_wait spin_give_back spin_try live_spin pthread_spin_lock pthread_spin_trylock"
                                          " pthread_spin_unlock relax"), pause)
         + functions(unit, "once_state once_restore once_notify live_once look begin_once wake_waiters leave_once end_once"
                 " gate_handoff gate_waiting barrier_wake barrier_route registered next_phase"
-                " last_leaver enter give_back gate_lock gate_unlock live_barrier doze rouse name_of stay_mapped take_desk leave_desk"
+                " last_leaver enter unpark give_back gate_lock gate_unlock live_barrier doze rouse name_of stay_mapped"
                 " count_left current register await_turn depart meet")
           .replace("a: *const u32,", "a: *const AtomicU32,").replace("-> *const u32", "-> *const AtomicU32").replace("a.as_ptr()", "a")
         + structure(unit, "Barrier")

@@ -775,6 +775,7 @@ mod mutex_steps;
 mod normal;
 mod queue;
 mod robust;
+#[path = "../../velc-lock/src/seen.rs"]
 mod seen;
 #[path = "../../velc-lock/src/vm.rs"]
 mod vm;

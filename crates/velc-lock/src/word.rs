@@ -131,8 +131,11 @@ impl Permission {
     pub uninterp spec fn past(self) -> Set<int>;
 }
 
+/// All values that were written to the word, in their order.
+pub uninterp spec fn log(p: Permission) -> Seq<int>;
+
 pub open spec fn changed(a: Permission, b: Permission, new: int) -> bool {
-    b.value() == new && b.past() == a.past().insert(new)
+    b.value() == new && b.past() == a.past().insert(new) && log(b) == log(a).push(new)
 }
 
 }

@@ -12,14 +12,13 @@ use super::{
     owned, pause,
     proof::{Queue, Share, kernel_calls, word::unsigned},
     recurse_release, recurse_update, robust,
-    seen::{self, Eyes, add_one, read_count, subtract_one},
+    seen::{self, Eyes, add_one, read, subtract_one},
     tid, unlock_wakes, wait_retry, wait_word, wake_at,
 };
 #[cfg(verus_keep_ghost)]
 use super::{
     mutex_state::*,
     proof::{futex::*, ledger::*, open_atomic_invariant_in_proof, word::Permission},
-    seen::log,
 };
 use core::sync::atomic::{AtomicU32, Ordering::*};
 #[cfg(not(verus_keep_ghost))]
@@ -241,7 +240,7 @@ fn count_in(m: &Mutex, Ghost(shared): Ghost<bool>, Tracked(inv): Tracked<&Shared
 /// The thread no longer sleeps, and is not counted.
 #[inline(always)]
 fn uncount(m: &Mutex, Ghost(shared): Ghost<bool>, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>,
-    Tracked(seat): Tracked<Seat>, Ghost(awake): Ghost<nat>) -> (r: Tracked<(Share, Present)>)
+    Tracked(seat): Tracked<Seat>, Tracked(eyes): Tracked<&mut Eyes>, Ghost(awake): Ghost<nat>) -> (r: Tracked<(Share, Present)>)
     requires
         of(&m.held, &m.waiters, inv, shared), awake <= 1, has(share, inv, idle(1, awake)), seat.id() == inv.constant().places,
     ensures r@.0.id() == share.id(), has(r@.0, inv, idle(0, awake)), present(r@.1),
@@ -251,7 +250,7 @@ fn uncount(m: &Mutex, Ghost(shared): Ghost<bool>, Tracked(inv): Tracked<&Shared>
     open_atomic_invariant!(inv => c => {
         proof { mine = on_counted(&mut c, mine, inv.constant(), awake); }
         let ghost before = c;
-        subtract_one(&m.waiters, Tracked(&mut c.waiters));
+        subtract_one(&m.waiters, SeqCst, Tracked(&mut c.waiters), Tracked(eyes));
         proof {
             let tracked (s, w) = on_uncount(&mut c, mine, seat, inv.constant(), before, awake);
             mine = s;
@@ -298,7 +297,7 @@ fn sleep(m: &Mutex, seen: u32, until: *const Timespec, shared: bool, Tracked(inv
             awake = if has(mine, inv, idle(1, 0)) { 0 } else { 1 };
         }
     }
-    (code, uncount(m, Ghost(shared), Tracked(inv), Tracked(mine), Tracked(seat), Ghost(awake)), Ghost(awake))
+    (code, uncount(m, Ghost(shared), Tracked(inv), Tracked(mine), Tracked(seat), Tracked(eyes), Ghost(awake)), Ghost(awake))
 }
 
 /// After a first attempt found `seen` there: waits until the thread owns the
@@ -358,12 +357,11 @@ fn count(m: &Mutex, Tracked(inv): Tracked<&Shared>, Tracked(own): Tracked<Owner>
     let tracked mut own = own;
     let waiting;
     open_atomic_invariant!(inv => c => {
-        waiting = read_count(&m.waiters, Tracked(&c.waiters), Tracked(&own.eyes));
+        let (value, Ghost(place)) = read(&m.waiters, SeqCst, Tracked(&c.waiters), Tracked(&mut own.eyes));
+        waiting = value;
         proof {
             if waiting == 0 {
-                let read = choose|j: int| own.eyes.sees(c.waiters.id()) <= j < log(c.waiters).len() && 0 <= j
-                    && waiting == #[trigger] log(c.waiters)[j];
-                own = on_sure(&mut c, own, inv.constant(), read);
+                own = on_sure(&mut c, own, inv.constant(), place);
             }
         }
     });

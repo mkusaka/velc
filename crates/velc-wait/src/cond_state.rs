@@ -18,6 +18,7 @@ use super::{
         word::{Permission, changed, unsigned},
     },
     queue::{Edge, Links, Queue as List},
+    seen::bare,
 };
 use core::sync::atomic::AtomicU32;
 use vstd::{
@@ -466,5 +467,8 @@ pub open spec fn choices(c: Choices, first: Edge, last: Edge) -> bool {
 pub open spec fn rung(e: Past<Door>, c: Chosen) -> bool {
     e.id() == c.bell.constant().history && e.state().left == 0
 }
+
+/// All threads find this, so nothing in it is knowledge of one thread.
+proof fn for_all_threads() { bare::<BellState>(); bare::<ChoiceState>(); }
 
 }

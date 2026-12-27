@@ -13,17 +13,25 @@ use vstd::{invariant::open_atomic_invariant, prelude::*};
 #[path = "../../velc-lock/src/proof.rs"]
 mod proof;
 use proof::{word::unsigned, *};
-mod log;
+#[cfg(verus_keep_ghost)]
+mod gate;
 #[cfg(verus_keep_ghost)]
 mod rounds;
+#[path = "../../velc-lock/src/seen.rs"]
+mod seen;
 #[path = "../../velc-lock/src/vm.rs"]
 mod vm;
-use log::{Seen, read, subtract, write};
+#[cfg(verus_keep_ghost)]
+use gate::{Gate, awaits, dozes, guards, holds, on_leave, on_mark, on_pass, on_return, on_sleep, on_wake, place, sleeps_at};
 #[cfg(verus_keep_ghost)]
 use rounds::*;
+use seen::{Eyes, read, subtract_one, write};
+#[cfg(verus_keep_ghost)]
+use seen::{my_eyes, wider};
 /// Without the verifier the ghost state has no fields.
 #[cfg(not(verus_keep_ghost))]
 mod ghosts {
+    pub struct Gate;
     pub struct Rounds;
     pub struct Desk;
     pub struct Place;
@@ -69,7 +77,7 @@ kernel_calls! {
     }
     wake(a: &AtomicU32 => unsigned::id, op, n) if true => { futex(a, op, n) }
 }
-parking! { unsigned, AtomicU32, u32; wake(op) if true }
+dozing! { unsigned, AtomicU32, u32; Gate; c => c.lock.word, c.lock.queue }
 crowd_parking! { unsigned, AtomicU32, u32; wake(a: &AtomicU32 => unsigned::id) }
 
 const _: () = assert!(
@@ -555,81 +563,110 @@ pub unsafe extern "C" fn pthread_spin_unlock(p: *mut AtomicU32) -> i32 {
 }
 
 verus! {
-/// Returns as the owner of the gate of a barrier.
+/// Returns as the owner of the gate of a barrier, with the desk.
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
-fn enter(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
-    requires of_unsigned(a, inv, plain(), op as int), has(share, inv, nothing()),
-    ensures r@.id() == share.id(), has(r@, inv, owner()),
+fn enter(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(share): Tracked<Share>, Tracked(eyes): Tracked<&mut Eyes>)
+    -> (r: Tracked<(Share, Desk)>)
+    requires guards(a, inv, op as int), holds(share, inv, nothing()),
+    ensures
+        r@.0.id() == share.id(), holds(r@.0, inv, owner()),
+        rests(r@.1, inv.constant().rounds, seen_by(*final(eyes), inv.constant().rounds)),
 {
     let mut resumed = false;
-    let tracked mut mine = share;
+    let ghost k = inv.constant();
+    let tracked mut mine = Some(share);
+    let tracked mut desk = None;
     loop
         invariant
-            of_unsigned(a, inv, plain(), op as int), mine.id() == share.id(), may_owe(mine, inv),
-            !resumed ==> has(mine, inv, nothing()),
+            guards(a, inv, op as int), k == inv.constant(), mine is Some, mine->0.id() == share.id(), awaits(mine->0, k),
+            !resumed ==> holds(mine->0, inv, nothing()),
     {
         let want = gate_handoff(resumed);
         let got;
         open_atomic_invariant!(inv => c => {
-            let ghost before = c;
-            got = unsigned::exchange(a, 0, want, Acquire, Tracked(&mut c.word));
+            let ghost (before, saw) = (c, *eyes);
+            got = seen::exchange(a, 0, want, Acquire, Tracked(&mut c.lock.word), Tracked(eyes));
             proof {
                 if got is Ok {
-                    mine = if resumed { on_claim(&mut c, mine, inv.constant(), before) }
-                        else { on_take(&mut c, mine, inv.constant(), before) };
+                    let tracked (m, d) = on_pass(&mut c, mine.tracked_take(), k, before, !resumed, saw, *eyes);
+                    mine = Some(m);
+                    desk = Some(d);
                 }
             }
         });
         if got.is_ok() {
-            return Tracked(mine);
+            return Tracked((mine.tracked_unwrap(), desk.tracked_unwrap()));
         }
         resumed = true;
         open_atomic_invariant!(inv => c => {
             let ghost before = c;
-            let _set = unsigned::exchange(a, 1, 2, Relaxed, Tracked(&mut c.word));
+            let _set = unsigned::exchange(a, 1, 2, Relaxed, Tracked(&mut c.lock.word));
             proof {
                 if _set is Ok {
-                    mine = on_claim(&mut c, mine, inv.constant(), before);
+                    mine = Some(on_mark(&mut c, mine.tracked_take(), k, before));
                 }
             }
         });
-        let Tracked(after) = park(a, op, 2, Tracked(inv), Tracked(mine));
-        proof { mine = after; }
+        let (_, Tracked(after)) = park(a, op, 2, core::ptr::null::<u8>(), Tracked(inv), Tracked(mine.tracked_unwrap()));
+        proof { mine = Some(after); }
     }
 }
 
-/// The owner of the gate leaves.
+/// Wakes one thread that waits for the gate.
 #[inline(always)]
-fn give_back(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>)
-    -> (r: Tracked<Share>)
-    requires of_unsigned(a, inv, plain(), op as int), has(share, inv, owner()), op == 0 || op == 128,
-    ensures r@.id() == share.id(), has(r@, inv, nothing()),
+fn unpark(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
+    requires guards(a, inv, op - 1), holds(share, inv, owing()),
+    ensures r@.id() == share.id(), holds(r@, inv, nothing()),
+{
+    let tracked mut share = share;
+    open_atomic_invariant!(inv => c => {
+        let ghost before = c;
+        kernel_wake(a, op, 1, Tracked(&mut c.lock.queue));
+        proof { share = on_wake(&mut c, share, inv.constant(), before); }
+    });
+    Tracked(share)
+}
+
+/// The owner of the gate leaves, and its desk stays.
+#[inline(always)]
+fn give_back(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(share): Tracked<Share>, Tracked(desk): Tracked<Desk>,
+    Tracked(eyes): Tracked<&mut Eyes>) -> (r: Tracked<Share>)
+    requires
+        guards(a, inv, op as int), holds(share, inv, owner()), op == 0 || op == 128,
+        rests(desk, inv.constant().rounds, seen_by(*old(eyes), inv.constant().rounds)),
+    ensures r@.id() == share.id(), holds(r@, inv, nothing()), wider(*old(eyes), *final(eyes)),
 {
     let tracked mut share = share;
     let old;
     open_atomic_invariant!(inv => c => {
-        let ghost before = c;
-        old = unsigned::swap(a, 0, Release, Tracked(&mut c.word));
-        proof { share = on_release(&mut c, share, inv.constant(), before); }
+        let ghost (before, saw) = (c, *eyes);
+        old = seen::swap(a, 0, Release, Tracked(&mut c.lock.word), Tracked(eyes));
+        proof { share = on_leave(&mut c, share, desk, inv.constant(), before, saw, *eyes); }
     });
     if gate_waiting(old) { unpark(a, barrier_wake(op), Tracked(inv), Tracked(share)) } else { Tracked(share) }
 }
 
 // These two are functions of their own, not inlined, as they were compiled
 // before they had contracts.
-fn gate_lock(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
-    requires of_unsigned(a, inv, plain(), op as int), has(share, inv, nothing()),
-    ensures r@.id() == share.id(), has(r@, inv, owner()),
+fn gate_lock(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(share): Tracked<Share>, Tracked(eyes): Tracked<&mut Eyes>)
+    -> (r: Tracked<(Share, Desk)>)
+    requires guards(a, inv, op as int), holds(share, inv, nothing()),
+    ensures
+        r@.0.id() == share.id(), holds(r@.0, inv, owner()),
+        rests(r@.1, inv.constant().rounds, seen_by(*final(eyes), inv.constant().rounds)),
 {
-    enter(a, op, Tracked(inv), Tracked(share))
+    enter(a, op, Tracked(inv), Tracked(share), Tracked(eyes))
 }
 
-fn gate_unlock(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
-    requires of_unsigned(a, inv, plain(), op as int), has(share, inv, owner()), op == 0 || op == 128,
-    ensures r@.id() == share.id(), has(r@, inv, nothing()),
+fn gate_unlock(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(share): Tracked<Share>, Tracked(desk): Tracked<Desk>,
+    Tracked(eyes): Tracked<&mut Eyes>) -> (r: Tracked<Share>)
+    requires
+        guards(a, inv, op as int), holds(share, inv, owner()), op == 0 || op == 128,
+        rests(desk, inv.constant().rounds, seen_by(*old(eyes), inv.constant().rounds)),
+    ensures r@.id() == share.id(), holds(r@, inv, nothing()), wider(*old(eyes), *final(eyes)),
 {
-    give_back(a, op, Tracked(inv), Tracked(share))
+    give_back(a, op, Tracked(inv), Tracked(share), Tracked(desk), Tracked(eyes))
 }
 }
 
@@ -681,22 +718,22 @@ verus! {
 /// The bit of the futex operations for this barrier, from `pthread_barrier_init`.
 spec fn gate_flag(limit: u32) -> int { if limit >= 0x80000000 { 0 } else { 128 } }
 
-/// `rounds` holds the ghost state of this barrier.
-spec fn turns(b: &Barrier, rounds: &Rounds, gate: &Shared) -> bool {
+/// These hold the ghost state of this barrier.
+spec fn turns(b: &Barrier, rounds: &Rounds, gate: &Gate) -> bool {
     let k = rounds.constant();
     &&& k.phase == unsigned::id(&b.phase) && k.arrived == unsigned::id(&b.arrived)
     &&& k.leaving == unsigned::id(&b.leaving) && k.entering == unsigned::id(&b.entering)
     &&& k.all == b.limit_minus_one % 0x80000000 + 1 && k.shared == (b.limit_minus_one >= 0x80000000)
     // From the count that `pthread_barrier_init` takes.
     &&& k.all <= 0x7fffffff
-    &&& k.gate == gate.constant() && gate.namespace() == 0 && rounds.namespace() == 1
+    &&& guards(&b.gate, gate, gate_flag(b.limit_minus_one)) && k == gate.constant().rounds
 }
 
 /// The promise of the C caller: a live barrier that `pthread_barrier_init` made.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn live_barrier<'a>(p: *mut Barrier) -> (r: (&'a Barrier, Tracked<&'a Shared>, Tracked<&'a Rounds>))
-    ensures of_unsigned(&r.0.gate, r.1@, plain(), gate_flag(r.0.limit_minus_one)), turns(r.0, r.2@, r.1@),
+unsafe fn live_barrier<'a>(p: *mut Barrier) -> (r: (&'a Barrier, Tracked<&'a Gate>, Tracked<&'a Rounds>))
+    ensures turns(r.0, r.2@, r.1@),
 {
     // SAFETY: the same promise.
     (unsafe { &*p }, Tracked::assume_new(), Tracked::assume_new())
@@ -731,57 +768,23 @@ fn stay_mapped(begin: bool) {
     if begin { vm::enter() } else { vm::leave() }
 }
 
-/// The owner of the gate gets what the gate protects, for its key.
-#[inline(always)]
-fn take_desk(Tracked(inv): Tracked<&Shared>, Tracked(rounds): Tracked<&Rounds>, Tracked(share): Tracked<Share>) -> (r: Tracked<Desk>)
-    requires rounds.constant().gate == inv.constant(), inv.namespace() == 0, rounds.namespace() == 1, has(share, inv, owner()),
-    ensures rests(r@, rounds.constant()), r@.stage@.who == share.id(),
-{
-    let tracked (one, two) = (vstd::invariant::create_open_invariant_credit(), vstd::invariant::create_open_invariant_credit());
-    let tracked mut desk = None;
-    proof {
-        open_atomic_invariant_in_proof!(one => rounds => s => {
-            open_atomic_invariant_in_proof!(two => inv => c => {
-                desk = Some(on_desk(&mut s, &mut c, share, rounds.constant()));
-            });
-        });
-    }
-    Tracked(desk.tracked_unwrap())
-}
-
-#[inline(always)]
-fn leave_desk(Tracked(inv): Tracked<&Shared>, Tracked(rounds): Tracked<&Rounds>, Tracked(desk): Tracked<Desk>) -> (r: Tracked<Share>)
-    requires rounds.constant().gate == inv.constant(), rests(desk, rounds.constant()),
-    ensures has(r@, inv, owner()), r@.id() == desk.stage@.who,
-{
-    let tracked credit = vstd::invariant::create_open_invariant_credit();
-    let tracked mut key = None;
-    proof {
-        open_atomic_invariant_in_proof!(credit => rounds => s => {
-            key = Some(on_leave_desk(&mut s, desk, rounds.constant()));
-        });
-    }
-    Tracked(key.tracked_unwrap())
-}
-
 /// The threads of the last round that did not leave. The desk remembers a 0, which
 /// stays until its owner begins the next round.
 #[inline(always)]
-fn count_left(b: &Barrier, Tracked(inv): Tracked<&Shared>, Tracked(rounds): Tracked<&Rounds>, Tracked(desk): Tracked<Desk>)
-    -> (r: (u32, Tracked<Desk>))
-    requires turns(b, rounds, inv), rests(desk, rounds.constant()),
+fn count_left(b: &Barrier, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rounds>, Tracked(desk): Tracked<&mut Desk>,
+    Tracked(eyes): Tracked<&mut Eyes>) -> (r: u32)
+    requires turns(b, rounds, inv), rests(*old(desk), rounds.constant(), seen_by(*old(eyes), rounds.constant())),
     ensures
-        rests(r.1@, rounds.constant()), r.1@.stage@.who == desk.stage@.who, r.0 == 0 ==> r.1@.stage@.clear,
+        rests(*final(desk), rounds.constant(), seen_by(*final(eyes), rounds.constant())), r == 0 ==> final(desk).stage@.clear,
 {
-    let tracked mut desk = desk;
     let n;
     open_atomic_invariant!(rounds => s => {
-        proof { absent(&mut s, &mut desk, rounds.constant()); }
-        let (value, Tracked(seen)) = read(&b.leaving, Acquire, Tracked(&s.leaving), Tracked(&desk.leaving));
+        let ghost (k, saw) = (rounds.constant(), *eyes);
+        let (value, Ghost(place)) = read(&b.leaving, Acquire, Tracked(&s.leaving), Tracked(eyes));
         n = value;
-        proof { on_look(&mut s, &mut desk, seen, rounds.constant()); }
+        proof { on_look(&mut s, desk, k, place, seen_by(saw, k), seen_by(*eyes, k)); }
     });
-    (n, Tracked(desk))
+    n
 }
 
 /// What a thread has in a round until it leaves.
@@ -793,48 +796,46 @@ spec fn stays(ticket: Place, inner: Inner, k: RoundNames) -> bool {
 /// Adds the thread to the round, and begins the next one if it is the last. It
 /// has the gate.
 #[inline(always)]
-fn register(b: &Barrier, limit: u32, op: usize, phase: u32, Tracked(inv): Tracked<&Shared>, Tracked(rounds): Tracked<&Rounds>,
-    Tracked(desk): Tracked<Desk>) -> (r: (bool, Tracked<Desk>, Tracked<(Place, Inner)>))
+fn register(b: &Barrier, limit: u32, op: usize, phase: u32, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rounds>,
+    Tracked(desk): Tracked<Desk>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: (bool, Tracked<Desk>, Tracked<(Place, Inner)>))
     requires
-        turns(b, rounds, inv), rests(desk, rounds.constant()), desk.stage@.clear, limit == b.limit_minus_one % 0x80000000,
+        turns(b, rounds, inv), rests(desk, rounds.constant(), seen_by(*old(eyes), rounds.constant())), desk.stage@.clear, limit == b.limit_minus_one % 0x80000000,
         limit <= 0x7ffffffe, op == 0 || op == 128, phase == desk.stage@.round % 2, desk.stage@.round >= 0,
     ensures
-        rests(r.1@, rounds.constant()), r.1@.stage@.who == desk.stage@.who,
+        rests(r.1@, rounds.constant(), seen_by(*final(eyes), rounds.constant())), wider(*old(eyes), *final(eyes)),
         stays(r.2@.0, r.2@.1, rounds.constant()), r.2@.0.value().go == r.0, r.2@.0.value().round == desk.stage@.round,
 {
     let ghost k = rounds.constant();
     let tracked mut desk = desk;
-    let (arrived, Tracked(_seen)) = read(&b.arrived, Relaxed, Tracked(&desk.arrived), Tracked(&desk.came));
+    let (arrived, _) = read(&b.arrived, Relaxed, Tracked(&desk.arrived), Tracked(eyes));
     let (serial, next, leaving) = registered(arrived, limit);
-    write(&b.arrived, next, Relaxed, Tracked(&mut desk.arrived), Tracked(&mut desk.came));
+    write(&b.arrived, next, Relaxed, Tracked(&mut desk.arrived), Tracked(eyes));
     let tracked credit = vstd::invariant::create_open_invariant_credit();
     let tracked mut mine = None;
     proof {
         open_atomic_invariant_in_proof!(credit => rounds => s => {
-            absent(&mut s, &mut desk, k);
-            mine = Some(on_come(&mut s, &mut desk, k));
+            mine = Some(on_come(&mut s, &mut desk, k, seen_by(*eyes, k)));
         });
     }
     let tracked (mut ticket, inner) = mine.tracked_unwrap();
     if serial {
         open_atomic_invariant!(rounds => s => {
-            proof { absent(&mut s, &mut desk, k); settled(&s, &desk, k); }
-            let ghost (before, seen) = (s, desk);
-            write(&b.leaving, leaving, Relaxed, Tracked(&mut s.leaving), Tracked(&mut desk.leaving));
-            proof { on_full(&mut s, &mut desk, k, before, seen); }
+            proof { settled(&s, &desk, k, seen_by(*eyes, k)); }
+            let ghost (before, saw) = (s, *eyes);
+            write(&b.leaving, leaving, Relaxed, Tracked(&mut s.leaving), Tracked(eyes));
+            proof { on_full(&mut s, &mut desk, k, before, seen_by(saw, k), seen_by(*eyes, k)); }
         });
         let turned = next_phase(phase);
         open_atomic_invariant!(rounds => s => {
-            proof { absent(&mut s, &mut desk, k); }
             let ghost before = s;
             unsigned::store(&b.entering, leaving, Relaxed, Tracked(&mut s.entering));
-            proof { on_count(&mut s, &mut desk, k, before); }
+            proof { on_count(&mut s, &mut desk, k, before, seen_by(*eyes, k)); }
         });
         open_atomic_invariant!(rounds => s => {
-            proof { absent(&mut s, &mut desk, k); settled(&s, &desk, k); }
-            let ghost (before, seen) = (s, desk);
-            write(&b.phase, turned, Release, Tracked(&mut s.phase), Tracked(&mut desk.phase));
-            proof { on_turn(&mut s, &mut desk, &mut ticket, k, before, seen); }
+            proof { settled(&s, &desk, k, seen_by(*eyes, k)); }
+            let ghost (before, saw) = (s, *eyes);
+            write(&b.phase, turned, Release, Tracked(&mut s.phase), Tracked(eyes));
+            proof { on_turn(&mut s, &mut desk, &mut ticket, k, before, seen_by(saw, k), seen_by(*eyes, k)); }
         });
         rouse(name_of(&b.phase), barrier_wake(op));
     }
@@ -845,29 +846,27 @@ fn register(b: &Barrier, limit: u32, op: usize, phase: u32, Tracked(inv): Tracke
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
 fn await_turn(b: &Barrier, op: usize, phase: u32, Tracked(rounds): Tracked<&Rounds>, Tracked(ticket): Tracked<Place>,
-    Tracked(seen): Tracked<Seen>) -> (r: Tracked<Place>)
+    Tracked(eyes): Tracked<&mut Eyes>) -> (r: Tracked<Place>)
     requires
         rounds.constant().phase == unsigned::id(&b.phase), ticket.id() == rounds.constant().stays,
-        seen.word() == rounds.constant().phase, seen.place() == ticket.value().round, ticket.value().round >= 0,
+        old(eyes).sees(rounds.constant().phase) >= ticket.value().round, ticket.value().round >= 0,
         phase == ticket.value().round % 2,
     ensures
         r@.id() == ticket.id(), r@.key() == ticket.key(), r@.value() == (Stay { go: true, ..ticket.value() }),
 {
     let tracked mut mine = ticket;
-    let tracked mut far = seen;
     loop
         invariant
             rounds.constant().phase == unsigned::id(&b.phase), ticket.id() == rounds.constant().stays,
-            far.word() == rounds.constant().phase, far.place() >= ticket.value().round, ticket.value().round >= 0,
+            eyes.sees(rounds.constant().phase) >= ticket.value().round, ticket.value().round >= 0,
             phase == ticket.value().round % 2, mine.id() == ticket.id(), mine@ == ticket@,
     {
         let now;
         open_atomic_invariant!(rounds => s => {
-            let (value, Tracked(later)) = read(&b.phase, Acquire, Tracked(&s.phase), Tracked(&far));
+            let (value, Ghost(place)) = read(&b.phase, Acquire, Tracked(&s.phase), Tracked(eyes));
             now = value;
             proof {
-                if value != phase { on_notice(&mut s, &mut mine, rounds.constant(), later.place()); }
-                far = later;
+                if value != phase { on_notice(&mut s, &mut mine, rounds.constant(), place); }
             }
         });
         if now != phase {
@@ -882,8 +881,8 @@ fn await_turn(b: &Barrier, op: usize, phase: u32, Tracked(rounds): Tracked<&Roun
 /// here. So all threads get into the count of `vm.rs` before the first one returns.
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
-fn depart(b: &Barrier, op: usize, Tracked(inv): Tracked<&Shared>, Tracked(rounds): Tracked<&Rounds>, Tracked(ticket): Tracked<Place>,
-    Tracked(inner): Tracked<Inner>)
+fn depart(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rounds>, Tracked(ticket): Tracked<Place>,
+    Tracked(inner): Tracked<Inner>, Tracked(eyes): Tracked<&mut Eyes>)
     requires
         turns(b, rounds, inv), op == gate_flag(b.limit_minus_one), stays(ticket, inner, rounds.constant()), ticket.value().go,
 {
@@ -895,7 +894,7 @@ fn depart(b: &Barrier, op: usize, Tracked(inv): Tracked<&Shared>, Tracked(rounds
         open_atomic_invariant!(rounds => s => {
             let ghost before = s;
             proof { inside(&s, &ticket, &inner, k); }
-            old = subtract(&b.entering, Tracked(&mut s.entering));
+            old = subtract_one(&b.entering, AcqRel, Tracked(&mut s.entering), Tracked(eyes));
             proof { on_inside(&mut s, &mut ticket, inner, k, before); }
         });
         if last_leaver(old) {
@@ -925,7 +924,7 @@ fn depart(b: &Barrier, op: usize, Tracked(inv): Tracked<&Shared>, Tracked(rounds
     open_atomic_invariant!(rounds => s => {
         let ghost before = s;
         proof { counted(&s, &ticket, k); }
-        old = subtract(&b.leaving, Tracked(&mut s.leaving));
+        old = subtract_one(&b.leaving, AcqRel, Tracked(&mut s.leaving), Tracked(eyes));
         proof { on_go(&mut s, ticket, k, before); }
     });
     if last_leaver(old) {
@@ -939,11 +938,10 @@ fn depart(b: &Barrier, op: usize, Tracked(inv): Tracked<&Shared>, Tracked(rounds
 /// One round. True for one thread of it. The gate is free of the thread again.
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
-fn meet(b: &Barrier, Tracked(inv): Tracked<&Shared>, Tracked(rounds): Tracked<&Rounds>, Tracked(share): Tracked<Share>)
+fn meet(b: &Barrier, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rounds>, Tracked(share): Tracked<Share>)
     -> (r: (bool, Tracked<Share>))
-    requires
-        of_unsigned(&b.gate, inv, plain(), gate_flag(b.limit_minus_one)), turns(b, rounds, inv), has(share, inv, nothing()),
-    ensures r.1@.id() == share.id(), has(r.1@, inv, nothing()),
+    requires turns(b, rounds, inv), holds(share, inv, nothing()),
+    ensures r.1@.id() == share.id(), holds(r.1@, inv, nothing()),
 {
     let (limit, op) = barrier_route(b.limit_minus_one);
     if limit == 0 {
@@ -952,58 +950,56 @@ fn meet(b: &Barrier, Tracked(inv): Tracked<&Shared>, Tracked(rounds): Tracked<&R
     let ghost (k, me) = (rounds.constant(), share.id());
     let tracked mut mine = Some(share);
     let tracked mut desk = None;
+    let tracked mut eyes = my_eyes();
     loop
-        invariant_except_break mine is Some, mine->0.id() == me, has(mine->0, inv, nothing()),
-        invariant
-            of_unsigned(&b.gate, inv, plain(), op as int), op == 0 || op == 128, turns(b, rounds, inv), k == rounds.constant(),
-        ensures desk is Some, rests(desk->0, k), desk->0.stage@.clear, desk->0.stage@.who == me,
+        invariant_except_break mine is Some, mine->0.id() == me, holds(mine->0, inv, nothing()),
+        invariant op == gate_flag(b.limit_minus_one), op == 0 || op == 128, turns(b, rounds, inv), k == rounds.constant(),
+        ensures
+            mine is Some, mine->0.id() == me, holds(mine->0, inv, owner()),
+            desk is Some, rests(desk->0, k, seen_by(eyes, k)), desk->0.stage@.clear,
     {
-        let Tracked(held) = gate_lock(&b.gate, op, Tracked(inv), Tracked(mine.tracked_unwrap()));
-        let Tracked(got) = take_desk(Tracked(inv), Tracked(rounds), Tracked(held));
-        let (n, Tracked(got)) = count_left(b, Tracked(inv), Tracked(rounds), Tracked(got));
+        let Tracked(inside) = gate_lock(&b.gate, op, Tracked(inv), Tracked(mine.tracked_unwrap()), Tracked(&mut eyes));
+        let tracked (held, mut got) = inside;
+        let n = count_left(b, Tracked(inv), Tracked(rounds), Tracked(&mut got), Tracked(&mut eyes));
         if n == 0 {
-            proof { desk = Some(got); }
+            proof { mine = Some(held); desk = Some(got); }
             break;
         }
-        let Tracked(held) = leave_desk(Tracked(inv), Tracked(rounds), Tracked(got));
-        let Tracked(rest) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(held));
+        let Tracked(rest) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(held), Tracked(got), Tracked(&mut eyes));
         proof { mine = Some(rest); }
         doze(&b.leaving, op, n);
     }
     // Admission is serialized. A following generation cannot pass the gate
     // while any participant still needs to observe the current phase toggle.
-    let tracked mut desk = desk.tracked_unwrap();
-    let (phase, Tracked(seen)) = current(b, Tracked(inv), Tracked(rounds), Tracked(&mut desk));
-    let (serial, Tracked(desk), Tracked(stay)) = register(b, limit, op, phase, Tracked(inv), Tracked(rounds), Tracked(desk));
+    let tracked desk = desk.tracked_unwrap();
+    let phase = current(b, Tracked(inv), Tracked(rounds), Tracked(&desk), Tracked(&mut eyes));
+    let (serial, Tracked(desk), Tracked(stay)) = register(b, limit, op, phase, Tracked(inv), Tracked(rounds), Tracked(desk), Tracked(&mut eyes));
     let tracked (mut ticket, inner) = stay;
-    let Tracked(held) = leave_desk(Tracked(inv), Tracked(rounds), Tracked(desk));
-    let Tracked(mine) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(held));
+    let Tracked(mine) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(mine.tracked_unwrap()), Tracked(desk), Tracked(&mut eyes));
     if !serial {
-        let Tracked(told) = await_turn(b, op, phase, Tracked(rounds), Tracked(ticket), Tracked(seen));
+        let Tracked(told) = await_turn(b, op, phase, Tracked(rounds), Tracked(ticket), Tracked(&mut eyes));
         proof { ticket = told; }
     }
-    depart(b, op, Tracked(inv), Tracked(rounds), Tracked(ticket), Tracked(inner));
+    depart(b, op, Tracked(inv), Tracked(rounds), Tracked(ticket), Tracked(inner), Tracked(&mut eyes));
     (serial, Tracked(mine))
 }
 
 /// The phase of the round that the owner of the gate comes to.
 #[inline(always)]
-fn current(b: &Barrier, Tracked(inv): Tracked<&Shared>, Tracked(rounds): Tracked<&Rounds>, Tracked(desk): Tracked<&mut Desk>)
-    -> (r: (u32, Tracked<Seen>))
-    requires turns(b, rounds, inv), rests(*old(desk), rounds.constant()),
+fn current(b: &Barrier, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rounds>, Tracked(desk): Tracked<&Desk>,
+    Tracked(eyes): Tracked<&mut Eyes>) -> (r: u32)
+    requires turns(b, rounds, inv), rests(*desk, rounds.constant(), seen_by(*old(eyes), rounds.constant())),
     ensures
-        *final(desk) == *old(desk), r.0 == old(desk).stage@.round % 2, old(desk).stage@.round >= 0,
-        r.1@.word() == rounds.constant().phase, r.1@.place() == old(desk).stage@.round,
+        wider(*old(eyes), *final(eyes)), final(eyes).sees(rounds.constant().phase) >= desk.stage@.round,
+        r == desk.stage@.round % 2, desk.stage@.round >= 0,
 {
     let phase;
-    let tracked mut mine = None;
     open_atomic_invariant!(rounds => s => {
-        proof { absent(&mut s, desk, rounds.constant()); settled(&s, &*desk, rounds.constant()); }
-        let (value, Tracked(seen)) = read(&b.phase, Relaxed, Tracked(&s.phase), Tracked(&desk.phase));
+        proof { settled(&s, desk, rounds.constant(), seen_by(*eyes, rounds.constant())); }
+        let (value, _) = read(&b.phase, Relaxed, Tracked(&s.phase), Tracked(eyes));
         phase = value;
-        proof { mine = Some(seen); }
     });
-    (phase, Tracked(mine.tracked_unwrap()))
+    phase
 }
 
 #[verifier::assume_unsupported_attributes]
@@ -1016,10 +1012,10 @@ pub unsafe extern "C" fn pthread_barrier_wait(p: *mut Barrier) -> (r: i32)
 {
     // SAFETY: the caller's promise.
     let (b, Tracked(inv), Tracked(rounds)) = unsafe { live_barrier(p) };
-    let Tracked(share) = arrive(Tracked(inv));
+    let tracked share = no_share(inv.constant().lock.book);
     let ghost me = share.id();
     let (serial, Tracked(_share)) = meet(b, Tracked(inv), Tracked(rounds), Tracked(share));
-    assert(_share.id() == me && has(_share, inv, nothing()));
+    assert(_share.id() == me && holds(_share, inv, nothing()));
     if serial { -1 } else { 0 }
 }
 }

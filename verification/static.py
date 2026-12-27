@@ -163,8 +163,8 @@ units = {
     "spawn": (15, {"": "flags_valid wants valid_fd allocation err preserve_pipe dup_kind inherit_flags set_has mask_value read_result"}),
     "thread": (68, {"cancel_lease":"issue eligible find retire_slot can_lock", "cancel_state": "start_fields exit_fields", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route pop_plan cleanup_route"}),
     "tsd": (34, {"": "find_free bump usable current key_index slot_offset keep_round"}),
-    "wait": (187, {"queue": "enqueue unlink set_left take_first", "gate": "arrive Entrance::turn lock unpark unlock", "cond": "Visitor::turn wake ring count_out end_alone join withdraw wait_in_list choose_waiters await_leavers ring_all notify", "cond_steps": "step_is_sound", "normal": "park unpark attempt count_in uncount sleep wait_for count let_go give_back get lock keeps unlock", "mutex_steps": "step_is_sound", "mutex_state": "on_come on_count on_uncount on_mark on_sleep on_sure on_release", "": "enter unlock_answer mutex_unlock passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind time_left lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action", "robust": "decision claim release_word consistency consistent_word object_from_node boundary_offset", "c11": "flavor"}),
-    "thread_sync_extra": (107, {"rounds": "open_rounds on_desk on_leave_desk absent settled on_look on_come on_full on_count on_turn mark on_notice counted inside on_inside on_go", "": "take_desk leave_desk count_left current register await_turn depart meet wait_in_crowd wake_crowd look begin_once wake_waiters leave_once end_once give_up_once run_once __pthread_once enter give_back once_state once_restore registered next_phase last_leaver barrier_limit barrier_route barrier_wake"}),
+    "wait": (189, {"queue": "enqueue unlink set_left take_first", "gate": "arrive Entrance::turn lock unpark unlock", "cond": "Visitor::turn wake ring count_out end_alone join withdraw wait_in_list choose_waiters await_leavers ring_all notify", "cond_steps": "step_is_sound", "normal": "park unpark attempt count_in uncount sleep wait_for count let_go give_back get lock keeps unlock", "mutex_steps": "step_is_sound", "mutex_state": "on_come on_count on_uncount on_mark on_sleep on_sure on_release", "": "enter unlock_answer mutex_unlock passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind time_left lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action", "robust": "decision claim release_word consistency consistent_word object_from_node boundary_offset", "c11": "flavor"}),
+    "thread_sync_extra": (113, {"gate": "on_pass on_mark on_leave on_sleep on_return on_wake open_gate", "rounds": "open_rounds farther settled on_look on_come on_full on_count on_turn mark on_notice counted inside on_inside on_go", "": "park unpark gate_lock gate_unlock count_left current register await_turn depart meet wait_in_crowd wake_crowd look begin_once wake_waiters leave_once end_once give_up_once run_once __pthread_once enter give_back once_state once_restore registered next_phase last_leaver barrier_limit barrier_route barrier_wake"}),
     "sem": (83, {"": ("initial count take publish wait_op deadline_error retry make try_take post wait_for_token wait_once park wake leave read hold_cancellation allow_cancellation malformed "
                       "marked post_answer try_answer wait_answer tokens_now sem_init sem_destroy sem_post sem_trywait sem_getvalue "
                       "sem_timedwait sem_wait"),
@@ -328,7 +328,7 @@ units = {
 conjured = {
     ("sem", "standalone"): 2, ("lock", "proof"): 2, ("lock", "lib"): 1, ("wait", "standalone"): 9,
     ("wait", "normal"): 1, ("wait", "gate"): 2, ("sync", "standalone"): 2,
-    ("stdio", "stream_lock"): 1, ("thread_sync_extra", "standalone"): 6, ("thread_sync_extra", "log"): 1,
+    ("stdio", "stream_lock"): 1, ("thread_sync_extra", "standalone"): 6,
     ("regex", "heap"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
     ("alloc", "allocator"): 4, ("alloc", "block"): 1, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
     ("stdio", "buffer"): 2, ("caller", "lib"): 6, ("scan", "text"): 2,
@@ -348,12 +348,11 @@ trust = {
     ("lock", "proof"): {"live_signed", "live_unsigned"},
     ("lock", "lib"): {"pause"},
     ("thread_sync_extra", "standalone"): {"live_once", "Init", "call", "relax", "live_spin", "live_barrier", "doze", "rouse", "name_of", "stay_mapped"},
-    # Loads and stores of the words of a barrier, and how far a thread has seen them.
-    ("thread_sync_extra", "log"): {"Seen", "read", "write", "subtract"},
     ("sync", "standalone"): {"live", "address", "deadline_of", "pause"},
     ("wait", "normal"): {"live", "address", "relax", "thread", "forget"},
-    # Atomic operations with what their orders pass on to other threads.
-    ("wait", "seen"): {"Eyes", "exchange", "swap", "add_one", "subtract_one", "read_count"},
+    # What one thread has seen, and atomic operations with what their orders pass on to
+    # other threads.
+    ("lock", "seen"): {"Eyes", "my_eyes", "exchange", "swap", "add_one", "subtract_one", "read", "write"},
     ("wait", "standalone"): {"other_unlock"},  # robust mutexes and those that inherit priorities
     # The kernel, a copy, one address, and
     # what the orders of the atomics give to the thread that finds something:

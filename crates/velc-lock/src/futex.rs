@@ -333,8 +333,9 @@ macro_rules! dozing {
         fn park<T>(a: &$atomic, op: usize, value: $value, time: *const T, Tracked(inv): Tracked<&$inv>, Tracked(share): Tracked<Share>)
             -> (r: (i32, Tracked<Share>))
             requires
-                place(inv.constant()) == ($module::id(a), 128u32), sleeps_at(inv.constant(), value as int),
-                op == 393 || (op == 128 && time@.addr == 0), awaits(share, inv.constant()),
+                place(inv.constant()).0 == $module::id(a), sleeps_at(inv.constant(), value as int),
+                op == place(inv.constant()).1 + 265 || (op == place(inv.constant()).1 && time@.addr == 0),
+                awaits(share, inv.constant()),
             ensures r.1@.id() == share.id(), awaits(r.1@, inv.constant()),
         {
             let ghost id = share.id();

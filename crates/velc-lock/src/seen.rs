@@ -1,0 +1,175 @@
+//! What a thread has seen of the words of an object, and the operations that say so.
+//!
+//! The atomic operations of `word.rs` promise nothing about a load. A proof that has to
+//! conclude something from one, or from a plain store, needs more, in the terms of the
+//! memory model of C11:
+//!
+//! - All writes to one word are in one order, its `log`.
+//! - A thread that has seen a write never reads an older one of that word, and its own
+//!   next write comes later. `Eyes` has, for each word, the last write that a thread
+//!   has seen for certain. Its own writes are among them.
+//! - What a thread has seen when it writes with a release, a thread has seen that
+//!   reads this write with an acquire. A read-modify-write in between passes it
+//!   on. `carries` is what the present value of a word passes on so.
+//!
+//! No operation promises that a load gives the latest value: another thread may have
+//! written since. `Eyes` are of one thread: they are not `Send`, so what has them is
+//! none of the invariants that threads share (`everywhere`), and no thread gets those of
+//! another. Knowledge goes from thread to thread only by `carries`, so with a release
+//! and an acquire of a word.
+#![allow(dead_code)]
+use super::proof::word::Permission;
+#[cfg(verus_keep_ghost)]
+use super::proof::word::{changed, log, unsigned};
+use core::sync::atomic::{AtomicU32, Ordering, Ordering::*};
+use vstd::prelude::*;
+
+verus! {
+
+/// The markers are the reason that these do not go to another thread, and that `bare`
+/// refuses what has them.
+#[verifier::external_body]
+pub(crate) tracked struct Eyes {
+    no_copy: NoCopy,
+    thread: core::marker::PhantomData<*mut ()>,
+    mark: core::marker::PhantomPinned,
+}
+
+impl Eyes {
+    /// The place in the `log` of this word. The first write has the number 0.
+    pub uninterp spec fn sees(self, word: int) -> int;
+}
+
+/// Those of the thread that asks. Nothing is said about what it has seen.
+#[verifier::external_body]
+pub(crate) proof fn my_eyes() -> (tracked out: Eyes) { unimplemented!() }
+
+/// Only for a type whose values every thread may use. An invariant is one if its
+/// content may go from thread to thread.
+pub(crate) proof fn everywhere<T: Sync>() {}
+
+/// The same question for the content of an invariant that has raw pointers. These are
+/// not `Send` either, but every type is `Unpin` that has no `Eyes` in it.
+pub(crate) proof fn bare<T: Unpin>() {}
+
+/// What a thread has seen of `word` once it got the present value with an acquire.
+pub uninterp spec fn carries(p: Permission, word: int) -> int;
+
+pub open spec fn wider(a: Eyes, b: Eyes) -> bool { forall|w: int| #[trigger] b.sees(w) >= a.sees(w) }
+
+/// Nothing gets lost by a read-modify-write.
+pub open spec fn richer(a: Permission, b: Permission) -> bool {
+    forall|w: int| #[trigger] carries(b, w) >= carries(a, w)
+}
+
+pub open spec fn gives(order: Ordering) -> bool { order is Release || order is AcqRel || order is SeqCst }
+pub open spec fn gets(order: Ordering) -> bool { order is Acquire || order is AcqRel || order is SeqCst }
+
+/// What a read-modify-write with this order does to both. The thread has seen its own
+/// write.
+pub open spec fn passes(a: Permission, b: Permission, before: Eyes, after: Eyes, order: Ordering) -> bool {
+    &&& richer(a, b) && wider(before, after) && after.sees(a.id()) >= log(a).len()
+    &&& gives(order) ==> forall|w: int| #[trigger] carries(b, w) >= before.sees(w)
+    &&& gets(order) ==> forall|w: int| #[trigger] after.sees(w) >= carries(b, w)
+}
+
+#[verifier::external_body]
+#[verifier::atomic]
+#[inline(always)]
+pub(crate) fn exchange(a: &AtomicU32, from: u32, to: u32, order: Ordering, Tracked(p): Tracked<&mut Permission>,
+    Tracked(eyes): Tracked<&mut Eyes>) -> (r: Result<u32, u32>)
+    requires old(p).id() == unsigned::id(a),
+    ensures
+        final(p).id() == old(p).id(), wider(*old(eyes), *final(eyes)),
+        r is Ok ==> old(p).value() == from && changed(*old(p), *final(p), to as int)
+            && passes(*old(p), *final(p), *old(eyes), *final(eyes), order),
+        r is Err ==> *final(p) == *old(p) && r->Err_0 != from,
+    opens_invariants none
+    no_unwind
+{
+    a.compare_exchange(from, to, order, Relaxed)
+}
+
+#[verifier::external_body]
+#[verifier::atomic]
+#[inline(always)]
+pub(crate) fn swap(a: &AtomicU32, new: u32, order: Ordering, Tracked(p): Tracked<&mut Permission>,
+    Tracked(eyes): Tracked<&mut Eyes>) -> (r: u32)
+    requires old(p).id() == unsigned::id(a),
+    ensures
+        final(p).id() == old(p).id(), r == old(p).value(), changed(*old(p), *final(p), new as int),
+        passes(*old(p), *final(p), *old(eyes), *final(eyes), order),
+    opens_invariants none
+    no_unwind
+{
+    a.swap(new, order)
+}
+
+/// One more.
+#[verifier::external_body]
+#[verifier::atomic]
+#[inline(always)]
+pub(crate) fn add_one(a: &AtomicU32, Tracked(p): Tracked<&mut Permission>, Tracked(eyes): Tracked<&mut Eyes>)
+    requires old(p).id() == unsigned::id(a), old(p).value() < u32::MAX,
+    ensures
+        final(p).id() == old(p).id(), changed(*old(p), *final(p), old(p).value() + 1),
+        passes(*old(p), *final(p), *old(eyes), *final(eyes), SeqCst),
+    opens_invariants none
+    no_unwind
+{
+    a.fetch_add(1, SeqCst);
+}
+
+/// One less. The result is what was there.
+#[verifier::external_body]
+#[verifier::atomic]
+#[inline(always)]
+pub(crate) fn subtract_one(a: &AtomicU32, order: Ordering, Tracked(p): Tracked<&mut Permission>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: u32)
+    requires old(p).id() == unsigned::id(a), old(p).value() > 0,
+    ensures
+        r == old(p).value(), final(p).id() == old(p).id(), changed(*old(p), *final(p), r - 1),
+        passes(*old(p), *final(p), *old(eyes), *final(eyes), order),
+    opens_invariants none
+    no_unwind
+{
+    a.fetch_sub(1, order)
+}
+
+/// Some value that is not older than what the thread has seen, and its place in the
+/// log. If it is the present one, an acquire gets what that passes on.
+#[verifier::external_body]
+#[verifier::atomic]
+#[inline(always)]
+pub(crate) fn read(a: &AtomicU32, order: Ordering, Tracked(p): Tracked<&Permission>, Tracked(eyes): Tracked<&mut Eyes>)
+    -> (r: (u32, Ghost<int>))
+    requires p.id() == unsigned::id(a), order is Relaxed || gets(order) && !(order is AcqRel),
+    ensures
+        old(eyes).sees(p.id()) <= r.1@ < log(*p).len(), 0 <= r.1@, r.0 == log(*p)[r.1@],
+        wider(*old(eyes), *final(eyes)), final(eyes).sees(p.id()) >= r.1@,
+        gets(order) && r.1@ == log(*p).len() - 1 ==> forall|w: int| #[trigger] final(eyes).sees(w) >= carries(*p, w),
+    opens_invariants none
+    no_unwind
+{
+    (a.load(order), Ghost::assume_new())
+}
+
+/// The thread has seen all writes, and nobody else writes now. So this one is the
+/// next.
+#[verifier::external_body]
+#[verifier::atomic]
+#[inline(always)]
+pub(crate) fn write(a: &AtomicU32, new: u32, order: Ordering, Tracked(p): Tracked<&mut Permission>, Tracked(eyes): Tracked<&mut Eyes>)
+    requires
+        old(p).id() == unsigned::id(a), old(eyes).sees(old(p).id()) >= log(*old(p)).len() - 1,
+        order is Relaxed || order is Release,
+    ensures
+        final(p).id() == old(p).id(), changed(*old(p), *final(p), new as int),
+        wider(*old(eyes), *final(eyes)), final(eyes).sees(old(p).id()) >= log(*old(p)).len(),
+        gives(order) ==> forall|w: int| #[trigger] carries(*final(p), w) >= old(eyes).sees(w),
+    opens_invariants none
+    no_unwind
+{
+    a.store(new, order);
+}
+
+}

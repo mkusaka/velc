@@ -40,6 +40,13 @@ QUIET = "/// Pass over the bytes that are neither zero nor c, up to the end of t
 WORDS = "/// Pass over words up to the end of the 16-byte block of index i.\n"
 # An empty share instead of the one with a debt.
 NOTHING_OWED = "Tracked(no_share(inv.constant().book))"
+# Knowledge of one thread where every thread finds it.
+EYES_IN_INVARIANT = """pub struct Any;
+impl vstd::invariant::InvariantPredicate<int, Option<Eyes>> for Any {
+    open spec fn inv(k: int, s: Option<Eyes>) -> bool { true }
+}
+proof fn found() { seen::everywhere::<vstd::invariant::AtomicInvariant<int, Option<Eyes>, Any>>(); }"""
+EYES_BESIDE_POINTERS = "tracked struct Kept { at: *mut u8, eyes: Eyes }\nproof fn kept() { seen::bare::<Kept>(); }"
 ROWS = [
     ("tsd", LOCK, "queue", "a, AWAITED, Ordering", "a, HELD, Ordering"),
     ("tsd", LOCK, "queue", "if old == FREE {", "if old != AWAITED {"),
@@ -107,11 +114,11 @@ ROWS = [
     ("thread_sync_extra", "standalone.rs", "give_back", "unpark(a, barrier_wake(op), Tracked(inv), Tracked(share))", NOTHING_OWED),
     ("thread_sync_extra", "standalone.rs", "meet", "gate_lock(&b.gate, op,", "gate_lock(&b.gate, 128,"),
     # A thread sleeps, or goes away, with the gate.
-    ("thread_sync_extra", "standalone.rs", "meet", """        let Tracked(rest) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(held));
+    ("thread_sync_extra", "standalone.rs", "meet", """        let Tracked(rest) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(held), Tracked(got), Tracked(&mut eyes));
         proof { mine = Some(rest); }
 """, ""),
-    ("thread_sync_extra", "standalone.rs", "meet", "let Tracked(mine) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(held));",
-     "let tracked mine = held;"),
+    ("thread_sync_extra", "standalone.rs", "meet", "let Tracked(mine) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(mine.tracked_unwrap()), Tracked(desk), Tracked(&mut eyes));",
+     "let tracked mine = mine.tracked_unwrap();"),
     # A round begins before all have left the last one, or with the wrong counts.
     ("thread_sync_extra", "standalone.rs", "meet", "if n == 0 {", "if n != 0 {"),
     ("thread_sync_extra", "standalone.rs", "register", "if serial {", "if !serial {"),
@@ -123,33 +130,49 @@ ROWS = [
     ("thread_sync_extra", "standalone.rs", "await_turn", "if now != phase {", "if now == phase {"),
     ("thread_sync_extra", "standalone.rs", "meet", "if !serial {", "if serial {"),
     ("thread_sync_extra", "standalone.rs", "depart", "if op == 0 {\n        stay_mapped(true);", "if op != 0 {\n        stay_mapped(true);"),
-    ("thread_sync_extra", "standalone.rs", None, "", """fn go_twice(b: &Barrier, op: usize, Tracked(inv): Tracked<&Shared>, Tracked(rounds): Tracked<&Rounds>,
-    Tracked(ticket): Tracked<Place>, Tracked(inner): Tracked<Inner>)
+    ("thread_sync_extra", "standalone.rs", None, "", """fn go_twice(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rounds>,
+    Tracked(ticket): Tracked<Place>, Tracked(inner): Tracked<Inner>, Tracked(eyes): Tracked<&mut Eyes>)
     requires turns(b, rounds, inv), op == gate_flag(b.limit_minus_one), stays(ticket, inner, rounds.constant()), ticket.value().go,
 {
-    depart(b, op, Tracked(inv), Tracked(rounds), Tracked(ticket), Tracked(inner));
-    depart(b, op, Tracked(inv), Tracked(rounds), Tracked(ticket), Tracked(inner));
+    depart(b, op, Tracked(inv), Tracked(rounds), Tracked(ticket), Tracked(inner), Tracked(eyes));
+    depart(b, op, Tracked(inv), Tracked(rounds), Tracked(ticket), Tracked(inner), Tracked(eyes));
 }"""),
     ("thread_sync_extra", "standalone.rs", "barrier_limit", "init_limit(count) {Some(n+attr)}", "init_limit(count) {Some(attr)}"),
     # A load need not be the latest value, and a count has to be more than 0.
-    ("thread_sync_extra", "standalone.rs", None, "", """fn latest(a: &AtomicU32, Tracked(p): Tracked<&proof::word::Permission>, Tracked(seen): Tracked<&Seen>) -> (r: u32)
-    requires p.id() == unsigned::id(a), seen.word() == p.id(),
+    ("thread_sync_extra", "standalone.rs", None, "", """fn latest(a: &AtomicU32, Tracked(p): Tracked<&proof::word::Permission>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: u32)
+    requires p.id() == unsigned::id(a),
     ensures r == rounds::last(*p),
 {
-    let (r, _) = read(a, Acquire, Tracked(p), Tracked(seen));
-    r
+    read(a, Acquire, Tracked(p), Tracked(eyes)).0
 }"""),
-    ("thread_sync_extra", "standalone.rs", None, "", """fn below(a: &AtomicU32, Tracked(p): Tracked<&mut proof::word::Permission>)
+    ("thread_sync_extra", "standalone.rs", None, "", """fn below(a: &AtomicU32, Tracked(p): Tracked<&mut proof::word::Permission>, Tracked(eyes): Tracked<&mut Eyes>)
     requires old(p).id() == unsigned::id(a),
 {
-    subtract(a, Tracked(p));
+    subtract_one(a, AcqRel, Tracked(p), Tracked(eyes));
 }"""),
-    # Two threads have the gate, and with it the desk.
-    ("thread_sync_extra", "standalone.rs", None, "", """fn both(Tracked(inv): Tracked<&Shared>, Tracked(rounds): Tracked<&Rounds>, Tracked(share): Tracked<Share>)
-    requires rounds.constant().gate == inv.constant(), inv.namespace() == 0, rounds.namespace() == 1, has(share, inv, owner()),
+    # A store of a thread that need not have seen the last one.
+    ("thread_sync_extra", "standalone.rs", None, "", """fn beside(a: &AtomicU32, Tracked(p): Tracked<&mut proof::word::Permission>, Tracked(eyes): Tracked<&mut Eyes>)
+    requires old(p).id() == unsigned::id(a),
 {
-    let _ = take_desk(Tracked(inv), Tracked(rounds), Tracked(share));
-    let _ = take_desk(Tracked(inv), Tracked(rounds), Tracked(share));
+    write(a, 1, Relaxed, Tracked(p), Tracked(eyes));
+}"""),
+    # What a thread has seen goes to another one without a release and an acquire: by the
+    # orders of the gate, or in an invariant.
+    ("thread_sync_extra", "standalone.rs", "enter", "a, 0, want, Acquire", "a, 0, want, Relaxed"),
+    ("thread_sync_extra", "standalone.rs", "give_back", "a, 0, Release", "a, 0, Relaxed"),
+    ("thread_sync_extra", "standalone.rs", None, "", EYES_IN_INVARIANT),
+    ("wait", "normal.rs", None, "", EYES_IN_INVARIANT),
+    ("wait", "normal.rs", None, "", EYES_BESIDE_POINTERS),
+    # A desk of another time, and two desks for one gate.
+    ("thread_sync_extra", "standalone.rs", "meet", "Tracked(held), Tracked(got), Tracked(&mut eyes)", "Tracked(held), Tracked(got), Tracked(&mut my_eyes())"),
+    ("thread_sync_extra", "standalone.rs", None, "", """fn both(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(share): Tracked<Share>, Tracked(desk): Tracked<Desk>,
+    Tracked(eyes): Tracked<&mut Eyes>)
+    requires
+        guards(&b.gate, inv, op as int), holds(share, inv, owner()), op == 0 || op == 128,
+        rests(desk, inv.constant().rounds, seen_by(*old(eyes), inv.constant().rounds)),
+{
+    let _ = gate_unlock(&b.gate, op, Tracked(inv), Tracked(share), Tracked(desk), Tracked(eyes));
+    let _ = gate_unlock(&b.gate, op, Tracked(inv), Tracked(share), Tracked(desk), Tracked(eyes));
 }"""),
     # An owner comes back twice from C, or without a reason.
     ("thread_sync_extra", "standalone.rs", None, "", """fn twice(a: &AtomicU32, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Tracked<Share>)
@@ -275,14 +298,14 @@ ROWS = [
     ("wait", "standalone.rs", "unlock_answer", "if status != 0 {", "if status == 95 {"),
     # What the owner reads need not be the latest count, and says something only with
     # the orders of the code.
-    ("wait", "normal.rs", None, "", """fn latest(a: &AtomicU32, Tracked(p): Tracked<&Permission>, Tracked(eyes): Tracked<&Eyes>) -> (r: u32)
+    ("wait", "normal.rs", None, "", """fn latest(a: &AtomicU32, Tracked(p): Tracked<&Permission>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: u32)
     requires p.id() == unsigned::id(a),
     ensures r == p.value(),
 {
-    read_count(a, Tracked(p), Tracked(eyes))
+    read(a, SeqCst, Tracked(p), Tracked(eyes)).0
 }"""),
-    ("wait", "normal.rs", "count", "                own = on_sure(&mut c, own, inv.constant(), read);", """
-                let last = log(c.waiters).len() - 1;
+    ("wait", "normal.rs", "count", "                own = on_sure(&mut c, own, inv.constant(), place);", """
+                let last = super::proof::word::log(c.waiters).len() - 1;
                 own = on_sure(&mut c, own, inv.constant(), last);"""),
     ("wait", "normal.rs", "attempt", "want, Acquire,", "want, Relaxed,"),
     ("wait", "normal.rs", "sleep", "expected, Release,", "expected, Relaxed,"),
@@ -1686,7 +1709,8 @@ else:
 REJECTED = re.compile(r"^error: (postcondition|precondition|invariant|assertion|loop invariant|possible|"
                       r"unable to prove|could not prove termination|decreases|requires|`bit_vector` assertion|(?:constructed )?value may fail to meet|cannot show (?:invariant|atomic precondition) holds)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 
-MOVED = re.compile(r"^error\[E0382\][^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
+# Used twice, or given to other threads.
+MOVED = re.compile(r"^error\[(?:E0382\]|E0277\]: `[^`\n]*` cannot be (?:(?:sent|shared) between threads|unpinned))[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 
 
 def body(text, name):

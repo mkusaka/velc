@@ -17,7 +17,7 @@
 //! once, so the count is no more than the number of threads.
 use super::{
     mutex_steps::*,
-    proof::{futex::*, history::*, ledger::*, word::Permission},
+    proof::{futex::*, history::*, ledger::*, word::{Permission, log}},
     seen::*,
 };
 use vstd::{
@@ -359,11 +359,12 @@ proof fn sleepers_left_the_mark(s: State, k: Names, read: int)
 {
 }
 
-/// The owner read the count 0, from a write that is not older than what it has seen.
+/// The owner read the count 0, from a write that is not older than what it saw when it
+/// took the mutex.
 /// Others may be counted by now, but whoever sleeps left the mark.
 pub proof fn on_sure(tracked s: &mut State, tracked own: Owner, k: Names, read: int) -> (tracked out: Owner)
     requires
-        Rule::inv(k, *old(s)), owns(own, k, 0), own.eyes.sees(k.waiters) <= read, 0 <= read < log(old(s).waiters).len(),
+        Rule::inv(k, *old(s)), owns(own, k, 0), own.base@ <= read, 0 <= read < log(old(s).waiters).len(),
         log(old(s).waiters)[read] == 0,
     ensures Rule::inv(k, *final(s)), out.share.id() == own.share.id(), owns(out, k, 1),
 {
@@ -453,5 +454,8 @@ pub proof fn on_wake(tracked s: &mut State, tracked share: Share, k: Names, befo
     restock(s, k, n, n + w, Counts { up: paid.up, awake: paid.awake, ..t });
     advance(s, share, k, owing(1), nothing(), paid, next)
 }
+
+/// All threads find this, so nothing in it is knowledge of one thread.
+proof fn for_all_threads() { everywhere::<Shared>(); }
 
 }

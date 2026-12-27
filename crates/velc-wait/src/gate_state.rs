@@ -18,6 +18,7 @@ use super::{
         word::{Permission, unsigned},
     },
     queue::{Edge, Links, Queue as List},
+    seen::bare,
 };
 use core::sync::atomic::{AtomicU32, Ordering};
 use vstd::{
@@ -70,7 +71,7 @@ pub struct GateRule;
 impl InvariantPredicate<GateNames, GateState> for GateRule {
     #[inline(always)]
     open spec fn inv(k: GateNames, s: GateState) -> bool {
-        &&& shared::Rule::inv(k.lock, s.lock)
+        &&& k.lock.flag == 128 && shared::Rule::inv(k.lock, s.lock)
         &&& (k.lock.view)(s.lock.word.value()) == free() ==> s.content is Some && s.content->0.wf(k)
     }
 }
@@ -219,5 +220,8 @@ pub proof fn open_gate(tracked word: Permission, tracked queue: Queue, tracked h
     }
     AtomicInvariant::new(k, s, 0)
 }
+
+/// All threads find this, so nothing in it is knowledge of one thread.
+proof fn for_all_threads() { bare::<GateState>(); }
 
 }
