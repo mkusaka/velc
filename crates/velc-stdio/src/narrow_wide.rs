@@ -3,7 +3,7 @@
 #[cfg(verus_keep_ghost)]
 use super::arguments::fits_wide;
 use super::arguments::promised;
-use super::{__errno_location, EINVAL, EOVERFLOW, Out, Res, Spec, head};
+use super::{__errno_location, EINVAL, EOVERFLOW, Out, Res, Spec, head, width_padding};
 use crate::caller::Cells;
 #[cfg(verus_keep_ghost)]
 use crate::caller::{lendable, place};
@@ -189,9 +189,12 @@ pub(super) fn character(sp:&Spec,out:&mut Out<'_>,wc:i32,Ghost(here):Ghost<int>)
     requires lasts(here),
 {
     let (data,n)=encoded(wc,Ghost(here))?;
-    if !fits(sp.width,n,out.len()) {return Err(EOVERFLOW);}
-    // %lc of a zero wchar emits one NUL byte, not an empty string.
-    sp.pad_word(out,head(&data,n))
+    // %lc of a zero wchar emits one NUL byte, not an empty string, and is counted first as %c.
+    if wc==0 && !fits(sp.width,n,out.len()) {return Err(EOVERFLOW);}
+    let pad=width_padding(sp.width,n);
+    let long=out.begin(pad+n)?;
+    sp.placed(out,head(&data,n),pad)?;
+    if long {Err(EOVERFLOW)} else {Ok(())}
 }
 
 /// # Safety
@@ -233,8 +236,8 @@ pub(super) unsafe fn string(sp:&Spec,out:&mut Out<'_>,s:*const i32,Ghost(here):G
             }
         }
     }
-    if !fits(sp.width,bytes,out.len()) {return Err(EOVERFLOW);}
-    let pad=if sp.width>bytes {sp.width-bytes} else {0};
+    let pad=width_padding(sp.width,bytes);
+    let long=out.begin(pad+bytes)?;
     if sp.flags&LEFT==0 {out.repeat(b' ',pad)?;}
     let mut i=0;
     while i<count
@@ -247,6 +250,6 @@ pub(super) unsafe fn string(sp:&Spec,out:&mut Out<'_>,s:*const i32,Ghost(here):G
         i+=1;
     }
     if sp.flags&LEFT!=0 {out.repeat(b' ',pad)?;}
-    Ok(())
+    if long {Err(EOVERFLOW)} else {Ok(())}
 }
 }

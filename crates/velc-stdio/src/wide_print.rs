@@ -507,6 +507,7 @@ unsafe fn narrow_string(out:&mut Out<'_>,sp:&Spec,at:*const u8)->Res
     }
     if open && sp.prec.is_none() && byte(at,p,Tracked(&mut s))!=0 {return Err(EOVERFLOW);}
     let pad=width_padding(sp.width,chars);
+    let long=out.begin(pad+chars)?;
     if sp.flags&LEFT==0 {blanks(sp,out,pad)?;}
     // SAFETY: the same string.
     let Tracked(mut s)=unsafe{letters(at,all)};
@@ -522,7 +523,7 @@ unsafe fn narrow_string(out:&mut Out<'_>,sp:&Spec,at:*const u8)->Res
         i+=1;
     }
     if sp.flags&LEFT!=0 {blanks(sp,out,pad)?;}
-    Ok(())
+    if long {Err(EOVERFLOW)} else {Ok(())}
 }
 /// # Safety
 /// `at` is a wide string, or has as many characters as the precision says.
@@ -542,6 +543,7 @@ unsafe fn wide_string(out:&mut Out<'_>,sp:&Spec,at:*const i32)->Res
     }
     if sp.prec.is_none() && n==lim && s.item(n)!=0 {return Err(EOVERFLOW);}
     let pad=width_padding(sp.width,n);
+    let long=out.begin(pad+n)?;
     if sp.flags&LEFT==0 {blanks(sp,out,pad)?;}
     let mut i=0;
     while i<n
@@ -552,7 +554,7 @@ unsafe fn wide_string(out:&mut Out<'_>,sp:&Spec,at:*const i32)->Res
         i+=1;
     }
     if sp.flags&LEFT!=0 {blanks(sp,out,pad)?;}
-    Ok(())
+    if long {Err(EOVERFLOW)} else {Ok(())}
 }
 /// The characters at `at` up to a zero, but at most `most`.
 ///
@@ -635,9 +637,11 @@ unsafe fn convert(out:&mut Out<'_>,sp:&Spec,kind:Kind,index:u8,count:usize,args:
             if sp.conv==b'c' || sp.conv==b'C' {
                 let wc=if takes_wchar(sp.len,sp.conv) {v} else {widened(v)};
                 let pad=width_padding(sp.width,1);
+                let long=out.begin(pad+1)?;
                 if sp.flags&LEFT==0 {blanks(sp,out,pad)?;}
                 wchar(out,wc)?;
                 if sp.flags&LEFT!=0 {blanks(sp,out,pad)?;}
+                if long {return Err(EOVERFLOW);}
             } else {
                 let signed=sp.conv==b'd' || sp.conv==b'i';
                 number(sp,out,Piece::Integer(narrow(sp.len,v as u32 as u64,signed)))?;

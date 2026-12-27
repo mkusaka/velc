@@ -469,7 +469,7 @@ fn width_precision(values:&Values,f:Field)->Result<i32,i32>
 
 /// A precision of these conversions is a number of characters to print.
 fn counts_precision(conv:u8)->bool {
-    matches!(conv,b'd'|b'i'|b'o'|b'u'|b'x'|b'X'|b'p'|b'f'|b'F'|b'e'|b'E'|b'a'|b'A')
+    matches!(conv,b'd'|b'i'|b'o'|b'u'|b'x'|b'X'|b'p')
 }
 
 /// Follows a format with positions.
@@ -510,14 +510,14 @@ pub(super) unsafe fn render(out:&mut Out<'_>,mut input:Input<'_>,args:&mut Args,
             if counts_precision(d.conv) && !width_fits(p,len) {return Err(EOVERFLOW);}
         }
         let sp=Spec{flags:if left {d.flags|LEFT} else {d.flags},width,prec,len:d.len,conv:d.conv};
-        // The reference counts a floating number behind its output.
-        if sp.conv!=b'n' && !super::is_float(sp.conv) && !width_fits(width,len) {return Err(EOVERFLOW);}
+        // The reference counts a floating number or wide text behind its output.
+        let kind=super::narrow_wide::route(sp.conv,sp.len);
+        if kind==0 && sp.conv!=b'n' && !super::is_float(sp.conv) && !width_fits(width,len) {return Err(EOVERFLOW);}
         let limit=match prec {Some(p)=>p,None=>usize::MAX};
         if d.conv==b'm' {
             sp.pad_word(out,message(limit))?;
             continue;
         }
-        let kind=super::narrow_wide::route(sp.conv,sp.len);
         match selected(&values,d.pos)? {
             Value::Word(v)=>{
                 if kind==1 {super::narrow_wide::character(&sp,out,v as i32,Ghost(here))?;}

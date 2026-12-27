@@ -241,6 +241,15 @@ impl Spec {
     {
         let padding=width_padding(self.width,s.len());
         out.admits(padding.saturating_add(s.len()))?;
+        self.placed(out,s,padding)
+    }
+    /// Prints `s` and `padding` blanks on one side.
+    #[inline(always)]
+    fn placed(&self,out:&mut Out<'_>,s:&[u8],padding:usize)->(r:Res)
+        requires padding==if self.width>s.len() {self.width-s.len()} else {0},
+        ensures r.is_ok() ==>
+            final(out).text()==old(out).text()+justified(self.flags&LEFT!=0,self.width as int,wide(s@)),
+    {
         if self.flags&LEFT==0 {out.repeat(b' ',padding)?;}
         out.bytes(s)?;
         if self.flags&LEFT!=0 {out.repeat(b' ',padding)?;}
@@ -417,8 +426,8 @@ impl Spec {
             else {&[]};
         let text=rep.bytes();
         let content=text.len()+sign.len()+rep.zeros;
-        if content>0x7fff_ffff {return Err(EOVERFLOW);}
         let pad=width_padding(self.width,content);
+        let long=out.begin(pad+content)?;
         let zeros=rep.ordinary && self.flags&(LEFT|ZERO)==ZERO;
         if !zeros && self.flags&LEFT==0 {out.repeat(b' ',pad)?;}
         if rep.ordinary {
@@ -437,7 +446,7 @@ impl Spec {
             out.bytes(text)?;
         }
         if self.flags&LEFT!=0 {out.repeat(b' ',pad)?;}
-        Ok(())
+        if long {Err(EOVERFLOW)} else {Ok(())}
     }
 }
 }

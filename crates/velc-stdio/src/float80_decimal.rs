@@ -653,10 +653,8 @@ fn decimal(
         };
     }
     let len = whole + decimals + usize::from(point) + tail.len() - tail_at + sign.len();
-    if len > i32::MAX as usize {
-        return Err(EOVERFLOW);
-    }
     let pad = sp.width.saturating_sub(len);
+    let long = out.begin(pad + len)?;
     let zero = sp.flags & (ZERO | LEFT) == ZERO;
     if !zero && sp.flags & LEFT == 0 {
         out.repeat(b' ', pad)?;
@@ -691,5 +689,5 @@ fn decimal(
     if sp.flags & LEFT != 0 {
         out.repeat(b' ', pad)?;
     }
-    Ok(())
+    if long { Err(EOVERFLOW) } else { Ok(()) }
 }
