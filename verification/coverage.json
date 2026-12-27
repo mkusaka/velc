@@ -282,8 +282,6 @@
     "anchors": [
       "memory::compare::compare_bytes",
       "memory::compare::difference",
-      "memory::raw::sse_mask",
-      "memory::raw::avx_mask",
       "memory::compare::scan64",
       "memory::compare::decoded"
     ],
@@ -313,7 +311,6 @@
     "classification": "checked-logic",
     "anchors": [
       "memory::compare::first_byte",
-      "memory::extra::memccpy",
       "memory::extra::byte_position",
       "memory::extra::copy_through",
       "memory::extra::transfer_prefix",
@@ -1199,7 +1196,6 @@
       "runtime::startup_checks::tcb_place",
       "runtime::startup_checks::phdr_kind",
       "ldso::records::Headers::of_file",
-      "ldso::records::headers_fit",
       "ldso::audit::usable",
       "ldso::audit::Table::agrees"
     ],
@@ -1214,8 +1210,7 @@
     "classification": "checked-logic",
     "anchors": [
       "ldso::tables::Readable::nearest",
-      "ldso::tables::symbol_count",
-      "ldso::tables::listed"
+      "ldso::tables::symbol_count"
     ],
     "property": "Interpreter only: the nearest symbol at or below the address comes from cells that the tables have. The static dladdr finds nothing, as in musl, and has no proof claim.",
     "trust": "The record of the C caller, and the list of objects.",
@@ -3551,8 +3546,6 @@
       "strings::wide::first_short",
       "strings::wide::substring",
       "strings::wide::in_source",
-      "strings::wide::wcsstr",
-      "strings::wide::wcswcs",
       "strings::wide::ptr"
     ],
     "property": "Exact earliest wide substring (including empty and single-word needles); for 2..8 words checked first-anchor screening and NUL-bounded executable suffix matching avoid an eager haystack scan while preserving overlapping candidates. Numeric offset/provenance of the materialized pointer is now derived from the pinned with_addr primitive, without a project-local pointer arithmetic assumption.",
@@ -3644,7 +3637,6 @@
     "classification": "checked-logic",
     "anchors": [
       "dl::symbol_route",
-      "ldso::tables::gnu_hash",
       "ldso::tables::Readable::find",
       "ldso::tables::by_sysv",
       "ldso::tables::by_gnu",
@@ -7997,7 +7989,6 @@
       "strings::wide::wide_ops::plan",
       "strings::wide::wide_ops::materialize",
       "strings::wide::wide_ops::apply_token",
-      "strings::wide::wide_ops::token_entry",
       "strings::wide::wide_ops::token",
       "strings::wide::wide_ops::pointer"
     ],
@@ -8167,7 +8158,7 @@
       "strings::wide::column_width::classify",
       "strings::wide::column_width::span",
       "strings::wide::column_width::narrowing",
-      "strings::wide::column_width::wcswidth"
+      "strings::wide::column_width::columns"
     ],
     "classification": "checked-logic",
     "property": "Exact maximal width sum or first negative width, NUL and n stop, no n=0 pointer access or arithmetic wrap.",
