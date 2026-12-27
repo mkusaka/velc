@@ -365,55 +365,73 @@ fn kernel_wake(at: *mut u32, op: usize, n: u32, Tracked(line): Tracked<&mut Queu
     futex(at, op, n)
 }
 
-/// Makes a cancellation that arrives during the wait an error, so that the
-/// thread can leave the count of waiters first. Gives the mode before.
+/// Sets what a request to cancel this thread does: 0 lets it end the thread, 1
+/// keeps it for later, and 2 makes it an error of the waits. Gives what was set.
 #[verifier::external_body]
 #[inline(always)]
-fn hold_cancellation(mode: &mut i32) {
-    // SAFETY: the calling thread's own mode and a live word of the caller.
-    unsafe {
-        pthread_setcancelstate(2, mode);
-        if *mode != 0 {
-            pthread_setcancelstate(*mode, ptr::null_mut());
-        }
-    }
-}
-
-/// Restores the mode. The thread may end here, so it must not owe anything.
-#[verifier::external_body]
-#[inline(always)]
-fn allow_cancellation(mode: i32, e: i32, _k: Ghost<Names>, _me: Tracked<&Me>)
-    requires e != 0 ==> _me@.owes(_k@, free()),
+fn cancel_state(state: i32) -> i32
+    requires 0 <= state <= 2,
 {
-    if mode == 0 {
-        // SAFETY: restores the mode that `hold_cancellation` replaced.
-        unsafe {
-            pthread_setcancelstate(0, ptr::null_mut());
-            if e == 125 {
-                pthread_testcancel();
-            }
-        }
-    }
+    let mut old = 0;
+    // SAFETY: the calling thread's own mode and a live output.
+    unsafe { pthread_setcancelstate(state, &raw mut old) };
+    old
 }
 
-/// The thread may end here. It did not touch the semaphore yet.
+/// The thread may end here, so it must not owe anything.
 #[verifier::external_body]
 #[inline(always)]
-fn cancellation_point() {
+fn cancellation_point(_k: Ghost<Names>, _me: Tracked<&Me>)
+    requires _me@.owes(_k@, free()),
+{
     // SAFETY: the call has no conditions.
     unsafe { pthread_testcancel() }
 }
 
+/// Makes a cancellation that arrives during the wait an error, so that the
+/// thread can leave the count of waiters first. Says whether the thread allowed
+/// requests before. If it did not, that stays so.
+#[inline(always)]
+fn hold_cancellation() -> bool {
+    let mode = cancel_state(2);
+    if mode == 1 || mode == 2 {
+        let _ = cancel_state(mode);
+    }
+    mode == 0
+}
+
+/// Allows requests again if they were, and makes up for one that ended the wait.
+#[inline(always)]
+fn allow_cancellation(allowed: bool, e: i32, Ghost(k): Ghost<Names>, Tracked(me): Tracked<&Me>)
+    requires e != 0 ==> me.owes(k, free()),
+{
+    if allowed {
+        let _ = cancel_state(0);
+        if e == 125 {
+            cancellation_point(Ghost(k), Tracked(me));
+        }
+    }
+}
+
+/// The deadline of the C caller.
 #[verifier::external_body]
+#[inline(always)]
+fn deadline<'a>(time: *const Timespec) -> &'a Timespec
+    requires time@.addr != 0,
+{
+    // SAFETY: the caller gave a readable deadline, which stays as it is.
+    unsafe { &*time }
+}
+
+/// The error of a deadline that no wait can use.
 #[inline(always)]
 fn malformed(time: *const Timespec) -> (r: i32)
     ensures r == 0 || r == 22 || r == 110, time@.addr == 0 ==> r == 0,
 {
-    if time.is_null() {
+    if time.addr() == 0 {
         0
     } else {
-        // SAFETY: the caller gave a readable deadline.
-        let t = unsafe { &*time };
+        let t = deadline(time);
         deadline_error(t.sec, t.ns)
     }
 }
@@ -500,8 +518,7 @@ fn park(s: &Sem, time: *const Timespec, Tracked(inv): Tracked<&Shared>, Tracked(
         r.1@.id() == me.id(), duty(r.1@, inv.constant()),
         r.0 != 0 ==> r.1@.owes(inv.constant(), free()), r.0 >= 0,
 {
-    let mut mode = 0;
-    hold_cancellation(&mut mode);
+    let allowed = hold_cancellation();
     let op = wait_op(time.addr() != 0, s.flag);
     let (mut e, Tracked(mut me)) = wait_once(s, op, time, Tracked(inv), Tracked(me));
     if e == 38 && op & 128 != 0 {
@@ -511,7 +528,7 @@ fn park(s: &Sem, time: *const Timespec, Tracked(inv): Tracked<&Shared>, Tracked(
         proof { me = after; }
     }
     let Tracked(me) = leave(s, Tracked(inv), Tracked(me));
-    allow_cancellation(mode, e, Ghost(inv.constant()), Tracked(&me));
+    allow_cancellation(allowed, e, Ghost(inv.constant()), Tracked(&me));
     (e, Tracked(me))
 }
 
@@ -875,12 +892,13 @@ pub unsafe extern "C" fn sem_getvalue(p: *mut Sem, out: *mut i32) -> (r: i32)
 pub unsafe extern "C" fn sem_timedwait(p: *mut Sem, time: *const Timespec) -> (r: i32)
     ensures r == 0 || r == -1,
 {
-    // Even immediately available tokens or malformed deadlines cannot bypass
-    // already-enabled, pending cancellation. No token or waiter is owned yet.
-    cancellation_point();
     // SAFETY: the caller's promise.
     let (s, Tracked(inv)) = unsafe { live(p) };
-    let (r, Tracked(_me)) = wait_answer(s, time, Tracked(inv), Tracked(arrive(inv.constant())));
+    let tracked me = arrive(inv.constant());
+    // Even immediately available tokens or malformed deadlines cannot bypass
+    // already-enabled, pending cancellation. No token or waiter is owned yet.
+    cancellation_point(Ghost(inv.constant()), Tracked(&me));
+    let (r, Tracked(_me)) = wait_answer(s, time, Tracked(inv), Tracked(me));
     assert(_me.owes(inv.constant(), if r == 0 { took() } else { free() }));
     r
 }
