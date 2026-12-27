@@ -268,7 +268,7 @@ mod state;
 use proof::{word::unsigned, *};
 pub struct Deadline { sec: i64, nsec: i64 }
 """ + replace(calls(unit) + "#[allow(dead_code)]\n" + structure(unit, "RwLock")
-              + functions(unit, "live address deadline_of expired count_waiter pause enter leave take unlock __pthread_rwlock_unlock"),
+              + functions(unit, "live address deadline_of expired count_waiter pause enter tell leave take unlock __pthread_rwlock_unlock"),
               pause, ("spins < 32", "spins < 1")) + """
 fn futex(a: *const AtomicU32, operation: usize, value: u32, _: *const Deadline) -> isize {
     if operation & 127 == 1 { crate::kernel::wake(a.addr(), value as usize); return 0; }
