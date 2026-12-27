@@ -849,7 +849,7 @@ fn register(b: &Barrier, route: (u32, usize), phase: u32, Tracked(inv): Tracked<
     let tracked mut desk = desk;
     let (arrived, _) = read(&b.arrived, Relaxed, Tracked(&desk.arrived), Tracked(eyes));
     let (serial, next, leaving) = registered(arrived, limit);
-    write(&b.arrived, next, Relaxed, Tracked(&mut desk.arrived), Tracked(eyes));
+    write(&b.arrived, next, Release, Tracked(&mut desk.arrived), Tracked(eyes));
     let tracked credit = vstd::invariant::create_open_invariant_credit();
     let tracked mut mine = None;
     proof {
@@ -862,14 +862,14 @@ fn register(b: &Barrier, route: (u32, usize), phase: u32, Tracked(inv): Tracked<
         open_atomic_invariant!(rounds => s => {
             proof { settled(&s, &desk, k, seen_by(*eyes, k)); }
             let ghost (before, saw) = (s, *eyes);
-            write(&b.leaving, leaving, Relaxed, Tracked(&mut s.leaving), Tracked(eyes));
+            write(&b.leaving, leaving, Release, Tracked(&mut s.leaving), Tracked(eyes));
             proof { on_full(&mut s, &mut desk, k, before, seen_by(saw, k), seen_by(*eyes, k)); }
         });
         let turned = next_phase(phase);
         open_atomic_invariant!(rounds => s => {
             proof { settled(&s, &desk, k, seen_by(*eyes, k)); }
             let ghost (before, saw) = (s, *eyes);
-            write(&b.entering, leaving, Relaxed, Tracked(&mut s.entering), Tracked(eyes));
+            write(&b.entering, leaving, Release, Tracked(&mut s.entering), Tracked(eyes));
             proof { on_count(&mut s, &mut desk, k, before, seen_by(saw, k), seen_by(*eyes, k)); }
         });
         open_atomic_invariant!(rounds => s => {
