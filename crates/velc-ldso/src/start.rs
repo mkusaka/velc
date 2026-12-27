@@ -132,8 +132,10 @@ unsafe extern "C" fn __velc_ld_run(stack: *mut usize) -> Jump {
         if !machine::enters(app, entry) {
             refuse(&*app);
         }
+        // The program is named, also when the interpreter was executed.
+        let program = start.add(1).cast::<*const c_char>().read();
         if !load::place_program_tls(&mut *app) {
-            _exit(127);
+            no_tls(program, (*app).tls.size);
         }
         (*app).decode();
         STATE.head = app;
@@ -161,7 +163,7 @@ unsafe extern "C" fn __velc_ld_run(stack: *mut usize) -> Jump {
         // relocations of the libraries initialize.
         let _ = reloc::all((*app).next);
         let _ = reloc::all(app);
-        static_tls(argv.read());
+        static_tls(program);
         if STATE.failed {
             _exit(127);
         }
@@ -407,13 +409,19 @@ unsafe fn static_tls(program: *const c_char) {
                 return;
             }
         }
+        no_tls(program, STATE.tls_used);
+    }
+}
+unsafe fn no_tls(program: *const c_char, size: usize) -> ! {
+    unsafe {
+        set_errno(12);
         dprintf(
             2,
             c"%s: Error getting %zu bytes thread-local storage: %m\n".as_ptr(),
             program,
-            STATE.tls_used,
+            size,
         );
-        _exit(127);
+        _exit(127)
     }
 }
 

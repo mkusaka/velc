@@ -463,16 +463,18 @@ pub(super) unsafe fn drop_images(record: *mut u8) {
     }
 }
 
-unsafe fn enter(template: Template) {
+/// Leaves everything as it was without the memory for the record.
+unsafe fn enter(template: Template) -> bool {
     let record = unsafe { populate(&template) };
     if record == 0 {
-        _Exit(127);
+        return false;
     }
     unsafe {
         TLS_TEMPLATE = Some(template);
         take_record(record);
         reset_thread_after_fork_or_start();
     }
+    true
 }
 
 /// Give the interpreter a complete thread record before it loads anything.
@@ -503,7 +505,7 @@ unsafe extern "C" fn __velc_ld_begin(
         let Some(envelope) = checks::tcb_envelope(offset, checks::MIN_TP_ALIGN) else {
             _Exit(127)
         };
-        enter(Template {
+        let made = enter(Template {
             source: 0,
             initialized: 0,
             bytes: 0,
@@ -513,6 +515,9 @@ unsafe extern "C" fn __velc_ld_begin(
             present: false,
             canary,
         });
+        if !made {
+            _Exit(127);
+        }
         program_name::initialize(argv.read(), auxv);
     }
 }
@@ -550,7 +555,9 @@ unsafe extern "C" fn __velc_ld_static(
             old.add(216).cast::<usize>().read(),
             old.add(224).cast::<usize>().read(),
         );
-        enter(template);
+        if !enter(template) {
+            return false;
+        }
         let _ = syscall3(11, map, len, 0);
     }
     true
