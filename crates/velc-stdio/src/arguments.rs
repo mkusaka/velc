@@ -17,6 +17,7 @@ verus! {
 global layout u16 is size==2,align==2;
 global layout u32 is size==4,align==4;
 global layout u64 is size==8,align==8;
+global layout i32 is size==4,align==4;
 /// The arguments that are not taken yet. A copy of the list that the program gave.
 #[verifier::external_body]
 pub(super) struct Args(VaList);
@@ -90,15 +91,25 @@ pub(super) proof fn fits_pointer(p:*const u8)
     requires fits(p,L),
     ensures lendable(p as *mut u8 as *mut *mut u8,1),
 {layouts();}
+/// A character of a wide string has the size of an `int`.
+pub(super) proof fn fits_wide(p:*const u8)
+    requires fits(p,PLAIN),
+    ensures pointing(p as *mut u8 as *mut i32),vstd::layout::align_of::<i32>()==4,
+{layouts();}
+/// The units that a wide scan stores need no more alignment than `malloc` gives.
+pub(super) proof fn units()
+    ensures vstd::layout::align_of::<i32>()==4,vstd::layout::align_of::<u8>()==1,
+{layouts();}
 /// What the program promises about an argument that leads to an object.
 ///
 /// # Safety
-/// The program gave an object of the size that `len` names.
+/// The program gave an object of the size that `len` names. That of a wide string is the
+/// size of an `int`.
 #[verifier::external_body]
 #[inline(always)]
-pub(super) unsafe fn promised(p:*const u8,len:u8)
+pub(super) unsafe fn promised(p:*const u8,Ghost(len):Ghost<u8>)
     ensures fits(p,len),
-{let _=(p,len);}
+{let _=p;}
 /// Stores what `%n` asks for.
 ///
 /// # Safety
@@ -106,7 +117,7 @@ pub(super) unsafe fn promised(p:*const u8,len:u8)
 pub(super) unsafe fn save_count(p:*const u8,len:u8,count:usize)->(r:Res)
     ensures r.is_err() ==> r==Err::<(),i32>(EINVAL),
 {
-    unsafe{promised(p,len)};
+    unsafe{promised(p,Ghost(len))};
     proof {layouts();}
     match len {
         HH=>{

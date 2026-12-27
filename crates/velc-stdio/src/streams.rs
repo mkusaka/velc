@@ -8,7 +8,7 @@ use super::caller::Text;
 use super::files::__velc_open_plain;
 use super::lines_math::whole_lines;
 use super::output_bounds::{O_APPEND, RD, WR, io_count, mode_scan, read_line, str_len};
-use super::reads::{read_block, read_delimited};
+use super::reads::{Stream, read_block, read_delimited};
 use super::seek_math::{logical_position, relative, reopen_status, seek_origin, tell_origin};
 use super::stream_lock::{Guard, Lock, alone};
 #[path = "cookie.rs"]
@@ -718,7 +718,7 @@ unsafe extern "C" fn __velc_raw_getdelim(
     }
     // SAFETY: the C caller gives a block of the allocator, or null, two variables
     // and the stream.
-    unsafe { read_delimited(line, cap, p, room, delim, f) }.0
+    unsafe { read_delimited(line, cap, p, room, delim, Stream::new(f)) }.0
 }
 /// The error of a stream that did not fail itself.
 pub(super) fn refuse(f: &File, e: i32) -> isize {
@@ -811,7 +811,7 @@ unsafe extern "C" fn __velc_raw_fread(
     let f = unsafe { file(stream) };
     f.mode.set(byte_orientation(f.mode.get()));
     // SAFETY: the array and the stream of the C caller.
-    let used = unsafe { read_block(p.cast(), n, f) }.0;
+    let used = unsafe { read_block(p.cast(), n, Stream::new(f)) }.0;
     items(used, n, size, count)
 }
 #[unsafe(no_mangle)]
@@ -1019,7 +1019,7 @@ unsafe extern "C" fn __velc_raw_fgets(dst: *mut u8, cap: c_int, stream: *const c
         return dst;
     }
     // SAFETY: the array and the stream of the C caller.
-    if unsafe { read_line(dst, cap as usize, file(stream)) }
+    if unsafe { read_line(dst, cap as usize, Stream::new(file(stream))) }
         .0
         .is_some()
     {
@@ -1035,13 +1035,7 @@ pub unsafe extern "C" fn fgets(dst: *mut u8, cap: c_int, stream: *const c_void) 
         __velc_raw_fgets(dst: *mut u8, cap: c_int, stream: *const c_void) -> *mut u8
     )
 }
-pub(super) fn read_char_and_eof(f: &File) -> (i32, bool) {
-    match f.next_byte() {
-        Some(c) => (i32::from(c), false),
-        None => underflow_and_eof(f),
-    }
-}
-/// The same, as `underflow`.
+/// As `underflow`, and whether that is the end of the file.
 #[inline(always)]
 pub(super) fn underflow_and_eof(f: &File) -> (i32, bool) {
     let c = underflow(f);

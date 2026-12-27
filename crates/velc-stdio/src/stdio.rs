@@ -10,12 +10,16 @@ use super::format_grammar::{
     ZERO, conversion,
 };
 use super::fragments;
+use super::reads::Stream;
 use super::streams::{__errno_location, File, OUTPUT, fail, formatted, locked};
 #[cfg(target_arch = "x86_64")]
 use super::vararg_verified::gp_slot;
 use super::vararg_verified::narrow;
 use arguments::{Args, error_text, message, save_count};
 use core::{ffi::c_void, ptr};
+#[cfg(verus_keep_ghost)]
+use narrow_wide::lasts;
+use narrow_wide::locale;
 use vstd::prelude::*;
 #[path = "arguments.rs"]
 mod arguments;
@@ -456,10 +460,14 @@ verus! {
 /// Floating output is unverified code, without unsafe parts of its own.
 #[verifier::external_body]
 #[inline(always)]
-fn double(sp:&Spec,out:&mut Out<'_>,bits:u64)->Res {sp.floating(out,bits,true)}
+fn double(sp:&Spec,out:&mut Out<'_>,bits:u64)->Res
+    requires sp.fits(),
+{sp.floating(out,bits,true)}
 #[verifier::external_body]
 #[inline(always)]
-fn long_double(sp:&Spec,out:&mut Out<'_>,sig:Significand,se:u16)->Res {sp.floating80(out,sig,se)}
+fn long_double(sp:&Spec,out:&mut Out<'_>,sig:Significand,se:u16)->Res
+    requires sp.fits(),
+{sp.floating80(out,sig,se)}
 
 /// The conversion prints a floating number.
 fn is_float(conv:u8)->(r:bool)
@@ -471,8 +479,11 @@ fn is_float(conv:u8)->(r:bool)
 /// # Safety
 /// The arguments are of the kinds that the format names, and those that are
 /// pointers lead to the strings and objects that it names.
-unsafe fn format(out:&mut Out<'_>,mut input:Input<'_>,args:&mut Args)->Res {
+unsafe fn format(out:&mut Out<'_>,mut input:Input<'_>,args:&mut Args,Ghost(here):Ghost<int>)->Res
+    requires lasts(here),
+{
     loop
+        invariant lasts(here),
         decreases input.rest().len(),
     {
         let ghost before=input.rest();
@@ -511,12 +522,12 @@ unsafe fn format(out:&mut Out<'_>,mut input:Input<'_>,args:&mut Args)->Res {
         let kind=narrow_wide::route(sp.conv,sp.len);
         if kind==1 {
             let wc=unsafe{args.int()}?;
-            narrow_wide::character(&sp,out,wc)?;
+            narrow_wide::character(&sp,out,wc,Ghost(here))?;
             continue;
         }
         if kind==2 {
             let p=unsafe{args.pointer()}?;
-            unsafe{narrow_wide::string(&sp,out,p as *const i32)}?;
+            unsafe{narrow_wide::string(&sp,out,p as *const i32,Ghost(here))}?;
             continue;
         }
         if pos_printf::takes_errno(sp.conv,sp.len) {
@@ -578,15 +589,16 @@ fn plan(fmt:&Input<'_>)->Plan {
 /// Prints, and tells how much that is, or the error.
 ///
 /// # Safety
-/// As for `format`.
+/// As for `format` and `locale`.
 unsafe fn write<'a>(target:Target<'a>,fmt:Input<'_>,args:&mut Args,plan:Plan)->(r:Result<usize,i32>)
     requires target.empty(),
     ensures r matches Ok(n) ==> n<=MAX,
 {
     let mut out=Out::new(target);
+    let Ghost(here)=unsafe{locale()};
     let result=match plan {
-        Ok(Some(plan))=>unsafe{pos_printf::render(&mut out,fmt,args,plan)},
-        Ok(None)=>unsafe{format(&mut out,fmt,args)},
+        Ok(Some(plan))=>unsafe{pos_printf::render(&mut out,fmt,args,plan,Ghost(here))},
+        Ok(None)=>unsafe{format(&mut out,fmt,args,Ghost(here))},
         Err(e)=>Err(e),
     };
     let len=out.terminate();
@@ -609,7 +621,9 @@ unsafe fn print(f: &File, fmt: Input<'_>, args: Args) -> i32 {
     if let Err(e) = plan {
         return fail(e, -1);
     }
-    formatted(f, || unsafe { render(Target::Stream(f), fmt, args, plan) })
+    formatted(f, || unsafe {
+        render(Target::Stream(Stream::new(f)), fmt, args, plan)
+    })
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn vsnprintf(

@@ -280,6 +280,11 @@ fn before(p: *mut u8, i: usize) -> (r: *mut u8)
     p.with_addr(p.addr() - i)
 }
 
+/// Memory can be here: `reserve` bytes in front of `p` and `n` from there.
+pub open spec fn reachable(p: *mut u8, reserve: int, n: int) -> bool {
+    reserve + n > 0 ==> p@.addr > reserve && p@.addr + n <= usize::MAX
+}
+
 /// Memory that a C caller, the allocator or the owner of an array hands over:
 /// `reserve` bytes in front of `p` and `n` from there. What was held before
 /// stays as it is, also if it is the same memory.
@@ -291,8 +296,8 @@ fn before(p: *mut u8, i: usize) -> (r: *mut u8)
 #[verifier::external_body]
 #[inline(always)]
 const unsafe fn lend(p: *mut u8, reserve: usize, n: usize, Tracked(held): Tracked<&mut Bytes>)
+    requires reachable(p, reserve as int, n as int),
     ensures
-        n + reserve > 0 ==> p@.addr > reserve && p@.addr + n <= usize::MAX,
         final(held).holds(p, p@.addr - reserve, p@.addr + n),
         forall|a: int| #![trigger final(held).at.dom().contains(a)] #![trigger final(held).at[a]]
             old(held).at.dom().contains(a) ==>
@@ -310,10 +315,10 @@ const unsafe fn lend(p: *mut u8, reserve: usize, n: usize, Tracked(held): Tracke
 #[verifier::external_body]
 #[inline(always)]
 pub unsafe fn given<'a>(p: *const u8, n: usize) -> (r: Tracked<&'a Bytes>)
+    requires reachable(p as *mut u8, 0, n as int),
     ensures
         r@.holds(p as *mut u8, p@.addr as int, p@.addr + n),
         r@.filled(p@.addr as int, p@.addr + n),
-        n > 0 ==> p@.addr + n <= usize::MAX,
     opens_invariants none
     no_unwind
 {
@@ -327,9 +332,8 @@ pub unsafe fn given<'a>(p: *const u8, n: usize) -> (r: Tracked<&'a Bytes>)
 /// They are writable, and nobody else uses them during the call.
 #[inline(always)]
 pub const unsafe fn wanted(p: *mut u8, n: usize) -> (r: Tracked<Bytes>)
-    ensures
-        r@.holds(p, p@.addr as int, p@.addr + n),
-        n > 0 ==> p@.addr + n <= usize::MAX,
+    requires reachable(p, 0, n as int),
+    ensures r@.holds(p, p@.addr as int, p@.addr + n),
     opens_invariants none
     no_unwind
 {
@@ -347,9 +351,8 @@ pub const unsafe fn wanted(p: *mut u8, n: usize) -> (r: Tracked<Bytes>)
 #[verifier::external_body]
 #[inline(always)]
 pub unsafe fn valued(p: *mut u8, n: usize) -> (r: Tracked<Bytes>)
-    ensures
-        r@.holds(p, p@.addr as int, p@.addr + n), r@.filled(p@.addr as int, p@.addr + n),
-        p@.addr + n <= usize::MAX,
+    requires reachable(p, 0, n as int),
+    ensures r@.holds(p, p@.addr as int, p@.addr + n), r@.filled(p@.addr as int, p@.addr + n),
     opens_invariants none
     no_unwind
 {
@@ -597,6 +600,7 @@ impl Buffer {
     /// # Safety
     /// These and the `UNGET` bytes in front of them belong to the buffer.
     pub const unsafe fn new(buf: *mut u8, size: usize) -> (r: Self)
+        requires reachable(buf, UNGET as int, size as int),
         ensures
             !r@.reading && !r@.writing && r@.capacity == size,
             r@.unread.len() == 0 && r@.pending.len() == 0 && r@.spare == 0 && r@.room == 0,
@@ -614,6 +618,7 @@ impl Buffer {
     /// As for `new`. If a window is in use, its memory and the last one given
     /// are still there, and `buf` is of the same object where it overlaps them.
     pub unsafe fn replace(&mut self, buf: *mut u8, size: usize)
+        requires reachable(buf, UNGET as int, size as int),
         ensures final(self)@ == (Contents { capacity: size as int, ..old(self)@ }),
         no_unwind
     {

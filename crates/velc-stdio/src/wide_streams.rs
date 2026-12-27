@@ -114,33 +114,33 @@ impl Piece {
 /// Writes all of these bytes, or tells that it failed.
 #[verifier::external_body]
 #[inline(always)]
-fn write_piece(f:&File,text:&[u8])->bool {output(f,text.as_ptr(),text.len())>=text.len()}
+fn write_piece(f:&mut Stream<'_>,text:&[u8])->bool {output(f.file(),text.as_ptr(),text.len())>=text.len()}
 #[verifier::external_body]
 #[inline(always)]
-fn is_utf(f:&File)->bool {f.utf()}
+fn is_utf(f:&Stream<'_>)->bool {f.file().utf()}
 /// Writes a wide string. The result is the length of the last piece, or -1.
-fn write_wide(f:&File,mut s:Text<'_,i32>)->i32 {
+fn write_wide(mut f:Stream<'_>,mut s:Text<'_,i32>)->i32 {
     let mut piece=Piece{bytes:[0;1024],used:0};
     loop
         decreases s.rest().len(),
     {
         piece.used=0;
-        let (n,ended)=match encode_piece(&mut s,1024,is_utf(f),&mut piece) {Some(x)=>x,None=>return -1};
+        let (n,ended)=match encode_piece(&mut s,1024,is_utf(&f),&mut piece) {Some(x)=>x,None=>return -1};
         if n==0 {return 0;}
-        if !write_piece(f,head(&piece.bytes,n)) {return -1;}
+        if !write_piece(&mut f,head(&piece.bytes,n)) {return -1;}
         if ended {return n as i32;}
     }
 }
 /// The next character of the stream, or `WEOF`.
 #[verifier::external_body]
 #[inline(always)]
-fn next(f:&File)->u32 {get(f)}
+fn next(f:&mut Stream<'_>)->u32 {get(f.file())}
 /// Reads a line of at most `n-1` characters and puts a zero behind it. Tells how
 /// many there are.
 ///
 /// # Safety
-/// `dst` is an aligned array of `n` characters, which nobody else uses.
-unsafe fn read_wide_line(dst:*mut i32,n:i32,f:&File)->(r:usize)
+/// `dst` is an array of `n` characters, which nobody else uses.
+unsafe fn read_wide_line(dst:*mut i32,n:i32,mut f:Stream<'_>)->(r:usize)
     requires n>0,lendable(dst,n as int),
     ensures r<n,
 {
@@ -151,7 +151,7 @@ unsafe fn read_wide_line(dst:*mut i32,n:i32,f:&File)->(r:usize)
         invariant used<=last,last+1==n,line.all().len()==n,
         decreases last-used,
     {
-        let wc=next(f);
+        let wc=next(&mut f);
         if wc==WEOF {break;}
         line.set(used,wc as i32);
         used+=1;
@@ -348,7 +348,7 @@ pub unsafe extern "C" fn fgetws(dst: *mut i32, n: i32, p: *const c_void) -> *mut
     }
     let (f, _guard) = unsafe { locked(p) };
     // SAFETY: the array of the C caller.
-    let used = unsafe { read_wide_line(dst, n, f) };
+    let used = unsafe { read_wide_line(dst, n, Stream::new(f)) };
     if used == 0 || f.failed() {
         ptr::null_mut()
     } else {
@@ -364,7 +364,7 @@ pub unsafe extern "C" fn fputws(s: *const i32, p: *const c_void) -> i32 {
     let (f, _guard) = unsafe { locked(p) };
     f.orient(1);
     // SAFETY: the string of the C caller.
-    write_wide(f, unsafe { Text::wide(s) })
+    unsafe { write_wide(Stream::new(f), Text::wide(s)) }
 }
 core::arch::global_asm!(
     ".weak fgetwc_unlocked,getwc_unlocked,fputwc_unlocked,putwc_unlocked",

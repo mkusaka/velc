@@ -1,6 +1,8 @@
 //! Positional conversions for the narrow printf family. Planning performs
 //! zero va_arg reads and writes no bytes until the argument map is complete.
 #![allow(clippy::collapsible_if, clippy::len_zero)] // as the verifier reads them
+#[cfg(verus_keep_ghost)]
+use super::narrow_wide::lasts;
 use super::{
     Args, EINVAL, EOVERFLOW, Input, Out, Res, Significand, Spec, address, double, given_precision,
     long_double, message, save_count, star_width, word,
@@ -475,9 +477,12 @@ fn counts_precision(conv:u8)->bool {
 /// # Safety
 /// As for `values`, and the arguments that are pointers lead to the strings and
 /// objects that the format names.
-pub(super) unsafe fn render(out:&mut Out<'_>,mut input:Input<'_>,args:&mut Args,plan:Plan)->Res {
+pub(super) unsafe fn render(out:&mut Out<'_>,mut input:Input<'_>,args:&mut Args,plan:Plan,Ghost(here):Ghost<int>)->Res
+    requires lasts(here),
+{
     let values=unsafe{values(args,&plan)}?;
     loop
+        invariant lasts(here),
         decreases input.rest().len(),
     {
         let ghost before=input.rest();
@@ -515,12 +520,12 @@ pub(super) unsafe fn render(out:&mut Out<'_>,mut input:Input<'_>,args:&mut Args,
         let kind=super::narrow_wide::route(sp.conv,sp.len);
         match selected(&values,d.pos)? {
             Value::Word(v)=>{
-                if kind==1 {super::narrow_wide::character(&sp,out,v as i32)?;}
+                if kind==1 {super::narrow_wide::character(&sp,out,v as i32,Ghost(here))?;}
                 else if d.conv==b'c' {sp.pad_word(out,&[v as u8])?;}
                 else {sp.integer(out,narrow(sp.len,v,matches!(sp.conv,b'd'|b'i')))?;}
             }
             Value::Pointer(p)=>{
-                if kind==2 {unsafe{super::narrow_wide::string(&sp,out,p as *const i32)}?;}
+                if kind==2 {unsafe{super::narrow_wide::string(&sp,out,p as *const i32,Ghost(here))}?;}
                 else if d.conv==b'n' {unsafe{save_count(p,d.len,len)}?;}
                 else if d.conv==b'p' {sp.integer(out,address(p))?;}
                 else {sp.pad_word(out,unsafe{word(p,limit)})?;}

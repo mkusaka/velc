@@ -1,8 +1,13 @@
 //! Format a wide C argument as multibyte bytes into narrow printf sinks.
 #![allow(clippy::implicit_saturating_sub)] // as the verifier reads them
+#[cfg(verus_keep_ghost)]
+use super::arguments::fits_wide;
+use super::arguments::promised;
 use super::{__errno_location, EINVAL, EOVERFLOW, Out, Res, Spec, head};
 #[cfg(verus_keep_ghost)]
-use crate::caller::place;
+use crate::caller::{place, pointing};
+#[cfg(verus_keep_ghost)]
+use crate::format_grammar::BIG_L;
 use crate::format_grammar::{L, LEFT, PLAIN};
 use core::marker::PhantomData;
 use vstd::prelude::*;
@@ -73,14 +78,26 @@ fn can_read(bytes:usize,limit:usize)->(r:bool)
     ensures r==(bytes<limit),
 {bytes<limit}
 
-/// The bytes of a character that is not ASCII, in the locale of this thread.
-uninterp spec fn encoding(c:i32)->int;
+/// This thread has the locale `here` until the printf returns. Each call has a number of
+/// its own for it, and nothing but `locale` tells that a number is one.
+pub(super) uninterp spec fn lasts(here:int)->bool;
+/// The bytes in that locale of a character that is not ASCII.
+uninterp spec fn encoding(here:int,c:i32)->int;
 /// The bytes of a character.
-spec fn size_of_char(c:i32)->int {if 0<=c<128 {1} else {encoding(c)}}
+spec fn size_of_char(here:int,c:i32)->int {if 0<=c<128 {1} else {encoding(here,c)}}
 /// The bytes of all these characters.
-spec fn size_of_text(s:Seq<i32>)->int
+spec fn size_of_text(here:int,s:Seq<i32>)->int
     decreases s.len(),
-{if s.len()==0 {0} else {size_of_text(s.drop_last())+size_of_char(s.last())}}
+{if s.len()==0 {0} else {size_of_text(here,s.drop_last())+size_of_char(here,s.last())}}
+/// # Safety
+/// Nobody changes the locale of this thread during the printf that asks: no other thread
+/// calls `setlocale`, and what a stream calls while it is written does not change it.
+/// The number is not kept longer.
+#[verifier::external_body]
+#[inline(always)]
+pub(super) unsafe fn locale()->(r:Ghost<int>)
+    ensures lasts(r@),
+{Ghost::assume_new()}
 
 /// The wide string of an argument. It need not end if its characters have `limit`
 /// bytes before: an element is there as long as those in front of it have fewer
@@ -90,18 +107,21 @@ tracked struct Letters<'a> {_p:PhantomData<&'a i32>}
 impl<'a> Letters<'a> {
     uninterp spec fn at(self)->*const i32;
     uninterp spec fn limit(self)->int;
+    /// The one in which the bytes are counted.
+    uninterp spec fn locale(self)->int;
     /// The elements in front of the zero.
     uninterp spec fn text(self)->Seq<i32>;
     spec fn there(self,i:int)->bool {
-        0<=i<=self.text().len() && size_of_text(self.text().take(i))<self.limit()
+        0<=i<=self.text().len() && size_of_text(self.locale(),self.text().take(i))<self.limit()
     }
 }
 /// # Safety
-/// `at` is such a string, aligned, and nobody changes it during `'a`.
+/// `at` is such a string, and nobody changes it during `'a`.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn letters<'a>(at:*const i32,limit:usize)->(r:Tracked<Letters<'a>>)
-    ensures r@.at()==at,r@.limit()==limit,
+unsafe fn letters<'a>(at:*const i32,limit:usize,Ghost(here):Ghost<int>)->(r:Tracked<Letters<'a>>)
+    requires lasts(here),limit==0 || pointing(at as *mut i32),
+    ensures r@.at()==at,r@.limit()==limit,r@.locale()==here,
 {
     let _=(at,limit);
     Tracked::assume_new()
@@ -132,9 +152,9 @@ fn item(at:*const i32,i:usize,Tracked(s):Tracked<&Letters<'_>>)->(r:i32)
 /// `wctomb`.
 #[verifier::external_body]
 #[inline(always)]
-fn write_char(to:&mut [u8;4],wc:i32)->(r:i32)
-    requires !(0<=wc<128),
-    ensures r>=0 ==> r==encoding(wc),
+fn write_char(to:&mut [u8;4],wc:i32,Ghost(here):Ghost<int>)->(r:i32)
+    requires lasts(here),!(0<=wc<128),
+    ensures r>=0 ==> r==encoding(here,wc),
 {
     // SAFETY: no character has more bytes than this array.
     unsafe{wctomb(to.as_mut_ptr(),wc)}
@@ -146,28 +166,35 @@ fn last_error()->i32 {
     unsafe{*__errno_location()}
 }
 /// The bytes of a character.
-fn encoded(wc:i32)->(r:Result<([u8;4],usize),i32>)
-    ensures r matches Ok(x) ==> 1<=x.1<=4 && x.1==size_of_char(wc),
+fn encoded(wc:i32,Ghost(here):Ghost<int>)->(r:Result<([u8;4],usize),i32>)
+    requires lasts(here),
+    ensures r matches Ok(x) ==> 1<=x.1<=4 && x.1==size_of_char(here,wc),
 {
     if let Some(b)=ascii_byte(wc) {return Ok(([b,0,0,0],1));}
     let mut data=[0u8;4];
-    let n=write_char(&mut data,wc);
+    let n=write_char(&mut data,wc,Ghost(here));
     if n<0 {return Err(last_error());}
     match length(n) {Some(n)=>Ok((data,n)),None=>Err(EILSEQ)}
 }
-pub(super) fn character(sp:&Spec,out:&mut Out<'_>,wc:i32)->Res {
-    let (data,n)=encoded(wc)?;
+pub(super) fn character(sp:&Spec,out:&mut Out<'_>,wc:i32,Ghost(here):Ghost<int>)->Res
+    requires lasts(here),
+{
+    let (data,n)=encoded(wc,Ghost(here))?;
     if !fits(sp.width,n,out.len()) {return Err(EOVERFLOW);}
     // %lc of a zero wchar emits one NUL byte, not an empty string.
     sp.pad_word(out,head(&data,n))
 }
 
 /// # Safety
-/// `s` is null or as for `letters`, with the precision as the limit.
-pub(super) unsafe fn string(sp:&Spec,out:&mut Out<'_>,s:*const i32)->Res {
+/// `s` is null or as for `promised` and `letters`, with the precision as the limit.
+pub(super) unsafe fn string(sp:&Spec,out:&mut Out<'_>,s:*const i32,Ghost(here):Ghost<int>)->Res
+    requires lasts(here),
+{
     let limit=match sp.prec {Some(p)=>p,None=>usize::MAX};
     if s.addr()==0 && limit!=0 {return Err(EINVAL);}
-    let Tracked(all)=unsafe{letters(s,limit)};
+    unsafe{promised(s as *const u8,Ghost(if limit==0 {BIG_L} else {PLAIN}))};
+    proof {if limit!=0 {fits_wide(s as *const u8);}}
+    let Tracked(all)=unsafe{letters(s,limit,Ghost(here))};
     let mut bytes:usize=0;
     let mut count:usize=0;
     proof {assert(all.text().take(0)=~=Seq::<i32>::empty());}
@@ -176,14 +203,14 @@ pub(super) unsafe fn string(sp:&Spec,out:&mut Out<'_>,s:*const i32)->Res {
     // a subsequent scalar (or even require it to be mapped).
     while can_read(bytes,limit)
         invariant
-            all.at()==s,all.limit()==limit,count<=bytes<=2147483647,bytes<=limit,count<=all.text().len(),
-            size_of_text(all.text().take(count as int))==bytes,
+            lasts(here),all.at()==s,all.limit()==limit,all.locale()==here,count<=bytes<=2147483647,bytes<=limit,count<=all.text().len(),
+            size_of_text(here,all.text().take(count as int))==bytes,
             forall |i:int| 0<=i<count ==> all.there(i),
         decreases 2147483647-bytes,
     {
         let c=item(s,count,Tracked(&all));
         if c==0 {break;}
-        let (_,n)=encoded(c)?;
+        let (_,n)=encoded(c,Ghost(here))?;
         match project(bytes,count,n,limit) {
             Projection::Stop=>break,
             Projection::Overflow=>return Err(EOVERFLOW),
@@ -202,11 +229,11 @@ pub(super) unsafe fn string(sp:&Spec,out:&mut Out<'_>,s:*const i32)->Res {
     if sp.flags&LEFT==0 {out.repeat(b' ',pad)?;}
     let mut i=0;
     while i<count
-        invariant all.at()==s,i<=count,forall |i:int| 0<=i<count ==> all.there(i),
+        invariant lasts(here),all.at()==s,i<=count,forall |i:int| 0<=i<count ==> all.there(i),
         decreases count-i,
     {
         let c=item(s,i,Tracked(&all));
-        let (data,n)=encoded(c)?;
+        let (data,n)=encoded(c,Ghost(here))?;
         out.bytes(head(&data,n))?;
         i+=1;
     }

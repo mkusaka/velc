@@ -2,11 +2,13 @@
 //! Actual caller destination validity and physical copy are FFI trust boundaries.
 #[cfg(verus_keep_ghost)]
 use super::buffer::part;
-use super::buffer::{Buffer, Bytes, at, store, wanted};
-#[cfg(verus_keep_ghost)]
-use super::caller::pointing;
+use super::buffer::{Bytes, at, store, wanted};
 use super::caller::{Text, head, length, prefix};
+#[cfg(verus_keep_ghost)]
+use super::caller::{lendable, pointing};
 use super::lines_math::{delimiter_span, line_window};
+use super::reads::Stream;
+#[cfg(verus_keep_ghost)]
 use super::streams::File;
 use vstd::prelude::*;
 
@@ -557,27 +559,6 @@ pub(super) fn mode_scan(text:&Text<'_,u8>) -> (r:Option<ModePlan>)
 #[verifier::external_body]
 pub(super) struct ExFile(File);
 
-/// The buffer of a stream.
-///
-/// # Safety
-/// As for `File::buffer`.
-#[verifier::external_body]
-#[inline(always)]
-#[allow(clippy::mut_from_ref)]
-pub(super) unsafe fn buffer_of(f:&File)->(r:&mut Buffer) {
-    // SAFETY: the same contract.
-    unsafe{f.buffer()}
-}
-
-/// The next byte, or -1 and whether that is the end of the file.
-#[verifier::external_body]
-#[inline(always)]
-pub(super) fn read_char(f:&File) -> (r:(i32,bool))
-    ensures -1<=r.0<=255
-{
-    super::streams::read_char_and_eof(f)
-}
-
 /// There is no newline between these addresses.
 pub(super) open spec fn plain(bytes:Bytes,from:int,to:int)->bool {
     forall |a:int| from<=a<to ==> (#[trigger] bytes.at[a]).value()!=10
@@ -605,11 +586,8 @@ proof fn grown(old:Bytes,new:Bytes,p:*mut u8,low:int,i:int,j:int,cap:int)
 /// Moves unread bytes to element `i` of a line of `cap` elements: through the
 /// first newline, or as many as there are and fit in front of a zero. Tells
 /// how many, and whether the last is a newline.
-///
-/// # Safety
-/// The caller has the stream.
 #[inline(always)]
-unsafe fn cached_line(dst:*mut u8,i:usize,cap:usize,f:&File,Tracked(line):Tracked<Bytes>)
+fn cached_line(dst:*mut u8,i:usize,cap:usize,f:&mut Stream<'_>,Tracked(line):Tracked<Bytes>)
     ->(r:(usize,bool,Tracked<Bytes>))
     requires
         i+1<cap,dst@.addr+cap<=usize::MAX,line.holds(dst,dst@.addr as int,dst@.addr+cap),
@@ -620,8 +598,7 @@ unsafe fn cached_line(dst:*mut u8,i:usize,cap:usize,f:&File,Tracked(line):Tracke
         plain(r.2@,dst@.addr+i,dst@.addr+i+r.0-(if r.1 {1int} else {0})),
 {
     broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
-    // SAFETY: the window is not used when `take` changes it.
-    let buffer=unsafe{buffer_of(f)};
+    let buffer=f.buffer();
     let window=buffer.peek();
     let n=line_window(0,window.len(),i,cap);
     let ghost all=window@;
@@ -645,10 +622,10 @@ unsafe fn cached_line(dst:*mut u8,i:usize,cap:usize,f:&File,Tracked(line):Tracke
 /// byte, or if the stream failed.
 ///
 /// # Safety
-/// The caller has the stream, and `cap` bytes at `dst` that nobody else uses.
+/// There are `cap` bytes at `dst` that nobody else uses.
 #[inline(always)]
-pub(super) unsafe fn read_line(dst:*mut u8,cap:usize,f:&File)->(r:(Option<usize>,Tracked<Bytes>))
-    requires 2<=cap,
+pub(super) unsafe fn read_line(dst:*mut u8,cap:usize,f:Stream<'_>)->(r:(Option<usize>,Tracked<Bytes>))
+    requires 2<=cap,lendable(dst,cap as int),
     ensures match r.0 {
         Some(n)=>0<n<cap && r.1@.filled(dst@.addr as int,dst@.addr+n+1)
             && r.1@.at[dst@.addr+n].value()==0
@@ -657,6 +634,7 @@ pub(super) unsafe fn read_line(dst:*mut u8,cap:usize,f:&File)->(r:(Option<usize>
     },
 {
     broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+    let mut f=f;
     // SAFETY: the array of the caller.
     let Tracked(mut line)=unsafe{wanted(dst,cap)};
     let mut i=0;
@@ -672,8 +650,7 @@ pub(super) unsafe fn read_line(dst:*mut u8,cap:usize,f:&File)->(r:(Option<usize>
             plain(line,low,low+i-1),
         decreases cap-1-i,
     {
-        // SAFETY: the caller has the stream.
-        let (count,found,Tracked(now))=unsafe{cached_line(dst,i,cap,f,Tracked(line))};
+        let (count,found,Tracked(now))=cached_line(dst,i,cap,&mut f,Tracked(line));
         proof {
             grown(line,now,dst,low,i as int,i+count,cap as int);
             line=now;
@@ -683,7 +660,7 @@ pub(super) unsafe fn read_line(dst:*mut u8,cap:usize,f:&File)->(r:(Option<usize>
             if found {break}
             continue;
         }
-        let (b,eof)=read_char(f);
+        let (b,eof)=f.next();
         if b<0 {
             if i==0 || !eof {return (None,Tracked(line));}
             break;

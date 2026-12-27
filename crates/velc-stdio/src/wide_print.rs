@@ -11,6 +11,9 @@ use super::super::caller::{layouts, place, pointing};
 use super::super::format_grammar::{BIG_L, J, L, LL, T, Z};
 use super::super::output_bounds::decimal_step;
 use super::super::streams::wide_streams as ws;
+#[cfg(verus_keep_ghost)]
+use super::arguments::fits_wide;
+use super::arguments::promised;
 use super::*;
 use core::marker::PhantomData;
 #[path = "wide_positional.rs"]
@@ -315,7 +318,7 @@ fn piece(sp:&Spec,out:&mut Out<'_>,p:Piece)->Res
 fn collected(sp:&Spec,out:&mut Out<'_>,p:Piece)->Res
     requires sp.fits(),
 {
-    let Some(f)=out.stream() else {return Ok(());};
+    let Some(f)=out.stream().map(Stream::file) else {return Ok(());};
     let mut r=Ok(());
     formatted(f,|| {
         r=piece(sp,out,p);
@@ -554,23 +557,15 @@ unsafe fn wide_string(out:&mut Out<'_>,sp:&Spec,at:*const i32)->Res
 /// The characters at `at` up to a zero, but at most `most`.
 ///
 /// # Safety
-/// As for `Span::new`, and there is an aligned array unless `most` is zero.
+/// As for `Span::new`, and for `promised` unless `most` is zero.
 #[inline(always)]
 unsafe fn span<'a>(at:*const i32,most:usize)->(r:Span<'a,i32>)
     ensures r.left()==most,r.rest().len()<=most,
 {
-    unsafe{array(at,most)};
+    unsafe{promised(at as *const u8,Ghost(if most==0 {BIG_L} else {PLAIN}))};
+    proof {if most!=0 {fits_wide(at as *const u8);}}
     unsafe{Span::new(at,most)}
 }
-/// What the program promises about the place of a wide string.
-///
-/// # Safety
-/// There is an aligned array at `at`, unless `most` is zero.
-#[verifier::external_body]
-#[inline(always)]
-unsafe fn array(at:*const i32,most:usize)
-    ensures most==0 || pointing(at as *mut i32),
-{let _=(at,most);}
 /// `btowc`.
 #[verifier::external_body]
 #[inline(always)]
@@ -695,6 +690,7 @@ fn null_text()->(r:*const u8)
 /// # Safety
 /// As for `Array::new` and `wide_format`.
 unsafe fn to_array(dst:*mut i32,cap:usize,fmt:Text<'_,i32>,args:&mut Args)->(r:Result<Option<usize>,i32>)
+    requires cap==0 || pointing(dst),
     ensures r matches Ok(Some(n)) ==> n<=MAX && n<cap,
 {
     let mut out=Out::new(Target::Wide(unsafe{Array::new(dst,cap)}));

@@ -653,7 +653,7 @@ ROWS = [
     ("stdio", "wide_scan.rs", "text_low", "used>cap-4", "used>=cap-4"),
     # The array of a printf: each place once, and the zero.
     ("stdio", "sink.rs", None, "", """fn twice(at: *mut u8, Tracked(grant): Tracked<&mut Grant>, Tracked(cells): Tracked<&mut Cells<u8>>)
-    requires old(grant).at::<u8>() == at, old(grant).next::<u8>() == 1, old(grant).cap::<u8>() == 1, stored(*old(cells), at, 1),
+    requires old(grant).at::<u8>() == at, old(grant).next::<u8>() == 1, old(grant).size::<u8>() == 1, stored(*old(cells), at, 1),
 {
     let more = claim::<u8>(Ghost(1), Tracked(grant));
 }"""),
@@ -663,6 +663,14 @@ ROWS = [
     let mut array = array;
     array.push(1, 0);
 }"""),
+    # A size that the C caller gave tells nothing about the places that are there.
+    ("stdio", "sink.rs", None, "", """fn beyond(at: *mut u8, Tracked(grant): Tracked<&mut Grant>)
+    requires old(grant).at::<u8>() == at, old(grant).next::<u8>() == 0, old(grant).cap::<u8>() == 2, old(grant).size::<u8>() == 1,
+{
+    let more = claim::<u8>(Ghost(2), Tracked(grant));
+}"""),
+    ("stdio", "sink.rs", "reach", "proof {if grant.size::<T>()<used+n {printed::<T>(grant,*cells,n);}}", ""),
+    ("stdio", "sink.rs", "new/1", "requires cap==0 || pointing(at),", ""),
     ("stdio", "sink.rs", "reach", "claim::<T>(Ghost(n),", "claim::<T>(Ghost(n-1),"),
     ("stdio", "sink.rs", "add_one", "put(at,k,v,", "put(at,0,v,"),
     ("stdio", "sink.rs", "add_bytes", "copy(from,at,k,", "copy(from,at,0,"),
@@ -694,10 +702,17 @@ ROWS = [
     # Strings and counts of the program.
     ("stdio", "arguments.rs", "distant", "while i<position\n", "while i<=position\n"),
     ("stdio", "arguments.rs", "distant", "i+=1;", ""),
-    ("stdio", "arguments.rs", "save_count", "unsafe{promised(p,len)};", ""),
+    ("stdio", "arguments.rs", "save_count", "unsafe{promised(p,Ghost(len))};", ""),
     ("stdio", "stdio.rs", "word/1", "if p.addr()!=0 {", "if limit!=0 {"),
     ("stdio", "wide_print.rs", "convert", "if p.addr()==0 {null_text()} else {p}", "p"),
-    ("stdio", "wide_scan.rs", "text", "unsafe{promised(dst as *const u8,L)};", ""),
+    ("stdio", "wide_scan.rs", "text", "unsafe{promised(dst as *const u8,Ghost(L))};", ""),
+    ("stdio", "wide_scan.rs", "run", "unsafe{promised(dst as *const u8,Ghost(if dst@.addr==0 {BIG_L} else {number_length(spec.code,spec.size)}))};", ""),
+    ("stdio", "wide_scan.rs", "reserve", ",vstd::layout::align_of::<T>()<=16,", ","),
+    ("stdio", "wide_print.rs", "piece", "requires sp.fits(),", ""),
+    ("stdio", "stdio.rs", None, "", """unsafe fn anywhere(sp: &Spec, out: &mut Out<'_>, s: *const i32) -> Res { unsafe { narrow_wide::string(sp, out, s, Ghost(0)) } }"""),
+    ("stdio", "narrow_wide.rs", "encoded", "requires lasts(here),", ""),
+    ("stdio", "narrow_wide.rs", "string", "proof {if limit!=0 {fits_wide(s as *const u8);}}", ""),
+    ("stdio", "buffer.rs", "new/2", "requires reachable(buf, UNGET as int, size as int),", ""),
     ("stdio", "arguments.rs", "save_count", "p as *mut u16,1)}", "p as *mut u16,0)}"),
     ("stdio", "arguments.rs", "save_count", "to.set(0,count as u8);", "to.set(1,count as u8);"),
     ("stdio", "narrow_wide.rs", "item", "at.addr()+i*4", "at.addr()+i"),
@@ -762,6 +777,9 @@ ROWS = [
     let q = resize(p, Ghost(1), 2, Tracked(owner), Tracked(bytes));
     store(p, 0, Tracked(bytes));
 }"""),
+    # Only the promise of `new` makes a stream.
+    ("stdio", "reads.rs", None, "", """fn forged(f: &File) -> Stream<'_> { Stream(f) }"""),
+    ("stdio", "wide_scan.rs", None, "", """fn forged(f: Input) -> Input { let Input(p) = f; Input(p) }"""),
     ("stdio", "reads.rs", "enlarge", "(grown, size)\n}", "(grown, wanted)\n}"),
     ("stdio", "reads.rs", "add_buffered", "buffer.take(to, room - i,", "buffer.take(to, room,"),
     ("stdio", "reads.rs", "add_buffered", "room = size;", "room = wanted;"),

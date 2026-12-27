@@ -7,7 +7,6 @@ use super::caller::Room;
 #[cfg(verus_keep_ghost)]
 use super::caller::lendable;
 use super::lines_math::{delimiter_span, fresh_equal, line_admits, line_growth};
-use super::output_bounds::buffer_of;
 use super::streams::{self, File};
 use vstd::prelude::*;
 
@@ -141,35 +140,34 @@ fn enlarge(p: *mut u8, Ghost(i): Ghost<int>, Ghost(room): Ghost<int>, min: usize
 }
 
 /// Moves at most `n` unread bytes to `to`.
-///
-/// # Safety
-/// The caller has the stream.
 #[inline(always)]
-unsafe fn take(f: &File, to: *mut u8, n: usize, Tracked(bytes): Tracked<Bytes>) -> (r: (usize, Tracked<Bytes>))
+fn take(f: &mut Stream<'_>, to: *mut u8, n: usize, Tracked(bytes): Tracked<Bytes>) -> (r: (usize, Tracked<Bytes>))
     requires bytes.holds(to, to@.addr as int, to@.addr + n),
     ensures
         r.0 <= n, r.1@.stored(bytes, to@.addr as int, to@.addr + r.0),
         r.1@.filled(to@.addr as int, to@.addr + r.0),
 {
-    // SAFETY: the bytes are not in the buffer, and the reference ends here.
-    unsafe { buffer_of(f).take(to, n, Tracked(bytes)) }
+    // SAFETY: the right to the bytes.
+    unsafe { f.buffer().take(to, n, Tracked(bytes)) }
 }
 /// A stream that nobody else uses, so that its buffer stays as this call leaves it.
 #[verifier::external_body]
-struct Stream<'a>(&'a File);
+pub(super) struct Stream<'a>(&'a File);
 impl Stream<'_> {
     /// What is in the buffer.
-    uninterp spec fn view(self) -> Contents;
+    pub(super) uninterp spec fn view(self) -> Contents;
 
     /// # Safety
-    /// The caller has the stream.
+    /// The caller has the stream: this thread has its lock, or the C caller promised that
+    /// no other uses it. Only this makes a `Stream`, and nothing else gets at the `File`
+    /// in verified code.
     #[verifier::external_body]
     #[inline(always)]
-    unsafe fn new(f: &File) -> Stream<'_> { Stream(f) }
+    pub(super) unsafe fn new(f: &File) -> Stream<'_> { Stream(f) }
 
     #[verifier::external_body]
     #[inline(always)]
-    fn buffer(&mut self) -> (r: &mut Buffer)
+    pub(super) fn buffer(&mut self) -> (r: &mut Buffer)
         ensures r@ == old(self)@, final(self)@ == final(r)@,
     {
         // SAFETY: the promise of `new`, and nothing here leads to the buffer meanwhile.
@@ -187,7 +185,7 @@ impl Stream<'_> {
 
     /// The next byte, or a negative number and whether that is the end of the file.
     #[inline(always)]
-    fn next(&mut self) -> (r: (i32, bool))
+    pub(super) fn next(&mut self) -> (r: (i32, bool))
         ensures -1 <= r.0 <= 255, r.0 >= 0 ==> final(self)@.reading && final(self)@.spare >= 1,
     {
         match self.buffer().next() {
@@ -314,12 +312,13 @@ fn add_byte(p: *mut u8, Ghost(room): Ghost<int>, i: usize, c: u8, Tracked(bytes)
 /// front of the zero, or -1.
 ///
 /// # Safety
-/// The caller has the stream. `p` is null, or a block of at least `room` bytes that
-/// nobody else uses, which are at most `isize::MAX`. `line` and `cap` are two variables.
+/// `p` is null, or a block of at least `room` bytes that nobody else uses. `line` and
+/// `cap` are two variables.
 #[inline(always)]
-pub(super) unsafe fn read_delimited(line: *mut *mut u8, cap: *mut usize, p: *mut u8, room: usize, delim: i32, f: &File)
+pub(super) unsafe fn read_delimited(line: *mut *mut u8, cap: *mut usize, p: *mut u8, room: usize, delim: i32, f: Stream<'_>)
     -> (r: (isize, Ghost<*mut u8>, Tracked<Bytes>))
-    requires p@.addr == 0 ==> room == 0, room <= isize::MAX, lendable(line, 1), lendable(cap, 1),
+    requires p@.addr == 0 ==> room == 0, room <= isize::MAX, lendable(p, room as int),
+        lendable(line, 1), lendable(cap, 1),
     ensures r.0 == -1 || {
         let (n, at, bytes) = (r.0, r.1@, r.2@);
         &&& 0 < n < isize::MAX && bytes.filled(at@.addr as int, at@.addr + n + 1)
@@ -327,7 +326,7 @@ pub(super) unsafe fn read_delimited(line: *mut *mut u8, cap: *mut usize, p: *mut
     },
 {
     let (mut p, mut room) = (p, room);
-    let mut f = unsafe { Stream::new(f) };
+    let mut f = f;
     let Tracked(mut owner) = unsafe { block(p) };
     let Tracked(mut bytes) = unsafe { wanted(p, room) };
     let mut i = 0;
@@ -372,44 +371,52 @@ pub(super) unsafe fn read_delimited(line: *mut *mut u8, cap: *mut usize, p: *mut
 /// Starts reading. False if the stream cannot give more bytes.
 #[verifier::external_body]
 #[inline(always)]
-fn to_read(f: &File) -> bool { streams::to_read(f) }
+fn to_read(f: &mut Stream<'_>) -> bool { streams::to_read(f.0) }
 /// The read function of the stream: some of `n` bytes, which it stores at `to`, or
 /// none.
 #[verifier::external_body]
 #[inline(always)]
-fn pull(f: &File, to: *mut u8, n: usize, Tracked(bytes): Tracked<&mut Bytes>) -> (r: usize)
+fn pull(f: &mut Stream<'_>, to: *mut u8, n: usize, Tracked(bytes): Tracked<&mut Bytes>) -> (r: usize)
     requires old(bytes).holds(to, to@.addr as int, to@.addr + n), 0 < n,
     ensures
         r <= n, final(bytes).stored(*old(bytes), to@.addr as int, to@.addr + n),
         final(bytes).filled(to@.addr as int, to@.addr + r),
 {
-    f.pull(to, n)
+    f.0.pull(to, n)
 }
 /// Reads `n` bytes, or as many as there are. The first ones have a value then.
 ///
 /// # Safety
-/// The caller has the stream, and `n` bytes at `dst` that nobody else uses.
+/// There are `n` bytes at `dst` that nobody else uses.
 #[inline(always)]
-pub(super) unsafe fn read_block(dst: *mut u8, n: usize, f: &File) -> (r: (usize, Tracked<Bytes>))
+pub(super) unsafe fn read_block(dst: *mut u8, n: usize, mut f: Stream<'_>) -> (r: (usize, Tracked<Bytes>))
+    requires lendable(dst, n as int),
     ensures r.0 <= n, r.1@.filled(dst@.addr as int, dst@.addr + r.0),
 {
     broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
     let bytes = unsafe { wanted(dst, n) };
     let ghost first = bytes@;
-    let (mut used, Tracked(mut bytes)) = unsafe { take(f, dst, n, bytes) };
+    let (mut used, Tracked(mut bytes)) = take(&mut f, dst, n, bytes);
     proof { if n > 0 { wider(first, bytes, dst@.addr as int, dst@.addr + used, dst@.addr + n); longer(first, bytes, dst, 0, used as int, n as int); } }
     while used < n
         invariant used <= n, n > 0 ==> line_at(bytes, dst, used as int, n as int),
         decreases n - used,
     {
-        if !to_read(f) { break; }
+        if !to_read(&mut f) { break; }
         let ghost before = bytes;
         proof { part(bytes, dst, dst@.addr as int, dst@.addr + n, dst@.addr + used, n - used); }
-        let got = pull(f, at(dst, used), n - used, Tracked(&mut bytes));
+        let got = pull(&mut f, at(dst, used), n - used, Tracked(&mut bytes));
         proof { longer(before, bytes, dst, used as int, used + got, n as int); }
         if got == 0 { break; }
         used += got;
     }
     (used, Tracked(bytes))
 }
+}
+impl<'a> Stream<'a> {
+    /// For the trusted bodies of other files. Verified code cannot call it.
+    #[inline(always)]
+    pub(super) fn file(&self) -> &'a File {
+        self.0
+    }
 }

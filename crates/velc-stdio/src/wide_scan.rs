@@ -12,7 +12,7 @@ use super::super::caller::{holds, width};
 use super::super::format_grammar::{BIG_L, H, HH, L, PLAIN};
 use super::super::sink::Array;
 #[cfg(verus_keep_ghost)]
-use super::arguments::fits_pointer;
+use super::arguments::{fits, fits_pointer, fits_wide, units};
 use super::wide_print::Source;
 use super::{Args, VaList, arguments::promised, c_void, save_count};
 use core::ptr::null_mut;
@@ -60,6 +60,11 @@ fn disposition(matches:i32,input_failure:bool)->(r:i32)
 fn count_length(size:u8)->(r:u8)
     ensures r==if size==1{HH}else if size==2{H}else if size==0{PLAIN}else if size==5{BIG_L}else{L}
 {if size==1 {HH} else if size==2 {H} else if size==0 {PLAIN} else if size==5 {BIG_L} else {L}}
+/// The same for a number: a pointer has the size of a long, and that of a long double
+/// (`BIG_L`) says nothing.
+spec fn number_length(code:u8,size:u8)->u8 {
+    if code==b'p' {L} else if size==1 {HH} else if size==2 {H} else if size==0 {PLAIN} else if size==5 {BIG_L} else {L}
+}
 /// The bytes of `n` units.
 fn text_extent(n:usize,wide:bool)->(r:Option<usize>)
     ensures
@@ -234,6 +239,11 @@ impl<'a> Set<'a> {
 #[verifier::external_body]
 struct Input(*const c_void);
 impl Input {
+    /// # Safety
+    /// A live stream, whose lock this thread has. Only this makes an `Input`.
+    #[verifier::external_body]
+    #[inline(always)]
+    unsafe fn new(f:*const u8)->Input {Input(f.cast())}
     #[verifier::external_body]
     #[inline(always)]
     fn get(&self)->u32 {
@@ -253,10 +263,11 @@ impl Input {
     /// A number, which goes to `dst` unless that is null.
     ///
     /// # Safety
-    /// `dst` is null or an object of the kind that the conversion names, and nobody
-    /// else uses it.
+    /// `dst` is null or the object that the conversion names, and nobody else uses it.
     #[verifier::external_body]
-    unsafe fn number(&self,spec:&Spec,dst:*mut u8,count:&mut usize)->i32 {
+    unsafe fn number(&self,spec:&Spec,dst:*mut u8,count:&mut usize)->i32
+        requires dst@.addr==0 || fits(dst as *const u8,number_length(spec.code,spec.size)),
+    {
         // SAFETY: the promise about `dst`, and a live stream.
         unsafe{__velc_scan_wide_number(self.0,spec.width,spec.code,spec.size,dst,count)}
     }
@@ -291,7 +302,7 @@ impl<T> Own<T> {
 #[inline(always)]
 fn enlarge<T>(at:&mut *mut T,cap:&mut usize,n:usize,bytes:usize,Tracked(own):Tracked<&mut Option<Own<T>>>)->(r:bool)
     requires
-        0<n,bytes==n*width::<T>(),*old(cap)<n,
+        0<n,bytes==n*width::<T>(),*old(cap)<n,vstd::layout::align_of::<T>()<=16,
         *old(cap)==0 ==> old(at)@.addr==0,
         *old(cap)!=0 ==> *old(own) is Some && old(own)->0.is(*old(at),*old(cap) as int),
     ensures
@@ -339,7 +350,7 @@ impl<T> Stock<T> {
     {Self{at:null_mut(),cap:0,own:Tracked(None)}}
     /// Room for `need` elements at least.
     fn reserve(&mut self,need:usize)->(r:Result<(),Fail>)
-        requires width::<T>()==1 || width::<T>()==4,
+        requires width::<T>()==1 || width::<T>()==4,vstd::layout::align_of::<T>()<=16,
         ensures final(self).cap>=old(self).cap,r.is_ok() ==> final(self).cap>=need,
     {
         proof {use_type_invariant(&*self);}
@@ -456,6 +467,7 @@ impl<'a> Place<'a> {
         ensures r.is_ok() ==> final(self).has(*final(used) as int),
     {
         broadcast use vstd::layout::layout_of_primitives;
+        proof {units();}
         let k= *used;
         // No object is that large.
         if k>=isize::MAX as usize-4 {return Err(Fail::Input);}
@@ -502,6 +514,7 @@ impl<'a> Place<'a> {
         requires old(self).has(used as int),used<isize::MAX,
     {
         broadcast use vstd::layout::layout_of_primitives;
+        proof {units();}
         match self {
             Place::Nowhere=>{}
             Place::Bytes(a)=>{a.push(used,0);}
@@ -540,12 +553,13 @@ enum Place<'a> {
 /// Reads an item. `dst` is null, an array, or for `m` a slot for the storage.
 ///
 /// # Safety
-/// `dst` is as said, aligned, big enough for the item, and nobody else uses it.
+/// `dst` is as said, big enough for the item, and nobody else uses it.
 #[verifier::exec_allows_no_decreases_clause]
 unsafe fn text(f:&Input,spec:&Spec,set:&Set<'_>,dst:*mut u8)->Result<usize,Fail>
     requires spec.width<=i32::MAX,
 {
     broadcast use vstd::layout::layout_of_primitives;
+    proof {units();}
     let single=spec.code==b'c';
     let limit=if single && spec.width==0 {1} else {spec.width};
     let allocate=spec.allocate && dst.addr()!=0;
@@ -564,6 +578,8 @@ unsafe fn text(f:&Input,spec:&Spec,set:&Set<'_>,dst:*mut u8)->Result<usize,Fail>
     } else if dst.addr()==0 || spec.size!=0 && !wide {
         Place::Nowhere
     } else if wide {
+        unsafe{promised(dst as *const u8,Ghost(PLAIN))};
+        proof {fits_wide(dst as *const u8);}
         Place::Wide(unsafe{Array::new(dst as *mut i32,usize::MAX)})
     } else {
         Place::Bytes(unsafe{Array::new(dst,usize::MAX)})
@@ -593,7 +609,7 @@ unsafe fn text(f:&Input,spec:&Spec,set:&Set<'_>,dst:*mut u8)->Result<usize,Fail>
             _=>null_mut(),
         };
         // The format asks for a pointer to a pointer.
-        unsafe{promised(dst as *const u8,L)};
+        unsafe{promised(dst as *const u8,Ghost(L))};
         proof {fits_pointer(dst as *const u8);}
         let mut slot=unsafe{Room::new(dst as *mut *mut u8,1)};
         slot.set(0,at);
@@ -675,6 +691,8 @@ unsafe fn run(f:&Input,mut fmt:Source<'_>,args:&mut Args,matches:&mut i32)->Resu
             unsafe{text(f,&spec,&set,dst)}?
         } else {
             let mut count=0;
+            // The object that the conversion names, unless there is none.
+            unsafe{promised(dst as *const u8,Ghost(if dst@.addr==0 {BIG_L} else {number_length(spec.code,spec.size)}))};
             match unsafe{f.number(&spec,dst,&mut count)} {
                 1=>count,
                 0=>return Err(Fail::Match),
@@ -695,7 +713,7 @@ unsafe extern "C" fn vfwscanf(f: *const c_void, fmt: *const i32, args: *const Va
     // that it names.
     let end = unsafe {
         run(
-            &Input(f),
+            &Input::new(f.cast()),
             Source(Text::wide(fmt)),
             &mut Args::new(args),
             &mut matches,

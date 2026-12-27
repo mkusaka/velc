@@ -6,7 +6,7 @@ use super::*;
 unsafe extern "C" fn vfwprintf(stream: *const c_void, fmt: *const i32, args: *const VaList) -> i32 {
     let (f, _guard) = unsafe { super::super::super::streams::locked(stream) };
     ws::formatted_wide(f, || {
-        let mut out = Out::new(Target::Stream(f));
+        let mut out = Out::new(Target::Stream(unsafe { Stream::new(f) }));
         match unsafe { wide_format(&mut out, Text::wide(fmt), &mut Args::new(args)) } {
             Ok(n) => n as i32,
             Err(e) => fail(e, -1),

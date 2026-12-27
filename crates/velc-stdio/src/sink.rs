@@ -3,7 +3,10 @@
 //! A C caller of `sprintf` does not say how long its array is, and one of
 //! `snprintf` may give a size that no object has. What it promises is a place for
 //! each element of the output and for the zero behind it, but not more than the
-//! size it gave. `Grant` is this promise. It gives each element once.
+//! size it gave. `Grant` is the right to these places. It gives each element once, and
+//! only one that is there: how many these are is known of a slice from the start, and
+//! of the array of a C caller piece by piece (`printed`), because the caller promises
+//! places for an output whose length only the printing tells.
 #![allow(
     clippy::extra_unused_type_parameters,
     clippy::len_zero,
@@ -11,11 +14,12 @@
 )] // as the verifier reads them
 use super::caller::{Cells, copy, head, put};
 #[cfg(verus_keep_ghost)]
-use super::caller::{holds, inside, place, width};
+use super::caller::{holds, inside, place, pointing, width};
 #[cfg(verus_keep_ghost)]
 use super::output_bounds::MAX;
 use super::output_bounds::{append, nul_at};
-use super::streams::{__errno_location, File, output, wide_streams};
+use super::reads::Stream;
+use super::streams::{__errno_location, output, wide_streams};
 use core::{marker::PhantomData, ptr};
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
@@ -33,31 +37,60 @@ pub(super) tracked struct Grant {}
 impl Grant {
     uninterp spec fn at<T>(self)->*mut T;
     uninterp spec fn cap<T>(self)->int;
+    /// As many places are there for certain.
+    uninterp spec fn size<T>(self)->int;
     uninterp spec fn next<T>(self)->int;
 }
 /// The array of a C caller.
 ///
 /// # Safety
-/// `at` is an array, aligned, with a place for each element of the output and for
-/// the zero behind it, but at most `cap`. They need not have a value, and nobody
-/// else uses them. If `cap` is zero, `at` is not used.
+/// `at` is an array with a place for each element of the output and for the zero
+/// behind it, but at most `cap`. They need not have a value, and nobody else uses them.
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn grant<T>(at:*mut T,cap:usize)->(r:Tracked<Grant>)
-    ensures r@.at::<T>()==at,r@.cap::<T>()==cap,r@.next::<T>()==0,
+    requires cap==0 || pointing(at),
+    ensures r@.at::<T>()==at,r@.cap::<T>()==cap,r@.size::<T>()==0,r@.next::<T>()==0,
 {
     let _=(at,cap);
     Tracked::assume_new()
 }
-/// The places of the next `n` elements of the output, or of the zero behind it. How
-/// long an output gets is not known, so the caller promises it for each piece.
+/// The elements of a slice, which are all there.
+/// # Safety
+/// The right does not know how long the slice is lent: its holder must not outlive that.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn whole<T>(data:&mut [T])->(r:(*mut T,Tracked<Grant>))
+    ensures
+        r.1@.at::<T>()==r.0,r.1@.cap::<T>()==old(data).len(),r.1@.size::<T>()==old(data).len(),
+        r.1@.next::<T>()==0,
+{
+    (data.as_mut_ptr(),Tracked::assume_new())
+}
+/// The promise of a C caller about the next `n` elements of the output, or about the zero
+/// behind it: the array has a place for them. This holds only for elements that the
+/// call does print. No proof here knows how long an output gets, so none can check it.
+/// All places that were given before have a value, so it is one piece at a time.
+#[verifier::external_body]
+proof fn printed<T>(tracked grant:&mut Grant,cells:Cells<T>,n:int)
+    requires
+        0<n,0<=old(grant).next::<T>(),old(grant).next::<T>()+n<=old(grant).cap::<T>(),
+        stored(cells,old(grant).at::<T>(),old(grant).next::<T>()),
+    ensures
+        final(grant).at::<T>()==old(grant).at::<T>(),final(grant).cap::<T>()==old(grant).cap::<T>(),
+        final(grant).next::<T>()==old(grant).next::<T>(),
+        final(grant).next::<T>()+n<=final(grant).size::<T>()<=final(grant).cap::<T>(),
+{
+    unimplemented!()
+}
+/// The next `n` places, which are there.
 #[verifier::external_body]
 #[inline(always)]
 fn claim<T>(Ghost(n):Ghost<int>,Tracked(grant):Tracked<&mut Grant>)->(r:Tracked<Cells<T>>)
-    requires 0<=n,old(grant).next::<T>()+n<=old(grant).cap::<T>(),
+    requires 0<=n,0<=old(grant).next::<T>(),old(grant).next::<T>()+n<=old(grant).size::<T>(),
     ensures
         final(grant).at::<T>()==old(grant).at::<T>(),final(grant).cap::<T>()==old(grant).cap::<T>(),
-        final(grant).next::<T>()==old(grant).next::<T>()+n,
+        final(grant).size::<T>()==old(grant).size::<T>(),final(grant).next::<T>()==old(grant).next::<T>()+n,
         n>0 ==> old(grant).at::<T>()@.addr+final(grant).next::<T>()*width::<T>()<=usize::MAX,
         r@.map.dom()==vstd::set_lib::set_int_range(old(grant).next::<T>(),final(grant).next::<T>()),
         forall |i:int| old(grant).next::<T>()<=i<final(grant).next::<T>() ==>
@@ -72,9 +105,10 @@ fn claim<T>(Ghost(n):Ghost<int>,Tracked(grant):Tracked<&mut Grant>)->(r:Tracked<
 #[verifier::external_body]
 #[inline(always)]
 fn others<T>(Tracked(grant):Tracked<Grant>)->(r:Tracked<Grant>)
-    requires 0<grant.next::<T>()<=grant.cap::<T>(),
+    requires 0<grant.next::<T>()<=grant.size::<T>(),
     ensures
-        r@.at::<T>()==place(grant.at::<T>(),grant.next::<T>()),r@.cap::<T>()==grant.cap::<T>()-grant.next::<T>(),r@.next::<T>()==0,
+        r@.at::<T>()==place(grant.at::<T>(),grant.next::<T>()),r@.cap::<T>()==grant.cap::<T>()-grant.next::<T>(),
+        r@.size::<T>()==grant.size::<T>()-grant.next::<T>(),r@.next::<T>()==0,
 {
     Tracked::assume_new()
 }
@@ -102,16 +136,19 @@ fn reach<T>(Ghost(at):Ghost<*mut T>,Ghost(n):Ghost<int>,Tracked(grant):Tracked<&
     Tracked(cells):Tracked<&mut Cells<T>>)
     requires
         0<n,old(grant).next::<T>()+n<=old(grant).cap::<T>(),old(grant).at::<T>()==at,
-        0<=old(grant).next::<T>(),stored(*old(cells),at,old(grant).next::<T>()),
+        0<=old(grant).next::<T>()<=old(grant).size::<T>()<=old(grant).cap::<T>(),
+        stored(*old(cells),at,old(grant).next::<T>()),
     ensures
         final(grant).at::<T>()==at,final(grant).cap::<T>()==old(grant).cap::<T>(),
         final(grant).next::<T>()==old(grant).next::<T>()+n,
+        final(grant).next::<T>()<=final(grant).size::<T>()<=final(grant).cap::<T>(),
         holds(*final(cells),at,final(grant).next::<T>()),
         forall |i:int| 0<=i<old(grant).next::<T>() ==> #[trigger] final(cells).map[i]==old(cells).map[i],
     opens_invariants none
     no_unwind
 {
     let ghost used=grant.next::<T>();
+    proof {if grant.size::<T>()<used+n {printed::<T>(grant,*cells,n);}}
     let Tracked(more)=claim::<T>(Ghost(n),Tracked(grant));
     proof {
         let tracked Cells{map}=more;
@@ -140,10 +177,11 @@ fn set_bytes(at:*mut u8,k:usize,b:u8,n:usize,Tracked(cells):Tracked<&mut Cells<u
 #[inline(always)]
 fn add_one<T>(at:*mut T,k:usize,v:T,Tracked(grant):Tracked<&mut Grant>,Tracked(cells):Tracked<&mut Cells<T>>)
     requires
-        0<1,old(grant).at::<T>()==at,old(grant).next::<T>()==k,k+1<=old(grant).cap::<T>(),stored(*old(cells),at,k as int),
+        old(grant).at::<T>()==at,old(grant).next::<T>()==k,k+1<=old(grant).cap::<T>(),
+        k<=old(grant).size::<T>()<=old(grant).cap::<T>(),stored(*old(cells),at,k as int),
     ensures
         final(grant).at::<T>()==at,final(grant).cap::<T>()==old(grant).cap::<T>(),final(grant).next::<T>()==k+1,
-        stored(*final(cells),at,k+1),
+        k+1<=final(grant).size::<T>()<=final(grant).cap::<T>(),stored(*final(cells),at,k+1),
         values(*final(cells),k+1)==values(*old(cells),k as int).push(v),
     opens_invariants none
     no_unwind
@@ -157,10 +195,11 @@ fn add_one<T>(at:*mut T,k:usize,v:T,Tracked(grant):Tracked<&mut Grant>,Tracked(c
 #[inline(always)]
 fn add_bytes(at:*mut u8,k:usize,from:&[u8],Tracked(grant):Tracked<&mut Grant>,Tracked(cells):Tracked<&mut Cells<u8>>)
     requires
-        0<from.len(),old(grant).at::<u8>()==at,old(grant).next::<u8>()==k,k+from.len()<=old(grant).cap::<u8>(),stored(*old(cells),at,k as int),
+        0<from.len(),old(grant).at::<u8>()==at,old(grant).next::<u8>()==k,k+from.len()<=old(grant).cap::<u8>(),
+        k<=old(grant).size::<u8>()<=old(grant).cap::<u8>(),stored(*old(cells),at,k as int),
     ensures
         final(grant).at::<u8>()==at,final(grant).cap::<u8>()==old(grant).cap::<u8>(),final(grant).next::<u8>()==k+from.len(),
-        stored(*final(cells),at,k+from.len()),
+        k+from.len()<=final(grant).size::<u8>()<=final(grant).cap::<u8>(),stored(*final(cells),at,k+from.len()),
         values(*final(cells),k+from.len())==values(*old(cells),k as int)+from@,
     opens_invariants none
     no_unwind
@@ -174,10 +213,11 @@ fn add_bytes(at:*mut u8,k:usize,from:&[u8],Tracked(grant):Tracked<&mut Grant>,Tr
 #[inline(always)]
 fn add_equal(at:*mut u8,k:usize,b:u8,n:usize,Tracked(grant):Tracked<&mut Grant>,Tracked(cells):Tracked<&mut Cells<u8>>)
     requires
-        0<n,old(grant).at::<u8>()==at,old(grant).next::<u8>()==k,k+n<=old(grant).cap::<u8>(),stored(*old(cells),at,k as int),
+        0<n,old(grant).at::<u8>()==at,old(grant).next::<u8>()==k,k+n<=old(grant).cap::<u8>(),
+        k<=old(grant).size::<u8>()<=old(grant).cap::<u8>(),stored(*old(cells),at,k as int),
     ensures
         final(grant).at::<u8>()==at,final(grant).cap::<u8>()==old(grant).cap::<u8>(),final(grant).next::<u8>()==k+n,
-        stored(*final(cells),at,k+n),
+        k+n<=final(grant).size::<u8>()<=final(grant).cap::<u8>(),stored(*final(cells),at,k+n),
         values(*final(cells),k+n)==values(*old(cells),k as int)+Seq::new(n as nat,|i:int| b),
     opens_invariants none
     no_unwind
@@ -193,7 +233,7 @@ impl<'a,T> Array<'a,T> {
     spec fn valid(self) -> bool {
         &&& self.grant@.at::<T>()==self.at
         &&& self.grant@.cap::<T>()==self.cap
-        &&& 0<=self.grant@.next::<T>()<=self.cap
+        &&& 0<=self.grant@.next::<T>()<=self.grant@.size::<T>()<=self.cap
         &&& stored(self.cells@,self.at,self.grant@.next::<T>())
     }
     /// What was put here.
@@ -205,6 +245,7 @@ impl<'a,T> Array<'a,T> {
     /// As for `grant`.
     #[inline(always)]
     pub(super) unsafe fn new(at:*mut T,cap:usize)->(r:Self)
+        requires cap==0 || pointing(at),
         ensures r.most()==cap,r.all()==Seq::<T>::empty(),
     {
         let grant=unsafe{grant::<T>(at,cap)};
@@ -216,13 +257,17 @@ impl<'a,T> Array<'a,T> {
         r
     }
     /// All of a slice.
-    #[verifier::external_body]
     #[inline(always)]
     pub(super) fn over(data:&'a mut [T])->(r:Self)
         ensures r.most()==old(data).len(),r.all()==Seq::<T>::empty(),
     {
-        // SAFETY: nobody else uses the slice during `'a`.
-        unsafe{Self::new(data.as_mut_ptr(),data.len())}
+        let cap=data.len();
+        // SAFETY: the array keeps the right to itself, and `life` lends the slice as long.
+        let (at,Tracked(mut grant))=unsafe {whole(data)};
+        let cells=claim::<T>(Ghost(0),Tracked(&mut grant));
+        let r=Self{at,cap,grant:Tracked(grant),cells,life:PhantomData};
+        proof {assert(r.all()=~=Seq::<T>::empty());}
+        r
     }
     #[inline(always)]
     pub(super) fn cap(&self)->(r:usize)
@@ -357,35 +402,35 @@ impl<'a> Array<'a,i32> {
     }
 }
 
-/// The bytes go to a stream, whose lock this thread has.
+/// The bytes go to the stream.
 #[verifier::external_body]
 #[inline(always)]
-fn send(f:&File,s:&[u8])
+fn send(f:&mut Stream<'_>,s:&[u8])
     opens_invariants none
     no_unwind
 {
-    output(f,s.as_ptr(),s.len());
+    output(f.file(),s.as_ptr(),s.len());
 }
 /// A character, in the encoding of the stream.
 #[verifier::external_body]
 #[inline(always)]
-fn send_wide(f:&File,c:i32)
+fn send_wide(f:&mut Stream<'_>,c:i32)
     opens_invariants none
     no_unwind
 {
-    wide_streams::put(f,c);
+    wide_streams::put(f.file(),c);
 }
 /// Whether a write failed.
 #[verifier::external_body]
 #[inline(always)]
-fn broken(f:&File)->bool
+fn broken(f:&Stream<'_>)->bool
     opens_invariants none
     no_unwind
-{f.failed()}
+{f.file().failed()}
 /// Whether the stream has a buffer that it writes to.
 #[verifier::external_body]
 #[inline(always)]
-fn started(f:&File)->bool {f.writes()}
+fn started(f:&Stream<'_>)->bool {f.file().writes()}
 /// The error number of this thread.
 #[verifier::external_body]
 #[inline(always)]
@@ -601,8 +646,8 @@ impl<'a> Out<'a> {
     }
     /// The stream that gets the output.
     #[inline(always)]
-    pub(super) fn stream(&self)->Option<&'a File> {
-        match &self.target {Target::Stream(f)=>Some(*f),_=>None}
+    pub(super) fn stream(&self)->Option<&Stream<'a>> {
+        match &self.target {Target::Stream(f)=>Some(f),_=>None}
     }
     #[inline(always)]
     pub(super) fn repeat(&mut self,b:u8,n:usize)->(r:Result<(),i32>)
@@ -725,6 +770,6 @@ impl<'a> Out<'a> {
 pub(super) enum Target<'a> {
     Buffer(Array<'a,u8>),
     Wide(Array<'a,i32>),
-    Stream(&'a File),
+    Stream(Stream<'a>),
 }
 }

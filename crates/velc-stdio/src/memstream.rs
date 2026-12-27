@@ -3,7 +3,7 @@
 use super::*;
 use crate::buffer::{Bytes, at, copy_within, store, valued, zero};
 #[cfg(verus_keep_ghost)]
-use crate::buffer::{part, stays};
+use crate::buffer::{part, reachable, stays};
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::Dealloc;
@@ -71,6 +71,7 @@ impl Fixed {
     /// # Safety
     /// The stream alone uses all of them.
     unsafe fn new(data: *mut u8, cap: usize, len: usize, at_end: bool) -> (r: Self)
+        requires reachable(data, 0, cap as int),
         ensures
             r.cap <= cap, cap <= LIMIT && len <= cap ==> r.cap == cap && r.len == len,
             r.pos == if at_end { r.len } else { 0 },
@@ -171,6 +172,7 @@ impl Fixed {
                 let (low, to) = (self.data@.addr as int, self.data@.addr + self.pos);
                 part(self.bytes@, self.data, low, low + self.cap, to, n as int);
                 stays(self.bytes@, self.data, low, low + self.cap, to, to + n);
+                assert(from.holds(p as *mut u8, p@.addr as int, p@.addr + n));
             }
             // SAFETY: the bytes from the position to the end of the memory.
             unsafe { copy_within(p, at(self.data, self.pos), n, Tracked(from), Tracked(self.bytes.borrow_mut())) };

@@ -293,11 +293,11 @@ units = {
         "": "supported_sig errno kernel_flags min_alt_stack userspace_flags stack_error mask_for_abort legacy_bit restart_edit mask_operation pause_word previous_hold",
     }),
     "stdio": (700, {
-        "sink": ("reach add_one add_bytes add_equal Array::new Array::cap Array::push Array::rest Array::store Array::store_equal "
+        "sink": ("reach add_one add_bytes add_equal Array::new Array::over Array::cap Array::push Array::rest Array::store Array::store_equal "
                  "Array::widen Array::widen_equal Target::room Target::is_stream Target::put_bytes Target::put_unit Target::put_equal "
                  "Out::limit Out::new Out::len Out::bytes Out::piece Out::unit Out::repeat Out::flood Out::fill Out::admits Out::release Out::terminate"),
         "stdio": ("Spec::read Spec::pad_word Spec::sign Spec::integer Spec::field numbered given_precision is_float format word plan write"),
-        "stdio::arguments": "Args::distant fits_pointer message save_count",
+        "stdio::arguments": "Args::distant fits_pointer fits_wide units message save_count",
         "reads": "wider longer moved enlarge take Stream::next Stream::unread add_buffered add_byte read_delimited read_block",
         "stdio::monetary": "mon_width dim flags directive fill",
         "fragments": "leading_group next_group zero_groups aligned_rest",
@@ -362,7 +362,7 @@ conjured = {
     ("regex", "heap"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
     ("alloc", "allocator"): 3, ("iconv", "standalone"): 1, ("alloc", "block"): 1, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
     ("stdio", "buffer"): 2, ("caller", "lib"): 7, ("scan", "text"): 2, ("dup", "standalone"): 1,
-    ("stdio", "memstream"): 1, ("stdio", "sink"): 3, ("stdio", "reads"): 1, ("stdio", "narrow_wide"): 2, ("stdio", "wide_print"): 2,
+    ("stdio", "memstream"): 1, ("stdio", "sink"): 4, ("stdio", "reads"): 1, ("stdio", "narrow_wide"): 2, ("stdio", "wide_print"): 2,
     ("cat", "standalone"): 2, ("accounts", "records"): 1,
     ("ldso", "tables"): 3, ("ldso", "records"): 5, ("ldso", "shelf"): 2, ("ldso", "mapping"): 1,
     ("ldso", "stores"): 2, ("ldso", "audit"): 1,
@@ -494,26 +494,26 @@ trust = {
                           "kernel_writev", "Reader", "call", "lent"},
     ("stdio", "memstream"): {"allocate", "resize"},
     # The array of a printf, memset, the stream behind it, and errno.
-    ("stdio", "sink"): {"Grant", "grant", "claim", "others", "over", "set_bytes", "send", "send_wide", "broken", "started", "last_error"},
+    ("stdio", "sink"): {"Grant", "grant", "whole", "printed", "claim", "others", "set_bytes", "send", "send_wide", "broken", "started", "last_error"},
     ("stdio", "stdio"): {"double", "long_double", "address"},  # floating output, and the number of an address
     # The argument list, strerror, and bytes that have a value as a slice.
     ("stdio", "arguments"): {"Args", "again", "int", "word", "pointer", "double_bits", "long_double_bits", "error_text", "promised"},
     # The wide string of %ls and the multibyte one of %s, each while the precision asks
     # for more; wctomb, mbrtowc, wcrtomb, btowc, strchr and wcschr; errno; and
     # numbers on their way to a stream.
-    ("stdio", "narrow_wide"): {"Letters", "letters", "letter", "write_char", "last_error"},
+    ("stdio", "narrow_wide"): {"locale", "Letters", "letters", "letter", "write_char", "last_error"},
     # The block of a line, realloc, and the stream: ungetc, flags and errno, the backend.
     ("stdio", "reads"): {"Block", "block", "resize", "Stream", "new", "buffer", "underflow", "refuse", "to_read", "pull"},
     # iswspace, wctomb and errno; the stream or string of a wide scanf and the scanner of
     # numbers; the blocks of its %m.
-    ("stdio", "wide_scan"): {"space", "encode", "no_memory", "Input", "get", "unget", "number", "Block", "enlarge", "give_back"},
+    ("stdio", "wide_scan"): {"space", "encode", "no_memory", "Input", "new", "get", "unget", "number", "Block", "enlarge", "give_back"},
     # wctomb, and the locked stream.
     ("stdio", "wide_streams"): {"encode", "write_piece", "is_utf", "next"},
     ("stdio", "pos_printf"): {"has_dollar"},
-    ("stdio", "wide_print"): {"Letters", "letters", "letter", "single", "decode", "encodable", "widened", "array", "collected",
+    ("stdio", "wide_print"): {"Letters", "letters", "letter", "single", "decode", "encodable", "widened", "collected",
                               "no_pointer", "null_text"},
     ("stdio", "wide_positional"): {"has_dollar"},
-    ("stdio", "output_bounds"): {"ExFile", "buffer_of", "read_char"},
+    ("stdio", "output_bounds"): {"ExFile"},
     ("wintparse", "standalone"): {"store_errno"},
     ("intparse", "standalone"): {"store_errno"},
     # What musl takes for granted as well: the tables of a mapped object, records
