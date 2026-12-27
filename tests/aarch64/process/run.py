@@ -17,6 +17,7 @@ import json
 import os
 import pathlib
 import platform
+import shutil
 import subprocess
 import tempfile
 
@@ -63,6 +64,18 @@ LAYOUTS = {
 }
 
 
+def linker(option):
+    lld = option.startswith("LLD")
+    option = option.removeprefix("LLD")
+    return ["-fuse-ld=lld"] * lld + ([f"-Wl,{option}"] if option else [])
+
+
+# Two writable segments, and headers in a segment that is not executable.
+if shutil.which("ld.lld"):
+    LAYOUTS = {k: v + ["LLD" + o for o in ("", "-z,norelro", "--pack-dyn-relocs=relr", "-z,separate-loadable-segments", "-O2,--icf=all,-s", "--no-rosegment")]
+               for k, v in LAYOUTS.items()}
+
+
 def layouts(work, musl, velc):
     """Programs that differ only in linker options."""
     rows = {}
@@ -72,7 +85,7 @@ def layouts(work, musl, velc):
             for option in options:
                 ends = ([lib / "crti.o"], [lib / "crtn.o"]) if side == "musl" else ([], [])
                 exe = work / "layout"
-                cc("gcc", *mode, *([f"-Wl,{option}"] if option else []), "-nostdlib", "-o", exe, lib / start, *ends[0],
+                cc("gcc", *mode, *linker(option), "-nostdlib", "-o", exe, lib / start, *ends[0],
                    work / "plain.o", "-Wl,--start-group", lib / "libc.a", "-lgcc", "-lgcc_eh", "-Wl,--end-group", *ends[1])
                 rows.setdefault(f"layout {kind} {option or 'default'}", {})[side] = run([exe], "print", work)
     return rows
