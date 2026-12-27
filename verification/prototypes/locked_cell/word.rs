@@ -18,12 +18,12 @@ pub(crate) struct Word(AtomicI32);
 pub(crate) tracked struct Right { alone: NoCopy }
 
 impl Right {
-    pub(crate) uninterp spec fn id(&self) -> int;
-    pub(crate) uninterp spec fn free(&self) -> bool;
+    pub uninterp spec fn id(&self) -> int;
+    pub uninterp spec fn free(&self) -> bool;
 }
 
 impl Word {
-    pub(crate) uninterp spec fn id(&self) -> int;
+    pub uninterp spec fn id(&self) -> int;
 
     #[verifier::external_body]
     pub(crate) const fn new() -> (r: (Self, Tracked<Right>))
