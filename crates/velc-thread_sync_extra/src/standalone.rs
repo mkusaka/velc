@@ -245,7 +245,7 @@ fn look(a: &AtomicU32, Tracked(inv): Tracked<&SharedCrowd>) -> (r: (u32, Tracked
     let s;
     let tracked past;
     open_atomic_invariant!(inv => c => {
-        s = unsigned::recalled(a, Ghost(2), Tracked(&c.word));
+        s = unsigned::recalled(a, Tracked(&c.word));
         proof { past = if s == 2 { recall(&c, inv.constant(), 2) } else { c.history.remember(0) }; }
     });
     (s, Tracked(past))

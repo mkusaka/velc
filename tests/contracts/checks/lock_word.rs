@@ -32,7 +32,7 @@ macro_rules! word_check {
                         }
                         Err(v) => ensure!(v == now),
                     },
-                    _ => ensure!($module::recalled(&a, ghost(), tracked()) == now),
+                    _ => ensure!($module::recalled(&a, tracked()) == now),
                 }
                 ensure!(a.load(Relaxed) == now);
             }

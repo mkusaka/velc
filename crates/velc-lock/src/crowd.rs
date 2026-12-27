@@ -48,6 +48,8 @@ impl InvariantPredicate<CrowdNames, CrowdState> for CrowdRule {
         &&& s.history.now() == crowd(k, s)
         &&& calm(crowd(k, s))
         &&& recorded(k, s.word, s.history.all())
+        // So who finds with an acquire that it is done has evidence for it.
+        &&& forall|v: int| #[trigger] s.word.relaxed().contains(v) ==> !(k.view)(v).done
         // A kernel without private futexes puts nobody to sleep.
         &&& !understood(k.flag) ==> s.queue@.asleep == 0
     }
@@ -68,7 +70,7 @@ pub open spec fn was(k: CrowdNames, past: Past<Crowd>, now: Meaning) -> bool {
 /// A new lock: nobody uses it and nobody sleeps.
 pub proof fn open_crowd(tracked word: Permission, tracked queue: Queue, view: spec_fn(int) -> Meaning) -> (tracked out: SharedCrowd)
     requires
-        view(word.value()) == unused(), word.past() == set![word.value()],
+        view(word.value()) == unused(), word.past() == set![word.value()], word.relaxed() == Set::<int>::empty(),
         queue@ == (Line { at: word.id(), flag: queue@.flag, asleep: 0, woken: 0 }),
     ensures
         out.constant().word == word.id(), out.constant().flag == queue@.flag, out.constant().view == view,
@@ -85,6 +87,12 @@ pub proof fn open_crowd(tracked word: Permission, tracked queue: Queue, view: sp
 pub open spec fn crowd_same_but_word(a: CrowdState, b: CrowdState) -> bool {
     b == CrowdState { word: b.word, ..a } && b.word.id() == a.word.id()
         && b.word.past() == a.word.past().insert(b.word.value())
+        && (forall|v: int| #[trigger] b.word.relaxed().contains(v) ==> a.word.relaxed().contains(v) || v == b.word.value())
+}
+
+/// A write that says that all is done has to release.
+pub open spec fn declared(k: CrowdNames, word: Permission) -> bool {
+    (k.view)(word.value()).done ==> !word.relaxed().contains(word.value())
 }
 
 /// Only the kernel's line may differ, as after a futex call.
@@ -99,7 +107,7 @@ proof fn follow_crowd(tracked s: &mut CrowdState, tracked share: Share, k: Crowd
     requires
         CrowdRule::inv(k, before), old(s).book == before.book, old(s).history == before.history,
         crowd_same_but_word(before, *old(s)) || crowd_same_but_queue(before, *old(s)),
-        share.has(k.book, had),
+        share.has(k.book, had), within(had, totals(before.book)) ==> declared(k, old(s).word),
         within(had, totals(before.book)) ==> {
             let next = Crowd { now: (k.view)(old(s).word.value()), asleep: old(s).queue@.asleep, all: total.all };
             &&& sum(total, had) == sum(totals(before.book), gets)
@@ -148,7 +156,7 @@ pub proof fn on_enter(tracked s: &mut CrowdState, tracked share: Share, k: Crowd
 pub proof fn on_exit(tracked s: &mut CrowdState, tracked share: Share, k: CrowdNames, before: CrowdState, alone: bool)
     -> (tracked out: Share)
     requires
-        CrowdRule::inv(k, before), crowd_same_but_word(before, *old(s)), share.has(k.book, part(alone)),
+        CrowdRule::inv(k, before), crowd_same_but_word(before, *old(s)), share.has(k.book, part(alone)), declared(k, old(s).word),
         ({
             let (a, b) = ((k.view)(before.word.value()), (k.view)(old(s).word.value()));
             let left = if alone { 0nat } else { (a.held - 1) as nat };

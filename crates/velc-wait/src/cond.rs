@@ -37,7 +37,7 @@ use super::{
         ledger::*,
         open_atomic_invariant_in_proof,
         shared::{owing, owner},
-        word::{changed, log},
+        word::{changed, log, noted},
     },
     queue::apart,
     seen::{Present, able, came, gets, gives, moored, present, wider},
@@ -118,7 +118,7 @@ fn store_at(p: *mut AtomicU32, new: u32, order: Ordering, Tracked(_room): Tracke
     requires _room.ptr() == p, _room.is_init(), unsigned::id(&_room.value()) == old(w).id(), log(*old(w)).len() == 1,
         order is Release,
     ensures
-        final(w).id() == old(w).id(), changed(*old(w), *final(w), new as int), wider(*old(_eyes), *final(_eyes)), moored(*final(_eyes)),
+        final(w).id() == old(w).id(), changed(*old(w), *final(w), new as int), noted(*old(w), *final(w), order), wider(*old(_eyes), *final(_eyes)), moored(*final(_eyes)),
     opens_invariants none
     no_unwind
 {
@@ -133,7 +133,7 @@ fn store_at(p: *mut AtomicU32, new: u32, order: Ordering, Tracked(_room): Tracke
 #[inline(always)]
 fn subtract_at(p: *mut AtomicU32, order: Ordering, Tracked(_room): Tracked<&PointsTo<AtomicU32>>, Tracked(w): Tracked<&mut Permission>) -> (r: u32)
     requires _room.ptr() == p, _room.is_init(), unsigned::id(&_room.value()) == old(w).id(), old(w).value() > 0, gives(order) && gets(order),
-    ensures final(w).id() == old(w).id(), r == old(w).value(), changed(*old(w), *final(w), r - 1),
+    ensures final(w).id() == old(w).id(), r == old(w).value(), changed(*old(w), *final(w), r - 1), noted(*old(w), *final(w), order),
     opens_invariants none
     no_unwind
 {
@@ -199,7 +199,7 @@ impl Turns for Visitor<'_> {
         let tracked mut memory = None;
         let seen;
         open_atomic_invariant!(inv => c => {
-            seen = unsigned::recalled(self.word, Ghost(0), Tracked(&c.word));
+            seen = unsigned::recalled(self.word, Tracked(&c.word));
             proof {
                 if seen == 0 {
                     memory = Some(on_open(&mut c, mine.tracked_take(), inv.constant()));

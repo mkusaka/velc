@@ -152,20 +152,20 @@ crates/velc-lock/src/locked.rs:Locked::new	common	87ad5b21ff5f	random/locked_sta
 crates/velc-lock/src/locked.rs:Locked::open	common	28f8b9bc2e82	random/locked_state	
 crates/velc-lock/src/proof.rs:live_signed	common	a59b7bbe8e91		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-lock/src/proof.rs:live_unsigned	common	d8a9e81767c8		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-lock/src/seen.rs:add_one	common	f55791493547	wait/seen_word	
+crates/velc-lock/src/seen.rs:add_one	common	5af72bdd6b5e	wait/seen_word	
 crates/velc-lock/src/seen.rs:comer	common	a23b8d094e75		only ghost state: there is no code
-crates/velc-lock/src/seen.rs:exchange	common	c6ea26992162	wait/seen_word	
-crates/velc-lock/src/seen.rs:exchange_weak	common	30ea40065aa3	wait/seen_word	
-crates/velc-lock/src/seen.rs:latest	common	03efbaf5c40c	wait/seen_word	
+crates/velc-lock/src/seen.rs:exchange	common	f02e46d8a359	wait/seen_word	
+crates/velc-lock/src/seen.rs:exchange_weak	common	10ebadf1fa9c	wait/seen_word	
+crates/velc-lock/src/seen.rs:latest	common	fcfcd700b7de	wait/seen_word	
 crates/velc-lock/src/seen.rs:read	common	4294747ebe21	wait/seen_word	
-crates/velc-lock/src/seen.rs:subtract_one	common	3289e0f6d5d6	wait/seen_word	
-crates/velc-lock/src/seen.rs:swap	common	82f9d644686d	wait/seen_word	
-crates/velc-lock/src/seen.rs:write	common	28c858a9681d	wait/seen_word	
+crates/velc-lock/src/seen.rs:subtract_one	common	a3b51c189582	wait/seen_word	
+crates/velc-lock/src/seen.rs:swap	common	363f459f92df	wait/seen_word	
+crates/velc-lock/src/seen.rs:write	common	225463690434	wait/seen_word	
 crates/velc-lock/src/vm.rs:words	common	e269eb54bc74	wait/vm_words	
-crates/velc-lock/src/word.rs:word!::$module::exchange	common	95f57b896e17	allocator/signed_word allocator/unsigned_word	
-crates/velc-lock/src/word.rs:word!::$module::exchange_weak	common	b71275fa6216	allocator/signed_word allocator/unsigned_word	
-crates/velc-lock/src/word.rs:word!::$module::recalled	common	9ca0cd4a03f4	allocator/signed_word allocator/unsigned_word	
-crates/velc-lock/src/word.rs:word!::$module::swap	common	20bc11b1e6fc	allocator/signed_word allocator/unsigned_word	
+crates/velc-lock/src/word.rs:word!::$module::exchange	common	59a8318e508f	allocator/signed_word allocator/unsigned_word	
+crates/velc-lock/src/word.rs:word!::$module::exchange_weak	common	6aee1f8a4d2f	allocator/signed_word allocator/unsigned_word	
+crates/velc-lock/src/word.rs:word!::$module::recalled	common	f36e9edaa1ea	allocator/signed_word allocator/unsigned_word	
+crates/velc-lock/src/word.rs:word!::$module::swap	common	3b35611a3c6c	allocator/signed_word allocator/unsigned_word	
 crates/velc-mb/src/wide16_aarch64.rs:odd_marks	aarch64	5d93e5edfd21	mb/marks_of_odd_bytes	
 crates/velc-mb/src/wide16_aarch64.rs:widen	aarch64	786172b19156	mb/widen_16	
 crates/velc-mb/src/wide16_aarch64.rs:widen4	aarch64	82cd2d7d2824	mb/widen_two_4	
@@ -456,8 +456,8 @@ crates/velc-tsd/src/standalone.rs:Place::value	common	ef3a5de8ce32	tsd/own_slots
 crates/velc-tsd/src/standalone.rs:owner	common	8068cdeae560	tsd/owners	
 crates/velc-tsd/src/standalone.rs:place	common	1e4cbf0c3300	tsd/own_slots	
 crates/velc-tsd/src/standalone.rs:set_owner	common	909a353046e3	tsd/owners	
-crates/velc-wait/src/cond.rs:store_at	common	ff257c65e748	wait/words_of_a_waiter	
-crates/velc-wait/src/cond.rs:subtract_at	common	0f3c7720f228	wait/words_of_a_waiter	
+crates/velc-wait/src/cond.rs:store_at	common	f5bac4e4c878	wait/words_of_a_waiter	
+crates/velc-wait/src/cond.rs:subtract_at	common	c43ff4683364	wait/words_of_a_waiter	
 crates/velc-wait/src/gate.rs:live	common	29d7cfcfd463	wait/condition_edges	
 crates/velc-wait/src/normal.rs:address	common	b6a38c47ff7c	wait/mutex_word	
 crates/velc-wait/src/normal.rs:forget	common	2081de149eb1	wait/robust_list wait/pi_forget	

@@ -36,7 +36,9 @@
 #![allow(dead_code)]
 use super::proof::word::Permission;
 #[cfg(verus_keep_ghost)]
-use super::proof::word::{changed, log, unsigned};
+use super::proof::word::{changed, log, noted, unsigned};
+#[cfg(verus_keep_ghost)]
+pub use super::proof::word::{gets, gives};
 use core::sync::atomic::{AtomicU32, Ordering, Ordering::*};
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
@@ -157,13 +159,10 @@ pub open spec fn richer(a: Permission, b: Permission) -> bool {
     forall|w: int| #[trigger] carries(b, w) >= carries(a, w)
 }
 
-pub open spec fn gives(order: Ordering) -> bool { order is Release || order is AcqRel || order is SeqCst }
-pub open spec fn gets(order: Ordering) -> bool { order is Acquire || order is AcqRel || order is SeqCst }
-
 /// What a read-modify-write with this order does to both. The thread has seen its own
 /// write.
 pub open spec fn passes(a: Permission, b: Permission, before: Eyes, after: Eyes, order: Ordering) -> bool {
-    &&& richer(a, b) && wider(before, after) && after.sees(a.id()) >= log(a).len()
+    &&& richer(a, b) && noted(a, b, order) && wider(before, after) && after.sees(a.id()) >= log(a).len()
     &&& gives(order) ==> forall|w: int| #[trigger] carries(b, w) >= before.sees(w)
     &&& gets(order) ==> forall|w: int| #[trigger] after.sees(w) >= carries(b, w)
     &&& forall|w: int| #[trigger] after.adrift(w) ==> !gives(order) && w != a.id() && before.adrift(w)
@@ -298,7 +297,7 @@ pub(crate) fn write(a: &AtomicU32, new: u32, order: Ordering, Tracked(p): Tracke
         old(p).id() == unsigned::id(a), old(eyes).sees(old(p).id()) >= log(*old(p)).len() - 1,
         order is Release,
     ensures
-        final(p).id() == old(p).id(), changed(*old(p), *final(p), new as int),
+        final(p).id() == old(p).id(), changed(*old(p), *final(p), new as int), noted(*old(p), *final(p), order),
         wider(*old(eyes), *final(eyes)), final(eyes).sees(old(p).id()) >= log(*old(p)).len(),
         moored(*final(eyes)), forall|w: int| #[trigger] carries(*final(p), w) >= old(eyes).sees(w),
     opens_invariants none

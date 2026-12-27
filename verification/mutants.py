@@ -352,6 +352,20 @@ ROWS = [
     spin_give_back(a, Tracked(inv), Tracked(holder), one);
     spin_give_back(a, Tracked(inv), Tracked(holder), two);
 }"""),
+    # "Done" without a release, and evidence from a value that a relaxed exchange wrote.
+    ("thread_sync_extra", "standalone.rs", "leave_once", "swap(a, new, Release,", "swap(a, new, Relaxed,"),
+    ("thread_sync_extra", "standalone.rs", None, "", """fn announced(a: &AtomicU32, Tracked(inv): Tracked<&SharedCrowd>) -> (r: (u32, Tracked<Past<Crowd>>))
+    requires of_crowd(a, inv, once_meaning(), 128),
+    ensures r.0 == 3 ==> r.1@.id() == inv.constant().history && r.1@.state().now.mark,
+{
+    let s;
+    let tracked past;
+    open_atomic_invariant!(inv => c => {
+        s = unsigned::recalled(a, Tracked(&c.word));
+        proof { past = if s == 3 { recall(&c, inv.constant(), 3) } else { c.history.remember(0) }; }
+    });
+    (s, Tracked(past))
+}"""),
     # The function of the caller runs in a thread that was not chosen, or that has the
     # share of another control.
     ("thread_sync_extra", "standalone.rs", None, "", """fn not_chosen(p: *mut AtomicU32, init: Init)

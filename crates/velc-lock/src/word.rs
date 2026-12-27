@@ -39,7 +39,7 @@ macro_rules! word {
                 requires old(p).id() == id(a),
                 ensures
                     final(p).id() == old(p).id(),
-                    r is Ok ==> old(p).value() == from && changed(*old(p), *final(p), to as int),
+                    r is Ok ==> old(p).value() == from && changed(*old(p), *final(p), to as int) && noted(*old(p), *final(p), order),
                     r is Err ==> *final(p) == *old(p) && r->Err_0 != from,
                 opens_invariants none
                 no_unwind
@@ -56,7 +56,7 @@ macro_rules! word {
                 requires old(p).id() == id(a),
                 ensures
                     final(p).id() == old(p).id(),
-                    r is Ok ==> old(p).value() == from && changed(*old(p), *final(p), to as int),
+                    r is Ok ==> old(p).value() == from && changed(*old(p), *final(p), to as int) && noted(*old(p), *final(p), order),
                     r is Err ==> *final(p) == *old(p),
                 opens_invariants none
                 no_unwind
@@ -69,7 +69,9 @@ macro_rules! word {
             #[inline(always)]
             pub fn swap(a: &$atomic, new: $value, order: Ordering, Tracked(p): Tracked<&mut Permission>) -> (r: $value)
                 requires old(p).id() == id(a),
-                ensures final(p).id() == old(p).id(), r == old(p).value(), changed(*old(p), *final(p), new as int),
+                ensures
+                    final(p).id() == old(p).id(), r == old(p).value(), changed(*old(p), *final(p), new as int),
+                    noted(*old(p), *final(p), order),
                 opens_invariants none
                 no_unwind
             {
@@ -84,15 +86,15 @@ macro_rules! word {
                 a.load(Ordering::Relaxed)
             }
 
-            /// The same, as evidence for one value that only releases write.
-            /// This load is an acquire, so if it finds that value, the write
-            /// comes before the load in every order of events.
+            /// The same, as evidence that the word had the value, if no write without a
+            /// release ever put it there. This load is an acquire, so the write that it
+            /// finds comes before it in every order of events.
             #[verifier::external_body]
             #[verifier::atomic]
             #[inline(always)]
-            pub fn recalled(a: &$atomic, _released: Ghost<$value>, Tracked(p): Tracked<&Permission>) -> (r: $value)
+            pub fn recalled(a: &$atomic, Tracked(p): Tracked<&Permission>) -> (r: $value)
                 requires p.id() == id(a),
-                ensures r == _released@ ==> p.past().contains(r as int),
+                ensures !p.relaxed().contains(r as int) ==> p.past().contains(r as int),
                 opens_invariants none
                 no_unwind
             {
@@ -125,6 +127,17 @@ impl Permission {
     pub uninterp spec fn value(self) -> int;
     /// All values that the word had, with the present one.
     pub uninterp spec fn past(self) -> Set<int>;
+    /// The values among them that a write without a release put there. A thread that finds
+    /// one of them knows nothing about when that was.
+    pub uninterp spec fn relaxed(self) -> Set<int>;
+}
+
+pub open spec fn gives(order: Ordering) -> bool { order is Release || order is AcqRel || order is SeqCst }
+pub open spec fn gets(order: Ordering) -> bool { order is Acquire || order is AcqRel || order is SeqCst }
+
+/// What a write with this order, after which the word has the value of `b`, does to `relaxed`.
+pub open spec fn noted(a: Permission, b: Permission, order: Ordering) -> bool {
+    b.relaxed() == if gives(order) { a.relaxed() } else { a.relaxed().insert(b.value()) }
 }
 
 /// All values that were written to the word, in their order.

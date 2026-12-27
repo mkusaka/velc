@@ -104,6 +104,8 @@ impl InvariantPredicate<BellNames, BellState> for BellRule {
         let t = totals(s.book);
         &&& s.word.id() == k.word && word_at(k.at as usize) == k.word
         &&& s.queue@.at == k.word && s.queue@.flag == 128
+        // Who opens the door releases, so the thread that finds it open has evidence for it.
+        &&& !s.word.relaxed().contains(0)
         &&& kept(s.book, k.book)
         // The thread has its right, or it is in the kernel, or it is gone.
         &&& t.taken + t.sole + s.queue@.asleep + s.queue@.woken == if s.room is Some { 1nat } else { 0 }
@@ -141,7 +143,7 @@ pub tracked struct Cell {
 pub open spec fn cell(c: Cell, a: &AtomicU32, at: *mut AtomicU32, value: int) -> bool {
     &&& c.room.ptr() == at && c.room.is_init() && c.room.value() == *a
     &&& c.word.id() == unsigned::id(a) && word_at(at as usize) == c.word.id()
-    &&& c.word.value() == value && c.word.past() == set![value] && log(c.word).len() == 1
+    &&& c.word.value() == value && c.word.past() == set![value] && log(c.word).len() == 1 && c.word.relaxed() == Set::<int>::empty()
     &&& c.queue@ == (Line { at: c.word.id(), flag: 128, asleep: 0, woken: 0 })
 }
 
@@ -181,7 +183,7 @@ pub proof fn open_bell(tracked c: Cell, a: &AtomicU32, at: *mut AtomicU32, up: b
 }
 
 pub open spec fn same_but_word(a: BellState, b: BellState) -> bool {
-    b == BellState { word: b.word, ..a } && b.word.id() == a.word.id()
+    b == BellState { word: b.word, ..a } && b.word.id() == a.word.id() && b.word.relaxed() == a.word.relaxed()
 }
 
 pub open spec fn same_but_queue(a: BellState, b: BellState) -> bool {
