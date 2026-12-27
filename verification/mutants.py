@@ -1454,6 +1454,21 @@ X86_64_ROWS = [
 ]
 # Code that only exists on AArch64.
 AARCH64_ROWS = [
+    # Behind the terminator nothing is read, and no more is given back than was read.
+    ("strtod", "numeral.rs", "get", "self.pos+=1;", "self.pos+=2;"),
+    ("strtod", "numeral.rs", "get", "let c=self.source.at(self.pos);", "let c=self.source.at(self.pos+1);"),
+    ("strtod", "numeral.rs", "unget", "requires 1<=old(self).pos<=", "requires old(self).pos<="),
+    ("strtod", "numeral.rs", "next", "if c!=0 {self.at+=1;}", "self.at+=1;"),
+    ("strtod", "numeral.rs", "same", "requires letter!=32", "requires true"),
+    ("strtod", "numeral.rs", "exponent", "if y<i64::MAX/100 {", "if y<i64::MAX/9 {"),
+    ("strtod", "numeral.rs", "exponent", "let Some(d)=dec(c) else {break;};", "let d=(c&7) as u32;"),
+    ("strtod", "numeral.rs", "decimal", "used<2*WORD_DIGITS {", "used<2*WORD_DIGITS+1 {"),
+    ("strtod", "numeral.rs", "decimal", "        f.reject();\n        return Number::Invalid;", "        f.unget();\n        f.unget();\n        return Number::Invalid;"),
+    ("strtod", "numeral.rs", "hexadecimal", "if gotrad {f.unget();}", "f.unget();f.unget();"),
+    ("strtod", "numeral.rs", "hex", "(c-87) as u32", "(c-86) as u32"),
+    ("strtod", "numeral.rs", "spell", "if i==N {return N;}", ""),
+    ("strtod", "numeral.rs", "read", "while i>3\n", "while i>0\n"),
+    ("strtod", "numeral.rs", "read", "let mut length=1usize;", "let mut length=4usize;"),
     # Two windows of the machine do not copy more than 16 bytes, and a group is only
     # loaded near an element of the array: an array without elements says of no address
     # that it can be loaded.
