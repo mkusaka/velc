@@ -118,7 +118,7 @@ units = {
     "pow": (15, {"": "split_mask log_slot exp_slot extreme sign parity log_window y_exception neg_odd exp_range"}),
     "atan": (12, {"": "classify_atan quadrant ratio_regime atan2_route", "atan32":"split32 angle_route quadrant flip"}),
     "wctype": (28, {"": "route advance mid btow wtob bit shifted direction find", "case_strings": "fold_delta match_step more_same"}),
-    "wmem": (35, {"": "span first cmp uniform fill"}),
+    "wmem": (73, {"": "span first cmp uniform fill wmemchr wmemcmp"}),
     "tmpfile": (4, {"": "error remove_dir proc_retry close_owned"}),
     "regex": (83, {
         "heap": "obtain resize release elements byte bytes array at fresh give_back write read",
@@ -629,6 +629,7 @@ def check_source(prefix):
                 funcs = [name for _, name in pairs]
             exports = {
                 "alloc": "malloc free",
+                "wmem": "wmemchr wmemcmp",
                 "random": "srandom initstate setstate random",
                 "wintparse": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
                 "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",

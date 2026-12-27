@@ -146,7 +146,7 @@ for unit in alloc rt stdio signal sync pie jump ldso ldso_tls dl rng mremap proc
             ;;
         wmem)
             source_file=standalone.rs
-            sed -i 's/if input\[i\]==key{return Some(i);}/if input[i]==key{return None;}/' "$work/$source_file"
+            sed -i 's/==key{return Some(i);}/==key{return None;}/' "$work/$source_file"
             ;;
         tmpfile)
             source_file=standalone.rs

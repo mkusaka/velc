@@ -4768,12 +4768,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "wmem::wmemchr",
       "wmem::span",
       "wmem::first"
     ],
-    "property": "All initialized slice positions ruled out on miss; first equal signed native word on hit.",
-    "trust": "Valid x86_64 native wchar_t C storage and C/Rust pointer projection; FFI memory operations and target representation.",
-    "remaining": "Raw C-to-slice projection and return pointer construction."
+    "property": "Every word before the first equal one is ruled out, and all of them on a miss. Only the n words of the caller are read.",
+    "trust": "The C caller's array.",
+    "remaining": "State the address of the result."
   },
   {
     "symbols": [
@@ -4781,12 +4782,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "wmem::wmemcmp",
       "wmem::span",
       "wmem::cmp"
     ],
-    "property": "Equal-length input slices compare equal iff equal; signed order is determined by the first differing word.",
-    "trust": "Valid x86_64 native wchar_t C storage and C/Rust pointer projection; FFI memory operations and target representation.",
-    "remaining": "Raw C-to-slice projection."
+    "property": "The result is zero exactly if all words are equal; otherwise the first different word gives the order of wchar_t. Only the n words of each array are read.",
+    "trust": "The C caller's arrays.",
+    "remaining": "Join the statements of the parts with the C result."
   },
   {
     "symbols": [

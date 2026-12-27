@@ -1,7 +1,9 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
-use caller::Room;
-use core::{ffi::c_void, ptr, slice};
+use caller::{Cells, Room, look, show};
+#[cfg(verus_keep_ghost)]
+use caller::{holds, layouts, lendable, valued};
+use core::{ffi::c_void, ptr};
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::MemContents;
@@ -16,18 +18,21 @@ fn span(n:usize)->(sz:Option<usize>)
             sz.is_some() ==> sz.unwrap() as int == 4*n as int,
 {if n <= (isize::MAX as usize)/4 {Some(n*4)} else {None}}
 
+/// The first of the `n` words at `at` that is `key`.
 #[inline(always)]
-fn first(input:&[i32],key:i32)->(r:Option<usize>)
-    ensures match r {Some(i) => i<input@.len() && input@[i as int]==key &&
-                forall|j:int| 0<=j<i ==> #[trigger] input@[j]!=key,
-            None => forall|j:int| 0<=j<input@.len() ==> #[trigger] input@[j]!=key},
+fn first(at:*const i32,n:usize,key:i32,Tracked(words):Tracked<&Cells<i32>>)->(r:Option<usize>)
+    requires holds(*words,at as *mut i32,n as int),valued(*words,n as int),
+    ensures match r {Some(i) => i<n && words.map[i as int].value()==key &&
+                forall|j:int| 0<=j<i ==> (#[trigger] words.map[j]).value()!=key,
+            None => forall|j:int| 0<=j<n ==> (#[trigger] words.map[j]).value()!=key},
 {
     let mut i=0;
-    while i<input.len()
-     invariant i<=input@.len(),forall|j:int| 0<=j<i ==> #[trigger] input@[j]!=key
-     decreases input.len()-i
+    while i<n
+     invariant i<=n,forall|j:int| 0<=j<i ==> (#[trigger] words.map[j]).value()!=key,
+      holds(*words,at as *mut i32,n as int),valued(*words,n as int),
+     decreases n-i
     {
-      if input[i]==key{return Some(i);}
+      if *look(at,i,Ghost(n as int),Tracked(words))==key{return Some(i);}
       i+=1;
     }
     None
@@ -47,30 +52,28 @@ fn less(a:i32,b:i32)->(r:bool)
 fn less(a:i32,b:i32)->(r:bool)
     ensures r==below(a,b)
 {(a as u32)<(b as u32)}
+spec fn word(words:Cells<i32>,i:int)->i32 {words.map[i].value()}
 #[inline(always)]
-fn cmp(a:&[i32],b:&[i32])->(out:i32)
-    requires a@.len()==b@.len()
-    ensures (out==0 <==> a@==b@),
-     out!=0 ==> exists|i:int| 0<=i<a@.len() &&
-         (forall|j:int|0<=j<i ==> #[trigger] a@[j]==b@[j]) &&
-         out==(if below(#[trigger] a@[i],b@[i]) {-1i32}else{1i32}) && a@[i]!=b@[i],
+fn cmp(a:*const i32,b:*const i32,n:usize,Tracked(x):Tracked<&Cells<i32>>,Tracked(y):Tracked<&Cells<i32>>)->(out:i32)
+    requires holds(*x,a as *mut i32,n as int),valued(*x,n as int),
+     holds(*y,b as *mut i32,n as int),valued(*y,n as int),
+    ensures out==0 <==> (forall|j:int| 0<=j<n ==> #[trigger] word(*x,j)==word(*y,j)),
+     out!=0 ==> exists|i:int| 0<=i<n &&
+         (forall|j:int|0<=j<i ==> #[trigger] word(*x,j)==word(*y,j)) &&
+         out==(if below(#[trigger] word(*x,i),word(*y,i)) {-1i32}else{1i32}) && word(*x,i)!=word(*y,i),
 {
     let mut i=0;
-    while i<a.len() && i<b.len()
-     invariant a@.len()==b@.len(),i<=a@.len(),forall|j:int|0<=j<i ==> #[trigger] a@[j]==b@[j]
-     decreases a.len()-i
+    while i<n
+     invariant i<=n,forall|j:int|0<=j<i ==> #[trigger] word(*x,j)==word(*y,j),
+      holds(*x,a as *mut i32,n as int),valued(*x,n as int),
+      holds(*y,b as *mut i32,n as int),valued(*y,n as int),
+     decreases n-i
     {
-      let x=a[i]; let y=b[i];
-      if x!=y {
-        assert(exists|k:int| 0<=k<a@.len() && (forall|j:int|0<=j<k ==> #[trigger] a@[j]==b@[j])
-          && (if below(x,y) {-1i32}else{1i32})==(if below(#[trigger] a@[k],b@[k]) {-1i32}else{1i32}) && a@[k]!=b@[k]) by {
-            assert(a@[i as int]==x && b@[i as int]==y);
-        }
-        return if less(x,y) {-1}else{1};
-      }
+      let p= *look(a,i,Ghost(n as int),Tracked(x)); let q= *look(b,i,Ghost(n as int),Tracked(y));
+      assert(p==word(*x,i as int) && q==word(*y,i as int));
+      if p!=q {return if less(p,q) {-1}else{1};}
       i+=1;
     }
-    assert(a@ =~= b@);
     0
 }
 /// Stores `v` in every element.
@@ -99,29 +102,39 @@ fn uniform(bits:u32)->(answer:Option<u8>)
  if (byte as u32)*16843009==bits {Some(byte)} else {None}
 }
 }
+verus! {
+global layout i32 is size == 4, align == 4;
 /// # Safety
 /// When n is positive, source denotes n initialized readable native wchar_t words.
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn wmemchr(source: *const i32, key: i32, n: usize) -> *mut i32 {
+pub unsafe extern "C" fn wmemchr(source: *const i32, key: i32, n: usize) -> *mut i32
+    requires 0 < n && n * 4 <= isize::MAX ==> (source@.addr != 0 && source@.addr % 4 == 0 && source@.addr + n * 4 <= usize::MAX),
+{
     if n == 0 || span(n).is_none() {
         return ptr::null_mut();
     }
-    let a = unsafe { slice::from_raw_parts(source, n) };
-    match first(a, key) {
-        Some(i) => unsafe { source.add(i).cast_mut() },
+    // SAFETY: the contract.
+    let words = unsafe { show(source, n) };
+    match first(source, n, key, words) {
+        Some(i) => (source as *mut i32).with_addr(source.addr() + i * 4),
         None => ptr::null_mut(),
     }
 }
 /// # Safety
 /// Both nonempty arrays have n initialized readable native words.
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn wmemcmp(a: *const i32, b: *const i32, n: usize) -> i32 {
+pub unsafe extern "C" fn wmemcmp(a: *const i32, b: *const i32, n: usize) -> i32
+    requires 0 < n && n * 4 <= isize::MAX ==> (a@.addr != 0 && a@.addr % 4 == 0 && a@.addr + n * 4 <= usize::MAX) && (b@.addr != 0 && b@.addr % 4 == 0 && b@.addr + n * 4 <= usize::MAX),
+{
     if n == 0 || span(n).is_none() {
         return 0;
     }
-    cmp(unsafe { slice::from_raw_parts(a, n) }, unsafe {
-        slice::from_raw_parts(b, n)
-    })
+    // SAFETY: the contract.
+    let (x, y) = unsafe { (show(a, n), show(b, n)) };
+    cmp(a, b, n, x, y)
+}
 }
 /// # Safety
 /// The source and destination spans are valid nonoverlapping arrays of n native words.
