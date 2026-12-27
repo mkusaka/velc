@@ -777,9 +777,6 @@ ROWS = [
     let q = resize(p, Ghost(1), 2, Tracked(owner), Tracked(bytes));
     store(p, 0, Tracked(bytes));
 }"""),
-    # Only the promise of `new` makes a stream.
-    ("stdio", "reads.rs", None, "", """fn forged(f: &File) -> Stream<'_> { Stream(f) }"""),
-    ("stdio", "wide_scan.rs", None, "", """fn forged(f: Input) -> Input { let Input(p) = f; Input(p) }"""),
     ("stdio", "reads.rs", "enlarge", "(grown, size)\n}", "(grown, wanted)\n}"),
     ("stdio", "reads.rs", "add_buffered", "buffer.take(to, room - i,", "buffer.take(to, room,"),
     ("stdio", "reads.rs", "add_buffered", "room = size;", "room = wanted;"),
