@@ -23,7 +23,7 @@ use super::{
         word::{Permission, unsigned},
     },
     queue::{Edge, Links, Queue as List, enqueue, set_left, take_first, unlink},
-    seen::{Eyes, add_one},
+    seen::{self, Eyes, add_one},
     wait_point, wait_retry, wait_word, wake_at,
 };
 #[cfg(verus_keep_ghost)]
@@ -40,9 +40,9 @@ use super::{
         word::{changed, log},
     },
     queue::apart,
-    seen::{Present, present},
+    seen::{Present, calm, calm_but, gets, gives, my_eyes, present},
 };
-use core::sync::atomic::{AtomicU32, Ordering::*};
+use core::sync::atomic::{AtomicU32, Ordering, Ordering::*};
 use core::{mem::offset_of, ptr};
 use vstd::{
     invariant::open_atomic_invariant,
@@ -54,6 +54,7 @@ use vstd::{
 #[cfg(not(verus_keep_ghost))]
 mod ghosts {
     pub struct Bell;
+    pub struct BellNames;
     pub struct Cell;
     pub struct Choice;
     pub struct Choices;
@@ -108,31 +109,34 @@ fn words(node: *mut Links) -> (r: (*mut AtomicU32, *mut AtomicU32))
 
 /// A store to a word that somebody else may take away as soon as it is done. It is the first
 /// one after the word got its value, which is older for everybody who finds the word.
+/// These two need no `Eyes`: they release, so nothing the thread did before comes later,
+/// and leave nothing loose.
 #[verifier::external_body]
 #[verifier::atomic]
 #[inline(always)]
-fn store_at(p: *mut AtomicU32, new: u32, Tracked(_room): Tracked<&PointsTo<AtomicU32>>, Tracked(w): Tracked<&mut Permission>)
+fn store_at(p: *mut AtomicU32, new: u32, order: Ordering, Tracked(_room): Tracked<&PointsTo<AtomicU32>>, Tracked(w): Tracked<&mut Permission>)
     requires _room.ptr() == p, _room.is_init(), unsigned::id(&_room.value()) == old(w).id(), log(*old(w)).len() == 1,
+        order is Release,
     ensures final(w).id() == old(w).id(), changed(*old(w), *final(w), new as int),
     opens_invariants none
     no_unwind
 {
     // SAFETY: the memory is there for this operation, as the contract says.
-    unsafe { (*p).store(new, Release) }
+    unsafe { (*p).store(new, order) }
 }
 
 /// The same for a count that gets one less.
 #[verifier::external_body]
 #[verifier::atomic]
 #[inline(always)]
-fn subtract_at(p: *mut AtomicU32, Tracked(_room): Tracked<&PointsTo<AtomicU32>>, Tracked(w): Tracked<&mut Permission>) -> (r: u32)
-    requires _room.ptr() == p, _room.is_init(), unsigned::id(&_room.value()) == old(w).id(), old(w).value() > 0,
+fn subtract_at(p: *mut AtomicU32, order: Ordering, Tracked(_room): Tracked<&PointsTo<AtomicU32>>, Tracked(w): Tracked<&mut Permission>) -> (r: u32)
+    requires _room.ptr() == p, _room.is_init(), unsigned::id(&_room.value()) == old(w).id(), old(w).value() > 0, gives(order) && gets(order),
     ensures final(w).id() == old(w).id(), r == old(w).value(), changed(*old(w), *final(w), r - 1),
     opens_invariants none
     no_unwind
 {
     // SAFETY: the memory is there for this operation, as the contract says.
-    unsafe { (*p).fetch_sub(1, AcqRel) }
+    unsafe { (*p).fetch_sub(1, order) }
 }
 
 /// The caller of a wait unlocks its mutex. From then on another thread may end
@@ -164,6 +168,11 @@ pub(super) struct Visitor<'a> {
 impl Turns for Visitor<'_> {
     type Kept = Tracked<Share>;
     type Got = Seen;
+    type Fixed = (BellNames, bool);
+
+    #[verifier::prophetic]
+    #[inline(always)]
+    open(super) spec fn fixed(self) -> (BellNames, bool) { (self.inv@.constant(), self.until@.addr != 0) }
 
     #[inline(always)]
     open(super) spec fn waits(self, kept: Tracked<Share>) -> bool {
@@ -181,7 +190,7 @@ impl Turns for Visitor<'_> {
     }
 
     #[inline(always)]
-    fn turn(&self, kept: Tracked<Share>) -> (r: Result<Seen, Tracked<Share>>) {
+    fn turn(&mut self, kept: Tracked<Share>) -> (r: Result<Seen, Tracked<Share>>) {
         let Tracked(share) = kept;
         let Tracked(inv) = self.inv;
         let tracked mut mine = Some(share);
@@ -237,7 +246,7 @@ fn ring(ready: *mut AtomicU32, Tracked(inv): Tracked<&'static Bell>, Tracked(sha
     open_atomic_invariant!(inv => c => {
         proof { share = on_use(&mut c, share, inv.constant(), part()); }
         let ghost before = c;
-        store_at(ready, 1, Tracked(c.room.tracked_borrow()), Tracked(&mut c.word));
+        store_at(ready, 1, Release, Tracked(c.room.tracked_borrow()), Tracked(&mut c.word));
         proof {
             share = on_part(&mut c, share, inv.constant(), before, Some(given));
             open = Some(c.history.remember(c.history.all().len() - 1));
@@ -259,7 +268,7 @@ fn count_out(left: *mut AtomicU32, Tracked(inv): Tracked<&'static Bell>, Tracked
     open_atomic_invariant!(inv => c => {
         proof { share = on_use(&mut c, share, inv.constant(), part()); }
         let ghost before = c;
-        old = subtract_at(left, Tracked(c.room.tracked_borrow()), Tracked(&mut c.word));
+        old = subtract_at(left, AcqRel, Tracked(c.room.tracked_borrow()), Tracked(&mut c.word));
         proof { share = on_part(&mut c, share, inv.constant(), before, None); }
     });
     if old == 1 { wake(at, Tracked(inv), Tracked(share)) } else { Tracked(share) }
@@ -289,19 +298,22 @@ fn end_alone(Tracked(inv): Tracked<&'static Bell>, Tracked(mine): Tracked<Share>
 #[inline(always)]
 fn join(gate: &AtomicU32, head: Edge, tail: Edge, node: *mut Links, _state: &AtomicU32, Tracked(inv): Tracked<&'static Gate>,
     Tracked(right): Tracked<&Right>, Tracked(given): Tracked<Gift>, Tracked(word): Tracked<Permission>,
-    Tracked(bell): Tracked<&'static Bell>, Tracked(share): Tracked<Share>) -> (r: Tracked<&'static Choice>)
+    Tracked(bell): Tracked<&'static Bell>, Tracked(share): Tracked<Share>, Tracked(eyes): Tracked<Eyes>)
+    -> (r: Tracked<(&'static Choice, Eyes)>)
     requires
         of(inv, gate, head, tail), may_use(*right, inv), gift(given, node), given.state.is_init(),
         given.state.value() == *_state, word.id() == unsigned::id(_state), word.value() == 0,
         bell.constant().up, bell.constant().node == node, bell.constant().at == ready_of(node),
-        share.has(bell.constant().book, part()),
+        share.has(bell.constant().book, part()), calm(eyes),
     ensures
-        r@.constant() == (ChoiceNames {
+        calm_but(r@.1, inv.constant().lock.word),
+        r@.0.constant() == (ChoiceNames {
             word: unsigned::id(_state), members: inv.constant().members, node, bell: bell.constant() }),
 {
     let Tracked(mine) = arrive(Tracked(inv));
     let ghost me = mine.id();
-    let Tracked(inside) = lock(gate, Tracked(inv), Tracked(right), Tracked(mine));
+    let tracked mut eyes = eyes;
+    let Tracked(inside) = lock(gate, Tracked(inv), Tracked(right), Tracked(mine), Tracked(&mut eyes));
     let tracked (mine, content) = inside;
     let tracked mut content = content;
     let tracked Gift { links, state: memory, who } = given;
@@ -322,9 +334,9 @@ fn join(gate: &AtomicU32, head: Edge, tail: Edge, node: *mut Links, _state: &Ato
         content.seats.tracked_insert(node, Seat { state: memory, who, choice, bell });
         joined(old_content, content, k, node);
     }
-    let Tracked(_mine) = unlock(gate, Tracked(inv), Tracked(mine), Tracked(content));
+    let Tracked(_mine) = unlock(gate, Tracked(inv), Tracked(mine), Tracked(content), Tracked(&mut eyes));
     assert(_mine.id() == me && has(_mine, inv, nothing()));
-    Tracked(choice)
+    Tracked((choice, eyes))
 }
 
 proof fn joined(a: Content, b: Content, k: GateNames, node: *mut Links)
@@ -371,15 +383,18 @@ proof fn without(order: Seq<*mut Links>, i: int)
 #[allow(clippy::too_many_arguments)]
 #[inline(always)]
 fn withdraw(gate: &AtomicU32, head: Edge, tail: Edge, node: *mut Links, Tracked(inv): Tracked<&'static Gate>,
-    Tracked(member): Tracked<Member>) -> (r: Tracked<Gift>)
-    requires of(inv, gate, head, tail), member.id() == inv.constant().members, member@.0 == node,
+    Tracked(member): Tracked<Member>, Tracked(eyes): Tracked<Eyes>) -> (r: Tracked<Gift>)
+    requires
+        of(inv, gate, head, tail), member.id() == inv.constant().members, member@.0 == node,
+        calm_but(eyes, inv.constant().lock.word),
     ensures gift(r@, node),
 {
     let Tracked(mine) = arrive(Tracked(inv));
     let ghost me = mine.id();
     let ghost k = inv.constant();
     let tracked right = Right::Member(member);
-    let Tracked(inside) = lock(gate, Tracked(inv), Tracked(&right), Tracked(mine));
+    let tracked mut eyes = eyes;
+    let Tracked(inside) = lock(gate, Tracked(inv), Tracked(&right), Tracked(mine), Tracked(&mut eyes));
     let tracked (mine, content) = inside;
     let tracked member = match right { Right::Member(m) => m, Right::Visitor(_) => proof_from_false() };
     let tracked mut content = content;
@@ -405,13 +420,13 @@ fn withdraw(gate: &AtomicU32, head: Edge, tail: Edge, node: *mut Links, Tracked(
             content.members.delete_points_to(member);
         }
         let tracked seat = content.seats.tracked_remove(node);
-        let Tracked(_mine) = unlock(gate, Tracked(inv), Tracked(mine), Tracked(content));
+        let Tracked(_mine) = unlock(gate, Tracked(inv), Tracked(mine), Tracked(content), Tracked(&mut eyes));
         assert(_mine.id() == me && has(_mine, inv, nothing()));
         Tracked(Gift { links, state: seat.state, who: seat.who })
     } else {
         let tracked Gone { gift, bell, part } = content.gone.tracked_remove(node);
         proof { content.members.delete_points_to(member); }
-        let Tracked(_mine) = unlock(gate, Tracked(inv), Tracked(mine), Tracked(content));
+        let Tracked(_mine) = unlock(gate, Tracked(inv), Tracked(mine), Tracked(content), Tracked(&mut eyes));
         assert(_mine.id() == me && has(_mine, inv, nothing()));
         let Tracked(_part) = count_out(left, Tracked(bell), Tracked(part));
         assert(_part.id() == part.id() && _part.has(bell.constant().book, nothing()));
@@ -440,13 +455,15 @@ pub(super) fn wait_in_list(gate: &AtomicU32, head: Edge, tail: Edge, node: *mut 
 {
     let tracked Memory { gift: given, ready: cell, state_word } = memory;
     let tracked (bell, mine, part, _) = open_bell(cell, ready, ready_of(node), true, node);
-    let Tracked(choice) = join(gate, head, tail, node, state, Tracked(inv), Tracked(&right), Tracked(given), Tracked(state_word),
-        Tracked(bell), Tracked(part));
+    let Tracked(joined) = join(gate, head, tail, node, state, Tracked(inv), Tracked(&right), Tracked(given), Tracked(state_word),
+        Tracked(bell), Tracked(part), Tracked(my_eyes()));
+    // Between here and the exchange the thread only loads, with an acquire.
+    let tracked (choice, mut eyes) = joined;
     let unlock = let_go(m, Tracked(right), held);
     let tracked mut mine = mine;
     let mut wait = unlock;
     if unlock == 0 {
-        match enter(&Visitor { word: ready, done: 1, until, inv: Tracked(bell) }, Tracked(mine)) {
+        match enter(&mut Visitor { word: ready, done: 1, until, inv: Tracked(bell) }, Tracked(mine)) {
             Seen::Open(memory) => {
                 let Tracked(memory) = memory;
                 let tracked (room, rest) = memory;
@@ -464,7 +481,7 @@ pub(super) fn wait_in_list(gate: &AtomicU32, head: Edge, tail: Edge, node: *mut 
     let tracked mut won = None;
     let got;
     open_atomic_invariant!(choice => c => {
-        got = unsigned::exchange(state, WAITING, LEAVING, AcqRel, Tracked(&mut c.word));
+        got = seen::exchange(state, WAITING, LEAVING, AcqRel, Tracked(&mut c.word), Tracked(&mut eyes));
         proof {
             if got is Ok {
                 won = Some(c.prize.tracked_take());
@@ -473,11 +490,11 @@ pub(super) fn wait_in_list(gate: &AtomicU32, head: Edge, tail: Edge, node: *mut 
     });
     if got.is_ok() {
         let tracked Prize { member, part } = won.tracked_unwrap();
-        let Tracked(given) = withdraw(gate, head, tail, node, Tracked(inv), Tracked(member));
+        let Tracked(given) = withdraw(gate, head, tail, node, Tracked(inv), Tracked(member), Tracked(eyes));
         let Tracked(room) = end_alone(Tracked(bell), Tracked(mine), Tracked(part));
         return (Outcome { unlock, wait, gave_up: true }, Tracked((room, given)));
     }
-    match enter(&Visitor { word: ready, done: 1, until: ptr::null(), inv: Tracked(bell) }, Tracked(mine)) {
+    match enter(&mut Visitor { word: ready, done: 1, until: ptr::null(), inv: Tracked(bell) }, Tracked(mine)) {
         Seen::Open(memory) => {
             let Tracked(memory) = memory;
             let tracked (room, rest) = memory;
@@ -493,14 +510,15 @@ pub(super) fn wait_in_list(gate: &AtomicU32, head: Edge, tail: Edge, node: *mut 
 #[inline(always)]
 fn choose_waiters(head: Edge, tail: Edge, n: u32, first: Edge, last: Edge, left: &AtomicU32, at: *mut AtomicU32,
     Ghost(k): Ghost<GateNames>, Tracked(content): Tracked<&mut Content>, Tracked(mine): Tracked<&mut Choices>,
-    Tracked(bell): Tracked<&'static Bell>, Tracked(part_of): Tracked<Share>, Tracked(tally): Tracked<Tally>, Tracked(eyes): Tracked<Eyes>)
+    Tracked(bell): Tracked<&'static Bell>, Tracked(part_of): Tracked<Share>, Tracked(tally): Tracked<Tally>, Tracked(eyes): Tracked<&mut Eyes>)
     -> (r: (u32, bool, Tracked<Share>))
     requires
         tally.id() == bell.constant().many, tally@ == 0,
         old(content).wf(k), k.head == head, k.tail == tail, choices(*old(mine), first, last), old(mine).list.order.len() == 0,
         part_of.has(bell.constant().book, only()), !bell.constant().up, bell.constant().at == at, at@.addr != 0,
-        bell.constant().word == unsigned::id(left),
+        bell.constant().word == unsigned::id(left), calm(*old(eyes)),
     ensures
+        calm(*final(eyes)),
         final(content).wf(k), choices(*final(mine), first, last), r.2@.id() == part_of.id(),
         r.2@.has(bell.constant().book, mine_of(!r.1)),
         r.0 + final(mine).list.order.len() == n, r.0 == 0 || final(content).list.order.len() == 0,
@@ -509,7 +527,6 @@ fn choose_waiters(head: Edge, tail: Edge, n: u32, first: Edge, last: Edge, left:
     let mut leaving = false;
     let tracked mut part_of = part_of;
     let tracked mut tally = tally;
-    let tracked mut eyes = eyes;
     // The leaving threads that this signal found, and the node of each.
     let ghost mut leavers = Map::<int, *mut Links>::empty();
     let ghost id = part_of.id();
@@ -518,7 +535,7 @@ fn choose_waiters(head: Edge, tail: Edge, n: u32, first: Edge, last: Edge, left:
             tally.id() == bell.constant().many, tally@ == leavers.dom().len(), found(leavers, *content),
             content.wf(k), k.head == head, k.tail == tail, choices(*mine, first, last), rest + mine.list.order.len() == n,
             part_of.id() == id, part_of.has(bell.constant().book, mine_of(!leaving)), !bell.constant().up, bell.constant().at == at,
-            at@.addr != 0, bell.constant().word == unsigned::id(left),
+            at@.addr != 0, bell.constant().word == unsigned::id(left), calm(*eyes),
         ensures rest == 0 || content.list.order.len() == 0,
         decreases content.list.order.len(),
     {
@@ -541,7 +558,7 @@ fn choose_waiters(head: Edge, tail: Edge, n: u32, first: Edge, last: Edge, left:
         let tracked mut won = None;
         let got;
         open_atomic_invariant!(choice => c => {
-            got = unsigned::exchange(word, WAITING, SIGNALED, AcqRel, Tracked(&mut c.word));
+            got = seen::exchange(word, WAITING, SIGNALED, AcqRel, Tracked(&mut c.word), Tracked(eyes));
             proof {
                 if got is Ok {
                     won = Some(c.prize.tracked_take());
@@ -570,7 +587,7 @@ fn choose_waiters(head: Edge, tail: Edge, n: u32, first: Edge, last: Edge, left:
                 proof { part_of = on_use(&mut c, part_of, bell.constant(), mine_of(!leaving)); }
                 proof { c.many.agree(&tally); }
                 let ghost before = c;
-                add_one(left, Tracked(&mut c.word), Tracked(&mut eyes));
+                add_one(left, Tracked(&mut c.word), Tracked(eyes));
                 proof {
                     let tracked (p, f) = on_more(&mut c, part_of, &mut tally, bell.constant(), before, !leaving);
                     part_of = p;
@@ -641,10 +658,10 @@ fn await_leavers(left: &AtomicU32, at: *mut AtomicU32, Tracked(bell): Tracked<&'
     open_atomic_invariant!(bell => c => {
         let tracked part_of = on_use(&mut c, part_of, bell.constant(), leading());
         let ghost before = c;
-        let _ = subtract_at(at, Tracked(c.room.tracked_borrow()), Tracked(&mut c.word));
+        let _ = subtract_at(at, AcqRel, Tracked(c.room.tracked_borrow()), Tracked(&mut c.word));
         proof { mine = on_own(&mut c, mine, part_of, bell.constant(), before); }
     });
-    match enter(&Visitor { word: left, done: 0, until: ptr::null(), inv: Tracked(bell) }, Tracked(mine)) {
+    match enter(&mut Visitor { word: left, done: 0, until: ptr::null(), inv: Tracked(bell) }, Tracked(mine)) {
         Seen::Open(memory) => {
             let Tracked(memory) = memory;
             Tracked(memory.0)
@@ -697,8 +714,7 @@ fn ring_all(first: Edge, last: Edge, Tracked(mine): Tracked<Choices>) -> (r: (Tr
 #[allow(clippy::too_many_arguments)]
 #[inline(always)]
 pub(super) fn notify(gate: &AtomicU32, head: Edge, tail: Edge, n: u32, first: Edge, last: Edge, left: &AtomicU32, at: *mut AtomicU32,
-    Tracked(inv): Tracked<&'static Gate>, Tracked(right): Tracked<Right>, Tracked(ends): Tracked<(PointsTo<*mut Links>, PointsTo<*mut Links>)>, Tracked(cell_of): Tracked<Cell>,
-    eyes: Tracked<Eyes>)
+    Tracked(inv): Tracked<&'static Gate>, Tracked(right): Tracked<Right>, Tracked(ends): Tracked<(PointsTo<*mut Links>, PointsTo<*mut Links>)>, Tracked(cell_of): Tracked<Cell>)
     -> (r: Tracked<(PointsTo<*mut Links>, PointsTo<*mut Links>, PointsTo<AtomicU32>)>)
     requires
         of(inv, gate, head, tail), may_use(right, inv),
@@ -714,13 +730,14 @@ pub(super) fn notify(gate: &AtomicU32, head: Edge, tail: Edge, n: u32, first: Ed
     };
     let Tracked(share) = arrive(Tracked(inv));
     let ghost me = share.id();
-    let Tracked(inside) = lock(gate, Tracked(inv), Tracked(&right), Tracked(share));
+    let tracked mut eyes = my_eyes();
+    let Tracked(inside) = lock(gate, Tracked(inv), Tracked(&right), Tracked(share), Tracked(&mut eyes));
     let tracked (share, content) = inside;
     let tracked mut content = content;
     let (_rest, leaving, Tracked(part_of)) = choose_waiters(head, tail, n, first, last, left, at, Ghost(inv.constant()),
-        Tracked(&mut content), Tracked(&mut mine), Tracked(bell), Tracked(part_of), Tracked(tally), eyes);
+        Tracked(&mut content), Tracked(&mut mine), Tracked(bell), Tracked(part_of), Tracked(tally), Tracked(&mut eyes));
     assert(_rest + mine.list.order.len() == n && (_rest == 0 || content.list.order.len() == 0));
-    let Tracked(_share) = unlock(gate, Tracked(inv), Tracked(share), Tracked(content));
+    let Tracked(_share) = unlock(gate, Tracked(inv), Tracked(share), Tracked(content), Tracked(&mut eyes));
     assert(_share.id() == me && has(_share, inv, nothing()));
     let Tracked(room) = if leaving {
         await_leavers(left, at, Tracked(bell), Tracked(waiting), Tracked(part_of))
