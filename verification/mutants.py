@@ -709,6 +709,7 @@ ROWS = [
     ("stdio", "pos_printf.rs", "position", "    Ok(Some(i))\n", "    Ok(Some(i-1))\n"),
     ("stdio", "pos_printf.rs", "position", "if !single {return Err(EINVAL);}\n    let Some(i)=digit_pos(first) else {return Err(EINVAL);};",
      "let i=(first-b'0') as usize;"),
+    ("stdio", "pos_printf.rs", "replaces_overflow", "{flags&ALT!=0 && conv==b'o'}", "{conv==b'o'}"),
     ("stdio", "pos_printf.rs", "mark", "self.top=high;", "self.top=high+1;"),
     ("stdio", "pos_printf.rs", "values", "while i<=MAX_POSITION\n", "while i<=MAX_POSITION+1\n"),
     ("stdio", "pos_printf.rs", "selected", "if i<=MAX_POSITION {Ok(values[i])} else {Err(EINVAL)}", "Ok(values[i])"),

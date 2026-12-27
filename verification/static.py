@@ -339,7 +339,7 @@ units = {
         "vararg_verified": "gp_slot narrow",
         "stdio::narrow_wide": "route project ascii_byte fits length can_read item encoded character string",
         "stdio::pos_printf": ("digit_pos mask_slot complete kind_match exact_prefix register lane width_fits stores_count takes_errno format_kind "
-                              "is_digit position field directive preflight ignores_overflow Marks::mark Marks::size Marks::add plan values "
+                              "is_digit position field directive preflight ignores_overflow replaces_overflow Marks::mark Marks::size Marks::add plan values "
                               "selected width_precision counts_precision render"),
         "output_bounds": ("append nul_at decimal_step star_width width_padding int_padding "
                           "signed_magnitude effective_precision render_digits digits_in decimal_scan str_len io_count mode_scan raw_mode_flags cached_line read_line"),

@@ -221,7 +221,10 @@ impl Spec {
         }
         if overflow {input.digits();}
         let len=input.length();
-        if overflow && !pos_printf::ignores_overflow(input.peek()) {return Err(EOVERFLOW);}
+        if overflow && !pos_printf::ignores_overflow(input.peek()) {
+            if !pos_printf::replaces_overflow(flags,input.peek()) {return Err(EOVERFLOW);}
+            prec=Some(0);
+        }
         let conv=input.pop();
         Ok(Self{flags,width,prec,len,conv})
     }

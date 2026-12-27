@@ -7,7 +7,7 @@ use super::{
 };
 #[cfg(verus_keep_ghost)]
 use super::{MAX, printed};
-use crate::format_grammar::{BIG_L, H, HH, J, L, LEFT, LL, PLAIN, T, Z};
+use crate::format_grammar::{BIG_L, H, HH, J, L, ALT, LEFT, LL, PLAIN, T, Z};
 #[cfg(verus_keep_ghost)]
 use crate::output_bounds::decimal_byte;
 use crate::vararg_verified::narrow;
@@ -315,6 +315,12 @@ pub(super) fn ignores_overflow(conv:u8)->(r:bool)
     ensures r==matches!(conv,b'c'|b'C'|b's'|b'S'|b'm'|b'n'),
 {matches!(conv,b'c'|b'C'|b's'|b'S'|b'm'|b'n')}
 
+/// Whether the flag `#` replaces a precision that is too large: with it `%o`
+/// prints at least one digit more than the number has.
+pub(super) fn replaces_overflow(flags:u8,conv:u8)->(r:bool)
+    ensures r==(flags&ALT!=0 && conv==b'o'),
+{flags&ALT!=0 && conv==b'o'}
+
 /// The arguments that the conversions so far take.
 struct Marks {
     kinds:Plan,
@@ -491,6 +497,7 @@ pub(super) unsafe fn render(out:&mut Out<'_>,mut input:Input<'_>,args:&mut Args,
         let prec=match d.prec {
             None=>None,
             Some(f)=>if matches!(f,Field::Overflow) && ignores_overflow(d.conv) {None}
+                else if matches!(f,Field::Overflow) && replaces_overflow(d.flags,d.conv) {Some(0)}
                 else {given_precision(width_precision(&values,f)?)},
         };
         let len=out.len();
