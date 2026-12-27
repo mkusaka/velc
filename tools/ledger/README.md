@@ -92,6 +92,9 @@ or `undecided`. The column `checked by` lists the checks by tool, with every
 result but `ok` in brackets and without `not-executable`. It is evidence for the
 function and no proof: no other column and no count of proofs depends on it.
 
+`pbt.tsv` is written by [`tests/contracts/table.py`](../../tests/contracts/table.py),
+whose help says what to do after a trusted contract has changed.
+
 ## Annotations
 
 [trust-annotations.tsv](../../docs/porting/trust-annotations.tsv) has the

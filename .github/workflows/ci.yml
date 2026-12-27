@@ -12,6 +12,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  # A run by hand tries other inputs, and more of them, on the trusted functions.
+  CONTRACTS: ${{ github.event_name == 'workflow_dispatch' && format('--times 20 --seed {0}', github.run_number) || '' }}
 concurrency:
   group: velc-${{ github.ref }}
   # Every commit of main gets its result.
@@ -186,6 +189,7 @@ jobs:
           - {name: mutants-0, groups: mutants, part: 0/3}
           - {name: mutants-1, groups: mutants, part: 1/3}
           - {name: mutants-2, groups: mutants, part: 2/3}
+          - {name: contracts, groups: contracts}
           - {name: interface, groups: abi base threads}
           - {name: numbers, groups: stdio upstream math}
           - {name: project, groups: project}
