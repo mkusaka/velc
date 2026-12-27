@@ -361,6 +361,14 @@ def inspect(path, data):
                 raise ValueError(f"unsupported type invariant in {path}")
             result.setdefault("type_invariants", []).append(declaration[1])
             continue
+        if kind == "prophetic":
+            # It may name what a borrow will end with, so Verus refuses it in proofs of
+            # termination and in ghost state. The mark only takes uses away.
+            declaration = re.match(r"(?:#\[inline\(always\)\]\s*)?(?:open\(super\) )?spec fn (\w+)\(", tail)
+            if declaration is None:
+                raise ValueError(f"unsupported prophetic marker in {path}")
+            result.setdefault("prophetic", []).append(declaration[1])
+            continue
         if kind == "external_type_specification":
             name, declaration = NAMED_TYPES.get(path, ("", "(?!)"))
             if not re.match(declaration, tail):
