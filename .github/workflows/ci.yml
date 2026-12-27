@@ -255,9 +255,10 @@ jobs:
         include:
           - {name: verify, groups: verify}
           - {name: bounded, groups: bounded}
-          - {name: mutants-0, groups: mutants, part: 0/3}
-          - {name: mutants-1, groups: mutants, part: 1/3}
-          - {name: mutants-2, groups: mutants, part: 2/3}
+          - {name: mutants-0, groups: mutants, part: 0/4}
+          - {name: mutants-1, groups: mutants, part: 1/4}
+          - {name: mutants-2, groups: mutants, part: 2/4}
+          - {name: mutants-3, groups: mutants, part: 3/4}
           - {name: contracts, groups: contracts}
           - {name: interface, groups: abi base threads}
           - {name: numbers, groups: stdio upstream math}
