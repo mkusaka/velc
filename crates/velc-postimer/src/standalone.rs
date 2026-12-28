@@ -11,9 +11,8 @@ use core::{
 use velc_base::arch;
 use vstd::prelude::*;
 mod callback;
-#[path = "../../velc-contract/src/errno.rs"]
-mod errno;
 use errno::set_errno as errno;
+use velc_base::errno;
 #[repr(C)]
 pub struct SigEvent {
     value: MaybeUninit<usize>,

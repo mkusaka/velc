@@ -269,8 +269,7 @@ pub extern "C" fn __velc_vfork_error(r: usize) -> i32 {
 }
 
 use velc_base::caller;
-#[path = "../../velc-contract/src/errno.rs"]
-mod errno;
+use velc_base::errno;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/procfd.rs"]

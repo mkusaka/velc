@@ -3,8 +3,7 @@
 use core::{arch::global_asm, ffi::c_void, mem::offset_of, ptr};
 use vstd::prelude::*;
 mod array;
-#[path = "../../velc-contract/src/errno.rs"]
-mod errno;
+use velc_base::errno;
 use velc_base::heap;
 mod table;
 use array::{Cmp, Test};

@@ -3,17 +3,16 @@
 #![allow(clippy::unnecessary_cast)] // `c_char` has a sign on x86-64 only.
 // Deterministic legacy random state format, matching pinned musl v1.2.6.
 // This is not a cryptographic random source.
-use core::{ffi::c_char, ptr};
-use velc_base::caller;
-use velc_lock::alone::Raw;
-use velc_lock::locked::{Locked, Rule};
-use vstd::prelude::*;
-#[path = "../../velc-contract/src/errno.rs"]
-mod errno;
 use caller::{at, at_mut, filled};
 #[cfg(verus_keep_ghost)]
 use caller::{layouts, lendable, pointing};
+use core::{ffi::c_char, ptr};
 use errno::set_errno;
+use velc_base::caller;
+use velc_base::errno;
+use velc_lock::alone::Raw;
+use velc_lock::locked::{Locked, Rule};
+use vstd::prelude::*;
 const A: u64 = 6364136223846793005;
 const fn default_words() -> [u32; 32] {
     let mut storage = [0u32; 32];

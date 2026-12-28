@@ -16,8 +16,7 @@ use vstd::{
     prelude::*,
 };
 
-#[path = "../../velc-contract/src/errno.rs"]
-mod errno;
+use velc_base::errno;
 #[cfg(verus_keep_ghost)]
 mod shared;
 #[cfg(verus_keep_ghost)]

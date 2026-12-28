@@ -6,9 +6,8 @@ use core::arch::asm;
 use core::mem::{align_of, size_of};
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
+use velc_base::errno;
 use vstd::prelude::*;
-#[path = "../../velc-contract/src/errno.rs"]
-mod errno;
 
 #[repr(C)]
 pub struct SigSet {

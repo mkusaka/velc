@@ -6,6 +6,6 @@ mod calls;
 #[path = "numbers.rs"]
 mod numbers;
 
-calls! { all, crate::arch::native_syscall, crate::errno::__errno_location:
+calls! { all, crate::arch::native_syscall, velc_base::errno::__errno_location:
     plain times(p) => times [p];
 }

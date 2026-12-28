@@ -85,7 +85,7 @@ fn made(h: &mut Hdata) -> bool {
 /// A key of one byte, a key of up to one byte, then a search for a third one.
 /// The first key is fixed, so that the others may meet it, follow it or not.
 #[kani::proof]
-#[kani::stub(crate::errno::set_errno, no_error)]
+#[kani::stub(velc_base::errno::set_errno, no_error)]
 #[kani::stub(table::key, bytes_of)]
 #[kani::stub(heap::at, slot)]
 #[kani::unwind(10)]
@@ -124,7 +124,7 @@ fn table_of_any_keys() {
 /// then found with its own data, and an absent key is not. The allocator may
 /// fail at each step.
 #[kani::proof]
-#[kani::stub(crate::errno::set_errno, no_error)]
+#[kani::stub(velc_base::errno::set_errno, no_error)]
 #[kani::stub(table::key, bytes_of)]
 #[kani::stub(heap::at, slot)]
 #[kani::unwind(18)]
@@ -167,7 +167,7 @@ unsafe extern "C" fn bytes(a: *const c_void, b: *const c_void) -> i32 {
 
 /// `lsearch` and `lfind` for any table of up to 4 elements of 2 bytes.
 #[kani::proof]
-#[kani::stub(crate::errno::set_errno, no_error)]
+#[kani::stub(velc_base::errno::set_errno, no_error)]
 #[kani::unwind(8)]
 fn linear_search() {
     let mut table: [[u8; 2]; 5] = kani::any();

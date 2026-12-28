@@ -12,8 +12,7 @@
 //! Address, name and service lookup of the C interface. The resolver component
 //! supplies names from literals, /etc/hosts and DNS; there is no NSS.
 use velc_base::caller;
-#[path = "../../velc-contract/src/errno.rs"]
-mod errno;
+use velc_base::errno;
 #[path = "../../velc-contract/src/files.rs"]
 mod files;
 use velc_base::heap;
