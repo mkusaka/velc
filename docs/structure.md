@@ -6,7 +6,7 @@ the decision; the moves follow it step by step. The tables are in
 
 * `assignment.tsv` has one row for each unit and shared folder, and one for each file, function or static
   that goes elsewhere than its unit;
-* `public-calls.tsv` has the functions that call another public name as musl does;
+* `public-calls.tsv` has the functions that call another public name, each with its file: as musl does, or until their unit moves;
 * `crates.tsv` says which crates each crate may use, and the order of the modules of `velc-thread`.
 
 `tools/structure/map.py check DIR` reads both, the source, and the unit objects in `DIR`. Every build for
@@ -16,9 +16,10 @@ x86-64 (`tools/build.sh`) and the group `verify` for AArch64 (`tools/aarch64/che
 * an edge goes to a crate that is not allowed, or in `velc-thread` to a later module;
 * a step needs a later one;
 * two crates define the same name and it is no hook, or a hook has only one definition;
-* a row puts something into `velc-misc` without a reason.
+* a row puts something into `velc-misc` without a reason;
+* a call in `public-calls.tsv` is not in the function and file of its row any more, or the row is not of one of the two kinds.
 
-It also has to refuse 17 tables with one planted error each. So a new unit needs a row before it can be integrated.
+It also has to refuse 22 tables with one planted error each. So a new unit needs a row before it can be integrated.
 
 **[P]** marks what was measured with a prototype of five units (cancel, tsd, wait, thread_sync_extra and
 thread as ten crates); other units may differ.
@@ -127,6 +128,10 @@ It must not become the place for whatever is left. A unit goes there only with a
   and the copies that the compiler makes, and one that does not call what the list says. `map.py` lets a unit below call an
   entry only by this list. In musl `ldexp` calls `scalbn` and `scalblnl` calls `scalbnl` too; ours never did, and only a
   program with a function of its own named like one of the library could see it, which C11 7.1.3 leaves undefined.
+* A unit may have made such a call where musl makes another. A move leaves it, and its row names the unit instead of the
+  source of musl. When the unit moves, a commit of its own takes the Rust function, and `map.py` refuses the row that is left.
+  Now this is `glob`, which copies each component with `strndup`; musl copies the whole pattern with `strdup`. No entry of
+  `velc-c` may make such a call.
 * **Two public names are in one member only if they are in one object of musl.** A program may have a function of its
   own for one of them and use the other; with both in one member it would not link. LLVM joins two functions with the same
   instructions into one with two names, and `ldexp` and `scalbn` would be such a pair if the body of both stood in the entry.

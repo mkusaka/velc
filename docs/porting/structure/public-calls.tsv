@@ -1,4 +1,5 @@
-function	calls	musl source
-wcsdup	wcslen	src/string/wcsdup
-wcsdup	wmemcpy	src/string/wcsdup
-ldexpl	scalbnl	src/math/ldexpl
+place	function	calls	musl source	not musl, until this unit moves
+crates/velc-dup/src/standalone.rs	wcsdup	wcslen	src/string/wcsdup	
+crates/velc-dup/src/standalone.rs	wcsdup	wmemcpy	src/string/wcsdup	
+crates/velc-scale/src/binary80.S	ldexpl	scalbnl	src/math/ldexpl	
+crates/velc-glob/src/system.rs	new	strndup		glob

@@ -457,7 +457,8 @@ def replaceable(parts):
         source, names = line.split("\t")[:2]
         for name in names.split():
             homes[name].add(source)
-    listed = {tuple(line.split("\t")[:2]) for line in (PORTING / "structure/public-calls.tsv").read_text().splitlines()[1:]}
+    rows = [line.split("\t") for line in (PORTING / "structure/public-calls.tsv").read_text().splitlines()[1:]]
+    listed = {(function, name) for _, function, name, musl, _ in rows if musl}  # An entry makes no other call.
     data = {s.name for fs in parts.values() for f in fs for s in f.symbols if s.shndx and s.type == 1}
     called, entries = set(), set()
     for unit, fs in parts.items():

@@ -437,12 +437,41 @@ def still(crates, source):
             for c in crates for f in c["shared"].split()}
 
 
-def listed():
-    """The pairs of functions of which the first calls the second by its public name, because musl does."""
-    return {(r["function"], r["calls"]) for r in table("public-calls.tsv")}
+def declares(path, name):
+    """The file has the declaration of a C function with this name."""
+    text = code(path)
+    return any(re.search(rf"\b{re.escape(name)}\b", text[m.end():text.find("\n}", m.end())])
+               for m in re.finditer(r"extern \"C\"\s*\{|linked!\s*\{", text))
 
 
-def assignment(symbols, source, links, crates, rows, measure=False, public=()):
+def calls_by_name(path, function, name):
+    """The function in this file calls the C function by its public name, and not a Rust function that is called the same."""
+    if path.endswith(".S"):
+        body = re.search(rf"(?ms)^entry {re.escape(function)}$(.*?)^done {re.escape(function)}$", code(path))
+        return bool(body and re.search(rf"\b(?:jmp|call|bl?)\s+{re.escape(name)}\b", body[1]))
+    return declares(path, name) and function in sayers(path, name, True)
+
+
+def named_calls(rows, home):
+    """What is wrong in public-calls.tsv. A call is there because musl makes it, or until its unit moves."""
+    with (ROOT / "docs/porting/musl-map.tsv").open() as lines:
+        musl = {r[0]: r[1].split() for r in csv.reader(lines, delimiter="\t", quoting=csv.QUOTE_NONE)}
+    wrong = []
+    for row in rows:
+        place, function, name, source, unit = row.values()
+        what = f"{place}: {function} calls {name}"
+        if bool(source) == bool(unit):
+            wrong.append(f"either musl makes the call or it is there until a unit moves: {what}")
+        elif source and function not in musl.get(source, ()):
+            wrong.append(f"{source} of musl has no such function: {what}")
+        elif unit and home.get(unit) != place.split("/")[1]:
+            wrong.append(f"{unit} is not the unit of the file: {what}")
+        if not (ROOT / place).is_file() or not calls_by_name(place, function, name):
+            wrong.append(f"no such call any more, remove the row: {what}")
+    return wrong
+
+
+def assignment(symbols, source, links, crates, rows, measure=False, named=()):
     """Every unit, shared crate and moved part has one crate, and nothing needs a crate that its own may not use.
     The answer is what is wrong, and the uses that nothing needs now."""
     wrong = []
@@ -475,6 +504,8 @@ def assignment(symbols, source, links, crates, rows, measure=False, public=()):
             wrong.append(f"velc-misc needs a reason: {row['what']}")
 
     _, home, member, _, _ = source
+    wrong += named_calls(named, home)
+    public = {(r["place"], r["function"], r["calls"]) for r in named}
     unit_of = {crate.removeprefix("velc-"): unit for unit, crate in home.items()}
     # The compiler checks what is in a crate already. If units still include its folder, their side of it is checked here.
     ready = {c["crate"] for c in crates if c["built"]}
@@ -514,11 +545,6 @@ def assignment(symbols, source, links, crates, rows, measure=False, public=()):
         """The rows of the functions in this file that say the name, or only of those that call it."""
         return {row_of(path, inside) for inside in sayers(path, name, called)}
 
-    def foreign(path, name):
-        """A shared file declares the name itself; otherwise the word is something else there."""
-        return any(re.search(rf"\b{re.escape(name)}\b", text[path][m.end():text[path].find("\n}", m.end())])
-                   for m in re.finditer(r"extern \"C\"\s*\{|linked!\s*\{", text[path]))
-
     # The names that a file defines, and what each is another name of.
     made = {f: {n: None for n in re.findall(r"\b(?:fn|static mut|static) (\w+)|\.globa?l (\w+)|^ +(\w+) = (?:raw|point) ", text[f], re.M) for n in n if n}
             | dict(re.findall(r"\.set (\w+)\s*,\s*(\w+)", text[f])) for f in files}
@@ -551,9 +577,9 @@ def assignment(symbols, source, links, crates, rows, measure=False, public=()):
                 continue
             to = defined(other, name)
             said = [p for p in member[unit] if name in words(p)]
-            if other == "velc-c" and said and all((who, name) in public for p in said for who in sayers(p, name, False)):
+            if other == "velc-c" and said and all((p, who, name) in public for p in said for who in sayers(p, name, False)):
                 continue  # A program with a function of this name gets it here too, so an entry is called.
-            seen = set().union(*(homes(p, name) for p in said if p.split("/")[1] == home[unit] or foreign(p, name)))
+            seen = set().union(*(homes(p, name) for p in said if p.split("/")[1] == home[unit] or declares(p, name)))
             if not seen and any(re.search(rf"\b{re.escape(name)}\b", (ROOT / p).read_text()) for p in files if p.split("/")[1] == home.get(unit)):
                 continue  # Only hidden there.
             for mine in seen or {("unit", unit)}:
@@ -603,7 +629,7 @@ def assignment(symbols, source, links, crates, rows, measure=False, public=()):
 
 def check(symbols, source, measure=False):
     crates = table("crates.tsv")
-    wrong, spare = assignment(symbols, source, linked(symbols, source)[0], crates, table("assignment.tsv"), measure, listed())
+    wrong, spare = assignment(symbols, source, linked(symbols, source)[0], crates, table("assignment.tsv"), measure, table("public-calls.tsv"))
     print("\n".join(wrong) or "every part has one crate, and every edge goes down")
     print("uses without an edge now:", "; ".join(spare) or "none")
     for folder, left in still(crates, source).items():
@@ -611,22 +637,26 @@ def check(symbols, source, measure=False):
     return bool(wrong)
 
 
-# What is wrong if public-calls.tsv is empty: wcsdup of dup calls wmemcpy.
-ALONE = "velc-bytes may not use velc-c"
-
-
 def planted(symbols, source):
     """The check refuses tables with one error each, and says which it is."""
     def change(key, **values):
-        return lambda crates, rows: next(r for r in [*crates, *rows] if key == r.get("what", r["crate"])).update(values)
+        return lambda crates, rows, _: next(r for r in [*crates, *rows] if key == r.get("what", r["crate"])).update(values)
 
     def without(what):
-        return lambda crates, rows: rows.remove(next(r for r in rows if r["what"] == what))
+        return lambda crates, rows, _: rows.remove(next(r for r in rows if r["what"] == what))
+
+    def call(function, name, /, **values):
+        """The row of public-calls.tsv for this call says something else, or without `values` it is not there."""
+        def plant(crates, rows, named):
+            row = next(r for r in named if (r["function"], r["calls"]) == (function, name))
+            row.update(values) if values else named.remove(row)
+        return plant
+    until = "not musl, until this unit moves"
 
     cases = (
         ("not assigned: unit sem", without("unit sem")),
         ("does not exist: unit nothing", change("unit sem", what="unit nothing")),
-        ("twice: unit sem", lambda crates, rows: rows.append(next(r for r in rows if r["what"] == "unit sem"))),
+        ("twice: unit sem", lambda crates, rows, _: rows.append(next(r for r in rows if r["what"] == "unit sem"))),
         ("no such crate and layer: unit sem", change("unit sem", layer="1")),
         ("velc-os uses velc-stdio, which is not below it", change("velc-os", uses="velc-base velc-lock velc-bytes velc-alloc velc-thread velc-stdio")),
         ("no unit includes velc-nothing any more", change("velc-base", shared="velc-nothing")),
@@ -639,15 +669,20 @@ def planted(symbols, source):
         ("in velc-thread, thread may not use rwlock", change("unit wait", module="rwlock")),
         ("no such module of velc-thread: unit wait", change("unit wait", module="")),
         ("velc-misc needs a reason: unit regex", change("unit regex", reason="")),
-        (ALONE, lambda crates, rows: None),
+        ("velc-bytes may not use velc-c: dup -> velc-c: wmemcpy", call("wcsdup", "wmemcpy")),
+        ("no such call any more, remove the row: crates/velc-glob/src/system.rs: open calls strndup", call("new", "strndup", function="open")),
+        ("no such call any more, remove the row: crates/velc-scale/src/binary80.S: scalbnl calls scalbnl", call("ldexpl", "scalbnl", function="scalbnl")),
+        ("either musl makes the call or it is there until a unit moves: crates/velc-dup/src/standalone.rs: wcsdup calls wcslen", call("wcsdup", "wcslen", **{until: "dup"})),
+        ("src/string/wcslen of musl has no such function: crates/velc-dup/src/standalone.rs: wcsdup calls wcslen", call("wcsdup", "wcslen", **{"musl source": "src/string/wcslen"})),
+        ("dup is not the unit of the file: crates/velc-glob/src/system.rs: new calls strndup", call("new", "strndup", **{until: "dup"})),
         ("two crates define it: dlopen", without("hook dlopen")),
-        ("is no hook: strlen", lambda crates, rows: rows.append({**next(r for r in rows if r["what"] == "hook dlopen"), "what": "hook strlen"})),
+        ("is no hook: strlen", lambda crates, rows, _: rows.append({**next(r for r in rows if r["what"] == "hook dlopen"), "what": "hook strlen"})),
     )
     failed, links = 0, linked(symbols, source)[0]
     for says, plant in cases:
-        crates, rows = table("crates.tsv"), table("assignment.tsv")
-        plant(crates, rows)
-        wrong, _ = assignment(symbols, source, links, crates, rows, public=set() if says == ALONE else listed())
+        crates, rows, named = table("crates.tsv"), table("assignment.tsv"), table("public-calls.tsv")
+        plant(crates, rows, named)
+        wrong, _ = assignment(symbols, source, links, crates, rows, named=named)
         if not any(w.startswith(says) for w in wrong):
             failed += 1
             print(f"planted, but not refused: {says}; got {wrong}"[:1000])
