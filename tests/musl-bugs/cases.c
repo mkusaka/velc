@@ -17,6 +17,7 @@
 #include <regex.h>
 #include <resolv.h>
 #include <semaphore.h>
+#include <grp.h>
 #include <shadow.h>
 #include <signal.h>
 #include <stdint.h>
@@ -655,6 +656,23 @@ static int M104(void)
 	return 1;
 }
 
+/* The last member of a line with a 0 behind a comma is the empty one in front of the 0. */
+static int M108_ends(const char *s, size_t n, int last)
+{
+	struct group *g = fgetgrent(fmemopen((void *)s, n, "r"));
+	return g && !strcmp(g->gr_mem[0], "a") && !strcmp(g->gr_mem[last], "") && !g->gr_mem[last + 1];
+}
+/* A list of three pointers gets hundreds. */
+static int M108(void)
+{
+	char s[1000] = "g:x:1:a,";
+	for (int i = 9; i < 999; i++) s[i] = i & 1 ? 'b' : ',';
+	s[999] = '\n';
+	return M108_ends(s, sizeof s, 1);
+}
+/* Two commas side by side are counted as two members and make one, so there is room for the wrong one. */
+static int M108_behind(void) { return M108_ends("g:x:1:a,,,\0,b\n", 14, 2); }
+
 static const struct { const char *name; int (*f)(void); } all[] = {
 #define C(n) {#n, n}
 	C(M02), C(M05), C(M06), C(M19), C(M22), C(M23), C(M25), C(M26), C(M31), C(M32), C(M33), C(M34),
@@ -666,7 +684,7 @@ static const struct { const char *name; int (*f)(void); } all[] = {
 	C(M106), {"M106", M106_double}, {"M106", M106_long}, {"M106", M106_wide}, C(M107), {"M107", M107_others},
 	C(M36), C(M38), C(M41), {"M41", M41_outside}, C(M43), C(M47), {"M47", M47_line}, C(M49), C(M51), C(M52), C(M54), C(M55), C(M56),
 	C(M57), C(M64), C(M65), C(M67), C(M72), C(M75), C(M77), C(M79),
-	C(M80), C(M93), C(M99), {"M99", M99_valid}, C(M101), C(M104),
+	C(M80), C(M93), C(M99), {"M99", M99_valid}, C(M101), C(M104), C(M108), {"M108", M108_behind},
 	{"M100", M100_repeat}, {"M100", M100_end}, {"M98", M98_0}, {"M98", M98_1}, {"M98", M98_2}, {"M98", M98_3}, {"M98", M98_4}, {"M98", M98_5},
 };
 
