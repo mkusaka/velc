@@ -1980,7 +1980,7 @@
       "row"
     ],
     "external_type": "pub tracked struct Memory",
-    "sha256": "4abf0cb2fb9b026222edee82743e8c97efd2605bfbc1cd1d95665bf45d256632"
+    "sha256": "6a42878ecc167e899d07bc72e6d0da918008c664055daf6bcd11a6276472bad9"
   },
   "crates/velc-ldso/src/load.rs": {
     "sha256": "e49d59c5eb362cd0ac07679e8cc162ef38dc18ccee2d867bc2205bea3af388a2"
@@ -2866,7 +2866,7 @@
     "sha256": "7c476d83fd31878ddfa99c965b6ea450379f02fed5bf017e073e9a70ed565db3"
   },
   "crates/velc-regex/src/backtrack.rs": {
-    "sha256": "5d24117fe4dfea6e1ae5d1c6a0bbf9c0c34742946931d130525c63d06160ca02"
+    "sha256": "ce962b79e5486926633873c6ba739c4ca2afaac5420a757d656b1ba29a707c94"
   },
   "crates/velc-regex/src/block.rs": {
     "sha256": "45ddd613a94f970869e3a3fdc2d41fcb0bcb9bad1c6fb077ca57e58d936e1e8d"
@@ -2893,7 +2893,7 @@
       "class_of",
       "string"
     ],
-    "sha256": "8efab740a0e61a8b7bd20722acea730aea86b3e5c58c1ea5ee3cc2fe02a0d919",
+    "sha256": "a83943feb3c4fb4236c7cb11cf6f59b97855484abda1dc96ddb25bc7a46fa6a5",
     "type_invariants": [
       "valid"
     ]
@@ -5389,7 +5389,7 @@
     "sha256": "5f9921832253a50d8a432a7738f8181e7b371ed1208bbbbaa6351d9a774805d7"
   },
   "tests/loader/crafted.py": {
-    "sha256": "26943dedad472f0c6c76d9f507850c5a9e425be0c35ed8cc8a62de109ca4b920"
+    "sha256": "d6c3489b6f089beae2b80fda642a1b612f0cfec88bc9462bdac57ca96c13b8f5"
   },
   "tests/loader/crafted.sh": {
     "sha256": "38a6e38b88812d70136f0ad390e9708ae27d7735d85f72f1b473761550bcdcfa"
@@ -7024,7 +7024,7 @@
     "sha256": "73cbb3ad4e0ec4f4fdca53ad466b6355707ed24676ed52576595b9acb370c459"
   },
   "tests/regex-bytes/fixture.c": {
-    "sha256": "fd2a46f8d2a5bbf620b7ee57c3cf85dfb74b4ff1a2abac596dc5b170f8fa3008"
+    "sha256": "7cba7ec43d5614d6e3c929271b408ff9e815c17b0e99bdea43e07f2649468430"
   },
   "tests/regex-bytes/negative.sh": {
     "sha256": "c556b2c2e0347b17da1e78151a87c837b2afdeeb8db88c44b658830533312b5b"
@@ -9060,7 +9060,7 @@
     "sha256": "c0e13703530777ad4a11354fb7ff10576f28b26a898ddeabc80535ce303fa561"
   },
   "verification/mutants.py": {
-    "sha256": "76bd0eacb760eee39830fced6d7e8e33f92061dec46a048b00031b8219be7ca6"
+    "sha256": "63be4c02182818aa94461715e1b3821a65decc3d35d666e7a376caa72079c1e0"
   },
   "verification/mutation-owners.tsv": {
     "sha256": "a5f534a4d34b1509088fa44060dae2ecda7e1e84fa85824820c1b0e009a4a847"
