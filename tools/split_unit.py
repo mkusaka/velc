@@ -284,6 +284,10 @@ def split(unit, blob, hooks=frozenset(), serve=True):
                 data += record[:4] + struct.pack("<I", at + 4 - common[cie[0]]) + record[8:]
         if data:
             old = next(s for s in o.sections if s.name == ".eh_frame")
+            if gap := -len(data) % old.align:
+                # `ld -r` would fill the gap to the next member with zero bytes, and a zero word ends the table.
+                # As the assembler does, let the last record have them. They are instructions that do nothing.
+                data = data[:at] + struct.pack("<I", len(data) - at - 4 + gap) + data[at + 4:] + bytes(gap)
             sections.append((old._replace(size=len(data), data=data), relas))
         note = Section(".note.GNU-stack", 1, 0, 0, 0, 0, 0, 0, 1, 0, b"")
         sections.append((note, []))
