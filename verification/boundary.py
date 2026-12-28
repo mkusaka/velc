@@ -18,7 +18,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-rt/src/lib.rs": "__errno_location __velc_open_plain",
     "crates/velc-random/src/standalone.rs": "initstate random setstate srandom",
     "crates/velc-string/src/width.rs": "wcwidth",
-    "crates/velc-wmem/src/standalone.rs": "wmemchr wmemcmp",
+    "crates/velc-c/src/wchar.rs": "wmemchr wmemcmp",
     "crates/velc-pattr/src/standalone.rs": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy",
     "crates/velc-wait/src/c11.rs": "mtx_destroy cnd_destroy",
     "crates/velc-sigmask/src/standalone.rs": "__libc_current_sigrtmin __libc_current_sigrtmax",
