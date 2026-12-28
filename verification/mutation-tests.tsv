@@ -176,7 +176,7 @@ wait	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out
 velc-base	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 velc-base	test	python3 tests/aarch64/stdio/run.py --musl {musl} --velc {velc} --jobs 2 --count 1000
 velc-base	test	python3 tests/aarch64/scan/run.py --musl {musl} --velc {velc} --jobs 2 --count 20000 --long 400
-velc-base	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 formats streams timers clocks
+velc-base	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 formats streams timers clocks admin
 velc-base	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/sync/ tests/thread/ tests/posix/ tests/stdio/
 velc-lock	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/sync/ tests/shared-wait tests/pshared-barrier/
 velc-lock	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/thread/ tests/pthread
