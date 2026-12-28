@@ -120,7 +120,7 @@ static void run_batch(unsigned count, unsigned limit)
 				exit(2);
 			}
 		} else if (at[w] != i) { at[w] = i, since[w] = now, used[w] = used_by(child[w]); continue; }
-		else if (used_by(child[w]) - used[w] < limit / 1e3 && now - since[w] < limit / 1e3 * 30) continue; /* the second is for a call that sleeps */
+		else if (used_by(child[w]) - used[w] < (w == MUSL && S->result[w][i].flags & ENDLESS ? limit / 1e4 : limit / 1e3) && now - since[w] < limit / 1e3 * 30) continue; /* the second is for a call that sleeps */
 		else S->result[w][i].flags |= LATE;
 		if (gone) child[w] = 0;
 		stop(w);
