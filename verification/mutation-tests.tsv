@@ -73,9 +73,10 @@ netdb	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --job
 intparse	test	python3 tests/aarch64/strtonum/run.py --musl {musl} --velc {sdk} --jobs 2 --scale 0.05
 wintparse	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/wintparse/ tests/wide/
 thread	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/thread/ tests/pthread tests/tls-
-tsd	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/tsd tests/pthread
+tsd	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/thread/tsd tests/pthread
 thread_sync_extra	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/pshared-barrier/ tests/sync/ tests/vmlock-all/
-sem	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/sem tests/pthread-paired/
+sem	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/thread/sem.c
+sem	test	python3 tests/aarch64/threads/run.py --musl {musl} --velc {velc} --out {out}/threads semaphore semrace cancel
 ldso	test	python3 tests/aarch64/dynamic/run.py --musl {musl} --velc {velc} --out {out} --jobs 2
 runtime	test	python3 tests/aarch64/process/run.py --musl {musl} --velc {velc}
 sqrt	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2

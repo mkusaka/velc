@@ -151,6 +151,11 @@ def main():
     with_checks, asked = {c.split("/")[0] for c in exists}, set(re.findall(r"^(\w+)\ttest\tpython3 tests/contracts/run.py ", TESTS.read_text(), re.M))
     errors += [f"{u}: has checks, but {TESTS.name} does not run them" for u in sorted(with_checks - asked)]
     errors += [f"{u}: has no check, but {TESTS.name} asks for them" for u in sorted(asked - with_checks)]
+    # A row whose places name no program would compare nothing.
+    programs = [str(p.relative_to(ROOT)) for p in (ROOT / "tests").rglob("*.c") if "aarch64" not in p.relative_to(ROOT).parts
+                and re.search(r"^(?:int|void)\s+main\s*\(|\bint main\s*\(", p.read_text(errors="replace"), re.M)]
+    for unit, places in re.findall(r"^(\w+)\ttest\tpython3 tests/aarch64/project/run\.py .*?((?: tests/\S*)*)$", TESTS.read_text(), re.M):
+        errors += [f"{TESTS.name}: {unit}: no program in {p}" for p in places.split() if not any(p in name for name in programs)]
     for name, path, right, *_ in (l.split("\t") for l in (HERE / "wrong.tsv").read_text().splitlines()[1:]):
         file = next((p for p in (ROOT / path, HERE / "checks" / path, HERE / path) if p.exists()), None)
         if name not in exists and not name.startswith("sequences/"):
