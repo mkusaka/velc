@@ -154,7 +154,7 @@ static int verdict(unsigned i, char key[128])
 	const struct result *v = &S->result[VELC][i], *m = &S->result[MUSL][i];
 	*key = 0;
 	if (v->flags & DIED) snprintf(key, 128, "velc dies (signal %u)%s", v->signal, v->flags & UNCOMPARED ? " on an excluded input" : "");
-	else if (v->flags & LATE && !(m->flags & LATE)) snprintf(key, 128, "velc does not end");
+	else if (v->flags & LATE && (!(m->flags & LATE) || v->flags & ENDLESS)) snprintf(key, 128, "velc does not end");
 	else if (v->flags & UNCOMPARED) return 0;
 	else if (m->flags & DIED) snprintf(key, 128, "musl dies (signal %u)", m->signal);
 	else if (m->flags & LATE && !(v->flags & LATE) && v->flags & ENDLESS) return 0;
@@ -318,8 +318,9 @@ static unsigned shorten(struct input *b, unsigned count, const char *key)
 	in_turn(b, count, key);
 	return count;
 }
-/* Input i of the batch in work has this key. The batch is lost afterwards. */
-static void found(const struct input *batch, unsigned i, const char *key)
+/* Input i of the batch in work has this key. The batch is lost afterwards, so `first` says what
+ * the two libraries gave. */
+static void found(const struct input *batch, unsigned i, const char *key, const char *first)
 {
 	static unsigned char b[INPUT_MAX];
 	unsigned k;
@@ -340,7 +341,7 @@ static void found(const struct input *batch, unsigned i, const char *key)
 		fprintf(findings, "# %s\n", key);
 		show(0);
 		save_bytes(findings, b, n), putc('\n', findings);
-	} else if (strstr(key, "does not end") && !((S->result[VELC][0].flags | S->result[MUSL][0].flags) & LATE)) {
+	} else if (strstr(key, "does not end") && !(S->result[strstr(key, "velc") ? VELC : MUSL][0].flags & LATE)) {
 		/* It is slow and ends within five times the limit. */
 		late++, keys[k].kept--;
 		if (!--keys[k].count) keys[k] = keys[--key_count];
@@ -351,7 +352,7 @@ static void found(const struct input *batch, unsigned i, const char *key)
 		unsigned count = shorten(before, i + 1, key);
 		if (!count) memcpy(before, batch, (i + 1) * sizeof *before);
 		fprintf(findings, "# only behind the inputs before it%s: %s\n", count ? "" : ", and not again", key);
-		if (count) show(count - 1); else count = i + 1;
+		if (count) show(count - 1); else fputs(first, findings), count = i + 1;
 		for (unsigned j = 0; j < count; j++) save_bytes(findings, before[j].bytes, before[j].size), putc('\n', findings);
 	}
 	fflush(findings);
@@ -385,7 +386,15 @@ static void look(struct input *batch, unsigned count, unsigned char *fresh)
 		batch[i].cost = v;
 		if (v > 200000 && (double)v / m > slowest) slowest = (double)v / m, slowest_time = v, memcpy(slowest_input, batch[i].bytes, slowest_size = batch[i].size);
 	}
-	for (unsigned i = 0; bad && i < count; i++) if (*wrong[i]) found(batch, i, wrong[i]);
+	static char *first[BATCH];
+	for (unsigned i = 0; bad && i < count; i++) if (*wrong[i]) {
+		FILE *f = findings;
+		size_t n;
+		if (!(findings = open_memstream(&first[i], &n))) fail("memory");
+		show(i);
+		fclose(findings), findings = f;
+	}
+	for (unsigned i = 0; bad && i < count; i++) if (*wrong[i]) found(batch, i, wrong[i], first[i]), free(first[i]);
 }
 
 /* Mutation */
