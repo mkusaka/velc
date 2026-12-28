@@ -538,17 +538,17 @@ pub(super) fn keeps(m: &Mutex, Tracked(body): Tracked<&mut Body>) -> Option<i32>
         let (old, Tracked(l)) = owner::look(m, Relaxed, Tracked(body.hand.tracked_take()));
         let tracked mut l = l;
         if !owned(old, owner::me(Tracked(&l))) {
-            proof { body.hand = Some(l.rest()); }
+            proof { body.hand = Some(l.rest(m)); }
             return Some(1);
         }
         let less = if kind == 1 { recurse_release(owner::depth(m, Relaxed, Tracked(&mut l))) } else { None };
         if let Some(n) = less {
-            set_depth(&m.recurse, n);
-            proof { body.hand = Some(l.rest()); }
+            owner::keep(m, n, Relaxed, Tracked(&mut l));
+            proof { body.hand = Some(l.rest(m)); }
             return Some(0);
         }
         forget(m, Tracked(&mut l));
-        proof { body.hand = Some(l.rest()); }
+        proof { body.hand = Some(l.pass(m)); }
     }
     None
 }

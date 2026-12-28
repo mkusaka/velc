@@ -465,11 +465,11 @@ crates/velc-wait/src/normal.rs:live	common	00e888bbe6a7		ghost: it returns only 
 crates/velc-wait/src/normal.rs:relax	common	9c76b4d296eb		a hint to the processor: no result and no contract
 crates/velc-wait/src/normal.rs:thread	common	7a038a693c86	wait/mutex_word	
 crates/velc-wait/src/owner.rs:depth	common	c5fa92b52eb4	wait/owner_looks	
-crates/velc-wait/src/owner.rs:look	common	ba8c4b10d44d	wait/owner_looks	
+crates/velc-wait/src/owner.rs:look	common	7c80485dd3a0	wait/owner_looks	
 crates/velc-wait/src/owner.rs:me	common	6b0eb4e8eb71	wait/owner_looks	
 crates/velc-wait/src/pi.rs:hand_over	common	809ba2a43dbb	wait/pi_hand_over	
 crates/velc-wait/src/robust.rs:address	common	77e6f7fd6f3c	wait/robust_steps	
-crates/velc-wait/src/robust.rs:announce	common	116bdb5aabde	wait/robust_steps	
-crates/velc-wait/src/robust.rs:call	common	f41d56dd6241	wait/robust_steps	
+crates/velc-wait/src/robust.rs:announce	common	8211a2020cf4	wait/robust_steps	
+crates/velc-wait/src/robust.rs:call	common	2b23bb1ffd44	wait/robust_steps	
 crates/velc-wait/src/robust.rs:hand_over	common	b47b76bef8c3	wait/robust_hand_over wait/special_unlocks	
 crates/velc-wait/src/robust.rs:own_list	common	3ec0801dd59f	wait/robust_steps	

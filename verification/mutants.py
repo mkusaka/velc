@@ -503,8 +503,25 @@ ROWS = [
     ("wait", "robust.rs", "unlock_inheriting", "if kind == 1 {", "if kind == 2 {"),
     ("wait", "pi.rs", "unlock", "if !owned(old, me) {", "if old == 0 {"),
     ("wait", "pi.rs", "unlock", "if kind == 1 {", "if kind == 2 {"),
-    ("wait", "pi.rs", "unlock", "        m.recurse.store(n, Relaxed);\n        proof { body.hand = Some(l.rest()); }\n        return 0;\n", "        m.recurse.store(n, Relaxed);\n"),
+    ("wait", "pi.rs", "unlock", "        owner::keep(m, n, Relaxed, Tracked(&mut l));\n        proof { body.hand = Some(l.rest(m)); }\n        return 0;\n",
+     "        owner::keep(m, n, Relaxed, Tracked(&mut l));\n"),
     ("wait", "pi.rs", "unlock", "    forget(m, Tracked(&mut l));\n", ""),
+    # From a review: the unlock ends before it has done all, and says that it has. The contracts before
+    # accepted these.
+    ("wait", "robust.rs", "unlock", "    tell(target, new, was, waiting, shared, Tracked(&mut l));\n", ""),
+    ("wait", "robust.rs", "unlock", "    owner::settle(&h.pending, Tracked(&mut l));\n", ""),
+    ("wait", "robust.rs", "unlock", "        owner::keep(m, n, SeqCst, Tracked(&mut l));\n", ""),
+    ("wait", "robust.rs", "unlock", "    let waiting = owner::waiting(m, Tracked(&mut l));", "    let waiting = 0;"),
+    ("wait", "robust.rs", "unlock", "    let h = own_list();",
+     "    if old < 0x8000_0000 {\n        proof { body.hand = Some(l.rest(m)); }\n        return 0;\n    }\n    let h = own_list();"),
+    ("wait", "robust.rs", "unlock_inheriting", "    owner::settle(&h.pending, Tracked(&mut l));\n", ""),
+    ("wait", "robust.rs", "unlock_inheriting", "        owner::keep(m, n, SeqCst, Tracked(&mut l));\n", ""),
+    ("wait", "pi.rs", "unlock", "let r = if owner::leave_plain(m, me, Tracked(&mut l)) { 0 } else { hand_over(m, shared, Tracked(&mut l)) };", "let r = 0;"),
+    ("wait", "pi.rs", "unlock", "        owner::keep(m, n, Relaxed, Tracked(&mut l));\n", ""),
+    ("wait", "normal.rs", "keeps", "            owner::keep(m, n, Relaxed, Tracked(&mut l));\n", ""),
+    ("wait", "normal.rs", "keeps", "        forget(m, Tracked(&mut l));\n", ""),
+    # The count of a recursive mutex is one less, and not another number.
+    ("wait", "normal.rs", "keeps", "owner::keep(m, n, Relaxed,", "owner::keep(m, 0, Relaxed,"),
     # Nobody repaired the state, and the next owner does not hear of it, or not all.
     ("wait", "robust.rs", "unlock", "let new = release_word(old);", "let new = 0;"),
     ("wait", "robust.rs", "unlock_inheriting", "if new != 0 {", "if new == 0 {"),
@@ -517,7 +534,7 @@ ROWS = [
     announce(h, m, Tracked(&mut l), guest);
 }"""),
     ("wait", "robust.rs", None, "", """fn twice(m: &Mutex, Tracked(l): Tracked<Look>)
-    requires owner::about(l, m), l.found().stage is Announced, l.found().old == 0,
+    requires owner::about(l, m), l.found().stage is Announced, l.found().old == 0, l.found().waiting is Some,
 {
     let tracked mut l = l;
     let _ = owner::give(m, 0, Tracked(&mut l));

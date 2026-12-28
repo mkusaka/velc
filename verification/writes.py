@@ -75,7 +75,7 @@ WRITES = {
     "a mutex with priority inheritance or a robust one: no proof has its words": {
         "velc-wait/src/pi.rs": {"lock": ["m.held.compare_exchange Acquire Relaxed", "m.waiters.store Release"]},
         "velc-wait/src/owner.rs": {"give": ["m.held.swap SeqCst"], "leave_free": ["m.held.compare_exchange SeqCst SeqCst"],
-                                   "leave_plain": ["m.held.compare_exchange Release Relaxed"], "spoil": ["m.waiters.store SeqCst"]},
+                                   "leave_plain": ["m.held.compare_exchange Release Relaxed"], "spoil": ["m.waiters.store SeqCst"], "settle": ["pending.store SeqCst"]},
         "velc-wait/src/robust.rs": {
             "lock": ["m.held.compare_exchange SeqCst SeqCst", "m.waiters.fetch_add SeqCst", "m.waiters.fetch_sub SeqCst", "mark_and_wait(m.held)"],
             "lock_inheriting": ["m.held.compare_exchange SeqCst SeqCst"], "give_up_all": ["m.held.swap SeqCst"],

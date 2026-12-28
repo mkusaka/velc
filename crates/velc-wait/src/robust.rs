@@ -263,17 +263,11 @@ fn stay(shared: bool, Tracked(body): Tracked<&mut Body>) -> (r: Guest)
 #[inline(always)]
 fn announce(h: &Head, m: &Mutex, Tracked(l): Tracked<&mut Look>, _guest: &Guest)
     requires may_go(*old(l), m), stays(*_guest, m.kind & 128 != 0),
-    ensures became(*old(l), *final(l), Found { stage: Stage::Announced, ..old(l).found() }),
+    ensures became(*old(l), *final(l), Found { stage: Stage::Announced, pending: true, ..old(l).found() }),
 {
     h.pending
         .store((&m.next as *const AtomicUsize).expose_provenance(), SeqCst);
     unlink(h, m);
-}
-
-/// Linux need not look at the mutex any more.
-#[inline(always)]
-fn settle(h: &Head) {
-    h.pending.store(0, SeqCst);
 }
 
 #[verifier::external_body]
@@ -289,7 +283,7 @@ fn address(m: &Mutex) -> (r: usize)
 #[inline(always)]
 fn call(target: usize, count: u32, shared: bool, Tracked(l): Tracked<&mut Look>)
     requires
-        old(l).found().stage is Given, target == address_of(old(l).found().word), shared == old(l).found().shared,
+        old(l).found().stage is Given, old(l).found().owed, target == address_of(old(l).found().word), shared == old(l).found().shared,
         count == if left_word(old(l).found().old) == 0x7fff_ffffu32 { 0x7fff_ffffu32 } else { 1 },
     ensures became(*old(l), *final(l), Found { woke: true, ..old(l).found() }),
 {
@@ -301,8 +295,8 @@ fn call(target: usize, count: u32, shared: bool, Tracked(l): Tracked<&mut Look>)
 fn tell(target: usize, new: u32, was: u32, waiting: u32, shared: bool, Tracked(l): Tracked<&mut Look>)
     requires
         old(l).found().stage is Given, target == address_of(old(l).found().word), shared == old(l).found().shared,
-        new == left_word(old(l).found().old), !old(l).found().woke,
-    ensures became(*old(l), *final(l), Found { woke: was >= 0x8000_0000 || waiting != 0, ..old(l).found() }),
+        new == left_word(old(l).found().old), !old(l).found().woke, old(l).found().owed == (was >= 0x8000_0000 || waiting != 0),
+    ensures became(*old(l), *final(l), Found { woke: old(l).found().owed, ..old(l).found() }),
 {
     if exit_wakes(unlock_wakes(was), waiting) {
         call(target, if new == INVALID { i32::MAX as u32 } else { 1 }, shared, Tracked(l));
@@ -354,26 +348,26 @@ pub(super) fn unlock(m: &Mutex, Tracked(body): Tracked<&mut Body>) -> i32
     let tracked mut l = l;
     let me = owner::me(Tracked(&l));
     if !owned(old, me) {
-        proof { body.hand = Some(l.rest()); }
+        proof { body.hand = Some(l.rest(m)); }
         return 1;
     }
     let depth = if kind == 1 { owner::depth(m, SeqCst, Tracked(&mut l)) } else { 0 };
     if let Some(n) = recurse_release(depth) {
-        m.recurse.store(n, SeqCst);
-        proof { body.hand = Some(l.rest()); }
+        owner::keep(m, n, SeqCst, Tracked(&mut l));
+        proof { body.hand = Some(l.rest(m)); }
         return 0;
     }
     let h = own_list();
     let target = address(m);
     let guest = stay(shared, Tracked(body));
     announce(h, m, Tracked(&mut l), &guest);
-    let waiting = m.waiters.load(SeqCst);
+    let waiting = owner::waiting(m, Tracked(&mut l));
     let new = release_word(old);
     let was = owner::give(m, new, Tracked(&mut l));
-    settle(h);
+    owner::settle(&h.pending, Tracked(&mut l));
     tell(target, new, was, waiting, shared, Tracked(&mut l));
     depart(guest, Tracked(body));
-    proof { body.hand = Some(l.rest()); }
+    proof { body.hand = Some(l.rest(m)); }
     0
 }
 }
@@ -474,13 +468,13 @@ pub(super) fn unlock_inheriting(m: &Mutex, Tracked(body): Tracked<&mut Body>) ->
     let tracked mut l = l;
     let me = owner::me(Tracked(&l));
     if !owned(old, me) {
-        proof { body.hand = Some(l.rest()); }
+        proof { body.hand = Some(l.rest(m)); }
         return 1;
     }
     let depth = if kind == 1 { owner::depth(m, SeqCst, Tracked(&mut l)) } else { 0 };
     if let Some(n) = recurse_release(depth) {
-        m.recurse.store(n, SeqCst);
-        proof { body.hand = Some(l.rest()); }
+        owner::keep(m, n, SeqCst, Tracked(&mut l));
+        proof { body.hand = Some(l.rest(m)); }
         return 0;
     }
     let h = own_list();
@@ -493,9 +487,9 @@ pub(super) fn unlock_inheriting(m: &Mutex, Tracked(body): Tracked<&mut Body>) ->
         }
         hand_over(m, shared, Tracked(&mut l));
     }
-    settle(h);
+    owner::settle(&h.pending, Tracked(&mut l));
     depart(guest, Tracked(body));
-    proof { body.hand = Some(l.rest()); }
+    proof { body.hand = Some(l.rest(m)); }
     0
 }
 }

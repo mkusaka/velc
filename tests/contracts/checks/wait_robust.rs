@@ -67,7 +67,7 @@ check!(robust_steps, 3000, |d| {
     call(address(&m), count, shared, tracked()); // nobody sleeps there
     ensure!(owned(m.held.load(SeqCst), tid()));
     m.held.store(0, SeqCst);
-    settle(h);
+    owner::settle(&h.pending, tracked());
     depart(guest, body());
     ensure!(unlock(&other, body()) == 0 && h.next.load(SeqCst) == ptr::from_ref(&h.next).addr());
 });
@@ -84,6 +84,6 @@ check!(robust_hand_over, 3000, |d| {
     announce(h, &m, tracked(), &guest);
     hand_over(&m, shared, tracked());
     ensure!(m.held.load(SeqCst) == 0);
-    settle(h);
+    owner::settle(&h.pending, tracked());
     depart(guest, body());
 });

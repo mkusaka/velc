@@ -165,20 +165,20 @@ pub(super) fn unlock(m: &Mutex, Tracked(body): Tracked<&mut Body>) -> i32
     let tracked mut l = l;
     let me = owner::me(Tracked(&l));
     if !owned(old, me) {
-        proof { body.hand = Some(l.rest()); }
+        proof { body.hand = Some(l.rest(m)); }
         return 1;
     }
     let depth = if kind == 1 { owner::depth(m, Relaxed, Tracked(&mut l)) } else { 0 };
     if let Some(n) = recurse_release(depth) {
-        m.recurse.store(n, Relaxed);
-        proof { body.hand = Some(l.rest()); }
+        owner::keep(m, n, Relaxed, Tracked(&mut l));
+        proof { body.hand = Some(l.rest(m)); }
         return 0;
     }
     let ghost flags = m.kind;
     assert(flags & 12 == 8 ==> flags & 4 == 0) by (bit_vector);
     forget(m, Tracked(&mut l));
     let r = if owner::leave_plain(m, me, Tracked(&mut l)) { 0 } else { hand_over(m, shared, Tracked(&mut l)) };
-    proof { body.hand = Some(l.rest()); }
+    proof { body.hand = Some(l.rest(m)); }
     r
 }
 }
