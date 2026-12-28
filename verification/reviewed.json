@@ -3354,7 +3354,7 @@
     "sha256": "5211e4eba0645b0f123c62f6b36860bd822844a2f2606f015f7a6941fff84382"
   },
   "crates/velc-shadow/src/standalone.rs": {
-    "sha256": "256546d1e95dc32b8695d4e21cc8579c10e6de95474ee4e59f15d3ab0d81331b"
+    "sha256": "716ccd3eb86b30882eb1f1a2b52c62e4760819818bf8a6aefdea6284888e3147"
   },
   "crates/velc-sigmask/src/standalone.rs": {
     "linker_only": [
