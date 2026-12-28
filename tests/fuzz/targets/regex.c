@@ -31,11 +31,13 @@ static unsigned long copies(const unsigned char *p, size_t n)
 	return product * n;
 }
 
-/* How long a subject may be for a pattern with back references. A repeat of a repeat takes about
- * k to the power of the length in both libraries, where k grows with the number of repeats. */
-static size_t bearable(const unsigned char *p, size_t n, int extended)
+/* How long a subject may be for a pattern with back references. Both matchers try every way through
+ * it: about k to the power of the length if a group is repeated that has a repeat or an alternative.
+ * With REG_ICASE a bracket is one transition for each letter besides that for its range. */
+static size_t bearable(const unsigned char *p, size_t n, int cflags)
 {
-	size_t repeats = 0, nested = 0, length = 0;
+	int extended = !!(cflags & REG_EXTENDED), brackets = 0;
+	size_t repeats = 0, nested = 0, bars = 0, length = 0;
 	/* In a basic expression these operators and ends have a backslash. */
 	for (size_t i = 0, end = 0; i < n; i++) {
 		int plain = p[i] != '\\' || i + 1 == n;
@@ -43,9 +45,13 @@ static size_t bearable(const unsigned char *p, size_t n, int extended)
 		int repeat = p[i] == '*' ? plain : p[i] && strchr("+?{", p[i]) && plain == extended;
 		repeats += repeat, nested += repeat && end;
 		end = repeat || ((p[i] == ')' || p[i] == '}') && plain == extended);
+		bars += p[i] == '|' && plain == extended, brackets |= p[i] == '[' && plain;
 	}
-	if (!nested || repeats < 2) return 24;
+	brackets = brackets && repeats && cflags & REG_ICASE;
+	if (!nested && !brackets) return 24;
 	size_t k = repeats > 2 ? repeats + 1 : 2;
+	if (k < bars + 1) k = bars + 1;
+	if (brackets && k < 4) k = 4;
 	for (unsigned long steps = k; steps <= 1u << 20 && length < 24; steps *= k) length++;
 	return length;
 }
@@ -67,7 +73,10 @@ void fuzz_one(void)
 		put_int("re_nsub", re.re_nsub);
 		int back = 0;
 		for (size_t i = 0; i + 1 < n; i++) back |= pattern[i] == '\\' && pattern[i + 1] >= '1' && pattern[i + 1] <= '9';
-		if (undefined("regex-backtracking", back && left() > bearable(pattern, n, cflags & REG_EXTENDED))) goto out;
+		if (undefined("regex-backtracking", back && left() > bearable(pattern, n, cflags))) goto out;
+		int high = 0;
+		for (size_t i = 0; i < left(); i++) high |= rest()[i] > 127;
+		if (uncompared("regex-wide-reference", back && utf && high)) goto out;
 		char *s = text(rest(), left());
 		regmatch_t *m = room(count * sizeof *m);
 		status = CALL("regexec", int, regexec(&re, s, count, m, eflags));
