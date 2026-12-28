@@ -4786,7 +4786,7 @@
     "sha256": "fec5dbc66ff29c821d64d3cdfcb45a420059f56b4709af8f0b636b171ca147ab"
   },
   "tests/crates/run.py": {
-    "sha256": "aedd6941916d3c356f3aa5d8816a527251d726cd26f35cb514110080304f46b1"
+    "sha256": "6a25244ebe9940e6baa3986c1fd7e3786ca8ed0e525ea4ac2b17a061758253f2"
   },
   "tests/crypt-legacy/README.md": {
     "sha256": "6dcbaaec7480738623a8c79094aa1c5fd8c23ef26d5e67b4f138fd10cf03faab"
@@ -8809,7 +8809,7 @@
     "sha256": "6bcfdff7f486a37bf9a8a52df5f906ec9ca6e338cb7b1b385271648fc469fa9b"
   },
   "tools/crates.py": {
-    "sha256": "8b0005b9e9257508613b7b1d7b4cf562a186be495b7f11d923567d235c55284b"
+    "sha256": "48b17f05dae7b573e7e6627934dfa67a930524621fa407a98114565a4857d3d5"
   },
   "tools/env.sh": {
     "sha256": "d904eeae1fd1a36e0fe73aa550b35d2c53114dedff7657073d45ba115948b1b3"
@@ -9063,7 +9063,7 @@
     "sha256": "c0e13703530777ad4a11354fb7ff10576f28b26a898ddeabc80535ce303fa561"
   },
   "verification/mutants.py": {
-    "sha256": "65bebc2c556bd3e8a4f0a11b95ddd73f2dad1960673321021c273b1d4dbe0284"
+    "sha256": "24dda726582a4f01a698cc72dbed25fefa9bf93cc2975c1f18619f6973ea972d"
   },
   "verification/mutation-owners.tsv": {
     "sha256": "a5f534a4d34b1509088fa44060dae2ecda7e1e84fa85824820c1b0e009a4a847"
