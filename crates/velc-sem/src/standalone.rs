@@ -245,7 +245,7 @@ fn kernel_wait<T>(at: *mut u32, op: usize, value: u32, time: *const T) -> (r: i3
             (PermissionU32, Queue, Ghost<End>), (PermissionU32, Queue, OpenInvariantCredit)>),
         requires
             at == address(now.0@.patomic), now.1@.at == now.0@.patomic,
-            reaches(op, if time@.addr != 0 { 265 } else { 0 }, now.1@.flag),
+            reaches(op, if time@.addr != 0 { 265 } else { 0 }, now.1@.flag), value != 0,
         ensures
             match next {
                 Err((p, q, _)) => p == now.0 && (leaves(now.1@, q@)

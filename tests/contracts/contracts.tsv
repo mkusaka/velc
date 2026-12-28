@@ -302,7 +302,7 @@ crates/velc-sem/src/standalone.rs:cancel_state	common	09205a71d609	sem/sem_cance
 crates/velc-sem/src/standalone.rs:cancellation_point	common	b1e42ccff4d1	sem/sem_cancel	
 crates/velc-sem/src/standalone.rs:deadline	common	c331c8b9d25c	sem/sem_objects	
 crates/velc-sem/src/standalone.rs:fresh	common	566c193d8285	sem/sem_objects	
-crates/velc-sem/src/standalone.rs:kernel_wait	common	4192ba7b4ad9		its contract is only about ghost steps: the order in which the word and the queue of the kernel change
+crates/velc-sem/src/standalone.rs:kernel_wait	common	010894e8d8a3		its contract is only about ghost steps: the order in which the word and the queue of the kernel change
 crates/velc-sem/src/standalone.rs:kernel_wake	common	28993c9453a9	sem/sem_objects	
 crates/velc-sem/src/standalone.rs:live	common	514698aa75fa	sem/sem_objects	
 crates/velc-sem/src/standalone.rs:pause	common	134a2eef9c95		a hint to the processor: no result and no contract
