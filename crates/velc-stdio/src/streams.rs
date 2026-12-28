@@ -1383,6 +1383,9 @@ fn held<'a>() -> &'a Cell<*const File> {
 }
 #[inline(always)]
 fn hold(f: &File) {
+    // The end of a thread calls the weak function of velc-thread if the program has no other. The list is
+    // in the record of the thread, so nothing else would bring the real one into a static program.
+    core::hint::black_box(__velc_stdio_thread_end as *const ());
     f.next_held.set(held().replace(f));
 }
 /// A stream that the thread does not have by flockfile is not in its list.
