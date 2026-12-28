@@ -2,6 +2,7 @@
 """Make wrong versions of the source by rule, and see who notices each of them.
 
 usage: mutation.py run --verus DIR --work DIR [--objects DIR --sdk DIR --musl DIR] [UNIT ...]
+       mutation.py test --verus DIR --work DIR
        mutation.py active --verus DIR --work DIR --out FILE
        mutation.py report --work DIR [--write]
 
@@ -17,9 +18,14 @@ e undecided   it does not compile, or no test failed and the solver gave up, or
               it was accepted and there is no test to run
 
 The order is by cost: compile and compare the object, prove, test. Verus proves
-each function from the contracts of the others, so a wrong body can only fail in
-its own function. One run therefore judges one wrong body in every function of a
-unit. Wrong contracts share a run if no function uses two of them.
+each function from the contracts of the others, so a wrong body can only fail in its
+own function. One run therefore judges one wrong body in every function of a unit, if
+each error is in one changed function and no other. A weaker `requires` can only fail
+in its own function too, but one of another function in the same run can hide that,
+so it is judged once more alone if it was accepted. A weaker `ensures` is always
+judged alone: it can fail wherever its function is called, which the text does not
+always show, since a macro or an operator calls too, and a second one can take away
+the very proof that would fail. `test` has an example of each.
 
 What Verus never sees is not proven here either: a weaker `requires` of a trusted
 body can only be noticed by a property test, and a weaker `ensures` that no
@@ -404,58 +410,49 @@ class Unit:
             list(pool.map(one, mutants))
         self.spent["compile"] += time.monotonic() - started
 
-    def round(self, group, users):
-        """One run of Verus for mutants that cannot be mistaken for each other.
+    def round(self, group):
+        """One run of Verus for mutants of one kind, and more where it does not decide.
 
-        `users` gives the functions in which a mutant can fail. What stays without
-        a verdict was accepted."""
-        group = list(group)
-        accepted = []
+        No verdict comes from an error that another mutant of the run could have caused, nor from
+        the silence of a proof that another one could have made easier.
+        What stays without a verdict was accepted."""
+        group, accepted = list(group), []
         while group:
-            tree = self.trees.get()
+            tried, tree = group, self.trees.get()
             try:
                 done, errors = self.verus(tree, [(m.function.file, m.start, m.end, m.to) for m in group])
             finally:
                 self.trees.put(tree)
-            hit = collections.defaultdict(list)
-            lost = []
+            hit, unclear = collections.defaultdict(list), False
             for message, code, where in errors:
-                owners = [m for m in group if where & users(m)]
-                for m in owners:
-                    hit[m].append((message, code))
-                if not owners:
-                    lost.append(message)
-            if done:
-                for m in group:
-                    said = hit.get(m, [])
-                    refused = [t for t, _ in said if FAILED.search(t) and not GAVE_UP.search(t)]
-                    if refused:
-                        place = "" if m.kind == "exec" else " in " + ", ".join(sorted(
-                            k.rsplit(":", 1)[-1] if k.count(":") else k for _, _, w in errors for k in w & users(m))[:3])
-                        self.settle(m, "refused", refused[0][:80] + place)
-                    elif said:
-                        m.gave_up = said[0][0][:100]
-                        accepted.append(m)
-                    elif lost:
-                        m.gave_up = "failed elsewhere: " + lost[0][:100]
-                        accepted.append(m)
-                    else:
-                        accepted.append(m)
-                return accepted
-            # Nothing was proven: some mutant is refused before that.
-            if not hit:
-                if len(group) == 1:
-                    self.settle(group[0], "undecided", "verus: " + (lost[0] if lost else "?")[:160])
-                    return accepted
-                half = len(group) // 2
-                return accepted + self.round(group[:half], users) + self.round(group[half:], users)
+                owners = group if len(group) == 1 else [m for m in group if m.function.key in where]
+                if len(owners) == 1:
+                    hit[owners[0]].append((message, code))
+                else:
+                    unclear = True
             for m, said in hit.items():
+                refused = [t for t, _ in said if FAILED.search(t) and not GAVE_UP.search(t)]
                 owned = [t for t, code in said if code in OWNED and code != "E0277"]
-                if owned:
+                if done and refused:
+                    place = "" if m.kind == "exec" else " in " + ", ".join(sorted(
+                        {k.rsplit(":", 1)[-1] for _, _, w in errors for k in w if len(group) == 1 or k == m.function.key})[:3])
+                    self.settle(m, "refused", refused[0][:80] + place)
+                elif done:
+                    m.gave_up = said[0][0][:100]
+                    accepted.append(m)
+                elif owned:
                     self.settle(m, "refused", "ownership: " + owned[0][:80])
                 else:
                     self.settle(m, "undecided", "verus: " + said[0][0][:160])
-            group = [m for m in group if m not in hit]
+            group = [m for m in tried if m not in hit]
+            if done and not unclear and (len(tried) == 1 or tried[0].kind == "exec"):
+                return accepted + group
+            if done:
+                return accepted + [m for each in group if not self.late(0.75) for m in self.round([each])]
+            # Nothing was proven: some mutant is refused before that.
+            if not hit:
+                half = len(group) // 2
+                return accepted + self.round(group[:half]) + self.round(group[half:])
         return accepted
 
     def prove(self, mutants):
@@ -471,22 +468,15 @@ class Unit:
                     m.note = "the caller's promise to a trusted body"
                     out.append(m)
                     continue
-                if kind == "ensures":
-                    m.users = {f.key for f in self.functions if m.function.name in f.words and f is not m.function
-                               and f.verus and not f.trusted}
-                    if not m.users:
-                        m.note = "no proven function of the unit uses it"
-                        out.append(m)
-                        continue
-                else:
-                    m.users = {m.function.key}
                 waiting.append(m)
+            if kind == "ensures":
+                rounds += [[m] for m in waiting]
+                continue
             while waiting:
                 busy, group, rest = set(), [], []
                 for m in waiting:
-                    (rest if m.users & busy else group).append(m)
-                    if group and group[-1] is m:
-                        busy |= m.users
+                    (rest if m.function.key in busy else group).append(m)
+                    busy.add(m.function.key)
                 rounds.append(group)
                 waiting = rest
         if rounds:
@@ -500,7 +490,7 @@ class Unit:
             if self.late(0.75):
                 return []
             took = time.monotonic()
-            accepted = self.round(group, lambda m: m.users)
+            accepted = self.round(group)
             print(f"  {self.name}: {len(group)} {group[0].kind} in one run, {time.monotonic() - took:.0f} s", flush=True)
             return accepted
 
@@ -920,6 +910,28 @@ def results(work):
     return out, [i for i in equal if i not in known and any(i[0].startswith(f"crates/{pathlib.Path(units()[u][1]).parts[1]}/") for u in live)]
 
 
+def test(args):
+    """The verdicts of the contracts in mutation/test, each of which a run of several would get wrong."""
+    item = ("test", "verification/mutation/test/lib.rs", "mutation_test", "2024")
+    globals()["units"] = lambda: {"test": item}
+    args.jobs, args.functions, args.known, args.kinds = 2, None, set(), ["ensures", "requires"]
+    args.reach, args.sample, args.part, args.again, args.sdk = 0, None, None, [], None
+    unit = Unit("test", args)
+    try:
+        chosen, _ = unit.choose()
+        accepted, bad = unit.prove(chosen), 0
+        for m in chosen:
+            # Nobody needs what `one` gives, and nobody calls the others.
+            want = "refused" if m.kind == "requires" or m.function.name in ("double", "triple") else None
+            if m.verdict != want or (want is None) != (m in accepted) or getattr(m, "gave_up", ""):
+                bad += 1
+                print(f"wrong: {m.function.name}: {m.was!r} -> {m.to!r}: {m.verdict} {m.note}")
+        print(f"{len(chosen)} contracts, {sum(m.verdict == 'refused' for m in chosen)} refused, {bad} wrong verdicts")
+        return bool(bad) or {m.function.name for m in chosen} != {"one", "double", "both", "six", "outer", "triple", "nine"}
+    finally:
+        unit.close()
+
+
 def report(args):
     found, stale = results(args.work)
     for name in stale:
@@ -984,6 +996,9 @@ def main():
     r.add_argument("--verus", type=pathlib.Path, required=True)
     r.add_argument("--work", type=pathlib.Path, required=True)
     r.add_argument("--out", type=pathlib.Path, required=True)
+    r = sub.add_parser("test")
+    r.add_argument("--verus", type=pathlib.Path, required=True)
+    r.add_argument("--work", type=pathlib.Path, required=True)
     r = sub.add_parser("report")
     r.add_argument("--work", type=pathlib.Path, required=True)
     r.add_argument("--write", action="store_true", help="write " + str(TABLE.relative_to(ROOT)))
@@ -998,6 +1013,8 @@ def main():
         if getattr(args, name, None):
             setattr(args, name, getattr(args, name).resolve())
     args.crates = crates.made(ROOT, args.work / "crates", args.verus, plain=args.what == "active")
+    if args.what == "test":
+        return test(args)
     return active(args) if args.what == "active" else run(args)
 
 
