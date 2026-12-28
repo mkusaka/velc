@@ -299,7 +299,8 @@ A survivor in code asks for a stronger `ensures`, a test case, or, if nobody can
 the difference, a row with the reason in `mutation-equal.tsv`. A survivor in a contract
 is a clause that no proof of its unit needs. For a proven body that is harmless. For a
 trusted body it is a claim, or a promise of the caller, that only a property test can
-check. Units that include a shared file are not asked about its contracts, private
+check. One that was judged has a row in the same file, which says what the clause is for.
+Units that include a shared file are not asked about its contracts, private
 predicates (`spec fn`) and loop invariants are not changed, and one change is made at a time.
 
 ## Review discipline

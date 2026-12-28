@@ -1,4 +1,5 @@
 # Mutants that change the object but nothing that a caller can see, by reading.
+# Rows of requires and ensures are weaker contracts that no proof refuses; the reason says what the full one is for.
 # place, rule, change, which of several, digest of the function and change, reason
 # `mutation.py report --rows` prints new ones to judge.
 crates/velc-timezone/src/tzif.rs:r_guard	exec guard	if a>bound {return 0;} ->	1	611e4666797bbb01	`requires` has a<=bound; the check only lets the compiler drop `capacity`
@@ -17,3 +18,10 @@ crates/velc-mb/src/locale_map.rs:find	exec const+1	0 -> 1	9	93a15644f020e4e1	mun
 crates/velc-pie/src/standalone.rs:ordinary	exec const-1	25 -> 24	1	adb0a4a8bd5b3279	24 is taken before by a comparison of its own
 crates/velc-mb/src/locale_map.rs:find	exec statement	core::hint::black_box(super::locale_ext::__velc_lctrans as *const ()); ->	1	4852b851a373faca	a second hold: setlocale and newlocale also use GLOBAL, with which the cut of the archive keeps the hook; tests/archive/wrong.py refuses an archive that has neither
 crates/velc-base/src/arch/valist.rs:VaList::quad	exec const-1	15 -> 14	1	f2c2bbc52b63e6ad	the procedure call standard keeps the stack at multiples of 8, so bit 0 of the address is never set
+crates/velc-lock/src/proof.rs:told	requires drop	share.id() == _id@ -> true	1	e79ad7cd8f553039	a contract that no proof needs: it asks the caller whose share the answer is about, and nothing is derived from it; without it the answer could be about the share of another thread
+crates/velc-lock/src/proof.rs:told	requires drop	has(share, inv, if got { owner() } else { nothing() }) -> true	1	6ce69b6a9feccb6c	a contract that no proof needs: the caller has to show that the answer agrees with its share, and nothing is derived from it; without it any answer could be told
+crates/velc-lock/src/proof.rs:told	ensures drop	r == got -> true	1	f735c4e342c7b0df	a contract that no proof needs: `Lock::try_own` of velc-stdio returns the answer to ordinary Rust; it says that the answer told is the one that `requires` is about
+crates/velc-lock/src/locked.rs:Held::leave	requires drop	self.state().good() -> true	1	b6c9f882c0fee46d	a contract that no proof needs, but a trusted one rests on it: `Locked::open` promises a good state because every `leave` had to show one; mutants.py has a caller that does not (`careless` of velc-random)
+crates/velc-lock/src/vm.rs:wait	ensures drop	r@.place() >= comer.body.eyes.sees(names().inside) -> true	1	cc68f3f182ff2834	a contract that no proof needs: the callers are ordinary Rust and drop the result; it is what the proof of `wait` is for
+crates/velc-lock/src/vm.rs:wait	ensures bound	r@.place() -> (r@.place()) + 1	1	297f925033007cc8	a contract that no proof needs: the callers are ordinary Rust and drop the result; it is what the proof of `wait` is for
+crates/velc-lock/src/sleeping.rs:queue	exec statement	pause(); ->	1	26bf1ee286f7806d	only a hint to the processor between two looks at the word
