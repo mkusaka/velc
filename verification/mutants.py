@@ -1922,6 +1922,8 @@ ROWS = [
     ("tsd", "standalone.rs", "keep", "place(i).set_value", "place(i + 1).set_value"),
     ("tsd", "standalone.rs", "take", "    requires i < 128,\n", "    requires i <= 128,\n"),
     ("dl", "standalone.rs", "bytes", "if 0<=length && length<i32::MAX {", "if 0<=length && length<=i32::MAX {"),
+    ("velc-base", "clock.rs", "nanos_from_micros", "us && us < 1_000_000", "us && us <= 1_000_000"),
+    ("velc-base", "clock.rs", "nanos_from_micros", "Some(us * 1000)", "Some(us * 1024)"),
     ("velc-base", "vdso.rs", "get", "image.size - at < n", "image.size - at + 1 < n"),
     ("velc-base", "vdso.rs", "same", "image.size - at <= text.len()", "image.size - at < text.len()"),
     ("velc-base", "vdso.rs", "find", "offset != 0 || size > usize::MAX - base", "offset != 0"),
