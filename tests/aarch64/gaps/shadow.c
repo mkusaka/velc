@@ -52,6 +52,18 @@ int main(void)
 	both("root");
 	text[1500] = 0;
 	both(text);
+	/* The buffer after a record that is not whole. */
+	static const char *damaged[] = {"root:\n", "root:pw\n", "root:pw:\n", "root:pw:1:2\n", "root:pw:1a:2:3:4:5:6:7\n", "root:pw:1:2:3:4:5:6:7:8\n", "root:pw:1:2\nuser:x\n", 0};
+	for (int i = 0; damaged[i]; i++) {
+		struct spwd s, *p;
+		char buf[200];
+		memset(buf, '#', sizeof buf);
+		put("/etc/shadow", damaged[i]);
+		int r = getspnam_r("root", &s, buf, sizeof buf, &p);
+		printf("damaged %d r %d %d ", i, r, !p);
+		for (int k = 0; k < 40; k++) printf("%02x", (unsigned char)buf[k]);
+		printf("\n");
+	}
 	/* TCB files take precedence. */
 	mkdir("/etc/tcb", 0755); mkdir("/etc/tcb/tcbuser", 0755);
 	put("/etc/tcb/tcbuser/shadow", "tcbuser:tcb:1:2:3:4:5:6:7\n");

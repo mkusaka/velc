@@ -76,16 +76,22 @@ fn number(line: &[u8], at: &mut usize) -> i64 {
     n
 }
 
-/// Parse one line and terminate its text fields. `out` may be partly written
-/// on failure.
+/// Terminate the field that begins at `from` and give the start of the next.
+fn cut(line: &mut [u8], from: usize) -> Option<usize> {
+    let end = from + line.get(from..)?.iter().position(|b| *b == b':')?;
+    *line.get_mut(end)? = 0;
+    Some(end + 1)
+}
+
+/// Parse one line and terminate its text fields. After a failure `line` and
+/// `out` have what was read up to there, as in musl.
 fn parse(line: &mut [u8], out: &mut Spwd) -> Option<()> {
     let base = line.as_mut_ptr();
-    let mut split = line.splitn(3, |b| *b == b':');
-    let first = split.next()?.len();
-    let second = first + 1 + split.next()?.len();
-    let rest = split.next()?;
     out.name = base.cast();
-    out.password = base.wrapping_add(first + 1).cast();
+    let password = cut(line, 0)?;
+    out.password = base.wrapping_add(password).cast();
+    let numbers = cut(line, password)?;
+    let rest = line.get(numbers..)?;
     let mut at = 0;
     for (i, field) in out.numbers.iter_mut().enumerate() {
         *field = number(rest, &mut at);
@@ -95,8 +101,6 @@ fn parse(line: &mut [u8], out: &mut Spwd) -> Option<()> {
         }
         at += 1;
     }
-    *line.get_mut(first)? = 0;
-    *line.get_mut(second)? = 0;
     Some(())
 }
 
