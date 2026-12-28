@@ -4780,7 +4780,7 @@
     "sha256": "fec5dbc66ff29c821d64d3cdfcb45a420059f56b4709af8f0b636b171ca147ab"
   },
   "tests/crates/run.py": {
-    "sha256": "2580b09126e2e4a1e79b4d1b8898dcdea8bb16d7048b1a71cb6b270e26a32c2b"
+    "sha256": "6fd718e3862bbf5daccffd3e0750966e7cdaa4ba99342425a31c028be50cd2f0"
   },
   "tests/crypt-legacy/README.md": {
     "sha256": "6dcbaaec7480738623a8c79094aa1c5fd8c23ef26d5e67b4f138fd10cf03faab"
@@ -8776,13 +8776,13 @@
     "sha256": "baf5df2d369d438df5a46fd224e369944302bf9b7adb94a124f5b4dc55e77551"
   },
   "tools/aarch64/build.py": {
-    "sha256": "6637696b4de7ade57162d423838a104bc26f53e7e4ad0ea1f0e3d966442ef3b7"
+    "sha256": "2b3e5fc41ad5c429ded7e7f498e5508d1d6b061f9659085e753c93802fb628b1"
   },
   "tools/aarch64/check.sh": {
     "sha256": "cf7d083df0f5b9010fdadb4231628b8c7183d486b3be43874ac9f5411b516829"
   },
   "tools/aarch64/sdk.py": {
-    "sha256": "99b17f0b40bd2c10d754d09e0800379e3c66f43274da24f3167405a82876be10"
+    "sha256": "3c39d47c37bd6353305636ded3fa34b14aef570fd867e9f9987e6aebb3e95711"
   },
   "tools/aarch64/verify.py": {
     "sha256": "cc54a0d41b0dca4b26441e8c79d95216906b1f399dd014ceaece319303533b72"
@@ -8797,13 +8797,13 @@
     "sha256": "b7348a2ade57e6e473ad3a4248262f2646ba20138495c7fa51a7965ae834d986"
   },
   "tools/build.sh": {
-    "sha256": "9d1ad6762bb885ce14bf50d480ef981f201e90fde498441acb11cbae65d2257d"
+    "sha256": "c8ee47a82d2abe1b5d804851ddb936f6ca699d8370c2792bcca4235cc74bf5e3"
   },
   "tools/checkpoint.py": {
     "sha256": "6bcfdff7f486a37bf9a8a52df5f906ec9ca6e338cb7b1b385271648fc469fa9b"
   },
   "tools/crates.py": {
-    "sha256": "eaccb2fca7ecbc23106881176852c8328d56d6c3f61e78cbe144f5e4132ea2bd"
+    "sha256": "0dd4dde8f3c652503829d22d477d640f3ab18e8f44098bea2cdc1a6b7fe5a623"
   },
   "tools/env.sh": {
     "sha256": "268a75d65d9fd937ddf9cc49b224d9ce7f6da03280eeac9250e299d4478ecf7c"
@@ -9015,7 +9015,7 @@
     "sha256": "8c6d7a8cde678e0da6a9eb3b01e1b2ed3f3e5aead3e9643899612cfdafcc6bdb"
   },
   "verification/components.py": {
-    "sha256": "a6ddf405bd11ab5ac851c38a02a9d57c930010a9f22c2ec12b65ef8401a76dcd"
+    "sha256": "247d9c8bdc64ffe332c7ea4a7ef992de0ea5e51b69466a987abe63d5c93d9e10"
   },
   "verification/contracts.py": {
     "sha256": "8bb414f1b6e913be934c081ead003e4c9e952c64f8a7485d9b6dd081101dfa2d"
@@ -9024,7 +9024,7 @@
     "sha256": "ba77f5115654b1eafcecb8b7cda4e8293ef7395ef63e394aa1d8be90e5bbb8ec"
   },
   "verification/coverage.py": {
-    "sha256": "dd7135019af65764c523669ec7fc2dd40e4cb158183c95770b720a8a3ab8ca80"
+    "sha256": "d7d75b24aa04c87ce9181377aebc26ec6eaa89fe23bf3aee33a27bda63471063"
   },
   "verification/entries.py": {
     "sha256": "11907dd360b02b24580a0db7fd9f2e2708288ae4660b9718202d5f53b771cee3"
