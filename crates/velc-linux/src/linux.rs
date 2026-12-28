@@ -3,9 +3,9 @@ use crate::{checks, errno::set_errno, seen, vm};
 use core::arch::asm;
 use core::ffi::{c_int, c_void};
 use core::ptr;
+use velc_base::auxv;
 
 unsafe extern "C" {
-    fn __getauxval(tag: usize) -> usize;
     fn __velc_syscall_cp(
         op: usize,
         a: usize,
@@ -338,8 +338,7 @@ fn resident_pages(available: bool) -> i64 {
 }
 /// The kernel always tells its page size.
 fn page_size() -> u64 {
-    // SAFETY: no pointer arguments.
-    let size = unsafe { __getauxval(6) } as u64;
+    let size = auxv::value(6) as u64;
     size.max(checks::PAGE as u64)
 }
 
@@ -360,7 +359,7 @@ pub extern "C" fn sysconf(name: c_int) -> i64 {
             let _ = call(204, 0, set.len(), set.as_mut_ptr() as usize);
             checks::affinity_count(&set) as i64
         }
-        249 | 250 => checks::signal_stack(unsafe { __getauxval(51) }, name == 250),
+        249 | 250 => checks::signal_stack(auxv::value(51), name == 250),
         _ => errno(checks::EINVAL) as i64,
     }
 }

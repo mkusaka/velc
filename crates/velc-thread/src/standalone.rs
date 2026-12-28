@@ -12,6 +12,7 @@ use core::ptr;
 use core::sync::atomic::{AtomicI32, Ordering};
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
+use velc_base::auxv;
 mod cancel_lease;
 mod cancel_modes;
 mod cancel_state;
@@ -157,7 +158,6 @@ unsafe extern "C" {
         e: usize,
         f: usize,
     ) -> usize;
-    fn __getauxval(kind: usize) -> usize;
     fn exit(status: i32) -> !;
     fn _Exit(status: i32) -> !;
 }
@@ -363,7 +363,7 @@ unsafe fn create_held(
     }
     // The requested guard stays inaccessible for the stack's entire life.
     // The kernel protects whole pages of its own size.
-    let page = unsafe { __getauxval(6) }.max(PAGE);
+    let page = auxv::value(6).max(PAGE);
     let Some(stack) = plan(attr.size, attr.guard, attr.top, page) else {
         return 11;
     };

@@ -1,7 +1,6 @@
 function	declared in
 __errno_location	crates/velc-accounts/src/standalone.rs
 __errno_location	crates/velc-base/src/gate.rs
-__errno_location	crates/velc-base/src/vdso.rs
 __errno_location	crates/velc-cat/src/standalone.rs
 __errno_location	crates/velc-civil/src/standalone.rs
 __errno_location	crates/velc-confquery/src/standalone.rs
@@ -18,7 +17,6 @@ __errno_location	crates/velc-makeshim/src/standalone.rs
 __errno_location	crates/velc-memadvice/src/standalone.rs
 __errno_location	crates/velc-msg/src/standalone.rs
 __errno_location	crates/velc-namedsem/src/standalone.rs
-__errno_location	crates/velc-pattr/src/standalone.rs
 __errno_location	crates/velc-pleval/src/standalone.rs
 __errno_location	crates/velc-posix/src/posix.rs
 __errno_location	crates/velc-posixmq/src/standalone.rs

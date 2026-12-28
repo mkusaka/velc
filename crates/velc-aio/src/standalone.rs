@@ -18,6 +18,7 @@ use core::{
 };
 use vstd::prelude::*;
 
+use velc_base::auxv;
 use velc_base::caller;
 #[path = "../../velc-gate/src/lib.rs"]
 mod cancel;
@@ -86,7 +87,6 @@ unsafe extern "C" {
     #[link_name = "__velc_free"]
     fn free(p: *mut c_void);
     fn clock_gettime(id: i32, time: *mut Timespec) -> i32;
-    fn getauxval(kind: usize) -> usize;
     fn pthread_testcancel();
     fn pthread_attr_init(a: *mut Attr) -> i32;
     fn pthread_attr_setdetachstate(a: *mut Attr, state: i32) -> i32;
@@ -538,6 +538,7 @@ unsafe extern "C" fn worker(arg: *mut c_void) -> *mut c_void {
 }
 
 /// Thread attributes for a helper thread or for the user's callback thread.
+#[inline(never)]
 pub(crate) fn attributes(event: Option<&SigEvent>) -> Attr {
     let mut a: Attr = [0; 7];
     // SAFETY: nonnull notification attributes are initialized.
@@ -549,9 +550,7 @@ pub(crate) fn attributes(event: Option<&SigEvent>) -> Attr {
             }
             None => {
                 // Room for one signal frame and the thread exit path.
-                let saved = errno();
-                let frame = getauxval(51).max(6144);
-                set_errno(saved);
+                let frame = auxv::find(51).0.max(6144);
                 pthread_attr_init(&mut a);
                 pthread_attr_setstacksize(&mut a, frame + 10240);
                 pthread_attr_setguardsize(&mut a, 0);

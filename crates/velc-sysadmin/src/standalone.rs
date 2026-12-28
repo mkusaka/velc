@@ -7,6 +7,7 @@ use velc_lock::sleeping::Lock;
 use vstd::prelude::*;
 
 use gate::{error, publish, raw, set_errno, word};
+use velc_base::auxv;
 use velc_base::gate;
 
 #[repr(C)]
@@ -16,7 +17,6 @@ pub struct Pair {
 }
 unsafe extern "C" {
     fn clock_settime(id: i32, time: *const Pair) -> i32;
-    fn getauxval(kind: usize) -> usize;
     fn __velc_self() -> *mut u8;
 }
 core::arch::global_asm!(".hidden __velc_self");
@@ -224,12 +224,8 @@ pub unsafe extern "C" fn stime(seconds: *const i64) -> i32 {
 /// auxiliary vector: AT_SECURE, or a real/effective ID mismatch.
 #[unsafe(no_mangle)]
 pub extern "C" fn issetugid() -> i32 {
-    let saved = gate::errno();
-    // SAFETY: getauxval has no pointer arguments.
-    let v = |kind| unsafe { getauxval(kind) };
-    let secure = v(23) != 0 || v(11) != v(12) || v(13) != v(14);
-    set_errno(saved);
-    i32::from(secure)
+    let v = |kind| auxv::find(kind).0;
+    i32::from(v(23) != 0 || v(11) != v(12) || v(13) != v(14))
 }
 
 /// # Safety

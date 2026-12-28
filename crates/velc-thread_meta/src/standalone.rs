@@ -14,6 +14,7 @@ use core::{
 };
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
+use velc_base::auxv;
 use velc_base::caller;
 use velc_lock::sleeping::Lock;
 use vstd::prelude::*;
@@ -74,7 +75,6 @@ const _: () = assert!(
 unsafe extern "C" {
     fn __velc_self() -> *mut Thread;
     fn __velc_initial_auxv() -> *const usize;
-    fn __getauxval(kind: usize) -> usize;
     fn __errno_location() -> *mut i32;
     fn _Exit(status: i32) -> !;
 }
@@ -355,7 +355,7 @@ unsafe fn with_locked_tid(
 
 fn main_stack() -> (usize, usize) {
     let p = unsafe { __velc_initial_auxv() }.addr();
-    let page = unsafe { __getauxval(6) }.max(4096);
+    let page = auxv::value(6).max(4096);
     let Some(top) = aligned_top(p, page).filter(|x| *x >= page) else {
         return (0, 0);
     };

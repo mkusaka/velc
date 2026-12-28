@@ -584,7 +584,7 @@ crate_words = {
     "velc-base/src/environment.rs": {"verifier::external_body": 6, "uninterp": 4, "unsafe": 15, "assume_new": 2},
     # The clock: the memory of the caller, and the image and the function of the kernel.
     "velc-base/src/clock.rs": {"unsafe": 7},
-    "velc-base/src/vdso.rs": {"unsafe": 44, "extern": 2, "verifier::external_body": 1, "transmute": 1},
+    "velc-base/src/vdso.rs": {"unsafe": 42, "extern": 1, "verifier::external_body": 1, "transmute": 1},
     # malloc, realloc and free of C with their promises, and the arrays in their blocks
     "velc-base/src/heap.rs": {"unsafe": 12, "extern": 1, "verifier::external_body": 3, "assume_new": 2},
     "velc-base/src/block.rs": {"unsafe": 2},
@@ -605,7 +605,7 @@ crate_words = {
     "velc-c/src/string.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 6, "no_mangle": 2, "extern": 2},
     "velc-c/src/wchar.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 15, "no_mangle": 5, "extern": 5},
     # malloc and its relatives: ten names, and the drawers of whole mappings that wait for the next call
-    "velc-alloc/src/allocator.rs": {"unsafe": 29, "extern": 13, "link_name": 1, "verifier::external_body": 4, "uninterp": 1, "assume_new": 3,
+    "velc-alloc/src/allocator.rs": {"unsafe": 28, "extern": 12, "verifier::external_body": 4, "uninterp": 1, "assume_new": 3,
                                     "verifier::assume_unsupported_attributes": 2, "export_name": 10, "link_section": 1},
     "velc-alloc/src/block.rs": {"verifier::external_body": 1, "unsafe": 1, "asm!": 1, "assume_new": 1},  # mremap
     "velc-alloc/src/guarded.rs": {"unsafe": 6, "extern": 1, "verifier::external_body": 3, "uninterp": 1},  # the state behind a lock

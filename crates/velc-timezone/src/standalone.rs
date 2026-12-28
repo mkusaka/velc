@@ -6,6 +6,7 @@ use core::ffi::{c_char, c_int, c_long, c_void};
 use core::mem::MaybeUninit;
 use core::ptr::{null, null_mut};
 use core::sync::atomic::{AtomicI32, AtomicI64, AtomicPtr, AtomicU8, Ordering::Relaxed};
+use velc_base::auxv;
 use velc_base::caller;
 use velc_lock::sleeping;
 use vstd::prelude::*;
@@ -44,7 +45,6 @@ const _: () = assert!(
 
 unsafe extern "C" {
     fn getenv(name: *const c_char) -> *mut c_char;
-    safe fn __getauxval(key: usize) -> usize;
     fn __errno_location() -> *mut c_int;
     fn __gmtime_r(time: *const c_long, out: *mut Tm) -> *mut Tm;
     fn __asctime_r(tm: *const Tm, buf: *mut c_char) -> *mut c_char;
@@ -711,7 +711,7 @@ unsafe fn unmap(bytes: &'static [u8]) {
 fn find_file(name: &[u8]) -> Option<&'static [u8]> {
     match name.first() {
         Some(b'/' | b'.') => {
-            if __getauxval(23) != 0 && name != b"/etc/localtime" {
+            if auxv::value(23) != 0 && name != b"/etc/localtime" {
                 return None;
             }
             map_file(&[name])

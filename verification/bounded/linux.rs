@@ -18,7 +18,7 @@ fn no_users(_: Tracked<crate::seen::Comer>) -> Tracked<crate::vm::guests::Empty>
     Tracked::assume_new()
 }
 static mut PAGE: usize = 4096;
-unsafe extern "C" fn vector(kind: usize) -> usize {
+fn vector(kind: usize) -> usize {
     assert!(kind == 6);
     unsafe { PAGE }
 }
@@ -34,7 +34,7 @@ calls! { all, crate::arch::native_syscall, crate::errno::__errno_location, crate
 #[kani::unwind(8)]
 #[kani::stub(crate::arch::native_syscall, calls::kernel)]
 #[kani::stub(crate::errno::__errno_location, calls::errno)]
-#[kani::stub(crate::linux::__getauxval, vector)]
+#[kani::stub(velc_base::auxv::value, vector)]
 fn protect() {
     match kani::any() {
         0 => protect_pages(4096),

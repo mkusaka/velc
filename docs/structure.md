@@ -130,6 +130,8 @@ It must not become the place for whatever is left. A unit goes there only with a
   names any other public function, except the family of malloc and the copies that the compiler makes, and one that does not call what the list says. `map.py` lets a unit below call an
   entry only by this list. In musl `ldexp` calls `scalbn` and `scalblnl` calls `scalbnl` too; ours never did, and only a
   program with a function of its own named like one of the library could see it, which C11 7.1.3 leaves undefined.
+* `getenv` stays a call by its C name in every unit that reads the environment, though its search is in `velc-base`: musl
+  calls the public function too, so a static program with a `getenv` of its own, such as bash, serves the library with it.
 * A unit may have made such a call where musl makes another. A move leaves it, and its row names the unit instead of the
   source of musl. When the unit moves, a commit of its own takes the Rust function, and `map.py` refuses the row that is left.
   Now this is `glob`, which copies each component with `strndup`; musl copies the whole pattern with `strdup`. No entry of

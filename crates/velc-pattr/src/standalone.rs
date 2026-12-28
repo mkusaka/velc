@@ -8,6 +8,7 @@ use core::{
 };
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
+use velc_base::auxv;
 use vstd::prelude::*;
 
 verus! {
@@ -36,10 +37,6 @@ const _: () = assert!(
         && offset_of!(ThreadAttr, reserved) == 40
 );
 
-unsafe extern "C" {
-    fn __getauxval(key: usize) -> usize;
-    fn __errno_location() -> *mut i32;
-}
 verus! {
 fn init_thread(stack:usize,guard:usize)->(a:ThreadAttr)
  requires 131072<=stack<=8388608,8192<=guard<=1048576
@@ -440,10 +437,7 @@ fn initialized_image(s:usize,g:usize,stack_from_elf:usize)->(a:ThreadAttr)
 fn stack_default() -> usize {
     // Entry establishes a mapped native ELF64 PHDR table on this static target.
     // Read only p_type (0) and p_memsz (40), stepping by e_phentsize=56.
-    let e = unsafe { __errno_location() };
-    let saved = unsafe { e.read() };
-    let (address, count, step) = unsafe { (__getauxval(3), __getauxval(5), __getauxval(4)) };
-    unsafe { e.write(saved) };
+    let (address, count, step) = (auxv::find(3).0, auxv::find(5).0, auxv::find(4).0);
     let mut stack = 131072;
     if address == 0
         || step != 56
@@ -472,6 +466,7 @@ fn ptr_at(address: usize) -> *const u8 {
 // Atomic word avoids half-publication, lock inheritance at fork, and a new
 // external pthread dependency. Its only writers use verified default_word.
 static DEFAULT_OVERRIDE: AtomicU64 = AtomicU64::new(8192 * 16777216 + 131072);
+#[inline(never)]
 fn live_defaults() -> ThreadAttr {
     let (s, g) = default_parts(DEFAULT_OVERRIDE.load(Ordering::Acquire));
     initialized_image(s, g, stack_default())

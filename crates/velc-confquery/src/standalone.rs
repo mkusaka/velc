@@ -9,7 +9,6 @@ struct Limit {
     hard: u64,
 }
 unsafe extern "C" {
-    fn __getauxval(key: usize) -> usize;
     fn getrlimit(resource: i32, out: *mut Limit) -> i32;
     fn __errno_location() -> *mut i32;
 }
@@ -97,13 +96,7 @@ pub unsafe extern "C" fn confstr(k: i32, out: *mut c_char, len: usize) -> usize 
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn getpagesize() -> i32 {
-    let e = unsafe { __errno_location() };
-    let saved = unsafe { e.read() };
-    let n = unsafe { __getauxval(6) };
-    unsafe {
-        e.write(saved);
-    }
-    page_size(n)
+    page_size(auxv::find(6).0)
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn getdtablesize() -> i32 {
@@ -115,4 +108,5 @@ pub extern "C" fn getdtablesize() -> i32 {
     }
 }
 
+use velc_base::auxv;
 use velc_base::caller;

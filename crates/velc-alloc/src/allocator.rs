@@ -7,6 +7,7 @@
 use core::ffi::{c_int, c_void};
 use core::ptr;
 use core::sync::atomic::{AtomicPtr, Ordering};
+use velc_base::auxv;
 use vstd::prelude::*;
 use vstd::raw_ptr::ptr_mut_write;
 
@@ -21,11 +22,6 @@ use super::memory::{Header, Mapping, map, unmap, zero};
 #[cfg(verus_keep_ghost)]
 use super::pool_logic::recycle_extent;
 use super::resize_tx::MUSL_SIZE_LIMIT;
-
-unsafe extern "C" {
-    #[cfg_attr(test, link_name = "getauxval")]
-    fn __getauxval(kind: usize) -> usize;
-}
 
 verus! {
 
@@ -349,7 +345,7 @@ pub unsafe extern "C" fn valloc(size: usize) -> *mut c_void {
     // The page of the kernel (AT_PAGESZ) can be larger than 4096 bytes. The
     // allocator itself takes and returns whole mappings only, so it need not
     // know.
-    unsafe { public::memalign(__getauxval(6).max(4096), size) }
+    unsafe { public::memalign(auxv::value(6).max(4096), size) }
 }
 
 #[cfg_attr(not(test), unsafe(export_name = "__velc_posix_memalign"))]

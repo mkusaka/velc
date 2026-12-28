@@ -6,10 +6,11 @@
 //! MUSL_LOCPATH supplies translations of the library's own messages. Maps are
 //! interned by name and never released, so pointers to them stay valid.
 use super::super::caller::measured;
-use super::{errno, set_errno};
+use super::set_errno;
 use core::ffi::{CStr, c_char, c_void};
 use core::ptr::{null, null_mut};
 use core::sync::atomic::{AtomicPtr, Ordering};
+use velc_base::auxv;
 use velc_lock::sleeping::{self, Lock};
 use vstd::prelude::*;
 
@@ -61,7 +62,6 @@ unsafe extern "C" {
     // Its own memory, as in musl: a malloc of the program may call this unit.
     #[link_name = "__velc_malloc"]
     fn malloc(n: usize) -> *mut c_void;
-    fn __getauxval(kind: u64) -> u64;
     fn __mo_lookup(data: *const c_void, size: usize, key: *const c_char) -> *const c_char;
 }
 core::arch::global_asm!(".hidden __velc_malloc");
@@ -244,13 +244,8 @@ fn variable(name: &CStr) -> Option<&'static [u8]> {
 }
 fn secure() -> bool {
     // Every Linux process has AT_SECURE; a missing entry is treated as set.
-    let before = errno();
-    set_errno(0);
-    // SAFETY: only numbers.
-    let flag = unsafe { __getauxval(23) };
-    let missing = errno() != 0;
-    set_errno(before);
-    flag != 0 || missing
+    let (flag, missing) = auxv::find(23);
+    flag != 0 || missing != 0
 }
 fn locale_file(name: &[u8]) -> Option<(usize, usize)> {
     let mut rest = if secure() {

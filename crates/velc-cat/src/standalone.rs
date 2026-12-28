@@ -58,7 +58,6 @@ unsafe extern "C" {
     fn munmap(a: *mut c_void, n: usize) -> i32;
     fn getenv(n: *const c_char) -> *mut c_char;
     fn nl_langinfo(item: i32) -> *mut c_char;
-    fn __getauxval(k: usize) -> usize;
     fn __errno_location() -> *mut i32;
 }
 verus! {
@@ -464,13 +463,8 @@ unsafe fn str_at<'a>(p: *const c_char) -> &'a [u8] {
     }
 }
 fn secure() -> bool {
-    let previous = err();
-    e(0);
-    // SAFETY: the function has no precondition.
-    let flag = unsafe { __getauxval(23) };
-    let failed = err() != 0;
-    e(previous);
-    secure_policy(flag, failed)
+    let (flag, error) = auxv::find(23);
+    secure_policy(flag, error != 0)
 }
 /// # Safety
 /// Name is a readable NUL-terminated C string. Env and locale lifetime obey
@@ -591,6 +585,7 @@ pub unsafe extern "C" fn catclose(d: *mut c_void) -> i32 {
     0
 }
 
+use velc_base::auxv;
 use velc_base::caller;
 #[path = "../../velc-contract/src/files.rs"]
 mod files;

@@ -8,6 +8,7 @@ use core::ptr::{addr_of, addr_of_mut};
 use core::sync::atomic::{AtomicU32, Ordering::*};
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
+use velc_base::auxv;
 use vstd::prelude::*;
 #[path = "../../velc-contract/src/errno.rs"]
 mod errno;
@@ -207,7 +208,6 @@ fn previous_hold(old: u64, bit: u64) -> (r: bool)
 unsafe extern "C" {
     fn sigprocmask(how: i32, set: *const [u64; 16], old: *mut [u64; 16]) -> i32;
     fn sigsuspend(set: *const [u64; 16]) -> i32;
-    fn __getauxval(key: usize) -> usize;
     fn __velc_sigreturn();
     fn fprintf(file: *mut c_void, fmt: *const c_char, ...) -> i32;
     static mut stderr: *mut c_void;
@@ -554,7 +554,7 @@ pub unsafe extern "C" fn sigaltstack(input: *const AltStack, output: *mut AltSta
                 addr_of!((*input).len).read(),
             )
         };
-        let min = min_alt_stack(unsafe { __getauxval(51) });
+        let min = min_alt_stack(auxv::value(51));
         let code = stack_error(flags, bytes, min);
         if code != 0 {
             return fail(code);

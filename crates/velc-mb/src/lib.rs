@@ -2,7 +2,7 @@
 #![cfg_attr(test, allow(dead_code))]
 #![allow(clippy::manual_range_contains)]
 use super::caller::{Room, Span, Text, extent};
-use super::errno::{errno, set_errno};
+use super::errno::set_errno;
 use core::ptr::{null, null_mut};
 use core::sync::atomic::{AtomicU32, Ordering};
 use vstd::prelude::*;

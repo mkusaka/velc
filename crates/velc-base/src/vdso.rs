@@ -1,13 +1,8 @@
 //! The clock function of the vDSO, found as musl does. The image comes from the
 //! kernel, but every offset taken from it is still checked before it is read.
-use crate::clock::Timespec;
+use crate::{auxv, clock::Timespec};
 use core::sync::atomic::{AtomicUsize, Ordering};
 use vstd::prelude::*;
-
-unsafe extern "C" {
-    fn __getauxval(key: usize) -> usize;
-    fn __errno_location() -> *mut i32;
-}
 
 #[cfg(target_arch = "aarch64")]
 const NAME: &[u8] = b"__kernel_clock_gettime";
@@ -216,14 +211,7 @@ unsafe fn find(base: usize, name: &[u8], text: &[u8]) -> (r: Option<(usize, Imag
 #[cold]
 #[inline(never)]
 fn init() -> usize {
-    // __getauxval reports a missing entry in errno, which a clock must keep.
-    let base = unsafe {
-        let errno = __errno_location();
-        let saved = errno.read();
-        let base = __getauxval(SYSINFO_EHDR);
-        errno.write(saved);
-        base
-    };
+    let (base, _) = auxv::find(SYSINFO_EHDR);
     let mut found = NONE;
     if base != 0
         && base <= usize::MAX - HEADER

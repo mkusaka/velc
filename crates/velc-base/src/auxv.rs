@@ -1,6 +1,7 @@
 //! Native initial-stack scans. The kernel supplies finite terminated vectors;
 //! these are not recovery routines for arbitrary, attacker-owned pointers.
 use crate::alone::{Raw, Settled};
+use crate::gate;
 use vstd::prelude::*;
 
 /// The vector that the kernel gave the program. The start sets it, before any other thread.
@@ -342,4 +343,20 @@ pub fn get(key: usize) -> (usize, i32) {
     let base = AUXV.get().0;
     // SAFETY: null, or the kernel's terminated vector, which the start keeps.
     unsafe { lookup(base, key, pairs(base)) }
+}
+
+/// The same as a call, for the code of the library.
+#[inline(never)]
+pub fn find(key: usize) -> (usize, i32) {
+    get(key)
+}
+
+/// What `getauxval` answers, with its errno. A call too, and one search for both.
+#[inline(never)]
+pub fn value(key: usize) -> usize {
+    let (value, error) = find(key);
+    if error != 0 {
+        gate::set_errno(error);
+    }
+    value
 }

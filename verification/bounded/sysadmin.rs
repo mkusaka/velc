@@ -36,17 +36,17 @@ calls! { all, crate::gate::arch::native_syscall, crate::gate::__errno_location:
 }
 
 static mut VECTOR: [usize; 5] = [0; 5];
-unsafe extern "C" fn vector(kind: usize) -> usize {
+fn vector(kind: usize) -> (usize, i32) {
     let at = match kind {
         23 => 0,
         11..=14 => kind - 10,
         _ => panic!(),
     };
-    unsafe { VECTOR[at] }
+    (unsafe { VECTOR[at] }, 0)
 }
 /// The answer to `issetugid` is `libc.secure`, for every auxiliary vector.
 #[kani::proof]
-#[kani::stub(crate::getauxval, vector)]
+#[kani::stub(velc_base::auxv::find, vector)]
 #[kani::stub(crate::gate::__errno_location, calls::errno)]
 fn secure() {
     let ([safe, uid, euid, gid, egid], before): ([usize; 5], i32) = (kani::any(), kani::any());

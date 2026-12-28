@@ -253,8 +253,8 @@ __mo_lookup	aarch64	mo	code	-	<velc_mo::Mo>::translation strlen
 __mo_lookup	x86_64	mo	code	-	<velc_mo::Mo>::translation strlen
 __month_to_secs	aarch64	civil	code	-	-
 __month_to_secs	x86_64	civil	code	-	-
-__mprotect	aarch64	linux	code	mprotect	!system-call __errno_location __getauxval
-__mprotect	x86_64	linux	code	mprotect	!system-call __errno_location __getauxval
+__mprotect	aarch64	linux	code	mprotect	!system-call __errno_location velc_base::auxv::value
+__mprotect	x86_64	linux	code	mprotect	!system-call __errno_location velc_base::auxv::value
 __mremap	aarch64	linux	code	mremap	__velc_mremap
 __mremap	x86_64	linux	code	mremap	__velc_mremap
 __munmap	aarch64	linux	code	munmap	!system-call __errno_location velc_lock::vm::WORDS
@@ -777,8 +777,8 @@ __velc_ulimit	aarch64	procfd	code	-	getrlimit setrlimit
 __velc_ulimit	x86_64	procfd	code	-	getrlimit setrlimit
 __velc_unmap_exit	aarch64	thread	code	-	!system-call __unmapself
 __velc_unmap_exit	x86_64	thread	code	-	!system-call __unmapself
-__velc_valloc	aarch64	velc_alloc	code	valloc	__getauxval memalign
-__velc_valloc	x86_64	velc_alloc	code	valloc	__getauxval memalign
+__velc_valloc	aarch64	velc_alloc	code	valloc	memalign velc_base::auxv::value
+__velc_valloc	x86_64	velc_alloc	code	valloc	memalign velc_base::auxv::value
 __velc_vfork_error	aarch64	procfd	code	-	__errno_location
 __velc_vfork_error	x86_64	procfd	code	-	__errno_location
 __velc_vmon	aarch64	stdio	code	-	!pointer-call velc_stdio::stdio::monetary::dispatch
@@ -1037,8 +1037,8 @@ catclose	aarch64	cat	code	-	__errno_location munmap
 catclose	x86_64	cat	code	-	__errno_location munmap
 catgets	aarch64	cat	code	-	__errno_location velc_cat::find velc_cat::word
 catgets	x86_64	cat	code	-	__errno_location velc_cat::find velc_cat::word
-catopen	aarch64	cat	code	-	__errno_location __getauxval getenv memcpy memset nl_langinfo strlen velc_cat::snapshot
-catopen	x86_64	cat	code	-	__errno_location __getauxval getenv memcpy memset nl_langinfo strlen velc_cat::snapshot
+catopen	aarch64	cat	code	-	__errno_location getenv memcpy memset nl_langinfo strlen velc_base::auxv::find velc_cat::snapshot
+catopen	x86_64	cat	code	-	__errno_location getenv memcpy memset nl_langinfo strlen velc_base::auxv::find velc_cat::snapshot
 cbrt	aarch64	core	code	-	-
 cbrt	x86_64	core	code	-	-
 cbrtf	aarch64	core	code	-	-
@@ -1684,16 +1684,16 @@ gai_strerror	aarch64	netdb	code	-	__velc_lctrans
 gai_strerror	x86_64	netdb	code	-	__velc_lctrans
 gcvt	aarch64	stdio	code	-	!pointer-call __errno_location memcpy memset velc_stdio::float80_decimal::decimal64 velc_stdio::stdio::double_parts
 gcvt	x86_64	stdio	code	-	!pointer-call __errno_location memcpy memset velc_stdio::float80_decimal::decimal64 velc_stdio::stdio::double_parts
-get_avphys_pages	aarch64	linux	code	-	!system-call __errno_location __getauxval
-get_avphys_pages	x86_64	linux	code	-	!system-call __errno_location __getauxval
+get_avphys_pages	aarch64	linux	code	-	!system-call __errno_location velc_base::auxv::value
+get_avphys_pages	x86_64	linux	code	-	!system-call __errno_location velc_base::auxv::value
 get_current_dir_name	aarch64	posix	code	-	!system-call __errno_location getcwd getenv strdup
 get_current_dir_name	x86_64	posix	code	-	!system-call __errno_location getcwd getenv strdup
 get_nprocs	aarch64	linux	code	-	!system-call
 get_nprocs	x86_64	linux	code	-	!system-call
 get_nprocs_conf	aarch64	linux	code	-	!system-call
 get_nprocs_conf	x86_64	linux	code	-	!system-call
-get_phys_pages	aarch64	linux	code	-	!system-call __errno_location __getauxval
-get_phys_pages	x86_64	linux	code	-	!system-call __errno_location __getauxval
+get_phys_pages	aarch64	linux	code	-	!system-call __errno_location velc_base::auxv::value
+get_phys_pages	x86_64	linux	code	-	!system-call __errno_location velc_base::auxv::value
 getaddrinfo	aarch64	netdb	code	-	__velc_lookup_name malloc memset strlen strtoul velc_netdb::fill velc_netdb::service::by_name velc_netdb::without
 getaddrinfo	x86_64	netdb	code	-	__velc_lookup_name malloc memset strlen strtoul velc_netdb::fill velc_netdb::service::by_name velc_netdb::without
 getauxval	aarch64	runtime	code	__getauxval	velc_base::auxv::AUXV velc_base::auxv::SECURE
@@ -1792,8 +1792,8 @@ getopt_long	aarch64	getopt	code	-	velc_getopt::long_impl
 getopt_long	x86_64	getopt	code	-	velc_getopt::long_impl
 getopt_long_only	aarch64	getopt	code	-	velc_getopt::long_impl
 getopt_long_only	x86_64	getopt	code	-	velc_getopt::long_impl
-getpagesize	aarch64	confquery	code	-	__errno_location __getauxval
-getpagesize	x86_64	confquery	code	-	__errno_location __getauxval
+getpagesize	aarch64	confquery	code	-	velc_base::auxv::find
+getpagesize	x86_64	confquery	code	-	velc_base::auxv::find
 getpass	aarch64	legacy	code	-	close dprintf open read tcdrain tcgetattr tcsetattr velc_legacy::getpass::SECRET
 getpass	x86_64	legacy	code	-	close dprintf open read tcdrain tcgetattr tcsetattr velc_legacy::getpass::SECRET
 getpeername	aarch64	net	code	-	!system-call __errno_location
@@ -2044,8 +2044,8 @@ ispunct	aarch64	core	code	-	-
 ispunct	x86_64	core	code	-	-
 ispunct_l	aarch64	core	code	__ispunct_l	-
 ispunct_l	x86_64	core	code	__ispunct_l	-
-issetugid	aarch64	sysadmin	code	-	__errno_location getauxval
-issetugid	x86_64	sysadmin	code	-	__errno_location getauxval
+issetugid	aarch64	sysadmin	code	-	velc_base::auxv::find
+issetugid	x86_64	sysadmin	code	-	velc_base::auxv::find
 isspace	aarch64	core	code	-	-
 isspace	x86_64	core	code	-	-
 isspace_l	aarch64	core	code	__isspace_l	-
@@ -2356,8 +2356,8 @@ modfl	aarch64	quad	code	-	-
 modfl	x86_64	decomp80	code	-	velc_decomp80::modf_plan velc_decomp80::stored_nan
 mount	aarch64	sysadmin	code	-	!system-call __errno_location
 mount	x86_64	sysadmin	code	-	!system-call __errno_location
-mprotect	aarch64	linux	code	__mprotect	!system-call __errno_location __getauxval
-mprotect	x86_64	linux	code	__mprotect	!system-call __errno_location __getauxval
+mprotect	aarch64	linux	code	__mprotect	!system-call __errno_location velc_base::auxv::value
+mprotect	x86_64	linux	code	__mprotect	!system-call __errno_location velc_base::auxv::value
 mq_close	aarch64	posixmq	code	-	!system-call __errno_location
 mq_close	x86_64	posixmq	code	-	!system-call __errno_location
 mq_getattr	aarch64	posixmq	code	-	!system-call __errno_location
@@ -2708,8 +2708,8 @@ pthread_getaffinity_np	aarch64	thread_meta	code	-	!system-call _Exit __velc_self
 pthread_getaffinity_np	x86_64	thread_meta	code	-	!system-call _Exit __velc_self memset velc_lock::sleeping::wait
 pthread_getattr_default_np	aarch64	pattr	code	-	velc_pattr::live_defaults
 pthread_getattr_default_np	x86_64	pattr	code	-	velc_pattr::live_defaults
-pthread_getattr_np	aarch64	thread_meta	code	-	!system-call __getauxval __velc_initial_auxv
-pthread_getattr_np	x86_64	thread_meta	code	-	!system-call __getauxval __velc_initial_auxv
+pthread_getattr_np	aarch64	thread_meta	code	-	!system-call __velc_initial_auxv velc_base::auxv::value
+pthread_getattr_np	x86_64	thread_meta	code	-	!system-call __velc_initial_auxv velc_base::auxv::value
 pthread_getconcurrency	aarch64	thread_meta	code	-	-
 pthread_getconcurrency	x86_64	thread_meta	code	-	-
 pthread_getcpuclockid	aarch64	thread_meta	code	-	-
@@ -3184,8 +3184,8 @@ sigaction	aarch64	signal	code	__sigaction	!system-call __errno_location __velc_h
 sigaction	x86_64	signal	code	__sigaction	!system-call __errno_location __velc_handled_signals __velc_interrupts __velc_sigreturn velc_lock::threads::MODE velc_signal::ABORT_LOCK velc_signal::open_thread_signals::DONE
 sigaddset	aarch64	sigmask	code	-	__errno_location
 sigaddset	x86_64	sigmask	code	-	__errno_location
-sigaltstack	aarch64	signal	code	-	!system-call __errno_location __getauxval
-sigaltstack	x86_64	signal	code	-	!system-call __errno_location __getauxval
+sigaltstack	aarch64	signal	code	-	!system-call __errno_location velc_base::auxv::value
+sigaltstack	x86_64	signal	code	-	!system-call __errno_location velc_base::auxv::value
 sigandset	aarch64	sigmask	code	-	-
 sigandset	x86_64	sigmask	code	-	-
 sigdelset	aarch64	sigmask	code	-	__errno_location
@@ -3434,8 +3434,8 @@ syncfs	aarch64	fsmeta	code	-	!system-call __errno_location
 syncfs	x86_64	fsmeta	code	-	!system-call __errno_location
 syscall	aarch64	linux	code	-	!system-call __velc_syscall_return
 syscall	x86_64	linux	code	-	!system-call __velc_syscall_return
-sysconf	aarch64	linux	code	-	!system-call __errno_location __getauxval
-sysconf	x86_64	linux	code	-	!system-call __errno_location __getauxval
+sysconf	aarch64	linux	code	-	!system-call __errno_location velc_base::auxv::value
+sysconf	x86_64	linux	code	-	!system-call __errno_location velc_base::auxv::value
 sysinfo	aarch64	linux	code	__lsysinfo	!system-call __errno_location
 sysinfo	x86_64	linux	code	__lsysinfo	!system-call __errno_location
 syslog	aarch64	stdio	code	-	__velc_vsyslog
@@ -3638,8 +3638,8 @@ utmpname	aarch64	accounts	code	utmpxname velc_accounts::utmp::__velc_utmpxname	_
 utmpname	x86_64	accounts	code	utmpxname velc_accounts::utmp::__velc_utmpxname	__errno_location
 utmpxname	aarch64	accounts	code	utmpname velc_accounts::utmp::__velc_utmpxname	__errno_location
 utmpxname	x86_64	accounts	code	utmpname velc_accounts::utmp::__velc_utmpxname	__errno_location
-valloc	aarch64	velc_alloc	code	__velc_valloc	__getauxval memalign
-valloc	x86_64	velc_alloc	code	__velc_valloc	__getauxval memalign
+valloc	aarch64	velc_alloc	code	__velc_valloc	memalign velc_base::auxv::value
+valloc	x86_64	velc_alloc	code	__velc_valloc	memalign velc_base::auxv::value
 vasprintf	aarch64	stdio	code	-	!pointer-call __errno_location free malloc velc_stdio::stdio::plan velc_stdio::stdio::render
 vasprintf	x86_64	stdio	code	-	!pointer-call __errno_location free malloc velc_stdio::stdio::plan velc_stdio::stdio::render
 vdprintf	aarch64	stdio	code	-	!pointer-call __velc_stream_descriptor velc_stdio::stdio::print
