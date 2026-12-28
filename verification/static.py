@@ -595,7 +595,7 @@ crate_words = {
     # C arrays of wide characters, with the copies that the compiler knows
     "velc-bytes/src/wmem.rs": {"unsafe": 13, "extern": 2},
     # The C names. An entry is a name for the linker and one call.
-    "velc-c/src/math.rs": {"unsafe": 12, "no_mangle": 12, "extern": 12, "global_asm!": 2},
+    "velc-c/src/math.rs": {"unsafe": 12, "no_mangle": 12, "extern": 12, "global_asm!": 2, "include_str!": 1},
     "velc-c/src/string.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 6, "no_mangle": 2, "extern": 2},
     "velc-c/src/wchar.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 15, "no_mangle": 5, "extern": 5},
     # malloc and its relatives: ten names, and the drawers of whole mappings that wait for the next call
