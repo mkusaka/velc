@@ -58,7 +58,7 @@ crates/velc-base/src/environment.rs:string	common	6f62f458a661		ghost: it return
 crates/velc-base/src/heap.rs:obtain	common	2ce94fbad24a	velc-base/blocks	
 crates/velc-base/src/heap.rs:release	common	d4d19abd92a6	velc-base/blocks	
 crates/velc-base/src/heap.rs:resize	common	1de8c9c2200b	velc-base/blocks	
-crates/velc-base/src/vdso.rs:load	common	ad50343af5f8	velc-base/vdso_byte	
+crates/velc-base/src/vdso.rs:load	common	ad50343af5f8	velc-base/vdso_byte velc-base/vdso_image	
 crates/velc-boot/src/lib.rs:adjust	common	cfff1aeaa613	velc-boot/pie_stores	
 crates/velc-boot/src/lib.rs:dynamic	common	17066bbe318a	velc-boot/pie_loads	
 crates/velc-boot/src/lib.rs:header	common	3f3b958b9090	velc-boot/pie_loads	

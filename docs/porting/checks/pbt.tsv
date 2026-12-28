@@ -76,6 +76,7 @@ crates/velc-base/src/heap.rs:obtain	pbt	velc-base/blocks	ok
 crates/velc-base/src/heap.rs:release	pbt	velc-base/blocks	ok	no ensures; the check follows the words beside the function
 crates/velc-base/src/heap.rs:resize	pbt	velc-base/blocks	ok	
 crates/velc-base/src/vdso.rs:load	pbt	velc-base/vdso_byte	ok	no ensures; the check follows the words beside the function
+crates/velc-base/src/vdso.rs:load	pbt	velc-base/vdso_image	ok	no ensures; the check follows the words beside the function
 crates/velc-boot/src/lib.rs:adjust	pbt	velc-boot/pie_stores	ok	no ensures; the check follows the words beside the function
 crates/velc-boot/src/lib.rs:dynamic	pbt	velc-boot/pie_loads	ok	no ensures; the check follows the words beside the function
 crates/velc-boot/src/lib.rs:header	pbt	velc-boot/pie_loads	ok	no ensures; the check follows the words beside the function
