@@ -19,7 +19,7 @@ import subprocess
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-UNITS = """core trig32 float32 pow log trig atan scale scalb exp fma64 fmaf sqrt
+UNITS = """core trig32 float32 pow log trig atan velc_c velc_bytes scalb exp fma64 fmaf sqrt
 csqrt erf hyper remquo cpow exp10 gamma invhyper fmod cexp complex rng lgammar
 bessel0 besseln significand""".split()
 RECORD = struct.Struct("<2Q4QqII")

@@ -6,6 +6,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 pub mod dup;
+pub mod scale;
 mod scans;
 pub mod wmem;
 

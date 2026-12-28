@@ -96,7 +96,6 @@ pow	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 log	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 trig	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 atan	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
-scale	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 exp	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 fma64	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 fmaf	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
@@ -173,6 +172,8 @@ thread_sync_extra	test	python3 tests/contracts/run.py --verus {verus} --lib {vel
 tsd	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 wait	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 velc-base	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+velc-bytes	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+velc-c	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 velc-base	test	python3 tests/aarch64/stdio/run.py --musl {musl} --velc {velc} --jobs 2 --count 1000
 velc-base	test	python3 tests/aarch64/scan/run.py --musl {musl} --velc {velc} --jobs 2 --count 20000 --long 400
 velc-base	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 formats streams timers clocks admin

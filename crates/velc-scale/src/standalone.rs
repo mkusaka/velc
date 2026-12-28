@@ -1,67 +1,12 @@
 #![no_std]
-// The binary80 plans below only serve the x87 `long double` entry points.
-#![cfg_attr(target_arch = "aarch64", allow(dead_code))]
-//! Binary scaling and extended floating representation. Algorithms adapted
-//! from pinned musl v1.2.6 (see REFERENCES.sha256 and LICENSE).
-#[cfg(target_arch = "x86_64")]
-use core::arch::asm;
-#[cfg(target_arch = "x86_64")]
+//! The names of `long double` that x87 has assembly for: scaling, class, sign and nanl, and the integers that
+//! they compute with. Algorithms adapted from pinned musl v1.2.6 (see REFERENCES.sha256 and LICENSE).
 use core::arch::global_asm;
-#[cfg(target_arch = "aarch64")]
-use velc_base::arch::fp::{mul32 as multiply32, mul64 as multiply};
+#[cfg(verus_keep_ghost)]
+use velc_bytes::scale::{clamped_power, plan_low, scale_sum};
+use velc_bytes::scale::{narrow, plan};
 use vstd::prelude::*;
 verus! {
-fn narrow(n:i64)->(r:i32)
- ensures r as int==if n<i32::MIN{ i32::MIN as int }else if n>i32::MAX{i32::MAX as int}else{n as int}
-{if n<i32::MIN as i64{i32::MIN}else if n>i32::MAX as i64{i32::MAX}else{n as i32}}
-
-// Exact abstract exponent after the finite, at most three, hardware scalings.
-spec fn plan_low(bias:int, headroom:int)->int { 3 - 3*bias + 2*headroom }
-spec fn clamped_power(n:int, low:int, high:int)->int {
-    if n<low { low } else if n>high { high } else { n }
-}
-spec fn scale_sum(f:int,s:int,count:int,bias:int)->int {
-    f-bias + if count==0 {0} else if count==1 {s-bias} else {2*(s-bias)}
-}
-struct Plan {stage:u32,final_word:u32,repeat:u32}
-fn plan(n:i32,bias:i32,headroom:i32)->(r:Plan)
- requires (bias==127&&headroom==24)||(bias==1023&&headroom==53)||(bias==16383&&headroom==113),
- ensures
-  1<=r.stage<=2*bias,1<=r.final_word<=2*bias,r.repeat<=2,
-  r.repeat==0 <==> 1-bias<=n<=bias,
-  1-bias<=n<=bias ==> r.final_word==n+bias,
-  r.repeat!=0 && n>bias ==> r.stage==2*bias,
-  r.repeat!=0 && n<1-bias ==> r.stage==headroom+1,
-  // Includes saturated i32 extremes, not just the interval with exact reconstruction.
-  scale_sum(r.final_word as int,r.stage as int,r.repeat as int,bias as int) ==
-     clamped_power(n as int,plan_low(bias as int,headroom as int),3*bias as int),
-  // Every intermediate prefix power is between the initial and final powers.
-  r.repeat>0 && n>bias ==> bias<=r.final_word && bias<=r.stage,
-  r.repeat>0 && n<1-bias ==> r.final_word<=bias && r.stage<=bias,
-  n>bias && n<=3*bias ==> n as int == r.final_word as int-bias+r.repeat as int*bias,
-  n<1-bias && n>=3-3*bias+2*headroom ==>
-     n as int==r.final_word as int-bias+r.repeat as int*(headroom as int+1-bias),
-{
-    let first=1-bias;
-    if n>bias {
-        let left=n-bias;
-        let (n,times) = if left<=bias{(left,1u32)}else{
-            let left=left-bias;(if left<=bias{left}else{bias},2u32)
-        };
-        Plan{stage:(2*bias)as u32,final_word:(n+bias)as u32,repeat:times}
-    }else if n<first {
-        let chunk=headroom+first;
-        let left=n-chunk;
-        let (n,times)=if left>=first{(left,1u32)}else{
-            let left=left-chunk;(if left>=first{left}else{first},2u32)
-        };
-        assert(times as int*(headroom as int+1-bias)==if times==1{headroom as int+1-bias}else{2*(headroom as int+1-bias)}) by(nonlinear_arith)
-            requires times==1||times==2;
-        Plan{stage:(headroom+1)as u32,final_word:(n+bias)as u32,repeat:times}
-    }else{
-        Plan{stage:bias as u32,final_word:(n+bias)as u32,repeat:0}
-    }
-}
 fn classify80(sig:u64,word:u16)->(r:i32)
  ensures 0<=r<=4, r==if word&0x7fff==0 &&sig<0x8000000000000000 {
       if sig==0{2i32}else{3i32}
@@ -154,23 +99,6 @@ fn encode_scale80(n:i64)->(word:u64)
  }
  word
 }
-fn plan32(n:i32)->(r:Plan)
- ensures 1<=r.stage<=254,1<=r.final_word<=254,r.repeat<=2,
-    scale_sum(r.final_word as int,r.stage as int,r.repeat as int,127)==clamped_power(n as int,-330,381),
-{
- let p=plan(n,127,24);
- assert(plan_low(127,24)==-330);
- p
-}
-fn scale32_word(e:u32)->(r:u32)
- requires 1<=e<=254,
- ensures r>>23==e, r&0x7fffff==0, r>>31==0,
-{
- let r=e<<23;
- assert(r>>23==e && r&0x7fffff==0 && r>>31==0) by(bit_vector)
-     requires r==e<<23,e<=254;
- r
-}
 fn sign80(word:u16)->(r:i32)
  ensures r==if word>=32768{1i32}else{0i32}
 {if word&0x8000!=0 {
@@ -188,101 +116,6 @@ fn copy_sign80(x:u16,y:u16)->(r:u16)
     by(bit_vector) requires r==(x&0x7fff)|(y&0x8000);
  r
 }
-
-}
-#[cfg(target_arch = "x86_64")]
-#[inline(always)]
-fn multiply(mut x: f64, y: f64) -> f64 {
-    unsafe { asm!("mulsd {x}, {y}",x=inout(xmm_reg)x,y=in(xmm_reg)y,options(nostack,nomem)) }
-    x
-}
-#[unsafe(no_mangle)]
-pub extern "C" fn scalbn(mut x: f64, n: i32) -> f64 {
-    let p = plan(n, 1023, 53);
-    for _ in 0..p.repeat {
-        x = multiply(x, f64::from_bits(u64::from(p.stage) << 52));
-    }
-    multiply(x, f64::from_bits(u64::from(p.final_word) << 52))
-}
-#[unsafe(no_mangle)]
-pub extern "C" fn ldexp(x: f64, n: i32) -> f64 {
-    scalbn(x, n)
-}
-#[unsafe(no_mangle)]
-pub extern "C" fn scalbln(x: f64, n: i64) -> f64 {
-    scalbn(x, narrow(n))
-}
-#[cfg(target_arch = "x86_64")]
-#[unsafe(no_mangle)]
-extern "C" fn __velc_scale80_plan(n: i64) -> u64 {
-    encode_scale80(n)
-}
-#[cfg(target_arch = "x86_64")]
-#[unsafe(no_mangle)]
-extern "C" fn __velc_classify80(sig: u64, word: u16) -> i32 {
-    classify80(sig, word)
-}
-#[cfg(target_arch = "x86_64")]
-#[unsafe(no_mangle)]
-extern "C" fn __velc_sign80(word: u16) -> i32 {
-    sign80(word)
-}
-#[cfg(target_arch = "x86_64")]
-#[unsafe(no_mangle)]
-extern "C" fn __velc_copy_sign80(x: u16, y: u16) -> u16 {
-    copy_sign80(x, y)
-}
-#[cfg(target_arch = "x86_64")]
-global_asm!(include_str!("binary80.S"));
-
-#[cfg(target_arch = "x86_64")]
-#[inline(always)]
-fn multiply32(mut x: f32, y: f32) -> f32 {
-    unsafe { asm!("mulss {x}, {y}",x=inout(xmm_reg)x,y=in(xmm_reg)y,options(nostack,nomem)) }
-    x
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn scalbnf(mut x: f32, n: i32) -> f32 {
-    let p = plan32(n);
-    let stage = f32::from_bits(scale32_word(p.stage));
-    for _ in 0..p.repeat {
-        x = multiply32(x, stage);
-    }
-    multiply32(x, f32::from_bits(scale32_word(p.final_word)))
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn ldexpf(x: f32, n: i32) -> f32 {
-    scalbnf(x, n)
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn scalblnf(x: f32, n: i64) -> f32 {
-    scalbnf(x, narrow(n))
-}
-
-verus! {
-const fn quiet32()->(r:u32)
-    ensures r==0x7fc00000,
-        r>>31==0, (r>>23)&255==255, r&0x7fffff==0x400000
-{
-    let r=(0xffu32 << 23) | (1u32 << 22);
-    assert(r==0x7fc00000 && r>>31==0 && (r>>23)&255==255 && r&0x7fffff==0x400000)
-        by(bit_vector) requires r==(0xffu32 << 23) | (1u32 << 22);
-    r
-}
-
-const fn quiet64()->(r:u64)
-    ensures r==0x7ff8000000000000,
-        r>>63==0, (r>>52)&2047==2047, r&0xfffffffffffff==0x8000000000000
-{
-    let r=(0x7ffu64 << 52) | (1u64 << 51);
-    assert(r==0x7ff8000000000000 && r>>63==0 && (r>>52)&2047==2047 && r&0xfffffffffffff==0x8000000000000)
-        by(bit_vector) requires r==(0x7ffu64 << 52) | (1u64 << 51);
-    r
-}
-
 const fn quiet80()->(r:(u64,u16))
     ensures r==(0xc000000000000000u64,0x7fff_u16),
         r.0>>62==3, r.0&0x3fffffffffffffff==0, r.1>>15==0, r.1&0x7fff==0x7fff
@@ -295,21 +128,24 @@ const fn quiet80()->(r:(u64,u16))
     (m,e)
 }
 }
-
-// Pinned musl returns the same positive quiet NaN for all tag strings.
-// Keeping the parameter unread is intentional; no parse or target-dependent
-// payload is implied.
 #[unsafe(no_mangle)]
-pub extern "C" fn nan(_tag: *const core::ffi::c_char) -> f64 {
-    f64::from_bits(quiet64())
+extern "C" fn __velc_scale80_plan(n: i64) -> u64 {
+    encode_scale80(n)
 }
-
 #[unsafe(no_mangle)]
-pub extern "C" fn nanf(_tag: *const core::ffi::c_char) -> f32 {
-    f32::from_bits(quiet32())
+extern "C" fn __velc_classify80(sig: u64, word: u16) -> i32 {
+    classify80(sig, word)
 }
+#[unsafe(no_mangle)]
+extern "C" fn __velc_sign80(word: u16) -> i32 {
+    sign80(word)
+}
+#[unsafe(no_mangle)]
+extern "C" fn __velc_copy_sign80(x: u16, y: u16) -> u16 {
+    copy_sign80(x, y)
+}
+global_asm!(include_str!("binary80.S"));
 
-#[cfg(target_arch = "x86_64")]
 global_asm!(
     r#"
     .text

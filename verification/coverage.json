@@ -5900,8 +5900,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "scale::narrow",
-      "scale::plan"
+      "bytes::scale::narrow",
+      "bytes::scale::plan"
     ],
     "property": "The executed binary64 plan reconstructs the clamped dyadic exponent from zero to two staged scales and a valid final exponent word.",
     "trust": "x86_64 C ABI and binary80 storage, x87/SSE multiply and load effects, compiler and masked hardware fenv.",
@@ -5915,8 +5915,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "scale::narrow",
-      "scale::plan",
+      "bytes::scale::narrow",
+      "bytes::scale::plan",
       "scale::packed",
       "scale::encode_scale80",
       "scale::prefix_bounds"
@@ -7270,8 +7270,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "scale::quiet32",
-      "scale::quiet64",
+      "bytes::scale::quiet32",
+      "bytes::scale::quiet64",
       "scale::quiet80"
     ],
     "property": "Canonical positive quiet binary32, binary64, and binary80 bit patterns; zero payload beyond the quiet and binary80 explicit integer bits.",
@@ -9467,9 +9467,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "scale::plan32",
-      "scale::scale32_word",
-      "scale::narrow"
+      "bytes::scale::plan32",
+      "bytes::scale::scale32_word",
+      "bytes::scale::narrow"
     ],
     "property": "The actual binary32 path uses proved normal power-of-two factors with total exponent clamped to [-330,381], over zero to two staged scales and one final scale for all integer exponents.",
     "trust": "Separate correctly ordered SSE2 multiplies, subnormal rounding, exception status and ABI transport remain trusted and are checked by native parity.",

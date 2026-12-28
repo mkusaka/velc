@@ -2142,10 +2142,10 @@ lckpwdf	aarch64	accounts	code	-	-
 lckpwdf	x86_64	accounts	code	-	-
 lcong48	aarch64	rng	code	-	velc_rng::STATE48
 lcong48	x86_64	rng	code	-	velc_rng::STATE48
-ldexp	aarch64	scale	code	-	-
-ldexp	x86_64	scale	code	-	-
-ldexpf	aarch64	scale	code	-	-
-ldexpf	x86_64	scale	code	-	-
+ldexp	aarch64	velc_c	code	-	velc_bytes::scale::ldexp
+ldexp	x86_64	velc_c	code	-	velc_bytes::scale::ldexp
+ldexpf	aarch64	velc_c	code	-	velc_bytes::scale::ldexpf
+ldexpf	x86_64	velc_c	code	-	velc_bytes::scale::ldexpf
 ldexpl	aarch64	quad	code	-	scalbnl
 ldexpl	x86_64	scale	code	-	scalbnl
 ldiv	aarch64	core	code	-	-
@@ -2412,10 +2412,10 @@ munmap	aarch64	linux	code	__munmap	!system-call __errno_location velc_lock::vm::
 munmap	x86_64	linux	code	__munmap	!system-call __errno_location velc_lock::vm::WORDS
 name_to_handle_at	aarch64	sysadmin	code	-	!system-call __errno_location
 name_to_handle_at	x86_64	sysadmin	code	-	!system-call __errno_location
-nan	aarch64	scale	code	-	-
-nan	x86_64	scale	code	-	-
-nanf	aarch64	scale	code	-	-
-nanf	x86_64	scale	code	-	-
+nan	aarch64	velc_c	code	-	-
+nan	x86_64	velc_c	code	-	-
+nanf	aarch64	velc_c	code	-	-
+nanf	x86_64	velc_c	code	-	-
 nanl	aarch64	quad	code	-	-
 nanl	x86_64	scale	code	-	-
 nanosleep	aarch64	posix	code	-	__errno_location __velc_syscall_cp
@@ -2994,16 +2994,16 @@ scalb	aarch64	scalb	code	-	scalbn
 scalb	x86_64	scalb	code	-	rint scalbn
 scalbf	aarch64	scalb	code	-	rintf scalbnf
 scalbf	x86_64	scalb	code	-	rintf scalbnf
-scalbln	aarch64	scale	code	-	-
-scalbln	x86_64	scale	code	-	-
-scalblnf	aarch64	scale	code	-	-
-scalblnf	x86_64	scale	code	-	-
+scalbln	aarch64	velc_c	code	-	-
+scalbln	x86_64	velc_c	code	-	-
+scalblnf	aarch64	velc_c	code	-	-
+scalblnf	x86_64	velc_c	code	-	-
 scalblnl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Mul>::mul
 scalblnl	x86_64	scale	code	-	__velc_scale80
-scalbn	aarch64	scale	code	-	-
-scalbn	x86_64	scale	code	-	-
-scalbnf	aarch64	scale	code	-	-
-scalbnf	x86_64	scale	code	-	-
+scalbn	aarch64	velc_c	code	-	-
+scalbn	x86_64	velc_c	code	-	-
+scalbnf	aarch64	velc_c	code	-	-
+scalbnf	x86_64	velc_c	code	-	-
 scalbnl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Mul>::mul
 scalbnl	x86_64	scale	code	-	__velc_scale80
 scandir	aarch64	dirfd	code	-	!pointer-call !system-call __errno_location calloc close free malloc memcpy open qsort realloc velc_dirfd::directory::next

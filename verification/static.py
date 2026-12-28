@@ -106,7 +106,7 @@ units = {
                     "put_string put_addresses pack reverse_pack reverse_store"),
         "local": "services Table::next Table::close"}),
     "termios": (32, {"": "errno_from speed_get patch speed_set raw_flags attr_req pty_open_error digit name_copy child_message name_bytes __ptsname_r give"}),
-    "scale": (23, {"": "narrow plan classify80 packed sign80 copy_sign80 encode_scale80 prefix_bounds plan32 scale32_word quiet32 quiet64 quiet80"}),
+    "scale": (13, {"": "classify80 packed sign80 copy_sign80 encode_scale80 prefix_bounds quiet80"}),
     "log": (9, {"": "domain near reduce"}),
     "pow80": (1, {"":"pow80_split"}),
     "besseln": (5, {"":"besseln_nm1 besseln_phase besselnf_tiny besselnf_sign"}),
@@ -591,10 +591,12 @@ crate_words = {
     "velc-base/src/arch/valist.rs": {"unsafe": 9},  # the arguments of a C caller
     # malloc, and the string that is written into its block
     "velc-bytes/src/dup.rs": {"unsafe": 8, "extern": 1, "verifier::external_body": 1, "assume_new": 1},
+    "velc-bytes/src/scale.rs": {"unsafe": 2, "asm!": 2},  # one instruction each
     "velc-bytes/src/scans.rs": {"unsafe": 2},
     # C arrays of wide characters, with the copies that the compiler knows
     "velc-bytes/src/wmem.rs": {"unsafe": 13, "extern": 2},
     # The C names. An entry is a name for the linker and one call.
+    "velc-c/src/math.rs": {"unsafe": 8, "no_mangle": 8, "extern": 8},
     "velc-c/src/string.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 6, "no_mangle": 2, "extern": 2},
     "velc-c/src/wchar.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 15, "no_mangle": 5, "extern": 5},
     # malloc and its relatives: ten names, and the drawers of whole mappings that wait for the next call
@@ -636,6 +638,7 @@ CALLER = "caller::Room::copy caller::Room::copy_at caller::Room::get caller::Roo
 # Blocks of the C allocator, and the array that grows in one.
 BLOCKS = "heap::at heap::give_back heap::write heap::read heap::fresh heap::array heap::discard heap::byte heap::elements heap::placed heap::aligned heap::bytes heap::few heap::inside heap::obtain heap::resize heap::release heap::Block::nothing block::grow block::grown buffer::Buf::new buffer::Buf::filled buffer::Buf::reserve buffer::Buf::push buffer::Buf::extend buffer::Buf::pop buffer::Buf::truncate buffer::Buf::is_a_slice buffer::Buf::drop"
 BYTES = "dup::write_duplicate dup::duplicate dup::strdup dup::strndup scans::given scans::read scans::width scans::fill_byte "\
+        "scale::narrow scale::plan scale::plan32 scale::scale32_word scale::quiet32 scale::quiet64 "\
         "wmem::span wmem::first wmem::cmp wmem::uniform wmem::fill wmem::wmemchr wmem::wmemcmp"
 # The entries with a contract.
 ENTRIES = "string::strdup string::strndup wchar::wmemchr wchar::wmemcmp"
@@ -657,7 +660,7 @@ crate_proofs = {("velc-base", "aarch64"): (116, "alone::Raw::clone arch::valist:
                 ("velc-base", "x86_64"): (114, "alone::Raw::clone clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS),
                 ("velc-lock", "aarch64"): (83, LOCKS), ("velc-lock", "x86_64"): (83, LOCKS),
                 ("velc-alloc", "aarch64"): (130, ALLOC), ("velc-alloc", "x86_64"): (130, ALLOC),
-                **{("velc-bytes", m): (27, BYTES) for m in ("aarch64", "x86_64")},
+                **{("velc-bytes", m): (37, BYTES) for m in ("aarch64", "x86_64")},
                 **{("velc-c", m): (4, ENTRIES) for m in ("aarch64", "x86_64")}}
 
 

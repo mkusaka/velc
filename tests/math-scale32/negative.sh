@@ -5,9 +5,10 @@ cd "$root"
 source tools/env.sh
 t=$(mktemp -d)
 trap 'rm -rf -- "$t"' EXIT
-cp crates/velc-scale/src/{standalone.rs,binary80.S} "$t/"
+cp crates/velc-bytes/src/scale.rs "$t/"
+printf '#![no_std]\npub mod scale;\n' >"$t/standalone.rs"
 # One extra fraction bit makes the factor no longer a power of two.
-python3 - "$t/standalone.rs" <<'PY'
+python3 - "$t/scale.rs" <<'PY'
 from pathlib import Path
 import re
 import sys

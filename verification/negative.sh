@@ -69,7 +69,7 @@ PY
     printf 'PASS %s intentional verification failure, no emitted object\n' "$fixture"
 done
 # Additional real proof failures: alter executable logic, not trusted adapters.
-for unit in alloc rt stdio signal sync pie jump ldso ldso_tls dl rng mremap procfd strftime accounts sqrt trig32 float32 trig exp fmod event stdio_perror stdio_popen stdio_wprintf stdio_wprintf_ptr stdio_wide80 stdio_wide_positional stdio_default_readv stdio_fast_waiter stdio_ungetwc accounts_align accounts_colon tmpfile wctype atan pow log scale netdb termios fsstat search_probe avl pow_mask legacyip ipc random scandir namedsem glob atfork; do
+for unit in alloc rt stdio signal sync pie jump ldso ldso_tls dl rng mremap procfd strftime accounts sqrt trig32 float32 trig exp fmod event stdio_perror stdio_popen stdio_wprintf stdio_wprintf_ptr stdio_wide80 stdio_wide_positional stdio_default_readv stdio_fast_waiter stdio_ungetwc accounts_align accounts_colon tmpfile wctype atan pow log netdb termios fsstat search_probe avl pow_mask legacyip ipc random scandir namedsem glob atfork; do
     src_unit="$unit"
     if [[ $unit == mremap ]]; then src_unit=linux; fi
     if [[ $unit == stdio_wide_positional || $unit == stdio_default_readv || $unit == stdio_fast_waiter ]]; then src_unit=stdio; fi
@@ -177,10 +177,6 @@ for unit in alloc rt stdio signal sync pie jump ldso ldso_tls dl rng mremap proc
         exp)
             source_file=standalone.rs
             sed -i 's/if e<969 {1}/if e<969 {0}/' "$work/$source_file"
-            ;;
-        scale)
-            source_file=standalone.rs
-            sed -i 's/Plan{stage:bias as u32,final_word:(n+bias)as u32,repeat:0}/Plan{stage:bias as u32,final_word:(n+bias+1)as u32,repeat:0}/' "$work/$source_file"
             ;;
         atan)
             source_file=standalone.rs
@@ -666,17 +662,24 @@ test ! -e "$temp/exp80.o"
 grep -Eq 'requires not satisfied|postcondition not satisfied|assertion failed' "$temp/exp80.stderr"
 echo 'PASS exp80 intentional proof failure, no emitted object'
 
-# Old proof allowed this wrong saturation beyond the exact reconstruction band.
-stage_suffix_owner scale_total scale
-sed -i 's/if left<=bias{left}else{bias}/if left<=bias{left}else{bias-1}/' "$temp/scale_total/standalone.rs"
-! cmp -s crates/velc-scale/src/standalone.rs "$temp/scale_total/standalone.rs"
-if verus --output-json --compile --crate-name velc_scale --crate-type lib \
-    --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic \
-    -Ccodegen-units=1 --emit obj -o "$temp/scale_total.o" "$temp/scale_total/standalone.rs" \
-    >"$temp/scale_total.json" 2>"$temp/scale_total.stderr"; then exit 1; fi
-test ! -e "$temp/scale_total.o"
-grep -q 'postcondition not satisfied' "$temp/scale_total.stderr"
-echo 'PASS scale_total intentional proof failure, no emitted object'
+# A wrong last step, and the wrong saturation beyond the exact reconstruction band that an old proof allowed.
+for unit in scale scale_total; do
+    mkdir -p "$temp/$unit"
+    cp crates/velc-bytes/src/scale.rs "$temp/$unit/"
+    printf '#![no_std]\npub mod scale;\n' >"$temp/$unit/standalone.rs"
+    case $unit in
+        scale) sed -i 's/Plan{stage:bias as u32,final_word:(n+bias)as u32,repeat:0}/Plan{stage:bias as u32,final_word:(n+bias+1)as u32,repeat:0}/' "$temp/$unit/scale.rs" ;;
+        scale_total) sed -i 's/if left<=bias{left}else{bias}/if left<=bias{left}else{bias-1}/' "$temp/$unit/scale.rs" ;;
+    esac
+    ! cmp -s crates/velc-bytes/src/scale.rs "$temp/$unit/scale.rs"
+    if verus --output-json --compile --crate-name velc_scale --crate-type lib \
+        --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic \
+        -Ccodegen-units=1 --emit obj -o "$temp/$unit.o" "$temp/$unit/standalone.rs" \
+        >"$temp/$unit.json" 2>"$temp/$unit.stderr"; then exit 1; fi
+    test ! -e "$temp/$unit.o"
+    grep -q 'postcondition not satisfied' "$temp/$unit.stderr"
+    echo "PASS $unit intentional proof failure, no emitted object"
+done
 
 # The actual exponent gap shortcut must not shift its proved threshold.
 stage_suffix_owner hypot80 hypot80
