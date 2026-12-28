@@ -26,6 +26,18 @@ These differences are allowed, and no others:
 * a default, which is a weak function for another unit to override, may be there once more in each
   member that calls it. If a unit of the archive overrides it, it has to be there: an undefined name
   could load that unit.
+
+A strong function that overrides such a default is a hook. Only what else a program uses can load it, so
+the members decide whether it is there when it is needed. Two things are followed through the undefined names:
+
+* each member with state that the hook can write, or that something it calls can write, loads the hook;
+* each function of NEEDS loads it. This is for what a hook gets through a pointer, an argument or the record of the
+  thread, which the objects do not show. A hook without a line in NEEDS is refused: tests/archive/README.md
+  has the answer for each of them.
+
+What is not in the units today is refused and not guessed: symbols for thread-local storage, indirect
+functions, bits of st_other that are no visibility, and two sections of a unit that look the same, since
+a reference to the wrong one would not be seen.
 """
 import collections
 import hashlib
@@ -34,7 +46,7 @@ import re
 import struct
 import sys
 
-ALLOC, EXEC, MERGE, STRINGS = 2, 4, 0x10, 0x20
+WRITE, ALLOC, EXEC, MERGE, STRINGS, TLS = 1, 2, 4, 0x10, 0x20, 0x400
 LOCAL, GLOBAL, WEAK = 0, 1, 2
 HIDDEN = 2
 Symbol = collections.namedtuple("Symbol", "name bind type visibility shndx value size")
@@ -62,6 +74,25 @@ MEANING = {
 }
 
 
+# {hook: functions that make what the hook works on, or that use the lock that it closes}
+STREAMS = ("fopen", "fdopen", "freopen", "fmemopen", "open_memstream", "open_wmemstream", "fopencookie", "popen", "tmpfile", "setmntent")
+NEEDS = {
+    # A locale with a file of translations. Later it is an argument, or a pointer in the record of the thread.
+    "__velc_lctrans": ("newlocale", "__newlocale", "setlocale"),
+    # A stream that may hold text. Later it is an argument.
+    "__velc_stdio_exit": (*STREAMS, "stdin", "stdout", "stderr"),
+    "__velc_stdio_fork_gate": (*STREAMS, "fclose", "system", "pclose"),
+    "__velc_aio_close": ("aio_read", "aio_write", "aio_fsync", "lio_listio"),
+    "__gettextdomain": ("textdomain",),
+    "__velc_gettext_fork_gate": ("textdomain", "bindtextdomain", "dcngettext", "gettext"),
+    "__velc_locale_fork_gate": ("newlocale", "setlocale"),
+    "__velc_mntent_fork_gate": ("getmntent",),
+    "__velc_syslog_fork_gate": ("syslog", "vsyslog", "openlog", "closelog", "setlogmask"),
+    "__velc_timezone_fork_gate": ("tzset", "localtime", "localtime_r", "mktime"),
+    "__velc_abort_fork_gate": ("abort", "sigaction"),
+}
+
+
 class Wrong(Exception):
     pass
 
@@ -85,6 +116,8 @@ class Elf:
             return table[start:table.index(b"\0", start)].decode()
         shown = body(names)
         self.sections = [Section(text(shown, h[0]), h[1], h[2], h[8], h[9], h[5], body(i)) for i, h in enumerate(heads)]
+        if local := [s.name for s in self.sections if s.flags & TLS]:
+            raise Wrong(f"{label}: thread-local storage is not supported: {local}")
         tables = [i for i, h in enumerate(heads) if h[1] == 2]
         if len(tables) != 1:
             raise Wrong(f"{label}: {len(tables)} symbol tables")
@@ -92,6 +125,8 @@ class Elf:
         self.symbols = []
         for name, info, other, shndx, value, length in struct.iter_unpack("<IBBHQQ", raw):
             self.symbols.append(Symbol(text(strings, name), info >> 4, info & 15, other & 3, shndx, value, length))
+            if other & ~3 or info & 15 in (6, 10):
+                raise Wrong(f"{label}: unsupported bits or type of {self.symbols[-1].name}: {other:#x}, {info & 15}")
             if shndx >= 0xFF00 and info & 15 != 4:
                 raise Wrong(f"{label}: unsupported symbol {self.symbols[-1]}")
         self.relocations = collections.defaultdict(list)
@@ -216,8 +251,8 @@ def seen(f, number):
     return frozenset(rows)
 
 
-def one_unit(unit, whole, parts, overridden, copies):
-    """Compare the members of a unit with its object."""
+def one_unit(unit, whole, parts, overridden, copies, places):
+    """Compare the members of a unit with its object. places gets the members of each section."""
     bad = []
     strong_places = {s.shndx for s in whole.symbols if s.bind == GLOBAL}
     defaults = {s.name for s in whole.symbols if s.bind == WEAK and s.shndx and s.shndx not in strong_places
@@ -241,6 +276,10 @@ def one_unit(unit, whole, parts, overridden, copies):
         groups[colour][1].append((f, i))
     lost, more = [], []
     for ours, theirs in groups.values():
+        if len(ours) > 1:
+            bad.append(f"{unit}: these sections look the same, so nobody sees which one is meant: {[whole.sections[i].name for _, i in ours]}")
+        for _, i in ours:
+            places[unit, i] = [f for f, _ in theirs]
         if not theirs or not ours:
             lost += ours
             more += theirs
@@ -315,8 +354,65 @@ def one_unit(unit, whole, parts, overridden, copies):
     return bad
 
 
-def check(objects, archive):
-    """(what is wrong, counts); objects is {unit: bytes}, archive the bytes of libc.a."""
+def optional(whole, parts, places, complete):
+    """({hook: unit}, what is wrong with them): see the top."""
+    strong, weak, bad = {}, collections.defaultdict(set), []
+    for unit, f in whole.items():
+        for s in f.symbols:
+            if s.bind == GLOBAL and s.shndx:
+                strong[s.name] = unit, s.shndx
+            elif s.bind == WEAK:
+                weak[s.name].add(unit)
+    hooks = {n: strong[n][0] for n in weak if n in strong and weak[n] - {strong[n][0]}}
+    # Which member the linker takes for a name. A default is in many, and nothing asks for it by a strong name.
+    home, named = {}, collections.defaultdict(list)
+    for fs in parts.values():
+        for f in fs:
+            for s in f.symbols:
+                if s.shndx and s.bind != LOCAL:
+                    named[s.name].append(f)
+                    if s.bind == GLOBAL or s.name not in home:
+                        home[s.name] = f
+
+    def loads(start):
+        seen, todo = {start}, [start]
+        while todo:
+            for s in todo.pop().symbols:
+                if s.shndx == 0 and s.bind == GLOBAL and (f := home.get(s.name)) and f not in seen:
+                    seen.add(f)
+                    todo.append(f)
+        return seen
+    known = {}
+    for hook, unit in hooks.items():
+        f = whole[unit]
+        own = {s.name: s.shndx for s in f.symbols if s.shndx and s.bind != LOCAL}
+        reached, todo = {strong[hook][1]}, [strong[hook][1]]
+        while todo:
+            for _, n, _, _ in f.relocations.get(todo.pop(), ()):
+                to = f.symbols[n].shndx or own.get(f.symbols[n].name)
+                if to and to not in reached:
+                    reached.add(to)
+                    todo.append(to)
+        state = [i for i in reached if f.sections[i].flags & WRITE and not f.sections[i].name.startswith(".data.rel.ro")]
+        if not state:
+            bad.append(f"{hook} of {unit} has no state that could load it")
+        starts = [(f"{f.sections[i].name} of {unit}", m) for i in state for m in places.get((unit, i), ())]
+        if hook not in NEEDS:
+            bad.append(f"{hook} of {unit} is not in NEEDS: can what it needs come through a pointer, an argument or the thread?")
+        for name in NEEDS.get(hook, ()):
+            if name not in named and complete:
+                bad.append(f"{name}, which needs {hook}, is not in the archive")
+            starts += [(name, m) for m in named.get(name, ())]
+        for what, member in starts:
+            if member not in known:
+                known[member] = loads(member)
+            if not any(s.name == hook and s.bind == GLOBAL and s.shndx for m in known[member] if m.label.startswith(unit) for s in m.symbols):
+                bad.append(f"a program with {what} does not get the hook {hook}")
+    return hooks, bad
+
+
+def check(objects, archive, complete=True):
+    """(what is wrong, counts); objects is {unit: bytes}, archive the bytes of libc.a. Without `complete` some units may be missing."""
     rows, index = members(archive)
     bad = [f"two members {n}" for n, k in collections.Counter(n for n, _ in rows).items() if k > 1]
     parts = collections.defaultdict(list)
@@ -328,9 +424,11 @@ def check(objects, archive):
     strong = collections.Counter(s.name for f in whole.values() for s in f.symbols if s.shndx and s.bind == GLOBAL)
     weak = {s.name for f in whole.values() for s in f.symbols if s.shndx and s.bind == WEAK}
     bad += [f"{n} is defined {k} times" for n, k in strong.items() if k > 1]
-    copies = collections.Counter()
+    copies, places = collections.Counter(), {}
     for unit, f in whole.items():
-        bad += one_unit(unit, f, parts.get(unit, []), weak & set(strong), copies)
+        bad += one_unit(unit, f, parts.get(unit, []), weak & set(strong), copies, places)
+    hooks, lost = optional(whole, parts, places, complete)
+    bad += lost
     named = collections.Counter((s.name, f.label) for fs in parts.values() for f in fs for s in f.symbols if s.shndx and s.bind != LOCAL)
     if named != index:
         bad.append(f"the index differs from the members: {[*(named - index)][:5]} {[*(index - named)][:5]}")
@@ -338,7 +436,7 @@ def check(objects, archive):
     bad += [f"the archive defines {n} {k} times" for n, k in once.items() if k > 1]
     return bad, {"units": len(whole), "members": len(rows), "sections": sum(len(f.loaded) for f in whole.values()),
                  "relocations": sum(len(r) for f in whole.values() for i, r in f.relocations.items() if i in f.loaded),
-                 "copies for private names": copies["private"], "copies of weak functions": copies["weak"]}
+                 "hooks": len(hooks), "copies for private names": copies["private"], "copies of weak functions": copies["weak"]}
 
 
 def main():

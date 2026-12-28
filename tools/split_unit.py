@@ -29,10 +29,10 @@ import sys
 import tempfile
 
 SYMTAB, RELA, NOBITS, REL, GROUP = 2, 4, 8, 9, 17
-WRITE, ALLOC, EXEC, LINK_ORDER, MERGE, STRINGS = 1, 2, 4, 0x80, 0x10, 0x20
+WRITE, ALLOC, EXEC, LINK_ORDER, MERGE, STRINGS, TLS = 1, 2, 4, 0x80, 0x10, 0x20, 0x400
 UNDEF, ABS, COMMON = 0, 0xFFF1, 0xFFF2
 LOCAL, GLOBAL, WEAK = 0, 1, 2
-T_NOTYPE, T_SECTION, T_FILE = 0, 3, 4
+T_NOTYPE, T_SECTION, T_FILE, T_TLS, T_IFUNC = 0, 3, 4, 6, 10
 HIDDEN = 2
 MANGLED = ("_R", "_ZN")
 # Branches too short to cross members: AArch64 TSTBR14 and CONDBR19, x86 PC8.
@@ -64,10 +64,13 @@ class Object:
             name = text(raw[table[6]], name)
             if name.startswith(MANGLED):
                 other = HIDDEN
+            if other & ~3 or info & 15 in (T_TLS, T_IFUNC):
+                # A hidden name for another member would lose the type, and nothing here keeps the other bits.
+                raise ValueError(f"unsupported bits or type of the symbol {name}")
             self.symbols.append(Symbol(name, info >> 4, info & 15, other, shndx, value, size))
         self.relas = collections.defaultdict(list)
         for s in self.sections:
-            if s.type in (REL, GROUP) or s.flags & LINK_ORDER:
+            if s.type in (REL, GROUP) or s.flags & (LINK_ORDER | TLS):
                 raise ValueError(f"unsupported section {s.name}")
             if s.type == RELA:
                 for at in range(0, s.size, 24):
@@ -193,7 +196,9 @@ def split(unit, blob, hooks=frozenset(), serve=True):
             if r.type in SHORT.get(o.machine, ()) and o.symbols[r.symbol].shndx in owner:
                 join(i, o.symbols[r.symbol].shndx)
     # A hook stays with the state that it serves, which is what it reaches and can be written.
-    # So a program that uses the state has the hook, for instance the flush of stdio at exit.
+    # So a program that uses the state has the hook, for instance the flush of stdio at exit. What a hook
+    # gets in another way, through a pointer or the record of the thread, this cannot see. There the source has
+    # a reference to the hook, and archive_check.py knows the functions that need it (NEEDS).
     for i in content:
         if not any(s.bind == GLOBAL and s.name in hooks for s in defines[i]):
             continue

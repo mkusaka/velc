@@ -10,7 +10,7 @@ output of a program is lost without an error. That happened to the first version
 
 The hooks are found in the objects: each strong name that is weak in another unit. The state of
 a hook is what it reaches in its unit and can be written. For each public function that
-reaches this state, one program is linked that uses only this function. The linker says from which member
+reaches this state, and for those of NEEDS in archive_check.py, one program is linked that uses only this function. The linker says from which member
 the hook came. A program without any of them must have the default. Another program has the member of
 the hook and all callers of the default: all of them have to call the hook. The same test must fail
 with an archive cut without the rule (--wrong).
@@ -140,6 +140,7 @@ def main():
                     users.append(name)
                 elif reached & state and name not in APART:
                     bad.append(f"{name} reaches state that {hook} uses, but only in another unit")
+            users += [n for n in check.NEEDS.get(hook, ()) if n not in users]
             jobs += [(hook, "", False), *((hook, u, True) for u in users)]
             count += 1
             got, want = together(hook)
