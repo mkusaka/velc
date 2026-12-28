@@ -11,6 +11,10 @@ autotests = false
 path = "crates/velc-ffi/src/lib.rs"
 doctest = false
 
+# For clippy and the tests of cargo. The libraries are built by tools/crates.py.
+[dependencies]
+velc-base = { path = "crates/velc-base" }
+
 [profile.release]
 opt-level = 3
 codegen-units = 1

@@ -170,7 +170,7 @@ def files():
                 "tools/audit.sh", "abi/musl/hosted.txt", "tests/temp/smoke.c", "tests/timezone/smoke.c", "tests/fnmatch/smoke.c", "tests/round/smoke.c", "tests/lines/smoke.c", "tests/jump/registers.S", "tests/jump/smoke.c", "tests/math/smoke.c",
                 "tests/civil/smoke.c", "tests/vector/smoke.c", "tests/fsmeta/smoke.c",
                 "tests/seek/smoke.c", "tests/pie/check.sh", "tests/pie/controls.py", "tests/pie/smoke.c",
-                "crates/velc-rt/src/check.sh", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "Makefile",
+                "crates/velc-rt/src/check.sh", "Cargo.toml", "Cargo.lock", "crates/velc-base/Cargo.toml", "rust-toolchain.toml", "Makefile",
                 "tools/checkpoint.py", "verification/negative.sh", "tools/velc-cc", "tests/sdk/abi.py", "tests/sdk/check.sh", "tests/sdk/demo.c", "tests/sdk/atomics.c", "tests/sdk/atomics.sh",
                 "tests/sdk/atomic-wide-negative.c", "tests/sdk/atomics.md",
                 "tests/leaves.sh", "tests/static.sh", "tests/dirfd/guard_probe.rs",

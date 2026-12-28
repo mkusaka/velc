@@ -437,7 +437,7 @@ ROWS = [
     ("wait", "cond.rs", "choose_waiters", "            rest -= 1;\n", ""),
     ("wait", "cond.rs", "choose_waiters", "            leaving = true;\n", ""),
     ("wait", "cond.rs", "choose_waiters", "word, WAITING, SIGNALED,", "word, LEAVING, SIGNALED,"),
-    ("wait", "cond.rs", "choose_waiters", "            set_left(node, at, Tracked(&mut own));\n", ""),
+    ("wait", "cond.rs", "choose_waiters", "set_left(node, at, Tracked(&mut own));", "set_left(node, ptr::null_mut(), Tracked(&mut own));"),
     ("wait", "cond.rs", "choose_waiters", "                add_one(left, Tracked(&mut c.word), Tracked(eyes));\n", ""),
     ("wait", "cond.rs", "notify", "= if leaving {", "= if !leaving {"),
     ("wait", "cond.rs", "ring", "store_at(ready, 0,", "store_at(ready, 1,"),
