@@ -135,6 +135,7 @@ dirfd	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {ou
 dup	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 env	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 execpath	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
+execpath	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 sequences/exec_no_memory
 ftw	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 glob	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 jump	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}

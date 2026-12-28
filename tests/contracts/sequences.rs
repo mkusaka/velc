@@ -33,6 +33,8 @@ unsafe extern "C" {
     fn lfind(key: *const c_void, base: *const c_void, n: *mut usize, size: usize, cmp: CompareAny) -> *mut c_void;
     fn insque(item: *mut Link, after: *mut Link);
     fn remque(item: *mut Link);
+    fn execl(path: *const u8, first: *const u8, ...) -> c_int;
+    fn setrlimit(what: c_int, limits: *const [u64; 2]) -> c_int;
 }
 type Compare = unsafe extern "C" fn(*const u8, *const u8) -> c_int;
 type CompareAny = unsafe extern "C" fn(*const c_void, *const c_void) -> c_int;
@@ -419,4 +421,28 @@ check!(queue_steps, 5000, |d| {
             }
         }
     }
+});
+
+// A long list needs memory of its own. musl has it on the stack instead, so this is not compared.
+check!(exec_no_memory, 20, |d| {
+    let many = d.size(0, 1) == 1;
+    let pid = c::fork();
+    if pid == 0 {
+        // RLIMIT_AS
+        if setrlimit(9, &[0, 0]) != 0 {
+            c::_exit(100);
+        }
+        put_errno(0);
+        let (p, x) = (c"/proc/self/nothing".as_ptr().cast::<u8>(), c"x".as_ptr().cast::<u8>());
+        let end = core::ptr::null::<u8>();
+        let r = if many {
+            execl(p, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, end)
+        } else {
+            execl(p, x, x, x, end)
+        };
+        c::_exit(if r == -1 { errno_now() } else { 101 });
+    }
+    let mut status = -1;
+    ensure!(c::waitpid(pid, &mut status, 0) == pid);
+    ensure!(status == (if many { 12 } else { 2 }) << 8);
 });
