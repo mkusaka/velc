@@ -1154,6 +1154,14 @@ ROWS = [
     ("wintparse", "standalone.rs", "associate_projected", "s.addr()+i*size_of::<CodeUnit>()", "s.addr()+i"),
     ("wintparse", "standalone.rs", "store_end", "Room::new(d,1)", "Room::new(d,2)"),
     ("jump", "standalone.rs", "mask_address", "wrapping_add(offset)\n}", "wrapping_sub(offset)\n}"),
+    # Another split of the same power: the sum of the steps and every bound still hold.
+    ("scale", "standalone.rs", "plan", "Plan{stage:(2*bias)as u32,final_word:(n+bias)as u32,repeat:times}",
+     "if times==1&&n<bias{Plan{stage:(2*bias-1)as u32,final_word:(n+bias+1)as u32,repeat:times}}"
+     "else{Plan{stage:(2*bias)as u32,final_word:(n+bias)as u32,repeat:times}}"),
+    # The same below the least power, where no clause but the one of the stage speaks of it.
+    ("scale", "standalone.rs", "plan", "Plan{stage:(headroom+1)as u32,final_word:(n+bias)as u32,repeat:times}",
+     "if left<first+chunk{Plan{stage:headroom as u32,final_word:(n+bias+2)as u32,repeat:times}}"
+     "else{Plan{stage:(headroom+1)as u32,final_word:(n+bias)as u32,repeat:times}}"),
     ("scan", "lib.rs", "admits", "count<width}", "count<=width}"),
     ("scan", "lib.rs", "width_digit", "x as usize}", "(x+1) as usize}"),
     ("scan", "lib.rs", "modifier", "(Size::Byte,2)", "(Size::Byte,1)"),

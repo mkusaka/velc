@@ -1,5 +1,6 @@
 # Mutants that change the object but nothing that a caller can see, by reading.
 # Rows of requires and ensures are weaker contracts that no proof refuses; the reason says what the full one is for.
+# A row of a contract: the clause without the change follows from the other clauses.
 # place, rule, change, which of several, digest of the function and change, reason
 # `mutation.py report --rows` prints new ones to judge.
 crates/velc-timezone/src/tzif.rs:r_guard	exec guard	if a>bound {return 0;} ->	1	611e4666797bbb01	`requires` has a<=bound; the check only lets the compiler drop `capacity`
@@ -99,3 +100,23 @@ crates/velc-thread_sync_extra/src/standalone.rs:relax	exec statement	core::hint:
 crates/velc-thread_sync_extra/src/standalone.rs:futex_addr	exec const+1	0 -> 1	1	3abac2ecc8e9943b	neither a wait nor a wake reads the second address or the last argument
 crates/velc-thread_sync_extra/src/standalone.rs:futex_addr	exec const+1	0 -> 1	2	f6f72d82573f3fc8	neither a wait nor a wake reads the second address or the last argument
 crates/velc-thread_sync_extra/src/standalone.rs:rouse	exec limit	i32::MAX -> (i32::MAX - 1)	1	fcabde0c265e7eac	more threads than there can be
+crates/velc-scale/src/standalone.rs:narrow	exec compare	< -> <=	1	dda04a4e3182e3f8	at the limit both branches give i32::MIN
+crates/velc-scale/src/standalone.rs:narrow	exec limit	i32::MIN -> (i32::MIN + 1)	1	f19de31724156501	only n == i32::MIN takes the other branch, and its value is the same
+crates/velc-scale/src/standalone.rs:narrow	exec compare	> -> >=	1	a6a5adf55f5f3e00	at the limit both branches give i32::MAX
+crates/velc-scale/src/standalone.rs:narrow	exec limit	i32::MAX -> (i32::MAX - 1)	1	45d22a10d682baa0	only n == i32::MAX takes the other branch, and its value is the same
+crates/velc-scale/src/standalone.rs:plan	ensures drop	r.final_word==n+bias -> true	1	0b1d87daa900bd9f	the other clauses say it for every n and all three formats (every plan was enumerated): the sum with no repeat
+crates/velc-scale/src/standalone.rs:plan	ensures drop	r.stage==2*bias -> true	1	7166b8377301a1a8	the other clauses say it for every n and all three formats (every plan was enumerated): the sum and the exact reconstruction above bias
+crates/velc-scale/src/standalone.rs:plan	ensures drop	bias<=r.stage -> true	1	c0540a3df6087bef	the other clauses say it for every n and all three formats (every plan was enumerated): the stage is 2*bias
+crates/velc-scale/src/standalone.rs:plan	ensures bound	r.stage -> (r.stage) + 1	1	56846862ffc45425	the other clauses say it for every n and all three formats (every plan was enumerated): the stage is 2*bias
+crates/velc-scale/src/standalone.rs:plan	ensures drop	r.stage<=bias -> true	1	06cff997ebb70ccc	the other clauses say it for every n and all three formats (every plan was enumerated): the stage is headroom+1
+crates/velc-scale/src/standalone.rs:plan	ensures bound	bias -> (bias) + 1	2	25a7d9209c01c9e1	the other clauses say it for every n and all three formats (every plan was enumerated): the stage is headroom+1
+crates/velc-scale/src/standalone.rs:plan	ensures drop	n as int == r.final_word as int-bias+r.repeat as int*bias -> true	1	426d8d6d017a757c	the other clauses say it for every n and all three formats (every plan was enumerated): the sum and the stage 2*bias
+crates/velc-scale/src/standalone.rs:plan	ensures drop	n as int==r.final_word as int-bias+r.repeat as int*(headroom as int+1-bias) -> true	1	e6fb365d81bc0fa7	the other clauses say it for every n and all three formats (every plan was enumerated): the sum and the stage headroom+1
+crates/velc-scale/src/standalone.rs:plan	exec compare	<= -> <	1	f15fb1a4d2b96867	n == 2*bias: a second step by 2^bias and a last one by 1 instead of one step and a last one by 2^bias
+crates/velc-scale/src/standalone.rs:plan	exec compare	>= -> >	1	788f8ac2b7262663	the smallest n of one step: with two, the value between is exact if normal, and if subnormal the result is below half of the least number either way
+crates/velc-scale/src/standalone.rs:scalbn	exec const+1	53 -> 54	1	fa7160ff817b87df	a value between the steps that is subnormal still gives a result of at most half of the least number, so nothing is rounded twice
+crates/velc-scale/src/standalone.rs:scalbn	exec const-1	53 -> 52	1	ffbbc11e6b27f2ea	a value between the steps that is subnormal still gives a result of at most half of the least number, so nothing is rounded twice
+crates/velc-scale/src/standalone.rs:scalbn	exec swap	x, f64::from_bits(u64::from(p.stage) << 52) -> f64::from_bits(u64::from(p.stage) << 52), x	1	7be9f93c61fca5c9	a product does not depend on the order, and only x can be a NaN
+crates/velc-scale/src/standalone.rs:scalbn	exec swap	x, f64::from_bits(u64::from(p.final_word) << 52) -> f64::from_bits(u64::from(p.final_word) << 52), x	1	e90492e87dffad44	a product does not depend on the order, and only x can be a NaN
+crates/velc-scale/src/standalone.rs:scalbnf	exec swap	x, stage -> stage, x	1	1c4848d1ef91f9ce	a product does not depend on the order, and only x can be a NaN
+crates/velc-scale/src/standalone.rs:scalbnf	exec swap	x, f32::from_bits(scale32_word(p.final_word)) -> f32::from_bits(scale32_word(p.final_word)), x	1	c6e856e4a9eafd93	a product does not depend on the order, and only x can be a NaN
