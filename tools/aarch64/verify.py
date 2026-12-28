@@ -81,9 +81,11 @@ def main():
     for row in rows.values():
         states[row["state"]] = states.get(row["state"], 0) + 1
     total = sum(r["verified"] for r in rows.values() if r["state"] == "verified")
+    # Each unit is proved without the crates below it, so their items are in no unit. A proof that moves into one stays in the sum.
+    own = {c: json.loads(below.report(c).read_text())["verification-results"]["verified"] for c in below.uses}
     (args.out / "verify.json").write_text(json.dumps(
-        {"states": states, "verified_items": total, "units": rows}, indent=1) + "\n")
-    print(json.dumps(states), "items in verified units:", total)
+        {"states": states, "verified_items": total + sum(own.values()), "units": rows, "crates": own}, indent=1) + "\n")
+    print(json.dumps(states), "items in verified units:", total, "in crates:", sum(own.values()), "in all:", total + sum(own.values()))
     if states.get("verified", 0) != len(rows):
         return 1
     # An assumption that nobody recorded would make the proofs worthless.
