@@ -139,7 +139,7 @@ unsafe fn associate<'a>(s:*const u8) -> (r:(Ghost<Seq<u8>>,Tracked<scanner::Unit
 {
     // SAFETY: the contract.
     let (Ghost(n),Tracked(cells)) = unsafe { string(s) };
-    let ghost view = vstd::prelude::Seq::new((n + 1) as nat,|i:int| cells.map[i].value());
+    let ghost view = Seq::new((n + 1) as nat,|i:int| cells.map[i].value());
     let ghost data = s as *mut u8;
     assert(place(data,0) == data);
     (Ghost(view),Tracked(scanner::Units { cells, data, n: n + 1, from: 0 }))

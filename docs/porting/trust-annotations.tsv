@@ -1871,8 +1871,8 @@ crates/velc-intparse/src/standalone.rs:atol:unsafe-block:86dce134f5	781c9aef95	D
 crates/velc-intparse/src/standalone.rs:atoll:unsafe-fn:29fce39d14	c9f6dd85a1	D	boundary: C caller, whose promise the contract states	C caller		high	reading	hands on the promise of the C function
 crates/velc-intparse/src/standalone.rs:atoll:unchecked-attribute:c9f6dd85a1	c9f6dd85a1	D	boundary: linker	none		high	reading	Verus does not look at no_mangle and link_section, which only give the function its name and section
 crates/velc-intparse/src/standalone.rs:atoll:unsafe-block:8b8b487b60	c9f6dd85a1	D	boundary: C caller, whose promise the contract states	C caller		high	reading	hands on the promise of the C function
-crates/velc-intparse/src/standalone.rs:associate:unsafe-fn:ea9acb104e	011b72b6e7	D	boundary: C caller, whose promise the contract states	C caller		high	reading	hands on the promise of `prefix`
-crates/velc-intparse/src/standalone.rs:associate:unsafe-block:bfcce1ce91	011b72b6e7	D	boundary: C caller, whose promise the contract states	C caller		high	reading	hands on the promise of `prefix`
+crates/velc-intparse/src/standalone.rs:associate:unsafe-fn:ea9acb104e	8b7a6e159c	D	boundary: C caller, whose promise the contract states	C caller		high	reading	hands on the promise of `prefix`
+crates/velc-intparse/src/standalone.rs:associate:unsafe-block:bfcce1ce91	8b7a6e159c	D	boundary: C caller, whose promise the contract states	C caller		high	reading	hands on the promise of `prefix`
 crates/velc-intparse/src/standalone.rs:store_end:unsafe-fn:20fec50f17	cd51ed2cf4	D	boundary: C caller, whose promise the contract states	C caller		high	reading	takes the right to one pointer from `lend`; the store is proved
 crates/velc-intparse/src/standalone.rs:store_end:unsafe-block:dab278b525	cd51ed2cf4	D	boundary: C caller, whose promise the contract states	C caller		high	reading	takes the right to one pointer from `lend`; the store is proved
 crates/velc-intparse/src/standalone.rs:convert:unsafe-fn:3e78043c44	f310daee55	D	boundary: C caller, whose promise the contract states	C caller		high	reading	hands on the promise of the C function, and stores errno
