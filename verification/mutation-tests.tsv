@@ -163,3 +163,7 @@ velc-base	test	python3 tests/aarch64/stdio/run.py --musl {musl} --velc {velc} --
 velc-base	test	python3 tests/aarch64/scan/run.py --musl {musl} --velc {velc} --jobs 2 --count 20000 --long 400
 velc-base	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 formats streams timers clocks
 velc-base	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/linux/ tests/signalfd/ tests/sync/ tests/thread/ tests/posix/ tests/dirfd/ tests/stdio/
+velc-lock	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/sync/ tests/vmlock-all/ tests/shared-wait tests/pshared-barrier/ tests/alloc-contention/ tests/robust
+velc-lock	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/thread/ tests/pthread
+velc-lock	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 functional/pthread_cond functional/pthread_mutex functional/pthread_mutex_pi functional/pthread_robust regression/pthread-robust-detach regression/pthread_cond-smasher regression/pthread_rwlock-ebusy
+velc-lock	test	python3 tests/aarch64/threads/run.py --musl {musl} --velc {velc} --out {out}/threads semaphore semrace cancel
