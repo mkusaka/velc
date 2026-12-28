@@ -38,11 +38,12 @@ velc object. compare.py is the strict default gate: result bits, end
 pointer, errno and standard exception flags; no skips, but see hex-once.h. oracle.py is
 the independent exact Fraction rounding gate: binary bits, all modes
 and both precisions, including signed zero. It is not an errno oracle.
-The current corpus covers 158,336 exact default calls against musl,
-158,192 IEEE finite results against Fraction, and 62,969 nonhex
+The current corpus covers 166,824 exact default calls against musl,
+166,680 IEEE finite results against Fraction, and 65,081 nonhex
 finite-normal default operations with no differences. It tests both
 hex signs, extreme exponents, NaN syntax, adversarial small perturbations,
-a dense ±dyadic guard sweep, and strings at page boundaries. The paired
+a dense ±dyadic guard sweep, numbers of 900 to 1300 digits far below the
+smallest float, and strings at page boundaries. The paired
 guard thresholds are release-specific conclusions from this corpus,
 not guarantees for all future inputs.
 
@@ -63,6 +64,7 @@ rounding predicates, compatibility guard-selector bounds and
 exception/status helpers. Both configurations require identical
 compilation outputs (ordinary Rust versus Verus). The complete
 arbitrary-length decimal rational analysis, BigInt operations,
-mantissa truncation theorem, reference-specific x87 quirks,
+mantissa truncation theorem (only `numbers_fit`: the two numbers stay in
+their 72 words), reference-specific x87 quirks,
 assembly/C provenance, and native feraiseexcept semantics are
 outside the formal proof. No latency or glibc performance claim.

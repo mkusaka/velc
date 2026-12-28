@@ -3,19 +3,20 @@
 #![allow(clippy::manual_range_contains)]
 use core::ffi::{CStr, c_char};
 #[allow(unused_imports)]
-use vstd::arithmetic::power2::*;
+use vstd::arithmetic::{power::*, power2::*};
 use vstd::prelude::*;
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
     fn feraiseexcept(flags: i32) -> i32;
 }
-const LIMBS: usize = 72;
 mod binary80;
 mod wide_source;
-const DEC: usize = 1200;
 const HEX: usize = 300;
 const MUSL_COMPAT: bool = !cfg!(velc_fp_exact_ieee);
 verus! {
+// The words of a number and the decimal digits that are kept: see numbers_fit.
+const LIMBS: usize = 72;
+const DEC: usize = 1200;
 #[inline(always)]
 fn space(x:u8)->(r:bool) ensures r==(9<=x<=13||x==32)
 {x>=9&&x<=13||x==32}
@@ -3078,6 +3079,163 @@ enum Parsed<const N: usize = LIMBS> {
 }
 verus! {
 
+// The two numbers of `numeric` fit into its LIMBS words.
+proof fn powers_under(m:nat)
+    ensures pow(5,3*m)<=pow2(7*m), pow(10,3*m)<=pow2(10*m)
+    decreases m
+{
+    if m==0 {
+        assert(pow(5,0)==1 && pow(10,0)==1) by {reveal(pow);}
+        assert(pow2(0)==1) by(compute);
+    } else {
+        let k=(m-1) as nat;
+        powers_under(k);
+        lemma_pow_adds(5,3*k,3);
+        lemma_pow_adds(10,3*k,3);
+        assert(pow(5,3)==125 && pow(10,3)==1000) by {reveal_with_fuel(pow,4);}
+        lemma_pow2_adds(7*k,7);
+        lemma_pow2_adds(10*k,10);
+        assert(pow2(7)==128 && pow2(10)==1024) by(compute);
+        let (a,b,c,d)=(pow(5,3*k),pow2(7*k) as int,pow(10,3*k),pow2(10*k) as int);
+        lemma_pow_positive(5,3*k);
+        lemma_pow_positive(10,3*k);
+        assert(a*125<=b*128) by(nonlinear_arith) requires 0<a<=b;
+        assert(c*1000<=d*1024) by(nonlinear_arith) requires 0<c<=d;
+        assert(3*k+3==3*m && 7*k+7==7*m && 10*k+10==10*m);
+    }
+}
+proof fn doubled(x:int,i:nat,j:nat,cap:nat)
+    requires 0<=x<=pow2(i), i+j<cap
+    ensures x*pow2(j)<pow2(cap)
+{
+    lemma_pow2_adds(i,j);
+    lemma_pow2_strictly_increases(i+j,cap);
+    width_power_nonzero(j);
+    assert(x*pow2(j)<=pow2(i)*pow2(j)) by(nonlinear_arith) requires 0<=x<=pow2(i),pow2(j)>0;
+}
+/// `n` is what the scanner keeps of a decimal number, whose first digit is before 10^`place`,
+/// `a`/`d` its value without 2^`scale`, `e` its binary exponent and `sub` the exponent of the
+/// lowest bit of the format. Then `a` and `d`, moved by `shift` as `numeric` does it, and the
+/// second one with the 64 bits of the guard behind it stay below 2^4608. Without
+/// `e>=sub-2` the second one does not.
+proof fn numbers_fit(n:int,digits:nat,scale:int,e:int,sub:int,frac:int)
+    requires
+        0<n<pow(10,digits), digits<=DEC, -349<=digits+scale<=311,
+        0<frac<=52,
+        e>=sub-2,
+        ({
+            let a=n*pow(5,if scale>0 {scale as nat} else {0});
+            let d=pow(5,if scale<0 {(-scale) as nat} else {0});
+            ratio_ge(a,d,e-scale) && !ratio_ge(a,d,e-scale+1)
+        }),
+    ensures ({
+        let a=n*pow(5,if scale>0 {scale as nat} else {0});
+        let d=pow(5,if scale<0 {(-scale) as nat} else {0});
+        let quant=if e-frac>sub {e-frac} else {sub};
+        let shift=scale-quant;
+        &&& a*2<word_place(LIMBS as nat)
+        &&& shift>=0 ==> a*pow2(shift as nat)<word_place(LIMBS as nat)
+        &&& shift>=0 ==> d*pow2(64)<word_place(LIMBS as nat)
+        &&& shift<0 ==> d*pow2((-shift) as nat)*pow2(64)<word_place(LIMBS as nat)
+    })
+{
+    let up=if scale>0 {scale as nat} else {0};
+    let down=if scale<0 {(-scale) as nat} else {0};
+    let (a,d)=(n*pow(5,up),pow(5,down));
+    let cap=4608nat;
+    assert(word_place(LIMBS as nat)==pow2(cap));
+    // The numerator is below 10^1200 and the denominator at most 5^1549.
+    lemma_pow_positive(5,up);
+    lemma_pow_positive(5,down);
+    lemma_pow_positive(10,up);
+    let ten=pow(10,digits);
+    assert(pow(5,up)<=pow(10,up)) by {
+        assert(pow(10,up)==pow(5,up)*pow(2,up)) by {lemma_pow_distributes(5,2,up);}
+        lemma_pow_positive(2,up);
+        let (x,y)=(pow(5,up),pow(2,up));
+        assert(x<=x*y) by(nonlinear_arith) requires x>0,y>0;
+    }
+    lemma_pow_adds(10,digits,up);
+    let (f,t)=(pow(5,up),pow(10,up));
+    assert(0<n*f<=ten*t) by(nonlinear_arith) requires 0<n<ten,0<f<=t;
+    lemma_pow_increases(10,digits+up,1200);
+    powers_under(400);
+    assert(0<a<=pow2(4000));
+    lemma_pow_increases(5,down,1551);
+    powers_under(517);
+    assert(0<d<=pow2(3619));
+    doubled(a,4000,1,cap);
+    assert(pow2(1)==2) by(compute);
+    doubled(d,3619,64,cap);
+    let quant=if e-frac>sub {e-frac} else {sub};
+    let shift=scale-quant;
+    let k=e-scale;
+    if shift>=0 {
+        // The quotient is below 2^(frac+1), so the numerator is below the denominator times that.
+        assert(shift<=frac-k);
+        let top=(frac+1) as nat;
+        let s=pow2(shift as nat) as int;
+        width_power_nonzero(shift as nat);
+        doubled(d,3619,top,cap);
+        if k+1>=0 {
+            let r=pow2((k+1) as nat) as int;
+            assert(a<d*r);
+            assert(a*s<d*r*s) by(nonlinear_arith) requires a<d*r,s>0;
+            lemma_pow2_adds((k+1) as nat,shift as nat);
+            power_order((k+1+shift) as nat,top);
+            let z=pow2(top) as int;
+            assert(d*r*s<=d*z) by(nonlinear_arith) requires d>0,r*s<=z;
+        } else {
+            let r=pow2((-k-1) as nat) as int;
+            assert(a*r<d);
+            assert(shift<=frac+1+(-k-1));
+            lemma_pow2_adds((-k-1) as nat,top);
+            power_order(shift as nat,((-k-1)+top) as nat);
+            let z=pow2(top) as int;
+            assert(a*s<=a*(r*z)) by(nonlinear_arith) requires a>0,s<=r*z;
+            assert(a*(r*z)<=d*z) by(nonlinear_arith) requires a*r<d,z>=0;
+        }
+    } else {
+        // The quotient is at least a quarter.
+        let m=(-shift) as nat;
+        let s=pow2(m) as int;
+        assert(m<=k+2);
+        assert(pow2(2)==4) by(compute);
+        lemma_pow2_adds(4000,2);
+        lemma_pow2_adds(3619,1);
+        lemma_pow2_adds(4002,64);
+        lemma_pow2_strictly_increases(4066,cap);
+        lemma_pow2_strictly_increases(3620,4002);
+        assert(d*s<=pow2(4002)) by {
+            if k>=0 {
+                let r=pow2(k as nat) as int;
+                assert(d*r<=a);
+                lemma_pow2_adds(k as nat,2);
+                power_order(m,(k+2) as nat);
+                assert(d*s<=4*(d*r)) by(nonlinear_arith) requires d>0,s<=r*4;
+            } else {
+                power_order(m,1);
+                assert(d*s<=d*2) by(nonlinear_arith) requires d>0,s<=2;
+            }
+        }
+        let g=pow2(64) as int;
+        width_power_nonzero(64);
+        let w=pow2(4002) as int;
+        assert(d*s*g<=w*g) by(nonlinear_arith) requires d*s<=w,g>0;
+    }
+}
+proof fn power_order(i:nat,j:nat)
+    requires i<=j
+    ensures pow2(i)<=pow2(j)
+{
+    if i<j {lemma_pow2_strictly_increases(i,j);}
+}
+// Whether a number with the binary exponent e is below a quarter of the lowest bit.
+#[inline(always)]
+fn below_quarter(e:i32,sub:i64)->(r:bool)
+    ensures r==(e<sub-2)
+{e as i64+2<sub}
+
 // These are the live scanner's hex counters. After it skips insignificant
 // leading zeroes, retained + removed counts every remaining nibble, and
 // fraction counts all fraction nibbles (even leading zeroes). Their
@@ -3482,47 +3640,54 @@ fn numeric(mut a: Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
     if e > f.emax {
         return wide_result(f, mode, &a, true, early_over, narrow, exact);
     }
-    let quant = e.max(f.emin) - f.frac as i32;
-    let shift = a.scale as i32 - quant;
-    let mut rem = if shift >= 0 {
-        a.n.shift(shift)
+    // Far below the lowest bit nothing is left to divide, and the numbers would not fit
+    // (`numbers_fit`): the quotient is 0 and the rest below half of a bit.
+    let (mut q, inexact, cmp, x87_tie) = if below_quarter(e, min_sub) {
+        (0, true, -1, false)
     } else {
-        a.n.clone()
-    };
-    if shift < 0 {
-        d = d.shift(-shift);
-    }
-    let mut q = rem.div_small_quot(&d);
-    let inexact = rem.n != 0 || a.sticky;
-    let two = rem.shift(1);
-    let cmp = two.cmp(&d);
-    let x87_tie = if MUSL_COMPAT && !a.hex && q <= 1 {
-        let delta = if cmp >= 0 {
-            let mut v = two;
-            v.sub(&d);
-            v
+        let quant = e.max(f.emin) - f.frac as i32;
+        let shift = a.scale as i32 - quant;
+        let mut rem = if shift >= 0 {
+            a.n.shift(shift)
         } else {
-            let mut v = d.clone();
-            v.sub(&two);
-            v
+            a.n.clone()
         };
-        // x87 fractional-correction boundary measured against the
-        // pinned reference. Distance is in half guard quanta; the
-        // negative 0.5/1.5 cancellation windows have distinct widths.
-        let (guard_width, exclude_boundary) = guard_shape(a.negative, mode, q, cmp);
-        let mut envelope = d.clone();
-        if guard_width != 1 {
-            envelope.append(guard_width, 0);
+        if shift < 0 {
+            d = d.shift(-shift);
         }
-        let guard = delta.shift(64);
-        let exact_guard_boundary = if exclude_boundary {
-            guard.cmp(&d.shift(1)) == 0
+        let q = rem.div_small_quot(&d);
+        let inexact = rem.n != 0 || a.sticky;
+        let two = rem.shift(1);
+        let cmp = two.cmp(&d);
+        let x87_tie = if MUSL_COMPAT && !a.hex && q <= 1 {
+            let delta = if cmp >= 0 {
+                let mut v = two;
+                v.sub(&d);
+                v
+            } else {
+                let mut v = d.clone();
+                v.sub(&two);
+                v
+            };
+            // x87 fractional-correction boundary measured against the
+            // pinned reference. Distance is in half guard quanta; the
+            // negative 0.5/1.5 cancellation windows have distinct widths.
+            let (guard_width, exclude_boundary) = guard_shape(a.negative, mode, q, cmp);
+            let mut envelope = d.clone();
+            if guard_width != 1 {
+                envelope.append(guard_width, 0);
+            }
+            let guard = delta.shift(64);
+            let exact_guard_boundary = if exclude_boundary {
+                guard.cmp(&d.shift(1)) == 0
+            } else {
+                false
+            };
+            guard.cmp(&envelope) < 0 && !exact_guard_boundary
         } else {
             false
         };
-        guard.cmp(&envelope) < 0 && !exact_guard_boundary
-    } else {
-        false
+        (q, inexact, cmp, x87_tie)
     };
     let half = half_carry_policy(
         a.negative,
