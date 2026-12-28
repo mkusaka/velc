@@ -35,7 +35,9 @@ python3 "$here/abi.py" "$M/lib/libc.a" "$elf/libvelc.a" "$M/lib/libc.so" "$elf/l
 ld -static -z noexecstack -o guard-velc "$elf/crt1.o" guard.o "$elf/libvelc.a"
 ld -pie --dynamic-linker "$elf/libc.so" -o guard-pie "$elf/Scrt1.o" guard.o -L"$elf" -lc
 env -i LC_ALL=C ./guard-velc
+env -i LC_ALL=C ./guard-velc wide
 env -i LC_ALL=C ./guard-pie
+env -i LC_ALL=C ./guard-pie wide
 suite=${LIBC_TEST_ROOT:-${VELC_REFS:-$root/.refs}/libc-test}
 test "$(git -C "$suite" rev-parse HEAD)" = 18e28496adee3d84fefdda6efcb9c5b8996a2398
 git -C "$suite" diff --quiet HEAD --
