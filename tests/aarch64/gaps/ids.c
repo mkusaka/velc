@@ -47,6 +47,19 @@ static void tasks(const char *label)
 	printf("%s same %d {%s}\n", label, same, first);
 }
 #define C(e) do { R(#e, e); tasks(#e); } while (0)
+/* All threads are joined. pthread_join waits until the kernel has let go of the memory of the thread; the task itself,
+   which runs no more code and has the ids of its last call, leaves /proc a moment later. One that stays is an error. */
+static void alone(void)
+{
+	int left = 0;
+	for (int i = 0; i < 5000; i++) {
+		DIR *d = opendir("/proc/self/task"); struct dirent *e; left = -1;
+		while ((e = readdir(d))) left += e->d_name[0] != '.';
+		closedir(d); if (!left) return;
+		usleep(1000);
+	}
+	printf("%d joined threads stay\n", left);
+}
 static void calls(void)
 {
 	gid_t many[3] = {5, 6, 7};
@@ -72,14 +85,14 @@ static void churning(void)
 	pthread_t c[2]; stop = 0; for (int i = 0; i < 2; i++) pthread_create(c + i, 0, churn, 0);
 	int bad = 0; for (int i = 0; i < 100; i++) { if (setresuid(-1, i & 1 ? 0 : 1000, 0)) bad++; if (geteuid() != (i & 1 ? 0 : 1000)) bad++; }
 	stop = 1; for (int i = 0; i < 2; i++) pthread_join(c[i], 0);
-	printf("bad %d\n", bad); tasks("after churn");
+	printf("bad %d\n", bad); alone(); tasks("after churn");
 }
 static int results[2];
 static void *racer(void *p) { long me = (long)p; for (int i = 0; i < 100; i++) if (setegid(100 + me)) results[me]++; return 0; }
 static void racing(void)
 {
 	pthread_t a, b; pthread_create(&a, 0, racer, (void *)0); pthread_create(&b, 0, racer, (void *)1); pthread_join(a, 0); pthread_join(b, 0);
-	printf("failures %d %d group ok %d\n", results[0], results[1], getegid() == 100 || getegid() == 101); setegid(100); tasks("race") ; }
+	printf("failures %d %d group ok %d\n", results[0], results[1], getegid() == 100 || getegid() == 101); setegid(100); alone(); tasks("race"); }
 /* Fork from a thread while others change credentials. */
 static void forking(void)
 {
