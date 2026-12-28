@@ -76,6 +76,47 @@ static int refers_without_end(const unsigned char *p, size_t n, int cflags)
 	return (early && repeat) || again > 1;
 }
 
+/* Two kinds of expressions for which the subject has to be shorter than bearable() says.
+ * If something is repeated and a reference stands ahead of the end of its group, each round changes
+ * what the next one can match, so the time grows by a factor for each character, and the factor by
+ * the number of repeats. Seconds of regexec on x86-64, both libraries on the same machine; "never"
+ * is no end within 60 seconds, already for the shortest subject that was tried (M99). musl takes
+ * memory all that time: with a limit of 2 GB it has all of it after 1.5 to 4 seconds and gives
+ * REG_ESPACE. velc stays at 128 KB (AArch64).
+ *   expression                  characters  velc          musl
+ *   \(\(\2aa\)aa\|a\)**$        11 / 12     0.04 / 0.94   0.03 / 0.52
+ *   \(\(\2*\)*a\)*              5 / 10      0.0003 / 0.3  never
+ *   \(\(\2*\)*a\)**             5 / 7       0.08 / 16     never
+ *   \(\(\2*\)*a\)***            4 / 5       0.09 / 2.9    never
+ *   \(\2\(\|\)\|\w\)**\1*      5 / 7       0.01 / 2.4    never from 2 characters on */
+static size_t changes_itself(const unsigned char *p, size_t n, int cflags)
+{
+	int extended = !!(cflags & REG_EXTENDED), early = 0, repeats = 0, references = 0;
+	unsigned char closed[201] = {0};
+	size_t open[200], depth = 0, groups = 0;
+	for (size_t i = 0; i < n; i++) {
+		int plain = p[i] != '\\' || i + 1 == n;
+		i += !plain;
+		repeats += p[i] == '*' ? plain : (p[i] == '+' || p[i] == '{') && plain == extended;
+		if (p[i] == '(' && plain == extended && depth < 200) open[depth++] = ++groups;
+		if (p[i] == ')' && plain == extended && depth) closed[open[--depth]] = 1;
+		if (!plain && p[i] >= '1' && p[i] <= '9') references++, early |= !closed[p[i] - '0'];
+	}
+	if (!early || !repeats) return 24;
+	return repeats > 6 ? 3 : repeats > 4 ? 4 : repeats > 2 || references > 1 ? 5 : 10;
+}
+/* With REG_ICASE a range has a transition for each letter in it, so one that goes to a character
+ * above 127 has more than a thousand, and each step looks at all of them. Seconds as above for
+ * \([1-\xff]*[a-\xff]*\)*x\1$: 0.77 in velc and 0.75 in musl for 3 characters, 6.6 in both for 4. */
+static int has_all_letters(const unsigned char *p, size_t n, int cflags)
+{
+	int repeat = 0;
+	for (size_t i = 0; i < n; i++) repeat |= p[i] && strchr("*+?{", p[i]);
+	for (size_t i = 0; repeat && cflags & REG_ICASE && i + 2 < n; i++)
+		if (p[i] == '[') for (i++; i + 1 < n && p[i] != ']'; i++) if (p[i] == '-' && p[i + 1] > 127) return 1;
+	return 0;
+}
+
 /* How long a subject may be for a pattern with back references. Both matchers try every way through
  * it: about k to the power of the length if a group is repeated that has a repeat or an alternative.
  * With REG_ICASE a bracket is one transition for each letter besides that for its range, and
@@ -138,6 +179,8 @@ void fuzz_one(void)
 		int back = 0;
 		for (size_t i = 0; i + 1 < n; i++) back |= pattern[i] == '\\' && pattern[i + 1] >= '1' && pattern[i + 1] <= '9';
 		if (undefined("regex-backtracking", back && left() > bearable(pattern, n, cflags))) goto out;
+		if (undefined("regex-changes-itself", back && left() > changes_itself(pattern, n, cflags))
+			|| undefined("regex-all-letters", back && left() > 3 && has_all_letters(pattern, n, cflags))) goto out;
 		int high = 0;
 		for (size_t i = 0; i < left(); i++) high |= rest()[i] > 127;
 		static struct ascii other;
