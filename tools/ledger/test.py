@@ -14,7 +14,7 @@ BOTH = {"aarch64", "x86_64"}
 HEAD = "\t".join(ledger.NOTE_COLUMNS) + "\n"
 
 
-def rows_of(files, units=None):
+def rows_of(files, units=None, notes=""):
     """The rows of a tree given as {path below crates/: text}."""
     with tempfile.TemporaryDirectory() as root:
         root = pathlib.Path(root)
@@ -24,11 +24,11 @@ def rows_of(files, units=None):
             path.write_text(text)
         facts = ledger.scan(root, sorted(f"crates/{n}" for n in files))
         units = units or [("one", "crates/velc-one/src/standalone.rs", BOTH)]
-        return ledger.ledger(facts, units, root)
+        return ledger.ledger(facts, units, root, notes)
 
 
-def one(text):
-    return rows_of({"velc-one/src/standalone.rs": text})
+def one(text, notes=""):
+    return rows_of({"velc-one/src/standalone.rs": text}, notes=notes)
 
 
 def brief(rows, *columns):
@@ -359,6 +359,49 @@ class Annotations(unittest.TestCase):
         for body, expected in ((kernel, "D"), (kernel.replace("svc 0", "nop"), "unknown")):
             rows = one(body + "fn user() { unsafe { go(1) } }")
             self.assertEqual([r["class"] for r in rows if r["function"] == "user"], [expected])
+
+    # What velc-base does: the number is translated, and then the call that was handed over runs.
+    WRAPPER = '''
+unsafe fn native(n: usize) { unsafe { core::arch::asm!("svc 0", in("x8") n) } }
+unsafe fn through(run: impl Fn(usize), n: usize) { run(n + 1) }
+unsafe fn go(n: usize) { unsafe { through(|n| native(n), n) } }
+fn user() { unsafe { go(1) } }
+fn mixed() { unsafe { core::arch::asm!("svc 0"); go(1) } }
+'''
+
+    def users(self, text, notes=""):
+        return [(r["class"], r["provable"].split(";")[0]) for r in one(text, notes) if r["function"] in ("user", "mixed") and r["kind"] == "unsafe-block"]
+
+    def test_a_wrapper_is_the_boundary_by_reading(self):
+        kernel, unknown = [("D", "boundary: kernel"), ("D", "boundary: processor or kernel")], [("unknown", "unknown")] * 2
+        row = next(r for r in one(self.WRAPPER) if r["function"] == "through")
+        note = self.note(row, **{"class": "D", "provable": "boundary: kernel"})
+        self.assertEqual(self.users(self.WRAPPER, note), kernel)
+        self.assertEqual(self.users(self.WRAPPER), unknown)
+        self.assertEqual(self.users(self.WRAPPER, self.note(row, **{"class": "D", "provable": "boundary: kernel; I3"})), unknown)
+        # The call stays visible.
+        self.assertEqual([r["operations"] for r in one(self.WRAPPER, note) if r["function"] == "mixed"][0], "asm syscall; unsafe fn go")
+        read = "unsafe { (n as *const u8).read() }; "
+        for what, text in (("a changed body", self.WRAPPER.replace("n + 1", "n + 2")),
+                           ("a block in it", self.WRAPPER.replace("run(n + 1)", read + "run(n + 1)")),
+                           ("another block above it", self.WRAPPER.replace("{ through(", "{ mystery(n) }; unsafe { through("))):
+            with self.subTest(what):
+                self.assertNotEqual(text, self.WRAPPER)
+                self.assertEqual(self.users(text, note), unknown)
+
+    def test_reading_what_the_kernel_wrote_is_no_system_call(self):
+        """Such a place is `boundary: kernel` too, but a call of it reads memory."""
+        text = "unsafe fn go(p: *const u8) { unsafe { p.read() } }\nfn user() { unsafe { go(P) } }"
+        said = {"class": "D", "provable": "boundary: kernel"}
+        notes = HEAD + "".join(self.note(r, **said).removeprefix(HEAD) for r in one(text) if r["function"] == "go")
+        self.assertEqual(len(notes.splitlines()), 3)
+        self.assertEqual(self.users(text, notes), [("unknown", "unknown")])
+
+    def test_all_definitions_of_a_wrapper_have_to_be_one(self):
+        good = 'unsafe fn go(n: usize) { unsafe { core::arch::asm!("svc 0", in("x8") n) } }\n'
+        both = '#[cfg(target_arch = "aarch64")]\n' + good + '#[cfg(target_arch = "x86_64")]\n'
+        self.assertEqual(self.users(both + good + "fn user() { unsafe { go(1) } }"), [("D", "boundary: kernel")])
+        self.assertEqual(self.users(both + "unsafe fn go(n: usize) { unsafe { mystery(n) } }\nfn user() { unsafe { go(1) } }"), [("unknown", "unknown")])
 
     def test_an_internal_contract_follows_its_judged_body(self):
         def contract(rows):

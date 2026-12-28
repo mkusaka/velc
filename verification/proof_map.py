@@ -256,8 +256,9 @@ class Unit:
 class Everything:
     def __init__(self, entries, whole=frozenset(WHOLE), changed=None, assumptions=None):
         self.source = contracts.Source(ledger, changed)
-        rows = ledger.ledger(self.source.facts, self.source.units)
-        notes = (ROOT / ledger.NOTES).read_text().splitlines(keepends=True)
+        notes = (ROOT / ledger.NOTES).read_text()
+        rows = ledger.ledger(self.source.facts, self.source.units, notes=notes)
+        notes = notes.splitlines(keepends=True)
         # A changed function has no judgement.
         here = {(r["key"], r["_digest"]) for r in rows}
         ledger.annotate(rows, "".join(n for n in notes if not changed or not n.startswith(tuple(changed)) or tuple(n.split("\t")[:2]) in here))

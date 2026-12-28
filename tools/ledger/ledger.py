@@ -247,13 +247,44 @@ SPECIFIED = ("NonNull::new_unchecked", "get_unchecked", "get_unchecked_mut", "un
 INTRINSIC = re.compile(r"_mm\d*_\w+|_xgetbv|__cpuid\w*|_rdtsc|v[a-z]+q?_(?:lane_|laneq_|n_|high_)?[usfp](?:8|16|32|64|128)\w*")
 
 
+# What an annotation says of a place that only passes a system call on. A longer text names something else as well.
+KERNEL = "boundary: kernel"
 SYSCALL = re.compile(r"asm (?:syscall|svc)|C symbol __velc_syscall_cp\b")
+
+
+def keys(facts):
+    """The key of each row, by file and number. Equal places are counted, so that each has its own."""
+    found, seen = {}, collections.Counter()
+    for path in sorted(facts):
+        for i, row in enumerate(facts[path]["rows"]):
+            key = f"{path}:{row['path'] or '-'}:{row['kind']}:{row['digest']}"
+            seen[key] += 1
+            found[path, i] = key + (f"~{seen[key]}" if seen[key] > 1 else "")
+    return found
+
+
+def judged(facts, notes):
+    """Internal unsafe functions without an unsafe block, such as one that runs what it is given, of which somebody has
+    read that they only pass a system call on. The annotation of the contract has to fit the function as it is."""
+    said = set()
+    for line in notes.splitlines()[1:]:
+        note = dict(zip(NOTE_COLUMNS, line.split("\t")))
+        if note.get("provable") == KERNEL:
+            said.add((note["key"], note["function digest"]))
+    found, names = set(), keys(facts)
+    for path, fact in facts.items():
+        inside = collections.defaultdict(list)
+        for i, row in enumerate(fact["rows"]):
+            if row["function"] is not None:
+                inside[row["function"]].append((row["kind"], (names[path, i], fact["functions"][row["function"]]["digest"]) in said))
+        found |= {(path, index) for index, places in inside.items() if places == [("unsafe-fn", True)]}
+    return found
 
 
 class Names:
     """The definitions that one file can mean, taken from the units it is in."""
 
-    def __init__(self, facts, ways, mounted):
+    def __init__(self, facts, ways, mounted, notes=""):
         self.facts, self.ways, self.mounted, self.cache = facts, ways, mounted, {}
         members = collections.defaultdict(set)
         for path, all_ways in ways.items():
@@ -272,17 +303,28 @@ class Names:
             for symbol in fact["symbols"]:
                 kinds[symbol] |= {g["unsafe"] or not g["plain"] for g in fact["functions"] if g["exported"] and g["name"] == symbol} or {None}
         self.safe = {symbol for symbol, found in kinds.items() if found == {False}}
-        # Unsafe functions that only make the system call which they are given.
-        self.kernel = set()
+        # Unsafe functions that only make the system call which they are given: all that their unsafe blocks do is a
+        # system call, or a call of such a function. If a file has several of one name, for each target or so, all of
+        # them have to.
+        self.kernel, passing = set(), judged(facts, notes)
+        blocks = {}
         for path, fact in facts.items():
-            inside = collections.defaultdict(set)
             for row in fact["rows"]:
                 if row["kind"] == "unsafe-block" and row["function"] is not None:
-                    inside[row["function"]] |= {t for t, *_ in operations(row, path, self)[0]}
-            for index, texts in inside.items():
-                g = fact["functions"][index]
-                if g["unsafe"] and not g["exported"] and texts and all(SYSCALL.match(t) for t in texts):
-                    self.kernel.add((path, g["path"]))
+                    g = fact["functions"][row["function"]]
+                    if g["unsafe"] and not g["exported"]:
+                        blocks.setdefault((path, row["function"]), []).append(row)
+        by_name = collections.defaultdict(set)
+        for path, fact in facts.items():
+            for index, g in enumerate(fact["functions"]):
+                by_name[path, g["path"]].add((path, index))
+        while True:
+            passing |= {(path, index) for (path, index), rows in blocks.items()
+                        if all(SYSCALL.match(text) or reason == "system call" for row in rows for text, _, reason in operations(row, path, self)[0])}
+            kernel = {name for name, all_ in by_name.items() if all_ <= passing}
+            if kernel == self.kernel:
+                break
+            self.kernel = kernel
 
     def of(self, path):
         near = frozenset(p for unit, *_ in self.ways.get(path, ()) for p in self.members[unit]) or frozenset([path])
@@ -530,6 +572,8 @@ def provable(row, function, state, kind_class, reasons):
             return "boundary: processor or kernel; assembly is outside Rust"
         if kind_class == "D" and reasons and all(r.endswith("from the C caller") for r in reasons.split("; ")):
             return "boundary: C caller, who gave the pointer"
+        if kind_class == "D" and reasons and set(reasons.split("; ")) <= {"assembly", "system call"}:
+            return KERNEL if reasons == "system call" else "boundary: processor or kernel; assembly is outside Rust"
     return "unknown"
 
 
@@ -557,9 +601,11 @@ def expansions(facts):
     return uses
 
 
-def ledger(facts, unit_list, root=ROOT):
+def ledger(facts, unit_list, root=ROOT, notes=""):
+    """The rows. `notes` is the text of the annotations, of which only `judged` makes use here; see annotate."""
     ways, mounted = reach(facts, unit_list, root)
-    names, uses = Names(facts, *reach(facts, unit_list, root, imported=True)), expansions(facts)
+    names, uses = Names(facts, *reach(facts, unit_list, root, imported=True), notes), expansions(facts)
+    key = keys(facts)
 
     def places(path, cfg, macro, depth=0):
         """(unit, targets, all cfg) of every way in which code is compiled."""
@@ -580,7 +626,7 @@ def ledger(facts, unit_list, root=ROOT):
         fact = facts[path]
         assumed = {r["function"] for r in fact["rows"] if r["function"] is not None
                    and r["kind"] in ("assume", "admit", "tracked-assume-new", "assume-new")}
-        for row in fact["rows"]:
+        for number, row in enumerate(fact["rows"]):
             best, rank = {}, ["shipped", "ghost", "kani", "test"]
             order = lambda c: (c.count("+"), rank.index(c.split("+")[0]))
             for unit, arches, cfg in dict.fromkeys((u, tuple(sorted(a)), c) for u, a, c in places(path, row["cfg"], row["macro"])):
@@ -620,14 +666,9 @@ def ledger(facts, unit_list, root=ROOT):
                 "operations": short(text), "required safety condition": short(condition), "stated in": source,
                 "external input": "unknown", "verus": state, "class": kind_class, "provable": provable(row, function, state, kind_class, basis),
                 "basis": basis, "confidence": confidence, "decided by": "machine", "checked by": "",
-                "key": f"{path}:{row['path'] or '-'}:{row['kind']}:{row['digest']}", "_digest": function["digest"] if function else "-",
+                "key": key[path, number], "_digest": function["digest"] if function else "-",
                 "_function": (path, row["function"]) if function else None,
                 "_arches": set(found), "_place": (path, row["line"], row["column"]), "_macro": row["macro"]})
-    seen = collections.Counter()
-    for row in rows:
-        seen[row["key"]] += 1
-        if seen[row["key"]] > 1:
-            row["key"] += f"~{seen[row['key']]}"
     return rows
 
 
@@ -854,13 +895,14 @@ def main():
     files = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "crates").rglob("*.rs"))
     facts = scan(ROOT, files)
     unit_list = units()
-    rows = ledger(facts, unit_list)
+    notes = (ROOT / NOTES).read_text()
+    rows = ledger(facts, unit_list, notes=notes)
     if args.keys:
         for r in rows:
             if r["component"] in args.keys:
                 print("\t".join([r["key"], r["_digest"], r["class"], "", "", r["confidence"], r["location"], r["operations"]]))
         return 0
-    annotate(rows, (ROOT / NOTES).read_text())
+    annotate(rows, notes)
     contracts(rows)
     alone, every = separate_assembly(ROOT, facts)
     text = summary(rows, facts, reach(facts, unit_list, ROOT)[0])

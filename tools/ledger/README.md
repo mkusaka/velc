@@ -54,7 +54,10 @@ is proven, and a failed proof is no reason for class D.
 
 Two rules look past the place itself. A call of an internal function whose
 unsafe code only makes a system call is class D, like the call it stands for;
-what the kernel is asked to do is still up to the caller. An internal
+what the kernel is asked to do is still up to the caller. Such a function may
+also call another one of this kind. If it has no unsafe block, because it runs
+what it is given, only an annotation of its contract with `boundary: kernel`
+and nothing more can say so, as long as it fits the function. An internal
 `unsafe fn` asks its callers for what its body needs, so it has the classes of
 the places in its body once all of them are judged, with confidence `medium`.
 
