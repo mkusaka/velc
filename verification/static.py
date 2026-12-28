@@ -17,19 +17,19 @@ CRATES = Path(__file__).resolve().parents[1] / "crates"
 units = {
     "cancel": (3, {"": "bypass interrupted terminates"}),
     "cryptmd5": (45, {"legacy": "padding_position step crypt formatted value healthy __crypt_md5", "common": "encode Line::push Line::append Line::digits Line::close Line::groups", "digest": "clear"}),
-    "cryptsha256": (76, {"": "pad_plan schedule_indices compress last Sha::update Sha::finish __crypt_sha256",
+    "cryptsha256": (71, {"": "pad_plan schedule_indices compress last Sha::update Sha::finish __crypt_sha256",
                          "sha": "begins digits salt parse repeat hash formatted crypt healthy answer",
                          "common": "encode Line::push Line::append Line::digits Line::close Line::groups Line::number", "digest": "clear"}),
-    "cryptsha512": (76, {"": "pad_plan schedule_indices compress last Sha::update Sha::finish __crypt_sha512",
+    "cryptsha512": (71, {"": "pad_plan schedule_indices compress last Sha::update Sha::finish __crypt_sha512",
                          "sha": "begins digits salt parse repeat hash formatted crypt healthy answer",
                          "common": "encode Line::push Line::append Line::digits Line::close Line::groups Line::number", "digest": "clear"}),
     "protocol": (8, {"": "take same find_id find_name plan"}),
     "posixmq": (8, {"": "number name_skip word open_args io_args error result"}),
     "makeshim": (6, {"":"index cap give"}),
     "subopt": (6, {"":"first cursor prefix match_key"}),
-    "inotify": (12, {"": "number word mask_bits err retry result"}),
+    "inotify": (7, {"": "number word mask_bits err retry result"}),
     "memadvice": (8, {"": "number signed_word advise_kernel lock_route native_error policy remap_words"}),
-    "mntent": (23, {"": "space stop token fields octal oct_step escaped advance unescape separate option_delim prefix locate"}),
+    "mntent": (18, {"": "space stop token fields octal oct_step escaped advance unescape separate option_delim prefix locate"}),
     "filexfer": (15, {"": "number off_word fd_word copy_args send_args adv_args alloc_args read_args sync_args splice_args tee_args vmsplice_args native_error policy"}),
     "mo": (6, {"":"extent table_room index_offset search_mid step_search pin_room"}),
     "textdomain": (2, {"":"choose_domain domain_count"}),
@@ -38,27 +38,27 @@ units = {
         "grammar": "skip take decimal precedence operator primary bin select expr evaluate"}),
     "cat": (71, {"": "secure_policy room path_room header_size word records bound find nul entry read_into snapshot snapshot_fd byte_pos Region::seal Handle::start Handle::bytes cut expand search message", "gettext": "delivery_category singular index_ok fallback_name translation position open_catalog read_file load prefix trim number plural_forms rule choice lookup"}),
     "confquery": (7, {"": "path_value conf_kind conf_budget page_size table_limit answer"}),
-    "postimer": (12, {"": "notification native_handle native_error status_policy", "callback": "pack unpack"}),
+    "postimer": (7, {"": "notification native_handle native_error status_policy", "callback": "pack unpack"}),
     "cpuclock": (6, {"": "cpu_ticks seconds_difference cpu_id raw_error cpu_error millis"}),
-    "ftw": (59, {"": ("options route classify_error identity inspect_child child_budget in_mount layout next_level terminal_error "
+    "ftw": (54, {"": ("options route classify_error identity inspect_child child_budget in_mount layout next_level terminal_error "
                       "visit_after metadata enter_parent call resume next child leave arrive iterate unwind walk"),
                   "path": "Path::new Path::end Path::slash Path::append Path::cut Path::mend root_base is_dot",
                   "chain": "Chain::new Chain::empty Chain::push Chain::place Chain::single Chain::state Chain::seen Chain::pop"}),
     "xattr": (5, {"": "number int_word errno_word"}),
-    "glob": (68, {"": "layout fm keep descend clear slot wordfree_end wordfree_step wordfree_reset wordfree_range",
+    "glob": (63, {"": "layout fm keep descend clear slot wordfree_end wordfree_step wordfree_reset wordfree_range",
         "path": "fits char_of prefix suffix component user_end Path::new Path::first Path::put Path::end Path::write",
         "lists": ("block plain Match::whole Matches::new Matches::append Matches::link Matches::discard Matches::publish "
                   "Stack::new Stack::empty Stack::push Stack::top Stack::pop"),
         "system": "Report::stop", "tree": "visit search walk"}),
     "namedsem": (17, {"": "error flags mode_for initial span shared retry_publish retry_existing paired released shm_flags shm_result"}),
-    "iconv": (50, {"": "scalar utf8_start continuation second decode_utf8 encode_u8 first_byte word16 pair split_pair budget substituted ucs_scalar page_slot bom16 bom32",
+    "iconv": (45, {"": "scalar utf8_start continuation second decode_utf8 encode_u8 first_byte word16 pair split_pair budget substituted ucs_scalar page_slot bom16 bom32",
                    "cells": "grid sjis_cell sjis_bytes shift_set kana half_kana big5_column hkscs_cell hangul gb_column gb_linear"}),
-    "random": (36, {"": "load store ring save seed first srandom initstate setstate random degree pack unpack seed_origin advance64 upper_word first_odd seed_image saved_header lcg31 ring_update payload_at"}),
+    "random": (31, {"": "load store ring save seed first srandom initstate setstate random degree pack unpack seed_origin advance64 upper_word first_odd seed_image saved_header lcg31 ring_update payload_at"}),
     "ipc": (12, {"": "error sem_uses_arg sem_count shm_size message_type key_bits"}),
     "avl": (57, {"": ("side depth balanced node_height local_rotation rotate_plan turn twist regrouped measured "
                      "rotate repair insert joined find detach_max thinned thinner erase walk destroy search delete look"),
                 "tree": "lonely apart counted shallow link child set_child key set_key stored set_height ht new discard"}),
-    "search": (55, {"": "index threshold checked_span slots hash_step probe_step queue_plan",
+    "search": (50, {"": "index threshold checked_span slots hash_step probe_step queue_plan",
                     "table": ("single absent put inside there discard same hash capacity locate enter refill shifted added "
                               "create destroy find grow make free search"),
                     "array": "Array::at first find enter"}),
@@ -96,7 +96,7 @@ units = {
         "hostent": "growing put hex reverse_query same_bytes reverse_hosts reverse reverse_name"}),
     "aio": (22, {"": "clamped deadline operation waits_for_writes", "list": "finished gather discard wait attend submit"}),
     "mqnotify": (1, {"": "message_arrived"}),
-    "netdb": (105, {
+    "netdb": (100, {
         "": ("probed narrowed count allocation_size addrinfo_slot next_slot copyable release_count family_size host_error_code "
              "terminated names build_sock allocate fill sock_of append_num append_scope hand_out describe reachable without "
              "address_config name_info"),
@@ -105,7 +105,7 @@ units = {
         "hostent": ("forward_width layout translate reverse_width reverse_layout reverse_name_fits numeric_name_end same "
                     "put_string put_addresses pack reverse_pack reverse_store"),
         "local": "services Table::next Table::close"}),
-    "termios": (32, {"": "errno_from speed_get patch speed_set raw_flags attr_req pty_open_error digit name_copy child_message name_bytes __ptsname_r give"}),
+    "termios": (27, {"": "errno_from speed_get patch speed_set raw_flags attr_req pty_open_error digit name_copy child_message name_bytes __ptsname_r give"}),
     "log": (9, {"": "domain near reduce"}),
     "pow80": (1, {"":"pow80_split"}),
     "besseln": (5, {"":"besseln_nm1 besseln_phase besselnf_tiny besselnf_sign"}),
@@ -161,23 +161,23 @@ units = {
     "exp": (15, {"":"input_class table_split shift_range exp2_usual exp2_class exp2_adjust"}),
     "fmod": (81, {"":"residue normalize64 normalize32 compute64 compute32 semantic64 semantic32 scaled_mod order_value"}),
     "strptime": (25, {"": "white decimal alpha fold whitespace lane range_width range_value read_range field_slot match_bytes signed_bits date_year marked_year zone_digits meridiem date_window project_end date_error complete_match"}),
-    "strftime": (62, {
+    "strftime": (57, {
         "": ("slot terminator next_used format_result classify width_digit width_step year_pad digit_step full_weeks iso_week leap num "
              "Out::byte Out::bytes Out::text Out::repeat Out::stop Out::number name_text pieces localized "
              "week expansion year_width run field_digits"),
         "wide": "field_width year_prefix WideOut::push WideOut::put WideOut::finish append convert run"}),
-    "procfd": (20, {"": "error priority path_result same width ascii_at proc_path name_terminal"}),
+    "procfd": (15, {"": "error priority path_result same width ascii_at proc_path name_terminal"}),
     "rng": (16, {"": "initial advance advance_r output output_r pack48 unpack48 advance48 positive48 signed48 seed_words48 ieee48"}),
     "identity": (5, {"": "number outcome read_number capability_number"}),
     "thread_meta": (35, {"nice": "need_base plan_priority denied", "": "short error aligned_top stack_step name_admission trace_end tail_count affinity_tail affinity_errno_word detach_state decimal_window sched_number sched_word set_affinity_plan schedule_request schedule_query count_byte count_step cpu_count thread_cpu_clock"}),
-    "spawn": (52, {"": "flags_valid wants valid_fd allocation err preserve_pipe dup_kind inherit_flags set_has mask_value read_result",
+    "spawn": (47, {"": "flags_valid wants valid_fd allocation err preserve_pipe dup_kind inherit_flags set_has mask_value read_result",
                     "actions": "Held::whole plain init destroy block add Walk::new Walk::next Step::order Step::path",
                     "child": "close sig_defaults move_pipe act prepare run"}),
     "thread": (46, {"cancel_lease":"issue eligible find retire_slot can_lock", "cancel_state": "start_fields exit_fields", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route cleanup_route"}),
     "tsd": (13, {"": "find_free key_index slot_offset keep_round make retire look keep take"}),
     "wait": (174, {"queue": "enqueue unlink set_left take_first", "gate": "arrive Entrance::turn lock unpark unlock", "cond": "Visitor::turn wake ring count_out end_alone join withdraw wait_in_list choose_waiters await_leavers ring_all notify", "cond_steps": "step_is_sound", "normal": "park unpark attempt count_in uncount sleep wait_for count let_go give_back get lock keeps unlock", "mutex_steps": "step_is_sound", "mutex_state": "on_come on_count on_uncount on_mark on_sleep on_sure on_release", "": "enter unlock_answer unlock_special mutex_unlock passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind time_left lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action unlock", "robust": "decision claim release_word consistency consistent_word object_from_node boundary_offset tell depart unlock unlock_inheriting", "owner": "give leave_free leave_plain spoil keep waiting settle", "c11": "flavor"}),
     "thread_sync_extra": (77, {"spin": "open_spin on_got on_hold on_free", "gate": "on_pass on_mark on_leave on_sleep on_return on_wake open_gate", "rounds": "open_rounds farther settled on_look on_come on_full on_count on_turn mark on_notice counted inside on_inside on_go", "": "spin_try spin_wait spin_give_back told_spin park unpark gate_lock gate_unlock count_left current register await_turn depart meet wait_in_crowd wake_crowd look begin_once wake_waiters leave_once end_once give_up_once run_once __pthread_once enter give_back once_state once_restore registered told next_phase last_leaver barrier_limit barrier_route barrier_wake"}),
-    "sem": (79, {"": ("initial count take publish wait_op deadline_error retry make try_take post wait_for_token wait_once park wake leave read hold_cancellation allow_cancellation malformed "
+    "sem": (74, {"": ("initial count take publish wait_op deadline_error retry make try_take post wait_for_token wait_once park wake leave read hold_cancellation allow_cancellation malformed "
                       "marked post_answer try_answer wait_answer tokens_now sem_init sem_destroy sem_post sem_trywait sem_getvalue "
                       "sem_timedwait sem_wait"),
         "steps": "step_is_sound",
@@ -186,9 +186,9 @@ units = {
     "msg": (11, {"": "step cap_batch raw_error clear send_all clear_all"}),
     "scan": (110, {"scanner": "at store write_fp worth integer number directive Args::numbered scan number_read converted space decode accum Sum::new Sum::push Sum::signed listed modifier radix fail observed width_digit admits decode_outcome alloc_initial alloc_extend alloc_extent", "scanner::text": "Set::contains Set::full Set::put Set::drop_blanks Set::name Set::all Set::parse keep put_one Store::resize Store::write Store::push Store::publish Store::drop field", "scanner::real": "keep_digit exponent_step scale scale_text Token::push Token::stored spell digit exponent Ring::push long refuse zeros lex convert_text convert value",
         "scanner::item": "Item::new Item::open Item::taken Item::get Item::unget Item::solid Item::skip Chars::new Chars::read Chars::back"}),
-    "mb": (66, {"multibyte::uchar": "receive16 send16 pending_low split16 save_high join_low", "multibyte::locale_ext": "handle_kind may_release source masked route key kind info_slot", "multibyte::locale_map": "name_ok builtin part_length path_fits", "multibyte": "decode receive encode emit send narrow narrow_part widen widen_part start continuation push scalar utf_width unit ascii_back feed utf_bytes tag length_tag pack unpack initial mode_width category_valid"}),
+    "mb": (61, {"multibyte::uchar": "receive16 send16 pending_low split16 save_high join_low", "multibyte::locale_ext": "handle_kind may_release source masked route key kind info_slot", "multibyte::locale_map": "name_ok builtin part_length path_fits", "multibyte": "decode receive encode emit send narrow narrow_part widen widen_part start continuation push scalar utf_width unit ascii_back feed utf_bytes tag length_tag pack unpack initial mode_width category_valid"}),
     "sigwait": (4, {"": "errno_code retry wait_result copy_signo"}),
-    "execpath": (22, {"variadic":"lane plan assemble", "": "linux_errno legacy file_name_length prefix_budget candidate step last_errno before walk"}),
+    "execpath": (17, {"variadic":"lane plan assemble", "": "linux_errno legacy file_name_length prefix_budget candidate step last_errno before walk"}),
     "pattr": (60, {"": "stack_ok guard_ok field_ok clock_ok scope_result pack table_bytes table_offset default_stack modular_add modular_sub kernel_error normal_default default_parts default_word merge_defaults init_thread init_word initialized_image read_int_attr set_int_attr set_guard set_stack encode_word word_admit update_word decode_mutex_type decode_mutex_robust decode_mutex_protocol decode_mutex_shared decode_cond_clock decode_cond_shared decode_barrier_shared"}),
     "dl": (7, {"": "publish consume close_status info_route symbol_route bytes"}),
     "ldso": (344, {
@@ -213,7 +213,7 @@ units = {
         "plan": "ceil floor gnu_step sysv_step tls_below tls_place within",
         "machine": "bare first_slot meaning",
     }),
-    "temp": (44, {"tempfile": "fill temporary", "entropy": "gather", "checks": ("raw_errno allow_entropy window entropy_step template_span placeholders "
+    "temp": (39, {"tempfile": "fill temporary", "entropy": "gather", "checks": ("raw_errno allow_entropy window entropy_step template_span placeholders "
                               "letter name_letters replace open_flags retry")}),
     "timezone": (67, {"tzif": ("capacity read_be r_guard byte block layout time_at event_kind kind "
                                   "validate_events upper_bound historical_wall_band"), "": ("wall_to_utc peek digit low32 next_digit number skip off alpha designation parse_rule parse rule_text "
@@ -223,7 +223,7 @@ units = {
     "civil": (26, {"": ("floor_pair split_day clock_fields weekday month_parts weekday_index month_index "
                         "two_digits in_tm_year normalized_secs write_year epoch_day month_of_ordinal "
                         "date_at decompose encode_fields fits_int32 legacy_year legacy_month")}),
-    "fsmeta": (31, {"checks": ("raw_errno chown_number owner_arg needs_probe probe_success digit same_decimal "
+    "fsmeta": (26, {"checks": ("raw_errno chown_number owner_arg needs_probe probe_success digit same_decimal "
                                "proc_fd fd_exec_retry fd_exec_errno nano timeval_pair timeval_unchecked utime_pair time_plan flush_number")}),
     "vector": (25, {"checks": ("raw_errno i64_word count_word floor32 offset_words positional_write retry_old "
                                 "legacy_write_error dispatch2 normalize_select copy_timespec kernel_mask")}),
@@ -231,9 +231,9 @@ units = {
         "decisions": ("name matches keep retain allocation append_size load put place Vector::new Vector::get Vector::count "
                       "Vector::first Vector::compact Vector::replace Vector::append Appended::publish assemble "
                       "Assembled::publish")}),
-    "sigmask": (29, {"": "__libc_current_sigrtmin __libc_current_sigrtmax empty_word app_signals status_signal mutable_signal signal_index insert remove contains public_word valid_how unite intersect is_empty status_code errno_code queue_head queue_word queue_args group_target"}),
+    "sigmask": (24, {"": "__libc_current_sigrtmin __libc_current_sigrtmax empty_word app_signals status_signal mutable_signal signal_index insert remove contains public_word valid_how unite intersect is_empty status_code errno_code queue_head queue_word queue_args group_target"}),
     "dup": (1, {"": "wide_request"}),
-    "net": (177, {
+    "net": (172, {
         "ether": "parse read_address write_address",
         "sockets": "ret install_flags connected",
         "ip": "read_address write_text write4 write6",
@@ -250,7 +250,7 @@ units = {
         "wire_comp": "ascii_label text_marks pointer wire_marks label_equal matching extent wire_ref wire_image append_hint remember improved compress",
         "wire_records": "flags choose_index advance header_len record_start next_record following_index get16 get32 skip header layout kind tail spot parse",
     }),
-    "dirfd": (61, {
+    "dirfd": (56, {
         "io": "break_query",
         "directory": "next", "names": "Names::new Names::count Names::enlarge Names::push Names::discard Names::give",
         "scan": "get_plan selected finish_error collect",
@@ -266,14 +266,14 @@ units = {
         "": ("required error_code next_index rotated_index mode selected reset_state short_position "
              "consume_cluster add_match option_class kind token_width prefix_kind occurs permute"),
     }),
-    "linux": (71, {
+    "linux": (66, {
         "path": "saved directory getcwd Pending::left Pending::skip_slashes resolve realpath",
         "locks": "plan unlocked owner",
         "checks": ("error mmap_validate mremap_plan mmap_errno protect_pages fcntl_arg long_limit cwd_size "
                    "cwd_result extent symlink_step skip_slashes component_end parent_len leading_root "
                    "splice fcntl_plan ones8 affinity_count extra_conf memory_pages signal_stack legacy_conf sysinfo_plan prctl_words arch_prctl_words personality_words"),
     }),
-    "signal": (31, {
+    "signal": (26, {
         "": "supported_sig errno kernel_flags min_alt_stack userspace_flags stack_error mask_for_abort legacy_bit restart_edit mask_operation pause_word previous_hold",
     }),
     "stdio": (700, {
@@ -334,8 +334,8 @@ units = {
         "checks": ("rename_plan same_directory raw_errno error_raw stat_route statx_legacy statx_device statx_mask sleep_route readlink_len readlink_result "
                    "micros normal_ns current_times valid_or_special subsecond remainder previous_alarm utc_result bounded_field materialize timex_route adjtime_plan adjtime_split"),
     }),
-    "wintparse": (48, {"scanner": "observe space decode digit_in leading prefix sign_bits scan", "":"space to_byte associate skip characters associate_projected finish store_end convert wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax"}),
-    "intparse": (58, {
+    "wintparse": (43, {"scanner": "observe space decode digit_in leading prefix sign_bits scan", "":"space to_byte associate skip characters associate_projected finish store_end convert wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax"}),
+    "intparse": (53, {
         "scanner": "observe space decode digit_in leading prefix sign_bits scan",
         "": "associate store_end report a64_digit a64_glyph a64_split a64_join a64_used a64_encode convert simple strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
     }),
@@ -681,7 +681,7 @@ ALLOC = ("guarded::Hold::state_mut guarded::Guarded::enter guarded::Guarded::lea
          "pool_logic::SlotStack::put_address")
 BOOT = ("Window::from Window::covers Image::writable headers map_at image ordinary table destination shift apply_packed "
         "relocate_value apply relro bootstrap")
-# These five proofs used to be counted in velc-alloc, which included the module.
+# These five proofs used to be counted in velc-alloc and the 27 units that included the module.
 ERRNO = "errno::errno errno::set_errno errno::Errno::for_this_thread errno::Errno::get errno::Errno::set"
 crate_proofs = {("velc-base", "aarch64"): (139, ERRNO + " alone::Raw::clone arch::valist::register_step arch::valist::quad_padding clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
                 ("velc-base", "x86_64"): (137, ERRNO + " alone::Raw::clone clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
