@@ -121,7 +121,7 @@ leaves: build
 	./tests/leaves.sh
 static-tests: build fallback libc-test-source
 	source tools/env.sh; python3 tests/archive/wrong.py target/velc target/velc/libvelc.a $$(python3 verification/components.py units)
-	bash tests/archive-split/check.sh
+	source tools/env.sh; bash tests/archive-split/check.sh
 	source tools/env.sh; python3 tests/archive/hooks.py target/velc target/velc $$(python3 verification/components.py units)
 	source tools/env.sh; python3 tests/archive/hooks.py --wrong target/velc target/velc $$(python3 verification/components.py units)
 	source tools/env.sh; python3 tests/archive/foreign.py target/velc
