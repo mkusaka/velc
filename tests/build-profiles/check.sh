@@ -21,6 +21,6 @@ while read -r profile expected; do
 done <<'P'
 sse2 velc
 avx2 velc
-direct allocator
+direct velc_alloc
 P
 exit "$code"

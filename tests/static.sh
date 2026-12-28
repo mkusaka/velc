@@ -72,7 +72,7 @@ for module in $modules; do
         timing) obj=posix ;;
         paths|wmem) obj=velc_c ;;
     esac
-    if [[ $module == alloc ]]; then obj=allocator; fi
+    if [[ $module == alloc ]]; then obj=velc_alloc; fi
     grep -Fq "$core/libvelc.a($obj-" "$out/velc.map"
     if [[ $module == mb || $module == strftime || $module == civil || $module == timezone ]]; then
         receipt="target/tests/${core##*/}-scratch-receipts"
