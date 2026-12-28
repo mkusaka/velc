@@ -42,7 +42,7 @@ each other. Two steps are made of these, only for the models of AArch64:
 No execution is left out because a contract of seen.rs would not hold in it. What
 these require is proved for steps that are in one order, so it is no reason for one. Until
 a review `broken` left out the executions in which a plain store follows a write that its
-thread had not seen, and those in which a load that leaves its word loose was no news.
+thread had not seen, and those in which a load without an acquire was no news.
 """
 import itertools
 import multiprocessing

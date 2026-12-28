@@ -215,7 +215,8 @@ takes again. All writes there release or acquire, so no proof was false. Now:
   with the token that says that the thread is one (`Present`). `static.py` refuses a use
   anywhere but in an entry, and a second one in a function. `comer` says that no word is adrift.
 - Not proved: that the code between two calls leaves nothing adrift on words of a proof
-  (`verification/writes.py` finds a write to one that has no contract), and a handler of a signal that
+  (`verification/writes.py` finds the usual ways to write to one without a contract, and lists
+  what it does not see), and a handler of a signal that
   interrupts a call and makes another one, which begins as if the first one had ended.
   Of the functions above POSIX lets a handler call none.
 
