@@ -95,20 +95,20 @@ crates/velc-thread_sync_extra/src/standalone.rs:relax	exec statement	core::hint:
 crates/velc-thread_sync_extra/src/standalone.rs:futex_addr	exec const+1	0 -> 1	1	3abac2ecc8e9943b	neither a wait nor a wake reads the second address or the last argument
 crates/velc-thread_sync_extra/src/standalone.rs:futex_addr	exec const+1	0 -> 1	2	f6f72d82573f3fc8	neither a wait nor a wake reads the second address or the last argument
 crates/velc-thread_sync_extra/src/standalone.rs:rouse	exec limit	i32::MAX -> (i32::MAX - 1)	1	fcabde0c265e7eac	more threads than there can be
-crates/velc-bytes/src/scale.rs:narrow	exec compare	< -> <=	1	9c38ad15e0b51375	at the limit both branches give i32::MIN
-crates/velc-bytes/src/scale.rs:narrow	exec limit	i32::MIN -> (i32::MIN + 1)	1	a1edfe722fdc2e8d	only n == i32::MIN takes the other branch, and its value is the same
-crates/velc-bytes/src/scale.rs:narrow	exec compare	> -> >=	1	661d050024ab0317	at the limit both branches give i32::MAX
-crates/velc-bytes/src/scale.rs:narrow	exec limit	i32::MAX -> (i32::MAX - 1)	1	fa4bfb75b7bb1a9b	only n == i32::MAX takes the other branch, and its value is the same
-crates/velc-bytes/src/scale.rs:plan	ensures drop	r.final_word==n+bias -> true	1	bdc42036536a2474	the other clauses say it for every n and all three formats (every plan was enumerated): the sum with no repeat
-crates/velc-bytes/src/scale.rs:plan	ensures drop	r.stage==2*bias -> true	1	975b78197ef44288	the other clauses say it for every n and all three formats (every plan was enumerated): the sum and the exact reconstruction above bias
-crates/velc-bytes/src/scale.rs:plan	ensures drop	bias<=r.stage -> true	1	81c4988375a0c1d2	the other clauses say it for every n and all three formats (every plan was enumerated): the stage is 2*bias
-crates/velc-bytes/src/scale.rs:plan	ensures bound	r.stage -> (r.stage) + 1	1	643916273624dd08	the other clauses say it for every n and all three formats (every plan was enumerated): the stage is 2*bias
-crates/velc-bytes/src/scale.rs:plan	ensures drop	r.stage<=bias -> true	1	3f8e3622e4d74348	the other clauses say it for every n and all three formats (every plan was enumerated): the stage is headroom+1
-crates/velc-bytes/src/scale.rs:plan	ensures bound	bias -> (bias) + 1	2	f9b38c439d40041f	the other clauses say it for every n and all three formats (every plan was enumerated): the stage is headroom+1
-crates/velc-bytes/src/scale.rs:plan	ensures drop	n as int == r.final_word as int-bias+r.repeat as int*bias -> true	1	bacbc628505d5c31	the other clauses say it for every n and all three formats (every plan was enumerated): the sum and the stage 2*bias
-crates/velc-bytes/src/scale.rs:plan	ensures drop	n as int==r.final_word as int-bias+r.repeat as int*(headroom as int+1-bias) -> true	1	bb5500b68cd1027b	the other clauses say it for every n and all three formats (every plan was enumerated): the sum and the stage headroom+1
-crates/velc-bytes/src/scale.rs:plan	exec compare	<= -> <	1	f46e3dda353254b4	n == 2*bias: a second step by 2^bias and a last one by 1 instead of one step and a last one by 2^bias
-crates/velc-bytes/src/scale.rs:plan	exec compare	>= -> >	1	9ce6de5fa6320648	the smallest n of one step: with two, the value between is exact if normal, and if subnormal the result is below half of the least number either way
+crates/velc-bytes/src/scale.rs:narrow	exec compare	< -> <=	1	87d8e4da438a9ac4	at the limit both branches give i32::MIN
+crates/velc-bytes/src/scale.rs:narrow	exec limit	i32::MIN -> (i32::MIN + 1)	1	95957aecb38c84bb	only n == i32::MIN takes the other branch, and its value is the same
+crates/velc-bytes/src/scale.rs:narrow	exec compare	> -> >=	1	6a6c0c9fde51a372	at the limit both branches give i32::MAX
+crates/velc-bytes/src/scale.rs:narrow	exec limit	i32::MAX -> (i32::MAX - 1)	1	82e10132256aec28	only n == i32::MAX takes the other branch, and its value is the same
+crates/velc-bytes/src/scale.rs:plan	ensures drop	r.final_word==n+bias -> true	1	12b7b5fe54ac3079	the other clauses say it for every n and all three formats (every plan was enumerated): the sum with no repeat
+crates/velc-bytes/src/scale.rs:plan	ensures drop	r.stage==2*bias -> true	1	d70182ffcb4a8a67	the other clauses say it for every n and all three formats (every plan was enumerated): the sum and the exact reconstruction above bias
+crates/velc-bytes/src/scale.rs:plan	ensures drop	bias<=r.stage -> true	1	de83e27eab302d0b	the other clauses say it for every n and all three formats (every plan was enumerated): the stage is 2*bias
+crates/velc-bytes/src/scale.rs:plan	ensures bound	r.stage -> (r.stage) + 1	1	eb353f4d792d5377	the other clauses say it for every n and all three formats (every plan was enumerated): the stage is 2*bias
+crates/velc-bytes/src/scale.rs:plan	ensures drop	r.stage<=bias -> true	1	f0cb530acf843284	the other clauses say it for every n and all three formats (every plan was enumerated): the stage is headroom+1
+crates/velc-bytes/src/scale.rs:plan	ensures bound	bias -> (bias) + 1	2	f237221f4b20ec90	the other clauses say it for every n and all three formats (every plan was enumerated): the stage is headroom+1
+crates/velc-bytes/src/scale.rs:plan	ensures drop	n as int == r.final_word as int-bias+r.repeat as int*bias -> true	1	38cf002a8da15d7c	the other clauses say it for every n and all three formats (every plan was enumerated): the sum and the stage 2*bias
+crates/velc-bytes/src/scale.rs:plan	ensures drop	n as int==r.final_word as int-bias+r.repeat as int*(headroom as int+1-bias) -> true	1	4573b4557b4a78a5	the other clauses say it for every n and all three formats (every plan was enumerated): the sum and the stage headroom+1
+crates/velc-bytes/src/scale.rs:plan	exec compare	<= -> <	1	ac15ef58034e7266	n == 2*bias: a second step by 2^bias and a last one by 1 instead of one step and a last one by 2^bias
+crates/velc-bytes/src/scale.rs:plan	exec compare	>= -> >	1	69def5bca81fd832	the smallest n of one step: with two, the value between is exact if normal, and if subnormal the result is below half of the least number either way
 crates/velc-bytes/src/scale.rs:scalbn	exec const+1	53 -> 54	1	b7ceb72477d7aa23	a value between the steps that is subnormal still gives a result of at most half of the least number, so nothing is rounded twice
 crates/velc-bytes/src/scale.rs:scalbn	exec const-1	53 -> 52	1	db8aa661a9f02d24	a value between the steps that is subnormal still gives a result of at most half of the least number, so nothing is rounded twice
 crates/velc-bytes/src/scale.rs:scalbn	exec swap	x, f64::from_bits(u64::from(p.stage) << 52) -> f64::from_bits(u64::from(p.stage) << 52), x	1	cfc9f59b1500a730	a product does not depend on the order, and only x can be a NaN

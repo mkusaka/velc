@@ -34,7 +34,6 @@ NOT_APPLICABLE = {
     "gamma80", "pow80", "trig80", "fma80", "decomp80", "log80", "logb80",
     "exp80", "hypot80", "round80", "x87round", "hyper80", "invhyper80",
     "lgammal", "select80", "cbrt80", "rem80",
-    "scale",
 }
 # Units that are no member of the archive of x86_64: unit name to crate name.
 NOT_IN_ARCHIVE = {"quad": "quad", "ldso": "ldso"}

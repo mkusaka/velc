@@ -97,7 +97,7 @@ math/__expo2.c:__expo2	crates/velc-hyper/src/standalone.rs:large64	0	same	tests/
 math/__expo2f.c:__expo2f	crates/velc-hyper/src/standalone.rs:large32	0	same	tests/math-edges/edges.c	
 math/__fpclassify.c:__fpclassify	crates/velc-math/src/lib.rs:__fpclassify	4	same	tests/math-edges/edges.c	
 math/__fpclassifyf.c:__fpclassifyf	crates/velc-math/src/lib.rs:__fpclassifyf	4	same	tests/math-edges/edges.c	
-math/__fpclassifyl.c:__fpclassifyl	crates/velc-quad/src/basic.rs:__fpclassifyl crates/velc-scale/src/binary80.S:__fpclassifyl	12	same	tests/math-edges/edges.c	
+math/__fpclassifyl.c:__fpclassifyl	crates/velc-quad/src/basic.rs:__fpclassifyl crates/velc-c/src/binary80.S:__fpclassifyl	12	same	tests/math-edges/edges.c	
 math/__invtrigl.c:__invtrigl_R	crates/velc-quad/src/inverse.rs:ratio	0	same	tests/math-edges/edges.c	AArch64 only
 math/__math_divzero.c:__math_divzero	-	1	same	tests/math-edges/edges.c	written out in every caller
 math/__math_divzerof.c:__math_divzerof	-	1	same	tests/math-edges/edges.c	written out in every caller
@@ -118,7 +118,7 @@ math/__rem_pio2f.c:__rem_pio2f	crates/velc-trig32/src/standalone.rs:medium	5	sam
 math/__rem_pio2l.c:__rem_pio2l	crates/velc-quad/src/reduce.rs:rem_pio2 crates/velc-trig80/src/medium.S:medium	10	same	tests/math-edges/edges.c	
 math/__signbit.c:__signbit	crates/velc-math/src/lib.rs:__signbit	0	same	tests/math-edges/edges.c	
 math/__signbitf.c:__signbitf	crates/velc-math/src/lib.rs:__signbitf	0	same	tests/math-edges/edges.c	
-math/__signbitl.c:__signbitl	crates/velc-quad/src/abi.rs:__signbitl crates/velc-scale/src/binary80.S:__signbitl	0	same	tests/math-edges/edges.c	
+math/__signbitl.c:__signbitl	crates/velc-quad/src/abi.rs:__signbitl crates/velc-c/src/binary80.S:__signbitl	0	same	tests/math-edges/edges.c	
 math/__sin.c:__sin	crates/velc-trig/src/standalone.rs:kernel_sin	1	same	tests/math-edges/edges.c	
 math/__sindf.c:__sindf	crates/velc-trig32/src/standalone.rs:kern_s	0	same	tests/math-edges/edges.c	
 math/__sinl.c:__sinl	crates/velc-quad/src/trig.rs:kernel_sin crates/velc-trig80/src/kernels.S:__velc_lgammal_sin	1	same	tests/math-edges/edges.c	
@@ -154,7 +154,7 @@ math/ceilf.c:ceilf	crates/velc-math/src/rounding.rs:ceilf	6	same	tests/math-edge
 math/ceill.c:ceill	crates/velc-quad/src/basic.rs:ceill	6	fixed fix(quad): raise invalid in ceill and floorl for a signaling NaN	tests/math-edges/edges.c	AArch64 only
 math/copysign.c:copysign	crates/velc-math/src/lib.rs:copysign	0	same	tests/math-edges/edges.c	
 math/copysignf.c:copysignf	crates/velc-math/src/lib.rs:copysignf	0	same	tests/math-edges/edges.c	
-math/copysignl.c:copysignl	crates/velc-quad/src/soft.rs:copysignl crates/velc-scale/src/binary80.S:copysignl	0	same	tests/math-edges/edges.c	
+math/copysignl.c:copysignl	crates/velc-quad/src/soft.rs:copysignl crates/velc-c/src/binary80.S:copysignl	0	same	tests/math-edges/edges.c	
 math/cos.c:cos	crates/velc-trig/src/standalone.rs:cos	6	same	tests/math-edges/edges.c	
 math/cosf.c:cosf	crates/velc-trig32/src/standalone.rs:cosf	14	same	tests/math-edges/edges.c	
 math/cosh.c:cosh	crates/velc-hyper/src/standalone.rs:cosh	3	same	tests/math-edges/edges.c	
@@ -259,7 +259,7 @@ math/jnf.c:jnf	crates/velc-besseln/src/binary32_aarch64.rs:jnf crates/velc-besse
 math/jnf.c:ynf	crates/velc-besseln/src/binary32_aarch64.rs:ynf crates/velc-besseln/src/besselnf.S:ynf	11	same	tests/math-edges/edges.c	x86-64 assembly from musl's C: same arithmetic instructions as the compiled reference
 math/ldexp.c:ldexp	crates/velc-bytes/src/scale.rs:ldexp	0	same	tests/math-edges/edges.c	
 math/ldexpf.c:ldexpf	crates/velc-bytes/src/scale.rs:ldexpf	0	same	tests/math-edges/edges.c	
-math/ldexpl.c:ldexpl	crates/velc-quad/src/soft.rs:ldexpl crates/velc-scale/src/binary80.S:ldexpl	0	same	tests/math-edges/edges.c	
+math/ldexpl.c:ldexpl	crates/velc-quad/src/soft.rs:ldexpl crates/velc-c/src/binary80.S:ldexpl	0	same	tests/math-edges/edges.c	
 math/lgamma.c:lgamma	crates/velc-lgammar/src/plain_aarch64.S:lgamma crates/velc-lgammar/src/plain.S:lgamma	0	same	tests/math-edges/edges.c	
 math/lgamma_r.c:sin_pi	crates/velc-lgammar/src/binary64_aarch64.rs:lgamma_r crates/velc-lgammar/src/lgammar.S:lgamma_r	4	same	tests/math-edges/edges.c	x86-64 assembly from musl's C: same arithmetic instructions as the compiled reference
 math/lgamma_r.c:__lgamma_r	crates/velc-lgammar/src/binary64_aarch64.rs:__lgamma_r crates/velc-lgammar/src/lgammar.S:__lgamma_r	26	same	tests/math-edges/edges.c	x86-64 assembly from musl's C: same arithmetic instructions as the compiled reference; also lgamma_r
@@ -308,7 +308,7 @@ math/modff.c:modff	crates/velc-math/src/decomp.rs:modff	5	same	tests/math-edges/
 math/modfl.c:modfl	crates/velc-quad/src/basic.rs:modfl crates/velc-decomp80/src/decomp80.S:modfl	10	same	tests/math-edges/edges.c	
 math/nan.c:nan	crates/velc-bytes/src/scale.rs:nan	0	same	tests/nan/matrix.c tests/aarch64/math/probe.c	
 math/nanf.c:nanf	crates/velc-bytes/src/scale.rs:nanf	0	same	tests/nan/matrix.c tests/aarch64/math/probe.c	
-math/nanl.c:nanl	crates/velc-quad/src/abi.rs:nanl crates/velc-scale/src/standalone.rs:nanl	0	same	tests/nan/matrix.c tests/aarch64/math/probe.c	
+math/nanl.c:nanl	crates/velc-quad/src/abi.rs:nanl crates/velc-c/src/math.rs:nanl	0	same	tests/nan/matrix.c tests/aarch64/math/probe.c	
 math/nearbyint.c:nearbyint	crates/velc-math/src/rounding.rs:nearbyint	1	same	tests/math-edges/edges.c	x86-64 only
 math/nearbyintf.c:nearbyintf	crates/velc-math/src/rounding.rs:nearbyintf	1	same	tests/math-edges/edges.c	x86-64 only
 math/nearbyintl.c:nearbyintl	crates/velc-quad/src/basic.rs:nearbyintl crates/velc-round80/src/round80.S:nearbyintl	1	same	tests/math-edges/edges.c	
@@ -351,10 +351,10 @@ math/scalb.c:scalb	crates/velc-scalb/src/standalone.rs:scalb	7	same	tests/math-e
 math/scalbf.c:scalbf	crates/velc-scalb/src/standalone.rs:scalbf	7	same	tests/math-edges/edges.c	
 math/scalbln.c:scalbln	crates/velc-bytes/src/scale.rs:scalbln	2	same	tests/math-edges/edges.c	
 math/scalblnf.c:scalblnf	crates/velc-bytes/src/scale.rs:scalblnf	2	same	tests/math-edges/edges.c	
-math/scalblnl.c:scalblnl	crates/velc-quad/src/soft.rs:scalblnl crates/velc-scale/src/binary80.S:scalblnl	2	same	tests/math-edges/edges.c	
+math/scalblnl.c:scalblnl	crates/velc-quad/src/soft.rs:scalblnl crates/velc-c/src/binary80.S:scalblnl	2	same	tests/math-edges/edges.c	
 math/scalbn.c:scalbn	crates/velc-bytes/src/scale.rs:scalbn	6	same	tests/math-edges/edges.c	
 math/scalbnf.c:scalbnf	crates/velc-bytes/src/scale.rs:scalbnf	6	same	tests/math-edges/edges.c	
-math/scalbnl.c:scalbnl	crates/velc-quad/src/soft.rs:scalbnl crates/velc-scale/src/binary80.S:scalbnl	6	same	tests/math-edges/edges.c	
+math/scalbnl.c:scalbnl	crates/velc-quad/src/soft.rs:scalbnl crates/velc-c/src/binary80.S:scalbnl	6	same	tests/math-edges/edges.c	
 math/signgam.c:__signgam	crates/velc-lgammar/src/plain_aarch64.S:__signgam crates/velc-lgammar/src/plain.S:__signgam	0	same	tests/math-edges/edges.c	also signgam
 math/significand.c:significand	crates/velc-significand/src/standalone.rs:significand	0	same	tests/math-edges/edges.c	
 math/significandf.c:significandf	crates/velc-significand/src/standalone.rs:significandf	0	same	tests/math-edges/edges.c	

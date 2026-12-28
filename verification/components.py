@@ -83,7 +83,6 @@ STATIC = {
     "trig": "trig",
     "trig80": "trig80",
     "atan": "atan",
-    "scale": "scale",
     "exp": "exp",
     "fma64": "fma64",
     "fma80": "fma80",

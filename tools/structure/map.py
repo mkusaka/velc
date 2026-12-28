@@ -687,7 +687,7 @@ def planted(symbols, source):
         # A function `new` of another unit is not the one of glob.
         ("velc-misc may not use velc-c: glob -> velc-c: strndup", call("new", "strndup", place="crates/velc-regex/src/room.rs")),
         ("no such call any more, remove the row: crates/velc-glob/src/system.rs: open calls strndup", call("new", "strndup", function="open")),
-        ("no such call any more, remove the row: crates/velc-scale/src/binary80.S: scalbnl calls scalbnl", call("ldexpl", "scalbnl", function="scalbnl")),
+        ("no such call any more, remove the row: crates/velc-c/src/binary80.S: scalbnl calls scalbnl", call("ldexpl", "scalbnl", function="scalbnl")),
         ("no such call any more, remove the row: crates/velc-fma80/src/fma80.S: fmal calls scalbn",
          call("fma", "scalbn", place="crates/velc-fma80/src/fma80.S", function="fmal")),
         ("no such call any more, remove the row: crates/velc-scalb/src/standalone.rs: scalbf calls scalbn", call("scalb", "scalbn", function="scalbf")),

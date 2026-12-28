@@ -96,7 +96,6 @@ unit rng	velc-os	2	7
 unit round80	velc-math	3	14		
 unit runtime	velc-thread	2	5	process	start and exit of the process set up and end the first thread; most of the rest is TLS
 unit scalb	velc-math	3	11		
-unit scale	velc-bytes	1	3		taking numbers apart; reading and printing them needs it, not the rest of velc-math
 unit scan	velc-stdio	3	18		
 unit search	velc-misc	3	21		hash tables of the caller; only programs use it
 unit select80	velc-math	3	11		

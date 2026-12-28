@@ -1,7 +1,5 @@
 //! Binary scaling and the quiet NaN. Algorithms adapted from pinned musl v1.2.6 (see REFERENCES.sha256
-//! and LICENSE in crates/velc-scale/src).
-//!
-//! `plan` and `narrow` are public for the x87 names of the unit velc-scale, which have the same steps.
+//! and LICENSE in crates/velc-bytes).
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 #[cfg(target_arch = "aarch64")]
@@ -9,7 +7,7 @@ use velc_base::arch::fp::{mul32 as multiply32, mul64 as multiply};
 use vstd::prelude::*;
 verus! {
 #[inline]
-pub fn narrow(n:i64)->(r:i32)
+fn narrow(n:i64)->(r:i32)
  ensures r as int==if n<i32::MIN{ i32::MIN as int }else if n>i32::MAX{i32::MAX as int}else{n as int}
 {if n<i32::MIN as i64{i32::MIN}else if n>i32::MAX as i64{i32::MAX}else{n as i32}}
 
@@ -24,9 +22,9 @@ pub open spec fn clamped_power(n:int, low:int, high:int)->int {
 pub open spec fn scale_sum(f:int,s:int,count:int,bias:int)->int {
     f-bias + if count==0 {0} else if count==1 {s-bias} else {2*(s-bias)}
 }
-pub struct Plan {pub stage:u32,pub final_word:u32,pub repeat:u32}
+struct Plan {stage:u32,final_word:u32,repeat:u32}
 #[inline]
-pub fn plan(n:i32,bias:i32,headroom:i32)->(r:Plan)
+fn plan(n:i32,bias:i32,headroom:i32)->(r:Plan)
  requires (bias==127&&headroom==24)||(bias==1023&&headroom==53)||(bias==16383&&headroom==113),
  ensures
   1<=r.stage<=2*bias,1<=r.final_word<=2*bias,r.repeat<=2,
@@ -167,4 +165,136 @@ pub fn nan(_tag: *const core::ffi::c_char) -> f64 {
 #[inline]
 pub fn nanf(_tag: *const core::ffi::c_char) -> f32 {
     f32::from_bits(quiet32())
+}
+
+#[cfg(target_arch = "x86_64")]
+verus! {
+#[inline]
+pub fn classify80(sig:u64,word:u16)->(r:i32)
+ ensures 0<=r<=4, r==if word&0x7fff==0 &&sig<0x8000000000000000 {
+      if sig==0{2i32}else{3i32}
+    }else if word&0x7fff==0x7fff{
+      if sig==0x8000000000000000{1i32}else{0i32}
+    }else if sig<0x8000000000000000{0i32}else{4i32},
+{
+ let e=word&0x7fff;
+ if e==0&&sig<0x8000000000000000 {if sig==0{2}else{3}}
+ else if e==0x7fff{if sig==0x8000000000000000{1}else{0}}
+ else if sig<0x8000000000000000{0}else{4}
+}
+#[inline]
+fn packed(final_word:u32,stage:u32,repeat:u32)->(r:u64)
+ requires final_word<32768,stage<32768,repeat<=2,
+ ensures r&0xffff==final_word,r>>16&0xffff==stage,r>>32==repeat
+{
+ let f=final_word as u64;let s=stage as u64;let count=repeat as u64;
+ let r=f|(s<<16)|(count<<32);
+ assert(r&0xffff==f&&r>>16&0xffff==s&&r>>32==count)
+ by(bit_vector) requires r==f|(s<<16)|(count<<32),f<32768,s<32768,count<=2;
+ r
+}
+#[inline(always)]
+pub open spec fn prefix_power(word:u64, k:int)->int {
+    if k==0 {0} else if k <= (word>>32) as int {
+        (if k==1 {1int} else {2int})*(((word>>16)&0xffff) as int-16383)
+    } else {
+        scale_sum((word&0xffff) as int,((word>>16)&0xffff) as int,(word>>32) as int,16383)
+    }
+}
+#[inline(always)]
+pub open spec fn intermediate_exp(word:u64,k:int,start:int)->int { start+prefix_power(word,k) }
+proof fn prefix_bounds(word:u64, n:int)
+ requires
+   word>>32<=2,
+   scale_sum((word&0xffff) as int,((word>>16)&0xffff) as int,
+       (word>>32) as int,16383) == clamped_power(n,-48920,49149),
+   word>>32==0 || n < -16382 || n>16383,
+   word>>32>0 && n>16383 ==> (word&0xffff)>=16383 && ((word>>16)&0xffff)>=16383,
+   word>>32>0 && n< -16382 ==> (word&0xffff)<=16383 && ((word>>16)&0xffff)<=16383,
+ ensures
+   forall|k:int| 0<=k<=(word>>32) as int+1 ==> {
+      let p=#[trigger] prefix_power(word,k);
+      let full=clamped_power(n,-48920,49149);
+      if full>=0 {0<=p<=full} else {full<=p<=0}
+   }
+{
+ assert forall|k:int| 0<=k<=(word>>32) as int+1 implies {
+      let p=#[trigger] prefix_power(word,k);
+      let full=clamped_power(n,-48920,49149);
+      if full>=0 {0<=p<=full} else {full<=p<=0}
+ } by {
+    if k>0 && k<=(word>>32) as int {
+      assert((word>>32) as int==1 || (word>>32) as int==2);
+      assert(k==1 || k==2);
+      if n>16383 {} else { assert(n< -16382); }
+    }
+ }
+}
+// This is the Rust word actually returned to the assembler. All three
+// bit-fields must survive packing and preserve the total mathematical power.
+#[inline]
+pub fn encode_scale80(n:i64)->(word:u64)
+ ensures
+   1<=word&0xffff<=32766,
+   1<=(word>>16)&0xffff<=32766,
+   word>>32<=2,
+   scale_sum((word&0xffff) as int,((word>>16)&0xffff) as int,
+      (word>>32) as int,16383) == clamped_power(n as int,-48920,49149),
+   word>>32>0 && n>16383 ==> (word&0xffff)>=16383 && ((word>>16)&0xffff)>=16383,
+   word>>32>0 && n< -16382 ==> (word&0xffff)<=16383 && ((word>>16)&0xffff)<=16383,
+   // For finite normal x, if the start and exact scaled endpoint are normal,
+   // then every nominal multiplication prefix is also in the normal interval.
+   forall |k:int, start:int| 0<=k<=(word>>32) as int+1 &&
+      -16382<=start<=16383 && -16382<=start+clamped_power(n as int,-48920,49149)<=16383
+      ==> -16382<=#[trigger] intermediate_exp(word,k,start)<=16383,
+
+{
+ let m=narrow(n);
+ let p=plan(m,16383,113);
+ let word=packed(p.final_word,p.stage,p.repeat);
+ assert(plan_low(16383,113)==-48920);
+ assert(clamped_power(m as int,-48920,49149)==clamped_power(n as int,-48920,49149));
+ proof {
+    prefix_bounds(word,n as int);
+    assert forall |k:int,start:int| 0<=k<=(word>>32) as int+1 &&
+      -16382<=start<=16383 && -16382<=start+clamped_power(n as int,-48920,49149)<=16383
+      implies -16382<=#[trigger] intermediate_exp(word,k,start)<=16383 by {
+       let p=prefix_power(word,k);
+       let full=clamped_power(n as int,-48920,49149);
+       if full>=0 { assert(0<=p<=full); } else { assert(full<=p<=0); }
+    }
+ }
+ word
+}
+#[inline]
+pub fn sign80(word:u16)->(r:i32)
+ ensures r==if word>=32768{1i32}else{0i32}
+{if word&0x8000!=0 {
+    assert(word>=32768) by(bit_vector) requires word&0x8000!=0;
+    1
+ }else{
+    assert(word<32768) by(bit_vector) requires word&0x8000==0;
+    0
+ }}
+#[inline]
+pub fn copy_sign80(x:u16,y:u16)->(r:u16)
+ ensures (r&0x7fff)==(x&0x7fff),(r&0x8000)==(y&0x8000)
+{
+ let r=(x&0x7fff)|(y&0x8000);
+ assert((r&0x7fff)==(x&0x7fff)&&(r&0x8000)==(y&0x8000))
+    by(bit_vector) requires r==(x&0x7fff)|(y&0x8000);
+ r
+}
+#[inline]
+pub const fn quiet80()->(r:(u64,u16))
+    ensures r==(0xc000000000000000u64,0x7fff_u16),
+        r.0>>62==3, r.0&0x3fffffffffffffff==0, r.1>>15==0, r.1&0x7fff==0x7fff
+{
+    let m=(1u64 << 63)|(1u64 << 62);
+    let e=0x7fffu16;
+    assert(m==0xc000000000000000 && m>>62==3 && m&0x3fffffffffffffff==0)
+        by(bit_vector) requires m==(1u64 << 63)|(1u64 << 62);
+    assert(e>>15==0 && e&0x7fff==0x7fff) by(bit_vector) requires e==0x7fffu16;
+    (m,e)
+}
 }

@@ -5917,9 +5917,9 @@
     "anchors": [
       "bytes::scale::narrow",
       "bytes::scale::plan",
-      "scale::packed",
-      "scale::encode_scale80",
-      "scale::prefix_bounds"
+      "bytes::scale::packed",
+      "bytes::scale::encode_scale80",
+      "bytes::scale::prefix_bounds"
     ],
     "property": "The exact packed plan consumed by x87 implements the explicitly clamped exponent for every i64 input, and every intermediate nominal exponent stays normal if the exact start and endpoint are normal.",
     "trust": "x87 multiplication, ABI transport, precision control and status, and behavior after entering the subnormal/overflow ranges are native-tested; the theorem is for nominal integer powers.",
@@ -5931,7 +5931,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "scale::classify80"
+      "bytes::scale::classify80"
     ],
     "property": "Explicit binary80 class cases over exponent and significand; covers unsupported encodings.",
     "trust": "x86_64 C ABI and binary80 storage, x87/SSE multiply and load effects, compiler and masked hardware fenv.",
@@ -5944,8 +5944,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "scale::sign80",
-      "scale::copy_sign80"
+      "bytes::scale::sign80",
+      "bytes::scale::copy_sign80"
     ],
     "property": "Unsigned sign extraction and sign replacement preserving all other exponent bits.",
     "trust": "x86_64 C ABI and binary80 storage, x87/SSE multiply and load effects, compiler and masked hardware fenv.",
@@ -7272,7 +7272,7 @@
     "anchors": [
       "bytes::scale::quiet32",
       "bytes::scale::quiet64",
-      "scale::quiet80"
+      "bytes::scale::quiet80"
     ],
     "property": "Canonical positive quiet binary32, binary64, and binary80 bit patterns; zero payload beyond the quiet and binary80 explicit integer bits.",
     "trust": "x86-64 ABI return registers, compiler from_bits lowering and exact x87 load of the proved static encoded value.",

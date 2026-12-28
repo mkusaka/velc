@@ -1,7 +1,9 @@
 place	function	calls	musl source	not musl, until this unit moves
 crates/velc-dup/src/standalone.rs	wcsdup	wcslen	src/string/wcsdup	
 crates/velc-dup/src/standalone.rs	wcsdup	wmemcpy	src/string/wcsdup	
-crates/velc-scale/src/binary80.S	ldexpl	scalbnl	src/math/ldexpl	
+crates/velc-c/src/binary80.S	ldexpl	scalbnl	src/math/ldexpl	
+crates/velc-fma80/src/fma80.S	fmal	scalbnl	src/math/fmal	
+crates/velc-pow80/src/pow80.S	powl	scalbnl	src/math/powl	
 crates/velc-fma64/src/standalone.rs	fma	scalbn	src/math/fma	
 crates/velc-scalb/src/standalone.rs	scalb	scalbn	src/math/scalb	
 crates/velc-scalb/src/standalone.rs	scalbf	scalbnf	src/math/scalbf	

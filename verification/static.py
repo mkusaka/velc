@@ -106,7 +106,6 @@ units = {
                     "put_string put_addresses pack reverse_pack reverse_store"),
         "local": "services Table::next Table::close"}),
     "termios": (32, {"": "errno_from speed_get patch speed_set raw_flags attr_req pty_open_error digit name_copy child_message name_bytes __ptsname_r give"}),
-    "scale": (13, {"": "classify80 packed sign80 copy_sign80 encode_scale80 prefix_bounds quiet80"}),
     "log": (9, {"": "domain near reduce"}),
     "pow80": (1, {"":"pow80_split"}),
     "besseln": (5, {"":"besseln_nm1 besseln_phase besselnf_tiny besselnf_sign"}),
@@ -596,7 +595,7 @@ crate_words = {
     # C arrays of wide characters, with the copies that the compiler knows
     "velc-bytes/src/wmem.rs": {"unsafe": 13, "extern": 2},
     # The C names. An entry is a name for the linker and one call.
-    "velc-c/src/math.rs": {"unsafe": 8, "no_mangle": 8, "extern": 8},
+    "velc-c/src/math.rs": {"unsafe": 12, "no_mangle": 12, "extern": 12, "global_asm!": 2},
     "velc-c/src/string.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 6, "no_mangle": 2, "extern": 2},
     "velc-c/src/wchar.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 15, "no_mangle": 5, "extern": 5},
     # malloc and its relatives: ten names, and the drawers of whole mappings that wait for the next call
@@ -660,7 +659,8 @@ crate_proofs = {("velc-base", "aarch64"): (116, "alone::Raw::clone arch::valist:
                 ("velc-base", "x86_64"): (114, "alone::Raw::clone clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS),
                 ("velc-lock", "aarch64"): (83, LOCKS), ("velc-lock", "x86_64"): (83, LOCKS),
                 ("velc-alloc", "aarch64"): (130, ALLOC), ("velc-alloc", "x86_64"): (130, ALLOC),
-                **{("velc-bytes", m): (37, BYTES) for m in ("aarch64", "x86_64")},
+                ("velc-bytes", "aarch64"): (37, BYTES),
+                ("velc-bytes", "x86_64"): (50, BYTES + " scale::classify80 scale::packed scale::sign80 scale::copy_sign80 scale::encode_scale80 scale::prefix_bounds scale::quiet80"),
                 **{("velc-c", m): (4, ENTRIES) for m in ("aarch64", "x86_64")}}
 
 
