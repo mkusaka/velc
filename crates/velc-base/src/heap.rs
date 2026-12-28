@@ -355,7 +355,7 @@ pub proof fn bytes<T>(tracked items: Map<int, PointsTo<T>>, data: *mut T, cap: i
 /// harm by itself: only `read` and `write` use the memory.
 #[inline(always)]
 pub fn at<T>(data: *mut T, i: usize) -> (p: *mut T)
-    requires data@.addr + i * width::<T>() <= usize::MAX, i * width::<T>() <= usize::MAX,
+    requires data@.addr + i * width::<T>() <= usize::MAX,
     ensures p == place(data, i as int),
     opens_invariants none
     no_unwind

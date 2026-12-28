@@ -2071,6 +2071,133 @@ spec"""),
     proof { layouts(); }
     let _ = unsafe { string(at) };
 }"""),
+    # Callers that break one clause of what a trusted function asks for, and only this one.
+    ("velc-base", "caller.rs", None, "", """fn array_of_another_length<const N: usize>(room: Room<'_, u8>)
+    requires N > 0, forall|i: int| 0 <= i < N ==> (#[trigger] room.all()[i]).is_init(),
+{
+    let _ = room.array::<N>();
+}"""),
+    ("velc-base", "caller.rs", None, "", """fn array_without_elements<const N: usize>(room: Room<'_, u8>)
+    requires room.all().len() == N, forall|i: int| 0 <= i < N ==> (#[trigger] room.all()[i]).is_init(),
+{
+    let _ = room.array::<N>();
+}"""),
+    ("velc-base", "caller.rs", None, "", """fn array_without_values<const N: usize>(room: Room<'_, u8>)
+    requires room.all().len() == N, N > 0,
+{
+    let _ = room.array::<N>();
+}"""),
+    ("velc-base", "caller.rs", None, "", """fn copy_past_the_end(from: &[u8], to: *mut u8, k: usize, Ghost(n): Ghost<int>, Tracked(cells): Tracked<&mut Cells<u8>>)
+    requires k + from.len() <= n + 1, holds(*old(cells), to, n),
+{
+    copy(from, to, k, Ghost(n), Tracked(cells));
+}"""),
+    ("velc-base", "caller.rs", None, "", """fn copy_elsewhere(from: &[u8], to: *mut u8, k: usize, Ghost(n): Ghost<int>, Tracked(cells): Tracked<&mut Cells<u8>>)
+    requires k + from.len() <= n,
+{
+    copy(from, to, k, Ghost(n), Tracked(cells));
+}"""),
+    ("velc-base", "caller.rs", None, "", """fn lend_nowhere<T>(data: *mut T, n: usize)
+{
+    let _ = unsafe { lend(data, n) };
+}"""),
+    ("velc-base", "caller.rs", None, "", """fn lend_valued_nowhere<T>(data: *mut T, n: usize)
+{
+    let _ = unsafe { lend_valued(data, n) };
+}"""),
+    ("velc-base", "caller.rs", None, "", """fn show_nowhere<T>(data: *const T, n: usize)
+{
+    let _ = unsafe { show(data, n) };
+}"""),
+    ("velc-base", "caller.rs", None, "", """fn first_and_the_end(text: &Text<'_, u8>, k: usize)
+    requires k <= text.rest().len() + 1,
+{
+    let _ = text.first(k);
+}"""),
+    ("velc-base", "caller.rs", None, "", """fn slice_too_long(at: *const u8, n: usize, Tracked(cells): Tracked<&Cells<u8>>)
+    requires n <= isize::MAX + 1, aligned(at as *mut u8), holds(*cells, at as *mut u8, n as int), valued(*cells, n as int),
+{
+    let _ = slice_of(at, n, Tracked(cells));
+}"""),
+    ("velc-base", "caller.rs", None, "", """fn slice_at_null(at: *const u8, n: usize, Tracked(cells): Tracked<&Cells<u8>>)
+    requires n <= isize::MAX, holds(*cells, at as *mut u8, n as int), valued(*cells, n as int),
+{
+    let _ = slice_of(at, n, Tracked(cells));
+}"""),
+    ("velc-base", "caller.rs", None, "", """fn slice_elsewhere(at: *const u8, n: usize, Tracked(cells): Tracked<&Cells<u8>>)
+    requires n <= isize::MAX, aligned(at as *mut u8), valued(*cells, n as int),
+{
+    let _ = slice_of(at, n, Tracked(cells));
+}"""),
+    ("velc-base", "caller.rs", None, "", """fn slice_without_values(at: *const u8, n: usize, Tracked(cells): Tracked<&Cells<u8>>)
+    requires n <= isize::MAX, aligned(at as *mut u8), holds(*cells, at as *mut u8, n as int),
+{
+    let _ = slice_of(at, n, Tracked(cells));
+}"""),
+    ("velc-base", "caller.rs", None, "", """fn filled_without_bytes(data: *mut u8, n: usize)
+    requires n <= isize::MAX, lendable(data, n as int),
+{
+    let _ = unsafe { filled(data, n) };
+}"""),
+    ("velc-base", "caller.rs", None, "", """fn filled_too_long(data: *mut u8, n: usize)
+    requires 0 < n <= isize::MAX + 1, lendable(data, n as int),
+{
+    let _ = unsafe { filled(data, n) };
+}"""),
+    ("velc-base", "caller.rs", None, "", """fn filled_nowhere(data: *mut u8, n: usize)
+    requires 0 < n <= isize::MAX,
+{
+    let _ = unsafe { filled(data, n) };
+}"""),
+    ("velc-base", "heap.rs", None, "", """fn resize_of_a_stranger<T>(from: *mut T, size: usize, Ghost(cap): Ghost<int>, Tracked(block): Tracked<&mut Block<T>>)
+    requires cap == 0 ==> from@.addr == 0, 0 < width::<T>(), grain::<T>() <= ALIGNMENT, 0 < size, cap * width::<T>() <= size,
+{
+    let _ = unsafe { resize(from, size, Ghost(cap), Tracked(block)) };
+}"""),
+    ("velc-base", "heap.rs", None, "", """fn resize_of_no_block<T>(from: *mut T, size: usize, Ghost(cap): Ghost<int>, Tracked(block): Tracked<&mut Block<T>>)
+    requires old(block).owns(from, cap), 0 < width::<T>(), grain::<T>() <= ALIGNMENT, 0 < size, cap * width::<T>() <= size,
+{
+    let _ = unsafe { resize(from, size, Ghost(cap), Tracked(block)) };
+}"""),
+    ("velc-base", "heap.rs", None, "", """fn resize_without_width<T>(from: *mut T, size: usize, Ghost(cap): Ghost<int>, Tracked(block): Tracked<&mut Block<T>>)
+    requires old(block).owns(from, cap), cap == 0 ==> from@.addr == 0, grain::<T>() <= ALIGNMENT, 0 < size, cap * width::<T>() <= size,
+{
+    let _ = unsafe { resize(from, size, Ghost(cap), Tracked(block)) };
+}"""),
+    ("velc-base", "heap.rs", None, "", """fn resize_for_more_alignment<T>(from: *mut T, size: usize, Ghost(cap): Ghost<int>, Tracked(block): Tracked<&mut Block<T>>)
+    requires old(block).owns(from, cap), cap == 0 ==> from@.addr == 0, 0 < width::<T>(), grain::<T>() <= ALIGNMENT + 1, 0 < size, cap * width::<T>() <= size,
+{
+    let _ = unsafe { resize(from, size, Ghost(cap), Tracked(block)) };
+}"""),
+    ("velc-base", "heap.rs", None, "", """fn resize_to_nothing<T>(from: *mut T, size: usize, Ghost(cap): Ghost<int>, Tracked(block): Tracked<&mut Block<T>>)
+    requires old(block).owns(from, cap), cap == 0 ==> from@.addr == 0, 0 < width::<T>(), grain::<T>() <= ALIGNMENT, cap * width::<T>() <= size,
+{
+    let _ = unsafe { resize(from, size, Ghost(cap), Tracked(block)) };
+}"""),
+    ("velc-base", "heap.rs", None, "", """fn resize_that_cuts<T>(from: *mut T, size: usize, Ghost(cap): Ghost<int>, Tracked(block): Tracked<&mut Block<T>>)
+    requires old(block).owns(from, cap), cap == 0 ==> from@.addr == 0, 0 < width::<T>(), grain::<T>() <= ALIGNMENT, 0 < size, cap * width::<T>() <= size + 1,
+{
+    let _ = unsafe { resize(from, size, Ghost(cap), Tracked(block)) };
+}"""),
+    ("velc-base", "heap.rs", None, "", """fn obtain_nothing<T>()
+{
+    let _ = obtain::<T>(0);
+}"""),
+    ("velc-base", "heap.rs", None, "", """fn release_of_another_block<T>(data: *mut T, Ghost(size): Ghost<int>, Tracked(bytes): Tracked<PointsToRaw>, Tracked(right): Tracked<Dealloc>)
+    requires bytes.is_range(data@.addr as int, size), bytes.provenance() == data@.provenance,
+{
+    unsafe { release(data, Ghost(size), Tracked(bytes), Tracked(right)) }
+}"""),
+    ("velc-base", "heap.rs", None, "", """fn release_of_some_bytes<T>(data: *mut T, Ghost(size): Ghost<int>, Tracked(bytes): Tracked<PointsToRaw>, Tracked(right): Tracked<Dealloc>)
+    requires frees(right, data, size), bytes.provenance() == data@.provenance,
+{
+    unsafe { release(data, Ghost(size), Tracked(bytes), Tracked(right)) }
+}"""),
+    ("velc-base", "heap.rs", None, "", """fn release_of_other_memory<T>(data: *mut T, Ghost(size): Ghost<int>, Tracked(bytes): Tracked<PointsToRaw>, Tracked(right): Tracked<Dealloc>)
+    requires frees(right, data, size), bytes.is_range(data@.addr as int, size),
+{
+    unsafe { release(data, Ghost(size), Tracked(bytes), Tracked(right)) }
+}"""),
     ("velc-base", "caller.rs", "extent", "if n <= isize::MAX as usize / 8 { n }", "if true { n }"),
     ("velc-base", "caller.rs", "length", "while i < most &&", "while"),
     ("velc-base", "caller.rs", "length", "        i += 1;\n", "        i += 2;\n"),
